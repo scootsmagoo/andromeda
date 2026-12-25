@@ -218,7 +218,7 @@ export function makePlanet(o: MakeOpts): PlanetDef {
 function typeAt(rng: Rng, tempK: number): PlanetType {
   if (tempK > 620) return rng.weighted([['molten', 5], ['barren', 3], ['gas', 1.2]] as const);
   if (tempK > 330) return rng.weighted([['desert', 4], ['barren', 2.4], ['toxic', 2.6], ['molten', 0.6], ['exotic', 0.8], ['gas', 0.7]] as const);
-  if (tempK > 215) return rng.weighted([['terran', 5], ['ocean', 2.4], ['desert', 1.8], ['exotic', 1.5], ['toxic', 1.1], ['gas', 0.8]] as const);
+  if (tempK > 215) return rng.weighted([['terran', 3.4], ['ocean', 2.2], ['desert', 1.8], ['exotic', 1.5], ['toxic', 1.1], ['gas', 0.8]] as const);
   if (tempK > 120) return rng.weighted([['ice', 3], ['gas', 4.5], ['barren', 1.4], ['exotic', 0.7], ['icegiant', 1.6]] as const);
   return rng.weighted([['ice', 3], ['gas', 2], ['icegiant', 4], ['barren', 1.4]] as const);
 }

@@ -141,21 +141,24 @@ export class Flight {
     if (n.giant) return 'There is no ground down there';
     const alt = this.clear;
     if (alt > 2500) return 'Get below 2.5 km to land';
-    const spot = this.findSpot(n);
-    if (!spot) return 'Too steep or too wet here. Look for flatter ground';
+    const near = this.findSpot(n);
+    if (!near && !this.findSpot(n, 160_000)) return 'Nothing but water for 160 km. Try another part of this world';
     this.mode = 'landing';
-    return null;
+    return near ? null : 'No good ground below. The ship is heading for the nearest';
   }
 
-  private findSpot(n: PlanetBody): boolean {
+  /** Looks under the ship, or with `far` set, spirals outward to the first decent ground. */
+  private findSpot(n: PlanetBody, far = 0): boolean {
     const up = this.up(V()), fwd = a.set(0, 0, -1).applyQuaternion(this.quat).clone();
     fwd.addScaledVector(up, -fwd.dot(up)).normalize();
     const side = fwd.clone().cross(up);
     let best = Infinity;
-    const reach = clamp(this.clear * 0.6, 40, 500);
-    for (let i = 0; i < 40; i++) {
-      const ang = i * 2.4, r = reach * Math.sqrt(i / 40);
-      const p = V().copy(this.pos).addScaledVector(fwd, Math.cos(ang) * r + reach * 0.3).addScaledVector(side, Math.sin(ang) * r);
+    const reach = far || clamp(this.clear * 0.6, 40, 500);
+    const tries = far ? 700 : 40;
+    for (let i = 0; i < tries; i++) {
+      const ang = i * 2.4, r = reach * Math.pow(i / tries, far ? 1 : 0.5);
+      if (far && best < Infinity) break;
+      const p = V().copy(this.pos).addScaledVector(fwd, Math.cos(ang) * r + (far ? 0 : reach * 0.3)).addScaledVector(side, Math.sin(ang) * r);
       const dir = n.toLocal(p, V()).normalize();
       const h = n.heightAt(dir);
       if (n.def.ocean && h < 2) continue;
@@ -221,7 +224,7 @@ export class Flight {
     this.boost += ((inp.boost && this.mode === 'fly' ? 1 : 0) - this.boost) * damp(3, dt);
     this.pulse += ((this.mode === 'pulse' ? 1 : 0) - this.pulse) * damp(2.2, dt);
     this.shake *= Math.exp(-dt * 5);
-    const wantGear = this.mode === 'landing' || this.mode === 'landed' || (this.mode === 'takeoff' && this.lifted < 8);
+    const wantGear = (this.mode === 'landing' && this.clear < 900) || this.mode === 'landed' || (this.mode === 'takeoff' && this.lifted < 8);
     this.gear = clamp(this.gear + (wantGear ? 1 : -1) * (dt / 2.6), 0, 1);
     this.moan -= dt;
     switch (this.mode) {
@@ -367,9 +370,20 @@ export class Flight {
     const down = -rel.dot(up);
     const flat = rel.clone().addScaledVector(up, down);
     const off = flat.length();
+    if (off > 900) {
+      // A long way to go: cruise there at a steady height, following the curve of the world.
+      const here = this.up(V());
+      const way = flat.clone().addScaledVector(here, -flat.dot(here)).normalize();
+      this.vel.lerp(way.clone().multiplyScalar(Math.min(off * 0.3, 5000)).addScaledVector(here, clamp((700 - this.clear) * 0.5, -150, 400)), damp(1.8, dt));
+      this.pos.addScaledVector(this.vel, dt);
+      lookQuat(way, here, q2);
+      this.quat.slerp(q2, damp(1.8, dt));
+      this.keepOut(dt);
+      return;
+    }
     // Slide over the spot first, then settle.
     const sink = off > 25 ? Math.min(down * 0.25, 25) * smoothstep(120, 25, off) : clamp(down * 0.62, 0.55, 45);
-    const want = flat.multiplyScalar(Math.min(1.1, 60 / Math.max(off, 1))).addScaledVector(up, -Math.min(sink, Math.max(down, 0) / Math.max(dt, 1e-3)));
+    const want = flat.multiplyScalar(Math.min(1.1, Math.max(60, off * 0.3) / Math.max(off, 1))).addScaledVector(up, -Math.min(sink, Math.max(down, 0) / Math.max(dt, 1e-3)));
     this.vel.lerp(want, damp(down < 6 ? 6 : 2.4, dt));
     this.pos.addScaledVector(this.vel, dt);
     const fwd = V().copy(L.fwd).applyQuaternion(n.quat);

@@ -41,7 +41,7 @@ export default async (page, shot, base, args) => {
   await see('03-low');
   console.log('land', await page.evaluate(async () => { const g = window.andromeda, f = g.flight; let tries = 0;
     f.throttle = 0.3; while (f.mode === 'fly' && tries++ < 40) { if (f.clear > 1200) { g.input.stick.y = 0.2; } else g.input.stick.y = 0; await run(1); await tap('KeyL'); }
-    g.input.stick.y = 0; const t = await until((g) => g.flight.mode === 'landed', 90); return { tries, t }; }));
+    g.input.stick.y = 0; const t = await until((g) => g.flight.mode === 'landed', 120); return { tries, t }; }));
   await see('04-landed');
   await page.evaluate(async () => { await tap('KeyE'); await run(0.5); });
   await see('05-foot');

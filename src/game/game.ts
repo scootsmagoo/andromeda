@@ -342,8 +342,11 @@ export class Game {
     if (i.pressed('KeyJ')) this.tell(f.togglePulse());
     if (i.pressed('KeyL')) {
       const was = f.mode;
-      this.tell(f.toggleLanding());
-      if (f.mode === 'landing' && was !== 'landing') this.audio.gear();
+      const why = f.toggleLanding();
+      if (f.mode === 'landing' && was !== 'landing') {
+        this.audio.gear();
+        if (why) this.hud.toast(why);
+      } else this.tell(why);
     }
     if (i.pressed('KeyV')) this.ship.cockpit = !this.ship.cockpit;
     if (i.pressed('Tab')) {
@@ -739,8 +742,8 @@ export class Game {
       if (f.body.giant) return 'This one has no ground. Press Tab to pick another world, then J to fly there';
       if (!f.attached && f.target && f.pos.distanceTo(f.target.pos) > f.target.def.radius * 8) return f.mode === 'pulse' ? 'Hold on' : `Press J and the pulse drive will take you to ${f.target.def.name}`;
       if (!f.attached || f.clear > f.body.def.radius * 0.12) return f.mode === 'pulse' ? 'Hold on' : 'Point at the planet and hold W. You slow down by yourself as you get close';
-      if (f.clear > 2500) return 'Keep descending. Look for flat, dry ground';
-      return 'Press L and the ship will land itself';
+      if (f.clear > 2500) return 'Keep descending';
+      return f.mode === 'landing' ? 'Sit back. The ship is landing itself' : 'Press L and the ship will find good ground and land itself';
     }
     if (!had('warp') && f.mode === 'fly' && f.clear > 30_000) return 'Press M for the galaxy map, then pick any star to warp there';
     return '';

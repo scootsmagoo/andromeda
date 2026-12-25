@@ -1,0 +1,210 @@
+import * as THREE from 'three';
+import { clamp, damp, saturate, smoothstep } from '../core/math';
+import { generateSystem } from '../universe/system';
+import type { StarRef, SystemDef } from '../universe/types';
+import { BuildPool } from '../workers/pool';
+import { Sky, StarBody, bakeGalaxyMap } from './celestial';
+import { makeLit } from './lit';
+import { FAR, Pipeline, type PlanetView, type Quality } from './pipeline';
+import { PlanetBody } from './planet';
+import { detailTexture, volumeTexture, type SharedTextures } from './textures';
+
+/**
+ * The visible universe around the player. The camera never leaves the origin: everything else is
+ * placed relative to it from double-precision positions, so a pebble and a planet both stay steady.
+ */
+export class World {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly pipe: Pipeline;
+  readonly scene = new THREE.Scene();
+  readonly fx = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, FAR);
+  readonly pool = new BuildPool();
+  readonly tex: SharedTextures;
+  readonly sky: Sky;
+  readonly sun = new THREE.DirectionalLight(0xffffff, 1);
+  readonly lamp = new THREE.SpotLight(0xfff2dd, 0, 140, 0.5, 0.6, 1.4);
+  sys!: SystemDef;
+  star!: StarBody;
+  planets: PlanetBody[] = [];
+  /** Real camera position in system space, metres. */
+  readonly camPos = new THREE.Vector3();
+  nearest!: PlanetBody;
+  /** Light and air at the nearest body, for things that travel between worlds: the ship, the player's props. */
+  readonly lit = makeLit();
+  time = 0;
+  private viewRot = new THREE.Matrix4();
+  private pixelScale = 1;
+  private frameAvg = 16;
+  private sinceScale = 0;
+  autoScale = true;
+
+  constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance', stencil: false });
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.autoClear = false;
+    this.renderer.info.autoReset = false;
+    this.renderer.setClearColor(0, 1);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.tex = { detail: detailTexture(), volume: volumeTexture() };
+    this.pipe = new Pipeline(this.renderer, this.tex, quality);
+    const gal = bakeGalaxyMap(this.renderer, quality === 'low' ? 1024 : 2048);
+    this.sky = new Sky(this.renderer, gal, this.tex, this.pipe.spec);
+    this.scene.add(this.sky.box, this.sky.points, this.sun, this.sun.target, this.lamp, this.lamp.target);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(this.pipe.spec.shadow, this.pipe.spec.shadow);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.06;
+    this.sun.shadow.radius = 2.2;
+    this.resize();
+  }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const area = w * h * dpr * dpr;
+    // Cap internal resolution near 1440p; past that the pixels cost more than they show.
+    const cap = Math.min(1, Math.sqrt(3.9e6 / area));
+    const s = dpr * cap * this.pipe.spec.scale * this.pixelScale;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(Math.floor(w * s), Math.floor(h * s), false);
+    this.pipe.setSize(w * s, h * s);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.sky.setPixelRatio(Math.max(0.8, (h * s) / 1080));
+  }
+
+  loadSystem(star: StarRef) {
+    if (this.star) {
+      this.scene.remove(this.star.group);
+      this.star.dispose();
+    }
+    for (const p of this.planets) {
+      this.scene.remove(p.group);
+      p.dispose();
+    }
+    this.sys = generateSystem(star);
+    this.sky.moveTo(star.pos, star);
+    this.star = new StarBody(this.sys, this.sky.cube.texture);
+    this.scene.add(this.star.group);
+    this.pool.setSystem(this.sys.planets);
+    const col = new THREE.Color(...star.color);
+    this.planets = this.sys.planets.map((d) => new PlanetBody(d, col, star.lum, this.tex, this.pipe.spec));
+    for (const p of this.planets) {
+      p.spin(this.time);
+      this.scene.add(p.group);
+    }
+    this.nearest = this.planets[0]!;
+  }
+
+  spinPlanets(time: number) {
+    this.time = time;
+    for (const p of this.planets) p.spin(time);
+  }
+
+  findNearest(pos: THREE.Vector3): PlanetBody {
+    let best = this.planets[0]!, bd = Infinity;
+    for (const p of this.planets) {
+      const d = pos.distanceTo(p.pos) / p.def.radius;
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /** Lines everything up for a camera at `pos` looking along `quat`. */
+  place(pos: THREE.Vector3, quat: THREE.Quaternion, focus: THREE.Vector3, dt: number) {
+    this.camPos.copy(pos);
+    this.camera.position.set(0, 0, 0);
+    this.camera.quaternion.copy(quat);
+    this.camera.updateMatrixWorld();
+    this.viewRot.copy(this.camera.matrixWorldInverse);
+    this.nearest = this.findNearest(pos);
+    for (const p of this.planets) p.update(pos, this.viewRot, this.time, this.pool, p === this.nearest);
+    for (const k of ['uPC', 'uSunV', 'uSunE', 'uTau', 'uSkyAmb', 'uStarAmb'] as const) (this.lit[k].value as THREE.Vector3).copy(this.nearest.lit[k].value as THREE.Vector3);
+    this.lit.uPR.value = this.nearest.lit.uPR.value;
+    this.lit.uAtmoH.value = this.nearest.lit.uAtmoH.value;
+    this.pool.pump();
+    this.star.update(pos, this.time);
+    this.placeSun(pos, focus);
+    this.expose(pos, dt);
+  }
+
+  private anchor = new THREE.Vector3();
+  private placeSun(cam: THREE.Vector3, focus: THREE.Vector3) {
+    const n = this.nearest, S = n.sunDir;
+    const alt = focus.distanceTo(n.pos) - n.def.radius;
+    const span = alt < 12_000 ? 70 : 26;
+    const c = this.sun.shadow.camera;
+    if (c.right !== span) {
+      c.left = c.bottom = -span;
+      c.right = c.top = span;
+      c.near = 1;
+      c.far = 700;
+      c.updateProjectionMatrix();
+    }
+    // Snap to whole shadow texels in the planet's frame so edges do not crawl as you walk.
+    const local = n.toLocal(focus, new THREE.Vector3());
+    if (local.distanceToSquared(this.anchor) > 400 * 400) this.anchor.copy(local);
+    const d = local.sub(this.anchor).applyQuaternion(n.quat);
+    const z = S, x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+    const t = (span * 2) / this.sun.shadow.mapSize.x;
+    const dx = d.dot(x), dy = d.dot(y);
+    const target = focus.clone().sub(cam).addScaledVector(x, Math.round(dx / t) * t - dx).addScaledVector(y, Math.round(dy / t) * t - dy);
+    this.sun.target.position.copy(target);
+    this.sun.position.copy(target).addScaledVector(S, 350);
+    this.sun.target.updateMatrixWorld();
+  }
+
+  /** Eye adaptation from sun height and air, rather than reading pixels back. */
+  private expose(pos: THREE.Vector3, dt: number) {
+    const n = this.nearest;
+    const r = pos.distanceTo(n.pos), alt = r - n.def.radius;
+    const mu = pos.clone().sub(n.pos).divideScalar(r).dot(n.sunDir);
+    const near = 1 - smoothstep(n.def.radius * 0.02, n.def.radius * 0.35, alt);
+    const day = smoothstep(-0.12, 0.22, mu);
+    const ground = 1.15 * (1 - day) + 0.3 * day;
+    const base = 0.36;
+    const target = base + (ground - base) * near * (n.giant ? 0.3 : 1);
+    this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
+    this.sky.brightness.value = 1;
+  }
+
+  /** Bodies whose air, sea or clouds are worth compositing, far to near. */
+  private views(): PlanetView[] {
+    return this.planets
+      .filter((p) => (p.def.atmosphere || p.def.ocean) && p.def.radius / p.group.position.length() > 0.0025)
+      .sort((a, b) => b.group.position.length() / b.def.radius - a.group.position.length() / a.def.radius)
+      .slice(-2)
+      .sort((a, b) => b.group.position.length() - a.group.position.length())
+      .map((p) => p.view);
+  }
+
+  draw() {
+    this.renderer.info.reset();
+    this.pipe.render(this.scene, this.fx, this.camera, this.views(), this.time);
+  }
+
+  /** Trade resolution for frame rate until it settles near 60. */
+  adapt(ms: number) {
+    if (!this.autoScale || document.hidden || ms > 400) return;
+    this.frameAvg += (ms - this.frameAvg) * 0.05;
+    this.sinceScale += ms;
+    if (this.sinceScale < 1600) return;
+    const old = this.pixelScale;
+    if (this.frameAvg > 24) this.pixelScale = Math.max(0.45, this.pixelScale * clamp(17 / this.frameAvg, 0.7, 0.92));
+    else if (this.frameAvg < 13.5 && this.pixelScale < 1) this.pixelScale = Math.min(1, this.pixelScale * 1.08);
+    this.sinceScale = 0;
+    if (Math.abs(old - this.pixelScale) > 0.01) this.resize();
+  }
+
+  /** 0 in vacuum to 1 at the surface of a thick atmosphere. */
+  airDensity(pos: THREE.Vector3): number {
+    const n = this.nearest, a = n.def.atmosphere;
+    if (!a) return 0;
+    return saturate(Math.exp(-(pos.distanceTo(n.pos) - n.def.radius) / a.scaleHeight));
+  }
+}

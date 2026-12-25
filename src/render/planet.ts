@@ -1,0 +1,316 @@
+import * as THREE from 'three';
+import { TAU, clamp } from '../core/math';
+import { faceDir, nodeSize } from '../universe/cubesphere';
+import { isGiant } from '../universe/system';
+import { Terrain } from '../universe/terrain';
+import type { PlanetDef } from '../universe/types';
+import { GRID, TILE, chunkIndex, type ChunkResult, type ScatterResult } from '../workers/build';
+import type { BuildJob, BuildPool } from '../workers/pool';
+import { giantMaterial, ringMesh } from './celestial';
+import { FloraKit } from './flora';
+import { makeLit, terrainMaterial, type LitUniforms } from './lit';
+import type { PlanetView, QualitySpec } from './pipeline';
+import type { SharedTextures } from './textures';
+
+let sharedIndex: THREE.BufferAttribute | null = null;
+const getIndex = () => (sharedIndex ??= new THREE.BufferAttribute(chunkIndex(), 1));
+
+interface Node {
+  face: number; level: number; x: number; y: number; size: number;
+  dir: THREE.Vector3;
+  h: number;
+  mesh: THREE.Mesh | null;
+  job: BuildJob | null;
+  kids: Node[] | null;
+  scatter: Scatter | null;
+  grass: Scatter | null;
+  dist: number;
+}
+interface Scatter { job: BuildJob | null; group: THREE.Group | null }
+
+const tmpA = new THREE.Vector3();
+const tmpB = new THREE.Vector3();
+const tmpQ = new THREE.Quaternion();
+const VOL_PERIOD = 30720 * 4; // wraps for clouds (30720 m) and stays float-safe
+
+/** A planet or moon: adaptive terrain for solid worlds, a shader sphere for giants. */
+export class PlanetBody {
+  readonly group = new THREE.Group();
+  readonly pos: THREE.Vector3;
+  readonly quat = new THREE.Quaternion();
+  readonly axis: THREE.Vector3;
+  readonly terrain: Terrain | null;
+  readonly giant: boolean;
+  readonly lit: LitUniforms = makeLit();
+  readonly sunDir = new THREE.Vector3();
+  readonly sunE = new THREE.Color();
+  readonly view: PlanetView;
+  private roots: Node[] = [];
+  private mat: THREE.MeshStandardMaterial | null = null;
+  private gmat: THREE.ShaderMaterial | null = null;
+  private ring: THREE.Mesh | null = null;
+  private maxLevel = 0;
+  private scatterLevel = 0;
+  private grassLevel = 0;
+  private flora: FloraKit | null = null;
+  private chunks = 0;
+  private spec: QualitySpec;
+
+  constructor(readonly def: PlanetDef, starColor: THREE.Color, starLum: number, private tex: SharedTextures, spec: QualitySpec) {
+    this.spec = spec;
+    this.pos = new THREE.Vector3(...def.pos);
+    this.axis = new THREE.Vector3(...def.axis);
+    this.giant = isGiant(def);
+    this.sunDir.copy(this.pos).negate().normalize();
+    const au = this.pos.length() / 1.496e10;
+    // Real light falls off with distance squared; squeezed here so every world is readable.
+    const e = 10 * clamp(Math.pow(starLum / (au * au), 0.13), 0.62, 1.45);
+    this.sunE.copy(starColor).lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(e);
+    this.terrain = this.giant ? null : new Terrain(def);
+
+    if (this.giant) {
+      this.gmat = giantMaterial(def);
+      this.group.add(new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
+    } else {
+      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6));
+      this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
+      this.scatterLevel = Math.max(1, Math.round(Math.log2((def.radius * Math.PI * 0.5) / 230)));
+      this.grassLevel = this.scatterLevel + 2;
+      for (let f = 0; f < 6; f++) this.roots.push(this.node(f, 0, 0, 0));
+    }
+    if (def.ring) {
+      this.ring = ringMesh(def);
+      this.group.add(this.ring);
+    }
+    this.view = this.makeView();
+    const a = def.atmosphere;
+    if (a) {
+      this.lit.uTau.value.set(a.rayleigh[0] * a.scaleHeight + a.mie * a.mieHeight, a.rayleigh[1] * a.scaleHeight + a.mie * a.mieHeight, a.rayleigh[2] * a.scaleHeight + a.mie * a.mieHeight);
+      this.lit.uAtmoH.value = a.scaleHeight;
+    }
+    this.lit.uPR.value = def.radius;
+    this.lit.uSunE.value.copy(this.sunE);
+    this.lit.uSkyAmb.value.copy(this.view.skyAmb);
+  }
+
+  private node(face: number, level: number, x: number, y: number, h = 0): Node {
+    const s = 2 / (1 << level);
+    const d = faceDir(face, -1 + (x + 0.5) * s, -1 + (y + 0.5) * s, [0, 0, 0]);
+    return { face, level, x, y, size: nodeSize(this.def.radius, level), dir: new THREE.Vector3(...d), h, mesh: null, job: null, kids: null, scatter: null, grass: null, dist: 0 };
+  }
+
+  private makeView(): PlanetView {
+    const d = this.def, a = d.atmosphere, c = d.clouds, o = d.ocean;
+    const sky = new THREE.Color(0, 0, 0);
+    if (a) {
+      const t = [a.rayleigh[0] * a.scaleHeight, a.rayleigh[1] * a.scaleHeight, a.rayleigh[2] * a.scaleHeight];
+      const m = a.mie * a.mieHeight;
+      // Skylight reaching the ground at noon, from the same optical depths the sky is drawn with.
+      sky.setRGB(1 - Math.exp(-t[0]! * 1.6 - m * a.mieColor[0]), 1 - Math.exp(-t[1]! * 1.6 - m * a.mieColor[1]), 1 - Math.exp(-t[2]! * 1.6 - m * a.mieColor[2]));
+      sky.multiply(this.sunE).multiplyScalar(0.42);
+    }
+    return {
+      c: new THREE.Vector3(), r: d.radius, alt: 1e9, sunD: this.sunDir, sunE: this.sunE, toLocal: new THREE.Matrix3(), camTile: new THREE.Vector3(),
+      betaR: a ? new THREE.Vector3(...a.rayleigh) : new THREE.Vector3(), betaM: a?.mie ?? 0, mieCol: new THREE.Color(...(a?.mieColor ?? [1, 1, 1])),
+      hr: a?.scaleHeight ?? 1, hm: a?.mieHeight ?? 1, top: a?.top ?? 1, g: a?.g ?? 0.7,
+      atmo: !!a, ocean: !!o, cloud: !!c, giant: this.giant,
+      waterCol: new THREE.Color(...(o?.color ?? [0, 0, 0])), absorb: new THREE.Vector3(...(o?.absorb ?? [0, 0, 0])), wave: o?.wave ?? 0,
+      skyAmb: sky, starAmb: new THREE.Color(0.035, 0.04, 0.055),
+      cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
+    };
+  }
+
+  spin(time: number) {
+    this.quat.setFromAxisAngle(this.axis, ((time / this.def.day) * TAU + this.def.phase) % TAU);
+    if (this.giant || this.ring) {
+      // Tip the poles over to match the spin axis.
+      this.quat.multiply(tmpQ.setFromUnitVectors(tmpA.set(0, 1, 0), this.axis));
+    }
+  }
+
+  /** World position to planet axes. */
+  toLocal(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(world).sub(this.pos).applyQuaternion(tmpQ.copy(this.quat).invert());
+  }
+  /** Ground height above the datum beneath a world position. */
+  groundHeight(world: THREE.Vector3): number {
+    if (!this.terrain) return 0;
+    const l = this.toLocal(world, tmpB).normalize();
+    return this.terrain.height(l.x, l.y, l.z);
+  }
+  heightAt(localDir: THREE.Vector3): number {
+    return this.terrain ? this.terrain.height(localDir.x, localDir.y, localDir.z) : 0;
+  }
+
+  get atmoTop() {
+    return this.def.atmosphere?.top ?? 0;
+  }
+  get busy() {
+    return this.chunks;
+  }
+
+  update(cam: THREE.Vector3, viewRot: THREE.Matrix4, time: number, pool: BuildPool, detail: boolean) {
+    this.group.position.copy(this.pos).sub(cam);
+    this.group.quaternion.copy(this.quat);
+    const local = this.toLocal(cam, new THREE.Vector3());
+    const dist = local.length();
+    const alt = dist - this.def.radius;
+
+    const v = this.view;
+    v.c.copy(this.group.position);
+    v.alt = alt;
+    v.toLocal.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(tmpQ.copy(this.quat).invert()));
+    const m = (a: number) => a - Math.floor(a / VOL_PERIOD) * VOL_PERIOD;
+    v.camTile.set(m(local.x), m(local.y), m(local.z));
+
+    this.lit.uPC.value.copy(this.group.position).applyMatrix4(viewRot);
+    this.lit.uSunV.value.copy(this.sunDir).applyMatrix4(viewRot);
+    if (this.gmat) {
+      const u = this.gmat.uniforms;
+      (u.uSunW!.value as THREE.Vector3).copy(this.sunDir);
+      (u.uSunE!.value as THREE.Color).copy(this.sunE);
+      (u.uPole!.value as THREE.Vector3).copy(this.axis);
+      u.uTime!.value = time;
+    }
+    if (this.ring) {
+      const u = (this.ring.material as THREE.ShaderMaterial).uniforms;
+      (u.uSunW!.value as THREE.Vector3).copy(this.sunDir);
+      (u.uSunE!.value as THREE.Color).copy(this.sunE);
+      (u.uCenter!.value as THREE.Vector3).copy(this.group.position);
+    }
+    if (this.giant) return;
+
+    // A world a couple of pixels wide needs no mesh.
+    const visible = this.def.radius / dist > 0.0012;
+    this.group.visible = visible || !!this.ring;
+    if (!visible) return;
+    if (detail && !this.flora && alt < 20_000) this.flora = new FloraKit(this.def, this.lit, this.tex);
+    if (this.flora) this.flora.update(time);
+    this.chunks = 0;
+    const horizonR = this.def.radius - (this.def.ocean ? 0 : 1500);
+    const horizon = Math.sqrt(Math.max(0, dist * dist - horizonR * horizonR));
+    for (const n of this.roots) this.visit(n, local, horizon, pool, detail);
+  }
+
+  private visit(n: Node, cam: THREE.Vector3, horizon: number, pool: BuildPool, detail: boolean) {
+    const R = this.def.radius;
+    n.dist = tmpA.copy(n.dir).multiplyScalar(R + n.h).distanceTo(cam);
+    const edge = Math.max(n.dist - n.size * 0.6, 0);
+    const K = this.spec.splitK * (n.kids ? 0.9 : 1);
+    const wantSplit = n.level < (detail ? this.maxLevel : 3) && edge * K < n.size * 0.62;
+
+    if (!n.mesh && !n.job) {
+      n.job = pool.request({ kind: 'chunk', planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y }, edge / n.size, (r) => this.install(n, r as ChunkResult));
+    } else if (n.job) n.job.priority = edge / n.size;
+    this.scatter(n, edge, pool);
+
+    if (wantSplit && n.mesh) {
+      n.kids ??= [0, 1, 2, 3].map((i) => this.node(n.face, n.level + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1), n.h));
+      let ready = true;
+      for (const k of n.kids) if (!k.mesh) ready = false;
+      for (const k of n.kids) this.visit(k, cam, horizon, pool, detail);
+      if (ready) {
+        n.mesh.visible = false;
+        return;
+      }
+      for (const k of n.kids) this.hide(k);
+    } else if (n.kids) {
+      for (const k of n.kids) this.drop(k);
+      n.kids = null;
+    }
+    if (n.mesh) {
+      const rad = n.mesh.geometry.boundingSphere!.radius;
+      const far = Math.sqrt(Math.max(0, 2 * R * Math.max(0, n.h + 1500)));
+      n.mesh.visible = n.dist - rad < horizon + far;
+      if (n.mesh.visible) this.chunks++;
+    }
+  }
+
+  private hide(n: Node) {
+    if (n.mesh) n.mesh.visible = false;
+    n.kids?.forEach((k) => this.hide(k));
+  }
+
+  private install(n: Node, r: ChunkResult) {
+    n.job = null;
+    const g = new THREE.BufferGeometry();
+    g.setIndex(getIndex());
+    g.setAttribute('position', new THREE.BufferAttribute(r.position, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(r.normal, 4, true));
+    g.setAttribute('aCol', new THREE.BufferAttribute(r.color, 4, true));
+    g.setAttribute('aMat', new THREE.BufferAttribute(r.mat, 4, true));
+    g.setAttribute('aTile', new THREE.BufferAttribute(r.tile, 3));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
+    n.h = clamp(r.maxH, 0, 9000) * (n.level > 3 ? 1 : 0);
+    const mesh = new THREE.Mesh(g, this.mat!);
+    mesh.position.set(...r.center);
+    mesh.receiveShadow = n.level >= this.maxLevel - 3;
+    mesh.visible = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    n.mesh = mesh;
+    this.group.add(mesh);
+  }
+
+  private scatter(n: Node, edge: number, pool: BuildPool) {
+    if (!this.flora) return;
+    const place = (kind: 'scatter' | 'grass'): Scatter => {
+      const s: Scatter = { job: null, group: null };
+      s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y }, 0.4 + edge / 400, (r) => {
+        s.job = null;
+        s.group = this.flora!.instantiate(r as ScatterResult, n.size);
+        this.group.add(s.group);
+      });
+      return s;
+    };
+    if (n.level === this.scatterLevel) {
+      n.scatter ??= place('scatter');
+      if (n.scatter.group) this.flora.lod(n.scatter.group, edge);
+    }
+    if (n.level === this.grassLevel && this.def.flora) {
+      if (edge < this.spec.grass) n.grass ??= place('grass');
+      else if (n.grass && edge > this.spec.grass * 1.4) {
+        this.dropScatter(n.grass);
+        n.grass = null;
+      }
+      if (n.grass?.group) n.grass.group.visible = edge < this.spec.grass * 1.1;
+    }
+    if (this.flora) this.flora.grassRange.value = this.spec.grass;
+  }
+
+  private dropScatter(s: Scatter | null) {
+    if (!s) return;
+    if (s.job) s.job.cancelled = true;
+    s.job = null;
+    if (s.group) {
+      this.group.remove(s.group);
+      s.group.children.forEach((c) => (c as THREE.InstancedMesh).dispose());
+      s.group = null;
+    }
+  }
+
+  private drop(n: Node) {
+    if (n.job) n.job.cancelled = true;
+    n.job = null;
+    this.dropScatter(n.scatter);
+    this.dropScatter(n.grass);
+    n.scatter = n.grass = null;
+    if (n.mesh) {
+      this.group.remove(n.mesh);
+      // Free this chunk's buffers but keep the shared index alive.
+      n.mesh.geometry.setIndex(null);
+      n.mesh.geometry.dispose();
+      n.mesh = null;
+    }
+    n.kids?.forEach((k) => this.drop(k));
+    n.kids = null;
+  }
+
+  dispose() {
+    for (const n of this.roots) this.drop(n);
+    this.mat?.dispose();
+    this.gmat?.dispose();
+    this.flora?.dispose();
+  }
+}
+export { TILE };

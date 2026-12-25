@@ -1,0 +1,24 @@
+@import '@fontsource/barlow-semi-condensed/latin-400.css';
+@import '@fontsource/barlow-semi-condensed/latin-500.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+/* The instrument palette comes from M31 itself: a gold core and a pale blue star-forming ring. */
+:root {
+  --ink: #f3eee6;
+  --dim: rgb(243 238 230 / 0.66);
+  --faint: rgb(243 238 230 / 0.28);
+  --gold: #f2c485;
+  --blue: #a9c2ff;
+  --red: #ff8a70;
+  --panel: rgb(14 13 18 / 0.72);
+  --line: rgb(243 238 230 / 0.16);
+  --font: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; color: var(--ink); overflow: hidden; font: 400 16px/1.4 var(--font); font-variant-numeric: tabular-nums; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button, input { font: inherit; color: inherit; }
+button { background: rgb(243 238 230 / 0.08); border: 1px solid var(--line); border-radius: 3px; padding: 8px 14px; cursor: pointer; }
+button:hover { background: rgb(243 238 230 / 0.16); }
+button.primary { background: var(--gold); border-color: var(--gold); color: #1a130a; font-weight: 600; }
+button.primary:hover { background: #ffd9a3; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }

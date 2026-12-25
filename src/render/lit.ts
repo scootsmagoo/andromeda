@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { LIT_PARS } from './shaders/common';
+
+/** Light and air around one planet, shared by every material near it. */
+export interface LitUniforms {
+  [k: string]: THREE.IUniform;
+  uPC: { value: THREE.Vector3 }; uPR: { value: number }; uSunV: { value: THREE.Vector3 }; uSunE: { value: THREE.Color };
+  uTau: { value: THREE.Vector3 }; uAtmoH: { value: number }; uSkyAmb: { value: THREE.Color }; uStarAmb: { value: THREE.Color };
+}
+export const makeLit = (): LitUniforms => ({
+  uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
+  uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
+});
+
+interface Hooks {
+  uniforms?: Record<string, THREE.IUniform>;
+  vertPars?: string;
+  /** Runs after `transformed` exists. */
+  vertBegin?: string;
+  vertNormal?: string;
+  fragPars?: string;
+  color?: string;
+  normal?: string;
+  rough?: string;
+  emissive?: string;
+  key: string;
+}
+
+/**
+ * Replaces three's directional light with our star: coloured by the air it crosses, gone at night,
+ * per pixel, so one planet shows day, dusk and night at once. Shadows still come from three.
+ */
+export function patchLit<T extends THREE.MeshStandardMaterial>(mat: T, lit: LitUniforms, h: Hooks = { key: '' }): T {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, lit, h.uniforms ?? {});
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${h.vertPars ?? ''}`);
+    if (h.vertNormal) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${h.vertNormal}`);
+    if (h.vertBegin) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${h.vertBegin}`);
+    let f = s.fragmentShader;
+    f = f.replace('#include <common>', `#include <common>\n${LIT_PARS}\n${h.fragPars ?? ''}`);
+    const begin = THREE.ShaderChunk.lights_fragment_begin
+      .replace('getDirectionalLightInfo( directionalLight, directLight );', 'directLight.visible = true; directLight.direction = uSunV; directLight.color = sunAt( geometryPosition );')
+      .replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ) + skyAt( geometryPosition, geometryNormal );');
+    f = f.replace('#include <lights_fragment_begin>', begin);
+    f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #if defined( RE_IndirectSpecular )
+        radiance += skyAt( geometryPosition, reflect( -geometryViewDir, geometryNormal ) ) * 0.3183;
+      #endif`);
+    if (h.color) f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${h.color}`);
+    if (h.normal) f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${h.normal}`);
+    if (h.rough) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${h.rough}`);
+    if (h.emissive) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${h.emissive}`);
+    s.fragmentShader = f;
+  };
+  mat.customProgramCacheKey = () => `lit-${h.key}`;
+  return mat;
+}
+
+/** Ground: vertex biome colours broken up by three scales of triplanar detail. */
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  return patchLit(m, lit, {
+    key: 'terrain',
+    uniforms: { uDetail: { value: detail }, uLava: { value: lava } },
+    vertPars: 'attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;',
+    vertBegin: 'vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;',
+    fragPars: `
+      uniform sampler2D uDetail; uniform vec3 uLava; uniform mat3 normalMatrix;
+      varying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;
+      vec4 triD(float s, vec3 w) { return texture2D(uDetail, vTile.yz / s) * w.x + texture2D(uDetail, vTile.xz / s) * w.y + texture2D(uDetail, vTile.xy / s) * w.z; }
+      vec3 triN(float s, vec3 w, out float hgt) {
+        vec4 a = texture2D(uDetail, vTile.yz / s), b = texture2D(uDetail, vTile.xz / s), c = texture2D(uDetail, vTile.xy / s);
+        hgt = a.r * w.x + b.r * w.y + c.r * w.z;
+        return vec3(0.0, a.gb - 0.5) * w.x + vec3(b.g - 0.5, 0.0, b.b - 0.5) * w.y + vec3(c.gb - 0.5, 0.0) * w.z;
+      }
+      vec3 gBump; float gRock, gSnow, gLava, gFine;`,
+    color: `
+      {
+        vec3 ln = normalize(vLN);
+        vec3 w = pow(abs(ln), vec3(5.0)); w /= w.x + w.y + w.z;
+        float h1, h2, h3;
+        vec3 n1 = triN(4.0, w, h1), n2 = triN(32.0, w, h2), n3 = triN(256.0, w, h3);
+        float h4 = triD(2048.0, w).r;
+        float vd = length(vViewPosition);
+        float f1 = 1.0 - smoothstep(20.0, 160.0, vd), f2 = 1.0 - smoothstep(300.0, 2500.0, vd), f3 = 1.0 - smoothstep(4000.0, 22000.0, vd);
+        gFine = h1;
+        float mixv = (h1 - 0.5) * 0.7 * f1 + (h2 - 0.5) * 0.9 * f2 + (h3 - 0.5) * 0.8;
+        // Sharpen soft vertex blends with the texture height.
+        gRock = smoothstep(0.32, 0.68, vMat.x + mixv * 0.75 * vMat.x);
+        gSnow = smoothstep(0.38, 0.62, vMat.y + mixv * 0.6);
+        gLava = vMat.w;
+        float bumpy = mix(0.42, 1.0, gRock) * (1.0 - gSnow * 0.65);
+        gBump = (n1 * 0.85 * f1 + n2 * 1.05 * f2 + n3 * 0.85 * f3) * bumpy;
+        vec3 base = vCol.rgb * vCol.rgb;
+        float v = 1.0 + ((h1 - 0.5) * 0.7 * f1 + (h2 - 0.5) * 0.8 * f2 + (h3 - 0.5) * 0.7 + (h4 - 0.5) * 0.6) * mix(1.0, 0.35, gSnow);
+        base *= clamp(v, 0.35, 1.7);
+        base = mix(base, base * vec3(1.12, 1.0, 0.84), clamp((h3 - 0.45) * 2.0, 0.0, 1.0) * (1.0 - gSnow));
+        // Cooling crust floats on the lava, cracked by the pebble pattern.
+        diffuseColor.rgb = base * vCol.a;
+      }`,
+    normal: `
+      {
+        vec3 ln = normalize(normalize(vLN) - gBump * 1.25);
+        normal = normalize(normalMatrix * ln);
+      }`,
+    rough: 'roughnessFactor = mix(mix(0.96, 0.82, gRock), 0.62, gSnow);',
+    emissive: `
+      if (gLava > 0.01) {
+        float h2, h3; vec3 lnw = pow(abs(normalize(vLN)), vec3(5.0)); lnw /= lnw.x + lnw.y + lnw.z;
+        float a = triD(64.0, lnw).a, b = triD(512.0, lnw).r;
+        float crack = 1.0 - smoothstep(0.0, 0.5, abs(a - 0.5) * 2.0 * (0.6 + b));
+        float heat = gLava * (0.12 + 1.6 * crack * crack + 0.9 * smoothstep(0.55, 0.7, b));
+        totalEmissiveRadiance += uLava * heat * 3.2;
+      }`,
+  });
+}

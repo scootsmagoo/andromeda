@@ -137,7 +137,7 @@ void main() {
   c *= 0.72 + 0.56 * g;
   // Distant galaxies and a trace of violet stop the void from being flat black.
   c += vec3(0.0010, 0.0012, 0.0020);
-  gl_FragColor = vec4(c * 0.42, 1.0);
+  gl_FragColor = vec4(c * 0.27, 1.0);
 }
 `;
 export const SKY_VERT = /* glsl */ `

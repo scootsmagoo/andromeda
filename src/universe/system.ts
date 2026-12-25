@@ -43,21 +43,21 @@ function terrainFor(t: PlanetType, rng: Rng, R: number): TerrainParams {
   const big = clamp(R / 600e3, 0.35, 1.3);
   const base: TerrainParams = {
     contWave: R * rng.range(0.9, 1.5), contAmp: 1500 * big, land: 0, seaDepth: 0,
-    mtnWave: rng.range(18e3, 36e3) * big, mtnAmp: rng.range(2200, 4600) * big, mtnBias: 0,
-    hillWave: rng.range(2200, 4200), hillAmp: rng.range(90, 230),
+    mtnWave: rng.range(18e3, 36e3) * big, mtnAmp: rng.range(2600, 5200) * big, mtnBias: 0.09,
+    hillWave: rng.range(2200, 4200), hillAmp: rng.range(170, 420),
     duneAmp: 0, craterAmp: 0, terraceStep: 0, terraceMix: 0, crackAmp: 0,
   };
   switch (t) {
     case 'terran':
       return { ...base, land: rng.range(-0.02, 0.14), seaDepth: 1500, contAmp: 1100 * big };
     case 'ocean':
-      return { ...base, land: rng.range(-0.34, -0.2), seaDepth: 2600, contAmp: 900, mtnAmp: base.mtnAmp * 0.6 };
+      return { ...base, land: rng.range(-0.4, -0.27), seaDepth: 2600, contAmp: 900, mtnAmp: base.mtnAmp * 0.6 };
     case 'desert':
-      return { ...base, duneAmp: rng.range(25, 65), terraceStep: rng.range(160, 420), terraceMix: rng.range(0.5, 0.9), hillAmp: 170, mtnBias: -0.08 };
+      return { ...base, duneAmp: rng.range(25, 65), terraceStep: rng.range(160, 420), terraceMix: rng.range(0.5, 0.9), mtnBias: 0 };
     case 'ice':
-      return { ...base, crackAmp: rng.range(60, 220), mtnAmp: base.mtnAmp * 1.15, hillAmp: 90 };
+      return { ...base, crackAmp: rng.range(60, 220), mtnAmp: base.mtnAmp * 1.15, hillAmp: 180 };
     case 'barren':
-      return { ...base, craterAmp: 1, mtnAmp: base.mtnAmp * 0.55, contAmp: 1100 * big, hillAmp: 90, mtnBias: -0.15 };
+      return { ...base, craterAmp: 1, mtnAmp: base.mtnAmp * 0.55, contAmp: 1100 * big, hillAmp: 170, mtnBias: -0.08 };
     case 'molten':
       return { ...base, land: rng.range(0.0, 0.12), contAmp: 900, mtnAmp: base.mtnAmp * 1.1, craterAmp: 0.35, crackAmp: 120, hillAmp: 190 };
     case 'toxic':
@@ -76,7 +76,7 @@ function paletteFor(t: PlanetType, rng: Rng, hue: number): Palette {
     case 'terran': {
       // Mostly green, sometimes autumn or teal.
       const lush = rng.weighted([[hex('#4d6a2c'), 5], [hex('#7a6a2a'), 1.6], [hex('#7a3f26'), 1.2], [hex('#2f6656'), 1.4]] as const);
-      return { sand: jit(hex('#c2ad85')), low: jit(lush), lowAlt: jit(mixRgb(lush, hex('#8a7a45'), 0.55)), high: jit(hex('#6d6650')), rock: jit(hex('#6b645c')), rockAlt: jit(hex('#4b463f')), snow, seabed: hex('#6f6a4e'), grass: jit(mixRgb(lush, hex('#8fae4c'), 0.35)) };
+      return { sand: jit(hex('#c2ad85')), low: jit(lush), lowAlt: jit(mixRgb(lush, hex('#94874c'), 0.45)), high: jit(hex('#6d6650')), rock: jit(hex('#6b645c')), rockAlt: jit(hex('#4b463f')), snow, seabed: hex('#6f6a4e'), grass: jit(mixRgb(lush, hex('#8fae4c'), 0.35)) };
     }
     case 'ocean':
       return { sand: jit(hex('#e3d3aa')), low: jit(hex('#4f7a3a')), lowAlt: jit(hex('#7f8f4b')), high: jit(hex('#5e6a4c')), rock: jit(hex('#5d5a57')), rockAlt: jit(hex('#3c3a3a')), snow, seabed: hex('#b8ab7d'), grass: jit(hex('#6c9a45')) };
@@ -96,7 +96,7 @@ function paletteFor(t: PlanetType, rng: Rng, hue: number): Palette {
       return { sand: jit(hex('#a89a4e')), low: jit(hex('#7c7f3a')), lowAlt: jit(hex('#a3743a')), high: jit(hex('#6e5b3e')), rock: jit(hex('#5b5042')), rockAlt: jit(hex('#3a3830')), snow: hex('#d6d08c'), seabed: hex('#5d6a24'), grass: jit(hex('#8f9a35')) };
     default: {
       const h2 = (hue + rng.range(0.3, 0.6)) % 1;
-      return { sand: hsl((hue + 0.08) % 1, 0.45, 0.66), low: hsl(hue, 0.5, 0.42), lowAlt: hsl((hue + 0.07) % 1, 0.55, 0.32), high: hsl(h2, 0.32, 0.42), rock: hsl(h2, 0.22, 0.34), rockAlt: hsl((h2 + 0.05) % 1, 0.28, 0.2), snow: hsl((h2 + 0.5) % 1, 0.35, 0.84), seabed: hsl(hue, 0.4, 0.3), grass: hsl((hue + 0.03) % 1, 0.62, 0.52) };
+      return { sand: hsl((hue + 0.08) % 1, 0.45, 0.66), low: hsl(hue, 0.36, 0.42), lowAlt: hsl((hue + 0.07) % 1, 0.4, 0.33), high: hsl(h2, 0.32, 0.42), rock: hsl(h2, 0.22, 0.34), rockAlt: hsl((h2 + 0.05) % 1, 0.28, 0.2), snow: hsl((h2 + 0.5) % 1, 0.35, 0.84), seabed: hsl(hue, 0.4, 0.3), grass: hsl((hue + 0.03) % 1, 0.52, 0.52) };
     }
   }
 }

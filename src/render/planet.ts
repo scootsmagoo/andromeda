@@ -91,6 +91,7 @@ export class PlanetBody {
     this.lit.uPR.value = def.radius;
     this.lit.uSunE.value.copy(this.sunE);
     this.lit.uSkyAmb.value.copy(this.view.skyAmb);
+    this.lit.uStarAmb.value.copy(this.view.starAmb);
   }
 
   private node(face: number, level: number, x: number, y: number, h = 0): Node {
@@ -107,7 +108,7 @@ export class PlanetBody {
       const m = a.mie * a.mieHeight;
       // Skylight reaching the ground at noon, from the same optical depths the sky is drawn with.
       sky.setRGB(1 - Math.exp(-t[0]! * 1.6 - m * a.mieColor[0]), 1 - Math.exp(-t[1]! * 1.6 - m * a.mieColor[1]), 1 - Math.exp(-t[2]! * 1.6 - m * a.mieColor[2]));
-      sky.multiply(this.sunE).multiplyScalar(0.42);
+      sky.multiply(this.sunE).multiplyScalar(0.33);
     }
     return {
       c: new THREE.Vector3(), r: d.radius, alt: 1e9, sunD: this.sunDir, sunE: this.sunE, toLocal: new THREE.Matrix3(), camTile: new THREE.Vector3(),
@@ -115,7 +116,7 @@ export class PlanetBody {
       hr: a?.scaleHeight ?? 1, hm: a?.mieHeight ?? 1, top: a?.top ?? 1, g: a?.g ?? 0.7,
       atmo: !!a, ocean: !!o, cloud: !!c, giant: this.giant,
       waterCol: new THREE.Color(...(o?.color ?? [0, 0, 0])), absorb: new THREE.Vector3(...(o?.absorb ?? [0, 0, 0])), wave: o?.wave ?? 0,
-      skyAmb: sky, starAmb: new THREE.Color(0.035, 0.04, 0.055),
+      skyAmb: sky, starAmb: new THREE.Color(0.07, 0.08, 0.115),
       cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
     };
   }
@@ -273,7 +274,10 @@ export class PlanetBody {
         this.dropScatter(n.grass);
         n.grass = null;
       }
-      if (n.grass?.group) n.grass.group.visible = edge < this.spec.grass * 1.1;
+      if (n.grass?.group) {
+        n.grass.group.visible = edge < this.spec.grass * 1.1;
+        this.flora.lod(n.grass.group, edge);
+      }
     }
     if (this.flora) this.flora.grassRange.value = this.spec.grass;
   }

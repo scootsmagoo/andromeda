@@ -1,0 +1,450 @@
+import * as THREE from 'three';
+import { clamp, damp, lerp, smoothstep } from '../core/math';
+import type { PlanetBody } from '../render/planet';
+import type { World } from '../render/world';
+
+export type FlightMode = 'fly' | 'pulse' | 'landing' | 'landed' | 'takeoff';
+export interface FlightInput {
+  x: number; y: number; roll: number; lift: number; throttleUp: boolean; throttleDown: boolean; boost: boolean;
+}
+
+const V = () => new THREE.Vector3();
+const a = V(), b = V(), c = V();
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+const m4 = new THREE.Matrix4();
+
+/** Quaternion whose -Z looks along `f` with +Y near `up`. */
+export function lookQuat(f: THREE.Vector3, up: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+  const z = f.clone().negate().normalize();
+  const x = up.clone().cross(z);
+  if (x.lengthSq() < 1e-8) x.set(1, 0, 0).cross(z);
+  x.normalize();
+  return out.setFromRotationMatrix(m4.makeBasis(x, z.clone().cross(x), z));
+}
+
+/**
+ * Forgiving flight. Top speed follows height, so the same throttle suits skimming a valley and
+ * crossing orbit, and closing on a planet slows you down by itself. The ground cannot kill you.
+ */
+export class Flight {
+  readonly pos = V();
+  readonly quat = new THREE.Quaternion();
+  readonly vel = V();
+  mode: FlightMode = 'fly';
+  throttle = 0.4;
+  /** Eased values for the ship model, sound and camera. */
+  boost = 0;
+  pulse = 0;
+  gear = 0;
+  shake = 0;
+  target: PlanetBody | null = null;
+  attached: PlanetBody | null = null;
+  /** Fires with a reason the player should hear about. */
+  onEvent: (e: 'landed' | 'takeoff' | 'pulse-on' | 'pulse-off' | 'arrived' | 'bump' | 'horizon' | 'pressure' | 'hot') => void = () => {};
+  private rates = V();
+  private lastSpin = new THREE.Quaternion();
+  private land = { dir: V(), fwd: V(), h: 0, up: V() };
+  private parked = { pos: V(), quat: new THREE.Quaternion() };
+  private pulseAge = 0;
+  private groundCache = { h: 0, t: -1 };
+  private lifted = 0;
+  private moan = 0;
+
+  constructor(private world: World, private clearance: number) {}
+
+  get speed() {
+    return this.vel.length();
+  }
+  get body() {
+    return this.attached ?? this.world.nearest;
+  }
+  altitude(p = this.pos) {
+    return p.distanceTo(this.body.pos) - this.body.def.radius;
+  }
+  up(out: THREE.Vector3) {
+    return out.copy(this.pos).sub(this.body.pos).normalize();
+  }
+  /** Height over ground or sea. */
+  get clear() {
+    return this.altitude() - this.ground();
+  }
+  private ground(p = this.pos) {
+    const h = this.body.groundHeight(p);
+    return this.body.def.ocean ? Math.max(h, 0) : h;
+  }
+
+  /** Being near a world means turning with it. Call right after planets spin. */
+  carry() {
+    const n = this.world.findNearest(this.pos);
+    const near = this.pos.distanceTo(n.pos) < n.def.radius * 1.7;
+    const next = near ? n : null;
+    if (next !== this.attached) {
+      this.attached = next;
+      if (next) this.lastSpin.copy(next.quat);
+      return;
+    }
+    if (!next) return;
+    if (this.mode === 'landed') {
+      this.pos.copy(this.parked.pos).applyQuaternion(next.quat).add(next.pos);
+      this.quat.copy(next.quat).multiply(this.parked.quat);
+    } else {
+      q1.copy(next.quat).multiply(q2.copy(this.lastSpin).invert());
+      this.pos.sub(next.pos).applyQuaternion(q1).add(next.pos);
+      this.vel.applyQuaternion(q1);
+      this.quat.premultiply(q1).normalize();
+    }
+    this.lastSpin.copy(next.quat);
+  }
+
+  canPulse(): string | null {
+    const n = this.body;
+    const need = Math.max(n.atmoTop * 0.8, n.def.radius * 0.05);
+    if (this.altitude() < need) return `Climb to ${Math.round(need / 1000)} km to use the pulse drive`;
+    return null;
+  }
+  togglePulse(): string | null {
+    if (this.mode === 'pulse') {
+      this.endPulse('pulse-off');
+      return null;
+    }
+    if (this.mode !== 'fly') return 'Take off first';
+    const why = this.canPulse();
+    if (why) return why;
+    this.mode = 'pulse';
+    this.pulseAge = 0;
+    this.onEvent('pulse-on');
+    return null;
+  }
+  private endPulse(e: 'pulse-off' | 'arrived') {
+    this.mode = 'fly';
+    this.throttle = e === 'arrived' ? 0.35 : 0.5;
+    this.onEvent(e);
+  }
+
+  /** How far from a body's surface the pulse drive lets go. */
+  static arriveAlt(p: PlanetBody) {
+    return p.def.ring ? p.def.ring.outer * 1.25 - p.def.radius : p.def.radius * (p.giant ? 1.1 : 0.9);
+  }
+
+  toggleLanding(): string | null {
+    if (this.mode === 'landed') {
+      this.takeoff();
+      return null;
+    }
+    if (this.mode === 'landing') {
+      this.mode = 'fly';
+      this.throttle = 0.2;
+      return null;
+    }
+    if (this.mode !== 'fly') return null;
+    const n = this.body;
+    if (n.giant) return 'There is no ground down there';
+    const alt = this.clear;
+    if (alt > 2500) return 'Get below 2.5 km to land';
+    const spot = this.findSpot(n);
+    if (!spot) return 'Too steep or too wet here. Look for flatter ground';
+    this.mode = 'landing';
+    return null;
+  }
+
+  private findSpot(n: PlanetBody): boolean {
+    const up = this.up(V()), fwd = a.set(0, 0, -1).applyQuaternion(this.quat).clone();
+    fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    const side = fwd.clone().cross(up);
+    let best = Infinity;
+    const reach = clamp(this.clear * 0.6, 40, 500);
+    for (let i = 0; i < 40; i++) {
+      const ang = i * 2.4, r = reach * Math.sqrt(i / 40);
+      const p = V().copy(this.pos).addScaledVector(fwd, Math.cos(ang) * r + reach * 0.3).addScaledVector(side, Math.sin(ang) * r);
+      const dir = n.toLocal(p, V()).normalize();
+      const h = n.heightAt(dir);
+      if (n.def.ocean && h < 2) continue;
+      const { normal, rough } = this.slope(n, dir, h);
+      const s = (1 - normal.dot(dir)) * 30 + rough * 0.6 + (r / reach) * 0.4;
+      if (normal.dot(dir) < 0.9 || s > best) continue;
+      best = s;
+      this.land.dir.copy(dir);
+      this.land.up.copy(normal);
+      this.land.h = h;
+    }
+    if (best === Infinity) return false;
+    this.land.fwd.copy(fwd).applyQuaternion(q1.copy(n.quat).invert());
+    return true;
+  }
+
+  /** Best-fit ground plane under the landing gear, in planet axes. */
+  private slope(n: PlanetBody, dir: THREE.Vector3, h: number) {
+    const R = n.def.radius;
+    const t = V().set(0, 1, 0).cross(dir);
+    if (t.lengthSq() < 0.01) t.set(1, 0, 0).cross(dir);
+    t.normalize();
+    const s = dir.clone().cross(t);
+    const at = (x: number, y: number) => n.heightAt(V().copy(dir).addScaledVector(t, x / R).addScaledVector(s, y / R).normalize());
+    const hx1 = at(4, 0), hx0 = at(-4, 0), hy1 = at(0, 5), hy0 = at(0, -5);
+    const normal = dir.clone().addScaledVector(t, -(hx1 - hx0) / 8).addScaledVector(s, -(hy1 - hy0) / 10).normalize();
+    return { normal, rough: Math.abs(hx1 + hx0 - 2 * h) + Math.abs(hy1 + hy0 - 2 * h) };
+  }
+
+  takeoff() {
+    if (this.mode !== 'landed') return;
+    this.mode = 'takeoff';
+    this.lifted = 0;
+    this.throttle = 0.15;
+    this.vel.set(0, 0, 0);
+    this.onEvent('takeoff');
+  }
+
+  /** Puts the ship down instantly beside a point: used when calling it over. */
+  parkNear(n: PlanetBody, local: THREE.Vector3) {
+    this.attached = n;
+    this.lastSpin.copy(n.quat);
+    this.pos.copy(local).normalize().multiplyScalar(n.def.radius + n.heightAt(local.clone().normalize()) + 120).applyQuaternion(n.quat).add(n.pos);
+    lookQuat(a.set(1, 0, 0).addScaledVector(this.up(b), -b.x).clone(), this.up(V()), this.quat);
+    this.vel.set(0, 0, 0);
+    this.groundCache.t = -1;
+    if (this.findSpot(n)) this.mode = 'landing';
+    else this.mode = 'fly';
+  }
+
+  place(pos: THREE.Vector3, look: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)) {
+    this.pos.copy(pos);
+    lookQuat(look.clone().sub(pos), up, this.quat);
+    this.vel.copy(look).sub(pos).normalize().multiplyScalar(2000);
+    this.mode = 'fly';
+    this.gear = 0;
+    this.throttle = 0.3;
+    this.attached = null;
+    this.rates.set(0, 0, 0);
+  }
+
+  update(dt: number, inp: FlightInput) {
+    this.boost += ((inp.boost && this.mode === 'fly' ? 1 : 0) - this.boost) * damp(3, dt);
+    this.pulse += ((this.mode === 'pulse' ? 1 : 0) - this.pulse) * damp(2.2, dt);
+    this.shake *= Math.exp(-dt * 5);
+    const wantGear = this.mode === 'landing' || this.mode === 'landed' || (this.mode === 'takeoff' && this.lifted < 8);
+    this.gear = clamp(this.gear + (wantGear ? 1 : -1) * (dt / 2.6), 0, 1);
+    this.moan -= dt;
+    switch (this.mode) {
+      case 'landed':
+        this.vel.set(0, 0, 0);
+        if (inp.throttleUp || inp.lift > 0) this.takeoff();
+        return;
+      case 'landing':
+        if (inp.throttleUp || inp.lift > 0) {
+          this.mode = 'fly';
+          this.throttle = 0.25;
+        } else this.stepLanding(dt);
+        return;
+      case 'takeoff': {
+        this.lifted += dt * lerp(4, 22, smoothstep(0, 2.4, this.lifted / 12));
+        const up = this.up(a);
+        this.vel.copy(up).multiplyScalar(lerp(3, 20, smoothstep(0, 14, this.lifted)));
+        this.pos.addScaledVector(this.vel, dt);
+        this.level(dt, 1.5, 0);
+        if (this.lifted > 28) {
+          this.mode = 'fly';
+          this.throttle = 0.3;
+        }
+        return;
+      }
+      case 'pulse':
+        this.stepPulse(dt, inp);
+        break;
+      default:
+        this.stepFly(dt, inp);
+    }
+    this.keepOut(dt);
+  }
+
+  private turn(dt: number, inp: FlightInput, gain: number) {
+    const curve = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.5);
+    const dead = Math.hypot(inp.x, inp.y) < 0.05 ? 0 : 1;
+    const k = damp(5, dt);
+    this.rates.x += (-curve(inp.y) * 1.05 * gain * dead - this.rates.x) * k;
+    this.rates.y += (-curve(inp.x) * 1.0 * gain * dead - this.rates.y) * k;
+    this.rates.z += (inp.roll * 1.6 - this.rates.z) * k;
+    q1.set(this.rates.x * dt * 0.5, this.rates.y * dt * 0.5, this.rates.z * dt * 0.5, 1).normalize();
+    this.quat.multiply(q1).normalize();
+  }
+
+  /** Rolls the wings toward the horizon, leaning into turns. */
+  private level(dt: number, rate: number, bank: number) {
+    const up = this.up(b);
+    const f = a.set(0, 0, -1).applyQuaternion(this.quat);
+    const steep = Math.abs(f.dot(up));
+    if (steep > 0.97) return;
+    const right = c.set(1, 0, 0).applyQuaternion(this.quat);
+    const flat = f.clone().cross(up).normalize();
+    const roll = Math.atan2(right.dot(up), right.dot(flat));
+    q1.setFromAxisAngle(a.set(0, 0, 1), (bank - roll) * damp(rate * (1 - steep), dt));
+    this.quat.multiply(q1).normalize();
+  }
+
+  topSpeed(alt: number) {
+    return clamp(95 + Math.max(alt, 0) * 0.21, 95, 90_000);
+  }
+
+  private stepFly(dt: number, inp: FlightInput) {
+    if (inp.throttleUp) this.throttle = Math.min(1, this.throttle + dt * 0.75);
+    if (inp.throttleDown) this.throttle = Math.max(0, this.throttle - dt * 0.95);
+    this.turn(dt, inp, 1);
+    const alt = this.clear;
+    const nearGround = 1 - smoothstep(this.body.def.radius * 0.05, this.body.def.radius * 0.2, alt);
+    if (inp.roll === 0 && nearGround > 0) this.level(dt, 1.6 * nearGround, -clamp(inp.x, -1, 1) * 0.55);
+    const top = this.topSpeed(alt) * (1 + this.boost * 2.2);
+    const f = a.set(0, 0, -1).applyQuaternion(this.quat);
+    const want = b.copy(f).multiplyScalar(top * (this.throttle + this.boost * 0.35 * (1 - this.throttle)));
+    if (inp.lift) want.addScaledVector(c.set(0, 1, 0).applyQuaternion(this.quat), inp.lift * Math.max(28, top * 0.22));
+    // Heavier the faster you go, never sluggish near the ground.
+    this.vel.lerp(want, damp(alt < 3000 ? 2.1 : 1.35, dt));
+    this.pos.addScaledVector(this.vel, dt);
+  }
+
+  private stepPulse(dt: number, inp: FlightInput) {
+    this.pulseAge += dt;
+    const ramp = smoothstep(0, 2.2, this.pulseAge);
+    const t = this.target;
+    let limit = 2.6e9;
+    if (inp.throttleDown) {
+      this.endPulse('pulse-off');
+      return;
+    }
+    if (t) {
+      const to = V().copy(t.pos).sub(this.pos);
+      const d = to.length();
+      const left = d - t.def.radius - Flight.arriveAlt(t);
+      if (left < 2000 + this.vel.length() * dt) {
+        this.endPulse('arrived');
+        return;
+      }
+      limit = Math.min(limit, left * 1.15 + 1500);
+      const aim = this.steerAround(t, to, d);
+      lookQuat(aim, a.set(0, 1, 0).applyQuaternion(this.quat).clone(), q2);
+      this.quat.slerp(q2, damp(1.9, dt));
+      // Wait for the nose to come round before pouring on speed.
+      const off = a.set(0, 0, -1).applyQuaternion(this.quat).dot(aim.normalize());
+      limit *= smoothstep(0.6, 0.985, off) + 0.002;
+    } else {
+      this.turn(dt, inp, 0.55);
+    }
+    // Space opens up as you leave things behind.
+    for (const p of this.world.planets) {
+      if (p === t) continue;
+      limit = Math.min(limit, Math.max((this.pos.distanceTo(p.pos) - p.def.radius) * 0.95, 18_000));
+    }
+    limit = Math.min(limit, Math.max((this.pos.length() - this.world.sys.starRadius * 1.5) * 0.7, 5_000));
+    const f = a.set(0, 0, -1).applyQuaternion(this.quat);
+    const speed = lerp(this.vel.length(), limit * ramp, limit < this.vel.length() ? 1 : damp(3, dt));
+    this.vel.copy(f).multiplyScalar(speed);
+    this.pos.addScaledVector(this.vel, dt);
+  }
+
+  /** Aim past anything that sits between the ship and its target. */
+  private steerAround(t: PlanetBody, to: THREE.Vector3, d: number): THREE.Vector3 {
+    const dir = to.clone().divideScalar(d);
+    const check = (center: THREE.Vector3, r: number) => {
+      const oc = center.clone().sub(this.pos);
+      const along = oc.dot(dir);
+      if (along < 0 || along > d) return;
+      const miss = dir.clone().multiplyScalar(along).sub(oc);
+      const gap = miss.length();
+      const safe = r * 1.6;
+      if (gap > safe) return;
+      if (gap < 1) miss.set(0, 1, 0);
+      dir.multiplyScalar(along).addScaledVector(miss.normalize(), safe - gap).normalize();
+    };
+    for (const p of this.world.planets) if (p !== t) check(p.pos, p.def.ring ? p.def.ring.outer : p.def.radius);
+    check(new THREE.Vector3(), this.world.sys.starRadius * 2);
+    return dir;
+  }
+
+  private stepLanding(dt: number) {
+    const n = this.body, L = this.land;
+    const up = V().copy(L.dir).applyQuaternion(n.quat);
+    const goal = V().copy(up).multiplyScalar(n.def.radius + L.h).add(n.pos);
+    goal.addScaledVector(V().copy(L.up).applyQuaternion(n.quat), this.clearance);
+    const rel = V().copy(goal).sub(this.pos);
+    const down = -rel.dot(up);
+    const flat = rel.clone().addScaledVector(up, down);
+    const off = flat.length();
+    // Slide over the spot first, then settle.
+    const sink = off > 25 ? Math.min(down * 0.25, 25) * smoothstep(120, 25, off) : clamp(down * 0.62, 0.55, 45);
+    const want = flat.multiplyScalar(Math.min(1.1, 60 / Math.max(off, 1))).addScaledVector(up, -Math.min(sink, Math.max(down, 0) / Math.max(dt, 1e-3)));
+    this.vel.lerp(want, damp(down < 6 ? 6 : 2.4, dt));
+    this.pos.addScaledVector(this.vel, dt);
+    const fwd = V().copy(L.fwd).applyQuaternion(n.quat);
+    const nrm = V().copy(L.up).applyQuaternion(n.quat).lerp(up, smoothstep(3, 25, down)).normalize();
+    fwd.addScaledVector(nrm, -fwd.dot(nrm));
+    lookQuat(fwd, nrm, q2);
+    this.quat.slerp(q2, damp(2.4, dt));
+    if (down < 0.12 && off < 1.5) {
+      this.pos.copy(goal);
+      this.quat.copy(q2);
+      this.mode = 'landed';
+      this.parked.pos.copy(goal).sub(n.pos).applyQuaternion(q1.copy(n.quat).invert());
+      this.parked.quat.copy(q1).multiply(this.quat);
+      this.vel.set(0, 0, 0);
+      this.shake = 0.25;
+      this.onEvent('landed');
+    }
+  }
+
+  /** Terrain, crushing depths and stars push back instead of ending the game. */
+  private keepOut(dt: number) {
+    const n = this.world.findNearest(this.pos);
+    const up = V().copy(this.pos).sub(n.pos);
+    const r = up.length();
+    up.divideScalar(r);
+    const alt = r - n.def.radius;
+    if (n.giant) {
+      const floor = (n.def.atmosphere?.scaleHeight ?? 1e4) * 0.9;
+      if (alt < floor * 2.5) {
+        const push = smoothstep(floor * 2.5, floor, alt);
+        const vd = this.vel.dot(up);
+        if (vd < 0) this.vel.addScaledVector(up, -vd * push);
+        this.shake = Math.max(this.shake, push * 0.7);
+        if (alt < floor) this.pos.addScaledVector(up, floor - alt);
+        if (this.moan < 0) {
+          this.moan = 12;
+          this.onEvent('pressure');
+        }
+      }
+    } else if (alt < 14_000) {
+      const h = n.groundHeight(this.pos), sea = n.def.ocean ? Math.max(h, 0) : h;
+      // Look ahead so hills lift the ship before it meets them.
+      const ahead = V().copy(this.pos).addScaledVector(this.vel, 0.7);
+      const h2 = n.groundHeight(ahead), sea2 = n.def.ocean ? Math.max(h2, 0) : h2;
+      const altAhead = ahead.distanceTo(n.pos) - n.def.radius;
+      const need = Math.max(sea2, sea) + 9 - altAhead;
+      if (need > 0) this.vel.addScaledVector(up, Math.min(need * 2.6 * dt * 3, 400));
+      const low = sea + 4 - alt;
+      if (low > 0) {
+        this.pos.addScaledVector(up, low);
+        const vd = this.vel.dot(up);
+        if (vd < 0) {
+          this.vel.addScaledVector(up, -vd * 1.15);
+          if (vd < -25) {
+            this.shake = Math.min(1, -vd / 160);
+            this.onEvent('bump');
+          }
+        }
+      }
+    }
+    const sr = this.world.sys.starRadius, hole = this.world.sys.star.kind === 'blackhole';
+    const d = this.pos.length();
+    if (hole) {
+      if (d < sr * 1.6) this.onEvent('horizon');
+    } else if (d < sr * 1.9) {
+      this.shake = 0.5;
+      const out = V().copy(this.pos).divideScalar(d);
+      const vd = this.vel.dot(out);
+      if (vd < 0) this.vel.addScaledVector(out, -vd);
+      if (d < sr * 1.6) this.pos.copy(out.multiplyScalar(sr * 1.6));
+      if (this.moan < 0) {
+        this.moan = 12;
+        this.onEvent('hot');
+      }
+    }
+    if (this.mode === 'pulse' && this.pulseAge > 2.5 && this.altitude() < Math.max(n.atmoTop, n.def.radius * 0.04)) this.endPulse('pulse-off');
+  }
+}

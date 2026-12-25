@@ -1,0 +1,37 @@
+import type { Quality } from '../render/pipeline';
+
+export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith'; name: string; where: string }
+export interface SaveData {
+  v: 1;
+  address: string | null;
+  planet: number;
+  log: Discovery[];
+  read: string[];
+  places: { name: string; address: string; note: string }[];
+  hints: string[];
+  quality: Quality;
+  volume: number;
+  look: number;
+  invertY: boolean;
+}
+const KEY = 'andromeda.save';
+
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false });
+
+/** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
+export function loadSave(): SaveData {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
+    if (raw?.v === 1) return { ...fresh(), ...raw };
+  } catch {
+    // Fall through to a new game.
+  }
+  return fresh();
+}
+export function storeSave(s: SaveData) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    // Private windows may refuse. The game still runs.
+  }
+}

@@ -1,0 +1,74 @@
+.hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; text-shadow: 0 0 5px rgb(0 0 0 / 0.85), 0 1px 2px rgb(0 0 0 / 0.8); transition: opacity 0.4s; }
+.hud.off { opacity: 0; }
+.hud p { margin: 0; }
+.hud-flight { position: absolute; left: 36px; bottom: 30px; }
+.hud-speed { font-size: 40px; font-weight: 500; line-height: 1; }
+.hud-speed small, .hud-alt small { font-size: 16px; font-weight: 400; color: var(--dim); margin-left: 4px; }
+.hud-alt { font-size: 18px; margin-top: 6px !important; }
+.hud-bar { width: 190px; height: 4px; margin-top: 12px; background: var(--faint); border-radius: 2px; overflow: hidden; }
+.hud-bar i { display: block; height: 100%; width: 100%; background: var(--ink); transform-origin: left; }
+.hud-bar.hot i { background: var(--gold); }
+.hud-place { position: absolute; right: 36px; bottom: 30px; text-align: right; max-width: 320px; }
+.hud-place b { display: block; font-size: 21px; font-weight: 600; line-height: 1.15; }
+.hud-place span { color: var(--dim); display: block; }
+.hud-prompt { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: flex; gap: 18px; }
+.hud-prompt span { display: flex; align-items: center; gap: 8px; }
+kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padding: 5px 7px; text-align: center; border-radius: 3px; background: rgb(243 238 230 / 0.92); color: #17151b; text-shadow: none; }
+.hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: 80vw; transition: opacity 0.4s; }
+.hud-hint:empty { opacity: 0; }
+.hud-toasts { position: absolute; left: 36px; top: 34px; display: grid; gap: 8px; width: 330px; }
+.hud-toast { background: var(--panel); border-radius: 4px; padding: 9px 13px; text-shadow: none; animation: toast 6s forwards; }
+.hud-toast b { display: block; font-weight: 600; }
+.hud-toast span { color: var(--dim); }
+@keyframes toast { 0% { opacity: 0; transform: translateX(-14px); } 5%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.hud-banner { position: absolute; left: 0; right: 0; top: 21%; text-align: center; opacity: 0; transition: opacity 0.9s; }
+.hud-banner.on { opacity: 1; }
+.hud-banner b { display: block; font-size: 52px; font-weight: 500; line-height: 1.05; }
+.hud-banner span { font-size: 19px; color: var(--ink); }
+.hud-stick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.hud-stick::before { content: ''; position: absolute; width: 5px; height: 5px; left: -2.5px; top: -2.5px; border-radius: 50%; background: rgb(243 238 230 / 0.7); }
+.hud-stick i { position: absolute; width: 20px; height: 20px; left: -10px; top: -10px; border: 1.5px solid var(--ink); border-radius: 50%; }
+.hud-stick.foot i { display: none; }
+.mark { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 15px; line-height: 1.2; }
+.mark::before { content: ''; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border: 1.5px solid currentColor; border-radius: 50%; }
+.mark span { position: absolute; left: 14px; top: -10px; }
+.mark span small { display: block; font-size: 14px; color: var(--dim); }
+.mark.moon { opacity: 0.8; }
+.mark.target { color: var(--gold); }
+.mark.target::before { width: 24px; height: 24px; left: -12px; top: -12px; border-width: 2px; }
+.mark.target span { left: 20px; font-weight: 600; }
+.mark.aim::before { background: currentColor; }
+.mark.poi { color: var(--blue); }
+.mark.poi::before { border-radius: 1px; transform: rotate(45deg); }
+.mark.edge span { left: 50%; transform: translateX(-50%); top: 12px; text-align: center; }
+.hud-read { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); width: min(560px, 80vw); padding: 20px 26px; background: rgb(14 13 18 / 0.86); border-radius: 4px; text-shadow: none; opacity: 0; transition: opacity 0.5s; }
+.hud-read.on { opacity: 1; }
+.hud-read b { font-weight: 600; color: var(--gold); }
+.hud-read p { font-size: 21px; line-height: 1.38; margin-top: 6px; }
+.hud-jet { position: absolute; left: 50%; top: calc(50% + 46px); width: 70px; margin-left: -35px; height: 3px; background: var(--faint); transition: opacity 0.3s; }
+.hud-jet i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+
+.sheet { position: fixed; inset: 0; z-index: 40; display: flex; }
+.sheet[hidden] { display: none; }
+.title { align-items: flex-end; padding: 0 0 9vh 6vw; background: linear-gradient(90deg, rgb(0 0 0 / 0.55), transparent 60%); }
+.title h1 { font-size: clamp(64px, 11vw, 148px); font-weight: 500; line-height: 0.9; margin: 0 0 14px; letter-spacing: -0.015em; }
+.title p { font-size: 21px; margin: 0 0 26px; max-width: 30em; }
+.title .row, .pause .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.title button { font-size: 19px; padding: 12px 24px; }
+.title small { display: block; margin-top: 18px; font-size: 15px; color: var(--dim); }
+.pause { background: rgb(8 7 11 / 0.8); align-items: center; justify-content: center; }
+.pause > div { width: min(920px, 92vw); max-height: 92vh; overflow: auto; }
+.pause h2 { font-size: 40px; font-weight: 500; margin: 0 0 18px; }
+.pause h3 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+.pause .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 30px; margin: 26px 0 0; }
+.pause dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; align-items: center; }
+.pause dt { text-align: right; } .pause dd { margin: 0; color: var(--dim); }
+.pause ul { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow: auto; }
+.pause li { padding: 4px 0; } .pause li span { color: var(--dim); display: block; font-size: 15px; }
+.pause label { display: grid; gap: 4px; margin-bottom: 14px; }
+.pause input[type=range] { width: 100%; accent-color: var(--gold); }
+.pause select { font: inherit; color: var(--ink); background: #1b1a21; border: 1px solid var(--line); border-radius: 3px; padding: 7px; }
+.loading { position: fixed; inset: 0; z-index: 50; background: #000; display: grid; place-items: center; font-size: 19px; color: var(--dim); transition: opacity 0.8s; }
+@media (max-width: 860px) { .pause .cols { grid-template-columns: 1fr; } }
+@media (max-width: 1240px) { .hud-toasts { top: 104px; } }
+@media (prefers-reduced-motion: reduce) { .hud-toast { animation-timing-function: step-end; } }

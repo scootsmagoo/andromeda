@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import './hud.css';
+import { el, fmtDist, fmtSpeed } from './dom';
+
+export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim'; edge?: boolean }
+
+const setText = (e: HTMLElement, t: string) => {
+  if (e.textContent !== t) e.textContent = t;
+};
+
+/** Everything drawn over the world during play. Plain DOM, updated only when values change. */
+export class Hud {
+  readonly root = el('div', 'hud');
+  private speed = el('span');
+  private unit = el('small');
+  private alt = el('p', 'hud-alt');
+  private bar = el('i');
+  private barBox = el('div', 'hud-bar', this.bar);
+  private flight = el('div', 'hud-flight', el('p', 'hud-speed', this.speed, this.unit), this.alt, this.barBox);
+  private placeName = el('b');
+  private placeSub = el('span');
+  private prompt = el('div', 'hud-prompt');
+  private promptKey = '';
+  private hint = el('div', 'hud-hint');
+  private toasts = el('div', 'hud-toasts');
+  private bannerT = el('b');
+  private bannerS = el('span');
+  private banner = el('div', 'hud-banner', this.bannerT, this.bannerS);
+  private stickDot = el('i');
+  private stick = el('div', 'hud-stick', this.stickDot);
+  private readT = el('b');
+  private readP = el('p');
+  private readBox = el('div', 'hud-read', this.readT, this.readP);
+  private jetI = el('i');
+  private jet = el('div', 'hud-jet', this.jetI);
+  private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement }>();
+  private layer = el('div');
+  private bannerTimer = 0;
+  private readTimer = 0;
+
+  constructor(parent: HTMLElement) {
+    this.root.append(this.layer, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
+    parent.append(this.root);
+  }
+
+  show(on: boolean) {
+    this.root.classList.toggle('off', !on);
+  }
+
+  setFlight(v: number, altitude: number | null, bar: number, hot: boolean) {
+    const [n, u] = fmtSpeed(v);
+    setText(this.speed, n);
+    setText(this.unit, u);
+    setText(this.alt, altitude === null ? '' : `${fmtDist(Math.max(altitude, 0))} up`);
+    this.bar.style.transform = `scaleX(${bar.toFixed(3)})`;
+    this.barBox.classList.toggle('hot', hot);
+  }
+  setPlace(name: string, sub: string) {
+    setText(this.placeName, name);
+    setText(this.placeSub, sub);
+  }
+  setStick(x: number, y: number, mode: 'ship' | 'foot' | 'none') {
+    this.stick.style.display = mode === 'none' ? 'none' : '';
+    this.stick.classList.toggle('foot', mode === 'foot');
+    const r = Math.min(innerWidth, innerHeight) * 0.13;
+    this.stickDot.style.transform = `translate(${(x * r).toFixed(1)}px, ${(y * r).toFixed(1)}px)`;
+  }
+  setJet(f: number | null) {
+    this.jet.style.opacity = f === null || f > 0.995 ? '0' : '1';
+    if (f !== null) this.jetI.style.transform = `scaleX(${f.toFixed(3)})`;
+  }
+  setPrompts(list: [string, string][]) {
+    const k = list.map((p) => p.join(':')).join('|');
+    if (k === this.promptKey) return;
+    this.promptKey = k;
+    this.prompt.replaceChildren(...list.map(([key, text]) => el('span', '', el('kbd', '', key), text)));
+  }
+  setHint(t: string) {
+    setText(this.hint, t);
+  }
+  toast(title: string, sub = '') {
+    for (const old of [...this.toasts.children]) if (old.firstChild?.textContent === title) old.remove();
+    const t = el('div', 'hud-toast', el('b', '', title), sub && el('span', '', sub));
+    this.toasts.append(t);
+    while (this.toasts.children.length > 4) this.toasts.firstChild!.remove();
+    setTimeout(() => t.remove(), 6100);
+  }
+  announce(title: string, sub: string, secs = 5) {
+    setText(this.bannerT, title);
+    setText(this.bannerS, sub);
+    this.banner.classList.add('on');
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = window.setTimeout(() => this.banner.classList.remove('on'), secs * 1000);
+  }
+  read(title: string, text: string) {
+    setText(this.readT, title);
+    setText(this.readP, text);
+    this.readBox.classList.add('on');
+    clearTimeout(this.readTimer);
+    this.readTimer = window.setTimeout(() => this.readBox.classList.remove('on'), 5000 + text.length * 75);
+  }
+
+  setMarkers(list: Marker[], cam: THREE.PerspectiveCamera, camPos: THREE.Vector3) {
+    const seen = new Set<string>();
+    const inv = cam.quaternion.clone().invert();
+    const ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect;
+    const v = new THREE.Vector3();
+    const used: [number, number][] = [];
+    for (const m of list) {
+      v.copy(m.pos).sub(camPos);
+      const d = v.length();
+      v.applyQuaternion(inv);
+      let x = v.x / (-v.z * tx), y = v.y / (-v.z * ty);
+      let off = v.z > 0 || Math.abs(x) > 0.96 || Math.abs(y) > 0.93;
+      if (off && !m.edge) continue;
+      if (off) {
+        const l = Math.hypot(v.x / tx, v.y / ty) || 1;
+        x = v.x / tx / l;
+        y = v.y / ty / l;
+        const k = Math.min(0.9 / Math.max(Math.abs(x), 1e-3), 0.8 / Math.max(Math.abs(y), 1e-3));
+        x *= Math.min(k, 1);
+        y *= Math.min(k, 1);
+      }
+      seen.add(m.key);
+      let e = this.marks.get(m.key);
+      if (!e) {
+        const name = document.createTextNode('') as unknown as HTMLElement;
+        const sub = el('small');
+        const label = el('span', '', name, sub);
+        e = { root: el('div', '', label), name, sub, label };
+        this.marks.set(m.key, e);
+        this.layer.append(e.root);
+      }
+      const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight;
+      e.root.className = `mark ${m.kind}${off ? ' edge' : ''}`;
+      e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      // Earlier markers win; later ones that would overlap lose their text.
+      const clash = m.kind !== 'target' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
+      e.label.style.display = clash ? 'none' : '';
+      if (!clash) used.push([px, py]);
+      setText(e.name, m.label);
+      setText(e.sub, m.sub ?? fmtDist(d));
+    }
+    for (const [k, e] of this.marks)
+      if (!seen.has(k)) {
+        e.root.remove();
+        this.marks.delete(k);
+      }
+  }
+}

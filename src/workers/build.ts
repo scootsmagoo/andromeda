@@ -195,8 +195,8 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
         t.surface(d[0], d[1], d[2], h, 1 / Math.sqrt(1 + gx * gx + gy * gy), smp);
         gs[j * CW + i] = def.ocean && h < 2 ? 0 : smp.green;
       }
-    const want = Math.floor(metres * metres * 0.62 * flora.grass);
-    const n = Math.min(5200, want);
+    const want = Math.floor(metres * metres * 1.15 * flora.grass);
+    const n = Math.min(5600, want);
     const blades = bag('grass'), blooms = bag('bloom');
     for (let k = 0; k < n; k++) {
       const fu = rng.next(), fv = rng.next(), keep = rng.next();
@@ -232,7 +232,7 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
       return { x, y, z, h, slope };
     };
     if (flora && flora.trees > 0) {
-      const n = Math.floor(190 * area);
+      const n = Math.floor(330 * area);
       for (let k = 0; k < n; k++) {
         const fu = rng.next(), fv = rng.next(), keep = rng.next(), size2 = rng.next(), kind = rng.next(), yaw = rng.range(0, 6.28), tint = rng.range(0.75, 1.15);
         faceDir(q.face, u0 + fu * size, v0 + fv * size, d);

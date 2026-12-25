@@ -134,7 +134,7 @@ export class Terrain {
     const patch = n1.fbm(x + 900, y, z, 2600, 5, 40, 0.6);
     const lat = Math.abs(dy);
 
-    const v = saturate(0.5 + broad * 0.9 + patch * 0.35);
+    const v = saturate(0.4 + broad * 0.9 + patch * 0.35);
     let r = lerp(p.low[0], p.lowAlt[0], v), g = lerp(p.low[1], p.lowAlt[1], v), b = lerp(p.low[2], p.lowAlt[2], v);
     const blend = (c: Rgb, t: number) => {
       r += (c[0] - r) * t;
@@ -143,7 +143,7 @@ export class Terrain {
     };
     const alt = saturate((h + patch * 400) / 3200);
     blend(p.high, smoothstep(0.12, 0.6, alt));
-    let green = this.hasSea || d.flora ? 1 - smoothstep(0.2, 0.75, v) * 0.8 : 0;
+    let green = this.hasSea || d.flora ? 1 - smoothstep(0.35, 0.95, v) * 0.7 : 0;
     green *= 1 - smoothstep(0.25, 0.55, alt);
 
     if (this.hasSea) {
@@ -162,7 +162,7 @@ export class Terrain {
     green *= 1 - rock;
 
     // Snow creeps downhill toward the poles.
-    const line = d.snowLine - (d.type === 'terran' || d.type === 'ocean' || d.type === 'exotic' ? smoothstep(0.45, 0.95, lat) * (d.snowLine + 500) : 0);
+    const line = d.snowLine - (d.type === 'terran' || d.type === 'ocean' || d.type === 'exotic' ? smoothstep(0.62, 0.98, lat) * (d.snowLine + 500) : 0);
     let snow = d.snowLine > 1e8 ? 0 : smoothstep(-160, 260, h - line + patch * 420 + broad * 260);
     if (d.type === 'desert' || d.type === 'barren') snow = smoothstep(0.93, 0.98, lat + patch * 0.02) * 0.9;
     snow *= 1 - smoothstep(0.2, 0.42, steep);

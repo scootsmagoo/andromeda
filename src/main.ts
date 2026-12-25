@@ -1,9 +1,50 @@
-import * as THREE from 'three';
+import './ui/theme.css';
+import { Game } from './game/game';
+import { loadSave } from './game/save';
+import type { Quality } from './render/pipeline';
 import { World } from './render/world';
-import { starsNear } from './universe/galaxy';
-import { generateSystem } from './universe/system';
-(window as any).gen = generateSystem;
-const q = new URLSearchParams(location.search);
-document.body.style.margin = '0';
-const w = new World(document.getElementById('view') as HTMLCanvasElement, (q.get('q') as any) ?? 'low');
-(window as any).W = w; (window as any).T = THREE; (window as any).near = starsNear;
+import { el } from './ui/dom';
+
+const params = new URLSearchParams(location.search);
+const loading = el('div', 'loading', 'Charting Andromeda');
+document.body.append(loading);
+
+function fail(why: string) {
+  loading.style.opacity = '1';
+  loading.textContent = why;
+  if (!loading.isConnected) document.body.append(loading);
+}
+
+function boot() {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
+  const quality = (params.get('quality') as Quality | null) ?? loadSave().quality;
+  let game: Game;
+  try {
+    const world = new World(canvas, quality);
+    game = new Game(world, document.body, canvas);
+  } catch (e) {
+    console.error(e);
+    fail('Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');
+    return;
+  }
+  // Handy in the browser console, and how the automated playtest drives the game.
+  (window as unknown as { andromeda: Game }).andromeda = game;
+  addEventListener('resize', () => game.world.resize());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && (game.mode === 'ship' || game.mode === 'foot')) game.setPaused(true);
+  });
+  loading.style.opacity = '0';
+  setTimeout(() => loading.remove(), 900);
+  if (params.has('manual')) return;
+  let last = performance.now();
+  const frame = (now: number) => {
+    const ms = Math.max(0, now - last);
+    last = now;
+    game.step(Math.min(ms / 1000, 0.05));
+    if (!game.paused && !game.map.isOpen) game.world.adapt(ms);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+// Let the loading line paint before the heavy work.
+requestAnimationFrame(() => setTimeout(boot, 30));

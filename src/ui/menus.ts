@@ -1,0 +1,64 @@
+import type { Quality } from '../render/pipeline';
+import type { SaveData } from '../game/save';
+import { el } from './dom';
+
+const CONTROLS: [string, [string, string][]][] = [
+  ['In the ship', [['Mouse', 'Steer'], ['W S', 'Faster, slower'], ['A D', 'Roll'], ['Space C', 'Rise, sink'], ['Shift', 'Boost'], ['T', 'Target what you are looking at'], ['Tab', 'Next world'], ['J', 'Pulse drive: fly to the target'], ['L', 'Land or take off'], ['V', 'Cockpit or chase view']]],
+  ['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, then hold for the jetpack'], ['E', 'Board the ship, read, get out'], ['R', 'Call the ship over'], ['F', 'Scan (works in the ship too)'], ['H', 'Lamp'], ['M', 'Galaxy map and warp'], ['U', 'Hide the display'], ['Esc', 'This menu']]],
+];
+
+export class Menus {
+  readonly title = el('div', 'sheet title');
+  readonly pause = el('div', 'sheet pause');
+  private log = el('ul');
+  private logHead = el('h3');
+
+  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY', v: number | boolean): void; quality(q: Quality): void }) {
+    const go = el('button', 'primary', save.address ? 'Continue' : 'Launch');
+    go.id = 'launch';
+    go.onclick = () => cb.start(false);
+    const again = el('button', '', 'Start somewhere new');
+    again.onclick = () => cb.start(true);
+    this.title.append(el('div', '', el('h1', '', 'Andromeda'), el('p', '', 'Pick any star in the galaxy. Go there. Land on it.*'), el('div', 'row', go, save.address ? again : null), el('small', '', '*Its planets. Please do not land on the stars. Mouse, keyboard and headphones recommended.')));
+
+    const resume = el('button', 'primary', 'Resume');
+    resume.onclick = () => cb.resume();
+    const slider = (label: string, key: 'volume' | 'look', min: number, max: number) => {
+      const i = el('input');
+      i.type = 'range';
+      i.min = String(min);
+      i.max = String(max);
+      i.step = '0.05';
+      i.value = String(save[key]);
+      i.oninput = () => cb.change(key, Number(i.value));
+      return el('label', '', label, i);
+    };
+    const q = el('select');
+    for (const [v, t] of [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] as const) {
+      const o = el('option', '', t);
+      o.value = v;
+      q.append(o);
+    }
+    q.value = save.quality;
+    q.onchange = () => cb.quality(q.value as Quality);
+    const inv = el('input');
+    inv.type = 'checkbox';
+    inv.checked = save.invertY;
+    inv.onchange = () => cb.change('invertY', inv.checked);
+    const invL = el('label', '', el('span', '', inv, ' Invert up and down'));
+    this.pause.append(el('div', '', el('h2', '', 'Paused'), el('div', 'row', resume),
+      el('div', 'cols',
+        ...CONTROLS.map(([h, rows]) => el('section', '', el('h3', '', h), el('dl', '', ...rows.flatMap(([k, t]) => [el('dt', '', ...k.split(' ').map((x) => el('kbd', '', x))), el('dd', '', t)])))),
+        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), invL, el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
+    this.pause.hidden = true;
+    parent.append(this.title, this.pause);
+  }
+
+  showPause(on: boolean, save?: SaveData) {
+    this.pause.hidden = !on;
+    if (!on || !save) return;
+    this.logHead.textContent = `Discoveries (${save.log.length})`;
+    this.log.replaceChildren(...(save.log.length ? save.log.slice(-60).reverse().map((d) => el('li', '', d.name, el('span', '', `${d.kind[0]!.toUpperCase()}${d.kind.slice(1)}, ${d.where}`))) : [el('li', '', el('span', '', 'Nothing yet. Press F on a living world.'))]));
+    this.pause.querySelector('button')!.focus();
+  }
+}

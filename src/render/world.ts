@@ -166,11 +166,12 @@ export class World {
     const mu = pos.clone().sub(n.pos).divideScalar(r).dot(n.sunDir);
     const near = 1 - smoothstep(n.def.radius * 0.02, n.def.radius * 0.35, alt);
     const day = smoothstep(-0.12, 0.22, mu);
-    const ground = 1.15 * (1 - day) + 0.3 * day;
+    const ground = 2.3 * (1 - day) + 0.6 * day;
     const base = 0.36;
     const target = base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
-    this.sky.brightness.value = 1;
+    // Daylight drowns the stars.
+    this.sky.brightness.value = 1 - 0.96 * smoothstep(-0.1, 0.12, mu) * Math.sqrt(this.airDensity(pos));
   }
 
   /** Bodies whose air, sea or clouds are worth compositing, far to near. */
@@ -195,6 +196,12 @@ export class World {
     this.sinceScale += ms;
     if (this.sinceScale < 1600) return;
     const old = this.pixelScale;
+    if (this.frameAvg > 24 && this.pixelScale < 0.5) {
+      // Resolution alone was not enough: thin out the ground and grass too.
+      const q = this.pipe.spec;
+      q.splitK = Math.min(0.75, q.splitK * 1.15);
+      q.grass = Math.max(35, q.grass * 0.8);
+    }
     if (this.frameAvg > 24) this.pixelScale = Math.max(0.45, this.pixelScale * clamp(17 / this.frameAvg, 0.7, 0.92));
     else if (this.frameAvg < 13.5 && this.pixelScale < 1) this.pixelScale = Math.min(1, this.pixelScale * 1.08);
     this.sinceScale = 0;

@@ -78,24 +78,26 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
       {
         vec3 ln = normalize(vLN);
         vec3 w = pow(abs(ln), vec3(5.0)); w /= w.x + w.y + w.z;
-        float h1, h2, h3;
-        vec3 n1 = triN(4.0, w, h1), n2 = triN(32.0, w, h2), n3 = triN(256.0, w, h3);
+        float h0, h1, h2, h3;
+        vec3 n0 = triN(1.0, w, h0), n1 = triN(4.0, w, h1), n2 = triN(32.0, w, h2), n3 = triN(256.0, w, h3);
         float h4 = triD(2048.0, w).r;
         float vd = length(vViewPosition);
-        float f1 = 1.0 - smoothstep(20.0, 160.0, vd), f2 = 1.0 - smoothstep(300.0, 2500.0, vd), f3 = 1.0 - smoothstep(4000.0, 22000.0, vd);
+        float f0 = 1.0 - smoothstep(6.0, 45.0, vd), f1 = 1.0 - smoothstep(20.0, 160.0, vd), f2 = 1.0 - smoothstep(300.0, 2500.0, vd), f3 = 1.0 - smoothstep(4000.0, 22000.0, vd);
         gFine = h1;
         float mixv = (h1 - 0.5) * 0.7 * f1 + (h2 - 0.5) * 0.9 * f2 + (h3 - 0.5) * 0.8;
         // Sharpen soft vertex blends with the texture height.
         gRock = smoothstep(0.32, 0.68, vMat.x + mixv * 0.75 * vMat.x);
         gSnow = smoothstep(0.38, 0.62, vMat.y + mixv * 0.6);
         gLava = vMat.w;
-        float bumpy = mix(0.42, 1.0, gRock) * (1.0 - gSnow * 0.65);
-        gBump = (n1 * 0.85 * f1 + n2 * 1.05 * f2 + n3 * 0.85 * f3) * bumpy;
+        float bumpy = mix(0.6, 1.0, gRock) * (1.0 - gSnow * 0.65);
+        gBump = (n0 * 0.9 * f0 + n1 * 1.3 * f1 + n2 * 1.45 * f2 + n3 * 1.3 * f3) * bumpy;
         vec3 base = vCol.rgb * vCol.rgb;
-        float v = 1.0 + ((h1 - 0.5) * 0.7 * f1 + (h2 - 0.5) * 0.8 * f2 + (h3 - 0.5) * 0.7 + (h4 - 0.5) * 0.6) * mix(1.0, 0.35, gSnow);
+        float peb = 1.0 - smoothstep(0.16, 0.24, triD(2.0, w).a + (h2 - 0.5) * 0.5);
+        float v = 1.0 + ((h0 - 0.5) * 1.0 * f0 + (h1 - 0.5) * 1.1 * f1 + (h2 - 0.5) * 0.8 * f2 + (h3 - 0.5) * 0.7 + (h4 - 0.5) * 0.6) * mix(1.0, 0.35, gSnow);
         base *= clamp(v, 0.35, 1.7);
         base = mix(base, base * vec3(1.12, 1.0, 0.84), clamp((h3 - 0.45) * 2.0, 0.0, 1.0) * (1.0 - gSnow));
-        // Cooling crust floats on the lava, cracked by the pebble pattern.
+        // Scattered stones.
+        base = mix(base, base * 0.55 + 0.045, peb * f1 * 0.8 * (1.0 - gSnow) * (1.0 - vMat.z * 0.7));
         diffuseColor.rgb = base * vCol.a;
       }`,
     normal: `

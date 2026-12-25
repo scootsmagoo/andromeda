@@ -104,10 +104,10 @@ function foliageTexture(style: number, seed: number): THREE.CanvasTexture {
     for (let b = 0; b < 13; b++) {
       const y0 = S * (0.96 - b * 0.066), dir = b % 2 ? 1 : -1;
       const len = S * (0.46 - b * 0.021);
-      for (let k = 0; k < 74; k++) {
+      for (let k = 0; k < 120; k++) {
         const t = k / 74;
         const x = S / 2 + dir * len * t, y = y0 + S * 0.11 * t * t;
-        leaf(x, y, (dir > 0 ? 0 : Math.PI) + rng.range(-1.1, 1.1), rng.range(24, 46) * (1 - t * 0.5), 3.4, rng.int(120, 225));
+        leaf(x, y, (dir > 0 ? 0 : Math.PI) + rng.range(-1.1, 1.1), rng.range(30, 58) * (1 - t * 0.5), 7.5, rng.int(120, 225));
       }
     }
   } else {
@@ -281,18 +281,23 @@ function rock(seed: number, detail: number): THREE.BufferGeometry {
   return g;
 }
 
-function grassClump(seed: number, a: Rgb, b: Rgb, glow: number): THREE.BufferGeometry {
+function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false): THREE.BufferGeometry {
   const rng = new Rng(seed), m = new MeshBuilder();
-  for (let k = 0; k < 11; k++) {
-    const an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 0.42, h = rng.range(0.28, 0.62), w = rng.range(0.012, 0.022);
+  for (let k = 0; k < (far ? 6 : 15); k++) {
+    const an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 0.6, h = rng.range(0.25, 0.6), w = rng.range(0.016, 0.03) * (far ? 1.9 : 1);
     const base = V(Math.cos(an) * r, 0, Math.sin(an) * r), ya = rng.range(0, 6.283), side = V(Math.cos(ya), 0, Math.sin(ya)), lean = V(-Math.sin(ya), 0, Math.cos(ya)).multiplyScalar(rng.range(0.05, 0.34) * h);
     const c = mixRgb(a, b, rng.next());
     const rows: number[][] = [];
     for (let i = 0; i < 3; i++) {
       const t = i / 2.6, p = base.clone().add(V(0, h * t, 0)).addScaledVector(lean, t * t);
-      const s: Rgb = [c[0] * (0.35 + 0.8 * t), c[1] * (0.35 + 0.8 * t), c[2] * (0.35 + 0.8 * t)];
+      const s: Rgb = [c[0] * (0.6 + 0.75 * t), c[1] * (0.6 + 0.75 * t), c[2] * (0.6 + 0.75 * t)];
       const nn = V(0, 1, 0).addScaledVector(side, 0.15).normalize();
       rows.push([m.vert(p.clone().addScaledVector(side, -w * (1 - t * 0.5)), nn, 0.7, t, s, t * 0.8, 0), m.vert(p.clone().addScaledVector(side, w * (1 - t * 0.5)), nn, 0.75, t, s, t * 0.8, 0)]);
+    }
+    if (far) {
+      // Distant blades are single triangles.
+      m.tri(rows[0]![0]!, rows[0]![1]!, rows[2]![0]!);
+      continue;
     }
     const tip = m.vert(base.clone().add(V(0, h, 0)).add(lean), V(0, 1, 0), 0.72, 1, [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], 0.9, glow);
     for (let i = 0; i < 2; i++) {
@@ -362,8 +367,9 @@ export class FloraKit {
       vGlow = aSway.y;`;
     if (f) {
       const map = foliageTexture(f.style, f.seed);
-      const plant = patchLit(new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 }), lit, {
+      const plant = patchLit(new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.85 }), lit, {
         key: 'plant', uniforms: { uTime: this.time },
+        color: 'diffuseColor.rgb *= 2.1;',
         vertPars: 'attribute vec2 aSway; uniform float uTime; varying float vGlow;',
         vertBegin: `${wind} transformed.xz += gust * aSway.x * (0.03 + 0.012 * position.y);`,
         fragPars: 'varying float vGlow;',
@@ -390,8 +396,9 @@ export class FloraKit {
         const seed = rng.seed();
         this.geo.set(`tree${i}`, { near: tree(s, h, f.leaf, f.leafAlt, f.bark, f.glow, seed, false), far: tree(s, h, f.leaf, f.leafAlt, f.bark, f.glow, seed, true), mat: plant, shadow: true, height: h * 1.4 });
       });
-      const gr = grassClump(rng.seed(), mixRgb(def.palette.low, def.palette.grass, 0.5), def.palette.grass, f.glow * 0.6);
-      this.geo.set('grass', { near: gr, far: gr, mat: grassMat, shadow: false, height: 1 });
+      const gs = rng.seed(), gc = mixRgb(def.palette.low, def.palette.grass, 0.5);
+      const gr = grassClump(gs, gc, def.palette.grass, f.glow * 0.6), grFar = grassClump(gs, gc, def.palette.grass, f.glow * 0.6, true);
+      this.geo.set('grass', { near: gr, far: grFar, mat: grassMat, shadow: false, height: 1 });
       const petals: Rgb[] = [[0.85, 0.75, 0.2], [0.7, 0.2, 0.32], [0.45, 0.35, 0.8], [0.85, 0.85, 0.8], [0.9, 0.4, 0.12]];
       const bl = bloom(rng.seed(), f.leaf, f.glow > 0 ? f.leafAlt : rng.pick(petals), f.glow * 2);
       this.geo.set('bloom', { near: bl, far: bl, mat: grassMat, shadow: false, height: 1 });
@@ -408,7 +415,7 @@ export class FloraKit {
       color: `vec3 rw = pow(abs(normalize(vON)), vec3(4.0)); rw /= rw.x + rw.y + rw.z;
         rk = texture2D(uDetail, vOP.yz * 0.32) * rw.x + texture2D(uDetail, vOP.xz * 0.32) * rw.y + texture2D(uDetail, vOP.xy * 0.32) * rw.z;
         rk2 = texture2D(uDetail, vOP.yz * 1.7) * rw.x + texture2D(uDetail, vOP.xz * 1.7) * rw.y + texture2D(uDetail, vOP.xy * 1.7) * rw.z;
-        diffuseColor.rgb *= 0.35 + 0.8 * rk.r + 0.5 * rk2.r; diffuseColor.rgb *= 0.8 + 0.35 * smoothstep(-0.4, 0.8, vON.y);`,
+        diffuseColor.rgb *= 0.7 + 1.1 * rk.r + 0.8 * rk2.r; diffuseColor.rgb *= 0.8 + 0.35 * smoothstep(-0.4, 0.8, vON.y);`,
       normal: 'normal = normalize(normal + vec3((rk.gb - 0.5) * 1.3 + (rk2.gb - 0.5) * 1.1, 0.0));',
     });
     this.garbage.push(rockMat);
@@ -459,9 +466,9 @@ export class FloraKit {
     for (const c of group.children) {
       const m = c as THREE.InstancedMesh;
       const k = m.userData.kit as { near: THREE.BufferGeometry; far: THREE.BufferGeometry; shadow: boolean };
-      const g = dist > 170 ? k.far : k.near;
+      const g = dist > (k.shadow ? 95 : 14) ? k.far : k.near;
       if (m.geometry !== g) m.geometry = g;
-      m.castShadow = k.shadow && dist < 160;
+      m.castShadow = k.shadow && dist < 110;
     }
   }
 

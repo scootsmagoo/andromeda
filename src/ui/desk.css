@@ -70,3 +70,11 @@
 .desk-now footer span { flex: 1; font-weight: 600; }
 .desk-now p, .desk-past p { max-width: 68ch; line-height: 1.55; margin: 6px 0 0; white-space: pre-line; }
 .desk-past article + article { margin-top: 18px; }
+
+.colony { display: grid; grid-template-columns: 1.1fr 1fr; gap: 8px 32px; }
+.colony .desk-stat { grid-template-columns: 62px 1fr 170px; font-size: 16px; line-height: 1.6; }
+.colony .desk-list li { padding: 6px 0; font-size: 16px; color: var(--dim); }
+.colony .desk-list li:first-child { color: var(--ink); }
+.colony-name input { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dashed var(--line); padding: 2px 0; width: 15em; }
+.colony-name input:focus { outline: none; border-bottom: 1px solid var(--gold); }
+@media (max-width: 760px) { .colony { grid-template-columns: 1fr; } }

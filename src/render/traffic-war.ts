@@ -72,6 +72,8 @@ export function leadPoint(from: THREE.Vector3, fromVel: THREE.Vector3, to: THREE
 
 /** One ship's part in a fight. */
 export interface Fight {
+  /** Here for the place, not the player: with nobody to chase it goes back to circling. */
+  camp?: boolean;
   mode: 'hold' | 'close' | 'run' | 'break' | 'evade' | 'stand' | 'flee' | 'idle';
   /** Seconds left in this mode. */
   t: number;
@@ -375,7 +377,8 @@ export class War {
       want.normalize();
       speed *= 1.35;
       if (f.t <= 0 && !s.going) tr.warpOut(s);
-    } else if (!foe) {
+    } else if (!foe && f.camp) f.mode = 'hold';
+    else if (!foe) {
       f.bored += dt;
       want.copy(nose); speed *= 0.6;
       if (f.bored > 7) { if (f.raised) tr.warpOut(s); else { this.stand(s); return; } }

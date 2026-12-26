@@ -30,7 +30,7 @@ const d = new THREE.Vector3(), t = new THREE.Vector3();
 export class GroundFooting implements Footing {
   readonly station = null;
   readonly sea: number;
-  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null, private stalls: (p: THREE.Vector3, r: number) => void = () => {}) {
+  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null, private stalls: (p: THREE.Vector3, r: number) => void = () => {}, /** Whatever the player has built, if it is near. */ private built: () => { floor(p: THREE.Vector3): number; ceiling(p: THREE.Vector3): number; collide(p: THREE.Vector3, r: number): void; blocked(p: THREE.Vector3): boolean } | null = () => null) {
     this.sea = body.def.ocean ? -1.35 : -Infinity;
   }
   get pos() { return this.body.pos; }
@@ -44,16 +44,17 @@ export class GroundFooting implements Footing {
     return this.layout()?.roof(d.x, d.y, d.z) ?? -Infinity;
   }
   floor(p: THREE.Vector3) {
-    const ground = this.body.heightAt(d.copy(p).normalize()), roof = this.roof(p);
+    const ground = this.body.heightAt(d.copy(p).normalize()), roof = this.roof(p), own = Math.max(ground, this.built()?.floor(p) ?? -Infinity);
     // A roof counts once you are on it. From the street it is a wall.
-    return roof > ground && this.height(p) > roof - 0.7 ? roof : ground;
+    return roof > own && this.height(p) > roof - 0.7 ? roof : own;
   }
-  ceiling() { return Infinity; }
+  ceiling(p: THREE.Vector3) { return this.built()?.ceiling(p) ?? Infinity; }
   collide(p: THREE.Vector3, radius: number) {
     this.layout()?.collide(p, radius, this.height(p));
     this.stalls(p, radius);
+    this.built()?.collide(p, radius);
   }
-  blocked(p: THREE.Vector3) { return this.height(p) < Math.max(this.body.heightAt(d.copy(p).normalize()), this.roof(p)) + 0.25; }
+  blocked(p: THREE.Vector3) { return this.height(p) < Math.max(this.body.heightAt(d.copy(p).normalize()), this.roof(p)) + 0.25 || !!this.built()?.blocked(p); }
   toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.body.toLocal(world, out); }
 }
 

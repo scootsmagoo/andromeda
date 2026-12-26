@@ -3,15 +3,32 @@ import { CITY_FRAG, CITY_VERT, CITY_VERT_PARS, chunkAddress, cityPaint } from '.
 import { LIT_PARS } from './shaders/common';
 import { SCARS, SCAR_GROUND, SCAR_PARS } from './shaders/scar';
 
+/** Most lamps that can light the ground at once. */
+export const LAMPS = 10;
+const LAMP_PARS = /* glsl */ `
+uniform float uLampN; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampC[${LAMPS}];
+vec3 lampAt(vec3 vp, vec3 n) {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < ${LAMPS}; i++) {
+    if (float(i) >= uLampN) break;
+    vec3 d = uLamp[i].xyz - vp; float l = length(d), f = max(0.0, 1.0 - l / uLamp[i].w);
+    c += uLampC[i] * f * f * (0.25 + 0.75 * max(0.0, dot(n, d) / max(l, 0.01))) / (1.0 + l * l * 0.12);
+  }
+  return c;
+}`;
+
 /** Light and air around one planet, shared by every material near it. */
 export interface LitUniforms {
   [k: string]: THREE.IUniform;
   uPC: { value: THREE.Vector3 }; uPR: { value: number }; uSunV: { value: THREE.Vector3 }; uSunE: { value: THREE.Color };
   uTau: { value: THREE.Vector3 }; uAtmoH: { value: number }; uSkyAmb: { value: THREE.Color }; uStarAmb: { value: THREE.Color };
+  /** Lamps on the ground: view-space place and reach, and how bright. */
+  uLampN: { value: number }; uLamp: { value: THREE.Vector4[] }; uLampC: { value: THREE.Vector3[] };
 }
 export const makeLit = (): LitUniforms => ({
   uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
   uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
+  uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
 });
 
 interface Hooks {
@@ -39,10 +56,10 @@ export function patchLit<T extends THREE.MeshStandardMaterial>(mat: T, lit: LitU
     if (h.vertNormal) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${h.vertNormal}`);
     if (h.vertBegin) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${h.vertBegin}`);
     let f = s.fragmentShader;
-    f = f.replace('#include <common>', `#include <common>\n${LIT_PARS}\n${h.fragPars ?? ''}`);
+    f = f.replace('#include <common>', `#include <common>\n${LIT_PARS}\n${LAMP_PARS}\n${h.fragPars ?? ''}`);
     const begin = THREE.ShaderChunk.lights_fragment_begin
       .replace('getDirectionalLightInfo( directionalLight, directLight );', 'directLight.visible = true; directLight.direction = uSunV; directLight.color = sunAt( geometryPosition );')
-      .replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ) + skyAt( geometryPosition, geometryNormal );');
+      .replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ) + skyAt( geometryPosition, geometryNormal ) + lampAt( geometryPosition, geometryNormal );');
     f = f.replace('#include <lights_fragment_begin>', begin);
     f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       #if defined( RE_IndirectSpecular )

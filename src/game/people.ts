@@ -131,7 +131,13 @@ export class People {
       dir.copy(s.path.dir).multiplyScalar(s.way);
       if (s.look > 0.01) dir.lerp(aim.copy(f).sub(tmp).normalize(), s.look);
       dir.addScaledVector(up, -dir.dot(up));
-      if (dir.lengthSq() > 1e-6) s.face.lerp(dir.normalize(), damp(5, dt)).normalize();
+      if (dir.lengthSq() > 1e-6) {
+        // Turned by angle: blending two opposite directions goes nowhere, and they would walk off backwards.
+        const off = Math.atan2(aim.copy(s.face).cross(dir.normalize()).dot(up), s.face.dot(dir));
+        s.face.applyAxisAngle(up, off * damp(7, dt)).addScaledVector(up, -s.face.dot(up)).normalize();
+        // Nobody sets off before they have come about.
+        if (Math.abs(off) > 0.9 && s.look < 0.5) s.pace *= Math.exp(-dt * 14);
+      }
       tmp.sub(this.anchor).toArray(D.pos, i * 3);
       s.face.toArray(D.dir, i * 3);
       up.toArray(D.up, i * 3);

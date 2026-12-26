@@ -3,11 +3,14 @@ import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { FACTIONS, type Faction } from '../universe/civ';
 import { properName } from '../universe/names';
-import { buildHull, buildMini, type Hull, type ShipClass } from './hulls';
+import { PIRATES, buildHull, buildMini, colours, type Hull, type ShipClass } from './hulls';
+import type { Body, Ordnance } from './ordnance';
 import type { PlanetBody } from './planet';
 import type { Station } from './station';
-import { Floating, Glints, hullMaterial, hullUniforms, livery, planetshine, type HullUniforms } from './stationkit';
+import { Floating, Glints, hullMaterial, hullUniforms, planetshine, type HullUniforms } from './stationkit';
 import { planRoutes, spot, type Lane, type LaneShip, type Route } from './traffic-lanes';
+import { FIGHTERS, TOUGH, War, type Battle, type Fight } from './traffic-war';
+import { Wrecks } from './traffic-wreck';
 import type { World } from './world';
 
 /**
@@ -16,15 +19,49 @@ import type { World } from './world';
  * run the timetabled lanes of traffic-lanes.ts, which lend a real ship to any place that comes close.
  */
 export type Role = 'freight' | 'patrol' | 'civil' | 'capital';
-export interface Contact { id: string; name: string; kind: string; faction: number; pos: THREE.Vector3; vel: THREE.Vector3; radius: number; role: Role; /** What is in the hold, for freight. */ cargo: string }
-
-type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail';
-interface Ship extends Contact {
+export interface Contact extends Body {
+  name: string; kind: string; faction: number; role: Role;
+  /** What is in the hold, for freight. */
+  cargo: string;
   cls: ShipClass;
+  hull: number; hullMax: number; shield: number; shieldMax: number;
+  /** Means the player harm. */
+  hostile: boolean;
+  /** Bounty, credits. */
+  wanted: number;
+  /** What a wanted pilot is known as. */
+  title: string;
+}
+export type Player = Body & { alive: boolean };
+/** Who to bring, and what for. */
+export interface Party {
+  faction: number; classes: ShipClass[]; at: THREE.Vector3; from?: 'warp' | 'here'; against: 'player' | number | null;
+  wanted?: number; title?: string; name?: string;
+  /** Loiter round `at` until the player comes within about 4 km. */
+  hold?: boolean;
+}
+export interface Skirmish { ids: string[]; /** Ships still in it on each side. */ left(): [number, number]; /** The winning side, once there is one. */ over(): number | null }
+
+type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail' | 'fight';
+export interface Ship extends Contact {
   variant: number;
   seed: number;
-  hull: Hull;
+  shape: Hull;
+  /** In its own frame, like `p` and `v`; `at` is the same in system space. */
   quat: THREE.Quaternion;
+  at: THREE.Quaternion;
+  half: THREE.Vector3;
+  gap(p: THREE.Vector3): number;
+  /** Metres to bare hull, shield or no shield. */
+  hollow(p: THREE.Vector3): number;
+  fight: Fight | null;
+  dead: boolean;
+  /** Damage done by the player: in all, and lately. */
+  mine: number;
+  grudge: number;
+  /** Seconds since it was last hit. */
+  quiet: number;
+  barrel: number;
   job: Job;
   /** Moves with this planet's ground, so `p` and `v` are in its axes. */
   body: PlanetBody | null;
@@ -64,22 +101,24 @@ const HAND = 7e3;
 const SIGHT = 1.8e6;
 /** Fastest a patrol will go to stay beside somebody. */
 const CHASE = 1560;
-const TOP: Record<ShipClass, number> = { shuttle: 210, courier: 260, freighter: 130, capital: 70, hauler: 110, barge: 90, interceptor: 340 };
-const ACC: Record<ShipClass, number> = { shuttle: 34, courier: 30, freighter: 7, capital: 2.5, hauler: 5, barge: 4, interceptor: 60 };
-const TURN: Record<ShipClass, number> = { shuttle: 1.5, courier: 1.1, freighter: 0.35, capital: 0.12, hauler: 0.26, barge: 0.22, interceptor: 1.9 };
-const NOUN: Record<ShipClass, string[]> = { shuttle: ['shuttle', 'runabout', 'tender'], courier: ['courier', 'packet', 'clipper'], freighter: ['freighter', 'tramp freighter', 'trader'], capital: ['liner', 'colony ship', 'flagship'], hauler: ['container hauler', 'long hauler', 'box train'], barge: ['ore barge', 'bulk barge'], interceptor: ['patrol', 'interceptor', 'customs cutter'] };
+const TOP: Record<ShipClass, number> = { shuttle: 210, courier: 260, freighter: 130, capital: 70, hauler: 110, barge: 90, interceptor: 340, gunship: 220 };
+const ACC: Record<ShipClass, number> = { shuttle: 34, courier: 30, freighter: 7, capital: 2.5, hauler: 5, barge: 4, interceptor: 60, gunship: 26 };
+const TURN: Record<ShipClass, number> = { shuttle: 1.5, courier: 1.1, freighter: 0.35, capital: 0.12, hauler: 0.26, barge: 0.22, interceptor: 1.9, gunship: 0.9 };
+const NOUN: Record<ShipClass, string[]> = { shuttle: ['shuttle', 'runabout', 'tender'], courier: ['courier', 'packet', 'clipper'], freighter: ['freighter', 'tramp freighter', 'trader'], capital: ['liner', 'colony ship', 'flagship'], hauler: ['container hauler', 'long hauler', 'box train'], barge: ['ore barge', 'bulk barge'], interceptor: ['patrol', 'interceptor', 'customs cutter'], gunship: ['gunship', 'monitor'] };
+const ROGUE: Partial<Record<ShipClass, string[]>> = { interceptor: ['raider', 'picaroon'], gunship: ['gunship', 'reaver'], freighter: ['stolen freighter'], courier: ['blockade runner'], capital: ['dread ship'] };
+const NICK = ['Red', 'Lucky', 'Old', 'Quiet', 'Two-Tap', 'Sour', 'Velvet', 'Honest', 'Cold', 'Left-Hand'], KNACK = ['Marrow', 'Ilsa', 'Pinch', 'Dov', 'Hatchet', 'Mags', 'Tallow', 'Quill', 'Crane', 'Sisk', 'Bellweather'];
 const HEAVY = (c: ShipClass) => c === 'freighter' || c === 'capital' || c === 'hauler' || c === 'barge';
 /** Hold contents by ship, then by what each people are known for. */
 const CRATED = ['machine parts', 'grain', 'textiles', 'electronics', 'medicine', 'furniture', 'tinned food', 'tools', 'spare rotors', 'paper'], BULK = ['iron ore', 'copper ore', 'raw ice', 'silicates', 'nickel ore', 'gravel'], TANKED = ['water', 'helium-3', 'deuterium', 'liquid oxygen', 'coolant', 'cooking oil'];
 const KNOWN: Record<string, string[]> = { brass: ['lamp oil', 'spiced tea', 'clockwork', 'star charts'], clean: ['optics', 'medical kits', 'precision parts', 'filing cabinets'], patched: ['scrap hull plate', 'refurbished engines', 'salvage', 'mixed doors'], crystal: ['memory glass', 'resonators', 'data cores', 'tuning forks'], organic: ['seedlings', 'live timber', 'fruit', 'honey'] };
 const WORDS = ['Patient', 'Second', 'Honest', 'Long', 'Quiet', 'Borrowed', 'Kindly', 'Small', 'Late', 'Bright', 'Wandering', 'Unlikely', 'Gentle', 'Last'], THINGS = ['Lantern', 'Errand', 'Harvest', 'Argument', 'Tide', 'Promise', 'Sparrow', 'Answer', 'Kettle', 'Horizon', 'Letter', 'Margin', 'Orchard', 'Echo'];
 
-const HOT = { brass: [1, 0.6, 0.3], clean: [0.42, 0.68, 1], patched: [1, 0.55, 0.26], crystal: [0.72, 0.5, 1], organic: [0.55, 1, 0.62] } as const;
+const HOT = { brass: [1, 0.6, 0.3], clean: [0.42, 0.68, 1], patched: [1, 0.55, 0.26], crystal: [0.72, 0.5, 1], organic: [0.55, 1, 0.62] } as const, EMBER = [1, 0.28, 0.1] as const;
 
 const V = () => new THREE.Vector3();
 const a = V(), b = V(), c = V(), f = V(), up = V(), want = V();
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), scale = V(), tz = V(), tx = V(), ty = V(), eye = V(), ahead = V(), was = V();
-const ZERO = V();
+const ZERO = V(), reach = V(), turned = new THREE.Quaternion();
 /** Uploads the first `n` entries of a buffer. */
 function sent(q: THREE.InstancedBufferAttribute, n: number) {
   q.clearUpdateRanges();
@@ -89,7 +128,23 @@ function sent(q: THREE.InstancedBufferAttribute, n: number) {
 
 export class Traffic {
   readonly contacts: Contact[] = [];
-  private ships: Ship[] = [];
+  /** Set by the game every frame. Anyone hostile aims at this while it is alive. */
+  player: Player = { id: 'player', pos: V(), vel: V(), radius: 9, side: -2, alive: false };
+  /** Shared with the player's guns. Without one, nobody shoots. */
+  ordnance: Ordnance | null = null;
+  /** `by` is 'player' if the player did it, or did most of it. */
+  onKill: (victim: Contact, by: string) => void = () => {};
+  /** The player has just made an enemy who was not one. Once per quarrel. */
+  onProvoke: (victim: Contact) => void = () => {};
+  /** Shared with traffic-war.ts; everyone else wants `contacts`. */
+  readonly ships: Ship[] = [];
+  readonly war = new War(this);
+  /** Stations, as things a shot can hit. */
+  readonly halls: (Body & { faction: number; gap(p: THREE.Vector3): number })[];
+  private wrecks: Wrecks;
+  private targets: Body[] = [];
+  /** Shapes likely to be wanted soon, made one a frame. */
+  private larder: [ShipClass, number, number][] = [];
   private fleets = new Map<string, Fleet>();
   private minis = new Map<ShipClass, Mini>();
   private routes: Route[] = [];
@@ -129,7 +184,8 @@ export class Traffic {
   private groundTurn = 0;
 
   constructor(private world: World, private stations: Station[]) {
-    const civ = world.sys.civ;
+    const civ = world.sys.civ, none = V();
+    this.halls = stations.map((s) => ({ id: s.def.id, pos: s.pos, vel: none, radius: s.radius * 1.2, side: 1000 + s.def.faction, faction: s.def.faction, gap: (p: THREE.Vector3) => s.clearance(s.toLocal(p, reach)) }));
     this.rng = new Rng(hash32(world.sys.star.seed, 0x7aff1c));
     this.home = civ.faction;
     this.busy = civ.traffic;
@@ -148,6 +204,9 @@ export class Traffic {
       this.routes = planRoutes(civ, world.planets, stations, new Rng(hash32(world.sys.star.seed, 0x1a9e5)));
     }
     if (civ.capital || civ.strength > 0.6) this.stock.push(['capital', this.home!.id, 0]);
+    this.wrecks = new Wrecks(world, this.group);
+    this.prepare(PIRATES, ['interceptor', 'gunship']);
+    if (this.home) this.prepare(this.home.id, ['gunship']);
   }
 
   // ------------------------------------------------------------ making ships
@@ -155,7 +214,7 @@ export class Traffic {
   private skin(fac: number) {
     let s = this.skins.get(fac);
     if (!s) {
-      const u = hullUniforms(this.world.tex.detail, livery(FACTIONS[fac] ?? null), null);
+      const u = hullUniforms(this.world.tex.detail, colours(fac), null);
       u.uTime = this.time;
       (u.uShineE as { value: THREE.Color }).value = this.shine;
       s = { u, mat: hullMaterial(this.world.lit, u, 'ship') };
@@ -169,7 +228,7 @@ export class Traffic {
     if (q) return q;
     const s = this.skin(fac), hull = buildHull(cls, fac, variant);
     const hi = this.batch(hull.geo.build(), s, CAP), lo = this.batch(buildHull(cls, fac, variant, false).geo.build(), s, CAP);
-    q = { mesh: hi.mesh, inst: hi.inst, low: lo.mesh, instLow: lo.inst, n: 0, nLow: 0, key, hull, hot: HOT[(FACTIONS[fac]?.style ?? 'patched')] };
+    q = { mesh: hi.mesh, inst: hi.inst, low: lo.mesh, instLow: lo.inst, n: 0, nLow: 0, key, hull, hot: fac === PIRATES ? EMBER : HOT[(FACTIONS[fac]?.style ?? 'patched')] };
     this.fleets.set(key, q);
     return q;
   }
@@ -197,13 +256,29 @@ export class Traffic {
   }
   private spawn(cls: ShipClass, job: Job, p: THREE.Vector3, body: PlanetBody | null = null, fac = this.flag(), o: { variant?: number; seed?: number; id?: string; must?: boolean } = {}): Ship | null {
     if (this.ships.length >= MAX && !o.must) return null;
-    const rng = this.rng, variant = o.variant ?? (cls === 'capital' || cls === 'interceptor' || fac !== this.home?.id ? 0 : rng.int(0, 1)), fl = this.fleet(cls, fac, variant), seed = o.seed ?? rng.seed(), nr = new Rng(seed), freight = HEAVY(cls) && cls !== 'capital';
-    const noun = cls === 'barge' && variant ? 'tanker' : nr.pick(NOUN[cls]), name = nr.chance(0.7) ? `${nr.pick(WORDS)} ${nr.pick(THINGS)}` : `${properName(nr)} ${nr.int(2, 99)}`;
+    const rng = this.rng, variant = o.variant ?? (cls === 'capital' || cls === 'interceptor' || cls === 'gunship' || fac !== this.home?.id ? 0 : rng.int(0, 1)), fl = this.fleet(cls, fac, variant), seed = o.seed ?? rng.seed(), nr = new Rng(seed), freight = HEAVY(cls) && cls !== 'capital', [hull, shield] = TOUGH[cls], shape = fl.hull, half = new THREE.Vector3(...shape.half);
+    const noun = cls === 'barge' && variant ? 'tanker' : nr.pick((fac === PIRATES && ROGUE[cls]) || NOUN[cls]), name = nr.chance(0.7) ? `${nr.pick(WORDS)} ${nr.pick(THINGS)}` : `${properName(nr)} ${nr.int(2, 99)}`;
     const s: Ship = {
-      id: o.id ?? `t${++this.serial}`, name, kind: `${FACTIONS[fac]?.short ?? 'Independent'} ${noun}`,
-      role: cls === 'interceptor' ? 'patrol' : cls === 'capital' ? 'capital' : freight ? 'freight' : 'civil',
+      id: o.id ?? `t${++this.serial}`, name, kind: `${fac === PIRATES ? 'Pirate' : FACTIONS[fac]?.short ?? 'Independent'} ${noun}`,
+      role: cls === 'interceptor' || cls === 'gunship' ? 'patrol' : cls === 'capital' ? 'capital' : freight ? 'freight' : 'civil',
       cargo: !freight ? '' : cls === 'barge' ? nr.pick(variant ? TANKED : BULK) : nr.pick(nr.chance(0.4) ? KNOWN[FACTIONS[fac]?.style ?? 'patched']! : CRATED),
-      faction: fac, pos: V(), vel: V(), radius: fl.hull.radius, cls, variant, seed, hull: fl.hull, quat: new THREE.Quaternion(), job, body, p: p.clone(), v: V(), age: 0, next: 0, station: null, slot: -1, leader: null, goal: V(), leg: 0,
+      faction: fac, pos: V(), vel: V(), radius: shape.radius, cls, variant, seed, shape, quat: new THREE.Quaternion(), at: new THREE.Quaternion(), job,
+      side: fac, hull, hullMax: hull, shield, shieldMax: shield, hostile: false, wanted: 0, title: '', half, fight: null, dead: false, mine: 0, grudge: 0, quiet: 99, barrel: 0,
+      gap: (p) => {
+        // A shot stops at the shield while there is one, unless it was fired from inside it.
+        if (s.shield > 0) { const l = reach.copy(p).sub(s.pos).applyQuaternion(turned.copy(s.at).invert()), k = Math.hypot(l.x / half.x, l.y / half.y, l.z / half.z); if (k > 1) return (k * (k - 1)) / Math.max(Math.hypot(l.x / half.x ** 2, l.y / half.y ** 2, l.z / half.z ** 2), 1e-9); }
+        return s.hollow(p);
+      },
+      hollow: (p) => {
+        const l = reach.copy(p).sub(s.pos).applyQuaternion(turned.copy(s.at).invert()), q = shape.slabs;
+        let best = Infinity;
+        for (let i = 0; i < q.length; i += 6) {
+          if (q[i]! > q[i + 1]!) continue;
+          const dx = Math.max(q[i]! - l.x, l.x - q[i + 1]!, 0), dy = Math.max(q[i + 2]! - l.y, l.y - q[i + 3]!, 0), dz = Math.max(q[i + 4]! - l.z, l.z - q[i + 5]!, 0);
+          best = Math.min(best, dx * dx + dy * dy + dz * dz);
+        }
+        return Math.sqrt(best);
+      }, body, p: p.clone(), v: V(), age: 0, next: 0, station: null, slot: -1, leader: null, goal: V(), leg: 0,
       top: TOP[cls] * rng.range(0.85, 1.2), accel: ACC[cls], thrust: 0.4, here: 1, going: false, flash: 0, hail: 0, ground: 0, offset: V(), rail: null, lane: null,
     };
     this.ships.push(s);
@@ -243,7 +318,7 @@ export class Traffic {
   /** Fills an empty scene at once, then keeps it topped up at an easy pace. */
   private populate(player: THREE.Vector3, vel: THREE.Vector3, fresh: boolean) {
     const rng = this.rng, w = this.world;
-    const count = (j: Job) => this.ships.reduce((n, s) => n + (s.job === j ? 1 : 0), 0);
+    const count = (j: Job) => this.ships.reduce((n, s) => n + (s.job === j || s.fight?.was === j ? 1 : 0), 0);
     if (!this.home) {
       if (this.lonely && !this.ships.length && vel.length() < 4000 && rng.chance(0.05)) {
         this.randomDir(a);
@@ -579,7 +654,7 @@ export class Traffic {
     s.age += dt;
     const st = s.station;
     switch (s.job) {
-      case 'moored': case 'form': return;
+      case 'moored': case 'form': case 'fight': return;
       case 'rail': {
         // On the timetable to the metre, but for leaning away from the pilot.
         s.lane!.place(s.rail!, this.clock);
@@ -848,12 +923,14 @@ export class Traffic {
     this.export(s);
   }
 
-  private warpOut(s: Ship) {
+  warpOut(s: Ship) {
     if (s.going) return;
     s.going = true;
     s.flash = 0;
   }
-  private export(s: Ship) {
+  export(s: Ship) {
+    s.at.copy(s.quat);
+    if (s.body) s.at.premultiply(s.body.quat);
     if (s.body) { s.pos.copy(s.p).applyQuaternion(s.body.quat).add(s.body.pos); s.vel.copy(s.v).applyQuaternion(s.body.quat); }
     else { s.pos.copy(s.p); s.vel.copy(s.v); }
   }
@@ -881,8 +958,9 @@ export class Traffic {
     const jumped = !this.settled || this.last.distanceTo(player) > 30e3 + sp * dt * 2;
     this.last.copy(player);
     if (this.stock.length) { this.fleet(...this.stock.shift()!); this.draw(dt); return; }
+    if (this.larder.length) this.fleet(...this.larder.shift()!);
     if (jumped) {
-      for (const s of [...this.ships]) if (s.pos.distanceTo(player) > RANGE) this.remove(s);
+      for (const s of [...this.ships]) if (!s.fight && s.pos.distanceTo(player) > RANGE) this.remove(s);
     }
     // So does the end of a pulse run. Some let go with us; the rest turn up once we have settled to a speed.
     if (sp > 95e3) { this.pulsed = 0; this.let = false; }
@@ -917,10 +995,11 @@ export class Traffic {
       const g = this.ships[this.groundTurn++ % this.ships.length]!;
       if (g.body?.terrain) { a.copy(g.p).addScaledVector(g.v, 3).normalize(); g.ground = Math.max(g.body.terrain.height(a.x, a.y, a.z), g.body.def.ocean ? 0 : -1e9); }
     }
+    if (dt > 0) this.war.update(dt);
     for (let i = this.ships.length - 1; i >= 0; i--) {
       const s = this.ships[i]!;
       if (dt > 0) {
-        this.think(s, dt, player, vel);
+        if (s.fight) this.war.fly(s, dt); else this.think(s, dt, player, vel);
         if (s.rail) { /* here, or not, by the timetable */ }
         else if (s.going) {
           s.flash += dt / 1.1;
@@ -932,10 +1011,11 @@ export class Traffic {
       }
       this.export(s);
       const d = s.pos.distanceTo(player);
-      if (d > RANGE * 1.2 || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.remove(s);
+      if ((d > RANGE * 1.2 && !s.fight?.raised) || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.remove(s);
     }
     // Formations last, once their leaders have moved.
     if (dt > 0) for (const s of this.ships) if (s.job === 'form' && s.leader) { s.age += dt; if (s.leader.going && !s.going) this.warpOut(s); this.form(s, dt); this.export(s); }
+    this.wrecks.update(dt, this.ordnance);
     this.draw(dt);
     // Places the drawing found close by. Next frame a real ship is there instead.
     if (dt > 0) for (const [l, r] of this.due) this.lend(l, r);
@@ -945,6 +1025,7 @@ export class Traffic {
   private draw(dt: number) {
     const cam = this.world.camPos, n = this.world.nearest, fx = this.fx, half = this.world.pipe.size.y * 0.5 * this.world.camera.projectionMatrix.elements[5]!;
     planetshine(n, cam, this.shine, this.shineDir);
+    this.wrecks.draw(this.last);
     for (const q of this.fleets.values()) q.n = q.nLow = 0;
     for (const q of this.minis.values()) q.n = 0;
     fx.reset();
@@ -969,7 +1050,7 @@ export class Traffic {
       // Far away the engines and lamps are all there is to see.
       b.set(0, 0, 1).applyQuaternion(q1);
       const [R, G, B] = q.hot;
-      const e = s.hull.engines, many = px > 12 ? e.length : 1, k = lit * s.here;
+      const e = s.shape.engines, many = px > 12 ? e.length : 1, k = lit * s.here;
       for (let i = 0; i < many; i++) {
         const g = e[i]!, r = many === 1 && e.length > 1 ? g[3] * 1.8 : g[3];
         if (many === 1 && e.length > 1) c.set(0, 0, g[2]); else c.set(g[0], g[1], g[2]);
@@ -977,14 +1058,14 @@ export class Traffic {
         fx.add(c.x, c.y, c.z, r * 5.5, R * k * 3.4, G * k * 3.4, B * k * 3.4);
         if (px > 3 && k > 0.12) fx.add(c.x, c.y, c.z, r * 0.95, R * k * 5, G * k * 5, B * k * 5, 0, b.x, b.y, b.z, r * (4 + 16 * Math.min(k, 1.6)));
       }
-      const nav = s.hull.navs, m = px > 5 ? nav.length : Math.min(nav.length, 3);
+      const nav = s.shape.navs, m = px > 5 ? nav.length : Math.min(nav.length, 3);
       for (let i = 0; i < m; i++) {
         const l = nav[i]!, w = 5 * s.here * hail;
         c.set(l.p[0], l.p[1], l.p[2]).applyQuaternion(q1).add(a);
         const bl = l.blink > 0 ? Math.floor(l.blink) + ((l.blink + (s.seed % 89) / 89) % 1) * 0.98 + 0.01 : 0;
         fx.add(c.x, c.y, c.z, l.size * 1.3, l.c[0] * w, l.c[1] * w, l.c[2] * w, bl);
       }
-      if (s.job !== 'form' || s.cls !== 'interceptor') this.torch(a, s.vel, d, half, s.here, q.hot, s.rail ? 0.55 + ((s.seed >>> 8) % 100) / 120 : 0.8, s.job === 'cruise' || s.job === 'form' ? 1100 : 16e3);
+      if (s.job !== 'form' || s.cls !== 'interceptor') this.torch(a, s.vel, d, half, s.here, q.hot, s.rail ? 0.55 + ((s.seed >>> 8) % 100) / 120 : 0.8, s.fight ? 260 : s.job === 'cruise' || s.job === 'form' ? 1100 : 16e3);
     }
     if (this.home) for (const r of this.routes) this.lanes(r, half, dt);
     for (let i = this.sparks.length - 1; i >= 0; i--) {
@@ -1080,7 +1161,126 @@ export class Traffic {
     this.fx.add(at.x, at.y, at.z, Math.max(fine * 0.9, 12), r * j, g * j, b * j, 0, -v.x / sp, -v.y / sp, -v.z / sp, len);
   }
 
+  // ------------------------------------------------------------ fighting, with traffic-war.ts
+
+  get homeId() { return this.home?.id ?? -1; }
+  /** Everything a shot could hit but the player, for Ordnance.update. */
+  bodies(): readonly Body[] {
+    const out = this.targets;
+    out.length = 0;
+    for (const s of this.ships) if (!s.dead && s.here > 0.5) out.push(s);
+    for (const h of this.halls) if (h.pos.distanceTo(this.last) < 25e3) out.push(h);
+    return out;
+  }
+  /** Has shapes ready before they are needed: each takes up to a twentieth of a second to make. */
+  prepare(faction: number, classes: ShipClass[]) {
+    for (const c of classes) this.larder.push([c, faction, c === 'capital' ? 1 : 0]);
+  }
+  /** Damage from anybody to any ship here. Shields, then hull, then the end. Draws its own sparks. */
+  hurt(id: string, damage: number, by: string, point?: THREE.Vector3) { this.war.hurt(id, damage, by, point); }
+  /** Picks a quarrel with somebody without having to hit them. */
+  provoke(id: string) { const s = this.ships.find((q) => q.id === id); if (s) this.war.provoke(s); }
+  /** Drops every quarrel with the player. Battles between others go on. */
+  calm() { this.war.calm(); }
+  /** Whether anybody respectable is near enough to hear a call for help. */
+  heard(p: THREE.Vector3) {
+    if (this.stations.some((s) => s.pos.distanceTo(p) < 60e3)) return true;
+    const n = this.world.nearest;
+    return !!n.terrain && (n.terrain.cityWorld || n.terrain.cities.length > 0) && p.distanceTo(n.pos) < n.def.radius * 1.5;
+  }
+
+  /** Brings people here on purpose. They stay until it is settled one way or the other. */
+  raise(o: Party): Contact[] {
+    const out: Contact[] = [], me = this.player, rng = this.rng, n = this.world.nearest;
+    let busy = 0;
+    for (const s of this.ships) if (s.fight) busy++;
+    a.copy(o.against === 'player' ? me.pos : o.at).sub(o.at);
+    const way = a.length() > 50 ? a.normalize().clone() : this.randomDir(a).clone(), side = V().set(0, 1, 0).cross(way);
+    if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+    side.normalize();
+    const top = way.clone().cross(side).negate();
+    o.classes.forEach((cls, i) => {
+      if (busy + i >= FIGHTERS) return;
+      const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1), gap = cls === 'capital' ? 1300 : cls === 'gunship' ? 260 : 110;
+      const p = o.at.clone().addScaledVector(side, k * gap).addScaledVector(way, -Math.abs(k) * gap * 0.6).addScaledVector(top, rng.range(-0.4, 0.4) * gap);
+      if (n.terrain) { a.copy(p).sub(n.pos); const h = a.length(), least = n.def.radius + 1400 + (cls === 'capital' ? 1500 : 0); if (h < least) { this.world.nearest.toLocal(p, b).normalize(); const land = n.terrain.height(b.x, b.y, b.z); p.addScaledVector(a.divideScalar(h), Math.max(0, least + Math.max(land, 0) - 800 - h)); } }
+      const s = this.spawn(cls, 'leave', p, null, o.faction, { variant: cls === 'capital' ? 1 : 0, must: true })!;
+      if (o.name && i === 0) s.name = o.name;
+      if (i === 0 && (o.title || (o.faction === PIRATES && o.wanted))) s.title = o.title ?? `${rng.pick(NICK)} ${rng.pick(KNACK)}`;
+      s.wanted = i === 0 ? o.wanted ?? 0 : 0;
+      if (o.from === 'here' || o.hold) { this.face(s, way, 1); s.v.copy(way).multiplyScalar(60); } else this.warpIn(s, way);
+      this.export(s);
+      const f = this.war.enlist(s, o.against, true);
+      f.at.copy(o.at);
+      if (o.hold) f.mode = 'hold';
+      s.hostile = o.against === 'player';
+      if (cls === 'capital' || cls === 'gunship') this.wrecks.ready(this.fleet(cls, o.faction, s.variant), this.skin(o.faction).u);
+      out.push(s);
+    });
+    return out;
+  }
+
+  /**
+   * Two fleets meet. While the player is far away it stays undecided, so there is something left to
+   * arrive at. Shoot at one side and that side takes note.
+   */
+  skirmish(x: number, y: number, at: THREE.Vector3, size: 1 | 2 | 3): Skirmish {
+    const list: ShipClass[] = [...Array<ShipClass>(size - 1).fill('capital'), ...Array<ShipClass>(size).fill('gunship'), ...Array<ShipClass>(2 + size * 2).fill('interceptor')];
+    const line = this.randomDir(V(), 0.15).clone(), apart = size > 1 ? 2100 : 1300;
+    if (this.world.nearest.def.radius * 1.7 > at.distanceTo(this.world.nearest.pos)) { b.copy(at).sub(this.world.nearest.pos).normalize(); line.addScaledVector(b, -line.dot(b)).normalize(); }
+    const sides = [x, y].map((faction, i) => {
+      const w = i ? 1 : -1, back = (cls: ShipClass) => (cls === 'capital' ? 1 : cls === 'gunship' ? 0.62 : 0.4);
+      return (['capital', 'gunship', 'interceptor'] as const).flatMap((cls) => { const q = list.filter((c_) => c_ === cls); return q.length ? (this.raise({ faction, classes: q, at: at.clone().addScaledVector(line, w * apart * back(cls)), from: at.distanceTo(this.last) < 30e3 ? 'warp' : 'here', against: i ? x : y }) as Ship[]) : []; });
+    }) as [Ship[], Ship[]];
+    const battle: Battle = { sides: [x, y], at: at.clone(), ships: sides, full: sides.map((l) => l.reduce((n, s) => n + s.hull + s.shield * 0.3, 0)) as [number, number], won: null };
+    sides.forEach((l, i) => l.forEach((s) => { s.fight!.battle = battle; f.copy(line).multiplyScalar(i ? -1 : 1); s.v.copy(f).multiplyScalar(s.v.length()); this.face(s, f, 1); }));
+    this.war.battles.push(battle);
+    return { ids: sides.flat().map((s) => s.id), left: () => sides.map((l) => l.filter((s) => this.war.fit(s) && s.fight?.mode !== 'flee').length) as [number, number], over: () => battle.won };
+  }
+
+  /** Takes a ship off whatever it was doing, timetable and all, and leaves it flying free. */
+  detach(s: Ship) {
+    // Its place on the timetable stays taken: nobody comes back from this by the next sailing.
+    s.rail = null; s.lane = null; s.leader = null; s.slot = -1;
+    if (this.guard === s) this.guard = null;
+    for (const o of this.ships) if (o.leader === s) { o.leader = null; o.job = 'leave'; o.age = 0; }
+    s.top = TOP[s.cls]; s.accel = ACC[s.cls];
+  }
+  /** Near a world a fight turns with it, as the pilot does. */
+  frame(s: Ship) {
+    const n = this.world.nearest, body = s.pos.distanceTo(n.pos) < n.def.radius * (s.body === n ? 1.75 : 1.7) ? n : null;
+    if (s.body === body) return;
+    if (s.body) s.quat.premultiply(s.body.quat);
+    this.reframe(s, body);
+  }
+  /** The last word on hills and stations, for when steering was not enough. */
+  solid(s: Ship) {
+    const B = s.body;
+    if (B?.terrain && this.groundTurn % 9 === s.seed % 9) {
+      const h = (k: number) => { a.copy(s.p).addScaledVector(s.v, k).normalize(); return B.terrain!.height(a.x, a.y, a.z); };
+      s.ground = Math.max(h(0), h(1.2), h(3), B.def.ocean ? 0 : -1e9);
+    }
+    if (B) {
+      const r = s.p.length(), least = B.def.radius + s.ground + s.radius * 0.7 + 25;
+      if (B.terrain && r < least) { a.copy(s.p).divideScalar(r); s.p.addScaledVector(a, Math.min(least - r, 6)); const d = s.v.dot(a); if (d < 0) s.v.addScaledVector(a, -d); }
+    } else for (const h of this.halls) {
+      if (s.p.distanceTo(h.pos) > h.radius + s.radius) continue;
+      const g = h.gap(s.p) - s.radius * 0.6;
+      if (g < 12) s.p.addScaledVector(a.copy(s.p).sub(h.pos).normalize(), Math.min(12 - g, 5));
+    }
+  }
+  /** Out of the sky and into pieces. */
+  wreck(s: Ship) {
+    const i = this.contacts.indexOf(s), j = this.ships.indexOf(s);
+    if (i >= 0) this.contacts.splice(i, 1);
+    if (j >= 0) this.ships.splice(j, 1);
+    if (this.guard === s) this.guard = null;
+    if (s.radius > 20) this.wrecks.add(s, this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u, this.ordnance);
+    else this.ordnance?.explode(s.pos, s.vel, s.radius * 0.85);
+  }
+
   dispose() {
+    this.wrecks.dispose();
     for (const q of this.minis.values()) { q.mesh.geometry.dispose(); q.mesh.dispose(); }
     for (const q of this.fleets.values()) for (const m of [q.mesh, q.low]) { m.geometry.dispose(); m.dispose(); }
     for (const s of this.skins.values()) s.mat.dispose();

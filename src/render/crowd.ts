@@ -16,6 +16,12 @@ export interface Walkers {
   speed: Float32Array;
   /** Picks body, clothes and size. */
   seed: Uint32Array;
+  /** Height against an adult's, 1 if left out. Under 0.8 they get a child's proportions too. */
+  scale?: Float32Array;
+  /** Uniform cloth, linear rgb per walker. Negative red leaves them in their own clothes. */
+  uniform?: Float32Array;
+  /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 255 goes by the seed. Read when a slot's seed changes. */
+  cast?: Uint8Array;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -370,7 +376,7 @@ const RIG_VERT = /* glsl */ `
     float tall = smoothstep(hipY - 0.05, uTrunk.y, p.y);
     if (limb > 4.5) {
       float yaw = still * (kind == 1.0 ? 0.32 * sin(t * 0.6) : 0.6 * smoothstep(0.3, 0.8, abs(sin(t * 0.19))) * sin(t * 0.31)) + go * 0.35 * smoothstep(0.6, 0.95, sin(t * 0.37)), nod = kind == 3.0 ? -0.42 * still : kind == 1.0 ? 0.09 * sin(t * 2.3) * still : 0.03 * sin(t * 0.5);
-      vec3 o = vec3(0.0, uTrunk.y, 0.0), q = p - o, m = n;
+      vec3 o = vec3(0.0, uTrunk.y, 0.0), q = (p - o) * (1.0 + max(aAnim.z - kind, 0.0)), m = n; // Children have big heads.
       q.yz = rt(q.yz, nod); m.yz = rt(m.yz, nod); q.zx = rt(q.zx, yaw); m.zx = rt(m.zx, yaw);
       p = mix(p, q + o, w); n = normalize(mix(n, m, w));
     }
@@ -581,10 +587,10 @@ export class Crowd {
   }
 
   /** Decides who somebody is, once, from their seed. */
-  private meet(i: number, seed: number) {
+  private meet(i: number, seed: number, cast = 255) {
     this.known[i] = seed;
     const r = new Rng(seed);
-    const k = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const);
+    const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : own;
     this.kind[i] = k;
     this.size[i] = k === 5 ? 1 : 1 + clamp(r.gauss(), -1.8, 1.8) * (k === 0 || k === 1 ? 0.04 : 0.05);
     this.idle[i] = k === 5 ? r.pick([0, 0, 4]) : r.weighted([[0, 2], [1, 3], [2, 1.6], [3, 1.8], [4, 0.8]] as const);
@@ -610,10 +616,10 @@ export class Crowd {
     for (let i = 0; i < n; i++) {
       const seed = w.seed[i]!;
       if (this.fresh[i] || this.known[i] !== seed) {
-        this.meet(i, seed);
+        this.meet(i, seed, w.cast?.[i]);
         this.fresh[i] = 0;
       }
-      const k = this.kind[i]!, size = this.size[i]!, v = w.speed[i]!, tall = k === 4 ? 1.24 : k === 3 ? 0.72 : 1;
+      const k = this.kind[i]!, grown = w.scale?.[i] ?? 1, size = this.size[i]! * grown, v = w.speed[i]!, tall = k === 4 ? 1.24 : k === 3 ? 0.72 : 1;
       // Short steps for short legs. A planted foot covers exactly the ground its owner does.
       const step = v > 0.03 ? 0.6 * Math.pow(v, 0.55) * Math.pow(tall * size, 0.6) * this.pace[i]! : 1;
       this.phase[i] = (this.phase[i]! + (v / (2 * step)) * dt) % 1;
@@ -638,12 +644,19 @@ export class Crowd {
       const g = size * smoothstep(FAR_RANGE, FAR_RANGE * 0.92, d);
       m4.makeBasis(vx, vy, vz).scale(vs.setScalar(g)).setPosition(vp);
       s.mesh.setMatrixAt(q, m4);
-      s.anim.setXYZW(q, this.phase[i]!, T, this.idle[i]!, this.luck[i]!);
+      s.anim.setXYZW(q, this.phase[i]!, T, this.idle[i]! + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
       const o = i * 12;
       s.a.setXYZ(q, L[o]!, L[o + 1]!, L[o + 2]!);
       s.b.setXYZ(q, L[o + 3]!, L[o + 4]!, L[o + 5]!);
       s.s.setXYZ(q, L[o + 6]!, L[o + 7]!, L[o + 8]!);
       s.t.setXYZ(q, L[o + 9]!, L[o + 10]!, L[o + 11]!);
+      const U = w.uniform;
+      if (U && U[j]! >= 0) {
+        const a = U[j]!, b = U[j + 1]!, c = U[j + 2]!;
+        s.a.setXYZ(q, a, b, c);
+        s.b.setXYZ(q, a * 0.3 + 0.02, b * 0.3 + 0.02, c * 0.3 + 0.022);
+        s.t.setXYZ(q, a * 0.45 + 0.2, b * 0.45 + 0.18, c * 0.45 + 0.14);
+      }
       if (d < 90) {
         const e = shades++;
         at[e * 3] = vp.x; at[e * 3 + 1] = vp.y; at[e * 3 + 2] = vp.z;

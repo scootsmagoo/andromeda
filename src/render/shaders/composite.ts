@@ -1,4 +1,5 @@
 import { DEPTH_GLSL, NOISE_GLSL } from './common';
+import { SCAR_AIR } from './scar';
 
 /**
  * Planet composite. Runs over the finished scene and adds, from the depth buffer:
@@ -170,6 +171,7 @@ ${DEPTH_GLSL}
 ${NOISE_GLSL}
 ${PLANET_PARS}
 ${CLOUD_FIELD}
+${SCAR_AIR}
 
 struct Air { vec3 L; vec3 T; vec3 Lc; vec3 Tc; };
 
@@ -308,6 +310,16 @@ void main() {
         foam *= 1.0 - smoothstep(6000.0, 30000.0, g0);
         w = mix(w, (E * max(muS, 0.0) + sky) * 0.26, clamp(foam, 0.0, 1.0) * 0.85);
       }
+      // Boiling water over a fresh wound.
+      if (uScarN > 0) {
+        vec4 sc = scarOver(upL, 0.5);
+        if (sc.w > 0.0 || sc.r > 0.0) {
+          // Banks of steam, with the fire showing where they part.
+          vec3 q = upL * uR / 26000.0; float n = vfbm(q + vec3(0.0, uTime * 0.004, 0.0), 6), m = vfbm(q * 0.7 + n * 1.4 - vec3(uTime * 0.003), 5);
+          float bank = smoothstep(0.32, 0.68, n), gap = 1.0 - smoothstep(0.0, 0.1, abs(m - 0.5));
+          w = mix(w, vec3(0.6) * (E * max(muS, 0.0) + sky) * 0.3183, sc.w * bank * 0.85) + sc.rgb * (0.12 + 1.6 * gap * gap * (1.0 - 0.6 * bank));
+        }
+      }
       col = w;
       surf = g0;
     }
@@ -336,6 +348,7 @@ void main() {
   if (ground && g0 > 0.0) t1 = min(t1, max(g0, 0.0) + uR * 0.02);
   vec4 cl = vec4(0.0);
   float tc = 1e12;
+  vec4 under = vec4(0.0);
   if (uHasCloud > 0.5) {
     // Small blur hides the half-resolution march and its dither.
     vec2 o = uCloudTexel;
@@ -343,6 +356,8 @@ void main() {
       + 0.18 * (texture2D(uCloud, vUv + o * vec2(0.9, 0.35)) + texture2D(uCloud, vUv + o * vec2(-0.35, 0.9)) + texture2D(uCloud, vUv + o * vec2(-0.9, -0.35)) + texture2D(uCloud, vUv + o * vec2(0.35, -0.9)));
     if (cl.a > 0.003) tc = cl.b / cl.a * 1000.0; else cl = vec4(0.0);
     if (surf < tc * 0.92) cl = vec4(0.0);
+    if (uScarN > 0 && cl.a > 0.0) under = scarOver(normalize(uToLocal * (rd * tc - uC)), 1.4);
+    cl *= 1.0 - under.w;
   }
   Air a = air(rd, t0, t1, tc, uSteps);
   vec3 outc = col * a.T + a.L;
@@ -351,7 +366,7 @@ void main() {
     float ms = dot(normalize(p), uSunD);
     vec3 E = uSunE * sunThrough(uCBase + uCThick * 0.6, ms);
     vec3 sky = uSkyAmbW * smoothstep(-0.2, 0.3, ms) + uStarAmbW * 1.5;
-    vec3 c = uCloudCol * (E * cl.r * 0.42 + (sky * 0.34 + E * 0.035) * cl.g) / max(cl.a, 1e-3);
+    vec3 c = uCloudCol * (E * cl.r * 0.42 + (sky * 0.34 + E * 0.035) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
     outc = mix(outc, c * a.Tc + a.Lc, cl.a);
   }
   // Break up banding in dark gradients.

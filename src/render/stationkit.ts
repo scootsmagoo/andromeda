@@ -430,6 +430,7 @@ export function hullUniforms(detail: THREE.Texture, l: Livery, sign: THREE.Textu
     uFlood: { value: Array.from({ length: FLOODS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFloodC: { value: Array.from({ length: FLOODS }, () => new THREE.Vector3()) },
     uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 },
     uSunL: { value: new THREE.Vector3(0, 1, 0) }, uEyeL: { value: new THREE.Vector3() }, uDeck: { value: new THREE.Vector3() }, uSpin: { value: 0 }, uSide: { value: 1 },
+    uBurn: { value: 1 }, uHurt: { value: 0 }, uDim: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: new THREE.Vector4() }, uOpen: { value: 0 },
   };
 }
 
@@ -437,6 +438,14 @@ const FRAG_PARS = /* glsl */ `
   uniform sampler2D uDetail, uSign, uShadow; uniform vec3 uLight, uTrim, uShineE, uShineV, uSunL, uEyeL, uDeck; uniform float uPatch, uTime, uShadowOn, uSide; uniform mat4 uShadowM;
   uniform vec4 uFlood[${FLOODS}]; uniform vec3 uFloodC[${FLOODS}];
   varying vec2 vM; varying vec4 vCol; varying vec4 vLt; varying vec3 vLP; varying vec3 vLN; varying vec4 vInst;
+  #ifdef FLAG
+  uniform float uHurt;
+  /** 0 whole to 1 burnt out, in patches a few decks across. */
+  float burnt(vec3 p) { return uHurt < 0.01 ? 0.0 : smoothstep(0.62 - uHurt * 0.42, 0.52 - uHurt * 0.42, texture2D(uDetail, p.xz / 610.0 + p.y / 370.0).r * 0.7 + texture2D(uDetail, p.zy / 170.0).r * 0.3 - 0.1); }
+  #endif
+  #ifdef ROOMS
+  uniform vec3 uDim; uniform vec4 uRoom; uniform float uOpen;
+  #endif
   float gSun, gSky, gMetal, gRough, gKind; vec3 gEmit, gBake; vec2 gTilt;
   vec3 sunX(vec3 p) { return sunAt(p) * gSun; }
   vec3 skyX(vec3 p, vec3 n) { return skyAt(p, n) * gSky; }
@@ -481,6 +490,9 @@ const COLOR = /* glsl */ `
 {
   gKind = floor(vCol.a * 255.0 + 0.5);
   vec3 base = vCol.rgb * vCol.rgb; vec3 L = vLt.rgb * vLt.rgb * ${PEAK.toFixed(1)}; float sd = vLt.a;
+  #if defined(FLAG) || defined(BAY) || defined(ROOMS)
+  sd = floor(sd * 255.0 + 0.5) / 255.0; // Interpolation leaves it a hair off, and hashes make a storm of that.
+  #endif
   vec2 p = vM, fw = fwidth(p); float px = max(max(fw.x, fw.y), 1e-4);
   gSun = 1.0; gSky = 1.0; gMetal = 0.0; gRough = 0.6; gEmit = vec3(0.0); gBake = vec3(0.0); gTilt = vec2(0.0);
   vec4 d1 = texture2D(uDetail, p / 43.0), d2 = texture2D(uDetail, p / 7.3 + sd), d3 = texture2D(uDetail, p / 1.31);
@@ -519,6 +531,9 @@ const COLOR = /* glsl */ `
       // A hint of furniture and people in the way.
       float fuss = 0.65 + 0.7 * d3.r * near;
       gEmit = w.rgb * fuss * 7.0 * vInst.y;
+      #ifdef FLAG
+      gEmit *= 1.0 - burnt(vLP);
+      #endif
     }
   } else if (gKind < 3.5) { gEmit = L; base = vec3(0.02); gRough = 0.3;
   } else if (gKind < 4.5) { // photovoltaic cells
@@ -571,7 +586,13 @@ const COLOR = /* glsl */ `
   } else if (gKind < 15.5) { base = vec3(0.012, 0.014, 0.018); gRough = 0.06;
   } else { gEmit = texture2D(uSign, p).rgb * L * (0.92 + 0.08 * sin(p.y * 1400.0 + uTime * 5.0)); base = vec3(0.01); gRough = 0.12; }
 
-  #ifdef INSIDE
+  #ifdef FLAG
+    { float b = burnt(vLP); base *= 1.0 - 0.72 * b * (0.6 + 0.6 * d2.r); gRough = mix(gRough, 0.95, b); gEmit += vec3(1.0, 0.24, 0.04) * b * smoothstep(0.57, 0.68, d3.r) * smoothstep(0.5, 0.62, d1.r) * 5.0 * near; }
+  #endif
+  #ifdef ROOMS
+    if (gKind != 3.0 && gKind != 9.0 && gKind != 14.0 && gKind != 16.0) gBake = L * uDim; else if (gKind == 3.0) gEmit *= mix(vec3(1.0), uDim, 0.6);
+    gSky = uOpen; gSun = uShadowOn > 0.5 ? stat((uShadowM * vec4(vLP + normalize(vLN) * 0.6, 1.0)).xyz, 0.0004) * step(0.01, uOpen) : 0.0;
+  #elif defined(INSIDE)
     if (gKind != 3.0 && gKind != 9.0 && gKind != 14.0 && gKind != 16.0) gBake = L;
     gSky = 0.0;
     // Low sun reaches in through the open mouth and lies along the deck.
@@ -580,6 +601,10 @@ const COLOR = /* glsl */ `
       vec3 h = lp + uSunL * mir * (max(90.0 - lp.z, 0.0) / uSunL.z); float s = 0.25 + (90.0 - lp.z) * 0.012;
       gSun = smoothstep(s, -s, abs(h.x) - 52.0) * smoothstep(s, -s, h.y - 32.0) * smoothstep(-s, s, h.y);
     }
+    #ifdef BAY
+      // Half the ship hangs over the way in.
+      if (uShadowOn > 0.5 && gSun > 0.0) gSun *= stat((uShadowM * vec4(uDeck + vec3(0.0, 12.0, 120.0), 1.0)).xyz, 0.0004);
+    #endif
     gBake += uShineE * (lp.x > 60.5 ? 0.9 * smoothstep(58.0, 100.0, lp.x) : 0.0);
   #else
     #ifdef STATION
@@ -615,7 +640,15 @@ const EMIT = /* glsl */ `
     #endif
   #endif
   totalEmissiveRadiance += diffuseColor.rgb * (1.0 - 0.5 * gMetal) * E * 0.3183 + gEmit;
-  #ifdef INSIDE
+  #ifdef ROOMS
+  if (uRoom.w > 0.0 && (gKind == 6.0 || gKind == 11.0) && vLN.y > 0.9) {
+    // The strip along the ceiling, mirrored. uRoom: height, half width, bay length, strength.
+    vec3 v = normalize(vLP - uEyeL), lp = vLP - uDeck, r = vec3(v.x, abs(v.y), v.z); r.xz += gTilt * 0.12;
+    float t = (uRoom.x - lp.y) / max(r.y, 0.02), s = 0.25 + t * gRough * 0.075; vec3 q = lp + r * t;
+    float g = smoothstep(s, -s, abs(q.x) - uRoom.y) * smoothstep(-0.02, 0.06 + s * 0.05, abs(fract(q.z / uRoom.z) - 0.5) - 0.06);
+    totalEmissiveRadiance += vec3(1.0, 0.95, 0.88) * uDim * g * uRoom.w * (0.045 + 0.6 * pow(1.0 - clamp(r.y, 0.0, 1.0), 5.0)) * (1.0 - gRough) * (1.0 - smoothstep(0.6, 0.9, gRough));
+  }
+  #elif defined(INSIDE)
   if (gKind == 6.0 || gKind == 11.0) {
     // Mirror image of the lights overhead, softer with distance and scuffs.
     vec3 mir = vec3(uSide, 1.0, 1.0), lp = (vLP - uDeck) * mir, v = normalize(vLP - uEyeL) * mir; vec3 r = vec3(v.x, abs(v.y), v.z);
@@ -637,15 +670,16 @@ const EMIT = /* glsl */ `
   #endif
 }`;
 
-/** `station`: outside of a station. `inside`: its decks. `ship`: instanced craft. */
-export function hullMaterial(lit: LitUniforms, u: HullUniforms, mode: 'station' | 'inside' | 'ship'): THREE.MeshStandardMaterial {
-  const def = mode === 'station' ? '#define STATION' : mode === 'inside' ? '#define STATION\n#define INSIDE' : '';
+/** `station`: outside of a station. `inside`: its decks. `ship`: instanced craft. `flag`, `bay`, `rooms`: the same for a flagship, which can burn, and has rooms the sun may reach. */
+export function hullMaterial(lit: LitUniforms, u: HullUniforms, mode: 'station' | 'inside' | 'ship' | 'flag' | 'bay' | 'rooms'): THREE.MeshStandardMaterial {
+  const def = { station: ['STATION'], inside: ['STATION', 'INSIDE'], ship: [], flag: ['STATION', 'FLAG'], bay: ['STATION', 'INSIDE', 'BAY'], rooms: ['STATION', 'INSIDE', 'ROOMS'] }[mode].map((d) => `#define ${d}`).join('\n');
+  const burns = mode === 'flag' || mode === 'rooms';
   return patchLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }), lit, {
     key: `hull-${mode}`,
     uniforms: u,
-    vertPars: `attribute vec4 aCol, aL; ${mode === 'ship' ? 'attribute vec4 aInst;' : ''} uniform float uSpin; varying vec2 vM; varying vec4 vCol, vLt, vInst; varying vec3 vLP, vLN;`,
+    vertPars: `attribute vec4 aCol, aL; ${mode === 'ship' ? 'attribute vec4 aInst;' : ''} uniform float uSpin; ${burns ? 'uniform float uBurn;' : ''} varying vec2 vM; varying vec4 vCol, vLt, vInst; varying vec3 vLP, vLN;`,
     vertBegin: /* glsl */ `
-      vM = uv; vCol = aCol; vLt = aL; vInst = ${mode === 'ship' ? 'aInst' : 'vec4(1.0)'}; vLP = position; vLN = normal;
+      vM = uv; vCol = aCol; vLt = aL; vInst = ${mode === 'ship' ? 'aInst' : burns ? 'vec4(uBurn, 1.0, 1.0, 1.0)' : 'vec4(1.0)'}; vLP = position; vLN = normal;
       ${mode === 'ship' ? 'vLt.a = fract(aL.a + aInst.z);' : 'float cs = cos(uSpin), sn = sin(uSpin); vLP.xy = vec2(cs * vLP.x - sn * vLP.y, sn * vLP.x + cs * vLP.y); vLN.xy = vec2(cs * vLN.x - sn * vLN.y, sn * vLN.x + cs * vLN.y);'}`,
     fragPars: `${def}\n${FRAG_PARS}`,
     color: COLOR,

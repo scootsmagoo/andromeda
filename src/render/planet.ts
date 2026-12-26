@@ -3,13 +3,15 @@ import { TAU, clamp } from '../core/math';
 import { faceDir, nodeSize } from '../universe/cubesphere';
 import { isGiant } from '../universe/system';
 import { Terrain } from '../universe/terrain';
+import type { Scar } from '../universe/breaker';
 import type { PlanetDef } from '../universe/types';
 import { GRID, TILE, chunkIndex, type ChunkResult, type ScatterResult } from '../workers/build';
 import type { BuildJob, BuildPool } from '../workers/pool';
 import { giantMaterial, ringMesh } from './celestial';
 import { FloraKit } from './flora';
-import { makeLit, terrainMaterial, type LitUniforms } from './lit';
+import { makeLit, makeScars, terrainMaterial, type LitUniforms } from './lit';
 import type { PlanetView, QualitySpec } from './pipeline';
+import { SCARS } from './shaders/scar';
 import type { SharedTextures } from './textures';
 
 let sharedIndex: THREE.BufferAttribute | null = null;
@@ -45,6 +47,8 @@ export class PlanetBody {
   readonly sunDir = new THREE.Vector3();
   readonly sunE = new THREE.Color();
   readonly view: PlanetView;
+  readonly scarU = makeScars();
+  private wounds: readonly Pick<Scar, 'dir' | 'size' | 'heat'>[] = [];
   private roots: Node[] = [];
   private mat: THREE.MeshStandardMaterial | null = null;
   private gmat: THREE.ShaderMaterial | null = null;
@@ -72,7 +76,7 @@ export class PlanetBody {
       this.gmat = giantMaterial(def);
       this.group.add(new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
     } else {
-      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6));
+      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU);
       this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
       this.scatterLevel = Math.max(1, Math.round(Math.log2((def.radius * Math.PI * 0.5) / 230)));
       this.grassLevel = this.scatterLevel + 2;
@@ -141,6 +145,19 @@ export class PlanetBody {
   }
   heightAt(localDir: THREE.Vector3): number {
     return this.terrain ? this.terrain.height(localDir.x, localDir.y, localDir.z) : 0;
+  }
+
+  /** Wounds to show, newest first; only the first few fit. Cheap to set every frame while one is burning. */
+  get scars() { return this.wounds; }
+  set scars(list: readonly Pick<Scar, 'dir' | 'size' | 'heat'>[]) {
+    this.wounds = list.length > SCARS ? list.slice(0, SCARS) : list;
+    this.scarU.uScarN.value = this.giant ? 0 : this.wounds.length;
+    this.wounds.forEach((s, i) => { this.scarU.uScar.value[i]!.set(...s.dir, s.size); this.scarU.uScarHeat.value.setComponent(i, s.heat); });
+  }
+  /** Nothing is left growing here. */
+  private burnt(d: THREE.Vector3): boolean {
+    for (const s of this.wounds) if ((d.x - s.dir[0]) ** 2 + (d.y - s.dir[1]) ** 2 + (d.z - s.dir[2]) ** 2 < (s.size * 1.25) ** 2) return true;
+    return false;
   }
 
   get atmoTop() {
@@ -255,6 +272,12 @@ export class PlanetBody {
 
   private scatter(n: Node, edge: number, pool: BuildPool) {
     if (!this.flora) return;
+    if (this.wounds.length && (n.scatter || n.grass || n.level >= this.scatterLevel) && this.burnt(n.dir)) {
+      this.dropScatter(n.scatter);
+      this.dropScatter(n.grass);
+      n.scatter = n.grass = null;
+      return;
+    }
     const place = (kind: 'scatter' | 'grass'): Scatter => {
       const s: Scatter = { job: null, group: null };
       s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y }, 0.4 + edge / 400, (r) => {

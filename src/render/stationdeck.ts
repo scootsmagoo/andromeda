@@ -29,6 +29,9 @@ export interface Blob { x: number; z: number; w: number; d: number; soft: number
 
 const WARM: Rgb = [1, 0.72, 0.42], COOL: Rgb = [0.86, 0.93, 1], GOLD: Rgb = [0.5, 0.31, 0.04];
 
+/** What a deck aboard a ship does differently. */
+export interface DeckFit { /** The -Z end of the concourse opens into the rest of the ship. */ open?: boolean; lifts?: string; shops?: string[] }
+
 export class Deck {
   readonly blocks: Block[] = [];
   readonly blobs: Blob[] = [];
@@ -38,7 +41,7 @@ export class Deck {
   private near: (Lamp[] | undefined)[] = [];
   private rng: Rng;
   readonly L: Livery;
-  constructor(readonly k: Kit, house: Livery, readonly signs: Signs, seed: number, readonly name: string, readonly faction: number, private side: number) {
+  constructor(readonly k: Kit, house: Livery, readonly signs: Signs, seed: number, readonly name: string, readonly faction: number, private side: number, private fit: DeckFit = {}) {
     // Indoors the house paint is quieter: people have to live with it.
     const calm = (c: Rgb, t: number): Rgb => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return [c[0] + (l * 1.08 - c[0]) * t, c[1] + (l - c[1]) * t, c[2] + (l * 0.92 - c[2]) * t]; };
     this.L = { ...house, alt: calm(house.alt, 0.6), main: calm(house.main, 0.5), trim: calm(house.trim, 0.25) };
@@ -433,6 +436,7 @@ export class Deck {
       for (const s of [-2.6, -0.85, 0.85, 2.6]) k.box(X + 0.12, 9.4, z + s, 0.26, 2.6, 0.12);
     }
     for (const s of [-1, 1]) {
+      if (s < 0 && this.fit.open) continue;
       k.mat(wall, K.wall, 23).sheet([s < 0 ? X : E, 0, s * Z], [(E - X) * -s, 0, 0], [0, H, 0], 2.5);
       // Lifts at each end.
       k.at(86, 0, s * (Z - 0.1), () => {
@@ -442,7 +446,7 @@ export class Deck {
           k.glow(L.light, 6).box(x, 4.7, 0.7, 2, 0.24, 0.08);
           k.glow([1, 0.88, 0.7], 10).box(x, 5.5, 0.6, 4.6, 0.12, 0.3);
         }
-        k.text(this.signs, s < 0 ? 'LIFTS TO WHEEL AND QUARTERS' : 'LIFTS TO UPPER DOCKS', 0, 7.4, 0.3, 1.1, [1, 0.95, 0.85], 5, 24);
+        k.text(this.signs, s < 0 ? 'LIFTS TO WHEEL AND QUARTERS' : this.fit.lifts ?? 'LIFTS TO UPPER DOCKS', 0, 7.4, 0.3, 1.1, [1, 0.95, 0.85], 5, 24);
         for (const x of [-7, 0, 7]) this.lamp(86 + x, 5, s * (Z - 2), [1, 0.88, 0.7], 11, 11);
       }, s < 0 ? 0 : Math.PI);
       this.walks.push({ x: 86, z: s * (Z - 4), dx: 0, dz: s, len: 0 });
@@ -488,7 +492,7 @@ export class Deck {
   /** Shopfronts let into the wall between the doorways. */
   private shops() {
     const { k, L, rng } = this, X = CON.x0, Z = CON.z, D = 7;
-    const trades = rng.chance(0.5) ? ['Noodles', 'Star Charts', 'Lamp Oil and Tea', 'Suit Repair', 'Exchange', 'Seeds', 'Last Orders', 'Parts, Used'] : ['Tea House', 'Outfitters', 'Post Office', 'Bakery', 'Spares', 'Letters Home', 'Quiet Bar', 'Curios'];
+    const trades = this.fit.shops ?? (rng.chance(0.5) ? ['Noodles', 'Star Charts', 'Lamp Oil and Tea', 'Suit Repair', 'Exchange', 'Seeds', 'Last Orders', 'Parts, Used'] : ['Tea House', 'Outfitters', 'Post Office', 'Bakery', 'Spares', 'Letters Home', 'Quiet Bar', 'Curios']);
     const edges = [-Z, ...DOORS.flatMap((d) => [d - 5.2, d + 5.2]), Z];
     let n = 0;
     for (let i = 0; i < edges.length; i += 2) {
@@ -543,28 +547,6 @@ export class Deck {
     for (const d of DOORS) k.sheet([X, 7, d + 5.2], [0, 0, -10.4], [0, 0.6, 0], 2);
   }
 
-  private tree(x: number, z: number, h: number) {
-    const { k, rng } = this, wood: Rgb = [0.13, 0.085, 0.05], leaf: Rgb[] = [[0.035, 0.085, 0.022], [0.055, 0.11, 0.028], [0.025, 0.065, 0.022]];
-    const tips: [number, number, number][] = [];
-    const limb = (a: [number, number, number], d: [number, number, number], l: number, r: number, lv: number) => {
-      const b: [number, number, number] = [a[0] + d[0] * l, a[1] + d[1] * l, a[2] + d[2] * l];
-      k.mat(wood, K.metal).rod(a, b, r, 7, r * 0.66);
-      if (lv === 0) { tips.push(b); return; }
-      for (let i = 0; i < 3; i++) { const t = rng.range(0, TAU), s = rng.range(0.45, 0.85), n = Math.hypot(d[0] + Math.cos(t) * s, d[1] + 0.25, d[2] + Math.sin(t) * s); limb(b, [(d[0] + Math.cos(t) * s) / n, (d[1] + 0.25) / n, (d[2] + Math.sin(t) * s) / n], l * rng.range(0.55, 0.75), r * 0.62, lv - 1); }
-    };
-    limb([x, 0.6, z], [rng.range(-0.1, 0.1), 1, rng.range(-0.1, 0.1)], h * 0.36, 0.09 + h * 0.012, 2);
-    for (const t of tips) for (let i = 0; i < 46; i++) {
-      // Leaves: single bent cards, thick toward the outside of the crown.
-      const u = rng.range(-1, 1), a = rng.range(0, TAU), q = Math.sqrt(1 - u * u), r = h * 0.15 * Math.cbrt(rng.next()), dx = Math.cos(a) * q, dz = Math.sin(a) * q;
-      const p: [number, number, number] = [t[0] + dx * r, t[1] + u * r * 0.7, t[2] + dz * r], s = rng.range(0.1, 0.2), b = rng.range(0, TAU);
-      const c = Math.cos(b) * s, d = Math.sin(b) * s;
-      k.mat(rng.pick(leaf), K.leaf, i);
-      const A: [number, number, number] = [p[0] - c, p[1] - 0.03, p[2] - d], B: [number, number, number] = [p[0] + d * 0.5, p[1] + 0.05, p[2] - c * 0.5], C: [number, number, number] = [p[0] + c, p[1] - 0.04, p[2] + d], E: [number, number, number] = [p[0] - d * 0.5, p[1] + 0.05, p[2] + c * 0.5];
-      k.quad(A, E, C, B);
-      k.quad(A, B, C, E);
-    }
-  }
-
   private furniture() {
     const { k, L, rng } = this;
     // Planters with trees down the middle, a bench round each.
@@ -578,7 +560,7 @@ export class Deck {
       for (let q = 0; q < 8; q++) { const a = (q / 8) * TAU; k.mat(L.steel).box(x + Math.cos(a) * 2.45, 0, z + Math.sin(a) * 2.45, 0.1, 0.43, 0.1); }
       k.glow([1, 0.82, 0.55], 6).at(x, 0.05, z, () => k.lathe([[2.03, 0], [2.03, 0.05]], 32));
       this.lamp(x, 1.6, z, [1, 0.82, 0.55], 7, 6);
-      this.tree(x, z, rng.range(6.6, 8.8));
+      plantTree(k, rng, x, 0.6, z, rng.range(6.6, 8.8));
       this.solid(x, z, 5, 5, 0.5, 0, 1);
       this.solid(x, z, 3.6, 3.6, 0.75);
       this.walks.push({ x: x + 3.3, z: z + 0.6, dx: 1, dz: 0, len: 0 });
@@ -617,6 +599,30 @@ export class Deck {
       this.solid(x, z, 1.9, 1.9, 0.85, 0, 0.7);
       this.walks.push({ x: x + 1.3, z: z - 1.2, dx: -0.7, dz: 0.7, len: 0 });
     }
+  }
+}
+
+const LEAF: readonly Rgb[] = [[0.035, 0.085, 0.022], [0.055, 0.11, 0.028], [0.025, 0.065, 0.022]];
+/** A tree in a pot: branches, then single bent leaves. */
+export function plantTree(k: Kit, rng: Rng, x: number, y: number, z: number, h: number, leaf: readonly Rgb[] = LEAF, thick = 46, size = 1) {
+  const wood: Rgb = [0.13, 0.085, 0.05];
+  const tips: [number, number, number][] = [];
+  const limb = (a: [number, number, number], d: [number, number, number], l: number, r: number, lv: number) => {
+    const b: [number, number, number] = [a[0] + d[0] * l, a[1] + d[1] * l, a[2] + d[2] * l];
+    k.mat(wood, K.metal).rod(a, b, r, 7, r * 0.66);
+    if (lv === 0) { tips.push(b); return; }
+    for (let i = 0; i < 3; i++) { const t = rng.range(0, TAU), s = rng.range(0.45, 0.85), n = Math.hypot(d[0] + Math.cos(t) * s, d[1] + 0.25, d[2] + Math.sin(t) * s); limb(b, [(d[0] + Math.cos(t) * s) / n, (d[1] + 0.25) / n, (d[2] + Math.sin(t) * s) / n], l * rng.range(0.55, 0.75), r * 0.62, lv - 1); }
+  };
+  limb([x, y, z], [rng.range(-0.1, 0.1), 1, rng.range(-0.1, 0.1)], h * 0.36, 0.09 + h * 0.012, 2);
+  for (const t of tips) for (let i = 0; i < thick; i++) {
+    // Leaves: single bent cards, thick toward the outside of the crown.
+    const u = rng.range(-1, 1), a = rng.range(0, TAU), q = Math.sqrt(1 - u * u), r = h * 0.15 * Math.cbrt(rng.next()), dx = Math.cos(a) * q, dz = Math.sin(a) * q;
+    const p: [number, number, number] = [t[0] + dx * r, t[1] + u * r * 0.7, t[2] + dz * r], s = rng.range(0.1, 0.2) * size, b = rng.range(0, TAU);
+    const c = Math.cos(b) * s, d = Math.sin(b) * s;
+    k.mat(rng.pick(leaf), K.leaf, i);
+    const A: [number, number, number] = [p[0] - c, p[1] - 0.03, p[2] - d], B: [number, number, number] = [p[0] + d * 0.5, p[1] + 0.05, p[2] - c * 0.5], C: [number, number, number] = [p[0] + c, p[1] - 0.04, p[2] + d], E: [number, number, number] = [p[0] - d * 0.5, p[1] + 0.05, p[2] + c * 0.5];
+    k.quad(A, E, C, B);
+    k.quad(A, B, C, E);
   }
 }
 

@@ -57,7 +57,11 @@ const COLOR = /* glsl */ `
   gSun = 1.0; gMetal = 0.25; gRough = 0.6; gEmit = vec3(0.0); gTilt = vec2(0.0);
   vec4 d0 = texture2D(uDetail, p / 5200.0 + sd), d1 = texture2D(uDetail, p / 610.0 + sd), d2 = texture2D(uDetail, p / 74.0), d3 = texture2D(uDetail, p / 9.0);
   float near = 1.0 - smoothstep(0.15, 1.2, px), midd = 1.0 - smoothstep(2.0, 14.0, px);
-  if (kind > 3.5 && kind < 4.5) { base = vec3(0.02); gEmit = mix(uEmber, vec3(1.0), 0.35 * vGlow) * vGlow * 16.0 + uEmber * 0.05 * uLife; gRough = 0.1; }
+  if (kind > 3.5 && kind < 4.5) { base = vec3(0.02); 
+    // A crystal with something moving in it: filaments up close, one bright point from far off.
+    vec2 q = p + vec2(0.0, -uTime * 9.0); float n = texture2D(uDetail, q / 1400.0 + sd).r + 0.5 * texture2D(uDetail, q.yx / 370.0 - sd).g - 0.75;
+    float vein = exp(-abs(n) * 26.0), haze = smoothstep(-0.3, 0.4, n), lit = mix(0.05 + 0.07 * haze + 0.85 * vein, 1.0, smoothstep(5.0, 40.0, px));
+    gEmit = mix(uEmber, vec3(1.0), 0.35 * vGlow * vein) * vGlow * 16.0 * lit + uEmber * (0.05 + 0.3 * vein) * uLife; gRough = 0.1; }
   else {
     vec4 a = courses(p, vec2(310.0, 170.0), 3.2, sd, px), b = courses(p + 37.0, vec2(66.0, 41.0), 0.75, sd + 0.3, px), c = courses(p + 13.0, vec2(14.0, 8.5), 0.16, sd + 0.6, px), e = courses(p + 3.0, vec2(3.1, 1.9), 0.03, sd + 0.8, px);
     float grime = d0.r * 0.45 + d1.r * 0.35 + d2.r * 0.2, tone = 1.0 + (a.y - 0.5) * 0.34 + (b.y - 0.5) * 0.24 * midd + (c.y - 0.5) * 0.16 * near;

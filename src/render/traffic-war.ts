@@ -174,6 +174,8 @@ export class War {
     const safe = s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2) || (from && !this.enemy(from, s) && !this.enemy(s, from));
     if (safe) { if (s.shield > 0) this.ord?.shieldHit(s, at, 0.4, this.tint(s)); return; }
     s.quiet = 0;
+    // Fleets trade blows for minutes, so there is time to get there and matter. The player's shots count in full.
+    if (from && s.fight?.battle && from.fight?.battle) damage *= 0.36;
     const held = absorb(s, damage);
     if (mine) s.mine += damage;
     const k = Math.pow(damage / 8, 0.45);

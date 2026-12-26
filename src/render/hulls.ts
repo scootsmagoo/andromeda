@@ -6,7 +6,12 @@ import { K, Kit, livery, oval, type Livery, type Prof, type Ring } from './stati
 
 /** Other people's ships. Nose toward -Z, up +Y, metres, centred on their middle. Drawn by the material in stationkit.ts. */
 
-export type ShipClass = 'shuttle' | 'courier' | 'freighter' | 'capital' | 'hauler' | 'barge' | 'interceptor';
+export type ShipClass = 'shuttle' | 'courier' | 'freighter' | 'capital' | 'hauler' | 'barge' | 'interceptor' | 'gunship';
+/** People who fly under no flag anyone would admit to. */
+export const PIRATES = 100;
+const BLACK: Livery = { style: 'patched', main: [0.15, 0.142, 0.145], alt: [0.2, 0.165, 0.14], trim: [0.36, 0.02, 0.012], dark: [0.03, 0.03, 0.034], steel: [0.2, 0.19, 0.185], light: [1, 0.13, 0.06], patch: 0.85 };
+/** Paint for a side, pirates included. */
+export const colours = (faction: number): Livery => (faction === PIRATES ? BLACK : livery(FACTIONS[faction] ?? null));
 export interface Hull {
   geo: Kit;
   /** Bounding radius and half length. */
@@ -16,6 +21,14 @@ export interface Hull {
   /** Nozzles: position and radius. */
   engines: [x: number, y: number, z: number, r: number][];
   navs: { p: [number, number, number]; c: Rgb; blink: number; size: number }[];
+  /** Gun muzzles and the way each mounting faces. */
+  guns: { p: [number, number, number]; n: [number, number, number] }[];
+  /** Mouths of the big ones. */
+  lances: [number, number, number][];
+  /** Half extents of a shield that fits, leaving out masts. */
+  half: [number, number, number];
+  /** Outline in slices along the keel, six numbers each: x, y and z, from and to. */
+  slabs: Float32Array;
 }
 
 const RED: Rgb = [1, 0.06, 0.03], GREEN: Rgb = [0.05, 1, 0.3], WHITE: Rgb = [1, 0.95, 0.85];
@@ -47,10 +60,15 @@ class Yard {
   readonly k = new Kit();
   readonly engines: Hull['engines'] = [];
   readonly navs: Hull['navs'] = [];
+  readonly guns: Hull['guns'] = [];
+  readonly lances: Hull['lances'] = [];
   constructor(readonly L: Livery, readonly rng: Rng, readonly hi: boolean) {}
+  get pirate() { return this.L === BLACK; }
   body(secs: readonly Sec[], n: number, sub: number, paint: (z: number, side: number, up: number) => void, o: { crease?: number; x?: number; turn?: number } = {}) {
     const S = sub > 1 ? fair(secs, sub) : secs;
     const rings: Ring[] = S.map((s) => oval(s[0], s[1], s[2], s[3], s[4], n, o.x ?? 0, o.turn ?? 0));
+    // End plates are bare metal, whatever was being painted before.
+    this.k.mat([this.L.steel[0] * 0.55, this.L.steel[1] * 0.55, this.L.steel[2] * 0.55], K.metal);
     this.k.loft(rings, { crease: o.crease ?? 0.7, paint: (i, j) => { const a = ((j + 0.5 + (o.turn ?? 0)) / n) * TAU; paint((S[i]![0] + S[i + 1]![0]) / 2, Math.cos(a), Math.sin(a)); } });
   }
   /** Same thing on both sides. */
@@ -67,7 +85,7 @@ class Yard {
     }), { crease: 0.5 });
   }
   nozzle(x: number, y: number, z: number, r: number, square = 0) {
-    const { k, L, hi } = this, hot: Rgb = L.style === 'organic' ? [0.7, 1, 0.75] : L.style === 'crystal' ? [0.8, 0.6, 1] : L.style === 'brass' ? [1, 0.72, 0.4] : L.style === 'patched' ? [1, 0.6, 0.3] : [0.55, 0.78, 1];
+    const { k, L, hi } = this, hot: Rgb = L.style === 'organic' ? [0.7, 1, 0.75] : L.style === 'crystal' ? [0.8, 0.6, 1] : L.style === 'brass' ? [1, 0.72, 0.4] : this.pirate ? [1, 0.3, 0.12] : L.style === 'patched' ? [1, 0.6, 0.3] : [0.55, 0.78, 1];
     this.engines.push([x, y, z + r * 0.4, r]);
     k.at(x, y, z, () => k.in(square ? M(square, 1, 1) : M(1), () => {
       const n = hi ? 20 : 10, g: Prof[] = [[r * 0.62, -r * 1.5], [r * 0.9, -r * 0.9], [r, -r * 0.55], [r, -r * 0.4], [r * 0.93, -r * 0.36], [r * 0.93, -r * 0.2], [r, -r * 0.1], [r * 0.9, r * 0.55], [r * 0.83, r * 0.55], [r * 0.7, r * 0.05]];
@@ -82,6 +100,36 @@ class Yard {
   wingLights(x: number, y: number, z: number, s = 1) {
     this.nav(-x, y, z, RED, 0, s);
     this.nav(x, y, z, GREEN, 0, s);
+  }
+  /** Height of the skin over a point, from above or, with `s` -1, from below. */
+  skin(x: number, z: number, s = 1): number | null {
+    const { pos, idx, ni } = this.k;
+    let best: number | null = null;
+    for (let i = 0; i < ni; i += 3) {
+      const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3, ax = pos[a]! - x, az = pos[a + 2]! - z, bx = pos[b]! - x, bz = pos[b + 2]! - z, cx = pos[c]! - x, cz = pos[c + 2]! - z;
+      const u = bx * cz - bz * cx, v = cx * az - cz * ax, w = ax * bz - az * bx, t = u + v + w;
+      if (Math.abs(t) < 1e-9 || u / t < 0 || v / t < 0 || w / t < 0) continue;
+      const h = (u * pos[a + 1]! + v * pos[b + 1]! + w * pos[c + 1]!) / t;
+      if (best === null || h * s > best * s) best = h;
+    }
+    return best;
+  }
+  /** Twin guns on a turntable, `s` metres across, standing on the skin or hanging from it. */
+  turret(x: number, z: number, s: number, up = 1, aim = 0, barrels = 2) {
+    const h = this.skin(x, z, up);
+    if (h === null) return;
+    const { k, L, hi } = this;
+    k.at(x, h, z, () => k.in(new THREE.Matrix4().makeScale(1, up, 1).multiply(new THREE.Matrix4().makeRotationY(aim)), () => {
+      k.mat(L.steel, K.metal).lathe([[s * 0.62, -s * 0.4], [s * 0.62, s * 0.12], [s * 0.5, s * 0.2]], hi ? 18 : 8);
+      k.mat(L.alt, K.hull, 4);
+      this.body([[-s * 0.62, s * 0.3, s * 0.14, s * 0.4, 5], [-s * 0.3, s * 0.46, s * 0.27, s * 0.45, 6], [s * 0.4, s * 0.46, s * 0.27, s * 0.45, 6], [s * 0.6, s * 0.36, s * 0.18, s * 0.4, 6]], hi ? 16 : 8, 1, (_z, _s, u) => void k.mat(u > 0.7 ? L.trim : L.alt, K.hull, 4));
+      for (let i = 0; i < barrels; i++) {
+        const q = (i - (barrels - 1) / 2) * s * 0.36;
+        k.mat(L.steel, K.metal).rod([q, s * 0.47, -s * 0.5], [q, s * 0.52, -s * 1.75], s * 0.075, hi ? 9 : 5);
+        if (hi) { k.mat(L.dark, K.metal).rod([q, s * 0.517, -s * 1.6], [q, s * 0.53, -s * 1.86], s * 0.115, 9); k.rod([q, s * 0.475, -s * 0.62], [q, s * 0.49, -s * 0.95], s * 0.12, 9); }
+      }
+    }));
+    this.guns.push({ p: [x - Math.sin(aim) * s * 1.8, h + up * s * 0.55, z - Math.cos(aim) * s * 1.8], n: [0, up, 0] });
   }
   /** Loose boxes, pipes and vents over a flat patch: origin, two spans, sizes from-to. */
   clutter(n: number, o: Ring[0], u: Ring[0], v: Ring[0], lo: number, hi: number, tall = 0.6) {
@@ -312,7 +360,8 @@ function freighter(y: Yard, variant: number) {
   y.nav(0, 15, 40, WHITE, 0.7, 6);
 }
 
-function capital(y: Yard, _variant: number) {
+/** Liners and colony ships; with `variant` 1, the same yards' idea of a warship. */
+function capital(y: Yard, variant: number) {
   const { k, L, hi, rng } = y, st = L.style, R = seg(hi, 32, 16), H = 450;
   /** Rows of superstructure with lit decks. */
   const city = (z0: number, z1: number, w: number, top: (z: number) => number, n: number, tall: number) => {
@@ -376,6 +425,21 @@ function capital(y: Yard, _variant: number) {
     y.nozzle(0, 16, H + 6, 13);
     for (const s of [-1, 1]) y.nozzle(s * 34, 10, 372, 9);
   }
+  if (variant) {
+    const w = { clean: 62, brass: 24, patched: 58, crystal: 30, organic: 66 }[st];
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = -270 + i * 92; y.turret(s * w * (i ? 1 : 0.6), z, i % 3 === 1 ? 25 : 17, 1, s * (i > 3 ? -2.2 : -0.35)); if (i % 2 === 0) y.turret(s * w * 0.8, z + 30, 19, -1, s * -0.5); }
+    // Two mouths under the bow, each as wide as a house.
+    for (const s of [-1, 1]) {
+      const x = s * 26, z = -330, h = y.skin(x, z, -1) ?? -20;
+      k.at(x, h - 7, z, () => {
+        k.mat(L.dark, K.metal).lathe([[0, -50], [7, -52], [9.5, -70], [13, -70], [13, -56], [10, -52], [12, -40], [12, 50], [9, 74], [0, 78]], hi ? 24 : 12);
+        k.mat(L.trim, K.hull); for (const q of [-30, -8, 14]) k.lathe([[12, q - 3], [14, q - 2], [14, q + 2], [12, q + 3]], hi ? 24 : 12);
+        k.glow(L.light, 7).lathe([[0, -52.5], [7, -53]], 16);
+      }, 0, Math.PI / 2);
+      y.lances.push([x, h - 7, z - 72]);
+    }
+  }
+  if (y.pirate) scrap(y, 40, 0);
   y.clutter(110, [-30, st === 'crystal' ? 40 : 46, 180], [60, 0, 0], [0, 0, -360], 3, 13, 0.6);
   y.wingLights(st === 'clean' ? 214 : 90, 0, 150, 24);
   for (let i = 0; i < 6; i++) y.nav(0, i % 2 ? 90 : -90, -300 + i * 120, i % 2 ? WHITE : RED, i % 2 ? 0.1 + i * 0.13 : 1.1 + i * 0.1, 22);
@@ -522,15 +586,74 @@ function interceptor(y: Yard, _variant: number) {
     k.glow(L.light, 7).bar([1.9, 0.42, -2.6], [2.6, 0.5, 5.6], 0.12);
   });
   y.nozzle(2.4, -0.3, 10, 0.78); y.nozzle(-2.4, -0.3, 10, 0.78);
+  y.guns.push({ p: [2.6, -0.6, -5], n: [0, 0, -1] }, { p: [-2.6, -0.6, -5], n: [0, 0, -1] });
+  k.mat(L.steel, K.metal); for (const s of [-1, 1]) k.rod([s * 2.5, -0.62, -1], [s * 2.5, -0.62, -5], 0.15, 7);
+  if (y.pirate) {
+    // One wing came off something larger, one gun off something else again.
+    k.mat(L.alt, K.hull, 7); y.wing([-1.3, 0.3, -5.5, 5, 0.34], [-8.4, 1.7, 1.5, 6.4, 0.2], 1);
+    k.mat(L.main, K.hull, 5).box(5.6, 0.2, 4.4, 2.7, 0.42, 5.4, 0.1);
+    k.mat(L.steel, K.metal).rod([-4.4, 0.5, 3], [-4.4, 0.35, -8.5], 0.3, 8); k.mat(L.dark, K.metal).rod([-4.4, 0.36, -7.4], [-4.4, 0.34, -9], 0.44, 8);
+    k.mat(L.trim, K.hull); for (let i = 0; i < 4; i++) k.at(0, 1.2 - i * 0.05, 1.5 + i * 2.1, () => k.lathe([[0.3, -0.2], [0.03, 1.7 - i * 0.2]], 5, { flat: true }), 0, 0.5);
+    k.glow(L.light, 9).bar([-0.75, 0.32, -11.3], [0.75, 0.32, -11.3], 0.12);
+    k.mat([0.5, 0.48, 0.44], K.hull, 2).box(-1.5, 0.9, 1.4, 0.9, 0.5, 3.2, 0.08);
+  }
   y.clutter(10, [-0.9, 1.5, 1], [0, 0, 6], [1.8, 0, 0], 0.2, 0.5, 0.4);
   y.wingLights(9.2, drop, 9, 1.1);
   y.nav(0, 1.7, 3, RED, 0.2, 1.8);
   y.nav(0, -1.6, 3, [0.2, 0.45, 1], 0.68, 1.8);
 }
 
+/** Ironmongery bolted on by people in a hurry: plates that match nothing, spikes, and a stripe of red. */
+function scrap(y: Yard, s: number, z0: number) {
+  const { k, L, rng } = y;
+  for (let i = 0; i < 9; i++) {
+    const x = rng.range(-1.4, 1.4) * s, z = z0 + rng.range(-5, 4) * s, h = y.skin(x, z);
+    if (h === null) continue;
+    k.mat(rng.pick([L.trim, L.alt, L.steel, [0.42, 0.4, 0.35] as Rgb]), K.hull, i).box(x, h - s * 0.06, z, s * rng.range(0.5, 1.2), s * 0.16, s * rng.range(0.7, 2), s * 0.02);
+    if (i % 2) k.mat(L.steel, K.metal).at(x, h, z, () => k.lathe([[s * 0.12, 0], [s * 0.01, s * rng.range(0.7, 1.3)]], 5, { flat: true }), 0, rng.range(-0.5, 0.5));
+  }
+}
+
+/** Between a patrol boat and a warship: thick, wide, and mostly gun. */
+function gunship(y: Yard, _variant: number) {
+  const { k, L, hi } = y, st = L.style, cry = st === 'crystal', n = cry ? 6 : seg(hi, 26, 12), sub = cry ? 1 : seg(hi, 4, 2);
+  k.fine = 2;
+  const S: Record<string, Sec[]> = {
+    brass: [[-23, 1.6, 1.4, -0.4, 2.2], [-19, 4.2, 3, -0.2, 2.6], [-8, 5.8, 4, 0.2, 2.8], [8, 6, 4.2, 0.3, 2.8], [18, 4.2, 3.2, 0.3, 2.6]],
+    clean: [[-26, 1, 0.4, -1.2, 3], [-17, 4, 2, -0.5, 3.4], [-6, 5.8, 3.5, 0, 4], [9, 6, 3.7, 0.2, 4], [18, 4.6, 2.8, 0.3, 4]],
+    patched: [[-23.5, 1.5, 0.7, -1.1, 5], [-20, 3.9, 2.3, -0.6, 6], [-7, 5.6, 3.6, 0, 7], [9, 6.2, 4, 0, 7], [11, 5, 3.4, 0, 6], [18, 4.6, 3, 0, 6]],
+    crystal: [[-32, 0.1, 0.1, -0.6, 2], [-10, 6, 3.4, 0, 2], [5, 7.4, 4.6, 0.2, 2], [15, 4.4, 3.2, 0.5, 2], [21, 1.6, 1.4, 0.8, 2]],
+    organic: [[-25, 0.4, 0.3, -1.4, 2], [-18, 4.4, 2.6, -0.6, 2], [-6, 7, 4.2, 0.1, 2.1], [7, 5.8, 3.8, 0.4, 2], [18, 2.4, 2.2, 0.8, 2]],
+  };
+  y.body(S[st]!, n, sub, (z, side, up) => {
+    if (z > -18 && z < -11.5 && up > 0.35 && up < 0.92) return k.mat(L.dark, K.glass);
+    if (z > -6 && z < 10 && Math.abs(up) < 0.16 && Math.abs(side) > 0.9) return k.mat(L.main, K.windows, 4);
+    if (st === 'brass' && ((z + 60) % 9) < 1.3) return k.mat(L.alt, K.metal);
+    if (up < -0.6) return k.mat(L.dark, K.hull);
+    k.mat(z > 9 ? L.alt : Math.abs(z + 8.5) < 1.2 ? L.trim : L.main, K.hull, 2 + (up > 0 ? 1 : 0));
+  }, { crease: cry ? 0.05 : 0.7, turn: cry ? 0 : 0.5 });
+  y.pair(() => {
+    // Armoured cheeks, a short thick wing, and an engine as long as a shuttle.
+    k.mat(L.main, K.hull, 6); y.wing([4.6, 0.2, -13, 5, 1.1], [11.5, st === 'organic' ? 2 : -0.8, -3, 9, 0.7], cry ? 1 : 3);
+    k.mat(L.trim, K.hull); y.wing([12.4, -0.8, -5, 10, 0.5], [15.6, st === 'clean' ? -3.4 : 2.6, 4, 13, 0.1], cry ? 1 : 2);
+    y.body([[-10, 0.5, 0.5, -0.6, 2.4], [-7, 2, 1.9, -0.6, 3], [2, 2.4, 2.3, -0.5, 3], [17, 2, 2, -0.4, 3]], seg(hi, 18, 9), cry ? 1 : seg(hi, 3, 1), (z) => void k.mat(z < -6 ? L.dark : z > 10 ? L.trim : L.alt, z < -6 ? K.metal : K.hull, 5), { x: 11 });
+    k.mat(L.steel, K.metal).rod([3.1, -2.4, -9], [3.1, -2.7, -24.5], 0.42, seg(hi, 12, 6));
+    k.mat(L.dark, K.metal).rod([3.1, -2.67, -23], [3.1, -2.72, -26], 0.66, seg(hi, 12, 6)); k.rod([3.1, -2.3, -6], [3.1, -2.45, -13], 0.85, seg(hi, 12, 6));
+    k.glow(L.light, 6).bar([13.2, -0.1, -7.4], [13.4, -0.1, 6], 0.16);
+  });
+  y.guns.push({ p: [3.1, -2.7, -26.5], n: [0, 0, -1] }, { p: [-3.1, -2.7, -26.5], n: [0, 0, -1] });
+  y.turret(0, 1.5, 4.4); y.turret(0, 3, 4, -1);
+  for (const s of [-1, 1]) { y.nozzle(s * 11, -0.4, 19.2, 1.75); y.nozzle(s * 2.4, 0.3, cry ? 17 : 19.2, 1.35); }
+  y.clutter(30, [-2.6, st === 'clean' ? 3.5 : 3.8, 6], [0, 0, 9], [5.2, 0, 0], 0.4, 1.3, 0.5);
+  if (y.pirate) { scrap(y, 3.4, 0); k.glow(L.light, 10).bar([-2.2, 0.6, -20.4], [2.2, 0.6, -20.4], 0.24); }
+  y.wingLights(15.6, 1, 9, 1.8);
+  y.nav(0, 6.6, 9, WHITE, 0.4, 2.4);
+  y.nav(0, -5.4, 0, RED, 1.2, 2);
+}
+
 /** Stand-ins for ships a dozen pixels long: right outline, right colours, about a hundred triangles. */
 export function buildMini(cls: ShipClass, faction: number): Kit {
-  const L = livery(FACTIONS[faction] ?? null), k = new Kit(), rng = new Rng(hash32(faction + 7, cls.length, 0x311)), paint = BOXES[L.style];
+  const L = colours(faction), k = new Kit(), rng = new Rng(hash32(faction + 7, cls.length, 0x311)), paint = BOXES[L.style];
   const tube = (secs: readonly Sec[], n: number) => { const rings: Ring[] = secs.map((s) => oval(s[0], s[1], s[2], s[3], s[4], n, 0, 0.5)); k.loft(rings, { crease: 0.6 }); };
   const slab = (x: number, yy: number, z: number, w: number, h: number, l: number) => k.box(x, yy - h / 2, z, w, h, l);
   switch (cls) {
@@ -550,6 +673,10 @@ export function buildMini(cls: ShipClass, faction: number): Kit {
       k.mat(L.main, K.windows, 2); tube([[-450, 12, 8, 0, 2.4], [-260, 66, 42, 0, 3], [120, 86, 56, 0, 3], [440, 46, 36, 0, 3]], 8);
       k.mat(L.alt, K.windows, 5); slab(0, 70, 140, 60, 70, 190); k.mat(L.trim, K.hull); slab(0, 0, 280, 250, 9, 170);
       break;
+    case 'gunship':
+      k.mat(L.main, K.hull, 2); tube([[-24, 1.5, 1, -0.4, 2.6], [-8, 5.8, 3.8, 0, 3], [9, 6, 4, 0, 3], [18, 4.4, 3, 0, 3]], 6);
+      k.mat(L.alt, K.hull); slab(0, -0.4, 2, 27, 2.4, 18);
+      break;
     default: {
       const s = cls === 'courier' ? 2 : cls === 'interceptor' ? 1.3 : 1;
       k.mat(L.main, K.hull, 2); tube([[-9 * s, 0.3, 0.3, 0, 2.4], [-3 * s, 1.9 * s, 1.5 * s, 0, 2.6], [8 * s, 1.5 * s, 1.2 * s, 0, 2.6]], 6);
@@ -559,16 +686,38 @@ export function buildMini(cls: ShipClass, faction: number): Kit {
   return k;
 }
 
+/** What a shot can strike, cut from the finished mesh. */
+function outline(k: Kit, r: number): Pick<Hull, 'half' | 'slabs'> {
+  const { pos, idx } = k, N = 14, slabs = new Float32Array(N * 6), xs: number[] = [], ys: number[] = [], step = (r * 2) / N;
+  for (let i = 0; i < N; i++) slabs.set([Infinity, -Infinity, Infinity, -Infinity, -r + i * step, -r + (i + 1) * step], i * 6);
+  let z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < k.ni; i += 3) {
+    const v = [0, 1, 2].map((j) => idx[i + j]! * 3), [x, y, z] = [0, 1, 2].map((q) => v.map((o) => pos[o + q]!)) as [number[], number[], number[]];
+    const e = (p: number, q: number) => Math.hypot(x[p]! - x[q]!, y[p]! - y[q]!, z[p]! - z[q]!), ab = e(0, 1), bc = e(1, 2), ca = e(2, 0), s = (ab + bc + ca) / 2, area = Math.sqrt(Math.max(0, s * (s - ab) * (s - bc) * (s - ca)));
+    // Masts and wires are not worth hitting.
+    if ((2 * area) / Math.max(ab, bc, ca, 1e-6) < r * 0.004) continue;
+    const lo = Math.min(...z), up = Math.max(...z);
+    z0 = Math.min(z0, lo); z1 = Math.max(z1, up);
+    xs.push(Math.max(...x.map(Math.abs))); ys.push(Math.max(...y.map(Math.abs)));
+    for (let j = Math.max(0, Math.floor((lo + r) / step)); j < N && -r + j * step < up; j++) {
+      const o = j * 6;
+      slabs[o] = Math.min(slabs[o]!, ...x); slabs[o + 1] = Math.max(slabs[o + 1]!, ...x); slabs[o + 2] = Math.min(slabs[o + 2]!, ...y); slabs[o + 3] = Math.max(slabs[o + 3]!, ...y);
+    }
+  }
+  const most = (q: number[]) => { q.sort((a, b) => a - b); return q[Math.floor(q.length * 0.97)] ?? r; };
+  return { half: [most(xs) * 1.22 + 1, most(ys) * 1.35 + 1, Math.max(z1, -z0) * 1.06 + 1], slabs };
+}
+
 const cache = new Map<string, Hull>();
 /** Builds (once) one class of ship in a faction's house style; `faction` -1 is an unaligned salvage build. */
 export function buildHull(cls: ShipClass, faction: number, variant = 0, hi = true): Hull {
   const key = `${cls}/${faction}/${variant}/${hi ? 1 : 0}`, have = cache.get(key);
   if (have) return have;
-  const y = new Yard(livery(FACTIONS[faction] ?? null), new Rng(hash32(faction + 7, variant, cls === 'hauler' ? 41 : cls === 'barge' ? 42 : cls.length, 0x5419)), hi);
-  ({ shuttle, courier, freighter, capital, hauler, barge, interceptor })[cls](y, variant);
+  const y = new Yard(colours(faction), new Rng(hash32(faction + 7, cls === 'capital' ? 0 : variant, cls === 'hauler' ? 41 : cls === 'barge' ? 42 : cls === 'gunship' ? 43 : cls.length, 0x5419)), hi);
+  ({ shuttle, courier, freighter, capital, hauler, barge, interceptor, gunship })[cls](y, variant);
   let r = 0;
   for (let i = 0; i < y.k.nv; i++) r = Math.max(r, Math.hypot(y.k.pos[i * 3]!, y.k.pos[i * 3 + 1]!, y.k.pos[i * 3 + 2]!));
-  const h: Hull = { geo: y.k, radius: r, feet: 2.9, engines: y.engines, navs: y.navs };
+  const h: Hull = { geo: y.k, radius: r, feet: 2.9, engines: y.engines, navs: y.navs, guns: y.guns, lances: y.lances, ...outline(y.k, r) };
   cache.set(key, h);
   return h;
 }

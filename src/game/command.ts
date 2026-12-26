@@ -1,0 +1,269 @@
+import * as THREE from 'three';
+import { clamp } from '../core/math';
+import type { Rng } from '../core/rng';
+import { Flagship, type LiftStop } from '../render/flagship';
+import type { Body } from '../render/ordnance';
+import type { Contact, Traffic } from '../render/traffic';
+import { leadPoint } from '../render/traffic-war';
+import type { World } from '../render/world';
+import { MODEL } from '../universe/arms';
+import type { Audio } from './audio';
+import type { Combat, Foe } from './combat';
+import { Morale, rosterAt, talkTo, type CrewEvent, type Place, type Roster } from './crew';
+import type { Dealings } from './dealings';
+import type { Mark } from './flight';
+import type { Company } from './people';
+
+type Say = (title: string, sub?: string, bad?: boolean) => void;
+const V = () => new THREE.Vector3();
+const a = V(), b = V(), q = new THREE.Quaternion(), qi = new THREE.Quaternion();
+const LANCES = { every: 5.5, damage: 2200, range: 42e3, count: 4 };
+const BATTERY = { rate: 9, damage: 26, range: 5200, speed: 1500 };
+const WING = 6, RELAUNCH = 75;
+/** Half extents of the hull, for the shield to hug. */
+const HALF = new THREE.Vector3(300, 260, 840);
+
+/** The command ship: owning her, steering her, fighting her, and the eleven hundred people who do the actual work. */
+export class Command {
+  ship: Flagship | null = null;
+  mark: Mark | null = null;
+  roster: Roster | null = null;
+  morale = new Morale();
+  body: Body | null = null;
+  /** Lever by the captain's chair. */
+  throttle = 0;
+  outside = false;
+  private camQ = new THREE.Quaternion();
+  private lance = 0;
+  private battery = 0;
+  private hangar = 0;
+  private wing: string[] = [];
+  private quiet = 99;
+  private fought = 0;
+  private spin = new THREE.Quaternion();
+  private low = -1;
+  private visits = new Map<number, number>();
+
+  constructor(private world: World, private deals: Dealings, private combat: Combat, private audio: Audio, private say: Say) {}
+
+  get flag() { return this.deals.p.flag; }
+  private get spec() { return MODEL.sovereign; }
+  /** Ship's hours run faster than the player's: a whole day every forty minutes. */
+  get hours() { return 9 + this.deals.p.clock / 100; }
+  get lances() { return clamp(1 - this.lance / LANCES.every, 0, 1); }
+  get wingReady() { return this.hangar <= 0; }
+
+  /** Brings her into the current system at a point. */
+  place(at: THREE.Vector3, look: THREE.Vector3) {
+    const f = this.flag;
+    if (!f) return;
+    if (!this.ship) {
+      const w = this.world;
+      this.ship = new Flagship(w, { id: 'flag', name: f.name, kind: 'flagship', faction: -1, seed: 1650, planet: 0, pos: at.toArray() as [number, number, number], radius: 850 });
+      this.roster = rosterAt(1650);
+      this.morale = new Morale(f.morale ?? undefined);
+      const s = this.ship;
+      this.body = { id: 'flag', pos: s.pos, vel: s.vel, radius: s.radius, side: -2, at: s.quat, half: HALF, gap: (p) => s.gap(a.copy(p).sub(s.pos).applyQuaternion(qi.copy(s.quat).invert())) };
+      this.mark = { key: 'flag', name: f.name, kind: 'Your command ship', pos: s.pos, radius: s.radius, body: w.nearest, station: s };
+    }
+    const s = this.ship;
+    s.pos.copy(at);
+    a.copy(look).sub(at).normalize();
+    s.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), a, b.set(0, 1, 0)));
+    this.camQ.copy(s.quat);
+    s.speed = 0;
+    s.vel.set(0, 0, 0);
+    this.throttle = 0;
+    this.low = -1;
+    this.wing = [];
+    this.mark!.body = this.world.findNearest(at);
+  }
+  dispose() {
+    this.ship?.dispose();
+    this.ship = this.body = this.mark = null;
+  }
+
+  /** Moves her for this frame: under the player's hand, or holding station. */
+  move(dt: number, helm: { yaw: number; pitch: number; up: boolean; down: boolean } | null, near: (p: THREE.Vector3) => number) {
+    const s = this.ship, f = this.flag;
+    if (!s || !f) return;
+    // Close to a world she turns with it, like everyone else.
+    const n = this.world.findNearest(s.pos), R = n.def.radius, low = s.pos.distanceTo(n.pos) < R * 1.7;
+    this.mark!.body = n;
+    if (low && this.low === n.def.id) {
+      q.copy(n.quat).multiply(qi.copy(this.spin).invert());
+      s.pos.sub(n.pos).applyQuaternion(q).add(n.pos);
+      s.quat.premultiply(q).normalize();
+      this.camQ.premultiply(q);
+    }
+    this.low = low ? n.def.id : -1;
+    this.spin.copy(n.quat);
+    if (helm) this.throttle = clamp(this.throttle + ((helm.up ? 0.5 : 0) - (helm.down ? 0.6 : 0)) * dt, -0.15, 1);
+    else this.throttle *= Math.exp(-dt * 0.6);
+    // The great cabin has no brakes: slow down for scenery.
+    const room = Math.min(near(s.pos), s.pos.distanceTo(n.pos) - R - 9000);
+    s.helm(dt, { yaw: helm?.yaw ?? 0, pitch: helm?.pitch ?? 0, throttle: this.throttle }, { speed: clamp(room * 0.16, 60, 2600), accel: 90, yaw: 0.13, pitch: 0.085 });
+    const floor = n.giant ? n.atmoTop + 20e3 : 6500, h = a.copy(s.pos).sub(n.pos).length() - R;
+    if (h < floor) s.pos.addScaledVector(a.normalize(), Math.min(floor - h, 400 * dt + (floor - h) * 0.05));
+    for (const st of this.stations) {
+      const d = a.copy(s.pos).sub(st.pos).length() - st.radius - s.radius - 300;
+      if (d < 0) s.pos.addScaledVector(a.normalize(), Math.min(-d, 200 * dt - d * 0.05));
+    }
+    s.damage = 1 - f.hull;
+    s.hour = ((this.hours % 24) + 24) % 24;
+  }
+  stations: readonly { pos: THREE.Vector3; radius: number }[] = [];
+
+  // ---- Fighting her
+
+  take(damage: number, at: THREE.Vector3) {
+    const f = this.flag, s = this.ship;
+    if (!f || !s || !this.body) return;
+    this.quiet = 0;
+    if (f.shield > 0) {
+      f.shield = Math.max(0, f.shield - damage / this.spec.shield);
+      this.combat.ord.shieldHit(this.body, at, clamp(damage / 60, 0.5, 2));
+      if (damage > 40) this.audio.hit(true);
+      return;
+    }
+    f.hull = Math.max(0, f.hull - damage / this.spec.hull);
+    this.combat.ord.hullHit(at, s.vel, clamp(damage / 40, 1, 6));
+    if (damage > 40) this.audio.hit(false);
+    this.combat.shake = Math.min(1, this.combat.shake + damage / 900);
+  }
+  get beaten() { return !!this.flag && this.flag.hull <= 0; }
+  /** Broken off by the crew, whatever the captain says. */
+  limp() {
+    const f = this.flag!;
+    f.hull = 0.12;
+    f.shield = 0.2;
+    this.tell('damage', 1.4);
+  }
+
+  /** Guns, wing and repairs. `helm` is the player's own hand on the lances. */
+  fight(dt: number, foes: readonly Foe[], traffic: Traffic | null, helm: { trigger: boolean; look: THREE.Vector3 } | null) {
+    const s = this.ship, f = this.flag;
+    if (!s || !f) return;
+    this.quiet += dt;
+    this.lance -= dt;
+    this.battery -= dt;
+    this.hangar -= dt;
+    if (this.quiet > 8) f.shield = Math.min(1, f.shield + 0.035 * dt);
+    if (this.quiet > 20) f.hull = Math.min(1, f.hull + 0.0022 * this.morale.effort * dt);
+    const hot = foes.filter((o) => o.hostile), foe = this.combat.foe;
+    if (helm?.trigger && this.lance <= 0 && s.guns.length) this.fire(helm.look, foe);
+    // Batteries see to anything that comes close.
+    let near: Foe | null = null, best = BATTERY.range;
+    for (const o of hot) { const d = o.pos.distanceTo(s.pos) - o.radius - 500; if (d < best && !o.id.startsWith('quiet:core')) { best = d; near = o; } }
+    if (near && this.battery <= 0 && s.guns.length) {
+      this.battery = 1 / BATTERY.rate;
+      let gun: THREE.Vector3 | null = null, k = Infinity;
+      s.toLocal(near.pos, b);
+      for (let i = 0; i < 8; i++) { const g = s.guns[Math.floor(Math.random() * s.guns.length)]!, d = g.distanceToSquared(b); if (d < k) { k = d; gun = g; } }
+      const at = s.toWorld(gun!, V()), dir = leadPoint(at, s.vel, near.pos, near.vel, BATTERY.speed, V()).sub(at).normalize().addScaledVector(a.randomDirection(), 0.012).normalize();
+      this.combat.ord.fire({ by: 'player', side: -2, kind: Math.random() < 0.3 ? 'flak' : 'pulse', pos: at, vel: s.vel.clone(), dir, damage: BATTERY.damage, range: BATTERY.range * 1.3, speed: BATTERY.speed, css: '#ffd9a0' });
+    }
+    if (hot.length && this.quiet < 5) this.fought = 1;
+    else if (this.fought && !hot.length) {
+      this.fought = 0;
+      this.tell(f.hull < 0.6 ? 'damage' : 'victory');
+      this.say('Stand down from battle stations', f.hull < 0.6 ? 'Repair parties are out. She will mend.' : 'The mess is already out of cake.');
+    }
+    this.wing = this.wing.filter((id) => traffic?.contacts.some((c) => c.id === id));
+  }
+  private fire(look: THREE.Vector3, foe: Foe | null) {
+    const s = this.ship!;
+    this.lance = LANCES.every;
+    // The batteries nearest the bow.
+    const at = [...s.turrets].sort((x, y) => x.z - y.z).slice(0, 10), aimAt = V();
+    const goal = () => {
+      if (foe && foe.hull > 0) return aimAt.copy(foe.pos);
+      return aimAt.copy(look).multiplyScalar(LANCES.range).add(s.pos);
+    };
+    const inView = !foe || look.angleTo(a.copy(foe.pos).sub(s.pos)) < 1.1;
+    for (let i = 0; i < LANCES.count; i++) {
+      const gun = at[(i * 3) % at.length]!.clone().add(b.set(0, 14, 0)), far = look.clone().multiplyScalar(LANCES.range).add(s.pos);
+      const aim = (pos: THREE.Vector3, dir: THREE.Vector3) => { s.toWorld(gun, pos); dir.copy(inView ? goal() : far).sub(pos).normalize(); return true; };
+      const pos = V(), dir = V();
+      aim(pos, dir);
+      this.combat.ord.fire({ by: 'player', side: -2, kind: 'lance', pos, vel: s.vel.clone(), dir, damage: LANCES.damage, range: LANCES.range, speed: 0, target: foe, css: '#ffc98a', gun: i, aim });
+    }
+    this.audio.shot('lance', 1, true);
+  }
+  /** Six fighters off the deck and at whoever is nearest. */
+  launch(traffic: Traffic | null): string | null {
+    const s = this.ship;
+    if (!s || !traffic) return null;
+    const foes = traffic.contacts.filter((c) => c.hostile), foe = foes.sort((x, y) => x.pos.distanceTo(s.pos) - y.pos.distanceTo(s.pos))[0];
+    if (this.wing.length) return 'The wing is already out';
+    if (this.hangar > 0) return `The wing is refuelling: ${Math.ceil(this.hangar)} s`;
+    if (!foe) return 'Nobody out there to launch at';
+    const bay = s.bays[0], at = bay ? s.toWorld(bay.pos, V()).addScaledVector(V().copy(bay.dir).applyQuaternion(s.quat), 260) : s.pos.clone();
+    const out = traffic.raise({ faction: -2, classes: Array(WING).fill('interceptor'), at, from: 'here', against: foe.side });
+    out.forEach((c: Contact, i) => { c.name = `Kestrel ${i + 1}`; c.kind = `${this.flag!.name} fighter`; });
+    this.wing = out.map((c) => c.id);
+    this.hangar = RELAUNCH;
+    this.audio.gear();
+    this.say('Kestrels away', 'Six pilots, one of whom is humming.');
+    return null;
+  }
+
+  // ---- The view from the chair
+
+  camera(dt: number, pos: THREE.Vector3, quat: THREE.Quaternion, stick: { x: number; y: number }) {
+    const s = this.ship!;
+    if (!this.outside) {
+      s.toWorld(s.bridgeEye, pos);
+      quat.copy(s.quat).multiply(q.setFromEuler(new THREE.Euler(-stick.y * 0.25, -stick.x * 0.5, 0, 'YXZ')));
+      return;
+    }
+    this.camQ.slerp(s.quat, dt === 0 ? 1 : 1 - Math.exp(-dt * 1.4));
+    pos.set(0, s.chase.height, s.chase.dist).applyQuaternion(this.camQ).add(s.pos);
+    quat.copy(this.camQ).multiply(q.setFromEuler(new THREE.Euler(-0.16 - stick.y * 0.2, -stick.x * 0.35, 0, 'YXZ')));
+  }
+
+  // ---- The people
+
+  tell(kind: CrewEvent, size = 1, detail?: string) {
+    if (!this.flag) return;
+    this.morale.happen(kind, this.hours, size, detail);
+    this.flag.morale = this.morale.save();
+  }
+  get alert() { return this.quiet < 25; }
+  /** Who is about, for the crowd. */
+  get company(): Company | null {
+    const s = this.ship, r = this.roster;
+    if (!s || !r) return null;
+    const lists = new Map<Place, ReturnType<Roster['whoIsHere']>>(), hour = this.hours, alert = this.alert;
+    return {
+      pick: (p, rng: Rng) => {
+        const place = s.whereIs(p);
+        if (!place) return -1;
+        let l = lists.get(place);
+        if (!l) lists.set(place, (l = r.whoIsHere(place, hour, alert)));
+        return l.length ? rng.pick(l).id : -1;
+      },
+      posted: (p) => ({ bridge: 0.88, engine: 0.6, school: 0.6, mess: 0.6, garden: 0.45 } as Partial<Record<string, number>>)[s.whereIs(p) ?? ''] ?? 0.25,
+      look: (id) => r.look(r.people[id]!, hour, alert),
+      talk: (id) => {
+        const p = r.people[id]!, n = this.visits.get(id) ?? 0, here = this.ship!.whereIs(this.ship!.toLocal(this.world.camera.userData.focus as THREE.Vector3, V()));
+        this.visits.set(id, n + 1);
+        return talkTo(p, { clock: this.hours, place: here ?? undefined, morale: this.morale.value, events: this.morale.log, alert: this.alert, visits: n, shipName: this.flag!.name }, r);
+      },
+    };
+  }
+
+  /** The lift door within reach, and where it goes. */
+  lift(feet: THREE.Vector3): { to: LiftStop | null; stops: LiftStop[] } | null {
+    const s = this.ship;
+    if (!s) return null;
+    s.toLocal(feet, a);
+    const c = s.calls.find((k) => k.pos.distanceTo(a) < 3.4);
+    if (!c) return null;
+    return { to: c.to ? s.lifts.find((l) => l.name === c.to) ?? null : null, stops: s.lifts.filter((l) => l.pos.distanceTo(a) > 6) };
+  }
+  atChair(feet: THREE.Vector3) {
+    const s = this.ship;
+    return !!s && s.toLocal(feet, a).distanceTo(s.chairPos) < 2.6;
+  }
+}

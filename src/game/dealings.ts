@@ -1,8 +1,26 @@
 import type { Contact, Traffic } from '../render/traffic';
 import { Rng } from '../core/rng';
+import { FITS, MODEL, WEAPONS, fitScale, type FitId, type ModelId, type ShotKind } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
+import { generateSystem } from '../universe/system';
+import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
+import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
+
+/** What is bolted to one ship. */
+export interface Fitout {
+  /** Bought for this ship, and the ones in use. */
+  weapons: ShotKind[]; weapon: ShotKind;
+  fits: Record<FitId, number>;
+  /** What is left of the hull, 0 to 1, and of the missiles. */
+  hull: number; missiles: number;
+}
+export const freshFit = (): Fitout => ({ weapons: ['pulse'], weapon: 'pulse', fits: { shield: 0, armour: 0, engine: 0, reactor: 0, rack: 0 }, hull: 1, missiles: 2 });
+/** The command ship, once there is one. */
+export interface Flag { name: string; hull: number; shield: number; morale: MoraleSave | null }
+/** What a fitted ship can do. */
+export interface Stats { hull: number; shield: number; energy: number; missiles: number; speed: number; turn: number; guns: number; /** Bigger ships carry bigger guns. */ punch: number }
 
 /** The part of a saved game that is about making a living. */
 export interface Purse {
@@ -20,9 +38,21 @@ export interface Purse {
   group: { id: number; done: number } | null;
   quiet: number;
   delivered: number;
+  /** The ship being flown, and every ship owned. */
+  ship: ModelId;
+  ships: Partial<Record<ModelId, Fitout>>;
+  flag: Flag | null;
+  bounties: Bounty[];
+  /** Ships beaten, bounties paid, battles won, machines stopped. */
+  score: { kills: number; bounties: number; battles: number; engines: number };
+  /** Quiet Engines and shots undone, for the schedule. */
+  stopped: Record<string, number>;
+  /** News already told. */
+  told: string[];
 }
-export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0 });
-export const MAX_JOBS = 5;
+export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
+  ship: 'wayfarer', ships: { wayfarer: freshFit() }, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0 }, stopped: {}, told: [] });
+export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;
 
 export interface Surroundings { traffic: Traffic | null; pos: { distanceTo(p: Contact['pos']): number }; /** In open flight, not docked, landed or warping. */ flying: boolean; pulsing: boolean; settled: number; /** Close enough to anyone for a patrol to care. */ watched: boolean }
@@ -34,6 +64,11 @@ export class Dealings {
   local: Port[] = [];
   /** Under inspection: who, and seconds until they have seen everything. */
   stop: { by: Contact; left: number; near: boolean; age: number } | null = null;
+  /** Aboard the command ship, which has its own workshop. */
+  aboard = false;
+  /** The ship or what is fitted to it changed. */
+  onShip: (swap: boolean) => void = () => {};
+  onFlag: () => void = () => {};
   private calm = 70;
   private far: { star: string; list: Neighbour[] } | null = null;
   private home: { star: Parameters<typeof neighbours>[0]; id: string } | null = null;
@@ -60,7 +95,8 @@ export class Dealings {
 
   // ---- Hold
 
-  get room() { return HOLDS[this.p.hold]!.units; }
+  roomOn(id: ModelId) { return MODEL[id].hold + HOLDS[this.p.hold]!.units - HOLDS[0].units; }
+  get room() { return this.roomOn(this.p.ship); }
   get secret() { return LOCKERS[this.p.locker]!.units; }
   get used() {
     let n = 0;
@@ -202,6 +238,139 @@ export class Dealings {
     this.changed();
   }
 
+  // ---- The shipyard
+
+  get model() { return MODEL[this.p.ship]; }
+  get fitout() { return (this.p.ships[this.p.ship] ??= freshFit()); }
+  get stats(): Stats {
+    const m = this.model, f = this.fitout.fits;
+    return {
+      hull: Math.round(m.hull * (1 + 0.3 * f.armour)), shield: Math.round(m.shield * (1 + 0.35 * f.shield)), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: 2 + 4 * f.rack,
+      speed: m.speed * (1 + 0.12 * f.engine), turn: m.turn * (1 + 0.12 * f.engine), guns: m.guns, punch: Math.sqrt(Math.max(1, m.length / 17)),
+    };
+  }
+  /** Work can be done at any port, or in the command ship's own hangar. */
+  get yard() { return !!this.port || this.aboard; }
+  private off(cost: number) { return Math.round(cost * (1 - Math.min(0.5, 0.3 * this.perk(2)))); }
+  weaponCost(id: ShotKind) { return this.off(WEAPONS.find((w) => w.id === id)!.cost * fitScale(this.model)); }
+  upgradeCost(id: FitId): number | null {
+    const next = FITS.find((f) => f.id === id)!.costs[this.fitout.fits[id]];
+    return next === undefined ? null : this.off(next * fitScale(this.model));
+  }
+  private spend(cost: number) {
+    if (!this.yard || cost > this.p.credits) return false;
+    this.p.credits -= cost;
+    return true;
+  }
+  buyShip(id: ModelId, name = '') {
+    const m = MODEL[id];
+    if (id === 'sovereign') {
+      if (this.p.flag || !this.port || !this.spend(m.cost)) return;
+      this.p.flag = { name: name.trim().slice(0, 18) || m.name, hull: 1, shield: 1, morale: null };
+      this.say(`The ${this.p.flag.name} is yours`, 'She is standing off nearby, with eleven hundred people wondering what you are like.');
+      this.changed();
+      this.onFlag();
+      return;
+    }
+    if (this.p.ships[id] || !this.spend(m.cost)) return;
+    this.p.ships[id] = freshFit();
+    this.say(`The ${m.name} is yours`, 'Your other ships wait for you at any port.');
+    if (this.used <= this.roomOn(id)) this.fly(id);
+    this.changed();
+  }
+  whyNotFly(id: ModelId): string | null {
+    if (!this.yard) return 'Change ships at a port';
+    return this.used > this.roomOn(id) ? 'Your cargo does not fit in it' : null;
+  }
+  fly(id: ModelId) {
+    if (!this.p.ships[id] || this.p.ship === id || this.whyNotFly(id)) return;
+    this.p.ship = id;
+    this.service();
+    this.onShip(true);
+    this.changed();
+  }
+  mount(id: ShotKind) {
+    const f = this.fitout;
+    if (!f.weapons.includes(id)) {
+      if (!this.spend(this.weaponCost(id))) return;
+      f.weapons.push(id);
+    }
+    f.weapon = id;
+    this.onShip(false);
+    this.changed();
+  }
+  upgrade(id: FitId) {
+    const cost = this.upgradeCost(id);
+    if (cost === null || !this.spend(cost)) return;
+    this.fitout.fits[id]++;
+    this.service();
+    this.onShip(false);
+    this.changed();
+  }
+  /** Dock crews patch and refill whatever comes in. It is on the house. */
+  private service() {
+    const f = this.fitout;
+    f.hull = 1;
+    f.missiles = this.stats.missiles;
+  }
+  /** Comes to rest aboard the command ship. */
+  come() {
+    this.aboard = true;
+    if (this.fitout.hull < 0.99) this.say('The deck crew has patched the ship', 'They have opinions about how you fly.');
+    this.service();
+    this.onShip(false);
+  }
+
+  // ---- Bounties
+
+  wanted(): Bounty[] {
+    const port = this.port;
+    return port ? bountiesAt(port, this.p.clock, { star: port.star, system: port.system }, this.neighbours).filter((b) => !this.p.taken.includes(b.id)) : [];
+  }
+  /** Battles here and in the systems around. */
+  fronts(): { front: Front; star: Neighbour['star']; ly: number }[] {
+    if (!this.home) return [];
+    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = frontAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
+  }
+  /** The battle already settled here. */
+  over = '';
+  hunt(b: Bounty) {
+    if (this.p.bounties.length >= MAX_BOUNTIES) return;
+    this.p.bounties.push(b);
+    this.p.taken = [...this.p.taken, b.id].slice(-60);
+    this.changed();
+  }
+  forget(id: string) {
+    this.p.bounties = this.p.bounties.filter((b) => b.id !== id);
+    this.changed();
+  }
+  earn(n: number) { this.p.credits += n; this.changed(); }
+  claim(b: Bounty) {
+    this.p.bounties = this.p.bounties.filter((q) => q.id !== b.id);
+    this.p.score.bounties++;
+    this.regard(b.faction, 2 + b.level * 1.5);
+    this.say(`${b.who} is done`, `${cr(b.pay)} paid by ${FACTIONS[b.faction]!.name.replace(/^The /, 'the ')}.`);
+    this.earn(b.pay);
+  }
+  /** Whatever was drifting in the wreck, if there is room for it. */
+  salvage(size: number): string | null {
+    const g = this.rng.pick(GOODS.filter((q) => q.kind !== 'living')), n = Math.min(this.freeFor(g), this.rng.int(1, 2 + size * 3));
+    if (n <= 0) return null;
+    (this.p.cargo[g.id] ??= { n: 0, paid: 0 }).n += n;
+    this.changed();
+    return `${n} ${g.name.toLowerCase()}`;
+  }
+  /** The ship is gone; you are not. Cargo goes with it, and the salvage crew wants paying. */
+  lose(): number {
+    const fee = Math.round(Math.min(this.p.credits * 0.1, 2500));
+    this.p.credits -= fee;
+    this.p.cargo = {};
+    this.p.jobs = [];
+    this.service();
+    this.changed();
+    return fee;
+  }
+
   // ---- Contracts
 
   board(): Job[] {
@@ -235,7 +404,11 @@ export class Dealings {
   /** Called when the ship comes to rest somewhere. */
   berth(port: Port | null) {
     this.port = port;
+    this.aboard = false;
     if (!port) return;
+    if (this.fitout.hull < 0.99) this.say('The dock crew has patched the hull', 'No charge. They enjoyed it.');
+    this.service();
+    this.onShip(false);
     this.dockside(port);
     for (const j of this.p.jobs.filter((q) => q.to.id === port.id)) {
       const late = j.due > 0 && this.p.clock > j.due, pay = Math.round(this.pay(j) * (late ? 0.4 : 1));

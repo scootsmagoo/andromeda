@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlanetBody } from '../render/planet';
-import type { Station } from '../render/station';
+import type { Deck } from '../render/flagship';
 import type { CityLayout } from '../universe/citylayout';
 
 /** Somewhere to stand: a planet, with or without a city on it, or a station deck. Points are in its own axes. */
@@ -9,7 +9,7 @@ export interface Footing {
   readonly quat: THREE.Quaternion;
   readonly gravity: number;
   readonly body: PlanetBody | null;
-  readonly station: Station | null;
+  readonly station: Deck | null;
   up(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
   /** How high a point is, on the same scale as `floor`. */
   height(p: THREE.Vector3): number;
@@ -55,7 +55,7 @@ export class DeckFooting implements Footing {
   readonly body = null;
   readonly gravity = 9.2;
   readonly sea = -Infinity;
-  constructor(readonly station: Station) {}
+  constructor(readonly station: Deck) {}
   get pos() { return this.station.pos; }
   get quat() { return this.station.quat; }
   up(_p: THREE.Vector3, out: THREE.Vector3) { return out.set(0, 1, 0); }

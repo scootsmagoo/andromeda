@@ -39,3 +39,26 @@
 .desk-table .acts button { margin-left: 5px; }
 .desk-bar { position: relative; width: 150px; height: 5px; background: var(--faint); border-radius: 3px; overflow: hidden; }
 .desk-bar i { position: absolute; top: 0; bottom: 0; }
+.desk-list.rough .desk-dot { background: var(--red) !important; }
+.desk-pips { display: flex; gap: 4px; }
+.desk-pips i { width: 13px; height: 7px; border-radius: 1px; background: var(--faint); }
+.desk-pips i.on { background: var(--gold); }
+.desk-ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 10px; }
+.desk-ships article { display: flex; flex-direction: column; background: rgb(243 238 230 / 0.045); border-radius: 5px; overflow: hidden; padding: 0 14px 12px; }
+.desk-ships article.on { outline: 1.5px solid var(--gold); }
+.desk-shot { margin: 0 -14px 10px; aspect-ratio: 16 / 9; background: rgb(8 8 11); }
+.desk-shot canvas { display: block; width: 100%; height: 100%; }
+.desk-ships header { display: block; padding: 0; border: 0; }
+.desk-ships b, .desk-big b { font-size: 20px; }
+.desk-ships p { margin: 4px 0 8px; line-height: 1.3; }
+.desk-ships footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+.desk-ships footer em { margin: 0; }
+.desk-stat { display: grid; grid-template-columns: 52px 1fr 74px; gap: 9px; align-items: center; font-size: 15px; line-height: 1.45; }
+.desk-stat span { color: var(--dim); }
+.desk-stat span:last-child { text-align: right; }
+.desk-stat div { height: 4px; background: var(--faint); border-radius: 2px; }
+.desk-stat i { display: block; height: 100%; background: var(--ink); border-radius: 2px; }
+.desk-big { background: rgb(242 196 133 / 0.09); border-radius: 5px; padding: 16px 18px; margin-top: 10px; }
+.desk-big footer { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
+.desk-big label { flex: 1; color: var(--dim); }
+.desk-big input { margin-left: 9px; font: inherit; color: var(--ink); background: rgb(0 0 0 / 0.35); border: 1px solid var(--faint); border-radius: 3px; padding: 5px 9px; width: 210px; }

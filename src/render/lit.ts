@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CITY_FRAG, CITY_VERT, CITY_VERT_PARS, chunkAddress, cityPaint } from './citypaint';
 import { LIT_PARS } from './shaders/common';
+import { SCARS, SCAR_GROUND, SCAR_PARS } from './shaders/scar';
 
 /** Light and air around one planet, shared by every material near it. */
 export interface LitUniforms {
@@ -57,12 +58,16 @@ export function patchLit<T extends THREE.MeshStandardMaterial>(mat: T, lit: LitU
   return mat;
 }
 
+/** Wounds on one world, for its ground and for the sea and sky over it. */
+export type ScarUniforms = { uScarN: { value: number }; uScar: { value: THREE.Vector4[] }; uScarHeat: { value: THREE.Vector4 } };
+export const makeScars = (): ScarUniforms => ({ uScarN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uScarHeat: { value: new THREE.Vector4() } });
+
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
-export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color): THREE.MeshStandardMaterial {
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars()): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   patchLit(m, lit, {
     key: 'terrain',
-    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, ...cityPaint(lit) },
+    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, ...cityPaint(lit), ...scars },
     vertPars: `${CITY_VERT_PARS}
       attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;`,
     vertBegin: `vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;\n${CITY_VERT}`,
@@ -76,7 +81,10 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         return vec3(0.0, a.gb - 0.5) * w.x + vec3(b.g - 0.5, 0.0, b.b - 0.5) * w.y + vec3(c.gb - 0.5, 0.0) * w.z;
       }
       vec3 gBump; float gRock, gSnow, gLava, gFine;
-      ${CITY_FRAG}`,
+      vec3 gScarE; float gScar;
+      ${CITY_FRAG}
+      ${SCAR_PARS}
+      ${SCAR_GROUND}`,
     color: `
       {
         vec3 ln = normalize(vLN);
@@ -104,6 +112,7 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         float ao = vCol.a;
         cityGround(base, ao, vec4(h0, h1, h2, h3), vd);
         gBump *= 1.0 - 0.9 * gPave;
+        if (uScarN > 0) { scorch(base, ao, gBump, vec4(h0, h1, h2, h3), vd); gPave *= 1.0 - gScar; }
         diffuseColor.rgb = base * ao;
       }`,
     normal: `
@@ -113,6 +122,7 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
       }`,
     rough: 'roughnessFactor = mix(mix(mix(0.96, 0.82, gRock), 0.62, gSnow), gGloss, gPave);',
     emissive: `
+      if (uScarN > 0) { gCityE *= pow(1.0 - gScar, 2.0); totalEmissiveRadiance += gScarE; }
       totalEmissiveRadiance += gCityE;
       if (gLava > 0.01) {
         float h2, h3; vec3 lnw = pow(abs(normalize(vLN)), vec3(5.0)); lnw /= lnw.x + lnw.y + lnw.z;

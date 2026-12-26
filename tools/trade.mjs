@@ -23,7 +23,7 @@ export default async (page, shot, base, args) => {
     await see('t1-start');
     await page.evaluate(() => tap('KeyN'));
     await shot('t2-places');
-    await click('Take me there');
+    await page.locator('.desk li, .desk .row, .desk [class*=row]').filter({ hasText: /station|shipyard/i }).filter({ hasNotText: 'Battle' }).locator('button', { hasText: 'Take me there' }).first().click();
     await go('trip', async () => { const r = [andromeda.flight.target.name, andromeda.flight.auto]; r.push(await until((g) => g.flight.mode === 'landed'), andromeda.deals.port?.name); return r; });
     await see('t3-docked');
     await page.evaluate(() => tap('KeyB'));

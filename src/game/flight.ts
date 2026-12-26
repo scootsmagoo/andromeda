@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { PlanetBody } from '../render/planet';
-import type { Dock, Station } from '../render/station';
+import type { Deck } from '../render/flagship';
+import type { Dock } from '../render/station';
 import type { World } from '../render/world';
 import type { CityLayout } from '../universe/citylayout';
 import type { CitySite } from '../universe/terrain';
@@ -21,8 +22,10 @@ export interface Mark {
   radius: number;
   /** The world itself, or the one it belongs to. */
   body: PlanetBody;
-  station?: Station;
+  station?: Deck;
   city?: CitySite;
+  /** A place in empty space: how far short of it to stop. */
+  spot?: number;
 }
 
 const V = () => new THREE.Vector3();
@@ -55,11 +58,11 @@ export class Flight {
   gear = 0;
   shake = 0;
   target: Mark | null = null;
-  stations: Station[] = [];
+  stations: Deck[] = [];
   /** Buildings on the world below, when it has any. */
   city: CityLayout | null = null;
   /** Set from the start of a docking run until the ship is clear again. */
-  berth: { station: Station; dock: Dock } | null = null;
+  berth: { station: Deck; dock: Dock } | null = null;
   attached: PlanetBody | null = null;
   /** Fires with a reason the player should hear about. */
   onEvent: (e: 'landed' | 'takeoff' | 'pulse-on' | 'pulse-off' | 'arrived' | 'bump' | 'docked' | 'horizon' | 'pressure' | 'hot') => void = () => {};
@@ -80,7 +83,16 @@ export class Flight {
   /** Long descents aim here until the town's own pads are known. */
   private seek: { x: number; y: number; z: number } | null = null;
 
-  constructor(private world: World, private clearance: number) {}
+  /** Speed and turning against the first ship's, and the size of this one. */
+  perf = { speed: 1, turn: 1, clearance: 2.65, radius: 10 };
+  /** Fastest it makes sense to go just now, before boost. */
+  limit = Infinity;
+  /** Near something that keeps its own place in the sky, the ship does too, instead of turning with the world. */
+  free = false;
+  /** Pose on the deck, so that a moving deck takes the ship with it. */
+  private held = { pos: V(), quat: new THREE.Quaternion(), on: null as Deck | null };
+
+  constructor(private world: World) {}
 
   get speed() {
     return this.vel.length();
@@ -117,9 +129,16 @@ export class Flight {
 
   /** Being near a world means turning with it. Call right after planets spin. */
   carry() {
-    if (this.berth) return;
+    if (this.berth) {
+      const s = this.berth.station, h = this.held;
+      if (h.on === s) {
+        s.toWorld(h.pos, this.pos);
+        this.quat.copy(s.quat).multiply(h.quat);
+      }
+      return;
+    }
     const n = this.world.findNearest(this.pos);
-    const near = this.pos.distanceTo(n.pos) < n.def.radius * 1.7;
+    const near = !this.free && this.pos.distanceTo(n.pos) < n.def.radius * 1.7;
     const next = near ? n : null;
     if (next !== this.attached) {
       this.attached = next;
@@ -161,7 +180,7 @@ export class Flight {
   private endPulse(e: 'pulse-off' | 'arrived') {
     this.mode = 'fly';
     this.throttle = e === 'arrived' ? 0.35 : 0.5;
-    this.admire = e === 'arrived' && (this.target?.station || this.target?.city) ? 4 : 0;
+    this.admire = e === 'arrived' && (this.target?.station || this.target?.city || this.target?.spot) ? 4 : 0;
     this.onEvent(e);
   }
 
@@ -170,8 +189,13 @@ export class Flight {
     return p.def.ring ? p.def.ring.outer * 1.25 - p.def.radius : p.def.radius * (p.giant ? 1.1 : 0.9);
   }
 
+  /** The deck that would take the ship in from here: the one picked as the target if it can, or the closest. */
+  dockable(): Deck | null {
+    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
+    return near.find((s) => this.target?.station && s.pos.distanceTo(this.target.pos) < s.radius) ?? near.sort((x, y) => far(x) - far(y))[0] ?? null;
+  }
   toggleLanding(): string | null {
-    const st = this.stations.find((s) => this.pos.distanceTo(s.pos) < s.radius + 9000);
+    const st = this.dockable();
     if (st && this.mode === 'fly') return this.startDocking(st);
     if (this.mode === 'landed') {
       this.takeoff();
@@ -240,7 +264,7 @@ export class Flight {
     return pad.name;
   }
 
-  private startDocking(station: Station): string | null {
+  private startDocking(station: Deck): string | null {
     // Take whichever berth is closer to the middle of the ship's path.
     const l = station.toLocal(this.pos, V());
     const dock = [...station.docks].sort((p, q) => Math.abs(p.pos.x - l.x) - Math.abs(q.pos.x - l.x))[0]!;
@@ -253,7 +277,7 @@ export class Flight {
   /** Round to the front, straight in through the mouth, over the pad, down. */
   private stepDocking(dt: number) {
     const { station: s, dock } = this.berth!;
-    const p = s.toLocal(this.pos, V()), D = dock.pos;
+    const p = s.toLocal(this.pos, V()), D = this.pad(dock);
     const goal = V();
     let top = 260;
     if (this.leg === 0) {
@@ -277,7 +301,7 @@ export class Flight {
     const want = goal.sub(p);
     const d = want.length();
     want.multiplyScalar(Math.min(top, Math.max(d * 1.1, 0.35)) / Math.max(d, 1e-3)).applyQuaternion(s.quat);
-    if (this.leg === 0) this.shove(s, 140, want);
+    if (this.leg === 0) this.shove(s, 140 + this.perf.radius, want);
     this.vel.lerp(want, damp(this.leg === 2 ? 5 : 2.2, dt));
     this.pos.addScaledVector(this.vel, dt);
     if (this.leg === 0 && this.vel.lengthSq() > 100) lookQuat(this.vel, a.set(0, 1, 0).applyQuaternion(s.quat).clone(), q2);
@@ -299,7 +323,7 @@ export class Flight {
     const p = s.toLocal(this.pos, V());
     this.lifted += dt;
     const turned = smoothstep(1.5, 5, this.lifted);
-    const want = V().set((dock.pos.x - p.x) * 0.5, (dock.pos.y + 7 - p.y) * 0.8, lerp(0, clamp(12 + (p.z - dock.pos.z) * 0.9, 0, 260), smoothstep(3.6, 6.5, this.lifted))).applyQuaternion(s.quat);
+    const want = V().set((dock.pos.x - p.x) * 0.5, (this.pad(dock).y + 7 - p.y) * 0.8, lerp(0, clamp(12 + (p.z - dock.pos.z) * 0.9, 0, 260), smoothstep(3.6, 6.5, this.lifted))).applyQuaternion(s.quat);
     this.vel.lerp(want, damp(2.4, dt));
     this.pos.addScaledVector(this.vel, dt);
     this.quat.copy(s.quat).multiply(q2.setFromAxisAngle(a.set(0, 1, 0), turned * Math.PI));
@@ -311,7 +335,7 @@ export class Flight {
   }
 
   /** Adds a push away from a station's hull to `v` once closer than `keep` metres. Returns the distance. */
-  private shove(s: Station, keep: number, v: THREE.Vector3): number {
+  private shove(s: Deck, keep: number, v: THREE.Vector3): number {
     const l = s.toLocal(this.pos, V()), d = s.clearance(l);
     if (d > keep) return d;
     const e = 4, g = V();
@@ -418,7 +442,7 @@ export class Flight {
       this.toggleLanding();
       return idle;
     }
-    const world = !t.station && !t.city && !!t.body.terrain?.cityWorld;
+    const world = !t.station && !t.city && !t.spot && !!t.body.terrain?.cityWorld;
     if ((t.city || world) && this.attached === t.body) {
       this.auto = false;
       this.toggleLanding();
@@ -445,7 +469,44 @@ export class Flight {
     this.quat.slerp(q2, 0.03);
   }
 
+  /** Remembers where on a deck the ship is, for the next frame. */
+  private pin() {
+    const s = this.berth?.station ?? null, h = this.held;
+    h.on = s;
+    if (!s) return;
+    s.toLocal(this.pos, h.pos);
+    h.quat.copy(s.quat).invert().multiply(this.quat);
+  }
+  /** A different ship now stands where the last one did. */
+  refit(perf: Flight['perf']) {
+    const up = perf.clearance - this.perf.clearance;
+    this.perf = perf;
+    if (this.mode !== 'landed' || !up) return;
+    if (this.berth) this.berthAt(this.berth.station, this.berth.dock);
+    else this.parked.pos.addScaledVector(V().set(0, 1, 0).applyQuaternion(this.parked.quat), up);
+  }
+  /** Sets the ship down on a deck without the trip. */
+  berthAt(station: Deck, dock = station.docks[0]!) {
+    this.berth = { station, dock };
+    this.mode = 'landed';
+    this.auto = false;
+    this.attached = null;
+    this.gear = 1;
+    this.throttle = 0;
+    this.boost = this.pulse = 0;
+    this.vel.set(0, 0, 0);
+    station.toWorld(this.pad(dock), this.pos);
+    this.quat.copy(station.quat).multiply(dock.quat);
+    this.pin();
+  }
+  /** Where the middle of this ship goes on a pad. Pads are drawn up for the smallest. */
+  private pad(d: Dock) { return V().copy(d.pos).setY(d.pos.y + this.perf.clearance - 2.65); }
+
   update(dt: number, inp: FlightInput) {
+    this.move(dt, inp);
+    this.pin();
+  }
+  private move(dt: number, inp: FlightInput) {
     if (this.auto) inp = this.pilot(inp);
     this.boost += ((inp.boost && this.mode === 'fly' ? 1 : 0) - this.boost) * damp(3, dt);
     this.pulse += ((this.mode === 'pulse' ? 1 : 0) - this.pulse) * damp(2.2, dt);
@@ -516,13 +577,13 @@ export class Flight {
   }
 
   topSpeed(alt: number) {
-    return Math.min(clamp(95 + Math.max(alt, 0) * 0.21, 95, 90_000), Math.max(110, this.stationGap() * 0.3));
+    return Math.min(clamp(95 + Math.max(alt, 0) * 0.21, 95, 90_000), Math.max(110, this.stationGap() * 0.3), this.limit);
   }
 
   private stepFly(dt: number, inp: FlightInput) {
     if (inp.throttleUp) this.throttle = Math.min(1, this.throttle + dt * 0.75);
     if (inp.throttleDown) this.throttle = Math.max(0, this.throttle - dt * 0.95);
-    this.turn(dt, inp, 1);
+    this.turn(dt, inp, this.perf.turn);
     if (this.admire > 0 && this.target) {
       this.admire = Math.hypot(inp.x, inp.y) > 0.25 ? 0 : this.admire - dt;
       lookQuat(a.copy(this.target.pos).sub(this.pos), V().set(0, 1, 0).applyQuaternion(this.quat), q2);
@@ -531,7 +592,7 @@ export class Flight {
     const alt = this.clear;
     const nearGround = 1 - smoothstep(this.body.def.radius * 0.05, this.body.def.radius * 0.2, alt);
     if (inp.roll === 0 && nearGround > 0) this.level(dt, 1.6 * nearGround, -clamp(inp.x, -1, 1) * 0.55);
-    const top = this.topSpeed(alt) * (1 + this.boost * 2.2);
+    const top = this.topSpeed(alt) * (this.limit < 1e5 ? 1 : this.perf.speed) * (1 + this.boost * 2.2);
     const f = a.set(0, 0, -1).applyQuaternion(this.quat);
     const want = b.copy(f).multiplyScalar(top * (this.throttle + this.boost * 0.35 * (1 - this.throttle)));
     if (inp.lift) want.addScaledVector(c.set(0, 1, 0).applyQuaternion(this.quat), inp.lift * Math.max(28, top * 0.22));
@@ -554,12 +615,12 @@ export class Flight {
       const to = goal.at.sub(this.pos);
       const d = to.length();
       const left = d - goal.stop;
-      if (left < (t.station ? 300 : 2000) + this.vel.length() * dt) {
+      if (left < (t.station ? 300 : t.spot ? 600 : 2000) + this.vel.length() * dt) {
         this.endPulse('arrived');
         return;
       }
       limit = Math.min(limit, left * 1.15 + 1500);
-      const aim = this.steerAround(t.station || t.city ? null : t.body, to, d);
+      const aim = this.steerAround(t.station || t.city || t.spot ? null : t.body, to, d);
       lookQuat(aim, a.set(0, 1, 0).applyQuaternion(this.quat).clone(), q2);
       this.quat.slerp(q2, damp(1.9, dt));
       // Wait for the nose to come round before pouring on speed.
@@ -583,13 +644,14 @@ export class Flight {
   /** Where a pulse run ends: a point, and how far short of it to stop. */
   arrival(t: Mark): { at: THREE.Vector3; stop: number } {
     if (t.station) return { at: t.station.toWorld(V().copy(t.station.approach).multiplyScalar(2.4), V()), stop: 0 };
+    if (t.spot) return { at: t.pos.clone(), stop: t.spot };
     if (t.city) return { at: V().set(t.city.x, t.city.y, t.city.z).applyQuaternion(t.body.quat).multiplyScalar(t.body.def.radius * 1.55).add(t.body.pos), stop: 0 };
     return { at: t.pos.clone(), stop: t.radius + Flight.arriveAlt(t.body) };
   }
   /** Whether the pulse drive has anywhere to take us. */
   worthPulse(t: Mark) {
     const g = this.arrival(t);
-    return this.pos.distanceTo(g.at) - g.stop > (t.station ? 40_000 : t.body.def.radius * 0.6);
+    return this.pos.distanceTo(g.at) - g.stop > (t.station ? 40_000 : t.spot ? 25_000 : t.body.def.radius * 0.6);
   }
 
   /** Aim past anything that sits between the ship and its target. */
@@ -616,7 +678,7 @@ export class Flight {
     this.settleOn(n);
     const up = V().copy(L.dir).applyQuaternion(n.quat);
     const goal = V().copy(up).multiplyScalar(n.def.radius + L.h).add(n.pos);
-    goal.addScaledVector(V().copy(L.up).applyQuaternion(n.quat), this.clearance);
+    goal.addScaledVector(V().copy(L.up).applyQuaternion(n.quat), this.perf.clearance);
     const rel = V().copy(goal).sub(this.pos);
     const down = -rel.dot(up);
     const flat = rel.clone().addScaledVector(up, down);
@@ -667,9 +729,9 @@ export class Flight {
   private keepOut(dt: number) {
     for (const s of this.stations) {
       if (this.pos.distanceToSquared(s.pos) > (s.radius * 1.6 + this.speed) ** 2) continue;
-      const v = this.vel.length(), d = this.shove(s, 30, this.vel);
-      if (d < 5) {
-        this.pos.addScaledVector(a.copy(this.vel).normalize(), Math.min(5 - d, 40));
+      const v = this.vel.length(), r = this.perf.radius * 0.6, d = this.shove(s, 24 + r, this.vel) - r;
+      if (d < 0) {
+        this.pos.addScaledVector(a.copy(this.vel).normalize(), Math.min(-d, 40));
         if (v > 40) {
           this.shake = Math.min(1, v / 200);
           this.onEvent('bump');
@@ -712,9 +774,9 @@ export class Flight {
       const ahead = V().copy(this.pos).addScaledVector(this.vel, 0.7);
       const h2 = n.groundHeight(ahead), sea2 = n.def.ocean ? Math.max(h2, 0) : h2;
       const altAhead = ahead.distanceTo(n.pos) - n.def.radius;
-      const need = Math.max(sea2, sea) + 9 - altAhead;
+      const size = Math.max(0, this.perf.clearance - 2.65), need = Math.max(sea2, sea) + 9 + size * 1.5 - altAhead;
       if (need > 0) this.vel.addScaledVector(up, Math.min(need * 2.6 * dt * 3, 400));
-      const low = sea + 4 - alt;
+      const low = sea + 4 + size * 1.3 - alt;
       if (low > 0) {
         this.pos.addScaledVector(up, low);
         const vd = this.vel.dot(up);

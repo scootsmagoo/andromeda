@@ -3,8 +3,9 @@ import type { SaveData } from '../game/save';
 import { el } from './dom';
 
 const CONTROLS: [string, [string, string][]][] = [
-  ['In the ship', [['Mouse', 'Steer'], ['W S', 'Faster, slower'], ['A D', 'Roll'], ['Space C', 'Rise, sink'], ['Shift', 'Boost'], ['T', 'Target what you are looking at'], ['Tab', 'Next place'], ['J', 'Pulse drive: fly to the target'], ['L', 'Land or take off'], ['L', 'Dock, when near a station'], ['N', 'Places: everywhere people live, and a ride there'], ['B', 'Trade, contracts and cargo'], ['X', 'Throw illegal cargo overboard'], ['G', 'Hail a ship or station'], ['V', 'Cockpit or chase view']]],
-  ['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, then hold for the jetpack'], ['E', 'Board the ship, read, talk'], ['V', 'First or third person'], ['G', 'Wave'], ['R', 'Call the ship over'], ['F', 'Scan (works in the ship too)'], ['H', 'Lamp'], ['B', 'Trade and contracts, at a port'], ['M', 'Galaxy map and warp'], ['U', 'Hide the display'], ['Esc', 'This menu']]],
+  ['In the ship', [['Mouse', 'Steer'], ['W S', 'Faster, slower'], ['A D', 'Roll'], ['Space C', 'Rise, sink'], ['Shift', 'Boost'], ['Click', 'Fire. Z works too'], ['R', 'Missile, or the right button'], ['T', 'Target what you are looking at'], ['Tab', 'Next place'], ['J', 'Pulse drive: fly to the target'], ['L', 'Land or take off'], ['L', 'Dock, when near a station'], ['N', 'Places: everywhere people live, and a ride there'], ['B', 'Trade, contracts, bounties and the shipyard'], ['X', 'Throw illegal cargo overboard'], ['G', 'Hail a ship or station'], ['V', 'Cockpit or chase view']]],
+  ['At the helm', [['Mouse', 'Steer'], ['W S', 'Engines'], ['Click', 'Lances. The batteries see to themselves'], ['G', 'Launch fighters'], ['T', 'Pick a target'], ['J', 'Jump to the target'], ['N', 'Set a course'], ['M', 'Take her to another star'], ['V', 'Bridge or outside view'], ['E', 'Stand up']]],
+  ['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, then hold for the jetpack'], ['E', 'Board the ship, read, talk, call a lift'], ['V', 'First or third person'], ['G', 'Wave'], ['R', 'Call the ship over'], ['F', 'Scan (works in the ship too)'], ['H', 'Lamp'], ['B', 'Trade and contracts, at a port'], ['M', 'Galaxy map and warp'], ['U', 'Hide the display'], ['Esc', 'This menu']]],
 ];
 
 export class Menus {
@@ -19,7 +20,7 @@ export class Menus {
     go.onclick = () => cb.start(false);
     const again = el('button', '', 'Start somewhere new');
     again.onclick = () => cb.start(true);
-    this.title.append(el('div', '', el('h1', '', 'Andromeda'), el('p', '', 'You are Claude, an android with a ship, a small hold and no fixed plans. Haul freight, trade, smuggle a little. Or pick any star in the galaxy and land on it.*'), el('div', 'row', go, save.address ? again : null), el('small', '', '*Its planets. Please do not land on the stars. Mouse, keyboard and headphones recommended.')));
+    this.title.append(el('div', '', el('h1', '', 'Andromeda'), el('p', '', 'You are Claude, an android with a ship, a small hold and no fixed plans. Haul freight, hunt bounties, buy something larger. Or pick any star in the galaxy and land on it.*'), el('div', 'row', go, save.address ? again : null), el('small', '', '*Its planets. Please do not land on the stars. Mouse, keyboard and headphones recommended.')));
 
     const resume = el('button', 'primary', 'Resume');
     resume.onclick = () => cb.resume();

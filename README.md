@@ -4,6 +4,8 @@ A space exploration game in the browser, set in a full-size recreation of the An
 
 Press N for a list of everywhere people live, pick one, and the ship flies you there. Trade goods, haul freight, carry passengers, smuggle past patrols, and join one of six groups.
 
+Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy one of five bigger ships. Save up enough and there is the Sovereign: a mile of command ship with 1,140 crew, their 436 children, a school, a garden and a bridge you can walk onto. You will want her for the Quiet Engines, ancient stations that wander the galaxy and burn a hole in a planet at each stop, unless somebody stops them.
+
 You are Claude, an android with a ship. Five peoples share the galaxy with you: they fly their own ships, build stations you can dock at and cities you can land in, and each has a capital world that is one single city from pole to pole.
 
 About 86 billion stars have an address you can visit. None of them are stored: every star, planet, city, station, mountain, tree and creature is worked out from a seed when you arrive, and is the same for everyone.
@@ -32,16 +34,20 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | A, D | Roll | Space | Jump, then hold for the jetpack |
 | Space, C | Rise, sink | E | Board, talk, read a monolith |
 | Shift | Boost | R | Call the ship over |
+| Left mouse, Z | Fire | | |
+| Right mouse, R | Missile | | |
 | T, Tab | Target what you see, next world, station or city | F | Scan |
 | J | Pulse drive to the target | H | Lamp |
-| N | Places: the list, and a ride there | B | Market, contracts and cargo |
+| N | Places: the list, and a ride there | B | Market, contracts, bounties, shipyard and cargo |
 | X | Throw illegal cargo overboard | | |
 | L | Land, dock or take off | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
 
-You cannot crash. Speed follows altitude, so the ship slows itself as you approach the ground.
+At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys.
+
+You cannot crash. Speed follows altitude, so the ship slows itself as you approach the ground. You can be shot down, which costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
 
 ## How it works
 
@@ -56,6 +62,10 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Stations and ships** (`src/render/station*.ts`, `hulls.ts`, `traffic.ts`). Built from kits of parts in each people's style.
 - **Traffic** (`src/render/traffic.ts`, `traffic-lanes.ts`). Ships near you think for themselves. The thousands further off are placed on their lanes by the clock alone, and swap over as they come close.
 - **Economy** (`src/universe/trade.ts`, `src/game/dealings.ts`). Prices, stock and contract boards are functions of a port's seed and the time played, nudged by what you buy and sell. Everything you own is in the save.
+- **Fighting** (`src/render/ordnance.ts`, `traffic-war.ts`, `src/game/combat.ts`, `trouble.ts`). Shots, missiles and wrecks; ships that hold grudges; and the bounties, ambushes and battles that bring them. What is happening where depends only on the star and the time played.
+- **Your ships** (`src/render/craft*.ts`, `src/universe/arms.ts`). Six hulls, five kinds of upgrade and a choice of guns.
+- **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.
+- **Quiet Engines** (`src/universe/breaker.ts`, `src/render/breaker*.ts`, `src/game/doom.ts`). They follow fixed routes from star to star. The scars they leave are cut into the terrain itself.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Ship, plants, creatures and sound.** All made in code. There are no asset files.
@@ -70,5 +80,6 @@ SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
+SHOTS=shots node tools/shot.mjs tools/war.mjs shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 ```

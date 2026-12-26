@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
 
-export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'lead' | 'doom'; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
+export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'pick' | 'call' | 'ship' | 'lead' | 'doom'; /** Metres across the middle, for brackets that fit what is in them. */ size?: number; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
 
 /** The state of the ship, for the bars. Each is 0 to 1. */
 export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** Said under the bars, instead of the missiles. */ note?: string; /** What the third bar is. */ power: string; hot: boolean }
@@ -205,6 +205,7 @@ export class Hud {
       const d = v.length();
       v.applyQuaternion(inv);
       let x = v.x / (-v.z * tx), y = v.y / (-v.z * ty);
+      const deep = Math.max(-v.z, 1);
       let off = v.z > 0 || Math.abs(x) > 0.96 || Math.abs(y) > 0.93;
       if (off && !m.edge) continue;
       if (off) {
@@ -228,9 +229,15 @@ export class Hud {
       const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight;
       e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
       e.root.style.color = m.css && (m.kind !== 'target' || m.key === 'quiet') ? m.css : '';
+      e.root.classList.toggle('sized', !!m.size);
+      if (m.size) {
+        e.root.style.setProperty('--r', `${Math.max(17, Math.min(innerHeight * 0.36, ((m.size * 0.8) / deep / ty) * innerHeight * 0.5)).toFixed(1)}px`);
+        // Which way to turn, for those out of view.
+        if (off) e.root.style.setProperty('--a', `${Math.atan2(v.x, v.y).toFixed(3)}rad`);
+      }
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       // Earlier markers win; later ones that would overlap lose their text.
-      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'doom' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
+      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
       e.label.style.display = clash ? 'none' : '';
       if (!clash) used.push([px, py]);
       setText(e.name, m.label);

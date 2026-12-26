@@ -32,6 +32,8 @@ export interface HailHooks {
   line(c: Contact): string;
   /** They have said yes, or given up. */
   stopped(c: Contact, guest: boolean): void;
+  /** Has the ship fly itself over to them. */
+  approach(c: Contact): void;
   /** Lets the ship go on its way. */
   release(c: Contact): void;
   end(): void;
@@ -55,8 +57,8 @@ export class Hail {
 
   private view(line: string) {
     const c = this.contact!, d = this.deals, pirate = c.side === PIRATE_SIDE, options: TalkOption[] = [];
-    if (c.adrift) options.push({ label: 'Stand by. We are coming across', note: 'Fly close and press L', off: c.boardable ? undefined : 'There is no way in', pick: () => this.bye() });
-    else if (c.hove) options.push({ label: 'Carry on, then', pick: () => { this.on.release(c); this.bye(); } });
+    if (c.adrift) options.push({ label: 'Stand by. We are coming across', note: 'The ship flies you there', off: c.boardable ? undefined : 'There is no way in', pick: () => this.go(c) });
+    else if (c.hove) options.push({ label: 'Stay there. We are coming across', note: 'The ship flies you there', pick: () => this.go(c) }, { label: 'Carry on, then', pick: () => { this.on.release(c); this.bye(); } });
     else {
       if (!pirate) options.push({ label: 'Where are you headed?', pick: () => this.view(c.cargo ? `${c.cargo[0]!.toUpperCase()}${c.cargo.slice(1)}, mostly. ${this.pick(WORK)}` : this.pick(WORK)) });
       if (!pirate) options.push({ label: 'May I come aboard?', off: c.boardable ? undefined : 'They have no airlock that fits', pick: () => this.ask(c) });
@@ -74,21 +76,25 @@ export class Hail {
   private ask(c: Contact) {
     if (!welcomes(c, this.deals.p.standing[c.side] ?? 0) || !this.on.traffic()?.heave(c.id, true)) return this.view(this.pick(NO));
     this.on.stopped(c, true);
-    this.closing(c, this.pick(YES), 'Fly up close, then press L');
+    this.closing(c, this.pick(YES), true);
   }
   private threaten(c: Contact) {
     const t = this.on.traffic(), lawful = c.side !== PIRATE_SIDE;
     if (lawful) this.deals.regard(c.side, -3);
     if (menace(this.deals.stats, c) > 1 && t?.heave(c.id, true)) {
       this.on.stopped(c, false);
-      return this.closing(c, this.pick(FOLD), 'Fly up close, then press L');
+      return this.closing(c, this.pick(FOLD), true);
     }
     // Everyone with a receiver heard that.
     if (lawful && t?.heard(c.pos)) t.trespass(c.id);
-    this.closing(c, this.pick(SCORN), 'Shoot out the engines and ask again');
+    this.closing(c, this.pick(SCORN), false);
   }
-  private closing(c: Contact, line: string, note: string) {
-    this.talk.open({ name: c.title || c.name, title: c.kind, css: FACTIONS[c.faction]?.css, radio: true, line, options: [{ label: 'Out', note, pick: () => this.bye() }] });
+  private go(c: Contact) {
+    this.bye();
+    this.on.approach(c);
+  }
+  private closing(c: Contact, line: string, agreed: boolean) {
+    this.talk.open({ name: c.title || c.name, title: c.kind, css: FACTIONS[c.faction]?.css, radio: true, line, options: [...(agreed ? [{ label: 'Take us alongside', note: 'The ship flies itself', pick: () => this.go(c) }] : []), { label: 'Out', note: agreed ? 'Fly up close yourself, then press L' : 'Shoot out the engines and ask again', pick: () => this.bye() }] });
   }
   bye() {
     if (!this.contact) return;

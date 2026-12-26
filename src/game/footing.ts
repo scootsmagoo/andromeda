@@ -18,6 +18,8 @@ export interface Footing {
   /** Depth line below which a walker swims, or -Infinity. */
   readonly sea: number;
   collide(p: THREE.Vector3, radius: number): void;
+  /** Underside of whatever is overhead, on the same scale as `floor`. Infinity outdoors. */
+  ceiling(p: THREE.Vector3): number;
   /** Whether a camera at `p` would be inside something. */
   blocked(p: THREE.Vector3): boolean;
   toLocal(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
@@ -46,7 +48,8 @@ export class GroundFooting implements Footing {
     // A roof counts once you are on it. From the street it is a wall.
     return roof > ground && this.height(p) > roof - 0.7 ? roof : ground;
   }
-  collide(p: THREE.Vector3, radius: number) { 
+  ceiling() { return Infinity; }
+  collide(p: THREE.Vector3, radius: number) {
     this.layout()?.collide(p, radius, this.height(p));
     this.stalls(p, radius);
   }
@@ -66,7 +69,9 @@ export class DeckFooting implements Footing {
   setHeight(p: THREE.Vector3, h: number) { p.y = h; }
   floor(p: THREE.Vector3) { return this.station.floor(p.x, p.y, p.z) ?? -Infinity; }
   collide(p: THREE.Vector3, radius: number) { this.station.collide(p, radius); }
+  ceiling(p: THREE.Vector3) { return this.station.ceiling(p.x, p.y, p.z); }
   blocked(p: THREE.Vector3) {
+    if (p.y > this.ceiling(p) - 0.15) return true;
     this.station.collide(t.copy(p), 0.25);
     return t.distanceToSquared(p) > 1e-6;
   }

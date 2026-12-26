@@ -272,10 +272,22 @@ export class PrizeDeck implements Deck {
   collide(p: THREE.Vector3, r: number) {
     this.plan.solids.collide(p, r);
     if (this.plan.whereIs(p)) return;
-    // Out of every room: back into the nearest.
-    let best = Infinity, bx = p.x, bz = p.z;
-    for (const q of this.plan.rooms) { const x = clamp(p.x, q.x0 + r, q.x1 - r), z = clamp(p.z, q.z0 + r, q.z1 - r), d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < best) { best = d; bx = x; bz = z; } }
-    p.x = bx; p.z = bz;
+    // Out of every room: back into the nearest, from the roof as much as from the side.
+    let best = Infinity, bx = p.x, by = p.y, bz = p.z;
+    for (const q of this.plan.rooms) {
+      const x = clamp(p.x, q.x0 + r, q.x1 - r), y = clamp(p.y, q.y, q.y + q.h - 1.9), z = clamp(p.z, q.z0 + r, q.z1 - r), d = (x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2;
+      if (d < best) { best = d; bx = x; by = y; bz = z; }
+    }
+    p.set(bx, by, bz);
+  }
+  ceiling(x: number, y: number, z: number): number {
+    let top = -Infinity, under = -Infinity, lid = Infinity;
+    for (const q of this.plan.rooms) {
+      if (x < q.x0 - 0.16 || x > q.x1 + 0.16 || z < q.z0 - 0.16 || z > q.z1 + 0.16 || y < q.y - 0.8) continue;
+      if (y < q.y + q.h) top = Math.max(top, q.y + q.h);
+      else if (q.y > under) { under = q.y; lid = q.y + q.h; }
+    }
+    return Math.min(top > -Infinity ? top : lid, this.plan.solids.ceiling(x, y, z));
   }
   /** Whether two points can see each other past walls, furniture and shut doors. */
   sight(a: THREE.Vector3, b: THREE.Vector3): boolean { return this.plan.solids.sight(a, b); }

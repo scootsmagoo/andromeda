@@ -81,7 +81,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-foe div div { margin: 0; display: block; }
 .hud-foe .h i { background: var(--red); }
 .hud-foe.friend .h i { background: var(--ink); }
-.hud-foe span { font-size: 15px; color: var(--dim); }
+.hud-foe > span { display: block; margin: 0 -80px; font-size: 15px; color: var(--dim); }
 .hud-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 48%, rgb(214 48 24 / 0.55) 115%); }
 .hud-flash.shield { background: radial-gradient(ellipse at center, transparent 60%, rgb(80 170 255 / 0.5) 120%); }
 .hud-menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgb(14 13 18 / 0.9); border-radius: 4px; padding: 16px 24px; text-shadow: none; opacity: 0; transition: opacity 0.2s; }
@@ -94,6 +94,23 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .mark.foe::before { width: 26px; height: 26px; left: -14px; top: -14px; border-width: 2px; border-radius: 3px; }
 .mark.foe span { left: 22px; font-weight: 600; }
 .mark.foe.edge::before { width: 9px; height: 9px; left: -5px; top: -5px; background: currentColor; transform: rotate(45deg); }
+/* Four corners round a whole ship. */
+.mark.sized:not(.edge)::before {
+  width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1); border: 0; border-radius: 0; --c: clamp(8px, calc(var(--r) * 0.4), 30px); --w: 2px;
+  background: linear-gradient(currentColor 0 0) 0 0 / var(--c) var(--w), linear-gradient(currentColor 0 0) 0 0 / var(--w) var(--c), linear-gradient(currentColor 0 0) 100% 0 / var(--c) var(--w), linear-gradient(currentColor 0 0) 100% 0 / var(--w) var(--c),
+    linear-gradient(currentColor 0 0) 0 100% / var(--c) var(--w), linear-gradient(currentColor 0 0) 0 100% / var(--w) var(--c), linear-gradient(currentColor 0 0) 100% 100% / var(--c) var(--w), linear-gradient(currentColor 0 0) 100% 100% / var(--w) var(--c);
+  background-repeat: no-repeat;
+}
+.mark.sized:not(.edge) span { left: calc(var(--r) + 10px); top: -18px; }
+.mark.ship { color: var(--ink); opacity: 0.75; }
+.mark.pick { color: var(--ink); }
+.mark.pick:not(.edge)::before, .mark.call:not(.edge)::before { --w: 3px; }
+.mark.call { color: var(--gold); }
+.mark.call:not(.edge)::before { animation: call 1.2s ease-in-out infinite alternate; }
+.mark:is(.pick, .call) span { font-weight: 600; font-size: 17px; }
+.mark.sized.edge::before { width: 0; height: 0; left: -9px; top: -11px; border: 9px solid transparent; border-top: 0; border-bottom: 18px solid currentColor; border-radius: 0; background: none; transform: rotate(var(--a, 0rad)); }
+@keyframes call { from { transform: scale(1); } to { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .mark.call::before { animation: none; } }
 .mark.lead { color: var(--red); }
 .mark.lead::before { width: 14px; height: 14px; left: -8.5px; top: -8.5px; border-width: 1.5px; border-radius: 50%; }
 .mark.lead::after { content: ''; position: absolute; width: 4px; height: 4px; left: -2px; top: -2px; border-radius: 50%; background: currentColor; }
@@ -139,4 +156,4 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-bark { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); padding: 7px 14px; background: var(--panel); border-radius: 4px; font-size: 18px; opacity: 0; transition: opacity 0.25s; }
 .hud-bark.on { opacity: 1; }
 .hud-bark b { font-weight: 600; color: var(--gold); margin-right: 9px; }
-.hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark { visibility: hidden; }
+.hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark:not(.call) { visibility: hidden; }

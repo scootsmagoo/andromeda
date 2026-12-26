@@ -42,7 +42,8 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Shift | Boost | R | Call the ship over |
 | Left mouse, Z | Fire | Q | Draw or holster a weapon |
 | Right mouse, R | Missile | Mouse, R | With a weapon out: fire, aim, reload |
-| T, Tab | Target what you see, next world, station or city | F | Scan |
+| T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
+| Q | Fly to the ship picked out and stay beside it | | |
 | J | Pulse drive to the target | H | Lamp |
 | N | Places: the list, and a ride there | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 1 to 6 | Change weapon, answer somebody |
@@ -87,7 +88,7 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 
 ## Automated playtest
 
-`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
+`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/beside.mjs` picks ships out, flies over to them and jumps at every ceiling, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
 
 ```sh
 npm run dev

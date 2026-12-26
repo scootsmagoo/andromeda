@@ -32,7 +32,8 @@ export class Combat {
   /** Whoever the sights are on. */
   foe: Foe | null = null;
   /** Chosen by hand, so it stays until it dies or the player picks another. */
-  private held = false;
+  /** The player chose it, rather than the sights. */
+  held = false;
   /** Seconds since the last hit, and since the last shot. */
   quiet = 99;
   private idle = 99;
@@ -108,16 +109,20 @@ export class Combat {
     if (f.hull <= 0) this.onDeath();
   }
 
-  /** Points the sights at whatever is nearest the middle of the view. */
+  /** Settles on one ship until told otherwise. */
+  hold(o: Foe) { this.foe = o; this.held = true; }
+  /** Points the sights at whatever is nearest the middle of the view. Asked again, it moves on to the next. */
   pick(foes: readonly Foe[], from: THREE.Vector3, look: THREE.Vector3): Foe | null {
     let best: Foe | null = null, score = 0.32;
+    const was = this.held ? this.foe : null;
     for (const o of foes) {
+      if (o === was) continue;
       const d = a.copy(o.pos).sub(from).length();
       if (d > 26e3) continue;
       const off = look.angleTo(a) - Math.min(0.4, o.radius / d) - (o.hostile ? 0.08 : 0);
       if (off < score) { score = off; best = o; }
     }
-    if (best) { this.foe = best; this.held = true; }
+    if (best) this.hold(best);
     return best;
   }
 
@@ -128,12 +133,15 @@ export class Combat {
   }
   private choose(foes: readonly Foe[], from: THREE.Vector3) {
     if (this.foe && (!foes.includes(this.foe) || this.foe.pos.distanceTo(from) > 30e3)) { this.foe = null; this.held = false; }
+    const calm = this.threat > 9000;
     this.threat = Infinity;
+    for (const o of foes) if (o.hostile) this.threat = Math.min(this.threat, o.pos.distanceTo(from) - o.radius);
+    // Trouble turning up takes over from sightseeing.
+    if (calm && this.threat < 9000 && this.foe && !this.foe.hostile) this.held = false;
     let best: Foe | null = null, score = this.held && this.foe ? -1 : Infinity;
     for (const o of foes) {
       if (!o.hostile) continue;
       const d = a.copy(o.pos).sub(from).length();
-      this.threat = Math.min(this.threat, d - o.radius);
       if (d > 30e3 + o.radius) continue;
       const s = (nose.angleTo(a) + 0.15) * (d + 1500) * (o === this.foe ? 0.7 : 1);
       if (s < score) { score = s; best = o; }

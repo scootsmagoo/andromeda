@@ -79,6 +79,12 @@ export class ArchivePlan {
   }
   floor(x: number, y: number, z: number): number | null { return this.solids.floor(x, y, z); }
 
+  ceiling(x: number, y: number, z: number): number {
+    let h = Math.hypot(x, z - STAGE.z) <= STAGE.r ? 60 : -Infinity;
+    for (const a of this.areas) if (a.h > h && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) h = a.h;
+    return Math.min(h === -Infinity ? 60 : h, this.solids.ceiling(x, y, z));
+  }
+
   /** Out of the furniture, and back inside: there are no railings, and nobody has ever fallen. */
   collide(p: THREE.Vector3, r: number) {
     for (let i = 0; i < 3; i++) { this.solids.collide(p, r); if (!this.keep(p, r)) return; }

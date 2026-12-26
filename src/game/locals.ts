@@ -133,22 +133,22 @@ export class Locals {
     this.people = null;
   }
 
-  /** The best thing to hail: close, and near the middle of the view. */
-  hailable(from: THREE.Vector3, look: THREE.Vector3): { name: string; kind: string; faction: number; contact?: Contact } | null {
+  /** The best thing to hail: close, and near the middle of the view. Whatever it was a moment ago has the edge. */
+  hailable(from: THREE.Vector3, look: THREE.Vector3, was: Contact | null = null): { name: string; kind: string; faction: number; contact?: Contact } | null {
     let best: { name: string; kind: string; faction: number; contact?: Contact } | null = null, score = Infinity;
     const to = new THREE.Vector3();
-    const weigh = (p: THREE.Vector3, r: number, reach: number, make: () => NonNullable<typeof best>) => {
+    const weigh = (p: THREE.Vector3, r: number, reach: number, less: number, make: () => NonNullable<typeof best>) => {
       const d = to.copy(p).sub(from).length();
       if (d - r > reach) return;
       const off = Math.acos(Math.min(1, Math.max(-1, to.dot(look) / d)));
-      const s = off * 3 + d / reach;
+      const s = off * 3 + d / reach - less;
       if (off < 0.7 && s < score) {
         score = s;
         best = make();
       }
     };
-    for (const c of this.traffic?.contacts ?? []) weigh(c.pos, c.radius, 15_000, () => ({ name: c.name, kind: c.kind, faction: c.faction, contact: c }));
-    for (const s of this.stations) weigh(s.pos, s.radius, 30_000, () => ({ name: s.def.name, kind: STATION_LABEL[s.def.kind], faction: s.def.faction }));
+    for (const c of this.traffic?.contacts ?? []) weigh(c.pos, c.radius, 15_000, c === was ? 0.15 : 0, () => ({ name: c.name, kind: c.kind, faction: c.faction, contact: c }));
+    for (const s of this.stations) weigh(s.pos, s.radius, 30_000, 0, () => ({ name: s.def.name, kind: STATION_LABEL[s.def.kind], faction: s.def.faction }));
     return best;
   }
   answer(faction: number, name: string, times: number): string {

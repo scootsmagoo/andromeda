@@ -57,6 +57,7 @@ export interface Party {
 export interface Skirmish { ids: string[]; /** Ships still in it on each side. */ left(): [number, number]; /** The winning side, once there is one. */ over(): number | null }
 
 type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail' | 'fight';
+const LINGER: ReadonlySet<Job> = new Set(['lane', 'cruise', 'patrol', 'escort', 'leave', 'depart', 'wing']), NOBODY = new THREE.Vector3(1e15, 0, 0);
 export interface Ship extends Contact {
   seed: number;
   shape: Hull;
@@ -180,6 +181,8 @@ export class Traffic {
   private just = false;
   private pace = 0;
   private guard: Ship | null = null;
+  /** Id of a ship somebody is talking to or flying over to. It waits about for them, as long as it has nothing pressing on. */
+  courted: string | null = null;
   private skins = new Map<number, { mat: THREE.MeshStandardMaterial; u: HullUniforms }>();
   private group: Floating;
   private fx: Glints;
@@ -676,6 +679,16 @@ export class Traffic {
   }
 
   private think(s: Ship, dt: number, player: THREE.Vector3, vel: THREE.Vector3) {
+    if (s.id === this.courted && s.job === 'form' && s.leader && !s.going && !this.prizes.stopped(s)) { s.leader = null; s.job = 'leave'; s.age = 0; s.goal.copy(s.v).normalize(); }
+    if (s.id === this.courted && !s.going && !s.fight && LINGER.has(s.job) && (s.job !== 'depart' || s.leg === 2)) {
+      // Straight on, no faster than a visitor can manage, and not shying away from them.
+      if (s.v.lengthSq() > 1) want.copy(s.v).normalize(); else want.set(0, 0, -1).applyQuaternion(s.own);
+      want.multiplyScalar(clamp(s.v.length(), 50, 150));
+      this.mind(s, want, NOBODY);
+      s.v.lerp(want, damp(s.v.length() > 900 ? 1.2 : 0.3, dt));
+      this.steer(s, dt, want);
+      return;
+    }
     s.age += dt;
     const st = s.station;
     switch (s.job) {

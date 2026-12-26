@@ -1,0 +1,45 @@
+/** Ships for sale and what can be bolted to them. Numbers only: shared by the game, the shop and the renderers. */
+
+export type ShotKind = 'pulse' | 'cannon' | 'beam' | 'flak' | 'missile' | 'lance';
+export type ModelId = 'wayfarer' | 'needle' | 'corsair' | 'drayhorse' | 'bulwark' | 'palatine' | 'sovereign';
+export interface Model {
+  id: ModelId; name: string; role: string; note: string; cost: number;
+  hold: number; hull: number; shield: number;
+  /** Multipliers on the starting ship. */
+  speed: number; turn: number;
+  /** Fixed guns that fire together, and automatic turrets that look after themselves. */
+  guns: number; turrets: number;
+  /** Rough length, metres. */
+  length: number;
+  crew: number;
+}
+export const MODELS: readonly Model[] = [
+  { id: 'wayfarer', name: 'Wayfarer', role: 'Explorer', note: 'Yours. Honest, roomy enough, knows the way home.', cost: 0, hold: 16, hull: 120, shield: 100, speed: 1, turn: 1, guns: 2, turrets: 0, length: 17, crew: 1 },
+  { id: 'needle', name: 'Needle', role: 'Fighter', note: 'Four guns and a seat. The seat was an afterthought.', cost: 14_000, hold: 6, hull: 110, shield: 150, speed: 1.35, turn: 1.45, guns: 4, turrets: 0, length: 13, crew: 1 },
+  { id: 'corsair', name: 'Corsair', role: 'Blockade runner', note: 'Built for people who would rather not stop.', cost: 38_000, hold: 34, hull: 170, shield: 190, speed: 1.5, turn: 1.15, guns: 3, turrets: 1, length: 27, crew: 2 },
+  { id: 'drayhorse', name: 'Drayhorse', role: 'Heavy hauler', note: 'Carries a small town. Corners like one.', cost: 62_000, hold: 220, hull: 420, shield: 240, speed: 0.8, turn: 0.6, guns: 1, turrets: 2, length: 58, crew: 4 },
+  { id: 'bulwark', name: 'Bulwark', role: 'Gunship', note: 'For when the other side has a point and you disagree.', cost: 140_000, hold: 40, hull: 700, shield: 620, speed: 0.95, turn: 0.8, guns: 6, turrets: 3, length: 38, crew: 5 },
+  { id: 'palatine', name: 'Palatine', role: 'Corvette', note: 'A small warship with a proper galley.', cost: 360_000, hold: 130, hull: 1900, shield: 1700, speed: 0.85, turn: 0.45, guns: 6, turrets: 8, length: 88, crew: 24 },
+  { id: 'sovereign', name: 'Sovereign', role: 'Command ship', note: 'A mile of ship. Eleven hundred crew, their families, two schools and a cat nobody admits to owning.', cost: 900_000, hold: 900, hull: 26_000, shield: 22_000, speed: 0.4, turn: 0.12, guns: 8, turrets: 40, length: 1650, crew: 1140 },
+];
+export const MODEL = Object.fromEntries(MODELS.map((m) => [m.id, m])) as Record<ModelId, Model>;
+
+export interface Weapon { id: ShotKind; name: string; note: string; cost: number; damage: number; /** Shots a second per gun. */ rate: number; speed: number; range: number; energy: number }
+export const WEAPONS: readonly Weapon[] = [
+  { id: 'pulse', name: 'Pulse guns', note: 'Quick, tidy, never run dry for long.', cost: 0, damage: 7, rate: 5, speed: 1500, range: 2600, energy: 1.3 },
+  { id: 'cannon', name: 'Rail cannons', note: 'Slow, loud, and very persuasive about hulls.', cost: 9000, damage: 34, rate: 1.3, speed: 2300, range: 3800, energy: 5 },
+  { id: 'beam', name: 'Cutting beams', note: 'Always hits what you point at. Drinks power.', cost: 21_000, damage: 5.2, rate: 10, speed: 0, range: 1900, energy: 1.25 },
+  { id: 'flak', name: 'Flak throwers', note: 'Close enough counts.', cost: 13_000, damage: 15, rate: 2.6, speed: 950, range: 1500, energy: 2.4 },
+];
+
+export type FitId = 'shield' | 'armour' | 'engine' | 'reactor' | 'rack';
+export interface Fit { id: FitId; name: string; note: string; per: string; costs: readonly number[] }
+export const FITS: readonly Fit[] = [
+  { id: 'shield', name: 'Shields', note: 'Come back by themselves after a few quiet seconds.', per: '+35% shield a level', costs: [2500, 9000, 26_000, 70_000] },
+  { id: 'armour', name: 'Armour', note: 'More hull between you and the view.', per: '+30% hull a level', costs: [2000, 7500, 22_000, 60_000] },
+  { id: 'engine', name: 'Engines', note: 'Faster everywhere, and quicker to turn.', per: '+12% speed and turning a level', costs: [3500, 12_000, 34_000] },
+  { id: 'reactor', name: 'Reactor', note: 'Power for the guns.', per: '+30% energy a level', costs: [3000, 10_000, 28_000] },
+  { id: 'rack', name: 'Missile rack', note: 'They find their own way. Refilled at any port.', per: '+4 missiles a level', costs: [4000, 11_000, 25_000] },
+];
+/** Bigger ships need bigger parts. */
+export const fitScale = (m: Model) => Math.max(1, Math.pow(m.length / 17, 0.55));

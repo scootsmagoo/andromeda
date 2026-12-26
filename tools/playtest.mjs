@@ -20,7 +20,7 @@ export default async (page, shot, base, args) => {
       return window.state();
     };
     window.until = async (cond, max = 120) => { let t = 0; while (!cond(g) && t < max) { await window.run(0.5); t += 0.5; } return t; };
-    window.state = () => { const f = g.flight; return { mode: g.mode, fly: f.mode, body: f.body.def.name, type: f.body.def.type, clear: Math.round(f.clear), speed: Math.round(f.speed), target: f.target?.def.name, tris: w.renderer.info.render.triangles, hint: document.querySelector('.hud-hint')?.textContent }; };
+    window.state = () => { const f = g.flight; return { mode: g.mode, fly: f.mode, body: f.body.def.name, type: f.body.def.type, clear: Math.round(f.clear), speed: Math.round(f.speed), target: f.target?.name, tris: w.renderer.info.render.triangles, hint: document.querySelector('.hud-hint')?.textContent }; };
     window.key = (c, on) => g.input.fake(c, on);
     window.tap = async (c) => { g.input.fake(c, true); await window.run(0.04); g.input.fake(c, false); };
   });
@@ -54,6 +54,6 @@ export default async (page, shot, base, args) => {
   await shot('08-map');
   console.log('warp', await page.evaluate(async () => { const g = window.andromeda; const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); const p = g.world.sys.star.pos; const s = starsNear([p[0] + 9000, 0, p[2]], 40).find((s) => generateSystem(s).planets.some((x) => x.type === 'exotic' && x.parent < 0)); g.beginWarp(s); const t = await until((g) => g.mode === 'ship', 60); return { t, name: g.world.sys.star.name }; }));
   await see('09-arrival');
-  console.log('pulse', await page.evaluate(async () => { const g = window.andromeda; await run(1); g.flight.target = g.world.planets.filter((p) => p.def.parent < 0 && p !== g.flight.body).pop(); await tap('KeyJ'); if (g.flight.mode !== 'pulse') return 'refused'; await run(6); const mid = Math.round(g.flight.speed); const t = await until((g) => g.flight.mode !== 'pulse', 120); return { mid, t: t + 6, alt: Math.round(g.flight.altitude()), r: g.flight.body.def.radius, body: g.flight.body.def.name }; }));
+  console.log('pulse', await page.evaluate(async () => { const g = window.andromeda; await run(1); g.flight.target = g.locals.marks.filter((m) => !m.city && !m.station && m.body.def.parent < 0 && m.body !== g.flight.body).pop(); await tap('KeyJ'); if (g.flight.mode !== 'pulse') return 'refused'; await run(6); const mid = Math.round(g.flight.speed); const t = await until((g) => g.flight.mode !== 'pulse', 120); return { mid, t: t + 6, alt: Math.round(g.flight.altitude()), r: g.flight.body.def.radius, body: g.flight.body.def.name }; }));
   await see('10-pulse');
 };

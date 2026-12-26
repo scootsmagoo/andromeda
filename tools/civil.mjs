@@ -82,7 +82,9 @@ export default async (page, shot, base, args) => {
   if (part('world')) {
     await go('capital', async () => { const g = andromeda; g.walker = null; g.locals.part(); const { capitalStars } = await import('/src/universe/civ.ts'); g.beginWarp(capitalStars()[0].star); await until((g) => g.mode === 'ship', 60); return [g.world.sys.star.name, g.flight.target.name, g.locals.stations.length]; });
     await see('w1-arrive');
-    await go('down', async () => { const g = andromeda, b = g.world.planets.find((p) => p.def.type === 'city'), S = b.sunDir; const V = S.constructor; const c = S.clone().addScaledVector(new V(0, 1, 0).cross(S).normalize(), 2.2).normalize().applyQuaternion(b.quat.clone().invert()); return over({ name: b.def.name, body: b, city: { x: c.x, y: c.y, z: c.z, h: 0, radius: 0 } }, 2600, 6000); });
+    await go('down', async () => { const g = andromeda, b = g.world.planets.find((p) => p.def.type === 'city'), S = b.sunDir; const V = S.constructor; const inv = b.quat.clone().invert(), side = new V(0, 1, 0).cross(S).normalize(), up = S.clone().cross(side), { CityLayout } = await import('/src/universe/citylayout.ts'), L = new CityLayout(b.terrain, 'brass'); let c = null, top = -1;
+      // Somewhere in the morning light with a skyline.
+      for (let i = 0; i < 400; i++) { const d = S.clone().addScaledVector(side, 0.8 + (i % 20) * 0.02).addScaledVector(up, (i / 20 - 10) * 0.02).normalize().applyQuaternion(inv), m = L.metro([d.x, d.y, d.z]); if (m > top) { top = m; c = d; } } return over({ name: b.def.name, body: b, city: { x: c.x, y: c.y, z: c.z, h: 0, radius: 0 } }, 2600, 6000); });
     await page.evaluate(() => { const g = andromeda; g.save.hints.push('x'); });
     await see('w2-towers');
     await go('land', async () => { await tap('KeyL'); return [andromeda.flight.mode, await until((g) => g.flight.mode === 'landed', 160)]; });

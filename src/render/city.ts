@@ -79,7 +79,9 @@ export class City {
     if (!this.live) return;
     const wide = t!.cityWorld;
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: cityMaterial(body.lit, this.kit, range * 0.72, range * 0.97, !trim) });
-    this.rings = [ring(2, 520, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, 480)];
+    // Street furniture and window frames are most of the triangles, so slower machines draw them less far.
+    const trim = { low: 260, medium: 380, high: 520 }[world.quality];
+    this.rings = [ring(2, trim, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, 480)];
     if (wide) this.rings.push(ring(32, 62_000, 480, 1e9));
     body.group.add(this.root);
     this.trees = new CityTrees(body, this.faction.style, world.tex.detail);

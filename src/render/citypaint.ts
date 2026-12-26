@@ -128,7 +128,7 @@ int cFace, cN;
 vec2 cityHub(ivec2 id, float m) {
   ivec2 b = id >> 5; uint h = chash(cFace + 8, b.x, b.y, cN);
   vec2 p = vec2(b * 32 + 8 + ivec2(int(h & 15u), int((h >> 4) & 15u)));
-  float s = smoothstep(0.42, 0.8, m * 0.7 + cbyte(h, 12) * 0.42);
+  float s = smoothstep(0.24, 0.62, m * 0.7 + cbyte(h, 12) * 0.42);
   return max(vec2(0.0), 1.0 - length(vec2(id) + 0.5 - p) / (float(5u + ((h >> 8) & 3u)) * vec2(1.0, 2.2))) * s;
 }
 /** Roof line of a block, and in y how open it is: 1 for parks and squares. */

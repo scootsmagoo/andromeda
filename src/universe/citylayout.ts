@@ -148,7 +148,7 @@ export class CityLayout {
     const h = cellHash(face + 8, cx >> 5, cy >> 5, this.N);
     const px = (cx >> 5) * DISTRICT + 9 + (h & 15) - 1, py = (cy >> 5) * DISTRICT + 9 + ((h >>> 4) & 15) - 1;
     const r = 5 + ((h >>> 8) & 3), d = Math.hypot(cx + 0.5 - px, cy + 0.5 - py);
-    const s = smoothstep(0.42, 0.8, metro * 0.7 + byte(h, 12) * 0.42);
+    const s = smoothstep(0.24, 0.62, metro * 0.7 + byte(h, 12) * 0.42);
     return { giants: Math.max(0, 1 - d / r) * s, halo: Math.max(0, 1 - d / (r * 2.2)) * s };
   }
 

@@ -819,7 +819,7 @@ export class Game {
       else if (f.target && !f.canPulse() && f.worthPulse(f.target)) p.push(['J', `Fly to ${f.target.name}`]);
       h.setPrompts(p);
       const space = alt > 25_000 || !f.attached;
-      for (const m of this.locals.marks) {
+      for (const m of f.berth && f.mode === 'landed' ? [] : this.locals.marks) {
         const t = m === f.target, far = m.pos.distanceTo(this.camPos);
         if (m.city) {
           // Towns show once you are over their world, on this side of it.
@@ -852,8 +852,8 @@ export class Game {
       this.lastRise = this.time;
       h.announce(town.name, `${FACTIONS[town.faction]!.short} city. ${FACTIONS[town.faction]!.blurb}`);
     }
-    if (deck) h.setPlace(deck.name, `${STATION_LABEL[deck.kind]}, ${FACTIONS[deck.faction]!.name}`);
-    else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name}`);
+    if (deck) h.setPlace(deck.name, `${STATION_LABEL[deck.kind]}, ${FACTIONS[deck.faction]!.name.replace(/^The /, 'the ')}`);
+    else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);
     else h.setPlace(close ? d.name : this.world.sys.star.name, close ? TYPE_LABEL[d.type] : `${starDescription(this.world.sys.star.kind)}, ${this.world.sys.planets.length} worlds`);
     h.setHint(this.hint());
 

@@ -67,7 +67,7 @@ export class Locals {
     this.part();
     if (on.station) {
       const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
-      this.people = new People(this.world, on, on.station.def.faction, () => paths, 70, on.station.def.seed);
+      this.people = new People(this.world, on, on.station.def.faction, () => paths, 140, on.station.def.seed);
       return;
     }
     const b = on.body!, city = this.city;
@@ -76,7 +76,7 @@ export class Locals {
     this.people = new People(this.world, on, city.faction.id, (p) => {
       at.copy(p).normalize();
       return city.layout.walks(at.x, at.y, at.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
-    }, 90, b.def.seed);
+    }, 115, b.def.seed);
   }
   part() {
     this.people?.dispose();

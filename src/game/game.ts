@@ -893,7 +893,7 @@ export class Game {
       if (on) {
         // The way to where everybody is.
         const door = on.toWorld(V().set(86 * on.side, 2, -4).add(on.offset), V());
-        if (door.distanceTo(feet) > 24) marks.push({ key: 'hall', pos: door, label: 'Concourse', sub: 'Shops and people', kind: 'poi', edge: true });
+        if (Math.abs(on.toLocal(feet, V()).sub(on.offset).x) < 66) marks.push({ key: 'hall', pos: door, label: 'Concourse', sub: 'Shops and people', kind: 'poi', edge: true });
       }
       (this.locals.people?.around(feet, 70, 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
       if (stone && stone.dist < 32) prompts.push(['E', 'Read the monolith']);

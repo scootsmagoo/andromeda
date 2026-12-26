@@ -50,8 +50,11 @@ export class People {
 
   private seat(s: Soul, f: THREE.Vector3, fresh: boolean) {
     const rng = this.rng;
-    for (let i = 0; i < 6; i++) {
-      const p = rng.pick(this.paths);
+    for (let i = 0; i < 14; i++) {
+      // Long halls hold more people than doorsteps do.
+      const a = rng.pick(this.paths), b = rng.pick(this.paths), p = this.on.station && b.length > a.length ? b : a;
+      // One person to a stool. Whoever finds it taken goes for a walk.
+      if (i < 13 && p0(p) && this.souls.some((o) => o !== s && o.path === p)) continue;
       s.path = p;
       s.at = rng.next() * p.length;
       if (fresh || this.on.station || this.where(s, tmp).distanceTo(f) > 45) break;
@@ -75,7 +78,7 @@ export class People {
       const first = !this.paths.length;
       this.paths = this.find(f);
       this.fetched.copy(f);
-      const n = Math.min(this.max, Math.round(this.paths.length * (this.on.station ? 1.3 : 0.9)));
+      const n = Math.min(this.max, Math.round(this.paths.length * (this.on.station ? 3 : 1.3)));
       while (this.paths.length && this.souls.length < n) {
         const s: Soul = { path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
         this.seat(s, f, first);

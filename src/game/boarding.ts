@@ -11,7 +11,7 @@ import { PIRATE_SIDE } from '../universe/trouble';
 import type { Armed } from './armed';
 import type { Audio } from './audio';
 import { cr, type Dealings } from './dealings';
-import { Firefight } from './firefight';
+import { Firefight, type Ally } from './firefight';
 import type { Flight } from './flight';
 import type { Locals } from './locals';
 
@@ -36,6 +36,10 @@ export class Boarding {
   inside = false;
   onLine: (name: string, text: string) => void = () => {};
   onFall: () => void = () => {};
+  /** Something was opened, or the whole ship was won. */
+  onFind: (ship: Contact) => void = () => {};
+  /** Whoever came along and is prepared to be shot at. */
+  party: () => Ally[] = () => [];
   /** Ships that have stopped for the player: whether as hosts, and since when. */
   private waiting = new Map<string, { guest: boolean; t: number }>();
   private goods: { good: string; n: number }[] = [];
@@ -81,7 +85,7 @@ export class Boarding {
     for (let i = 0; i < c.id.length; i++) seed = (seed * 31 + c.id.charCodeAt(i)) >>> 0;
     seed = (seed ^ Math.round(c.hullMax * 13)) >>> 0;
     this.rng = new Rng(seed);
-    this.tag = `${seed.toString(36)}${Math.floor(this.deals.p.clock).toString(36)}`;
+    this.tag = `${seed.toString(36)}-${Math.floor(this.deals.p.clock).toString(36)}`;
     this.goods = t.manifest(c).map((g) => ({ ...g }));
     this.deck = new PrizeDeck(this.world, { id: c.id, name: c.name, cls: c.cls, faction: c.faction, seed, hullRadius: c.radius, hullHalf: c.half, guestRadius: f.perf.radius, guestClearance: 0 });
     this.deck.pos.copy(c.pos);
@@ -120,8 +124,9 @@ export class Boarding {
 
   private stage() { return new FightScene(this.world, { faction: this.ship!.faction, max: Math.max(14, this.deck!.spawns.length + 2) }); }
   private muster() {
-    const d = this.deck!;
-    this.fight = new Firefight(d, { kit: this.armed.kit, frame: d, seed: d.def.seed, difficulty: 1.15, view: (this.scene = this.stage()) });
+    const d = this.deck!, allies = this.party();
+    // More of us, so they try harder.
+    this.fight = new Firefight(d, { kit: this.armed.kit, frame: d, seed: d.def.seed, difficulty: 1.15 + 0.1 * allies.length, allies, view: (this.scene = this.stage()) });
   }
   private join() {
     const f = this.fight!, d = this.deck!;
@@ -129,6 +134,8 @@ export class Boarding {
     f.onAlarm = () => { d.alarm = true; this.audio.alarm(); };
     f.onLine = (g, text) => this.onLine(g.name, text);
     f.onClear = () => this.clear();
+    f.onAllyLine = (a, text) => this.onLine(a.name, text);
+    f.onAllyDown = (a) => this.onLine(a.name, 'I am sitting this one out.');
     f.onFall = () => this.onFall();
     this.armed.onFire = () => { if (this.guest) this.turn(); };
   }
@@ -181,8 +188,8 @@ export class Boarding {
     this.guest = this.won = false;
   }
 
-  /** `f` is the player's ship: once it is away, so is all this. */
-  update(dt: number, f: Flight, feet: THREE.Vector3 | null) {
+  /** `f` is the player's ship: once it is away, so is all this. `along` are the feet of whoever came along. */
+  update(dt: number, f: Flight, feet: THREE.Vector3 | null, along: readonly THREE.Vector3[] = []) {
     for (const [id, w] of this.waiting) {
       const c = this.traffic?.contacts.find((q) => q.id === id);
       w.t += dt;
@@ -192,7 +199,7 @@ export class Boarding {
     const d = this.deck;
     if (!d) return;
     if (f.berth?.station !== d) return this.end();
-    if (this.inside && feet) d.movers = [feet, ...(this.fight?.guards ?? []).filter((g) => g.state !== 'down').map((g) => g.pos)];
+    if (this.inside && feet) d.movers = [feet, ...along, ...(this.fight?.allies ?? []).map((g) => g.pos), ...(this.fight?.guards ?? []).filter((g) => g.state !== 'down').map((g) => g.pos)];
     if (this.inside && this.scene) this.scene.tracers.fx.visible = this.scene.tracers.solid.visible = true;
   }
 
@@ -214,6 +221,7 @@ export class Boarding {
     this.audio.gear();
     const [title, sub] = this.loot(c, d.crates.filter((q) => q.kind === 'cargo').indexOf(c));
     this.say(title, sub);
+    this.onFind(this.ship!);
   }
   private loot(c: Crate, n: number): [string, string] {
     const D = this.deals, worth = PURSE[this.ship!.cls] ?? 400;

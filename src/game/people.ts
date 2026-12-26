@@ -22,9 +22,11 @@ export interface Company {
 }
 interface Soul { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; face: THREE.Vector3; seed: number; h: number; look: number; live: boolean }
 /** Somebody behind a counter. They keep the first slots in the crowd. */
-interface Clerk { who: Keeper; post: Post<THREE.Vector3>; face: THREE.Vector3; look: number }
+interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number }
+/** Somebody waiting about by the counters for the player in particular. */
+export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number } }
 /** Slots kept for them, and how close a customer has to be before they look up. */
-const CLERKS = 8, NOTICE = 6.5;
+const CLERKS = 10, NOTICE = 6.5;
 /** What they wear to work: linear cloth, and which body it goes on. Bodies are the crowd's: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot. */
 const DRESS: Record<KeeperRole, { cloth: readonly [number, number, number]; cast: readonly number[] }> = {
   market: { cloth: [0.25, 0.1, 0.04], cast: [0, 3, 4] }, work: { cloth: [0.07, 0.13, 0.2], cast: [0, 5, 3] }, hunt: { cloth: [0.13, 0.035, 0.035], cast: [0, 2, 4] },
@@ -59,6 +61,8 @@ export class People {
   private turn = 0;
   private parent: THREE.Object3D;
   private clerks: Clerk[] = [];
+  private gone = new Set<string>();
+  private opened = -1;
   /** Crowd slots before the first passer-by. */
   private kept: number;
 
@@ -66,37 +70,49 @@ export class People {
    * `find` lists stretches of pavement around a point. Decks have one list; streets change as you go.
    * `posts` are counters with a keeper each, who are the same people for the same `house`.
    */
-  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed) {
+  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed, private guests: readonly Guest[] = []) {
     const slots = max + (this.kept = posts ? CLERKS : 0);
     this.rng = new Rng(seed);
     this.parent = on.body ? on.body.group : world.scene;
     this.parent.add(this.group);
     this.crowd = new Crowd(world, on.body ? on.body.lit : world.self, this.group, slots);
     this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
-    if (company || posts) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
+    if (company || posts) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
     this.open();
   }
 
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
   private open() {
     const D = this.data;
-    this.clerks = (this.posts ?? []).slice(0, CLERKS).map((post, i) => {
+    this.clerks = (this.posts ?? []).slice(0, CLERKS).map((post, i): Clerk => {
       const who = keeperAt(hash32(this.house, 0x5e11, 'market work hunt yard arms groups'.indexOf(post.role)), post.role, this.faction), d = DRESS[post.role], cast = d.cast[hash32(who.seed, 3) % d.cast.length]!;
       D.seed[i] = who.seed;
       D.cast![i] = cast;
       D.uniform!.set(d.cloth, i * 3);
       return { who, post, face: post.face.clone(), look: 0 };
     });
+    this.guests.slice(0, this.posts?.length ? CLERKS - this.clerks.length : 0).forEach((g, n) => {
+      const p = this.posts![(n * 2 + 1) % this.posts!.length]!, i = this.clerks.length, up = this.on.up(p.front, new THREE.Vector3()), side = p.face.clone().cross(up).normalize();
+      // Beside a queue, not in it. The other side will do if there is a wall in the way.
+      const spots = [2.3, -2.3, 3.2].map((k) => { const at = p.front.clone().addScaledVector(side, k).addScaledVector(p.face, 0.7), was = at.clone(); this.on.collide(at, 0.45); return { at, off: at.distanceTo(was) }; });
+      const { at } = spots.find((s) => s.off < 0.2) ?? spots.sort((a, b) => a.off - b.off)[0]!, h = this.on.floor(at);
+      if (h > -Infinity) this.on.setHeight(at, h);
+      D.seed[i] = g.look.seed;
+      D.cast![i] = g.look.cast;
+      D.uniform!.set(g.look.cloth, i * 3);
+      D.trim!.set(g.look.trim, i * 3);
+      this.clerks.push({ who: null, guest: g, post: { pos: at, face: p.face.clone(), front: at }, face: p.face.clone(), look: 0 });
+    });
     // Empty slots are nobody at all.
     for (let i = this.clerks.length; i < this.kept; i++) D.scale![i] = 0;
   }
   private serve(dt: number, f: THREE.Vector3) {
-    if (this.posts && this.clerks.length !== Math.min(CLERKS, this.posts.length)) this.open();
+    if (this.posts && this.opened !== this.posts.length) { this.opened = this.posts.length; this.open(); }
     const D = this.data;
     this.clerks.forEach((c, i) => {
       const { pos, face } = c.post, d = pos.distanceTo(f), up = this.on.up(pos, upv);
       // Not through the floor of another deck.
-      D.scale![i] = d < 170 ? 1 : 0;
+      D.scale![i] = d < 170 && !(c.guest && this.gone.has(c.guest.id)) ? c.guest?.look.scale ?? 1 : 0;
       c.look += ((d < NOTICE ? 1 : 0) - c.look) * damp(4, dt);
       aim.copy(f).sub(pos).addScaledVector(up, -aim.dot(up));
       const to = aim.lengthSq() > 0.01 ? Math.atan2(dir.copy(face).cross(aim.normalize()).dot(up), face.dot(aim)) : 0;
@@ -105,7 +121,7 @@ export class People {
       const off = Math.atan2(aim.copy(c.face).cross(dir).dot(up), c.face.dot(dir));
       c.face.applyAxisAngle(up, off * damp(5, dt)).normalize();
       // Short people get a box to stand on.
-      tmp.copy(pos).addScaledVector(up, D.cast![i] === 3 ? 0.5 : 0).sub(this.anchor).toArray(D.pos, i * 3);
+      tmp.copy(pos).addScaledVector(up, D.cast![i] === 3 && !c.guest ? 0.5 : 0).sub(this.anchor).toArray(D.pos, i * 3);
       c.face.toArray(D.dir, i * 3);
       up.toArray(D.up, i * 3);
     });
@@ -221,13 +237,21 @@ export class People {
     let best: Keeper | null = null, bd = reach;
     for (const { who, post } of this.clerks) {
       const d = Math.min(post.front.distanceTo(f), post.pos.distanceTo(f));
-      if (d < bd) { bd = d; best = who; }
+      if (who && d < bd) { bd = d; best = who; }
     }
     return best;
   }
   /** Every counter here and who is at it, `pos` just over their head, in system space. */
   keepers(): { role: KeeperRole; name: string; pos: THREE.Vector3 }[] {
-    return this.clerks.map(({ who, post }) => ({ role: who.role, name: who.name, pos: this.on.up(post.pos, new THREE.Vector3()).multiplyScalar(2.1).add(post.pos).applyQuaternion(this.on.quat).add(this.on.pos) }));
+    return this.clerks.flatMap(({ who, post }) => (who ? [{ role: who.role, name: who.name, pos: this.over(post.pos) }] : []));
+  }
+  private over(p: THREE.Vector3) { return this.on.up(p, new THREE.Vector3()).multiplyScalar(2.1).add(p).applyQuaternion(this.on.quat).add(this.on.pos); }
+  /** Somebody who was waiting has got what they came for. */
+  excuse(id: string) { this.gone.add(id); }
+  /** The same for whoever is waiting for the player, `d` metres off. */
+  waiting(focusWorld: THREE.Vector3): { guest: Guest; d: number; pos: THREE.Vector3 }[] {
+    const f = this.on.toLocal(focusWorld, foc);
+    return this.clerks.flatMap(({ guest, post }) => (guest && !this.gone.has(guest.id) ? [{ guest, d: post.pos.distanceTo(f), pos: this.over(post.pos) }] : []));
   }
 
   /** Whoever is around, nearest first, for the display. */

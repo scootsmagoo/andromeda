@@ -3,14 +3,14 @@ import { clamp, damp, lerp } from '../core/math';
 import type { Deck } from './flagship';
 import { PIRATES, colours, type ShipClass } from './hulls';
 import { SlowWork } from './life';
-import { Build } from './prize-build';
+import { Build, type Taste } from './prize-build';
 import type { Lid } from './prize-fit';
 import { cabinMaterial, Steam } from './prize-look';
 import { Plan, type Cover, type Crate, type Door, type Node, type Room, type Spawn, type Stand } from './prize-plan';
 import type { Hit } from './prize-solid';
 import type { Dock } from './station';
 import { blobMesh } from './stationdeck';
-import { Floating, Glints, Kit, Signs, hullUniforms, planetshine, type HullUniforms } from './stationkit';
+import { Floating, Glints, Kit, Signs, hullUniforms, planetshine, type HullUniforms, type Livery } from './stationkit';
 import type { World } from './world';
 
 export { boardable, type Cover, type Crate, type CrateKind, type Door, type Node, type Spawn, type Stand } from './prize-plan';
@@ -58,12 +58,12 @@ export class PrizeDeck implements Deck {
   power = 1;
 
   private half: THREE.Vector3;
-  private plan: Plan;
+  protected plan: Plan;
   private inv = new THREE.Quaternion();
-  private group: Floating;
+  protected group: Floating;
   private fx: Floating;
   private work = new SlowWork();
-  private stage = 0;
+  protected stage = 0;
   private u: HullUniforms | null = null;
   private time = { value: 0 };
   private alarmed = false;
@@ -75,13 +75,14 @@ export class PrizeDeck implements Deck {
   private lights: Glints | null = null;
   private sparks: Build['sparks'] = [];
   private steam: Steam | null = null;
-  private trash: { dispose(): void }[] = [];
+  protected trash: { dispose(): void }[] = [];
   private shine = new THREE.Vector3();
   private lastFrame = -1;
   private dead = false;
 
-  constructor(private world: World, private o: PrizeSpec) {
-    const p = (this.plan = new Plan(o.cls, o.faction === PIRATES, o.seed));
+  /** `own` is for a ship that has been lived in: its plan, and its owner's taste. */
+  constructor(protected world: World, private o: PrizeSpec, private own?: { plan: Plan; taste?: Taste; livery?: Livery }) {
+    const p = (this.plan = own?.plan ?? new Plan(o.cls, o.faction === PIRATES, o.seed));
     this.airlock = p.airlock; this.seat = p.seat; this.spawns = p.spawns; this.cover = p.cover; this.nodes = p.nodes; this.crates = p.crates; this.walks = p.walks; this.doors = p.doors;
     this.rooms = p.rooms.map((r) => ({ name: r.name, at: new THREE.Vector3((r.x0 + r.x1) / 2, r.y + r.h / 2, (r.z0 + r.z1) / 2), half: new THREE.Vector3((r.x1 - r.x0) / 2, r.h / 2, (r.z1 - r.z0) / 2) }));
     // The rooms may be roomier than the hull that holds them.
@@ -100,6 +101,12 @@ export class PrizeDeck implements Deck {
 
   /** True once there is something to see. Floors and walls are solid from the start. */
   get ready() { return this.stage === 2; }
+  /** What the walls are made of. */
+  protected skin(u: HullUniforms): THREE.MeshStandardMaterial { return cabinMaterial(this.world, u); }
+  /** Last touches, once the rooms are up and before anybody sees them. */
+  protected *dress(_b: Build, _skin: (r: Room) => THREE.Material): Generator<void, void> { /* somebody else's ship: leave it as it is */ }
+  /** Whether to draw at all, given the room the camera is in. */
+  protected shown(at: Room | null): boolean { return this.inside || !!at; }
   /** Red lamps and low lights while somebody aboard is not welcome. */
   get alarm() { return this.alarmed; }
   set alarm(on: boolean) { this.alarmed = on; }
@@ -109,7 +116,7 @@ export class PrizeDeck implements Deck {
 
   // ------------------------------------------------------------ building
 
-  private mesh(k: Kit, mat: THREE.Material, extra: Uint8Array | null): THREE.Mesh {
+  protected mesh(k: Kit, mat: THREE.Material, extra: Uint8Array | null): THREE.Mesh {
     const g = k.build();
     g.setAttribute('aE', new THREE.BufferAttribute(extra ?? new Uint8Array(k.nv * 4), 4, true));
     const m = new THREE.Mesh(g, mat);
@@ -122,14 +129,14 @@ export class PrizeDeck implements Deck {
   }
 
   private *raise(): Generator<void, void> {
-    const { world, plan, o } = this, L = colours(o.faction), signs = new Signs(2048);
+    const { world, plan, o } = this, L = this.own?.livery ?? colours(o.faction), signs = new Signs(2048);
     this.trash.push(signs);
     const u = (this.u = { ...hullUniforms(world.tex.detail, L, signs.tex), uTime: this.time, uAlarm: { value: 0 }, uPower: { value: 1 }, uWin: { value: new THREE.Vector4() }, uWz: { value: new THREE.Vector3() } });
-    const b = new Build(plan, L, signs, o.name, o.faction === PIRATES);
+    const b = new Build(plan, L, signs, o.name, o.faction === PIRATES, this.own?.taste);
     yield* b.build();
     if (this.dead) return;
     const front = plan.rooms.find((r) => r.front)!, big = front.kind === 'bridge', X = (front.x1 - front.x0) / 2;
-    const make = (own: HullUniforms) => { const m = cabinMaterial(world, own); this.trash.push(m); return m; };
+    const make = (own: HullUniforms) => { const m = this.skin(own); this.trash.push(m); return m; };
     for (const { room: r, k } of b.rooms) {
       const long = r.kind === 'corridor' && r.z1 - r.z0 > r.x1 - r.x0;
       const own: HullUniforms = { ...u, uDim: { value: new THREE.Color(1, 1, 1) }, uPower: { value: 1 }, uDeck: { value: new THREE.Vector3((r.x0 + r.x1) / 2, r.y, r.z0) }, uRoom: { value: long ? new THREE.Vector4(r.h, 0.14, 2.7, 1.6) : new THREE.Vector4() } };
@@ -139,11 +146,11 @@ export class PrizeDeck implements Deck {
     }
     const plain = make(u);
     for (const d of b.doors) this.leaves.push({ door: d.door, mesh: d.k.map((k, i) => this.mesh(k, plain, d.alarms[i]!)) });
-    for (const l of b.lids) { const m = this.mesh(l.k, plain, l.alarm); m.matrix.copy(l.at); this.lids.push({ crate: this.crates.find((c) => c.piece === l.piece)!, lid: l.lid, mesh: m, at: l.at, t: 0, was: -1 }); }
+    for (const l of b.lids) { const m = this.mesh(l.k, plain, l.alarm); m.matrix.copy(l.at); this.lids.push({ crate: plan.crates.find((c) => c.piece === l.piece)!, lid: l.lid, mesh: m, at: l.at, t: 0, was: -1 }); }
     this.extras.push({ mesh: this.mesh(b.nose(), make({ ...u, uWz: { value: new THREE.Vector3(0, 1, 1) } }), null), room: front });
     // Soft dark under everything that stands on a floor.
     for (const y of new Set(plan.rooms.map((r) => r.y))) {
-      const blobs = plan.pieces.filter((p) => p.room.y === y && p.y - y < 0.05 && p.t !== 'walkway' && p.t !== 'dais').flatMap((p) => p.solids.slice(0, p.t === 'table' ? 3 : 1).filter((s) => s.y0 - y < 0.1)).map((s) => ({ x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, w: (s.x1 - s.x0) / 2, d: (s.z1 - s.z0) / 2, soft: 0.34, a: 0.62 }));
+      const blobs = plan.pieces.filter((p) => p.room.y === y && p.y - y < 0.05 && p.t !== 'walkway' && p.t !== 'dais' && p.t !== 'stow').flatMap((p) => p.solids.slice(0, p.t === 'table' ? 3 : 1).filter((s) => s.y0 - y < 0.1)).map((s) => ({ x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, w: (s.x1 - s.x0) / 2, d: (s.z1 - s.z0) / 2, soft: 0.34, a: 0.62 }));
       if (!blobs.length) continue;
       const m = blobMesh(blobs, y + 0.018);
       this.trash.push(m.geometry, m.material);
@@ -156,6 +163,8 @@ export class PrizeDeck implements Deck {
     this.steam = new Steam(world, this.time, jets);
     this.trash.push(this.lights, this.steam);
     this.fx.add(this.lights.mesh, this.steam.mesh);
+    yield* this.dress(b, (r) => this.cabins.find((c) => c.room === r)!.mesh.material as THREE.Material);
+    if (this.dead) return;
     this.stage = 2;
   }
 
@@ -188,10 +197,10 @@ export class PrizeDeck implements Deck {
     this.time.value = time % 3600;
     this.toLocal(cam, eye);
     const at = this.roomNear(eye);
-    this.tick(dt, at ? eye : null);
+    this.tick(dt, this.shown(at) ? eye : null);
     if (this.stage === 0) { this.stage = 1; this.work.add(this.raise()); }
     if (!this.work.idle) this.work.run(6);
-    const on = this.stage === 2 && (this.inside || !!at), u = this.u;
+    const on = this.stage === 2 && this.shown(at), u = this.u;
     this.group.visible = this.fx.visible = on;
     if (!on || !u) return;
     this.group.quaternion.copy(this.quat);
@@ -232,8 +241,11 @@ export class PrizeDeck implements Deck {
       });
     }
     for (const l of this.lids) l.mesh.visible = seen.has(l.crate.piece.room);
+    this.look(seen);
     for (const e of this.extras) e.mesh.visible = !e.room || seen.has(e.room);
   }
+  /** For whatever `dress` added. */
+  protected look(_seen: ReadonlySet<Room>) { /* nothing extra */ }
   private shineLamps(time: number) {
     const u = this.u!, p = clamp(this.power, 0, 1), a = this.glare, G = this.lights!, beat = (z: number) => 0.12 + 0.88 * Math.pow(0.5 + 0.5 * Math.sin((time % 3600) * 4.4 - z * 0.16), 2);
     u.uAlarm!.value = Math.max(a, (1 - p) * 0.35);

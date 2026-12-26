@@ -41,6 +41,8 @@ interface Pose { p: THREE.Vector3; q: THREE.Quaternion; glow: number }
 export class Breaker {
   /** Middle of the shell, system space. Moves only while it comes and goes. */
   readonly pos = V();
+  /** Somebody is inside, where there is a different view. */
+  hollow = false;
   /** Its +Z looks at the planet. */
   readonly quat = new THREE.Quaternion();
   /** Everything but the open petals and the stem, metres. */
@@ -251,7 +253,7 @@ export class Breaker {
       if (d < R * 60) this.cast(dt);
       this.scatter(cam);
     }
-    this.group.visible = on;
+    this.group.visible = on && !this.hollow;
     if (this.fine) this.fine.visible = d < R * 14;
     planetshine(this.planet, this.pos, this.u.uShineE!.value as THREE.Color, this.shineDir);
     this.light(dt, where, d);

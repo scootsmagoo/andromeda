@@ -1,4 +1,5 @@
 import { freshPurse, type Purse } from './dealings';
+import type { Ending } from '../universe/saga';
 import type { Quality } from '../render/pipeline';
 
 export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station'; name: string; where: string }
@@ -17,10 +18,24 @@ export interface SaveData {
   /** On foot: camera over the shoulder instead of through the eyes. */
   third: boolean;
   purse: Purse;
+  saga: SagaSave;
 }
+/** How far the story has got, and where its next page is. */
+export interface SagaSave {
+  /** Index into CHAPTERS, and whether the thing asked for in it has been done but not yet talked about. */
+  ch: number; got: boolean;
+  /** Where somebody is waiting: star address, station key, and what to call them. */
+  star: string; key: string; place: string; system: string;
+  /** Slabs read in the Archive. */
+  read: number[];
+  ending: Ending | null;
+  /** The last call has been taken. */
+  over: boolean;
+}
+export const freshSaga = (): SagaSave => ({ ch: 0, got: false, star: '', key: '', place: '', system: '', read: [], ending: null, over: false });
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, purse: freshPurse() });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, purse: freshPurse(), saga: freshSaga() });
 
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {
@@ -28,7 +43,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, purse: { ...purse, ...raw.purse, score: { ...purse.score, ...raw.purse?.score } } };
+      return { ...fresh(), ...raw, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, score: { ...purse.score, ...raw.purse?.score } } };
     }
   } catch {
     // Fall through to a new game.

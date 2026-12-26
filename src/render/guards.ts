@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, saturate, smoothstep, type Rgb } from '../core/math';
 import { hash32 } from '../core/rng';
-import type { Drop, FightView, Firefight, Guard } from '../game/firefight';
+import type { Comrade, Drop, FightView, Firefight, Guard } from '../game/firefight';
 import { FACTIONS } from '../universe/civ';
 import { SMALL_ARM, type ArmId, type GuardRank } from '../universe/smallarms';
 import { carry, seat, type Seat } from './android-hold';
@@ -33,6 +33,14 @@ export function dress(faction: number, rank: GuardRank, seed: number): Dress {
   return { cast: robot ? 5 : 0, scale: 1.05, cloth: mul(f.trim, 0.7, 0.01), trim: mul(f.light, 0.5) };
 }
 
+/** Claude's friends, if nobody has said what they wear: their own clothes, more or less. */
+function casual(seed: number): Dress {
+  const own: Rgb[] = [[0.05, 0.11, 0.17], [0.2, 0.09, 0.035], [0.06, 0.13, 0.075], [0.17, 0.13, 0.05]], cloth = own[hash32(seed, 5) % own.length]!;
+  return { cast: hash32(seed, 3) % 3, scale: 1, cloth, trim: mul(cloth, 1.3, 0.14) };
+}
+/** Slots kept for them beyond whatever was asked for, and the colour of their shields. */
+const FRIENDS = 6, KIND: Rgb = [0.3, 0.85, 1];
+
 interface Body { d: Dress; size: number; lie: THREE.Vector3; fell: boolean; hit: number; struck: THREE.Vector3; force: number; act: Float32Array }
 const TWO = (id: ArmId) => SMALL_ARM[id].hands === 2;
 
@@ -45,12 +53,12 @@ export class FightScene implements FightView {
   readonly crowd: Crowd;
   private rack: ArmRack;
   private walkers: Walkers;
-  private bodies: Body[] = [];
+  private bodies = new Map<Guard | Comrade, Body>();
   private shields: Rgb;
   private faction: number;
 
   constructor(private world: World, o: FightSceneOptions = {}) {
-    const max = o.max ?? 14, lit = o.lit ?? world.self;
+    const max = (o.max ?? 14) + FRIENDS, lit = o.lit ?? world.self;
     this.faction = o.faction ?? PIRATES;
     const light = FACTIONS[this.faction]?.light ?? [1, 0.25, 0.12];
     this.shields = [lerp(light[0], 0.3, 0.45), lerp(light[1], 0.65, 0.45), lerp(light[2], 1, 0.45)];
@@ -74,17 +82,24 @@ export class FightScene implements FightView {
   blast(pos: THREE.Vector3, normal: THREE.Vector3) { this.tracers.blast(pos, normal); }
   casing(arm: ArmId, pos: THREE.Vector3, dir: THREE.Vector3) { this.tracers.casing(arm, pos, dir); }
   /** Claude's own shield is told of but not drawn: from inside it is the display's business. */
-  ripple(who: Guard | null, dir: THREE.Vector3, broke: boolean) {
-    const b = who && this.bodies[who.id];
+  ripple(who: Guard | Comrade | null, dir: THREE.Vector3, broke: boolean) {
+    const b = who && this.bodies.get(who);
     if (!who || !b) return;
     b.hit = 0;
     b.force = 1;
     b.struck.copy(dir);
-    if (broke) this.tracers.shatter(a.copy(who.pos).setY(who.pos.y + 1), this.shields);
+    if (broke) this.tracers.shatter(a.copy(who.pos).setY(who.pos.y + 1), 'skill' in who ? KIND : this.shields);
   }
 
-  private meet(g: Guard): Body {
-    const d = dress(this.faction, g.rank, g.seed);
+  private body(g: Guard | Comrade): Body {
+    const known = this.bodies.get(g);
+    if (known) return known;
+    const b = this.meet(g);
+    this.bodies.set(g, b);
+    return b;
+  }
+  private meet(g: Guard | Comrade): Body {
+    const d = 'skill' in g ? g.wear ?? casual(g.seed) : dress(this.faction, g.rank, g.seed);
     // Hands with a pistol tucked in, marines with theirs out: see Firefight for when they are drawn.
     return { d, size: d.scale, lie: new THREE.Vector3(), fell: false, hit: 9, struck: new THREE.Vector3(0, 0, 1), force: 0, act: new Float32Array(ACT) };
   }
@@ -96,9 +111,11 @@ export class FightScene implements FightView {
       g.updateMatrixWorld();
     }
     this.tracers.floor = (x, y, z) => f.arena.floor(x, y, z);
-    const D = this.walkers, n = Math.min(f.guards.length, D.speed.length);
+    const D = this.walkers, first = Math.min(f.guards.length, D.speed.length), n = Math.min(first + f.allies.length, D.speed.length);
     this.rack.begin();
-    for (let i = 0; i < n; i++) this.pose(f, f.guards[i]!, (this.bodies[i] ??= this.meet(f.guards[i]!)), i, dt, time);
+    for (let i = 0; i < first; i++) this.pose(f, f.guards[i]!, this.body(f.guards[i]!), i, dt, time);
+    // Friends come after everybody else, so nobody's stride changes hands.
+    for (let i = first; i < n; i++) this.pose(f, f.allies[i - first]!, this.body(f.allies[i - first]!), i, dt, time);
     D.count = n;
     f.drops.forEach((d) => this.drop(d));
     this.rack.end();
@@ -107,9 +124,9 @@ export class FightScene implements FightView {
     this.tracers.update(dt, time);
   }
 
-  private pose(f: Firefight, g: Guard, B: Body, i: number, dt: number, time: number) {
+  private pose(f: Firefight, g: Guard | Comrade, B: Body, i: number, dt: number, time: number) {
     const D = this.walkers, L = g.look, S = STATURE[B.d.cast]!, k = B.size * this.crowd.sizeOf(i, g.seed, B.d.cast), A = B.act, two = TWO(g.arm);
-    const breath = Math.sin(time * 1.6 + g.id * 2), speed = Math.hypot(g.vel.x, g.vel.z);
+    const breath = Math.sin(time * 1.6 + i * 2), speed = Math.hypot(g.vel.x, g.vel.z);
     const drop = S.legL * 0.46 * L.crouch + 0.012;
     // The trunk: side on when aiming, thrown by hits, curled behind cover.
     const lean = lerp(0.03, two ? 0.12 : 0.05, L.aim) + 0.42 * L.crouch * (1 - 0.35 * L.aim) - 0.4 * L.flinch * L.fz - 0.06 * L.kick * L.aim - L.pitch * 0.25 * L.aim;
@@ -118,7 +135,7 @@ export class FightScene implements FightView {
     // Where the shoulders have got to, against the android's that `carry` knows.
     const rise = S.shY - S.hipY, sy = (S.hipY + rise * Math.cos(lean) - drop) * k, sz = -rise * Math.sin(lean) * k;
     const at = armModel(g.arm).points;
-    carry({ id: g.arm, at, yaw: 0, pitch: L.pitch, aim: L.aim, hip: 0, run: smoothstep(2.4, 4, speed), kick: L.kick * SMALL_ARM[g.arm].kick * 0.9, reload: L.reload, swing: Math.sin(time * 9 + g.id), beat: Math.cos(time * 18 + g.id), breath }, gun);
+    carry({ id: g.arm, at, yaw: 0, pitch: L.pitch, aim: L.aim, hip: 0, run: smoothstep(2.4, 4, speed), kick: L.kick * SMALL_ARM[g.arm].kick * 0.9, reload: L.reload, swing: Math.sin(time * 9 + i), beat: Math.cos(time * 18 + i), breath }, gun);
     gun.pos.y += (sy - 1.4) * lerp(0.9, 1, L.aim);
     gun.pos.z += sz;
     gun.pos.x -= 0.4 * L.flinch * L.fx * 0.3;
@@ -129,7 +146,7 @@ export class FightScene implements FightView {
     let wr = drawn, wl = drawn * (two || L.reload > 0 ? 1 : L.aim);
     if (L.hands > 0.001) {
       // Up, and slightly shaking.
-      const h = smoothstep(0, 1, L.hands), up = S.shY - drop + S.upper * 0.95 + 0.008 * Math.sin(time * 13 + g.id);
+      const h = smoothstep(0, 1, L.hands), up = S.shY - drop + S.upper * 0.95 + 0.008 * Math.sin(time * 13 + i);
       a.lerp(c.set(S.shX + 0.17, up, -0.13), h);
       b.lerp(c.set(-S.shX - 0.17, up + 0.03, -0.12), h);
       wr = Math.max(wr, h);
@@ -137,7 +154,7 @@ export class FightScene implements FightView {
     }
     if (down > 0) {
       // Arms go where they fall.
-      const s = g.id % 2 ? 1 : -1;
+      const s = i % 2 ? 1 : -1;
       a.lerp(c.set(S.shX + 0.3, S.shY - 0.1 + 0.3 * s, 0.05), down);
       b.lerp(c.set(-S.shX - 0.34, S.shY - 0.12 - 0.26 * s, 0.05), down);
       wr = Math.max(wr, down);
@@ -145,6 +162,15 @@ export class FightScene implements FightView {
     }
     const buckle = Math.sin(Math.PI * smoothstep(0, 0.75, L.fall)) * 0.85 + 0.12 * smoothstep(0.6, 1, L.fall);
     A.set([a.x, a.y, a.z, wr, b.x, b.y, b.z, wl, Math.max(L.crouch * (1 - down), buckle), lean * (1 - smoothstep(0.5, 1, L.fall)) + 0.5 * buckle * L.fz * (L.fall > 0 ? -1 : 0), twist * (1 - down), smoothstep(0, 0.3, L.fall)]);
+
+    const sit = 'sit' in L ? smoothstep(0, 1, L.sit) : 0;
+    if (sit > 0) {
+      // On the floor, arms round the knees, keeping score.
+      const kx = S.shX * 0.55, ky = S.hipY * 0.5 + 0.02 * breath * 0.3, kz = -S.legL * 0.42;
+      a.lerp(c.set(kx, ky, kz), sit);
+      b.lerp(c.set(-kx, ky + 0.02, kz), sit);
+      A.set([a.x, a.y, a.z, Math.max(wr, sit), b.x, b.y, b.z, Math.max(wl, sit), Math.max(A[8]!, sit * 2), lerp(A[9]!, 0.3, sit), A[10]! * (1 - sit), 0]);
+    }
 
     // The whole of them: upright, or on the way to the floor.
     const pos = v.copy(g.pos), up = u.set(0, 1, 0);
@@ -181,7 +207,7 @@ export class FightScene implements FightView {
     B.hit += dt;
     B.force *= 1 - damp(1.6, dt);
     const idle = g.shield > 0 && g.state !== 'calm' && L.fall === 0 ? 0.028 + 0.012 * breath : 0;
-    if (idle > 0 || B.hit < 1.1) this.tracers.shell(a.copy(g.pos).setY(g.pos.y + S.tall * k * lerp(0.5, 0.33, L.crouch)), B.struck, B.hit, B.hit < 1.1 ? B.force * (1 - B.hit / 1.1) * 1.4 : 0, idle, 0.62 * Math.max(1, k * (B.d.cast === 3 ? 1.12 : 1)), this.shields);
+    if (idle > 0 || B.hit < 1.1) this.tracers.shell(a.copy(g.pos).setY(g.pos.y + S.tall * k * lerp(0.5, 0.33, L.crouch)), B.struck, B.hit, B.hit < 1.1 ? B.force * (1 - B.hit / 1.1) * 1.4 : 0, idle, 0.62 * Math.max(1, k * (B.d.cast === 3 ? 1.12 : 1)), 'skill' in g ? KIND : this.shields);
   }
 
   private drop(d: Drop) {

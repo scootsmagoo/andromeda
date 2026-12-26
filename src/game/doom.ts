@@ -27,10 +27,20 @@ export class Doom {
   private scarred = 0;
   private bolt = 6;
   shake = 0;
+  /** Kept where it is while somebody is inside, or asked to stay. */
+  private kept: Where | null = null;
 
   constructor(private world: World, private deals: Dealings, private audio: Audio, private say: Say) {}
 
-  private where(e: Engine) { return whereIs(e, this.deals.p.clock, this.deals.p.stopped); }
+  private where(e: Engine) { return this.kept && this.here?.engine === e ? this.kept : whereIs(e, this.deals.p.clock, this.deals.p.stopped); }
+  /** None of them mean any harm now. */
+  get peace() { return this.deals.p.stopped.peace !== undefined; }
+  /** It puts its work down and waits. */
+  hold() {
+    const h = this.here, w = h && this.where(h.engine);
+    if (w && !this.kept) this.kept = { ...w, phase: 'cooling', spoiled: true, t: 0, left: 600, fires: -1 };
+  }
+  get held() { return !!this.kept; }
   /** All that are still out there, nearest first. */
   sightings(): Sighting[] {
     const at = this.world.sys.star;
@@ -46,7 +56,7 @@ export class Doom {
   leave() {
     this.here?.body.dispose();
     this.wreck?.dispose();
-    this.here = this.wreck = null;
+    this.here = this.wreck = this.kept = null;
   }
   private scars() {
     const p = this.deals.p, star = this.world.sys.star;
@@ -95,7 +105,7 @@ export class Doom {
   /** Whatever can be hit just now. */
   foes(): Foe[] {
     const h = this.here;
-    if (!h || h.body.dying >= 0) return [];
+    if (!h || h.body.dying >= 0 || this.kept || this.peace) return [];
     return h.foes.filter((_, i) => h.body.parts[i]!.alive && (h.body.parts[i]!.id !== 'core' || h.body.exposed));
   }
   /** Distance to its skin, for how fast it is wise to fly. */
@@ -137,7 +147,7 @@ export class Doom {
         else if (target && dt > 0) this.answer(dt, h.body, target, zap);
       }
     } else if ((this.scarred -= dt) < 0) { this.scarred = 20; this.look(); }
-    if ((this.news -= dt) < 0) {
+    if (!this.peace && (this.news -= dt) < 0) {
       this.news = 6;
       for (const s of this.sightings()) {
         const key = `q${shotKey(s.engine, s.where.stop)}`;
@@ -152,7 +162,7 @@ export class Doom {
   /** It does not hate you. It swats. */
   private answer(dt: number, m: Breaker, t: Body, zap: (damage: number, at: THREE.Vector3) => void) {
     const near = m.gap(t.pos), scale = t.radius > 200 ? 9 : 1;
-    if (m.dying >= 0 || near > 7000 * Math.sqrt(scale)) return;
+    if (m.dying >= 0 || this.kept || this.peace || near > 7000 * Math.sqrt(scale)) return;
     if ((this.bolt -= dt) > 0) return;
     this.bolt = 2.4 + Math.random() * 3.2 + near / 4000;
     // Fast ships are hard to swat.
@@ -165,7 +175,7 @@ export class Doom {
   /** One line for the display while it is in the system. */
   status(): string {
     const h = this.here, w = h && this.where(h.engine);
-    if (!h || !w) return '';
+    if (!h || !w || this.kept || this.peace) return '';
     if (w.phase === 'arriving') return `${h.engine.name} is arriving over ${h.body.planet.def.name}`;
     if (w.phase === 'firing') return `${h.engine.name} is firing`;
     if (w.phase !== 'charging' || w.spoiled) return '';

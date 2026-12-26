@@ -60,6 +60,8 @@ export class Walker {
     this.fwd.applyAxisAngle(this.on.up(this.pos, V()), yaw);
   }
   get lookPitch() { return this.pitch; }
+  /** Which way the player looks, level, footing axes. */
+  get look(): THREE.Vector3 { return this.fwd; }
   get speed() {
     return this.vel.length();
   }

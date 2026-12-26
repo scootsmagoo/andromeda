@@ -32,7 +32,10 @@ export class Hud {
   private banner = el('div', 'hud-banner', this.bannerT, this.bannerS);
   private purseT = el('b');
   private purseS = el('span');
-  private purse = el('div', 'hud-purse', this.purseT, this.purseS);
+  private goalT = el('b');
+  private goalS = el('span');
+  private goal = el('div', 'hud-goal', this.goalT, this.goalS);
+  private purse = el('div', 'hud-purse', this.purseT, this.purseS, this.goal);
   private stickDot = el('i');
   private stick = el('div', 'hud-stick', this.stickDot);
   private readT = el('b');
@@ -89,6 +92,12 @@ export class Hud {
     setText(this.purseT, money);
     setText(this.purseS, sub);
     this.purse.classList.toggle('alarm', alarm);
+  }
+  /** The next step of the story, or null when there is none. */
+  setGoal(g: { title: string; step: string } | null) {
+    this.goal.style.display = g ? '' : 'none';
+    setText(this.goalT, g?.title ?? '');
+    setText(this.goalS, g?.step ?? '');
   }
   setStick(x: number, y: number, mode: 'ship' | 'foot' | 'none') {
     this.stick.style.display = mode === 'none' ? 'none' : '';
@@ -189,7 +198,8 @@ export class Hud {
     const inv = cam.quaternion.clone().invert();
     const ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect;
     const v = new THREE.Vector3();
-    const used: [number, number][] = [];
+    // The next step of the story has the corner to itself.
+    const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);
       const d = v.length();

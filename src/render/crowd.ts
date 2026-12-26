@@ -27,6 +27,7 @@ export interface Walkers {
   /**
    * For people doing something in particular, `ACT` numbers each, in their own axes before scaling (feet at 0, facing -Z):
    * right hand xyz and how much it matters, left hand likewise, crouch 0..1, lean forward and twist left in radians, limp 0..1.
+   * Crouch goes on past 1: to 2 is from one knee to sitting on the floor, and from 2 (standing again) to 3 is down onto a chair, 0.5 high.
    */
   act?: Float32Array;
 }
@@ -336,16 +337,19 @@ const RIG_VERT = /* glsl */ `
   void rig(inout vec3 p, inout vec3 n) {
     vec3 p0 = p, n0 = n;
     float limb = aRig.x, w = aRig.y, low = aRig.z, T = aAnim.y, go = smoothstep(0.02, 0.22, T), ph = aAnim.x, luck = aAnim.w, t = uTime + luck * 97.0;
-    float hipY = uLeg.y, legL = hipY - uLeg.w, still = (1.0 - go) * (1.0 - aAct.w), kind = floor(aAnim.z + 0.5), busy = max(aHR.w, aHL.w), duck = aAct.x;
+    float hipY = uLeg.y, legL = hipY - uLeg.w, still = (1.0 - go) * (1.0 - aAct.w), kind = floor(aAnim.z + 0.5), busy = max(aHR.w, aHL.w), bend = aAct.x;
+    float flo = bend > 2.0 ? 0.0 : clamp(bend - 1.0, 0.0, 1.0), chr = clamp(bend - 2.0, 0.0, 1.0), sit = flo + chr, duck = bend > 2.0 ? 0.0 : min(bend, 1.0) * (1.0 - flo);
     // Standing people lean on one leg and then the other.
     float shift = sin(t * 0.43 + sin(t * 0.17) * 2.0) * still, beat = cos(12.56637 * (ph - 0.3));
-    float drop = 0.012 + (legL - sqrt(max(legL * legL - T * T * 0.62, 0.01))) - 0.014 * beat * go + duck * legL * 0.46;
+    float drop = 0.012 + (legL - sqrt(max(legL * legL - T * T * 0.62, 0.01))) - 0.014 * beat * go + duck * legL * 0.46 + flo * (hipY - 0.13) + chr * max(hipY - 0.55, 0.0);
     vec3 fR = footAt(ph, T), fL = footAt(fract(ph + 0.5), T);
     fR *= go; fL *= go;
     float tu = (fR.x - fL.x) * 0.22;
     // Down on one knee, or as good as.
     float coat = smoothstep(hipY - 0.12, hipY - 0.35, uTrunk.x), stride = duck * legL * (1.0 - 0.7 * coat);
     fR.x += 0.24 * stride; fR.z += 0.7 * duck; fL.x -= 0.17 * stride;
+    // Sitting: feet out in front, one a little further.
+    fR.x -= flo * legL * 0.64 + chr * (hipY - uLeg.z); fL.x -= flo * legL * 0.74 + chr * (hipY - uLeg.z) * 0.86;
     float side = p.x > 0.0 ? 1.0 : -1.0;
     if (limb > 0.5 && limb < 2.5) {
       vec3 f = limb < 1.5 ? fR : fL; float s = limb < 1.5 ? 1.0 : -1.0;
@@ -372,6 +376,11 @@ const RIG_VERT = /* glsl */ `
       float a = min(fR.x, fL.x), b = max(fR.x, fL.x), near = p.x > 0.0 ? fR.x : fL.x;
       float push = p.z < 0.0 ? mix(near, a, 0.6) : mix(near, b, 0.6);
       p.z += push * k * reach * 0.86; p.y = max(p.y + abs(push) * k * 0.08, drop + 0.03 * duck);
+      if (sit > 0.0) {
+        // Whatever hangs down is in the lap now.
+        float s = hipY - p.y, a = sit * mix(1.75, 1.42, smoothstep(0.1, 0.5, s)) * smoothstep(-0.02, 0.1, s);
+        p.yz = rt(p.yz - vec2(hipY, 0.0), a) + vec2(hipY, 0.0); n.yz = rt(n.yz, a); p.y = max(p.y, drop + 0.02);
+      }
       // A coat goes over the knees of whoever kneels in it.
       p.z -= duck * coat * 0.3 * uTrunk.z * smoothstep(0.02, -0.06, p.z) * sin(3.14159 * sqrt(k)) * 2.0; p.x *= 1.0 + 0.25 * duck * coat * k;
       p.xz *= 1.0 + 0.03 * k * sin(t * 2.0 + p.x * 9.0) * go;
@@ -697,7 +706,7 @@ export class Crowd {
         const x = U[j + c]!;
         dye[c] = x;
         dye[3 + c] = x * 0.3 + (c === 2 ? 0.022 : 0.02);
-        dye[9 + c] = w.trim ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
+        dye[9 + c] = w.trim && w.trim[j]! >= 0 ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
       s.dye.forEach((x, h) => x.setXYZW(q, dye[h * 4]!, dye[h * 4 + 1]!, dye[h * 4 + 2]!, dye[h * 4 + 3]!));
       if (d < 90) {

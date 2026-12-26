@@ -23,6 +23,9 @@ export interface Node { pos: THREE.Vector3; to: number[]; room: number }
 export interface Stand { pos: THREE.Vector3; face: THREE.Vector3 }
 interface Rect { x0: number; x1: number; z0: number; z1: number; y: number }
 
+/** A plan somebody drew by hand: the rooms, then everything in them. Used for the player's own ships. */
+export interface Drawn { layout(p: Plan): void; furnish(p: Plan): void }
+
 export const WALL = 0.3, RAIL = 1.05, UPPER = 2.7;
 /** Body widths: what the navigation keeps clear, and what furniture must leave at doors. */
 const LANE = 0.43;
@@ -51,20 +54,22 @@ export class Plan {
   readonly rng: Rng;
   /** Stairs and other places the navigation must know about. */
   readonly ways: THREE.Vector3[] = [];
+  /** Stretches of wall, in ship axes, kept plain because something hangs or stands there, and how high it reaches. */
+  readonly bare: { room: Room; side: Side; a: number; b: number; y0: number; y1: number }[] = [];
   private keeps: Rect[] = [];
 
-  constructor(readonly cls: ShipClass, readonly pirate: boolean, readonly seed: number) {
+  constructor(readonly cls: ShipClass, readonly pirate: boolean, readonly seed: number, drawn?: Drawn) {
     this.rng = new Rng(hash32(seed, 0x9147, cls.length));
-    layouts[cls]?.(this);
+    if (drawn) drawn.layout(this); else layouts[cls]?.(this);
     if (!this.rooms.length) throw new Error(`Nobody can walk about in a ${cls}`);
     this.walls();
-    for (const r of this.rooms) furnish(this, r);
+    if (drawn) drawn.furnish(this); else for (const r of this.rooms) furnish(this, r);
     this.solids.sort();
     const lock = this.rooms.find((r) => r.kind === 'airlock')!;
     this.airlock = { pos: V((lock.x0 + lock.x1) / 2 - 0.1, lock.y, (lock.z0 + lock.z1) / 2), face: V(1, 0, 0) };
     this.route();
     this.hide();
-    this.post();
+    if (!drawn) this.post();
     this.stroll();
   }
 

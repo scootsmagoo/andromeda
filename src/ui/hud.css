@@ -47,7 +47,10 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-purse { position: absolute; right: 36px; top: 34px; text-align: right; line-height: 1.25; }
 .hud-purse b { display: block; font-size: 21px; font-weight: 600; color: var(--gold); }
 .hud-purse span { color: var(--dim); white-space: pre-line; }
-.hud-purse.alarm span { color: var(--red); }
+.hud-goal { margin: 14px 0 0 auto; width: 260px; }
+.hud-purse .hud-goal b { font-size: 15px; color: inherit; }
+.hud-purse .hud-goal span { color: var(--dim); }
+.hud-purse.alarm > span { color: var(--red); }
 .mark.edge span { left: 50%; transform: translateX(-50%); top: 12px; text-align: center; }
 .mark.edge.l span { left: -8px; transform: none; text-align: left; }
 .mark.edge.r span { left: auto; right: -8px; transform: none; text-align: right; }

@@ -8,6 +8,10 @@ Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy
 
 Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Six hand weapons help with the arguing, bought from an armourer or picked up off the deck.
 
+There is a story, too. A retired surveyor calls about the monoliths, and it goes on from there for six chapters and one of three endings. The journal (O) always says what to do next, and nothing happens if you ignore it.
+
+You need not go alone. Nine people around the galaxy are looking for a ship. Hire them at a port, bring two along on foot or into a fight, and find the rest of them at home: every ship big enough to stand up in has rooms, and you can walk about in yours while the autopilot flies it.
+
 You are Claude, an android with a ship. Five peoples share the galaxy with you: they fly their own ships, build stations you can dock at and cities you can land in, and each has a capital world that is one single city from pole to pole.
 
 About 86 billion stars have an address you can visit. None of them are stored: every star, planet, city, station, mountain, tree and creature is worked out from a seed when you arrive, and is the same for everyone.
@@ -45,6 +49,8 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | L | Land, dock with a station or a stopped ship, take off | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
+| K | Get up and walk about the ship | K | Into the ship by its airlock |
+| O | Journal: the story and your crew | O | The same |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
 
 Trading is done with people. Step out at a station or in a city and look for the counters: a trader, a freight agent, a bounty clerk, a shipwright, an armourer and a recruiter.
@@ -72,13 +78,16 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Counters** (`src/game/counter.ts`, `keepers.ts`, `src/render/bazaar.ts`). Whoever stands behind one is the same person every visit, and remembers you.
 - **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.
 - **Quiet Engines** (`src/universe/breaker.ts`, `src/render/breaker*.ts`, `src/game/doom.ts`). They follow fixed routes from star to star. The scars they leave are cut into the terrain itself.
+- **The story** (`src/universe/saga.ts`, `src/game/saga.ts`, `vault.ts`, `src/render/archive*.ts`). The words are data, and the places in them are picked from wherever you are.
+- **Crew** (`src/universe/hands.ts`, `src/game/hands.ts`, `mates*.ts`). Each has a trade that helps the ship, a past to tell and a place they like to sit. They only ever walk the way they face.
+- **Home** (`src/game/cabin.ts`, `src/render/home*.ts`). The rooms in each of your ships. The hold fills up with what you carry. A ship you captured keeps the rooms you fought through.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Ship, plants, creatures and sound.** All made in code. There are no asset files.
 
 ## Automated playtest
 
-`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
+`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
 
 ```sh
 npm run dev

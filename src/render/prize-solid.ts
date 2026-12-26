@@ -50,6 +50,16 @@ export class Solids {
     }
     return h === -Infinity ? null : h;
   }
+  /** Underside of the lowest thing over a head standing at `y`, or Infinity. */
+  ceiling(x: number, y: number, z: number): number {
+    if (x < this.ox || z < this.oz || x > this.ox + this.nx * CELL || z > this.oz + this.nz * CELL) return Infinity;
+    let h = Infinity;
+    for (const i of this.cells[this.cz(z) * this.nx + this.cx(x)]!) {
+      const s = this.all[i]!;
+      if (s.y0 < h && s.y0 >= y + 1 && !s.off && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) h = s.y0;
+    }
+    return h;
+  }
   /** Pushes an upright body out of everything it cannot step over or duck under. */
   collide(p: THREE.Vector3, r: number) {
     for (let k = 0; k < 3; k++) {

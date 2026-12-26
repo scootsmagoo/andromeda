@@ -289,6 +289,14 @@ export class Station {
     return h + O.y;
   }
 
+  ceiling(x: number, y: number, z: number): number {
+    const O = this.offset;
+    x = (x - O.x) * this.side; y -= O.y; z -= O.z;
+    let top: number = x >= HALL.w ? CON.h : HALL.h;
+    for (const b of this.blocks) if (b.y0 < top && b.y0 >= y + 1 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) top = b.y0;
+    return top + O.y;
+  }
+
   /** Pushes a walker out of walls and back from deck edges (station-local feet position). */
   collide(p: THREE.Vector3, r: number): void {
     const O = this.offset;

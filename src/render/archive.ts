@@ -222,6 +222,7 @@ export class ArchiveDeck implements Deck {
   floor(x: number, y: number, z: number): number | null { return this.plan.floor(x, y, z); }
   /** Nobody can fall off anything in here, whatever it looks like. */
   collide(p: THREE.Vector3, r: number) { this.plan.collide(p, r); }
+  ceiling(x: number, y: number, z: number): number { return this.plan.ceiling(x, y, z); }
   sight(a: THREE.Vector3, b: THREE.Vector3): boolean { return this.plan.solids.sight(a, b); }
   ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): Hit | null { return this.plan.solids.ray(from, dir, max); }
   /** Metres from the outside of it, negative within. */

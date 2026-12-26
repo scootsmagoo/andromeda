@@ -36,6 +36,8 @@ export interface Deck {
   toWorld(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
   floor(x: number, y: number, z: number): number | null;
   collide(p: THREE.Vector3, r: number): void;
+  /** Underside of whatever is over a point, or Infinity under open sky. Below the point itself when it is inside the roof. */
+  ceiling(x: number, y: number, z: number): number;
   clearance(at: THREE.Vector3): number;
   sheltered(p: THREE.Vector3): boolean;
   update(dt: number, time: number, cam: THREE.Vector3): void;
@@ -494,6 +496,16 @@ export class Flagship implements Deck {
     if (!l) return null;
     const h = this.level(l, x - l.o[0], y - l.o[1], z - l.o[2]);
     return h === null ? null : h + l.o[1];
+  }
+
+  ceiling(x: number, y: number, z: number): number {
+    const l = this.at(tmp.set(x, y, z));
+    if (!l) return Infinity;
+    x -= l.o[0]; y -= l.o[1]; z -= l.o[2];
+    let on = -Infinity, top = Infinity;
+    for (const f of l.floors) if (y > f.y - 3 && y < f.y + f.h + 2 && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && (f.y > on || (f.y === on && f.y + f.h > top))) { on = f.y; top = f.y + f.h; }
+    for (const b of l.blocks) if (b.y0 < top && b.y0 >= y + 1 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) top = b.y0;
+    return top + l.o[1];
   }
 
   /** Pushes a walker out of walls and back from edges (ship axes, feet). */

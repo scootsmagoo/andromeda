@@ -6,6 +6,8 @@ import type { Footing } from './footing';
 
 const V = () => new THREE.Vector3();
 const EYE = 1.68;
+/** Headroom, and the least height between floor and ceiling worth lighting a jetpack in. */
+const HEAD = 1.9, LOFT = 4.6;
 
 /** On foot: everything is kept in the footing's own axes, so the ground never slides underneath. */
 export class Walker {
@@ -34,6 +36,9 @@ export class Walker {
   private squeezed = false;
   /** Whether the view is really from outside just now. */
   get outside() { return this.third && !this.squeezed; }
+  /** Where the feet last stood on something, and how long there has been nothing under them at all. */
+  private safe = V();
+  private lost = 0;
   readonly pose: AndroidPose = { speed: 0, strafe: 0, forward: 1, grounded: true, vy: 0, jet: false, swim: false, lookYaw: 0, lookPitch: 0, crouch: 0 };
   onStep: () => void = () => {};
   onLand: (v: number) => void = () => {};
@@ -52,6 +57,8 @@ export class Walker {
     this.face.copy(this.fwd);
     this.vel.set(0, 0, 0);
     this.pitch = -0.06;
+    this.safe.copy(this.pos);
+    this.lost = 0;
   }
 
   /** Throws the view about: recoil. */
@@ -88,24 +95,50 @@ export class Walker {
       this.grounded = false;
       this.onJump();
     }
-    this.jetting = !this.grounded && inp.jet && this.fuel > 0 && !inp.jump;
+    this.jetting = !this.grounded && inp.jet && this.fuel > 0 && !inp.jump && on.ceiling(this.pos) - on.floor(this.pos) > LOFT;
     if (this.jetting) {
       v = Math.min(v + (g + 11) * dt, 9);
       this.fuel = Math.max(0, this.fuel - dt / 3.4);
     } else if (this.grounded) this.fuel = Math.min(1, this.fuel + dt / 1.4);
     if (!this.grounded) v -= g * dt;
-    if (on.station && on.height(this.pos) > on.floor(this.pos) + 9 && v > 0) v = 0; // Mind the ceiling.
+    if (on.station && on.height(this.pos) > on.floor(this.pos) + 9 && v > 0) v = 0; // Nobody needs to go higher than that indoors.
 
     this.vel.copy(flat).addScaledVector(up, v);
     const was = V().copy(this.pos);
     this.pos.addScaledVector(this.vel, dt);
     on.collide(this.pos, 0.4);
-    const ground = on.floor(this.pos);
+    // Squeezed out of the far side of a wall: walls do not work like that.
+    if (on.station && Math.hypot(this.pos.x - was.x, this.pos.z - was.z) > flat.length() * dt + 0.5 && !on.blocked(was)) {
+      this.pos.x = was.x;
+      this.pos.z = was.z;
+    }
+    // Mind your head, whether it went up or the ceiling came down. Nobody is ever pressed into the floor.
+    const lid = on.ceiling(this.pos) - HEAD;
+    if (on.height(this.pos) > lid) {
+      const low = Math.max(lid, on.floor(this.pos));
+      if (low < on.height(this.pos)) on.setHeight(this.pos, low);
+      if (v > 0) { this.vel.addScaledVector(up, -v); v = 0; }
+    }
+    let ground = on.floor(this.pos);
+    if (ground > -Infinity && on.ceiling(this.pos) - ground < HEAD - 0.1 && (ground > on.floor(was) + 0.05 || on.ceiling(was) - on.floor(was) >= HEAD - 0.1)) {
+      // Room for a crate up there, not for somebody standing on it.
+      const h = Math.min(on.height(this.pos), on.height(was));
+      this.pos.copy(was);
+      ground = on.floor(was);
+      on.setHeight(this.pos, Math.max(h, ground));
+      if (v > 0) { this.vel.addScaledVector(up, -v); v = 0; }
+    }
     // A step up is fine, a wall is not. Off the edge of everything, back you go.
     if (ground === -Infinity) {
       this.pos.copy(was);
       this.vel.set(0, Math.min(v, 0), 0);
-    }
+      // Out where there is nothing to stand on, by whatever means: back to the last place there was.
+      if ((this.lost += dt) > 0.8) {
+        this.pos.copy(this.safe);
+        this.vel.set(0, 0, 0);
+        this.lost = 0;
+      }
+    } else this.lost = 0;
     const floor = Math.max(ground === -Infinity ? on.height(this.pos) : ground, on.sea);
     let alt = on.height(this.pos);
     this.swimming = ground < on.sea;
@@ -120,6 +153,7 @@ export class Walker {
       const n = on.up(this.pos, V());
       this.vel.addScaledVector(n, -this.vel.dot(n));
       on.setHeight(this.pos, alt);
+      if (ground > -Infinity) this.safe.copy(this.pos);
     } else this.grounded = false;
 
     this.eye += (EYE - this.eye) * damp(7, dt);

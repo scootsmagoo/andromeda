@@ -7,6 +7,7 @@ import { Traffic, type Contact } from '../render/traffic';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars, type StationKind } from '../universe/civ';
 import { distLy } from '../universe/galaxy';
+import { cityPort, stationPorts, type Port } from '../universe/trade';
 import { TYPE_LABEL } from '../universe/system';
 import type { Mark } from './flight';
 import type { Footing } from './footing';
@@ -23,6 +24,8 @@ export class Locals {
   people: People | null = null;
   /** Planets first, then stations, then cities. */
   marks: Mark[] = [];
+  /** Everywhere in this system with a pad and a till. Keys match the marks. */
+  ports: Port[] = [];
   private cityMarks: Mark[] = [];
 
   constructor(private world: World) {}
@@ -37,6 +40,11 @@ export class Locals {
     for (const s of this.stations) this.marks.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
     this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} city`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
     this.marks.push(...this.cityMarks);
+    this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
+  }
+
+  portOf(m: Mark) {
+    return this.ports.find((p) => p.key === m.key) ?? null;
   }
 
   update(dt: number, time: number, player: THREE.Vector3, vel: THREE.Vector3, cam: THREE.Vector3) {
@@ -114,5 +122,6 @@ export class Locals {
     for (const s of this.stations) s.dispose();
     this.stations = [];
     this.marks = [];
+    this.ports = [];
   }
 }

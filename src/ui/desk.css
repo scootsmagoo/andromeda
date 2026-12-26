@@ -1,0 +1,41 @@
+.desk { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; padding: 24px; background: rgb(5 5 8 / 0.45); }
+.desk[hidden] { display: none; }
+.desk-box { width: min(1080px, 100%); height: min(800px, 100%); display: flex; flex-direction: column; background: rgb(14 13 18 / 0.93); border-radius: 6px; overflow: hidden; }
+.desk header { display: flex; align-items: center; gap: 18px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.desk-tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.desk-tabs button { background: none; border-color: transparent; font-size: 17px; }
+.desk-tabs button:hover { background: rgb(243 238 230 / 0.1); }
+.desk-tabs button[aria-selected='true'] { background: rgb(243 238 230 / 0.14); font-weight: 600; }
+.desk-purse { text-align: right; line-height: 1.2; white-space: nowrap; }
+.desk-purse b { display: block; font-size: 19px; font-weight: 600; color: var(--gold); }
+.desk-purse span { font-size: 15px; color: var(--dim); }
+.desk .desk-news { margin: 0; padding: 0 24px; color: var(--gold); font-weight: 500; }
+.desk .desk-news:not(:empty) { padding: 9px 24px; border-bottom: 1px solid var(--line); }
+.desk-body { flex: 1; overflow-y: auto; padding: 6px 24px 24px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+.desk h3 { font-size: 18px; font-weight: 600; margin: 20px 0 6px; }
+.desk-body > h3:first-child { margin-top: 12px; }
+.desk p { margin: 8px 0; }
+.desk-tip, .desk-empty { color: var(--dim); max-width: 72ch; }
+.desk-list { list-style: none; margin: 0; padding: 0; }
+.desk-list li { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-top: 1px solid var(--line); }
+.desk-list li:first-child { border-top: 0; }
+.desk-list li.on { background: rgb(242 196 133 / 0.09); border-radius: 4px; }
+.desk .grow { flex: 1; min-width: 0; }
+.desk b { font-weight: 600; font-size: 17px; }
+.desk .grow span, .desk td span { display: block; font-size: 15px; color: var(--dim); line-height: 1.3; }
+.desk .grow .perk { color: var(--ink); }
+.desk em { font-style: normal; font-size: 14px; color: var(--gold); margin-left: 9px; }
+.desk em.hot, .desk td .bad { color: var(--red); }
+.desk .good, .desk td span.good { color: #a5e08f; }
+.desk .num { white-space: nowrap; }
+.desk li > .num { color: var(--dim); text-align: right; }
+.desk-dot { width: 9px; height: 9px; flex: none; border-radius: 1px; rotate: 45deg; }
+.desk button { white-space: nowrap; padding: 6px 12px; }
+.desk button:disabled { opacity: 0.38; cursor: default; }
+.desk-table { width: 100%; border-collapse: collapse; }
+.desk-table th { text-align: left; font-weight: 500; font-size: 15px; color: var(--dim); padding: 6px 10px 6px 0; position: sticky; top: -6px; background: rgb(18 17 22); }
+.desk-table td { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.desk-table .acts { text-align: right; white-space: nowrap; padding-right: 0; }
+.desk-table .acts button { margin-left: 5px; }
+.desk-bar { position: relative; width: 150px; height: 5px; background: var(--faint); border-radius: 3px; overflow: hidden; }
+.desk-bar i { position: absolute; top: 0; bottom: 0; }

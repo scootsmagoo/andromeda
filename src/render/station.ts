@@ -39,7 +39,7 @@ export class Station {
   private fx: Floating;
   private rotor = new THREE.Group();
   private shape: Shape | null = null;
-  private offset: THREE.Vector3;
+  readonly offset: THREE.Vector3;
   private inv = new THREE.Quaternion();
   private blocks: Block[] = [];
   private work = new SlowWork();

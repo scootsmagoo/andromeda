@@ -132,6 +132,17 @@ export class People {
     this.crowd.update(dt, time, D, this.on.toLocal(camWorld, tmp).sub(this.anchor));
   }
 
+  /** Whoever is around, nearest first, for the display. */
+  around(focusWorld: THREE.Vector3, reach: number, count: number): THREE.Vector3[] {
+    const f = this.on.toLocal(focusWorld, foc);
+    return this.souls.filter((s) => s.live).map((s) => ({ s, d: this.where(s, tmp).distanceTo(f) })).filter((x) => x.d < reach && x.d > 3).sort((a, b) => a.d - b.d).slice(0, count)
+      .map(({ s }) => {
+        const p = this.where(s, new THREE.Vector3());
+        this.on.setHeight(p, s.h + 2.1);
+        return p.applyQuaternion(this.on.quat).add(this.on.pos);
+      });
+  }
+
   /** Someone close enough to talk to. */
   nearest(focusWorld: THREE.Vector3, reach: number): { id: number; pos: THREE.Vector3 } | null {
     const f = this.on.toLocal(focusWorld, foc);

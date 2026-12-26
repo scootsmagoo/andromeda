@@ -17,8 +17,10 @@ import type { StarRef } from '../universe/types';
 import { fmtDist } from '../ui/dom';
 import { Hud, type Marker } from '../ui/hud';
 import { GalaxyMap } from '../ui/map';
+import { Desk, type Place, type Tab } from '../ui/desk';
 import { Menus } from '../ui/menus';
 import { Audio } from './audio';
+import { Dealings, cr } from './dealings';
 import { Flight, lookQuat, type Mark } from './flight';
 import { DeckFooting, GroundFooting, type Footing } from './footing';
 import { Input } from './input';
@@ -28,7 +30,7 @@ import { Walker } from './walker';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp';
 const V = () => new THREE.Vector3();
-const STILL = new THREE.Vector3();
+const STILL = new THREE.Vector3(), f1 = V(), f2 = V();
 
 /** First stop: a temperate world with a moon, in the Ring of Fire. Found by search, same for everyone. */
 export function findHome(): StarRef {
@@ -51,6 +53,8 @@ export class Game {
   readonly hud: Hud;
   readonly map: GalaxyMap;
   readonly menus: Menus;
+  readonly desk: Desk;
+  readonly deals: Dealings;
   readonly ship: Ship;
   readonly flight: Flight;
   readonly locals: Locals;
@@ -76,6 +80,7 @@ export class Game {
   private hidden = false;
   private talks = 0;
   private hitch = 0;
+  private saved = 0;
   private lastRise = 0;
 
   constructor(readonly world: World, root: HTMLElement, canvas: HTMLElement) {
@@ -95,6 +100,25 @@ export class Game {
       bookmarks: () => this.save.places,
       hover: () => this.audio.blip(),
       select: () => this.audio.confirm(),
+    });
+    this.deals = new Dealings(this.save, (title, sub = '', bad = false) => {
+      this.hud.toast(title, sub);
+      if (this.desk?.isOpen) this.desk.tell(title, sub);
+      if (bad) this.audio.deny();
+      else this.audio.confirm();
+    }, () => storeSave(this.save));
+    this.desk = new Desk(root, this.deals, {
+      places: () => this.places(),
+      go: (key) => this.travel(key),
+      mark: (key) => (this.flight.target = this.locals.marks.find((m) => m.key === key) ?? this.flight.target),
+      warp: (n) => {
+        const star = typeof n === 'string' ? decodeAddress(n) : n.star;
+        this.closeDesk();
+        if (star) this.leaveFor(star);
+      },
+      close: () => this.closeDesk(),
+      blip: () => this.audio.blip(),
+      grounded: () => (this.mode === 'foot' ? 'Board the ship first' : this.flight.mode === 'landing' && this.flight.berth ? 'The station has the ship' : null),
     });
     this.menus = new Menus(root, this.save, {
       start: (fresh) => this.start(fresh),
@@ -134,6 +158,7 @@ export class Game {
           const l = b.toLocal(this.flight.pos, V()).normalize(), town = b.terrain?.cityAt(l.x, l.y, l.z);
           if (town) this.discover({ kind: 'city', name: town.name, where: `${FACTIONS[town.faction]!.name}, ${b.def.name}` });
           this.done('land');
+          this.moor();
           this.persist();
           break;
         }
@@ -143,9 +168,10 @@ export class Game {
           this.discover({ kind: 'station', name: s.def.name, where: `${STATION_LABEL[s.def.kind]}, ${FACTIONS[s.def.faction]!.name.replace(/^The /, 'the ')}` });
           this.done('land');
           this.done('dock');
+          this.moor();
           break;
         }
-        case 'takeoff': this.audio.gear(); break;
+        case 'takeoff': this.audio.gear(); this.deals.port = null; break;
         case 'pulse-on': this.audio.confirm(); this.done('pulse'); break;
         case 'pulse-off': this.audio.blip(); break;
         case 'arrived': this.greet(this.flight.target); break;
@@ -186,7 +212,7 @@ export class Game {
   }
 
   setPaused(on: boolean) {
-    if (this.mode === 'title' || this.map.isOpen) return;
+    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen) return;
     this.paused = on;
     this.input.enabled = !on;
     this.menus.showPause(on, this.save);
@@ -246,6 +272,57 @@ export class Game {
     this.input.enabled = true;
     this.hud.show(!this.hidden);
     this.input.lock();
+  }
+
+  // ---- Getting about, and making a living
+
+  private openDesk(tab: Tab) {
+    if (this.mode !== 'ship' && this.mode !== 'foot') return;
+    this.input.unlock();
+    this.input.enabled = false;
+    this.hud.show(false);
+    this.desk.open(tab);
+    this.done(tab === 'places' ? 'places' : 'trade');
+    this.audio.confirm();
+  }
+  private closeDesk() {
+    this.desk.close();
+    this.input.enabled = true;
+    this.hud.show(!this.hidden);
+    this.input.lock();
+    storeSave(this.save);
+  }
+  private places(): Place[] {
+    const f = this.flight, at = this.focus();
+    return this.locals.marks.map((m) => {
+      const port = this.locals.portOf(m);
+      return { key: m.key, name: m.name, kind: m.city || m.station ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+    });
+  }
+  /** Hands the ship to the autopilot. */
+  private travel(key: string) {
+    const m = this.locals.marks.find((q) => q.key === key);
+    if (!m) return;
+    this.closeDesk();
+    this.flight.target = m;
+    this.flight.auto = true;
+    this.hud.toast(`On the way to ${m.name}`, 'Touch the controls to take over.');
+  }
+  private leaveFor(star: StarRef) {
+    if (this.flight.mode === 'landed') this.deals.port = null;
+    this.flight.auto = false;
+    this.beginWarp(star);
+  }
+  /** Looks up whose pad the ship is standing on. */
+  private moor() {
+    const f = this.flight;
+    let port = null;
+    if (f.berth) port = this.locals.ports.find((p) => p.key === f.berth!.station.def.id) ?? null;
+    else {
+      const b = f.body, l = b.toLocal(f.pos, V()).normalize(), town = b.terrain?.cityAt(l.x, l.y, l.z, 1.1);
+      port = this.locals.ports.find((p) => p.key === (town ? `c${b.def.id}-${town.index}` : `p${b.def.id}`)) ?? null;
+    }
+    this.deals.berth(port);
   }
 
   beginWarp(star: StarRef, odd = false) {
@@ -315,6 +392,7 @@ export class Game {
     this.world.spinPlanets(this.time);
     this.locals.settle();
     this.flight.stations = this.locals.stations;
+    this.deals.arrive(star, encodeAddress(star), this.locals.ports);
     this.locals.update(0, this.time, this.flight.pos, this.flight.vel, this.camPos);
     this.scanned = [];
     const ps = this.world.planets;
@@ -358,6 +436,8 @@ export class Game {
   private keysShared() {
     const i = this.input;
     if (i.pressed('KeyM')) this.openMap();
+    if (i.pressed('KeyN')) this.openDesk('places');
+    if (i.pressed('KeyB')) this.openDesk(this.deals.port ? 'market' : 'work');
     if (i.pressed('KeyF')) this.scan();
     if (i.pressed('KeyH')) {
       this.lamp = !this.lamp;
@@ -379,6 +459,7 @@ export class Game {
   private stepShip(dt: number) {
     const i = this.input, f = this.flight;
     i.steer(dt, this.save.look);
+    if (i.pressed('KeyX') && !this.deals.jettison()) this.tell('Nothing on board you would need to hide');
     if (i.pressed('KeyJ')) this.tell(f.togglePulse());
     if (i.pressed('KeyL')) {
       const was = f.mode;
@@ -391,7 +472,8 @@ export class Game {
     }
     if (i.pressed('KeyV')) this.ship.cockpit = !this.ship.cockpit;
     if (i.pressed('Tab')) {
-      const ps = this.locals.marks.filter((m) => !m.city || m.body === f.attached);
+      // Places with people first, nearest first, then empty worlds.
+      const ps = this.locals.marks.filter((m) => !m.city || m.body === f.attached).map((m) => ({ m, d: m.pos.distanceTo(f.pos) + (this.locals.portOf(m) ? 0 : 1e14) })).sort((x, y) => x.d - y.d).map((x) => x.m);
       const k = f.target ? ps.indexOf(f.target) : -1;
       f.target = ps[(k + 1) % ps.length]!;
       this.audio.blip();
@@ -681,6 +763,11 @@ export class Game {
       i.endFrame();
       return;
     }
+    if (this.desk.isOpen) {
+      this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
+      i.endFrame();
+      return;
+    }
     if (this.paused) {
       if (i.pressed('Escape')) this.setPaused(false);
       i.endFrame();
@@ -695,9 +782,16 @@ export class Game {
     else if (this.mode === 'foot') this.stepFoot(dt);
     else if (this.mode === 'warp') this.stepWarp(dt);
     else f.vel.set(0, 0, 0);
-    if (this.map.isOpen) {
+    if (this.map.isOpen || this.desk.isOpen) {
       i.endFrame();
       return;
+    }
+    if (this.mode === 'ship' || this.mode === 'foot') {
+      this.deals.update(dt, { traffic: this.locals.traffic, pos: f.pos, flying: this.mode === 'ship' && f.mode === 'fly', pulsing: f.mode === 'pulse', settled: w.sys.civ.faction?.id ?? -1, watched: f.stationGap() < 60_000 || (!!f.attached && this.locals.ports.length > 0) });
+      if ((this.saved += dt) > 20) {
+        this.saved = 0;
+        storeSave(this.save);
+      }
     }
 
     this.tendBody(dt);
@@ -795,10 +889,18 @@ export class Game {
       if (toShip > 14) marks.push({ key: 'ship', pos: f.pos.clone().add(f.up(V()).multiplyScalar(4)), label: 'Ship', kind: 'target', edge: true });
       h.setFlight(this.walker.speed, null, 0, false);
       const prompts: [string, string][] = [];
+      const on = this.walker.on.station;
+      if (on) {
+        // The way to where everybody is.
+        const door = on.toWorld(V().set(86 * on.side, 2, -4).add(on.offset), V());
+        if (door.distanceTo(feet) > 24) marks.push({ key: 'hall', pos: door, label: 'Concourse', sub: 'Shops and people', kind: 'poi', edge: true });
+      }
+      (this.locals.people?.around(feet, 70, 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
       if (stone && stone.dist < 32) prompts.push(['E', 'Read the monolith']);
       else if (toShip > 9 && this.locals.people?.nearest(feet, 2.8)) prompts.push(['E', 'Talk']);
       else if (toShip < 15 && f.mode === 'landed') prompts.push(['E', 'Board the ship']);
       else if (toShip > 400 && !this.walker.on.station) prompts.push(['R', 'Call the ship']);
+      if (this.deals.port) prompts.push(['B', 'Market and contracts']);
       h.setPrompts(prompts);
       h.setStick(0, 0, 'foot');
       h.setJet(this.walker.fuel);
@@ -810,32 +912,39 @@ export class Game {
       h.setStick(this.input.stick.x, this.input.stick.y, f.mode === 'landed' ? 'none' : 'ship');
       const p: [string, string][] = [];
       const dock = this.locals.stations.find((s) => f.pos.distanceTo(s.pos) < s.radius + 9000);
-      if (f.mode === 'landed') p.push(['E', 'Step outside'], ['W', 'Take off'], ['M', 'Galaxy map']);
+      if (f.mode === 'landed') p.push(['E', 'Step outside'], ...(this.deals.port ? [['B', 'Market and contracts'] as [string, string]] : []), ['N', 'Places'], ['W', 'Take off']);
+      else if (f.auto) p.push(['S', 'Take the controls']);
       else if (f.mode === 'landing') p.push(['W', 'Cancel landing']);
       else if (f.mode === 'pulse') p.push(['S', 'Drop out of pulse']);
       else if (f.mode === 'takeoff') p.length = 0;
       else if (dock) p.push(['L', `Dock at ${dock.def.name}`]);
-      else if (!b.giant && f.attached && alt < 4000) p.push(['L', 'Land']);
+      else if (!b.giant && f.attached && f.target?.city && f.target.body === b) p.push(['L', `Land at ${f.target.name}`]);
+      else if (!b.giant && f.attached && (alt < 4000 || b.def.type === 'city')) p.push(['L', 'Land']);
       else if (f.target && !f.canPulse() && f.worthPulse(f.target)) p.push(['J', `Fly to ${f.target.name}`]);
+      if (f.mode === 'fly' && !f.auto) p.push(['N', 'Places']);
       h.setPrompts(p);
       const space = alt > 25_000 || !f.attached;
       for (const m of f.berth && f.mode === 'landed' ? [] : this.locals.marks) {
         const t = m === f.target, far = m.pos.distanceTo(this.camPos);
         if (m.city) {
           // Towns show once you are over their world, on this side of it.
-          if (m.body !== f.attached || (far > (t ? 1.6 : 0.9) * d.radius) || (far < 2500 && !t)) continue;
+          const r = this.camPos.distanceTo(m.body.pos), R = m.body.def.radius;
+          if (m.body !== f.attached && (m.body !== b || r > R * 6)) continue;
+          if (far > Math.sqrt(Math.max(0, r * r - R * R)) + R * 0.12 || (far < 2500 && !t)) continue;
         } else if (m.station) {
-          if ((!t && (far > 4e7 || !space)) || f.berth?.station === m.station) continue;
+          if ((!t && !space) || f.berth?.station === m.station) continue;
         } else {
           if (m.body === f.attached && !t && alt < d.radius) continue;
           if (!space && !t) continue;
           if (m.body === f.attached && alt < d.radius * 0.6) continue;
         }
-        marks.push({ key: m.key, pos: m.pos, label: m.name, kind: t ? 'target' : m.station || m.city ? 'poi' : m.body.def.parent >= 0 ? 'moon' : '', edge: t, sub: t ? `${m.kind}, ${fmtDist(far - m.radius)}` : undefined });
+        const port = this.locals.portOf(m), due = !!port && this.save.purse.jobs.some((j) => j.to.id === port.id);
+        marks.push({ key: m.key, pos: m.pos, label: m.name, kind: t ? 'target' : due ? 'job' : m.station || m.city ? 'poi' : m.body.def.parent >= 0 ? 'moon' : '', css: port && !due ? FACTIONS[port.faction]?.css : undefined, edge: t || due, sub: due ? `Delivery, ${fmtDist(far - m.radius)}` : t || port ? `${m.kind}, ${fmtDist(far - m.radius)}` : undefined });
       }
-      const ships = (this.locals.traffic?.contacts ?? []).map((c) => ({ c, far: c.pos.distanceTo(this.camPos) })).filter((x) => x.far < 9000 && x.far > x.c.radius * 2.5).sort((x, y) => x.far - y.far).slice(0, 4);
-      for (const { c } of ships) marks.push({ key: c.id, pos: c.pos, label: c.name, sub: c.kind, kind: 'moon' });
-      marks.sort((x, y) => (x.kind === 'target' ? 0 : x.kind === '' ? 1 : 2) - (y.kind === 'target' ? 0 : y.kind === '' ? 1 : 2));
+      const ships = (f.berth && f.mode === 'landed' ? [] : this.locals.traffic?.contacts ?? []).map((c) => ({ c, far: c.pos.distanceTo(this.camPos) })).filter((x) => x.far < 9000 && x.far > x.c.radius * 2.5).sort((x, y) => x.far - y.far).filter((x) => x.c === this.deals.stop?.by || f1.set(0, 0, -1).applyQuaternion(this.camQuat).angleTo(f2.copy(x.c.pos).sub(this.camPos)) < 0.42).slice(0, 3);
+      for (const { c } of ships) marks.push({ key: c.id, pos: c.pos, label: c.name, sub: c.cargo ? `${c.kind}, ${c.cargo}` : c.kind, kind: 'moon', css: c === this.deals.stop?.by ? '#ff8a70' : undefined });
+      const rank = { target: 0, job: 1, poi: 2, '': 3, moon: 4, aim: 5, person: 5 };
+      marks.sort((x, y) => rank[x.kind] - rank[y.kind]);
       if (space) marks.push({ key: 'star', pos: V(), label: this.world.sys.star.name, kind: '', sub: starDescription(this.world.sys.star.kind) });
       const aim = V().set(0, 0, -1).applyQuaternion(f.quat).multiplyScalar(4000).add(f.pos);
       if (!this.ship.cockpit && f.mode === 'fly') marks.push({ key: 'nose', pos: aim, label: '', sub: '', kind: 'aim' });
@@ -855,7 +964,10 @@ export class Game {
     if (deck) h.setPlace(deck.name, `${STATION_LABEL[deck.kind]}, ${FACTIONS[deck.faction]!.name.replace(/^The /, 'the ')}`);
     else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);
     else h.setPlace(close ? d.name : this.world.sys.star.name, close ? TYPE_LABEL[d.type] : `${starDescription(this.world.sys.star.kind)}, ${this.world.sys.planets.length} worlds`);
-    h.setHint(this.hint());
+    const D = this.deals, urgent = this.save.purse.jobs.filter((j) => j.due > 0).sort((x, y) => x.due - y.due)[0];
+    const jobs = this.save.purse.jobs.length, hot = D.stop && D.exposed(this.world.sys.civ.faction?.id ?? -1) > 0;
+    h.setPurse(cr(this.save.purse.credits), `Hold ${D.used} of ${D.room}${jobs ? `\n${jobs} ${jobs === 1 ? 'contract' : 'contracts'}` : ''}${urgent ? `, ${Math.max(0, Math.ceil((urgent.due - this.save.purse.clock) / 60))} min left` : ''}`, !!hot);
+    h.setHint(D.stop ? `${D.stop.by.name} ${D.stop.left < 13 ? `is scanning the hold: ${Math.ceil(D.stop.left)}` : 'is coming alongside'}${hot ? '. J to run, X to dump it' : ''}` : this.hint());
 
     // Say hello once when dropping into a new sky.
     if (f.attached === b && !this.walker && f.clear < Math.max(b.atmoTop, 20_000) && !this.saidHello.has(d.name) && f.mode === 'fly' && this.time - this.lastRise > 6) {
@@ -876,8 +988,11 @@ export class Game {
       if (!had('board')) return 'Wander as far as you like. R calls the ship when you want a lift';
       return '';
     }
+    if (f.auto) return `Flying to ${f.target?.name ?? 'the target'}`;
+    if (f.mode === 'landed' && this.deals.port && !had('trade')) return 'Press B to see the market and who is hiring';
     if (f.mode === 'landed') return had('exit') ? (had('warp') ? '' : 'Press M for the galaxy map, then pick another star') : 'Press E to step outside';
     if (f.berth) return 'Sit back. The station is bringing the ship in';
+    if (!had('places') && f.mode === 'fly' && this.locals.ports.length) return 'Press N for a list of stations and cities. Pick one and the ship will take you there';
     if (!had('dock') && f.mode === 'fly' && this.locals.stations.some((s) => f.pos.distanceTo(s.pos) < s.radius + 9000)) return 'Press L and the station will bring you in';
     if (!had('land')) {
       if (f.body.giant) return 'This one has no ground. Press Tab to pick another world, then J to fly there';
@@ -886,7 +1001,7 @@ export class Game {
       if (f.clear > 2500) return 'Keep descending';
       return f.mode === 'landing' ? 'Sit back. The ship is landing itself' : 'Press L and the ship will find good ground and land itself';
     }
-    if (!had('dock') && f.mode === 'fly' && this.locals.stations.length && f.clear > 30_000) return 'Press Tab until a station is selected, J to fly there, then L to dock';
+    if (!had('dock') && f.mode === 'fly' && this.locals.stations.length && f.clear > 30_000) return 'Press N, pick a station, and the ship will take you there';
     if (!had('warp') && f.mode === 'fly' && f.clear > 30_000) return 'Press M for the galaxy map, then pick any star to warp there';
     return '';
   }

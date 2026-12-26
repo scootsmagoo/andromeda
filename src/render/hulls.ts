@@ -6,7 +6,7 @@ import { K, Kit, livery, oval, type Livery, type Prof, type Ring } from './stati
 
 /** Other people's ships. Nose toward -Z, up +Y, metres, centred on their middle. Drawn by the material in stationkit.ts. */
 
-export type ShipClass = 'shuttle' | 'courier' | 'freighter' | 'capital';
+export type ShipClass = 'shuttle' | 'courier' | 'freighter' | 'capital' | 'hauler' | 'barge' | 'interceptor';
 export interface Hull {
   geo: Kit;
   /** Bounding radius and half length. */
@@ -381,13 +381,191 @@ function capital(y: Yard, _variant: number) {
   for (let i = 0; i < 6; i++) y.nav(0, i % 2 ? 90 : -90, -300 + i * 120, i % 2 ? WHITE : RED, i % 2 ? 0.1 + i * 0.13 : 1.1 + i * 0.1, 22);
 }
 
+/** Fresh paint for big boxes, by house: loud enough that a stack reads as cargo from kilometres off. */
+const BOXES: Record<Livery['style'], readonly Rgb[]> = {
+  brass: [[0.42, 0.1, 0.045], [0.5, 0.3, 0.07], [0.52, 0.46, 0.34], [0.05, 0.19, 0.19], [0.3, 0.15, 0.06]],
+  clean: [[0.6, 0.61, 0.62], [0.07, 0.2, 0.46], [0.56, 0.24, 0.05], [0.28, 0.32, 0.37], [0.6, 0.61, 0.62]],
+  patched: [[0.46, 0.1, 0.04], [0.06, 0.2, 0.3], [0.5, 0.33, 0.05], [0.09, 0.23, 0.11], [0.45, 0.43, 0.38], [0.24, 0.07, 0.05]],
+  crystal: [[0.24, 0.12, 0.46], [0.08, 0.1, 0.34], [0.48, 0.44, 0.6], [0.4, 0.1, 0.32], [0.1, 0.24, 0.38]],
+  organic: [[0.12, 0.27, 0.08], [0.46, 0.36, 0.18], [0.4, 0.14, 0.05], [0.24, 0.34, 0.12], [0.5, 0.46, 0.34]],
+};
+
+/** The crew end of a working ship: about 40 m of bow whose back plate sits at z. */
+function bow(y: Yard, z: number, s = 1) {
+  const { k, L, hi } = y, st = L.style, R = seg(hi, 24, 10);
+  if (st === 'patched') {
+    k.mat(L.alt, K.hull, 3).box(0, -9 * s, z - 9, 22 * s, 17 * s, 16, 1.2);
+    k.mat(L.main, K.windows, 12).box(-5 * s, 8 * s, z - 11, 12 * s, 13 * s, 11, 1);
+    k.mat(L.dark, K.glass).box(-5 * s, 21 * s, z - 13, 13 * s, 3, 9, 0.8);
+    k.mat(L.trim, K.hull, 5).box(8 * s, 8 * s, z - 9, 6 * s, 5 * s, 9, 0.6);
+    k.mat(L.main, K.hull, 6).box(0, -6 * s, z - 21, 13 * s, 10 * s, 10, 1.5);
+  } else if (st === 'crystal') {
+    y.body([[z - 58, 0.2, 0.2, -2, 2], [z - 26, 9 * s, 7 * s, 0, 2], [z - 6, 13 * s, 11 * s, 0, 2], [z, 8 * s, 7 * s, 0, 2]], 6, 1, (q, _, up) => void (up > 0 && up < 0.9 && q < z - 8 ? k.mat(L.main, K.windows, 4) : k.mat(L.main, K.hull, 2)), { crease: 0.05 });
+    y.pair(() => { k.mat(L.alt, K.hull); y.wing([8 * s, 2, z - 20, z - 4, 1.4], [22 * s, 13 * s, z - 4, z + 8, 0.2], 1); });
+    k.glow(L.light, 6).ball(0, 11 * s, z - 14, 1.3, 8);
+  } else {
+    const w = 11.5 * s, h = (st === 'clean' ? 9 : 11) * s, nose: Sec[] = st === 'clean' ? [[z - 46, 3, 0.8, -4, 3], [z - 34, 9 * s, 4.5 * s, -2, 3.4], [z - 15, w, h, 0, 4], [z, w, h, 0, 4]] : st === 'brass' ? [[z - 40, 2, 2, 0, 2], [z - 34, 8 * s, 7 * s, 0, 2.3], [z - 20, w, h, 0, 2.6], [z, w * 0.94, h * 0.94, 0, 2.6]] : [[z - 44, 0.6, 0.4, -3, 2], [z - 34, 8 * s, 6 * s, -1, 2], [z - 17, w * 1.15, h, 0.5, 2.1], [z, w * 0.7, h * 0.7, 0, 2]];
+    y.body(nose, R, seg(hi, 4, 2), (q, side, up) => {
+      if (st === 'brass' && ((q + 400) % 8) < 1.5) return k.mat(L.alt, K.metal);
+      if (st === 'clean' && up > 0.62 && up < 0.8) return k.mat(L.trim, K.hull);
+      if (up > 0.25 && up < 0.9 && q < z - 24 && q > z - 34 && Math.abs(side) > 0.12) return k.mat(L.dark, K.glass);
+      if (Math.abs(up) < 0.42 && q > z - 26) return k.mat(L.main, K.windows, 5);
+      k.mat(up < -0.65 ? L.alt : L.main, K.hull, 2);
+    });
+    if (st === 'brass') k.at(0, h * 0.86, z - 13, () => { k.mat(L.dark, K.glass).lathe([[4.6, 0], [4.2, 2.6], [2.6, 4.4], [0, 5.2]], R); k.mat(L.alt).lathe([[5.2, -1.4], [5.2, 0.5], [4.6, 0.6]], R); });
+    if (st === 'clean') { k.mat(L.main, K.windows, 12).box(0, h - 1, z - 10, 10, 8, 12, 1.2); k.mat(L.dark, K.glass).box(0, h + 7, z - 11, 8, 2, 8, 0.6); }
+    if (st === 'organic') { k.mat([0.035, 0.07, 0.022], K.leaf); for (let i = 0; i < seg(hi, 16, 5); i++) { const a = i * 2.4, q = Math.sqrt(i / 16) * 5; k.ball(Math.cos(a) * q, h * 0.82, z - 9 + Math.sin(a) * q, 1.7, 6); } }
+  }
+  k.mat(L.steel).rod([3, 9 * s, z - 6], [3, 34 * s, z - 5], 0.28, 5, 0.1);
+  y.nav(3, 34 * s, z - 5, WHITE, 0.3, 6);
+}
+/** The engine room: a block whose front plate sits at z, with a grid of nozzles behind. */
+function stern(y: Yard, z: number, w: number, h: number, cols: number, rows: number, r: number) {
+  const { k, L, hi } = y, st = L.style, R = seg(hi, 24, 10), l = 26;
+  if (st === 'patched') { k.mat(L.alt, K.hull, 7).box(0, -h / 2, z + l / 2, w, h, l, 1.6); k.mat(L.main, K.hull, 8).box(0, -h / 2 - 1.2, z + 7, w + 3, h + 2.4, 6, 0.8); }
+  else y.body([[z, w * 0.4, h * 0.4, 0, st === 'crystal' ? 2 : 3], [z + 6, w * 0.56, h * 0.56, 0, st === 'crystal' ? 2 : 3.4], [z + l, w * 0.48, h * 0.48, 0, st === 'crystal' ? 2 : 3.4]], st === 'crystal' ? 6 : R, 1, (q, _s, up) => void k.mat(q < z + 6 ? L.trim : Math.abs(up) < 0.3 ? L.alt : L.main, K.hull, 7), { crease: st === 'crystal' ? 0.05 : 0.7 });
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) y.nozzle((i - (cols - 1) / 2) * r * 2.5, (j - (rows - 1) / 2) * r * 2.5, z + l + r * 1.1, r);
+  y.clutter(22, [-w * 0.35, h * 0.5, z + l - 2], [w * 0.7, 0, 0], [0, 0, -l + 4], 0.9, 3);
+  y.pair(() => { k.mat([0.5, 0.5, 0.5], K.radiator); y.wing([w / 2 - 1, h * 0.15, z + 5, z + 22, 0.4], [w / 2 + 18, h * 0.15 + (st === 'organic' ? -7 : 7), z + 9, z + 25, 0.2], 1); });
+}
+
+/** Boxes on a spine: three decks of them, in whatever order they came. */
+function hauler(y: Yard, variant: number) {
+  const { k, L, hi, rng } = y, st = L.style, paint = BOXES[st], bays = variant ? 7 : 9, pitch = 25.5, z0 = -(bays * pitch) / 2, W = 10.6;
+  k.fine = 0.8;
+  k.mat(L.steel, K.metal).truss([0, 0, z0 - 4], [0, 0, -z0 + 4], 7, hi ? 0.9 : 1.6);
+  const crate = (x: number, yy: number, z: number, c: Rgb, i: number) => {
+    if (st === 'crystal') k.at(x, yy + W / 2, z, () => k.mat(c, K.hull, i).lathe(hi ? [[0, -11.6], [4.4, -11.6], [5.9, -9], [5.9, 9], [4.4, 11.6], [0, 11.6]] : [[0, -11.6], [5.9, -10], [5.9, 10], [0, 11.6]], 6, { flat: true }), 0, Math.PI / 2);
+    else if (st === 'organic') k.at(x, yy + W / 2, z, () => k.mat(c, K.hull, i).lathe(hi ? [[0, -12], [3.4, -11], [5.4, -6.5], [5.7, 0], [5.4, 6.5], [3.4, 11], [0, 12]] : [[0, -12], [5.2, -7], [5.2, 7], [0, 12]], seg(hi, 14, 6)), 0, Math.PI / 2);
+    else k.mat(c, K.box, i).box(x, yy, z, W, W, 23.4, hi ? 0.25 : 0);
+  };
+  let n = 0;
+  for (let i = 0; i < bays; i++) {
+    const z = z0 + (i + 0.5) * pitch, same = rng.pick(paint);
+    // Ports load in blocks, so neighbours tend to match; only the tops run ragged.
+    for (const [row, full] of [[4.2, 0.97], [4.2 + W + 0.3, st === 'clean' ? 0.94 : 0.72], [-4.2 - W, 0.95], [-4.5 - W * 2, variant ? 0 : 0.6]] as const) for (const x of [-1.5, -0.5, 0.5, 1.5]) {
+      if (!rng.chance(Math.abs(x) > 1 ? full * 0.92 : full)) continue;
+      crate(x * (W + 0.35), row, z, rng.chance(st === 'clean' ? 0.85 : 0.45) ? same : rng.pick(paint), n++);
+    }
+  }
+  for (let i = 0; i <= bays; i++) {
+    const z = z0 + i * pitch;
+    k.mat(i % 3 ? L.steel : L.trim, K.metal).box(0, -1.4, z, W * 4 + 5, 2.8, 1.3);
+    for (const s of [-1, 1]) k.box(s * (W * 2 + 2), -W - 4, z, 1.1, W * 2 + 8, 1.1);
+    if (i % 2 === 0) for (const s of [-1, 1]) k.glow(L.light, 9).box(s * (W * 2 + 2.7), -1, z, 0.5, 1.6, 1.6);
+  }
+  bow(y, z0 - 3, 1.15);
+  stern(y, -z0 + 3, 32, 24, 3, 2, 3.7);
+  y.wingLights(W * 2 + 3, W, z0 + 4, 5);
+  y.wingLights(W * 2 + 3, W, -z0 - 4, 5);
+  y.nav(0, 28, 0, WHITE, 0.6, 5);
+  y.nav(0, -26, 0, RED, 1.4, 6);
+}
+
+/** Bulk cargo: open hoppers of rock, or pressure tanks. */
+function barge(y: Yard, variant: number) {
+  const { k, L, hi, rng } = y, st = L.style, n = 4, pitch = 41, z0 = -(n * pitch) / 2, R = seg(hi, 24, 12);
+  k.fine = 0.9;
+  k.mat(L.alt, K.hull, 2).box(0, -15, 0, 17, 9, n * pitch + 8, 1.2);
+  k.mat(L.steel, K.metal);
+  for (const s of [-1, 1]) k.bar([s * 11, -7, z0 - 3], [s * 11, -7, -z0 + 3], 1.6);
+  if (!variant) {
+    const ore: Rgb = rng.pick([[0.2, 0.085, 0.045], [0.15, 0.14, 0.135], [0.3, 0.2, 0.06], [0.26, 0.34, 0.4]] as Rgb[]);
+    for (let i = 0; i < n; i++) k.at(0, 0, z0 + (i + 0.5) * pitch, () => {
+      // Splayed sides, a rim, and a heap that never quite fills it.
+      const w0 = 11, w1 = 20.5, l0 = 14, l1 = 19, y0 = -9, y1 = 9;
+      k.mat(i % 2 ? L.main : L.alt, K.hull, i);
+      k.quad([w0, y0, l0], [w0, y0, -l0], [w1, y1, -l1], [w1, y1, l1]); k.quad([-w0, y0, -l0], [-w0, y0, l0], [-w1, y1, l1], [-w1, y1, -l1]);
+      k.quad([-w0, y0, l0], [w0, y0, l0], [w1, y1, l1], [-w1, y1, l1]); k.quad([w0, y0, -l0], [-w0, y0, -l0], [-w1, y1, -l1], [w1, y1, -l1]);
+      k.quad([-w0, y0, -l0], [w0, y0, -l0], [w0, y0, l0], [-w0, y0, l0]);
+      k.mat(L.trim, K.metal); for (const s of [-1, 1]) { k.bar([s * w1, y1, -l1 - 0.7], [s * w1, y1, l1 + 0.7], 1.5); k.bar([-w1, y1, s * l1], [w1, y1, s * l1], 1.5); }
+      k.mat(L.steel, K.metal); if (hi) for (const s of [-1, 1]) for (const z of [-9, 0, 9]) k.bar([s * 11.4, y0, z], [s * 21, y1, z * 1.3], 1.1);
+      k.mat(ore, K.metal, i);
+      k.at(0, 5.6, 0, () => k.lathe([[25, 0], [18, 3.4 + rng.next() * 2], [9, 7 + rng.next() * 2.4], [0, 10 + rng.next() * 3]], seg(hi, 13, 8), { flat: true }), 0.4, 0, 0, 0.8);
+      if (hi) for (let q = 0; q < 16; q++) k.mat([ore[0] * rng.range(0.7, 1.4), ore[1] * rng.range(0.7, 1.4), ore[2] * rng.range(0.7, 1.4)], K.metal).ball(rng.range(-13, 13), 8 + rng.next() * 3, rng.range(-13, 13), rng.range(1.2, 3.2), 5);
+    });
+  } else {
+    const skin = st === 'patched' ? ([0.46, 0.44, 0.4] as Rgb) : L.main, band = BOXES[st][1]!;
+    for (let i = 0; i < n; i++) k.at(0, 4, z0 + (i + 0.5) * pitch, () => {
+      const r = 16.4, q = 11.5;
+      k.mat(skin, K.hull, i).lathe([[0, -q - 8], [7, -q - 7], [13, -q - 3.6], [r, -q], [r, q], [13, q + 3.6], [7, q + 7], [0, q + 8]], R);
+      k.mat(band, K.hull); k.lathe([[r, -4], [r + 0.4, -3.8], [r + 0.4, 3.8], [r, 4]], R);
+      k.mat(L.steel, K.metal); for (const h of [-q, q]) k.lathe([[r, h - 0.9], [r + 0.9, h - 0.7], [r + 0.9, h + 0.7], [r, h + 0.9]], R);
+    }, 0, Math.PI / 2);
+    k.mat(L.steel, K.metal).rod([0, 21.6, z0 + 6], [0, 21.6, -z0 - 6], 0.8, 6);
+  }
+  bow(y, z0 - 2, 1);
+  stern(y, -z0 + 2, 30, 22, 2, 2, 4.3);
+  y.wingLights(22, 6, z0 + 12, 5);
+  y.nav(0, 24, 30, WHITE, 0.5, 5);
+  y.nav(0, -21, 0, RED, 1.3, 5);
+}
+
+/** Police: narrow, swept, over-engined. */
+function interceptor(y: Yard, _variant: number) {
+  const { k, L, hi } = y, st = L.style, cry = st === 'crystal', n = cry ? 6 : seg(hi, 20, 10);
+  k.fine = 3.5;
+  const f = { brass: 1.15, clean: 0.92, patched: 1.1, crystal: 0.95, organic: 1.05 }[st], e = st === 'patched' ? 5 : 2.3;
+  y.body([[-15, 0.12, 0.12, -0.5, 2], [-11, 0.95 * f, 0.6 * f, -0.3, e], [-5, 1.55 * f, 1.25 * f, 0, e], [3, 1.75 * f, 1.35 * f, 0.1, e], [9, 1.25 * f, 1.05 * f, 0.2, e]], n, cry ? 1 : seg(hi, 4, 2), (z, side, up) => {
+    if (z > -8.6 && z < -3 && up > 0.3) return k.mat(L.dark, K.glass);
+    if (up < -0.5) return k.mat(L.dark, K.hull);
+    if (z < -10 || (z > 4.6 && z < 6.2)) return k.mat(L.trim, K.hull);
+    k.mat(Math.abs(side) > 0.9 ? L.alt : L.main, K.hull, 3);
+  }, { crease: cry ? 0.05 : 0.7, turn: cry ? 0 : 0.5 });
+  const drop = { brass: 0.6, clean: -1.2, patched: 0, crystal: 2.6, organic: 1.6 }[st];
+  y.pair(() => {
+    k.mat(L.main, K.hull, 2); y.wing([1.4, 0, -4, 6.5, 0.3], [6.2, drop * 0.5, 2.6, 8.4, 0.14], 2);
+    k.mat(L.trim, K.hull); y.wing([6.2, drop * 0.5, 2.6, 8.4, 0.14], [9.2, drop, 7.2, 10.4, 0.03], 1);
+    k.mat(L.alt, K.hull); y.wing([0.9, 0.9, 4, 9, 0.2], [2.7, 3.7, 8.4, 11, 0.04], 1);
+    y.body([[-2, 0.3, 0.3, -0.5, 2.6], [0, 0.85, 0.8, -0.5, 3], [9.4, 0.8, 0.75, -0.3, 3]], seg(hi, 14, 8), 1, () => k.mat(L.alt, K.hull), { x: 2.4 });
+    // House light along the wing root says who is asking.
+    k.glow(L.light, 7).bar([1.9, 0.42, -2.6], [2.6, 0.5, 5.6], 0.12);
+  });
+  y.nozzle(2.4, -0.3, 10, 0.78); y.nozzle(-2.4, -0.3, 10, 0.78);
+  y.clutter(10, [-0.9, 1.5, 1], [0, 0, 6], [1.8, 0, 0], 0.2, 0.5, 0.4);
+  y.wingLights(9.2, drop, 9, 1.1);
+  y.nav(0, 1.7, 3, RED, 0.2, 1.8);
+  y.nav(0, -1.6, 3, [0.2, 0.45, 1], 0.68, 1.8);
+}
+
+/** Stand-ins for ships a dozen pixels long: right outline, right colours, about a hundred triangles. */
+export function buildMini(cls: ShipClass, faction: number): Kit {
+  const L = livery(FACTIONS[faction] ?? null), k = new Kit(), rng = new Rng(hash32(faction + 7, cls.length, 0x311)), paint = BOXES[L.style];
+  const tube = (secs: readonly Sec[], n: number) => { const rings: Ring[] = secs.map((s) => oval(s[0], s[1], s[2], s[3], s[4], n, 0, 0.5)); k.loft(rings, { crease: 0.6 }); };
+  const slab = (x: number, yy: number, z: number, w: number, h: number, l: number) => k.box(x, yy - h / 2, z, w, h, l);
+  switch (cls) {
+    case 'hauler':
+      for (let i = 0; i < 6; i++) { k.mat(rng.pick(paint), K.box, i); slab(0, i % 2 ? 14 : 11, -95 + i * 38, 44, i % 2 ? 22 : 15, 36); k.mat(rng.pick(paint), K.box, i + 9); slab(0, -13, -95 + i * 38, 44, 21, 36); }
+      k.mat(L.main, K.windows, 3); slab(0, 1, -136, 24, 24, 32); k.mat(L.alt, K.hull); slab(0, 0, 131, 32, 24, 28);
+      break;
+    case 'barge':
+      for (let i = 0; i < 4; i++) { k.mat(i % 2 ? L.main : L.alt, K.hull, i); slab(0, 2, -61.5 + i * 41, 36, 24, 36); }
+      k.mat(L.alt, K.hull); slab(0, -13, 0, 17, 9, 170); k.mat(L.main, K.windows, 3); slab(0, 0, -104, 22, 20, 32); k.mat(L.alt, K.hull); slab(0, 0, 97, 30, 22, 26);
+      break;
+    case 'freighter':
+      k.mat(L.main, K.hull, 2); tube([[-84, 3, 2, 0, 2.4], [-66, 12, 9, 0, 3], [50, 14, 11, 0, 3.4], [76, 9, 7, 0, 3]], 8);
+      for (let i = 0; i < 4; i++) { k.mat(paint[i % paint.length]!, K.hull, i); slab(0, 0, -40 + i * 26, 31, 18, 20); }
+      break;
+    case 'capital':
+      k.mat(L.main, K.windows, 2); tube([[-450, 12, 8, 0, 2.4], [-260, 66, 42, 0, 3], [120, 86, 56, 0, 3], [440, 46, 36, 0, 3]], 8);
+      k.mat(L.alt, K.windows, 5); slab(0, 70, 140, 60, 70, 190); k.mat(L.trim, K.hull); slab(0, 0, 280, 250, 9, 170);
+      break;
+    default: {
+      const s = cls === 'courier' ? 2 : cls === 'interceptor' ? 1.3 : 1;
+      k.mat(L.main, K.hull, 2); tube([[-9 * s, 0.3, 0.3, 0, 2.4], [-3 * s, 1.9 * s, 1.5 * s, 0, 2.6], [8 * s, 1.5 * s, 1.2 * s, 0, 2.6]], 6);
+      k.mat(L.alt, K.hull); slab(0, 0, 4 * s, 11 * s, 0.4 * s, 4 * s);
+    }
+  }
+  return k;
+}
+
 const cache = new Map<string, Hull>();
 /** Builds (once) one class of ship in a faction's house style; `faction` -1 is an unaligned salvage build. */
 export function buildHull(cls: ShipClass, faction: number, variant = 0, hi = true): Hull {
   const key = `${cls}/${faction}/${variant}/${hi ? 1 : 0}`, have = cache.get(key);
   if (have) return have;
-  const y = new Yard(livery(FACTIONS[faction] ?? null), new Rng(hash32(faction + 7, variant, cls.length, 0x5419)), hi);
-  ({ shuttle, courier, freighter, capital })[cls](y, variant);
+  const y = new Yard(livery(FACTIONS[faction] ?? null), new Rng(hash32(faction + 7, variant, cls === 'hauler' ? 41 : cls === 'barge' ? 42 : cls.length, 0x5419)), hi);
+  ({ shuttle, courier, freighter, capital, hauler, barge, interceptor })[cls](y, variant);
   let r = 0;
   for (let i = 0; i < y.k.nv; i++) r = Math.max(r, Math.hypot(y.k.pos[i * 3]!, y.k.pos[i * 3 + 1]!, y.k.pos[i * 3 + 2]!));
   const h: Hull = { geo: y.k, radius: r, feet: 2.9, engines: y.engines, navs: y.navs };

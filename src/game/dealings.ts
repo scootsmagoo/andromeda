@@ -1,9 +1,10 @@
 import type { Contact, Traffic } from '../render/traffic';
 import { Rng } from '../core/rng';
-import { FITS, MODEL, WEAPONS, fitScale, type FitId, type ModelId, type ShotKind } from '../universe/arms';
+import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId, type ModelId, type PrizeId, type ShipId, type ShotKind } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
 import { generateSystem } from '../universe/system';
+import { SMALL_ARM, type ArmId } from '../universe/smallarms';
 import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
@@ -39,19 +40,23 @@ export interface Purse {
   quiet: number;
   delivered: number;
   /** The ship being flown, and every ship owned. */
-  ship: ModelId;
-  ships: Partial<Record<ModelId, Fitout>>;
+  ship: ShipId;
+  ships: Partial<Record<ShipId, Fitout>>;
+  /** Hand weapons owned, and the one in use. */
+  arms: { owned: ArmId[]; current: ArmId | null };
+  /** Keepers of counters met: how often, and what was spent there last. */
+  met: Record<string, { n: number; bought: number }>;
   flag: Flag | null;
   bounties: Bounty[];
-  /** Ships beaten, bounties paid, battles won, machines stopped. */
-  score: { kills: number; bounties: number; battles: number; engines: number };
+  /** Ships beaten, bounties paid, battles won, machines stopped, ships taken. */
+  score: { kills: number; bounties: number; battles: number; engines: number; prizes: number };
   /** Quiet Engines and shots undone, for the schedule. */
   stopped: Record<string, number>;
   /** News already told. */
   told: string[];
 }
 export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
-  ship: 'wayfarer', ships: { wayfarer: freshFit() }, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0 }, stopped: {}, told: [] });
+  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [] });
 export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;
 
@@ -95,7 +100,7 @@ export class Dealings {
 
   // ---- Hold
 
-  roomOn(id: ModelId) { return MODEL[id].hold + HOLDS[this.p.hold]!.units - HOLDS[0].units; }
+  roomOn(id: ShipId) { return modelOf(id).hold + HOLDS[this.p.hold]!.units - HOLDS[0].units; }
   get room() { return this.roomOn(this.p.ship); }
   get secret() { return LOCKERS[this.p.locker]!.units; }
   get used() {
@@ -240,7 +245,7 @@ export class Dealings {
 
   // ---- The shipyard
 
-  get model() { return MODEL[this.p.ship]; }
+  get model() { return modelOf(this.p.ship); }
   get fitout() { return (this.p.ships[this.p.ship] ??= freshFit()); }
   get stats(): Stats {
     const m = this.model, f = this.fitout.fits;
@@ -263,7 +268,7 @@ export class Dealings {
     return true;
   }
   buyShip(id: ModelId, name = '') {
-    const m = MODEL[id];
+    const m = modelOf(id);
     if (id === 'sovereign') {
       if (this.p.flag || !this.port || !this.spend(m.cost)) return;
       this.p.flag = { name: name.trim().slice(0, 18) || m.name, hull: 1, shield: 1, morale: null };
@@ -278,17 +283,60 @@ export class Dealings {
     if (this.used <= this.roomOn(id)) this.fly(id);
     this.changed();
   }
-  whyNotFly(id: ModelId): string | null {
+  whyNotFly(id: ShipId): string | null {
     if (!this.yard) return 'Change ships at a port';
+    if (tooBig(id) && (this.port?.kind === 'city' || this.port?.kind === 'world')) return 'Too big to land. Pick her up at a station';
     return this.used > this.roomOn(id) ? 'Your cargo does not fit in it' : null;
   }
-  fly(id: ModelId) {
+  fly(id: ShipId) {
     if (!this.p.ships[id] || this.p.ship === id || this.whyNotFly(id)) return;
     this.p.ship = id;
     this.service();
     this.onShip(true);
     this.changed();
   }
+  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold. */
+  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { flown: boolean; kept: number } {
+    this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 0 };
+    this.p.score.prizes++;
+    const flown = this.used <= this.roomOn(cls);
+    if (flown) this.p.ship = cls;
+    let kept = 0;
+    if (flown) for (const g of goods) kept += this.stow(g.good, g.n);
+    if (flown) this.onShip(true);
+    this.changed();
+    return { flown, kept };
+  }
+  whyNotSell(id: ShipId): string | null {
+    return !this.yard ? 'Ships are sold at a port' : this.p.ship === id ? 'You came in it' : id === 'wayfarer' ? 'She was your first' : null;
+  }
+  sellShip(id: ShipId) {
+    if (!this.p.ships[id] || this.whyNotSell(id)) return;
+    const pay = resale(id);
+    delete this.p.ships[id];
+    this.say(`Sold the ${modelOf(id).name.toLowerCase()} for ${cr(pay)}`, readPrize(id) ? 'Nobody asked where it came from. One of them winked.' : 'They promise to look after her.');
+    this.earn(pay);
+  }
+  /** Finds room for goods nobody paid for. Returns how many fitted. */
+  stow(good: string, n: number): number {
+    const g = GOOD[good];
+    if (!g || (n = Math.min(n, this.freeFor(g))) <= 0) return 0;
+    (this.p.cargo[good] ??= { n: 0, paid: 0 }).n += n;
+    this.changed();
+    return n;
+  }
+
+  // ---- Things to hold
+
+  armCost(id: ArmId) { return this.off(SMALL_ARM[id].cost); }
+  buyArm(id: ArmId): boolean {
+    if (this.p.arms.owned.includes(id) || !this.spend(this.armCost(id))) return false;
+    this.p.arms.owned.push(id);
+    this.p.arms.current = id;
+    this.changed();
+    return true;
+  }
+
   mount(id: ShotKind) {
     const f = this.fitout;
     if (!f.weapons.includes(id)) {

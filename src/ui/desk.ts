@@ -3,13 +3,15 @@ import type { Dealings } from '../game/dealings';
 import { MAX_BOUNTIES, MAX_JOBS, cr } from '../game/dealings';
 import type { Sighting } from '../game/doom';
 import { PIECE, REWARD, clockText } from '../game/doom';
-import { FITS, MODEL, MODELS, WEAPONS, type ModelId } from '../universe/arms';
+import { FITS, MODEL, MODELS, WEAPONS, modelOf, readPrize, resale, type ShipId } from '../universe/arms';
+import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { KEEPER_LABEL, type KeeperRole } from '../universe/keepers';
 import { FACTIONS } from '../universe/civ';
 import { LEVELS, PIRATE_SIDE, sideName, type Bounty } from '../universe/trouble';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Neighbour, type Port } from '../universe/trade';
 import { el, fmtDist } from './dom';
 
-export type Tab = 'places' | 'market' | 'work' | 'hunt' | 'yard' | 'ship' | 'groups';
+export type Tab = 'places' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
 /** Somewhere the ship can go in this system. */
 export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean }
 export interface DeskHooks {
@@ -20,23 +22,29 @@ export interface DeskHooks {
   warp(n: Neighbour | string): void;
   close(): void;
   doom(): Sighting[];
-  portrait(id: ModelId): Promise<HTMLCanvasElement>;
+  portrait(id: ShipId): Promise<HTMLCanvasElement>;
+  armPortrait(id: ArmId): Promise<HTMLCanvasElement>;
   /** Brings the command ship to the player. */
   callFlag(): void;
   blip(ok: boolean): void;
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
 }
-const TABS: [Tab, string][] = [['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['ship', 'Cargo'], ['groups', 'Groups']];
+const TABS: [Tab, string][] = [['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
 const ly = (n: number) => `${n.toFixed(1)} light years`;
+
+/** What anybody can look up without leaving the ship. The rest is across a counter from somebody. */
+const OWN: readonly Tab[] = ['places', 'work', 'hunt', 'ship'];
 
 /** The one screen for getting around and getting paid. The game waits while it is open. */
 export class Desk {
   readonly root = el('div', 'desk');
   isOpen = false;
   private tab: Tab = 'places';
+  /** The counter it was opened at, if any. Only that trade is done there. */
+  shop: KeeperRole | null = null;
   private body = el('div', 'desk-body');
   private tabs = el('div', 'desk-tabs');
   private money = el('b');
@@ -68,7 +76,12 @@ export class Desk {
     }, true);
   }
 
-  open(tab: Tab) {
+  open(tab: Tab, shop: KeeperRole | null = null) {
+    this.shop = shop;
+    for (const b of this.tabs.children) {
+      const t = (b as HTMLElement).dataset.tab as Tab;
+      (b as HTMLElement).hidden = shop ? t !== tab && t !== 'ship' : !OWN.includes(t);
+    }
     this.isOpen = true;
     this.root.hidden = false;
     this.news.textContent = '';
@@ -89,7 +102,7 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ places: () => this.places(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ places: () => this.places(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
   private act(name: string, fn: () => void, why: string | null = null, cls = '') {
@@ -163,7 +176,7 @@ export class Desk {
           this.act('Sell all', () => d.sell(g, have?.n ?? 0), !have ? 'You have none' : !open ? 'Nobody here will touch it' : null, have && open ? 'primary' : ''), open && have && el('span', '', `${cr(d.price(port, g, have.n, false))} for all`), open && !have && el('span', '', `sells for ${cr(sell)}`)));
     });
     return [
-      el('h3', '', `Market at ${port.name}`),
+      el('h3', '', `${KEEPER_LABEL.market.shop} at ${port.name}`),
       el('p', 'desk-tip', 'Buy what is cheap here and carry it to where the next column says it sells. Selling a lot at once pushes the price down for a while.'),
       el('table', 'desk-table', el('thead', '', el('tr', '', ...['Goods', 'Price', 'In stock', 'You have', 'Sells best at', ''].map((t) => el('th', '', t)))), el('tbody', '', ...rows)),
     ];
@@ -182,12 +195,12 @@ export class Desk {
       mine && (here ? this.act('Take me there', () => this.on.go(j.to.key), this.on.grounded(), 'primary') : this.act(`Warp to ${j.to.system}`, () => this.on.warp(j.to.star), this.on.grounded(), 'primary')));
   }
   private work() {
-    const d = this.d, board = d.board();
+    const d = this.d, board = d.board(), at = this.shop === 'work';
     return [
       el('h3', '', `Your contracts (${d.p.jobs.length} of ${MAX_JOBS})`),
       d.p.jobs.length ? el('ul', 'desk-list', ...d.p.jobs.map((j) => this.job(j, true))) : this.empty('Nothing on. Deliveries pay the moment you dock or land at the right place.'),
-      el('h3', '', d.port ? `Board at ${d.port.name}` : 'Contract boards'),
-      d.port ? (board.length ? el('ul', 'desk-list', ...board.map((j) => this.job(j, false))) : this.empty('The board is empty. New work goes up every quarter of an hour.')) : this.empty('Dock at a station or land in a city to see who is hiring.'),
+      el('h3', '', at ? `Board at ${d.port?.name}` : 'New work'),
+      at ? (board.length ? el('ul', 'desk-list', ...board.map((j) => this.job(j, false))) : this.empty('The board is empty. New work goes up every quarter of an hour.')) : this.empty('Freight agents have it. Find the freight office at any station or city and ask.'),
     ];
   }
 
@@ -203,7 +216,7 @@ export class Desk {
       mine && (here ? this.act('Take me there', () => this.on.go(`b${b.id}`), this.on.grounded(), 'primary') : this.act(`Warp to ${b.system}`, () => this.on.warp(b.star), this.on.grounded(), 'primary')));
   }
   private hunt() {
-    const d = this.d, board = d.wanted(), fronts = d.fronts(), s = d.p.score;
+    const d = this.d, board = d.wanted(), fronts = d.fronts(), s = d.p.score, at = this.shop === 'hunt';
     const war = fronts.map(({ front: f, star, ly: far }) => el('li', '', this.dot(f.a), el('div', 'grow', el('b', '', `${sideName(f.a)} against ${f.b === PIRATE_SIDE ? 'pirates' : sideName(f.b)}`), el('em', f.size > 1 ? 'hot' : '', ['', 'Skirmish', 'Fleet action', 'Major battle'][f.size]!),
       el('span', '', `${far ? `${star.name}, ${ly(far)}` : 'In this system'}. Breaks up in ${clockText(f.until - d.p.clock)}. Shoot at one side and the other pays you.`)), el('span', 'num', `${cr(f.pay)} to win`),
       far ? this.act('Warp', () => this.on.warp({ star } as Neighbour), this.on.grounded(), 'primary') : this.act('Take me there', () => this.on.go('front'), this.on.grounded(), 'primary')));
@@ -216,14 +229,14 @@ export class Desk {
     return [
       el('h3', '', `Your bounties (${d.p.bounties.length} of ${MAX_BOUNTIES})`),
       d.p.bounties.length ? el('ul', 'desk-list', ...d.p.bounties.map((b) => this.bounty(b, true))) : this.empty('Nobody in your sights. Bounties pay the moment the ship goes up.'),
-      el('h3', '', d.port ? `Wanted at ${d.port.name}` : 'Wanted boards'),
-      d.port ? (board.length ? el('ul', 'desk-list', ...board.map((b) => this.bounty(b, false))) : this.empty('You have taken the lot. New faces go up every twenty minutes.')) : this.empty('Dock at a station or land in a city to see who is wanted.'),
+      el('h3', '', at ? `Wanted at ${d.port?.name}` : 'New faces'),
+      at ? (board.length ? el('ul', 'desk-list', ...board.map((b) => this.bounty(b, false))) : this.empty('You have taken the lot. New faces go up every twenty minutes.')) : this.empty('Ask the clerk at the bounty office of any station or city.'),
       el('h3', '', 'Battles nearby'),
       war.length ? el('ul', 'desk-list', ...war) : this.empty('All quiet for the moment.'),
       el('h3', '', 'The Quiet Engines'),
       el('p', 'desk-tip', `War machines the size of moons, left over from a war nobody remembers. They go from world to world and burn a hole in each. Break three of the six emitters and the shot fails. Break all six, then the core, and it stops for good. ${cr(PIECE)} an emitter, ${cr(REWARD)} for the machine. Bring a big ship.`),
       doom.length ? el('ul', 'desk-list', ...doom) : this.empty('All three have stopped. That was you.'),
-      s.kills ? el('p', 'desk-tip', `${s.kills} ships beaten, ${s.bounties} bounties paid, ${s.battles} battles won, ${s.engines} machines stopped.`) : '',
+      s.kills || s.prizes ? el('p', 'desk-tip', `${s.kills} ships beaten, ${s.prizes} taken, ${s.bounties} bounties paid, ${s.battles} battles won, ${s.engines} machines stopped.`) : '',
     ].filter((x) => x !== '') as HTMLElement[];
   }
 
@@ -231,14 +244,14 @@ export class Desk {
 
   private pictures = new Map<string, HTMLCanvasElement>();
   private queue: Promise<unknown> = Promise.resolve();
-  private picture(id: ModelId) {
+  private picture(id: string, make: () => Promise<HTMLCanvasElement>) {
     const box = el('div', 'desk-shot'), have = this.pictures.get(id);
     if (have) box.append(have);
     // One at a time: each has to be built before it can be drawn.
     else this.queue = this.queue.then(async () => {
-      if (!this.isOpen || this.tab !== 'yard') return;
+      if (!this.isOpen || (this.tab !== 'yard' && this.tab !== 'arms')) return;
       await new Promise((r) => setTimeout(r, 30));
-      const c = await this.on.portrait(id);
+      const c = await make();
       this.pictures.set(id, c);
       if (box.isConnected) box.replaceChildren(c);
     }).catch(() => {});
@@ -248,13 +261,14 @@ export class Desk {
     const d = this.d, st = d.stats, fit = d.fitout, shut = d.yard ? null : 'Work is done at a port', poor = (n: number) => shut ?? (n > d.p.credits ? 'Not enough credits' : null);
     const top = (k: 'hull' | 'shield' | 'hold') => Math.max(...MODELS.filter((m) => m.id !== 'sovereign').map((m) => m[k]));
     const bar = (name: string, v: number, max: number, text: string) => { const i = el('i'); i.style.width = `${Math.max(3, Math.min(1, Math.sqrt(v / max)) * 100)}%`; return el('div', 'desk-stat', el('span', '', name), el('div', '', i), el('span', '', text)); };
-    const card = (id: ModelId) => {
-      const m = MODEL[id], own = !!d.p.ships[id], on = d.p.ship === id, why = d.whyNotFly(id);
-      return el('article', on ? 'on' : '', this.picture(id), el('header', '', el('b', '', m.name), el('em', '', m.role)), el('p', '', m.note),
+    const card = (id: ShipId) => {
+      const m = modelOf(id), own = !!d.p.ships[id], on = d.p.ship === id, why = d.whyNotFly(id);
+      return el('article', on ? 'on' : '', this.picture(id, () => this.on.portrait(id)), el('header', '', el('b', '', m.name), el('em', '', m.role)), el('p', '', m.note),
         bar('Hull', m.hull, top('hull'), String(m.hull)), bar('Shield', m.shield, top('shield'), String(m.shield)), bar('Speed', m.speed, 1.5, `${Math.round(m.speed * 100)}%`), bar('Hold', d.roomOn(id), 364, `${d.roomOn(id)} units`),
         el('p', 'desk-tip', `${m.length} m, ${m.guns} ${m.guns === 1 ? 'gun' : 'guns'}${m.turrets ? `, ${m.turrets} ${m.turrets === 1 ? 'turret' : 'turrets'}` : ''}${m.crew > 1 ? `, crew of ${m.crew}` : ''}`),
-        el('footer', '', own ? '' : el('span', 'num', cr(m.cost)), on ? el('em', '', 'You are flying this one') : own ? this.act('Fly this one', () => { d.fly(id); this.tell(`You are in the ${m.name}`); }, why, 'primary') : this.act('Buy', () => d.buyShip(id), poor(m.cost), 'primary')));
+        el('footer', '', own ? '' : el('span', 'num', cr(m.cost)), on ? el('em', '', 'You are flying this one') : own ? this.act('Fly this one', () => { d.fly(id); this.tell(`You are in the ${m.name}`); }, why, 'primary') : this.act('Buy', () => d.buyShip(m.id), poor(m.cost), 'primary'), own && !on ? this.act(`Sell for ${cr(resale(id))}`, () => d.sellShip(id), d.whyNotSell(id)) : ''));
     };
+    const taken = (Object.keys(d.p.ships) as ShipId[]).filter((id) => readPrize(id));
     const big = MODEL.sovereign, name = el('input');
     name.value = big.name;
     name.maxLength = 18;
@@ -271,6 +285,11 @@ export class Desk {
         const own = fit.weapons.includes(w.id), on = fit.weapon === w.id, cost = d.weaponCost(w.id), dps = Math.round(w.damage * w.rate * st.guns * st.punch);
         return el('li', on ? 'on' : '', el('div', 'grow', el('b', '', w.name), el('span', '', `${w.note} About ${dps} damage a second, out to ${(w.range / 1000).toFixed(1)} km.`)), own ? '' : el('span', 'num', cr(cost)), on ? el('span', 'num', 'Fitted') : this.act(own ? 'Fit these' : 'Buy and fit', () => { d.mount(w.id); this.tell(`${w.name} fitted`); }, own ? shut : poor(cost), 'primary'));
       })),
+      el('h3', '', 'Cargo space'),
+      el('ul', 'desk-list',
+        this.fit('hold', 'Cargo hold', `${d.room} units`, HOLDS[d.p.hold + 1] ? `Refit to ${d.room + HOLDS[d.p.hold + 1]!.units - HOLDS[d.p.hold]!.units} units` : null),
+        this.fit('locker', 'Hidden locker', d.secret ? `${d.secret} units that no patrol will find` : 'Not fitted. Extra space that no patrol will find, for things you would rather not discuss.', LOCKERS[d.p.locker + 1] ? `Fit ${LOCKERS[d.p.locker + 1]!.units} units` : null)),
+      ...(taken.length ? [el('h3', '', 'Ships you came by'), el('p', 'desk-tip', 'Fly them, or sell them here. The yard does not ask questions.'), el('div', 'desk-ships', ...taken.map(card))] : []),
       el('h3', '', 'Ships'),
       el('div', 'desk-ships', ...MODELS.filter((m) => m.id !== 'sovereign').map((m) => card(m.id))),
       el('h3', '', 'Something larger'),
@@ -284,21 +303,15 @@ export class Desk {
 
   private ship() {
     const d = this.d, goods = Object.entries(d.p.cargo);
-    const fit = (what: 'hold' | 'locker', name: string, now: string, next: string | null) => {
-      const cost = d.fitCost(what);
-      return el('li', '', el('div', 'grow', el('b', '', name), el('span', '', now)), cost !== null && el('span', 'num', cr(cost)), next && cost !== null ? this.act(next, () => d.fit(what), !d.port ? 'Fittings are done at a port' : cost > d.p.credits ? 'Not enough credits' : null, 'primary') : el('span', 'num', 'As big as it gets'));
-    };
     const hot = d.hot(-1);
     return [
-      el('h3', '', 'Space for cargo'),
-      el('ul', 'desk-list',
-        fit('hold', 'Cargo hold', `${d.room} units`, HOLDS[d.p.hold + 1] ? `Refit to ${HOLDS[d.p.hold + 1]!.units} units` : null),
-        fit('locker', 'Hidden locker', d.secret ? `${d.secret} units that no patrol will find` : 'Not fitted. Extra space that no patrol will find, for things you would rather not discuss.', LOCKERS[d.p.locker + 1] ? `Fit ${LOCKERS[d.p.locker + 1]!.units} units` : null)),
-      el('h3', '', `Cargo, ${d.used} units`),
+      el('h3', '', `Cargo, ${d.used} of ${d.room} units${d.secret ? `, and ${d.secret} more nobody will find` : ''}`),
       goods.length || d.p.jobs.length ? el('ul', 'desk-list',
         ...goods.map(([id, c]) => el('li', '', el('div', 'grow', el('b', '', GOOD[id]!.name), GOOD[id]!.kind === 'hot' && el('em', 'hot', 'Illegal in most places'), el('span', '', GOOD[id]!.note)), el('span', 'num', `${c.n} units, paid ${cr(c.paid)}`))),
         ...d.p.jobs.map((j) => el('li', '', el('div', 'grow', el('b', '', `${j.what[0]!.toUpperCase()}${j.what.slice(1)}`), j.hot && el('em', 'hot', 'Do not get searched'), el('span', '', `For ${j.to.name}, ${j.to.system}`)), el('span', 'num', `${j.units} units`)))) : this.empty('Empty, and slightly echoing.'),
       hot > 0 ? this.act('Throw illegal cargo overboard', () => d.jettison()) : '',
+      d.p.group ? el('h3', '', 'Your group') : '',
+      d.p.group ? el('ul', 'desk-list', el('li', 'on', this.dot(GROUPS[d.p.group.id]!.faction), el('div', 'grow', el('b', '', GROUPS[d.p.group.id]!.name), el('em', '', `${RANKS[rankOf(d.p.group.done)]}, ${d.p.group.done} contracts`), el('span', 'perk', GROUPS[d.p.group.id]!.perk)))) : '',
       el('h3', '', 'What people think of you'),
       el('ul', 'desk-list', ...FACTIONS.map((f) => {
         const s = d.p.standing[f.id]!, bar = el('i');
@@ -308,6 +321,25 @@ export class Desk {
         return el('li', '', this.dot(f.id), el('div', 'grow', el('b', '', f.name), el('span', '', f.blurb)), el('div', 'desk-bar', bar), el('span', 'num', standingName(s)));
       })),
     ].filter((x) => x !== '') as HTMLElement[];
+  }
+
+  // ---- Hand weapons
+
+  private arms() {
+    const d = this.d, k = d.p.arms;
+    return [
+      el('p', 'desk-tip', 'For boarding ships, and for places without a door policy. Ammunition is free. Weapons stay holstered on stations and in town.'),
+      el('div', 'desk-ships', ...SMALL_ARMS.map((a) => {
+        const own = k.owned.includes(a.id), on = k.current === a.id, cost = d.armCost(a.id);
+        return el('article', on ? 'on' : '', this.picture(`arm:${a.id}`, () => this.on.armPortrait(a.id)), el('header', '', el('b', '', a.name), el('em', '', a.maker)), el('p', '', a.note),
+          el('p', 'desk-tip', `${a.damage}${a.pellets > 1 ? ` × ${a.pellets}` : ''} damage, ${a.rate} a second, ${a.mag} in the magazine, good to ${a.range} m${a.versus.shield >= 1.5 ? '. Hard on shields' : a.versus.body > 1.1 ? '. Hard on people' : a.id === 'breacher' ? '. Bursts' : ''}`),
+          el('footer', '', own ? '' : el('span', 'num', cr(cost)), on ? el('em', '', 'In your holster') : own ? this.act('Carry this one', () => { k.current = a.id; this.tell(`${a.name} it is`); }, null, 'primary') : this.act('Buy', () => { if (d.buyArm(a.id)) this.tell(`The ${a.name} is yours`, 'Q draws it, away from polite company'); }, !d.yard ? 'Not here' : cost > d.p.credits ? 'Not enough credits' : null, 'primary')));
+      })),
+    ];
+  }
+  private fit(what: 'hold' | 'locker', name: string, now: string, next: string | null) {
+    const d = this.d, cost = d.fitCost(what);
+    return el('li', '', el('div', 'grow', el('b', '', name), el('span', '', now)), cost !== null && el('span', 'num', cr(cost)), next && cost !== null ? this.act(next, () => d.fit(what), !d.port ? 'Fittings are done at a port' : cost > d.p.credits ? 'Not enough credits' : null, 'primary') : el('span', 'num', 'As big as it gets'));
   }
 
   // ---- Groups

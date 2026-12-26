@@ -15,6 +15,8 @@ export default async (page, shot, base, args) => {
   });
   const see = async (name) => { console.log(name, JSON.stringify(await page.evaluate(() => settle()))); await shot(name); };
   const go = async (label, fn, arg) => console.log(label, JSON.stringify(await page.evaluate(fn, arg)));
+  // Straight to the counter; tools/board.mjs does the walking and talking.
+  const desk = (tab) => page.evaluate((tab) => { andromeda.desk.close(); andromeda.openDesk(tab, tab === 'ship' ? null : tab); }, tab);
   const click = (text) => page.locator('.desk button', { hasText: text }).locator('visible=true').and(page.locator(':enabled')).first().click();
   await page.evaluate(() => run(1));
   await page.click('#launch');
@@ -26,19 +28,19 @@ export default async (page, shot, base, args) => {
     await page.locator('.desk li, .desk .row, .desk [class*=row]').filter({ hasText: /station|shipyard/i }).filter({ hasNotText: 'Battle' }).locator('button', { hasText: 'Take me there' }).first().click();
     await go('trip', async () => { const r = [andromeda.flight.target.name, andromeda.flight.auto]; r.push(await until((g) => g.flight.mode === 'landed'), andromeda.deals.port?.name); return r; });
     await see('t3-docked');
-    await page.evaluate(() => tap('KeyB'));
+    await desk('market');
     await shot('t4-market');
     await click(/^Buy \d\d?$/);
     await shot('t5-bought');
-    await page.locator('.desk [data-tab=work]').click();
+    await desk('work');
     await go('take', () => { const d = andromeda.deals, j = d.board().find((j) => !d.whyNot(j) && d.local.some((p) => p.id === j.to.id && p.key[0] === 's')); if (j) d.take(j); return j ?? d.board(); });
-    await page.locator('.desk [data-tab=work]').click();
+    await desk('work');
     await shot('t6-work');
-    await page.locator('.desk [data-tab=ship]').click();
+    await desk('ship');
     await shot('t7-ship');
-    await page.locator('.desk [data-tab=groups]').click();
+    await desk('groups');
     await shot('t8-groups');
-    await page.locator('.desk [data-tab=work]').click();
+    await desk('work');
     await go('job', () => { const d = andromeda.deals; return [d.p.credits, d.p.jobs[0]?.to.name, d.p.jobs[0]?.pay]; });
     await click('Take me there');
     await page.evaluate(() => run(14));

@@ -124,3 +124,16 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 @media (max-width: 700px) { .pause .cols { grid-template-columns: 1fr; } }
 @media (max-width: 1240px) { .hud-prompt { bottom: 134px; } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }
 @media (prefers-reduced-motion: reduce) { .hud-toast { animation-timing-function: step-end; } }
+.hud-cross { position: absolute; left: 50%; top: 50%; --r: 10px; --hit: 0; color: rgb(243 238 230 / 0.9); }
+.hud-cross i { position: absolute; width: 2px; height: 8px; margin: -4px -1px; background: currentColor; box-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
+.hud-cross i:nth-of-type(1) { transform: translateY(calc(-4px - var(--r))); }
+.hud-cross i:nth-of-type(2) { transform: translateY(calc(4px + var(--r))); }
+.hud-cross i:nth-of-type(3) { transform: translateX(calc(-4px - var(--r))) rotate(90deg); }
+.hud-cross i:nth-of-type(4) { transform: translateX(calc(4px + var(--r))) rotate(90deg); }
+.hud-cross.on { color: var(--red); }
+.hud-cross s { position: absolute; width: 22px; height: 22px; margin: -11px; opacity: var(--hit); background: linear-gradient(45deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #fff 47% 53%, transparent 53%); }
+.hud-cross.head s { background: linear-gradient(45deg, transparent 45%, var(--red) 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, var(--red) 45% 55%, transparent 55%); }
+.hud-bark { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); padding: 7px 14px; background: var(--panel); border-radius: 4px; font-size: 18px; opacity: 0; transition: opacity 0.25s; }
+.hud-bark.on { opacity: 1; }
+.hud-bark b { font-weight: 600; color: var(--gold); margin-right: 9px; }
+.hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark { visibility: hidden; }

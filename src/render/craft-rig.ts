@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
-import type { ModelId } from '../universe/arms';
+import type { ShipId } from '../universe/arms';
 import { CH, type Parts, type Rgb, type Sheet, type Soup, type V, markings, screens, sheet, v3 } from './craft-kit';
 import { type LitUniforms, patchLit } from './lit';
 import { LIT_PARS, NOISE_GLSL } from './shaders/common';
@@ -9,7 +9,7 @@ import type { World } from './world';
 
 /** Everything the game needs of the ship it flies. All positions are in ship axes: nose -Z, up +Y, metres. */
 export interface PlayerCraft {
-  readonly model: ModelId;
+  readonly model: ShipId;
   /** Solid parts. The game sets position (camera-relative) and quaternion. */
   readonly group: THREE.Group;
   /** Plumes, puffs, lights, dust, smoke. Follows `group`. */
@@ -52,7 +52,7 @@ export interface Lamp { p: readonly [number, number, number]; c: Rgb; /** 0 stea
 export interface TurretKind { head: Soup; gun: Soup; pivot: V; /** Barrel tip ahead of the pivot. */ reach: number }
 export interface Mount { at: V; /** Which way is up for it. */ up: V; /** Way it points when idle. */ rest: V; k: number }
 export interface Design {
-  id: ModelId;
+  id: ShipId;
   parts: Parts;
   /** Metres of hull to one repeat of each texture sheet. */
   tile: readonly [number, number];
@@ -79,6 +79,8 @@ export interface Design {
   mounts: Mount[];
   /** Where smoke comes from once things go badly. */
   wounds: V[];
+  /** Radius, when there is more to the ship than its parts. */
+  radius?: number;
 }
 
 /** Sheets and instrument art are the same on every ship, so each world draws them once and keeps them. */
@@ -353,7 +355,7 @@ export interface Stage { scene: THREE.Scene; fx: THREE.Scene; lit: LitUniforms }
 export class Rig implements PlayerCraft {
   readonly group = new THREE.Group();
   readonly fx = new THREE.Group();
-  readonly model: ModelId;
+  readonly model: ShipId;
   readonly clearance: number;
   readonly eye: V;
   readonly ramp: V;
@@ -371,15 +373,16 @@ export class Rig implements PlayerCraft {
   dust = 0;
   damage = 0;
 
-  private lv = { value: [1, 0, 0, 1, 1, 1] };
+  protected lv = { value: [1, 0, 0, 1, 1, 1] };
   /** A breath of light on the dark side, so the hull never becomes a hole in the sky. */
   private fill = { value: 0.1 };
   private hurt = { value: 0 };
   private k: { value: number };
-  private time = { value: 0 };
-  private gain = { value: 1 };
+  protected time = { value: 0 };
+  protected gain = { value: 1 };
   private glass!: THREE.Mesh;
-  private screenMat!: THREE.MeshStandardMaterial;
+  protected mechMat!: THREE.MeshStandardMaterial;
+  protected screenMat!: THREE.MeshStandardMaterial;
   private movers: { mesh: THREE.InstancedMesh; list: Mover[] }[] = [];
   private moved = -1;
   private heads: THREE.InstancedMesh | null = null;
@@ -411,9 +414,9 @@ export class Rig implements PlayerCraft {
   private tm = new THREE.Matrix4();
   private mats: THREE.Material[] = [];
   private geos: THREE.BufferGeometry[] = [];
-  private decals: THREE.Texture;
+  private decals: THREE.Texture | null = null;
 
-  constructor(private world: World, private design: Design, private stage: Stage = { scene: world.scene, fx: world.fx, lit: world.self }) {
+  constructor(protected world: World, private design: Design, protected stage: Stage = { scene: world.scene, fx: world.fx, lit: world.self }) {
     const D = design, P = D.parts;
     this.model = D.id;
     this.clearance = D.clearance;
@@ -431,14 +434,16 @@ export class Rig implements PlayerCraft {
     })));
     let r2 = 0;
     for (const s of [P.paint, P.mech]) for (let i = 0; i < s.p.length; i += 3) r2 = Math.max(r2, s.p[i]! ** 2 + s.p[i + 1]! ** 2 + s.p[i + 2]! ** 2);
-    this.radius = Math.sqrt(r2);
+    this.radius = D.radius ?? Math.sqrt(r2);
 
     const art = shared(world);
     const paint = this.solid(art.paint, 'ship-paint', 'vec3(0.34, 0.335, 0.325)', 1.07), mech = this.solid(art.mech, 'ship-mech', 'vec3(0.3, 0.29, 0.27)', 1.1);
     this.mesh(P.paint.build(D.tile[0]), paint).name = 'hull';
     this.mesh(P.mech.build(D.tile[1]), mech).name = 'mech';
 
-    this.decals = markings(D.number, D.name);
+    this.mechMat = mech;
+
+    if (P.decal.p.length) this.decals = markings(D.number, D.name);
     const decal = this.keep(patchLit(new THREE.MeshStandardMaterial({ map: this.decals, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0.05 }), stage.lit, { key: 'ship-decal' }));
     const dm = this.mesh(P.decal.build(1), decal);
     dm.castShadow = false;
@@ -478,11 +483,11 @@ export class Rig implements PlayerCraft {
     this.stage.fx.add(this.fx);
   }
 
-  private keep<T extends THREE.Material>(m: T): T {
+  protected keep<T extends THREE.Material>(m: T): T {
     this.mats.push(m);
     return m;
   }
-  private mesh(g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh {
+  protected mesh(g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh {
     const o = new THREE.Mesh(g, m);
     this.geos.push(g);
     o.castShadow = o.receiveShadow = true;
@@ -749,7 +754,7 @@ export class Rig implements PlayerCraft {
     for (const { mesh } of this.movers) mesh.dispose();
     this.heads?.dispose();
     this.barrels?.dispose();
-    this.decals.dispose();
+    this.decals?.dispose();
     // The last ship's materials outlive it by one swap: they keep the compiled shaders alive for its successor.
     const s = shared(this.world);
     for (const m of s.last) m.dispose();

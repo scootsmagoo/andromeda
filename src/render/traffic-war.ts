@@ -5,6 +5,7 @@ import { FACTIONS } from '../universe/civ';
 import { PIRATES, type ShipClass } from './hulls';
 import type { Body, Ordnance } from './ordnance';
 import type { Ship, Traffic } from './traffic';
+import { CRIPPLED, GRACE, Prizes } from './traffic-prize';
 
 /**
  * How other people fight. A ship in a fight is flown from here instead of by its job in traffic.ts:
@@ -121,8 +122,10 @@ export class War {
 
   // ------------------------------------------------------------ who fights whom
 
+  /** Crippled or surrendered: nothing to do with any fight. */
+  out(s: Ship) { return s.adrift || s.hove || s.held; }
   enemy(s: Ship, o: Ship): boolean {
-    if (s === o || s.side === o.side || o.dead || o.going) return false;
+    if (s === o || s.side === o.side || o.dead || o.going || this.out(o)) return false;
     const f = s.fight, g = o.fight;
     if (f?.battle) return g?.battle === f.battle || (g?.prey === s.side);
     if (o.side === PIRATES && s.side !== PIRATES) return !!g && (g.prey !== null || g.foe !== null || s.role === 'patrol');
@@ -169,6 +172,7 @@ export class War {
       return;
     }
     if (s.dead || s.here < 0.5) return;
+    if (s.held || (mine && s.adrift && s.out < GRACE)) { if (point) this.ord?.hullHit(point, s.vel, 0.8); return; }
     const from = mine ? null : tr.ships.find((q) => q.id === by), at = point ?? s.pos;
     // Tied up at a dock, or caught by a stray round in somebody else's quarrel: sparks and nothing more.
     const safe = s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2) || (from && !this.enemy(from, s) && !this.enemy(s, from));
@@ -180,7 +184,15 @@ export class War {
     if (mine) s.mine += damage;
     const k = Math.pow(damage / 8, 0.45);
     if (held) this.ord?.shieldHit(s, at, clamp(0.5 * k, 0.35, 1.5), this.tint(s)); else this.ord?.hullHit(at, s.vel, clamp(0.8 * k * Math.pow(s.radius / 15, 0.3), 0.7, 7));
+    // The player's guns stop a ship before they finish it. After that it takes meaning it.
+    if (mine && Prizes.spared(s) && s.hull < s.hullMax * CRIPPLED(s.cls)) {
+      s.hull = Math.max(s.hull, s.hullMax * CRIPPLED(s.cls) * 0.6);
+      if (!s.hostile) this.provoke(s);
+      this.tr.cripple(s.id);
+      return;
+    }
     if (s.hull <= 0) { this.kill(s, by); return; }
+    if (s.adrift) return;
     if (mine) {
       s.grudge += damage;
       if (!s.hostile && (s.grudge > SLIP || s.side === PIRATES)) this.provoke(s);
@@ -208,19 +220,32 @@ export class War {
 
   /** The player has gone too far with this one. Its friends think so too. */
   provoke(s: Ship) {
-    if (s.hostile || s.dead) return;
+    if (s.hostile || s.dead || s.adrift) return;
+    if (s.hove) this.tr.heave(s.id, false);
     if (s.fight?.battle) { this.anger(s.side, s.pos, s.fight.battle); return; }
     s.hostile = true;
     const f = this.enlist(s, 'player');
     if (!armed(s.cls)) { f.mode = 'flee'; f.t = 26; }
-    if (s.side >= 0 && s.side !== PIRATES) this.anger(s.side, s.pos, null); else if (s.side === PIRATES) for (const o of this.tr.ships) if (o.side === PIRATES && o.fight && o.pos.distanceTo(s.pos) < 8e3) { o.hostile = true; o.fight.prey = 'player'; if (o.fight.mode === 'hold') o.fight.mode = 'close'; }
+    if (s.side !== PIRATES) this.outcry(s); else if (s.side === PIRATES) for (const o of this.tr.ships) if (o.side === PIRATES && o.fight && !this.out(o) && o.pos.distanceTo(s.pos) < 8e3) { o.hostile = true; o.fight.prey = 'player'; if (o.fight.mode === 'hold') o.fight.mode = 'close'; }
+    this.tr.onProvoke(s);
+  }
+  /** Its own people, and for somebody with none, whatever patrol is in sight. */
+  private outcry(s: Ship) {
+    const home = this.tr.homeId;
+    if (s.side >= 0) this.anger(s.side, s.pos, null);
+    else if (s.side === -1 && home >= 0 && this.tr.ships.some((o) => o.side === home && o.role === 'patrol' && !this.out(o) && o.pos.distanceTo(s.pos) < 8e3)) this.anger(home, s.pos, null);
+  }
+  /** Boarded by force. The same quarrel as shooting at it, but for the ship itself, which is past quarrelling. */
+  trespass(s: Ship) {
+    if (s.side === PIRATES || s.side < -1) return;
+    this.outcry(s);
     this.tr.onProvoke(s);
   }
   private anger(side: number, at: THREE.Vector3, battle: Battle | null) {
     const first = !this.foes.has(side);
     this.foes.add(side);
     for (const o of this.tr.ships) {
-      if (o.side !== side || o.dead || o.hostile || !armed(o.cls)) continue;
+      if (o.side !== side || o.dead || o.hostile || this.out(o) || !armed(o.cls)) continue;
       if (battle ? o.fight?.battle !== battle : o.pos.distanceTo(at) > 14e3 || (o.cls === 'capital' && o.variant === 0) || o.job === 'tail') continue;
       o.hostile = true;
       if (!battle) this.enlist(o, 'player');
@@ -257,7 +282,7 @@ export class War {
     s.fight = null; s.hostile = false;
     if (f.was === 'patrol' && s.station) { s.job = 'patrol'; s.age = 0; s.next = 160; return; }
     s.job = 'leave'; s.age = 0; s.goal.copy(s.v).normalize();
-    if (s.goal.lengthSq() < 0.5) s.goal.set(0, 0, -1).applyQuaternion(s.quat);
+    if (s.goal.lengthSq() < 0.5) s.goal.set(0, 0, -1).applyQuaternion(s.own);
   }
 
   // ------------------------------------------------------------ every frame
@@ -269,7 +294,7 @@ export class War {
     for (const s of tr.ships) {
       s.grudge = Math.max(0, s.grudge - dt * 3);
       s.quiet += dt;
-      regain(s, s.quiet, dt);
+      if (!s.adrift) regain(s, s.quiet, dt);
       const f = s.fight;
       if (!f) continue;
       busy++;
@@ -298,7 +323,7 @@ export class War {
     // Enough of them to matter, and no more: this is not a parade.
     let room = 2 + bad.length - all.reduce((n, s) => n + (s.fight?.prey === PIRATES && !s.fight.battle && s.side !== PIRATES ? 1 : 0), 0);
     for (const s of all) {
-      if (room <= 0 || busy >= FIGHTERS || s.fight || s.dead || s.going || s.role !== 'patrol' || s.side === PIRATES || s.job === 'tail' || s.job === 'form' || s.here < 1) continue;
+      if (room <= 0 || busy >= FIGHTERS || s.fight || s.dead || s.going || s.role !== 'patrol' || this.out(s) || s.side === PIRATES || s.job === 'tail' || s.job === 'form' || s.here < 1) continue;
       if (bad.some((q) => q.pos.distanceTo(s.pos) < 9e3)) { this.enlist(s, PIRATES); busy++; room--; }
     }
   }
@@ -315,7 +340,7 @@ export class War {
     }
     this.battles = this.battles.filter((q) => q.won === null);
   }
-  fit(s: Ship) { return !s.dead && !s.going && this.tr.ships.includes(s); }
+  fit(s: Ship) { return !s.dead && !s.going && !this.out(s) && this.tr.ships.includes(s); }
 
   // ------------------------------------------------------------ flying
 
@@ -391,7 +416,7 @@ export class War {
     if (s.going) s.vel.addScaledVector(nose, s.flash * 900 * dt);
     s.thrust += (saturate(0.45 + speed / (pace * 2.4)) - s.thrust) * damp(2, dt);
     // Back into its own axes.
-    if (s.body) { qa.copy(s.body.quat).invert(); s.v.copy(s.vel).applyQuaternion(qa); s.quat.copy(qa).multiply(s.at); } else { s.v.copy(s.vel); s.quat.copy(s.at); }
+    if (s.body) { qa.copy(s.body.quat).invert(); s.v.copy(s.vel).applyQuaternion(qa); s.own.copy(qa).multiply(s.at); } else { s.v.copy(s.vel); s.own.copy(s.at); }
     s.p.addScaledVector(s.v, dt);
     tr.solid(s);
     tr.export(s);
@@ -405,7 +430,7 @@ export class War {
   private gone(b: Body) {
     if (b === this.tr.player) return !this.tr.player.alive;
     const s = b as Ship;
-    return s.dead || s.going || !this.tr.ships.includes(s);
+    return s.dead || s.going || this.out(s) || !this.tr.ships.includes(s);
   }
 
   /** Returns how hard to push. */

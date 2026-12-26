@@ -345,26 +345,27 @@ export class Signs {
   private x = 4;
   private y = 4;
   private dead = false;
-  constructor(readonly S = 1024) {
-    this.c.width = this.c.height = S;
+  constructor(readonly S = 1024, readonly H = S) {
+    this.c.width = S;
+    this.c.height = H;
     this.g = this.c.getContext('2d')!;
     this.g.fillStyle = '#000';
-    this.g.fillRect(0, 0, S, S);
+    this.g.fillRect(0, 0, S, H);
     this.tex = new THREE.CanvasTexture(this.c);
     this.tex.anisotropy = 8;
     void Promise.all(['600', '500'].map((f) => document.fonts?.load(`${f} 40px "Barlow Semi Condensed"`))).then(() => { if (!this.dead) this.redraw(); }).catch(() => undefined);
   }
   private redraw() {
     this.g.fillStyle = '#000';
-    this.g.fillRect(0, 0, this.S, this.S);
+    this.g.fillRect(0, 0, this.S, this.H);
     for (const j of this.jobs) j();
     this.tex.needsUpdate = true;
   }
   private slot(w: number, h: number) {
     if (this.x + w + 4 > this.S) { this.x = 4; this.y += 60; }
-    const x = this.x, y = Math.min(this.y, this.S - h - 4);
+    const x = this.x, y = Math.min(this.y, this.H - h - 4);
     this.x += w + 6;
-    return { x, y, uv: [x / this.S, 1 - (y + h) / this.S, (x + w) / this.S, 1 - y / this.S] as [number, number, number, number], aspect: w / h };
+    return { x, y, uv: [x / this.S, 1 - (y + h) / this.H, (x + w) / this.S, 1 - y / this.H] as [number, number, number, number], aspect: w / h };
   }
   cell(s: string) {
     const have = this.cells.get(s);
@@ -592,6 +593,9 @@ const COLOR = /* glsl */ `
   #ifdef ROOMS
     if (gKind != 3.0 && gKind != 9.0 && gKind != 14.0 && gKind != 16.0) gBake = L * uDim; else if (gKind == 3.0) gEmit *= mix(vec3(1.0), uDim, 0.6);
     gSky = uOpen; gSun = uShadowOn > 0.5 ? stat((uShadowM * vec4(vLP + normalize(vLN) * 0.6, 1.0)).xyz, 0.0004) * step(0.01, uOpen) : 0.0;
+    #ifdef OPEN
+    gSky = gSun = 1.0; if (gKind != 3.0) gEmit *= uDim;
+    #endif
   #elif defined(INSIDE)
     if (gKind != 3.0 && gKind != 9.0 && gKind != 14.0 && gKind != 16.0) gBake = L;
     gSky = 0.0;
@@ -670,9 +674,9 @@ const EMIT = /* glsl */ `
   #endif
 }`;
 
-/** `station`: outside of a station. `inside`: its decks. `ship`: instanced craft. `flag`, `bay`, `rooms`: the same for a flagship, which can burn, and has rooms the sun may reach. */
-export function hullMaterial(lit: LitUniforms, u: HullUniforms, mode: 'station' | 'inside' | 'ship' | 'flag' | 'bay' | 'rooms'): THREE.MeshStandardMaterial {
-  const def = { station: ['STATION'], inside: ['STATION', 'INSIDE'], ship: [], flag: ['STATION', 'FLAG'], bay: ['STATION', 'INSIDE', 'BAY'], rooms: ['STATION', 'INSIDE', 'ROOMS'] }[mode].map((d) => `#define ${d}`).join('\n');
+/** `station`: outside of a station. `inside`: its decks. `ship`: instanced craft. `flag`, `bay`, `rooms`: the same for a flagship, which can burn, and has rooms the sun may reach. `open`: baked lamplight under an open sky. */
+export function hullMaterial(lit: LitUniforms, u: HullUniforms, mode: 'station' | 'inside' | 'ship' | 'flag' | 'bay' | 'rooms' | 'open'): THREE.MeshStandardMaterial {
+  const def = { station: ['STATION'], inside: ['STATION', 'INSIDE'], ship: [], flag: ['STATION', 'FLAG'], bay: ['STATION', 'INSIDE', 'BAY'], rooms: ['STATION', 'INSIDE', 'ROOMS'], open: ['STATION', 'INSIDE', 'ROOMS', 'OPEN'] }[mode].map((d) => `#define ${d}`).join('\n');
   const burns = mode === 'flag' || mode === 'rooms';
   return patchLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }), lit, {
     key: `hull-${mode}`,

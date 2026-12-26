@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { StationKind } from '../universe/civ';
+import type { Post } from '../universe/keepers';
 import { Mess, Quarters, STREET, School, Street } from './flagship-decks';
 import { BRIDGE, DECK, GARDEN, LENGTH, REACTOR, ShipHull } from './flagship-hull';
 import type { Floor, P3, Room } from './flagship-rooms';
@@ -27,6 +28,8 @@ export interface Deck {
   readonly berths: { pos: THREE.Vector3; dir: THREE.Vector3 }[];
   readonly approach: THREE.Vector3;
   readonly walks: { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[];
+  /** Keepers of counters, where there are any. Empty until the decks are built. */
+  readonly posts?: Post<THREE.Vector3>[];
   readonly ready: boolean;
   guest: THREE.Vector3 | null;
   toLocal(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
@@ -69,6 +72,8 @@ export class Flagship implements Deck {
   readonly approach = v3(DECK).add(new THREE.Vector3(0, 15, 1500));
   /** Everywhere somebody might stand or stroll in the zone the camera is in. Changes with `zone`. */
   readonly walks: { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[] = [];
+  /** The deck chief and the ship's armoury, both in the hangar. */
+  readonly posts: Post<THREE.Vector3>[] = [];
   guest: THREE.Vector3 | null = null;
   /** Which part of the ship the camera is in. Only lifts lead from one to another. */
   zone: Zone = 'decks';
@@ -221,7 +226,7 @@ export class Flagship implements Deck {
   }
 
   private *furnish(): Generator<void, void> {
-    const k = new Kit(), d = new HallDeck(k, LIVERY, this.signs!, this.def.seed ^ 0x77, this.def.name, this.def.faction, 1, { open: true, lifts: 'LIFTS', shops: SHOPS }), O = this.offset;
+    const k = new Kit(), d = new HallDeck(k, LIVERY, this.signs!, this.def.seed ^ 0x77, this.def.name, this.def.faction, 1, { open: true, lifts: 'LIFTS', shops: SHOPS, hall: ['yard', 'arms'], row: [], names: { yard: 'Deck chief', arms: 'Armoury' } }), O = this.offset;
     const mat = hullMaterial(this.world.lit, this.u, 'bay');
     this.trash.push(mat);
     yield* d.build();
@@ -245,6 +250,7 @@ export class Flagship implements Deck {
     this.hall.push(b);
     this.group.add(b, this.guestBlob);
     this.settle('decks', FLOORS.map((q) => ({ ...q, y: 0, h: q.x0 < 60 && q.x1 <= 60 ? 40 : 13 })), d.blocks, d.walks);
+    for (const p of d.posts) this.posts.push({ role: p.role, pos: new THREE.Vector3(p.x, 0, p.z).add(O), face: new THREE.Vector3(p.dx, 0, p.dz), front: new THREE.Vector3(p.fx, 0, p.fz).add(O) });
     const stop = (name: string, p: P3, face: P3) => { const pos = v3(p).add(O); this.lifts.push({ name, pos, face: v3(face), zone: 'decks' }); this.calls.push({ pos }); };
     stop('Hangar', [-56.6, 0, 24], [1, 0, 0]);
     stop('Promenade', [86, 0, 105], [0, 0, -1]);
@@ -542,7 +548,7 @@ export class Flagship implements Deck {
     this.signs?.dispose();
     this.shade = this.signs = this.hull = this.covers = null;
     this.u.uShadowOn!.value = 0;
-    for (const a of [this.trash, this.mainMesh, this.midMesh, this.nearMesh, this.hall, this.cabins, this.walks, this.lifts, this.calls, this.turrets, this.guns, this.bays, ...Object.values(this.strolls)]) a.length = 0;
+    for (const a of [this.posts, this.trash, this.mainMesh, this.midMesh, this.nearMesh, this.hall, this.cabins, this.walks, this.lifts, this.calls, this.turrets, this.guns, this.bays, ...Object.values(this.strolls)]) a.length = 0;
     this.levels.clear();
     this.lights.reset();
     this.lights.flush();

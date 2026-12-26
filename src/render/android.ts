@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { Rng } from '../core/rng';
+import { SMALL_ARM, type ArmId } from '../universe/smallarms';
+import { carry, elbow, reachFor, seat, setSeat, shorten, slideBack, wrists } from './android-hold';
 import { sdfMesh, smin, type Sdf } from './life';
 import { patchLit } from './lit';
 import { NOISE_GLSL } from './shaders/common';
+import { ArmMesh, nearDepth } from './sidearms';
 import type { World } from './world';
 
 export interface AndroidPose {
@@ -23,6 +26,16 @@ export interface AndroidPose {
   lookPitch: number;
   /** 0..1 landing squash. */
   crouch: number;
+  /** Gun in hand rather than put away. Only matters once something is held. */
+  armed?: boolean;
+  /** 0 carried or fired from the hip, 1 along the sights. */
+  aim?: number;
+  /** Where the gun points, radians upwards. Left out, it follows the head. */
+  pitch?: number;
+  /** Recoil right now: the weapon's kick, dying away. */
+  kick?: number;
+  /** 0..1 through a reload, 0 when not. */
+  reload?: number;
 }
 
 type V3 = [number, number, number];
@@ -30,15 +43,15 @@ type V3 = [number, number, number];
 // ---------------------------------------------------------------------------------------------
 // Skeleton. Metres, feet at 0, facing -Z, so +X is the android's right.
 
-const B = {
+export const B = {
   pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4,
   armR: 5, foreR: 6, handR: 7, fingR: 8, tipR: 9, armL: 10, foreL: 11, handL: 12, fingL: 13, tipL: 14,
   thighR: 15, shinR: 16, footR: 17, toeR: 18, thighL: 19, shinL: 20, footL: 21, toeL: 22,
   tail: 23, // four in a row
 } as const;
 const HIP_X = 0.092, HIP_Y = 0.92, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, BALL = 0.085, HEEL = 0.055;
-const SH: V3 = [0.17, 1.4, 0.012];
-const UPPER = 0.275, FORE = 0.245;
+export const SH: V3 = [0.17, 1.4, 0.012];
+export const UPPER = 0.275, FORE = 0.245;
 /** Arms hang this far out while modelling, so sleeves and ribs keep apart. */
 const SPLAY = 0.62, CS = Math.cos(SPLAY), SS = Math.sin(SPLAY);
 const PELVIS_Y = 0.95, SPINE_Y = 1.05, CHEST_Y = 1.2, NECK_Y = 1.475, HEAD_Y = 1.555;
@@ -429,8 +442,9 @@ function buildParts(): Part[] {
 }
 
 /** Meshes every part, bakes creases and worn edges into the vertices, and joins the lot into one skin. */
-function* buildBody(): Generator<void, THREE.BufferGeometry> {
-  const parts = buildParts();
+/** The whole android, or only its arms from the elbow down, cut finer for looking at from inside. */
+export function* buildBody(arms = false): Generator<void, THREE.BufferGeometry> {
+  const parts = arms ? buildParts().filter((p) => p.arm && p.kind !== K.scarf) : buildParts();
   const toArm = (x: number, y: number): [number, number] => [(x - SH[0]) * CS + (y - SH[1]) * SS, -(x - SH[0]) * SS + (y - SH[1]) * CS];
   const boxes = parts.map((p) => {
     if (!p.arm) return [...p.min, ...p.max];
@@ -452,7 +466,7 @@ function* buildBody(): Generator<void, THREE.BufferGeometry> {
   const pos: number[] = [], nrm: number[] = [], mat: number[] = [], edge: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [];
   const w: number[] = [];
   for (const p of parts) {
-    const c = p.cell * (p.kind === K.rubber ? 1.75 : p.kind === K.cloth ? 1.25 : p.kind === K.scarf || p.kind === K.strap ? 1.15 : 1.4);
+    const c = p.cell * (p.kind === K.rubber ? 1.75 : p.kind === K.cloth ? 1.25 : p.kind === K.scarf || p.kind === K.strap ? 1.15 : 1.4) * (arms ? 0.8 : 1);
     const g = yield* sdfMesh({ sdf: p.sdf, min: p.min, max: p.max, cell: [c, c, c] }), gp = g.attributes.position!.array, gn = g.attributes.normal!.array, gi = g.index!.array, n = gp.length / 3;
     const base = pos.length / 3, buried: boolean[] = [];
     for (let i = 0; i < n; i++) {
@@ -510,7 +524,7 @@ function* buildBody(): Generator<void, THREE.BufferGeometry> {
   return g;
 }
 
-function buildSkeleton(): THREE.Bone[] {
+export function buildSkeleton(): THREE.Bone[] {
   const b: THREE.Bone[] = [];
   const make = (i: number, parent: number, x: number, y: number, z: number) => {
     const o = new THREE.Bone();
@@ -655,6 +669,25 @@ const FRAG_EMIT = /* glsl */ `
     if (uJet > 0.01) { vec3 d = vec3(abs(vBP.x) - 0.108, vBP.y - 0.9, vBP.z - 0.19); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.7, 0.85, 1.3) * uJet * uGain * 0.16 / (0.03 + dot(d, d)) * max(0.0, dot(normalize(vBN), normalize(-d)) * 0.8 + 0.2); }
   }`;
 
+export const skinUniforms = (bounce: THREE.Color) => ({
+  uFill: { value: 0.1 }, uGain: { value: 1 }, uJet: { value: 0 }, uDusty: { value: 0.5 }, uDust: { value: new THREE.Color(0.3, 0.25, 0.2) },
+  uEye: { value: new THREE.Vector4(0, 0, 0, 2.2) }, uLids: { value: new THREE.Vector2(1, 0) }, uBounce: { value: bounce },
+});
+/** `near`: for hands seen from inside, which must not sink into walls. */
+export function androidSkin(world: World, u: ReturnType<typeof skinUniforms>, near = false) {
+  const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 }), world.self, {
+    key: near ? 'android-near' : 'android',
+    uniforms: { ...u, uDetail: { value: world.tex.detail } },
+    vertPars: 'attribute vec4 aMat; attribute float aEdge; varying vec3 vBP; varying vec3 vBN; varying vec4 vM; varying float vEd;',
+    vertBegin: 'vBP = position; vBN = normal; vM = aMat; vEd = aEdge;',
+    fragPars: FRAG_PARS, color: FRAG_COLOR,
+    rough: 'roughnessFactor = gRough;',
+    normal: 'metalnessFactor = gMetal; normal = tilt(normal, gH);',
+    emissive: FRAG_EMIT,
+  });
+  return near ? nearDepth(mat) : mat;
+}
+
 const FLAME_VERT = /* glsl */ `
 varying vec3 vP, vE, vW;
 void main() {
@@ -734,10 +767,7 @@ export class Android {
   private flames: THREE.Mesh[] = [];
   private contact!: THREE.Mesh;
   private trash: { dispose(): void }[] = [];
-  private u = {
-    uFill: { value: 0.1 }, uGain: { value: 1 }, uJet: { value: 0 }, uDusty: { value: 0.5 }, uDust: { value: new THREE.Color(0.3, 0.25, 0.2) },
-    uEye: { value: new THREE.Vector4(0, 0, 0, 2.2) }, uLids: { value: new THREE.Vector2(1, 0) }, uBounce: { value: this.ambient },
-  };
+  private u = skinUniforms(this.ambient);
   private flameU = { uPow: { value: 0 }, uTime: { value: 0 } };
   private feet = { value: [new THREE.Vector4(), new THREE.Vector4()] };
   private bodyShade = { value: 1 };
@@ -772,17 +802,13 @@ export class Android {
   private gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 1, hx: 0, hy: 0 };
   private tail = Array.from({ length: TAILS }, () => ({ a: -0.1, va: 0, b: 0, vb: 0 }));
 
+  /** What is carried, drawn or not. */
+  private gun: ArmMesh | null = null;
+  private next: ArmId | null = null;
+  private grip = { drawn: 0, aim: 0, hip: 0, run: 0, kick: 0, raise: 0, hold: 0, yaw: 0, pitch: 0 };
+
   constructor(private world: World) {
-    const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 }), world.self, {
-      key: 'android',
-      uniforms: { ...this.u, uDetail: { value: world.tex.detail } },
-      vertPars: 'attribute vec4 aMat; attribute float aEdge; varying vec3 vBP; varying vec3 vBN; varying vec4 vM; varying float vEd;',
-      vertBegin: 'vBP = position; vBN = normal; vM = aMat; vEd = aEdge;',
-      fragPars: FRAG_PARS, color: FRAG_COLOR,
-      rough: 'roughnessFactor = gRough;',
-      normal: 'metalnessFactor = gMetal; normal = tilt(normal, gH);',
-      emissive: FRAG_EMIT,
-    });
+    const mat = androidSkin(world, this.u);
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat);
     this.mesh.visible = false;
     this.mesh.add(this.bones[0]!);
@@ -853,6 +879,28 @@ export class Android {
     this.trash.push(cg, cm);
   }
 
+  /** Gives the android a weapon to carry, or takes it away. `pose.armed` says whether it is in hand or put away. */
+  hold(id: ArmId | null) {
+    if (id === this.next) return;
+    this.next = id;
+    // Swaps happen on the way up from wherever guns are kept.
+    if (!this.gun || this.grip.drawn < 0.05) this.take();
+  }
+  private take() {
+    this.gun?.dispose();
+    this.gun = this.next ? new ArmMesh(this.world, this.next) : null;
+    this.grip.drawn = 0;
+    if (this.gun) this.group.add(this.gun);
+  }
+  /** End of the barrel in scene space, camera at the origin. False when there is nothing in hand. */
+  muzzle(out: THREE.Vector3): boolean {
+    if (!this.gun || this.grip.drawn < 0.6) return false;
+    out.copy(this.gun.points.muzzle).applyQuaternion(this.gun.quaternion).add(this.gun.position).applyQuaternion(this.group.quaternion).add(this.group.position);
+    return true;
+  }
+  /** The gun in hand: `motion` drives its slide, magazine and lamps. */
+  get weapon(): ArmMesh | null { return this.gun; }
+
   wave() {
     this.waving = 2.6;
   }
@@ -868,7 +916,9 @@ export class Android {
     const o = this.out, wg = this.wGround, wj = (1 - wg) * this.wJet, wa = (1 - wg) * (1 - this.wJet), ws = this.wSwim;
     for (let i = 0; i < C.n; i++) o[i] = lerp(ground[i]! * wg + air[i]! * wa + jet[i]! * wj, swim[i]!, ws);
     this.waveOver(o, dt, time);
+    this.shoulder(o, dt, p);
     this.solve(o, p, dt);
+    this.wield(o, time, p);
     this.wind(dt, time, p);
     this.face(dt, time, p);
     this.effects(dt, time, p);
@@ -1127,6 +1177,82 @@ export class Android {
     o[C.hRoll] = o[C.hRoll]! - 0.13 * w;
   }
 
+  /** Before the bones are set: how much of a grip there is, and what the back and shoulders do about it. */
+  private shoulder(o: Float32Array, dt: number, p: AndroidPose) {
+    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
+    g.drawn = clamp(g.drawn + (out ? dt / 0.42 : -dt / 0.34), 0, 1);
+    if (swap && g.drawn === 0) this.take();
+    const kick = p.kick ?? 0;
+    g.kick += (kick - g.kick) * damp(kick > g.kick ? 60 : 22, dt);
+    g.hold = kick > 0.02 ? 1.3 : Math.max(0, g.hold - dt);
+    g.aim += (saturate(p.aim ?? 0) - g.aim) * damp(14, dt);
+    g.hip += ((g.hold > 0 || (p.reload ?? 0) > 0 ? 1 : 0) - g.hip) * damp(g.hold > 0 ? 22 : 6, dt);
+    g.run += (smoothstep(2.6, 5.6, this.spd) - g.run) * damp(8, dt);
+    g.raise = Math.max(g.aim, g.hip) * smoothstep(0.4, 1, g.drawn);
+    g.yaw += (p.lookYaw - g.yaw) * damp(20, dt);
+    g.pitch += ((p.pitch ?? p.lookPitch) - g.pitch) * damp(20, dt);
+    if (!this.gun || g.raise < 0.001) return;
+    const two = SMALL_ARM[this.gun.arm].hands === 2, blade = two ? 0.52 : 0.12;
+    // Feet do what they like; from the belt up, everything turns to the mark and stands side on to it.
+    o[C.sYaw] = lerp(o[C.sYaw]!, -o[C.pYaw]! * 0.9 + clamp(g.yaw, -1.5, 1.5) * 0.68 - blade, g.raise);
+    o[C.sPitch] = lerp(o[C.sPitch]!, -o[C.pPitch]! * 0.6 + g.pitch * 0.42 - 0.07 + 0.09 * g.kick, g.raise);
+    o[C.sRoll] = lerp(o[C.sRoll]!, 0, g.raise);
+    o[C.hRoll] = o[C.hRoll]! - (two ? 0.13 : 0.04) * g.aim * g.raise;
+    o[C.hPitch] = o[C.hPitch]! - 0.05 * g.aim * g.raise;
+  }
+
+  /** After: puts the gun where it belongs and brings the hands to it. */
+  private wield(o: Float32Array, time: number, p: AndroidPose) {
+    const gun = this.gun, g = this.grip;
+    if (!gun) return;
+    const id = gun.arm, two = SMALL_ARM[id].hands === 2, bones = this.bones, pel = bones[B.pelvis]!, at = gun.points, t = p.reload ?? 0;
+    const beat = this.phase * TAU;
+    // Chest in body axes.
+    chestP.set(0, CHEST_Y - SPINE_Y, 0).applyQuaternion(bones[B.spine]!.quaternion).add(tb.set(0, SPINE_Y - PELVIS_Y, 0)).applyQuaternion(pel.quaternion).add(pel.position);
+    carry({ id, at, yaw: g.yaw, pitch: g.pitch, aim: g.aim, hip: g.hip, run: g.run, kick: g.kick, reload: t, swing: Math.sin(beat), beat: Math.cos(beat * 2), breath: Math.sin(time * 1.55) }, held);
+    // Carried and running poses ride with the hips.
+    held.pos.y += (o[C.py]! - this.drop) * (1 - g.raise * 0.35);
+    // Slung muzzle down across the pack, or on the thigh.
+    if (two) { kept.pos.set(0.085, 0.04, 0.292); kept.quat.setFromRotationMatrix(m4.makeBasis(ta.set(0, 0, 1), tb.set(0.89, -0.455, 0), tc.set(0.455, 0.89, 0))); }
+    else setSeat(kept, 0.112, -0.2, 0.01, -Math.PI / 2 - 0.06, 0, 0);
+    if (two) { kept.pos.applyQuaternion(chestQ).add(chestP); kept.quat.premultiply(chestQ); }
+    else {
+      const th = bones[B.thighR]!;
+      tq.copy(pel.quaternion).multiply(th.quaternion);
+      kept.pos.applyQuaternion(tq).add(ta.copy(th.position).applyQuaternion(pel.quaternion)).add(pel.position);
+      kept.quat.premultiply(tq);
+    }
+    // Hand to holster first, then both come up together.
+    const come = smoothstep(0.3, 1, g.drawn), near = smoothstep(0, 0.34, g.drawn);
+    now.pos.copy(kept.pos).lerp(held.pos, come);
+    now.pos.x += 0.16 * Math.sin(Math.PI * come);
+    now.pos.z -= 0.05 * Math.sin(Math.PI * come);
+    now.quat.copy(kept.quat).slerp(held.quat, come);
+    gun.position.copy(now.pos);
+    gun.quaternion.copy(now.quat);
+    gun.motion.x = slideBack(g.kick);
+    belt.set(-0.17, 1.0, -0.06).applyQuaternion(tq.copy(pel.quaternion)).setY(1.0 + o[C.py]! - this.drop);
+    gun.motion.y = wrists(now, at, t, belt, wR, wL).out;
+    if (near <= 0) return;
+    const lefty = two ? smoothstep(0.45, 0.95, g.drawn) : Math.max(smoothstep(0.35, 0.9, g.aim * g.drawn), t > 0 ? smoothstep(0, 0.1, t) * (1 - smoothstep(0.92, 1, t)) : 0);
+    for (const s of [1, -1] as const) {
+      const w = (s > 0 ? near : lefty) * (1 - (s > 0 ? this.waveAmt : 0));
+      if (w < 0.002) continue;
+      const k = s > 0 ? B.armR : B.armL, wrist = s > 0 ? wR : wL;
+      tc.set(s * SH[0], SH[1] - CHEST_Y, SH[2]).applyQuaternion(chestQ).add(chestP);
+      if (s < 0 && t === 0) shorten(tc, wrist.pos, now, (UPPER + FORE) * 0.985);
+      // Elbows hang, a little out.
+      tb.set(s * 0.55, -1, 0.28).applyQuaternion(tq.setFromAxisAngle(Y, g.yaw * g.raise));
+      reachFor(tc, wrist, tb, UPPER, FORE, chestQ, bent);
+      bones[k]!.quaternion.slerp(bent.upper, w);
+      bones[k + 1]!.quaternion.slerp(bent.fore, w);
+      bones[k + 2]!.quaternion.slerp(bent.hand, w);
+      const open = s < 0 && t > 0 ? 0.55 : s > 0 ? 1.08 : two ? 0.95 : 1.05;
+      bones[k + 3]!.quaternion.slerp(tq.setFromAxisAngle(Z, -s * open), w);
+      bones[k + 4]!.quaternion.slerp(tq.setFromAxisAngle(Z, -s * open * 1.15), w);
+    }
+  }
+
   /** Turns the mixed channels into bones: spine from hips up, legs by reaching for their ankles. */
   private solve(o: Float32Array, p: AndroidPose, dt: number) {
     const b = this.bones, wet = this.wSwim;
@@ -1308,6 +1434,7 @@ export class Android {
 
   dispose() {
     this.dead = true;
+    this.gun?.dispose();
     this.world.scene.remove(this.group);
     this.world.fx.remove(this.fx);
     for (const t of this.trash) t.dispose();
@@ -1318,3 +1445,4 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 const ta = new THREE.Vector3(), tb = new THREE.Vector3(), tc = new THREE.Vector3(), td = new THREE.Vector3();
 const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tq3 = new THREE.Quaternion(), tilt = new THREE.Quaternion(), idQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion();
 const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), eu = new THREE.Euler();
+const held = seat(), kept = seat(), now = seat(), wR = seat(), wL = seat(), bent = elbow(), chestP = new THREE.Vector3(), belt = new THREE.Vector3();

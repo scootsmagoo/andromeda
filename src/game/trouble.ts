@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Contact, Skirmish, Traffic } from '../render/traffic';
 import type { ShipClass } from '../render/hulls';
 import type { World } from '../render/world';
-import { MODEL } from '../universe/arms';
+import { modelOf } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
 import { encodeAddress } from '../universe/galaxy';
 import { PIRATE_SIDE, frontAt, lonelySpot, sideName, type Bounty, type Front } from '../universe/trouble';
@@ -40,6 +40,7 @@ export class Trouble {
     this.epoch = '';
     t.onKill = (v, by) => this.killed(v, by);
     t.onProvoke = (v) => this.provoked(v);
+    t.onAdrift = (v) => this.say(`${v.name} is adrift`, v.boardable ? 'Fly close and press L to board her. Or keep shooting, if you are in a mood.' : 'Engines out, nobody steering.');
     this.sync();
   }
 
@@ -67,8 +68,15 @@ export class Trouble {
   /** What each kill in a battle is worth. */
   private killed(v: Contact, by: string) {
     if (by !== 'player') return;
-    const p = this.deals.p;
-    p.score.kills++;
+    this.deals.p.score.kills++;
+    this.beaten(v);
+  }
+  /** A ship taken whole counts for as much as one in pieces. Returns whether anybody respectable will mind. */
+  taken(v: Contact) {
+    if (v.side !== PIRATE_SIDE && v.side >= 0 && !this.battle?.s.ids.includes(v.id)) this.deals.regard(v.side, v.cls === 'capital' ? -30 : -12);
+    else this.beaten(v, true);
+  }
+  private beaten(v: Contact, whole = false) {
     const hunt = this.hunts.find((h) => h.lead === v.id), B = this.battle;
     if (hunt) {
       this.deals.claim(hunt.b);
@@ -86,10 +94,10 @@ export class Trouble {
       const home = this.world.sys.civ.faction, pay = { interceptor: 220, gunship: 1100, capital: 12_000 }[v.cls as 'interceptor'] ?? 200;
       if (home) {
         this.deals.regard(home.id, 1.2);
-        this.say(`${v.name} destroyed`, `${home.short} pays ${cr(pay)} for pirates.`);
+        this.say(whole ? `${v.name} is out of business` : `${v.name} destroyed`, `${home.short} pays ${cr(pay)} for pirates.`);
         this.deals.earn(pay);
-      } else this.loot(v);
-    } else {
+      } else if (!whole) this.loot(v);
+    } else if (!whole) {
       this.deals.regard(v.side, v.role === 'capital' ? -30 : -9);
       this.loot(v);
     }
@@ -108,7 +116,7 @@ export class Trouble {
 
   /** How rough the company should be, 1 to 5, from what the player flies. */
   private get weight() {
-    const m = MODEL[this.deals.p.ship], s = this.deals.stats;
+    const m = modelOf(this.deals.p.ship), s = this.deals.stats;
     return Math.min(5, 1 + Math.log2(((m.hull + m.shield) / 220) * (s.hull / m.hull)) * 0.9 + s.guns * 0.12);
   }
 

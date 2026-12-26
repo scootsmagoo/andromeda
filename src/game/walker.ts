@@ -22,11 +22,18 @@ export class Walker {
   jetting = false;
   /** Camera over the shoulder. */
   third = true;
+  /** 0 hands free to 1 gun up: the body squares to the view and the camera moves in. */
+  ready = 0;
+  aiming = 0;
   bob = 0;
   private stride = 0;
   private eye = EYE;
   private squash = 0;
   private boom = 0.4;
+  /** Backed against a wall: no room for a camera outside the head. */
+  private squeezed = false;
+  /** Whether the view is really from outside just now. */
+  get outside() { return this.third && !this.squeezed; }
   readonly pose: AndroidPose = { speed: 0, strafe: 0, forward: 1, grounded: true, vy: 0, jet: false, swim: false, lookYaw: 0, lookPitch: 0, crouch: 0 };
   onStep: () => void = () => {};
   onLand: (v: number) => void = () => {};
@@ -47,6 +54,12 @@ export class Walker {
     this.pitch = -0.06;
   }
 
+  /** Throws the view about: recoil. */
+  jolt(pitch: number, yaw: number) {
+    this.pitch = clamp(this.pitch + pitch, -1.5, 1.5);
+    this.fwd.applyAxisAngle(this.on.up(this.pos, V()), yaw);
+  }
+  get lookPitch() { return this.pitch; }
   get speed() {
     return this.vel.length();
   }
@@ -120,7 +133,7 @@ export class Walker {
     } else this.bob *= 0.9;
 
     // From behind, the body turns to go where it is told. From inside, it faces what you look at.
-    const aim = this.third ? (s > 0.4 ? flat.clone().normalize() : this.face) : this.fwd;
+    const aim = this.third && this.ready < 0.5 ? (s > 0.4 ? flat.clone().normalize() : this.face) : this.fwd;
     this.face.addScaledVector(up, -this.face.dot(up)).normalize();
     const turn = Math.atan2(this.face.clone().cross(aim).dot(up), this.face.dot(aim));
     this.face.applyAxisAngle(up, turn * damp(this.third ? 9 : 30, dt)).normalize();
@@ -156,7 +169,7 @@ export class Walker {
     const eye = this.pos.clone().addScaledVector(up, this.eye + (this.third ? 0.12 : this.bob));
     if (this.third) {
       // Swing the camera out behind until something is in the way.
-      const reach = 3.5 + Math.min(this.speed, 14) * 0.06, out = V().copy(f).multiplyScalar(-1).addScaledVector(right, 0.17).addScaledVector(up, 0.06).normalize(), q = V();
+      const reach = 3.5 + Math.min(this.speed, 14) * 0.06 - this.ready * 1.1 - this.aiming * 0.9, out = V().copy(f).multiplyScalar(-1).addScaledVector(right, 0.17 + this.ready * 0.1 + this.aiming * 0.18).addScaledVector(up, 0.06).normalize(), q = V();
       let free = reach;
       for (let i = 1; i <= 8; i++) {
         const r = (reach * i) / 8;
@@ -166,7 +179,8 @@ export class Walker {
         }
       }
       this.boom = free < this.boom ? free : this.boom + (free - this.boom) * (dt > 0 ? damp(4, dt) : 1);
-      eye.addScaledVector(out, Math.max(this.boom, 0.35));
+      this.squeezed = this.boom < (this.squeezed ? 1.25 : 0.9);
+      if (!this.squeezed) eye.addScaledVector(out, this.boom);
     }
     pos.copy(eye).applyQuaternion(this.on.quat).add(this.on.pos);
     lookQuat(f, up, quat);

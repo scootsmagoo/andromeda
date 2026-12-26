@@ -22,7 +22,15 @@ export interface Walkers {
   uniform?: Float32Array;
   /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 255 goes by the seed. Read when a slot's seed changes. */
   cast?: Uint8Array;
+  /** Second colour to go with `uniform`, linear rgb. Left out, it is made from the first. */
+  trim?: Float32Array;
+  /**
+   * For people doing something in particular, `ACT` numbers each, in their own axes before scaling (feet at 0, facing -Z):
+   * right hand xyz and how much it matters, left hand likewise, crouch 0..1, lean forward and twist left in radians, limp 0..1.
+   */
+  act?: Float32Array;
 }
+export const ACT = 12;
 
 // ---------------------------------------------------------------------------------------------
 // Bodies. Each is a handful of solids tagged with the limb they follow and the colour they wear.
@@ -30,10 +38,11 @@ export interface Walkers {
 const LIMB = { trunk: 0, legR: 1, legL: 2, armR: 3, armL: 4, head: 5 } as const;
 const COL = { outer: 0, second: 1, skin: 2, dark: 3, trim: 4 } as const;
 interface Solid { f: Sdf; limb: number; col: number; k: number }
-interface Rig { hipX: number; hipY: number; kneeY: number; ankle: number; shX: number; shY: number; upper: number; elbow: number; neckY: number; headY: number; headZ: number; hem: number; eyeX: number; eyeY: number; eyeR: number; top: number; wide: number }
+interface Rig { hipX: number; hipY: number; kneeY: number; ankle: number; shX: number; shY: number; upper: number; elbow: number; /** Elbow to the middle of the palm. */ fore: number; neckY: number; headY: number; headZ: number; hem: number; eyeX: number; eyeY: number; eyeR: number; top: number; wide: number; splay: number }
 interface Folk { rig: Rig; solids: Solid[]; /** 0 eyes, 1 light bar, 2 lenses. */ face: number; metal: number }
 
-const SPLAY = 0.36, CS = Math.cos(SPLAY), SS = Math.sin(SPLAY);
+/** How far arms hang out from the body while modelling, so that hands and hips stay two things. */
+const SPLAY = 0.36;
 const cap = (x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, ra: number, rb = ra) => {
   const ux = bx - ax, uy = by - ay, uz = bz - az, px = x - ax, py = y - ay, pz = z - az;
   const t = saturate((px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz));
@@ -61,7 +70,7 @@ const column = (rows: readonly Row[], x: number, y: number, z: number) => {
 
 interface Build {
   h: number; hipY: number; hipX: number; shX: number; shY: number; arm: number; armR: number; legR: number; neck: number; headY: number;
-  trunk: readonly Row[]; hem: number; sleeve: number;
+  trunk: readonly Row[]; hem: number; sleeve: number; splay?: number;
 }
 const human = (h: number): Build => ({
   h, hipY: 0.5 * h, hipX: 0.055 * h, shX: 0.108 * h, shY: 0.808 * h, arm: 0.315 * h, armR: 0.03 * h, legR: 0.047 * h, neck: 0.845 * h, headY: 0.925 * h,
@@ -70,7 +79,7 @@ const human = (h: number): Build => ({
 });
 
 function limbs(b: Build, legCol: number, sleeveCol: number, handCol: number, boot = 1): { solids: Solid[]; elbow: number; upper: number; ankle: number; kneeY: number } {
-  const s: Solid[] = [], kneeY = b.hipY * 0.54, ankle = 0.05 * b.h, upper = b.arm * 0.53;
+  const CS = Math.cos(b.splay ?? SPLAY), SS = Math.sin(b.splay ?? SPLAY), s: Solid[] = [], kneeY = b.hipY * 0.54, ankle = 0.05 * b.h, upper = b.arm * 0.53;
   for (const m of [1, -1]) {
     const leg = m > 0 ? LIMB.legR : LIMB.legL, arm = m > 0 ? LIMB.armR : LIMB.armL, r = b.legR;
     s.push({ limb: leg, col: legCol, k: 0.02, f: (x, y, z) => smin(cap(x * m, y, z, b.hipX, b.hipY - 0.02, 0, b.hipX, kneeY, -0.004, r, r * 0.76), cap(x * m, y, z, b.hipX, kneeY, -0.004, b.hipX, ankle + 0.05, 0.006, r * 0.78, r * 0.66), 0.02) });
@@ -154,7 +163,7 @@ function folk(kind: number): Folk {
     face = 2; eyeX = 0.03; eyeY = 0.012; eyeR = 0.0165;
   } else if (kind === 3) {
     // Stocky folk from somewhere heavy: barrel chest, quilted wrap, braided whisker-tendrils.
-    b = { h: 1.38, hipY: 0.56, hipX: 0.112, shX: 0.232, shY: 1.04, arm: 0.47, armR: 0.06, legR: 0.098, neck: 1.08, headY: 1.2, hem: 0.36, sleeve: 0.07,
+    b = { h: 1.38, hipY: 0.56, hipX: 0.112, shX: 0.232, shY: 1.04, arm: 0.47, armR: 0.06, legR: 0.098, neck: 1.08, headY: 1.2, hem: 0.36, sleeve: 0.07, splay: 0.72,
       trunk: [skirt(0.36, 0.29, 0.235), [0.56, 0.272, 0.225, 0], [0.72, 0.258, 0.21, 0], [0.9, 0.262, 0.2, 0], [1.04, 0.236, 0.17, 0.01], [1.12, 0.13, 0.12, 0.01]] };
     const L = limbs(b, COL.second, COL.second, COL.skin, 1.35);
     S.push(...L.solids);
@@ -218,10 +227,12 @@ function folk(kind: number): Folk {
   const kneeY = b.hipY * 0.54, upper = b.arm * 0.53;
   return {
     solids: S, face, metal,
-    rig: { hipX: b.hipX, hipY: b.hipY - 0.02, kneeY, ankle: 0.05 * b.h, shX: b.shX, shY: b.shY, upper, elbow: upper, neckY: b.neck, headY: b.headY, headZ: 0, hem: b.hem, eyeX, eyeY, eyeR, top: b.h + 0.12, wide: b.shX + (b.arm + 0.16) * SS + 0.09 },
+    rig: { hipX: b.hipX, hipY: b.hipY - 0.02, kneeY, ankle: 0.05 * b.h, shX: b.shX, shY: b.shY, upper, elbow: upper, fore: b.arm - upper + 0.055, neckY: b.neck, headY: b.headY, headZ: 0, hem: b.hem, eyeX, eyeY, eyeR, top: b.h + 0.12, splay: b.splay ?? SPLAY, wide: b.shX + (b.arm + 0.16) * Math.sin(b.splay ?? SPLAY) + 0.09 },
   };
 }
 const KINDS = 6;
+/** Measurements of each body, for whoever puts things in its hands. */
+export const STATURE = Array.from({ length: KINDS }, (_, i) => { const r = folk(i).rig; return { shX: r.shX, shY: r.shY, upper: r.upper, fore: r.fore, hipY: r.hipY, legL: r.hipY - r.ankle, headY: r.headY, tall: r.top - 0.12 }; });
 /** Finished bodies, kept for the next city: they are the same people everywhere. */
 const wardrobe = new Map<string, THREE.BufferGeometry>();
 /** Same numbers, own buffers, so one crowd can be thrown away without undressing another. */
@@ -233,7 +244,7 @@ const share = (g: THREE.BufferGeometry) => {
 };
 
 function* meshFolk(f: Folk, cell: number, headCell: number, fat: number): Generator<void, THREE.BufferGeometry> {
-  const { rig: R, solids } = f, split = R.neckY + 0.005;
+  const { rig: R, solids } = f, CS = Math.cos(R.splay), SS = Math.sin(R.splay), split = R.neckY + 0.005;
   // Rough boxes round every solid, so each point only asks the few it is near.
   const q = 0.07, boxes = solids.map((s) => {
     const b = [9, 9, 9, -9, -9, -9];
@@ -306,7 +317,7 @@ function* meshFolk(f: Folk, cell: number, headCell: number, fat: number): Genera
 
 /** aAnim: stride phase 0..1, half the distance a planted foot travels under the body, what they do when standing, luck. */
 const RIG_VERT = /* glsl */ `
-  attribute vec4 aRig; attribute vec4 aAnim; uniform float uTime; uniform vec4 uLeg, uArm; uniform vec2 uTrunk;
+  attribute vec4 aRig; attribute vec4 aAnim, aHR, aHL, aAct; uniform float uTime; uniform vec4 uLeg, uArm; uniform vec3 uTrunk;
   vec2 rt(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
   // Ankle relative to the hip: forward is -z. x: along, y: lift.
   vec3 footAt(float ph, float T) {
@@ -315,14 +326,26 @@ const RIG_VERT = /* glsl */ `
     float k = (ph - D) / (1.0 - D), e = k * k * (3.0 - 2.0 * k) - 0.11 * sin(6.28318 * k);
     return vec3(mix(T, -T, e), 0.13 * sin(3.14159 * pow(k, 0.8)) * smoothstep(0.0, 0.2, T) + 0.04 * (1.0 - smoothstep(0.0, 0.4, k)), mix(0.75, -0.22, smoothstep(0.15, 0.95, k)));
   }
+  // Shoulders turn against the hips; the whole frame leans a little into the walk.
+  void trunk(inout vec3 p, inout vec3 n, float tu, float go, float shift, float still, float drop, float t) {
+    float hipY = uLeg.y, tall = smoothstep(hipY - 0.05, uTrunk.y, p.y), turn = aAct.z * tall - tu * tall;
+    p.zx = rt(p.zx, turn); n.zx = rt(n.zx, turn);
+    float lean = -(0.045 * go + aAct.y) * tall; p.yz = rt(p.yz - vec2(hipY, 0.0), lean) + vec2(hipY, 0.0); n.yz = rt(n.yz, lean);
+    p.x += shift * (0.022 - 0.03 * tall * tall); p.y += -drop + 0.004 * sin(t * 1.5) * tall * still;
+  }
   void rig(inout vec3 p, inout vec3 n) {
+    vec3 p0 = p, n0 = n;
     float limb = aRig.x, w = aRig.y, low = aRig.z, T = aAnim.y, go = smoothstep(0.02, 0.22, T), ph = aAnim.x, luck = aAnim.w, t = uTime + luck * 97.0;
-    float hipY = uLeg.y, legL = hipY - uLeg.w, still = 1.0 - go, kind = floor(aAnim.z + 0.5);
+    float hipY = uLeg.y, legL = hipY - uLeg.w, still = (1.0 - go) * (1.0 - aAct.w), kind = floor(aAnim.z + 0.5), busy = max(aHR.w, aHL.w), duck = aAct.x;
     // Standing people lean on one leg and then the other.
     float shift = sin(t * 0.43 + sin(t * 0.17) * 2.0) * still, beat = cos(12.56637 * (ph - 0.3));
-    float drop = 0.012 + (legL - sqrt(max(legL * legL - T * T * 0.62, 0.01))) - 0.014 * beat * go;
+    float drop = 0.012 + (legL - sqrt(max(legL * legL - T * T * 0.62, 0.01))) - 0.014 * beat * go + duck * legL * 0.46;
     vec3 fR = footAt(ph, T), fL = footAt(fract(ph + 0.5), T);
     fR *= go; fL *= go;
+    float tu = (fR.x - fL.x) * 0.22;
+    // Down on one knee, or as good as.
+    float coat = smoothstep(hipY - 0.12, hipY - 0.35, uTrunk.x), stride = duck * legL * (1.0 - 0.7 * coat);
+    fR.x += 0.24 * stride; fR.z += 0.7 * duck; fL.x -= 0.17 * stride;
     float side = p.x > 0.0 ? 1.0 : -1.0;
     if (limb > 0.5 && limb < 2.5) {
       vec3 f = limb < 1.5 ? fR : fL; float s = limb < 1.5 ? 1.0 : -1.0;
@@ -348,7 +371,9 @@ const RIG_VERT = /* glsl */ `
       float k = smoothstep(hipY, uTrunk.x, p.y), reach = (hipY - uTrunk.x) / hipY;
       float a = min(fR.x, fL.x), b = max(fR.x, fL.x), near = p.x > 0.0 ? fR.x : fL.x;
       float push = p.z < 0.0 ? mix(near, a, 0.6) : mix(near, b, 0.6);
-      p.z += push * k * reach * 0.86; p.y += abs(push) * k * 0.08;
+      p.z += push * k * reach * 0.86; p.y = max(p.y + abs(push) * k * 0.08, drop + 0.03 * duck);
+      // A coat goes over the knees of whoever kneels in it.
+      p.z -= duck * coat * 0.3 * uTrunk.z * smoothstep(0.02, -0.06, p.z) * sin(3.14159 * sqrt(k)) * 2.0; p.x *= 1.0 + 0.25 * duck * coat * k;
       p.xz *= 1.0 + 0.03 * k * sin(t * 2.0 + p.x * 9.0) * go;
     }
     if (limb > 2.5 && limb < 4.5) {
@@ -372,19 +397,32 @@ const RIG_VERT = /* glsl */ `
       q.yz = rt(q.yz, j.x); m.yz = rt(m.yz, j.x);
       q.xy = rt(q.xy, s * j.y); m.xy = rt(m.xy, s * j.y);
       p = mix(p, q + o, w); n = normalize(mix(n, m, w));
+      vec4 h = s > 0.0 ? aHR : aHL;
+      if (h.w > 0.0) {
+        // Hands with somewhere to be: two bones from the shoulder, wherever the trunk has taken it.
+        vec3 S = o, no = vec3(0.0, 1.0, 0.0), g = p0 - o, gn = n0; trunk(S, no, tu, go, shift, still, drop, t); S.y -= 0.02 * duck;
+        g.xy = rt(g.xy, -s * uArm.w); gn.xy = rt(gn.xy, -s * uArm.w);
+        vec3 a = h.xyz - S; float L1 = uArm.z, L2 = uTrunk.z, len = clamp(length(a), abs(L1 - L2) + 0.02, (L1 + L2) * 0.997); a = normalize(a);
+        vec3 b = normalize(vec3(s * 0.38, -1.0, 0.2)); b = normalize(b - a * dot(a, b));
+        float ca = clamp((L1 * L1 + len * len - L2 * L2) / (2.0 * L1 * len), -1.0, 1.0);
+        vec3 d = a * ca + b * sqrt(1.0 - ca * ca), f = normalize(a * len - d * L1), e = normalize(cross(b, a));
+        mat3 U = mat3(e, -d, cross(e, -d)), F = mat3(e, -f, cross(e, -f));
+        vec3 P = S + mix(U * g, d * L1 + F * (g + vec3(0.0, L1, 0.0)), low), N = normalize(mix(U * gn, F * gn, low));
+        vec3 r0 = p0, rn = n0; trunk(r0, rn, tu, go, shift, still, drop, t);
+        P = mix(r0, P, w); N = normalize(mix(rn, N, w));
+        trunk(p, n, tu, go, shift, still, drop, t);
+        p = mix(p, P, h.w); n = normalize(mix(n, N, h.w));
+        return;
+      }
     }
-    float tall = smoothstep(hipY - 0.05, uTrunk.y, p.y);
     if (limb > 4.5) {
       float yaw = still * (kind == 1.0 ? 0.32 * sin(t * 0.6) : 0.6 * smoothstep(0.3, 0.8, abs(sin(t * 0.19))) * sin(t * 0.31)) + go * 0.35 * smoothstep(0.6, 0.95, sin(t * 0.37)), nod = kind == 3.0 ? -0.42 * still : kind == 1.0 ? 0.09 * sin(t * 2.3) * still : 0.03 * sin(t * 0.5);
+      yaw *= 1.0 - busy; nod = mix(nod * (1.0 - busy) + aAct.y * 0.6, -0.5, aAct.w);
       vec3 o = vec3(0.0, uTrunk.y, 0.0), q = (p - o) * (1.0 + max(aAnim.z - kind, 0.0)), m = n; // Children have big heads.
       q.yz = rt(q.yz, nod); m.yz = rt(m.yz, nod); q.zx = rt(q.zx, yaw); m.zx = rt(m.zx, yaw);
       p = mix(p, q + o, w); n = normalize(mix(n, m, w));
     }
-    // Shoulders turn against the hips; the whole frame leans a little into the walk.
-    float tu = (fR.x - fL.x) * 0.22 * tall * (limb > 4.5 ? 0.0 : 1.0);
-    p.zx = rt(p.zx, -tu); n.zx = rt(n.zx, -tu);
-    float lean = -0.045 * go * tall; p.yz = rt(p.yz - vec2(hipY, 0.0), lean) + vec2(hipY, 0.0);
-    p.x += shift * (0.022 - 0.03 * tall * tall); p.y += -drop + 0.004 * sin(t * 1.5) * tall * still;
+    trunk(p, n, limb > 4.5 ? 0.0 : tu, go, shift, still, drop, t);
   }`;
 
 const FRAG_PARS = /* glsl */ `
@@ -413,7 +451,7 @@ const FRAG_COLOR = /* glsl */ `
       vec2 e = vec2(abs(h.x) - uFace.x, h.y - uFace.y); float r = uFace.z;
       if (uFace.w < 0.5 && gSkin > 0.5) {
         float d = length(e * vec2(0.8, 1.35)) / r;
-        float lid = step(-0.15, sin(uTime * 0.9 + vLuck * 50.0) + 0.99 * step(0.02, fract(uTime * 0.23 + vLuck * 13.0)));
+        float lid = step(0.0, vLuck) * step(-0.15, sin(uTime * 0.9 + vLuck * 50.0) + 0.99 * step(0.02, fract(uTime * 0.23 + vLuck * 13.0)));
         c = mix(c, c * 0.45, exp(-d * d * 0.35) * 0.6);
         c = mix(c, vec3(0.012), (1.0 - smoothstep(0.75, 1.05, d)) * lid); gR = mix(gR, 0.12, (1.0 - smoothstep(0.7, 1.0, d)) * lid);
         // Brow and mouth, barely.
@@ -471,7 +509,7 @@ const SKINS: Rgb[][] = [
 ];
 const SHELLS: Rgb[] = [[0.5, 0.47, 0.42], [0.3, 0.31, 0.31], [0.4, 0.34, 0.23], [0.22, 0.26, 0.28]];
 
-interface Swarm { mesh: THREE.InstancedMesh; anim: THREE.InstancedBufferAttribute; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; s: THREE.InstancedBufferAttribute; t: THREE.InstancedBufferAttribute; n: number }
+interface Swarm { mesh: THREE.InstancedMesh; anim: THREE.InstancedBufferAttribute; act: THREE.InstancedBufferAttribute[]; /** Coat, trousers, skin and trim, packed: there are only sixteen attributes to be had. */ dye: THREE.InstancedBufferAttribute[]; n: number }
 const NEAR_MAX = 44, FAR_RANGE = 260;
 
 /** Pedestrians. One draw per body type and level of detail; the shader does the walking. */
@@ -541,15 +579,15 @@ export class Crowd {
 
   private dress(f: Folk, i: number) {
     const R = f.rig, rig = {
-      uTime: this.u.uTime, uLeg: { value: new THREE.Vector4(R.hipX, R.hipY, R.kneeY, R.ankle) }, uArm: { value: new THREE.Vector4(R.shX, R.shY, R.upper, SPLAY) },
-      uTrunk: { value: new THREE.Vector2(Math.min(R.hem, R.hipY - 0.02), R.neckY) },
+      uTime: this.u.uTime, uLeg: { value: new THREE.Vector4(R.hipX, R.hipY, R.kneeY, R.ankle) }, uArm: { value: new THREE.Vector4(R.shX, R.shY, R.upper, R.splay) },
+      uTrunk: { value: new THREE.Vector3(Math.min(R.hem, R.hipY - 0.02), R.neckY, R.fore) },
     };
     const skin = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: f.metal }), this.lit, {
       key: 'crowd',
       uniforms: { ...this.u, ...rig, uDetail: { value: this.world.tex.detail }, uFace: { value: new THREE.Vector4(R.eyeX, R.eyeY, R.eyeR, f.face) }, uHead: { value: new THREE.Vector3(0, R.headY, 0) } },
-      vertPars: `${RIG_VERT}\nattribute vec4 aCol; attribute vec3 aA, aB, aS, aT; varying vec3 vBP; varying vec3 vBN; varying vec4 vC; varying float vAo; varying vec3 vIA, vIB, vIS, vIT; varying float vLuck;`,
+      vertPars: `${RIG_VERT}\nattribute vec4 aCol; attribute vec4 aL0, aL1, aL2; varying vec3 vBP; varying vec3 vBN; varying vec4 vC; varying float vAo; varying vec3 vIA, vIB, vIS, vIT; varying float vLuck;`,
       vertNormal: 'vec3 rp = position; rig(rp, objectNormal);',
-      vertBegin: 'transformed = rp; vBP = position; vBN = normal; vC = aCol; vAo = aRig.w; vIA = aA; vIB = aB; vIS = aS; vIT = aT; vLuck = aAnim.w;',
+      vertBegin: 'transformed = rp; vBP = position; vBN = normal; vC = aCol; vAo = aRig.w; vIA = aL0.xyz; vIB = vec3(aL0.w, aL1.xy); vIS = vec3(aL1.zw, aL2.x); vIT = aL2.yzw; vLuck = aAct.w > 0.5 ? -aAnim.w - 0.01 : aAnim.w;',
       fragPars: FRAG_PARS, color: FRAG_COLOR, rough: 'roughnessFactor = gR;',
       normal: 'normal = normalize(normal + vec3(gD.gb - 0.5, 0.0) * mix(0.55, 0.12, gSkin));',
       emissive: FRAG_EMIT,
@@ -571,7 +609,7 @@ export class Crowd {
       g.setAttribute(name, a);
       return a;
     };
-    const s = { anim: attr('aAnim', 4), a: attr('aA', 3), b: attr('aB', 3), s: attr('aS', 3), t: attr('aT', 3), n: 0 };
+    const s = { anim: attr('aAnim', 4), act: ['aHR', 'aHL', 'aAct'].map((k) => attr(k, 4)), dye: ['aL0', 'aL1', 'aL2'].map((k) => attr(k, 4)), n: 0 };
     const mesh = new THREE.InstancedMesh(g, mat, max);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
@@ -601,6 +639,12 @@ export class Crowd {
     const a = k === 5 ? vary(r.pick(SHELLS), 0.1) : vary(r.pick(CLOTH), 0.3), b = vary(r.pick(TROUSERS), 0.3);
     const t = k === 1 ? r.pick(HI_VIS) : k === 5 ? r.pick(HI_VIS) : vary(r.pick(TRIMS), 0.25), s = vary(r.pick(SKINS[k === 3 ? 1 : k === 4 ? 2 : 0]!), 0.12);
     this.look.set([...a, ...b, ...s, ...t], i * 12);
+  }
+
+  /** How much larger than their pattern somebody is, before the caller's own scale. */
+  sizeOf(i: number, seed: number, cast = 255) {
+    if (this.fresh[i] || this.known[i] !== seed) { this.meet(i, seed, cast); this.fresh[i] = 0; }
+    return this.size[i]!;
   }
 
   update(dt: number, time: number, w: Walkers, camLocal: THREE.Vector3): void {
@@ -645,23 +689,28 @@ export class Crowd {
       m4.makeBasis(vx, vy, vz).scale(vs.setScalar(g)).setPosition(vp);
       s.mesh.setMatrixAt(q, m4);
       s.anim.setXYZW(q, this.phase[i]!, T, this.idle[i]! + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
-      const o = i * 12;
-      s.a.setXYZ(q, L[o]!, L[o + 1]!, L[o + 2]!);
-      s.b.setXYZ(q, L[o + 3]!, L[o + 4]!, L[o + 5]!);
-      s.s.setXYZ(q, L[o + 6]!, L[o + 7]!, L[o + 8]!);
-      s.t.setXYZ(q, L[o + 9]!, L[o + 10]!, L[o + 11]!);
+      const A = w.act, o = i * 12;
+      s.act.forEach((x, h) => { if (A) x.setXYZW(q, A[o + h * 4]!, A[o + h * 4 + 1]!, A[o + h * 4 + 2]!, A[o + h * 4 + 3]!); });
+      for (let c = 0; c < 12; c++) dye[c] = L[o + c]!;
       const U = w.uniform;
-      if (U && U[j]! >= 0) {
-        const a = U[j]!, b = U[j + 1]!, c = U[j + 2]!;
-        s.a.setXYZ(q, a, b, c);
-        s.b.setXYZ(q, a * 0.3 + 0.02, b * 0.3 + 0.02, c * 0.3 + 0.022);
-        s.t.setXYZ(q, a * 0.45 + 0.2, b * 0.45 + 0.18, c * 0.45 + 0.14);
+      if (U && U[j]! >= 0) for (let c = 0; c < 3; c++) {
+        const x = U[j + c]!;
+        dye[c] = x;
+        dye[3 + c] = x * 0.3 + (c === 2 ? 0.022 : 0.02);
+        dye[9 + c] = w.trim ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
+      s.dye.forEach((x, h) => x.setXYZW(q, dye[h * 4]!, dye[h * 4 + 1]!, dye[h * 4 + 2]!, dye[h * 4 + 3]!));
       if (d < 90) {
         const e = shades++;
         at[e * 3] = vp.x; at[e * 3 + 1] = vp.y; at[e * 3 + 2] = vp.z;
         ups[e * 3] = vy.x; ups[e * 3 + 1] = vy.y; ups[e * 3 + 2] = vy.z;
         sz[e] = (k === 3 ? 0.95 : 0.74) * size;
+        if (A && A[o + 11]! > 0.5) {
+          // Lying down: the shade goes under the middle of them, on the floor.
+          at[e * 3] = vp.x + vy.x * 0.8 * size; at[e * 3 + 1] = vp.y - 0.1; at[e * 3 + 2] = vp.z + vy.z * 0.8 * size;
+          ups[e * 3] = 0; ups[e * 3 + 1] = 1; ups[e * 3 + 2] = 0;
+          sz[e] = 1.15 * size;
+        }
       }
     }
     // In a crush, detail is kept for whoever is closest.
@@ -670,7 +719,8 @@ export class Crowd {
       if (!s) continue;
       s.mesh.count = s.n;
       s.mesh.visible = s.n > 0;
-      if (s.n) s.mesh.instanceMatrix.needsUpdate = s.anim.needsUpdate = s.a.needsUpdate = s.b.needsUpdate = s.s.needsUpdate = s.t.needsUpdate = true;
+      if (s.n && w.act) for (const x of s.act) x.needsUpdate = true;
+      if (s.n) s.mesh.instanceMatrix.needsUpdate = s.anim.needsUpdate = s.dye[0]!.needsUpdate = s.dye[1]!.needsUpdate = s.dye[2]!.needsUpdate = true;
     }
     this.shadeGeo.instanceCount = shades;
     this.shade.visible = shades > 0 && this.parent.visible;
@@ -687,3 +737,4 @@ export class Crowd {
 }
 
 const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
+const dye = new Float32Array(12);

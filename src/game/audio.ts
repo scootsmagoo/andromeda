@@ -1,3 +1,4 @@
+import type { ArmId } from '../universe/smallarms';
 import { clamp, lerp, saturate } from '../core/math';
 import type { ShotKind } from '../universe/arms';
 
@@ -623,6 +624,36 @@ export class Audio {
       this.tone('sine', 880, 1320, t, 0.95, 0.4, 0.03 * v, { hall: 0.6 });
       this.hiss(true, 'lowpass', 300, 2400, 0.5, t + 0.9, 0.05, 1.6, 0.5 * v, 0.4);
     }
+  }
+  /** Hand weapons, up close. */
+  arm(id: ArmId, near: number, mine: boolean) {
+    const t = this.now();
+    if (t === null || near < 0.08 || t - this.guns < (mine ? 0.03 : 0.05)) return;
+    this.guns = t;
+    const v = near * (mine ? 1 : 0.6), k = rand(0.95, 1.05), pan = mine ? 0.08 : rand(-0.5, 0.5);
+    if (id === 'sidearm' || id === 'carbine') {
+      this.tone('square', (id === 'carbine' ? 1750 : 1250) * k, 240, t, 0.001, 0.08, 0.04 * v, { cut: 3200, pan, hall: 0.12 });
+      this.tone('sine', 340 * k, 70, t, 0.001, 0.09, 0.15 * v, { pan });
+      this.hiss(false, 'highpass', 5200, 2600, 0.7, t, 0.001, 0.05, 0.06 * v, 0.1, pan);
+    } else if (id === 'arc') {
+      this.hiss(false, 'bandpass', 3400 * k, 5200, 3, t, 0.002, 0.07, 0.11 * v, 0.15, pan);
+      this.tone('sawtooth', 660 * k, 990, t, 0.004, 0.07, 0.022 * v, { cut: 2800, pan, hall: 0.3 });
+    } else {
+      const big = id === 'breacher' ? 1.5 : id === 'longrifle' ? 1.2 : 1;
+      this.tone('sine', 210 * k, 34, t, 0.001, 0.22 * big, 0.34 * v, { pan, hall: 0.15 });
+      this.hiss(false, 'bandpass', id === 'longrifle' ? 4200 : 2200, 420, 0.6, t, 0.001, 0.13 * big, 0.26 * v, 0.25, pan);
+    }
+  }
+  reload() {
+    const t = this.now();
+    if (t === null) return;
+    for (const [d, f] of [[0.05, 900], [0.5, 1300], [0.62, 700]] as const) this.hiss(false, 'bandpass', f * 2.2, f, 3, t + d, 0.001, 0.045, 0.13, 0.05);
+  }
+  /** A shot of yours went home. */
+  strike(down: boolean) {
+    const t = this.now();
+    if (t === null) return;
+    this.tone('sine', down ? 1320 : 2100, down ? 660 : 1900, t, 0.001, down ? 0.16 : 0.035, down ? 0.07 : 0.035);
   }
   private banged = 0;
   boom(size: number, near: number) {

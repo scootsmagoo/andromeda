@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
 import { City } from '../render/city';
+import { Bazaar } from '../render/bazaar';
 import type { PlanetBody } from '../render/planet';
 import type { Deck } from '../render/flagship';
 import { Station } from '../render/station';
@@ -22,6 +23,10 @@ export class Locals {
   stations: Station[] = [];
   /** The player's own command ship and its mark, when it is here. */
   flag: { deck: Deck; mark: Mark; company: () => Company | null } | null = null;
+  /** Somebody else's ship with the player's alongside. `crew` is how many are up and about and pleased to see visitors. */
+  prize: { deck: Deck; contact: Contact; crew: number } | null = null;
+  /** The market on the landing field. */
+  bazaar: Bazaar | null = null;
   /** Battles, bounties and worse. */
   extra: Mark[] = [];
   traffic: Traffic | null = null;
@@ -32,7 +37,9 @@ export class Locals {
   /** Everything worth pointing at just now. */
   get marks(): Mark[] { return [...this.fixed, ...(this.flag ? [this.flag.mark] : []), ...this.extra]; }
   /** Everything with a hall to fly into. */
-  get decks(): Deck[] { return this.flag ? [...this.stations, this.flag.deck] : this.stations; }
+  get decks(): Deck[] { return [...this.stations, ...(this.flag ? [this.flag.deck] : []), ...(this.prize ? [this.prize.deck] : [])]; }
+  /** Those with a way in for ships. */
+  get halls(): Deck[] { return this.flag ? [...this.stations, this.flag.deck] : this.stations; }
   /** Everywhere in this system with a pad and a till. Keys match the marks. */
   ports: Port[] = [];
   private cityMarks: Mark[] = [];
@@ -59,7 +66,33 @@ export class Locals {
   update(dt: number, time: number, player: THREE.Vector3, vel: THREE.Vector3, cam: THREE.Vector3) {
     for (const m of this.cityMarks) m.pos.set(m.city!.x, m.city!.y, m.city!.z).multiplyScalar(m.body.def.radius + m.city!.h).applyQuaternion(m.body.quat).add(m.body.pos);
     this.traffic?.update(dt, time, player, vel);
+    if (this.prize) {
+      this.prize.deck.pos.copy(this.prize.contact.pos);
+      this.prize.deck.quat.copy(this.prize.contact.quat);
+    }
     for (const s of this.decks) s.update(dt, time, cam);
+    const z = this.bazaar;
+    if (!z) return;
+    z.update(dt, time, cam);
+    if (z.body.toLocal(player, at).distanceTo(z.pos) > 4000) this.packUp();
+  }
+
+  /** Sets up shop beside a ship that has come down in town. `ship` in planet axes. */
+  trade(body: PlanetBody, ship: THREE.Vector3, town: { index: number; faction: number } | null, clear: number) {
+    const l = at.copy(ship).normalize(), pad = this.city?.body === body ? this.city.layout.pad(l.x, l.y, l.z, 260) : null;
+    if (!pad) return this.packUp();
+    const spot = l.set(...pad.dir).multiplyScalar(body.def.radius + pad.h);
+    if (this.bazaar && this.spot.distanceTo(spot) < 5) return;
+    this.packUp();
+    this.spot.copy(spot);
+    this.house = hash32(body.def.seed, (town?.index ?? 0) + 11, town ? 0 : Math.round(spot.x), town ? 0 : Math.round(spot.z));
+    this.bazaar = new Bazaar(this.world, body, pad, { faction: town?.faction ?? this.city!.faction.id, seed: this.house, clear, roof: (x, y, z) => this.city?.layout.roof(x, y, z) ?? -Infinity });
+  }
+  private spot = new THREE.Vector3();
+  private house = 0;
+  packUp() {
+    this.bazaar?.dispose();
+    this.bazaar = null;
   }
 
   near(body: PlanetBody) {
@@ -67,6 +100,7 @@ export class Locals {
     this.city = new City(this.world, body);
   }
   far() {
+    this.packUp();
     this.city?.dispose();
     this.city = null;
   }
@@ -75,18 +109,19 @@ export class Locals {
   meet(on: Footing) {
     this.part();
     if (on.station) {
-      const own = on.station === this.flag?.deck;
+      const own = on.station === this.flag?.deck, prize = on.station === this.prize?.deck;
+      if (prize && !this.prize!.crew) return;
       const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
-      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : 140, on.station.def.seed, own ? this.flag!.company() : null);
+      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null);
       return;
     }
     const b = on.body!, city = this.city;
     if (!city || !b.terrain || (!b.terrain.cityWorld && !b.terrain.cities.length)) return;
-    const at = new THREE.Vector3();
+    const p0 = new THREE.Vector3();
     this.people = new People(this.world, on, city.faction.id, (p) => {
-      at.copy(p).normalize();
-      return city.layout.walks(at.x, at.y, at.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
-    }, 115, b.def.seed);
+      p0.copy(p).normalize();
+      return city.layout.walks(p0.x, p0.y, p0.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
+    }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house);
   }
   part() {
     this.people?.dispose();
@@ -131,8 +166,11 @@ export class Locals {
     this.traffic = null;
     for (const s of this.stations) s.dispose();
     this.stations = [];
+    this.prize?.deck.dispose();
+    this.prize = null;
     this.fixed = [];
     this.extra = [];
     this.ports = [];
   }
 }
+const at = new THREE.Vector3();

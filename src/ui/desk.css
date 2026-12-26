@@ -62,3 +62,4 @@
 .desk-big footer { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
 .desk-big label { flex: 1; color: var(--dim); }
 .desk-big input { margin-left: 9px; font: inherit; color: var(--ink); background: rgb(0 0 0 / 0.35); border: 1px solid var(--faint); border-radius: 3px; padding: 5px 9px; width: 210px; }
+.desk-tabs button[hidden] { display: none; }

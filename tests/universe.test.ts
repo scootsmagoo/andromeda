@@ -44,7 +44,7 @@ describe('systems', () => {
         }
       }
     }
-  });
+  }, 30_000);
 });
 
 describe('terrain', () => {

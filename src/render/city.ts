@@ -68,7 +68,7 @@ export class City {
   private last = new THREE.Vector3(1e12, 0, 0);
   private live: boolean;
 
-  constructor(world: World, private body: PlanetBody) {
+  constructor(world: World, readonly body: PlanetBody) {
     const t = body.terrain;
     this.faction = cityFaction(world, body);
     this.layout = new CityLayout(t, this.faction.style);

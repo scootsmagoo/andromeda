@@ -28,7 +28,7 @@ const d = new THREE.Vector3(), t = new THREE.Vector3();
 export class GroundFooting implements Footing {
   readonly station = null;
   readonly sea: number;
-  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null) {
+  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null, private stalls: (p: THREE.Vector3, r: number) => void = () => {}) {
     this.sea = body.def.ocean ? -1.35 : -Infinity;
   }
   get pos() { return this.body.pos; }
@@ -46,7 +46,10 @@ export class GroundFooting implements Footing {
     // A roof counts once you are on it. From the street it is a wall.
     return roof > ground && this.height(p) > roof - 0.7 ? roof : ground;
   }
-  collide(p: THREE.Vector3, radius: number) { this.layout()?.collide(p, radius, this.height(p)); }
+  collide(p: THREE.Vector3, radius: number) { 
+    this.layout()?.collide(p, radius, this.height(p));
+    this.stalls(p, radius);
+  }
   blocked(p: THREE.Vector3) { return this.height(p) < Math.max(this.body.heightAt(d.copy(p).normalize()), this.roof(p)) + 0.25; }
   toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.body.toLocal(world, out); }
 }

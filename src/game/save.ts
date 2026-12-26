@@ -26,7 +26,10 @@ const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read:
 export function loadSave(): SaveData {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
-    if (raw?.v === 1) return { ...fresh(), ...raw, purse: { ...freshPurse(), ...raw.purse } };
+    if (raw?.v === 1) {
+      const purse = freshPurse();
+      return { ...fresh(), ...raw, purse: { ...purse, ...raw.purse, score: { ...purse.score, ...raw.purse?.score } } };
+    }
   } catch {
     // Fall through to a new game.
   }

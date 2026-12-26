@@ -5,7 +5,7 @@ import { el, fmtDist, fmtSpeed } from './dom';
 export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'lead' | 'doom'; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
 
 /** The state of the ship, for the bars. Each is 0 to 1. */
-export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** What the third bar is. */ power: string; hot: boolean }
+export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** Said under the bars, instead of the missiles. */ note?: string; /** What the third bar is. */ power: string; hot: boolean }
 export interface Sights { name: string; kind: string; shield: number; hull: number; armoured: boolean; hostile: boolean; far: string }
 
 const setText = (e: HTMLElement, t: string) => {
@@ -50,6 +50,11 @@ export class Hud {
   private foeBars = el('div', '', el('div', 'a', this.foeA), el('div', 'h', this.foeH));
   private foe = el('div', 'hud-foe', this.foeN, this.foeBars, this.foeS);
   private flash = el('div', 'hud-flash');
+  private cross = el('div', 'hud-cross', el('i'), el('i'), el('i'), el('i'), el('s'));
+  private barkN = el('b');
+  private barkT = el('span');
+  private bark = el('div', 'hud-bark', this.barkN, this.barkT);
+  private barkTimer = 0;
   private menuT = el('b');
   private menuL = el('ol');
   private menuBox = el('div', 'hud-menu', this.menuT, this.menuL);
@@ -60,7 +65,7 @@ export class Hud {
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.flash, this.layer, this.gauges, this.foe, this.menuBox, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
+    this.root.append(this.flash, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
     parent.append(this.root);
   }
 
@@ -105,7 +110,7 @@ export class Hud {
     });
     this.bars[1]!.row.classList.toggle('low', g.hull < 0.35);
     this.gauges.classList.toggle('idle', !g.hot);
-    setText(this.missiles, g.missiles === null ? '' : `${g.missiles} ${g.missiles === 1 ? 'missile' : 'missiles'}`);
+    setText(this.missiles, g.note ?? (g.missiles === null ? '' : `${g.missiles} ${g.missiles === 1 ? 'missile' : 'missiles'}`));
   }
   setFoe(f: Sights | null) {
     this.foe.classList.toggle('on', !!f);
@@ -121,6 +126,23 @@ export class Hud {
   setFlash(hurt: number, ping: number) {
     this.flash.style.opacity = String(Math.min(1, hurt + ping * 0.35).toFixed(2));
     this.flash.classList.toggle('shield', hurt < ping * 0.35);
+  }
+  /** Four ticks round the middle, `px` out from it, or null without a gun up. `hit` fades from 1 when a shot lands. */
+  setCross(c: { px: number; on: boolean; hit: number; head: boolean } | null) {
+    this.cross.style.display = c ? '' : 'none';
+    if (!c) return;
+    this.cross.style.setProperty('--r', `${Math.max(3, Math.min(120, c.px)).toFixed(1)}px`);
+    this.cross.style.setProperty('--hit', c.hit.toFixed(2));
+    this.cross.classList.toggle('on', c.on);
+    this.cross.classList.toggle('head', c.head);
+  }
+  /** Shouted by somebody nearby. */
+  shout(name: string, text: string) {
+    setText(this.barkN, name);
+    setText(this.barkT, text);
+    this.bark.classList.add('on');
+    clearTimeout(this.barkTimer);
+    this.barkTimer = window.setTimeout(() => this.bark.classList.remove('on'), 1600 + text.length * 45);
   }
   /** A short list to pick from by number, or null to put it away. */
   setMenu(title: string, items: string[] | null) {

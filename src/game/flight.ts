@@ -62,7 +62,7 @@ export class Flight {
   /** Buildings on the world below, when it has any. */
   city: CityLayout | null = null;
   /** Set from the start of a docking run until the ship is clear again. */
-  berth: { station: Deck; dock: Dock } | null = null;
+  berth: { station: Deck; dock: Dock; /** Lying alongside, outside, instead of on a pad. */ aside?: boolean } | null = null;
   attached: PlanetBody | null = null;
   /** Fires with a reason the player should hear about. */
   onEvent: (e: 'landed' | 'takeoff' | 'pulse-on' | 'pulse-off' | 'arrived' | 'bump' | 'docked' | 'horizon' | 'pressure' | 'hot') => void = () => {};
@@ -84,7 +84,7 @@ export class Flight {
   private seek: { x: number; y: number; z: number } | null = null;
 
   /** Speed and turning against the first ship's, and the size of this one. */
-  perf = { speed: 1, turn: 1, clearance: 2.65, radius: 10 };
+  perf: { speed: number; turn: number; clearance: number; radius: number; /** Too large to go indoors or to land. */ big?: boolean } = { speed: 1, turn: 1, clearance: 2.65, radius: 10 };
   /** Fastest it makes sense to go just now, before boost. */
   limit = Infinity;
   /** Near something that keeps its own place in the sky, the ship does too, instead of turning with the world. */
@@ -210,6 +210,7 @@ export class Flight {
     if (this.mode !== 'fly') return null;
     const n = this.body;
     if (n.giant) return 'There is no ground down there';
+    if (this.perf.big) return 'She was built out here and is too big to land. Any station will swap her for something smaller';
     if (!this.attached) return 'Fly closer to a world to land';
     this.seek = null;
     const alt = this.clear, town = this.target?.body === n && this.target.city;
@@ -264,7 +265,45 @@ export class Flight {
     return pad.name;
   }
 
+  /** Up beside something, however it happens to be lying, and hold there. */
+  comeAlongside(station: Deck, dock: Dock) {
+    this.berth = { station, dock, aside: true };
+    this.leg = 3;
+    this.auto = false;
+    this.mode = 'landing';
+  }
+  /** Where a ship too big for the hall waits: off to one side of the front door, facing out. */
+  private roads(s: Deck): Dock {
+    const p = s.approach.clone().setLength(s.radius + this.perf.radius * 1.6 + 80);
+    p.x += s.radius * 0.35 + this.perf.radius;
+    return { pos: p, quat: new THREE.Quaternion().setFromAxisAngle(V().set(0, 1, 0), Math.PI) };
+  }
+  private stepAlongside(dt: number) {
+    const { station: s, dock } = this.berth!, p = s.toLocal(this.pos, V()), d = p.distanceTo(dock.pos), side = Math.sign(dock.pos.x) || 1;
+    // Round to the right side first, well clear, then straight in.
+    const off = Math.hypot(p.y - dock.pos.y, p.z - dock.pos.z), lined = off < 4 && (p.x - dock.pos.x) * side > -1, goal = V().copy(dock.pos);
+    if (!lined) goal.x += side * (30 + this.perf.radius * 0.6);
+    // On the far side, over the top is quicker than through.
+    if (!lined && p.x * side < Math.abs(dock.pos.x) * 0.6) goal.y += (p.y < 0 ? -1 : 1) * (s.radius * 0.7 + this.perf.radius * 1.6 + 20);
+    const want = goal.sub(p), l = want.length();
+    want.multiplyScalar(Math.min(lined ? 14 : clamp(l * 0.5, 8, 260), Math.max(l * 1.1, 0.35)) / Math.max(l, 1e-3)).applyQuaternion(s.quat);
+    if (!lined) this.shove(s, 14 + this.perf.radius * 1.3, want);
+    this.vel.lerp(want, damp(lined ? 4 : 2.2, dt));
+    this.pos.addScaledVector(this.vel, dt);
+    this.quat.slerp(q2.copy(s.quat).multiply(dock.quat), damp(d < 400 ? 1.5 : 0.7, dt));
+    if (!lined || d > 0.08 || this.quat.angleTo(q2) > 0.02) return;
+    s.toWorld(dock.pos, this.pos);
+    this.quat.copy(q2);
+    this.vel.set(0, 0, 0);
+    this.mode = 'landed';
+    this.shake = 0.3;
+    this.onEvent('docked');
+  }
   private startDocking(station: Deck): string | null {
+    if (this.perf.big) {
+      this.comeAlongside(station, this.roads(station));
+      return null;
+    }
     // Take whichever berth is closer to the middle of the ship's path.
     const l = station.toLocal(this.pos, V());
     const dock = [...station.docks].sort((p, q) => Math.abs(p.pos.x - l.x) - Math.abs(q.pos.x - l.x))[0]!;
@@ -276,6 +315,7 @@ export class Flight {
 
   /** Round to the front, straight in through the mouth, over the pad, down. */
   private stepDocking(dt: number) {
+    if (this.berth!.aside) return this.stepAlongside(dt);
     const { station: s, dock } = this.berth!;
     const p = s.toLocal(this.pos, V()), D = this.pad(dock);
     const goal = V();
@@ -319,9 +359,21 @@ export class Flight {
 
   /** Up, about turn, and out of the door. */
   private stepUndock(dt: number) {
-    const { station: s, dock } = this.berth!;
+    const { station: s, dock, aside } = this.berth!;
     const p = s.toLocal(this.pos, V());
     this.lifted += dt;
+    if (aside) {
+      // Sideways off the locks, then away.
+      const side = Math.sign(dock.pos.x) || 1, gone = Math.abs(p.x - dock.pos.x);
+      this.vel.lerp(V().set(side * (4 + gone * 0.7), 0, 0).applyQuaternion(s.quat), damp(1.6, dt));
+      this.pos.addScaledVector(this.vel, dt);
+      if (gone > 40 + this.perf.radius * 0.5) {
+        this.mode = 'fly';
+        this.throttle = 0.2;
+        this.berth = null;
+      }
+      return;
+    }
     const turned = smoothstep(1.5, 5, this.lifted);
     const want = V().set((dock.pos.x - p.x) * 0.5, (this.pad(dock).y + 7 - p.y) * 0.8, lerp(0, clamp(12 + (p.z - dock.pos.z) * 0.9, 0, 260), smoothstep(3.6, 6.5, this.lifted))).applyQuaternion(s.quat);
     this.vel.lerp(want, damp(2.4, dt));
@@ -481,13 +533,14 @@ export class Flight {
   refit(perf: Flight['perf']) {
     const up = perf.clearance - this.perf.clearance;
     this.perf = perf;
-    if (this.mode !== 'landed' || !up) return;
-    if (this.berth) this.berthAt(this.berth.station, this.berth.dock);
+    if (this.mode !== 'landed' || (!up && (!this.berth || !!this.berth.aside === !!perf.big))) return;
+    if (this.berth) this.berthAt(this.berth.station, !!this.berth.aside === !!perf.big ? this.berth.dock : undefined);
     else this.parked.pos.addScaledVector(V().set(0, 1, 0).applyQuaternion(this.parked.quat), up);
   }
   /** Sets the ship down on a deck without the trip. */
-  berthAt(station: Deck, dock = station.docks[0]!) {
-    this.berth = { station, dock };
+  berthAt(station: Deck, dock = this.perf.big ? this.roads(station) : station.docks[0]!) {
+    const aside = !!this.perf.big;
+    this.berth = { station, dock, aside };
     this.mode = 'landed';
     this.auto = false;
     this.attached = null;
@@ -495,7 +548,7 @@ export class Flight {
     this.throttle = 0;
     this.boost = this.pulse = 0;
     this.vel.set(0, 0, 0);
-    station.toWorld(this.pad(dock), this.pos);
+    station.toWorld(aside ? dock.pos : this.pad(dock), this.pos);
     this.quat.copy(station.quat).multiply(dock.quat);
     this.pin();
   }

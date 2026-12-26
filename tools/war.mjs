@@ -32,10 +32,9 @@ export default async (page, shot, base, args) => {
   await page.click('#launch');
   await go('start', async () => [await run(3), andromeda.trouble.front, andromeda.doom.sightings().map((s) => [s.engine.name, s.ly.toFixed(0), s.where.phase, s.here])]);
   if (part('shop')) {
-    await go('dock', async () => { const g = andromeda; g.flight.berthAt(g.locals.stations[0]); g.moor(); rich(2e6); await run(1); await tap('KeyB'); return g.desk.isOpen; });
-    await page.locator('.desk [data-tab=hunt]').click();
-    await shot('s1-hunt');
-    await page.locator('.desk [data-tab=yard]').click();
+    await go('dock', async () => { const g = andromeda; g.flight.berthAt(g.locals.stations[0]); g.moor(); rich(2e6); await run(1); g.openDesk('hunt', 'hunt'); return g.desk.isOpen; });
+        await shot('s1-hunt');
+    await page.evaluate(() => { andromeda.desk.close(); andromeda.openDesk('yard', 'yard'); });
     await page.waitForTimeout(6000);
     await shot('s2-yard');
     await page.evaluate(() => document.querySelector('.desk-ships').scrollIntoView());

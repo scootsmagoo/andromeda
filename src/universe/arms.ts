@@ -59,14 +59,18 @@ type Taken = Omit<Model, 'id' | 'note'>;
 /** Worth is what a yard pays, which is never what it was worth. */
 const PRIZES: Record<PrizeClass, Taken> = {
   shuttle: { name: 'Shuttle', role: 'Taken shuttle', cost: 3500, hold: 14, hull: 90, shield: 60, speed: 0.95, turn: 1.1, guns: 1, turrets: 0, length: 16, crew: 2 },
-  courier: { name: 'Courier', role: 'Taken courier', cost: 9000, hold: 24, hull: 130, shield: 120, speed: 1.4, turn: 1.15, guns: 2, turrets: 0, length: 26, crew: 3 },
-  interceptor: { name: 'Interceptor', role: 'Taken fighter', cost: 7000, hold: 4, hull: 120, shield: 110, speed: 1.35, turn: 1.4, guns: 2, turrets: 0, length: 15, crew: 1 },
-  gunship: { name: 'Gunship', role: 'Taken gunship', cost: 46_000, hold: 30, hull: 560, shield: 420, speed: 0.95, turn: 0.75, guns: 4, turrets: 2, length: 45, crew: 6 },
-  freighter: { name: 'Freighter', role: 'Taken freighter', cost: 30_000, hold: 180, hull: 520, shield: 260, speed: 0.75, turn: 0.5, guns: 1, turrets: 1, length: 90, crew: 6 },
-  hauler: { name: 'Long hauler', role: 'Taken hauler', cost: 52_000, hold: 340, hull: 760, shield: 320, speed: 0.65, turn: 0.35, guns: 1, turrets: 2, length: 160, crew: 9 },
-  barge: { name: 'Barge', role: 'Taken barge', cost: 24_000, hold: 260, hull: 640, shield: 120, speed: 0.6, turn: 0.35, guns: 0, turrets: 1, length: 120, crew: 5 },
-  capital: { name: 'Warship', role: 'Taken warship', cost: 240_000, hold: 220, hull: 2600, shield: 2100, speed: 0.7, turn: 0.3, guns: 6, turrets: 8, length: 260, crew: 40 },
+  courier: { name: 'Courier', role: 'Taken courier', cost: 9000, hold: 24, hull: 130, shield: 120, speed: 1.4, turn: 1.15, guns: 2, turrets: 0, length: 39, crew: 3 },
+  interceptor: { name: 'Interceptor', role: 'Taken fighter', cost: 7000, hold: 4, hull: 120, shield: 110, speed: 1.35, turn: 1.4, guns: 2, turrets: 0, length: 26, crew: 1 },
+  gunship: { name: 'Gunship', role: 'Taken gunship', cost: 46_000, hold: 30, hull: 560, shield: 420, speed: 0.95, turn: 0.75, guns: 4, turrets: 2, length: 46, crew: 6 },
+  freighter: { name: 'Freighter', role: 'Taken freighter', cost: 30_000, hold: 180, hull: 520, shield: 260, speed: 0.75, turn: 0.5, guns: 1, turrets: 1, length: 160, crew: 6 },
+  hauler: { name: 'Long hauler', role: 'Taken hauler', cost: 52_000, hold: 340, hull: 760, shield: 320, speed: 0.65, turn: 0.35, guns: 1, turrets: 2, length: 300, crew: 9 },
+  barge: { name: 'Barge', role: 'Taken barge', cost: 24_000, hold: 260, hull: 640, shield: 120, speed: 0.6, turn: 0.35, guns: 1, turrets: 1, length: 240, crew: 5 },
+  capital: { name: 'Warship', role: 'Taken warship', cost: 240_000, hold: 220, hull: 2600, shield: 2100, speed: 0.7, turn: 0.3, guns: 6, turrets: 8, length: 890, crew: 40 },
 };
+/** Too large for a station hall or a landing pad. They wait outside and send a shuttle. */
+export const tooBig = (id: ShipId) => ['freighter', 'hauler', 'barge', 'capital', 'sovereign'].includes(readPrize(id)?.cls ?? id);
+/** What a yard pays for a ship: nearly nothing for new ones, the going rate for ones with no papers. */
+export const resale = (id: ShipId) => Math.round(modelOf(id).cost * (readPrize(id) ? 1 : 0.55));
 /** The numbers for any ship at all. */
 export function modelOf(id: ShipId): Model {
   const p = readPrize(id);

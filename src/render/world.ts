@@ -149,11 +149,13 @@ export class World {
     this.expose(pos, dt);
   }
 
+  /** Radius of the ship being flown, so that its shadow covers it. */
+  girth = 10;
   private anchor = new THREE.Vector3();
   private placeSun(cam: THREE.Vector3, focus: THREE.Vector3) {
     const n = this.nearest, S = n.sunDir;
     const alt = focus.distanceTo(n.pos) - n.def.radius;
-    const span = this.onFoot ? 30 : alt < 12_000 ? 70 : 26;
+    const span = this.onFoot ? 30 : Math.max(alt < 12_000 ? 70 : 26, this.girth);
     const c = this.sun.shadow.camera;
     if (c.right !== span) {
       c.left = c.bottom = -span;

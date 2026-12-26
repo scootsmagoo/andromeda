@@ -1,4 +1,5 @@
 import { clamp, lerp, saturate } from '../core/math';
+import type { ShotKind } from '../universe/arms';
 
 /** Everything is synthesised: engines, weather, footsteps, and a slow score that never repeats itself. */
 
@@ -598,6 +599,67 @@ export class Audio {
     this.hiss(false, 'bandpass', 2600, 1800, 1.2, t + 0.05, 0.08, 1, 0.024);
     this.hiss(true, 'lowpass', 900, 200, 0.7, t + 1.38, 0.003, 0.14, 0.6, 0.12);
     this.tone('sine', 104, 58, t + 1.38, 0.003, 0.17, 0.24);
+  }
+  // Fights are loud. Nothing here may sound more than a few times in the same instant.
+  private guns = 0;
+  /** `near` runs from 1 beside the ear to 0 far away. */
+  shot(kind: ShotKind, near: number, mine: boolean) {
+    const t = this.now();
+    if (t === null || near < 0.12 || t - this.guns < (mine ? 0.03 : 0.07)) return;
+    this.guns = t;
+    const v = near * (mine ? 1 : 0.55), k = rand(0.94, 1.06), pan = rand(-0.25, 0.25);
+    if (kind === 'pulse') {
+      this.tone('square', 1450 * k, 210, t, 0.002, 0.1, 0.035 * v, { cut: 2600, pan });
+      this.tone('sine', 520 * k, 90, t, 0.002, 0.09, 0.08 * v, { pan });
+    } else if (kind === 'cannon' || kind === 'flak') {
+      this.tone('sine', 190 * k, 38, t, 0.002, 0.24, 0.26 * v, { pan });
+      this.hiss(false, 'bandpass', kind === 'flak' ? 1500 : 3200, 500, 0.8, t, 0.001, 0.12, 0.16 * v, 0.1, pan);
+    } else if (kind === 'beam') this.tone('sawtooth', 330 * k, 322, t, 0.02, 0.12, 0.035 * v, { cut: 1500, pan });
+    else if (kind === 'missile') {
+      this.hiss(false, 'bandpass', 500, 2600, 0.8, t, 0.03, 0.9, 0.13 * v, 0.2, pan);
+      this.tone('sine', 120, 50, t, 0.004, 0.25, 0.2 * v, { pan });
+    } else {
+      this.tone('sawtooth', 58, 64, t, 0.9, 0.9, 0.13 * v, { cut: 420, hold: 1.2, hall: 0.4 });
+      this.tone('sine', 880, 1320, t, 0.95, 0.4, 0.03 * v, { hall: 0.6 });
+      this.hiss(true, 'lowpass', 300, 2400, 0.5, t + 0.9, 0.05, 1.6, 0.5 * v, 0.4);
+    }
+  }
+  private banged = 0;
+  boom(size: number, near: number) {
+    const t = this.now();
+    if (t === null || near < 0.06 || t - this.banged < 0.06) return;
+    this.banged = t;
+    const big = clamp(Math.log2(Math.max(size, 4)) / 9, 0.2, 1), v = clamp(near * (0.5 + big), 0, 1);
+    this.tone('sine', 95 - 45 * big, 24, t, 0.004, 0.5 + 2.4 * big, 0.45 * v, { hall: 0.2 });
+    this.hiss(true, 'lowpass', 1800, 80, 0.5, t, 0.004, 0.5 + 2.2 * big, 0.8 * v, 0.3);
+    this.hiss(false, 'bandpass', 3800, 400, 0.7, t, 0.002, 0.35 + big * 0.5, 0.13 * v, 0.2);
+  }
+  hit(shield: boolean) {
+    const t = this.now();
+    if (t === null) return;
+    if (shield) {
+      this.tone('sine', 980, 420, t, 0.002, 0.2, 0.06, { hall: 0.4, pan: rand(-0.6, 0.6) });
+      this.tone('triangle', 1960, 700, t, 0.002, 0.12, 0.022, { hall: 0.4 });
+    } else {
+      this.tone('sine', 120, 40, t, 0.002, 0.22, 0.32, { pan: rand(-0.5, 0.5) });
+      this.hiss(false, 'bandpass', 2400, 600, 1.1, t, 0.001, 0.14, 0.16, 0.1, rand(-0.6, 0.6));
+    }
+  }
+  dry() {
+    const t = this.now();
+    if (t !== null) this.tone('square', 210, 190, t, 0.002, 0.05, 0.035, { cut: 900 });
+  }
+  alarm() {
+    const t = this.now();
+    if (t === null) return;
+    for (let i = 0; i < 3; i++) this.tone('triangle', 740, 560, t + i * 0.24, 0.01, 0.17, 0.09, { hall: 0.2 });
+  }
+  /** The beam: a minute of the lowest note there is. */
+  doom() {
+    const t = this.now();
+    if (t === null) return;
+    [24, 31, 36.03, 43].forEach((n, i) => this.tone(i ? 'sawtooth' : 'sine', hz(n), hz(n - 0.4), t, 1.6, 12, i ? 0.07 : 0.32, { hold: 24, cut: 260 + i * 160, hall: 0.7, pan: (i - 1.5) * 0.4 }));
+    this.hiss(true, 'lowpass', 160, 620, 0.6, t, 2.5, 30, 0.55, 0.5);
   }
   /** A three-second climb. */
   warpCharge() {

@@ -42,12 +42,22 @@ export class Input {
         this.stick.y = clamp((e.clientY - innerHeight / 2) / r, -1, 1);
       }
     });
-    el.addEventListener('mousedown', () => {
+    el.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
       this.dragging = true;
+      // The click that takes hold of the mouse is not a shot.
+      if (this.locked || !this.canLock) {
+        const b = `Mouse${e.button}`;
+        this.down.add(b);
+        this.edge.add(b);
+      }
       this.lock();
     });
-    addEventListener('mouseup', () => (this.dragging = false));
+    addEventListener('mouseup', (e) => {
+      this.dragging = false;
+      this.down.delete(`Mouse${e.button}`);
+    });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => (this.wheel += Math.sign(e.deltaY)), { passive: true });
     document.addEventListener('pointerlockchange', () => {
       const now = document.pointerLockElement === el;

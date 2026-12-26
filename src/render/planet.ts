@@ -121,7 +121,7 @@ export class PlanetBody {
       atmo: !!a, ocean: !!o, cloud: !!c, giant: this.giant,
       waterCol: new THREE.Color(...(o?.color ?? [0, 0, 0])), absorb: new THREE.Vector3(...(o?.absorb ?? [0, 0, 0])), wave: o?.wave ?? 0,
       skyAmb: sky, starAmb: new THREE.Color(0.07, 0.08, 0.115),
-      cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
+      scars: this.scarU, cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
     };
   }
 

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
 import { City } from '../render/city';
 import type { PlanetBody } from '../render/planet';
+import type { Deck } from '../render/flagship';
 import { Station } from '../render/station';
 import { Traffic, type Contact } from '../render/traffic';
 import type { World } from '../render/world';
@@ -11,19 +12,27 @@ import { cityPort, stationPorts, type Port } from '../universe/trade';
 import { TYPE_LABEL } from '../universe/system';
 import type { Mark } from './flight';
 import type { Footing } from './footing';
-import { People, type Path } from './people';
+import { People, type Company, type Path } from './people';
 
-export const STATION_LABEL: Record<StationKind, string> = { ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
+export const STATION_LABEL: Record<StationKind | 'flagship', string> = { flagship: 'Command ship', ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
 const FREE = ['Hello! A real person. Or close enough.', 'Nobody has said a word on this channel in nine years. I had a speech ready and now I have lost it.', 'Prospecting. Do not follow me. Or do, it is quiet out here.'];
 
 /** Everyone who lives in the current system: stations, ships, cities and the people in them. */
 export class Locals {
   stations: Station[] = [];
+  /** The player's own command ship and its mark, when it is here. */
+  flag: { deck: Deck; mark: Mark; company: () => Company | null } | null = null;
+  /** Battles, bounties and worse. */
+  extra: Mark[] = [];
   traffic: Traffic | null = null;
   city: City | null = null;
   people: People | null = null;
   /** Planets first, then stations, then cities. */
-  marks: Mark[] = [];
+  private fixed: Mark[] = [];
+  /** Everything worth pointing at just now. */
+  get marks(): Mark[] { return [...this.fixed, ...(this.flag ? [this.flag.mark] : []), ...this.extra]; }
+  /** Everything with a hall to fly into. */
+  get decks(): Deck[] { return this.flag ? [...this.stations, this.flag.deck] : this.stations; }
   /** Everywhere in this system with a pad and a till. Keys match the marks. */
   ports: Port[] = [];
   private cityMarks: Mark[] = [];
@@ -36,10 +45,10 @@ export class Locals {
     const w = this.world;
     this.stations = w.sys.civ.stations.map((d) => new Station(w, d));
     this.traffic = new Traffic(w, this.stations);
-    this.marks = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: TYPE_LABEL[b.def.type], pos: b.pos, radius: b.def.radius, body: b }));
-    for (const s of this.stations) this.marks.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
+    this.fixed = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: TYPE_LABEL[b.def.type], pos: b.pos, radius: b.def.radius, body: b }));
+    for (const s of this.stations) this.fixed.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
     this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} city`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
-    this.marks.push(...this.cityMarks);
+    this.fixed.push(...this.cityMarks);
     this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
   }
 
@@ -50,7 +59,7 @@ export class Locals {
   update(dt: number, time: number, player: THREE.Vector3, vel: THREE.Vector3, cam: THREE.Vector3) {
     for (const m of this.cityMarks) m.pos.set(m.city!.x, m.city!.y, m.city!.z).multiplyScalar(m.body.def.radius + m.city!.h).applyQuaternion(m.body.quat).add(m.body.pos);
     this.traffic?.update(dt, time, player, vel);
-    for (const s of this.stations) s.update(dt, time, cam);
+    for (const s of this.decks) s.update(dt, time, cam);
   }
 
   near(body: PlanetBody) {
@@ -66,8 +75,9 @@ export class Locals {
   meet(on: Footing) {
     this.part();
     if (on.station) {
+      const own = on.station === this.flag?.deck;
       const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
-      this.people = new People(this.world, on, on.station.def.faction, () => paths, 140, on.station.def.seed);
+      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : 140, on.station.def.seed, own ? this.flag!.company() : null);
       return;
     }
     const b = on.body!, city = this.city;
@@ -121,7 +131,8 @@ export class Locals {
     this.traffic = null;
     for (const s of this.stations) s.dispose();
     this.stations = [];
-    this.marks = [];
+    this.fixed = [];
+    this.extra = [];
     this.ports = [];
   }
 }

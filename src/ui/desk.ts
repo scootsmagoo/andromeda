@@ -1,13 +1,17 @@
 import './desk.css';
 import type { Dealings } from '../game/dealings';
-import { MAX_JOBS, cr } from '../game/dealings';
+import { MAX_BOUNTIES, MAX_JOBS, cr } from '../game/dealings';
+import type { Sighting } from '../game/doom';
+import { PIECE, REWARD, clockText } from '../game/doom';
+import { FITS, MODEL, MODELS, WEAPONS, type ModelId } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
+import { LEVELS, PIRATE_SIDE, sideName, type Bounty } from '../universe/trouble';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Neighbour, type Port } from '../universe/trade';
 import { el, fmtDist } from './dom';
 
-export type Tab = 'places' | 'market' | 'work' | 'ship' | 'groups';
+export type Tab = 'places' | 'market' | 'work' | 'hunt' | 'yard' | 'ship' | 'groups';
 /** Somewhere the ship can go in this system. */
-export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean }
+export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean }
 export interface DeskHooks {
   places(): Place[];
   /** Fly there without further help. */
@@ -15,11 +19,15 @@ export interface DeskHooks {
   mark(key: string): void;
   warp(n: Neighbour | string): void;
   close(): void;
+  doom(): Sighting[];
+  portrait(id: ModelId): Promise<HTMLCanvasElement>;
+  /** Brings the command ship to the player. */
+  callFlag(): void;
   blip(ok: boolean): void;
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
 }
-const TABS: [Tab, string][] = [['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['ship', 'Ship and cargo'], ['groups', 'Groups']];
+const TABS: [Tab, string][] = [['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
 const ly = (n: number) => `${n.toFixed(1)} light years`;
@@ -51,7 +59,7 @@ export class Desk {
     this.root.hidden = true;
     parent.append(this.root);
     addEventListener('keydown', (e) => {
-      if (!this.isOpen || e.repeat) return;
+      if (!this.isOpen || e.repeat || (e.target instanceof HTMLInputElement && e.code !== 'Escape')) return;
       if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -81,7 +89,7 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ places: () => this.places(), market: () => this.market(), work: () => this.work(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ places: () => this.places(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
   private act(name: string, fn: () => void, why: string | null = null, cls = '') {
@@ -108,7 +116,7 @@ export class Desk {
   // ---- Places
 
   private places() {
-    const all = this.on.places().sort((a, b) => a.far - b.far), lived = all.filter((p) => p.port), wild = all.filter((p) => !p.port), stuck = this.on.grounded();
+    const all = this.on.places().sort((a, b) => a.far - b.far), lived = all.filter((p) => p.port), rough = all.filter((p) => p.trouble), own = all.find((p) => p.own), wild = all.filter((p) => !p.port && !p.trouble && !p.own), stuck = this.on.grounded();
     const row = (p: Place) => {
       const due = this.d.p.jobs.filter((j) => j.to.id === p.port?.id).length;
       return el('li', p.target ? 'on' : '', this.dot(p.faction),
@@ -119,6 +127,9 @@ export class Desk {
     };
     const near = this.d.neighbours;
     return [
+      own ? el('ul', 'desk-list', el('li', 'on', this.dot(-1), el('div', 'grow', el('b', '', own.name), el('em', '', 'Yours'), el('span', '', own.kind)), el('span', 'num', this.d.aboard ? 'You are aboard' : fmtDist(own.far)), !this.d.aboard && this.act('Call her over', () => this.on.callFlag(), stuck), !this.d.aboard && this.act('Take me there', () => this.on.go(own.key), stuck, 'primary'))) : '',
+      rough.length ? el('h3', '', 'Trouble in this system') : '',
+      rough.length ? el('ul', 'desk-list rough', ...rough.map(row)) : '',
       el('h3', '', 'Where people live in this system'),
       lived.length ? el('ul', 'desk-list', ...lived.map(row)) : this.empty('Nobody lives here. The nearest settled systems are below.'),
       el('h3', '', 'Settled systems nearby'),
@@ -180,6 +191,95 @@ export class Desk {
     ];
   }
 
+  // ---- Bounties, battles and the machines
+
+  private bounty(b: Bounty, mine: boolean) {
+    const d = this.d, here = d.local.some((p) => p.star === b.star), full = d.p.bounties.length >= MAX_BOUNTIES, n = b.classes.length - 1;
+    const fleet = `${{ interceptor: 'A fighter', gunship: 'A gunship', capital: 'A warship' }[b.classes[0] as 'interceptor']}${n ? ` and ${n} ${n === 1 ? 'friend' : 'friends'}` : ', alone'}`;
+    return el('li', '', this.dot(b.faction),
+      el('div', 'grow', el('b', '', b.who), el('em', b.level > 2 ? 'hot' : '', LEVELS[b.level]), el('span', '', b.crime), el('span', '', `${fleet}. ${here ? 'In this system' : `${b.system}${mine ? '' : `, ${ly(b.ly)}`}`}`)),
+      el('span', 'num', cr(b.pay)),
+      mine ? this.act('Drop', () => d.forget(b.id)) : this.act('Take it', () => { d.hunt(b); this.tell('Bounty taken', here ? 'They are marked on the Places tab' : `Warp to ${b.system} and they will be on your list`); }, full ? `Three at a time` : null, 'primary'),
+      mine && (here ? this.act('Take me there', () => this.on.go(`b${b.id}`), this.on.grounded(), 'primary') : this.act(`Warp to ${b.system}`, () => this.on.warp(b.star), this.on.grounded(), 'primary')));
+  }
+  private hunt() {
+    const d = this.d, board = d.wanted(), fronts = d.fronts(), s = d.p.score;
+    const war = fronts.map(({ front: f, star, ly: far }) => el('li', '', this.dot(f.a), el('div', 'grow', el('b', '', `${sideName(f.a)} against ${f.b === PIRATE_SIDE ? 'pirates' : sideName(f.b)}`), el('em', f.size > 1 ? 'hot' : '', ['', 'Skirmish', 'Fleet action', 'Major battle'][f.size]!),
+      el('span', '', `${far ? `${star.name}, ${ly(far)}` : 'In this system'}. Breaks up in ${clockText(f.until - d.p.clock)}. Shoot at one side and the other pays you.`)), el('span', 'num', `${cr(f.pay)} to win`),
+      far ? this.act('Warp', () => this.on.warp({ star } as Neighbour), this.on.grounded(), 'primary') : this.act('Take me there', () => this.on.go('front'), this.on.grounded(), 'primary')));
+    const doom = this.on.doom().map((q) => {
+      const w = q.where, dot = el('i', 'desk-dot'), state = q.here ? (w.phase === 'firing' ? 'Firing now' : w.phase === 'cooling' ? (w.spoiled ? 'Shot broken off. Leaving' : 'Done here. Leaving') : `Fires in ${clockText(w.fires)}`) : w.phase === 'travelling' || w.phase === 'arriving' ? `On its way. Fires in ${clockText(w.fires)}` : w.phase === 'charging' ? `Charging. Fires in ${clockText(w.fires)}` : w.phase === 'firing' ? 'Firing now' : 'Moving on soon';
+      dot.style.background = q.engine.css;
+      return el('li', '', dot, el('div', 'grow', el('b', '', q.engine.name), el('em', 'hot', state), el('span', '', q.engine.lore[w.stop % q.engine.lore.length]!), el('span', '', q.here ? 'In this system' : `${w.star.name}, ${ly(q.ly)}`)), el('span', 'num', cr(REWARD)),
+        q.here ? this.act('Take me there', () => this.on.go('quiet'), this.on.grounded(), 'primary') : this.act('Warp', () => this.on.warp({ star: w.star } as Neighbour), this.on.grounded(), 'primary'));
+    });
+    return [
+      el('h3', '', `Your bounties (${d.p.bounties.length} of ${MAX_BOUNTIES})`),
+      d.p.bounties.length ? el('ul', 'desk-list', ...d.p.bounties.map((b) => this.bounty(b, true))) : this.empty('Nobody in your sights. Bounties pay the moment the ship goes up.'),
+      el('h3', '', d.port ? `Wanted at ${d.port.name}` : 'Wanted boards'),
+      d.port ? (board.length ? el('ul', 'desk-list', ...board.map((b) => this.bounty(b, false))) : this.empty('You have taken the lot. New faces go up every twenty minutes.')) : this.empty('Dock at a station or land in a city to see who is wanted.'),
+      el('h3', '', 'Battles nearby'),
+      war.length ? el('ul', 'desk-list', ...war) : this.empty('All quiet for the moment.'),
+      el('h3', '', 'The Quiet Engines'),
+      el('p', 'desk-tip', `War machines the size of moons, left over from a war nobody remembers. They go from world to world and burn a hole in each. Break three of the six emitters and the shot fails. Break all six, then the core, and it stops for good. ${cr(PIECE)} an emitter, ${cr(REWARD)} for the machine. Bring a big ship.`),
+      doom.length ? el('ul', 'desk-list', ...doom) : this.empty('All three have stopped. That was you.'),
+      s.kills ? el('p', 'desk-tip', `${s.kills} ships beaten, ${s.bounties} bounties paid, ${s.battles} battles won, ${s.engines} machines stopped.`) : '',
+    ].filter((x) => x !== '') as HTMLElement[];
+  }
+
+  // ---- Shipyard
+
+  private pictures = new Map<string, HTMLCanvasElement>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private picture(id: ModelId) {
+    const box = el('div', 'desk-shot'), have = this.pictures.get(id);
+    if (have) box.append(have);
+    // One at a time: each has to be built before it can be drawn.
+    else this.queue = this.queue.then(async () => {
+      if (!this.isOpen || this.tab !== 'yard') return;
+      await new Promise((r) => setTimeout(r, 30));
+      const c = await this.on.portrait(id);
+      this.pictures.set(id, c);
+      if (box.isConnected) box.replaceChildren(c);
+    }).catch(() => {});
+    return box;
+  }
+  private yard() {
+    const d = this.d, st = d.stats, fit = d.fitout, shut = d.yard ? null : 'Work is done at a port', poor = (n: number) => shut ?? (n > d.p.credits ? 'Not enough credits' : null);
+    const top = (k: 'hull' | 'shield' | 'hold') => Math.max(...MODELS.filter((m) => m.id !== 'sovereign').map((m) => m[k]));
+    const bar = (name: string, v: number, max: number, text: string) => { const i = el('i'); i.style.width = `${Math.max(3, Math.min(1, Math.sqrt(v / max)) * 100)}%`; return el('div', 'desk-stat', el('span', '', name), el('div', '', i), el('span', '', text)); };
+    const card = (id: ModelId) => {
+      const m = MODEL[id], own = !!d.p.ships[id], on = d.p.ship === id, why = d.whyNotFly(id);
+      return el('article', on ? 'on' : '', this.picture(id), el('header', '', el('b', '', m.name), el('em', '', m.role)), el('p', '', m.note),
+        bar('Hull', m.hull, top('hull'), String(m.hull)), bar('Shield', m.shield, top('shield'), String(m.shield)), bar('Speed', m.speed, 1.5, `${Math.round(m.speed * 100)}%`), bar('Hold', d.roomOn(id), 364, `${d.roomOn(id)} units`),
+        el('p', 'desk-tip', `${m.length} m, ${m.guns} ${m.guns === 1 ? 'gun' : 'guns'}${m.turrets ? `, ${m.turrets} ${m.turrets === 1 ? 'turret' : 'turrets'}` : ''}${m.crew > 1 ? `, crew of ${m.crew}` : ''}`),
+        el('footer', '', own ? '' : el('span', 'num', cr(m.cost)), on ? el('em', '', 'You are flying this one') : own ? this.act('Fly this one', () => { d.fly(id); this.tell(`You are in the ${m.name}`); }, why, 'primary') : this.act('Buy', () => d.buyShip(id), poor(m.cost), 'primary')));
+    };
+    const big = MODEL.sovereign, name = el('input');
+    name.value = big.name;
+    name.maxLength = 18;
+    name.setAttribute('aria-label', 'Name for the ship');
+    return [
+      el('h3', '', `Modifications: ${d.model.name}`),
+      el('p', 'desk-tip', shut ? 'Dock at a station or land in a city to buy parts or change ships.' : 'Parts stay with the ship they are fitted to. Repairs and missiles are free wherever you park.'),
+      el('ul', 'desk-list', ...FITS.map((f) => {
+        const n = fit.fits[f.id], cost = d.upgradeCost(f.id);
+        return el('li', '', el('div', 'grow', el('b', '', f.name), el('span', '', `${f.note} ${f.per}.`)), el('span', 'desk-pips', ...f.costs.map((_, i) => el('i', i < n ? 'on' : ''))), cost === null ? el('span', 'num', 'As good as it gets') : el('span', 'num', cr(cost)), cost !== null && this.act(`Fit level ${n + 1}`, () => { d.upgrade(f.id); this.tell(`${f.name} at level ${n + 1}`); }, poor(cost), 'primary'));
+      })),
+      el('h3', '', `Guns: ${st.guns} ${st.guns === 1 ? 'mount' : 'mounts'}`),
+      el('ul', 'desk-list', ...WEAPONS.map((w) => {
+        const own = fit.weapons.includes(w.id), on = fit.weapon === w.id, cost = d.weaponCost(w.id), dps = Math.round(w.damage * w.rate * st.guns * st.punch);
+        return el('li', on ? 'on' : '', el('div', 'grow', el('b', '', w.name), el('span', '', `${w.note} About ${dps} damage a second, out to ${(w.range / 1000).toFixed(1)} km.`)), own ? '' : el('span', 'num', cr(cost)), on ? el('span', 'num', 'Fitted') : this.act(own ? 'Fit these' : 'Buy and fit', () => { d.mount(w.id); this.tell(`${w.name} fitted`); }, own ? shut : poor(cost), 'primary'));
+      })),
+      el('h3', '', 'Ships'),
+      el('div', 'desk-ships', ...MODELS.filter((m) => m.id !== 'sovereign').map((m) => card(m.id))),
+      el('h3', '', 'Something larger'),
+      el('div', 'desk-big', el('div', '', el('b', '', d.p.flag ? d.p.flag.name : `${big.name}, ${big.role.toLowerCase()}`), el('p', '', d.p.flag ? 'Yours. She jumps with you from star to star. Land in her hangar, take the lift to the bridge and sit in the captain’s chair.' : big.note),
+        el('p', 'desk-tip', `${big.length.toLocaleString('en-US')} m. ${big.crew.toLocaleString('en-US')} crew, 436 children, a school, a garden, a mess, lance batteries and a fighter wing. You walk around in her, talk to anybody, and fly her yourself. She does not replace the ship you fly now: that one lives in her hangar.`)),
+        d.p.flag ? '' : el('footer', '', el('label', '', 'Name', name), el('span', 'num', cr(big.cost)), this.act('Buy her', () => d.buyShip('sovereign', name.value), !d.port ? 'Bought at a port' : poor(big.cost), 'primary'))),
+    ];
+  }
+
   // ---- Ship
 
   private ship() {
@@ -190,7 +290,7 @@ export class Desk {
     };
     const hot = d.hot(-1);
     return [
-      el('h3', '', 'Fittings'),
+      el('h3', '', 'Space for cargo'),
       el('ul', 'desk-list',
         fit('hold', 'Cargo hold', `${d.room} units`, HOLDS[d.p.hold + 1] ? `Refit to ${HOLDS[d.p.hold + 1]!.units} units` : null),
         fit('locker', 'Hidden locker', d.secret ? `${d.secret} units that no patrol will find` : 'Not fitted. Extra space that no patrol will find, for things you would rather not discuss.', LOCKERS[d.p.locker + 1] ? `Fit ${LOCKERS[d.p.locker + 1]!.units} units` : null)),

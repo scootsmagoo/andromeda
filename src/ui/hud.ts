@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
 
-export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person'; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
+export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'lead' | 'doom'; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
+
+/** The state of the ship, for the bars. Each is 0 to 1. */
+export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** What the third bar is. */ power: string; hot: boolean }
+export interface Sights { name: string; kind: string; shield: number; hull: number; armoured: boolean; hostile: boolean; far: string }
 
 const setText = (e: HTMLElement, t: string) => {
   if (e.textContent !== t) e.textContent = t;
@@ -36,13 +40,27 @@ export class Hud {
   private readBox = el('div', 'hud-read', this.readT, this.readP);
   private jetI = el('i');
   private jet = el('div', 'hud-jet', this.jetI);
+  private bars = ['shield', 'hull', 'power'].map((k) => { const fill = el('i'), name = el('span'); return { row: el('div', `hud-gauge ${k}`, name, el('div', '', fill)), fill, name }; });
+  private missiles = el('p');
+  private gauges = el('div', 'hud-gauges', ...this.bars.map((b) => b.row), this.missiles);
+  private foeN = el('b');
+  private foeS = el('span');
+  private foeA = el('i');
+  private foeH = el('i');
+  private foeBars = el('div', '', el('div', 'a', this.foeA), el('div', 'h', this.foeH));
+  private foe = el('div', 'hud-foe', this.foeN, this.foeBars, this.foeS);
+  private flash = el('div', 'hud-flash');
+  private menuT = el('b');
+  private menuL = el('ol');
+  private menuBox = el('div', 'hud-menu', this.menuT, this.menuL);
+  private menuKey = '';
   private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement }>();
   private layer = el('div');
   private bannerTimer = 0;
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.layer, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
+    this.root.append(this.flash, this.layer, this.gauges, this.foe, this.menuBox, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
     parent.append(this.root);
   }
 
@@ -76,6 +94,42 @@ export class Hud {
   setJet(f: number | null) {
     this.jet.style.opacity = f === null || f > 0.995 ? '0' : '1';
     if (f !== null) this.jetI.style.transform = `scaleX(${f.toFixed(3)})`;
+  }
+  setGauges(g: Gauges | null) {
+    this.gauges.style.display = g ? '' : 'none';
+    if (!g) return;
+    [g.shield, g.hull, g.energy].forEach((v, i) => {
+      const b = this.bars[i]!;
+      b.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`;
+      setText(b.name, ['Shield', 'Hull', g.power][i]!);
+    });
+    this.bars[1]!.row.classList.toggle('low', g.hull < 0.35);
+    this.gauges.classList.toggle('idle', !g.hot);
+    setText(this.missiles, g.missiles === null ? '' : `${g.missiles} ${g.missiles === 1 ? 'missile' : 'missiles'}`);
+  }
+  setFoe(f: Sights | null) {
+    this.foe.classList.toggle('on', !!f);
+    if (!f) return;
+    this.foe.classList.toggle('friend', !f.hostile);
+    setText(this.foeN, f.name);
+    setText(this.foeS, `${f.kind}, ${f.far}`);
+    (this.foeA.parentElement as HTMLElement).style.display = f.armoured ? '' : 'none';
+    this.foeA.style.transform = `scaleX(${f.shield.toFixed(3)})`;
+    this.foeH.style.transform = `scaleX(${f.hull.toFixed(3)})`;
+  }
+  /** Red round the edges for hull hits, blue for the shield. */
+  setFlash(hurt: number, ping: number) {
+    this.flash.style.opacity = String(Math.min(1, hurt + ping * 0.35).toFixed(2));
+    this.flash.classList.toggle('shield', hurt < ping * 0.35);
+  }
+  /** A short list to pick from by number, or null to put it away. */
+  setMenu(title: string, items: string[] | null) {
+    const k = items ? `${title}|${items.join('|')}` : '';
+    if (k === this.menuKey) return;
+    this.menuKey = k;
+    this.menuBox.classList.toggle('on', !!items);
+    setText(this.menuT, title);
+    this.menuL.replaceChildren(...(items ?? []).map((t, i) => el('li', '', el('kbd', '', String(i + 1)), t)));
   }
   setPrompts(list: [string, string][]) {
     const k = list.map((p) => p.join(':')).join('|');
@@ -141,10 +195,10 @@ export class Hud {
       }
       const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight;
       e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
-      e.root.style.color = m.css && m.kind !== 'target' ? m.css : '';
+      e.root.style.color = m.css && (m.kind !== 'target' || m.key === 'quiet') ? m.css : '';
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       // Earlier markers win; later ones that would overlap lose their text.
-      const clash = m.kind !== 'target' && m.kind !== 'job' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
+      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'doom' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
       e.label.style.display = clash ? 'none' : '';
       if (!clash) used.push([px, py]);
       setText(e.name, m.label);

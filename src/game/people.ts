@@ -9,7 +9,16 @@ import type { Footing } from './footing';
 
 /** A free stretch to walk: footing axes. */
 export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number }
-interface Soul { path: Path; at: number; way: number; pace: number; want: number; till: number; face: THREE.Vector3; seed: number; h: number; look: number; live: boolean }
+/** People with names and jobs, where there are any. */
+export interface Company {
+  /** Somebody who belongs at a point (footing axes), or -1 for a stranger. */
+  pick(p: THREE.Vector3, rng: Rng): number;
+  look(id: number): { seed: number; scale: number; cast: number; uniform: readonly number[] };
+  talk(id: number): { name: string; line: string };
+  /** How likely somebody is to be standing at their post here, 0 to 1. */
+  posted(p: THREE.Vector3): number;
+}
+interface Soul { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; face: THREE.Vector3; seed: number; h: number; look: number; live: boolean }
 
 const ANY = [
   'You walk like someone with excellent knees.', 'I have been waiting for a ship since Tuesday. I do not know which Tuesday.', 'Is it true androids dream? I do, and I am not sure I recommend it.',
@@ -40,12 +49,13 @@ export class People {
   private parent: THREE.Object3D;
 
   /** `find` lists stretches of pavement around a point. Decks have one list; streets change as you go. */
-  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number) {
+  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null) {
     this.rng = new Rng(seed);
     this.parent = on.body ? on.body.group : world.scene;
     this.parent.add(this.group);
     this.crowd = new Crowd(world, on.body ? on.body.lit : world.self, this.group, max);
     this.data = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max) };
+    if (company) Object.assign(this.data, { scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3).fill(-1), cast: new Uint8Array(max).fill(255) });
   }
 
   private seat(s: Soul, f: THREE.Vector3, fresh: boolean) {
@@ -60,11 +70,13 @@ export class People {
       if (fresh || this.on.station || this.where(s, tmp).distanceTo(f) > 45) break;
     }
     s.way = rng.chance(0.5) ? 1 : -1;
-    s.want = p0(s.path) || rng.chance(0.2) ? 0 : rng.range(0.9, 1.6);
+    s.idle = this.company?.posted(this.where(s, tmp)) ?? 0.2;
+    s.want = p0(s.path) || rng.chance(s.idle) ? 0 : rng.range(0.9, 1.6);
     s.pace = s.want;
     s.till = rng.range(8, 50);
     s.face.copy(s.path.dir).multiplyScalar(s.way);
-    s.seed = rng.seed();
+    s.who = this.company?.pick(this.where(s, tmp), rng) ?? -1;
+    s.seed = s.who >= 0 ? this.company!.look(s.who).seed : rng.seed();
     s.h = this.on.floor(this.where(s, tmp));
     s.live = s.h > -Infinity;
   }
@@ -78,10 +90,16 @@ export class People {
       const first = !this.paths.length;
       this.paths = this.find(f);
       this.fetched.copy(f);
-      const n = Math.min(this.max, Math.round(this.paths.length * (this.on.station ? 3 : 1.3)));
+      const n = Math.min(this.max, Math.round(this.paths.length * (!this.on.station ? 1.3 : (this.company?.posted(this.paths[0]?.pos ?? f) ?? 0) > 0.5 ? 1.8 : 3)));
       while (this.paths.length && this.souls.length < n) {
-        const s: Soul = { path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
+        const s: Soul = { who: -1, path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, idle: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
         this.seat(s, f, first);
+        if (s.who >= 0) {
+          const l = this.company!.look(s.who), i = this.souls.length, D = this.data;
+          D.scale![i] = l.scale;
+          D.cast![i] = l.cast;
+          D.uniform!.set(l.uniform, i * 3);
+        }
         this.souls.push(s);
       }
     }
@@ -97,7 +115,7 @@ export class People {
       s.till -= dt;
       if (s.till < 0) {
         s.till = this.rng.range(6, 45);
-        s.want = p0(s.path) || this.rng.chance(0.25) ? 0 : this.rng.range(0.9, 1.6);
+        s.want = p0(s.path) || this.rng.chance(Math.max(0.25, s.idle)) ? 0 : this.rng.range(0.9, 1.6);
       }
       s.pace += (s.want * (near < 1.6 ? 0 : 1) - s.pace) * damp(3, dt);
       s.at += s.pace * s.way * dt;
@@ -161,6 +179,8 @@ export class People {
   }
 
   talk(id: number, times: number): { name: string; line: string } {
+    const known = this.souls.find((s) => s.seed === id && s.who >= 0);
+    if (known) return this.company!.talk(known.who);
     const rng = new Rng(hash32(id, 5)), name = properName(rng);
     const lines = [...ANY, ...(LOCAL[this.faction] ?? []), ...(LOCAL[this.faction] ?? [])];
     return { name: `${name}, ${FACTIONS[this.faction]?.short ?? 'free'} ${rng.pick(['trader', 'pilot', 'cook', 'surveyor', 'mechanic', 'clerk', 'gardener', 'student', 'courier', 'nobody in particular'])}`, line: lines[(rng.int(0, 999) + times * 7) % lines.length]! };

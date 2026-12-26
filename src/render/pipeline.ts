@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeScars, type ScarUniforms } from './lit';
 import { FULLSCREEN_VERT, NOISE_GLSL } from './shaders/common';
 import { CLOUD_FRAG, COMPOSITE_FRAG } from './shaders/composite';
 import type { SharedTextures } from './textures';
@@ -21,6 +22,8 @@ export interface PlanetView {
   atmo: boolean; ocean: boolean; cloud: boolean; giant: boolean;
   waterCol: THREE.Color; absorb: THREE.Vector3; wave: number; skyAmb: THREE.Color; starAmb: THREE.Color;
   cover: number; cBase: number; cThick: number; cSeed: number; cloudCol: THREE.Color;
+  /** Wounds from the Quiet Engines. */
+  scars: ScarUniforms;
 }
 
 const raw = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -144,7 +147,7 @@ export class Pipeline {
     this.compM = raw(COMPOSITE_FRAG, {
       ...planet, uSteps: u(this.spec.airSteps), uColor: u(null), uCloud: u(null), uDetail: u(tex.detail), uCloudTexel: u(new THREE.Vector2()),
       uHasOcean: u(0), uHasCloud: u(0), uHasAtmo: u(0), uGiant: u(0), uWave: u(1), uWaterCol: u(new THREE.Color()), uAbsorb: u(new THREE.Vector3()), uCloudCol: u(new THREE.Color()),
-      uSkyAmbW: u(new THREE.Color()), uStarAmbW: u(new THREE.Color()), uScan: u(-1),
+      uSkyAmbW: u(new THREE.Color()), uStarAmbW: u(new THREE.Color()), uScan: u(-1), ...makeScars(),
     });
     this.copyM = raw('varying vec2 vUv; uniform sampler2D uTex; void main() { gl_FragColor = texture2D(uTex, vUv); }', { uTex: u(null) });
     this.downM = raw(DOWN, { uTex: u(null), uTexel: u(new THREE.Vector2()), uFirst: u(0) });
@@ -213,6 +216,7 @@ export class Pipeline {
       for (const k of Object.keys(this.cloudM.uniforms)) if (k !== 'uSteps' && c[k]) this.cloudM.uniforms[k]!.value = c[k]!.value;
       set('uHasOcean', p.ocean ? 1 : 0); set('uHasCloud', p.cloud ? 1 : 0); set('uHasAtmo', p.atmo ? 1 : 0); set('uGiant', p.giant ? 1 : 0);
       set('uWave', p.wave); set('uWaterCol', p.waterCol); set('uAbsorb', p.absorb); set('uCloudCol', p.cloudCol); set('uSkyAmbW', p.skyAmb); set('uStarAmbW', p.starAmb);
+      set('uScarN', p.scars.uScarN.value); set('uScar', p.scars.uScar.value); set('uScarHeat', p.scars.uScarHeat.value);
       set('uScan', p === planets[planets.length - 1] ? this.scan : -1);
       if (p.cloud) this.pass(this.cloudM, this.cloudT);
       set('uCloud', this.cloudT.texture);

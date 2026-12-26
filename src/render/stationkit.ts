@@ -674,7 +674,7 @@ export class Glints {
     g.setAttribute('aD', (this.d = at()));
     const m = new THREE.ShaderMaterial({
       uniforms: { ...depth, uTime: time },
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: /* glsl */ `
         attribute vec4 aA, aC, aD; uniform float uTime; uniform vec2 uRes;
         varying vec2 vQ; varying vec3 vC; varying float vS;

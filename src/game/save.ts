@@ -1,3 +1,4 @@
+import { freshPurse, type Purse } from './dealings';
 import type { Quality } from '../render/pipeline';
 
 export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station'; name: string; where: string }
@@ -15,16 +16,17 @@ export interface SaveData {
   invertY: boolean;
   /** On foot: camera over the shoulder instead of through the eyes. */
   third: boolean;
+  purse: Purse;
 }
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, purse: freshPurse() });
 
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
-    if (raw?.v === 1) return { ...fresh(), ...raw };
+    if (raw?.v === 1) return { ...fresh(), ...raw, purse: { ...freshPurse(), ...raw.purse } };
   } catch {
     // Fall through to a new game.
   }

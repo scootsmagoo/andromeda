@@ -75,6 +75,10 @@ export class Flight {
   private moan = 0;
   /** Seconds left of turning to face what we came to see. */
   private admire = 0;
+  /** Flying itself to the target, start to finish. Any firm hand on the controls ends it. */
+  auto = false;
+  /** Long descents aim here until the town's own pads are known. */
+  private seek: { x: number; y: number; z: number } | null = null;
 
   constructor(private world: World, private clearance: number) {}
 
@@ -182,8 +186,15 @@ export class Flight {
     if (this.mode !== 'fly') return null;
     const n = this.body;
     if (n.giant) return 'There is no ground down there';
-    const alt = this.clear;
-    if (alt > 4000) return 'Get below 4 km to land';
+    if (!this.attached) return 'Fly closer to a world to land';
+    this.seek = null;
+    const alt = this.clear, town = this.target?.body === n && this.target.city;
+    // From high up, or for a town further off, the ship makes its own way down.
+    if (town && (alt > 4000 || this.pos.distanceTo(this.target!.pos) > 15_000)) return this.descend(n, town);
+    if (alt > 4000) {
+      const l = n.toLocal(this.pos, V()).normalize(), near = n.terrain?.cityWorld ? l : null;
+      if (near) return this.descend(n, near);
+    }
     if (this.findPad(n)) {
       this.mode = 'landing';
       return null;
@@ -192,6 +203,28 @@ export class Flight {
     if (!near && !this.findSpot(n, 160_000)) return 'Nothing but water for 160 km. Try another part of this world';
     this.mode = 'landing';
     return near ? null : 'No good ground below. The ship is heading for the nearest';
+  }
+
+  private descend(n: PlanetBody, to: { x: number; y: number; z: number }): null {
+    this.seek = { x: to.x, y: to.y, z: to.z };
+    this.land.dir.set(to.x, to.y, to.z).normalize();
+    this.land.up.copy(this.land.dir);
+    this.land.h = Math.max(n.heightAt(this.land.dir), 0) + 300;
+    this.land.fwd.set(0, 1, 0).cross(this.land.dir).normalize();
+    this.mode = 'landing';
+    return null;
+  }
+  /** Swaps the rough goal for a real pad once the streets are laid out. */
+  private settleOn(n: PlanetBody) {
+    if (!this.seek || !this.city) return;
+    const at = this.seek, pad = this.city.pad(at.x, at.y, at.z, 14_000);
+    if (!pad) return;
+    this.seek = null;
+    this.land.dir.set(...pad.dir);
+    this.land.up.copy(this.land.dir);
+    this.land.h = pad.h;
+    this.land.fwd.set(...pad.heading);
+    void n;
   }
 
   private findPad(n: PlanetBody): string | null {
@@ -359,6 +392,7 @@ export class Flight {
     lookQuat(look.clone().sub(pos), up, this.quat);
     this.vel.copy(look).sub(pos).normalize().multiplyScalar(2000);
     this.mode = 'fly';
+    this.auto = false;
     this.berth = null;
     this.gear = 0;
     this.throttle = 0.3;
@@ -366,7 +400,53 @@ export class Flight {
     this.rates.set(0, 0, 0);
   }
 
+  /** Runs the whole trip: lift off, climb, pulse, and dock or land. Returns the controls to use. */
+  private pilot(inp: FlightInput): FlightInput {
+    const t = this.target;
+    if (!t || (this.mode !== 'landed' && (Math.hypot(inp.x, inp.y) > 0.4 || inp.throttleUp || inp.throttleDown || inp.lift !== 0 || inp.roll !== 0))) {
+      this.auto = false;
+      return inp;
+    }
+    const idle = { ...inp, x: 0, y: 0 };
+    if (this.mode === 'landed') this.takeoff();
+    if (this.mode !== 'fly') {
+      if (this.mode === 'landing') this.auto = false;
+      return idle;
+    }
+    if (t.station && this.pos.distanceTo(t.pos) < t.radius + 9000) {
+      this.auto = false;
+      this.toggleLanding();
+      return idle;
+    }
+    const world = !t.station && !t.city && !!t.body.terrain?.cityWorld;
+    if ((t.city || world) && this.attached === t.body) {
+      this.auto = false;
+      this.toggleLanding();
+      return idle;
+    }
+    if (!this.worthPulse(t)) {
+      if (!t.station && !world) {
+        this.auto = false;
+        return idle;
+      }
+      this.steerTo(a.copy(t.pos).sub(this.pos));
+      return { ...idle, throttleUp: true };
+    }
+    if (this.canPulse()) {
+      const up = this.up(V());
+      this.steerTo(a.set(0, 0, -1).applyQuaternion(this.quat).addScaledVector(up, 1.6 - a.dot(up)));
+      return { ...idle, throttleUp: true, boost: true };
+    }
+    this.togglePulse();
+    return idle;
+  }
+  private steerTo(dir: THREE.Vector3) {
+    lookQuat(dir, V().set(0, 1, 0).applyQuaternion(this.quat), q2);
+    this.quat.slerp(q2, 0.03);
+  }
+
   update(dt: number, inp: FlightInput) {
+    if (this.auto) inp = this.pilot(inp);
     this.boost += ((inp.boost && this.mode === 'fly' ? 1 : 0) - this.boost) * damp(3, dt);
     this.pulse += ((this.mode === 'pulse' ? 1 : 0) - this.pulse) * damp(2.2, dt);
     this.shake *= Math.exp(-dt * 5);
@@ -533,26 +613,32 @@ export class Flight {
 
   private stepLanding(dt: number) {
     const n = this.body, L = this.land;
+    this.settleOn(n);
     const up = V().copy(L.dir).applyQuaternion(n.quat);
     const goal = V().copy(up).multiplyScalar(n.def.radius + L.h).add(n.pos);
     goal.addScaledVector(V().copy(L.up).applyQuaternion(n.quat), this.clearance);
     const rel = V().copy(goal).sub(this.pos);
     const down = -rel.dot(up);
     const flat = rel.clone().addScaledVector(up, down);
-    const off = flat.length();
+    const arc = this.up(V()).angleTo(up) * n.def.radius;
+    const off = arc > 3000 ? arc : flat.length();
     if (off > 900) {
       // A long way to go: cruise there at a steady height, following the curve of the world.
       const here = this.up(V());
-      const way = flat.clone().addScaledVector(here, -flat.dot(here)).normalize();
-      this.vel.lerp(way.clone().multiplyScalar(Math.min(off * 0.3, 5000)).addScaledVector(here, clamp((700 - this.clear) * 0.5, -150, 400)), damp(1.8, dt));
+      const way = up.clone().addScaledVector(here, -up.dot(here));
+      // Straight above the far side, every way is as good as another.
+      if (way.lengthSq() < 1e-10) way.set(0, 0, -1).applyQuaternion(this.quat).addScaledVector(here, -way.dot(here));
+      way.normalize();
+      this.vel.lerp(way.clone().multiplyScalar(Math.min(off * 0.3, 5000 + this.clear * 0.5)).addScaledVector(here, clamp((700 + Math.max(0, off - 3000) * 0.3 - this.clear) * 0.5, -Math.max(150, this.clear * 0.3), 400 + this.clear * 0.2)), damp(1.8, dt));
       this.pos.addScaledVector(this.vel, dt);
-      lookQuat(way, here, q2);
+      // Look down the slope, so there is something to see on the way.
+      lookQuat(way.addScaledVector(here, clamp(this.vel.dot(here) / Math.max(this.vel.length(), 50), -0.75, 0.3)), here, q2);
       this.quat.slerp(q2, damp(1.8, dt));
       this.keepOut(dt);
       return;
     }
     // Slide over the spot first, then settle.
-    const sink = off > 25 ? Math.min(down * 0.25, 25) * smoothstep(120, 25, off) : clamp(down * 0.62, 0.55, 45);
+    const sink = down > 1500 ? down * 0.32 : off > 25 ? Math.min(down * 0.25, 25) * smoothstep(120, 25, off) : clamp(down * 0.62, 0.55, 45);
     const want = flat.multiplyScalar(Math.min(1.1, Math.max(60, off * 0.3) / Math.max(off, 1))).addScaledVector(up, -Math.min(sink, Math.max(down, 0) / Math.max(dt, 1e-3)));
     // Over the rooftops, not through them.
     const over = this.city ? this.roof(this.pos) + 25 - (this.pos.distanceTo(n.pos) - n.def.radius) : -1;
@@ -562,9 +648,10 @@ export class Flight {
     const fwd = V().copy(L.fwd).applyQuaternion(n.quat);
     const nrm = V().copy(L.up).applyQuaternion(n.quat).lerp(up, smoothstep(3, 25, down)).normalize();
     fwd.addScaledVector(nrm, -fwd.dot(nrm));
+    if (down > 1500) fwd.addScaledVector(up, -0.9);
     lookQuat(fwd, nrm, q2);
-    this.quat.slerp(q2, damp(2.4, dt));
-    if (down < 0.12 && off < 1.5) {
+    this.quat.slerp(q2, damp(down > 1200 ? 1.2 : 2.4, dt));
+    if (down < 0.12 && off < 1.5 && !this.seek) {
       this.pos.copy(goal);
       this.quat.copy(q2);
       this.mode = 'landed';

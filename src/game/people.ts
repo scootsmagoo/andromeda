@@ -50,8 +50,11 @@ export class People {
 
   private seat(s: Soul, f: THREE.Vector3, fresh: boolean) {
     const rng = this.rng;
-    for (let i = 0; i < 6; i++) {
-      const p = rng.pick(this.paths);
+    for (let i = 0; i < 14; i++) {
+      // Long halls hold more people than doorsteps do.
+      const a = rng.pick(this.paths), b = rng.pick(this.paths), p = this.on.station && b.length > a.length ? b : a;
+      // One person to a stool. Whoever finds it taken goes for a walk.
+      if (i < 13 && p0(p) && this.souls.some((o) => o !== s && o.path === p)) continue;
       s.path = p;
       s.at = rng.next() * p.length;
       if (fresh || this.on.station || this.where(s, tmp).distanceTo(f) > 45) break;
@@ -75,7 +78,7 @@ export class People {
       const first = !this.paths.length;
       this.paths = this.find(f);
       this.fetched.copy(f);
-      const n = Math.min(this.max, Math.round(this.paths.length * (this.on.station ? 1.3 : 0.9)));
+      const n = Math.min(this.max, Math.round(this.paths.length * (this.on.station ? 3 : 1.3)));
       while (this.paths.length && this.souls.length < n) {
         const s: Soul = { path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
         this.seat(s, f, first);
@@ -130,6 +133,17 @@ export class People {
     const night = b ? 1 - smoothstep(-0.08, 0.12, up.copy(focusWorld).sub(b.pos).normalize().dot(b.sunDir)) : 0;
     this.crowd.ambient.setRGB(0.42, 0.33, 0.23).multiplyScalar(night);
     this.crowd.update(dt, time, D, this.on.toLocal(camWorld, tmp).sub(this.anchor));
+  }
+
+  /** Whoever is around, nearest first, for the display. */
+  around(focusWorld: THREE.Vector3, reach: number, count: number): THREE.Vector3[] {
+    const f = this.on.toLocal(focusWorld, foc);
+    return this.souls.filter((s) => s.live).map((s) => ({ s, d: this.where(s, tmp).distanceTo(f) })).filter((x) => x.d < reach && x.d > 3).sort((a, b) => a.d - b.d).slice(0, count)
+      .map(({ s }) => {
+        const p = this.where(s, new THREE.Vector3());
+        this.on.setHeight(p, s.h + 2.1);
+        return p.applyQuaternion(this.on.quat).add(this.on.pos);
+      });
   }
 
   /** Someone close enough to talk to. */

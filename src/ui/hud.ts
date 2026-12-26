@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
 
-export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim'; edge?: boolean }
+export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person'; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
 
 const setText = (e: HTMLElement, t: string) => {
   if (e.textContent !== t) e.textContent = t;
@@ -26,6 +26,9 @@ export class Hud {
   private bannerT = el('b');
   private bannerS = el('span');
   private banner = el('div', 'hud-banner', this.bannerT, this.bannerS);
+  private purseT = el('b');
+  private purseS = el('span');
+  private purse = el('div', 'hud-purse', this.purseT, this.purseS);
   private stickDot = el('i');
   private stick = el('div', 'hud-stick', this.stickDot);
   private readT = el('b');
@@ -39,7 +42,7 @@ export class Hud {
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.layer, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
+    this.root.append(this.layer, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
     parent.append(this.root);
   }
 
@@ -58,6 +61,11 @@ export class Hud {
   setPlace(name: string, sub: string) {
     setText(this.placeName, name);
     setText(this.placeSub, sub);
+  }
+  setPurse(money: string, sub: string, alarm: boolean) {
+    setText(this.purseT, money);
+    setText(this.purseS, sub);
+    this.purse.classList.toggle('alarm', alarm);
   }
   setStick(x: number, y: number, mode: 'ship' | 'foot' | 'none') {
     this.stick.style.display = mode === 'none' ? 'none' : '';
@@ -132,10 +140,11 @@ export class Hud {
         this.layer.append(e.root);
       }
       const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight;
-      e.root.className = `mark ${m.kind}${off ? ' edge' : ''}`;
+      e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
+      e.root.style.color = m.css && m.kind !== 'target' ? m.css : '';
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       // Earlier markers win; later ones that would overlap lose their text.
-      const clash = m.kind !== 'target' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
+      const clash = m.kind !== 'target' && m.kind !== 'job' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
       e.label.style.display = clash ? 'none' : '';
       if (!clash) used.push([px, py]);
       setText(e.name, m.label);

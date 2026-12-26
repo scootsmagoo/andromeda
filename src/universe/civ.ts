@@ -68,7 +68,7 @@ function getDomains(): Domain[] {
   if (domains) return domains;
   const rng = new Rng(hash32(GALAXY_SEED, 0xc171));
   domains = FACTIONS.map((f) => ({ p: f.seat, faction: f.id, reach: 1.25 }));
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 38; i++) {
     const r = 12_000 + 56_000 * Math.sqrt(rng.next()), a = i * 2.39996 + rng.range(-0.5, 0.5);
     domains.push({ p: [Math.cos(a) * r, 0, Math.sin(a) * r], faction: rng.int(0, FACTIONS.length - 1), reach: rng.range(0.6, 1.05) });
   }
@@ -138,7 +138,7 @@ export function settle(star: StarRef, planets: PlanetDef[], starRadius: number):
   const faction = capital ?? hold.faction;
   const strength = capital ? 1 : hold.strength;
   const lonely = star.kind === 'blackhole' || star.kind === 'neutron' || star.kind === 'O';
-  const settled = !!faction && (!!capital || rng.chance(lonely ? strength * 0.25 : 0.12 + strength * 0.55));
+  const settled = !!faction && (!!capital || rng.chance(lonely ? strength * 0.4 : 0.34 + strength * 0.6));
   const civ: CivDef = { faction: settled ? faction : null, strength: settled ? strength : 0, rival: hold.rival, capital: !!capital, stations: [], traffic: 0 };
   if (!settled) return civ;
 
@@ -150,12 +150,12 @@ export function settle(star: StarRef, planets: PlanetDef[], starRadius: number):
   }
 
   const homes = planets.filter((p) => p.cities.length || p.type === 'city').map((p) => p.id);
-  const count = capital ? 3 : clamp(Math.round(strength * 1.6 + rng.range(-0.4, 0.9)), 0, 3);
-  for (let i = 0; i < count; i++) {
+  const count = capital ? 8 : clamp(Math.round(1.2 + strength * 4 + rng.range(-0.8, 1)), 1, 6);
+  for (let i = 0, tries = 0; civ.stations.length < count && tries < count * 3; i++, tries++) {
     const p = planets[homes.length && rng.chance(i === 0 ? 1 : 0.5) ? homes[i % homes.length]! : rng.int(0, planets.length - 1)]!;
-    const s = rng.seed();
+    const s = rng.seed(), nth = civ.stations.filter((q) => q.planet === p.id).length;
     // Hang it on the day side, clear of rings, off the line to the sun.
-    const d = (p.ring ? p.ring.outer : p.radius) * rng.range(1.18, 1.4) + p.radius * 0.72;
+    const d = (p.ring ? p.ring.outer : p.radius) * rng.range(1.18, 1.4) + p.radius * (0.72 + nth * 0.35);
     const L = Math.hypot(...p.pos), sun = Math.atan2(-p.pos[2] / L, -p.pos[0] / L);
     const a = sun + (rng.chance(0.5) ? 1 : -1) * rng.range(0.5, 1.25);
     const pos: Vec3 = [p.pos[0] + Math.cos(a) * d, p.pos[1] + d * rng.range(0.04, 0.22), p.pos[2] + Math.sin(a) * d];
@@ -167,7 +167,7 @@ export function settle(star: StarRef, planets: PlanetDef[], starRadius: number):
     const suffix = { ring: ['Wheel', 'Station', 'Crossing'], spindle: ['Spindle', 'Anchorage', 'Port'], yard: ['Yard', 'Works', 'Drydock'], spire: ['Spire', 'Chantry', 'Beacon'] }[kind];
     civ.stations.push({ id: `s${i}`, name: `${properName(nr)} ${nr.pick(suffix)}`, kind, faction: faction!.id, seed: s, planet: p.id, pos, radius: { ring: 900, spindle: 750, yard: 800, spire: 850 }[kind] * nr.range(0.85, 1.2) });
   }
-  civ.traffic = saturate(0.15 + strength * 0.6 + (capital ? 0.4 : 0) + civ.stations.length * 0.06);
+  civ.traffic = saturate(0.15 + strength * 0.6 + (capital ? 0.4 : 0) + civ.stations.length * 0.03);
   return civ;
 }
 

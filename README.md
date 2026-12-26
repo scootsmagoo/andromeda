@@ -2,6 +2,8 @@
 
 A space exploration game in the browser, set in a full-size recreation of the Andromeda galaxy (M31). Pick any star on the map, warp there, fly down to a planet or moon, land, and walk around. There are no loading screens along the way.
 
+Press N for a list of everywhere people live, pick one, and the ship flies you there. Trade goods, haul freight, carry passengers, smuggle past patrols, and join one of six groups.
+
 You are Claude, an android with a ship. Five peoples share the galaxy with you: they fly their own ships, build stations you can dock at and cities you can land in, and each has a capital world that is one single city from pole to pole.
 
 About 86 billion stars have an address you can visit. None of them are stored: every star, planet, city, station, mountain, tree and creature is worked out from a seed when you arrive, and is the same for everyone.
@@ -32,6 +34,8 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Shift | Boost | R | Call the ship over |
 | T, Tab | Target what you see, next world, station or city | F | Scan |
 | J | Pulse drive to the target | H | Lamp |
+| N | Places: the list, and a ride there | B | Market, contracts and cargo |
+| X | Throw illegal cargo overboard | | |
 | L | Land, dock or take off | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
@@ -50,6 +54,8 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Night sky** (`src/render/shaders/galaxy.ts`). The real galaxy model ray marched from wherever you are. Nearby stars in the sky are the ones on the map.
 - **Cities** (`src/universe/citylayout.ts`, `src/render/city*.ts`). A street grid over the whole planet decides every block. The ground shader paints the same plan from orbit that is built in 3D as you come down, and you collide with those buildings.
 - **Stations and ships** (`src/render/station*.ts`, `hulls.ts`, `traffic.ts`). Built from kits of parts in each people's style.
+- **Traffic** (`src/render/traffic.ts`, `traffic-lanes.ts`). Ships near you think for themselves. The thousands further off are placed on their lanes by the clock alone, and swap over as they come close.
+- **Economy** (`src/universe/trade.ts`, `src/game/dealings.ts`). Prices, stock and contract boards are functions of a port's seed and the time played, nudged by what you buy and sell. Everything you own is in the save.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Ship, plants, creatures and sound.** All made in code. There are no asset files.
@@ -62,5 +68,7 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 npm run dev
 SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
+SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
+SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 ```

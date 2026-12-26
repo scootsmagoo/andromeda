@@ -33,6 +33,7 @@
 
 .gm-region { display: block; padding: 5px 10px 6px 18px; margin: -17px 0 0 -9px; border: 0; background: none; text-align: left; line-height: 1.2; text-shadow: 0 0 8px #000, 0 0 3px #000; border-radius: 4px; }
 .gm-region::before { content: ''; position: absolute; left: 5px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.55); }
+.gm-seat::before { background: currentColor; border-radius: 1px; rotate: 45deg; }
 .gm-region b { display: block; font-size: 17px; }
 .gm-region span { display: block; font-size: 14px; color: var(--ink); opacity: 0; transition: opacity 0.15s; }
 .gm-region:hover, .gm-region:focus-visible { background: rgb(14 13 18 / 0.72); z-index: 2; }

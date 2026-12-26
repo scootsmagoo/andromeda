@@ -1,0 +1,118 @@
+import * as THREE from 'three';
+import { Rng, hash32 } from '../core/rng';
+import { City } from '../render/city';
+import type { PlanetBody } from '../render/planet';
+import { Station } from '../render/station';
+import { Traffic, type Contact } from '../render/traffic';
+import type { World } from '../render/world';
+import { FACTIONS, capitalStars, type StationKind } from '../universe/civ';
+import { distLy } from '../universe/galaxy';
+import { TYPE_LABEL } from '../universe/system';
+import type { Mark } from './flight';
+import type { Footing } from './footing';
+import { People, type Path } from './people';
+
+export const STATION_LABEL: Record<StationKind, string> = { ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
+const FREE = ['Hello! A real person. Or close enough.', 'Nobody has said a word on this channel in nine years. I had a speech ready and now I have lost it.', 'Prospecting. Do not follow me. Or do, it is quiet out here.'];
+
+/** Everyone who lives in the current system: stations, ships, cities and the people in them. */
+export class Locals {
+  stations: Station[] = [];
+  traffic: Traffic | null = null;
+  city: City | null = null;
+  people: People | null = null;
+  /** Planets first, then stations, then cities. */
+  marks: Mark[] = [];
+  private cityMarks: Mark[] = [];
+
+  constructor(private world: World) {}
+
+  /** Call after the world has loaded a system. */
+  settle() {
+    this.leave();
+    const w = this.world;
+    this.stations = w.sys.civ.stations.map((d) => new Station(w, d));
+    this.traffic = new Traffic(w, this.stations);
+    this.marks = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: TYPE_LABEL[b.def.type], pos: b.pos, radius: b.def.radius, body: b }));
+    for (const s of this.stations) this.marks.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
+    this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} city`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
+    this.marks.push(...this.cityMarks);
+  }
+
+  update(dt: number, time: number, player: THREE.Vector3, vel: THREE.Vector3, cam: THREE.Vector3) {
+    for (const m of this.cityMarks) m.pos.set(m.city!.x, m.city!.y, m.city!.z).multiplyScalar(m.body.def.radius + m.city!.h).applyQuaternion(m.body.quat).add(m.body.pos);
+    this.traffic?.update(dt, time, player, vel);
+    for (const s of this.stations) s.update(dt, time, cam);
+  }
+
+  near(body: PlanetBody) {
+    this.far();
+    this.city = new City(this.world, body);
+  }
+  far() {
+    this.city?.dispose();
+    this.city = null;
+  }
+
+  /** Brings out whoever is about when the player sets foot somewhere. */
+  meet(on: Footing) {
+    this.part();
+    if (on.station) {
+      const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
+      this.people = new People(this.world, on, on.station.def.faction, () => paths, 70, on.station.def.seed);
+      return;
+    }
+    const b = on.body!, city = this.city;
+    if (!city || !b.terrain || (!b.terrain.cityWorld && !b.terrain.cities.length)) return;
+    const at = new THREE.Vector3();
+    this.people = new People(this.world, on, city.faction.id, (p) => {
+      at.copy(p).normalize();
+      return city.layout.walks(at.x, at.y, at.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
+    }, 90, b.def.seed);
+  }
+  part() {
+    this.people?.dispose();
+    this.people = null;
+  }
+
+  /** The best thing to hail: close, and near the middle of the view. */
+  hailable(from: THREE.Vector3, look: THREE.Vector3): { name: string; kind: string; faction: number; contact?: Contact } | null {
+    let best: { name: string; kind: string; faction: number; contact?: Contact } | null = null, score = Infinity;
+    const to = new THREE.Vector3();
+    const weigh = (p: THREE.Vector3, r: number, reach: number, make: () => NonNullable<typeof best>) => {
+      const d = to.copy(p).sub(from).length();
+      if (d - r > reach) return;
+      const off = Math.acos(Math.min(1, Math.max(-1, to.dot(look) / d)));
+      const s = off * 3 + d / reach;
+      if (off < 0.7 && s < score) {
+        score = s;
+        best = make();
+      }
+    };
+    for (const c of this.traffic?.contacts ?? []) weigh(c.pos, c.radius, 15_000, () => ({ name: c.name, kind: c.kind, faction: c.faction, contact: c }));
+    for (const s of this.stations) weigh(s.pos, s.radius, 30_000, () => ({ name: s.def.name, kind: STATION_LABEL[s.def.kind], faction: s.def.faction }));
+    return best;
+  }
+  answer(faction: number, name: string, times: number): string {
+    const lines = FACTIONS[faction]?.hails ?? FREE;
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = hash32(h, name.charCodeAt(i));
+    return lines[(new Rng(h).int(0, 99) + times) % lines.length]!;
+  }
+
+  /** The nearest capital that is not this one, for people giving directions. */
+  rumour() {
+    const here = this.world.sys.star;
+    return capitalStars().filter((c) => c.star.seed !== here.seed).sort((a, b) => distLy(a.star.pos, here.pos) - distLy(b.star.pos, here.pos))[0]!;
+  }
+
+  leave() {
+    this.part();
+    this.far();
+    this.traffic?.dispose();
+    this.traffic = null;
+    for (const s of this.stations) s.dispose();
+    this.stations = [];
+    this.marks = [];
+  }
+}

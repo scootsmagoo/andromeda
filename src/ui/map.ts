@@ -8,6 +8,7 @@ import type { World } from '../render/world';
 import {
   CORE_STAR, REGIONS, SECTOR, comfortableRadius, decodeAddress, distLy, encodeAddress, getStar, regionName, sectorCount, starDensity, starsNear,
 } from '../universe/galaxy';
+import { FACTIONS, UNALIGNED_CSS, capitalStars, holdAt } from '../universe/civ';
 import { TYPE_LABEL, generateSystem, isGiant, starDescription } from '../universe/system';
 import type { PlanetDef, StarRef } from '../universe/types';
 
@@ -122,17 +123,46 @@ void main() {
 interface Pt { s: StarRef; b: number; fade: number; rad: number }
 interface Layer { key: number; center: Vec3; rad: number; pts: Pt[] }
 interface Flight { from: Vec3; to: Vec3; w0: number; w1: number; r0: number; S: number; len: number; t: number; dur: number; pitch0: number; pitch1: number }
-type Filter = 'any' | 'temperate' | 'strange' | 'rings';
+type Filter = 'any' | 'settled' | 'temperate' | 'strange' | 'rings';
+/** Who holds what, as faint colour over the disc with a brighter line where one people meets another. */
+const LAND_FRAG = /* glsl */ `
+varying vec2 vP; uniform sampler2D uMap; uniform float uA;
+void main() {
+  vec2 uv = vP / ${(FOCUS_MAX * 2).toFixed(1)} + 0.5;
+  vec4 c = texture2D(uMap, uv);
+  float e = 1.6 / 256.0;
+  vec3 d = abs(texture2D(uMap, uv + vec2(e, 0.0)).rgb - texture2D(uMap, uv - vec2(e, 0.0)).rgb) + abs(texture2D(uMap, uv + vec2(0.0, e)).rgb - texture2D(uMap, uv - vec2(0.0, e)).rgb);
+  float line = smoothstep(0.12, 0.5, d.r + d.g + d.b);
+  gl_FragColor = vec4(c.rgb * (0.05 + 0.07 * line) * uA, 1.0);
+}`;
+function landTexture(): THREE.DataTexture {
+  const S = 256, data = new Uint8Array(S * S * 4);
+  const cols = FACTIONS.map((f) => new THREE.Color(f.css));
+  for (let j = 0; j < S; j++)
+    for (let i = 0; i < S; i++) {
+      const o = (j * S + i) * 4, h = holdAt([((i + 0.5) / S - 0.5) * 2 * FOCUS_MAX, 0, ((j + 0.5) / S - 0.5) * 2 * FOCUS_MAX]);
+      if (!h.faction) continue;
+      const c = cols[h.faction.id]!, k = Math.min(1, h.strength * 2.2) * 255;
+      data[o] = c.r * k;
+      data[o + 1] = c.g * k;
+      data[o + 2] = c.b * k;
+    }
+  const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'any', label: 'All' }, { id: 'temperate', label: 'Temperate world' }, { id: 'strange', label: 'Strange' }, { id: 'rings', label: 'Ringed world' },
+  { id: 'any', label: 'All' }, { id: 'settled', label: 'Cities' }, { id: 'temperate', label: 'Temperate world' }, { id: 'strange', label: 'Strange' }, { id: 'rings', label: 'Ringed world' },
 ];
-const FLAG: Record<Filter, number> = { any: 0, temperate: 1, strange: 2, rings: 4 };
+const FLAG: Record<Filter, number> = { any: 0, temperate: 1, strange: 2, rings: 4, settled: 8 };
 
 function flagsOf(s: StarRef): number {
   const sys = generateSystem(s);
   let f = 0, odd = 0;
   for (const p of sys.planets) {
     if (p.type === 'terran') f |= 1;
+    if (p.type === 'city' || p.cities.length) f |= 8;
     if (p.type === 'exotic') odd++;
     if (p.ring && !isGiant(p)) f |= 4;
   }
@@ -214,6 +244,7 @@ export class GalaxyMap {
   private stars: THREE.Points;
   private ringMat: THREE.ShaderMaterial;
   private ring: THREE.Mesh;
+  private realms: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private field: THREE.Points;
   private fast: THREE.WebGLRenderTarget | null = null;
   private fine: THREE.WebGLRenderTarget | null = null;
@@ -302,6 +333,10 @@ export class GalaxyMap {
       vertexShader: 'varying vec2 vP; uniform float uS; void main() { vP = position.xy * uS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uS, 0.0, position.y * uS, 1.0); }',
       fragmentShader: RING_FRAG, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...flat, uniforms: { uR: { value: 1 }, uS: { value: 1 }, uA: { value: 0 } },
     });
+    this.realms = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+      vertexShader: this.ringMat.vertexShader, fragmentShader: LAND_FRAG, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...flat,
+      uniforms: { uS: { value: FOCUS_MAX }, uA: { value: 0 }, uMap: { value: null } },
+    }));
     this.ring = new THREE.Mesh(quad, this.ringMat);
     this.ring.renderOrder = 1;
 
@@ -311,7 +346,7 @@ export class GalaxyMap {
     });
     this.stars = new THREE.Points(new THREE.BufferGeometry(), this.starMat);
     this.stars.renderOrder = 2;
-    for (const o of [show, this.field, this.ring, this.stars]) {
+    for (const o of [show, this.field, this.realms, this.ring, this.stars]) {
       o.frustumCulled = false;
       this.scene.add(o);
     }
@@ -336,6 +371,12 @@ export class GalaxyMap {
       const b = btn('gm-region', '', () => this.goRegion(r.pos));
       b.append(h('b', '', r.name), h('span', '', r.blurb));
       this.regions.push({ b, pos: r.pos });
+    }
+    for (const c of capitalStars()) {
+      const b = btn('gm-region gm-seat', '', () => this.goAddress(encodeAddress(c.star)));
+      b.style.color = c.faction.css;
+      b.append(h('b', '', c.faction.name.replace(/^The /, '')), h('span', '', c.faction.blurb));
+      this.regions.push({ b, pos: c.star.pos });
     }
     for (let i = 0; i < 9; i++) this.names.push(h('div', 'gm-name'));
 
@@ -1022,6 +1063,11 @@ export class GalaxyMap {
     const fact = (k: string, v: string) => facts.append(h('dt', '', k), h('dd', '', v));
     fact('Distance', here ? 'You are here' : formatLy(distLy(s.pos, this.current.pos)));
     fact('Region', regionName(s.pos));
+    const civ = sys.civ;
+    fact('Held by', civ.faction ? civ.faction.name + (civ.rival ? ', disputed' : '') : 'Nobody');
+    const held = facts.lastElementChild as HTMLElement;
+    held.style.color = civ.faction?.css ?? UNALIGNED_CSS;
+    if (civ.stations.length) fact('Stations', civ.stations.map((q) => q.name).join(', '));
     const notes = h('ul', 'gm-notes');
     for (const n of sys.notes) notes.append(h('li', '', n));
     const worlds = h('ul', 'gm-worlds');
@@ -1053,9 +1099,11 @@ export class GalaxyMap {
     if (p.ring) dot.classList.add('ringed');
     const extra: string[] = [];
     if (p.ring) extra.push('rings');
+    const towns = p.cities.length + moons.reduce((n, m) => n + m.cities.length, 0);
+    if (towns) extra.push(towns === 1 ? '1 city' : `${towns} cities`);
     if (moons.length) extra.push(moons.length === 1 ? '1 moon' : `${moons.length} moons`);
     const row = h('li', '', undefined, dot, h('div', '', undefined, h('b', '', p.name), h('span', '', TYPE_LABEL[p.type] + (extra.length ? `, ${extra.join(', ')}` : ''))));
-    if (p.type === 'terran' || moons.some((m) => m.type === 'terran')) row.classList.add('good');
+    if (p.type === 'terran' || p.type === 'city' || moons.some((m) => m.type === 'terran')) row.classList.add('good');
     return row;
   }
 
@@ -1130,9 +1178,13 @@ export class GalaxyMap {
     const f = this.project(this.focus);
     this.put(this.aim, f.x, f.y, f.z > 0 ? smoothstep(400, 3000, D) * 0.9 : 0);
 
-    for (const r of this.regions) {
+    const said: { x: number; y: number }[] = [];
+    // Capitals first: a place name gives way when it would sit on one.
+    for (const r of [...this.regions].sort((a, b) => +b.b.classList.contains('gm-seat') - +a.b.classList.contains('gm-seat'))) {
       const q = this.project(r.pos);
-      const ok = q.z > 0 && q.x > L - 40 && q.x < R && q.y > T && q.y < B + 20;
+      const crowded = said.some((o) => Math.abs(o.x - q.x) < 130 && Math.abs(o.y - q.y) < 22);
+      if (!crowded) said.push(q);
+      const ok = !crowded && q.z > 0 && q.x > L - 40 && q.x < R && q.y > T && q.y < B + 20;
       // Mirror the label when it would run off the edge or sit on top of "You are here".
       const clash = Math.abs(q.y - hy) < 26 && hx > q.x - 60 && hx < q.x + 130;
       r.b.classList.toggle('flip', q.x > R - 200 || (clash && q.x > L + 120));
@@ -1350,6 +1402,11 @@ export class GalaxyMap {
     su.uPx!.value = px;
     su.uFilter!.value = this.filter === 'any' ? 0 : 1 - smoothstep(300, 900, D);
     const f = this.focus;
+    const land = this.realms.material.uniforms;
+    land.uA!.value = smoothstep(9_000, 40_000, this.dist);
+    this.realms.visible = land.uA!.value > 0.01;
+    if (this.realms.visible) land.uMap!.value ??= landTexture();
+    this.realms.position.set(-e[0], -e[1], -e[2]);
     this.ring.position.set(f[0] - e[0], f[1] - e[1], f[2] - e[2]);
     const R = this.ringSize(), ru = this.ringMat.uniforms;
     ru.uR!.value = R;

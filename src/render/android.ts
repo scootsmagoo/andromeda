@@ -773,7 +773,7 @@ export class Android {
   private tail = Array.from({ length: TAILS }, () => ({ a: -0.1, va: 0, b: 0, vb: 0 }));
 
   constructor(private world: World) {
-    const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 }), world.lit, {
+    const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 }), world.self, {
       key: 'android',
       uniforms: { ...this.u, uDetail: { value: world.tex.detail } },
       vertPars: 'attribute vec4 aMat; attribute float aEdge; varying vec3 vBP; varying vec3 vBN; varying vec4 vM; varying float vEd;',

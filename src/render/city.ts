@@ -40,6 +40,21 @@ interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; 
  * street lamps show for a few hundred metres, houses for a few kilometres, giants for tens. Each sinks
  * into the painted ground at the end of its range, so rings never swap places and nothing pops.
  */
+const cityFaction = (world: World, body: PlanetBody) => FACTIONS[body.def.cities[0]?.faction ?? world.sys.civ.faction?.id ?? 1]!;
+const streetGlow = (f: Faction) => mixRgb(f.light, [1, 0.8, 0.58], { brass: 0, clean: 0.1, patched: 0.25, crystal: 0.4, organic: 0.65 }[f.style]);
+
+/** Tells the ground shader about a world's cities, so their lights show from the far side of the system. */
+export function paintCity(world: World, body: PlanetBody) {
+  const t = body.terrain;
+  if (!t || (!t.cityWorld && !t.cities.length)) return;
+  const f = cityFaction(world, body), paint = cityPaint(body.lit), st = STYLE[f.style], hi = t.cityWorld ? st.world : st.town, pal = WALLS[f.style];
+  const mean = pal.walls.reduce<Rgb>((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0]).map((v) => (v / pal.walls.length) * 0.62) as Rgb;
+  paint.uCityH.value.set(hi[0], hi[1], st.park, 0);
+  paint.uCityLight.value.setRGB(...streetGlow(f));
+  paint.uCityTone.value.setRGB(...mean);
+  t.cities.slice(0, 6).forEach((c, i) => paint.uCitySites.value[i]!.set(c.x, c.y, c.z, c.radius));
+}
+
 export class City {
   readonly layout: CityLayout;
   readonly faction: Faction;
@@ -54,21 +69,14 @@ export class City {
   private live: boolean;
 
   constructor(world: World, private body: PlanetBody) {
-    const t = body.terrain, def = body.def, civ = world.sys.civ;
-    this.faction = FACTIONS[def.cities[0]?.faction ?? civ.faction?.id ?? 1]!;
+    const t = body.terrain;
+    this.faction = cityFaction(world, body);
     this.layout = new CityLayout(t, this.faction.style);
     this.live = !!t && !this.layout.empty;
     // Streets are lit for eyes: strong house colours are calmed toward white.
-    const glow = mixRgb(this.faction.light, [1, 0.8, 0.58], { brass: 0, clean: 0.1, patched: 0.25, crystal: 0.4, organic: 0.65 }[this.faction.style]);
+    const glow = streetGlow(this.faction);
     this.kit = { uClock: { value: 0 }, uCLight: { value: new THREE.Color(...glow) }, uDetail: { value: world.tex.detail } };
     if (!this.live) return;
-    const paint = cityPaint(body.lit), st = STYLE[this.faction.style], hi = t!.cityWorld ? st.world : st.town, pal = WALLS[this.faction.style];
-    const mean = pal.walls.reduce<Rgb>((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0]).map((v) => (v / pal.walls.length) * 0.62) as Rgb;
-    paint.uCityH.value.set(hi[0], hi[1], st.park, 0);
-    paint.uCityLight.value.setRGB(...glow);
-    paint.uCityTone.value.setRGB(...mean);
-    t!.cities.slice(0, 6).forEach((c, i) => paint.uCitySites.value[i]!.set(c.x, c.y, c.z, c.radius));
-
     const wide = t!.cityWorld;
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: cityMaterial(body.lit, this.kit, range * 0.72, range * 0.97, !trim) });
     this.rings = [ring(2, 520, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, 480)];

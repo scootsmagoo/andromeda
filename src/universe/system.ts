@@ -1,5 +1,6 @@
 import { clamp, hex, hsl, lerp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
+import { capitalOf, holdAt, settle } from './civ';
 import { moonName, planetName } from './names';
 import type {
   AtmosphereDef, CloudDef, FloraDef, OceanDef, Palette, PlanetDef, PlanetType, RingDef, StarKind, StarRef, SystemDef, TerrainParams,
@@ -23,7 +24,7 @@ export function starDescription(k: StarKind): string {
 
 export const TYPE_LABEL: Record<PlanetType, string> = {
   terran: 'Temperate world', ocean: 'Ocean world', desert: 'Desert world', ice: 'Frozen world', barren: 'Airless rock',
-  molten: 'Molten world', toxic: 'Toxic world', exotic: 'Anomalous world', gas: 'Gas giant', icegiant: 'Ice giant',
+  molten: 'Molten world', toxic: 'Toxic world', exotic: 'Anomalous world', gas: 'Gas giant', icegiant: 'Ice giant', city: 'City world',
 };
 
 const TAGLINES: Record<PlanetType, string[]> = {
@@ -37,6 +38,7 @@ const TAGLINES: Record<PlanetType, string[]> = {
   exotic: ['Physics is taking the day off.', 'Nobody has a good explanation for this.', 'It hums when you are not listening.'],
   gas: ['No surface, all weather.', 'Storms wider than worlds.'],
   icegiant: ['A cold blue nobody has touched.', 'Diamond rain, probably.'],
+  city: ['The last tree here has a street named after it.', 'Forty billion people. One of them knows a good noodle place.', 'They ran out of ground and kept going.'],
 };
 
 function terrainFor(t: PlanetType, rng: Rng, R: number): TerrainParams {
@@ -64,6 +66,8 @@ function terrainFor(t: PlanetType, rng: Rng, R: number): TerrainParams {
       return { ...base, land: rng.range(0.02, 0.2), seaDepth: 500, terraceStep: rng.range(60, 160), terraceMix: 0.65, hillAmp: 220 };
     case 'exotic':
       return { ...base, land: 0.1, seaDepth: 600, terraceStep: rng.range(90, 300), terraceMix: rng.range(0.3, 0.95), hillAmp: 300, mtnAmp: base.mtnAmp * 1.35, crackAmp: rng.chance(0.4) ? 180 : 0 };
+    case 'city':
+      return { ...base, land: 0.3, contAmp: 260, mtnAmp: 0, hillAmp: 34, hillWave: 5200 };
     default:
       return base;
   }
@@ -94,6 +98,10 @@ function paletteFor(t: PlanetType, rng: Rng, hue: number): Palette {
       return { sand: hex('#2b2523'), low: jit(hex('#332c29')), lowAlt: jit(hex('#4b3a32')), high: jit(hex('#3d3634')), rock: jit(hex('#28231f')), rockAlt: jit(hex('#15110f')), snow: hex('#6d625b'), seabed: hex('#120c0a'), grass: hex('#3d3634') };
     case 'toxic':
       return { sand: jit(hex('#a89a4e')), low: jit(hex('#7c7f3a')), lowAlt: jit(hex('#a3743a')), high: jit(hex('#6e5b3e')), rock: jit(hex('#5b5042')), rockAlt: jit(hex('#3a3830')), snow: hex('#d6d08c'), seabed: hex('#5d6a24'), grass: jit(hex('#8f9a35')) };
+    case 'city': {
+      const c = rng.pick([['#6f6c68', '#4b4a4c'], ['#73706a', '#54483d'], ['#666c72', '#3f474f']]);
+      return { sand: hex(c[0]!), low: hex(c[0]!), lowAlt: hex(c[1]!), high: hex(c[1]!), rock: hex(c[1]!), rockAlt: hex('#34343a'), snow, seabed: hex(c[1]!), grass: hex('#5d6b44') };
+    }
     default: {
       const h2 = (hue + rng.range(0.3, 0.6)) % 1;
       return { sand: hsl((hue + 0.08) % 1, 0.45, 0.66), low: hsl(hue, 0.36, 0.42), lowAlt: hsl((hue + 0.07) % 1, 0.4, 0.33), high: hsl(h2, 0.32, 0.42), rock: hsl(h2, 0.22, 0.34), rockAlt: hsl((h2 + 0.05) % 1, 0.28, 0.2), snow: hsl((h2 + 0.5) % 1, 0.35, 0.84), seabed: hsl(hue, 0.4, 0.3), grass: hsl((hue + 0.03) % 1, 0.52, 0.52) };
@@ -115,6 +123,7 @@ function atmosphereFor(t: PlanetType, rng: Rng, R: number, hue: number): Atmosph
     toxic: { ray: [0.12, 0.16, 0.05], mie: 0.18, mc: [0.86, 0.95, 0.45], g: 0.65 },
     exotic: { ray: hsl(hue, 0.85, 0.55).map((v) => 0.03 + v * 0.26) as Vec3, mie: 0.06, mc: hsl((hue + 0.1) % 1, 0.4, 0.85), g: 0.76 },
     gas: { ray: [0.09, 0.1, 0.12], mie: 0.06, mc: [1, 0.92, 0.8], g: 0.7 },
+    city: { ray: [0.052, 0.1, 0.225], mie: 0.1, mc: [1, 0.9, 0.76], g: 0.74 },
     icegiant: { ray: [0.05, 0.13, 0.22], mie: 0.05, mc: [0.8, 0.95, 1], g: 0.7 },
   };
   const s = spec[t];
@@ -140,7 +149,7 @@ function oceanFor(t: PlanetType, rng: Rng, hue: number): OceanDef | null {
 }
 
 function cloudsFor(t: PlanetType, rng: Rng, H: number): CloudDef | null {
-  const cov: Partial<Record<PlanetType, [number, number]>> = { terran: [0.42, 0.58], ocean: [0.46, 0.64], desert: [0.18, 0.36], ice: [0.36, 0.56], toxic: [0.55, 0.72], exotic: [0.3, 0.6], molten: [0.35, 0.55] };
+  const cov: Partial<Record<PlanetType, [number, number]>> = { terran: [0.42, 0.58], ocean: [0.46, 0.64], desert: [0.18, 0.36], ice: [0.36, 0.56], toxic: [0.55, 0.72], exotic: [0.3, 0.6], molten: [0.35, 0.55], city: [0.22, 0.4] };
   const c = cov[t];
   if (!c) return null;
   const tint: Partial<Record<PlanetType, Rgb>> = { desert: [1, 0.86, 0.7], toxic: [0.92, 0.95, 0.55], molten: [0.42, 0.36, 0.34], exotic: [1, 0.93, 0.98] };
@@ -211,7 +220,7 @@ export function makePlanet(o: MakeOpts): PlanetDef {
     tempK: o.tempK, terrain, palette, atmosphere, ocean, clouds,
     ring: o.ring ? ringFor(rng, R, o.tempK < 180) : null, flora, snowLine,
     creatures: o.type === 'terran' || o.type === 'ocean' ? rng.range(0.3, 0.9) : o.type === 'exotic' || o.type === 'toxic' ? rng.range(0.6, 1) : 0,
-    weather, bands: giant ? gasBands(o.type, rng) : [], tagline: rng.pick(TAGLINES[o.type]),
+    cities: [], weather, bands: giant ? gasBands(o.type, rng) : [], tagline: rng.pick(TAGLINES[o.type]),
   };
 }
 
@@ -267,10 +276,26 @@ export function generateSystem(star: StarRef): SystemDef {
     }
     au *= rng.range(1.45, 2.05);
   }
+  crown(star, planets);
   if (star.kind === 'blackhole') notes.unshift(star.seed === hash32(0x4d3331, 0) ? 'Supermassive black hole' : 'Black hole');
   if (star.kind === 'neutron') notes.unshift('Pulsar');
   const starRadius = star.sx === 0 && star.sy === 0 && star.sz === 0 && star.n === 0 ? 1.6e8 : STAR_RADIUS[star.kind] * lerp(0.85, 1.2, rng.next());
-  return { star, starRadius, planets, notes: [...new Set(notes)] };
+  const civ = settle(star, planets, starRadius);
+  if (planets.some((p) => p.type === 'city')) notes.unshift('City world');
+  if (civ.capital) notes.unshift(`Capital of ${civ.faction!.name.replace(/^The /, 'the ')}`);
+  return { star, starRadius, planets, notes: [...new Set(notes)], civ };
+}
+
+/** Capitals always have a city world. Very rarely, so does somewhere else. */
+function crown(star: StarRef, planets: PlanetDef[]) {
+  const capital = capitalOf(star);
+  if (!capital && (hash32(star.seed, 0xc0c0) % 1000 > 14 || holdAt(star.pos).strength < 0.45)) return;
+  const main = planets.filter((p) => p.parent < 0);
+  const solid = main.filter((p) => !isGiant(p) && p.radius > 3e5);
+  if (!capital && !solid.length) return;
+  const p = (solid.length ? solid : main).sort((a, b) => Math.abs(a.tempK - 288) - Math.abs(b.tempK - 288))[0]!;
+  const city = makePlanet({ id: p.id, name: p.name, seed: p.seed, type: 'city', radius: clamp(p.radius, 4.6e5, 7.6e5), pos: p.pos, parent: -1, au: p.orbitAu, tempK: clamp(p.tempK, 268, 306) });
+  planets[p.id] = city;
 }
 
 export const isGiant = (p: PlanetDef) => p.type === 'gas' || p.type === 'icegiant';

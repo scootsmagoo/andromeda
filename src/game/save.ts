@@ -1,6 +1,6 @@
 import type { Quality } from '../render/pipeline';
 
-export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith'; name: string; where: string }
+export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station'; name: string; where: string }
 export interface SaveData {
   v: 1;
   address: string | null;
@@ -13,10 +13,12 @@ export interface SaveData {
   volume: number;
   look: number;
   invertY: boolean;
+  /** On foot: camera over the shoulder instead of through the eyes. */
+  third: boolean;
 }
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true });
 
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {

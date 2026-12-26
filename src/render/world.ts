@@ -3,11 +3,15 @@ import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { generateSystem } from '../universe/system';
 import type { StarRef, SystemDef } from '../universe/types';
 import { BuildPool } from '../workers/pool';
+import { paintCity } from './city';
 import { Sky, StarBody, bakeGalaxyMap } from './celestial';
 import { makeLit } from './lit';
 import { FAR, Pipeline, type PlanetView, type Quality } from './pipeline';
 import { PlanetBody } from './planet';
 import { detailTexture, volumeTexture, type SharedTextures } from './textures';
+
+/** Light bouncing about a station hall. */
+const ROOM = new THREE.Color(1.5, 1.38, 1.22);
 
 /**
  * The visible universe around the player. The camera never leaves the origin: everything else is
@@ -32,6 +36,12 @@ export class World {
   nearest!: PlanetBody;
   /** Light and air at the nearest body, for things that travel between worlds: the ship, the player's props. */
   readonly lit = makeLit();
+  /** The same for the player's own ship and body, which can be under a roof. */
+  readonly self = makeLit();
+  /** 0 under the sky to 1 inside a station. */
+  indoors = 0;
+  /** Tighter, crisper shadows when walking. */
+  onFoot = false;
   time = 0;
   private viewRot = new THREE.Matrix4();
   private pixelScale = 1;
@@ -96,6 +106,7 @@ export class World {
       this.scene.add(p.group);
     }
     this.nearest = this.planets[0]!;
+    for (const p of this.planets) paintCity(this, p);
   }
 
   spinPlanets(time: number) {
@@ -127,6 +138,11 @@ export class World {
     for (const k of ['uPC', 'uSunV', 'uSunE', 'uTau', 'uSkyAmb', 'uStarAmb'] as const) (this.lit[k].value as THREE.Vector3).copy(this.nearest.lit[k].value as THREE.Vector3);
     this.lit.uPR.value = this.nearest.lit.uPR.value;
     this.lit.uAtmoH.value = this.nearest.lit.uAtmoH.value;
+    for (const k of ['uPC', 'uSunV', 'uSunE', 'uTau', 'uSkyAmb', 'uStarAmb'] as const) (this.self[k].value as THREE.Vector3).copy(this.lit[k].value as THREE.Vector3);
+    this.self.uPR.value = this.lit.uPR.value;
+    this.self.uAtmoH.value = this.lit.uAtmoH.value;
+    this.self.uSunE.value.multiplyScalar(1 - this.indoors);
+    this.self.uStarAmb.value.lerp(ROOM, this.indoors);
     this.pool.pump();
     this.star.update(pos, this.time);
     this.placeSun(pos, focus);
@@ -137,7 +153,7 @@ export class World {
   private placeSun(cam: THREE.Vector3, focus: THREE.Vector3) {
     const n = this.nearest, S = n.sunDir;
     const alt = focus.distanceTo(n.pos) - n.def.radius;
-    const span = alt < 12_000 ? 70 : 26;
+    const span = this.onFoot ? 30 : alt < 12_000 ? 70 : 26;
     const c = this.sun.shadow.camera;
     if (c.right !== span) {
       c.left = c.bottom = -span;
@@ -167,7 +183,7 @@ export class World {
     const near = 1 - smoothstep(n.def.radius * 0.02, n.def.radius * 0.35, alt);
     const day = smoothstep(-0.12, 0.22, mu);
     const ground = 2.3 * (1 - day) + 0.6 * day;
-    const base = 0.36;
+    const base = 0.36 + 0.2 * this.indoors;
     const target = base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
     // Daylight drowns the stars.

@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+import type { PlanetBody } from '../render/planet';
+import type { Station } from '../render/station';
+import type { CityLayout } from '../universe/citylayout';
+
+/** Somewhere to stand: a planet, with or without a city on it, or a station deck. Points are in its own axes. */
+export interface Footing {
+  readonly pos: THREE.Vector3;
+  readonly quat: THREE.Quaternion;
+  readonly gravity: number;
+  readonly body: PlanetBody | null;
+  readonly station: Station | null;
+  up(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
+  /** How high a point is, on the same scale as `floor`. */
+  height(p: THREE.Vector3): number;
+  setHeight(p: THREE.Vector3, h: number): void;
+  floor(p: THREE.Vector3): number;
+  /** Depth line below which a walker swims, or -Infinity. */
+  readonly sea: number;
+  collide(p: THREE.Vector3, radius: number): void;
+  /** Whether a camera at `p` would be inside something. */
+  blocked(p: THREE.Vector3): boolean;
+  toLocal(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
+}
+
+const d = new THREE.Vector3(), t = new THREE.Vector3();
+
+export class GroundFooting implements Footing {
+  readonly station = null;
+  readonly sea: number;
+  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null) {
+    this.sea = body.def.ocean ? -1.35 : -Infinity;
+  }
+  get pos() { return this.body.pos; }
+  get quat() { return this.body.quat; }
+  get gravity() { return this.body.def.gravity; }
+  up(p: THREE.Vector3, out: THREE.Vector3) { return out.copy(p).normalize(); }
+  height(p: THREE.Vector3) { return p.length() - this.body.def.radius; }
+  setHeight(p: THREE.Vector3, h: number) { p.setLength(this.body.def.radius + h); }
+  private roof(p: THREE.Vector3) {
+    d.copy(p).normalize();
+    return this.layout()?.roof(d.x, d.y, d.z) ?? -Infinity;
+  }
+  floor(p: THREE.Vector3) {
+    const ground = this.body.heightAt(d.copy(p).normalize()), roof = this.roof(p);
+    // A roof counts once you are on it. From the street it is a wall.
+    return roof > ground && this.height(p) > roof - 0.7 ? roof : ground;
+  }
+  collide(p: THREE.Vector3, radius: number) { this.layout()?.collide(p, radius, this.height(p)); }
+  blocked(p: THREE.Vector3) { return this.height(p) < Math.max(this.body.heightAt(d.copy(p).normalize()), this.roof(p)) + 0.25; }
+  toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.body.toLocal(world, out); }
+}
+
+export class DeckFooting implements Footing {
+  readonly body = null;
+  readonly gravity = 9.2;
+  readonly sea = -Infinity;
+  constructor(readonly station: Station) {}
+  get pos() { return this.station.pos; }
+  get quat() { return this.station.quat; }
+  up(_p: THREE.Vector3, out: THREE.Vector3) { return out.set(0, 1, 0); }
+  height(p: THREE.Vector3) { return p.y; }
+  setHeight(p: THREE.Vector3, h: number) { p.y = h; }
+  floor(p: THREE.Vector3) { return this.station.floor(p.x, p.y, p.z) ?? -Infinity; }
+  collide(p: THREE.Vector3, radius: number) { this.station.collide(p, radius); }
+  blocked(p: THREE.Vector3) {
+    this.station.collide(t.copy(p), 0.25);
+    return t.distanceToSquared(p) > 1e-6;
+  }
+  toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.station.toLocal(world, out); }
+}

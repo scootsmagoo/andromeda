@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CITY_FRAG, CITY_VERT, CITY_VERT_PARS, chunkAddress, cityPaint } from './citypaint';
 import { LIT_PARS } from './shaders/common';
 
 /** Light and air around one planet, shared by every material near it. */
@@ -59,13 +60,14 @@ export function patchLit<T extends THREE.MeshStandardMaterial>(mat: T, lit: LitU
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
 export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
-  return patchLit(m, lit, {
+  patchLit(m, lit, {
     key: 'terrain',
-    uniforms: { uDetail: { value: detail }, uLava: { value: lava } },
-    vertPars: 'attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;',
-    vertBegin: 'vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;',
+    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, ...cityPaint(lit) },
+    vertPars: `${CITY_VERT_PARS}
+      attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;`,
+    vertBegin: `vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;\n${CITY_VERT}`,
     fragPars: `
-      uniform sampler2D uDetail; uniform vec3 uLava; uniform mat3 normalMatrix;
+      uniform sampler2D uDetail; uniform vec3 uLava; uniform mat4 modelViewMatrix;
       varying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;
       vec4 triD(float s, vec3 w) { return texture2D(uDetail, vTile.yz / s) * w.x + texture2D(uDetail, vTile.xz / s) * w.y + texture2D(uDetail, vTile.xy / s) * w.z; }
       vec3 triN(float s, vec3 w, out float hgt) {
@@ -73,7 +75,8 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         hgt = a.r * w.x + b.r * w.y + c.r * w.z;
         return vec3(0.0, a.gb - 0.5) * w.x + vec3(b.g - 0.5, 0.0, b.b - 0.5) * w.y + vec3(c.gb - 0.5, 0.0) * w.z;
       }
-      vec3 gBump; float gRock, gSnow, gLava, gFine;`,
+      vec3 gBump; float gRock, gSnow, gLava, gFine;
+      ${CITY_FRAG}`,
     color: `
       {
         vec3 ln = normalize(vLN);
@@ -98,15 +101,19 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         base = mix(base, base * vec3(1.12, 1.0, 0.84), clamp((h3 - 0.45) * 2.0, 0.0, 1.0) * (1.0 - gSnow));
         // Scattered stones.
         base = mix(base, base * 0.55 + 0.045, peb * f1 * 0.8 * (1.0 - gSnow) * (1.0 - vMat.z * 0.7));
-        diffuseColor.rgb = base * vCol.a;
+        float ao = vCol.a;
+        cityGround(base, ao, vec4(h0, h1, h2, h3), vd);
+        gBump *= 1.0 - 0.9 * gPave;
+        diffuseColor.rgb = base * ao;
       }`,
     normal: `
       {
         vec3 ln = normalize(normalize(vLN) - gBump * 1.25);
-        normal = normalize(normalMatrix * ln);
+        normal = normalize(mat3(modelViewMatrix) * ln);
       }`,
-    rough: 'roughnessFactor = mix(mix(0.96, 0.82, gRock), 0.62, gSnow);',
+    rough: 'roughnessFactor = mix(mix(mix(0.96, 0.82, gRock), 0.62, gSnow), gGloss, gPave);',
     emissive: `
+      totalEmissiveRadiance += gCityE;
       if (gLava > 0.01) {
         float h2, h3; vec3 lnw = pow(abs(normalize(vLN)), vec3(5.0)); lnw /= lnw.x + lnw.y + lnw.z;
         float a = triD(64.0, lnw).a, b = triD(512.0, lnw).r;
@@ -115,4 +122,13 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         totalEmissiveRadiance += uLava * heat * 3.2;
       }`,
   });
+  // Chunks only move and turn with their planet, so the normal matrix is spare: it carries the chunk's
+  // place on the street grid instead, in whole blocks plus a fraction. No float could hold both.
+  const lit0 = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    lit0.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = mat3(modelViewMatrix) * objectNormal;');
+  };
+  m.onBeforeRender = (_r, _s, _c, geometry, object) => chunkAddress(object, geometry, lit.uPR.value);
+  return m;
 }

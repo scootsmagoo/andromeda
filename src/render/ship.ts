@@ -1374,7 +1374,7 @@ export class Ship {
     };
     const solid = (sh: Sheet, key: string, bare: string, from: number) => {
       const m = new THREE.MeshStandardMaterial({ ...sh, vertexColors: true, roughness: 1, metalness: 1 });
-      return patchLit(m, world.lit, {
+      return patchLit(m, world.self, {
         ...pars, key,
         // Paint rubs through to primer, then metal, along the edges that get touched.
         rough: `float wearAt = vWear + (texelRoughness.r - 0.5) * 2.1;
@@ -1395,13 +1395,13 @@ export class Ship {
     mesh(P.paint.build(5), paint).name = 'hull';
     mesh(P.mech.build(2), mech).name = 'mech';
 
-    const decal = patchLit(new THREE.MeshStandardMaterial({ map: markings(), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0.05 }), world.lit, { key: 'ship-decal' });
+    const decal = patchLit(new THREE.MeshStandardMaterial({ map: markings(), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0.05 }), world.self, { key: 'ship-decal' });
     const dm = mesh(P.decal.build(1), decal);
     dm.castShadow = false;
     dm.renderOrder = 1;
 
     // Tinted canopy: near-opaque smoke from outside, with whatever light the sky gives at a glancing angle.
-    this.glass = mesh(P.glass.build(5), patchLit(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.06, metalness: 0, transparent: true, opacity: 1 }), world.lit, {
+    this.glass = mesh(P.glass.build(5), patchLit(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.06, metalness: 0, transparent: true, opacity: 1 }), world.self, {
       key: 'ship-glass',
       normal: `float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
         diffuseColor.a = mix(0.62, 0.97, fres); diffuseColor.rgb = mix(vec3(0.012, 0.010, 0.008), vec3(0.06, 0.05, 0.035), fres);`,
@@ -1411,7 +1411,7 @@ export class Ship {
     this.glass.renderOrder = 2;
 
     const art = screens();
-    this.screenMat = patchLit(new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.25, metalness: 0, emissive: 0xffffff, emissiveMap: art }), world.lit, { key: 'ship-screen' });
+    this.screenMat = patchLit(new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.25, metalness: 0, emissive: 0xffffff, emissiveMap: art }), world.self, { key: 'ship-screen' });
     mesh(P.screen.build(1), this.screenMat).castShadow = false;
 
     // Undercarriage.

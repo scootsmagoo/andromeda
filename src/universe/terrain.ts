@@ -1,7 +1,7 @@
 import { clamp, lerp, saturate, smoothstep, type Rgb } from '../core/math';
 import { Noise } from '../core/noise';
-import { hash32 } from '../core/rng';
-import type { PlanetDef } from './types';
+import { Rng, hash32 } from '../core/rng';
+import type { CityPlan, PlanetDef } from './types';
 
 export interface SurfaceSample {
   r: number; g: number; b: number;
@@ -11,7 +11,11 @@ export interface SurfaceSample {
   /** How well plants do here. */
   green: number;
   lava: number;
+  /** 0 wild to 1 built over. */
+  urban: number;
 }
+
+export interface CitySite extends CityPlan { index: number; /** Unit direction of the centre, planet axes. */ x: number; y: number; z: number; /** Ground level there. */ h: number }
 
 /**
  * Height and surface colour of a planet at any point. Pure and deterministic, so the
@@ -27,6 +31,8 @@ export class Terrain {
   readonly R: number;
   private hasSea: boolean;
   private lavaSea: boolean;
+  readonly cityWorld: boolean;
+  readonly cities: CitySite[] = [];
 
   constructor(readonly def: PlanetDef) {
     this.n1 = new Noise(def.seed);
@@ -34,10 +40,59 @@ export class Terrain {
     this.R = def.radius;
     this.hasSea = !!def.ocean;
     this.lavaSea = def.type === 'molten';
+    this.cityWorld = def.type === 'city';
+    for (const c of def.cities) this.found(c);
+  }
+
+  /** Cities take the best flat ground they can find, well apart. Runs the same in every thread. */
+  private found(plan: CityPlan) {
+    const rng = new Rng(plan.seed);
+    let best: CitySite | null = null, cost = Infinity;
+    const e = plan.radius / this.R;
+    for (let i = 0; i < 70; i++) {
+      const y = rng.range(-0.72, 0.72), a = rng.range(0, 6.2832), r = Math.sqrt(1 - y * y), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (this.cities.some((c) => c.x * x + c.y * y + c.z * z > Math.cos((c.radius + plan.radius) * 3.2 / this.R))) continue;
+      const h = this.wild(x, y, z, 60);
+      let k = this.hasSea && h < 14 ? 900 - h : h * 0.12;
+      if (k > cost) continue;
+      for (const [u, v] of [[1, 0], [-0.5, 0.87], [-0.5, -0.87]] as const) {
+        const l = Math.sqrt((x + u * e) ** 2 + (y + v * e) ** 2 + z * z);
+        k += Math.abs(this.wild((x + u * e) / l, (y + v * e) / l, z / l, 60) - h);
+      }
+      if (k < cost) {
+        cost = k;
+        best = { ...plan, index: this.cities.length, x, y, z, h: this.hasSea ? Math.max(h, 18) : h };
+      }
+    }
+    if (best) this.cities.push(best);
+  }
+
+  /** How built over a spot is, 0 to 1. Exactly 1 across the inner city, fading over the outskirts. */
+  urban(dx: number, dy: number, dz: number): number {
+    if (this.cityWorld) return 1;
+    const c = this.cityAt(dx, dy, dz);
+    return c ? 1 - smoothstep(0.78, 1, this.reach(c, dx, dy, dz)) : 0;
+  }
+  /** Distance from a city's centre as a fraction of its radius. */
+  private reach(c: CitySite, dx: number, dy: number, dz: number) {
+    return (Math.sqrt((dx - c.x) ** 2 + (dy - c.y) ** 2 + (dz - c.z) ** 2) * this.R) / c.radius;
+  }
+  /** The city whose limits include this spot. */
+  cityAt(dx: number, dy: number, dz: number, margin = 1): CitySite | null {
+    for (const c of this.cities) if (dx * c.x + dy * c.y + dz * c.z > 0.99 && this.reach(c, dx, dy, dz) < margin) return c;
+    return null;
+  }
+
+  /** Finished ground: wild terrain, graded level where people built on it. */
+  height(dx: number, dy: number, dz: number, minWave = 1.5): number {
+    const c = this.cities.length ? this.cityAt(dx, dy, dz, 1.6) : null;
+    if (!c) return this.wild(dx, dy, dz, minWave);
+    const t = this.reach(c, dx, dy, dz);
+    return t <= 1 ? c.h : lerp(c.h, this.wild(dx, dy, dz, minWave), smoothstep(1, 1.6, t));
   }
 
   /** dx, dy, dz is a unit direction in the planet's own frame. */
-  height(dx: number, dy: number, dz: number, minWave = 1.5): number {
+  private wild(dx: number, dy: number, dz: number, minWave: number): number {
     const { n1, n2, R } = this;
     const P = this.def.terrain;
     const x = dx * R, y = dy * R, z = dz * R;
@@ -186,8 +241,10 @@ export class Terrain {
     out.b = clamp(b, 0, 1);
     out.rock = rock;
     out.snow = snow;
-    out.green = saturate(green);
-    out.lava = lava;
+    out.green = saturate(green) * (1 - (this.cities.length || this.cityWorld ? this.urban(dx, dy, dz) : 0));
+    const urban = this.cities.length || this.cityWorld ? this.urban(dx, dy, dz) : 0;
+    out.lava = lava * (1 - urban);
+    out.urban = urban;
     return out;
   }
 }

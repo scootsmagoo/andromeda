@@ -32,7 +32,7 @@ export interface ScatterResult {
 }
 export type BuildResult = ChunkResult | ScatterResult;
 
-const smp: SurfaceSample = { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0 };
+const smp: SurfaceSample = { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 };
 const mod = (a: number, m: number) => a - Math.floor(a / m) * m;
 
 export function buildChunk(t: Terrain, q: ChunkRequest): ChunkResult {
@@ -88,7 +88,7 @@ export function buildChunk(t: Terrain, q: ChunkRequest): ChunkResult {
       const curve = (H[k - 1]! + H[k + 1]! + H[k - S]! + H[k + S]! - 4 * h) / spacing;
       const ao = saturate(0.86 - curve * 0.22);
       position[o * 3] = px; position[o * 3 + 1] = py; position[o * 3 + 2] = pz;
-      normal[o * 4] = nx * 32767; normal[o * 4 + 1] = ny * 32767; normal[o * 4 + 2] = nz * 32767;
+      normal[o * 4] = nx * 32767; normal[o * 4 + 1] = ny * 32767; normal[o * 4 + 2] = nz * 32767; normal[o * 4 + 3] = smp.urban * 32767;
       // Stored as a square root so dark tones keep their precision in 8 bits.
       color[o * 4] = Math.sqrt(smp.r) * 255; color[o * 4 + 1] = Math.sqrt(smp.g) * 255; color[o * 4 + 2] = Math.sqrt(smp.b) * 255;
       color[o * 4 + 3] = ao * 255;
@@ -171,6 +171,8 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
   const bag = (k: string) => bags.get(k) ?? bags.set(k, new Bag(k)).get(k)!;
   const d: Vec3 = [0, 0, 0];
   const flora = def.flora;
+  // Inside a city the city decides what stands where.
+  if (t.urban(c[0], c[1], c[2]) > 0.6) return { kind: q.kind, center, sets: [] };
 
   if (q.kind === 'grass') {
     if (!flora || flora.grass <= 0) return { kind: q.kind, center, sets: [] };
@@ -252,7 +254,7 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
     for (let k = 0; k < n; k++) {
       const fu = rng.next(), fv = rng.next(), pw = rng.next(), kind = rng.next(), yaw = rng.range(0, 6.28), keep = rng.next();
       const p = sampleAt(fu, fv);
-      if (p.slope < 0.7 || (def.ocean && p.h < -4) || smp.lava > 0.4) continue;
+      if (p.slope < 0.7 || (def.ocean && p.h < -4) || smp.lava > 0.4 || smp.urban > 0.02) continue;
       if (keep > 0.35 + smp.rock + 0.3) continue;
       const s = 0.25 + 4.2 * Math.pow(pw, 7) + 0.7 * pw;
       const r = R + p.h - s * 0.18;
@@ -266,7 +268,7 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
         faceDir(q.face, u0 + fu * size, v0 + fv * size, d);
         if (standDensity(t, d) < 0.55) continue;
         const p = sampleAt(fu, fv);
-        if (p.slope < 0.75 || (def.ocean && p.h < 1) || smp.lava > 0.3) continue;
+        if (p.slope < 0.75 || (def.ocean && p.h < 1) || smp.lava > 0.3 || smp.urban > 0.02) continue;
         const s = 0.6 + 3.4 * s0 * s0 * s0;
         const r = R + p.h - s * 0.12;
         bag('crystal').add(p.x * r - center[0], p.y * r - center[1], p.z * r - center[2], p.x, p.y, p.z, yaw, s, s * rng.range(0.8, 1.5), rng.range(0.8, 1.2), rng.range(-1, 1));

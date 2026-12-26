@@ -1,7 +1,10 @@
 import type { Rgb, Vec3 } from '../core/math';
+import type { CivDef } from './civ';
 
 export type PlanetType =
-  | 'terran' | 'ocean' | 'desert' | 'ice' | 'barren' | 'molten' | 'toxic' | 'exotic' | 'gas' | 'icegiant';
+  | 'terran' | 'ocean' | 'desert' | 'ice' | 'barren' | 'molten' | 'toxic' | 'exotic' | 'gas' | 'icegiant'
+  /** One city from pole to pole. */
+  | 'city';
 
 export type StarKind = 'O' | 'B' | 'A' | 'F' | 'G' | 'K' | 'M' | 'giant' | 'whitedwarf' | 'neutron' | 'blackhole';
 
@@ -44,6 +47,9 @@ export interface FloraDef {
   trees: number; grass: number; style: number; leaf: Rgb; leafAlt: Rgb; bark: Rgb; glow: number; height: number; seed: number;
 }
 
+/** A city as planned. Terrain picks the actual ground for it: see `Terrain.cities`. */
+export interface CityPlan { seed: number; name: string; faction: number; /** Metres. */ radius: number; /** No breathable air outside. */ dome: boolean }
+
 export interface PlanetDef {
   id: number;
   name: string;
@@ -70,6 +76,8 @@ export interface PlanetDef {
   /** Height above which snow settles, metres. */
   snowLine: number;
   creatures: number;
+  /** Settlements. Empty on a `city` world, where the whole surface is one. */
+  cities: CityPlan[];
   weather: 'none' | 'snow' | 'dust' | 'spores' | 'ember' | 'pollen';
   /** Tones for banded giants. */
   bands: Rgb[];
@@ -83,4 +91,5 @@ export interface SystemDef {
   planets: PlanetDef[];
   /** Anything unusual worth showing on the map. */
   notes: string[];
+  civ: CivDef;
 }

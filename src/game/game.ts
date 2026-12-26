@@ -31,7 +31,7 @@ export function findHome(): StarRef {
   let fallback = stars[0]!;
   for (const s of stars) {
     const ps = generateSystem(s).planets;
-    const t = ps.find((p) => p.type === 'terran' && p.parent < 0 && p.radius > 5.2e5 && p.snowLine > 2150 && (p.flora?.trees ?? 0) > 0.7);
+    const t = ps.find((p) => p.type === 'terran' && p.parent < 0 && p.radius > 5.2e5 && p.snowLine > 2150 && (p.flora?.trees ?? 0) > 0.7 && p.cities.length > 0);
     if (!t) continue;
     fallback = s;
     if (ps.some((p) => p.parent === t.id) && ps.some((p) => p.ring && p.id !== t.id) && ps.some((p) => p.type === 'exotic' || p.type === 'ocean')) return s;

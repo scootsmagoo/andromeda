@@ -13,7 +13,7 @@ import { cityPort, stationPorts, type Port } from '../universe/trade';
 import { TYPE_LABEL } from '../universe/system';
 import type { Mark } from './flight';
 import type { Footing } from './footing';
-import { People, type Company, type Path } from './people';
+import { People, type Company, type Guest, type Path } from './people';
 
 export const STATION_LABEL: Record<StationKind | 'flagship', string> = { flagship: 'Command ship', ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
 const FREE = ['Hello! A real person. Or close enough.', 'Nobody has said a word on this channel in nine years. I had a speech ready and now I have lost it.', 'Prospecting. Do not follow me. Or do, it is quiet out here.'];
@@ -25,6 +25,10 @@ export class Locals {
   flag: { deck: Deck; mark: Mark; company: () => Company | null } | null = null;
   /** Somebody else's ship with the player's alongside. `crew` is how many are up and about and pleased to see visitors. */
   prize: { deck: Deck; contact: Contact; crew: number } | null = null;
+  /** The inside of the player's own ship, or of somewhere stranger, while they are in it. */
+  room: Deck | null = null;
+  /** People with something to say, for whoever walks in. */
+  guests: () => Guest[] = () => [];
   /** The market on the landing field. */
   bazaar: Bazaar | null = null;
   /** Battles, bounties and worse. */
@@ -37,7 +41,7 @@ export class Locals {
   /** Everything worth pointing at just now. */
   get marks(): Mark[] { return [...this.fixed, ...(this.flag ? [this.flag.mark] : []), ...this.extra]; }
   /** Everything with a hall to fly into. */
-  get decks(): Deck[] { return [...this.stations, ...(this.flag ? [this.flag.deck] : []), ...(this.prize ? [this.prize.deck] : [])]; }
+  get decks(): Deck[] { return [...(this.room ? [this.room] : []), ...this.stations, ...(this.flag ? [this.flag.deck] : []), ...(this.prize ? [this.prize.deck] : [])]; }
   /** Those with a way in for ships. */
   get halls(): Deck[] { return this.flag ? [...this.stations, this.flag.deck] : this.stations; }
   /** Everywhere in this system with a pad and a till. Keys match the marks. */
@@ -109,10 +113,11 @@ export class Locals {
   meet(on: Footing) {
     this.part();
     if (on.station) {
+      if (on.station === this.room) return;
       const own = on.station === this.flag?.deck, prize = on.station === this.prize?.deck;
       if (prize && !this.prize!.crew) return;
       const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
-      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null);
+      this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null, undefined, own || prize ? [] : this.guests());
       return;
     }
     const b = on.body!, city = this.city;
@@ -121,7 +126,7 @@ export class Locals {
     this.people = new People(this.world, on, city.faction.id, (p) => {
       p0.copy(p).normalize();
       return city.layout.walks(p0.x, p0.y, p0.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
-    }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house);
+    }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : []);
   }
   part() {
     this.people?.dispose();

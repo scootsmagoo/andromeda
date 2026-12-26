@@ -7,7 +7,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const SIDES: readonly Side[] = ['n', 's', 'e', 'w'];
 type Opt = NonNullable<Parameters<Plan['put']>[8]>;
 
-class Fit {
+export class Fit {
   readonly cx: number;
   readonly cz: number;
   readonly W: number;
@@ -66,7 +66,7 @@ function bridge(f: Fit) {
 }
 
 /** Two galleries, a crossing, and stairs at opposite corners: the way round whoever is waiting between the containers. */
-function gallery(f: Fit, gaps: readonly number[]) {
+export function gallery(f: Fit, gaps: readonly number[]) {
   const { p, r } = f, w = 1.45, run = 0.5, n = 9, rise = UPPER / n, L = n * run, y = UPPER;
   const slab = (x0: number, x1: number, z0: number, z1: number) => f.put('walkway', (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0.15, 0, { must: true, y: y - 0.15 });
   const rail = (x0: number, x1: number, z0: number, z1: number) => { if (Math.max(x1 - x0, z1 - z0) > 0.3) f.put('rail', (x0 + x1) / 2, (z0 + z1) / 2, Math.max(0.08, x1 - x0), Math.max(0.08, z1 - z0), RAIL, 0, { must: true, see: false, y }); };

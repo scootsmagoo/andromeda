@@ -63,3 +63,10 @@
 .desk-big label { flex: 1; color: var(--dim); }
 .desk-big input { margin-left: 9px; font: inherit; color: var(--ink); background: rgb(0 0 0 / 0.35); border: 1px solid var(--faint); border-radius: 3px; padding: 5px 9px; width: 210px; }
 .desk-tabs button[hidden] { display: none; }
+
+.desk-now { background: rgb(242 196 133 / 0.09); border-radius: 5px; padding: 16px 18px; margin: 6px 0 22px; }
+.desk-now article b { font-size: 20px; color: var(--gold); }
+.desk-now footer { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.desk-now footer span { flex: 1; font-weight: 600; }
+.desk-now p, .desk-past p { max-width: 68ch; line-height: 1.55; margin: 6px 0 0; white-space: pre-line; }
+.desk-past article + article { margin-top: 18px; }

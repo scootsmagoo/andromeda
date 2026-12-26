@@ -278,7 +278,19 @@ export class Flight {
     p.x += s.radius * 0.35 + this.perf.radius;
     return { pos: p, quat: new THREE.Quaternion().setFromAxisAngle(V().set(0, 1, 0), Math.PI) };
   }
+  /** Nose first to a door: onto the line, then in along it. */
+  private stepHeadOn(dt: number) {
+    const { station: s, dock } = this.berth!, want = V().copy(dock.pos).sub(s.toLocal(this.pos, V())), d = want.length(), out = -want.z, wide = Math.hypot(want.x, want.y);
+    // Too far off the line to go any nearer yet.
+    if (wide > 4 + out * 0.4) want.z = Math.max(0, 60 - out);
+    want.setLength(Math.min(clamp(d * 0.22, 5, 44), Math.max(d * 1.1, 0.35))).applyQuaternion(s.quat);
+    this.vel.lerp(want, damp(2.2, dt));
+    this.pos.addScaledVector(this.vel, dt);
+    this.quat.slerp(q2.copy(s.quat).multiply(dock.quat), damp(1.2, dt));
+    if (d < 0.15 && this.quat.angleTo(q2) < 0.02) this.join(s, dock);
+  }
   private stepAlongside(dt: number) {
+    if (Math.abs(this.berth!.dock.pos.x) < 1) return this.stepHeadOn(dt);
     const { station: s, dock } = this.berth!, p = s.toLocal(this.pos, V()), d = p.distanceTo(dock.pos), side = Math.sign(dock.pos.x) || 1;
     // Round to the right side first, well clear, then straight in.
     const off = Math.hypot(p.y - dock.pos.y, p.z - dock.pos.z), lined = off < 4 && (p.x - dock.pos.x) * side > -1, goal = V().copy(dock.pos);
@@ -291,9 +303,11 @@ export class Flight {
     this.vel.lerp(want, damp(lined ? 4 : 2.2, dt));
     this.pos.addScaledVector(this.vel, dt);
     this.quat.slerp(q2.copy(s.quat).multiply(dock.quat), damp(d < 400 ? 1.5 : 0.7, dt));
-    if (!lined || d > 0.08 || this.quat.angleTo(q2) > 0.02) return;
+    if (lined && d < 0.08 && this.quat.angleTo(q2) < 0.02) this.join(s, dock);
+  }
+  private join(s: Deck, dock: Dock) {
     s.toWorld(dock.pos, this.pos);
-    this.quat.copy(q2);
+    this.quat.copy(s.quat).multiply(dock.quat);
     this.vel.set(0, 0, 0);
     this.mode = 'landed';
     this.shake = 0.3;

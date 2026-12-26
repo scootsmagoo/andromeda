@@ -1,5 +1,6 @@
 // Plays counters, hailing, boarding and taking ships with no human.
 // Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/board.mjs [part ...]   Parts: counter flag city hail fight guest thrown dock big guns
+import { marine } from './dev/marine.mjs';
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
@@ -21,24 +22,6 @@ export default async (page, shot, base, args) => {
     // Puts the walker somewhere, in the axes of whatever is underfoot, looking along `face`.
     window.stand = (pos, face) => { const o = g.walker.on; g.walker.enter(pos.clone().applyQuaternion(o.quat).add(o.pos), face.clone().applyQuaternion(o.quat)); if (o.station) g.walker.pos.copy(pos); };
     window.atPost = async (role) => { const o = g.walker.on, q = (o.station ? o.station.posts : g.locals.bazaar.posts).find((p) => p.role === role); stand(q.front, q.face.clone().negate()); await run(0.7); return q; };
-    // A passable shot: finds somebody standing, faces them, holds the trigger, and keeps moving up.
-    window.marine = (g) => {
-      const f = g.boarding.fight, i = g.input, w = g.walker;
-      if (!f || g.mode !== 'foot') return;
-      const D = g.boarding.deck, up = f.guards.filter((x) => x.state !== 'down' && x.state !== 'surrender'), eye = w.pos.clone().setY(w.pos.y + 1.6);
-      const seen = up.filter((x) => D.sight(eye, x.pos.clone().setY(x.pos.y + 1.2))).sort((a, b) => a.pos.distanceTo(w.pos) - b.pos.distanceTo(w.pos))[0];
-      const near = (p) => D.nodes.reduce((b, n, k) => (n.pos.distanceTo(p) < D.nodes[b].pos.distanceTo(p) ? k : b), 0);
-      let to = seen?.pos ?? null, go = false;
-      if (!seen && up.length) {
-        const goal = near(up[0].pos), from = near(w.pos), back = new Map([[from, -1]]), q = [from];
-        while (q.length && !back.has(goal)) { const n = q.shift(); for (const m of D.nodes[n].to) if (!back.has(m)) { back.set(m, n); q.push(m); } }
-        const path = []; for (let n = goal; n !== undefined && n !== -1; n = back.get(n)) path.unshift(n);
-        to = D.nodes[path[1] ?? path[0]].pos; go = true;
-        if (w.pos.distanceTo(D.nodes[path[0]].pos) > 1 && path.length > 1 && !D.sight(eye, D.nodes[path[1]].pos.clone().setY(eye.y))) to = D.nodes[path[0]].pos;
-      }
-      i.fake('Mouse0', !!seen && (f.arm?.auto || g.time % 0.3 < 0.12)); i.fake('KeyW', go);
-      if (to) { const d = to.clone().sub(w.pos).setY(0).normalize(); w.fwd.lerp(d, 0.35).setY(0).normalize(); w.pitch = seen ? Math.atan2(to.y + 1.15 - eye.y, to.distanceTo(w.pos)) : 0; }
-    };
     window.hands = () => { for (const k of ['Mouse0', 'Mouse2', 'KeyW']) g.input.fake(k, false); };
     // Brings a ship of some class close by and leaves the player looking at it.
     window.bring = async (cls, faction = 100, dist = 700) => {
@@ -53,6 +36,7 @@ export default async (page, shot, base, args) => {
       const t = await until((g) => g.flight.mode === 'landed', 90); await until((g) => g.boarding.deck?.ready, 30); return [p, t];
     };
   });
+  await page.evaluate(marine);
   const see = async (name) => { console.log(name, JSON.stringify(await page.evaluate(() => see()))); await shot(name); };
   const go = async (label, fn, arg) => console.log(label, JSON.stringify(await page.evaluate(fn, arg)));
   await page.evaluate(() => run(1));

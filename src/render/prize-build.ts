@@ -7,6 +7,8 @@ import { K, Kit, type Livery, type Signs } from './stationkit';
 
 /** Turns a plan into something to look at: panelled walls, ribs, lamps and furniture, with the lamplight baked in, shadows and all. */
 
+/** What an owner with taste may change: colours room by room, the wall signs, what floors and dados are made of, and the lamps. */
+export interface Taste { paint(r: Room | null): Paints; lines?: Partial<Record<string, string[]>>; floor?(r: Room): number | null; dado?(r: Room): number | null; /** What doors are faced with, and how bright it is where no lamp reaches. */ door?: number; ambient?: number; /** Hangs its own lamps and says so. */ light?(b: Build, r: Room): boolean }
 interface Lamp { x: number; y: number; z: number; c: Rgb; p: number; r: number; alarm: boolean }
 export interface Paints { wall: Rgb; low: Rgb; floor: Rgb; ceil: Rgb; frame: Rgb; ink: Rgb; trim: Rgb; steel: Rgb; cloth: Rgb; lamp: Rgb; tone: Rgb; mixed: number }
 export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -43,21 +45,23 @@ export class Build {
   /** Beads of glare for lamps worth looking at. */
   readonly sparks: { p: [number, number, number]; c: Rgb; size: number; alarm: boolean; room: number }[] = [];
   readonly alarms = new Map<Kit, Uint8Array>();
-  readonly C: Paints;
+  C: Paints;
   k = new Kit();
   rng: Rng;
   private lamps: Lamp[][] = [];
   private r!: Room;
+  private bare: { a: number; b: number; y0: number; y1: number }[] = [];
   private marks: [number, number, number][] = [];
 
-  constructor(readonly plan: Plan, readonly L: Livery, readonly signs: Signs, readonly name: string, pirate: boolean) {
-    this.C = paints(L, pirate);
+  constructor(readonly plan: Plan, readonly L: Livery, readonly signs: Signs, readonly name: string, pirate: boolean, readonly taste?: Taste) {
+    this.C = taste?.paint(null) ?? paints(L, pirate);
     this.rng = new Rng(hash32(plan.seed, 0x51de));
   }
 
   *build(): Generator<void, void> {
     for (const r of this.plan.rooms) {
       this.r = r;
+      if (this.taste) this.C = this.taste.paint(r);
       this.k = new Kit();
       this.k.fine = 2;
       this.marks = [];
@@ -74,6 +78,7 @@ export class Build {
       this.rooms.push({ room: r, k: this.k, marks: this.marks });
       yield;
     }
+    if (this.taste) this.C = this.taste.paint(null);
     for (const { room, k, marks } of this.rooms) yield* this.bake(k, room, null, marks);
     for (const d of this.plan.doors) if (!d.arch) { const k = [this.leaf(d, -1), this.leaf(d, 1)] as [Kit, Kit]; yield* this.bake(k[0], d.a, null, [], d.b); yield* this.bake(k[1], d.a, null, [], d.b); this.doors.push({ door: d, k, alarms: k.map((q) => this.alarms.get(q)!) }); }
     for (const c of this.plan.crates) {
@@ -86,6 +91,17 @@ export class Build {
       yield* this.bake(k, p.room, at, this.marks);
       this.lids.push({ piece: p, lid, k, alarm: this.alarms.get(k)!, at });
     }
+  }
+
+  /** Things that come and go, drawn into one kit in the order they arrive. `cuts` is where each ends, so that a draw range can show the first few. */
+  *loose(r: Room, list: readonly { at: [x: number, y: number, z: number]; q: number; draw: () => void }[]): Generator<void, { k: Kit; cuts: number[] }> {
+    const k = new Kit(), cuts: number[] = [];
+    k.fine = 2;
+    this.k = k; this.marks = []; this.r = r;
+    if (this.taste) this.C = this.taste.paint(r);
+    for (const l of list) { k.at(...l.at, l.draw, (l.q * Math.PI) / 2); cuts.push(k.ni); yield; }
+    yield* this.bake(k, r, null, this.marks);
+    return { k, cuts };
   }
 
   // ------------------------------------------------------------ light
@@ -114,7 +130,7 @@ export class Build {
       // Corners gather shade.
       const px = P.x + N.x * 0.06, py = P.y + N.y * 0.06, pz = P.z + N.z * 0.06, ax = Math.abs(N.x) * 9, ay = Math.abs(N.y) * 9, az = Math.abs(N.z) * 9;
       const e = (0.9 + 0.25 * N.y) * (1 - 0.42 * Math.exp(-Math.max(0, Math.min(P.x - q.x0 + ax, q.x1 - P.x + ax, P.z - q.z0 + az, q.z1 - P.z + az)) / 0.45)) * (1 - 0.35 * Math.exp(-Math.max(0, Math.min(P.y - q.y + ay, q.y + q.h - P.y + ay)) / 0.4));
-      const amb = 0.55 * e, lampC = this.C.lamp;
+      const amb = (this.taste?.ambient ?? 0.55) * e, lampC = this.C.lamp;
       let R = amb * lampC[0], G = amb * lampC[1], B = amb * lampC[2], red = 0.1 * e;
       for (const l of this.lamps[q.i]!) {
         const dx = l.x - P.x, dy = l.y - P.y, dz = l.z - P.z, d2 = dx * dx + dy * dy + dz * dz;
@@ -138,6 +154,7 @@ export class Build {
   /** Runs `fn` in a wall's own axes: x along it, y up, z into the room. */
   private side(r: Room, s: Side, fn: (len: number, holes: { a: number; b: number; y0: number; y1: number; glass: boolean }[]) => void) {
     const len = s === 'e' || s === 'w' ? r.z1 - r.z0 : r.x1 - r.x0, [x, z, ry, from, sgn] = ({ n: [r.x0, r.z0, 0, r.x0, 1], s: [r.x1, r.z1, Math.PI, r.x1, -1], w: [r.x0, r.z1, Math.PI / 2, r.z1, -1], e: [r.x1, r.z0, -Math.PI / 2, r.z0, 1] } as const)[s];
+    this.bare = this.plan.bare.filter((h) => h.room === r && h.side === s).map((h) => { const p = (h.a - from) * sgn, q = (h.b - from) * sgn; return { ...h, a: Math.min(p, q), b: Math.max(p, q) }; });
     const holes = this.plan.holes(r, s).map((h) => { const p = (h.a - from) * sgn, q = (h.b - from) * sgn; return { ...h, a: Math.min(p, q), b: Math.max(p, q) }; }).sort((p, q) => p.a - q.a);
     this.k.at(x, r.y, z, () => fn(len, holes), ry);
   }
@@ -145,7 +162,7 @@ export class Build {
   private shell(r: Room) {
     const { k, C } = this, W = r.x1 - r.x0, D = r.z1 - r.z0, tall = r.h > 4, rough = ['hold', 'ore', 'engine', 'airlock'].includes(r.kind), z0 = r.front ? r.z0 + 1.15 : r.z0;
     const top = Math.max(2.15, ...(['n', 's', 'e', 'w'] as const).flatMap((s) => this.plan.holes(r, s).map((h) => h.y1))), bev = clamp(r.h - top - 0.1, 0.12, tall ? 0.9 : 0.48), hw = r.h - bev;
-    k.mat(C.floor, rough || r.kind === 'corridor' ? K.deck : K.tile).sheet([r.x0, r.y, r.z1], [W, 0, 0], [0, 0, -D], 0.55);
+    k.mat(C.floor, this.taste?.floor?.(r) ?? (rough || r.kind === 'corridor' ? K.deck : K.tile)).sheet([r.x0, r.y, r.z1], [W, 0, 0], [0, 0, -D], 0.55);
     k.mat(C.ceil, K.wall, 2).sheet([r.x0, r.y + r.h, z0], [W, 0, 0], [0, 0, r.z1 - z0], 0.8);
     for (const s of ['n', 's', 'e', 'w'] as const) {
       if (s === 'n' && r.front) { this.window(r); continue; }
@@ -168,7 +185,7 @@ export class Build {
       if (tall) { k.mat(C.steel, K.radiator); const w = 0.7; long ? k.box(m + s * S * 0.27, y - 0.1, (a + b) / 2, w, 0.42, b - a, 0.04) : k.box((a + b) / 2, y - 0.1, m + s * S * 0.27, b - a, 0.42, w, 0.04); }
     }
     // A worn strip down the middle of anywhere people walk.
-    if (r.kind === 'corridor' || r.kind === 'engine' || r.kind === 'airlock') { k.fine = 11; k.mat(mix(C.floor, C.steel, 0.4), K.radiator); long ? k.box((r.x0 + r.x1) / 2, r.y - 0.015, (r.z0 + r.z1) / 2, Math.min(1.1, W * 0.45), 0.03, D - 0.1) : k.box((r.x0 + r.x1) / 2, r.y - 0.015, (r.z0 + r.z1) / 2, W - 0.1, 0.03, Math.min(1.1, D * 0.45)); k.fine = 2; }
+    if ((r.kind === 'corridor' && !this.taste) || r.kind === 'engine' || r.kind === 'airlock') { k.fine = 11; k.mat(mix(C.floor, C.steel, 0.4), K.radiator); long ? k.box((r.x0 + r.x1) / 2, r.y - 0.015, (r.z0 + r.z1) / 2, Math.min(1.1, W * 0.45), 0.03, D - 0.1) : k.box((r.x0 + r.x1) / 2, r.y - 0.015, (r.z0 + r.z1) / 2, W - 0.1, 0.03, Math.min(1.1, D * 0.45)); k.fine = 2; }
     if (r.kind === 'hold' && W > 12) for (const s of [-1, 1]) { k.mat([0.42, 0.3, 0.05], K.paint); for (const q of [2.05]) k.quad([(r.x0 + r.x1) / 2 + s * q - 0.05, r.y + 0.012, r.z1 - 1.5], [(r.x0 + r.x1) / 2 + s * q + 0.05, r.y + 0.012, r.z1 - 1.5], [(r.x0 + r.x1) / 2 + s * q + 0.05, r.y + 0.012, r.z0 + 1.5], [(r.x0 + r.x1) / 2 + s * q - 0.05, r.y + 0.012, r.z0 + 1.5]); }
   }
 
@@ -178,7 +195,7 @@ export class Build {
     const piece = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.01 || y1 - y0 < 0.01) return;
       const m = clamp(dado, y0, y1), tint = C.mixed > 0.5 && rng.chance(0.3) ? mix(C.wall, rng.pick([mix(C.trim, C.ink, 0.6), C.low, [0.2, 0.22, 0.23] as Rgb]), 0.55) : C.wall;
-      if (m > y0) k.mat(C.low, K.wall, 3).sheet([a, y0, 0], [b - a, 0, 0], [0, m - y0, 0], 0.5);
+      if (m > y0) k.mat(C.low, this.taste?.dado?.(r) ?? K.wall, 3).sheet([a, y0, 0], [b - a, 0, 0], [0, m - y0, 0], 0.5);
       if (y1 > m) k.mat(tint, K.wall, 4 + Math.floor(a)).sheet([a, m, 0], [b - a, 0, 0], [0, y1 - m, 0], 0.6);
     };
     const n = Math.max(1, Math.round(len / (tall ? 3.2 : 1.7))), cut = (a: number, b: number) => holes.some((h) => h.b > a && h.a < b);
@@ -197,7 +214,12 @@ export class Build {
     for (let i = 0; i <= n; i++) {
       const u = clamp((i / n) * len, 0.05, len - 0.05), t = tall ? 0.3 : 0.12, dd = tall ? 0.24 : 0.09;
       k.mat(C.frame, K.metal, i);
-      if (!cut(u - 0.2, u + 0.2)) k.box(u, 0, dd / 2, t, hw, dd, 0.02);
+      if (!cut(u - 0.2, u + 0.2)) {
+        // Ribs stop short of pictures.
+        let y = 0;
+        for (const q of this.bare.filter((h) => h.b > u - t / 2 && h.a < u + t / 2).sort((p, q) => p.y0 - q.y0)) { if (q.y0 - y > 0.1) k.box(u, y, dd / 2, t, q.y0 - y, dd, 0.02); y = Math.max(y, q.y1); }
+        if (hw - y > 0.05) k.box(u, y, dd / 2, t, hw - y, dd, 0.02);
+      }
       if (u > 0.2 && u < len - 0.2) k.bar([u, hw - 0.02, 0.03], [u, hw + bev, bev + 0.03], t, dd);
     }
     // Light let into the slope of the ceiling every other bay.
@@ -228,6 +250,7 @@ export class Build {
     else if (low < 0.6 && w > 0.6) { const n = Math.max(2, Math.round(w / 0.42)); for (let q = 0; q < n; q++) for (let j = 0; j < 2; j++) { const x = u - w / 2 + ((q + 0.5) * w) / n; k.mat(mix(C.low, C.wall, 0.3 + 0.2 * ((q + j) % 2)), K.metal, q).box(x, 0.2 + j * 0.38, 0.03, w / n - 0.03, 0.35, 0.05, 0.012); k.mat(C.steel, K.metal).box(x, 0.45 + j * 0.38, 0.07, 0.12, 0.02, 0.03); } }
     else if (low < 0.75) { k.mat(C.ink, K.metal).box(u, 0.26, 0.012, Math.min(w * 0.8, 0.9), 0.5, 0.02); k.mat(C.steel, K.metal); for (let q = 0; q < 6; q++) k.at(u, 0.31 + q * 0.075, 0.035, () => k.box(0, 0, 0, Math.min(w * 0.76, 0.86), 0.012, 0.05), 0, 0.5); }
     else { k.mat(C.steel, K.metal); for (let q = 0; q < 3; q++) { k.rod([u - w / 2, 0.28 + q * 0.17, 0.06], [u + w / 2, 0.28 + q * 0.17, 0.06], 0.035 + 0.012 * (q % 2), 7); } k.mat(C.frame, K.metal).box(u, 0.2, 0.05, 0.08, 0.5, 0.1, 0.01); }
+    if (this.bare.some((q) => q.b > u - w / 2 && q.a < u + w / 2)) return;
     const pick = rng.next(), put = tight ? pick * 0.45 : pick;
     if (put < 0.16) { // a panel that has been off and on again
       k.mat(mix(C.wall, [0.5, 0.48, 0.44], 0.15), K.metal, 5).box(u, y0 + h * 0.1, 0.014, w * 0.86, h * 0.8, 0.03, 0.012);
@@ -248,7 +271,7 @@ export class Build {
       for (let q = 0; q < 3; q++) k.mat(rng.pick([C.cloth, [0.2, 0.17, 0.11], [0.1, 0.12, 0.1], [0.24, 0.23, 0.2]] as Rgb[]), K.leaf, q).ball(u + (q - 1) * w * 0.27, y0 + 0.26 + 0.14 * (q % 2), 0.06, w * 0.17, 9, 0.2);
       k.mat([0.3, 0.2, 0.05], K.leaf); for (let q = 0; q < 6; q++) { const x = u - w * 0.44 + (q / 5) * w * 0.88; k.box(x, y0, 0.155, 0.022, h * 0.75, 0.008); } for (let q = 0; q < 4; q++) k.box(u, y0 + (q / 3) * h * 0.73, 0.16, w * 0.9, 0.022, 0.008);
     } else if (put < 0.86) { // advice
-      const all = [...(LINES[r.kind] ?? []), ...(LINES[r.kind] ?? []), ...LINES.any!], s = rng.pick(all), pw = Math.min(w * 0.88, 1.3);
+      const said = this.taste?.lines ?? LINES, all = [...(said[r.kind] ?? []), ...(said[r.kind] ?? []), ...said.any!], s = rng.pick(all), pw = Math.min(w * 0.88, 1.3);
       k.mat(rng.chance(0.5) ? mix(C.trim, C.ink, 0.25) : [0.4, 0.37, 0.3], K.metal, 4).box(u, y0 + h * 0.36, 0.014, pw, 0.24, 0.02, 0.006); this.stencil(s, u, y0 + h * 0.36 + 0.12, 0.028, 0.13, [0.72, 0.69, 0.62], pw * 0.9);
       if (rough) { k.mat([0.42, 0.04, 0.02], K.metal).at(u - w * 0.3, 0.98, 0.1, () => k.lathe([[0, 0], [0.065, 0], [0.065, 0.36], [0.03, 0.42], [0.02, 0.48], [0, 0.48]], 12)); k.mat(C.ink, K.metal).box(u - w * 0.3, 1.1, 0.03, 0.15, 0.05, 0.06); }
     } else { // quilting
@@ -327,6 +350,7 @@ export class Build {
   }
 
   private lights(r: Room) {
+    if (this.taste?.light?.(this, r)) return;
     const { k, C, rng } = this, W = r.x1 - r.x0, D = r.z1 - r.z0, tall = r.h > 4, dim = r.kind === 'cockpit' ? 0.42 : r.kind === 'bridge' ? 0.5 : r.kind === 'bunks' || r.kind === 'quarters' ? 0.7 : 1, step = tall ? 5.2 : 2.7;
     const nx = Math.max(1, Math.round(W / step)), nz = Math.max(1, Math.round((D - (r.front ? 1.3 : 0)) / step)), z0 = r.z0 + (r.front ? 1.3 : 0), DD = r.z1 - z0;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -364,7 +388,8 @@ export class Build {
       if (r.y < d.y) { const rise = d.y - r.y; k.mat(C.floor, K.deck).box(0, -rise, WALL / 2 + 0.25, w, rise / 2, 0.5, 0.02); k.mat([0.4, 0.28, 0.04], K.hazard).box(0, -rise / 2 - 0.05, WALL / 2 + 0.475, w, 0.055, 0.06); k.box(0, -0.05, WALL / 2 + 0.01, w, 0.055, 0.06); }
       for (const s of [-1, 1]) {
         k.mat(C.frame, K.metal, 2).box(s * (w / 2 + 0.12), -0.02, m, 0.26, h + 0.18, D, 0.04);
-        k.mat([0.4, 0.28, 0.04], K.hazard).box(s * (w / 2 + 0.12), 0.02, face - 0.004, 0.16, 0.5, 0.02);
+        if (this.taste) k.mat(C.steel, K.metal); else k.mat([0.4, 0.28, 0.04], K.hazard);
+        k.box(s * (w / 2 + 0.12), 0.02, face - 0.004, 0.16, 0.5, 0.02);
         k.mat(C.trim, K.metal).box(s * (w / 2 - 0.002), 0.1, m, 0.02, h - 0.2, 0.09);
       }
       if (!d.arch) { const x = w / 2 + 0.12; k.mat(C.ink, K.metal).box(x, 1.12, face + 0.01, 0.15, 0.26, 0.04, 0.01); k.glow(GREEN, 5).box(x, 1.29, face + 0.033, 0.08, 0.03, 0.008); k.glow(AMBER, 2.5).box(x, 1.18, face + 0.033, 0.08, 0.05, 0.008); }
@@ -383,8 +408,8 @@ export class Build {
     k.at(d.x, d.y, d.z, () => {
       k.mat(mix(C.wall, C.steel, 0.4), K.metal, 1).box(m * w / 2, 0.01, 0, w, h - 0.02, 0.09, 0.012);
       for (const f of [-1, 1]) {
-        k.mat(C.low, K.wall, 5).box(m * w / 2, 0.16, f * 0.046, w * 0.74, 0.66, 0.02, 0.008); k.mat(mix(C.wall, C.trim, 0.12), K.wall, 6).box(m * w / 2, 0.98, f * 0.046, w * 0.74, h - 1.2, 0.02, 0.008);
-        k.mat(C.trim, K.metal).box(m * w / 2, 0.86, f * 0.05, w * 0.98, 0.07, 0.016); k.mat([0.4, 0.28, 0.04], K.hazard).box(m * 0.045, 0.03, f * 0.047, 0.07, h - 0.08, 0.012);
+        k.mat(C.low, this.taste?.door ?? K.wall, 5).box(m * w / 2, 0.16, f * 0.046, w * 0.74, 0.66, 0.02, 0.008); k.mat(mix(C.wall, C.trim, 0.12), this.taste?.door ?? K.wall, 6).box(m * w / 2, 0.98, f * 0.046, w * 0.74, h - 1.2, 0.02, 0.008);
+        k.mat(C.trim, K.metal).box(m * w / 2, 0.86, f * 0.05, w * 0.98, 0.07, 0.016); (this.taste ? k.mat(C.trim, K.metal) : k.mat([0.4, 0.28, 0.04], K.hazard)).box(m * 0.045, 0.03, f * 0.047, 0.07, h - 0.08, 0.012);
         k.mat(C.ink, K.metal).box(m * 0.17, 0.98, f * 0.065, 0.045, 0.34, 0.045, 0.012);
       }
     }, d.ax === 'x' ? Math.PI / 2 : 0);

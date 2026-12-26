@@ -4,6 +4,7 @@ import { Rng, hash32 } from '../core/rng';
 import { properName } from '../universe/names';
 import { BREACH_BLAST, FRAME, GUARDS, SMALL_ARM, SMALL_ARMS, type ArmId, type GuardKind, type GuardRank, type SmallArm } from '../universe/smallarms';
 import type { Footing } from './footing';
+import type { MateLook } from './mates';
 
 /**
  * Fights on foot: Claude's weapon, and the people who would rather Claude left. Rules only, in the arena's own axes
@@ -151,8 +152,23 @@ export interface Guard {
   look: { drawn: number; aim: number; pitch: number; kick: number; crouch: number; flinch: number; /** Which way a hit pushes them, their own axes. */ fx: number; fz: number; hands: number; fall: number; reload: number };
   armed: boolean;
 }
-export interface Bolt { arm: ArmId; look: SmallArm['look']; pos: V3; was: V3; dir: V3; speed: number; left: number; damage: number; by: Guard | null; warned: boolean }
+export interface Bolt { arm: ArmId; look: SmallArm['look']; pos: V3; was: V3; dir: V3; speed: number; left: number; damage: number; by: Guard | null; warned: boolean; /** Fired by one of Claude's own. */ pal?: Comrade }
 export interface Drop { arm: ArmId; pos: V3; yaw: number; /** Seconds since it left somebody's hand, and where that was. */ age: number; from: V3; taken: boolean }
+
+/** Somebody on Claude's side: what the caller knows about them. Arena axes. */
+export interface Ally {
+  id: string; name: string; seed: number; arm: ArmId; look?: MateLook; pos: V3; face: V3; hull?: number; shield?: number;
+  /** 0 enthusiastic to 1 professional. */
+  skill?: number;
+}
+/** The same somebody in the fight. `down` is sitting it out, which is as bad as it gets. */
+export interface Comrade extends Omit<Guard, 'id' | 'rank' | 'kind' | 'room' | 'look'> {
+  id: string; skill: number; wear: MateLook | null;
+  /** `sit`: 0 on their feet to 1 on the floor. */
+  look: Guard['look'] & { sit: number };
+}
+/** Either side: something with legs. */
+type Body = Omit<Guard, 'id' | 'rank' | 'kind' | 'room'> & { rank?: GuardRank };
 
 /** Draws it all. Every point is in arena axes. */
 export interface FightView {
@@ -162,7 +178,7 @@ export interface FightView {
   arc(from: V3, to: V3, hit: boolean): void;
   spark(pos: V3, normal: V3, arm: ArmId): void;
   thud(pos: V3, dir: V3, arm: ArmId): void;
-  ripple(who: Guard | null, dir: V3, broke: boolean): void;
+  ripple(who: Guard | Comrade | null, dir: V3, broke: boolean): void;
   blast(pos: V3, normal: V3): void;
   casing(arm: ArmId, pos: V3, dir: V3): void;
   update(dt: number, time: number, fight: Firefight, cam: V3): void;
@@ -185,6 +201,8 @@ export interface FightOptions {
   difficulty?: number; seed?: number; kit?: Kit; view?: FightView | null; frame?: Frame;
   /** Who, instead of the arena's own spawns. An empty list for a place with nobody in it. */
   guards?: readonly GuardSpawn[];
+  /** Who came along. More can join later with `addAlly`. */
+  allies?: readonly Ally[];
 }
 
 const LINES = {
@@ -205,6 +223,20 @@ const LINES = {
   off: ['Oh. All right, then. As you were.', 'So we are not fighting? Lovely.'],
 } as const;
 type Cue = keyof typeof LINES;
+/** Claude's friends have opinions too. */
+const PALS = {
+  alarm: ['Ah. They have noticed the android.', 'So much for asking nicely.', 'Right behind you! Well behind you.', 'I would like it noted that I voted for the soup place.'],
+  fight: ['I hit something! It may have been a door!', 'This is not what the advert said!', 'They started it! Mostly!', 'Is there overtime for this?', 'Mind your heads! That is advice, not a threat!'],
+  cover: ['I have found a very good crate.', 'Behind this! Come and see, it is lovely behind this!', 'I will just be here, being brave, low down.'],
+  hit: ['Ow! These were my good trousers!', 'I felt that! In my pension!', 'Less of that, please!'],
+  down: ['I am going to sit down for a bit. Carry on.', 'That is me finished. I will keep score.', 'Leg says no. The rest of me agrees with the leg.'],
+  up: ['Did we win? I helped. I sat very aggressively.', 'All better. Nobody tell my mother.', 'Up we get. Who has my hat?'],
+  drop: ['One down! Politely!', 'That one is having a rest!'],
+  won: ['Is that everybody? I was just getting warm.', 'Good. Who is putting the kettle on?', 'Nobody look at that wall. That wall was me.'],
+} as const;
+type PalCue = keyof typeof PALS;
+/** How far they let Claude out of reach, metres. */
+const LEASH = 8.5;
 
 /** What a crew’s shots are worth beside the same gun in Claude’s hands, at even odds. The difficulty bends it. */
 const SOFT = 1.12;
@@ -219,10 +251,14 @@ interface Mind {
   spot: CoverSpot | null; peek: V3; up: boolean; peeks: number;
   burst: number; gap: number; ready: number; wild: number; mag: number; reload: number; token: boolean;
   calmed: number; spoke: number; strafe: number; home: V3; flee: number;
+  /** Who they are after: null is Claude to a guard, and nobody to an ally. `grudge` is whoever hurt them last. */
+  foe: Guard | Comrade | null; grudge: Guard | Comrade | null;
 }
 
 export class Firefight {
   readonly guards: Guard[] = [];
+  /** Claude's side. Not counted in anything: a fight is won or lost without them. */
+  readonly allies: Comrade[] = [];
   readonly drops: Drop[] = [];
   readonly bolts: Bolt[] = [];
   readonly kit: Kit;
@@ -268,9 +304,19 @@ export class Firefight {
   /** Claude's hull has run out. */
   onFall: () => void = () => {};
   onLine: (guard: Guard, text: string) => void = () => {};
+  onAllyLine: (ally: Comrade, text: string) => void = () => {};
+  /** Sat down, out of it until it is over. */
+  onAllyDown: (ally: Comrade) => void = () => {};
+  /** Up again. */
+  onAllyUp: (ally: Comrade) => void = () => {};
 
   private minds: Mind[] = [];
+  private pals: Mind[] = [];
   private rng: Rng;
+  /** Luck of their own, so that nobody else's changes when they come along. */
+  private luck: Rng;
+  private gaze = V().set(0, 0, -1);
+  private chat = 0;
   private feet = V();
   private feetWas = V();
   private pvel = V();
@@ -293,9 +339,11 @@ export class Firefight {
     this.kit = o.kit ?? new Kit();
     this.difficulty = clamp(o.difficulty ?? 1, 0.5, 2);
     this.rng = new Rng(o.seed ?? 1);
+    this.luck = new Rng(hash32(o.seed ?? 1, 0xa117));
     this.view = o.view ?? null;
     this.frame = o.frame ?? { pos: V(), quat: new THREE.Quaternion() };
     (o.guards ?? arena.spawns).forEach((s, i) => this.enlist(s, i, o.seed ?? 1));
+    for (const a of o.allies ?? []) this.addAlly(a);
   }
 
   private enlist(s: GuardSpawn, i: number, seed: number) {
@@ -307,10 +355,24 @@ export class Firefight {
       hull: kind.hull * k, hullMax: kind.hull * k, shield: kind.shield * k, shieldMax: kind.shield * k, state: 'calm', armed: true,
       look: { drawn: 0, aim: 0, pitch: 0, kick: 0, crouch: 0, flinch: 0, fx: 0, fz: 0, hands: 0, fall: 0, reload: 0 },
     });
-    this.minds.push({
-      plan: 'idle', t: r.range(2, 9), sees: false, notice: 0, eyeT: r.next() * 0.2, lost: 0, path: [], goal: null, pace: RUN, stuck: 0, mark: s.pos.clone(), markT: 0, repath: 0,
-      spot: null, peek: V(), up: false, peeks: 0, burst: 0, gap: 0, ready: 0, wild: 2, mag: SMALL_ARM[kind.arm].mag, reload: 0, token: false, calmed: 0, spoke: -9, strafe: 0, home: s.pos.clone(), flee: 0,
-    });
+    this.minds.push(mindOf(r, s.pos, kind.arm));
+  }
+
+  /** Somebody joins Claude's side, whenever they like. */
+  addAlly(a: Ally): Comrade {
+    const skill = saturate(a.skill ?? 0.5), hull = a.hull ?? lerp(40, 80, skill), shield = a.shield ?? lerp(15, 45, skill), face = V().copy(a.face).setY(0);
+    if (face.lengthSq() < 1e-6) face.set(0, 0, 1);
+    const c: Comrade = {
+      id: a.id, name: a.name, seed: a.look?.seed ?? a.seed, arm: a.arm, skill, wear: a.look ?? null, pos: a.pos.clone(), vel: V(), face: face.normalize(),
+      hull, hullMax: hull, shield, shieldMax: shield, state: 'calm', armed: true,
+      look: { drawn: 0, aim: 0, pitch: 0, kick: 0, crouch: 0, flinch: 0, fx: 0, fz: 0, hands: 0, fall: 0, reload: 0, sit: 0 },
+    };
+    const m = mindOf(new Rng(hash32(a.seed, 43)), a.pos, a.arm);
+    this.arena.collide(c.pos, 0.33);
+    this.allies.push(c);
+    this.pals.push(m);
+    if (this.alarmed && !this.won && !this.lost) this.rouse(c, m);
+    return c;
   }
 
   // ---- for the outside
@@ -350,7 +412,8 @@ export class Firefight {
       m.t = this.rng.range(0.35, 1.0) / Math.sqrt(this.difficulty);
       m.wild = this.difficulty > 1.4 ? 1 : 2;
     });
-    if (first) this.onAlarm();
+    this.allies.forEach((a, i) => { if (a.state === 'calm') this.rouse(a, this.pals[i]!); });
+    if (first) { this.onAlarm(); if (this.allies.length) this.quip(this.luck.pick(this.allies), 'alarm', 0.8); }
   }
   /** Peace: the ones still standing go back to what they were doing. */
   callOff() {
@@ -369,6 +432,7 @@ export class Firefight {
       this.walkTo(g, m, m.home, STROLL);
       m.t = 8;
     });
+    this.muster();
     const g = this.guards.find((x) => x.state === 'calm');
     if (g) this.say(g, 'off', true);
   }
@@ -434,6 +498,7 @@ export class Firefight {
     if (!this.lost) return;
     this.bolts.length = 0;
     this.minds.forEach((m) => this.release(m));
+    this.pals.forEach((m) => this.release(m));
     const g = this.guards.find((x) => x.state !== 'down' && x.state !== 'surrender');
     if (g) this.say(g, 'win', true);
     this.onFall();
@@ -450,11 +515,13 @@ export class Firefight {
     this.time += dt;
     if (!this.placed) { this.feetWas.copy(inp.feet); this.placed = true; }
     this.feet.copy(inp.feet);
+    this.gaze.copy(inp.look).setY(0).normalize();
     this.eye.copy(inp.feet).setY(inp.feet.y + 1.55);
     if (dt > 1e-5) this.pvel.lerp(tv.copy(this.feet).sub(this.feetWas).divideScalar(dt).clampLength(0, 12), damp(10, dt));
     this.feetWas.copy(this.feet);
     this.hush -= dt;
     this.lull -= dt;
+    this.chat -= dt;
     this.grace -= dt;
     const k = this.kit;
     k.quiet += dt;
@@ -584,12 +651,12 @@ export class Firefight {
     if (g) { this.alarm(this.feet); this.say(g, 'alarm', true); }
   }
 
-  private height(g: Guard) { return lerp(TALL, LOW, g.look.crouch) * (g.rank === 'heavy' ? 1.1 : 1); }
+  private height(g: Body) { return lerp(TALL, LOW, g.look.crouch) * (g.rank === 'heavy' ? 1.1 : 1); }
   /** First guard along a line: an upright capsule with a head on it. */
-  private trace(from: V3, dir: V3, max: number): { g: Guard; d: number; head: boolean } | null {
+  private trace(from: V3, dir: V3, max: number, fair = false): { g: Guard; d: number; head: boolean } | null {
     let best: { g: Guard; d: number; head: boolean } | null = null, bd = max;
     for (const g of this.guards) {
-      if (g.state === 'down') continue;
+      if (g.state === 'down' || (fair && g.state === 'surrender')) continue;
       const h = this.height(g), t = cross(from, dir, g.pos, h, THICK);
       if (t === null || t > bd) continue;
       bd = t;
@@ -599,12 +666,13 @@ export class Firefight {
   }
 
   /** Damage to a guard. Returns what it landed on, or null if it did not count. */
-  private strike(g: Guard, damage: number, a: SmallArm, dir: V3, head: boolean): HitKind | null {
+  private strike(g: Guard, damage: number, a: SmallArm, dir: V3, head: boolean, by: Comrade | null = null): HitKind | null {
     const i = g.id, m = this.minds[i]!;
     if (g.state === 'down') return null;
     if (g.state === 'surrender') { this.say(g, 'mercy'); return null; }
     if (!this.alarmed) { this.alarm(this.feet); }
     m.calmed = this.time;
+    m.grudge = by;
     let left = damage, kind: HitKind = head ? 'head' : 'body';
     if (g.shield > 0) {
       const cost = damage * a.versus.shield;
@@ -616,10 +684,11 @@ export class Firefight {
     }
     g.hull -= left * a.versus.body;
     const local = this.toOwn(g, dir);
-    g.look.flinch = Math.min(1, g.look.flinch + 0.25 + (damage / g.hullMax) * 1.4);
+    // A friend's shot does not put anybody off their aim as Claude's does, or two of them would own the room.
+    g.look.flinch = Math.min(1, g.look.flinch + (by ? 0.12 : 0.25) + (damage / g.hullMax) * 1.4);
     g.look.fx = local.x;
     g.look.fz = local.z;
-    m.ready = Math.max(m.ready, 0.18);
+    if (!by) m.ready = Math.max(m.ready, 0.18);
     g.vel.addScaledVector(dir, Math.min(2.4, damage * 0.03)).setY(0);
     if (g.hull <= 0) { this.fell(g, dir); return kind; }
     if (left > 0) this.say(g, 'hit');
@@ -629,7 +698,7 @@ export class Firefight {
     } else if (left > 0 && share < 0.5 && m.flee === 0 && this.rng.chance(0.5)) m.flee = 1;
     return kind;
   }
-  private toOwn(g: Guard, dir: V3) {
+  private toOwn(g: Body, dir: V3) {
     // Their right is face x up.
     return { x: dir.x * -g.face.z + dir.z * g.face.x, z: -(dir.x * g.face.x + dir.z * g.face.z) };
   }
@@ -681,6 +750,7 @@ export class Firefight {
     if (this.won || !this.guards.length || this.standing > 0) return;
     this.won = true;
     this.bolts.length = 0;
+    this.muster();
     this.onClear();
   }
 
@@ -694,7 +764,8 @@ export class Firefight {
 
   // ---- the other side
 
-  private get seats() { return this.difficulty > 1.4 ? 3 : 2; }
+  /** How many may shoot at once. One more if there is a friend to shoot at: Claude is spared some of it, not all. */
+  private get seats() { return (this.difficulty > 1.4 ? 3 : 2) + (this.allies.some((a) => a.state !== 'down') ? 1 : 0); }
   private release(m: Mind) { m.token = false; m.burst = 0; m.up = false; }
 
   private think(dt: number) {
@@ -733,9 +804,10 @@ export class Firefight {
       if (m.reload >= 1) { m.reload = 0; m.mag = SMALL_ARM[g.arm].mag; }
       L.reload = m.reload;
     }
+    this.allies.forEach((a, i) => this.help(a, this.pals[i]!, dt));
   }
 
-  private headOf(g: Guard, out: V3, crouch = g.look.crouch) { return out.copy(g.pos).setY(g.pos.y + lerp(1.55, 0.88, crouch)); }
+  private headOf(g: Body, out: V3, crouch = g.look.crouch) { return out.copy(g.pos).setY(g.pos.y + lerp(1.55, 0.88, crouch)); }
 
   private watch(g: Guard, m: Mind, dt: number) {
     m.eyeT -= dt;
@@ -748,10 +820,12 @@ export class Firefight {
     m.sees = can && (this.arena.sight(this.headOf(g, tw), this.eye) || this.arena.sight(tw, tx.copy(this.feet).setY(this.feet.y + 0.95)));
     if (this.alarmed) {
       if (m.sees) { this.known.copy(this.feet); this.knownAt = this.time; m.lost = 0; } else m.lost += step;
+      if (this.allies.length) this.weigh(g, m);
       return;
     }
     if (this.lost || this.time - m.calmed < 4 && m.calmed > 0) return;
     // Running about next to somebody's back is noticed too.
+    if (!m.sees) for (const a of this.allies) if (a.state === 'calm' && a.pos.distanceTo(g.pos) < 18 && tv.copy(a.pos).sub(g.pos).setY(0).normalize().dot(g.face) > 0.35 && this.arena.sight(this.headOf(g, tw), this.headOf(a, tx))) { m.sees = true; break; }
     const heard = this.pvel.length() > 6 && d < 6 && this.arena.sight(this.headOf(g, tw), this.eye);
     m.notice = m.sees || heard ? m.notice + step * lerp(2.6, 0.9, saturate(d / 22)) * lerp(0.8, 1.3, (this.difficulty - 0.5) / 1.5) : Math.max(0, m.notice - step * 0.5);
     if (m.notice > 0.75) {
@@ -781,7 +855,7 @@ export class Firefight {
   }
 
   private act(g: Guard, m: Mind, dt: number, firing: number) {
-    const L = g.look, d = g.pos.distanceTo(this.feet), arm = SMALL_ARM[g.arm];
+    const L = g.look, d = g.pos.distanceTo(this.prey(m)), arm = SMALL_ARM[g.arm];
     m.t -= dt;
     m.ready -= dt;
     m.gap -= dt;
@@ -812,11 +886,11 @@ export class Firefight {
           if (m.t <= 0 && !m.token) { m.up = false; m.t = this.rng.range(0.9, 2.1) / Math.sqrt(this.difficulty) + (m.plan === 'retreat' ? 1.2 : 0); m.peeks++; }
         } else {
           if (m.mag < 3 && m.reload === 0) { m.reload = 1e-4; this.say(g, 'reload'); }
-          const seen = m.eyeT < 0.05 && this.arena.sight(this.eye, tv.copy(m.spot.pos).setY(m.spot.pos.y + 0.55));
+          const seen = m.eyeT < 0.05 && this.arena.sight(this.stare(m), tv.copy(m.spot.pos).setY(m.spot.pos.y + 0.55));
           if (seen) m.lost = -1;
           if (seen && m.t < 1 || m.peeks > 3) { this.release(m); m.spot = null; this.choose(g, m, m.peeks > 3); }
           else if (m.t <= 0 && m.reload === 0) {
-            if (this.time - this.knownAt > 7) { m.spot = null; this.choose(g, m); } else { m.up = true; m.t = 1.5; }
+            if (this.stale(m) > 7) { m.spot = null; this.choose(g, m); } else { m.up = true; m.t = 1.5; }
           }
         }
       } else if (!m.spot && !moving) this.choose(g, m);
@@ -824,11 +898,11 @@ export class Firefight {
       if (moving && m.plan === 'cover' && firing === 0) this.engage(g, m, d, firing, true);
     }
     // Weapon up whenever there may be something to point it at.
-    const point = m.sees || this.time - this.knownAt < 6 ? 1 : 0.0, busyLegs = m.goal && m.pace > 3 && !m.token;
+    const point = m.sees || this.stale(m) < 6 ? 1 : 0.0, busyLegs = m.goal && m.pace > 3 && !m.token;
     const want = m.reload > 0 || (duck && !m.up) || busyLegs || m.plan === 'startle' && m.t > 0.3 ? 0 : point;
     L.aim += (want - L.aim) * damp(want > L.aim ? 9 : 7, dt);
     L.crouch += (duck - L.crouch) * damp(8, dt);
-    const to = tv.copy(this.known);
+    const to = tv.copy(this.about(m));
     to.y += 1.05;
     this.headOf(g, tw).y -= 0.12;
     const flat = Math.hypot(to.x - tw.x, to.z - tw.z);
@@ -838,12 +912,12 @@ export class Firefight {
 
   /** What to do next, given who can see whom. */
   private choose(g: Guard, m: Mind, move = false) {
-    const r = this.rng, d = g.pos.distanceTo(this.known);
+    const r = this.rng, d = g.pos.distanceTo(this.about(m));
     this.release(m);
     m.peeks = 0;
     if (m.spot) m.spot = null;
     const busy = this.minds.filter((o, i) => o !== m && o.plan === 'flank' && this.guards[i]!.state !== 'down').length;
-    const stale = this.time - this.knownAt > 3.5;
+    const stale = this.stale(m) > 3.5;
     if (!m.sees && stale) {
       g.state = 'alert';
       m.plan = 'hunt';
@@ -866,11 +940,11 @@ export class Firefight {
       g.state = 'fight';
       m.plan = 'stand';
       m.t = r.range(1.6, 2.6);
-      this.walkTo(g, m, this.known, 1.9);
+      this.walkTo(g, m, this.about(m), 1.9);
       return;
     }
     if ((move || r.chance(0.22)) && busy < 1 + Math.floor(this.guards.length / 6) && this.standing > 1) {
-      const to = this.flankSpot(g);
+      const to = this.flankSpot(g, m);
       if (to) {
         g.state = 'flank';
         m.plan = 'flank';
@@ -894,9 +968,9 @@ export class Firefight {
     g.state = 'fight';
     m.plan = 'stand';
     m.t = r.range(1.6, 3.2);
-    if (!m.sees) { this.walkTo(g, m, this.known, 3); return; }
+    if (!m.sees) { this.walkTo(g, m, this.about(m), 3); return; }
     // Out in the open: keep shuffling sideways.
-    const a = tv.copy(g.pos).sub(this.feet).setY(0).normalize(), side = r.chance(0.5) ? 1 : -1, to = V().copy(g.pos).add(tw.set(-a.z * side, 0, a.x * side).multiplyScalar(r.range(1.2, 2.6)));
+    const a = tv.copy(g.pos).sub(this.prey(m)).setY(0).normalize(), side = r.chance(0.5) ? 1 : -1, to = V().copy(g.pos).add(tw.set(-a.z * side, 0, a.x * side).multiplyScalar(r.range(1.2, 2.6)));
     if (d > 14) to.addScaledVector(a, -3); else if (d < 4) to.addScaledVector(a, 2);
     if (this.clearWalk(g.pos, to)) { m.goal = to; m.path = []; m.pace = 2; m.stuck = 0; m.mark.copy(g.pos); m.markT = 0; }
   }
@@ -913,13 +987,13 @@ export class Firefight {
   }
 
   /** Somewhere the player's shots will not reach, near enough to get to. */
-  private findCover(g: Guard, m: Mind, reach: number, away: boolean): CoverSpot | null {
+  private findCover(g: Body, m: Mind, reach: number, away: boolean, r = this.rng, leash = Infinity): CoverSpot | null {
     let best: CoverSpot | null = null, bs = Infinity, bp = V();
-    const eye = tx.copy(this.known).setY(this.known.y + 1.55), here = g.pos.distanceTo(this.known);
-    const near = this.arena.cover.map((c) => ({ c, d: c.pos.distanceTo(g.pos), f: c.pos.distanceTo(this.known) })).filter((o) => o.d < reach && o.f > 3 && (!away || o.f > here - 0.5)).sort((a, b) => a.d - b.d).slice(0, 14);
+    const at = this.about(m), eye = tx.copy(at).setY(at.y + 1.55), here = g.pos.distanceTo(at);
+    const near = this.arena.cover.map((c) => ({ c, d: c.pos.distanceTo(g.pos), f: c.pos.distanceTo(at) })).filter((o) => o.d < reach && (leash === Infinity || o.c.pos.distanceTo(this.feet) < leash) && o.f > 3 && (!away || o.f > here - 0.5)).sort((a, b) => a.d - b.d).slice(0, 14);
     for (const { c, d, f } of near) {
-      const score = d + Math.abs(f - (away ? 18 : 9)) * 0.35 + this.rng.next() * 2;
-      if (score >= bs || this.minds.some((o) => o !== m && o.spot && o.spot.pos.distanceToSquared(c.pos) < 0.8)) continue;
+      const score = d + Math.abs(f - (away ? 18 : 9)) * 0.35 + r.next() * 2;
+      if (score >= bs || taken(this.minds, m, c.pos) || taken(this.pals, m, c.pos)) continue;
       if (this.arena.sight(eye, tv.copy(c.pos).setY(c.pos.y + 0.6))) continue;
       const peek = V().copy(c.pos);
       if (c.low) { if (!away && !this.arena.sight(eye, tv.copy(c.pos).setY(c.pos.y + 1.5))) continue; }
@@ -939,14 +1013,14 @@ export class Firefight {
     return best;
   }
   /** A place well round to one side with a view of where the player was. */
-  private flankSpot(g: Guard): V3 | null {
-    const eye = tx.copy(this.known).setY(this.known.y + 1.4), a = tv.copy(g.pos).sub(this.known).setY(0).normalize().clone();
+  private flankSpot(g: Guard, m: Mind): V3 | null {
+    const at = this.about(m), eye = tx.copy(at).setY(at.y + 1.4), a = tv.copy(g.pos).sub(at).setY(0).normalize().clone();
     let best: V3 | null = null, bs = 0.35;
     const n = this.arena.nodes;
     for (let i = 0; i < 26 && n.length; i++) {
-      const p = this.rng.pick(n).pos, d = p.distanceTo(this.known);
+      const p = this.rng.pick(n).pos, d = p.distanceTo(at);
       if (d < 3.5 || d > 13 || p.distanceTo(g.pos) > 22) continue;
-      const turn = 1 - Math.abs(tw.copy(p).sub(this.known).setY(0).normalize().dot(a)) - d * 0.02;
+      const turn = 1 - Math.abs(tw.copy(p).sub(at).setY(0).normalize().dot(a)) - d * 0.02;
       if (turn > bs && this.arena.sight(eye, tw.copy(p).setY(p.y + 1.4))) { bs = turn; best = p; }
     }
     return best;
@@ -966,7 +1040,7 @@ export class Firefight {
       this.lull = 0.2;
       return;
     }
-    const level = tv.copy(this.feet).sub(g.pos).setY(0).normalize().dot(g.face);
+    const level = tv.copy(this.prey(m)).sub(g.pos).setY(0).normalize().dot(g.face);
     if (m.ready > 0 || (g.look.aim < 0.85 && !hasty) || level < 0.94) return;
     this.guardShot(g, m, a, hasty);
     m.burst--;
@@ -980,10 +1054,10 @@ export class Firefight {
     this.say(g, 'fight');
   }
   private guardShot(g: Guard, m: Mind, a: SmallArm, hasty: boolean) {
-    const r = this.rng, from = this.barrel(g, V()), speed = a.look === 'slug' ? 70 : 46, d = from.distanceTo(this.feet);
+    const r = this.rng, at0 = this.prey(m), from = this.barrel(g, V()), speed = a.look === 'slug' ? 70 : 46, d = from.distanceTo(at0);
     if (!this.arena.sight(this.headOf(g, tw), from)) this.headOf(g, from);
     const skill = saturate(g.kind.aim * lerp(0.75, 1.5, (this.difficulty - 0.5) / 1.5));
-    const at = V().copy(this.feet).setY(this.feet.y + 1.05).addScaledVector(this.pvel, (d / speed) * (0.35 + skill * 0.6));
+    const at = V().copy(at0).setY(at0.y + 1.05).addScaledVector(m.foe ? m.foe.vel : this.pvel, (d / speed) * (0.35 + skill * 0.6));
     const dir = at.sub(from).normalize(), side = perp(dir, V()), up = V().copy(side).cross(dir);
     let ox = r.gauss() * lerp(0.055, 0.013, skill), oy = r.gauss() * lerp(0.036, 0.01, skill);
     if (m.wild > 0) {
@@ -1005,9 +1079,299 @@ export class Firefight {
     if (a.look === 'slug') this.view?.casing(a.id, from, side);
   }
   /** About where a guard's barrel ends. */
-  barrel(g: Guard, out: V3) {
+  barrel(g: Body, out: V3) {
     const l = SMALL_ARM[g.arm].hands === 2 ? 0.85 : 0.72;
     return out.copy(g.face).multiplyScalar(l * Math.cos(g.look.pitch)).add(tw.set(-g.face.z, 0, g.face.x).multiplyScalar(0.08)).add(g.pos).setY(g.pos.y + lerp(1.44, 0.8, g.look.crouch) + l * Math.sin(g.look.pitch));
+  }
+
+  // ---- Claude's friends
+
+  /** Where whoever this mind is after stands, where they were last known to be, and how old that news is. */
+  private prey(m: Mind): V3 { return m.foe ? m.foe.pos : this.feet; }
+  private about(m: Mind): V3 { return m.foe ? m.foe.pos : this.known; }
+  private stale(m: Mind) { return m.foe ? 0 : this.time - this.knownAt; }
+  private stare(m: Mind): V3 { return m.foe ? tE.copy(m.foe.pos).setY(m.foe.pos.y + 1.55) : this.eye; }
+  private spies(a: Body, b: Body) { return this.arena.sight(this.headOf(a, tw), this.headOf(b, tx)) || this.arena.sight(tw, tx.copy(b.pos).setY(b.pos.y + 0.75)); }
+
+  /** A guard with a choice of targets: the nearest, the one that stings, and preferably not the one everybody else has. */
+  private weigh(g: Guard, m: Mind) {
+    const crowd = (who: Comrade | null) => this.minds.reduce((n, o, i) => n + (o !== m && o.foe === who && o.sees && this.guards[i]!.state !== 'down' && this.guards[i]!.state !== 'surrender' ? 1 : 0), 0);
+    const cost = (who: Comrade | null, d: number) => d + crowd(who) * 3 - (m.foe === who ? 2.5 : 0) - (m.grudge === who ? 3 : 0);
+    // Claude is the one they were told about, and stands out.
+    let best = m.sees ? cost(null, g.pos.distanceTo(this.feet)) - 8 : Infinity, who: Comrade | null = null, any = m.sees;
+    for (const a of this.allies) {
+      const d = a.pos.distanceTo(g.pos);
+      if (a.state === 'down' || d > 70 || !this.spies(g, a)) continue;
+      any = true;
+      const c = cost(a, d);
+      if (c < best) { best = c; who = a; }
+    }
+    const was = m.foe as Comrade | null;
+    if (any) { m.foe = who; m.sees = true; m.lost = 0; } else if (was && (was.state === 'down' || m.lost > 1.2)) m.foe = null;
+    // Where one of them is, the android is not far off.
+    if (who && this.time - this.knownAt > 3) { this.known.copy(who.pos); this.knownAt = this.time - 1; }
+    if (was !== m.foe) m.ready = Math.max(m.ready, 0.12);
+  }
+
+  private rouse(a: Comrade, m: Mind) {
+    a.state = 'alert';
+    m.plan = 'startle';
+    m.t = this.luck.range(0.3, 0.8);
+  }
+  /** It is over: on your feet, everybody. */
+  private muster() {
+    let said = false;
+    this.allies.forEach((a, i) => {
+      const m = this.pals[i]!, sat = a.state === 'down';
+      this.release(m);
+      a.state = 'calm';
+      m.plan = 'idle';
+      m.foe = m.grudge = m.spot = null;
+      m.goal = null;
+      m.path = [];
+      m.t = 0;
+      if (sat) { a.hull = Math.max(a.hull, a.hullMax * 0.35); this.onAllyUp(a); }
+      if (!said && this.won) said = this.quip(a, sat ? 'up' : 'won', 0.8, true);
+    });
+  }
+  private quip(a: Comrade, cue: PalCue, chance: number, must = false): boolean {
+    const m = this.pals[this.allies.indexOf(a)]!;
+    if (!this.luck.chance(chance) || (!must && (this.chat > 0 || this.hush > 0.6 || this.time - m.spoke < 7))) return false;
+    this.chat = 4;
+    m.spoke = this.time;
+    this.onAllyLine(a, this.luck.pick(PALS[cue]));
+    return true;
+  }
+
+  /** Something hit a friend. */
+  private bruise(a: Comrade, damage: number, dir: V3, by: Guard) {
+    const m = this.pals[this.allies.indexOf(a)]!, take = Math.min(a.shield, damage), own = this.toOwn(a, dir), L = a.look;
+    m.calmed = this.time;
+    m.grudge = by;
+    if (take > 0) this.view?.ripple(a, tw.copy(dir).negate(), a.shield <= take);
+    a.shield -= take;
+    a.hull -= damage - take;
+    L.flinch = Math.min(1, L.flinch + 0.25 + (damage / a.hullMax) * 1.2);
+    L.fx = own.x;
+    L.fz = own.z;
+    if (a.hull > 0) { if (damage > take) this.quip(a, 'hit', 0.35); return; }
+    a.hull = a.shield = 0;
+    a.state = 'down';
+    this.release(m);
+    m.goal = m.spot = m.foe = null;
+    m.path = [];
+    m.reload = 0;
+    this.quip(a, 'down', 1, true);
+    this.onAllyDown(a);
+  }
+  /** Something a friend fired arrived. */
+  private score(a: Comrade, g: Guard, damage: number, dir: V3, head: boolean) {
+    this.strike(g, damage * (head ? 1.5 : 1), SMALL_ARM[a.arm], dir, head, a);
+    if (g.state === 'down' && !this.won) this.quip(a, 'drop', 0.4);
+  }
+
+  private help(a: Comrade, m: Mind, dt: number) {
+    const L = a.look, r = this.luck, arm = SMALL_ARM[a.arm], on = this.alarmed && !this.won && !this.lost && this.standing > 0, out = a.state === 'down';
+    L.kick = Math.max(0, L.kick - dt * 6);
+    L.flinch *= Math.exp(-dt * 6);
+    L.sit = clamp(L.sit + (out ? dt / 0.9 : -dt / 0.8), 0, 1);
+    if (out || L.sit > 0.05) {
+      L.aim *= Math.exp(-dt * 8);
+      L.crouch *= Math.exp(-dt * 8);
+      L.drawn = Math.max(0, L.drawn - dt / 0.5);
+      L.reload = 0;
+      a.vel.multiplyScalar(Math.exp(-dt * 8));
+      return;
+    }
+    if (this.time - m.calmed > 5) { a.shield = Math.min(a.shieldMax, a.shield + 12 * dt); if (!on) a.hull = Math.min(a.hullMax, a.hull + 4 * dt); }
+    m.t -= dt;
+    m.ready -= dt;
+    m.gap -= dt;
+    m.eyeT -= dt;
+    m.flee -= dt;
+    if (m.eyeT <= 0) { m.eyeT = r.range(0.15, 0.22); if (on) this.aimAt(a, m); else { m.foe = null; m.sees = false; } }
+    if (!on && a.state !== 'calm') { this.release(m); a.state = 'calm'; m.plan = 'idle'; m.spot = null; }
+    const far = a.pos.distanceTo(this.feet);
+    let duck = 0;
+    if (!on || (m.plan === 'startle' && m.t > 0)) { if (!on) this.escort(a, m, far); } else if (far > LEASH && m.plan !== 'hunt') {
+      // Nobody gets left behind, or goes off to win it alone.
+      this.release(m);
+      m.spot = null;
+      m.plan = 'hunt';
+      a.state = 'alert';
+      m.t = 0;
+      this.escort(a, m, far);
+    } else if (m.plan === 'hunt' || m.plan === 'startle' || m.plan === 'idle') {
+      if (m.sees && far < LEASH * 0.8) this.settle(a, m); else this.escort(a, m, far);
+    } else if (m.plan === 'cover' && m.spot) {
+      if (!m.goal) {
+        const at = m.up && !m.spot.low ? m.peek : m.spot.pos;
+        if (Math.hypot(at.x - a.pos.x, at.z - a.pos.z) > 0.22 && m.repath <= 0) this.step(a, m, at);
+        duck = m.up || !m.spot.low ? 0 : 1;
+        if (m.up) {
+          this.volley(a, m, arm);
+          if (m.t <= 0 && !m.token) { m.up = false; m.t = r.range(0.7, 1.6); m.peeks++; }
+        } else {
+          if (m.mag < arm.mag * 0.25 && m.reload === 0) m.reload = 1e-4;
+          if (m.t <= 0 && m.reload === 0) { if (m.peeks > 3 || m.lost > 3) { m.spot = null; m.plan = 'hunt'; } else { m.up = true; m.t = 1.8; } }
+        }
+      } else if (m.sees) this.volley(a, m, arm, true);
+    } else {
+      if (m.sees) this.volley(a, m, arm);
+      if (m.lost > 1 || (m.t <= 0 && !m.token)) { m.plan = 'hunt'; m.spot = null; }
+    }
+    const point = on && (m.sees || (m.foe && m.lost < 2)) ? 1 : 0, legs = m.goal && m.pace > 3 && !m.token;
+    const want = m.reload > 0 || (duck && !m.up) || legs ? 0 : point;
+    L.aim += (want - L.aim) * damp(want > L.aim ? 9 : 7, dt);
+    L.crouch += (duck - L.crouch) * damp(8, dt);
+    const gaze = tv.copy(this.gaze);
+    if (m.foe && on) {
+      gaze.copy(m.foe.pos).setY(m.foe.pos.y + 1.05);
+      this.headOf(a, tw).y -= 0.12;
+      L.pitch += (clamp(Math.atan2(gaze.y - tw.y, Math.hypot(gaze.x - tw.x, gaze.z - tw.z)), -0.9, 0.9) - L.pitch) * damp(10, dt);
+      gaze.sub(a.pos);
+    } else {
+      L.pitch *= Math.exp(-dt * 6);
+      if (this.won) gaze.copy(this.feet).sub(a.pos);
+    }
+    if (!m.goal || m.token || (m.sees && m.pace < 3)) this.turn(a, gaze, on ? 8 : 3, dt);
+    // Out of the android's way, before anybody apologises.
+    const ax = a.pos.x - this.feet.x, az = a.pos.z - this.feet.z, l = Math.hypot(ax, az);
+    if (l < 0.9 && l > 1e-3) { const k = (0.9 - l) * 22 * dt; a.vel.x += (ax / l) * k; a.vel.z += (az / l) * k; }
+    this.walk(a, m, dt);
+    const drawn = on || (!this.won && !this.lost && this.standing > 0);
+    L.drawn = clamp(L.drawn + (drawn ? dt / 0.4 : -dt / 0.6), 0, 1);
+    m.reload = m.reload > 0 ? m.reload + dt / (arm.reload * 1.2) : 0;
+    if (m.reload >= 1) { m.reload = 0; m.mag = arm.mag; }
+    L.reload = m.reload;
+  }
+
+  /** Picks somebody to be cross with: in sight, near, busy with Claude, and not already spoken for. */
+  private aimAt(a: Comrade, m: Mind) {
+    let best = Infinity, who: Guard | null = null;
+    this.guards.forEach((g, i) => {
+      if (g.state === 'down' || g.state === 'surrender') return;
+      const d = g.pos.distanceTo(a.pos);
+      if (d > Math.min(45, SMALL_ARM[a.arm].range) || !this.spies(a, g)) return;
+      const c = d + this.pals.reduce((n, o) => n + (o !== m && o.foe === g ? 3 : 0), 0) - (m.foe === g ? 3 : 0) - (m.grudge === g ? 2 : 0) - (this.minds[i]!.token ? 1.5 : 0);
+      if (c < best) { best = c; who = g; }
+    });
+    m.sees = !!who;
+    if (who) {
+      if (who !== m.foe) m.ready = Math.max(m.ready, lerp(0.7, 0.25, a.skill));
+      m.foe = who;
+      m.lost = 0;
+      return;
+    }
+    m.lost += 0.18;
+    const g = m.foe;
+    if (g && (g.state === 'down' || g.state === 'surrender' || m.lost > 4)) m.foe = null;
+    m.token = false;
+  }
+
+  /** Near Claude, a little behind, and out of the line of fire. */
+  private escort(a: Comrade, m: Mind, far: number) {
+    if (m.t > 0) return;
+    m.t = 0.5;
+    const ahead = far < 4 ? tv.copy(a.pos).sub(this.feet).setY(0).normalize().dot(this.gaze) : -1, ok = far < 3.6 && far > 1.1 && ahead < 0.5;
+    if (ok && (m.goal || this.pvel.length() < 1)) { if (far < 2.8 && m.goal) { m.goal = null; m.path = []; } return; }
+    const me = this.allies.indexOf(a);
+    let best = Infinity, to: V3 | null = null;
+    for (let i = 0; i < 10; i++) {
+      const t = (i / 10) * TAU, k = i % 2 ? 1.6 : 2.4, p = V().set(this.feet.x + Math.sin(t) * k, this.feet.y, this.feet.z + Math.cos(t) * k), front = (Math.sin(t) * this.gaze.x + Math.cos(t) * this.gaze.z);
+      const c = a.pos.distanceTo(p) * 0.6 + Math.max(0, front + 0.2) * 5 + this.allies.reduce((n, o, j) => n + (j !== me && o.pos.distanceTo(p) < 1.1 ? 4 : 0), 0);
+      if (c >= best || !this.clearWalk(this.feet, p)) continue;
+      best = c;
+      to = p;
+    }
+    this.walkTo(a, m, to ?? V().copy(this.feet), far > 10 ? 6.4 : far > 4 || this.pvel.length() > 3 ? 4.8 : 2.4);
+    // No way through on foot. If nobody is looking, they were always here.
+    if (m.goal || far < 6) { m.notice = 0; return; }
+    if ((m.notice += 0.5) < 3) return;
+    for (const n of this.arena.nodes) {
+      const d = n.pos.distanceTo(this.feet);
+      if (d < 2 || d > 9 || tv.copy(n.pos).sub(this.feet).setY(0).normalize().dot(this.gaze) > -0.1 && this.arena.sight(this.eye, tv.copy(n.pos).setY(n.pos.y + 1.2))) continue;
+      a.pos.copy(n.pos);
+      m.notice = 0;
+      return;
+    }
+  }
+
+  /** Somebody is in sight: behind something if there is anything, else sideways. */
+  private settle(a: Comrade, m: Mind) {
+    const r = this.luck, spot = r.chance(0.8) ? this.findCover(a, m, 6, false, r, LEASH * 0.85) : null;
+    m.peeks = 0;
+    m.up = false;
+    if (spot) {
+      a.state = m.plan = 'cover';
+      m.spot = spot;
+      m.t = r.range(0.2, 0.7);
+      this.walkTo(a, m, spot.pos, RUN);
+      this.quip(a, 'cover', 0.25);
+      return;
+    }
+    a.state = 'fight';
+    m.plan = 'stand';
+    m.t = r.range(1.4, 2.6);
+    this.sidestep(a, m);
+  }
+  private sidestep(a: Comrade, m: Mind) {
+    if (!m.foe) return;
+    const to = V().copy(a.pos).sub(m.foe.pos).setY(0).normalize(), d = a.pos.distanceTo(m.foe.pos), k = this.luck.chance(0.5) ? 1 : -1;
+    for (const s of [k, -k]) {
+      const p = V().set(-to.z * s, 0, to.x * s).multiplyScalar(this.luck.range(0.9, 1.8)).add(a.pos).addScaledVector(to, d < 4 ? 1.2 : 0);
+      if (p.distanceTo(this.feet) > LEASH || p.distanceTo(this.feet) < 0.9 || !this.clearWalk(a.pos, p)) continue;
+      this.step(a, m, p);
+      return;
+    }
+  }
+
+  private volley(a: Comrade, m: Mind, arm: SmallArm, hasty = false) {
+    const r = this.luck, foe = m.foe;
+    if (!m.sees || !foe || m.reload > 0 || a.look.drawn < 1) { m.token = false; return; }
+    if (m.mag <= 0) { m.token = false; m.reload = 1e-4; return; }
+    if (!m.token) {
+      if (m.gap > 0 || foe.pos.distanceTo(a.pos) > arm.range * 1.1) return;
+      m.token = true;
+      m.burst = arm.auto ? r.int(3, 5) : arm.rate < 2 ? 1 : r.int(2, 3);
+      m.ready = Math.max(m.ready, lerp(0.5, 0.2, a.skill));
+      return;
+    }
+    if (m.ready > 0 || a.look.aim < (hasty ? 0.5 : 0.85) || tv.copy(foe.pos).sub(a.pos).setY(0).normalize().dot(a.face) < 0.94) return;
+    const from = this.barrel(a, V());
+    if (!this.arena.sight(this.headOf(a, tw), from)) this.headOf(a, from);
+    const speed = arm.look === 'slug' ? 70 : 46, d = from.distanceTo(foe.pos);
+    const dir = V().copy(foe.pos).setY(foe.pos.y + (foe.look.crouch > 0.5 ? 0.75 : 1.1)).addScaledVector(foe.vel, (d / speed) * a.skill).sub(from).normalize();
+    // Not through Claude, nor through each other. A shot like that would go straight past, but nobody needs to see it.
+    const inWay = (p: V3) => { const t = cross(from, dir, p, 1.75, 0.42); return t !== null && t < d; };
+    if (inWay(this.feet) || this.allies.some((o) => o !== a && o.state !== 'down' && inWay(o.pos))) {
+      m.token = false;
+      m.gap = 0.3;
+      if (!m.goal && m.plan === 'stand') this.sidestep(a, m);
+      return;
+    }
+    const side = perp(dir, V()), up = V().copy(side).cross(dir), off = lerp(0.055, 0.012, a.skill) * (hasty ? 1.8 : 1);
+    dir.addScaledVector(side, r.gauss() * off).addScaledVector(up, r.gauss() * off * 0.7).normalize();
+    const hurt = arm.damage * lerp(0.18, 0.5, a.skill);
+    if (arm.look === 'arc') {
+      const wall = this.arena.ray(from, dir, arm.range), hit = this.trace(from, dir, wall?.d ?? arm.range, true), end = V().copy(from).addScaledVector(dir, hit?.d ?? wall?.d ?? arm.range);
+      this.view?.arc(from, end, !!hit || !!wall);
+      if (hit) this.score(a, hit.g, hurt, dir, hit.head);
+    } else for (let i = 0; i < arm.pellets; i++) {
+      const w = arm.pellets > 1 ? Math.sqrt(r.next()) * arm.spread : 0, t = r.next() * TAU;
+      this.bolts.push({ arm: arm.id, look: arm.look, pos: from.clone(), was: from.clone(), dir: V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize(), speed: arm.id === 'breacher' ? 48 : speed, left: arm.range, damage: hurt, by: null, warned: true, pal: a });
+    }
+    a.look.kick = Math.min(1, 0.5 + arm.kick * 0.5);
+    this.onShot(arm.id, from, false);
+    this.view?.flash(arm.id, from, dir, false);
+    if (arm.look === 'slug') this.view?.casing(arm.id, from, side);
+    m.mag--;
+    m.ready = arm.auto ? 1.15 / arm.rate : 1 / Math.min(arm.rate, 2.6);
+    if (--m.burst > 0 && m.mag > 0) return;
+    m.token = false;
+    m.gap = r.range(0.9, 1.8) * lerp(1.7, 0.8, a.skill);
+    if (!m.goal && m.plan === 'stand' && r.chance(0.5)) this.sidestep(a, m);
+    this.quip(a, 'fight', 0.12);
   }
 
   // ---- shots in flight
@@ -1023,6 +1387,17 @@ export class Firefight {
       let d = wall?.d ?? step, gone = false;
       if (b.by) {
         const t = this.lost ? null : cross(b.pos, b.dir, this.feet, 1.72, 0.3);
+        if (this.allies.length && !this.lost) {
+          let near: Comrade | null = null, nd = Math.min(d, t ?? Infinity);
+          for (const a of this.allies) { const ta = a.state === 'down' ? null : cross(b.pos, b.dir, a.pos, this.height(a), 0.3); if (ta !== null && ta <= nd) { nd = ta; near = a; } }
+          if (near) {
+            b.pos.addScaledVector(b.dir, nd);
+            this.view?.thud(b.pos, b.dir, b.arm);
+            this.bruise(near, b.damage, b.dir, b.by);
+            this.bolts.splice(i, 1);
+            continue;
+          }
+        }
         if (t !== null && t <= d) {
           d = t;
           gone = true;
@@ -1038,8 +1413,19 @@ export class Firefight {
           if (l > 0 && l < step && to.addScaledVector(b.dir, -l).length() < 1.3) { b.warned = true; this.onWhizz(tw.copy(b.pos).addScaledVector(b.dir, l)); }
         }
       } else {
-        const hit = this.trace(b.pos, b.dir, d);
-        if (hit) { d = hit.d; gone = true; }
+        const hit = this.trace(b.pos, b.dir, d, !!b.pal);
+        if (hit) {
+          d = hit.d;
+          gone = true;
+          if (b.pal && b.arm !== 'breacher') {
+            b.pos.addScaledVector(b.dir, d);
+            this.view?.thud(b.pos, b.dir, b.arm);
+            this.score(b.pal, hit.g, b.damage, b.dir, hit.head);
+            if (this.won) return;
+            this.bolts.splice(this.bolts.indexOf(b), 1);
+            continue;
+          }
+        }
       }
       b.pos.addScaledVector(b.dir, d);
       b.left -= step;
@@ -1056,15 +1442,17 @@ export class Firefight {
     this.onBlast(at);
     let struck: Guard | null = null, killed = false, kind: HitKind = 'body';
     for (const g of this.guards) {
-      if (g.state === 'down') continue;
+      if (g.state === 'down' || (b.pal && g.state === 'surrender')) continue;
       const mid = V().copy(g.pos).setY(g.pos.y + this.height(g) * 0.55), d = mid.distanceTo(at);
       if (d > BREACH_BLAST || (d > 0.8 && !this.arena.sight(at, mid))) continue;
-      const got = this.strike(g, a.damage * Math.pow(1 - (d / BREACH_BLAST) * 0.8, 0.8), a, mid.sub(at).normalize(), false);
+      const got = this.strike(g, (b.pal ? b.damage : a.damage) * Math.pow(1 - (d / BREACH_BLAST) * 0.8, 0.8), a, mid.sub(at).normalize(), false, b.pal);
       if (!got) continue;
       struck = g;
       kind = got;
       killed ||= (g.state as GuardState) === 'down';
     }
+    // Friends are careful where they put these. Nobody asks how.
+    if (b.pal) return;
     if (struck) this.onHit(kind, killed, struck);
     const d = tv.copy(this.feet).setY(this.feet.y + 1).distanceTo(at);
     // Sharing one's own fireworks is a lesson, not an ending.
@@ -1074,7 +1462,7 @@ export class Firefight {
 
   // ---- legs
 
-  private turn(g: Guard, to: V3, rate: number, dt: number) {
+  private turn(g: Body, to: V3, rate: number, dt: number) {
     to.y = 0;
     if (to.lengthSq() < 1e-4) return;
     to.normalize();
@@ -1097,7 +1485,7 @@ export class Firefight {
     const list = this.arena.nodes.map((n, i) => ({ i, d: n.pos.distanceToSquared(p) + (Math.abs(n.pos.y - p.y) > 1 ? 1e4 : 0) })).sort((a, b) => a.d - b.d).slice(0, 8);
     return (list.find((o) => this.clearWalk(p, this.arena.nodes[o.i]!.pos)) ?? list[0])?.i ?? -1;
   }
-  private walkTo(g: Guard, m: Mind, to: V3, pace: number) {
+  private walkTo(g: Body, m: Mind, to: V3, pace: number) {
     m.pace = pace;
     m.stuck = 0;
     m.markT = 0;
@@ -1135,9 +1523,9 @@ export class Firefight {
     return null;
   }
   /** A shuffle to somewhere within arm's reach. */
-  private step(g: Guard, m: Mind, to: V3) { m.goal = V().copy(to); m.path = []; m.pace = 2.2; m.stuck = 0; m.mark.copy(g.pos); m.markT = 0; m.repath = 0.6; }
+  private step(g: Body, m: Mind, to: V3) { m.goal = V().copy(to); m.path = []; m.pace = 2.2; m.stuck = 0; m.mark.copy(g.pos); m.markT = 0; m.repath = 0.6; }
 
-  private walk(g: Guard, m: Mind, dt: number) {
+  private walk(g: Body, m: Mind, dt: number) {
     m.repath -= dt;
     if (!m.goal) {
       // Looking about, when there is nowhere to go.
@@ -1158,7 +1546,7 @@ export class Firefight {
     const pace = m.pace * (g.rank === 'heavy' ? 0.8 : 1) * (last ? clamp(d * 3 + 0.3, 0.4, 1) : 1) * (1 - 0.6 * g.look.flinch);
     g.vel.lerp(to.clone().multiplyScalar(pace), damp(9, dt));
     // Round each other, keeping to the right.
-    for (const o of this.guards) {
+    for (const o of this.allies.length ? [...this.guards, ...this.allies] : this.guards) {
       if (o === g || o.state === 'down') continue;
       const ax = g.pos.x - o.pos.x, az = g.pos.z - o.pos.z, l = Math.hypot(ax, az);
       if (l > 0.95 || l < 1e-4 || Math.abs(g.pos.y - o.pos.y) > 1) continue;
@@ -1180,7 +1568,7 @@ export class Firefight {
     m.mark.copy(g.pos);
   }
   /** Carries a body along with whatever speed it has, minding walls, edges and Claude. */
-  private slide(g: Guard, dt: number) {
+  private slide(g: Body, dt: number) {
     if (g.state === 'down' || g.state === 'surrender') g.vel.multiplyScalar(Math.exp(-dt * 6));
     if (g.vel.lengthSq() < 1e-6) return;
     const p = tP.copy(g.pos).addScaledVector(g.vel, dt), ax = p.x - this.feet.x, az = p.z - this.feet.z, l = Math.hypot(ax, az);
@@ -1193,8 +1581,13 @@ export class Firefight {
   }
 }
 
+const mindOf = (r: Rng, at: V3, arm: ArmId): Mind => ({
+  plan: 'idle', t: r.range(2, 9), sees: false, notice: 0, eyeT: r.next() * 0.2, lost: 0, path: [], goal: null, pace: RUN, stuck: 0, mark: at.clone(), markT: 0, repath: 0,
+  spot: null, peek: V(), up: false, peeks: 0, burst: 0, gap: 0, ready: 0, wild: 2, mag: SMALL_ARM[arm].mag, reload: 0, token: false, calmed: 0, spoke: -9, strafe: 0, home: at.clone(), flee: 0, foe: null, grudge: null,
+});
+const taken = (minds: readonly Mind[], m: Mind, p: V3) => minds.some((o) => o !== m && o.spot && o.spot.pos.distanceToSquared(p) < 0.8);
 const UP = new THREE.Vector3(0, 1, 0);
-const tv = V(), tw = V(), tx = V(), tP = V(), tQ = V(), qa = new THREE.Quaternion();
+const tv = V(), tw = V(), tx = V(), tE = V(), tP = V(), tQ = V(), qa = new THREE.Quaternion();
 /** Something square to a direction, level if possible: its right. */
 const perp = (dir: V3, out: V3) => { out.copy(dir).cross(UP); return out.lengthSq() < 1e-6 ? out.set(1, 0, 0) : out.normalize(); };
 /** Where a line enters an upright capsule standing on `foot`, or null. */

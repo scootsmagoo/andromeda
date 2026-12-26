@@ -11,9 +11,16 @@ import { LEVELS, PIRATE_SIDE, sideName, type Bounty } from '../universe/trouble'
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Neighbour, type Port } from '../universe/trade';
 import { el, fmtDist } from './dom';
 
-export type Tab = 'places' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
+export type Tab = 'journal' | 'places' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
 /** Somewhere the ship can go in this system. */
 export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean }
+export interface Story {
+  pages: { title: string; text: string; now: boolean }[];
+  /** `go` is what the button says, or null when there is nowhere in particular to be. */
+  step: { text: string; go: string | null } | null;
+  crew: { id: string; name: string; trade: string; does: string; party: boolean; aboard: boolean; full: boolean }[];
+  bunks: number;
+}
 export interface DeskHooks {
   places(): Place[];
   /** Fly there without further help. */
@@ -27,16 +34,21 @@ export interface DeskHooks {
   /** Brings the command ship to the player. */
   callFlag(): void;
   blip(ok: boolean): void;
+  story(): Story;
+  /** Sets off for wherever the story goes next. */
+  pursue(): void;
+  /** Has one of the crew come along on foot, or stay. */
+  bring(id: string, on: boolean): void;
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
 }
-const TABS: [Tab, string][] = [['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
+const TABS: [Tab, string][] = [['journal', 'Journal'], ['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
 const ly = (n: number) => `${n.toFixed(1)} light years`;
 
 /** What anybody can look up without leaving the ship. The rest is across a counter from somebody. */
-const OWN: readonly Tab[] = ['places', 'work', 'hunt', 'ship'];
+const OWN: readonly Tab[] = ['journal', 'places', 'work', 'hunt', 'ship'];
 
 /** The one screen for getting around and getting paid. The game waits while it is open. */
 export class Desk {
@@ -68,7 +80,7 @@ export class Desk {
     parent.append(this.root);
     addEventListener('keydown', (e) => {
       if (!this.isOpen || e.repeat || (e.target instanceof HTMLInputElement && e.code !== 'Escape')) return;
-      if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB') {
+      if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB' || e.code === 'KeyO') {
         e.preventDefault();
         e.stopImmediatePropagation();
         on.close();
@@ -102,7 +114,7 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ places: () => this.places(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ journal: () => this.journal(), places: () => this.places(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
   private act(name: string, fn: () => void, why: string | null = null, cls = '') {
@@ -124,6 +136,22 @@ export class Desk {
   }
   private empty(t: string) {
     return el('p', 'desk-empty', t);
+  }
+
+  // ---- The story so far, and who is in it
+
+  private journal() {
+    const s = this.on.story(), now = s.pages.filter((p) => p.now), past = s.pages.filter((p) => !p.now).reverse();
+    const page = (p: { title: string; text: string }) => el('article', '', el('b', '', p.title), el('p', '', p.text));
+    return [
+      ...now.map((p) => el('div', 'desk-now', page(p), s.step && el('footer', '', el('span', '', s.step.text), s.step.go ? this.act(s.step.go, () => this.on.pursue(), this.on.grounded(), 'primary') : ''))),
+      now.length || past.length ? '' : this.empty('Nothing yet. Fly about for a bit. Somebody will want something, they always do.'),
+      el('h3', '', `Crew (${s.crew.length} of ${s.bunks} bunks)`),
+      s.crew.length ? el('ul', 'desk-list', ...s.crew.map((c) => el('li', c.party ? 'on' : '', el('div', 'grow', el('b', '', c.name), el('em', '', c.trade), el('span', '', c.aboard ? c.does : 'Waiting at port. There is no bunk for them on this ship.')),
+        c.aboard ? this.act(c.party ? 'Stay with the ship' : 'Come with me', () => this.on.bring(c.id, !c.party), !c.party && c.full ? 'Two at a time' : null) : ''))) : this.empty('Just you. People looking for a ship stand near the counters at stations and in cities. Somebody will be there most days.'),
+      past.length ? el('h3', '', 'Before that') : '',
+      past.length ? el('div', 'desk-past', ...past.map(page)) : '',
+    ].filter((x) => x !== '') as HTMLElement[];
   }
 
   // ---- Places

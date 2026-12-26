@@ -6,7 +6,7 @@ import { K, type Prof } from './stationkit';
 
 /** Furniture. Each piece is drawn standing at the origin with its front toward +Z, inside its own box. */
 
-type Draw = (b: Build, p: Piece) => void;
+export type Draw = (b: Build, p: Piece) => void;
 /** The piece being drawn, for placing its lamps. */
 let now: Piece;
 const TARPS: readonly Rgb[] = [[0.12, 0.14, 0.09], [0.26, 0.13, 0.04], [0.08, 0.11, 0.15], [0.2, 0.18, 0.14]], TAN: Rgb = [0.27, 0.2, 0.12], STEEL: Rgb = [0.24, 0.24, 0.25];
@@ -22,7 +22,8 @@ const crateBox = (b: Build, x: number, y: number, z: number, w: number, h: numbe
   if (rng.chance(0.6)) b.stencil(rng.pick(HAULS), x, y + h * 0.4, z + d / 2 + 0.006, Math.min(0.12, h * 0.2), [0.6, 0.57, 0.5], w * 0.5);
 };
 
-const DRAW: Record<string, Draw> = {
+/** Every sort of furniture there is. Other files may add their own. */
+export const DRAW: Record<string, Draw> = {
   suits(b, { w, d }) {
     const { k, C } = b;
     k.mat(C.frame, K.metal).box(0, 0, -d * 0.3, w, 2, d * 0.35, 0.03); k.glow(C.lamp, 3).box(0, 1.94, 0.02, w * 0.8, 0.02, 0.05); b.lamp(now, 0, 1.8, 0.4, C.lamp, 2, 2.4);

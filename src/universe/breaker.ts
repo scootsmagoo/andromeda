@@ -57,7 +57,7 @@ export const ENGINES: readonly Engine[] = [
 ];
 
 export type Phase = 'travelling' | 'arriving' | 'charging' | 'firing' | 'cooling';
-/** What the player has undone: an engine id gives the clock it was destroyed at, a `shotKey` the clock a shot was broken off. */
+/** What the player has undone: an engine id gives the clock it was destroyed at, a `shotKey` the clock a shot was broken off, and `peace` when all of them were asked to stop. */
 export type Stopped = Readonly<Record<string, number>>;
 export interface Where {
   star: StarRef;
@@ -155,11 +155,17 @@ function indexAt(e: Engine, clock: number): number {
 
 export const shotKey = (engine: Engine, stop: number) => `${engine.id}#${stop}`;
 
+/** When a stop's shot was called off, if it was. */
+function undone(e: Engine, k: number, s: Stop, stopped: Stopped): number | undefined {
+  const off = stopped[shotKey(e, k)], peace = stopped.peace;
+  return peace === undefined || peace > s.cool ? off : Math.min(off ?? Infinity, Math.max(peace, s.charge));
+}
+
 /** Null once it has been destroyed. */
 export function whereIs(engine: Engine, clock: number, stopped: Stopped = {}): Where | null {
   const end = stopped[engine.id];
   if (end !== undefined && clock >= end) return null;
-  const k = indexAt(engine, clock), s = stopAt(engine, k), from = k ? stopAt(engine, k - 1).star : s.star, off = stopped[shotKey(engine, k)];
+  const k = indexAt(engine, clock), s = stopAt(engine, k), from = k ? stopAt(engine, k - 1).star : s.star, off = undone(engine, k, s, stopped);
   const spoiled = off !== undefined && off <= clock;
   let phase: Phase, a: number, b: number;
   if (clock < s.arrive) [phase, a, b] = ['travelling', s.start, s.arrive];
@@ -185,7 +191,7 @@ export function scarsOn(star: StarRef, planet: number, clock: number, stopped: S
     for (const k of routes[e.id]!.seen.get(star.seed) ?? []) {
       const s = stopAt(e, k);
       if (s.planet !== planet || s.fire > clock) continue;
-      const off = Math.min(stopped[e.id] ?? Infinity, stopped[shotKey(e, k)] ?? Infinity);
+      const off = Math.min(stopped[e.id] ?? Infinity, undone(e, k, s, stopped) ?? Infinity);
       const scar = scarFrom(s, e.id, clock, off);
       if (scar) out.push(scar);
     }

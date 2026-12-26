@@ -6,6 +6,7 @@ import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, nei
 import { generateSystem } from '../universe/system';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
 import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
+import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
 
@@ -54,9 +55,13 @@ export interface Purse {
   stopped: Record<string, number>;
   /** News already told. */
   told: string[];
+  /** Hired crew, in the order they came aboard. */
+  hands: Hand[];
 }
+/** `past` counts how much of their story they have told, last at `spoke`. `party` walks with the player on foot. */
+export interface Hand { id: string; since: number; past: number; spoke: number; party: boolean }
 export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
-  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [] });
+  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [] });
 export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;
 
@@ -97,6 +102,12 @@ export class Dealings {
     if (this.far?.star !== this.home.id) this.far = { star: this.home.id, list: neighbours(this.home.star) };
     return this.far.list;
   }
+
+  // ---- Crew
+
+  /** Those with a bunk on the ship being flown. The rest follow on the next freighter. */
+  get aboardship(): Hand[] { return this.p.hands.slice(0, bunks(this.p.ship)); }
+  has(trade: Trade) { return this.aboardship.some((h) => HAND[h.id]?.trade === trade); }
 
   // ---- Hold
 
@@ -167,7 +178,7 @@ export class Dealings {
   }
   /** Regulars get a better deal; people they distrust pay for it. */
   private edge(port: Port) {
-    return Math.max(-0.08, Math.min(0.03, (this.p.standing[port.faction] ?? 0) * 0.0008));
+    return Math.max(-0.08, Math.min(0.03, (this.p.standing[port.faction] ?? 0) * 0.0008)) + (this.has('trader') ? 0.045 : 0);
   }
   price(port: Port, g: Good, n: number, buy: boolean) {
     const q = quote(port, g, n, buy, this.p.clock, this.glut(port, g), this.edge(port));
@@ -185,7 +196,7 @@ export class Dealings {
       if (!best || each > best.each) best = { port: q, each, ly };
     };
     for (const q of this.local) look(q, 0);
-    if (this.perk(3)) for (const n of this.neighbours) for (const q of n.ports) look(q, n.ly);
+    if (this.perk(3) || this.has('scout') || this.p.told.includes('map')) for (const n of this.neighbours) for (const q of n.ports) look(q, n.ly);
     return best;
   }
   /** How many could be bought right now. */
@@ -248,10 +259,10 @@ export class Dealings {
   get model() { return modelOf(this.p.ship); }
   get fitout() { return (this.p.ships[this.p.ship] ??= freshFit()); }
   get stats(): Stats {
-    const m = this.model, f = this.fitout.fits;
+    const m = this.model, f = this.fitout.fits, tough = this.has('engineer') ? 1.2 : 1, quick = this.has('pilot') ? 1.1 : 1;
     return {
-      hull: Math.round(m.hull * (1 + 0.3 * f.armour)), shield: Math.round(m.shield * (1 + 0.35 * f.shield)), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: 2 + 4 * f.rack,
-      speed: m.speed * (1 + 0.12 * f.engine), turn: m.turn * (1 + 0.12 * f.engine), guns: m.guns, punch: Math.sqrt(Math.max(1, m.length / 17)),
+      hull: Math.round(m.hull * (1 + 0.3 * f.armour) * tough), shield: Math.round(m.shield * (1 + 0.35 * f.shield) * tough), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: 2 + 4 * f.rack,
+      speed: m.speed * (1 + 0.12 * f.engine) * quick, turn: m.turn * (1 + 0.12 * f.engine) * quick, guns: m.guns, punch: Math.sqrt(Math.max(1, m.length / 17)) * (this.has('gunner') ? 1.25 : 1),
     };
   }
   /** Work can be done at any port, or in the command ship's own hangar. */

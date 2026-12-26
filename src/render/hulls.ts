@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { TAU, lerp, type Rgb } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { FACTIONS } from '../universe/civ';
-import { K, Kit, livery, oval, type Livery, type Prof, type Ring } from './stationkit';
+import type { LitUniforms } from './lit';
+import { K, Kit, hullMaterial, livery, oval, type HullUniforms, type Livery, type Prof, type Ring } from './stationkit';
 
 /** Other people's ships. Nose toward -Z, up +Y, metres, centred on their middle. Drawn by the material in stationkit.ts. */
 
@@ -29,6 +30,8 @@ export interface Hull {
   half: [number, number, number];
   /** Outline in slices along the keel, six numbers each: x, y and z, from and to. */
   slabs: Float32Array;
+  /** Turret rings left empty, for whoever wants to fit guns that move: height is that of the skin, `s` metres across, `up` -1 if it hangs. */
+  seats: { p: [number, number, number]; s: number; up: number; aim: number }[];
 }
 
 const RED: Rgb = [1, 0.06, 0.03], GREEN: Rgb = [0.05, 1, 0.3], WHITE: Rgb = [1, 0.95, 0.85];
@@ -56,13 +59,28 @@ function fair(secs: readonly Sec[], sub: number): Sec[] {
   return out;
 }
 
+/** Height of the skin over a point, from above or, with `s` -1, from below. */
+export function skinAt({ pos, idx, ni }: Kit, x: number, z: number, s = 1): number | null {
+  let best: number | null = null;
+  for (let i = 0; i < ni; i += 3) {
+    const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3, ax = pos[a]! - x, az = pos[a + 2]! - z, bx = pos[b]! - x, bz = pos[b + 2]! - z, cx = pos[c]! - x, cz = pos[c + 2]! - z;
+    const u = bx * cz - bz * cx, v = cx * az - cz * ax, w = ax * bz - az * bx, t = u + v + w;
+    if (Math.abs(t) < 1e-9 || u / t < 0 || v / t < 0 || w / t < 0) continue;
+    const h = (u * pos[a + 1]! + v * pos[b + 1]! + w * pos[c + 1]!) / t;
+    if (best === null || h * s > best * s) best = h;
+  }
+  return best;
+}
+
 class Yard {
   readonly k = new Kit();
   readonly engines: Hull['engines'] = [];
   readonly navs: Hull['navs'] = [];
   readonly guns: Hull['guns'] = [];
   readonly lances: Hull['lances'] = [];
-  constructor(readonly L: Livery, readonly rng: Rng, readonly hi: boolean) {}
+  readonly seats: Hull['seats'] = [];
+  /** `bare` leaves every so many turret rings empty; 0 fills them all. */
+  constructor(readonly L: Livery, readonly rng: Rng, readonly hi: boolean, private bare = 0) {}
   get pirate() { return this.L === BLACK; }
   body(secs: readonly Sec[], n: number, sub: number, paint: (z: number, side: number, up: number) => void, o: { crease?: number; x?: number; turn?: number } = {}) {
     const S = sub > 1 ? fair(secs, sub) : secs;
@@ -101,24 +119,14 @@ class Yard {
     this.nav(-x, y, z, RED, 0, s);
     this.nav(x, y, z, GREEN, 0, s);
   }
-  /** Height of the skin over a point, from above or, with `s` -1, from below. */
-  skin(x: number, z: number, s = 1): number | null {
-    const { pos, idx, ni } = this.k;
-    let best: number | null = null;
-    for (let i = 0; i < ni; i += 3) {
-      const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3, ax = pos[a]! - x, az = pos[a + 2]! - z, bx = pos[b]! - x, bz = pos[b + 2]! - z, cx = pos[c]! - x, cz = pos[c + 2]! - z;
-      const u = bx * cz - bz * cx, v = cx * az - cz * ax, w = ax * bz - az * bx, t = u + v + w;
-      if (Math.abs(t) < 1e-9 || u / t < 0 || v / t < 0 || w / t < 0) continue;
-      const h = (u * pos[a + 1]! + v * pos[b + 1]! + w * pos[c + 1]!) / t;
-      if (best === null || h * s > best * s) best = h;
-    }
-    return best;
-  }
+  skin(x: number, z: number, s = 1): number | null { return skinAt(this.k, x, z, s); }
   /** Twin guns on a turntable, `s` metres across, standing on the skin or hanging from it. */
   turret(x: number, z: number, s: number, up = 1, aim = 0, barrels = 2) {
     const h = this.skin(x, z, up);
     if (h === null) return;
-    const { k, L, hi } = this;
+    const { k, L, hi } = this, nth = this.guns.length;
+    this.guns.push({ p: [x - Math.sin(aim) * s * 1.8, h + up * s * 0.55, z - Math.cos(aim) * s * 1.8], n: [0, up, 0] });
+    if (this.bare && nth % this.bare === 0) { this.seats.push({ p: [x, h, z], s, up, aim }); return; }
     k.at(x, h, z, () => k.in(new THREE.Matrix4().makeScale(1, up, 1).multiply(new THREE.Matrix4().makeRotationY(aim)), () => {
       k.mat(L.steel, K.metal).lathe([[s * 0.62, -s * 0.4], [s * 0.62, s * 0.12], [s * 0.5, s * 0.2]], hi ? 18 : 8);
       k.mat(L.alt, K.hull, 4);
@@ -129,7 +137,6 @@ class Yard {
         if (hi) { k.mat(L.dark, K.metal).rod([q, s * 0.517, -s * 1.6], [q, s * 0.53, -s * 1.86], s * 0.115, 9); k.rod([q, s * 0.475, -s * 0.62], [q, s * 0.49, -s * 0.95], s * 0.12, 9); }
       }
     }));
-    this.guns.push({ p: [x - Math.sin(aim) * s * 1.8, h + up * s * 0.55, z - Math.cos(aim) * s * 1.8], n: [0, up, 0] });
   }
   /** Loose boxes, pipes and vents over a flat patch: origin, two spans, sizes from-to. */
   clutter(n: number, o: Ring[0], u: Ring[0], v: Ring[0], lo: number, hi: number, tall = 0.6) {
@@ -709,17 +716,41 @@ function outline(k: Kit, r: number): Pick<Hull, 'half' | 'slabs'> {
 }
 
 const cache = new Map<string, Hull>();
-/** Builds (once) one class of ship in a faction's house style; `faction` -1 is an unaligned salvage build. */
-export function buildHull(cls: ShipClass, faction: number, variant = 0, hi = true): Hull {
-  const key = `${cls}/${faction}/${variant}/${hi ? 1 : 0}`, have = cache.get(key);
+/** Builds (once) one class of ship in a faction's house style; `faction` -1 is an unaligned salvage build. `bare` leaves turret rings empty: 1 all of them, 2 every other. */
+export function buildHull(cls: ShipClass, faction: number, variant = 0, hi = true, bare = 0): Hull {
+  const key = `${cls}/${faction}/${variant}/${hi ? 1 : 0}/${bare}`, have = cache.get(key);
   if (have) return have;
-  const y = new Yard(colours(faction), new Rng(hash32(faction + 7, cls === 'capital' ? 0 : variant, cls === 'hauler' ? 41 : cls === 'barge' ? 42 : cls === 'gunship' ? 43 : cls.length, 0x5419)), hi);
+  const y = new Yard(colours(faction), new Rng(hash32(faction + 7, cls === 'capital' ? 0 : variant, cls === 'hauler' ? 41 : cls === 'barge' ? 42 : cls === 'gunship' ? 43 : cls.length, 0x5419)), hi, bare);
   ({ shuttle, courier, freighter, capital, hauler, barge, interceptor, gunship })[cls](y, variant);
   let r = 0;
   for (let i = 0; i < y.k.nv; i++) r = Math.max(r, Math.hypot(y.k.pos[i * 3]!, y.k.pos[i * 3 + 1]!, y.k.pos[i * 3 + 2]!));
-  const h: Hull = { geo: y.k, radius: r, feet: 2.9, engines: y.engines, navs: y.navs, guns: y.guns, lances: y.lances, ...outline(y.k, r) };
+  const h: Hull = { geo: y.k, radius: r, feet: 2.9, engines: y.engines, navs: y.navs, guns: y.guns, lances: y.lances, seats: y.seats, ...outline(y.k, r) };
   cache.set(key, h);
   return h;
 }
 /** Forget the cached shapes: geometry already uploaded is unaffected. */
 export const dropHulls = () => cache.clear();
+
+/** The hull material for instanced craft, which chars as they are shot up: `aInst` is engines, windows, seed and damage. */
+export function shipSkin(lit: LitUniforms, u: HullUniforms): THREE.MeshStandardMaterial {
+  const mat = hullMaterial(lit, u, 'ship'), base = mat.onBeforeCompile.bind(mat);
+  mat.onBeforeCompile = (s, r) => {
+    base(s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', /* glsl */ `
+      // From the pilot's seat of a small one, nothing of the nose: below -500 the damage is where the seat is, less 1000.
+      if (vInst.w < -500.0 && vLP.z < vInst.w + 1000.0) discard;
+      if (vInst.w > 0.3 && gKind != 3.0 && gKind != 14.0) {
+        // Soot in patches, holed plates in the worst of it, and a few edges still glowing.
+        float hurt = smoothstep(0.3, 0.95, vInst.w), n = texture2D(uDetail, vLP.zy / 31.0 + vInst.z).r * 0.6 + texture2D(uDetail, vLP.xz / 13.0 + vInst.z).r * 0.4, edge = 0.72 - 0.3 * hurt;
+        vec4 fine = texture2D(uDetail, vM / 17.0);
+        float burn = smoothstep(edge, edge + 0.09, n), hole = smoothstep(edge + 0.13, edge + 0.15, n + (fine.r - 0.5) * 0.06);
+        diffuseColor.rgb *= (1.0 - 0.85 * burn) * (1.0 - 0.8 * hole);
+        totalEmissiveRadiance *= 1.0 - burn;
+        roughnessFactor = mix(roughnessFactor, 0.95, burn);
+        totalEmissiveRadiance += vec3(1.0, 0.2, 0.03) * hole * hurt * smoothstep(0.5, 0.66, fine.g) * 1.6;
+      }
+      #include <lights_physical_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'ship-skin';
+  return mat;
+}

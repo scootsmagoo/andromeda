@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import type { ModelId } from '../universe/arms';
+import { readPrize, type ModelId, type PrizeId, type ShipId } from '../universe/arms';
 import { bulwark } from './craft-bulwark';
 import { corsair } from './craft-corsair';
 import { drayhorse } from './craft-drayhorse';
 import { needle } from './craft-needle';
 import { palatine } from './craft-palatine';
+import { berthing, prizeCraft } from './craft-prize';
 import { type Design, type PlayerCraft, Rig, type Stage } from './craft-rig';
 import { makeLit } from './lit';
 import { FAR } from './pipeline';
@@ -16,16 +17,26 @@ export type { PlayerCraft } from './craft-rig';
 /** Ships that are built here. The Sovereign is a place as much as a ship and has a file of its own. */
 const DESIGNS: Partial<Record<ModelId, () => Design>> = { needle, corsair, drayhorse, bulwark, palatine };
 
-export function buildCraft(world: World, id: ModelId, stage?: Stage): PlayerCraft {
+export function buildCraft(world: World, id: ShipId, stage?: Stage): PlayerCraft {
+  if (readPrize(id)) return prizeCraft(world, id as PrizeId, stage);
   if (id === 'wayfarer') return new Ship(world, stage);
-  const d = DESIGNS[id];
+  const d = DESIGNS[id as ModelId];
   if (!d) throw new Error(`No player craft for ${id}`);
   return new Rig(world, d(), stage);
 }
 
-const PORTRAITS = new WeakMap<World, Map<ModelId, Promise<HTMLCanvasElement>>>();
+/** The way into a docking hall, metres: door width, door height, and how far ahead of its pad a nose may reach. Ships come in seven metres up. */
+const DOOR = { wide: 50, high: 25, deep: 60 };
+/** Whether a ship can be brought inside a station. The rest have to lie outside. */
+export function fitsHall(id: ShipId): boolean {
+  if (!readPrize(id)) return id !== 'sovereign';
+  const b = berthing(id as PrizeId);
+  return b.wide <= DOOR.wide && b.high <= DOOR.high && b.ahead <= DOOR.deep;
+}
+
+const PORTRAITS = new WeakMap<World, Map<ShipId, Promise<HTMLCanvasElement>>>();
 /** A small studio picture of a ship, 480 x 270 on a dark ground. Drawn once, on first request, and kept. */
-export function craftPortrait(world: World, id: ModelId): Promise<HTMLCanvasElement> {
+export function craftPortrait(world: World, id: ShipId): Promise<HTMLCanvasElement> {
   let all = PORTRAITS.get(world);
   if (!all) PORTRAITS.set(world, (all = new Map()));
   let p = all.get(id);
@@ -48,7 +59,7 @@ void main() {
 
 export interface Pose { /** Where the camera stands, in ship axes. */ from?: readonly [number, number, number]; width?: number; height?: number; state?: Partial<Pick<PlayerCraft, 'gear' | 'throttle' | 'boost' | 'pulse' | 'heat' | 'damage'>> }
 /** The same picture from any side and in any state. Not cached. Borrows the renderer for one frame; call it between frames. */
-export async function photograph(world: World, id: ModelId, o: Pose = {}): Promise<HTMLCanvasElement> {
+export async function photograph(world: World, id: ShipId, o: Pose = {}): Promise<HTMLCanvasElement> {
   const r = world.renderer, PW = o.width ?? 480, PH = o.height ?? 270, W = PW * 2, H = PH * 2;
   const stage: Stage = { scene: new THREE.Scene(), fx: new THREE.Scene(), lit: makeLit() };
   const craft = buildCraft(world, id, stage), R = craft.radius;

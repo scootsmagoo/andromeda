@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../core/math';
 import { FACTIONS, type StationDef } from '../universe/civ';
+import type { Post } from '../universe/keepers';
 import { SlowWork } from './life';
 import { DEPTH_GLSL, NOISE_GLSL } from './shaders/common';
 import { CON, Deck, FLOORS, HALL, PADS, blobMesh, type Block } from './stationdeck';
@@ -33,6 +34,8 @@ export class Station {
   readonly berths: { pos: THREE.Vector3; dir: THREE.Vector3 }[] = [];
   readonly approach: THREE.Vector3;
   readonly walks: { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[] = [];
+  /** Everybody with a counter. Filled in when the decks are. */
+  readonly posts: Post<THREE.Vector3>[] = [];
   /** Station-local position of a ship standing on the deck, for the shadow under it. Null for none. */
   guest: THREE.Vector3 | null = null;
   private group: Floating;
@@ -117,7 +120,7 @@ export class Station {
   }
 
   private *raise(): Generator<void, void> {
-    const signs = (this.signs = new Signs());
+    const signs = (this.signs = new Signs(1024, 2048));
     this.u.uSign!.value = signs.tex;
     const b = new Builder(this.def, this.L, signs, this.side < 0), side = this.side;
     yield* b.build();
@@ -172,6 +175,7 @@ export class Station {
     this.group.add(m, b, this.guestBlob);
     this.blocks = d.blocks;
     for (const w of d.walks) this.walks.push({ pos: new THREE.Vector3(w.x * side, 0, w.z).add(O), dir: new THREE.Vector3(w.dx * side, 0, w.dz).normalize(), length: w.len });
+    for (const p of d.posts) this.posts.push({ role: p.role, pos: new THREE.Vector3(p.x * side, 0, p.z).add(O), face: new THREE.Vector3(p.dx * side, 0, p.dz), front: new THREE.Vector3(p.fx * side, 0, p.fz).add(O) });
     this.stage = 4;
   }
 
@@ -360,7 +364,7 @@ export class Station {
     this.inner = [];
     this.cover = [];
     this.blocks = [];
-    this.walks.length = this.berths.length = 0;
+    this.walks.length = this.berths.length = this.posts.length = 0;
     this.shape = this.shade = this.signs = null;
     this.u.uShadowOn!.value = 0;
     this.lights.reset();

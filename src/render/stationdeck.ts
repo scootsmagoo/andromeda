@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { TAU, type Rgb } from '../core/math';
 import { Rng } from '../core/rng';
+import { KEEPER_LABEL, type KeeperRole } from '../universe/keepers';
+import { COUNTER, FRONT, STALL_LIGHT, stall } from './bazaar';
 import { CARGO, buildHull } from './hulls';
 import { K, STRIPS, type Kit, type Livery, type Signs } from './stationkit';
 
@@ -30,12 +32,17 @@ export interface Blob { x: number; z: number; w: number; d: number; soft: number
 const WARM: Rgb = [1, 0.72, 0.42], COOL: Rgb = [0.86, 0.93, 1], GOLD: Rgb = [0.5, 0.31, 0.04];
 
 /** What a deck aboard a ship does differently. */
-export interface DeckFit { /** The -Z end of the concourse opens into the rest of the ship. */ open?: boolean; lifts?: string; shops?: string[] }
+export interface DeckFit { /** The -Z end of the concourse opens into the rest of the ship. */ open?: boolean; lifts?: string; shops?: string[]; /** Who keeps a counter in the hall, by the way through to the concourse, and who has a shop along it, nearest first. */ hall?: readonly KeeperRole[]; row?: readonly KeeperRole[]; /** What the signs say, where it is not the usual. */ names?: Partial<Record<KeeperRole, string>> }
+/** A keeper's feet, the way they look, and where their customer stands. */
+export interface DeckPost { role: KeeperRole; x: number; z: number; dx: number; dz: number; fx: number; fz: number }
+/** Middle of the counters in the hall, and half the room between the crane post and the doorway. */
+const BOOTH = { z: 36.35, half: 6.4 } as const;
 
 export class Deck {
   readonly blocks: Block[] = [];
   readonly blobs: Blob[] = [];
   readonly walks: Walk[] = [];
+  readonly posts: DeckPost[] = [];
   private lamps: Lamp[] = [];
   /** Fittings by 8 m slab along the deck. */
   private near: (Lamp[] | undefined)[] = [];
@@ -84,6 +91,8 @@ export class Deck {
     this.cargo();
     yield;
     this.plant();
+    yield;
+    this.booths();
     yield;
     this.concourse();
     yield;
@@ -229,7 +238,7 @@ export class Deck {
     for (const d of DOORS) this.portal(d);
     for (let i = 0; i < 46; i++) {
       const s = rng.chance(0.55) ? -1 : 1, z = rng.range(B + 6, F - 6), y = rng.range(1.2, 8), w = rng.range(0.5, 2.6), h = rng.range(0.4, 2.2);
-      if (s > 0 && DOORS.some((d) => Math.abs(d - z) < 8)) continue;
+      if (s > 0 && (DOORS.some((d) => Math.abs(d - z) < 8) || Math.abs(z - BOOTH.z) < 8)) continue;
       k.mat(rng.pick([L.steel, L.dark, L.alt, low, GOLD]), K.metal, i).box(s * (W - 0.18), y, z, rng.range(0.3, 0.8), h, w, 0.06);
       if (rng.chance(0.35)) k.glow(rng.pick([[0.3, 1, 0.5], [1, 0.5, 0.15], COOL] as Rgb[]), 5).box(s * (W - 0.55), y + h * 0.7, z, 0.12, 0.09, 0.16);
     }
@@ -334,7 +343,7 @@ export class Deck {
       this.mark([0.5, 0.48, 0.42], x - 4.6, z - 4.42, x + 4.6, z - 4.3);
     }
     // Drums.
-    for (const [x, z] of [[-55, -18], [54.6, 34], [54.6, -26], [-55, 74]] as const) for (let i = 0; i < 5; i++) {
+    for (const [x, z] of [[-55, -18], [54.6, 13], [54.6, -26], [-55, 74]] as const) for (let i = 0; i < 5; i++) {
       const px = x + (i % 2) * 0.9, pz = z + Math.floor(i / 2) * 0.95, c = rng.pick([L.trim, GOLD, [0.08, 0.12, 0.16], L.alt] as Rgb[]);
       k.mat(c, K.metal, i).at(px, 0, pz, () => k.lathe([[0.4, 0], [0.4, 0.38], [0.43, 0.4], [0.4, 0.42], [0.4, 0.78], [0.43, 0.8], [0.4, 0.82], [0.4, 1.15], [0.37, 1.18], [0.37, 1.13], [0, 1.13]], 14));
       this.solid(px, pz, 0.84, 0.84, 1.18, 0, 0.35);
@@ -416,6 +425,30 @@ export class Deck {
     this.walks.push({ x: -49.8, z: -66, dx: 0, dz: 1, len: 140 }, { x: 50, z: 80, dx: 0, dz: -1, len: 138 }, { x: 14, z: 72, dx: -1, dz: 0, len: 28 }, { x: -10, z: 8, dx: 1, dz: 0, len: 20 });
   }
 
+  // ------------------------------------------------------------ people with something to sell
+
+  /** A counter with somebody behind it, looking along `s` in x. */
+  private keep(role: KeeperRole, x: number, z: number, s: 1 | -1, hw: number, back: number, shell: boolean) {
+    const { k } = this;
+    k.at(x, 0, z, () => {
+      const f = stall(k, this.signs, this.L, role, { hw, back, shell, label: this.fit.names?.[role], faction: this.faction, seed: this.posts.length + this.faction });
+      for (const q of f.solids) this.solid(x + s * q.z, z - s * q.x, q.d, q.w, shell && q === f.solids[0] ? 3.6 : q.h, 0, 0.6);
+      for (const l of f.lamps) this.lamp(x + s * l.z, l.y, z - s * l.x, l.c, l.p, l.r);
+    }, (s * Math.PI) / 2);
+    this.posts.push({ role, x, z, dx: s, dz: 0, fx: x + s * FRONT, fz: z });
+  }
+  private booths() {
+    const roles = this.fit.hall ?? ['market', 'work'], w = (BOOTH.half * 2) / roles.length, X = HALL.w - 1.75;
+    roles.forEach((role, i) => {
+      const z = BOOTH.z + (i - (roles.length - 1) / 2) * w;
+      this.keep(role, X, z, -1, w / 2 - 0.12, 1.6, true);
+      this.lamp(X - COUNTER - 1.2, 4.2, z, STALL_LIGHT[role], 9, 8);
+    });
+    // A painted apron, so that nobody parks there.
+    this.mark([0.5, 0.48, 0.42], X - 5.2, BOOTH.z - BOOTH.half, X - 5.08, BOOTH.z + BOOTH.half);
+    for (const s of [-1, 1]) this.mark([0.5, 0.48, 0.42], X - 5.2, BOOTH.z + s * BOOTH.half - 0.06, X - COUNTER, BOOTH.z + s * BOOTH.half + 0.06);
+  }
+
   // ------------------------------------------------------------ the concourse
 
   private concourse() {
@@ -492,56 +525,59 @@ export class Deck {
   /** Shopfronts let into the wall between the doorways. */
   private shops() {
     const { k, L, rng } = this, X = CON.x0, Z = CON.z, D = 7;
-    const trades = this.fit.shops ?? (rng.chance(0.5) ? ['Noodles', 'Star Charts', 'Lamp Oil and Tea', 'Suit Repair', 'Exchange', 'Seeds', 'Last Orders', 'Parts, Used'] : ['Tea House', 'Outfitters', 'Post Office', 'Bakery', 'Spares', 'Letters Home', 'Quiet Bar', 'Curios']);
+    const trades = this.fit.shops ?? (rng.chance(0.5) ? ['Noodles', 'Star Charts', 'Lamp Oil and Tea', 'Suit Repair', 'Barber', 'Seeds', 'Last Orders', 'Parts, Used'] : ['Tea House', 'Outfitters', 'Post Office', 'Bakery', 'Spares', 'Letters Home', 'Quiet Bar', 'Curios']);
     const edges = [-Z, ...DOORS.flatMap((d) => [d - 5.2, d + 5.2]), Z];
+    const plots: { z: number; w: number }[] = [];
+    for (let i = 0; i < edges.length; i += 2) { const a = edges[i]!, b = edges[i + 1]!, m = Math.max(1, Math.round((b - a) / 13)), w = (b - a) / m; for (let j = 0; j < m; j++) plots.push({ z: a + (j + 0.5) * w, w }); }
+    // Keepers have the shops nearest the door that visitors come in by.
+    const roles = new Map(plots.slice().sort((p, q) => Math.abs(p.z - DOORS[2]) - Math.abs(q.z - DOORS[2])).map((p, i) => [p, (this.fit.row ?? ['arms', 'yard', 'hunt', 'groups'])[i]] as const));
     let n = 0;
-    for (let i = 0; i < edges.length; i += 2) {
-      const a = edges[i]!, b = edges[i + 1]!, m = Math.max(1, Math.round((b - a) / 13)), w = (b - a) / m;
-      for (let j = 0; j < m; j++) {
-        const z = a + (j + 0.5) * w, half = w / 2 - 0.7, name = trades[n % trades.length]!, warm = n % 3 !== 1, tone: Rgb = warm ? [1, 0.7, 0.4] : [0.85, 0.94, 1];
-        n++;
-        // Alcove shell.
-        const inner: Rgb = rng.pick([[0.3, 0.22, 0.15], [0.32, 0.31, 0.29], [0.16, 0.2, 0.2], [0.27, 0.16, 0.12]] as Rgb[]);
-        k.mat(inner, K.wall, n).sheet([X - D, 0, z + half], [0, 0, -half * 2], [0, 5, 0], 1.6);
-        k.sheet([X - D, 0, z - half], [D, 0, 0], [0, 5, 0], 1.6);
-        k.sheet([X, 0, z + half], [-D, 0, 0], [0, 5, 0], 1.6);
-        k.mat([0.15, 0.13, 0.115], K.tile).sheet([X - D, 0.02, z + half], [D, 0, 0], [0, 0, -half * 2], 1.6);
-        k.mat([0.12, 0.12, 0.12], K.wall, n).sheet([X - D, 5, z - half], [D, 0, 0], [0, 0, half * 2], 2);
-        // Front: piers, header and sign.
-        k.mat([0.4, 0.38, 0.35], K.wall, n).sheet([X, 5, z + w / 2], [0, 0, -w], [0, 2.6, 0], 2);
-        for (const s of [-1, 1]) { k.mat(L.alt, K.metal, n).box(X, 0, z + s * (w / 2 - 0.35), 1, 7.4, 0.9, 0.14); this.solid(X, z + s * (w / 2 - 0.35), 1.2, 1, 7); }
-        k.mat(L.dark, K.metal).box(X + 0.35, 5.0, z, 0.7, 1.5, half * 2 - 0.3, 0.12);
-        k.at(X + 0.73, 5.75, z, () => k.text(this.signs, name, 0, 0, 0, 1.05, warm ? [1, 0.74, 0.42] : L.light, 8, half * 1.8), Math.PI / 2);
-        this.lamp(X + 1.6, 5.4, z, warm ? [1, 0.74, 0.42] : L.light, 11, 9);
-        const cloth: Rgb = rng.pick([[0.24, 0.05, 0.03], [0.05, 0.13, 0.16], [0.28, 0.18, 0.05], L.trim, L.alt] as Rgb[]);
-        k.mat(cloth, K.metal, n).quad([X + 2.4, 3.9, z + half], [X + 2.4, 3.9, z - half], [X + 0.6, 5, z - half], [X + 0.6, 5, z + half]);
-        k.quad([X + 2.4, 3.9, z - half], [X + 2.4, 3.9, z + half], [X + 0.6, 4.98, z + half], [X + 0.6, 4.98, z - half]);
-        k.box(X + 2.4, 3.6, z, 0.05, 0.32, half * 2);
-        // Counter, shelves, stock and pendant lamps.
-        k.mat([0.2, 0.12, 0.065], K.metal, n).box(X - 1.1, 0, z, 0.9, 1.02, half * 1.5, 0.06);
-        k.mat([0.34, 0.32, 0.29], K.metal).box(X - 1.05, 1.02, z, 1.15, 0.07, half * 1.56, 0.02);
-        k.glow(tone, 3).box(X - 0.62, 0.86, z, 0.03, 0.05, half * 1.46);
-        for (let q = 0; q < 4; q++) {
-          k.mat([0.16, 0.1, 0.06], K.metal).box(X - D + 0.35, 1 + q * 0.95, z, 0.6, 0.07, half * 1.84);
-          for (let r = 0; r < 24; r++) {
-            const pz = z - half * 0.88 + (r / 23) * half * 1.76, h = rng.range(0.16, 0.6);
-            if (rng.chance(0.2)) continue;
-            k.mat(rng.pick([[0.3, 0.07, 0.04], [0.07, 0.17, 0.2], [0.34, 0.25, 0.1], [0.4, 0.38, 0.34], [0.1, 0.16, 0.07], [0.05, 0.05, 0.06]] as Rgb[]), K.metal, r).box(X - D + 0.35, 1.07 + q * 0.95, pz, rng.range(0.15, 0.4), h, rng.range(0.12, half * 0.09), 0.02);
-          }
-          k.glow(tone, 5).box(X - D + 0.62, 1.86 + q * 0.95, z, 0.04, 0.04, half * 1.8);
+    for (const plot of plots) {
+      const { z, w } = plot, half = w / 2 - 0.7, role = roles.get(plot), name = role ? this.fit.names?.[role] ?? KEEPER_LABEL[role].shop : trades[n % trades.length]!, warm = n % 3 !== 1;
+      const tone: Rgb = role ? STALL_LIGHT[role] : warm ? [1, 0.7, 0.4] : [0.85, 0.94, 1], sign: Rgb = role ? tone : warm ? [1, 0.74, 0.42] : L.light;
+      n++;
+      // Alcove shell.
+      const inner: Rgb = rng.pick([[0.3, 0.22, 0.15], [0.32, 0.31, 0.29], [0.16, 0.2, 0.2], [0.27, 0.16, 0.12]] as Rgb[]);
+      k.mat(inner, K.wall, n).sheet([X - D, 0, z + half], [0, 0, -half * 2], [0, 5, 0], 1.6);
+      k.sheet([X - D, 0, z - half], [D, 0, 0], [0, 5, 0], 1.6);
+      k.sheet([X, 0, z + half], [-D, 0, 0], [0, 5, 0], 1.6);
+      k.mat([0.15, 0.13, 0.115], K.tile).sheet([X - D, 0.02, z + half], [D, 0, 0], [0, 0, -half * 2], 1.6);
+      k.mat([0.12, 0.12, 0.12], K.wall, n).sheet([X - D, 5, z - half], [D, 0, 0], [0, 0, half * 2], 2);
+      // Front: piers, header and sign.
+      k.mat([0.4, 0.38, 0.35], K.wall, n).sheet([X, 5, z + w / 2], [0, 0, -w], [0, 2.6, 0], 2);
+      for (const s of [-1, 1]) { k.mat(L.alt, K.metal, n).box(X, 0, z + s * (w / 2 - 0.35), 1, 7.4, 0.9, 0.14); this.solid(X, z + s * (w / 2 - 0.35), 1.2, 1, 7); }
+      k.mat(L.dark, K.metal).box(X + 0.35, 5.0, z, 0.7, 1.5, half * 2 - 0.3, 0.12);
+      k.at(X + 0.73, 5.75, z, () => k.text(this.signs, name, 0, 0, 0, 1.05, sign, 8, half * 1.8), Math.PI / 2);
+      this.lamp(X + 1.6, 5.4, z, sign, 11, 9);
+      const cloth: Rgb = rng.pick([[0.24, 0.05, 0.03], [0.05, 0.13, 0.16], [0.28, 0.18, 0.05], L.trim, L.alt] as Rgb[]);
+      k.mat(cloth, K.metal, n).quad([X + 2.4, 3.9, z + half], [X + 2.4, 3.9, z - half], [X + 0.6, 5, z - half], [X + 0.6, 5, z + half]);
+      k.quad([X + 2.4, 3.9, z - half], [X + 2.4, 3.9, z + half], [X + 0.6, 4.98, z + half], [X + 0.6, 4.98, z - half]);
+      k.box(X + 2.4, 3.6, z, 0.05, 0.32, half * 2);
+      if (role) { this.keep(role, X - COUNTER - 0.05, z, 1, half - 0.05, 2.9, false); continue; }
+      // Counter, shelves, stock and pendant lamps.
+      k.mat([0.2, 0.12, 0.065], K.metal, n).box(X - 1.1, 0, z, 0.9, 1.02, half * 1.5, 0.06);
+      k.mat([0.34, 0.32, 0.29], K.metal).box(X - 1.05, 1.02, z, 1.15, 0.07, half * 1.56, 0.02);
+      k.glow(tone, 3).box(X - 0.62, 0.86, z, 0.03, 0.05, half * 1.46);
+      for (let q = 0; q < 4; q++) {
+        k.mat([0.16, 0.1, 0.06], K.metal).box(X - D + 0.35, 1 + q * 0.95, z, 0.6, 0.07, half * 1.84);
+        for (let r = 0; r < 24; r++) {
+          const pz = z - half * 0.88 + (r / 23) * half * 1.76, h = rng.range(0.16, 0.6);
+          if (rng.chance(0.2)) continue;
+          k.mat(rng.pick([[0.3, 0.07, 0.04], [0.07, 0.17, 0.2], [0.34, 0.25, 0.1], [0.4, 0.38, 0.34], [0.1, 0.16, 0.07], [0.05, 0.05, 0.06]] as Rgb[]), K.metal, r).box(X - D + 0.35, 1.07 + q * 0.95, pz, rng.range(0.15, 0.4), h, rng.range(0.12, half * 0.09), 0.02);
         }
-        for (let q = -1; q <= 1; q++) {
-          k.mat(L.dark).rod([X - 1.1, 5, z + q * half * 0.55], [X - 1.1, 3.1, z + q * half * 0.55], 0.015, 4);
-          k.mat(L.alt, K.metal).at(X - 1.1, 2.8, z + q * half * 0.55, () => k.lathe([[0.3, 0], [0.1, 0.24], [0.03, 0.32]], 12));
-          k.glow(tone, 20).ball(X - 1.1, 2.82, z + q * half * 0.55, 0.11, 8);
-          this.lamp(X - 1.1, 2.6, z + q * half * 0.55, tone, 11, 8);
-        }
-        this.lamp(X - 4.2, 4.2, z, tone, 20, 9);
-        for (let q = 0; q < 5; q++) k.mat(rng.pick([[0.4, 0.38, 0.34], [0.3, 0.07, 0.04], [0.05, 0.05, 0.06]] as Rgb[])).at(X - 1 + rng.range(-0.3, 0.3), 1.09, z + rng.range(-0.7, 0.7) * half, () => k.lathe([[0.06, 0], [0.09, 0.05], [0.08, 0.16], [0.05, 0.17]], 8));
-        this.solid(X - 1.1, z, 1, half * 1.6, 1.1, 0, 0.4);
-        if (n % 2) for (const q of [-0.5, 0, 0.5]) { const sz = z + q * half; k.mat(L.steel).rod([X + 0.5, 0, sz], [X + 0.5, 0.7, sz], 0.04, 6); k.at(X + 0.5, 0, sz, () => { k.lathe([[0.24, 0], [0.22, 0.03], [0, 0.04]], 10); k.mat(cloth).lathe([[0.2, 0.7], [0.21, 0.76], [0.17, 0.8], [0, 0.8]], 12); }); this.solid(X + 0.5, sz, 0.4, 0.4, 0.8, 0, 0.25); }
-        this.walks.push({ x: X + 2.2, z: z + half * 0.3, dx: -1, dz: 0, len: 0 }, { x: X - 2.6, z, dx: 1, dz: 0, len: 0 });
+        k.glow(tone, 5).box(X - D + 0.62, 1.86 + q * 0.95, z, 0.04, 0.04, half * 1.8);
       }
+      for (let q = -1; q <= 1; q++) {
+        k.mat(L.dark).rod([X - 1.1, 5, z + q * half * 0.55], [X - 1.1, 3.1, z + q * half * 0.55], 0.015, 4);
+        k.mat(L.alt, K.metal).at(X - 1.1, 2.8, z + q * half * 0.55, () => k.lathe([[0.3, 0], [0.1, 0.24], [0.03, 0.32]], 12));
+        k.glow(tone, 20).ball(X - 1.1, 2.82, z + q * half * 0.55, 0.11, 8);
+        this.lamp(X - 1.1, 2.6, z + q * half * 0.55, tone, 11, 8);
+      }
+      this.lamp(X - 4.2, 4.2, z, tone, 20, 9);
+      for (let q = 0; q < 5; q++) k.mat(rng.pick([[0.4, 0.38, 0.34], [0.3, 0.07, 0.04], [0.05, 0.05, 0.06]] as Rgb[])).at(X - 1 + rng.range(-0.3, 0.3), 1.09, z + rng.range(-0.7, 0.7) * half, () => k.lathe([[0.06, 0], [0.09, 0.05], [0.08, 0.16], [0.05, 0.17]], 8));
+      this.solid(X - 1.1, z, 1, half * 1.6, 1.1, 0, 0.4);
+      if (n % 2) for (const q of [-0.5, 0, 0.5]) { const sz = z + q * half; k.mat(L.steel).rod([X + 0.5, 0, sz], [X + 0.5, 0.7, sz], 0.04, 6); k.at(X + 0.5, 0, sz, () => { k.lathe([[0.24, 0], [0.22, 0.03], [0, 0.04]], 10); k.mat(cloth).lathe([[0.2, 0.7], [0.21, 0.76], [0.17, 0.8], [0, 0.8]], 12); }); this.solid(X + 0.5, sz, 0.4, 0.4, 0.8, 0, 0.25); }
+      this.walks.push({ x: X + 2.2, z: z + half * 0.3, dx: -1, dz: 0, len: 0 }, { x: X - 2.6, z, dx: 1, dz: 0, len: 0 });
     }
     k.mat([0.4, 0.38, 0.35], K.wall, 40);
     for (const d of DOORS) k.sheet([X, 7, d + 5.2], [0, 0, -10.4], [0, 0.6, 0], 2);

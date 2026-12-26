@@ -4,8 +4,10 @@ import { Rng, hash32 } from '../core/rng';
 import { Crowd, type Walkers } from '../render/crowd';
 import type { World } from '../render/world';
 import { FACTIONS } from '../universe/civ';
+import type { KeeperRole, Post } from '../universe/keepers';
 import { properName } from '../universe/names';
 import type { Footing } from './footing';
+import { keeperAt, type Keeper } from './keepers';
 
 /** A free stretch to walk: footing axes. */
 export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number }
@@ -19,6 +21,15 @@ export interface Company {
   posted(p: THREE.Vector3): number;
 }
 interface Soul { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; face: THREE.Vector3; seed: number; h: number; look: number; live: boolean }
+/** Somebody behind a counter. They keep the first slots in the crowd. */
+interface Clerk { who: Keeper; post: Post<THREE.Vector3>; face: THREE.Vector3; look: number }
+/** Slots kept for them, and how close a customer has to be before they look up. */
+const CLERKS = 8, NOTICE = 6.5;
+/** What they wear to work: linear cloth, and which body it goes on. Bodies are the crowd's: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot. */
+const DRESS: Record<KeeperRole, { cloth: readonly [number, number, number]; cast: readonly number[] }> = {
+  market: { cloth: [0.25, 0.1, 0.04], cast: [0, 3, 4] }, work: { cloth: [0.07, 0.13, 0.2], cast: [0, 5, 3] }, hunt: { cloth: [0.13, 0.035, 0.035], cast: [0, 2, 4] },
+  yard: { cloth: [0.24, 0.14, 0.035], cast: [1, 3, 5] }, arms: { cloth: [0.08, 0.095, 0.055], cast: [1, 3, 0] }, groups: { cloth: [0.13, 0.075, 0.2], cast: [4, 0, 2] },
+};
 
 const ANY = [
   'You walk like someone with excellent knees.', 'I have been waiting for a ship since Tuesday. I do not know which Tuesday.', 'Is it true androids dream? I do, and I am not sure I recommend it.',
@@ -47,15 +58,57 @@ export class People {
   private rng: Rng;
   private turn = 0;
   private parent: THREE.Object3D;
+  private clerks: Clerk[] = [];
+  /** Crowd slots before the first passer-by. */
+  private kept: number;
 
-  /** `find` lists stretches of pavement around a point. Decks have one list; streets change as you go. */
-  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null) {
+  /**
+   * `find` lists stretches of pavement around a point. Decks have one list; streets change as you go.
+   * `posts` are counters with a keeper each, who are the same people for the same `house`.
+   */
+  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed) {
+    const slots = max + (this.kept = posts ? CLERKS : 0);
     this.rng = new Rng(seed);
     this.parent = on.body ? on.body.group : world.scene;
     this.parent.add(this.group);
-    this.crowd = new Crowd(world, on.body ? on.body.lit : world.self, this.group, max);
-    this.data = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max) };
-    if (company) Object.assign(this.data, { scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3).fill(-1), cast: new Uint8Array(max).fill(255) });
+    this.crowd = new Crowd(world, on.body ? on.body.lit : world.self, this.group, slots);
+    this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
+    if (company || posts) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
+    this.open();
+  }
+
+  /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
+  private open() {
+    const D = this.data;
+    this.clerks = (this.posts ?? []).slice(0, CLERKS).map((post, i) => {
+      const who = keeperAt(hash32(this.house, 0x5e11, 'market work hunt yard arms groups'.indexOf(post.role)), post.role, this.faction), d = DRESS[post.role], cast = d.cast[hash32(who.seed, 3) % d.cast.length]!;
+      D.seed[i] = who.seed;
+      D.cast![i] = cast;
+      D.uniform!.set(d.cloth, i * 3);
+      return { who, post, face: post.face.clone(), look: 0 };
+    });
+    // Empty slots are nobody at all.
+    for (let i = this.clerks.length; i < this.kept; i++) D.scale![i] = 0;
+  }
+  private serve(dt: number, f: THREE.Vector3) {
+    if (this.posts && this.clerks.length !== Math.min(CLERKS, this.posts.length)) this.open();
+    const D = this.data;
+    this.clerks.forEach((c, i) => {
+      const { pos, face } = c.post, d = pos.distanceTo(f), up = this.on.up(pos, upv);
+      // Not through the floor of another deck.
+      D.scale![i] = d < 170 ? 1 : 0;
+      c.look += ((d < NOTICE ? 1 : 0) - c.look) * damp(4, dt);
+      aim.copy(f).sub(pos).addScaledVector(up, -aim.dot(up));
+      const to = aim.lengthSq() > 0.01 ? Math.atan2(dir.copy(face).cross(aim.normalize()).dot(up), face.dot(aim)) : 0;
+      // They look round as far as a counter allows, and not over their shoulder.
+      dir.copy(face).applyAxisAngle(up, Math.min(Math.max(to, -1.25), 1.25) * c.look);
+      const off = Math.atan2(aim.copy(c.face).cross(dir).dot(up), c.face.dot(dir));
+      c.face.applyAxisAngle(up, off * damp(5, dt)).normalize();
+      // Short people get a box to stand on.
+      tmp.copy(pos).addScaledVector(up, D.cast![i] === 3 ? 0.5 : 0).sub(this.anchor).toArray(D.pos, i * 3);
+      c.face.toArray(D.dir, i * 3);
+      up.toArray(D.up, i * 3);
+    });
   }
 
   private seat(s: Soul, f: THREE.Vector3, fresh: boolean) {
@@ -95,7 +148,7 @@ export class People {
         const s: Soul = { who: -1, path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, idle: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
         this.seat(s, f, first);
         if (s.who >= 0) {
-          const l = this.company!.look(s.who), i = this.souls.length, D = this.data;
+          const l = this.company!.look(s.who), i = this.souls.length + this.kept, D = this.data;
           D.scale![i] = l.scale;
           D.cast![i] = l.cast;
           D.uniform!.set(l.uniform, i * 3);
@@ -105,9 +158,11 @@ export class People {
     }
     if (f.distanceToSquared(this.anchor) > 300 * 300) this.anchor.copy(f);
     const D = this.data, up = upv;
-    let n = 0;
+    let n = this.clerks.length;
     this.turn++;
-    this.souls.forEach((s, i) => {
+    this.serve(dt, f);
+    this.souls.forEach((s, j) => {
+      const i = j + this.kept;
       if (this.on.body && this.paths.length && this.where(s, tmp).distanceTo(f) > 210) this.seat(s, f, false);
       const near = this.where(s, tmp).distanceTo(f);
       // People notice someone standing right in front of them.
@@ -155,8 +210,24 @@ export class People {
     // Night streets still have lamps over them.
     const b = this.on.body;
     const night = b ? 1 - smoothstep(-0.08, 0.12, up.copy(focusWorld).sub(b.pos).normalize().dot(b.sunDir)) : 0;
-    this.crowd.ambient.setRGB(0.42, 0.33, 0.23).multiplyScalar(night);
+    // Decks are lit from above, and faces look down out of it. The rest comes back off floors and counters.
+    this.crowd.ambient.setRGB(0.42, 0.33, 0.23).multiplyScalar(b ? night : 0.8);
     this.crowd.update(dt, time, D, this.on.toLocal(camWorld, tmp).sub(this.anchor));
+  }
+
+  /** Whoever is serving at the counter somebody is standing at. */
+  keeper(focusWorld: THREE.Vector3, reach: number): Keeper | null {
+    const f = this.on.toLocal(focusWorld, foc);
+    let best: Keeper | null = null, bd = reach;
+    for (const { who, post } of this.clerks) {
+      const d = Math.min(post.front.distanceTo(f), post.pos.distanceTo(f));
+      if (d < bd) { bd = d; best = who; }
+    }
+    return best;
+  }
+  /** Every counter here and who is at it, `pos` just over their head, in system space. */
+  keepers(): { role: KeeperRole; name: string; pos: THREE.Vector3 }[] {
+    return this.clerks.map(({ who, post }) => ({ role: who.role, name: who.name, pos: this.on.up(post.pos, new THREE.Vector3()).multiplyScalar(2.1).add(post.pos).applyQuaternion(this.on.quat).add(this.on.pos) }));
   }
 
   /** Whoever is around, nearest first, for the display. */

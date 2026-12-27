@@ -2006,6 +2006,7 @@ export class Game {
       water: b.def.ocean && alt < 60 ? 1 - smoothstep(4, 45, alt) : 0,
       night: alt < 50_000 ? 1 - smoothstep(-0.15, 0.1, mu) : 0,
       life: alt < 20_000 ? Math.max(this.near?.life.sound().calls ?? 0, b.def.flora ? 0.4 : 0) : 0,
+      town: this.locals.city && !this.locals.room ? inTown(b, b.toLocal(p, new THREE.Vector3())) * (1 - smoothstep(60, 900, this.walker ? 0 : f.clear)) : 0, crowd: this.locals.people?.street?.stir ?? 0.25, lively: this.locals.people?.street?.lively ?? 0.6,
     });
   }
 

@@ -135,7 +135,7 @@ export class Locals {
       return;
     }
     if (!city || !b.terrain || (!b.terrain.cityWorld && !b.terrain.cities.length)) return;
-    this.people = new People(this.world, on, city.faction.id, () => this.byways?.() ?? [], { low: 220, medium: 300, high: 360 }[this.world.quality], b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars, city.layout);
+    this.people = new People(this.world, on, city.faction.id, () => this.byways?.() ?? [], { low: 300, medium: 400, high: 480 }[this.world.quality], b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars, city.layout);
   }
   /** Somebody has moved in, or something has been built. */
   refresh() { if (this.home && this.people && this.crowded) this.people.refresh(this.home.count()); }

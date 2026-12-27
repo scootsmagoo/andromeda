@@ -92,7 +92,7 @@ export class People {
     this.open();
   }
   private focus = new THREE.Vector3();
-  private street: StreetLife | null = null;
+  street: StreetLife | null = null;
   private props: Props | null = null;
 
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */

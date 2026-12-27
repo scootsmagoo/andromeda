@@ -47,6 +47,8 @@ interface Party {
   goal: THREE.Vector3; lat: number; pace: number; waiting: boolean; yard: boolean; p: THREE.Vector3; dir: THREE.Vector3; dodge: number; h: number; tick: number;
 }
 const REACH = 255;
+/** Share of them who stand about. The rest have somewhere to be. */
+const STILL = 0.58;
 /** Seconds a car takes to a block of street, as in citytraffic.ts. All of them come over a crossing in the same part of it. */
 const BLOCK = 12.5;
 const V = () => new THREE.Vector3();
@@ -56,6 +58,9 @@ export class StreetLife {
   readonly people: Person[] = [];
   private sites = new Map<number, Site | null>();
   private parties: Party[] = [];
+  /** How many people are close by, 0 to 1, and how late the place stays up: for the ear. */
+  stir = 0;
+  lively = 0.6;
   private free: number[] = [];
   private rng: Rng;
   private at = new THREE.Vector3(1e12, 0, 0);
@@ -131,7 +136,7 @@ export class StreetLife {
       const along = side < 2, sgn = side & 1 ? 1 : -1, line = (along ? o.cx : o.cy) + (side & 1), w = walkWidth(line), edge = (along ? o.lot : [o.lot[2], o.lot[3]])[side & 1]!, a = along ? o.lot[2] : o.lot[0], b = along ? o.lot[3] : o.lot[1];
       /** Along the pavement, and out from the building line. */
       const P = (p: number, q: number): [number, number] => (along ? [edge + sgn * q, p] : [p, edge + sgn * q]), D = (p: number, q: number): [number, number] => (along ? [sgn * q, p] : [p, sgn * q]);
-      const n = Math.round(((b - a) / 15) * full * (w > 4 ? 1.25 : 1) * r.range(0.8, 1.2));
+      const n = Math.round(((b - a) / 8.5) * full * (w > 4 ? 1.25 : 1) * r.range(0.8, 1.2));
       for (let i = 0; i < n; i++) {
         const p = a + 3 + ((i + r.range(0.15, 0.85)) / n) * (b - a - 6), wall = !s.yard && this.roof(o, ...P(p, -0.9)) > -Infinity, what = r.weighted([['knot', 4], ['alone', 2], ['window', wall ? 4 : 0], ['queue', wall ? 0.7 : 0], ['music', w > 4 ? 0.5 : 0]] as const);
         if (what === 'knot') { const m = r.weighted([[2, 5], [3, 2.5], [4, w > 4 ? 1.5 : 0]] as const); knot(...P(p, r.chance(0.6) ? w - 1.15 : 0.95), m); }
@@ -142,7 +147,7 @@ export class StreetLife {
       }
     }
     if (s.yard) {
-      const [x0, x1, z0, z1] = o.lot, n = Math.round(((x1 - x0) * (z1 - z0)) / 520 * full * (o.kind === 'park' ? 0.8 : 1.2));
+      const [x0, x1, z0, z1] = o.lot, n = Math.round(((x1 - x0) * (z1 - z0)) / 330 * full * (o.kind === 'park' ? 0.8 : 1.2));
       for (let i = 0; i < n; i++) { const x = r.range(x0 + 4, x1 - 4), z = r.range(z0 + 4, z1 - 4); knot(x, z, r.weighted([[2, 4], [3, 3], [4, 2], [5, 1]] as const), o.kind === 'park' && r.chance(0.5) ? 2 : 0); }
       const x = r.range(x0, x1) * 0.4, z = r.range(z0, z1) * 0.4, a = r.range(0, 6.28);
       player(x, z, Math.cos(a), Math.sin(a));
@@ -213,7 +218,7 @@ export class StreetLife {
     }
     this.lanes = this.byways().filter((l) => l.pos.distanceToSquared(f) < 170 * 170);
     scenes.sort((p, q) => p.d - q.d);
-    let room = this.slots * 0.56 * this.busy;
+    let room = this.slots * STILL * this.busy;
     const keep = new Set<Scene>();
     for (const q of scenes) { if (room < q.spots.length) break; keep.add(q); room -= q.spots.length; }
     for (const [k, s] of this.sites) {
@@ -343,11 +348,12 @@ export class StreetLife {
       if (f.distanceToSquared(this.at) > 400 * 400) this.first = true;
       this.at.copy(f);
       const here = this.near.reduce<Site | null>((b, s) => (!b || s.corner[0]!.distanceToSquared(f) < b.corner[0]!.distanceToSquared(f) ? s : b), null)?.look.lively ?? 0.7;
+      this.lively = here;
       this.busy = 1 - night * (0.62 - 0.5 * here);
       this.gather(f);
       if (this.near.length) {
-        const r = this.rng, most = this.slots * this.busy;
-        while (this.free.length > 3 && this.people.length < most) {
+        const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
+        while (this.free.length > 3 && out() < most) {
           const g: Party = { who: [], lane: null, end: 0, pet: r.chance(0.13) ? r.range(0.1, 1) : 0, site: this.near[0]!, from: 0, to: 1, over: -1, goal: V(), lat: 0, pace: r.range(0.95, 1.55), waiting: false, yard: false, p: V(), dir: V(), dodge: 0, h: 0, tick: r.int(0, 30) };
           this.send(g, f);
           const kids = r.chance(0.16), n = kids ? r.int(2, 4) : r.weighted([[1, 5], [2, 3.6], [3, 0.8]] as const);
@@ -357,10 +363,11 @@ export class StreetLife {
           this.parties.push(g);
         }
         // The town goes to bed.
-        while (this.people.length > most + 12 && this.parties.length) this.parties.pop()!.who.forEach((p) => this.leave(p));
+        while (out() > most + 12) this.parties.pop()!.who.forEach((p) => this.leave(p));
       }
       this.first = false;
     }
+    if (this.turn % 20 === 0) this.stir += (Math.min(1, this.people.reduce((n, p) => { const d = p.p.distanceToSquared(f); return n + (d < 2500 ? 1 / (1 + d / 140) : 0); }, 0) / 6) - this.stir) * 0.4;
     const phase = (time % 3600) / BLOCK;
     for (const g of this.parties) this.walk(g, dt, phase, f);
     for (const s of this.near) for (const c of s.scenes) if (c.who) for (const p of c.who) {

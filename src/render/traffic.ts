@@ -207,6 +207,9 @@ export class Traffic {
   private built = false;
   /** Lamps count for less under a bright sky. */
   private dusk = 1;
+  /** 1 for somebody down in the air of a world: there a ship is a shape in the sky, not a light with a wake. And how dark it is. */
+  private low = 0;
+  private dark = 1;
   private groundTurn = 0;
 
   constructor(private world: World, private stations: Station[]) {
@@ -1070,6 +1073,8 @@ export class Traffic {
     fx.reset();
     this.built = false;
     this.dusk = 0.3 + 0.7 * this.world.sky.brightness.value;
+    this.low = n.giant || !n.terrain ? 0 : smoothstep(12e3, 7e3, cam.distanceTo(n.pos) - n.def.radius);
+    this.dark = smoothstep(0.3, 0.9, this.world.sky.brightness.value);
     eye.copy(cam).sub(this.last);
     ahead.set(0, 0, -1).applyQuaternion(this.world.camera.quaternion);
     for (const s of this.ships) {
@@ -1077,6 +1082,9 @@ export class Traffic {
       a.copy(s.pos).sub(this.last);
       const d = Math.max(s.pos.distanceTo(cam), 1), px = (s.radius / d) * half;
       if (d > s.radius * 6 && this.behind(a.x, a.y, a.z, d)) continue;
+      // Down here whoever is too far off to have a shape is not there. Those fighting, or waited for, stay in sight.
+      const calm = s.fight || s.hail > 0 || s.id === this.courted ? 0 : this.low, near = 1 - calm * (1 - smoothstep(4, 9, px));
+      if (near < 0.02) continue;
       const q = this.fleets.get(`${s.cls}/${s.faction}/${s.variant}`)!;
       q1.copy(s.own);
       if (s.body) q1.premultiply(s.body.quat);
@@ -1084,35 +1092,36 @@ export class Traffic {
       if (px > 0.8 && s.here > 0.02) {
         // Warping ships stretch along their course. Those coming down to land only dwindle.
         const z = s.here < 1 ? (s.job === 'climb' && s.leg < 0 ? s.here : 1 + (1 - s.here) * 7) : 1;
-        m4.compose(a, q1, z === 1 ? one : scale.set(s.here, s.here, z));
+        m4.compose(a, q1, z === 1 && near === 1 ? one : scale.set(s.here, s.here, z).multiplyScalar(near));
         this.hull(q, s.cls, px, m4, Math.min(lit, 2.5), hail, (s.seed % 997) / 997, 1 - s.hull / s.hullMax);
       }
       // Far away the engines and lamps are all there is to see.
       b.set(0, 0, 1).applyQuaternion(q1);
       const [R, G, B] = q.hot;
-      const e = s.shape.engines, many = px > 12 ? e.length : 1, k = lit * s.here;
+      const e = s.shape.engines, many = px > 12 ? e.length : 1, k = lit * s.here * near * (1 - calm * 0.75 * (1 - 0.5 * this.dark));
       for (let i = 0; i < many; i++) {
         const g = e[i]!, r = many === 1 && e.length > 1 ? g[3] * 1.8 : g[3];
         if (many === 1 && e.length > 1) c.set(0, 0, g[2]); else c.set(g[0], g[1], g[2]);
         c.applyQuaternion(q1).add(a);
-        fx.add(c.x, c.y, c.z, r * 5.5, R * k * 3.4, G * k * 3.4, B * k * 3.4);
-        if (px > 3 && k > 0.12) fx.add(c.x, c.y, c.z, r * 0.95, R * k * 5, G * k * 5, B * k * 5, 0, b.x, b.y, b.z, r * (4 + 16 * Math.min(k, 1.6)));
+        fx.add(c.x, c.y, c.z, r * (5.5 - 3 * calm), R * k * 3.4, G * k * 3.4, B * k * 3.4);
+        if (px > 3 && k > 0.12) fx.add(c.x, c.y, c.z, r * 0.95, R * k * 5, G * k * 5, B * k * 5, 0, b.x, b.y, b.z, r * (4 + (16 - 12 * calm) * Math.min(k, 1.6)));
       }
       const nav = s.shape.navs, m = px > 5 ? nav.length : Math.min(nav.length, 3);
       for (let i = 0; i < m; i++) {
-        const l = nav[i]!, w = 5 * s.here * hail;
+        const l = nav[i]!, w = 5 * s.here * hail * near * (1 - calm * (1 - 0.45 * this.dark));
+        if (w < 0.05) continue;
         c.set(l.p[0], l.p[1], l.p[2]).applyQuaternion(q1).add(a);
-        const bl = l.blink > 0 ? Math.floor(l.blink) + ((l.blink + (s.seed % 89) / 89) % 1) * 0.98 + 0.01 : 0;
+        const bl = l.blink > 0 && calm < 0.5 ? Math.floor(l.blink) + ((l.blink + (s.seed % 89) / 89) % 1) * 0.98 + 0.01 : 0;
         fx.add(c.x, c.y, c.z, l.size * 1.3, l.c[0] * w, l.c[1] * w, l.c[2] * w, bl);
       }
-      if (s.job !== 'form' || s.cls !== 'interceptor') this.torch(a, s.vel, d, half, s.here, q.hot, s.rail ? 0.55 + ((s.seed >>> 8) % 100) / 120 : 0.8, s.fight ? 260 : s.job === 'cruise' || s.job === 'form' ? 1100 : 16e3);
+      if (s.job !== 'form' || s.cls !== 'interceptor') this.torch(a, s.vel, d, half, s.here * (1 - calm), q.hot, s.rail ? 0.55 + ((s.seed >>> 8) % 100) / 120 : 0.8, s.fight ? 260 : s.job === 'cruise' || s.job === 'form' ? 1100 : 16e3);
     }
     if (this.home) for (const r of this.routes) this.lanes(r, half, dt);
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const s = this.sparks[i]!;
       s.t += dt / 0.9;
       if (s.t >= 1) { this.sparks.splice(i, 1); continue; }
-      const k = Math.pow(1 - s.t, 3), g = s.size * (0.5 + s.t);
+      const k = Math.pow(1 - s.t, 3) * (1 - 0.97 * this.low), g = s.size * (0.5 + s.t);
       s.p.addScaledVector(s.v, dt);
       a.copy(s.p).sub(this.last);
       fx.add(a.x, a.y, a.z, g, 7 * k, 9 * k, 14 * k);
@@ -1177,6 +1186,8 @@ export class Traffic {
       }
       if (here < 0.02 || this.behind(a.x, a.y, a.z, d)) continue;
       const q = this.fleets.get(`${s.cls}/${this.home!.id}/${s.variant}`), size = q?.hull.radius ?? 100, px = (size / d) * half;
+      const near = 1 - this.low * (1 - smoothstep(4, 9, px));
+      if (near < 0.02) continue;
       if (px > 0.8 && q) {
         up.copy(l.up);
         if (body) up.applyQuaternion(body.quat);
@@ -1184,9 +1195,10 @@ export class Traffic {
         tx.copy(up).cross(tz).normalize();
         m4.makeBasis(tx, ty.copy(tz).cross(tx), tz).setPosition(a);
         if (here < 1) m4.scale(scale.set(here, here, 1 + (1 - here) * 7));
+        if (near < 1) m4.scale(scale.setScalar(near));
         this.hull(q, s.cls, px, m4, 0.8, 1, (s.seed % 997) / 997);
       }
-      this.torch(a, f, d, half, here, HOT[this.home!.style], 0.55 + ((s.seed >>> 8) % 100) / 120);
+      this.torch(a, f, d, half, here * (1 - this.low), HOT[this.home!.style], 0.55 + ((s.seed >>> 8) % 100) / 120);
     }
   }
   /** The light a lane ship is known by from far off: held to a few pixels, fading with distance, drawn out along its course. */

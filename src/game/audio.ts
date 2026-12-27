@@ -15,6 +15,8 @@ export interface AudioState {
   /** 0 to 1 nearness of the sea when low. */
   water: number;
   night: number; life: number;
+  /** Streets all round: how much of a town this is, how many people are close by, and how late it stays up. All 0 to 1. */
+  town?: number; crowd?: number; lively?: number;
 }
 export type StepKind = 'soft' | 'rock' | 'snow' | 'sand';
 
@@ -264,6 +266,24 @@ export class Audio {
       loop(cut > 1000 ? white : brown, filter('lowpass', cut, 0.3, cut > 1000 ? gain(0.13, g) : g), rate);
     }
     set.sea = sea.gain;
+    // A town: tyres and fans a street away, and a crowd whose words cannot be made out.
+    const hum = gain(0, sfx), swell = gain(1, hum);
+    loop(brown, filter('lowpass', 210, 0.4, swell), 0.9);
+    loop(brown, filter('bandpass', 620, 0.5, gain(0.32, swell)), 1.4);
+    for (const [f, d] of [[0.047, 0.2], [0.083, 0.17], [0.021, 0.18]] as const) osc('sine', f, gain(d)).connect(gain(d)).connect(swell.gain);
+    set.hum = hum.gain;
+    const talk = gain(0, sfx);
+    talk.connect(gain(0.35, hall));
+    // Four knots of talkers, each a throat and a mouth that open and close at the pace of speech.
+    for (const [f0, f1, rate, pan] of [[380, 1150, 3.1, -0.7], [460, 1500, 4.3, 0.6], [330, 980, 2.6, 0.15], [540, 1750, 3.7, -0.25]] as const) {
+      const p = ctx.createStereoPanner(), g = gain(0.5);
+      p.pan.value = pan;
+      g.connect(p).connect(talk);
+      loop(brown, filter('bandpass', f0, 5, g), 1.7);
+      loop(white, filter('bandpass', f1, 7, gain(0.075, g)), 0.8);
+      for (const [r, d] of [[rate, 0.2], [rate * 0.61, 0.16], [rate * 0.137, 0.22]] as const) osc('sine', r, gain(d)).connect(g.gain);
+    }
+    set.talk = talk.gain;
     // Jetpack.
     const jet = gain(0, sfx);
     loop(white, filter('bandpass', 900, 0.5, gain(0.5, jet)), 0.9);
@@ -323,6 +343,10 @@ export class Audio {
     this.to('rushF', 260 + 1500 * q, 0.4);
     this.to('wind', out ? 0.42 * saturate(s.wind) * Math.sqrt(air) : fly ? 0.07 * saturate(s.wind) * air : 0, 0.9);
     this.to('sea', here ? 0.3 * saturate(s.water) * (out ? 1 : 0.4) : 0, 0.9);
+    const town = here ? saturate(s.town ?? 0) * Math.sqrt(air) * (out ? 1 : 0.3) : 0, crowd = saturate(s.crowd ?? 0), late = 1 - s.night * (0.75 - 0.6 * (s.lively ?? 0.6));
+    this.to('hum', 0.17 * town * (0.45 + 0.55 * late), 1.2);
+    this.to('talk', 0.2 * town * (0.12 + 0.88 * crowd) * (0.4 + 0.6 * late), 1.4);
+    if (town > 0.15) this.street(town, crowd, late, s.lively ?? 0.6);
     this.to('jet', out && this.jetOn ? 0.24 : 0, this.jetOn ? 0.05 : 0.14);
     this.to('warp', s.mode === 'warp' ? 0.34 : 0, 0.7);
     const duck = s.mode === 'warp' ? 0.35 : 0.8 - 0.22 * Math.max(bo, th * 0.5);
@@ -333,7 +357,7 @@ export class Audio {
 
     const low = here && (air > 0.12 || out);
     this.score(s.mode === 'map' ? 'map' : !low ? 'space' : s.life > 0.15 ? 'alive' : 'dead', saturate(s.night) * (low ? 1 : 0));
-    if (out && s.life > 0.1) this.wildlife(s.life, s.night, air);
+    if (out && s.life > 0.1 && town < 0.5) this.wildlife(s.life, s.night, air);
   }
 
   // -------------------------------------------------------------- the score
@@ -464,6 +488,50 @@ export class Audio {
         t += d + rand(0.05, 0.2);
       }
     }
+  }
+
+  private nextStreet = 0;
+  private nextBar = 0;
+  private tune: readonly number[] = [];
+  /** What a town does now and then: somebody passes overhead, a horn a few streets off, a clock, a tune through a door. */
+  private street(town: number, crowd: number, late: number, lively: number) {
+    const now = this.ctx!.currentTime, pan = rand(-0.8, 0.8);
+    if (now >= this.nextStreet) {
+      this.nextStreet = now + rand(2.5, 9) / (0.4 + late * 0.8);
+      const what = Math.random(), v = town * rand(0.5, 1);
+      if (what < 0.5) {
+        // Something with fans going by.
+        const f = rand(260, 480);
+        this.hiss(true, 'bandpass', f * 1.5, f * 0.8, 0.9, now + 0.05, rand(0.7, 1.3), rand(1.4, 2.6), 0.16 * v, 0.25, pan);
+        this.tone('triangle', f * 0.62, f * 0.5, now + 0.05, 1, 1.8, 0.01 * v, { pan, cut: 700, hall: 0.4 });
+      } else if (what < 0.68) {
+        const f = pick([311, 349, 392]) * rand(0.97, 1.03), n = pick([1, 1, 2]);
+        for (let i = 0; i < n; i++) for (const k of [1, 1.26]) this.tone('sawtooth', f * k, f * k * 0.995, now + 0.05 + i * 0.32, 0.03, 0.2, 0.007 * v, { pan, cut: 850, hall: 1.4, hold: n > 1 ? 0.08 : 0.3 });
+      } else if (what < 0.8) {
+        // The elevated line: a long breath over the joints in the beam.
+        this.hiss(true, 'lowpass', 260, 420, 0.5, now + 0.05, 2.2, 3.4, 0.3 * v, 0.3, pan);
+        for (let i = 0; i < 6; i++) this.tone('sine', 96, 70, now + 1 + i * 0.42, 0.01, 0.12, 0.02 * v, { pan });
+      } else if (what < 0.8 + 0.14 * crowd) {
+        // Somebody laughs.
+        const f = rand(210, 380);
+        for (let i = 0, n = 3 + Math.floor(rand(0, 4)); i < n; i++) this.tone('triangle', f * (1.15 - i * 0.05), f * (0.9 - i * 0.04), now + 0.05 + i * 0.17, 0.03, 0.1, 0.011 * v, { pan, cut: 1500, hall: 0.8 });
+      } else if (lively < 0.75) for (let i = 0; i < 2; i++) for (const [k, a] of [[1, 1], [2.76, 0.3], [5.4, 0.1]] as const) this.tone('sine', 392 * k * (i ? 0.75 : 1), 392 * k * (i ? 0.75 : 1), now + 0.05 + i * 1.3, 0.01, 2.6 / Math.sqrt(k), 0.011 * a * v, { pan: 0.4, hall: 1.2 });
+    }
+    // Music from indoors, bar by bar, with the top taken off by a wall. Quiet stretches in between.
+    if (now < this.nextBar) return;
+    if (!this.tune.length || Math.random() < 0.12) {
+      this.tune = this.tune.length ? [] : Array.from({ length: 8 }, () => (Math.random() < 0.3 ? -99 : pick([0, 3, 5, 7, 10, 12, 15])));
+      if (!this.tune.length) { this.nextBar = now + rand(8, 26); return; }
+    }
+    const beat = 0.27, root = 45, v = 0.02 * town * (0.25 + 0.75 * crowd) * late * (0.4 + 0.6 * lively);
+    this.nextBar = now + beat * 8;
+    if (v < 0.001) return;
+    this.tune.forEach((n, i) => {
+      const t = now + 0.12 + i * beat;
+      if (i % 2 === 0) this.tone('sine', 82, 44, t, 0.006, 0.14, v * 1.5, { pan: 0.35, cut: 300 });
+      if (i % 4 === 0) this.tone('triangle', hz(root - 12), hz(root - 12), t, 0.02, 0.4, v * 1.1, { pan: 0.35, cut: 420 });
+      if (n > -99) this.tone('triangle', hz(root + 12 + n), hz(root + 12 + n), t, 0.012, 0.24, v * 0.8, { pan: 0.35, cut: 900, hall: 0.5 });
+    });
   }
 
   // -------------------------------------------------------------- one-shots

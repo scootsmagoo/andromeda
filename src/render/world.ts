@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inTown } from './weather';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { generateSystem } from '../universe/system';
 import type { StarRef, SystemDef } from '../universe/types';
@@ -127,6 +128,9 @@ export class World {
   }
 
   /** Lines everything up for a camera at `pos` looking along `quat`. */
+  /** How far into a town the camera is, 0 to 1. */
+  town = 0;
+  private spot = new THREE.Vector3();
   place(pos: THREE.Vector3, quat: THREE.Quaternion, focus: THREE.Vector3, dt: number) {
     this.camPos.copy(pos);
     this.camera.position.set(0, 0, 0);
@@ -136,6 +140,9 @@ export class World {
     this.nearest = this.findNearest(pos);
     for (const p of this.planets) p.update(pos, this.viewRot, this.time, this.pool, p === this.nearest);
     for (const k of ['uPC', 'uSunV', 'uSunE', 'uTau', 'uSkyAmb', 'uStarAmb'] as const) (this.lit[k].value as THREE.Vector3).copy(this.nearest.lit[k].value as THREE.Vector3);
+    const over = pos.distanceTo(this.nearest.pos) - this.nearest.def.radius;
+    this.town = over < 9000 ? inTown(this.nearest, this.nearest.toLocal(pos, this.spot)) * smoothstep(9000, 2500, over) : 0;
+    this.lit.uTown.value = this.self.uTown.value = this.nearest.lit.uTown.value = this.town;
     this.lit.uPR.value = this.nearest.lit.uPR.value;
     this.lit.uAtmoH.value = this.nearest.lit.uAtmoH.value;
     for (const k of ['uPC', 'uSunV', 'uSunE', 'uTau', 'uSkyAmb', 'uStarAmb'] as const) (this.self[k].value as THREE.Vector3).copy(this.lit[k].value as THREE.Vector3);
@@ -184,7 +191,8 @@ export class World {
     const mu = pos.clone().sub(n.pos).divideScalar(r).dot(n.sunDir);
     const near = 1 - smoothstep(n.def.radius * 0.02, n.def.radius * 0.35, alt);
     const day = smoothstep(-0.12, 0.22, mu);
-    const ground = 2.3 * (1 - day) + 0.6 * day;
+    // In town the eye settles on the shady side of the street.
+    const ground = 2.3 * (1 - day) + (0.6 + 0.14 * this.town) * day;
     const base = 0.36 + 0.2 * this.indoors;
     const target = base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);

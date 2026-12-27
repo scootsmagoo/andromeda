@@ -7,6 +7,7 @@ import { FxFollow, SlowWork, cellsAround, sdfMesh, tangents, type Cell, type Sdf
 import { patchLit } from './lit';
 import type { PlanetBody } from './planet';
 import { DEPTH_GLSL, LIT_PARS } from './shaders/common';
+import { inTown } from './weather';
 import type { World } from './world';
 
 /** What the surveyors left. One voice throughout: exact, tired, fond of the galaxy, and gone. */
@@ -478,6 +479,8 @@ export class Monoliths {
     for (const k of this.kinds.values()) if (k) k.n = 0;
     const m = new THREE.Matrix4(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     const pos = this.beams!.geometry.getAttribute('aPos') as THREE.InstancedBufferAttribute, up = this.beams!.geometry.getAttribute('aUp') as THREE.InstancedBufferAttribute;
+    // From inside a town the sky is not full of signposts.
+    const open = 1 - inTown(this.body, f);
     let b = 0;
     for (const s of this.sites.values()) {
       if (!s) continue;
@@ -489,11 +492,11 @@ export class Monoliths {
         k.mesh.setMatrixAt(i, m.compose(v, s.q, sc.setScalar(s.s)));
         k.state.setXYZW(i, 0.16 + 0.84 * s.lit, s.ph, s.s, 0);
       }
-      if (s.lit > 0.01 && b < CAP) {
+      if (s.lit * open > 0.01 && b < CAP) {
         const far = 1 - smoothstep(4500, 6800, s.p.distanceTo(f));
         pos.setXYZW(b, v.x, v.y, v.z, s.ph);
         v.copy(s.p).normalize();
-        up.setXYZW(b++, v.x, v.y, v.z, s.lit * far);
+        up.setXYZW(b++, v.x, v.y, v.z, s.lit * far * open);
       }
     }
     for (const k of this.kinds.values()) if (k) {

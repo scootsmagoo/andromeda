@@ -1,0 +1,68 @@
+import type { Vec3 } from '../core/math';
+import { Rng } from '../core/rng';
+import type { CitySite } from './terrain';
+
+/** What a surface is made of. The city material draws each its own way. */
+export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11,
+  /** Row of shop fronts, brickwork with windows, striped cloth, planks, still water, big lit picture, clipped hedge. */
+  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18 } as const;
+export type SkinId = (typeof Skin)[keyof typeof Skin];
+
+/** An upright prism in block coordinates: metres along the block's own two street directions, from its centre. */
+export interface Vol {
+  x: number; z: number;
+  /** Half extents: centre to the middle of a side. */
+  hx: number; hz: number;
+  /** Bottom and roof above the block's ground level. */
+  b: number; t: number;
+  /** Sides: 4, 6, 8, or 20 for round. */
+  n: number;
+  /** Width at the top over width at the bottom. */
+  taper: number;
+  skin: SkinId;
+  /** The parts of one building share a seed, and with it their colour and storey height. */
+  seed: number;
+}
+export type BlockKind = 'built' | 'mega' | 'park' | 'plaza' | 'port' | 'quarter' | 'landmark';
+/** Neighbourhoods, a few blocks each: what goes on there decides what gets built. */
+export type Ward = 'core' | 'mid' | 'market' | 'old' | 'works' | 'garden' | 'suburb';
+export interface Block {
+  key: number; face: number; cx: number; cy: number;
+  kind: BlockKind;
+  ward: Ward;
+  /** Grass rather than paving between the houses. */
+  lawn: boolean;
+  /** 0 outskirts to 1 heart. */
+  density: number;
+  dir: Vec3;
+  /** Unit street directions at the centre and the block's size along them. Not quite square near cube corners. */
+  eu: Vec3; ev: Vec3; lu: number; lv: number;
+  /** Open ground inside the pavements: x0, x1, z0, z1. */
+  lot: [number, number, number, number];
+  ground: number;
+  vols: Vol[];
+  /** Raised deck with sloping sides, for ports. */
+  slab: { hx: number; hz: number; t: number; qx: number; qz: number } | null;
+  site: CitySite | null;
+}
+
+/** Puts prisms into a block. `next` starts another building. */
+export class Pen {
+  private seed: number;
+  constructor(private o: Block, readonly r: Rng) { this.seed = r.seed(); }
+  next() { this.seed = this.r.seed(); }
+  add(x: number, z: number, hx: number, hz: number, b: number, t: number, n: number, taper: number, skin: SkinId) {
+    if (hx > 0.05 && hz > 0.05 && t > b) this.o.vols.push({ x, z, hx, hz, b, t, n, taper, skin, seed: this.seed });
+  }
+  box(x: number, z: number, hx: number, hz: number, b: number, t: number, skin: SkinId, taper = 1) { this.add(x, z, hx, hz, b, t, 4, taper, skin); }
+  drum(x: number, z: number, r: number, b: number, t: number, skin: SkinId, taper = 1, n = 20) { this.add(x, z, r, r, b, t, n, taper, skin); }
+  /** A round roof in slices, each a cone cut short. Returns its top. */
+  dome(x: number, z: number, r: number, b: number, skin: SkinId, squash = 1, slices = 3, n = 20): number {
+    for (let i = 0; i < slices; i++) {
+      const a = (i / slices) * 1.46, c = ((i + 1) / slices) * 1.46;
+      this.drum(x, z, r * Math.cos(a), b + r * squash * Math.sin(a), b + r * squash * Math.sin(c), skin, Math.cos(c) / Math.cos(a), n);
+    }
+    return b + r * squash * 0.994;
+  }
+  mast(x: number, z: number, w: number, b: number, t: number) { this.drum(x, z, w, b, t, Skin.Metal, 0.2, 8); }
+}

@@ -1,5 +1,5 @@
 // Stills of cities as a visitor sees them, one per people: node tools/shot.mjs tools/citylook.mjs [style ...] with SUN and VIEW set.
-// VIEW: any of port street road sky air low, comma separated. STYLE names: brass clean patched crystal organic, or a style with "-world".
+// VIEW: any of port street road sky air low plaza park shops yard corner over, comma separated. STYLE names: brass clean patched crystal organic, or a style with "-world".
 import { writeFileSync } from 'node:fs';
 export default async (page, shot, base, args) => {
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
@@ -15,7 +15,7 @@ export default async (page, shot, base, args) => {
       document.querySelectorAll('.hud-banner.on').forEach((e) => e.classList.remove('on')); document.querySelectorAll('.hud-toast').forEach((e) => e.remove()); w.draw = () => {};
       const t0 = performance.now(); let n = 0; for (let i = 0; i < 1500 && performance.now() - t0 < 25e3; i++) { n = i; g.step(1e-4); await new Promise((r) => setTimeout(r, 4)); if (!w.pool.pending && !g.locals.city?.busy && i > 40) break; }
       g.fade = 1; w.draw = draw; const t1 = performance.now(); g.step(1e-4); window.pic = w.renderer.domElement.toDataURL('image/jpeg', 0.9);
-      return { waited: [n, Math.round(t1 - t0), w.pool.pending, g.locals.city?.busy], drew: Math.round(performance.now() - t1), mode: g.mode, tris: w.renderer.info.render.triangles, calls: w.renderer.info.render.calls };
+      return { waited: [n, Math.round(t1 - t0), w.pool.pending, g.locals.city?.busy], drew: Math.round(performance.now() - t1), mode: g.mode, street: (() => { let t = 0, d = 0, soup = 0, blocks = 0; const c = g.locals.city; if (!c) return null; for (const i of c.rings[0]?.tiles.values() ?? []) { blocks += 4; for (const m of i.group.children) { const n = m.geometry.index.count / 3 * (m.geometry.instanceCount && m.geometry.isInstancedBufferGeometry ? m.geometry.instanceCount : 1); t += n; d++; if (i.soup === m.geometry) soup += n; } } let trees = 0; for (const a of c.trees?.tiles.values() ?? []) for (const m of [a].flat()) { trees += m.count * m.geometry.index.count / 3; d++; } return { perBlock: Math.round(t / blocks), soup: Math.round(soup / blocks), trees: Math.round(trees / blocks), drawsPerTile: +(d / (blocks / 4)).toFixed(1), tiles: blocks / 4 }; })(), tris: w.renderer.info.render.triangles, calls: w.renderer.info.render.calls };
     };
     window.hour = (b, d, want) => { let best = 0, bm = 9; for (let i = 0; i < 90; i++) { w.spinPlanets(g.time + (i / 90) * b.def.day); const u = d.clone().normalize().applyQuaternion(b.quat).dot(b.sunDir); if (Math.abs(u - want) < bm) { bm = Math.abs(u - want); best = (i / 90) * b.def.day; } } g.time += best; w.spinPlanets(g.time); return bm; };
     // A camera held where `fixed` says, in planet axes: from, to, up.
@@ -26,9 +26,9 @@ export default async (page, shot, base, args) => {
   const go = async (name, fn, arg) => { const t = Date.now(); const r = await page.evaluate(fn, arg).catch((e) => `FAILED ${e.message.split('\n')[0]}`); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
   const sun = +(process.env.SUN ?? 0.45), views = (process.env.VIEW ?? 'street,air').split(',');
   for (const want of args.length ? args : ['clean']) {
-    const at = await go(`land ${want}`, async ([want, sun]) => {
+    const at = await go(`land ${want}`, async ([want, sun, nth]) => {
       const { decodeAddress } = await import('/src/universe/galaxy.ts'), { FACTIONS } = await import('/src/universe/civ.ts'), g = andromeda, [style, world] = want.split('-');
-      window.fixed = null; if (g.mode === 'foot') g.board();
+      window.fixed = null; window.SKIP = nth; if (g.mode === 'foot') g.board();
       let m = null;
       const look = () => g.locals.marks.find((m) => (world ? !m.city && !m.station && m.body.terrain?.cityWorld : m.city) && FACTIONS[m.body.def.cities[0]?.faction ?? g.world.sys.civ.faction?.id ?? 1].style === style);
       const homes = g.save.places.map((p) => decodeAddress(p.address)); for (const n of homes) { g.arrive(n, -1); m = look(); if (m) break; }
@@ -38,11 +38,24 @@ export default async (page, shot, base, args) => {
       g.travel(m.key, 'appear'); await run(3); g.input.fake('KeyE', true); await run(0.05); g.input.fake('KeyE', false); await run(1);
       const b = g.walker.on.body, L = g.locals.city.layout, up = g.walker.pos.clone().normalize(), W = L.walks(up.x, up.y, up.z, 700, 200).filter((q) => q.length > 90);
       window.VIEWS = { b, up, W, L }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
-    }, [want, sun]);
+    }, [want, sun, +(process.env.NTH ?? 0)]);
     if (!Array.isArray(at)) continue;
     for (const v of views) {
       await go(v, async (v) => {
         const g = andromeda, w = g.walker, { b, W, up } = VIEWS, R = b.def.radius; window.fixed = null;
+        // Stand inside the nearest square, park or yard, or face a row of shops.
+        const KIND = { plaza: 'plaza', plaza2: 'plaza', over: 'plaza', park: 'park', shops: 'built', yard: 'built', corner: 'built' }[v];
+        if (KIND) {
+          const L = VIEWS.L, c = L.toCell(up.x, up.y, up.z), found = [];
+          for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) found.push([Math.hypot(i, j), i, j]);
+          found.sort((a, b) => a[0] - b[0]); let o = null, skip = +(window.SKIP ?? 0) + (v === 'plaza2' ? 1 : 0);
+          for (const [, i, j] of found) { const q = L.block(c.face, c.cx + i, c.cy + j); if (q?.kind === KIND && (KIND !== 'built' || q.density > 0.4 || i * i + j * j > 60) && skip-- <= 0) { o = q; break; } }
+          if (!o) return `no ${KIND}`;
+          const X = o.lu / 2, Z = o.lv / 2, [fx, fz, tx, tz, h, ty] = { plaza: [o.lot[0] + 6, o.lot[2] + 22, 10, 30, 1.8, 1], plaza2: [o.lot[1] - 6, o.lot[3] - 12, 0, 0, 1.8, 1.5], over: [o.lot[0] - 10, o.lot[2] - 10, 0, 0, 38, 0], park: [o.lot[0] + 16, o.lot[2] + 30, 10, 10, 1.8, 1.4], shops: [-20, o.lot[2] - 10.5, 6, o.lot[2], 1.8, 2.6], yard: [0, o.lot[2] + 20, 8, 60, 1.8, 1], corner: [o.lot[0] - 14, o.lot[2] - 14, 40, o.lot[2] + 6, 1.9, 3] }[v], T = L.terrain;
+          const spot = (x, z, y) => { const d = L.at(o, x, z, [0, 0, 0]); return new V(...d).multiplyScalar(R + T.height(...d) + y); }, a = spot(fx, fz, 0.2), b2 = spot(tx, tz, ty), u = a.clone().normalize();
+          w.pos.copy(a); w.enter(a.clone().applyQuaternion(b.quat).add(b.pos), b2.clone().sub(a).normalize().applyQuaternion(b.quat)); w.pos.copy(a); await run(1.5);
+          window.fixed = [spot(fx, fz, h), b2, u]; await run(0.3); const look = L.look(o); return [o.cx, o.cy, look.temper, +look.lively.toFixed(2)];
+        }
         const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30 }[v] ?? 30] ?? W[0];
         const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
         if (q) pos.addScaledVector(along, 12);

@@ -329,11 +329,13 @@ class Plan {
       if (!clear(cx, cz, 5) || this.out.some((f) => f.k !== 'string' && Math.abs(f.x - cx) < f.hx + 5 && Math.abs(f.z - cz) < f.hz + 5)) continue;
       for (let j = 0; j < 9; j++) { const a = j * 2.4, l = 1.3 + j * 0.42; this.put(j % 3 ? 'bush' : 'tree', cx + Math.cos(a) * l, cz + Math.sin(a) * l, 0.6, 0.6, j % 3 ? r.range(0.8, 1.8) : 0); }
     }
-    const trees = Math.round(55 + 45 * look.green), had = this.out.filter((f) => f.k !== 'string');
-    for (let i = 0; i < trees * 1.35; i++) {
-      const x = r.range(x0 + 4, x1 - 4), z = r.range(z0 + 4, z1 - 4), tree = i < trees;
-      if (!clear(x, z, tree ? 1.6 : 0.4) || had.some((f) => Math.abs(f.x - x) < f.hx + 1.2 && Math.abs(f.z - z) < f.hz + 1.2)) continue;
-      this.put(tree ? 'tree' : 'bush', x, z, 0.5, 0.5, tree ? 0 : r.range(0.6, 1.7));
+    // The rest by a loose grid, so that no lawn is left bare: a tree, a shrub or two, a bed of flowers.
+    const had = this.out.filter((f) => f.k !== 'string'), n = Math.round((x1 - x0) / 9.5), m = Math.round((z1 - z0) / 9.5);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const x = x0 + ((i + r.range(0.15, 0.85)) / n) * (x1 - x0), z = z0 + ((j + r.range(0.15, 0.85)) / m) * (z1 - z0), room = (e: number) => clear(x, z, e) && !had.some((f) => Math.abs(f.x - x) < f.hx + e && Math.abs(f.z - z) < f.hz + e), k = r.next();
+      if (k < 0.3 + 0.25 * look.green && room(1.6)) { this.put('tree', x, z, 0.5, 0.5, 0); if (r.chance(0.4)) this.put('bush', x + 1.1, z + r.range(-1, 1), 0.6, 0.6, r.range(0.6, 1.2)); }
+      else if (k < 0.75 && room(2.8)) this.put('bed', x, z, 2.4, 1.1, 0.3, false, r.range(0, 3.14));
+      else if (room(2)) for (let q = r.int(2, 3); q--;) this.put('bush', x + r.range(-1.2, 1.2), z + r.range(-1.2, 1.2), 0.6, 0.6, r.range(0.7, 1.6));
     }
   }
 

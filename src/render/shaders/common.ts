@@ -39,6 +39,7 @@ uniform vec3 uTau;      // vertical optical depth at sea level
 uniform float uAtmoH;
 uniform vec3 uSkyAmb;
 uniform vec3 uStarAmb;
+uniform float uTown;
 float airmass(float mu) { mu = max(mu, 0.0); return 1.0 / (mu + 0.085 * exp(-6.0 * mu)); }
 vec3 sunAt(vec3 vp) {
   vec3 q = vp - uPC;
@@ -60,7 +61,7 @@ vec3 skyAt(vec3 vp, vec3 n) {
   // Dusk skylight warms and fades.
   vec3 c = uSkyAmb * mix(vec3(1.0, 0.72, 0.62), vec3(1.0), smoothstep(-0.05, 0.3, mu)) * day * dens;
   float hemi = 0.62 + 0.38 * dot(n, up);
-  vec3 bounce = uSunE * 0.028 * max(mu, 0.0) * (0.5 - 0.5 * dot(n, up));
+  vec3 bounce = uSunE * 0.028 * max(mu, 0.0) * (0.5 - 0.5 * dot(n, up)) + uSunE * vec3(1.06, 1.0, 0.92) * (0.145 * uTown * sqrt(max(mu, 0.0)) * (1.0 - 0.25 * dot(n, up)));
   return c * hemi + bounce + uStarAmb * (0.7 + 0.3 * hemi);
 }
 `;

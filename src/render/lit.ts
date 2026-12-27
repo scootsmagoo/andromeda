@@ -22,13 +22,15 @@ export interface LitUniforms {
   [k: string]: THREE.IUniform;
   uPC: { value: THREE.Vector3 }; uPR: { value: number }; uSunV: { value: THREE.Vector3 }; uSunE: { value: THREE.Color };
   uTau: { value: THREE.Vector3 }; uAtmoH: { value: number }; uSkyAmb: { value: THREE.Color }; uStarAmb: { value: THREE.Color };
+  /** 0 in the open to 1 among pale walls and paving, which throw a good part of the sun about. */
+  uTown: { value: number };
   /** Lamps on the ground: view-space place and reach, and how bright. */
   uLampN: { value: number }; uLamp: { value: THREE.Vector4[] }; uLampC: { value: THREE.Vector3[] };
 }
 export const makeLit = (): LitUniforms => ({
   uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
   uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
-  uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uTown: { value: 0 }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
 });
 
 interface Hooks {

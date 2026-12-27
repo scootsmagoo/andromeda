@@ -100,7 +100,12 @@ void skinBody(vec3 vp, vec3 N) {
   float near = 1.0 - smoothstep(0.05, 0.4, fp);
 
   if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.05, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
-  if (vF.w > 2.5) { gAlb = vT.rgb * (0.4 + 0.3 * texture2D(uDetail, vG.xy / 5.0).r); return; }
+  if (vF.w > 2.5) {
+    // Soffits: boarded, with lamps let into them.
+    vec2 g = vG.xy / 2.4, c = (fract(g) - 0.5) * 2.4; float w = max(fp, 0.02), seam = clamp((0.035 - abs(abs(c.x) - 1.2)) / w + 0.5, 0.0, 1.0) * near;
+    float on = step(0.5, fract((floor(g.x) + floor(g.y)) * 0.5)) * step(3.0, min(vI.z, vI.w)), r = max(0.16, fp); gEmit = mix(uCLight, vec3(1.0, 0.85, 0.65), 0.6) * on * smoothstep(r, r * 0.6, length(c)) * (0.0256 / (r * r)) * mix(1.2, 5.0, night);
+    gAlb = mix(vT.rgb, vec3(0.3, 0.28, 0.25), 0.5) * (0.4 + 0.3 * texture2D(uDetail, vG.xy / 5.0).r) * (1.0 - 0.5 * seam); return;
+  }
   if (sk == 8) {
     gSoft = 0.0;
     // Landing deck: poured slabs, painted circles, a ring of lamps, burnt middles.
@@ -389,7 +394,7 @@ void skinBody(vec3 vp, vec3 N) {
 void citySkin(vec3 vp, vec3 N) {
   gDay = vec3(0.0); skinBody(vp, N);
   // Light thrown back by the street and the walls across it: warm, and most on faces turned from the sun.
-  gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.07 + 0.06 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
+  gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.035 + 0.05 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
   // Street lamps on whatever stands low, in pools along the walls.
   float mu = dot(normalize(vp - uPC), uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu); if (night > 0.0) gEmit += gAlb * mix(vec3(1.0, 0.6, 0.27), uCLight, 0.35) * night * 0.36 * exp(-max(vF.y, 0.0) / 6.0) * mix(0.55, 0.25 + 0.75 * pow(0.5 + 0.5 * cos(vF.x * 0.2732), 2.0), 1.0 - smoothstep(300.0, 900.0, length(vp))) * gSoft;
 }

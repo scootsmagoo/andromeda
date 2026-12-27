@@ -239,7 +239,7 @@ export class CityTraffic {
           float on = vK.y * mix(0.35, 1.0, night), far = smoothstep(150.0, 900.0, vFar);
           cGlow = vec3(1.0, 0.93, 0.82) * step(abs(vPart - 3.0), 0.5) * mix(step(0.45, abs(vL.x)), 1.0, far) * 9.0 * on;
           cGlow += vec3(1.0, 0.05, 0.025) * step(abs(vPart - 4.0), 0.5) * mix(1.0, 2.0, far) * 3.0 * on;
-          cGlow += uCLight * step(abs(vPart - 5.0), 0.5) * 1.4 * on;
+          cGlow += uCLight * step(abs(vPart - 5.0), 0.5) * (0.05 + 0.75 * smoothstep(0.5, 0.7, abs(vL.x))) * mix(1.0, 0.45, night) * on;
           // The roof: a lit sign on a taxi, a slow pair of lamps on the police.
           if (abs(vPart - 6.0) < 0.5) cGlow += (s < 0.965 ? vec3(1.0, 0.8, 0.35) * 2.0 : step(0.0, sin(uClock * 7.0) * vL.x) * (vL.x > 0.0 ? vec3(0.1, 0.25, 1.0) : vec3(1.0, 0.06, 0.05)) * 7.0) * on;
           if (rail) cGlow += vec3(1.0, 0.86, 0.62) * cGlass * step(1.2, abs(vL.x)) * mix(0.12, 0.85, night) * (0.8 + 0.2 * step(0.5, fract(vL.z / 1.7)));

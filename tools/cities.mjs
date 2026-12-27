@@ -86,6 +86,36 @@ export default async (page, shot, base, args) => {
     await go('down', async () => { const g = andromeda, C = g.cars; g.input.fake('KeyW', false); g.input.fake('KeyC', true); await run(14); g.input.fake('KeyC', false); const h = C.height(g.walker.on), s = C.speed; await tap('KeyE'); await run(1); return [h, s, g.mode, !!C.at, C.left.length, prompts()]; });
     await look(`drive-${kind}-3`);
   }
+  // To the port of a town, and out of the ship.
+  const downtown = async (kind, sun) => {
+    await land(kind, sun);
+    await go('quarter', async () => { const g = andromeda; await until((g) => g.downtown.here?.idle, 12); const D = g.downtown; return [D.name, D.list().map((v) => v.name), D.here.list.length, g.locals.regulars.length, D.here.origin.distanceTo(g.walker.pos), g.locals.city.layout.quarter && D.goal()]; });
+  };
+  const call = (t) => go(`at ${t}`, async (t) => { const g = andromeda; g.callOn(t, true); await run(0.6); return [g.mode, prompts()]; }, t);
+  // Walks straight at whoever minds a place, and speaks to them.
+  const speak = (id) => go(`speak ${id}`, async (id) => {
+    const g = andromeda, w = g.walker, on = w.on, q = g.locals.regulars.find((r) => r.id === id); if (!q) return 'nobody';
+    const p = q.post.front === q.post.pos ? q.post.pos.clone().addScaledVector(q.post.face, 1.4) : q.post.front.clone(); w.pos.copy(p); w.enter(p.clone().applyQuaternion(on.quat).add(on.pos), q.post.pos.clone().sub(p).applyQuaternion(on.quat)); w.pos.copy(p);
+    await run(0.8); const a = prompts(); await tap('KeyE'); await run(0.3); return [a, lines()];
+  }, id);
+  const pick = (re) => go(`pick ${re}`, async (re) => { const b = [...document.querySelectorAll('.talk button')].find((e) => new RegExp(re).test(e.innerText) && !e.disabled); if (!b) return ['no such answer', lines()]; b.click(); await run(0.2); return [lines(), toasts(), document.querySelector('.hud-goal')?.innerText]; }, re);
+  for (const kind of ['world', 'city']) if (part(`quarter-${kind}`)) {
+    await downtown(kind, 0.5);
+    await go('up', async () => { const g = andromeda, D = g.downtown, S = D.here, w = g.walker, p = S.global(10, 40, 78, new V()); g.callOn('hall', true); await run(1); window.fix = () => { g.camPos.copy(S.global(6, 46, 80, new V())).applyQuaternion(S.body.quat).add(S.body.pos); }; return g.people?.length; });
+    await go('air', async () => { const g = andromeda, S = g.downtown.here, w = g.walker; const p = S.global(0, 34, 60, new V()), c = S.global(0, 0, 4, new V()); g.save.third = w.third = false; w.pos.copy(p); w.enter(p.clone().applyQuaternion(w.on.quat).add(w.on.pos), c.clone().sub(p).applyQuaternion(w.on.quat)); w.pos.copy(p); w.pitch = -0.5; w.vel.set(0, 0, 0); return g.mode; });
+    await look(`quarter-${kind}-air`);
+    await go('weight', () => { const n = (o) => { let t = 0; o.traverse((m) => { if (m.isMesh && m.visible) t += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : m.geometry.isInstancedBufferGeometry ? m.geometry.instanceCount : 1); }); return Math.round(t / 1000); }, g = andromeda; return { quarter: n(g.downtown.here.group), people: n(g.locals.people.group), city: n(g.locals.city.root), cars: n(g.locals.city.traffic.root) }; });
+    await call('grocer'); await look(`quarter-${kind}-grocer`);
+    await call('night'); await look(`quarter-${kind}-night`);
+  }
+  if (part('people')) {
+    await downtown(process.env.KIND ?? 'city', 0.4);
+    for (const t of ['grocer', 'night', 'bar', 'den']) { await speak(`q:${t}`); await look(`people-${t}`); await page.evaluate(() => andromeda.talk.close()); }
+  }
+  if (part('shops')) {
+    await downtown('world', 0.4);
+    for (const t of ['clinic', 'tailor', 'plants', 'books', 'pets', 'garage', 'farm', 'hall']) { await speak(`q:${t}`); await look(`shops-${t}`); await page.evaluate(() => andromeda.talk.close()); }
+  }
   if (part('signs')) {
     await go('orbit', async () => { const g = andromeda; await capital('city'); const m = g.locals.marks.find((m) => m.city), b = m.body; hour(b, new V(m.city.x, m.city.y, m.city.z), 0.6); g.locals.update(0, g.time, g.focus(), g.flight.vel, g.camPos); const up = m.pos.clone().sub(b.pos).normalize(), s = new V(0, 1, 0).cross(up).normalize(); window.B = b; window.M = m; g.flight.place(b.pos.clone().addScaledVector(up.clone().addScaledVector(s, 0.5).normalize(), b.def.radius * 2.4), b.pos); g.flight.vel.set(0, 0, 0); await run(0.3); return tags(); });
     await look('signs-orbit');

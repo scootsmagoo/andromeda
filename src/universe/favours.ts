@@ -118,7 +118,7 @@ export function offers(seed: number, done: readonly string[], n = 4): Favour[] {
   return out;
 }
 
-export interface Errand { id: string; /** Which quarter it belongs to. */ at: string; seed: number; city: string; step: number; got: number[]; flags: string[]; /** Clock time it has to be done by. */ by?: number }
+export interface Errand { id: string; /** Which quarter it belongs to. */ at: string; seed: number; city: string; /** The system it is in, and what the place is called on its lists. */ star: string; key: string; step: number; got: number[]; flags: string[]; /** Clock time it has to be done by. */ by?: number }
 /** What the notebook says to do next. */
 export function noteOf(e: Errand): string {
   const s = FAVOUR[e.id]?.steps[e.step];

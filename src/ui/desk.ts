@@ -26,8 +26,15 @@ export interface Story {
   crew: { id: string; name: string; trade: string; does: string; party: boolean; aboard: boolean; full: boolean }[];
   bunks: number;
 }
+/** The quarter outside, when the player is near one. */
+export interface Quarter { name: string; venues: { trade: string; name: string; label: string }[]; /** Why nobody can walk in from here just now. */ off: string | null }
 export interface DeskHooks {
   places(): Place[];
+  quarter(): Quarter | null;
+  /** To the doorstep of a venue, or a marker over it. */
+  call(trade: string, how: 'appear' | 'mark'): void;
+  /** Things promised to people in cities. */
+  favours(): { title: string; note: string; city: string; here: boolean; go(how: Way): void }[];
   /** To exactly that place, in this system or another: there at once, or by warp and then down by itself. */
   go(key: string, how: Way, star?: StarRef): void;
   mark(key: string): void;
@@ -147,11 +154,12 @@ export class Desk {
   // ---- The story so far, and who is in it
 
   private journal() {
-    const s = this.on.story(), now = s.pages.filter((p) => p.now), past = s.pages.filter((p) => !p.now).reverse();
+    const favours = this.on.favours(), s = this.on.story(), now = s.pages.filter((p) => p.now), past = s.pages.filter((p) => !p.now).reverse();
     const page = (p: { title: string; text: string }) => el('article', '', el('b', '', p.title), el('p', '', p.text));
     return [
       ...now.map((p) => el('div', 'desk-now', page(p), s.step && el('footer', '', el('span', '', s.step.text), s.step.go ? this.pair((how) => this.on.pursue(how)) : ''))),
       now.length || past.length ? '' : this.empty('Nothing yet. Fly about for a bit. Somebody will want something, they always do.'),
+      ...(favours.length ? [el('h3', '', 'Favours'), el('ul', 'desk-list', ...favours.map((f) => el('li', f.here ? 'on' : '', el('div', 'grow', el('b', '', f.title), el('span', '', `${f.note}. ${f.city}`)), f.here ? el('span', 'num', 'Here') : this.pair((how) => f.go(how)))))] : []),
       el('h3', '', `Crew (${s.crew.length} of ${s.bunks} bunks)`),
       s.crew.length ? el('ul', 'desk-list', ...s.crew.map((c) => el('li', c.party ? 'on' : '', el('div', 'grow', el('b', '', c.name), el('em', '', c.trade), el('span', '', c.aboard ? c.does : 'Waiting at port. There is no bunk for them on this ship.')),
         c.aboard ? this.act(c.party ? 'Stay with the ship' : 'Come with me', () => this.on.bring(c.id, !c.party), !c.party && c.full ? 'Two at a time' : null) : ''))) : this.empty('Just you. People looking for a ship stand near the counters at stations and in cities. Somebody will be there most days.'),
@@ -172,8 +180,9 @@ export class Desk {
         !p.here && this.act('Mark', () => { this.on.mark(p.key); this.tell(`${p.name} is marked`); }),
         !p.here && this.ways(p.key));
     };
-    const near = this.d.neighbours;
+    const near = this.d.neighbours, q = this.on.quarter();
     return [
+      ...(q ? [el('h3', '', q.name), el('ul', 'desk-list', ...q.venues.map((v) => el('li', '', this.dot(-1), el('div', 'grow', el('b', '', v.name), el('span', '', v.label)), this.act('Mark', () => { this.on.call(v.trade, 'mark'); this.tell(`${v.name} is marked`); }), this.act('Appear there', () => this.on.call(v.trade, 'appear'), q.off ?? this.on.grounded(), 'primary'))))] : []),
       own ? el('ul', 'desk-list', el('li', 'on', this.dot(-1), el('div', 'grow', el('b', '', own.name), el('em', '', 'Yours'), el('span', '', own.kind)), el('span', 'num', this.d.aboard ? 'You are aboard' : fmtDist(own.far)), !this.d.aboard && this.act('Call her over', () => this.on.callFlag(), stuck), !this.d.aboard && this.ways(own.key))) : '',
       rough.length ? el('h3', '', 'Trouble in this system') : '',
       rough.length ? el('ul', 'desk-list rough', ...rough.map(row)) : '',

@@ -30,10 +30,13 @@ export class Locals {
   room: Deck | null = null;
   /** People with something to say, for whoever walks in. */
   guests: () => Guest[] = () => [];
+  /** Those with a place of their own in the part of town the player is near, and where else there is to walk. */
+  readonly regulars: Guest[] = [];
+  byways: (() => Path[]) | null = null;
   /** The market on the landing field. */
   bazaar: Bazaar | null = null;
   /** The player's own colony underfoot: who walks where, and who minds the shop. */
-  home: { body: PlanetBody; walks(): Path[]; company(): Company; posts: Post<THREE.Vector3>[]; count(): number; seed: number; faction: number } | null = null;
+  home: { body: PlanetBody; walks(): Path[]; company(): Company; posts: Post<THREE.Vector3>[]; count(): number; /** Whether the player is anywhere near it. */ near(): boolean; seed: number; faction: number } | null = null;
   /** Battles, bounties and worse. */
   extra: Mark[] = [];
   traffic: Traffic | null = null;
@@ -124,7 +127,7 @@ export class Locals {
       return;
     }
     const b = on.body!, city = this.city, home = this.home;
-    if (home?.body === b) {
+    if (home?.body === b && (home.near() || !city || city.layout.empty)) {
       // The list of counters is the colony's own, so a stall that opens gets its keeper there and then.
       this.people = new People(this.world, on, home.faction, () => home.walks(), 70, home.seed, home.company(), home.posts, home.seed);
       this.crowded = true;
@@ -135,8 +138,9 @@ export class Locals {
     const p0 = new THREE.Vector3();
     this.people = new People(this.world, on, city.faction.id, (p) => {
       p0.copy(p).normalize();
-      return city.layout.walks(p0.x, p0.y, p0.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
-    }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : []);
+      const by = this.byways?.().filter((w) => w.pos.distanceTo(p) < 190) ?? [];
+      return [...by, ...city.layout.walks(p0.x, p0.y, p0.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }))];
+    }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars);
   }
   /** Somebody has moved in, or something has been built. */
   refresh() { if (this.home && this.people && this.crowded) this.people.refresh(this.home.count()); }

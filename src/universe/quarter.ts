@@ -1,12 +1,13 @@
 import { Rng, hash32 } from '../core/rng';
-import type { BuildKind } from './colony';
+import type { HouseKind } from './colony';
 import { properName } from './names';
+
+const PLACE = ['Lantern', 'Copper', 'Old Well', 'Saffron', 'Tallow', 'Slow Bell', 'Orchard', 'Tinker', 'Marrow', 'Blue Door', 'Three Cats', 'Paper'], KIND = ['Quarter', 'Yard', 'Market', 'Steps', 'Rows', 'Garden'];
+export const quarterName = (seed: number) => `${PLACE[hash32(seed, 11) % PLACE.length]} ${KIND[hash32(seed, 12) % KIND.length]}`;
 
 /** The old quarter beside every city port: what is in it, who keeps it, and where it stands. Nothing here is drawn. */
 
 export type Trade = 'grocer' | 'clinic' | 'tailor' | 'plants' | 'books' | 'pets' | 'garage' | 'bar' | 'night' | 'den' | 'farm' | 'hall';
-export type VenueKind = 'shop' | 'club' | 'den';
-export type HouseKind = BuildKind | VenueKind;
 export const TRADES: Record<Trade, { label: string; job: string; signs: readonly string[]; k: HouseKind; /** Bodies as in the crowd, and what they wear. */ cast: readonly number[]; cloth: readonly [number, number, number] }> = {
   grocer: { label: 'Greengrocer', job: 'Greengrocer', signs: ['Fruit, Eventually', 'The Ripe Moment', 'Two Pears'], k: 'shop', cast: [0, 3, 4], cloth: [0.1, 0.2, 0.05] },
   clinic: { label: 'Frame doctor', job: 'Frame doctor', signs: ['Bodies Mended', 'Second Opinion', 'Say Ah'], k: 'shop', cast: [0, 5, 4], cloth: [0.42, 0.45, 0.46] },
@@ -15,10 +16,10 @@ export const TRADES: Record<Trade, { label: string; job: string; signs: readonly
   books: { label: 'Bookshop', job: 'Bookseller', signs: ['Paper', 'Slightly Read', 'The Last Chapter'], k: 'shop', cast: [4, 0, 5], cloth: [0.15, 0.09, 0.04] },
   pets: { label: 'Pet shop', job: 'Petkeeper', signs: ['Small Company', 'It Followed Me Home', 'Snails and Others'], k: 'shop', cast: [3, 1, 0], cloth: [0.24, 0.13, 0.03] },
   garage: { label: 'Motor pool', job: 'Mechanic', signs: ['Cars, Loosely', 'Up and Over', 'It Was Like That'], k: 'shop', cast: [1, 3, 5], cloth: [0.22, 0.11, 0.03] },
-  bar: { label: 'Bar', job: 'Barkeeper', signs: [], k: 'canteen', cast: [0, 1, 4], cloth: [0.16, 0.05, 0.03] },
+  bar: { label: 'Bar', job: 'Barkeeper', signs: ['The Second Kettle', 'The Lucky Bolt', 'Low Gravity', 'One for the Lane'], k: 'canteen', cast: [0, 1, 4], cloth: [0.16, 0.05, 0.03] },
   night: { label: 'Night house', job: 'Keeper of the house', signs: ['The Velvet Airlock', 'Madame Perigee', 'The Slow Orbit', 'Soft Landing'], k: 'club', cast: [4, 0, 2], cloth: [0.28, 0.02, 0.08] },
   den: { label: 'Black market', job: 'Nobody at all', signs: ['Laundry', 'Closed', 'Pipe Fittings'], k: 'den', cast: [2], cloth: [0.03, 0.03, 0.035] },
-  farm: { label: 'City farm', job: 'Farmer', signs: [], k: 'farm', cast: [3, 1, 0], cloth: [0.2, 0.15, 0.05] },
+  farm: { label: 'City farm', job: 'Farmer', signs: ['Mind the Marrows'], k: 'farm', cast: [3, 1, 0], cloth: [0.2, 0.15, 0.05] },
   hall: { label: 'Quarter hall', job: 'Clerk of the quarter', signs: ['Quarter Hall'], k: 'post', cast: [0, 4, 5], cloth: [0.08, 0.1, 0.2] },
 };
 export interface Venue {
@@ -41,6 +42,8 @@ export const person = (id: string, seed: number, title: string, cast: readonly n
   id, name: name ?? properName(new Rng(seed)), title, look: { cast: cast[hash32(seed, 3) % cast.length]!, scale: 0.94 + (hash32(seed, 4) % 100) / 900, cloth, trim: TRIM[hash32(seed, 5) % TRIM.length]!, seed },
 });
 
+/** Half the ground a quarter takes, long side first. */
+export const QUARTER = [66, 55] as const;
 /** Lays out the quarter of one port. The same seed gives the same streets and the same people. */
 export function planQuarter(seed: number): QuarterPlan {
   const rng = new Rng(hash32(seed, 0x9a47)), venues: Venue[] = [], built: House[] = [];
@@ -55,14 +58,17 @@ export function planQuarter(seed: number): QuarterPlan {
   put('bar', -25, 32, PI); put('night', 2, 34, PI); put('plants', 27, 32, PI);
   put('garage', 49, -9, -PI / 2); put('pets', 49, 11, -PI / 2);
   put('hall', -49, 0, PI / 2);
-  put('farm', -56, -40, PI / 2); built.push({ k: 'farm', x: -56, z: -54, r: PI / 2, done: 0 });
+  put('farm', -56, -37, PI / 2); built.push({ k: 'farm', x: -56, z: -49, r: PI / 2, done: 0 });
   // Round the back, facing nothing in particular.
-  put('den', 45, -52, PI / 2 * rng.pick([1, 2]));
+  put('den', 45, -47, PI / 2 * rng.pick([1, 2]));
   for (const [x, z] of [[-14, -8], [14, -8], [-14, 10], [14, 10]] as const) built.push({ k: 'garden', x, z, r: z > 0 ? PI : 0, done: 0 });
   built.push({ k: 'statue', x: 0, z: 1, r: 0, done: 0 }, { k: 'garden', x: -52, z: 24, r: PI / 2, done: 0 }, { k: 'garden', x: -52, z: 38, r: PI / 2, done: 0 });
-  built.push({ k: 'home', x: -12, z: -54, r: 0, done: 0 }, { k: 'home', x: 8, z: -54, r: 0, done: 0 }, { k: 'home', x: -30, z: 55, r: PI, done: 0 }, { k: 'home', x: 26, z: 54, r: PI, done: 0 }, { k: 'store', x: 54, z: 34, r: -PI / 2, done: 0 });
+  built.push({ k: 'home', x: -12, z: -49, r: 0, done: 0 }, { k: 'home', x: 8, z: -49, r: 0, done: 0 }, { k: 'home', x: -28, z: 50, r: PI, done: 0 }, { k: 'home', x: 27, z: 50, r: PI, done: 0 }, { k: 'store', x: 54, z: 34, r: -PI / 2, done: 0 });
   for (const x of [-36, -18, 0, 18, 36]) for (const z of [-22, 23]) built.push({ k: 'lamp', x, z, r: z < 0 ? 0 : PI, done: 0 });
-  for (const [x, z] of [[-38, -44], [28, -44], [-42, 50], [40, 48], [38, 0], [-39, 10]] as const) built.push({ k: 'lamp', x, z, r: rng.range(0, 6), done: 0 });
+  for (const [x, z] of [[-38, -44], [28, -44], [-42, 49], [40, 47], [38, 0], [-39, 10]] as const) built.push({ k: 'lamp', x, z, r: rng.range(0, 6), done: 0 });
+  // Two rows down the square, and shade behind the houses.
+  for (const x of [-27, -9, 9, 27]) for (const z of [-20, 21]) built.push({ k: 'tree', x, z, r: rng.range(0, 6), done: 0 });
+  for (const [x, z] of [[-34, -5], [-34, 7], [33, -12], [33, 12], [-41, 28], [39, 26], [-2, -46], [18, -46], [-40, -20], [38, -22], [-14, 49], [12, 49], [-60, 12], [58, -30]] as const) built.push({ k: 'tree', x: x + rng.range(-0.6, 0.6), z: z + rng.range(-0.6, 0.6), r: rng.range(0, 6), done: 0 });
   return { venues, built, corners: [[6, -2, -0.6, 0.8], [-6, 5, 0.8, -0.4], [-24, 8, 0.9, 0.2], [24, -4, -0.9, 0.3], [-34, -14, 0.7, 0.7], [36, 24, -0.8, -0.5], [2, 20, 0, -1]] };
 }
 
@@ -74,7 +80,7 @@ export const SCRIPT: Record<Trade, Script> = {
   grocer: {
     hello: ['Everything is ripe today. Tomorrow I make no promises.', 'You do not eat, do you? Never mind. You can look at it. People underrate looking at it.', 'Touch the plums if you must. Gently. They have had a long trip.'],
     asks: [['Where does it all come from?', 'Two farms at the back of the square and a freighter that is always late. The late ones are sweeter. I have no science for that.'], ['Do people really buy the blue ones?', 'Once. Then they come back with a friend and watch the friend.']],
-    wares: [{ id: 'fruit', name: 'A crate of house fruit', cost: 95, note: 'One unit for the hold', cargo: ['fruit', 1], line: 'Stowed on your ship by tonight. Do not stack anything on it. Do not let anyone sit on it, either. It happens.' }, { id: 'pear', name: 'One pear', cost: 2, note: 'For holding', cheer: 0.2, line: 'A good choice. It suits you. Carry it on the left.' }],
+    wares: [{ id: 'fruit', name: 'A crate of house fruit', cost: 118, note: 'One unit for the hold', cargo: ['fruit', 1], line: 'Stowed on your ship by tonight. Do not stack anything on it. Do not let anyone sit on it, either. It happens.' }, { id: 'pear', name: 'One pear', cost: 2, note: 'For holding', cheer: 0.2, line: 'A good choice. It suits you. Carry it on the left.' }],
   },
   clinic: {
     hello: ['Shut the door, you are letting the dust in. Now. What have you done to that shoulder?', 'An android! Good. You people hold still.', 'Sit down. Or stand. You do not get tired, but I do, and I like company at my own height.'],
@@ -93,17 +99,17 @@ export const SCRIPT: Record<Trade, Script> = {
   plants: {
     hello: ['Quietly, please. The big one by the wall has only just settled.', 'They like you. See? That one has turned round.', 'Everything here is alive, or is about to be, or was very well loved.'],
     asks: [['What would survive on a ship?', 'Something that does not mind being forgotten. I have a cactus that was raised by a bureau.'], ['Do they talk back?', 'Not in words. You learn to hear a fern being let down.']],
-    wares: [{ id: 'cactus', name: 'A cactus with no illusions', cost: 18, note: 'For the ship', cheer: 0.4, line: 'Water it when you remember. It has seen worse than you.' }, { id: 'spice', name: 'A crate of tea seedlings', cost: 84, note: 'One unit of tea for the hold', cargo: ['tea', 1], line: 'Strictly speaking it is a crop. Strictly speaking it is delicious.' }],
+    wares: [{ id: 'cactus', name: 'A cactus with no illusions', cost: 18, note: 'For the ship', cheer: 0.4, line: 'Water it when you remember. It has seen worse than you.' }, { id: 'spice', name: 'A crate of tea seedlings', cost: 104, note: 'One unit of tea for the hold', cargo: ['tea', 1], line: 'Strictly speaking it is a crop. Strictly speaking it is delicious.' }],
   },
   books: {
     hello: ['Take your time. Nobody has ever bought the right book quickly.', 'We are sorted by how sad they are. Funny ones in the window, the rest go back a long way.', 'You have read everything already, I expect. But you have not read it here.'],
     asks: [['What are you reading?', 'A romance between two lighthouses. They have never met. I am on page nine hundred and I am in pieces.'], ['Do you sell anything about the makers?', 'Everybody asks. I sell what people thought about them, which is a longer shelf and a lonelier one.']],
-    wares: [{ id: 'book', name: 'Whatever you recommend', cost: 12, note: 'Read on the spot', tip: 'lore', line: '' }, { id: 'chart', name: 'A folio of old charts', cost: 215, note: 'One unit of star charts for the hold', cargo: ['charts', 1], line: 'Three of these places are real. The fourth is somebody’s wife.' }],
+    wares: [{ id: 'book', name: 'Whatever you recommend', cost: 12, note: 'Read on the spot', tip: 'lore', line: '' }, { id: 'chart', name: 'A folio of old charts', cost: 255, note: 'One unit of star charts for the hold', cargo: ['charts', 1], line: 'Three of these places are real. The fourth is somebody’s wife.' }],
   },
   pets: {
     hello: ['Careful where you step. We had nine snails this morning and I am a confident counter up to eight.', 'If it looks at you for more than three seconds, you own it. That is the law in here.', 'They are all friendly. Some of them are friendly at a distance.'],
     asks: [['What is in the covered cage?', 'Nothing. It is where I put the noise when it has been bad.'], ['Which one is the cleverest?', 'The one that is not in its cage.']],
-    wares: [{ id: 'snail', name: 'A snail of your own', cost: 25, note: 'It is called Admiral', cheer: 0.5, line: 'Admiral will ride on your shoulder. You will not feel it. In time you will feel it when it is not there.' }],
+    wares: [{ id: 'snail', name: 'A snail of your own', cost: 25, note: 'It is called Admiral', cheer: 0.5, line: 'Admiral will ride in your coat pocket. You will not feel it. In time you will feel it when it is not there.' }],
   },
   garage: {
     hello: ['If it floats, I can make it float worse. If you want it to float better, that is Thursday.', 'City cars are everybody’s. I just apologise to them.', 'You drive? You have the hands for it. I would know, I made some like that.'],
@@ -132,7 +138,7 @@ export const SCRIPT: Record<Trade, Script> = {
   farm: {
     hello: ['Mind the marrows. They are at a difficult age.', 'Smell that? That is what a planet smells like when it is trying.', 'Forty storeys of people up there and not one of them knows what a turnip wants.'],
     asks: [['Why farm in a city?', 'Because they all said the ground here was finished. I do not like being told that about anybody.'], ['Can I help?', 'You can stand next to the beans. They come up faster if they think somebody is waiting.']],
-    wares: [{ id: 'grain', name: 'A sack of grain, at the gate', cost: 32, note: 'One unit for the hold', cargo: ['grain', 1], line: 'Cheaper than the exchange and it has met the person who grew it.' }],
+    wares: [{ id: 'grain', name: 'A sack of grain, at the gate', cost: 41, note: 'One unit for the hold', cargo: ['grain', 1], line: 'Cheaper than the exchange and it has met the person who grew it.' }],
   },
   hall: {
     hello: ['Name? No, sorry, that is habit. Welcome to the quarter.', 'Forms are on the left. You do not need one. They are just nice forms.', 'If you are lost, I can help. If you are looking, that takes longer.'],

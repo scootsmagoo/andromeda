@@ -7,6 +7,8 @@ import type { PlanetDef } from './types';
 /** Land the player has claimed, and what people make of it. Pure rules: no drawing, no player, no clock of its own. */
 
 export type BuildKind = 'post' | 'pad' | 'home' | 'solar' | 'reactor' | 'farm' | 'mine' | 'works' | 'lab' | 'store' | 'market' | 'canteen' | 'garden' | 'lamp' | 'turret' | 'statue';
+/** What only cities have, beside everything colonies can build. */
+export type HouseKind = BuildKind | 'shop' | 'club' | 'den' | 'tree';
 export interface BuildDef {
   id: BuildKind; name: string; cost: number; /** Seconds to put up. */ time: number; note: string;
   /** Above zero it makes power, below zero it needs it. */
@@ -46,6 +48,8 @@ export interface Built {
   done: number;
   /** Shot up, and no use to anybody until somebody pays for it. */
   hurt?: boolean;
+  /** In cities: what sort of shop, and what it says over the door. */
+  v?: string; sign?: string;
 }
 export interface Note { t: number; text: string }
 export interface Colony {

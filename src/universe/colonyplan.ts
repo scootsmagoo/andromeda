@@ -1,4 +1,4 @@
-import { BUILD, REACH, type BuildKind, type Built, type Colony } from './colony';
+import { BUILD, REACH, type BuildKind, type Built, type Colony, type HouseKind } from './colony';
 
 /** Shapes of what gets built: walls to walk into, floors to stand on, and ground that will take them. Doors face +Z. */
 
@@ -24,7 +24,7 @@ const shed = (hw: number, hd: number, h: number, door: number, t = 0.3): Wall[] 
 const solid = (hw: number, hd: number, h: number, o: Partial<Shape> = {}): Shape => ({ hw, hd, h, walls: [w(-hw, hw, -hd, hd, h)], base: true, ramp: 0, rise: 2.2, spots: [], ...o });
 const hall = (hw: number, hd: number, h: number, lid: number, inside: Wall[], spots: Shape['spots'], door = 2): Shape => ({ hw, hd, h, walls: [...shed(hw, hd, h, door), ...inside], room: { x0: -hw + 0.3, x1: hw - 0.3, z0: -hd + 0.3, z1: hd - 0.3, lid }, base: true, ramp: door + 0.4, rise: 2.2, spots });
 
-export const SHAPE: Record<BuildKind, Shape> = {
+export const SHAPE: Record<HouseKind, Shape> = {
   post: hall(4.4, 3.6, 3.9, 3.1, [w(-4.1, -2.9, -3.3, -0.4, 1.9), w(1.2, 4.1, -3.3, -2.5, 1.05)], [[2.4, -1.9, 0, 1], [-1.6, 1.6, 0.6, -0.8]]),
   pad: { hw: 14, hd: 14, round: true, h: 0, walls: [], base: true, ramp: 4, rise: 5, spots: [[-12, 5, 0.9, -0.4]] },
   home: hall(5.4, 3.7, 3.7, 3, [w(-5.1, -3, -3.4, -0.6, 1.8), w(3, 5.1, -3.4, -0.6, 1.8), w(-1.1, 1.1, -3.4, -2.6, 1)], [[0, -1.8, 0, 1], [4, 1.8, -1, -0.3], [-3.9, 1.6, 1, 0.1]]),
@@ -41,6 +41,11 @@ export const SHAPE: Record<BuildKind, Shape> = {
   reactor: solid(5, 5, 7.5, { round: true, walls: [w(-4, 4, -4, 4, 6)] }),
   lab: hall(5.6, 4.6, 4.4, 3.3, [w(-5.3, 5.3, -4.3, -3.4, 1), w(-2.2, 2.2, -1, 0.4, 0.95)], [[-3.4, -2.6, 0, -1], [3, -2.6, 0, -1], [0, 1.3, 0, -1]]),
   statue: { hw: 1.8, hd: 1.8, h: 6, walls: [w(-1.3, 1.3, -1.3, 1.3, 6)], base: true, ramp: 0, rise: 1.4, spots: [] },
+  shop: hall(5, 4.4, 4.2, 3.3, [w(-2.3, 2.3, -1.75, -1.1, 1.05), w(-4.7, 4.7, -4.1, -3.55, 2.2), w(-4.7, -4, -3.5, 2.6, 1.9), w(4, 4.7, -3.5, 2.6, 1.9)], [[-2.9, 0.6, -1, 0.1], [2.9, 1.4, 1, 0]]),
+  club: hall(9.4, 6.6, 5.4, 4.2, [w(-6.6, -5.9, -4.6, 3.4, 1.1), w(-9.1, -8.5, -4.6, 3.4, 2.4), w(-2.6, 3.4, -6.3, -4.1, 0.45), w(7.9, 9.1, -4.4, 4.4, 0.5), ...[-3, 0, 3].map((z) => w(6.2, 7.2, z - 0.5, z + 0.5, 0.74)), w(0.3, 1.5, 0.4, 1.6, 0.76), w(-6.6, 6.6, -5.8, 2.6, 8.9, 5.4)],
+    [[-0.9, -5, 0, 1], [-5.2, 1.6, -1, 0], [-5.2, -2.9, -1, 0.2], [5.5, 1.5, 0.8, 0.4], [5.6, -1.5, 0.8, -0.3], [-0.5, 1, 1, 0], [0.9, -0.4, 0, 1], [2.3, 1.1, -1, 0], [-2.9, -2.4, 0.7, -0.7]], 2.4),
+  tree: { hw: 0.9, hd: 0.9, h: 0.4, round: true, walls: [w(-0.55, 0.55, -0.55, 0.55, 0.45), w(-0.2, 0.2, -0.2, 0.2, 3)], base: false, ramp: 0, rise: 1.4, spots: [] },
+  den: hall(4, 3.4, 3.4, 2.8, [w(-2.6, 2.6, -1.35, -0.7, 1.05), w(-3.7, 3.7, -3.1, -2.65, 2.1), w(2.7, 3.7, 0.2, 2.2, 1.1)], [[-2.6, 1.6, 0.4, 0.9]], 1.6),
 };
 /** How far a point is outside the ground something covers. Negative inside. */
 export const outside = (s: Shape, x: number, z: number) => (s.round ? Math.hypot(x, z) - s.hw : Math.max(Math.abs(x) - s.hw, Math.abs(z) - s.hd));
@@ -50,7 +55,7 @@ export const outof = (q: { x: number; z: number; r: number }, x: number, z: numb
 
 /** Where a building ends up standing: heights are above the colony's own level. */
 export interface Seat { y: number; /** Lowest ground under it. */ lo: number; /** Length and drop of the ramp at the door. */ run: number; drop: number; rise: number }
-export function seat(k: BuildKind, q: { x: number; z: number; r: number }, ground: (x: number, z: number) => number): Seat {
+export function seat(k: HouseKind, q: { x: number; z: number; r: number }, ground: (x: number, z: number) => number): Seat {
   const s = SHAPE[k];
   let lo = Infinity, hi = -Infinity;
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
@@ -77,7 +82,7 @@ export function whyNotHere(c: Colony | null, k: BuildKind, q: { x: number; z: nu
   return null;
 }
 /** Whether two footprints, with room to walk between them, overlap. */
-export function clash(k: BuildKind, q: { x: number; z: number; r: number }, run: number, k2: BuildKind, o: { x: number; z: number; r: number }, run2: number): boolean {
+export function clash(k: HouseKind, q: { x: number; z: number; r: number }, run: number, k2: HouseKind, o: { x: number; z: number; r: number }, run2: number): boolean {
   const s = SHAPE[k], t = SHAPE[k2], gap = k === 'lamp' || k2 === 'lamp' ? 0.5 : 1.3;
   if (Math.hypot(q.x - o.x, q.z - o.z) > Math.hypot(s.hw, s.hd) + Math.hypot(t.hw, t.hd) + gap + Math.max(run, run2) + 2) return false;
   const inside = (a: Shape, p: typeof q, c: Shape, r: typeof q, ramp: number) => {

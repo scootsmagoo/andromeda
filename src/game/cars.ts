@@ -61,6 +61,14 @@ export class Cars {
     (c.mesh.userData.lights as (on: boolean) => void)(true);
     return line;
   }
+  /** Leaves one standing somewhere, for whoever asked for it. */
+  bring(body: PlanetBody, city: City, pos: THREE.Vector3, fwd: THREE.Vector3) {
+    const seed = Math.random(), mesh = city.traffic!.single(seed, 1);
+    body.group.add(mesh);
+    (mesh.userData.lights as (on: boolean) => void)(false);
+    this.left.push({ mesh, body, pos: pos.clone(), fwd: fwd.clone(), vy: 0, seed, bank: 0, nose: 0 });
+    if (this.left.length > LEFT) this.drop(this.left.shift()!);
+  }
   /** Gets out beside it, in planet axes. It looks after itself from there. */
   leave(): THREE.Vector3 {
     const c = this.at!, up = c.pos.clone().normalize(), side = up.clone().cross(c.fwd).normalize();

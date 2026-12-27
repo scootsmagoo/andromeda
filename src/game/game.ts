@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CLAIM, tierName, unfit } from '../universe/colony';
 import { Homestead } from './homestead';
+import { Downtown } from './downtown';
+import type { Trade } from '../universe/quarter';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { Android } from '../render/android';
@@ -54,7 +56,7 @@ import { Walker } from './walker';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp' | 'helm' | 'dead';
 const V = () => new THREE.Vector3();
-const STILL = new THREE.Vector3(), f1 = V(), f2 = V();
+const STILL = new THREE.Vector3(), me0 = V(), f1 = V(), f2 = V();
 
 /** First stop: a temperate world with a moon, in the Ring of Fire. Found by search, same for everyone. */
 export function findHome(): StarRef {
@@ -96,6 +98,7 @@ export class Game {
   readonly cabin: Cabin;
   readonly saga: Saga;
   readonly homes: Homestead;
+  readonly downtown: Downtown;
   /** Where the way back to the ship is, when that is a lock or a shuttle and not a stair. Deck axes. */
   private gate: THREE.Vector3 | null = null;
   /** The player's own ship, for anyone aiming at it. */
@@ -219,6 +222,18 @@ export class Game {
       changed: () => storeSave(this.save),
       chime: () => this.audio.discover(),
     });
+    this.downtown = new Downtown(world, this.deals, this.locals, this.talk, {
+      say, read: (name, text) => this.hud.read(name, text), announce: (title, sub, secs) => this.hud.announce(title, sub, secs),
+      chime: () => this.audio.discover(), blip: () => this.audio.blip(), save: () => storeSave(this.save),
+      mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
+      dress: () => this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat),
+      bring: (pos, fwd) => { const b = this.walker?.on.body; if (b && this.locals.city?.traffic) this.cars.bring(b, this.locals.city, pos, fwd); },
+      town: () => {
+        const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
+        return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
+      },
+    });
+    this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat);
     this.locals.guests = () => [...this.saga.guests(), ...this.hands.seekers()];
     this.boarding.onFind = (c) => this.saga.found(c);
     this.boarding.party = () => this.cabin.allies(this.boarding.deck!.airlock);
@@ -242,6 +257,9 @@ export class Game {
     this.refit(false);
     this.desk = new Desk(root, this.deals, {
       places: () => this.places(),
+      quarter: () => (this.downtown.here && this.mode !== 'helm' ? { name: this.downtown.name, venues: this.downtown.list(), off: this.mode === 'foot' || this.flight.mode === 'landed' ? null : 'Land first' } : null),
+      call: (t, how) => this.callOn(t as Trade, how === 'appear'),
+      favours: () => this.downtown.notes().map((n) => ({ ...n, go: (how) => this.travel(n.key, how, decodeAddress(n.star) ?? undefined) })),
       go: (key, how, star) => this.travel(key, how, star),
       mark: (key) => (this.flight.target = this.locals.marks.find((m) => m.key === key) ?? this.flight.target),
       close: () => this.closeDesk(),
@@ -632,6 +650,24 @@ export class Game {
       if (key) this.tell('Whatever it was has gone. The rest of the system is still here');
     }
     this.persist();
+  }
+  /** Stands the player on a doorstep in the quarter outside, or points it out. */
+  private callOn(t: Trade, now: boolean) {
+    const D = this.downtown;
+    if (!now) { D.marked = t; return; }
+    if (this.desk.isOpen) this.closeDesk();
+    this.hush();
+    this.counter.leave();
+    if (this.cabin.inside) this.board();
+    if (this.mode === 'ship' && this.flight.mode === 'landed') this.stepOut();
+    const w = this.walker, at = D.door(t);
+    if (!w?.on.body || !at) return this.tell('Not from here');
+    if (this.cars.at) this.cars.leave();
+    w.pos.copy(at.pos);
+    w.enter(at.pos.clone().applyQuaternion(w.on.quat).add(w.on.pos), at.look.clone().applyQuaternion(w.on.quat));
+    this.fade = 0;
+    this.patience = 5;
+    this.audio.warpArrive();
   }
   /** Where to be put once the tunnel ends. */
   private errand: { key: string; how: Way } | null = null;
@@ -1273,7 +1309,7 @@ export class Game {
 
   private stepOut() {
     const b = this.flight.body, berth = this.flight.berth;
-    const on: Footing = berth ? new DeckFooting(berth.station) : new GroundFooting(b, () => (this.locals.city && this.near?.body === b ? this.locals.city.layout : null), (p, r) => { if (this.locals.bazaar?.body === b) this.locals.bazaar.collide(p, r); if (this.near?.body === b && !this.cars.at) this.cars.collide(p, r, this.locals.city); }, () => (this.homes.here?.body === b ? this.homes.here : null));
+    const on: Footing = berth ? new DeckFooting(berth.station) : new GroundFooting(b, () => (this.locals.city && this.near?.body === b ? this.locals.city.layout : null), (p, r) => { if (this.locals.bazaar?.body === b) this.locals.bazaar.collide(p, r); if (this.near?.body === b && !this.cars.at) this.cars.collide(p, r, this.locals.city); }, () => (this.downtown.here?.body === b && this.downtown.inside(this.walker?.pos ?? V(), 60) ? this.downtown.here : this.homes.here?.body === b ? this.homes.here : null));
     const prize = berth?.station === this.boarding.deck ? this.boarding.deck : null, vault = berth && berth.station === this.saga.vault?.deck ? this.saga.vault : null;
     this.goOut();
     const w = this.walker = new Walker(on);
@@ -1441,7 +1477,7 @@ export class Game {
     if (talking) return;
     if (this.cabin.inside) return this.stepHome();
     const vault = this.saga.vault?.inside ? this.saga.vault : null, mate = this.cabin.mates?.nearest(w.pos, 2.2) ?? null;
-    const guest = this.locals.people?.waiting(feet).filter((q) => q.d < 2.8).sort((x, y) => x.d - y.d)[0] ?? null;
+    const guest = this.locals.people?.waiting(feet).filter((q) => q.d < (q.guest.reach ?? 2.8)).sort((x, y) => x.d - y.d)[0] ?? null;
     const B = w.on.station && w.on.station === this.boarding.deck ? this.boarding : null, keeper = this.locals.people?.keeper(feet, 2.4) ?? null;
     const stone = this.near?.stones.nearest(feet);
     const who = this.locals.people?.nearest(feet, 2.8);
@@ -1497,7 +1533,9 @@ export class Game {
       } else if (guest && (!keeper || guest.d < 1.7)) {
         this.audio.blip();
         this.done('talk');
+        if (A.drawn) A.draw(false, w);
         if (guest.guest.id === 'saga') this.saga.meet();
+        else if (this.downtown.owns(guest.guest.id)) this.downtown.meet(guest.guest.id);
         else this.hands.interview(guest.guest.id);
       } else if (keeper) {
         if (A.drawn) A.draw(false, w);
@@ -1727,6 +1765,7 @@ export class Game {
     this.locals.part();
     this.locals.far();
     this.homes.far();
+    this.downtown.far();
     this.flight.city = null;
   }
 
@@ -1747,6 +1786,7 @@ export class Game {
     this.locals.city?.update(dt, this.time, f);
     this.flight.plot = this.homes.here;
     this.homes.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, { focus: f, cam: this.camPos, time: this.time, foot: this.mode === 'foot' && !!this.walker?.on.body });
+    if (this.mode !== 'title' && this.mode !== 'warp') this.downtown.update(dt, { focus: f, cam: this.camPos, time: this.time, body: this.near?.body ?? null, feet: this.mode === 'foot' && this.walker?.on.body ? this.cars.at?.pos ?? this.walker.pos : null, driving: !!this.cars.at });
     this.near?.life.update(dt, this.time, f);
     this.near?.stones.update(dt, this.time, f);
   }
@@ -1989,7 +2029,7 @@ export class Game {
     const marks: Marker[] = [], helm = this.mode === 'helm', c = this.command;
     this.showFight(marks);
     const goal = this.goal();
-    h.setGoal(goal);
+    h.setGoal((this.walker?.on.body && this.downtown.goal()) || goal);
     if (this.walker && this.cabin.inside) this.showHome(marks);
     else if (this.walker && this.saga.vault?.inside) this.showVault(marks);
     else if (this.walker && !helm) {
@@ -2003,8 +2043,9 @@ export class Game {
       if (town && town.pos.distanceTo(feet) > 2500) marks.push({ key: town.key, pos: town.pos, label: town.name, sub: `City, ${fmtDist(town.pos.distanceTo(feet))}`, kind: 'poi', css: FACTIONS[town.city!.faction]?.css, edge: true });
       const stalls = (this.locals.people?.keepers() ?? []).map((q) => ({ q, d: q.pos.distanceTo(feet) })).filter((x) => x.d < 130 && x.d > 3).sort((x, y) => x.d - y.d);
       for (const { q } of stalls) marks.push({ key: `k${q.role}`, pos: q.pos, label: KEEPER_LABEL[q.role].shop, sub: q.name, kind: 'poi' });
-      const waiting = B ? [] : this.locals.people?.waiting(feet) ?? [], guest = waiting.filter((q) => q.d < 2.8).sort((x, y) => x.d - y.d)[0] ?? null, mate = this.cabin.mates?.nearest(me, 2.2) ?? null;
-      for (const { guest: g, d, pos } of waiting) if (d > 2.5) marks.push({ key: `g${g.id}`, pos, label: g.name, sub: g.note, kind: g.id === 'saga' && this.saga.due ? 'job' : 'poi', edge: g.id === 'saga' && this.saga.due });
+      const waiting = B ? [] : this.locals.people?.waiting(feet) ?? [], guest = waiting.filter((q) => q.d < (q.guest.reach ?? 2.8)).sort((x, y) => x.d - y.d)[0] ?? null, mate = this.cabin.mates?.nearest(me, 2.2) ?? null;
+      for (const { guest: g, d, pos } of waiting) if (d > 2.5 && !this.downtown.owns(g.id)) marks.push({ key: `g${g.id}`, pos, label: g.name, sub: g.note, kind: g.id === 'saga' && this.saga.due ? 'job' : 'poi', edge: g.id === 'saga' && this.saga.due });
+      if (this.walker.on.body) this.showTown(marks);
       this.showMates(marks, feet);
       const car = this.cars.at;
       if (car) h.setFlight(Math.abs(this.cars.speed), this.cars.height(this.walker.on), Math.min(1, Math.abs(this.cars.speed) / 85), this.input.held('ShiftLeft', 'ShiftRight'));
@@ -2159,6 +2200,14 @@ export class Game {
   private goal() {
     if (Math.abs(this.time - this.told.at) > 0.5) this.told = { at: this.time, g: this.saga.goal() };
     return this.told.g;
+  }
+  /** Doors, people and errands in the part of town around here. */
+  private showTown(marks: Marker[]) {
+    const D = this.downtown, b = this.walker!.on.body!, at = this.cars.at?.pos ?? me0.copy(this.walker!.pos), out = (p: THREE.Vector3) => p.applyQuaternion(b.quat).add(b.pos);
+    if (D.here?.body !== b) return;
+    for (const s of D.sights(at)) marks.push({ key: s.key, pos: out(s.pos), label: s.label, sub: s.sub, kind: s.goal ? 'job' : 'poi', edge: s.goal });
+    const d = D.here.origin.distanceTo(at);
+    if (!D.inside(at, 25) && d < 2600) marks.push({ key: 'quarter', pos: out(D.here.origin.clone().setLength(D.here.origin.length() + 9)), label: D.name, sub: `Shops and people, ${fmtDist(d)}`, kind: 'poi', edge: d < 700 });
   }
   private showMates(marks: Marker[], feet: THREE.Vector3) {
     for (const m of this.cabin.mates?.heads() ?? []) {

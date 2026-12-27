@@ -56,7 +56,7 @@ export class TownAir {
           float side = sign(p.x); vec3 q = vec3(side * min(abs(p.x), 0.34), p.y, p.z), m = vec3(0.0, 1.0, 0.0);
           if (aW > 0.0) { float o = aW; q = vec3(side * o * cos(a * (0.7 + 0.5 * o)), p.y + o * sin(a), p.z); m = vec3(-side * sin(a), cos(a), 0.0); }
           vec3 X = normalize(cross(U, F)), T = normalize(U - O * 0.45); X = normalize(cross(T, F));
-          float far = length((modelViewMatrix * vec4(at, 1.0)).xyz), k = aS.z * uDay * smoothstep(230.0, 170.0, far);
+          float far = length((modelViewMatrix * vec4(at, 1.0)).xyz), k = aS.z * uDay * smoothstep(120.0, 90.0, far);
           p = at + (X * q.x + T * q.y + F * q.z) * k; n = X * m.x + T * m.y + F * m.z; vTone = aS.w - aW * 0.3;
         }`,
       vertNormal: 'vec3 rp = position; bird(rp, objectNormal);', vertBegin: 'transformed = rp;', fragPars: 'varying float vTone;',

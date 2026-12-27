@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { damp, lerp, smoothstep } from '../core/math';
+import { damp, smoothstep } from '../core/math';
 import type { PlanetDef } from '../universe/types';
 import type { PlanetBody } from './planet';
 import { DEPTH_GLSL, LIT_PARS } from './shaders/common';
@@ -30,8 +30,6 @@ const KINDS: Record<Exclude<PlanetDef['weather'], 'none'>, Kind> = {
   pollen: { count: 220, box: 24, size: [0.004, 0.010], color: [1, 0.9, 0.62], alpha: 0.6, fall: 0.03, wind: 0.28, swirl: 0.5, streak: 0, glow: 0, halo: 3.2 },
 };
 
-/** Snow between buildings: out of the wind, so few soft flakes and straight down. */
-const LEE = { count: 0.16, wind: 0.16, swirl: 0.5, size: 1.35, alpha: 0.6 };
 /** How far into a town a spot is, 0 to 1. Planet axes. */
 export function inTown(body: PlanetBody, p: THREE.Vector3): number {
   const t = body.terrain;
@@ -122,9 +120,8 @@ export class Weather {
       this.amount = 0;
     }
     body.toLocal(this.world.camPos, this.cam);
-    // Streets are swept and sheltered: only snow gets in.
-    const town = k ? inTown(body, this.cam) : 0;
-    if (w !== 'snow') density *= 1 - town;
+    // Streets are swept and sheltered. Even snow, under a blue sky and against a wall, is only specks.
+    if (k) density *= 1 - inTown(body, this.cam);
     this.amount += ((k ? density : 0) - this.amount) * (dt > 0 ? damp(0.8, dt) : 1);
     this.mesh.visible = !!k && this.amount > 0.01;
     if (!k || !this.mesh.visible) return;
@@ -134,23 +131,23 @@ export class Weather {
     const gust = 0.75 + 0.35 * Math.sin(time * 0.21) + 0.2 * Math.sin(time * 0.57 + 1);
     const v = this.vel.set(0, 1, 0).cross(up);
     if (v.lengthSq() < 0.01) v.set(1, 0, 0);
-    v.normalize().multiplyScalar(k.wind * gust * lerp(1, LEE.wind, town)).addScaledVector(up, -k.fall);
+    v.normalize().multiplyScalar(k.wind * gust).addScaledVector(up, -k.fall);
     // Travel is summed, never computed from the clock, so a change of wind cannot jump the snow.
     this.drift.addScaledVector(v, Math.min(dt, 0.1));
     for (const a of ['x', 'y', 'z'] as const) this.drift[a] %= k.box;
-    this.mesh.geometry.instanceCount = Math.round(k.count * Math.min(1, this.amount) * lerp(1, LEE.count, town));
+    this.mesh.geometry.instanceCount = Math.round(k.count * Math.min(1, this.amount));
     u.uBox!.value = k.box;
     (u.uVel!.value as THREE.Vector3).copy(v);
     (u.uRot!.value as THREE.Matrix3).setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(body.quat));
     u.uTime!.value = time % 3600;
-    (u.uSize!.value as THREE.Vector2).set(...k.size).multiplyScalar(lerp(1, LEE.size, town));
+    (u.uSize!.value as THREE.Vector2).set(...k.size);
     const p = body.def.palette;
     if (w === 'dust') (u.uCol!.value as THREE.Color).setRGB(...p.sand).lerp(new THREE.Color(...k.color), 0.35);
     else (u.uCol!.value as THREE.Color).setRGB(...k.color);
-    u.uAlpha!.value = k.alpha * lerp(1, LEE.alpha, town);
+    u.uAlpha!.value = k.alpha;
     u.uSoft!.value = k.soft ?? 0;
-    u.uSwirl!.value = k.swirl * lerp(1, LEE.swirl, town);
-    u.uStreak!.value = k.streak * (1 - town);
+    u.uSwirl!.value = k.swirl;
+    u.uStreak!.value = k.streak;
     u.uGlow!.value = k.glow;
     u.uHalo!.value = k.halo;
   }

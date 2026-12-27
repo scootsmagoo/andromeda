@@ -213,7 +213,7 @@ export class CityTraffic {
           float close = length(v - uGuy); carO += U * (smoothstep(13.0, 3.5, close) * 3.4 * street);
           float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q)), air = 1.0 - min(1.0, parked + grid);
           // Gone before it is too small to be a car: a speck in the sky is not traffic. After dark the lamps carry further.
-          float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 210.0 : ${CARS[world.quality]}.0;
+          float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 130.0 : ${CARS[world.quality]}.0;
           carS = mix(1.0, 1.0 + 0.35 * night * smoothstep(400.0, 1700.0, vFar), air) * aU.w * here * (1.0 - smoothstep(air > 0.5 ? 0.6 : 0.85, 1.0, vFar / seen));
           // No sign on the roof of an ordinary car.
           if (abs(mod(aPart, 10.0) - 6.0) < 0.5 && vK.x < 0.9) carS = 0.0;

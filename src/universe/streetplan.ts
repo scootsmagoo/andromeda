@@ -66,7 +66,7 @@ class Plan {
   // ---- Pavements
 
   pavements() {
-    const { o, r, look } = this, busy = o.kind === 'port' || o.kind === 'quarter' ? 0.45 : 0.55 + 0.35 * look.lively + 0.1 * o.density;
+    const { o, r, look } = this, busy = o.kind === 'port' || o.kind === 'quarter' ? 0.5 : 0.68 + 0.3 * look.lively + 0.1 * o.density;
     const all: Mix = [...HABIT[this.style].map(([k, w]) => [k, k === 'tree' ? w * (0.4 + 1.6 * look.green) : w] as const), ...EXTRA[look.temper]];
     for (let side = 0; side < 4; side++) {
       const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, L = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rh = roadHalf(line), w = walkWidth(line);
@@ -103,20 +103,25 @@ class Plan {
     const { o, r, look } = this, [x0, x1, z0, z1] = o.lot, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, W = (x1 - x0) / 2, D = (z1 - z0) / 2;
     // A walk round the edge under trees, open at the middle of each side.
     for (let side = 0; side < 4; side++) {
-      const along = side < 2, s = side & 1 ? 1 : -1, len = along ? D : W, n = Math.floor((len * 2 - 8) / 6.5), a = along ? toward(s, 0) : toward(0, s);
+      const along = side < 2, s = side & 1 ? 1 : -1, len = along ? D : W, n = 4 * Math.round((len * 2 - 8) / 19), a = along ? toward(s, 0) : toward(0, s);
       for (let i = 0; i <= n; i++) {
         const p = -len + 4 + ((len * 2 - 8) * i) / n, q = s * ((along ? W : D) - 2.6);
         if (Math.abs(p) < 5.5) continue;
         const x = along ? mx + q : mx + p, z = along ? mz + p : mz + q;
         if (i % 4 === 0) this.try('lamp', x, z, 0.2, 0.2, 4.2);
         else if (i % 4 === 2) this.try('tree', x, z, 0.9, 0.9, 0.1);
-        else if (r.chance(0.7)) this.try(r.chance(0.55) ? 'bench' : 'planter', x, z, r.chance(0.5) ? 1.1 : 1.6, 0.42, 0.6, false, a);
+        else { this.try('hedge', x, z, along ? 0.55 : 1.5, along ? 1.5 : 0.55, 0.65, true); if (r.chance(0.8)) { const e = s * 1.05; this.try('bench', along ? x - e : x, along ? z : z - e, 1.1, 0.35, 0.5, false, a + Math.PI); } }
       }
     }
     // Ring about the monument.
     for (let i = 0; i < 16; i++) {
       const a = ((i + 0.5) / 16) * 6.2832, k = 14.6, x = mx + Math.cos(a) * k, z = mz + Math.sin(a) * k;
       this.put(i % 4 === 0 ? 'flag' : i % 2 ? 'bench' : 'urn', x, z, i % 2 ? 1.1 : 0.5, i % 2 ? 0.35 : 0.5, 0.7, false, a - Math.PI / 2);
+    }
+    // The walks that cross there are lined too.
+    for (const s of [-1, 1]) for (const [half, turned] of [[W, false], [D, true]] as const) for (let i = 0; i * 8 < half - 24; i++) for (const e of [-1, 1]) {
+      const p = e * (22 + i * 8), x = mx + (turned ? s * 3.2 : p), z = mz + (turned ? p : s * 3.2);
+      this.try((['urn', 'flag', 'urn', 'lamp'] as const)[i % 4]!, x, z, 0.4, 0.4, 0.8, false, turned ? toward(-s, 0) : toward(0, -s));
     }
     const lead = r.weighted(({
       market: [['market', 5], ['cafe', 2], ['night', 2]], garden: [['garden', 5], ['pool', 3], ['grove', 2]], works: [['market', 3], ['sculpture', 2], ['play', 2], ['amphi', 2]],
@@ -131,10 +136,10 @@ class Plan {
       zones.push({ x: mx, z: mz + (bz + k) / 2, hx: bx, hz: (bz - k) / 2 }, { x: mx - (bx + 18) / 2, z: mz, hx: (bx - 18) / 2, hz: k - 3 }, { x: mx + (bx + 18) / 2, z: mz, hx: (bx - 18) / 2, hz: k - 3 }, { x: mx - (bx + 3) / 2, z: mz - (bz + k) / 2, hx: (bx - 3) / 2, hz: (bz - k) / 2 }, { x: mx + (bx + 3) / 2, z: mz - (bz + k) / 2, hx: (bx - 3) / 2, hz: (bz - k) / 2 });
     }
     // Paving with a pattern: a band round every room, chequers down the walks between, a sill about the edge.
-    for (const q of zones) for (const s of [-1, 1]) { this.put('inlay', q.x, q.z + s * (q.hz + 1), q.hx + 1.2, 0.2, 0.012); this.put('inlay', q.x + s * (q.hx + 1), q.z, 0.2, q.hz + 0.8, 0.012); }
-    for (let i = -Math.floor(W / 5); i <= W / 5; i++) if (Math.abs(i * 5) > 16) this.put('inlay', mx + i * 5, mz, 1.1, 1.1, 0.014, false, Math.PI / 4);
-    for (let i = -Math.floor(D / 5); i <= D / 5; i++) if (Math.abs(i * 5) > 16) this.put('inlay', mx, mz + i * 5, 1.1, 1.1, 0.014, false, Math.PI / 4);
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832; this.put('inlay', mx + Math.cos(a) * 18.2, mz + Math.sin(a) * 18.2, i % 2 ? 1.9 : 0.5, i % 2 ? 0.22 : 0.5, 0.012, false, a - Math.PI / 2); }
+    for (const q of zones) for (const s of [-1, 1]) { this.put('inlay', q.x, q.z + s * (q.hz + 1), q.hx + 1.2, 0.2, 0.035); this.put('inlay', q.x + s * (q.hx + 1), q.z, 0.2, q.hz + 0.8, 0.035); }
+    for (let i = -Math.floor(W / 5); i <= W / 5; i++) if (Math.abs(i * 5) > 16) this.put('inlay', mx + i * 5, mz, 1.1, 1.1, 0.037, false, Math.PI / 4);
+    for (let i = -Math.floor(D / 5); i <= D / 5; i++) if (Math.abs(i * 5) > 16) this.put('inlay', mx, mz + i * 5, 1.1, 1.1, 0.037, false, Math.PI / 4);
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832; this.put('inlay', mx + Math.cos(a) * 18.2, mz + Math.sin(a) * 18.2, i % 2 ? 1.9 : 0.5, i % 2 ? 0.22 : 0.5, 0.035, false, a - Math.PI / 2); }
     const rest = mates[lead].slice();
     zones.forEach((q, i) => {
       const room = i === 0 || (i === 3 && zones.length === 4) ? lead : rest.length ? rest.splice(Math.floor(r.next() * rest.length), 1)[0]! : 'grove';
@@ -177,7 +182,12 @@ class Plan {
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const cx = x - hx + (2 * i + 1) * w, cz = z - hz + (2 * j + 1) * d, mid = (i + j) % 2 === 1;
         if (!this.free(cx, cz, w - 1.6, d - 1.6)) continue;
-        if (mid && r.chance(0.6)) { this.put('pool', cx, cz, w - 2.4, d - 2.4, 0.5, true); this.put('jet', cx, cz, 0.6, 0.6, 3.2); }
+        if (mid && r.chance(0.6)) {
+          // Water inside a border of flowers, with a jet at each corner bowing to the middle one.
+          const a = w - 4.4, b = d - 4.4;
+          this.put('pool', cx, cz, a, b, 0.5, true); this.put('jet', cx, cz, 0.6, 0.6, 3.6);
+          for (const s of [-1, 1]) { this.put('jet', cx + s * a * 0.6, cz + b * 0.6, 0.2, 0.2, 1.7); this.put('jet', cx + s * a * 0.6, cz - b * 0.6, 0.2, 0.2, 1.7); this.put('bed', cx, cz + s * (b + 1.5), a + 1.8, 0.75, 0.3); this.put('bed', cx + s * (a + 1.5), cz, 0.75, b - 0.4, 0.3); this.put('urn', cx + s * (a + 1.5), cz + b + 1.5, 0.4, 0.4, 0.8); this.put('urn', cx + s * (a + 1.5), cz - b - 1.5, 0.4, 0.4, 0.8); }
+        }
         else {
           this.put('lawn', cx, cz, w - 1.6, d - 1.6, 0.22);
           this.put('hedge', cx, cz - d + 2.1, w - 2.4, 0.45, 0.9, true); this.put('hedge', cx, cz + d - 2.1, w - 2.4, 0.45, 0.9, true);
@@ -278,7 +288,7 @@ class Plan {
       const a = 1.431 + (i % 4) * 1.5708, inner = i < 4, k = inner ? ring * 0.58 : ring + 21, x = Math.cos(a) * k, z = Math.sin(a) * k, e = inner ? 9 : 13, kind = kinds[(first + i * 3) % 8]!;
       if (kind === 'pond') {
         const n = 3;
-        for (let j = 0; j < n; j++) { const b = r.range(0, 6.28); this.put('pool', x + Math.cos(b) * e * 0.32, z + Math.sin(b) * e * 0.32, e * r.range(0.45, 0.66), e * r.range(0.4, 0.6), 0.05 + j * 0.012, false, 0.02); }
+        for (let j = 0; j < n; j++) { const b = r.range(0, 6.28); this.put('pool', x + Math.cos(b) * e * 0.32, z + Math.sin(b) * e * 0.32, e * r.range(0.45, 0.66), e * r.range(0.4, 0.6), 0.05 + j * 0.035, false, 0.02); }
         for (let j = 0; j < 20; j++) { const b = (j / 20) * 6.28 + r.range(-0.1, 0.1), l = e * r.range(0.86, 1.04); this.put(r.chance(0.45) ? 'reeds' : r.chance(0.6) ? 'rock' : 'bush', x + Math.cos(b) * l, z + Math.sin(b) * l, 0.5, 0.5, r.range(0.4, 1.2), false, r.range(0, 6.28)); }
         this.put('bench', x + Math.cos(a) * (e + 1.6), z + Math.sin(a) * (e + 1.6), 1.1, 0.35, 0.5, false, toward(-Math.cos(a), -Math.sin(a)));
       } else if (kind === 'play') this.play({ x, z, hx: e, hz: e });
@@ -299,7 +309,19 @@ class Plan {
       const a = (i / 22) * 6.2832, k = ring + (i % 2 ? 2.7 : -2.7), x = Math.cos(a) * k, z = Math.sin(a) * k;
       if (Math.min(Math.abs(x * 0.8 + z * 0.6 + Math.sin(z * 0.07) * 6), Math.abs(x * 0.6 - z * 0.8 + Math.sin(x * 0.06) * 7)) > 3) this.put(i % 2 ? 'lamp' : 'bench', x, z, i % 2 ? 0.2 : 1.1, 0.35, i % 2 ? 4.2 : 0.5, false, toward(Math.cos(a) * (i % 2 ? -1 : 1), Math.sin(a) * (i % 2 ? -1 : 1)));
     }
-    const trees = Math.round(70 + 50 * look.green), had = this.out.filter((f) => f.k !== 'string');
+    // The two that cross are lit and seated as well.
+    for (const [ux, uz, nx, nz, f] of [[0.6, -0.8, 0.8, 0.6, 0], [0.8, 0.6, 0.6, -0.8, 1]] as const) for (let i = -8; i <= 8; i++) {
+      const t = i * 11.5, s = i % 2 ? 1 : -1, px = ux * t, pz = uz * t, off = f ? -7 * Math.sin(px * 0.06) : -6 * Math.sin(pz * 0.07), x = px + nx * (off + s * 2.7), z = pz + nz * (off + s * 2.7);
+      if (Math.abs(t) < 9 || x < x0 + 3 || x > x1 - 3 || z < z0 + 3 || z > z1 - 3 || Math.abs(Math.hypot(x, z) - ring) < 4) continue;
+      this.put(i % 3 ? 'lamp' : 'bench', x, z, i % 3 ? 0.2 : 1.1, 0.35, i % 3 ? 4.2 : 0.5, false, toward(-nx * s, -nz * s));
+    }
+    // Thickets: a few trees that grew up together, with shrubs at their feet.
+    for (let i = 0; i < 11; i++) {
+      const cx = r.range(x0 + 9, x1 - 9), cz = r.range(z0 + 9, z1 - 9);
+      if (!clear(cx, cz, 5) || this.out.some((f) => f.k !== 'string' && Math.abs(f.x - cx) < f.hx + 5 && Math.abs(f.z - cz) < f.hz + 5)) continue;
+      for (let j = 0; j < 9; j++) { const a = j * 2.4, l = 1.3 + j * 0.42; this.put(j % 3 ? 'bush' : 'tree', cx + Math.cos(a) * l, cz + Math.sin(a) * l, 0.6, 0.6, j % 3 ? r.range(0.8, 1.8) : 0); }
+    }
+    const trees = Math.round(55 + 45 * look.green), had = this.out.filter((f) => f.k !== 'string');
     for (let i = 0; i < trees * 2; i++) {
       const x = r.range(x0 + 4, x1 - 4), z = r.range(z0 + 4, z1 - 4), tree = i < trees;
       if (!clear(x, z, tree ? 1.6 : 0.4) || had.some((f) => Math.abs(f.x - x) < f.hx + 1.2 && Math.abs(f.z - z) < f.hz + 1.2)) continue;

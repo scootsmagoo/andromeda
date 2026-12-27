@@ -34,6 +34,12 @@ export class Soup {
   private cx = 0; private cz = 0; private by = 0; private ca = 1; private sa = 0;
   private c: [number, number, number, number] = [0, 0, 0, 0]; private i: [number, number, number, number] = [0, 0, 0, 0];
   get size() { return this.idx.n / 3; }
+  /** Places that shed light on what is around them: tile metres, colour, strength, reach. */
+  readonly glows: { x: number; y: number; z: number; c: Rgb; p: number; r: number; /** Height above the paving it lights, or 0 where the ground is painted lit already. */ h: number }[] = [];
+  glow(x: number, y: number, z: number, c: Rgb, p: number, r: number, h = y) {
+    const X = this.cx + x * this.ca - z * this.sa, Z = this.cz + x * this.sa + z * this.ca, Y = this.by + y, [a, b, d] = [0, 1, 2].map((k) => this.o[k]! + this.e[k]! * X + this.f[k]! * Z + this.u[k]! * Y);
+    this.glows.push({ x: a!, y: b!, z: d!, c, p, r, h });
+  }
   /** The block everything that follows stands in: its place in the tile and its axes. */
   block(x: number, y: number, z: number, eu: ArrayLike<number>, ev: ArrayLike<number>, up: ArrayLike<number>) {
     this.o = [x, y, z];
@@ -105,7 +111,7 @@ export class Soup {
   }
   /** A hanging line; calls back at even steps along it. */
   sag(ax: number, ay: number, az: number, bx: number, by: number, bz: number, drop: number, r: number, hang = 0, each?: (x: number, y: number, z: number, i: number) => void) {
-    const n = Math.max(4, Math.min(12, Math.round(Math.hypot(bx - ax, bz - az) / 2))), P = (t: number) => [ax + (bx - ax) * t, ay + (by - ay) * t - 4 * drop * t * (1 - t), az + (bz - az) * t] as const;
+    const n = Math.max(4, Math.min(10, Math.round(Math.hypot(bx - ax, bz - az) / 2.6))), P = (t: number) => [ax + (bx - ax) * t, ay + (by - ay) * t - 4 * drop * t * (1 - t), az + (bz - az) * t] as const;
     for (let i = 0; i < n; i++) this.rod(...P(i / n), ...P((i + 1) / n), r, r, 3);
     if (each) for (let i = 0; i < hang; i++) each(...P((i + 0.5) / hang), i);
   }
@@ -152,7 +158,7 @@ void soup() {
   else if (m == 2) {
     sAlb = mix(a, ink, step(0.5, fract(st.x / max(k, 0.05) * 0.5))) * (0.8 + 0.4 * d.r) * (0.93 + 0.07 * step(0.5, fract(dot(vL, vec3(9.0))))); sRo = 0.95;
     // Sun and lamps come through cloth.
-    sEmit = sAlb * (uSunE * max(dot(up, uSunV), 0.0) * 0.022 + street * 0.5);
+    sEmit = sAlb * (uSunE * max(dot(up, uSunV), 0.0) * 0.022 + street * 0.3);
   }
   else if (m == 3 || m == 4 || m == 5 || m == 9) {
     // Letters have a front only: two-sided signs are two signs.
@@ -162,7 +168,7 @@ void soup() {
     sAlb = mix(mix(a * tone, orn, t.g), ink, t.r); sRo = 0.5;
     if (m == 3) { sAlb *= 0.8 + 0.3 * d.r; sRo = 0.7; sEmit = sAlb * street * 0.7 * k; }
     else if (m == 5) { sEmit = ink * smoothstep(0.25, 0.7, t.r) * k * mix(0.55, 1.0, night) + mix(ink, ink.brg, 0.5) * t.g * k * 0.5 * mix(0.4, 1.0, night); sAlb = a * 0.4 * (1.0 - t.r); }
-    else { sEmit = sAlb * k * mix(0.12, 1.0, night); sRo = 0.25; }
+    else { sEmit = sAlb * k * mix(0.3, 1.0, night); sRo = 0.25; }
   }
   else if (m == 6) { sEmit = a * k * mix(0.22, 1.0, night); sAlb = a * 0.5 + 0.2; }
   else if (m == 7) {
@@ -180,7 +186,7 @@ void soup() {
     if (n > 0.52 - 0.22 * vST.y) discard; sAlb = vec3(0.75, 0.85, 0.9); sRo = 0.15; sEmit = sAlb * street * 0.5;
   }
   else if (m == 12) { float t = fract(uClock / 24.0 + k * 0.0625 * 3.0), on = step(vST.x, t) * step(t, vST.y); sEmit = a * mix(0.06, 9.0, on); sAlb = a * 0.15; sRo = 0.3; }
-  if (m < 2 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * 0.42;
+  if (m < 2 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);
 }`;
 
 /** One material for all of it. `near` and `far` are where it starts and finishes fading out. */
@@ -194,4 +200,24 @@ export function streetMaterial(lit: LitUniforms, kit: KitUniforms, sheet: THREE.
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => { base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sMe;'); };
   return mat;
+}
+
+/** Rounds of lamplight on paving too far off to be lit in earnest. Shown at night, one mesh a tile. */
+export function poolMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uNight: { value: 0 } },
+    vertexShader: `varying vec2 vQ; varying vec3 vC;
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      void main() { vQ = position.xy; vC = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `varying vec2 vQ; varying vec3 vC; uniform float uNight;
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      void main() {
+      #include <logdepthbuf_fragment>
+        float f = max(0.0, 1.0 - dot(vQ, vQ)); gl_FragColor = vec4(vC * f * f * uNight, 1.0);
+      }`,
+  });
 }

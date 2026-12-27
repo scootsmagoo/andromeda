@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hex, mixRgb, type Rgb } from '../core/math';
+import { clamp, hex, mixRgb, type Rgb } from '../core/math';
 import { Rng } from '../core/rng';
 import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
 import { CityLayout, STYLE, Skin, type Block, type Vol } from '../universe/citylayout';
@@ -10,7 +10,7 @@ import { CityStreet } from './citystreet';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
-import { Soup } from './streetkit';
+import { Soup, poolMaterial } from './streetkit';
 import type { PlanetBody } from './planet';
 import type { World } from './world';
 
@@ -35,7 +35,7 @@ interface Ring {
   trim: boolean;
   tiles: Map<number, Tile>;
 }
-interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null }
+interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null }
 
 /**
  * Buildings, streets' furniture and traffic around the player. Prisms are sorted by height into rings:
@@ -71,7 +71,7 @@ export class City {
   private last = new THREE.Vector3(1e12, 0, 0);
   private live: boolean;
 
-  constructor(world: World, readonly body: PlanetBody) {
+  constructor(private world: World, readonly body: PlanetBody) {
     const t = body.terrain;
     this.faction = cityFaction(world, body);
     this.layout = new CityLayout(t, this.faction.style);
@@ -113,6 +113,37 @@ export class City {
       this.sweep(f);
     }
     this.work.run(5);
+    this.light(f, focusWorld);
+  }
+
+  private night = poolMaterial();
+  private disc = new THREE.PlaneGeometry(2, 2);
+  private shine(t: Tile, soup: Soup, anchor: THREE.Vector3, span: number) {
+    const lit = soup.glows.filter((l) => l.h > 0), up = anchor.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), up), M = new THREE.Matrix4(), c = new THREE.Color();
+    if (!lit.length) return;
+    const m = (t.pools = new THREE.InstancedMesh(this.disc, this.night, lit.length));
+    lit.forEach((l, i) => { M.compose(new THREE.Vector3(l.x, l.y, l.z).addScaledVector(up, 0.09 - l.h), q, new THREE.Vector3(l.r * 0.72, l.r * 0.72, 1)); m.setMatrixAt(i, M); m.setColorAt(i, c.setRGB(...l.c).multiplyScalar(0.022 * l.p)); });
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), span);
+    m.visible = false;
+    m.matrixAutoUpdate = false;
+    t.group.add(m);
+  }
+
+  private lit = new THREE.Vector3(1e12, 0, 0);
+  private lamps: PlanetBody['lamps'] = [];
+  /** After dark the nearest lamps light what is near them, unless a settlement next door has brought its own. */
+  private light(f: THREE.Vector3, at: THREE.Vector3) {
+    const b = this.body, dark = clamp((0.1 - at.clone().sub(b.pos).normalize().dot(b.sunDir)) / 0.14, 0, 1);
+    this.night.uniforms.uNight!.value = dark;
+    for (const t of this.rings[0]!.tiles.values()) if (t.pools) t.pools.visible = dark > 0;
+    if (b.lamps.length && b.lamps !== this.lamps) return;
+    if (!dark) { if (b.lamps.length) b.lamps = this.lamps = []; this.lit.set(1e12, 0, 0); return; }
+    b.dim = dark * clamp(1.5 * (0.6 / this.world.pipe.exposure) ** 1.45, 0.16, 1.6);
+    if (this.lit.distanceToSquared(f) < 16) return;
+    this.lit.copy(f);
+    const near: { l: PlanetBody['lamps'][number]; d: number }[] = [];
+    for (const t of this.rings[0]!.tiles.values()) for (const l of t.lamps) { const d = l.pos.distanceTo(f) - l.reach; if (d < 90) near.push({ l, d }); }
+    b.lamps = this.lamps = near.sort((p, q) => p.d - q.d).slice(0, 16).map((q) => q.l);
   }
 
   /** Lists the tiles each ring needs around here and drops those left behind. */
@@ -140,7 +171,7 @@ export class City {
         ring.tiles.delete(k);
       }
       for (const [k] of [...want].filter(([k]) => !ring.tiles.has(k)).sort((a, b) => a[1] - b[1])) {
-        const t: Tile = { key: k, group: new THREE.Group(), geos: [], full: [], plain: [], dist: want.get(k)!, dead: false, soup: null };
+        const t: Tile = { key: k, group: new THREE.Group(), geos: [], full: [], plain: [], dist: want.get(k)!, dead: false, soup: null, lamps: [], pools: null };
         ring.tiles.set(k, t);
         this.work.add(this.fill(ring, t));
       }
@@ -179,6 +210,9 @@ export class City {
     const span = (n * L.R * Math.PI * 0.5) / L.N;
     Object.assign(t, bag.meshes(ring.kit, span * 0.72 + (ring.trim ? 60 : Math.min(ring.high, 2800) * 0.5), t.geos));
     t.group.add(...t.full, ...t.plain);
+    if (soup) this.shine(t, soup, anchor, span);
+    if (soup) t.lamps = soup.glows.map((l) => ({ pos: new THREE.Vector3(l.x, l.y, l.z).add(anchor), rgb: [l.c[0] * l.p, l.c[1] * l.p, l.c[2] * l.p] as const, reach: l.r }));
+    this.lit.set(1e12, 0, 0);
     t.soup = soup?.build(span * 0.72 + 60) ?? null;
     if (t.soup) {
       const m = new THREE.Mesh(t.soup, this.street!.mat);
@@ -196,7 +230,7 @@ export class City {
     const near = t.dist < Math.min(ring.tile, 8) * 60 + 250, full = near && t.full.length > 0;
     for (const m of t.full) m.visible = full;
     for (const m of t.plain) m.visible = !full;
-    for (const m of t.group.children) m.castShadow = t.dist < (ring.trim ? 190 : ring.tile * 95 + 130);
+    for (const m of t.group.children) if (m !== t.pools) m.castShadow = t.dist < (ring.trim ? 190 : ring.tile * 95 + 130);
   }
 
   private tint(o: Block, v: Vol): Rgb {
@@ -250,11 +284,13 @@ export class City {
     t.geos.forEach(freeTile);
     t.geos.length = 0;
     t.soup?.dispose();
+    t.pools?.dispose();
     this.trees?.clear(t.key);
   }
 
   dispose() {
     this.work.clear();
+    if (this.body.lamps === this.lamps) this.body.lamps = [];
     for (const r of this.rings) {
       for (const t of r.tiles.values()) this.drop(t);
       r.tiles.clear();
@@ -263,6 +299,8 @@ export class City {
     }
     this.trees?.dispose();
     this.street?.dispose();
+    this.night.dispose();
+    this.disc.dispose();
     this.traffic?.dispose();
     this.body.group.remove(this.root);
     this.live = false;

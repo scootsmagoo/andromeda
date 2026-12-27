@@ -23,14 +23,14 @@ function treeShape(seed: number, habit: Habit): THREE.BufferGeometry {
     }
     for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; idx.push(o + i, o + 6 + i, o + j, o + j, o + 6 + i, o + 6 + j); }
   };
-  limb(0, -0.05, 0, 0.01, habit === 'parasol' ? 0.62 : 0.42, 0, 0.026, 0.017);
+  limb(0, -0.05, 0, 0.01, habit === 'parasol' ? 0.62 : habit === 'layers' ? 0.8 : 0.42, 0, 0.026, 0.017);
   const fine = new THREE.IcosahedronGeometry(1, 1), rough = new THREE.IcosahedronGeometry(1, 0);
   for (let i = 0; i < 9; i++) {
     const t = i * 2.4 + rng.range(-0.4, 0.4), e = i / 8;
     // Where a clump sits, how wide it is, and how tall for its width.
     let r = i > 1 ? rng.range(0.13, 0.22) : 0, y = i > 1 ? 0.48 + 0.34 * ((i * 0.38) % 1) : i ? 0.64 : 0.82, w = i > 1 ? rng.range(0.13, 0.19) : i ? 0.25 : 0.16, tall = 0.82;
     if (habit === 'column') { r = 0.015; y = 0.16 + e * 0.72; w = 0.115 * Math.sin((0.16 + e * 0.8) * Math.PI) + 0.03; tall = 1.5; }
-    else if (habit === 'layers') { r = i % 3 ? 0.13 * (1 - e * 0.75) : 0; y = 0.26 + Math.floor(i / 3) * 0.2 + (i % 3) * 0.03 + e * 0.12; w = 0.25 * (1.12 - e * 0.85); tall = 0.42; }
+    else if (habit === 'layers') { r = i % 2 ? 0.1 * (1 - e) : 0.02; y = 0.27 + e * 0.6; w = 0.27 * (1.05 - e * 0.72); tall = 0.36 + e * 0.5; }
     else if (habit === 'weeping') { r = i > 2 ? 0.24 : 0.07 * i; y = i > 2 ? 0.44 + 0.06 * (i % 2) : 0.78 - i * 0.04; w = i > 2 ? 0.125 : 0.23; tall = i > 2 ? 1.9 : 0.7; }
     else if (habit === 'parasol') { r = i ? 0.17 + 0.1 * (i % 2) : 0; y = i ? 0.8 + 0.05 * (i % 2) : 0.9; w = i ? 0.17 : 0.24; tall = 0.36; }
     const x = Math.cos(t) * r, z = Math.sin(t) * r;

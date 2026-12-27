@@ -1,0 +1,59 @@
+// Stills of cities as a visitor sees them, one per people: node tools/shot.mjs tools/citylook.mjs [style ...] with SUN and VIEW set.
+// VIEW: any of port street road sky air low, comma separated. STYLE names: brass clean patched crystal organic, or a style with "-world".
+import { writeFileSync } from 'node:fs';
+export default async (page, shot, base, args) => {
+  page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
+  page.on('console', (m) => { if (m.type() === 'error' || m.text().includes('THREE.')) console.log('CONSOLE', m.text().slice(0, 900)); });
+  await page.routeWebSocket(/.*/, () => {});
+  await page.goto(`${base}/?manual&quality=${process.env.Q ?? 'medium'}`);
+  await page.waitForFunction(() => window.andromeda, null, { timeout: 120000 });
+  await page.evaluate(() => {
+    const g = window.andromeda, w = g.world, draw = w.draw.bind(w), f = g.flight;
+    w.autoScale = false; window.V = f.pos.constructor; document.head.insertAdjacentHTML('beforeend', '<style>.hud{display:none!important}</style>');
+    window.run = async (secs, dt = 1 / 30) => { w.draw = () => {}; let n = 0; for (let t = 0; t < secs; t += dt) { g.step(dt); if (++n % 20 === 0 || w.pool.pending > 20 || g.locals.city?.busy) await new Promise((r) => setTimeout(r, 1)); } w.draw = draw; };
+    window.see = async () => {
+      document.querySelectorAll('.hud-banner.on').forEach((e) => e.classList.remove('on')); document.querySelectorAll('.hud-toast').forEach((e) => e.remove()); w.draw = () => {};
+      const t0 = performance.now(); let n = 0; for (let i = 0; i < 1500 && performance.now() - t0 < 25e3; i++) { n = i; g.step(1e-4); await new Promise((r) => setTimeout(r, 4)); if (!w.pool.pending && !g.locals.city?.busy && i > 40) break; }
+      g.fade = 1; w.draw = draw; const t1 = performance.now(); g.step(1e-4); window.pic = w.renderer.domElement.toDataURL('image/jpeg', 0.9);
+      return { waited: [n, Math.round(t1 - t0), w.pool.pending, g.locals.city?.busy], drew: Math.round(performance.now() - t1), mode: g.mode, tris: w.renderer.info.render.triangles, calls: w.renderer.info.render.calls };
+    };
+    window.hour = (b, d, want) => { let best = 0, bm = 9; for (let i = 0; i < 90; i++) { w.spinPlanets(g.time + (i / 90) * b.def.day); const u = d.clone().normalize().applyQuaternion(b.quat).dot(b.sunDir); if (Math.abs(u - want) < bm) { bm = Math.abs(u - want); best = (i / 90) * b.def.day; } } g.time += best; w.spinPlanets(g.time); return bm; };
+    // A camera held where `fixed` says, in planet axes: from, to, up.
+    const place = w.place.bind(w), M4 = new (Object.getPrototypeOf(w.camera.matrixWorld).constructor)(), Q = w.camera.quaternion.clone();
+    w.place = (p, q, ...r) => { if (!window.fixed) return place(p, q, ...r); const b = VIEWS.b, [a, t, u] = window.fixed, A = a.clone().applyQuaternion(b.quat), T = t.clone().applyQuaternion(b.quat); Q.setFromRotationMatrix(M4.lookAt(A, T, u.clone().applyQuaternion(b.quat))); return place(A.add(b.pos), Q, ...r); };
+    g.start?.(true);
+  });
+  const go = async (name, fn, arg) => { const t = Date.now(); const r = await page.evaluate(fn, arg).catch((e) => `FAILED ${e.message.split('\n')[0]}`); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
+  const sun = +(process.env.SUN ?? 0.45), views = (process.env.VIEW ?? 'street,air').split(',');
+  for (const want of args.length ? args : ['clean']) {
+    const at = await go(`land ${want}`, async ([want, sun]) => {
+      const { decodeAddress } = await import('/src/universe/galaxy.ts'), { FACTIONS } = await import('/src/universe/civ.ts'), g = andromeda, [style, world] = want.split('-');
+      window.fixed = null; if (g.mode === 'foot') g.board();
+      let m = null;
+      const look = () => g.locals.marks.find((m) => (world ? !m.city && !m.station && m.body.terrain?.cityWorld : m.city) && FACTIONS[m.body.def.cities[0]?.faction ?? g.world.sys.civ.faction?.id ?? 1].style === style);
+      const homes = g.save.places.map((p) => decodeAddress(p.address)); for (const n of homes) { g.arrive(n, -1); m = look(); if (m) break; }
+      if (!m) for (const h of homes) { g.arrive(h, -1); await run(0.2); for (const n of g.deals.neighbours.slice(0, 14)) { g.arrive(n.star, -1); m = look(); if (m) break; } if (m) break; }
+      if (!m) return 'no such city'; await run(1); m = look();
+      hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), sun);
+      g.travel(m.key, 'appear'); await run(3); g.input.fake('KeyE', true); await run(0.05); g.input.fake('KeyE', false); await run(1);
+      const b = g.walker.on.body, L = g.locals.city.layout, up = g.walker.pos.clone().normalize(), W = L.walks(up.x, up.y, up.z, 700, 200).filter((q) => q.length > 90);
+      window.VIEWS = { b, up, W, L }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
+    }, [want, sun]);
+    if (!Array.isArray(at)) continue;
+    for (const v of views) {
+      await go(v, async (v) => {
+        const g = andromeda, w = g.walker, { b, W, up } = VIEWS, R = b.def.radius; window.fixed = null;
+        const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30 }[v] ?? 30] ?? W[0];
+        const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
+        if (q) pos.addScaledVector(along, 12);
+        if (v === 'road') pos.addScaledVector(side, 7).addScaledVector(side, 0);
+        const lift = { air: 260, low: 60 }[v] ?? 0, look = along.clone().addScaledVector(u, { sky: 0.7, air: -0.35, low: -0.12, street: 0.12, road: 0.1 }[v] ?? 0.05);
+        w.pos.copy(pos).addScaledVector(u, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), look.clone().applyQuaternion(b.quat)); w.pos.copy(pos).addScaledVector(u, 0.2); await run(1.5);
+        if (lift || v === 'road' || v === 'street' || v === 'sky') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
+        return [q?.length, +(g.focus().length?.() ?? 0)];
+      }, v);
+      console.log(v, JSON.stringify(await page.evaluate(() => see()).catch((e) => e.message)));
+      writeFileSync(`${process.env.SHOTS ?? 'shots'}/${want}-${v}${process.env.TAG ?? ''}.jpg`, Buffer.from((await page.evaluate(() => pic)).split(',')[1], 'base64'));
+    }
+  }
+};

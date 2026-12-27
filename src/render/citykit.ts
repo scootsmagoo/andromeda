@@ -35,7 +35,7 @@ uniform vec2 uReach; uniform float uGrow;
 varying vec4 vF; varying vec4 vG; varying vec4 vT; varying vec3 vTan; flat varying vec4 vI;
 vec3 cvP, cvN, cvT;
 void cityVert() {
-  float sides = floor(aS.z / 16.0), skin = aS.z - sides * 16.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
+  float sides = floor(aS.z / 32.0), skin = aS.z - sides * 32.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
   vec3 X = aX.xyz, Z = aZ.xyz, U = normalize(cross(X, Z));
   float hx = aX.w, hz = aZ.w;
   float dist = length((modelViewMatrix * vec4(aPos.xyz, 1.0)).xyz);
@@ -46,8 +46,8 @@ void cityVert() {
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
-  bool deck = skin == 8.0;
-  float full = aS.x - aPos.w, lip = !deck && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
+  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 18.0;
+  float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   float y = lev < 0.5 ? y0 : lev < 2.5 ? y1 + lip : y1;
   float tp = mix(1.0, aS.y, lev < 0.5 ? 0.0 : 1.0);
   vec2 h = vec2(hx, hz) * tp;
@@ -160,6 +160,8 @@ void citySkin(vec3 vp, vec3 N) {
     if (H - vG.z > max(3.0, 7.0 * min(vI.z, vI.w)) && H > 30.0 && H - y < tip) gEmit += vec3(1.0, 0.06, 0.03) * mix(1.5, 7.0, night) * smoothstep(0.1, 0.9, sin(uClock * 2.6 + seed * 6.28)) * min(1.0, 3.0 / tip + 0.25);
     gAlb = wall * ao; return;
   }
+  // Plain until each gets its own drawing.
+  if (sk >= 14 && sk != 17) { gAlb = wall * ao; if (sk == 16) { gRo = 0.06; gAlb = vec3(0.02, 0.05, 0.06); } return; }
   if (sk == 9) {
     vec2 s = vec2(u, y - vG.z) ; vec2 id = floor(s / vec2(0.42, 0.6)); float on = step(0.45, h1(id, seed)) * cbox(fract(s / vec2(0.42, 0.6)) - 0.5, vec2(0.36), vec2(fw / 0.5));
     on = mix(0.3, on, near) * step(0.35, corner);
@@ -299,7 +301,7 @@ export class PrismBag {
   }
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
-    this.lists[n === 4 || n === 6 || n === 8 ? n : 24].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 16 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
+    this.lists[n === 4 || n === 6 || n === 8 ? n : 24].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */
   meshes(m: Kit, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {

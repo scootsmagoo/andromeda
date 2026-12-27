@@ -1,6 +1,7 @@
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
+import { cityLook, type CityLook } from './citylook';
 import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
 import type { CitySite, Terrain } from './terrain';
@@ -45,7 +46,9 @@ export const STYLE: Record<HullStyle, { town: readonly [number, number]; world: 
 };
 
 /** What a surface is made of. The city material draws each its own way. */
-export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11 } as const;
+export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11,
+  /** Row of shop fronts, brickwork with windows, striped cloth, planks, still water, big lit picture, clipped hedge. */
+  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18 } as const;
 export type SkinId = (typeof Skin)[keyof typeof Skin];
 
 /** An upright prism in block coordinates: metres along the block's own two street directions, from its centre. */
@@ -128,6 +131,15 @@ export class CityLayout {
     const f = dirToFace(x, y, z), n = this.N;
     const u = clamp(((f.u + 1) * n) / 2, 0, n - 1e-6), v = clamp(((f.v + 1) * n) / 2, 0, n - 1e-6);
     return { face: f.face, u, v, cx: Math.floor(u), cy: Math.floor(v) };
+  }
+
+  private looks = new Map<number, CityLook>();
+  /** The taste of the town a block belongs to, or of its district on a city world. */
+  look(o: { face: number; cx: number; cy: number; site: CitySite | null }): CityLook {
+    const k = o.site ? o.site.seed : cellHash(o.face + 120, o.cx >> 5, o.cy >> 5, this.N);
+    let l = this.looks.get(k);
+    if (!l) this.looks.set(k, (l = cityLook(k, this.style)));
+    return l;
   }
 
   /** Slow swell of wealth across a city world, seamless over the sphere. */

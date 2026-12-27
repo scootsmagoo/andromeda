@@ -187,7 +187,7 @@ export class City {
   }
 
   private tint(o: Block, v: Vol): Rgb {
-    const pal = WALLS[this.faction.style], r = new Rng(v.seed ^ 0x33);
+    const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, r = new Rng(v.seed ^ 0x33);
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));
     if (v.skin === Skin.Solid) {
@@ -195,7 +195,7 @@ export class City {
       return [pal.plain[0] * k, pal.plain[1] * k, pal.plain[2] * k];
     }
     // Neighbours in a block share a taste.
-    const taste = new Rng(o.key), a = taste.pick(pal.walls), c = r.chance(0.55) ? a : r.pick(pal.walls), k = r.range(0.66, 1);
+    const taste = new Rng(o.key), a = taste.pick(walls), c = r.chance(0.55) ? a : r.pick(walls), k = r.range(0.66, 1);
     return [c[0] * k, c[1] * k, c[2] * k];
   }
 

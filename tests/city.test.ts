@@ -144,6 +144,33 @@ describe('cities', () => {
     }
   });
 
+  it('stand inside their plots, whatever the style, and stay affordable', () => {
+    for (const style of ['clean', 'brass', 'patched', 'crystal', 'organic'] as const) {
+      const L = new CityLayout(metropolis.terrain, style), n = 4000;
+      let vols = 0;
+      for (let i = 0; i < n; i++) {
+        const o = L.block(i % 6, Math.floor(((i * 0.618) % 1) * L.N), Math.floor(((i * 0.7548) % 1) * L.N))!, [x0, x1, z0, z1] = o.lot;
+        vols += o.vols.length;
+        for (const v of o.vols) {
+          // Hexagons reach further across than along.
+          const k = Math.max(1, v.taper), hx = v.hx * k, hz = v.hz * k * (v.n === 6 ? 1.1547 : 1);
+          if (Math.max(x0 - v.x + hx, v.x + hx - x1, z0 - v.z + hz, v.z + hz - z1) > (v.b < 6 ? 0.3 : 1.5)) throw new Error(`${style} ${o.kind} ${o.ward} ${JSON.stringify(v)}`);
+        }
+      }
+      expect(vols / n).toBeLessThan(55);
+    }
+  });
+
+  it('raise one landmark over every town, higher than its towers, clear of the ports', () => {
+    for (const L of towns) for (const c of L.terrain.cities) {
+      const p = L.plan(c), o = L.block(p.face, p.cx, p.cy)!, top = Math.max(...o.vols.map((v) => v.t));
+      expect(o.kind).toBe('landmark');
+      expect(o.vols.length).toBeLessThan(200);
+      expect(top).toBeGreaterThan(p.peak);
+      expect(L.block(p.face, p.cx, p.cy + 1)!.kind).toBe('plaza');
+    }
+  });
+
   it('are quick to ask', () => {
     const d = anywhere(), at = Array.from({ length: 4000 }, () => move(d, metropolis.R, rng.range(-150, 150), rng.range(-150, 150)));
     for (const q of at) metropolis.roof(...q);

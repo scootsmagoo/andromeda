@@ -152,7 +152,7 @@ function tower(p: Pen, r: Rect, h: number, T: Taste) {
 function crown(p: Pen, x: number, z: number, hx: number, hz: number, t: number, n: number, T: Taste, h: number) {
   const g = p.r, m = Math.min(hx, hz), st = T.style, k = g.next();
   if (st === 'crystal') return p.drum(x, z, m * 0.8, t, t + m * g.range(2, 4), S.Crystal, 0.06, 6);
-  if (T.look.lively > 0.75 && k < 0.3 && h > 30) {
+  if (T.look.lively > 0.75 && k < 0.16 && h > 30) {
     // A lit board over the roof, standing on its own plant room.
     p.add(x, z, hx * 0.8, hz * 0.8, t, t + 4, n, 1, S.Metal);
     return p.box(x, z, hx * 0.75, hz * 0.75, t + 4, t + 4 + clamp(h * 0.09, 4, 11), S.Board);

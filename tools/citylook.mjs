@@ -46,7 +46,7 @@ export default async (page, shot, base, args) => {
         const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30, far: 30, high: 30 }[v] ?? 30] ?? W[0];
         const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
         if (q) pos.addScaledVector(along, 12);
-        if (v === 'road') pos.addScaledVector(side, 7).addScaledVector(side, 0);
+        if (v === 'road') pos.addScaledVector(side, -7);
         const lift = { air: 260, low: 60, far: 420, high: 1500, heart: 150 }[v] ?? 0, look = along.clone().addScaledVector(u, { sky: 0.7, air: -0.35, low: -0.12, street: 0.12, road: 0.1 }[v] ?? 0.05);
         // The whole town from outside, or its tallest building from a few streets away.
         if (v === 'far' || v === 'high' || v === 'heart') { const c = VIEWS.heart ?? up, o = v === 'far' ? 3200 : v === 'high' ? 2200 : 520; u.copy(c); along.addScaledVector(u, -along.dot(u)).normalize(); pos.copy(c).multiplyScalar(R + b.terrain.height(c.x, c.y, c.z)).addScaledVector(along, -o); look.copy(along).multiplyScalar(o).addScaledVector(u, v === 'far' ? -300 : v === 'high' ? -1400 : 0).normalize(); }

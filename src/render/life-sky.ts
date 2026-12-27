@@ -358,7 +358,7 @@ export class Jellies extends Species {
     this.far = life.swarm(jellyGeometry(rng, true), mat, 110, null, true);
   }
   protected spawn(c: Cell, rng: Rng) {
-    if (!rng.chance(0.4) || this.life.urban(c.dir) > 0.05) return;
+    if (!rng.chance(0.4) || this.life.nearCity(c.dir)) return;
     const [e, n] = tangents(c.dir), R = this.life.R;
     const count = rng.int(4, 12);
     const giant = rng.chance(0.3);

@@ -341,6 +341,11 @@ class Plan {
 
   // ---- Yards and lanes behind the street fronts
 
+  /** Trees for blocks that are mostly garden. */
+  grove(n: number) {
+    const { o, r } = this, [x0, x1, z0, z1] = o.lot;
+    for (let i = 0; i < n; i++) this.try('tree', r.range(x0 + 2, x1 - 2), r.range(z0 + 2, z1 - 2), 0.8, 0.8, 0.1, false, 0, true);
+  }
   yards() {
     const { o, r, look, style } = this, [x0, x1, z0, z1] = o.lot, poor = style === 'patched' || look.temper === 'works';
     for (let i = 0; i < 80; i++) {
@@ -359,7 +364,10 @@ export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
   p.pavements();
   if (o.kind === 'plaza') p.square();
   else if (o.kind === 'park') p.park();
-  else if (o.kind === 'built') p.yards();
+  else if (o.kind === 'built' || o.kind === 'landmark') {
+    if (o.lawn || o.kind === 'landmark') p.grove(o.kind === 'landmark' ? 26 : 34);
+    p.yards();
+  }
   return p.out;
 }
 

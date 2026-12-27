@@ -13,7 +13,7 @@ import { buildCraft, craftPortrait, type PlayerCraft } from '../render/craft';
 import type { Body } from '../render/ordnance';
 import { armPortrait } from '../render/sidearms';
 import { WarpFx } from '../render/warp';
-import { Weather } from '../render/weather';
+import { Weather, inTown } from '../render/weather';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars } from '../universe/civ';
 import { GALAXY_RADIUS, decodeAddress, distLy, encodeAddress, regionName, starsNear } from '../universe/galaxy';
@@ -2006,6 +2006,7 @@ export class Game {
       water: b.def.ocean && alt < 60 ? 1 - smoothstep(4, 45, alt) : 0,
       night: alt < 50_000 ? 1 - smoothstep(-0.15, 0.1, mu) : 0,
       life: alt < 20_000 ? Math.max(this.near?.life.sound().calls ?? 0, b.def.flora ? 0.4 : 0) : 0,
+      town: this.locals.city && !this.locals.room ? inTown(b, b.toLocal(p, new THREE.Vector3())) * (1 - smoothstep(60, 900, this.walker ? 0 : f.clear)) : 0, crowd: this.locals.people?.street?.stir ?? 0.25, lively: this.locals.people?.street?.lively ?? 0.6,
     });
   }
 
@@ -2018,8 +2019,8 @@ export class Game {
     return best;
   }
   private showBeacons() {
-    const cam = this.camPos, on = this.flight.target, inside = this.locals.room || (this.walker && !this.walker.on.body);
-    this.beacons.update(this.time, cam, inside || this.mode === 'title' ? [] : this.locals.marks.filter((m) => m.city && m.pos.distanceTo(cam) < m.body.def.radius * 60).sort((x, y) => x.pos.distanceTo(cam) - y.pos.distanceTo(cam)).map((m) => ({ pos: m.pos, centre: m.body.pos, radius: m.body.def.radius, css: FACTIONS[m.city!.faction]?.css ?? '#f2c485', on: m === on })));
+    const cam = this.camPos, b = this.world.nearest, on = this.flight.target, inside = this.locals.room || (this.walker && !this.walker.on.body);
+    this.beacons.update(this.time, cam, inside || this.mode === 'title' ? [] : this.locals.marks.filter((m) => m.city && m.pos.distanceTo(cam) < m.body.def.radius * 60).sort((x, y) => x.pos.distanceTo(cam) - y.pos.distanceTo(cam)).map((m) => ({ pos: m.pos, centre: m.body.pos, radius: m.body.def.radius, css: FACTIONS[m.city!.faction]?.css ?? '#f2c485', on: m === on, size: m.city!.radius })), smoothstep(12e3, 5e3, cam.distanceTo(b.pos) - b.def.radius), inTown(b, b.toLocal(cam, new THREE.Vector3())) * smoothstep(9e3, 4e3, cam.distanceTo(b.pos) - b.def.radius));
   }
 
   private display() {

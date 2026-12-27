@@ -7,6 +7,7 @@ import { Skin, type Block, type BlockKind, type SkinId, type Vol, type Ward } fr
 import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
+import { streetSolids, type Solid } from './streetplan';
 import type { CitySite, Terrain } from './terrain';
 
 /**
@@ -404,6 +405,18 @@ export class CityLayout {
     return top + o.ground;
   }
 
+  private solids = new WeakMap<Block, (Solid & { b: number })[]>();
+  /** What stands about in a block, with the ground under each thing counted in. */
+  private furniture(o: Block) {
+    let l = this.solids.get(o);
+    if (!l) {
+      const d: Vec3 = [0, 0, 0];
+      l = o.kind === 'port' || o.kind === 'quarter' ? [] : streetSolids(o, this.look(o), this.style).map((f) => { this.at(o, f.x, f.z, d); const b = this.terrain.height(d[0], d[1], d[2]) - o.ground; return { ...f, b: b - 0.3, t: b + f.t }; });
+      this.solids.set(o, l);
+    }
+    return l;
+  }
+
   /** Pushes a walker-sized circle out of walls. Returns true if it touched. */
   collide(p: { x: number; y: number; z: number }, radius: number, feet: number): boolean {
     if (this.empty) return false;
@@ -433,6 +446,14 @@ export class CityLayout {
         if (best <= 0) continue;
         px += nx * (best + 0.002);
         pz += nz * (best + 0.002);
+        hit = moved = true;
+      }
+      // Stalls, kiosks, fountains: out through the nearest side.
+      for (const f of this.furniture(o)) {
+        if (f.t <= y + 0.5 || f.b > y + 2.2) continue;
+        const dx = px - f.x, dz = pz - f.z, ex = f.hx + radius - Math.abs(dx), ez = f.hz + radius - Math.abs(dz);
+        if (ex <= 0 || ez <= 0) continue;
+        if (ex < ez) px += (dx < 0 ? -1 : 1) * (ex + 0.002); else pz += (dz < 0 ? -1 : 1) * (ez + 0.002);
         hit = moved = true;
       }
       if (!moved) break;

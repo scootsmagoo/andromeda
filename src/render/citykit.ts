@@ -10,7 +10,7 @@ import { patchLit, type LitUniforms } from './lit';
  */
 const SEG = 24;
 
-/** x: angle, y: level (0 foot, 1 outer rim, 2 inner rim, 3 roof, 4 its middle; 5 and 6 are a plain roof), z: middle of its segment, w: wall, top or inside. */
+/** x: angle, y: level (0 foot, 1 outer rim, 2 inner rim, 3 roof, 4 its middle; 5 and 6 are a plain roof, 7 and 8 the underside), z: middle of its segment, w: wall, top, inside or underside. */
 function prism(seg: number, plain: boolean): THREE.BufferGeometry {
   const p: number[] = [], idx: number[] = [], w = (Math.PI * 2) / seg, off = -w / 2 - (seg === 8 ? 0.1308997 : 0);
   const v = (a: number, l: number, m: number, k: number) => p.push(a, l, m, k) / 4 - 1;
@@ -19,6 +19,8 @@ function prism(seg: number, plain: boolean): THREE.BufferGeometry {
     const bands = [[v(a, 0, m, 0), v(b, 0, m, 0), v(b, t, m, 0), v(a, t, m, 0)]];
     if (!plain) bands.push([v(a, 1, m, 1), v(b, 1, m, 1), v(b, 2, m, 1), v(a, 2, m, 1)], [v(a, 2, m, 2), v(b, 2, m, 2), v(b, 3, m, 2), v(a, 3, m, 2)]);
     for (const c of bands) idx.push(c[0]!, c[1]!, c[2]!, c[0]!, c[2]!, c[3]!);
+    // An underside for whatever hangs in the air. Seen only from close by.
+    if (!plain) idx.push(v(m, 8, m, 3), v(b, 7, m, 3), v(a, 7, m, 3));
     idx.push(v(m, plain ? 6 : 4, m, 1), v(a, plain ? 5 : 3, m, 1), v(b, plain ? 5 : 3, m, 1));
   }
   const g = new THREE.BufferGeometry();
@@ -49,20 +51,21 @@ void cityVert() {
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
   bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
-  float y = lev < 0.5 ? y0 : lev < 2.5 ? y1 + lip : y1;
-  float tp = mix(1.0, aS.y, lev < 0.5 ? 0.0 : 1.0);
+  bool under = lev > 6.5;
+  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
+  float tp = mix(1.0, aS.y, lev < 0.5 || under ? 0.0 : 1.0);
   vec2 h = vec2(hx, hz) * tp;
   if (deck) h += (y1 - y) * 2.0;
   vec2 hw = h;
-  if (lev > 1.5) h -= lip > 0.0 ? 0.42 : 0.0;
-  if (lev == 4.0 || lev == 6.0) h = vec2(0.0);
+  if (lev > 1.5 && !under) h -= lip > 0.0 ? 0.42 : 0.0;
+  if (lev == 4.0 || lev == 6.0 || lev == 8.0 || (under && aPos.w <= 0.0)) h = vec2(0.0);
   vec2 q = e * h;
   cvP = aPos.xyz + X * q.x + Z * q.y + U * y;
   float run = length(vec2(n.y * hw.x, n.x * hw.y));
   float s = dot(X, Z); vec3 Xd = normalize(X - Z * s), Zd = normalize(Z - X * s);
   vec3 side = normalize(Xd * (n.x / hx) + Zd * (n.y / hz));
   float lean = deck ? 2.0 : (1.0 - aS.y) * min(hx, hz) / max(y1 - y0, 0.1);
-  cvN = aV.w < 0.5 ? normalize(side + U * lean) : aV.w < 1.5 ? U : -side;
+  cvN = aV.w < 0.5 ? normalize(side + U * lean) : aV.w < 1.5 ? U : aV.w > 2.5 ? -U : -side;
   cvT = normalize(cross(U, side));
   vF = vec4(sides > 12.0 ? th * 0.5 * (hw.x + hw.y) : tan(d) * run, uGrow > 0.5 ? y / max(k, 0.01) : y, sides > 12.0 ? 1e4 : tan(st * 0.5) * run, aV.w);
   vG = vec4(q, aPos.w, aS.x);
@@ -96,7 +99,8 @@ void skinBody(vec3 vp, vec3 N) {
   vec4 d0 = texture2D(uDetail, vec2(u, y) / 23.0 + seed), d1 = texture2D(uDetail, vec2(u + vG.x * 0.3, y * 0.13) / 9.0 + seed * 3.0), d2 = texture2D(uDetail, vec2(u, y) / 3.1);
   float near = 1.0 - smoothstep(0.05, 0.4, fp);
 
-  if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.25, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
+  if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.05, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
+  if (vF.w > 2.5) { gAlb = vT.rgb * (0.4 + 0.3 * texture2D(uDetail, vG.xy / 5.0).r); return; }
   if (sk == 8) {
     gSoft = 0.0;
     // Landing deck: poured slabs, painted circles, a ring of lamps, burnt middles.

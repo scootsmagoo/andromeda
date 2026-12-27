@@ -305,7 +305,7 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   gGloss = mix(0.88, 0.7, road * (0.4 + 0.6 * dt.w));
 
   // Light thrown back by the walls around.
-  gCityE = col * uSunE * max(up, 0.0) * 0.034 * cover * (1.0 - painted);
+  gCityE = col * uSunE * max(up, 0.0) * vec3(0.075, 0.07, 0.062) * cover * (1.0 - painted);
   if (night <= 0.0) return;
   vec3 lamp = mix(vec3(1.0, 0.6, 0.27), uCityLight, 0.35);
   // Lamps along the pavements, at the fractions the lamp posts use.

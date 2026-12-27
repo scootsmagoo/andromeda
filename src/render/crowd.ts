@@ -18,6 +18,8 @@ export interface Walkers {
   seed: Uint32Array;
   /** Height against an adult's, 1 if left out. Under 0.8 they get a child's proportions too. */
   scale?: Float32Array;
+  /** What standing people do: 0 nothing, 1 talk, 2 arms folded, 3 reading, 4 hands behind. 255 goes by the seed. */
+  idle?: Uint8Array;
   /** Uniform cloth, linear rgb per walker. Negative red leaves them in their own clothes. */
   uniform?: Float32Array;
   /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 255 goes by the seed. Read when a slot's seed changes. */
@@ -529,6 +531,8 @@ export class Crowd {
   private fx: FxFollow;
   private near: (Swarm | null)[] = new Array<Swarm | null>(KINDS).fill(null);
   private far: (Swarm | null)[] = new Array<Swarm | null>(KINDS).fill(null);
+  /** Down the street: a shape in the right clothes. */
+  private dim: (Swarm | null)[] = new Array<Swarm | null>(KINDS).fill(null);
   private work = new SlowWork();
   private trash: { dispose(): void }[] = [];
   private dead = false;
@@ -547,7 +551,8 @@ export class Crowd {
   private pace: Float32Array;
   private look: Float32Array;
 
-  constructor(private world: World, private lit: LitUniforms, private parent: THREE.Object3D, private max: number) {
+  constructor(private world: World, private lit: LitUniforms, private parent: THREE.Object3D, private max: number, /** Most to draw in full detail, and how near they have to be. */ private fine = NEAR_MAX, private finest = 20) {
+    this.nearDist = finest;
     this.known = new Uint32Array(max);
     this.fresh = new Uint8Array(max).fill(1);
     this.kind = new Uint8Array(max);
@@ -574,6 +579,7 @@ export class Crowd {
     // Everyone turns up as a rough figure first, then in detail.
     const people = Array.from({ length: KINDS }, (_, i) => folk(i)), mats = people.map((f, i) => this.dress(f, i));
     people.forEach((f, i) => this.grow(`far${i}`, () => meshFolk(f, 0.047, 0, 0.006), (geo) => (this.far[i] = this.swarm(geo, mats[i]!.skin, null, max))));
+    if (fine < NEAR_MAX) people.forEach((f, i) => this.grow(`dim${i}`, () => meshFolk(f, 0.1, 0, 0.02), (geo) => (this.dim[i] = this.swarm(geo, mats[i]!.skin, null, max))));
     people.forEach((f, i) => this.grow(`near${i}`, () => meshFolk(f, 0.025, 0.0122, 0), (geo) => (this.near[i] = this.swarm(geo, mats[i]!.skin, mats[i]!.depth, NEAR_MAX))));
   }
 
@@ -664,9 +670,11 @@ export class Crowd {
     this.work.run(5);
     for (const s of this.near) if (s) s.n = 0;
     for (const s of this.far) if (s) s.n = 0;
+    for (const s of this.dim) if (s) s.n = 0;
     const n = Math.min(w.count, this.max), L = this.look, at = this.shadeGeo.attributes.aAt!.array as Float32Array, ups = this.shadeGeo.attributes.aUp!.array as Float32Array, sz = this.shadeGeo.attributes.aSize!.array as Float32Array;
     let close = 0, shades = 0;
     for (let i = 0; i < n; i++) {
+      if (w.scale && w.scale[i]! <= 0) continue;
       const seed = w.seed[i]!;
       if (this.fresh[i] || this.known[i] !== seed) {
         this.meet(i, seed, w.cast?.[i]);
@@ -689,20 +697,20 @@ export class Crowd {
       let s = fr;
       if (d < this.nearDist) {
         close++;
-        if (nr && nr.n < NEAR_MAX) s = nr;
-      }
+        if (nr && close <= this.fine) s = nr;
+      } else if (d > 34 && this.dim[k]) s = this.dim[k]!;
       if (!s) continue;
       const q = s.n++;
       // Fades out by shrinking at the edge of sight.
       const g = size * smoothstep(FAR_RANGE, FAR_RANGE * 0.92, d);
       m4.makeBasis(vx, vy, vz).scale(vs.setScalar(g)).setPosition(vp);
       s.mesh.setMatrixAt(q, m4);
-      s.anim.setXYZW(q, this.phase[i]!, T, this.idle[i]! + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
+      s.anim.setXYZW(q, this.phase[i]!, T, (w.idle && w.idle[i]! < 5 ? w.idle[i]! : this.idle[i]!) + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
       const A = w.act, o = i * 12;
       s.act.forEach((x, h) => { if (A) x.setXYZW(q, A[o + h * 4]!, A[o + h * 4 + 1]!, A[o + h * 4 + 2]!, A[o + h * 4 + 3]!); });
       for (let c = 0; c < 12; c++) dye[c] = L[o + c]!;
       const U = w.uniform;
-      if (U && U[j]! >= 0) for (let c = 0; c < 3; c++) {
+      if (U && U[j]! >= 0 && !(w.idle && k === 5 && w.cast![i] === 255)) for (let c = 0; c < 3; c++) {
         const x = U[j + c]!;
         dye[c] = x;
         dye[3 + c] = x * 0.3 + (c === 2 ? 0.022 : 0.02);
@@ -723,8 +731,8 @@ export class Crowd {
       }
     }
     // In a crush, detail is kept for whoever is closest.
-    this.nearDist += (clamp(close > NEAR_MAX ? this.nearDist * 0.7 : close < NEAR_MAX * 0.75 ? this.nearDist * 1.2 : this.nearDist, 5, 20) - this.nearDist) * damp(3, dt);
-    for (const list of [this.near, this.far]) for (const s of list) {
+    this.nearDist += (clamp(close > this.fine ? this.nearDist * 0.7 : close < this.fine * 0.75 ? this.nearDist * 1.2 : this.nearDist, 4, this.finest) - this.nearDist) * damp(3, dt);
+    for (const list of [this.near, this.far, this.dim]) for (const s of list) {
       if (!s) continue;
       s.mesh.count = s.n;
       s.mesh.visible = s.n > 0;

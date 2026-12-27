@@ -135,12 +135,7 @@ export class Locals {
       return;
     }
     if (!city || !b.terrain || (!b.terrain.cityWorld && !b.terrain.cities.length)) return;
-    const p0 = new THREE.Vector3();
-    this.people = new People(this.world, on, city.faction.id, (p) => {
-      p0.copy(p).normalize();
-      const by = this.byways?.().filter((w) => w.pos.distanceTo(p) < 190) ?? [];
-      return [...by, ...city.layout.walks(p0.x, p0.y, p0.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }))];
-    }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars);
+    this.people = new People(this.world, on, city.faction.id, () => this.byways?.() ?? [], { low: 300, medium: 400, high: 480 }[this.world.quality], b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : [], this.regulars, city.layout);
   }
   /** Somebody has moved in, or something has been built. */
   refresh() { if (this.home && this.people && this.crowded) this.people.refresh(this.home.count()); }

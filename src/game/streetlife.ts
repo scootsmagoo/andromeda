@@ -1,0 +1,441 @@
+import * as THREE from 'three';
+import { damp, smoothstep, type Rgb, type Vec3 } from '../core/math';
+import { Rng, hash32 } from '../core/rng';
+import type { Props } from '../render/crowd-props';
+import { AVENUE, walkWidth, type Block, type CityLayout } from '../universe/citylayout';
+import type { CityLook } from '../universe/citylook';
+import { streetPlan } from '../universe/streetplan';
+import { dirToFace } from '../universe/cubesphere';
+import type { Footing } from './footing';
+
+/**
+ * Who is out in a town: couples and families on their way somewhere, corners where people wait to cross,
+ * friends in a knot, queues, window shoppers, somebody with an instrument. What stands about is the same every
+ * time you pass; those walking go from corner to corner of the street grid for as long as they are near.
+ */
+
+/** Benches and stalls, from whoever furnishes the streets. Block metres; the front looks along (-sin a, cos a). */
+export interface Furniture { k: string; x: number; z: number; a: number }
+export const furnished: { plan: ((o: Block, look: CityLook, style: CityLayout['style']) => readonly Furniture[]) | null } = { plan: streetPlan };
+
+interface Lane { pos: THREE.Vector3; dir: THREE.Vector3; length: number }
+export interface Person {
+  slot: number; seed: number; scale: number; cast: number; coat: Rgb | null; trim: Rgb;
+  /** Feet, planet axes. */
+  p: THREE.Vector3;
+  face: THREE.Vector3;
+  speed: number;
+  /** What to do with idle hands: 0 nothing, 1 talk, 2 arms folded, 3 reading, 4 behind the back. 255 as they please. */
+  idle: number;
+  /** Crouch as crowd.ts has it: 2 sitting on the ground, 3 on a bench. */
+  sit: number;
+  plays: boolean;
+  /** 0 to 1 as they come into being. */
+  here: number;
+  /** Seconds still standing for somebody who spoke to them. */
+  held: number;
+  /** Which way they face when nobody is bothering them. */
+  home: THREE.Vector3;
+}
+interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
+interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
+interface Site { o: Block; look: CityLook; corner: THREE.Vector3[]; scenes: Scene[]; yard: boolean }
+interface Party {
+  who: Person[]; pet: number; lane: Lane | null; end: number;
+  site: Site; from: number; to: number;
+  /** Next corner is over the road: which way that road runs. */
+  over: -1 | 0 | 1;
+  goal: THREE.Vector3; lat: number; pace: number; waiting: boolean; yard: boolean; p: THREE.Vector3; dir: THREE.Vector3; dodge: number; h: number; tick: number;
+}
+const REACH = 255;
+/** Share of them who stand about. The rest have somewhere to be. */
+const STILL = 0.58;
+/** Seconds a car takes to a block of street, as in citytraffic.ts. All of them come over a crossing in the same part of it. */
+const BLOCK = 12.5;
+const V = () => new THREE.Vector3();
+const t0 = V(), t1 = V(), t2 = V(), up = V(), q3: Vec3 = [0, 0, 0];
+
+export class StreetLife {
+  readonly people: Person[] = [];
+  private sites = new Map<number, Site | null>();
+  private parties: Party[] = [];
+  /** How many people are close by, 0 to 1, and how late the place stays up: for the ear. */
+  stir = 0;
+  lively = 0.6;
+  private free: number[] = [];
+  private rng: Rng;
+  private at = new THREE.Vector3(1e12, 0, 0);
+  private was = V();
+  private going = V();
+  private first = true;
+  private near: Site[] = [];
+  private lanes: readonly Lane[] = [];
+  private turn = 0;
+  /** How many of those there is room for are out: fewer at night. */
+  private busy = 1;
+
+  /** `slots` are the places in the crowd it may use, from `base` on. */
+  constructor(private on: Footing, private layout: CityLayout, private slots: number, base: number, seed: number, private props: Props | null, /** Lanes that are not on the street grid: the old quarter has some. Very short ones are places to sit or stand. */ private byways: () => readonly Lane[] = () => []) {
+    this.rng = new Rng(seed);
+    for (let i = slots - 1; i >= 0; i--) this.free.push(base + i);
+  }
+
+  // -------------------------------------------------------------- the streets
+
+  /** Standing about, but not there yet. */
+  private coming: Scene[] = [];
+  private todo: [number, number, number][] = [];
+  /** Working a block out takes a moment, so while the player walks they are done one at a time. */
+  private site(face: number, cx: number, cy: number, now = this.first): Site | null {
+    const N = this.layout.N;
+    if (cx < 0 || cy < 0 || cx >= N || cy >= N) return null;
+    const k = (face * 8192 + cx) * 8192 + cy, had = this.sites.get(k);
+    if (had !== undefined) return had;
+    if (!now) { this.todo.push([face, cx, cy]); return null; }
+    const o = this.layout.block(face, cx, cy);
+    if (!o) { this.sites.set(k, null); return null; }
+    const w = [walkWidth(cx), walkWidth(cx + 1), walkWidth(cy), walkWidth(cy + 1)].map((v) => v * 0.45) as [number, number, number, number], corner: THREE.Vector3[] = [];
+    for (let i = 0; i < 4; i++) corner.push(this.spot(o, i & 1 ? o.lot[1] + w[1] : o.lot[0] - w[0], i & 2 ? o.lot[3] + w[3] : o.lot[2] - w[2]));
+    const yard = o.kind !== 'built' && o.kind !== 'mega' && o.kind !== 'port' && o.kind !== 'quarter';
+    const s: Site = { o, look: this.layout.look(o), corner, scenes: [], yard };
+    this.furnish(s);
+    this.sites.set(k, s);
+    return s;
+  }
+  /** A spot in a block, planet axes, on the ground there. */
+  private spot(o: Block, x: number, z: number): THREE.Vector3 {
+    this.layout.at(o, x, z, q3);
+    return new THREE.Vector3(...q3).multiplyScalar(this.layout.R + this.layout.terrain.height(q3[0], q3[1], q3[2]));
+  }
+  private roof(o: Block, x: number, z: number) { this.layout.at(o, x, z, q3); return this.layout.roof(q3[0], q3[1], q3[2]); }
+  private open(o: Block, x: number, z: number, r = 0.7) {
+    for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]] as const) if (this.roof(o, x + a, z + b) > -Infinity) return false;
+    const p = this.spot(o, x, z);
+    this.on.collide(t0.copy(p), r * 0.7);
+    return t0.distanceToSquared(p) < 0.01;
+  }
+
+  /** Everybody in a block who is not going anywhere. */
+  private furnish(s: Site) {
+    const { o, look } = s, r = new Rng(hash32(o.key, 0x50c1)), quiet = o.kind === 'port' || o.kind === 'quarter' ? 0.35 : 1, full = (0.35 + 0.65 * look.lively) * (0.55 + 0.45 * o.density) * quiet;
+    const add = (spots: Spot[], room = 0.3) => {
+      const m = spots[0]!;
+      this.layout.at(o, m.x, m.z, q3);
+      s.scenes.push({ at: new THREE.Vector3(...q3).multiplyScalar(this.layout.R + o.ground), room, dud: false, spots, seed: r.seed(), o, who: null, d: 0 });
+    };
+    /** Friends round nothing in particular, each facing the middle. */
+    const knot = (x: number, z: number, n: number, sit = 0) => {
+      const a0 = r.range(0, 6.28), R = (n === 2 ? 0.48 : 0.45 + n * 0.12) * (sit ? 1.5 : 1);
+      add(Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * 6.283 + r.range(-0.2, 0.2), c = Math.cos(a), d = Math.sin(a); return { x: x + c * R, z: z + d * R, dx: -c, dz: -d, idle: r.chance(0.7) ? 1 : 2, sit, small: i > 1 && r.chance(0.3) }; }));
+    };
+    const player = (x: number, z: number, dx: number, dz: number) => {
+      const n = r.int(3, 7), spots: Spot[] = [{ x, z, dx, dz, idle: 0, plays: true }];
+      for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * 2.2 + r.range(-0.12, 0.12), c = dx * Math.cos(a) - dz * Math.sin(a), d = dx * Math.sin(a) + dz * Math.cos(a), R = r.range(2.3, 3.6); spots.push({ x: x + c * R, z: z + d * R, dx: -c, dz: -d, idle: r.pick([2, 4, 0, 2]), small: r.chance(0.2) }); }
+      add(spots);
+    };
+    for (let side = 0; side < 4; side++) {
+      const along = side < 2, sgn = side & 1 ? 1 : -1, line = (along ? o.cx : o.cy) + (side & 1), w = walkWidth(line), edge = (along ? o.lot : [o.lot[2], o.lot[3]])[side & 1]!, a = along ? o.lot[2] : o.lot[0], b = along ? o.lot[3] : o.lot[1];
+      /** Along the pavement, and out from the building line. */
+      const P = (p: number, q: number): [number, number] => (along ? [edge + sgn * q, p] : [p, edge + sgn * q]), D = (p: number, q: number): [number, number] => (along ? [sgn * q, p] : [p, sgn * q]);
+      const n = Math.round(((b - a) / 8.5) * full * (w > 4 ? 1.25 : 1) * r.range(0.8, 1.2));
+      for (let i = 0; i < n; i++) {
+        const p = a + 3 + ((i + r.range(0.15, 0.85)) / n) * (b - a - 6), wall = !s.yard && this.roof(o, ...P(p, -0.9)) > -Infinity, what = r.weighted([['knot', 4], ['alone', 2], ['window', wall ? 4 : 0], ['queue', wall ? 0.7 : 0], ['music', w > 4 ? 0.5 : 0]] as const);
+        if (what === 'knot') { const m = r.weighted([[2, 5], [3, 2.5], [4, w > 4 ? 1.5 : 0]] as const); knot(...P(p, r.chance(0.6) ? w - 1.15 : 0.95), m); }
+        else if (what === 'alone') { const out = r.chance(0.5), [x, z] = P(p, out ? w - 0.7 : 0.45), [dx, dz] = D(r.range(-0.7, 0.7), out && r.chance(0.5) ? -1 : 1); add([{ x, z, dx, dz, idle: r.pick([3, 3, 2, 4]) }]); }
+        else if (what === 'window') add(Array.from({ length: r.weighted([[1, 3], [2, 3], [3, 1]] as const) }, (_, j) => { const [x, z] = P(p + j * 0.72, 0.62 + r.range(-0.08, 0.15)), [dx, dz] = D(r.range(-0.35, 0.35), -1); return { x, z, dx, dz, idle: r.pick([4, 2, 0, 3]), small: j === 1 && r.chance(0.35) }; }));
+        else if (what === 'queue') { const way = r.chance(0.5) ? 1 : -1; add(Array.from({ length: r.int(3, 6) }, (_, j) => { const [x, z] = P(p + j * 0.85 * way, 0.75 + r.range(-0.1, 0.1)), [dx, dz] = D(-way, r.range(-0.2, 0.2)); return { x, z, dx, dz, idle: r.pick([3, 2, 4, 0]) }; })); }
+        else { const [x, z] = P(p, 0.8), [dx, dz] = D(0, 1); player(x, z, dx, dz); }
+      }
+    }
+    if (s.yard) {
+      const [x0, x1, z0, z1] = o.lot, n = Math.round(((x1 - x0) * (z1 - z0)) / 330 * full * (o.kind === 'park' ? 0.8 : 1.2));
+      for (let i = 0; i < n; i++) { const x = r.range(x0 + 4, x1 - 4), z = r.range(z0 + 4, z1 - 4); knot(x, z, r.weighted([[2, 4], [3, 3], [4, 2], [5, 1]] as const), o.kind === 'park' && r.chance(0.5) ? 2 : 0); }
+      const x = r.range(x0, x1) * 0.4, z = r.range(z0, z1) * 0.4, a = r.range(0, 6.28);
+      player(x, z, Math.cos(a), Math.sin(a));
+    }
+    for (const f of furnished.plan?.(o, look, this.layout.style) ?? []) {
+      const dx = -Math.sin(f.a), dz = Math.cos(f.a);
+      if (f.k === 'bench' && r.chance(0.55 * full + 0.15)) {
+        const n = r.weighted([[1, 3], [2, 4]] as const);
+        add(Array.from({ length: n }, (_, j) => { const u = n === 1 ? r.range(-0.4, 0.4) : j ? 0.42 : -0.42; return { x: f.x + dz * u + dx * 0.12, z: f.z - dx * u + dz * 0.12, dx: dx + (n > 1 ? (j ? -dz : dz) * 0.25 : 0), dz: dz + (n > 1 ? (j ? dx : -dx) * 0.25 : 0), idle: n > 1 ? 1 : 3, sit: 3 }; }));
+      } else if ((f.k === 'stall' || f.k === 'cart' || f.k === 'kiosk') && r.chance(0.75)) {
+        const n = r.int(1, 4);
+        add(Array.from({ length: n }, (_, j) => ({ x: f.x + dx * (1.75 + j * 0.85) + dz * r.range(-0.15, 0.15), z: f.z + dz * (1.75 + j * 0.85) - dx * r.range(-0.15, 0.15), dx: -dx, dz: -dz, idle: r.pick([2, 3, 4, 1]) })));
+      }
+    }
+  }
+
+  // -------------------------------------------------------------- the people
+
+  private person(look: CityLook, seed: number, small: boolean): Person | null {
+    const slot = this.free.pop();
+    if (slot === undefined) return null;
+    const r = new Rng(seed), own = r.chance(0.4), dye = (k: number): Rgb => { const c = r.pick(r.chance(0.72) ? look.cloth : look.walls), m = r.range(0.3, 0.75) * k, g = (c[0] + c[1] + c[2]) / 3 + 0.03, w = r.range(0.3, 0.6); return [(c[0] * (1 - w) + g * w) * m, (c[1] * (1 - w) + g * w) * m, (c[2] * (1 - w) + g * w) * m]; };
+    const p: Person = { slot, seed, scale: small ? r.range(0.52, 0.76) : 1, cast: small ? r.pick([0, 1, 0]) : 255, coat: own ? null : dye(1), trim: dye(1.25), p: V(), face: V(), home: V(), speed: 0, idle: 255, sit: 0, plays: false, here: 0, held: 0 };
+    this.people.push(p);
+    return p;
+  }
+  private leave(p: Person) {
+    const i = this.people.indexOf(p);
+    if (i < 0) return;
+    this.people[i] = this.people[this.people.length - 1]!;
+    this.people.pop();
+    this.free.push(p.slot);
+  }
+  private settle(c: Scene) {
+    const { o } = c, look = this.layout.look(o), r = new Rng(c.seed);
+    c.who = [];
+    if (c.spots.some((p) => p.sit !== 3 && !this.open(o, p.x, p.z, c.room))) { c.dud = true; return; }
+    for (const s of c.spots) {
+      const p = this.person(look, r.seed(), !!s.small);
+      if (!p) return;
+      p.p.copy(this.spot(o, s.x, s.z));
+      up.copy(p.p).normalize();
+      p.home.set(o.eu[0] * s.dx + o.ev[0] * s.dz, o.eu[1] * s.dx + o.ev[1] * s.dz, o.eu[2] * s.dx + o.ev[2] * s.dz).addScaledVector(up, -p.home.dot(up)).normalize();
+      p.face.copy(p.home);
+      p.idle = s.idle; p.sit = s.sit ?? 0; p.plays = !!s.plays; p.here = this.first ? 1 : 0;
+      c.who.push(p);
+    }
+  }
+
+  /** Whether somebody there can be seen from here, more or less: up or down the street, or out on the same square. */
+  private seen(p: THREE.Vector3) {
+    const c = dirToFace(p.x, p.y, p.z), N = this.layout.N / 2;
+    return c.face === this.eye.face && Math.min(Math.abs(c.u - this.eye.u), Math.abs(c.v - this.eye.v)) * N < 0.17;
+  }
+  private eye = { face: 0, u: 0, v: 0 };
+
+  /** Which streets are near, and who of those standing about gets a place. */
+  private gather(f: THREE.Vector3) {
+    const L = this.layout, side = (L.R * Math.PI * 0.5) / L.N, c = dirToFace(f.x, f.y, f.z), cx = Math.floor(((c.u + 1) * L.N) / 2), cy = Math.floor(((c.v + 1) * L.N) / 2), m = Math.ceil(REACH / side);
+    this.eye = c;
+    this.near.length = this.todo.length = 0;
+    const scenes: Scene[] = [];
+    for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
+      const s = this.site(c.face, cx + i, cy + j);
+      if (!s) continue;
+      this.near.push(s);
+      for (const q of s.scenes) { q.d = q.at.distanceTo(f); if (q.d < REACH && !q.dud) { if (q.d > 25 && !this.seen(q.at)) q.d = q.d * 1.8 + 30; scenes.push(q); } }
+    }
+    this.lanes = this.byways().filter((l) => l.pos.distanceToSquared(f) < 170 * 170);
+    scenes.sort((p, q) => p.d - q.d);
+    let room = this.slots * STILL * this.busy;
+    const keep = new Set<Scene>();
+    for (const q of scenes) { if (room < q.spots.length) break; keep.add(q); room -= q.spots.length; }
+    for (const [k, s] of this.sites) {
+      if (!s) continue;
+      for (const q of s.scenes) if (q.who && !keep.has(q)) { q.who.forEach((p) => this.leave(p)); q.who = null; }
+      if (this.sites.size > 220 && !this.near.includes(s)) this.sites.delete(k);
+    }
+    this.coming = [...keep].filter((q) => !q.who).reverse();
+    if (this.first) while (this.coming.length) this.settle(this.coming.pop()!);
+  }
+
+  private goal(g: Party) {
+    // A little to the right of the middle of the pavement, so that those coming the other way have the other half.
+    g.goal.copy(g.site.corner[g.to]!);
+    if (g.over < 0) t2.copy(g.goal).sub(g.site.corner[g.from]!); else t2.copy(g.goal).sub(g.p);
+    up.copy(g.goal).normalize();
+    g.goal.addScaledVector(t2.cross(up).normalize(), g.lat);
+  }
+  /** Puts a party somewhere on the pavements, out of sight unless the town is only just being looked at. */
+  private send(g: Party, f: THREE.Vector3) {
+    const r = this.rng;
+    let best = -1e9;
+    for (let i = 0; i < 20; i++) {
+      const s = r.pick(this.near), a = r.int(0, 3), b = a ^ (r.chance(0.5) ? 1 : 2), k = r.next();
+      t0.copy(s.corner[a]!).lerp(s.corner[b]!, k);
+      const d = t0.distanceTo(f);
+      if (d > REACH - 12) continue;
+      // Near first when filling an empty street; otherwise far off, and rather ahead of the player than behind.
+      const score = this.first ? -d * r.range(0.3, 1.3) : (d < 105 ? -500 + d : -d * 0.2) + t1.copy(t0).sub(f).dot(this.going) * 0.6 + r.range(0, 60) + (this.seen(t0) ? 130 : 0);
+      if (score <= best) continue;
+      best = score;
+      g.site = s; g.from = a; g.to = b; g.p.copy(t0);
+    }
+    g.over = -1; g.waiting = false; g.dodge = 0; g.lane = null;
+    if (this.lanes.length && r.chance(0.3)) {
+      const l = r.pick(this.lanes), d = l.pos.distanceTo(f);
+      if ((this.first || d > 60) && !(l.length < 1.5 && (g.who.length > 1 || this.parties.some((q) => q !== g && q.lane && q.lane.pos.distanceToSquared(l.pos) < 0.3)))) { g.lane = l; g.yard = false; g.end = r.int(0, 1); g.p.copy(l.pos).addScaledVector(l.dir, r.next() * l.length); g.goal.copy(l.pos).addScaledVector(l.dir, g.end * l.length); }
+    }
+    if (g.lane) return this.place(g);
+    g.yard = g.site.yard && r.chance(0.5);
+    const w = Math.abs(g.from - g.to) === 1 ? walkWidth(g.site.o.cy + (g.from >> 1)) : walkWidth(g.site.o.cx + (g.from & 1));
+    g.lat = r.range(0.1, w > 4 ? 1.5 : 0.75);
+    if (g.yard) this.wander(g); else this.goal(g);
+    up.copy(g.p).normalize();
+    t2.copy(g.goal).sub(g.p).normalize();
+    g.dir.copy(t2);
+    if (!g.yard) g.p.addScaledVector(t2.copy(g.dir).cross(up).normalize(), g.lat);
+    this.place(g);
+  }
+  private place(g: Party) {
+    g.dir.copy(g.goal).sub(g.p);
+    if (g.dir.lengthSq() < 0.01) g.dir.copy(g.lane?.dir ?? g.goal);
+    g.dir.normalize();
+    g.h = this.on.floor(g.p);
+    this.on.setHeight(g.p, g.h);
+    for (const [i, p] of g.who.entries()) { p.p.copy(this.beside(g, i, t0)); p.face.copy(g.dir); p.here = this.first ? 1 : 0; }
+  }
+  /** Somewhere else in the same square, with nothing in the way. */
+  private wander(g: Party) {
+    const { o } = g.site, r = this.rng, [x0, x1, z0, z1] = o.lot;
+    for (let i = 0; i < 8; i++) {
+      const p = this.spot(o, r.range(x0 + 2, x1 - 2), r.range(z0 + 2, z1 - 2)), d = p.distanceTo(g.p);
+      if (d < 8 || d > 70) continue;
+      let clear = true;
+      for (let k = 2; k < d && clear; k += 1.4) { t0.copy(g.p).lerp(p, k / d); t1.copy(t0); this.on.collide(t1, 0.7); clear = t1.distanceToSquared(t0) < 1e-4; }
+      if (clear) { g.goal.copy(p); return; }
+    }
+    // Hemmed in: back to the pavement.
+    g.yard = false; g.over = -1;
+    g.to = [0, 1, 2, 3].reduce((b, i) => (g.site.corner[i]!.distanceToSquared(g.p) < g.site.corner[b]!.distanceToSquared(g.p) ? i : b), 0); g.from = g.to ^ 1;
+    this.goal(g);
+  }
+  /** At a corner: round it, or over the road. Wide roads are left to the traffic. */
+  private turnOff(g: Party) {
+    if (g.lane) {
+      if (g.lane.length < 1.5) return;
+      // On into another lane that starts about here, or back the way they came.
+      const next = this.lanes.flatMap((l) => (l === g.lane || l.length < 1.5 ? [] : [0, 1].map((e) => ({ l, e, d: t1.copy(l.pos).addScaledVector(l.dir, e * l.length).distanceTo(g.p) })))).filter((q) => q.d < 6);
+      if (next.length && this.rng.chance(0.75)) { const q = this.rng.pick(next); g.lane = q.l; g.end = 1 - q.e; } else g.end = 1 - g.end;
+      g.goal.copy(g.lane.pos).addScaledVector(g.lane.dir, g.end * g.lane.length);
+      return;
+    }
+    if (g.yard) return this.wander(g);
+    const came = g.over;
+    g.over = -1;
+    const { site: s, to: c, from } = g, o = s.o, opts: [() => void, number][] = [], X = c & 1 ? 1 : -1, Z = c & 2 ? 1 : -1;
+    for (const b of [c ^ 1, c ^ 2]) if (b !== from) opts.push([() => { g.from = c; g.to = b; }, 1]);
+    if (s.yard && this.rng.chance(0.3)) { g.yard = true; return this.wander(g); }
+    for (const [ax, line, i, j] of [[0, o.cx + (c & 1), X, 0], [1, o.cy + (c >> 1), 0, Z]] as const) {
+      if (line % AVENUE === 0 || ax === came) continue;
+      const q = this.sites.get((o.face * 8192 + o.cx + i) * 8192 + o.cy + j), to = c ^ (ax ? 2 : 1);
+      if (!q || q.corner[to]!.distanceTo(g.p) > 40) continue;
+      opts.push([() => { g.site = q; g.from = g.to = to; g.over = ax; g.waiting = true; }, 0.8]);
+    }
+    if (!opts.length) { g.from = c; g.to = c ^ 1; } else this.rng.weighted(opts)();
+    this.goal(g);
+  }
+  /** Where somebody walks who is with the first of a party. */
+  private beside(g: Party, i: number, out: THREE.Vector3) {
+    out.copy(g.p);
+    if (!i) return out;
+    up.copy(g.p).normalize();
+    return out.addScaledVector(t2.copy(g.dir).cross(up).normalize(), i === 1 ? -0.68 : 0.62 - (i - 2) * 0.6).addScaledVector(g.dir, -(i > 2 ? 0.9 : i * 0.12));
+  }
+
+  private face(p: Person, to: THREE.Vector3, dt: number, rate: number) {
+    up.copy(p.p).normalize();
+    t1.copy(to).addScaledVector(up, -to.dot(up));
+    if (t1.lengthSq() < 1e-6) return 0;
+    const off = Math.atan2(t2.copy(p.face).cross(t1.normalize()).dot(up), p.face.dot(t1));
+    p.face.applyAxisAngle(up, off * damp(rate, dt)).addScaledVector(up, -p.face.dot(up)).normalize();
+    return off;
+  }
+
+  /** Stops somebody who has been spoken to, and whoever is with them. */
+  hold(seed: number) { for (const g of [...this.parties.map((q) => q.who), ...this.near.flatMap((s) => s.scenes.flatMap((c) => (c.who ? [c.who] : [])))]) if (g.some((p) => p.seed === seed)) for (const p of g) p.held = 7; }
+
+  update(dt: number, time: number, f: THREE.Vector3, night: number) {
+    if (dt > 0 && dt < 0.5) { t0.copy(f).sub(this.was).divideScalar(dt); if (t0.lengthSq() < 1e4) this.going.lerp(t0, damp(1, dt)).clampLength(0, 1); }
+    this.was.copy(f);
+    this.turn++;
+    for (let i = 0; i < 2 && this.coming.length; i++) this.settle(this.coming.pop()!);
+    const next = this.todo.pop();
+    if (next) this.site(...next, true);
+    // Whoever lives on a street that has just been worked out can come out now.
+    if (f.distanceToSquared(this.at) > 22 * 22 || (next && !this.todo.length)) {
+      if (f.distanceToSquared(this.at) > 400 * 400) this.first = true;
+      this.at.copy(f);
+      const here = this.near.reduce<Site | null>((b, s) => (!b || s.corner[0]!.distanceToSquared(f) < b.corner[0]!.distanceToSquared(f) ? s : b), null)?.look.lively ?? 0.7;
+      this.lively = here;
+      this.busy = 1 - night * (0.62 - 0.5 * here);
+      this.gather(f);
+      if (this.near.length) {
+        const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
+        while (this.free.length > 3 && out() < most) {
+          const g: Party = { who: [], lane: null, end: 0, pet: r.chance(0.13) ? r.range(0.1, 1) : 0, site: this.near[0]!, from: 0, to: 1, over: -1, goal: V(), lat: 0, pace: r.range(0.95, 1.55), waiting: false, yard: false, p: V(), dir: V(), dodge: 0, h: 0, tick: r.int(0, 30) };
+          this.send(g, f);
+          const kids = r.chance(0.16), n = kids ? r.int(2, 4) : r.weighted([[1, 5], [2, 3.6], [3, 0.8]] as const);
+          for (let i = 0; i < n; i++) { const p = this.person(g.site.look, r.seed(), kids && i >= (n > 2 ? 2 : 1)); if (p) { p.here = this.first ? 1 : 0; g.who.push(p); } }
+          if (kids) g.pace = r.range(0.85, 1.1);
+          g.who.forEach((p, i) => { p.p.copy(this.beside(g, i, t0)); p.face.copy(g.dir); });
+          this.parties.push(g);
+        }
+        // The town goes to bed.
+        while (out() > most + 12) this.parties.pop()!.who.forEach((p) => this.leave(p));
+      }
+      this.first = false;
+    }
+    if (this.turn % 20 === 0) this.stir += (Math.min(1, this.people.reduce((n, p) => { const d = p.p.distanceToSquared(f); return n + (d < 2500 ? 1 / (1 + d / 140) : 0); }, 0) / 6) - this.stir) * 0.4;
+    const phase = (time % 3600) / BLOCK;
+    for (const g of this.parties) this.walk(g, dt, phase, f);
+    for (const s of this.near) for (const c of s.scenes) if (c.who) for (const p of c.who) {
+      p.here = Math.min(1, p.here + dt * 1.2);
+      p.held -= dt;
+      const d = p.p.distanceTo(f);
+      if (p.sit || p.plays || d > 40) continue;
+      // They look up at somebody right in front of them, or talking to them.
+      this.face(p, d < 2.3 || (p.held > 0 && d < 6) ? t0.copy(f).sub(p.p) : p.home, dt, 4);
+    }
+  }
+
+  private walk(g: Party, dt: number, phase: number, f: THREE.Vector3) {
+    const lead = g.who[0];
+    if (!lead) return;
+    const d = g.p.distanceTo(f);
+    // Round a corner and gone: they turn up again in a street somebody is looking down.
+    if (this.near.length && (d > REACH || (d > 95 && g.tick % 90 === 0 && !g.lane && !this.seen(g.p)))) this.send(g, f);
+    up.copy(g.p).normalize();
+    t0.copy(g.goal).sub(g.p); t0.addScaledVector(up, -t0.dot(up));
+    let left = t0.length(), v = g.pace, held = lead.held > 0 && d < 7;
+    if (left < 0.6) { this.turnOff(g); t0.copy(g.goal).sub(g.p); t0.addScaledVector(up, -t0.dot(up)); left = t0.length(); }
+    if (g.lane && left < 0.6) { v = 0; t0.copy(g.lane.dir); left = 1; }
+    t0.divideScalar(Math.max(left, 1e-3));
+    if (g.waiting) {
+      // Between one lot of cars and the next.
+      const k = (((phase - (g.over ? 0.28 : 0.78)) % 1) + 1) % 1;
+      if (k < 0.2) g.waiting = false; else v = 0;
+    } else if (g.over >= 0) v = Math.max(v, 1.7);
+    // Round the player, on whichever side is nearer.
+    let aside = 0;
+    if (d < 4 && !held) {
+      t1.copy(f).sub(g.p);
+      const ahead = t1.dot(t0), across = t1.dot(t2.copy(t0).cross(up).normalize());
+      if (ahead > -0.3 && Math.abs(across) < 1.3) aside = (across > 0 ? -1 : 1) * (1.4 - Math.abs(across)) * smoothstep(4, 1.6, d);
+      if (d < 0.85) v = 0;
+    }
+    g.dodge += (aside - g.dodge) * damp(4, dt);
+    if (Math.abs(g.dodge) > 0.02) t0.addScaledVector(t2.copy(t0).cross(up).normalize(), g.dodge * 0.9).normalize();
+    if (held) v = 0;
+    g.dir.lerp(t0, damp(6, dt)).addScaledVector(up, -g.dir.dot(up)).normalize();
+    const go = Math.max(0, g.dir.dot(t0));
+    g.p.addScaledVector(g.dir, v * go * dt);
+    if ((g.tick++ + 1) % (d < 60 ? 8 : 40) === 0) { const h = this.on.floor(g.p); if (h > -Infinity) g.h = h; }
+    this.on.setHeight(g.p, g.h);
+    for (let i = 0; i < g.who.length; i++) {
+      const p = g.who[i]!;
+      p.here = Math.min(1, p.here + dt * 1.2);
+      p.held -= dt;
+      t1.copy(this.beside(g, i, t1)).sub(p.p);
+      const off = t1.length(), was = p.speed, want = i ? Math.min(off * 2.2, v * 1.35 + 0.4) : v * go;
+      if (i) {
+        // The others keep up, and do not shuffle about once there.
+        const s = off < 0.12 && v < 0.05 ? 0 : want;
+        p.speed = was + (s - was) * damp(6, dt);
+        if (off > 6) p.p.add(t1); else if (off > 1e-3) p.p.addScaledVector(t1.divideScalar(off), Math.min(off, p.speed * dt));
+      } else { p.speed = was + (want - was) * damp(6, dt); p.p.copy(g.p); }
+      this.on.setHeight(p.p, g.h);
+      // Friends waiting at a kerb turn to each other a little.
+      if (held) t0.copy(f).sub(p.p);
+      else if (v < 0.05 && g.who.length > 1) t0.copy(g.goal).sub(p.p).normalize().addScaledVector(t2.copy(g.who[i ? 0 : 1]!.p).sub(p.p).normalize(), 0.9);
+      else t0.copy(g.dir);
+      this.face(p, t0, dt, 7);
+    }
+    if (g.pet && this.props && d < 90) {
+      this.beside(g, 0, t0).addScaledVector(t2.copy(g.dir).cross(up).normalize(), 0.75).addScaledVector(g.dir, 0.5);
+      this.props.pet(t0, g.dir, up, lead.speed, g.pet, lead.here);
+    }
+  }
+}

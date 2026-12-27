@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { smoothstep } from '../core/math';
 import { DEPTH_GLSL } from './shaders/common';
 import type { World } from './world';
 
 const MAX = 32;
-export interface Beacon { /** System space. */ pos: THREE.Vector3; centre: THREE.Vector3; radius: number; css: string; /** The one being headed for. */ on: boolean }
+export interface Beacon { /** System space. */ pos: THREE.Vector3; centre: THREE.Vector3; radius: number; css: string; /** The one being headed for. */ on: boolean; /** Metres across the town, from its middle. */ size: number }
 
 /** A column of light over every city, so that it can be found from orbit and from the next valley. */
 export class Beacons {
@@ -46,15 +47,18 @@ export class Beacons {
     world.fx.add(this.mesh);
   }
 
-  update(time: number, cam: THREE.Vector3, list: readonly Beacon[]) {
+  /** `low` is how near the ground the viewer is, `town` how far into a town, both 0 to 1. */
+  update(time: number, cam: THREE.Vector3, list: readonly Beacon[], low = 0, town = 0) {
     this.time.value = time % 600;
     const n = Math.min(list.length, MAX);
     for (let i = 0; i < n; i++) {
       const q = list[i]!, up = U.copy(q.pos).sub(q.centre).normalize(), far = q.pos.distanceTo(cam), k = q.on ? 1 : 0.7;
+      // Signposts are for finding a town, not for looking at from inside one.
+      const seen = smoothstep(q.size * 1.6 + 1500 * low, q.size * 3 + 7000 * low, far) * (1 - town * (q.on ? 0.55 : 1));
       P.copy(q.pos).sub(cam);
       this.a.setXYZW(i, P.x, P.y, P.z, 16);
       P.addScaledVector(up, q.radius * 0.08);
-      this.b.setXYZW(i, P.x, P.y, P.z, k * Math.min(1, (q.radius * 60) / Math.max(far, 1)));
+      this.b.setXYZW(i, P.x, P.y, P.z, seen * k * Math.min(1, (q.radius * 60) / Math.max(far, 1)));
       C.setStyle(q.css);
       this.c.setXYZ(i, C.r * 5 + 0.5, C.g * 5 + 0.5, C.b * 5 + 0.5);
     }

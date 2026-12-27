@@ -37,7 +37,7 @@ export default async (page, shot, base, args) => {
       hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), sun);
       g.travel(m.key, 'appear'); await run(3); g.input.fake('KeyE', true); await run(0.05); g.input.fake('KeyE', false); await run(1);
       const b = g.walker.on.body, L = g.locals.city.layout, up = g.walker.pos.clone().normalize(), W = L.walks(up.x, up.y, up.z, 700, 200).filter((q) => q.length > 90);
-      window.VIEWS = { b, up, W, L, heart: m.city && new V(m.city.x, m.city.y, m.city.z) }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
+      window.VIEWS = { b, up, W, L, size: m.city?.radius, heart: m.city && new V(m.city.x, m.city.y, m.city.z) }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
     }, [want, sun, +(process.env.NTH ?? 0)]);
     if (!Array.isArray(at)) continue;
     for (const v of views) {
@@ -57,7 +57,20 @@ export default async (page, shot, base, args) => {
           window.fixed = [spot(fx, fz, h), b2, u]; await run(0.3); const look = L.look(o); return [o.cx, o.cy, look.temper, +look.lively.toFixed(2)];
         }
         const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30, shop: 30, wall: 30, far: 30, high: 30 }[v] ?? 30] ?? W[0];
-        const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
+        const out = v === 'wild' && andromeda.world.nearest.terrain.cities.length ? up.clone().multiplyScalar(R).addScaledVector(new V(0, 1, 0).cross(up).normalize(), (VIEWS.size ?? 1200) * 2.4).normalize() : null;
+        // A square or a park near where they landed, from its edge.
+        const sq = v === 'square' ? await (async () => { const { dirToFace } = await import('/src/universe/cubesphere.ts'), L = VIEWS.L, c = dirToFace(up.x, up.y, up.z), cx = Math.floor((c.u + 1) * L.N / 2), cy = Math.floor((c.v + 1) * L.N / 2); let s = null, sd = 1e9; for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) { const o = L.block(c.face, cx + i, cy + j); if (o && (o.kind === 'plaza' || o.kind === 'park') && i * i + j * j < sd) { sd = i * i + j * j; s = o; } } return s; })() : null;
+        if (sq) { const at = (x, z) => { const p = VIEWS.L.at(sq, x, z, [0, 0, 0]), n = new V(...p); return n.multiplyScalar(R + b.heightAt(n)); }, a = at(sq.lot[0] * 0.8, sq.lot[2] * 0.6), m = at(0, 0), n = a.clone().normalize(); w.pos.copy(a).addScaledVector(n, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), m.clone().sub(a).applyQuaternion(b.quat)); w.pos.copy(a).addScaledVector(n, 0.2); await run(2); const p = a.clone().addScaledVector(n, 2.2); window.fixed = [p, m.clone().addScaledVector(n, 2), n]; await run(0.3); return [sq.kind]; }
+        // Somebody playing, or somebody with a dog, from across the pavement.
+        if (v === 'busker' || v === 'dog') { const S = g.locals.people.street, near = (a, p) => a.sort((x, y) => p(x).distanceTo(w.pos) - p(y).distanceTo(w.pos))[0]; for (let i = 0; i < 40 && !(v === 'dog' ? S.parties : S.near.flatMap((s) => s.scenes)).some((q) => (v === 'dog' ? q.pet : !q.dud && q.spots[0].plays)); i++) await run(0.2);
+          const s = v === 'dog' ? near(S.parties.filter((q) => q.pet && q.who.length), (q) => q.p) : near(S.near.flatMap((s) => s.scenes).filter((q) => q.spots[0].plays && !q.dud), (q) => q.at); if (!s) return 'nobody'; const c = (v === 'dog' ? s.p : s.at).clone(), n = c.clone().normalize(), e = new V(0, 1, 0).cross(n).normalize(); w.pos.copy(c).addScaledVector(e, 24).addScaledVector(n, 0.3); await run(3);
+          const at = v === 'dog' ? s.p.clone() : s.who?.[0]?.p ?? c, fd = v === 'dog' ? s.dir.clone() : s.who?.[0]?.face ?? e, side = fd.clone().cross(n), p = at.clone().addScaledVector(fd, 4.2).addScaledVector(side, 2.6).addScaledVector(n, 1.5); window.fixed = [p, at.clone().addScaledVector(n, 0.9), n]; await run(0.05); return [s.who?.length]; }
+        // Beside the elevated line, if there is one.
+        if (v === 'rail') { const { dirToFace, faceDir } = await import('/src/universe/cubesphere.ts'), L = VIEWS.L, T = g.locals.city.traffic, c = dirToFace(up.x, up.y, up.z), P = [(c.u + 1) * L.N / 2, (c.v + 1) * L.N / 2].map(Math.floor); let best = null, bd = 1e9;
+          for (const ax of [0, 1]) for (let l = P[ax] - 14; l <= P[ax] + 14; l++) if (l % 8 === 0 && T.railed(c.face, ax, l)) for (let k = P[1 - ax] - 8; k <= P[1 - ax] + 8; k++) { const run = T.stretch(c.face, ax, l, k); if (!run || run[1] - run[0] < 4 || k <= run[0] || k >= run[1]) continue; const d = Math.abs(l - P[ax]) + Math.abs(k - P[1 - ax]); if (d < bd) { bd = d; best = [ax, l, k]; } }
+          if (!best) return 'no line'; const [ax, l, k] = best, at = (x, y) => { const n = new V(...faceDir(c.face, (ax ? y : x) * 2 / L.N - 1, (ax ? x : y) * 2 / L.N - 1, [0, 0, 0])); return n.multiplyScalar(R + b.heightAt(n)); }, a = at(l + 0.085, k + 0.2), m = at(l + 0.02, k + 1), n = a.clone().normalize();
+          w.pos.copy(a).addScaledVector(n, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), m.clone().sub(a).applyQuaternion(b.quat)); w.pos.copy(a).addScaledVector(n, 0.2); await run(4); const p = a.clone().addScaledVector(n, 2.2); window.fixed = [p, m.clone().addScaledVector(n, 16), n]; await run(0.3); return best; }
+        const pos = out ? out.multiplyScalar(R + b.heightAt(out)) : q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
         if (q) pos.addScaledVector(along, 12);
         if (v === 'road') pos.addScaledVector(side, -7);
         const near = v === 'shop' || v === 'wall'; if (near) pos.addScaledVector(side, -4); // Stand in the road and face the houses.
@@ -66,9 +79,10 @@ export default async (page, shot, base, args) => {
         if (v === 'far' || v === 'high' || v === 'heart') { const c = VIEWS.heart ?? up, o = v === 'far' ? 3200 : v === 'high' ? 2200 : 520; u.copy(c); along.addScaledVector(u, -along.dot(u)).normalize(); pos.copy(c).multiplyScalar(R + b.terrain.height(c.x, c.y, c.z)).addScaledVector(along, -o); look.copy(along).multiplyScalar(o).addScaledVector(u, v === 'far' ? -300 : v === 'high' ? -1400 : 0).normalize(); }
         if (near) look.copy(along).multiplyScalar(0.55).addScaledVector(side, 1).addScaledVector(u, v === 'wall' ? 0.65 : 0.08);
         w.pos.copy(pos).addScaledVector(u, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), look.clone().applyQuaternion(b.quat)); w.pos.copy(pos).addScaledVector(u, 0.2); await run(1.5);
-        if (lift || near || v === 'road' || v === 'street' || v === 'sky') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
+        if (lift || near || v === 'road' || v === 'street' || v === 'sky' || v === 'wild') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
         return [q?.length, +(g.focus().length?.() ?? 0)];
       }, v);
+      if (process.env.EVAL) console.log('eval', JSON.stringify(await page.evaluate(process.env.EVAL).catch((e) => e.message)));
       console.log(v, JSON.stringify(await page.evaluate(() => see()).catch((e) => e.message)));
       writeFileSync(`${process.env.SHOTS ?? 'shots'}/${want}-${v}${process.env.TAG ?? ''}.jpg`, Buffer.from((await page.evaluate(() => pic)).split(',')[1], 'base64'));
     }

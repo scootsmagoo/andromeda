@@ -98,6 +98,7 @@ void skinBody(vec3 vp, vec3 N) {
 
   if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.25, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
   if (sk == 8) {
+    gSoft = 0.0;
     // Landing deck: poured slabs, painted circles, a ring of lamps, burnt middles.
     vec2 g = vG.xy, c = abs(g) - vT.xy, id = sign(g); float l = length(c), an = atan(c.y, c.x);
     vec4 e0 = texture2D(uDetail, g / 17.0), e1 = texture2D(uDetail, g / 2.3);
@@ -136,21 +137,21 @@ void skinBody(vec3 vp, vec3 N) {
   if (sk == 17) {
     // Lit board: pictures on the broad sides, a frame round them, dots when you stand close.
     vec2 hs = vec2(vF.z, (H - vG.z) * 0.5), p = vec2(u, y - vG.z - hs.y); gAlb = vec3(0.035); gRo = 0.5; float broad = max(vI.z, vI.w); if (top || vF.z < min(broad * 0.5, 0.7)) return;
-    float in_ = cbox(p, hs - min(0.14, hs.y * 0.08), fw), k = hs.x / hs.y; vec3 c = boardArt(p / hs, k, seed, vT.rgb, fp / hs.y); vec2 dots = fract(p / 0.06) - 0.5; c *= mix(1.0, 1.7 * smoothstep(0.5, 0.2, length(dots)) + 0.15, 1.0 - smoothstep(0.012, 0.03, fp));
+    float in_ = cbox(p, hs - min(0.14, hs.y * 0.08), fw), k = hs.x / hs.y; vec3 c = boardArt(p / hs, k, seed, vT.rgb, fp / hs.y); vec2 dots = fract(p / 0.035) - 0.5; c *= mix(1.0, 1.7 * smoothstep(0.5, 0.2, length(dots)) + 0.15, 1.0 - smoothstep(0.004, 0.015, fp));
     gSoft = 0.0; gEmit = c * in_ * max(vT.w, 0.15) * mix(0.75, 1.0, night); gAlb = mix(vec3(0.09), vec3(0.02), in_); gRo = 0.35; return;
   }
   if (sk == 16) {
     // Water: two sheets of ripples sliding over each other, sky on top and tiles showing through.
     vec2 g = vG.xy; vec4 e0 = texture2D(uDetail, g / 3.7 + vec2(uClock * 0.021, uClock * 0.013)), e1 = texture2D(uDetail, g / 1.3 - vec2(uClock * 0.034, -uClock * 0.02));
-    vec2 rp = (e0.gb - 0.5) * 0.5 + (e1.gb - 0.5) * 0.35; float calm = 1.0 - smoothstep(0.05, 0.5, fp); vec3 X = normalize(T - up * dot(T, up)), Z = cross(up, X); vec3 n = top ? normalize(N + (X * rp.x + Z * rp.y) * 0.6 * calm) : N;
+    vec2 rp = (e0.gb - 0.5) * 0.5 + (e1.gb - 0.5) * 0.35; float calm = 1.0 - smoothstep(0.05, 0.5, fp); vec3 X = normalize(T - up * dot(T, up)), Z = cross(up, X); vec3 n = top ? normalize(N + (X * rp.x + Z * rp.y) * 0.9 * calm) : N;
     float fr = 0.04 + 0.96 * pow(1.0 - clamp(-dot(V, n), 0.0, 1.0), 5.0); vec2 ti = abs(fract((g + rp * 0.4) / 0.5) - 0.5); float gr = clamp((0.47 - max(ti.x, ti.y)) / fp * 0.1 + 0.5, 0.0, 1.0);
-    gAlb = mix(vec3(0.02, 0.07, 0.075), vec3(0.05, 0.17, 0.18), 0.5 * e1.r + 0.4 * gr * calm) * mix(0.8, 1.0, ao); gAlb += 0.16 * smoothstep(0.62, 0.8, e0.a * e1.a + 0.3 * e1.r) * calm; gN = n; gRo = 0.07; gRef = 0.0;
-    vec3 r = reflect(V, n); gEmit += skyAt(vp, r) * 0.3183 * 2.2 * fr + uCLight * fr * night * 0.25 + uCLight * vec3(0.3, 0.75, 0.8) * night * 0.07; return;
+    gAlb = mix(vec3(0.006, 0.02, 0.022), vec3(0.02, 0.07, 0.072), 0.5 * e1.r + 0.4 * gr * calm) * mix(0.8, 1.0, ao); gAlb += (top ? 0.07 : 0.0) * smoothstep(0.62, 0.8, e0.a * e1.a + 0.3 * e1.r) * calm; gSoft = 0.4; gN = n; gRo = 0.07; gRef = 0.0;
+    vec3 r = reflect(V, n); gEmit += skyAt(vp, r) * 0.3183 * 2.2 * fr + uCLight * night * (fr * 0.22 * smoothstep(0.45, 0.62, e1.r) + vec3(0.3, 0.75, 0.8) * 0.02); return;
   }
   if (sk == 14) {
     // Striped cloth. Lit from behind it glows, and its hem is cut in scallops.
     bool wide = vI.z > vI.w; float s = top ? (wide ? vG.x : vG.y) : u, st = 0.42, m = clamp((abs(fract(s / st / 2.0) - 0.5) - 0.25) * 2.0 * st / fw.x + 0.5, 0.0, 1.0); m = mix(m, 0.5, smoothstep(0.4, 1.0, fw.x / st));
-    if (!top && vF.z > 0.4 && H - vG.z > 0.1) { float c = abs(fract(s / st) - 0.5) * 2.0; if (y - vG.z < (1.0 - sqrt(max(0.0, 1.0 - c * c))) * min(0.12, (H - vG.z) * 0.5) && fp < 0.08) discard; }
+    if (!top && vF.z > 0.4 && H - vG.z > 0.1) { float c = abs(fract(s / st + 0.5) - 0.5) * 2.0; if (y - vG.z < (1.0 - sqrt(max(0.0, 1.0 - c * c))) * min(0.12, (H - vG.z) * 0.5) && fp < 0.08) discard; }
     vec2 q = top ? vG.xy : vec2(u, y); vec4 e = texture2D(uDetail, q / 1.9 + seed); vec3 pale = fract(seed * 9.0) < 0.7 ? vec3(0.72, 0.66, 0.54) : vT.rgb * 0.45; gAlb = mix(vT.rgb, pale, m) * (0.8 + 0.4 * e.r);
     gN = normalize(N + (T * (e.g - 0.5) + up * (e.b - 0.5)) * 0.35 * near); gRo = 0.92; float thru = max(0.0, -dot(N, uSunV)) + (dot(N, up) < -0.3 ? 0.35 * max(mu, 0.0) : 0.0);
     gEmit += gAlb * gAlb * gDay * 0.3 * thru + gAlb * uCLight * night * 0.12; return;
@@ -164,7 +165,7 @@ void skinBody(vec3 vp, vec3 N) {
   if (sk == 18) {
     // Clipped hedge: leaves in clumps, dark between them, paler where the shears went last.
     vec2 q = top ? vG.xy : vec2(u + vG.x * 0.0, y); vec4 e0 = texture2D(uDetail, q / 1.1 + seed), e1 = texture2D(uDetail, q / 0.37 + seed * 3.0); float leaf = mix(0.5, e1.r * 0.6 + (1.0 - e1.a) * 0.4, near), tip = top ? 1.0 : smoothstep(vG.z, H, y);
-    gAlb = mix(vec3(0.014, 0.03, 0.008), mix(vec3(0.06, 0.105, 0.022), vec3(0.13, 0.17, 0.04), e0.r * tip), leaf * (0.4 + 0.9 * e0.r)) * mix(vec3(1.0), vT.rgb / max(max(vT.r, vT.g), max(vT.b, 0.01)), 0.35) * (0.55 + 0.45 * tip); gN = normalize(N + (T * (e1.g - 0.5) + up * (e1.b - 0.5)) * 1.5 * near); gRo = 0.85;
+    gAlb = mix(vec3(0.014, 0.03, 0.008), mix(vec3(0.06, 0.105, 0.022), vec3(0.13, 0.17, 0.04), e0.r * tip), clamp((leaf - 0.32) * 2.4, 0.0, 1.3) * (0.4 + 0.9 * e0.r)) * mix(vec3(1.0), vT.rgb / max(max(vT.r, vT.g), max(vT.b, 0.01)), 0.35) * (0.55 + 0.45 * tip); gN = normalize(N + (T * (e1.g - 0.5) + up * (e1.b - 0.5)) * 1.5 * near); gRo = 0.85;
     gEmit += gAlb * vec3(0.8, 1.0, 0.3) * gDay * 0.05; return;
   }
   if (sk == 6) {
@@ -181,6 +182,10 @@ void skinBody(vec3 vp, vec3 N) {
       vec2 s = vG.xy / 7.0, si = floor(s); float on = step(0.72, h1(si + 40.0, seed));
       float m = cbox((fract(s) - 0.5) * 7.0, vec2(1.5, 2.2), fw.xy + 0.02) * on * step(5.0, rim) * near;
       c = mix(c, vec3(0.04), m); gEmit += uCLight * m * night * 0.35;
+    }
+    if (sk != 10 && sk != 11) {
+      // Pale sheet in strips, or gravel, or tar with puddles.
+      float kind = fract(seed * 19.0), seam = 1.0 - band(fract(vG.x / 1.9) * 1.9, 0.03, 1.87, fw.x); if (kind < 0.4) c = mix(c, vec3(0.34, 0.33, 0.31) * (0.55 + 0.6 * e0.r) * (0.85 + 0.3 * e1.r), 0.7) * (1.0 - 0.35 * seam * near); else if (kind > 0.75) { float wet = smoothstep(0.6, 0.64, e0.r + 0.06 * e1.r); c = c * mix(0.6, 0.3, wet); gSoft = 1.0; if (wet > 0.5) { gAlb = c; gRo = 0.12; return; } }
     }
     c *= mix(0.6, 1.0, smoothstep(0.0, 2.5, rim));
     gAlb = sk == 11 ? vT.rgb * (0.7 + 0.5 * e0.r) : c; gRo = sk == 11 ? 0.42 : 0.9; gMe = sk == 11 ? 0.75 : 0.0; return;
@@ -210,23 +215,23 @@ void skinBody(vec3 vp, vec3 N) {
     float grain = mix(0.7 + 0.6 * a, 1.0, lod);
     float ln = min(abs(f.x + f.y - 1.0) * 2.4, min(min(f.x, 1.0 - f.x) * 3.4, min(f.y, 1.0 - f.y) * 9.0)), crack = clamp((0.05 - ln) / fp + 0.4, 0.0, 1.0) * min(1.0, 0.35 / fp + 0.1);
     float deep = pow(0.5 + 0.5 * sin(y * 0.021 + seed * 40.0 + d0.r * 3.0 - uClock * 0.05), 3.0), rim = pow(1.0 - abs(dot(V, N)), 3.0);
-    gAlb = mix(vT.rgb, vec3(0.5, 0.52, 0.6), 0.35) * 0.5 * grain * ao; gMe = 0.5; gRo = mix(0.14 + 0.14 * a, 0.34, lod);
+    gAlb = mix(vT.rgb, vec3(0.5, 0.52, 0.6), 0.35) * 0.5 * grain * ao; gMe = 0.5; gRo = mix(0.27 + 0.12 * a, 0.36, lod);
     gN = normalize(N + (T * (a - 0.5) + up * (h1(id + 9.0, seed) - 0.5)) * 0.09 * (1.0 - lod));
     vec2 sg = vec2(u / 1.7, y / 3.6); float seeds = rooms(floor(sg), seed, 0.16, max(0.0, log2(fp / 0.9))) * mix(cbox(fract(sg) - 0.5, vec2(0.27, 0.32), fw / vec2(1.7, 3.6)), 0.35, smoothstep(0.5, 1.5, fp));
     float face = max(-dot(V, N), 0.1); vec2 ray = vec2(dot(V, T), dot(V, up)) / face; float close_ = 1.0 - smoothstep(0.06, 0.25, fp);
     if (vG.z < 3.0 && y - vG.z < 4.6 && vF.z > 1.9 && H > 12.0) {
       // Its foot is hollowed out for trade.
       float w = 0.0; vec3 glow = vec3(0.0), wall = gAlb; shopRow(u, y - vG.z, 4.6, floor(atan(vG.y, vG.x) * 0.955 + 6.0), seed, 0.1, fw, fp, dist, night, V, T, up, N, d0, d2, wall, w, glow);
-      float F = 0.06 + 0.94 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 5.0); gAlb = mix(wall * gShade * ao, vec3(0.02), w); gMe = 0.0; gRo = 0.3; gRef = 1.0 - 0.9 * w; gSoft = 1.0 - w; gEmit = glow * (1.0 - 0.6 * F) + w * F * mirror(reflect(V, N), vp, u, y, seed, fp, dist, T, up, N, gDay); return;
+      float F = 0.06 + 0.94 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 5.0); gAlb = mix(wall * gShade * ao, vec3(0.02), w); gMe = 0.0; gRo = mix(0.62, 0.12, w); gRef = 1.0 - 0.9 * w; gSoft = 1.0 - w; gEmit = glow * (1.0 - 0.6 * F) + w * F * mirror(reflect(V, N), vp, u, y, seed, fp, dist, T, up, N, gDay); return;
     }
     // Flaws and milky veins at two depths, sliding past each other as you walk.
-    vec2 uv = vec2(u, y); float v1 = texture2D(uDetail, (uv + ray * 0.7) / vec2(7.0, 15.0) + a).r, v2 = texture2D(uDetail, (uv + ray * 2.4) / vec2(12.0, 23.0) + a * 3.0).r, vein = smoothstep(0.035, 0.0, abs(v1 - 0.5)) + 0.6 * smoothstep(0.06, 0.0, abs(v2 - 0.52)), cloud_ = smoothstep(0.45, 0.75, v2);
+    vec2 uv = vec2(u, y); float v1 = texture2D(uDetail, (uv + ray * 0.7) / vec2(7.0, 15.0) + a).r, v2 = texture2D(uDetail, (uv + ray * 2.4) / vec2(12.0, 23.0) + a * 3.0).r, vein = 0.55 * smoothstep(0.05, 0.0, abs(v1 - 0.5)) * smoothstep(0.35, 0.6, v2) + 0.4 * smoothstep(0.1, 0.0, abs(v2 - 0.52)), cloud_ = smoothstep(0.45, 0.75, v2);
     gAlb *= 1.0 + close_ * (0.9 * vein + 0.7 * cloud_ - 0.35); gMe = 0.25;
     // Rooms are bubbles in it: round headed, set deep, a lamp in each.
     vec2 cp = (fract(sg) - 0.5) * vec2(1.7, 3.6), ch = vec2(0.5, 1.15); float inh = hole(cp, ch, 1.0, fw) * step(0.45, h1(floor(sg) + 70.0, seed)) * close_, deepIn = hole(cp + ray * 0.45, ch, 1.0, fw), home = rooms(floor(sg), seed, 0.35, 0.0); vec2 lp = cp + ray * 1.3 - vec2(0.0, 0.45); float ld = length(lp);
-    vec3 warm = mix(uCLight, vec3(1.0, 0.66, 0.36), 0.55 + 0.4 * a), in_ = warm * ((0.16 + 0.4 * exp(-ld * ld * 1.6)) * deepIn + 1.8 * disc(lp, 0.11, fp + 0.01)) + vec3(0.03, 0.025, 0.04); gAlb = mix(gAlb, mix(vT.rgb * 0.9, vec3(0.02), deepIn), inh); gMe = mix(gMe, 0.0, inh); seeds *= 1.0 - close_;
+    vec3 warm = mix(uCLight, vec3(1.0, 0.66, 0.36), 0.55 + 0.4 * a), in_ = warm * ((0.16 + 0.4 * exp(-ld * ld * 1.6)) * deepIn + 1.8 * disc(lp, 0.11, fp + 0.01)) + vec3(0.03, 0.025, 0.04); gAlb = mix(gAlb, mix(vT.rgb * 0.4 * ao, vec3(0.02), deepIn), inh); gMe = mix(gMe, 0.0, inh); seeds *= 1.0 - close_;
     float F = 0.1 + 0.9 * pow(1.0 - clamp(-dot(V, gN), 0.0, 1.0), 5.0);
-    gEmit = uCLight * (crack * (0.06 + 0.42 * deep) + 0.07 * deep * grain + rim * 0.05 + seeds * 0.9 + close_ * vein * (0.05 + 0.3 * deep) * (1.0 - inh)) * mix(0.1, 1.0, night) + inh * in_ * (0.25 + 0.75 * home) * mix(0.5, 1.0, night);
+    gEmit = uCLight * (crack * (0.04 + 0.3 * deep) + 0.07 * deep * grain + rim * 0.05 + seeds * 0.9 + close_ * vein * (0.02 + 0.16 * deep) * (1.0 - inh)) * mix(0.1, 1.0, night) + inh * in_ * (0.25 + 0.75 * home) * mix(0.5, 1.0, night);
     gEmit += F * mix(vec3(1.0), vT.rgb * 1.5 + 0.2, 0.5) * mirror(reflect(V, gN), vp, u, y, seed, fp, dist, T, up, N, gDay); gRef = 0.15; return;
   }
 
@@ -316,7 +321,7 @@ void skinBody(vec3 vp, vec3 N) {
     // Plates of different makes, bolted on edge to edge.
     vec2 pl = vec2(u / 2.9, ys / 2.3) + vec2(0.37 * floor(ys / 2.3), 0.0), pi_ = floor(pl), pf = (fract(pl) - 0.5) * vec2(2.9, 2.3); float a = h1(pi_, seed + 0.2 + side * 0.01), b = h1(pi_ + 31.0, seed), seam = (1.0 - cbox(pf, vec2(1.435, 1.135), fw)) * near;
     wall *= mix(1.0, 0.6 + 0.7 * a, 0.8); wall = mix(wall, mix(wall, paint(b) * 0.8, 0.7), step(0.84, a)); wall *= 1.0 - 0.6 * seam; vec2 bo = abs(fract(pf / 0.36) - 0.5) * 0.36; float edge = max(abs(pf.x) - 1.3, abs(pf.y) - 1.0); wall *= 1.0 + 0.8 * disc(vec2(length(bo) - 0.0, 0.0), 0.022, fw.x) * step(0.03, edge) * step(edge, 0.12) * (1.0 - smoothstep(0.01, 0.03, fp));
-    if (a > 0.975) wall = mix(wall, mix(vec3(0.5, 0.33, 0.03), vec3(0.02), step(0.5, fract((pf.x + pf.y) / 0.7))) * (0.6 + 0.6 * d2.r), near * 0.8);
+    if (a > 0.96 && abs(pf.y) < 0.32) wall = mix(wall, mix(vec3(0.5, 0.33, 0.03), vec3(0.02), step(0.5, fract((pf.x + pf.y) / 0.7))) * (0.6 + 0.6 * d2.r), near * 0.8);
     gN = normalize(N + T * sin(u * 14.0) * 0.32 * step(0.4, b) * (1.0 - smoothstep(0.08, 0.25, fw.x)) * (1.0 - pane)); gRo = 0.62 + 0.3 * rust; gMe = 0.25 * (1.0 - rust);
     // Pipes up the wall, throwing shadows.
     float px = u / 7.3 + s2, pd = (fract(px) - 0.5) * 7.3, po = step(0.5, h1(vec2(floor(px), side), seed)), pr = 0.13, pp = po * band(abs(pd), -1.0, pr, fw.x) * (1.0 - smoothstep(0.1, 0.3, fw.x)); gSun *= 1.0 - 0.7 * po * band(pd + sun.x * 0.25, -pr, pr, fw.x) * (1.0 - pp) * near * lit0; wall = mix(wall, vec3(0.2, 0.17, 0.15) * (0.7 + 0.6 * d2.r) * (1.0 + 0.5 * band(fract(ys / 3.1) * 3.1, 0.0, 0.14, fw.y)), pp); gN = normalize(gN + T * clamp(pd / pr, -1.0, 1.0) * 1.4 * pp); win *= 1.0 - pp;
@@ -373,8 +378,6 @@ void skinBody(vec3 vp, vec3 N) {
   gEmit += win * F * mix(vec3(1.0), tint * 1.25, glassy) * mirror(reflect(V, gn), vp, u, y, seed, fp, dist, T, up, N, gDay);
   if (street) gEmit += glowIn * (1.0 - 0.6 * F);
   else gEmit += win * (1.0 - F) * (room * lit * mix(0.09, 1.0, night) + dayRoom * (gDay + skyAt(vp, N))) * mix(1.0, 2.6, smoothstep(4000.0, 26000.0, dist));
-  // Street light on the lowest floors.
-  gEmit += gAlb * mix(vec3(1.0, 0.6, 0.27), uCLight, 0.35) * night * 0.36 * exp(-ab / 6.0) * mix(0.55, 0.25 + 0.75 * pow(0.5 + 0.5 * cos(u * 0.2732), 2.0), show);
   // A lit crown on some towers.
   if (H > 90.0 && s2 > 0.62 && vF.z > 6.0 && sk < 3) gEmit += mix(uCLight, vec3(1.0, 0.93, 0.85), 0.3) * smoothstep(max(1.6, fp), 0.0, abs(H - 1.2 - y)) * min(1.0, 1.6 / fp) * night * 0.7;
   gSoft = 1.0 - win;
@@ -383,6 +386,8 @@ void citySkin(vec3 vp, vec3 N) {
   gDay = vec3(0.0); skinBody(vp, N);
   // Light thrown back by the street and the walls across it: warm, and most on faces turned from the sun.
   gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.07 + 0.06 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
+  // Street lamps on whatever stands low, in pools along the walls.
+  float mu = dot(normalize(vp - uPC), uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu); if (night > 0.0) gEmit += gAlb * mix(vec3(1.0, 0.6, 0.27), uCLight, 0.35) * night * 0.36 * exp(-max(vF.y, 0.0) / 6.0) * mix(0.55, 0.25 + 0.75 * pow(0.5 + 0.5 * cos(vF.x * 0.2732), 2.0), 1.0 - smoothstep(300.0, 900.0, length(vp))) * gSoft;
 }
 `;
 

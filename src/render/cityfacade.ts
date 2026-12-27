@@ -167,7 +167,7 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
   }
   glow += room * open * win * mix(0.62, 0.42, night);
   // Its light on its own frame and step.
-  glow += alb * tone * (1.0 - win) * below * mix(0.05, 0.22, night);
+  glow += alb * tone * (1.0 - win) * below * mix(0.05, 0.12, night);
 }
 
 /** A big lit picture: adverts for things that need no words. p is -1 to 1 across, with the shape in k. */

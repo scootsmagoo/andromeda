@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { damp, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { Crowd, type Walkers } from '../render/crowd';
+import { ACT, Crowd, type Walkers } from '../render/crowd';
+import { Props } from '../render/crowd-props';
 import type { World } from '../render/world';
 import { FACTIONS } from '../universe/civ';
+import type { CityLayout } from '../universe/citylayout';
 import type { KeeperRole, Post } from '../universe/keepers';
 import { properName } from '../universe/names';
 import type { Footing } from './footing';
 import { keeperAt, type Keeper } from './keepers';
+import { StreetLife } from './streetlife';
 
 /** A free stretch to walk: footing axes. */
 export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number }
@@ -72,16 +75,25 @@ export class People {
    * `find` lists stretches of pavement around a point. Decks have one list; streets change as you go.
    * `posts` are counters with a keeper each, who are the same people for the same `house`.
    */
-  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed, private guests: readonly Guest[] = [], /** People with a place of their own in town. The list may change as the player goes about. */ private regulars: Guest[] | null = null) {
+  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed, private guests: readonly Guest[] = [], /** People with a place of their own in town. The list may change as the player goes about. */ private regulars: Guest[] | null = null, /** Streets with a life of their own, in place of strolling to and fro. */ town: CityLayout | null = null) {
     const slots = max + (this.kept = (posts ? CLERKS : 0) + (regulars ? REGULARS : 0));
     this.rng = new Rng(seed);
     this.parent = on.body ? on.body.group : world.scene;
     this.parent.add(this.group);
-    this.crowd = new Crowd(world, on.body ? on.body.lit : world.self, this.group, slots);
+    this.crowd = town ? new Crowd(world, on.body!.lit, this.group, slots, 14, 13) : new Crowd(world, on.body ? on.body.lit : world.self, this.group, slots);
     this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
-    if (company || this.kept) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
+    if (company || this.kept || town) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
+    if (town) {
+      Object.assign(this.data, { act: new Float32Array(slots * ACT), idle: new Uint8Array(slots).fill(255) });
+      this.data.scale!.fill(0);
+      this.props = new Props(this.group, on.body!.lit);
+      this.street = new StreetLife(on, town, max, this.kept, seed, this.props, () => this.find(this.on.toLocal(this.focus, foc)));
+    }
     this.open();
   }
+  private focus = new THREE.Vector3();
+  private street: StreetLife | null = null;
+  private props: Props | null = null;
 
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
   private open() {
@@ -168,8 +180,8 @@ export class People {
   refresh(limit: number) { this.limit = limit; this.fetched.set(1e12, 0, 0); this.souls.length = Math.min(this.souls.length, limit); }
 
   update(dt: number, time: number, focusWorld: THREE.Vector3, camWorld: THREE.Vector3) {
-    const f = this.on.toLocal(focusWorld, foc);
-    if (f.distanceTo(this.fetched) > 45 && (this.on.body || !this.paths.length)) {
+    const f = this.on.toLocal(this.focus.copy(focusWorld), foc);
+    if (!this.street && f.distanceTo(this.fetched) > 45 && (this.on.body || !this.paths.length)) {
       const first = !this.paths.length;
       this.paths = this.find(f);
       this.fetched.copy(f);
@@ -230,6 +242,31 @@ export class People {
       D.seed[i] = s.seed;
       n = i + 1;
     });
+    if (this.street) {
+      const S = this.street, b = this.on.body!, P = this.props!;
+      P.anchor.copy(this.anchor);
+      P.begin(time);
+      D.scale!.fill(0, this.kept);
+      S.update(dt, time, f, 1 - smoothstep(-0.12, 0.05, up.copy(focusWorld).sub(b.pos).normalize().dot(b.sunDir)));
+      for (const s of S.people) {
+        const i = s.slot, j = i * 3, o = i * ACT, A = D.act!;
+        tmp.copy(s.p).sub(this.anchor).toArray(D.pos, j);
+        s.face.toArray(D.dir, j);
+        this.on.up(s.p, up).toArray(D.up, j);
+        D.speed[i] = s.speed; D.seed[i] = s.seed; D.scale![i] = s.scale * smoothstep(0, 1, s.here); D.cast![i] = s.cast; D.idle![i] = s.idle;
+        if (s.coat) { D.uniform!.set(s.coat, j); D.trim!.set(s.trim, j); } else D.uniform![j] = -1;
+        A.fill(0, o, o + ACT);
+        if (s.sit) A[o + 8] = s.sit;
+        if (s.plays) {
+          // One hand on the strings, the other going up and down the neck.
+          const k = this.crowd.sizeOf(i, s.seed, s.cast), t = time * 5.2 + s.slot;
+          A.set([0.1 + 0.03 * Math.sin(t), (0.98 + 0.05 * Math.sin(t)), -0.27, 1, -0.4 - 0.05 * Math.sin(time * 0.9), 1.2 + 0.03 * Math.sin(time * 0.9), -0.24, 1, 0, 0.06 + 0.04 * Math.sin(time * 2.6), 0.08 * Math.sin(time * 1.3), 0], o);
+          if (s.here > 0.5) P.lute(s.p, s.face, up, k);
+        }
+      }
+      P.end();
+      n = D.scale!.length;
+    }
     D.count = n;
     if (this.on.body) this.group.position.copy(this.anchor);
     else {
@@ -271,6 +308,7 @@ export class People {
   /** Whoever is around, nearest first, for the display. */
   around(focusWorld: THREE.Vector3, reach: number, count: number): THREE.Vector3[] {
     const f = this.on.toLocal(focusWorld, foc);
+    if (this.street) return this.street.people.map((s) => ({ s, d: s.p.distanceTo(f) })).filter((x) => x.d < reach && x.d > 3).sort((a, b) => a.d - b.d).slice(0, count).map(({ s }) => this.over(s.p));
     return this.souls.filter((s) => s.live).map((s) => ({ s, d: this.where(s, tmp).distanceTo(f) })).filter((x) => x.d < reach && x.d > 3).sort((a, b) => a.d - b.d).slice(0, count)
       .map(({ s }) => {
         const p = this.where(s, new THREE.Vector3());
@@ -282,6 +320,10 @@ export class People {
   /** Someone close enough to talk to. */
   nearest(focusWorld: THREE.Vector3, reach: number): { id: number; pos: THREE.Vector3 } | null {
     const f = this.on.toLocal(focusWorld, foc);
+    if (this.street) {
+      const near = this.street.people.reduce<{ s: StreetLife['people'][0]; d: number } | null>((b, s) => { const d = s.p.distanceTo(f); return d < (b?.d ?? reach) && !s.plays ? { s, d } : b; }, null);
+      return near && { id: near.s.seed, pos: near.s.p.clone() };
+    }
     let best: Soul | null = null, bd = reach;
     for (const s of this.souls) {
       const d = this.where(s, tmp).distanceTo(f);
@@ -294,6 +336,7 @@ export class People {
   }
 
   talk(id: number, times: number): { name: string; line: string } {
+    this.street?.hold(id);
     const known = this.souls.find((s) => s.seed === id && s.who >= 0);
     if (known) return this.company!.talk(known.who);
     const rng = new Rng(hash32(id, 5)), name = properName(rng);
@@ -302,6 +345,7 @@ export class People {
   }
 
   dispose() {
+    this.props?.dispose();
     this.crowd.dispose();
     this.parent.remove(this.group);
   }

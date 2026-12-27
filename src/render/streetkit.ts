@@ -34,6 +34,8 @@ export class Soup {
   private cx = 0; private cz = 0; private by = 0; private ca = 1; private sa = 0;
   private c: [number, number, number, number] = [0, 0, 0, 0]; private i: [number, number, number, number] = [0, 0, 0, 0];
   get size() { return this.idx.n / 3; }
+  /** Points so far, for finding a piece again afterwards. */
+  get points() { return this.pos.n / 3; }
   /** Places that shed light on what is around them: tile metres, colour, strength, reach. */
   readonly glows: { x: number; y: number; z: number; c: Rgb; p: number; r: number; /** Height above the paving it lights, or 0 where the ground is painted lit already. */ h: number }[] = [];
   glow(x: number, y: number, z: number, c: Rgb, p: number, r: number, h = y) {
@@ -146,6 +148,14 @@ export class Soup {
   }
 }
 const EMPTY = new Float32Array(0);
+/** Takes a run of points out of a finished mesh. Its numbers have gone to the card, so only that stretch is sent again, as nothing. */
+export function wipe(g: THREE.BufferGeometry, from: number, to: number) {
+  const a = g.getAttribute('position') as THREE.BufferAttribute;
+  if (to <= from) return;
+  if (a.array === EMPTY) { a.array = new Float32Array(a.count * 3); g.userData.sent = true; }
+  if (g.userData.sent) a.addUpdateRange(from * 3, (to - from) * 3); else a.array.fill(0, from * 3, to * 3);
+  a.needsUpdate = true;
+}
 
 const FRAG = /* glsl */ `
 uniform sampler2D uDetail, uSheet; uniform vec3 uCLight; uniform float uClock; uniform vec2 uReach;

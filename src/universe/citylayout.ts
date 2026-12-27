@@ -476,6 +476,17 @@ export class CityLayout {
     return b;
   }
 
+  /** Every block that comes within `reach` metres of a point. */
+  around(x: number, y: number, z: number, reach: number, fn: (o: Block) => void) {
+    if (this.empty) return;
+    const l = Math.sqrt(x * x + y * y + z * z), c = this.toCell(x / l, y / l, z / l), u = c.u - c.cx, v = c.v - c.cy, here = this.fetch(c.face, c.cx, c.cy), a = reach / (here?.lu ?? 150), b = reach / (here?.lv ?? 150), { face, cx, cy } = c;
+    for (let i = u < a ? -1 : 0; i <= (1 - u < a ? 1 : 0); i++) for (let j = v < b ? -1 : 0; j <= (1 - v < b ? 1 : 0); j++) {
+      if (cx + i < 0 || cy + j < 0 || cx + i >= this.N || cy + j >= this.N) continue;
+      const o = i || j ? this.fetch(face, cx + i, cy + j) : here;
+      if (o) fn(o);
+    }
+  }
+
   /** Nearest landing pad within `reach` metres. */
   pad(x: number, y: number, z: number, reach: number): Pad | null {
     if (this.empty) return null;

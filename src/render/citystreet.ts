@@ -5,17 +5,21 @@ import type { Faction } from '../universe/civ';
 import { LAMPS, Skin, roadHalf, type Block, type CityLayout, type SkinId, type Vol } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
 import { onPath, streetPlan, type Fit } from '../universe/streetplan';
-import type { KitUniforms, PrismBag } from './citykit';
+import { PrismBag, type KitUniforms } from './citykit';
 import { CitySigns } from './citysigns';
 import type { TreeSpot } from './citytrees';
 import type { LitUniforms } from './lit';
 import { Mat, Soup, streetMaterial } from './streetkit';
+import { lampId, thingId } from '../universe/kerbs';
 
 type Tint = (o: Block, v: Vol) => Rgb;
 const CREAM: Rgb = [0.72, 0.67, 0.55], DARK: Rgb = [0.025, 0.026, 0.028], WOOD: Rgb = [0.16, 0.09, 0.045], STONE: Rgb = [0.3, 0.285, 0.26], SOIL: Rgb = [0.045, 0.032, 0.022], GRASS: Rgb = [0.05, 0.085, 0.024], LEAF: Rgb = [0.05, 0.09, 0.025], FIRE: Rgb = [1, 0.62, 0.3];
 const FLOWERS: readonly Rgb[] = [[0.7, 0.08, 0.06], [0.8, 0.55, 0.06], [0.55, 0.12, 0.45], [0.75, 0.72, 0.65], [0.8, 0.28, 0.1], [0.2, 0.2, 0.7]];
 const GOODS: readonly Rgb[] = [[0.6, 0.07, 0.04], [0.75, 0.4, 0.04], [0.2, 0.36, 0.06], [0.55, 0.45, 0.2], [0.35, 0.05, 0.2], [0.7, 0.62, 0.45], [0.1, 0.25, 0.3], [0.3, 0.16, 0.07]];
 const dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
+
+/** Where one thing went, so that it can be taken out again when somebody drives over it. */
+export interface Cut { v0: number; v1: number; b0: number[]; b1: number[]; tree: TreeSpot | null }
 
 /** Hands furniture to a tile: prisms go in the bag with the buildings' small fittings, everything else in the soup. */
 export class CityStreet {
@@ -29,7 +33,7 @@ export class CityStreet {
   dispose() { this.signs.dispose(); this.mat.dispose(); }
 
   /** Everything you see from the pavement of one block that is not a wall. Pauses often: it is a lot. */
-  *dress(o: Block, x: number, y: number, z: number, bag: PrismBag, soup: Soup, spots: TreeSpot[], tint: Tint): Generator<void, void> {
+  *dress(o: Block, x: number, y: number, z: number, bag: PrismBag, soup: Soup, spots: TreeSpot[], tint: Tint, cuts: Map<number, Cut>): Generator<void, void> {
     const { L, faction } = this, { eu, ev, lu, lv } = o, style = faction.style, look = L.look(o), rng = new Rng(hash32(o.key, 0xd2)), light = this.kit.uCLight.value.toArray() as Rgb;
     // City worlds are not flat: ask the ground at the corners and lean between them.
     const q: Vec3 = [0, 0, 0], g = [0, 0, 0, 0], T = L.terrain;
@@ -63,14 +67,16 @@ export class CityStreet {
       const hr = new Rng(hash32(line, crossA >> 1, along ? 1 : 2, o.face)), far = along ? [o.cx + 1, o.cy] as const : [o.cx, o.cy + 1] as const;
       const hung = w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = w > 8 && hr.chance(0.75) && look.temper !== 'works', cloth = hr.pick(look.cloth);
       let last: [number, number] | null = null;
-      for (const f of LAMPS) {
+      for (const [li, f] of LAMPS.entries()) {
         const p = (f - 0.5) * len;
         if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) { last = null; continue; }
         const px = along ? off : p, pz = along ? p : off;
         at(px, pz, a);
+        const v0 = soup.points, b0 = bag.mark();
         d.lamp(style, h, w > 8);
         soup.glow(0, h - 0.9, 1.05, warm, 11, 17, 0);
         if (banner) { soup.use(Mat.Cloth, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
+        cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
         if (hung) {
           const y1 = h * 0.86, zz = w * 2 + 1.6;
           d.metal(DARK);
@@ -103,7 +109,8 @@ export class CityStreet {
     // Which way the port lies, in block metres, for the posts that point there.
     const way: [number, number] | null = port ? [0, 1].map((k) => { const e = k ? ev : eu; return ((port.dir[0] - o.dir[0]) * e[0] + (port.dir[1] - o.dir[1]) * e[1] + (port.dir[2] - o.dir[2]) * e[2]) * L.R; }) as [number, number] : null;
     let n = 0;
-    for (const f of plan) {
+    for (const [fi, f] of plan.entries()) {
+      const v0 = soup.points, b0 = bag.mark(), t0 = spots.length;
       const flat = f.k === 'pool' || f.k === 'lawn' || f.k === 'mat' || f.k === 'inlay' || f.k === 'board8' || f.k === 'bed' || f.k === 'stage' || f.k === 'pavilion';
       at(f.x, f.z, f.a, flat ? top(f) : undefined);
       d.r = new Rng(f.s);
@@ -115,6 +122,7 @@ export class CityStreet {
       else if (f.k === 'pool') d.pool(f);
       else if (f.k === 'lamp') { d.lamp(style, 4.4, false); soup.glow(0, 3.7, 1, warm, 22, 17); }
       else (d[f.k as Exclude<typeof f.k, 'lamp'>] as (f: Fit, S: CitySigns) => void).call(d, f, S);
+      cuts.set(thingId(o, fi), { v0, v1: soup.points, b0, b1: bag.mark(), tree: spots.length > t0 ? spots[t0]! : null });
       if ((++n & 15) === 15) yield;
     }
     d.r = rng;
@@ -190,6 +198,16 @@ export class CityStreet {
         if (street && v.b <= 0 && H > 10 && r.chance(0.06)) { d.scaffold(half, Math.min(v.t, 17)); yield; }
       }
     }
+  }
+
+  /** One thing by itself, standing at nothing, to be knocked about: x along, y up, and the grid's other way round for z. */
+  loose(o: Block, f: Fit, lamp: boolean): { soup: Soup; bag: PrismBag } {
+    const { faction } = this, style = faction.style, look = this.L.look(o), soup = new Soup(), bag = new PrismBag(true), light = this.kit.uCLight.value.toArray() as Rgb, X = [1, 0, 0], Z = [0, 0, -1], rng = new Rng(hash32(f.s, 7));
+    soup.block(0, 0, 0, X, Z, [0, 1, 0]);
+    const steel: Rgb = style === 'brass' ? [0.13, 0.085, 0.04] : style === 'organic' ? [0.09, 0.075, 0.05] : style === 'patched' ? [0.12, 0.1, 0.085] : [0.09, 0.095, 0.105], metal: Rgb = style === 'brass' ? [0.42, 0.24, 0.08] : style === 'patched' ? [0.22, 0.17, 0.13] : [0.32, 0.34, 0.36];
+    const d = new Draw(new Rng(f.s), look, (lx, lz, hx, hz, b, t, skin, c, n = 4, taper = 1, w = 0) => bag.add(lx, 0, -lz, X, hx, Z, hz, Math.max(b, -0.05), t, n, taper, skin, rng.seed(), c[0], c[1], c[2], skin === Skin.Lamp ? 0.4 : w), soup, steel, metal, lamp ? dim(mixRgb(FIRE, light, 0.3), 0.12) : mixRgb(FIRE, light, 0.3));
+    if (f.k === 'lamp') d.lamp(style, f.t, f.t > 8); else if (f.k === 'sign') d.wayfinder(this.signs, f, null); else (d[f.k as 'bin'] as (f: Fit, S: CitySigns) => void).call(d, f, this.signs);
+    return { soup, bag };
   }
 
   private *front(v: Vol, r: Rng, d: Draw, at: At, ground: Ground, a: number, px: number, pz: number, half: number, street: boolean): Generator<void, void> {

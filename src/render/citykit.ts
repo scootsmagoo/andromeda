@@ -320,7 +320,7 @@ void skinBody(vec3 vp, vec3 N) {
     float rust = smoothstep(0.45, 0.75, d1.r * 0.6 + d0.r * 0.5); wall = mix(wall, vec3(0.19, 0.075, 0.03) * (0.5 + d2.r), rust * 0.75);
     // Plates of different makes, bolted on edge to edge.
     vec2 pl = vec2(u / 2.9, ys / 2.3) + vec2(0.37 * floor(ys / 2.3), 0.0), pi_ = floor(pl), pf = (fract(pl) - 0.5) * vec2(2.9, 2.3); float a = h1(pi_, seed + 0.2 + side * 0.01), b = h1(pi_ + 31.0, seed), seam = (1.0 - cbox(pf, vec2(1.435, 1.135), fw)) * near;
-    wall *= mix(1.0, 0.6 + 0.7 * a, 0.8); wall = mix(wall, mix(wall, paint(b) * 0.8, 0.7), step(0.84, a)); wall *= 1.0 - 0.6 * seam; vec2 bo = abs(fract(pf / 0.36) - 0.5) * 0.36; float edge = max(abs(pf.x) - 1.3, abs(pf.y) - 1.0); wall *= 1.0 + 0.8 * disc(vec2(length(bo) - 0.0, 0.0), 0.022, fw.x) * step(0.03, edge) * step(edge, 0.12) * (1.0 - smoothstep(0.01, 0.03, fp));
+    wall *= mix(1.0, 0.6 + 0.7 * a, 0.8); wall = mix(wall, vec3(dot(wall, vec3(0.3, 0.55, 0.15))), 0.4 * a); wall = mix(wall, mix(wall, paint(b) * 0.8, 0.7), step(0.84, a)); wall *= 1.0 - 0.6 * seam; vec2 bo = abs(fract(pf / 0.36) - 0.5) * 0.36; float edge = max(abs(pf.x) - 1.3, abs(pf.y) - 1.0); wall *= 1.0 + 0.8 * disc(vec2(length(bo) - 0.0, 0.0), 0.022, fw.x) * step(0.03, edge) * step(edge, 0.12) * (1.0 - smoothstep(0.01, 0.03, fp));
     if (a > 0.96 && abs(pf.y) < 0.32) wall = mix(wall, mix(vec3(0.5, 0.33, 0.03), vec3(0.02), step(0.5, fract((pf.x + pf.y) / 0.7))) * (0.6 + 0.6 * d2.r), near * 0.8);
     gN = normalize(N + T * sin(u * 14.0) * 0.32 * step(0.4, b) * (1.0 - smoothstep(0.08, 0.25, fw.x)) * (1.0 - pane)); gRo = 0.62 + 0.3 * rust; gMe = 0.25 * (1.0 - rust);
     // Pipes up the wall, throwing shadows.

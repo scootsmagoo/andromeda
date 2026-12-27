@@ -50,17 +50,19 @@ export const STYLE: Record<HullStyle, { town: readonly [number, number]; world: 
   organic: { town: [9, 50], world: [24, 145], peak: 135, park: 40 },
 };
 /** How far a town's own numbers bend its style. The shader gets the same ones. */
-export interface TownPlan { face: number; cx: number; cy: number; size: number; tall: number; peak: number; land: number }
-/** Which neighbourhood a mark from 0 to 1 means, by the town's temper: low ground first, tall last. */
+export interface TownPlan { face: number; cx: number; cy: number; size: number; tall: number; peak: number; land: number; garden: number }
+/** Which neighbourhood a mark from 0 to 1 means, by the town's temper: low ground first, tall last. Below all of them come gardens. */
 const WARDS: Record<Temper, readonly (readonly [number, Ward])[]> = {
-  market: [[0.12, 'garden'], [0.34, 'old'], [0.42, 'works'], [0.8, 'market'], [1, 'mid']],
-  garden: [[0.4, 'garden'], [0.55, 'old'], [0.58, 'works'], [0.76, 'market'], [1, 'mid']],
-  works: [[0.07, 'garden'], [0.2, 'old'], [0.6, 'works'], [0.8, 'market'], [1, 'mid']],
-  neon: [[0.1, 'garden'], [0.22, 'old'], [0.31, 'works'], [0.68, 'market'], [1, 'mid']],
-  old: [[0.1, 'garden'], [0.6, 'old'], [0.68, 'works'], [0.86, 'market'], [1, 'mid']],
-  grand: [[0.22, 'garden'], [0.42, 'old'], [0.47, 'works'], [0.66, 'market'], [1, 'mid']],
+  market: [[0.34, 'old'], [0.42, 'works'], [0.8, 'market'], [1, 'mid']],
+  garden: [[0.55, 'old'], [0.58, 'works'], [0.76, 'market'], [1, 'mid']],
+  works: [[0.2, 'old'], [0.6, 'works'], [0.8, 'market'], [1, 'mid']],
+  neon: [[0.22, 'old'], [0.31, 'works'], [0.68, 'market'], [1, 'mid']],
+  old: [[0.6, 'old'], [0.68, 'works'], [0.86, 'market'], [1, 'mid']],
+  grand: [[0.42, 'old'], [0.47, 'works'], [0.66, 'market'], [1, 'mid']],
 };
 /** Share of a town's towers a block has a claim to, by nearness to the heart. */
+/** Share of neighbourhoods that are houses among grass. */
+const gardens = (green: number) => 0.06 + 0.32 * green * green;
 const heart = (density: number) => smoothstep(0.62, 0.93, density);
 
 export interface Pad { dir: Vec3; h: number; heading: Vec3; name: string }
@@ -126,7 +128,7 @@ export class CityLayout {
       if (Math.max(Math.abs(i), Math.abs(j)) === ring && !taken(q.cx + i, q.cy + j) && !taken(q.cx + i, q.cy + j + 1)) { cx = q.cx + i; cy = q.cy + j; break find; }
     let peak = STYLE[this.style].peak * size * tall, land = clamp(peak * 1.55 + 45, 130, 640);
     if (site.dome) { peak = Math.min(peak, domeHeight(site) * 0.42); land = Math.min(land, domeHeight(site) * 0.7); }
-    this.plans.set(site, (p = { face: q.face, cx, cy, size, tall, peak, land }));
+    this.plans.set(site, (p = { face: q.face, cx, cy, size, tall, peak, land, garden: gardens(this.look({ face: 0, cx: 0, cy: 0, site }).green) }));
     return p;
   }
 
@@ -138,7 +140,7 @@ export class CityLayout {
     if (!l) {
       l = cityLook(k, this.style);
       // The ground shader has to know how high a district builds, so there the hash alone decides.
-      if (!o.site) l.tall = 0.8 + 0.45 * byte(k, 24);
+      if (!o.site) { l.tall = 0.8 + 0.45 * byte(k, 24); l.green = byte(k, 16); }
       this.looks.set(k, l);
     }
     return l;
@@ -291,14 +293,14 @@ export class CityLayout {
 
   /** What sort of neighbourhood a block is in. */
   private folk(s: { density: number; w: number; H: number; site: CitySite | null }, look: CityLook): { ward: Ward; lawn: boolean } {
-    const lawn = s.density + 0.35 * s.w < (s.site ? 0.42 : 0.28);
-    if (lawn) return { ward: 'suburb', lawn };
-    if (s.site ? heart(s.density) > 0.3 || s.H > 95 : s.density > 0.62) return { ward: 'core', lawn };
+    if (s.density + 0.35 * s.w < (s.site ? 0.42 : 0.15)) return { ward: 'suburb', lawn: true };
+    if (s.site ? heart(s.density) > 0.3 || s.H > 95 : s.density > 0.62) return { ward: 'core', lawn: false };
+    if (s.w < gardens(look.green)) return { ward: 'garden', lawn: true };
     let ward = WARDS[look.temper].find(([m]) => s.w <= m)![1];
     // Nobody keeps a foundry on the main square, or a hut in the shadow of towers.
     if (ward === 'works' && s.density > 0.6) ward = 'market';
     if ((ward === 'old' || ward === 'works') && s.H > 60) ward = 'mid';
-    return { ward, lawn };
+    return { ward, lawn: false };
   }
 
   /** Usual roof height of a block: low streets, a steep middle, a lesser cluster here and there. The ground shader paints the same. */

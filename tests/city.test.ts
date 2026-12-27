@@ -96,6 +96,8 @@ describe('cities', () => {
         const p = at(g + 0.05), r0 = Math.hypot(p.x, p.y, p.z);
         if (L.collide(p, 0.4, g + 0.05)) walls++;
         expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(r0, 3);
+        // Sloping flanks are not floors: something may well lean out over them.
+        if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => Math.abs(L.roof(...move(d, L.R, a!, b!)) - top) > 0.01)) continue;
         const q = at(top);
         L.collide(q, 0.05, top);
         const o = at(top);
@@ -110,11 +112,14 @@ describe('cities', () => {
     for (const L of [metropolis, ...towns.slice(0, 6)]) {
       const c = L.world ? anywhere() : middle(L);
       for (const w of L.walks(...c, 400, 25)) {
-        let d = w.dir, a = rng.range(0, 6.28);
+        let d = w.dir, a = rng.range(0, 6.28), on = L.terrain.height(...d);
         for (let i = 0; i < 500; i++) {
           if (i % 100 === 0) a = rng.range(0, 6.28);
           d = move(d, L.R, Math.cos(a) * 0.12, Math.sin(a) * 0.12);
-          const h = L.terrain.height(...d) + 0.02, r = L.R + h, p = { x: d[0] * r, y: d[1] * r, z: d[2] * r }, was = { ...p };
+          // Lawns, kerbs and steps are walked up onto, as the game does.
+          const ground = L.terrain.height(...d), top = L.roof(...d);
+          on = top > ground && top < on + 0.7 ? top : ground;
+          const h = on + 0.02, r = L.R + h, p = { x: d[0] * r, y: d[1] * r, z: d[2] * r }, was = { ...p };
           if (L.collide(p, 0.35, h)) bumps++;
           // Never thrown about, never through.
           expect(Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z)).toBeLessThan(0.8);

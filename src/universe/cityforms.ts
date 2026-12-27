@@ -69,7 +69,6 @@ export function build(o: Block, rng: Rng, T: Taste) {
   }
   if (w === 'market' && t.style === 'brass') return terraces(p, lot, t, o.density);
   if (w === 'garden') {
-    p.box(0, 0, (lot[1] - lot[0]) / 2 - 2, (lot[3] - lot[2]) / 2 - 2, 0, 0.18, S.Green);
     return each(54, 20, (r, h) => {
       const q = inset(r, 6);
       if (h < 14 && t.style !== 'crystal') return villa(p, q, t);
@@ -205,7 +204,7 @@ function stack(p: Pen, r: Rect, h: number, T: Taste) {
     for (const s of [-1, 1]) p.box(cx + s * 1.7, cz, 0.18, 1.8, b, b + 5, S.Metal);
     p.drum(cx, cz, 2.6, b + 5, b + 9.5, S.Wood, 0.96);
     p.drum(cx, cz, 2.8, b + 9.5, b + 11.2, S.Metal, 0.1);
-  } else if (k < 0.5 && T.look.lively > 0.5) p.box(cx, cz, Math.min(ax * 0.8, 9), 0.4, b + 1.5, b + 1.5 + clamp(h * 0.16, 4, 9), S.Board);
+  } else if (k < 0.5 && T.look.lively > 0.5) p.box(cx, cz, Math.min(ax * 0.8, 9), 0.4, b, b + clamp(h * 0.18, 5, 10), S.Board);
   else if (k < 0.64) {
     // A crane nobody took down.
     const l = Math.min(ax * 0.9, 14), u = b + g.range(12, 22);
@@ -216,7 +215,8 @@ function stack(p: Pen, r: Rect, h: number, T: Taste) {
 
 /** Grown spires on a common plinth: slender whatever their height. */
 function cluster(p: Pen, r: Rect, h: number, T: Taste) {
-  const { x, z, hx, hz } = box(r), g = p.r, m = Math.min(hx, hz), top = h * 1.3, w0 = Math.min(m * 0.5, 3.4 + top * 0.11), a0 = g.range(0, 6.28), k = g.next();
+  // Low ones do not sprawl.
+  const c = box(r), most = 9 + h * 0.8, { x, z } = c, hx = Math.min(c.hx, most), hz = Math.min(c.hz, most), g = p.r, m = Math.min(hx, hz), top = h * 1.3, w0 = Math.min(m * 0.5, 3.4 + top * 0.11), a0 = g.range(0, 6.28), k = g.next();
   if (T.look.lively > 0.6 && g.chance(0.6)) p.box(x, z, hx, hz, 0, 5, S.Shop, 0.97);
   else p.box(x, z, hx, hz, 0, 1.1, S.Solid, 0.98);
   if (k < 0.25) {
@@ -245,7 +245,7 @@ function cluster(p: Pen, r: Rect, h: number, T: Taste) {
 /** Round decks on a stalk or a stump, each with its own garden. */
 function mushroom(p: Pen, r: Rect, h: number, T: Taste) {
   const { x, z, hx, hz } = box(r), g = p.r, m = Math.min(hx, hz), k = g.next();
-  if (k < 0.45 || h < 12) {
+  if (k < 0.45 || h < 24) {
     // A stump: drum on drum, growing in, under a green dome.
     const tiers = clamp(Math.round(h / 12), 1, 5), n = g.chance(0.75) ? 20 : 8;
     let ax = Math.min(hx, m * 1.35), az = Math.min(hz, m * 1.35), b = 0;
@@ -266,7 +266,7 @@ function mushroom(p: Pen, r: Rect, h: number, T: Taste) {
   p.drum(x, z, m * 0.3, 5, h, S.Wood, 0.8);
   for (let i = 0; i < caps; i++) {
     const y = h * ((i + 1) / caps) - h * 0.14, q = m * (0.86 - i * 0.2), a = g.range(0, 6.28), dx = Math.cos(a) * m * 0.1, dz = Math.sin(a) * m * 0.1, u = clamp(h * 0.09, 4, 12);
-    if (y < 7) continue;
+    if (y - u < 7.5) continue;
     p.drum(x + dx, z + dz, q * 0.4, y - u, y, S.Wood, 2.45);
     p.drum(x + dx, z + dz, q, y, y + u, S.Terrace, 0.94);
     p.drum(x + dx, z + dz, q * 0.9, y + u, y + u + q * 0.22, S.Green, 0.5);
@@ -440,7 +440,7 @@ function works(p: Pen, lot: Rect, T: Taste) {
         p.drum(a, c, q, 0, h, S.Metal, 1);
         p.drum(a, c, q * 0.99, h, h + q * 0.3, S.Metal, 0.3);
       }
-      p.box(x, z, long ? hx * 0.9 : 0.8, long ? 0.8 : hz * 0.9, h + 0.8, h + 2, S.Metal);
+      p.box(x, z, long ? hx * 0.9 : 0.8, long ? 0.8 : hz * 0.9, h + 2.6, h + 3.6, S.Metal);
     } else {
       // Boiler house and its stacks.
       const h = tall * 0.45;
@@ -455,7 +455,7 @@ function works(p: Pen, lot: Rect, T: Taste) {
 
 /** One house on a plot of its own. */
 function villa(p: Pen, r: Rect, T: Taste) {
-  const { x, z, hx, hz } = box(r), g = p.r, st = T.style, a = Math.min(hx * 0.62, g.range(6, 9.5)), c = Math.min(hz * 0.62, g.range(5, 8)), h = g.range(4, 7.5), dx = (hx - a) * g.range(-0.5, 0.5), dz = (hz - c) * g.range(-0.5, 0.5);
+  const { x, z, hx, hz } = box(r), g = p.r, st = T.style, a = Math.min(hx * 0.62, g.range(8, 13)), c = Math.min(hz * 0.62, g.range(6.5, 10)), h = g.range(5, 9), dx = (hx - a) * g.range(-0.5, 0.5), dz = (hz - c) * g.range(-0.5, 0.5);
   const u = x + dx, v = z + dz;
   if (st === 'organic') {
     p.drum(u, v, c, 0, h * 0.7, S.Terrace, 0.95);
@@ -479,22 +479,24 @@ function villa(p: Pen, r: Rect, T: Taste) {
   }
 }
 
-/** The edge of town: houses in gardens, some plots still waiting, a barn or a glasshouse. */
+/** The edge of town: houses in gardens along each street, some plots still waiting, a barn or a glasshouse behind. */
 function suburb(p: Pen, lot: Rect, T: Taste) {
-  const g = p.r, [x0, x1, z0, z1] = lot, n = g.int(2, 3), w = (x1 - x0) / n, keep = 0.86;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const r: Rect = [x0 + i * w + 2, x0 + (i + 1) * w - 2, z0 + ((z1 - z0) * j) / n + 2, z0 + ((z1 - z0) * (j + 1)) / n - 2], { x, z, hx, hz } = box(r), k = g.next();
+  const g = p.r, [x0, x1, z0, z1] = lot, n = g.int(3, 4), w = (x1 - x0) / n, d = (z1 - z0) / 3;
+  for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) {
+    if (j === 1 && i > 0 && i < n - 1) continue;
+    const r: Rect = [x0 + i * w + 1.5, x0 + (i + 1) * w - 1.5, z0 + d * j + 1.5, z0 + d * (j + 1) - 1.5], { x, z, hx, hz } = box(r), k = g.next();
     p.next();
-    if (k > keep) continue;
-    if (n > 2 && i === 1 && j === 1) {
-      // Shared ground in the middle: beds under glass, or a common barn.
-      if (k < 0.45) for (const s of [-1, 0, 1]) p.box(x + s * hx * 0.62, z, hx * 0.24, hz * 0.85, 0, 3.6, S.Curtain, 0.7);
-      else { p.box(x, z, hx * 0.5, hz * 0.7, 0, 6, S.Wood); p.box(x, z, hx * 0.52, hz * 0.72, 6, 10, S.Metal, 0.35); }
-      continue;
-    }
-    villa(p, inset(r, 2), T);
-    if (g.chance(0.6)) p.box(x, j ? z + hz : z - hz, hx * 0.92, 0.5, 0, 1.3, S.Hedge);
+    if (k > 0.9) continue;
+    villa(p, inset(r, 3), T);
+    if (k < 0.65) p.box(x + sign(g) * hx, z, 0.5, hz * 0.9, 0, 1.5, S.Hedge);
+    // Something tall and clipped at the gate.
+    if (k < 0.45) p.drum(x - hx * 0.8, z + hz * (j ? 0.8 : -0.8), 1.3, 0, g.range(6, 10), S.Hedge, 0.1, 8);
   }
+  p.next();
+  const { x, z } = box(lot), hx = (x1 - x0) / 2 - w - 3, hz = d / 2 - 3, k = g.next();
+  if (k < 0.3) for (const s of [-1, 0, 1]) p.box(x, z + s * hz * 0.66, hx * 0.9, hz * 0.26, 0, 3.4, S.Curtain, 0.8);
+  else if (k < 0.55) { p.box(x, z, hx * 0.6, hz * 0.6, 0, 6, S.Wood); p.box(x, z, hx * 0.62, hz * 0.64, 6, 10.5, S.Metal, 0.35); }
+  else if (k < 0.8) { p.drum(x, z, Math.min(hx, hz) * 0.8, 0, 0.35, S.Solid); p.drum(x, z, Math.min(hx, hz) * 0.74, 0.35, 0.42, S.Water); }
 }
 
 /** A small square with nothing to sell. */

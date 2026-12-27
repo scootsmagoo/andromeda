@@ -58,7 +58,7 @@ export function paintCity(world: World, body: PlanetBody) {
     const p = L.plan(c);
     paint.uCitySites.value[i]!.set(c.x, c.y, c.z, c.radius);
     paint.uCityPlan.value[i]!.set(p.face * 8192 + p.cx, p.cy, p.size * p.tall, p.peak);
-    paint.uCityLand.value[i]!.set(p.land, c.dome ? domeHeight(c) * 0.5 : 0);
+    paint.uCityLand.value[i]!.set(p.land, c.dome ? domeHeight(c) * 0.5 : 0, p.garden);
   });
 }
 
@@ -197,6 +197,7 @@ export class City {
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));
     if (v.skin === Skin.Board || v.skin === Skin.Sign) return r.pick(this.layout.look(o).neon);
+    if (v.skin === Skin.Lamp) return mixRgb(this.layout.look(o).neon[0]!, [1, 0.85, 0.65], 0.5);
     if (v.skin === Skin.Water) return [0.03, 0.07, 0.08];
     if (v.skin === Skin.Hedge || v.skin === Skin.Green) return [0.04, 0.075, 0.022];
     if (v.skin === Skin.Solid && o.kind !== 'landmark') {
@@ -205,8 +206,9 @@ export class City {
     }
     // Landmarks are built of the best the town could get: paler, and all of a piece.
     if (o.kind === 'landmark') { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
-    // Neighbours in a block share a taste.
-    const taste = new Rng(o.key), a = taste.pick(walls), c = r.chance(0.55) ? a : r.pick(walls), k = r.range(0.66, 1);
+    // Neighbours in a block share a taste. Some of every town is plain stone, which lets its own colours sing.
+    const taste = new Rng(o.key), a = taste.pick(walls), raw = r.chance(0.5) ? a : r.pick(walls), k = r.range(0.66, 1), grey = (raw[0] + raw[1] + raw[2]) / 3;
+    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], r.chance(0.3) ? r.range(0.5, 0.8) : 0.22);
     if (v.skin === Skin.Wood) { const w = r.range(0.7, 1.15), d = r.next(); return [lerp(0.15, 0.24, d) * w, lerp(0.075, 0.085, d) * w, lerp(0.05, 0.045, d) * w]; }
     if (v.skin === Skin.Brick) return mixRgb([c[0] * k, c[1] * k, c[2] * k], [0.3, 0.13, 0.08], 0.45);
     return [c[0] * k, c[1] * k, c[2] * k];
@@ -241,7 +243,7 @@ export class City {
       const top = o.kind === 'landmark' ? Math.max(v.t, 480) : o.kind === 'mega' ? Math.max(v.t, v.b > 60 ? 480 : v.t) : v.t;
       if (top < ring.low || top >= ring.high) continue;
       const c = this.tint(o, v);
-      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, eu, v.hx, ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], canyon);
+      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, eu, v.hx, ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : canyon);
     }
   }
 

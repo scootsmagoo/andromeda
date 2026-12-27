@@ -30,6 +30,7 @@ const cathedral: Form = (p, m, H, T) => {
   while (neck - y > q * 1.5) { const t = y + Math.min(q * 1.5, neck - y); p.add(0, 0, w, w, y, t, 8, 0.97, wall); p.add(0, 0, w * 1.05, w * 1.05, t - 1.6, t, 8, 1, S.Solid); y = t; w = Math.max(R, w * 0.94); }
   p.drum(0, 0, R * 1.02, y, neck, wall);
   p.drum(0, 0, R * 1.1, neck, neck + 2, S.Solid);
+  p.drum(0, 0, R * 1.02, neck + 2, neck + 2.7, S.Lamp);
   const top = p.dome(0, 0, R, neck + 2, shine, 1.25, 5);
   p.drum(0, 0, R * 0.2, top - 2, top + R * 0.3, S.Curtain, 1, 8);
   p.drum(0, 0, R * 0.24, top + R * 0.3, top + R * 0.62, shine, 0.1, 8);
@@ -81,8 +82,9 @@ const ziggurat: Form = (p, m, H, T) => {
     const w = m * (0.98 - i * 0.115);
     p.box(0, 0, w, w, i * u, (i + 1) * u, i % 3 === 0 ? S.Terrace : wall === S.Curtain ? S.Ribbon : wall, 0.97);
     p.box(0, 0, w * 0.95, w * 0.95, (i + 1) * u, (i + 1) * u + 1.1, S.Green);
+    if (i > 2) p.box(0, 0, w * 0.975, w * 0.975, (i + 1) * u, (i + 1) * u + 0.35, S.Lamp);
     // Stairs up the four faces.
-    if (i < n - 1) for (const s of [-1, 1]) { p.box(s * (w - 1.5), 0, 5.5, 7 - i * 0.5, i * u, (i + 0.62) * u, S.Solid); p.box(0, s * (w - 1.5), 7 - i * 0.5, 5.5, i * u, (i + 0.62) * u, S.Solid); }
+    if (i < n - 1) for (const s of [-1, 1]) { p.box(s * (w - 4), 0, 5.5, 7 - i * 0.5, i * u, (i + 0.62) * u, S.Solid); p.box(0, s * (w - 4), 7 - i * 0.5, 5.5, i * u, (i + 0.62) * u, S.Solid); }
   }
   const w = m * 0.21;
   round(4, (c, s) => p.drum(c * w * 1.25, s * w * 1.25, 1.5, body, body + w, S.Solid, 0.85, 8), 0.7854);
@@ -106,6 +108,7 @@ const needle: Form = (p, m, H, T, g) => {
   const saucer = (y: number, r: number) => {
     p.drum(0, 0, r * 0.3, y - r * 0.34, y, shine === S.Green ? S.Wood : shine, 3);
     p.drum(0, 0, r, y, y + r * 0.12, S.Solid, 1.06);
+    p.drum(0, 0, r * 1.055, y + r * 0.12, y + r * 0.12 + 0.9, S.Lamp);
     p.drum(0, 0, r * 0.98, y + r * 0.12, y + r * 0.3, S.Curtain, 0.97);
     p.drum(0, 0, r * 1.03, y + r * 0.3, y + r * 0.35, S.Solid);
     p.drum(0, 0, r * 0.9, y + r * 0.35, y + r * 0.62, shine, 0.35);
@@ -126,6 +129,7 @@ const twins: Form = (p, m, H, T, g) => {
   for (const s of [-1, 1]) {
     let y = hall;
     for (const [f, k] of [[0.46, 1], [0.72, 0.84], [0.88, 0.66], [0.94, 0.46]] as const) { p.add(s * d, 0, w * k, w * k, y, H * f, n, 0.97, wall); p.add(s * d, 0, w * k * 1.05, w * k * 1.05, H * f - 1.8, H * f, n, 1, S.Solid); y = H * f; }
+    p.add(s * d, 0, w * 0.43, w * 0.43, y, y + 1.2, n, 1, S.Lamp);
     p.drum(s * d, 0, w * 0.36, y, H * 1.02, shine, 0.05, 8);
     round(4, (c, z) => p.box(s * d + c * w * 1.02, z * w * 1.02, w * 0.1, w * 0.1, hall, H * 0.44, shaft), n === 4 ? 0.7854 : 0);
   }
@@ -163,7 +167,7 @@ const hull: Form = (p, m, H, T) => {
   p.box(0, 0, m * 0.96, m * 0.96, 0, 5, S.Industrial, 0.98);
   round(4, (c, s) => { p.drum(c * R * 0.62, s * R * 0.62, R * 0.34, 5, foot, S.Metal, 0.55); p.box(c * R * 1.28, s * R * 1.28, R * 0.15, R * 0.15, 5, foot * 1.5, S.Metal); }, 0.7854);
   let y = foot * 0.8;
-  for (const [f, k, tp, sk] of [[0.2, 1, 1.06, S.Metal], [0.36, 1.04, 1, wall], [0.4, 0.94, 1, S.Metal], [0.62, 1.02, 0.98, wall], [0.66, 0.9, 1, S.Metal], [0.8, 0.96, 0.78, wall], [0.9, 0.74, 0.66, S.Metal], [0.97, 0.48, 0.4, S.Metal]] as const) { p.drum(0, 0, R * k, y, H * f, sk, tp, f > 0.7 ? 20 : 8); y = H * f; }
+  for (const [f, k, tp, sk] of [[0.2, 1, 1.06, S.Metal], [0.36, 1.04, 1, wall], [0.4, 0.94, 1, S.Metal], [0.62, 1.02, 0.98, wall], [0.66, 0.9, 1, S.Metal], [0.8, 0.96, 0.78, wall], [0.9, 0.74, 0.66, S.Metal], [0.97, 0.48, 0.4, S.Metal]] as const) { p.drum(0, 0, R * k, y, H * f, sk, tp, f > 0.7 ? 20 : 8); if (sk === S.Metal && f < 0.7) p.drum(0, 0, R * k * 1.02, H * f - 2.4, H * f - 1.4, S.Lamp, 1, 8); y = H * f; }
   p.mast(0, 0, 1.4, H * 0.96, H * 1.06);
   // Fins, tanks strapped on, and a scaffold town up one side.
   for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { p.box(a * R * 1.3, c * R * 1.3, a ? R * 0.42 : 1.6, a ? 1.6 : R * 0.42, foot * 0.4, H * 0.3, metal, 0.5); p.box(a * R * 1.05, c * R * 1.05, a ? R * 0.22 : 1.3, a ? 1.3 : R * 0.22, H * 0.52, H * 0.74, metal, 0.6); }
@@ -183,6 +187,7 @@ const lift: Form = (p, m, H, T) => {
     const f0 = i / n, f1 = (i + 1) / n, y0 = f0 * H * 0.86, y1 = f1 * H * 0.86, a = at(f0), c = at(f1), r = (a + c) / 2, w = Math.max(1.4, (a - c) / 2 + 1.6);
     round(4, (x, z) => p.box(x * r * 1.2, z * r * 1.2, w, w, y0, y1 + 1, shaft === S.Wood ? S.Solid : S.Metal, clamp(1 - (a - c) / (w * 8), 0.6, 1)), 0.7854);
     p.drum(0, 0, c * 1.5 + 4, y1 - 3, y1, S.Solid, 1, 8);
+    p.drum(0, 0, c * 1.45 + 3.6, y1, y1 + 0.8, S.Lamp, 1, 8);
     p.drum(0, 0, c * 1.25 + 3, y1, y1 + clamp(H * 0.022, 6, 16), i % 2 ? S.Curtain : wall, 0.94, 8);
   }
   p.drum(0, 0, 4.4, 6, H * 0.9, S.Metal, 0.7, 8);
@@ -245,6 +250,7 @@ const tree: Form = (p, m, H) => {
   const cap = (x: number, z: number, y: number, r: number) => {
     const u = Math.max(4.5, r * 0.16);
     p.drum(x, z, r * 0.3, y - r * 0.42, y, S.Wood, 3.1);
+    p.drum(x, z, r * 1.01, y, y + 0.8, S.Lamp);
     p.drum(x, z, r, y, y + u, S.Terrace, 0.97);
     p.drum(x, z, r * 0.94, y + u, y + u + r * 0.2, S.Green, 0.78);
     p.drum(x, z, r * 0.73, y + u + r * 0.2, y + u + r * 0.32, S.Green, 0.35);

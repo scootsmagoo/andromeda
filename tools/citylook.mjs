@@ -37,21 +37,23 @@ export default async (page, shot, base, args) => {
       hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), sun);
       g.travel(m.key, 'appear'); await run(3); g.input.fake('KeyE', true); await run(0.05); g.input.fake('KeyE', false); await run(1);
       const b = g.walker.on.body, L = g.locals.city.layout, up = g.walker.pos.clone().normalize(), W = L.walks(up.x, up.y, up.z, 700, 200).filter((q) => q.length > 90);
-      window.VIEWS = { b, up, W, L }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
+      window.VIEWS = { b, up, W, L, size: m.city?.radius }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
     }, [want, sun]);
     if (!Array.isArray(at)) continue;
     for (const v of views) {
       await go(v, async (v) => {
         const g = andromeda, w = g.walker, { b, W, up } = VIEWS, R = b.def.radius; window.fixed = null;
         const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30 }[v] ?? 30] ?? W[0];
-        const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
+        const out = v === 'wild' && andromeda.world.nearest.terrain.cities.length ? up.clone().multiplyScalar(R).addScaledVector(new V(0, 1, 0).cross(up).normalize(), (VIEWS.size ?? 1200) * 2.4).normalize() : null;
+        const pos = out ? out.multiplyScalar(R + b.heightAt(out)) : q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
         if (q) pos.addScaledVector(along, 12);
         if (v === 'road') pos.addScaledVector(side, 7).addScaledVector(side, 0);
         const lift = { air: 260, low: 60 }[v] ?? 0, look = along.clone().addScaledVector(u, { sky: 0.7, air: -0.35, low: -0.12, street: 0.12, road: 0.1 }[v] ?? 0.05);
         w.pos.copy(pos).addScaledVector(u, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), look.clone().applyQuaternion(b.quat)); w.pos.copy(pos).addScaledVector(u, 0.2); await run(1.5);
-        if (lift || v === 'road' || v === 'street' || v === 'sky') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
+        if (lift || v === 'road' || v === 'street' || v === 'sky' || v === 'wild') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
         return [q?.length, +(g.focus().length?.() ?? 0)];
       }, v);
+      if (process.env.EVAL) console.log('eval', JSON.stringify(await page.evaluate(process.env.EVAL).catch((e) => e.message)));
       console.log(v, JSON.stringify(await page.evaluate(() => see()).catch((e) => e.message)));
       writeFileSync(`${process.env.SHOTS ?? 'shots'}/${want}-${v}${process.env.TAG ?? ''}.jpg`, Buffer.from((await page.evaluate(() => pic)).split(',')[1], 'base64'));
     }

@@ -20,7 +20,7 @@ abstract class Motes extends Species {
   protected spawn(c: Cell, rng: Rng) {
     if (!rng.chance(this.often)) return;
     const { life } = this, R = life.R, q = life.site(c.dir);
-    if ((life.sea && q.h < 0.8) || q.slope > 0.8 || q.urban > 0.3 || (life.lush && q.green < 0.12)) return;
+    if ((life.sea && q.h < 0.8) || q.slope > 0.8 || q.urban > 0 || (life.lush && q.green < 0.12)) return;
     const [e, n] = tangents(c.dir), r = this.size * 0.4;
     const a = life.height(vp.copy(c.dir).multiplyScalar(R).addScaledVector(e, r).normalize()), b = life.height(vp.copy(c.dir).multiplyScalar(R).addScaledVector(n, r).normalize());
     const it = { key: c.key, d: 0, at: c.dir.clone().multiplyScalar(R + q.h), up: c.dir, e, n, ge: (a - q.h) / r, gn: (b - q.h) / r, count: rng.int(...this.count), seed: rng.seed(), off: [] as number[] };

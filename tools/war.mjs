@@ -64,7 +64,7 @@ export default async (page, shot, base, args) => {
     await see('d3');
   }
   if (part('bounty')) {
-    await go('take', async () => { const g = andromeda; const s = g.locals.stations[0]; g.flight.berthAt(s); g.moor(); const b = g.deals.wanted()[0]; g.deals.hunt(b); g.trouble.sync(); await run(0.3); g.travel(`b${b.id}`); return [b, await until((g) => g.flight.mode === 'fly' && !g.flight.auto, 200), g.locals.marks.find((m) => m.key[0] === 'b').pos.distanceTo(g.flight.pos) | 0]; });
+    await go('take', async () => { const g = andromeda; const s = g.locals.stations[0]; g.flight.berthAt(s); g.moor(); const b = g.deals.wanted()[0]; g.deals.hunt(b); g.trouble.sync(); await run(0.3); g.travel(`b${b.id}`); return [b, await until((g) => g.mode === 'ship' && g.flight.mode === 'fly' && !g.flight.auto, 200), g.locals.marks.find((m) => m.key[0] === 'b').pos.distanceTo(g.flight.pos) | 0]; });
     await see('b1');
     await go('kill', async () => { const g = andromeda, was = g.deals.p.credits; return [await until((g) => g.save.purse.score.bounties || g.mode === 'dead', 200, ace), g.mode, was, g.deals.p.credits, g.combat.shield | 0, g.deals.fitout.hull]; });
     await see('b2');
@@ -115,7 +115,7 @@ export default async (page, shot, base, args) => {
   }
   if (part('quiet')) {
     await go('find', async () => { const g = andromeda, s = g.doom.sightings()[0]; g.deals.p.clock += Math.max(0, s.where.fires - 700); const w = g.doom.sightings()[0]; g.leaveFor(w.where.star); return [s.engine.name, s.ly, await until((g) => g.mode === 'ship' || g.mode === 'helm', 60), g.world.sys.star.name, !!g.doom.here]; });
-    await go('there', async () => { const g = andromeda; g.travel('quiet'); return [await until((g) => !g.flight.auto && g.flight.mode === 'fly', 200), g.doom.gap(g.flight.pos) | 0, await until((g) => g.doom.here?.body.ready, 20)]; });
+    await go('there', async () => { const g = andromeda; g.travel('quiet'); return [await until((g) => g.mode === 'ship' && !g.flight.auto && g.flight.mode === 'fly', 200), g.doom.gap(g.flight.pos) | 0, await until((g) => g.doom.here?.body.ready, 20)]; });
     await see('q1');
     await go('close', async () => { const g = andromeda, f = g.flight, e = g.doom.foes()[0]; const V = f.pos.constructor; g.save.purse.ships.wayfarer.hull = 1; f.place(e.pos.clone().add(e.pos.clone().sub(g.doom.here.body.pos).normalize().multiplyScalar(4200)), e.pos); g.combat.foe = e; const c = await run(5, 1 / 30, ace); return [c, g.combat.foe?.hull, g.combat.shield | 0, f.speed | 0, g.mode]; });
     await see('q2');

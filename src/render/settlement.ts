@@ -52,7 +52,7 @@ export class Settlement {
   /** Where turrets are pointing, planet axes, or null for a slow look round. */
   aim: THREE.Vector3 | null = null;
 
-  constructor(private world: World, readonly body: PlanetBody, readonly c: Colony) {
+  constructor(private world: World, readonly body: PlanetBody, readonly c: Colony, /** Part of a city: it shares the world's lamps and leaves the wildlife to the town. */ private town = false) {
     this.level = body.def.radius + c.h;
     this.up.set(...c.dir);
     this.origin.copy(this.up).multiplyScalar(this.level);
@@ -159,7 +159,7 @@ export class Settlement {
       const put = (x: number, z: number) => { const [a, b] = outof(q, x, z); return this.global(a, at.y, b, new THREE.Vector3()); }, [fx, fz] = outof({ x: 0, z: 0, r: q.r }, 0, 1);
       this.posts.push({ role: 'market', pos: put(0, -1), front: put(0, 1), face: new THREE.Vector3(fx, 0, fz).applyQuaternion(this.quat) });
     }
-    this.body.cleared = this.list.map((p) => ({ pos: this.global(p.q.x, this.ground(p.q.x, p.q.z), p.q.z, new THREE.Vector3()), r: Math.hypot(p.s.hw, p.s.hd) + 1.2 }));
+    if (!this.town) this.body.cleared = this.list.map((p) => ({ pos: this.global(p.q.x, this.ground(p.q.x, p.q.z), p.q.z, new THREE.Vector3()), r: Math.hypot(p.s.hw, p.s.hd) + 1.2 }));
     this.stamp++;
   }
   private raze(h: House) {
@@ -170,7 +170,7 @@ export class Settlement {
 
   private *raise(h: House): Generator<void, void> {
     const { q, at } = h.at;
-    const d = draft(q.k, { seat: at, seed: hash32(this.c.seed, Math.round(q.x * 7), Math.round(q.z * 7)), yields: q.k === 'lab' ? this.c.yields.lab : this.c.yields.mine, name: this.c.name, signs: this.signs, L: COLONY, under: (x, z) => this.ground(...outof(q, x, z)) - at.y }, this.signs);
+    const d = draft(q.k, { seat: at, seed: hash32(this.c.seed, Math.round(q.x * 7), Math.round(q.z * 7)), yields: q.k === 'lab' ? this.c.yields.lab : this.c.yields.mine, name: q.sign ?? this.c.name, v: q.v, signs: this.signs, L: COLONY, under: (x, z) => this.ground(...outof(q, x, z)) - at.y }, this.signs);
     yield;
     if (h.gone || this.dead) return;
     const room = h.at.s.room, put = (k: Kit, glow = true) => {
@@ -189,6 +189,8 @@ export class Settlement {
     h.up = true;
     this.relight();
   }
+  private lamps: PlanetBody['lamps'] = [];
+  private near = false;
   private relight() {
     const L = this.lights;
     L.n = 0;
@@ -200,7 +202,8 @@ export class Settlement {
       for (const l of h.lamps) if (l.far) { const [x, z] = outof(q, l.x, l.z); lamps.push({ pos: this.global(x, at.y + l.y, z, new THREE.Vector3()), rgb: [l.c[0] * l.p * 0.5, l.c[1] * l.p * 0.5, l.c[2] * l.p * 0.5], reach: l.r * 1.7 }); }
     }
     L.flush();
-    this.body.lamps = lamps;
+    this.lamps = lamps;
+    if (!this.town || this.near) this.body.lamps = lamps;
   }
 
   // ---- Choosing a place
@@ -274,8 +277,11 @@ export class Settlement {
     if (!this.work.idle) this.work.run(6);
     const d = this.body.toLocal(cam, g0).distanceTo(this.origin), see = d < 14_000;
     this.group.visible = see;
-    if (!see) { this.body.lamps = []; this.lights.mesh.visible = false; return; }
-    if (!this.body.lamps.length) this.relight();
+    const was0 = this.near;
+    this.near = see && (!this.town || d < 700);
+    if (was0 && !this.near) this.body.lamps = [];
+    if (!see) { this.lights.mesh.visible = false; return; }
+    if (this.near && this.body.lamps !== this.lamps) this.relight();
     const dim = clamp(1.5 * (0.6 / this.world.pipe.exposure) ** 1.45, 0.16, 1.6);
     this.dim.setScalar(dim);
     this.body.dim = dim;
@@ -318,6 +324,16 @@ export class Settlement {
   }
   /** Muzzles of the working guns, system space. */
   guns(): THREE.Vector3[] { return this.list.filter((p) => p.q.k === 'turret' && p.q.done <= this.clock && !p.q.hurt).map((p) => this.global(p.q.x, p.at.y + 3.1, p.q.z, new THREE.Vector3()).applyQuaternion(this.body.quat).add(this.body.pos)); }
+  /** Something small that belongs to nobody's building, standing at a point. The caller takes it away again with `unput`. */
+  put(k: Kit, x: number, z: number, lift = 0): THREE.Mesh {
+    k.bake((_x, _y, _z, _a, _b, _c, o) => { o[0] = 0.1; o[1] = 0.08; o[2] = 0.055; });
+    const m = new THREE.Mesh(k.build(), this.mat);
+    this.global(x, Math.max(this.ground(x, z), this.standing(x, z)) + lift, z, m.position).sub(this.origin).applyQuaternion(this.inv);
+    m.castShadow = true;
+    this.group.add(m);
+    return m;
+  }
+  unput(m: THREE.Mesh) { this.group.remove(m); m.geometry.dispose(); }
   /** Middle of a building, system space. */
   where(q: Built, y = 2) { return this.global(q.x, (this.list.find((p) => p.q === q)?.at.y ?? 0) + y, q.z, new THREE.Vector3()).applyQuaternion(this.body.quat).add(this.body.pos); }
   get idle() { return this.work.idle; }

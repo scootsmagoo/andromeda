@@ -62,7 +62,7 @@ export interface Vol {
   skin: SkinId;
   seed: number;
 }
-export type BlockKind = 'built' | 'mega' | 'park' | 'plaza' | 'port';
+export type BlockKind = 'built' | 'mega' | 'park' | 'plaza' | 'port' | 'quarter';
 export interface Block {
   key: number; face: number; cx: number; cy: number;
   kind: BlockKind;
@@ -159,7 +159,7 @@ export class CityLayout {
   /** Nothing in a block stands higher than this, give or take a mast. Cheap. */
   skyline(face: number, cx: number, cy: number): number {
     const s = this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0]));
-    return !s ? 0 : s.kind === 'mega' ? 1e4 : s.kind === 'built' ? this.tall(s.density, s.r, s.site) * (byte(cellHash(face, cx, cy, this.N), 16) > SOLO ? 2.4 : 1) * 1.85 + 12 : 45;
+    return !s ? 0 : s.kind === 'mega' ? 1e4 : s.kind === 'quarter' ? 8 : s.kind === 'built' ? this.tall(s.density, s.r, s.site) * (byte(cellHash(face, cx, cy, this.N), 16) > SOLO ? 2.4 : 1) * 1.85 + 12 : 45;
   }
 
   /** Everything the ground shader also knows about a block. Null outside any city. */
@@ -170,17 +170,17 @@ export class CityLayout {
       const m = this.metro(dir), { giants: hub, halo } = this.hub(face, cx, cy, m);
       const density = saturate(0.1 + 0.42 * m + 0.6 * halo * halo);
       const open = (h >>> 8) & 255;
-      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
+      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
       return { kind, density, hub, r, site: null };
     }
     const site = this.terrain.cityAt(dir[0], dir[1], dir[2]);
     if (!site) return null;
-    const port = this.ports.has(this.key(face, cx, cy));
+    const port = this.ports.has(this.key(face, cx, cy)), quarter = !port && this.ports.has(this.key(face, cx - 1, cy));
     const t = (Math.hypot(dir[0] - site.x, dir[1] - site.y, dir[2] - site.z) * this.R) / site.radius;
     const urban = 1 - smoothstep(0.78, 1, t * this.fray(face, cx, cy));
-    if (!port && urban < 0.45 + 0.4 * r) return null;
+    if (!port && !quarter && urban < 0.45 + 0.4 * r) return null;
     const open = (h >>> 8) & 255;
-    return { kind: port ? 'port' : open < P.park ? 'park' : open < P.park + 12 ? 'plaza' : 'built', density: saturate(1 - t), hub: 0, r, site };
+    return { kind: port ? 'port' : quarter ? 'quarter' : open < P.park ? 'park' : open < P.park + 12 ? 'plaza' : 'built', density: saturate(1 - t), hub: 0, r, site };
   }
 
   /** Towns grow a neighbourhood at a time, so their outline is ragged. Mirrored in the ground shader. */
@@ -454,6 +454,14 @@ export class CityLayout {
       }
     }
     return best;
+  }
+
+  /** The old quarter beside the nearest port: low houses, shops and gardens, laid out in universe/quarter.ts. */
+  quarter(x: number, y: number, z: number, reach: number): Block | null {
+    const pad = this.pad(x, y, z, reach);
+    if (!pad) return null;
+    const c = this.toCell(...pad.dir), o = this.fetch(c.face, c.cx + 1, c.cy);
+    return o?.kind === 'quarter' ? o : null;
   }
 
   /** Up to `max` clear stretches of pavement around a direction. Ground height is taken at the start of each. */

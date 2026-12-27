@@ -24,9 +24,9 @@ interface Soul { /** Number on the roster, or -1. */ who: number; path: Path; at
 /** Somebody behind a counter. They keep the first slots in the crowd. */
 interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number }
 /** Somebody waiting about by the counters for the player in particular. */
-export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number } }
+export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number }
 /** Slots kept for them, and how close a customer has to be before they look up. */
-const CLERKS = 10, NOTICE = 6.5;
+const CLERKS = 10, REGULARS = 22, NOTICE = 6.5;
 /** What they wear to work: linear cloth, and which body it goes on. Bodies are the crowd's: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot. */
 const DRESS: Record<KeeperRole, { cloth: readonly [number, number, number]; cast: readonly number[] }> = {
   market: { cloth: [0.25, 0.1, 0.04], cast: [0, 3, 4] }, work: { cloth: [0.07, 0.13, 0.2], cast: [0, 5, 3] }, hunt: { cloth: [0.13, 0.035, 0.035], cast: [0, 2, 4] },
@@ -72,14 +72,14 @@ export class People {
    * `find` lists stretches of pavement around a point. Decks have one list; streets change as you go.
    * `posts` are counters with a keeper each, who are the same people for the same `house`.
    */
-  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed, private guests: readonly Guest[] = []) {
-    const slots = max + (this.kept = posts ? CLERKS : 0);
+  constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed, private guests: readonly Guest[] = [], /** People with a place of their own in town. The list may change as the player goes about. */ private regulars: Guest[] | null = null) {
+    const slots = max + (this.kept = (posts ? CLERKS : 0) + (regulars ? REGULARS : 0));
     this.rng = new Rng(seed);
     this.parent = on.body ? on.body.group : world.scene;
     this.parent.add(this.group);
     this.crowd = new Crowd(world, on.body ? on.body.lit : world.self, this.group, slots);
     this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
-    if (company || posts) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
+    if (company || this.kept) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
     this.open();
   }
 
@@ -105,11 +105,20 @@ export class People {
       D.trim!.set(g.look.trim, i * 3);
       this.clerks.push({ who: null, guest: g, post: { pos: at, face: p.face.clone(), front: at }, face: p.face.clone(), look: 0 });
     });
+    for (const g of (this.regulars ?? []).slice(0, this.kept - this.clerks.length)) {
+      const i = this.clerks.length;
+      D.seed[i] = g.look.seed;
+      D.cast![i] = g.look.cast;
+      D.uniform!.set(g.look.cloth, i * 3);
+      D.trim!.set(g.look.trim, i * 3);
+      this.clerks.push({ who: null, guest: g, post: g.post!, face: g.post!.face.clone(), look: 0 });
+    }
     // Empty slots are nobody at all.
     for (let i = this.clerks.length; i < this.kept; i++) D.scale![i] = 0;
   }
   private serve(dt: number, f: THREE.Vector3) {
-    if (this.posts && this.opened !== this.posts.length) { this.opened = this.posts.length; this.open(); }
+    const here = (this.posts?.length ?? 0) + (this.regulars?.length ?? 0) * 100;
+    if (this.kept && this.opened !== here) { this.opened = here; this.open(); }
     const D = this.data;
     this.clerks.forEach((c, i) => {
       const { pos, face } = c.post, d = pos.distanceTo(f), up = this.on.up(pos, upv);

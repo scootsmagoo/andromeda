@@ -25,7 +25,7 @@ export default async (page, shot, base, args) => {
     await see('t1-start');
     await page.evaluate(() => tap('KeyN'));
     await shot('t2-places');
-    await page.locator('.desk li, .desk .row, .desk [class*=row]').filter({ hasText: /station|shipyard/i }).filter({ hasNotText: 'Battle' }).locator('button', { hasText: 'Take me there' }).first().click();
+    await page.locator('.desk li, .desk .row, .desk [class*=row]').filter({ hasText: /station|shipyard/i }).filter({ hasNotText: 'Battle' }).locator('button', { hasText: 'Warp there' }).first().click();
     await go('trip', async () => { const r = [andromeda.flight.target.name, andromeda.flight.auto]; r.push(await until((g) => g.flight.mode === 'landed'), andromeda.deals.port?.name); return r; });
     await see('t3-docked');
     await desk('market');
@@ -42,7 +42,7 @@ export default async (page, shot, base, args) => {
     await shot('t8-groups');
     await desk('work');
     await go('job', () => { const d = andromeda.deals; return [d.p.credits, d.p.jobs[0]?.to.name, d.p.jobs[0]?.pay]; });
-    await click('Take me there');
+    await click('Warp there');
     await page.evaluate(() => run(14));
     await see('t9-leaving');
     await go('deliver', async () => { const r = [await until((g) => g.flight.mode === 'landed', 240)]; const d = andromeda.deals; r.push(d.port?.name, d.p.credits, d.p.jobs.length); return r; });

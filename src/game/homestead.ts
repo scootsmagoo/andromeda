@@ -265,7 +265,7 @@ export class Homestead {
     // People come out when there is somebody on foot to see them.
     const crowd = !!s && p.foot && !!this.at(p.focus, 150);
     if (crowd !== !!this.locals.home) {
-      this.locals.home = crowd ? { body: s.body, walks: () => s.walks(), company: () => this.company(), posts: s.posts, count: () => Math.min(70, s.c.folk.length), seed: s.c.seed, faction: this.port(s.c).faction } : null;
+      this.locals.home = crowd ? { body: s.body, walks: () => s.walks(), company: () => this.company(), posts: s.posts, count: () => Math.min(70, s.c.folk.length), near: () => !!this.locals.home, seed: s.c.seed, faction: this.port(s.c).faction } : null;
       this.on.meet();
     }
   }

@@ -9,25 +9,35 @@ import { KEEPER_LABEL, type KeeperRole } from '../universe/keepers';
 import { FACTIONS } from '../universe/civ';
 import { BUILD, CLAIM, moodName, needs, repairCost, tally, tierName, type Built, type Colony } from '../universe/colony';
 import { LEVELS, PIRATE_SIDE, sideName, type Bounty } from '../universe/trouble';
-import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Neighbour, type Port } from '../universe/trade';
+import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Port } from '../universe/trade';
+import { decodeAddress } from '../universe/galaxy';
+import type { StarRef } from '../universe/types';
 import { el, fmtDist } from './dom';
 
 export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
 /** Somewhere the ship can go in this system. */
+/** Ways of getting to a place that has been picked from a list. */
+export type Way = 'appear' | 'warp';
 export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean }
 export interface Story {
   pages: { title: string; text: string; now: boolean }[];
-  /** `go` is what the button says, or null when there is nowhere in particular to be. */
-  step: { text: string; go: string | null } | null;
+  /** `go` is false when there is nowhere in particular to be. */
+  step: { text: string; go: boolean } | null;
   crew: { id: string; name: string; trade: string; does: string; party: boolean; aboard: boolean; full: boolean }[];
   bunks: number;
 }
+/** The quarter outside, when the player is near one. */
+export interface Quarter { name: string; venues: { trade: string; name: string; label: string }[]; /** Why nobody can walk in from here just now. */ off: string | null }
 export interface DeskHooks {
   places(): Place[];
-  /** Fly there without further help. */
-  go(key: string): void;
+  quarter(): Quarter | null;
+  /** To the doorstep of a venue, or a marker over it. */
+  call(trade: string, how: 'appear' | 'mark'): void;
+  /** Things promised to people in cities. */
+  favours(): { title: string; note: string; city: string; here: boolean; go(how: Way): void }[];
+  /** To exactly that place, in this system or another: there at once, or by warp and then down by itself. */
+  go(key: string, how: Way, star?: StarRef): void;
   mark(key: string): void;
-  warp(n: Neighbour | string): void;
   close(): void;
   doom(): Sighting[];
   portrait(id: ShipId): Promise<HTMLCanvasElement>;
@@ -37,11 +47,11 @@ export interface DeskHooks {
   blip(ok: boolean): void;
   story(): Story;
   /** Sets off for wherever the story goes next. */
-  pursue(): void;
+  pursue(how: Way): void;
   /** Has one of the crew come along on foot, or stay. */
   bring(id: string, on: boolean): void;
   /** The player's own colonies, and what can be done with them from here. */
-  homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony): void; local(c: Colony): boolean };
+  homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony, how: Way): void; local(c: Colony): boolean };
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
 }
@@ -144,11 +154,12 @@ export class Desk {
   // ---- The story so far, and who is in it
 
   private journal() {
-    const s = this.on.story(), now = s.pages.filter((p) => p.now), past = s.pages.filter((p) => !p.now).reverse();
+    const favours = this.on.favours(), s = this.on.story(), now = s.pages.filter((p) => p.now), past = s.pages.filter((p) => !p.now).reverse();
     const page = (p: { title: string; text: string }) => el('article', '', el('b', '', p.title), el('p', '', p.text));
     return [
-      ...now.map((p) => el('div', 'desk-now', page(p), s.step && el('footer', '', el('span', '', s.step.text), s.step.go ? this.act(s.step.go, () => this.on.pursue(), this.on.grounded(), 'primary') : ''))),
+      ...now.map((p) => el('div', 'desk-now', page(p), s.step && el('footer', '', el('span', '', s.step.text), s.step.go ? this.pair((how) => this.on.pursue(how)) : ''))),
       now.length || past.length ? '' : this.empty('Nothing yet. Fly about for a bit. Somebody will want something, they always do.'),
+      ...(favours.length ? [el('h3', '', 'Favours'), el('ul', 'desk-list', ...favours.map((f) => el('li', f.here ? 'on' : '', el('div', 'grow', el('b', '', f.title), el('span', '', `${f.note}. ${f.city}`)), f.here ? el('span', 'num', 'Here') : this.pair((how) => f.go(how)))))] : []),
       el('h3', '', `Crew (${s.crew.length} of ${s.bunks} bunks)`),
       s.crew.length ? el('ul', 'desk-list', ...s.crew.map((c) => el('li', c.party ? 'on' : '', el('div', 'grow', el('b', '', c.name), el('em', '', c.trade), el('span', '', c.aboard ? c.does : 'Waiting at port. There is no bunk for them on this ship.')),
         c.aboard ? this.act(c.party ? 'Stay with the ship' : 'Come with me', () => this.on.bring(c.id, !c.party), !c.party && c.full ? 'Two at a time' : null) : ''))) : this.empty('Just you. People looking for a ship stand near the counters at stations and in cities. Somebody will be there most days.'),
@@ -161,32 +172,40 @@ export class Desk {
 
   private places() {
     const all = this.on.places().sort((a, b) => a.far - b.far), lived = all.filter((p) => p.port), rough = all.filter((p) => p.trouble), own = all.find((p) => p.own), wild = all.filter((p) => !p.port && !p.trouble && !p.own), stuck = this.on.grounded();
-    const row = (p: Place) => {
+    const row = (p: Place): HTMLElement => {
       const due = this.d.p.jobs.filter((j) => j.to.id === p.port?.id).length;
       return el('li', p.target ? 'on' : '', this.dot(p.faction),
         el('div', 'grow', el('b', '', p.name), due > 0 && el('em', '', due === 1 ? 'Delivery due here' : `${due} deliveries due here`), el('span', '', `${p.kind}${p.port ? `, ${folk(p.port.souls)}` : ''}`)),
         el('span', 'num', p.here ? 'You are here' : fmtDist(p.far)),
         !p.here && this.act('Mark', () => { this.on.mark(p.key); this.tell(`${p.name} is marked`); }),
-        !p.here && this.act('Take me there', () => this.on.go(p.key), stuck, 'primary'));
+        !p.here && this.ways(p.key));
     };
-    const near = this.d.neighbours;
+    const near = this.d.neighbours, q = this.on.quarter();
     return [
-      own ? el('ul', 'desk-list', el('li', 'on', this.dot(-1), el('div', 'grow', el('b', '', own.name), el('em', '', 'Yours'), el('span', '', own.kind)), el('span', 'num', this.d.aboard ? 'You are aboard' : fmtDist(own.far)), !this.d.aboard && this.act('Call her over', () => this.on.callFlag(), stuck), !this.d.aboard && this.act('Take me there', () => this.on.go(own.key), stuck, 'primary'))) : '',
+      own ? el('ul', 'desk-list', el('li', 'on', this.dot(-1), el('div', 'grow', el('b', '', own.name), el('em', '', 'Yours'), el('span', '', own.kind)), el('span', 'num', this.d.aboard ? 'You are aboard' : fmtDist(own.far)), !this.d.aboard && this.act('Call her over', () => this.on.callFlag(), stuck), !this.d.aboard && this.ways(own.key))) : '',
       rough.length ? el('h3', '', 'Trouble in this system') : '',
       rough.length ? el('ul', 'desk-list rough', ...rough.map(row)) : '',
       el('h3', '', 'Where people live in this system'),
       lived.length ? el('ul', 'desk-list', ...lived.map(row)) : this.empty('Nobody lives here. The nearest settled systems are below.'),
+      ...(q ? [el('h3', '', q.name), el('ul', 'desk-list', ...q.venues.map((v) => el('li', '', this.dot(-1), el('div', 'grow', el('b', '', v.name), el('span', '', v.label)), this.act('Mark', () => { this.on.call(v.trade, 'mark'); this.tell(`${v.name} is marked`); }), this.act('Appear there', () => this.on.call(v.trade, 'appear'), q.off ?? this.on.grounded(), 'primary'))))] : []),
       el('h3', '', 'Settled systems nearby'),
       near.length ? el('ul', 'desk-list', ...near.map((n) => {
         const due = this.d.p.jobs.filter((j) => n.ports.some((q) => q.id === j.to.id)).length, st = n.ports.filter((q) => q.kind !== 'world').length;
         return el('li', '', this.dot(n.faction.id), el('div', 'grow', el('b', '', n.star.name), n.capital && el('em', '', 'Capital'), due > 0 && el('em', '', 'Delivery due here'),
           el('span', '', `${n.faction.short} space. ${st} ${st === 1 ? 'station' : 'stations'}${n.cities ? `, ${n.cities} ${n.cities === 1 ? 'city' : 'cities'}` : ''}${n.ports.some((q) => q.kind === 'world') ? ', a city world' : ''}`)),
-        el('span', 'num', ly(n.ly)), this.act('Warp', () => this.on.warp(n), stuck));
+        el('span', 'num', ly(n.ly)), this.ways('', n.star));
       })) : this.empty('Nobody within 42 light years. Open the galaxy map and look for coloured territory.'),
       wild.length ? el('h3', '', 'Other worlds here') : '',
       wild.length ? el('ul', 'desk-list', ...wild.map(row)) : '',
     ].filter((x) => x !== '') as HTMLElement[];
   }
+
+  /** The two ways of being taken somewhere, side by side. */
+  private pair(go: (how: Way) => void) {
+    const stuck = this.on.grounded();
+    return el('span', 'desk-ways', this.act('Appear there', () => go('appear'), stuck, 'primary'), this.act('Warp there', () => go('warp'), stuck, 'primary'));
+  }
+  private ways(key: string, star?: StarRef) { return this.pair((how) => this.on.go(key, how, star)); }
 
   // ---- Colonies
 
@@ -209,8 +228,8 @@ export class Desk {
             el('p', 'desk-tip', want.length ? `${want.map((w) => w.text).join('. ')}.` : 'Nobody has a single complaint. It is unnerving.')),
           el('ul', 'desk-list', ...c.log.slice(0, 5).map((l) => el('li', '', el('span', '', l.text))))),
         el('ul', 'desk-list',
-          el('li', 'on', el('div', 'grow', el('b', '', cr(Math.floor(c.till))), el('span', '', 'In the till: rent, taxes and whatever the freighter paid')), near || H.local(c) ? '' : this.act(`Warp to ${c.system}`, () => H.visit(c), this.on.grounded()),
-            !near && H.local(c) && this.act('Take me there', () => H.visit(c), this.on.grounded()), this.act('Collect', () => H.collect(c), c.till < 1 ? 'Nothing yet' : null, 'primary')),
+          el('li', 'on', el('div', 'grow', el('b', '', cr(Math.floor(c.till))), el('span', '', 'In the till: rent, taxes and whatever the freighter paid')), 
+            !near && this.pair((how) => H.visit(c, how)), this.act('Collect', () => H.collect(c), c.till < 1 ? 'Nothing yet' : null, 'primary')),
           ...Object.entries(c.stock).filter(([, k]) => k > 0).map(([g, k]) => el('li', '', el('div', 'grow', el('b', '', GOOD[g]!.name), el('span', '', `Worth about ${cr(GOOD[g]!.base)} each if you carry it yourself`)), el('span', 'num', `${k} units`), near && this.act('Load the ship', () => H.load(c, g), H.loading() ? null : 'Land the ship here first'))),
           el('li', '', el('div', 'grow', el('b', '', 'Freighters'), el('span', '', c.sell ? 'Call every eight minutes and buy what is in store, at a freighter’s price' : 'Told to leave the warehouse alone')), this.act(c.sell ? 'Keep it all for me' : 'Sell for me', () => { c.sell = !c.sell; })),
           ...hurt.map((q) => el('li', '', el('div', 'grow', el('b', '', BUILD[q.k].name), el('em', 'hot', 'Damaged')), el('span', 'num', cr(repairCost(q))), this.act('Mend', () => H.mend(c, q), repairCost(q) > this.d.p.credits ? 'Not enough credits' : null)))),
@@ -253,7 +272,7 @@ export class Desk {
         el('span', '', `${mine ? `From ${j.from} to` : 'To'} ${j.to.name}${here ? '' : `, ${j.to.system}${mine ? '' : `, ${ly(j.ly)}`}`}. ${j.units} ${j.kind === 'people' ? 'cabin units' : 'units'}${j.limit ? `, ${mine ? (left > 0 ? `${Math.ceil(left / 60)} min left` : 'late') : `within ${j.limit / 60} min`}` : ''}`)),
       el('span', 'num', cr(d.pay(j))),
       mine ? this.act('Drop', () => { d.drop(j.id); this.tell('Contract dropped', 'They will remember.'); }) : this.act('Accept', () => { d.take(j); this.tell('Contract accepted', here ? 'The Places tab will fly you there' : `${j.to.system} is in your list of nearby systems`); }, why, 'primary'),
-      mine && (here ? this.act('Take me there', () => this.on.go(j.to.key), this.on.grounded(), 'primary') : this.act(`Warp to ${j.to.system}`, () => this.on.warp(j.to.star), this.on.grounded(), 'primary')));
+      mine && this.ways(j.to.key, here ? undefined : decodeAddress(j.to.star) ?? undefined));
   }
   private work() {
     const d = this.d, board = d.board(), at = this.shop === 'work';
@@ -274,18 +293,18 @@ export class Desk {
       el('div', 'grow', el('b', '', b.who), el('em', b.level > 2 ? 'hot' : '', LEVELS[b.level]), el('span', '', b.crime), el('span', '', `${fleet}. ${here ? 'In this system' : `${b.system}${mine ? '' : `, ${ly(b.ly)}`}`}`)),
       el('span', 'num', cr(b.pay)),
       mine ? this.act('Drop', () => d.forget(b.id)) : this.act('Take it', () => { d.hunt(b); this.tell('Bounty taken', here ? 'They are marked on the Places tab' : `Warp to ${b.system} and they will be on your list`); }, full ? `Three at a time` : null, 'primary'),
-      mine && (here ? this.act('Take me there', () => this.on.go(`b${b.id}`), this.on.grounded(), 'primary') : this.act(`Warp to ${b.system}`, () => this.on.warp(b.star), this.on.grounded(), 'primary')));
+      mine && this.ways(`b${b.id}`, here ? undefined : decodeAddress(b.star) ?? undefined));
   }
   private hunt() {
     const d = this.d, board = d.wanted(), fronts = d.fronts(), s = d.p.score, at = this.shop === 'hunt';
     const war = fronts.map(({ front: f, star, ly: far }) => el('li', '', this.dot(f.a), el('div', 'grow', el('b', '', `${sideName(f.a)} against ${f.b === PIRATE_SIDE ? 'pirates' : sideName(f.b)}`), el('em', f.size > 1 ? 'hot' : '', ['', 'Skirmish', 'Fleet action', 'Major battle'][f.size]!),
       el('span', '', `${far ? `${star.name}, ${ly(far)}` : 'In this system'}. Breaks up in ${clockText(f.until - d.p.clock)}. Shoot at one side and the other pays you.`)), el('span', 'num', `${cr(f.pay)} to win`),
-      far ? this.act('Warp', () => this.on.warp({ star } as Neighbour), this.on.grounded(), 'primary') : this.act('Take me there', () => this.on.go('front'), this.on.grounded(), 'primary')));
+      this.ways('front', far ? star : undefined)));
     const doom = this.on.doom().map((q) => {
       const w = q.where, dot = el('i', 'desk-dot'), state = q.here ? (w.phase === 'firing' ? 'Firing now' : w.phase === 'cooling' ? (w.spoiled ? 'Shot broken off. Leaving' : 'Done here. Leaving') : `Fires in ${clockText(w.fires)}`) : w.phase === 'travelling' || w.phase === 'arriving' ? `On its way. Fires in ${clockText(w.fires)}` : w.phase === 'charging' ? `Charging. Fires in ${clockText(w.fires)}` : w.phase === 'firing' ? 'Firing now' : 'Moving on soon';
       dot.style.background = q.engine.css;
       return el('li', '', dot, el('div', 'grow', el('b', '', q.engine.name), el('em', 'hot', state), el('span', '', q.engine.lore[w.stop % q.engine.lore.length]!), el('span', '', q.here ? 'In this system' : `${w.star.name}, ${ly(q.ly)}`)), el('span', 'num', cr(REWARD)),
-        q.here ? this.act('Take me there', () => this.on.go('quiet'), this.on.grounded(), 'primary') : this.act('Warp', () => this.on.warp({ star: w.star } as Neighbour), this.on.grounded(), 'primary'));
+        this.ways('quiet', q.here ? undefined : w.star));
     });
     return [
       el('h3', '', `Your bounties (${d.p.bounties.length} of ${MAX_BOUNTIES})`),

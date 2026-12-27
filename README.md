@@ -2,7 +2,7 @@
 
 A space exploration game in the browser, set in a full-size recreation of the Andromeda galaxy (M31). Pick any star on the map, warp there, fly down to a planet or moon, land, and walk around. There are no loading screens along the way.
 
-Press N for a list of everywhere people live, pick one, and the ship flies you there. Trade goods, haul freight, carry passengers, smuggle past patrols, and join one of six groups.
+Press N for a list of everywhere people live and pick one. Appear there and you are standing on its pad at once, or warp there and watch the ship come down on it by itself. Trade goods, haul freight, carry passengers, smuggle past patrols, and join one of six groups.
 
 Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy one of five bigger ships. Save up enough and there is the Sovereign: a mile of command ship with 1,140 crew, their 436 children, a school, a garden and a bridge you can walk onto. You will want her for the Quiet Engines, ancient stations that wander the galaxy and burn a hole in a planet at each stop, unless somebody stops them.
 
@@ -13,6 +13,8 @@ There is a story, too. A retired surveyor calls about the monoliths, and it goes
 You need not go alone. Nine people around the galaxy are looking for a ship. Hire them at a port, bring two along on foot or into a fight, and find the rest of them at home: every ship big enough to stand up in has rooms, and you can walk about in yours while the autopilot flies it.
 
 Or stay put. Walk to a spot you like on almost any world, press C, and claim it. Then build: a landing pad, habitats, greenhouses, a mine, a market, a statue of yourself. Settlers fly in, take jobs, complain and stay. The colony earns while you are away, freighters buy what it makes, and sooner or later raiders notice the lights.
+
+Cities have a column of light over them, and an old quarter beside every port: shops with somebody minding each, gardens, city farms, a bar, a night house, and a laundry that is not a laundry. People there want favours done, from snails to house calls. Any car in the street is yours to take, and all of them fly.
 
 You are Claude, an android with a ship. Five peoples share the galaxy with you: they fly their own ships, build stations you can dock at and cities you can land in, and each has a capital world that is one single city from pole to pole.
 
@@ -47,13 +49,14 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
 | Q | Fly to the ship picked out and stay beside it | | |
 | J | Pulse drive to the target | H | Lamp |
-| N | Places: the list, and a ride there | B | Your contracts, bounties and cargo (works in the ship too) |
+| N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 1 to 6 | Change weapon, answer somebody |
 | L | Land, dock with a station or a stopped ship, take off | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
 | | | C | Claim land. On your own land, build |
+| | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out |
 | O | Journal: the story and your crew | O | The same |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
 
@@ -75,6 +78,8 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Air, sea and clouds** (`src/render/shaders/composite.ts`). Drawn from the depth buffer after the scene, with one set of formulas from orbit down to the beach.
 - **Night sky** (`src/render/shaders/galaxy.ts`). The real galaxy model ray marched from wherever you are. Nearby stars in the sky are the ones on the map.
 - **Cities** (`src/universe/citylayout.ts`, `src/render/city*.ts`). A street grid over the whole planet decides every block. The ground shader paints the same plan from orbit that is built in 3D as you come down, and you collide with those buildings.
+- **City cars** (`src/render/citytraffic.ts`, `src/game/cars.ts`). Every car is somewhere on a loop worked out from the clock, on the street as well as in the air, so none appears or vanishes in front of you. Taking one takes it out of the loop.
+- **Quarters** (`src/universe/quarter.ts`, `favours.ts`, `src/game/downtown.ts`). Who minds what, what they say and what they ask for are data. The houses are the ones colonies use, with a few more kinds.
 - **Stations and ships** (`src/render/station*.ts`, `hulls.ts`, `traffic.ts`). Built from kits of parts in each people's style.
 - **Traffic** (`src/render/traffic.ts`, `traffic-lanes.ts`). Ships near you think for themselves. The thousands further off are placed on their lanes by the clock alone, and swap over as they come close.
 - **Economy** (`src/universe/trade.ts`, `src/game/dealings.ts`). Prices, stock and contract boards are functions of a port's seed and the time played, nudged by what you buy and sell. Everything you own is in the save.
@@ -101,6 +106,7 @@ npm run dev
 SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
+SHOTS=shots node tools/shot.mjs tools/cities.mjs travel drive-city quarter-city people favour-noodles
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/war.mjs shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak

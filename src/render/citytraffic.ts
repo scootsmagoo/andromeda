@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Vec3 } from '../core/math';
+import { clamp, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction } from '../universe/civ';
 import { DISTRICT, Skin, cellHash, domeHeight, roadHalf, type CityLayout } from '../universe/citylayout';
@@ -11,38 +11,102 @@ import type { PlanetBody } from './planet';
 import { DEPTH_GLSL, LIT_PARS } from './shaders/common';
 import type { World } from './world';
 
-const TILE = 8, REACH = 3400, FLOATS = 16;
-
-/** A small flying car, nose toward +z, metres: a soft shell lofted through a few sections. */
-function carShape(n: number, keep: readonly number[]): THREE.BufferGeometry {
-  // Position along, half width, floor, roof.
-  const S = [[-2.6, 0.62, 0.42, 0.9], [-2.45, 0.86, 0.3, 1.02], [-1.4, 0.97, 0.22, 1.32], [-0.2, 0.98, 0.2, 1.42], [0.9, 0.95, 0.2, 1.12], [2.2, 0.84, 0.26, 0.76], [2.62, 0.6, 0.36, 0.62]].filter((_, i) => keep.includes(i)) as [number, number, number, number][];
-  const p: number[] = [], idx: number[] = [];
-  for (const [z, w, y0, y1] of S) for (let i = 0; i < n; i++) {
-    const a = ((i + 0.5) / n) * 6.2832, c = Math.cos(a), s = Math.sin(a), k = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.62);
-    p.push(k(c) * w * (s > 0 ? 1 - 0.22 * s : 1), (y0 + y1) / 2 + k(s) * (y1 - y0) * 0.5, z);
-  }
-  for (let r = 0; r + 1 < S.length; r++) for (let i = 0; i < n; i++) {
-    const a = r * n + i, b = r * n + ((i + 1) % n), c = a + n, d = b + n;
-    idx.push(a, b, c, b, d, c);
-  }
-  for (let i = 1; i + 1 < n; i++) { idx.push(0, i + 1, i); const e = (S.length - 1) * n; idx.push(e, e + i, e + i + 1); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+const TILE = 8, REACH = 3400, FLOATS = 20;
+/** Seconds a car takes to a block of street. Goes into an hour, which is when the clock starts over. */
+const BLOCK = 12.5;
+/** Slots a block of lane has for cars, and the share of the way between blocks they keep to, so that crossing streets take turns. */
+const SLOTS = 3, WAVE = 0.4, BUSY = 0.62;
+/** How far off cars on the ground are still drawn. By then they are specks. */
+const CARS = { low: 950, medium: 1400, high: 1700 };
+/** Cars that can be out of the flow, because the player has them, at one time. */
+const GONE = 8;
+/** Who is in a slot, 0 to 1. The shader does the same sum, so that a car can be found again by somebody who wants to get in. */
+export function pickCar(lane: number, id: number): number {
+  let x = Math.imul(lane + 1, 73856093) ^ Math.imul(id + 1, 19349663);
+  x ^= x >>> 13; x = Math.imul(x, 0x5bd1e995); x ^= x >>> 15;
+  return (x & 0xffff) / 65535;
 }
 
-interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; parked: THREE.Mesh | null; dead: boolean }
+/** A car somebody could get into. Everything in planet axes. */
+export interface Ride { pos: THREE.Vector3; fwd: THREE.Vector3; up: THREE.Vector3; seed: number; size: number; moving: boolean; take(): void }
+
+/** What a bit of a car is made of. */
+const Part = { Paint: 0, Glass: 1, Dark: 2, Front: 3, Rear: 4, Glow: 5 } as const;
+
+/** A small flying car, nose toward +z, metres: a wedge lofted through a few stations, with a glass cabin and a pod at each corner. */
+function carShape(plain: boolean): THREE.BufferGeometry {
+  // Along, sill (half width, height), belt, shoulder, roof edge, middle of the roof. The cabin is where the last two rise.
+  const S: readonly (readonly number[])[] = [
+    [-2.62, 0.7, 0.42, 0.8, 0.6, 0.78, 0.74, 0.6, 0.78, 0.79], [-2.4, 0.84, 0.3, 0.97, 0.56, 0.93, 0.84, 0.72, 0.9, 0.92], [-1.75, 0.9, 0.22, 1, 0.5, 0.95, 0.86, 0.74, 0.98, 1.02],
+    [-0.95, 0.92, 0.2, 1, 0.48, 0.94, 0.86, 0.62, 1.38, 1.43], [0.25, 0.92, 0.2, 0.99, 0.46, 0.93, 0.82, 0.6, 1.4, 1.46], [1.25, 0.9, 0.2, 0.98, 0.46, 0.9, 0.76, 0.68, 0.86, 0.9],
+    [2.2, 0.84, 0.24, 0.93, 0.45, 0.82, 0.62, 0.62, 0.66, 0.69], [2.62, 0.62, 0.36, 0.72, 0.47, 0.64, 0.54, 0.5, 0.55, 0.565],
+  ].filter((_, i) => !plain || i !== 1);
+  const p: number[] = [], n: number[] = [], m: number[] = [], idx: number[] = [];
+  const quad = (q: readonly (readonly number[])[], part: number, N?: readonly (readonly number[])[]) => {
+    const o = p.length / 3, u = q[1]!.map((v, i) => v - q[0]![i]!), v = q[3]!.map((w, i) => w - q[0]![i]!), k = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], l = Math.hypot(...k) || 1;
+    q.forEach((a, i) => { p.push(...a); n.push(...(N?.[i] ?? k.map((e) => e / l))); m.push(part); });
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  };
+  // The outline of half a station, from under the middle up to over it.
+  const ring = (s: readonly number[]) => [[0, s[2]!], [s[1]!, s[2]!], [s[3]!, s[4]!], [s[5]!, s[6]!], [s[7]!, s[8]!], [0, s[9]!]];
+  const last = S.length - 1, cabin = (z: number) => z > -1.8 && z < 1.2;
+  for (const side of [1, -1]) {
+    for (let j = 0; j < 5; j++) {
+      // Smooth along the car, creased across it.
+      const across = S.map((s) => { const r = ring(s), dx = r[j + 1]![0]! - r[j]![0]!, dy = r[j + 1]![1]! - r[j]![1]!, l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; });
+      const normal = (i: number) => { const a = S[Math.max(0, i - 1)]!, b = S[Math.min(last, i + 1)]!, q = across[i]!, dz = b[0]! - a[0]!, mid = (s: readonly number[]) => { const r = ring(s); return [(r[j]![0]! + r[j + 1]![0]!) / 2, (r[j]![1]! + r[j + 1]![1]!) / 2]; }, ma = mid(a), mb = mid(b), slope = ((mb[0]! - ma[0]!) * q[0]! + (mb[1]! - ma[1]!) * q[1]!) / dz, l = Math.hypot(1, slope); return [(side * q[0]!) / l, q[1]! / l, -slope / l]; };
+      for (let i = 0; i < last; i++) {
+        const A = ring(S[i]!), B = ring(S[i + 1]!), za = S[i]![0]!, zb = S[i + 1]![0]!, c = [[side * A[j]![0]!, A[j]![1]!, za], [side * A[j + 1]![0]!, A[j + 1]![1]!, za], [side * B[j + 1]![0]!, B[j + 1]![1]!, zb], [side * B[j]![0]!, B[j]![1]!, zb]], N = [normal(i), normal(i), normal(i + 1), normal(i + 1)];
+        const part = j === 0 ? Part.Glow : j === 1 ? Part.Dark : j === 3 && cabin((za + zb) / 2) ? Part.Glass : j === 4 && cabin((za + zb) / 2) && !(za > -1 && zb < 0.3) ? Part.Glass : Part.Paint;
+        if (side > 0) quad([c[0]!, c[1]!, c[2]!, c[3]!], part, N); else quad([c[1]!, c[0]!, c[3]!, c[2]!], part, [N[1]!, N[0]!, N[3]!, N[2]!]);
+      }
+    }
+    for (const [i, z] of [[0, -1], [last, 1]] as const) {
+      const r = ring(S[i]!), at = (k: number) => [side * r[k]![0]!, r[k]![1]!, S[i]![0]!], q = [at(0), at(1), at(2), [0, r[2]![1]!, S[i]![0]!]], u = [[0, r[2]![1]!, S[i]![0]!], at(2), at(4), at(5)];
+      for (const [f, part] of [[q, Part.Dark], [u, !plain ? Part.Paint : z > 0 ? Part.Front : Part.Rear]] as const) quad(side * z > 0 ? f : [...f].reverse(), part);
+    }
+  }
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number, part: number, under = part) => {
+    const c = (i: number, j: number, k: number) => [x + i * w / 2, y + j * h / 2, z + k * d / 2];
+    quad([c(-1, -1, 1), c(1, -1, 1), c(1, 1, 1), c(-1, 1, 1)], part); quad([c(1, -1, -1), c(-1, -1, -1), c(-1, 1, -1), c(1, 1, -1)], part);
+    quad([c(1, -1, 1), c(1, -1, -1), c(1, 1, -1), c(1, 1, 1)], part); quad([c(-1, -1, -1), c(-1, -1, 1), c(-1, 1, 1), c(-1, 1, -1)], part);
+    quad([c(-1, 1, 1), c(1, 1, 1), c(1, 1, -1), c(-1, 1, -1)], part); quad([c(-1, -1, -1), c(1, -1, -1), c(1, -1, 1), c(-1, -1, 1)], under);
+  };
+  if (!plain) {
+    for (const x of [-1, 1]) {
+      for (const z of [-1.62, 1.55]) box(x * 0.97, 0.36, z, 0.3, 0.3, 1.0, Part.Dark, Part.Glow);
+      box(x * 0.76, 0.58, 2.42, 0.34, 0.07, 0.2, Part.Front);
+      box(x * 0.72, 0.84, -2.5, 0.5, 0.07, 0.12, Part.Rear);
+      box(x * 1.06, 0.93, 0.72, 0.2, 0.09, 0.14, Part.Dark);
+      box(x * 0.93, 0.68, 0.15, 0.09, 0.03, 0.2, Part.Dark);
+    }
+    box(0, 1.03, -2.3, 1.5, 0.05, 0.32, Part.Paint);
+    for (const x of [-0.55, 0.55]) box(x, 0.97, -2.3, 0.06, 0.12, 0.24, Part.Dark);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('aPart', new THREE.Float32BufferAttribute(plain ? m.map((v) => v + 10) : m, 1));
+  g.setIndex(idx);
+  return g;
+}
+const SHAPE_KEYS = ['position', 'normal', 'aPart'] as const;
+
+/** Cars within this of the camera are drawn in full, the rest as a plain shell. Nobody can tell from there. */
+const CLOSE = 130;
+/** Most stretches of road and parked cars that can be close at once. */
+const MANY = 900;
+/** One lot of instances. */
+interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer }
+interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; far: number; dead: boolean }
 
 /** Cars in the lanes between towers, parked ones along the kerb, freight overhead, and the glass over airless towns. */
 export class CityTraffic {
   private root = new THREE.Group();
   private sky: FxFollow;
-  private shape = carShape(12, [0, 1, 2, 3, 4, 5, 6]);
+  private shape = carShape(false);
   /** For the ones overhead. */
-  private light = carShape(8, [0, 1, 3, 5, 6]);
+  private light = carShape(true);
   private mat: THREE.MeshStandardMaterial;
   private tiles = new Map<number, Tile>();
   private work = new SlowWork();
@@ -57,40 +121,68 @@ export class CityTraffic {
   private vy = new THREE.Vector3();
   private vz = new THREE.Vector3();
 
+  private gone = Array.from({ length: GONE }, () => new THREE.Vector2(-9, 0));
+  private goner = 0;
+  private guy = { at: new THREE.Vector3(), view: new THREE.Vector3() };
+  private clock: { value: number };
+
   constructor(private world: World, private body: PlanetBody, private layout: CityLayout, private faction: Faction, kit: KitUniforms) {
+    this.clock = kit.uClock;
     body.group.add(this.root);
     this.sky = new FxFollow(body.group);
     world.fx.add(this.sky);
     this.mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.35 }), body.lit, {
-      key: 'citycar', uniforms: { uClock: kit.uClock, uCLight: kit.uCLight, uHull: { value: new THREE.Color(...faction.hull) } },
+      key: 'citycar', uniforms: { uClock: kit.uClock, uCLight: kit.uCLight, uHull: { value: new THREE.Color(...faction.hull) }, uGone: { value: this.gone }, uGuy: { value: this.guy.view } },
       vertPars: /* glsl */ `
-        attribute vec4 aA, aB, aU, aK; uniform float uClock; uniform vec3 uSunV, uPC; varying vec3 vL; varying vec4 vK; varying float vFar;
+        attribute vec4 aA, aB, aU, aK, aT; attribute float aPart; uniform float uClock; uniform vec3 uSunV, uPC, uGuy; uniform vec2 uGone[${GONE}]; varying vec3 vL; varying vec4 vK; flat varying float vPart; varying float vFar;
         mat3 carM; vec3 carO; float carS;
         void carPlace() {
-          float parked = step(1e5, aB.w), t = parked > 0.5 ? aA.w : fract(aA.w + uClock / aB.w);
-          vec3 F = normalize(aB.xyz), U = normalize(aU.xyz - F * dot(F, aU.xyz)); carM = mat3(cross(U, F), U, F);
-          carO = aA.xyz + aB.xyz * t + U * (sin(uClock * 0.7 + aK.x * 40.0) * 0.4 * (1.0 - parked));
+          // aT: 0 parked, 1 in the air, 2 on the street; where on its round trip this stretch is, how long that is, which street.
+          float parked = step(1e5, aB.w), street = step(1.5, aT.x) * step(aT.x, 2.5), run = aA.w + uClock / aB.w, t = parked > 0.5 ? aA.w : fract(run), len = length(aB.xyz), here = 1.0;
+          vec3 F = aB.xyz / len, U = normalize(aU.xyz - F * dot(F, aU.xyz)), S = cross(U, F), at = F * (len * t); vK = aK;
+          if (street > 0.5) {
+            float id = mod(aT.y - floor(run), aT.z), k; uint x = uint(aT.w + 1.0) * 73856093u ^ uint(id + 1.5) * 19349663u;
+            x ^= x >> 13; x *= 0x5bd1e995u; x ^= x >> 15; k = float(x & 0xffffu) / 65535.0;
+            here = step(k, ${BUSY}); vK.x = fract(k * 57.31);
+            for (int i = 0; i < ${GONE}; i++) if (abs(uGone[i].x - aT.w) < 0.5 && abs(uGone[i].y - id) < 0.5) here = 0.0;
+          }
+          // Where the road ends, round to the other side of it.
+          float lane = aK.w, turn = abs(aK.z), z = lane * 1.5708, th = 0.0, d = t * len;
+          if (parked < 0.5 && turn > 1.5 && d > len - z) { th = (d - len + z) / lane; at = F * (len - z + sin(th) * lane); }
+          else if (parked < 0.5 && mod(turn, 2.0) > 0.5 && d < z) { th = d / lane - 1.5708; at = F * (z + sin(th) * lane); }
+          at += S * (lane * (cos(th) - 1.0)) - U * (sign(aK.z) * 1.6 * (1.0 - cos(th)) * (1.0 - street));
+          F = F * cos(th) - S * sin(th); S = cross(U, F);
+          carM = mat3(S, U, F);
+          carO = aA.xyz + at + U * (sin(uClock * 0.7 + aK.x * 40.0) * (street > 0.5 ? 0.04 : 0.4) * (1.0 - parked));
           vec3 v = (modelViewMatrix * vec4(carO, 1.0)).xyz; vFar = length(v); vec3 q = v - uPC;
-          float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q));
+          // Exactly one of the two shapes is there at any distance. Those overhead only have the one.
+          here *= abs(aT.x - 1.0) < 0.5 ? 1.0 : aPart > 9.0 ? step(${CLOSE}.0, vFar) : aT.x > 2.5 ? 1.0 : 1.0 - step(${CLOSE}.0, vFar);
+          // Nobody gets run over. They go over you instead.
+          float close = length(v - uGuy); carO += U * (smoothstep(13.0, 3.5, close) * 3.4 * street);
+          float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q)), air = 1.0 - max(parked, street);
           // Headlights stay visible long after the car itself is too small to see.
-          carS = mix(clamp(vFar / 1500.0, 1.0, 1.9), clamp(vFar / 620.0, 1.0, 4.5), night) * aU.w * (1.0 - smoothstep(0.8, 1.0, vFar / (parked > 0.5 ? 640.0 : ${REACH}.0)));
+          carS = mix(1.0, mix(clamp(vFar / 1900.0, 1.0, 1.5), clamp(vFar / 900.0, 1.0, 2.6), night), air) * aU.w * here * (1.0 - smoothstep(0.85, 1.0, vFar / (air > 0.5 ? ${REACH}.0 : ${CARS[world.quality]}.0)));
         }`,
-      vertNormal: 'carPlace(); objectNormal = carM * objectNormal; vL = position; vK = aK;',
+      vertNormal: 'carPlace(); objectNormal = carM * objectNormal; vL = position; vPart = mod(aPart, 10.0);',
       vertBegin: 'transformed = carO + carM * (position * carS);',
-      fragPars: 'uniform vec3 uCLight, uHull; varying vec3 vL; varying vec4 vK; varying float vFar; float cGlass; vec3 cGlow;',
+      fragPars: 'uniform vec3 uCLight, uHull; varying vec3 vL; varying vec4 vK; flat varying float vPart; varying float vFar; float cGlass; vec3 cGlow;',
       color: /* glsl */ `
         {
           float s = vK.x; vec3 q = -vViewPosition - uPC; float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q));
           vec3 paint = s < 0.34 ? vec3(0.5, 0.51, 0.52) : s < 0.5 ? vec3(0.035, 0.037, 0.042) : s < 0.66 ? uHull * 0.8 : s < 0.78 ? vec3(0.3, 0.05, 0.035) : s < 0.9 ? vec3(0.05, 0.13, 0.22) : vec3(0.55, 0.36, 0.08);
-          cGlass = smoothstep(0.84, 0.9, vL.y + 0.1 * smoothstep(0.8, 1.7, vL.z)) * smoothstep(1.38, 1.3, vL.y) * smoothstep(-2.2, -2.0, vL.z);
-          diffuseColor.rgb = mix(paint, vec3(0.02, 0.024, 0.028), cGlass) * mix(0.35, 1.0, smoothstep(0.2, 0.5, vL.y));
-          float band = smoothstep(0.42, 0.47, vL.y) * smoothstep(0.68, 0.62, vL.y), on = vK.y * mix(0.35, 1.0, night);
-          float far = smoothstep(150.0, 900.0, vFar);
-          cGlow = vec3(1.0, 0.93, 0.82) * smoothstep(2.3, 2.45, vL.z) * mix(band * smoothstep(0.25, 0.4, abs(vL.x)), 1.0, far) * 9.0 * on;
-          cGlow += vec3(1.0, 0.05, 0.025) * smoothstep(-2.42, -2.5, vL.z) * mix(smoothstep(0.55, 0.6, vL.y) * smoothstep(0.8, 0.74, vL.y), 1.0, far) * 5.0 * on;
-          cGlow += uCLight * smoothstep(0.3, 0.22, vL.y) * 0.5 * on;
+          cGlass = step(abs(vPart - 1.0), 0.5); float dark = step(abs(vPart - 2.0), 0.5) + step(2.5, vPart);
+          // Doors, a pillar behind the seats, and a line along the side that catches the light.
+          float seam = (1.0 - smoothstep(0.008, 0.02, min(abs(vL.z - 0.98), abs(vL.z + 0.62)))) * step(0.5, abs(vL.x)) * step(vL.y, 0.86);
+          float pillar = cGlass * step(abs(vL.z + 0.1), 0.05) * step(0.55, abs(vL.x));
+          diffuseColor.rgb = mix(mix(paint * (1.0 - 0.75 * seam), vec3(0.02, 0.024, 0.028), max(cGlass, pillar)), vec3(0.03, 0.031, 0.034), min(dark, 1.0));
+          float on = vK.y * mix(0.35, 1.0, night), far = smoothstep(150.0, 900.0, vFar);
+          cGlow = vec3(1.0, 0.93, 0.82) * step(abs(vPart - 3.0), 0.5) * mix(step(0.45, abs(vL.x)), 1.0, far) * 9.0 * on;
+          cGlow += vec3(1.0, 0.05, 0.025) * step(abs(vPart - 4.0), 0.5) * mix(1.0, 2.0, far) * 3.0 * on;
+          cGlow += uCLight * step(4.5, vPart) * 1.4 * on;
+          // Somebody is in there, by the light of the dashboard.
+          cGlow += vec3(0.3, 0.6, 0.8) * cGlass * 0.03 * on * night;
         }`,
-      rough: 'roughnessFactor = mix(0.32, 0.08, cGlass);', emissive: 'totalEmissiveRadiance += cGlow;',
+      rough: 'roughnessFactor = mix(vPart > 1.5 ? 0.6 : 0.26, 0.06, cGlass);', emissive: 'totalEmissiveRadiance += cGlow;',
     });
     if (layout.world) this.freight(kit);
     for (const c of layout.terrain.cities) if (c.dome) this.dome(c);
@@ -104,7 +196,9 @@ export class CityTraffic {
       this.last.copy(f);
       this.sweep(f);
     }
-    this.work.run(2);
+    this.guy.at.copy(f);
+    if (f.length() - this.layout.R < 9000) this.gather(f);
+    this.work.run(3);
     if (this.barges.length) this.fly(time, f);
   }
 
@@ -129,12 +223,15 @@ export class CityTraffic {
       this.drop(t);
       this.tiles.delete(k);
     }
-    for (const k of want) if (!this.tiles.has(k)) {
-      const t: Tile = { group: new THREE.Group(), geos: [], parked: null, dead: false };
+    for (const k of [...want].sort((a, b) => near.get(a)! - near.get(b)!)) if (!this.tiles.has(k)) {
+      const t: Tile = { group: new THREE.Group(), geos: [], lots: [], far: near.get(k)!, dead: false };
       this.tiles.set(k, t);
       this.work.add(this.fill(k, t));
     }
-    for (const [k, t] of this.tiles) if (t.parked) t.parked.visible = near.get(k)! + h < side * 0.6 + 650;
+    for (const [k, t] of this.tiles) {
+      t.far = near.get(k)! + Math.max(h, 0) - side * 0.75;
+      this.show(t);
+    }
   }
 
   private *fill(key: number, t: Tile): Generator<void, void> {
@@ -148,19 +245,45 @@ export class CityTraffic {
       if (!levels.length) continue;
       const a = axis ? dir(x0, line) : dir(line, y0), b = axis ? dir(x0 + TILE, line) : dir(line, y0 + TILE);
       if (!L.world && !(axis ? L.skyline(face, x0, line) && L.skyline(face, x0 + TILE - 1, line) : L.skyline(face, line, y0) && L.skyline(face, line, y0 + TILE - 1))) continue;
+      // Whether the same lane carries on past either end of this stretch.
+      const on = (to: number) => (to >= 0 && to + TILE <= N && (L.world || (axis ? L.skyline(face, to, line) && L.skyline(face, to + TILE - 1, line) : L.skyline(face, line, to) && L.skyline(face, line, to + TILE - 1)))) as boolean;
+      const from = axis ? x0 : y0, back = on(from - TILE) ? 0 : 1, fore = on(from + TILE) ? 0 : 1;
       const ga = T.height(...a), gb = T.height(...b);
       for (let v = 0; v < levels.length; v++) for (const s of [1, -1]) {
-        const p = pos(s > 0 ? a : b, (s > 0 ? ga : gb) + levels[v]! + s * 1.6), q = pos(s > 0 ? b : a, (s > 0 ? gb : ga) + levels[v]! + s * 1.6), D: Vec3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+        const p = pos(s > 0 ? a : b, (s > 0 ? ga : gb) + levels[v]! + axis * 7 + s * 1.6), q = pos(s > 0 ? b : a, (s > 0 ? gb : ga) + levels[v]! + axis * 7 + s * 1.6), D: Vec3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
         const l = Math.hypot(...D), sx = (D[1] * c[2] - D[2] * c[1]) / l, sy = (D[2] * c[0] - D[0] * c[2]) / l, sz = (D[0] * c[1] - D[1] * c[0]) / l, off = Math.min(w * 0.55, 6.5);
         const n = Math.round((w > 15 ? 17 : w > 8 ? 12 : 6) * (L.world ? 1 : 0.45)), period = w > 15 ? 30 : w > 8 ? 40 : 50;
         // Same cars at the same phase on every stretch of a line, so one leaves as its twin arrives.
-        const r = new Rng(hash32(h, v, s));
+        // Both ways alike, so that whoever turns round at the end is still themselves.
+        const r = new Rng(hash32(h, v)), flag = s * ((s > 0 ? back : fore) + 2 * (s > 0 ? fore : back));
         for (let k = 0; k < n; k++) {
           const lane = off + r.range(-1.4, 1.4);
-          out.push(p[0] + sx * lane, p[1] + sy * lane, p[2] + sz * lane, (k + r.range(0, 0.8)) / n, D[0], D[1], D[2], period, c[0], c[1], c[2], r.range(0.9, 1.5) * (r.chance(0.1) ? 1.9 : 1), r.next(), 1, 0, 0);
+          out.push(p[0] + sx * lane, p[1] + sy * lane, p[2] + sz * lane, (k + r.range(0, 0.8)) / n, D[0], D[1], D[2], period, c[0], c[1], c[2], r.range(0.9, 1.5) * (r.chance(0.1) ? 1.9 : 1), r.next(), 1, flag, lane, 1, 0, 0, 0);
         }
       }
     }
+    yield;
+    if (t.dead) return;
+    t.group.position.set(...anchor);
+    this.root.add(t.group);
+    if (out.length) this.lot(t, out, true);
+    // Down on the street, a block at a time, so that they keep to the ground.
+    const street: number[] = [];
+    for (let axis = 0; axis < 2; axis++) for (let i = 0; i < TILE; i++) {
+      const line = (axis ? y0 : x0) + i, w = roadHalf(line), from = axis ? x0 : y0;
+      for (let j = 0; j < TILE; j++) {
+        const at = from + j, run = this.stretch(face, axis, line, at);
+        if (!run) continue;
+        const [b0, b1] = run, L2 = b1 - b0 + 1, a = axis ? dir(at, line) : dir(line, at), b = axis ? dir(at + 1, line) : dir(line, at + 1), p = pos(a, T.height(...a) + 0.12), q = pos(b, T.height(...b) + 0.12);
+        const many = w > 15 ? 2 : 1;
+        for (const s of [1, -1]) for (let n = 0; n < many; n++) {
+          const A = s > 0 ? p : q, B = s > 0 ? q : p, D: Vec3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...D), S = [(D[1] * c[2] - D[2] * c[1]) / l, (D[2] * c[0] - D[0] * c[2]) / l, (D[0] * c[1] - D[1] * c[0]) / l];
+          const lane = w > 15 ? 5 + n * 4.4 : w > 8 ? 5 : 1.9, trip = s > 0 ? at - b0 : L2 + b1 - at, flag = s * ((s > 0 ? at === b0 : at === b1) ? 1 : 0) + s * ((s > 0 ? at === b1 : at === b0) ? 2 : 0);
+          for (let k = 0; k < SLOTS; k++) street.push(A[0] + S[0]! * lane, A[1] + S[1]! * lane, A[2] + S[2]! * lane, axis * 0.5 + ((k + 0.5) / SLOTS) * WAVE, D[0], D[1], D[2], BLOCK, c[0], c[1], c[2], 1, 0, 1, flag, lane, 2, trip, L2 * 2, (axis * 97 + (line % 97)) * 8 + k + n * SLOTS);
+        }
+      }
+    }
+    if (street.length) this.lot(t, street);
     yield;
     // Kerbside.
     for (let i = 0; i < TILE; i++) {
@@ -178,35 +301,150 @@ export class CityTraffic {
           const along = side < 2, s = side & 1 ? 1 : -1, w = roadHalf(along ? o.cx + (side & 1) : o.cy + (side & 1)), len = along ? o.lv : o.lu, wide = along ? o.lu : o.lv;
           const at = s * (wide / 2 - w + 1.35);
           for (let q = -len / 2 + 30; q < len / 2 - 30; q += 6.6) {
-            if (!r.chance(L.world ? 0.42 : 0.3)) continue;
+            if (!r.chance(L.world ? 0.36 : 0.3)) continue;
             const px = along ? at : q, pz = along ? q : at, u = px / o.lu + 0.5, v = pz / o.lv + 0.5, h = (g[0]! * (1 - u) + g[1]! * u) * (1 - v) + (g[2]! * (1 - u) + g[3]! * u) * v - 0.12;
             const f = along ? o.ev : o.eu, turn = s * (along ? 1 : -1);
-            still.push(base[0] + o.eu[0] * px + o.ev[0] * pz + o.dir[0] * h, base[1] + o.eu[1] * px + o.ev[1] * pz + o.dir[1] * h, base[2] + o.eu[2] * px + o.ev[2] * pz + o.dir[2] * h, 0, f[0] * turn, f[1] * turn, f[2] * turn, 1e6, c[0], c[1], c[2], r.range(0.88, 1.06), r.next(), 0, 0, 0);
+            still.push(base[0] + o.eu[0] * px + o.ev[0] * pz + o.dir[0] * h, base[1] + o.eu[1] * px + o.ev[1] * pz + o.dir[1] * h, base[2] + o.eu[2] * px + o.ev[2] * pz + o.dir[2] * h, 0, f[0] * turn, f[1] * turn, f[2] * turn, 1e6, c[0], c[1], c[2], r.range(0.88, 1.06), r.next(), 0, 0, 0, 0, 0, 0, 0);
           }
         }
       }
       yield;
     }
     if (t.dead) return;
-    const mesh = (data: number[], shape: THREE.BufferGeometry) => {
-      const g = new THREE.InstancedBufferGeometry(), buf = new THREE.InstancedInterleavedBuffer(new Float32Array(data), FLOATS);
+    if (still.length) this.lot(t, still);
+    this.last.setScalar(1e12);
+  }
+
+  private meshOf(shape: THREE.BufferGeometry, data: THREE.InstancedInterleavedBuffer, count: number, reach: number) {
+      const g = new THREE.InstancedBufferGeometry();
       g.index = shape.index;
-      for (const k of ['position', 'normal']) g.setAttribute(k, shape.getAttribute(k));
-      ['aA', 'aB', 'aU', 'aK'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(buf, 4, i * 4)));
-      g.instanceCount = data.length / FLOATS;
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1500);
-      t.geos.push(g);
+      for (const k of SHAPE_KEYS) g.setAttribute(k, shape.getAttribute(k));
+      ['aA', 'aB', 'aU', 'aK', 'aT'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(data, 4, i * 4)));
+      g.instanceCount = count;
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);
       const m = new THREE.Mesh(g, this.mat);
       m.receiveShadow = true;
-      t.group.add(m);
+      m.onBeforeRender = this.where;
       return m;
-    };
-    if (out.length) mesh(out, this.light);
-    if (still.length) t.parked = mesh(still, this.shape);
-    if (t.parked) t.parked.visible = false;
-    t.group.position.set(...anchor);
-    this.root.add(t.group);
-    this.last.setScalar(1e12);
+  }
+  /** Puts a lot of cars into a tile. Those overhead never need more than the plain shell. */
+  private lot(t: Tile, numbers: number[], high = false) {
+    const data = new THREE.InstancedInterleavedBuffer(new Float32Array(numbers), FLOATS), mesh = this.meshOf(this.light, data, numbers.length / FLOATS, 1500);
+    t.geos.push(mesh.geometry as THREE.InstancedBufferGeometry);
+    t.group.add(mesh);
+    if (high) return;
+    t.lots.push({ mesh, data });
+    this.stale = true;
+    this.show(t);
+  }
+  private show(t: Tile) { for (const l of t.lots) l.mesh.visible = t.far < CARS[this.world.quality]; }
+
+  private closeBy: { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; at: THREE.Vector3 } | null = null;
+  private stale = true;
+  /** Copies whatever is near the player into the one lot that is drawn in full. */
+  private gather(f: THREE.Vector3) {
+    if (!this.closeBy) {
+      const data = new THREE.InstancedInterleavedBuffer(new Float32Array(MANY * FLOATS), FLOATS).setUsage(THREE.DynamicDrawUsage), mesh = this.meshOf(this.shape, data, 0, 600);
+      this.root.add(mesh);
+      this.closeBy = { mesh, data, at: new THREE.Vector3(1e12, 0, 0) };
+    }
+    const C = this.closeBy;
+    if (!this.stale && C.at.distanceToSquared(f) < 12 * 12) return;
+    this.stale = false;
+    C.at.copy(f);
+    C.mesh.position.copy(f);
+    const to = C.data.array as Float32Array, l = new THREE.Vector3();
+    let n = 0;
+    for (const t of this.tiles.values()) {
+      if (t.far > CLOSE + 40) continue;
+      l.copy(f).sub(t.group.position);
+      for (const { data } of t.lots) {
+        const a = data.array as Float32Array;
+        for (let i = 0; i < a.length && n < MANY; i += FLOATS) {
+          const x = a[i]! - l.x, y = a[i + 1]! - l.y, z = a[i + 2]! - l.z, k = a[i + 7]! < 1e5 ? clamp(-(x * a[i + 4]! + y * a[i + 5]! + z * a[i + 6]!) / (a[i + 4]! ** 2 + a[i + 5]! ** 2 + a[i + 6]! ** 2), 0, 1) : 0;
+          if (Math.hypot(x + a[i + 4]! * k, y + a[i + 5]! * k, z + a[i + 6]! * k) > CLOSE + 24) continue;
+          to.set(a.subarray(i, i + FLOATS), n * FLOATS);
+          to[n * FLOATS] = x; to[n * FLOATS + 1] = y; to[n * FLOATS + 2] = z;
+          n++;
+        }
+      }
+    }
+    C.data.needsUpdate = true;
+    (C.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n;
+    C.mesh.visible = n > 0;
+  }
+  /** Tells the cars where the player is, as the camera sees it. */
+  private where = (_r: unknown, _s: unknown, camera: THREE.Camera) => { this.guy.view.copy(this.guy.at).applyMatrix4(this.body.group.matrixWorld).applyMatrix4(camera.matrixWorldInverse); };
+
+  private runs = new Map<string, [number, number] | null>();
+  /** First and last block of the street that carries on through this one, or null where there is no street. */
+  private stretch(face: number, axis: number, line: number, at: number): [number, number] | null {
+    const L = this.layout;
+    if (L.world) return [0, L.N - 1];
+    const tall = (x: number, y: number) => x >= 0 && y >= 0 && L.skyline(face, x, y) > 0;
+    const road = (b: number) => b >= 0 && b < L.N && (axis ? tall(b, line) || tall(b, line - 1) : tall(line, b) || tall(line - 1, b));
+    const key = (b: number) => `${face} ${axis} ${line} ${b}`, had = this.runs.get(key(at));
+    if (had !== undefined) return had;
+    if (!road(at)) { this.runs.set(key(at), null); return null; }
+    let a = at, b = at;
+    while (road(a - 1)) a--;
+    while (road(b + 1)) b++;
+    const run: [number, number] = [a, b];
+    for (let i = a; i <= b; i++) this.runs.set(key(i), run);
+    return run;
+  }
+
+  // Getting into one.
+
+  /** The nearest car at street level within reach of somebody's feet. Planet axes. */
+  ride(p: THREE.Vector3, reach: number): Ride | null {
+    let best: Ride | null = null, bd = reach;
+    const l = new THREE.Vector3(), A = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), S = new THREE.Vector3(), clock = this.clock.value;
+    for (const t of this.tiles.values()) {
+      if (t.far > 60) continue;
+      l.copy(p).sub(t.group.position);
+      for (const { data } of t.lots) {
+        const a = data.array as Float32Array;
+        for (let i = 0; i < a.length; i += FLOATS) {
+          if (Math.abs(a[i]! - l.x) + Math.abs(a[i + 1]! - l.y) + Math.abs(a[i + 2]! - l.z) > 420 || a[i + 11]! < 0.1) continue;
+          F.set(a[i + 4]!, a[i + 5]!, a[i + 6]!);
+          A.set(a[i]!, a[i + 1]!, a[i + 2]!);
+          const moving = a[i + 7]! < 1e5;
+          let seed = a[i + 12]!, id = 0;
+          if (moving) {
+            const run = a[i + 3]! + clock / a[i + 7]!, n = a[i + 18]!, f = Math.floor(run);
+            A.addScaledVector(F, run - f);
+            id = (((a[i + 17]! - f) % n) + n) % n;
+            const k = pickCar(a[i + 19]!, id);
+            if (k > BUSY || this.gone.some((g) => g.x === a[i + 19] && g.y === id)) continue;
+            seed = (k * 57.31) % 1;
+          }
+          const d = A.distanceTo(l);
+          if (d >= bd) continue;
+          bd = d;
+          U.set(a[i + 8]!, a[i + 9]!, a[i + 10]!);
+          S.copy(U).cross(F).normalize();
+          U.copy(F).cross(S).normalize();
+          const at = i;
+          best = {
+            pos: A.clone().add(t.group.position), fwd: F.clone().normalize(), up: U.clone(), seed, size: a[i + 11]!, moving,
+            take: () => {
+              if (moving) this.gone[this.goner++ % GONE]!.set(a[at + 19]!, id);
+              else { a[at + 11] = 0; data.needsUpdate = true; this.stale = true; }
+            },
+          };
+        }
+      }
+    }
+    return best;
+  }
+  /** One car by itself, to be put wherever the player leaves it. */
+  single(seed: number, size: number): THREE.Mesh {
+    // Kind 3: itself, near or far.
+    const data = new THREE.InstancedInterleavedBuffer(new Float32Array([0, 0, 0, 0, 0, 0, 1, 1e6, 0, 1, 0, size, seed, 0, 0, 0, 3, 0, 0, 0]), FLOATS), m = this.meshOf(this.shape, data, 1, 6);
+    m.userData.lights = (on: boolean) => { (data.array as Float32Array)[13] = on ? 1 : 0; data.needsUpdate = true; };
+    m.onBeforeRender = this.where;
+    return m;
   }
 
   private drop(t: Tile) {
@@ -343,6 +581,7 @@ export class CityTraffic {
     this.work.clear();
     for (const t of this.tiles.values()) this.drop(t);
     this.tiles.clear();
+    this.closeBy?.mesh.geometry.dispose();
     this.shape.dispose();
     this.light.dispose();
     this.mat.dispose();

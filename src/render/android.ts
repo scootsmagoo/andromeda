@@ -559,7 +559,7 @@ export function buildSkeleton(): THREE.Bone[] {
 
 const FRAG_PARS = /* glsl */ `
   varying vec3 vBP; varying vec3 vBN; varying vec4 vM; varying float vEd;
-  uniform sampler2D uDetail; uniform float uFill, uGain, uJet, uDusty; uniform vec3 uDust; uniform vec4 uEye; uniform vec2 uLids; uniform vec3 uBounce;
+  uniform sampler2D uDetail; uniform float uFill, uGain, uJet, uDusty; uniform vec3 uDust; uniform vec4 uEye; uniform vec2 uLids; uniform vec3 uBounce; uniform vec4 uCoat, uScarf;
   vec4 tri(vec3 p, vec3 w) { return texture2D(uDetail, p.yz) * w.x + texture2D(uDetail, p.xz) * w.y + texture2D(uDetail, p.xy) * w.z; }
   int gK; vec4 gA, gB; float gRough, gMetal, gH, gEye, gGroove; vec3 gLight;
   // Height in metres turned into a tilt of the normal, whatever the surface is doing.
@@ -620,6 +620,7 @@ const FRAG_COLOR = /* glsl */ `
       gEye *= 1.0 - 0.16 * (0.5 + 0.5 * sin(vBP.y * 3800.0)) * (1.0 - smoothstep(0.0002, 0.0008, px));
     } else if (gK == 4) {
       c = mix(vec3(0.15, 0.135, 0.088), vec3(0.205, 0.18, 0.118), smoothstep(0.35, 0.65, gA.r + 0.25 * (gB.r - 0.5)));
+      c = mix(c, uCoat.rgb * (0.75 + 0.5 * gA.r), uCoat.a);
       c = mix(c, CLAY * 0.8, clay);
       float tw = sin((vBP.x + vBP.z + vBP.y) * 2100.0), f = 1.0 - smoothstep(0.0005, 0.0016, px);
       c *= 1.0 + 0.16 * tw * f; gH = 0.00012 * tw * f + 0.0011 * gA.r + 0.00035 * gB.r;
@@ -635,7 +636,7 @@ const FRAG_COLOR = /* glsl */ `
       float st = (1.0 - smoothstep(0.0006, 0.0014, vM.y)) * step(-0.2, sin((vBP.x + vBP.y + vBP.z) * 1100.0)) * f;
       c = mix(c, vec3(0.36, 0.29, 0.2), st * 0.6); gH = 0.0006 * gB.r + 0.0004 * st; gRough = 0.62 + 0.2 * gB.r;
     } else if (gK == 6) {
-      c = mix(vec3(0.34, 0.105, 0.05), vec3(0.45, 0.158, 0.078), gA.r); c = mix(c, vec3(0.55, 0.44, 0.31), clay);
+      c = mix(vec3(0.34, 0.105, 0.05), vec3(0.45, 0.158, 0.078), gA.r); c = mix(c, uScarf.rgb * (0.8 + 0.5 * gA.r), uScarf.a); c = mix(c, vec3(0.55, 0.44, 0.31), clay);
       float f = 1.0 - smoothstep(0.0007, 0.0024, px), kn = sin(vBP.x * 1500.0 + vBP.z * 1500.0) * sin(vBP.y * 1500.0);
       c *= 1.0 + 0.3 * kn * f; gH = 0.0003 * kn * f + 0.0009 * gA.r; c = mix(c, c * 1.35, edge * 0.4); gRough = 0.96;
     } else {
@@ -672,6 +673,7 @@ const FRAG_EMIT = /* glsl */ `
 export const skinUniforms = (bounce: THREE.Color) => ({
   uFill: { value: 0.1 }, uGain: { value: 1 }, uJet: { value: 0 }, uDusty: { value: 0.5 }, uDust: { value: new THREE.Color(0.3, 0.25, 0.2) },
   uEye: { value: new THREE.Vector4(0, 0, 0, 2.2) }, uLids: { value: new THREE.Vector2(1, 0) }, uBounce: { value: bounce },
+  uCoat: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) },
 });
 /** `near`: for hands seen from inside, which must not sink into walls. */
 export function androidSkin(world: World, u: ReturnType<typeof skinUniforms>, near = false) {
@@ -768,6 +770,8 @@ export class Android {
   private contact!: THREE.Mesh;
   private trash: { dispose(): void }[] = [];
   private u = skinUniforms(this.ambient);
+  /** What a tailor would do about it. Null for the scarf and coat it came in. */
+  dress(scarf: readonly number[] | null, coat: readonly number[] | null) { this.u.uScarf.value.set(scarf?.[0] ?? 0, scarf?.[1] ?? 0, scarf?.[2] ?? 0, scarf ? 1 : 0); this.u.uCoat.value.set(coat?.[0] ?? 0, coat?.[1] ?? 0, coat?.[2] ?? 0, coat ? 1 : 0); }
   private flameU = { uPow: { value: 0 }, uTime: { value: 0 } };
   private feet = { value: [new THREE.Vector4(), new THREE.Vector4()] };
   private bodyShade = { value: 1 };

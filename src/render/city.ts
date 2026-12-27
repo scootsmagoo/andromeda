@@ -62,7 +62,7 @@ export class City {
   private rings: Ring[] = [];
   private work = new SlowWork();
   private trees: CityTrees | null = null;
-  private traffic: CityTraffic | null = null;
+  traffic: CityTraffic | null = null;
   private kit: KitUniforms;
   private focus = new THREE.Vector3();
   private last = new THREE.Vector3(1e12, 0, 0);

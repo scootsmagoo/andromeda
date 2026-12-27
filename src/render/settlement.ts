@@ -278,7 +278,7 @@ export class Settlement {
     const d = this.body.toLocal(cam, g0).distanceTo(this.origin), see = d < 14_000;
     this.group.visible = see;
     const was0 = this.near;
-    this.near = see && (!this.town || d < 700);
+    this.near = see && (!this.town || d < 170);
     if (was0 && !this.near) this.body.lamps = [];
     if (!see) { this.lights.mesh.visible = false; return; }
     if (this.near && this.body.lamps !== this.lamps) this.relight();

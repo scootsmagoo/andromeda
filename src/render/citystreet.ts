@@ -118,12 +118,12 @@ export class CityStreet {
       if ((++n & 15) === 15) yield;
     }
     d.r = rng;
-    if (o.kind === 'park') for (let i = 0; i < 420; i++) {
-      // Rough grass and wild flowers where nobody mows.
-      const px = rng.range(o.lot[0] + 2, o.lot[1] - 2), pz = rng.range(o.lot[2] + 2, o.lot[3] - 2);
-      if (onPath(o, px, pz, 0.5)) continue;
-      at(px, pz, rng.range(0, 3)); d.tuft(0, 0, rng.range(0.3, 0.8), Math.sin(px * 0.11) + Math.sin(pz * 0.13) > 0.6);
-      if ((i & 63) === 63) yield;
+    if (o.kind === 'park') for (let i = 0; i < 80; i++) {
+      // Rough grass and wild flowers in drifts, where nobody mows.
+      const px = rng.range(o.lot[0] + 3, o.lot[1] - 3), pz = rng.range(o.lot[2] + 3, o.lot[3] - 3), bloom = rng.chance(0.5);
+      if (onPath(o, px, pz, 2) || plan.some((f) => f.solid && Math.abs(f.x - px) < f.hx + 2 && Math.abs(f.z - pz) < f.hz + 2)) continue;
+      for (let j = 0; j < 8; j++) { const a = j * 2.4, l = 0.32 * j; at(px + Math.cos(a) * l, pz + Math.sin(a) * l, a); d.tuft(0, 0, rng.range(0.3, 0.75), bloom); }
+      if ((i & 15) === 15) yield;
     }
     yield;
 
@@ -205,12 +205,12 @@ export class CityStreet {
   }
   /** Round and many-sided houses keep a few stalls and doors at the quarters. */
   private rotunda(o: Block, v: Vol, r: Rng, d: Draw, at: At, ground: Ground) {
-    const n = v.n > 8 ? Math.max(4, Math.round((v.hx + v.hz) / 7)) : v.n;
+    const n = v.n > 8 ? Math.max(4, Math.round((v.hx + v.hz) / 2.9)) : v.n;
     for (let i = 0; i < n; i++) {
       const t = (i / n) * 6.2832, X = v.x + Math.cos(t) * v.hx, Z = v.z + Math.sin(t) * v.hz, a = Math.atan2(-Math.cos(t) / v.hx, Math.sin(t) / v.hz);
       if (o.vols.some((u) => u !== v && u.b < 3 && Math.abs(X - u.x) < u.hx + 1 && Math.abs(Z - u.z) < u.hz + 1)) continue;
       at(X, Z, a, ground(X, Z));
-      if (i % 4 === 0) d.entrance(2.6, true); else if (r.chance(0.35 + 0.5 * d.look.lively)) d.shop(this.signs, 2.6, v.t, false); else if (r.chance(0.6)) d.planter({ hx: 1.4, hz: 0.45 } as Fit);
+      if (i % 7 === 0) d.entrance(2.6, true); else if (r.chance(0.35 + 0.5 * d.look.lively)) d.shop(this.signs, 2.6, v.t, false); else if (r.chance(0.6)) d.planter({ hx: 1.4, hz: 0.45 } as Fit);
     }
   }
   /** Low pavilions along the street edge of a spire's plinth. */
@@ -276,7 +276,7 @@ export class Draw {
       for (const s of wide ? [-1, 1] : [1]) {
         g.bend([[0, h - 0.8, 0], [0, h - 0.35, s * 0.35], [0, h - 0.3, s * 0.8], [0, h - 0.42, s * 1.05]], 0.02, 0.02, 3);
         g.use(Mat.Lamp, warm, warm, 9); g.turned(0, h - 1.02, s * 1.05, [[0.09, 0], [0.17, 0.45], [0, 0.46]], 6);
-        this.metal(); g.turned(0, h - 0.57, s * 1.05, [[0.24, 0], [0.09, 0.14], [0.03, 0.24]], 6); g.turned(0, h - 1.09, s * 1.05, [[0.02, 0], [0.1, 0.08]], 6);
+        this.metal(); g.turned(0, h - 0.57, s * 1.05, [[0.24, 0], [0.09, 0.14], [0.03, 0.24]], 6);
       }
     } else if (style === 'clean') {
       box(0, 0, 0.09, 0.09, -0.4, 0.35, Skin.Solid, steel); this.metal([0.2, 0.21, 0.22]);
@@ -377,7 +377,7 @@ export class Draw {
     this.g.glow(0, 2.2, 2, this.warm, 10, 9);
     const { g, r, box, warm } = this, c = this.cloth(), shop = r.pick(S.shops), n = this.neon();
     box(0, 0, 2.2, 1.3, -0.4, 2.7, Skin.Solid, dim(c, 0.35)); box(0, 0.1, 2.5, 1.7, 2.7, 2.85, Skin.Metal, this.steel);
-    g.use(Mat.Lamp, warm, warm, 0.55); g.quad(-1.9, 2.25, 1.33, 1.9, 2.25, 1.33, 1.9, 1.05, 1.33, -1.9, 1.05, 1.33); for (const y of [1.45, 1.85]) { this.plain(DARK); g.quad(-1.9, y, 1.35, 1.9, y, 1.35, 1.9, y - 0.05, 1.35, -1.9, y - 0.05, 1.35); this.goods(0, y + 0.1, 1.38, 1.8, 0.01, 12); }
+    g.use(Mat.Lamp, warm, warm, 0.55); g.quad(-1.9, 2.25, 1.33, 1.9, 2.25, 1.33, 1.9, 1.05, 1.33, -1.9, 1.05, 1.33); for (const y of [1.45, 1.85]) { this.plain(DARK); g.quad(-1.9, y, 1.35, 1.9, y, 1.35, 1.9, y - 0.05, 1.35, -1.9, y - 0.05, 1.35); this.goods(0, y + 0.1, 1.38, 1.8, 0.01, 9); }
     for (const s of [-1, 1]) { g.use(Mat.Lightbox, dim(c, 0.8), CREAM, 1.2); g.sign(s * 2.22, 1.6, -0.1, 0.55, 0.85, r.pick(S.notice), -s * Math.PI / 2); } box(0, 1.5, 2, 0.25, 0.9, 1, Skin.Wood, WOOD); this.goods(0, 1.1, 1.5, 1.7, 0.1, 9);
     g.use(Mat.Neon, DARK, n, 4); g.sign(0, 3.2, 1.6, 2.2, 0.275, shop.cell);
     g.use(Mat.Lamp, n, n, 5); g.rod(-2.45, 2.78, 1.82, 2.45, 2.78, 1.82, 0.03, 0.03, 3);

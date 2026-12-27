@@ -122,7 +122,7 @@ export class City {
     const lit = soup.glows.filter((l) => l.h > 0), up = anchor.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), up), M = new THREE.Matrix4(), c = new THREE.Color();
     if (!lit.length) return;
     const m = (t.pools = new THREE.InstancedMesh(this.disc, this.night, lit.length));
-    lit.forEach((l, i) => { M.compose(new THREE.Vector3(l.x, l.y, l.z).addScaledVector(up, 0.09 - l.h), q, new THREE.Vector3(l.r * 0.72, l.r * 0.72, 1)); m.setMatrixAt(i, M); m.setColorAt(i, c.setRGB(...l.c).multiplyScalar(0.022 * l.p)); });
+    lit.forEach((l, i) => { M.compose(new THREE.Vector3(l.x, l.y, l.z).addScaledVector(up, 0.09 - l.h), q, new THREE.Vector3(l.r * 0.72, l.r * 0.72, 1)); m.setMatrixAt(i, M); m.setColorAt(i, c.setRGB(...l.c).multiplyScalar(0.0042 * l.p)); });
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), span);
     m.visible = false;
     m.matrixAutoUpdate = false;

@@ -112,7 +112,13 @@ export class Soup {
   /** A hanging line; calls back at even steps along it. */
   sag(ax: number, ay: number, az: number, bx: number, by: number, bz: number, drop: number, r: number, hang = 0, each?: (x: number, y: number, z: number, i: number) => void) {
     const n = Math.max(4, Math.min(10, Math.round(Math.hypot(bx - ax, bz - az) / 2.6))), P = (t: number) => [ax + (bx - ax) * t, ay + (by - ay) * t - 4 * drop * t * (1 - t), az + (bz - az) * t] as const;
-    for (let i = 0; i < n; i++) this.rod(...P(i / n), ...P((i + 1) / n), r, r, 3);
+    if (r > 0.02) for (let i = 0; i < n; i++) this.rod(...P(i / n), ...P((i + 1) / n), r, r, 3);
+    else {
+      // A wire is a slanted ribbon: nobody can see round it.
+      const l = Math.hypot(bx - ax, bz - az) || 1, ox = (-(bz - az) / l) * r, oz = ((bx - ax) / l) * r, at = this.pos.n / 3;
+      for (let i = 0; i <= n; i++) { const [x, y, z] = P(i / n); this.v(x + ox, y + r, z + oz, ox, r, oz); this.v(x - ox, y - r, z - oz, ox, r, oz); }
+      for (let i = 0; i < n; i++) { this.tri(at + i * 2, at + i * 2 + 2, at + i * 2 + 1); this.tri(at + i * 2 + 1, at + i * 2 + 2, at + i * 2 + 3); }
+    }
     if (each) for (let i = 0; i < hang; i++) each(...P((i + 0.5) / hang), i);
   }
   /** Round or many-cornered parasol: panels in two colours by turns, with a hanging edge. */
@@ -217,7 +223,7 @@ export function poolMaterial(): THREE.ShaderMaterial {
       #include <logdepthbuf_pars_fragment>
       void main() {
       #include <logdepthbuf_fragment>
-        float f = max(0.0, 1.0 - dot(vQ, vQ)); gl_FragColor = vec4(vC * f * f * uNight, 1.0);
+        float f = max(0.0, 1.0 - dot(vQ, vQ)); gl_FragColor = vec4(vC * f * f * (0.35 + 0.65 * f) * uNight, 1.0);
       }`,
   });
 }

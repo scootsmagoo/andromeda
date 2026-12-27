@@ -145,6 +145,12 @@ class Plan {
       const room = i === 0 || (i === 3 && zones.length === 4) ? lead : rest.length ? rest.splice(Math.floor(r.next() * rest.length), 1)[0]! : 'grove';
       this.room(room, q);
     });
+    // Whatever is still bare after that gets something small: a table, a tree in a tub, a cart, a likeness of somebody.
+    for (let i = 0; i < 150; i++) {
+      const x = r.range(x0 + 5, x1 - 5), z = r.range(z0 + 5, z1 - 5), k = r.weighted([['table', 4], ['planter', 2], ['tree', 3], ['cart', 1], ['statue', 0.7], ['bench', 1.5], ['urn', 1]] as const);
+      if (Math.abs(x - mx) < 4 || Math.abs(z - mz) < 4 || !this.free(x, z, 1.2, 1.2, true, 2.1)) continue;
+      this.put(k, x, z, k === 'planter' ? 1.5 : 0.62, 0.62, k === 'statue' ? 3 : k === 'tree' ? 0.1 : 0.8, k === 'cart' || k === 'statue', r.range(0, 6.28));
+    }
   }
 
   room(k: Room, q: Zone) {
@@ -285,7 +291,9 @@ class Plan {
     // Between the paths, inside the ring and out, a different garden in each corner.
     const kinds = ['pond', 'play', 'beds', 'cafe', 'pond', 'meadow', 'court', 'beds'] as const, first = r.int(0, 7);
     for (let i = 0; i < 8; i++) {
-      const a = 1.431 + (i % 4) * 1.5708, inner = i < 4, k = inner ? ring * 0.58 : ring + 21, x = Math.cos(a) * k, z = Math.sin(a) * k, e = inner ? 9 : 13, kind = kinds[(first + i * 3) % 8]!;
+      const a = 1.431 + (i % 4) * 1.5708, inner = i < 4, k = inner ? ring * 0.58 : ring + 21, x = Math.cos(a) * k, z = Math.sin(a) * k, e = Math.min(inner ? 9 : 13, x1 - 3 - x, x - x0 - 3, z1 - 3 - z, z - z0 - 3);
+      if (e < 6) continue;
+      const kind = e < 9 && kinds[(first + i * 3) % 8] === 'court' ? 'meadow' : kinds[(first + i * 3) % 8]!;
       if (kind === 'pond') {
         const n = 3;
         for (let j = 0; j < n; j++) { const b = r.range(0, 6.28); this.put('pool', x + Math.cos(b) * e * 0.32, z + Math.sin(b) * e * 0.32, e * r.range(0.45, 0.66), e * r.range(0.4, 0.6), 0.05 + j * 0.035, false, 0.02); }
@@ -322,7 +330,7 @@ class Plan {
       for (let j = 0; j < 9; j++) { const a = j * 2.4, l = 1.3 + j * 0.42; this.put(j % 3 ? 'bush' : 'tree', cx + Math.cos(a) * l, cz + Math.sin(a) * l, 0.6, 0.6, j % 3 ? r.range(0.8, 1.8) : 0); }
     }
     const trees = Math.round(55 + 45 * look.green), had = this.out.filter((f) => f.k !== 'string');
-    for (let i = 0; i < trees * 2; i++) {
+    for (let i = 0; i < trees * 1.35; i++) {
       const x = r.range(x0 + 4, x1 - 4), z = r.range(z0 + 4, z1 - 4), tree = i < trees;
       if (!clear(x, z, tree ? 1.6 : 0.4) || had.some((f) => Math.abs(f.x - x) < f.hx + 1.2 && Math.abs(f.z - z) < f.hz + 1.2)) continue;
       this.put(tree ? 'tree' : 'bush', x, z, 0.5, 0.5, tree ? 0 : r.range(0.6, 1.7));

@@ -35,7 +35,7 @@ function treeShape(seed: number, habit: Habit): THREE.BufferGeometry {
     else if (habit === 'parasol') { r = i ? 0.17 + 0.1 * (i % 2) : 0; y = i ? 0.8 + 0.05 * (i % 2) : 0.9; w = i ? 0.17 : 0.24; tall = 0.36; }
     const x = Math.cos(t) * r, z = Math.sin(t) * r;
     if (habit !== 'column' && i > 1 && i < 6) limb(0.005, habit === 'parasol' ? 0.5 : 0.34, 0, x, y, z, 0.013, 0.005);
-    const o = p.length / 3, bp = (w > 0.15 ? fine : rough).getAttribute('position');
+    const o = p.length / 3, bp = (i < 3 ? fine : rough).getAttribute('position');
     for (let k = 0; k < bp.count; k++) {
       const nx = bp.getX(k), ny = bp.getY(k), nz = bp.getZ(k), j = 1 + 0.3 * Math.sin(nx * 5 + i) * Math.sin(ny * 4 + i * 2) + 0.16 * Math.sin(nz * 7 + i * 3);
       p.push(x + nx * w * j, y + ny * w * tall * j, z + nz * w * j);

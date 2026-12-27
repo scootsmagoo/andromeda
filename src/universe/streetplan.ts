@@ -146,7 +146,7 @@ class Plan {
       this.room(room, q);
     });
     // Whatever is still bare after that gets something small: a table, a tree in a tub, a cart, a likeness of somebody.
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 260; i++) {
       const x = r.range(x0 + 5, x1 - 5), z = r.range(z0 + 5, z1 - 5), k = r.weighted([['table', 4], ['planter', 2], ['tree', 3], ['cart', 1], ['statue', 0.7], ['bench', 1.5], ['urn', 1]] as const);
       if (Math.abs(x - mx) < 4 || Math.abs(z - mz) < 4 || !this.free(x, z, 1.2, 1.2, true, 2.1)) continue;
       this.put(k, x, z, k === 'planter' ? 1.5 : 0.62, 0.62, k === 'statue' ? 3 : k === 'tree' ? 0.1 : 0.8, k === 'cart' || k === 'statue', r.range(0, 6.28));
@@ -343,9 +343,9 @@ class Plan {
 
   yards() {
     const { o, r, look, style } = this, [x0, x1, z0, z1] = o.lot, poor = style === 'patched' || look.temper === 'works';
-    for (let i = 0; i < 44; i++) {
+    for (let i = 0; i < 80; i++) {
       const x = r.range(x0 + 2, x1 - 2), z = r.range(z0 + 2, z1 - 2);
-      const k = r.weighted([['crates', poor ? 4 : 1.6], ['barrels', poor ? 3 : 0.8], ['skip', poor ? 1.6 : 0.7], ['cart', 1], ['tree', 1 + 4 * look.green], ['planter', 1 + 2 * look.green], ['table', style === 'clean' ? 2.5 : 1.4], ['bench', 1.4], ['washing', style === 'brass' || poor ? 1.8 : 0.3], ['tank', poor ? 1.4 : 0.4], ['bikes', 1], ['bush', 2 * look.green]] as const);
+      const k = r.weighted([['crates', poor ? 4 : 1.6], ['barrels', poor ? 3 : 0.8], ['skip', poor ? 1.6 : 0.7], ['cart', 1], ['tree', 1 + 2 * look.green], ['planter', 1 + 2 * look.green], ['table', style === 'clean' ? 2.5 : 1.4], ['bench', 1.4], ['washing', style === 'brass' || poor ? 1.8 : 0.3], ['tank', poor ? 1.4 : 0.4], ['bikes', 1], ['bush', 2 * look.green]] as const);
       const [hx, hz, t, solid] = ({ crates: [1.1, 0.8, 1.5, true], barrels: [0.9, 0.7, 1, true], skip: [1.6, 0.9, 1.4, true], cart: [1.2, 0.7, 2.4, true], tree: [0.7, 0.7, 0.1, false], planter: [1.5, 0.5, 0.6, false], table: [1.1, 1.1, 0.8, false], bench: [1, 0.35, 0.5, false], washing: [2.6, 0.3, 2.3, false], tank: [1.2, 1.2, 2.6, true], bikes: [1.9, 0.5, 1, true], bush: [0.6, 0.6, 1.2, false] } as const)[k];
       this.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5707963, true);
     }

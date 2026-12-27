@@ -174,7 +174,7 @@ void soup() {
     sAlb = mix(mix(a * tone, orn, t.g), ink, t.r); sRo = 0.5;
     if (m == 3) { sAlb *= 0.8 + 0.3 * d.r; sRo = 0.7; sEmit = sAlb * street * 0.7 * k; }
     else if (m == 5) { sEmit = ink * smoothstep(0.25, 0.7, t.r) * k * mix(0.55, 1.0, night) + mix(ink, ink.brg, 0.5) * t.g * k * 0.5 * mix(0.4, 1.0, night); sAlb = a * 0.4 * (1.0 - t.r); }
-    else { sEmit = sAlb * k * mix(0.3, 1.0, night); sRo = 0.25; }
+    else { sEmit = sAlb * k * mix(0.3, 1.0 / (1.0 + 4.0 * dot(sAlb, vec3(0.33))), night); sRo = 0.25; }
   }
   else if (m == 6) { sEmit = a * k * mix(0.22, 1.0, night); sAlb = a * 0.5 + 0.2; }
   else if (m == 7) {

@@ -47,9 +47,9 @@ export default async (page, shot, base, args) => {
       await go(id, async (id) => { const g = andromeda, m = g.cabin.mates.where(id), at = m.pos.clone().addScaledVector(m.face, 2.2), o = g.walker.on; o.collide(at, 0.4); stand(at, m.pos.clone().sub(at).setY(0).normalize()); await run(0.5); return [prompts(), g.cabin.home.posts.map((p) => p.kind)]; }, id);
       await see(`h2-${id}`);
     }
-    await go('autopilot from aft', async () => { const g = andromeda; await tap('KeyN'); const s = g.locals.stations[0]; g.desk.on.go(s.def.id); await run(3); const a = [g.mode, g.flight.auto, g.flight.mode, document.querySelector('.hud-place').textContent]; const t = await until((g) => g.flight.mode === 'landed', 240); return [a, t, g.deals.port?.name, g.cabin.inside]; });
+    await go('autopilot from aft', async () => { const g = andromeda; await tap('KeyN'); const s = g.locals.stations[0]; g.desk.on.go(s.def.id, 'warp'); await run(3); const a = [g.mode, g.flight.auto, g.flight.mode, document.querySelector('.hud-place').textContent]; const t = await until((g) => g.flight.mode === 'landed', 240); return [a, t, g.deals.port?.name, g.cabin.inside]; });
     await see('h3-docked');
-    await go('out by the lock', async () => { const g = andromeda, h = g.cabin.home; stand(h.airlock.pos, h.airlock.face); await run(0.3); const p = prompts(); await tap('KeyE'); await run(2); return [p, g.mode, g.walker.on.station.def.name, g.cabin.mates?.heads().map((m) => m.name)]; });
+    await go('out by the lock', async () => { const g = andromeda; if (g.mode === 'ship') { await tap('KeyK'); await run(0.5); } const h = g.cabin.home; stand(h.airlock.pos, h.airlock.face); await run(0.3); const p = prompts(); await tap('KeyE'); await run(2); return [p, g.mode, g.walker.on.station.def.name, g.cabin.mates?.heads().map((m) => m.name)]; });
     await see('h4-hall');
     await go('land and go in', async () => { const g = andromeda; g.board(); const b = g.world.planets.find((p) => p.terrain && !p.giant && p.def.flora) ?? g.world.planets.find((p) => !p.giant); g.flight.berth = null; g.flight.parkNear(b, new V(0.3, 0.2, 0.9).normalize().multiplyScalar(b.def.radius)); const t = await until((g) => g.flight.mode === 'landed', 60); await tap('KeyE'); await run(2); return [t, g.mode, prompts(), b.def.name]; });
     await see('h5-ground');

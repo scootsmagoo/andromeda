@@ -182,12 +182,12 @@ export class Desk {
     };
     const near = this.d.neighbours, q = this.on.quarter();
     return [
-      ...(q ? [el('h3', '', q.name), el('ul', 'desk-list', ...q.venues.map((v) => el('li', '', this.dot(-1), el('div', 'grow', el('b', '', v.name), el('span', '', v.label)), this.act('Mark', () => { this.on.call(v.trade, 'mark'); this.tell(`${v.name} is marked`); }), this.act('Appear there', () => this.on.call(v.trade, 'appear'), q.off ?? this.on.grounded(), 'primary'))))] : []),
       own ? el('ul', 'desk-list', el('li', 'on', this.dot(-1), el('div', 'grow', el('b', '', own.name), el('em', '', 'Yours'), el('span', '', own.kind)), el('span', 'num', this.d.aboard ? 'You are aboard' : fmtDist(own.far)), !this.d.aboard && this.act('Call her over', () => this.on.callFlag(), stuck), !this.d.aboard && this.ways(own.key))) : '',
       rough.length ? el('h3', '', 'Trouble in this system') : '',
       rough.length ? el('ul', 'desk-list rough', ...rough.map(row)) : '',
       el('h3', '', 'Where people live in this system'),
       lived.length ? el('ul', 'desk-list', ...lived.map(row)) : this.empty('Nobody lives here. The nearest settled systems are below.'),
+      ...(q ? [el('h3', '', q.name), el('ul', 'desk-list', ...q.venues.map((v) => el('li', '', this.dot(-1), el('div', 'grow', el('b', '', v.name), el('span', '', v.label)), this.act('Mark', () => { this.on.call(v.trade, 'mark'); this.tell(`${v.name} is marked`); }), this.act('Appear there', () => this.on.call(v.trade, 'appear'), q.off ?? this.on.grounded(), 'primary'))))] : []),
       el('h3', '', 'Settled systems nearby'),
       near.length ? el('ul', 'desk-list', ...near.map((n) => {
         const due = this.d.p.jobs.filter((j) => n.ports.some((q) => q.id === j.to.id)).length, st = n.ports.filter((q) => q.kind !== 'world').length;

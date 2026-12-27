@@ -707,7 +707,7 @@ export class Game {
     } else {
       // Straight over the pad itself, when it can be known from here.
       const at = m.city ?? this.ashore(b), pad = b.terrain && m.key[0] !== 'y' ? new CityLayout(b.terrain, 'clean').pad(at.x, at.y, at.z, 14_000) : null;
-      const down = f.drop(b, pad ? V().set(...pad.dir) : at, now ? 90 : 700, now, !!m.city || !!b.terrain?.cityWorld);
+      const down = f.drop(b, pad ? V().set(...pad.dir) : at, now ? 90 : 380, now, !!m.city || !!b.terrain?.cityWorld);
       if (!down) this.hud.toast(this.ship.radius && f.perf.big ? 'She is too big to land' : 'Nowhere to put down here', 'This is as close as it gets.');
       this.greeting = now && down ? m : null;
       if (!now || !down) this.greet(m);
@@ -2297,6 +2297,9 @@ export class Game {
       if (this.aboard) return had('talk') ? '' : 'Eleven hundred people live here. Press E near one to talk';
       if (this.walker.on.station && this.walker.on.station === this.boarding.deck) return this.boarding.guest ? (had('visit') ? '' : 'Have a look round. They would rather you left the crates alone') : had('fight') ? '' : 'Left button fires, right button aims, R reloads. 1 to 6 changes weapon';
       if (this.walker.on.station) return !had('counter') ? 'Shops have people in them now. Follow the markers and press E at a counter' : had('talk') ? '' : 'The long hall with the windows is through the side doors. Press E near someone to talk';
+      if (this.cars.at) return '';
+      if (this.downtown.here && !had('quarter')) { if (this.downtown.inside(this.walker.pos)) this.done('quarter'); else return `The ${this.downtown.name} is next to the port: shops, gardens and people with favours to ask. Follow the marker, or press N`; }
+      if (this.lift && !had('drive')) return 'Any car in town is yours to take. Press E beside one, then hold Space to fly it';
       if (this.locals.people && !had('talk') && this.locals.people.nearest(this.focus(), 25)) return 'Walk up to someone and press E to talk. V changes the view, G waves';
       if (this.homes.here && !had('build') && this.homes.at(this.focus(), 0)) return 'This is yours now. Press C to build, and start with a landing pad so that people can come';
       if (!had('scan')) return 'Press F to scan. It names what lives here and points to the nearest monolith';
@@ -2316,7 +2319,7 @@ export class Game {
     if (f.berth && f.berth.station === this.saga.vault?.deck) return 'Sit back. It is bringing you in, very carefully';
     if (f.berth) return 'Sit back. The station is bringing the ship in';
     if (this.combat.foe?.hostile) return '';
-    if (!had('places') && f.mode === 'fly' && this.locals.ports.length) return 'Press N for a list of stations and cities. Pick one and the ship will take you there';
+    if (!had('places') && f.mode === 'fly' && this.locals.ports.length) return 'Press N for a list of stations and cities. Pick one, then appear there or warp there';
     if (!had('dock') && f.mode === 'fly' && this.locals.stations.some((s) => f.pos.distanceTo(s.pos) < s.radius + 9000)) return 'Press L and the station will bring you in';
     if (!had('land')) {
       if (f.body.giant) return 'This one has no ground. Press Tab to pick another world, then J to fly there';
@@ -2325,7 +2328,7 @@ export class Game {
       if (f.clear > 2500) return 'Keep descending';
       return f.mode === 'landing' ? 'Sit back. The ship is landing itself' : 'Press L and the ship will find good ground and land itself';
     }
-    if (!had('dock') && f.mode === 'fly' && this.locals.stations.length && f.clear > 30_000) return 'Press N, pick a station, and the ship will take you there';
+    if (!had('dock') && f.mode === 'fly' && this.locals.stations.length && f.clear > 30_000) return 'Press N and pick a station. Appear there, or warp there and the ship docks by itself';
     if (!had('warp') && f.mode === 'fly' && f.clear > 30_000) return 'Press M for the galaxy map, then pick any star to warp there';
     if (!had('aft') && f.mode === 'fly' && this.cabin.has(this.save.purse.ship) && f.speed < 3000) return 'Press K to get up and walk about your ship';
     return '';

@@ -52,7 +52,7 @@ export const FAVOURS: readonly Favour[] = [
   {
     id: 'race', title: 'Round the houses', from: 'garage', pay: 320, mind: 1,
     ask: 'There is a course. Officially there is no course. Gates round the blocks, one car, one clock, and nobody has beaten it since my sister, who is now a judge.', yes: 'Get in whatever is nearest. The clock starts when you do.',
-    steps: [{ do: 'race', secs: 105, note: 'Through every gate before the clock runs out', done: 'That is the course done. Somewhere, a judge has just put down her pen.' }, { do: 'talk', to: 'giver', note: 'Go and gloat at the motor pool', say: 'I had my ear on the pavement. I could hear you smiling.' }],
+    steps: [{ do: 'race', secs: 70, note: 'Through every gate before the clock runs out', done: 'That is the course done. Somewhere, a judge has just put down her pen.' }, { do: 'talk', to: 'giver', note: 'Go and gloat at the motor pool', say: 'I had my ear on the pavement. I could hear you smiling.' }],
     end: { '': 'There. And if my sister asks, it was raining, and you had help.' },
   },
   {

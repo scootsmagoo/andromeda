@@ -1,5 +1,6 @@
 // Plays the cities with no human: being taken to places, streets, cars, shops, people and what they ask for.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/cities.mjs [part ...]   Parts: travel far signs cars drive quarter people favour stills
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/cities.mjs [part ...]   Parts: travel far signs cars-world cars-city drive-world drive-city
+// quarter-world quarter-city people shops gates favour-snails favour-song favour-noodles favour-race favour-letters favour-seventeen night outfit
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
@@ -115,6 +116,55 @@ export default async (page, shot, base, args) => {
   if (part('shops')) {
     await downtown('world', 0.4);
     for (const t of ['clinic', 'tailor', 'plants', 'books', 'pets', 'garage', 'farm', 'hall']) { await speak(`q:${t}`); await look(`shops-${t}`); await page.evaluate(() => andromeda.talk.close()); }
+  }
+  // Takes a favour and does it, by foot, by car and by talking. Every way of doing things is in one of these.
+  for (const [id, kind] of [['snails', 'city'], ['song', 'city'], ['noodles', 'city'], ['race', 'world'], ['letters', 'world'], ['seventeen', 'city']]) if (part(`favour-${id}`)) {
+    await downtown(kind, 0.4);
+    await go(`play ${id}`, async (id) => {
+      const g = andromeda, D = g.downtown, w = g.walker, { FAVOUR } = await import('/src/universe/favours.ts'), log = [], cash = g.save.purse.credits, on = w.on;
+      const f = FAVOUR[id]; D.accept(f); D.staff();
+      const stand = (p, look) => { w.pos.copy(p); w.enter(p.clone().applyQuaternion(on.quat).add(on.pos), (look ?? new V(1, 0, 0)).clone().applyQuaternion(on.quat)); w.pos.copy(p); };
+      for (let turn = 0; turn < 8 && D.live.length; turn++) {
+        const L = D.live[0], s = f.steps[L.step]; log.push([s.do, D.goal()?.step]);
+        if (s.do === 'talk') {
+          const p = D.seatOf(s.to, f), q = g.locals.regulars.find((r) => r.post.pos === p); stand(q.post.front === p ? p.clone().addScaledVector(q.post.face, 1.4) : q.post.front, q.post.face.clone().negate());
+          await run(0.4); await tap('KeyE'); await run(0.1);
+          for (let k = 0; k < 6 && g.talk.isOpen && D.live[0] === L && L.step === L.e.step; k++) { const o = lines().slice(2), n = o.findIndex((t) => /I am here about|Go on/.test(t)); log.push(lines()[1]); g.talk.choose(n < 0 ? 0 : n); await run(0.05); }
+          log.push(lines()[1]); g.talk.close();
+        } else if (s.do === 'find') { for (const p of L.spots) { stand(p.clone()); await run(0.3); } }
+        else {
+          const T = g.locals.city.traffic; g.callOn('garage', true); await run(0.5); await tap('KeyE'); D.meet('q:garage'); g.talk.choose(lines().slice(2).findIndex((t) => /brought round/.test(t))); g.talk.close(); await run(0.3); const c = g.cars.left.at(-1); stand(c.pos.clone()); await run(0.3); log.push(prompts()); await tap('KeyE'); await run(0.4); log.push([!!g.cars.at, D.goal()?.step]);
+          // Flown by hand, badly: straight at the next one, over the roofs, and down.
+          const t0 = g.save.purse.clock; let n = 0;
+          while (D.live[0] === L && L.e.step === L.step && n++ < 1500 && g.cars.at) {
+            const p = L.spots[L.e.got.length] ?? L.spots.at(-1), c = g.cars.at.pos, u = c.clone().normalize(), to = p.clone().sub(c), flat = to.addScaledVector(u, -to.dot(u)).length(), want = s.do === 'race' ? (flat > 45 ? 14 : 2) : flat > 60 ? Math.min(170, 20 + flat * 0.6) : 2;
+            g.cars.aim.copy(to).normalize(); const h = c.length() - p.length(); if (n % 60 === 0) log.push([Math.round(flat), Math.round(h), Math.round(g.cars.speed)]);
+            g.input.fake('KeyW', (s.do === 'race' || flat > 12 + g.cars.speed * 1.2) && (h > want * 0.55 || s.do === 'race' || flat < 45)); g.input.fake('Space', h < want - 3); g.input.fake('KeyC', h > want + 6); await run(0.1);
+          }
+          for (const k of ['KeyW', 'Space', 'KeyC']) g.input.fake(k, false); log.push(['seconds', Math.round(g.save.purse.clock - t0), L.e.got, toasts()]);
+          if (g.cars.at) await tap('KeyE');
+          if (D.live[0] === L && L.e.step === L.step) break;
+        }
+      }
+      return [log, 'left', D.live.length, 'paid', g.save.purse.credits - cash, g.save.purse.town.done, D.asking.map((q) => q.id)];
+    }, id);
+  }
+  if (part('gates')) {
+    await downtown('world', 0.12);
+    await go('gate', async () => { const g = andromeda, D = g.downtown, { FAVOUR } = await import('/src/universe/favours.ts'); D.accept(FAVOUR.race); D.accept(FAVOUR.snails); const L = D.live[0]; const T = g.locals.city.traffic, w = g.walker, r = T.ride(w.pos, 400); w.pos.copy(r.pos); await run(0.2); await tap('KeyE'); await run(0.3); const c = g.cars.at, p = L.spots[0].clone(), q = L.spots[8].clone(); c.pos.copy(D.here.origin); await run(0.2); c.pos.copy(p).lerp(L.spots[1], -0.28).setLength(p.length() + 1); c.fwd.copy(L.spots[1]).sub(p).normalize(); g.cars.aim.copy(c.fwd); await run(0.3); return [D.goal(), toasts(), L.e]; });
+    await look('gates');
+    await go('snail', async () => { const g = andromeda, D = g.downtown, w = g.walker, L = D.live[1], p = L.spots[0], S = D.here; await tap('KeyE'); const a = p.clone().add(new V(0, 2.6, 0).cross(p.clone().normalize()).setLength(2.7)); w.pos.copy(a); g.save.third = w.third = false; w.enter(a.clone().applyQuaternion(w.on.quat).add(w.on.pos), p.clone().sub(a).applyQuaternion(w.on.quat)); w.pitch = -0.5; return D.goal(); });
+    await look('snail');
+  }
+  if (part('night')) {
+    await downtown('world', -0.25);
+    await go('square', async () => { const g = andromeda, S = g.downtown.here, w = g.walker, p = S.global(-13, 1.7, 21.5, new V()), c = S.global(6, 2.2, -8, new V()); g.save.third = w.third = false; w.pos.copy(p); w.enter(p.clone().applyQuaternion(w.on.quat).add(w.on.pos), c.clone().sub(p).applyQuaternion(w.on.quat)); w.pitch = 0.02; });
+    await look('night-square'); await call('night'); await look('night-door');
+  }
+  if (part('outfit')) {
+    await downtown('city', 0.5); await speak('q:tailor'); await pick('Show me'); await pick('Scarf in harbour'); await pick('Coat in oxblood');
+    await go('dressed', async () => { const g = andromeda; g.talk.close(); g.callOn('books', true); g.save.third = g.walker.third = true; g.walker.turn?.(1); await run(1); return [g.save.purse.town.scarf, g.save.purse.credits]; });
+    await look('outfit'); await go('places', async () => { await tap('KeyN'); return [...document.querySelectorAll('.desk-list li')].slice(0, 14).map((e) => e.innerText.replace(/\n/g, ' ')); }); await shot('places');
   }
   if (part('signs')) {
     await go('orbit', async () => { const g = andromeda; await capital('city'); const m = g.locals.marks.find((m) => m.city), b = m.body; hour(b, new V(m.city.x, m.city.y, m.city.z), 0.6); g.locals.update(0, g.time, g.focus(), g.flight.vel, g.camPos); const up = m.pos.clone().sub(b.pos).normalize(), s = new V(0, 1, 0).cross(up).normalize(); window.B = b; window.M = m; g.flight.place(b.pos.clone().addScaledVector(up.clone().addScaledVector(s, 0.5).normalize(), b.def.radius * 2.4), b.pos); g.flight.vel.set(0, 0, 0); await run(0.3); return tags(); });

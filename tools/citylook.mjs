@@ -1,5 +1,5 @@
 // Stills of cities as a visitor sees them, one per people: node tools/shot.mjs tools/citylook.mjs [style ...] with SUN and VIEW set.
-// VIEW: any of port street road sky air low, comma separated. STYLE names: brass clean patched crystal organic, or a style with "-world".
+// VIEW: any of port street road sky air low far high heart (the town from 3 km out, from 1.5 km up, and its middle), comma separated. STYLE names: brass clean patched crystal organic, or a style with "-world".
 import { writeFileSync } from 'node:fs';
 export default async (page, shot, base, args) => {
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
@@ -37,18 +37,20 @@ export default async (page, shot, base, args) => {
       hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), sun);
       g.travel(m.key, 'appear'); await run(3); g.input.fake('KeyE', true); await run(0.05); g.input.fake('KeyE', false); await run(1);
       const b = g.walker.on.body, L = g.locals.city.layout, up = g.walker.pos.clone().normalize(), W = L.walks(up.x, up.y, up.z, 700, 200).filter((q) => q.length > 90);
-      window.VIEWS = { b, up, W, L }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
+      window.VIEWS = { b, up, W, L, heart: m.city && new V(m.city.x, m.city.y, m.city.z) }; g.save.third = g.walker.third = false; return [m.name, g.world.sys.star.name, g.mode, W.length, b.def.radius, m.city?.radius];
     }, [want, sun]);
     if (!Array.isArray(at)) continue;
     for (const v of views) {
       await go(v, async (v) => {
         const g = andromeda, w = g.walker, { b, W, up } = VIEWS, R = b.def.radius; window.fixed = null;
-        const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30, shop: 30, wall: 30 }[v] ?? 30] ?? W[0];
+        const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30, shop: 30, wall: 30, far: 30, high: 30 }[v] ?? 30] ?? W[0];
         const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
         if (q) pos.addScaledVector(along, 12);
-        if (v === 'road') pos.addScaledVector(side, 7).addScaledVector(side, 0);
+        if (v === 'road') pos.addScaledVector(side, -7);
         const near = v === 'shop' || v === 'wall'; if (near) pos.addScaledVector(side, -4); // Stand in the road and face the houses.
-        const lift = { air: 260, low: 60 }[v] ?? 0, look = along.clone().addScaledVector(u, { sky: 0.7, air: -0.35, low: -0.12, street: 0.12, road: 0.1 }[v] ?? 0.05);
+        const lift = { air: 260, low: 60, far: 420, high: 1500, heart: 150 }[v] ?? 0, look = along.clone().addScaledVector(u, { sky: 0.7, air: -0.35, low: -0.12, street: 0.12, road: 0.1 }[v] ?? 0.05);
+        // The whole town from outside, or its tallest building from a few streets away.
+        if (v === 'far' || v === 'high' || v === 'heart') { const c = VIEWS.heart ?? up, o = v === 'far' ? 3200 : v === 'high' ? 2200 : 520; u.copy(c); along.addScaledVector(u, -along.dot(u)).normalize(); pos.copy(c).multiplyScalar(R + b.terrain.height(c.x, c.y, c.z)).addScaledVector(along, -o); look.copy(along).multiplyScalar(o).addScaledVector(u, v === 'far' ? -300 : v === 'high' ? -1400 : 0).normalize(); }
         if (near) look.copy(along).multiplyScalar(0.55).addScaledVector(side, 1).addScaledVector(u, v === 'wall' ? 0.65 : 0.08);
         w.pos.copy(pos).addScaledVector(u, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), look.clone().applyQuaternion(b.quat)); w.pos.copy(pos).addScaledVector(u, 0.2); await run(1.5);
         if (lift || near || v === 'road' || v === 'street' || v === 'sky') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }

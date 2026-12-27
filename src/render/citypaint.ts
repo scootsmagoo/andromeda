@@ -12,6 +12,9 @@ export type CityPaint = {
   uCityH: { value: THREE.Vector4 };
   /** Local cities: unit direction and radius in metres. */
   uCitySites: { value: THREE.Vector4[] };
+  /** Their plans: landmark column with 8192 times its cube face, row, bend of ordinary heights, height of the towers. Then landmark height, air ceiling, share of gardens. */
+  uCityPlan: { value: THREE.Vector4[] };
+  uCityLand: { value: THREE.Vector3[] };
   uCityLight: { value: THREE.Color };
   uCityTone: { value: THREE.Color };
 };
@@ -24,6 +27,8 @@ export function cityPaint(lit: LitUniforms): CityPaint {
     p = {
       uCityH: { value: new THREE.Vector4(...STYLE.clean.world, STYLE.clean.park, 0) },
       uCitySites: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+      uCityPlan: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+      uCityLand: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
       uCityLight: { value: new THREE.Color(1, 0.72, 0.42) },
       uCityTone: { value: new THREE.Color(0.2, 0.19, 0.18) },
     };
@@ -109,7 +114,7 @@ float cbyte(uint h, int s) { return float((h >> uint(s)) & 255u) / 255.0; }
 export const CITY_FRAG = /* glsl */ `
 ${CITY_GLSL}
 uniform mat3 normalMatrix;
-uniform vec4 uCityH; uniform vec4 uCitySites[6]; uniform vec3 uCityLight, uCityTone;
+uniform vec4 uCityH; uniform vec4 uCitySites[6]; uniform vec4 uCityPlan[6]; uniform vec3 uCityLand[6]; uniform vec3 uCityLight, uCityTone;
 varying vec3 vCell; varying vec2 vCellM; varying vec3 vSunC; varying vec3 vDirP;
 float gPave; float gGloss; vec3 gCityE;
 /** Share of a pixel fp wide that a stripe of half width w covers, d from its middle. */
@@ -131,12 +136,33 @@ vec2 cityHub(ivec2 id, float m) {
   float s = smoothstep(0.24, 0.62, m * 0.7 + cbyte(h, 12) * 0.42);
   return max(vec2(0.0), 1.0 - length(vec2(id) + 0.5 - p) / (float(5u + ((h >> 8) & 3u)) * vec2(1.0, 2.2))) * s;
 }
-/** Roof line of a block, and in y how open it is: 1 for parks and squares. */
+/** Neighbourhoods in staggered rows, 0 low to 1 high. */
+float cityWard(ivec2 id) {
+  int r = id.y >> 2; return cbyte(chash(cFace + 95, (id.x + int(chash(cFace + 94, r, 0, 8) & 3u)) >> 2, r, 9), 0);
+}
+/** The town this pixel belongs to: landmark block, height bend, towers; landmark height, air ceiling, share of gardens. */
+bool cWorld; ivec2 cMark; vec4 cPlan; vec3 cLand;
+/** Roof line of a block, and in y what is open: 1 parks, 2 squares. */
 vec2 cityRoof(ivec2 id, float dens, float hub) {
-  uint h = chash(cFace, id.x, id.y, cN); float r = cbyte(h, 0), open = float((h >> 8) & 255u);
+  uint h = chash(cFace, id.x, id.y, cN); float r = cbyte(h, 0), t = cbyte(h, 24), open = float((h >> 8) & 255u), w = cityWard(id), own = (0.55 + 0.9 * r) * (0.6 + 0.8 * w);
+  ivec2 mk = cMark; float land = cLand.x, bend = cPlan.z;
+  if (cWorld) { uint b = chash(cFace + 8, id.x >> 5, id.y >> 5, cN); mk = (id >> 5) * 32 + 8 + ivec2(int(b & 15u), int((b >> 4) & 15u)); land = 800.0 + 650.0 * cbyte(b, 20); }
+  if (id == mk) return vec2(land, 0.0);
+  if (id == mk + ivec2(0, 1)) return vec2(0.0, 2.0);
   if (hub > 0.3 && cbyte(h, 16) < 0.4 + hub * 0.6) return vec2(560.0 + 1950.0 * pow(hub, 1.2) * (0.5 + 0.5 * r), 0.0);
-  if (open < uCityH.z + 10.0) return vec2(0.0, open < uCityH.z ? 1.0 : 2.0);
-  return vec2(mix(uCityH.x, uCityH.y, pow(dens, 1.7)) * (0.55 + 0.9 * r) * (cbyte(h, 16) > 0.965 ? 2.4 : 1.0), 0.0);
+  if (open < uCityH.z + 9.0) return vec2(0.0, open < uCityH.z ? 1.0 : 2.0);
+  bool solo = cbyte(h, 16) > 0.965;
+  if (cWorld) return vec2(mix(uCityH.x, uCityH.y, pow(dens, 1.7)) * own * (0.8 + 0.45 * cbyte(chash(cFace + 120, id.x >> 5, id.y >> 5, cN), 24)) * (solo ? 2.4 : 1.0), 0.0);
+  float c = smoothstep(0.62, 0.93, dens), H = mix(uCityH.x, uCityH.x + (uCityH.y - uCityH.x) * bend, pow(dens, 1.4)) * own * (solo ? 1.9 : 1.0);
+  H += cPlan.w * (c * c * (0.12 + 0.88 * t * t) + (w > 0.88 ? 0.42 * t * smoothstep(0.18, 0.4, dens) * (1.0 - c) : 0.0));
+  return vec2(cLand.y > 0.0 ? min(H, cLand.y * sqrt(dens)) : H, 0.0);
+}
+/** Whether houses here stand in grass. */
+bool cityLawn(ivec2 id, float dens, float H) {
+  float w = cityWard(id), g = cbyte(chash(cFace + 120, id.x >> 5, id.y >> 5, cN), 16);
+  if (dens + 0.35 * w < (cWorld ? 0.15 : 0.42)) return true;
+  if (cWorld ? dens > 0.62 : smoothstep(0.62, 0.93, dens) > 0.3 || H > 95.0) return false;
+  return w < (cWorld ? 0.06 + 0.32 * g * g : cLand.z);
 }
 vec2 croad(ivec2 i) { return mix(mix(vec2(7.0), vec2(13.0), vec2(equal(i & 7, ivec2(0)))), vec2(19.0), vec2(equal(i & 31, ivec2(0)))); }
 vec2 cwalk(ivec2 i) { return mix(mix(vec2(4.0), vec2(6.0), vec2(equal(i & 7, ivec2(0)))), vec2(7.0), vec2(equal(i & 31, ivec2(0)))); }
@@ -159,11 +185,13 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   cFace = int(normalMatrix[0].z + 0.5); cN = int(normalMatrix[2].x + 0.5);
   ivec2 id = ivec2(floor(P)) + ivec2(normalMatrix[0].xy); vec2 f = P - floor(P);
   float urb = world ? 1.0 : vCell.z, dens = urb * 0.4;
+  cWorld = world; cMark = ivec2(-9); cPlan = vec4(0.0, 0.0, 1.0, 0.0); cLand = vec3(0.0);
   if (!world) for (int i = 0; i < 6; i++) {
     float t = distance(vDirP, uCitySites[i].xyz) * uPR / max(uCitySites[i].w, 1.0);
     if (t < 1.0 && uCitySites[i].w > 1.0) {
-      float fray = 1.0 + 0.55 * cbyte(chash(cFace + 90, id.x >> 3, id.y >> 3, 5), 0) * cbyte(chash(cFace + 91, id.x >> 2, id.y >> 2, 6), 0) + 0.2 * cbyte(chash(cFace + 92, id.x >> 1, id.y >> 1, 7), 0);
-      urb = 1.0 - smoothstep(0.78, 1.0, t * fray); dens = 1.0 - t;
+      float fray = 1.0 + 0.6 * cbyte(chash(cFace + 90, id.x >> 3, id.y >> 3, 5), 0) * cbyte(chash(cFace + 91, id.x >> 2, id.y >> 2, 6), 0) + 0.24 * cbyte(chash(cFace + 92, id.x >> 1, id.y >> 1, 7), 0);
+      urb = 1.0 - smoothstep(0.7, 1.0, t * fray); dens = 1.0 - t;
+      cPlan = uCityPlan[i]; cLand = uCityLand[i]; int col = int(cPlan.x + 0.5); if (col / 8192 == cFace) cMark = ivec2(col % 8192, int(cPlan.y + 0.5));
     }
   }
   if (urb < 0.004) return;
@@ -180,7 +208,7 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   vec2 wc = mix(vec2(cstripe(dl.x, rw.x + ww.x, fa.x), cstripe(dl.y, rw.y + ww.y, fa.y)), 25.0 / M, far);
   float road = 1.0 - (1.0 - rc.x) * (1.0 - rc.y), pave = 1.0 - (1.0 - wc.x) * (1.0 - wc.y), lot = 1.0 - pave;
   // The edge of town: streets thin out, plots stay wild until somebody builds.
-  float edge = smoothstep(0.2, 0.5, urb + (dt.w - 0.5) * 0.3), taken = smoothstep(0.42 + 0.4 * r, 0.5 + 0.4 * r, urb);
+  float edge = smoothstep(0.12, 0.4, urb + (dt.w - 0.5) * 0.3), taken = smoothstep(0.2 + 0.66 * r, 0.24 + 0.66 * r, urb);
   float painted = smoothstep(2200.0, 4200.0, vd), close = 1.0 - smoothstep(0.25, 0.7, fp);
 
   vec3 tone = uCityTone * (0.75 + 0.5 * cbyte(h, 24));
@@ -197,11 +225,17 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
     float q = mix(0.5, step(0.5, fract((atan(c.y, c.x) / 6.2832) * 24.0 + floor(l / 6.0) * 0.5)), close * step(l, min(M.x, M.y) * 0.36));
     plot = mix(vec3(0.2, 0.185, 0.165), vec3(0.13, 0.125, 0.125), q) * (0.8 + 0.4 * dt.z);
   }
+  else if (cityLawn(id, dens, roof.x)) {
+    // Suburbs and garden quarters: grass between the houses, worn along the fences.
+    plot = mix(grass * 1.15, vec3(0.16, 0.135, 0.1), 0.55 * smoothstep(0.62, 0.8, dt.w * 0.6 + dt.x * 0.4));
+  }
   // Rooftops, for ground too far away to have buildings on it.
   vec2 lg = g / max(M * 0.25, vec2(1.0)); ivec2 li = ivec2(floor(lg)); uint lh = chash(id.x * 4 + li.x, id.y * 4 + li.y, cFace, 91);
   float lodL = 1.0 - smoothstep(12.0, 40.0, fp), lodC = 1.0 - smoothstep(60.0, 190.0, fp);
   vec3 tops = mix(uCityTone, vec3(0.24, 0.24, 0.25), 0.35) * mix(1.0, 0.45 + 1.1 * cbyte(h, 24), 0.85 * lodC) * mix(1.0, 0.55 + 0.9 * cbyte(lh, 0), lodL);
   vec2 gap = abs(fract(lg) - 0.5); tops *= 1.0 - 0.5 * lodL * smoothstep(0.4, 0.47, max(gap.x, gap.y));
+  // Walls and shade between them make a real town darker than its roofs.
+  tops *= mix(0.8, 0.52, lodC);
   if (roof.y > 0.5) tops = mix(mix(tops, grass * 1.3, 0.6), plot, lodC); 
   plot = mix(plot, tops, painted);
 

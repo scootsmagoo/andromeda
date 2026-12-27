@@ -96,6 +96,8 @@ describe('cities', () => {
         const p = at(g + 0.05), r0 = Math.hypot(p.x, p.y, p.z);
         if (L.collide(p, 0.4, g + 0.05)) walls++;
         expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(r0, 3);
+        // Sloping flanks are not floors: something may well lean out over them.
+        if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => Math.abs(L.roof(...move(d, L.R, a!, b!)) - top) > 0.01)) continue;
         const q = at(top);
         L.collide(q, 0.05, top);
         const o = at(top);
@@ -110,11 +112,14 @@ describe('cities', () => {
     for (const L of [metropolis, ...towns.slice(0, 6)]) {
       const c = L.world ? anywhere() : middle(L);
       for (const w of L.walks(...c, 400, 25)) {
-        let d = w.dir, a = rng.range(0, 6.28);
+        let d = w.dir, a = rng.range(0, 6.28), on = L.terrain.height(...d);
         for (let i = 0; i < 500; i++) {
           if (i % 100 === 0) a = rng.range(0, 6.28);
           d = move(d, L.R, Math.cos(a) * 0.12, Math.sin(a) * 0.12);
-          const h = L.terrain.height(...d) + 0.02, r = L.R + h, p = { x: d[0] * r, y: d[1] * r, z: d[2] * r }, was = { ...p };
+          // Lawns, kerbs and steps are walked up onto, as the game does.
+          const ground = L.terrain.height(...d), top = L.roof(...d);
+          on = top > ground && top < on + 0.7 ? top : ground;
+          const h = on + 0.02, r = L.R + h, p = { x: d[0] * r, y: d[1] * r, z: d[2] * r }, was = { ...p };
           if (L.collide(p, 0.35, h)) bumps++;
           // Never thrown about, never through.
           expect(Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z)).toBeLessThan(0.8);
@@ -136,6 +141,33 @@ describe('cities', () => {
         if (!t) expect(Math.abs(L.terrain.height(...d) - w.h)).toBeLessThan(1);
         expect(L.collide(p, 0.3, h + 0.1)).toBe(false);
       }
+    }
+  });
+
+  it('stand inside their plots, whatever the style, and stay affordable', () => {
+    for (const style of ['clean', 'brass', 'patched', 'crystal', 'organic'] as const) {
+      const L = new CityLayout(metropolis.terrain, style), n = 4000;
+      let vols = 0;
+      for (let i = 0; i < n; i++) {
+        const o = L.block(i % 6, Math.floor(((i * 0.618) % 1) * L.N), Math.floor(((i * 0.7548) % 1) * L.N))!, [x0, x1, z0, z1] = o.lot;
+        vols += o.vols.length;
+        for (const v of o.vols) {
+          // Hexagons reach further across than along.
+          const k = Math.max(1, v.taper), hx = v.hx * k, hz = v.hz * k * (v.n === 6 ? 1.1547 : 1);
+          if (Math.max(x0 - v.x + hx, v.x + hx - x1, z0 - v.z + hz, v.z + hz - z1) > (v.b < 6 ? 0.3 : 1.5)) throw new Error(`${style} ${o.kind} ${o.ward} ${JSON.stringify(v)}`);
+        }
+      }
+      expect(vols / n).toBeLessThan(55);
+    }
+  });
+
+  it('raise one landmark over every town, higher than its towers, clear of the ports', () => {
+    for (const L of towns) for (const c of L.terrain.cities) {
+      const p = L.plan(c), o = L.block(p.face, p.cx, p.cy)!, top = Math.max(...o.vols.map((v) => v.t));
+      expect(o.kind).toBe('landmark');
+      expect(o.vols.length).toBeLessThan(200);
+      expect(top).toBeGreaterThan(p.peak);
+      expect(L.block(p.face, p.cx, p.cy + 1)!.kind).toBe('plaza');
     }
   });
 

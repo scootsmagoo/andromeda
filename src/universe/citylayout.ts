@@ -1,7 +1,10 @@
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
-import { cityLook, type CityLook } from './citylook';
+import { build, mega, plaza } from './cityforms';
+import { cityLook, type CityLook, type Temper } from './citylook';
+import { Skin, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
+import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
 import type { CitySite, Terrain } from './terrain';
@@ -36,52 +39,32 @@ export function cellHash(a: number, b: number, c: number, d: number): number {
 const SOLO = 0.965;
 const byte = (h: number, s: number) => ((h >>> s) & 255) / 255;
 
-/** Ordinary building heights at the edge and heart of a town, then on a city world, and how many blocks in 256 are parks. */
-export const STYLE: Record<HullStyle, { town: readonly [number, number]; world: readonly [number, number]; park: number }> = {
-  brass: { town: [9, 46], world: [26, 130], park: 18 },
-  clean: { town: [14, 210], world: [34, 190], park: 22 },
-  patched: { town: [8, 84], world: [24, 135], park: 6 },
-  crystal: { town: [14, 170], world: [30, 175], park: 12 },
-  organic: { town: [9, 96], world: [26, 145], park: 40 },
+export * from './cityvol';
+
+/** Ordinary building heights at the edge and heart of a town, then on a city world, how high the towers of a town's middle go, and how many blocks in 256 are parks. */
+export const STYLE: Record<HullStyle, { town: readonly [number, number]; world: readonly [number, number]; peak: number; park: number }> = {
+  brass: { town: [9, 34], world: [24, 125], peak: 95, park: 18 },
+  clean: { town: [11, 74], world: [32, 190], peak: 270, park: 22 },
+  patched: { town: [8, 50], world: [22, 135], peak: 135, park: 6 },
+  crystal: { town: [12, 72], world: [28, 170], peak: 210, park: 12 },
+  organic: { town: [9, 50], world: [24, 145], peak: 135, park: 40 },
 };
+/** How far a town's own numbers bend its style. The shader gets the same ones. */
+export interface TownPlan { face: number; cx: number; cy: number; size: number; tall: number; peak: number; land: number; garden: number }
+/** Which neighbourhood a mark from 0 to 1 means, by the town's temper: low ground first, tall last. Below all of them come gardens. */
+const WARDS: Record<Temper, readonly (readonly [number, Ward])[]> = {
+  market: [[0.34, 'old'], [0.42, 'works'], [0.8, 'market'], [1, 'mid']],
+  garden: [[0.55, 'old'], [0.58, 'works'], [0.76, 'market'], [1, 'mid']],
+  works: [[0.2, 'old'], [0.6, 'works'], [0.8, 'market'], [1, 'mid']],
+  neon: [[0.22, 'old'], [0.31, 'works'], [0.68, 'market'], [1, 'mid']],
+  old: [[0.6, 'old'], [0.68, 'works'], [0.86, 'market'], [1, 'mid']],
+  grand: [[0.42, 'old'], [0.47, 'works'], [0.66, 'market'], [1, 'mid']],
+};
+/** Share of a town's towers a block has a claim to, by nearness to the heart. */
+/** Share of neighbourhoods that are houses among grass. */
+const gardens = (green: number) => 0.06 + 0.32 * green * green;
+const heart = (density: number) => smoothstep(0.62, 0.93, density);
 
-/** What a surface is made of. The city material draws each its own way. */
-export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11,
-  /** Row of shop fronts, brickwork with windows, striped cloth, planks, still water, big lit picture, clipped hedge. */
-  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18 } as const;
-export type SkinId = (typeof Skin)[keyof typeof Skin];
-
-/** An upright prism in block coordinates: metres along the block's own two street directions, from its centre. */
-export interface Vol {
-  x: number; z: number;
-  /** Half extents: centre to the middle of a side. */
-  hx: number; hz: number;
-  /** Bottom and roof above the block's ground level. */
-  b: number; t: number;
-  /** Sides: 4, 6, 8, or 20 for round. */
-  n: number;
-  /** Width at the top over width at the bottom. */
-  taper: number;
-  skin: SkinId;
-  seed: number;
-}
-export type BlockKind = 'built' | 'mega' | 'park' | 'plaza' | 'port' | 'quarter';
-export interface Block {
-  key: number; face: number; cx: number; cy: number;
-  kind: BlockKind;
-  /** 0 outskirts to 1 heart. */
-  density: number;
-  dir: Vec3;
-  /** Unit street directions at the centre and the block's size along them. Not quite square near cube corners. */
-  eu: Vec3; ev: Vec3; lu: number; lv: number;
-  /** Open ground inside the pavements: x0, x1, z0, z1. */
-  lot: [number, number, number, number];
-  ground: number;
-  vols: Vol[];
-  /** Raised deck with sloping sides, for ports. */
-  slab: { hx: number; hz: number; t: number; qx: number; qz: number } | null;
-  site: CitySite | null;
-}
 export interface Pad { dir: Vec3; h: number; heading: Vec3; name: string }
 export interface Walk { dir: Vec3; along: Vec3; h: number; length: number }
 
@@ -133,12 +116,33 @@ export class CityLayout {
     return { face: f.face, u, v, cx: Math.floor(u), cy: Math.floor(v) };
   }
 
+  private plans = new Map<CitySite, TownPlan>();
+  /** Where a town's great landmark stands, as near its middle as the ports allow, and how high things go. */
+  plan(site: CitySite): TownPlan {
+    let p = this.plans.get(site);
+    if (p) return p;
+    const q = this.toCell(site.x, site.y, site.z), size = clamp(site.radius / 2600, 0.4, 1.35), tall = this.look({ face: 0, cx: 0, cy: 0, site }).tall;
+    const taken = (x: number, y: number) => x < 1 || y < 1 || x > this.N - 2 || y > this.N - 2 || this.ports.has(this.key(q.face, x, y)) || this.ports.has(this.key(q.face, x - 1, y));
+    let cx = q.cx, cy = q.cy;
+    find: for (let ring = 0; ring < 4; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j++)
+      if (Math.max(Math.abs(i), Math.abs(j)) === ring && !taken(q.cx + i, q.cy + j) && !taken(q.cx + i, q.cy + j + 1)) { cx = q.cx + i; cy = q.cy + j; break find; }
+    let peak = STYLE[this.style].peak * size * tall, land = clamp(peak * 1.55 + 45, 130, 640);
+    if (site.dome) { peak = Math.min(peak, domeHeight(site) * 0.42); land = Math.min(land, domeHeight(site) * 0.7); }
+    this.plans.set(site, (p = { face: q.face, cx, cy, size, tall, peak, land, garden: gardens(this.look({ face: 0, cx: 0, cy: 0, site }).green) }));
+    return p;
+  }
+
   private looks = new Map<number, CityLook>();
   /** The taste of the town a block belongs to, or of its district on a city world. */
   look(o: { face: number; cx: number; cy: number; site: CitySite | null }): CityLook {
     const k = o.site ? o.site.seed : cellHash(o.face + 120, o.cx >> 5, o.cy >> 5, this.N);
     let l = this.looks.get(k);
-    if (!l) this.looks.set(k, (l = cityLook(k, this.style)));
+    if (!l) {
+      l = cityLook(k, this.style);
+      // The ground shader has to know how high a district builds, so there the hash alone decides.
+      if (!o.site) { l.tall = 0.8 + 0.45 * byte(k, 24); l.green = byte(k, 16); }
+      this.looks.set(k, l);
+    }
     return l;
   }
 
@@ -171,33 +175,45 @@ export class CityLayout {
   /** Nothing in a block stands higher than this, give or take a mast. Cheap. */
   skyline(face: number, cx: number, cy: number): number {
     const s = this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0]));
-    return !s ? 0 : s.kind === 'mega' ? 1e4 : s.kind === 'quarter' ? 8 : s.kind === 'built' ? this.tall(s.density, s.r, s.site) * (byte(cellHash(face, cx, cy, this.N), 16) > SOLO ? 2.4 : 1) * 1.85 + 12 : 45;
+    return !s ? 0 : s.kind === 'mega' || s.kind === 'landmark' ? 1e4 : s.kind === 'quarter' ? 8 : s.kind === 'built' ? s.H * 1.85 + 12 : 45;
+  }
+
+  /** Neighbourhoods run a few blocks each way, in staggered rows. 0 low to 1 high. Mirrored in the ground shader. */
+  private ward(face: number, cx: number, cy: number): number {
+    return byte(cellHash(face + 95, (cx + (cellHash(face + 94, cy >> 2, 0, 8) & 3)) >> 2, cy >> 2, 9), 0);
+  }
+
+  /** The landmark of a district stands at the foot of its giants. Mirrored in the ground shader. */
+  private mark(face: number, cx: number, cy: number): boolean {
+    const h = cellHash(face + 8, cx >> 5, cy >> 5, this.N);
+    return cx === (cx >> 5) * DISTRICT + 8 + (h & 15) && cy === (cy >> 5) * DISTRICT + 8 + ((h >>> 4) & 15);
   }
 
   /** Everything the ground shader also knows about a block. Null outside any city. */
-  private sketch(face: number, cx: number, cy: number, dir: Vec3): { kind: BlockKind; density: number; hub: number; r: number; site: CitySite | null } | null {
-    const h = cellHash(face, cx, cy, this.N), r = byte(h, 0);
+  private sketch(face: number, cx: number, cy: number, dir: Vec3): { kind: BlockKind; density: number; hub: number; r: number; w: number; H: number; site: CitySite | null } | null {
+    const h = cellHash(face, cx, cy, this.N), r = byte(h, 0), w = this.ward(face, cx, cy), open = (h >>> 8) & 255;
     const P = STYLE[this.style];
     if (this.world) {
       const m = this.metro(dir), { giants: hub, halo } = this.hub(face, cx, cy, m);
       const density = saturate(0.1 + 0.42 * m + 0.6 * halo * halo);
-      const open = (h >>> 8) & 255;
-      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
-      return { kind, density, hub, r, site: null };
+      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
+      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? 560 + 1950 * Math.pow(hub, 1.2) * (0.5 + 0.5 * r) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24));
+      return { kind, density, hub, r, w, H, site: null };
     }
     const site = this.terrain.cityAt(dir[0], dir[1], dir[2]);
     if (!site) return null;
     const port = this.ports.has(this.key(face, cx, cy)), quarter = !port && this.ports.has(this.key(face, cx - 1, cy));
     const t = (Math.hypot(dir[0] - site.x, dir[1] - site.y, dir[2] - site.z) * this.R) / site.radius;
-    const urban = 1 - smoothstep(0.78, 1, t * this.fray(face, cx, cy));
-    if (!port && !quarter && urban < 0.45 + 0.4 * r) return null;
-    const open = (h >>> 8) & 255;
-    return { kind: port ? 'port' : quarter ? 'quarter' : open < P.park ? 'park' : open < P.park + 12 ? 'plaza' : 'built', density: saturate(1 - t), hub: 0, r, site };
+    const urban = 1 - smoothstep(0.7, 1, t * this.fray(face, cx, cy));
+    if (!port && !quarter && urban < 0.22 + 0.66 * r) return null;
+    const p = this.plan(site), at = p.face === face && p.cx === cx, density = saturate(1 - t);
+    const kind: BlockKind = port ? 'port' : quarter ? 'quarter' : at && p.cy === cy ? 'landmark' : at && p.cy === cy - 1 ? 'plaza' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
+    return { kind, density, hub: 0, r, w, H: kind === 'landmark' ? p.land : this.tall(density, r, w, h, site, p.tall), site };
   }
 
   /** Towns grow a neighbourhood at a time, so their outline is ragged. Mirrored in the ground shader. */
   private fray(face: number, cx: number, cy: number): number {
-    return 1 + 0.55 * byte(cellHash(face + 90, cx >> 3, cy >> 3, 5), 0) * byte(cellHash(face + 91, cx >> 2, cy >> 2, 6), 0) + 0.2 * byte(cellHash(face + 92, cx >> 1, cy >> 1, 7), 0);
+    return 1 + 0.6 * byte(cellHash(face + 90, cx >> 3, cy >> 3, 5), 0) * byte(cellHash(face + 91, cx >> 2, cy >> 2, 6), 0) + 0.24 * byte(cellHash(face + 92, cx >> 1, cy >> 1, 7), 0);
   }
 
   /** One port in every eight by eight blocks, so there is always somewhere to land. */
@@ -263,24 +279,39 @@ export class CityLayout {
     for (let i = 0; i < 3; i++) { eu[i]! /= l1; ev[i]! /= l2; }
     const side = (i: number) => roadHalf(i) + walkWidth(i);
     const lot: Block['lot'] = [-lu / 2 + side(cx), lu / 2 - side(cx + 1), -lv / 2 + side(cy), lv / 2 - side(cy + 1)];
-    const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site };
+    const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site };
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
-    else if (s.kind === 'mega') mega(o, rng, this.style, 560 + 1950 * Math.pow(s.hub, 1.2) * (0.5 + 0.5 * s.r));
-    else if (s.kind === 'plaza') plaza(o, rng, this.style);
-    else if (s.kind === 'built') build(o, rng, this.style, this.tall(s.density, s.r, s.site) * (byte(cellHash(face, cx, cy, N), 16) > SOLO && !s.site?.dome ? 2.4 : 1), this.world);
+    else if (s.kind !== 'park' && s.kind !== 'quarter') {
+      const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
+      ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
+    }
     // Sorted so that a column can be climbed bottom up.
     o.vols.sort((p, q) => p.b - q.b);
     return o;
   }
 
-  /** Typical roof height for a block. The shader uses the same curve for its painted shadows. */
-  private tall(density: number, r: number, site: CitySite | null): number {
-    const P = STYLE[this.style], [lo, hi] = this.world ? P.world : P.town;
-    const size = site ? clamp(site.radius / 2600, 0.4, 1.35) : 1;
-    let h = lerp(lo, lo + (hi - lo) * size, Math.pow(density, 1.7)) * (0.55 + 0.9 * r);
-    if (site?.dome) h = Math.min(h, domeHeight(site) * 0.62 * Math.sqrt(density));
-    return Math.max(5, h);
+  /** What sort of neighbourhood a block is in. */
+  private folk(s: { density: number; w: number; H: number; site: CitySite | null }, look: CityLook): { ward: Ward; lawn: boolean } {
+    if (s.density + 0.35 * s.w < (s.site ? 0.42 : 0.15)) return { ward: 'suburb', lawn: true };
+    if (s.site ? heart(s.density) > 0.3 || s.H > 95 : s.density > 0.62) return { ward: 'core', lawn: false };
+    if (s.w < gardens(look.green)) return { ward: 'garden', lawn: true };
+    let ward = WARDS[look.temper].find(([m]) => s.w <= m)![1];
+    // Nobody keeps a foundry on the main square, or a hut in the shadow of towers.
+    if (ward === 'works' && s.density > 0.6) ward = 'market';
+    if ((ward === 'old' || ward === 'works') && s.H > 60) ward = 'mid';
+    return { ward, lawn: false };
+  }
+
+  /** Usual roof height of a block: low streets, a steep middle, a lesser cluster here and there. The ground shader paints the same. */
+  private tall(density: number, r: number, w: number, h: number, site: CitySite | null, bend: number): number {
+    const P = STYLE[this.style], own = 0.55 + 0.9 * r, solo = byte(h, 16) > SOLO;
+    if (!site) return Math.max(5, lerp(P.world[0], P.world[1], Math.pow(density, 1.7)) * own * (0.6 + 0.8 * w) * bend * (solo ? 2.4 : 1));
+    const p = this.plan(site), [lo, hi] = P.town, c = heart(density), t = byte(h, 24);
+    let H = lerp(lo, lo + (hi - lo) * p.size * p.tall, Math.pow(density, 1.4)) * own * (0.6 + 0.8 * w) * (solo ? 1.9 : 1);
+    H += p.peak * (c * c * (0.12 + 0.88 * t * t) + (w > 0.88 ? 0.42 * t * smoothstep(0.18, 0.4, density) * (1 - c) : 0));
+    if (site.dome) H = Math.min(H, domeHeight(site) * 0.5 * Math.sqrt(density));
+    return Math.max(5, H);
   }
 
   private port(o: Block, rng: Rng) {
@@ -297,7 +328,9 @@ export class CityLayout {
     }
     const t = top - o.ground + 0.3;
     o.slab = { hx, hz, t, qx, qz };
-    const add = adder(o, rng);
+    const add = (x: number, z: number, hx: number, hz: number, b: number, t: number, n: number, taper: number, skin: SkinId) => {
+      if (hx > 0.3 && hz > 0.3 && t > b) o.vols.push({ x, z, hx, hz, b, t, n, taper, skin, seed: rng.seed() });
+    };
     // Control tower in the middle, clear of every circle.
     const round = this.style !== 'patched' && this.style !== 'brass';
     add(0, 0, 4.2, 4.2, 0, t + 5, 4, 1, Skin.Ribbon);
@@ -525,197 +558,6 @@ function reach(v: Vol, px: number, pz: number): number {
   if (v.n === 6) return Math.max(x, x * 0.5 + z * S60);
   if (v.n === 8) return Math.max(x, z, (x + z) * Math.SQRT1_2);
   return Math.sqrt(x * x + z * z);
-}
-
-type Add = (x: number, z: number, hx: number, hz: number, b: number, t: number, n: number, taper: number, skin: SkinId) => void;
-const adder = (o: Block, rng: Rng): Add => (x, z, hx, hz, b, t, n, taper, skin) => {
-  if (hx > 0.3 && hz > 0.3 && t > b) o.vols.push({ x, z, hx, hz, b, t, n, taper, skin, seed: rng.seed() });
-};
-
-type Rect = readonly [number, number, number, number];
-/** Cuts a plot in two until the pieces are the right size, leaving alleys. */
-function split([x0, x1, z0, z1]: Rect, min: number, gap: number, rng: Rng, out: Rect[] = []): Rect[] {
-  const w = x1 - x0, d = z1 - z0, long = Math.max(w, d);
-  if (long < min * 2 + gap || (long < min * 3 && rng.chance(0.18))) {
-    out.push([x0, x1, z0, z1]);
-    return out;
-  }
-  const c = clamp(rng.range(0.36, 0.64) * long, min, long - min);
-  if (w > d) {
-    split([x0, x0 + c - gap / 2, z0, z1], min, gap, rng, out);
-    split([x0 + c + gap / 2, x1, z0, z1], min, gap, rng, out);
-  } else {
-    split([x0, x1, z0, z0 + c - gap / 2], min, gap, rng, out);
-    split([x0, x1, z0 + c + gap / 2, z1], min, gap, rng, out);
-  }
-  return out;
-}
-
-function build(o: Block, rng: Rng, style: HullStyle, H: number, world: boolean) {
-  const add = adder(o, rng);
-  // On a city world every people also builds plain housing blocks.
-  const s = world && rng.chance(0.35) ? 'clean' : style;
-  if (s === 'brass') return quarter(o, rng, H, add);
-  const big = H > 45;
-  const min = s === 'patched' ? (big ? 34 : 22) : s === 'clean' ? (big ? 50 : 38) : big ? 48 : 36;
-  for (const [x0, x1, z0, z1] of split(o.lot, min, s === 'patched' ? 5 : 9, rng)) {
-    const x = (x0 + x1) / 2, z = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, h = H * rng.range(0.55, 1.4);
-    if (s === 'clean') {
-      const skin = rng.weighted([[Skin.Ribbon, 4], [Skin.Curtain, h > 60 ? 5 : 2], [Skin.Punched, 3]] as const);
-      if (h < 34) {
-        // Low blocks fill the plot, with a set back top floor.
-        add(x, z, hx, hz, 0, h, 4, 1, skin);
-        add(x + rng.range(-0.1, 0.1) * hx, z, hx * 0.78, hz * 0.7, h, h + 4, 4, 1, Skin.Curtain);
-        add(x + hx * 0.3, z + hz * 0.2, 3.2, 2.4, h + 4, h + 6.6, 4, 1, Skin.Solid);
-        continue;
-      }
-      const pod = rng.range(7, 15), n = rng.weighted([[4, 6], [8, 2.5], [20, 1.6]] as const);
-      add(x, z, hx, hz, 0, pod, 4, 1, Skin.Ribbon);
-      const m = Math.min(hx, hz), ax = Math.min(hx * 0.82, m * rng.range(0.72, 1.3)), az = Math.min(hz * 0.82, n === 4 ? m * rng.range(0.6, 0.95) : ax);
-      const ox = (hx - ax) * rng.range(-0.6, 0.6), oz = (hz - az) * rng.range(-0.6, 0.6);
-      const steps = h > 90 ? rng.int(1, 3) : rng.int(1, 2);
-      let b = pod, k = 1;
-      for (let i = 0; i < steps; i++) {
-        const t = i === steps - 1 ? h : lerp(pod, h, (i + 1) / steps + rng.range(-0.08, 0.12));
-        add(x + ox, z + oz, ax * k, az * k, b, t, n, i === steps - 1 && n !== 4 ? rng.range(0.84, 1) : 1, skin);
-        b = t;
-        k *= rng.range(0.72, 0.88);
-      }
-      add(x + ox, z + oz, ax * k * 0.62, az * k * 0.62, b, b + rng.range(4, 7), n, 1, Skin.Solid);
-      if (h > 80) add(x + ox + ax * 0.2 * k, z + oz, 0.7, 0.7, b + 4, b + h * rng.range(0.1, 0.2), 8, 0.25, Skin.Metal);
-    } else if (s === 'patched') {
-      // Hulls and hold sections, stacked as they arrived.
-      let b = 0, ax = hx, az = hz, cx = x, cz = z;
-      while (b < h) {
-        const t = b + rng.range(5, 13) * (big ? 1.5 : 1);
-        add(cx, cz, ax, az, b, t, rng.chance(0.86) ? 4 : 8, rng.chance(0.2) ? 0.88 : 1, rng.weighted([[Skin.Industrial, 6], [Skin.Punched, 2], [Skin.Metal, 1.2]] as const));
-        const nx = ax * rng.range(0.66, 1), nz = az * rng.range(0.66, 1);
-        // Some storeys stick out over the one below, a little.
-        cx = clamp(cx + rng.range(-1, 1) * (ax - nx + 1.6), x0 + nx, x1 - nx);
-        cz = clamp(cz + rng.range(-1, 1) * (az - nz + 1.6), z0 + nz, z1 - nz);
-        ax = nx;
-        az = nz;
-        b = t;
-        if (ax < 4 || az < 4) break;
-      }
-      add(cx + ax * 0.4, cz - az * 0.4, 1.1, 1.1, b, b + rng.range(5, 14), 8, 0.8, Skin.Metal);
-      if (rng.chance(0.4)) add(cx - ax * 0.4, cz + az * 0.3, 2.2, 2.2, b, b + 4.4, 20, 0.96, Skin.Metal);
-    } else if (s === 'crystal') {
-      // One spire and its offspring, on a common plinth. Slender whatever their height.
-      const m = Math.min(hx, hz), top = h * 1.3, w0 = Math.min(m * 0.5, 3 + top * 0.1);
-      add(x, z, hx, hz, 0, 1.1, 4, 0.98, Skin.Solid);
-      add(x, z, w0, w0, 1.1, top, 6, rng.range(0.05, 0.16), Skin.Crystal);
-      const n = rng.int(5, 9), a0 = rng.range(0, 6.28);
-      for (let i = 0; i < n; i++) {
-        const a = a0 + (i / n) * 6.28, t = top * rng.range(0.2, 0.72), w = Math.min(m * 0.24, 1.6 + t * 0.085), r = Math.min(m - w * 1.2, w0 + w * rng.range(0.1, 3));
-        add(x + Math.cos(a) * r, z + Math.sin(a) * r, w, w, 1.1, t, 6, rng.range(0.03, 0.14), Skin.Crystal);
-      }
-    } else {
-      const m = Math.min(hx, hz), n = rng.chance(0.7) ? 20 : 8, tiers = clamp(Math.round(h / 13), 1, 8);
-      let ax = Math.min(hx, m * 1.35), az = Math.min(hz, m * 1.35), b = 0;
-      for (let i = 0; i < tiers; i++) {
-        const t = b + (h / tiers) * rng.range(0.8, 1.2);
-        add(x, z, ax, az, b, t, n, 1, Skin.Terrace);
-        const k = rng.range(0.74, 0.92);
-        ax *= k;
-        az *= k;
-        b = t;
-      }
-      add(x, z, ax * 0.8, az * 0.8, b, b + rng.range(4, 9), 20, 0.3, Skin.Green);
-    }
-  }
-}
-
-/** Old trade town: terraces around a shared court. */
-function quarter(o: Block, rng: Rng, H: number, add: Add) {
-  const [x0, x1, z0, z1] = o.lot, dep = rng.range(12, 17);
-  const row = (a0: number, a1: number, at: number, along: boolean) => {
-    const n = Math.max(2, Math.round((a1 - a0) / rng.range(20, 34)));
-    let a = a0;
-    for (let i = 0; i < n; i++) {
-      const e = i === n - 1 ? a1 : a0 + ((a1 - a0) * (i + 1 + rng.range(-0.18, 0.18))) / n;
-      const h = Math.max(6.5, H * rng.range(0.62, 1.25)), hw = (e - a) / 2, c = (a + e) / 2, d = dep / 2;
-      if (!rng.chance(0.07)) {
-        const put = (hw2: number, d2: number, b: number, t: number, n2: number, tp: number, sk: SkinId) => (along ? add(c, at, hw2, d2, b, t, n2, tp, sk) : add(at, c, d2, hw2, b, t, n2, tp, sk));
-        put(hw, d, 0, h, 4, 1, Skin.Punched);
-        const roof = rng.next();
-        if (roof < 0.5) put(hw * 0.985, d * 0.96, h, h + 3.6, 4, 0.55, Skin.Metal);
-        else if (roof < 0.68 && h > 12) {
-          const r = Math.min(hw, d) * 0.72;
-          put(r, r, h, h + 4, 20, 1, Skin.Punched);
-          put(r, r, h + 4, h + 4 + r * 0.8, 20, 0.35, Skin.Metal);
-        } else put(hw * 0.5, d * 0.5, h, h + 3, 4, 1, Skin.Solid);
-      }
-      a = e;
-    }
-  };
-  row(x0, x1, z0 + dep / 2, true);
-  row(x0, x1, z1 - dep / 2, true);
-  row(z0 + dep, z1 - dep, x0 + dep / 2, false);
-  row(z0 + dep, z1 - dep, x1 - dep / 2, false);
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.min(x1 - x0, z1 - z0) / 2 - dep - 9;
-  if (o.density > 0.5 || rng.chance(0.3)) {
-    // Guildhall: stepped stone under a brass cap.
-    const h = H * rng.range(1.1, 1.7);
-    let b = 0, k = w * 0.8;
-    for (let i = 0; i < 3; i++) {
-      const t = h * [0.5, 0.82, 1][i]!;
-      add(cx, cz, k, k, b, t, i === 2 ? 8 : 4, 1, Skin.Punched);
-      b = t;
-      k *= 0.72;
-    }
-    add(cx, cz, k, k, b, b + k * 1.1, 20, 0.3, Skin.Metal);
-    add(cx, cz, 0.5, 0.5, b + k, b + k * 1.1 + 9, 8, 0.2, Skin.Metal);
-  } else if (rng.chance(0.5)) add(cx + rng.range(-8, 8), cz, w * 0.4, w * 0.25, 0, 5, 4, 1, Skin.Punched);
-}
-
-/** A tower that holds a town. */
-function mega(o: Block, rng: Rng, style: HullStyle, H: number) {
-  const add = adder(o, rng), [x0, x1, z0, z1] = o.lot;
-  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, m = Math.min(hx, hz);
-  const skin = style === 'crystal' ? Skin.Crystal : style === 'patched' ? Skin.Industrial : style === 'organic' ? Skin.Terrace : style === 'brass' ? Skin.Punched : Skin.Curtain;
-  const base = rng.range(30, 55);
-  add(x, z, hx, hz, 0, base, 4, 1, Skin.Ribbon);
-  if (style === 'crystal') {
-    add(x, z, m * 0.7, m * 0.7, base, H, 6, 0.08, skin);
-    for (let i = 0; i < 5; i++) {
-      const a = rng.range(0, 1) + i * 1.2566;
-      add(x + Math.cos(a) * m * 0.62, z + Math.sin(a) * m * 0.62, m * 0.27, m * 0.27, base, H * rng.range(0.25, 0.62), 6, 0.1, skin);
-    }
-    return;
-  }
-  const n = rng.weighted(style === 'brass' ? ([[4, 6], [8, 3]] as const) : style === 'organic' ? ([[20, 5], [8, 1]] as const) : ([[8, 4], [4, 4], [20, 2.4]] as const));
-  const tiers = rng.int(3, 6);
-  let b = base, k = 0.86;
-  const kz = n === 4 ? Math.min(1, hz / m) : 1, kx = n === 4 ? Math.min(1.25, hx / m) : 1;
-  for (let i = 0; i < tiers; i++) {
-    const t = i === tiers - 1 ? H * 0.94 : lerp(base, H * 0.94, Math.pow((i + 1) / tiers, 0.86));
-    add(x, z, m * k * kx, m * k * kz, b, t, n, rng.range(0.9, 0.98), skin);
-    // A dark neck of machinery between tiers.
-    if (i < tiers - 1) add(x, z, m * k * kx * 0.8, m * k * kz * 0.8, t, t + 9, n, 1, Skin.Metal);
-    b = t + (i < tiers - 1 ? 9 : 0);
-    k *= rng.range(0.76, 0.9);
-  }
-  // Buttress wings that let go of the shaft part way up.
-  const wings = rng.int(2, 4), a0 = rng.chance(0.5) ? 0 : 0.7854;
-  for (let i = 0; i < wings; i++) {
-    const a = a0 + (i / wings) * 6.2832, r = m * 0.72;
-    add(x + Math.cos(a) * r, z + Math.sin(a) * r, m * 0.24, m * 0.24, base, H * rng.range(0.22, 0.55), n === 20 ? 20 : 4, 0.82, rng.chance(0.5) ? skin : Skin.Ribbon);
-  }
-  add(x, z, m * k * 0.5, m * k * 0.5, b, b + H * 0.025, n, 0.8, Skin.Solid);
-  add(x, z, 2.4, 2.4, b + H * 0.02, b + H * rng.range(0.07, 0.14), 8, 0.15, Skin.Metal);
-}
-
-function plaza(o: Block, rng: Rng, style: HullStyle) {
-  const add = adder(o, rng), [x0, x1, z0, z1] = o.lot, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-  add(x, z, 11, 11, 0, 0.55, 20, 1, Skin.Solid);
-  if (style === 'crystal') add(x, z, 2.6, 2.6, 0.5, 26, 6, 0.1, Skin.Crystal);
-  else {
-    add(x, z, 3.4, 3.4, 0.5, 3.6, 8, 0.9, Skin.Solid);
-    add(x, z, 1.7, 1.7, 3.6, rng.range(15, 26), style === 'brass' ? 4 : 8, 0.45, Skin.Metal);
-  }
-  for (const [sx, sz] of [[-1, -1], [1, 1], [1, -1], [-1, 1]] as const)
-    if (rng.chance(0.7)) add(x + sx * (x1 - x0) * 0.36, z + sz * (z1 - z0) * 0.36, rng.range(3, 6), rng.range(3, 5), 0, rng.range(3.6, 5), 4, 1, Skin.Ribbon);
 }
 
 // ---------------------------------------------------------------------------------------------

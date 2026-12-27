@@ -1,0 +1,97 @@
+// Plays the cities with no human: being taken to places, streets, cars, shops, people and what they ask for.
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/cities.mjs [part ...]   Parts: travel far signs cars drive quarter people favour stills
+export default async (page, shot, base, args) => {
+  const part = (p) => !args.length || args.includes(p);
+  page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
+  page.on('console', (m) => { if (m.type() === 'error' || m.text().includes('THREE.')) console.log('CONSOLE', m.text().slice(0, 600)); });
+  await page.routeWebSocket(/.*/, () => {});
+  await page.goto(`${base}/?manual&quality=${process.env.Q ?? 'low'}`);
+  await page.waitForFunction(() => window.andromeda, null, { timeout: 120000 });
+  await page.evaluate(() => {
+    const g = window.andromeda, w = g.world, draw = w.draw.bind(w), f = g.flight;
+    w.autoScale = false;
+    window.V = f.pos.constructor;
+    window.run = async (secs, dt = 1 / 30, each) => { w.draw = () => {}; let n = 0; for (let t = 0; t < secs; t += dt) { each?.(g); g.step(dt); if (++n % 20 === 0 || w.pool.pending > 20 || g.locals.city?.busy) await new Promise((r) => setTimeout(r, 1)); } w.draw = draw; };
+    window.see = async () => {
+      document.querySelectorAll('.hud-banner.on').forEach((e) => e.classList.remove('on')); w.draw = () => {};
+      for (let i = 0; i < 900; i++) { g.step(1e-4); await new Promise((r) => setTimeout(r, 4)); if (!w.pool.pending && !g.locals.city?.busy && i > 40) break; }
+      g.fade = 1; w.draw = draw; g.step(1e-4); w.renderer.getContext().finish();
+      return { mode: g.mode, fly: f.mode, tris: w.renderer.info.render.triangles, calls: w.renderer.info.render.calls, prompts: prompts() };
+    };
+    window.until = async (cond, max = 160, each) => { let t = 0; while (!cond(g) && t < max) { await window.run(0.5, 1 / 30, each); t += 0.5; } return cond(g) ? t : `gave up after ${t}`; };
+    window.tap = async (c) => { g.input.fake(c, true); await window.run(0.04); g.input.fake(c, false); };
+    window.lines = () => [document.querySelector('.talk b')?.textContent, document.querySelector('.talk-line')?.textContent, ...[...document.querySelectorAll('.talk button')].map((b) => b.innerText.replace(/\n/g, ' '))];
+    window.prompts = () => [...document.querySelectorAll('.hud-prompt')].map((e) => e.textContent);
+    window.toasts = () => [...document.querySelectorAll('.hud-toast')].map((e) => e.textContent);
+    window.tags = () => [...document.querySelectorAll('.hud-mark')].filter((e) => e.style.display !== 'none' && !e.hidden).map((e) => e.innerText.replace(/\n/g, ' | ')).filter(Boolean);
+    // Turns the world until the sun stands at about this height over `d`, planet axes.
+    window.hour = (b, d, want) => { let best = 0, bm = 9; for (let i = 0; i < 90; i++) { w.spinPlanets(g.time + (i / 90) * b.def.day); const u = d.clone().normalize().applyQuaternion(b.quat).dot(b.sunDir); if (Math.abs(u - want) < bm) { bm = Math.abs(u - want); best = (i / 90) * b.def.day; } } g.time += best; w.spinPlanets(g.time); return bm; };
+    // Metres between the ship and where it was meant to go.
+    window.off = (key) => { const m = g.locals.marks.find((q) => q.key === key); return m && Math.round(f.pos.distanceTo(m.pos) - m.radius); };
+    // To the n-th capital, or the first with cities or an all-city world.
+    window.capital = async (kind = 'city') => {
+      const { decodeAddress } = await import('/src/universe/galaxy.ts');
+      if (g.mode === 'foot') g.board();
+      for (const p of g.save.places) { g.arrive(decodeAddress(p.address), -1); const M = g.locals.marks; if (kind === 'city' ? M.some((m) => m.city) : M.some((m) => m.body.terrain?.cityWorld)) break; }
+      await run(1); return g.world.sys.star.name;
+    };
+    window.CAPS = g.save.places.map((p) => p.name);
+    g.start?.(true);
+  });
+  const go = async (name, fn, arg) => { const t = Date.now(); const r = await page.evaluate(fn, arg).catch((e) => `FAILED ${e.message.split('\n')[0]}`); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
+  const look = async (name) => { console.log(name, JSON.stringify(await page.evaluate(() => see()).catch((e) => e.message))); await shot(name); };
+
+  if (part('travel')) {
+    await go('here', async () => { await capital('world'); const g = andromeda; return [CAPS, g.mode, g.world.sys.star.name, g.locals.marks.map((m) => `${m.key} ${m.name} ${m.kind}`)]; });
+    const keys = await go('keys', () => { const M = andromeda.locals.marks, one = (f) => M.find(f)?.key; return [one((m) => m.city), one((m) => m.station), one((m) => !m.station && !m.city && m.body.terrain?.cityWorld), one((m) => !m.station && !m.city && !m.body.giant && !m.body.terrain?.cityWorld), one((m) => !m.station && !m.city && m.body.giant)].filter(Boolean); });
+    for (const k of keys) for (const how of ['appear', 'warp']) {
+      await go(`${how} ${k}`, async ([k, how]) => { const g = andromeda, f = g.flight; g.travel(k, how); const t = await until((g) => g.mode === 'ship' && (f.mode === 'landed' || (g.locals.marks.find((m) => m.key === k).body.giant && !f.auto)), 120); return [t, f.mode, off(k), g.deals.port?.name, g.fade.toFixed(2), document.querySelector('.hud-place')?.innerText]; }, [k, how]);
+      if (how === 'appear') await look(`travel-${k}`);
+    }
+    await go('foot', async () => { const g = andromeda, c = g.locals.marks.filter((m) => m.city || m.station); await tap('KeyE'); const a = g.mode; g.travel(c.at(-1).key, 'appear'); await run(1); return [a, c.at(-1).name, g.mode, g.flight.mode, off(c.at(-1).key)]; });
+  }
+  if (part('far')) {
+    await go('far', async () => { const g = andromeda; await capital(); const n = g.deals.neighbours.find((n) => n.ports.length > 1), p = n.ports.at(-1); g.travel(p.key, 'appear', n.star); await run(1); const a = [n.star.name, p.name, g.flight.mode, g.deals.port?.name]; const n2 = g.deals.neighbours[0], q = n2.ports[0]; g.travel(q.key, 'warp', n2.star); const t = await until((g) => g.mode === 'ship' && g.flight.mode === 'landed', 120); return [...a, t, q.name, g.deals.port?.name, toasts()]; });
+    await go('desk', async () => { await tap('KeyN'); return [...document.querySelectorAll('.desk-list li')].slice(0, 5).map((e) => e.innerText.replace(/\n/g, ' ')); });
+    await shot('desk');
+  }
+  // Somewhere on the ground: `kind` 'world' or 'city', in daylight or not.
+  const land = (kind, sun = 0.5) => go(`land ${kind}`, async ([kind, sun]) => {
+    const g = andromeda, f = g.flight; await capital(kind); const m = g.locals.marks.find((m) => (kind === 'city' ? m.city : !m.city && !m.station && m.body.terrain?.cityWorld));
+    hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), sun);
+    g.travel(m.key, 'appear'); await until((g) => f.mode === 'landed', 20); await tap('KeyE'); await run(1); await until((g) => !g.locals.city.busy && !g.world.pool.pending, 10); return [m.name, g.mode, g.locals.city.traffic.tiles.size];
+  }, [kind, sun]);
+  // Stands on the nearest pavement by the road, looking along it.
+  const kerb = () => go('kerb', async () => {
+    const g = andromeda, w = g.walker, b = w.on.body, T = g.locals.city.traffic; let r = null, n = 60;
+    r = T.ride(w.pos, 400); if (!r) return 'no cars';
+    w.pos.copy(r.pos).addScaledVector(r.up, 0.5).addScaledVector(new V().copy(r.up).cross(r.fwd), -3.2 * 1); const look = r.fwd.clone().applyQuaternion(b.quat); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), look); await run(0.5); return [r.moving, r.seed, prompts()];
+  });
+  for (const kind of ['world', 'city']) if (part(`cars-${kind}`)) {
+    await land(kind, 0.4); await kerb();
+    await look(`cars-${kind}-0`);
+    for (const i of [1, 2]) { await page.evaluate(() => run(1)); await look(`cars-${kind}-${i}`); }
+    // Follows whoever is about for a while, and says how often somebody vanished or turned up near by.
+    await go(`count ${kind}`, async () => { const g = andromeda, T = g.locals.city.traffic; let seen = 0; for (let i = 0; i < 40; i++) { await run(0.25); const r = T.ride(g.walker.pos, 60); if (r?.moving) seen++; } return [seen, T.tiles.size, [...T.tiles.values()].reduce((n, t) => n + t.lots.reduce((m, l) => m + l.data.count, 0), 0)]; });
+  }
+  for (const kind of ['world', 'city']) if (part(`drive-${kind}`)) {
+    await land(kind, 0.4); await kerb();
+    await go('in', async () => { const g = andromeda; await run(0.3); const a = prompts(); await tap('KeyE'); await run(0.5); return [a, !!g.cars.at, prompts(), toasts()]; });
+    await look(`drive-${kind}-0`);
+    await go('drive', async () => { const g = andromeda, C = g.cars, p = C.at.pos.clone(); g.input.fake('KeyW', true); const v = []; for (let i = 0; i < 6; i++) { await run(0.5); v.push([+C.speed.toFixed(1), +C.height(g.walker.on).toFixed(2)]); } return [v, p.distanceTo(C.at.pos).toFixed(0)]; });
+    await look(`drive-${kind}-1`);
+    await go('up', async () => { const g = andromeda, C = g.cars; g.input.fake('Space', true); await run(4); g.input.fake('Space', false); g.input.fake('KeyD', true); await run(0.7); g.input.fake('KeyD', false); await run(1); return [C.speed, C.height(g.walker.on)]; });
+    await look(`drive-${kind}-2`);
+    await go('far', async () => { const g = andromeda, C = g.cars; g.input.fake('ShiftLeft', true); await run(8); g.input.fake('ShiftLeft', false); return [C.speed, C.height(g.walker.on), g.focus().distanceTo(g.flight.pos)]; });
+    await go('down', async () => { const g = andromeda, C = g.cars; g.input.fake('KeyW', false); g.input.fake('KeyC', true); await run(14); g.input.fake('KeyC', false); const h = C.height(g.walker.on), s = C.speed; await tap('KeyE'); await run(1); return [h, s, g.mode, !!C.at, C.left.length, prompts()]; });
+    await look(`drive-${kind}-3`);
+  }
+  if (part('signs')) {
+    await go('orbit', async () => { const g = andromeda; await capital('city'); const m = g.locals.marks.find((m) => m.city), b = m.body; hour(b, new V(m.city.x, m.city.y, m.city.z), 0.6); g.locals.update(0, g.time, g.focus(), g.flight.vel, g.camPos); const up = m.pos.clone().sub(b.pos).normalize(), s = new V(0, 1, 0).cross(up).normalize(); window.B = b; window.M = m; g.flight.place(b.pos.clone().addScaledVector(up.clone().addScaledVector(s, 0.5).normalize(), b.def.radius * 2.4), b.pos); g.flight.vel.set(0, 0, 0); await run(0.3); return tags(); });
+    await look('signs-orbit');
+    await go('air', async () => { const g = andromeda, up = M.pos.clone().sub(B.pos).normalize(), s = new V(0, 1, 0).cross(up).normalize(), d = up.clone().addScaledVector(s, 30e3 / B.def.radius).normalize(); g.flight.place(d.clone().multiplyScalar(B.def.radius + 3000).add(B.pos), M.pos, d); g.flight.vel.set(0, 0, 0); g.flight.throttle = 0; await run(1.5); return tags(); });
+    await look('signs-air');
+    await go('away', async () => { const g = andromeda, up = M.pos.clone().sub(B.pos).normalize(), s = new V(0, 1, 0).cross(up).normalize(), d = up.clone().addScaledVector(s, 60e3 / B.def.radius).normalize(); g.flight.place(d.clone().multiplyScalar(B.def.radius + 2500).add(B.pos), d.clone().multiplyScalar(B.def.radius + 2500).add(B.pos).addScaledVector(s, 9000), d); g.flight.vel.set(0, 0, 0); await run(1); return tags(); });
+    await look('signs-away');
+  }
+};

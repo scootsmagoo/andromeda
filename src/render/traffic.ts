@@ -568,11 +568,11 @@ export class Traffic {
     e.normalize().applyAxisAngle(u, rng.range(0, 6.28));
     const nCl = 4 + Math.round(this.busy * 7), nRo = 6 + Math.round(this.busy * 14);
     if (climbs < nCl && (fresh || rng.chance(0.6))) {
-      const down = rng.chance(0.4), base = R + best.h, h0 = down ? 13e3 : fresh ? rng.range(500, 7000) : 420, out = down ? 15e3 : fresh ? h0 * 1.1 : 300;
+      const down = rng.chance(0.4), base = R + best.h, h0 = down ? 13e3 : fresh ? rng.range(500, 7000) : 25, out = down ? 15e3 : fresh ? h0 * 1.1 : Math.min(best.radius, 4000) * rng.range(0.15, 0.6);
       const p = u.clone().multiplyScalar(base + h0).addScaledVector(e, out), s = this.spawn(rng.weighted([['courier', 5], ['shuttle', 3], ['freighter', 2]] as const), 'climb', p, body);
       if (s) {
         s.leg = down ? -1 : 1;
-        s.goal.copy(u).multiplyScalar(base + (down ? 380 : 22e3)).addScaledVector(e, down ? 0 : 24e3);
+        s.goal.copy(u).multiplyScalar(base + (down ? 12 : 22e3)).addScaledVector(e, down ? Math.min(best.radius, 4000) * rng.range(0.15, 0.6) : 24e3);
         s.v.copy(s.goal).sub(s.p).normalize();
         this.face(s, s.v, 1);
         s.v.multiplyScalar(s.top * (down ? 1.2 : fresh ? 1 : 0.4));
@@ -580,8 +580,8 @@ export class Traffic {
       }
     }
     for (let i = rounds; i < nRo; i++) {
-      const h = rng.range(0, 6.28), r = Math.min(best.radius, 5000) * rng.range(0.35, 1.25), v = u.clone().cross(e), y = rng.range(620, 1700);
-      const s = this.spawn(rng.chance(0.12) ? 'interceptor' : rng.chance(0.8) ? 'shuttle' : 'courier', 'circle', u.clone().multiplyScalar(R + best.h + y).addScaledVector(e, Math.cos(h) * r).addScaledVector(v, Math.sin(h) * r), body);
+      const h = rng.range(0, 6.28), r = Math.min(best.radius, 5000) * rng.range(0.35, 1.25), v = u.clone().cross(e), y = rng.range(620, 1700), come = fresh ? 0 : 11e3; // Latecomers fly in from out of sight.
+      const s = this.spawn(rng.chance(0.12) ? 'interceptor' : rng.chance(0.8) ? 'shuttle' : 'courier', 'circle', u.clone().multiplyScalar(R + best.h + y).addScaledVector(e, Math.cos(h) * (r + come)).addScaledVector(v, Math.sin(h) * (r + come)), body);
       if (!s) break;
       s.goal.copy(u).multiplyScalar(R + best.h);
       s.offset.set(r, y, rng.chance(0.5) ? 1 : -1);
@@ -673,7 +673,7 @@ export class Traffic {
         if (gap < room) { c.copy(s.p).sub(st.pos).normalize(); w.addScaledVector(c, s.top * 1.4 * (1 - gap / room)); }
       }
     } else {
-      const over = s.p.length() - s.body.def.radius - s.ground, floor = s.job === 'climb' ? 260 : 420;
+      const over = s.p.length() - s.body.def.radius - s.ground, floor = s.job === 'climb' ? (s.leg < 0 ? 0 : 60) : 420;
       if (over < floor) w.addScaledVector(b.copy(s.p).normalize(), (1 - over / floor) * 90);
     }
   }
@@ -829,8 +829,9 @@ export class Traffic {
         want.copy(s.goal).sub(s.p);
         const d = want.length(), high = s.p.length() - s.body!.def.radius - s.ground;
         if (s.leg > 0 && high > 12e3) this.warpOut(s);
-        if (s.leg < 0 && d < 260) { s.here = Math.max(0, s.here - dt * 0.6); if (s.here <= 0) { this.drop(s); return; } }
-        want.multiplyScalar((s.leg > 0 ? s.top * (0.6 + 0.6 * smoothstep(400, 5000, high)) : clamp(d * 0.12, 24, s.top * 1.2)) / Math.max(d, 1));
+        // Down among the roofs before it is gone, not in mid air.
+        if (s.leg < 0 && d < 45) { s.here = Math.max(0, s.here - dt * 0.6); if (s.here <= 0) { this.drop(s); return; } }
+        want.multiplyScalar((s.leg > 0 ? s.top * (0.6 + 0.6 * smoothstep(400, 5000, high)) : clamp(d * 0.12, 20, s.top * 1.2)) / Math.max(d, 1));
         break;
       }
       case 'circle': {

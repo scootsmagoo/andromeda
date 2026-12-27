@@ -105,6 +105,8 @@ export class Flight {
   private seen = { of: null as Quarry | null, pos: V() };
   /** Long descents aim here until the town's own pads are known. */
   private seek: { x: number; y: number; z: number } | null = null;
+  /** Coming down in no time at all, as soon as it is known where. */
+  snap = false;
 
   /** Speed and turning against the first ship's, and the size of this one. */
   perf: { speed: number; turn: number; clearance: number; radius: number; /** Too large to go indoors or to land. */ big?: boolean } = { speed: 1, turn: 1, clearance: 2.65, radius: 10 };
@@ -517,7 +519,31 @@ export class Flight {
     else this.mode = 'fly';
   }
 
+  /**
+   * Hangs the ship over a place on a world, already on its way down to it. `at` is in planet axes. With `now` it is
+   * down as soon as there is somewhere to stand. False if there is nowhere: the ship is left up there.
+   */
+  drop(n: PlanetBody, at: { x: number; y: number; z: number }, alt: number, now: boolean, town: boolean): boolean {
+    const dir = V().set(at.x, at.y, at.z).normalize(), up = dir.clone().applyQuaternion(n.quat), h = Math.max(n.heightAt(dir), 0);
+    const pos = up.clone().multiplyScalar(n.def.radius + h + alt).add(n.pos), side = V().set(0, 1, 0).cross(up).normalize();
+    this.place(pos, pos.clone().addScaledVector(side, 1000), up);
+    this.vel.set(0, 0, 0);
+    this.throttle = 0;
+    this.attached = n;
+    this.lastSpin.copy(n.quat);
+    this.groundCache.t = -1;
+    this.last.set(0, 0, 0);
+    this.seek = null;
+    if (this.perf.big) return false;
+    if (town) this.descend(n, dir);
+    else if (this.findSpot(n) || this.findSpot(n, 160_000)) this.mode = 'landing';
+    else return false;
+    this.snap = now;
+    return true;
+  }
+
   place(pos: THREE.Vector3, look: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)) {
+    this.snap = false;
     this.pos.copy(pos);
     lookQuat(look.clone().sub(pos), up, this.quat);
     this.vel.copy(look).sub(pos).normalize().multiplyScalar(2000);
@@ -848,6 +874,10 @@ export class Flight {
     const up = V().copy(L.dir).applyQuaternion(n.quat);
     const goal = V().copy(up).multiplyScalar(n.def.radius + L.h).add(n.pos);
     goal.addScaledVector(V().copy(L.up).applyQuaternion(n.quat), this.perf.clearance);
+    if (this.snap && !this.seek) {
+      this.pos.copy(goal);
+      this.gear = 1;
+    }
     const rel = V().copy(goal).sub(this.pos);
     const down = -rel.dot(up);
     const flat = rel.clone().addScaledVector(up, down);
@@ -882,7 +912,9 @@ export class Flight {
     if (down > 1500) fwd.addScaledVector(up, -0.9);
     lookQuat(fwd, nrm, q2);
     this.quat.slerp(q2, damp(down > 1200 ? 1.2 : 2.4, dt));
-    if (down < 0.12 && off < 1.5 && !this.seek) {
+    if (this.snap && this.seek) this.vel.set(0, 0, 0);
+    if ((down < 0.12 && off < 1.5 && !this.seek) || (this.snap && !this.seek)) {
+      this.snap = false;
       this.pos.copy(goal);
       this.quat.copy(q2);
       this.mode = 'landed';

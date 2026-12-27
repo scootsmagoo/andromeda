@@ -7,11 +7,12 @@ import { FITS, MODEL, MODELS, WEAPONS, modelOf, readPrize, resale, type ShipId }
 import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { KEEPER_LABEL, type KeeperRole } from '../universe/keepers';
 import { FACTIONS } from '../universe/civ';
+import { BUILD, CLAIM, moodName, needs, repairCost, tally, tierName, type Built, type Colony } from '../universe/colony';
 import { LEVELS, PIRATE_SIDE, sideName, type Bounty } from '../universe/trouble';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Neighbour, type Port } from '../universe/trade';
 import { el, fmtDist } from './dom';
 
-export type Tab = 'journal' | 'places' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
+export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
 /** Somewhere the ship can go in this system. */
 export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean }
 export interface Story {
@@ -39,16 +40,18 @@ export interface DeskHooks {
   pursue(): void;
   /** Has one of the crew come along on foot, or stay. */
   bring(id: string, on: boolean): void;
+  /** The player's own colonies, and what can be done with them from here. */
+  homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony): void; local(c: Colony): boolean };
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
 }
-const TABS: [Tab, string][] = [['journal', 'Journal'], ['places', 'Places'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
+const TABS: [Tab, string][] = [['journal', 'Journal'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
 const ly = (n: number) => `${n.toFixed(1)} light years`;
 
 /** What anybody can look up without leaving the ship. The rest is across a counter from somebody. */
-const OWN: readonly Tab[] = ['journal', 'places', 'work', 'hunt', 'ship'];
+const OWN: readonly Tab[] = ['journal', 'places', 'colony', 'work', 'hunt', 'ship'];
 
 /** The one screen for getting around and getting paid. The game waits while it is open. */
 export class Desk {
@@ -114,7 +117,7 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ journal: () => this.journal(), places: () => this.places(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ journal: () => this.journal(), places: () => this.places(), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
   private act(name: string, fn: () => void, why: string | null = null, cls = '') {
@@ -183,6 +186,36 @@ export class Desk {
       wild.length ? el('h3', '', 'Other worlds here') : '',
       wild.length ? el('ul', 'desk-list', ...wild.map(row)) : '',
     ].filter((x) => x !== '') as HTMLElement[];
+  }
+
+  // ---- Colonies
+
+  private colonies() {
+    const H = this.on.homes, all = H.list(), here = H.here();
+    if (!all.length) return [el('h3', '', 'Colonies'), this.empty(`You have no land yet. Walk to somewhere you like on almost any world and press C. A claim costs ${cr(CLAIM)}, one to a world, and comes with a charter house. Build a landing pad next and people will start to arrive.`)];
+    return [...all].sort((a, b) => +(b === here) - +(a === here)).flatMap((c) => {
+      const t = tally(c), want = needs(c, t).slice(0, 3), hurt = c.built.filter((q) => q.hurt), near = c === here, name = el('input'), n = c.folk.length;
+      name.value = c.name;
+      name.maxLength = 24;
+      name.setAttribute('aria-label', 'Name of the colony');
+      name.onchange = () => { H.rename(c, name.value); this.show(this.tab); };
+      const bar = (label: string, v: number, max: number, text: string) => { const i = el('i'); i.style.width = `${Math.max(2, Math.min(1, v / Math.max(1, max)) * 100)}%`; return el('div', 'desk-stat', el('span', '', label), el('div', '', i), el('span', '', text)); };
+      return [
+        el('h3', 'colony-name', name, el('em', '', `${tierName(n)} on ${c.world}${H.local(c) ? '' : `, ${c.system}`}`)),
+        el('div', 'colony',
+          el('div', '',
+            bar('People', n, t.beds, `${n} of ${t.beds} beds`), bar('Mood', c.mood, 100, moodName(c.mood)), bar('Power', t.made, Math.max(t.used, t.made), `${Math.round(t.made)} made, ${t.used} used`),
+            bar('Food', t.feeds, Math.max(n, t.feeds), `feeds ${Math.floor(t.feeds)}`), bar('Work', Math.min(n, t.jobs), t.jobs, `${Math.min(n, t.jobs)} of ${t.jobs} jobs`), bar('Store', t.stocked, t.store, `${t.stocked} of ${t.store}`),
+            el('p', 'desk-tip', want.length ? `${want.map((w) => w.text).join('. ')}.` : 'Nobody has a single complaint. It is unnerving.')),
+          el('ul', 'desk-list', ...c.log.slice(0, 5).map((l) => el('li', '', el('span', '', l.text))))),
+        el('ul', 'desk-list',
+          el('li', 'on', el('div', 'grow', el('b', '', cr(Math.floor(c.till))), el('span', '', 'In the till: rent, taxes and whatever the freighter paid')), near || H.local(c) ? '' : this.act(`Warp to ${c.system}`, () => H.visit(c), this.on.grounded()),
+            !near && H.local(c) && this.act('Take me there', () => H.visit(c), this.on.grounded()), this.act('Collect', () => H.collect(c), c.till < 1 ? 'Nothing yet' : null, 'primary')),
+          ...Object.entries(c.stock).filter(([, k]) => k > 0).map(([g, k]) => el('li', '', el('div', 'grow', el('b', '', GOOD[g]!.name), el('span', '', `Worth about ${cr(GOOD[g]!.base)} each if you carry it yourself`)), el('span', 'num', `${k} units`), near && this.act('Load the ship', () => H.load(c, g), H.loading() ? null : 'Land the ship here first'))),
+          el('li', '', el('div', 'grow', el('b', '', 'Freighters'), el('span', '', c.sell ? 'Call every eight minutes and buy what is in store, at a freighter’s price' : 'Told to leave the warehouse alone')), this.act(c.sell ? 'Keep it all for me' : 'Sell for me', () => { c.sell = !c.sell; })),
+          ...hurt.map((q) => el('li', '', el('div', 'grow', el('b', '', BUILD[q.k].name), el('em', 'hot', 'Damaged')), el('span', 'num', cr(repairCost(q))), this.act('Mend', () => H.mend(c, q), repairCost(q) > this.d.p.credits ? 'Not enough credits' : null)))),
+      ];
+    });
   }
 
   // ---- Market

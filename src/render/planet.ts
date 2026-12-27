@@ -9,7 +9,7 @@ import { GRID, TILE, chunkIndex, type ChunkResult, type ScatterResult } from '..
 import type { BuildJob, BuildPool } from '../workers/pool';
 import { giantMaterial, ringMesh } from './celestial';
 import { FloraKit } from './flora';
-import { makeLit, makeScars, terrainMaterial, type LitUniforms } from './lit';
+import { LAMPS, makeLit, makeScars, terrainMaterial, type LitUniforms } from './lit';
 import type { PlanetView, QualitySpec } from './pipeline';
 import { SCARS } from './shaders/scar';
 import type { SharedTextures } from './textures';
@@ -125,6 +125,50 @@ export class PlanetBody {
     };
   }
 
+  /** Lamps people have put up, planet axes: the nearest few light the ground. `dim` is how they look to an eye used to the dark. */
+  lamps: { pos: THREE.Vector3; rgb: readonly [number, number, number]; reach: number }[] = [];
+  dim = 1;
+  private light(cam: THREE.Vector3, viewRot: THREE.Matrix4) {
+    const L = this.lit;
+    if (!this.lamps.length) { L.uLampN.value = 0; return; }
+    const near = this.lamps.map((l) => ({ l, d: l.pos.distanceTo(cam) - l.reach })).filter((q) => q.d < 260).sort((a, b) => a.d - b.d).slice(0, LAMPS);
+    L.uLampN.value = near.length;
+    near.forEach(({ l, d }, i) => {
+      tmpA.copy(l.pos).applyQuaternion(this.quat).add(this.group.position).applyMatrix4(viewRot);
+      L.uLamp.value[i]!.set(tmpA.x, tmpA.y, tmpA.z, l.reach);
+      // The last of them fades in, so that walking along a street does not flick switches.
+      const k = this.dim * (near.length < LAMPS ? 1 : Math.min(1, Math.max(0, (near[LAMPS - 1]!.d - d) / 8 + (i < LAMPS - 1 ? 0.15 : 0))));
+      L.uLampC.value[i]!.set(l.rgb[0] * k, l.rgb[1] * k, l.rgb[2] * k);
+    });
+  }
+
+  /** Ground somebody has built on, planet axes: nothing grows inside these. */
+  private plots: { pos: THREE.Vector3; r: number }[] = [];
+  set cleared(list: { pos: THREE.Vector3; r: number }[]) {
+    this.plots = list;
+    // Whatever is already standing there comes down.
+    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group);
+  }
+  get cleared() { return this.plots; }
+  private weed(g: THREE.Group) {
+    if (!this.plots.length) return;
+    const near = this.plots.filter((p) => p.pos.distanceTo(g.position) < 3000);
+    if (!near.length) return;
+    for (const c of g.children) {
+      const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
+      let hit = false;
+      for (let i = 0; i < m.count * 16; i += 16) for (const p of near) {
+        const dx = a[i + 12]! + x0 - p.pos.x, dy = a[i + 13]! + y0 - p.pos.y, dz = a[i + 14]! + z0 - p.pos.z;
+        if (dx * dx + dy * dy + dz * dz > p.r * p.r) continue;
+        // Shrunk to nothing where it stands: cheaper than closing the ranks.
+        for (let q = 0; q < 12; q++) a[i + q] = 0;
+        hit = true;
+        break;
+      }
+      if (hit) m.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   spin(time: number) {
     this.quat.setFromAxisAngle(this.axis, ((time / this.def.day) * TAU + this.def.phase) % TAU);
     if (this.giant || this.ring) {
@@ -183,6 +227,7 @@ export class PlanetBody {
 
     this.lit.uPC.value.copy(this.group.position).applyMatrix4(viewRot);
     this.lit.uSunV.value.copy(this.sunDir).applyMatrix4(viewRot);
+    if (detail) this.light(local, viewRot); else this.lit.uLampN.value = 0;
     if (this.gmat) {
       const u = this.gmat.uniforms;
       (u.uSunW!.value as THREE.Vector3).copy(this.sunDir);
@@ -283,6 +328,8 @@ export class PlanetBody {
       s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y }, 0.4 + edge / 400, (r) => {
         s.job = null;
         s.group = this.flora!.instantiate(r as ScatterResult, n.size);
+        s.group.userData.scatter = true;
+        this.weed(s.group);
         this.group.add(s.group);
       });
       return s;

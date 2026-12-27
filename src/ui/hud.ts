@@ -62,13 +62,19 @@ export class Hud {
   private menuL = el('ol');
   private menuBox = el('div', 'hud-menu', this.menuT, this.menuL);
   private menuKey = '';
+  private stripT = el('b');
+  private stripP = el('p');
+  private stripW = el('em');
+  private stripL = el('ol');
+  private strip = el('div', 'hud-strip', el('div', '', this.stripT, this.stripW), this.stripP, this.stripL);
+  private stripKey = '';
   private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement }>();
   private layer = el('div');
   private bannerTimer = 0;
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.flash, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
+    this.root.append(this.flash, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
     parent.append(this.root);
   }
 
@@ -161,6 +167,19 @@ export class Hud {
     this.menuBox.classList.toggle('on', !!items);
     setText(this.menuT, title);
     this.menuL.replaceChildren(...(items ?? []).map((t, i) => el('li', '', el('kbd', '', String(i + 1)), t)));
+  }
+  /** What can be built, along the bottom, with the one in hand lit. Null puts it away. */
+  setStrip(s: { items: { name: string; cost: string; on: boolean; off: boolean }[]; title: string; note: string; why: string } | null) {
+    this.root.classList.toggle('building', !!s);
+    if (!s) return;
+    setText(this.stripT, s.title);
+    setText(this.stripP, s.note);
+    setText(this.stripW, s.why);
+    const k = s.items.map((i) => `${i.name}${+i.on}${+i.off}`).join();
+    if (k === this.stripKey) return;
+    this.stripKey = k;
+    this.stripL.replaceChildren(...s.items.map((i) => el('li', `${i.on ? 'on' : ''}${i.off ? ' no' : ''}`, el('span', '', i.name), el('small', '', i.cost))));
+    this.stripL.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
   setPrompts(list: [string, string][]) {
     const k = list.map((p) => p.join(':')).join('|');

@@ -13,6 +13,7 @@ import { cityPort, stationPorts, type Port } from '../universe/trade';
 import { TYPE_LABEL } from '../universe/system';
 import type { Mark } from './flight';
 import type { Footing } from './footing';
+import type { Post } from '../universe/keepers';
 import { People, type Company, type Guest, type Path } from './people';
 
 export const STATION_LABEL: Record<StationKind | 'flagship', string> = { flagship: 'Command ship', ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
@@ -31,6 +32,8 @@ export class Locals {
   guests: () => Guest[] = () => [];
   /** The market on the landing field. */
   bazaar: Bazaar | null = null;
+  /** The player's own colony underfoot: who walks where, and who minds the shop. */
+  home: { body: PlanetBody; walks(): Path[]; company(): Company; posts: Post<THREE.Vector3>[]; count(): number; seed: number; faction: number } | null = null;
   /** Battles, bounties and worse. */
   extra: Mark[] = [];
   traffic: Traffic | null = null;
@@ -120,7 +123,14 @@ export class Locals {
       this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null, undefined, own || prize ? [] : this.guests());
       return;
     }
-    const b = on.body!, city = this.city;
+    const b = on.body!, city = this.city, home = this.home;
+    if (home?.body === b) {
+      // The list of counters is the colony's own, so a stall that opens gets its keeper there and then.
+      this.people = new People(this.world, on, home.faction, () => home.walks(), 70, home.seed, home.company(), home.posts, home.seed);
+      this.crowded = true;
+      this.people.refresh(home.count());
+      return;
+    }
     if (!city || !b.terrain || (!b.terrain.cityWorld && !b.terrain.cities.length)) return;
     const p0 = new THREE.Vector3();
     this.people = new People(this.world, on, city.faction.id, (p) => {
@@ -128,7 +138,11 @@ export class Locals {
       return city.layout.walks(p0.x, p0.y, p0.z, 190, 90).map((w) => ({ pos: new THREE.Vector3(...w.dir).multiplyScalar(b.def.radius + w.h), dir: new THREE.Vector3(...w.along), length: w.length }));
     }, 115, b.def.seed, null, this.bazaar?.body === b ? this.bazaar.posts : null, this.house, this.bazaar?.body === b ? this.guests() : []);
   }
+  /** Somebody has moved in, or something has been built. */
+  refresh() { if (this.home && this.people && this.crowded) this.people.refresh(this.home.count()); }
+  private crowded = false;
   part() {
+    this.crowded = false;
     this.people?.dispose();
     this.people = null;
   }

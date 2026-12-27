@@ -157,3 +157,20 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-bark.on { opacity: 1; }
 .hud-bark b { font-weight: 600; color: var(--gold); margin-right: 9px; }
 .hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark:not(.call) { visibility: hidden; }
+
+/* What to build, along the bottom. */
+.hud-strip { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(1100px, calc(100% - 48px)); display: none; text-align: center; }
+.hud.building .hud-strip { display: block; }
+.hud.building .hud-prompt { bottom: 34px; }
+.hud.building :is(.hud-flight, .hud-gauges, .hud-place, .hud-hint) { display: none; }
+.hud-strip b { font-size: 22px; font-weight: 600; }
+.hud-strip em { font-style: normal; font-weight: 600; color: var(--red); margin-left: 12px; }
+.hud-strip em:empty { display: none; }
+.hud-strip p { font-size: 17px; margin: 2px auto 10px; max-width: 70ch; }
+.hud-strip ol { list-style: none; margin: 0; padding: 0; display: flex; justify-content: safe center; gap: 5px; overflow: hidden; }
+.hud-strip li { flex: 0 0 auto; padding: 5px 11px 6px; border-radius: 4px; background: rgb(14 13 18 / 0.66); text-shadow: none; line-height: 1.2; }
+.hud-strip li span { display: block; font-size: 16px; }
+.hud-strip li small { font-size: 14px; color: var(--dim); }
+.hud-strip li.on { background: var(--gold); color: #14110c; }
+.hud-strip li.on small { color: inherit; }
+.hud-strip li.no:not(.on) { opacity: 0.45; }

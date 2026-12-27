@@ -69,6 +69,8 @@ export class Flight {
   stations: Deck[] = [];
   /** Buildings on the world below, when it has any. */
   city: CityLayout | null = null;
+  /** The player's own colony on the world below: where to come down, and what not to come down on. */
+  plot: { body: PlanetBody; origin: THREE.Vector3; berth(size: number): { dir: THREE.Vector3; h: number; fwd: THREE.Vector3 } | null; roof(d: THREE.Vector3): number } | null = null;
   /** Set from the start of a docking run until the ship is clear again. */
   berth: { station: Deck; dock: Dock; /** Lying alongside, outside, instead of on a pad. */ aside?: boolean } | null = null;
   attached: PlanetBody | null = null;
@@ -137,9 +139,11 @@ export class Flight {
   }
 
   private roof(p: THREE.Vector3) {
-    if (!this.city) return -Infinity;
-    const l = this.body.toLocal(p, V()).normalize();
-    return this.city.roof(l.x, l.y, l.z);
+    const P = this.plot?.body === this.body ? this.plot : null;
+    if (!this.city && !P) return -Infinity;
+    const l = this.body.toLocal(p, V()), near = P && l.distanceTo(P.origin) < 400;
+    l.normalize();
+    return Math.max(this.city?.roof(l.x, l.y, l.z) ?? -Infinity, near ? P.roof(l) : -Infinity);
   }
   /** Metres to the nearest station's hull, roughly. */
   stationGap(p = this.pos) {
@@ -264,6 +268,7 @@ export class Flight {
   }
   /** Swaps the rough goal for a real pad once the streets are laid out. */
   private settleOn(n: PlanetBody) {
+    if (this.seek && this.plotNear(n, a.set(this.seek.x, this.seek.y, this.seek.z), 800) && this.takePlot()) { this.seek = null; return; }
     if (!this.seek || !this.city) return;
     const at = this.seek, pad = this.city.pad(at.x, at.y, at.z, 14_000);
     if (!pad) return;
@@ -275,7 +280,18 @@ export class Flight {
     void n;
   }
 
+  private plotNear(n: PlanetBody, dir: THREE.Vector3, reach: number) { return this.plot?.body === n && dir.angleTo(this.plot.origin) * n.def.radius < reach; }
+  private takePlot(): boolean {
+    const s = this.plot!.berth(this.perf.radius);
+    if (!s) return false;
+    this.land.dir.copy(s.dir);
+    this.land.up.copy(s.dir);
+    this.land.h = s.h;
+    this.land.fwd.copy(s.fwd);
+    return true;
+  }
   private findPad(n: PlanetBody): string | null {
+    if (this.plotNear(n, n.toLocal(this.pos, V()), 1500) && this.takePlot()) return 'home';
     if (!this.city) return null;
     const l = n.toLocal(this.pos, V()).normalize();
     // In town, always use the port. Out in the country, only if it is close.
@@ -452,6 +468,7 @@ export class Flight {
       const dir = n.toLocal(p, V()).normalize();
       const h = n.heightAt(dir);
       if (n.def.ocean && h < 2) continue;
+      if (this.plotNear(n, dir, 400) && this.plot!.roof(dir) > -Infinity) continue;
       const { normal, rough } = this.slope(n, dir, h);
       const s = (1 - normal.dot(dir)) * 30 + rough * 0.6 + (r / reach) * 0.4;
       if (normal.dot(dir) < 0.9 || s > best) continue;
@@ -855,7 +872,7 @@ export class Flight {
     const sink = down > 1500 ? down * 0.32 : off > 25 ? Math.min(down * 0.25, 25) * smoothstep(120, 25, off) : clamp(down * 0.62, 0.55, 45);
     const want = flat.multiplyScalar(Math.min(1.1, Math.max(60, off * 0.3) / Math.max(off, 1))).addScaledVector(up, -Math.min(sink, Math.max(down, 0) / Math.max(dt, 1e-3)));
     // Over the rooftops, not through them.
-    const over = this.city ? this.roof(this.pos) + 25 - (this.pos.distanceTo(n.pos) - n.def.radius) : -1;
+    const over = this.city || this.plot ? this.roof(this.pos) + 25 - (this.pos.distanceTo(n.pos) - n.def.radius) : -1;
     if (over > 0 && off > 20) want.addScaledVector(up, Math.min(over, 60));
     this.vel.lerp(want, damp(down < 6 ? 6 : 2.4, dt));
     this.pos.addScaledVector(this.vel, dt);

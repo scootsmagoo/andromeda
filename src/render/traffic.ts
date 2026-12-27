@@ -1233,6 +1233,8 @@ export class Traffic {
   cripple(id: string): boolean { const s = this.ship(id); return !!s && !s.adrift && (this.prizes.cripple(s), true); }
   /** The player has gone aboard uninvited. Whoever cares about that and can see it will now care. */
   trespass(id: string) { const s = this.ship(id); if (s) this.war.trespass(s); }
+  /** Has ships wait somewhere other than where they came in. */
+  gather(ids: string[], at: THREE.Vector3) { for (const id of ids) { const f = this.ship(id)?.fight; if (f) { f.at.copy(at); f.camp = true; } } }
   /** Gone, with no fuss: the player is flying it now. */
   remove(id: string) { const s = this.ship(id); if (s) { s.dead = true; this.drop(s); } }
   /** Blows up, on purpose and to nobody's credit. */

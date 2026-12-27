@@ -227,10 +227,12 @@ export class Life {
     return k * k * (3 - 2 * k) * (0.45 + 0.6 * fl.trees);
   }
   urban(d: THREE.Vector3): number {
-    return this.body.terrain?.urban(d.x, d.y, d.z) ?? 0;
+    return this.settled(d, 90) ? 1 : this.body.terrain?.urban(d.x, d.y, d.z) ?? 0;
   }
+  /** Within `m` metres of somebody's colony. The first plot is the middle of it. */
+  private settled(d: THREE.Vector3, m: number) { const p = this.body.cleared[0]?.pos; return !!p && d.dot(p) / p.length() > Math.cos((m + 60) / this.R); }
   nearCity(d: THREE.Vector3): boolean {
-    return !!this.body.terrain?.cityAt(d.x, d.y, d.z, 1.4);
+    return this.settled(d, 400) || !!this.body.terrain?.cityAt(d.x, d.y, d.z, 1.4);
   }
   site(d: THREE.Vector3): { h: number; slope: number; green: number; urban: number; lava: number } {
     const h = this.height(d), e = 4, up = vp.copy(d);

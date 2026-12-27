@@ -63,6 +63,8 @@ export class People {
   private clerks: Clerk[] = [];
   private gone = new Set<string>();
   private opened = -1;
+  /** Fewer than there is room for, where only so many live. */
+  limit = Infinity;
   /** Crowd slots before the first passer-by. */
   private kept: number;
 
@@ -153,13 +155,16 @@ export class People {
     return out.copy(s.path.pos).addScaledVector(s.path.dir, s.at);
   }
 
+  /** The streets have changed, or who lives in them. Whoever is out stays out. */
+  refresh(limit: number) { this.limit = limit; this.fetched.set(1e12, 0, 0); this.souls.length = Math.min(this.souls.length, limit); }
+
   update(dt: number, time: number, focusWorld: THREE.Vector3, camWorld: THREE.Vector3) {
     const f = this.on.toLocal(focusWorld, foc);
     if (f.distanceTo(this.fetched) > 45 && (this.on.body || !this.paths.length)) {
       const first = !this.paths.length;
       this.paths = this.find(f);
       this.fetched.copy(f);
-      const n = Math.min(this.max, Math.round(this.paths.length * (!this.on.station ? 1.3 : (this.company?.posted(this.paths[0]?.pos ?? f) ?? 0) > 0.5 ? 1.8 : 3)));
+      const n = this.limit < Infinity ? Math.min(this.max, this.limit) : Math.min(this.max, Math.round(this.paths.length * (!this.on.station ? 1.3 : (this.company?.posted(this.paths[0]?.pos ?? f) ?? 0) > 0.5 ? 1.8 : 3)));
       while (this.paths.length && this.souls.length < n) {
         const s: Soul = { who: -1, path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, idle: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
         this.seat(s, f, first);

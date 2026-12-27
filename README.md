@@ -12,6 +12,8 @@ There is a story, too. A retired surveyor calls about the monoliths, and it goes
 
 You need not go alone. Nine people around the galaxy are looking for a ship. Hire them at a port, bring two along on foot or into a fight, and find the rest of them at home: every ship big enough to stand up in has rooms, and you can walk about in yours while the autopilot flies it.
 
+Or stay put. Walk to a spot you like on almost any world, press C, and claim it. Then build: a landing pad, habitats, greenhouses, a mine, a market, a statue of yourself. Settlers fly in, take jobs, complain and stay. The colony earns while you are away, freighters buy what it makes, and sooner or later raiders notice the lights.
+
 You are Claude, an android with a ship. Five peoples share the galaxy with you: they fly their own ships, build stations you can dock at and cities you can land in, and each has a capital world that is one single city from pole to pole.
 
 About 86 billion stars have an address you can visit. None of them are stored: every star, planet, city, station, mountain, tree and creature is worked out from a seed when you arrive, and is the same for everyone.
@@ -51,10 +53,13 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
+| | | C | Claim land. On your own land, build |
 | O | Journal: the story and your crew | O | The same |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
 
 Trading is done with people. Step out at a station or in a city and look for the counters: a trader, a freight agent, a bounty clerk, a shipwright, an armourer and a recruiter.
+
+While building: look where it should go, click to place it, Q and E or the wheel to choose, R to turn it, X to take down or mend what you are looking at, C when you are done. The Colonies tab (O) has the accounts.
 
 At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys.
 
@@ -82,13 +87,14 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **The story** (`src/universe/saga.ts`, `src/game/saga.ts`, `vault.ts`, `src/render/archive*.ts`). The words are data, and the places in them are picked from wherever you are.
 - **Crew** (`src/universe/hands.ts`, `src/game/hands.ts`, `mates*.ts`). Each has a trade that helps the ship, a past to tell and a place they like to sit. They only ever walk the way they face.
 - **Home** (`src/game/cabin.ts`, `src/render/home*.ts`). The rooms in each of your ships. The hold fills up with what you carry. A ship you captured keeps the rooms you fought through.
+- **Colonies** (`src/universe/colony.ts`, `colonyplan.ts`, `src/render/settlement.ts`, `colonykit.ts`, `src/game/homestead.ts`). The rules are plain arithmetic on fifteen-second ticks, so a colony you have not visited for an hour catches up in one go. Buildings stand on the real ground, light the grass at night, and can all be walked into or round.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Ship, plants, creatures and sound.** All made in code. There are no asset files.
 
 ## Automated playtest
 
-`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/beside.mjs` picks ships out, flies over to them and jumps at every ceiling, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
+`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/beside.mjs` picks ships out, flies over to them and jumps at every ceiling, `tools/colony.mjs` founds a colony, builds a town and gets it raided, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
 
 ```sh
 npm run dev

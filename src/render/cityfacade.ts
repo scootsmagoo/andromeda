@@ -6,8 +6,9 @@
 export const FACADE_GLSL = /* glsl */ `
 float band(float x, float a, float b, float w) { return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0); }
 float disc(vec2 p, float r, float w) { return clamp((r - length(p)) / w + 0.5, 0.0, 1.0); }
-/** Paint box: any hue, muted enough to sit on a street. */
-vec3 paint(float h) { vec3 c = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67))); return mix(vec3(0.34), c * c, 0.72); }
+/** Paint box: the tins a town really buys, blending a little between neighbours. */
+const vec3 TINS[12] = vec3[12](vec3(0.3, 0.05, 0.035), vec3(0.62, 0.5, 0.33), vec3(0.04, 0.13, 0.09), vec3(0.6, 0.3, 0.05), vec3(0.035, 0.08, 0.17), vec3(0.55, 0.52, 0.45), vec3(0.42, 0.14, 0.06), vec3(0.08, 0.24, 0.25), vec3(0.2, 0.26, 0.13), vec3(0.09, 0.085, 0.08), vec3(0.5, 0.24, 0.19), vec3(0.2, 0.09, 0.14));
+vec3 paint(float h) { float x = fract(h) * 12.0; int i = int(x); return mix(TINS[i], TINS[(i + 1) % 12], fract(x) * 0.45); }
 float gShade;
 /** An opening of half size h, round headed if arch is 1. */
 float hole(vec2 p, vec2 h, float arch, vec2 w) {
@@ -41,15 +42,18 @@ void masonry(int m, vec2 p, vec2 fw, float seed, float near, vec4 d0, vec4 d2, v
   } else wall = mix(wall, mortar, lose);
 }
 
-/** Someone standing with feet at the origin. */
-float person(vec2 p, float w) { return max(disc((p - vec2(0.0, 1.6)) * vec2(1.15, 1.0), 0.125, w), max(disc(p - vec2(0.0, clamp(p.y, 0.95, 1.27)), 0.21, w), band(abs(p.x), -1.0, 0.15, w) * band(p.y, 0.0, 1.0, w))); }
-
+/** Someone standing with feet at the origin: head, neck, shoulders, arms and legs. */
+float person(vec2 p, float w) {
+  if (abs(p.x) > 0.4 || p.y > 1.85) return 0.0;
+  float ax = abs(p.x), body = p.y > 1.38 ? mix(0.05, 0.2, smoothstep(1.5, 1.4, p.y)) : p.y > 0.8 ? mix(0.155, 0.205, smoothstep(0.95, 1.4, p.y)) : mix(0.1, 0.16, p.y / 0.8);
+  return max(disc((p - vec2(0.0, 1.62)) * vec2(1.25, 1.0), 0.118, w), max(band(ax, p.y < 0.76 ? 0.018 : -1.0, body, w) * band(p.y, 0.0, 1.54, w), band(ax - (1.45 - p.y) * 0.07, 0.195, 0.255, w) * band(p.y, 0.78, 1.42, w)));
+}
 /** Inside of a shop: a lit box with stocked walls, people part way in and a dressed window. rp runs from the room's own corner. */
 vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float fp, vec3 tone) {
-  vec3 tt = vec3((step(0.0, rd.x) * sz.x - rp.x) / (abs(rd.x) < 1e-3 ? 1e-3 : rd.x), (step(0.0, rd.y) * sz.y - rp.y) / (abs(rd.y) < 1e-3 ? 1e-3 : rd.y), sz.z / rd.z);
+  vec3 tt = vec3((step(0.0, rd.x) * sz.x - rp.x) / (abs(rd.x) < 1e-3 ? (rd.x < 0.0 ? -1e-3 : 1e-3) : rd.x), (step(0.0, rd.y) * sz.y - rp.y) / (abs(rd.y) < 1e-3 ? (rd.y < 0.0 ? -1e-3 : 1e-3) : rd.y), sz.z / rd.z);
   float t = min(tt.x, min(tt.y, tt.z)), w = fp * 1.4 + 0.004, r = h1(id + 5.0, seed), r2 = h1(id + 6.0, seed); vec3 hp = rp + rd * t, c, dye = paint(r2);
   if (t == tt.y) {
-    if (rd.y > 0.0) c = vec3(0.6) + 3.4 * band(abs(fract(hp.x / 1.6) - 0.5) * 1.6, -1.0, 0.09, w * 2.0) * band(fract(hp.z / 1.3), 0.15, 0.85, 0.05);
+    if (rd.y > 0.0) c = vec3(0.34) + 3.2 * band(abs(fract(hp.x / 1.6) - 0.5) * 1.6, -1.0, 0.09, w * 2.0) * band(fract(hp.z / 1.3), 0.15, 0.85, 0.05);
     else { vec2 q = floor(hp.xz / 0.45); c = mix(mix(vec3(0.3, 0.2, 0.12), vec3(0.45), step(0.5, r)), vec3(0.12), 0.5 * mod(q.x + q.y, 2.0) * step(0.5, r)); }
   } else {
     vec2 q = t == tt.z ? hp.xy : hp.zy; c = mix(vec3(0.62, 0.56, 0.47), dye, 0.45);
@@ -57,7 +61,7 @@ vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float 
       // Shelves of goods in runs of one colour, narrow for books and bottles.
       float cw = kind > 0.86 ? 0.09 : 0.24; vec2 g = q / vec2(cw, 0.46), gi = floor(g), f = fract(g); float a = h1(gi, seed + r), run = h1(floor(gi / vec2(5.0, 1.0)), seed + r2);
       float item = band(abs(f.x - 0.5) * cw, -1.0, cw * (0.34 + 0.12 * a), w) * band(f.y * 0.46, 0.03, 0.18 + 0.2 * a, w), on = step(q.y, 2.45) * step(0.1, a);
-      vec3 shelf = vec3(0.17, 0.12, 0.085); c = mix(c, mix(shelf, paint(run + a * 0.12) * (0.7 + 0.7 * a), item * on), step(q.y, 2.5));
+      vec3 shelf = vec3(0.17, 0.12, 0.085); c = mix(c, mix(shelf, paint(run + a * 0.12) * (0.6 + 0.7 * a) * (0.55 + 1.1 * f.x * (1.4 - f.x)) * (1.0 - 0.45 * smoothstep(0.24, 0.42, f.y)) + 0.22 * band(f.y, 0.2, 0.32, w * 2.0) * step(0.5, run), item * on), step(q.y, 2.5));
       c = mix(c, vec3(0.5, 0.4, 0.28), band(f.y * 0.46, -0.1, 0.03, w) * step(q.y, 2.5));
     } else {
       // Pictures, or a menu board, on a plain wall over a dado.
@@ -66,12 +70,13 @@ vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float 
       c = mix(c, vec3(0.16, 0.1, 0.06), step(q.y, 0.95));
     }
   }
-  c *= 0.3 + 0.75 * exp(-0.35 * abs(hp.z - 1.8)) + 0.25 * step(2.0, hp.y);
+  // Light pools under the lamps and fails in the corners.
+  vec3 cr = min(hp, sz - hp); if (t == tt.x) cr.x = 9.0; if (t == tt.y) cr.y = 9.0; if (t == tt.z) cr.z = 9.0; c *= (0.22 + 0.62 * exp(-0.3 * abs(hp.z - 1.6)) * (0.7 + 0.45 * cos(hp.x * 4.333))) * (0.45 + 0.55 * smoothstep(0.0, 0.5, min(cr.x, min(cr.y, cr.z))));
   float reach = t * rd.z;
   // Counter or tables, and whoever is there.
   float z = sz.z * 0.5; if (z < reach) {
     vec2 q = (rp + rd * (z / rd.z)).xy; float k = floor(q.x / 1.25), a = h1(vec2(k, id.x), seed + 0.3), fx = (fract(q.x / 1.25) - 0.5) * 1.25;
-    c = mix(c, paint(a * 3.0) * 0.55, person(vec2(fx + (a - 0.5) * 0.5, q.y), w) * step(0.52, a)); c = mix(c, vec3(0.5, 0.33, 0.23), disc(vec2(fx + (a - 0.5) * 0.5, q.y - 1.6), 0.11, w) * step(0.52, a));
+    c = mix(c, paint(a * 3.0) * 0.55, person(vec2(fx + (a - 0.5) * 0.5, q.y), w) * step(0.52, a)); c = mix(c, vec3(0.5, 0.33, 0.23), disc(vec2(fx + (a - 0.5) * 0.5, q.y - 1.6) * vec2(1.25, 1.0), 0.1, w) * step(0.52, a));
     float top = kind < 0.35 ? 1.0 : 0.76, bar = step(0.25, h1(vec2(floor(q.x / 2.5), id.x), seed + 0.7));
     c = mix(c, mix(vec3(0.2, 0.12, 0.07), dye * 0.7, step(0.5, r)) * (0.75 + 0.25 * step(0.08, fract(q.x / 0.6))), band(q.y, -1.0, top, w) * bar); c = mix(c, vec3(0.75, 0.7, 0.62), band(q.y, top - 0.05, top, w) * bar);
   }
@@ -84,19 +89,19 @@ vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float 
   // The window itself.
   z = 0.5; if (z < reach) {
     vec2 q = (rp + rd * (z / rd.z)).xy; vec3 lit = tone * 1.15;
-    if (kind < 0.3) {
+    if (kind < 0.34) {
       // Boxes and bottles in a heap.
-      vec2 g = q / vec2(0.3, 0.26), gi = floor(g), f = fract(g) - 0.5; float a = h1(gi, seed + r2), pile = 1.0 + 2.6 * h1(vec2(floor(gi.x / 3.0), 2.0), seed + r);
-      c = mix(c, paint(h1(vec2(floor(gi.x / 3.0), gi.y), seed + r)) * lit * (0.55 + 0.5 * a), cbox(f * vec2(0.3, 0.26), mix(vec2(0.13, 0.12), vec2(0.06, 0.1), step(0.6, a)), vec2(w)) * step(gi.y, pile) * step(0.12, a));
-    } else if (kind < 0.62) {
+      vec2 g = (q - vec2(0.0, 0.42)) / vec2(0.3, 0.26), gi = floor(g), f = fract(g) - 0.5; float a = h1(gi, seed + r2), pile = 1.0 + 2.6 * h1(vec2(floor(gi.x / 3.0), 2.0), seed + r);
+      c = mix(c, paint(h1(vec2(floor(gi.x / 3.0), gi.y), seed + r)) * lit * (0.4 + 0.4 * a) * (0.75 + 0.9 * f.x) * (0.8 + 0.7 * f.y) + 0.3 * lit * cbox(f, vec2(0.2, 0.08), vec2(0.08)) * step(0.4, a), cbox(f * vec2(0.3, 0.26), mix(vec2(0.13, 0.12), vec2(0.06, 0.1), step(0.6, a)), vec2(w)) * step(0.0, gi.y) * step(gi.y, pile) * step(0.12, a)); c = mix(c, vec3(0.42, 0.33, 0.22) * lit * (0.55 + 0.45 * step(0.36, q.y)), band(q.y, -1.0, 0.42, w));
+    } else if (kind < 0.56) {
       // Clothes on stands.
-      float k = floor(q.x / 1.0), a = h1(vec2(k, 4.0), seed + r); vec2 f = vec2((fract(q.x) - 0.5), q.y - 0.12); float coat = band(abs(f.x), -1.0, mix(0.27, 0.17, smoothstep(0.55, 1.4, f.y)) * (0.8 + 0.4 * a), w) * band(f.y, 0.45 + 0.35 * a, 1.42, w);
-      c = mix(c, vec3(0.5, 0.45, 0.4) * lit, person(f, w) * step(0.25, a)); c = mix(c, paint(a * 5.0) * lit * (0.75 + 0.35 * fract(q.x * 9.0)), coat * step(0.25, a));
+      float k = floor(q.x / 1.0), a = h1(vec2(k, 4.0), seed + r); vec2 f = vec2((fract(q.x) - 0.5), q.y - 0.12); float coat = band(abs(f.x), -1.0, mix(0.15 + 0.12 * a, 0.2, smoothstep(0.55, 1.35, f.y)) - 0.04 * smoothstep(0.2, 0.0, abs(f.y - 1.02)), w) * band(f.y, 0.4 + 0.5 * h1(vec2(k, 8.0), seed), 1.45, w);
+      c = mix(c, vec3(0.5, 0.45, 0.4) * lit, person(f, w) * step(0.45, a)); c = mix(c, paint(a * 5.0) * lit * (0.55 + 0.35 * sin(q.x * 40.0 + f.y * 3.0) * f.x + 1.6 * (0.25 - f.x * f.x * 3.0)), coat * step(0.45, a));
     } else if (kind < 0.76) {
       // A table for two.
       float a = h1(vec2(floor(q.x / 1.9), 4.0), seed + r); vec2 f = vec2((fract(q.x / 1.9) - 0.5) * 1.9, q.y);
       float wood = max(max(cbox(f - vec2(0.0, 0.74), vec2(0.36, 0.022), vec2(w)), cbox(f - vec2(0.0, 0.36), vec2(0.025, 0.36), vec2(w))), max(cbox(vec2(abs(f.x) - 0.68, f.y - 0.44), vec2(0.19, 0.025), vec2(w)), cbox(vec2(abs(f.x) - 0.86, f.y - 0.45), vec2(0.022, 0.45), vec2(w))));
-      c = mix(c, vec3(0.22, 0.12, 0.06) * lit, wood); c = mix(c, paint(a * 7.0) * 0.6 * lit, max(disc(vec2(abs(f.x) - 0.66, f.y - 0.85), 0.19, w), disc(vec2(abs(f.x) - 0.62, f.y - 1.2), 0.105, w)) * step(0.45, a)); c += tone * 1.6 * disc(f - vec2(0.0, 0.83), 0.035, w);
+      c = mix(c, vec3(0.22, 0.12, 0.06) * lit, wood); c = mix(c, paint(a * 7.0) * 0.6 * lit, max(cbox(vec2(abs(f.x) - 0.7 + (f.y - 0.8) * 0.12, f.y - 0.78), vec2(0.12 + 0.05 * smoothstep(0.5, 0.95, f.y), 0.28), vec2(w * 2.0)), disc(vec2(abs(f.x) - 0.6, f.y - 1.22) * vec2(1.2, 1.0), 0.1, w)) * step(0.45, a)); c += tone * 1.6 * disc(f - vec2(0.0, 0.83), 0.035, w);
     } else if (kind < 0.86) {
       // Screens, all showing something.
       vec2 g = q / vec2(0.95, 0.72), gi = floor(g), f = (fract(g) - 0.5) * vec2(0.95, 0.72); float a = h1(gi, seed + r), m = cbox(f, vec2(0.4, 0.27), vec2(w)) * step(0.3, a) * step(gi.y, 2.5);
@@ -118,7 +123,7 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
   vec2 id = vec2(k + side * 64.0, 2.0); float a = h1(id, seed), b = h1(id + 1.0, seed), c = h1(id + 2.0, seed), d = h1(id + 3.0, seed), e = h1(id + 4.0, seed);
   vec2 aw = fw + 0.003; float half_ = w * 0.5 - 0.2, F1 = min(3.9, tall - 0.14), F0 = F1 - 0.66, G0 = b > 0.55 ? 0.14 : 0.55, G1 = F0 - 0.07;
   float in_ = band(abs(x), -1.0, half_, aw.x);
-  vec3 coat = paint(a) * mix(0.1, 0.55, c * c), trim = mix(coat * 0.45, vec3(0.5, 0.44, 0.34), step(0.6, d));
+  vec3 coat = paint(a) * mix(0.75, 1.1, c), trim = mix(coat * 0.45, vec3(0.5, 0.44, 0.34), step(0.6, d));
   if (e < 0.11 && w > 3.0) {
     // The way up to the homes above: a panelled door in an arch, with a lamp over it.
     vec2 p = vec2(x, y); float o = max(cbox(p - vec2(0.0, 1.15), vec2(0.72, 1.15), aw), disc(p - vec2(0.0, 2.3), 0.72, aw.x)), rim = max(cbox(p - vec2(0.0, 1.15), vec2(0.95, 1.15), aw), disc(p - vec2(0.0, 2.3), 0.95, aw.x)) - o;
@@ -126,14 +131,14 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
     alb = mix(alb, alb * 1.35, max(rim, 0.0)); alb = mix(alb, coat * (0.7 + 0.5 * panel) * (0.8 + 0.4 * d2.r) * smoothstep(-0.9, 0.7, 0.72 - abs(x) + 0.3), o); alb = mix(alb, vec3(0.6, 0.45, 0.2), disc(p - vec2(0.12, 1.1), 0.04, aw.x));
     float fan = disc(p - vec2(0.0, 2.36), 0.6, aw.x) * step(2.36, y) * step(0.06, abs(fract(atan(y - 2.36, x) * 1.59) - 0.5)); glow += vec3(1.0, 0.72, 0.42) * 0.5 * fan * mix(0.5, 1.0, night); float l = length(p - vec2(1.25, 2.35)); glow += vec3(1.0, 0.7, 0.4) * (disc(p - vec2(1.25, 2.35), 0.11, aw.x) * 3.0 + 0.1 * exp(-l * l * 2.0) * night); return;
   }
-  alb = mix(alb, coat, in_ * band(y, -9.0, F1, aw.y));
+  alb = mix(alb, coat * (0.86 + 0.28 * d2.r) * (1.0 - 0.25 * smoothstep(0.55, 0.75, d0.r)), in_ * band(y, -9.0, F1, aw.y)); gN = normalize(mix(gN, N, in_ * band(y, -9.0, F1, aw.y))); gRo = mix(gRo, 0.45, in_ * band(y, -9.0, F1, aw.y));
   // Fascia with a cornice, and a name in letters nobody here can read.
   float fas = in_ * band(y, F0, F1, aw.y); vec2 q = vec2(x, y - (F0 + F1) * 0.5); float bright = step(0.35, d);
   alb = mix(alb, coat * (0.9 + 0.2 * d2.r), fas); alb *= 1.0 + 0.8 * in_ * band(y, F1 - 0.09, F1, aw.y) - 0.5 * in_ * band(y, F1 - 0.16, F1 - 0.09, aw.y);
   float gs = 0.4, name = half_ * (0.4 + 0.4 * c); vec2 cell = vec2(q.x / gs, q.y / 0.36 + 0.5), ci = floor(cell), cf = fract(cell); vec2 bit = floor(cf * vec2(4.4, 4.99)); float stroke = step(bit.x, 2.5) * step(0.44, h1(bit + vec2(ci.x * 5.0, 0.0), seed + a)) * step(0.0, cell.y) * step(cell.y, 1.0) * step(abs(q.x), name) * step(0.13, h1(ci, seed + b));
   float sh = 1.0 - smoothstep(0.05, 0.16, fp); stroke = mix(0.36 * band(abs(q.y), -1.0, 0.18, aw.y) * step(abs(q.x), name), stroke, sh);
   vec3 ink = bright > 0.5 ? mix(vec3(1.0, 0.82, 0.55), mix(uCLight, paint(b) * 1.6, 0.6), step(0.45, c)) : vec3(0.7, 0.62, 0.48);
-  alb = mix(alb, ink * 0.6, stroke * in_ * 0.9); glow += ink * stroke * in_ * bright * mix(0.35, 1.9, night) + ink * bright * 0.1 * night * fas;
+  alb = mix(alb, ink * 0.6, stroke * in_ * 0.9); glow += ink * stroke * in_ * bright * mix(0.35, 1.2, night) + ink * bright * 0.02 * night * fas * smoothstep(0.5, 0.0, abs(q.y));
   float below = in_ * band(y, -9.0, F0, aw.y);
   gShade *= 1.0 - 0.45 * below * smoothstep(0.55, 0.0, F0 - y);
   if (e > 1.0 - shut) {
@@ -160,7 +165,7 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
     vec2 back = rd.xy / face * 0.12; float seen = below * band(mx + sign(fract(px) - 0.5) * back.x * ds * -1.0, -9.0, pw - fr, aw.x) * band(y + back.y, G0, G1, aw.y); float jamb = pane * (1.0 - seen); win *= 1.0 - jamb * (1.0 - door); alb = mix(alb, coat * 0.5, jamb);
     vec3 r = shopRoom(rp, rd, vec3(w, F0 + 0.1, 5.5), id, seed, b * 0.35 + a * 0.65, fp * (1.0 + 2.0 / max(dist, 1.0)), tone); room = mix(room, r, smoothstep(0.2, 0.09, fp));
   }
-  glow += room * open * win * mix(0.62, 0.8, night);
+  glow += room * open * win * mix(0.62, 0.42, night);
   // Its light on its own frame and step.
   glow += alb * tone * (1.0 - win) * below * mix(0.05, 0.22, night);
 }

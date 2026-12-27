@@ -43,13 +43,15 @@ export default async (page, shot, base, args) => {
     for (const v of views) {
       await go(v, async (v) => {
         const g = andromeda, w = g.walker, { b, W, up } = VIEWS, R = b.def.radius; window.fixed = null;
-        const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30 }[v] ?? 30] ?? W[0];
+        const q = v === 'port' ? null : W[{ street: 30, road: 60, sky: 45, low: 80, air: 30, shop: 30, wall: 30 }[v] ?? 30] ?? W[0];
         const pos = q ? new V(...q.dir).multiplyScalar(R + q.h) : w.pos.clone(), u = pos.clone().normalize(), along = q ? new V(...q.along) : new V(0, 1, 0).cross(u).normalize(), side = u.clone().cross(along);
         if (q) pos.addScaledVector(along, 12);
         if (v === 'road') pos.addScaledVector(side, 7).addScaledVector(side, 0);
+        const near = v === 'shop' || v === 'wall'; if (near) pos.addScaledVector(side, -4); // Stand in the road and face the houses.
         const lift = { air: 260, low: 60 }[v] ?? 0, look = along.clone().addScaledVector(u, { sky: 0.7, air: -0.35, low: -0.12, street: 0.12, road: 0.1 }[v] ?? 0.05);
+        if (near) look.copy(along).multiplyScalar(0.55).addScaledVector(side, 1).addScaledVector(u, v === 'wall' ? 0.65 : 0.08);
         w.pos.copy(pos).addScaledVector(u, 0.2); w.enter(w.pos.clone().applyQuaternion(b.quat).add(b.pos), look.clone().applyQuaternion(b.quat)); w.pos.copy(pos).addScaledVector(u, 0.2); await run(1.5);
-        if (lift || v === 'road' || v === 'street' || v === 'sky') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
+        if (lift || near || v === 'road' || v === 'street' || v === 'sky') { const p = pos.clone().addScaledVector(u, lift || 1.8); window.fixed = [p, p.clone().add(look.multiplyScalar(100)), u]; await run(0.3); }
         return [q?.length, +(g.focus().length?.() ?? 0)];
       }, v);
       console.log(v, JSON.stringify(await page.evaluate(() => see()).catch((e) => e.message)));

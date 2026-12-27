@@ -192,6 +192,7 @@ void skinBody(vec3 vp, vec3 N) {
     float jn = max(cbox(vec2(f.x - 0.5, 0.0) * rib, vec2(rib * 0.5 - 0.03, 9.0), fw.xx), 0.0);
     wall *= 1.0 - 0.4 * (1.0 - jn) * near;
     if (sk == 11) { gN = normalize(N + T * cos(f.x * 6.2832) * 0.35 * near); gMe = 0.78; gRo = 0.3 + 0.35 * d1.r; wall *= mix(vec3(1.0), vec3(0.5, 0.62, 0.55), smoothstep(0.62, 0.8, d1.r) * 0.6); }
+    if (sk == 5 && min(vF.z, H - max(vG.z, 0.0)) > 0.9) { wall = vT.rgb * (0.8 + 0.4 * d0.r); masonry(fract(seed * 11.0) < 0.6 ? 1 : 2, vec2(u, y), fw, seed, near, d0, d2, T, up, wall); wall *= 1.0 - 0.25 * smoothstep(0.55, 0.7, d1.r) * near; }
     // Obstruction lights on anything thin and high.
     float tip = max(1.0, fp * 1.3);
     if (H - vG.z > max(3.0, 7.0 * min(vI.z, vI.w)) && H > 30.0 && H - y < tip) gEmit += vec3(1.0, 0.06, 0.03) * mix(1.5, 7.0, night) * smoothstep(0.1, 0.9, sin(uClock * 2.6 + seed * 6.28)) * min(1.0, 3.0 / tip + 0.25);
@@ -212,8 +213,21 @@ void skinBody(vec3 vp, vec3 N) {
     gAlb = mix(vT.rgb, vec3(0.5, 0.52, 0.6), 0.35) * 0.5 * grain * ao; gMe = 0.5; gRo = mix(0.14 + 0.14 * a, 0.34, lod);
     gN = normalize(N + (T * (a - 0.5) + up * (h1(id + 9.0, seed) - 0.5)) * 0.09 * (1.0 - lod));
     vec2 sg = vec2(u / 1.7, y / 3.6); float seeds = rooms(floor(sg), seed, 0.16, max(0.0, log2(fp / 0.9))) * mix(cbox(fract(sg) - 0.5, vec2(0.27, 0.32), fw / vec2(1.7, 3.6)), 0.35, smoothstep(0.5, 1.5, fp));
-    gEmit = uCLight * (crack * (0.06 + 0.42 * deep) + 0.07 * deep * grain + rim * 0.05 + seeds * 0.9) * mix(0.1, 1.0, night);
-    gRef = 1.1; return;
+    float face = max(-dot(V, N), 0.1); vec2 ray = vec2(dot(V, T), dot(V, up)) / face; float close_ = 1.0 - smoothstep(0.06, 0.25, fp);
+    if (vG.z < 3.0 && y - vG.z < 4.6 && vF.z > 1.9 && H > 12.0) {
+      // Its foot is hollowed out for trade.
+      float w = 0.0; vec3 glow = vec3(0.0), wall = gAlb; shopRow(u, y - vG.z, 4.6, floor(atan(vG.y, vG.x) * 0.955 + 6.0), seed, 0.1, fw, fp, dist, night, V, T, up, N, d0, d2, wall, w, glow);
+      float F = 0.06 + 0.94 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 5.0); gAlb = mix(wall * gShade * ao, vec3(0.02), w); gMe = 0.0; gRo = 0.3; gRef = 1.0 - 0.9 * w; gSoft = 1.0 - w; gEmit = glow * (1.0 - 0.6 * F) + w * F * mirror(reflect(V, N), vp, u, y, seed, fp, dist, T, up, N, gDay); return;
+    }
+    // Flaws and milky veins at two depths, sliding past each other as you walk.
+    vec2 uv = vec2(u, y); float v1 = texture2D(uDetail, (uv + ray * 0.7) / vec2(7.0, 15.0) + a).r, v2 = texture2D(uDetail, (uv + ray * 2.4) / vec2(12.0, 23.0) + a * 3.0).r, vein = smoothstep(0.035, 0.0, abs(v1 - 0.5)) + 0.6 * smoothstep(0.06, 0.0, abs(v2 - 0.52)), cloud_ = smoothstep(0.45, 0.75, v2);
+    gAlb *= 1.0 + close_ * (0.9 * vein + 0.7 * cloud_ - 0.35); gMe = 0.25;
+    // Rooms are bubbles in it: round headed, set deep, a lamp in each.
+    vec2 cp = (fract(sg) - 0.5) * vec2(1.7, 3.6), ch = vec2(0.5, 1.15); float inh = hole(cp, ch, 1.0, fw) * step(0.45, h1(floor(sg) + 70.0, seed)) * close_, deepIn = hole(cp + ray * 0.45, ch, 1.0, fw), home = rooms(floor(sg), seed, 0.35, 0.0); vec2 lp = cp + ray * 1.3 - vec2(0.0, 0.45); float ld = length(lp);
+    vec3 warm = mix(uCLight, vec3(1.0, 0.66, 0.36), 0.55 + 0.4 * a), in_ = warm * ((0.16 + 0.4 * exp(-ld * ld * 1.6)) * deepIn + 1.8 * disc(lp, 0.11, fp + 0.01)) + vec3(0.03, 0.025, 0.04); gAlb = mix(gAlb, mix(vT.rgb * 0.9, vec3(0.02), deepIn), inh); gMe = mix(gMe, 0.0, inh); seeds *= 1.0 - close_;
+    float F = 0.1 + 0.9 * pow(1.0 - clamp(-dot(V, gN), 0.0, 1.0), 5.0);
+    gEmit = uCLight * (crack * (0.06 + 0.42 * deep) + 0.07 * deep * grain + rim * 0.05 + seeds * 0.9 + close_ * vein * (0.05 + 0.3 * deep) * (1.0 - inh)) * mix(0.1, 1.0, night) + inh * in_ * (0.25 + 0.75 * home) * mix(0.5, 1.0, night);
+    gEmit += F * mix(vec3(1.0), vT.rgb * 1.5 + 0.2, 0.5) * mirror(reflect(V, gN), vp, u, y, seed, fp, dist, T, up, N, gDay); gRef = 0.15; return;
   }
 
   // Everything with windows. Storey, bay, opening, panes to a room, share of rooms lit.
@@ -264,7 +278,7 @@ void skinBody(vec3 vp, vec3 N) {
     if (quoin > 0.5 || dressed) { wall = pale * 0.92; masonry(1, vec2(u, ys), fw, seed, near, d0, d2, T, up, wall); } else masonry(m, vec2(u, ys), fw, seed, near, d0, d2, T, up, wall);
   }
   // Rain leaves long streaks from every ledge, and the street its grime.
-  float streak = texture2D(uDetail, vec2(u / 1.9, y / 31.0) + seed * 5.0).r; wall *= 1.0 - 0.38 * smoothstep(0.5, 0.72, streak) * near;
+  float streak = texture2D(uDetail, vec2(u / 6.1, y / 47.0) + seed * 5.0).r * 0.6 + 0.4 * d1.r; wall *= 1.0 - 0.22 * smoothstep(0.5, 0.66, streak) * near;
   float under = smoothstep(-hs.y - 1.5, -hs.y, pw.y) * step(pw.y, -hs.y) * band(abs(pw.x), -1.0, hs.x + 0.1, 0.15 + fw.x); wall *= 1.0 - 0.4 * under * smoothstep(0.35, 0.65, streak) * show * keep * (street ? 0.0 : 1.0);
   wall *= mix(1.0, 0.62 + 0.5 * d0.r, smoothstep(6.0, 0.0, ab)) * mix(1.0, 0.72, smoothstep(0.5, 0.0, ab + (d2.r - 0.5) * 0.5) * near);
   float veil = 0.0; vec3 cloth = vec3(0.0);
@@ -278,7 +292,7 @@ void skinBody(vec3 vp, vec3 N) {
     // Shutters, some closed on the heat.
     if (kind == 3.0 || (kind == 0.0 && s1 < 0.5)) {
       float shut = step(0.86, h1(id + vec2(side * 64.0, 3.0), seed)), sw = shut > 0.5 ? hs.x : 0.46, at = shut > 0.5 ? 0.0 : hs.x + 0.12 + sw * 0.5, sx = shut > 0.5 ? ex : ex - at, on = band(abs(sx), -1.0, shut > 0.5 ? sw : sw * 0.5, w) * band(abs(pw.y), -1.0, hs.y, fw.y) * keep, sl = fract(pw.y / 0.085), fs = 1.0 - smoothstep(0.02, 0.06, fw.y);
-      vec3 c = paint(s3 * 3.0 + 0.12 * step(0.8, h1(id + 5.0, seed))) * (0.28 + 0.3 * s2) * (0.8 + 0.4 * d2.r); float frame = 1.0 - cbox(vec2(shut > 0.5 ? abs(sx) - sw * 0.5 : sx, abs(pw.y) - hs.y * 0.5), vec2(sw * 0.5 - 0.05, hs.y * 0.5 - 0.05), fw);
+      vec3 c = paint(s3 * 3.0 + 0.08 * step(0.8, h1(id + 5.0, seed))) * (0.8 + 0.3 * s2) * (0.8 + 0.4 * d2.r); float frame = 1.0 - cbox(vec2(shut > 0.5 ? abs(sx) - sw * 0.5 : sx, abs(pw.y) - hs.y * 0.5), vec2(sw * 0.5 - 0.05, hs.y * 0.5 - 0.05), fw);
       wall = mix(wall, c * mix(1.0 + (sl - 0.5) * 0.9 * fs, 1.1, frame), on * show); gN = normalize(gN + up * (sl - 0.5) * 0.8 * fs * on * (1.0 - frame)); win *= 1.0 - on * shut;
     }
     // String courses at each floor of some, little brackets under the cornice of others.
@@ -301,8 +315,8 @@ void skinBody(vec3 vp, vec3 N) {
     float rust = smoothstep(0.45, 0.75, d1.r * 0.6 + d0.r * 0.5); wall = mix(wall, vec3(0.19, 0.075, 0.03) * (0.5 + d2.r), rust * 0.75);
     // Plates of different makes, bolted on edge to edge.
     vec2 pl = vec2(u / 2.9, ys / 2.3) + vec2(0.37 * floor(ys / 2.3), 0.0), pi_ = floor(pl), pf = (fract(pl) - 0.5) * vec2(2.9, 2.3); float a = h1(pi_, seed + 0.2 + side * 0.01), b = h1(pi_ + 31.0, seed), seam = (1.0 - cbox(pf, vec2(1.435, 1.135), fw)) * near;
-    wall *= mix(1.0, 0.6 + 0.7 * a, 0.8); wall = mix(wall, mix(wall, paint(b) * 0.42, 0.75), step(0.76, a)); wall *= 1.0 - 0.6 * seam; vec2 bo = abs(fract(pf / 0.36) - 0.5) * 0.36; float edge = max(abs(pf.x) - 1.3, abs(pf.y) - 1.0); wall *= 1.0 + 0.8 * disc(vec2(length(bo) - 0.0, 0.0), 0.022, fw.x) * step(0.03, edge) * step(edge, 0.12) * (1.0 - smoothstep(0.01, 0.03, fp));
-    if (a > 0.92) wall = mix(wall, mix(vec3(0.5, 0.33, 0.03), vec3(0.02), step(0.5, fract((pf.x + pf.y) / 0.7))) * (0.6 + 0.6 * d2.r), near * 0.8);
+    wall *= mix(1.0, 0.6 + 0.7 * a, 0.8); wall = mix(wall, mix(wall, paint(b) * 0.8, 0.7), step(0.84, a)); wall *= 1.0 - 0.6 * seam; vec2 bo = abs(fract(pf / 0.36) - 0.5) * 0.36; float edge = max(abs(pf.x) - 1.3, abs(pf.y) - 1.0); wall *= 1.0 + 0.8 * disc(vec2(length(bo) - 0.0, 0.0), 0.022, fw.x) * step(0.03, edge) * step(edge, 0.12) * (1.0 - smoothstep(0.01, 0.03, fp));
+    if (a > 0.975) wall = mix(wall, mix(vec3(0.5, 0.33, 0.03), vec3(0.02), step(0.5, fract((pf.x + pf.y) / 0.7))) * (0.6 + 0.6 * d2.r), near * 0.8);
     gN = normalize(N + T * sin(u * 14.0) * 0.32 * step(0.4, b) * (1.0 - smoothstep(0.08, 0.25, fw.x)) * (1.0 - pane)); gRo = 0.62 + 0.3 * rust; gMe = 0.25 * (1.0 - rust);
     // Pipes up the wall, throwing shadows.
     float px = u / 7.3 + s2, pd = (fract(px) - 0.5) * 7.3, po = step(0.5, h1(vec2(floor(px), side), seed)), pr = 0.13, pp = po * band(abs(pd), -1.0, pr, fw.x) * (1.0 - smoothstep(0.1, 0.3, fw.x)); gSun *= 1.0 - 0.7 * po * band(pd + sun.x * 0.25, -pr, pr, fw.x) * (1.0 - pp) * near * lit0; wall = mix(wall, vec3(0.2, 0.17, 0.15) * (0.7 + 0.6 * d2.r) * (1.0 + 0.5 * band(fract(ys / 3.1) * 3.1, 0.0, 0.14, fw.y)), pp); gN = normalize(gN + T * clamp(pd / pr, -1.0, 1.0) * 1.4 * pp); win *= 1.0 - pp;
@@ -326,14 +340,14 @@ void skinBody(vec3 vp, vec3 N) {
   // One room in a dozen by coloured light, or the flicker of a screen.
   if (lod < 1.0) { float odd = h1(rid + 91.0, seed); lc = mix(lc, odd < 0.04 ? paint(hue) * 1.5 : vec3(0.42, 0.6, 1.0) * (0.75 + 0.25 * sin(uClock * (2.0 + hue) + sin(uClock * 5.3 + hue * 9.0) * 1.5)), step(odd, 0.09) * (1.0 - lod)); }
   lit *= 0.45 + 0.85 * (lod < 1.0 ? h1(rid + 53.0, seed) : 0.5); vec3 room = lc * 0.42, dayRoom = vec3(0.012);
-  vec3 frameC = mason ? (fract(seed * 61.0) < 0.55 ? vec3(0.55, 0.52, 0.46) : paint(s1 + 0.3) * 0.25) : vec3(0.07);
+  vec3 frameC = mason ? (fract(seed * 61.0) < 0.55 ? vec3(0.55, 0.52, 0.46) : paint(s1 + 0.3) * 0.7) : vec3(0.07);
   if (!street && fp < 0.3 && dist < 320.0 && win > 0.001) {
     // The pane sits back in the wall, so its reveal shows from the side and shades it.
     float R = mason ? 0.24 : 0.07; vec2 pg = pw + ray * R; float seen = mason ? hole(pg, hs, arch, fw) : 1.0, rev = mason ? win * (1.0 - seen) * close_ : 0.0;
     if (mason) { wall = mix(wall, pale * 0.62, step(0.001, rev)); win = mix(win, win * seen, close_); gSun *= 1.0 - win * close_ * (1.0 - hole(pg + sun * R, hs, arch, fw + 0.02)); }
     // Look in: a box behind every pane, with walls, a lamp, somebody home.
     vec3 sz = vec3(bw * per, fh, 5.0), rp = vec3((g.x / per - floor(id.x / per)) * sz.x, (f.y + 0.5) * fh, 0.0), rd = vec3(dot(V, T), dot(V, up), max(-dot(V, N), 0.02));
-    vec3 tt = vec3((step(0.0, rd.x) * sz.x - rp.x) / (abs(rd.x) < 1e-4 ? 1e-4 : rd.x), (step(0.0, rd.y) * sz.y - rp.y) / (abs(rd.y) < 1e-4 ? 1e-4 : rd.y), sz.z / rd.z);
+    vec3 tt = vec3((step(0.0, rd.x) * sz.x - rp.x) / (abs(rd.x) < 1e-3 ? (rd.x < 0.0 ? -1e-3 : 1e-3) : rd.x), (step(0.0, rd.y) * sz.y - rp.y) / (abs(rd.y) < 1e-3 ? (rd.y < 0.0 ? -1e-3 : 1e-3) : rd.y), sz.z / rd.z);
     float t = min(tt.x, min(tt.y, tt.z)); vec3 hp = rp + rd * t; float r1 = h1(rid + 11.0, seed), r2 = h1(rid + 23.0, seed), sw = fp * 1.5 + 0.01;
     vec3 c = step(0.55, r2) > 0.5 ? mix(vec3(0.4), paint(r1), 0.5) : vec3(0.56, 0.5, 0.42);
     if (t == tt.y) c = rd.y > 0.0 ? vec3(0.7) + 3.0 * cbox(hp.xz / sz.xz - 0.5, vec2(0.16, 0.1), vec2(0.03)) * step(0.4, r1) : vec3(0.2, 0.15, 0.11);
@@ -343,7 +357,7 @@ void skinBody(vec3 vp, vec3 N) {
     room = mix(room, lc * c * 1.15, smoothstep(0.3, 0.12, fp)); dayRoom = c * 0.03;
     // Curtains, blinds and things on the sill hang at the glass, and catch daylight.
     float k1 = h1(id + vec2(31.0 + side * 64.0, 0.0), seed), k2 = h1(id + vec2(47.0 + side * 64.0, 0.0), seed); vec2 q = pg / hs; float ex = abs(q.x);
-    if (k1 < 0.42) { float drawn = 0.28 + 0.75 * k2 * k2, fold = 0.72 + 0.28 * sin(pg.x * 38.0 + q.y * 1.5); veil = band((ex - (1.0 - drawn)) * hs.x, 0.0, 99.0, sw); cloth = mix(vec3(0.6, 0.55, 0.47), paint(k2 * 5.0 + s1) * 0.8, step(0.55, k2)) * fold; }
+    if (k1 < 0.42) { float drawn = 0.28 + 0.75 * k2 * k2, fold = 0.84 + 0.16 * sin(pg.x * 38.0 + q.y * 1.5); veil = band((ex - (1.0 - drawn)) * hs.x, 0.0, 99.0, sw); cloth = mix(vec3(0.6, 0.55, 0.47), paint(k2 * 5.0 + s1) * 0.8, step(0.72, k2)) * fold; }
     else if (k1 < 0.62) { veil = band(pg.y, hs.y * (0.9 - 1.5 * k2), 99.0, sw); cloth = vec3(0.56, 0.53, 0.46) * mix(0.85, 0.6 + 0.5 * fract(pg.y / 0.06), 1.0 - smoothstep(0.015, 0.04, fp)); }
     else if (k1 < 0.74 && mason) { veil = disc((pg - vec2((k2 - 0.5) * hs.x, -hs.y + 0.22)) + (d2.gb - 0.5) * 0.4, 0.2, sw); cloth = vec3(0.05, 0.1, 0.025) * (0.5 + 1.2 * d2.r); }
     if (!mason) veil *= step(k1, 0.62) * 0.85;
@@ -368,7 +382,7 @@ void skinBody(vec3 vp, vec3 N) {
 void citySkin(vec3 vp, vec3 N) {
   gDay = vec3(0.0); skinBody(vp, N);
   // Light thrown back by the street and the walls across it: warm, and most on faces turned from the sun.
-  gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.055 + 0.05 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
+  gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.07 + 0.06 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
 }
 `;
 

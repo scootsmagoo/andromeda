@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { clamp, hex, mixRgb, type Rgb, type Vec3 } from '../core/math';
+import { clamp, hex, lerp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
-import { CityLayout, LAMPS, STYLE, Skin, roadHalf, walkWidth, type Block, type SkinId, type Vol } from '../universe/citylayout';
+import { CityLayout, LAMPS, STYLE, Skin, domeHeight, roadHalf, walkWidth, type Block, type SkinId, type Vol } from '../universe/citylayout';
 import { dirToFace } from '../universe/cubesphere';
 import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
@@ -52,7 +52,14 @@ export function paintCity(world: World, body: PlanetBody) {
   paint.uCityH.value.set(hi[0], hi[1], st.park, 0);
   paint.uCityLight.value.setRGB(...streetGlow(f));
   paint.uCityTone.value.setRGB(...mean);
-  t.cities.slice(0, 6).forEach((c, i) => paint.uCitySites.value[i]!.set(c.x, c.y, c.z, c.radius));
+  if (!t.cities.length) return;
+  const L = new CityLayout(t, f.style);
+  t.cities.slice(0, 6).forEach((c, i) => {
+    const p = L.plan(c);
+    paint.uCitySites.value[i]!.set(c.x, c.y, c.z, c.radius);
+    paint.uCityPlan.value[i]!.set(p.face * 8192 + p.cx, p.cy, p.size * p.tall, p.peak);
+    paint.uCityLand.value[i]!.set(p.land, c.dome ? domeHeight(c) * 0.5 : 0);
+  });
 }
 
 export class City {
@@ -81,8 +88,7 @@ export class City {
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: cityMaterial(body.lit, this.kit, range * 0.72, range * 0.97, !trim) });
     // Street furniture and window frames are most of the triangles, so slower machines draw them less far.
     const trim = { low: 260, medium: 380, high: 520 }[world.quality];
-    this.rings = [ring(2, trim, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, 480)];
-    if (wide) this.rings.push(ring(32, 62_000, 480, 1e9));
+    this.rings = [ring(2, trim, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, wide ? 480 : 170), ring(32, wide ? 62_000 : 46_000, wide ? 480 : 170, 1e9)];
     body.group.add(this.root);
     this.trees = new CityTrees(body, this.faction.style, world.tex.detail);
     this.root.add(this.trees.group);
@@ -190,12 +196,19 @@ export class City {
     const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, r = new Rng(v.seed ^ 0x33);
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));
-    if (v.skin === Skin.Solid) {
+    if (v.skin === Skin.Board || v.skin === Skin.Sign) return r.pick(this.layout.look(o).neon);
+    if (v.skin === Skin.Water) return [0.03, 0.07, 0.08];
+    if (v.skin === Skin.Hedge || v.skin === Skin.Green) return [0.04, 0.075, 0.022];
+    if (v.skin === Skin.Solid && o.kind !== 'landmark') {
       const k = r.range(0.6, 0.95);
       return [pal.plain[0] * k, pal.plain[1] * k, pal.plain[2] * k];
     }
+    // Landmarks are built of the best the town could get: paler, and all of a piece.
+    if (o.kind === 'landmark') { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
     // Neighbours in a block share a taste.
     const taste = new Rng(o.key), a = taste.pick(walls), c = r.chance(0.55) ? a : r.pick(walls), k = r.range(0.66, 1);
+    if (v.skin === Skin.Wood) { const w = r.range(0.7, 1.15), d = r.next(); return [lerp(0.15, 0.24, d) * w, lerp(0.075, 0.085, d) * w, lerp(0.05, 0.045, d) * w]; }
+    if (v.skin === Skin.Brick) return mixRgb([c[0] * k, c[1] * k, c[2] * k], [0.3, 0.13, 0.08], 0.45);
     return [c[0] * k, c[1] * k, c[2] * k];
   }
 
@@ -224,7 +237,8 @@ export class City {
       bag.add(x, y, z, eu, s.hx, ev, s.hz, s.t - 9, s.t, 4, 1, Skin.Pad, o.key, s.qx, s.qz, 0, canyon);
     }
     for (const v of o.vols) {
-      const top = o.kind === 'mega' ? Math.max(v.t, v.b > 60 ? 480 : v.t) : v.t;
+      // A landmark is seen whole or not at all.
+      const top = o.kind === 'landmark' ? Math.max(v.t, 480) : o.kind === 'mega' ? Math.max(v.t, v.b > 60 ? 480 : v.t) : v.t;
       if (top < ring.low || top >= ring.high) continue;
       const c = this.tint(o, v);
       bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, eu, v.hx, ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], canyon);

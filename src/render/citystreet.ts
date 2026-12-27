@@ -130,6 +130,7 @@ export class CityStreet {
     // ---- Buildings: shop fronts, doors, balconies, roofs
     const pal = tint;
     for (const v of o.vols) {
+      if (v.whole || v.site) continue;
       if (v.skin === Skin.Metal || v.skin === Skin.Solid || v.skin === Skin.Crystal || v.skin === Skin.Green || v.skin === Skin.Water || v.skin === Skin.Hedge || v.skin === Skin.Wood || v.skin === Skin.Cloth || v.skin === Skin.Board || v.skin === Skin.Lamp) {
         // Spires have plinths: people still trade at their feet.
         if (!(v.skin === Skin.Solid && v.b <= 0 && v.t < 2 && v.hx > 9 && o.kind === 'built')) continue;

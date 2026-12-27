@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import type { SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
 import { CITY_GLSL } from './citypaint';
+import { RUIN_FRAG, RUIN_VERT } from './cityruin';
 import { patchLit, type LitUniforms } from './lit';
 
 /**
  * One upright prism, drawn many thousand times. The vertex shader bends it to any footprint, taper and
  * number of sides, with a parapet round the roof; the pixel shader dresses it as stone, glass or scrap.
  */
-const SEG = 24;
+export const SEG = 24;
 
 /** x: angle, y: level (0 foot, 1 outer rim, 2 inner rim, 3 roof, 4 its middle; 5 and 6 are a plain roof, 7 and 8 the underside), z: middle of its segment, w: wall, top, inside or underside. */
 function prism(seg: number, plain: boolean): THREE.BufferGeometry {
@@ -33,9 +34,9 @@ function prism(seg: number, plain: boolean): THREE.BufferGeometry {
 }
 
 const VERT_PARS = /* glsl */ `
-attribute vec4 aV; attribute vec4 aPos; attribute vec4 aX; attribute vec4 aZ; attribute vec4 aS; attribute vec4 aT;
+attribute vec4 aV; attribute vec4 aPos; attribute vec4 aX; attribute vec4 aZ; attribute vec4 aS; attribute vec4 aT; attribute vec4 aCut; attribute vec4 aHole; attribute vec4 aScar;
 uniform vec2 uReach; uniform float uGrow;
-varying vec4 vF; varying vec4 vG; varying vec4 vT; varying vec3 vTan; flat varying vec4 vI;
+varying vec4 vF; varying vec4 vG; varying vec4 vT; varying vec3 vTan; flat varying vec4 vI, vCut, vHole, vScar;
 vec3 cvP, cvN, cvT;
 void cityVert() {
   float sides = floor(aS.z / 32.0), skin = aS.z - sides * 32.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
@@ -52,12 +53,12 @@ void cityVert() {
   bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   bool under = lev > 6.5;
-  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
-  float tp = mix(1.0, aS.y, lev < 0.5 || under ? 0.0 : 1.0);
+${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
+  float tp = mix(1.0, aS.y, ruin ? clamp((y - aPos.w) / full, 0.0, 1.0) : lev < 0.5 || under ? 0.0 : 1.0);
   vec2 h = vec2(hx, hz) * tp;
   if (deck) h += (y1 - y) * 2.0;
   vec2 hw = h;
-  if (lev > 1.5 && !under) h -= lip > 0.0 ? 0.42 : 0.0;
+  if (lev > 1.5 && !under) h -= torn > 0.0 ? (lev < 2.5 || aV.w > 1.5 ? min(vec2(0.3), h * 0.3) : vec2(0.0)) : vec2(lip > 0.0 ? 0.42 : 0.0);
   if (lev == 4.0 || lev == 6.0 || lev == 8.0 || (under && aPos.w <= 0.0)) h = vec2(0.0);
   vec2 q = e * h;
   cvP = aPos.xyz + X * q.x + Z * q.y + U * y;
@@ -69,7 +70,7 @@ void cityVert() {
   cvT = normalize(cross(U, side));
   vF = vec4(sides > 12.0 ? th * 0.5 * (hw.x + hw.y) : tan(d) * run, uGrow > 0.5 ? y / max(k, 0.01) : y, sides > 12.0 ? 1e4 : tan(st * 0.5) * run, aV.w);
   vG = vec4(q, aPos.w, aS.x);
-  vI = vec4(aS.w, aS.z, aX.w, aZ.w); vT = aT;
+  vI = vec4(aS.w, aS.z, aX.w, aZ.w); vT = aT; vCut = aCut; vHole = aHole; vScar = aScar;
 }
 `;
 
@@ -89,6 +90,7 @@ float rooms(vec2 id, float seed, float share, float lod) {
   return mix(va, vb, lod - l) * mix(mix(1.0, 0.45, smoothstep(0.0, 2.5, lod)), 0.9, smoothstep(3.0, 6.0, lod));
 }
 ${FACADE_GLSL}
+${RUIN_FRAG}
 void skinBody(vec3 vp, vec3 N) {
   float sides = floor(vI.y / 32.0); int sk = int(vI.y - sides * 32.0 + 0.5); float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
@@ -389,10 +391,12 @@ void skinBody(vec3 vp, vec3 N) {
   else gEmit += win * (1.0 - F) * (room * lit * mix(0.09, 1.0, night) + dayRoom * (gDay + skyAt(vp, N))) * mix(1.0, 2.6, smoothstep(4000.0, 26000.0, dist));
   // A lit crown on some towers.
   if (H > 90.0 && s2 > 0.62 && vF.z > 6.0 && sk < 3) gEmit += mix(uCLight, vec3(1.0, 0.93, 0.85), 0.3) * smoothstep(max(1.6, fp), 0.0, abs(H - 1.2 - y)) * min(1.0, 1.6 / fp) * night * 0.7;
-  gSoft = 1.0 - win;
+  gSoft = 1.0 - win; gWin = street ? 0.0 : win;
 }
 void citySkin(vec3 vp, vec3 N) {
-  gDay = vec3(0.0); skinBody(vp, N);
+  gDay = vec3(0.0); gWin = 0.0; bool hurt = vCut.w < 0.5;
+  if (hurt && ruined(vp, N)) return;
+  skinBody(vp, N); if (hurt) charred();
   // Light thrown back by the street and the walls across it: warm, and most on faces turned from the sun.
   gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.035 + 0.05 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
   // Street lamps on whatever stands low, in pools along the walls.
@@ -462,9 +466,9 @@ export class PrismBag {
     return out;
   }
 }
-const SHARED = ['aV', 'position', 'normal'];
+export const SHARED = ['aV', 'position', 'normal'];
 const shapes = new Map<number, THREE.BufferGeometry>();
-const shape = (seg: number, plain: boolean) => {
+export const shape = (seg: number, plain: boolean) => {
   const k = seg * 2 + (plain ? 1 : 0);
   return shapes.get(k) ?? shapes.set(k, prism(seg, plain)).get(k)!;
 };

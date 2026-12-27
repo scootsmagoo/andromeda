@@ -91,7 +91,7 @@ class Plan {
       for (const e of [-1, 1]) {
         const c = roadHalf(crossA + (e > 0 ? 1 : 0)), p = e * (L / 2 - c - 4.7), [x, z] = at(p, 0.45);
         this.put('signal', x, z, 0.1, 0.1, rh > 8 ? 6.4 : 3.6, false, along ? toward(0, -e) : toward(-e, 0));
-        for (let i = 0; i < 3; i++) { const [bx, bz] = at(e * (L / 2 - c - 5.9 - i * 1.7), 0.3); this.put('bollard', bx, bz, 0.09, 0.09, 0.95); }
+        for (let i = 0; i < 2; i++) { const [bx, bz] = at(e * (L / 2 - c - 6.2 - i * 2), 0.3); this.put('bollard', bx, bz, 0.09, 0.09, 0.95); }
         if (e * s > 0 && r.chance(0.7)) { const [sx, sz] = at(e * (L / 2 - c - 11.2), 0.6); this.put('sign', sx, sz, 0.12, 0.12, 3.2, false, inward); }
       }
     }

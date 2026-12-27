@@ -85,7 +85,7 @@ export class Soup {
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.tri(at + i * 2, at + j * 2, at + i * 2 + 1); this.tri(at + j * 2, at + j * 2 + 1, at + i * 2 + 1); }
   }
   /** Rods through a list of points. */
-  bend(p: readonly (readonly [number, number, number])[], r0: number, r1 = r0, n = 4) { for (let i = 1; i < p.length; i++) { const a = r0 + ((r1 - r0) * (i - 1)) / (p.length - 1), b = r0 + ((r1 - r0) * i) / (p.length - 1); this.rod(...p[i - 1]!, ...p[i]!, a, b, n); } }
+  bend(p: readonly (readonly [number, number, number])[], r0: number, r1 = r0, n = 3) { for (let i = 1; i < p.length; i++) { const a = r0 + ((r1 - r0) * (i - 1)) / (p.length - 1), b = r0 + ((r1 - r0) * i) / (p.length - 1); this.rod(...p[i - 1]!, ...p[i]!, a, b, n); } }
   /** Anything turned on a lathe: pairs of radius and height, bottom up. */
   turned(x: number, y: number, z: number, p: readonly (readonly [number, number])[], n = 8, sx = 1, sz = 1) {
     const at = this.pos.n / 3;

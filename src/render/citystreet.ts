@@ -368,7 +368,7 @@ export class Draw {
   }
   wallThings(S: CitySigns, w: number) {
     const { g, r, box } = this, k = r.next();
-    if (k < 0.4) for (let i = r.int(1, 4); i--;) { const lx = r.range(-0.8, 0.8) * w; g.use(Mat.Painted, r.chance(0.5) ? CREAM : this.cloth(), r.chance(0.5) ? DARK : dim(this.cloth(), 0.6)); g.sign(lx, 1.6 + r.range(-0.15, 0.2), 0.03, 0.36, 0.54, r.pick(S.notice), 0); }
+    if (k < 0.4) for (let i = r.int(1, 4); i--;) { const lx = (i - 1.5) * 0.86; g.use(Mat.Painted, r.chance(0.5) ? CREAM : this.cloth(), r.chance(0.5) ? DARK : dim(this.cloth(), 0.6)); g.sign(lx, 1.6 + r.range(-0.15, 0.2), 0.03, 0.36, 0.54, r.pick(S.notice), 0); }
     else if (k < 0.65) { box(0, 0.22, 0.5, 0.2, 1.9, 2.7, Skin.Metal, [0.3, 0.3, 0.29]); this.metal(); g.rod(0.7, 0, 0.08, 0.7, 4.2, 0.08, 0.05); }
     else { this.g.use(Mat.Leaf, dim(LEAF, r.range(0.8, 1.3))); for (let i = 0; i < 4; i++) g.egg(r.range(-0.7, 0.7) * w, r.range(0.4, 3.4), 0.05, r.range(0.6, 1.4), r.range(0.6, 1.2), 0.2, 6, 3); }
   }

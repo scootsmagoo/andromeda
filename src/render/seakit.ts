@@ -63,7 +63,7 @@ export function seaRockMat(lit: LitUniforms, detail: THREE.Texture, L: SeaLook, 
         vec2 o = vec2(h2 - 0.5, fract(h * 37.3) - 0.5) * 0.7; float band = smoothstep(0.5, 0.66, a * 0.5 + r0.b * 0.55), on = step(0.55, h) * band, d = length(f - o) / (0.05 + 0.1 * h2);
         float beat = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (0.5 + h2) + h * 40.0 - vRP.y * 0.12), 2.0); vec3 lc = mix(uL0, uL1, step(0.5, fract(h * 13.7)));
         rkOwn += lc * (on * exp(-d * d * 2.0) * 1.7 + band * 0.02 * r2.r) * beat * uAlive;
-        float vein = smoothstep(0.035, 0.0, abs(r0.r - 0.5)) * smoothstep(0.45, 0.6, r1.g); rkOwn += uL1 * vein * 0.18 * uAlive * (0.5 + 0.5 * sin(uTime * 0.7 + vRP.y * 0.3));
+        float vein = smoothstep(0.035, 0.0, abs(r0.r - 0.5)) * smoothstep(0.45, 0.6, r1.g); rkOwn += (rk * 0.05 + mix(uL0, uL1, r0.g) * rk * 0.22 * (0.3 + r0.b)) * uAlive * 0.35; rkOwn += uL1 * vein * 0.18 * uAlive * (0.5 + 0.5 * sin(uTime * 0.7 + vRP.y * 0.3));
       }`,
     normal: /* glsl */ `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float det = dot(sx, q1); vec2 dh = vec2(dFdx(rkH), dFdy(rkH)) * 0.34 * smoothstep(26.0, 5.0, length(vViewPosition)); normal = normalize(abs(det) * normal - sign(det) * (dh.x * q1 + dh.y * q2)); }`,
     emissive: 'totalEmissiveRadiance += rkOwn + rkCr * flu(-vViewPosition, normal) * 0.3;',

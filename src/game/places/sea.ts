@@ -25,10 +25,10 @@ export abstract class SeaPlace extends OpenPlace implements Swimmer {
   protected rocks: RockUniforms; protected rockMat: THREE.Material; protected liveMat: THREE.Material; protected growth: Growth[] = [];
   /** The player is in the water here, and how fast they are going. */ wet = false; pace = 0;
   private good = V(0, 0, 1e6); private stuck = 0; private greeted = false; protected hail = '';
-  constructor(site: Site, body: PlanetBody, c: Ctx, L: Livery, look: Partial<Look> = {}, o: { grown?: number; shine?: number } = {}) {
+  constructor(site: Site, body: PlanetBody, c: Ctx, L: Livery, look: Partial<Look> = {}, o: { grown?: number; shine?: number; /** Added to what everything that grows gives off by itself. */ own?: number } = {}) {
     super(site, body, c, L, look);
     this.top = -site.h; this.water = seaLook(body.def.type, site.seed);
-    const r = seaRockMat(body.lit, c.world.tex.detail, this.water, o); this.rocks = r.u; this.rockMat = r.mat; this.liveMat = growMat(body.lit, this.rocks, c.world.tex.detail, 0.12 + this.water.glow * 0.8);
+    const r = seaRockMat(body.lit, c.world.tex.detail, this.water, o); this.rocks = r.u; this.rockMat = r.mat; this.liveMat = growMat(body.lit, this.rocks, c.world.tex.detail, 0.12 + this.water.glow * 0.8 + (o.own ?? 0));
     this.bin.push(this.rockMat, this.liveMat);
   }
   /** One rock and what grows on it. */

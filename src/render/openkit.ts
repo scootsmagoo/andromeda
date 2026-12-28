@@ -15,7 +15,7 @@ type P3 = [number, number, number];
 /** What has settled on everything: colour, and how much. */
 export interface Cover { rgb: Rgb; k: number }
 /** `aTorn`: x how close to a tear (over 1 is gone), y soot, z rot, w how much sky gets in. Left off, all is whole and in the open. */
-export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: THREE.IUniform, heat: THREE.IUniform = { value: 0 }, rip: THREE.IUniform = { value: new THREE.Vector4() }): THREE.MeshStandardMaterial {
+export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: THREE.IUniform, heat: THREE.IUniform = { value: 0 }, rip: THREE.IUniform = { value: new THREE.Vector4(0, 0, 0, 0) }): THREE.MeshStandardMaterial {
   const mat = hullMaterial(lit, u, 'open'), base = mat.onBeforeCompile.bind(mat), own = { uCover: cover, uHeat: heat, uRip: rip };
   mat.side = THREE.DoubleSide;
   mat.onBeforeCompile = (s, r) => {
@@ -35,17 +35,19 @@ export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: THREE.IUn
       .replace('gSky = gSun = 1.0;', 'gSun = 1.0; gSky = vTorn.w;')
       .replace('diffuseColor.rgb = base;', /* glsl */ `
         if (gKind != 3.0) {
-          float mott = texture2D(uDetail, vLP.xz / 2.7 + vLP.y * 0.13).r, fine = texture2D(uDetail, vLP.xz / 0.63 + vLP.y * 0.4).r;
-          float sootK = clamp(vTorn.y * (0.55 + 0.9 * mott) + smoothstep(0.35, 0.0, rim) * 0.6, 0.0, 1.0);
+          vec2 mq = vLP.xz + vLP.y * vec2(0.83, -0.61); float mott = texture2D(uDetail, mq / 2.7).r, fine = texture2D(uDetail, mq / 0.63).r;
+          float sootK = clamp(vTorn.y * (0.55 + 0.9 * mott) + smoothstep(0.35, 0.0, rim) * 0.6 + (uRip.w > 0.0 ? smoothstep(uRip.w + 9.0, uRip.w + 1.0, length(vLP - uRip.xyz) + mott * 4.0 - 2.0) : 0.0), 0.0, 1.0);
           base = mix(base, vec3(0.022, 0.02, 0.019), sootK * 0.9); gRough = mix(gRough, 0.93, sootK); gMetal *= 1.0 - sootK;
           if (!gl_FrontFacing && vTorn.w < 0.99) { base *= 0.4; gRough = 0.8; gSky *= 0.3; }
           float up = gl_FrontFacing ? smoothstep(0.35, 0.8, vLN.y) : 0.0, lie = smoothstep(0.78 - uCover.w * 0.75, 1.0 - uCover.w * 0.7, mott * 0.65 + fine * 0.35 + 0.12) * up * smoothstep(0.35, 0.9, vTorn.w);
           float film = uCover.w * 0.35 * (0.4 + 0.6 * mott) * vTorn.w * (gl_FrontFacing ? 1.0 : 0.3);
           base = mix(base, uCover.rgb * (0.8 + 0.4 * fine), max(lie * 0.95, film * 0.6)); gRough = mix(gRough, 0.94, max(lie, film * 0.5)); gMetal *= 1.0 - lie;
-          float ember = uHeat * (exp(-rim * 15.0) * (0.35 + 0.9 * fine) + sootK * smoothstep(0.6, 0.75, fine) * 0.12) * (0.75 + 0.25 * sin(uTime * 3.1 + vLP.x * 2.0 + vLP.z * 1.7));
+          float ember = uHeat * (exp(-rim * 15.0) * (0.35 + 0.9 * fine) + sootK * smoothstep(0.62, 0.8, fine) * smoothstep(0.5, 0.75, texture2D(uDetail, mq.yx / 1.9).r) * 0.1) * (0.75 + 0.25 * sin(uTime * 3.1 + vLP.x * 2.0 + vLP.z * 1.7));
           gEmit += vec3(1.0, 0.2, 0.03) * ember * 5.0 + vec3(1.0, 0.6, 0.2) * ember * ember * 3.0;
         }
-        diffuseColor.rgb = base;`);
+        diffuseColor.rgb = base;`)
+      // A sliver of a far crate now and then works out as no number at all, and the bloom makes a black star of it.
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (!(gl_FragColor.r + gl_FragColor.g + gl_FragColor.b < 6e4)) gl_FragColor.rgb = vec3(0.02);');
   };
   mat.customProgramCacheKey = () => 'open-torn';
   return mat;

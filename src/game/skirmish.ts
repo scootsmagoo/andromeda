@@ -20,7 +20,7 @@ export interface SkirmishOptions {
   /** They do not mind the player being there, until there is shooting. */ truce?: boolean;
   /** Let the player's companions join in. On unless said. */ friends?: boolean;
   onClear?(): void; onAlarm?(): void; onDown?(g: Guard): void;
-  /** What E does to somebody who is past minding. Left out: nothing is offered. */ search?: { label: string; done(g: Guard): boolean; do(g: Guard): void };
+  /** What E does to somebody who is past minding. Left out: nothing is offered. */ search?: { label: string | ((g: Guard) => string); done(g: Guard): boolean; do(g: Guard): void };
 }
 
 /** People with guns somewhere that is not a ship. Looks after joining and leaving the fight as the player comes and goes. */
@@ -101,7 +101,7 @@ export class Skirmish {
       const d = f.drops[i]!, a = SMALL_ARM[d.arm];
       if (!c.armed.kit.has(d.arm)) out.push({ key: `gun${i}`, pos: back(d.pos), reach: 2, label: `Pick up the ${a.name}`, do: () => { const id = f.take(i); if (id) { c.armed.take(id); c.audio.reload(); c.say(`${a.name}, by ${a.maker}`, slotHint(c.armed.kit.owned.indexOf(id))); } } });
     }
-    if (o.search && !(f.alarmed && !f.won)) for (const g of f.guards) if ((g.state === 'down' || g.state === 'surrender') && g.pos.distanceTo(at) < 2.2 && !o.search.done(g)) out.push({ key: `body${g.id}`, pos: back(g.pos), reach: 2.2, label: o.search.label, hold: 0.5, do: () => o.search!.do(g) });
+    if (o.search && !(f.alarmed && !f.won)) for (const g of f.guards) if ((g.state === 'down' || g.state === 'surrender') && g.pos.distanceTo(at) < 2.2 && !o.search.done(g)) out.push({ key: `body${g.id}`, pos: back(g.pos), reach: 2.2, label: typeof o.search.label === 'string' ? o.search.label : o.search.label(g), hold: 0.5, do: () => o.search!.do(g) });
     return out;
   }
   dispose() {

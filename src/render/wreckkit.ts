@@ -165,11 +165,14 @@ export function drawDebris(k: Kit, q: WreckPlan['debris'][number], y: number, ma
 }
 
 /** Earth thrown up along a line (`flat`: round a ring that ends where it began), drawn with the planet's own ground. Planet axes, from the seat's origin: put it there and do not turn it. */
-export function banks(seat: Seat, body: PlanetBody, line: readonly { x: number; z: number; w: number; h: number }[], burnt: number, flat = false): THREE.BufferGeometry {
+export function banks(...a: Parameters<typeof heap>): THREE.BufferGeometry { const g = heap(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The same a few rows at a time, since the ground takes its time to say what colour it is. */
+export function* heap(seat: Seat, body: PlanetBody, line: readonly { x: number; z: number; w: number; h: number }[], burnt: number, flat = false): Generator<void, THREE.BufferGeometry> {
   const prof: [number, number][] = flat ? [[-1.5, 0], [-1, 0.55], [-0.7, 0.9], [-0.35, 0.25], [0, 0], [0.35, 0.25], [0.7, 0.9], [1, 0.55], [1.5, 0]] : [[-2.05, -0.12], [-1.6, 0.35], [-1.28, 0.86], [-1.06, 1], [-0.84, 0.62], [-0.5, 0.12], [-0.2, 0.05], [0.2, 0.05], [0.5, 0.12], [0.84, 0.62], [1.06, 1], [1.28, 0.86], [1.6, 0.35], [2.05, -0.12]];
   const m = prof.length, sub = 4, n = (line.length - 1) * sub + 1, cnt = n * m, pos = new Float32Array(cnt * 3), nor = new Int16Array(cnt * 4), col = new Uint8Array(cnt * 4), mat = new Uint8Array(cnt * 4), tile = new Float32Array(cnt * 3), p = new THREE.Vector3(), P: THREE.Vector3[] = [], T = body.terrain!, o = { r: 0, g: 0, b: 0, ao: 1, rock: 0, snow: 0, green: 0, lava: 0 } as never as { r: number; g: number; b: number; rock: number; snow: number };
   const at = (i: number) => { const t = Math.min(line.length - 1.0001, i / sub), a = Math.floor(t), A = line[a]!, B = line[a + 1]!, k = t - a; return { x: lerp(A.x, B.x, k), z: lerp(A.z, B.z, k), w: lerp(A.w, B.w, k), h: lerp(A.h, B.h, k) }; };
   for (let i = 0; i < n; i++) {
+    if (i % 9 === 8) yield;
     const c = at(i), d = at(flat && i === n - 1 ? 1 : Math.min(n - 1, i + 1)), e = at(flat && !i ? n - 2 : Math.max(0, i - 1)), tx = d.x - e.x, tz = d.z - e.z, l = Math.hypot(tx, tz) || 1, end = flat ? 1 : Math.min(1, (n - 1 - i) / 6) * Math.min(1, 0.25 + i / 5), bump = flat ? i % (n - 1) : i;
     for (const [j, [u, h]] of prof.entries()) {
       const wig = Math.sin(bump * 1.9 + j * 2.7) * 0.5 + Math.sin(bump * 0.83 + j * 1.3) * 0.5, x = c.x + (tz / l) * u * c.w * (1 + 0.07 * wig), z = c.z - (tx / l) * u * c.w * (1 + 0.07 * wig), y = seat.ground(x, z) + h * c.h * end * (1 + 0.38 * wig * (h > 0.2 ? 1 : 0)) + (h < 0 ? 0 : 0.03);

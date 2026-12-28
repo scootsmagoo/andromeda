@@ -69,10 +69,12 @@ export class Leads implements Layer {
     if (high > 900 || c.room || !(c.free || !c.feet)) return;
     if ((this.next -= dt) > 0 || this.lead) return;
     this.next = 6;
-    const near = c.around(6500);
+    // A walk, for somebody walking. A hop, for somebody in a ship.
+    const near = c.around(c.feet ? 3200 : 6500);
     // Whoever is already somewhere has enough to do.
     if ((c.armed.fight?.alarmed && !c.armed.fight.won) || near.some((s) => this.dist(s) < s.radius + 90)) return;
-    const list = near.filter((s) => !c.has(s, 'been') && !c.has(s, 'led') && this.dist(s) > 250);
+    const fresh = (l: readonly Site[]) => l.filter((s) => !c.has(s, 'been') && !c.has(s, 'led') && this.dist(s) > 250);
+    let list = fresh(near); if (!list.length) list = fresh(c.around(6500));
     if (!list.length) { this.next = 60; return; }
     // People first, and near ones before far ones.
     const s = this.rng.weighted(list.map((q) => [q, (AIR[q.kind] ? 3 : 1) * (1 + q.tier * 0.4) * 1500 / (900 + this.dist(q))] as const));

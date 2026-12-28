@@ -54,10 +54,10 @@ export class OutpostPlace extends OpenPlace {
     this.later(() => { const m = this.mesh(dishHead(this.look, 0.55 + r.next() * 0.3)); m.position.set(P.dish.x, this.ground(P.dish.x, P.dish.z) + 2.82, P.dish.z); m.rotation.y = this.turn; this.head = m; });
     for (const b of P.breakers) this.later(() => { const h = new Kit(); h.mat([0.07, 0.07, 0.075]).lathe([[0, -0.05], [0.05, -0.05], [0.05, 0.05], [0, 0.05]], 10); h.mat(([[0.5, 0.08, 0.04], [0.08, 0.2, 0.42], [0.45, 0.32, 0.04]] as Rgb[])[b.n]!).box(0, 0, 0.03, 0.06, 0.24, 0.05, 0.015); const m = this.mesh(h), [x, z] = outOf(b, 0, 0.23); m.position.set(x, this.floorY + 1, z); m.rotation.order = 'YXZ'; m.rotation.y = b.r; this.lever[b.n] = m; });
     this.later(() => { const h = new Kit(); h.mat([0.1, 0.1, 0.11], K.metal, 1).box(0, 0, 0, 0.34, 0.52, 0.3, 0.05); h.glow([0.25, 0.8, 1], 3).box(0, 0.14, 0, 0.36, 0.2, 0.32, 0.02); h.mat(this.look.trim).box(0, 0.52, 0, 0.24, 0.06, 0.08, 0.02); this.cell = this.mesh(h); });
-    if (this.up) this.order = [...P.order];
+    if (this.up) this.order = [...P.order]; else if (this.has('cell')) this.later(() => this.dimly());
     if (P.mood === 'kept') this.keep(r);
     if (P.mood === 'wrong' && !this.has('clear')) {
-      this.swarm = new Swarm(c, { sort: 'drone', at: P.drones.map((q) => V(q.x, this.ground(q.x, q.z) + 2.3, q.z)), seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.36, 0.35, 0.32], eye: [1, 0.12, 0.04], parent: this.group, mat: this.mat, fx: () => this.puffs, wary: 21, onWake: () => { c.shout('Station', 'Visitor not on list. Visitor will be tidied.'); c.audio.alarm(); }, onClear: () => { this.done('clear'); c.say('The last drone is down', 'The station has stopped shouting'); c.audio.confirm(); } });
+      this.swarm = new Swarm(c, { sort: 'drone', at: P.drones.map((q) => V(q.x, this.ground(q.x, q.z) + 2.3, q.z)), seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.36, 0.35, 0.32], eye: [1, 0.12, 0.04], parent: this.group, mat: this.many(), fx: () => this.puffs, wary: 21, onWake: () => { c.shout('Station', 'Visitor not on list. Visitor will be tidied.'); c.audio.alarm(); }, onClear: () => { this.done('clear'); c.say('The last drone is down', 'The station has stopped shouting'); c.audio.confirm(); } });
       this.hits = this.swarm.quarry; this.bin.push(this.swarm);
     }
     // Something has to raise the dust and sparks, whether or not anything burns.
@@ -94,8 +94,10 @@ export class OutpostPlace extends OpenPlace {
   // ---- Getting it going again
 
   private get powered() { return this.up || this.has('cell'); }
+  /** What a battery can do for a dark hut: enough to find three switches by. */
+  private dimly() { const [x, z] = outOf(this.plan.breakers[1]!, 0, 0.9); this.lamps.push({ x, y: this.floorY + 2.2, z, c: [1, 0.42, 0.16], p: 3.4, r: 6, far: true }); this.sparks.push({ x, y: this.floorY + 2.5, z, s: 1.2, c: [1.5, 0.5, 0.15], k: 0 }); this.lights(); }
   private plug() {
-    this.carrying = false; this.done('cell'); this.c.audio.close(0.4); this.c.audio.confirm();
+    this.carrying = false; this.done('cell'); this.dimly(); this.c.audio.close(0.4); this.c.audio.confirm();
     this.c.say('Power, of a sort', this.has('dish') ? 'The breakers are in the hut' : 'The dish still has to be turned, and then the breakers in the hut');
   }
   private flip(n: number) {
@@ -112,7 +114,7 @@ export class OutpostPlace extends OpenPlace {
     c.announce(`${this.site.name} is back on the air`, `${k ? `${k} ${k === 1 ? 'place' : 'places'} marked within 10 km. ` : ''}A survey chart from the printer`, 5);
     c.audio.discover();
     this.sparks.push({ x: P.dish.x, y: this.ground(P.dish.x, P.dish.z) + 5, z: P.dish.z, s: 2, c: [0.4, 1.6, 0.7], k: 1.4 });
-    const [x, z] = outOf(P.hut, 0, 4.7); this.lamps.push({ x, y: this.floorY + 2.7, z, c: [1, 0.85, 0.6], p: 6, r: 12, far: true }, { x: P.hut.x, y: this.floorY + 2.6, z: P.hut.z, c: [1, 0.85, 0.6], p: 7, r: 9, far: true }); this.lights();
+    const [x, z] = outOf(P.hut, 0, 4.7); this.lamps.push({ x, y: this.floorY + 2.7, z, c: [1, 0.85, 0.6], p: 6, r: 12, far: true }, { x: P.hut.x, y: this.floorY + 2.6, z: P.hut.z, c: [1, 0.85, 0.6], p: 15, r: 10, far: true }); this.lights();
     this.sparks.push({ x: P.hut.x, y: this.floorY + 2.65, z: P.hut.z, s: 2.4, c: [1.6, 1.35, 1], k: 0 }, { x, y: this.floorY + 2.7, z, s: 1.6, c: [1.6, 1.35, 1], k: 0 });
   }
   private resupply() {
@@ -172,8 +174,8 @@ export class OutpostPlace extends OpenPlace {
       }
       if (!this.has('dish')) out.push(this.act('dish', P.crank.x, gy(P.crank), P.crank.z, 1.9, this.powered ? `Hold to turn the dish. Signal ${Math.round(this.seen * 100)}%` : 'Turn the dish', () => { /* It is all in the holding. */ }, { off: this.powered ? null : 'No power. The cell is missing from the shed' }));
       if (this.has('cell')) {
-        for (const b of P.breakers) if (!this.order.includes(b.n)) { const [x, z] = outOf(b, 0, 0.5); out.push(this.act(`b${b.n}`, x, y, z, 1.15, `Throw the ${COLOUR[b.n]!.toLowerCase()} breaker`, () => this.flip(b.n), { off: this.has('dish') ? null : 'The dish has to find somebody first' })); }
-        const [x, z] = outOf(P.breakers[1]!, 1.75, 0.6); out.push(this.act('card', x, y, z, 1.3, 'Read the card by the breakers', () => { c.read('Restart', `${P.order.map((n, i) => `${['First', 'Then', 'Last'][i]} ${COLOUR[n]!.toLowerCase()}`).join('. ')}. Not any other way. Ask Osric about any other way. You cannot, that is the point.`); c.audio.blip(); }));
+        const b = this.faced(P.breakers, 1.9); if (b && !this.order.includes(b.n)) { const [x, z] = outOf(b, 0, 0.5); out.push(this.act(`b${b.n}`, x, y, z, 1.5, `Throw the ${COLOUR[b.n]!.toLowerCase()} breaker`, () => this.flip(b.n), { off: this.has('dish') ? null : 'The dish has to find somebody first' })); }
+        const [x, z] = outOf(P.breakers[1]!, 1.95, 0.5); out.push(this.act('card', x, y, z, 1.1, 'Read the card by the breakers', () => { c.read('Restart', `${P.order.map((n, i) => `${['First', 'Then', 'Last'][i]} ${COLOUR[n]!.toLowerCase()}`).join('. ')}. Not any other way. Ask Osric about any other way. You cannot, that is the point.`); c.audio.blip(); }));
       }
     } else if (!mad) out.push(this.act('stock', P.store.x, gy(P.store), P.store.z, 2, 'Resupply', () => this.resupply(), { hold: 1 }));
     return out;

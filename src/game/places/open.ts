@@ -43,7 +43,7 @@ export abstract class OpenPlace implements Place {
   protected heat = { value: 0 };
   private coat = { value: new THREE.Vector4() };
   /** What has been blown out of it: where, and how far round. */
-  protected rip = { value: new THREE.Vector4() };
+  protected rip = { value: new THREE.Vector4(0, 0, 0, 0) };
   private work: (() => void)[] = [];
   protected bin: { dispose(): void }[] = [];
   private floating: Floating;
@@ -95,6 +95,8 @@ export abstract class OpenPlace implements Place {
   protected soon(fn: () => void) { this.work.unshift(fn); }
   /** Something else has settled on it than the usual. */
   protected recover() { this.coat.value.set(...this.cover.rgb, this.cover.k); }
+  /** The same stuff for things there are several of, which are measured from their own middles and so must not hear about holes blown in the middle of the place. */
+  protected many(): THREE.Material { const m = openMaterial(this.body.lit, this.u, this.coat); this.bin.push(m); return m; }
   get ready() { return !this.work.length; }
   protected mesh(k: Kit | THREE.BufferGeometry, at?: THREE.Object3D, mat: THREE.Material = this.mat, sun = true): THREE.Mesh {
     const g = k instanceof Kit ? k.build() : k, m = new THREE.Mesh(g, mat);
@@ -119,16 +121,20 @@ export abstract class OpenPlace implements Place {
   /** Lamplight onto everything, once it is all there. What is indoors keeps the night out. */
   protected finish(k: Kit, base = 0.012) {
     this.later(() => lampLight(k, this.lamps, base));
+    let torn = new Float32Array(0);
     this.later(() => {
-      const torn = new Float32Array(k.nv * 4); for (let i = 3; i < torn.length; i += 4) torn[i] = 1;
+      torn = new Float32Array(k.nv * 4); for (let i = 3; i < torn.length; i += 4) torn[i] = 1;
       const P = k.pos;
       const shade = (x: number, y: number, z: number): number => {
         for (const r of this.rooms) { const c = Math.cos(r.p.r), s = Math.sin(r.p.r), dx = x - r.p.x, dz = z - r.p.z, u = c * dx - s * dz, v = s * dx + c * dz, [w, l, h] = SIZE[r.p.k]; if (Math.abs(u) < w - 0.12 && Math.abs(v) < l - 0.12 && y > r.y - 0.05 && y < r.y + h - 0.02) return 0.16 + 0.25 * Math.max(0, v / l); }
         for (const m of this.S.lids) { const c = Math.cos(m.r), s = Math.sin(m.r), dx = x - m.x, dz = z - m.z, u = c * dx - s * dz, v = s * dx + c * dz; if (Math.abs(u) < m.hx && Math.abs(v) < m.hz && y < m.y - 0.7) return 0.42 + 0.3 * Math.max(0, v / m.hz); }
         return 1;
       };
-      for (let i = 0; i < k.nv; i++) torn[i * 4 + 3] = shade(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!);
-      this.tear(torn, k);
+      let i = 0; const some = () => { for (const to = Math.min(k.nv, i + 9000); i < to; i++) torn[i * 4 + 3] = shade(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!); if (i < k.nv) this.soon(some); };
+      some();
+    });
+    this.later(() => this.tear(torn, k));
+    this.later(() => {
       const g = k.build(); g.setAttribute('aTorn', new THREE.BufferAttribute(torn, 4));
       this.mesh(g);
       this.lights();
@@ -268,6 +274,13 @@ export abstract class OpenPlace implements Place {
 
   /** Something E does, at a spot in patch metres. */
   protected act(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null } = {}): Act { return { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), reach, label, do: fn, ...o }; }
+  /** Of things side by side, the one being looked at, so that three switches in a row are three switches and not a dance. */
+  protected faced<T extends { x: number; z: number }>(list: readonly T[], within: number): T | null {
+    const w = this.c.walker; if (!w) return null;
+    const l = this.seat.dirLocal(w.look, V()), m = Math.hypot(l.x, l.z) || 1; let best: T | null = null, most = -9;
+    for (const q of list) { const dx = q.x - this.me.x, dz = q.z - this.me.z, d = Math.hypot(dx, dz), k = (dx * l.x + dz * l.z) / m / Math.max(0.05, d); if (d < within && k > most) { most = k; best = q; } }
+    return best;
+  }
   protected has(w: string) { return this.c.has(this.site, w); }
   protected done(w: string) { this.c.done(this.site, w); }
   /** Something somebody wrote, and remembering that it has been read. */

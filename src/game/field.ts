@@ -118,6 +118,8 @@ export class Field {
   private from: { pos: V3; site: Site } | null = null;
   /** The act E is about, for the prompt. */
   act: Act | null = null;
+  /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
+  get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius); }
   inside: Room | null = null;
   private marks = new Map<string, Mark>();
   constructor(readonly c: Ctx, private save: () => FieldSave, private where: () => string, private on: {

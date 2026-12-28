@@ -39,6 +39,7 @@ export class CampPlace extends OpenPlace {
   private taken = 0;
   private heardIt = false;
   private drop: Dropship | null = null;
+  private flood: CampPlace['lamps'][number] | null = null;
   private call = -1;
   private rng: Rng;
 
@@ -75,7 +76,7 @@ export class CampPlace extends OpenPlace {
       seat: this.seat, guards, faction: this.side, seed: hash32(site.seed, 0x5c12), difficulty: 0.62 + site.tier * 0.24, truce: this.friendly && !this.has('sour'), reserve: P.drop ? 5 : 0,
       cover: P.cover.map((q) => ({ pos: V(q.x, this.ground(q.x, q.z), q.z), low: q.low, away: V(-q.ax, 0, -q.az) })), nodes: P.nodes.map((n) => ({ pos: V(n.x, this.ground(n.x, n.z), n.z), to: n.to })),
       onAlarm: () => this.raised(), onDown: (g) => this.fell(g), onClear: () => this.cleared(),
-      search: { label: 'Go through their pockets', done: (g) => this.has(`s${this.spawns[g.id] ?? 100 + g.id}`), do: (g) => this.pockets(g) },
+      search: { label: (g) => (g.rank === 'captain' ? 'Go through the captain’s pockets' : 'Go through their pockets'), done: (g) => this.has(`s${this.spawns[g.id] ?? 100 + g.id}`), do: (g) => this.pockets(g) },
     });
   }
   private raised() {
@@ -177,9 +178,9 @@ export class CampPlace extends OpenPlace {
     // Friends of theirs.
     if (this.call > 0 && (this.call -= dt) <= 0) {
       this.call = -1;
-      if (!this.has('radio') && F && !F.won) { this.done('dropped'); this.drop = new Dropship(this, this.plan.drop!, () => this.land()); c.shout('Radio', 'Two minutes out. Keep them busy.'); c.say('A dropship is coming down', 'Somebody got through on the radio', true); }
+      if (!this.has('radio') && F && !F.won) { this.done('dropped'); this.drop = new Dropship(this, this.plan.drop!, () => this.land()); { const q = this.plan.drop!; this.lamps.push(this.flood = { x: q.x, y: this.ground(q.x, q.z) + 6, z: q.z, c: [1, 0.85, 0.65], p: 9, r: 16, far: true }); this.lights(); } c.shout('Radio', 'Two minutes out. Keep them busy.'); c.say('A dropship is coming down', 'Somebody got through on the radio', true); }
     }
-    if (this.drop && !this.drop.update(dt, c)) { this.drop.dispose(); this.drop = null; if (F?.won) this.cleared(); }
+    if (this.drop && !this.drop.update(dt, c)) { this.drop.dispose(); this.drop = null; this.lamps = this.lamps.filter((l) => l !== this.flood); this.lights(); if (F?.won) this.cleared(); }
   }
   private land() {
     const q = this.plan.drop!, n = 2 + Math.min(2, this.site.tier), list: GuardSpawn[] = [];
@@ -236,13 +237,14 @@ export class Dropship {
   private t = 0;
   private mesh: THREE.Mesh;
   private feet: number;
+  private box: THREE.Box3;
   private engines: [number, number, number, number][];
   private lit: Rgb = [1, 0.4, 0.15];
   constructor(private host: { craft(k: Kit): THREE.Mesh; ground(x: number, z: number): number; puff(x: number, z: number): void }, private q: { x: number; z: number; r: number }, private down: () => void, side = PIRATES) {
     const h = buildHull('shuttle', side, 1);
     this.feet = h.feet; this.engines = h.engines;
     this.mesh = host.craft(h.geo);
-    this.mesh.frustumCulled = false;
+    this.mesh.frustumCulled = false; this.mesh.geometry.computeBoundingBox(); this.box = this.mesh.geometry.boundingBox!;
     this.place();
   }
   private place() {
@@ -262,6 +264,11 @@ export class Dropship {
     if (this.t > 24) return false;
     return true;
   }
-  glow(g: Glints, k: number) { for (const [x, y, z, r] of this.engines) { const p = V(x, y, z).applyQuaternion(this.mesh.quaternion).add(this.pos), d = V(0, 0, 1).applyQuaternion(this.mesh.quaternion), e = this.t < 9 || this.t > 12 ? 1 : 0.35; g.add(p.x, p.y, p.z, r * 1.6, this.lit[0] * 3 * k * e, this.lit[1] * 3 * k * e, this.lit[2] * 3 * k * e, 0, d.x, d.y, d.z, r * 5 * e); } }
+  glow(g: Glints, k: number) { for (const [x, y, z, r] of this.engines) { const p = V(x, y, z).applyQuaternion(this.mesh.quaternion).add(this.pos), d = V(0, 0, 1).applyQuaternion(this.mesh.quaternion), e = this.t < 9 || this.t > 12 ? 1 : 0.35; g.add(p.x, p.y, p.z, r * 1.6, this.lit[0] * 3 * k * e, this.lit[1] * 3 * k * e, this.lit[2] * 3 * k * e, 0, d.x, d.y, d.z, r * 5 * e); }
+    // Lamps to land by, so that at night there is something to run away from.
+    const B = this.box, lamp = (x: number, y: number, z: number, s: number, r: number, gr: number, b: number) => { const p = V(x, y, z).applyQuaternion(this.mesh.quaternion).add(this.pos); g.add(p.x, p.y, p.z, s, r * k, gr * k, b * k); };
+    if (this.t > 1) for (const s of [-1, 1]) lamp(s * 0.8, B.min.y * 0.35, B.min.z - 0.1, 1.3, 3, 2.7, 2.2);
+    if (Math.sin(this.t * 9) > 0.4) { lamp(0, B.max.y + 0.1, B.max.z * 0.5, 1, 3, 0.3, 0.15); lamp(B.min.x - 0.1, 0, 0, 0.6, 3, 0.3, 0.15); lamp(B.max.x + 0.1, 0, 0, 0.6, 0.2, 2.4, 0.5); }
+  }
   dispose() { this.mesh.removeFromParent(); }
 }

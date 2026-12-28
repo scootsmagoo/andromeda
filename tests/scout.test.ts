@@ -5,6 +5,7 @@ import { shapeOf } from '../src/render/wreckkit';
 import { bearing } from '../src/game/places/leads';
 import { signal } from '../src/game/places/outpost';
 import { SIZE, floorOf, planCamp, planOutpost, planPod, type Ground, type Layout } from '../src/universe/openplan';
+import type { Solids } from '../src/universe/solids';
 import { STORIES, storyFor } from '../src/universe/stories';
 import { outP, planWreck } from '../src/universe/wreckplan';
 
@@ -16,6 +17,13 @@ function sound(L: Layout, R: number, g: Ground) {
   for (const h of L.cover) { expect(Math.hypot(h.x, h.z)).toBeLessThan(R + 0.1); expect(L.solids.inside(h.x, g(h.x, h.z) + 0.8, h.z)).toBe(false); }
   for (const s of L.stands) if (s.y === undefined) expect(L.solids.shove(s.x, g(s.x, s.z), s.z, 0.3)).toBeNull();
   for (const n of L.nodes) for (const j of n.to) expect(L.nodes[j]).toBeTruthy();
+}
+
+/** Whether somebody a third of a metre thick can walk from there to open ground. */
+function escapes(S: Solids, g: Ground, x0: number, y0: number, z0: number) {
+  const s = 0.25, seen = new Set(['0,0']), Q = [[0, 0, y0]];
+  for (let n = 0; n < Q.length && n < 60000; n++) { const [i, j, y] = Q[n] as [number, number, number]; if (Math.hypot(i, j) * s > 14) return true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const k = `${i + a},${j + b}`; if (seen.has(k)) continue; const x = x0 + (i + a) * s, z = z0 + (j + b) * s, Y = Math.max(g(x, z), S.floor(x, y + 0.45, z)); if (Y - y > 0.45 || S.shove(x, Y, z, 0.33)) continue; seen.add(k); Q.push([i + a, j + b, Y]); } }
+  return false;
 }
 
 describe('camps', () => {
@@ -73,6 +81,10 @@ describe('wrecks', () => {
           expect(S.shove(x, y, Z, 0.32), `${cls} ${f} ${i} at ${z.toFixed(1)} of ${P.cut.toFixed(1)}`).toBeNull();
           expect(S.ceiling(x, y, Z) - y).toBeGreaterThan(1.85); expect(g(x, Z)).toBeLessThan(y + 0.4);
         }
+        // And whoever pulled the coil can get out again, which matters more than most things here. Any side one can get to will do; behind it may be too tight for anybody.
+        const C = P.spot.coil; let free = 0, sides = 0;
+        for (let a = 0; a < 6.2; a += 0.785) for (const d of [0.9, 1.2]) { const x = C.x + Math.sin(a) * d, z = C.z + Math.cos(a) * d; if (S.shove(x, C.y, z, 0.34)) continue; sides++; if (escapes(S, g, x, C.y, z)) free++; }
+        expect(sides, `${cls} ${f} ${i} sides`).toBeGreaterThan(0); expect(free, `${cls} ${f} ${i} tier ${tiers[i % 3]} out`).toBeGreaterThan(0);
         for (const q of [...P.spot.lockers, ...P.spot.cargo]) expect(Math.hypot(q.x, q.z)).toBeLessThan(46);
         for (const h of P.cover) expect(Math.hypot(h.x, h.z)).toBeLessThan(46);
       }

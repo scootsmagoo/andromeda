@@ -43,7 +43,7 @@ export class PodPlace extends OpenPlace {
     this.name = properName(r); this.wire = r.int(0, 2);
     const P = (this.plan = planPod({ seed: site.seed, tier: site.tier, name: site.name }, this.ground));
     this.S.boxes = P.solids.boxes; this.S.slabs = P.solids.slabs; this.S.lids = P.solids.lids; this.S.reach = P.solids.reach;
-    this.clear([{ x: 0, z: 0, r: 6 }, ...(P.camp ? [{ x: P.camp.x, z: P.camp.z, r: 4 }] : [])]);
+    this.clear([{ x: 0, z: 0, r: 6 }, ...(P.camp ? [{ x: P.camp.x, z: P.camp.z, r: 4 }, ...P.trail.filter((_, i) => i % 2 === 0).map((q) => ({ ...q, r: 0.9 }))] : [])]);
     const k = new Kit(), crate = P.what === 'drop';
     this.drawAll(k, P.props, true);
     this.later(() => { const y = this.ground(0, 0) - 0.25, tips: Spark[] = []; k.at(0, y, 0, () => drawPod(k, r, this.look, crate, !!body.def.atmosphere, P.lean, tips), P.from); for (const q of tips) this.sparks.push({ ...q, x: q.x * Math.cos(P.from) + q.z * Math.sin(P.from), y: y + q.y, z: q.z * Math.cos(P.from) - q.x * Math.sin(P.from) }); });
@@ -125,7 +125,7 @@ export class PodPlace extends OpenPlace {
     if (P.what === 'drop') { if (!this.has('loot')) out.push(this.act('loot', 0, y, 0, 2.7, 'Break the seals', () => { this.done('loot'); c.pack.add('charge', 1); c.loot(this.site, 'crate', 1, 'Supply drop'); c.loot(this.site, 'locker', 2, 'And underneath'); if (this.fight && !this.fight.won) this.fight.alarm(); }, { hold: 3 })); return out; }
     if (P.what === 'trap' && !this.has('tag') && !this.has('open')) out.push(this.act('tag', -x * 1.5, y, -z * 1.5, 1.7, 'Read the tag on the back', () => { this.done('tag'); c.read('Inspection tag', `Note to self. The ${WIRES[this.wire]!} one. Not the ${WIRES[(this.wire + 1) % 3]!} one. You thought it was the ${WIRES[(this.wire + 1) % 3]!} one last time and look at your eyebrows.`); c.audio.blip(); }));
     if (!this.has('open')) out.push(this.act('open', x, y, z, 2.2, 'Open the hatch', () => this.open(), { hold: 1.2 }));
-    else if (P.what === 'trap' && this.fuse > 0) { const s = Math.cos(this.by), t = -Math.sin(this.by); WIRES.forEach((w, i) => out.push(this.act(`w${i}`, x * 1.4 + s * (i - 1) * 0.8, y, z * 1.4 + t * (i - 1) * 0.8, 1.9, `Cut the ${w} wire`, () => this.cut(i), { hold: 0.4 }))); }
+    else if (P.what === 'trap' && this.fuse > 0) { const s = Math.cos(this.by), t = -Math.sin(this.by); const w = this.faced(WIRES.map((n, i) => ({ n, i, x: x * 0.95 + s * (i - 1) * 0.42, z: z * 0.95 + t * (i - 1) * 0.42 })), 3); if (w) out.push(this.act(`w${w.i}`, x * 1.4, y, z * 1.4, 1.9, `Cut the ${w.n} wire`, () => this.cut(w.i), { hold: 0.4 })); }
     else if (P.what !== 'trap' && !this.has('kit')) out.push(this.act('kit', x, y, z, 2, 'Take the emergency kit', () => { this.done('kit'); c.loot(this.site, 'locker', 5, 'Emergency kit'); }, { hold: 0.6 }));
     if (this.who && !this.who.gone && this.who.hp > 0 && !this.who.goal && !c.talk.isOpen) { const q = this.who.pos; out.push(this.act('who', q.x, q.y, q.z, 2.4, `Talk to ${this.name}`, () => this.talk())); }
     if (P.camp && !this.has('camp')) { const q = P.props.find((p) => p.k === 'crate')!; out.push(this.act('camp', q.x, this.ground(q.x, q.z), q.z, 1.8, 'Look through what is here', () => { this.done('camp'); if (!this.who) this.story('pod', 7); c.loot(this.site, 'locker', 6, 'Under the tarpaulin'); const s = rarest(c, 12000, this.site); if (s) { c.done(s, 'seen'); c.say(s.name, 'They had it circled on a map'); } }, { hold: 0.8 })); }

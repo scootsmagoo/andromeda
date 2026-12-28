@@ -5,7 +5,7 @@ import { Puff } from '../../render/crashfx';
 import { PIRATES, buildHull, colours } from '../../render/hulls';
 import type { PlanetBody } from '../../render/planet';
 import { K, Kit, type Glints } from '../../render/stationkit';
-import { Torn, banks, carve, drawDebris, inside, shapeOf, type Fate } from '../../render/wreckkit';
+import { Torn, heap, carve, drawDebris, inside, shapeOf, type Fate } from '../../render/wreckkit';
 import { FACTIONS, holdAt } from '../../universe/civ';
 import { properName } from '../../universe/names';
 import type { Site } from '../../universe/sites';
@@ -59,7 +59,7 @@ export class WreckPlace extends OpenPlace {
     if (!this.has('door')) this.later(() => { const q = P.spot.door, m = new Kit(); m.mat(this.look.trim, K.metal, 4).box(0, 0.02, 0, 1.2, 2.08, 0.12, 0.03); m.mat([0.09, 0.09, 0.1]).box(0.36, 0.95, 0.07, 0.08, 0.3, 0.06, 0.02); m.mat([0.5, 0.3, 0.03], K.hazard).box(0, 1.5, 0.065, 1.1, 0.2, 0.01); const o = this.mesh(m); o.position.set(q.x, q.y, q.z); o.rotation.set(P.rear.pitch, q.r, P.rear.roll + 0.03, 'YXZ'); this.door = o; });
     else this.S.drop('door');
     this.finish(k);
-    this.later(() => { const earth = body.earth; if (!earth) return; const m = this.mesh(banks(this.seat, body, P.furrow, P.age === 'burning' ? 1 : P.age === 'cold' ? 0.6 : 0.15), body.group, earth, false); m.position.copy(this.seat.origin); this.loose.push(m); });
+    this.later(() => { const earth = body.earth; if (!earth) return; const g = heap(this.seat, body, P.furrow, P.age === 'burning' ? 1 : P.age === 'cold' ? 0.6 : 0.15), more = () => { const r = g.next(); if (!r.done) { this.soon(more); return; } const m = this.mesh(r.value, body.group, earth, false); m.position.copy(this.seat.origin); this.loose.push(m); }; more(); });
     this.blaze();
     if (this.has('blown')) this.blown();
     this.settlers(r);
@@ -96,8 +96,8 @@ export class WreckPlace extends OpenPlace {
         search: { label: 'Go through their pockets', done: (g) => this.has(`s${list[g.id]?.i}`), do: (g) => { this.done(`s${list[g.id]?.i}`); c.loot(site, 'body', 60 + g.id, 'Pockets'); } },
       });
     } else if (P.who === 'mites' && !this.has('clear')) {
-      const n = 3 + site.tier * 2, spots = [...P.spot.cargo, P.spot.lockers[2] ?? P.spot.door, P.spot.people[1]!], at = Array.from({ length: n }, (_, i) => { const q = spots[i % spots.length]!, a = r.range(0, 6.28), l = i < spots.length ? 1.1 : r.range(7, 12), x = q.x + Math.sin(a) * l, z = q.z + Math.cos(a) * l; return V(x, this.ground(x, z), z); });
-      this.swarm = new Swarm(c, { sort: 'mite', at, seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.2, 0.13, 0.09], eye: [1, 0.55, 0.1], parent: this.group, mat: this.mat, fx: () => this.puffs, wary: 9, onWake: () => c.say('Something is eating the ship', 'It has noticed you as well', true), onClear: () => { this.done('clear'); c.say('That was the last of them', 'They tasted of metal, going by the noise'); c.audio.confirm(); } });
+      const n = 3 + site.tier * 2, spots = [...P.spot.cargo, P.spot.lockers[2] ?? P.spot.door, P.spot.people[1]!], at = Array.from({ length: n }, (_, i) => { const q = spots[i % spots.length]!, a = r.range(0, 6.28), l = i < spots.length ? 1.1 : r.range(7, 12), x = q.x + Math.sin(a) * l, z = q.z + Math.cos(a) * l, y = this.ground(x, z); return V(x, Math.max(y, this.S.floor(x, y + 1.2, z)), z); });
+      this.swarm = new Swarm(c, { sort: 'mite', at, seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.2, 0.13, 0.09], eye: [1, 0.55, 0.1], parent: this.group, mat: this.many(), fx: () => this.puffs, wary: 9, onWake: () => c.say('Something is eating the ship', 'It has noticed you as well', true), onClear: () => { this.done('clear'); c.say('That was the last of them', 'They tasted of metal, going by the noise'); c.audio.confirm(); } });
       this.hits = this.swarm.quarry; this.bin.push(this.swarm);
     } else if (P.who === 'survivors' && !this.has('gone')) {
       const n = r.chance(0.5) ? 2 : 1;

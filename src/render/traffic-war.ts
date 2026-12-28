@@ -26,7 +26,7 @@ export const ARMS = {
   heavy: { kind: 'cannon', damage: 13, speed: 1300, range: 2300, rate: 0.9 },
   turret: { kind: 'pulse', damage: 3.5, speed: 900, range: 1900, rate: 1.5 },
   flak: { kind: 'flak', damage: 7, speed: 700, range: 1800, rate: 0.7 },
-  missile: { kind: 'missile', damage: 34, speed: 330, range: 4200, rate: 0.06 },
+  missile: { kind: 'missile', damage: 34, speed: 430, range: 5200, rate: 0.06 },
   /** The whole burn. Only ever pointed at something its own size. */
   lance: { kind: 'lance', damage: 800, speed: 0, range: 7000, rate: 0.1 },
 } as const satisfies Record<string, Guns>;
@@ -39,6 +39,26 @@ const TURNS = 2;
 export const FIGHTERS = 46;
 /** Damage the player may do to a bystander before anybody takes it personally. */
 const SLIP = 18;
+
+/** How good somebody is at this, 0 to 3, and what that changes. */
+export type Skill = 0 | 1 | 2 | 3;
+export const SKILL: readonly { word: string; /** Error of aim. */ off: number; turn: number; pace: number; /** Hull and shield, for pirates: the green ones fly what they could afford. */ tough: number; jink: number; /** Chance of thinking better of it once hurt. */ nerve: number; flares: number; missiles: number; /** Seconds to notice a missile. */ wits: number }[] = [
+  { word: 'Green', off: 2, turn: 0.8, pace: 0.9, tough: 0.75, jink: 0.5, nerve: 0.6, flares: 0, missiles: 0, wits: 9 },
+  { word: '', off: 1.25, turn: 1, pace: 1, tough: 1, jink: 1, nerve: 0.42, flares: 1, missiles: 0, wits: 1.6 },
+  { word: 'Veteran', off: 0.8, turn: 1.1, pace: 1.08, tough: 1.15, jink: 1.3, nerve: 0.3, flares: 2, missiles: 2, wits: 0.9 },
+  { word: 'Ace', off: 0.5, turn: 1.25, pace: 1.15, tough: 1.4, jink: 1.6, nerve: 0.15, flares: 3, missiles: 3, wits: 0.45 },
+];
+/** How a fighter likes to go about it: a pass and away, sitting on somebody's tail, or missiles from the edge of things. */
+export type Temper = 'slash' | 'tail' | 'stand';
+/** What everybody has said over an open channel at some point. */
+export const LINES = {
+  hurt: ['That is quite enough of that.', 'I have just remembered an appointment.', 'My ship is on fire. I am taking it personally, elsewhere.', 'Not paid for this. Not paid at all, in fact.'],
+  back: ['Right. Where were we.', 'I have had a sit down and I am still angry.', 'Shields are back. So am I.'],
+  help: ['I could use a hand here. Any hand.', 'Friends? Now would be good.', 'Everybody who owes me money, come here at once.'],
+  lone: ['Oh. It is just me, then.', 'I would like it noted that I was against this.'],
+  mind: ['You have a missile lock on us. Is that on purpose?', 'Excuse me. We are the wrong ship. We are always the wrong ship.', 'Something in here is beeping and we think it is you.', 'We are pointing at our own transponder. Please read it.'],
+  thanks: ['You came. Nobody ever comes. Take what you like of theirs.', 'We are in one piece, which is a personal best.', 'We owe you one. It is in the canister. Do not shake it.'],
+} as const;
 
 /** Shields first, then hull. Returns whether the shield took all of it. */
 export function absorb(s: { hull: number; shield: number }, damage: number): boolean {
@@ -96,6 +116,14 @@ export interface Fight {
   /** What it was doing before. */
   was: Ship['job'];
   raised: boolean;
+  skill: Skill; temper: Temper;
+  flares: number;
+  /** Missiles left, and seconds one has been following it. */
+  rack: number; chased: number;
+  /** Has broken off once already, and means to be back. */
+  cowed: boolean; back: boolean;
+  /** Cannot warp out: it is what the distress call was about. */
+  stuck?: boolean;
 }
 export interface Battle { sides: [number, number]; at: THREE.Vector3; ships: [Ship[], Ship[]]; full: [number, number]; won: number | null }
 
@@ -115,10 +143,23 @@ export class War {
   /** Seconds the player has been under attack by pirates, and whether help has been sent. */
   private plea = 0;
   private helped = false;
-  private calls: { wait: number; side: number; at: THREE.Vector3; against: 'player' | number }[] = [];
+  private calls: { wait: number; side: number; at: THREE.Vector3; against: 'player' | number; by?: Ship }[] = [];
+  /** How rough the company may get, 1 to 5. Set by the game from what the player flies. */
+  rough = 1;
+  /** Seconds until any pirate may shout for help again. */
+  private hush = 0;
+  private spoke = 0;
+  /** Something said over an open channel. */
+  onSay: (s: Ship, line: string) => void = () => {};
   private onRun = 0;
   private stationHits = 0;
   constructor(private tr: Traffic) {}
+  say(s: Ship, about: keyof typeof LINES, force = false) {
+    if ((this.spoke > 0 && !force) || s.pos.distanceTo(this.tr.player.pos) > 12e3) return;
+    this.spoke = 5;
+    const l = LINES[about];
+    this.onSay(s, l[Math.floor(Math.random() * l.length)]!);
+  }
 
   get ord(): Ordnance | null { return this.tr.ordnance; }
 
@@ -136,14 +177,29 @@ export class War {
 
   enlist(s: Ship, prey: Fight['prey'], raised = false): Fight {
     if (s.fight) { if (s.fight.prey === null || prey === 'player') s.fight.prey = prey; return s.fight; }
-    const was = s.job;
+    const was = s.job, green = this.rough < 1.8, roll = Math.random();
+    // Soldiers know their trade. Pirates are whoever turned up, and the ones a small ship meets are mostly learning.
+    const skill: Skill = s.side !== PIRATES ? (roll < 0.25 ? 2 : 1) : green ? (roll < 0.62 ? 0 : 1) : roll < 0.3 / this.rough ? 0 : roll < 1 - this.rough * 0.13 ? 1 : roll < 1 - this.rough * 0.035 ? 2 : 3;
     this.tr.detach(s);
     s.job = 'fight';
     s.fight = {
       mode: armed(s.cls) ? (big(s) ? 'stand' : 'close') : 'flee', t: armed(s.cls) ? 0 : 26, foe: null, look: 0, dir: V().randomDirection(), off: new THREE.Vector2(), gun: Math.random(), burst: 0, turret: Math.random(), missile: 6 + Math.random() * 12, lance: 3 + Math.random() * 7,
-      jink: 0, prey, at: s.pos.clone(), battle: null, bored: 0, lost: 0, was, raised,
+      jink: 0, skill, temper: 'slash', flares: 0, rack: 0, chased: 0, cowed: false, back: false, prey, at: s.pos.clone(), battle: null, bored: 0, lost: 0, was, raised,
     };
+    if (armed(s.cls)) this.train(s, skill);
     return s.fight;
+  }
+  /** Makes somebody as good as this at it, with a ship and habits to match. */
+  train(s: Ship, skill: Skill) {
+    const f = s.fight, K = SKILL[skill], r = Math.random();
+    if (!f) return;
+    f.skill = s.skill = skill;
+    f.temper = skill < 1 ? 'slash' : r < 0.4 ? 'slash' : r < 0.75 || !K.missiles ? 'tail' : 'stand';
+    f.flares = big(s) ? 4 : s.cls === 'gunship' ? Math.max(1, K.flares) : K.flares;
+    f.rack = s.cls === 'gunship' ? 99 : big(s) ? 0 : K.missiles;
+    f.missile = 5 + Math.random() * 9;
+    if (s.side !== PIRATES || big(s) || s.quiet < 90) return;
+    s.hull = s.hullMax = Math.round(TOUGH[s.cls][0] * K.tough); s.shield = s.shieldMax = Math.round(TOUGH[s.cls][1] * K.tough);
   }
 
   /** The nearest thing worth shooting at, with a preference for one's own size. */
@@ -164,7 +220,8 @@ export class War {
 
   // ------------------------------------------------------------ being hurt
 
-  hurt(id: string, damage: number, by: string, point?: THREE.Vector3) {
+  /** `kind` matters once: guns stop a ship before they finish it, and a missile does not know how to stop. */
+  hurt(id: string, damage: number, by: string, point?: THREE.Vector3, kind?: ShotKind) {
     const tr = this.tr, s = tr.ships.find((q) => q.id === id), mine = by === 'player';
     if (!s) {
       // Stations shrug it off, but they do notice.
@@ -187,13 +244,13 @@ export class War {
     const k = Math.pow(damage / 8, 0.45);
     if (held) this.ord?.shieldHit(s, at, clamp(0.5 * k, 0.35, 1.5), this.tint(s)); else this.ord?.hullHit(at, s.vel, clamp(0.8 * k * Math.pow(s.radius / 15, 0.3), 0.7, 7));
     // The player's guns stop a ship before they finish it. After that it takes meaning it.
-    if (mine && Prizes.spared(s) && s.hull < s.hullMax * CRIPPLED(s.cls)) {
+    if (mine && kind !== 'missile' && Prizes.spared(s) && s.hull < s.hullMax * CRIPPLED(s.cls)) {
       s.hull = Math.max(s.hull, s.hullMax * CRIPPLED(s.cls) * 0.6);
       if (!s.hostile) this.provoke(s);
       this.tr.cripple(s.id);
       return;
     }
-    if (s.hull <= 0) { this.kill(s, by); return; }
+    if (s.hull <= 0) { this.kill(s, by, kind); return; }
     if (s.adrift) return;
     if (mine) {
       s.grudge += damage;
@@ -201,23 +258,46 @@ export class War {
     } else if (from && !s.fight) this.enlist(s, from.side);
     const f = s.fight;
     if (!f) return;
-    if (f.mode === 'hold') f.mode = 'close';
-    if ((f.mode === 'close' || f.mode === 'run') && !big(s) && f.jink <= 0 && Math.random() < (s.cls === 'gunship' ? 0.06 : 0.28)) { f.mode = 'evade'; f.t = 1.2 + Math.random() * 1.3; f.dir.randomDirection(); f.jink = 5 + Math.random() * 4; }
+    if (f.mode === 'hold') { f.mode = armed(s.cls) ? 'close' : 'flee'; f.t = Math.max(f.t, 30); }
+    if (mine && !held) this.waver(s);
+    if ((f.mode as string) === 'flee') return;
+    if ((f.mode === 'close' || f.mode === 'run') && !big(s) && f.jink <= 0 && Math.random() < (s.cls === 'gunship' ? 0.06 : 0.28) * SKILL[f.skill].jink) { f.mode = 'evade'; f.t = 1.2 + Math.random() * 1.3; f.dir.randomDirection(); f.jink = 5 + Math.random() * 4; }
+  }
+  /** Bare hull showing: whether to shout for friends, and whether to stay. */
+  private waver(s: Ship) {
+    const f = s.fight!, left = s.hull / s.hullMax, K = SKILL[f.skill];
+    if (s.side !== PIRATES || f.battle || big(s) || f.mode === 'flee') return;
+    // A starting ship is left to finish the fight it is in.
+    if (this.rough >= 1.7 && this.hush <= 0 && !s.wanted && Math.random() < 0.12) {
+      this.hush = 150;
+      this.calls.push({ wait: 13, side: PIRATES, at: s.pos.clone(), against: 'player', by: s });
+      this.say(s, 'help', true);
+    }
+    if (f.cowed || left > 0.42 || s.wanted || s.cls === 'gunship') return;
+    f.cowed = true;
+    if (Math.random() > K.nerve) return;
+    f.mode = 'flee'; f.back = f.skill > 0; f.t = f.back ? 8 : 13; f.dir.copy(s.vel).normalize();
+    this.say(s, 'hurt');
   }
   tint(s: Ship) { return s.side === PIRATES ? '#ff7048' : FACTIONS[s.side]?.css ?? '#7cc4ff'; }
 
-  kill(s: Ship, by: string) {
+  kill(s: Ship, by: string, kind?: ShotKind) {
     // Whoever did the most of it may have the credit, so nobody loses a bounty to a helpful patrol.
     if (by !== 'player' && s.mine > (s.hullMax + s.shieldMax) * 0.35) by = 'player';
     s.dead = true;
+    // Shot to pieces, a small ship goes round and round first. A missile leaves nothing to go round.
+    s.spun = s.radius < 20 && kind !== 'missile' && kind !== 'mortar' && kind !== 'nova' && Math.random() < 0.65 ? 0.9 + Math.random() * 1.3 : 0;
     this.tr.onKill(s, by);
     const f = s.fight;
     // Those who fly alongside it take it badly, or take the hint.
     if (f && !f.battle && s.side === PIRATES) {
       const left = this.tr.ships.filter((q) => q.side === PIRATES && !q.dead && q.fight?.raised && q.pos.distanceTo(s.pos) < 9e3);
-      if (left.length === 1 && left[0]!.wanted === 0 && left[0]!.hull < left[0]!.hullMax * 0.5) this.leave(left[0]!);
+      const last = left.length === 1 && !this.out(left[0]!) ? left[0]! : null;
+      if (last && last.wanted === 0) { if (last.hull < last.hullMax * 0.5) this.leave(last); this.say(last, 'lone'); }
+      // Nobody comes for somebody who is no longer there.
+      this.calls = this.calls.filter((q) => q.by !== s);
     }
-    this.tr.wreck(s);
+    this.tr.wreck(s, s.spun);
   }
 
   /** The player has gone too far with this one. Its friends think so too. */
@@ -292,7 +372,7 @@ export class War {
 
   update(dt: number) {
     const tr = this.tr, me = tr.player;
-    this.onRun = 0;
+    this.onRun = 0; this.hush -= dt; this.spoke -= dt;
     let after = 0, busy = 0;
     for (const s of tr.ships) {
       s.grudge = Math.max(0, s.grudge - dt * 3);
@@ -315,7 +395,8 @@ export class War {
       const q = this.calls[i]!;
       if ((q.wait -= dt) > 0) continue;
       this.calls.splice(i, 1);
-      if (q.against === 'player' && !this.foes.has(q.side)) continue;
+      if (q.against === 'player' && q.side !== PIRATES && !this.foes.has(q.side)) continue;
+      if (q.by) { tr.raise({ faction: PIRATES, classes: this.rough > 3 ? ['interceptor', 'interceptor'] : ['interceptor'], at: q.at.addScaledVector(t1.randomDirection(), 3000), against: 'player' }); continue; }
       tr.raise({ faction: q.side, classes: ['interceptor', 'interceptor'], at: (q.against === 'player' ? me.pos : q.at).clone().addScaledVector(t1.randomDirection(), 2600), against: q.against });
     }
   }
@@ -353,13 +434,14 @@ export class War {
     s.age += dt;
     tr.frame(s);
     tr.export(s);
-    const [pace, rate] = PACE[s.cls], hurt = s.hull < s.hullMax * 0.4;
+    const K = SKILL[f.skill], [pace, rate] = big(s) ? PACE[s.cls] : [PACE[s.cls][0] * K.pace, PACE[s.cls][1] * K.turn], hurt = s.hull < s.hullMax * 0.4;
     f.t -= dt; f.jink -= dt; f.gun -= dt; f.missile -= dt; f.lance -= dt; f.turret -= dt; f.burst -= dt;
     if (((f.look -= dt) < 0 && f.mode !== 'run') || (f.foe && this.gone(f.foe))) {
       f.look = 1.4 + Math.random() * 1.6;
       if (f.mode !== 'flee') f.foe = this.pick(s);
     }
     const foe = f.foe;
+    if (f.flares > 0 && this.ord) this.dodge(s, dt);
     nose.set(0, 0, -1).applyQuaternion(s.at);
     let speed = pace, turn = rate, dist = Infinity;
     rel.set(0, 0, 0);
@@ -376,8 +458,9 @@ export class War {
       const from = s.hostile || f.prey === 'player' ? me : foe;
       if (from && s.pos.distanceTo(from.pos) < 20e3) want.multiplyScalar(0.35).add(t1.copy(s.pos).sub(from.pos).normalize());
       want.normalize();
-      speed *= 1.35;
-      if (f.t <= 0 && !s.going) tr.warpOut(s);
+      speed *= f.stuck ? 0.55 : 1.35;
+      if (f.t <= 0 && f.back && me.alive) { f.back = false; f.mode = 'close'; f.foe = me; s.shield = Math.max(s.shield, s.shieldMax * 0.6); this.say(s, 'back'); }
+      else if (f.t <= 0 && !s.going && !f.stuck) tr.warpOut(s);
     } else if (!foe && f.camp) f.mode = 'hold';
     else if (!foe) {
       f.bored += dt;
@@ -425,11 +508,35 @@ export class War {
     tr.solid(s);
     tr.export(s);
     if (foe && f.mode !== 'hold' && f.mode !== 'flee' && !s.going && s.here >= 1 && this.ord) this.shoot(s, foe, dist);
-    if (this.ord && s.hull < s.hullMax * 0.55 && Math.random() < dt * (4 + 10 * (1 - s.hull / s.hullMax))) {
-      const r = s.radius;
-      t1.set((Math.random() - 0.5) * r * 0.4, 0, (Math.random() - 0.3) * r).applyQuaternion(s.at).add(s.pos);
-      this.ord.puff(t1, t2.copy(s.vel).multiplyScalar(big(s) ? 1 : 0.55), t3.randomDirection().multiplyScalar(r * 0.12), hurt ? 0.95 : 0.4, r * 0.05 + 0.4, r * 0.13 + 1.6, big(s) ? 2.6 : 1.1, 0.7);
-    }
+    if (this.ord && s.hull < s.hullMax * 0.8) this.wounds(s, dt);
+  }
+  /** Seen a missile coming: throws something hot out of the back and goes the other way. */
+  private dodge(s: Ship, dt: number) {
+    const f = s.fight!, K = SKILL[f.skill], m = this.ord!.inbound(s.id)[0];
+    if (!m) { f.chased = 0; return; }
+    f.chased += dt;
+    if (f.chased < K.wits || m.far > 1500 || m.far < 60) return;
+    f.flares--; f.chased = -1.5;
+    this.ord!.flare(s, t1.set(0, 0, 1).applyQuaternion(s.at), big(s) ? 12 : 5);
+    if (!big(s) && f.mode !== 'flee') { f.mode = 'evade'; f.t = 1.4; f.dir.randomDirection(); f.jink = 4; }
+  }
+  /** What a beating looks like from outside: first the air goes, then the fire comes, then the lights. Always from the same few holes. */
+  private wounds(s: Ship, dt: number) {
+    const ord = this.ord!, left = s.hull / s.hullMax, r = s.radius, large = big(s), far = s.pos.distanceTo(this.tr.player.pos);
+    if (far > 9000 + r * 14) return;
+    const h = s.half, spot = (i: number) => {
+      const z = (((s.seed >>> (i * 3)) % 17) / 17 - 0.4) * 1.1, th = ((s.seed >>> (i * 4 + 2)) % 23) / 23 * 6.283;
+      t2.set(Math.cos(th), Math.sin(th), 0);
+      // A little inside the shield, which is where the skin is.
+      t1.set(t2.x * h.x * 0.42, t2.y * h.y * 0.5, z * h.z).applyQuaternion(s.at).add(s.pos); t2.applyQuaternion(s.at);
+    };
+    const holes = left < 0.3 ? 3 : left < 0.55 ? 2 : 1, rate = (large ? 10 : 7) * (1.2 - left);
+    t4.copy(s.vel).multiplyScalar(large ? 1 : 0.55);
+    if (s.shield <= 0 && Math.random() < dt * 20) { spot(holes - 1); ord.vent(t1, s.vel, t2, clamp(r / 14, 0.8, 5)); }
+    if (left < 0.6 && Math.random() < dt * rate * 3) { spot(Math.floor(Math.random() * holes)); ord.puff(t1, t4, t3.copy(t2).multiplyScalar(r * 0.1), left < 0.42 ? 1.15 : 0.45, r * 0.06 + 0.5, r * 0.15 + 2, large ? 2.6 : 1.2, 0.75); }
+    if (left < 0.42 && Math.random() < dt * 5) { spot(Math.floor(Math.random() * holes)); ord.hullHit(t1, s.vel, clamp(Math.sqrt(r) * 0.2, 0.5, 3)); }
+    // The engines cough.
+    if (left < 0.35 && Math.random() < dt * 4) s.thrust *= 0.2;
   }
   private gone(b: Body) {
     if (b === this.tr.player) return !this.tr.player.alive;
@@ -445,19 +552,22 @@ export class War {
       case 'close': case 'stand': case 'idle':
         f.mode = 'close';
         want.copy(aim).sub(s.pos).normalize();
+        // The patient ones come round behind first.
+        if (f.temper === 'tail' && foe.at && dist < 2200 && dist > 350) want.copy(aim).addScaledVector(t1.set(0, 0, 1).applyQuaternion(foe.at), Math.min(dist * 0.55, 650)).sub(s.pos).normalize();
         if (me && this.onRun >= TURNS && dist < 2600) {
           // Somebody else's turn: stay out on the flank and look dangerous.
           t1.copy(to).cross(t2.set(0.2, 1, 0.1)).normalize().multiplyScalar(f.dir.x > 0 ? 1 : -1);
           want.copy(t1).addScaledVector(to, clamp((dist - 1500) / 900, -0.8, 1) / dist).normalize();
           return 0.9;
         }
-        if (dist < 1500 + foe.radius && nose.dot(want) > 0.75) { f.mode = 'run'; f.t = 6.5; if (me) this.onRun++; f.off.set(Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.08); }
+        if (dist < 1500 + foe.radius && nose.dot(t1.copy(aim).sub(s.pos).normalize()) > 0.75) { f.mode = 'run'; f.t = f.temper === 'tail' ? 9.5 : 6.5; if (me) this.onRun++; f.off.set(Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.08 * SKILL[f.skill].off); }
         return dist > 2600 ? 1.5 : 1.05;
       case 'run': {
         f.off.multiplyScalar(0.994);
         want.copy(aim).sub(s.pos).normalize();
-        if (dist < room * 1.4 + 170 || f.t < 0 || nose.dot(want) < -0.1) { f.mode = 'break'; f.t = (hurt ? 5 : 3) + Math.random() * 2.2; f.dir.randomDirection(); f.dir.addScaledVector(to, -f.dir.dot(to) / (dist * dist)).normalize(); }
-        return 0.85;
+        if (dist < room * 1.4 + (f.temper === 'stand' ? 900 : 170) || f.t < 0 || nose.dot(want) < -0.1) { f.mode = 'break'; f.t = (hurt ? 5 : f.temper === 'tail' ? 1.6 : 3) + Math.random() * 2.2; f.dir.randomDirection(); f.dir.addScaledVector(to, -f.dir.dot(to) / (dist * dist)).normalize(); }
+        // On a tail, stay on it.
+        return f.temper === 'tail' && dist < 500 ? clamp(foe.vel.length() / 215, 0.45, 1) : 0.85;
       }
       case 'break':
         // Past the shoulder and away, then round.
@@ -541,7 +651,7 @@ export class War {
           if (f.burst > 0 || s.cls === 'gunship') {
             f.gun = 1 / G.rate;
             s.barrel = (s.barrel + 1) % 2;
-            this.loose(s, G, H[s.barrel]!.p, t1, 0.009, fair, css, foe, f.off);
+            this.loose(s, G, H[s.barrel]!.p, t1, 0.009 * SKILL[f.skill].off, fair, css, foe, f.off);
           }
         }
       }
@@ -551,7 +661,14 @@ export class War {
       t2.copy(nose).addScaledVector(t3.set(0, 1, 0).applyQuaternion(s.at), 0.5).normalize();
       this.loose(s, ARMS.missile, H[2]!.p, t2, 0, fair, css, foe, null);
     }
-    if (s.cls === 'interceptor') return;
+    if (s.cls === 'interceptor') {
+      // Two at a time in the air is a fight. More is an execution.
+      if (f.rack > 0 && f.missile <= 0 && dist > 750 && dist < 3000 && (f.mode === 'close' || f.mode === 'run') && nose.dot(t1.copy(to).normalize()) > 0.9) {
+        f.missile = 3;
+        if (!me || this.ord!.inbound('player').length < (this.rough < 2.5 ? 1 : 2)) { f.missile = 12 + Math.random() * 9; f.rack--; this.loose(s, ARMS.missile, [0, -s.half.y * 0.3, -s.half.z * 0.3], t2.copy(nose), 0, fair * 0.75, css, foe, null); }
+      }
+      return;
+    }
     // Turrets look after themselves: whatever is near, small things first.
     if (f.turret <= 0 && H.length > 2) {
       const n = big(s) ? 9 : 2;
@@ -585,7 +702,7 @@ export class War {
     // Error across and up, as a hand on a stick would make it.
     const x = (off?.x ?? 0) + spread * gauss(), y = (off?.y ?? 0) + spread * gauss();
     d.addScaledVector(up.set(1, 0, 0).applyQuaternion(s.at), x).addScaledVector(up.set(0, 1, 0).applyQuaternion(s.at), y).normalize();
-    this.ord!.fire({ by: s.id, side: s.side, kind: G.kind, pos, vel: s.vel, dir: d, damage: G.damage * k, range: G.range + more, speed: G.speed, target, css });
+    this.ord!.fire({ by: s.id, side: s.side, kind: G.kind, pos, vel: s.vel, dir: d, damage: G.damage * k, range: G.range + more, speed: G.speed, target, css, turn: G.kind === 'missile' ? 1.5 : undefined });
   }
   /** Held on one spot of the other hull, wandering along it a little as it burns. */
   private lance(s: Ship, foe: Body, k: number, css: string) {

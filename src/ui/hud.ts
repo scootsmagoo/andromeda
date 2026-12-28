@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { mapBox } from './minimap';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
+import { Gunsight } from './gunsight';
 
-export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'pick' | 'call' | 'ship' | 'lead' | 'doom'; /** Metres across the middle, for brackets that fit what is in them. */ size?: number; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
+export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'pick' | 'call' | 'ship' | 'lead' | 'doom' | 'can'; /** Metres across the middle, for brackets that fit what is in them. */ size?: number; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
 
 /** The state of the ship, for the bars. Each is 0 to 1. */
-export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** Said under the bars, instead of the missiles. */ note?: string; /** What the third bar is. */ power: string; hot: boolean }
-export interface Sights { name: string; kind: string; shield: number; hull: number; armoured: boolean; hostile: boolean; far: string }
+export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** Said under the bars, instead of the missiles. */ note?: string; /** What the third bar is. */ power: string; hot: boolean; /** What the rack holds, how far along the next one is, and the flares. */ rack?: { most: number; print: number; flares: number; flareMost: number } }
+export interface Sights { name: string; kind: string; shield: number; hull: number; armoured: boolean; hostile: boolean; far: string; /** One word for how they feel about the player, and a colour for it. */ mood: string; css?: string; speed: string }
 
 const setText = (e: HTMLElement, t: string) => {
   if (e.textContent !== t) e.textContent = t;
@@ -49,13 +50,16 @@ export class Hud {
   private jet = el('div', 'hud-jet', this.jetI);
   private bars = ['shield', 'hull', 'power'].map((k) => { const fill = el('i'), name = el('span'); return { row: el('div', `hud-gauge ${k}`, name, el('div', '', fill)), fill, name }; });
   private missiles = el('p');
-  private gauges = el('div', 'hud-gauges', ...this.bars.map((b) => b.row), this.missiles);
+  private pips = ['Missiles', 'Flares'].map((n) => { const box = el('div', 'pips'); return { row: el('div', 'hud-gauge rack', el('span', '', n), box), box, key: '' }; });
+  private gauges = el('div', 'hud-gauges', ...this.bars.map((b) => b.row), ...this.pips.map((p) => p.row), this.missiles);
+  /** Reticle, lock, lead and warnings. */
+  readonly sight = new Gunsight();
   private foeN = el('b');
+  private foeM = el('em');
   private foeS = el('span');
-  private foeA = el('i');
-  private foeH = el('i');
-  private foeBars = el('div', '', el('div', 'a', this.foeA), el('div', 'h', this.foeH));
-  private foe = el('div', 'hud-foe', this.foeN, this.foeBars, this.foeS);
+  private foeF = el('span');
+  private foeBars = ['Shield', 'Hull'].map((n, i) => { const fill = el('i'), num = el('small'); return { row: el('div', i ? 'h' : 'a', el('small', '', n), el('div', '', fill), num), fill, num }; });
+  private foe = el('div', 'hud-foe', el('p', '', this.foeN, this.foeM), this.foeS, ...this.foeBars.map((b) => b.row), this.foeF);
   private flash = el('div', 'hud-flash');
   private wet = el('div', 'hud-wet');
   private cross = el('div', 'hud-cross', el('i'), el('i'), el('i'), el('i'), el('s'));
@@ -79,7 +83,7 @@ export class Hud {
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.flash, this.wet, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
+    this.root.append(this.flash, this.wet, this.layer, this.sight.root, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
     parent.append(this.root);
   }
 
@@ -130,17 +134,32 @@ export class Hud {
     });
     this.bars[1]!.row.classList.toggle('low', g.hull < 0.35);
     this.gauges.classList.toggle('idle', !g.hot);
+    const R = g.note === undefined && g.missiles !== null ? g.rack : undefined;
+    this.pip(0, R ? g.missiles! : 0, R?.most ?? 0, R?.print ?? 0);
+    this.pip(1, R?.flares ?? 0, R?.flareMost ?? 0, 0);
+    if (R) return setText(this.missiles, '');
     setText(this.missiles, g.note ?? (g.missiles === null ? '' : `${g.missiles} ${g.missiles === 1 ? 'missile' : 'missiles'}`));
+  }
+  private pip(i: number, n: number, most: number, part: number) {
+    const p = this.pips[i]!, k = `${n}/${most}/${Math.floor(part * 12)}`;
+    if (k === p.key) return;
+    p.key = k;
+    p.row.style.display = most ? '' : 'none';
+    while (p.box.childElementCount < most) p.box.append(el('i'));
+    while (p.box.childElementCount > most) p.box.lastChild!.remove();
+    [...p.box.children].forEach((e, j) => { e.classList.toggle('on', j < n); (e as HTMLElement).style.setProperty('--p', j === n ? part.toFixed(2) : '0'); });
   }
   setFoe(f: Sights | null) {
     this.foe.classList.toggle('on', !!f);
     if (!f) return;
     this.foe.classList.toggle('friend', !f.hostile);
     setText(this.foeN, f.name);
-    setText(this.foeS, `${f.kind}, ${f.far}`);
-    (this.foeA.parentElement as HTMLElement).style.display = f.armoured ? '' : 'none';
-    this.foeA.style.transform = `scaleX(${f.shield.toFixed(3)})`;
-    this.foeH.style.transform = `scaleX(${f.hull.toFixed(3)})`;
+    setText(this.foeM, f.mood);
+    this.foeM.style.color = f.css ?? '';
+    setText(this.foeS, f.kind);
+    setText(this.foeF, `${f.far}, going ${f.speed}`);
+    [f.shield, f.hull].forEach((v, i) => { const b = this.foeBars[i]!; b.fill.style.transform = `scaleX(${v.toFixed(3)})`; setText(b.num, v > 0 ? String(Math.max(1, Math.round(v * 100))) : i ? '0' : 'Down'); });
+    this.foeBars[0]!.row.style.display = f.armoured ? '' : 'none';
   }
   /** Somebody's blood on the visor, `k` 0 to 1 of it, in whatever colour theirs is. It runs down and dries off in a few seconds. */
   splash(k: number, rgb: readonly [number, number, number]) {

@@ -934,6 +934,44 @@ export class Audio {
     if (t === null) return;
     this.tone('sine', down ? 1320 : 2100, down ? 660 : 1900, t, 0.001, down ? 0.16 : 0.035, down ? 0.07 : 0.035);
   }
+  /** Working on a lock: quicker and higher the nearer it is. */
+  lockTick(k: number) { const t = this.now(); if (t !== null) this.tone('square', 760 + 620 * k, 760 + 620 * k, t, 0.002, 0.03, 0.013 + 0.012 * k, { cut: 2600 }); }
+  lockOn() {
+    const t = this.now();
+    if (t === null) return;
+    for (const d of [0, 0.09]) { this.tone('square', 1568, 1568, t + d, 0.002, 0.06, 0.03, { cut: 3200, hall: 0.12 }); this.tone('sine', 2349, 2349, t + d, 0.002, 0.07, 0.035, { hall: 0.2 }); }
+    this.tone('sine', 1568, 1568, t + 0.18, 0.004, 0.3, 0.045, { hall: 0.3 });
+  }
+  lockHum() { const t = this.now(); if (t !== null) this.tone('sine', 1568, 1562, t, 0.01, 0.09, 0.016, { hall: 0.1 }); }
+  lockOff() { const t = this.now(); if (t !== null) this.tone('triangle', 880, 392, t, 0.004, 0.22, 0.05, { hall: 0.15 }); }
+  /** One more name on the list. */
+  paint(n: number) { const t = this.now(); if (t !== null) { const f = 880 * Math.pow(2, (n * 2) / 12); this.tone('square', f, f, t, 0.002, 0.05, 0.028, { cut: 3400, hall: 0.1 }); this.tone('sine', f * 2, f * 2, t, 0.002, 0.06, 0.02); } }
+  /** Something is coming, and how soon. */
+  warnMissile(k: number) { const t = this.now(); if (t !== null) { this.tone('square', 980 + 520 * k, 940 + 500 * k, t, 0.002, 0.05, 0.035 + 0.02 * k, { cut: 2400 }); this.tone('triangle', 490 + 260 * k, 470, t, 0.002, 0.05, 0.05); } }
+  flares() {
+    const t = this.now();
+    if (t === null) return;
+    for (let i = 0; i < 6; i++) { const p = rand(-0.5, 0.5); if (!this.play('thud', t + i * 0.07, 0.16, { rate: 1.5, pan: p, secs: 0.2 })) this.tone('sine', 240, 90, t + i * 0.07, 0.002, 0.08, 0.14, { pan: p }); this.hiss(false, 'highpass', 3600, 1800, 0.7, t + i * 0.07, 0.004, rand(0.4, 0.8), 0.045, 0.15, p); }
+  }
+  racked() { const t = this.now(); if (t !== null) { if (!this.play('load', t, 0.26, { rate: 0.8, secs: 0.5 })) this.tone('triangle', 330, 220, t, 0.003, 0.1, 0.1); this.tone('sine', 1175, 1175, t + 0.16, 0.003, 0.09, 0.03); } }
+  private pinged = 0;
+  /** A shot of the player's arriving: glassy off a shield, a knock on bare hull. */
+  ping(shield: boolean, k: number) {
+    const t = this.now();
+    if (t === null || t - this.pinged < 0.055) return;
+    this.pinged = t;
+    const r = rand(0.96, 1.05);
+    if (shield) { this.tone('sine', 1900 * r, 1500, t, 0.001, 0.07, 0.022 + 0.03 * k, { hall: 0.12 }); this.tone('triangle', 3300 * r, 2500, t, 0.001, 0.04, 0.012); }
+    else { this.tone('sine', 330 * r, 130, t, 0.001, 0.08, 0.1 + 0.14 * k); this.hiss(false, 'bandpass', 2700 * r, 1300, 1.6, t, 0.001, 0.05, 0.06 + 0.08 * k); if (k > 0.5) this.play('clang', t, 0.2, { rate: 0.8 }); }
+  }
+  /** That was the last of them. */
+  felled() {
+    const t = this.now();
+    if (t === null) return;
+    this.tone('sine', 220, 70, t, 0.002, 0.3, 0.26); [523, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, t + 0.1 + i * 0.07, 0.004, 0.24, 0.05, { hall: 0.35 }));
+  }
+  /** Something found its way into the hold. */
+  scoop() { const t = this.now(); if (t !== null) { this.play('latch', t, 0.24, { rate: 0.9 }); this.tone('sine', 660, 990, t, 0.004, 0.12, 0.07, { hall: 0.25 }); this.tone('sine', 1320, 1320, t + 0.1, 0.004, 0.18, 0.045, { hall: 0.35 }); } }
   private banged = 0;
   boom(size: number, near: number) {
     const t = this.now();

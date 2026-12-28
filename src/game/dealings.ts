@@ -22,7 +22,9 @@ export interface Fitout {
   /** What is left of the hull, 0 to 1, and of the missiles. */
   hull: number; missiles: number;
 }
-export const freshFit = (): Fitout => ({ weapons: ['pulse'], weapon: 'pulse', fits: { shield: 0, armour: 0, engine: 0, reactor: 0, rack: 0 }, hull: 1, missiles: 2 });
+/** Missiles a ship can carry: one for each gun and six for luck, and four more for every rack added. */
+export const rackOf = (guns: number, rack: number) => 6 + guns + 4 * rack;
+export const freshFit = (): Fitout => ({ weapons: ['pulse'], weapon: 'pulse', fits: { shield: 0, armour: 0, engine: 0, reactor: 0, rack: 0 }, hull: 1, missiles: 8 });
 /** The command ship, once there is one. */
 export interface Flag { name: string; hull: number; shield: number; morale: MoraleSave | null }
 /** What a fitted ship can do. */
@@ -277,7 +279,7 @@ export class Dealings {
   get stats(): Stats {
     const m = this.model, f = this.fitout.fits, tough = this.has('engineer') ? 1.2 : 1, quick = this.has('pilot') ? 1.1 : 1;
     return {
-      hull: Math.round(m.hull * (1 + 0.3 * f.armour) * tough), shield: Math.round(m.shield * (1 + 0.35 * f.shield) * tough), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: 2 + 4 * f.rack,
+      hull: Math.round(m.hull * (1 + 0.3 * f.armour) * tough), shield: Math.round(m.shield * (1 + 0.35 * f.shield) * tough), energy: 50 * m.guns * (1 + 0.3 * f.reactor), missiles: rackOf(m.guns, f.rack),
       speed: m.speed * (1 + 0.12 * f.engine) * quick, turn: m.turn * (1 + 0.12 * f.engine) * quick, guns: m.guns, punch: Math.sqrt(Math.max(1, m.length / 17)) * (this.has('gunner') ? 1.25 : 1),
     };
   }
@@ -324,7 +326,7 @@ export class Dealings {
   }
   /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold; what the player had comes along whether it fits or not. */
   seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { cramped: boolean; kept: number } {
-    this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 0 };
+    this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 2 };
     this.p.score.prizes++;
     const cramped = this.used > this.roomOn(cls);
     this.p.ship = cls;

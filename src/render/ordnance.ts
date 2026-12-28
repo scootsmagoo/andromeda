@@ -26,6 +26,8 @@ export interface Shot {
   /** A hit's worth. For a lance, the worth of the whole burn; it lands in slices. */
   damage: number; range: number; speed: number;
   target?: Body | null; css?: string;
+  /** Radians a second a missile can turn, and whether it was fired on a lock. Without a target it goes straight on. */
+  turn?: number; locked?: boolean;
   /** Beams with the same shooter and gun are one beam, held for as long as they keep being fired. */
   gun?: number;
   /** Who it may go for by itself. Left out, anybody. */
@@ -59,7 +61,11 @@ interface Mote {
   /** Streaks: seconds of travel drawn. Rings: facing. */
   len: number; nx: number; ny: number; nz: number;
 }
-interface Bolt { s: Shot; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; trail: number; age: number; r: number; g: number; b: number; ground: boolean; wall: boolean }
+interface Bolt { s: Shot; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; trail: number; age: number; r: number; g: number; b: number; ground: boolean; wall: boolean; /** Metres since its last puff of smoke. */ puffed: number; /** Shot down, or taken in by a flare. */ dead?: boolean; fooled?: boolean }
+/** Something hot enough to be mistaken for an engine. */
+interface Decoy extends Body { by: string; t: number; dur: number; puffed: number }
+/** A missile on its way to somebody. */
+export interface Inbound { pos: THREE.Vector3; vel: THREE.Vector3; far: number; /** Seconds, at this rate. */ eta: number; by: string }
 interface Ray { s: Shot; pos: THREE.Vector3; dir: THREE.Vector3; len: number; age: number; hold: number; next: number; r: number; g: number; b: number; hit: Body | null }
 interface Chunk { x: number; y: number; z: number; vx: number; vy: number; vz: number; q: THREE.Quaternion; ax: THREE.Vector3; w: number; sx: number; sy: number; sz: number; t: number; dur: number; heat: number; trail: number }
 interface Ripple { b: Body; d: THREE.Vector3; t: number; k: number; r: number; g: number; bl: number }
@@ -177,6 +183,11 @@ export class Ordnance {
   /** Metres to a building along a line, and what to do when something fired gets there. */
   wall: (from: THREE.Vector3, dir: THREE.Vector3, range: number) => number = () => Infinity;
   onWall: (point: THREE.Vector3, dir: THREE.Vector3, shot: Shot) => void = () => {};
+  /** A missile that never arrived: fooled by a flare, or shot down by `by`. */
+  onSpoil: (shot: Shot, how: 'flare' | 'shot', at: THREE.Vector3, by: string) => void = () => {};
+  /** Flares still burning. */
+  private decoys: Decoy[] = [];
+  private seekers: Bolt[] = [];
   private motes: Mote[] = [];
   private spareMotes: Mote[] = [];
   private bolts: Bolt[] = [];
@@ -279,7 +290,7 @@ export class Ordnance {
       return;
     }
     if (this.bolts.length > 420) this.bolts.shift();
-    const q: Bolt = { s, x: s.pos.x, y: s.pos.y, z: s.pos.z, vx: s.vel.x + s.dir.x * s.speed, vy: s.vel.y + s.dir.y * s.speed, vz: s.vel.z + s.dir.z * s.speed, left: s.range, trail: 0, age: 0, r, g, b: bl, ground: false, wall: false };
+    const q: Bolt = { s, x: s.pos.x, y: s.pos.y, z: s.pos.z, vx: s.vel.x + s.dir.x * s.speed, vy: s.vel.y + s.dir.y * s.speed, vz: s.vel.z + s.dir.z * s.speed, left: s.range, trail: 0, age: 0, r, g, b: bl, ground: false, wall: false, puffed: 0 };
     // Where the ground is along the way is worked out once, here.
     const land = this.floor(s.pos, s.dir, s.range);
     if (land < s.range && s.kind !== 'missile' && s.kind !== 'swarm') { q.left = land; q.ground = true; }
@@ -290,6 +301,84 @@ export class Ordnance {
     if (big > 1.5) for (let i = 0; i < 3; i++) this.spark(s.pos, s.vel, a.copy(s.dir).multiplyScalar(rnd(60, 190)).add(this.any(b, 26)), 0.12, 0.35, 1, 0.7, 0.35, 7);
     if (s.kind === 'missile') this.puff(s.pos, s.vel, a.copy(s.dir).multiplyScalar(-14), 0.9, 1, 5, 0.7);
     this.onFire(s);
+  }
+
+  // ------------------------------------------------------------ missiles, and getting rid of them
+
+  /** Missiles making for somebody, nearest first. */
+  inbound(id: string): Inbound[] {
+    const out: Inbound[] = [];
+    for (const q of this.bolts) {
+      const t = q.s.target;
+      if (q.dead || q.fooled || !t || t.id !== id || (q.s.kind !== 'missile' && q.s.kind !== 'swarm')) continue;
+      const x = t.pos.x - q.x, y = t.pos.y - q.y, z = t.pos.z - q.z, far = Math.hypot(x, y, z) || 1, close = ((q.vx - t.vel.x) * x + (q.vy - t.vel.y) * y + (q.vz - t.vel.z) * z) / far;
+      out.push({ pos: new THREE.Vector3(q.x, q.y, q.z), vel: new THREE.Vector3(q.vx, q.vy, q.vz), far, eta: far / Math.max(close, 60), by: q.s.by });
+    }
+    return out.sort((p, q) => p.far - q.far);
+  }
+  /** A fan of burning flares off the back of a ship. Whatever is chasing it has to choose. Returns how many chose wrong. */
+  flare(o: Body, back: THREE.Vector3, n = 6): number {
+    const made: Decoy[] = [];
+    for (let i = 0; i < n; i++) {
+      const v = V().copy(o.vel).multiplyScalar(0.9).addScaledVector(back, rnd(26, 60)).add(this.any(a, rnd(44, 80)));
+      const f: Decoy = { id: `flare${Math.floor(Math.random() * 1e9)}`, by: o.id, side: o.side, pos: V().copy(o.pos).addScaledVector(back, o.radius * 0.7), vel: v, radius: 3, t: -i * 0.07, dur: rnd(2.6, 3.6), puffed: 0 };
+      this.decoys.push(f); made.push(f);
+    }
+    if (this.decoys.length > 60) this.decoys.splice(0, this.decoys.length - 60);
+    this.glow(made[0]!.pos, o.vel, 40, 0.16, 7, 5, 3);
+    let fooled = 0;
+    for (const q of this.bolts) {
+      if (q.dead || q.fooled || q.s.target?.id !== o.id || (q.s.kind !== 'missile' && q.s.kind !== 'swarm')) continue;
+      const d = Math.hypot(q.x - o.pos.x, q.y - o.pos.y, q.z - o.pos.z);
+      // Thrown early they nearly always work. Thrown at the last moment, it has already seen your face.
+      if (d > 3200 || Math.random() > (q.s.locked ? 0.55 : 0.93) * smoothstep(40, 260, d)) continue;
+      q.fooled = true; q.s.target = made[Math.floor(Math.random() * made.length)]!; fooled++;
+    }
+    return fooled;
+  }
+  /** A missile comes apart short of where it was going. */
+  private spoil(q: Bolt, how: 'flare' | 'shot', by: string) {
+    if (q.dead) return;
+    q.dead = true;
+    a.set(q.x, q.y, q.z); b.copy(q.s.vel);
+    this.onSpoil(q.s, how, a.clone(), by);
+    this.blast(V().copy(a), V().copy(b), 6, 0.7);
+  }
+  /** Whether a round passed close enough to somebody else's missile to set it off. */
+  private intercept(q: Bolt, dx: number, dy: number, dz: number, dt: number): boolean {
+    const s = q.s, near = s.by === 'player' ? 13 : 7;
+    for (const m of this.seekers) {
+      if (m.dead || m.s.side === s.side) continue;
+      const ax = q.x - m.x + m.vx * dt, ay = q.y - m.y + m.vy * dt, az = q.z - m.z + m.vz * dt, bx = q.x + dx - m.x, by = q.y + dy - m.y, bz = q.z + dz - m.z, ux = bx - ax, uy = by - ay, uz = bz - az;
+      const L = ux * ux + uy * uy + uz * uz, t = L > 1e-6 ? clamp(-(ax * ux + ay * uy + az * uz) / L, 0, 1) : 0, x = ax + ux * t, y = ay + uy * t, z = az + uz * t;
+      if (x * x + y * y + z * z > near * near) continue;
+      this.spoil(m, 'shot', s.by);
+      return true;
+    }
+    return false;
+  }
+  /** Clears missiles from round a burst. */
+  private sweep(p: THREE.Vector3, r: number, s: Shot) {
+    for (const m of this.seekers) if (!m.dead && m.s.side !== s.side && (m.x - p.x) ** 2 + (m.y - p.y) ** 2 + (m.z - p.z) ** 2 < r * r) this.spoil(m, 'shot', s.by);
+  }
+  private burning(dt: number) {
+    for (let i = this.decoys.length - 1; i >= 0; i--) {
+      const f = this.decoys[i]!;
+      if ((f.t += dt) > f.dur) { this.decoys.splice(i, 1); continue; }
+      if (f.t < 0) continue;
+      f.vel.multiplyScalar(Math.exp(-dt * 0.35));
+      f.pos.addScaledVector(f.vel, dt);
+      f.puffed += dt;
+      if (f.puffed > 0.05) { f.puffed = 0; this.puff(f.pos, d.copy(f.vel).multiplyScalar(0.8), this.any(a, 2), 0.5, 0.9, 5.5, 1.5, 0.35); }
+      if (Math.random() < dt * 26) this.spark(f.pos, f.vel, this.any(a, rnd(10, 34)), rnd(0.2, 0.5), 0.14, 1, 0.8, 0.45, 8, 0.07);
+    }
+  }
+  /** A light held for a frame or two, for things with lamps on. */
+  lamp(p: THREE.Vector3, vel: THREE.Vector3, css: string, size: number, k: number) { const q = this.colour(css); this.glow(p, vel, size, 0.045, q.r * k, q.g * k, q.b * k); }
+  /** Air, coolant or somebody's lunch leaving through a hole. */
+  vent(p: THREE.Vector3, vel: THREE.Vector3, out: THREE.Vector3, size: number) {
+    this.puff(p, vel, a.copy(out).multiplyScalar(rnd(26, 44) * Math.sqrt(size)), 0, 0.35 * size, 3.6 * size, 0.7, 0.3);
+    if (Math.random() < 0.4) this.spark(p, vel, a.copy(out).multiplyScalar(rnd(30, 70)).add(this.any(b, 14)), 0.3, 0.1 * size, 0.8, 0.9, 1, 4, 0.05);
   }
 
   private ring(p: THREE.Vector3, vel: THREE.Vector3, n: THREE.Vector3, dur: number, s0: number, s1: number, r: number, g: number, bl: number) {
@@ -393,10 +482,10 @@ export class Ordnance {
     m.vx = v.x; m.vy = v.y; m.vz = v.z; m.r = r * k; m.g = g * k; m.b = bl * k; m.len = len; m.drag = 0.6; m.alpha = 0.3;
   }
   /** Fire that cools to smoke. `heat` near 1.2 starts white; 0 is smoke from the first. */
-  puff(p: THREE.Vector3, drift: THREE.Vector3, v: THREE.Vector3, heat: number, s0: number, s1: number, dur: number, alpha = 1) {
+  puff(p: THREE.Vector3, drift: THREE.Vector3, v: THREE.Vector3, heat: number, s0: number, s1: number, dur: number, alpha = 1, pale = 0) {
     const m = this.mote(P.Fire, p, drift, dur, s0, s1);
     if (!m) return;
-    const k = rnd(0.07, 0.16);
+    const k = rnd(0.07, 0.16) + pale;
     m.vx = v.x; m.vy = v.y; m.vz = v.z; m.drag = 1.8; m.heat = heat; m.alpha = alpha; m.r = k; m.g = k * 0.95; m.b = k * 0.9;
   }
   /** A flash of tiles spreading over a shield from where it was struck. */
@@ -492,6 +581,9 @@ export class Ordnance {
     this.carry(cam);
     this.known = bodies;
     if (dt > 0) {
+      this.seekers.length = 0;
+      for (const q of this.bolts) if (q.s.kind === 'missile' || q.s.kind === 'swarm') this.seekers.push(q);
+      this.burning(dt);
       for (let i = this.bolts.length - 1; i >= 0; i--) if (!this.fly(this.bolts[i]!, dt, bodies)) this.bolts.splice(i, 1);
       for (let i = this.rays.length - 1; i >= 0; i--) if (!this.burn(this.rays[i]!, dt, bodies)) this.rays.splice(i, 1);
       for (const q of this.due) q.pos.addScaledVector(q.vel, dt);
@@ -501,8 +593,8 @@ export class Ordnance {
     this.draw(cam, dt);
   }
 
-  /** Things low over a turning world turn with it, as the pilot does. */
-  private carry(cam: THREE.Vector3) {
+  /** Things low over a turning world turn with it, as the pilot does. Called before anybody fires, or the first shot of a frame gets turned twice and lands wide. */
+  carry(cam: THREE.Vector3) {
     const n = this.world.nearest, near = cam.distanceTo(n.pos) < n.def.radius * 1.7 ? n : null;
     if (near && this.frame === near) {
       const q = qa.copy(near.quat).multiply(qb.copy(this.frameQ).invert()), C = spinC.copy(near.pos);
@@ -513,6 +605,7 @@ export class Ordnance {
         for (const o of this.motes) { pt(o); dir(o); a.set(o.bx, o.by, o.bz).applyQuaternion(q); o.bx = a.x; o.by = a.y; o.bz = a.z; }
         for (const o of this.chunks) { pt(o); dir(o); }
         for (const o of this.due) { pt(o.pos); o.vel.applyQuaternion(q); }
+        for (const o of this.decoys) { pt(o.pos); o.vel.applyQuaternion(q); }
       }
     }
     this.frame = near;
@@ -521,34 +614,45 @@ export class Ordnance {
 
   private fly(q: Bolt, dt: number, bodies: Body[]): boolean {
     const s = q.s;
+    if (q.dead) return false;
     q.age += dt;
     if (s.kind === 'mine') return this.lurk(q, dt, bodies);
     if (s.kind === 'well' && q.trail > 0) return this.swallow(q, dt, bodies);
     const seeks = s.kind === 'missile' || s.kind === 'swarm';
     let sp = Math.hypot(q.vx, q.vy, q.vz);
     if (seeks) {
-      const t = s.target;
-      if (t && bodies.includes(t)) {
-        // Steers at where the mark will be, and only so hard: a good pilot can turn inside it.
-        const far = a.copy(t.pos).sub(b.set(q.x, q.y, q.z)).length();
-        a.addScaledVector(t.vel, Math.min(far / Math.max(s.speed, 1), 4)).addScaledVector(s.vel, -Math.min(far / Math.max(s.speed, 1), 4)).normalize();
+      const t = s.target, live = !!t && (q.fooled ? this.decoys.includes(t as Decoy) : bodies.includes(t));
+      if (live) {
+        // Steers at where the mark will be, and only so hard: a good pilot can turn inside it, unless it was told exactly who to look for.
+        const far = a.copy(t!.pos).sub(b.set(q.x, q.y, q.z)).length(), soon = Math.min(far / Math.max(s.speed, 1), 4);
+        if (q.fooled && far < 16) { this.spoil(q, 'flare', (t as Decoy).by); return false; }
+        a.addScaledVector(t!.vel, soon).addScaledVector(s.vel, -soon).normalize();
         b.set(q.vx, q.vy, q.vz).sub(s.vel).normalize();
-        const off = b.angleTo(a), k = off > 1e-4 ? Math.min(1, ((s.kind === 'swarm' ? 3.4 : 2.1) * Math.min(1, q.age * 1.6) * dt) / off) : 0;
-        b.lerp(a, k).normalize().multiplyScalar(s.speed * (0.45 + 0.55 * smoothstep(0, 0.9, q.age))).add(s.vel);
+        const off = b.angleTo(a), k = off > 1e-4 ? Math.min(1, ((s.turn ?? (s.kind === 'swarm' ? 3.4 : 2.1)) * Math.min(1, q.age * 1.6) * dt) / off) : 0;
+        // It has to slow down to come round, like anybody.
+        b.lerp(a, k).normalize().multiplyScalar(s.speed * (0.45 + 0.55 * smoothstep(0, 0.9, q.age)) * (s.locked ? 1 - 0.35 * smoothstep(0.4, 1.6, off) : 1)).add(s.vel);
         q.vx = b.x; q.vy = b.y; q.vz = b.z;
+      } else if (q.fooled) q.left = Math.min(q.left, s.speed * 0.5);
+      else if (!t) {
+        const k = s.speed * (0.45 + 0.55 * smoothstep(0, 0.9, q.age));
+        q.vx = s.vel.x + s.dir.x * k; q.vy = s.vel.y + s.dir.y * k; q.vz = s.vel.z + s.dir.z * k;
       }
-      q.trail -= dt;
-      if (q.trail <= 0) {
-        q.trail = 0.035;
-        a.set(q.x, q.y, q.z); b.copy(s.vel); d.set(q.vx, q.vy, q.vz).sub(s.vel).multiplyScalar(0.06);
-        if (s.kind === 'swarm') this.puff(a, b, d, 0.7, 0.35, 1.9, 0.8, 0.45); else this.puff(a, b, d, 0.62, 0.8, 4.2, 1.5, 0.5);
+      // Smoke laid by the metre, so that the line has no gaps in it.
+      const own = Math.hypot(q.vx - s.vel.x, q.vy - s.vel.y, q.vz - s.vel.z), gap = s.kind === 'swarm' ? 22 : 13;
+      q.puffed += own * dt;
+      for (let n = 0; q.puffed > gap && n < 5; n++) {
+        q.puffed -= gap;
+        const w = q.puffed / Math.max(own, 1);
+        a.set(q.x - q.vx * w + s.vel.x * w, q.y - q.vy * w + s.vel.y * w, q.z - q.vz * w + s.vel.z * w); b.copy(s.vel); d.set(q.vx, q.vy, q.vz).sub(s.vel).multiplyScalar(0.05);
+        if (s.kind === 'swarm') this.puff(a, b, d, 0.7, 0.35, 1.9, 0.8, 0.45); else this.puff(a, b, d, 0.32, 0.8, 4.4, rnd(1.5, 2.1), 0.34, 0.42);
       }
       sp = Math.hypot(q.vx, q.vy, q.vz);
     }
     // Range is measured from the gun, not from wherever the shooter was drifting.
     const run = Math.min(1, q.left / Math.max(s.speed * dt, 1e-6)), dx = q.vx * dt * run, dy = q.vy * dt * run, dz = q.vz * dt * run;
     let best = 2, hit: Body | null = null;
-    const near = s.kind === 'flak' ? 26 : s.kind === 'mortar' ? 22 : s.kind === 'well' ? 60 : seeks ? 7 : 0;
+    const near = s.kind === 'flak' ? 26 : s.kind === 'mortar' ? 22 : s.kind === 'well' ? 60 : s.locked ? 13 : seeks ? 7 : 0;
+    if (!seeks && this.seekers.length && s.kind !== 'well' && this.intercept(q, dx, dy, dz, dt) && s.kind !== 'mortar') return false;
     for (const o of bodies) {
       if (o.side === s.side || o.id === s.by) continue;
       // In the target's own frame, so that two fast things meet where they really met.
@@ -563,7 +667,7 @@ export class Ordnance {
       else if (s.kind === 'flak') this.burst(q, bodies);
       else {
         if (s.kind === 'swarm') this.blast(at, hit.vel, 4.5, 0.45);
-        else if (s.kind === 'missile') this.blast(at, hit.vel, 9, 0.7);
+        else if (s.kind === 'missile') { this.blast(at, hit.vel, 12, 0.85); this.ring(at, hit.vel, this.any(d, 1), 0.45, 4, 58, 1.6, 1.1, 0.7); }
         else this.glow(at, hit.vel, s.kind === 'cannon' ? 9 : 5, 0.09, q.r * 5, q.g * 5, q.b * 5);
         this.onHit(hit, s.damage, at.clone(), s);
       }
@@ -591,6 +695,7 @@ export class Ordnance {
     for (let i = 0; i < 3; i++) this.puff(p, s.vel, this.any(a, 26), 1.05, 2.5, rnd(8, 13), rnd(0.5, 0.9), 0.9);
     for (let i = 0; i < 9; i++) this.spark(p, s.vel, this.any(a, rnd(90, 240)), rnd(0.15, 0.32), 0.22, 1, 0.6, 0.25, 7, 0.05);
     this.onBoom(p, 5);
+    this.sweep(p, BURST, s);
     for (const o of bodies) {
       if (o.side === s.side || o.id === s.by || o.pos.distanceTo(p) > o.radius + BURST) continue;
       const far = Math.max(o.gap ? o.gap(p) : o.pos.distanceTo(p) - o.radius, 0);
@@ -605,6 +710,7 @@ export class Ordnance {
     for (let i = 0; i < 2; i++) this.ring(p, v, this.any(d, 1), 0.6 + i * 0.25, R * 0.1, R * (1.05 + i * 0.4), r * 1.6, g * 1.6, bl * 1.6);
     for (let i = 0; i < 26; i++) this.spark(p, v, this.any(a, R * rnd(1.2, 4)), rnd(0.3, 0.8), R * 0.004, r, g, bl, 8, 0.06);
     this.blast(p, v, R * 0.11, 0.6);
+    this.sweep(p, R, s);
     for (const o of bodies) {
       if (o.side === s.side || o.id === s.by) continue;
       const far = Math.max(o.gap ? o.gap(p) : o.pos.distanceTo(p) - o.radius, 0);
@@ -695,6 +801,11 @@ export class Ordnance {
     }
     const hit = this.probe(q.pos, q.dir, s.range, bodies, s.side, s.by);
     q.len = hit.far; q.hit = hit.body;
+    if (!lance) for (const m of this.seekers) {
+      if (m.dead || m.s.side === s.side) continue;
+      a.set(m.x, m.y, m.z).sub(q.pos); const along = a.dot(q.dir);
+      if (along > 0 && along < hit.far && a.addScaledVector(q.dir, -along).lengthSq() < 90) this.spoil(m, 'shot', s.by);
+    }
     if (hit.far >= s.range) return true;
     at.copy(q.pos).addScaledVector(q.dir, hit.far);
     const drift = c.copy(hit.body?.vel ?? s.vel), big = lance ? 7 : 1;
@@ -792,6 +903,11 @@ export class Ordnance {
       const [w, len, k, floor] = s.kind === 'cannon' ? [0.85, 74, 11, 0.5] : s.kind === 'flak' ? [1.1, 13, 8, 0.35] : s.kind === 'gatling' ? [0.4, 46, 10, 0.4] : [0.62, 30, 9, 0.45], L = Math.min(len, q.age * sp + 1);
       this.put(P.Bolt, q.x - ux * L, q.y - uy * L, q.z - uz * L, w, q.r * k, q.g * k, q.b * k, ux * L, uy * L, uz * L, 0, 0, 0.75, floor, 0);
     }
+    for (const f of this.decoys) {
+      if (f.t < 0) continue;
+      const k = Math.min(1, (f.dur - f.t) * 1.6) * (0.75 + 0.25 * Math.sin(this.clock * 71 + f.dur * 40)), p = f.pos;
+      this.put(P.Glow, p.x, p.y, p.z, 30 * k, 7 * k, 4.8 * k, 2.6 * k, 0, 0, 0, 0, 0, 0.4, 0, 3); this.put(P.Glow, p.x, p.y, p.z, 7, 12 * k, 11 * k, 9 * k, 0, 0, 0, 0, 0, 0.8, 0, 2);
+    }
     for (const q of this.rays) {
       const lance = q.s.kind === 'lance', { pos: p, dir: u } = q;
       if (q.s.kind === 'nova') {
@@ -852,7 +968,7 @@ export class Ordnance {
   /** Forget everything in flight, for a jump or a death. */
   clear() {
     this.spareMotes.push(...this.motes);
-    this.motes.length = this.bolts.length = this.rays.length = this.chunks.length = this.ripples.length = this.due.length = 0;
+    this.motes.length = this.bolts.length = this.rays.length = this.chunks.length = this.ripples.length = this.due.length = this.decoys.length = 0;
     this.frame = null;
     for (const m of [this.mesh, this.shield, this.junk]) m.visible = false;
   }

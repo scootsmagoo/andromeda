@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Contact, Skirmish, Traffic } from '../render/traffic';
 import type { ShipClass } from '../render/hulls';
+import { LINES } from '../render/traffic-war';
 import type { World } from '../render/world';
 import { modelOf } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
@@ -25,6 +26,16 @@ export class Trouble {
   private epoch = '';
   private sore = 0;
   private preyed = 0;
+  /** Somebody being robbed not far off, who would like that to stop. */
+  private mayday: { mark: Mark; victim: string; name: string; foes: string[]; t: number; met: boolean; hard: number } | null = null;
+  /** Seconds until the next one. The first comes early: a pilot should know what the buttons are for. */
+  private cry = 70;
+  /** A ship of theirs has been beaten by the player, and there will be things floating about. */
+  spill: (v: Contact) => void = () => {};
+  /** Said over the radio, by name. */
+  shout: (who: string, line: string) => void = () => {};
+  /** Points the ship at a place worth going to, or back where it was pointed before. */
+  point: (m: Mark | null) => void = () => {};
 
   constructor(private world: World, private deals: Dealings, private say: Say) {}
 
@@ -35,7 +46,9 @@ export class Trouble {
     this.t = t;
     this.marks = [];
     this.hunts = [];
-    this.front = this.battle = this.frontMark = null;
+    this.front = this.battle = this.frontMark = this.mayday = null;
+    this.cry = Math.max(this.cry, 40);
+    t.war.onSay = (s, line) => this.shout(s.title || s.name, line);
     this.calm = Math.max(this.calm, 100);
     this.epoch = '';
     t.onKill = (v, by) => this.killed(v, by);
@@ -62,14 +75,16 @@ export class Trouble {
         if (f && p.clock > 20) this.say(f.b === PIRATE_SIDE ? `Pirates are attacking in ${this.world.sys.star.name}` : `${cap(the(f.a))} and ${the(f.b)} are fighting here`, `Both sides pay for help. It is on the places list: N.`);
       }
     }
-    this.marks = [...this.hunts.map((h) => h.mark), ...(this.frontMark ? [this.frontMark] : [])];
+    this.marks = [...this.hunts.map((h) => h.mark), ...(this.frontMark ? [this.frontMark] : []), ...(this.mayday ? [this.mayday.mark] : [])];
   }
 
   /** What each kill in a battle is worth. */
   private killed(v: Contact, by: string) {
-    if (by !== 'player') return;
+    // Somebody else finished it off. What falls out is still lying about.
+    if (by !== 'player') { if (v.hostile && v.shield < v.shieldMax) this.spill(v); return; }
     this.deals.p.score.kills++;
     this.beaten(v);
+    this.spill(v);
   }
   /** A ship taken whole counts for as much as one in pieces. Returns whether anybody respectable will mind. */
   taken(v: Contact) {
@@ -96,15 +111,11 @@ export class Trouble {
         this.deals.regard(home.id, 1.2);
         this.say(whole ? `${v.name} is out of business` : `${v.name} destroyed`, `${home.short} pays ${cr(pay)} for pirates.`);
         this.deals.earn(pay);
-      } else if (!whole) this.loot(v);
+      } else if (!whole) this.say(`${v.name} destroyed`, 'Nobody pays for it out here, but look what fell out.');
     } else if (!whole) {
       this.deals.regard(v.side, v.role === 'capital' ? -30 : -9);
-      this.loot(v);
+      this.say(`${v.name} destroyed`, 'There are canisters in the wreck. Fly near one and it is yours. In a sense.');
     }
-  }
-  private loot(v: Contact) {
-    const got = this.deals.salvage(v.role === 'freight' ? 3 : 1);
-    this.say(`${v.name} destroyed`, got ? `Out of the wreck: ${got}.` : 'Nothing worth keeping.');
   }
   private provoked(v: Contact) {
     if (v.side === PIRATE_SIDE || this.battle?.s.ids.includes(v.id)) return;
@@ -120,9 +131,10 @@ export class Trouble {
     return Math.min(5, 1 + Math.log2(((m.hull + m.shield) / 220) * (s.hull / m.hull)) * 0.9 + s.guns * 0.12);
   }
 
-  update(dt: number, s: { pos: THREE.Vector3; loose: boolean; pulsing: boolean; settled: number; snare(): void }) {
+  update(dt: number, s: { pos: THREE.Vector3; look: THREE.Vector3; loose: boolean; pulsing: boolean; settled: number; snare(): void }) {
     const t = this.traffic, p = this.deals.p;
     if (!t) return;
+    t.war.rough = this.weight;
     if (Math.floor(p.clock) % 5 === 0) this.sync();
     for (const h of this.hunts) {
       if (h.ids.length || h.mark.pos.distanceTo(s.pos) > 60e3) continue;
@@ -147,7 +159,62 @@ export class Trouble {
       }
     }
     if (this.battle && F) this.settleBattle(F, this.battle, s.pos);
+    if (this.mayday) this.rescue(dt, t, s.pos); else this.distress(dt, t, s);
     this.ambush(dt, t, s);
+  }
+
+  /** Close to somebody who needs help, which is no time for a chat. */
+  get near() { return !!this.mayday?.met; }
+  /** Whoever is calling for help at the moment. */
+  get calling() { return this.mayday && !this.mayday.met ? this.mayday.name : null; }
+
+  /** Who turns up to rob somebody, by how much ship there is to stop them. */
+  private crowd(): ShipClass[] {
+    const w = this.weight, k = Math.random() < 0.5;
+    return w < 1.8 ? (k || !this.deals.p.score.kills ? ['interceptor'] : ['interceptor', 'interceptor']) : w < 3 ? ['interceptor', 'interceptor', 'interceptor'] : w < 4.2 ? ['gunship', 'interceptor', 'interceptor', 'interceptor'] : ['gunship', 'gunship', 'interceptor', 'interceptor', 'interceptor'];
+  }
+  /** A call for help, close enough to answer. */
+  private distress(dt: number, t: Traffic, s: { pos: THREE.Vector3; look: THREE.Vector3; loose: boolean; pulsing: boolean; settled: number }) {
+    if (!s.loose || s.pulsing || this.battle || this.mayday || t.contacts.some((c) => c.hostile) || (this.cry -= dt) > 0) return;
+    this.cry = 12;
+    const w = this.world, at = new THREE.Vector3(), first = !this.deals.p.score.kills;
+    let ok = false;
+    for (let i = 0; i < 14 && !ok; i++) {
+      at.randomDirection().multiplyScalar(0.9).add(s.look).normalize().multiplyScalar(38e3 + Math.random() * 34e3).add(s.pos);
+      ok = w.planets.every((b) => b.pos.distanceTo(at) - b.def.radius > Math.max(14e3, b.atmoTop * 1.1)) && w.sys.civ.stations.every((q) => Math.hypot(q.pos[0] - at.x, q.pos[1] - at.y, q.pos[2] - at.z) > 22e3) && at.length() > w.sys.starRadius * 3;
+    }
+    if (!ok) return;
+    const side = s.settled >= 0 ? s.settled : -1, [v] = t.raise({ faction: side, classes: [Math.random() < 0.7 ? 'freighter' : 'hauler'], at, from: 'here', against: null, hold: true });
+    if (!v) return;
+    t.strand(v.id, true);
+    const out = new THREE.Vector3().randomDirection().multiplyScalar(900).add(at), them = t.raise({ faction: PIRATE_SIDE, classes: this.crowd(), at: out, from: 'here', against: side, skill: first ? [0, 0] : undefined });
+    t.sour(them.map((c) => c.id));
+    this.mayday = { mark: { key: 'mayday', name: `The ${v.name}`, kind: 'Distress call', pos: v.pos.clone(), radius: 0, body: w.nearest, spot: 2600 }, victim: v.id, name: v.name, foes: them.map((c) => c.id), t: 0, met: false, hard: them.length + (them.some((c) => c.cls === 'gunship') ? 3 : 0) };
+    this.sync();
+    this.point(this.mayday.mark);
+    this.say(`Distress call from the ${v.name}`, `${them.length === 1 ? 'One raider' : `${them.length} raiders`} on her, ${Math.round(at.distanceTo(s.pos) / 1000)} km from here. J flies you there.`, true);
+  }
+  private rescue(dt: number, t: Traffic, pos: THREE.Vector3) {
+    const M = this.mayday!, v = t.contacts.find((c) => c.id === M.victim), left = M.foes.filter((id) => t.contacts.some((c) => c.id === id && !c.adrift)), near = M.mark.pos.distanceTo(pos) < 16e3;
+    M.t += dt;
+    if (v) M.mark.pos.copy(v.pos);
+    if (near) M.met = true;
+    const done = (title: string, sub: string, bad = false) => { this.mayday = null; this.point(null); this.cry = 210 + Math.random() * 170; this.sync(); this.say(title, sub, bad); };
+    if (!v) return done(`The ${M.name} is gone`, M.met ? 'You did try.' : 'Nobody got there in time.', true);
+    if (!left.length) {
+      t.strand(v.id, false);
+      const pay = 250 + 220 * M.hard;
+      this.deals.earn(pay);
+      if (v.side >= 0) this.deals.regard(v.side, 3);
+      this.shout(v.name, LINES.thanks[Math.floor(Math.random() * LINES.thanks.length)]!);
+      this.spill(v);
+      return done(`The ${M.name} is safe`, `${cr(pay)} from a grateful crew.`);
+    }
+    // Nobody came. It is over by the time anybody asks.
+    if (!M.met && M.t > 240) {
+      for (const id of [M.victim, ...left]) t.remove(id);
+      done(`The ${M.name} has stopped calling`, 'It might have been the radio.', true);
+    }
   }
 
   private settleBattle(F: Front, B: NonNullable<Trouble['battle']>, pos: THREE.Vector3) {
@@ -178,12 +245,11 @@ export class Trouble {
     this.calm = 330 + Math.random() * 260;
     // They sow the lane with something that drags a ship back to a walking pace.
     s.snare();
-    const w = this.weight, at = s.pos.clone().addScaledVector(new THREE.Vector3().randomDirection(), 5200);
-    const classes: ShipClass[] = w < 1.8 ? ['interceptor', 'interceptor'].slice(0, Math.random() < 0.5 ? 1 : 2) as ShipClass[] : w < 3 ? ['interceptor', 'interceptor', 'interceptor'] : w < 4.2 ? ['gunship', 'interceptor', 'interceptor', 'interceptor'] : ['gunship', 'gunship', 'interceptor', 'interceptor', 'interceptor'];
+    const at = s.pos.clone().addScaledVector(new THREE.Vector3().randomDirection(), 5200), classes = this.crowd();
     const them = t.raise({ faction: grudge ? s.settled : PIRATE_SIDE, classes, at, from: 'warp', against: 'player' });
     if (!them.length) return;
     this.say(grudge ? `${sideName(s.settled)} hunters` : 'Pirates', grudge ? 'They have your picture, and it is not a flattering one.' : `${them[0]!.name}: ${DEMANDS[Math.floor(Math.random() * DEMANDS.length)]}`, true);
   }
   /** Nobody jumps a ship that has only just come back to life. */
-  rest() { this.calm = 300; }
+  rest() { this.calm = 300; this.cry = Math.max(this.cry, 120); }
 }

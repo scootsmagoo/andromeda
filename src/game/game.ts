@@ -53,6 +53,7 @@ import { Saga } from './saga';
 import { loadSave, storeSave, type Discovery } from './save';
 import { Trouble } from './trouble';
 import { Walker } from './walker';
+import { Wayfinder } from './wayfind';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp' | 'helm' | 'dead';
 const V = () => new THREE.Vector3();
@@ -99,6 +100,7 @@ export class Game {
   readonly saga: Saga;
   readonly homes: Homestead;
   readonly downtown: Downtown;
+  readonly way: Wayfinder;
   /** Where the way back to the ship is, when that is a lock or a shuttle and not a stair. Deck axes. */
   private gate: THREE.Vector3 | null = null;
   /** The player's own ship, for anyone aiming at it. */
@@ -233,6 +235,7 @@ export class Game {
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
       },
     });
+    this.way = new Wayfinder(this, root);
     this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat);
     this.locals.guests = () => [...this.saga.guests(), ...this.hands.seekers()];
     this.boarding.onFind = (c) => this.saga.found(c);
@@ -513,7 +516,7 @@ export class Game {
   }
 
   setPaused(on: boolean) {
-    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen) return;
+    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) return;
     this.paused = on;
     this.input.enabled = !on;
     this.menus.showPause(on, this.save);
@@ -571,6 +574,24 @@ export class Game {
   }
   private closeMap() {
     this.map.close();
+    this.input.enabled = true;
+    this.hud.show(!this.hidden);
+    this.input.lock();
+  }
+
+  /** The map of the town the player is in or over. */
+  private openTown() {
+    const why = this.way.open();
+    if (why) return this.tell(why);
+    this.hud.setMenu('', null);
+    this.input.unlock();
+    this.input.enabled = false;
+    this.hud.show(false);
+    this.done('town');
+    this.audio.confirm();
+  }
+  closeTown() {
+    this.way.big.close();
     this.input.enabled = true;
     this.hud.show(!this.hidden);
     this.input.lock();
@@ -970,7 +991,9 @@ export class Game {
 
   private keysShared() {
     const i = this.input;
-    if (i.pressed('KeyM')) this.openMap();
+    if (i.pressed('KeyI')) return this.openTown();
+    // On foot in town, this is the only map there is.
+    if (i.pressed('KeyM')) { if (this.mode === 'foot' && this.way.mini.on) return this.openTown(); this.openMap(); }
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
     if (i.pressed('KeyO')) this.openDesk('journal');
@@ -1766,6 +1789,7 @@ export class Game {
     this.locals.far();
     this.homes.far();
     this.downtown.far();
+    this.way.leave();
     this.flight.city = null;
   }
 
@@ -1852,7 +1876,8 @@ export class Game {
       i.endFrame();
       return;
     }
-    if (this.desk.isOpen) {
+    if (this.desk.isOpen || this.way.big.isOpen) {
+      if (this.way.big.isOpen) this.way.big.update(dt);
       this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
       i.endFrame();
       return;
@@ -1885,7 +1910,7 @@ export class Game {
     }
     else if (this.mode === 'warp') this.stepWarp(dt);
     else f.vel.set(0, 0, 0);
-    if (this.map.isOpen || this.desk.isOpen) {
+    if (this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) {
       i.endFrame();
       return;
     }
@@ -1959,6 +1984,7 @@ export class Game {
     w.pipe.fade = this.fade;
     this.showBeacons();
     this.display();
+    this.way.update(dt);
     this.sound(dt, dens);
     w.draw();
     i.endFrame();
@@ -2164,6 +2190,7 @@ export class Game {
     }
     this.scanned = this.scanned.filter((s) => s.until > this.time);
     for (const s of this.scanned) marks.push({ key: s.key, pos: s.pos(), label: s.label, kind: 'poi', edge: s.label.startsWith('Monolith') && !!this.walker });
+    this.way.marks(marks);
     h.setMarkers(marks, this.world.camera, this.camPos);
 
     const close = this.focus().distanceTo(b.pos) < d.radius * 3;

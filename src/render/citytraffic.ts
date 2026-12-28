@@ -3,6 +3,7 @@ import { clamp, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction } from '../universe/civ';
 import { DISTRICT, STYLE, Skin, cellHash, domeHeight, roadHalf, type CityLayout } from '../universe/citylayout';
+import { railed } from '../universe/citymap';
 import { dirToFace, faceDir } from '../universe/cubesphere';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import { FxFollow, SlowWork } from './life';
@@ -145,7 +146,7 @@ const CLOSE = 130;
 const MANY = 900;
 /** One lot of instances. */
 interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer }
-interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; /** Trains, tracks and couriers, and how far off each is worth drawing. */ extra: [THREE.Mesh, number][]; solid?: THREE.BufferGeometry; far: number; dead: boolean }
+interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; /** Trains, tracks and couriers, and how far off each is worth drawing. */ extra: [THREE.Mesh, number][]; /** The numbers behind the trains, for the map. */ rails?: Float32Array; solid?: THREE.BufferGeometry; far: number; dead: boolean }
 
 /** Cars in the lanes between towers, parked ones along the kerb, freight overhead, and the glass over airless towns. */
 export class CityTraffic {
@@ -366,9 +367,9 @@ export class CityTraffic {
     }
     if (street.length) this.lot(t, street);
     if (rails.length) {
-      const m = this.meshOf(this.train, this.pack(rails), rails.length / FLOATS, 1500), g = shapeOf(way.p, way.n, way.m, way.idx), r = new THREE.Mesh(g, this.rail);
+      const data = this.pack(rails), m = this.meshOf(this.train, data, rails.length / FLOATS, 1500), g = shapeOf(way.p, way.n, way.m, way.idx), r = new THREE.Mesh(g, this.rail);
       r.castShadow = r.receiveShadow = true;
-      t.geos.push(m.geometry as THREE.InstancedBufferGeometry); t.solid = g;
+      t.geos.push(m.geometry as THREE.InstancedBufferGeometry); t.solid = g; t.rails = data.array as Float32Array;
       t.group.add(m, r); t.extra.push([m, 1e9], [r, 1e9]);
     }
     if (drones.length) { const m = this.meshOf(this.drone, this.pack(drones), drones.length / FLOATS, 1500); t.geos.push(m.geometry as THREE.InstancedBufferGeometry); t.group.add(m); t.extra.push([m, 230]); }
@@ -435,7 +436,7 @@ export class CityTraffic {
   // The elevated line.
 
   /** Lines that have one: avenues that run the same way, so that no two ever meet. */
-  private railed(face: number, axis: number, line: number) { return axis === (cellHash(face, 9, 4, this.layout.N) & 1) && (!this.layout.world || (line >> 3) % 2 === 1); }
+  private railed(face: number, axis: number, line: number) { return railed(this.layout, face, axis, line); }
   /** Beams and pillars over a block of avenue, with a shed at either end of the line for trains to come out of. */
   private track(f: Flat, p: Vec3, q: Vec3, up: Vec3, first: boolean, last: boolean) {
     const Z = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...Z), U = [...up];
@@ -504,6 +505,36 @@ export class CityTraffic {
     const run: [number, number] = [a, b];
     for (let i = a; i <= b; i++) this.runs.set(key(i), run);
     return run;
+  }
+
+  /**
+   * Cars and trains on the move within reach, for a map: offsets from `p` in planet axes and 0 for a car or 1 for a
+   * carriage, four numbers each. Returns how many. Makes nothing new, so it can be asked many times a second.
+   */
+  dots(p: THREE.Vector3, reach: number, out: Float32Array): number {
+    const clock = this.clock.value, r2 = reach * reach;
+    let n = 0;
+    for (const t of this.tiles.values()) {
+      if (t.far > reach) continue;
+      const lx = p.x - t.group.position.x, ly = p.y - t.group.position.y, lz = p.z - t.group.position.z;
+      for (let s = t.rails ? -1 : 0; s < t.lots.length; s++) {
+        const a = s < 0 ? t.rails! : (t.lots[s]!.data.array as Float32Array), most = s < 0 ? 0.42 : BUSY;
+        // Parked cars have a lot to themselves.
+        if (a[7]! >= 1e5) continue;
+        for (let i = 0; i < a.length; i += FLOATS) {
+          const run = a[i + 3]! + clock / a[i + 7]!, f = Math.floor(run), k = run - f, x = a[i]! + a[i + 4]! * k - lx, y = a[i + 1]! + a[i + 5]! * k - ly, z = a[i + 2]! + a[i + 6]! * k - lz;
+          if (x * x + y * y + z * z > r2) continue;
+          const m = a[i + 18]!, id = (((a[i + 17]! - f) % m) + m) % m;
+          if (pickCar(a[i + 19]!, id) > most) continue;
+          let gone = false;
+          if (s >= 0) for (const g of this.gone) if (g.x === a[i + 19] && g.y === id) gone = true;
+          if (gone) continue;
+          out[n * 4] = x; out[n * 4 + 1] = y; out[n * 4 + 2] = z; out[n * 4 + 3] = s < 0 ? 1 : 0;
+          if (++n * 4 >= out.length) return n;
+        }
+      }
+    }
+    return n;
   }
 
   // Getting into one.

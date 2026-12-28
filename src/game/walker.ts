@@ -69,6 +69,8 @@ export class Walker {
   get lookPitch() { return this.pitch; }
   /** Which way the player looks, level, footing axes. */
   get look(): THREE.Vector3 { return this.fwd; }
+  /** Which way the body faces. */
+  get facing(): THREE.Vector3 { return this.face; }
   get speed() {
     return this.vel.length();
   }

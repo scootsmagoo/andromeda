@@ -41,7 +41,7 @@ function boot() {
     const ms = Math.max(0, now - last);
     last = now;
     game.step(Math.min(ms / 1000, 0.05));
-    if (!game.paused && !game.map.isOpen && !game.desk.isOpen) game.world.adapt(ms);
+    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

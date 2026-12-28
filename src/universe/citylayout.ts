@@ -78,6 +78,8 @@ export class CityLayout {
   readonly N: number;
   readonly R: number;
   readonly world: boolean;
+  /** Goes up whenever a building changes, so that whoever has drawn the town knows to look again. */
+  version = 0;
   private cache = new Map<number, Block | null>();
   private ports = new Map<number, CitySite>();
   private last: Block | null = null;
@@ -182,6 +184,13 @@ export class CityLayout {
   /** Neighbourhoods run a few blocks each way, in staggered rows. 0 low to 1 high. Mirrored in the ground shader. */
   private ward(face: number, cx: number, cy: number): number {
     return byte(cellHash(face + 95, (cx + (cellHash(face + 94, cy >> 2, 0, 8) & 3)) >> 2, cy >> 2, 9), 0);
+  }
+
+  /** What sort of block stands at an address, without building it. Cheap: for maps and street names. */
+  brief(face: number, cx: number, cy: number): { kind: BlockKind; ward: Ward; lawn: boolean; site: CitySite | null } | null {
+    if (cx < 0 || cy < 0 || cx >= this.N || cy >= this.N) return null;
+    const s = this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0]));
+    return s && { kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), site: s.site };
   }
 
   /** The landmark of a district stands at the foot of its giants. Mirrored in the ground shader. */

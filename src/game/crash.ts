@@ -33,8 +33,8 @@ export class Body {
   vx = 0; vy = 0; vz = 0;
   wx = 0; wy = 0; wz = 0;
   /** One over the weight, and over the moments about its own axes. */
-  im: number; ix: number; iy: number; iz: number;
-  readonly r: number;
+  im = 0; ix = 0; iy = 0; iz = 0; r = 0;
+  hx = 1; hy = 1; hz = 1; mass = 1;
   /** Kept level by its own engine: turns about the vertical only, and does not fall. */
   upright = false;
   /** On rails of some kind: it keeps the speed it has until somebody changes that. */
@@ -50,12 +50,16 @@ export class Body {
   readonly m = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** Outline and height as others meet it. */
   readonly hull = new Float64Array(12); n = 0; lo = 0; hi = 0;
-  constructor(readonly hx: number, readonly hy: number, readonly hz: number, readonly mass: number) {
+  constructor(hx: number, hy: number, hz: number, mass: number) { this.size(hx, hy, hz, mass); }
+  /** Half sizes and weight. Infinity cannot be moved. */
+  size(hx: number, hy: number, hz: number, mass: number) {
+    this.hx = hx; this.hy = hy; this.hz = hz; this.mass = mass;
     this.im = mass < Infinity ? 1 / mass : 0;
     const k = 3 * this.im;
     this.ix = k / (hy * hy + hz * hz); this.iy = k / (hx * hx + hz * hz); this.iz = k / (hx * hx + hy * hy);
     this.r = Math.hypot(hx, hy, hz);
     this.shape();
+    return this;
   }
   turn(x: number, y: number, z: number, w: number) { const l = Math.hypot(x, y, z, w) || 1; this.qx = x / l; this.qy = y / l; this.qz = z / l; this.qw = w / l; this.shape(); }
   /** Level, facing (x, z). */

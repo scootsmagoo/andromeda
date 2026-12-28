@@ -609,20 +609,21 @@ export class CityTraffic {
   private overhead: { data: THREE.InstancedInterleavedBuffer; base: THREE.Vector3; i: number }[] = [];
   private highAt = new THREE.Vector3(1e12, 0, 0);
   private highTime = 0;
-  /** Everybody who is within reach of a point just now: parked and passing by, and with `high` those overhead and trains. */
-  each(p: THREE.Vector3, reach: number, time: number, high: boolean, fn: (s: Slot) => void) {
+  /** Everybody who is within reach of a point just now: parked and passing by. `what` adds up: 1 standing, 2 on the street, 4 overhead and on rails. */
+  each(p: THREE.Vector3, reach: number, time: number, what: number, fn: (s: Slot) => void) {
     const clock = time % 3600, s = this.slot, C = this.closeBy, l = lv;
-    if (C && C.at.distanceToSquared(p) < 200 * 200) {
+    if (what & 3 && C && C.at.distanceToSquared(p) < 200 * 200) {
       const a = C.data.array as Float32Array, n = (C.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount;
       l.copy(p).sub(C.at);
       for (let k = 0; k < n; k++) {
         const i = k * FLOATS, x = a[i]! - l.x, y = a[i + 1]! - l.y, z = a[i + 2]! - l.z, src = this.source[k]!;
         if (a[i + 7]! > 1e5) {
-          if (x * x + y * y + z * z > reach * reach || (src.data.array as Float32Array)[src.i + 11]! < 0.1) continue;
+          if (!(what & 1) || x * x + y * y + z * z > reach * reach || (src.data.array as Float32Array)[src.i + 11]! < 0.1) continue;
           s.data = src.data; s.lane = -1; s.id = 0;
           fn(this.locate(s, src.data.array as Float32Array, src.i, src.base, 0));
           continue;
         }
+        if (!(what & 2)) continue;
         const run = a[i + 3]! + clock / a[i + 7]!, f = Math.floor(run), t = run - f, qx = x + a[i + 4]! * t, qy = y + a[i + 5]! * t, qz = z + a[i + 6]! * t;
         if (qx * qx + qy * qy + qz * qz > (reach + 8) * (reach + 8)) continue;
         const N = a[i + 18]!, id = (((a[i + 17]! - f) % N) + N) % N, lane = a[i + 19]!, who = pickCar(lane, id);
@@ -632,7 +633,7 @@ export class CityTraffic {
         if (s.pos.distanceToSquared(p) < reach * reach) fn(s);
       }
     }
-    if (!high) return;
+    if (!(what & 4)) return;
     if (this.highAt.distanceToSquared(p) > 30 * 30 || Math.abs(time - this.highTime) > 3) {
       this.highAt.copy(p); this.highTime = time; this.overhead.length = 0;
       for (const t of this.tiles.values()) if (t.far < 60) for (const data of t.high) {
@@ -665,6 +666,8 @@ export class CityTraffic {
     }
     return best;
   }
+  /** Something that was taken has been put back. */
+  refresh() { this.stale = true; }
   private mends: { data: THREE.InstancedInterleavedBuffer; i: number; size: number; turn: number }[] = [];
   /** Takes the one just found out of wherever it was. Those overhead come round again. */
   pull(s: Slot) {

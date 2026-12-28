@@ -67,6 +67,24 @@ export class Walker {
     this.fwd.applyAxisAngle(this.on.up(this.pos, V()), yaw);
   }
   get lookPitch() { return this.pitch; }
+  /** Seconds before they are back on their feet, and how far over they are. */
+  private daze = 0; private roll = 0; private over = V();
+  /** Hit by something: `v` in footing axes, `hard` 0 to 1. A little is a stagger, a lot is a somersault. */
+  shove(v: THREE.Vector3, hard: number) {
+    const up = this.on.up(this.pos, V());
+    this.vel.copy(v); this.grounded = false; this.jetting = false;
+    this.over.copy(up).cross(v).normalize();
+    this.daze = hard > 0.35 ? 1.5 + hard : 0.4;
+    this.jolt((Math.random() - 0.3) * 0.25 * hard, (Math.random() - 0.5) * 0.5 * hard);
+  }
+  get dazed() { return this.daze > 0; }
+  /** Turns a body that has been knocked down, about its middle. World space. */
+  flop(pos: THREE.Vector3, quat: THREE.Quaternion) {
+    if (Math.abs(this.roll) < 0.01) return;
+    const up = this.on.up(this.pos, V()).applyQuaternion(this.on.quat), q = new THREE.Quaternion().setFromAxisAngle(V().copy(this.over).applyQuaternion(this.on.quat), this.roll), mid = V().copy(up).multiplyScalar(0.95);
+    pos.add(mid).sub(mid.clone().applyQuaternion(q)).addScaledVector(up, this.grounded ? -0.72 * Math.abs(Math.sin(this.roll)) : 0);
+    quat.premultiply(q);
+  }
   /** Which way the player looks, level, footing axes. */
   get look(): THREE.Vector3 { return this.fwd; }
   get speed() {
@@ -74,6 +92,14 @@ export class Walker {
   }
 
   update(dt: number, inp: { lookX: number; lookY: number; x: number; z: number; sprint: boolean; jump: boolean; jet: boolean }) {
+    if (this.daze > 0) {
+      this.daze -= dt;
+      const down = this.daze > 0.7;
+      if (down || this.daze > 0) inp = { ...inp, x: 0, z: 0, jump: false, jet: false };
+      // Over and over in the air, flat on the ground, and then up again.
+      if (!this.grounded && down) this.roll += dt * 7; else if (down) { const lie = Math.PI * (Math.round(this.roll / Math.PI - 0.5) + 0.5); this.roll += (lie - this.roll) * damp(12, dt); }
+      else { const stand = Math.PI * 2 * Math.round(this.roll / Math.PI / 2); this.roll += (stand - this.roll) * damp(7, dt); if (this.daze <= 0) this.roll = 0; }
+    }
     const on = this.on, up = on.up(this.pos, V());
     this.fwd.addScaledVector(up, -this.fwd.dot(up)).normalize();
     this.fwd.applyAxisAngle(up, -inp.lookX);
@@ -87,7 +113,7 @@ export class Walker {
     wish.multiplyScalar(pace);
     const vy = this.vel.dot(up);
     const flat = this.vel.clone().addScaledVector(up, -vy);
-    flat.lerp(wish, damp(this.grounded ? 11 : this.jetting ? 2.4 : 1.1, dt));
+    flat.lerp(wish, damp(this.grounded ? (this.daze > 0 ? 3 : 11) : this.jetting ? 2.4 : 1.1, dt));
     let v = vy;
 
     if (this.grounded && inp.jump) {

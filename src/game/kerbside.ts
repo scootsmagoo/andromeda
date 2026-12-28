@@ -91,6 +91,9 @@ export class Kerbside {
     this.blocks.set(o.key, list);
     return list;
   }
+  /** Where one thing stands, on the patch, and that it no longer does. */
+  where(t: Thing, out: THREE.Vector3) { return this.at(t.o, t.f.x, t.base, t.f.z, out); }
+  forget(t: Thing) { for (const s of this.blocks.get(t.o.key) ?? []) if (s.ref === t) s.gone = true; }
   /** Adds what stands within reach of a place on the patch. */
   near(x: number, y: number, z: number, reach: number, out: Solid[]) {
     const p = this.patch.out(t0.set(x, y, z), t0);

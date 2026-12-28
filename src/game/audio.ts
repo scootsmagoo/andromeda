@@ -1067,4 +1067,37 @@ export class Audio {
     this.tone('sine', 41, 30, t, 0.03, 3.2, 0.28, { hall: 0.3 });
     this.hiss(true, 'bandpass', 220, 640, 4, t + 0.5, 3, 3.5, 0.3, 0.8);
   }
+
+  // ---- Hands, and what they are on
+
+  /** Something loose against something that is not: `hard` in metres a second. */
+  rap(kind: 'wood' | 'metal' | 'drum' | 'stone' | 'soft' | 'china', near: number, hard: number) {
+    const t = this.now(), v = Math.min(1, hard / 11) ** 0.8 * near;
+    if (t === null || v < 0.02) return;
+    const k = rand(0.88, 1.14);
+    if (kind === 'metal') { for (const [f, d, a] of [[410, 0.16, 0.12], [1130, 0.2, 0.06], [1890, 0.12, 0.035]] as const) this.tone('triangle', f * k, f * k * 0.98, t, 0.002, d, a * v, { hall: 0.18 }); this.hiss(true, 'lowpass', 900, 240, 0.8, t, 0.002, 0.09, 0.5 * v); }
+    else if (kind === 'drum') { for (const [f, d, a] of [[92, 0.42, 0.34], [171, 0.5, 0.14], [402, 0.3, 0.05]] as const) this.tone('sine', f * k, f * k * 0.94, t, 0.003, d, a * v, { hall: 0.3 }); this.hiss(true, 'bandpass', 700, 300, 1.2, t, 0.002, 0.08, 0.5 * v); }
+    else if (kind === 'stone') { this.hiss(false, 'bandpass', 1500 * k, 900, 2.4, t, 0.001, 0.045, 0.34 * v, 0.1); this.tone('sine', 190 * k, 110, t, 0.002, 0.08, 0.22 * v); }
+    else if (kind === 'soft') { this.tone('sine', 150 * k, 74, t, 0.003, 0.12, 0.34 * v); this.hiss(true, 'lowpass', 620, 160, 0.7, t, 0.003, 0.08, 0.42 * v); }
+    else if (kind === 'china') { for (const f of [2300, 3650, 5200]) this.tone('sine', f * k, f * k, t, 0.001, hard > 12 ? 0.35 : 0.09, 0.05 * v, { hall: 0.2 }); if (hard > 12) this.hiss(false, 'highpass', 4200, 6000, 0.7, t, 0.001, 0.14, 0.16 * v); }
+    else { this.tone('triangle', 340 * k, 250, t, 0.002, 0.07, 0.24 * v); this.hiss(true, 'bandpass', 800, 420, 1.6, t, 0.002, 0.05, 0.4 * v); }
+  }
+  whoosh(k: number) { const t = this.now(); if (t !== null) this.hiss(false, 'bandpass', 420 + 500 * k, 1100 + 900 * k, 1.1, t, 0.05, 0.2, 0.05 + 0.13 * k); }
+  /** Into the pack. */
+  pocket() { const t = this.now(); if (t === null) return; const n = 74 + Math.floor(rand(0, 4)) * 2; this.tone('sine', hz(n), hz(n + 7), t, 0.004, 0.09, 0.05); this.tone('triangle', hz(n + 12), hz(n + 12), t + 0.03, 0.003, 0.12, 0.022, { hall: 0.3 }); }
+  /** A lock being poked at: `k` 0 to 1, or wrong. */
+  click(k: number, bad = false) { const t = this.now(); if (t === null) return; if (bad) { this.tone('square', 120, 82, t, 0.003, 0.16, 0.07, { cut: 800 }); this.hiss(false, 'bandpass', 2400, 900, 3, t, 0.001, 0.05, 0.2); } else { this.tone('square', 900 + 700 * k, 800 + 700 * k, t, 0.001, 0.035, 0.04, { cut: 4200 }); this.tone('sine', 2100, 1800, t, 0.001, 0.05, 0.05); } }
+  /** Hinges. */
+  lid(hard: number, small: boolean) { const t = this.now(); if (t === null) return; const f = small ? 2.1 : 1; this.hiss(false, 'bandpass', 900 * f, 2300 * f, 9, t, 0.04, 0.3, 0.16, 0.2); this.tone('sawtooth', 210 * f, 340 * f, t + 0.02, 0.05, 0.28, 0.022, { cut: 1500, hall: 0.2 }); this.rap(small ? 'metal' : 'drum', 1, 3 + hard * 10); }
+  munch() { const t = this.now(); if (t === null) return; for (let i = 0; i < 4; i++) this.hiss(true, 'bandpass', 1300 - i * 130, 500, 1.4, t + i * 0.17, 0.008, 0.07, 0.5); [76, 83, 88].forEach((n, i) => this.tone('sine', hz(n), hz(n), t + 0.75 + i * 0.07, 0.01, 0.9, 0.035, { hall: 0.7 })); }
+  /** One soft note of a scale that has no wrong ones in it: `n` counts up from 0. */
+  chime(n: number, near = 1, pan = 0) { const t = this.now(); if (t === null || near < 0.03) return; const m = 57 + 12 * Math.floor(n / 5) + [0, 3, 5, 7, 10][((n % 5) + 5) % 5]!; this.tone('sine', hz(m), hz(m), t, 0.012, 1.9, 0.07 * near, { hall: 0.8, pan }); this.tone('sine', hz(m) * 2.76, hz(m) * 2.76, t, 0.004, 0.5, 0.014 * near, { hall: 0.6, pan }); this.tone('triangle', hz(m - 12), hz(m - 12), t, 0.05, 1.2, 0.03 * near, { hall: 0.6, pan }); }
+  /** Water with something to say. `k` 0 is a warning, 1 the thing itself. */
+  spout(k: number, near: number) { const t = this.now(); if (t === null || near < 0.03) return; if (k < 0.5) { for (let i = 0; i < 7; i++) this.tone('sine', 90 + rand(0, 90), 210 + rand(0, 140), t + i * 0.13, 0.01, 0.09, 0.12 * near); return; } this.hiss(false, 'bandpass', 480, 2600, 0.5, t, 0.12, 2.6, 0.4 * near, 0.35); this.hiss(true, 'lowpass', 260, 90, 0.6, t, 0.05, 2.4, 1.1 * near, 0.3); }
+  purr() { const t = this.now(); if (t === null) return; for (let i = 0; i < 44; i++) this.hiss(true, 'bandpass', i % 22 < 11 ? 190 : 150, 110, 2, t + i * 0.042, 0.006, 0.03, 0.42); }
+  mew(seed: number) { const t = this.now(); if (t === null) return; const f = 560 + (seed % 5) * 60; this.tone('sawtooth', f, f * 1.5, t, 0.06, 0.16, 0.035, { cut: 2200 }); this.tone('sawtooth', f * 1.5, f * 0.85, t + 0.16, 0.03, 0.34, 0.04, { cut: 1800, hall: 0.15 }); }
+  splash(k: number) { const t = this.now(); if (t === null) return; this.hiss(false, 'bandpass', 900, 2400, 0.7, t, 0.01, 0.16 + 0.3 * k, 0.12 + 0.2 * k, 0.1); for (let i = 0; i < 5; i++) this.tone('sine', 500 + rand(0, 500), 900 + rand(0, 700), t + 0.05 + i * 0.06, 0.005, 0.06, 0.03); }
+  coin() { const t = this.now(); if (t === null) return; for (const [f, d] of [[2637, 0], [3951, 0.07]] as const) this.tone('triangle', f, f, t + d, 0.002, 0.4, 0.04, { hall: 0.3 }); }
+  /** A few bars of something, out of a small speaker. */
+  jingle(seed: number) { const t = this.now(); if (t === null) return; const s = [0, 3, 5, 7, 10, 12, 15]; let x = seed >>> 0; for (let i = 0; i < 20; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; const n = 60 + (seed % 5) + s[(x >>> 16) % 7]!, at = t + i * 0.21; if ((x >>> 9) % 5) this.tone('square', hz(n), hz(n), at, 0.006, 0.19, 0.025, { cut: 1500 }); if (i % 4 === 0) this.tone('triangle', hz(36 + (seed % 5) + (i % 8 ? 7 : 0)), hz(36 + (seed % 5)), at, 0.005, 0.24, 0.06, { cut: 700 }); if (i % 2) this.hiss(false, 'highpass', 5200, 6000, 0.7, at, 0.001, 0.03, 0.05); } }
 }

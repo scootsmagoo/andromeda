@@ -411,8 +411,13 @@ export class Firefight {
     this.frame = o.frame ?? { pos: V(), quat: new THREE.Quaternion() };
     (o.guards ?? arena.spawns).forEach((s, i) => this.enlist(s, i, o.seed ?? 1));
     for (const a of o.allies ?? []) this.addAlly(a);
-    this.munitions = new Munitions(this.range());
+    const range = this.range();
+    this.munitions = new Munitions(range);
+    this.near = (at, r) => range.around(at, r);
   }
+
+  /** Everybody and everything that can be hit within `r` of a point, for whatever was not fired out of anything. */
+  readonly near: (at: V3, r: number) => Target[];
 
   private enlist(s: GuardSpawn, i: number, seed: number) {
     const kind = GUARDS[s.rank], own = hash32(seed, i, 41), r = new Rng(own), k = lerp(0.8, 1.35, (this.difficulty - 0.5) / 1.5);

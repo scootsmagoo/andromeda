@@ -44,6 +44,8 @@ import { Menus } from '../ui/menus';
 import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Armed } from './armed';
+import { Touch } from './touch';
+import { Touched } from './touched';
 import { Audio } from './audio';
 import { Cabin } from './cabin';
 import { Bystanders } from './bystanders';
@@ -123,6 +125,7 @@ export class Game {
   readonly pack: Pack;
   /** Everything to do on a world outside its towns. */
   readonly field: Field;
+  /** Everything done with bare hands. */ readonly touch: Touch;
   private outdoors: Ctx;
   readonly way: Wayfinder;
   readonly cheats: Cheats;
@@ -305,11 +308,15 @@ export class Game {
       time: 0, dt: 0, cam: this.camPos, look: V(), feet: null, near: V(), walker: null, free: false, input: this.input, world, audio: this.audio, armed: this.armed, deals: this.deals, pack: this.pack,
       say, read: (t, x) => this.hud.read(t, x), announce: (t, s = '', secs) => this.hud.announce(t, s, secs), shout: (n, l) => this.hud.shout(n, l),
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),
-      enter: (r, s) => this.field.enter(r, s), leave: () => this.field.leave(), get room() { return g.field.inside; }, get quarry() { return g.field.quarry; },
+      enter: (r, s) => this.field.enter(r, s), leave: () => this.field.leave(), get room() { return g.field.inside; }, get quarry() { return g.field.quarry; }, get touch() { return g.touch; },
       party: (at) => this.cabin.allies(at), has: (s, w) => this.field.has(s, w), done: (s, w) => this.field.done(s, w),
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
     };
+    this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
+      walker: () => (this.mode === 'foot' && !this.cars.at ? this.walker : null), force: (t, l) => this.hud.setForce(t, l),
+      person: (at, r) => { const P = this.locals.people, q = P?.nearest(at, r); return q ? { line: (said) => this.outdoors.shout(P!.talk(q.id, 0).name, said) } : null; },
+    });
     this.field = new Field(this.outdoors, () => this.save.purse.field, () => encodeAddress(world.sys.star), {
       indoors: (r, at, face) => this.indoors(r, at, face), force: (t, l) => this.hud.setForce(t, l), log: () => {}, changed: () => storeSave(this.save),
     });
@@ -1718,6 +1725,7 @@ export class Game {
     if (i.pressed('KeyK') || (i.pressed('KeyE') && at?.what === 'seat')) return this.board();
     const mate = this.mateHere();
     if (mate && (i.pressed('KeyT') || (i.pressed('KeyE') && at?.what === 'mate'))) this.confide(mate.id);
+    else if (i.pressed('KeyE') && !at && this.touch.act) this.touch.use();
     else if (i.pressed('KeyE') && at?.what === 'lock') {
       if (f.mode !== 'landed') return this.tell('There is nothing out there. A great deal of it');
       return this.stepOut();
@@ -1765,6 +1773,7 @@ export class Game {
     const feet = w.world(V());
     const toShip = feet.distanceTo(this.flight.pos);
     if (talking) return;
+    if (!this.homes.building && this.touch.keys(dt, w)) return this.keysShared();
     if (this.cabin.inside) return this.stepHome();
     const vault = this.saga.vault?.inside ? this.saga.vault : null, mate = this.mateHere();
     const guest = this.locals.people?.waiting(feet).filter((q) => q.d < (q.guest.reach ?? 2.8)).sort((x, y) => x.d - y.d)[0] ?? null;
@@ -1838,6 +1847,7 @@ export class Game {
         this.liftOpen = !this.liftOpen;
         this.audio.blip();
       } else if (this.field.act) this.field.use();
+      else if (this.touch.act) this.touch.use();
       else if (stone && stone.dist < 32 && door > 8) this.readStone(stone.id);
       else if (this.lift && (!who || this.lift.moving || door < 5)) this.getIn();
       else if (who && door > 5) this.chat(who.id);
@@ -2066,7 +2076,7 @@ export class Game {
     this.locals.part();
     this.locals.far();
     this.homes.far();
-    this.field.far();
+    this.field.far(); this.touch.far();
     this.under = null; this.world.sealed = null;
     this.downtown.far();
     this.way.leave();
@@ -2085,6 +2095,7 @@ export class Game {
       this.locals.near(b);
       this.others.listen({ life: this.near.life, people: null, pile: this.cars.pile });
       this.homes.near(b);
+      this.touch.open(b, new GroundFooting(b, () => null));
       this.field.open(b);
       const c = this.locals.city!;
       this.flight.city = c.layout.empty ? null : c.layout;
@@ -2100,10 +2111,12 @@ export class Game {
     this.near?.stones.update(dt, this.time, f);
   }
 
+  private stepTouch(dt: number) { this.outdoors.time = this.time; this.outdoors.look.set(0, 0, -1).applyQuaternion(this.camQuat); this.touch.update(dt); }
   private stepField(dt: number) {
     const o = this.outdoors, F = this.field, w = this.walker, b = this.near?.body;
+    if (b) F.follow();
+    this.stepTouch(dt);
     if (!b) return;
-    F.follow();
     const out = !!w && this.mode === 'foot' && (!!w.on.body || !!F.inside) && !this.cars.at;
     o.time = this.time; o.dt = dt; o.walker = out ? w : null; o.feet = out ? w!.pos : null;
     b.toLocal(this.focus(), o.near); o.look.set(0, 0, -1).applyQuaternion(this.camQuat);
@@ -2260,7 +2273,7 @@ export class Game {
     this.poseAndroid(dt);
     const held = this.breach.contact;
     if (held && this.mode === 'ship') this.grapple.show({ pos: f.pos, quat: f.quat, radius: this.ship.radius }, held, this.breach.t / BITE, this.time);
-    else { this.grapple.hide(); this.hud.setForce(null); if (held) { this.boarding.release(held); this.breach.clear(); } }
+    else { this.grapple.hide(); if (this.mode !== 'foot') this.hud.setForce(null); if (held) { this.boarding.release(held); this.breach.clear(); } }
     if (this.walker) this.cabin.update(dt, this.time, this.walker, this.camPos);
     this.locals.people?.update(dt, this.time, this.focus(), this.camPos);
     if (this.mode !== 'warp' && this.mode !== 'title') this.others.update(dt, this.time, this.walker?.on ?? null, this.focus(), this.camPos);
@@ -2438,6 +2451,7 @@ export class Game {
       else if (keeper) prompts.push(['E', `Talk to ${keeper.name}`]);
       else if (lift) prompts.push(['E', lift.to ? `Lift to ${lift.to.name}` : this.liftOpen ? 'Close' : 'Call the lift']);
       else if (this.field.act) prompts.push([this.field.act.hold ? 'Hold E' : 'E', this.field.act.off ? `${this.field.act.label} (${this.field.act.off})` : this.field.act.label]);
+      else if (this.touch.act) prompts.push(['E', this.touch.act.label]);
       else if (stone && stone.dist < 32 && door > 8) prompts.push(['E', 'Read the monolith']);
       else if (this.lift && (this.lift.moving || door < 5 || !this.locals.people?.nearest(feet, 2.8))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name}`]);
       else if (door > 5 && this.locals.people?.nearest(feet, 2.8)) prompts.push(['E', 'Talk']);
@@ -2449,6 +2463,7 @@ export class Game {
       if (H.building) prompts.splice(0, 9, ['Click', 'Build'], ['Q E', 'Choose'], ['R', 'Turn'], ['X', H.building.aim?.hurt ? 'Mend it' : 'Take down'], ['C', 'Done']);
       else if (land && !this.armed.drawn && prompts.length < 2) { if (own) prompts.push(['C', 'Build']); else if (!prompts.length && !H.upon(land) && !unfit(land.def) && !this.town(feet)) prompts.push(['C', 'Claim this land']); }
       if (mate && !H.building) prompts.push([prompts.some(([k]) => k === 'E') ? 'T' : 'E', `Talk to ${HAND[mate.id]!.name}`]);
+      if (!car && !H.building) this.touch.prompts(this.walker, prompts);
       if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ['E', 'Get out']);
       h.setStrip(this.talk.isOpen ? null : H.strip());
       h.setPrompts(this.talk.isOpen ? [] : prompts);
@@ -2596,7 +2611,9 @@ export class Game {
     else if (at?.what === 'lock') p.push(['E', f.mode === 'landed' ? 'Step outside' : 'Look out of the little window']);
     const mate = this.mateHere();
     if (mate) p.push([at?.what === 'mate' ? 'E' : 'T', `Talk to ${HAND[mate.id]!.name}`]);
+    if (!at && !mate && this.touch.act) p.push(['E', this.touch.act.label]);
     if (at?.what !== 'seat') p.push(['K', 'Back to the controls']);
+    this.touch.prompts(w, p);
     h.setMenu('', null);
     h.setFlight(f.mode === 'landed' ? 0 : f.speed, null, 0, false);
     h.setPrompts(this.talk.isOpen || !H.ready ? [] : p);

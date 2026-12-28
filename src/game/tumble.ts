@@ -97,7 +97,7 @@ function step(b: Body, g: Ground, dt: number, hit: Knock) {
   }
   if (b.touching) {
     T.copy(b.vel).addScaledVector(N, -b.vel.dot(N));
-    const v = T.length(), roller = s.form === 'ball' || (s.form === 'drum' && Math.abs(A.copy(up).applyQuaternion(qi.copy(b.quat).invert()).y) < 0.5), slow = (roller ? s.grip : 0.55 + s.grip) * Math.max(G, 0.6) * dt;
+    const v = T.length(), roller = s.form === 'ball' || (s.form === 'drum' && Math.abs(A.copy(up).applyQuaternion(qi.copy(b.quat).invert()).y) < 0.5), slow = (roller ? s.grip : 0.55 + s.grip) * Math.max(G, 3) * dt;
     if (v > slow) b.vel.addScaledVector(T, -slow / v); else b.vel.sub(T);
     if (roller) {
       E.copy(N).cross(b.vel).divideScalar(s.r);
@@ -113,6 +113,8 @@ function step(b: Body, g: Ground, dt: number, hit: Knock) {
   } else b.calm = 0;
   const w = b.spin.length();
   if (w > 1e-3) b.quat.premultiply(q.setFromAxisAngle(Bv.copy(b.spin).divideScalar(w), Math.min(w, 40) * dt)).normalize();
+  // Turning over puts a corner down.
+  if (!b.still && g.height(b.pos) < f + (low = under(b, up))) g.setHeight(b.pos, f + low);
 }
 /** Which way the ground faces, into N. Steps and edges count as level: a wall is somebody else's business. */
 function slope(b: Body, g: Ground, up: THREE.Vector3, f: number, low: number) {

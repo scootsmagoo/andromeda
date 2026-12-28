@@ -22,6 +22,7 @@ import type { Pack } from './pack';
 import type { Touch } from './touch';
 import { litter } from './loose';
 import { LAYERS, PLACES } from './places';
+import type { Mount } from './ride';
 import type { Walker } from './walker';
 
 type V3 = THREE.Vector3;
@@ -97,6 +98,8 @@ export interface Ctx {
   /** Into a room that is reached from `site`, and back out to where they came in. */
   enter(room: Room, site: Site): void; leave(): void;
   readonly room: Room | null;
+  /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
+  /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void;
   /** Companions who will join a fight, for `FightOptions.allies`. */
   party(at: { pos: V3; face: V3 }): Ally[];
   /** Whether something at a site has been done for good, and doing it. Any short word: 'crate2', 'boss'. */

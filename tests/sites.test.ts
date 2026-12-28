@@ -23,7 +23,8 @@ describe('places out in the open', () => {
           n++; seen.add(s.kind);
           expect(s.dir.length()).toBeCloseTo(1, 5);
           expect(s.h).toBeCloseTo(T.height(s.dir.x, s.dir.y, s.dir.z), 3);
-          if (d.ocean) expect(s.h).toBeGreaterThan(5);
+          const wet = SITE[s.kind].wet;
+          if (wet) { expect(s.h).toBeLessThan(-wet[0] + 0.01); expect(s.h).toBeGreaterThan(-wet[1] - 0.01); } else if (d.ocean) expect(s.h).toBeGreaterThan(5);
           expect(T.cityAt(s.dir.x, s.dir.y, s.dir.z, 1.5)).toBeFalsy();
         }
       }

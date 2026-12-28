@@ -13,19 +13,19 @@ import { Brood, STATS, type Beast } from './brood';
 import { Between, SAME, YIELD } from './brood-host';
 import type { Lair } from './brood-rig';
 import type { Act, Ctx, Room, Sight } from './field';
-import type { Quarry, Target } from './munitions';
+import { Eggs, together } from './eggs';
+import type { Quarry } from './munitions';
 import { Seams, type Mining } from './places/cave-seams';
 import { AIR, LOGS, RARE, WRECK_LOG } from './places/cave-words';
 
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
 interface Thingy { spot: Spot; meshes: THREE.InstancedMesh[]; open: number; done: boolean }
-interface Clutch { spot: Spot; mesh: THREE.InstancedMesh; mark: Target; hp: number; t: number; warm: number }
 
 /** Being in a cave: what is there to take, to read, to run from and to follow back out. */
 export class CaveRoom implements Room {
   readonly deck: CaveDeck; readonly lamp = { k: 0.34, wide: 0.85 }; readonly brood: Brood; readonly quarry: Quarry; readonly mining: Mining;
-  private T: Tracers; private host: Between; private things: Thingy[] = []; private eggs: Clutch[] = [];
+  private T: Tracers; private host: Between; private things: Thingy[] = []; private eggs: Eggs | null = null;
   private met = false; private away = false; private fierce = false; private rareSeen = false; private hot = 0; private hint = { at: V(), left: 0 }; private hintT = 0; private swim = 0; private ring = 0; private beat: Glow | null = null; private stepWas: (() => void) | null = null;
   constructor(private c: Ctx, readonly site: Site, readonly dug: Dug, private day: () => { k: number; rgb: Rgb }) {
     const { cave, dress } = dug, has = (w: string) => c.has(site, w), done = (w: string) => c.done(site, w), geo = (id: string) => finish(shape(id));
@@ -45,20 +45,11 @@ export class CaveRoom implements Room {
       else if (s.kind === 'hull') T.meshes.push(put('hull', s.pos.clone().setY(s.pos.y - 0.4), Q.setFromUnitVectors(UP, V(s.face.x * -0.3, 1, s.face.z * -0.3).normalize()).clone(), s.size));
       else if (s.kind === 'heart') { const h = dress.look.hue; T.meshes.push(put('crystal1', s.pos, q, s.size * 1.5, [h[0], h[1], h[2]], [h[0] * 1.2, h[1] * 1.2, h[2] * 1.2])); this.beat = { x: s.pos.x, y: s.pos.y + 2, z: s.pos.z, rgb: [0, 0, 0], reach: 15 }; deck.sparks.push(this.beat); }
       else if (s.kind === 'swimmer') { const h = dress.look.hue2; T.meshes.push(put('swimmer', s.pos, q, s.size, [1, 1, 1], [h[0], h[1], h[2]])); }
-      else if (s.kind === 'eggs') { if (has(s.id)) continue; const mesh = put('clutch', s.pos, q, s.size); this.eggs.push({ spot: s, mesh, hp: 26, t: 0, warm: 0, mark: null! }); const e = this.eggs[this.eggs.length - 1]!; e.mark = { key: e, mid: s.pos.clone().setY(s.pos.y + 0.25), r: 0.45 * s.size, dead: true, blow: (b) => { if (e.hp <= 0 || b.how === 'pull' || b.how === 'lift') return; e.hp -= b.damage; this.T.bleed(b.at, b.dir, 0.4, [0.5, 0.3, 0.05]); c.audio.splat(0.6); if (e.hp <= 0) this.smash(e); } }; continue; }
       else continue;
       this.things.push(T);
     }
-    this.quarry = {
-      line: (f, d, m) => { let best = this.brood.quarry.line(f, d, m); const q = this.mining.quarry.line(f, d, best?.d ?? m); if (q) best = q; for (const e of this.eggs) { const v = e.mark.mid.clone().sub(f), t = v.dot(d), h = e.mark.r ** 2 - (v.lengthSq() - t * t); if (h > 0 && t > 0 && t - Math.sqrt(h) < (best?.d ?? m)) best = { d: Math.max(0, t - Math.sqrt(h)), head: false, t: e.mark }; } return best; },
-      near: (at, r, out) => { this.brood.quarry.near(at, r, out); this.mining.quarry.near(at, r, out); for (const e of this.eggs) if (e.mark.mid.distanceTo(at) < r + e.mark.r) out.push(e.mark); },
-      noise: (at, loud) => this.brood.quarry.noise!(at, loud),
-    };
-  }
-  /** A clutch gives up what was in it, dead or alive. */
-  private smash(e: Clutch, alive = 0) {
-    const p = e.mark.mid; this.T.mince(p, UP, [0.5, 0.26, 0.04], 0.6); this.T.dust(p, UP, 0.5); this.c.audio.splat(0.9); this.eggs.splice(this.eggs.indexOf(e), 1); this.deck.group.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.dispose(); this.c.done(this.site, e.spot.id);
-    for (let i = 0; i < alive; i++) { const a = i * 2.4; this.brood.hatch(p.clone().add(V(Math.cos(a) * 0.3, 0.35, Math.sin(a) * 0.3)), `h${e.spot.id}-${i}`, e.spot.hall, V(Math.cos(a) * 1.6, 3, Math.sin(a) * 1.6)); }
+    const clutches = dress.spots.filter((s) => s.kind === 'eggs' && !has(s.id)); if (clutches.length) { const g = geo('clutch'), mesh = loose(g, deck.things, [1, 1, 1], [1, 1, 1], [0, 0, 0, 0], clutches.length), W = mesh.geometry.getAttribute('aW'); clutches.forEach((s, i) => { const l = lightAt(dug, s.pos), k = 6 / Math.max(6, l[0]! + l[1]! + l[2]!); W.setXYZW(i, l[0]! * k, l[1]! * k, l[2]! * k, l[3]! * k); }); deck.group.add(mesh); this.eggs = new Eggs(c, clutches.map((s) => ({ id: s.id, pos: s.pos, size: s.size, den: s.hall })), mesh, this.T, this.brood, done); }
+    this.quarry = together(this.brood.quarry, this.mining.quarry, ...(this.eggs ? [this.eggs.quarry] : []));
   }
   private lid(t: Thingy) { const s = t.spot, q = Q.setFromUnitVectors(V(0, 0, -1), s.face).clone(), k = s.size, w = smoothstep(0, 1, t.open); M.compose(s.pos.clone().add(V(0, 0.42, 0.3).multiplyScalar(k).applyQuaternion(q)), q.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), w * 1.9)), V(k, k, k)); t.meshes[1]!.setMatrixAt(0, M); t.meshes[1]!.instanceMatrix.needsUpdate = true; }
   private won() { this.c.announce('She is dead', 'The rest of them seem to be taking it badly', 5); this.c.audio.discover(); }
@@ -84,8 +75,7 @@ export class CaveRoom implements Room {
       else if ((t.spot.kind === 'heart' || t.spot.kind === 'hull') && feet && !this.rareSeen && feet.distanceTo(t.spot.pos) < 11 && deck.sight(feet.clone().setY(feet.y + 1.6), t.spot.pos.clone().setY(t.spot.pos.y + 1.8))) { this.rareSeen = true; c.say(RARE[t.spot.kind]); c.audio.discover(); }
     }
     if (this.beat) { const b = (c.time * 0.9) % 1, k = Math.exp(-b * 7) + 0.6 * Math.exp(-Math.abs(b - 0.22) * 14), h = dug.dress.look.hue; this.beat.rgb = [h[0] * 22 * k, h[1] * 22 * k, h[2] * 22 * k]; }
-    // They can tell when somebody is standing over them.
-    if (feet) for (const e of [...this.eggs]) { e.t += dt; const l = e.spot.pos.distanceTo(feet); e.warm = l < 3 ? e.warm + dt * (1 + (c.walker?.speed ?? 0) * 0.3) : Math.max(0, e.warm - dt * 0.5); const s = e.spot.size * (1 + 0.05 * saturate(e.warm) * Math.sin(e.t * 14)); e.mesh.setMatrixAt(0, M.compose(e.spot.pos, Q.setFromAxisAngle(UP, 0), V(s, s, s))); e.mesh.instanceMatrix.needsUpdate = true; if (e.warm > 4.5) { this.smash(e, 2); break; } }
+    if (feet) this.eggs?.update(dt, feet, c.walker?.speed ?? 0);
     if (feet) {
       if (feet.distanceTo(deck.door.pos) > 4) this.away = true;
       const p = deck.pool(feet), sp = c.walker?.speed ?? 0; this.ring = Math.max(0, this.ring - dt * 0.8); deck.wade.set(feet.x, 0, feet.z, p ? Math.max(this.ring, saturate(sp / 3)) : lerp(deck.wade.w, 0, damp(2, dt)));
@@ -114,7 +104,7 @@ export class CaveRoom implements Room {
       if (k === 'hull') out.push({ key: s.id, pos: s.pos, reach: 2.6 + s.size, label: t.done ? 'Read the flight recorder' : 'Search the wreck', hold: t.done ? 0 : 1.2, do: () => { if (!t.done) { finish1(); c.loot(site, 'wreck', salt, 'What was up front'); } c.read(WRECK_LOG.title, WRECK_LOG.text); } });
       if (k === 'heart') out.push({ key: s.id, pos: s.pos, reach: 3.2, label: 'Put a hand on it', do: () => { const K = c.armed.kit; K.heal(); c.audio.monolith(); if (!t.done) { finish1(); c.pack.add('lumen', 3); c.say('It knew you were coming', 'Mended, and three lumen crystals the richer'); } else c.say('Still warm', 'Mended'); } });
     }
-    for (const e of this.eggs) if (e.spot.pos.distanceTo(feet) < 2.4) out.push({ key: e.spot.id, pos: e.spot.pos, reach: 2.2, label: 'Lift one out, gently', hold: 1.6, do: () => { c.pack.add('egg', 1); const r = Math.random(); this.smash(e, r < 0.4 ? 1 : 0); c.say('Empty egg', r < 0.4 ? 'That one was. Its neighbour was not' : 'Nobody woke up'); } });
+    if (this.eggs) out.push(...this.eggs.acts(feet));
     for (const b of this.brood.all) if (b.state === 'dead' && !b.picked && b.t > 0.8 && b.rig.lost.size < 6 && b.rig.pos.distanceTo(feet) < 2.4 + b.rig.ride * 0.6) out.push({ key: `b${b.id}`, pos: b.rig.pos, reach: 2.3 + b.rig.ride * 0.6, label: YIELD[b.kind].label, hold: 0.5, do: () => { b.picked = true; const got: { id: string; n: number }[] = [], r = new Rng(hash32(site.seed, b.id.length, (b.age * 100) | 0)); for (const [id, p, lo, hi] of YIELD[b.kind].items) if (r.chance(p)) got.push({ id, n: r.int(lo, hi) }); c.audio.splat(0.7); c.audio.confirm(); c.say(STATS[b.kind].name, c.pack.loot({ items: got, credits: 0, arm: null })); } });
     return out;
   }
@@ -124,5 +114,5 @@ export class CaveRoom implements Room {
     const h = this.things.find((t) => t.spot.kind === 'hoard'); if (h && !h.done && feet.distanceTo(h.spot.pos) < 24 && this.deck.sight(V(feet.x, feet.y + 1.5, feet.z), V(h.spot.pos.x, h.spot.pos.y + 1, h.spot.pos.z))) out.push({ key: 'hoard', pos: h.spot.pos.clone().setY(h.spot.pos.y + 1.2), label: 'Hoard', job: true });
     return out;
   }
-  dispose() { this.brood.dispose(); this.mining.dispose(); for (const t of this.things) for (const m of t.meshes) { m.geometry.dispose(); m.dispose(); } for (const e of this.eggs) { e.mesh.geometry.dispose(); e.mesh.dispose(); } const f = this.c.armed.fight; if (f) f.beasts.length = 0; this.deck.dispose(); }
+  dispose() { this.brood.dispose(); this.mining.dispose(); for (const t of this.things) for (const m of t.meshes) { m.geometry.dispose(); m.dispose(); } if (this.eggs) { this.eggs.mesh.geometry.dispose(); this.eggs.mesh.dispose(); } const f = this.c.armed.fight; if (f) f.beasts.length = 0; this.deck.dispose(); }
 }

@@ -115,7 +115,7 @@ function* longBones(): Generator<void, THREE.BufferGeometry> {
 function* clutch(): Generator<void, THREE.BufferGeometry> {
   const at: [number, number, number, number][] = [[0, 0.2, 0, 0.2], [0.27, 0.15, 0.08, 0.16], [-0.23, 0.14, 0.14, 0.15], [0.05, 0.13, -0.28, 0.15], [-0.2, 0.12, -0.17, 0.13], [0.22, 0.1, -0.2, 0.11]];
   const sdf: Sdf = (x, y, z) => { let d = Math.max(egg(x, y + 0.02, z, 0.5, 0.09, 0.46), -y - 0.1); for (const [a, b, c, r] of at) d = smin(d, egg(x - a, y - b, z - c, r * 0.8, r * 1.12, r * 0.8), 0.05); return d; };
-  return yield* grown(sdf, [-0.6, -0.12, -0.6], [0.6, 0.5, 0.6], 0.032, (x, y, z) => { const v = smoothstep(0.06, 0.0, Math.abs(N.get(x * 6, y * 6, z * 6))), k = smoothstep(0.02, 0.12, y); return { c: [lerp(0.2, 0.62, k), lerp(0.11, 0.42, k), lerp(0.07, 0.3, k)], rough: 0.22, e: [k * (0.5 - 0.4 * v), k * (0.22 - 0.2 * v), k * (0.08 - 0.07 * v)], thin: 1 }; });
+  return yield* grown(sdf, [-0.6, -0.12, -0.6], [0.6, 0.5, 0.6], 0.032, (x, y, z) => { const v = smoothstep(0.06, 0.0, Math.abs(N.get(x * 6, y * 6, z * 6))), k = smoothstep(0.02, 0.12, y); return { c: [lerp(0.08, 0.26, k) * (1 - 0.6 * v), lerp(0.04, 0.15, k) * (1 - 0.6 * v), lerp(0.03, 0.09, k) * (1 - 0.6 * v)], rough: 0.2, e: [k * (0.24 - 0.21 * v), k * (0.09 - 0.08 * v), k * (0.03 - 0.027 * v)], thin: 1 }; });
 }
 /** Somebody in a survey suit, sitting against the wall, who has been doing so for years. Back at +Z. */
 function* sitter(): Generator<void, THREE.BufferGeometry> {

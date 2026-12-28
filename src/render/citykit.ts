@@ -429,11 +429,24 @@ export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, f
 }
 
 type Kit = { mat: THREE.Material; depth: THREE.Material };
+const SEGS = [4, 6, 8, 24] as const;
 /** Collects prisms for one tile. */
 export class PrismBag {
   private lists: Record<4 | 6 | 8 | 24, number[]> = { 4: [], 6: [], 8: [], 24: [] };
   /** Small fittings make do with fewer sides. */
   constructor(private trim: boolean) {}
+  private bufs: Partial<Record<4 | 6 | 8 | 24, THREE.InstancedInterleavedBuffer>> = {};
+  /** How many of each there are so far. */
+  mark(): number[] { return SEGS.map((s) => this.lists[s].length / 20); }
+  /** Takes out what was put in between two marks. */
+  wipe(from: readonly number[], to: readonly number[]) {
+    SEGS.forEach((s, k) => {
+      const b = this.bufs[s], a = b?.array as Float32Array | undefined;
+      if (!a || to[k]! <= from[k]!) return;
+      for (let i = from[k]!; i < to[k]!; i++) { a[i * 20 + 7] = a[i * 20 + 11] = 0; a[i * 20 + 12] = a[i * 20 + 3]!; }
+      b!.addUpdateRange(from[k]! * 20, (to[k]! - from[k]!) * 20); b!.needsUpdate = true;
+    });
+  }
   get size() {
     return (this.lists[4].length + this.lists[6].length + this.lists[8].length + this.lists[24].length) / 20;
   }
@@ -447,7 +460,7 @@ export class PrismBag {
     for (const seg of [4, 6, 8, 24] as const) {
       const data = this.lists[seg];
       if (!data.length) continue;
-      const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(data), 20), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
+      const buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
       for (const plain of this.trim ? [true] : [false, true]) {
         const src = shape(plain && !this.trim && seg === 24 ? 12 : seg, plain), g = new THREE.InstancedBufferGeometry();
         g.index = src.index;

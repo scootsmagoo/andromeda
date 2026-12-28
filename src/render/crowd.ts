@@ -32,6 +32,11 @@ export interface Walkers {
    * Crouch goes on past 1: to 2 is from one knee to sitting on the floor, and from 2 (standing again) to 3 is down onto a chair, 0.5 high.
    */
   act?: Float32Array;
+  /**
+   * For people who have been knocked off their feet, five numbers each: a turn (quaternion xyzw, in the parent's axes) done to the whole
+   * standing body about its middle, 0.88 up from the feet before scaling, and how far to lift it off the ground. A turn of 0 0 0 0 is none.
+   */
+  tumble?: Float32Array;
 }
 export const ACT = 12;
 
@@ -704,6 +709,12 @@ export class Crowd {
       // Fades out by shrinking at the edge of sight.
       const g = size * smoothstep(FAR_RANGE, FAR_RANGE * 0.92, d);
       m4.makeBasis(vx, vy, vz).scale(vs.setScalar(g)).setPosition(vp);
+      const W = w.tumble, e5 = i * 5;
+      if (W && (W[e5 + 3] || W[e5] || W[e5 + 1] || W[e5 + 2])) {
+        const h = 0.88 * grown;
+        qt.set(W[e5]!, W[e5 + 1]!, W[e5 + 2]!, W[e5 + 3]!); vs.copy(vy).multiplyScalar(h).applyQuaternion(qt);
+        m4.makeRotationFromQuaternion(qt).multiply(m5.makeBasis(vx, vy, vz).scale(v1.setScalar(g))).setPosition(vp.x + vy.x * (h + W[e5 + 4]!) - vs.x, vp.y + vy.y * (h + W[e5 + 4]!) - vs.y, vp.z + vy.z * (h + W[e5 + 4]!) - vs.z);
+      }
       s.mesh.setMatrixAt(q, m4);
       s.anim.setXYZW(q, this.phase[i]!, T, (w.idle && w.idle[i]! < 5 ? w.idle[i]! : this.idle[i]!) + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
       const A = w.act, o = i * 12;
@@ -754,4 +765,5 @@ export class Crowd {
 }
 
 const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
+const m5 = new THREE.Matrix4(), qt = new THREE.Quaternion(), v1 = new THREE.Vector3();
 const dye = new Float32Array(12);

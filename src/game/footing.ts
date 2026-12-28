@@ -23,6 +23,8 @@ export interface Footing {
   /** Whether a camera at `p` would be inside something. */
   blocked(p: THREE.Vector3): boolean;
   toLocal(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
+  /** As `collide`, for what the city's own plan does not know of: whatever has been built there since. */
+  yard?(p: THREE.Vector3, radius: number): void;
 }
 
 const d = new THREE.Vector3(), t = new THREE.Vector3();
@@ -54,6 +56,7 @@ export class GroundFooting implements Footing {
     this.stalls(p, radius);
     this.built()?.collide(p, radius);
   }
+  yard(p: THREE.Vector3, radius: number) { this.built()?.collide(p, radius); }
   blocked(p: THREE.Vector3) { return this.height(p) < Math.max(this.body.heightAt(d.copy(p).normalize()), this.roof(p)) + 0.25 || !!this.built()?.blocked(p); }
   toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.body.toLocal(world, out); }
 }

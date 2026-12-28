@@ -56,7 +56,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
 | | | C | Claim land. On your own land, build |
-| | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out |
+| | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out. Walls are hard, lamp posts are not, and a car that starts burning is a car to leave |
 | O | Journal: the story and your crew | O | The same |
 | I | Map of the town below, when low over one | I, M | Map of the town: click where you want to go and the dots show the way. Click it again to forget it |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
@@ -80,7 +80,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Air, sea and clouds** (`src/render/shaders/composite.ts`). Drawn from the depth buffer after the scene, with one set of formulas from orbit down to the beach.
 - **Night sky** (`src/render/shaders/galaxy.ts`). The real galaxy model ray marched from wherever you are. Nearby stars in the sky are the ones on the map.
 - **Cities** (`src/universe/citylayout.ts`, `src/render/city*.ts`). A street grid over the whole planet decides every block. The ground shader paints the same plan from orbit that is built in 3D as you come down, and you collide with those buildings. Every town has a temper (`citylook.ts`), neighbourhoods, a cluster of towers and one landmark (`cityforms.ts`, `landmarks.ts`). What stands in its streets and squares comes from `streetplan.ts`, who walks there from `src/game/streetlife.ts`. `tools/citylook.mjs` takes stills of any of it.
-- **City cars** (`src/render/citytraffic.ts`, `src/game/cars.ts`). Every car is somewhere on a loop worked out from the clock, on the street as well as in the air, so none appears or vanishes in front of you. Taking one takes it out of the loop.
+- **City cars** (`src/render/citytraffic.ts`, `src/game/cars.ts`). Every car is somewhere on a loop worked out from the clock, on the street as well as in the air, so none appears or vanishes in front of you. Taking one takes it out of the loop, and so does running into it: from then on it is a body with weight in `pileup.ts` (contacts in `crash.ts`, what stands on the pavement in `kerbside.ts`, people who are missed or not quite in `falls.ts`). Cars that would hit something stop, and catch up later. `tools/crash.mjs` runs into one of everything and checks what came of it.
 - **The town map** (`src/universe/citymap.ts`, `src/game/wayfind.ts`, `src/ui/minimap.ts`, `mapink.ts`, `citymap.ts`). Drawn from the same plan the streets are built from, a few blocks at a time on tiles that are kept. It turns with you, widens with speed and height, and is there in towns, on city worlds, low over either and, without the streets, in your own colonies. Street names come from the seed, so directions stay good. The pause menu turns it off.
 - **Quarters** (`src/universe/quarter.ts`, `favours.ts`, `src/game/downtown.ts`). Who minds what, what they say and what they ask for are data. The houses are the ones colonies use, with a few more kinds.
 - **Stations and ships** (`src/render/station*.ts`, `hulls.ts`, `traffic.ts`). Built from kits of parts in each people's style.

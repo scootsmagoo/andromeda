@@ -6,11 +6,12 @@ import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../un
 import { dirToFace } from '../universe/cubesphere';
 import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
-import { CityStreet } from './citystreet';
+import type { Fit } from '../universe/streetplan';
+import { CityStreet, type Cut } from './citystreet';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
-import { Soup, poolMaterial } from './streetkit';
+import { Soup, poolMaterial, wipe } from './streetkit';
 import type { PlanetBody } from './planet';
 import type { World } from './world';
 
@@ -33,7 +34,7 @@ interface Ring {
   trim: boolean;
   tiles: Map<number, Tile>;
 }
-interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; /** Shown until this one is ready. */ old?: Tile }
+interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; /** Where each thing on the pavement went, and which have been knocked down. */ cuts?: Map<number, Cut>; bag?: PrismBag; gone?: number[]; /** Shown until this one is ready. */ old?: Tile }
 
 /**
  * Buildings, streets' furniture and traffic around the player. Prisms are sorted by height into rings:
@@ -189,7 +190,7 @@ export class City {
 
   private *fill(ring: Ring, t: Tile): Generator<void, void> {
     const L = this.layout, n = ring.tile, face = Math.floor(t.key / 67108864), tx = (Math.floor(t.key / 8192) % 8192) * n, ty = (t.key % 8192) * n;
-    const mid = L.block(face, tx + n / 2, ty + n / 2), anchor = new THREE.Vector3(), bag = new PrismBag(ring.trim), spots: TreeSpot[] = [], soup = ring.trim ? new Soup() : null, tint = (b: Block, v: Vol) => this.tint(b, v);
+    const mid = L.block(face, tx + n / 2, ty + n / 2), anchor = new THREE.Vector3(), bag = new PrismBag(ring.trim), spots: TreeSpot[] = [], cuts = new Map<number, Cut>(), soup = ring.trim ? new Soup() : null, tint = (b: Block, v: Vol) => this.tint(b, v);
     const d = mid?.dir ?? null;
     const a = d ?? L.at({ face, cx: tx + n / 2, cy: ty + n / 2, lu: 1, lv: 1 } as Block, 0, 0, [0, 0, 0]);
     anchor.set(a[0], a[1], a[2]).multiplyScalar(L.R + (mid?.ground ?? 0));
@@ -201,7 +202,7 @@ export class City {
         const o = L.block(face, tx + i, ty + j);
         if (!o) continue;
         const r = L.R + o.ground, x = o.dir[0] * r - anchor.x, y = o.dir[1] * r - anchor.y, z = o.dir[2] * r - anchor.z;
-        if (soup) { yield* this.street!.dress(o, x, y, z, bag, soup, spots, tint); if (t.dead) return; }
+        if (soup) { yield* this.street!.dress(o, x, y, z, bag, soup, spots, tint, cuts); if (t.dead) return; }
         else this.raise(o, x, y, z, bag, ring);
         if (giants && o.kind === 'mega') this.bridges(o, x, y, z, bag);
       }
@@ -209,7 +210,7 @@ export class City {
     }
     if (t.dead) return;
     // The trees of a tile go by its key, so the old ones have to go first.
-    if (t.old) { const o = t.old; t.old = undefined; this.drop(o); }
+    if (t.old) { const o = t.old; t.old = undefined; this.drop(o); /* Nobody has been away: what was run over stays so. */ for (const id of o.gone ?? []) this.broken.add(id); }
     if (!bag.size && !spots.length) return;
     t.group.position.copy(anchor);
     t.group.matrixAutoUpdate = false;
@@ -229,7 +230,37 @@ export class City {
     }
     this.show(ring, t);
     if (spots.length) this.trees!.plant(t.key, anchor, spots, span);
+    if (soup) { t.cuts = cuts; t.bag = bag; for (const id of this.broken) this.take(t, id); }
     this.root.add(t.group);
+  }
+
+  /** What has been run over, by `kerbs.ts` number. It is put back once nobody is there to see it. */
+  readonly broken = new Set<number>();
+  private take(t: Tile, id: number) {
+    const c = t.cuts?.get(id);
+    if (!c) return null;
+    if (t.soup) wipe(t.soup, c.v0, c.v1);
+    t.bag!.wipe(c.b0, c.b1);
+    t.cuts!.delete(id);
+    (t.gone ??= []).push(id);
+    return { tree: c.tree ? this.trees!.fell(c.tree) : null };
+  }
+  /** Takes one thing off the pavement and hands it over loose: its foot at nothing, x along it, y up, z out behind. */
+  knock(id: number, o: Block, f: Fit): THREE.Group | null {
+    if (this.broken.has(id) || !this.live) return null;
+    this.broken.add(id);
+    const g = new THREE.Group(), trash: THREE.BufferGeometry[] = [];
+    let tree: THREE.InstancedMesh | null = null;
+    for (const t of this.rings[0]!.tiles.values()) tree = this.take(t, id)?.tree ?? tree;
+    if (tree) g.add(tree);
+    else if (f.k !== 'tree') {
+      const { soup, bag } = this.street!.loose(o, f, f.k === 'lamp'), s = soup.build(6);
+      if (s) { const m = new THREE.Mesh(s, this.street!.mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+      for (const m of bag.meshes(this.rings[0]!.kit, 6, trash).plain) g.add(m);
+      g.userData.soup = s;
+    }
+    g.userData.free = () => { g.removeFromParent(); (g.userData.soup as THREE.BufferGeometry | undefined)?.dispose(); trash.forEach(freeTile); tree?.dispose(); };
+    return g;
   }
 
   /** Parapets and shadows are for tiles you could throw a ball at. */
@@ -329,6 +360,8 @@ export class City {
     t.geos.forEach(freeTile);
     t.geos.length = 0;
     t.soup?.dispose();
+    // The council has been by the time anybody comes back.
+    for (const id of t.gone ?? []) this.broken.delete(id);
     t.pools?.dispose();
     this.trees?.clear(t.key);
   }

@@ -6,6 +6,7 @@ import { AVENUE, walkWidth, type Block, type CityLayout } from '../universe/city
 import type { CityLook } from '../universe/citylook';
 import { streetPlan } from '../universe/streetplan';
 import { dirToFace } from '../universe/cubesphere';
+import type { Fall } from './falls';
 import type { Footing } from './footing';
 
 /**
@@ -36,6 +37,8 @@ export interface Person {
   held: number;
   /** Which way they face when nobody is bothering them. */
   home: THREE.Vector3;
+  /** Where a car has put them, for as long as that lasts: see falls.ts. */
+  hit?: Fall | null;
 }
 interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
 interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
@@ -178,6 +181,7 @@ export class StreetLife {
   private leave(p: Person) {
     const i = this.people.indexOf(p);
     if (i < 0) return;
+    p.here = 0;
     this.people[i] = this.people[this.people.length - 1]!;
     this.people.pop();
     this.free.push(p.slot);

@@ -176,7 +176,7 @@ export class Wayfinder {
     }
     if (q.span < 190) for (const k of G.locals.people?.keepers() ?? []) if (near(home(k.pos), 420)) q.put(k.role, f2, false, KEEPER_LABEL[k.role].shop, k.name);
     const C = G.cars.left;
-    for (let i = 0; i < C.length; i++) if (C[i]!.body === b) q.put('car', C[i]!.pos, foot && i === C.length - 1 && near(C[i]!.pos, 900), 'Your car', 'Where you left it');
+    for (let i = 0; i < C.length; i++) if (C[i]!.planet === b) q.put('car', C[i]!.pos, foot && i === C.length - 1 && near(C[i]!.pos, 900), 'Your car', 'Where you left it');
     const T = G.flight.target;
     if (T?.city && T.body === b && T.pos.distanceTo(f1.copy(me).applyQuaternion(b.quat).add(b.pos)) > T.city.radius * 1.1) q.put('target', home(T.pos), true, T.name, 'Next town');
     if (foot) q.put('ship', home(G.flight.pos), true, 'Your ship');

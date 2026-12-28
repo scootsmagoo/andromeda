@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import type { City } from '../render/city';
-import type { PlanetBody } from '../render/planet';
 import type { Ride } from '../render/citytraffic';
+import type { World } from '../render/world';
 import type { Footing } from './footing';
 import { lookQuat } from './flight';
+import { CAR, Pileup, type Car } from './pileup';
 
 const V = () => new THREE.Vector3();
 /** Metres a second along the street and up in the air, before anybody leans on Shift. */
@@ -19,7 +20,6 @@ export const modelName = (seed: number) => MODELS[Math.floor(seed * 977) % MODEL
 const OUT = ['It is all yours. I was only going to work.', 'Mind the second gear. There is no second gear.', 'Oh good, I was hoping somebody would do that.', 'Leave it anywhere. Everybody does.', 'The seat is warm. You are welcome.', 'I will walk. My doctor will be thrilled.', 'If it hums in C, that is normal. If it hums in D, get out.'];
 
 export interface Wheel { /** Mouse, radians. */ yaw: number; pitch: number; turn: number; go: number; lift: number; rush: boolean }
-interface Car { mesh: THREE.Mesh; body: PlanetBody; /** Planet axes, from here down. The bottom of the car, over the ground. */ pos: THREE.Vector3; fwd: THREE.Vector3; vy: number; seed: number; bank: number; nose: number }
 
 /** The car the player is in, and the ones they have left about. Everything is kept in planet axes, so nothing slides. */
 export class Cars {
@@ -28,174 +28,180 @@ export class Cars {
   speed = 0;
   /** From behind, or out through the windscreen. */
   inside = false;
-  onBump: (hard: number) => void = () => {};
+  /** What they are among: the traffic, the street and everybody on it. */
+  readonly pile: Pileup;
   private aim = V();
   private tilt = 0;
-  private slip = V();
-  private hop = 0;
   private far = 7;
+  private vy = 0;
+  /** Seconds of not being in charge of it, after a knock. */
+  private stun = 0;
+  private slide = 0;
+
+  constructor(world: World) {
+    this.pile = new Pileup(world);
+    this.pile.onJolt = (dv) => { this.stun = Math.min(1.1, this.stun + Math.max(0, dv - 2) * 0.05); this.onJolt(dv); };
+  }
+  onJolt: (dv: number) => void = () => {};
+  /** How it is holding up, 0 to 1, and whether it is about to go off. */
+  get health() { return this.at ? saturate(this.at.hp / 100) : 1; }
+  get doomed() { return !!this.at && (this.at.fuse > 0 || this.at.blown); }
 
   /** Whatever could be got into from here: one left behind, or one of the city's. */
   near(p: THREE.Vector3, city: City | null): { car: Car | null; ride: Ride | null; name: string; moving: boolean } | null {
-    const mine = this.left.filter((c) => c.pos.distanceTo(p) < 4).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0];
-    if (mine) return { car: mine, ride: null, name: modelName(mine.seed), moving: false };
+    let mine: Car | null = null, best = 4;
+    for (const c of this.pile.cars) {
+      // Upside down, on fire or in the air it is not much of a lift.
+      if (c.is === 'mine' || c.hp <= 0 || c.body.m[4]! < 0.7) continue;
+      const d = c.pos.distanceTo(p) - (c.is === 'live' ? 1.5 : 0);
+      if (d < best) { best = d; mine = c; }
+    }
+    if (mine) return { car: mine, ride: null, name: modelName(mine.seed), moving: mine.is === 'live' };
     const r = city?.traffic?.ride(p, 6.5) ?? null;
     return r && (r.moving || r.pos.distanceTo(p) < 4) ? { car: null, ride: r, name: modelName(r.seed), moving: r.moving } : null;
   }
   /** Gets in. Returns what the last driver says, if there was one. */
-  enter(it: NonNullable<ReturnType<Cars['near']>>, body: PlanetBody, city: City | null): string | null {
+  enter(it: NonNullable<ReturnType<Cars['near']>>, on: Footing, city: City | null): string | null {
     let c = it.car, line: string | null = null;
-    if (c) this.left.splice(this.left.indexOf(c), 1);
+    const body = on.body!;
+    if (c) { const i = this.left.indexOf(c); if (i >= 0) this.left.splice(i, 1); this.pile.begin(on, city, c.pos); }
     else {
-      const r = it.ride!, mesh = city!.traffic!.single(r.seed, r.size);
+      const r = it.ride!;
       r.take();
-      if (r.moving) line = OUT[Math.floor(r.seed * 1009) % OUT.length]!;
-      body.group.add(mesh);
-      c = { mesh, body, pos: r.pos.clone(), fwd: r.fwd.clone(), vy: 0, seed: r.seed, bank: 0, nose: 0 };
+      this.pile.begin(on, city, r.pos);
+      this.pile.add((c = this.pile.make(body, r.pos, r.fwd, r.seed, r.size, 'mine')));
     }
+    if (it.moving) line = OUT[Math.floor(c.seed * 1009) % OUT.length]!;
+    c.is = 'mine'; c.lane = null; c.on = 1; c.age = 0;
+    const b = c.body, d = c.fwd;
+    // Whatever way it was lying, it is on its feet again once somebody is in it.
+    this.pile.patch.dir(d, d0); b.face(d0.x, d0.z); b.kin = false; b.upright = true; b.wake(); b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; b.bounce = 0.3; b.grip = 0.35;
     this.at = c;
-    this.speed = 0;
-    this.slip.set(0, 0, 0);
+    this.speed = this.vy = this.stun = this.slide = 0;
     this.aim.copy(c.fwd);
     this.tilt = -0.08;
-    (c.mesh.userData.lights as (on: boolean) => void)(true);
     return line;
   }
   /** Leaves one standing somewhere, for whoever asked for it. */
-  bring(body: PlanetBody, city: City, pos: THREE.Vector3, fwd: THREE.Vector3) {
-    const seed = Math.random(), mesh = city.traffic!.single(seed, 1);
-    body.group.add(mesh);
-    (mesh.userData.lights as (on: boolean) => void)(false);
-    this.left.push({ mesh, body, pos: pos.clone(), fwd: fwd.clone(), vy: 0, seed, bank: 0, nose: 0 });
-    if (this.left.length > LEFT) this.drop(this.left.shift()!);
+  bring(on: Footing, city: City, pos: THREE.Vector3, fwd: THREE.Vector3) {
+    this.pile.begin(on, city, pos);
+    this.park(this.pile.make(on.body!, pos, fwd, Math.random(), 1, 'left'), true);
+  }
+  private park(c: Car, fresh: boolean) {
+    if (fresh) this.pile.add(c);
+    c.is = 'left'; c.on = 0; c.body.wake();
+    this.left.push(c);
+    if (this.left.length > LEFT) this.pile.drop(this.left.shift()!);
   }
   /** Gets out beside it, in planet axes. It looks after itself from there. */
   leave(): THREE.Vector3 {
     const c = this.at!, up = c.pos.clone().normalize(), side = up.clone().cross(c.fwd).normalize();
     this.at = null;
-    (c.mesh.userData.lights as (on: boolean) => void)(false);
-    this.left.push(c);
-    if (this.left.length > LEFT) this.drop(this.left.shift()!);
+    if (c.fuse > 0 || c.blown) c.is = 'loose'; else this.park(c, false);
     return c.pos.clone().addScaledVector(side, 2.1).addScaledVector(up, 0.3);
   }
-  private drop(c: Car) {
-    c.mesh.removeFromParent();
-    c.mesh.geometry.dispose();
-  }
   /** Forgets every car. Call when leaving the world they are on. */
-  clear() {
-    if (this.at) this.drop(this.at);
-    this.at = null;
-    for (const c of this.left.splice(0)) this.drop(c);
+  clear() { this.at = null; this.left.length = 0; this.pile.clear(); }
+
+  /** `feet` is where the player stands when there is no wheel to hold. */
+  update(dt: number, time: number, w: Wheel | null, on: Footing, city: City | null, feet: THREE.Vector3) {
+    const c = this.at, at = c ? c.pos : feet;
+    if (!on.body) return;
+    this.pile.begin(on, city, at);
+    if (c) this.pile.seat(c);
+    this.pile.update(dt, time, at, c && w ? () => this.drive(c, dt, w, on) : null);
+    for (let i = this.left.length - 1; i >= 0; i--) if (this.left[i]!.is !== 'left') this.left.splice(i, 1);
+    if (this.at && this.at === c && w) this.settle(c!, dt, on);
   }
 
-  update(dt: number, w: Wheel | null, on: Footing | null, city: City | null) {
-    const c = this.at;
-    if (c && on && w) this.drive(c, dt, w, on, city);
-    for (const q of this.left) {
-      // Left in the air, it comes down by itself.
-      const up = q.pos.clone().normalize(), h = q.pos.length() - q.body.def.radius, f = Math.max(floorAt(q, on), q.body.def.ocean ? 0 : -Infinity) + 0.05;
-      q.pos.setLength(q.body.def.radius + Math.max(f, h - dt * clamp((h - f) * 0.9, 0.6, 14)));
-      q.bank *= Math.exp(-dt * 3); q.nose *= Math.exp(-dt * 3);
-      this.pose(q, up);
-    }
-  }
-
-  private drive(c: Car, dt: number, w: Wheel, on: Footing, city: City | null) {
-    const R = c.body.def.radius, up = c.pos.clone().normalize(), level = (v: THREE.Vector3) => v.addScaledVector(up, -v.dot(up)).normalize();
-    // The view leads and the car follows it round.
+  private bent = 0;
+  private high = 0;
+  private lift = 0;
+  /** What the driver asks for, before anything has been run into. The view leads and the car follows it round. */
+  private drive(c: Car, dt: number, w: Wheel, on: Footing) {
+    const R = c.planet.def.radius, up = d2.copy(c.pos).normalize(), b = c.body, level = (v: THREE.Vector3) => v.addScaledVector(up, -v.dot(up)).normalize();
     level(this.aim).applyAxisAngle(up, -w.yaw + w.turn * 1.5 * dt);
     this.tilt = clamp(this.tilt + w.pitch, -0.9, 0.75);
+    this.stun = Math.max(0, this.stun - dt);
+    if (!b.upright) { this.bent = 0; return; }
     level(c.fwd);
-    // It steps over anybody parked in the way.
-    const T = city?.traffic, low = c.pos.length() - R - on.floor(c.pos) < 4, over = low && Math.abs(this.speed) > 0.5 && [0, 3 + Math.abs(this.speed) * 0.3].some((d) => { const q = T?.ride(V().copy(c.pos).addScaledVector(c.fwd, d * Math.sign(this.speed)), 3.6); return q && !q.moving; });
-    this.hop += ((over ? 1.75 : 0) - this.hop) * damp(over ? 9 : 4, dt);
-    const h0 = c.pos.length() - R, sea = c.body.def.ocean ? 0 : -Infinity, ground = Math.max(on.floor(c.pos), sea) + 0.08 + this.hop, high = h0 - ground, air = smoothstep(0.8, 25, high);
-    const off = Math.atan2(V().crossVectors(c.fwd, this.aim).dot(up), c.fwd.dot(this.aim)), top = lerp(ROAD, SKY, air) * (w.rush ? RUSH : 1), pace = saturate(Math.abs(this.speed) / 9);
-    const yaw = off * damp(lerp(2.6, 1.9, air) * (0.25 + 0.75 * Math.max(pace, w.go ? 0.35 : 0)), dt);
-    c.fwd.applyAxisAngle(up, yaw);
+    const sea = c.planet.def.ocean ? 0 : -Infinity, ground = Math.max(on.floor(c.pos), sea) + 0.08, high = (this.high = c.pos.length() - R - ground), air = smoothstep(0.8, 25, high), hold = 1 - 0.85 * saturate(this.stun / 0.5), hurt = 0.55 + 0.45 * saturate(c.hp / 45);
+    const f = this.pile.patch.dir(c.fwd, d0), side = d1.set(f.z, 0, -f.x), was = b.vx * f.x + b.vz * f.z, off = Math.atan2(V().crossVectors(c.fwd, this.aim).dot(up), c.fwd.dot(this.aim)), top = lerp(ROAD, SKY, air) * (w.rush ? RUSH : 1) * hurt, pace = saturate(Math.abs(was) / 9);
+    // A bent one pulls to the side it was hit on.
+    const pull = (c.dents.left - c.dents.right) * 0.16 * pace, yaw = (off + pull) * lerp(2.6, 1.9, air) * (0.25 + 0.75 * Math.max(pace, w.go ? 0.35 : 0));
+    b.wy += (yaw - b.wy) * damp(16 * hold * hold, dt);
     // Sharp corners cost speed, on the ground more than off it.
-    const want = w.go > 0 ? top * (1 - Math.min(0.55, Math.abs(off) * 0.35)) : w.go < 0 ? (this.speed > 2 ? 0 : -9) : 0;
-    this.speed += (want - this.speed) * damp(w.go < 0 && this.speed > 2 ? 2.6 : w.go ? 0.9 : 0.55, dt);
-    if (!w.go && Math.abs(this.speed) < 0.3) this.speed = 0;
+    const want = w.go > 0 ? top * (1 - Math.min(0.55, Math.abs(off) * 0.35)) : w.go < 0 ? (was > 2 ? 0 : -9) : 0;
+    let v = was + (want - was) * damp((w.go < 0 && was > 2 ? 2.6 : w.go ? 0.9 : 0.55) * hold, dt);
+    if (!w.go && Math.abs(v) < 0.3 && !this.stun) v = 0;
+    // It holds the road, but not like a train does. Speed that was going sideways is mostly turned to go forward again.
+    const lat = b.vx * side.x + b.vz * side.z, keep = Math.exp(-dt * lerp(8.5, 3.2, air) * hold), lost = Math.hypot(was, lat) - Math.hypot(was, lat * keep);
+    if (was > 4 && w.go >= 0) v += lost * 0.92;
+    this.slide = Math.abs(lat);
+    b.vx = f.x * v + side.x * lat * keep; b.vz = f.z * v + side.z * lat * keep;
+    if (high < 1.2 && (this.slide > 5 || (w.go < 0 && was > 12))) this.pile.screech(saturate(Math.max((this.slide - 4) / 10, w.go < 0 ? (was - 10) / 30 : 0)));
     // Off the ground it goes where you look. On it, only Space gets it into the air.
-    const rise = w.lift * lerp(9, 20, air) + (high > 1.2 ? Math.sin(this.tilt + 0.08) * Math.max(0, this.speed) * 0.8 : 0) - Math.max(0, high - CEILING) * 0.5;
-    c.vy += (rise - c.vy) * damp(3, dt);
-    this.slip.multiplyScalar(Math.exp(-dt * 3));
-    const move = c.fwd.clone().multiplyScalar(this.speed * dt).addScaledVector(this.slip, dt), n = Math.max(1, Math.ceil(move.length() / 1.2)), was = V(), p = V();
-    move.divideScalar(n);
-    for (let i = 0; i < n; i++) {
-      c.pos.add(move);
-      const h = h0;
-      c.pos.setLength(R + h);
-      // A circle at each end, so that neither the nose nor the tail goes into a wall.
-      let hit = 0;
-      for (const e of [1.5, -1.5]) {
-        p.copy(c.pos).addScaledVector(c.fwd, e).setLength(R + h + 0.3);
-        was.copy(p);
-        on.collide(p, 1.15);
-        p.sub(was);
-        const d = p.length();
-        if (d > 1e-4) { c.pos.add(p); hit = Math.max(hit, -p.dot(c.fwd) / d * Math.sign(this.speed || 1)); }
-      }
-      if (hit > 0.05) {
-        if (Math.abs(this.speed) * hit > 7) this.onBump(Math.min(1, (Math.abs(this.speed) * hit) / 45));
-        this.speed *= 1 - Math.min(1, hit * 1.2) * 0.75;
-        if (hit > 0.6) break;
-      }
+    const rise = w.lift * lerp(9, 20, air) + (high > 1.2 ? Math.sin(this.tilt + 0.08) * Math.max(0, v) * 0.8 : 0) - Math.max(0, high - CEILING) * 0.5;
+    this.vy = b.vy + (rise - b.vy) * damp(3 * hold, dt);
+    b.vy = this.vy; b.wx = b.wz = 0;
+    this.lift = w.lift; this.bent = off;
+  }
+  /** Afterwards: the road under it, and how it leans. */
+  private settle(c: Car, dt: number, on: Footing) {
+    const b = c.body, P = this.pile.patch, R = c.planet.def.radius, m = b.m;
+    P.way(d0.set(m[2]!, m[5]!, m[8]!), c.fwd);
+    this.speed = b.vx * m[2]! + b.vy * m[5]! * (b.upright ? 0 : 1) + b.vz * m[8]!;
+    const k = CAR.mid * c.size;
+    P.out(d0.set(b.x - m[1]! * k, b.y - m[4]! * k, b.z - m[7]! * k), c.pos);
+    if (!b.upright) return;
+    // Something with no house round it, a stall or a hut of the player's own: those know only how to push.
+    for (const e of [1.7, 0, -1.7]) {
+      const p = d1.copy(c.pos).addScaledVector(c.fwd, e), up = d2.copy(p).normalize(), was = d3.copy(p.addScaledVector(up, 0.3));
+      on.yard?.(p, 1.05);
+      p.sub(was);
+      const d = p.length();
+      if (d < 1e-4) continue;
+      c.pos.add(p); P.dir(p.divideScalar(d), p);
+      const vn = b.vx * p.x + b.vz * p.z;
+      if (vn < 0) { b.vx -= 1.25 * vn * p.x; b.vz -= 1.25 * vn * p.z; b.wy += vn * e * 0.02; this.pile.strike(c, -vn * 1.25, p); }
     }
     // Kerbs are felt. Steps of a storey are not climbed.
-    const f = Math.max(on.floor(c.pos), sea) + 0.08 + this.hop;
-    let h = c.pos.length() - R + c.vy * dt;
-    if (h <= f) { h = Math.min(f, h + Math.max(0.02, (f - h) * damp(14, dt) + dt * 2)); if (h < f - 0.5) h = f - 0.5; c.vy = Math.max(c.vy, 0); }
-    else if (high < 1 && w.lift <= 0) { h = Math.max(f, h - (h - f) * damp(7, dt)); if (h - f < 0.03) h = f; }
+    const sea = c.planet.def.ocean ? 0 : -Infinity, f = Math.max(on.floor(c.pos), sea) + 0.08, high = this.high, air = smoothstep(0.8, 25, high), pace = saturate(Math.abs(this.speed) / 9);
+    let h = c.pos.length() - R;
+    const h0 = h - b.vy * dt;
+    if (h <= f) { h = Math.min(f, h0 + Math.max(0.02, (f - h0) * damp(14, dt) + dt * 2)); if (h < f - 0.5) h = f - 0.5; if (b.vy < -6) this.pile.strike(c, -b.vy * 0.5, d1.set(0, 1, 0)); b.vy = Math.max(b.vy, 0); }
+    else if (high < 1 && this.lift <= 0) { h = Math.max(f, h - (h - f) * damp(7, dt)); if (h - f < 0.03) h = f; }
     c.pos.setLength(R + h);
-    c.bank += (clamp(-off * 0.9 * pace, -0.55, 0.55) * lerp(0.35, 1, air) - c.bank) * damp(4, dt);
-    const slope = high < 2 ? Math.atan2(on.floor(p.copy(c.pos).addScaledVector(c.fwd, 1.8)) - on.floor(was.copy(c.pos).addScaledVector(c.fwd, -1.8)), 3.6) : 0;
-    c.nose += (clamp(slope, -0.35, 0.35) + Math.atan2(c.vy, 30 + Math.abs(this.speed)) * 0.7 * air - c.nose) * damp(6, dt);
-    this.pose(c, up.copy(c.pos).normalize());
-  }
-  private pose(c: Car, up: THREE.Vector3) {
-    const side = V().crossVectors(up, c.fwd).normalize(), f = V().crossVectors(side, up);
-    c.fwd.copy(f);
-    c.mesh.position.copy(c.pos);
-    c.mesh.quaternion.setFromRotationMatrix(M.makeBasis(side, up, f)).multiply(Q.setFromEuler(E.set(-c.nose, 0, c.bank, 'YXZ')));
+    this.pile.seat(c);
+    c.bank += (clamp(-this.bent * 0.9 * pace, -0.55, 0.55) * lerp(0.35, 1, air) - c.bank) * damp(4, dt);
+    const slope = high < 2 ? Math.atan2(on.floor(d1.copy(c.pos).addScaledVector(c.fwd, 1.8)) - on.floor(d2.copy(c.pos).addScaledVector(c.fwd, -1.8)), 3.6) : 0;
+    c.nose += (clamp(slope, -0.35, 0.35) + Math.atan2(b.vy, 30 + Math.abs(this.speed)) * 0.7 * air - c.nose) * damp(6, dt);
   }
 
   /** Metres over whatever is below. */
-  height(on: Footing) { const c = this.at!; return Math.max(0, c.pos.length() - c.body.def.radius - Math.max(on.floor(c.pos), c.body.def.ocean ? 0 : -Infinity)); }
+  height(on: Footing) { const c = this.at!; return Math.max(0, c.pos.length() - c.planet.def.radius - Math.max(on.floor(c.pos), c.planet.def.ocean ? 0 : -Infinity)); }
 
+  private shaken = 0;
   camera(pos: THREE.Vector3, quat: THREE.Quaternion, on: Footing, dt: number) {
-    const c = this.at!, up = V().copy(c.pos).normalize(), side = V().crossVectors(this.aim, up).normalize();
-    this.far += (6.6 + this.speed * 0.03 - this.far) * damp(3, dt);
-    const look = this.aim.clone().applyAxisAngle(side, this.tilt), p = V();
-    if (this.inside) p.copy(c.pos).addScaledVector(up, 1.17).addScaledVector(c.fwd, 0.55);
+    const c = this.at!, up = V().copy(c.pos).normalize(), side = V().crossVectors(this.aim, up).normalize(), k = this.pile.kick;
+    this.shaken += dt * 34;
+    this.far += (6.6 + clamp(this.speed, -9, 145) * 0.03 - this.far) * damp(3, dt);
+    const look = this.aim.clone().applyAxisAngle(side, this.tilt + Math.sin(this.shaken * 1.3) * k * 0.022).applyAxisAngle(up, Math.sin(this.shaken) * k * 0.022), p = V();
+    if (this.inside && c.body.upright) p.copy(c.pos).addScaledVector(up, 1.17 + Math.sin(this.shaken * 1.7) * k * 0.05).addScaledVector(c.fwd, 0.55);
     else {
-      const from = V().copy(c.pos).addScaledVector(up, 1.9);
+      const from = V().copy(c.pos).addScaledVector(up, 1.9 + Math.sin(this.shaken * 1.7) * k * 0.14).addScaledVector(side, Math.sin(this.shaken * 0.9) * k * 0.12);
       let d = this.far;
       // Pulled in rather than put behind a wall.
       for (; d > 1.6; d -= 0.6) { p.copy(from).addScaledVector(look, -d); if (!on.blocked(p)) break; }
       p.copy(from).addScaledVector(look, -d);
-      const low = Math.max(on.floor(p), c.body.def.ocean ? 0 : -Infinity) + 0.5, h = p.length() - c.body.def.radius;
-      if (h < low) p.setLength(c.body.def.radius + low);
+      const low = Math.max(on.floor(p), c.planet.def.ocean ? 0 : -Infinity) + 0.5, h = p.length() - c.planet.def.radius;
+      if (h < low) p.setLength(c.planet.def.radius + low);
     }
-    pos.copy(p).applyQuaternion(c.body.quat).add(c.body.pos);
-    lookQuat(look.applyQuaternion(c.body.quat), up.applyQuaternion(c.body.quat), quat);
+    pos.copy(p).applyQuaternion(c.planet.quat).add(c.planet.pos);
+    lookQuat(look.applyQuaternion(c.planet.quat), up.applyQuaternion(c.planet.quat), quat);
   }
 
-  /** Keeps somebody on foot out of cars that are standing still. `p` in planet axes. */
-  collide(p: THREE.Vector3, r: number, city: City | null) {
-    const from = (at: THREE.Vector3, fwd: THREE.Vector3) => {
-      const d = V().copy(p).sub(at), up = V().copy(at).normalize(), high = d.dot(up);
-      if (high > 1.25 || high < -1.5) return;
-      d.addScaledVector(up, -high);
-      const along = clamp(d.dot(fwd), -1.6, 1.6), out = d.addScaledVector(fwd, -along), l = out.length(), need = 0.98 + r;
-      if (l < need && l > 1e-4) p.addScaledVector(out, (need - l) / l);
-    };
-    for (const c of this.left) if (c.pos.distanceTo(p) < 5) from(c.pos, c.fwd);
-    const q = city?.traffic?.ride(p, 3.4);
-    if (q && !q.moving) from(q.pos, q.fwd);
-  }
+  /** Keeps somebody on foot out of cars. `p` in planet axes. */
+  collide(p: THREE.Vector3, r: number) { this.pile.collide(p, r); }
 }
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-const floorAt = (c: Car, on: Footing | null) => (on?.body === c.body ? on.floor(c.pos) : c.body.heightAt(V().copy(c.pos).normalize()));
+const d0 = V(), d1 = V(), d2 = V(), d3 = V();

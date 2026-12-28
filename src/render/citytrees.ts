@@ -61,6 +61,8 @@ export class CityTrees {
   private mat: THREE.MeshStandardMaterial;
   private depth: THREE.MeshDepthMaterial;
   private tiles = new Map<number, THREE.InstancedMesh[]>();
+  /** Which tree each one is, so that one can be felled. */
+  private who = new WeakMap<TreeSpot, [THREE.InstancedMesh, number]>();
   private leaf: THREE.Color[];
 
   constructor(body: PlanetBody, style: HullStyle, detail: THREE.Texture) {
@@ -100,6 +102,7 @@ export class CityTrees {
         q.setFromAxisAngle(up, r.range(0, 6.28)).multiply(q0);
         M.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(w, h, w));
         m.setMatrixAt(i, M);
+        this.who.set(s, [m, i]);
         m.setColorAt(i, c.copy(this.leaf[k]!).lerp(this.leaf[1 - k]!, r.next() * 0.6).multiplyScalar(r.range(0.6, 1.05)));
       });
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), span);
@@ -112,6 +115,16 @@ export class CityTrees {
       this.group.add(m);
     });
     this.tiles.set(key, made);
+  }
+  /** Takes a tree out of its row and hands it back by itself, standing at nothing. */
+  fell(s: TreeSpot): THREE.InstancedMesh | null {
+    const q = this.who.get(s);
+    if (!q) return null;
+    const [m, i] = q, one = new THREE.InstancedMesh(m.geometry, this.mat, 1), r = new Rng(s.seed), w = s.s * r.range(0.8, 1.2), h = s.s * (s.k ? 1.15 : 1), c = new THREE.Color();
+    one.setMatrixAt(0, new THREE.Matrix4().makeScale(w, h, w)); m.getColorAt(i, c); one.setColorAt(0, c);
+    one.receiveShadow = one.castShadow = true; one.customDepthMaterial = this.depth; one.frustumCulled = false;
+    m.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true;
+    return one;
   }
   /** Shadows only matter close by. */
   sweep(f: THREE.Vector3) {

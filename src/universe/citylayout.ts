@@ -308,7 +308,6 @@ export class CityLayout {
   readonly wrecks = new Map<number, Wreck[]>();
   now = 0;
   /** Goes up whenever a building changes. */
-  version = 0;
   /** The one way a building is changed. Later blows to the same one add to the first. */
   wreck(w: Wreck): Wreck {
     const l = this.wrecks.get(w.k) ?? [], i = l.findIndex((q) => q.s === w.s && (q.x === w.x || Math.hypot(q.x - w.x, q.z - w.z) < 60)), out = i < 0 ? w : merge(l[i]!, w);
@@ -534,6 +533,17 @@ export class CityLayout {
       this.cache.set(k, (b = this.block(face, cx, cy)));
     }
     return b;
+  }
+
+  /** Every block that comes within `reach` metres of a point. */
+  around(x: number, y: number, z: number, reach: number, fn: (o: Block) => void) {
+    if (this.empty) return;
+    const l = Math.sqrt(x * x + y * y + z * z), c = this.toCell(x / l, y / l, z / l), u = c.u - c.cx, v = c.v - c.cy, here = this.fetch(c.face, c.cx, c.cy), a = reach / (here?.lu ?? 150), b = reach / (here?.lv ?? 150), { face, cx, cy } = c;
+    for (let i = u < a ? -1 : 0; i <= (1 - u < a ? 1 : 0); i++) for (let j = v < b ? -1 : 0; j <= (1 - v < b ? 1 : 0); j++) {
+      if (cx + i < 0 || cy + j < 0 || cx + i >= this.N || cy + j >= this.N) continue;
+      const o = i || j ? this.fetch(face, cx + i, cy + j) : here;
+      if (o) fn(o);
+    }
   }
 
   /** Nearest landing pad within `reach` metres. */

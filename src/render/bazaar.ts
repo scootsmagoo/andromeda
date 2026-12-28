@@ -330,6 +330,11 @@ export class Bazaar {
   /** True once it can be seen. The posts and the walls are there from the start. */
   ready = false;
 
+  /** Its counters and posts for things heavier than a customer: middle, sides, half sizes. */
+  boxes(add: (pos: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3, hx: number, y0: number, y1: number, hz: number) => void) {
+    const X = new THREE.Vector3(1, 0, 0).applyQuaternion(this.quat), Z = new THREE.Vector3(0, 0, 1).applyQuaternion(this.quat);
+    for (const s of this.solids) add(new THREE.Vector3((s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2).applyQuaternion(this.quat).add(this.pos), X, Z, (s.x1 - s.x0) / 2, -0.5, 3, (s.z1 - s.z0) / 2);
+  }
   constructor(private world: World, readonly body: PlanetBody, pad: PadSpot, private fit: BazaarFit) {
     this.site(pad);
     this.inv.copy(this.quat).invert();

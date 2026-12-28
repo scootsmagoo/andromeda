@@ -30,6 +30,7 @@ import { GalaxyMap } from '../ui/map';
 import { CityLayout } from '../universe/citylayout';
 import { Beacons } from '../render/beacons';
 import { Cars, modelName } from './cars';
+import { RoadSense } from './roadsense';
 import { Desk, type Place, type Story, type Tab, type Way } from '../ui/desk';
 import { Menus } from '../ui/menus';
 import { Proximity } from '../ui/proximity';
@@ -119,7 +120,8 @@ export class Game {
   private warpFx: WarpFx;
   private weather: Weather;
   walker: Walker | null = null;
-  readonly cars = new Cars();
+  readonly cars: Cars;
+  private road!: RoadSense;
   private beacons: Beacons;
   /** What could be got into from where the player stands. */
   private lift: ReturnType<Cars['near']> = null;
@@ -149,6 +151,7 @@ export class Game {
   constructor(readonly world: World, root: HTMLElement, canvas: HTMLElement) {
     this.input = new Input(canvas);
     this.hud = new Hud(root);
+    this.cars = new Cars(world);
     this.ship = buildCraft(world, this.save.purse.ship);
     this.flight = new Flight(world);
     this.warpFx = new WarpFx(world);
@@ -226,12 +229,28 @@ export class Game {
       changed: () => storeSave(this.save),
       chime: () => this.audio.discover(),
     });
+    this.road = new RoadSense(this.cars, {
+      scene: () => ({
+        feet: this.walker && !this.cars.at ? this.walker.pos : null, folk: this.locals.people?.folk ?? [], audio: this.audio,
+        blocks: (add) => {
+          const f = this.flight, b = this.walker?.on.body, r = this.ship.radius;
+          if (!b) return;
+          if (f.mode === 'landed' && !f.berth) { const q = b.quat.clone().invert(); add(b.toLocal(f.pos, V()), V().set(1, 0, 0).applyQuaternion(f.quat).applyQuaternion(q), V().set(0, 0, 1).applyQuaternion(f.quat).applyQuaternion(q), r * 0.42, -this.ship.clearance, r * 0.3, r * 0.86); }
+          if (this.locals.bazaar?.body === b) this.locals.bazaar.boxes(add);
+        },
+      }),
+      toast: (t, s) => this.hud.toast(t, s), tell: (t) => this.tell(t),
+      hurt: (n) => { const k = this.armed.kit, s = Math.min(k.shield, n); k.shield -= s; k.hull = Math.max(Math.min(k.hull, 12), k.hull - (n - s)); k.quiet = 0; this.armed.hurt = Math.min(1, this.armed.hurt + 0.2 + n * 0.02); },
+      shove: (v, hard) => this.walker?.shove(v, hard), eject: () => { if (this.cars.at) this.getOut(); },
+      purse: () => this.save.purse.credits, pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
+    });
     this.downtown = new Downtown(world, this.deals, this.locals, this.talk, {
       say, read: (name, text) => this.hud.read(name, text), announce: (title, sub, secs) => this.hud.announce(title, sub, secs),
       chime: () => this.audio.discover(), blip: () => this.audio.blip(), save: () => storeSave(this.save),
       mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
       dress: () => this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat),
-      bring: (pos, fwd) => { const b = this.walker?.on.body; if (b && this.locals.city?.traffic) this.cars.bring(b, this.locals.city, pos, fwd); },
+      bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
+      gossip: (seed) => this.road.gossip(seed),
       town: () => {
         const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
@@ -252,6 +271,7 @@ export class Game {
       tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save),
     });
     this.flight.hard = this.havoc;
+    this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
     this.wallMark = new Proximity(this.hud.root);
     this.combat.ord.onHit = (t, damage, point, shot) => {
       if (t.id === 'player') this.combat.take(damage, point, this.me);
@@ -536,6 +556,7 @@ export class Game {
   }
 
   setPaused(on: boolean) {
+    this.audio.rub(0, 0);
     if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) return;
     this.paused = on;
     this.input.enabled = !on;
@@ -1352,7 +1373,7 @@ export class Game {
 
   private stepOut() {
     const b = this.flight.body, berth = this.flight.berth;
-    const on: Footing = berth ? new DeckFooting(berth.station) : new GroundFooting(b, () => (this.locals.city && this.near?.body === b ? this.locals.city.layout : null), (p, r) => { if (this.locals.bazaar?.body === b) this.locals.bazaar.collide(p, r); if (this.near?.body === b && !this.cars.at) this.cars.collide(p, r, this.locals.city); }, () => (this.downtown.here?.body === b && this.downtown.inside(this.walker?.pos ?? V(), 60) ? this.downtown.here : this.homes.here?.body === b ? this.homes.here : null));
+    const on: Footing = berth ? new DeckFooting(berth.station) : new GroundFooting(b, () => (this.locals.city && this.near?.body === b ? this.locals.city.layout : null), (p, r) => { if (this.locals.bazaar?.body === b) this.locals.bazaar.collide(p, r); if (this.near?.body === b && !this.cars.at) this.cars.collide(p, r); }, () => (this.downtown.here?.body === b && this.downtown.inside(this.walker?.pos ?? V(), 60) ? this.downtown.here : this.homes.here?.body === b ? this.homes.here : null));
     const prize = berth?.station === this.boarding.deck ? this.boarding.deck : null, vault = berth && berth.station === this.saga.vault?.deck ? this.saga.vault : null;
     this.goOut();
     const w = this.walker = new Walker(on);
@@ -1501,7 +1522,8 @@ export class Game {
     if (this.mode !== 'foot' || this.walker !== w) return;
     if (this.cars.at) return this.stepDrive(dt, talking);
     this.lift = w.on.body ? this.cars.near(w.pos, this.locals.city) : null;
-    this.cars.update(dt, null, w.on, this.locals.city);
+    this.cars.update(dt, this.time, null, w.on, this.locals.city, w.pos);
+    this.road.update(dt);
     const k = 0.0021 * this.save.look * (A.drawn && A.fight ? A.fight.steady : 1), aiming = A.drawn && (A.fight?.ads ?? 0) > 0.4;
     if (talking) w.update(dt, { lookX: 0, lookY: 0, x: 0, z: 0, sprint: false, jump: false, jet: false });
     else w.update(dt, {
@@ -1624,7 +1646,7 @@ export class Game {
     if (!it || !w.on.body) return;
     if (this.armed.drawn) this.armed.draw(false, w);
     this.hush();
-    const line = this.cars.enter(it, w.on.body, this.locals.city), name = modelName(this.cars.at!.seed);
+    const line = this.cars.enter(it, w.on, this.locals.city), name = modelName(this.cars.at!.seed);
     this.lift = null;
     this.audio.gear();
     this.done('drive');
@@ -1639,12 +1661,14 @@ export class Game {
   }
   private stepDrive(dt: number, talking: boolean) {
     const i = this.input, w = this.walker!, C = this.cars, on = w.on, k = 0.0021 * this.save.look, held = (...q: string[]) => (!talking && i.held(...q) ? 1 : 0);
-    C.onBump = (hard) => { this.audio.land(0.3 + hard * 0.6); };
-    C.update(dt, {
+    C.update(dt, this.time, {
       yaw: talking ? 0 : i.dx * k, pitch: talking ? 0 : -i.dy * k * (this.save.invertY ? -1 : 1) + (held('ArrowUp') - held('ArrowDown')) * dt * 0.9,
       turn: held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight'), go: held('KeyW') - held('KeyS'), lift: held('Space') - held('KeyC', 'ControlLeft'), rush: !!held('ShiftLeft', 'ShiftRight'),
-    }, on, this.locals.city);
-    w.pos.copy(C.at!.pos);
+    }, on, this.locals.city, w.pos);
+    this.road.update(dt);
+    // It has gone up, and the driver with it.
+    if (!C.at) return;
+    w.pos.copy(C.at.pos);
     this.audio.jet(false);
     this.flight.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false });
     if (talking) return;
@@ -1727,6 +1751,7 @@ export class Game {
     this.armed.drop();
     this.gate = null;
     this.walker = null;
+    this.cars.pile.settle();
     this.locals.part();
     this.audio.jet(false);
     this.mode = 'ship';
@@ -2030,6 +2055,7 @@ export class Game {
     if (!w) return;
     w.world(a.group.position).sub(this.camPos);
     w.stance(a.group.quaternion);
+    w.flop(a.group.position, a.group.quaternion);
     // Worlds move a long way in a frame, so this waits until the camera has caught up with this one.
     if (this.homes.building) this.homes.look(this.camPos, V().set(0, 0, -1).applyQuaternion(this.camQuat), this.focus());
     if (this.mode === 'dead') w.pose.crouch = 1;

@@ -5,6 +5,8 @@ import { SeaFx } from '../render/seafx';
 import { DepthGauge } from '../ui/depth';
 import { suitDepth } from '../universe/bench';
 import { crush, plight, strain } from '../universe/pressure';
+import { SMALL_ARM } from '../universe/smallarms';
+import { wetArm, wetted } from '../universe/wetarms';
 import type { Ctx, Layer } from './field';
 import type { Walker } from './walker';
 
@@ -31,6 +33,7 @@ export class Diving implements Layer {
     if (w && this.of !== w) this.wire(w);
     const m = c.riding, d = isDiver(m) ? m : null, down = c.room || !w ? 0 : d ? Math.max(0, -(m!.pos.length() - this.body.def.radius)) : w.swimming ? Math.max(0, w.under) : 0;
     if (w && !c.room) this.breath(dt, w, !!m);
+    if (w && w.swimming && !c.room) this.shots(dt, c, w);
     this.press(dt, down, d ? d.rated : suitDepth(c.deals.p.suit), !!d);
     this.fx.update(dt, c.time, deep > 0);
   }
@@ -58,6 +61,20 @@ export class Diving implements Layer {
     }
     // Hands that work leave a little behind.
     if (!p.rush && (p.effort ?? 0) > 0.3 && w.under > 0 && Math.random() < dt * 5) fx.bubble(V().copy(mid).addScaledVector(w.facing, 0.5), 1, 0.35, 0.008);
+  }
+  private rounds = 0; private arm = ''; private nag = 0;
+  /** Everything that goes through water in a hurry leaves a line of air behind it. What does not go says so. */
+  private shots(dt: number, c: Ctx, w: Walker) {
+    const A = c.armed, k = A.kit, id = k.current, f = A.fight, n = k.rounds(), fx = this.fx!; this.nag -= dt;
+    if (!A.drawn || !id || !f) { this.arm = ''; return; }
+    if (!wetArm(id)) { if (c.input.pressed('Mouse0', 'KeyZ') && this.nag < 0) { this.nag = 6; c.audio.dry(); c.say(`${SMALL_ARM[id].name} is no use in the water`, 'Light, a rail, a disc or anything that bends space still works'); } return; }
+    if (this.arm === id && n < this.rounds && w.under > 0) {
+      const a = wetted(SMALL_ARM[id]), q = w.on.quat.clone().invert(), dir = V().copy(c.look).applyQuaternion(q), from = V().copy(w.pos).addScaledVector(b.copy(w.pos).normalize(), 1.35).addScaledVector(dir, 0.9), rail = a.way === 'rail';
+      if (rail || a.look === 'bolt' && !a.way) { const far = Math.min(a.range, rail ? 40 : 14), step = rail ? 0.28 : 0.5; for (let d = 0; d < far; d += step * (1 + d * 0.03)) { c1.copy(from).addScaledVector(dir, d); if (w.on.blocked(c1)) break; fx.bubble(c1, 1, rail ? 0.05 : 0.025, rail ? 0.02 : 0.009); } }
+      fx.bubble(from, a.way === 'shove' ? 60 : 8, a.way === 'shove' ? 0.5 : 0.08, 0.018, dir.clone().multiplyScalar(a.way === 'shove' ? 9 : 2)); c.audio.bubbles(3, 0.5);
+    }
+    this.arm = id; this.rounds = n;
+    for (const t of f.munitions.things) if (t.kind === 'disc' && Math.random() < dt * 50) fx.bubble(w.on.toLocal(c1.copy(t.pos).applyQuaternion(f.frame.quat).add(f.frame.pos), c1), 1, 0.08, 0.012);
   }
   private press(dt: number, down: number, limit: number, ride: boolean) {
     const c = this.c, k = strain(down, limit, this.body.def.gravity), s = plight(k);

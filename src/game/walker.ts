@@ -282,7 +282,7 @@ export class Walker {
     this.face.addScaledVector(up, -this.face.dot(up)).normalize();
     const turn = Math.atan2(V().copy(this.face).cross(aim).dot(up), this.face.dot(aim));
     this.face.applyAxisAngle(up, turn * damp(this.third ? 3.4 : 30, dt)).normalize();
-    L.tilt += (go * under * Math.atan2(vy, Math.max(s, 0.01)) - L.tilt) * damp(4, dt);
+    L.tilt += (go * under * (1 - 0.6 * this.ready) * Math.atan2(vy, Math.max(s, 0.01)) - L.tilt) * damp(4, dt);
     L.bank += (go * clamp(-turn * 0.9, -0.7, 0.7) - L.bank) * damp(3, dt);
     const p = this.pose, yaw = Math.atan2(V().copy(this.face).cross(this.fwd).dot(up), this.face.dot(this.fwd));
     p.speed = rest ? 0 : fast; p.forward = 1; p.strafe = 0; p.grounded = rest; p.vy = vy; p.jet = false; p.swim = !rest;

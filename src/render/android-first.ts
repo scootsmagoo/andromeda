@@ -146,7 +146,7 @@ export class FirstArms {
     const s = this.s;
     dt = Math.min(dt, 0.1);
     s.t += dt;
-    const swap = !!this.gun && this.next !== this.gun.arm, out = (this.gun ? !!p.armed : !!p.cut) && !swap && !p.swim;
+    const swap = !!this.gun && this.next !== this.gun.arm, out = (this.gun ? !!p.armed && (!p.swim || !!p.wet) : !!p.cut) && !swap;
     s.drawn = clamp(s.drawn + (out ? dt / 0.36 : -dt / 0.24), 0, 1);
     if (swap && s.drawn === 0) this.take();
     this.group.visible = this.shown && s.drawn > 0;

@@ -3,6 +3,7 @@ import type { Android, AndroidPose } from '../render/android';
 import { FirstArms } from '../render/android-first';
 import { FightScene } from '../render/guards';
 import type { World } from '../render/world';
+import { wetArm } from '../universe/wetarms';
 import { FRAME, SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { jetTank, shieldRoom } from '../universe/bench';
 import type { Rgb } from '../core/math';
@@ -193,11 +194,12 @@ export class Armed {
       f.toLocal(cam, s.eye);
       f.dirToLocal(s.look.set(0, 0, -1).applyQuaternion(camQuat).clone(), s.look);
       f.toLocal(w.world(V()), s.feet);
-      const on = this.drawn && free && !p.swim;
+      p.wet = p.swim && wetArm(this.kit.current); f.wet = p.swim && w.under > 0;
+      const on = this.drawn && free && (!p.swim || p.wet);
       // Time is only slow for whoever is being shot at.
       this.stop -= dt; this.slow -= dt;
       const pace = this.stop > 0 ? 0.06 : this.slow > 0 ? 0.28 + 0.72 * Math.max(0, 1 - this.slow / 0.5) : 1;
-      f.update(dt * pace, { ...s, trigger: on && i.held('Mouse0', 'KeyZ'), pressed: on && this.pressed, aim: on && i.held('Mouse2', 'KeyC'), reload: false, moving: p.speed > 0.6, sprint: p.speed > 6, busy: !on });
+      f.update(dt * pace, { ...s, trigger: on && i.held('Mouse0', 'KeyZ'), pressed: on && this.pressed, aim: on && (i.held('Mouse2') || (!p.swim && i.held('KeyC'))), reload: false, moving: p.speed > 0.6, sprint: p.speed > 6, busy: !on });
       this.pressed = false;
     }
     w.aiming = f && this.drawn ? f.ads : 0;

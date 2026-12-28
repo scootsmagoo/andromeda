@@ -25,7 +25,7 @@ export interface AndroidPose {
   vy: number;
   jet: boolean;
   swim: boolean;
-  /** Swimming: 0 at the top to 1 under it, the propeller on, and how hard it is trying. */ dive?: number; rush?: number; effort?: number;
+  /** Swimming: 0 at the top to 1 under it, the propeller on, and how hard it is trying. */ dive?: number; rush?: number; effort?: number; /** What is in hand works in water. */ wet?: boolean;
   /** Head relative to body, radians. Yaw is positive to the left, pitch positive upwards. */
   lookYaw: number;
   lookPitch: number;
@@ -1166,7 +1166,8 @@ export class Android {
    * hurry the jetpack does the pushing, so the arms go back out of the way and the rest is a wave from the chest to the toes.
    */
   private swimPose(o: Float32Array, dt: number, time: number, p: AndroidPose) {
-    const go = smoothstep(0.3, 1.8, this.spd) * (p.forward < -0.3 ? 0.35 : 1);
+    // With something in hand to point at things, the body stays more upright and the legs do the work.
+    const go = smoothstep(0.3, 1.8, this.spd) * (p.forward < -0.3 ? 0.35 : 1) * (1 - 0.5 * Math.max(this.grip.drawn, this.cutUp));
     this.rushed += ((p.rush ?? 0) - this.rushed) * damp(4, dt); this.work += ((p.effort ?? go) - this.work) * damp(5, dt); this.sunk += ((p.dive ?? 0) - this.sunk) * damp(4, dt);
     const r = this.rushed * go, u = this.sunk, keen = Math.max(this.work, 0);
     // Nobody pushing: finish the stroke and stay stretched out in the glide of it.
@@ -1261,7 +1262,7 @@ export class Android {
   private drum = 0; private full = 1;
   private shoulder(o: Float32Array, dt: number, p: AndroidPose) {
     this.drum = p.drum ?? 0; this.full = p.full ?? 1;
-    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
+    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && (!p.swim || !!p.wet) && !!this.gun;
     g.drawn = clamp(g.drawn + (out ? dt / 0.42 : -dt / 0.34), 0, 1);
     if (swap && g.drawn === 0) this.take();
     const kick = p.kick ?? 0;
@@ -1273,7 +1274,7 @@ export class Android {
     g.raise = Math.max(g.aim, g.hip) * smoothstep(0.4, 1, g.drawn);
     g.yaw += (p.lookYaw - g.yaw) * damp(20, dt);
     g.pitch += ((p.pitch ?? p.lookPitch) - g.pitch) * damp(20, dt);
-    this.cutUp += ((p.cut && !p.swim && !p.armed ? 1 : 0) - this.cutUp) * damp(p.cut ? 13 : 7, dt);
+    this.cutUp += ((p.cut && !p.armed ? 1 : 0) - this.cutUp) * damp(p.cut ? 13 : 7, dt);
     if (this.cutUp > 0.01) {
       o[C.sYaw] = lerp(o[C.sYaw]!, -o[C.pYaw]! * 0.9 + clamp(g.yaw, -1.5, 1.5) * 0.68 + 0.3, this.cutUp);
       o[C.sPitch] = lerp(o[C.sPitch]!, -o[C.pPitch]! * 0.6 + g.pitch * 0.32 - 0.05, this.cutUp);

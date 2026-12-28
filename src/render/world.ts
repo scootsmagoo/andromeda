@@ -50,6 +50,8 @@ export class World {
   /** Under the ground, or as good as: nothing outside is drawn, and `glow` is all the light there is. */
   sealed: THREE.Color | null = null;
   private hid = new Set<THREE.Object3D>();
+  /** What the eye settles on in there, if the room knows better than the hour of the day does. */
+  eye: number | null = null;
   /** Tighter, crisper shadows when walking. */
   onFoot = false;
   time = 0;
@@ -227,7 +229,7 @@ export class World {
   private finish(pos: THREE.Vector3, dt: number) {
     const f = this.pipe.finish, n = this.nearest, up = this.spot.copy(pos).sub(n.pos), r = up.length(), near = 1 - smoothstep(0.02, 0.2, (r - n.def.radius) / n.def.radius);
     up.divideScalar(r);
-    const mu = up.dot(n.sunDir), sunlit = smoothstep(-0.12, 0.2, mu) * near;
+    const mu = up.dot(n.sunDir), sunlit = this.sealed && this.eye !== null ? 0 : smoothstep(-0.12, 0.2, mu) * near;
     f.up.copy(this.indoors > 0.5 && this.floorUp ? this.floorUp : up).transformDirection(this.viewRot);
     for (const l of [this.lit, this.self, n.lit]) l.uUpV.value.copy(f.up);
     f.sun.copy(n.sunDir).transformDirection(this.viewRot);
@@ -260,7 +262,7 @@ export class World {
     // In town the eye settles on the shady side of the street.
     const ground = 2.3 * (1 - day) + (0.6 + 0.14 * this.town) * day;
     const base = 0.36 + 0.2 * this.indoors;
-    const target = base + (ground - base) * near * (n.giant ? 0.3 : 1);
+    const target = this.sealed && this.eye !== null ? this.eye : base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
     // Daylight drowns the stars.
     this.sky.brightness.value = 1 - 0.96 * smoothstep(-0.1, 0.12, mu) * Math.sqrt(this.airDensity(pos));

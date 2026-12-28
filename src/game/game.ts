@@ -1649,6 +1649,8 @@ export class Game {
     if (d) { this.stepWas = { step: was.onStep, land: was.onLand }; w.onStep = () => this.audio.step('rock'); w.onLand = (v) => this.audio.land(v * 0.4); }
     else { w.onStep = this.stepWas.step; w.onLand = this.stepWas.land; }
     this.world.sealed = d ? d.glow : null;
+    // Somewhere dark, the lamp sees to itself, and is put back as it was.
+    if (r?.lamp) { this.lampWas = this.lamp; this.lamp = true; } else if (!r && this.lampWas !== null) { this.lamp = this.lampWas; this.lampWas = null; }
     this.gate = null;
     this.fade = 0;
     if (d) {
@@ -1662,6 +1664,7 @@ export class Game {
     this.muster();
   }
   private hole: Firefight | null = null;
+  private lampWas: boolean | null = null;
   private under: Footing | null = null;
   private stepWas = { step: () => {}, land: (_v: number) => {} };
 
@@ -2375,10 +2378,12 @@ export class Game {
 
   private lights() {
     const L = this.world.lamp;
-    L.intensity = this.lamp ? (this.walker ? 260 : 9000) : 0;
+    const r = this.field.inside?.lamp;
+    L.intensity = this.lamp ? (this.walker ? 260 * (r?.k ?? 1) : 9000) : 0; L.decay = r?.decay ?? 1.4;
+    L.angle = r?.wide ?? 0.5; L.penumbra = r ? 1 : 0.6;
     L.distance = this.walker ? 60 : 420;
     if (!this.lamp) return;
-    if (this.walker) L.position.set(0.25, -0.2, 0).applyQuaternion(this.camQuat);
+    if (this.walker) L.position.set(r ? 0.5 : 0.25, r ? 0.36 : -0.2, 0).applyQuaternion(this.camQuat);
     else L.position.copy(this.ship.lampPos).applyQuaternion(this.flight.quat).add(this.ship.group.position);
     L.target.position.set(0, this.walker ? 0 : -0.16, -1).applyQuaternion(this.walker ? this.camQuat : this.flight.quat).multiplyScalar(20).add(L.position);
     L.target.updateMatrixWorld();

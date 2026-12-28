@@ -47,7 +47,7 @@ const RUBBLE = {
   vertPars: 'attribute vec2 aMix; varying vec3 vRP; varying vec2 vMix; varying vec3 vRT;', vertBegin: 'vRP = position; vMix = aMix; vRT = mat3(modelViewMatrix) * vec3(1.0, 0.0, 0.0);',
   fragPars: /* glsl */ `uniform sampler2D uDetail; uniform float uHeat, uClock; varying vec3 vRP; varying vec2 vMix; varying vec3 vRT; vec3 gRub, gHot;`,
   color: /* glsl */ `{
-    vec2 g = vRP.xz + vRP.y * vec2(0.7, 0.45); vec4 d0 = texture2D(uDetail, g / 11.0), d1 = texture2D(uDetail, g / 2.7), d2 = texture2D(uDetail, g / 0.8), k = texture2D(uDetail, floor(g / 0.34) * 0.34 / 3.3);
+    vec2 g = vRP.xz + vRP.y * vec2(0.22, 0.16); vec4 d0 = texture2D(uDetail, g / 11.0), d1 = texture2D(uDetail, g / 2.7), d2 = texture2D(uDetail, g / 0.8), k = texture2D(uDetail, floor(g / 0.34) * 0.34 / 3.3);
     float lump = d1.r * 0.55 + d2.r * 0.45, n = vMix.x;
     vec3 c = mix(vec3(0.27, 0.25, 0.225), vec3(0.25, 0.115, 0.07), smoothstep(0.5, 0.58, k.r) * 0.75); c = mix(c, vColor.rgb, smoothstep(0.52, 0.62, k.g) * 0.7); c = mix(c, vec3(0.13, 0.085, 0.05), smoothstep(0.62, 0.68, k.b));
     c *= 0.12 + 1.5 * lump * lump + 0.25 * k.r; c = mix(c, vec3(0.42, 0.385, 0.335) * (0.5 + 0.8 * d2.r), 0.4 * smoothstep(0.4, 0.62, d0.r));
@@ -557,8 +557,8 @@ export class Wreckage {
       // Water: an arc that breaks up into spray.
       if (Math.random() < dt * 15) {
         const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz), v = 19, t = d / v, vy = (f.y - high) / t + 0.5 * 7 * t;
-        this.puff(q, x + fx * 2.2, high - 0.4, z + fz * 2.2, (dx / d) * v + rnd(-0.6, 0.6), vy, (dz / d) * v + rnd(-0.6, 0.6), 0.16, rnd(1.4, 2.6), t * 1.25 + 0.3, [0.62, 0.68, 0.74], 0.5, 0, false, -7, 0.02);
-        if (Math.random() < 0.16) this.puff(q, f.x + rnd(-1, 1) * f.size, f.y + 1, f.z + rnd(-1, 1) * f.size, rnd(-1, 1), rnd(2, 4), rnd(-1, 1), 1, f.size + rnd(3, 6), rnd(4, 8), [0.62, 0.62, 0.62], 0.4, 0, false, 0.8, 0.4);
+        this.puff(q, x + fx * 2.2, high - 0.4, z + fz * 2.2, (dx / d) * v + rnd(-0.6, 0.6), vy, (dz / d) * v + rnd(-0.6, 0.6), 0.13, rnd(0.8, 1.7), t * 1.2 + 0.2, [0.6, 0.64, 0.68], 0.3, 0, false, -7, 0.02);
+        if (Math.random() < 0.16) this.puff(q, f.x + rnd(-1, 1) * f.size, f.y + 1, f.z + rnd(-1, 1) * f.size, rnd(-1, 1), rnd(2, 4), rnd(-1, 1), 1, f.size + rnd(3, 6), rnd(4, 8), [0.6, 0.6, 0.6], 0.24, 0, false, 0.8, 0.4);
       }
     }
   }

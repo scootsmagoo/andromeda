@@ -8,7 +8,7 @@ import { Wreckage } from '../render/wreckage';
 import type { World } from '../render/world';
 import type { Block, Vol } from '../universe/cityvol';
 import { blocksNear, castCity, gapTo, intoBlock, outOfBlock, strikeCity } from '../universe/hullhit';
-import { How, bill, grade, height, keepWrecks, parts, power, readWrecks, volume, worn, type HowId, type Ledger, type Wreck } from '../universe/wreck';
+import { How, bill, grade, height, keepWrecks, pack, parts, power, readWrecks, unpack, volume, worn, type HowId, type Ledger } from '../universe/wreck';
 import type { Audio } from './audio';
 import type { Combat } from './combat';
 import type { Dealings } from './dealings';
@@ -257,6 +257,8 @@ export class Havoc {
       if ((this.beep -= dt) <= 0) { this.beep = 0.42 - 0.3 * this.warn; this.d.audio.close(this.warn); }
       // A light hand on the stick, for whoever has none on it.
       if (!firm) {
+        // Pottering about, just out of port say, she would rather stop than bump.
+        if (v < 60) { f.throttle = Math.max(0, f.throttle - dt * 0.7); f.vel.multiplyScalar(Math.exp(-dt * 1.6 * this.warn)); }
         const nose = a.set(0, 0, -1).applyQuaternion(f.quat), to = b.copy(this.wayOut).applyQuaternion(this.body!.quat), ax = c.crossVectors(nose, to);
         if (ax.lengthSq() > 1e-4) f.quat.premultiply(q0.setFromAxisAngle(ax.normalize(), 0.42 * smoothstep(0.35, 0.8, this.warn) * dt)).normalize();
       }
@@ -289,7 +291,8 @@ export class Havoc {
     const city = this.city!, L = city.layout, vs = parts({ kind: o.kind, vols: o.intact ?? o.vols }, { s: v.seed, x: at[0], z: at[2] });
     if (!vs.length) return null;
     const { eu, ev } = o, dx = vel.x * eu[0] + vel.y * eu[1] + vel.z * eu[2], dz = vel.x * ev[0] + vel.y * ev[1] + vel.z * ev[2], g = how(vs, at[1]), seed = v.seed;
-    const w: Wreck = { k: o.key, s: seed, how: g.how, cut: g.cut, x: at[0], y: at[1], z: at[2], r: g.r, a: Math.atan2(dz, dx), t: this.d.deals.p.clock, hurt };
+    // Rounded as the save rounds it, so that what is built now is what is found again.
+    const w = unpack(pack({ k: o.key, s: seed, how: g.how, cut: g.cut, x: at[0], y: at[1], z: at[2], r: g.r, a: Math.atan2(dz, dx), t: this.d.deals.p.clock, hurt }))!;
     const before = this.show!.standing(w), old = L.wrecks.get(o.key)?.find((q) => q.s === w.s && Math.hypot(q.x - w.x, q.z - w.z) < 60), out = { w, V: volume(vs), H: height(vs) };
     // There is not much more to do to a heap.
     if (old && old.how >= How.fall) return { ...out, V: 0 };

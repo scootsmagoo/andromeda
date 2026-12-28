@@ -2451,10 +2451,12 @@ export class Game {
     L.angle = r?.wide ?? 0.5; L.penumbra = r ? 1 : 0.6;
     L.distance = this.walker ? 60 : 420;
     // Water eats light, so there is more of it, in a wider and softer beam.
-    if (this.walker && this.world.deep > 0) { L.intensity *= 1.5; L.decay = 1.2; L.angle = 0.56; L.penumbra = 0.85; }
+    if (this.walker && this.world.deep > 0) { L.intensity *= 0.42; L.decay = 1.15; L.angle = 0.6; L.penumbra = 1; }
     if (!this.lamp) return;
     if (this.walker) L.position.set(r ? 0.5 : 0.25, r ? 0.36 : -0.2, 0).applyQuaternion(this.camQuat);
     else L.position.copy(this.ship.lampPos).applyQuaternion(this.flight.quat).add(this.ship.group.position);
+    // Under water a beam is a thing to look at, so it starts where the lamp is: on the chest, not behind the camera.
+    if (this.walker && this.world.deep > 0 && !r && this.walker.outside && !this.mount) L.position.copy(this.walker.pos).addScaledVector(V().copy(this.walker.pos).normalize(), 1.1).applyQuaternion(this.walker.on.quat).add(this.walker.on.pos).sub(this.camPos).addScaledVector(V().set(0, 0, -1).applyQuaternion(this.camQuat), 0.75);
     L.target.position.set(0, this.walker ? 0 : -0.16, -1).applyQuaternion(this.walker ? this.camQuat : this.flight.quat).multiplyScalar(20).add(L.position);
     L.target.updateMatrixWorld();
   }

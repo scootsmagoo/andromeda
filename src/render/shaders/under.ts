@@ -48,11 +48,11 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
       if (sunny > 0.004 && dp > 0.0) rays += exp(-C * r - K * dp) * (shaft(flatAt(p) - slope * dp, t) - 0.3) * smoothstep(0.0, 2.5, dp) * exp(-dp * 0.024) * ds;
       if (uTorch.w > 0.0) {
         vec3 q = p - uTorch.xyz; float l = max(length(q), 0.25), a = dot(q / l, uTorchD.xyz);
-        glow += exp(-C * (r + l)) * smoothstep(uTorchD.w, mix(uTorchD.w, 1.0, 0.55), a) / (l * l + 0.7) * ds;
+        glow += exp(-C * (r + l)) * smoothstep(uTorchD.w, mix(uTorchD.w, 1.0, 0.55), a) / (l * l + 1.6) * ds;
       }
     }
-    fog += uScat * Es * rays * C * (0.3 + 2.4 * pow(toward, 4.0)) * 1.35;
-    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.055;
+    fog = max(fog + uScat * Es * rays * C * (0.45 + 2.6 * pow(toward, 4.0)) * 1.7, fog * 0.6);
+    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.08;
   }
 
   vec3 c;

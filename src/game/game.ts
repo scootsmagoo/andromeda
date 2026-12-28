@@ -226,11 +226,15 @@ export class Game {
     this.others = this.armed.others = new Bystanders(world, {
       around: () => ({ life: this.near?.life ?? null, people: this.walker?.on.body ? this.locals.people : null, pile: this.cars.pile }),
       onHit: (down, head) => this.armed.fight?.onHit(head ? 'head' : 'body', down, null),
-      onPerson: (down) => this.road.gun(down),
+      onPerson: (down) => { this.road.gun(down); if (down) this.audio.scream(0.7, Math.random() * 99); },
+      onSever: (what, far) => this.armed.sever(what, 1 / (1 + far / 14)),
+      onFlop: (far, speed) => this.audio.flop(1 / (1 + far / 14), speed),
+      onSplash: (k, rgb) => this.hud.splash(k, rgb),
       onGame: (name, size) => { if (size > 2.5) this.hud.toast(`Goodnight, ${name}`, 'It will be missed, mostly by the grass'); },
       onThump: (at, speed) => { const w = this.walker; if (w) this.audio.thump(1 / (1 + at.distanceTo(w.pos) / 14), speed); },
       onMaul: (damage, dir, shove) => { if (this.mode !== 'foot' || this.cars.at) return; this.bruise(damage); this.walker?.shove(dir.clone().multiplyScalar(shove), saturate(shove / 14)); this.audio.crash(0.4, 1, true); },
     });
+    this.armed.onSplash = (k, rgb) => this.hud.splash(k, rgb);
     Tracers.gore = this.save.gore !== false;
     this.boarding = new Boarding(world, this.deals, this.locals, this.armed, this.audio, say);
     this.boarding.walker = () => this.walker;
@@ -2525,7 +2529,7 @@ export class Game {
       h.setGauges({ shield: A.kit.shield / FRAME.shield, hull: A.kit.hull / FRAME.hull, energy: s.rounds / s.mag, power: 'Rounds', missiles: null, note: `${s.name}, ${s.rounds} of ${s.mag}`, hot: true });
     }
     const m = up ? A.mark() : null;
-    h.setCross(up && !A.scoped && !this.talk.isOpen ? { px: (Math.tan(A.fight?.spread ?? 0.02) / Math.tan((this.world.camera.fov * Math.PI) / 360)) * innerHeight / 2, on: !!m && m.state !== 'surrender', hit: A.hit, head: A.hitKind === 'head' } : null);
+    h.setCross(up && !A.scoped && !this.talk.isOpen ? { px: (Math.tan(A.fight?.spread ?? 0.02) / Math.tan((this.world.camera.fov * Math.PI) / 360)) * innerHeight / 2, on: !!m, hit: A.hit, head: A.hitKind === 'head' } : null);
     h.setFlash(Math.max(C.hurt, A.hurt), C.ping);
     const foe = (own || helm) && f.mode !== 'pulse' ? C.foe : null, from = helm ? c.ship!.pos : f.pos;
     h.setFoe(foe ? { name: foe.title || foe.name, kind: foe.title ? `${foe.kind}, ${foe.name}` : foe.kind, hostile: foe.hostile, armoured: foe.shieldMax > 0, shield: foe.shieldMax ? foe.shield / foe.shieldMax : 0, hull: foe.hull / foe.hullMax, far: this.range(foe, from) } : null);

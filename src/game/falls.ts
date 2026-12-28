@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, smoothstep } from '../core/math';
 import type { Crash } from './crash';
+import type { Wreck } from './gore';
 import type { Patch } from './kerbside';
 import { RAG, Rag, Ragdoll } from './ragdoll';
 
@@ -8,6 +9,8 @@ import { RAG, Rag, Ragdoll } from './ragdoll';
 export interface Folk { p: THREE.Vector3; face: THREE.Vector3; scale: number; here: number; seed: number; hit?: Fall | null }
 /** Nobody shorter than this is ever hurt, by anything. */
 export const GROWN = 0.8;
+/** Harm that nobody walks away from. Less than this and the clinic will do. */
+export const FATAL = 100;
 type Stage = 'leap' | 'fly' | 'lie' | 'sit' | 'rise' | 'back';
 
 const SHOUT = [
@@ -33,6 +36,8 @@ export class Fall {
   readonly vel = new THREE.Vector3();
   /** Every joint of them, on the patch, for as long as nothing is holding them up; and the same as `Walkers.rag` wants it. */
   rag: Ragdoll | null = null; readonly bones = new Float32Array(1 + RAG * 3);
+  /** Not getting up, for as long as anybody is there to see. */
+  dead = false; /** Nor is there much of them to do it with. */ gone = false; wreck: Wreck | null = null;
   /** Facing, on the patch. */
   yaw = 0; y0 = 0;
   /** Seconds yet before they so much as sit up, how much has been done to them, and how much of that shows. */
@@ -43,7 +48,7 @@ export class Fall {
 const J = new Float64Array(RAG * 3), v0 = new THREE.Vector3(), v1 = new THREE.Vector3();
 const a = new THREE.Vector3(), b = new THREE.Vector3(), q1 = new THREE.Quaternion(), NONE = new THREE.Quaternion();
 
-/** People who have been missed, or not quite. They bleed, and they lie there longer than anybody likes, but the clinic in every town is very good. */
+/** People who have been missed, or not quite. They bleed, and they lie there longer than anybody likes, but the clinic in every town is very good. It has its limits: past `FATAL` they stay where they are until the player has gone. */
 export class Falls {
   readonly down = new Set<Folk>();
   /** Where somebody's joints are drawn just now, patch axes. */
@@ -55,7 +60,7 @@ export class Falls {
 
   private begin(f: Folk): Fall {
     const h = f.hit ??= new Fall();
-    if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = h.pooled = false; h.rag = null; h.bones[0] = h.out = h.harm = h.leak = h.float = 0; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
+    if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = h.pooled = h.dead = h.gone = false; h.rag = h.wreck = null; h.bones[0] = h.out = h.harm = h.leak = h.float = 0; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
     return h;
   }
   /** Whether somebody is on their own feet and free to do something about it. */
@@ -83,7 +88,7 @@ export class Falls {
   /** Hurt by something in particular, at a place, sent some way. All on the patch. */
   strike(f: Folk, damage: number, at: THREE.Vector3, dv: THREE.Vector3, wide: number) {
     const h = this.begin(f), was = h.harm;
-    h.harm += damage; h.leak = Math.min(9, h.leak + damage * 0.09);
+    h.harm += damage; h.leak = Math.min(9, h.leak + damage * 0.09); if (h.harm >= FATAL) h.dead = true;
     const R = this.drop(f);
     if (!R) return false;
     R.push(at, dv, wide); h.out = Math.max(h.out, Math.min(75, 5 + h.harm * 0.75));
@@ -104,7 +109,9 @@ export class Falls {
     h.stage = 'fly'; h.t = 0; h.limp = true; h.said = false; h.pooled = false;
     return h.rag;
   }
-  private stop(f: Folk) { f.hit = null; this.down.delete(f); }
+  /** Somebody who was past help has been helped, now that nobody is looking. */
+  onHeal: (f: Folk) => void = () => {};
+  private stop(f: Folk) { if (f.hit?.dead) this.onHeal(f); f.hit = null; this.down.delete(f); }
   private world = { floor: (x: number, y: number, z: number) => this.floor(x, y, z) };
   clear() { for (const f of [...this.down]) this.stop(f); }
   /** The patch has been laid somewhere else. */
@@ -124,14 +131,14 @@ export class Falls {
         R.at(Rag.pelvis, b); b.y = this.floor(b.x, b.y + 0.3, b.z);
         h.off.copy(b).sub(a); h.y0 = b.y; h.out -= dt; q1.copy(NONE);
         R.lend(b, v0.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)), h.bones, 0, 1);
-        A[11] = h.harm > 45 ? 1 : 0;
+        A[11] = h.harm > 45 || h.dead ? 1 : 0;
         if (h.leak > 0) {
           h.leak -= dt * 0.8;
           if (h.stage === 'fly' && Math.random() < dt * 5) this.onMess(f, v0.copy(b), 'drip', 0.03 + Math.random() * 0.07);
-          if (R.asleep && !h.pooled) { h.pooled = true; R.at(Rag.neck, v0).setY(b.y); this.onMess(f, v0, 'pool', 0.16 + 0.07 * h.leak); }
+          if (R.asleep && !h.pooled) { h.pooled = true; R.at(Rag.neck, v0).setY(b.y); this.onMess(f, v0, 'pool', 0.28 + 0.1 * h.leak); }
         }
         if (h.stage === 'fly' && ((R.asleep && h.t > 0.6) || h.t > 7)) { h.stage = 'lie'; h.t = 0; }
-        else if (h.stage === 'lie' && h.t > 1.1 && h.out <= 0) {
+        else if (h.stage === 'lie' && h.t > 1.1 && h.out <= 0 && !h.dead) {
           // They sit up toward their own feet, or push themselves up off their face.
           R.chest(v0, v1); const face = v0.y > 0 ? -1 : 1;
           if (Math.hypot(v1.x, v1.z) > 0.1) h.yaw = Math.atan2(face * v1.x, face * v1.z);

@@ -8,7 +8,7 @@ import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
  * drawn (render/citystreet.ts) and what stops a walker come from the same list.
  */
 export type FitKind =
-  | 'tree' | 'bush' | 'bench' | 'bin' | 'planter' | 'bikes' | 'kiosk' | 'shelter' | 'post' | 'hydrant' | 'column' | 'board' | 'news' | 'cabinet' | 'vent' | 'cart' | 'parklet' | 'sign' | 'charger' | 'signal' | 'bollard'
+  | 'tree' | 'bush' | 'bench' | 'bin' | 'planter' | 'bikes' | 'kiosk' | 'shelter' | 'post' | 'hydrant' | 'cabinet' | 'vent' | 'cart' | 'parklet' | 'sign' | 'charger' | 'signal' | 'bollard'
   | 'stall' | 'table' | 'string' | 'lamp' | 'hedge' | 'bed' | 'lawn' | 'pool' | 'jet' | 'statue' | 'urn' | 'tier' | 'stage' | 'pavilion' | 'swing' | 'slide' | 'dome' | 'mat' | 'board8' | 'piece' | 'rock' | 'reeds' | 'rug' | 'sail'
   | 'inlay' | 'crates' | 'barrels' | 'skip' | 'washing' | 'tank' | 'flag';
 /** Something standing at x, z in block metres, turned by `a`: its front looks along (-sin a, cos a). Half sizes are its own. */
@@ -19,21 +19,21 @@ interface Zone { x: number; z: number; hx: number; hz: number }
 /** Kerb things along a pavement: half length, half depth, height, solid, narrowest pavement. */
 const KERB: Partial<Record<FitKind, readonly [number, number, number, boolean, number]>> = {
   tree: [0.6, 0.6, 0.1, false, 0], planter: [1.5, 0.45, 0.6, false, 0], bench: [0.95, 0.3, 0.5, false, 0], bin: [0.3, 0.28, 1, true, 0], bikes: [1.9, 0.5, 1, true, 0], post: [0.3, 0.26, 1.3, true, 0], hydrant: [0.18, 0.18, 0.8, false, 0],
-  board: [0.75, 0.16, 2.5, true, 0], news: [0.7, 0.28, 1.2, true, 0], cabinet: [0.7, 0.26, 1.5, true, 0], vent: [1.1, 0.4, 0.1, false, 0], parklet: [3.2, 0.6, 1, false, 0], charger: [0.22, 0.2, 1.6, true, 0], sign: [0.12, 0.12, 3, false, 0],
-  column: [0.75, 0.75, 4, true, 6], kiosk: [1.7, 1.05, 3, true, 6], shelter: [2.6, 0.75, 2.7, true, 6], cart: [1.2, 0.7, 2.4, true, 6],
+  cabinet: [0.7, 0.26, 1.5, true, 0], vent: [1.1, 0.4, 0.1, false, 0], parklet: [3.2, 0.6, 1, false, 0], charger: [0.22, 0.2, 1.6, true, 0], sign: [0.12, 0.12, 3, false, 0],
+  kiosk: [1.7, 1.05, 3, true, 6], shelter: [2.6, 0.75, 2.7, true, 6], cart: [1.2, 0.7, 2.4, true, 6],
 };
 type Mix = readonly (readonly [FitKind, number])[];
 /** A people's own habits first, then what the temper of the town adds. */
 const HABIT: Record<HullStyle, Mix> = {
-  brass: [['tree', 3], ['bench', 2], ['post', 1.2], ['news', 1], ['planter', 2], ['column', 2.5], ['kiosk', 2.5], ['hydrant', 1], ['bin', 1.4], ['cart', 2], ['bikes', 1]],
-  clean: [['tree', 3], ['bikes', 2], ['bench', 1.8], ['board', 1.4], ['charger', 1.5], ['planter', 2.6], ['shelter', 2.5], ['bin', 1.4], ['kiosk', 1.6], ['cabinet', 0.6]],
-  patched: [['cabinet', 2], ['news', 1.2], ['cart', 3], ['vent', 2], ['hydrant', 1.2], ['bin', 2], ['bikes', 2], ['kiosk', 3], ['tree', 0.8], ['board', 1.2], ['planter', 0.8]],
-  crystal: [['tree', 2.4], ['bench', 1.6], ['board', 1.6], ['planter', 2.4], ['column', 1.8], ['shelter', 2], ['bin', 1], ['charger', 1], ['bikes', 0.8]],
+  brass: [['tree', 3], ['bench', 2], ['post', 1.2], ['planter', 2], ['kiosk', 2.5], ['hydrant', 1], ['bin', 1.4], ['cart', 2], ['bikes', 1]],
+  clean: [['tree', 3], ['bikes', 2], ['bench', 1.8], ['charger', 1.5], ['planter', 2.6], ['shelter', 2.5], ['bin', 1.4], ['kiosk', 1.6], ['cabinet', 0.6]],
+  patched: [['cabinet', 2], ['cart', 3], ['vent', 2], ['hydrant', 1.2], ['bin', 2], ['bikes', 2], ['kiosk', 3], ['tree', 0.8], ['planter', 0.8]],
+  crystal: [['tree', 2.4], ['bench', 1.6], ['planter', 2.4], ['shelter', 2], ['bin', 1], ['charger', 1], ['bikes', 0.8]],
   organic: [['tree', 6], ['planter', 4], ['bench', 2.6], ['bikes', 1.4], ['cart', 1.6], ['bin', 1], ['shelter', 1.4], ['kiosk', 1.4], ['post', 0.6]],
 };
 const EXTRA: Record<CityLook['temper'], Mix> = {
-  market: [['cart', 3], ['parklet', 2.4], ['news', 1]], garden: [['planter', 3], ['tree', 3], ['bench', 1.5]], works: [['cabinet', 2], ['vent', 2], ['bin', 1]],
-  neon: [['board', 4], ['vent', 1.4], ['kiosk', 1.5], ['parklet', 1.4]], old: [['parklet', 2.4], ['post', 1.2], ['bench', 1], ['planter', 1.4]], grand: [['column', 1.6], ['planter', 2], ['bench', 1.4], ['shelter', 1]],
+  market: [['cart', 3], ['parklet', 2.4]], garden: [['planter', 3], ['tree', 3], ['bench', 1.5]], works: [['cabinet', 2], ['vent', 2], ['bin', 1]],
+  neon: [['vent', 1.4], ['kiosk', 1.5], ['parklet', 1.4]], old: [['parklet', 2.4], ['post', 1.2], ['bench', 1], ['planter', 1.4]], grand: [['planter', 2], ['bench', 1.4], ['shelter', 1]],
 };
 
 /** Angle whose front looks along a direction. */
@@ -87,12 +87,12 @@ class Plan {
         const [x, z] = at(p + r.range(-0.5, 0.5), k === 'tree' ? Math.min(1.15, room - 0.5) : deep);
         this.put(k, x, z, hx, hz, t, solid, k === 'shelter' ? inward + Math.PI : inward);
       }
-      // Corners: a signal facing whoever drives up, bollards, and here and there a post that knows the way.
+      // Corners: a signal facing whoever drives up, bollards, and now and then a post that points to the port.
       for (const e of [-1, 1]) {
         const c = roadHalf(crossA + (e > 0 ? 1 : 0)), p = e * (L / 2 - c - 4.7), [x, z] = at(p, 0.45);
         this.put('signal', x, z, 0.1, 0.1, rh > 8 ? 6.4 : 3.6, false, along ? toward(0, -e) : toward(-e, 0));
         for (let i = 0; i < 2; i++) { const [bx, bz] = at(e * (L / 2 - c - 6.2 - i * 2), 0.3); this.put('bollard', bx, bz, 0.09, 0.09, 0.95); }
-        if (e * s > 0 && r.chance(0.7)) { const [sx, sz] = at(e * (L / 2 - c - 11.2), 0.6); this.put('sign', sx, sz, 0.12, 0.12, 3.2, false, inward); }
+        if (e * s > 0 && r.chance(0.2)) { const [sx, sz] = at(e * (L / 2 - c - 11.2), 0.6); this.put('sign', sx, sz, 0.12, 0.12, 3.2, false, inward); }
       }
     }
   }

@@ -21,11 +21,6 @@ const OWN: Record<HomeId, Partial<Paints>> = {
   drayhorse: { wall: [0.54, 0.44, 0.27], low: [0.42, 0.21, 0.04], floor: [0.27, 0.15, 0.072], ceil: [0.42, 0.36, 0.27], trim: [0.1, 0.22, 0.2], cloth: [0.07, 0.17, 0.16], lamp: [1, 0.8, 0.56] },
   palatine: { wall: [0.36, 0.35, 0.31], low: [0.05, 0.07, 0.12], floor: [0.19, 0.1, 0.05], ceil: [0.34, 0.31, 0.26], frame: [0.12, 0.075, 0.045], trim: [0.55, 0.34, 0.11], cloth: [0.045, 0.065, 0.15], lamp: [1, 0.81, 0.6] },
 };
-const LINES: Partial<Record<string, string[]>> = {
-  any: ['Mind the plant', 'This panel is load bearing', 'Not a step. All right, once', 'Tap twice, then apologise', 'Fixed it. Mostly', 'Good view from here', 'Hum along', 'You were here'],
-  corridor: ['Socks slide best here', 'Home that way. Also that way'], galley: ['The kettle has seniority', 'Soup is a drink', 'Wash your own cup'], bunks: ['Sleep is optional and lovely', 'Shh'], engine: ['If it purrs, leave it', 'Warmest room. Socks welcome', 'Do not feed the reactor'], hold: ['Bend your knees, if fitted', 'Contents: somebody else\'s', 'One more will fit'],
-  cockpit: ['Everything out there is yours to look at'], bridge: ['Bring everybody home'], armoury: ['Hopefully not', 'Sign here. And here'], stores: ['You did not see this'], ops: ['Breathe out first', 'Say sorry afterwards'], medbay: ['There, there', 'Biscuits in drawer two'], quarters: ['Feet up'], airlock: ['Keys. Lamp. Trousers?', 'Outside: large'],
-};
 /** Rooms the grease reaches. */
 const rough = (r: Room) => r.kind === 'hold' || r.kind === 'engine' || r.kind === 'airlock';
 
@@ -57,7 +52,7 @@ export function homeTaste(id: HomeId): Taste {
   };
   const metal = (r: Room) => rough(r) || r.kind === 'ops' || r.kind === 'armoury';
   return {
-    door: H.plank, ambient: 0.36, paint: (r) => (r ? { ...base, ...by[r.kind] } : base), lines: LINES, light,
+    door: H.plank, ambient: 0.36, paint: (r) => (r ? { ...base, ...by[r.kind] } : base), light,
     floor: (r) => (metal(r) ? K.deck : r.kind === 'medbay' ? K.tile : H.boards),
     dado: (r) => (id === 'bulwark' || metal(r) || r.kind === 'medbay' ? null : H.plank),
   };

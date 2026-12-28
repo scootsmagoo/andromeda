@@ -57,6 +57,7 @@ export class Hud {
   private foeBars = el('div', '', el('div', 'a', this.foeA), el('div', 'h', this.foeH));
   private foe = el('div', 'hud-foe', this.foeN, this.foeBars, this.foeS);
   private flash = el('div', 'hud-flash');
+  private wet = el('div', 'hud-wet');
   private cross = el('div', 'hud-cross', el('i'), el('i'), el('i'), el('i'), el('s'));
   private barkN = el('b');
   private barkT = el('span');
@@ -78,7 +79,7 @@ export class Hud {
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.flash, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
+    this.root.append(this.flash, this.wet, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
     parent.append(this.root);
   }
 
@@ -140,6 +141,30 @@ export class Hud {
     (this.foeA.parentElement as HTMLElement).style.display = f.armoured ? '' : 'none';
     this.foeA.style.transform = `scaleX(${f.shield.toFixed(3)})`;
     this.foeH.style.transform = `scaleX(${f.hull.toFixed(3)})`;
+  }
+  /** Somebody's blood on the visor, `k` 0 to 1 of it, in whatever colour theirs is. It runs down and dries off in a few seconds. */
+  splash(k: number, rgb: readonly [number, number, number]) {
+    while (this.wet.childElementCount > 4) this.wet.firstElementChild!.remove();
+    const c = document.createElement('canvas'), W = (c.width = 640), H = (c.height = 360), x = c.getContext('2d');
+    if (!x) return;
+    const css = (dim: number) => `rgb(${rgb.map((v) => Math.round(255 * Math.min(1, v * dim) ** 0.4545)).join(' ')})`, r = (a: number, b: number) => a + (b - a) * Math.random();
+    const blob = (px: number, py: number, s: number) => {
+      x.beginPath();
+      for (let i = 0, n = 26, w = r(0, 9), o = r(0.75, 1), t = r(0, 3); i <= n; i++) { const a = (i / n) * Math.PI * 2, q = s * (1 + 0.07 * Math.sin(a * 4 + w) + 0.06 * Math.sin(a * 7 + w * 2) + 0.05 * Math.sin(a * 11 + w * 3)), X = Math.cos(a) * q, Y = Math.sin(a) * q * o; x.lineTo(px + X * Math.cos(t) - Y * Math.sin(t), py + X * Math.sin(t) + Y * Math.cos(t)); }
+      x.fill();
+    };
+    // It comes from one side and leaves the middle clear enough to see who is next.
+    const a0 = r(0, Math.PI * 2);
+    for (let i = 0; i < 3 + 9 * k; i++) {
+      const a = a0 + r(-1.1, 1.1), d = r(0.62, 1.05), px = W * (0.5 + 0.5 * d * Math.cos(a)), py = H * (0.5 + 0.5 * d * Math.sin(a)), s = r(4, 9 + 24 * k) * r(0.4, 1);
+      x.fillStyle = css(r(0.45, 0.8)); blob(px, py, s);
+      for (let j = 0; j < 16; j++) { const b = a + r(-0.6, 0.6), e = s * r(1.2, 6); blob(px + Math.cos(b) * e, py + Math.sin(b) * e, s * r(0.04, 0.2)); }
+      if (s > 9 && r(0, 1) < 0.6) { const w = s * r(0.1, 0.2), l = s * r(1.5, 5); x.fillRect(px - w / 2, py, w, l); blob(px, py + l, w * 0.9); }
+      x.fillStyle = 'rgb(255 255 255 / 0.10)'; blob(px - s * 0.3, py - s * 0.35, s * 0.22);
+    }
+    c.style.setProperty('--k', String(Math.min(0.88, 0.45 + 0.5 * k)));
+    c.onanimationend = () => c.remove();
+    this.wet.append(c);
   }
   /** Red round the edges for hull hits, blue for the shield. */
   setFlash(hurt: number, ping: number) {

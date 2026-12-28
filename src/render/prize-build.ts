@@ -8,7 +8,7 @@ import { K, Kit, type Livery, type Signs } from './stationkit';
 /** Turns a plan into something to look at: panelled walls, ribs, lamps and furniture, with the lamplight baked in, shadows and all. */
 
 /** What an owner with taste may change: colours room by room, the wall signs, what floors and dados are made of, and the lamps. */
-export interface Taste { paint(r: Room | null): Paints; lines?: Partial<Record<string, string[]>>; floor?(r: Room): number | null; dado?(r: Room): number | null; /** What doors are faced with, and how bright it is where no lamp reaches. */ door?: number; ambient?: number; /** Hangs its own lamps and says so. */ light?(b: Build, r: Room): boolean }
+export interface Taste { paint(r: Room | null): Paints; floor?(r: Room): number | null; dado?(r: Room): number | null; /** What doors are faced with, and how bright it is where no lamp reaches. */ door?: number; ambient?: number; /** Hangs its own lamps and says so. */ light?(b: Build, r: Room): boolean }
 interface Lamp { x: number; y: number; z: number; c: Rgb; p: number; r: number; alarm: boolean }
 export interface Paints { wall: Rgb; low: Rgb; floor: Rgb; ceil: Rgb; frame: Rgb; ink: Rgb; trim: Rgb; steel: Rgb; cloth: Rgb; lamp: Rgb; tone: Rgb; mixed: number }
 export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -29,14 +29,6 @@ export function paints(L: Livery, pirate: boolean): Paints {
     default: return { ...base, wall: [0.33, 0.27, 0.21], low: mix(L.alt, [0.12, 0.13, 0.13], 0.4), floor: [0.1, 0.094, 0.088], ceil: [0.17, 0.155, 0.135], frame: [0.085, 0.08, 0.075], cloth: [0.32, 0.15, 0.05], lamp: [1, 0.8, 0.54], tone: [1, 0.66, 0.3] };
   }
 }
-
-const LINES: Record<string, string[]> = {
-  any: ['Mind your head', 'If found, return to deck', 'Not a step', 'Ask before pulling', 'This panel is fine', 'Do not lick', 'Inspected by nobody', 'Lift with your legs', 'Somebody labelled this'],
-  corridor: ['Walk, unless on fire', 'Keep left. No, the other left', 'Days since last boarding: 0'], galley: ['Your mother is not aboard', 'Label your lunch', 'Soup is a drink', 'The kettle has seniority'],
-  bunks: ['Snoring is a team sport', 'Day shift is sleeping', 'Boots off'], engine: ['Loud is normal. Quiet is not', 'Do not feed the reactor', 'If it glows, it owes'], hold: ['Contents: yes', 'Max load: optimistic', 'Stack responsibly'], ore: ['It is only rocks', 'Rocks in. Money out', 'No swimming'],
-  cockpit: ['No refunds past this point', 'Eyes on the big dark bit'], bridge: ['Bring everybody home', 'The captain is probably right'], armoury: ['Sign for it', 'Count them again', 'Point the other way'], stores: ['Take one, tell someone', 'Spares for the spares'], ops: ['Think, then shoot'], medbay: ['Please bleed tidily', 'You were warned'],
-  office: ['Receipts or it never happened', 'No credit'], quarters: ['Knock'], lobby: ['Welcome aboard. Wipe your boots', 'All visitors must exist'], airlock: ['Check seal. Check it again', 'Other side: nothing'], cabin: ['Seats four, comfortably two'],
-};
 
 export class Build {
   readonly rooms: { room: Room; k: Kit; marks: [from: number, to: number, what: number][] }[] = [];
@@ -255,7 +247,6 @@ export class Build {
     if (put < 0.16) { // a panel that has been off and on again
       k.mat(mix(C.wall, [0.5, 0.48, 0.44], 0.15), K.metal, 5).box(u, y0 + h * 0.1, 0.014, w * 0.86, h * 0.8, 0.03, 0.012);
       k.mat(C.steel, K.metal); for (const a of [-1, 1]) for (const b of [0.17, 0.83]) k.at(u + a * (w * 0.43 - 0.05), y0 + h * b, 0.03, () => k.lathe([[0.016, 0], [0.012, 0.01], [0, 0.01]], 6), 0, Math.PI / 2);
-      if (w > 0.7) this.stencil(rng.pick(['A-1', 'B-7', 'C-12', 'K-4', 'O2', 'H2O', 'V 28', 'Aux', 'LV-9']), u + w * 0.2, y0 + h * 0.3, 0.032, 0.1, [0.32, 0.3, 0.27]);
     } else if (put < 0.3) { // conduits, a valve
       const n = 2 + rng.int(0, 2); for (let q = 0; q < n; q++) { const x = u + (q - (n - 1) / 2) * 0.13; k.mat(rng.pick([C.steel, C.trim, C.frame, [0.3, 0.16, 0.07] as Rgb]), K.metal, q).rod([x, y0 - 0.05, 0.05], [x, y1, 0.05], 0.035 + 0.02 * rng.next(), 8); }
       k.mat(C.frame, K.metal); for (const q of [0.2, 0.75]) k.box(u, y0 + h * q, 0.055, n * 0.14 + 0.06, 0.05, 0.11, 0.01);
@@ -270,10 +261,8 @@ export class Build {
     } else if (put < 0.74 && rough) { // webbing, with bags stuffed behind it
       for (let q = 0; q < 3; q++) k.mat(rng.pick([C.cloth, [0.2, 0.17, 0.11], [0.1, 0.12, 0.1], [0.24, 0.23, 0.2]] as Rgb[]), K.leaf, q).ball(u + (q - 1) * w * 0.27, y0 + 0.26 + 0.14 * (q % 2), 0.06, w * 0.17, 9, 0.2);
       k.mat([0.3, 0.2, 0.05], K.leaf); for (let q = 0; q < 6; q++) { const x = u - w * 0.44 + (q / 5) * w * 0.88; k.box(x, y0, 0.155, 0.022, h * 0.75, 0.008); } for (let q = 0; q < 4; q++) k.box(u, y0 + (q / 3) * h * 0.73, 0.16, w * 0.9, 0.022, 0.008);
-    } else if (put < 0.86) { // advice
-      const said = this.taste?.lines ?? LINES, all = [...(said[r.kind] ?? []), ...(said[r.kind] ?? []), ...said.any!], s = rng.pick(all), pw = Math.min(w * 0.88, 1.3);
-      k.mat(rng.chance(0.5) ? mix(C.trim, C.ink, 0.25) : [0.4, 0.37, 0.3], K.metal, 4).box(u, y0 + h * 0.36, 0.014, pw, 0.24, 0.02, 0.006); this.stencil(s, u, y0 + h * 0.36 + 0.12, 0.028, 0.13, [0.72, 0.69, 0.62], pw * 0.9);
-      if (rough) { k.mat([0.42, 0.04, 0.02], K.metal).at(u - w * 0.3, 0.98, 0.1, () => k.lathe([[0, 0], [0.065, 0], [0.065, 0.36], [0.03, 0.42], [0.02, 0.48], [0, 0.48]], 12)); k.mat(C.ink, K.metal).box(u - w * 0.3, 1.1, 0.03, 0.15, 0.05, 0.06); }
+    } else if (put < 0.86 && rough) { // something to put the fire out with
+      k.mat([0.42, 0.04, 0.02], K.metal).at(u - w * 0.3, 0.98, 0.1, () => k.lathe([[0, 0], [0.065, 0], [0.065, 0.36], [0.03, 0.42], [0.02, 0.48], [0, 0.48]], 12)); k.mat(C.ink, K.metal).box(u - w * 0.3, 1.1, 0.03, 0.15, 0.05, 0.06);
     } else { // quilting
       k.mat(mix(C.wall, home ? C.cloth : [0.42, 0.4, 0.36], home ? 0.3 : 0.25), K.metal, 6); const n = Math.max(1, Math.round(w / 0.5)); for (let q = 0; q < n; q++) for (let j = 0; j < 2; j++) k.box(u - w / 2 + ((q + 0.5) * w) / n, y0 + (j * h) / 2, 0.028, w / n - 0.02, h / 2 - 0.02, 0.06, 0.028);
     }
@@ -302,7 +291,7 @@ export class Build {
         if (i === 4) { for (let r = 1; r < 4; r++) { g.beginPath(); g.arc(63, 64, r * 12, 0, 7); g.stroke(); } bar(80, 42, 5, 5); bar(44, 74, 4, 4); g.beginPath(); g.moveTo(63, 64); g.lineTo(96, 40); g.stroke(); }
         if (i === 5) for (let q = 0; q < 7; q++) { bar(10, 28 + q * 11, 6, 6); bar(22, 29 + q * 11, 40 + ((q * 29) % 50), 4, 0.6); }
         if (i === 6) { g.beginPath(); g.arc(63, 78, 36, Math.PI, 0); g.stroke(); g.beginPath(); g.moveTo(63, 78); g.lineTo(38, 58); g.stroke(); bar(24, 90, 78, 6, 0.4); }
-        if (i === 7) { bar(14, 90, 98, 5); g.fillText('EMPTY. AGAIN.', 30, 60); }
+        if (i === 7) { bar(14, 90, 98, 5); bar(30, 48, 66, 14, 0.3); }
         g.restore();
       }
     }).uv;

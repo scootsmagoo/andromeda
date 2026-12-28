@@ -3,7 +3,8 @@ import { clamp, damp, lerp, saturate, smoothstep, type Rgb } from '../core/math'
 import { Rng } from '../core/rng';
 import { FxFollow, SlowWork, sdfMesh, smin, type Sdf } from './life';
 import { patchLit, type LitUniforms } from './lit';
-import { Figures } from './figures';
+import type { Limb } from '../game/gore';
+import { Figures, type Ground, type Piece } from './figures';
 import type { Doing } from './figure-pose';
 import type { World } from './world';
 
@@ -682,6 +683,14 @@ export class Crowd {
   wound(i: number, at: { x: number; y: number; z: number }, size: number, rgb: Rgb) { if (this.kind[i] !== ROBOT) this.figures.wound(i, at, size, rgb); }
   tint(i: number, rgb: Rgb, k: number) { if (this.kind[i] !== ROBOT) this.figures.tint(i, rgb, k); }
   clean(i: number) { this.figures.clean(i); }
+  /** Takes something off whoever is in slot `i`. False if it is not that sort of body, or not here yet. */
+  sever(i: number, limb: Limb, vel: THREE.Vector3, rgb: Rgb, burst = false) { return this.kind[i] !== ROBOT && this.figures.ready && this.figures.sever(i, limb, vel, rgb, burst); }
+  /** Where it used to be, and which way that looks. */
+  stump(i: number, limb: Limb, at: THREE.Vector3, out: THREE.Vector3) { return this.figures.cutOf(i, limb, at, out); }
+  /** Forgets whatever is lying about. */
+  sweep() { this.figures.pieces.length = 0; }
+  get pieces(): readonly Piece[] { return this.figures.pieces; }
+  set ground(g: Ground | null) { this.figures.ground = g; }
 
   update(dt: number, time: number, w: Walkers, camLocal: THREE.Vector3): void {
     this.u.uTime.value = time % 3600;
@@ -694,7 +703,7 @@ export class Crowd {
     for (const s of this.dim) if (s) s.n = 0;
     const n = Math.min(w.count, this.max), L = this.look, at = this.shadeGeo.attributes.aAt!.array as Float32Array, ups = this.shadeGeo.attributes.aUp!.array as Float32Array, sz = this.shadeGeo.attributes.aSize!.array as Float32Array;
     const F = this.figures.ready ? this.figures : null;
-    F?.begin(dt);
+    F?.begin(dt, camLocal);
     let close = 0, shades = 0;
     for (let i = 0; i < n; i++) {
       if (w.scale && w.scale[i]! <= 0) continue;

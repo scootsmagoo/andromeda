@@ -4,12 +4,16 @@ import { Rng, hash32 } from '../core/rng';
 import { ACT, Crowd, type Walkers } from '../render/crowd';
 import { BLOOD } from '../render/guards';
 import { Props } from '../render/crowd-props';
+import type { Ground } from '../render/figures';
+import { Gore } from '../render/gore';
+import type { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
 import { FACTIONS } from '../universe/civ';
 import type { CityLayout } from '../universe/citylayout';
 import type { KeeperRole, Post } from '../universe/keepers';
 import { properName } from '../universe/names';
-import type { Fall, Folk } from './falls';
+import { GROWN, type Fall, type Folk } from './falls';
+import type { Limb } from './gore';
 import type { Footing } from './footing';
 import { keeperAt, type Keeper } from './keepers';
 import { StreetLife } from './streetlife';
@@ -27,7 +31,7 @@ export interface Company {
 }
 interface Soul { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; face: THREE.Vector3; seed: number; h: number; look: number; live: boolean }
 /** Somebody behind a counter. They keep the first slots in the crowd. */
-interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number; folk?: Folk }
+interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number; folk?: Folk; /** Nobody is near enough to see what becomes of them. */ far?: boolean }
 /** Somebody waiting about by the counters for the player in particular. */
 export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number }
 /** Slots kept for them, and how close a customer has to be before they look up. */
@@ -100,7 +104,7 @@ export class People {
     if (!this.street) return [];
     all.length = 0;
     for (const s of this.street.people) all.push(s);
-    this.clerks.forEach((c, i) => { if (!c.guest) return; const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: 1, here: 0, seed: this.data.seed[i]! }); f.here = this.data.scale![i]! > 0 ? 1 : 0; all.push(f); });
+    this.clerks.forEach((c, i) => { if (!c.guest) return; const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: 1, here: 0, seed: this.data.seed[i]! }); f.here = (this.data.scale![i]! > 0 || f.hit?.gone) && !(f.hit?.dead && c.far) ? 1 : 0; all.push(f); });
     return all;
   }
   private slotOf(f: Folk): number { const s = (f as { slot?: number }).slot; return s !== undefined ? s : this.clerks.findIndex((c) => c.folk === f); }
@@ -114,6 +118,12 @@ export class People {
   /** What somebody is full of. */
   blood(f: Folk): Rgb { return BLOOD[this.crowd.sort(this.slotOf(f))] ?? BLOOD[0]!; }
   wound(f: Folk, at: THREE.Vector3, size: number) { const i = this.slotOf(f); if (i >= 0) this.crowd.wound(i, tmp.copy(at).sub(this.anchor), size, this.blood(f)); }
+  /** Takes something off somebody. `vel` in planet axes; `gore` is whoever keeps the mess. */
+  sever(gore: Gore, f: Folk, limb: Limb, vel: THREE.Vector3, burst: boolean) { return f.scale >= GROWN && gore.sever(f, this.slotOf(f), limb, vel, this.blood(f), burst); }
+  /** Everything back where it was. The clinic charges by the limb. */
+  heal(f: Folk) { const i = this.slotOf(f); if (i >= 0) this.crowd.clean(i); }
+  /** For whoever draws what is spilt: `to` and `way` go from the planet's axes to theirs. */
+  spill(T: Tracers, to: (p: THREE.Vector3) => THREE.Vector3, way: (d: THREE.Vector3) => THREE.Vector3) { return new Gore(this.crowd, T, (p) => to(p.add(this.anchor)), way); }
   tint(f: Folk, rgb: Rgb, k: number) { const i = this.slotOf(f); if (i >= 0) this.crowd.tint(i, rgb, k); }
   /** Writes somebody down where they have been thrown instead of where they ought to be. */
   private fallen(i: number, h: Fall) {
@@ -121,8 +131,10 @@ export class People {
     tmp.copy(h.pos).sub(this.anchor).toArray(D.pos, i * 3); h.face.toArray(D.dir, i * 3); D.speed[i] = h.speed;
     D.act!.set(h.act, i * ACT); h.turn.toArray(D.tumble!, i * 5); D.tumble![i * 5 + 4] = h.high;
     D.idle![i] = 0; D.rag!.set(h.bones, i * 46);
+    if (h.gone) D.scale![i] = 0;
   }
   private props: Props | null = null;
+  private lie: Ground = { up: new THREE.Vector3(0, 1, 0), gravity: 9.8, alt: (p) => { lo.copy(p).add(this.anchor); return this.on.height(lo) - this.on.floor(lo); } };
 
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
   private open() {
@@ -165,6 +177,7 @@ export class People {
       const { pos, face } = c.post, d = pos.distanceTo(f), up = this.on.up(pos, upv);
       // Not through the floor of another deck.
       D.scale![i] = d < 170 && !(c.guest && this.gone.has(c.guest.id)) ? c.guest?.look.scale ?? 1 : 0;
+      c.far = d > 130;
       c.look += ((d < NOTICE ? 1 : 0) - c.look) * damp(4, dt);
       aim.copy(f).sub(pos).addScaledVector(up, -aim.dot(up));
       const to = aim.lengthSq() > 0.01 ? Math.atan2(dir.copy(face).cross(aim.normalize()).dot(up), face.dot(aim)) : 0;
@@ -228,7 +241,7 @@ export class People {
         this.souls.push(s);
       }
     }
-    if (f.distanceToSquared(this.anchor) > 300 * 300) this.anchor.copy(f);
+    if (f.distanceToSquared(this.anchor) > 300 * 300) { this.anchor.copy(f); this.crowd.sweep(); }
     const D = this.data, up = upv;
     let n = this.clerks.length;
     this.turn++;
@@ -306,6 +319,7 @@ export class People {
       this.group.position.copy(this.anchor).applyQuaternion(this.on.quat).add(this.on.pos).sub(camWorld);
     }
     this.group.updateMatrixWorld();
+    this.lie.up.copy(this.on.up(this.anchor, up)); this.lie.gravity = this.on.gravity; this.crowd.ground = this.lie;
     // Night streets still have lamps over them.
     const b = this.on.body;
     const night = b ? 1 - smoothstep(-0.08, 0.12, up.copy(focusWorld).sub(b.pos).normalize().dot(b.sunDir)) : 0;
@@ -334,7 +348,7 @@ export class People {
   /** The same for whoever is waiting for the player, `d` metres off. */
   waiting(focusWorld: THREE.Vector3): { guest: Guest; d: number; pos: THREE.Vector3 }[] {
     const f = this.on.toLocal(focusWorld, foc);
-    return this.clerks.flatMap(({ guest, post }) => (guest && !this.gone.has(guest.id) ? [{ guest, d: post.pos.distanceTo(f), pos: this.over(post.pos) }] : []));
+    return this.clerks.flatMap(({ guest, post, folk }) => (guest && !folk?.hit?.dead && !this.gone.has(guest.id) ? [{ guest, d: post.pos.distanceTo(f), pos: this.over(post.pos) }] : []));
   }
 
   /** Whoever is around, nearest first, for the display. */
@@ -353,7 +367,7 @@ export class People {
   nearest(focusWorld: THREE.Vector3, reach: number): { id: number; pos: THREE.Vector3 } | null {
     const f = this.on.toLocal(focusWorld, foc);
     if (this.street) {
-      const near = this.street.people.reduce<{ s: StreetLife['people'][0]; d: number } | null>((b, s) => { const d = s.p.distanceTo(f); return d < (b?.d ?? reach) && !s.plays ? { s, d } : b; }, null);
+      const near = this.street.people.reduce<{ s: StreetLife['people'][0]; d: number } | null>((b, s) => { const d = s.p.distanceTo(f); return d < (b?.d ?? reach) && !s.plays && !s.hit?.dead ? { s, d } : b; }, null);
       return near && { id: near.s.seed, pos: near.s.p.clone() };
     }
     let best: Soul | null = null, bd = reach;
@@ -384,4 +398,4 @@ export class People {
 }
 const all: Folk[] = [];
 const p0 = (p: Path) => p.length < 1.5;
-const tmp = new THREE.Vector3(), foc = new THREE.Vector3(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), upv = new THREE.Vector3();
+const lo = new THREE.Vector3(), tmp = new THREE.Vector3(), foc = new THREE.Vector3(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), upv = new THREE.Vector3();

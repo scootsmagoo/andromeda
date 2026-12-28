@@ -9,7 +9,7 @@ import type { Thing } from '../game/munitions';
 /** Everything small arms do to the air and the walls: one draw for all the light, smoke and soot, one for spent cases. */
 
 const enum P { Glow, Streak, Smoke, Ring, Star, Scorch, Shell, Light, Drop, Stain, Mist, Flame, Frost, Hole, Bubble, Blade, Shard }
-const MOTES = 1500, MARKS = 72, STAINS = 190, CASES = 48, WHOLE = MOTES + MARKS + STAINS;
+const MOTES = 2600, MARKS = 72, STAINS = 460, CASES = 48, MEAT = 170, WHOLE = MOTES + MARKS + STAINS;
 
 interface Mote {
   kind: P; x: number; y: number; z: number; vx: number; vy: number; vz: number; drag: number; fall: number;
@@ -23,6 +23,8 @@ interface Mote {
 }
 interface Case { x: number; y: number; z: number; vx: number; vy: number; vz: number; q: THREE.Quaternion; ax: THREE.Vector3; w: number; t: number; s: number; red: number; floor: number }
 
+/** A bit of somebody. Too small to say which bit. */
+interface Lump { x: number; y: number; z: number; vx: number; vy: number; vz: number; q: THREE.Quaternion; ax: THREE.Vector3; w: number; t: number; sx: number; sy: number; sz: number; r: number; g: number; b: number; floor: number; rgb: readonly [number, number, number]; hits: number }
 /** What each maker's shots look like: linear rgb, thickness of the streak in metres. */
 export const SHOT: Record<ArmId, { rgb: readonly [number, number, number]; w: number }> = {
   sidearm: { rgb: [1, 0.56, 0.18], w: 0.016 }, carbine: { rgb: [0.25, 0.68, 1], w: 0.013 }, scatter: { rgb: [1, 0.42, 0.1], w: 0.009 },
@@ -187,6 +189,8 @@ export class Tracers {
   private n = 0;
   private mesh: THREE.Mesh;
   private brass: THREE.InstancedMesh;
+  private lumps: Lump[] = [];
+  private meat: THREE.InstancedMesh;
   private u = { uGain: { value: 1 }, uTime: { value: 0 }, uAmb: { value: new THREE.Color(0.3, 0.3, 0.3) } };
   private trash: { dispose(): void }[] = [];
 
@@ -212,8 +216,14 @@ export class Tracers {
     this.brass.count = 0;
     this.brass.frustumCulled = false;
     this.solid.add(this.brass);
+    const mg = new THREE.IcosahedronGeometry(1, 1), mp = mg.getAttribute('position'), mm = patchLit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0 }), lit);
+    for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), y = mp.getY(i), z = mp.getZ(i), k = 0.78 + 0.3 * Math.sin(x * 4.1 + y * 6.3) * Math.cos(z * 5.7 - x * 2.2); mp.setXYZ(i, x * k, y * k, z * k); }
+    mg.computeVertexNormals();
+    this.meat = new THREE.InstancedMesh(mg, mm, MEAT);
+    this.meat.setColorAt(0, new THREE.Color(1, 1, 1)); this.meat.count = 0; this.meat.frustumCulled = false; this.meat.receiveShadow = true;
+    this.solid.add(this.meat);
     world.scene.add(this.solid);
-    this.trash.push(quad, g, m, cg, cm, this.brass);
+    this.trash.push(quad, g, m, cg, cm, this.brass, mg, mm, this.meat);
   }
 
   private mote(kind: P, p: THREE.Vector3, rgb: readonly [number, number, number], k: number, dur: number, s0: number, s1 = s0): Mote {
@@ -326,7 +336,7 @@ export class Tracers {
   /** Where one meets somebody who has blood in them. `wet` is how badly, 0 to 1; the colour is theirs. */
   bleed(pos: THREE.Vector3, dir: THREE.Vector3, wet: number, rgb: readonly [number, number, number]) {
     if (!Tracers.gore || wet <= 0) return;
-    const n = Math.round(5 + 26 * wet), low = this.floor(pos.x, pos.y, pos.z), v0 = 1.6 + 4.2 * Math.sqrt(wet);
+    const n = Math.round(8 + 40 * wet), low = this.floor(pos.x, pos.y, pos.z), v0 = 1.6 + 4.2 * Math.sqrt(wet);
     for (let i = 0; i < 2 + 4 * wet; i++) {
       const m = this.mote(P.Mist, pos, rgb, 1.2, rnd(0.25, 0.6), 0.05, rnd(0.12, 0.3) * (0.7 + 0.6 * wet)), v = rnd(0.4, 2.6);
       m.alpha = 0.34; m.drag = 4; m.fall = 1.5;
@@ -342,16 +352,64 @@ export class Tracers {
     const wall = wet > 0.15 ? this.wall?.(pos, dir, 1.2 + 1.8 * wet) : null;
     if (wall) {
       b.copy(pos).addScaledVector(dir, wall.d);
-      this.stain(b, wall.normal, rnd(0.22, 0.42) * (0.6 + 0.7 * wet) * (1 + wall.d * 0.15), rgb, 1);
+      this.stain(b, wall.normal, rnd(0.26, 0.5) * (0.6 + 0.9 * wet) * (1 + wall.d * 0.15), rgb, 1);
       // And what runs down from it.
       if (Math.abs(wall.normal.y) < 0.4) for (let i = 0; i < 2 + wet * 3; i++) { const s = this.mote(P.Drop, c.copy(b).addScaledVector(wall.normal, 0.015).add(a.set(rnd(-0.15, 0.15) * Math.abs(wall.normal.z), rnd(-0.1, 0.1), rnd(-0.15, 0.15) * Math.abs(wall.normal.x))), rgb, 1, rnd(3, 7), 0.006, 0.004); s.len = -3; s.alpha = 1; s.vy = -rnd(0.03, 0.12); s.ny = rnd(0.02, 0.05); s.drag = 0.4; }
     }
+    if (wet > 0.45) this.chunks(pos, dir, Math.round(rnd(0.5, 1 + 4 * wet)), 0.7, rgb);
     if (low !== null && wet > 0.3) this.stain(b.set(pos.x + dir.x * rnd(0.3, 1.1), low, pos.z + dir.z * rnd(0.3, 1.1)), Y, rnd(0.2, 0.36) * (0.6 + wet), rgb, 1);
+  }
+  /** Out of an open end, in time with a heart: `k` 0 to 1, called every frame while it lasts. */
+  spurt(pos: THREE.Vector3, dir: THREE.Vector3, k: number, dt: number, rgb: readonly [number, number, number]) {
+    if (!Tracers.gore || k <= 0.02) return;
+    const low = this.floor(pos.x, pos.y, pos.z);
+    for (let n = dt * 150 * k + Math.random(); n >= 1; n--) {
+      const s = this.mote(P.Drop, pos, rgb, 1, rnd(0.8, 1.5), rnd(0.007, 0.017), 0.004), v = (1 + 3.1 * k) * rnd(0.75, 1.1), w = 0.1;
+      s.len = 0.03; s.drag = 0.3; s.fall = 9.8; s.alpha = 1;
+      [s.vx, s.vy, s.vz] = [(dir.x + rnd(-w, w)) * v, (dir.y + rnd(-w, w)) * v, (dir.z + rnd(-w, w)) * v];
+      if (low !== null) { s.low = low; s.spot = Math.random() < 0.13 ? rnd(0.05, 0.13) : 0; }
+    }
+    if (Math.random() < dt * 9 * k) { const m = this.mote(P.Mist, pos, rgb, 1.2, 0.4, 0.04, 0.16); m.alpha = 0.3; m.drag = 3; [m.vx, m.vy, m.vz] = [dir.x, dir.y, dir.z]; }
+  }
+  /** Pieces, thrown about `dir`; `force` 1 is a good firm shot. Some of it is bone. */
+  chunks(pos: THREE.Vector3, dir: THREE.Vector3, count: number, force: number, rgb: readonly [number, number, number], big = 1) {
+    if (!Tracers.gore) return;
+    const low = this.floor(pos.x, pos.y, pos.z) ?? pos.y - 1.2;
+    for (let i = 0; i < count; i++) {
+      if (this.lumps.length >= MEAT) this.lumps.shift();
+      const bone = Math.random() < 0.2, s = (bone ? rnd(0.008, 0.016) : rnd(0.012, 0.038)) * big, v = force * rnd(1.2, 5), w = 0.55, k = rnd(1.6, 3.2);
+      this.lumps.push({
+        x: pos.x + rnd(-0.06, 0.06), y: pos.y + rnd(-0.06, 0.06), z: pos.z + rnd(-0.06, 0.06), vx: (dir.x + rnd(-w, w)) * v, vy: (dir.y + rnd(-w, w)) * v + rnd(0.4, 2.4) * Math.sqrt(force), vz: (dir.z + rnd(-w, w)) * v,
+        q: new THREE.Quaternion().setFromAxisAngle(a.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), rnd(0, 6)), ax: new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), w: rnd(4, 20), t: 0,
+        sx: s * (bone ? rnd(2, 4) : rnd(0.8, 1.7)), sy: s * rnd(0.6, 1), sz: s, r: bone ? 0.5 : rgb[0] * k + 0.015, g: bone ? 0.42 : rgb[1] * k + 0.006, b: bone ? 0.3 : rgb[2] * k + 0.006, floor: low, rgb, hits: 0,
+      });
+    }
+  }
+  /** Somebody, all over the place. */
+  mince(pos: THREE.Vector3, dir: THREE.Vector3, rgb: readonly [number, number, number], size = 1) {
+    if (!Tracers.gore) return;
+    this.chunks(pos, a.copy(dir).multiplyScalar(0.5).clone(), 46, 1.5, rgb, 1.45 * size);
+    for (let i = 0; i < 4; i++) { const w = rnd(0, TAU); this.bleed(pos, a.set(Math.cos(w), rnd(-0.1, 0.5), Math.sin(w)).add(b.copy(dir).multiplyScalar(0.5)).normalize().clone(), 1, rgb); }
+    for (let i = 0; i < 16; i++) { const m = this.mote(P.Mist, pos, rgb, 1.3, rnd(0.6, 1.4), 0.15, rnd(0.5, 1.1) * size); m.alpha = 0.5; m.drag = 3; m.fall = 0.8; [m.vx, m.vy, m.vz] = [rnd(-3, 3), rnd(-0.5, 2.5), rnd(-3, 3)]; }
+    const low = this.floor(pos.x, pos.y, pos.z);
+    if (low !== null) { this.stain(b.set(pos.x, low, pos.z), Y, 1.15 * size, rgb, 1); this.stain(b, Y, 0.6 * size, rgb, 0.2, 3); }
+  }
+  /** What a robot has instead: springs, washers, a surprising amount of tin. */
+  scrap(pos: THREE.Vector3, dir: THREE.Vector3, count: number) {
+    const had = this.lumps.length, gore = Tracers.gore; Tracers.gore = true;
+    this.chunks(pos, dir, count, 1, [0.01, 0.009, 0.01]); Tracers.gore = gore;
+    for (const l of this.lumps.slice(Math.min(had, this.lumps.length - count))) { const k = rnd(0.1, 0.45); l.r = l.g = l.b = k; l.sx *= 1.4; l.sy *= 0.4; l.hits = 9; }
+    this.spray(pos, dir, [1, 0.72, 0.4], count * 3, 5, 1.1);
+  }
+  /** Whether something wet is underfoot, and what colour. */
+  puddle(x: number, y: number, z: number): readonly [number, number, number] | null {
+    for (const s of this.stains) if (s && s.ny > 0.7 && s.s0 > 0.16 && s.t < 60 && Math.abs(s.y - y) < 0.3 && (s.x - x) ** 2 + (s.z - z) ** 2 < (s.s0 * 0.6) ** 2) return [s.r / this.rich, s.g / this.rich, s.b / this.rich];
+    return null;
   }
   /** On whatever is there. `ragged` 1 for thrown, 0 for poured; `slow` seconds to get to its full size. */
   stain(pos: THREE.Vector3, n: THREE.Vector3, size: number, rgb: readonly [number, number, number], ragged: number, slow = 0) {
     if (!Tracers.gore) return;
-    this.stains[this.stainAt] = { kind: P.Stain, x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, drag: slow, fall: 0, t: 0, dur: 95, s0: size, s1: size, r: rgb[0] * this.rich, g: rgb[1] * this.rich, b: rgb[2] * this.rich, alpha: 1, seed: Math.random(), len: ragged, nx: n.x, ny: n.y, nz: n.z };
+    this.stains[this.stainAt] = { kind: P.Stain, x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, drag: slow, fall: 0, t: 0, dur: 260, s0: size, s1: size, r: rgb[0] * this.rich, g: rgb[1] * this.rich, b: rgb[2] * this.rich, alpha: 1, seed: Math.random(), len: ragged, nx: n.x, ny: n.y, nz: n.z };
     this.stainAt = (this.stainAt + 1) % STAINS;
   }
   /** Somebody who is burning: call every frame with somewhere on them. */
@@ -540,6 +598,7 @@ export class Tracers {
     this.mesh.visible = this.n > 0;
     for (const x of Object.values(this.at)) { x.clearUpdateRanges(); x.addUpdateRange(0, this.n * 4); x.needsUpdate = this.n > 0; }
 
+    this.fling(dt);
     let i = 0;
     for (const o of this.cases) {
       o.t += dt;
@@ -559,8 +618,32 @@ export class Tracers {
     if (i) { this.brass.instanceMatrix.needsUpdate = true; this.brass.instanceColor!.needsUpdate = true; }
   }
 
+  private fling(dt: number) {
+    let i = 0;
+    for (const o of this.lumps) {
+      o.t += dt;
+      if (o.t < 5) {
+        o.vy -= 9.8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+        if (o.y < o.floor + o.sy * 0.7 && o.vy < 0) {
+          o.y = o.floor + o.sy * 0.7;
+          if (o.hits++ < 2 && o.vy < -1) this.stain(a.set(o.x, o.floor, o.z), Y, rnd(1.6, 3.4) * o.sx, o.rgb, 1);
+          o.vy *= -0.24; o.vx *= 0.45; o.vz *= 0.45; o.w *= 0.4;
+          if (Math.abs(o.vy) < 0.35) { o.vx = o.vz = o.vy = o.w = 0; o.t = 5; }
+        }
+        o.q.premultiply(q.setFromAxisAngle(o.ax, o.w * dt));
+      }
+      const k = Math.min(1, (90 - o.t) * 0.5);
+      if (k <= 0) continue;
+      this.meat.setMatrixAt(i, m4.compose(a.set(o.x, o.y, o.z), o.q, sc.set(o.sx * k, o.sy * k, o.sz * k)));
+      this.meat.setColorAt(i++, b2.setRGB(o.r, o.g, o.b));
+    }
+    if (this.lumps.length && this.lumps[0]!.t > 90) this.lumps = this.lumps.filter((o) => o.t < 90);
+    this.meat.count = i; this.meat.visible = i > 0;
+    if (i) { this.meat.instanceMatrix.needsUpdate = true; this.meat.instanceColor!.needsUpdate = true; }
+  }
+
   /** Sweeps the place clean. */
-  clear() { this.stains.length = this.stainAt = 0; this.motes.length = this.marks.length = this.cases.length = 0; this.mark = 0; }
+  clear() { this.stains.length = this.stainAt = 0; this.motes.length = this.marks.length = this.cases.length = this.lumps.length = 0; this.mark = 0; }
   dispose() {
     this.world.fx.remove(this.fx);
     this.world.scene.remove(this.solid);

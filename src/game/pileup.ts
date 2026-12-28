@@ -475,8 +475,8 @@ export class Pileup {
       this.planet!.group.add(group); this.sim.add(body);
       this.bits.push({ body, group, thing: t, h, age: 0 });
       if (this.bits.length > BITS) this.sweep(0);
-      if (f.k === 'hydrant' || f.k === 'column') { this.spouts.push({ x: v2.x, y: v2.y, z: v2.z, t: 22 }); if (this.spouts.length > 3) this.spouts.shift(); }
-      if (f.k === 'lamp' || f.k === 'signal' || f.k === 'charger' || f.k === 'board') { this.fx?.burst(Puff.Spark, 16, v2.x, v2.y + Math.min(h, 7) * 0.9, v2.z, b.vx * 0.2, 1.5, b.vz * 0.2, 4); this.fx?.burst(Puff.Glass, 10, v2.x, v2.y + Math.min(h, 7) * 0.9, v2.z, b.vx * 0.3, 1, b.vz * 0.3, 2); }
+      if (f.k === 'hydrant') { this.spouts.push({ x: v2.x, y: v2.y, z: v2.z, t: 22 }); if (this.spouts.length > 3) this.spouts.shift(); }
+      if (f.k === 'lamp' || f.k === 'signal' || f.k === 'charger') { this.fx?.burst(Puff.Spark, 16, v2.x, v2.y + Math.min(h, 7) * 0.9, v2.z, b.vx * 0.2, 1.5, b.vz * 0.2, 4); this.fx?.burst(Puff.Glass, 10, v2.x, v2.y + Math.min(h, 7) * 0.9, v2.z, b.vx * 0.3, 1, b.vz * 0.3, 2); }
       if (big || f.k === 'planter' || f.k === 'urn') this.fx?.burst(Puff.Leaf, big ? 26 : 12, v2.x, v2.y + (f.k === 'tree' ? 4 : 0.6), v2.z, b.vx * 0.3, 2.5, b.vz * 0.3, big ? 5 : 3);
       this.kerb?.forget(t);
     }

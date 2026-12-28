@@ -9,6 +9,8 @@ import { carry, seat, type Seat } from './android-hold';
 import { ACT, Crowd, STATURE, type Walkers } from './crowd';
 import type { LitUniforms } from './lit';
 import { ArmRack, armModel, lyingArm, reloadCurve } from './sidearms';
+import { Gore } from './gore';
+import type { Limb } from '../game/gore';
 import { Tracers } from './tracers';
 import type { World } from './world';
 
@@ -45,7 +47,7 @@ const FRIENDS = 6, KIND: Rgb = [0.3, 0.85, 1];
 interface Body { d: Dress; size: number; hit: number; struck: THREE.Vector3; force: number; act: Float32Array; slot: number;
   /** Springs: the trunk thrown one way and then the other by a blow. Turn, tip, and how fast each. */
   sx: number; sz: number; vx: number; vz: number; lastFlinch: number;
-  /** Seconds until the next drip, and how much more there is to come. */ drip: number; leak: number; pooled: boolean }
+  /** Seconds until the next drip, and how much more there is to come. */ drip: number; leak: number; pooled: boolean; step?: { at: THREE.Vector3; left: boolean } }
 /** What people are full of, by the shape they are. Robots are full of oil. */
 export const BLOOD: Rgb[] = [[0.12, 0.004, 0.004], [0.12, 0.004, 0.004], [0.12, 0.004, 0.004], [0.1, 0.008, 0.004], [0.012, 0.035, 0.12], [0.01, 0.009, 0.01]];
 const RIME: Rgb = [0.62, 0.8, 0.92], SOOT: Rgb = [0.018, 0.015, 0.013];
@@ -58,7 +60,9 @@ export class FightScene implements FightView {
   /** Bodies and guns, in the arena's axes, camera-relative. */
   readonly group = new THREE.Group();
   readonly crowd: Crowd;
+  readonly gore: Gore;
   private rack: ArmRack;
+  private ownStep = { at: new THREE.Vector3(), left: false };
   private walkers: Walkers;
   private bodies = new Map<Guard | Comrade, Body>();
   private shields: Rgb;
@@ -71,6 +75,7 @@ export class FightScene implements FightView {
     this.shields = [lerp(light[0], 0.3, 0.45), lerp(light[1], 0.65, 0.45), lerp(light[2], 1, 0.45)];
     this.tracers = new Tracers(world, lit);
     this.crowd = new Crowd(world, lit, this.group, max);
+    this.gore = new Gore(this.crowd, this.tracers);
     this.rack = new ArmRack(world, max * 2, lit);
     this.group.add(this.rack.group);
     world.scene.add(this.group);
@@ -101,6 +106,27 @@ export class FightScene implements FightView {
     this.tracers.dust(pos, UP, Math.min(1, speed / 9));
     const B = this.bodies.get(who);
     if (B && B.leak > 0 && speed > 3) this.tracers.stain(pos, UP, 0.12 + 0.03 * Math.min(speed, 9), BLOOD[B.d.cast]!, 1);
+  }
+  sever(who: Guard, limb: Limb, vel: THREE.Vector3, burst: boolean): boolean {
+    const B = this.bodies.get(who);
+    if (!B || B.d.cast === 5) { if (B) this.tracers.scrap(a.copy(who.pos).setY(who.pos.y + 1.1), c.copy(vel).normalize(), 5); return false; }
+    B.leak = 6;
+    return this.gore.sever(who, B.slot, limb, vel, BLOOD[B.d.cast]!, burst);
+  }
+  blood(who: Guard): Rgb | null { return BLOOD[this.bodies.get(who)?.d.cast ?? 0] ?? null; }
+  /** All of them, everywhere. */
+  gib(who: Guard, pos: THREE.Vector3, dir: THREE.Vector3): boolean {
+    const B = this.bodies.get(who);
+    if (!B || !Tracers.gore) return false;
+    if (B.d.cast === 5) { this.tracers.scrap(pos, dir, 34); return true; }
+    for (const l of ['head', 'armR', 'armL', 'legR', 'legL', 'foreR', 'foreL', 'shinR', 'shinL'] as const) if (!who.woe?.wreck || !who.woe.wreck.off.has(l)) {
+      // Whatever goes with something larger goes with it.
+      if (/^(fore|shin)/.test(l) && !who.woe?.wreck?.off.has(l.replace('fore', 'arm').replace('shin', 'leg') as Limb)) continue;
+      const w = Math.random() * Math.PI * 2; this.gore.sever(who, B.slot, l, new THREE.Vector3(Math.cos(w), 0.9 + Math.random() * 0.8, Math.sin(w)).addScaledVector(dir, 0.6).multiplyScalar(2.5 + Math.random() * 3), BLOOD[B.d.cast]!, false);
+    }
+    this.gore.close(who);
+    this.tracers.mince(pos, dir, BLOOD[B.d.cast]!, B.size);
+    return true;
   }
   shatter(who: Guard, pos: THREE.Vector3, dir: THREE.Vector3) { const B = this.bodies.get(who); this.tracers.crumble(pos, dir, 1.6 * (B?.size ?? 1), RIME); }
   blast(pos: THREE.Vector3, normal: THREE.Vector3) { this.tracers.blast(pos, normal); }
@@ -144,11 +170,27 @@ export class FightScene implements FightView {
     D.count = n;
     f.drops.forEach((d) => this.drop(d));
     this.rack.end();
+    this.crowd.ground = this.under ??= Gore.floor((x, y, z) => this.tracers.floor(x, y, z), (p, d, max) => this.tracers.wall?.(p, d, max) ?? null, f.arena.gravity ?? 9.8);
     this.crowd.update(dt, time, D, f.toLocal(cam, v));
+    this.gore.update(dt);
+    this.walkAbout(f);
     for (const b of f.bolts) this.tracers.bolt(b.arm, b.pos, b.dir, !!b.by);
     for (const t of f.munitions.things) this.tracers.thing(t);
     if (f.charge > 0.02 && f.hasMuzzle && !f.scoped) this.tracers.gather(f.muzzle, f.charge);
     this.tracers.update(dt, time);
+  }
+
+  private under: ReturnType<typeof Gore.floor> | null = null;
+  /** Whoever goes through it takes some of it along. */
+  private walkAbout(f: Firefight) {
+    const tread = (who: object, feet: THREE.Vector3, s: { at: THREE.Vector3; left: boolean }) => {
+      a.copy(feet).sub(s.at).setY(0); const l = a.length();
+      if (l < 0.68) return;
+      if (l < 3) { this.gore.tread(who, feet, d.copy(a).divideScalar(l), (s.left = !s.left)); }
+      s.at.copy(feet);
+    };
+    tread(this, f.standsAt, this.ownStep);
+    for (const [g, B] of this.bodies) if (g.state !== 'down' && !f.rags.has(g as Guard)) tread(g, g.pos, (B.step ??= { at: g.pos.clone(), left: false }));
   }
 
   private pose(f: Firefight, g: Guard | Comrade, B: Body, i: number, dt: number, time: number) {
@@ -166,7 +208,7 @@ export class FightScene implements FightView {
     const breath = Math.sin(time * 1.6 + i * 2), speed = Math.hypot(g.vel.x, g.vel.z);
     const drop = S.legL * 0.46 * L.crouch + 0.012;
     // The trunk: side on when aiming, thrown by hits, curled behind cover.
-    const lean = lerp(0.03, two ? 0.12 : 0.05, L.aim) + 0.42 * L.crouch * (1 - 0.35 * L.aim) - 0.12 * L.flinch * L.fz - 1.1 * B.sz - 0.06 * L.kick * L.aim - L.pitch * 0.25 * L.aim;
+    const lean = lerp(0.03, two ? 0.12 : 0.05, L.aim) + 0.42 * L.crouch * (1 - 0.35 * L.aim) * (1 - 0.7 * L.hands) - 0.12 * L.flinch * L.fz - 1.1 * B.sz - 0.06 * L.kick * L.aim - L.pitch * 0.25 * L.aim;
     const twist = -(two ? 0.5 : 0.14) * L.aim - 0.15 * L.flinch * L.fx - 1.5 * B.sx;
     const drawn = g.armed ? L.drawn : 0;
     // Where the shoulders have got to, against the android's that `carry` knows.
@@ -186,6 +228,9 @@ export class FightScene implements FightView {
       const h = smoothstep(0, 1, L.hands), up = S.shY - drop + S.upper * 0.95 + 0.008 * Math.sin(time * 13 + i);
       a.lerp(c.set(S.shX + 0.17, up, -0.13), h);
       b.lerp(c.set(-S.shX - 0.17, up + 0.03, -0.12), h);
+      // It gets tiring. On their knees they put them on their head.
+      const rest = h * smoothstep(0.5, 1, L.crouch), top = S.headY - drop + 0.075 + 0.006 * Math.sin(time * 17 + i * 3);
+      a.lerp(c.set(0.085, top, 0.03), rest); b.lerp(c.set(-0.085, top, 0.035), rest);
       wr = Math.max(wr, h);
       wl = Math.max(wl, h);
     }
@@ -255,9 +300,9 @@ export class FightScene implements FightView {
     if (B.drip <= 0) {
       // A trail, for whoever is still walking.
       B.drip = 0.16 + Math.random() * 0.4 / (0.4 + B.leak * 0.3);
-      if (!rag || !rag.asleep) { part(Rag.pelvis); T.stain(b.set(a.x + (Math.random() - 0.5) * 0.3, low, a.z + (Math.random() - 0.5) * 0.3), UP, 0.03 + Math.random() * 0.06, BLOOD[B.d.cast]!, 1); }
+      if (!rag || !rag.asleep) { part(Rag.pelvis); T.stain(b.set(a.x + (Math.random() - 0.5) * 0.3, low, a.z + (Math.random() - 0.5) * 0.3), UP, 0.04 + Math.random() * 0.09, BLOOD[B.d.cast]!, 1); }
     }
-    if (rag?.asleep && !B.pooled && g.state === 'down') { B.pooled = true; part(Rag.neck); T.stain(b.set(a.x, low, a.z), UP, 0.34 + Math.min(B.leak, 5) * 0.075, BLOOD[B.d.cast]!, 0.12, 7); }
+    if (rag?.asleep && !B.pooled && g.state === 'down') { B.pooled = true; part(Rag.neck); T.stain(b.set(a.x, low, a.z), UP, 0.5 + Math.min(B.leak, 6) * 0.11, BLOOD[B.d.cast]!, 0.12, 7); }
   }
 
   private drop(d: Drop) {
@@ -285,4 +330,4 @@ export class FightScene implements FightView {
 
 const UP = new THREE.Vector3(0, 1, 0);
 const gun: Seat = seat(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), v = new THREE.Vector3(), one = new THREE.Vector3();
-const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), body = new THREE.Quaternion(), m4 = new THREE.Matrix4();
+const d = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), body = new THREE.Quaternion(), m4 = new THREE.Matrix4();

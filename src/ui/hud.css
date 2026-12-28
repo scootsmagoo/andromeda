@@ -16,6 +16,11 @@
 kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padding: 5px 7px; text-align: center; border-radius: 3px; background: rgb(243 238 230 / 0.92); color: #17151b; text-shadow: none; }
 .hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: 80vw; transition: opacity 0.4s; }
 .hud-hint:empty { opacity: 0; }
+.hud-force { position: absolute; left: 50%; top: 116px; width: 300px; transform: translateX(-50%); text-align: center; font-size: 18px; visibility: hidden; }
+.hud-force.on { visibility: visible; }
+.hud-force b { display: block; margin-bottom: 7px; font-weight: 500; }
+.hud-force span { display: block; height: 6px; background: rgb(14 13 18 / 0.72); border-radius: 3px; overflow: hidden; }
+.hud-force i { display: block; height: 100%; background: var(--gold); transform-origin: left; }
 .hud-toasts { position: absolute; left: 36px; top: 34px; display: grid; gap: 8px; width: 330px; }
 .hud-toast { background: var(--panel); border-radius: 4px; padding: 9px 13px; text-shadow: none; animation: toast 6s forwards; }
 .hud-toast b { display: block; font-weight: 600; }

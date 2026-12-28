@@ -27,6 +27,9 @@ export class Hud {
   private prompt = el('div', 'hud-prompt');
   private promptKey = '';
   private hint = el('div', 'hud-hint');
+  private forceN = el('b');
+  private forceF = el('i');
+  private force = el('div', 'hud-force', this.forceN, el('span', '', this.forceF));
   private toasts = el('div', 'hud-toasts');
   private bannerT = el('b');
   private bannerS = el('span');
@@ -75,7 +78,7 @@ export class Hud {
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.flash, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint);
+    this.root.append(this.flash, this.layer, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
     parent.append(this.root);
   }
 
@@ -187,6 +190,13 @@ export class Hud {
     if (k === this.promptKey) return;
     this.promptKey = k;
     this.prompt.replaceChildren(...list.map(([key, text]) => el('span', '', el('kbd', '', key), text)));
+  }
+  /** How far through somebody's airlock, 0 to 1, or null. */
+  setForce(k: number | null, what = '') {
+    this.force.classList.toggle('on', k !== null);
+    if (k === null) return;
+    setText(this.forceN, what);
+    this.forceF.style.transform = `scaleX(${k.toFixed(3)})`;
   }
   setHint(t: string) {
     setText(this.hint, t);

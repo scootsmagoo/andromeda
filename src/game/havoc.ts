@@ -171,7 +171,8 @@ export class Havoc {
       }
       // Too fast, or more than what is left of her can take.
       const knock = closing > 6 ? this.owed + this.whole() * 0.5 * (closing / FATAL) ** 2 : 0;
-      if (closing >= FATAL || knock >= this.d.combat.shield + this.d.combat.hull) { f.pos.copy(this.toWorld(at, b)); this.crash(s.o, s.v, s.at, nrm.clone(), spot, vel, closing); return true; }
+      if (closing >= FATAL && this.d.combat.untouchable) { this.plough(s.o, s.v, s.at, nrm.clone(), spot, vel, closing); continue; }
+      if (!this.d.combat.untouchable && (closing >= FATAL || knock >= this.d.combat.shield + this.d.combat.hull)) { f.pos.copy(this.toWorld(at, b)); this.crash(s.o, s.v, s.at, nrm.clone(), spot, vel, closing); return true; }
       // Off along the wall.
       const left = end.clone().sub(at);
       left.addScaledVector(nrm, -left.dot(nrm));
@@ -219,7 +220,7 @@ export class Havoc {
       if (was > 3) continue;
       // From above it is a roof, from the side a wall.
       const flat = vel.clone().addScaledVector(up, -vel.dot(up)), n = d < 2.5 || flat.lengthSq() < 1 ? up : flat.clone().normalize().negate(), closing = Math.max(0, -vel.dot(n)), spot = p.clone().addScaledVector(n, -f.perf.radius * 0.24);
-      if (closing >= FATAL) { this.boom(spot, vel); this.d.lost({ how: How.mark, title: 'You are still here', line: 'You flew into a house. The people who live there had stepped out to look at the noise, which was you.', fee: this.charge(1500, How.fall), secs: 6 }); return true; }
+      if (closing >= FATAL && !this.d.combat.untouchable) { this.boom(spot, vel); this.d.lost({ how: How.mark, title: 'You are still here', line: 'You flew into a house. The people who live there had stepped out to look at the noise, which was you.', fee: this.charge(1500, How.fall), secs: 6 }); return true; }
       if (n === up) f.pos.addScaledVector(b.copy(up).applyQuaternion(B.quat), d); else f.pos.copy(from);
       vel.addScaledVector(n, closing * 1.1 + 2);
       f.vel.copy(vel).applyQuaternion(B.quat);
@@ -280,6 +281,18 @@ export class Havoc {
     if (how >= How.hole) this.siren = 2.6;
     this.d.lost({ how, title: 'You are still here', line: pick(OUT[kind]), fee, secs: how === How.fall ? 13 : how === How.top ? 12 : how === How.flat ? 8 : how === How.hole ? 9 : 5.5 });
   }
+  /** With nothing able to hurt her, it is the building that gives way. */
+  private plough(o: Block, v: Vol, at: Vec3, n: THREE.Vector3, spot: THREE.Vector3, vel: THREE.Vector3, closing: number) {
+    const f = this.d.flight, R = f.perf.radius, P = power(R * 2, closing * 0.7 + vel.length() * 0.3), did = this.break(o, v, this.entry(o, at, n, R * 0.25), vel, (vs, y) => grade(vs, y, P, o.kind)), how = did?.w.how ?? How.mark, fee = this.charge(did?.V ?? 0, how);
+    // Whatever is left of this block lets her through until she is out of the other side.
+    for (const q of [v, ...this.city!.layout.solid(o)]) this.slim.set(q, this.frame + 120);
+    this.boom(spot, vel);
+    vel.multiplyScalar(0.92);
+    f.shake = 1;
+    this.d.street()?.scare(spot, 60 + (did?.H ?? 20));
+    if (how >= How.hole && this.siren <= 0) this.siren = 2.6;
+    if (fee) this.d.tell('Straight through', `Everybody was out in time. The city has sent a bill for ${fee.toLocaleString('en-US')} cr.`);
+  }
   private charge(V: number, how: HowId) {
     if (!V) return 0;
     const fee = bill(V, how, this.d.deals.p.credits);
@@ -314,7 +327,7 @@ export class Havoc {
   /** The ground came up. True if that was the end of the ship. */
   ground(closing: number): boolean {
     const f = this.d.flight;
-    if (closing < FATAL) { if (closing > TOUCH) { const C = this.d.combat, n = this.whole() * 0.5 * (closing / FATAL) ** 2, s = Math.min(n, C.shield); if (s > 0) C.take(s, f.pos.clone(), this.d.me()); if (n - s > 0.5) C.take(n - s, f.pos.clone(), this.d.me()); } return this.d.deals.fitout.hull <= 0; }
+    if (closing < FATAL || this.d.combat.untouchable) { if (closing > TOUCH) { const C = this.d.combat, n = this.whole() * 0.5 * (closing / FATAL) ** 2, s = Math.min(n, C.shield); if (s > 0) C.take(s, f.pos.clone(), this.d.me()); if (n - s > 0.5) C.take(n - s, f.pos.clone(), this.d.me()); } return this.d.deals.fitout.hull <= 0; }
     const n = f.body, l = n.toLocal(f.pos, V()), wet = !!n.def.ocean && n.heightAt(l.clone().normalize()) < 0;
     this.d.combat.ord.explode(f.pos.clone(), V(), Math.max(26, Math.min(f.perf.radius * 1.4, 110)));
     if (this.body === n && this.show) { this.show.chips(l, l.clone().normalize(), 0.8, 26, [0.2, 0.17, 0.13]); this.d.street()?.scare(l, 120); }

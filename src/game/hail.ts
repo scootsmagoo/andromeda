@@ -23,6 +23,7 @@ const YES = ['Come across. Wipe your feet.', 'A visitor! Quick, everybody look b
 const NO = ['We would rather you did not.', 'No visitors. It is nothing personal. It is a bit personal.', 'Our captain says no, and she is standing right here pointing at the word no.', 'We are washing our hull.'];
 const FOLD = ['All right! All right. Stopping. Please do not scratch the paint.', 'We surrender. Is there a form?', 'Engines off. Guns off. Kettle off. Come aboard.', 'You win. Nobody here is paid enough for this.'];
 const SCORN = ['You and whose ship?', 'That is adorable. Goodbye.', 'We took a vote. It was unanimous. It was also rude.', 'I have had toothaches more frightening than you.'];
+const DARE = ['You would not.', 'The door is locked. It is a very good door.', 'Is that a grapple? Why have you got a grapple?', 'We are going to stand behind the door and be extremely disappointed in you.'];
 const WORK = ['Same run, eleven years. I know every rock by name. Gerald is my favourite.', 'We are carrying something. We are not sure what. It hums.', 'Three weeks out, two to go, one book on board. It has no last page.', 'The money is bad, but the windows are excellent.'];
 const PIRATE = ['We are listening. We are also aiming.', 'Is this about the ship? We found the ship.', 'Make it quick, we are robbing you.'];
 
@@ -34,6 +35,8 @@ export interface HailHooks {
   stopped(c: Contact, guest: boolean): void;
   /** Has the ship fly itself over to them. */
   approach(c: Contact): void;
+  /** What they say to somebody who means to come in without being asked. */
+  dared(c: Contact, line: string): void;
   /** Lets the ship go on its way. */
   release(c: Contact): void;
   end(): void;
@@ -55,7 +58,7 @@ export class Hail {
   }
   private pick(list: readonly string[]) { return list[this.said++ % list.length]!; }
 
-  private view(line: string) {
+  private view(line: string, refused = false) {
     const c = this.contact!, d = this.deals, pirate = c.side === PIRATE_SIDE, options: TalkOption[] = [];
     if (c.adrift) options.push({ label: 'Stand by. We are coming across', note: 'The ship flies you there', off: c.boardable ? undefined : 'There is no way in', pick: () => this.go(c) });
     else if (c.hove) options.push({ label: 'Stay there. We are coming across', note: 'The ship flies you there', pick: () => this.go(c) }, { label: 'Carry on, then', pick: () => { this.on.release(c); this.bye(); } });
@@ -68,13 +71,14 @@ export class Hail {
         options.push({ label: `Would ${cr(toll)} change your mind?`, off: d.p.credits < toll ? 'You do not have it' : undefined, pick: () => { d.earn(-toll); this.on.traffic()?.calm(); this.view('It would! Pleasure robbing you. Same time next week?'); } });
       }
     }
+    if (refused) options.unshift(this.barge(c));
     options.push({ label: 'Out', pick: () => this.bye() });
     const v: TalkView = { name: c.title || c.name, title: c.title ? `${c.name}, ${c.kind}` : c.kind, css: FACTIONS[c.faction]?.css ?? (pirate ? '#ff8a70' : undefined), radio: true, line, options };
     this.talk.open(v);
   }
 
   private ask(c: Contact) {
-    if (!welcomes(c, this.deals.p.standing[c.side] ?? 0) || !this.on.traffic()?.heave(c.id, true)) return this.view(this.pick(NO));
+    if (!welcomes(c, this.deals.p.standing[c.side] ?? 0) || !this.on.traffic()?.heave(c.id, true)) return this.view(this.pick(NO), true);
     this.on.stopped(c, true);
     this.closing(c, this.pick(YES), true);
   }
@@ -89,12 +93,16 @@ export class Hail {
     if (lawful && t?.heard(c.pos)) t.trespass(c.id);
     this.closing(c, this.pick(SCORN), false);
   }
+  /** They have said no, and that is not the end of it. */
+  private barge(c: Contact): TalkOption {
+    return { label: 'Then I am coming in anyway', note: 'We fly up close. Then hold L', off: c.boardable ? undefined : 'There is no way in', pick: () => { const line = this.pick(DARE); this.go(c); this.on.dared(c, line); } };
+  }
   private go(c: Contact) {
     this.bye();
     this.on.approach(c);
   }
   private closing(c: Contact, line: string, agreed: boolean) {
-    this.talk.open({ name: c.title || c.name, title: c.kind, css: FACTIONS[c.faction]?.css, radio: true, line, options: [...(agreed ? [{ label: 'Take us alongside', note: 'The ship flies itself', pick: () => this.go(c) }] : []), { label: 'Out', note: agreed ? 'Fly up close yourself, then press L' : 'Shoot out the engines and ask again', pick: () => this.bye() }] });
+    this.talk.open({ name: c.title || c.name, title: c.kind, css: FACTIONS[c.faction]?.css, radio: true, line, options: [...(agreed ? [{ label: 'Take us alongside', note: 'The ship flies itself', pick: () => this.go(c) }] : [this.barge(c)]), { label: 'Out', note: agreed ? 'Fly up close yourself, then press L' : 'Or shoot out the engines, and ask again', pick: () => this.bye() }] });
   }
   bye() {
     if (!this.contact) return;

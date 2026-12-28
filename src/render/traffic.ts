@@ -1250,6 +1250,8 @@ export class Traffic {
   gather(ids: string[], at: THREE.Vector3) { for (const id of ids) { const f = this.ship(id)?.fight; if (f) { f.at.copy(at); f.camp = true; } } }
   /** Gone, with no fuss: the player is flying it now. */
   remove(id: string) { const s = this.ship(id); if (s) { s.dead = true; this.drop(s); } }
+  /** The end of one, as if the player had shot it down. */
+  slay(id: string) { const s = this.ship(id); if (s && !s.held) this.war.kill(s, 'player'); }
   /** Blows up, on purpose and to nobody's credit. */
   scuttle(id: string) { const s = this.ship(id); if (s) { s.dead = true; this.wreck(s); } }
   crewOf(c: Contact): number { return crewOf(c); }

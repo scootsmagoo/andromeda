@@ -30,6 +30,8 @@ export class Boarding {
   ship: Contact | null = null;
   /** Asked in, rather than coming in. */
   guest = false;
+  /** Came in through a lock that nobody opened. */
+  forced = false;
   fight: Firefight | null = null;
   /** Nobody left who objects. */
   won = false;
@@ -72,13 +74,14 @@ export class Boarding {
     return best;
   }
 
-  dock(c: Contact, f: Flight) {
+  dock(c: Contact, f: Flight, forced = false) {
     const t = this.traffic;
     if (!t || !t.hold(c.id, true)) return false;
     this.end();
     t.hold(c.id, true);
     this.ship = c;
-    this.guest = !c.adrift && !!this.waiting.get(c.id)?.guest;
+    this.forced = forced;
+    this.guest = !forced && !c.adrift && !!this.waiting.get(c.id)?.guest;
     this.won = this.armoury = false;
     this.pockets = seedless(c.id);
     let seed = 7;
@@ -117,7 +120,8 @@ export class Boarding {
     if (!first) return;
     if (c.side !== PIRATE_SIDE) this.traffic?.trespass(c.id);
     // They were frightened enough to stop. They are not going to start being brave in the corridor.
-    if (!c.adrift) this.fight!.yieldAll();
+    if (this.forced) this.fight!.alarm(this.walker()?.pos);
+    else if (!c.adrift) this.fight!.yieldAll();
   }
   /** Set by the game: who is walking. */
   walker: () => Parameters<Armed['draw']>[1] = () => null;
@@ -185,7 +189,7 @@ export class Boarding {
     if (this.locals.prize?.deck === this.deck) this.locals.prize = null;
     this.deck?.dispose();
     this.deck = this.ship = null;
-    this.guest = this.won = false;
+    this.guest = this.won = this.forced = false;
   }
 
   /** `f` is the player's ship: once it is away, so is all this. `along` are the feet of whoever came along. */

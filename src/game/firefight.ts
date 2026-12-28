@@ -136,6 +136,8 @@ export class Kit {
   shield: number = FRAME.shield;
   /** Seconds since anything hurt. */
   quiet = 99;
+  /** Cheats: nothing hurts, and nothing runs out. */
+  safe = false; endless = false;
   has(id: ArmId) { return this.owned.includes(id); }
   rounds(id = this.current) { return id ? (this.mags[id] ?? SMALL_ARM[id].mag) : 0; }
   give(id: ArmId) {
@@ -490,6 +492,12 @@ export class Firefight {
     for (const g of this.guards) if (g.state !== 'down' && g.state !== 'surrender') this.surrender(g, true);
     this.checkClear();
   }
+  /** Everybody still standing, all at once. How many that was. */
+  smite(): number {
+    let n = 0;
+    for (const g of this.guards) if (g.state !== 'down' && g.state !== 'surrender') { n++; this.fell(g, V().copy(g.pos).sub(this.feet).setY(0).normalize()); }
+    return n;
+  }
   /** Nearest thing worth picking up, or -1. */
   dropNear(feet: V3, reach = 1.6): number {
     let best = -1, bd = reach;
@@ -529,6 +537,7 @@ export class Firefight {
   hurt(damage: number, from: V3) {
     const k = this.kit;
     if (this.lost || this.grace > 0 || damage <= 0) return;
+    if (k.safe) { this.view?.ripple(null, V().copy(from).sub(this.feet).setY(0).normalize(), false); return; }
     k.quiet = 0;
     const had = k.shield, take = Math.min(had, damage), dir = V().copy(from).sub(this.feet).setY(0);
     if (dir.lengthSq() > 1e-6) dir.normalize();
@@ -668,7 +677,7 @@ export class Firefight {
 
   private discharge(a: SmallArm, from: V3, look: V3, mark: { g: Guard; at: V3 } | null) {
     const kit = this.kit, r = this.rng, dir = V().copy(look);
-    kit.mags[a.id] = kit.rounds() - 1;
+    if (!kit.endless) kit.mags[a.id] = kit.rounds() - 1;
     // Bend towards the mark, not all the way: aiming still matters.
     if (mark && mark.g.state !== 'surrender') dir.lerp(tw.copy(mark.at).sub(from).normalize(), a.look === 'arc' ? 1 : 0.72).normalize();
     const gun = this.hasMuzzle ? V().copy(this.muzzle) : V().copy(this.eye).addScaledVector(look, 0.6).add(tw.copy(look).cross(UP).multiplyScalar(0.16)).setY(this.eye.y - 0.14 + look.y * 0.6);

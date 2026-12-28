@@ -118,6 +118,8 @@ export class Desk {
     this.isOpen = false;
     this.root.hidden = true;
   }
+  /** The same page again, from what is true now. */
+  refresh() { this.show(this.tab); }
   /** Results of what was just done, since toasts are behind the panel. */
   tell(title: string, sub = '') {
     this.news.textContent = sub ? `${title}. ${sub}` : title;

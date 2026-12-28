@@ -206,7 +206,7 @@ export class War {
   }
   tint(s: Ship) { return s.side === PIRATES ? '#ff7048' : FACTIONS[s.side]?.css ?? '#7cc4ff'; }
 
-  private kill(s: Ship, by: string) {
+  kill(s: Ship, by: string) {
     // Whoever did the most of it may have the credit, so nobody loses a bounty to a helpful patrol.
     if (by !== 'player' && s.mine > (s.hullMax + s.shieldMax) * 0.35) by = 'player';
     s.dead = true;

@@ -6,7 +6,7 @@ Press N for a list of everywhere people live and pick one. Appear there and you 
 
 Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy one of five bigger ships. Save up enough and there is the Sovereign: a mile of command ship with 1,140 crew, their 436 children, a school, a garden and a bridge you can walk onto. You will want her for the Quiet Engines, ancient stations that wander the galaxy and burn a hole in a planet at each stop, unless somebody stops them.
 
-Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Sixteen hand weapons help with the arguing, bought from an armourer or picked up off the deck: some shoot, some burn or freeze, one opens a small black hole and one just makes people float. Eleven kinds of gun fit on a ship, from pulse lasers to a singularity driver, and any you own can be changed in flight.
+Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. If it says no to all of that, fly alongside and hold L: the grapples go across, the airlock gives up, and the crew will be waiting behind it. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Sixteen hand weapons help with the arguing, bought from an armourer or picked up off the deck: some shoot, some burn or freeze, one opens a small black hole and one just makes people float. Eleven kinds of gun fit on a ship, from pulse lasers to a singularity driver, and any you own can be changed in flight.
 
 There is a story, too. A retired surveyor calls about the monoliths, and it goes on from there for six chapters and one of three endings. The journal (O) always says what to do next, and nothing happens if you ignore it.
 
@@ -51,7 +51,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | J | Pulse drive to the target | H | Lamp |
 | N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |
-| L | Land, dock with a station or a stopped ship, take off | V | First or third person |
+| L | Land, dock with a station or a stopped ship, take off. Hold it beside a ship that refuses you, to force the airlock | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
@@ -60,6 +60,21 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | O | Journal: the story and your crew | O | The same |
 | I | Map of the town below, when low over one | I, M | Map of the town: click where you want to go and the dots show the way. Click it again to forget it |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
+| ~ | Console, for cheats | ~ | The same |
+
+Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and the up arrow brings back the last one.
+
+| Cheat | What it does |
+| --- | --- |
+| `god` | Nothing hurts you, your ship or your command ship. Fly into a building and the building loses |
+| `ammo` | Endless rounds, missiles, gun power and jetpack |
+| `money`, `money 50k` | An endless purse, or just some |
+| `weapons` | Every hand weapon, and every gun on the ship you are flying |
+| `ship`, `ship needle` | The best ship with everything fitted, and the command ship. Or any ship by name |
+| `fit` | Every upgrade and gun on the ship you are flying |
+| `crew` | All nine hands hired and working |
+| `friends`, `heal`, `kill` | Everybody likes you; everything is mended; everybody hostile nearby is not there any more |
+| `all`, `off`, `status`, `help` | The lot; god, ammo and money off again; what is on; the list |
 
 Trading is done with people. Step out at a station or in a city and look for the counters: a trader, a freight agent, a bounty clerk, a shipwright, an armourer and a recruiter.
 
@@ -91,6 +106,8 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Fighting** (`src/render/ordnance.ts`, `traffic-war.ts`, `src/game/combat.ts`, `trouble.ts`). Shots, missiles and wrecks; ships that hold grudges; and the bounties, ambushes and battles that bring them. What is happening where depends only on the star and the time played.
 - **Your ships** (`src/render/craft*.ts`, `src/universe/arms.ts`). Six hulls, anything you manage to steal, five kinds of upgrade and a choice of guns.
 - **Boarding** (`src/game/hail.ts`, `boarding.ts`, `armed.ts`, `firefight.ts`, `src/render/prize*.ts`). Every ship you can board has an inside: rooms, doors, cover, crates and a crew, laid out from its seed and class. The firefight is plain arithmetic with no drawing in it, so tests can play it.
+- **Forcing a lock** (`src/game/breach.ts`, `src/render/grapple.ts`). Four seconds of holding on, and four cables to do it with.
+- **Cheats** (`src/game/cheats.ts`, `src/ui/console.ts`). A table of commands, and a line to type them into. The ones that stay on are kept in the save.
 - **Counters** (`src/game/counter.ts`, `keepers.ts`, `src/render/bazaar.ts`). Whoever stands behind one is the same person every visit, and remembers you.
 - **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.
 - **Quiet Engines** (`src/universe/breaker.ts`, `src/render/breaker*.ts`, `src/game/doom.ts`). They follow fixed routes from star to star. The scars they leave are cut into the terrain itself.
@@ -106,7 +123,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 
 ## Automated playtest
 
-`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/beside.mjs` picks ships out, flies over to them and jumps at every ceiling, `tools/colony.mjs` founds a colony, builds a town and gets it raided, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
+`tools/playtest.mjs` flies the whole trip headlessly and saves screenshots, `tools/civil.mjs` docks at a station and visits a city and a city world, `tools/board.mjs` talks to shopkeepers, boards ships and flies them away, `tools/breach.mjs` types cheats and forces its way into ships, `tools/beside.mjs` picks ships out, flies over to them and jumps at every ceiling, `tools/colony.mjs` founds a colony, builds a town and gets it raided, `tools/story.mjs` hires a crew and plays the story to all three endings, and `tools/looks.mjs` takes stills of any kind of world. They need Playwright available to Node:
 
 ```sh
 npm run dev

@@ -732,7 +732,7 @@ export class Crowd {
         dye[9 + c] = w.trim && w.trim[j]! >= 0 ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
       if (real) {
-        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.head = grown < 0.8 ? 1.34 : 1;
+        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
         real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0);
       }
       const q = s ? s.n++ : 0;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { smoothstep, type Rgb } from '../core/math';
+import { KNOWN } from '../universe/faces';
 import { BONES, gait, pose, type Doing } from './figure-pose';
 import { loadPeople, type HeadPart, type Part, type People } from './figure-load';
 import { patchLit, type LitUniforms } from './lit';
@@ -33,6 +34,7 @@ const FRAG_COLOR = /* glsl */ `
     vec4 t = texture(uMap, vec3(vUvF, vLayer)); int part = int(vPart + 0.5); gSkin = 0.0; gCloth = 0.0; vec3 c = t.rgb;
     if (part == 0) { c = t.rgb * vSkin.rgb * 2.381; gSkin = 1.0; }
     else if (part == 3) { float far = smoothstep(0.0, 3.0, log2(max(length(fwidth(vUvF)) * 700.0, 1.0))); if (t.a < mix(0.42, 0.16, far)) discard; c = vHair.rgb * clamp(grey(t.rgb) / vHair.w, 0.12, 2.6); }
+    else if (part == 6) c = vHair.rgb;
     else if (part == 1 || part == 2) {
       // The weave takes the dye. Stripes, buttons and ties stay as they came, or go with the uniform.
       vec4 d = part == 1 ? vTop : vLow; float g = grey(t.rgb), r = (g + 0.012) / (d.w + 0.012); gCloth = 1.0;
@@ -40,7 +42,7 @@ const FRAG_COLOR = /* glsl */ `
     }
     diffuseColor.rgb = c;
   }`;
-const FRAG_ROUGH = /* glsl */ `roughnessFactor = gSkin > 0.5 ? 0.5 : gCloth > 0.5 ? 0.88 : vPart > 4.5 ? 0.08 : vPart < 3.5 ? 0.62 : 0.55;`;
+const FRAG_ROUGH = /* glsl */ `roughnessFactor = gSkin > 0.5 ? 0.5 : gCloth > 0.5 ? 0.88 : vPart > 5.5 ? 0.6 : vPart > 4.5 ? 0.08 : vPart < 3.5 ? 0.62 : 0.55;`;
 const FRAG_NORMAL = /* glsl */ `
   if (uBumpy > 0.0 && vPart > 0.5 && vPart < 4.5) {
     vec3 m = texture(uBump, vec3(vUvF, vLayer)).xyz * 2.0 - 1.0, q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUvF), s1 = dFdy(vUvF);
@@ -59,9 +61,7 @@ interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Ar
 /** Who somebody turned out to be. */
 interface Who { body: number; head: number; size: number; hair: Rgb }
 const HAIRS: Rgb[] = [[0.012, 0.01, 0.009], [0.03, 0.019, 0.012], [0.07, 0.04, 0.02], [0.16, 0.09, 0.04], [0.32, 0.2, 0.09], [0.17, 0.05, 0.02], [0.02, 0.018, 0.02]], DYED: Rgb[] = [[0.05, 0.12, 0.2], [0.24, 0.04, 0.1], [0.04, 0.15, 0.1]], GREYS: Rgb[] = [[0.3, 0.3, 0.3], [0.5, 0.49, 0.47], [0.16, 0.155, 0.15]];
-/** People whose words elsewhere say he or she, by seed. Everybody else is as luck has it. */
-export const KNOWN = new Map<number, 'male' | 'female'>([[0x3e11, 'female'], [0x101, 'male'], [0x202, 'female'], [0x404, 'male'], [0x606, 'female'], [0x909, 'male']]);
-const DUTY = ['m-jacket', 'm-vest', 'm-work', 'm-suit', 'f-suit', 'f-work', 'f-tee'];
+const DUTY = ['m-jacket', 'm-vest', 'm-work', 'm-suit', 'f-suit', 'f-work', 'f-tee'], PLAY = ['m-tee', 'm-stripes', 'm-vest', 'm-work', 'f-tee', 'f-midi', 'f-skirt', 'f-work'];
 const NEAR = 11, MID = 42;
 
 /** Draws people who have a face. `Crowd` decides who, where and what they are doing. */
@@ -126,7 +126,7 @@ export class Figures {
   }
   /** Forgets who is in a slot. */
   forget(i: number) { this.who[i] = null; this.age[i] = 0; }
-  private meet(i: number, cast: number, seed: number, uniform: boolean, luck: number, tone: number): Who {
+  private meet(i: number, cast: number, seed: number, uniform: boolean, luck: number, tone: number, young: boolean): Who {
     const h = (n: number) => { let x = Math.imul(seed ^ (n * 0x9e3779b1), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; }, P = this.P;
     const pick = (list: readonly Part[], n: number, ...tests: ((p: Part) => boolean)[]) => {
       let of = list.map((_, k) => k);
@@ -134,9 +134,9 @@ export class Figures {
       return of[Math.floor(h(n) * of.length)]!;
     };
     // Even odds first, then clothes: there are more frocks than suits. Frocks are for days off.
-    const sex = KNOWN.get(seed) ?? (h(5) < 0.5 ? 'male' : 'female');
-    const body = pick(P.bodies, 1, (p) => (uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
-    const dark = tone < 0.1, head = pick(P.heads, 2, (p) => p.cast === set && p.sex === B.sex, (p) => set > 2 || ((p as HeadPart).race === 'african') === dark), H = P.heads[head]!;
+    const known = KNOWN.get(seed), sex = known?.sex ?? (h(5) < 0.5 ? 'male' : 'female');
+    const body = pick(P.bodies, 1, (p) => (young ? PLAY.includes(p.name) : uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
+    const dark = tone < 0.1, head = pick(P.heads, 2, (p) => p.cast === set && p.sex === B.sex, (p) => (known?.old && !young ? (p as HeadPart).old : !young || !(p as HeadPart).old), (p) => set > 2 || ((p as HeadPart).race === 'african') === dark), H = P.heads[head]!;
     const hair = H.old ? GREYS[Math.floor(h(3) * 2)]! : cast === 4 ? ([0.36, 0.38, 0.42] as Rgb) : cast === 3 ? HAIRS[3 + Math.floor(h(3) * 3)]! : h(4) > 0.94 ? DYED[Math.floor(luck * 3)]! : HAIRS[Math.floor(h(3) * (H.race === 'caucasian' ? 6 : 2.6))]!;
     return (this.who[i] = { body, head, size: (this.shoulder[cast]! / B.joints[6]![1]!) * (B.sex === 'female' && cast < 3 ? 0.945 : 1), hair });
   }
@@ -145,7 +145,7 @@ export class Figures {
   begin() { this.tick++; this.close = 0; for (const k of this.lots) for (const v of k) for (const l of v) l.n = 0; }
   /** One person. `m` is where they stand, with their size in it; `d` what they are doing. */
   add(i: number, cast: number, seed: number, dist: number, m: THREE.Matrix4, d: Doing, dye: Float32Array, uniform: boolean) {
-    const w = this.who[i] ?? this.meet(i, cast, seed, uniform, d.luck, dye[6]! * 0.3 + dye[7]! * 0.6 + dye[8]! * 0.1), B = this.P.bodies[w.body]!, H = this.P.heads[w.head]!, R = this.rows, o = i * ROW * 4, e = m.elements, k = w.size;
+    const w = this.who[i] ?? this.meet(i, cast, seed, uniform, d.luck, dye[6]! * 0.3 + dye[7]! * 0.6 + dye[8]! * 0.1, d.head > 1), B = this.P.bodies[w.body]!, H = this.P.heads[w.head]!, R = this.rows, o = i * ROW * 4, e = m.elements, k = w.size;
     // The further off, the fewer drawings a second.
     const every = dist < 24 ? 1 : dist < 60 ? 2 : dist < 120 ? 4 : 8;
     if (!this.age[i] || (this.tick + i) % every === 0) {

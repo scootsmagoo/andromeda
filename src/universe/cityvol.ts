@@ -1,6 +1,7 @@
 import type { Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { CitySite } from './terrain';
+import type { Heap, Wreck } from './wreck';
 
 /** What a surface is made of. The city material draws each its own way. */
 export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11,
@@ -22,6 +23,10 @@ export interface Vol {
   skin: SkinId;
   /** The parts of one building share a seed, and with it their colour and storey height. */
   seed: number;
+  /** The rest of it, when only what is below `t` still stands. */
+  whole?: Vol;
+  /** Part of a wrecked building, or of one going up again: drawn by render/wreckage.ts, not with the block. */
+  wreck?: boolean; site?: boolean;
 }
 export type BlockKind = 'built' | 'mega' | 'park' | 'plaza' | 'port' | 'quarter' | 'landmark';
 /** Neighbourhoods, a few blocks each: what goes on there decides what gets built. */
@@ -44,7 +49,13 @@ export interface Block {
   /** Raised deck with sloping sides, for ports. */
   slab: { hx: number; hz: number; t: number; qx: number; qz: number } | null;
   site: CitySite | null;
+  /** Prisms as they were before anything happened to them, and what did. */
+  intact?: Vol[];
+  ruins?: Ruin[];
 }
+
+/** One wrecked building: its prisms as they were, how high each still stands, what the builders brought, and the rubble. `phase` is 0 fresh, 1 going up again. */
+export interface Ruin { w: Wreck; was: Vol[]; still: number[]; extra: Vol[]; heaps: Heap[]; phase: number }
 
 /** Puts prisms into a block. `next` starts another building. */
 export class Pen {

@@ -48,7 +48,7 @@ class Plan {
   constructor(readonly o: Block, readonly look: CityLook, readonly style: HullStyle, readonly r: Rng) {}
   /** Clear of buildings, and of anything already placed if `mind`. */
   free(x: number, z: number, hx: number, hz: number, mind = false, gap = 0.4): boolean {
-    for (const v of this.o.vols) if (v.b < 5 && Math.abs(x - v.x) < v.hx + hx + gap && Math.abs(z - v.z) < v.hz + hz + gap) return false;
+    for (const v of this.o.intact ?? this.o.vols) if (v.b < 5 && Math.abs(x - v.x) < v.hx + hx + gap && Math.abs(z - v.z) < v.hz + hz + gap) return false;
     if (mind) for (const f of this.out) if (f.k !== 'lawn' && f.k !== 'string' && f.k !== 'inlay' && Math.abs(x - f.x) < f.hx + hx + gap && Math.abs(z - f.z) < f.hz + hz + gap) return false;
     return true;
   }

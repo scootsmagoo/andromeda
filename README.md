@@ -67,7 +67,7 @@ While building: look where it should go, click to place it, Q and E or the wheel
 
 At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys.
 
-You cannot crash. Speed follows altitude, so the ship slows itself as you approach the ground. You can be shot down, which costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
+You can crash. Speed follows altitude, so the ship slows itself as you approach the ground, and it warns you of walls and leans away from them if you let go of the stick. Brushing a building costs paint and shield. Flying into one costs the ship, and most of the building: everybody gets out, and the city sends a bill. Autopilot, landing and taking off are safe. Crashing or being shot down costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
 
 ## How it works
 
@@ -86,6 +86,7 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Stations and ships** (`src/render/station*.ts`, `hulls.ts`, `traffic.ts`). Built from kits of parts in each people's style.
 - **Traffic** (`src/render/traffic.ts`, `traffic-lanes.ts`). Ships near you think for themselves. The thousands further off are placed on their lanes by the clock alone, and swap over as they come close.
 - **Economy** (`src/universe/trade.ts`, `src/game/dealings.ts`). Prices, stock and contract boards are functions of a port's seed and the time played, nudged by what you buy and sell. Everything you own is in the save.
+- **Crashing** (`src/universe/wreck.ts`, `hullhit.ts`, `src/game/havoc.ts`, `src/render/wreckage.ts`, `cityruin.ts`, `pall.ts`). The hull is swept against the same prisms the city is drawn from. A hit is graded by the ship's size and speed against the building's, the building is taken out of its tile and brought down piece by piece, and the block is laid out again with a stump and rubble, which the save remembers until the builders have finished.
 - **Fighting** (`src/render/ordnance.ts`, `traffic-war.ts`, `src/game/combat.ts`, `trouble.ts`). Shots, missiles and wrecks; ships that hold grudges; and the bounties, ambushes and battles that bring them. What is happening where depends only on the star and the time played.
 - **Your ships** (`src/render/craft*.ts`, `src/universe/arms.ts`). Six hulls, anything you manage to steal, five kinds of upgrade and a choice of guns.
 - **Boarding** (`src/game/hail.ts`, `boarding.ts`, `armed.ts`, `firefight.ts`, `src/render/prize*.ts`). Every ship you can board has an inside: rooms, doors, cover, crates and a crew, laid out from its seed and class. The firefight is plain arithmetic with no drawing in it, so tests can play it.
@@ -110,6 +111,7 @@ SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
 SHOTS=shots node tools/shot.mjs tools/cities.mjs travel drive-city quarter-city people favour-noodles
+SHOTS=shots node tools/shot.mjs tools/impact.mjs house mid tower scrape safe back
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/war.mjs shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak

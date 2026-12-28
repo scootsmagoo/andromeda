@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, saturate, smoothstep } from '../core/math';
 import type { ShotKind } from '../universe/arms';
+import { Daylight } from './daylight';
 import { patchLit } from './lit';
 import { DEPTH_GLSL } from './shaders/common';
 import { Floating } from './stationkit';
@@ -49,7 +50,7 @@ interface Mote {
   /** Streaks: seconds of travel drawn. Rings: facing. */
   len: number; nx: number; ny: number; nz: number;
 }
-interface Bolt { s: Shot; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; trail: number; age: number; r: number; g: number; b: number; ground: boolean }
+interface Bolt { s: Shot; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; trail: number; age: number; r: number; g: number; b: number; ground: boolean; wall: boolean }
 interface Ray { s: Shot; pos: THREE.Vector3; dir: THREE.Vector3; len: number; age: number; hold: number; next: number; r: number; g: number; b: number; hit: Body | null }
 interface Chunk { x: number; y: number; z: number; vx: number; vy: number; vz: number; q: THREE.Quaternion; ax: THREE.Vector3; w: number; sx: number; sy: number; sz: number; t: number; dur: number; heat: number; trail: number }
 interface Ripple { b: Body; d: THREE.Vector3; t: number; k: number; r: number; g: number; bl: number }
@@ -164,6 +165,9 @@ export class Ordnance {
   /** For sound and shaking: something went up, something was fired. */
   onBoom: (pos: THREE.Vector3, size: number) => void = () => {};
   onFire: (shot: Shot) => void = () => {};
+  /** Metres to a building along a line, and what to do when something fired gets there. */
+  wall: (from: THREE.Vector3, dir: THREE.Vector3, range: number) => number = () => Infinity;
+  onWall: (point: THREE.Vector3, dir: THREE.Vector3, shot: Shot) => void = () => {};
   private motes: Mote[] = [];
   private spareMotes: Mote[] = [];
   private bolts: Bolt[] = [];
@@ -175,6 +179,7 @@ export class Ordnance {
   private origin = V();
   private lit: Floating;
   private fx: Floating;
+  private day = new Daylight();
   private mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private bufs: THREE.InstancedBufferAttribute[];
   private n = 0;
@@ -200,7 +205,7 @@ export class Ordnance {
     const attr = (g: THREE.InstancedBufferGeometry, name: string, cap: number) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, q); return q; };
     this.bufs = ['aA', 'aB', 'aC', 'aD'].map((k) => attr(quad, k, MOTES));
     const blend = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
-    const { uSunV, uSunE, uStarAmb, uSkyAmb } = world.lit;
+    const { uSunV, uStarAmb } = world.lit, { uSunE, uSkyAmb } = this.day;
     this.mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({ ...blend, uniforms: { ...shared, uVol: { value: world.tex.volume }, uSunV, uSunE, uStarAmb, uSkyAmb }, vertexShader: VERT, fragmentShader: FRAG }));
     const ball = new THREE.IcosahedronGeometry(1, 9), dome = new THREE.InstancedBufferGeometry();
     dome.setAttribute('position', ball.getAttribute('position'));
@@ -258,10 +263,11 @@ export class Ordnance {
       return;
     }
     if (this.bolts.length > 420) this.bolts.shift();
-    const q: Bolt = { s, x: s.pos.x, y: s.pos.y, z: s.pos.z, vx: s.vel.x + s.dir.x * s.speed, vy: s.vel.y + s.dir.y * s.speed, vz: s.vel.z + s.dir.z * s.speed, left: s.range, trail: 0, age: 0, r, g, b: bl, ground: false };
+    const q: Bolt = { s, x: s.pos.x, y: s.pos.y, z: s.pos.z, vx: s.vel.x + s.dir.x * s.speed, vy: s.vel.y + s.dir.y * s.speed, vz: s.vel.z + s.dir.z * s.speed, left: s.range, trail: 0, age: 0, r, g, b: bl, ground: false, wall: false };
     // Where the ground is along the way is worked out once, here.
     const land = this.floor(s.pos, s.dir, s.range);
     if (land < s.range && s.kind !== 'missile') { q.left = land; q.ground = true; }
+    if (s.kind !== 'missile' || !s.target) { const w = this.wall(s.pos, s.dir, q.left); if (w < q.left) { q.left = w; q.ground = q.wall = true; } }
     this.bolts.push(q);
     const big = s.kind === 'cannon' ? 2 : s.kind === 'missile' ? 2.4 : s.kind === 'flak' ? 1.6 : 1;
     this.glow(s.pos, s.vel, 3.4 * big, 0.07, r * 7, g * 7, bl * 7);
@@ -271,7 +277,7 @@ export class Ordnance {
   }
 
   /** What a straight line meets first, for sights and for beams. */
-  probe(from: THREE.Vector3, dir: THREE.Vector3, range: number, bodies: Body[], side: number, by: string): { body: Body | null; far: number } {
+  probe(from: THREE.Vector3, dir: THREE.Vector3, range: number, bodies: Body[], side: number, by: string): { body: Body | null; far: number; wall?: boolean } {
     let far = range, body: Body | null = null;
     for (const q of bodies) {
       if (q.side === side || q.id === by) continue;
@@ -279,7 +285,8 @@ export class Ordnance {
       const t = strike(q, a.x, a.y, a.z, a.x + dir.x * far, a.y + dir.y * far, a.z + dir.z * far);
       if (t >= 0) { far *= t; body = q; }
     }
-    const land = this.floor(from, dir, far);
+    const land = this.floor(from, dir, far), wall = this.wall(from, dir, Math.min(far, land));
+    if (wall < far && wall < land) return { body: null, far: wall, wall: true };
     return land < far ? { body: null, far: land } : { body, far };
   }
   /** Metres to the ground along a line, or Infinity. */
@@ -496,6 +503,7 @@ export class Ordnance {
     q.left -= s.speed * dt;
     if (q.left > 0) return sp > 0;
     at.set(q.x, q.y, q.z);
+    if (q.wall) this.onWall(at.clone(), c.set(q.vx, q.vy, q.vz).normalize().clone(), s);
     if (s.kind === 'flak') this.burst(q, bodies);
     else if (s.kind === 'missile') this.blast(at, s.vel, 6, 0.5);
     else if (q.ground) {
@@ -541,7 +549,7 @@ export class Ordnance {
     }
     if (q.age >= q.next) {
       if (lance) { q.next += LANCE.slice; if (hit.body) this.onHit(hit.body, (s.damage * LANCE.slice) / LANCE.burn, at.clone(), s); }
-      else if (q.next === 0) { q.next = Infinity; if (hit.body) this.onHit(hit.body, s.damage, at.clone(), s); }
+      else if (q.next === 0) { q.next = Infinity; if (hit.body) this.onHit(hit.body, s.damage, at.clone(), s); else if (hit.wall) this.onWall(at.clone(), q.dir, s); }
     }
     return true;
   }
@@ -578,6 +586,7 @@ export class Ordnance {
 
   private draw(cam: THREE.Vector3, dt: number) {
     this.origin.copy(cam);
+    this.day.update(this.world);
     this.n = 0;
     // Smoke covers what is behind it, so it goes far to near, and light goes over the top.
     const F = this.order;

@@ -733,6 +733,32 @@ export class Audio {
     this.hiss(true, 'lowpass', 1800, 80, 0.5, t, 0.004, 0.5 + 2.2 * big, 0.8 * v, 0.3);
     this.hiss(false, 'bandpass', 3800, 400, 0.7, t, 0.002, 0.35 + big * 0.5, 0.13 * v, 0.2);
   }
+  /** Something large, giving way. */
+  rumble(size: number, near: number, kind: 'thud' | 'crack' | 'roar') {
+    const t = this.now();
+    if (t === null || near < 0.04) return;
+    const big = clamp(size / 60, 0.1, 1), v = clamp(near * (0.55 + big), 0, 1), late = (1 / near - 1) * 0.25;
+    if (kind === 'thud') { this.tone('sine', 62, 27, t + late, 0.004, 0.5, 0.34 * v); this.hiss(true, 'lowpass', 520, 90, 0.5, t + late, 0.01, 0.7, 0.5 * v, 0.2); return; }
+    this.hiss(true, 'lowpass', kind === 'roar' ? 260 : 900, kind === 'roar' ? 620 : 70, 0.5, t + late, kind === 'roar' ? 0.9 : 0.01, kind === 'roar' ? 7 + 6 * big : 4 + 4 * big, 0.95 * v, 0.35);
+    this.tone('sine', 44, 21, t + late, 0.02, 2 + 3 * big, 0.42 * v, { hall: 0.3 });
+    if (kind === 'crack') for (let i = 0; i < 9; i++) this.hiss(false, 'bandpass', rand(700, 2600), rand(200, 500), 1.4, t + late + Math.random() ** 1.6 * 3.5, 0.003, rand(0.1, 0.5), rand(0.05, 0.16) * v, 0.3, rand(-0.7, 0.7));
+    else for (let i = 0; i < 6; i++) this.tone('sawtooth', rand(60, 130), rand(30, 55), t + late + i * rand(0.15, 0.4), 0.06, rand(0.4, 1.1), 0.05 * v, { cut: 420, hall: 0.4, pan: rand(-0.5, 0.5) });
+  }
+  /** Hull along a wall. */
+  scrape(v: number) {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss(false, 'bandpass', rand(1400, 2600), rand(700, 1300), 2.4, t, 0.015, 0.28, 0.2 * v, 0.1, rand(-0.4, 0.4));
+    this.tone('sawtooth', rand(150, 240), rand(110, 170), t, 0.02, 0.24, 0.045 * v, { cut: 1300 });
+  }
+  /** A wall is coming. Quicker and higher as it does. */
+  close(k: number) { const t = this.now(); if (t !== null) this.tone('triangle', 620 + 420 * k, 600 + 400 * k, t, 0.004, 0.07, 0.035 + 0.05 * k, { hall: 0.05 }); }
+  /** The town's own warning, which is very good. */
+  siren(v: number) {
+    const t = this.now();
+    if (t === null) return;
+    for (let i = 0; i < 4; i++) { this.tone('triangle', 330, 520, t + i * 2.2, 0.5, 1.3, 0.035 * v, { hall: 0.7, hold: 0.5, pan: -0.5 }); this.tone('triangle', 415, 655, t + i * 2.2, 0.5, 1.3, 0.022 * v, { hall: 0.7, hold: 0.5, pan: -0.4 }); }
+  }
   hit(shield: boolean) {
     const t = this.now();
     if (t === null) return;

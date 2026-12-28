@@ -4,6 +4,7 @@ import type { HullStyle } from './civ';
 import { build, mega, plaza } from './cityforms';
 import { cityLook, type CityLook, type Temper } from './citylook';
 import { Skin, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
+import { heapsAt, merge, ruin, type Wreck } from './wreck';
 import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
@@ -113,7 +114,7 @@ export class CityLayout {
   private centre(face: number, cx: number, cy: number, out: Vec3): Vec3 {
     return faceDir(face, ((cx + 0.5) * 2) / this.N - 1, ((cy + 0.5) * 2) / this.N - 1, out);
   }
-  private toCell(x: number, y: number, z: number) {
+  toCell(x: number, y: number, z: number) {
     const f = dirToFace(x, y, z), n = this.N;
     const u = clamp(((f.u + 1) * n) / 2, 0, n - 1e-6), v = clamp(((f.v + 1) * n) / 2, 0, n - 1e-6);
     return { face: f.face, u, v, cx: Math.floor(u), cy: Math.floor(v) };
@@ -296,9 +297,51 @@ export class CityLayout {
       const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
       ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
     }
+    const hit = this.wrecks.size ? this.wrecks.get(o.key) : undefined;
+    if (hit) ruin(o, hit, this.now);
     // Sorted so that a column can be climbed bottom up.
     o.vols.sort((p, q) => p.b - q.b);
     return o;
+  }
+
+  /** Buildings that have been hit, by block, and seconds of play, which mends them. */
+  readonly wrecks = new Map<number, Wreck[]>();
+  now = 0;
+  /** Goes up whenever a building changes. */
+  version = 0;
+  /** The one way a building is changed. Later blows to the same one add to the first. */
+  wreck(w: Wreck): Wreck {
+    const l = this.wrecks.get(w.k) ?? [], i = l.findIndex((q) => q.s === w.s && (q.x === w.x || Math.hypot(q.x - w.x, q.z - w.z) < 60)), out = i < 0 ? w : merge(l[i]!, w);
+    this.wrecks.set(w.k, i < 0 ? [...l, out] : l.map((q, j) => (j === i ? out : q)));
+    this.refresh(w.k);
+    return out;
+  }
+
+  /** Time has changed something in a block: work it out again when next asked. */
+  refresh(k: number) { this.cache.delete(k); this.lastKey = -1; this.last = null; this.version++; }
+
+  private solidity = new WeakMap<Block, readonly Vol[]>();
+  /** Everything in a block that a ship can fly into: its buildings, and streets in the air to the next. */
+  solid(o: Block): readonly Vol[] {
+    if (o.kind !== 'mega') return o.vols;
+    let l = this.solidity.get(o);
+    if (!l) this.solidity.set(o, (l = [...o.vols, ...this.spans(o)]));
+    return l;
+  }
+  /** Streets in the air between neighbouring giants. `tone` picks a colour. */
+  spans(o: Block): (Vol & { tone: number })[] {
+    const r = new Rng(o.key ^ 0xb21d), out: (Vol & { tone: number })[] = [];
+    for (const side of [0, 1]) {
+      if (!this.maybeGiant(o.face, o.cx + (side ? 0 : 1), o.cy + (side ? 1 : 0)) || !r.chance(0.6)) continue;
+      const p = this.block(o.face, o.cx + (side ? 0 : 1), o.cy + (side ? 1 : 0));
+      if (p?.kind !== 'mega') continue;
+      const top = (b: Block) => Math.max(...b.vols.filter((v) => v.hx > 20).map((v) => v.t)), low = Math.min(top(o), top(p)), len = (side ? o.lv : o.lu) / 2, n = r.int(1, 3);
+      for (let i = 0; i < n; i++) {
+        const h = low * r.range(0.12, 0.55), w = r.range(5, 11), a = side ? w : len * 0.8, b = side ? len * 0.8 : w, tone = r.next(), x = side ? 0 : len, z = side ? len : 0;
+        out.push({ x, z, hx: a, hz: b, b: h, t: h + 11, n: 4, taper: 1, skin: Skin.Ribbon, seed: r.seed(), tone }, { x, z, hx: a * 0.5, hz: b * 0.5, b: h - 7, t: h, n: 4, taper: 2, skin: Skin.Metal, seed: r.seed(), tone: -1 });
+      }
+    }
+    return out;
   }
 
   /** What sort of neighbourhood a block is in. */
@@ -411,6 +454,10 @@ export class CityLayout {
       const h = v.taper >= 1 || g <= v.taper ? v.t : v.b + ((1 - g) / (1 - v.taper)) * (v.t - v.b);
       if (h > top) top = h;
     }
+    if (o.ruins) for (const q of o.ruins) if (q.heaps.length) {
+      const h = heapsAt(q.heaps, px, pz);
+      if (h > 0.02) top = Math.max(top, h + this.terrain.height(x, y, z) - o.ground);
+    }
     return top + o.ground;
   }
 
@@ -478,10 +525,14 @@ export class CityLayout {
     return true;
   }
 
-  private fetch(face: number, cx: number, cy: number): Block | null {
+  /** The same, kept for a while. */
+  fetch(face: number, cx: number, cy: number): Block | null {
     const k = this.key(face, cx, cy);
     let b = this.cache.get(k);
-    if (b === undefined) this.cache.set(k, (b = this.block(face, cx, cy)));
+    if (b === undefined) {
+      if (this.cache.size > 900) this.cache.clear();
+      this.cache.set(k, (b = this.block(face, cx, cy)));
+    }
     return b;
   }
 

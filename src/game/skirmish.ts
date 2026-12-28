@@ -16,6 +16,8 @@ export interface SkirmishOptions {
   seat?: Seat; room?: RoomDeck;
   guards: readonly GuardSpawn[]; cover?: readonly CoverSpot[]; nodes?: Arena['nodes'];
   difficulty?: number; seed: number; faction?: number;
+  /** How many more might turn up later, by `reinforce`. */ reserve?: number;
+  /** They do not mind the player being there, until there is shooting. */ truce?: boolean;
   /** Let the player's companions join in. On unless said. */ friends?: boolean;
   onClear?(): void; onAlarm?(): void; onDown?(g: Guard): void;
   /** What E does to somebody who is past minding. Left out: nothing is offered. */ search?: { label: string; done(g: Guard): boolean; do(g: Guard): void };
@@ -28,6 +30,7 @@ export class Skirmish {
   private arena: GroundArena | null = null;
   private in = false;
   private over = false;
+  private angry = false;
   constructor(private c: Ctx, private o: SkirmishOptions) {}
 
   /** Everybody has been dealt with, one way or another. */
@@ -46,6 +49,8 @@ export class Skirmish {
   }
   private join() {
     const { c, o } = this, w = c.walker!, was = c.armed.drawn;
+    // Whoever lost the last one gets a fresh start, and so does whoever won it.
+    if (this.fight?.lost) { this.fight.dispose(); this.fight = this.scene = null; }
     if (!this.fight) {
       const S = o.seat, put = (p: V3) => (S ? this.arena!.inTo(S.global(p.x, p.y, p.z, V()), V()) : p.clone()), turn = (d: V3) => (S ? this.arena!.inDir(S.dirGlobal(d, V()), V()) : d.clone());
       if (S) {
@@ -55,11 +60,12 @@ export class Skirmish {
       }
       const arena: Arena = this.arena ?? Object.assign(Object.create(o.room!) as RoomDeck, { nodes: [...(o.nodes ?? [])], cover: [...(o.cover ?? [])], spawns: [] });
       const at = this.arena ? this.arena.inTo(c.feet!, V()) : c.feet!.clone(), face = this.arena ? this.arena.inDir(w.look, V()) : w.look.clone();
-      this.scene = new FightScene(c.world, { faction: o.faction, lit: S?.body.lit ?? c.world.self, max: Math.max(2, o.guards.length + 2) });
+      this.scene = new FightScene(c.world, { faction: o.faction, lit: S?.body.lit ?? c.world.self, max: Math.max(2, o.guards.length + (o.reserve ?? 0) + 2) });
       const allies = o.friends === false || !o.guards.length ? [] : c.party({ pos: at, face });
       this.fight = new Firefight(arena, { kit: c.armed.kit, frame: this.arena ?? o.room!, seed: o.seed, difficulty: (o.difficulty ?? 1) + allies.length * 0.1, allies, view: this.scene, guards: o.guards.map((g) => ({ ...g, pos: put(g.pos), face: turn(g.face) })) });
     }
     const f = this.fight, A = c.armed;
+    f.truce = !!o.truce && !this.angry;
     A.join(f);
     this.in = true;
     if (this.arena && A.others) { A.others.arena = this.arena; f.quarry = A.others; } else f.quarry = c.quarry;
@@ -73,6 +79,15 @@ export class Skirmish {
     f.onDown = (g) => { down(g); o.onDown?.(g); };
     f.onClear = () => { if (this.over) return; this.over = true; o.onClear?.(); };
     if (was || (o.guards.length && f.alarmed && !f.won)) A.draw(true, w);
+  }
+  /** The welcome is over. */
+  sour() { this.angry = true; if (this.fight) this.fight.truce = false; this.alarm(); }
+  /** More of them, at a place in the owner's metres. */
+  reinforce(list: readonly GuardSpawn[]) {
+    const f = this.fight, S = this.o.seat, A = this.arena;
+    if (!f) return;
+    this.over = false;
+    for (const g of list) f.reinforce({ ...g, pos: S && A ? A.inTo(S.global(g.pos.x, g.pos.y, g.pos.z, V()), V()) : g.pos.clone(), face: S && A ? A.inDir(S.dirGlobal(g.face, V()), V()) : g.face.clone() });
   }
   alarm() { if (this.fight && this.c.feet) this.fight.alarm(this.arena ? this.arena.inTo(this.c.feet, V()) : this.c.feet); }
 

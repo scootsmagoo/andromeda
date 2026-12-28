@@ -46,18 +46,19 @@ export class Hands {
   }
 
   /** Standing about on a concourse, hoping. */
-  interview(id: string) {
-    const d = HAND[id];
-    if (!d) return;
+  interview(id: string) { const d = HAND[id]; if (d) this.offer(d, d.fee, d.pitch, d.terms); }
+  /** Somebody who owes the player their neck, and wants no money for coming along. */
+  thanks(id: string, line: string) { const d = HAND[id]; if (d) this.offer(d, 0, line, line); }
+  private offer(d: HandDef, fee: number, pitch: string, terms: string) {
     const room = bunks(this.deals.p.ship), full = this.list.length >= room, who = { name: d.name, title: `${cap(d.trade)}, looking for a ship`, css: css(d) };
-    const hire = { label: 'Come aboard, then', note: `${cr(d.fee)} up front. ${TRADE_NOTE[d.trade]}`, off: full ? `Every bunk on ${ship(this.deals)} is taken` : this.deals.p.credits < d.fee ? `You need ${cr(d.fee)}` : undefined, pick: () => this.hire(d) };
+    const hire = { label: 'Come aboard, then', note: `${fee ? `${cr(fee)} up front` : 'No fee, under the circumstances'}. ${TRADE_NOTE[d.trade]}`, off: full ? `Every bunk on ${ship(this.deals)} is taken` : this.deals.p.credits < fee ? `You need ${cr(fee)}` : undefined, pick: () => this.hire(d, fee) };
     const leave = { label: 'Good luck', pick: () => this.talk.close() };
-    this.talk.open({ ...who, line: d.pitch, options: [{ label: d.ask, pick: () => this.talk.open({ ...who, line: d.terms, options: [hire, leave] }) }, hire, leave] });
+    this.talk.open({ ...who, line: pitch, options: [{ label: d.ask, pick: () => this.talk.open({ ...who, line: terms, options: [hire, leave] }) }, hire, leave] });
   }
-  private hire(d: HandDef) {
-    if (this.list.some((h) => h.id === d.id) || this.deals.p.credits < d.fee) return;
+  private hire(d: HandDef, fee: number) {
+    if (this.list.some((h) => h.id === d.id) || this.deals.p.credits < fee) return;
     this.list.push({ id: d.id, since: this.clock, past: 0, spoke: -OPEN_UP, party: false });
-    this.deals.earn(-d.fee);
+    this.deals.earn(-fee);
     this.talk.close();
     this.deals.onShip(false);
     this.on.tell(`${d.name} has joined the crew`, `${TRADE_NOTE[d.trade]}. Press K in the ship to go and see them, and ask if you want company on foot.`);

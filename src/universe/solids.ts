@@ -98,18 +98,19 @@ export function hides(S: Solids, R: number, ground: (x: number, z: number) => nu
       const low = tall < 1.45;
       for (const k of low ? (long > 1.6 ? [-0.5, 0.5] : [0]) : [-1, 1]) {
         const along = low ? k * long : k * (long - 0.25), [x, z] = outOf(b, u * (b.hx + 0.62) + v * along, v * (b.hz + 0.62) + u * along), [ax, az] = outOf({ x: 0, z: 0, r: b.r }, -u, -v);
-        if (Math.hypot(x, z) > R || S.shove(x, ground(x, z), z, 0.36)) continue;
+        const y = ground(x, z);
+        if (Math.hypot(x, z) > R || S.shove(x, y, z, 0.36) || S.inside(x, y + 0.8, z) || S.floor(x, y + 0.6, z) > y + 0.35) continue;
         out.push({ x, z, ax, az, low });
       }
     }
   }
   return out;
 }
-/** Spots to walk between, and which can be walked between directly. Whatever cannot be reached from the first is left out. */
+/** Spots to walk between, and which can be walked between directly. Of several lots that cannot reach one another, the biggest. */
 export function paths(S: Solids, spots: readonly (readonly [number, number])[], ground: (x: number, z: number) => number, reach = 16): { x: number; z: number; to: number[] }[] {
   const free = spots.filter(([x, z]) => !S.shove(x, ground(x, z), z, 0.5)), to = free.map(([x, z], i) => free.flatMap(([a, b], j) => (i !== j && Math.hypot(a - x, b - z) < reach && S.clear(x, z, a, b, 0.42, ground) ? [j] : [])));
-  const seen = new Set<number>(free.length ? [0] : []);
-  for (const i of seen) for (const j of to[i]!) seen.add(j);
+  let seen = new Set<number>();
+  for (let k = 0; k < free.length; k++) { if (seen.has(k)) continue; const all = new Set([k]); for (const i of all) for (const j of to[i]!) all.add(j); if (all.size > seen.size) seen = all; }
   const keep = [...seen].sort((a, b) => a - b), at = new Map(keep.map((k, i) => [k, i]));
   return keep.map((k) => ({ x: free[k]![0], z: free[k]![1], to: to[k]!.map((j) => at.get(j)!) }));
 }

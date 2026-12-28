@@ -41,6 +41,9 @@ export abstract class OpenPlace implements Place {
   protected mat: THREE.MeshStandardMaterial;
   protected u: ReturnType<typeof hullUniforms>;
   protected heat = { value: 0 };
+  private coat = { value: new THREE.Vector4() };
+  /** What has been blown out of it: where, and how far round. */
+  protected rip = { value: new THREE.Vector4() };
   private work: (() => void)[] = [];
   protected bin: { dispose(): void }[] = [];
   private floating: Floating;
@@ -73,7 +76,7 @@ export abstract class OpenPlace implements Place {
     this.cover = type === 'ice' ? { rgb: [0.78, 0.83, 0.88], k: 0.5 } : wet ? { rgb: [out[0] * 0.8, out[1] * 0.95, out[2] * 0.7], k: 0.12 } : { rgb: [out[0] * 1.02, out[1], out[2]], k: type === 'desert' ? 0.36 : lum > 0.5 ? 0.45 : 0.28 };
     this.look = lookOf(site.seed, out, [out[0] * 0.6 + 0.04, out[1] * 0.6 + 0.04, out[2] * 0.6 + 0.045], look);
     this.u = hullUniforms(c.world.tex.detail, L, null);
-    this.mat = openMaterial(body.lit, this.u, this.cover, this.heat);
+    this.mat = openMaterial(body.lit, this.u, this.coat, this.heat, this.rip); this.recover();
     this.floating = new Floating(c.world, this.centre);
     c.world.fx.add(this.floating);
     this.glints = new Glints(96, c.world.pipe.depthUniforms, this.u.uTime!);
@@ -88,6 +91,10 @@ export abstract class OpenPlace implements Place {
 
   /** One slice of building, some time soon. */
   protected later(fn: () => void) { this.work.push(fn); }
+  /** The rest of the slice just done, before anything else. */
+  protected soon(fn: () => void) { this.work.unshift(fn); }
+  /** Something else has settled on it than the usual. */
+  protected recover() { this.coat.value.set(...this.cover.rgb, this.cover.k); }
   get ready() { return !this.work.length; }
   protected mesh(k: Kit | THREE.BufferGeometry, at?: THREE.Object3D, mat: THREE.Material = this.mat, sun = true): THREE.Mesh {
     const g = k instanceof Kit ? k.build() : k, m = new THREE.Mesh(g, mat);
@@ -121,11 +128,14 @@ export abstract class OpenPlace implements Place {
         return 1;
       };
       for (let i = 0; i < k.nv; i++) torn[i * 4 + 3] = shade(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!);
+      this.tear(torn, k);
       const g = k.build(); g.setAttribute('aTorn', new THREE.BufferAttribute(torn, 4));
       this.mesh(g);
       this.lights();
     });
   }
+  /** For things that are not in one piece any more: four numbers a corner, see `openMaterial`. */
+  protected tear(_torn: Float32Array, _k: Kit) { /* Whole, unless said otherwise. */ }
   /** Hands the lamps to the ground. */
   protected lights() {
     this.mine = this.lamps.filter((l) => l.far).map((l) => ({ pos: this.seat.global(l.x, l.y, l.z, V()), rgb: [l.c[0] * l.p * 0.5, l.c[1] * l.p * 0.5, l.c[2] * l.p * 0.5] as const, reach: l.r * 1.6 }));

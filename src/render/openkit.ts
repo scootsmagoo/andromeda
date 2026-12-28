@@ -15,20 +15,21 @@ type P3 = [number, number, number];
 /** What has settled on everything: colour, and how much. */
 export interface Cover { rgb: Rgb; k: number }
 /** `aTorn`: x how close to a tear (over 1 is gone), y soot, z rot, w how much sky gets in. Left off, all is whole and in the open. */
-export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: Cover, heat: THREE.IUniform = { value: 0 }): THREE.MeshStandardMaterial {
-  const mat = hullMaterial(lit, u, 'open'), base = mat.onBeforeCompile.bind(mat), own = { uCover: { value: new THREE.Vector4(...cover.rgb, cover.k) }, uHeat: heat };
+export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: THREE.IUniform, heat: THREE.IUniform = { value: 0 }, rip: THREE.IUniform = { value: new THREE.Vector4() }): THREE.MeshStandardMaterial {
+  const mat = hullMaterial(lit, u, 'open'), base = mat.onBeforeCompile.bind(mat), own = { uCover: cover, uHeat: heat, uRip: rip };
   mat.side = THREE.DoubleSide;
   mat.onBeforeCompile = (s, r) => {
     base(s, r);
     Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTorn; varying vec4 vTorn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTorn = aTorn;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', /* glsl */ `varying vec4 vTorn; uniform vec4 uCover; uniform float uHeat;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', /* glsl */ `varying vec4 vTorn; uniform vec4 uCover, uRip; uniform float uHeat;
       void main() {
         float rim = 9.0;
-        if (vTorn.x > 0.001 || vTorn.z > 0.001) {
+        float torn = uRip.w > 0.0 ? max(vTorn.x, 1.0 - (length((vLP - uRip.xyz) * vec3(1.0, 0.8, 1.0)) - uRip.w) / 1.8) : vTorn.x;
+        if (torn > 0.001 || vTorn.z > 0.001) {
           vec2 tq = vLP.xy * 0.7 + vLP.zz * vec2(0.55, -0.4);
           float bite = texture2D(uDetail, tq / 3.4).r * 0.62 + texture2D(uDetail, tq / 0.8).g * 0.38;
-          rim = min(1.0 - vTorn.x + (bite - 0.5) * 0.9, vTorn.z > 0.001 ? (texture2D(uDetail, tq / 5.0 + 0.4).r * 0.6 + bite * 0.4 - 0.2 - vTorn.z * 0.5) * 4.0 : 9.0);
+          rim = min(1.0 - torn + (bite - 0.5) * 0.9, vTorn.z > 0.001 ? (texture2D(uDetail, tq / 5.0 + 0.4).r * 0.6 + bite * 0.4 - 0.2 - vTorn.z * 0.5) * 4.0 : 9.0);
           if (rim < 0.0) discard;
         }`)
       .replace('gSky = gSun = 1.0;', 'gSun = 1.0; gSky = vTorn.w;')
@@ -37,11 +38,11 @@ export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: Cover, he
           float mott = texture2D(uDetail, vLP.xz / 2.7 + vLP.y * 0.13).r, fine = texture2D(uDetail, vLP.xz / 0.63 + vLP.y * 0.4).r;
           float sootK = clamp(vTorn.y * (0.55 + 0.9 * mott) + smoothstep(0.35, 0.0, rim) * 0.6, 0.0, 1.0);
           base = mix(base, vec3(0.022, 0.02, 0.019), sootK * 0.9); gRough = mix(gRough, 0.93, sootK); gMetal *= 1.0 - sootK;
-          if (!gl_FrontFacing && vTorn.x + vTorn.z > 0.0) { base *= 0.45; gRough = 0.8; }
+          if (!gl_FrontFacing && vTorn.w < 0.99) { base *= 0.4; gRough = 0.8; gSky *= 0.3; }
           float up = gl_FrontFacing ? smoothstep(0.35, 0.8, vLN.y) : 0.0, lie = smoothstep(0.78 - uCover.w * 0.75, 1.0 - uCover.w * 0.7, mott * 0.65 + fine * 0.35 + 0.12) * up * smoothstep(0.35, 0.9, vTorn.w);
           float film = uCover.w * 0.35 * (0.4 + 0.6 * mott) * vTorn.w * (gl_FrontFacing ? 1.0 : 0.3);
           base = mix(base, uCover.rgb * (0.8 + 0.4 * fine), max(lie * 0.95, film * 0.6)); gRough = mix(gRough, 0.94, max(lie, film * 0.5)); gMetal *= 1.0 - lie;
-          float ember = uHeat * (exp(-rim * 7.0) * (0.6 + 0.8 * fine) + sootK * smoothstep(0.6, 0.75, fine) * 0.12) * (0.75 + 0.25 * sin(uTime * 3.1 + vLP.x * 2.0 + vLP.z * 1.7));
+          float ember = uHeat * (exp(-rim * 15.0) * (0.35 + 0.9 * fine) + sootK * smoothstep(0.6, 0.75, fine) * 0.12) * (0.75 + 0.25 * sin(uTime * 3.1 + vLP.x * 2.0 + vLP.z * 1.7));
           gEmit += vec3(1.0, 0.2, 0.03) * ember * 5.0 + vec3(1.0, 0.6, 0.2) * ember * ember * 3.0;
         }
         diffuseColor.rgb = base;`);

@@ -71,7 +71,7 @@ export class Munitions {
   }
 
   /** One pull. `from` is the muzzle and `dir` the way it ought to go; `power` 0 to 1 for things that are held first. */
-  fire(arm: SmallArm, from: V3, dir: V3, power: number, spread: number) {
+  fire(arm: SmallArm, from: V3, dir: V3, power: number, spread: number, gun = from) {
     const on = this.on, side = perp(dir, V()), up = V().copy(side).cross(dir);
     const wide = (k: number) => { const w = Math.sqrt(Math.random()) * k, t = Math.random() * TAU; return V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize(); };
     if (arm.way === 'grenade') this.add('grenade', arm.id, from, wide(spread).multiplyScalar(21).addScaledVector(UP, 3.2), 2.5);
@@ -88,12 +88,12 @@ export class Munitions {
         t.aim = all.length ? all[i % Math.min(all.length, arm.pellets)]! : null;
         t.goal = at.clone(); if (!t.aim) t.goal.add(b.set(rnd(-0.8, 0.8), rnd(-0.4, 0.4), rnd(-0.8, 0.8)));
       }
-    } else if (arm.way === 'rail') this.rail(arm, from, dir, power);
+    } else if (arm.way === 'rail') this.rail(arm, from, dir, power, gun);
     else if (arm.way === 'shove') this.shove(arm, from, dir);
   }
 
   /** Through everybody in the way, and into the wall behind them. */
-  private rail(arm: SmallArm, from: V3, dir: V3, power: number) {
+  private rail(arm: SmallArm, from: V3, dir: V3, power: number, gun: V3) {
     const on = this.on, wall = on.arena.ray(from, dir, arm.range), reach = wall?.d ?? arm.range, end = V().copy(from).addScaledVector(dir, reach), done = new Set<object>(), p = from.clone();
     for (let i = 0, left = reach; i < 9 && left > 0; i++) {
       const h = on.line(p, dir, left, true);
@@ -102,7 +102,7 @@ export class Munitions {
       if (!done.has(h.t.key)) { done.add(h.t.key); h.t.blow({ damage: arm.damage * (0.25 + 0.75 * power) * (h.head ? 1.5 : 1), dir, at, punch: arm.punch * (0.4 + 0.6 * power), how: 'shot', arm, head: h.head }); }
       const go = h.d + 0.7; p.addScaledVector(dir, go); left -= go;
     }
-    on.view?.streak(arm.id, from, end, true);
+    for (let i = 0; i < 3; i++) on.view?.streak(arm.id, gun, end, true);
     if (wall) { on.view?.spark(end, wall.normal, arm.id); on.tink(arm.id, end, 1); }
   }
 
@@ -146,7 +146,7 @@ export class Munitions {
       if (t.kind === 'grenade') keep = this.lob(t, dt, keep);
       else if (t.kind === 'well') { if (!this.throwOn(t, dt) || !keep) { this.add('hole', t.arm, t.pos, V(), WELL_LAST).pos.y += 0.35; this.on.tink(t.arm, t.pos, 1); keep = false; } }
       else if (t.kind === 'hole') keep = this.hole(t, dt, keep);
-      else if (t.kind === 'bubble') { if (!this.throwOn(t, dt, 0) || !keep) { this.pop(t); keep = false; } }
+      else if (t.kind === 'bubble') { if (!this.throwOn(t, dt, 0) || !keep || this.on.around(t.pos, 0.75).some((x) => !x.dead)) { this.pop(t); keep = false; } }
       else if (t.kind === 'flame' || t.kind === 'frost') keep = this.breath(t, dt) && keep;
       else if (t.kind === 'fire') this.smoulder(t, dt);
       else if (t.kind === 'missile') keep = this.chase(t, dt, keep);

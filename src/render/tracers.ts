@@ -111,7 +111,7 @@ void main() {
       float a = max(body, dots) * vD.x; if (a < 0.01) discard;
       // Shiny while it is new.
       vec3 V = normalize(-p), nn = normalize(vN + 0.25 * vec3(n - 0.5, 0.5 - n, 0.0)); float sh = pow(1.0 - clamp(dot(V, nn), 0.0, 1.0), 3.0) * 0.5 + 0.04;
-      o = vec4((col * lamp * (0.65 + 0.5 * n) + lamp * sh * 0.35 * (1.0 - age * 0.8)) * a, a * 0.96);
+      o = vec4((col * lamp * (0.45 + 0.4 * n) + lamp * sh * 0.05 * (1.0 - age * 0.8)) * a, a * 0.97);
     } else if (vK < 10.5) {
       if (r > 1.0) discard;
       float n = vnoise(vec3(vQ * 2.6, vC.w * 40.0 + age)) * 0.6 + vnoise(vec3(vQ * 6.0, vC.w * 11.0)) * 0.4, a = smoothstep(0.3, 0.85, n * (1.0 - r * r) * 1.5) * vD.x * smoothstep(0.0, 0.12, room);
@@ -326,8 +326,8 @@ export class Tracers {
     if (!Tracers.gore || wet <= 0) return;
     const n = Math.round(5 + 26 * wet), low = this.floor(pos.x, pos.y, pos.z), v0 = 1.6 + 4.2 * Math.sqrt(wet);
     for (let i = 0; i < 2 + 4 * wet; i++) {
-      const m = this.mote(P.Mist, pos, rgb, 1.2, rnd(0.25, 0.6), 0.05, rnd(0.2, 0.42) * (0.7 + 0.6 * wet)), v = rnd(0.4, 2.6);
-      m.alpha = 0.75; m.drag = 4; m.fall = 1.5;
+      const m = this.mote(P.Mist, pos, rgb, 1.2, rnd(0.25, 0.6), 0.05, rnd(0.12, 0.3) * (0.7 + 0.6 * wet)), v = rnd(0.4, 2.6);
+      m.alpha = 0.34; m.drag = 4; m.fall = 1.5;
       [m.vx, m.vy, m.vz] = [dir.x * v + rnd(-0.6, 0.6), dir.y * v + rnd(-0.2, 0.8), dir.z * v + rnd(-0.6, 0.6)];
     }
     for (let i = 0; i < n; i++) {
@@ -406,7 +406,7 @@ export class Tracers {
   wave(pos: THREE.Vector3, dir: THREE.Vector3) {
     const rgb = SHOT.shove.rgb;
     for (let i = 0; i < 5; i++) {
-      const r = this.mote(P.Ring, a.copy(pos).addScaledVector(dir, 0.3 + i * 0.5), rgb, 2.4 - i * 0.3, 0.32 + i * 0.05, 0.2 + i * 0.15, 2.2 + i * 0.8), v = 15 - i;
+      const r = this.mote(P.Ring, a.copy(pos).addScaledVector(dir, 0.3 + i * 0.5), rgb, 0.55 - i * 0.08, 0.3 + i * 0.05, 0.2 + i * 0.15, 2.2 + i * 0.8), v = 15 - i;
       [r.nx, r.ny, r.nz] = [dir.x, dir.y, dir.z]; [r.vx, r.vy, r.vz] = [dir.x * v, dir.y * v, dir.z * v]; r.drag = 1.5;
     }
     for (let i = 0; i < 16; i++) { const p = this.mote(P.Smoke, pos, rgb, 0.12, rnd(0.4, 0.8), 0.15, rnd(0.6, 1.1)), v = rnd(5, 17); p.alpha = 0.16; p.drag = 2.5; [p.vx, p.vy, p.vz] = [(dir.x + rnd(-0.35, 0.35)) * v, (dir.y + rnd(-0.3, 0.35)) * v, (dir.z + rnd(-0.35, 0.35)) * v]; }

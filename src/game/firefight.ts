@@ -686,7 +686,7 @@ export class Firefight {
       // Aimed from the eye, thrown from the hand.
       const end = Math.max(4, Math.min(this.arena.ray(from, dir, a.range)?.d ?? a.range, a.range)), d = V().copy(from).addScaledVector(dir, end).sub(gun).normalize();
       this.gazeAt = V().copy(from).addScaledVector(dir, end);
-      this.munitions.fire(a, a.way === 'rail' ? from : gun, a.way === 'rail' ? dir : d, this.charge, this.spread);
+      this.munitions.fire(a, a.way === 'rail' ? from : gun, a.way === 'rail' ? dir : d, this.charge, this.spread, gun);
     } else if (a.way === 'shell') {
       const end = this.arena.ray(from, dir, a.range)?.d ?? a.range, to = V().copy(from).addScaledVector(dir, end);
       const d = to.sub(gun).normalize();

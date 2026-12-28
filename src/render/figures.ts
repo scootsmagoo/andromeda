@@ -173,11 +173,14 @@ export class Figures {
     for (const [a, b] of LIMBS) {
       this.spot(i, a, F[a * 3]!, F[a * 3 + 1]!, F[a * 3 + 2]!, s6, 0); this.spot(i, b, F[b * 3]!, F[b * 3 + 1]!, F[b * 3 + 2]!, s6, 3);
       const dx = s6[3]! - s6[0]!, dy = s6[4]! - s6[1]!, dz = s6[5]! - s6[2]!, t = Math.min(1, Math.max(0, ((at.x - s6[0]!) * dx + (at.y - s6[1]!) * dy + (at.z - s6[2]!) * dz) / (dx * dx + dy * dy + dz * dz || 1)));
-      const nx = s6[0]! + dx * t, ny = s6[1]! + dy * t, nz = s6[2]! + dz * t, l = Math.hypot(at.x - nx, at.y - ny, at.z - nz) - (a < 4 ? 0.06 : 0);
+      const nx = s6[0]! + dx * t, ny = s6[1]! + dy * t, nz = s6[2]! + dz * t, l = Math.hypot(at.x - nx, at.y - ny, at.z - nz) - (a < 4 ? 0.2 : 0);
       if (l < best) { best = l; bone = a; near[0] = nx; near[1] = ny; near[2] = nz; }
     }
     // Shots land on somebody rather rounder than they are: bring it in to the skin.
-    const thick = bone < 4 ? 0.13 : bone === 4 ? 0.09 : 0.055, l = Math.hypot(at.x - near[0]!, at.y - near[1]!, at.z - near[2]!) || 1, k = Math.min(1, thick / l), p = [near[0]! + (at.x - near[0]!) * k, near[1]! + (at.y - near[1]!) * k, near[2]! + (at.z - near[2]!) * k];
+    // The spine runs down the back, so there is more of them in front of it.
+    const P0 = o + PLACE * 4, ahead = Math.sign(F[18 * 3 + 2]! - F[17 * 3 + 2]!), front = ((at.x - near[0]!) * R[P0 + 2]! + (at.y - near[1]!) * R[P0 + 6]! + (at.z - near[2]!) * R[P0 + 10]!) * ahead;
+    if (bone < 4) size *= 1.25;
+    const thick = bone < 4 ? (front > 0 ? 0.2 : 0.1) : bone === 4 ? 0.09 : 0.055, l = Math.hypot(at.x - near[0]!, at.y - near[1]!, at.z - near[2]!) || 1, k = Math.min(1, thick / l), p = [near[0]! + (at.x - near[0]!) * k, near[1]! + (at.y - near[1]!) * k, near[2]! + (at.z - near[2]!) * k];
     for (const m of [PLACE, bone * 3]) {
       const q = o + m * 4, x = p[0]! - R[q + 3]!, y = p[1]! - R[q + 7]!, z = p[2]! - R[q + 11]!, s = 1 / (R[q]! ** 2 + R[q + 4]! ** 2 + R[q + 8]! ** 2);
       for (let c = 0; c < 3; c++) p[c] = (R[q + c]! * x + R[q + 4 + c]! * y + R[q + 8 + c]! * z) * s;

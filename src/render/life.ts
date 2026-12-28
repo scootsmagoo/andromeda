@@ -52,7 +52,7 @@ export class Life {
   readonly gaze = new THREE.Vector3();
   foam!: Foam;
   /** What runs in everybody here. Red is a local custom, not a law. */
-  blood: Rgb = [0.3, 0.008, 0.006];
+  blood: Rgb = [0.11, 0.004, 0.004];
   /** Something has reached the player and is cross: damage, which way it was going (planet axes), and how hard it shoves. */
   onMaul: (damage: number, dir: THREE.Vector3, shove: number) => void = () => {};
   /** Dust, and the other thing: whoever draws those listens here. Planet axes. */
@@ -101,8 +101,8 @@ export class Life {
     const [lo, hi] = RICH[def.type]!;
     let room = Math.round(lo + (hi - lo) * saturate((def.creatures || rng.next()) * 0.75 + rng.next() * 0.3));
     const family = [rng.int(0, COATS.length - 1), rng.int(0, COATS.length - 1), rng.int(0, COATS.length - 1)], hue = rng.next();
-    if (def.type === 'exotic') this.blood = hsl(hue, 0.85, 0.16);
-    if (def.type === 'toxic') this.blood = [0.16, 0.24, 0.012];
+    if (def.type === 'exotic') this.blood = hsl(hue, 0.85, 0.09);
+    if (def.type === 'toxic') this.blood = [0.07, 0.11, 0.006];
     const glowHue = rng.pick([0.48, 0.55, 0.08, 0.95, 0.74, 0.13, 0.33]) + rng.range(-0.03, 0.03), wild = def.type === 'exotic';
     let salt = 1;
     const enlist = (s: Species) => {

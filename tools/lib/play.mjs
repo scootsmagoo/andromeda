@@ -45,10 +45,10 @@ export async function play(page, shot, base) {
      */
     window.site = async (kind, o = {}) => {
       let n = o.nth ?? 0;
-      const { Terrain } = await import('/src/universe/terrain.ts');
+      const { Terrain } = await import('/src/universe/terrain.ts'), { PLACES } = await import('/src/game/places/index.ts');
       for (const { s, sys } of worlds()) for (const [i, d] of sys.planets.entries()) {
         if (!explorable(d) || (o.type && d.type !== o.type) || (o.air && !d.atmosphere)) continue;
-        const all = new Sites(new Terrain(d)); let got = null;
+        const all = new Sites(new Terrain(d), Object.keys(PLACES)); let got = null;
         for (let k = 0; k < 14 && !got; k++) { const a = k * 2.4, z = 0.7 - k * 0.1, r = Math.sqrt(1 - z * z), dir = new V(Math.cos(a) * r, z, Math.sin(a) * r); got = all.around(dir, 9000).find((q) => q.kind === kind && (!o.tier || q.tier === o.tier) && !(n-- > 0)) ?? null; }
         if (!got) continue;
         if (g.walker) { g.board?.(); await run(0.2); }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FxFollow } from './life-mesh';
 import { inTown } from './weather';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { generateSystem } from '../universe/system';
@@ -48,6 +49,7 @@ export class World {
   indoors = 0;
   /** Under the ground, or as good as: nothing outside is drawn, and `glow` is all the light there is. */
   sealed: THREE.Color | null = null;
+  private hid = new Set<THREE.Object3D>();
   /** Tighter, crisper shadows when walking. */
   onFoot = false;
   time = 0;
@@ -162,8 +164,11 @@ export class World {
     this.self.uStarAmb.value.lerp(ROOM, this.indoors);
     if (this.sealed) {
       for (const p of this.planets) p.group.visible = false;
+      // Whatever glows and drifts about out there is not in here either.
+      for (const q of this.fx.children) if (q instanceof FxFollow && q.visible) { q.visible = false; this.hid.add(q); }
       this.self.uSunE.value.set(0, 0, 0); this.self.uSkyAmb.value.set(0, 0, 0); this.self.uStarAmb.value.set(this.sealed.r, this.sealed.g, this.sealed.b);
     }
+    else if (this.hid.size) { for (const q of this.hid) q.visible = true; this.hid.clear(); }
     this.sky.box.visible = this.sky.points.visible = this.star.group.visible = !this.sealed;
     this.pool.pump();
     this.star.update(pos, this.time);

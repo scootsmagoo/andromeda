@@ -24,13 +24,17 @@ export interface LitUniforms {
   uTau: { value: THREE.Vector3 }; uAtmoH: { value: number }; uSkyAmb: { value: THREE.Color }; uStarAmb: { value: THREE.Color };
   /** 0 in the open to 1 among pale walls and paving, which throw a good part of the sun about. */
   uTown: { value: number };
+  /** Colour of the world below as it lights what hangs over it. Black where something else sees to that. */
+  uShine: { value: THREE.Color };
+  /** Straight up where the camera is, view space: what still water and polished floors are square to. */
+  uUpV: { value: THREE.Vector3 };
   /** Lamps on the ground: view-space place and reach, and how bright. */
   uLampN: { value: number }; uLamp: { value: THREE.Vector4[] }; uLampC: { value: THREE.Vector3[] };
 }
 export const makeLit = (): LitUniforms => ({
   uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
   uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
-  uTown: { value: 0 }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
 });
 
 interface Hooks {
@@ -44,7 +48,50 @@ interface Hooks {
   normal?: string;
   rough?: string;
   emissive?: string;
+  /** How much light gets through, as a colour: leaves, grass, skin of a sail. */
+  thin?: string;
+  /** How much of a mirror a wet or polished floor is, 0 to 1. See SURFACE_FRAG. */
+  wet?: string;
+  /** How much of the star's own highlight to keep. */
+  gloss?: string;
   key: string;
+}
+
+/** Shadow of the star: the sharp map near by, the wide one round it, and a fade where that ends too. */
+const SHADE = /* glsl */ `
+  float litS = 1.0;
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  if ( receiveShadow ) {
+    #if NUM_DIR_LIGHT_SHADOWS > 1
+      vec3 q0 = abs( vDirectionalShadowCoord[ 0 ].xyz - 0.5 ), q1 = abs( vDirectionalShadowCoord[ 1 ].xyz - 0.5 );
+      float out0 = max( smoothstep( 0.42, 0.495, max( q0.x, q0.y ) ), step( 0.5, q0.z ) ), out1 = max( smoothstep( 0.36, 0.495, max( q1.x, q1.y ) ), step( 0.5, q1.z ) );
+      float s1 = 1.0;
+      if ( out0 > 0.0 && out1 < 1.0 ) s1 = mix( getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] ), 1.0, out1 );
+      if ( out0 < 1.0 ) litS = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+      litS = mix( litS, s1, out0 );
+    #else
+      litS = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+    #endif
+  }
+  #endif`;
+
+/** The loop over directional lights, turned into one star. */
+export function sunLoop(chunk: string, thin?: string): string {
+  const at = chunk.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), a = chunk.indexOf('#pragma unroll_loop_start', at), end = '#pragma unroll_loop_end', b = chunk.indexOf(end, a) + end.length;
+  if (at < 0 || a < 0 || b < a) throw new Error('three has moved its lights');
+  // Light through a leaf shows most with the star behind it, and shade from the leaves around dims it less than it dims a surface.
+  const through = thin ? `{
+      float back = max( dot( - geometryNormal, uSunV ), 0.0 ), toward = pow( max( dot( - geometryViewDir, uSunV ), 0.0 ), 3.0 );
+      reflectedLight.directDiffuse += litC * mix( litS, 1.0, 0.22 ) * BRDF_Lambert( material.diffuseColor ) * ( ${thin} ) * ( 0.42 * back + 0.16 + 0.95 * toward );
+    }` : '';
+  return `${chunk.slice(0, a)}{
+    directLight.visible = true; directLight.direction = uSunV; directLight.color = sunAt( geometryPosition );
+    vec3 litC = directLight.color;
+    ${SHADE}
+    directLight.color *= litS;
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    ${through}
+  }${chunk.slice(b)}`;
 }
 
 /**
@@ -59,18 +106,19 @@ export function patchLit<T extends THREE.MeshStandardMaterial>(mat: T, lit: LitU
     if (h.vertBegin) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${h.vertBegin}`);
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>\n${LIT_PARS}\n${LAMP_PARS}\n${h.fragPars ?? ''}`);
-    const begin = THREE.ShaderChunk.lights_fragment_begin
-      .replace('getDirectionalLightInfo( directionalLight, directLight );', 'directLight.visible = true; directLight.direction = uSunV; directLight.color = sunAt( geometryPosition );')
+    const begin = sunLoop(THREE.ShaderChunk.lights_fragment_begin, h.thin)
       .replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ) + skyAt( geometryPosition, geometryNormal ) + lampAt( geometryPosition, geometryNormal );');
     f = f.replace('#include <lights_fragment_begin>', begin);
     f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       #if defined( RE_IndirectSpecular )
-        radiance += skyAt( geometryPosition, reflect( -geometryViewDir, geometryNormal ) ) * 0.3183;
+        radiance += skyAt( geometryPosition, reflect( -geometryViewDir, geometryNormal ) ) * ( 0.3183 * mirrorAt( geometryPosition, reflect( -geometryViewDir, geometryNormal ), material.roughness ) );
       #endif`);
     if (h.color) f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${h.color}`);
     if (h.normal) f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${h.normal}`);
     if (h.rough) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${h.rough}`);
     if (h.emissive) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${h.emissive}`);
+    if (h.gloss) f = f.replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.directSpecular *= ${h.gloss};`);
+    if (h.wet) f = f.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n{ float w = ${h.wet}; if (w > 0.01) gl_FragColor.a = -w; }`);
     s.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => `lit-${h.key}`;
@@ -82,16 +130,17 @@ export type ScarUniforms = { uScarN: { value: number }; uScar: { value: THREE.Ve
 export const makeScars = (): ScarUniforms => ({ uScarN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uScarHeat: { value: new THREE.Vector4() } });
 
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
-export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars()): THREE.MeshStandardMaterial {
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   patchLit(m, lit, {
     key: 'terrain',
-    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, ...cityPaint(lit), ...scars },
+    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, ...cityPaint(lit), ...scars },
     vertPars: `${CITY_VERT_PARS}
       attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;`,
     vertBegin: `vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;\n${CITY_VERT}`,
     fragPars: `
       uniform sampler2D uDetail; uniform vec3 uLava; uniform mat4 modelViewMatrix;
+      uniform vec3 uAir; // wind enough to shape sand, a sea to wet the shore, rain enough for puddles
       varying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;
       vec4 triD(float s, vec3 w) { return texture2D(uDetail, vTile.yz / s) * w.x + texture2D(uDetail, vTile.xz / s) * w.y + texture2D(uDetail, vTile.xy / s) * w.z; }
       vec3 triN(float s, vec3 w, out float hgt) {
@@ -99,7 +148,14 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         hgt = a.r * w.x + b.r * w.y + c.r * w.z;
         return vec3(0.0, a.gb - 0.5) * w.x + vec3(b.g - 0.5, 0.0, b.b - 0.5) * w.y + vec3(c.gb - 0.5, 0.0) * w.z;
       }
-      vec3 gBump; float gRock, gSnow, gLava, gFine;
+      vec3 gBump; float gRock, gSnow, gLava, gFine, gWet;
+      /** Ripples the wind has made, waves across k (cycles a metre; whole numbers over 2048 m, where vTile wraps). Slope along k, and height in w. */
+      vec4 ripple(vec3 k, float warp, float steep) {
+        float ph = dot(vTile, k) + warp, px = length(vec2(dFdx(ph), dFdy(ph))), a = 6.28318 * ph, s = sin(a);
+        // Long on the windward side, short on the lee.
+        float lean = a + 0.75 * s, on = 1.0 - smoothstep(0.12, 0.4, px);
+        return vec4(normalize(k) * cos(lean) * (1.0 + 0.75 * cos(a)) * steep, sin(lean)) * on;
+      }
       vec3 gScarE; float gScar;
       ${CITY_FRAG}
       ${SCAR_PARS}
@@ -123,14 +179,38 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         gBump = (n0 * 0.9 * f0 + n1 * 1.3 * f1 + n2 * 1.45 * f2 + n3 * 1.3 * f3) * bumpy;
         vec3 base = vCol.rgb * vCol.rgb;
         float peb = 1.0 - smoothstep(0.16, 0.24, triD(2.0, w).a + (h2 - 0.5) * 0.5);
-        float v = 1.0 + ((h0 - 0.5) * 1.0 * f0 + (h1 - 0.5) * 1.1 * f1 + (h2 - 0.5) * 0.8 * f2 + (h3 - 0.5) * 0.7 + (h4 - 0.5) * 0.6) * mix(1.0, 0.35, gSnow);
+        float v = 1.0 + ((h0 - 0.5) * 1.0 * f0 + (h1 - 0.5) * 0.6 * f1 + (h2 - 0.5) * 0.55 * f2 + (h3 - 0.5) * 0.7 + (h4 - 0.5) * 0.6) * mix(1.0, 0.35, gSnow);
         base *= clamp(v, 0.35, 1.7);
         base = mix(base, base * vec3(1.12, 1.0, 0.84), clamp((h3 - 0.45) * 2.0, 0.0, 1.0) * (1.0 - gSnow));
+        // Loose ground lies in ripples, and in longer waves under them. Two directions, so that every slope has one to show.
+        float loose = (1.0 - gRock) * (1.0 - 0.55 * gSnow) * (1.0 - smoothstep(0.1, 0.5, vMat.z)) * uAir.x * (1.0 - gLava);
+        if (loose > 0.02 && vd < 1500.0) {
+          bool other = abs(ln.x * 0.77 + ln.z * 0.64) > 0.8;
+          vec3 k1 = (other ? vec3(1210.0, 4410.0, -1480.0) : vec3(3630.0, 610.0, 3010.0)) / 2048.0, k2 = (other ? vec3(60.0, 290.0, -95.0) : vec3(240.0, 25.0, 170.0)) / 2048.0;
+          float where = smoothstep(0.38, 0.58, h3 * 0.45 + h2 * 0.55);
+          vec4 r1 = ripple(k1, (h2 - 0.5) * 5.0 + (h3 - 0.5) * 24.0 + (h1 - 0.5) * 0.9, 0.19), r2 = ripple(k2, (h2 - 0.5) * 0.9 + (h3 - 0.5) * 5.0, 0.13);
+          r1 *= loose * where * (0.65 + 0.35 * r2.w); r2 *= loose * (0.4 + 0.6 * where);
+          gBump *= 1.0 - 0.45 * loose;
+          gBump += (r1.xyz - ln * dot(r1.xyz, ln)) + (r2.xyz - ln * dot(r2.xyz, ln));
+          base *= 1.0 + 0.1 * r1.w + 0.07 * r2.w;
+        }
+        // Grit: hard little edges, close to.
+        base *= 1.0 + (smoothstep(0.4, 0.6, h0) - 0.5) * 0.22 * f0 * (1.0 - gSnow * 0.7);
         // Scattered stones.
         base = mix(base, base * 0.55 + 0.045, peb * f1 * 0.8 * (1.0 - gSnow) * (1.0 - vMat.z * 0.7));
         float ao = vCol.a;
         cityGround(base, ao, vec4(h0, h1, h2, h3), vd);
-        gBump *= 1.0 - 0.9 * gPave;
+        gBump *= 1.0 - 0.9 * gPave; gWet = 0.0;
+        if (uAir.y > 0.5 && vd < 900.0 && gPave < 0.5) {
+          // The sea has just been here.
+          float over = length(-vViewPosition - uPC) - uPR, wash = (1.0 - smoothstep(0.15, 1.25, over + (h2 - 0.5) * 1.1)) * (1.0 - gRock * 0.5) * (1.0 - smoothstep(500.0, 900.0, vd));
+          base *= 1.0 - 0.42 * wash; gBump *= 1.0 - 0.75 * wash; gWet = 0.7 * wash;
+        }
+        if (uAir.z > 0.0 && gPave > 0.5 && vd < 420.0) {
+          // Rain finds the low places, and stays in them. Around each the paving is only damp.
+          float low = h2 * 0.62 + h3 * 0.38 + (h1 - 0.5) * 0.12, line = 0.66 - 0.17 * uAir.z, pool = smoothstep(line, line + 0.025, low), damp = smoothstep(line - 0.13, line, low), fade = 1.0 - smoothstep(250.0, 420.0, vd);
+          base *= 1.0 - 0.38 * damp * fade; gBump *= 1.0 - pool; gGloss = mix(gGloss, mix(gGloss * 0.72, 0.09, pool), damp * fade); gWet = (0.95 * pool + 0.16 * damp) * fade * smoothstep(0.5, 0.9, gPave);
+        }
         if (uScarN > 0) { scorch(base, ao, gBump, vec4(h0, h1, h2, h3), vd); gPave *= 1.0 - gScar; }
         diffuseColor.rgb = base * ao;
       }`,
@@ -139,7 +219,10 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         vec3 ln = normalize(normalize(vLN) - gBump * 1.25);
         normal = normalize(mat3(modelViewMatrix) * ln);
       }`,
-    rough: 'roughnessFactor = mix(mix(mix(0.96, 0.82, gRock), 0.62, gSnow), gGloss, gPave);',
+    rough: 'roughnessFactor = mix(mix(mix(0.97, 0.86, gRock), 0.7, gSnow) + (gFine - 0.5) * 0.16, gGloss, gPave); if (gPave < 0.5) roughnessFactor = mix(roughnessFactor, 0.3, gWet);',
+    // Dry earth has no sheen, even toward a low star.
+    gloss: 'mix(0.18 + 0.4 * gSnow, 1.0, max(gPave, clamp(gWet * 1.5, 0.0, 1.0)))',
+    wet: 'gWet * smoothstep(0.955, 0.995, dot(normalize(mat3(modelViewMatrix) * normalize(vLN)), uUpV))',
     emissive: `
       if (uScarN > 0) { gCityE *= pow(1.0 - gScar, 2.0); totalEmissiveRadiance += gScarE; }
       totalEmissiveRadiance += gCityE;

@@ -9,6 +9,7 @@ import { Android } from '../render/android';
 import { Life } from '../render/life';
 import { Monoliths } from '../render/monolith';
 import type { PlanetBody } from '../render/planet';
+import { Scuff, type Ground } from '../render/scuff';
 import { buildCraft, craftPortrait, type PlayerCraft } from '../render/craft';
 import type { Body } from '../render/ordnance';
 import { armPortrait } from '../render/sidearms';
@@ -120,6 +121,8 @@ export class Game {
   readonly console: Console;
   readonly breach = new Breach();
   private grapple: Grapple;
+  private scuff: Scuff;
+  private deckUp = new THREE.Vector3();
   /** Whether the controls were live when the console opened. */
   private typing = false;
   /** Where the way back to the ship is, when that is a lock or a shuttle and not a stair. Deck axes. */
@@ -376,6 +379,7 @@ export class Game {
       this.openConsole();
     });
     this.grapple = new Grapple(world);
+    this.scuff = new Scuff(world);
     this.menus = new Menus(root, this.save, {
       start: (fresh) => this.start(fresh),
       resume: () => this.setPaused(false),
@@ -1538,12 +1542,11 @@ export class Game {
     } else w.enter(at, look);
     this.locals.meet(on);
     w.onStep = () => {
-      if (berth) return this.audio.step('rock');
-      const g = b.def;
-      const h = b.heightAt(w.pos.clone().normalize());
-      this.audio.step(b.terrain && b.terrain.urban(...(w.pos.clone().normalize().toArray() as [number, number, number])) > 0.5 ? 'rock' : h > g.snowLine || g.type === 'ice' ? 'snow' : g.type === 'desert' || (g.ocean && h < 12) ? 'sand' : g.flora ? 'soft' : 'rock');
+      const g = berth ? 'rock' : this.underfoot(b, w.pos);
+      this.audio.step(g);
+      if (w.on.body && !this.paved(b, w.pos)) this.scuff.step(b, w.pos, w.vel, g, this.wading(b, w.pos));
     };
-    w.onLand = (v) => this.audio.land(v * 0.4);
+    w.onLand = (v) => { this.audio.land(v * 0.4); if (w.on.body && !this.paved(b, w.pos)) this.scuff.land(b, w.pos, v, this.underfoot(b, w.pos), this.wading(b, w.pos)); };
     w.onJump = () => this.audio.jump();
     this.mode = 'foot';
     this.ship.cockpit = false;
@@ -2141,6 +2144,10 @@ export class Game {
     const seat = this.mode === 'helm' && this.command.outside ? this.camPos : this.focus(), roofed = this.locals.decks.find((s) => s.pos.distanceToSquared(seat) < 2000 * 2000);
     w.indoors += ((roofed?.sheltered(roofed.toLocal(seat, V())) ? 1 : 0) - w.indoors) * (dt > 0 ? damp(2.5, dt) : 1);
     w.onFoot = this.mode === 'foot';
+    const car = this.walker ? this.cars.at : null, flying = !this.walker && this.mode === 'ship';
+    w.rush = !this.save.motion ? 0 : car ? smoothstep(9, 45, Math.abs(this.cars.speed)) : flying ? smoothstep(60, 420, f.speed) * (f.mode === 'landed' ? 0 : 1) : 0;
+    w.keep = car ? 11 : this.ship.cockpit ? Math.max(12, this.ship.radius) : this.camPos.distanceTo(f.pos) + this.ship.radius * 1.2;
+    w.floorUp = this.walker && !this.walker.on.body ? this.walker.on.up(this.walker.pos, this.deckUp).applyQuaternion(this.walker.on.quat) : null;
     w.place(this.camPos, this.camQuat, seat, dt);
     if (this.saga.vault?.inside && this.walker) this.saga.vault.deck.lightAt(this.walker.pos, w.self.uStarAmb.value);
     // Placed again now that the camera has settled, so nothing nearby lags a frame.
@@ -2150,6 +2157,7 @@ export class Game {
       st.update(0, this.time, this.camPos);
     }
     this.cabin.home?.update(this.cabin.inside ? 0 : dt, this.time, this.camPos);
+    this.stepScuff(dt);
     this.poseAndroid(dt);
     const held = this.breach.contact;
     if (held && this.mode === 'ship') this.grapple.show({ pos: f.pos, quat: f.quat, radius: this.ship.radius }, held, this.breach.t / BITE, this.time);
@@ -2168,7 +2176,8 @@ export class Game {
     s.pulse = Math.max(f.pulse, this.mode === 'warp' ? 1 : 0);
     s.heat = this.air;
     const low = b.giant ? 0 : 1 - smoothstep(8, 45, f.clear);
-    s.dust = (f.mode === 'landing' || f.mode === 'takeoff') ? low : 0;
+    // Settling, or going by so low that the ground notices.
+    s.dust = (f.mode === 'landing' || f.mode === 'takeoff') ? low : f.mode === 'fly' && this.mode === 'ship' ? low * smoothstep(20, 160, f.speed) * 0.3 : 0;
     s.update(dt, this.time);
     this.lights();
 
@@ -2198,6 +2207,22 @@ export class Game {
     this.sound(dt, dens);
     w.draw();
     i.endFrame();
+  }
+
+  private paved(b: PlanetBody, p: THREE.Vector3) { const u = V().copy(p).normalize(); return !!b.terrain && b.terrain.urban(u.x, u.y, u.z) > 0.5; }
+  private wading(b: PlanetBody, p: THREE.Vector3) { return !!b.def.ocean && p.length() - b.def.radius < 0.12; }
+  /** What somebody at `p` (planet axes) is standing on. */
+  private underfoot(b: PlanetBody, p: THREE.Vector3): Ground {
+    const g = b.def, h = b.heightAt(V().copy(p).normalize());
+    return this.paved(b, p) ? 'rock' : h > g.snowLine || g.type === 'ice' ? 'snow' : g.type === 'desert' || (g.ocean && h < 12) ? 'sand' : g.flora ? 'soft' : 'rock';
+  }
+  private stepScuff(dt: number) {
+    const w = this.walker, b = w?.on.body;
+    if (w && b && w.jetting && !this.paved(b, w.pos)) {
+      const sea = b.def.ocean ? 0 : -Infinity, floor = Math.max(w.on.floor(w.pos), sea), at = V().copy(w.pos).setLength(b.def.radius + floor);
+      this.scuff.blow(b, at, w.on.height(w.pos) - floor, dt, this.underfoot(b, w.pos), floor === sea);
+    }
+    this.scuff.update(dt);
   }
 
   private stepSaga(dt: number) {

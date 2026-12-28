@@ -1,5 +1,6 @@
 import { DEPTH_GLSL, NOISE_GLSL } from './common';
 import { SCAR_AIR } from './scar';
+import { TRACE_GLSL } from './finish';
 
 /**
  * Planet composite. Runs over the finished scene and adds, from the depth buffer:
@@ -167,7 +168,7 @@ uniform float uHasOcean, uHasCloud, uHasAtmo, uWave, uGiant;
 uniform vec3 uWaterCol, uAbsorb, uCloudCol, uSkyAmbW, uStarAmbW;
 uniform int uSteps;
 uniform float uScan; // radius of the scan pulse, metres; negative when idle
-${DEPTH_GLSL}
+${TRACE_GLSL}
 ${NOISE_GLSL}
 ${PLANET_PARS}
 ${CLOUD_FIELD}
@@ -294,6 +295,12 @@ void main() {
       // Warm glow around a low sun.
       refl += E * 0.03 * pow(max(dot(rr, uSunD), 0.0), 6.0) * (1.0 - ru);
       if (uHasCloud > 0.5) refl = mix(refl, (E * 0.16 + sky * 0.2) * uCloudCol, 0.55 * weather(normalize(uToLocal * (p + rr * uCBase / max(ru, 0.12)))));
+      // Whatever stands on the shore or hangs over the water, for as far as a wave leaves it in one piece.
+      if (uMirror > 0 && g0 < 5000.0) {
+        vec3 nr = normalize(mix(up, n, 0.4)), Rv = reflect(rd, nr) * uCamRot; vec2 hit;
+        float got = trace(vd * g0, normalize(Rv), ign(gl_FragCoord.xy), hit) * (1.0 - smoothstep(2500.0, 5000.0, g0));
+        if (got > 0.0) refl = mix(refl, min(texture2D(uColor, hit).rgb, vec3(24.0)), got);
+      }
       vec3 hv = normalize(uSunD - rd);
       float nh = max(dot(n, hv), 0.0), a2 = rough * rough; a2 *= a2; a2 = max(a2, 2e-5);
       float D = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
@@ -366,7 +373,7 @@ void main() {
     float ms = dot(normalize(p), uSunD);
     vec3 E = uSunE * sunThrough(uCBase + uCThick * 0.6, ms);
     vec3 sky = uSkyAmbW * smoothstep(-0.2, 0.3, ms) + uStarAmbW * 1.5;
-    vec3 c = uCloudCol * (E * cl.r * 0.42 + (sky * 0.34 + E * 0.035) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
+    vec3 c = uCloudCol * (E * cl.r * 0.5 + (sky * 0.36 + E * 0.05) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
     outc = mix(outc, c * a.Tc + a.Lc, cl.a);
   }
   // Break up banding in dark gradients.

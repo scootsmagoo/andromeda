@@ -375,6 +375,7 @@ export class FloraKit {
         fragPars: 'varying float vGlow;',
         // Leaves let some light through; keep their normals facing the same way on both sides.
         normal: 'if (!gl_FrontFacing) normal = -normal;',
+        thin: `vec3(1.2, 1.12, 0.5) * ${f.style === 2 ? '0.8' : '(vMapUv.x < 0.5 ? 1.0 : 0.0)'}`,
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.55;',
       });
       const grassMat = patchLit(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), lit, {
@@ -387,6 +388,7 @@ export class FloraKit {
           #endif`,
         fragPars: 'varying float vGlow;',
         normal: 'if (!gl_FrontFacing) normal = -normal;',
+        thin: 'vec3(1.15, 1.1, 0.55)',
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.9;',
       });
       this.garbage.push(map, plant, grassMat);
@@ -462,13 +464,15 @@ export class FloraKit {
     return group;
   }
 
+  /** How far off things still throw a shadow: as far as somebody is drawing them. */
+  static reach = 110;
   lod(group: THREE.Group, dist: number) {
     for (const c of group.children) {
       const m = c as THREE.InstancedMesh;
       const k = m.userData.kit as { near: THREE.BufferGeometry; far: THREE.BufferGeometry; shadow: boolean };
       const g = dist > (k.shadow ? 95 : 14) ? k.far : k.near;
       if (m.geometry !== g) m.geometry = g;
-      m.castShadow = k.shadow && dist < 110;
+      m.castShadow = k.shadow && dist < FloraKit.reach;
     }
   }
 

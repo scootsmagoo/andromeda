@@ -15,7 +15,7 @@ export class Menus {
   private log = el('ul');
   private logHead = el('h3');
 
-  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY' | 'minimap' | 'gore', v: number | boolean): void; quality(q: Quality): void }) {
+  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY' | 'minimap' | 'gore' | 'motion', v: number | boolean): void; quality(q: Quality): void }) {
     const go = el('button', 'primary', save.address ? 'Continue' : 'Launch');
     go.id = 'launch';
     go.onclick = () => cb.start(false);
@@ -43,7 +43,7 @@ export class Menus {
     }
     q.value = save.quality;
     q.onchange = () => cb.quality(q.value as Quality);
-    const tick = (label: string, key: 'invertY' | 'minimap' | 'gore') => {
+    const tick = (label: string, key: 'invertY' | 'minimap' | 'gore' | 'motion') => {
       const i = el('input');
       i.type = 'checkbox';
       i.checked = save[key];
@@ -53,7 +53,7 @@ export class Menus {
     this.pause.append(el('div', '', el('h2', '', 'Paused'), el('div', 'row', resume),
       el('div', 'cols',
         ...CONTROLS.map(([h, rows]) => el('section', '', el('h3', '', h), el('dl', '', ...rows.flatMap(([k, t]) => [el('dt', '', ...k.split(' ').map((x) => el('kbd', '', x))), el('dd', '', t)])))),
-        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), tick('Invert up and down', 'invertY'), tick('Small map in town', 'minimap'), tick('Blood', 'gore'), el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
+        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), tick('Invert up and down', 'invertY'), tick('Small map in town', 'minimap'), tick('Blood', 'gore'), tick('Motion blur', 'motion'), el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
     this.pause.hidden = true;
     parent.append(this.title, this.pause);
   }

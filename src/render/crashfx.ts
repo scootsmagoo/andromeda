@@ -22,6 +22,8 @@ export class CrashFx {
   private sky: FxFollow;
   /** Where the ground is, so that sparks skip along it. */
   floor = 0;
+  /** What the dust is made of. */
+  readonly dust = new THREE.Color(0.42, 0.38, 0.32);
 
   constructor(private world: World, body: PlanetBody) {
     const g = this.g, at = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
@@ -29,7 +31,7 @@ export class CrashFx {
     g.setAttribute('aP', (this.aP = at(4))); g.setAttribute('aV', (this.aV = at(3))); g.setAttribute('aK', (this.aK = at(3)));
     g.instanceCount = 0;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...body.lit, ...world.pipe.depthUniforms, uDetail: { value: world.tex.detail } },
+      uniforms: { ...body.lit, ...world.pipe.depthUniforms, uDetail: { value: world.tex.detail }, uDust: { value: this.dust } },
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
         attribute vec4 aP; attribute vec3 aV, aK; varying vec2 vQ; varying vec3 vP; flat varying vec3 vK;
@@ -43,7 +45,7 @@ export class CrashFx {
           vP = v.xyz; gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vQ; varying vec3 vP; flat varying vec3 vK; uniform vec2 uRes; uniform sampler2D uDetail;
+        varying vec2 vQ; varying vec3 vP; flat varying vec3 vK; uniform vec2 uRes; uniform sampler2D uDetail; uniform vec3 uDust;
         ${LIT_PARS}
         ${DEPTH_GLSL}
         void main() {
@@ -57,7 +59,7 @@ export class CrashFx {
           if (k > 2.5 && k < 3.5) { float a = smoothstep(1.0, 0.1, r) * 0.35 * (1.0 - t) * soft; gl_FragColor = vec4(vec3(0.75, 0.82, 0.86) * (L * 1.5) * a, a); return; }
           if (k > 3.5 && k < 4.5) { float a = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1) * (1.0 - t) * soft; gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.3), vec3(0.9, 0.16, 0.03), smoothstep(0.0, 0.6, t + r * 0.35)) * a * mix(3.2, 0.9, t), a * 0.55 * t); return; }
           float a = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.9) * smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.3) * (k > 4.5 ? 0.34 : 0.5) * soft;
-          vec3 c = (k > 4.5 ? vec3(0.42, 0.38, 0.32) : vec3(0.05, 0.048, 0.045)) * L * 1.4; gl_FragColor = vec4(c * a, a);
+          vec3 c = (k > 4.5 ? uDust : vec3(0.05, 0.048, 0.045)) * L * 1.4; gl_FragColor = vec4(c * a, a);
         }`,
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;

@@ -85,7 +85,7 @@ export class CityTrees {
       fragPars: 'uniform sampler2D uDetail; varying vec2 vLeaf; varying vec3 vTp; varying vec3 vTn;',
       color: `${cut}
         { float v = 0.5 * texture2D(uDetail, vTp.xy * 2.1 + vTp.z).r + 0.5 * texture2D(uDetail, vTp.zy * 7.0 + vTp.x).b; diffuseColor.rgb = mix(vec3(0.085, 0.06, 0.042), vColor.rgb * (0.22 + 0.62 * vLeaf.y * vLeaf.y), vLeaf.x) * (0.25 + 1.2 * v); }`,
-      normal: 'normal = normalize(vNormal);',
+      normal: 'normal = normalize(vNormal);', thin: 'vec3(1.2, 1.12, 0.5) * vLeaf.x',
     });
     this.mat.vertexColors = false;
     this.depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });

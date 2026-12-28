@@ -13,7 +13,7 @@ const HEAD = 1.9, LOFT = 4.6;
 export class Walker {
   /** Feet position, footing axes. */
   readonly pos = V();
-  private vel = V();
+  readonly vel = V();
   /** Where the player looks, and which way the body faces. Both level with the ground. */
   private fwd = V();
   private face = V();

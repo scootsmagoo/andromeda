@@ -5,7 +5,7 @@ import { BLACK, CH, DARK, GRAPHITE, type Rgb, Soup, beam, cbox, v3 } from './cra
 import { Yard, bridge, cockpitTub, gunhouse, heavyLeg, lightLeg } from './craft-parts';
 import { type Design, type PlayerCraft, Rig, type Stage } from './craft-rig';
 import { type Hull, buildHull, colours, shipSkin, skinAt } from './hulls';
-import { K, hullUniforms, planetshine } from './stationkit';
+import { K, hullUniforms } from './stationkit';
 import type { World } from './world';
 
 /**
@@ -174,12 +174,10 @@ class Prize extends Rig {
   private body: THREE.InstancedMesh;
   private cabin: THREE.Mesh[];
   private u: ReturnType<typeof hullUniforms>;
-  private glow = new THREE.Vector3();
-  private studio: boolean;
+  private glow = new THREE.Vector3(0, 1, 0);
   private seed: number;
   constructor(world: World, p: Plan, faction: number, tag: string, stage?: Stage) {
     super(world, p.design, stage);
-    this.studio = !!stage;
     this.seed = [...tag].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) / 997;
     this.u = hullUniforms(world.tex.detail, colours(faction), null);
     this.u.uTime = this.time;
@@ -203,12 +201,11 @@ class Prize extends Rig {
   }
   override update(dt: number, time: number) {
     super.update(dt, time);
-    const lv = this.lv.value, n = this.world.nearest, e = this.u.uShineE!.value as THREE.Color, dim = 0.3 * this.gain.value;
+    const lv = this.lv.value, e = this.u.uShineE!.value as THREE.Color, dim = 0.3 * this.gain.value;
     this.inst.setXYZW(0, lv[CH.engine]!, lv[CH.window]!, this.seed, this.cockpit && this.radius < 40 ? this.eye.z - 1000 : this.damage);
     this.inst.needsUpdate = true;
-    // Light off the nearest world, and a breath of it from everywhere, as on the player's other ships.
-    if (n && !this.studio) planetshine(n, this.world.camPos, e, this.glow); else { e.setRGB(0, 0, 0); this.glow.set(0, 1, 0); }
-    e.r += dim; e.g += dim; e.b += dim * 1.1;
+    // A breath of light from everywhere, as on the player's other ships. What comes off the nearest world is in `stage.lit`.
+    e.setRGB(dim, dim, dim * 1.1);
     for (const c of this.cabin) c.visible = this.cockpit;
   }
   override dispose() {

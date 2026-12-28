@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeScars, type ScarUniforms } from './lit';
 import { FULLSCREEN_VERT, NOISE_GLSL } from './shaders/common';
+import { AO_BLUR, AO_FRAG, RUSH_FRAG, SHAFT_FRAG, SURFACE_FRAG } from './shaders/finish';
 import { CLOUD_FRAG, COMPOSITE_FRAG } from './shaders/composite';
 import type { SharedTextures } from './textures';
 
@@ -8,11 +9,11 @@ export const FAR = 1e13;
 export const LOG_FAR = Math.log2(FAR + 1);
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface QualitySpec { scale: number; samples: number; airSteps: number; cloudSteps: number; cloudScale: number; splitK: number; grass: number; shadow: number; sky: number; skySteps: number; mapSteps: number }
+export interface QualitySpec { scale: number; samples: number; airSteps: number; cloudSteps: number; cloudScale: number; splitK: number; grass: number; shadow: number; sky: number; skySteps: number; mapSteps: number; /** Size of the wide shadow map, taps of contact shading, steps of a mirrored ray. 0 leaves each out. */ far: number; ao: number; mirror: number }
 export const QUALITY: Record<Quality, QualitySpec> = {
-  low: { scale: 0.75, samples: 0, airSteps: 8, cloudSteps: 16, cloudScale: 0.34, splitK: 0.62, grass: 55, shadow: 1024, sky: 512, skySteps: 48, mapSteps: 40 },
-  medium: { scale: 1, samples: 2, airSteps: 11, cloudSteps: 26, cloudScale: 0.5, splitK: 0.45, grass: 95, shadow: 2048, sky: 1024, skySteps: 72, mapSteps: 64 },
-  high: { scale: 1, samples: 4, airSteps: 14, cloudSteps: 40, cloudScale: 0.6, splitK: 0.34, grass: 130, shadow: 4096, sky: 1024, skySteps: 96, mapSteps: 80 },
+  low: { scale: 0.75, samples: 0, airSteps: 8, cloudSteps: 16, cloudScale: 0.34, splitK: 0.62, grass: 55, shadow: 1024, sky: 512, skySteps: 48, mapSteps: 40, far: 0, ao: 7, mirror: 0 },
+  medium: { scale: 1, samples: 2, airSteps: 11, cloudSteps: 26, cloudScale: 0.5, splitK: 0.45, grass: 95, shadow: 2048, sky: 1024, skySteps: 72, mapSteps: 64, far: 2048, ao: 10, mirror: 14 },
+  high: { scale: 1, samples: 4, airSteps: 14, cloudSteps: 40, cloudScale: 0.6, splitK: 0.34, grass: 130, shadow: 4096, sky: 1024, skySteps: 96, mapSteps: 80, far: 3072, ao: 14, mirror: 20 },
 };
 
 /** Everything the planet composite needs for one body this frame. */
@@ -53,7 +54,7 @@ void main() {
 const FINAL = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uTex, uBloom; uniform vec2 uTexel;
-uniform float uExposure, uBloomAmt, uTime, uFade, uWarp, uFlash, uFxaa; uniform vec3 uFlashCol;
+uniform float uExposure, uGain, uWarm, uShaft, uBloomAmt, uTime, uFade, uWarp, uFlash, uFxaa; uniform vec3 uFlashCol; uniform sampler2D uShafts;
 ${NOISE_GLSL}
 vec3 agx(vec3 c) {
   const mat3 m = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
@@ -63,9 +64,12 @@ vec3 agx(vec3 c) {
   c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
   // A firmer contrast and a little more colour than the neutral curve.
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = pow(max(c, 0.0), vec3(1.22));
-  float l2 = pow(l, 1.22);
-  c = l2 + (c - l2) * 1.32;
+  c = pow(max(c, 0.0), vec3(1.2));
+  float l2 = pow(l, 1.2);
+  c = l2 + (c - l2) * mix(1.34, 1.2, smoothstep(0.55, 0.95, l2));
+  // Shade leans toward the sky, light toward the star; more so when it is low. Greys in the middle stay grey.
+  c *= mix(vec3(0.955, 0.99, 1.05), vec3(1.0), smoothstep(0.0, 0.34, l2));
+  c *= mix(vec3(1.0), mix(vec3(1.02, 1.0, 0.97), vec3(1.05, 1.0, 0.92), uWarm), smoothstep(0.3, 0.85, l2));
   const mat3 mi = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
   return clamp(mi * c, 0.0, 1.0);
 }
@@ -97,9 +101,10 @@ void main() {
     }
   } else c = grab(vUv);
   c = mix(c, texture2D(uBloom, vUv).rgb, uBloomAmt);
+  if (uShaft > 0.001) c += texture2D(uShafts, vUv).rgb * uShaft;
   c += uFlashCol * uFlash;
-  c *= uExposure;
-  c *= 1.0 - 0.42 * smoothstep(0.25, 0.85, length(q * vec2(1.05, 0.95)));
+  c *= uExposure * uGain;
+  c *= 1.0 - 0.3 * smoothstep(0.25, 0.85, length(q * vec2(1.05, 0.95)));
   c = agx(c);
   c += (hash12(gl_FragCoord.xy + fract(uTime * 7.3) * 191.0) - 0.5) * 0.014;
   gl_FragColor = vec4(c * uFade, 1.0);
@@ -113,11 +118,22 @@ export class Pipeline {
   flash = 0;
   flashCol = new THREE.Color(1, 1, 1);
   scan = -1;
+  /** Parts of the finish left out: too slow here, or not wanted. */
+  readonly mute = new Set<'ao' | 'mirror' | 'far' | 'shafts' | 'rush' | 'grade'>();
+  /** Set each frame by `World`, view axes. */
+  readonly finish = {
+    up: new THREE.Vector3(0, 1, 0), sun: new THREE.Vector3(0, 1, 0), sky: new THREE.Color(), glow: new THREE.Color(), gain: 1, warm: 0, shafts: 0,
+    /** How far the world slides past in one exposure, and how near counts as the player's own. */
+    go: new THREE.Vector3(), keep: 0,
+  };
   readonly size = new THREE.Vector2(1, 1);
   private main!: THREE.WebGLRenderTarget;
   private ping!: THREE.WebGLRenderTarget;
   private pong!: THREE.WebGLRenderTarget;
   private cloudT!: THREE.WebGLRenderTarget;
+  private half!: THREE.WebGLRenderTarget;
+  private half2!: THREE.WebGLRenderTarget;
+  private quarter!: THREE.WebGLRenderTarget;
   private mips: THREE.WebGLRenderTarget[] = [];
   private ups: THREE.WebGLRenderTarget[] = [];
   private quad: THREE.Mesh;
@@ -129,6 +145,13 @@ export class Pipeline {
   private downM: THREE.ShaderMaterial;
   private upM: THREE.ShaderMaterial;
   private finalM: THREE.ShaderMaterial;
+  private aoM: THREE.ShaderMaterial;
+  private aoBlurM: THREE.ShaderMaterial;
+  private surfM: THREE.ShaderMaterial;
+  private rushM: THREE.ShaderMaterial;
+  private shaftM: THREE.ShaderMaterial;
+  private tan = { value: new THREE.Vector2(1, 1) };
+  private mirror = { value: 0 };
   /** Lets effect materials fade against the scene's depth. */
   readonly depthUniforms = { uDepth: { value: null as THREE.Texture | null }, uLogFar: { value: LOG_FAR }, uRes: { value: new THREE.Vector2() } };
   private camRot = new THREE.Matrix3();
@@ -147,12 +170,18 @@ export class Pipeline {
     this.compM = raw(COMPOSITE_FRAG, {
       ...planet, uSteps: u(this.spec.airSteps), uColor: u(null), uCloud: u(null), uDetail: u(tex.detail), uCloudTexel: u(new THREE.Vector2()),
       uHasOcean: u(0), uHasCloud: u(0), uHasAtmo: u(0), uGiant: u(0), uWave: u(1), uWaterCol: u(new THREE.Color()), uAbsorb: u(new THREE.Vector3()), uCloudCol: u(new THREE.Color()),
-      uSkyAmbW: u(new THREE.Color()), uStarAmbW: u(new THREE.Color()), uScan: u(-1), ...makeScars(),
+      uSkyAmbW: u(new THREE.Color()), uStarAmbW: u(new THREE.Color()), uScan: u(-1), uTan: this.tan, uMirror: this.mirror, ...makeScars(),
     });
+    const view = { uDepth: this.depthUniforms.uDepth, uLogFar: u(LOG_FAR), uTan: this.tan };
+    this.aoM = raw(AO_FRAG, { ...view, uTexel: u(new THREE.Vector2()), uTaps: u(this.spec.ao) });
+    this.aoBlurM = raw(AO_BLUR, { uTex: u(null), uTexel: u(new THREE.Vector2()) });
+    this.surfM = raw(SURFACE_FRAG, { ...view, uMirror: this.mirror, uColor: u(null), uAO: u(null), uAOTexel: u(new THREE.Vector2()), uUpV: u(this.finish.up), uSunV: u(this.finish.sun), uSkyC: u(this.finish.sky), uGlowC: u(this.finish.glow), uUseAO: u(1), uDark: u(1) });
+    this.rushM = raw(RUSH_FRAG, { ...view, uColor: u(null), uGo: u(this.finish.go), uKeep: u(0) });
+    this.shaftM = raw(SHAFT_FRAG, { ...view, uColor: u(null), uSunUv: u(new THREE.Vector2()), uAspect: u(1) });
     this.copyM = raw('varying vec2 vUv; uniform sampler2D uTex; void main() { gl_FragColor = texture2D(uTex, vUv); }', { uTex: u(null) });
     this.downM = raw(DOWN, { uTex: u(null), uTexel: u(new THREE.Vector2()), uFirst: u(0) });
     this.upM = raw(UP, { uTex: u(null), uBase: u(null), uTexel: u(new THREE.Vector2()), uMix: u(0.6) });
-    this.finalM = raw(FINAL, { uTex: u(null), uBloom: u(null), uTexel: u(new THREE.Vector2()), uExposure: u(1), uBloomAmt: u(0.06), uTime: u(0), uFade: u(1), uWarp: u(0), uFlash: u(0), uFlashCol: u(this.flashCol), uFxaa: u(1) });
+    this.finalM = raw(FINAL, { uTex: u(null), uBloom: u(null), uTexel: u(new THREE.Vector2()), uExposure: u(1), uGain: u(1), uWarm: u(0), uShaft: u(0), uShafts: u(null), uBloomAmt: u(0.06), uTime: u(0), uFade: u(1), uWarp: u(0), uFlash: u(0), uFlashCol: u(this.flashCol), uFxaa: u(1) });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.copyM);
     this.quad.frustumCulled = false;
     this.qScene.add(this.quad);
@@ -172,6 +201,9 @@ export class Pipeline {
     this.pong = new THREE.WebGLRenderTarget(w, h, opt);
     const cs = this.spec.cloudScale;
     this.cloudT = new THREE.WebGLRenderTarget(Math.ceil(w * cs), Math.ceil(h * cs), opt);
+    this.half = new THREE.WebGLRenderTarget(w >> 1 || 1, h >> 1 || 1, opt);
+    this.half2 = new THREE.WebGLRenderTarget(w >> 1 || 1, h >> 1 || 1, opt);
+    this.quarter = new THREE.WebGLRenderTarget(w >> 2 || 1, h >> 2 || 1, opt);
     this.mips = [];
     this.ups = [];
     let mw = w, mh = h;
@@ -188,7 +220,7 @@ export class Pipeline {
   private dispose() {
     if (!this.main) return;
     this.main.depthTexture?.dispose();
-    for (const t of [this.main, this.ping, this.pong, this.cloudT, ...this.mips, ...this.ups]) t.dispose();
+    for (const t of [this.main, this.ping, this.pong, this.cloudT, this.half, this.half2, this.quarter, ...this.mips, ...this.ups]) t.dispose();
   }
 
   private pass(mat: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
@@ -204,6 +236,11 @@ export class Pipeline {
     r.render(scene, camera);
 
     let src: THREE.WebGLRenderTarget = this.main, dst = this.ping;
+    const swap = () => { src = dst; dst = dst === this.ping ? this.pong : this.ping; };
+    this.tan.value.set(camera.projectionMatrixInverse.elements[0]!, camera.projectionMatrixInverse.elements[5]!);
+    this.mirror.value = this.mute.has('mirror') ? 0 : this.spec.mirror;
+    this.surface();
+    swap();
     this.camRot.setFromMatrix4(camera.matrixWorld);
     for (const p of planets) {
       const c = this.compM.uniforms;
@@ -223,21 +260,55 @@ export class Pipeline {
       (c.uCloudTexel!.value as THREE.Vector2).set(1 / this.cloudT.width, 1 / this.cloudT.height);
       set('uColor', src.texture);
       this.pass(this.compM, dst);
-      src = dst;
-      dst = dst === this.ping ? this.pong : this.ping;
+      swap();
     }
-    if (src === this.main) {
-      this.copyM.uniforms.uTex!.value = src.texture;
-      this.pass(this.copyM, dst);
-      src = dst;
+    const go = this.finish.go;
+    // Before the engines, shots and sparks go on, so that those stay sharp.
+    if (go.lengthSq() > 0.01 && !this.mute.has('rush')) {
+      const u = this.rushM.uniforms;
+      u.uColor!.value = src.texture; u.uKeep!.value = this.finish.keep;
+      this.pass(this.rushM, dst);
+      swap();
     }
+    const shaft = this.shafts(src);
     r.setRenderTarget(src);
     r.render(fx, camera);
-    this.finish(src, time);
+    this.develop(src, time, shaft, true);
+  }
+
+  /** Contact shading and wet ground, over the bare scene. */
+  private surface() {
+    const s = this.surfM.uniforms, ao = this.spec.ao > 0 && !this.mute.has('ao');
+    if (ao) {
+      this.aoM.uniforms.uTexel!.value.set(1 / this.size.x, 1 / this.size.y);
+      this.pass(this.aoM, this.half);
+      this.aoBlurM.uniforms.uTex!.value = this.half.texture;
+      this.aoBlurM.uniforms.uTexel!.value.set(1 / this.half.width, 1 / this.half.height);
+      this.pass(this.aoBlurM, this.half2);
+    }
+    s.uUseAO!.value = ao ? 1 : 0;
+    s.uAO!.value = this.half2.texture;
+    s.uAOTexel!.value.set(1 / this.half2.width, 1 / this.half2.height);
+    s.uColor!.value = this.main.texture;
+    s.uDark!.value = this.exposure * this.finish.gain;
+    this.pass(this.surfM, this.ping);
+  }
+
+  /** Draws the shafts and says how strong they are; nothing at all with the star out of view. */
+  private shafts(src: THREE.WebGLRenderTarget): number {
+    const S = this.finish.sun, k = this.finish.shafts;
+    if (k < 0.02 || S.z > -0.15 || this.mute.has('shafts')) return 0;
+    const u = this.shaftM.uniforms, x = S.x / (-S.z * this.tan.value.x), y = S.y / (-S.z * this.tan.value.y), off = Math.max(Math.abs(x), Math.abs(y));
+    if (off > 1.25) return 0;
+    u.uSunUv!.value.set(x * 0.5 + 0.5, y * 0.5 + 0.5);
+    u.uAspect!.value = this.size.x / this.size.y;
+    u.uColor!.value = src.texture;
+    this.pass(this.shaftM, this.quarter);
+    return k * Math.min(1, (1.25 - off) * 3);
   }
 
   /** Bloom and tone map from any HDR target to the screen. */
-  private finish(src: THREE.WebGLRenderTarget, time: number) {
+  private develop(src: THREE.WebGLRenderTarget, time: number, shaft = 0, graded = false) {
     let prev = src;
     this.mips.forEach((m, i) => {
       const d = this.downM.uniforms;
@@ -260,6 +331,10 @@ export class Pipeline {
     f.uBloom!.value = prev.texture;
     (f.uTexel!.value as THREE.Vector2).set(1 / this.size.x, 1 / this.size.y);
     f.uExposure!.value = this.exposure;
+    f.uGain!.value = graded && !this.mute.has('grade') ? this.finish.gain : 1;
+    f.uWarm!.value = graded ? this.finish.warm : 0;
+    f.uShaft!.value = shaft;
+    f.uShafts!.value = this.quarter.texture;
     f.uTime!.value = time;
     f.uFade!.value = this.fade;
     f.uWarp!.value = this.warp;
@@ -272,6 +347,6 @@ export class Pipeline {
     this.renderer.setRenderTarget(this.ping);
     this.renderer.clear();
     this.renderer.render(scene, camera);
-    this.finish(this.ping, time);
+    this.develop(this.ping, time);
   }
 }

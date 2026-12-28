@@ -4,6 +4,7 @@ import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { type P2, type Rgb, Soup, beam, cbox, lathe, pipe, rod, skin, v3 } from './craft-kit';
 import { AMBER, AURA, BRASS, Bench, COPPER, CREAM, GUNMETAL, HAZARD, ICE, INK, IVORY, LEAF, LIMEWOOD, M, type Made, MOSS, NAVY, NIGHT, PART, PEARL, PLANK, RAG, RUST, SILVER, TEAL, VIOLET, WALNUT, WAX, fair, guard, handle, hull, pt, studs } from './arm-bench';
 import { MORE_ARMS } from './arms-loud';
+import { farLight } from './farshade';
 import { makeLit, patchLit, type LitUniforms } from './lit';
 import { FAR } from './pipeline';
 import type { World } from './world';
@@ -445,6 +446,7 @@ async function photograph(world: World, id: ArmId): Promise<HTMLCanvasElement> {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   for (let i = 0; i < pos.count; i += 2) { q.fromBufferAttribute(pos, i).applyQuaternion(turn); far = Math.max(far, q.z + Math.max(Math.abs(q.x - cx) / (th * cam.aspect), Math.abs(q.y - cy) / th)); }
   gun.position.set(-cx, -cy, -far);
+  if (world.far) scene.add(farLight());
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0006;

@@ -22,6 +22,8 @@ export interface SaveData {
   minimap: boolean;
   /** Whether anybody bleeds. */
   gore: boolean;
+  /** Streaks at speed. Off to begin with for anybody who has asked their computer for less movement. */
+  motion: boolean;
   purse: Purse;
   saga: SagaSave;
   /** Buildings the player has flown into, by world: see universe/wreck.ts. */
@@ -42,7 +44,7 @@ export interface SagaSave {
 export const freshSaga = (): SagaSave => ({ ch: 0, got: false, star: '', key: '', place: '', system: '', read: [], ending: null, over: false });
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, gore: true, purse: freshPurse(), saga: freshSaga(), wrecks: {} });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
 
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {

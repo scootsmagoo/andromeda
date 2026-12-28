@@ -688,6 +688,8 @@ export function hullMaterial(lit: LitUniforms, u: HullUniforms, mode: 'station' 
     fragPars: `${def}\n${FRAG_PARS}`,
     color: COLOR,
     rough: 'roughnessFactor = gRough;',
+    // Floors people walk on are kept polished.
+    ...(mode === 'inside' || mode === 'rooms' ? { wet: 'smoothstep(0.985, 0.998, dot(normalize(vNormal), uUpV)) * (gKind < 2.5 ? 0.9 : 0.6) * clamp(1.05 - gRough, 0.0, 1.0)' } : {}),
     normal: NORMAL,
     emissive: EMIT,
   });

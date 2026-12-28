@@ -6,7 +6,10 @@ import type { StarRef, SystemDef } from '../universe/types';
 import { BuildPool } from '../workers/pool';
 import { paintCity } from './city';
 import { Sky, StarBody, bakeGalaxyMap } from './celestial';
+import { FloraKit } from './flora';
 import { makeLit } from './lit';
+import { Daylight } from './daylight';
+import { FarShade } from './farshade';
 import { FAR, Pipeline, type PlanetView, type Quality } from './pipeline';
 import { PlanetBody } from './planet';
 import { detailTexture, volumeTexture, type SharedTextures } from './textures';
@@ -28,6 +31,8 @@ export class World {
   readonly tex: SharedTextures;
   readonly sky: Sky;
   readonly sun = new THREE.DirectionalLight(0xffffff, 1);
+  /** Shadows past the reach of the sharp ones. Left out on low, for good: adding a light later would compile everything again. */
+  readonly far: FarShade | null;
   readonly lamp = new THREE.SpotLight(0xfff2dd, 0, 140, 0.5, 0.6, 1.4);
   sys!: SystemDef;
   star!: StarBody;
@@ -61,8 +66,11 @@ export class World {
     this.tex = { detail: detailTexture(), volume: volumeTexture() };
     this.pipe = new Pipeline(this.renderer, this.tex, quality);
     const gal = bakeGalaxyMap(this.renderer, quality === 'low' ? 1024 : 2048);
+    if (this.pipe.spec.far) FloraKit.reach = 420;
     this.sky = new Sky(this.renderer, gal, this.tex, this.pipe.spec);
     this.scene.add(this.sky.box, this.sky.points, this.sun, this.sun.target, this.lamp, this.lamp.target);
+    this.far = this.pipe.spec.far ? new FarShade(this.pipe.spec.far) : null;
+    if (this.far) this.scene.add(this.far.light, this.far.light.target);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(this.pipe.spec.shadow, this.pipe.spec.shadow);
     this.sun.shadow.bias = -0.0004;
@@ -153,7 +161,9 @@ export class World {
     this.pool.pump();
     this.star.update(pos, this.time);
     this.placeSun(pos, focus);
+    this.shine();
     this.expose(pos, dt);
+    this.finish(pos, dt);
   }
 
   /** Radius of the ship being flown, so that its shadow covers it. */
@@ -182,7 +192,51 @@ export class World {
     this.sun.target.position.copy(target);
     this.sun.position.copy(target).addScaledVector(S, 350);
     this.sun.target.updateMatrixWorld();
+    this.far?.place(n, cam, focus, this.onFoot ? 380 : 900, alt < 5000 && this.indoors < 0.5 && !n.giant && !this.pipe.mute.has('far'), this.town > 0.1 && this.onFoot ? 2 : 6);
   }
+
+  /** The colour alone: how much of the world is lit and how big it looks is worked out where the light falls. */
+  private shine() {
+    const c = this.self.uShine.value, d = this.nearest.def, b = d.bands[1] ?? d.palette.low, k = d.clouds?.coverage ?? 0;
+    c.setRGB(b[0] * 0.7 + 0.1 + k * 0.25, b[1] * 0.7 + 0.12 + k * 0.25, b[2] * 0.7 + (d.ocean ? 0.22 : 0.09) + k * 0.25).multiplyScalar(1.6 * (1 - this.indoors));
+  }
+
+  private day = new Daylight();
+  private wasAt = new THREE.Vector3();
+  private wasOn: PlanetBody | null = null;
+  /** Metres from the eye that belong to the player: their ship, their car. Nothing in there is ever smeared. */
+  keep = 0;
+  /** 0 to 1: how much of a rush the player should feel. */
+  rush = 0;
+  /** Up from the floor the player is on, when that is not the planet's idea of it. */
+  floorUp: THREE.Vector3 | null = null;
+  private go = new THREE.Vector3();
+  /** Everything the last passes over the picture want to know. */
+  private finish(pos: THREE.Vector3, dt: number) {
+    const f = this.pipe.finish, n = this.nearest, up = this.spot.copy(pos).sub(n.pos), r = up.length(), near = 1 - smoothstep(0.02, 0.2, (r - n.def.radius) / n.def.radius);
+    up.divideScalar(r);
+    const mu = up.dot(n.sunDir), sunlit = smoothstep(-0.12, 0.2, mu) * near;
+    f.up.copy(this.indoors > 0.5 && this.floorUp ? this.floorUp : up).transformDirection(this.viewRot);
+    for (const l of [this.lit, this.self, n.lit]) l.uUpV.value.copy(f.up);
+    f.sun.copy(n.sunDir).transformDirection(this.viewRot);
+    this.day.update(this);
+    f.sky.copy(this.day.uSkyAmb.value).add(n.view.starAmb).multiplyScalar(0.3183 * (1 - 0.7 * this.indoors));
+    f.glow.copy(this.day.uSunE.value).multiplyScalar(0.12);
+    // By day the picture is let up to where white things are white; by night it stays a night.
+    f.gain = 1.18 + 0.42 * sunlit * (n.giant ? 0.3 : 1) - 0.12 * this.indoors;
+    f.warm = smoothstep(0.45, 0.02, mu) * sunlit * (1 - this.indoors);
+    f.shafts = this.airDensity(pos) * smoothstep(-0.06, 0.02, mu) * (1 - this.indoors) * (0.16 + 0.12 * smoothstep(0.6, 0.1, mu));
+    // How far the ground has gone by since the last frame, as it would look in an exposure of a hundredth of a second.
+    const here = n.toLocal(pos, this.anchor2);
+    if (dt > 0.001) {
+      if (this.wasOn === n && here.distanceTo(this.wasAt) < 6000 * dt) this.go.copy(here).sub(this.wasAt).multiplyScalar(0.0105 / dt).applyQuaternion(n.quat).applyMatrix4(this.viewRot);
+      else this.go.set(0, 0, 0);
+      this.wasAt.copy(here); this.wasOn = n;
+    }
+    f.go.copy(this.go).multiplyScalar(this.rush * (1 - smoothstep(2500, 6000, r - n.def.radius)));
+    f.keep = this.keep;
+  }
+  private anchor2 = new THREE.Vector3();
 
   /** Eye adaptation from sun height and air, rather than reading pixels back. */
   private expose(pos: THREE.Vector3, dt: number) {
@@ -228,6 +282,8 @@ export class World {
       q.splitK = Math.min(0.75, q.splitK * 1.15);
       q.grass = Math.max(35, q.grass * 0.8);
     }
+    // The finish goes before the resolution has to go far: what the eye misses least first.
+    if (this.frameAvg > 24 && this.pixelScale < 0.86) { const m = this.pipe.mute; for (const k of ['shafts', 'mirror', 'far', 'ao'] as const) if (!m.has(k)) { m.add(k); break; } }
     if (this.frameAvg > 24) this.pixelScale = Math.max(0.45, this.pixelScale * clamp(17 / this.frameAvg, 0.7, 0.92));
     else if (this.frameAvg < 13.5 && this.pixelScale < 1) this.pixelScale = Math.min(1, this.pixelScale * 1.08);
     this.sinceScale = 0;

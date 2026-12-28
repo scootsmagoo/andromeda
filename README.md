@@ -94,6 +94,8 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **You** (`src/render/android*.ts`, `tools/models/android*.py`). The android is modelled in code: distance fields for the shell and the machinery, a jacket dropped on it by Blender's cloth solver, all baked to one skinned mesh and three maps in `src/assets`. `python tools/models/android.py` with `bpy`, scikit-image, scipy and Pillow installed builds it again in a few minutes. If the files cannot be fetched, a plainer body is grown on the spot.
 - **Everybody else** (`src/render/figures.ts`, `figure-*.ts`, `crowd.ts`, `tools/models/people*`). Nineteen dressed bodies and sixteen heads that mix, in three sizes for near and far, cut down from MakeHuman's public domain models. They walk and run the way somebody once did in a recording studio, and everything else (sitting, carrying, talking with their hands) is worked out on top. Poses go to the graphics card as one texture, so a street of two hundred is a few dozen draws.
 - **Air, sea and clouds** (`src/render/shaders/composite.ts`). Drawn from the depth buffer after the scene, with one set of formulas from orbit down to the beach.
+- **The finish** (`src/render/pipeline.ts`, `src/render/shaders/finish.ts`, `src/render/farshade.ts`). What the picture gets once the scene is drawn: contact shading, reflections in wet ground and water, streaks at speed, light shafts and the grade. A second, wide shadow map covers what the near one cannot reach and is only redrawn every few frames. If frames get slow these switch off one at a time. "Motion blur" in the settings turns the streaks off, and starts off for anyone whose system asks for less motion.
+- **Underfoot** (`src/render/scuff.ts`). Dust, powder and spray from feet, landings and the jetpack.
 - **Night sky** (`src/render/shaders/galaxy.ts`). The real galaxy model ray marched from wherever you are. Nearby stars in the sky are the ones on the map.
 - **Cities** (`src/universe/citylayout.ts`, `src/render/city*.ts`). A street grid over the whole planet decides every block. The ground shader paints the same plan from orbit that is built in 3D as you come down, and you collide with those buildings. Every town has a temper (`citylook.ts`), neighbourhoods, a cluster of towers and one landmark (`cityforms.ts`, `landmarks.ts`). What stands in its streets and squares comes from `streetplan.ts`, who walks there from `src/game/streetlife.ts`. `tools/citylook.mjs` takes stills of any of it.
 - **City cars** (`src/render/citytraffic.ts`, `src/game/cars.ts`). Every car is somewhere on a loop worked out from the clock, on the street as well as in the air, so none appears or vanishes in front of you. Taking one takes it out of the loop, and so does running into it: from then on it is a body with weight in `pileup.ts` (contacts in `crash.ts`, what stands on the pavement in `kerbside.ts`, people who are missed or not quite in `falls.ts`). Cars that would hit something stop, and catch up later. `tools/crash.mjs` runs into one of everything and checks what came of it.
@@ -138,7 +140,10 @@ SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
 SHOTS=shots node tools/shot.mjs tools/war.mjs guns shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
+SKY=small SHOTS=shots Q=medium node tools/shot.mjs tools/artpass.mjs space cruise fast wood shore dusk bare step
 ```
+
+`tools/artpass.mjs` takes the same pictures every time, for comparing two builds: point `BASE` at each one's server and ask for the same scenes in the same order. `COST=1` times a frame too. `SKY=small` draws a coarse night sky, which saves a minute or more a star without a graphics card.
 
 ## Credits
 

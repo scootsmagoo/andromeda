@@ -20,6 +20,7 @@ import type { Input } from './input';
 import type { Blow, Quarry, Target } from './munitions';
 import type { Pack } from './pack';
 import type { Touch } from './touch';
+import { litter } from './loose';
 import { LAYERS, PLACES } from './places';
 import type { Walker } from './walker';
 
@@ -110,6 +111,8 @@ export interface Ctx {
 
 /** How far off a site is built, and then thrown away again; and how far off one is noticed. */
 const BUILD = 650, DROP = 950, NOTICE = 5200, MARKS = 4;
+
+const SHY = 0.7;
 
 /** Everything there is to do on a world that is not a town, a creature or the player's own. */
 export class Field {
@@ -203,11 +206,17 @@ export class Field {
       const dir = V().copy(c.near).normalize(), high = c.near.length() - b.def.radius - Math.max(0, b.heightAt(dir));
       this.near = high < 30e3 ? this.sites.around(dir, NOTICE + Math.min(9000, Math.max(0, high) * 1.5)) : [];
       const R = b.def.radius;
-      for (const s of this.near) if (!this.places.has(s.id) && high < 900 && s.dir.distanceTo(dir) * R < BUILD + s.radius) { this.places.set(s.id, PLACES[s.kind]!(s, b, c)); break; }
-      for (const [id, p] of this.places) if (high > 1500 || p.site.dir.distanceTo(dir) * R > DROP + p.site.radius) { p.dispose(); this.places.delete(id); }
+      for (const s of this.near) if (!this.places.has(s.id) && high < 900 && s.dir.distanceTo(dir) * R < BUILD + s.radius) { const p = PLACES[s.kind]!(s, b, c); this.places.set(s.id, p); this.strew(p, b); break; }
+      for (const [id, p] of this.places) if (high > 1500 || p.site.dir.distanceTo(dir) * R > DROP + p.site.radius) { this.c.touch.loose.clear(p); p.dispose(); this.places.delete(id); }
     }
     for (const l of this.all()) l.update(dt, c);
     this.reach(dt);
+  }
+  /** Where people have been there are things nobody carried away again, round the edge of it, to pick up and throw. */
+  private strew(p: Place, b: PlanetBody) {
+    const s = p.site, rng = new Rng(s.seed ^ 0x57e3), [e, f] = tangents(s.dir), R = b.def.radius;
+    if (s.kind !== 'camp' && s.kind !== 'outpost' && s.kind !== 'wreck') return;
+    litter(this.c.touch.loose, p, s.seed, 6 + s.tier, () => { const a = rng.range(0, 6.28), r = s.radius * rng.range(0.92, 1.15), d = V().copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize(); return d.multiplyScalar(R + b.heightAt(d) + 0.05); }, ['crate', 'barrel', 'keg', 'tin', 'rock', 'barrel']);
   }
   private *all(): Iterable<Layer> { yield* this.places.values(); yield* this.layers; }
 
@@ -282,7 +291,10 @@ export class Field {
       let best: ReturnType<Quarry['line']> = null;
       if (!this.inside && !A) return null;
       const p = A ? A.outTo(from, V()) : from, d = A ? A.outDir(dir, V()) : dir;
-      for (const q of list) { const h = q.line(p, d, best?.d ?? max); if (h && h.d < (best?.d ?? max)) best = h; }
+      // Whatever is solid as well as a target stops a shot a hand's breadth before it gets there, the ground's own rays being coarse.
+      const far = max + (A ? SHY : 0);
+      for (const q of list) { const h = q.line(p, d, best?.d ?? far); if (h && h.d < (best?.d ?? far)) best = h; }
+      if (best && best.d >= max) best = { ...best, d: Math.max(0, max - 1e-3) };
       return best && A ? { ...best, t: this.turned(best.t, A) } : best;
     },
     near: (at, r, out) => {

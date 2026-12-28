@@ -300,6 +300,8 @@ export class Audio {
       const cut = gain(0, sfx), cf = osc('sawtooth', 118, filter('lowpass', 1500, 0.8, cut)), low = gain(0, sfx), hf = osc('triangle', 59, low), sizz = gain(0, sfx), sf = filter('bandpass', 1700, 0.55, sizz), high = gain(0, sfx), wf = osc('triangle', 700, high);
       loop(white, sf, 0.9); Object.assign(set, { cut: cut.gain, cutF: cf.frequency, cutHum: low.gain, cutHumF: hf.frequency, sizz: sizz.gain, sizzF: sf.frequency, squeal: high.gain, squealF: wf.frequency });
     }
+    // Six motors, what they stand on, and air going out of the bottom.
+    { const g = gain(0, sfx), lp = filter('lowpass', 900, 0.8, g), a = osc('sawtooth', 60, gain(0.5, lp)), b = osc('triangle', 121, lp), w = gain(0, sfx), hi = osc('sine', 700, w), t = gain(0, sfx), tf = filter('bandpass', 300, 0.6, t), h = gain(0, sfx); loop(brown, tf, 1.5); loop(white, filter('bandpass', 1500, 0.5, gain(0.35, t)), 0.8); loop(white, filter('bandpass', 700, 0.4, h), 1.1); Object.assign(set, { rov: g.gain, rovLp: lp.frequency, rovA: a.frequency, rovB: b.frequency, rovW: w.gain, rovWf: hi.frequency, rovT: t.gain, rovTf: tf.frequency, rovJ: h.gain }); }
     // Bodywork along a wall, and four pads that would rather be going the other way.
     const scrape = gain(0, sfx), sf = filter('bandpass', 2300, 1.4, scrape);
     loop(white, sf, 1.3); loop(brown, filter('bandpass', 420, 2, gain(1.4, scrape)), 2.2);
@@ -1100,6 +1102,14 @@ export class Audio {
     if (t === null || near < 0.05) return;
     const f = 300 + 190 * seed, n = long ? 1 : 1 + Math.floor(seed * 7.3) % 3;
     for (let i = 0; i < n; i++) for (const k of [1, seed < 0.5 ? 1.26 : 1.335]) this.tone('sawtooth', f * k, f * k * 0.995, t + i * 0.24, 0.012, 0.09, 0.05 * near, { hold: long ? 0.7 : n > 1 ? 0.09 : 0.3, cut: 1500, hall: 0.12, pan: rand(-0.3, 0.3) });
+  }
+  /** Loops of a rover, once a frame: whether it is awake, how fast its wheels turn (m/s), how hard it is trying, how much ground is going by and how hard that is (0 powder, 1 stone), and its jets. */
+  rover(on: number, wheel: number, load: number, tyre: number, hard: number, jets: number) {
+    if (this.now() === null) return;
+    const v = Math.abs(wheel), f = 44 + v * 4.6 + load * 14;
+    this.to('rov', on * (0.028 + 0.075 * saturate(load) + 0.02 * saturate(v / 30)), 0.07); this.to('rovLp', 300 + 900 * saturate(load) + v * 26, 0.08); this.to('rovA', f, 0.07); this.to('rovB', f * 2.013, 0.07);
+    this.to('rovW', on * 0.012 * saturate(v / 14) * (0.35 + 0.65 * load), 0.1); this.to('rovWf', 260 + v * 46, 0.09);
+    this.to('rovT', 0.32 * saturate(tyre), 0.06); this.to('rovTf', 160 + 620 * hard + v * 9, 0.1); this.to('rovJ', 0.26 * saturate(jets), 0.05);
   }
   /** Loops: bodywork on stone and tyres on nothing much, 0 to 1. */
   rub(scrape: number, squeal: number) {

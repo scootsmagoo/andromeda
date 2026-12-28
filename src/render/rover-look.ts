@@ -5,6 +5,7 @@ import { DROP, MOUNTS, WHEEL_R } from '../game/rover-sim';
 import type { Paint, RoverSave } from '../universe/rover';
 import { openMaterial } from './openkit';
 import { COLONY } from './colonykit';
+import { FxFollow } from './life-mesh';
 import { Glints, K, Kit, hullUniforms, type HullUniforms, type Ring } from './stationkit';
 import type { PlanetBody } from './planet';
 import type { World } from './world';
@@ -18,7 +19,7 @@ const STEEL: Rgb = [0.24, 0.24, 0.245], RUBBER: Rgb = [0.022, 0.022, 0.024], SEA
 /** Where people sit: the driver, then the two behind. Seat height, and the wheel in front of the first. */
 export const SEATS: readonly P3[] = [[0, 0.33, -0.42], [-0.37, 0.39, 0.52], [0.37, 0.39, 0.52]];
 /** Eyes of whoever drives; where the roof tool turns; where the cable comes out; the back of the rack; headlamps. */
-export const EYE = V(0, 1.13, -0.56), ROOF = V(0, 1.6, 0.2), CABLE = V(0, 0.16, -2.34), RACK = V(0, 0.55, 1.62), HEADS: readonly P3[] = [[-0.46, 0.34, -2.13], [0.46, 0.34, -2.13]], TAILS: readonly P3[] = [[-0.5, 0.36, 2.2], [0.5, 0.36, 2.2]];
+export const EYE = V(0, 1.1, -0.2), ROOF = V(0, 1.6, 0.2), CABLE = V(0, 0.16, -2.34), RACK = V(0, 0.55, 1.62), HEADS: readonly P3[] = [[-0.46, 0.34, -2.13], [0.46, 0.34, -2.13]], TAILS: readonly P3[] = [[-0.5, 0.36, 2.2], [0.5, 0.36, 2.2]];
 
 /** A box section with its corners taken off. */
 function slab(z: number, w: number, y0: number, y1: number, r: number, top = 1): Ring {
@@ -43,13 +44,6 @@ function drawHull(P: Paint, parts: RoverSave['parts']): Kit {
     k.mat(main, K.hull, 7).loft([[-1.02, 0.7, 0.1], [-0.86, 0.6, 0.12], [0.62, 0.55, 0.12], [1.02, 0.57, 0.1]].map(([z, h, t]) => { const r = slab(z!, 0.075, -0.09, h!, 0.035, 0.7); return r.map(([x, y, q]) => [x + s * (0.84 - y * 0.05) - 0 * t!, y, q] as P3); }), { crease: 0.6 });
     // One line down the side, which is what makes it look as if somebody cared.
     k.mat(trim, K.metal, 2); k.quad(...(s > 0 ? [[0.908, 0.3, 0.98], [0.908, 0.3, -0.98], [0.9, 0.36, -0.98], [0.9, 0.36, 0.98]] : [[-0.908, 0.3, -0.98], [-0.908, 0.3, 0.98], [-0.9, 0.36, 0.98], [-0.9, 0.36, -0.98]]) as [P3, P3, P3, P3]);
-    // Mudguards, one to a wheel, standing clear of it on two struts.
-    MOUNTS.filter((m) => Math.sign(m[0]) === s).forEach((m, i) => {
-      const R = WHEEL_R + 0.2, y = -0.02, n = 9, w = 0.21, a0 = i === 0 ? 0.42 : 0.62, a1 = Math.PI - (i === 2 ? 0.42 : 0.62), arc = (r: number, a: number, x: number): P3 => [m[0] + x, y + Math.sin(a) * r, m[2] - Math.cos(a) * r];
-      k.mat(main, K.hull, 9 + i).loft(Array.from({ length: n + 1 }, (_, j) => { const a = lerp(a0, a1, j / n), lip = j === 0 || j === n ? 0.03 : 0; return [arc(R - lip, a, -w), arc(R + 0.035 - lip, a, -w + 0.03), arc(R + 0.05 - lip, a, 0), arc(R + 0.035 - lip, a, w - 0.03), arc(R - lip, a, w), arc(R - 0.02 - lip, a, 0)]; }), { crease: 0.5 });
-      k.mat(trim, K.metal, 4); for (let j = 0; j < n; j++) { const a = lerp(a0, a1, j / n), b = lerp(a0, a1, (j + 1) / n), x = s * (w + 0.002), q = [arc(R + 0.005, a, x), arc(R + 0.005, b, x), arc(R + 0.03, b, x * 0.95), arc(R + 0.03, a, x * 0.95)] as [P3, P3, P3, P3]; if (s > 0) k.quad(q[1], q[0], q[3], q[2]); else k.quad(...q); }
-      k.mat(alt); for (const a of [1.15, 2]) k.rod([s * 0.66, 0.34, m[2] - Math.cos(a) * 0.3], arc(R, a, -s * 0.1), 0.022, 6);
-    });
   });
   k.fine = 2;
   // Bonnet: a dark spine with slots, two round lamps with a brow over them, and the drum the cable lives on.
@@ -122,6 +116,14 @@ function drawWheel(P: Paint, tyres: number): Kit {
   }, 0, 0, -Math.PI / 2);
   return k;
 }
+/** Rides on the hub and turns with it, so that it never has to be far from its wheel. Outboard is +x. */
+function drawGuard(P: Paint): Kit {
+  const k = new Kit(), R = WHEEL_R + 0.085, n = 10, w = 0.215, a0 = 0.5, a1 = Math.PI - 0.32, arc = (r: number, a: number, x: number): P3 => [x, Math.sin(a) * r, -Math.cos(a) * r];
+  k.fine = 4; k.mat(P.main, K.hull, 9).loft(Array.from({ length: n + 1 }, (_, j) => { const a = lerp(a0, a1, j / n), lip = j === 0 || j === n ? 0.02 : 0; return [arc(R - lip, a, -w), arc(R + 0.03 - lip, a, -w + 0.03), arc(R + 0.045 - lip, a, 0), arc(R + 0.03 - lip, a, w - 0.03), arc(R - lip, a, w), arc(R - 0.016 - lip, a, 0)]; }), { crease: 0.5 });
+  k.fine = 2; k.mat(P.trim, K.metal, 4); for (let j = 0; j < n; j++) { const a = lerp(a0, a1, j / n), b = lerp(a0, a1, (j + 1) / n), x = w + 0.002; k.quad(arc(R + 0.004, b, x), arc(R + 0.004, a, x), arc(R + 0.026, a, x * 0.95), arc(R + 0.026, b, x * 0.95)); }
+  k.mat(P.alt); for (const a of [0.9, 2.1]) pipe(k, [[-0.23, 0, 0], arc(R * 0.72, a, -0.25), arc(R, a, -0.19)], 0.018, 6);
+  return k;
+}
 /** From the body at 0 out along x to 1, to be stretched. */
 function drawArm(P: Paint): Kit {
   const k = new Kit(); k.mat(P.alt, K.metal, 2);
@@ -161,14 +163,14 @@ export class RoverLook {
   /** What has settled on it: colour, and how much. */
   readonly cover = { value: new THREE.Vector4(0.3, 0.25, 0.2, 0.12) };
   private u: HullUniforms; private mat: THREE.MeshStandardMaterial;
-  private hull: THREE.Mesh; private wheels: THREE.InstancedMesh; private arms: THREE.InstancedMesh; private springs: THREE.InstancedMesh; private helm: THREE.Mesh; private head = new THREE.Group(); private gunMount: THREE.Mesh; private tool: THREE.Mesh; private glass: THREE.Mesh; private crates: THREE.InstancedMesh;
+  private hull: THREE.Mesh; private wheels: THREE.InstancedMesh; private guards: THREE.InstancedMesh; private arms: THREE.InstancedMesh; private springs: THREE.InstancedMesh; private helm: THREE.Mesh; private head = new THREE.Group(); private gunMount: THREE.Mesh; private tool: THREE.Mesh; private glass: THREE.Mesh; private crates: THREE.InstancedMesh;
   private front: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private bar: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private rear: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private glints: Glints; private key = ''; private toolKey = ''; private worn = -1; private clean: Float32Array | null = null; private shown = 0; private parts: RoverSave['parts'] | null = null;
 
   constructor(private world: World, readonly body: PlanetBody) {
     this.u = hullUniforms(world.tex.detail, COLONY, null); this.mat = openMaterial(body.lit, this.u, this.cover);
     const none = new THREE.BufferGeometry(), inst = (n: number) => { const m = new THREE.InstancedMesh(none, this.mat, n); m.frustumCulled = false; return m; }, one = () => new THREE.Mesh(none, this.mat);
-    this.hull = one(); this.helm = one(); this.gunMount = one(); this.tool = one(); this.wheels = inst(6); this.arms = inst(12); this.springs = inst(6); this.crates = inst(4); this.crates.count = 0;
+    this.hull = one(); this.helm = one(); this.gunMount = one(); this.tool = one(); this.wheels = inst(6); this.guards = inst(6); this.arms = inst(12); this.springs = inst(6); this.crates = inst(4); this.crates.count = 0;
     this.glass = new THREE.Mesh(drawGlass(), new THREE.MeshStandardMaterial({ color: 0x0a1216, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
     const lamp = (r: number, n: number) => { const m = new THREE.InstancedMesh(new THREE.CircleGeometry(r, 18), new THREE.MeshBasicMaterial({ color: 0 }), n); m.frustumCulled = false; return m; };
     this.front = lamp(0.122, 2); this.bar = lamp(0.066, 4); this.rear = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.26, 0.07), new THREE.MeshBasicMaterial({ color: 0 }), 2);
@@ -176,12 +178,12 @@ export class RoverLook {
     HEADS.forEach(([x, y, z], i) => this.front.setMatrixAt(i, M.makeTranslation(x, y, z + 0.035).multiply(turn))); [-0.42, -0.14, 0.14, 0.42].forEach((x, i) => this.bar.setMatrixAt(i, M.makeTranslation(x, 1.67, -0.645).multiply(turn))); TAILS.forEach(([x, y, z], i) => this.rear.setMatrixAt(i, M.makeTranslation(x, y - 0.012, z + 0.025)));
     this.head.position.copy(ROOF); this.tool.position.y = 0.17; this.head.add(this.gunMount, this.tool);
     this.helm.position.set(0, 0.74, -0.785); this.helm.rotation.order = 'XYZ';
-    for (const m of [this.hull, this.helm, this.gunMount, this.tool, this.wheels, this.arms, this.springs, this.crates]) { m.castShadow = true; m.receiveShadow = true; }
+    for (const m of [this.hull, this.helm, this.gunMount, this.tool, this.wheels, this.guards, this.arms, this.springs, this.crates]) { m.castShadow = true; m.receiveShadow = true; }
     this.glints = new Glints(12, world.pipe.depthUniforms, this.u.uTime!);
-    this.root.add(this.hull, this.wheels, this.arms, this.springs, this.crates, this.helm, this.head, this.glass, this.front, this.bar, this.rear);
-    this.fx.add(this.glints.mesh); this.fx.matrixAutoUpdate = false; world.fx.add(this.fx); body.group.add(this.root);
+    this.root.add(this.hull, this.wheels, this.guards, this.arms, this.springs, this.crates, this.helm, this.head, this.glass, this.front, this.bar, this.rear);
+    this.fx = new FxFollow(body.group); this.fx.add(this.glints.mesh); world.fx.add(this.fx); body.group.add(this.root);
   }
-  private fx = new THREE.Group();
+  private fx: FxFollow;
   private swap(m: THREE.Mesh, k: Kit) { if (m.geometry.getAttribute('position')) m.geometry.dispose(); m.geometry = dress(k); }
 
   /** Builds it again if anything about it has changed. */
@@ -189,7 +191,7 @@ export class RoverLook {
     const key = `${P.id}${Object.values(s.parts).join('')}`;
     if (key !== this.key) {
       this.key = key; this.parts = { ...s.parts };
-      this.swap(this.hull, drawHull(P, s.parts)); this.swap(this.wheels, drawWheel(P, s.parts.tyres)); this.swap(this.arms, drawArm(P)); this.swap(this.springs, drawSpring(P, s.parts.springs)); this.swap(this.helm, drawHelm(P)); this.swap(this.gunMount, drawMount(P)); this.swap(this.crates, drawCrate(1));
+      this.swap(this.hull, drawHull(P, s.parts)); this.swap(this.wheels, drawWheel(P, s.parts.tyres)); this.swap(this.guards, drawGuard(P)); this.swap(this.arms, drawArm(P)); this.swap(this.springs, drawSpring(P, s.parts.springs)); this.swap(this.helm, drawHelm(P)); this.swap(this.gunMount, drawMount(P)); this.swap(this.crates, drawCrate(1));
       this.clean = (this.hull.geometry.getAttribute('position').array as Float32Array).slice(); this.worn = -1; this.toolKey = ''; this.bar.visible = s.parts.lights > 0;
     }
     const t = `${key}${s.tool}`;
@@ -213,17 +215,17 @@ export class RoverLook {
 
   /** Planet axes. */
   put(pos: V3, quat: THREE.Quaternion) { this.root.position.copy(pos); this.root.quaternion.copy(quat); }
-  show(dt: number, time: number, p: RoverPose, cam: V3) {
+  show(time: number, p: RoverPose) {
     this.u.uTime!.value = time;
     MOUNTS.forEach((m, i) => {
       const w = p.wheels[i]!, s = Math.sign(m[0]), y = m[1] - w.drop, hub = va.set(m[0], y, m[2]);
-      qa.setFromAxisAngle(Y, w.steer); if (s < 0) qa.multiply(FLIP); qb.setFromAxisAngle(X, -s * w.turned); qa.multiply(qb);
+      qa.setFromAxisAngle(Y, w.steer); if (s < 0) this.guards.setMatrixAt(i, m4.compose(hub, qa, vd.set(-1, 1, 1))); else this.guards.setMatrixAt(i, m4.compose(hub, qa, ONE)); if (s < 0) qa.multiply(FLIP); qb.setFromAxisAngle(X, -s * w.turned); qa.multiply(qb);
       this.wheels.setMatrixAt(i, m4.compose(hub, qa, ONE));
       // Arms: a low one that carries it and a thin one over that, both hinged at the tub.
       for (const [k, y0, x0, y1] of [[0, -0.06, 0.52, -0.03], [1, 0.17, 0.58, 0.14]] as const) { const a = vb.set(s * x0, y0, m[2]), b = vc.set(m[0] - s * 0.13, y + y1, m[2]).sub(a), l = b.length(); qa.setFromUnitVectors(X, b.divideScalar(l)); if (s < 0) qa.multiply(qb.setFromAxisAngle(X, Math.PI)); this.arms.setMatrixAt(i * 2 + k, m4.compose(a, qa, vd.set(l, k ? 0.6 : 1, k ? 0.62 : 1))); }
       const foot = vb.set(m[0] - s * 0.27, y + 0.02, m[2] + 0.03), top = vc.set(s * 0.7, 0.53, m[2] + 0.03).sub(foot), l = top.length(); this.springs.setMatrixAt(i, m4.compose(foot, qa.setFromUnitVectors(Y, top.divideScalar(l)), vd.set(1, l, 1)));
     });
-    this.wheels.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = this.springs.instanceMatrix.needsUpdate = true;
+    this.wheels.instanceMatrix.needsUpdate = this.guards.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = this.springs.instanceMatrix.needsUpdate = true;
     this.helm.rotation.set(-0.62, 0, p.helm * 1.7);
     this.head.rotation.y = p.yaw; this.tool.rotation.x = p.pitch;
     // Lamps are as bright to the eye by day as by night, or by night they would be suns.
@@ -233,9 +235,7 @@ export class RoverLook {
     if (L > 0.02) { for (const [x, y, z] of HEADS) G.add(x, y, z - 0.1, 0.75, 1.5 * L * eye, 1.25 * L * eye, 0.9 * L * eye); if (this.bar.visible) for (const x of [-0.42, -0.14, 0.14, 0.42]) G.add(x, 1.67, -0.72, 0.4, L * eye, 0.85 * L * eye, 0.65 * L * eye); }
     if (p.brake > 0.02 || L > 0.02) for (const [x, y, z] of TAILS) G.add(x, y, z + 0.1, 0.45, (0.25 * L + 1.3 * p.brake) * eye, 0.03, 0.02);
     G.flush();
-    // Glare lives with the other lights, camera at the origin.
-    const b = this.body; qa.copy(b.quat).multiply(this.root.quaternion); va.copy(this.root.position).applyQuaternion(b.quat).add(b.pos).sub(cam); this.fx.matrix.compose(va, qa, ONE); this.fx.matrixWorldNeedsUpdate = true; this.fx.visible = this.root.visible;
-    void dt;
+    this.glints.mesh.position.copy(this.root.position); this.glints.mesh.quaternion.copy(this.root.quaternion); this.glints.mesh.visible = this.root.visible;
   }
   /** Settles a bit more dust on it, or washes some off. */
   dust(rgb: Rgb, want: number, rate: number, dt: number) { const c = this.cover.value, k = damp(rate, dt); c.w += (want - c.w) * k; const t = damp(rate * 1.5, dt); c.x += (rgb[0] - c.x) * t; c.y += (rgb[1] - c.y) * t; c.z += (rgb[2] - c.z) * t; }
@@ -243,7 +243,7 @@ export class RoverLook {
 
   dispose() {
     this.body.group.remove(this.root); this.world.fx.remove(this.fx); this.glints.dispose();
-    for (const m of [this.hull, this.helm, this.gunMount, this.tool, this.wheels, this.arms, this.springs, this.crates, this.glass, this.front, this.bar, this.rear]) { m.geometry.dispose(); if (m instanceof THREE.InstancedMesh) m.dispose(); }
+    for (const m of [this.hull, this.helm, this.gunMount, this.tool, this.wheels, this.guards, this.arms, this.springs, this.crates, this.glass, this.front, this.bar, this.rear]) { m.geometry.dispose(); if (m instanceof THREE.InstancedMesh) m.dispose(); }
     for (const m of [this.glass, this.front, this.bar, this.rear]) (m.material as THREE.Material).dispose();
     this.mat.dispose();
   }

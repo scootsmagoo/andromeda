@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export interface Grip { hold: number; drag: number }
 export const GRIP = {
   rock: { hold: 1.05, drag: 0.02 }, paved: { hold: 1.12, drag: 0.012 }, soil: { hold: 0.95, drag: 0.035 }, sand: { hold: 0.74, drag: 0.075 },
-  snow: { hold: 0.54, drag: 0.055 }, ice: { hold: 0.27, drag: 0.008 }, slag: { hold: 0.85, drag: 0.03 },
+  snow: { hold: 0.6, drag: 0.055 }, ice: { hold: 0.36, drag: 0.008 }, slag: { hold: 0.85, drag: 0.03 },
 } as const satisfies Record<string, Grip>;
 export type Surface = keyof typeof GRIP;
 
@@ -270,11 +270,13 @@ export class RoverSim {
     else if (g < 4.6 && live && !ask.jump && (on >= 2 || this.air > 0.5) && this.leapt > 0.8) { const k = (4.6 - g) * (on ? 1 : saturate(this.air - 0.5) * 0.9); J.down = k / 4.6; F.addScaledVector(on ? Y : up, -m * k); }
     if (on > 1) return;
     const turn = ask.turn, tip = ask.go, r = IY * 2.6;
-    if (!on) {
-      T.addScaledVector(Z, turn * r * (ask.hand ? 1.4 : 0.25)).addScaledVector(up, turn * r * (ask.hand ? 0 : 0.7)).addScaledVector(X, -tip * r * 0.62);
-      // Left alone it comes round to meet the ground.
-      if (!turn && !tip && this.air > 0.15) { this.lay.ask(this.pos, v0); const n = v0.lerp(up, saturate(this.high / 14)); T.add(v1.crossVectors(Y, n).multiplyScalar(IX * 4.2)); this.spin.multiplyScalar(Math.exp(-h * 1.7)); }
-    }
+    if (on) return;
+    // With the handbrake in, it goes round whichever way it is asked, and that is the driver's business.
+    if (ask.hand) { T.addScaledVector(Z, turn * r * 1.4).addScaledVector(X, -tip * r * 0.8); return; }
+    // Otherwise it comes round to meet the ground, nose where it is pointed.
+    if (this.air < 0.1) return;
+    this.lay.ask(this.pos, v0); const n = v0.lerp(up, saturate(this.high / 14)).addScaledVector(Z, (tip > 0 ? 0.05 : tip < 0 ? -0.22 : 0)).normalize(), away = v1.crossVectors(Y, n);
+    if (Y.dot(n) < -0.95) away.copy(Z); T.addScaledVector(away, IX * 7); T.addScaledVector(up, turn * r * 0.55); T.addScaledVector(this.spin, -IX * 3.2);
   }
   /** Water carries it, not very fast. */
   private float(h: number, ask: Ask, F: V3, T: V3, m: number, up: V3, Z: V3) {

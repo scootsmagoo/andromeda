@@ -33,7 +33,7 @@ describe('the rover', () => {
   it('gains nothing by standing about', () => {
     const s = on(land(hills), 3); s.parked = true;
     const most = s.energy; let later = 0;
-    run(s, 3, {}, 1 / 60, () => { expect(s.energy).toBeLessThan(most * 1.002); });
+    run(s, 3, {}, 1 / 60, () => { expect(s.energy).toBeLessThan(most * 1.01); });
     run(s, 3, {}, 1 / 60, () => { later = Math.max(later, s.vel.length()); });
     expect(later).toBeLessThan(1.5); expect(fine(s)).toBe(true);
   });

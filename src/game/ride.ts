@@ -35,6 +35,7 @@ export interface Mount {
   prompts?(): [string, string][];
   /** The bars at the bottom. */
   gauges?(): Gauges | null;
+  /** With lamps of its own: aims the one real light there is, in place of the rider's. `lit` is what H says, `cam` the camera in system space. */ lamp?(L: THREE.SpotLight, lit: boolean, cam: V3, on: Footing): void;
   /** It is hurt instead of the rider. False passes it on. */
   hurt?(n: number): boolean;
 }

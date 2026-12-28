@@ -42,6 +42,9 @@ export class Mates {
   follow(id: string) { this.walk.follow(id); }
   /** Stands there, walking over if it is near. `sit` wants a seat about knee high, with `pos` on the floor under it. */
   post(id: string, at: { pos: THREE.Vector3; face: THREE.Vector3; sit?: boolean }) { this.walk.post(id, at.pos, at.face, at.sit); }
+  /** In a seat of something that moves, `pos` being the floor under it: kept there by whoever is driving, once a frame, until told null. */
+  ride(id: string, at: { pos: THREE.Vector3; face: THREE.Vector3; up: THREE.Vector3 } | null) { if (at) this.aboard.set(id, at); else this.aboard.delete(id); }
+  private aboard = new Map<string, { pos: THREE.Vector3; face: THREE.Vector3; up: THREE.Vector3 }>();
   /** Puts somebody somewhere at once. */
   place(id: string, pos: THREE.Vector3, face?: THREE.Vector3) { this.walk.place(id, pos, face); }
   /** Everything but the camera is in the footing's axes. `facing` is where the player looks. */
@@ -50,12 +53,13 @@ export class Mates {
     W.update(dt, player, facing, on.toLocal(camWorld, cam));
     if (player.distanceToSquared(this.anchor) > 300 * 300) this.anchor.copy(player);
     W.souls.forEach((s, i) => {
+      const seat = this.aboard.get(s.id); if (seat) { s.pos.copy(seat.pos); s.face.copy(seat.face); s.live = true; s.sit = 1; s.speed = s.gait = 0; }
       const look = this.mates[i]!.look, shown = s.live && !this.hidden.has(s.id), S = STATURE[look.cast]!;
       D.scale![i] = shown ? look.scale : 0;
       // Far enough under to be nobody's business.
       tmp.copy(s.pos).sub(this.anchor).toArray(D.pos, i * 3);
       s.face.toArray(D.dir, i * 3);
-      on.up(s.pos, up).toArray(D.up, i * 3);
+      (seat ? up.copy(seat.up) : on.up(s.pos, up)).toArray(D.up, i * 3);
       D.speed[i] = shown ? s.gait : 0;
       // Hands on knees, back nearly straight.
       const e = s.sit, knee = Math.min(0.56, S.hipY * 0.7);

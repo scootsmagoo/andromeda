@@ -43,7 +43,7 @@ export const PAINTS: readonly Paint[] = [
 // ---- What is remembered
 
 export type Medal = 0 | 1 | 2 | 3;
-export interface Stowed { kind: 'crate' | 'barrel' | 'keg'; seed: number; tier: 1 | 2 | 3 }
+export interface Stowed { kind: 'crate' | 'barrel' | 'keg'; seed: number; tier: 1 | 2 | 3; table?: string }
 export interface RoverSave {
   parts: Record<RoverPart, number>; paint: number;
   /** 0 to 1. At nothing it is a wreck. */ hull: number;
@@ -117,7 +117,7 @@ export function course(s: Site, T: Terrain): Course | null {
     const t1 = Math.atan2(p.z - o.z, p.x - o.x), t2 = Math.atan2(q.z - p.z, q.x - p.x); bend += Math.abs(Math.atan2(Math.sin(t2 - t1), Math.cos(t2 - t1)));
     return { dir, h: H(dir), way: way.addScaledVector(dir, -way.dot(dir)).normalize(), wide: 9 };
   });
-  const heavy = clamp(1.12 - T.def.gravity * 0.012, 0.95, 1.1), cold = T.def.type === 'ice' ? 1.12 : T.def.type === 'desert' ? 1.05 : 1, gold = (long / 21.5 + climb * 0.055 + bend * 0.75 + 3) * heavy * cold;
+  const heavy = 0.95 * clamp(1.12 - T.def.gravity * 0.012, 0.95, 1.1), cold = T.def.type === 'ice' ? 1.12 : T.def.type === 'desert' ? 1.05 : 1, gold = (long / 21.5 + climb * 0.055 + bend * 0.75 + 3) * heavy * cold;
   // The beacon is a little way back from the first gate, and the line runs through it.
   const g0 = gates[0]!, post = V().copy(g0.dir).multiplyScalar(R).addScaledVector(g0.way, -20).addScaledVector(V().crossVectors(g0.dir, g0.way), 6).normalize();
   return { site: s.id, seed: s.seed, name: s.name, post, postH: H(post), gates, long, par: [Math.round(gold), Math.round(gold * 1.22), Math.round(gold * 1.6)] };

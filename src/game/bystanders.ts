@@ -180,6 +180,38 @@ export class Bystanders implements Quarry {
     return m;
   }
 
+  // ---- For wheels
+
+  /** Something heavy is going through at `at`, `hw` by `hl` metres each way from there, planet axes. People jump, or are thrown, and children always jump. Returns the weight of what it met, by its own reckoning. */
+  way(at: V3, fwd: V3, vel: V3, hw: number, hl: number, met: (what: 'person' | 'beast', v: number, size: number, p: V3) => void) {
+    const o = this.h.around(), P = o.pile, up = a.copy(at).normalize().clone(), v = vel.length(), go = v > 0.3 ? b.copy(vel).divideScalar(v).clone() : fwd.clone(), side = V().crossVectors(go, up).normalize(), F = V().crossVectors(up, V().crossVectors(fwd, up)).normalize(), R = V().crossVectors(F, up);
+    for (const f of this.folk()) {
+      if (f.here < 0.5 || f.hit?.gone) continue;
+      const rel = c.copy(f.hit?.pos ?? f.p).sub(at), y = rel.dot(up); if (rel.lengthSq() > (8 + v * 1.4) ** 2 || Math.abs(y) > 2.4) continue;
+      const x = rel.dot(R), z = rel.dot(F), r = 0.3 * f.scale, free = P.falls.free(f), dx = hw + r - Math.abs(x), dz = hl + r - Math.abs(z), child = f.scale < GROWN;
+      if (dx > 0 && dz > 0) {
+        if (!free && f.hit!.stage !== 'leap') continue;
+        if (v > 3.2 && !child) { const k = Math.min(v, 14), w = P.patch.dir(d.copy(go).multiplyScalar(k * 0.75).addScaledVector(R, Math.sign(x) * 2).addScaledVector(up, 2.2 + k * 0.16), d); P.falls.throw(f, w.x, w.y, w.z, 3 + k * 0.15); met('person', v, 1, f.p); }
+        else if (free) { const w = P.patch.dir(dx < dz ? d.copy(R).multiplyScalar(Math.sign(x) * dx) : d.copy(F).multiplyScalar(Math.sign(z) * dz), d); if (child && v > 1) P.falls.leap(f, w.x, w.z, 3.2); else P.falls.nudge(f, w.x, w.z); }
+      } else if (free && v > 2.5) {
+        const lat = rel.dot(side), soon = (rel.dot(go) - hl) / v;
+        if (soon > -0.05 && soon < (child ? 1.5 : 0.95) && Math.abs(lat) < hw + (child ? 1.5 : 0.8)) { const w = P.patch.dir(d.copy(side).multiplyScalar(Math.sign(lat) || 1), d); P.falls.leap(f, w.x, w.z, child ? 3.4 : 2.7); }
+      }
+    }
+    o.life?.within(at, hl + 2.5, (p, gap, hurt, who, size) => {
+      const rel = c.copy(p).sub(at), x = rel.dot(R), z = rel.dot(F), r = Math.max(0.15, rel.length() - gap) * 0 + 0.25 + Math.min(size, 3) * 0.2; if (Math.abs(x) > hw + r || Math.abs(z) > hl + r || Math.abs(rel.dot(up)) > 2.6) return;
+      const m = this.mark(who, () => {}); if (v < 3 || m.dead || this.time - m.burn < 0.7) return; m.burn = this.time;
+      const w = hurt(v * 2.6, go.clone(), p.clone()); if (!w) return;
+      if (w.down) { m.dead = true; this.h.onGame(w.name, w.size); }
+      if (this.mess && v > 6) this.mess.T.bleed(this.mess.axes.inTo(p, a), this.mess.axes.inDir(go, b), saturate(v / 40), o.life!.blood);
+      met('beast', v, w.size, p);
+    });
+  }
+  /** Something loud: whatever lives here gives it room. */
+  scare(at: V3, r: number) { this.h.around().life?.startle(at, r); }
+  /** Whether something with a mark on it is one of these, and so already seen to by `way`. */
+  knows(key: object) { return this.marks.has(key); }
+
   // ---- For weapons
 
   line(from: V3, dir: V3, max: number): { d: number; head: boolean; t: Target } | null {

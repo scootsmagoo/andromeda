@@ -44,6 +44,7 @@ import { Menus } from '../ui/menus';
 import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Armed } from './armed';
+import { fittings } from './fittings';
 import { Touch } from './touch';
 import { Touched } from './touched';
 import { Audio } from './audio';
@@ -314,9 +315,11 @@ export class Game {
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
     };
     this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
-      walker: () => (this.mode === 'foot' && !this.cars.at ? this.walker : null), force: (t, l) => this.hud.setForce(t, l),
+      walker: () => (this.mode === 'foot' && !this.cars.at ? this.walker : null), force: (t, l) => this.hud.setForce(t, l), pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
+      layout: () => (this.near && this.locals.city && this.locals.city.body === this.near.body && !this.locals.city.layout.empty ? this.locals.city.layout : null),
       person: (at, r) => { const P = this.locals.people, q = P?.nearest(at, r); return q ? { line: (said) => this.outdoors.shout(P!.talk(q.id, 0).name, said) } : null; },
     });
+    this.touch.fit = (d, parent) => fittings(this.outdoors, d, parent);
     this.field = new Field(this.outdoors, () => this.save.purse.field, () => encodeAddress(world.sys.star), {
       indoors: (r, at, face) => this.indoors(r, at, face), force: (t, l) => this.hud.setForce(t, l), log: () => {}, changed: () => storeSave(this.save),
     });

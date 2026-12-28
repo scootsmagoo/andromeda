@@ -8,6 +8,8 @@ import type { Deck } from '../render/flagship';
 import { RingView } from '../ui/lockring';
 import { SMALL_ARM } from '../universe/smallarms';
 import type { Loot } from '../universe/items';
+import type { CityLayout } from '../universe/citylayout';
+import type { Town } from './streetwise';
 import type { Act, Ctx } from './field';
 import type { Footing } from './footing';
 import { Ring } from './lockring';
@@ -25,9 +27,10 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D = V(), U = V(), QI = new THREE.Quaternion();
 export interface Hooks {
   walker(): Walker | null; force(t: number | null, label: string): void;
+  /** The streets the player is in, if any. */ layout(): CityLayout | null; pay(n: number): void;
   /** Somebody within reach of a point, system space, and what they would say. */ person(at: V3, reach: number): { line(said: string): void } | null;
 }
-interface LockJob { name: string; seed: number; hard: number; pos: V3; won(): void; blown(): void }
+interface LockJob { name: string; seed: number; hard: number; pos: V3; won(): void; /** Without it, a charge is not something to try here. */ blown?(): void; lost?(): void }
 interface Flying { mesh: THREE.Mesh; v: V3; age: number; wait: number }
 interface Fuse { mesh: THREE.Mesh; at: V3; t: number; then(): void; beep: number }
 /** What is fitted to a deck and can be used: made when the player comes in. */
@@ -148,6 +151,23 @@ export class Touch {
     });
   }
 
+  // ---- Other people, and their things
+
+  purse() { return this.c.deals.p.credits; }
+  pay(n: number) { this.h.pay(Math.min(n, this.purse())); }
+  /** Somebody near enough to see what the player is up to. */
+  witness(reach: number) { const w = this.w; return w ? this.h.person(w.world(V()), reach) : null; }
+  town(): Town | null { const layout = this.w?.on.body ? this.h.layout() : null; return layout && { layout, purse: () => this.purse(), pay: (n) => this.pay(n), witness: (r) => this.witness(r) }; }
+  /** Helped themselves, and were seen. Nothing changes hands but money. */
+  caught(who: { line(said: string): void }, said: string) {
+    const fine = Math.min(this.purse(), 45 + 30 * Math.min(4, this.nicked++)); who.line(said); this.c.audio.deny();
+    if (fine > 0) this.pay(fine);
+    this.c.say(this.nicked > 2 ? 'You again. Put it back' : 'Put it back, please', fine > 0 ? `A constable, who was standing right there. Theft, ${fine} credits` : 'A constable, who was standing right there. The fine is waived, on account of your pockets', true);
+  }
+  private nicked = 0;
+  /** On the floor, a little way ahead of the player. */
+  front(d: number): V3 { const w = this.w; if (!w) return V(); const p = V().copy(w.pos).addScaledVector(w.facing, d), f = w.on.floor(p); if (f === -Infinity) return w.pos.clone(); w.on.setHeight(p, f); return p; }
+
   // ---- Small pleasures
 
   /** Eats a lamp berry. They glow until eaten, and for a while afterwards. */
@@ -184,14 +204,15 @@ export class Touch {
       const r = this.ring, p = this.lock;
       r.tick(dt); this.still -= dt;
       if (w.pos.distanceTo(p.pos) > 3 || i.pressed('Escape', 'KeyQ') || w.dazed) { this.stop(); return true; }
-      if (i.pressed('KeyX') && c.pack.count('bomb') > 0) { this.stop(); p.blown(); return true; }
+      const blow = p.blown && c.pack.count('bomb') > 0;
+      if (blow && i.pressed('KeyX')) { this.stop(); p.blown!(); return true; }
       if (i.pressed('KeyE') && this.still <= 0) {
         const good = r.strike(); c.audio.click(good ? 0.8 : 0, !good);
         if (good) c.shake(0.05); else { c.shake(0.35); w.jolt(0.02, 0.01); }
         if (r.done) { this.stop(); p.won(); return true; }
-        if (r.jammed) { this.stop(); c.say('It has shut its teeth', 'Give it a moment, then try again.', true); return true; }
+        if (r.jammed) { this.stop(); if (p.lost) p.lost(); else c.say('It has shut its teeth', 'Give it a moment, then try again.', true); return true; }
       }
-      if (this.ring) this.view!.draw(r, dt, c.pack.count('bomb') > 0 ? 'E in the gap, or X to blow it' : 'E in the gap');
+      if (this.ring) this.view!.draw(r, dt, blow ? 'E in the gap, or X to blow it' : 'E in the gap');
       return true;
     }
     if (this.seat && (i.held('KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space') || i.pressed('KeyE', 'KeyX', 'KeyQ') || w.dazed)) { const was = i.pressed('KeyE'); this.stand(w); if (was) return true; }

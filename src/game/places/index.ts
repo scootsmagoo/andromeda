@@ -15,6 +15,7 @@ import { mining } from './mining';
 import { nest } from './nest';
 import { OutpostPlace } from './outpost';
 import { PodPlace } from './pod';
+import { ReefPlace } from './reef';
 import { ruin } from './ruin';
 import { shrine } from './shrine';
 import { WreckPlace } from './wreck';
@@ -24,6 +25,7 @@ export const PLACES: Partial<Record<SiteKind, PlaceMaker>> = {
   ruin, shrine, cave, nest,
   camp: (s, b, c) => new CampPlace(s, b, c), wreck: (s, b, c) => new WreckPlace(s, b, c), outpost: (s, b, c) => new OutpostPlace(s, b, c), pod: (s, b, c) => new PodPlace(s, b, c),
   geyser: (s, b, c) => new Geysers(s, b, c), bones: (s, b, c) => new Bones(s, b, c), grove: (s, b, c) => new Grove(s, b, c),
+  reef: (s, b, c) => new ReefPlace(s, b, c),
 };
 /** Things that are everywhere. */
 export const LAYERS: readonly LayerMaker[] = [mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c), (b, c) => new Diving(b, c)];

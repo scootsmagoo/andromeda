@@ -40,6 +40,15 @@ export const wet = (page) => page.evaluate(async () => {
     W.enter(p.clone().applyQuaternion(W.on.quat).add(W.on.pos), d.clone().applyQuaternion(W.on.quat)); W.pos.copy(p); W.vel.set(0, 0, 0); W.pitch = 0;
   };
   window.heading = (yaw, pitch) => { const W = g.walker, u = W.pos.clone().normalize(); W.fwd.applyAxisAngle(u, yaw); W.pitch = pitch; };
+  /** Films the player from somewhere else: angle round them from behind, height angle, metres. `film()` gives the camera back. */
+  window.film = (yaw, pitch = 0.1, far = 3.2) => {
+    const W = g.walker, C = Object.getPrototypeOf(W).camera; if (yaw === undefined) { delete W.camera; return; }
+    W.camera = function (pos, quat, dt) {
+      C.call(this, pos, quat, dt); const Q = this.on.quat, u = this.pos.clone().normalize(), f = this.face.clone().negate().applyAxisAngle(u, yaw), mid = this.pos.clone().addScaledVector(u, 1.1);
+      const e = mid.clone().addScaledVector(f, Math.cos(pitch) * far).addScaledVector(u, Math.sin(pitch) * far), z = e.clone().sub(mid).normalize(), x = u.clone().cross(z).normalize(), y = z.clone().cross(x);
+      pos.copy(e).applyQuaternion(Q).add(this.on.pos); quat.setFromRotationMatrix(g.world.camera.matrixWorld.clone().makeBasis(x, y, z)).premultiply(Q);
+    };
+  };
   window.depth = () => -(g.walker.pos.length() - g.walker.on.body.def.radius) - 1.35;
   window.state = () => { const W = g.walker; return { deep: F(depth()), bed: F(-W.on.floor(W.pos)), v: F(W.vel.length()), swim: W.swimming, under: F(W.under), up: W.grounded, hull: F(g.armed.kit.hull) }; };
 });

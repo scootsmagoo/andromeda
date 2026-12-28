@@ -44,7 +44,7 @@ export class Cutter {
   update(dt: number, c: Ctx) {
     this.c = c;
     const w = c.walker, suit = c.deals.p.suit, feet = c.feet;
-    const T = c.touch, able = !!w && !!feet && c.free && !T.loose.held && !T.busy && !T.seat && !c.armed.drawn && !w.swimming && !w.dazed, held = able && c.input.held('Mouse0', 'KeyZ');
+    const T = c.touch, able = !!w && !!feet && c.free && !T.loose.held && !T.busy && !T.seat && !c.armed.drawn && !w.dazed, held = able && c.input.held('Mouse0', 'KeyZ');
     const reach = cutReach(suit), from = V(), dir = V();
     let hit: { works: Workings; lode: Lode; piece: number; d: number; normal: V3 } | null = null;
     if (able) {

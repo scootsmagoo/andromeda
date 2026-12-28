@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { smoothstep, type Rgb } from '../core/math';
 import { KNOWN } from '../universe/faces';
 import { BONES, gait, pose, type Doing } from './figure-pose';
-import { loadPeople, type HeadPart, type Part, type People } from './figure-load';
+import { loadPeople, peopleNow, type HeadPart, type Part, type People } from './figure-load';
 import { patchLit, type LitUniforms } from './lit';
 
 /** Everything about one person that the shader wants, in a row of a texture: bones, where they stand, colours, which maps. */
@@ -86,7 +86,8 @@ export class Figures {
     this.rows = new Float32Array(ROW * 4 * max);
     this.tex = new THREE.DataTexture(this.rows, ROW, max, THREE.RGBAFormat, THREE.FloatType);
     this.who = new Array<Who | null>(max).fill(null); this.age = new Uint8Array(max); this.luck = new Float32Array(max);
-    loadPeople(rich).then((p) => { if (!this.dead) this.dress(p); }, (e: unknown) => console.warn('no people', e));
+    const now = peopleNow();
+    if (now) this.dress(now); else loadPeople(rich).then((p) => { if (!this.dead) this.dress(p); }, (e: unknown) => console.warn('no people', e));
   }
   private material(head: boolean, face: boolean) {
     const u = { ...this.shared, uRows: { value: this.tex }, uHead: { value: head ? 1 : 0 }, uMap: { value: head ? this.P.faces : this.P.cloth }, uBump: { value: this.P.bump }, uBumpy: head ? { value: 0 } : this.uBumpy };

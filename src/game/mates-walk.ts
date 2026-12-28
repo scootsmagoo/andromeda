@@ -73,7 +73,8 @@ export class Troupe {
   private put(s: Soul, pos: V3, face?: V3) {
     s.pos.copy(pos);
     const f = this.ground(s.pos);
-    if (f !== null && Math.abs(f - this.on.height(s.pos)) < 1.5) this.on.setHeight(s.pos, f);
+    // Whoever asks may be pointing at the air over somebody's head.
+    if (f !== null && this.on.height(s.pos) - f < 3 && f - this.on.height(s.pos) < 1.5) this.on.setHeight(s.pos, f);
     this.level(face ? s.face.copy(face) : s.face, s.pos);
     s.live = true;
     s.speed = s.gait = s.sit = 0;

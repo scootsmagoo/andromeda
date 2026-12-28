@@ -38,7 +38,7 @@ export default async (page0, shot, base, args) => {
   for (const want of args.length ? args : ['clean']) {
     await go(`land ${want}`, async (want) => {
       const { decodeAddress } = await import('/src/universe/galaxy.ts'), { FACTIONS } = await import('/src/universe/civ.ts'), g = andromeda, [style, world] = want.split('-');
-      if (g.way.big.isOpen) g.closeTown();
+      if (g.way.big.isOpen) g.closeTown(); if (g.mode === 'foot') g.board();
       const look = () => g.locals.marks.find((m) => (world ? !m.city && !m.station && m.body.terrain?.cityWorld : m.city) && FACTIONS[m.body.def.cities[0]?.faction ?? g.world.sys.civ.faction?.id ?? 1].style === style);
       const homes = g.save.places.map((p) => decodeAddress(p.address)); let m = null;
       for (const n of homes) { g.arrive(n, -1); m = look(); if (m) break; }

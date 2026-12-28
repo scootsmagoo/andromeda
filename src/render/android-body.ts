@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { grab, unzip } from '../core/grab';
 import binUrl from '../assets/android.bin?url';
 import paintUrl from '../assets/android-paint.avif?url';
 import shapeUrl from '../assets/android-shape.avif?url';
@@ -57,7 +58,7 @@ export function onlyOn(g: THREE.BufferGeometry, on: (bone: number) => boolean): 
 }
 
 async function map(url: string, colour: boolean) {
-  const bmp = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const bmp = await createImageBitmap(new Blob([await grab(url)], { type: 'image/avif' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const t = new THREE.Texture(bmp);
   t.flipY = false;
   t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -66,10 +67,7 @@ async function map(url: string, colour: boolean) {
   t.needsUpdate = true;
   return t;
 }
-async function geometry() {
-  const r = await fetch(binUrl);
-  return unpackBody(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-}
+const geometry = async () => unpackBody(await unzip(binUrl));
 
 /** Bones a first-person view shows: from the elbows down. */
 const HANDS = (b: number) => (b >= 6 && b <= 9) || (b >= 11 && b <= 14) || b >= 31;

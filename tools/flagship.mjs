@@ -23,6 +23,7 @@ export default async (page, shot, base, args) => {
   await page.routeWebSocket(/.*/, () => {});
   await page.goto(base.replace(/\/$/, '') + '/tools/dev/flagship.html');
   await page.waitForFunction(() => window.dev, null, { timeout: 120000 });
+  await page.evaluate(async () => { await (await import('/src/render/figure-load.ts')).loadPeople(false); });
   console.log('built', JSON.stringify(await page.evaluate(() => dev.finish())));
   const go = async (label, fn, arg) => console.log(label, JSON.stringify(await page.evaluate(fn, arg)));
   const outside = ['day', 'low', 'stern', 'far'];

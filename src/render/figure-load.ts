@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { grab, unzip } from '../core/grab';
 import binUrl from '../assets/people.bin?url';
 import mapsUrl from '../assets/people-maps.bin?url';
 import { Frame, measure, type Move, type Moves } from './figure-pose';
@@ -72,14 +73,16 @@ async function pixels(bmp: ImageBitmap, size: number, x: OffscreenCanvasRenderin
   return x.getImageData(0, 0, size, size).data;
 }
 
-let made: Promise<People> | null = null;
+let made: Promise<People> | null = null, here: People | null = null;
+/** Everybody, if they have come already. */
+export const peopleNow = () => here;
 /** Fetched once and shared; nobody disposes of it. `fine` is for machines with memory to spare. */
 export const loadPeople = (fine: boolean): Promise<People> => (made ??= (async () => {
   const rest = () => new Promise<void>((r) => setTimeout(r, 0));
-  const [bin, maps] = await Promise.all([fetch(binUrl).then((r) => new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), fetch(mapsUrl).then((r) => r.arrayBuffer())]);
+  const [bin, maps] = await Promise.all([unzip(binUrl), grab(mapsUrl).then((b) => b.buffer)]);
   const { meta, raw, moves } = unpack(bin), bodies: BodyPart[] = [], heads: HeadPart[] = [];
   for (const b of meta.bodies) { bodies.push({ name: b.name, sex: b.sex, cast: b.cast, joints: b.joints, mean: b.mean, frame: new Frame(b.joints), lods: b.lods.map((l) => shape(raw, b, l)) }); await rest(); }
   for (const h of meta.heads) { heads.push({ name: h.name, sex: h.sex, cast: h.cast, hair: h.hair, race: h.race, old: h.name.endsWith('6'), lods: h.lods.map((l) => shape(raw, h, l)) }); await rest(); }
   const size = fine ? 1024 : 512;
-  return { bodies, heads, moves, cloth: await stack(maps, meta.bodies.map((b) => b.map), size, true, rest), bump: await stack(maps, meta.bodies.map((b) => b.bump), 512, false, rest), faces: await stack(maps, meta.heads.map((h) => h.map), fine ? 768 : 512, true, rest) };
+  return (here = { bodies, heads, moves, cloth: await stack(maps, meta.bodies.map((b) => b.map), size, true, rest), bump: await stack(maps, meta.bodies.map((b) => b.bump), 512, false, rest), faces: await stack(maps, meta.heads.map((h) => h.map), fine ? 768 : 512, true, rest) });
 })().catch((e) => { made = null; throw e; }));

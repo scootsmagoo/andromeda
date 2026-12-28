@@ -38,3 +38,5 @@
 .cm-tip span { font-size: 14px; color: var(--dim); }
 @media (max-height: 760px) { .cm-list b { font-size: 15px; } .cm-list button { padding: 2px 8px; } .cm-side h3 { margin-top: 10px; } }
 @media (prefers-reduced-motion: reduce) { .cmap { animation: none; } }
+/* On a small screen, news goes beside the map and not under it. */
+@media (max-width: 1240px), (max-height: 820px) { .hud:has(.mini.on) .hud-toasts { left: 250px; } }

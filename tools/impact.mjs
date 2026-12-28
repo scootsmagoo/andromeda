@@ -91,7 +91,7 @@ export default async (page, shot, base, args) => {
       const g = andromeda, f = g.flight, b = g.locals.city.body, q = find((q) => q.kind === 'built' && q.H > 45 && q.v.hx > 9 && q.v.n === 4 && q.v.b < 1.5 && q.v.t > 35)[0]; if (!q) return null;
       const L = g.locals.city.layout, R = f.perf.radius, { o, v } = q, side = o.lot[1] - v.x < v.x - o.lot[0] ? 1 : -1, W = (x, y, z) => new V(...hit.outOfBlock(o, L.R, x, y, z, [0, 0, 0])).applyQuaternion(b.quat).add(b.pos), h0 = g.combat.shield;
       // Along a wall, leaning into it a little.
-      f.mode = 'fly'; const S = W(v.x + side * (v.hx + R * 0.55 + 1.5), 28, v.z - v.hz - 25), P = W(v.x + side * (v.hx + R * 0.55 - 2), 28, v.z + v.hz); f.place(S, P); f.vel.copy(P).sub(S).setLength(38); f.throttle = 0.38; g.chase.quat.copy(f.quat); g.combat.rest();
+      f.mode = 'fly'; const S = W(v.x + side * (v.hx + R * 0.55 + 1.5), 28, v.z - v.hz - 25), P = W(v.x + side * (v.hx + R * 0.55 - 6), 28, v.z + v.hz); f.place(S, P); f.vel.copy(P).sub(S).setLength(42); f.throttle = 0.8; g.chase.quat.copy(f.quat); g.combat.rest();
       let warn = 0, low = 1e9, deep = 0; await run(1.6, 1 / 30, () => { warn = Math.max(warn, g.havoc.close, g.havoc.warn); });
       return { ...report(), warn, h0, speed: f.speed, sparks: g.havoc.show.pall.count };
     });

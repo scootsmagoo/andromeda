@@ -56,7 +56,7 @@ class NestPlace implements Place {
     const normal = <P extends { x: number; y: number; z: number }>(x: number, y: number, z: number, out: P): P => { if (!holes.some((h) => Math.abs(x - h.b.pos.x) < 4 && Math.abs(z - h.b.pos.z) < 4)) return lie.normal(x, z, out); const e = 0.12, p = dist(x + e, y, z) - dist(x - e, y, z), q = dist(x, y + e, z) - dist(x, y - e, z), s = dist(x, y, z + e) - dist(x, y, z - e), l = Math.hypot(p, q, s) || 1; out.x = p / l; out.y = q / l; out.z = s / l; return out; };
     const lair: Lair = { dist, normal, nodes: [], floor: (x, _y, z) => lie.at(x, z), ceiling: () => Infinity,
       ray: (p, v, max) => { let t = 0; for (let i = 0; i < 48 && t < max; i++) { const x = p.x + v.x * t, y = p.y + v.y * t, z = p.z + v.z * t, d = dist(x, y, z); if (d < 0.03) return { d: t, normal: normal(x, y, z, { x: 0, y: 1, z: 0 }) }; t += Math.max(0.05, d * 0.85); } return null; },
-      push: (p, k) => { for (const h of holes) this.shoulder(p, h.b.pos.x, h.b.pos.z, h.b.size * (h.hp > 0 ? 1.45 : 1.2) + k); for (const q of N.plan.posts) this.shoulder(p, q.x, q.z, q.r + k); } };
+      push: (p, k) => { for (const h of holes) this.shoulder(p, h.b.pos.x, h.b.pos.z, h.b.size * (h.hp > 0 ? 1.45 : 1.2) + k); if (k < 1.1) for (const q of N.plan.posts) this.shoulder(p, q.x, q.z, q.r + k); } };
     const B = (this.brood = new Brood(lair, this.host, { seed: site.seed, tier: site.tier, hue, hue2: hue, open: true }, view, T));
     if (!this.over) for (let i = 0; i < 2 + site.tier; i++) { const h = holes[i % holes.length]!, t = r.range(0, 6.28), q = h.b.r + r.range(1.2, 3); if (h.hp > 0) B.add({ id: `d${i}`, kind: i === 3 ? 'spitter' : 'skitter', den: 0, up: UP, at: V(h.b.pos.x + Math.cos(t) * q, 0, h.b.pos.z + Math.sin(t) * q).setY(lie.at(h.b.pos.x + Math.cos(t) * q, h.b.pos.z + Math.sin(t) * q)) }); }
     const spots = N.plan.eggs.filter((e) => !c.has(site, e.id)); N.eggs.count = spots.length; this.eggs = new Eggs(c, spots, N.eggs, T, B, (id) => { c.done(site, id); if (!this.over) this.wake(); });
@@ -94,11 +94,11 @@ class NestPlace implements Place {
     this.T.dust(p, d, 1.2);
   }
   private waves(dt: number) {
-    const B = this.brood!, tier = this.site.tier, n = B.living.length, cap = 3 + 2 * tier; let rams = 0; for (const x of B.all) if (x.kind === 'ram' && x.state !== 'dead') rams++;
+    const B = this.brood!, tier = this.site.tier, n = B.living.length, cap = 4 + tier; let rams = 0, spits = 0; for (const x of B.all) if (x.state !== 'dead') { if (x.kind === 'ram') rams++; if (x.kind === 'spitter') spits++; }
     for (const h of this.holes) {
       if (h.hp <= 0 || (h.next -= dt) > 0) continue; if (n >= cap) { h.next = 1.5; continue; } h.next = (13 - tier) * (0.8 + Math.random() * 0.5) * (0.6 + 0.12 * this.left) * (1 + h.left * 0.06); h.left++;
       this.host.voice('chitter', h.b.hole, 1.4); const heavy = tier > 1 && !rams && h.left > 2 && Math.random() < 0.18 * tier; if (heavy) { this.out(h, 'ram'); return; }
-      for (let i = 0; i < 1 + (Math.random() < 0.3 + 0.2 * tier ? 1 : 0); i++) this.out(h, 'skitter'); if (h.left > 1 && Math.random() < 0.12 + 0.12 * tier) this.out(h, 'spitter'); return;
+      for (let i = 0; i < 1 + (Math.random() < 0.3 + 0.2 * tier ? 1 : 0); i++) this.out(h, 'skitter'); if (h.left > 1 && spits < Math.max(1, tier - 1) && Math.random() < 0.12 + 0.12 * tier) this.out(h, 'spitter'); return;
     }
   }
   private boom(q: Charge) {

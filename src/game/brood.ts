@@ -43,14 +43,14 @@ export interface Beast {
 }
 interface Gib { id: string; at: V3; v: V3; q: THREE.Quaternion; w: V3; scale: V3; off: V3; r: number; t: number; coat: Coat; blood: Rgb }
 interface Glob { p: V3; v: V3; t: number; size: number; hurt: number; egg: boolean; from: Beast }
-interface Pool { p: V3; n: V3; r: number; t: number; tick: number }
+interface Pool { p: V3; n: V3; r: number; t: number }
 export interface Den { id: string; kind: BeastKind; at: V3; /** Which hall, or which hole. */ den: number; size?: number; up?: V3 }
 
 /** Everything alive in one lair: what it knows, what it wants, and what becomes of it. */
 export class Brood {
   readonly all: Beast[] = [];
   private gibs: Gib[] = []; private globs: Glob[] = []; private pools: Pool[] = [];
-  private rng: Rng; private time = 0;
+  private rng: Rng; private time = 0; private sting = 0;
   /** Colour of whatever shines on them. */ constructor(readonly lair: Lair, private host: Host, private o: { seed: number; tier: 1 | 2 | 3; hue: Rgb; hue2: Rgb; /** On the open ground, with no roof to hang from. */ open?: boolean }, readonly view: BroodView | null, readonly T: Tracers | null) { this.rng = new Rng(hash32(o.seed, 0xb200d)); }
 
   add(s: Den, awake = false): Beast {
@@ -151,7 +151,7 @@ export class Brood {
     this.time = time; dt = Math.min(dt, 0.05); const T = this.T;
     for (let i = this.all.length - 1; i >= 0; i--) {
       const x = this.all[i]!, R = x.rig, far = this.host.foes()[0] ? R.pos.distanceTo(this.host.foes()[0]!.pos) : 99; x.t += dt; x.age += dt; x.flash = Math.max(0, x.flash - dt * 5); x.leak = Math.max(0, x.leak - dt); x.stagger = Math.max(0, x.stagger - dt * 12);
-      if (x.state === 'dead') { if (x.t < 12 || R.vel.lengthSq() > 0.05) this.lie(x, dt); if (x.leak > 0 && T) T.spurt(R.pos, UP, x.leak * 0.12, dt, R.plan.blood); if (x.t > 90 && far > 30) this.all.splice(i, 1); R.pose(dt, this.lair); continue; }
+      if (x.state === 'dead') { if (x.t < 12 || R.vel.lengthSq() > 0.05) this.lie(x, dt); if (x.leak > 0 && T) T.spurt(R.pos, UP, x.leak * 0.12, dt, R.plan.blood); if (x.t > (this.all.length > 22 ? 20 : 90) && far > (this.all.length > 22 ? 8 : 30)) this.all.splice(i, 1); R.pose(dt, this.lair); continue; }
       if (x.burn > 0) { x.burn -= dt; x.char = Math.min(1, x.char + dt * 0.22); this.harm(x, 13 * dt, false); if (T) T.flames(R.pos, dt, 0.7 + R.plan.shade); if ((x.state as State) === 'dead') continue; }
       if (x.state === 'frozen') { if (x.kind === 'wing') { this.tumble(x, dt); x.spin.multiplyScalar(0); } else R.vel.set(0, 0, 0); if (x.t > 5) { x.state = 'hunt'; x.chill = 0.5; x.t = 0; } this.skin(x); continue; }
       if (x.chill > 0) x.chill = Math.max(0, x.chill - dt * 0.14);
@@ -252,7 +252,7 @@ export class Brood {
       w.pitch = -0.15; this.go(x, null, 0, dt, 7, f.pos); if ((x.next -= dt) < 0 && x.phase-- > 0) { x.next = 0.24; w.puff = 0; this.voice(x, 'spit'); c.set(0, 0.42, -0.82).multiplyScalar(R.size).add(c.set(0, 0.4, -0.85)).multiplyScalar(0.5).applyMatrix4(R.m); this.spit(x, c, f, far, 1); R.jolt(R.fwd, -0.16); }
       if (x.phase <= 0 && x.t > 0.4) { x.state = 'hunt'; x.t = 0; x.cool = this.rng.range(1.4, 2.6); }
     } else {
-      w.puff = 0; w.bright = 1; w.crouch = 0; w.pitch = 0; if (near && x.cool <= 0 && far > 3 && far < 24) { x.state = 'wind'; x.t = 0; this.voice(x, 'hiss'); return; }
+      w.puff = 0; w.bright = 1; w.crouch = 0; w.pitch = 0; if (near && x.cool <= 0 && far > 3 && far < 24 && this.busy('spitter') < 2) { x.state = 'wind'; x.t = 0; this.voice(x, 'hiss'); return; }
       if (near && far < 7.5) { c.copy(R.pos).sub(f.pos).setY(0).normalize(); x.goal.copy(R.pos).addScaledVector(c, 4).add(d.set(-c.z * x.side, 0, c.x * x.side).multiplyScalar(2)); this.go(x, x.goal, STATS.spitter.run * 1.15, dt, 7, far < 4.5 ? null : f.pos); if (R.pos.distanceTo(x.was) < 0.02) { x.stuck += dt; if (x.stuck > 0.4) { x.side = -x.side; x.stuck = 0; } } else x.stuck = 0; x.was.copy(R.pos); return; }
       if (near && far < 15) { c.copy(R.pos).sub(f.pos).setY(0).normalize(); x.goal.copy(R.pos).add(d.set(-c.z * x.side, 0, c.x * x.side).multiplyScalar(3)); this.go(x, x.goal, 1.5, dt, 6, f.pos); if (this.rng.chance(dt * 0.5)) x.side = -x.side; return; }
       if (!this.way(x, x.seen, dt, x.goal)) return void this.go(x, null, 0, dt, 5, f.pos); this.go(x, x.goal, STATS.spitter.run, dt);
@@ -260,7 +260,7 @@ export class Brood {
   }
   private spit(x: Beast, from: V3, f: Foe, far: number, size: number, wide = 0.5, egg = false) {
     const secs = clamp(far / 13, 0.45, 1.5), v = V().copy(f.pos).addScaledVector(f.vel, secs * 0.55).setY(f.pos.y + 0.7).sub(from); v.x += this.rng.range(-wide, wide); v.z += this.rng.range(-wide, wide); v.divideScalar(secs); v.y += GRAVITY * 0.5 * secs;
-    this.globs.push({ p: from.clone(), v, t: 0, size, hurt: 12 * size, egg, from: x });
+    this.globs.push({ p: from.clone(), v, t: 0, size, hurt: 9 * size, egg, from: x });
   }
 
   /** All front. The back is another matter. */
@@ -354,9 +354,11 @@ export class Brood {
       if (!hit && g.t < 5) continue;
       this.globs.splice(i, 1); n0.set(0, 1, 0); if (h) n0.set(h.normal.x, h.normal.y, h.normal.z);
       if (g.egg) { this.hatch(c.copy(g.p).addScaledVector(n0, 0.35), `e${Math.round(this.time * 100)}-${i}`, g.from.den, d.copy(n0).multiplyScalar(2.5)); this.host.crunch(g.p, 0.6); T?.mince(g.p, n0, [0.5, 0.16, 0.03], 0.5); continue; }
-      this.bite(g.from, g.p, 1.35, g.hurt); this.host.voice('hiss', g.p, 0.7); T?.stain(g.p, n0, 0.75 * g.size, [0.3, 0.55, 0.02], 1); T?.blast && T.spark(g.p, n0, 'frost'); this.pools.push({ p: g.p.clone().addScaledVector(n0, 0.05), n: n0.clone(), r: 1.1 * g.size, t: 4.5, tick: 0 }); if (this.pools.length > 14) this.pools.shift();
+      this.bite(g.from, g.p, 1.35, g.hurt); this.host.voice('hiss', g.p, 0.7); T?.stain(g.p, n0, 0.75 * g.size, [0.3, 0.55, 0.02], 1); T?.blast && T.spark(g.p, n0, 'frost'); this.pools.push({ p: g.p.clone().addScaledVector(n0, 0.05), n: n0.clone(), r: 1.1 * g.size, t: 4.5 }); if (this.pools.length > 14) this.pools.shift();
     }
-    for (let i = this.pools.length - 1; i >= 0; i--) { const p = this.pools[i]!; if ((p.t -= dt) < 0) { this.pools.splice(i, 1); continue; } if ((p.tick -= dt) > 0) continue; p.tick = 0.5; for (const f of this.host.foes()) if (f.ally?.state !== 'down' && Math.hypot(f.pos.x - p.p.x, f.pos.z - p.p.z) < p.r && Math.abs(f.pos.y - p.p.y) < 0.6) this.host.hurt(f, 3, p.p, null); }
+    // Standing in two of them is no worse than standing in one.
+    for (let i = this.pools.length - 1; i >= 0; i--) if ((this.pools[i]!.t -= dt) < 0) this.pools.splice(i, 1);
+    if ((this.sting -= dt) <= 0) { this.sting = 0.5; for (const f of this.host.foes()) { if (f.ally?.state === 'down') continue; const p = this.pools.find((q) => Math.hypot(f.pos.x - q.p.x, f.pos.z - q.p.z) < q.r * 0.9 && Math.abs(f.pos.y - q.p.y) < 0.6); if (p) this.host.hurt(f, 3, p.p, null); } }
   }
 
   // ---- Being hit
@@ -437,7 +439,7 @@ export class Brood {
     for (const x of this.all) if (x.rig.pos.distanceToSquared(eye) < 75 * 75) x.rig.draw(w, this.lair);
     for (const g of this.gibs) { a.copy(g.off).multiply(g.scale).applyQuaternion(g.q).add(g.at); w.put(g.id, m0.compose(a, g.q, g.scale), g.coat); }
     for (const g of this.globs) { a.copy(g.v).normalize(); w.put(g.egg ? 'any:egg' : 'any:glob', m0.compose(g.p, q0.setFromUnitVectors(UP, a), b.setScalar(0.15 * g.size).setY(0.2 * g.size)), ACID); }
-    for (const p of this.pools) w.put('any:puddle', m0.compose(p.p, q0.setFromUnitVectors(UP, p.n), b.set(p.r, 0.05, p.r).multiplyScalar(Math.min(1, p.t * 0.7) * Math.min(1, (4.6 - p.t) * 6 + 0.3))), ACID);
+    for (const p of this.pools) w.put('any:puddle', m0.compose(p.p, q0.setFromUnitVectors(UP, p.n), b.set(p.r, 0.028, p.r).multiplyScalar(Math.min(1, p.t * 0.7) * Math.min(1, (4.6 - p.t) * 6 + 0.3))), ACID);
     w.end();
   }
 

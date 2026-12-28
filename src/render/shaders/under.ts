@@ -95,6 +95,8 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
       vec3 p = rd * dist; float dp = d0 - mu * dist;
       vec3 nr = normalize(cross(dFdx(p), dFdy(p))); if (dot(nr, rd) > 0.0) nr = -nr;
       float lay = clamp(dot(nr, -low) * 1.3 + 0.15, 0.0, 1.0), foc = smoothstep(0.05, 1.4, dp) * exp(-dp * 0.055) * (1.0 - smoothstep(40.0, 130.0, dist));
+      // Not across an edge, where the slope of things is anybody's guess.
+      foc *= 1.0 - smoothstep(0.02, 0.06, max(abs(dFdx(dist)), abs(dFdy(dist))) / max(dist, 1.0) * max(-dot(nr, rd), 0.2) );
       if (foc > 0.01) c *= 1.0 + lay * foc * sunny * (net(flatAt(p) - slope * dp, t) * 3.1 - 0.5) * vec3(1.0, 1.02, 0.94);
     }
   }

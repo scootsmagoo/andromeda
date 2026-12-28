@@ -42,7 +42,7 @@ export default async (page, shot, base, args) => {
       await go(kind, ([k, g, f]) => round(k, g, f).then((r) => [...r.seen].join(' ')), [kind, gun, far]); await look(`fight-${kind}`);
       const r = await go('fought', (s) => finishIt(s), kind === 'mother' ? 90 : 40); ok(`${kind} can be beaten with the ${gun}`, r?.[1] === 'dead'); await look(`dead-${kind}`);
     }
-    for (const gun of ['flamer', 'frost', 'shove', 'lift', 'well', 'disc', 'rail', 'arc', 'swarm', 'lobber']) { const r = await go(gun, async (g) => { await round('spitter', g, 6); const x = X, hp = x.hp, seen = new Set(); let t = 0; for (; t < 5 && x.state !== 'dead'; t += 0.25) { await shoot(() => x.rig.pos, 0.2); await run(0.05); seen.add(x.state); } return [F(hp, 0), F(x.hp, 0), x.state, [...seen].join(' '), F(x.chill), F(x.burn)]; }, gun); ok(`${gun} does something`, r && (r[1] < r[0] || /tumble|frozen|stun/.test(r[3]))); }
+    for (const gun of ['flamer', 'frost', 'shove', 'lift', 'disc', 'rail', 'arc', 'swarm', 'lobber', 'well']) { const r = await go(gun, async (g) => { await round('spitter', g, 6); const x = X, hp = x.hp, seen = new Set(); let t = 0; for (; t < 5 && x.state !== 'dead'; t += 0.25) { await shoot(() => x.rig.pos, 0.2); await run(0.05); seen.add(x.state); } return [F(hp, 0), F(x.hp, 0), x.state, [...seen].join(' '), F(x.chill), F(x.burn)]; }, gun); ok(`${gun} does something`, r && (r[1] < r[0] || /tumble|frozen|stun/.test(r[3]))); }
     ok('falling goes back to the ship', await go('fall', async () => { G.field.c.fall(); await run(4); return [G.mode, !!G.field.inside]; }).then((r) => r?.[1] === false));
   }
   if (on('themes')) for (const type of ['ice', 'molten', 'toxic', 'ocean', 'desert', 'barren', 'terran']) {

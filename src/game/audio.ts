@@ -289,6 +289,12 @@ export class Audio {
     loop(white, filter('bandpass', 900, 0.5, gain(0.5, jet)), 0.9);
     loop(brown, filter('lowpass', 420, 0.5, jet), 1.8);
     set.jet = jet.gain;
+    // Bodywork along a wall, and four pads that would rather be going the other way.
+    const scrape = gain(0, sfx), sf = filter('bandpass', 2300, 1.4, scrape);
+    loop(white, sf, 1.3); loop(brown, filter('bandpass', 420, 2, gain(1.4, scrape)), 2.2);
+    set.scrape = scrape.gain; set.scrapeF = sf.frequency;
+    const squeal = gain(0, sfx), sq = osc('sawtooth', 830, filter('bandpass', 1250, 6, squeal)), sr = osc('sawtooth', 1117, filter('bandpass', 1700, 8, gain(0.6, squeal)));
+    set.squeal = squeal.gain; set.squealF = sq.frequency; set.squealG = sr.frequency;
     // Warp tunnel.
     const warp = gain(0, sfx);
     warp.connect(gain(0.35, hall));
@@ -732,6 +738,66 @@ export class Audio {
     this.tone('sine', 95 - 45 * big, 24, t, 0.004, 0.5 + 2.4 * big, 0.45 * v, { hall: 0.2 });
     this.hiss(true, 'lowpass', 1800, 80, 0.5, t, 0.004, 0.5 + 2.2 * big, 0.8 * v, 0.3);
     this.hiss(false, 'bandpass', 3800, 400, 0.7, t, 0.002, 0.35 + big * 0.5, 0.13 * v, 0.2);
+  }
+  /** Something large, giving way. */
+  rumble(size: number, near: number, kind: 'thud' | 'crack' | 'roar') {
+    const t = this.now();
+    if (t === null || near < 0.04) return;
+    const big = clamp(size / 60, 0.1, 1), v = clamp(near * (0.55 + big), 0, 1), late = (1 / near - 1) * 0.25;
+    if (kind === 'thud') { this.tone('sine', 62, 27, t + late, 0.004, 0.5, 0.34 * v); this.hiss(true, 'lowpass', 520, 90, 0.5, t + late, 0.01, 0.7, 0.5 * v, 0.2); return; }
+    this.hiss(true, 'lowpass', kind === 'roar' ? 260 : 900, kind === 'roar' ? 620 : 70, 0.5, t + late, kind === 'roar' ? 0.9 : 0.01, kind === 'roar' ? 7 + 6 * big : 4 + 4 * big, 0.95 * v, 0.35);
+    this.tone('sine', 44, 21, t + late, 0.02, 2 + 3 * big, 0.42 * v, { hall: 0.3 });
+    if (kind === 'crack') for (let i = 0; i < 9; i++) this.hiss(false, 'bandpass', rand(700, 2600), rand(200, 500), 1.4, t + late + Math.random() ** 1.6 * 3.5, 0.003, rand(0.1, 0.5), rand(0.05, 0.16) * v, 0.3, rand(-0.7, 0.7));
+    else for (let i = 0; i < 6; i++) this.tone('sawtooth', rand(60, 130), rand(30, 55), t + late + i * rand(0.15, 0.4), 0.06, rand(0.4, 1.1), 0.05 * v, { cut: 420, hall: 0.4, pan: rand(-0.5, 0.5) });
+  }
+  /** Hull along a wall. */
+  scrape(v: number) {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss(false, 'bandpass', rand(1400, 2600), rand(700, 1300), 2.4, t, 0.015, 0.28, 0.2 * v, 0.1, rand(-0.4, 0.4));
+    this.tone('sawtooth', rand(150, 240), rand(110, 170), t, 0.02, 0.24, 0.045 * v, { cut: 1300 });
+  }
+  /** A wall is coming. Quicker and higher as it does. */
+  close(k: number) { const t = this.now(); if (t !== null) this.tone('triangle', 620 + 420 * k, 600 + 400 * k, t, 0.004, 0.07, 0.035 + 0.05 * k, { hall: 0.05 }); }
+  /** The town's own warning, which is very good. */
+  siren(v: number) {
+    const t = this.now();
+    if (t === null) return;
+    for (let i = 0; i < 4; i++) { this.tone('triangle', 330, 520, t + i * 2.2, 0.5, 1.3, 0.035 * v, { hall: 0.7, hold: 0.5, pan: -0.5 }); this.tone('triangle', 415, 655, t + i * 2.2, 0.5, 1.3, 0.022 * v, { hall: 0.7, hold: 0.5, pan: -0.4 }); }
+  }
+  private crunched = 0;
+  /** Metal meeting something. `force` 0 to 1, `near` 0 to 1, `soft` for a person or a bush, who do not clang. */
+  crash(force: number, near = 1, soft = false) {
+    const t = this.now(), f = clamp(force, 0, 1), v = near * (0.25 + 0.75 * f);
+    if (t === null || v < 0.04 || t - this.crunched < 0.05) return;
+    this.crunched = t;
+    const pan = rand(-0.4, 0.4);
+    this.tone('sine', 120 - 50 * f, 32, t, 0.003, 0.18 + 0.35 * f, (soft ? 0.3 : 0.5) * v, { pan });
+    if (soft) { this.hiss(true, 'lowpass', 900, 200, 0.6, t, 0.002, 0.14, 0.4 * v, 0.05, pan); return; }
+    this.hiss(false, 'bandpass', 1700 + 900 * f, 380, 0.7, t, 0.002, 0.16 + 0.4 * f, 0.42 * v, 0.12, pan);
+    this.hiss(true, 'lowpass', 2600, 160, 0.6, t, 0.002, 0.25 + 0.5 * f, 0.7 * v, 0.15, pan);
+    // Panels ring at notes nobody chose.
+    for (let i = 0; i < 2 + Math.round(4 * f); i++) { const h = rand(240, 1500); this.tone(i & 1 ? 'triangle' : 'square', h, h * rand(0.7, 0.96), t + rand(0, 0.03 + 0.12 * f), 0.002, rand(0.08, 0.35), 0.035 * v, { cut: 2600, pan: clamp(pan + rand(-0.3, 0.3), -1, 1) }); }
+    if (f > 0.45) this.glass(near * f);
+  }
+  glass(near: number) {
+    const t = this.now();
+    if (t === null || near < 0.05) return;
+    this.hiss(false, 'highpass', 5200, 2600, 0.8, t + 0.02, 0.002, 0.3, 0.14 * near, 0.15);
+    for (let i = 0; i < 9; i++) { const h = rand(2300, 6800); this.tone('sine', h, h * 0.97, t + 0.03 + rand(0, 0.5) ** 1.5, 0.001, rand(0.05, 0.22), 0.026 * near, { hall: 0.15, pan: rand(-0.6, 0.6) }); }
+  }
+  /** Somebody in a car has an opinion. Every car has its own two notes. */
+  horn(seed: number, near: number, long = false) {
+    const t = this.now();
+    if (t === null || near < 0.05) return;
+    const f = 300 + 190 * seed, n = long ? 1 : 1 + Math.floor(seed * 7.3) % 3;
+    for (let i = 0; i < n; i++) for (const k of [1, seed < 0.5 ? 1.26 : 1.335]) this.tone('sawtooth', f * k, f * k * 0.995, t + i * 0.24, 0.012, 0.09, 0.05 * near, { hold: long ? 0.7 : n > 1 ? 0.09 : 0.3, cut: 1500, hall: 0.12, pan: rand(-0.3, 0.3) });
+  }
+  /** Loops: bodywork on stone and tyres on nothing much, 0 to 1. */
+  rub(scrape: number, squeal: number) {
+    if (this.now() === null) return;
+    this.to('scrape', 0.3 * saturate(scrape), 0.03); this.to('scrapeF', 1300 + 1900 * saturate(scrape), 0.05);
+    this.to('squeal', 0.075 * saturate(squeal), 0.05); this.to('squealF', 700 + 260 * saturate(squeal), 0.12); this.to('squealG', 990 + 300 * saturate(squeal), 0.12);
   }
   hit(shield: boolean) {
     const t = this.now();

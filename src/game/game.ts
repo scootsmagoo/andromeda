@@ -30,8 +30,10 @@ import { GalaxyMap } from '../ui/map';
 import { CityLayout } from '../universe/citylayout';
 import { Beacons } from '../render/beacons';
 import { Cars, modelName } from './cars';
+import { RoadSense } from './roadsense';
 import { Desk, type Place, type Story, type Tab, type Way } from '../ui/desk';
 import { Menus } from '../ui/menus';
+import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Armed } from './armed';
 import { Audio } from './audio';
@@ -45,6 +47,7 @@ import { Doom } from './doom';
 import { Flight, berthing, lookQuat, type Mark } from './flight';
 import { DeckFooting, GroundFooting, type Footing } from './footing';
 import { Hail } from './hail';
+import { Havoc, type Crash } from './havoc';
 import { Hands } from './hands';
 import { Input } from './input';
 import { Locals, STATION_LABEL } from './locals';
@@ -53,6 +56,7 @@ import { Saga } from './saga';
 import { loadSave, storeSave, type Discovery } from './save';
 import { Trouble } from './trouble';
 import { Walker } from './walker';
+import { Wayfinder } from './wayfind';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp' | 'helm' | 'dead';
 const V = () => new THREE.Vector3();
@@ -99,6 +103,7 @@ export class Game {
   readonly saga: Saga;
   readonly homes: Homestead;
   readonly downtown: Downtown;
+  readonly way: Wayfinder;
   /** Where the way back to the ship is, when that is a lock or a shuttle and not a stair. Deck axes. */
   private gate: THREE.Vector3 | null = null;
   /** The player's own ship, for anyone aiming at it. */
@@ -115,7 +120,8 @@ export class Game {
   private warpFx: WarpFx;
   private weather: Weather;
   walker: Walker | null = null;
-  readonly cars = new Cars();
+  readonly cars: Cars;
+  private road!: RoadSense;
   private beacons: Beacons;
   /** What could be got into from where the player stands. */
   private lift: ReturnType<Cars['near']> = null;
@@ -145,6 +151,7 @@ export class Game {
   constructor(readonly world: World, root: HTMLElement, canvas: HTMLElement) {
     this.input = new Input(canvas);
     this.hud = new Hud(root);
+    this.cars = new Cars(world);
     this.ship = buildCraft(world, this.save.purse.ship);
     this.flight = new Flight(world);
     this.warpFx = new WarpFx(world);
@@ -222,17 +229,34 @@ export class Game {
       changed: () => storeSave(this.save),
       chime: () => this.audio.discover(),
     });
+    this.road = new RoadSense(this.cars, {
+      scene: () => ({
+        feet: this.walker && !this.cars.at ? this.walker.pos : null, folk: this.locals.people?.folk ?? [], audio: this.audio,
+        blocks: (add) => {
+          const f = this.flight, b = this.walker?.on.body, r = this.ship.radius;
+          if (!b) return;
+          if (f.mode === 'landed' && !f.berth) { const q = b.quat.clone().invert(); add(b.toLocal(f.pos, V()), V().set(1, 0, 0).applyQuaternion(f.quat).applyQuaternion(q), V().set(0, 0, 1).applyQuaternion(f.quat).applyQuaternion(q), r * 0.42, -this.ship.clearance, r * 0.3, r * 0.86); }
+          if (this.locals.bazaar?.body === b) this.locals.bazaar.boxes(add);
+        },
+      }),
+      toast: (t, s) => this.hud.toast(t, s), tell: (t) => this.tell(t),
+      hurt: (n) => { const k = this.armed.kit, s = Math.min(k.shield, n); k.shield -= s; k.hull = Math.max(Math.min(k.hull, 12), k.hull - (n - s)); k.quiet = 0; this.armed.hurt = Math.min(1, this.armed.hurt + 0.2 + n * 0.02); },
+      shove: (v, hard) => this.walker?.shove(v, hard), eject: () => { if (this.cars.at) this.getOut(); },
+      purse: () => this.save.purse.credits, pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
+    });
     this.downtown = new Downtown(world, this.deals, this.locals, this.talk, {
       say, read: (name, text) => this.hud.read(name, text), announce: (title, sub, secs) => this.hud.announce(title, sub, secs),
       chime: () => this.audio.discover(), blip: () => this.audio.blip(), save: () => storeSave(this.save),
       mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
       dress: () => this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat),
-      bring: (pos, fwd) => { const b = this.walker?.on.body; if (b && this.locals.city?.traffic) this.cars.bring(b, this.locals.city, pos, fwd); },
+      bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
+      gossip: (seed) => this.road.gossip(seed),
       town: () => {
         const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
       },
     });
+    this.way = new Wayfinder(this, root);
     this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat);
     this.locals.guests = () => [...this.saga.guests(), ...this.hands.seekers()];
     this.boarding.onFind = (c) => this.saga.found(c);
@@ -241,6 +265,14 @@ export class Game {
     const at = this.flight.quat, half = new THREE.Vector3();
     this.me = { id: 'player', pos: this.flight.pos, vel: this.flight.vel, radius: 9, side: -2, at, half, alive: false };
     this.combat.onDeath = () => this.die();
+    this.havoc = new Havoc({
+      world, flight: this.flight, combat: this.combat, deals: this.deals, audio: this.audio, me: () => this.me, ledger: this.save.wrecks, star: () => encodeAddress(this.world.sys.star),
+      town: () => this.downtown.here, home: () => this.homes.here, street: () => this.locals.people?.street ?? null,
+      tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save),
+    });
+    this.flight.hard = this.havoc;
+    this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
+    this.wallMark = new Proximity(this.hud.root);
     this.combat.ord.onHit = (t, damage, point, shot) => {
       if (t.id === 'player') this.combat.take(damage, point, this.me);
       else if (t.id === 'flag') this.command.take(damage, point);
@@ -446,13 +478,17 @@ export class Game {
     this.hud.toast('Switched back on', doc ? 'Your medic had you running again before anybody found your wallet.' : fee ? `They helped themselves to ${cr(fee)} for the carpets.` : 'You had nothing worth taking. They left a biscuit.');
     storeSave(this.save);
   }
-  private die() {
+  private crash: Crash | null = null;
+  private havoc!: Havoc;
+  private wallMark!: Proximity;
+  private die(crash: Crash | null = null) {
     if (this.mode !== 'ship') return;
+    this.crash = crash;
     const f = this.flight;
     this.mode = 'dead';
     this.gone = 0;
     this.me.alive = false;
-    this.combat.ord.explode(f.pos.clone(), f.vel.clone(), Math.max(26, this.ship.radius * 1.4));
+    if (!crash) this.combat.ord.explode(f.pos.clone(), f.vel.clone(), Math.max(26, this.ship.radius * 1.4));
     this.ship.setVisible(false);
     this.locals.traffic?.calm();
     f.auto = false;
@@ -466,6 +502,9 @@ export class Game {
     if (this.walker && this.boarding.deck) return this.thrownOut();
     const c = this.command.ship, near = [...this.locals.stations].sort((x, y) => x.pos.distanceTo(this.flight.pos) - y.pos.distanceTo(this.flight.pos))[0], deck = c ?? near;
     const fee = this.deals.lose();
+    const crash = this.crash;
+    this.crash = null;
+    this.havoc.leave();
     this.mode = 'ship';
     this.ship.setVisible(true);
     this.combat.clear();
@@ -481,6 +520,10 @@ export class Game {
     this.hud.show(!this.hidden);
     this.hud.announce('You are still here', deck ? `Somebody fished your core out of the wreck and brought it to ${deck.def.name}.` : 'You drifted for a while. Then somebody came by.', 7);
     this.hud.toast('New body, same Claude', `The cargo is gone, and the salvage crew asked for ${cr(fee)}.`);
+    if (crash) {
+      this.hud.toast(crash.how >= 2 ? 'On the evening news' : 'About your landing', crash.line);
+      if (crash.fee) this.hud.toast('A bill from the city', `${cr(crash.fee)}, for ${['the paintwork', 'a new wall and some floors', 'the top half of a building', 'one building', 'one house'][crash.how]}.`);
+    }
     storeSave(this.save);
   }
 
@@ -513,7 +556,8 @@ export class Game {
   }
 
   setPaused(on: boolean) {
-    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen) return;
+    this.audio.rub(0, 0);
+    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) return;
     this.paused = on;
     this.input.enabled = !on;
     this.menus.showPause(on, this.save);
@@ -571,6 +615,24 @@ export class Game {
   }
   private closeMap() {
     this.map.close();
+    this.input.enabled = true;
+    this.hud.show(!this.hidden);
+    this.input.lock();
+  }
+
+  /** The map of the town the player is in or over. */
+  private openTown() {
+    const why = this.way.open();
+    if (why) return this.tell(why);
+    this.hud.setMenu('', null);
+    this.input.unlock();
+    this.input.enabled = false;
+    this.hud.show(false);
+    this.done('town');
+    this.audio.confirm();
+  }
+  closeTown() {
+    this.way.big.close();
     this.input.enabled = true;
     this.hud.show(!this.hidden);
     this.input.lock();
@@ -970,7 +1032,9 @@ export class Game {
 
   private keysShared() {
     const i = this.input;
-    if (i.pressed('KeyM')) this.openMap();
+    if (i.pressed('KeyI')) return this.openTown();
+    // On foot in town, this is the only map there is.
+    if (i.pressed('KeyM')) { if (this.mode === 'foot' && this.way.mini.on) return this.openTown(); this.openMap(); }
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
     if (i.pressed('KeyO')) this.openDesk('journal');
@@ -1309,7 +1373,7 @@ export class Game {
 
   private stepOut() {
     const b = this.flight.body, berth = this.flight.berth;
-    const on: Footing = berth ? new DeckFooting(berth.station) : new GroundFooting(b, () => (this.locals.city && this.near?.body === b ? this.locals.city.layout : null), (p, r) => { if (this.locals.bazaar?.body === b) this.locals.bazaar.collide(p, r); if (this.near?.body === b && !this.cars.at) this.cars.collide(p, r, this.locals.city); }, () => (this.downtown.here?.body === b && this.downtown.inside(this.walker?.pos ?? V(), 60) ? this.downtown.here : this.homes.here?.body === b ? this.homes.here : null));
+    const on: Footing = berth ? new DeckFooting(berth.station) : new GroundFooting(b, () => (this.locals.city && this.near?.body === b ? this.locals.city.layout : null), (p, r) => { if (this.locals.bazaar?.body === b) this.locals.bazaar.collide(p, r); if (this.near?.body === b && !this.cars.at) this.cars.collide(p, r); }, () => (this.downtown.here?.body === b && this.downtown.inside(this.walker?.pos ?? V(), 60) ? this.downtown.here : this.homes.here?.body === b ? this.homes.here : null));
     const prize = berth?.station === this.boarding.deck ? this.boarding.deck : null, vault = berth && berth.station === this.saga.vault?.deck ? this.saga.vault : null;
     this.goOut();
     const w = this.walker = new Walker(on);
@@ -1458,7 +1522,8 @@ export class Game {
     if (this.mode !== 'foot' || this.walker !== w) return;
     if (this.cars.at) return this.stepDrive(dt, talking);
     this.lift = w.on.body ? this.cars.near(w.pos, this.locals.city) : null;
-    this.cars.update(dt, null, w.on, this.locals.city);
+    this.cars.update(dt, this.time, null, w.on, this.locals.city, w.pos);
+    this.road.update(dt);
     const k = 0.0021 * this.save.look * (A.drawn && A.fight ? A.fight.steady : 1), aiming = A.drawn && (A.fight?.ads ?? 0) > 0.4;
     if (talking) w.update(dt, { lookX: 0, lookY: 0, x: 0, z: 0, sprint: false, jump: false, jet: false });
     else w.update(dt, {
@@ -1581,7 +1646,7 @@ export class Game {
     if (!it || !w.on.body) return;
     if (this.armed.drawn) this.armed.draw(false, w);
     this.hush();
-    const line = this.cars.enter(it, w.on.body, this.locals.city), name = modelName(this.cars.at!.seed);
+    const line = this.cars.enter(it, w.on, this.locals.city), name = modelName(this.cars.at!.seed);
     this.lift = null;
     this.audio.gear();
     this.done('drive');
@@ -1596,12 +1661,14 @@ export class Game {
   }
   private stepDrive(dt: number, talking: boolean) {
     const i = this.input, w = this.walker!, C = this.cars, on = w.on, k = 0.0021 * this.save.look, held = (...q: string[]) => (!talking && i.held(...q) ? 1 : 0);
-    C.onBump = (hard) => { this.audio.land(0.3 + hard * 0.6); };
-    C.update(dt, {
+    C.update(dt, this.time, {
       yaw: talking ? 0 : i.dx * k, pitch: talking ? 0 : -i.dy * k * (this.save.invertY ? -1 : 1) + (held('ArrowUp') - held('ArrowDown')) * dt * 0.9,
       turn: held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight'), go: held('KeyW') - held('KeyS'), lift: held('Space') - held('KeyC', 'ControlLeft'), rush: !!held('ShiftLeft', 'ShiftRight'),
-    }, on, this.locals.city);
-    w.pos.copy(C.at!.pos);
+    }, on, this.locals.city, w.pos);
+    this.road.update(dt);
+    // It has gone up, and the driver with it.
+    if (!C.at) return;
+    w.pos.copy(C.at.pos);
     this.audio.jet(false);
     this.flight.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false });
     if (talking) return;
@@ -1684,6 +1751,7 @@ export class Game {
     this.armed.drop();
     this.gate = null;
     this.walker = null;
+    this.cars.pile.settle();
     this.locals.part();
     this.audio.jet(false);
     this.mode = 'ship';
@@ -1759,6 +1827,7 @@ export class Game {
   private leaveBody() {
     this.cars.clear();
     this.lift = null;
+    this.havoc.far();
     this.near?.life.dispose();
     this.near?.stones.dispose();
     this.near = null;
@@ -1766,6 +1835,7 @@ export class Game {
     this.locals.far();
     this.homes.far();
     this.downtown.far();
+    this.way.leave();
     this.flight.city = null;
   }
 
@@ -1782,8 +1852,10 @@ export class Game {
       this.homes.near(b);
       const c = this.locals.city!;
       this.flight.city = c.layout.empty ? null : c.layout;
+      this.havoc.near(c);
     }
     this.locals.city?.update(dt, this.time, f);
+    this.havoc.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, this.time);
     this.flight.plot = this.homes.here;
     this.homes.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, { focus: f, cam: this.camPos, time: this.time, foot: this.mode === 'foot' && !!this.walker?.on.body });
     if (this.mode !== 'title' && this.mode !== 'warp') this.downtown.update(dt, { focus: f, cam: this.camPos, time: this.time, body: this.near?.body ?? null, feet: this.mode === 'foot' && this.walker?.on.body ? this.cars.at?.pos ?? this.walker.pos : null, driving: !!this.cars.at });
@@ -1804,6 +1876,8 @@ export class Game {
       this.walker.camera(this.camPos, this.camQuat, dt);
       fov = 64 + this.walker.speed * 0.5;
       if (this.armed.drawn && this.armed.fight) fov = this.armed.fight.fov(66);
+    } else if (this.mode === 'dead' && this.crash && this.havoc.view(this.camPos, this.camQuat)) {
+      fov = 58;
     } else if (this.ship.cockpit) {
       this.camPos.copy(this.ship.eye).applyQuaternion(f.quat).add(f.pos);
       this.camQuat.copy(f.quat);
@@ -1833,7 +1907,7 @@ export class Game {
       }
       fov = 60 + f.boost * 9 + f.pulse * 14;
     }
-    const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.doom.shake * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
+    const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.havoc.shake + this.doom.shake * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
     if (sh > 0.002) {
       const n = (s: number) => Math.sin(this.time * 47 * s) * Math.sin(this.time * 31.7 * s + s * 9);
       this.camQuat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(n(1) * sh * 0.016, n(1.31) * sh * 0.016, n(0.83) * sh * 0.02)));
@@ -1852,7 +1926,8 @@ export class Game {
       i.endFrame();
       return;
     }
-    if (this.desk.isOpen) {
+    if (this.desk.isOpen || this.way.big.isOpen) {
+      if (this.way.big.isOpen) this.way.big.update(dt);
       this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
       i.endFrame();
       return;
@@ -1881,11 +1956,11 @@ export class Game {
     else if (this.mode === 'helm') this.stepHelm(dt);
     else if (this.mode === 'dead') {
       f.vel.set(0, 0, 0);
-      if ((this.gone += dt) > (this.walker ? 3.2 : 4.5)) this.revive();
+      if ((this.gone += dt) > (this.walker ? 3.2 : this.crash?.secs ?? 4.5) || (this.crash && this.gone > 2.5 && i.pressed('Space', 'Enter'))) this.revive();
     }
     else if (this.mode === 'warp') this.stepWarp(dt);
     else f.vel.set(0, 0, 0);
-    if (this.map.isOpen || this.desk.isOpen) {
+    if (this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) {
       i.endFrame();
       return;
     }
@@ -1959,6 +2034,7 @@ export class Game {
     w.pipe.fade = this.fade;
     this.showBeacons();
     this.display();
+    this.way.update(dt);
     this.sound(dt, dens);
     w.draw();
     i.endFrame();
@@ -1979,6 +2055,7 @@ export class Game {
     if (!w) return;
     w.world(a.group.position).sub(this.camPos);
     w.stance(a.group.quaternion);
+    w.flop(a.group.position, a.group.quaternion);
     // Worlds move a long way in a frame, so this waits until the camera has caught up with this one.
     if (this.homes.building) this.homes.look(this.camPos, V().set(0, 0, -1).applyQuaternion(this.camQuat), this.focus());
     if (this.mode === 'dead') w.pose.crouch = 1;
@@ -2029,6 +2106,8 @@ export class Game {
     if (this.mode === 'title' || this.mode === 'warp' || this.mode === 'dead') return;
     const marks: Marker[] = [], helm = this.mode === 'helm', c = this.command;
     this.showFight(marks);
+    const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
+    this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
     h.setGoal((this.walker?.on.body && this.downtown.goal()) || goal);
     if (this.walker && this.cabin.inside) this.showHome(marks);
@@ -2164,6 +2243,7 @@ export class Game {
     }
     this.scanned = this.scanned.filter((s) => s.until > this.time);
     for (const s of this.scanned) marks.push({ key: s.key, pos: s.pos(), label: s.label, kind: 'poi', edge: s.label.startsWith('Monolith') && !!this.walker });
+    this.way.marks(marks);
     h.setMarkers(marks, this.world.camera, this.camPos);
 
     const close = this.focus().distanceTo(b.pos) < d.radius * 3;

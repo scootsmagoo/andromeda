@@ -114,6 +114,10 @@ export class Flight {
   limit = Infinity;
   /** Near something that keeps its own place in the sky, the ship does too, instead of turning with the world. */
   free = false;
+  /** Walls and hillsides, for a ship under its pilot's own hand. Either returns true if that was the end of it. */
+  hard: { walls(from: THREE.Vector3, dt: number, firm: boolean): boolean; ground(closing: number): boolean } | null = null;
+  private from = V();
+
   /** Pose on the deck, so that a moving deck takes the ship with it. */
   private held = { pos: V(), quat: new THREE.Quaternion(), on: null as Deck | null };
 
@@ -684,7 +688,14 @@ export class Flight {
         break;
       default:
         if (this.tail) this.stepTail(dt, this.tail);
-        else this.stepFly(dt, inp);
+        else {
+          const own = !this.auto && !!this.hard;
+          this.from.copy(this.pos);
+          this.stepFly(dt, inp);
+          if (own && this.hard!.walls(this.from, dt, Math.hypot(inp.x, inp.y) > 0.3 || inp.roll !== 0)) return;
+          this.keepOut(dt, own);
+          return;
+        }
     }
     this.keepOut(dt);
   }
@@ -946,7 +957,7 @@ export class Flight {
       this.onEvent('bump');
     }
   }
-  private keepOut(dt: number) {
+  private keepOut(dt: number, own = false) {
     if (this.mode === 'fly') for (const h of this.hulls) this.bounce(h);
     for (const s of this.stations) {
       if (this.pos.distanceToSquared(s.pos) > (s.radius * 1.6 + this.speed) ** 2) continue;
@@ -978,7 +989,7 @@ export class Flight {
         }
       }
     } else if (alt < 14_000) {
-      const wall = this.roof(this.pos) - alt;
+      const wall = own ? 0 : this.roof(this.pos) - alt;
       if (wall > 12 && this.last.lengthSq() > 0) {
         // Into the side of a building: back out the way we came, minus the enthusiasm.
         this.pos.copy(this.last).applyQuaternion(n.quat).add(n.pos);
@@ -990,17 +1001,19 @@ export class Flight {
         return;
       }
       if (this.city) n.toLocal(this.pos, this.last);
-      const h = Math.max(n.groundHeight(this.pos), this.roof(this.pos)), sea = n.def.ocean ? Math.max(h, 0) : h;
+      const h = own ? n.groundHeight(this.pos) : Math.max(n.groundHeight(this.pos), this.roof(this.pos)), sea = n.def.ocean ? Math.max(h, 0) : h;
       // Look ahead so hills lift the ship before it meets them.
       const ahead = V().copy(this.pos).addScaledVector(this.vel, 0.7);
-      const h2 = n.groundHeight(ahead), sea2 = n.def.ocean ? Math.max(h2, 0) : h2;
+      const h2 = own ? n.groundHeight(ahead) : Math.max(n.groundHeight(ahead), this.roof(ahead)), sea2 = n.def.ocean ? Math.max(h2, 0) : h2;
       const altAhead = ahead.distanceTo(n.pos) - n.def.radius;
       const size = Math.max(0, this.perf.clearance - 2.65), need = Math.max(sea2, sea) + 9 + size * 1.5 - altAhead;
-      if (need > 0) this.vel.addScaledVector(up, Math.min(need * 2.6 * dt * 3, 400));
+      // It helps, but only so hard: a dive at full burn is the pilot's own affair.
+      if (need > 0) this.vel.addScaledVector(up, Math.min(need * 2.6 * dt * 3, own ? (this.boost > 0.5 ? 45 : 95) * dt : 400));
       const low = sea + 4 + size * 1.3 - alt;
       if (low > 0) {
         this.pos.addScaledVector(up, low);
         const vd = this.vel.dot(up);
+        if (own && vd < -20 && this.hard!.ground(-vd)) return;
         if (vd < 0) {
           this.vel.addScaledVector(up, -vd * 1.15);
           if (vd < -25) {

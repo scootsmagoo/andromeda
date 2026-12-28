@@ -3,6 +3,8 @@ import { clamp, damp, lerp, saturate, smoothstep, type Rgb } from '../core/math'
 import { Rng } from '../core/rng';
 import { FxFollow, SlowWork, sdfMesh, smin, type Sdf } from './life';
 import { patchLit, type LitUniforms } from './lit';
+import { Figures } from './figures';
+import type { Doing } from './figure-pose';
 import type { World } from './world';
 
 /** Everybody on foot, owned and moved by the caller. Slot order must stay put for strides to stay smooth. */
@@ -32,6 +34,11 @@ export interface Walkers {
    * Crouch goes on past 1: to 2 is from one knee to sitting on the floor, and from 2 (standing again) to 3 is down onto a chair, 0.5 high.
    */
   act?: Float32Array;
+  /**
+   * For people who have been knocked off their feet, five numbers each: a turn (quaternion xyzw, in the parent's axes) done to the whole
+   * standing body about its middle, 0.88 up from the feet before scaling, and how far to lift it off the ground. A turn of 0 0 0 0 is none.
+   */
+  tumble?: Float32Array;
 }
 export const ACT = 12;
 
@@ -233,7 +240,7 @@ function folk(kind: number): Folk {
     rig: { hipX: b.hipX, hipY: b.hipY - 0.02, kneeY, ankle: 0.05 * b.h, shX: b.shX, shY: b.shY, upper, elbow: upper, fore: b.arm - upper + 0.055, neckY: b.neck, headY: b.headY, headZ: 0, hem: b.hem, eyeX, eyeY, eyeR, top: b.h + 0.12, splay: b.splay ?? SPLAY, wide: b.shX + (b.arm + 0.16) * Math.sin(b.splay ?? SPLAY) + 0.09 },
   };
 }
-const KINDS = 6;
+const KINDS = 6, ROBOT = 5;
 /** Measurements of each body, for whoever puts things in its hands. */
 export const STATURE = Array.from({ length: KINDS }, (_, i) => { const r = folk(i).rig; return { shX: r.shX, shY: r.shY, upper: r.upper, fore: r.fore, hipY: r.hipY, legL: r.hipY - r.ankle, headY: r.headY, tall: r.top - 0.12 }; });
 /** Finished bodies, kept for the next city: they are the same people everywhere. */
@@ -537,6 +544,7 @@ export class Crowd {
   private trash: { dispose(): void }[] = [];
   private dead = false;
   private u = { uTime: { value: 0 }, uFill: { value: 0.1 }, uGain: { value: 1 }, uAmb: { value: this.ambient } };
+  private figures: Figures;
   private shade: THREE.Mesh;
   private shadeGeo = new THREE.InstancedBufferGeometry();
   private nearDist = 20;
@@ -576,11 +584,12 @@ export class Crowd {
     this.shade.renderOrder = -3;
     this.fx.add(this.shade);
     this.trash.push(g, m, cube);
-    // Everyone turns up as a rough figure first, then in detail.
+    this.figures = new Figures(this.root, lit, this.u, max, Math.min(fine, 26), world.quality !== 'low', STATURE.map((s) => s.shY));
+    // Everyone turns up as a rough figure first, and then as themselves. Robots stay as they were made.
     const people = Array.from({ length: KINDS }, (_, i) => folk(i)), mats = people.map((f, i) => this.dress(f, i));
     people.forEach((f, i) => this.grow(`far${i}`, () => meshFolk(f, 0.047, 0, 0.006), (geo) => (this.far[i] = this.swarm(geo, mats[i]!.skin, null, max))));
     if (fine < NEAR_MAX) people.forEach((f, i) => this.grow(`dim${i}`, () => meshFolk(f, 0.1, 0, 0.02), (geo) => (this.dim[i] = this.swarm(geo, mats[i]!.skin, null, max))));
-    people.forEach((f, i) => this.grow(`near${i}`, () => meshFolk(f, 0.025, 0.0122, 0), (geo) => (this.near[i] = this.swarm(geo, mats[i]!.skin, mats[i]!.depth, NEAR_MAX))));
+    people.forEach((f, i) => i === ROBOT && this.grow(`near${i}`, () => meshFolk(f, 0.025, 0.0122, 0), (geo) => (this.near[i] = this.swarm(geo, mats[i]!.skin, mats[i]!.depth, NEAR_MAX))));
   }
 
   private grow(key: string, job: () => Generator<void, THREE.BufferGeometry>, done: (g: THREE.BufferGeometry) => void) {
@@ -641,7 +650,7 @@ export class Crowd {
 
   /** Decides who somebody is, once, from their seed. */
   private meet(i: number, seed: number, cast = 255) {
-    this.known[i] = seed;
+    this.known[i] = seed; this.figures.forget(i);
     const r = new Rng(seed);
     const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : own;
     this.kind[i] = k;
@@ -672,6 +681,8 @@ export class Crowd {
     for (const s of this.far) if (s) s.n = 0;
     for (const s of this.dim) if (s) s.n = 0;
     const n = Math.min(w.count, this.max), L = this.look, at = this.shadeGeo.attributes.aAt!.array as Float32Array, ups = this.shadeGeo.attributes.aUp!.array as Float32Array, sz = this.shadeGeo.attributes.aSize!.array as Float32Array;
+    const F = this.figures.ready ? this.figures : null;
+    F?.begin();
     let close = 0, shades = 0;
     for (let i = 0; i < n; i++) {
       if (w.scale && w.scale[i]! <= 0) continue;
@@ -683,7 +694,7 @@ export class Crowd {
       const k = this.kind[i]!, grown = w.scale?.[i] ?? 1, size = this.size[i]! * grown, v = w.speed[i]!, tall = k === 4 ? 1.24 : k === 3 ? 0.72 : 1;
       // Short steps for short legs. A planted foot covers exactly the ground its owner does.
       const step = v > 0.03 ? 0.6 * Math.pow(v, 0.55) * Math.pow(tall * size, 0.6) * this.pace[i]! : 1;
-      this.phase[i] = (this.phase[i]! + (v / (2 * step)) * dt) % 1;
+      this.phase[i] = (this.phase[i]! + (v / (F && k !== ROBOT ? F.round(i, v / size) * size : 2 * step)) * dt) % 1;
       const T = v > 0.03 ? (0.6 * step) / size : 0;
       const j = i * 3;
       vp.set(w.pos[j]!, w.pos[j + 1]!, w.pos[j + 2]!);
@@ -693,21 +704,25 @@ export class Crowd {
       vz.set(-w.dir[j]!, -w.dir[j + 1]!, -w.dir[j + 2]!);
       vx.copy(vy).cross(vz).normalize();
       vz.copy(vx).cross(vy);
+      const real = k !== ROBOT ? F : null;
       const nr = this.near[k], fr = this.far[k];
       let s = fr;
-      if (d < this.nearDist) {
+      if (real) s = null;
+      else if (d < this.nearDist) {
         close++;
         if (nr && close <= this.fine) s = nr;
       } else if (d > 34 && this.dim[k]) s = this.dim[k]!;
-      if (!s) continue;
-      const q = s.n++;
+      if (!s && !real) continue;
       // Fades out by shrinking at the edge of sight.
       const g = size * smoothstep(FAR_RANGE, FAR_RANGE * 0.92, d);
       m4.makeBasis(vx, vy, vz).scale(vs.setScalar(g)).setPosition(vp);
-      s.mesh.setMatrixAt(q, m4);
-      s.anim.setXYZW(q, this.phase[i]!, T, (w.idle && w.idle[i]! < 5 ? w.idle[i]! : this.idle[i]!) + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
-      const A = w.act, o = i * 12;
-      s.act.forEach((x, h) => { if (A) x.setXYZW(q, A[o + h * 4]!, A[o + h * 4 + 1]!, A[o + h * 4 + 2]!, A[o + h * 4 + 3]!); });
+      const W = w.tumble, e5 = i * 5;
+      if (W && (W[e5 + 3] || W[e5] || W[e5 + 1] || W[e5 + 2])) {
+        const h = 0.88 * grown;
+        qt.set(W[e5]!, W[e5 + 1]!, W[e5 + 2]!, W[e5 + 3]!); vs.copy(vy).multiplyScalar(h).applyQuaternion(qt);
+        m4.makeRotationFromQuaternion(qt).multiply(m5.makeBasis(vx, vy, vz).scale(v1.setScalar(g))).setPosition(vp.x + vy.x * (h + W[e5 + 4]!) - vs.x, vp.y + vy.y * (h + W[e5 + 4]!) - vs.y, vp.z + vy.z * (h + W[e5 + 4]!) - vs.z);
+      }
+      const A = w.act, o = i * 12, own = w.idle && w.idle[i]! < 5 ? w.idle[i]! : this.idle[i]!;
       for (let c = 0; c < 12; c++) dye[c] = L[o + c]!;
       const U = w.uniform;
       if (U && U[j]! >= 0 && !(w.idle && k === 5 && w.cast![i] === 255)) for (let c = 0; c < 3; c++) {
@@ -716,7 +731,17 @@ export class Crowd {
         dye[3 + c] = x * 0.3 + (c === 2 ? 0.022 : 0.02);
         dye[9 + c] = w.trim && w.trim[j]! >= 0 ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
-      s.dye.forEach((x, h) => x.setXYZW(q, dye[h * 4]!, dye[h * 4 + 1]!, dye[h * 4 + 2]!, dye[h * 4 + 3]!));
+      if (real) {
+        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
+        real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0);
+      }
+      const q = s ? s.n++ : 0;
+      if (s) {
+        s.mesh.setMatrixAt(q, m4);
+        s.anim.setXYZW(q, this.phase[i]!, T, own + (grown < 0.8 ? 0.34 : 0), this.luck[i]!);
+        s.act.forEach((x, h) => { if (A) x.setXYZW(q, A[o + h * 4]!, A[o + h * 4 + 1]!, A[o + h * 4 + 2]!, A[o + h * 4 + 3]!); });
+      }
+      s?.dye.forEach((x, h) => x.setXYZW(q, dye[h * 4]!, dye[h * 4 + 1]!, dye[h * 4 + 2]!, dye[h * 4 + 3]!));
       if (d < 90) {
         const e = shades++;
         at[e * 3] = vp.x; at[e * 3 + 1] = vp.y; at[e * 3 + 2] = vp.z;
@@ -730,6 +755,7 @@ export class Crowd {
         }
       }
     }
+    F?.end();
     // In a crush, detail is kept for whoever is closest.
     this.nearDist += (clamp(close > this.fine ? this.nearDist * 0.7 : close < this.fine * 0.75 ? this.nearDist * 1.2 : this.nearDist, 4, this.finest) - this.nearDist) * damp(3, dt);
     for (const list of [this.near, this.far, this.dim]) for (const s of list) {
@@ -747,6 +773,7 @@ export class Crowd {
   dispose(): void {
     this.dead = true;
     this.work.clear();
+    this.figures.dispose();
     this.parent.remove(this.root);
     this.world.fx.remove(this.fx);
     for (const t of this.trash) t.dispose();
@@ -754,4 +781,6 @@ export class Crowd {
 }
 
 const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
+const m5 = new THREE.Matrix4(), qt = new THREE.Quaternion(), v1 = new THREE.Vector3();
 const dye = new Float32Array(12);
+const doing: Doing = { phase: 0, speed: 0, idle: 0, luck: 0, time: 0, act: null, o: 0, head: 1 };

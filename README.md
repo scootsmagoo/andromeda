@@ -56,8 +56,9 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
 | | | C | Claim land. On your own land, build |
-| | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out |
+| | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out. Walls are hard, lamp posts are not, and a car that starts burning is a car to leave |
 | O | Journal: the story and your crew | O | The same |
+| I | Map of the town below, when low over one | I, M | Map of the town: click where you want to go and the dots show the way. Click it again to forget it |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
 
 Trading is done with people. Step out at a station or in a city and look for the counters: a trader, a freight agent, a bounty clerk, a shipwright, an armourer and a recruiter.
@@ -66,7 +67,7 @@ While building: look where it should go, click to place it, Q and E or the wheel
 
 At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys.
 
-You cannot crash. Speed follows altitude, so the ship slows itself as you approach the ground. You can be shot down, which costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
+You can crash. Speed follows altitude, so the ship slows itself as you approach the ground, and it warns you of walls and leans away from them if you let go of the stick. Brushing a building costs paint and shield. Flying into one costs the ship, and most of the building: everybody gets out, and the city sends a bill. Autopilot, landing and taking off are safe. Crashing or being shot down costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
 
 ## How it works
 
@@ -75,14 +76,18 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Peoples** (`src/universe/civ.ts`). Who holds which stars, where the capitals are, and which systems get stations and cities. The map colours their territory. Most of the galaxy belongs to nobody.
 - **Precision** (`src/render/world.ts`). Positions are doubles. The camera stays at the origin and everything is drawn relative to it, with a logarithmic depth buffer.
 - **Planets** (`src/render/planet.ts`, `src/workers`). A cube-sphere quadtree of terrain chunks built in web workers. The same height function drives physics.
+- **You** (`src/render/android*.ts`, `tools/models/android*.py`). The android is modelled in code: distance fields for the shell and the machinery, a jacket dropped on it by Blender's cloth solver, all baked to one skinned mesh and three maps in `src/assets`. `python tools/models/android.py` with `bpy`, scikit-image, scipy and Pillow installed builds it again in a few minutes. If the files cannot be fetched, a plainer body is grown on the spot.
+- **Everybody else** (`src/render/figures.ts`, `figure-*.ts`, `crowd.ts`, `tools/models/people*`). Nineteen dressed bodies and sixteen heads that mix, in three sizes for near and far, cut down from MakeHuman's public domain models. They walk and run the way somebody once did in a recording studio, and everything else (sitting, carrying, talking with their hands) is worked out on top. Poses go to the graphics card as one texture, so a street of two hundred is a few dozen draws.
 - **Air, sea and clouds** (`src/render/shaders/composite.ts`). Drawn from the depth buffer after the scene, with one set of formulas from orbit down to the beach.
 - **Night sky** (`src/render/shaders/galaxy.ts`). The real galaxy model ray marched from wherever you are. Nearby stars in the sky are the ones on the map.
 - **Cities** (`src/universe/citylayout.ts`, `src/render/city*.ts`). A street grid over the whole planet decides every block. The ground shader paints the same plan from orbit that is built in 3D as you come down, and you collide with those buildings. Every town has a temper (`citylook.ts`), neighbourhoods, a cluster of towers and one landmark (`cityforms.ts`, `landmarks.ts`). What stands in its streets and squares comes from `streetplan.ts`, who walks there from `src/game/streetlife.ts`. `tools/citylook.mjs` takes stills of any of it.
-- **City cars** (`src/render/citytraffic.ts`, `src/game/cars.ts`). Every car is somewhere on a loop worked out from the clock, on the street as well as in the air, so none appears or vanishes in front of you. Taking one takes it out of the loop.
+- **City cars** (`src/render/citytraffic.ts`, `src/game/cars.ts`). Every car is somewhere on a loop worked out from the clock, on the street as well as in the air, so none appears or vanishes in front of you. Taking one takes it out of the loop, and so does running into it: from then on it is a body with weight in `pileup.ts` (contacts in `crash.ts`, what stands on the pavement in `kerbside.ts`, people who are missed or not quite in `falls.ts`). Cars that would hit something stop, and catch up later. `tools/crash.mjs` runs into one of everything and checks what came of it.
+- **The town map** (`src/universe/citymap.ts`, `src/game/wayfind.ts`, `src/ui/minimap.ts`, `mapink.ts`, `citymap.ts`). Drawn from the same plan the streets are built from, a few blocks at a time on tiles that are kept. It turns with you, widens with speed and height, and is there in towns, on city worlds, low over either and, without the streets, in your own colonies. Street names come from the seed, so directions stay good. The pause menu turns it off.
 - **Quarters** (`src/universe/quarter.ts`, `favours.ts`, `src/game/downtown.ts`). Who minds what, what they say and what they ask for are data. The houses are the ones colonies use, with a few more kinds.
 - **Stations and ships** (`src/render/station*.ts`, `hulls.ts`, `traffic.ts`). Built from kits of parts in each people's style.
 - **Traffic** (`src/render/traffic.ts`, `traffic-lanes.ts`). Ships near you think for themselves. The thousands further off are placed on their lanes by the clock alone, and swap over as they come close.
 - **Economy** (`src/universe/trade.ts`, `src/game/dealings.ts`). Prices, stock and contract boards are functions of a port's seed and the time played, nudged by what you buy and sell. Everything you own is in the save.
+- **Crashing** (`src/universe/wreck.ts`, `hullhit.ts`, `src/game/havoc.ts`, `src/render/wreckage.ts`, `cityruin.ts`, `pall.ts`). The hull is swept against the same prisms the city is drawn from. A hit is graded by the ship's size and speed against the building's, the building is taken out of its tile and brought down piece by piece, and the block is laid out again with a stump and rubble, which the save remembers until the builders have finished.
 - **Fighting** (`src/render/ordnance.ts`, `traffic-war.ts`, `src/game/combat.ts`, `trouble.ts`). Shots, missiles and wrecks; ships that hold grudges; and the bounties, ambushes and battles that bring them. What is happening where depends only on the star and the time played.
 - **Your ships** (`src/render/craft*.ts`, `src/universe/arms.ts`). Six hulls, anything you manage to steal, five kinds of upgrade and a choice of guns.
 - **Boarding** (`src/game/hail.ts`, `boarding.ts`, `armed.ts`, `firefight.ts`, `src/render/prize*.ts`). Every ship you can board has an inside: rooms, doors, cover, crates and a crew, laid out from its seed and class. The firefight is plain arithmetic with no drawing in it, so tests can play it.
@@ -95,7 +100,7 @@ You cannot crash. Speed follows altitude, so the ship slows itself as you approa
 - **Colonies** (`src/universe/colony.ts`, `colonyplan.ts`, `src/render/settlement.ts`, `colonykit.ts`, `src/game/homestead.ts`). The rules are plain arithmetic on fifteen-second ticks, so a colony you have not visited for an hour catches up in one go. Buildings stand on the real ground, light the grass at night, and can all be walked into or round.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
-- **Ship, plants, creatures and sound.** All made in code. There are no asset files.
+- **Ship, plants, creatures and sound.** All made in code. The only asset files are Claude's body and the people of the towns.
 
 ## Automated playtest
 
@@ -107,7 +112,15 @@ SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
 SHOTS=shots node tools/shot.mjs tools/cities.mjs travel drive-city quarter-city people favour-noodles
+SHOTS=shots node tools/shot.mjs tools/impact.mjs house mid tower scrape safe back
+SHOTS=shots node tools/shot.mjs tools/crash.mjs
+SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/war.mjs shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 ```
+
+## Credits
+
+- The people are made from the [MakeHuman](http://www.makehumancommunity.org/) base mesh, targets, clothes, hair and skins, released under CC0 by the MakeHuman community.
+- Their walks and runs come from the Carnegie Mellon University motion capture database, [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), created with funding from NSF EIA-0196217. They were taken from the copy in [ara3d](https://www.npmjs.com/package/ara3d) (MIT).

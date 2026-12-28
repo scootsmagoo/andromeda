@@ -1,0 +1,186 @@
+import * as THREE from 'three';
+import { smoothstep, type Rgb } from '../core/math';
+import { KNOWN } from '../universe/faces';
+import { BONES, gait, pose, type Doing } from './figure-pose';
+import { loadPeople, peopleNow, type HeadPart, type Part, type People } from './figure-load';
+import { patchLit, type LitUniforms } from './lit';
+
+/** Everything about one person that the shader wants, in a row of a texture: bones, where they stand, colours, which maps. */
+const ROW = 80, PLACE = BONES * 3, DYE = PLACE + 3;
+const VERT = /* glsl */ `
+  attribute vec4 aAt, aBone, aHold; attribute float aRow; uniform highp sampler2D uRows; uniform float uHead;
+  #ifdef FACE
+    attribute vec4 aBlink, aTalk;
+  #endif
+  vec4 row(int x) { return texelFetch(uRows, ivec2(x, int(aRow)), 0); }
+  void figure(inout vec3 p, inout vec3 n) {
+    vec4 who = row(${DYE + 4});
+    #ifdef FACE
+      p += aBlink.xyz * (who.z / 50.0) + aTalk.xyz * (who.w / 25.0);
+    #endif
+    p += row(${DYE + 5}).xyz * uHead;
+    vec4 a = vec4(0.0), b = a, c = a; ivec4 k = ivec4(aBone + 0.5) * 3;
+    for (int i = 0; i < 4; i++) { float w = aHold[i]; if (w > 0.0) { a += row(k[i]) * w; b += row(k[i] + 1) * w; c += row(k[i] + 2) * w; } }
+    vec4 q = vec4(p, 1.0); q = vec4(dot(a, q), dot(b, q), dot(c, q), 1.0); n = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
+    a = row(${PLACE}); b = row(${PLACE + 1}); c = row(${PLACE + 2});
+    p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = normalize(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
+  }`;
+const FRAG_PARS = /* glsl */ `
+  varying vec2 vUvF; varying float vPart; flat varying vec4 vTop, vLow, vSkin, vHair, vTrim; flat varying float vLayer;
+  uniform highp sampler2DArray uMap; uniform highp sampler2DArray uBump; uniform float uHead, uFill, uGain, uBumpy; uniform vec3 uAmb; float gSkin, gCloth;
+  float grey(vec3 c) { return dot(c, vec3(0.3, 0.6, 0.1)); }`;
+const FRAG_COLOR = /* glsl */ `
+  {
+    vec4 t = texture(uMap, vec3(vUvF, vLayer)); int part = int(vPart + 0.5); gSkin = 0.0; gCloth = 0.0; vec3 c = t.rgb;
+    if (part == 0) { c = t.rgb * vSkin.rgb * 2.381; gSkin = 1.0; }
+    else if (part == 3) { float far = smoothstep(0.0, 3.0, log2(max(length(fwidth(vUvF)) * 700.0, 1.0))); if (t.a < mix(0.42, 0.16, far)) discard; c = vHair.rgb * clamp(grey(t.rgb) / vHair.w, 0.12, 2.6); }
+    else if (part == 6) c = vHair.rgb;
+    else if (part == 1 || part == 2) {
+      // The weave takes the dye. Stripes, buttons and ties stay as they came, or go with the uniform.
+      vec4 d = part == 1 ? vTop : vLow; float g = grey(t.rgb), r = (g + 0.012) / (d.w + 0.012); gCloth = 1.0;
+      vec3 own = mix(t.rgb, vTrim.rgb * (0.4 + 1.6 * g), vTrim.w); c = mix(own, d.rgb * min(r, 1.0 + 0.35 * (r - 1.0) + 0.5), t.a);
+    }
+    diffuseColor.rgb = c;
+  }`;
+const FRAG_ROUGH = /* glsl */ `roughnessFactor = gSkin > 0.5 ? 0.5 : gCloth > 0.5 ? 0.88 : vPart > 5.5 ? 0.6 : vPart > 4.5 ? 0.08 : vPart < 3.5 ? 0.62 : 0.55;`;
+const FRAG_NORMAL = /* glsl */ `
+  if (uBumpy > 0.0 && vPart > 0.5 && vPart < 4.5) {
+    vec3 m = texture(uBump, vec3(vUvF, vLayer)).xyz * 2.0 - 1.0, q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUvF), s1 = dFdy(vUvF);
+    vec3 a = cross(q1, normal), b = cross(normal, q0), T = a * s0.x + b * s1.x, B = -(a * s0.y + b * s1.y); float l = max(dot(T, T), dot(B, B));
+    if (l > 0.0) { float k = inversesqrt(l) * uBumpy; normal = normalize(T * (m.x * k) + B * (m.y * k) + normal * max(m.z, 0.2)); }
+  }`;
+const FRAG_EMIT = /* glsl */ `
+  {
+    vec3 q = -vViewPosition - uPC, up = normalize(q), V = normalize(vViewPosition);
+    totalEmissiveRadiance += diffuseColor.rgb * (uAmb + uFill * (0.7 + 0.3 * normal.y));
+    totalEmissiveRadiance += diffuseColor.rgb * sunAt(-vViewPosition) * max(dot(up, uSunV), 0.0) * 0.06 * (0.5 - 0.5 * dot(normal, up));
+    totalEmissiveRadiance += diffuseColor.rgb * mix(skyAt(-vViewPosition, normal) * 0.18 * pow(1.0 - saturate(dot(normal, V)), 3.0), vec3(1.0, 0.42, 0.28) * sunAt(-vViewPosition) * 0.02 * saturate(dot(normal, uSunV) * 0.5 + 0.55), gSkin);
+  }`;
+
+interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Array; at: THREE.InstancedBufferAttribute; n: number }
+/** Who somebody turned out to be. */
+interface Who { body: number; head: number; size: number; hair: Rgb }
+const HAIRS: Rgb[] = [[0.012, 0.01, 0.009], [0.03, 0.019, 0.012], [0.07, 0.04, 0.02], [0.16, 0.09, 0.04], [0.32, 0.2, 0.09], [0.17, 0.05, 0.02], [0.02, 0.018, 0.02]], DYED: Rgb[] = [[0.05, 0.12, 0.2], [0.24, 0.04, 0.1], [0.04, 0.15, 0.1]], GREYS: Rgb[] = [[0.3, 0.3, 0.3], [0.5, 0.49, 0.47], [0.16, 0.155, 0.15]];
+const DUTY = ['m-jacket', 'm-vest', 'm-work', 'm-suit', 'f-suit', 'f-work', 'f-tee'], PLAY = ['m-tee', 'm-stripes', 'm-vest', 'm-work', 'f-tee', 'f-midi', 'f-skirt', 'f-work'];
+const NEAR = 11, MID = 42;
+
+/** Draws people who have a face. `Crowd` decides who, where and what they are doing. */
+export class Figures {
+  ready = false;
+  private P!: People;
+  private rows: Float32Array;
+  private tex: THREE.DataTexture;
+  private lots: Lot[][][] = [[], []];
+  private who: (Who | null)[];
+  private age: Uint8Array;
+  private luck: Float32Array;
+  private mats: THREE.Material[] = [];
+  private depth: THREE.Material[] = [];
+  private dead = false;
+  private tick = 0;
+  private near = NEAR;
+  private close = 0;
+  private uBumpy = { value: 1 };
+
+  constructor(private root: THREE.Object3D, private lit: LitUniforms, private shared: Record<string, THREE.IUniform>, private max: number, private fine: number, rich: boolean, /** How high shoulders are in each cast, as everybody who hands them things believes. */ private shoulder: readonly number[]) {
+    this.rows = new Float32Array(ROW * 4 * max);
+    this.tex = new THREE.DataTexture(this.rows, ROW, max, THREE.RGBAFormat, THREE.FloatType);
+    this.who = new Array<Who | null>(max).fill(null); this.age = new Uint8Array(max); this.luck = new Float32Array(max);
+    const now = peopleNow();
+    if (now) this.dress(now); else loadPeople(rich).then((p) => { if (!this.dead) this.dress(p); }, (e: unknown) => console.warn('no people', e));
+  }
+  private material(head: boolean, face: boolean) {
+    const u = { ...this.shared, uRows: { value: this.tex }, uHead: { value: head ? 1 : 0 }, uMap: { value: head ? this.P.faces : this.P.cloth }, uBump: { value: this.P.bump }, uBumpy: head ? { value: 0 } : this.uBumpy };
+    const m = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide }), this.lit, {
+      key: `figure${face ? 'f' : ''}`, uniforms: u,
+      vertPars: `${VERT}\nvarying vec2 vUvF; varying float vPart; flat varying vec4 vTop, vLow, vSkin, vHair, vTrim; flat varying float vLayer;`,
+      vertNormal: 'vec3 rp = aAt.xyz; figure(rp, objectNormal);',
+      vertBegin: `transformed = rp; vUvF = uv; vPart = aAt.w; vTop = row(${DYE}); vLow = row(${DYE + 1}); vSkin = row(${DYE + 2}); vHair = row(${DYE + 3}); vTrim = row(${DYE + 6}); vec4 lay = row(${DYE + 4}); vLayer = uHead > 0.5 ? lay.y : lay.x;`,
+      fragPars: FRAG_PARS, color: FRAG_COLOR, rough: FRAG_ROUGH, normal: FRAG_NORMAL, emissive: FRAG_EMIT,
+    });
+    if (face) m.defines = { ...m.defines, FACE: '' };
+    this.mats.push(m);
+    return m;
+  }
+  private dress(p: People) {
+    this.P = p;
+    const mats = [this.material(false, false), this.material(true, false), this.material(true, true)];
+    const shade = (head: boolean) => {
+      const d = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+      d.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, { uRows: { value: this.tex }, uHead: { value: head ? 1 : 0 } });
+        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 dn = normal; transformed = aAt.xyz; figure(transformed, dn);');
+      };
+      d.customProgramCacheKey = () => 'figure-depth'; this.depth.push(d); return d;
+    }, D = [shade(false), shade(true)];
+    [p.bodies, p.heads].forEach((list, h) => list.forEach((b, i) => {
+      this.lots[h]![i] = b.lods.map((g, l) => {
+        const o = new THREE.InstancedBufferGeometry(), room = l === 0 ? Math.min(this.fine, this.max) : this.max, rows = new Float32Array(room), at = new THREE.InstancedBufferAttribute(rows, 1).setUsage(THREE.DynamicDrawUsage);
+        for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.getAttribute(k)); o.setIndex(g.index); o.setAttribute('aRow', at); o.instanceCount = 0;
+        const m = new THREE.Mesh(o, h ? (l === 0 ? mats[2]! : mats[1]!) : mats[0]!);
+        m.frustumCulled = false; m.visible = false; m.receiveShadow = true; m.castShadow = l < 2; m.customDepthMaterial = D[h]!; m.name = `${h ? 'head' : 'body'}-${b.name}`;
+        this.root.add(m);
+        return { mesh: m, rows, at, n: 0 };
+      });
+    }));
+    this.ready = true;
+  }
+  /** Forgets who is in a slot. */
+  forget(i: number) { this.who[i] = null; this.age[i] = 0; }
+  private meet(i: number, cast: number, seed: number, uniform: boolean, luck: number, tone: number, young: boolean): Who {
+    const h = (n: number) => { let x = Math.imul(seed ^ (n * 0x9e3779b1), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; }, P = this.P;
+    const pick = (list: readonly Part[], n: number, ...tests: ((p: Part) => boolean)[]) => {
+      let of = list.map((_, k) => k);
+      for (const t of tests) { const less = of.filter((k) => t(list[k]!)); if (less.length) of = less; }
+      return of[Math.floor(h(n) * of.length)]!;
+    };
+    // Even odds first, then clothes: there are more frocks than suits. Frocks are for days off.
+    const known = KNOWN.get(seed), sex = known?.sex ?? (h(5) < 0.5 ? 'male' : 'female');
+    const body = pick(P.bodies, 1, (p) => (young ? PLAY.includes(p.name) : uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
+    const dark = tone < 0.1, head = pick(P.heads, 2, (p) => p.cast === set && p.sex === B.sex, (p) => (known?.old && !young ? (p as HeadPart).old : !young || !(p as HeadPart).old), (p) => set > 2 || ((p as HeadPart).race === 'african') === dark), H = P.heads[head]!;
+    const hair = H.old ? GREYS[Math.floor(h(3) * 2)]! : cast === 4 ? ([0.36, 0.38, 0.42] as Rgb) : cast === 3 ? HAIRS[3 + Math.floor(h(3) * 3)]! : h(4) > 0.94 ? DYED[Math.floor(luck * 3)]! : HAIRS[Math.floor(h(3) * (H.race === 'caucasian' ? 6 : 2.6))]!;
+    return (this.who[i] = { body, head, size: (this.shoulder[cast]! / B.joints[6]![1]!) * (B.sex === 'female' && cast < 3 ? 0.945 : 1), hair });
+  }
+  /** Metres one round of steps takes slot `i` at `v` metres a second, both in their own size. */
+  round(i: number, v: number) { const w = this.who[i]; return w ? gait(this.P.moves, this.P.bodies[w.body]!.frame.leg, v / w.size, this.luck[i]!).round * w.size : 1.4; }
+  begin() { this.tick++; this.close = 0; for (const k of this.lots) for (const v of k) for (const l of v) l.n = 0; }
+  /** One person. `m` is where they stand, with their size in it; `d` what they are doing. */
+  add(i: number, cast: number, seed: number, dist: number, m: THREE.Matrix4, d: Doing, dye: Float32Array, uniform: boolean) {
+    const w = this.who[i] ?? this.meet(i, cast, seed, uniform, d.luck, dye[6]! * 0.3 + dye[7]! * 0.6 + dye[8]! * 0.1, d.head > 1), B = this.P.bodies[w.body]!, H = this.P.heads[w.head]!, R = this.rows, o = i * ROW * 4, e = m.elements, k = w.size;
+    // The further off, the fewer drawings a second.
+    const every = dist < 24 ? 1 : dist < 60 ? 2 : dist < 120 ? 4 : 8;
+    if (!this.age[i] || (this.tick + i) % every === 0) {
+      this.age[i] = 1;
+      const A = d.act, s = 1 / k;
+      if (A) { for (let c = 0; c < 12; c++) act[c] = A[d.o + c]!; for (const c of [0, 1, 2, 4, 5, 6]) act[c]! *= s; doing.act = act; } else doing.act = null;
+      doing.phase = d.phase; doing.speed = d.speed * s; doing.idle = d.idle; doing.luck = d.luck; doing.time = d.time; doing.head = d.head; doing.o = 0;
+      pose(B.frame, this.P.moves, doing, R, o);
+    }
+    for (let r = 0; r < 3; r++) { const q = o + (PLACE + r) * 4; R[q] = e[r]! * k; R[q + 1] = e[4 + r]! * k; R[q + 2] = e[8 + r]! * k; R[q + 3] = e[12 + r]!; }
+    let q = o + DYE * 4;
+    R[q] = dye[0]!; R[q + 1] = dye[1]!; R[q + 2] = dye[2]!; R[q + 3] = B.mean[0]; R[q + 4] = dye[3]!; R[q + 5] = dye[4]!; R[q + 6] = dye[5]!; R[q + 7] = B.mean[1];
+    q += 8; R[q] = dye[6]!; R[q + 1] = dye[7]!; R[q + 2] = dye[8]!; R[q + 4] = w.hair[0]; R[q + 5] = w.hair[1]; R[q + 6] = w.hair[2]; R[q + 7] = Math.max(H.hair, 0.05);
+    q += 8; R[q] = w.body; R[q + 1] = w.head;
+    const beat = (d.time * 0.27 + d.luck * 13) % 1, limp = d.act ? d.act[d.o + 11]! : 0;
+    R[q + 2] = limp > 0.5 ? 1 : Math.max(0, 1 - Math.abs(beat - 0.02) / 0.018);
+    R[q + 3] = d.idle === 1 && d.speed < 0.3 && limp < 0.5 ? Math.max(0, Math.sin(d.time * 11 + d.luck * 40) * 0.5 + 0.35 * Math.sin(d.time * 17)) * smoothstep(-0.1, 0.5, Math.sin(d.time * 0.5 + d.luck * 97 * 0.5)) : 0;
+    const J = B.joints[4]!; R[q + 4] = J[0]!; R[q + 5] = J[1]!; R[q + 6] = J[2]!; R[q + 8] = dye[9]!; R[q + 9] = dye[10]!; R[q + 10] = dye[11]!; R[q + 11] = uniform ? 0.8 : 0;
+    this.luck[i] = d.luck;
+    let l = dist < MID ? 1 : 2;
+    if (dist < this.near) { this.close++; if (this.close <= this.fine) l = 0; }
+    for (const [h, v] of [[0, w.body], [1, w.head]] as const) { const lot = this.lots[h]![v]![l]!; lot.rows[lot.n++] = i; }
+  }
+  end() {
+    if (this.close > this.fine) this.near = Math.max(4, this.near * 0.9); else if (this.close < this.fine * 0.7) this.near = Math.min(NEAR, this.near * 1.05);
+    let any = false;
+    for (const k of this.lots) for (const v of k) for (const l of v) { l.mesh.visible = l.n > 0; l.mesh.geometry.instanceCount = l.n; if (l.n) { l.at.needsUpdate = true; any = true; } }
+    if (any) this.tex.needsUpdate = true;
+  }
+  dispose() {
+    this.dead = true;
+    for (const k of this.lots) for (const v of k) for (const l of v) { this.root.remove(l.mesh); for (const n of Object.keys(l.mesh.geometry.attributes)) if (n !== 'aRow') l.mesh.geometry.deleteAttribute(n); l.mesh.geometry.index = null; l.mesh.geometry.dispose(); }
+    for (const m of [...this.mats, ...this.depth]) m.dispose();
+    this.tex.dispose();
+  }
+}
+const act = new Float32Array(12), doing: Doing = { phase: 0, speed: 0, idle: 0, luck: 0, time: 0, act: null, o: 0, head: 1 };

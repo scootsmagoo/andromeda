@@ -6,6 +6,7 @@ import { AVENUE, walkWidth, type Block, type CityLayout } from '../universe/city
 import type { CityLook } from '../universe/citylook';
 import { streetPlan } from '../universe/streetplan';
 import { dirToFace } from '../universe/cubesphere';
+import type { Fall } from './falls';
 import type { Footing } from './footing';
 
 /**
@@ -36,6 +37,8 @@ export interface Person {
   held: number;
   /** Which way they face when nobody is bothering them. */
   home: THREE.Vector3;
+  /** Where a car has put them, for as long as that lasts: see falls.ts. */
+  hit?: Fall | null;
 }
 interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
 interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
@@ -178,6 +181,7 @@ export class StreetLife {
   private leave(p: Person) {
     const i = this.people.indexOf(p);
     if (i < 0) return;
+    p.here = 0;
     this.people[i] = this.people[this.people.length - 1]!;
     this.people.pop();
     this.free.push(p.slot);
@@ -337,7 +341,33 @@ export class StreetLife {
   /** Stops somebody who has been spoken to, and whoever is with them. */
   hold(seed: number) { for (const g of [...this.parties.map((q) => q.who), ...this.near.flatMap((s) => s.scenes.flatMap((c) => (c.who ? [c.who] : [])))]) if (g.some((p) => p.seed === seed)) for (const p of g) p.held = 7; }
 
+  private panic: { p: THREE.Vector3; r: number; t: number } | null = null;
+  /** Something worth standing about for, planet axes. */
+  stare: THREE.Vector3 | null = null;
+  private back = new Map<Person, THREE.Vector3>();
+  /** Something has gone off at `p`: everybody within `r` metres runs, and then turns round to look. */
+  scare(p: THREE.Vector3, r: number) { this.panic = { p: p.clone(), r: Math.min(r, 150), t: 0 }; }
+  /** Runs somebody away from it. False once they have gone far enough. */
+  private flee(p: Person, dt: number): boolean {
+    const Q = this.panic;
+    if (!Q || Q.t < (p.seed % 7) * 0.09) return false;
+    up.copy(p.p).normalize();
+    t1.copy(p.p).sub(Q.p).addScaledVector(up, -t1.dot(up));
+    const d = t1.length();
+    if (Q.t > 11 || d > Q.r * (0.75 + (p.seed % 11) * 0.03)) return false;
+    if (!this.back.has(p)) this.back.set(p, p.p.clone());
+    t1.divideScalar(Math.max(d, 0.1)).applyAxisAngle(up, ((p.seed % 13) / 13 - 0.5) * 0.9);
+    p.speed += (3.9 + (p.seed % 5) * 0.35 - p.speed) * damp(4, dt);
+    p.p.addScaledVector(t1, p.speed * dt);
+    this.on.collide(p.p, 0.35);
+    if ((this.turn + p.slot) % 6 === 0) { const h = this.on.floor(p.p); if (h > -Infinity) this.on.setHeight(p.p, h); }
+    this.face(p, t0.copy(t1), dt, 9);
+    return true;
+  }
+
   update(dt: number, time: number, f: THREE.Vector3, night: number) {
+    const Q = this.panic;
+    if (Q && (Q.t += dt) > 55) { this.panic = null; this.back.clear(); }
     if (dt > 0 && dt < 0.5) { t0.copy(f).sub(this.was).divideScalar(dt); if (t0.lengthSq() < 1e4) this.going.lerp(t0, damp(1, dt)).clampLength(0, 1); }
     this.was.copy(f);
     this.turn++;
@@ -375,6 +405,15 @@ export class StreetLife {
       p.here = Math.min(1, p.here + dt * 1.2);
       p.held -= dt;
       const d = p.p.distanceTo(f);
+      if (Q && this.back.has(p) && Q.t > 40) {
+        // All clear: back to where they were standing.
+        const home = this.back.get(p)!, k = t0.copy(home).sub(p.p).length();
+        if (k > 0.3) { p.speed = 1.4; p.p.addScaledVector(t0.divideScalar(k), Math.min(k, 1.4 * dt)); this.face(p, t2.copy(t0).clone(), dt, 5); continue; }
+        p.speed = 0; this.back.delete(p);
+      } else if (Q && !p.sit && !p.plays && d < REACH) {
+        if (this.flee(p, dt)) continue;
+        if (this.back.has(p)) { p.speed *= Math.exp(-dt * 4); this.face(p, t0.copy(Q.p).sub(p.p), dt, 4); continue; }
+      }
       if (p.sit || p.plays || d > 40) continue;
       // They look up at somebody right in front of them, or talking to them.
       this.face(p, d < 2.3 || (p.held > 0 && d < 6) ? t0.copy(f).sub(p.p) : p.home, dt, 4);
@@ -384,7 +423,17 @@ export class StreetLife {
   private walk(g: Party, dt: number, phase: number, f: THREE.Vector3) {
     const lead = g.who[0];
     if (!lead) return;
-    const d = g.p.distanceTo(f);
+    const d = g.p.distanceTo(f), Q = this.panic;
+    if (Q) {
+      let ran = false;
+      for (const p of g.who) if (this.flee(p, dt)) ran = true;
+      if (ran || (this.back.has(lead) && Q.t < 34)) {
+        // Far enough. Nobody goes home before they have had a good look.
+        if (!ran) for (const p of g.who) { p.speed *= Math.exp(-dt * 4); this.face(p, t0.copy(Q.p).sub(p.p), dt, 4); }
+        g.p.copy(lead.p); g.h = lead.p.length() - this.layout.R;
+        return;
+      }
+    }
     // Round a corner and gone: they turn up again in a street somebody is looking down.
     if (this.near.length && (d > REACH || (d > 95 && g.tick % 90 === 0 && !g.lane && !this.seen(g.p)))) this.send(g, f);
     up.copy(g.p).normalize();
@@ -409,6 +458,8 @@ export class StreetLife {
     g.dodge += (aside - g.dodge) * damp(4, dt);
     if (Math.abs(g.dodge) > 0.02) t0.addScaledVector(t2.copy(t0).cross(up).normalize(), g.dodge * 0.9).normalize();
     if (held) v = 0;
+    const gape = this.stare && g.over < 0 && lead.seed % 5 < 2 && g.p.distanceTo(this.stare) < 85 && g.p.distanceTo(this.stare) > 24 ? this.stare : null;
+    if (gape) v = 0;
     g.dir.lerp(t0, damp(6, dt)).addScaledVector(up, -g.dir.dot(up)).normalize();
     const go = Math.max(0, g.dir.dot(t0));
     g.p.addScaledVector(g.dir, v * go * dt);
@@ -429,6 +480,7 @@ export class StreetLife {
       this.on.setHeight(p.p, g.h);
       // Friends waiting at a kerb turn to each other a little.
       if (held) t0.copy(f).sub(p.p);
+      else if (gape) t0.copy(gape).sub(p.p);
       else if (v < 0.05 && g.who.length > 1) t0.copy(g.goal).sub(p.p).normalize().addScaledVector(t2.copy(g.who[i ? 0 : 1]!.p).sub(p.p).normalize(), 0.9);
       else t0.copy(g.dir);
       this.face(p, t0, dt, 7);

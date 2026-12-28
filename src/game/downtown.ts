@@ -33,6 +33,8 @@ export interface TownHooks {
   dress(): void;
   /** A car, at a point in planet axes. */
   bring(pos: THREE.Vector3, fwd: THREE.Vector3): void;
+  /** What a giver has heard about the player's driving, if anything. */
+  gossip(seed: number): string;
   /** What the town is called on the list of places. */
   town(): { star: string; key: string; name: string };
 }
@@ -411,7 +413,7 @@ export class Downtown {
     this.view(w, s.say, s.pick ? s.pick.map((c) => ({ label: c.label, pick: () => { L.e.flags.push(c.flag); this.view(w, c.answer, [{ label: 'Go on', pick: go }], 'Not now'); } })) : [{ label: 'Go on', pick: go }], 'Not now');
   }
   private offer(w: Person, f: Favour, back?: () => void) {
-    this.view(w, f.ask, [{ label: 'I will do it', note: cr(f.pay), pick: () => { this.accept(f); this.view(w, f.yes, back ? [{ label: 'About something else', pick: back }] : [], 'On my way'); } }], 'Not today');
+    this.view(w, (f.steps.some((s) => s.do === 'drive' || s.do === 'race') ? this.on.gossip(this.seed + f.id.length) : '') + f.ask, [{ label: 'I will do it', note: cr(f.pay), pick: () => { this.accept(f); this.view(w, f.yes, back ? [{ label: 'About something else', pick: back }] : [], 'On my way'); } }], 'Not today');
   }
   private counter(v: Venue, line: string) {
     const w = v.who, S = SCRIPT[v.trade], back = () => this.counter(v, this.idle(v)), o: TalkOption[] = [], f = this.asking.find((q) => q.from === v.trade);

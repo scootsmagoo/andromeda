@@ -81,7 +81,7 @@ export default async (page, shot, base, args) => {
     await look(`drive-${kind}-0`);
     await go('drive', async () => { const g = andromeda, C = g.cars, p = C.at.pos.clone(); g.input.fake('KeyW', true); const v = []; for (let i = 0; i < 6; i++) { await run(0.5); v.push([+C.speed.toFixed(1), +C.height(g.walker.on).toFixed(2)]); } return [v, p.distanceTo(C.at.pos).toFixed(0)]; });
     await look(`drive-${kind}-1`);
-    await go('up', async () => { const g = andromeda, C = g.cars; g.input.fake('Space', true); await run(4); g.input.fake('Space', false); g.input.fake('KeyD', true); await run(0.7); g.input.fake('KeyD', false); await run(1); return [C.speed, C.height(g.walker.on)]; });
+    await go('up', async () => { const g = andromeda, C = g.cars; g.input.fake('Space', true); await run(9); g.input.fake('Space', false); g.input.fake('KeyD', true); await run(0.7); g.input.fake('KeyD', false); await run(1); return [C.speed, C.height(g.walker.on)]; });
     await look(`drive-${kind}-2`);
     await go('far', async () => { const g = andromeda, C = g.cars; g.input.fake('ShiftLeft', true); await run(8); g.input.fake('ShiftLeft', false); return [C.speed, C.height(g.walker.on), g.focus().distanceTo(g.flight.pos)]; });
     await go('down', async () => { const g = andromeda, C = g.cars; g.input.fake('KeyW', false); g.input.fake('KeyC', true); await run(14); g.input.fake('KeyC', false); const h = C.height(g.walker.on), s = C.speed; await tap('KeyE'); await run(1); return [h, s, g.mode, !!C.at, C.left.length, prompts()]; });
@@ -134,14 +134,14 @@ export default async (page, shot, base, args) => {
         } else if (s.do === 'find') { for (const p of L.spots) { stand(p.clone()); await run(0.3); } }
         else {
           const T = g.locals.city.traffic; g.callOn('garage', true); await run(0.5); await tap('KeyE'); D.meet('q:garage'); g.talk.choose(lines().slice(2).findIndex((t) => /brought round/.test(t))); g.talk.close(); await run(0.3); const c = g.cars.left.at(-1); stand(c.pos.clone()); await run(0.3); log.push(prompts()); await tap('KeyE'); await run(0.4); log.push([!!g.cars.at, D.goal()?.step]);
-          // Flown by hand, badly: straight at the next one, over the roofs, and down.
+          // Flown by hand, badly: straight at the next one, over the roofs, and down. Walls are hard now, so it lifts off for the corners of a race.
           const t0 = g.save.purse.clock; let n = 0;
           while (D.live[0] === L && L.e.step === L.step && n++ < 1500 && g.cars.at) {
             const p = L.spots[L.e.got.length] ?? L.spots.at(-1), c = g.cars.at.pos, u = c.clone().normalize(), to = p.clone().sub(c), flat = to.addScaledVector(u, -to.dot(u)).length(), want = s.do === 'race' ? (flat > 45 ? 14 : 2) : flat > 60 ? Math.min(170, 20 + flat * 0.6) : 2;
             g.cars.aim.copy(to).normalize(); const h = c.length() - p.length(); if (n % 60 === 0) log.push([Math.round(flat), Math.round(h), Math.round(g.cars.speed)]);
-            g.input.fake('KeyW', (s.do === 'race' || flat > 12 + g.cars.speed * 1.2) && (h > want * 0.55 || s.do === 'race' || flat < 45)); g.input.fake('Space', h < want - 3); g.input.fake('KeyC', h > want + 6); await run(0.1);
+            g.input.fake('KeyW', (s.do === 'race' ? g.cars.speed < 12 + flat * 0.3 : flat > 12 + g.cars.speed * 1.2) && (h > want * 0.55 || s.do === 'race' || flat < 45)); g.input.fake('KeyS', s.do === 'race' && g.cars.speed > 18 + flat * 0.4); g.input.fake('Space', h < want - 3); g.input.fake('KeyC', h > want + 6); await run(0.1);
           }
-          for (const k of ['KeyW', 'Space', 'KeyC']) g.input.fake(k, false); log.push(['seconds', Math.round(g.save.purse.clock - t0), L.e.got, toasts()]);
+          for (const k of ['KeyW', 'KeyS', 'Space', 'KeyC']) g.input.fake(k, false); log.push(['seconds', Math.round(g.save.purse.clock - t0), L.e.got, toasts()]);
           if (g.cars.at) await tap('KeyE');
           if (D.live[0] === L && L.e.step === L.step) break;
         }

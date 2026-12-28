@@ -6,11 +6,12 @@ import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../un
 import { dirToFace } from '../universe/cubesphere';
 import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
-import { CityStreet } from './citystreet';
+import type { Fit } from '../universe/streetplan';
+import { CityStreet, type Cut } from './citystreet';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
-import { Soup, poolMaterial } from './streetkit';
+import { Soup, poolMaterial, wipe } from './streetkit';
 import type { PlanetBody } from './planet';
 import type { World } from './world';
 
@@ -23,8 +24,6 @@ const WALLS: Record<HullStyle, { walls: readonly Rgb[]; metal: Rgb; plain: Rgb }
   organic: { walls: ['#cbbd98', '#b8ab88', '#a99c7c', '#d8cfb4', '#8f8a6a'].map(hex), metal: hex('#8f8455'), plain: hex('#a39a80') },
 };
 
-const pick = <T>(a: readonly T[], r: Rng) => a[Math.floor(r.next() * a.length)]!;
-
 interface Ring {
   /** Blocks per tile side, a power of two. */
   tile: number;
@@ -35,7 +34,7 @@ interface Ring {
   trim: boolean;
   tiles: Map<number, Tile>;
 }
-interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null }
+interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; /** Where each thing on the pavement went, and which have been knocked down. */ cuts?: Map<number, Cut>; bag?: PrismBag; gone?: number[]; /** Shown until this one is ready. */ old?: Tile }
 
 /**
  * Buildings, streets' furniture and traffic around the player. Prisms are sorted by height into rings:
@@ -73,7 +72,7 @@ export class City {
   private trees: CityTrees | null = null;
   private street: CityStreet | null = null;
   traffic: CityTraffic | null = null;
-  private kit: KitUniforms;
+  readonly kit: KitUniforms;
   private focus = new THREE.Vector3();
   private last = new THREE.Vector3(1e12, 0, 0);
   private live: boolean;
@@ -191,7 +190,7 @@ export class City {
 
   private *fill(ring: Ring, t: Tile): Generator<void, void> {
     const L = this.layout, n = ring.tile, face = Math.floor(t.key / 67108864), tx = (Math.floor(t.key / 8192) % 8192) * n, ty = (t.key % 8192) * n;
-    const mid = L.block(face, tx + n / 2, ty + n / 2), anchor = new THREE.Vector3(), bag = new PrismBag(ring.trim), spots: TreeSpot[] = [], soup = ring.trim ? new Soup() : null, tint = (b: Block, v: Vol) => this.tint(b, v);
+    const mid = L.block(face, tx + n / 2, ty + n / 2), anchor = new THREE.Vector3(), bag = new PrismBag(ring.trim), spots: TreeSpot[] = [], cuts = new Map<number, Cut>(), soup = ring.trim ? new Soup() : null, tint = (b: Block, v: Vol) => this.tint(b, v);
     const d = mid?.dir ?? null;
     const a = d ?? L.at({ face, cx: tx + n / 2, cy: ty + n / 2, lu: 1, lv: 1 } as Block, 0, 0, [0, 0, 0]);
     anchor.set(a[0], a[1], a[2]).multiplyScalar(L.R + (mid?.ground ?? 0));
@@ -203,13 +202,16 @@ export class City {
         const o = L.block(face, tx + i, ty + j);
         if (!o) continue;
         const r = L.R + o.ground, x = o.dir[0] * r - anchor.x, y = o.dir[1] * r - anchor.y, z = o.dir[2] * r - anchor.z;
-        if (soup) { yield* this.street!.dress(o, x, y, z, bag, soup, spots, tint); if (t.dead) return; }
+        if (soup) { yield* this.street!.dress(o, x, y, z, bag, soup, spots, tint, cuts); if (t.dead) return; }
         else this.raise(o, x, y, z, bag, ring);
         if (giants && o.kind === 'mega') this.bridges(o, x, y, z, bag);
       }
       if (!giants || (i & 3) === 3) yield;
     }
-    if (t.dead || (!bag.size && !spots.length)) return;
+    if (t.dead) return;
+    // The trees of a tile go by its key, so the old ones have to go first.
+    if (t.old) { const o = t.old; t.old = undefined; this.drop(o); /* Nobody has been away: what was run over stays so. */ for (const id of o.gone ?? []) this.broken.add(id); }
+    if (!bag.size && !spots.length) return;
     t.group.position.copy(anchor);
     t.group.matrixAutoUpdate = false;
     t.group.updateMatrix();
@@ -228,7 +230,37 @@ export class City {
     }
     this.show(ring, t);
     if (spots.length) this.trees!.plant(t.key, anchor, spots, span);
+    if (soup) { t.cuts = cuts; t.bag = bag; for (const id of this.broken) this.take(t, id); }
     this.root.add(t.group);
+  }
+
+  /** What has been run over, by `kerbs.ts` number. It is put back once nobody is there to see it. */
+  readonly broken = new Set<number>();
+  private take(t: Tile, id: number) {
+    const c = t.cuts?.get(id);
+    if (!c) return null;
+    if (t.soup) wipe(t.soup, c.v0, c.v1);
+    t.bag!.wipe(c.b0, c.b1);
+    t.cuts!.delete(id);
+    (t.gone ??= []).push(id);
+    return { tree: c.tree ? this.trees!.fell(c.tree) : null };
+  }
+  /** Takes one thing off the pavement and hands it over loose: its foot at nothing, x along it, y up, z out behind. */
+  knock(id: number, o: Block, f: Fit): THREE.Group | null {
+    if (this.broken.has(id) || !this.live) return null;
+    this.broken.add(id);
+    const g = new THREE.Group(), trash: THREE.BufferGeometry[] = [];
+    let tree: THREE.InstancedMesh | null = null;
+    for (const t of this.rings[0]!.tiles.values()) tree = this.take(t, id)?.tree ?? tree;
+    if (tree) g.add(tree);
+    else if (f.k !== 'tree') {
+      const { soup, bag } = this.street!.loose(o, f, f.k === 'lamp'), s = soup.build(6);
+      if (s) { const m = new THREE.Mesh(s, this.street!.mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+      for (const m of bag.meshes(this.rings[0]!.kit, 6, trash).plain) g.add(m);
+      g.userData.soup = s;
+    }
+    g.userData.free = () => { g.removeFromParent(); (g.userData.soup as THREE.BufferGeometry | undefined)?.dispose(); trash.forEach(freeTile); tree?.dispose(); };
+    return g;
   }
 
   /** Parapets and shadows are for tiles you could throw a ball at. */
@@ -261,20 +293,12 @@ export class City {
     return [c[0] * k, c[1] * k, c[2] * k];
   }
 
-  /** Streets in the air between neighbouring giants. To look at only: physics does not know them. */
+  /** Streets in the air between neighbouring giants. */
   private bridges(o: Block, x: number, y: number, z: number, bag: PrismBag) {
-    const r = new Rng(o.key ^ 0xb21d);
-    for (const side of [0, 1]) {
-      if (!this.layout.maybeGiant(o.face, o.cx + (side ? 0 : 1), o.cy + (side ? 1 : 0)) || !r.chance(0.6)) continue;
-      const p = this.layout.block(o.face, o.cx + (side ? 0 : 1), o.cy + (side ? 1 : 0));
-      if (p?.kind !== 'mega') continue;
-      const top = (b: Block) => Math.max(...b.vols.filter((v) => v.hx > 20).map((v) => v.t)), low = Math.min(top(o), top(p));
-      const len = (side ? o.lv : o.lu) / 2, n = r.int(1, 3), d = side ? o.ev : o.eu, px = x + d[0] * len, py = y + d[1] * len, pz = z + d[2] * len;
-      for (let i = 0; i < n; i++) {
-        const h = low * r.range(0.12, 0.55), w = r.range(5, 11), a = side ? w : len * 0.8, b = side ? len * 0.8 : w, c = pick(WALLS[this.faction.style].walls, r);
-        bag.add(px, py, pz, o.eu, a, o.ev, b, h, h + 11, 4, 1, Skin.Ribbon, r.seed(), c[0] * 0.7, c[1] * 0.7, c[2] * 0.7, 40);
-        bag.add(px, py, pz, o.eu, a * 0.5, o.ev, b * 0.5, h - 7, h, 4, 2, Skin.Metal, r.seed(), 0.1, 0.1, 0.11, 40);
-      }
+    const { eu, ev } = o, walls = WALLS[this.faction.style].walls;
+    for (const v of this.layout.spans(o)) {
+      const c = v.tone < 0 ? null : walls[Math.floor(v.tone * walls.length)]!;
+      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, eu, v.hx, ev, v.hz, v.b, v.t, v.n, v.taper, v.skin, v.seed, c ? c[0] * 0.7 : 0.1, c ? c[1] * 0.7 : 0.1, c ? c[2] * 0.7 : 0.11, 40);
     }
   }
 
@@ -286,6 +310,7 @@ export class City {
       bag.add(x, y, z, eu, s.hx, ev, s.hz, s.t - 9, s.t, 4, 1, Skin.Pad, o.key, s.qx, s.qz, 0, canyon);
     }
     for (const v of o.vols) {
+      if (v.wreck) continue;
       // A landmark is seen whole or not at all.
       const top = o.kind === 'landmark' ? Math.max(v.t, 480) : o.kind === 'mega' ? Math.max(v.t, v.b > 60 ? 480 : v.t) : v.t;
       if (top < ring.low || top >= ring.high) continue;
@@ -294,12 +319,49 @@ export class City {
     }
   }
 
+  /** Colour of a prism and how deep the street before it is, for whoever draws it instead. */
+  paint(o: Block, v: Vol): [number, number, number, number] { const c = this.tint(o, v); return [c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : this.layout.world ? 20 + 90 * o.density : 6 + 45 * o.density]; }
+  get reach() { return this.rings[1]?.range ?? 0; }
+  /** Takes prisms out of whatever tiles hold them, at once: somebody else draws them from now on. */
+  conceal(o: Block, vols: readonly Vol[]) {
+    const seeds = new Set(vols.map((v) => Math.fround((v.seed >>> 0) / 4294967296)));
+    for (const ring of this.rings) {
+      if (ring.trim) continue;
+      const t = ring.tiles.get((o.face * 8192 + Math.floor(o.cx / ring.tile)) * 8192 + Math.floor(o.cy / ring.tile));
+      if (!t) continue;
+      // Still being built: it may already have been past this block, so it starts over.
+      if (!t.full.length && !t.plain.length) { this.again(ring, t); continue; }
+      const p = t.group.position, r = this.layout.R + o.ground, x = o.dir[0] * r - p.x, y = o.dir[1] * r - p.y, z = o.dir[2] * r - p.z;
+      for (const m of t.full) {
+        const b = (m.geometry.getAttribute('aPos') as THREE.InterleavedBufferAttribute).data, a = b.array as Float32Array;
+        for (let i = 0; i < a.length; i += 20) if (seeds.has(a[i + 15]!) && Math.hypot(a[i]! - x, a[i + 1]! - y, a[i + 2]! - z) < 160 && vols.some((v) => Math.abs(a[i + 7]! - v.hx) < 1e-3 && Math.abs(a[i + 12]! - v.t) < 1e-2)) { a[i + 7] = a[i + 11] = 1e-4; a[i + 12] = a[i + 3]! + 1e-3; b.addUpdateRange(i, 20); b.needsUpdate = true; }
+      }
+    }
+  }
+  /** Lays the street before a block out afresh, now that its houses have changed. The old one stays until the new one is ready. */
+  redress(o: Block) {
+    const ring = this.rings[0], t = ring?.tiles.get((o.face * 8192 + Math.floor(o.cx / ring.tile)) * 8192 + Math.floor(o.cy / ring.tile));
+    if (ring && t) this.again(ring, t);
+  }
+  /** Raises a block's houses again in every ring, once they have been mended. */
+  rebuild(o: Block) {
+    for (const ring of this.rings) { const t = ring.trim ? undefined : ring.tiles.get((o.face * 8192 + Math.floor(o.cx / ring.tile)) * 8192 + Math.floor(o.cy / ring.tile)); if (t) this.again(ring, t); }
+  }
+  private again(ring: Ring, old: Tile) {
+    const t: Tile = { key: old.key, group: new THREE.Group(), geos: [], full: [], plain: [], dist: old.dist, dead: false, soup: null, lamps: [], pools: null, old };
+    ring.tiles.set(t.key, t);
+    this.work.add(this.fill(ring, t));
+  }
+
   private drop(t: Tile) {
+    if (t.old) { const o = t.old; t.old = undefined; this.drop(o); }
     t.dead = true;
     this.root.remove(t.group);
     t.geos.forEach(freeTile);
     t.geos.length = 0;
     t.soup?.dispose();
+    // The council has been by the time anybody comes back.
+    for (const id of t.gone ?? []) this.broken.delete(id);
     t.pools?.dispose();
     this.trees?.clear(t.key);
   }

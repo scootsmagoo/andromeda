@@ -1,4 +1,5 @@
 import { freshPurse, type Purse } from './dealings';
+import type { Ledger } from '../universe/wreck';
 import type { Ending } from '../universe/saga';
 import type { Quality } from '../render/pipeline';
 
@@ -17,8 +18,12 @@ export interface SaveData {
   invertY: boolean;
   /** On foot: camera over the shoulder instead of through the eyes. */
   third: boolean;
+  /** The round map in the corner while in town. */
+  minimap: boolean;
   purse: Purse;
   saga: SagaSave;
+  /** Buildings the player has flown into, by world: see universe/wreck.ts. */
+  wrecks: Ledger;
 }
 /** How far the story has got, and where its next page is. */
 export interface SagaSave {
@@ -35,7 +40,7 @@ export interface SagaSave {
 export const freshSaga = (): SagaSave => ({ ch: 0, got: false, star: '', key: '', place: '', system: '', read: [], ending: null, over: false });
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, purse: freshPurse(), saga: freshSaga() });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, purse: freshPurse(), saga: freshSaga(), wrecks: {} });
 
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {
@@ -43,7 +48,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town } } };
+      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town } } };
     }
   } catch {
     // Fall through to a new game.

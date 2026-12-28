@@ -2,6 +2,7 @@ import './ui/theme.css';
 import { Game } from './game/game';
 import { loadSave } from './game/save';
 import type { Quality } from './render/pipeline';
+import { loadPeople } from './render/figure-load';
 import { World } from './render/world';
 import { el } from './ui/dom';
 
@@ -22,6 +23,8 @@ function boot() {
   try {
     const world = new World(canvas, quality);
     game = new Game(world, document.body, canvas);
+    // Fetched early, so that people have their faces on by the time anybody meets them.
+    setTimeout(() => void loadPeople(world.quality !== 'low').catch(() => {}), 2500);
   } catch (e) {
     console.error(e);
     fail('Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');
@@ -41,7 +44,7 @@ function boot() {
     const ms = Math.max(0, now - last);
     last = now;
     game.step(Math.min(ms / 1000, 0.05));
-    if (!game.paused && !game.map.isOpen && !game.desk.isOpen) game.world.adapt(ms);
+    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

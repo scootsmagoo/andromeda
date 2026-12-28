@@ -1,5 +1,6 @@
 // The people of the flagship: who they are, where they are at any hour, and what they have to say. Pure logic, the same every time for a seed.
 import { Rng, hash32 } from '../core/rng';
+import { KNOWN } from '../universe/faces';
 import { properName } from '../universe/names';
 
 export type Place = 'bridge' | 'engine' | 'hangar' | 'promenade' | 'street' | 'mess' | 'school' | 'quarters' | 'garden' | 'batteries' | 'medbay' | 'stores';
@@ -58,6 +59,7 @@ export class Roster {
     const add = (p: Pick<Person, 'role' | 'age' | 'home'> & Partial<Person>, family = '') => {
       const q: Person = { id: this.people.length, seed: r.seed(), ...name(family), pronoun: r.weighted([['she', 4], ['he', 4], ['they', 2]] as const), shift: 0, trait: r.pick(TRAITS), hobby: r.pick(HOBBIES), ...p };
       this.people.push(q);
+      KNOWN.set(q.seed, { sex: q.pronoun === 'she' ? 'female' : q.pronoun === 'he' ? 'male' : undefined, old: q.role === 'elder' });
       this.homes[p.home]?.people.push(q.id);
       return q;
     };

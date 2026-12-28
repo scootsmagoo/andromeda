@@ -1,4 +1,4 @@
-"""What the android wears: a jacket and a scarf, let fall by Blender's cloth solver, and the webbing over them."""
+"""What the android wears: a jacket, let fall by Blender's cloth solver, and the webbing over them."""
 import numpy as np, os
 import bpy
 from mathutils import Vector
@@ -130,7 +130,7 @@ def coat_paint(P, r, bend, inside):
     q = np.where(f, pockets(x, y), 1); near = np.minimum(np.abs(s), np.where(f, np.abs(q), 1)); P.fill((1 - sstep(0.0006, 0.0022, near)) * 0.55, (0.045, 0.038, 0.026))
     P.fill(np.exp(-((near - 0.007) / 0.0045) ** 2) * sat(b * 1.8 - 0.55) * 0.35, (0.31, 0.28, 0.20))
     st = (np.abs(np.abs(near) - 0.0048) < 0.00085) & (np.sin((x + y * 1.3 + z) * 1500) > -0.15); P.fill(st * 0.75, (0.36, 0.30, 0.20))
-    cuff = arm & (ay < CUFF + 0.028); P.fill(cuff * 0.9, lin('#b4552f'), 0.93, glow=0.0); P.fill(inside * 0.92, (0.135, 0.050, 0.026), 0.93, glow=0.0)
+    cuff = arm & (ay < CUFF + 0.028); P.fill(cuff * 0.9, lin('#9a5437'), 0.93, glow=0.0); P.fill(inside * 0.92, (0.135, 0.050, 0.026), 0.93, glow=0.0)
     P.fill(sstep(0.99, 0.88, y) * sat(a * 1.5 - 0.35) * 0.30, (0.095, 0.078, 0.055))
 
 def items(A):
@@ -164,24 +164,6 @@ def items(A):
     def coat_bake(p, n, _):
         q, m, r, b, flip = coat.at(p, n); P = Paint(*q.T); coat_paint(P, r, b, flip.astype(F)); P.edge, P.hollow = sat(b), sat(-b) * 0.6; return q, m, P
     out = [dict(name='coat', part=None, kind=4, v=lv, f=lt, n=main.smooth_normals(lv, lt), uv=0.85, mirror=False, arm=False, bone=coat_bone, bake=coat_bake, shadow=coat.shadow(), chart=chart)]
-    # ---- scarf
-    if redo('scarf'):
-        nu, nv = 76, 19; U, H = np.meshgrid(np.arange(nu) / nu * TAU, np.arange(nv) / (nv - 1), indexing='ij'); rnd = np.random.default_rng(5)
-        R = lerp(0.132, 0.077, H ** 0.8) + 0.008 * np.sin(H * 13 + 1.6 * np.sin(U + 0.7)) + 0.004 * np.sin(U * 3 + H * 5); Y = 1.470 + 0.118 * H - 0.012 * np.cos(U) * (1 - H) + 0.006 * np.sin(U * 2 + 1) - 0.010 * np.cos(U)
-        sv = np.stack([np.sin(U) * R, Y, -np.cos(U) * R * 1.02 + 0.010], -1).reshape(-1, 3).astype(F); i = np.arange(nu)[:, None] * nv + np.arange(nv - 1)[None]; j = (np.arange(nu)[:, None] + 1) % nu * nv + np.arange(nv - 1)[None]
-        st = np.concatenate([np.stack([i, i + 1, j + 1], -1).reshape(-1, 3), np.stack([i, j + 1, j], -1).reshape(-1, 3)]); st = outward(sv, st, lambda x, y, z: hyp(x, z - 0.01))
-        # The jacket as it fell, the neck, and the head it must stay under.
-        near = solid(['neck', 'shell']); b1 = solid_mesh(lambda x, y, z: np.minimum(near(x, y, z), np.maximum(pattern(x, y, z) - 0.004, y - 1.47)), (-0.24, 1.33, -0.16), (0.24, 1.63, 0.16), 0.010)
-        w = drape(sv, st, 0.10 * sstep(0.86, 1.0, H.ravel()), b1, 44, 0.05, selfd=0.012, bend=3.5, mass=0.5, tens=10, name='scarf'); kept['scarf.v'], kept['scarf.t'], kept['scarf.r'], kept['scarf'] = w, st, np.stack([U.ravel() * 0.1, H.ravel() * 0.2, 0 * U.ravel()], 1).astype(F), 1
-        if work: np.savez(work, **kept)
-    sv, st = ease(kept['scarf.v'], kept['scarf.t'], 5), kept['scarf.t']
-    # The pattern coordinate jumps where the tube closes, so the noise is read off the place in space instead.
-    gv, gt, gr = refine(sv, st, sv, 2); wool = Cloth(gv, gt, gr, lambda r, p: ((noise(*p.T, 70, 3) - 0.5) * 0.0016).astype(F), 0.006); print(f'scarf: y {sv[:, 1].min():.3f} to {sv[:, 1].max():.3f}, widest {np.abs(sv[:, 0]).max():.3f}', flush=True)
-    lv, lt = main.thin(gv, gt, 2100); lv, lt, ins = shell(lv, lt, 0.0085, 0.020)
-    def scarf_bake(p, n, _):
-        q, m, r, b, flip = wool.at(p, n); P = Paint(*q.T); AP.dyed(P, *q.T); P.fill(sat(-b) * 0.35, (0.16, 0.042, 0.018)); P.edge, P.hollow = sat(b), sat(-b) * 0.6; return q, m, P
-    scarf_bone = lambda x, y, z: [(B['chest'], 1 - 0.55 * sstep(1.505, 1.575, y)), (B['neck'], 0.55 * sstep(1.505, 1.575, y))]
-    out.append(dict(name='scarf', part=None, kind=6, v=lv, f=lt, n=main.smooth_normals(lv, lt), uv=0.8, mirror=False, arm=False, bone=scarf_bone, bake=scarf_bake, shadow=wool.shadow()))
     # ---- webbing, drawn tight over the jacket
     bvh = BVHTree.FromPolygons([Vector(p) for p in coat.v[::1].tolist()], coat.t.tolist())
     def hit(o, d, far):

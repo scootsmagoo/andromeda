@@ -66,7 +66,7 @@ const COLOR = /* glsl */ `
       float rays = 0.72 + 0.28 * sin(an * 26.0 + 5.0 * sin(an * 5.0)) * smoothstep(0.02, 0.006, w), t = (r - pr) / (0.68 - pr);
       vec3 hue = mix(vec3(1.0, 0.62, 0.26), vec3(0.86, 0.24, 0.05), smoothstep(0.1, 0.95, t));
       c = vec3(0.012); gRough = 0.05; gMetal = 0.0;
-      gLight = hue * iris * (1.0 - pupil) * rays * (1.0 - 0.75 * smoothstep(0.80, 1.0, t)) * (0.55 + 0.7 * exp(-t * 3.0)) * uEye.w;
+      gLight = hue * iris * (1.0 - pupil) * rays * 1.35 * (1.0 - 0.75 * smoothstep(0.80, 1.0, t)) * (0.55 + 0.7 * exp(-t * 3.0)) * uEye.w;
       gLight += vec3(0.9, 0.36, 0.12) * 0.05 * uEye.w * smoothstep(0.92, 0.68, r) * (1.0 - iris);
       // A painted-in window, so that there is always somebody home.
       vec2 k = q - vec2(-0.20, 0.23) - g.xy * 0.2; gLight += vec3(1.0, 0.93, 0.84) * uEye.w * 1.25 * smoothstep(0.105 + w, 0.105 - w, length(k * vec2(1.0, 1.15)));

@@ -609,3 +609,18 @@ def knot(x, y, z, fine):
     return d + 0.0024 * np.sin(a * 5 + x * 60) + 0.0016 * np.sin(a * 9 - x * 90) + (0.0016 * (noise(x, y, z, 60, 3) - 0.5) if fine else 0)
 def knot_paint(P): dyed(P, P.x, P.y, P.z)
 add('knot', 'scarf', lambda x, y, z: [(B['chest'], sstep(-0.172, -0.150, x)), (B['tail'], 1 - sstep(-0.172, -0.150, x))], (-0.195, 1.445, 0.04), (-0.055, 1.535, 0.155), knot, knot_paint, 0.003, 320, uv=0.75)
+
+# Two loose turns round the neck, the lower one hanging in front.
+def turn(x, y, z, y0, R, r, tilt, seed, fine):
+    a = np.arctan2(x, -(z - 0.008)); rr = hyp(x, z - 0.008); c, s = np.cos(a), np.sin(a)
+    q = rr - R - 0.004 * np.sin(a * 2 + seed); v = y - y0 - tilt * c - 0.007 * np.sin(a * 2 + seed * 1.7)
+    ph = np.arctan2(v, q); n1 = noise(c * 0.1 + seed, s * 0.1, ph * 0.02, 22, 2) - 0.5; fat = r * (1 + 0.13 * np.sin(a * 3 + seed) + 0.09 * np.sin(a * 5 - seed * 2) + 0.12 * c)
+    # Cloth twisted into a rope: creases run along it, winding slowly, some deep and most not.
+    k = 1 - np.abs(np.sin(ph * 2.5 + a * 1.5 + n1 * 7 + seed)); k2 = 1 - np.abs(np.sin(ph * 4.5 - a * 1.0 + n1 * 11 + seed * 3))
+    d = hyp(q * 1.02, v * 0.80) - fat + 0.0085 * k ** 2.2 + 0.0032 * k2 ** 2
+    if fine: d = d + 0.0020 * (noise(x, y, z, 75, 3) - 0.5)
+    return d * 0.8
+def scarf(x, y, z, fine): return smin(turn(x, y, z, 1.496, 0.080, 0.0310, -0.022, 0.6, fine), turn(x, y, z, 1.541, 0.0655, 0.0235, -0.010, 2.4, fine), 0.005)
+def scarf_paint(P): dyed(P, P.x, P.y, P.z)
+def scarf_bone(x, y, z): t = 0.5 * sstep(1.505, 1.575, y); return [(B['chest'], 1 - t), (B['neck'], t)]
+add('scarf', 'scarf', scarf_bone, (-0.135, 1.42, -0.135), (0.135, 1.58, 0.135), scarf, scarf_paint, 0.0026, 1900, uv=0.8)

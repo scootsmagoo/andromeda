@@ -24,3 +24,23 @@
 .cutter p small { font-size: 14px; color: var(--dim); }
 .cutter.seam p small { color: #ffe08a; }
 .cutter.hot p small { color: var(--red); }
+.pack { display: grid; grid-template-columns: 1fr 1.05fr; gap: 0 34px; align-items: start; }
+.pack h3:first-child { margin-top: 12px; }
+.pack-self { display: grid; gap: 2px; margin-top: 16px; }
+.pack-grid { display: grid; gap: 6px; }
+.pack-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: rgb(243 238 230 / 0.045); border-radius: 5px; }
+.pack-item > div { flex: 1; min-width: 0; line-height: 1.25; }
+.pack-item > div span { display: block; font-size: 15px; color: var(--dim); }
+.pack-item small { font-size: 14px; color: var(--gold); }
+.pack-item strong { font-size: 24px; font-weight: 500; min-width: 34px; text-align: right; }
+.pack-item .item-pic { width: 40px; height: 40px; }
+.pack-bench .desk-list li { align-items: flex-start; }
+.pack-bench .desk-list li > button { align-self: center; }
+.pack-bench li.dim > .item-pic { opacity: 0.5; }
+.desk .grow .desk-pips { display: inline-flex; margin-left: 9px; vertical-align: middle; }
+.desk .grow .pack-needs span { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); font-size: 15px; }
+.pack-needs { display: flex; gap: 4px 13px; flex-wrap: wrap; margin-top: 4px; }
+.pack-needs .item-pic { width: 21px; height: 21px; }
+.desk .grow .pack-needs span.short { color: var(--red); }
+.pack-sell { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+@media (max-width: 860px) { .pack { grid-template-columns: 1fr; } }

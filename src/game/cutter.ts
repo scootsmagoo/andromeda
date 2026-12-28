@@ -31,6 +31,7 @@ export class Cutter {
   readonly fx: CutterFx;
   private seam = { lode: null as Lode | null, piece: -1, at: V(), goal: V(), t: 0, k: 0 };
   private spots: { works: Workings; at: V3; heat: number }[] = [];
+  private look = V();
   private next = 0; private rest = 0; private up = 0;
   private ui: { root: HTMLElement; heat: SVGPathElement; left: SVGPathElement; name: HTMLElement; note: HTMLElement } | null = null;
 
@@ -47,8 +48,10 @@ export class Cutter {
     const reach = cutReach(suit), from = V(), dir = V();
     let hit: { works: Workings; lode: Lode; piece: number; d: number; normal: V3 } | null = null;
     if (able) {
-      const on = w!.on;
-      on.toLocal(c.cam, from); dir.copy(c.look).applyQuaternion(on.quat.clone().invert()).normalize();
+      // Camera and ground as they stood in the last picture: worlds go a long way between that and now.
+      const on = w!.on, G = c.room ? c.room.deck.group : on.body?.group ?? null, turn = (G?.quaternion ?? on.quat).clone().invert();
+      if (G) from.copy(G.position).negate().applyQuaternion(turn); else on.toLocal(c.cam, from);
+      dir.copy(c.look).applyQuaternion(turn).normalize(); this.look.copy(dir);
       const chest = on.up(feet!, V()).multiplyScalar(EYE).add(feet!), max = from.distanceTo(chest) + reach;
       for (const works of workingsIn(c.room?.deck ?? null)) { const h = works.ray(from, dir, hit?.d ?? max); if (h && h.d < (hit?.d ?? max) + 1e-6) hit = { works, ...h }; }
       if (hit && V().copy(from).addScaledVector(dir, hit.d).distanceTo(chest) > reach) hit = null;
@@ -118,9 +121,9 @@ export class Cutter {
     const step = V().copy(S.goal).sub(S.at), len = step.length();
     if (!idle && len > 1e-3) S.at.addScaledVector(step, Math.min(1, ((0.42 + 0.1 * l.spec.tier) * dt) / len));
     // On the face of it, as seen from here.
-    const d = V().copy(S.at).sub(from), n = V(), far = d.length(), h = hit.works.ray(from, d.normalize(), far + 3);
+    const d = V().copy(S.at).sub(from), far = d.length(), h = hit.works.ray(from, d.normalize(), far + 3);
     if (h && h.lode === l && Math.abs(h.d - far) < 1.6) { S.at.copy(from).addScaledVector(d, h.d); if (h.piece !== S.piece && !idle && Math.random() < dt * 2) S.piece = h.piece; }
-    else if (!idle) { S.goal.copy(from).addScaledVector(n.copy(this.c.look).applyQuaternion(this.c.walker!.on.quat.clone().invert()), hit.d); S.at.lerp(S.goal, damp(2, dt)); }
+    else if (!idle) { S.goal.copy(from).addScaledVector(this.look, hit.d); S.at.lerp(S.goal, damp(2, dt)); }
     S.k = Math.min(idle ? 0.35 : 1, S.k + dt * 3.5);
     hit.works.bed.seam(S.at, S.k * (idle ? 0.35 : 1));
   }

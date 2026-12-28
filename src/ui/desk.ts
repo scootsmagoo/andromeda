@@ -12,9 +12,11 @@ import { LEVELS, PIRATE_SIDE, sideName, type Bounty } from '../universe/trouble'
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, standingName, type Job, type Port } from '../universe/trade';
 import { decodeAddress } from '../universe/galaxy';
 import type { StarRef } from '../universe/types';
+import type { Outfitting } from '../game/outfit';
 import { el, fmtDist } from './dom';
+import { packPage, sellPack } from './packpage';
 
-export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups';
+export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack';
 /** Somewhere the ship can go in this system. */
 /** Ways of getting to a place that has been picked from a list. */
 export type Way = 'appear' | 'warp';
@@ -46,6 +48,8 @@ export interface DeskHooks {
   callFlag(): void;
   blip(ok: boolean): void;
   story(): Story;
+  /** What is in the pack, and what can be done with it. */
+  readonly pack: Outfitting;
   /** Sets off for wherever the story goes next. */
   pursue(how: Way): void;
   /** Has one of the crew come along on foot, or stay. */
@@ -57,13 +61,13 @@ export interface DeskHooks {
 }
 /** What to expect of the ones that do more than go bang. */
 const WAYS: Partial<Record<Fires, string>> = { shell: 'Bursts', grenade: 'Bounces, then bursts', flame: 'Sets fire to things', frost: 'Freezes them solid', rail: 'Hold to charge, let go to fire. Goes through everybody', swarm: 'Finds its own way', disc: 'Comes back. R calls it home early', well: 'Pulls everything in, then bursts', shove: 'Throws them, and you too if you aim it at a wall', bubble: 'They float off, and then they do not' };
-const TABS: [Tab, string][] = [['journal', 'Journal'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
+const TABS: [Tab, string][] = [['journal', 'Journal'], ['pack', 'Pack'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
 const ly = (n: number) => `${n.toFixed(1)} light years`;
 
 /** What anybody can look up without leaving the ship. The rest is across a counter from somebody. */
-const OWN: readonly Tab[] = ['journal', 'places', 'colony', 'work', 'hunt', 'ship'];
+const OWN: readonly Tab[] = ['journal', 'pack', 'places', 'colony', 'work', 'hunt', 'ship'];
 
 /** The one screen for getting around and getting paid. The game waits while it is open. */
 export class Desk {
@@ -95,7 +99,7 @@ export class Desk {
     parent.append(this.root);
     addEventListener('keydown', (e) => {
       if (!this.isOpen || e.repeat || (e.target instanceof HTMLInputElement && e.code !== 'Escape')) return;
-      if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB' || e.code === 'KeyO') {
+      if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB' || e.code === 'KeyO' || e.code === 'KeyY' || (e.code === 'Tab' && this.tab === 'pack' && document.activeElement === document.body)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         on.close();
@@ -107,7 +111,7 @@ export class Desk {
     this.shop = shop;
     for (const b of this.tabs.children) {
       const t = (b as HTMLElement).dataset.tab as Tab;
-      (b as HTMLElement).hidden = shop ? t !== tab && t !== 'ship' : !OWN.includes(t);
+      (b as HTMLElement).hidden = shop ? t !== tab && t !== 'ship' && t !== 'pack' : !OWN.includes(t);
     }
     this.isOpen = true;
     this.root.hidden = false;
@@ -131,9 +135,10 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ journal: () => this.journal(), places: () => this.places(), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), places: () => this.places(), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
+  private bits = { act: (n: string, fn: () => void, why: string | null = null, cls = '') => this.act(n, fn, why, cls), tell: (t: string, s?: string) => this.tell(t, s) };
   private act(name: string, fn: () => void, why: string | null = null, cls = '') {
     const b = el('button', cls, name);
     b.disabled = !!why;
@@ -263,6 +268,7 @@ export class Desk {
       el('h3', '', `${KEEPER_LABEL.market.shop} at ${port.name}`),
       el('p', 'desk-tip', 'Buy what is cheap here and carry it to where the next column says it sells. Selling a lot at once pushes the price down for a while.'),
       el('table', 'desk-table', el('thead', '', el('tr', '', ...['Goods', 'Price', 'In stock', 'You have', 'Sells best at', ''].map((t) => el('th', '', t)))), el('tbody', '', ...rows)),
+      ...sellPack(d, port, this.bits),
     ];
   }
 

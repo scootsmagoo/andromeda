@@ -89,7 +89,7 @@ const COLOR = /* glsl */ `{
 
 const VERT_PARS = 'attribute vec4 aInfo; attribute vec4 iInk, iWear; varying vec4 vI; varying vec3 vLP, vLN, vBP, vT, vK;';
 /** Pieces that have gone are folded up and put where nobody will look. */
-const FOLD = 'if (mod(floor(iWear.x / exp2(aInfo.y) + 0.001), 2.0) > 0.5) transformed = vec3(0.0, -3.0, 0.0);';
+const FOLD = 'if (mod(floor(iWear.x / floor(exp2(aInfo.y) + 0.5)), 2.0) > 0.5) transformed = vec3(0.0, -3.0, 0.0);';
 const VERT = /* glsl */ `vI = aInfo; vLN = normal; vLP = position * length(instanceMatrix[0].xyz) ; vT = iInk.rgb; vK = vec3(iWear.y, iInk.w, iWear.z);
   ${FOLD}
   vBP = (instanceMatrix * vec4(transformed, 1.0)).xyz;`;
@@ -217,7 +217,7 @@ export class LodeBed {
 
 /** Broken rock, a lump of ore, a splinter of crystal: about a metre across, for whoever scales them. */
 function crumb(kind: number): THREE.BufferGeometry {
-  const g = kind === 2 ? new THREE.OctahedronGeometry(0.5, 0).toNonIndexed() : new THREE.IcosahedronGeometry(0.5, kind).toNonIndexed(), p = g.getAttribute('position') as THREE.BufferAttribute, info = new Float32Array(p.count * 4);
+  const g: THREE.BufferGeometry = kind === 2 ? new THREE.OctahedronGeometry(0.5, 0) : new THREE.IcosahedronGeometry(0.5, kind), p = g.getAttribute('position') as THREE.BufferAttribute, info = new Float32Array(p.count * 4);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     if (kind === 2) v.set(v.x * 0.55, v.y * 1.5, v.z * 0.62); else { const k = 0.8 + 0.34 * Math.sin(v.x * 8.1 + v.y * 5.3 + 1) * Math.cos(v.z * 7.7 - v.y * 4.1); v.multiplyScalar(k); }

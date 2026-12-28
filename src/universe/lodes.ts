@@ -49,8 +49,8 @@ export const oresOf = (d: PlanetDef): [string, number][] => (explorable(d) ? Obj
 export function unitsOf(ore: string, tier: 1 | 2 | 3, rng: Rng) {
   const worth = ITEM[ore]!.worth;
   // Common stuff is worth stopping for because there is a lot of it; rare stuff because it is rare.
-  const aim = [0, 95, 200, 1150][tier]! * rng.range(0.75, 1.3) * (worth / 34) ** 0.38;
-  return clamp(Math.round(aim / worth), tier === 3 ? 8 : 2, tier === 3 ? 64 : 18);
+  const aim = [0, 165, 340, 1700][tier]! * rng.range(0.75, 1.3) * (worth / 34) ** 0.38;
+  return clamp(Math.round(aim / worth), tier === 3 ? 10 : 4, tier === 3 ? 80 : 26);
 }
 /** What an ore and a form make between them, for anybody who wants one of their own: a cave, a crash site, somebody's garden. */
 export function lodeOf(seed: number, ore: string, form: LodeForm, tier: 1 | 2 | 3 = 1): Omit<LodeSpec, 'id' | 'dir' | 'h' | 'turn'> {

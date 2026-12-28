@@ -68,6 +68,7 @@ export default async (page, shot, base, args) => {
     await look(`cut-${t}-0`);
     const a = await go('cut', async () => { const p0 = pack(), r = await dig(L, 2.4); G.input.fake('Mouse0', true); aimAt(MINE.cutter.seam.at); await run(0.2, 1 / 30, () => aimAt(MINE.cutter.seam.at)); return { ...r, p0, heat: F(MINE.cutter.heat) }; });
     await look(`cut-${t}-1`);
+    await go('from the side', async () => { const W = G.walker; W.on.up(W.pos, new V()); return F(MINE.cutter.fx.on); });
     await page.evaluate(() => { G.save.third = G.walker.third = false; });
     await go('from inside', async () => { await run(0.5, 1 / 30, () => aimAt(MINE.cutter.seam.at)); return { cutting: MINE.cutter.cutting, heat: F(MINE.cutter.heat) }; });
     await look(`cut-${t}-2`);

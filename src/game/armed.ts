@@ -3,7 +3,7 @@ import type { Android, AndroidPose } from '../render/android';
 import { FirstArms } from '../render/android-first';
 import { FightScene } from '../render/guards';
 import type { World } from '../render/world';
-import { SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { FRAME, SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { jetTank, shieldRoom } from '../universe/bench';
 import type { Rgb } from '../core/math';
 import { BLOOD } from '../render/guards';
@@ -212,7 +212,12 @@ export class Armed {
       F.hold(this.drawn ? this.kit.current : null);
       F.update(dt, p, camQuat);
     }
-    if (!f) return;
+    if (!f) {
+      // Nobody is shooting: the shield sees to itself.
+      const k = this.kit;
+      if ((k.quiet += dt) > FRAME.rest) { k.shield = Math.min(k.room, k.shield + FRAME.regain * dt); k.hull = Math.min(FRAME.hull, Math.max(k.hull, Math.min(FRAME.hull * 0.35, k.hull + FRAME.mend * dt))); }
+      return;
+    }
     const m = V(), first = !!F?.visible;
     f.hasMuzzle = this.drawn && (first ? (F!.muzzle(m), F!.ready) : a.visible && a.muzzle(m));
     f.scoped = first && F!.scoped > 0.5;

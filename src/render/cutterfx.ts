@@ -27,7 +27,10 @@ export class WristTool extends THREE.Group {
     // A cuff, a housing on the back of it, a barrel along the hand, and fins that get hot.
     const cuff = new THREE.TorusGeometry(0.0375, 0.0085, 8, 22); cuff.scale(1, 0.86, 2.1);
     put(cuff, dark, 0, 0.022, 0, Math.PI / 2);
-    put(new THREE.BoxGeometry(0.026, 0.062, 0.04), cream, 0.046, 0.018, 0);
+    // The housing: a loaf, lower at the front, with a dark lid and a stripe.
+    const loaf = new THREE.CapsuleGeometry(0.0175, 0.034, 5, 14); loaf.scale(0.82, 1, 1.1);
+    put(loaf, cream, 0.047, 0.022, 0); const lid = new THREE.CapsuleGeometry(0.0095, 0.024, 4, 10); lid.scale(0.6, 1, 1.1); put(lid, dark, 0.0595, 0.024, 0);
+    const band = new THREE.TorusGeometry(0.0172, 0.0022, 6, 18); band.scale(0.86, 1.13, 1.4); put(band, fins, 0.047, 0.004, 0, Math.PI / 2);
     put(new THREE.CylinderGeometry(0.0115, 0.0135, 0.075, 14), steel, 0.053, -0.035, 0);
     for (let i = 0; i < 4; i++) put(new THREE.CylinderGeometry(0.0185, 0.0185, 0.0035, 14), fins, 0.053, -0.018 - i * 0.0095, 0);
     put(new THREE.CylinderGeometry(0.0155, 0.0125, 0.013, 14), dark, 0.053, -0.073, 0);
@@ -62,7 +65,7 @@ export class CutterFx {
     for (let k = 0; k < 3; k++) { at.push(-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k); ix.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(ix);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...this.u, ...world.pipe.depthUniforms, uDetail: { value: world.tex.detail } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { ...this.u, ...world.pipe.depthUniforms, uDetail: { value: world.tex.detail } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: /* glsl */ `
         uniform vec3 uA, uB; uniform vec4 uK; varying vec3 vP; varying vec2 vQ; flat varying float vS; varying float vL;
         void main() {
@@ -71,7 +74,7 @@ export class CutterFx {
             vec3 m = mix(a, b, position.y * 0.5 + 0.5), d = normalize(b - a), s = normalize(cross(d, m)); float w = max(0.085 + 0.05 * uK.y, -m.z * 0.004);
             vP = m + s * position.x * w;
           } else {
-            vec3 c = position.z < 1.5 ? a : b; float r = position.z < 1.5 ? 0.1 : 0.5 + 0.3 * uK.y; r = max(r, -c.z * 0.012);
+            vec3 c = position.z < 1.5 ? a : b; float r = position.z < 1.5 ? 0.06 : 0.5 + 0.3 * uK.y; r = max(r, -c.z * 0.012);
             vP = c + vec3(position.xy * r, 0.0) - normalize(c) * (position.z < 1.5 ? 0.0 : 0.12);
           }
           gl_Position = projectionMatrix * vec4(vP, 1.0);

@@ -67,7 +67,7 @@ export class Lode {
   constructor(readonly spec: Kind, readonly works: Workings, slot: Slot, private kept: LodeKept) {
     this.slot = slot;
     const n = FORM_PIECES[spec.form], worth = ITEM[spec.ore]?.worth ?? 10;
-    this.full = (spec.form === 'mother' ? 1.7 : 0.95) * spec.size * (1 + 0.25 * saturate(worth / 150));
+    this.full = (spec.form === 'mother' ? 2.8 : 1.75) * spec.size * (1 + 0.25 * saturate(worth / 150));
     this.hp = Array.from({ length: n }, () => this.full);
     this.up = V(0, 1, 0).applyQuaternion(slot.quat);
     const self = this;

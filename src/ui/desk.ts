@@ -359,7 +359,7 @@ export class Desk {
     name.setAttribute('aria-label', 'Name for the ship');
     return [
       el('h3', '', `Modifications: ${d.model.name}`),
-      el('p', 'desk-tip', shut ? 'Dock at a station or land in a city to buy parts or change ships.' : 'Parts stay with the ship they are fitted to. Repairs and missiles are free wherever you park.'),
+      el('p', 'desk-tip', shut ? 'Dock at a station or land in a city to buy parts or change ships.' : 'Parts stay with the ship they are fitted to. Repairs and missiles are free wherever you park, and with nobody about the ship prints itself half a rack.'),
       el('ul', 'desk-list', ...FITS.map((f) => {
         const n = fit.fits[f.id], cost = d.upgradeCost(f.id);
         return el('li', '', el('div', 'grow', el('b', '', f.name), el('span', '', `${f.note} ${f.per}.`)), el('span', 'desk-pips', ...f.costs.map((_, i) => el('i', i < n ? 'on' : ''))), cost === null ? el('span', 'num', 'As good as it gets') : el('span', 'num', cr(cost)), cost !== null && this.act(`Fit level ${n + 1}`, () => { d.upgrade(f.id); this.tell(`${f.name} at level ${n + 1}`); }, poor(cost), 'primary'));

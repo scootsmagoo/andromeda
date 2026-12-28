@@ -57,7 +57,7 @@ export const FITS: readonly Fit[] = [
   { id: 'armour', name: 'Armour', note: 'More hull between you and the view.', per: '+30% hull a level', costs: [2000, 7500, 22_000, 60_000] },
   { id: 'engine', name: 'Engines', note: 'Faster everywhere, and quicker to turn.', per: '+12% speed and turning a level', costs: [3500, 12_000, 34_000] },
   { id: 'reactor', name: 'Reactor', note: 'Power for the guns.', per: '+30% energy a level', costs: [3000, 10_000, 28_000] },
-  { id: 'rack', name: 'Missile rack', note: 'They find their own way. Refilled at any port.', per: '+4 missiles a level', costs: [4000, 11_000, 25_000] },
+  { id: 'rack', name: 'Missile rack', note: 'They find their own way, once told where. Refilled at any port.', per: '+4 missiles and a flare a level', costs: [4000, 11_000, 25_000] },
 ];
 /** Bigger ships need bigger parts. */
 export const fitScale = (m: Model) => Math.max(1, Math.pow(m.length / 17, 0.55));

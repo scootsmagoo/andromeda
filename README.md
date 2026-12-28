@@ -47,7 +47,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Left mouse, Z | Fire | Q | Draw or holster a weapon |
 | Right mouse, R | Missile | Mouse, R | With a weapon out: fire, aim, reload |
 | T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
-| Q | Fly to the ship picked out and stay beside it | | |
+| Q | Fly to the ship picked out and stay beside it | T | Talk to crew beside you. E does too, when it has nothing else to do |
 | J | Pulse drive to the target | H | Lamp |
 | N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |

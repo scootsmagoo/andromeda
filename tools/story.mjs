@@ -1,5 +1,5 @@
 // Plays the crew, the ship's insides and the whole story with no human.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/story.mjs [part ...]   Parts: home crew party call stone wren lair engine bell end-amend end-silence end-keep journal
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/story.mjs [part ...]   Parts: home crew party company call stone wren lair engine bell end-amend end-silence end-keep journal
 import { marine } from './dev/marine.mjs';
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
@@ -68,6 +68,23 @@ export default async (page, shot, base, args) => {
     await go('hire', async () => { const g = andromeda; await tap('Digit1'); await run(2); return [g.save.purse.hands, toasts(), g.locals.people.waiting(g.focus()).map((q) => q.guest.name), g.cabin.mates?.heads().map((m) => m.name)]; });
     await go('stroll', async () => { const g = andromeda; await run(5, 1 / 30, (g) => g.input.fake('KeyW', true)); g.input.fake('KeyW', false); g.input.fake('KeyS', false); await run(1); return g.cabin.mates.heads().map((m) => +m.pos.distanceTo(g.focus()).toFixed(1)); });
     await see('c2-follow');
+  }
+  // Somebody at the player's elbow must never take E away from the world. T is theirs.
+  if (part('company')) {
+    await page.evaluate(() => {
+      const g = andromeda;
+      window.elbow = () => { const s = g.cabin.mates.walk.souls.find((q) => q.live && !g.cabin.mates.hidden.has(q.id)); s?.pos.copy(g.walker.pos).add(new V(0.7, 0, 0).applyQuaternion(g.walker.on.body ? g.flight.quat : new g.flight.quat.constructor())); return !!s; };
+      window.press = async (c) => { const there = elbow(); await run(0.04); const p = prompts(); elbow(); await tap(c); const l = lines(), out = [there, p, c, g.mode, !!g.cars.at, Array.isArray(l) ? l[0] : l]; g.hush(); await run(0.1); return out; };
+      g.save.purse.hands = ['tamsin'].map((id) => ({ id, since: 0, past: 0, spoke: -999, party: true }));
+    });
+    await go('at the seat', async () => { const g = andromeda; if (g.walker) g.board(); open(); await run(0.3); await tap('KeyK'); await until((g) => g.cabin.home.ready, 60); await run(1); const h = g.cabin.home, sit = () => stand(h.seat.pos.clone(), new V(0, 0, -1)); sit(); return [await press('KeyT'), await press('KeyE')]; });
+    await go('on a station', async () => {
+      const g = andromeda; await dockAt(g.locals.stations.find((s) => s.def.posts !== 0)); await until((g) => g.cabin.mates?.heads().length > 0, 20); const out = [];
+      const near = (p) => stand(p.pos.clone().addScaledVector(p.face, 1.6), p.face.clone().negate());
+      const k = g.locals.people.clerks.find((c) => c.role && !c.guest); if (k) { near(k.post); await run(0.3); out.push(await press('KeyE')); near(k.post); out.push(await press('KeyT')); }
+      const o = g.walker.on; stand(o.offset ? new V().copy(g.walker.pos).add(new V(0, 0, 9)) : g.walker.pos.clone(), new V(0, 0, 1)); await run(0.3); out.push(await press('KeyE')); return out;
+    });
+    await go('at the ship', async () => { const g = andromeda; g.board(); await run(0.5); await tap('KeyE'); await until((g) => g.cabin.mates?.heads().length > 0, 20); await run(0.5); return [await press('KeyT'), await press('KeyE')]; });
   }
   if (part('party')) {
     await go('board with two', async () => {

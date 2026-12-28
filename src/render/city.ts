@@ -312,6 +312,10 @@ export class City {
     const ring = this.rings[0], t = ring?.tiles.get((o.face * 8192 + Math.floor(o.cx / ring.tile)) * 8192 + Math.floor(o.cy / ring.tile));
     if (ring && t) this.again(ring, t);
   }
+  /** Raises a block's houses again in every ring, once they have been mended. */
+  rebuild(o: Block) {
+    for (const ring of this.rings) { const t = ring.trim ? undefined : ring.tiles.get((o.face * 8192 + Math.floor(o.cx / ring.tile)) * 8192 + Math.floor(o.cy / ring.tile)); if (t) this.again(ring, t); }
+  }
   private again(ring: Ring, old: Tile) {
     const t: Tile = { key: old.key, group: new THREE.Group(), geos: [], full: [], plain: [], dist: old.dist, dead: false, soup: null, lamps: [], pools: null, old };
     ring.tiles.set(t.key, t);

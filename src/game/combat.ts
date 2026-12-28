@@ -217,7 +217,9 @@ export class Combat {
   private launch(craft: PlayerCraft, f: Flight, punch: number) {
     const fit = this.deals.fitout, foe = this.foe;
     if (this.reload > 0) return;
-    if (!foe || fit.missiles <= 0 || foe.pos.distanceTo(f.pos) > MISSILE.range) {
+    // With nobody in the sights it goes where the nose points, if there is a wall there.
+    const dumb = !foe && this.ord.wall(f.pos, a.set(0, 0, -1).applyQuaternion(f.quat).clone(), 2600) < 2600;
+    if ((!foe && !dumb) || fit.missiles <= 0 || (foe && foe.pos.distanceTo(f.pos) > MISSILE.range)) {
       this.audio.dry();
       this.reload = 0.4;
       return;
@@ -225,7 +227,7 @@ export class Combat {
     fit.missiles--;
     this.reload = 0.55;
     const side = fit.missiles % 2 ? 1 : -1, at = V().set(side * craft.radius * 0.25, -craft.radius * 0.1, -craft.radius * 0.3).applyQuaternion(f.quat).add(f.pos);
-    this.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: at, vel: f.vel.clone(), dir: V().set(side * 0.12, -0.03, -1).normalize().applyQuaternion(f.quat), damage: MISSILE.damage * punch, range: MISSILE.range, speed: MISSILE.speed, target: foe, css: SHOT_CSS.missile });
+    this.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: at, vel: f.vel.clone(), dir: V().set(dumb ? 0 : side * 0.12, dumb ? 0 : -0.03, -1).normalize().applyQuaternion(f.quat), damage: MISSILE.damage * punch, range: MISSILE.range, speed: MISSILE.speed, target: foe, css: SHOT_CSS.missile });
     this.audio.shot('missile', 1, true);
   }
   private turrets(dt: number, craft: PlayerCraft, f: Flight, foe: Foe | null, punch: number) {

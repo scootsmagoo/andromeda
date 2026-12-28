@@ -304,12 +304,12 @@ export class CityLayout {
   wreck(w: Wreck): Wreck {
     const l = this.wrecks.get(w.k) ?? [], i = l.findIndex((q) => q.s === w.s && (q.x === w.x || Math.hypot(q.x - w.x, q.z - w.z) < 60)), out = i < 0 ? w : merge(l[i]!, w);
     this.wrecks.set(w.k, i < 0 ? [...l, out] : l.map((q, j) => (j === i ? out : q)));
-    this.cache.delete(w.k);
-    this.lastKey = -1;
-    this.last = null;
-    this.version++;
+    this.refresh(w.k);
     return out;
   }
+
+  /** Time has changed something in a block: work it out again when next asked. */
+  refresh(k: number) { this.cache.delete(k); this.lastKey = -1; this.last = null; this.version++; }
 
   private solidity = new WeakMap<Block, readonly Vol[]>();
   /** Everything in a block that a ship can fly into: its buildings, and streets in the air to the next. */

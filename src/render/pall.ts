@@ -21,7 +21,7 @@ interface Bit {
   /** Creeps along the ground and turns at walls. */
   crawl: boolean; d: number;
 }
-export interface PuffSpec { kind?: Puff; dur: number; s0: number; s1: number; rgb?: readonly [number, number, number]; alpha?: number; heat?: number; drag?: number; lift?: number; wind?: number; crawl?: boolean }
+export interface PuffSpec { kind?: Puff; dur: number; s0: number; s1: number; rgb?: readonly [number, number, number]; alpha?: number; heat?: number; drag?: number; lift?: number; wind?: number; crawl?: boolean; /** Seconds it has been in the air already. */ age?: number }
 
 const VERT = /* glsl */ `
 attribute vec4 aA, aB, aC, aD; uniform vec2 uRes; uniform vec3 uUp;
@@ -48,7 +48,7 @@ const FRAG = /* glsl */ `
 varying vec2 vQ, vRot; varying vec4 vC, vD; varying float vS, vW;
 uniform vec2 uRes; uniform float uGain, uTime; uniform highp sampler3D uVol; uniform vec3 uSunV, uSunE, uStarAmb, uSkyAmb, uUp;
 ${DEPTH_GLSL}
-float puffAt(vec3 p) { return textureLod(uVol, p, 0.0).r * 0.66 + textureLod(uVol, p * 2.9 + 0.31, 0.0).g * 0.34; }
+float puffAt(vec3 p) { return textureLod(uVol, p, 0.0).r * 0.76 + textureLod(uVol, p * 2.3 + 0.31, 0.0).g * 0.24; }
 vec3 ramp(float h) { return vec3(1.0, 0.1, 0.01) * smoothstep(0.05, 0.5, h) * 1.2 + vec3(1.0, 0.34, 0.045) * smoothstep(0.32, 0.8, h) * 2.8 + vec3(1.0, 0.75, 0.4) * smoothstep(0.75, 1.3, h) * 5.0; }
 void main() {
   float r = length(vQ), room = viewDepth(gl_FragCoord.xy / uRes) - vW, kind = vC.w, age = vD.z;
@@ -59,8 +59,8 @@ void main() {
     float n = puffAt(at), body = (1.0 - r * r) * 1.35 + (n - 0.56) * (2.1 + age) - 0.34 - age * 0.3, a = smoothstep(0.0, 0.62, body) * vD.y * smoothstep(0.0, 0.5, room / vD.w + 0.1);
     if (a < 0.004) discard;
     // Thinner toward the sun than here means this face is lit.
-    float lee = puffAt(at + sun * 0.055), lit = clamp(0.42 + (n - lee) * 3.4 + dot(vec3(q, z), sun) * 0.42, 0.0, 1.0), thin = 1.0 - smoothstep(0.0, 0.9, body), back = pow(max(-uSunV.z, 0.0), 3.0) * thin;
-    float top = dot(vec3(vQ, z), uUp) * 0.5 + 0.5; vec3 c = vC.rgb * (uSunE * (lit * lit * 0.3 + back * 0.35) + (uStarAmb + uSkyAmb * 0.75) * (0.45 + 0.75 * top) * (0.7 + 0.6 * n));
+    float lee = puffAt(at + sun * 0.075), lit = clamp(0.42 + (n - lee) * 2.7 + dot(vec3(q, z), sun) * 0.42, 0.0, 1.0), thin = 1.0 - smoothstep(0.0, 0.9, body), back = pow(max(-uSunV.z, 0.0), 3.0) * thin;
+    float top = dot(vec3(vQ, z), uUp) * 0.5 + 0.5; vec3 sky = uStarAmb + uSkyAmb * 0.75; sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.5, 0.2))) * vec3(1.06, 1.0, 0.92), 0.6); vec3 c = vC.rgb * (uSunE * (lit * lit * 0.42 + back * 0.35) + sky * (0.45 + 0.75 * top) * (0.7 + 0.6 * n));
     // Fire under it, and in it while it is young.
     float h = vD.x * (0.25 + 1.5 * smoothstep(0.42, 0.72, n)) * (0.7 + 0.5 * z); vec3 fire = ramp(h) + vC.rgb * vec3(3.2, 0.95, 0.22) * max(vD.x, 0.0) * (1.0 - top) * 1.6;
     gl_FragColor = vec4((c + fire * uGain) * a, a); return;
@@ -122,6 +122,7 @@ export class Pall {
     const m = this.spare.pop() ?? ({} as Bit), c = s.rgb ?? WHITE;
     m.kind = s.kind ?? Puff.Smoke; m.x = p.x - this.base.x; m.y = p.y - this.base.y; m.z = p.z - this.base.z; m.vx = v.x; m.vy = v.y; m.vz = v.z;
     m.drag = s.drag ?? 0.8; m.lift = s.lift ?? 0; m.wind = s.wind ?? 0.6; m.t = 0; m.dur = s.dur; m.s0 = s.s0; m.s1 = s.s1; m.r = c[0]; m.g = c[1]; m.b = c[2]; m.alpha = s.alpha ?? 1; m.heat = s.heat ?? 0; m.seed = Math.random(); m.crawl = !!s.crawl; m.d = 0;
+    if (s.age) { if (s.age >= m.dur) { this.spare.push(m); return; } up.copy(p).normalize(); m.t = s.age / m.dur; for (let i = 0; i < 12; i++) this.drift(m, s.age / 12); }
     this.bits.push(m);
   }
 
@@ -136,12 +137,15 @@ export class Pall {
       const m = B[i]!;
       m.t += dt / m.dur;
       if (m.t >= 1) { this.spare.push(m); B[i] = B[B.length - 1]!; B.pop(); continue; }
-      const k = Math.exp(-m.drag * dt), W = m.wind * (1 - k), L = m.lift * dt;
-      m.vx = m.vx * k + this.wind.x * W + up.x * L; m.vy = m.vy * k + this.wind.y * W + up.y * L; m.vz = m.vz * k + this.wind.z * W + up.z * L;
       if (m.crawl && (this.tick + i) % 6 === 0) this.creep(m);
-      m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+      this.drift(m, dt);
     }
     this.draw();
+  }
+  private drift(m: Bit, dt: number) {
+    const k = Math.exp(-m.drag * dt), W = m.wind * (1 - k), L = m.lift * dt;
+    m.vx = m.vx * k + this.wind.x * W + up.x * L; m.vy = m.vy * k + this.wind.y * W + up.y * L; m.vz = m.vz * k + this.wind.z * W + up.z * L;
+    m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
   }
   /** Dust runs along the street rather than through the house. */
   private creep(m: Bit) {
@@ -177,7 +181,7 @@ export class Pall {
       C[o] = m.r * k; C[o + 1] = m.g * k; C[o + 2] = m.b * k; C[o + 3] = m.kind;
       if (m.kind === Puff.Ember) { D[o] = m.vx * 0.035; D[o + 1] = m.vy * 0.035; D[o + 2] = m.vz * 0.035; } else { D[o] = (m.seed - 0.5) * 1.6; D[o + 1] = 0; D[o + 2] = 0; }
       D[o + 3] = m.seed;
-      E[o] = m.heat * (1 - u) ** 1.6; E[o + 1] = m.alpha * Math.min(1, u * (smoke ? Math.max(6, m.dur * 1.6) : 7) + (smoke ? 0.12 : 0)) * (1 - smoothstep(smoke ? 0.45 : 0.6, 1, u)); E[o + 2] = u; E[o + 3] = smoke ? size * 0.8 : Math.max(size * 0.3, 0.3);
+      E[o] = m.heat * Math.exp(-u * m.dur * 0.42) * (1 - u); E[o + 1] = m.alpha * Math.min(1, u * (smoke ? Math.max(6, m.dur * 1.6) : 7) + (smoke ? 0.12 : 0)) * (1 - smoothstep(smoke ? 0.45 : 0.6, 1, u)); E[o + 2] = u; E[o + 3] = smoke ? size * 0.8 : Math.max(size * 0.3, 0.3);
     }
     this.mesh.geometry.instanceCount = i;
     this.mesh.visible = true;

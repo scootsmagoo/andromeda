@@ -32,6 +32,7 @@ import { Beacons } from '../render/beacons';
 import { Cars, modelName } from './cars';
 import { Desk, type Place, type Story, type Tab, type Way } from '../ui/desk';
 import { Menus } from '../ui/menus';
+import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Armed } from './armed';
 import { Audio } from './audio';
@@ -45,6 +46,7 @@ import { Doom } from './doom';
 import { Flight, berthing, lookQuat, type Mark } from './flight';
 import { DeckFooting, GroundFooting, type Footing } from './footing';
 import { Hail } from './hail';
+import { Havoc, type Crash } from './havoc';
 import { Hands } from './hands';
 import { Input } from './input';
 import { Locals, STATION_LABEL } from './locals';
@@ -241,6 +243,13 @@ export class Game {
     const at = this.flight.quat, half = new THREE.Vector3();
     this.me = { id: 'player', pos: this.flight.pos, vel: this.flight.vel, radius: 9, side: -2, at, half, alive: false };
     this.combat.onDeath = () => this.die();
+    this.havoc = new Havoc({
+      world, flight: this.flight, combat: this.combat, deals: this.deals, audio: this.audio, me: () => this.me, ledger: this.save.wrecks, star: () => encodeAddress(this.world.sys.star),
+      town: () => this.downtown.here, home: () => this.homes.here, street: () => this.locals.people?.street ?? null,
+      tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save),
+    });
+    this.flight.hard = this.havoc;
+    this.wallMark = new Proximity(this.hud.root);
     this.combat.ord.onHit = (t, damage, point, shot) => {
       if (t.id === 'player') this.combat.take(damage, point, this.me);
       else if (t.id === 'flag') this.command.take(damage, point);
@@ -446,13 +455,17 @@ export class Game {
     this.hud.toast('Switched back on', doc ? 'Your medic had you running again before anybody found your wallet.' : fee ? `They helped themselves to ${cr(fee)} for the carpets.` : 'You had nothing worth taking. They left a biscuit.');
     storeSave(this.save);
   }
-  private die() {
+  private crash: Crash | null = null;
+  private havoc!: Havoc;
+  private wallMark!: Proximity;
+  private die(crash: Crash | null = null) {
     if (this.mode !== 'ship') return;
+    this.crash = crash;
     const f = this.flight;
     this.mode = 'dead';
     this.gone = 0;
     this.me.alive = false;
-    this.combat.ord.explode(f.pos.clone(), f.vel.clone(), Math.max(26, this.ship.radius * 1.4));
+    if (!crash) this.combat.ord.explode(f.pos.clone(), f.vel.clone(), Math.max(26, this.ship.radius * 1.4));
     this.ship.setVisible(false);
     this.locals.traffic?.calm();
     f.auto = false;
@@ -466,6 +479,9 @@ export class Game {
     if (this.walker && this.boarding.deck) return this.thrownOut();
     const c = this.command.ship, near = [...this.locals.stations].sort((x, y) => x.pos.distanceTo(this.flight.pos) - y.pos.distanceTo(this.flight.pos))[0], deck = c ?? near;
     const fee = this.deals.lose();
+    const crash = this.crash;
+    this.crash = null;
+    this.havoc.leave();
     this.mode = 'ship';
     this.ship.setVisible(true);
     this.combat.clear();
@@ -481,6 +497,10 @@ export class Game {
     this.hud.show(!this.hidden);
     this.hud.announce('You are still here', deck ? `Somebody fished your core out of the wreck and brought it to ${deck.def.name}.` : 'You drifted for a while. Then somebody came by.', 7);
     this.hud.toast('New body, same Claude', `The cargo is gone, and the salvage crew asked for ${cr(fee)}.`);
+    if (crash) {
+      this.hud.toast(crash.how >= 2 ? 'On the evening news' : 'About your landing', crash.line);
+      if (crash.fee) this.hud.toast('A bill from the city', `${cr(crash.fee)}, for ${['the paintwork', 'a new wall and some floors', 'the top half of a building', 'one building', 'one house'][crash.how]}.`);
+    }
     storeSave(this.save);
   }
 
@@ -1759,6 +1779,7 @@ export class Game {
   private leaveBody() {
     this.cars.clear();
     this.lift = null;
+    this.havoc.far();
     this.near?.life.dispose();
     this.near?.stones.dispose();
     this.near = null;
@@ -1782,8 +1803,10 @@ export class Game {
       this.homes.near(b);
       const c = this.locals.city!;
       this.flight.city = c.layout.empty ? null : c.layout;
+      this.havoc.near(c);
     }
     this.locals.city?.update(dt, this.time, f);
+    this.havoc.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, this.time);
     this.flight.plot = this.homes.here;
     this.homes.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, { focus: f, cam: this.camPos, time: this.time, foot: this.mode === 'foot' && !!this.walker?.on.body });
     if (this.mode !== 'title' && this.mode !== 'warp') this.downtown.update(dt, { focus: f, cam: this.camPos, time: this.time, body: this.near?.body ?? null, feet: this.mode === 'foot' && this.walker?.on.body ? this.cars.at?.pos ?? this.walker.pos : null, driving: !!this.cars.at });
@@ -1804,6 +1827,8 @@ export class Game {
       this.walker.camera(this.camPos, this.camQuat, dt);
       fov = 64 + this.walker.speed * 0.5;
       if (this.armed.drawn && this.armed.fight) fov = this.armed.fight.fov(66);
+    } else if (this.mode === 'dead' && this.crash && this.havoc.view(this.camPos, this.camQuat)) {
+      fov = 58;
     } else if (this.ship.cockpit) {
       this.camPos.copy(this.ship.eye).applyQuaternion(f.quat).add(f.pos);
       this.camQuat.copy(f.quat);
@@ -1833,7 +1858,7 @@ export class Game {
       }
       fov = 60 + f.boost * 9 + f.pulse * 14;
     }
-    const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.doom.shake * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
+    const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.havoc.shake + this.doom.shake * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
     if (sh > 0.002) {
       const n = (s: number) => Math.sin(this.time * 47 * s) * Math.sin(this.time * 31.7 * s + s * 9);
       this.camQuat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(n(1) * sh * 0.016, n(1.31) * sh * 0.016, n(0.83) * sh * 0.02)));
@@ -1881,7 +1906,7 @@ export class Game {
     else if (this.mode === 'helm') this.stepHelm(dt);
     else if (this.mode === 'dead') {
       f.vel.set(0, 0, 0);
-      if ((this.gone += dt) > (this.walker ? 3.2 : 4.5)) this.revive();
+      if ((this.gone += dt) > (this.walker ? 3.2 : this.crash?.secs ?? 4.5) || (this.crash && this.gone > 2.5 && i.pressed('Space', 'Enter'))) this.revive();
     }
     else if (this.mode === 'warp') this.stepWarp(dt);
     else f.vel.set(0, 0, 0);
@@ -2029,6 +2054,8 @@ export class Game {
     if (this.mode === 'title' || this.mode === 'warp' || this.mode === 'dead') return;
     const marks: Marker[] = [], helm = this.mode === 'helm', c = this.command;
     this.showFight(marks);
+    const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
+    this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
     h.setGoal((this.walker?.on.body && this.downtown.goal()) || goal);
     if (this.walker && this.cabin.inside) this.showHome(marks);

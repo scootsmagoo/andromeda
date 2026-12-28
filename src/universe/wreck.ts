@@ -75,7 +75,7 @@ export function grade(vs: readonly Vol[], y: number, P: number, kind: Block['kin
   return { how: How.hole, cut: Infinity, r };
 }
 /** Gunfire adds up. The same building, after `hurt` points of it. */
-export const worn = (vs: readonly Vol[], y: number, hurt: number, kind: Block['kind']) => { const g = grade(vs, y, hurt * 0.055, kind); return g.how === How.mark || g.how === How.hole ? { how: hurt > 260 ? How.hole : How.mark, cut: Infinity, r: clamp(1.2 + Math.sqrt(hurt) * 0.16, 1.2, 9) } : g; };
+export const worn = (vs: readonly Vol[], y: number, hurt: number, kind: Block['kind']) => { const g = grade(vs, y, hurt * 0.16, kind); return g.how === How.mark || g.how === How.hole ? { how: hurt > 260 ? How.hole : How.mark, cut: Infinity, r: clamp(1.2 + Math.sqrt(hurt) * 0.16, 1.2, 9) } : g; };
 
 /** Two blows to one building: the worse one decides, and nothing grows back. */
 export function merge(a: Wreck, b: Wreck): Wreck {

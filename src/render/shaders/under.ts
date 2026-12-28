@@ -46,13 +46,18 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
       float s = (float(i) + jit) / n, s1 = float(i + 1) / n; s *= s; s1 *= s1; float r = s * reach, ds = (s1 - prev) * reach; prev = s1;
       vec3 p = rd * r; float dp = d0 - mu * r;
       if (sunny > 0.004 && dp > 0.0) rays += exp(-C * r - K * dp) * (shaft(flatAt(p) - slope * dp, t) - 0.3) * smoothstep(0.0, 2.5, dp) * exp(-dp * 0.024) * ds;
-      if (uTorch.w > 0.0) {
-        vec3 q = p - uTorch.xyz; float l = max(length(q), 0.25), a = dot(q / l, uTorchD.xyz);
-        glow += exp(-C * (r + l)) * smoothstep(uTorchD.w, mix(uTorchD.w, 1.0, 0.55), a) / (l * l + 1.6) * ds;
-      }
     }
     fog = max(fog + uScat * Es * rays * C * (0.45 + 2.6 * pow(toward, 4.0)) * 1.7, fog * 0.6);
-    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.08;
+    if (uTorch.w > 0.0) {
+      // Steps laid out by angle as seen from the lamp, so that they are thick where the light is and none of them is wasted.
+      float mid = dot(uTorch.xyz, rd), D = sqrt(max(dot(uTorch.xyz, uTorch.xyz) - mid * mid, 0.0) + 0.5), th0 = atan(-mid / D), th1 = atan((min(L, 60.0) - mid) / D);
+      for (int i = 0; i < uRays; i++) {
+        float r = max(mid + D * tan(mix(th0, th1, (float(i) + jit) / n)), 0.0); vec3 q = rd * r - uTorch.xyz; float l = max(length(q), 0.05);
+        glow += exp(-C * (r + l)) * smoothstep(uTorchD.w, mix(uTorchD.w, 1.0, 0.7), dot(q / l, uTorchD.xyz));
+      }
+      glow *= (th1 - th0) / (D * n);
+    }
+    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.05;
   }
 
   vec3 c;

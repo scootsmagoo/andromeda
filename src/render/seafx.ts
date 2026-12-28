@@ -18,12 +18,12 @@ export class SeaFx {
   private u: Record<string, THREE.IUniform>;
   private cam = new THREE.Vector3(); private drift = new THREE.Vector3(); private o = new THREE.Vector3(1e12, 0, 0); private a = new THREE.Vector3(); private b = new THREE.Vector3();
   // Bubbles, planet axes from `o`.
-  private n = 0; private p = new Float32Array(MOST * 3); private v = new Float32Array(MOST * 3); private s = new Float32Array(MOST); private age = new Float32Array(MOST); private life = new Float32Array(MOST);
+  private n = 0; private p = new Float32Array(MOST * 3); private v = new Float32Array(MOST * 3); private s = new Float32Array(MOST); private age = new Float32Array(MOST); private life = new Float32Array(MOST); private mud = new Uint8Array(MOST);
   private aP: THREE.InstancedBufferAttribute; private aK: THREE.InstancedBufferAttribute;
   constructor(private world: World, readonly body: PlanetBody) {
     const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
     const U = body.view.under, glow = body.def.flora?.glow ?? 0;
-    this.u = { ...body.lit, ...world.pipe.depthUniforms, uBeamC: U.uBeamC, uScat: U.uScat, uTorch: U.uTorch, uTorchD: U.uTorchD, uVW: { value: new THREE.Matrix3() }, uTime: { value: 0 }, uOff: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() }, uGlow: { value: body.def.type === 'exotic' ? 0.5 + glow : 0.12 } };
+    this.u = { ...body.lit, ...world.pipe.depthUniforms, uBeamC: U.uBeamC, uScat: U.uScat, uTorch: U.uTorch, uTorchD: U.uTorchD, uVW: { value: new THREE.Matrix3() }, uTime: { value: 0 }, uOff: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() }, uDetail: { value: world.tex.detail }, uSand: { value: new THREE.Color(...body.def.palette.sand) }, uGlow: { value: body.def.type === 'exotic' ? 0.5 + glow : 0.12 } };
     const blend = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
     const g = quad(), base = new Float32Array(MOTES * 4);
     for (let i = 0; i < MOTES; i++) base.set([(i * 0.8191725134) % 1, (i * 0.6710436067) % 1, (i * 0.5497004779) % 1, (i * 0.7548776662) % 1], i * 4);
@@ -60,21 +60,25 @@ export class SeaFx {
     this.air = new THREE.Mesh(h, new THREE.ShaderMaterial({
       ...blend, uniforms: this.u,
       vertexShader: /* glsl */ `
-        attribute vec4 aP; attribute vec2 aK; varying vec2 vQ, vK; varying vec3 vP; uniform float uTime; uniform vec2 uRes;
+        attribute vec4 aP; attribute vec2 aK; varying vec2 vQ, vK; varying vec3 vP; varying float vMud; uniform float uTime; uniform vec2 uRes;
         void main() {
           vec4 v = modelViewMatrix * vec4(aP.xyz, 1.0); float w = aP.w, big = smoothstep(0.02, 0.09, w), wob = sin(uTime * 13.0 + aK.y * 50.0) * 0.16 * big;
-          float least = -v.z / (projectionMatrix[1][1] * uRes.y) * 1.4; vK = vec2(aK.x * min(1.0, w * w / (least * least)), big); w = max(w, least);
+          float least = -v.z / (projectionMatrix[1][1] * uRes.y) * 1.4; vMud = -aK.y; if (vMud > 0.5) { big = 0.0; wob = 0.0; } vK = vec2(aK.x * min(1.0, w * w / (least * least)), big); w = max(w, least);
           // Small ones are round. Big ones are flat mushrooms with a mind of their own.
           vQ = position.xy; vP = v.xyz; v.xy += position.xy * w * vec2(1.0 + 0.35 * big + wob, 1.0 - 0.3 * big - wob); gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vQ, vK; varying vec3 vP; uniform vec2 uRes; uniform vec3 uScat;
+        varying vec2 vQ, vK; varying vec3 vP; varying float vMud; uniform vec2 uRes; uniform vec3 uScat, uSand; uniform sampler2D uDetail;
         ${LIT_PARS}
         ${DEPTH_GLSL}
         ${HAZE}
         void main() {
           float r = length(vQ); if (r > 1.0) discard; float gap = viewDepth(gl_FragCoord.xy / uRes) + vP.z; if (gap < -0.02) discard;
           vec3 up = normalize(-uPC), n = vec3(vQ, sqrt(1.0 - r * r)); vec3 E = sunAt(vP), S = skyAt(vP, up), T = torchOn(vP);
+          if (vMud > 0.5) {
+            float q = texture2D(uDetail, vQ * 0.23 + vMud * 7.0).r, a = smoothstep(1.0, 0.15, r + (q - 0.5) * 0.9) * vK.x * 0.42 * clamp(gap / 0.25, 0.0, 1.0) * smoothstep(0.2, 0.9, -vP.z); vec3 k = exp(-uBeamC * length(vP));
+            gl_FragColor = vec4(uSand * (E * 0.2 + S * 0.7 + T * 0.3) * k * a, a * k.g); return;
+          }
           float rim = pow(r, 5.0), top = dot(n, uUpV);
           // A mirror turned inside out: bright rim, a window at the top, next to nothing in the middle.
           vec3 c = (E * 0.11 + S * 0.45) * (0.75 * rim + 0.55 * smoothstep(0.55, 0.95, top) + 0.05) * mix(vec3(1.0), uScat * 7.0, 0.35) + (E * 0.5) * smoothstep(0.93, 0.995, dot(n, normalize(uSunV + vec3(0.0, 0.0, 1.0)))) + T * (0.12 * rim + 0.5 * smoothstep(0.95, 1.0, n.z));
@@ -103,8 +107,13 @@ export class SeaFx {
       const k = this.n < MOST ? this.n++ : (Math.random() * MOST) | 0, r = () => Math.random() - 0.5;
       this.p[k * 3] = at.x - this.o.x + r() * 2 * wide; this.p[k * 3 + 1] = at.y - this.o.y + r() * 2 * wide; this.p[k * 3 + 2] = at.z - this.o.z + r() * 2 * wide;
       this.v[k * 3] = (push?.x ?? 0) * (0.6 + 0.6 * Math.random()) + r() * 0.5; this.v[k * 3 + 1] = (push?.y ?? 0) * (0.6 + 0.6 * Math.random()) + r() * 0.5; this.v[k * 3 + 2] = (push?.z ?? 0) * (0.6 + 0.6 * Math.random()) + r() * 0.5;
-      this.s[k] = size * (0.35 + Math.random() ** 2 * 1.3); this.age[k] = 0; this.life[k] = 5 + Math.random() * 9;
+      this.s[k] = size * (0.35 + Math.random() ** 2 * 1.3); this.age[k] = 0; this.mud[k] = 0; this.life[k] = 5 + Math.random() * 9;
     }
+  }
+  /** Sand off the bottom, or whatever this sea keeps there: hangs, spreads and comes down again. */
+  silt(at: THREE.Vector3, n = 10, wide = 0.3) {
+    const was = this.n; this.bubble(at, Math.min(n, MOST - this.n), wide, 0.1);
+    for (let k = was; k < this.n; k++) { this.mud[k] = 1; this.s[k] = wide * (0.5 + 0.6 * Math.random()); this.life[k] = 2.5 + 3 * Math.random(); for (let i = 0; i < 3; i++) this.v[k * 3 + i]! *= 2.2 * wide + 0.6; }
   }
   get busy() { return this.n > 0; }
 
@@ -115,15 +124,15 @@ export class SeaFx {
     if (!this.n) return;
     up.copy(o).normalize();
     for (let i = 0; i < this.n; i++) {
-      const q = i * 3, s = this.s[i]!, rise = Math.min(0.62, 0.22 + s * 5.5), g = 1 - Math.exp(-dt * 3.2), w = Math.sin(time * 5 + i * 2.4) * 0.12, z = Math.cos(time * 4.3 + i * 1.7) * 0.12;
+      const q = i * 3, mud = this.mud[i]!, s = this.s[i]!, rise = mud ? 0.05 - 0.03 * this.age[i]! : Math.min(0.62, 0.22 + s * 5.5), g = 1 - Math.exp(-dt * 3.2), wob = mud ? 0.02 : 0.12, w = Math.sin(time * 5 + i * 2.4) * wob, z = Math.cos(time * 4.3 + i * 1.7) * wob;
       this.v[q]! += (up.x * rise + w * (1 - Math.abs(up.x)) - this.v[q]!) * g; this.v[q + 1]! += (up.y * rise + z * (1 - Math.abs(up.y)) - this.v[q + 1]!) * g; this.v[q + 2]! += (up.z * rise + (w - z) * 0.7 * (1 - Math.abs(up.z)) - this.v[q + 2]!) * g;
       this.p[q]! += this.v[q]! * dt; this.p[q + 1]! += this.v[q + 1]! * dt; this.p[q + 2]! += this.v[q + 2]! * dt;
-      this.age[i]! += dt; this.s[i]! *= 1 + 0.02 * dt;
+      this.age[i]! += dt; this.s[i]! *= 1 + (mud ? 0.5 / (1 + this.age[i]!) : 0.02) * dt;
       const h = this.b.set(this.p[q]! + o.x, this.p[q + 1]! + o.y, this.p[q + 2]! + o.z).length() - R;
       if (h > -0.03 || this.age[i]! > this.life[i]!) {
-        const l = --this.n; this.p.copyWithin(q, l * 3, l * 3 + 3); this.v.copyWithin(q, l * 3, l * 3 + 3); this.s[i] = this.s[l]!; this.age[i] = this.age[l]!; this.life[i] = this.life[l]!; i--; continue;
+        const l = --this.n; this.p.copyWithin(q, l * 3, l * 3 + 3); this.v.copyWithin(q, l * 3, l * 3 + 3); this.s[i] = this.s[l]!; this.age[i] = this.age[l]!; this.life[i] = this.life[l]!; this.mud[i] = this.mud[l]!; i--; continue;
       }
-      this.aP.setXYZW(i, this.p[q]!, this.p[q + 1]!, this.p[q + 2]!, s); this.aK.setXY(i, Math.min(1, this.age[i]! * 9) * Math.min(1, (this.life[i]! - this.age[i]!) * 1.5), (i * 0.618) % 1);
+      this.aP.setXYZW(i, this.p[q]!, this.p[q + 1]!, this.p[q + 2]!, s); this.aK.setXY(i, Math.min(1, this.age[i]! * 9) * Math.min(1, (this.life[i]! - this.age[i]!) * 1.5), mud ? -1 - (this.life[i]! % 1) : (i * 0.618) % 1);
     }
     this.air.geometry.instanceCount = this.n;
     for (const a of [this.aP, this.aK]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }

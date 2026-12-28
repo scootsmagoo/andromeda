@@ -13,7 +13,7 @@ type V3 = THREE.Vector3;
 interface Sort {
   kind: SeaKind; /** Metres down: starts, thick from, thick to, ends. */ deep: [number, number, number, number]; /** To the thousand square metres, at its thickest. */ thick: number;
   /** Patches: how wide, and how much of the bed is outside them, 0 to 1. */ wide: number; bare: number; /** Clings to boulders and coral heads. */ reef?: boolean;
-  size: [number, number]; range: number; max: number; near: number; /** Most drawn in full. */ fine: number; loose: number; /** Swept aside by a swimmer. */ soft?: boolean; two?: boolean; shade?: boolean; glow?: number;
+  size: [number, number]; range: number; max: number; near: number; /** Most drawn in full. */ fine: number; loose: number; /** Swept aside by a swimmer. */ soft?: boolean; /** Not there by the time anybody gets near. */ shy?: boolean; two?: boolean; shade?: boolean; glow?: number;
   /** Something to bump into: how wide and how high, before size. */ solid?: [number, number]; lean?: number;
   a: Rgb; b: Rgb; rough?: number;
 }
@@ -53,7 +53,8 @@ export class Seabed {
     return `
       vec3 ip = instanceMatrix[3].xyz; float sy = length(instanceMatrix[1].xyz);
       ${s.loose ? `transformed += seaSway(ip.xz * 0.37, position.y * sy, ${s.loose.toFixed(3)}) * aT.y / sy;` : ''}
-      ${s.soft ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, d = w - uMe; float l = length(d); w = d / max(l, 0.05) * smoothstep(uMeR, 0.0, l) * uMeR * 0.6; d = (instanceMatrix * vec4(transformed, 1.0)).xyz - uEye; l = length(d); w += d / max(l, 0.05) * smoothstep(1.5, 0.2, l) * 1.1; w *= min(aT.y, 1.0); transformed += (w * mat3(instanceMatrix)) / (sy * sy); }` : ''}`;
+      ${s.shy ? `transformed.y -= 0.75 * (1.0 - smoothstep(3.2, 5.6, length(ip - uMe) + fract(ip.x * 3.7) * 1.4));` : ''}
+      ${s.soft ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, d = w - uMe; float l = length(d); w = d / max(l, 0.05) * smoothstep(uMeR, 0.0, l) * uMeR * 0.6; d = (instanceMatrix * vec4(transformed, 1.0)).xyz - uEye; l = length(d); w += d / max(l, 0.05) * smoothstep(2.6, 0.3, l) * 1.7; w *= min(aT.y, 1.0); transformed += (w * mat3(instanceMatrix)) / (sy * sy); }` : ''}`;
   }
   private paint(s: Sort) {
     const c = (v: Rgb) => ({ value: new THREE.Color(...v) }), glow = s.glow ?? 0;
@@ -158,19 +159,19 @@ export class Seabed {
   dispose() { this.dead = true; this.work.clear(); this.root.removeFromParent(); for (const s of this.shown) { for (const m of [s.near, s.far]) m?.dispose(); s.mat.dispose(); } for (const m of this.trash) m.dispose(); }
 }
 
-const CORAL: Rgb[] = [[0.95, 0.16, 0.08], [1, 0.42, 0.07], [0.85, 0.16, 0.42], [0.95, 0.7, 0.2], [0.42, 0.24, 0.8], [1, 0.5, 0.42], [0.9, 0.3, 0.2], [0.85, 0.8, 0.62]];
+const CORAL: Rgb[] = [[0.95, 0.16, 0.08], [1, 0.42, 0.07], [0.85, 0.16, 0.42], [0.95, 0.7, 0.2], [0.75, 0.2, 0.7], [1, 0.5, 0.42], [0.9, 0.3, 0.2], [0.85, 0.8, 0.62]];
 /** What grows in one particular sea, and in which colours. */
 function palette(body: PlanetBody): Sort[] {
   const d = body.def, r = new Rng(hash32(d.seed, 0xc02a1)), odd = d.type === 'exotic', foul = d.type === 'toxic', leaf: Rgb = odd && d.flora ? d.flora.leaf : [0.2, 0.19, 0.045], hue = r.next(), pick = (i: number): Rgb => (odd ? hsl(hue + i * 0.13 + r.range(-0.05, 0.05), 0.7, 0.42) : foul ? mixRgb(CORAL[r.int(0, CORAL.length - 1)]!, [0.5, 0.48, 0.22], 0.72) : CORAL[(r.int(0, 1) + i * 3 + Math.floor(hue * 8)) % CORAL.length]!), pale = (c: Rgb, k = 0.45): Rgb => mixRgb(c, [0.85, 0.8, 0.7], k), dark = (c: Rgb, k = 0.35): Rgb => [c[0] * k, c[1] * k, c[2] * k];
   const rock = mixRgb(d.palette.rock, d.palette.low, 0.3), glow = odd ? 0.9 : foul ? 0.25 : 0.14, weed = mixRgb(leaf, [0.2, 0.17, 0.03], odd ? 0.25 : 0.6);
   const all: Sort[] = [
-    { kind: 'stone', deep: [0.8, 3, 900, 2000], thick: 20, wide: 70, bare: 0.2, size: [0.5, 2.3], range: 78, max: 420, near: 12, fine: 36, loose: 0, shade: true, solid: [0.6, 0.55], a: mixRgb(rock, [0.2, 0.19, 0.17], 0.3), b: mixRgb(rock, pick(2), 0.45), rough: 0.92, lean: 0.3 },
-    { kind: 'stack', deep: [12, 18, 600, 1500], thick: 1.1, wide: 260, bare: 0.52, size: [0.8, 1.7], range: 110, max: 60, near: 26, fine: 10, loose: 0, shade: true, solid: [1.7, 7.5], a: mixRgb(rock, [0.16, 0.16, 0.15], 0.3), b: mixRgb(rock, pick(4), 0.4), rough: 0.95, lean: 0.12 },
+    { kind: 'stone', deep: [0.8, 3, 900, 2000], thick: 20, wide: 70, bare: 0.2, size: [0.5, 2.3], range: 78, max: 420, near: 12, fine: 36, loose: 0, shade: true, solid: [0.6, 0.55], a: mixRgb(rock, [0.2, 0.19, 0.17], 0.3), b: mixRgb(rock, pick(2), 0.28), rough: 0.92, lean: 0.3 },
+    { kind: 'stack', deep: [12, 18, 600, 1500], thick: 1.1, wide: 260, bare: 0.52, size: [0.8, 1.7], range: 110, max: 60, near: 26, fine: 10, loose: 0, shade: true, solid: [1.7, 7.5], a: mixRgb(rock, [0.16, 0.16, 0.15], 0.3), b: mixRgb(rock, pick(4), 0.25), rough: 0.95, lean: 0.12 },
     { kind: 'kelp', deep: [5, 9, 22, 34], thick: foul ? 0 : 62, wide: 170, bare: 0.52, size: [0.8, 1.7], range: 80, max: 620, near: 12, fine: 64, loose: 0.085, soft: true, two: true, shade: true, a: dark(weed, 0.6), b: mixRgb(weed, [0.3, 0.23, 0.045], 0.5) },
     { kind: 'grass', deep: [1.2, 2.4, 11, 18], thick: 1500, wide: 60, bare: foul ? 0.55 : 0.46, size: [0.6, 1.25], range: 44, max: 4200, near: 14, fine: 700, loose: 0.3, soft: true, two: true, a: dark(mixRgb(leaf, [0.07, 0.16, 0.03], 0.6), 0.5), b: foul ? [0.24, 0.2, 0.05] : mixRgb(leaf, [0.17, 0.36, 0.06], 0.55) },
-    { kind: 'feather', deep: [2, 4, 24, 40], thick: 85, wide: 45, bare: 0.45, reef: true, size: [0.5, 1.15], range: 40, max: 260, near: 40, fine: 60, loose: 0.25, soft: true, two: true, a: dark(pick(1), 0.4), b: pick(1) },
+    { kind: 'feather', deep: [2, 4, 24, 40], thick: 85, wide: 45, bare: 0.45, reef: true, size: [0.5, 1.15], range: 34, max: 150, near: 34, fine: 60, loose: 0.25, soft: true, two: true, a: dark(pick(1), 0.4), b: pick(1) },
     { kind: 'fan', deep: [5, 9, 45, 80], thick: foul ? 0 : 48, wide: 90, bare: 0.42, reef: true, size: [0.6, 1.5], range: 56, max: 160, near: 14, fine: 44, loose: 0.035, shade: true, a: dark(pick(3), 0.7), b: pale(pick(3), 0.15), glow: glow * 0.6 },
-    { kind: 'branch', deep: [2, 3.5, 20, 34], thick: foul ? 6 : 85, wide: 80, bare: 0.4, reef: true, size: [0.6, 1.5], range: 52, max: 230, near: 12, fine: 44, loose: 0, shade: true, a: dark(pick(5), 0.8), b: pale(pick(5), 0.4), glow: glow * 0.5 },
+    { kind: 'branch', deep: [2, 3.5, 20, 34], thick: foul ? 6 : 85, wide: 80, bare: 0.4, reef: true, size: [0.6, 1.5], range: 52, max: 230, near: 12, fine: 44, loose: 0, shade: true, a: pick(5), b: pale(pick(5), 0.55), glow: glow * 0.5 },
     { kind: 'brain', deep: [2, 3.5, 26, 45], thick: foul ? 0 : 46, wide: 80, bare: 0.4, reef: true, size: [0.5, 2], range: 56, max: 160, near: 10, fine: 22, loose: 0, shade: true, solid: [0.45, 0.5], a: dark(pick(6), 0.45), b: pale(pick(6), 0.2) },
     { kind: 'tubes', deep: [6, 10, 70, 130], thick: 30, wide: 100, bare: 0.44, reef: true, size: [0.7, 1.7], range: 56, max: 110, near: 11, fine: 18, loose: 0, shade: true, a: dark(pick(0), 0.7), b: pale(pick(0), 0.25), glow: glow * 0.3 },
     { kind: 'barrel', deep: [9, 14, 90, 160], thick: 5, wide: 120, bare: 0.42, reef: true, size: [0.8, 1.8], range: 64, max: 50, near: 12, fine: 9, loose: 0, shade: true, solid: [0.5, 1], a: dark(pick(7), 0.5), b: pick(7) },
@@ -178,6 +179,7 @@ function palette(body: PlanetBody): Sort[] {
     { kind: 'worms', deep: [35, 60, 2000, 3000], thick: 14, wide: 60, bare: 0.5, size: [0.8, 2], range: 60, max: 160, near: 60, fine: 60, loose: 0.04, soft: true, two: true, a: [0.5, 0.47, 0.4], b: odd ? hsl(hue, 0.8, 0.5) : foul ? [0.7, 0.75, 0.12] : [0.8, 0.09, 0.05], glow: 0.7 },
     { kind: 'star', deep: [1, 2, 60, 200], thick: 9, wide: 40, bare: 0.35, size: [0.7, 1.6], range: 26, max: 40, near: 9, fine: 12, loose: 0, a: pick(1), b: pale(pick(1), 0.3), lean: 0.2 },
     { kind: 'shell', deep: [0.6, 1.4, 30, 80], thick: 22, wide: 30, bare: 0.4, size: [0.6, 1.6], range: 20, max: 60, near: 7, fine: 14, loose: 0, a: [0.55, 0.42, 0.33], b: [0.8, 0.74, 0.66], rough: 0.4, lean: 0.3 },
+    { kind: 'eels', deep: [4, 7, 40, 70], thick: 170, wide: 38, bare: 0.6, size: [0.7, 1.3], range: 38, max: 420, near: 38, fine: 420, loose: 0.22, shy: true, a: [0.3, 0.27, 0.2], b: mixRgb([0.75, 0.7, 0.55], pick(3), 0.3), lean: 0.05 },
     { kind: 'urchin', deep: [1.5, 3, 40, 90], thick: 14, wide: 35, bare: 0.45, reef: true, size: [0.7, 1.4], range: 28, max: 70, near: 28, fine: 70, loose: 0, two: true, a: [0.02, 0.012, 0.025], b: odd ? pick(3) : [0.07, 0.03, 0.08], rough: 0.35 },
   ];
   // Not every sea has everything. Rock, and something green, it does.

@@ -5,7 +5,7 @@ import type { Life } from './life';
 import { cellsAround, type Cell } from './life-mesh';
 
 /** What a kind of creature is, for whoever wants to know from outside. */
-export type Plan = 'titan' | 'jelly' | 'burrower' | 'herd' | 'hunter' | 'small' | 'shore' | 'crag' | 'flock' | 'soarer' | 'murmur' | 'shoal' | 'leaper' | 'fin' | 'deep' | 'flutter' | 'hopper' | 'firefly';
+export type Plan = 'titan' | 'jelly' | 'burrower' | 'herd' | 'hunter' | 'small' | 'shore' | 'crag' | 'flock' | 'soarer' | 'murmur' | 'shoal' | 'leaper' | 'fin' | 'deep' | 'flutter' | 'hopper' | 'firefly' | 'school' | 'ray' | 'glider' | 'medusa' | 'circler' | 'shy';
 export type Hours = 'day' | 'dusk' | 'night' | 'any';
 export interface Coat { a: Rgb; b: Rgb; belly: Rgb; glow: Rgb }
 

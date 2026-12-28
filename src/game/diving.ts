@@ -3,6 +3,7 @@ import { clamp, damp, saturate } from '../core/math';
 import type { PlanetBody } from '../render/planet';
 import { SeaFx } from '../render/seafx';
 import { Seabed } from '../render/seabed';
+import { deep as folk } from '../render/life-deep';
 import { DepthGauge } from '../ui/depth';
 import { suitDepth } from '../universe/bench';
 import { crush, plight, strain } from '../universe/pressure';
@@ -27,7 +28,8 @@ export class Diving implements Layer {
     if (!this.body.def.ocean) return;
     const w = c.walker, W = c.world, here = W.nearest === this.body, deep = here ? W.deep : 0, near = here && c.near.length() - this.body.def.radius < 60;
     if (!near && this.fx && !this.fx.busy) { this.drop(); }
-    if (near && !this.fx) { this.fx = seaFx = new SeaFx(W, this.body); this.gauge = new DepthGauge(); }
+    if (near && !this.fx) { this.fx = seaFx = new SeaFx(W, this.body); this.gauge = new DepthGauge(); this.hear(c); }
+    folk.shut = !!c.riding || !!c.room;
     this.k += ((deep > 0.04 ? 1 : 0) - this.k) * damp(9, dt);
     if (near || this.k > 0.01) c.audio.dive(this.k > 0.01 ? this.k : 0, deep);
     if (!this.fx) return;
@@ -37,6 +39,15 @@ export class Diving implements Layer {
     if (w && w.swimming && !c.room) this.shots(dt, c, w);
     this.press(dt, down, d ? d.rated : suitDepth(c.deals.p.suit), !!d);
     this.fx.update(dt, c.time, deep > 0); this.ground(dt, c, down, !!m);
+  }
+  private met = -99;
+  /** What the residents have to say, and what they stir up. */
+  private hear(c: Ctx) {
+    const near = (p: THREE.Vector3) => saturate(1 - p.distanceTo(c.near) / 30);
+    folk.silt = (p, n, size) => { this.fx?.silt(p, n, size); if (near(p) > 0.3) c.audio.rap('soft', near(p) * 0.7, 1); };
+    folk.bubble = (p, n, size) => { this.fx?.bubble(p, n, 0.4, size); c.audio.bubbles(Math.min(4, n >> 2), near(p)); };
+    folk.song = (k, big, seed) => c.audio.song(k, big, seed);
+    folk.circled = (name) => { if (c.time - this.met > 60) c.say('Something is going round you', `${name}. It has not made up its mind`, true); this.met = c.time; c.audio.groan(0.2); };
   }
   /** Splashes, on the way in and on the way out. */
   private wire(w: Walker) {
@@ -76,7 +87,7 @@ export class Diving implements Layer {
     const up = V().copy(p).normalize(), high = this.of?.swimming && !this.c.riding ? 1 : 0.4, m = V().copy(p).addScaledVector(up, high), d = V();
     for (const s of this.bed.solids(m, r)) {
       d.copy(m).sub(s.p); const y = d.dot(up), over = Math.max(0, y - s.h), k = 1 - 0.25 * saturate(y / Math.max(s.h, 0.1)); d.addScaledVector(up, -Math.min(y, s.h));
-      const l = d.length(), want = r + s.r * (over > 0 ? 0.8 : k); if (y < -0.5 || l >= want || l < 1e-4) continue;
+      const l = d.length(), want = r + s.r * (over > 0 ? 0.8 : k) * (s.h > 5 ? 1 + 0.9 * saturate(1.3 - y * 1.1 / s.r) : 1); if (y < -0.5 || l >= want || l < 1e-4) continue;
       m.addScaledVector(d, (want - l) / l);
     }
     p.copy(m).addScaledVector(up, -high);

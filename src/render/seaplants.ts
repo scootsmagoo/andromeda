@@ -7,7 +7,7 @@ import { bone, egg, sdfMesh, smin, type SdfJob } from './life-mesh';
  * Shapes for the bottom of the sea, in metres, standing on y = 0. Each vertex knows three things about itself (`aT`): how far out it is
  * from root to tip, how much of it gives way to the water, and how much it glows. Colour is somebody else's decision (seabed.ts).
  */
-export type SeaKind = 'kelp' | 'grass' | 'feather' | 'fan' | 'branch' | 'brain' | 'tubes' | 'barrel' | 'anemone' | 'stone' | 'stack' | 'star' | 'shell' | 'urchin' | 'worms' | 'grapes' | 'clam' | 'pearl';
+export type SeaKind = 'kelp' | 'grass' | 'feather' | 'fan' | 'branch' | 'brain' | 'tubes' | 'barrel' | 'anemone' | 'stone' | 'stack' | 'star' | 'shell' | 'urchin' | 'worms' | 'grapes' | 'clam' | 'pearl' | 'eels';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Make = Generator<void, THREE.BufferGeometry>;
@@ -141,7 +141,7 @@ const tubes = () => { const r = new Rng(3); return pipes(Array.from({ length: 7 
 const barrel = () => grown({ sdf: (x, y, z) => { const a = Math.atan2(z, x), r = 0.42 + 0.1 * Math.sin(clamp(y / 1.1, 0, 1) * 2.7) + 0.028 * Math.sin(a * 17), q = Math.hypot(x, z), out = Math.max(q - r, y - 1.05, -0.1 - y), hole = Math.max(q - r + 0.11 + 0.1 * (1 - clamp(y, 0, 1)), 0.25 - y); return Math.max(out, -hole) * 0.7 + (lump(x * 9, y * 9, z * 9) - 0.5) * 0.03; }, min: [-0.66, -0.12, -0.66], max: [0.66, 1.12, 0.66], cell: [0.055, 0.055, 0.055] }, (_x, y) => [clamp(y, 0, 1), 0, 0]);
 const stone = () => grown({ sdf: (x, y, z) => (egg(x, y - 0.18, z, 0.62, 0.42, 0.5) + (lump(x * 2.4 + 9, y * 2.4, z * 2.4) - 0.5) * 0.34 + (lump(x * 7, y * 7, z * 7) - 0.5) * 0.09) * 0.75, min: [-0.85, -0.16, -0.8], max: [0.85, 0.8, 0.8], cell: [0.055, 0.052, 0.055] }, (x, y, z) => [smoothstep(0.35, 0.65, lump(x * 5 + 2, y * 5, z * 5)) * smoothstep(0.05, 0.5, y), 0, 0]);
 /** A stub of something harder than what was round it: eight metres, with shelves. */
-const stack = () => grown({ sdf: (x, y, z) => { const lean = 0.35 * Math.sin(y * 0.5), w = 1.5 + 0.55 * Math.sin(y * 1.35 + 1) + 0.35 * Math.sin(y * 3.1) - 0.09 * y + 1.6 * Math.pow(clamp(1 - y / 1.7, 0, 1), 2), q = Math.hypot((x - lean) * 0.9, z) - w; return Math.max(smin(q, 99, 0.1), y - 7.7 - 0.6 * lump(x, 1, z)) * 0.55 + (lump(x * 0.9 + 4, y * 1.4, z * 0.9) - 0.5) * 0.9 + (lump(x * 2.7, y * 2.9, z * 2.7) - 0.5) * 0.28; }, min: [-3.6, -0.7, -3.6], max: [3.6, 8.9, 3.6], cell: [0.25, 0.25, 0.25] }, (x, y, z) => [smoothstep(0.42, 0.62, lump(x * 1.4 + 2, y * 1.4, z * 1.4)) * 0.9, 0, 0]);
+const stack = () => grown({ sdf: (x, y, z) => { const lean = 0.35 * Math.sin(y * 0.5), w = 2 + 0.45 * Math.sin(y * 1.35 + 1) + 0.25 * Math.sin(y * 3.1) - 0.1 * y + 1.6 * Math.pow(clamp(1 - y / 1.7, 0, 1), 2), q = Math.hypot((x - lean) * 0.9, z) - w; return Math.max(smin(q, 99, 0.1), y - 7.4 - 0.6 * lump(x, 1, z)) * 0.55 + (lump(x * 0.9 + 4, y * 1.4, z * 0.9) - 0.5) * 0.75 + (lump(x * 2.7, y * 2.9, z * 2.7) - 0.5) * 0.28; }, min: [-3.6, -0.7, -3.6], max: [3.6, 8.9, 3.6], cell: [0.25, 0.25, 0.25] }, (x, y, z) => [smoothstep(0.42, 0.62, lump(x * 1.4 + 2, y * 1.4, z * 1.4)) * 0.9, 0, 0]);
 const star = () => grown({ sdf: (x, y, z) => { let d = egg(x, y - 0.02, z, 0.06, 0.035, 0.06); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.2; d = smin(d, bone(x, y, z, [0, 0.02, 0], [Math.cos(a + 0.12) * 0.17, 0.008, Math.sin(a + 0.12) * 0.17], 0.035, 0.011), 0.025); } return d + 0.004 * Math.sin(x * 120) * Math.sin(z * 120); }, min: [-0.22, -0.03, -0.22], max: [0.22, 0.08, 0.22], cell: [0.016, 0.013, 0.016] }, (x, _y, z) => [smoothstep(0.02, 0.18, Math.hypot(x, z)), 0, 0]);
 const valve = (x: number, y: number, z: number, s: number, open: number) => { const c = Math.cos(open), q = Math.sin(open), Y = y * c - z * q, Z = y * q + z * c, rib = 1 + 0.045 * Math.cos(Math.atan2(x, Z + s * 0.25) * 22); return Math.max(Math.abs(egg(x, Y, Z - s * 0.55, s * 0.62 * rib, s * 0.26, s * 0.62 * rib)) - s * 0.035, -Y - s * 0.02); };
 const shell = () => grown({ sdf: (x, y, z) => valve(x, y, z, 0.14, 0), min: [-0.11, -0.02, -0.03], max: [0.11, 0.07, 0.19], cell: [0.011, 0.009, 0.011] }, (x, _y, z) => [0.5 + 0.5 * Math.sin(Math.hypot(x, z) * 130), 0, 0]);
@@ -164,9 +164,16 @@ function* grapes(): Make {
   }
   return k.done();
 }
+/** Half in a hole in the sand, and all of them facing the same way. */
+function* eels(): Make {
+  const k = new Skin(), pts = [0, 0.2, 0.45, 0.7, 0.86, 0.95, 1].map((t) => V(0, 0.62 * t - (t > 0.9 ? 0.02 * (t - 0.9) * 10 : 0), t > 0.7 ? 0.9 * (t - 0.7) ** 2 * 1.6 : 0));
+  k.tube(pts, (t) => 0.014 + 0.006 * smoothstep(0.75, 0.92, t) - 0.008 * smoothstep(0.93, 1, t), 7, (t) => t, (t) => t * 1.2);
+  for (const s of [-1, 1]) k.tube([V(s * 0.014, 0.592, 0.082), V(s * 0.0205, 0.594, 0.083)], () => 0.0052, 5, () => 0, () => 1.15);
+  return k.done();
+}
 function* pearl(): Make { const g = new THREE.SphereGeometry(0.055, 14, 10), n = g.getAttribute('position').count; g.translate(0, 0.15, 0.24); g.setAttribute('aT', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 1 ? 0 : 1)), 3)); g.deleteAttribute('uv'); return g; }
 
-const MAKE: Record<SeaKind, (far: boolean) => Make> = { kelp, grass, feather, fan: (far) => tree(true, far), branch: (far) => tree(false, far), brain, tubes, barrel, anemone, stone, stack, star, shell, urchin, worms, grapes, clam, pearl };
+const MAKE: Record<SeaKind, (far: boolean) => Make> = { kelp, grass, feather, fan: (far) => tree(true, far), branch: (far) => tree(false, far), brain, tubes, barrel, anemone, stone, stack, star, shell, urchin, worms, grapes, clam, pearl, eels };
 /** Drawn once and kept for good: every sea has the same shapes and none the same colours. */
 const kept = new Map<string, THREE.BufferGeometry>();
 export function* seaShape(kind: SeaKind, far = false): Make {

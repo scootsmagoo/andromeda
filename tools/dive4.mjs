@@ -13,6 +13,6 @@ export default async (page, shot, base, args) => {
   await go('turn', async () => { heading(1.6, -0.25); await run(1); }); await look(`${N}-c`);
   await go('swim', async () => { heading(0.5, 0.15); await keep('KeyW', 3); return [state(), 'ms', g.frameMs]; }); await look(`${N}-d`);
   await go('cost', async () => { const D = DV, u = D.bed.update; let t = 0, n = 0, m = 0; D.bed.update = function (...a) { const s = performance.now(); u.apply(this, a); const e = performance.now() - s; t += e; n++; m = Math.max(m, e); }; await keep('KeyW', 4); D.bed.update = u; return ['bed ms', F(t / n, 3), F(m), 'calls', w.renderer.info.render.calls, 'tris', w.renderer.info.render.triangles]; });
-  await go('bare', async () => { const was = [w.renderer.info.render.triangles]; for (const r of DV.bed.shown) for (const m of [r.near, r.far]) if (m) { const v = m.visible; m.visible = false; await run(0.05); was.push(r.s.kind + ' ' + Math.round((was[0] - w.renderer.info.render.triangles) / 1000)); m.visible = v; } DV.bed.root.visible = false; return was.join(' '); });
+  await go('bare', async () => { const was = [(w.draw(), w.renderer.info.render.triangles)]; for (const r of DV.bed.shown) for (const m of [r.near, r.far]) if (m) { const v = m.visible; m.visible = false; w.draw(); was.push(r.s.kind + ' ' + Math.round((was[0] - w.renderer.info.render.triangles) / 1000)); m.visible = v; } DV.bed.root.visible = false; return was.join(' '); });
   done();
 };

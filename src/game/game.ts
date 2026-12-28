@@ -2451,7 +2451,7 @@ export class Game {
     L.angle = r?.wide ?? 0.5; L.penumbra = r ? 1 : 0.6;
     L.distance = this.walker ? 60 : 420;
     // Water eats light, so there is more of it, in a wider and softer beam.
-    if (this.walker && this.world.deep > 0) { L.intensity *= 0.42; L.decay = 1.15; L.angle = 0.6; L.penumbra = 1; }
+    if (this.walker && this.world.deep > 0) { L.intensity *= 0.75; L.decay = 1.15; L.angle = 0.72; L.penumbra = 1; }
     if (!this.lamp) return;
     if (this.walker) L.position.set(r ? 0.5 : 0.25, r ? 0.36 : -0.2, 0).applyQuaternion(this.camQuat);
     else L.position.copy(this.ship.lampPos).applyQuaternion(this.flight.quat).add(this.ship.group.position);

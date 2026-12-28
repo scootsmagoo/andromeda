@@ -11,6 +11,8 @@ type V3 = THREE.Vector3;
 export type How = 'shot' | 'blade' | 'fire' | 'cold' | 'blast' | 'shove' | 'pull' | 'lift';
 export interface Blow { damage: number; dir: V3; at: V3; /** Metres a second. */ punch: number; how: How; arm: SmallArm; head?: boolean }
 export interface Target {
+  /** Has given up. Last on anything's list, but on it. */
+  meek?: boolean;
   /** The same thing for the same somebody, always. */
   key: object;
   mid: V3; /** About how far they reach round `mid`. */ r: number;
@@ -82,7 +84,7 @@ export class Munitions {
     else if (arm.way === 'disc') this.add('disc', arm.id, from, dir.clone().multiplyScalar(34), 4.5);
     else if (arm.way === 'swarm') {
       // Whoever is nearest the crosshair first, and round again if there are not enough of them.
-      const at = on.sight(arm.range), all = on.around(from, 70).filter((t) => !t.dead && a.copy(t.mid).sub(from).normalize().dot(dir) > 0.72 && on.arena.sight(on.eye, t.mid)).sort((p, q) => a.copy(q.mid).sub(from).normalize().dot(dir) - b.copy(p.mid).sub(from).normalize().dot(dir));
+      const at = on.sight(arm.range), all = on.around(from, 70).filter((t) => !t.dead && a.copy(t.mid).sub(from).normalize().dot(dir) > 0.72 && on.arena.sight(on.eye, t.mid)).sort((p, q) => (p.meek ? 9 : 0) - (q.meek ? 9 : 0) + a.copy(q.mid).sub(from).normalize().dot(dir) - b.copy(p.mid).sub(from).normalize().dot(dir));
       for (let i = 0; i < arm.pellets; i++) {
         const w = (i / arm.pellets) * TAU + 0.4, d = V().copy(dir).addScaledVector(side, Math.cos(w) * 0.42).addScaledVector(up, Math.sin(w) * 0.3 + 0.22).normalize(), t = this.add('missile', arm.id, from, d.multiplyScalar(rnd(9, 13)), 3.2);
         t.aim = all.length ? all[i % Math.min(all.length, arm.pellets)]! : null;
@@ -240,7 +242,7 @@ export class Munitions {
 
   private chase(t: Thing, dt: number, keep: boolean): boolean {
     const on = this.on, arm = SMALL_ARM[t.arm], sp = Math.min(38, t.vel.length() + 34 * dt), d = V().copy(t.vel).normalize();
-    if (t.aim?.dead) { const next = on.around(t.pos, 26).filter((x) => !x.dead && on.arena.sight(t.pos, x.mid))[0]; t.aim = next ?? null; }
+    if (t.aim?.dead) { const next = on.around(t.pos, 26).filter((x) => !x.dead && on.arena.sight(t.pos, x.mid)).sort((p, q) => (p.meek ? 1 : 0) - (q.meek ? 1 : 0))[0]; t.aim = next ?? null; }
     const goal = t.aim ? t.aim.mid : t.goal!;
     // They wander at first, and then remember what they came for.
     const want = V().copy(goal).sub(t.pos), l = want.length(); want.divideScalar(l || 1);
@@ -265,7 +267,7 @@ export class Munitions {
       // Never lost behind a wall for good.
       if (t.age > 4.4) { on.home(t.arm); return false; }
     } else if (t.aim && !t.aim.dead) t.vel.lerp(V().copy(t.aim.mid).sub(t.pos).normalize().multiplyScalar(34), damp(8, dt));
-    const next = (from: V3) => on.around(from, 22).filter((x) => !x.dead && !t.hit.has(x.key) && on.arena.sight(from, x.mid)).sort((p, q) => p.mid.distanceTo(from) - q.mid.distanceTo(from))[0] ?? null;
+    const next = (from: V3) => on.around(from, 22).filter((x) => !x.dead && !t.hit.has(x.key) && on.arena.sight(from, x.mid)).sort((p, q) => (p.meek ? 99 : 0) - (q.meek ? 99 : 0) + p.mid.distanceTo(from) - q.mid.distanceTo(from))[0] ?? null;
     let left = t.vel.length() * dt;
     for (let i = 0; i < 4 && left > 1e-3; i++) {
       const d = V().copy(t.vel).normalize(), wall = on.arena.ray(t.pos, d, left + 0.12), reach = wall ? Math.max(0, wall.d - 0.12) : left;

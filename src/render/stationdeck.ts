@@ -194,8 +194,7 @@ export class Deck {
       for (let i = 0; i < 9; i++) {
         const z = B + 11.7 + i * 19.4;
         for (const o of [-4.6, 0, 4.6]) k.mat(L.steel, K.metal).box(s * (W - 0.3), 10.2, z + o, 0.6, 25, 0.45, 0.06);
-        if (s > 0) { k.mat([0.18, 0.18, 0.19], K.radiator).box(W - 0.7, 20 + (i % 2) * 4, z, 1.3, 5.5, 7.5, 0.2); if (i % 2) k.at(W - 1.38, 22, z, () => k.text(this.signs, `A${i}`, 0, 0, 0, 2.2, [1, 0.96, 0.9], 0.6), -Math.PI / 2); }
-        else if (i > 5 || i < 2) k.at(-W + 0.65, 27, z, () => k.text(this.signs, `B${i}`, 0, 0, 0, 5, [1, 0.96, 0.9], 0.5), Math.PI / 2);
+        if (s > 0) { k.mat([0.18, 0.18, 0.19], K.radiator).box(W - 0.7, 20 + (i % 2) * 4, z, 1.3, 5.5, 7.5, 0.2); }
       }
     }
 
@@ -206,7 +205,7 @@ export class Deck {
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.mat(L.steel, K.metal).box(s * 10.6, 3.4 + i * 5, B + 2, 18, 0.7, 0.5, 0.12);
     k.mat(GOLD, K.hazard).box(0, 24, B + 0.9, 46, 1.3, 1.5);
     k.box(0, 0, B + 2.1, 41.4, 1.1, 0.3);
-    k.at(0, 13, B + 2.35, () => { k.text(this.signs, 'BAY 01', -10.6, 0, 0, 5.4, [1, 0.96, 0.88], 0.7); k.text(this.signs, 'CLOSED', 10.6, 0, 0, 3.4, [1, 0.96, 0.88], 0.7); });
+    k.at(0, 13, B + 2.35, () => { k.text(this.signs, 'BAY 01', -10.6, 0, 0, 5.4, [1, 0.96, 0.88], 0.7); });
     for (const s of [-1, 1]) {
       k.glow([1, 0.4, 0.08], 14).box(s * 24.6, 25, B + 1, 1, 1, 1, 0.2);
       this.lamp(s * 24.6, 25, B + 3, [1, 0.4, 0.08], 14, 16);
@@ -283,10 +282,8 @@ export class Deck {
     // Two taxi lines and a walking lane by the wall.
     this.mark(GOLD, -0.3, HALL.back + 8, 0.3, HALL.mouth);
     for (const x of [-9, 9]) for (let z = -76; z < 90; z += 6) this.mark(white, x - 0.12, z, x + 0.12, z + 3.4);
-    for (const s of [-1, 1]) { this.mark(white, s * 47 - 0.1, HALL.back + 6, s * 47 + 0.1, HALL.mouth - 2); for (let z = -70; z < 84; z += 22) this.floorText('WALK', s * 50, z, 1.6, white, s > 0 ? Math.PI : 0); }
+    for (const s of [-1, 1]) { this.mark(white, s * 47 - 0.1, HALL.back + 6, s * 47 + 0.1, HALL.mouth - 2); }
     this.mark(GOLD, -HALL.open, HALL.mouth - 5, HALL.open, HALL.mouth - 3.2, K.hazard);
-    this.floorText('NO SUIT NO STEP', -30, HALL.mouth - 8, 2.4, white);
-    this.floorText('NO SUIT NO STEP', 30, HALL.mouth - 8, 2.4, white);
     PADS.forEach(([x, z], i) => {
       this.arc(GOLD, x, z, 13.2, 13.7, 0, TAU, 72);
       this.arc(white, x, z, 15.0, 15.2, 0, TAU, 72);
@@ -386,7 +383,6 @@ export class Deck {
     for (const [a, b] of [[-1.2, -0.7], [1.2, -0.7], [-1.2, 0.7], [1.2, 0.7]] as const) k.mat([0.03, 0.03, 0.032]).rod([4 + a, 30, cz + b], [4 + a * 3.4, 19.4, cz + b * 1.6], 0.05, 5);
     k.mat([0.42, 0.26, 0.035], K.metal).box(4, 19, cz, 12, 0.5, 2.7, 0.08);
     k.mat(CARGO[2]!, K.box, 4).box(4, 16.1, cz, 12.2, 2.8, 2.9, 0.06);
-    k.at(4, 32.8, cz + 3.7, () => k.text(this.signs, 'SWL 60 T', 0, 0, 0, 1.4, [0.9, 0.88, 0.8], 1.2));
     k.glow([1, 0.42, 0.08], 14).box(-4, 34, cz, 0.6, 0.6, 0.6, 0.1);
 
     // Loader parked by the freight.
@@ -514,7 +510,6 @@ export class Deck {
       const z = -84 + i * 24;
       k.mat(L.steel).rod([84, H - 1.7, z], [88, H - 1.7, z], 0.05, 6);
       k.mat(i % 2 ? L.trim : L.alt, K.metal, i).box(86, H - 5.4, z, 3.2, 3.7, 0.05);
-      for (const s of [1, -1]) k.at(86, H - 3.5, z + s * 0.04, () => k.text(this.signs, i % 2 ? this.name : 'WELCOME', 0, 0, 0, 0.62, [1, 0.95, 0.86], 1.6, 2.9), s > 0 ? 0 : Math.PI);
     }
     this.walks.push({ x: 82.4, z: -96, dx: 0, dz: 1, len: 192 }, { x: 89.6, z: 98, dx: 0, dz: -1, len: 192 }, { x: 95.6, z: -90, dx: 0, dz: 1, len: 80 }, { x: 77.4, z: 40, dx: 0, dz: -1, len: 36 });
   }

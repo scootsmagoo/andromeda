@@ -106,7 +106,7 @@ function crate(k: Kit, rng: Rng, x: number, y: number, z: number, w: number) { k
 
 const MAKE: Record<HouseKind, (c: Ctx) => void> = {
   post(c) {
-    const { k, s, L, rng, signs, lamps, sparks, f } = c;
+    const { k, s, L, rng, lamps, sparks, f } = c;
     hut(c, { skin: L.main, inside: [0.42, 0.39, 0.34], sign: f?.name ?? 'Charter house', windows: [['f', -2.8, 1.5], ['f', 2.8, 1.5], ['l', 1.6, 1.6], ['r', 0.6, 2.2], ['b', 0.4, 1.4]] });
     clutter(c, 2);
     // A mast with the flag, and a dish that listens for freighters.
@@ -126,7 +126,6 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
     k.glow([0.5, 0.85, 1], 1.6).box(2.5, 1.034, -2.9, 1.3, 0.006, 0.6);
     k.mat(L.steel, K.metal).at(3.7, 1.03, -2.9, () => k.lathe([[0.11, 0], [0.12, 0.12], [0.06, 0.2], [0, 0.21]], 12));
     lamps.push({ x: 2.5, y: 1.3, z: -2.6, c: [0.5, 0.85, 1], p: 3, r: 2.6 });
-    k.at(-1.2, 1.9, -s.hd + 0.33, () => k.text(signs, 'Do not feed the android', 0, 0, 0, 0.17, WARM, 2.4, 2.4));
   },
   pad(c) {
     const { k, s, L, lamps, sparks, signs, rng } = c, R = s.hw;
@@ -184,7 +183,7 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
     sparks.push({ x: 5.6, y: (f ? f.under(5.6, 3) : 0) + 1.3, z: 3, s: 0.3, c: [0.4, 2.4, 0.7], k: 1.5 });
   },
   farm(c) {
-    const { k, glass, s, L, rng, lamps, signs, f } = c, W = s.hw, D = s.hd, H = 2.2, n = 9, R = s.room!;
+    const { k, glass, s, L, rng, lamps, f } = c, W = s.hw, D = s.hd, H = 2.2, n = 9, R = s.room!;
     // Low walls, hoops, and panes between them. The plan's upper walls are the panes.
     k.mat(L.main, K.wall, 2);
     for (const e of [-1, 1]) k.box(e * (W - 0.12), 0, 0, 0.24, 0.9, D * 2);
@@ -201,7 +200,6 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
     for (const e of [-1, 1]) glass.quad([e * W, 0.9, e * D], [e * W, 0.9, -e * D], [e * W, H, -e * D], [e * W, H, e * D]);
     for (const z of [-D, D]) for (let t = 0; t < N; t++) { const [x0, y0] = hoop(t / N), [x1, y1] = hoop((t + 1) / N), low = z > 0 && Math.abs((x0 + x1) / 2) < 1 ? 2.5 : 0.9; glass.quad([x0, low, z], [x1, low, z], [x1, y1, z], [x0, y0, z]); }
     k.mat(L.alt, K.metal); for (const x of [-1.09, 1.09]) k.box(x, 0, D - 0.1, 0.18, 2.6, 0.36, 0.03); k.box(0, 2.45, D - 0.1, 2.36, 0.18, 0.36, 0.03);
-    k.at(0, 2.95, D + 0.06, () => k.text(signs, 'Mind the marrows', 0, 0, 0, 0.3, [0.75, 1, 0.6], 5, 3));
     // Beds either side of the aisle, and violet lamps over them for the dark months.
     const crops: [Rgb, number, Rgb | null][] = [[[0.09, 0.26, 0.05], 0.5, [0.55, 0.07, 0.03]], [[0.2, 0.32, 0.06], 0.75, null], [[0.05, 0.18, 0.06], 0.35, [0.45, 0.33, 0.05]], [[0.25, 0.1, 0.22], 0.42, null], [[0.14, 0.3, 0.1], 0.6, [0.5, 0.25, 0.02]]];
     for (const e of [-1, 1]) {
@@ -251,7 +249,7 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
     void s;
   },
   canteen(c) {
-    const { k, s, L, rng, lamps, signs } = c;
+    const { k, s, L, rng, lamps } = c;
     hut(c, { skin: [0.3, 0.14, 0.07], inside: [0.4, 0.3, 0.2], sign: c.f?.v ? c.f.name : rng.pick(['The Second Kettle', 'Soup', 'The Lucky Bolt', 'Low Gravity']), windows: [['f', -4, 2.6], ['f', 4, 2.6], ['l', 1.4, 2.8], ['r', 1.4, 2.8]], roof: [0.12, 0.08, 0.06] });
     k.mat(L.steel, K.metal).rod([-4.6, s.h, -3.6], [-4.6, s.h + 1.7, -3.6], 0.24, 12); k.at(-4.6, s.h + 1.7, -3.6, () => k.lathe([[0.42, 0], [0, 0.26]], 12));
     // The counter, shelves behind it, and stools nobody can agree on the height of.
@@ -267,7 +265,6 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
       lamps.push({ x, y: 2, z: 1.25, c: [1, 0.68, 0.36], p: 14, r: 5 });
     }
     for (let x = -4.2; x < 3.4; x += 1.05) k.mat(L.steel, K.metal).at(x, 0, -1.75, () => { k.lathe([[0.17, 0], [0.03, 0.03], [0.03, 0.62]], 10); k.mat(CLOTH[0]!).lathe([[0.18, 0.62], [0.18, 0.7], [0, 0.71]], 12); });
-    k.at(0, 2.75, -4.62, () => k.text(signs, 'Yes, there is soup', 0, 0, 0, 0.36, [1, 0.6, 0.25], 6, 5));
     lamps.push({ x: -0.7, y: 2.2, z: -3.3, c: WARM, p: 14, r: 7 });
     // Strings of lamps over the terrace.
     for (let i = 0; i < 12; i++) { const u = (i + 0.5) / 12; k.glow(WARM, 12).ball(-6 + u * 12, 3.75 - Math.sin(u * Math.PI * 3) ** 2 * 0.25, s.hd + 0.35, 0.055, 6); }
@@ -459,7 +456,7 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
     for (let i = 0; i < 14; i++) { const a = i * 0.45, x = Math.cos(a) * 0.55, z = Math.sin(a) * 0.55, h = rng.range(0.14, 0.26); k.mat([0.1, 0.22, 0.05]).rod([x, g + 0.36, z], [x, g + 0.36 + h, z], 0.01, 3); k.mat(rng.pick([[0.5, 0.36, 0.06], [0.46, 0.1, 0.08], [0.4, 0.2, 0.42], [0.55, 0.52, 0.44]] as Rgb[]), K.leaf).ball(x, g + 0.38 + h, z, 0.05, 5); }
   },
   den(c) {
-    const { k, L, rng, lamps, signs, f } = c, SICK: Rgb = [0.5, 1, 0.55];
+    const { k, L, rng, lamps, f } = c, SICK: Rgb = [0.5, 1, 0.55];
     hut(c, { skin: [0.12, 0.115, 0.11], inside: [0.13, 0.13, 0.12], light: [0.8, 0.85, 0.6], sign: f?.name ?? 'Laundry', windows: [], roof: [0.06, 0.06, 0.06] });
     clutter(c, 3);
     // One honest washing machine, for the look of it. It is where they keep the kettle.
@@ -468,6 +465,5 @@ const MAKE: Record<HouseKind, (c: Ctx) => void> = {
     for (const y of [0.6, 1.2, 1.8]) { k.mat(L.steel, K.metal, y).box(0, y, -2.87, 7.3, 0.04, 0.45); for (let i = 0; i < 10; i++) if (rng.chance(0.75)) { const x = -3.3 + i * 0.73; if (rng.chance(0.3)) k.glow(rng.pick([[0.6, 0.3, 1], SICK, [0.3, 0.8, 1]] as Rgb[]), 3).at(x, y + 0.04, -2.87, () => k.lathe([[0.1, 0], [0.12, 0.15], [0, 0.3]], 5, { flat: true })); else crate(k, rng, x, y + 0.04, -2.87, rng.range(0.25, 0.42)); } }
     for (let i = 0; i < 5; i++) crate(k, rng, -3 + (i % 2) * 0.7, i > 2 ? 0.55 : 0, 0.4 + (i % 3) * 0.75, 0.68);
     lamps.push({ x: 0, y: 2.2, z: -2, c: SICK, p: 6, r: 4 });
-    k.at(0, 2.35, -3.08, () => k.text(signs, 'No refunds. No names.', 0, 0, 0, 0.17, SICK, 3, 3));
   },
 };

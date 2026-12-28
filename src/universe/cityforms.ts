@@ -152,11 +152,6 @@ function tower(p: Pen, r: Rect, h: number, T: Taste) {
 function crown(p: Pen, x: number, z: number, hx: number, hz: number, t: number, n: number, T: Taste, h: number) {
   const g = p.r, m = Math.min(hx, hz), st = T.style, k = g.next();
   if (st === 'crystal') return p.drum(x, z, m * 0.8, t, t + m * g.range(2, 4), S.Crystal, 0.06, 6);
-  if (T.look.lively > 0.75 && k < 0.16 && h > 30) {
-    // A lit board over the roof, standing on its own plant room.
-    p.add(x, z, hx * 0.8, hz * 0.8, t, t + 4, n, 1, S.Metal);
-    return p.box(x, z, hx * 0.75, hz * 0.75, t + 4, t + 4 + clamp(h * 0.09, 4, 11), S.Board);
-  }
   if (st === 'brass') {
     if (k < 0.5) { p.add(x, z, m * 0.82, m * 0.82, t, t + m * 0.5, 8, 1, S.Punched); return p.mast(x, z, 0.5, p.dome(x, z, m * 0.78, t + m * 0.5, S.Metal, 1.15, 2) - 1, t + m * 1.4 + h * 0.08); }
     p.add(x, z, hx * 0.94, hz * 0.94, t, t + m * 1.3, 4, 0.18, S.Metal);
@@ -204,7 +199,7 @@ function stack(p: Pen, r: Rect, h: number, T: Taste) {
     for (const s of [-1, 1]) p.box(cx + s * 1.7, cz, 0.18, 1.8, b, b + 5, S.Metal);
     p.drum(cx, cz, 2.6, b + 5, b + 9.5, S.Wood, 0.96);
     p.drum(cx, cz, 2.8, b + 9.5, b + 11.2, S.Metal, 0.1);
-  } else if (k < 0.5 && T.look.lively > 0.5) p.box(cx, cz, Math.min(ax * 0.8, 9), 0.4, b, b + clamp(h * 0.18, 5, 10), S.Board);
+  }
   else if (k < 0.64) {
     // A crane nobody took down.
     const l = Math.min(ax * 0.9, 14), u = b + g.range(12, 22);

@@ -118,10 +118,13 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Home** (`src/game/cabin.ts`, `src/render/home*.ts`). The rooms in each of your ships. The hold fills up with what you carry. A ship you captured keeps the rooms you fought through.
 - **Colonies** (`src/universe/colony.ts`, `colonyplan.ts`, `src/render/settlement.ts`, `colonykit.ts`, `src/game/homestead.ts`). The rules are plain arithmetic on fifteen-second ticks, so a colony you have not visited for an hour catches up in one go. Buildings stand on the real ground, light the grass at night, and can all be walked into or round.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed. They breathe, flinch, bleed, fall and hold a grudge.
-- **Being hit** (`src/game/ragdoll.ts`, `falls.ts`, `bystanders.ts`). Anybody knocked off their feet becomes fifteen joints and the bones between them until they get up. Townspeople always do get up, after a while. Children are never hit: they are too quick. Weapons see wildlife, people and cars as one list of targets, and constables see weapons. Blood can be turned off in the settings.
+- **Being hit** (`src/game/ragdoll.ts`, `falls.ts`, `bystanders.ts`). Anybody knocked off their feet becomes fifteen joints and the bones between them until they get up. Townspeople get up after a while unless the harm was too much; those who do not are about again once you have gone away. Children are never hit: they are too quick. Weapons see wildlife, people and cars as one list of targets, and constables see weapons. Blood can be turned off in the settings.
 - **Weapons** (`src/universe/smallarms.ts`, `src/game/firefight.ts`, `munitions.ts` for things that fly, bounce and burn; `src/universe/arms.ts`, `src/game/combat.ts`, `src/render/ordnance.ts` for ships).
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
-- **Ship, plants, creatures and sound.** All made in code. The only asset files are Claude's body and the people of the towns.
+- **Gore** (`src/game/gore.ts` for the rules, `src/render/gore.ts` for the mess). Every part of somebody keeps its own tally of harm and comes off when that is enough; the living can lose arms, the rest is for the dead. A lost limb is a mask on the bones that the shader leaves out, and the limb is a second figure with the mask turned round. "Blood and gore" in the settings switches all of it off. Children and companions are never touched.
+- **Giving up** (`firefight.ts`). Crews who surrender kneel, or run if they see another prisoner shot. They can be killed; companions will not do it for you.
+- **Signs** name rooms, doors, shops and cargo. Nothing is written on a wall for the sake of it.
+- **Ship, plants, creatures and sound.** All made in code, but for Claude's body, the people of the towns, and the recordings of weapons (`src/assets/sounds.bin`, packed by `tools/pack-sounds.mjs`, played by `src/game/samples.ts` with a little synthesiser underneath).
 
 ## Automated playtest
 
@@ -138,6 +141,7 @@ SHOTS=shots node tools/shot.mjs tools/crash.mjs
 SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
+SHOTS=shots node tools/shot.mjs tools/gore.mjs scatter rail disc breacher
 SHOTS=shots node tools/shot.mjs tools/war.mjs guns shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 SKY=small SHOTS=shots Q=medium node tools/shot.mjs tools/artpass.mjs space cruise fast wood shore dusk bare step
@@ -149,3 +153,4 @@ SKY=small SHOTS=shots Q=medium node tools/shot.mjs tools/artpass.mjs space cruis
 
 - The people are made from the [MakeHuman](http://www.makehumancommunity.org/) base mesh, targets, clothes, hair and skins, released under CC0 by the MakeHuman community.
 - Their walks and runs come from the Carnegie Mellon University motion capture database, [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), created with funding from NSF EIA-0196217. They were taken from the copy in [ara3d](https://www.npmjs.com/package/ara3d) (MIT).
+- The recordings of weapons, explosions and injuries are CC0 1.0 sounds by Kenney and by authors on OpenGameArt and Freesound, taken from the npm package [game-sound-effects](https://www.npmjs.com/package/game-sound-effects), whose licence says that its sounds are CC0.

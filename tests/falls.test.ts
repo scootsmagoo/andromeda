@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Crash } from '../src/game/crash';
-import { Falls, shout, type Folk } from '../src/game/falls';
+import { FATAL, Falls, shout, type Folk } from '../src/game/falls';
 import { Patch } from '../src/game/kerbside';
 
 const R = 700000;
@@ -42,8 +42,16 @@ describe('people in the way', () => {
     falls.onMess = (_f, _at, what) => mess.push(what);
     expect(falls.strike(who, 20, at, new THREE.Vector3(6, 1, 0), 0.32)).toBe(false);
     go(1.5); expect(who.hit!.rag).not.toBeNull(); expect(who.hit!.harm).toBe(20); expect(mess).toContain('thump'); expect(mess).toContain('drip');
-    expect(falls.strike(who, 45, at, new THREE.Vector3(), 0.3)).toBe(true); expect(falls.strike(who, 45, at, new THREE.Vector3(), 0.3)).toBe(false);
+    expect(falls.strike(who, 45, at, new THREE.Vector3(), 0.3)).toBe(true); expect(falls.strike(who, 15, at, new THREE.Vector3(), 0.3)).toBe(false);
     go(100); expect(who.hit ?? null).toBeNull();
+  });
+  it('do not get up from everything, until nobody is there to see it', () => {
+    const { falls, patch, who, go } = street(), at = patch.to(who.p, new THREE.Vector3()), healed: unknown[] = []; at.y += 1.2;
+    falls.onHeal = (f) => healed.push(f);
+    falls.strike(who, FATAL + 5, at, new THREE.Vector3(6, 1, 0), 0.32);
+    go(200); expect(who.hit!.dead).toBe(true); expect(who.hit!.stage).toBe('lie'); expect(healed).toEqual([]);
+    who.here = 0; go(0.1); expect(who.hit ?? null).toBeNull(); expect(healed).toEqual([who]);
+    who.here = 1; falls.strike(who, 10, at, new THREE.Vector3(1, 0, 0), 0.3); expect(who.hit!.dead).toBe(false);
   });
   it('are quicker than cars if they are small', () => {
     const { falls, who, go } = street(); who.scale = 0.6;

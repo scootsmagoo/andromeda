@@ -9,7 +9,6 @@ import type { HullStyle } from '../universe/civ';
  */
 export type Cell = readonly [u0: number, v0: number, u1: number, v1: number];
 export type Trade = 'cup' | 'boot' | 'blades' | 'fish' | 'book' | 'cog' | 'key' | 'loaf' | 'bowl' | 'leaf' | 'eye' | 'moon' | 'flask' | 'hat' | 'lamp' | 'star';
-const TRADES: readonly Trade[] = ['cup', 'boot', 'blades', 'fish', 'book', 'cog', 'key', 'loaf', 'bowl', 'leaf', 'eye', 'moon', 'flask', 'hat', 'lamp', 'star'];
 
 const SHOPS: readonly (readonly [string, Trade])[] = [
   ['The Patient Kettle', 'cup'], ['Tea, Eventually', 'cup'], ['Second Helpings', 'bowl'], ['Mostly Noodles', 'bowl'], ['Half Past Soup', 'bowl'], ['Warm Pies', 'loaf'], ['Yesterday\'s Bread', 'loaf'], ['Bread & Remarks', 'loaf'],
@@ -26,12 +25,7 @@ const OWN: Record<HullStyle, readonly (readonly [string, Trade])[]> = {
   crystal: [['Tuning Fork & Knife', 'bowl'], ['Resonance Repairs', 'cog'], ['The Still Note', 'cup'], ['Prisms, Polished', 'eye'], ['House of Hum', 'star'], ['Facets', 'star']],
   organic: [['Moss & Daughters', 'leaf'], ['The Slow Seed', 'leaf'], ['Broth of the Day', 'bowl'], ['Honey, Mostly', 'flask'], ['Root Cellar', 'loaf'], ['The Compost Heap', 'cup']],
 };
-const TALL = ['NOODLES', 'ROOMS', 'TEA', 'REPAIRS', 'BATHS', 'ARCADE', 'LATE', 'THEATRE', 'PARTS', 'SOUP', 'CLINIC', 'HOTEL', 'BOOKS', 'DANCE', 'PIES', 'MUSIC'] as const;
-const WAYS = ['PORT', 'MARKET', 'OLD TOWN', 'GARDENS', 'EXCHANGE', 'FERRY', 'LANTERN ROW', 'WORKS', 'BATHS', 'HIGH TOWN', 'THE STEPS', 'NIGHT MARKET', 'LIBRARY', 'TRAMS', 'TOWN HALL', 'LONG LANE'] as const;
-const BILLS: readonly (readonly [string, string, 'moon' | 'ship' | 'bowl' | 'boot' | 'wave' | 'eye' | 'bed' | 'city'])[] = [
-  ['VISIT THE OTHER MOON', 'It is quieter there', 'moon'], ['YOUR SHIP MISSES YOU', 'Hangars by the night, at the port', 'ship'], ['HAVE YOU EATEN?', 'Mostly Noodles, two streets that way', 'bowl'], ['NEW SHOES, SAME FEET', 'Same Feet Shoes', 'boot'],
-  ['DRINK WATER', 'A reminder from the Water Board', 'wave'], ['SOMEBODY SAW THAT', 'Neighbourhood Watch', 'eye'], ['SLEEP. STILL FREE.', 'Beds & Lullabies', 'bed'], ['STAY A WHILE', 'Your city council, with some pride', 'city'],
-];
+const WAYS = ['PORT', 'TRAMS'] as const;
 const SANS = '"Barlow Semi Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif', SERIF = 'Georgia, "DejaVu Serif", "Liberation Serif", serif', MONO = '"Courier New", "DejaVu Sans Mono", monospace';
 const FACE: Record<HullStyle, readonly string[]> = {
   brass: [`600 46px ${SERIF}`, `italic 600 46px ${SERIF}`, `600 48px ${SANS}`], clean: [`500 46px ${SANS}`, `600 48px ${SANS}`, `400 44px ${SANS}`], patched: [`700 42px ${MONO}`, `600 50px ${SANS}`, `700 46px ${SANS}`],
@@ -44,13 +38,9 @@ const S = 2048;
 export class CitySigns {
   readonly tex: THREE.CanvasTexture;
   readonly shops: { name: string; trade: Trade; cell: Cell }[] = [];
-  readonly blades = new Map<Trade, Cell>();
-  readonly tall: Cell[] = [];
-  readonly bills: Cell[] = [];
   readonly ways: { name: string; cell: Cell }[] = [];
   readonly arrow: Cell;
   readonly emblem: Cell;
-  readonly notice: Cell[] = [];
   readonly plain: Cell;
   private c = document.createElement('canvas');
   private dead = false;
@@ -65,14 +55,10 @@ export class CitySigns {
     const r = new Rng(seed ^ 0x51f7), pool = SHOPS.slice(), names = OWN[style].slice();
     while (names.length < 36) names.push(pool.splice(Math.floor(r.next() * pool.length), 1)[0]!);
     names.forEach(([name, trade], i) => this.shops.push({ name, trade, cell: cell((i % 4) * 512, Math.floor(i / 4) * 64, 512, 64) }));
-    TRADES.forEach((t, i) => this.blades.set(t, cell(i * 128, 576, 128, 128)));
     WAYS.forEach((name, i) => this.ways.push({ name, cell: cell((i % 8) * 256, 704 + Math.floor(i / 8) * 64, 256, 64) }));
     this.arrow = cell(0, 832, 64, 64);
     this.emblem = cell(64, 832, 128, 128);
     this.plain = cell(200, 840, 16, 16);
-    for (let i = 0; i < 6; i++) this.notice.push(cell(256 + i * 128, 832, 128, 192));
-    TALL.forEach((_, i) => this.tall.push(cell(i * 128, 1024, 128, 512)));
-    BILLS.forEach((_, i) => this.bills.push(cell((i % 4) * 512, 1536 + Math.floor(i / 4) * 256, 512, 256)));
   }
 
   *draw(): Generator<void, void> {
@@ -96,13 +82,6 @@ export class CitySigns {
       g.restore();
       if (i % 6 === 5) yield;
     }
-    TRADES.forEach((t, i) => {
-      const x = i * 128 + 64, y = 640;
-      g.strokeStyle = ORN; g.lineWidth = 5;
-      if (this.style === 'crystal') { g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(x + Math.cos(k * 1.047) * 57, y + Math.sin(k * 1.047) * 57); g.closePath(); g.stroke(); } else if (this.style === 'patched' || this.style === 'clean') g.strokeRect(x - 56, y - 56, 112, 112); else { g.beginPath(); g.arc(x, y, 56, 0, 6.3); g.stroke(); }
-      icon(g, t, x, y - 6, 34);
-      line(x - 30, y + 34, 13, 5, INK);
-    });
     yield;
     WAYS.forEach((w, i) => write(w, (i % 8) * 256 + 128, 738 + Math.floor(i / 8) * 64, 236, `600 44px ${SANS}`));
     // Arrow, pointing the way a reader's right hand is.
@@ -113,32 +92,6 @@ export class CitySigns {
     g.beginPath(); g.arc(0, 0, rim, 0, 6.3); g.stroke();
     for (let i = 0; i < n; i++) { g.rotate(6.2832 / n); g.beginPath(); if (n % 2) { g.moveTo(0, -10); g.lineTo(9, -rim + 2); g.lineTo(-9, -rim + 2); } else g.arc(0, -rim - 8, 7, 0, 6.3); g.fill(); }
     g.restore();
-    for (let i = 0; i < 6; i++) {
-      const x = 256 + i * 128, y = 832;
-      write(['PIANO', 'LOST CAT', 'TIMES', 'TONIGHT', 'WANTED', 'CLASSES'][i]!, x + 64, y + 26, 112, `600 30px ${SANS}`);
-      if (i === 1) icon(g, 'eye', x + 64, y + 76, 26); else if (i === 3) icon(g, 'star', x + 64, y + 76, 28); else if (i === 0) for (let k = 0; k < 7; k++) { g.fillStyle = INK; g.fillRect(x + 22 + k * 12, y + 52, 9, 44); }
-      else for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? ORN : INK; g.fillRect(x + 14, y + 52 + k * 13, 100 - r.int(0, 30), 6); }
-      for (let k = 0; k < 4; k++) line(x + 14, y + 116 + k * 18, 11, r.int(6, 10), k % 2 ? ORN : INK);
-    }
-    yield;
-    for (let i = 0; i < TALL.length; i++) {
-      const x = i * 128, y = 1024, w = TALL[i]!, own = i % 3 === 2, k = own ? 5 : w.length, step = Math.min(92, 440 / k);
-      g.strokeStyle = ORN; g.lineWidth = 6; g.strokeRect(x + 10, y + 10, 108, 492);
-      if (own) { for (let j = 0; j < 4; j++) line(x + 32, y + 40 + j * 92, 70, 1, INK); write(w, x + 64, y + 462, 96, `600 40px ${SANS}`); }
-      else for (let j = 0; j < k; j++) write(w[j]!, x + 64, y + 256 + (j - (k - 1) / 2) * step, 90, `600 ${Math.round(step * 0.98)}px ${SANS}`);
-      if (i % 5 === 4) yield;
-    }
-    for (let i = 0; i < BILLS.length; i++) {
-      const x = (i % 4) * 512, y = 1536 + Math.floor(i / 4) * 256, [a, b, pic] = BILLS[i]!;
-      g.save(); g.beginPath(); g.rect(x, y, 512, 256); g.clip();
-      const sky = g.createLinearGradient(x, y, x + 180, y + 256); sky.addColorStop(0, '#000048'); sky.addColorStop(1, '#0000e0'); g.fillStyle = sky; g.fillRect(x, y, 512, 256);
-      picture(g, pic, x, y, r);
-      const words = a.split(' '), half = words.length > 2 ? Math.ceil(words.length / 2) : 1, left = pic === 'moon' || pic === 'ship' || pic === 'eye' || pic === 'bowl', tx = left ? x + 24 : x + 488, al: CanvasTextAlign = left ? 'left' : 'right';
-      write(words.slice(0, half).join(' '), tx, y + 60, 330, `600 62px ${SANS}`, INK, al); write(words.slice(half).join(' '), tx, y + 122, 330, `600 62px ${SANS}`, INK, al);
-      write(b, tx, y + 226, 460, `500 27px ${SANS}`, INK, al);
-      g.restore();
-      if (i % 2) yield;
-    }
     this.tex.needsUpdate = true;
   }
   /** Once the game's typeface has arrived, letters are drawn again with it. */
@@ -188,17 +141,4 @@ function icon(g: Ctx, t: Trade, x: number, y: number, s: number) {
   else if (t === 'lamp') { disc(0, -2, 5.6); poly(-2.6, 3, 2.6, 3, 2, 8, -2, 8); for (let i = 0; i < 5; i++) { const a = -3.14 + (i * 3.14) / 4; line(Math.cos(a) * 7.6, -2 + Math.sin(a) * 7.6, Math.cos(a) * 10, -2 + Math.sin(a) * 10); } }
   else { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.5708, k = i % 2 ? 4 : 9.5; g.lineTo(Math.cos(a) * k, Math.sin(a) * k); } g.fill(); }
   g.restore();
-}
-
-/** The picture half of a billboard. */
-function picture(g: Ctx, k: string, x: number, y: number, r: Rng) {
-  const disc = (a: number, b: number, s: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x + a, y + b, s, 0, 6.3); g.fill(); };
-  if (k === 'moon') { for (let i = 0; i < 40; i++) disc(r.range(0, 512), r.range(0, 256), r.range(0.8, 2.2), INK); disc(408, 128, 86, ORN); disc(384, 108, 74, '#80ff80'); for (const [a, b, s] of [[430, 160, 13], [370, 90, 10], [400, 190, 8], [446, 100, 9]] as const) disc(a, b, s, '#00a060'); disc(296, 52, 12, INK); }
-  else if (k === 'ship') { g.fillStyle = ORN; g.beginPath(); for (const [a, b] of [[300, 176], [390, 96], [486, 70], [440, 150], [352, 196]] as const) g.lineTo(x + a, y + b); g.fill(); g.fillStyle = INK; g.beginPath(); for (const [a, b] of [[414, 98], [452, 88], [430, 122]] as const) g.lineTo(x + a, y + b); g.fill(); g.strokeStyle = INK; g.lineWidth = 5; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(x + 300 - i * 16, y + 190 + i * 9); g.lineTo(x + 250 - i * 22, y + 212 + i * 7); g.stroke(); } }
-  else if (k === 'bowl') { g.fillStyle = ORN; g.beginPath(); g.arc(x + 404, y + 118, 88, 0, 3.1416); g.fill(); g.fillRect(x + 366, y + 200, 76, 14); g.strokeStyle = INK; g.lineWidth = 6; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(x + 336 + i * 26, y + 116); g.bezierCurveTo(x + 326 + i * 26, y + 90, x + 352 + i * 26, y + 80, x + 340 + i * 26, y + 48); g.stroke(); } g.lineWidth = 7; g.beginPath(); g.moveTo(x + 372, y + 110); g.lineTo(x + 500, y + 22); g.moveTo(x + 392, y + 112); g.lineTo(x + 508, y + 44); g.stroke(); }
-  else if (k === 'boot') { g.fillStyle = ORN; for (const o of [0, 74]) { g.beginPath(); for (const [a, b] of [[30, 40], [72, 40], [74, 130], [128, 154], [130, 184], [30, 184]] as const) g.lineTo(x + a + o * 0.75, y + b + o * 0.2); g.fill(); g.fillStyle = INK; } }
-  else if (k === 'wave') { for (let j = 0; j < 5; j++) { g.strokeStyle = j % 2 ? INK : ORN; g.lineWidth = 11; g.beginPath(); for (let i = 0; i <= 26; i++) g.lineTo(x + i * 7, y + 70 + j * 34 + Math.sin(i * 0.75 + j) * 12); g.stroke(); } }
-  else if (k === 'eye') { g.fillStyle = ORN; g.beginPath(); g.moveTo(x + 280, y + 128); g.quadraticCurveTo(x + 388, y + 10, x + 498, y + 128); g.quadraticCurveTo(x + 388, y + 246, x + 280, y + 128); g.fill(); disc(388, 128, 46, '#000030'); disc(388, 128, 22, INK); disc(400, 114, 8, '#ffff80'); }
-  else if (k === 'bed') { disc(96, 84, 48, ORN); disc(120, 70, 42, '#000070'); g.fillStyle = INK; g.fillRect(x + 28, y + 180, 170, 18); g.fillRect(x + 28, y + 146, 12, 66); g.fillRect(x + 186, y + 164, 12, 48); g.fillStyle = ORN; g.fillRect(x + 48, y + 160, 40, 20); g.fillRect(x + 92, y + 152, 94, 28); }
-  else for (let i = 0; i < 12; i++) { const h = r.range(40, 170); g.fillStyle = i % 3 ? ORN : INK; g.fillRect(x + 10 + i * 16, y + 256 - h - 40, 14, h + 40); }
 }

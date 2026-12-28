@@ -59,6 +59,8 @@ export class Ragdoll {
   bump = 0;
   readonly bumpAt = new THREE.Vector3();
   private hold: Float64Array | null = null;
+  /** Joints that are somewhere else by now. They weigh nothing and hit nothing. */
+  private lost = new Uint8Array(RAG);
 
   /** `joints` as `Rag` has them, or null for somebody just standing there. */
   constructor(joints: ArrayLike<number> | null, feet: THREE.Vector3, face: THREE.Vector3, /** Against somebody 1.7 m tall. */ readonly size = 1, vel?: THREE.Vector3) {
@@ -81,6 +83,7 @@ export class Ragdoll {
   private kick(i: number, x: number, y: number, z: number) { this.q[i * 3]! -= x * STEP; this.q[i * 3 + 1]! -= y * STEP; this.q[i * 3 + 2]! -= z * STEP; }
   at(i: number, out: THREE.Vector3) { return out.fromArray(this.p, i * 3); }
   speed(i: number, out: THREE.Vector3) { const j = i * 3, p = this.p, q = this.q; return out.set(p[j]! - q[j]!, p[j + 1]! - q[j + 1]!, p[j + 2]! - q[j + 2]!).divideScalar(STEP); }
+  lose(joints: readonly number[]) { for (const i of joints) this.lost[i] = 1; this.wake(); }
   wake() { this.asleep = false; this.quiet = 0; }
 
   /** A blow at a point: metres a second to whatever is right there, less to the rest. */
@@ -160,7 +163,7 @@ export class Ragdoll {
         const j = i * 3; let x = (p[j]! - q[j]!) * 0.9975, y = (p[j + 1]! - q[j + 1]!) * 0.9975, z = (p[j + 2]! - q[j + 2]!) * 0.9975;
         const l = Math.hypot(x, y, z), top = 42 * STEP; if (l > top) { x *= top / l; y *= top / l; z *= top / l; }
         q[j] = p[j]!; q[j + 1] = p[j + 1]!; q[j + 2] = p[j + 2]!;
-        p[j]! += x; p[j + 1]! += y - fall; p[j + 2]! += z;
+        p[j]! += x; p[j + 1]! += y - (this.lost[i] ? 0 : fall); p[j + 2]! += z;
       }
       for (let it = 0; it < 5; it++) {
         if (this.hold) for (let a = 0; a < RAG; a++) for (let b = a + 1; b < RAG; b++) this.tie(a, b, this.hold[a * RAG + b]!, 0.6);
@@ -175,6 +178,7 @@ export class Ragdoll {
         for (let c = 0; c < BONES.length; c++) this.tie(BONES[c]![0], BONES[c]![1], this.len[c]!, 1);
         // The floor has the last word.
         for (let i = 0; i < RAG; i++) {
+          if (this.lost[i]) continue;
           const j = i * 3, low = this.ground[i]! + FAT[i]! * k;
           if (p[j + 1]! >= low) continue;
           const vy = (q[j + 1]! - p[j + 1]!) / STEP;
@@ -188,6 +192,7 @@ export class Ragdoll {
       }
     }
     if (world.collide) for (const i of SOLID) {
+      if (this.lost[i]) continue;
       this.at(i, v); w.copy(v); world.collide(v, FAT[i]! * k + 0.02);
       const x = v.x - w.x, z = v.z - w.z, d = Math.hypot(x, z);
       if (d < 1e-4) continue;
@@ -198,7 +203,7 @@ export class Ragdoll {
       if (into > 0) { q[j]! -= (x / d) * into * 0.25; q[j + 2]! -= (z / d) * into * 0.25; }
     }
     let most = 0;
-    for (let i = 0; i < RAG; i++) { const j = i * 3; most = Math.max(most, (p[j]! - q[j]!) ** 2 + (p[j + 1]! - q[j + 1]!) ** 2 + (p[j + 2]! - q[j + 2]!) ** 2); }
+    for (let i = 0; i < RAG; i++) { if (this.lost[i]) continue; const j = i * 3; most = Math.max(most, (p[j]! - q[j]!) ** 2 + (p[j + 1]! - q[j + 1]!) ** 2 + (p[j + 2]! - q[j + 2]!) ** 2); }
     this.quiet = Math.sqrt(most) / STEP < 0.22 ? this.quiet + dt : 0;
     if (this.quiet > 0.35 || (this.age > 9 && Math.sqrt(most) / STEP < 1)) if (this.weight > 0.5) { this.asleep = true; q.set(p); }
   }
@@ -208,6 +213,7 @@ export class Ragdoll {
   ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): number | null {
     let best = max, any = false;
     for (let i = 0; i < RAG; i++) {
+      if (this.lost[i]) continue;
       this.at(i, v).sub(from);
       const t = v.dot(dir), r = (FAT[i]! + 0.05) * this.size, off = v.lengthSq() - t * t;
       if (t < 0 || off > r * r || t - r > best) continue;

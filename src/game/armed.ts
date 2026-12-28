@@ -4,8 +4,12 @@ import { FirstArms } from '../render/android-first';
 import { FightScene } from '../render/guards';
 import type { World } from '../render/world';
 import { SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import type { Rgb } from '../core/math';
+import { BLOOD } from '../render/guards';
+import { Tracers } from '../render/tracers';
 import type { Audio } from './audio';
 import { Firefight, GroundArena, Kit, type Guard, type HitKind } from './firefight';
+import type { Limb } from './gore';
 import type { Input } from './input';
 import { Bystanders } from './bystanders';
 import type { Purse } from './dealings';
@@ -24,6 +28,8 @@ export class Armed {
   hitKind: HitKind = 'body';
   hurt = 0;
   onFire: () => void = () => {};
+  /** It has got on the player: 0 to 1, and what colour. */
+  onSplash: (k: number, rgb: Rgb) => void = () => {};
   /** What the view is owed for all this, 0 to about 1.5. */
   shake = 0;
   /** Everybody out of doors who did not ask to be in this. Set by the game. */
@@ -77,12 +83,20 @@ export class Armed {
       if (a.way === 'rail' || a.way === 'shell') this.throwMe(V().copy(this.saw.look).multiplyScalar(-3.2 * (f.charge || 1)), 0);
       this.onFire();
     };
-    f.onHit = (kind, killed) => {
+    f.onSever = (pos, what, alive) => { this.sever(what, near(pos)); if (alive) this.audio.scream(near(pos), pos.x * 7 + pos.z); };
+    f.onDown = (g) => { if (Math.random() < 0.55 && !g.woe?.shards) this.audio.scream(near(g.pos) * 0.8, g.seed); };
+    const V0 = f.view;
+    if (V0 instanceof FightScene) V0.gore.onFlop = (at, speed) => this.audio.flop(near(at), speed);
+    f.onHit = (kind, killed, who) => {
       if (kind === 'wall') return;
       this.hit = 1;
       this.hitKind = kind;
       this.audio.strike(killed);
       if (kind !== 'shield') this.audio.splat(killed ? 0.9 : 0.4);
+      if (who && kind !== 'shield' && Tracers.gore) {
+        const d = who.pos.distanceTo(this.saw.feet);
+        if (d < 3.4 && (killed || (f.arm?.damage ?? 0) > 20)) this.onSplash((killed ? 0.8 : 0.35) * (1.25 - d / 4), f.view?.blood?.(who) ?? BLOOD[0]!);
+      }
       if (!killed) return;
       // The world stops for a moment, so that everybody can see what you did.
       const a = f.arm;
@@ -99,11 +113,13 @@ export class Armed {
       this.hurt = Math.min(1, this.hurt + 0.5);
       this.audio.hit(this.kit.shield > 0);
     };
-    f.onReload = () => this.audio.reload();
+    f.onReload = (arm) => this.audio.reload(arm);
     f.onDry = () => this.audio.dry();
     f.onBlast = (pos) => this.audio.boom(20, near(pos));
   }
 
+  /** Something came off somebody. */
+  sever(what: Limb | 'all', near: number) { this.audio.snap(near, what === 'all' ? 1 : what === 'head' || what.startsWith('leg') ? 0.7 : 0.45); if (what === 'all') { this.stop = Math.max(this.stop, 0.09); this.shake = Math.min(1.6, this.shake + 0.4 * near); } }
   /** Throws the player about: `v` in the fight's axes. */
   private throwMe(v: THREE.Vector3, hard: number) {
     const w = this.walker, f = this.fight;
@@ -118,7 +134,7 @@ export class Armed {
     this.drawn = on;
     if (!on) return this.audio.blip();
     if (!this.kit.current) this.kit.current = this.kit.owned[0]!;
-    this.audio.reload();
+    this.audio.reload(this.kit.current, true);
     this.first ??= new FirstArms(this.world);
     if (!this.fight && w!.on.body) {
       this.ground = new GroundArena(w!.on, w!.world(V()));

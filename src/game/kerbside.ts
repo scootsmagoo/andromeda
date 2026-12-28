@@ -27,7 +27,7 @@ const m4 = new THREE.Matrix4(), t0 = new THREE.Vector3(), t1 = new THREE.Vector3
 export interface Thing { id: number; o: Block; f: Fit; /** Height it stands on, over the block's own. */ base: number }
 /** Kilos, and the metres a second it takes to have it off its feet. What is not here is either too solid to move or too flat to matter. */
 const LIGHT: Partial<Record<FitKind, readonly [number, number]>> = {
-  bench: [90, 2.5], bin: [38, 1.2], planter: [230, 4.5], bikes: [60, 1.5], post: [90, 3.5], hydrant: [110, 3.5], board: [70, 2], news: [55, 1.8], cabinet: [170, 5], cart: [140, 2.5], sign: [55, 2.5], charger: [120, 3.5],
+  bench: [90, 2.5], bin: [38, 1.2], planter: [230, 4.5], bikes: [60, 1.5], post: [90, 3.5], hydrant: [110, 3.5], cabinet: [170, 5], cart: [140, 2.5], sign: [55, 2.5], charger: [120, 3.5],
   signal: [130, 5], bollard: [110, 6], stall: [230, 3], table: [34, 0.8], lamp: [150, 5.5], urn: [120, 3.5], crates: [48, 0.8], barrels: [75, 1.5], washing: [14, 0.5], flag: [45, 2], swing: [130, 4], piece: [55, 1.5], bush: [9, 0.6],
 };
 const FLAT = new Set<FitKind>(['lawn', 'bed', 'jet', 'mat', 'board8', 'inlay', 'string', 'rug', 'sail', 'reeds', 'vent']);

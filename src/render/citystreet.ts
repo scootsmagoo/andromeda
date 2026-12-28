@@ -186,13 +186,12 @@ export class CityStreet {
           }
           yield;
         }
-        // Tall signs, laundry, flags and vines on plain wall.
+        // Laundry, flags and vines on plain wall.
         if (H > 11 && v.b < 6) {
           const big = Math.floor(half / 11);
           for (let i = 0; i < big; i++) {
             const p = ((i + r.range(0.2, 0.8)) / big - 0.5) * 2 * half, k = r.next(), h0 = Math.max(g0, 0) + 5.4;
-            if (street && k < 0.18 + 0.5 * look.lively * (look.temper === 'neon' ? 1.2 : 0.55)) d.tallSign(S, p, h0, clamp((v.t - h0) / 5.2, 0.7, look.temper === 'neon' ? 1.9 : 1.15));
-            else if (k > 0.9 && look.temper !== 'neon' && style !== 'clean') d.laundry(p - 3, p + 3, h0 + r.range(1, 4), 0.7, 9);
+            if (k > 0.9 && look.temper !== 'neon' && style !== 'clean') d.laundry(p - 3, p + 3, h0 + r.range(1, 4), 0.7, 9);
             else if (k > 0.78) d.flag(p, h0 + 2.5);
           }
         }
@@ -218,7 +217,7 @@ export class CityStreet {
       at(X, Z, a, ground(X, Z));
       if (i === door) { d.entrance(w, street); continue; }
       if (r.chance(busy)) d.shop(this.signs, w, v.t, street);
-      else if (r.chance(street ? 0.6 : 0.18)) d.wallThings(this.signs, w);
+      else if (r.chance(street ? 0.6 : 0.18)) d.wallThings(w);
       if ((i & 3) === 3) yield;
     }
   }
@@ -261,9 +260,8 @@ export class CityStreet {
     // Which street this roof looks down on.
     const [x0, x1, z0, z1] = o.lot, gaps = [v.x - v.hx - x0, x1 - v.x - v.hx, v.z - v.hz - z0, z1 - v.z - v.hz], s = gaps.indexOf(Math.min(...gaps)), alongZ = s < 2, sg = s & 1 ? 1 : -1, out = alongZ ? v.hx : v.hz, half = alongZ ? v.hz : v.hx, a = alongZ ? Math.atan2(-sg, 0) : Math.atan2(0, sg);
     const spot = (p: number, back: number): [number, number] => alongZ ? [v.x + sg * (out - back), v.z + p] : [v.x + p, v.z + sg * (out - back)];
-    const look = d.look, k = r.next(), p = r.range(-0.4, 0.4) * half, [bx, bz] = spot(p, 1.6);
-    if (gaps[s]! < 3 && k < 0.14 + 0.3 * look.lively && half > 7 && clearOf(bx, bz, 5, 5)) { at(bx, bz, a, v.t); d.billboard(this.signs, Math.min(half * 0.8, r.range(5, 8.5))); }
-    else if (k > 0.72) { const [tx, tz] = spot(p, 3); if (clearOf(tx, tz, 2.4, 2.4)) { at(tx, tz, a, v.t); d.tower(); } }
+    const k = r.next(), p = r.range(-0.4, 0.4) * half;
+    if (k > 0.72) { const [tx, tz] = spot(p, 3); if (clearOf(tx, tz, 2.4, 2.4)) { at(tx, tz, a, v.t); d.tower(); } }
     else if (k > 0.45 && v.t < 50) {
       // Somebody's roof garden.
       at(...spot(0, 0), a, v.t);
@@ -345,33 +343,16 @@ export class Draw {
       this.metal(); g.rod(-aw, ye, ze - 0.04, aw, ye, ze - 0.04, 0.016, 0.016, 3);
     } else if (kind === 'flat') { box(0, deep * 0.45, aw, deep * 0.45, ay - 0.12, ay, Skin.Metal, dim(c, 0.6)); g.use(Mat.Lamp, neon ? this.neon() : warm, warm, neon ? 5 : 3); g.quad(-aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.09, deep * 0.9 + 0.02, -aw, ay - 0.09, deep * 0.9 + 0.02); }
     else if (kind === 'round') for (const e of [-0.5, 0.5]) { g.use(Mat.Cloth, c, two, stripe); const n = 6; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI, q = 0.95, u = (i % 2 ? 0.5 : 1.5) * stripe / 64, t = g.v(e * aw, ay, 0.05, 0, 1, 0.3, u, 0), k = g.v(e * aw + Math.cos(a) * q, ay - 0.6, 0.05 + Math.sin(a) * q, Math.cos(a), 1, Math.sin(a), u, 0), m = g.v(e * aw + Math.cos(b) * q, ay - 0.6, 0.05 + Math.sin(b) * q, Math.cos(b), 1, Math.sin(b), u, 0); g.tri(t, k, m); } }
-    if (r.chance(0.55)) this.blade(S, w * 0.8 * (r.chance(0.5) ? 1 : -1), 4.0 > top ? 3 : 4.05, shop.trade, neon);
     if (!street) return;
     // What the shopkeeper has put out by the door.
     for (const e of [-1, 1]) if (r.chance(0.45)) {
       const lx = e * w * 0.7, k = r.next();
       if (k < 0.35) { box(lx, 0.3, 0.55, 0.24, 0, 0.55, Skin.Wood, WOOD); this.goods(lx, 0.6, 0.3, 0.5, 0.2, 5); }
       else if (k < 0.65) { box(lx, 0.28, 0.22, 0.22, 0, 0.42, Skin.Solid, r.pick(look.cloth), 8, 1.2); this.flowers(lx, 0.72, 0.28, 0.32, 0.4, r); }
-      else if (k < 0.85) { this.plain(WOOD); g.quad(lx - 0.28, 0.95, 0.3, lx + 0.28, 0.95, 0.3, lx + 0.32, 0, 0.5, lx - 0.32, 0, 0.5); g.use(Mat.Painted, DARK, CREAM); g.sign(lx, 0.56, 0.42, 0.24, 0.3, r.pick(S.notice)); }
       else { this.plain(WOOD); for (const q of [-0.3, 0.3]) g.rod(lx + q, 0, 0.3, lx + q, 0.45, 0.3, 0.02, 0.02, 3); box(lx, 0.3, 0.42, 0.18, 0.42, 0.47, Skin.Wood, WOOD); }
     }
   }
   private goods(x: number, y: number, z: number, w: number, d: number, n: number) { const { g, r } = this; for (let i = 0; i < n; i++) { this.plain(dim(r.pick(GOODS), r.range(0.8, 1.2))); g.bulb(x + ((i + 0.5) / n - 0.5) * 2 * w, y, z + r.range(-1, 1) * d, r.range(0.09, 0.14)); } }
-  blade(S: CitySigns, x: number, y: number, trade: Parameters<CitySigns['blades']['get']>[0], neon: boolean) {
-    const { g, r } = this, t = S.blades.get(trade)!, k = 0.42, c = neon ? DARK : dim(this.cloth(), 0.6);
-    this.metal(); g.rod(x, y + k + 0.1, 0, x, y + k + 0.1, k * 2 + 0.25, 0.02, 0.02, 3);
-    this.box(x, k + 0.18, 0.035, k, y - k, y + k, Skin.Solid, c);
-    if (neon) g.use(Mat.Neon, DARK, this.neon(), 4); else g.use(r.chance(0.3) ? Mat.Lightbox : Mat.Painted, c, CREAM, 1.5);
-    g.sign(x - 0.045, y, k + 0.18, k, k, t, Math.PI / 2); g.sign(x + 0.045, y, k + 0.18, k, k, t, -Math.PI / 2);
-  }
-  tallSign(S: CitySigns, x: number, y: number, k: number) {
-    const { g, r, look } = this, i = r.int(0, S.tall.length - 1), t = S.tall[i]!, hw = 0.62 * k, hh = 2.48 * k, neon = look.temper === 'neon' || r.chance(0.35), c = dim(this.cloth(), neon ? 0.12 : 0.6), ink = neon ? this.neon() : CREAM;
-    for (const h of [y + hh * 0.3, y + hh * 1.7]) { this.metal(); g.rod(x, h, 0, x, h, 0.35, 0.04); }
-    this.box(x, 0.3 + hw, 0.1, hw, y, y + hh * 2, Skin.Solid, dim(c, 0.6));
-    if (neon) g.use(Mat.Neon, c, ink, 5); else g.use(Mat.Lightbox, c, ink, 1.8);
-    g.sign(x - 0.115, y + hh, 0.3 + hw, hw, hh, t, Math.PI / 2); g.sign(x + 0.115, y + hh, 0.3 + hw, hw, hh, t, -Math.PI / 2);
-    if (neon) { const e = this.neon(); g.use(Mat.Lamp, e, e, 6); g.rod(x, y, 0.32 + hw * 2, x, y + hh * 2, 0.32 + hw * 2, 0.03, 0.03, 3); }
-  }
   entrance(w: number, street: boolean) {
     const { g, r, box, warm } = this, c = this.cloth(), k = r.next(), q = Math.min(1.5, w * 0.5);
     box(0, 0.2, q + 0.25, 0.3, -0.4, 0.14, Skin.Solid, STONE); 
@@ -385,10 +366,9 @@ export class Draw {
     else { box(0, 0.35, q + 0.35, 0.35, 3.1, 3.2, Skin.Metal, dim(this.brass, 0.7)); }
     if (r.chance(0.7)) for (const s of [-1, 1]) { const lx = s * (q + 0.6); if (r.chance(0.6)) { box(lx, 0.32, 0.26, 0.26, 0, 0.5, Skin.Solid, dim(c, 0.4), 8, 1.2); this.g.use(Mat.Leaf, LEAF); g.turned(lx, 0.45, 0.32, [[0.06, 0], [0.3, 0.3], [0.22, 0.9], [0, 1.5]], 6); } else { this.metal(this.brass); g.rod(lx, 2.2, 0, lx, 2.35, 0.2, 0.02); g.use(Mat.Lamp, warm, warm, 5); g.egg(lx, 2.45, 0.2, 0.1, 0.15, 0.1, 5, 3); } }
   }
-  wallThings(S: CitySigns, w: number) {
+  wallThings(w: number) {
     const { g, r, box } = this, k = r.next();
-    if (k < 0.4) for (let i = r.int(1, 4); i--;) { const lx = (i - 1.5) * 0.86; g.use(Mat.Painted, r.chance(0.5) ? CREAM : this.cloth(), r.chance(0.5) ? DARK : dim(this.cloth(), 0.6)); g.sign(lx, 1.6 + r.range(-0.15, 0.2), 0.03, 0.36, 0.54, r.pick(S.notice), 0); }
-    else if (k < 0.65) { box(0, 0.22, 0.5, 0.2, 1.9, 2.7, Skin.Metal, [0.3, 0.3, 0.29]); this.metal(); g.rod(0.7, 0, 0.08, 0.7, 4.2, 0.08, 0.05); }
+    if (k < 0.4) { box(0, 0.22, 0.5, 0.2, 1.9, 2.7, Skin.Metal, [0.3, 0.3, 0.29]); this.metal(); g.rod(0.7, 0, 0.08, 0.7, 4.2, 0.08, 0.05); }
     else { this.g.use(Mat.Leaf, dim(LEAF, r.range(0.8, 1.3))); for (let i = 0; i < 4; i++) g.egg(r.range(-0.7, 0.7) * w, r.range(0.4, 3.4), 0.05, r.range(0.6, 1.4), r.range(0.6, 1.2), 0.2, 6, 3); }
   }
   /** A free-standing shop for people whose houses have no fronts. */
@@ -397,7 +377,7 @@ export class Draw {
     const { g, r, box, warm } = this, c = this.cloth(), shop = r.pick(S.shops), n = this.neon();
     box(0, 0, 2.2, 1.3, -0.4, 2.7, Skin.Solid, dim(c, 0.35)); box(0, 0.1, 2.5, 1.7, 2.7, 2.85, Skin.Metal, this.steel);
     g.use(Mat.Lamp, warm, warm, 0.55); g.quad(-1.9, 2.25, 1.33, 1.9, 2.25, 1.33, 1.9, 1.05, 1.33, -1.9, 1.05, 1.33); for (const y of [1.45, 1.85]) { this.plain(DARK); g.quad(-1.9, y, 1.35, 1.9, y, 1.35, 1.9, y - 0.05, 1.35, -1.9, y - 0.05, 1.35); this.goods(0, y + 0.1, 1.38, 1.8, 0.01, 9); }
-    for (const s of [-1, 1]) { g.use(Mat.Lightbox, dim(c, 0.8), CREAM, 1.2); g.sign(s * 2.22, 1.6, -0.1, 0.55, 0.85, r.pick(S.notice), -s * Math.PI / 2); } box(0, 1.5, 2, 0.25, 0.9, 1, Skin.Wood, WOOD); this.goods(0, 1.1, 1.5, 1.7, 0.1, 9);
+    box(0, 1.5, 2, 0.25, 0.9, 1, Skin.Wood, WOOD); this.goods(0, 1.1, 1.5, 1.7, 0.1, 9);
     g.use(Mat.Neon, DARK, n, 4); g.sign(0, 3.2, 1.6, 2.2, 0.275, shop.cell);
     g.use(Mat.Lamp, n, n, 5); g.rod(-2.45, 2.78, 1.82, 2.45, 2.78, 1.82, 0.03, 0.03, 3);
   }
@@ -418,14 +398,6 @@ export class Draw {
     for (let i = 0; i <= n; i++) for (const q of [0.15, 1.25]) g.rod(-w + (i * 2 * w) / n, 2.4 * (q > 1 ? 0 : 0), q, -w + (i * 2 * w) / n, h, q, 0.03, 0.03, 3);
     for (let y = 2.8; y < h; y += 2.1) { box(0, 0.7, w, 0.55, y, y + 0.06, Skin.Wood, WOOD); this.metal(c); g.rod(-w, y + 1, 1.25, w, y + 1, 1.25, 0.025, 0.025, 3); }
     g.use(Mat.Rail, [0.08, 0.2, 0.14], DARK, 0.3); g.quad(-w, h, 1.3, w, h, 1.3, w, h * 0.55, 1.3, -w, h * 0.55, 1.3);
-  }
-  billboard(S: CitySigns, hw: number) {
-    const { g, r, box } = this, hh = hw / 2, y = 1.3 + hh, c = this.cloth(), i = r.int(0, S.bills.length - 1), ink = r.chance(0.6) ? CREAM : mixRgb(this.neon(), CREAM, 0.4);
-    for (const s of [-0.8, -0.27, 0.27, 0.8]) { this.metal(); g.rod(s * hw, 0, 0, s * hw, y + hh, 0, 0.06); g.rod(s * hw, 0, -2.4, s * hw, y + hh * 0.6, -0.05, 0.05); }
-    box(0, 0.02, hw + 0.12, 0.09, y - hh - 0.12, y + hh + 0.12, Skin.Solid, DARK);
-    if (r.chance(0.3 * this.look.lively)) { box(0, 0.16, hw, 0.05, y - hh, y + hh, Skin.Board, mixRgb(c, this.neon(), 0.5)); return; }
-    g.use(Mat.Poster, dim(c, 0.6), ink, 2); g.sign(0, y, 0.14, hw, hh, S.bills[i]!);
-    for (const s of [-0.6, 0, 0.6]) { this.metal(); g.rod(s * hw, y - hh, 0.1, s * hw, y - hh - 0.1, 1.2, 0.025, 0.025, 3); g.use(Mat.Lamp, this.warm, this.warm, 4); g.bulb(s * hw, y - hh, 1.2, 0.12); }
   }
   /** Water tank on legs. */
   tower() {
@@ -470,23 +442,11 @@ export class Draw {
   }
   post() { const c = this.cloth(); this.box(0, 0, 0.25, 0.25, -0.1, 1.15, Skin.Solid, dim(c, 0.6), 8); this.plain(dim(c, 0.7)); this.g.turned(0, 1.15, 0, [[0.32, 0], [0.3, 0.08], [0.16, 0.24], [0, 0.28]], 8); this.plain(DARK); this.g.quad(-0.15, 1.02, 0.255, 0.15, 1.02, 0.255, 0.15, 0.97, 0.255, -0.15, 0.97, 0.255); }
   hydrant() { const { g } = this; this.plain(dim(this.cloth(), 0.8)); g.turned(0, 0, 0, [[0.17, 0], [0.17, 0.06], [0.11, 0.08], [0.11, 0.5], [0.15, 0.52], [0.13, 0.62], [0, 0.74]], 8); g.rod(-0.2, 0.42, 0, 0.2, 0.42, 0, 0.055, 0.055, 5); }
-  board(_f: Fit, S: CitySigns) {
-    const { g, box, r } = this, c = this.cloth();
-    box(0, 0, 0.72, 0.11, 0.35, 2.5, Skin.Solid, this.steel); box(0, 0, 0.12, 0.1, -0.2, 0.35, Skin.Solid, this.steel);
-    for (const t of [0, Math.PI]) { g.use(Mat.Lightbox, r.chance(0.5) ? c : CREAM, r.chance(0.5) ? DARK : dim(this.cloth(), 0.5), 1.5); g.sign(0, 1.45, t ? -0.125 : 0.125, 0.63, 0.96, r.pick(S.notice), t); }
-  }
-  news(_f: Fit, S: CitySigns) { const { g, box, r } = this; for (const s of [-0.4, 0.4]) { const c = this.cloth(); box(s, 0, 0.26, 0.22, 0.3, 1.1, Skin.Solid, dim(c, 0.65)); this.metal(); g.rod(s, 0, 0, s, 0.32, 0, 0.05); g.use(Mat.Painted, CREAM, DARK); g.sign(s, 0.78, 0.235, 0.18, 0.24, r.pick(S.notice)); } }
-  cabinet(_f: Fit, S: CitySigns) { const { g, r } = this, c: Rgb = r.chance(0.5) ? [0.12, 0.16, 0.13] : [0.2, 0.2, 0.19]; this.box(0, 0, 0.62, 0.24, -0.1, 1.35, Skin.Metal, c); g.use(Mat.Painted, this.cloth(), CREAM); g.sign(r.range(-0.2, 0.2), 0.9, 0.255, 0.15, 0.2, r.pick(S.notice)); g.use(Mat.Painted, this.neon(), DARK); g.sign(-0.35, 0.5, 0.255, 0.14, 0.14, S.emblem); }
+  cabinet() { const { r } = this, c: Rgb = r.chance(0.5) ? [0.12, 0.16, 0.13] : [0.2, 0.2, 0.19]; this.box(0, 0, 0.62, 0.24, -0.1, 1.35, Skin.Metal, c); }
   vent() { this.metal([0.08, 0.08, 0.08]); this.g.quad(-1, 0.03, -0.35, 1, 0.03, -0.35, 1, 0.03, 0.35, -1, 0.03, 0.35); this.g.use(Mat.Rail, [0.2, 0.2, 0.2], DARK, 0.6); this.g.quad(-1, 0.05, -0.35, 1, 0.05, -0.35, 1, 0.05, 0.35, -1, 0.05, 0.35); if (this.r.chance(0.5)) { this.plain([0.55, 0.22, 0.04]); this.g.turned(0.4, 0, 0, [[0.42, 0], [0.34, 0.9], [0.26, 1.9]], 9); this.plain(CREAM); this.g.turned(0.4, 0.9, 0, [[0.348, 0], [0.31, 0.45]], 9); } }
   charger() { this.box(0, 0, 0.16, 0.12, -0.1, 1.5, Skin.Solid, [0.45, 0.46, 0.46]); const c = this.neon(); this.g.use(Mat.Lamp, c, c, 3); this.g.quad(-0.1, 1.4, 0.13, 0.1, 1.4, 0.13, 0.1, 1.15, 0.13, -0.1, 1.15, 0.13); this.plain(DARK); this.g.bend([[0.15, 1, 0], [0.32, 0.45, 0.1], [0.24, 0.3, 0.12], [0.18, 0.7, 0.1]], 0.02, 0.02, 3); }
-  column(_f: Fit, S: CitySigns) {
-    const { g, box, r } = this, c = dim(this.cloth(), 0.4);
-    box(0, 0, 0.7, 0.7, -0.3, 0.45, Skin.Solid, dim(c, 0.6), 20); box(0, 0, 0.6, 0.6, 0.45, 3.1, Skin.Solid, c, 20); this.metal(this.brass); g.turned(0, 3.1, 0, [[0.6, 0], [0.82, 0.05], [0.8, 0.2], [0.5, 0.55], [0.14, 0.8], [0, 1.15]], 12);
-    for (let i = 0; i < 5; i++) { const a = i * 1.2566, n = 0.62; g.use(Mat.Painted, r.chance(0.5) ? CREAM : this.cloth(), r.chance(0.5) ? DARK : dim(this.cloth(), 0.5), 1.4); g.sign(-Math.sin(a) * n, 1.75 + r.range(-0.2, 0.2), Math.cos(a) * n, 0.36, 0.54 * 1.6, r.pick(S.notice), a); }
-  }
   kiosk(_f: Fit, S: CitySigns) {
     this.g.glow(0, 1.9, 1.3, this.warm, 9, 8);
-    for (const [x, z, t] of [[-0.75, -0.96, Math.PI], [0.6, -0.96, Math.PI], [-1.56, -0.1, Math.PI / 2], [1.56, -0.1, -Math.PI / 2]] as const) { this.g.use(Mat.Lightbox, this.r.chance(0.5) ? CREAM : this.cloth(), this.r.chance(0.5) ? DARK : dim(this.cloth(), 0.5), 1); this.g.sign(x, 1.55, z, 0.5, 0.75, this.r.pick(S.notice), t); }
     const { g, box, r, warm } = this, c = this.cloth(), shop = r.pick(S.shops), dark = dim(c, 0.3);
     box(0, -0.1, 1.55, 0.85, -0.3, 0.98, Skin.Solid, dark); box(0, -0.85, 1.55, 0.1, 0.98, 2.4, Skin.Solid, dark); for (const s of [-1, 1]) box(s * 1.45, -0.1, 0.1, 0.85, 0.98, 2.4, Skin.Solid, dark);
     g.use(Mat.Lamp, warm, warm, 1.3); g.quad(-1.35, 2.38, -0.7, 1.35, 2.38, -0.7, 1.35, 1, -0.72, -1.35, 1, -0.72); for (const y of [1.35, 1.75]) { this.goods(0, y + 0.12, -0.6, 1.2, 0.04, 8); box(0, -0.6, 1.35, 0.12, y - 0.03, y, Skin.Wood, WOOD); }
@@ -497,13 +457,12 @@ export class Draw {
   }
   shelter(_f: Fit, S: CitySigns) {
     this.g.glow(0, 2.3, 0, this.warm, 9, 8, 0);
-    const { g, box, r } = this;
+    const { g, box } = this;
     for (const s of [-2.3, 0, 2.3]) box(s, -0.6, 0.05, 0.05, -0.1, 2.5, Skin.Metal, this.steel); 
     g.use(Mat.Rail, dim(this.steel, 1.5), DARK, 0.7); g.quad(-2.3, 2.2, -0.6, 1.2, 2.2, -0.6, 1.2, 0.5, -0.6, -2.3, 0.5, -0.6);
     box(0, 0, 2.6, 0.78, 2.5, 2.62, Skin.Metal, this.steel); g.use(Mat.Lamp, [1, 0.95, 0.85], this.warm, 4); g.quad(-2.2, 2.48, -0.1, 2.2, 2.48, -0.1, 2.2, 2.48, 0.05, -2.2, 2.48, 0.05);
     box(-0.5, -0.35, 1.5, 0.2, 0.42, 0.48, Skin.Wood, WOOD); box(1.85, -0.2, 0.09, 0.5, 0.3, 2.3, Skin.Solid, this.steel);
-    for (const s of [-1, 1]) { g.use(Mat.Lightbox, this.cloth(), CREAM, 2.2); g.sign(1.85 + s * 0.11, 1.3, -0.2, 0.44, 0.9, r.pick(S.notice), -s * Math.PI / 2); }
-    g.use(Mat.Lightbox, [0.02, 0.06, 0.12], CREAM, 2); g.sign(-1.2, 2.82, 0.6, 0.8, 0.2, S.ways[13]!.cell); g.sign(-1.2, 2.82, 0.56, 0.8, 0.2, S.ways[13]!.cell, Math.PI);
+    g.use(Mat.Lightbox, [0.02, 0.06, 0.12], CREAM, 2); g.sign(-1.2, 2.82, 0.6, 0.8, 0.2, S.ways[1]!.cell); g.sign(-1.2, 2.82, 0.56, 0.8, 0.2, S.ways[1]!.cell, Math.PI);
   }
   /** Food cart under an umbrella. */
   cart(_f: Fit, S: CitySigns) {
@@ -539,17 +498,14 @@ export class Draw {
     if (wide) { this.metal(DARK); head(0, h - 1.4, 1.2); head(0, 2.5, 0.8); } else head(0, h - 1, 1);
   }
   bollard() { this.metal(this.steel); this.g.turned(0, -0.1, 0, [[0.07, 0], [0.065, 0.95], [0.04, 1.04]], 6); this.plain(CREAM); this.g.turned(0, 0.68, 0, [[0.072, 0], [0.071, 0.09]], 6); }
-  /** Knows the way to the port, and has opinions about the rest. */
+  /** Knows the way to the port. */
   wayfinder(S: CitySigns, f: Fit, port: [number, number] | null) {
-    const { g, r } = this; this.metal(); g.rod(0, -0.2, 0, 0, 3.3, 0, 0.05, 0.045, 6); this.metal(this.brass); g.egg(0, 3.36, 0, 0.09, 0.09, 0.09, 6, 4);
-    const c = dim(this.look.cloth[0]!, 0.3), picks = [0, r.int(1, 6), r.int(7, 12)];
-    picks.forEach((k, i) => {
-      if (!k && !port) return;
-      // The finger points along local x at angle b; its front is read from the near side.
-      const want = k ? r.range(0, 6.28) : Math.atan2(port![1] - f.z, port![0] - f.x) - f.a, b = want, y = 3 - i * 0.36, cc = Math.cos(b), ss = Math.sin(b), w = 0.68, X = cc * (w + 0.08), Z = ss * (w + 0.08);
-      // Turned both ways so that nobody reads it from behind; the arrow always leads.
-      for (const s of [0, Math.PI]) { const n = b + s, off = 0.022; g.use(Mat.Painted, k ? c : dim(this.look.cloth[1]!, 0.6), CREAM, 1.6); const nx = -Math.sin(n) * off, nz = Math.cos(n) * off; g.sign(X - cc * 0.12 + nx, y, Z - ss * 0.12 + nz, w * 0.8, 0.15, S.ways[k]!.cell, n); const lead = s ? 1 : -1, m = S.arrow; g.sign(X + cc * (w - 0.1) + nx, y, Z + ss * (w - 0.1) + nz, 0.16, 0.15, lead > 0 ? m : [m[2], m[1], m[0], m[3]], n); }
-    });
+    const { g } = this; this.metal(); g.rod(0, -0.2, 0, 0, 3.3, 0, 0.05, 0.045, 6); this.metal(this.brass); g.egg(0, 3.36, 0, 0.09, 0.09, 0.09, 6, 4);
+    if (!port) return;
+    // The finger points along local x at angle b; its front is read from the near side.
+    const b = Math.atan2(port[1] - f.z, port[0] - f.x) - f.a, y = 3, cc = Math.cos(b), ss = Math.sin(b), w = 0.68, X = cc * (w + 0.08), Z = ss * (w + 0.08);
+    // Turned both ways so that nobody reads it from behind; the arrow always leads.
+    for (const s of [0, Math.PI]) { const n = b + s, off = 0.022; g.use(Mat.Painted, dim(this.look.cloth[1]!, 0.6), CREAM, 1.6); const nx = -Math.sin(n) * off, nz = Math.cos(n) * off; g.sign(X - cc * 0.12 + nx, y, Z - ss * 0.12 + nz, w * 0.8, 0.15, S.ways[0]!.cell, n); const lead = s ? 1 : -1, m = S.arrow; g.sign(X + cc * (w - 0.1) + nx, y, Z + ss * (w - 0.1) + nz, 0.16, 0.15, lead > 0 ? m : [m[2], m[1], m[0], m[3]], n); }
   }
 
   // ---- Squares and parks

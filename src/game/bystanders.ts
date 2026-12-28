@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { saturate, type Rgb } from '../core/math';
 import type { Life } from '../render/life';
+import type { Gore } from '../render/gore';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
-import { GROWN, type Folk } from './falls';
+import { FATAL, GROWN, type Folk } from './falls';
 import { GroundArena } from './firefight';
 import type { Footing } from './footing';
+import { PARTS, Wreck, type Limb } from './gore';
 import type { Blow, Quarry, Target } from './munitions';
 import type { People } from './people';
 import type { Car, Pileup } from './pileup';
@@ -23,6 +25,12 @@ interface Hooks {
   onHit(down: boolean, head: boolean): void;
   /** A person was hurt, and whether that has put them out of it. */
   onPerson(down: boolean): void;
+  /** Part of somebody is somewhere else now, so far off. */
+  onSever(what: Limb | 'all', far: number): void;
+  /** Something wet landed. */
+  onFlop(far: number, speed: number): void;
+  /** It has got on the player, `k` 0 to 1. */
+  onSplash(k: number, rgb: Rgb): void;
   /** Something has died, or had the sense to pretend. */
   onGame(name: string, size: number): void;
   onThump(at: THREE.Vector3, speed: number): void;
@@ -44,6 +52,9 @@ export class Bystanders implements Quarry {
   private mess: { on: Footing; axes: GroundArena; T: Tracers } | null = null;
   private time = 0;
   private told = -9;
+  private gore: { of: People; T: Tracers; g: Gore } | null = null;
+  /** Where the player is, planet axes; and where their last footprint was, in the mess's. */
+  private me = V(); private step = V(); private left = false;
   constructor(private world: World, private h: Hooks) {}
 
   /** Starts listening to somewhere's cars and animals. */
@@ -62,6 +73,7 @@ export class Bystanders implements Quarry {
       else if (what === 'drip') T.stain(a, UP, size, p.blood(f), 1);
       else T.stain(a, UP, size, p.blood(f), 0.12, 7);
     };
+    falls.onHeal = (f) => { this.gore?.g.close(f); this.h.around().people?.heal(f); };
     if (o.life) {
       o.life.onMaul = (damage, dir, shove) => this.h.onMaul(damage, dir, shove);
       o.life.onDust = (p, size) => { if (this.mess) this.mess.T.dust(this.mess.axes.inTo(p, a), UP, size); };
@@ -90,9 +102,25 @@ export class Bystanders implements Quarry {
       if (f.here <= 0 || (m.burn <= 0 && m.cold <= 0)) { this.hot.delete(x); people?.tint(f, SOOT, m.burn > -900 ? 0.35 : 0); continue; }
       if (m.burn > 0) { for (let i = 0; i < 2; i++) { this.part(f, Math.random(), a); M.T.flames(M.axes.inTo(a, a), dt, 1); } people?.tint(f, SOOT, 0.35); } else people?.tint(f, RIME, m.cold);
     }
+    on.toLocal(feet, this.me);
+    if (this.gore && (this.gore.of !== people || this.gore.T !== M.T)) this.gore = null;
+    if (this.gore) {
+      this.gore.g.update(dt);
+      const at = M.axes.inTo(this.me, a), gone = Math.hypot(at.x - this.step.x, at.z - this.step.z);
+      if (gone > 0.68) { if (gone < 3) this.gore.g.tread(this, at.clone(), b.copy(at).sub(this.step).setY(0).normalize().clone(), (this.left = !this.left)); this.step.copy(at); }
+    }
     M.T.update(dt, time);
   }
-  clear() { this.mess?.T.dispose(); this.mess = null; this.hot.clear(); }
+  private butcher(people: People): Gore {
+    const M = this.mess!;
+    if (this.gore?.of !== people || this.gore.T !== M.T) {
+      const g = people.spill(M.T, (p) => M.axes.inTo(p, p), (d) => M.axes.inDir(d, d));
+      g.onFlop = (at, speed) => this.h.onFlop(M.axes.outTo(at, d).distanceTo(this.me), speed);
+      this.gore = { of: people, T: M.T, g };
+    }
+    return this.gore.g;
+  }
+  clear() { this.gore = null; this.mess?.T.dispose(); this.mess = null; this.hot.clear(); }
 
   // ---- Who is where, planet axes
 
@@ -143,6 +171,7 @@ export class Bystanders implements Quarry {
         M.T.bleed(M.axes.inTo(at, a), M.axes.inDir(dir, b), saturate(bad * (0.7 + Math.min(w.size, 4) * 0.15)), life.blood);
         if (x.how === 'fire') M.T.flames(M.axes.inTo(at, a), 0.1, 1.2);
       }
+      if (w.down && !m.dead && this.mess && x.how !== 'cold' && x.how !== 'fire') { const M = this.mess, s = Math.min(w.size, 4); M.T.chunks(M.axes.inTo(at, a).clone(), M.axes.inDir(dir, b).clone(), Math.round(6 + 7 * s), 0.8 + 0.2 * s, life.blood, 0.9 + 0.35 * s); }
       if (w.down && !m.dead) { m.dead = true; this.h.onGame(w.name, w.size); }
     };
     this.arena!.inTo(p, m.mid); m.r = r;
@@ -159,7 +188,7 @@ export class Bystanders implements Quarry {
     const l = o.life?.ray(p, v, best);
     if (l) { best = l.d; got = () => this.beast(l.who, l.p, l.r, l.hurt); }
     for (const f of this.folk()) {
-      if (f.scale < GROWN || f.here < 0.5) continue;
+      if (f.scale < GROWN || f.here < 0.5 || f.hit?.gone) continue;
       const near = d.copy(f.hit && o.pile.falls.down.has(f) ? f.hit.pos : f.p).sub(p), t = near.dot(v);
       if (t < -2 || t > best + 2 || near.addScaledVector(v, -t).lengthSq() > 9) continue;
       let hit: number | null = null, top = false;
@@ -184,7 +213,7 @@ export class Bystanders implements Quarry {
     const o = this.h.around(), p = A.outTo(at, V());
     o.life?.within(p, r, (mid, _d, hurt, who, size) => out.push(this.beast(who, mid, size, hurt)));
     for (const f of this.folk()) {
-      if (f.scale < GROWN || f.here < 0.5 || (f.hit?.pos ?? f.p).distanceToSquared(p) > (r + 2.5) ** 2) continue;
+      if (f.scale < GROWN || f.here < 0.5 || f.hit?.gone || (f.hit?.pos ?? f.p).distanceToSquared(p) > (r + 2.5) ** 2) continue;
       const m = this.person(f);
       if (m.mid.distanceTo(at) < r + m.r) out.push(m);
     }
@@ -213,14 +242,35 @@ export class Bystanders implements Quarry {
     if (x.how === 'fire') { m.burn = 2.8; this.warm(f, m); }
     const v = dir.clone().multiplyScalar(x.punch * (broad ? 1 : 0.85)), had = !!f.hit?.rag;
     // A shot to somebody standing takes them off their feet; the knees give either way.
-    const out = P.falls.strike(f, x.damage * (x.head ? 2 : 1), at, v, broad ? 1.3 : 0.32);
+    const alive = !f.hit?.dead || !P.falls.down.has(f), out = P.falls.strike(f, x.damage * (x.head ? 2 : 1), at, v, broad ? 1.3 : 0.32);
     if (!broad && !had) f.hit?.rag?.push(at, d.copy(dir).multiplyScalar(1.4).setY(-0.6), 1.1);
     if (wet && x.damage > 1 && this.mess) {
       const M = this.mess, bad = saturate(x.damage / 45), rgb = people.blood(f);
       M.T.bleed(M.axes.inTo(A.outTo(x.at, e), e), M.axes.inDir(A.outDir(x.dir, b), b), bad, rgb);
       if (Tracers.gore) people.wound(f, A.outTo(x.at, e), 0.07 + 0.15 * Math.sqrt(bad));
     }
+    if (wet && x.damage > 1) this.maim(f, x, at, dir, alive, people);
     this.h.onHit(out, !!x.head); this.h.onPerson(out);
+  }
+  /** What that took off them. `at` and `dir` on the patch. */
+  private maim(f: Folk, x: Blow, at: V3, dir: V3, alive: boolean, people: People) {
+    const h = f.hit, P = this.h.around().pile, M = this.mess, A = this.arena!;
+    if (!h?.rag || h.gone || !M || !Tracers.gore || f.scale < GROWN) return;
+    const far = A.outTo(x.at, e).distanceTo(this.me), rgb = people.blood(f), g = this.butcher(people), out = P.patch.way(dir, V()), up = V().copy(h.pos).normalize(), r = () => Math.random() * 2 - 1;
+    if (far < 3.4 && x.damage > 12) this.h.onSplash(saturate((h.dead ? 0.75 : 0.3) * (1.25 - far / 4)), rgb);
+    const w = (h.wreck ??= new Wreck()), off = w.hurt(h.rag.p, { at, damage: x.damage, how: x.how, head: !!x.head, fatal: h.dead && alive, dead: h.dead });
+    const all = w.gone ? (['head', 'armR', 'armL', 'legR', 'legL'] as const).filter((l) => !w.off.has(l) || off.includes(l)) : off;
+    for (const l of all) {
+      const k = x.how === 'blast' ? 6.5 : x.how === 'blade' ? 2.4 : Math.min(5, 1.6 + x.damage * 0.03), burst = !w.gone && l === 'head' && x.how === 'shot' && x.damage > 24;
+      const v = out.clone().addScaledVector(up, 0.6 + 0.25 * r()).add(c.set(r(), r(), r()).multiplyScalar(x.how === 'blast' ? 0.8 : 0.3)).multiplyScalar(k * (0.7 + 0.5 * Math.random()));
+      if (!people.sever(g, f, l, v, burst)) { if (!w.gone) w.off.delete(l); continue; }
+      h.rag.lose(PARTS[l].lost); h.dead = true; h.harm = Math.max(h.harm, FATAL); h.leak = 9;
+      if (!w.gone) this.h.onSever(l, far);
+    }
+    if (!w.gone) return;
+    h.gone = true; g.close(f);
+    M.T.mince(M.axes.inTo(P.patch.out(h.rag.at(0, V()), V()), V()).add(c.set(0, 0.3, 0)), M.axes.inDir(out, V()), rgb, f.scale);
+    this.h.onSever('all', far);
   }
   private warm(f: Folk, m: Mark) { for (const x of this.hot) if (x.f === f) return; this.hot.add({ f, m }); }
 }

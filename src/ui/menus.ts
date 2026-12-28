@@ -53,7 +53,7 @@ export class Menus {
     this.pause.append(el('div', '', el('h2', '', 'Paused'), el('div', 'row', resume),
       el('div', 'cols',
         ...CONTROLS.map(([h, rows]) => el('section', '', el('h3', '', h), el('dl', '', ...rows.flatMap(([k, t]) => [el('dt', '', ...k.split(' ').map((x) => el('kbd', '', x))), el('dd', '', t)])))),
-        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), tick('Invert up and down', 'invertY'), tick('Small map in town', 'minimap'), tick('Blood', 'gore'), tick('Motion blur', 'motion'), el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
+        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), tick('Invert up and down', 'invertY'), tick('Small map in town', 'minimap'), tick('Blood and gore', 'gore'), tick('Motion blur', 'motion'), el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
     this.pause.hidden = true;
     parent.append(this.title, this.pause);
   }

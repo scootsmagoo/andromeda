@@ -435,7 +435,7 @@ export class StreetLife {
       }
     }
     // Round a corner and gone: they turn up again in a street somebody is looking down.
-    if (this.near.length && (d > REACH || (d > 95 && g.tick % 90 === 0 && !g.lane && !this.seen(g.p)))) this.send(g, f);
+    if (this.near.length && !g.who.some((p) => p.hit?.dead && p.hit.pos.distanceToSquared(f) < 90 * 90) && (d > REACH || (d > 95 && g.tick % 90 === 0 && !g.lane && !this.seen(g.p)))) this.send(g, f);
     up.copy(g.p).normalize();
     t0.copy(g.goal).sub(g.p); t0.addScaledVector(up, -t0.dot(up));
     let left = t0.length(), v = g.pace, held = lead.held > 0 && d < 7;

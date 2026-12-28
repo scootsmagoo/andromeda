@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { smoothstep, type Rgb } from '../core/math';
 import { KNOWN } from '../universe/faces';
 import { BONES, gait, pose, type Doing } from './figure-pose';
+import type { Limb } from '../game/gore';
 import { loadPeople, peopleNow, type HeadPart, type Part, type People } from './figure-load';
 import { patchLit, type LitUniforms } from './lit';
 
@@ -13,27 +14,30 @@ const VERT = /* glsl */ `
     attribute vec4 aBlink, aTalk;
   #endif
   vec4 row(int x) { return texelFetch(uRows, ivec2(x, int(aRow)), 0); }
-  varying vec3 vRest; flat varying vec4 vHurt; flat varying float vWho;
+  varying vec3 vRest; varying float vGone; flat varying vec4 vHurt; flat varying float vWho, vCut;
   void figure(inout vec3 p, inout vec3 n) {
     vec4 who = row(${DYE + 4});
     #ifdef FACE
       p += aBlink.xyz * (who.z / 50.0) + aTalk.xyz * (who.w / 25.0);
     #endif
     p += row(${DYE + 5}).xyz * uHead; vRest = p; vHurt = row(${HURT}); vWho = aRow;
+    // Bones that are elsewhere, a bit each. Whatever hangs on them is not drawn; heads are left out whole by whoever counts them.
+    int off = uHead > 0.5 ? 0 : int(row(${DYE + 5}).w + 0.5); vCut = off != 0 || row(${DYE + 5}).w > 0.5 ? 1.0 : 0.0; vGone = 0.0;
     vec4 a = vec4(0.0), b = a, c = a; ivec4 k = ivec4(aBone + 0.5) * 3;
-    for (int i = 0; i < 4; i++) { float w = aHold[i]; if (w > 0.0) { a += row(k[i]) * w; b += row(k[i] + 1) * w; c += row(k[i] + 2) * w; } }
+    for (int i = 0; i < 4; i++) { float w = aHold[i]; if (w > 0.0) { if (((off >> (k[i] / 3)) & 1) == 1) vGone += w; a += row(k[i]) * w; b += row(k[i] + 1) * w; c += row(k[i] + 2) * w; } }
     vec4 q = vec4(p, 1.0); q = vec4(dot(a, q), dot(b, q), dot(c, q), 1.0); n = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
     a = row(${PLACE}); b = row(${PLACE + 1}); c = row(${PLACE + 2});
     p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = normalize(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
   }`;
 const FRAG_PARS = /* glsl */ `
-  varying vec2 vUvF; varying float vPart; varying vec3 vRest; flat varying vec4 vTop, vLow, vSkin, vHair, vTrim, vHurt; flat varying float vLayer, vWho; uniform highp sampler2D uRows;
+  varying vec2 vUvF; varying float vPart, vGone; varying vec3 vRest; flat varying vec4 vTop, vLow, vSkin, vHair, vTrim, vHurt; flat varying float vLayer, vWho, vCut; uniform highp sampler2D uRows;
   uniform highp sampler2DArray uMap; uniform highp sampler2DArray uBump; uniform float uHead, uFill, uGain, uBumpy; uniform vec3 uAmb; float gSkin, gCloth, gWet;
   float hash3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float lump(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
     return mix(mix(mix(hash3(i), hash3(i + e.yxx), f.x), mix(hash3(i + e.xyx), hash3(i + e.yyx), f.x), f.y), mix(mix(hash3(i + e.xxy), hash3(i + e.yxy), f.x), mix(hash3(i + e.xyy), hash3(i + e.yyy), f.x), f.y), f.z); }
   float grey(vec3 c) { return dot(c, vec3(0.3, 0.6, 0.1)); }`;
 const FRAG_COLOR = /* glsl */ `
+  if (vGone > 0.5) discard;
   {
     vec4 t = texture(uMap, vec3(vUvF, vLayer)); int part = int(vPart + 0.5); gSkin = 0.0; gCloth = 0.0; vec3 c = t.rgb;
     if (part == 0) { c = t.rgb * vSkin.rgb * 2.381; gSkin = 1.0; }
@@ -59,6 +63,11 @@ const FRAG_COLOR = /* glsl */ `
       float n = lump(vRest * 24.0) * 0.55 + lump(vRest * 80.0) * 0.45, k = -vHurt.w; k = smoothstep(1.0 - k, 1.15 - k * 0.8, n * 0.7 + 0.25) * min(1.0, k * 1.6);
       c = mix(c, vHurt.rgb * (0.7 + 0.5 * n), k); gWet = k * 0.8;
     }
+    if (vCut > 0.5 && part != 3 && part != 6) {
+      // The inside of a sleeve, after a day like this one; and the last of the skin before the edge.
+      float n = lump(vRest * 55.0) * 0.6 + lump(vRest * 140.0) * 0.4, k = gl_FrontFacing ? smoothstep(0.02, 0.3, vGone + (n - 0.5) * 0.3) : 1.0;
+      c = mix(c, abs(vHurt.rgb) * (0.7 + 1.5 * n) + vec3(0.02) * n, k); gWet = max(gWet, k * 0.9);
+    }
     diffuseColor.rgb = c;
   }`;
 const FRAG_ROUGH = /* glsl */ `roughnessFactor = gSkin > 0.5 ? 0.5 : gCloth > 0.5 ? 0.88 : vPart > 5.5 ? 0.6 : vPart > 4.5 ? 0.08 : vPart < 3.5 ? 0.62 : 0.55; roughnessFactor = mix(roughnessFactor, 0.24, gWet * 0.8);`;
@@ -76,6 +85,26 @@ const FRAG_EMIT = /* glsl */ `
     totalEmissiveRadiance += diffuseColor.rgb * mix(skyAt(-vViewPosition, normal) * 0.18 * pow(1.0 - saturate(dot(normal, V)), 3.0), vec3(1.0, 0.42, 0.28) * sunAt(-vViewPosition) * 0.02 * saturate(dot(normal, uSunV) * 0.5 + 0.55), gSkin);
   }`;
 
+/** Bits of people on the ground, at most, and what shape a cut leaves. */
+const PIECES = 28, CAPS = 160;
+interface Cut { /** Bones that go, by number. */ bones: readonly number[]; /** Where, and which way the end of it points: along the bone before. */ at: number; from: number; to: number; thick: number }
+const CUTS: Record<Limb, Cut> = {
+  head: { bones: [4], at: 3, from: 2, to: 4, thick: 0.062 },
+  armR: { bones: [6, 7, 8, 9], at: 6, from: 5, to: 7, thick: 0.062 }, foreR: { bones: [7, 8, 9], at: 7, from: 6, to: 8, thick: 0.045 },
+  armL: { bones: [11, 12, 13, 14], at: 11, from: 10, to: 12, thick: 0.062 }, foreL: { bones: [12, 13, 14], at: 12, from: 11, to: 13, thick: 0.045 },
+  legR: { bones: [15, 16, 17, 18], at: 15, from: 0, to: 16, thick: 0.09 }, shinR: { bones: [16, 17, 18], at: 16, from: 15, to: 17, thick: 0.06 },
+  legL: { bones: [19, 20, 21, 22], at: 19, from: 0, to: 20, thick: 0.09 }, shinL: { bones: [20, 21, 22], at: 20, from: 19, to: 21, thick: 0.06 },
+};
+const ALL = (1 << BONES) - 1, maskOf = (l: Limb) => CUTS[l].bones.reduce((m, b) => m | (1 << b), 0), ORDER = Object.keys(CUTS) as Limb[];
+/** What bits fall on, in the crowd's axes. */
+export interface Ground { up: THREE.Vector3; gravity: number; /** Height of a place above whatever is under it. */ alt(p: THREE.Vector3): number; wall?(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; normal: THREE.Vector3 } | null }
+/** Part of somebody with a life of its own: two ends and what is between them. */
+export interface Piece {
+  limb: Limb; row: number; body: number; head: number; t: number; still: number; thick: number; long: number;
+  /** The two ends and where they were, the turn since it came off, and how things stood then. */
+  a: THREE.Vector3; b: THREE.Vector3; pa: THREE.Vector3; pb: THREE.Vector3; turn: THREE.Quaternion; mid0: THREE.Vector3; place0: THREE.Matrix4;
+  /** Hardest knock in the last update, metres a second. */ knock: number; rgb: Rgb;
+}
 interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Array; at: THREE.InstancedBufferAttribute; n: number }
 /** Who somebody turned out to be. */
 interface Who { body: number; head: number; size: number; hair: Rgb }
@@ -101,11 +130,17 @@ export class Figures {
   private close = 0;
   private uBumpy = { value: 1 };
   private own = new Map<number, [number, number, number]>();
+  /** What has come off people, newest last. Theirs to fall about with; `ground` says on what. */
+  readonly pieces: Piece[] = [];
+  ground: Ground | null = null;
+  private bloodOf = new Map<number, Rgb>();
+  private caps: { flesh: THREE.InstancedMesh; bone: THREE.InstancedMesh; n: number } | null = null;
+  private eye = new THREE.Vector3();
   private hurts: Uint16Array; private stale: Float32Array; private full: Float32Array;
 
   constructor(private root: THREE.Object3D, private lit: LitUniforms, private shared: Record<string, THREE.IUniform>, private max: number, private fine: number, rich: boolean, /** How high shoulders are in each cast, as everybody who hands them things believes. */ private shoulder: readonly number[]) {
-    this.rows = new Float32Array(ROW * 4 * max); this.hurts = new Uint16Array(max); this.stale = new Float32Array(max); this.full = new Float32Array(max * WOUNDS);
-    this.tex = new THREE.DataTexture(this.rows, ROW, max, THREE.RGBAFormat, THREE.FloatType);
+    this.rows = new Float32Array(ROW * 4 * (max + PIECES)); this.hurts = new Uint16Array(max); this.stale = new Float32Array(max); this.full = new Float32Array(max * WOUNDS);
+    this.tex = new THREE.DataTexture(this.rows, ROW, max + PIECES, THREE.RGBAFormat, THREE.FloatType);
     this.who = new Array<Who | null>(max).fill(null); this.age = new Uint8Array(max); this.luck = new Float32Array(max);
     const now = peopleNow();
     if (now) this.dress(now); else loadPeople(rich).then((p) => { if (!this.dead) this.dress(p); }, (e: unknown) => console.warn('no people', e));
@@ -131,12 +166,13 @@ export class Figures {
       d.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, { uRows: { value: this.tex }, uHead: { value: head ? 1 : 0 } });
         s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 dn = normal; transformed = aAt.xyz; figure(transformed, dn);');
+        s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGone;\nvoid main() {\n  if (vGone > 0.5) discard;');
       };
       d.customProgramCacheKey = () => 'figure-depth'; this.depth.push(d); return d;
     }, D = [shade(false), shade(true)];
     [p.bodies, p.heads].forEach((list, h) => list.forEach((b, i) => {
       this.lots[h]![i] = b.lods.map((g, l) => {
-        const o = new THREE.InstancedBufferGeometry(), room = l === 0 ? Math.min(this.fine, this.max) : this.max, rows = new Float32Array(room), at = new THREE.InstancedBufferAttribute(rows, 1).setUsage(THREE.DynamicDrawUsage);
+        const o = new THREE.InstancedBufferGeometry(), room = (l === 0 ? Math.min(this.fine, this.max) : this.max) + PIECES, rows = new Float32Array(room), at = new THREE.InstancedBufferAttribute(rows, 1).setUsage(THREE.DynamicDrawUsage);
         for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.getAttribute(k)); o.setIndex(g.index); o.setAttribute('aRow', at); o.instanceCount = 0;
         const m = new THREE.Mesh(o, h ? (l === 0 ? mats[2]! : mats[1]!) : mats[0]!);
         m.frustumCulled = false; m.visible = false; m.receiveShadow = true; m.castShadow = l < 2; m.customDepthMaterial = D[h]!; m.name = `${h ? 'head' : 'body'}-${b.name}`;
@@ -196,7 +232,118 @@ export class Figures {
     else if (R[H + 3]! < 0) { const o = this.own.get(i) ?? [0, 0, 0]; R[H] = o[0]; R[H + 1] = o[1]; R[H + 2] = o[2]; R[H + 3] = Math.min(this.hurts[i]!, WOUNDS); }
   }
   /** Good as new. */
-  clean(i: number) { this.hurts[i] = this.stale[i] = 0; this.rows[(i * ROW + HURT) * 4 + 3] = 0; }
+  clean(i: number) { this.hurts[i] = this.stale[i] = 0; this.rows[(i * ROW + HURT) * 4 + 3] = 0; this.rows[(i * ROW + DYE + 5) * 4 + 3] = 0; this.bloodOf.delete(i); }
+
+  // ---- in pieces
+
+  private mask(i: number) { return Math.round(this.rows[(i * ROW + DYE + 5) * 4 + 3]!); }
+  /** Where a cut is and which way it looks, in the crowd's axes: the end that is still on somebody, or the end that is not. */
+  stump(row: number, body: number, limb: Limb, other: boolean, at: THREE.Vector3, out: THREE.Vector3) {
+    const F = this.P.bodies[body]!.frame.at, c = CUTS[limb], one = (bone: number, j: number, o: number) => this.spot(row, bone, F[j * 3]!, F[j * 3 + 1]!, F[j * 3 + 2]!, s6, o);
+    // Each side keeps its own idea of where the joint is, for as long as they are together it is the same one.
+    if (other) { one(c.at, c.at, 0); one(c.at, c.to, 3); out.set(s6[0]! - s6[3]!, s6[1]! - s6[4]!, s6[2]! - s6[5]!); at.fromArray(s6, 0); }
+    else { one(c.from, c.at, 0); one(c.from, c.from, 3); at.fromArray(s6, 0); out.set(s6[0]! - s6[3]!, s6[1]! - s6[4]!, s6[2]! - s6[5]!); if (c.from === 0) { out.normalize(); one(0, 2, 3); d3.set(s6[0]! - s6[3]!, s6[1]! - s6[4]!, s6[2]! - s6[5]!).normalize(); out.add(d3.multiplyScalar(1.4)); } }
+    out.normalize();
+    return at;
+  }
+  /** The same for whoever is in slot `i`. */
+  cutOf(i: number, limb: Limb, at: THREE.Vector3, out: THREE.Vector3) { const w = this.who[i]; return !!w && !!this.age[i] && this.ready && !!this.stump(i, w.body, limb, false, at, out); }
+  /** Takes something off somebody and throws it, `vel` in the crowd's axes; or only takes it off, if `burst`. */
+  sever(i: number, limb: Limb, vel: THREE.Vector3, rgb: Rgb, burst = false): boolean {
+    const w = this.who[i];
+    if (!w || !this.age[i] || !this.ready) return false;
+    const R = this.rows, o = i * ROW * 4, at = o + (DYE + 5) * 4 + 3, was = this.mask(i), m = maskOf(limb);
+    if ((was & m) === m) return false;
+    const F = this.P.bodies[w.body]!.frame.at, c = CUTS[limb], H = o + HURT * 4;
+    this.bloodOf.set(i, rgb);
+    // Soaked, for a hand's breadth on either side.
+    if (R[H + 3]! >= 0) { const n = this.hurts[i]! % WOUNDS, q = H + 4 + n * 4; this.hurts[i]!++; this.stale[i] = 9; this.full[i * WOUNDS + n] = c.thick * 4.2; R[H] = rgb[0]; R[H + 1] = rgb[1]; R[H + 2] = rgb[2]; R[H + 3] = Math.min(this.hurts[i]!, WOUNDS); for (let k = 0; k < 3; k++) R[q + k] = F[c.at * 3 + k]!; R[q + 3] = c.thick * 2.4; }
+    if (!burst) {
+      const row = this.pieces.length < PIECES ? this.max + this.pieces.length : this.pieces.shift()!.row, p = row * ROW * 4;
+      R.copyWithin(p, o, o + ROW * 4);
+      // Everything but what has come off, and whatever had come off before that.
+      R[p + (DYE + 5) * 4 + 3] = limb === 'head' ? 1 : (ALL & ~m) | was;
+      const spin = () => (Math.random() - 0.5) * 7, a = new THREE.Vector3(), b = new THREE.Vector3();
+      this.stump(row, w.body, limb, true, a, b);
+      const end = limb === 'head' ? 4 : limb.startsWith('leg') || limb.startsWith('shin') ? (limb.endsWith('R') ? 17 : 21) : limb.endsWith('R') ? 8 : 13;
+      this.spot(i, end, F[end * 3]!, F[end * 3 + 1]! + (limb === 'head' ? 0.17 : 0), F[end * 3 + 2]!, s6, 0); b.fromArray(s6, 0);
+      const q = p + PLACE * 4, place0 = new THREE.Matrix4().set(R[q]!, R[q + 1]!, R[q + 2]!, R[q + 3]!, R[q + 4]!, R[q + 5]!, R[q + 6]!, R[q + 7]!, R[q + 8]!, R[q + 9]!, R[q + 10]!, R[q + 11]!, 0, 0, 0, 1), k = Math.cbrt(Math.abs(place0.determinant()));
+      const dt = 1 / 60, back = (x: THREE.Vector3) => x.clone().addScaledVector(vel, -dt).add(d3.set(spin(), spin(), spin()).multiplyScalar(dt * 0.35));
+      this.pieces.push({ limb, row, body: w.body, head: w.head, t: 0, still: 0, thick: (limb === 'head' ? 0.085 : c.thick * 0.85) * k, long: Math.max(0.06, a.distanceTo(b)), a, b, pa: back(a), pb: back(b), turn: new THREE.Quaternion(), mid0: a.clone().add(b).multiplyScalar(0.5), place0, knock: 0, rgb });
+    }
+    R[at] = was | m;
+    return true;
+  }
+  private fallen(dt: number) {
+    const G = this.ground;
+    for (const p of this.pieces) {
+      p.t += dt; p.knock = 0;
+      if (p.still < 0.6 && G) {
+        for (let left = Math.min(dt, 0.1); left > 1e-4; left -= 1 / 60) {
+          const h = 1 / 60;
+          d1.copy(p.b).sub(p.a).normalize();
+          for (const [x, was] of [[p.a, p.pa], [p.b, p.pb]] as const) {
+            d2.copy(x).sub(was); was.copy(x);
+            const l = d2.length(), W = l > 0.06 ? G.wall?.(x, d3.copy(d2).divideScalar(l), l + p.thick) : null;
+            if (W) { const into = d2.dot(W.normal); if (into < 0) { p.knock = Math.max(p.knock, -into / h); d2.addScaledVector(W.normal, -into * 1.3).multiplyScalar(0.6); was.copy(x).sub(d2); } }
+            x.add(d2).addScaledVector(G.up, -G.gravity * h * h);
+          }
+          for (let n = 0; n < 3; n++) {
+            d2.copy(p.b).sub(p.a); const l = d2.length() || 1e-4, e = (l - p.long) / l / 2; p.a.addScaledVector(d2, e); p.b.addScaledVector(d2, -e);
+            for (const [x, was] of [[p.a, p.pa], [p.b, p.pb]] as const) {
+              const up = G.alt(x) - p.thick;
+              if (up >= 0) continue;
+              const v = d3.copy(x).sub(was).dot(G.up);
+              x.addScaledVector(G.up, Math.min(-up, 0.25));
+              if (n) continue;
+              if (-v / h > p.knock) p.knock = -v / h;
+              // Meat does not bounce much, and does not slide far.
+              d3.copy(x).sub(was); d3.addScaledVector(G.up, -d3.dot(G.up)).multiplyScalar(0.72).addScaledVector(G.up, v < -1.5 * h ? -v * 0.3 : 0); was.copy(x).sub(d3);
+            }
+          }
+          const roll = d2.copy(p.a).sub(p.pa).add(d3.copy(p.b).sub(p.pb)).multiplyScalar(0.5), fast = roll.length();
+          d3.copy(p.b).sub(p.a).normalize();
+          p.turn.premultiply(q1.setFromUnitVectors(d1, d3));
+          // And round, if it is going sideways.
+          p.turn.premultiply(q1.setFromAxisAngle(d3, d1.copy(G.up).cross(roll).dot(d3) / Math.max(p.thick, 0.04)));
+          p.still = fast / h < 0.12 && G.alt(p.a) < p.thick + 0.05 ? p.still + h : 0;
+        }
+      }
+      const far = this.eye.distanceTo(p.a); if (far > 90) continue;
+      m1.makeRotationFromQuaternion(p.turn).setPosition(d1.copy(p.a).add(p.b).multiplyScalar(0.5)).multiply(m2.makeTranslation(-p.mid0.x, -p.mid0.y, -p.mid0.z)).multiply(p.place0);
+      const e = m1.elements, R = this.rows, o = (p.row * ROW + PLACE) * 4;
+      for (let r = 0; r < 3; r++) { R[o + r * 4] = e[r]!; R[o + r * 4 + 1] = e[4 + r]!; R[o + r * 4 + 2] = e[8 + r]!; R[o + r * 4 + 3] = e[12 + r]!; }
+      const h = p.limb === 'head' ? 1 : 0, lot = this.lots[h]![h ? p.head : p.body]![far < 7 ? 0 : far < MID ? 1 : 2]!;
+      lot.rows[lot.n++] = p.row;
+      this.cap(p.row, p.body, p.limb, true, p.rgb);
+    }
+  }
+  /** What is to be seen where something used to be. */
+  private cap(row: number, body: number, limb: Limb, other: boolean, rgb: Rgb) {
+    const C = this.caps ??= this.butcher();
+    if (C.n >= CAPS) return;
+    this.stump(row, body, limb, other, d1, d2);
+    const o = (row * ROW + PLACE) * 4, k = Math.hypot(this.rows[o]!, this.rows[o + 4]!, this.rows[o + 8]!) * CUTS[limb].thick;
+    m1.compose(d1.addScaledVector(d2, -0.15 * k), q1.setFromUnitVectors(d3.set(0, 1, 0), d2), d3.set(k, k, k));
+    C.flesh.setMatrixAt(C.n, m1); C.bone.setMatrixAt(C.n, m1);
+    C.flesh.setColorAt(C.n++, col.setRGB(rgb[0] * 2.4 + 0.02, rgb[1] * 2.4 + 0.006, rgb[2] * 2.4 + 0.006));
+  }
+  private butcher() {
+    const g = new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), P = g.getAttribute('position'), n = (x: number, y: number) => Math.sin(x * 9.1 + y * 5.3) * Math.cos(y * 11.7 - x * 3.1);
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), k = 1 + 0.13 * n(x, z); P.setXYZ(i, x * k, P.getY(i) * (0.42 + 0.22 * n(z, x)), z * k); }
+    g.computeVertexNormals();
+    const b = new THREE.CylinderGeometry(0.17, 0.24, 0.95, 7, 1), Q = b.getAttribute('position');
+    // Snapped, not sawn.
+    for (let i = 0; i < Q.count; i++) if (Q.getY(i) > 0) Q.setY(i, 0.55 + 0.3 * Math.sin(i * 2.7));
+    b.computeVertexNormals();
+    const make = (geo: THREE.BufferGeometry, color: number, rough: number) => {
+      const m = patchLit(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 }), this.lit), x = new THREE.InstancedMesh(geo, m, CAPS);
+      x.frustumCulled = false; x.count = 0; x.receiveShadow = true; this.mats.push(m); this.root.add(x); return x;
+    };
+    const flesh = make(g, 0xffffff, 0.3), bone = make(b, 0xcdbd9c, 0.5);
+    flesh.setColorAt(0, col.setRGB(1, 1, 1));
+    return { flesh, bone, n: 0 };
+  }
   private meet(i: number, cast: number, seed: number, uniform: boolean, luck: number, tone: number, young: boolean): Who {
     const h = (n: number) => { let x = Math.imul(seed ^ (n * 0x9e3779b1), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; }, P = this.P;
     const pick = (list: readonly Part[], n: number, ...tests: ((p: Part) => boolean)[]) => {
@@ -213,7 +360,7 @@ export class Figures {
   }
   /** Metres one round of steps takes slot `i` at `v` metres a second, both in their own size. */
   round(i: number, v: number) { const w = this.who[i]; return w ? gait(this.P.moves, this.P.bodies[w.body]!.frame.leg, v / w.size, this.luck[i]!).round * w.size : 1.4; }
-  begin(dt = 0) { this.dt = dt; this.tick++; this.close = 0; for (const k of this.lots) for (const v of k) for (const l of v) l.n = 0; }
+  begin(dt = 0, eye?: THREE.Vector3) { this.dt = dt; if (eye) this.eye.copy(eye); if (this.caps) this.caps.n = 0; this.tick++; this.close = 0; for (const k of this.lots) for (const v of k) for (const l of v) l.n = 0; }
   /** One person. `m` is where they stand, with their size in it; `d` what they are doing. */
   add(i: number, cast: number, seed: number, dist: number, m: THREE.Matrix4, d: Doing, dye: Float32Array, uniform: boolean) {
     const w = this.who[i] ?? this.meet(i, cast, seed, uniform, d.luck, dye[6]! * 0.3 + dye[7]! * 0.6 + dye[8]! * 0.1, d.head > 1), B = this.P.bodies[w.body]!, H = this.P.heads[w.head]!, R = this.rows, o = i * ROW * 4, e = m.elements, k = w.size;
@@ -243,9 +390,15 @@ export class Figures {
     this.luck[i] = d.luck;
     let l = dist < MID ? 1 : 2;
     if (dist < this.near) { this.close++; if (this.close <= this.fine) l = 0; }
-    for (const [h, v] of [[0, w.body], [1, w.head]] as const) { const lot = this.lots[h]![v]![l]!; lot.rows[lot.n++] = i; }
+    const off = this.mask(i);
+    if (off && dist < MID) for (const c of ORDER) { const m = maskOf(c); if ((off & m) === m && !(c.startsWith('fore') || c.startsWith('shin') ? (off & maskOf(c.replace('fore', 'arm').replace('shin', 'leg') as Limb)) === maskOf(c.replace('fore', 'arm').replace('shin', 'leg') as Limb) : false)) this.cap(i, w.body, c, false, this.bloodOf.get(i) ?? [0.12, 0.004, 0.004]); }
+    for (const [h, v] of [[0, w.body], [1, w.head]] as const) {
+      if (h && off & 16) continue;
+      const lot = this.lots[h]![v]![l]!; lot.rows[lot.n++] = i; }
   }
   end() {
+    if (this.pieces.length) this.fallen(this.dt);
+    if (this.caps) for (const x of [this.caps.flesh, this.caps.bone]) { x.count = this.caps.n; x.visible = x.count > 0; if (x.count) { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; } }
     if (this.close > this.fine) this.near = Math.max(4, this.near * 0.9); else if (this.close < this.fine * 0.7) this.near = Math.min(NEAR, this.near * 1.05);
     let any = false;
     for (const k of this.lots) for (const v of k) for (const l of v) { l.mesh.visible = l.n > 0; l.mesh.geometry.instanceCount = l.n; if (l.n) { l.at.needsUpdate = true; any = true; } }
@@ -254,9 +407,11 @@ export class Figures {
   dispose() {
     this.dead = true;
     for (const k of this.lots) for (const v of k) for (const l of v) { this.root.remove(l.mesh); for (const n of Object.keys(l.mesh.geometry.attributes)) if (n !== 'aRow') l.mesh.geometry.deleteAttribute(n); l.mesh.geometry.index = null; l.mesh.geometry.dispose(); }
+    if (this.caps) for (const x of [this.caps.flesh, this.caps.bone]) { this.root.remove(x); x.geometry.dispose(); x.dispose(); }
     for (const m of [...this.mats, ...this.depth]) m.dispose();
     this.tex.dispose();
   }
 }
 const JOINTS = [0, 3, 4, 6, 7, 8, 11, 12, 13, 15, 16, 17, 19, 20, 21], LIMBS = [[0, 2], [2, 3], [3, 4], [4, 4], [6, 7], [7, 8], [8, 9], [11, 12], [12, 13], [13, 14], [15, 16], [16, 17], [17, 18], [19, 20], [20, 21], [21, 22]] as const, s6 = new Float64Array(6), rag = new Float32Array(45);
 const act = new Float32Array(12), doing: Doing = { phase: 0, speed: 0, idle: 0, luck: 0, time: 0, act: null, o: 0, head: 1 };
+const d1 = new THREE.Vector3(), d2 = new THREE.Vector3(), d3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), col = new THREE.Color();

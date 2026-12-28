@@ -96,7 +96,6 @@ export class Street extends Room {
     const { k, rng } = this;
     k.mat([0.03, 0.05, 0.09], K.wall, 2).box(x, 3.6, z, 22, 6.6, 0.16, 0.04);
     for (let i = 0; i < 260; i++) { const a = i * 0.21, r = 0.4 + i * 0.034, s = rng.range(0.05, 0.22); k.glow(rng.pick([[1, 0.75, 0.45], [0.6, 0.8, 1], [1, 0.9, 0.8], [0.9, 0.5, 0.7]] as Rgb[]), rng.range(0.4, 2)).box(x + Math.cos(a + (i % 2) * Math.PI) * r + rng.range(-0.5, 0.5), 6.9 + Math.sin(a + (i % 2) * Math.PI) * r * 0.32 + rng.range(-0.25, 0.25), z + 0.1, s, s, 0.02); }
-    this.sign('HOME IS WHERE THE HULL IS', [x, 2.9, z + 0.1], 0, 0.55, DAY, 4);
   }
   /** Upper storey: a door, lit windows, a balcony somebody lives on. */
   private balcony(s: number, z: number, M: number, i: number) {
@@ -242,8 +241,6 @@ export class Mess extends Room {
     for (let i = 0; i < 6; i++) this.lamp(X0 + 3, 2.2, -179 + i * 4.4, WARM, 12, 7);
     k.glow([1, 0.8, 0.58], 1.1).quad([gx, 1.1, -156], [gx, 1.1, -180], [gx, 2.9, -180], [gx, 2.9, -156]);
     for (let i = 0; i < 40; i++) { k.mat(rng.pick([L.steel, INK, [0.4, 0.2, 0.08]] as Rgb[]), K.metal).at(gx + 0.24, rng.pick([1.2, 1.9]), -179 + i * 0.58, () => k.lathe([[0.14, 0], [0.16, 0.24], [0, 0.25]], 10)); }
-    this.sign('TODAY: NOODLES. TOMORROW: ALSO NOODLES', [gx + 0.1, 3.9, -168], Math.PI / 2, 0.62, [1, 0.86, 0.62], 5, 24);
-    this.sign('CLEAN PLATES GET SECONDS', [-32, 4.3, Z0 + 0.1], 0, 0.6, [1, 0.8, 0.5], 4);
     for (let i = 0; i < 16; i++) this.drawing([-46 + i * 1.9, 2.1 + ((i * 7) % 3) * 0.25, Z0 + 0.03], 0, i, 0.7);
     for (let i = 0; i < 14; i++) k.mat(CLOTHS[i % 6]!, K.metal).box(-48 + i * 2.5, 4.4, Z1 - 0.06, 1.3, 1.7, 0.05);
     for (const [x, z] of [[-14, -148], [-14, -168], [-14, -188], [-50, -148]] as const) this.pot(x, z, 1.9, 0, true);
@@ -296,8 +293,6 @@ export class School extends Room {
     k.mat(WOOD, K.metal).box(X0 + 0.08, 1.25, -147, 0.06, 0.12, 6.4, 0.02);
     for (let i = 0; i < 9; i++) { const z = -149.8 + i * 0.7, c = rng.pick(CLOTHS); k.mat(c, K.metal, i).box(X0 + 0.2, 0.55, z, 0.16, 0.7, 0.34, 0.05); k.box(X0 + 0.22, 0.7, z - 0.2, 0.1, 0.5, 0.1, 0.03); k.box(X0 + 0.22, 0.7, z + 0.2, 0.1, 0.5, 0.1, 0.03); this.shoes(X0 + 0.32, z, -Math.PI / 2, 0.72, rng.pick(CLOTHS)); }
     for (let i = 0; i < 22; i++) this.drawing([13.4 + i * 0.92, 1.7 + ((i * 5) % 3) * 0.5, Z0 + 0.03], 0, i * 3 + 1, 0.62, 0.9);
-    this.sign('ALL OUR FAMILIES', [23, 3.65, Z0 + 0.04], 0, 0.42, [1, 0.8, 0.4], 5);
-    this.sign('CLASS OF THE LONG WAY ROUND', [23, 3.9, Z1 - 0.04], Math.PI, 0.4, [1, 0.8, 0.4], 4);
     // Planets on strings.
     k.glow([1, 0.75, 0.35], 6).ball(24, 3.6, -156, 0.34, 16); this.lamp(24, 3.4, -156, WARM, 4, 5);
     for (let i = 0; i < 7; i++) { const a = i * 2.1, r = 1 + i * 0.52, x = 24 + Math.cos(a) * r, z = -156 + Math.sin(a) * r, y = 3.6 - (i % 3) * 0.16; k.mat(INK).rod([x, y, z], [x, H, z], 0.006, 3); k.mat([[0.3, 0.2, 0.12], [0.4, 0.3, 0.12], [0.06, 0.2, 0.36], [0.4, 0.12, 0.05], [0.42, 0.3, 0.18], [0.4, 0.34, 0.2], [0.14, 0.3, 0.36]][i] as Rgb, K.metal).ball(x, y, z, 0.1 + (i % 4) * 0.045, 14); if (i === 5) k.mat([0.4, 0.34, 0.22]).at(x, y, z, () => { k.lathe([[0.36, 0], [0.24, 0.004]], 24); k.lathe([[0.24, 0], [0.36, -0.004]], 24); }, 0, 0.4); }
@@ -313,7 +308,7 @@ export class Quarters extends Room {
     this.way('x', -206, 11, X0, 4, 3.4, [0.4, 0.36, 0.3], [1.15, 0.98, 0.76]);
     k.mat(carpet, K.leaf, 1).sheet([12, 0.012, -204.9], [23, 0, 0], [0, 0, -2.2], 1.2);
     for (let i = 0; i < 4; i++) { const x = 14 + i * 5.8; k.glow(DAY, 6).box(x, 3.34, -206, 1.4, 0.05, 0.5); this.lamp(x, 3, -206, DAY, 9, 7); this.drawing([x + 1.6, 1.6, -207.97], 0, i * 3, 0.55); this.drawing([x + 2.4, 1.5, -204.03], Math.PI, i * 3 + 1, 0.5); }
-    this.pot(33.6, -204.5, 1.3, 0, true); this.sign('1 - 18', [X0 + 0.02, 2.95, -203], Math.PI / 2, 0.2, DAY, 4); this.sign('MIND THE PRAMS', [33, 2.5, -207.95], 0, 0.22, DAY, 3);
+    this.pot(33.6, -204.5, 1.3, 0, true); this.sign('1 - 18', [X0 + 0.02, 2.95, -203], Math.PI / 2, 0.2, DAY, 4);
     const cab = -243; // One door is open: come in, says the mat.
     this.shell(X0, X1, Z0, Z1, H, { wall: [0.44, 0.39, 0.32], low: [0.25, 0.15, 0.085], floor: [0.24, 0.22, 0.19], ceil: [0.38, 0.36, 0.33], amb: [1.6, 1.35, 1.05], step: 1.2, w: [[-206, 4, 3.4 > H ? H : 3.4]], e: [[cab, 1.5, 2.3]] });
     k.mat(carpet, K.leaf, 2).sheet([X0 + 0.9, 0.012, Z1 - 0.4], [2.2, 0, 0], [0, 0, Z0 - Z1 + 0.8], 1.2);

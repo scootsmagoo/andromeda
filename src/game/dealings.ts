@@ -5,6 +5,7 @@ import type { Mined } from '../universe/lodes';
 import type { Colony } from '../universe/colony';
 import type { Errand } from '../universe/favours';
 import type { Contact, Traffic } from '../render/traffic';
+import type { RoverSave } from '../universe/rover';
 import { Rng } from '../core/rng';
 import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId, type ModelId, type PrizeId, type ShipId, type ShotKind } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
@@ -75,6 +76,8 @@ export interface Purse {
   mined: Mined; suit: Suit;
   /** What has been done at places out in the open: see field.ts. */
   field: FieldSave;
+  /** The rover, and where it was left: see universe/rover.ts. Older games have none until it is asked for. */
+  rover?: RoverSave;
   /** What has been typed into the console and left on. */
   cheats: CheatState;
 }

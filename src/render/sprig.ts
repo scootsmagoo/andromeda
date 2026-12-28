@@ -67,13 +67,15 @@ export interface SprigUniforms { [k: string]: THREE.IUniform; uTime: { value: nu
 export const sprigUniforms = (): SprigUniforms => ({ uTime: { value: 0 }, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, -99, 0)) }, uGlow: { value: 1 } });
 /** Metres a second that light goes through a grove. */
 export const RIPPLE_PACE = 8.5;
-export function sprigMat(lit: LitUniforms, u: SprigUniforms, wet = false): THREE.MeshStandardMaterial {
+export function sprigMat(lit: LitUniforms, u: SprigUniforms, wet = false, detail: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   return patchLit(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: wet ? 0.35 : 0.75 }), lit, {
-    key: `sprig${wet ? '-wet' : ''}`, uniforms: u,
+    key: `sprig${wet ? '-wet' : ''}${detail ? '-bark' : ''}`, uniforms: detail ? { ...u, uDetail: { value: detail } } : u,
     vertPars: 'attribute vec2 aG; uniform float uTime; varying vec2 vG; varying vec3 vAt;',
     vertBegin: `vG = aG; vAt = transformed;
       { vec4 wq = vec4(transformed, 1.0); float ph = wq.x * 0.5 + wq.z * 0.4; transformed.x += aG.y * (sin(uTime * 1.3 + ph) + 0.4 * sin(uTime * 3.1 + ph * 2.7)); transformed.z += aG.y * 0.7 * sin(uTime * 1.1 + ph * 1.4 + 1.0); }`,
-    fragPars: `varying vec2 vG; varying vec3 vAt; uniform float uTime, uGlow; uniform vec4 uRip[${RIPPLES}];`,
+    fragPars: `varying vec2 vG; varying vec3 vAt; uniform float uTime, uGlow; uniform vec4 uRip[${RIPPLES}];${detail ? ' uniform sampler2D uDetail;' : ''}`,
+    // Long grain up and down, and only on what does not glow.
+    color: detail ? 'float bk = texture2D(uDetail, vec2(vAt.x + vAt.z * 0.7, vAt.y * 0.3) * 0.55).r * 0.6 + texture2D(uDetail, vec2(vAt.x - vAt.z * 0.8, vAt.y * 0.22) * 1.9).r * 0.4; diffuseColor.rgb *= mix(0.25 + 1.5 * bk * bk * 2.0, 1.0, step(0.1, vG.x));' : undefined,
     emissive: `{ float rip = 0.0; for (int i = 0; i < ${RIPPLES}; i++) { float age = uTime - uRip[i].z; if (age < 0.0 || age > 5.0) continue; float d = length(vAt.xz - uRip[i].xy), w = 0.7 + age * 0.35; rip += uRip[i].w * exp(-pow((d + vAt.y * 0.35 - age * ${RIPPLE_PACE.toFixed(1)}) / w, 2.0)) * exp(-age * 0.75); }
       totalEmissiveRadiance += vColor.rgb * vG.x * uGlow * (1.0 + 0.12 * sin(uTime * 0.9 + vAt.x * 0.7 + vAt.z * 0.9) + 5.0 * rip) + vColor.rgb * rip * 0.35; }`,
     thin: 'vec3(0.7)',

@@ -128,7 +128,9 @@ export class CaveDeck extends RoomDeck {
   get ready() { return true; }
   floor(x: number, y: number, z: number) { return this.dug.cave.rock.floor(x, y, z); }
   ceiling(x: number, y: number, z: number) { return this.dug.cave.rock.ceiling(x, y, z); }
+  /** Whatever has been put in here since. */ more: ((p: THREE.Vector3, r: number) => void) | null = null;
   collide(p: THREE.Vector3, r: number) {
+    this.more?.(p, r);
     this.dug.cave.rock.push(p, r);
     for (const s of this.dug.dress.solids) { const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz); if (d < s.r + r && p.y > s.y - 1 && p.y < s.y + s.high && d > 1e-4) { const k = (s.r + r - d) / d; p.x += dx * k; p.z += dz * k; } }
     // There is a world out there, but not this way.

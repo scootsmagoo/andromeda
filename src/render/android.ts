@@ -14,6 +14,7 @@ import { WristTool } from './cutterfx';
 import type { World } from './world';
 
 export interface AndroidPose {
+  /** 0 to 1: both arms out in front, round something; and sitting on something. */ carry?: number; sit?: number;
   /** m/s over ground. */
   speed: number;
   /** -1 left to 1 right. */
@@ -946,6 +947,7 @@ export class Android {
     for (let i = 0; i < C.n; i++) o[i] = lerp(ground[i]! * wg + air[i]! * wa + jet[i]! * wj, swim[i]!, ws);
     this.waveOver(o, dt, time);
     this.readout(o, dt, p);
+    this.handful(o, dt, p);
     this.shoulder(o, dt, p);
     this.solve(o, p, dt);
     this.wield(o, time, p);
@@ -1197,6 +1199,20 @@ export class Android {
     }
   }
 
+  private sat = 0;
+  /** Arms round a crate; and a seat that has been waiting for somebody. */
+  private handful(o: Float32Array, dt: number, p: AndroidPose) {
+    const c = p.carry ?? 0;
+    if (c > 0.002) { const to = [0.72, 0.1, 0.34, 1.12, 0, 0, 0.5]; for (const A of [C.armR, C.armL]) for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, c); }
+    this.sat += ((p.sit ?? 0) - this.sat) * damp(9, dt);
+    const s = this.sat;
+    if (s < 0.002) return;
+    o[C.py] = lerp(o[C.py]!, -0.44, s); o[C.pz] = lerp(o[C.pz]!, 0, s); o[C.pPitch] = lerp(o[C.pPitch]!, 0, s); o[C.sPitch] = lerp(o[C.sPitch]!, -0.06, s);
+    for (const side of [1, -1]) {
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, leg = [side * 0.12, 0.09, 0.4, 0, side * 0.08, 0.05, 0], arm = [0.5, 0.08, 0.35, 0.75, 0, 0, 0.3];
+      for (let i = 0; i < 7; i++) { o[L + i] = lerp(o[L + i]!, leg[i]!, s); o[A + i] = lerp(o[A + i]!, arm[i]!, s * (1 - this.waveAmt)); }
+    }
+  }
   private waveOver(o: Float32Array, dt: number, time: number) {
     this.waving = Math.max(0, this.waving - dt);
     this.waveAmt += ((this.waving > 0.45 ? 1 : 0) - this.waveAmt) * damp(this.waving > 0.45 ? 9 : 6, dt);

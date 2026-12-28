@@ -137,12 +137,18 @@ export class Armed {
     if (!this.kit.current) this.kit.current = this.kit.owned[0]!;
     this.audio.reload(this.kit.current, true);
     this.first ??= new FirstArms(this.world);
-    if (!this.fight && w!.on.body) {
-      this.ground = new GroundArena(w!.on, w!.world(V()));
-      this.fight = new Firefight(this.ground, { kit: this.kit, guards: [], frame: this.ground, view: new FightScene(this.world, { lit: w!.on.body.lit, max: 1 }) });
+    this.open(w!);
+  }
+  /** Somewhere for things to hit and blow up out of doors, gun or no gun. */
+  open(w: Walker): Firefight | null {
+    this.ground?.stay(); // the planet has moved on since last frame, and whoever asks wants to hit something now
+    if (!this.fight && w.on.body) {
+      this.ground = new GroundArena(w.on, w.world(V()));
+      this.fight = new Firefight(this.ground, { kit: this.kit, guards: [], frame: this.ground, view: new FightScene(this.world, { lit: w.on.body.lit, max: 1 }) });
       if (this.others) { this.others.arena = this.ground; this.fight.quarry = this.others; }
       this.wire(this.fight);
     }
+    return this.fight;
   }
   /** Puts it away and forgets the fight. */
   drop() {

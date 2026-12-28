@@ -19,6 +19,7 @@ import type { Mark } from './flight';
 import type { Input } from './input';
 import type { Blow, Quarry, Target } from './munitions';
 import type { Pack } from './pack';
+import type { Touch } from './touch';
 import { LAYERS, PLACES } from './places';
 import type { Walker } from './walker';
 
@@ -81,6 +82,7 @@ export interface Ctx {
   /** On foot, awake, not talking, not building, not driving: keys mean something. */ free: boolean;
   readonly input: Input;
   readonly world: World; readonly audio: Audio; readonly armed: Armed; readonly deals: Dealings; readonly pack: Pack;
+  /** Hands: loose things to put down, locks to pick, loot to throw about. */ readonly touch: Touch;
   /** A line in the corner; a page to read; a title across the screen; somebody saying something. */
   say(title: string, sub?: string, bad?: boolean): void;
   read(title: string, text: string): void;
@@ -248,7 +250,7 @@ export class Field {
   // ---- For the ground, the display and the weapons. Planet axes.
 
   collide(p: V3, r: number) { for (const l of this.all()) l.collide?.(p, r); }
-  floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return f; }
+  floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }
   /** Sites within so many metres of the player, nearest first. */
@@ -291,7 +293,7 @@ export class Field {
     },
     noise: (at, loud) => { const A = this.inside ? null : this.arena(); if (this.inside || A) for (const q of this.targets()) q.noise?.(A ? A.outTo(at, V()) : at, loud); },
   };
-  private targets(): Quarry[] { return this.inside ? (this.inside.quarry ? [this.inside.quarry] : []) : [...this.all()].flatMap((l) => (l.quarry ? [l.quarry] : [])); }
+  private targets(): Quarry[] { return [...(this.inside ? (this.inside.quarry ? [this.inside.quarry] : []) : [...this.all()].flatMap((l) => (l.quarry ? [l.quarry] : []))), this.c.touch.loose.quarry]; }
   /** The same target, spoken of in the arena's axes. */
   private turned(t: Target, A: GroundArena): Target {
     const at = V();

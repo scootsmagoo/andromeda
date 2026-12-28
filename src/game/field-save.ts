@@ -5,5 +5,6 @@ export interface FieldSave {
   boon?: { kind: 'light' | 'ward'; until: number };
   /** Which of the things people left lying about have been read: stories.ts. */
   read?: string[];
+  /** Finds that are gone, and plants picked with when. See touched.ts, which keeps both short. */ taken?: number[]; picked?: [id: number, clock: number][];
 }
 export const freshField = (): FieldSave => ({ sites: {} });

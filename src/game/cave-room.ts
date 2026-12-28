@@ -36,7 +36,7 @@ export class CaveRoom implements Room {
     this.host = new Between(c, SAME, () => c.world.lamp.intensity > 1, (b) => { if (/^(h|e)\d/.test(b.id)) return; done(`b-${b.id}`); if (b.kind === 'mother') this.won(); });
     this.brood = new Brood(lair, this.host, { seed: site.seed, tier: site.tier, hue: dress.look.hue, hue2: dress.look.hue2 }, view, this.T);
     for (const d of densOf(cave)) if (!has(`b-${d.id}`)) this.brood.add({ id: d.id, kind: d.kind, at: V(...d.at), den: d.den, size: d.size, up: d.up ? V(...d.up) : undefined });
-    this.mining = new Seams(c, deck, dug, geo, this.T, has, done);
+    this.mining = new Seams(c, deck, dug, has, done);
     const put = (id: string, p: V3, q: THREE.Quaternion, s: number, tint: number[] = [1, 1, 1], glow: number[] = [1, 1, 1]) => { const lit = lightAt(dug, p), k = 6 / Math.max(6, lit[0]! + lit[1]! + lit[2]!), m = loose(geo(id), deck.things, tint, glow, [lit[0]! * k, lit[1]! * k, lit[2]! * k, lit[3]! * k]); m.setMatrixAt(0, M.compose(p, q, V(s, s, s))); deck.group.add(m); return m; };
     for (const s of dress.spots) {
       const q = Q.setFromUnitVectors(V(0, 0, -1), s.face.lengthSq() > 0.1 ? s.face : V(0, 0, -1)).clone(), T: Thingy = { spot: s, meshes: [], open: has(s.id) ? 1 : 0, done: has(s.id) };

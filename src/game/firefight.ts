@@ -16,7 +16,7 @@ import { RAG, Rag, Ragdoll } from './ragdoll';
 
 type V3 = THREE.Vector3;
 export interface CoverSpot { pos: V3; /** Has to be crouched behind. */ low: boolean; /** From the spot towards what shields it. */ away: V3 }
-export interface GuardSpawn { pos: V3; face: V3; room: string | number; rank: GuardRank }
+export interface GuardSpawn { pos: V3; face: V3; room: string | number; rank: GuardRank; /** On their rounds: how far those go. Otherwise they stay about where they are. */ beat?: number }
 export interface Arena {
   floor(x: number, y: number, z: number): number | null;
   collide(p: V3, r: number): void;
@@ -289,6 +289,7 @@ const RUN = 4.3, STROLL = 1.25;
 
 /** What a guard is up to, which nobody else needs to know. */
 interface Mind {
+  /** See `GuardSpawn`. */ beat?: number;
   plan: 'idle' | 'startle' | 'hunt' | 'stand' | 'cover' | 'flank' | 'retreat';
   t: number; sees: boolean; notice: number; eyeT: number; lost: number;
   path: V3[]; goal: V3 | null; pace: number; stuck: number; mark: V3; markT: number; repath: number;
@@ -310,6 +311,8 @@ export class Firefight {
   frame: Frame;
   /** Everybody knows. */
   alarmed = false;
+  /** They can see who it is and do not mind. Until somebody shoots. */
+  truce = false;
   /** Nobody left who wants to fight, after some did. */
   won = false;
   /** Claude is on the floor. */
@@ -431,6 +434,16 @@ export class Firefight {
       look: { drawn: 0, aim: 0, pitch: 0, kick: 0, crouch: 0, flinch: 0, fx: 0, fz: 0, hands: 0, fall: 0, reload: 0 },
     });
     this.minds.push(mindOf(r, s.pos, kind.arm));
+    this.minds[i]!.beat = s.beat;
+  }
+
+  /** More of the other side, late and cross about it. */
+  reinforce(s: GuardSpawn): Guard {
+    const i = this.guards.length;
+    this.enlist(s, i, hash32(i, 0x1a7e));
+    this.won = false;
+    if (this.alarmed) { this.alarmed = false; const on = this.onAlarm; this.onAlarm = () => {}; this.alarm(this.feet); this.onAlarm = on; }
+    return this.guards[i]!;
   }
 
   /** Somebody joins Claude's side, whenever they like. */
@@ -1153,7 +1166,7 @@ export class Firefight {
       if (this.allies.length) this.weigh(g, m);
       return;
     }
-    if (this.lost || this.time - m.calmed < 4 && m.calmed > 0) return;
+    if (this.truce || this.lost || this.time - m.calmed < 4 && m.calmed > 0) return;
     // Running about next to somebody's back is noticed too.
     if (!m.sees) for (const a of this.allies) if (a.state === 'calm' && a.pos.distanceTo(g.pos) < 18 && tv.copy(a.pos).sub(g.pos).setY(0).normalize().dot(g.face) > 0.35 && this.arena.sight(this.headOf(g, tw), this.headOf(a, tx))) { m.sees = true; break; }
     const heard = this.pvel.length() > 6 && d < 6 && this.arena.sight(this.headOf(g, tw), this.eye);
@@ -1178,9 +1191,9 @@ export class Firefight {
     g.look.crouch += (0 - g.look.crouch) * damp(5, dt);
     if (m.notice > 0.2) { m.goal = null; this.turn(g, tv.copy(this.feet).sub(g.pos), 3, dt); return; }
     if (m.t > 0 || m.goal) return;
-    m.t = this.rng.range(5, 14);
-    const near = this.arena.nodes.filter((n) => n.pos.distanceTo(m.home) < 4 && Math.abs(n.pos.y - m.home.y) < 0.5);
-    if (near.length && this.rng.chance(0.55)) this.walkTo(g, m, this.rng.pick(near).pos, STROLL);
+    m.t = m.beat ? this.rng.range(2, 7) : this.rng.range(5, 14);
+    const near = this.arena.nodes.filter((n) => n.pos.distanceTo(m.home) < (m.beat ?? 4) && Math.abs(n.pos.y - m.home.y) < (m.beat ? 4 : 0.5));
+    if (near.length && this.rng.chance(m.beat ? 0.85 : 0.55)) this.walkTo(g, m, this.rng.pick(near).pos, STROLL);
     else { const a = this.rng.range(-1.4, 1.4); m.mark.copy(g.face).applyAxisAngle(UP, a).add(g.pos); m.strafe = 1.2; }
   }
 

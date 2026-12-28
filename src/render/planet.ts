@@ -125,6 +125,8 @@ export class PlanetBody {
     };
   }
 
+  /** What the ground is drawn with, for anything that heaps some of it up. */
+  get earth() { return this.mat; }
   /** Lamps people have put up, planet axes: the nearest few light the ground. `dim` is how they look to an eye used to the dark. */
   lamps: { pos: THREE.Vector3; rgb: readonly [number, number, number]; reach: number }[] = [];
   dim = 1;

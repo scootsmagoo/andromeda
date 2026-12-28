@@ -3,5 +3,7 @@ export interface FieldSave {
   sites: Record<string, string[]>;
   /** What a shrine gave, and when it wears off, on the purse's clock. */
   boon?: { kind: 'light' | 'ward'; until: number };
+  /** Which of the things people left lying about have been read: stories.ts. */
+  read?: string[];
 }
 export const freshField = (): FieldSave => ({ sites: {} });

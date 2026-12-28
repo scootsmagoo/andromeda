@@ -11,6 +11,8 @@ import { Rng } from '../core/rng';
 import type { Armed } from './armed';
 import type { Audio } from './audio';
 import type { Dealings } from './dealings';
+import type { Hands } from './hands';
+import type { Talk } from '../ui/talk';
 import type { FieldSave } from './field-save';
 import type { Ally, GroundArena } from './firefight';
 import type { Mark } from './flight';
@@ -98,6 +100,8 @@ export interface Ctx {
   has(site: Site, what: string): boolean; done(site: Site, what: string): void;
   /** Puts a site in the player's log, the first time they really get there. */
   found(site: Site, note: string): void;
+  /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
+  /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
   loot(site: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot;
 }
@@ -117,6 +121,8 @@ export class Field {
   private from: { pos: V3; site: Site } | null = null;
   /** The act E is about, for the prompt. */
   act: Act | null = null;
+  /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
+  get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius); }
   inside: Room | null = null;
   private marks = new Map<string, Mark>();
   constructor(readonly c: Ctx, private save: () => FieldSave, private where: () => string, private on: {
@@ -245,6 +251,8 @@ export class Field {
   floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return f; }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }
+  /** Sites within so many metres of the player, nearest first. */
+  around(reach: number): Site[] { const b = this.body, n = this.c.near; return b && this.sites ? this.sites.around(V().copy(n).normalize(), reach) : []; }
   /** Whether somebody would be building on top of a site. */
   taken(p: V3, r: number) { return this.near.some((s) => V().copy(s.dir).multiplyScalar(p.length()).distanceTo(p) < s.radius + r); }
 

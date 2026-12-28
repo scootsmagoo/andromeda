@@ -14,14 +14,16 @@ import type { Blow, Quarry, Target } from '../munitions';
 import { OpenPlace, V, type V3 } from './open';
 
 const a = V(), b = V();
+/** What the things that live in a place may ask of it. */
+export interface Swimmer { readonly wet: boolean; readonly pace: number; readonly heart: V3; readonly now: number; readonly over: boolean; readonly drift: V3; throw(d: V3, hard: number): void; bubble(p: P3, n?: number, wide?: number, size?: number, push?: V3): void }
 /** What every place under the sea has in common: things solid from all sides, rock and coral, and somewhere to be put back to by the tide if all else fails. */
-export abstract class SeaPlace extends OpenPlace {
+export abstract class SeaPlace extends OpenPlace implements Swimmer {
   readonly B: Bulk = new Bulk();
   readonly water: SeaLook & { name: string };
   /** Height of the surface, patch metres. */ readonly top: number;
   protected slow = new SlowWork();
   protected rocks: RockUniforms; protected rockMat: THREE.Material; protected liveMat: THREE.Material; protected growth: Growth[] = [];
-  /** The player is in the water here, and how fast they are going. */ protected wet = false; protected pace = 0;
+  /** The player is in the water here, and how fast they are going. */ wet = false; pace = 0;
   private good = V(0, 0, 1e6); private stuck = 0; private greeted = false; protected hail = '';
   constructor(site: Site, body: PlanetBody, c: Ctx, L: Livery, look: Partial<Look> = {}, o: { grown?: number; shine?: number } = {}) {
     super(site, body, c, L, look);
@@ -62,12 +64,16 @@ export abstract class SeaPlace extends OpenPlace {
     if ((this.stuck += dt) < 1.2) return;
     this.stuck = 0; if (this.good.z < 1e5) this.seat.global(this.good.x, this.good.y, this.good.z, p); else p.setLength(p.length() + 3);
   }
-  protected bubble(p: P3, n = 6, wide = 0.2, size = 0.02, push?: V3) { seaFx?.bubble(this.seat.global(p.x, p.y, p.z, V()), n, wide, size, push ? this.seat.dirGlobal(push, V()) : undefined); }
+  bubble(p: P3, n = 6, wide = 0.2, size = 0.02, push?: V3) { seaFx?.bubble(this.seat.global(p.x, p.y, p.z, V()), n, wide, size, push ? this.seat.dirGlobal(push, V()) : undefined); }
   /** Where the middle of the player is, patch metres. */
-  protected get heart(): V3 { return V(this.me.x, this.me.y + 1.05, this.me.z); }
+  get heart(): V3 { return V(this.me.x, this.me.y + 1.05, this.me.z); }
+  get now() { return this.t; }
+  get over() { return this.gone; }
+  /** Which way the player is going, patch axes. */
+  get drift(): V3 { return this.c.walker ? this.seat.dirLocal(this.c.walker.vel, V()) : V(); }
   protected gap(p: P3) { return Math.hypot(p.x - this.me.x, p.y - this.me.y - 1.05, p.z - this.me.z); }
   /** Throws the player, patch axes. */
-  protected throw(d: V3, hard: number) { const w = this.c.walker; if (w) w.vel.add(this.seat.dirGlobal(V().copy(d).setLength(hard), V())); }
+  throw(d: V3, hard: number) { const w = this.c.walker; if (w) w.vel.add(this.seat.dirGlobal(V().copy(d).setLength(hard), V())); }
 
   override collide(p: V3, r: number) {
     this.seat.local(p, a); if (Math.hypot(a.x, a.z) > this.B.reach + 2) return;

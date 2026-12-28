@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { TAU, clamp, damp, smoothstep, type Rgb } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
 import { livery, K, Kit, type Glints } from '../../render/stationkit';
-import { SHAPES, Serpent, serpentGeo } from '../../render/serpent';
 import type { PlanetBody } from '../../render/planet';
 import { patchLit } from '../../render/lit';
 import { shellGeo } from '../../render/seakit';
@@ -15,24 +14,24 @@ import { Crate, type Box } from '../box';
 import type { Act, Ctx, Sight } from '../field';
 import type { Quarry } from '../munitions';
 import { V, type V3 } from './open';
-import { SeaPlace, preyOf } from './sea';
+import { Eel } from './eel';
+import { SeaPlace } from './sea';
 
 interface Shell { c: Clam; open: number; want: number; shut: number; nerve: number; top: THREE.Object3D; pearl: THREE.Mesh | null; had: boolean }
-type Mood = 'lurk' | 'tell' | 'lunge' | 'back' | 'gone';
 const SAY = { city: 'Arches, all the way down', canyon: 'A street with nobody driving on it', ring: 'Somebody small built a wall round nothing' } as const;
 
 /** A coral city, and the people who live there, none of whom are people. */
 export class ReefPlace extends SeaPlace {
   readonly plan: ReefPlan; protected override hail: string;
   private shells: Shell[] = []; private box: Box; private eggs: { at: V3; mesh: THREE.Object3D; i: number }[] = [];
-  private eel: Serpent | null = null; private mood: Mood = 'lurk'; private clock = 0; private hp: number; private aim = V(); private nose = V(); private bitten = false; private seen = false;
-  private fish: THREE.InstancedMesh | null = null; private rest = 0; private cleaned = -999; private cross = 0; private hoard: THREE.Object3D[] = [];
+  private eel: Eel | null = null;
+  private fish: THREE.InstancedMesh | null = null; private rest = 0; private cleaned = -999; private hoard: THREE.Object3D[] = [];
   protected override hits: Quarry | null = null;
 
   constructor(site: Site, body: PlanetBody, c: Ctx) {
     super(site, body, c, livery(null));
     const P = this.plan = planReef({ seed: site.seed, tier: site.tier, depth: -site.h }, this.ground), r = new Rng(hash32(site.seed, 0xf1)), L = this.water;
-    this.hail = SAY[P.shape]; this.hp = 90 + 90 * site.tier;
+    this.hail = SAY[P.shape];
     for (const l of P.solids.lumps) this.B.add(l);
     this.clear([{ x: 0, z: 0, r: 58 }]);
     const rich = c.world.quality === 'low' ? 0.6 : 1;
@@ -93,23 +92,19 @@ export class ReefPlace extends SeaPlace {
   private lair() {
     const { den: D } = this.plan, M = thingMat(this.c.world, this.body.lit).mat;
     if (!this.has('hoard')) ['pearl', 'gold', 'idol', 'bone'].forEach((id, i) => { const m = new THREE.Mesh(itemGeo(id === 'bone' ? 'egg' : id), M); m.position.set(D.hoard.x + Math.cos(i * 1.9) * 0.4, D.hoard.y + 0.34, D.hoard.z + Math.sin(i * 1.9) * 0.4); m.scale.setScalar(1.4); this.group.add(m); this.hoard.push(m); });
-    if (this.has('eel')) { this.mood = 'gone'; return; }
-    const self = this; this.slow.add((function* (): Generator<void, void> {
-      const g = yield* serpentGeo(SHAPES.eel); if (self.gone) return;
-      const e = self.eel = new Serpent(self.body.lit, self.c.world.tex.detail, g, SHAPES.eel, self.group), i = D.inside, o = D.out, at = (u: number, v: number, y: number) => V(i.x + o.x * u - o.z * v, i.y + y, i.z + o.z * u + o.x * v);
-      self.nose.copy(at(1.2, 0, 0.1)); const pts = [self.nose.clone()]; for (let k = 0; k < 40; k++) { const f = k / 40, a = f * 7; pts.push(at(0.6 - 1.3 * Math.sin(a * 0.5) * (1 - f * 0.4) - f * 0.6, 1.5 * Math.sin(a) * (1 - f * 0.3), -0.5 - f * 0.5)); } e.along(pts); e.jaw = 0.25; e.glow = 0.5;
-      self.hits = preyOf({ place: self, r: 0.9, dead: () => self.mood === 'gone', mid: () => self.nose, near: (p) => e.near(p).d, ray: (p, d, m) => { const h = e.ray(p, d, m); return h ? { t: h.t, head: h.i < 3 } : null; }, blow: (q, _at, head) => self.wound(q.damage * (head ? 1.6 : 1)) });
-    })(), () => 5);
+    if (this.has('eel')) return; const v = D.vent, c = this.c;
+    this.eel = new Eel(this, { inside: D.inside, out: D.out, mouth: D.mouth, vent: { x: v.x, y: v.y + 2, z: v.z }, reach: 6, coil: 1.5, hp: 90 + 90 * this.site.tier, bite: 10 + 6 * this.site.tier, met: () => c.say('Two eyes, and a great deal behind them', 'It would like you to leave', true), gone: () => { this.done('eel'); c.say('It has gone out the back', 'It took its dignity and left the furniture'); } });
+    this.hits = this.eel.quarry; this.slow.add(this.eel.build(), () => 5);
   }
 
   // ---- What it does about you
 
   tick(dt: number) {
     const { c } = this, near = this.far < 90;
-    this.cross = Math.max(0, this.cross - dt / 90);
+    if (this.eel) this.eel.cross = Math.max(0, this.eel.cross - dt / 90);
     this.box.update(dt, c);
     if (!near) return;
-    this.mind(dt); this.hunt(dt); this.barber(dt);
+    this.mind(dt); this.eel?.update(dt); this.barber(dt);
   }
   private mind(dt: number) {
     const holding = this.c.input.held('KeyE') && this.c.free;
@@ -132,41 +127,11 @@ export class ReefPlace extends SeaPlace {
     s.had = true; s.want = 0.15; s.shut = 0; s.pearl?.removeFromParent(); s.pearl = null; this.done(`pearl${i}`); const c = this.c, n = s.c.black ? 3 + this.site.tier : 1; c.pack.add('pearl', n); c.audio.pick(3); c.audio.bubbles(4, 0.8);
     c.say(s.c.black ? 'A black pearl' : 'A pearl', s.c.black ? `Any dealer will call it ${n} ordinary ones, and be lying` : 'Still warm, somehow'); this.bubble({ x: s.c.x, y: s.c.y + 0.5, z: s.c.z }, 8, 0.3, 0.015);
   }
-  private rob(e: { mesh: THREE.Object3D; i: number }) { e.mesh.visible = false; this.eggs = this.eggs.filter((q) => q !== e); this.done(`eggs${e.i}`); this.cross = 1; this.c.loot(this.site, 'nest', 40 + e.i, 'Eggs'); if (this.mood !== 'gone') this.c.say('Something in the rocks has noticed', 'They were not its eggs. It is the principle', true); }
+  private rob(e: { mesh: THREE.Object3D; i: number }) { e.mesh.visible = false; this.eggs = this.eggs.filter((q) => q !== e); this.done(`eggs${e.i}`); this.c.loot(this.site, 'nest', 40 + e.i, 'Eggs'); if (this.eel && this.eel.mood !== 'gone') { this.eel.cross = 1; this.c.say('Something in the rocks has noticed', 'They were not its eggs. It is the principle', true); } }
 
-  /** The eel. It comes out as far as it likes and no further, and says so first. */
-  private hunt(dt: number) {
-    const e = this.eel; if (!e || this.mood === 'gone') { if (e?.mesh.visible && this.nose.distanceTo(V(this.plan.den.vent.x, this.plan.den.vent.y, this.plan.den.vent.z)) > 0.3) this.flee(dt, e); return; }
-    const c = this.c, D = this.plan.den, m = this.heart, home = V(D.inside.x + D.out.x * 3.6, D.inside.y, D.inside.z + D.out.z * 3.6), mouth = V(D.mouth.x, D.mouth.y, D.mouth.z), reach = 6 + 2.5 * this.cross, dm = this.wet ? m.distanceTo(mouth) : 99, dh = this.wet ? m.distanceTo(this.nose) : 99, ahead = V(D.out.x, 0, D.out.z).dot(V().copy(m).sub(home)), inside = this.wet && m.distanceTo(V(D.inside.x, D.inside.y, D.inside.z)) < 4.6;
-    this.clock += dt; e.effort = 0.25; e.glow = 0.5;
-    const to = V();
-    if (this.mood === 'lurk') {
-      to.copy(home).addScaledVector(V(D.out.x, 0, D.out.z), 0.9 + 0.35 * Math.sin(this.t * 0.7)); to.y += 0.12 * Math.sin(this.t * 1.1); e.jaw = 0.22 + 0.14 * Math.sin(this.t * 1.9);
-      const seen = this.wet && this.clock > 1.4 && this.B.clear(this.nose, m) && ((ahead > -0.5 && dm < reach) || (dh < 3.4 && (this.pace > 1.5 || dh < 1.7)) || (inside && ahead > 0));
-      if (seen) { this.mood = 'tell'; this.clock = 0; c.audio.beast('hiss', clamp(1.2 - dh / 14, 0.2, 1), 1.6); if (!this.seen) { this.seen = true; c.say('Two eyes, and a great deal behind them', 'It would like you to leave', true); } }
-    } else if (this.mood === 'tell') {
-      // Out a little, mouth wide, head back. Anybody would understand.
-      to.copy(home).lerp(mouth, ahead > 0 ? 1.05 : 0); to.y += 0.12; e.jaw = 1; e.glow = 2.6; to.addScaledVector(V().copy(m).sub(to).normalize(), -0.5 * smoothstep(0.5, 1, this.clock)); this.aim.copy(m);
-      if (this.clock > 1.15) { this.mood = dm < reach + 1.5 || dh < 4 ? 'lunge' : 'lurk'; this.clock = 0; this.bitten = false; if (this.mood === 'lunge') { c.audio.whoosh(0.9); this.aim.addScaledVector(this.c.walker ? this.seat.dirLocal(this.c.walker.vel, V()) : V(), 0.12); const far = V().copy(this.aim).sub(mouth); if (far.length() > reach) this.aim.copy(mouth).addScaledVector(far.normalize(), reach); } }
-    } else if (this.mood === 'lunge') {
-      to.copy(this.aim); e.jaw = this.bitten ? 0 : 1; e.effort = 1; e.glow = 3;
-      if (!this.bitten && this.nose.distanceTo(m) < 1) { this.bitten = true; c.hurt(10 + 6 * this.site.tier); c.shake(0.7); c.audio.snap(1, 1); this.throw(V().copy(m).sub(home), 5); this.bubble(m, 24, 0.5, 0.025); }
-      if (this.clock > 0.55 || this.bitten) { this.mood = 'back'; this.clock = 0; }
-    } else { to.copy(home); e.jaw = 0.4; e.effort = 0.6; if (this.clock > 2.3) { this.mood = 'lurk'; this.clock = 0; } }
-    this.go(e, to, this.mood === 'lunge' ? 15 : this.mood === 'back' ? 3.4 : this.mood === 'tell' ? 4.5 : 1.5, dt);
-    e.update(this.t, dt);
-  }
-  /** Moves the nose, and the rest of it as it can. Backwards it gathers itself up again. */
-  private go(e: Serpent, to: V3, pace: number, dt: number) { const d = V().copy(to).sub(this.nose), l = d.length(); if (l > 0.01) this.nose.addScaledVector(d, Math.min(1, (pace * dt) / l)); e.haul(dt, this.nose); }
-  private flee(dt: number, e: Serpent) { const v = this.plan.den.vent, d = V(v.x, v.y, v.z).sub(this.nose), l = d.length(); e.effort = 1; e.jaw = 0; this.nose.addScaledVector(d, Math.min(1, (5 * dt) / l)); e.follow(dt, this.nose); e.update(this.t, dt); if (l < 0.5) e.mesh.visible = false; }
-  private wound(n: number) {
-    const e = this.eel; if (!e || this.mood === 'gone') return; this.hp -= n; e.hurt = 1; this.bubble(this.nose, 6, 0.3, 0.015);
-    if (this.hp > 0) { if (this.mood !== 'back') { this.mood = 'back'; this.clock = 0.6; } return; }
-    this.mood = 'gone'; this.done('eel'); this.c.audio.beast('shriek', 0.8, 1.5); this.c.say('It has gone out the back', 'It took its dignity and left the furniture');
-  }
   /** Hold still by the round rock, and somebody will see to you. */
   private barber(dt: number) {
-    const { cleaner: q } = this.plan, F = this.fish; if (!F) return; const c = this.c, at = V(q.x, q.y + q.r * 1.7 + 0.6, q.z), d = this.wet ? this.heart.distanceTo(at) : 99, still = d < 3 && this.pace < 0.9 && this.t - this.cleaned > 80 && !this.cross;
+    const { cleaner: q } = this.plan, F = this.fish; if (!F) return; const c = this.c, at = V(q.x, q.y + q.r * 1.7 + 0.6, q.z), d = this.wet ? this.heart.distanceTo(at) : 99, still = d < 3 && this.pace < 0.9 && this.t - this.cleaned > 80 && !this.eel?.cross;
     this.rest = still ? this.rest + dt : Math.max(0, this.rest - dt * 2);
     const K = c.armed.kit, on = clamp(this.rest / 1.4, 0, 1); if (on >= 1 && K.hull < FRAME.hull) { K.hull = Math.min(FRAME.hull, K.hull + dt * 7); if (Math.random() < dt * 3) c.audio.click(0.4); }
     if (this.rest > 7) { this.rest = 0; this.cleaned = this.t; c.say('Cleaned', 'They found a great deal to do. They were too polite to list it'); }
@@ -174,7 +139,7 @@ export class ReefPlace extends SeaPlace {
     for (let i = 0; i < F.count; i++) { const t = this.t * (0.5 + (i % 4) * 0.13) + i * 2.1, R = q.r + 0.35 + 0.25 * Math.sin(t * 0.7 + i); p.set(q.x + Math.cos(t) * R, q.y + q.r * 0.9 + 0.7 * Math.sin(t * 1.3 + i), q.z + Math.sin(t) * R); let yaw = -t; if (on > 0) { const u = this.t * 1.6 + i * 1.7, v = V(h.x + Math.cos(u) * 0.55, h.y + ((i / F.count) * 1.6 - 0.8) + 0.12 * Math.sin(u * 3), h.z + Math.sin(u) * 0.55); p.lerp(v, on); yaw += (Math.PI / 2) * on; } F.setMatrixAt(i, m4.compose(p, new THREE.Quaternion().setFromEuler(e.set(0, yaw, 0.2 * Math.sin(this.t * 14 + i))), one)); }
     F.instanceMatrix.needsUpdate = true;
   }
-  protected override twinkle(g: Glints, k: number) { if (this.eel && this.mood !== 'gone' && this.far < 40) { const n = this.nose; g.add(n.x, n.y + 0.1, n.z, 0.12, 0.6 * k, 0.55 * k, 0.15 * k); } }
+  protected override twinkle(g: Glints, k: number) { if (this.eel?.body && this.eel.mood !== 'gone' && this.far < 40) { const n = this.eel.nose; g.add(n.x, n.y + 0.1, n.z, 0.12, 0.6 * k, 0.55 * k, 0.15 * k); } }
 
   acts(): Act[] {
     if (this.far > 75) return []; const out: Act[] = this.box.acts((p, o) => this.seat.global(p.x, p.y, p.z, o)), D = this.plan.den;
@@ -185,7 +150,7 @@ export class ReefPlace extends SeaPlace {
     return out;
   }
   sights(): Sight[] { const D = this.plan.den; return this.wet && this.far < 60 && !this.has('hoard') && this.gap(D.mouth) < 24 ? [{ key: `${this.site.id}/den`, pos: this.seat.global(D.mouth.x, D.mouth.y + 2.6, D.mouth.z, V()), label: 'A hole in the rock' }] : []; }
-  scan() { if (this.far > 120) return null; const n = this.shells.filter((s) => !s.had).length; return n || this.mood !== 'gone' ? [n ? `${n} clams with something in them` : '', this.mood !== 'gone' ? 'something long in the big rock' : ''].filter(Boolean).join(', ') : 'Picked clean'; }
+  scan() { if (this.far > 120) return null; const n = this.shells.filter((s) => !s.had).length; const at = this.eel && this.eel.mood !== 'gone'; return n || at ? [n ? `${n} clams with something in them` : '', at ? 'something long in the big rock' : ''].filter(Boolean).join(', ') : 'Picked clean'; }
   override collide(p: V3, r: number) { super.collide(p, r); const l = this.seat.local(p, V()); if (Math.hypot(l.x - this.plan.box.x, l.z - this.plan.box.z) < 2) { const x = l.x, z = l.z; this.box.collide(l, r); if (l.x !== x || l.z !== z) this.seat.global(l.x, l.y, l.z, p); } }
   override dispose() { super.dispose(); this.box.dispose(); this.eel?.dispose(); }
 }

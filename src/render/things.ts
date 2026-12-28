@@ -250,12 +250,19 @@ export const itemGeo = (id: string) => thingGeo(`item:${id}`, (k) => drawItem(k,
 /** `n` picks one of a few versions. */
 export const propGeo = (kind: string, n = 0) => thingGeo(`prop:${kind}:${n % 4}`, (k) => PROPS[kind]!(k, new Rng(hash32(n % 4, kind.length, 0x9e1))));
 
+/** Paint and dirt: a crate that mirrors the sky looks like it belongs to somebody important. */
+function dull(m: THREE.MeshStandardMaterial) {
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('metalnessFactor = gMetal;', 'gMetal *= 0.35; metalnessFactor = gMetal;'); };
+  m.customProgramCacheKey = () => 'lit-hull-open-dull';
+  return m;
+}
 export interface ThingMat { mat: THREE.MeshStandardMaterial; u: HullUniforms }
 const mats = new WeakMap<LitUniforms, ThingMat>();
 /** What all of them are drawn with, one for each world's own light: `body.lit` out of doors, `world.self` under a roof. */
 export function thingMat(world: World, lit: LitUniforms): ThingMat {
   let m = mats.get(lit);
-  if (!m) { const u = hullUniforms(world.tex.detail, COLONY, null); u.uShadowOn!.value = 0; mats.set(lit, (m = { u, mat: hullMaterial(lit, u, 'open') })); }
+  if (!m) { const u = hullUniforms(world.tex.detail, COLONY, null); u.uShadowOn!.value = 0; mats.set(lit, (m = { u, mat: dull(hullMaterial(lit, u, 'open')) })); }
   return m;
 }
 const tinted = new WeakMap<LitUniforms, Map<string, THREE.MeshStandardMaterial>>();

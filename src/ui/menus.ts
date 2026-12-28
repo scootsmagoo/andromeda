@@ -3,10 +3,10 @@ import type { SaveData } from '../game/save';
 import { el } from './dom';
 
 const CONTROLS: [string, [string, string][]][] = [
-  ['In the ship', [['Mouse', 'Steer'], ['W S', 'Faster, slower'], ['A D', 'Roll'], ['Space C', 'Rise, sink'], ['Shift', 'Boost'], ['Click', 'Fire. Z works too'], ['R', 'Missile, or the right button'], ['T', 'Pick out the ship or place you are looking at. Again for the next'], ['Q', 'Fly to the ship picked out, and stay beside it'], ['Tab', 'Next place'], ['J', 'Pulse drive: fly to the target'], ['L', 'Land or take off'], ['L', 'Dock, when near a station or a ship that has stopped'], ['N', 'Places: everywhere people live, and a ride there'], ['B', 'Your contracts and bounties'], ['X', 'Throw illegal cargo overboard'], ['G', 'Hail a ship or station. Numbers answer'], ['K', 'Get up and walk about your ship. The autopilot carries on'], ['O', 'Journal: the story, and your crew'], ['V', 'Cockpit or chase view']]],
+  ['In the ship', [['Mouse', 'Steer'], ['W S', 'Faster, slower'], ['A D', 'Roll'], ['Space C', 'Rise, sink'], ['Shift', 'Boost'], ['Click', 'Fire. Z works too'], ['R', 'Missile, or the right button'], ['T', 'Pick out the ship or place you are looking at. Again for the next'], ['Q', 'Fly to the ship picked out, and stay beside it'], ['Tab', 'Next place'], ['J', 'Pulse drive: fly to the target'], ['L', 'Land or take off'], ['L', 'Dock, when near a station or a ship that has stopped'], ['N', 'Places: everywhere people live, and a ride there'], ['B', 'Your contracts and bounties'], ['X', 'Throw illegal cargo overboard'], ['G', 'Hail a ship or station. Numbers answer'], ['K', 'Get up and walk about your ship. The autopilot carries on'], ['O', 'Journal: the story, and your crew'], ['I', 'Map of the town below, when low over one'], ['V', 'Cockpit or chase view']]],
   ['At the helm', [['Mouse', 'Steer'], ['W S', 'Engines'], ['Click', 'Lances. The batteries see to themselves'], ['G', 'Launch fighters'], ['T', 'Pick a target'], ['J', 'Jump to the target'], ['N', 'Set a course'], ['M', 'Take her to another star'], ['V', 'Bridge or outside view'], ['E', 'Stand up']]],
-  ['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, then hold for the jetpack'], ['E', 'Board the ship, read, talk, trade, open crates, call a lift'], ['V', 'First or third person'], ['G', 'Wave'], ['R', 'Call the ship over'], ['F', 'Scan (works in the ship too)'], ['H', 'Lamp'], ['Q', 'Draw or holster a weapon'], ['Click', 'Fire. Right button aims'], ['R', 'Reload, with a weapon out'], ['1 6', 'Change weapon, or answer'], ['C', 'Claim land, then build on it'], ['K', 'Into your ship by the airlock'], ['O', 'Journal'], ['B', 'Your contracts and bounties'], ['M', 'Galaxy map and warp'], ['U', 'Hide the display'], ['Esc', 'This menu']]],
-  ['In a city car', [['E', 'Take a parked one, flag one down, get out'], ['Mouse', 'Steer'], ['W S', 'Drive, brake'], ['Space C', 'Up, down'], ['Shift', 'Faster'], ['V', 'From inside or behind']]],
+  ['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump, then hold for the jetpack'], ['E', 'Board the ship, read, talk, trade, open crates, call a lift'], ['V', 'First or third person'], ['G', 'Wave'], ['R', 'Call the ship over'], ['F', 'Scan (works in the ship too)'], ['H', 'Lamp'], ['Q', 'Draw or holster a weapon'], ['Click', 'Fire. Right button aims'], ['R', 'Reload, with a weapon out'], ['1 6', 'Change weapon, or answer'], ['C', 'Claim land, then build on it'], ['K', 'Into your ship by the airlock'], ['O', 'Journal'], ['B', 'Your contracts and bounties'], ['I', 'Map of the town. Click to be shown the way'], ['M', 'Galaxy map and warp, from the ship'], ['U', 'Hide the display'], ['Esc', 'This menu']]],
+  ['In a city car', [['E', 'Take a parked one, flag one down, get out'], ['Mouse', 'Steer'], ['W S', 'Drive, brake'], ['Space C', 'Up, down'], ['Shift', 'Faster'], ['V', 'From inside or behind'], ['I', 'Map of the town']]],
 ];
 
 export class Menus {
@@ -15,7 +15,7 @@ export class Menus {
   private log = el('ul');
   private logHead = el('h3');
 
-  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY', v: number | boolean): void; quality(q: Quality): void }) {
+  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY' | 'minimap', v: number | boolean): void; quality(q: Quality): void }) {
     const go = el('button', 'primary', save.address ? 'Continue' : 'Launch');
     go.id = 'launch';
     go.onclick = () => cb.start(false);
@@ -43,15 +43,17 @@ export class Menus {
     }
     q.value = save.quality;
     q.onchange = () => cb.quality(q.value as Quality);
-    const inv = el('input');
-    inv.type = 'checkbox';
-    inv.checked = save.invertY;
-    inv.onchange = () => cb.change('invertY', inv.checked);
-    const invL = el('label', '', el('span', '', inv, ' Invert up and down'));
+    const tick = (label: string, key: 'invertY' | 'minimap') => {
+      const i = el('input');
+      i.type = 'checkbox';
+      i.checked = save[key];
+      i.onchange = () => cb.change(key, i.checked);
+      return el('label', '', el('span', '', i, ` ${label}`));
+    };
     this.pause.append(el('div', '', el('h2', '', 'Paused'), el('div', 'row', resume),
       el('div', 'cols',
         ...CONTROLS.map(([h, rows]) => el('section', '', el('h3', '', h), el('dl', '', ...rows.flatMap(([k, t]) => [el('dt', '', ...k.split(' ').map((x) => el('kbd', '', x))), el('dd', '', t)])))),
-        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), invL, el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
+        el('section', '', el('h3', '', 'Settings'), slider('Sound', 'volume', 0, 1), slider('Mouse speed', 'look', 0.3, 2.5), tick('Invert up and down', 'invertY'), tick('Small map in town', 'minimap'), el('label', '', 'Graphics (reloads the game)', q), this.logHead, this.log))));
     this.pause.hidden = true;
     parent.append(this.title, this.pause);
   }

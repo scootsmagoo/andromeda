@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mapBox } from './minimap';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
 
@@ -218,6 +219,7 @@ export class Hud {
     const ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect;
     const v = new THREE.Vector3();
     // The next step of the story has the corner to itself.
+    const map = this.root.querySelector('.mini.on') ? mapBox() : null;
     const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);
@@ -235,6 +237,10 @@ export class Hud {
         x *= Math.min(k, 1);
         y *= Math.min(k, 1);
       }
+      let px = (x * 0.5 + 0.5) * innerWidth;
+      let py = (0.5 - y * 0.5) * innerHeight;
+      // Nothing is written behind the map of the town. It has a mark of its own for most of them.
+      if (map && px < map.r && py > map.t && py < map.b) { if (off) { px = map.r; for (const [a, b] of used) if (Math.abs(a - px) < 90 && Math.abs(b - py) < 44) py = b + 44; } else if (px < map.r - 40) continue; }
       seen.add(m.key);
       let e = this.marks.get(m.key);
       if (!e) {
@@ -245,7 +251,6 @@ export class Hud {
         this.marks.set(m.key, e);
         this.layer.append(e.root);
       }
-      const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight;
       e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
       e.root.style.color = m.css && (m.kind !== 'target' || m.key === 'quiet') ? m.css : '';
       e.root.classList.toggle('sized', !!m.size);

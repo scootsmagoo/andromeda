@@ -12,6 +12,8 @@ There is a story, too. A retired surveyor calls about the monoliths, and it goes
 
 You need not go alone. Nine people around the galaxy are looking for a ship. Hire them at a port, bring two along on foot or into a fight, and find the rest of them at home: every ship big enough to stand up in has rooms, and you can walk about in yours while the autopilot flies it.
 
+Every world with ground under it has things to do on it. Press F on foot or low over the ground and the places nearby are marked: ruins with a lock to work out and a vault under them, shrines, caves with something living in them, nests to close, raider camps, crashed ships, silent outposts, escape pods, geysers, bones and glowing groves. Get closer and they are yours to search. In between there is ore: with no weapon out, hold the left button on a rock and follow the bright seam. What you find goes in your pack (Tab), where it can be used, made into missiles, repairs and suit parts, or sold over a counter. Nearly anything loose can be picked up with X and thrown.
+
 Or stay put. Walk to a spot you like on almost any world, press C, and claim it. Then build: a landing pad, habitats, greenhouses, a mine, a market, a statue of yourself. Settlers fly in, take jobs, complain and stay. The colony earns while you are away, freighters buy what it makes, and sooner or later raiders notice the lights.
 
 Cities have a column of light over them, and an old quarter beside every port: shops with somebody minding each, gardens, city farms, a bar, a night house, and a laundry that is not a laundry. People there want favours done, from snails to house calls. Any car in the street is yours to take, and all of them fly.
@@ -45,7 +47,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Space, C | Rise, sink | E | Board, talk, trade at a counter, open a crate, read a monolith |
 | Shift | Boost | R | Call the ship over |
 | Left mouse, Z | Fire | Q | Draw or holster a weapon |
-| Right mouse, R | Missile | Mouse, R | With a weapon out: fire, aim, reload |
+| Right mouse, R | Missile. Keep a ship in front to lock on first, hold to mark several. Y or middle mouse throws flares | Mouse, R | With a weapon out: fire, aim, reload |
 | T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
 | Q | Fly to the ship picked out and stay beside it | T | Talk to crew beside you. E does too, when it has nothing else to do |
 | J | Pulse drive to the target | H | Lamp |
@@ -55,6 +57,10 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
+| Y, middle mouse | Flares, for a missile that is after you | X | Pick up something loose, or put it down. Hold left mouse to throw it |
+| Fly near | Take aboard a canister from a wreck | Hold left mouse | No weapon out: cut ore |
+| | | Tab, Y | Your pack: use, make, improve |
+| | | J | Patch yourself up |
 | | | C | Claim land. On your own land, build |
 | | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out. Walls are hard, lamp posts are not, and a car that starts burning is a car to leave |
 | O | Journal: the story and your crew | O | The same |
@@ -142,7 +148,7 @@ SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
 SHOTS=shots node tools/shot.mjs tools/gore.mjs scatter rail disc breacher
-SHOTS=shots node tools/shot.mjs tools/war.mjs guns shop duel bounty battle flag quiet burn die reload
+SHOTS=shots node tools/shot.mjs tools/war.mjs lock missiles neutral shots flares scoop mayday air helmlock guns shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 SKY=small SHOTS=shots Q=medium node tools/shot.mjs tools/artpass.mjs space cruise fast wood shore dusk bare step
 ```

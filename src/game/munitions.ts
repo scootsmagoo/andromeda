@@ -266,7 +266,8 @@ export class Munitions {
       t.vel.lerp(to.divideScalar(l).multiplyScalar(40), damp(9, dt));
       // Never lost behind a wall for good.
       if (t.age > 4.4) { on.home(t.arm); return false; }
-    } else if (t.aim && !t.aim.dead) t.vel.lerp(V().copy(t.aim.mid).sub(t.pos).normalize().multiplyScalar(34), damp(8, dt));
+      // The nearer, the tighter: or it goes round and round something small for ever.
+    } else if (t.aim && !t.aim.dead) { const to = V().copy(t.aim.mid).sub(t.pos), l = to.length(); t.vel.lerp(to.setLength(34), damp(8 + 50 / Math.max(0.5, l), dt)); }
     const next = (from: V3) => on.around(from, 22).filter((x) => !x.dead && !t.hit.has(x.key) && on.arena.sight(from, x.mid)).sort((p, q) => (p.meek ? 99 : 0) - (q.meek ? 99 : 0) + p.mid.distanceTo(from) - q.mid.distanceTo(from))[0] ?? null;
     let left = t.vel.length() * dt;
     for (let i = 0; i < 4 && left > 1e-3; i++) {

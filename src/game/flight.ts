@@ -7,6 +7,8 @@ import type { World } from '../render/world';
 import type { CityLayout } from '../universe/citylayout';
 import type { CitySite } from '../universe/terrain';
 
+/** A place to come down at, planet axes. `wild`: bare ground picked beforehand, with no pad to wait for. */
+interface Aim { x: number; y: number; z: number; wild?: boolean }
 export type FlightMode = 'fly' | 'pulse' | 'landing' | 'landed' | 'takeoff';
 export interface FlightInput {
   x: number; y: number; roll: number; lift: number; throttleUp: boolean; throttleDown: boolean; boost: boolean;
@@ -71,6 +73,8 @@ export class Flight {
   city: CityLayout | null = null;
   /** The player's own colony on the world below: where to come down, and what not to come down on. */
   plot: { body: PlanetBody; origin: THREE.Vector3; berth(size: number): { dir: THREE.Vector3; h: number; fwd: THREE.Vector3 } | null; roof(d: THREE.Vector3): number } | null = null;
+  /** Ground that is spoken for: nobody lands on it. Planet axes. */
+  shun: (n: PlanetBody, dir: THREE.Vector3) => boolean = () => false;
   /** Set from the start of a docking run until the ship is clear again. */
   berth: { station: Deck; dock: Dock; /** Lying alongside, outside, instead of on a pad. */ aside?: boolean } | null = null;
   attached: PlanetBody | null = null;
@@ -263,12 +267,14 @@ export class Flight {
     return near ? null : 'No good ground below. The ship is heading for the nearest';
   }
 
-  private descend(n: PlanetBody, to: { x: number; y: number; z: number }): null {
-    this.seek = { x: to.x, y: to.y, z: to.z };
+  private descend(n: PlanetBody, to: Aim): null {
+    this.seek = to.wild ? null : { x: to.x, y: to.y, z: to.z };
     this.land.dir.set(to.x, to.y, to.z).normalize();
     this.land.up.copy(this.land.dir);
     this.land.h = Math.max(n.heightAt(this.land.dir), 0) + 300;
     this.land.fwd.set(0, 1, 0).cross(this.land.dir).normalize();
+    // Out in the open nobody has to lay out a pad first.
+    if (to.wild) { const h = this.land.h = n.heightAt(this.land.dir); this.land.up.copy(this.slope(n, this.land.dir, h).normal); }
     this.mode = 'landing';
     return null;
   }
@@ -474,7 +480,7 @@ export class Flight {
       const dir = n.toLocal(p, V()).normalize();
       const h = n.heightAt(dir);
       if (n.def.ocean && h < 2) continue;
-      if (this.plotNear(n, dir, 400) && this.plot!.roof(dir) > -Infinity) continue;
+      if ((this.plotNear(n, dir, 400) && this.plot!.roof(dir) > -Infinity) || this.shun(n, dir)) continue;
       const { normal, rough } = this.slope(n, dir, h);
       const s = (1 - normal.dot(dir)) * 30 + rough * 0.6 + (r / reach) * 0.4;
       if (normal.dot(dir) < 0.9 || s > best) continue;
@@ -527,7 +533,7 @@ export class Flight {
    * Hangs the ship over a place on a world, already on its way down to it. `at` is in planet axes. With `now` it is
    * down as soon as there is somewhere to stand. False if there is nowhere: the ship is left up there.
    */
-  drop(n: PlanetBody, at: { x: number; y: number; z: number }, alt: number, now: boolean, town: boolean): boolean {
+  drop(n: PlanetBody, at: Aim, alt: number, now: boolean, town: boolean): boolean {
     const dir = V().set(at.x, at.y, at.z).normalize(), up = dir.clone().applyQuaternion(n.quat), h = Math.max(n.heightAt(dir), 0);
     const pos = up.clone().multiplyScalar(n.def.radius + h + alt).add(n.pos), side = V().set(0, 1, 0).cross(up).normalize();
     this.place(pos, pos.clone().addScaledVector(side, 1000), up);
@@ -539,7 +545,7 @@ export class Flight {
     this.last.set(0, 0, 0);
     this.seek = null;
     if (this.perf.big) return false;
-    if (town) this.descend(n, dir);
+    if (town) this.descend(n, { x: dir.x, y: dir.y, z: dir.z, wild: at.wild });
     else if (this.findSpot(n) || this.findSpot(n, 160_000)) this.mode = 'landing';
     else return false;
     this.snap = now;

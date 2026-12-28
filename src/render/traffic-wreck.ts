@@ -11,10 +11,10 @@ import type { World } from './world';
  * cuts still burning. Big ones take a few seconds to go, with fires walking the length of them first.
  */
 
-const PIECES = 12;
+const PIECES = 24;
 interface Yarn { mesh: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; cut: THREE.InstancedBufferAttribute; n: number; shared: string[] }
 interface Piece { z0: number; z1: number; mid: THREE.Vector3; pos: THREE.Vector3; vel: THREE.Vector3; at: THREE.Quaternion; axis: THREE.Vector3; w: number }
-interface Wreck { yarn: Yarn; pieces: Piece[]; pos: THREE.Vector3; vel: THREE.Vector3; at: THREE.Quaternion; body: { pos: THREE.Vector3; quat: THREE.Quaternion } | null; q0: THREE.Quaternion; t: number; /** When it parts, and when it is gone. */ snap: number; end: number; parted: boolean; radius: number; seed: number; fire: number }
+interface Wreck { yarn: Yarn; pieces: Piece[]; pos: THREE.Vector3; vel: THREE.Vector3; at: THREE.Quaternion; body: { pos: THREE.Vector3; quat: THREE.Quaternion } | null; q0: THREE.Quaternion; t: number; /** When it parts, and when it is gone. */ snap: number; end: number; parted: boolean; radius: number; seed: number; fire: number; /** Going round before it goes up: seconds of it, and about what. */ spin: number; axis: THREE.Vector3; trail: number }
 interface Source { key: string; mesh: THREE.InstancedMesh; low: THREE.InstancedMesh; hull: Hull }
 
 const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
@@ -67,16 +67,20 @@ export class Wrecks {
     return y;
   }
 
-  add(s: Ship, f: Source, u: HullUniforms, ord: Ordnance | null) {
-    if (this.list.length >= 8) this.list.shift();
+  /** `spin`: seconds a small ship tumbles, trailing fire, before it comes apart. */
+  add(s: Ship, f: Source, u: HullUniforms, ord: Ordnance | null, spin = 0) {
+    if (this.list.length >= 12) this.list.shift();
     const yarn = this.ready(f, u), L = s.half.z, large = s.radius > 200, cuts = large ? [-L * rnd(0.18, 0.4), L * rnd(0.12, 0.34)] : [L * rnd(-0.2, 0.2)], ends = [-1e5, ...cuts, 1e5];
     const pieces = ends.slice(1).map((z1, i): Piece => {
       const z0 = ends[i]!, mid = new THREE.Vector3(0, 0, (Math.max(z0, -L) + Math.min(z1, L)) / 2);
       return { z0, z1, mid, pos: new THREE.Vector3(), vel: new THREE.Vector3(), at: new THREE.Quaternion(), axis: new THREE.Vector3().randomDirection().setZ(0).normalize(), w: rnd(0.5, 1) * (large ? 0.05 : 0.5) };
     });
-    const w: Wreck = { yarn, pieces, pos: s.pos.clone(), vel: s.vel.clone(), at: s.at.clone(), body: s.body, q0: new THREE.Quaternion().copy(s.body?.quat ?? s.at), t: 0, snap: large ? 3.6 : 0.12, end: large ? 26 : 9, parted: false, radius: s.radius, seed: (s.seed % 997) / 997, fire: 0 };
+    const w: Wreck = { yarn, pieces, pos: s.pos.clone(), vel: s.vel.clone(), at: s.at.clone(), body: s.body, q0: new THREE.Quaternion().copy(s.body?.quat ?? s.at), t: 0, snap: large ? 3.6 : spin || 0.05, end: large ? 26 : 9 + spin, parted: false, radius: s.radius, seed: (s.seed % 997) / 997, fire: 0, spin, trail: 0,
+      // Mostly a roll, with enough of everything else in it to be frightening.
+      axis: new THREE.Vector3(rnd(-0.5, 0.5), rnd(-0.5, 0.5), Math.random() < 0.5 ? 1 : -1).normalize() };
     this.list.push(w);
     if (!ord) return;
+    if (spin) { ord.blast(this.on(w, L, 0.6, a).clone(), w.vel, s.radius * 0.35, 0.6); w.vel.multiplyScalar(0.9).addScaledVector(b.randomDirection(), 22); return; }
     ord.blast(w.pos, w.vel, s.radius * (large ? 0.1 : 0.5), 0.8);
     if (!large) return;
     // Fires walk the length of it, faster and faster.
@@ -105,6 +109,16 @@ export class Wrecks {
         for (const o of all) { o.pos.sub(C).applyQuaternion(q).add(C); o.vel.applyQuaternion(q); o.at.premultiply(q); }
       }
       w.pos.addScaledVector(w.vel, dt);
+      if (!w.parted && w.spin) {
+        const u = w.t / w.spin;
+        w.at.multiply(q.setFromAxisAngle(w.axis, dt * (3 + 7 * u))).normalize();
+        w.trail += dt;
+        if (ord && w.trail > 0.028) {
+          w.trail = 0;
+          for (const k of [0.75, -0.2]) { b.set(0, w.radius * 0.16, w.radius * 0.7 * k).applyQuaternion(w.at).add(w.pos); ord.puff(b, w.vel, a.randomDirection().multiplyScalar(7), k > 0 ? 1.25 : 0.8, w.radius * 0.1, w.radius * (0.3 + 0.3 * u), 1.1, 0.85); }
+          if (Math.random() < 0.16) ord.hullHit(b, w.vel, 1.3);
+        }
+      }
       if (!w.parted && w.t > w.snap) {
         w.parted = true;
         for (const p of w.pieces) {

@@ -233,7 +233,7 @@ const JELLY_FRAG = /* glsl */ `
 
 /** Sunlight blocked by something enormous overhead, drawn over the finished ground. */
 export const SHADE_FRAG = /* glsl */ `
-  varying vec2 vUv; uniform mat4 uInvProj; uniform vec4 uTC[4]; uniform vec3 uTF[4], uTR[4]; uniform vec3 uUpV; uniform float uManta;
+  varying vec2 vUv; uniform mat4 uInvProj; uniform vec4 uTC[4]; uniform vec3 uTF[4], uTR[4]; uniform float uManta;
   ${LIT_PARS}
   ${DEPTH_GLSL}
   void main() {

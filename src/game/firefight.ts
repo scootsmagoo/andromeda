@@ -16,7 +16,7 @@ import { RAG, Rag, Ragdoll } from './ragdoll';
 
 type V3 = THREE.Vector3;
 export interface CoverSpot { pos: V3; /** Has to be crouched behind. */ low: boolean; /** From the spot towards what shields it. */ away: V3 }
-export interface GuardSpawn { pos: V3; face: V3; room: string | number; rank: GuardRank }
+export interface GuardSpawn { pos: V3; face: V3; room: string | number; rank: GuardRank; /** On their rounds: how far those go. Otherwise they stay about where they are. */ beat?: number }
 export interface Arena {
   floor(x: number, y: number, z: number): number | null;
   collide(p: V3, r: number): void;
@@ -64,9 +64,9 @@ export function openArena(o: Partial<Arena> = {}): Arena {
 
 /** Any footing at all as an open arena, in level axes of its own round a point. Works on planets that turn. */
 export class GroundArena implements Arena, Frame {
-  readonly nodes = [];
-  readonly cover = [];
-  readonly spawns = [];
+  readonly nodes: Arena['nodes'] = [];
+  readonly cover: CoverSpot[] = [];
+  readonly spawns: GuardSpawn[] = [];
   get gravity() { return this.on.gravity; }
   readonly pos = V();
   readonly quat = new THREE.Quaternion();
@@ -135,6 +135,9 @@ export class Kit {
   mags: Partial<Record<ArmId, number>> = {};
   hull: number = FRAME.hull;
   shield: number = FRAME.shield;
+  /** Shield on top of what everybody has: plates in the suit. */
+  plates = 0;
+  get room() { return FRAME.shield + this.plates; }
   /** Seconds since anything hurt. */
   quiet = 99;
   /** Cheats: nothing hurts, and nothing runs out. */
@@ -146,7 +149,7 @@ export class Kit {
     this.owned.sort((a, b) => SMALL_ARMS.indexOf(SMALL_ARM[a]) - SMALL_ARMS.indexOf(SMALL_ARM[b]));
     this.mags[id] = SMALL_ARM[id].mag;
   }
-  heal() { this.hull = FRAME.hull; this.shield = FRAME.shield; this.quiet = 99; }
+  heal() { this.hull = FRAME.hull; this.shield = this.room; this.quiet = 99; }
   save() { return { owned: [...this.owned], current: this.current }; }
   static load(s?: { owned: ArmId[]; current: ArmId | null } | null): Kit {
     const k = new Kit(), owned = s?.owned.filter((id) => id in SMALL_ARM);
@@ -286,6 +289,7 @@ const RUN = 4.3, STROLL = 1.25;
 
 /** What a guard is up to, which nobody else needs to know. */
 interface Mind {
+  /** See `GuardSpawn`. */ beat?: number;
   plan: 'idle' | 'startle' | 'hunt' | 'stand' | 'cover' | 'flank' | 'retreat';
   t: number; sees: boolean; notice: number; eyeT: number; lost: number;
   path: V3[]; goal: V3 | null; pace: number; stuck: number; mark: V3; markT: number; repath: number;
@@ -307,6 +311,8 @@ export class Firefight {
   frame: Frame;
   /** Everybody knows. */
   alarmed = false;
+  /** They can see who it is and do not mind. Until somebody shoots. */
+  truce = false;
   /** Nobody left who wants to fight, after some did. */
   won = false;
   /** Claude is on the floor. */
@@ -370,6 +376,10 @@ export class Firefight {
   readonly munitions: Munitions;
   /** Whatever else there is to hit round here. */
   quarry: Quarry | null = null;
+  /** Those of them who are after Claude, for friends to shoot at. Whoever they belong to keeps `pos` and `state`, and takes the hits through `quarry`. */
+  readonly beasts: Guard[] = [];
+  /** Something other than a guard got hold of a friend. */
+  maul(a: Comrade, damage: number, dir: V3) { if (a.state !== 'down') this.bruise(a, damage, dir, null); }
   private marksOf = new Map<Guard, Target>();
   /** What is about to land, for whoever falls over because of it. */
   private last: { at: V3; dv: V3; wide: number; how?: Blow['how']; far?: number } | null = null;
@@ -411,8 +421,13 @@ export class Firefight {
     this.frame = o.frame ?? { pos: V(), quat: new THREE.Quaternion() };
     (o.guards ?? arena.spawns).forEach((s, i) => this.enlist(s, i, o.seed ?? 1));
     for (const a of o.allies ?? []) this.addAlly(a);
-    this.munitions = new Munitions(this.range());
+    const range = this.range();
+    this.munitions = new Munitions(range);
+    this.near = (at, r) => range.around(at, r);
   }
+
+  /** Everybody and everything that can be hit within `r` of a point, for whatever was not fired out of anything. */
+  readonly near: (at: V3, r: number) => Target[];
 
   private enlist(s: GuardSpawn, i: number, seed: number) {
     const kind = GUARDS[s.rank], own = hash32(seed, i, 41), r = new Rng(own), k = lerp(0.8, 1.35, (this.difficulty - 0.5) / 1.5);
@@ -424,6 +439,16 @@ export class Firefight {
       look: { drawn: 0, aim: 0, pitch: 0, kick: 0, crouch: 0, flinch: 0, fx: 0, fz: 0, hands: 0, fall: 0, reload: 0 },
     });
     this.minds.push(mindOf(r, s.pos, kind.arm));
+    this.minds[i]!.beat = s.beat;
+  }
+
+  /** More of the other side, late and cross about it. */
+  reinforce(s: GuardSpawn): Guard {
+    const i = this.guards.length;
+    this.enlist(s, i, hash32(i, 0x1a7e));
+    this.won = false;
+    if (this.alarmed) { this.alarmed = false; const on = this.onAlarm; this.onAlarm = () => {}; this.alarm(this.feet); this.onAlarm = on; }
+    return this.guards[i]!;
   }
 
   /** Somebody joins Claude's side, whenever they like. */
@@ -606,7 +631,7 @@ export class Firefight {
     const k = this.kit;
     k.quiet += dt;
     if (!this.lost) {
-      if (k.quiet > FRAME.rest) k.shield = Math.min(FRAME.shield, k.shield + FRAME.regain * dt);
+      if (k.quiet > FRAME.rest) k.shield = Math.min(k.room, k.shield + FRAME.regain * dt);
       if (k.quiet > FRAME.rest * 1.5) k.hull = Math.min(FRAME.hull, k.hull + FRAME.mend * dt);
       this.shoot(dt, inp);
     }
@@ -1146,7 +1171,7 @@ export class Firefight {
       if (this.allies.length) this.weigh(g, m);
       return;
     }
-    if (this.lost || this.time - m.calmed < 4 && m.calmed > 0) return;
+    if (this.truce || this.lost || this.time - m.calmed < 4 && m.calmed > 0) return;
     // Running about next to somebody's back is noticed too.
     if (!m.sees) for (const a of this.allies) if (a.state === 'calm' && a.pos.distanceTo(g.pos) < 18 && tv.copy(a.pos).sub(g.pos).setY(0).normalize().dot(g.face) > 0.35 && this.arena.sight(this.headOf(g, tw), this.headOf(a, tx))) { m.sees = true; break; }
     const heard = this.pvel.length() > 6 && d < 6 && this.arena.sight(this.headOf(g, tw), this.eye);
@@ -1171,9 +1196,9 @@ export class Firefight {
     g.look.crouch += (0 - g.look.crouch) * damp(5, dt);
     if (m.notice > 0.2) { m.goal = null; this.turn(g, tv.copy(this.feet).sub(g.pos), 3, dt); return; }
     if (m.t > 0 || m.goal) return;
-    m.t = this.rng.range(5, 14);
-    const near = this.arena.nodes.filter((n) => n.pos.distanceTo(m.home) < 4 && Math.abs(n.pos.y - m.home.y) < 0.5);
-    if (near.length && this.rng.chance(0.55)) this.walkTo(g, m, this.rng.pick(near).pos, STROLL);
+    m.t = m.beat ? this.rng.range(2, 7) : this.rng.range(5, 14);
+    const near = this.arena.nodes.filter((n) => n.pos.distanceTo(m.home) < (m.beat ?? 4) && Math.abs(n.pos.y - m.home.y) < (m.beat ? 4 : 0.5));
+    if (near.length && this.rng.chance(m.beat ? 0.85 : 0.55)) this.walkTo(g, m, this.rng.pick(near).pos, STROLL);
     else { const a = this.rng.range(-1.4, 1.4); m.mark.copy(g.face).applyAxisAngle(UP, a).add(g.pos); m.strafe = 1.2; }
   }
 
@@ -1474,7 +1499,7 @@ export class Firefight {
   }
 
   /** Something hit a friend. */
-  private bruise(a: Comrade, damage: number, dir: V3, by: Guard) {
+  private bruise(a: Comrade, damage: number, dir: V3, by: Guard | null) {
     const m = this.pals[this.allies.indexOf(a)]!, take = Math.min(a.shield, damage), own = this.toOwn(a, dir), L = a.look;
     m.calmed = this.time;
     m.grudge = by;
@@ -1501,7 +1526,7 @@ export class Firefight {
   }
 
   private help(a: Comrade, m: Mind, dt: number) {
-    const L = a.look, r = this.luck, arm = SMALL_ARM[a.arm], on = this.alarmed && !this.won && !this.lost && this.standing > 0, out = a.state === 'down';
+    const L = a.look, r = this.luck, arm = SMALL_ARM[a.arm], on = !this.lost && ((this.alarmed && !this.won && this.standing > 0) || this.beasts.some((b) => b.state !== 'down')), out = a.state === 'down';
     L.kick = Math.max(0, L.kick - dt * 6);
     L.flinch *= Math.exp(-dt * 6);
     L.sit = clamp(L.sit + (out ? dt / 0.9 : -dt / 0.8), 0, 1);
@@ -1579,11 +1604,11 @@ export class Firefight {
   /** Picks somebody to be cross with: in sight, near, busy with Claude, and not already spoken for. */
   private aimAt(a: Comrade, m: Mind) {
     let best = Infinity, who: Guard | null = null;
-    this.guards.forEach((g, i) => {
+    (this.beasts.length ? [...this.guards, ...this.beasts] : this.guards).forEach((g, i) => {
       if (g.state === 'down' || g.state === 'surrender') return;
       const d = g.pos.distanceTo(a.pos);
       if (d > Math.min(45, SMALL_ARM[a.arm].range) || !this.spies(a, g)) return;
-      const c = d + this.pals.reduce((n, o) => n + (o !== m && o.foe === g ? 3 : 0), 0) - (m.foe === g ? 3 : 0) - (m.grudge === g ? 2 : 0) - (this.minds[i]!.token ? 1.5 : 0);
+      const c = d + this.pals.reduce((n, o) => n + (o !== m && o.foe === g ? 3 : 0), 0) - (m.foe === g ? 3 : 0) - (m.grudge === g ? 2 : 0) - (this.minds[i]?.token ? 1.5 : 0);
       if (c < best) { best = c; who = g; }
     });
     m.sees = !!who;
@@ -1687,6 +1712,7 @@ export class Firefight {
       const wall = this.arena.ray(from, dir, arm.range), hit = this.trace(from, dir, wall?.d ?? arm.range, true), end = V().copy(from).addScaledVector(dir, hit?.d ?? wall?.d ?? arm.range);
       this.view?.arc(from, end, !!hit || !!wall);
       if (hit) this.score(a, hit.g, hurt, dir, hit.head);
+      else if (this.beasts.length) { const q = this.quarry?.line(from, dir, wall?.d ?? arm.range); q?.t.blow({ damage: hurt, dir: dir.clone(), at: V().copy(from).addScaledVector(dir, q.d), punch: arm.punch, how: 'shot', arm, head: q.head }); }
     } else for (let i = 0; i < arm.pellets; i++) {
       const w = arm.pellets > 1 ? Math.sqrt(r.next()) * arm.spread : 0, t = r.next() * TAU;
       this.bolts.push({ arm: arm.id, look: arm.look, pos: from.clone(), was: from.clone(), dir: V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize(), speed: arm.way === 'shell' ? 48 : speed, left: arm.range, damage: hurt, by: null, warned: true, pal: a });
@@ -1747,8 +1773,8 @@ export class Firefight {
         const hit = this.trace(b.pos, b.dir, d);
         if (hit) { d = hit.d; gone = true; this.target(hit.g).blow({ damage: b.damage * 2.5, dir: b.dir.clone(), at: V().copy(b.pos).addScaledVector(b.dir, d), punch: 5, how: 'shot', arm: SMALL_ARM[b.arm], head: hit.head }); if (this.won) return; }
       } else {
-        const hit = this.trace(b.pos, b.dir, d, !!b.pal), other = b.pal ? null : this.quarry?.line(b.pos, b.dir, hit?.d ?? d);
-        if (other) { d = other.d; gone = true; } else
+        const hit = this.trace(b.pos, b.dir, d, !!b.pal), other = b.pal && !this.beasts.length ? null : this.quarry?.line(b.pos, b.dir, hit?.d ?? d);
+        if (other) { d = other.d; gone = true; if (b.pal && b.arm !== 'breacher') other.t.blow({ damage: b.damage, dir: b.dir.clone(), at: V().copy(b.pos).addScaledVector(b.dir, d), punch: SMALL_ARM[b.arm].punch, how: 'shot', arm: SMALL_ARM[b.arm], head: other.head }); } else
         if (hit) {
           d = hit.d;
           gone = true;
@@ -1795,10 +1821,11 @@ export class Firefight {
     }
     for (const [g, rag] of this.rags) if (g.state === 'down' && !g.woe?.shards && rag.at(Rag.pelvis, tP).distanceTo(at) < BREACH_BLAST * 1.3) { rag.blast(at, BREACH_BLAST * 1.5, a.punch); if (g !== struck) this.maim(g, at, UP, a.damage * Math.max(0, 1 - tP.distanceTo(at) / (BREACH_BLAST * 1.1)), 'blast', false); }
     // Friends are careful where they put these. Nobody asks how.
-    if (b.pal) return;
+    if (b.pal && !this.beasts.length) return;
     const near: Target[] = [];
     this.quarry?.near(at, BREACH_BLAST, near); this.quarry?.noise?.(at, 60);
-    for (const t of near) { const to = V().copy(t.mid).sub(at), k = Math.max(0, 1 - (Math.max(0, to.length() - t.r * 0.5) / BREACH_BLAST) * 0.8); if (k > 0) t.blow({ damage: a.damage * k, dir: to.normalize().addScaledVector(UP, 0.5).normalize(), at: at.clone(), punch: a.punch * k, how: 'blast', arm: a }); }
+    for (const t of near) { const to = V().copy(t.mid).sub(at), k = Math.max(0, 1 - (Math.max(0, to.length() - t.r * 0.5) / BREACH_BLAST) * 0.8); if (k > 0) t.blow({ damage: (b.pal ? b.damage : a.damage) * k, dir: to.normalize().addScaledVector(UP, 0.5).normalize(), at: at.clone(), punch: a.punch * k, how: 'blast', arm: a }); }
+    if (b.pal) return;
     if (struck) this.onHit(kind, killed, struck);
     const d = tv.copy(this.feet).setY(this.feet.y + 1).distanceTo(at);
     // Sharing one's own fireworks is a lesson, not an ending.
@@ -1842,7 +1869,8 @@ export class Firefight {
     if (g.pos.distanceTo(to) < 0.3) return;
     if (this.clearWalk(g.pos, to)) { m.goal = V().copy(to); return; }
     const way = this.route(this.nearestNode(g.pos), this.nearestNode(to));
-    if (!way) return;
+    // Open country has no nodes, and a slope is no reason to stand still: straight there, feeling round whatever is in the way.
+    if (!way) { if (!this.arena.nodes.length) m.goal = V().copy(to); return; }
     m.path = way.map((i) => this.arena.nodes[i]!.pos);
     if (this.clearWalk(m.path[m.path.length - 1]!, to)) m.path.push(V().copy(to));
     m.goal = m.path.shift() ?? null;

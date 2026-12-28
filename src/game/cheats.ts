@@ -1,7 +1,7 @@
 import { HANDS } from '../universe/hands';
 import { FITS, MODELS, WEAPONS, type ModelId } from '../universe/arms';
 import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
-import { cr, type Dealings, type Fitout } from './dealings';
+import { cr, rackOf, type Dealings, type Fitout } from './dealings';
 
 /**
  * What can be typed into the console. The ones that stay on live in the save, next to the money, and are read
@@ -47,7 +47,7 @@ export const BEST = MODELS.filter((m) => m.id !== 'sovereign').reduce((x, y) => 
 /** One of every trade first, so that whoever gets a bunk is somebody useful. */
 export const BEST_CREW = [...HANDS].map((h, i) => ({ h, i, again: HANDS.findIndex((q) => q.trade === h.trade) < i })).sort((x, y) => Number(x.again) - Number(y.again) || x.i - y.i).map((x) => x.h);
 /** A ship with everything there is bolted to it. */
-export const fullFit = (): Fitout => ({ weapons: WEAPONS.map((w) => w.id), weapon: 'gatling', fits: Object.fromEntries(FITS.map((f) => [f.id, f.costs.length])) as Fitout['fits'], hull: 1, missiles: 2 + 4 * FITS.find((f) => f.id === 'rack')!.costs.length });
+export const fullFit = (): Fitout => ({ weapons: WEAPONS.map((w) => w.id), weapon: 'gatling', fits: Object.fromEntries(FITS.map((f) => [f.id, f.costs.length])) as Fitout['fits'], hull: 1, missiles: rackOf(MODELS.find((m) => m.id === BEST)!.guns, FITS.find((f) => f.id === 'rack')!.costs.length) });
 
 /** "50k", "1.5m", "20,000". NaN if it is none of those. */
 export function amount(s: string): number {

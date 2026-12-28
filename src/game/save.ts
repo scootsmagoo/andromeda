@@ -3,7 +3,7 @@ import type { Ledger } from '../universe/wreck';
 import type { Ending } from '../universe/saga';
 import type { Quality } from '../render/pipeline';
 
-export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station'; name: string; where: string }
+export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station' | 'site'; name: string; where: string }
 export interface SaveData {
   v: 1;
   address: string | null;
@@ -52,7 +52,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town } } };
+      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, suit: { ...purse.suit, ...raw.purse?.suit }, score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town } } };
     }
   } catch {
     // Fall through to a new game.

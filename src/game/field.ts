@@ -1,0 +1,342 @@
+import * as THREE from 'three';
+import type { PlanetBody } from '../render/planet';
+import type { RoomDeck } from '../render/roomdeck';
+import type { World } from '../render/world';
+import { scanReach } from '../universe/bench';
+import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
+import { Sites, type Site } from '../universe/sites';
+import type { CitySite } from '../universe/terrain';
+import { tangents } from '../render/life-mesh';
+import { Rng } from '../core/rng';
+import type { Armed } from './armed';
+import type { Audio } from './audio';
+import type { Dealings } from './dealings';
+import type { Hands } from './hands';
+import type { Talk } from '../ui/talk';
+import type { FieldSave } from './field-save';
+import type { Ally, GroundArena } from './firefight';
+import type { Mark } from './flight';
+import type { Input } from './input';
+import type { Blow, Quarry, Target } from './munitions';
+import type { Pack } from './pack';
+import type { Touch } from './touch';
+import { litter } from './loose';
+import { LAYERS, PLACES } from './places';
+import type { Walker } from './walker';
+
+type V3 = THREE.Vector3;
+const V = () => new THREE.Vector3();
+
+/** Something E would do here. Points are in the axes of whatever offers it: the planet's, or a room's. */
+export interface Act {
+  key: string; pos: V3; /** Metres from the feet. */ reach: number; label: string;
+  /** Seconds to keep E down for, for things that take some doing. */ hold?: number;
+  /** Shown greyed, with the reason, instead of done. */ off?: string | null;
+  do(): void;
+}
+/** A name in the air over something. */
+export interface Sight { key: string; pos: V3; label: string; sub?: string; job?: boolean; /** Stays at the edge of the screen when behind you. */ edge?: boolean }
+
+/**
+ * Part of the outdoors, in planet axes: everything of one sort for as far as matters round the player (rocks to mine, things to
+ * pick up), or one `Place`. Everything but `update` and `dispose` may be left out.
+ */
+export interface Layer {
+  update(dt: number, c: Ctx): void;
+  dispose(): void;
+  acts?(feet: V3): Act[];
+  sights?(feet: V3): Sight[];
+  /** Pushes a body of radius `r` out of whatever is solid. */
+  collide?(p: V3, r: number): void;
+  /** Highest thing to stand on at or just above `p`, metres over the datum, or -Infinity. As `Settlement.floor`. */
+  floor?(p: V3): number;
+  ceiling?(p: V3): number;
+  /** Whether a camera or a shot at `p` would be inside something. */
+  blocked?(p: V3): boolean;
+  /** What weapons can hit, planet axes. */
+  quarry?: Quarry;
+  /** The player pressed F. Returns a few words if there was something to say. */
+  scan?(feet: V3): string | null;
+}
+/** One site, built. It exists while the player is within reach of it and is thrown away after, so what matters goes in `c.done`. */
+export interface Place extends Layer { readonly site: Site }
+/** An inside. Points are in the deck's own axes. */
+export interface Room {
+  readonly deck: RoomDeck;
+  /** For somewhere dark: the player's lamp comes on by itself, this many times as bright, this wide (half its angle), and falling off this fast. */
+  readonly lamp?: { k: number; wide: number; decay?: number };
+  update(dt: number, c: Ctx): void;
+  acts?(feet: V3): Act[];
+  sights?(feet: V3): Sight[];
+  quarry?: Quarry;
+  dispose(): void;
+}
+export type PlaceMaker = (site: Site, body: PlanetBody, c: Ctx) => Place;
+export type LayerMaker = (body: PlanetBody, c: Ctx) => Layer;
+
+/** What the outdoors may ask of the game. The first few change every frame. */
+export interface Ctx {
+  time: number; dt: number;
+  /** System space. */ cam: V3; look: V3;
+  /** Feet in planet axes, or null in the ship. Inside a room, the room's axes. `near` is always there: feet or ship, planet axes. */ feet: V3 | null; near: V3;
+  walker: Walker | null;
+  /** On foot, awake, not talking, not building, not driving: keys mean something. */ free: boolean;
+  readonly input: Input;
+  readonly world: World; readonly audio: Audio; readonly armed: Armed; readonly deals: Dealings; readonly pack: Pack;
+  /** Hands: loose things to put down, locks to pick, loot to throw about. */ readonly touch: Touch;
+  /** A line in the corner; a page to read; a title across the screen; somebody saying something. */
+  say(title: string, sub?: string, bad?: boolean): void;
+  read(title: string, text: string): void;
+  announce(title: string, sub?: string, secs?: number): void;
+  shout(name: string, line: string): void;
+  /** Hurts the player, never fatally; throws them, footing axes. */
+  hurt(n: number): void; shove(v: V3, hard: number): void;
+  shake(k: number): void;
+  /** Out of hull: carried back to the ship. */ fall(): void;
+  /** Everything out here that weapons can hit, for a fight that has its own arena. */ readonly quarry: Quarry;
+  /** Into a room that is reached from `site`, and back out to where they came in. */
+  enter(room: Room, site: Site): void; leave(): void;
+  readonly room: Room | null;
+  /** Companions who will join a fight, for `FightOptions.allies`. */
+  party(at: { pos: V3; face: V3 }): Ally[];
+  /** Whether something at a site has been done for good, and doing it. Any short word: 'crate2', 'boss'. */
+  has(site: Site, what: string): boolean; done(site: Site, what: string): void;
+  /** Puts a site in the player's log, the first time they really get there. */
+  found(site: Site, note: string): void;
+  /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
+  /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
+  /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
+  loot(site: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot;
+}
+
+/** How far off a site is built, and then thrown away again; and how far off one is noticed. */
+const BUILD = 650, DROP = 950, NOTICE = 5200, MARKS = 4;
+
+const SHY = 0.7;
+
+/** Everything there is to do on a world that is not a town, a creature or the player's own. */
+export class Field {
+  private body: PlanetBody | null = null;
+  private sites: Sites | null = null;
+  private places = new Map<string, Place>();
+  private layers: Layer[] = [];
+  private near: Site[] = [];
+  private asked = 0;
+  private hold = { key: '', t: 0 };
+  private from: { pos: V3; site: Site } | null = null;
+  /** The act E is about, for the prompt. */
+  act: Act | null = null;
+  /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
+  get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius); }
+  inside: Room | null = null;
+  private marks = new Map<string, Mark>();
+  constructor(readonly c: Ctx, private save: () => FieldSave, private where: () => string, private on: {
+    /** Puts the player's feet on a room's floor, or back on the ground. */ indoors(room: Room | null, at: V3, face: V3): void;
+    force(t: number | null, label: string): void; log(site: Site, note: string): void; changed(): void;
+  }) {}
+
+  key(s: Site) { return `${this.where()}/${this.body?.def.id ?? 0}/${s.id}`; }
+  has(s: Site, what: string) { return !!this.save().sites[this.key(s)]?.includes(what); }
+  done(s: Site, what: string) {
+    const all = this.save().sites, k = this.key(s), l = all[k] ?? [];
+    if (l.includes(what)) return;
+    // The latest last, so that the oldest are the first to be forgotten.
+    delete all[k]; all[k] = [...l, what];
+    const keys = Object.keys(all);
+    if (keys.length > 600) delete all[keys[0]!];
+    this.on.changed();
+  }
+  loot(s: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot {
+    const l = rollLoot(new Rng(s.seed ^ Math.imul(salt + 1, 0x9e3779b1)), table, s.tier);
+    this.c.say(title, this.c.pack.loot(l));
+    this.c.audio.confirm();
+    this.on.changed();
+    return l;
+  }
+
+  // ---- Coming and going
+
+  open(body: PlanetBody) {
+    this.far();
+    if (!body.terrain) return;
+    this.body = body;
+    this.sites = new Sites(body.terrain, Object.keys(PLACES) as Site['kind'][]);
+    this.layers = LAYERS.map((make) => make(body, this.c));
+  }
+  far() {
+    if (this.inside) { this.inside.dispose(); this.inside = null; this.from = null; }
+    for (const p of this.places.values()) p.dispose();
+    for (const l of this.layers) l.dispose();
+    this.places.clear(); this.layers = []; this.near = []; this.marks.clear();
+    this.body = this.sites = this.act = null;
+  }
+  enter(room: Room, site: Site) {
+    if (this.inside || !this.c.walker) return;
+    this.from = { pos: this.c.walker.pos.clone(), site };
+    this.inside = room;
+    this.follow();
+    room.deck.update(0, this.c.time, this.c.cam);
+    this.on.indoors(room, room.deck.door.pos, room.deck.door.face);
+  }
+  leave() {
+    const r = this.inside, f = this.from;
+    if (!r || !f) return;
+    this.inside = this.from = null;
+    const back = V().copy(f.pos).sub(V().copy(f.site.dir).multiplyScalar(f.pos.length())).normalize();
+    this.on.indoors(null, f.pos, back.lengthSq() > 0.5 ? back : V().set(0, 1, 0).cross(f.pos).normalize());
+    r.dispose();
+  }
+  /** Rooms ride along with the ground over them. Call once the planets have turned. */
+  follow() {
+    const r = this.inside, b = this.body;
+    if (!r || !b || !this.from) return;
+    const d = r.deck, up = this.from.site.dir;
+    d.quat.copy(b.quat).multiply(new THREE.Quaternion().setFromUnitVectors(V().set(0, 1, 0), up));
+    d.pos.copy(up).multiplyScalar(b.def.radius + this.from.site.h).applyQuaternion(b.quat).add(b.pos);
+  }
+
+  // ---- Every frame
+
+  update(dt: number) {
+    const c = this.c, b = this.body;
+    if (!b) return;
+    if (this.inside) { this.inside.update(dt, c); }
+    else if (this.sites && (this.asked -= dt) <= 0) {
+      this.asked = 0.7;
+      const dir = V().copy(c.near).normalize(), high = c.near.length() - b.def.radius - Math.max(0, b.heightAt(dir));
+      this.near = high < 30e3 ? this.sites.around(dir, NOTICE + Math.min(9000, Math.max(0, high) * 1.5)) : [];
+      const R = b.def.radius;
+      for (const s of this.near) if (!this.places.has(s.id) && high < 900 && s.dir.distanceTo(dir) * R < BUILD + s.radius) { const p = PLACES[s.kind]!(s, b, c); this.places.set(s.id, p); this.strew(p, b); break; }
+      for (const [id, p] of this.places) if (high > 1500 || p.site.dir.distanceTo(dir) * R > DROP + p.site.radius) { this.c.touch.loose.clear(p); p.dispose(); this.places.delete(id); }
+    }
+    for (const l of this.all()) l.update(dt, c);
+    this.reach(dt);
+  }
+  /** Where people have been there are things nobody carried away again, round the edge of it, to pick up and throw. */
+  private strew(p: Place, b: PlanetBody) {
+    const s = p.site, rng = new Rng(s.seed ^ 0x57e3), [e, f] = tangents(s.dir), R = b.def.radius;
+    if (s.kind !== 'camp' && s.kind !== 'outpost' && s.kind !== 'wreck') return;
+    litter(this.c.touch.loose, p, s.seed, 6 + s.tier, () => { const a = rng.range(0, 6.28), r = s.radius * rng.range(0.92, 1.15), d = V().copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize(); return d.multiplyScalar(R + b.heightAt(d) + 0.05); }, ['crate', 'barrel', 'keg', 'tin', 'rock', 'barrel']);
+  }
+  private *all(): Iterable<Layer> { yield* this.places.values(); yield* this.layers; }
+
+  /** Finds what E is about, and does it. */
+  private reach(dt: number) {
+    const c = this.c, feet = c.feet;
+    let best: Act | null = null, bd = Infinity;
+    if (feet && c.free) {
+      const list = this.inside ? this.inside.acts?.(feet) ?? [] : [...this.all()].flatMap((l) => l.acts?.(feet) ?? []);
+      if (this.inside && feet.distanceTo(this.inside.deck.door.pos) < 2.4) list.push({ key: 'out', pos: this.inside.deck.door.pos, reach: 2.4, label: 'Go back outside', do: () => c.leave() });
+      for (const a of list) { const d = a.pos.distanceTo(feet); if (d < a.reach && d < bd) { bd = d; best = a; } }
+    }
+    this.act = best;
+    const h = this.hold, down = !!best && !best.off && c.input.held('KeyE');
+    if (!best?.hold || !down || h.key !== best.key) { if (h.t > 0) this.on.force(null, ''); h.t = 0; h.key = best?.hold && c.input.pressed('KeyE') ? best.key : ''; }
+    if (!best?.hold || !down || h.key !== best.key) return;
+    h.t += dt / best.hold;
+    this.on.force(Math.min(1, h.t), best.label);
+    if (h.t < 1) return;
+    h.t = 0; h.key = '';
+    this.on.force(null, '');
+    best.do();
+  }
+  /** E went down, and nobody closer wanted it. True if that was for something here. */
+  use(): boolean {
+    const a = this.act;
+    if (!a) return false;
+    if (a.off) this.c.say(a.off, '', true);
+    else if (!a.hold) a.do();
+    return true;
+  }
+  scan(): string | null {
+    const c = this.c, feet = c.near;
+    let fresh = 0;
+    for (const s of this.near) if (!this.has(s, 'seen') && s.dir.distanceTo(V().copy(feet).normalize()) * this.body!.def.radius < 3500 * scanReach(c.deals.p.suit)) { this.done(s, 'seen'); fresh++; }
+    const said = [...this.all()].map((l) => l.scan?.(feet) ?? null).filter((x): x is string => !!x);
+    return [fresh ? `${fresh === 1 ? 'One place' : `${fresh} places`} worth a look` : '', ...said].filter(Boolean).join('. ') || null;
+  }
+
+  // ---- For the ground, the display and the weapons. Planet axes.
+
+  collide(p: V3, r: number) { for (const l of this.all()) l.collide?.(p, r); }
+  floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
+  ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
+  blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }
+  /** Sites within so many metres of the player, nearest first. */
+  around(reach: number): Site[] { const b = this.body, n = this.c.near; return b && this.sites ? this.sites.around(V().copy(n).normalize(), reach) : []; }
+  /** Whether somebody would be building on top of a site. */
+  taken(p: V3, r: number) { return this.near.some((s) => V().copy(s.dir).multiplyScalar(p.length()).distanceTo(p) < s.radius + r); }
+
+  /** Names in the air: system space. */
+  sights(): Sight[] {
+    const b = this.body, c = this.c, feet = c.feet;
+    if (!b) return [];
+    if (this.inside) return feet ? (this.inside.sights?.(feet) ?? []).map((s) => ({ ...s, pos: this.inside!.deck.toWorld(s.pos, V()) })) : [];
+    const out = (s: Sight): Sight => ({ ...s, pos: V().copy(s.pos).applyQuaternion(b.quat).add(b.pos) }), R = b.def.radius, list: Sight[] = [];
+    if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
+    const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
+    for (const { s, d } of near.slice(0, MARKS)) {
+      const known = this.has(s, 'seen');
+      list.push(out({ key: `f${s.id}`, pos: V().copy(s.dir).multiplyScalar(R + s.h + 6 + d * 0.012), label: known ? s.name : s.hint, sub: `${known ? s.hint + ', ' : ''}${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`}`, edge: !!feet && d < 1500 }));
+    }
+    return list;
+  }
+
+  /** The ground's own fight arena, when a gun is out there. */
+  arena: () => GroundArena | null = () => null;
+  /** Everything out here that can be shot, in the axes the weapons talk in. */
+  readonly quarry: Quarry = {
+    line: (from, dir, max) => {
+      const list = this.targets(), A = this.inside ? null : this.arena();
+      let best: ReturnType<Quarry['line']> = null;
+      if (!this.inside && !A) return null;
+      const p = A ? A.outTo(from, V()) : from, d = A ? A.outDir(dir, V()) : dir;
+      // Whatever is solid as well as a target stops a shot a hand's breadth before it gets there, the ground's own rays being coarse.
+      const far = max + (A ? SHY : 0);
+      for (const q of list) { const h = q.line(p, d, best?.d ?? far); if (h && h.d < (best?.d ?? far)) best = h; }
+      if (best && best.d >= max) best = { ...best, d: Math.max(0, max - 1e-3) };
+      return best && A ? { ...best, t: this.turned(best.t, A) } : best;
+    },
+    near: (at, r, out) => {
+      const A = this.inside ? null : this.arena(), mine: Target[] = [];
+      if (!this.inside && !A) return;
+      for (const q of this.targets()) q.near(A ? A.outTo(at, V()) : at, r, mine);
+      out.push(...(A ? mine.map((t) => this.turned(t, A)) : mine));
+    },
+    noise: (at, loud) => { const A = this.inside ? null : this.arena(); if (this.inside || A) for (const q of this.targets()) q.noise?.(A ? A.outTo(at, V()) : at, loud); },
+  };
+  private targets(): Quarry[] { return [...(this.inside ? (this.inside.quarry ? [this.inside.quarry] : []) : [...this.all()].flatMap((l) => (l.quarry ? [l.quarry] : []))), this.c.touch.loose.quarry]; }
+  /** The same target, spoken of in the arena's axes. */
+  private turned(t: Target, A: GroundArena): Target {
+    const at = V();
+    return { key: t.key, r: t.r, get dead() { return t.dead; }, meek: t.meek, get mid() { return A.inTo(t.mid, at); }, blow: (b: Blow) => t.blow({ ...b, dir: A.outDir(b.dir, V()), at: A.outTo(b.at, V()) }) };
+  }
+  /** Level ground a little way off, for a ship to come down on. */
+  private landing(s: Site, b: PlanetBody): CitySite {
+    const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);
+    let dir = s.dir.clone(), cost = Infinity;
+    for (let i = 0; i < 32; i++) {
+      const a = i * 2.4, r = s.radius + 45 + i * 3;
+      p.copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize();
+      const h = H(p);
+      if (b.def.ocean && h < 3) continue;
+      const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
+      if (k < cost) { cost = k; dir = p.clone(); }
+    }
+    return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) };
+  }
+  /** Anywhere on this list can be flown to. System space. */
+  spots(): Mark[] {
+    const b = this.body;
+    if (!b) return [];
+    return this.near.slice(0, 8).filter((s) => this.has(s, 'seen')).map((s) => {
+      let m = this.marks.get(s.id);
+      if (!m) this.marks.set(s.id, (m = { key: `f${s.id}`, name: s.name, kind: s.hint, pos: V(), radius: 0, body: b, city: this.landing(s, b) }));
+      m.pos.copy(s.dir).multiplyScalar(b.def.radius + s.h + 10).applyQuaternion(b.quat).add(b.pos);
+      return m;
+    });
+  }
+}
+/** Whether a mark is one of these. */
+export const isSpot = (m: { key: string }) => m.key[0] === 'f' && m.key !== 'flag';
+export const itemName = (id: string) => ITEM[id]?.name ?? id;

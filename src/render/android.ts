@@ -10,9 +10,11 @@ import { sdfMesh, smin, type Sdf } from './life';
 import { patchLit } from './lit';
 import { NOISE_GLSL } from './shaders/common';
 import { ArmMesh, nearDepth } from './sidearms';
+import { WristTool } from './cutterfx';
 import type { World } from './world';
 
 export interface AndroidPose {
+  /** 0 to 1: both arms out in front, round something; and sitting on something. */ carry?: number; sit?: number;
   /** m/s over ground. */
   speed: number;
   /** -1 left to 1 right. */
@@ -28,6 +30,8 @@ export interface AndroidPose {
   lookPitch: number;
   /** 0..1 landing squash. */
   crouch: number;
+  /** The cutter on the right wrist: over a half it is up and pointed where we look. How hot it is, 0 to 1, and which lens is in it. */
+  cut?: number; cutHeat?: number; cutLens?: number;
   /** Gun in hand rather than put away. Only matters once something is held. */
   armed?: boolean;
   /** 0 carried or fired from the hip, 1 along the sights. */
@@ -831,6 +835,7 @@ export class Android {
     // The modelled body is a fetch away. If it dawdles, one is grown on the spot to be going on with.
     const slow = setTimeout(() => this.grow(), 1500);
     loadBody().then((b) => { clearTimeout(slow); this.wear(b); }, (e) => { clearTimeout(slow); console.warn('The android came as a kit:', e); if (!this.mesh.visible) this.grow(); });
+    this.bones[B.handR]!.add(this.wrist = new WristTool(world, false));
     this.buildFx();
     world.scene.add(this.group);
     world.fx.add(this.fx);
@@ -942,9 +947,11 @@ export class Android {
     for (let i = 0; i < C.n; i++) o[i] = lerp(ground[i]! * wg + air[i]! * wa + jet[i]! * wj, swim[i]!, ws);
     this.waveOver(o, dt, time);
     this.readout(o, dt, p);
+    this.handful(o, dt, p);
     this.shoulder(o, dt, p);
     this.solve(o, p, dt);
     this.wield(o, time, p);
+    this.point(p);
     digits(this.bones, [B.fingR, B.fingL], time);
     this.wind(dt, time, p);
     this.face(dt, time, p);
@@ -1192,6 +1199,20 @@ export class Android {
     }
   }
 
+  private sat = 0;
+  /** Arms round a crate; and a seat that has been waiting for somebody. */
+  private handful(o: Float32Array, dt: number, p: AndroidPose) {
+    const c = p.carry ?? 0;
+    if (c > 0.002) { const to = [0.72, 0.1, 0.34, 1.12, 0, 0, 0.5]; for (const A of [C.armR, C.armL]) for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, c); }
+    this.sat += ((p.sit ?? 0) - this.sat) * damp(9, dt);
+    const s = this.sat;
+    if (s < 0.002) return;
+    o[C.py] = lerp(o[C.py]!, -0.44, s); o[C.pz] = lerp(o[C.pz]!, 0, s); o[C.pPitch] = lerp(o[C.pPitch]!, 0, s); o[C.sPitch] = lerp(o[C.sPitch]!, -0.06, s);
+    for (const side of [1, -1]) {
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, leg = [side * 0.12, 0.09, 0.4, 0, side * 0.08, 0.05, 0], arm = [0.5, 0.08, 0.35, 0.75, 0, 0, 0.3];
+      for (let i = 0; i < 7; i++) { o[L + i] = lerp(o[L + i]!, leg[i]!, s); o[A + i] = lerp(o[A + i]!, arm[i]!, s * (1 - this.waveAmt)); }
+    }
+  }
   private waveOver(o: Float32Array, dt: number, time: number) {
     this.waving = Math.max(0, this.waving - dt);
     this.waveAmt += ((this.waving > 0.45 ? 1 : 0) - this.waveAmt) * damp(this.waving > 0.45 ? 9 : 6, dt);
@@ -1239,6 +1260,11 @@ export class Android {
     g.raise = Math.max(g.aim, g.hip) * smoothstep(0.4, 1, g.drawn);
     g.yaw += (p.lookYaw - g.yaw) * damp(20, dt);
     g.pitch += ((p.pitch ?? p.lookPitch) - g.pitch) * damp(20, dt);
+    this.cutUp += ((p.cut && !p.swim && !p.armed ? 1 : 0) - this.cutUp) * damp(p.cut ? 13 : 7, dt);
+    if (this.cutUp > 0.01) {
+      o[C.sYaw] = lerp(o[C.sYaw]!, -o[C.pYaw]! * 0.9 + clamp(g.yaw, -1.5, 1.5) * 0.68 + 0.3, this.cutUp);
+      o[C.sPitch] = lerp(o[C.sPitch]!, -o[C.pPitch]! * 0.6 + g.pitch * 0.32 - 0.05, this.cutUp);
+    }
     if (!this.gun || g.raise < 0.001) return;
     const two = SMALL_ARM[this.gun.arm].hands === 2, blade = two ? 0.52 : 0.12;
     // Feet do what they like; from the belt up, everything turns to the mark and stands side on to it.
@@ -1247,6 +1273,24 @@ export class Android {
     o[C.sRoll] = lerp(o[C.sRoll]!, 0, g.raise);
     o[C.hRoll] = o[C.hRoll]! - (two ? 0.13 : 0.04) * g.aim * g.raise;
     o[C.hPitch] = o[C.hPitch]! - 0.05 * g.aim * g.raise;
+  }
+
+  /** The cutter: always on the wrist, and the arm goes up behind it. */
+  readonly wrist: WristTool; private cutUp = 0;
+  private point(p: AndroidPose) {
+    this.wrist.glow(p.cutLens ?? 0, (p.cut ?? 0) > 0.9 ? 1 : 0, p.cutHeat ?? 0);
+    const w = smoothstep(0, 1, this.cutUp), g = this.grip, b = this.bones;
+    if (w < 0.004) return;
+    const pel = b[B.pelvis]!;
+    chestP.set(0, CHEST_Y - SPINE_Y, 0).applyQuaternion(b[B.spine]!.quaternion).add(tb.set(0, SPINE_Y - PELVIS_Y, 0)).applyQuaternion(pel.quaternion).add(pel.position);
+    tc.set(SH[0], SH[1] - CHEST_Y, SH[2]).applyQuaternion(chestQ).add(chestP);
+    // Straight out from the shoulder, a little across, palm down.
+    tq.setFromEuler(eu.set(g.pitch, g.yaw + 0.05, 0, 'YXZ'));
+    wR.pos.set(-0.03, -0.045, -0.455).applyQuaternion(tq).add(tc);
+    wR.quat.copy(tq).multiply(PALM);
+    reachFor(tc, wR, tb.set(0.75, -1, 0.1).applyQuaternion(tq2.setFromAxisAngle(Y, g.yaw)), UPPER, FORE, chestQ, bent);
+    b[B.armR]!.quaternion.slerp(bent.upper, w); b[B.foreR]!.quaternion.slerp(bent.fore, w); b[B.handR]!.quaternion.slerp(bent.hand, w);
+    b[B.fingR]!.quaternion.slerp(tq.setFromAxisAngle(Z, -1.15), w); b[B.tipR]!.quaternion.slerp(tq.setFromAxisAngle(Z, -1.3), w);
   }
 
   /** After: puts the gun where it belongs and brings the hands to it. */
@@ -1500,7 +1544,7 @@ export class Android {
 
   dispose() {
     this.dead = true;
-    this.gun?.dispose();
+    this.gun?.dispose(); this.wrist.dispose();
     this.world.scene.remove(this.group);
     this.world.fx.remove(this.fx);
     for (const t of this.trash) t.dispose();
@@ -1509,6 +1553,8 @@ export class Android {
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const ta = new THREE.Vector3(), tb = new THREE.Vector3(), tc = new THREE.Vector3(), td = new THREE.Vector3();
+/** Limbs hang along -Y: this lays one along -Z with the back of the hand up. */
+export const PALM = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
 const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tq3 = new THREE.Quaternion(), tilt = new THREE.Quaternion(), idQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion();
 const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), eu = new THREE.Euler();
 const held = seat(), kept = seat(), now = seat(), wR = seat(), wL = seat(), bent = elbow(), chestP = new THREE.Vector3(), belt = new THREE.Vector3();

@@ -4,13 +4,14 @@ import { Rng, hash32 } from '../core/rng';
 import { FACTIONS, type Faction } from '../universe/civ';
 import { properName } from '../universe/names';
 import { PIRATES, buildHull, buildMini, colours, shipSkin, type Hull, type ShipClass } from './hulls';
+import type { ShotKind } from '../universe/arms';
 import type { Body, Ordnance } from './ordnance';
 import type { PlanetBody } from './planet';
 import type { Station } from './station';
 import { Floating, Glints, hullUniforms, planetshine, type HullUniforms } from './stationkit';
 import { planRoutes, spot, type Lane, type LaneShip, type Route } from './traffic-lanes';
 import { Prizes, crewOf, manifest } from './traffic-prize';
-import { FIGHTERS, TOUGH, War, type Battle, type Fight } from './traffic-war';
+import { FIGHTERS, TOUGH, War, type Battle, type Fight, type Skill } from './traffic-war';
 import { Wrecks } from './traffic-wreck';
 import type { World } from './world';
 
@@ -43,6 +44,10 @@ export interface Contact extends Body {
   /** Pinned in place for docking. Nothing can hurt it or send it away. */
   held: boolean;
   variant: number;
+  /** How good its pilot is, 0 to 3, once there has been a reason to find out. */
+  skill?: number;
+  /** Seconds between being beaten and coming apart. */
+  spun?: number;
   /** Half extents of its shield, a little outside the hull. */
   half: THREE.Vector3;
   /** Attitude in system space. Read only. */
@@ -55,6 +60,8 @@ export interface Party {
   wanted?: number; title?: string; name?: string;
   /** Loiter round `at` until the player comes within about 4 km. */
   hold?: boolean;
+  /** How good the first of them is, and the rest. Left out, whatever turns up. */
+  skill?: readonly [Skill, Skill];
 }
 export interface Skirmish { ids: string[]; /** Ships still in it on each side. */ left(): [number, number]; /** The winning side, once there is one. */ over(): number | null }
 
@@ -1236,7 +1243,11 @@ export class Traffic {
     for (const c of classes) this.larder.push([c, faction, c === 'capital' ? 1 : 0]);
   }
   /** Damage from anybody to any ship here. Shields, then hull, then the end. Draws its own sparks. */
-  hurt(id: string, damage: number, by: string, point?: THREE.Vector3) { this.war.hurt(id, damage, by, point); }
+  hurt(id: string, damage: number, by: string, point?: THREE.Vector3, kind?: ShotKind) { this.war.hurt(id, damage, by, point, kind); }
+  /** Raiders who are busy with somebody else, and would not mind the player as well. */
+  sour(ids: readonly string[]) { for (const id of ids) { const s = this.ship(id); if (s) s.hostile = true; } }
+  /** Leaves a ship limping about in the open with no way out: bait, or somebody to rescue. Let go, it warps out. */
+  strand(id: string, on: boolean) { const s = this.ship(id), f = s?.fight; if (!f) return; f.stuck = on; if (!on) { f.mode = 'flee'; f.prey = null; f.foe = null; f.t = 6; } }
   /** Picks a quarrel with somebody without having to hit them. */
   provoke(id: string) { const s = this.ships.find((q) => q.id === id); if (s) this.war.provoke(s); }
 
@@ -1297,10 +1308,11 @@ export class Traffic {
       if (o.from === 'here' || o.hold) { this.face(s, way, 1); s.v.copy(way).multiplyScalar(60); } else this.warpIn(s, way);
       this.export(s);
       const f = this.war.enlist(s, o.against, true);
+      if (o.skill) this.war.train(s, o.skill[i ? 1 : 0]);
       f.at.copy(o.at);
       if (o.hold) f.mode = 'hold';
       s.hostile = o.against === 'player';
-      if (cls === 'capital' || cls === 'gunship') this.wrecks.ready(this.fleet(cls, o.faction, s.variant), this.skin(o.faction).u);
+      if (o.against === 'player' || cls === 'capital' || cls === 'gunship') this.wrecks.ready(this.fleet(cls, o.faction, s.variant), this.skin(o.faction).u);
       out.push(s);
     });
     return out;
@@ -1361,14 +1373,14 @@ export class Traffic {
   }
   /** Has the shapes and shader for its end ready, so that it does not stutter when it comes. */
   brace(s: Ship) { if (s.radius > 20) this.wrecks.ready(this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u); }
-  /** Out of the sky and into pieces. */
-  wreck(s: Ship) {
+  /** Out of the sky and into pieces, after `spin` seconds of going round. */
+  wreck(s: Ship, spin = 0) {
     const i = this.contacts.indexOf(s), j = this.ships.indexOf(s);
     if (i >= 0) this.contacts.splice(i, 1);
     if (j >= 0) this.ships.splice(j, 1);
     if (this.guard === s) this.guard = null;
     for (const o of this.ships) if (o.leader === s) { o.leader = null; o.job = 'leave'; o.age = 0; }
-    if (s.radius > 20) this.wrecks.add(s, this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u, this.ordnance);
+    if (s.radius > 20 || spin || (s.hostile && s.pos.distanceTo(this.last) < 9e3)) this.wrecks.add(s, this.fleet(s.cls, s.faction, s.variant), this.skin(s.faction).u, this.ordnance, spin);
     else this.ordnance?.explode(s.pos, s.vel, s.radius * 0.85);
   }
 

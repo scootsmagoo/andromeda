@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FxFollow } from './life-mesh';
 import { inTown } from './weather';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { generateSystem } from '../universe/system';
@@ -46,6 +47,11 @@ export class World {
   readonly self = makeLit();
   /** 0 under the sky to 1 inside a station. */
   indoors = 0;
+  /** Under the ground, or as good as: nothing outside is drawn, and `glow` is all the light there is. */
+  sealed: THREE.Color | null = null;
+  private hid = new Set<THREE.Object3D>();
+  /** What the eye settles on in there, if the room knows better than the hour of the day does. */
+  eye: number | null = null;
   /** Tighter, crisper shadows when walking. */
   onFoot = false;
   time = 0;
@@ -158,6 +164,14 @@ export class World {
     this.self.uAtmoH.value = this.lit.uAtmoH.value;
     this.self.uSunE.value.multiplyScalar(1 - this.indoors);
     this.self.uStarAmb.value.lerp(ROOM, this.indoors);
+    if (this.sealed) {
+      for (const p of this.planets) p.group.visible = false;
+      // Whatever glows and drifts about out there is not in here either.
+      for (const q of this.fx.children) if (q instanceof FxFollow && q.visible) { q.visible = false; this.hid.add(q); }
+      this.self.uSunE.value.set(0, 0, 0); this.self.uSkyAmb.value.set(0, 0, 0); this.self.uStarAmb.value.set(this.sealed.r, this.sealed.g, this.sealed.b);
+    }
+    else if (this.hid.size) { for (const q of this.hid) q.visible = true; this.hid.clear(); }
+    this.sky.box.visible = this.sky.points.visible = this.star.group.visible = !this.sealed;
     this.pool.pump();
     this.star.update(pos, this.time);
     this.placeSun(pos, focus);
@@ -215,7 +229,7 @@ export class World {
   private finish(pos: THREE.Vector3, dt: number) {
     const f = this.pipe.finish, n = this.nearest, up = this.spot.copy(pos).sub(n.pos), r = up.length(), near = 1 - smoothstep(0.02, 0.2, (r - n.def.radius) / n.def.radius);
     up.divideScalar(r);
-    const mu = up.dot(n.sunDir), sunlit = smoothstep(-0.12, 0.2, mu) * near;
+    const mu = up.dot(n.sunDir), sunlit = this.sealed && this.eye !== null ? 0 : smoothstep(-0.12, 0.2, mu) * near;
     f.up.copy(this.indoors > 0.5 && this.floorUp ? this.floorUp : up).transformDirection(this.viewRot);
     for (const l of [this.lit, this.self, n.lit]) l.uUpV.value.copy(f.up);
     f.sun.copy(n.sunDir).transformDirection(this.viewRot);
@@ -248,7 +262,7 @@ export class World {
     // In town the eye settles on the shady side of the street.
     const ground = 2.3 * (1 - day) + (0.6 + 0.14 * this.town) * day;
     const base = 0.36 + 0.2 * this.indoors;
-    const target = base + (ground - base) * near * (n.giant ? 0.3 : 1);
+    const target = this.sealed && this.eye !== null ? this.eye : base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
     // Daylight drowns the stars.
     this.sky.brightness.value = 1 - 0.96 * smoothstep(-0.1, 0.12, mu) * Math.sqrt(this.airDensity(pos));
@@ -256,6 +270,7 @@ export class World {
 
   /** Bodies whose air, sea or clouds are worth compositing, far to near. */
   private views(): PlanetView[] {
+    if (this.sealed) return [];
     return this.planets
       .filter((p) => (p.def.atmosphere || p.def.ocean) && p.def.radius / p.group.position.length() > 0.0025)
       .sort((a, b) => b.group.position.length() / b.def.radius - a.group.position.length() / a.def.radius)

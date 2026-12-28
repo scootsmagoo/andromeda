@@ -18,6 +18,8 @@ type Say = (title: string, sub?: string, bad?: boolean) => void;
 const V = () => new THREE.Vector3();
 const a = V(), b = V(), q = new THREE.Quaternion(), qi = new THREE.Quaternion();
 const LANCES = { every: 5.5, damage: 2200, range: 42e3, count: 4 };
+/** Eight at once out of the forward tubes, for one ship, and only once she has been told which. */
+const TUBES = { every: 13, count: 8, damage: 260, speed: 720, range: 12e3 };
 const BATTERY = { rate: 9, damage: 26, range: 5200, speed: 1500 };
 const WING = 6, RELAUNCH = 75;
 /** Half extents of the hull, for the shield to hug. */
@@ -35,6 +37,10 @@ export class Command {
   outside = false;
   private camQ = new THREE.Quaternion();
   private lance = 0;
+  private tubes = 0;
+  /** How far along the next salvo is, 0 to 1. */
+  get loaded() { return clamp(1 - this.tubes / TUBES.every, 0, 1); }
+  static readonly tubes = TUBES.count;
   private battery = 0;
   private hangar = 0;
   private wing: string[] = [];
@@ -142,26 +148,29 @@ export class Command {
   }
 
   /** Guns, wing and repairs. `helm` is the player's own hand on the lances. */
-  fight(dt: number, foes: readonly Foe[], traffic: Traffic | null, helm: { trigger: boolean; look: THREE.Vector3 } | null) {
+  fight(dt: number, foes: readonly Foe[], traffic: Traffic | null, helm: { trigger: boolean; look: THREE.Vector3; missile?: boolean } | null) {
     const s = this.ship, f = this.flag;
     if (!s || !f) return;
     this.quiet += dt;
-    this.lance -= dt;
+    this.lance -= dt; this.tubes -= dt;
     this.battery -= dt;
     this.hangar -= dt;
     if (this.quiet > 8) f.shield = Math.min(1, f.shield + 0.035 * dt);
     if (this.quiet > 20) f.hull = Math.min(1, f.hull + 0.0022 * this.morale.effort * dt);
     const hot = foes.filter((o) => o.hostile), foe = this.combat.foe;
     if (helm?.trigger && this.lance <= 0 && s.guns.length) this.fire(helm.look, foe);
+    if (helm?.missile) this.volley(foe);
     // Batteries see to anything that comes close.
     let near: Foe | null = null, best = BATTERY.range;
     for (const o of hot) { const d = o.pos.distanceTo(s.pos) - o.radius - 500; if (d < best && !o.id.startsWith('quiet:core')) { best = d; near = o; } }
-    if (near && this.battery <= 0 && s.guns.length) {
+    // Missiles before anything else.
+    const inc = this.combat.inbound[0], at0 = inc && inc.far < 3600 ? inc : near;
+    if (at0 && this.battery <= 0 && s.guns.length) {
       this.battery = 1 / BATTERY.rate;
       let gun: THREE.Vector3 | null = null, k = Infinity;
-      s.toLocal(near.pos, b);
+      s.toLocal(at0.pos, b);
       for (let i = 0; i < 8; i++) { const g = s.guns[Math.floor(Math.random() * s.guns.length)]!, d = g.distanceToSquared(b); if (d < k) { k = d; gun = g; } }
-      const at = s.toWorld(gun!, V()), dir = leadPoint(at, s.vel, near.pos, near.vel, BATTERY.speed, V()).sub(at).normalize().addScaledVector(a.randomDirection(), 0.012).normalize();
+      const at = s.toWorld(gun!, V()), dir = leadPoint(at, s.vel, at0.pos, at0.vel, BATTERY.speed, V()).sub(at).normalize().addScaledVector(a.randomDirection(), 0.012).normalize();
       this.combat.ord.fire({ by: 'player', side: -2, kind: Math.random() < 0.3 ? 'flak' : 'pulse', pos: at, vel: s.vel.clone(), dir, damage: BATTERY.damage, range: BATTERY.range * 1.3, speed: BATTERY.speed, css: '#ffd9a0' });
     }
     if (hot.length && this.quiet < 5) this.fought = 1;
@@ -190,6 +199,19 @@ export class Command {
       this.combat.ord.fire({ by: 'player', side: -2, kind: 'lance', pos, vel: s.vel.clone(), dir, damage: LANCES.damage, range: LANCES.range, speed: 0, target: foe, css: '#ffc98a', gun: i, aim });
     }
     this.audio.shot('lance', 1, true);
+  }
+  private volley(foe: Foe | null) {
+    const s = this.ship!, C = this.combat;
+    if (this.tubes > 0) { this.audio.dry(); C.say('Tubes are loading', `${Math.ceil(this.tubes)} s`, 'bad'); return; }
+    if (!foe || !C.lock.on) { this.audio.dry(); C.say('No lock', foe ? 'Keep them in view until it says locked' : 'T picks out a ship', 'bad'); return; }
+    this.tubes = TUBES.every;
+    const at = [...s.turrets].sort((x, y) => x.z - y.z);
+    for (let i = 0; i < TUBES.count; i++) {
+      const from = at[(i * 5) % Math.max(1, at.length)]?.clone().add(b.set(0, 16, 0)) ?? V(), side = i % 2 ? 1 : -1;
+      C.ord.later(i * 0.12, s.toWorld(from, V()), s.vel, (p, v) => C.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: p, vel: v, dir: V().set(side * (0.25 + 0.1 * i), 0.8, -0.8).normalize().applyQuaternion(s.quat), damage: TUBES.damage, range: TUBES.range, speed: TUBES.speed, target: foe, locked: true, turn: 2.6, css: '#ffb27a' }));
+    }
+    this.audio.shot('missile', 1, true);
+    C.say(`${TUBES.count} away`, '', 'plain', 1.4);
   }
   /** Six fighters off the deck and at whoever is nearest. */
   launch(traffic: Traffic | null): string | null {

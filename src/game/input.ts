@@ -44,6 +44,8 @@ export class Input {
     });
     el.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
+      // The middle button throws flares, and must not start the page scrolling.
+      if (e.button === 1) e.preventDefault();
       this.dragging = true;
       // The click that takes hold of the mouse is not a shot.
       if (this.locked || !this.canLock) {

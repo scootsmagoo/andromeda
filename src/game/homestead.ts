@@ -36,6 +36,8 @@ export class Homestead {
   private tick = 0;
   private shot = 0;
   private marks = new Map<string, Mark>();
+  /** Whether something that was here first is in the way. Set by the game. */
+  taken: (p: THREE.Vector3) => boolean = () => false;
   private asked = 0;
   private seen = { folk: -1, stamp: -1, up: '' };
 
@@ -96,6 +98,7 @@ export class Homestead {
     if (!body.terrain) return 'There is nothing here to put a flag in';
     const d = t1.copy(p).normalize(), h = body.heightAt(d);
     if (body.def.ocean && h < 3) return 'This is under water some of the time, and the rest of the time it is thinking about it';
+    if (this.taken(p)) return 'Something was here first. The registry is firm about that';
     if (body.terrain.cityAt(d.x, d.y, d.z, 1.6)) return 'Somebody else’s city starts here';
     const R = body.def.radius, side = V().set(0, 1, 0); if (Math.abs(d.y) > 0.9) side.set(1, 0, 0);
     side.cross(d).normalize();

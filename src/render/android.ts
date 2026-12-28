@@ -938,6 +938,7 @@ export class Android {
     const o = this.out, wg = this.wGround, wj = (1 - wg) * this.wJet, wa = (1 - wg) * (1 - this.wJet), ws = this.wSwim;
     for (let i = 0; i < C.n; i++) o[i] = lerp(ground[i]! * wg + air[i]! * wa + jet[i]! * wj, swim[i]!, ws);
     this.waveOver(o, dt, time);
+    this.readout(o, dt, p);
     this.shoulder(o, dt, p);
     this.solve(o, p, dt);
     this.wield(o, time, p);
@@ -1200,6 +1201,25 @@ export class Android {
     o[C.hRoll] = o[C.hRoll]! - 0.13 * w;
   }
 
+  /** Left to stand about, it now and then reads the small panel on its left arm, as one might a watch. */
+  private readout(o: Float32Array, dt: number, p: AndroidPose) {
+    const free = this.still > 1 && !p.armed && this.waveAmt < 0.05 && Math.abs(p.lookYaw) < 0.7;
+    if (this.reading > 0) this.reading = free ? this.reading - dt : 0;
+    else if (this.still > this.bored) { this.reading = this.rng.range(2, 3.2); this.bored = this.still + this.rng.range(14, 34); }
+    if (this.still === 0) this.bored = this.rng.range(8, 18);
+    this.readAmt += ((this.reading > 0 ? 1 : 0) - this.readAmt) * damp(this.reading > 0 ? 4.5 : 3.5, dt);
+    const w = smoothstep(0, 1, this.readAmt);
+    if (w < 0.002) return;
+    const A = C.armL, to = [0.62, 0.3, 0.75, 1.62, 0, 0, 0.55];
+    for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, w);
+    o[C.hPitch] = o[C.hPitch]! - 0.42 * w;
+    o[C.hYaw] = o[C.hYaw]! + 0.24 * w;
+    o[C.hRoll] = o[C.hRoll]! + 0.07 * w;
+  }
+  private reading = 0;
+  private readAmt = 0;
+  private bored = 9;
+
   /** Before the bones are set: how much of a grip there is, and what the back and shoulders do about it. */
   private shoulder(o: Float32Array, dt: number, p: AndroidPose) {
     const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
@@ -1389,7 +1409,7 @@ export class Android {
       g.hy = g.ty * 0.16 * far;
       if (r.chance(0.3)) this.nextBlink = 0;
     }
-    if (this.waveAmt > 0.3) g.tx = g.ty = g.hx = g.hy = 0;
+    if (this.waveAmt > 0.3 || this.readAmt > 0.3) g.tx = g.ty = g.hx = g.hy = 0;
     const lead = clamp(-(p.lookYaw - this.lookY) * 2.2, -1, 1);
     g.x += (clamp(g.tx + lead, -1, 1) - g.x) * damp(26, dt);
     g.y += (clamp(g.ty + (p.lookPitch - this.lookP) * 1.5, -1, 1) - g.y) * damp(26, dt);
@@ -1430,7 +1450,7 @@ export class Android {
       // Lids tip in towards the middle when happy, and a little outwards at rest: nobody likes to be glared at.
       b[LID + k * 2]!.quaternion.setFromEuler(eu.set(U - 0.66, 0, -s * (0.05 + 0.03 * Math.sin(time * 0.4)), 'YXZ'));
       b[LID + k * 2 + 1]!.quaternion.setFromEuler(eu.set(0.78 - D, 0, -s * 0.07 * happy, 'YXZ'));
-      if (!k) u.uLids.value.set(U, 0);
+      if (!k) u.uLids.value.set(U, saturate((U + D) / 0.9)); // y: how open, and so how much light gets out
     }
     u.uEye.value.set(x, y, 1 - 0.25 * glare + 0.12 * this.quiz, 1 + glare * 0.8);
   }

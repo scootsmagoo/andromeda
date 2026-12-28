@@ -159,7 +159,7 @@ def items(A):
     v, t, r = kept['coat.v'], kept['coat.t'], kept['coat.r']; v = ease(v, t, 5); fv, ft, fr = refine(v, t, r, 2)
     coat = Cloth(fv, ft, fr, coat_bump, 0.003); print(f'jacket: {len(v)} points simulated, {len(fv)} to bake from', flush=True)
     import android as main
-    lv, lt = main.thin(fv, ft, 3300); lv, lt, ins = shell(lv, lt, 0.0042, 0.030); cr = coat.at(lv[lt].mean(1), np.ones((len(lt), 3), F))[2]; ax = np.abs(cr[:, 0]); sl = sleeve(ax, cr[:, 1], cr[:, 2]) < COAT(ax, cr[:, 1], cr[:, 2]) - 0.004
+    lv, lt = main.thin(fv, ft, 2150); lv, lt, ins = shell(lv, lt, 0.0042, 0.030); cr = coat.at(lv[lt].mean(1), np.ones((len(lt), 3), F))[2]; ax = np.abs(cr[:, 0]); sl = sleeve(ax, cr[:, 1], cr[:, 2]) < COAT(ax, cr[:, 1], cr[:, 2]) - 0.004
     chart = ins * 20 + np.where(sl, 4 + 2 * (cr[:, 2] > SH[2]) + (cr[:, 0] > 0), np.where(cr[:, 2] > 0.01, 1, 2 + (cr[:, 0] > 0)))
     def coat_bake(p, n, _):
         q, m, r, b, flip = coat.at(p, n); P = Paint(*q.T); coat_paint(P, r, b, flip.astype(F)); P.edge, P.hollow = sat(b), sat(-b) * 0.6; return q, m, P
@@ -172,11 +172,11 @@ def items(A):
     chest = lambda x, y, z: [(B['chest'], 1 + 0 * x)]; waist = lambda x, y, z: [(B['pelvis'], 0.45 + 0 * x), (B['spine'], 0.55 + 0 * x)]
     straps, lowers = [], []
     for sd in (1, -1):
-      th = np.radians(np.linspace(-66, 122, 40)); mid = np.array([0, 1.27, 0.0]); rows = []
+      th = np.radians(np.linspace(-66, 122, 26)); mid = np.array([0, 1.27, 0.0]); rows = []
       for off in (-0.017, 0.0, 0.017):
-          x = sd * (0.094 + 0.020 * sstep(0.6, 2.0, th) + off); d = np.stack([0 * th, np.cos(th), -np.sin(th)], 1); r = taut(np.array([hit(mid + [xx, 0, 0], q, 0.4) for xx, q in zip(x, d)]), 7); rows.append(mid + np.stack([x, 0 * x, 0 * x], 1) + d * (r + 0.0035)[:, None])
+          x = sd * (0.094 + 0.020 * sstep(0.6, 2.0, th) + off); d = np.stack([0 * th, np.cos(th), -np.sin(th)], 1); r = taut(np.array([hit(mid + [xx, 0, 0], q, 0.4) for xx, q in zip(x, d)]), 5); rows.append(mid + np.stack([x, 0 * x, 0 * x], 1) + d * (r + 0.0035)[:, None])
       straps.append(ribbon((rows[0] + rows[1] + rows[2]) / 3, rows[2] - rows[0], 0.0195, 0.0052))
-      ph = np.radians(np.linspace(38, 152, 26)); y = lerp(1.186, 1.168, (ph - ph[0]) / (ph[-1] - ph[0])); rows = []
+      ph = np.radians(np.linspace(38, 152, 16)); y = lerp(1.186, 1.168, (ph - ph[0]) / (ph[-1] - ph[0])); rows = []
       for off in (-0.007, 0.007):
           d = np.stack([sd * np.sin(ph), 0 * ph, -np.cos(ph)], 1); r = taut(np.array([hit([0, yy + off, 0], q, 0.235) for yy, q in zip(y, d)]), 5); rows.append(np.stack([0 * y, y + off, 0 * y], 1) + d * (r + 0.0022)[:, None])
       lowers.append(ribbon((rows[0] + rows[1]) / 2, rows[1] - rows[0], 0.0100, 0.0032))

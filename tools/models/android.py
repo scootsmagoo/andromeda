@@ -92,7 +92,7 @@ def unwrap(items, size):
                 for a, b in ((0, 1), (1, 2), (2, 0)): ek.setdefault((min(tri[a], tri[b]), max(tri[a], tri[b])), []).append(it['chart'][i])
             for e in me.edges: c = ek.get(tuple(sorted(e.vertices)), [0]); e.use_seam = len(set(c)) > 1
             bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=False, correct_aspect=False, margin=0.0); bpy.ops.uv.average_islands_scale()
-        else: bpy.ops.uv.smart_project(angle_limit=np.radians(it.get('angle', 62)), island_margin=0.0, area_weight=0.6, correct_aspect=False, scale_to_bounds=False)
+        else: bpy.ops.uv.smart_project(angle_limit=np.radians(it.get('angle', 78)), island_margin=0.0, area_weight=0.6, correct_aspect=False, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode='OBJECT')
         # Even scale: a metre is a metre, times whatever attention the part deserves.
         me = ob.data; u = np.empty(len(me.loops) * 2, F); me.uv_layers[0].data.foreach_get('uv', u); u = u.reshape(-1, 3, 2)
@@ -103,7 +103,7 @@ def unwrap(items, size):
     for ob in obs: ob.select_set(True)
     bpy.context.view_layer.objects.active = obs[0]
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='FRACTION', margin=3.0 / size, shape_method='CONCAVE' if size > 1024 else 'CONVEX')
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method='ANY', scale=True, margin_method='FRACTION', margin=3.0 / size, shape_method='CONCAVE' if size > 1024 else 'CONVEX')
     bpy.ops.object.mode_set(mode='OBJECT')
     for ob, it in zip(obs, items):
         u = np.empty(len(ob.data.loops) * 2, F); ob.data.uv_layers[0].data.foreach_get('uv', u); it['uvs'] = u.reshape(-1, 3, 2)
@@ -203,15 +203,15 @@ def wear(P, p, n, edge, hollow, ao, it):
     if it['kind'] not in (0, 1, 2, 5): return
     x, y, z = p.T; a = noise(x, y, z, 60, 3); b = noise(x, y, z, 260, 2); big = noise(x, y, z, 9, 2)
     k = P.coat * P.worn
-    chip = sstep(0.0, 0.10, edge * 0.62 + (a - 0.5) * 0.9 + (big - 0.5) * 0.7 - 0.33) * k
+    chip = sstep(0.0, 0.10, edge * 0.74 + (a - 0.5) * 0.9 + (big - 0.5) * 0.7 - 0.45) * k
     rub = sat(edge * 1.1 + (b - 0.5) * 0.4) * k * 0.45
     P.c *= (1 + 0.10 * (big - 0.5) + 0.05 * (b - 0.5))[:, None]
     P.c += (np.minimum(P.c * 1.16 + 0.02, 1) - P.c) * rub[:, None]
     P.fill(chip * 0.92, (0.13, 0.125, 0.12), 0.42, 0.55)
-    P.fill(sstep(0.60, 0.80, noise(x, y, z, 22, 4)) * k * 0.30, (0.44, 0.385, 0.31), 0.62)                       # scuffs
+    P.fill(sstep(0.60, 0.80, noise(x, y, z, 22, 4)) * k * 0.17, (0.42, 0.37, 0.30), 0.60)                       # scuffs
     # Long fine scratches, laid across each other.
     s1 = noise(x * 0.06 + y * 0.9, x * 2 + z * 2, y * 0.05, 700, 1); s2 = noise(x * 1.5 - z, y * 0.05 + x * 0.05, z * 0.03 + y * 0.04, 800, 1)
-    sc = sstep(0.84, 0.95, np.maximum(s1, s2)) * sstep(0.45, 0.66, big) * k; P.fill(sc * 0.42, (0.36, 0.33, 0.29), 0.6)
+    sc = sstep(0.84, 0.95, np.maximum(s1, s2)) * sstep(0.45, 0.66, big) * k; P.fill(sc * 0.32, (0.36, 0.33, 0.29), 0.6)
     if it['kind'] == 2 or True: P.r += (a - 0.5) * 0.20 + (b - 0.5) * 0.08
     grime = sat((1 - ao) * 0.75 + hollow * 0.75) * sat(0.45 + (a - 0.35) * 1.3)
     P.fill(sat(grime * 0.62) * (1 - 0.6 * P.m) * (it['kind'] != 1), (0.075, 0.060, 0.045), 0.78)
@@ -243,6 +243,7 @@ def main():
     if not A.no_cloth:
         import android_cloth
         items += [it for it in android_cloth.items(A) if not A.only or any(it['name'].startswith(o) for o in A.only.split(','))]
+    print('  '.join(f"{it['name']} {len(it['f']) * (2 if it['mirror'] else 1)}" for it in sorted(items, key=lambda i: -len(i['f']) * (1 + i['mirror']))[:16]))
     print(f'meshed {time.time() - t0:.0f}s'); unwrap(items, size); ar = [np.linalg.norm(np.cross(it['v'][it['f'][:, 1]] - it['v'][it['f'][:, 0]], it['v'][it['f'][:, 2]] - it['v'][it['f'][:, 0]]), axis=1).sum() * it['uv'] ** 2 for it in items]
     au = [np.abs(np.cross(np.c_[it['uvs'][:, 1] - it['uvs'][:, 0], np.zeros(len(it['f']))], np.c_[it['uvs'][:, 2] - it['uvs'][:, 0], np.zeros(len(it['f']))])[:, 2]).sum() for it in items]
     A.span = float(np.sqrt(sum(ar) / sum(au))); print(f'unwrapped {time.time() - t0:.0f}s, {size / A.span / 1000:.2f} texels a mm', flush=True)

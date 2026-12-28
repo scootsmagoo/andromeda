@@ -40,6 +40,7 @@ def screws(fine, u, v, at, r=0.0026):
 def screw_paint(P, u, v, at, r=0.0026, col=STEEL):
     for (a, b) in at: P.inside(hyp(u - a, v - b) - r * 0.95, col, 0.36, 0.9, coat=0)
 
+ASH = (0.30, 0.285, 0.258)      # the greyer glaze behind, so that the back view still reads in shade
 # ================================================================================= head
 def H(f): return lambda x, y, z, *a: f(x, y - HC[1], z - HC[2], *a)
 def skull(x, y, z):
@@ -84,7 +85,7 @@ def shell_paint(P):
     P.fill(text(np.where(z < 0.05, -u, 0), np.where(z < 0.05, y, 9), 'C-01', (-0.104, 0.026), 0.0062), INK, 0.5)
     for a, m in (((0.034, 0.052), y > 0.06),): P.fill((hyp(ax - a[0], z - a[1]) < 0.0021) * m, STEEL, 0.36, 0.9, coat=0)
     for a in ((0.0905, -0.052), (0.083, 0.028)): P.fill((hyp(np.abs(u) - a[0], y - a[1]) < 0.0019) * (z < 0.03), STEEL, 0.36, 0.9, coat=0)
-add('shell', 'hard', B['head'], (-0.1, 1.53, -0.12), (0.1, 1.76, 0.12), H(shell), shell_paint, 0.0018, 2300, uv=1.35)
+add('shell', 'hard', B['head'], (-0.1, 1.53, -0.12), (0.1, 1.76, 0.12), H(shell), shell_paint, 0.0018, 1950, uv=1.35)
 
 def eye_ax(x, y, z):
     """Socket frame: along the eye's outward axis, and round it."""
@@ -108,11 +109,11 @@ def face(x, y, z, fine):
         for i in range(3): d = d + sunk(rrect(ax - 0.0085 + 0.0, y + 0.0655 + i * 0.0, 0.0045, 0.0009, 0.0009), 0.0012) if i == 0 else d
     return d
 def face_paint(P):
-    x, y, z = P.x, P.y - HC[1], P.z - HC[2]; P.c[:] = (0.040, 0.041, 0.046); P.r[:] = 0.40; ax = np.abs(x)
+    x, y, z = P.x, P.y - HC[1], P.z - HC[2]; P.c[:] = (0.058, 0.058, 0.062); P.r[:] = 0.40; ax = np.abs(x)
     a, r, _, _ = eye_ax(x, y, z); P.inside(r - 0.0256, (0.012, 0.012, 0.013), 0.6)
     P.inside(np.where(ax < 0.0185, np.abs(y + 0.0555 - 7.5 * x * x) - 0.0009, 1), (0.05, 0.022, 0.014), 0.5)
     P.inside(rrect(x, y - 0.0445, 0.0055, 0.0016, 0.0016), (0.02, 0.02, 0.025), 0.15)
-add('face', 'hard', B['head'], (-0.085, 1.54, -0.115), (0.085, 1.70, 0.0), H(face), face_paint, 0.0016, 1200, uv=1.5)
+add('face', 'hard', B['head'], (-0.085, 1.54, -0.115), (0.085, 1.70, 0.0), H(face), face_paint, 0.0016, 1040, uv=1.5)
 
 def bezel(x, y, z, fine):
     a, r, p, q = eye_ax(x, y, z); d = cmax(rrect(a - 0.0095, r - 0.0239, 0.0046, 0.0013, 0.0006), -1, 0.001)
@@ -219,7 +220,7 @@ def plates_paint(P):
     screw_paint(P, np.where(f, ax, 9), y, [(0.122, 1.262), (0.060, 1.398), (0.088, 1.205), (0.017, 1.262)], 0.0026)
     P.fill(text(np.where(f, x, 9), y, 'CLAUDE', (0.094, 1.300), 0.0095), INK, 0.5)
     P.inside(np.where(f, rrect(x, y - 1.222, 0.0070, 0.0205, 0.002), 1), (0.10, 0.10, 0.105), 0.3, 0.6, coat=0)
-add('plates', 'hard', B['chest'], (-0.175, 1.10, -0.13), (0.175, 1.48, 0.115), plates, plates_paint, 0.0032, 1200, uv=0.85)
+add('plates', 'hard', B['chest'], (-0.175, 1.10, -0.13), (0.175, 1.48, 0.115), plates, plates_paint, 0.0032, 1040, uv=0.85)
 def core(x, y, z, fine):
     c = hyp(x, y - CORE_Y); return np.maximum(egg(x, y - CORE_Y, z + 0.0985, 0.026, 0.026, 0.0105), -0.0 - z - 0.112)
 def core_paint(P):
@@ -276,7 +277,7 @@ def pack_paint(P):
     P.fill(text(np.where(b, x, 9), y, 'M31-07', (-0.026, 1.1585), 0.0052), (0.5, 0.46, 0.4), 0.5)
     for i in range(6): P.inside(np.where(b, np.maximum(np.abs(((-x + y) * 0.7071 - 0.8235 - i * 0.0062)) - 0.0016, rrect(x - 0.0255, y - 1.1585, 0.017, 0.0032, 0.0004)), 1), (0.62, 0.36, 0.05), 0.45)
     screw_paint(P, np.where(b, ax, 9), y, [(0.040, 1.366), (0.040, 1.234), (0.060, 1.383), (0.056, 1.208), (0.046, 1.158)], 0.0028)
-add('pack', 'hard', B['chest'], (-0.085, 1.125, 0.11), (0.085, 1.465, 0.245), box_pack, pack_paint, 0.0026, 1600, uv=1.0)
+add('pack', 'hard', B['chest'], (-0.085, 1.125, 0.11), (0.085, 1.465, 0.245), box_pack, pack_paint, 0.0026, 1420, uv=1.0)
 def slot(x, y, z, fine): return rbox(x - 0.0595, y - 1.295, z - 0.2265, 0.0040, 0.0675, 0.0030, 0.002)
 def slot_paint(P): P.c[:] = (1.0, 0.50, 0.20); P.r[:] = 0.3; P.g[:] = 0.42 * (0.75 + 0.25 * np.cos((P.y - 1.295) * 40)); P.c *= 1
 add('slot', 'hard', B['chest'], (0.052, 1.22, 0.22), (0.067, 1.37, 0.232), slot, slot_paint, 0.0016, 36, True, uv=0.5)
@@ -370,7 +371,7 @@ def gaunt_paint(P):
     P.inside(np.abs(y + 0.470) - 0.0035, CLAY, 0.42); P.inside(d0 + 0.010, (0.03, 0.03, 0.03), 0.6, coat=0); P.inside(y + 0.4915, GRAPHITE, 0.5)
     P.inside(np.where(z > 0, rrect(x, y + 0.385, 0.0095, 0.0275, 0.0035), 1), GRAPHITE, 0.45)
     screw_paint(P, np.where(o, z, 9), y, [(0.0145, -0.352), (-0.0165, -0.352), (0.0145, -0.448), (-0.0165, -0.448)], 0.0018)
-add('gaunt', 'hard', B['foreR'], (-0.055, -0.50, -0.055), (0.055, -0.275, 0.056), gaunt, gaunt_paint, 0.0021, 760, True, True, uv=1.25)
+add('gaunt', 'hard', B['foreR'], (-0.055, -0.50, -0.055), (0.055, -0.275, 0.056), gaunt, gaunt_paint, 0.0021, 660, True, True, uv=1.25)
 def wrist(x, y, z, fine):
     d = cap(x, y, z, (0, -0.47, 0), (0, -0.535, 0), 0.0235, 0.0205) + 0.0014 * (0.5 - 0.5 * np.cos(y * TAU / 0.0075))
     return np.minimum(d, cmin(cyl(x, y, z, (-0.012, -0.47, -0.020), (-0.012, -0.528, -0.020), 0.0030, 0.0005), cyl(x, y, z, (-0.012, -0.47, 0.020), (-0.012, -0.528, 0.020), 0.0030, 0.0005), 0.0005))
@@ -388,8 +389,8 @@ def palm(x, y, z, fine):
     return d
 FK = [(-0.086, -0.0315), (-0.090, -0.0105), (-0.086, 0.0105), (-0.078, 0.030)]      # knuckles, y from the wrist and z
 FL = [(0.041, 0.025, 0.0235), (0.045, 0.028, 0.0245), (0.042, 0.026, 0.0235), (0.033, 0.020, 0.0215)]
-def palm_paint(P): P.c[:] = (0.040, 0.039, 0.040); P.r[:] = 0.62; P.inside(np.where(P.x < -0.009, -1, 1), (0.055, 0.050, 0.047), 0.72)
-add('palm', 'hard', B['handR'], (-0.035, -0.62, -0.05), (0.022, -0.495, 0.05), palm, palm_paint, 0.0017, 540, True, True, uv=1.45)
+def palm_paint(P): v = P.y - WR; P.c[:] = (0.050, 0.049, 0.050); P.r[:] = 0.60; P.inside(np.where(P.x < -0.009, -1, 1), (0.066, 0.060, 0.056), 0.74); P.c *= (0.8 + 0.4 * noise(P.x, P.y, P.z, 90, 2))[:, None]; P.inside(np.abs(v + 0.008) - 0.0022, DARKSTEEL, 0.4, 0.8)
+add('palm', 'hard', B['handR'], (-0.035, -0.62, -0.05), (0.022, -0.495, 0.05), palm, palm_paint, 0.0017, 470, True, True, uv=1.45)
 def back(x, y, z, fine):
     v = y - WR; hz = lerp(0.0395, 0.030, sat((v + 0.078) / 0.06)); bow = 0.0042 * (z / 0.04) ** 2
     edge = np.maximum(np.abs(z) - hz, np.maximum(v + 0.018 + 0.25 * np.abs(z), -0.0755 - 0.004 * np.cos(z * 150) + 0.0035 * (z / 0.03) ** 2 - v))
@@ -463,13 +464,13 @@ def cuisse(x, y, z, fine):
     return d
 def cuisse_paint(P, x, y, z):
     P.coat[:] = 1; d0 = THIGH(x, y, z); u = THIGH.wrap(x, y, z, 0.07); o = x > 0
-    P.inside(np.where(z > 0.034, -1, 1) + 0.0 * x, GRAPHITE, 0.46); band = y - 0.622 + z * 0.3
+    P.inside(0.034 - z, ASH, 0.44); P.inside(np.where(z > 0, ham(x, y) - 0.005, 1), GRAPHITE, 0.46); band = y - 0.622 + z * 0.3
     P.inside(np.maximum(band, -(band + 0.0075)), CLAY, 0.42); P.inside(d0 + 0.0030, (0.03, 0.03, 0.032), 0.55, coat=0)
     P.inside(np.where(z < 0, rrect(u + 0.004, y - 0.752, 0.0050, 0.0335, 0.002), 1), GRAPHITE, 0.42, coat=0); P.inside(np.where(z < 0, rrect(u + 0.004, y - 0.775, 0.0050, 0.008, 0.002), 1), CLAY, 0.42)
     screw_paint(P, np.abs(u + 0.004), y, [(0.036, 0.824), (0.024, 0.658)], 0.0026); screw_paint(P, np.where(o, z, 9), y, [(0.041, 0.795), (0.040, 0.660)], 0.0024)
     # Small caution mark: a triangle, the same either way round.
     tr = np.where(o, np.maximum(0.808 - y, np.abs(z + 0.024) * 0.866 + (y - 0.808) * 0.5 - 0.0062), 1); P.inside(np.abs(tr + 0.001) - 0.0006, CLAY, 0.5)
-add('cuisse', 'hard', B['thighR'], (0.0, 0.54, -0.095), (0.19, 0.935, 0.09), L_(cuisse), lp(cuisse_paint), 0.0028, 960, True, uv=0.95)
+add('cuisse', 'hard', B['thighR'], (0.0, 0.54, -0.095), (0.19, 0.935, 0.09), L_(cuisse), lp(cuisse_paint), 0.0028, 820, True, uv=0.95)
 def hamrod(x, y, z, fine):
     d = np.minimum(cap(x, y, z, (0, 0.83, 0.052), (0, 0.565, 0.034), 0.0052), cyl(x, y, z, (0, 0.815, 0.0515), (0, 0.700, 0.0445), 0.0125, 0.002)); d = np.minimum(d, cyl(x, y, z, (0, 0.704, 0.0447), (0, 0.690, 0.0437), 0.0150, 0.002))
     d = np.minimum(d, cap(np.abs(x), y, z, (0.017, 0.81, 0.050), (0.015, 0.58, 0.034), 0.0030)); return d
@@ -515,11 +516,11 @@ def greave(x, y, z, fine):
     return d
 def greave_paint(P, x, y, z):
     P.coat[:] = 1; u = SHIN.wrap(x, y, z, 0.05); d0 = SHIN(x, y, z)
-    P.inside(np.where(np.abs(u) > 0.0465 - 0.04 * (0.35 - y), np.maximum(y - 0.409, 0.1585 - y), 1), GRAPHITE, 0.44); P.inside(y - 0.1575, GRAPHITE, 0.46)
+    P.inside(np.where(np.abs(u) > 0.0465 - 0.04 * (0.35 - y), np.maximum(y - 0.409, 0.1585 - y), 1), ASH, 0.44); P.inside(np.where(z > 0, rrect(x, y - 0.324, 0.0245, 0.036, 0.006), 1), GRAPHITE, 0.46); P.inside(y - 0.1575, GRAPHITE, 0.46)
     P.inside(np.maximum(np.abs(y - 0.1625) - 0.0042, 0 * y - 1), CLAY, 0.42)
     P.inside(np.where(z < 0, np.maximum(np.abs(np.abs(x) - 0.0195) - 0.0038, np.abs(y - 0.335) - 0.0295), 1), GRAPHITE, 0.45); P.inside(d0 + 0.0032, (0.03, 0.03, 0.032), 0.55, coat=0)
     screw_paint(P, np.abs(u), y, [(0.030, 0.400), (0.026, 0.182), (0.064, 0.388), (0.066, 0.205)], 0.0023)
-add('greave', 'hard', B['shinR'], (0.025, 0.105, -0.07), (0.158, 0.485, 0.085), L_(greave), lp(greave_paint), 0.0026, 860, True, uv=0.95)
+add('greave', 'hard', B['shinR'], (0.025, 0.105, -0.07), (0.158, 0.485, 0.085), L_(greave), lp(greave_paint), 0.0026, 740, True, uv=0.95)
 
 # ---- ankle and boot
 def anklebone(x, y, z): return [(B['shinR'], sstep(0.080, 0.125, y)), (B['footR'], 1 - sstep(0.080, 0.125, y))]
@@ -557,7 +558,7 @@ def boot(x, y, z, fine):
 def boot_paint(P, x, y, z):
     P.c[:] = (0.038, 0.037, 0.038); P.r[:] = 0.7; q = upperfoot(x, y, z) + 0.0020; toe = z + 0.104 + 0.10 * np.maximum(y - 0.02, 0); heel = np.maximum(0.018 - z + 0.45 * (y - 0.02), y - 0.071); inst = np.maximum(np.abs(z + 0.040 + 0.30 * (y - 0.06)) - 0.034, 0.041 - y + 0.12 * np.abs(z + 0.04))
     P.inside(toe, CERAMIC, 0.42, coat=1); P.inside(heel, CERAMIC, 0.42, coat=1); P.inside(inst, GRAPHITE, 0.42, coat=1); P.inside(np.maximum(toe, np.abs(z + 0.122 + 0.1 * y + 0.0062) - 0.0040), CLAY, 0.42); P.inside(np.maximum(inst, np.maximum(np.abs(z + 0.040 + 0.30 * (y - 0.06)) - 0.0100, np.abs(x) - 0.0145)), CERAMIC, 0.42)
-add('boot', 'hard', footw, (0.035, 0.018, -0.195), (0.15, 0.095, 0.086), L_(boot), lp(boot_paint), 0.0022, 820, True, uv=0.95)
+add('boot', 'hard', footw, (0.035, 0.018, -0.195), (0.15, 0.095, 0.086), L_(boot), lp(boot_paint), 0.0022, 700, True, uv=0.95)
 
 # ================================================================================= what it carries
 def satchel(x, y, z, fine):
@@ -603,7 +604,7 @@ DYE = (0.42, 0.135, 0.062)
 def dyed(P, x, y, z): a = noise(x, y, z, 26, 3); b = noise(x, y, z, 210, 2); P.c[:] = DYE; P.c *= (0.72 + 0.56 * a)[:, None]; P.r[:] = 0.95; P.g[:] = 1; P.fill(sstep(0.55, 0.8, b) * 0.22, (0.60, 0.25, 0.14))
 def tail_paint(P):
     dyed(P, P.x, P.y, P.z); y = P.y; P.inside(np.minimum(np.abs(y - 1.075) - 0.0075, np.abs(y - 1.102) - 0.0035), (0.55, 0.45, 0.33), glow=0.0)
-add('tail', 'scarf', tail_bone, (-0.225, 0.98, 0.098), (-0.112, 1.485, 0.160), tail, tail_paint, 0.0022, 900, uv=0.75)
+add('tail', 'scarf', tail_bone, (-0.225, 0.98, 0.098), (-0.112, 1.485, 0.160), tail, tail_paint, 0.0022, 640, uv=0.75)
 def knot(x, y, z, fine):
     a = np.arctan2(y - 1.485, z - 0.09); d = smin(egg(x + 0.094, y - 1.497, z - 0.080, 0.030, 0.024, 0.026), cap(x, y, z, (-0.100, 1.496, 0.085), (-0.168, 1.474, 0.128), 0.019, 0.0165), 0.018)
     return d + 0.0024 * np.sin(a * 5 + x * 60) + 0.0016 * np.sin(a * 9 - x * 90) + (0.0016 * (noise(x, y, z, 60, 3) - 0.5) if fine else 0)
@@ -623,4 +624,4 @@ def turn(x, y, z, y0, R, r, tilt, seed, fine):
 def scarf(x, y, z, fine): return smin(turn(x, y, z, 1.496, 0.080, 0.0310, -0.022, 0.6, fine), turn(x, y, z, 1.541, 0.0655, 0.0235, -0.010, 2.4, fine), 0.005)
 def scarf_paint(P): dyed(P, P.x, P.y, P.z)
 def scarf_bone(x, y, z): t = 0.5 * sstep(1.505, 1.575, y); return [(B['chest'], 1 - t), (B['neck'], t)]
-add('scarf', 'scarf', scarf_bone, (-0.135, 1.42, -0.135), (0.135, 1.58, 0.135), scarf, scarf_paint, 0.0026, 1900, uv=0.8)
+add('scarf', 'scarf', scarf_bone, (-0.135, 1.42, -0.135), (0.135, 1.58, 0.135), scarf, scarf_paint, 0.0026, 1500, uv=0.8)

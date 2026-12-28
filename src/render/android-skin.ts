@@ -66,8 +66,8 @@ const COLOR = /* glsl */ `
       float rays = 0.72 + 0.28 * sin(an * 26.0 + 5.0 * sin(an * 5.0)) * smoothstep(0.02, 0.006, w), t = (r - pr) / (0.68 - pr);
       vec3 hue = mix(vec3(1.0, 0.62, 0.26), vec3(0.86, 0.24, 0.05), smoothstep(0.1, 0.95, t));
       c = vec3(0.012); gRough = 0.05; gMetal = 0.0;
-      gLight = hue * iris * (1.0 - pupil) * rays * 1.35 * (1.0 - 0.75 * smoothstep(0.80, 1.0, t)) * (0.55 + 0.7 * exp(-t * 3.0)) * uEye.w;
-      gLight += vec3(0.9, 0.36, 0.12) * 0.05 * uEye.w * smoothstep(0.92, 0.68, r) * (1.0 - iris);
+      gLight = hue * iris * (1.0 - pupil) * rays * 1.7 * (1.0 - 0.75 * smoothstep(0.80, 1.0, t)) * (0.55 + 0.7 * exp(-t * 3.0)) * uEye.w;
+      gLight += vec3(0.9, 0.36, 0.12) * 0.12 * uEye.w * smoothstep(0.92, 0.68, r) * (1.0 - iris);
       // A painted-in window, so that there is always somebody home.
       vec2 k = q - vec2(-0.20, 0.23) - g.xy * 0.2; gLight += vec3(1.0, 0.93, 0.84) * uEye.w * 1.25 * smoothstep(0.105 + w, 0.105 - w, length(k * vec2(1.0, 1.15)));
       gAo = max(gAo, 0.55); gTilt = vec3(0.0, 0.0, 1.0);
@@ -88,6 +88,8 @@ const EMIT = /* glsl */ `
     vec3 body = diffuseColor.rgb;
     totalEmissiveRadiance += body * (uFill * (0.75 + 0.25 * normal.y) + uBounce);
     totalEmissiveRadiance += body * sunAt(-vViewPosition) * max(dot(up, uSunV), 0.0) * 0.055 * (0.5 - 0.5 * dot(normal, up)) * gAo;
+    // What the eyes shine on: their own rims, the lids and the face about them.
+    if (gK != 3 && vBP.z < -0.03 && vBP.y > 1.56) { vec3 d = vec3(abs(vBP.x) - ${EYE.x.toFixed(4)}, vBP.y - ${EYE.y.toFixed(4)}, vBP.z + 0.095); totalEmissiveRadiance += (body + 0.012) * vec3(1.0, 0.5, 0.2) * uGain * uEye.w * uLids.y * 0.00042 / (0.00028 + dot(d, d)); }
     float rim = 1.0 - saturate(dot(normal, V));
     if (gK == 3) {
       vec3 r = reflect(-V, normal); float fr = 0.05 + 0.95 * pow(rim, 5.0), h = dot(r, up);

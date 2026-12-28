@@ -239,8 +239,8 @@ export class WeightLock implements Puzzle {
   }
   way() {
     const n = this.weight.length, out: number[] = [];
-    if (this.held >= 0) out.push(this.held);
-    const at = [...this.in], goal = this.weight.map((_, i) => this.sums.findIndex((s) => s.includes(i)));
+    const at = [...this.in], goal = this.weight.map((_, i) => this.sums.findIndex((s) => s.includes(i))), h = this.held;
+    if (h >= 0) { const g = goal[h]!; if (g >= 0 && at.filter((p) => p === g).length < 2) { out.push(n + g); at[h] = g; } else out.push(h); }
     // Clear out whatever does not belong first, so that there is always room.
     goal.forEach((g, i) => { if (at[i]! >= 0 && at[i] !== g) { out.push(i, i); at[i] = -1; } });
     goal.forEach((g, i) => { if (g >= 0 && at[i] !== g) out.push(i, n + g); });

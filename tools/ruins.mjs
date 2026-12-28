@@ -1,5 +1,6 @@
 // Ruins and shrines. Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/ruins.mjs <what>
 //   play [kind ...]             solves each sort of lock with the keys, goes down, opens things, fights, comes out
+//   back                        going away and coming back, saving, getting in the ship, warping off mid-fight; and what it all costs
 //   shrines [kind ...]          does what each sort of shrine asks
 //   vaults [kind ...]           each sort of vault, and its keeper, in pictures
 //   looks [layout[:type] ...]   every layout on a different sort of world, by day and by dusk
@@ -22,6 +23,7 @@ export default async (page, shot, base, args) => {
     window.view = (from, to) => { const W = G.walker; W.pos.copy(from); W.vel.set(0, 0, 0); W.third = false; W.grounded = false; face(to); };
     /** Eye height is taken off, so that `from` is where the lens is. */
     window.eye = async (x, y, z, X, Y, Z) => { const f = L(x, y - 1.68, z), to = L(X, Y, Z), W = G.walker; const u = W.update; W.update = () => {}; view(f, to); G.armed.drawn && G.armed.draw(false, W); await see(); return () => { W.update = u; }; };
+    window.L0 = (b, d) => { const e = new V(0, 1, 0).cross(d).normalize(); return e.multiplyScalar(60); };
     window.dusk = (v) => { hour(G.world.nearest, S.dir, v); };
   });
   await page.addStyleTag({ content: 'body.still .hud, body.still [class^=hud] { opacity: 0 !important }' });
@@ -45,6 +47,14 @@ export default async (page, shot, base, args) => {
   await page.evaluate(() => {
     /** Leaves the lock solved and the door down, as if some other day. */
     window.unlock = async () => { P.plan.lock.finish(); await until(() => P.works.open >= 1 && P.vault.ready, 40); };
+    /** Finds a way round whatever is in the middle of a vault, then walks it with the keys. */
+    window.route = async (p, near, max) => {
+      const T = G.field.inside.kit.plan.stone, W = G.walker, C = 0.5, k = (i, j) => i * 1000 + j, s = [Math.round(W.pos.x / C), Math.round(W.pos.z / C), W.pos.y], from = new Map([[k(s[0], s[1]), null]]), q = [s], v = new V(); let end = null;
+      for (let n = 0; n < q.length && !end; n++) { const c = q[n], [i, j, y] = c; if (Math.hypot(i * C - p.x, j * C - p.z) < near + 0.15 && Math.abs(y - p.y) < 1.5) { end = c; break; }
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (from.has(k(I, J))) continue; v.set(I * C, y, J * C); T.collide(v, 0.42); if (Math.hypot(v.x - I * C, v.z - J * C) > 0.1) continue; const f = T.floor(I * C, y, J * C); if (!(Math.abs(f - y) < 0.65)) continue; from.set(k(I, J), c); q.push([I, J, f]); } }
+      if (end) { const way = []; for (let c = end; c; c = from.get(k(c[0], c[1]))) way.unshift(c); for (const [n, c] of way.entries()) if (n % 3 === 0 || n === way.length - 1) await walk(new V(c[0] * C, c[2], c[1] * C), 0.6, 3); }
+      return walk(p, near, end ? 3 : max);
+    };
     window.below = async () => { const d = P.plan.down; G.walker.pos.copy(L(d.x, d.y + 0.1, d.z)); G.walker.vel.set(0, 0, 0); await run(0.3); await tap('KeyE'); await run(0.6); return !!G.field.inside; };
     window.revault = async (kind) => { const { VaultPlan, VAULTS } = await import('/src/universe/ruinvault.ts'), { hash32 } = await import('/src/core/rng.ts'); while (VAULTS[hash32(S.seed, 0x7a18) % 3] !== kind) S.seed = (S.seed + 1) >>> 0; void VaultPlan; };
     window.inside = async (x, y, z, X, Y, Z) => { const W = G.walker, u = W.update; W.update = () => {}; view(new V(x, y - 1.68, z), new V(X, Y, Z)); G.armed.drawn && G.armed.draw(false, W); await see(); return () => { W.update = u; }; };
@@ -67,7 +77,7 @@ export default async (page, shot, base, args) => {
   if (mode === 'play') for (const [n, kind] of (rest.length ? rest : ['order', 'beam', 'pitch', 'weights', 'rings']).entries()) {
     const tier = (n % 3) + 1;
     await go(`to a ruin, tier ${tier}`, (t) => site('ruin', { tier: t }), tier);
-    await go('its lock', async (k) => { await recast(null, k); G.pack.all.keystone && delete G.pack.all.keystone; return { kind: P.plan.kind, layout: P.plan.layout, tier: S.tier, steps: P.plan.lock.way().length }; }, kind);
+    await go('its lock', async (k) => { delete G.field.save().sites[G.field.key(S)]; await recast(null, k); G.pack.all.keystone && delete G.pack.all.keystone; return { kind: P.plan.kind, layout: P.plan.layout, tier: S.tier, steps: P.plan.lock.way().length }; }, kind);
     const r = await go(`solve ${kind}`, async () => {
       const K = P.plan.lock, t0 = G.time; let lost = 0, n = 0, wrong = 0;
       stand(L(0, 0, 21), L(0, 0, -10).sub(L(0, 0, 21))); G.walker.pos.copy(L(0, P.plan.Y + 0.1, 19)); await run(0.4);
@@ -91,7 +101,7 @@ export default async (page, shot, base, args) => {
     const f = await go('fight', async () => {
       const R = G.field.inside, g = R.guard, W = G.walker; if (!g) return 'nobody in';
       await arm('carbine'); G.armed.kit.shield = 60; const first = R.kit.plan.chests[1] ?? R.kit.plan.chests[0];
-      if (g.state === 'sleep') { const there = await walk(new V(first.x * 0.8, first.y, first.z), 1.6, 25); face(new V(first.x, first.y, first.z)); await run(0.1); const act = G.field.act?.key ?? null; await keep('KeyE', 1.2); await run(0.5); if (g.state === 'sleep') return { there, act, free: G.outdoors.free, at: W.pos.toArray(), first }; }
+      if (g.state === 'sleep') { const there = await route(new V(first.x, first.y, first.z), 1.9, 25); face(new V(first.x, first.y, first.z)); await run(0.1); const act = G.field.act?.key ?? null; await keep('KeyE', 1.2); await run(0.5); if (g.state === 'sleep') return { there, act, free: G.outdoors.free, at: W.pos.toArray(), first }; }
       const t0 = G.time, seen = {}; let low = 100, n = 0;
       // Somebody of middling skill: keeps their distance, runs round it, jumps when it sweeps, and shoots at the eye.
       const eye = new V();
@@ -110,14 +120,14 @@ export default async (page, shot, base, args) => {
     const o = await go('open everything and read', async () => {
       const R = G.field.inside; if (!R) return null; const before = JSON.stringify(G.pack.all), out = [];
       G.armed.draw(false, G.walker);
-      const go = async (x, y, z, key, secs) => { const p = new V(x, y, z); if (!(await walk(p, 1.9, 25))) { G.walker.pos.copy(p).add(new V(0, 0.1, 1.6)); G.walker.vel.set(0, 0, 0); await run(0.2); out.push(`carried to ${key}`); } face(p); if (secs) await keep('KeyE', secs); else await tap('KeyE'); await run(0.3); };
+      const go = async (x, y, z, key, secs) => { const p = new V(x, y, z); if (!(await route(p, 1.9, 25))) { G.walker.pos.copy(p).add(new V(0, 0.1, 1.6)); G.walker.vel.set(0, 0, 0); await run(0.2); out.push(`carried to ${key}`); } face(p); if (secs) await keep('KeyE', secs); else await tap('KeyE'); await run(0.3); };
       for (const [i, c] of R.kit.plan.chests.entries()) if (!R.kit.chests[i].open) await go(c.x, c.y, c.z, `chest${i}`, 1.2);
       if (R.guard) await go(R.guard.pose.x, R.guard.pose.y - 0.6, R.guard.pose.z, 'wreck', 1.2);
       const l = R.kit.plan.leaf; await go(l.x, l.y, l.z, 'leaf', 0); const page = G.hud.readP.textContent;
       return { open: R.kit.chests.every((k) => k.open), words: G.field.save().sites[G.field.key(S)], pack: G.pack.all, before, page, out };
     });
     ok('all of it opened and read', o?.open && o.words.some((w) => w.startsWith('leaf')));
-    const u = await go('out', async () => { const R = G.field.inside; await walk(R.deck.door.pos, 1.5, 40); if (G.walker.pos.distanceTo(R.deck.door.pos) > 2.3) G.walker.pos.copy(R.deck.door.pos); await run(0.2); await tap('KeyE'); await run(0.6); const g = P.sentry; await walk(L(0, P.plan.Y + 2.2, -10.5), 1.2, 9); await run(1); return { out: !G.field.inside, mode: G.mode, sentry: g?.state ?? 'none', toasts: toasts() }; });
+    const u = await go('out', async () => { const R = G.field.inside; await route(R.deck.door.pos, 1.5, 40); if (G.walker.pos.distanceTo(R.deck.door.pos) > 2.3) G.walker.pos.copy(R.deck.door.pos); await run(0.2); await tap('KeyE'); await run(0.6); const g = P.sentry; await walk(L(0, P.plan.Y + 2.2, -10.5), 1.2, 9); await run(1); return { out: !G.field.inside, mode: G.mode, sentry: g?.state ?? 'none', toasts: toasts() }; });
     ok('back outside', u?.out && (u.sentry === 'none' || u.sentry !== 'sleep'));
     if (u?.sentry === 'none') continue;
     await page.evaluate(async () => { await run(2.5); const g = P.sentry; G.walker.pos.copy(L(3, P.plan.Y + 0.1, 5)); face(L(g.pose.x, g.pose.y, g.pose.z)); }); await look(`play-${kind}-sentry`);
@@ -168,6 +178,30 @@ export default async (page, shot, base, args) => {
     if (b.gift === 'relic') ok('and gives up its box', await page.evaluate(async () => { const q = P.box.at; await walk(L(q.x, q.y, q.z), 1.8, 10); await keep('KeyE', 1); await run(0.3); return P.box.open; }));
     await page.evaluate(() => dusk(-0.12)); await photo(`shrine-${kind}-dusk`, -7, b.Y + 2.4, 12, 0, b.Y + 2, 0);
     if (r?.boon) await go('the blessing holds', async () => { const f = G.walker; f.fuel = 1; const t0 = G.time; G.input.fake('Space', true); let t = 0; await run(0.1); while (f.fuel > 0.02 && t < 12) { await run(0.1); t += 0.1; } G.input.fake('Space', false); return { kind: G.field.save().boon?.kind, jets: +t.toFixed(1), t0 }; });
+  }
+  if (mode === 'back') {
+    await go('to a tier 2', () => site('ruin', { tier: 2 })); await go('recast', () => recast());
+    const cost = await go('cost', async () => {
+      await run(3); G.walker.pos.copy(L(2, P.plan.Y + 0.1, 14)); face(L(0, P.plan.Y + 3, -12)); await see(); const R = G.world.renderer, n = () => { G.step(1e-5); return R.info.render.calls; };
+      const a = n(); P.root.visible = false; const b = n(); P.root.visible = true; const u = P.update.bind(P); let ms = 0, k = 0, worst = 0; P.update = (d, c) => { const t = performance.now(); u(d, c); const q = performance.now() - t; ms += q; worst = Math.max(worst, q); k++; }; await run(4); P.update = u;
+      return { calls: a - b, all: a, ms: +(ms / k).toFixed(3), worst: +worst.toFixed(2) };
+    });
+    ok('cheap enough', cost?.ms < 1.5 && cost.calls < 130);
+    const r = await go('open, take one, come away and back', async () => {
+      await unlock(); await below(); const R = G.field.inside; R.guard?.bury(); const c = R.kit.plan.chests[1]; G.walker.pos.set(c.x * 0.86, c.y + 0.05, c.z); await run(0.2); face(new V(c.x, c.y, c.z)); await keep('KeyE', 1.2); G.walker.pos.copy(R.deck.door.pos); await run(0.2); await tap('KeyE'); await run(0.4);
+      const words = [...G.field.save().sites[G.field.key(S)]], lamps = G.world.nearest.lamps.length, cleared = G.world.nearest.cleared.length, fx = G.world.fx.children.length, id = S.id, dir = S.dir.clone(), b = G.world.nearest, away = L(3000, 0, 0);
+      stand(away, L(1, 0, 0).sub(L(0, 0, 0))); await run(3); const gone = !G.field.places.has(id), left = [lamps - b.lamps.length, cleared - b.cleared.length, fx - G.world.fx.children.length];
+      stand(dir.clone().multiplyScalar(b.def.radius + S.h).add(L0(b, dir)), dir); await until(() => G.field.places.get(id)?.ready, 30); window.P = G.field.places.get(id); await run(1.5);
+      await until(() => P.vault.ready, 20); await below(); const q = G.field.inside.kit.chests.map((k) => k.open);
+      return { words, gone, left, open: P.works.open, off: P.plan.doorSolid.off, chests: q };
+    });
+    ok('it was thrown away, and remembered', r?.gone && r.open === 1 && r.off && r.chests[1] && !r.chests[0]);
+    const w = await go('saved and read back', async () => { const { purse } = JSON.parse(JSON.stringify(G.save)); return { same: JSON.stringify(purse.field) === JSON.stringify(G.field.save()), n: Object.keys(purse.field.sites).length }; });
+    ok('in the save', w?.same && w.n > 0);
+    const h = await go('home from inside', async () => { const n = G.world.fx.children.length; G.board(); await run(1.5); const lampN = G.world.self.uLampN.value; return { mode: G.mode, inside: !!G.field.inside, n, now: G.world.fx.children.length, lampN }; });
+    ok('in the ship, and the lights went off down there', h && h.mode !== 'foot' && !h.inside && h.lampN === 0);
+    const z = await go('gone in the middle of it', async () => { G.arrive({ ...G.world.sys.star }, 1); await run(1); return { mode: G.mode, places: G.field.places.size }; });
+    ok('nothing left behind', z && !z.error);
   }
   done();
 };

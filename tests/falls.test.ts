@@ -37,4 +37,18 @@ describe('people in the way', () => {
     expect(falls.down.size).toBe(0); expect(sim.bodies.length).toBe(0);
   });
   it('always have something to say, without a dash in it', () => { for (let i = 0; i < 60; i++) for (const h of [true, false]) { expect(shout(i, h).length).toBeGreaterThan(8); expect(shout(i, h)).not.toMatch(/[\u2013\u2014]/); } });
+  it('are knocked down by a shot, bleed, lie there, and get up again', () => {
+    const { falls, patch, who, go } = street(), mess: string[] = [], at = patch.to(who.p, new THREE.Vector3()); at.y += 1.2;
+    falls.onMess = (_f, _at, what) => mess.push(what);
+    expect(falls.strike(who, 20, at, new THREE.Vector3(6, 1, 0), 0.32)).toBe(false);
+    go(1.5); expect(who.hit!.rag).not.toBeNull(); expect(who.hit!.harm).toBe(20); expect(mess).toContain('thump'); expect(mess).toContain('drip');
+    expect(falls.strike(who, 45, at, new THREE.Vector3(), 0.3)).toBe(true); expect(falls.strike(who, 45, at, new THREE.Vector3(), 0.3)).toBe(false);
+    go(100); expect(who.hit ?? null).toBeNull();
+  });
+  it('are quicker than cars if they are small', () => {
+    const { falls, who, go } = street(); who.scale = 0.6;
+    falls.throw(who, 14, 4, 0, 3); go(0.2);
+    expect(who.hit!.rag).toBeNull(); expect(who.hit!.harm).toBe(0);
+    go(6); expect(who.hit ?? null).toBeNull();
+  });
 });

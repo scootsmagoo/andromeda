@@ -77,6 +77,7 @@ export class Bystanders implements Quarry {
     if (M && (M.on !== on || M.axes.pos.distanceToSquared(feet) > 700 * 700)) { this.clear(); M = null; }
     if (!M) {
       const T = new Tracers(this.world, on.body.lit), axes = new GroundArena(on, feet);
+      T.rich = 3;
       T.floor = (x, y, z) => axes.floor(x, y, z); T.wall = (p, dir, max) => axes.ray(p, dir, max);
       M = this.mess = { on, axes, T };
     }

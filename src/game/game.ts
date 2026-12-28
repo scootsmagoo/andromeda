@@ -1260,9 +1260,9 @@ export class Game {
     this.me.alive = own;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
     const free = own && f.mode === 'fly';
-    if (own && !this.talk.isOpen) {
-      // The guns aboard, in the order they were made: numbers pick, the wheel goes round.
-      const guns = WEAPONS.filter((w) => this.deals.fitout.weapons.includes(w.id)), n = guns.findIndex((_, k) => i.pressed(k === 9 ? 'Digit0' : `Digit${k + 1}`)), now = guns.findIndex((w) => w.id === this.deals.fitout.weapon), next = n >= 0 ? guns[n] : i.wheel && guns.length > 1 ? guns[(now + Math.sign(i.wheel) + guns.length) % guns.length] : null, name = next && C.arm(next.id);
+    if (own) {
+      // The guns aboard, in the order they were made: numbers pick, unless they are answering somebody, and the wheel goes round.
+      const guns = WEAPONS.filter((w) => this.deals.fitout.weapons.includes(w.id)), n = this.talk.isOpen ? -1 : guns.findIndex((_, k) => i.pressed(k === 9 ? 'Digit0' : `Digit${k + 1}`)), now = guns.findIndex((w) => w.id === this.deals.fitout.weapon), next = n >= 0 ? guns[n] : i.wheel && guns.length > 1 ? guns[(now + Math.sign(i.wheel) + guns.length) % guns.length] : null, name = next && C.arm(next.id);
       if (name) this.hud.toast(name, next!.how ?? next!.note);
     }
     if (this.mode === 'ship') C.update(dt, { flight: f, craft: this.ship, traffic: t, foes: this.foes, free, trigger: free && i.held('Mouse0', 'KeyZ'), missile: free && (i.pressed('KeyR') || i.pressed('Mouse2')) });
@@ -2181,7 +2181,7 @@ export class Game {
       else if (this.lift && (this.lift.moving || door < 5 || !this.locals.people?.nearest(feet, 2.8))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name}`]);
       else if (door > 5 && this.locals.people?.nearest(feet, 2.8)) prompts.push(['E', 'Talk']);
       else if (door < 9 && f.mode === 'landed') prompts.push(['E', B ? 'Back to your ship' : this.gate ? 'Take the shuttle back' : 'Board the ship'], ...(B || !this.cabin.has(this.save.purse.ship) ? [] : [['K', 'Go in through the airlock'] as [string, string]]));
-      else if (toShip > 400 && !this.walker.on.station) prompts.push(['R', 'Call the ship']);
+      else if (toShip > 400 && !this.walker.on.station && !this.armed.drawn) prompts.push(['R', 'Call the ship']);
       if (this.armed.drawn) prompts.push(['R', 'Reload'], ['Q', 'Put it away']);
       else if (B) prompts.push(['Q', 'Draw']);
       const H = this.homes, land = this.walker.on.body, own = land && H.here ? H.at(feet, 0) : null;
@@ -2356,7 +2356,7 @@ export class Game {
     const A = this.armed, up = this.mode === 'foot' && A.drawn;
     if (this.mode === 'foot' && (A.drawn || (this.boarding.inside && !this.boarding.guest))) {
       const s = A.status;
-      h.setGauges({ shield: A.kit.shield / FRAME.shield, hull: A.kit.hull / FRAME.hull, energy: s.rounds / s.mag, power: s.name, missiles: null, note: `${s.rounds} of ${s.mag}`, hot: true });
+      h.setGauges({ shield: A.kit.shield / FRAME.shield, hull: A.kit.hull / FRAME.hull, energy: s.rounds / s.mag, power: 'Rounds', missiles: null, note: `${s.name}, ${s.rounds} of ${s.mag}`, hot: true });
     }
     const m = up ? A.mark() : null;
     h.setCross(up && !A.scoped && !this.talk.isOpen ? { px: (Math.tan(A.fight?.spread ?? 0.02) / Math.tan((this.world.camera.fov * Math.PI) / 360)) * innerHeight / 2, on: !!m && m.state !== 'surrender', hit: A.hit, head: A.hitKind === 'head' } : null);

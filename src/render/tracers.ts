@@ -174,6 +174,8 @@ export class Tracers {
   private marks: Mote[] = [];
   private mark = 0;
   private stains: Mote[] = [];
+  /** Stains out of doors want more colour, or against a sunlit pavement they are only black. */
+  rich = 1;
   private stainAt = 0;
   /** A wall behind somebody, if there is one near enough to be spoiled. */
   wall: ((from: THREE.Vector3, dir: THREE.Vector3, max: number) => { d: number; normal: THREE.Vector3 } | null) | null = null;
@@ -349,7 +351,7 @@ export class Tracers {
   /** On whatever is there. `ragged` 1 for thrown, 0 for poured; `slow` seconds to get to its full size. */
   stain(pos: THREE.Vector3, n: THREE.Vector3, size: number, rgb: readonly [number, number, number], ragged: number, slow = 0) {
     if (!Tracers.gore) return;
-    this.stains[this.stainAt] = { kind: P.Stain, x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, drag: slow, fall: 0, t: 0, dur: 95, s0: size, s1: size, r: rgb[0], g: rgb[1], b: rgb[2], alpha: 1, seed: Math.random(), len: ragged, nx: n.x, ny: n.y, nz: n.z };
+    this.stains[this.stainAt] = { kind: P.Stain, x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, drag: slow, fall: 0, t: 0, dur: 95, s0: size, s1: size, r: rgb[0] * this.rich, g: rgb[1] * this.rich, b: rgb[2] * this.rich, alpha: 1, seed: Math.random(), len: ragged, nx: n.x, ny: n.y, nz: n.z };
     this.stainAt = (this.stainAt + 1) % STAINS;
   }
   /** Somebody who is burning: call every frame with somewhere on them. */

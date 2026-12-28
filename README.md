@@ -6,7 +6,7 @@ Press N for a list of everywhere people live and pick one. Appear there and you 
 
 Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy one of five bigger ships. Save up enough and there is the Sovereign: a mile of command ship with 1,140 crew, their 436 children, a school, a garden and a bridge you can walk onto. You will want her for the Quiet Engines, ancient stations that wander the galaxy and burn a hole in a planet at each stop, unless somebody stops them.
 
-Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Six hand weapons help with the arguing, bought from an armourer or picked up off the deck.
+Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Sixteen hand weapons help with the arguing, bought from an armourer or picked up off the deck: some shoot, some burn or freeze, one opens a small black hole and one just makes people float. Eleven kinds of gun fit on a ship, from pulse lasers to a singularity driver, and any you own can be changed in flight.
 
 There is a story, too. A retired surveyor calls about the monoliths, and it goes on from there for six chapters and one of three endings. The journal (O) always says what to do next, and nothing happens if you ignore it.
 
@@ -50,7 +50,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Q | Fly to the ship picked out and stay beside it | | |
 | J | Pulse drive to the target | H | Lamp |
 | N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
-| X | Throw illegal cargo overboard | 1 to 6 | Change weapon, answer somebody |
+| X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |
 | L | Land, dock with a station or a stopped ship, take off | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
@@ -98,7 +98,9 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Crew** (`src/universe/hands.ts`, `src/game/hands.ts`, `mates*.ts`). Each has a trade that helps the ship, a past to tell and a place they like to sit. They only ever walk the way they face.
 - **Home** (`src/game/cabin.ts`, `src/render/home*.ts`). The rooms in each of your ships. The hold fills up with what you carry. A ship you captured keeps the rooms you fought through.
 - **Colonies** (`src/universe/colony.ts`, `colonyplan.ts`, `src/render/settlement.ts`, `colonykit.ts`, `src/game/homestead.ts`). The rules are plain arithmetic on fifteen-second ticks, so a colony you have not visited for an hour catches up in one go. Buildings stand on the real ground, light the grass at night, and can all be walked into or round.
-- **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
+- **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed. They breathe, flinch, bleed, fall and hold a grudge.
+- **Being hit** (`src/game/ragdoll.ts`, `falls.ts`, `bystanders.ts`). Anybody knocked off their feet becomes fifteen joints and the bones between them until they get up. Townspeople always do get up, after a while. Children are never hit: they are too quick. Weapons see wildlife, people and cars as one list of targets, and constables see weapons. Blood can be turned off in the settings.
+- **Weapons** (`src/universe/smallarms.ts`, `src/game/firefight.ts`, `munitions.ts` for things that fly, bounce and burn; `src/universe/arms.ts`, `src/game/combat.ts`, `src/render/ordnance.ts` for ships).
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Ship, plants, creatures and sound.** All made in code. The only asset files are Claude's body and the people of the towns.
 
@@ -116,7 +118,8 @@ SHOTS=shots node tools/shot.mjs tools/impact.mjs house mid tower scrape safe bac
 SHOTS=shots node tools/shot.mjs tools/crash.mjs
 SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
-SHOTS=shots node tools/shot.mjs tools/war.mjs shop duel bounty battle flag quiet burn die reload
+SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
+SHOTS=shots node tools/shot.mjs tools/war.mjs guns shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 ```
 

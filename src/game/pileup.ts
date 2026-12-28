@@ -245,6 +245,8 @@ export class Pileup {
     if (s.feet) { const p = this.patch.to(s.feet, v0); put(p.x, p.y + 0.9, p.z, 0, 0, null, 0.45, true); }
     for (const c of this.cars) { const b = c.body; put(b.x, b.y, b.z, b.vx, b.vz, b, 0, c === mine); }
     for (const b of this.bits) if (b.body.mass > 60 && b.age > 0.5) put(b.body.x, b.body.y, b.body.z, 0, 0, b.body, 0, false);
+    // Somebody sitting in the road is stopped for, by everyone.
+    for (const f of this.falls.down) { const h = f.hit!; if (h.stage === 'back' || h.stage === 'leap') continue; const p = this.patch.to(h.pos, v0); put(p.x, p.y + 0.9, p.z, 0, 0, null, 0.5, false); }
     this.aheadN = n;
     n = 0;
     for (const f of s.folk) {
@@ -425,7 +427,7 @@ export class Pileup {
   private hurt(c: Car, dv: number, x: number, y: number, z: number) {
     const m = c.body.m, l = m[2]! * x + m[5]! * y + m[8]! * z, s = m[0]! * x + m[3]! * y + m[6]! * z, d = c.dents, amt = saturate((dv - 1.5) / 24);
     d.front = saturate(d.front + amt * Math.max(0, l) ** 1.5); d.rear = saturate(d.rear + amt * Math.max(0, -l) ** 1.5); d.right = saturate(d.right + amt * Math.max(0, s) ** 1.5); d.left = saturate(d.left + amt * Math.max(0, -s) ** 1.5);
-    if (dv > 4) c.hp -= (dv - 4) * 1.35;
+    if (dv > 4) c.hp -= dv - 4;
     if (c.is === 'mine') { this.kick = Math.min(1.6, this.kick + dv * 0.05); this.onJolt(dv); }
     if (c.hp <= 0 && !c.fuse && !c.blown) this.doom(c);
   }

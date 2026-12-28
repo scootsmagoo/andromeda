@@ -54,8 +54,8 @@ export class CrashFx {
           if (k > 1.5 && k < 2.5 || k > 5.5) { if (max(abs(vQ.x) * 1.4 + vQ.y * 0.5, abs(vQ.y)) > 0.8) discard; float gl = k < 2.5 ? 0.3 + 5.0 * step(0.86, sin(t * 60.0 + vK.z * 40.0)) : 1.0; vec3 c = k < 2.5 ? vec3(0.6, 0.72, 0.75) : mix(vec3(0.06, 0.12, 0.03), vec3(0.2, 0.16, 0.04), vK.z); float a = (1.0 - smoothstep(0.8, 1.0, t)); gl_FragColor = vec4(c * L * gl * a, a); return; }
           if (r > 1.0) discard;
           float n = texture2D(uDetail, vQ * 0.23 + vK.z * 3.7 + t * 0.05).r, soft = smoothstep(0.0, 0.6, gap) * smoothstep(0.3, 1.2, -vP.z);
-          if (k < 3.5) { float a = smoothstep(1.0, 0.1, r) * 0.35 * (1.0 - t) * soft; gl_FragColor = vec4(vec3(0.75, 0.82, 0.86) * (L * 1.5) * a, a); return; }
-          if (k < 4.5) { float a = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1) * (1.0 - t) * soft; gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.3), vec3(0.9, 0.16, 0.03), smoothstep(0.0, 0.6, t + r * 0.35)) * a * mix(5.0, 1.2, t), a * 0.55 * t); return; }
+          if (k > 2.5 && k < 3.5) { float a = smoothstep(1.0, 0.1, r) * 0.35 * (1.0 - t) * soft; gl_FragColor = vec4(vec3(0.75, 0.82, 0.86) * (L * 1.5) * a, a); return; }
+          if (k > 3.5 && k < 4.5) { float a = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1) * (1.0 - t) * soft; gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.3), vec3(0.9, 0.16, 0.03), smoothstep(0.0, 0.6, t + r * 0.35)) * a * mix(3.2, 0.9, t), a * 0.55 * t); return; }
           float a = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.9) * smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.3) * (k > 4.5 ? 0.34 : 0.5) * soft;
           vec3 c = (k > 4.5 ? vec3(0.42, 0.38, 0.32) : vec3(0.05, 0.048, 0.045)) * L * 1.4; gl_FragColor = vec4(c * a, a);
         }`,

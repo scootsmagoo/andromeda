@@ -1,5 +1,5 @@
 // Drives badly, so that nobody else has to. Runs into everything there is in a city and says what came of it.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/crash.mjs [part ...]   Parts: wall tower scrape parked queue traffic lamp person rail foot nudge boom cost
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/crash.mjs [part ...]   Parts: open wall tower scrape parked queue traffic lamp person rail foot nudge boom cost
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
   let bad = 0;
@@ -62,9 +62,13 @@ export default async (page, shot, base, args) => {
     hook(); window.home = [g.cars.at.pos.clone(), g.cars.at.fwd.clone()]; return [m.name, g.mode, !!g.cars.at, kinds(), F(g.cars.health)];
   });
 
+  if (part('open')) {
+    const r = await go('open road', async () => { const g = andromeda, C = g.cars; let q; put(home[0], home[1], 0, 40); await until(() => (q = slots(2).find((q) => q.kind === 2 && ((q.run % 1) + 1) % 1 < 0.2)), 15); const d = level(q.fwd, q.pos); put(q.pos, d); key('KeyW', true); const v = []; let l = 0; const t0 = performance.now(); for (let i = 0; i < 6; i++) { await run(0.5, 1 / 30, () => (l = Math.max(l, C.pile.squeal))); v.push(F(C.speed, 1)); } const o = C.at.pos.clone().sub(q.pos), side = o.dot(q.pos.clone().normalize().cross(d)); key('KeyA', true); await run(0.7); key('KeyA', false); const turned = F(C.at.fwd.dot(d)); key('KeyW', false); key('KeyS', true); await run(1.2); const stop = F(C.speed, 1); key('KeyS', false); return { v, side: F(side), turned, stop, hp: F(C.at.hp), squeal: F(l) }; });
+    ok('it goes, straight', r.v?.[5] > 24 && Math.abs(r.side) < 0.6);
+  }
   if (part('wall')) {
     const r = await go('wall', async () => {
-      const g = andromeda, C = g.cars, w = solids((s) => s.ref.skin !== undefined && s.y1 - s.y0 > 16 && s.r > 7)[0], c = home[0].clone(), d = level(w.p.clone().sub(c), c), from = c.clone(); put(from, d, 30, 5); key('KeyW', true);
+      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(0.1); const w = solids((s) => s.ref.skin !== undefined && s.y1 - s.y0 > 16 && s.r > 7)[0], c = home[0].clone(), d = level(w.p.clone().sub(c), c), from = c.clone(); put(from, d, 30, 5); key('KeyW', true);
       let deepest = 0, top = 0, jolt = 0, last = 30; await run(3, 1 / 30, () => { deepest = Math.max(deepest, deep()); top = Math.max(top, C.speed); jolt = Math.max(jolt, last - C.speed); last = C.speed; }); key('KeyW', false);
       return { deepest, top: F(top), jolt: F(jolt), speed: F(C.speed), hp: F(C.at.hp), dents: { ...C.at.dents } };
     });
@@ -149,7 +153,7 @@ export default async (page, shot, base, args) => {
   }
   if (part('foot')) {
     const r = await go('foot', async () => {
-      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(0.5); let q; await until(() => (q = slots(2).find((q) => q.kind === 2 && q.speed > 5 && ((q.run % 1) + 1) % 1 > 0.2 && ((q.run % 1) + 1) % 1 < 0.4)), 15); await tap('KeyE'); await run(0.2); if (!q || g.mode !== 'foot') return ['no', g.mode]; const T = slots(2).find((x) => x.id === q.id && x.lane === q.lane) ?? q, d = level(T.fwd, T.pos); stand(T.pos.clone().addScaledVector(d, 34), d.clone().negate()); const p = g.walker.pos.clone(); let near = 1e9; await run(7, 1 / 30, () => { for (const c of C.pile.cars) if (c.is === 'live') near = Math.min(near, c.pos.distanceTo(g.walker.pos)); }); return [F(g.walker.pos.distanceTo(p)), F(near), kinds(), F(g.save.armour ?? -1)];
+      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(0.5); let q; await until(() => (q = slots(2).find((q) => q.kind === 2 && q.speed > 5 && ((q.run % 1) + 1) % 1 > 0.2 && ((q.run % 1) + 1) % 1 < 0.4)), 15); await tap('KeyE'); await run(0.2); if (!q || g.mode !== 'foot') return ['no', g.mode]; const T = slots(2).find((x) => x.id === q.id && x.lane === q.lane) ?? q, d = level(T.fwd, T.pos); stand(T.pos.clone().addScaledVector(d, 34), d.clone().negate()); const p = g.walker.pos.clone(); let near = 1e9, hit = null; await run(0.05); p.copy(g.walker.pos); await run(7, 1 / 30, () => { if (g.walker.dazed && !hit) hit = [C.pile.cars.map((c) => [c.is, F(c.pos.distanceTo(g.walker.pos)), F(Math.hypot(c.body.vx, c.body.vz), 1), c.lane && F(c.lane.v)]).filter((c) => c[1] < 9)]; for (const c of C.pile.cars) if (c.is === 'live') near = Math.min(near, c.pos.distanceTo(g.walker.pos)); }); return [F(g.walker.pos.distanceTo(p)), F(near), kinds(), hit];
     });
     ok('they stop for somebody on foot', r[0] < 0.4 && r[1] > 2.4 && r[1] < 12); await look('foot');
     const h = await go('foot, hit', async () => { const g = andromeda, C = g.cars, P = C.pile, W = g.walker, on = W.on; C.clear(); stand(home[0], home[1]); await run(0.3); const p = W.pos.clone(), d = level(home[1], p), c = P.make(on.body, p.clone().addScaledVector(d, -7), d, 0.3, 1, 'loose'); g.save.third = W.third = true; P.add(c); const e = P.patch.dir(d, new V()); c.body.vx = e.x * 13; c.body.vz = e.z * 13; c.on = 0; let dazed = 0; await run(0.9, 1 / 30, () => (dazed = Math.max(dazed, W.dazed ? 1 : 0))); return [F(W.pos.distanceTo(p)), dazed]; });

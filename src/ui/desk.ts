@@ -363,9 +363,10 @@ export class Desk {
         return el('li', '', el('div', 'grow', el('b', '', f.name), el('span', '', `${f.note} ${f.per}.`)), el('span', 'desk-pips', ...f.costs.map((_, i) => el('i', i < n ? 'on' : ''))), cost === null ? el('span', 'num', 'As good as it gets') : el('span', 'num', cr(cost)), cost !== null && this.act(`Fit level ${n + 1}`, () => { d.upgrade(f.id); this.tell(`${f.name} at level ${n + 1}`); }, poor(cost), 'primary'));
       })),
       el('h3', '', `Guns: ${st.guns} ${st.guns === 1 ? 'mount' : 'mounts'}`),
+      fit.weapons.length > 1 ? el('p', 'desk-tip', 'All the guns you own for this ship stay aboard. The number keys or the wheel change between them in flight.') : '',
       el('ul', 'desk-list', ...WEAPONS.map((w) => {
-        const own = fit.weapons.includes(w.id), on = fit.weapon === w.id, cost = d.weaponCost(w.id), dps = Math.round(w.damage * w.rate * st.guns * st.punch);
-        return el('li', on ? 'on' : '', el('div', 'grow', el('b', '', w.name), el('span', '', `${w.note} About ${dps} damage a second, out to ${(w.range / 1000).toFixed(1)} km.`)), own ? '' : el('span', 'num', cr(cost)), on ? el('span', 'num', 'Fitted') : this.act(own ? 'Fit these' : 'Buy and fit', () => { d.mount(w.id); this.tell(`${w.name} fitted`); }, own ? shut : poor(cost), 'primary'));
+        const own = fit.weapons.includes(w.id), on = fit.weapon === w.id, cost = d.weaponCost(w.id), dps = Math.round(w.damage * (w.salvo ?? 1) * w.rate * (w.single ? st.guns ** 0.7 : st.guns) * st.punch);
+        return el('li', on ? 'on' : '', el('div', 'grow', el('b', '', w.name), el('span', '', `${w.note}${w.how ? ` ${w.how}.` : ''} About ${dps} damage a second${w.range ? `, out to ${(w.range / 1000).toFixed(1)} km` : ''}.`)), own ? '' : el('span', 'num', cr(cost)), on ? el('span', 'num', 'Fitted') : this.act(own ? 'Fit these' : 'Buy and fit', () => { d.mount(w.id); this.tell(`${w.name} fitted`); }, own ? shut : poor(cost), 'primary'));
       })),
       el('h3', '', 'Cargo space'),
       el('ul', 'desk-list',

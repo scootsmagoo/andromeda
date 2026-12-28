@@ -686,7 +686,22 @@ export class Audio {
     if (t === null || near < 0.12 || t - this.guns < (mine ? 0.03 : 0.07)) return;
     this.guns = t;
     const v = near * (mine ? 1 : 0.55), k = rand(0.94, 1.06), pan = rand(-0.25, 0.25);
-    if (kind === 'pulse') {
+    if (kind === 'gatling') {
+      this.tone('sine', 260 * k, 70, t, 0.001, 0.06, 0.16 * v, { pan }); this.hiss(false, 'bandpass', 2600 * k, 800, 0.8, t, 0.001, 0.05, 0.13 * v, 0.06, pan);
+    } else if (kind === 'mortar') {
+      this.tone('sine', 130 * k, 40, t, 0.004, 0.45, 0.42 * v, { pan, hall: 0.2 }); this.tone('triangle', 520 * k, 180, t, 0.01, 0.4, 0.06 * v, { pan, hall: 0.4 });
+    } else if (kind === 'arc') {
+      this.hiss(false, 'bandpass', 3000 * k, 6200, 3, t, 0.001, 0.13, 0.2 * v, 0.2, pan); this.tone('sawtooth', 92 * k, 70, t, 0.002, 0.16, 0.07 * v, { cut: 2600, pan });
+    } else if (kind === 'swarm') {
+      this.tone('sine', 110, 44, t, 0.004, 0.3, 0.3 * v, { pan });
+      for (let i = 0; i < 8; i++) this.hiss(false, 'bandpass', rand(600, 1100), rand(2800, 5000), 1.4, t + i * 0.04, 0.02, rand(0.4, 0.8), 0.06 * v, 0.2, rand(-0.7, 0.7));
+    } else if (kind === 'mine') {
+      this.tone('sine', 200, 90, t, 0.002, 0.16, 0.25 * v, { pan }); this.tone('square', 1760, 1760, t + 0.3, 0.002, 0.05, 0.02 * v); this.tone('square', 2349, 2349, t + 0.42, 0.002, 0.07, 0.02 * v);
+    } else if (kind === 'well') {
+      this.tone('sine', 300, 34, t, 0.01, 1.2, 0.45 * v, { pan, hall: 0.4 }); this.tone('sawtooth', 48, 110, t + 0.3, 0.6, 1.4, 0.07 * v, { cut: 420, hold: 1.4, hall: 0.6 });
+    } else if (kind === 'nova') {
+      this.hiss(false, 'highpass', 6500, 900, 0.7, t, 0.001, 0.4, 0.3 * v, 0.5); this.tone('sawtooth', 1900, 46, t, 0.001, 0.6, 0.16 * v, { cut: 4200, hall: 0.6 }); this.tone('sine', 88, 24, t, 0.002, 1.3, 0.55 * v, { hall: 0.4 });
+    } else if (kind === 'pulse') {
       this.tone('square', 1450 * k, 210, t, 0.002, 0.1, 0.035 * v, { cut: 2600, pan });
       this.tone('sine', 520 * k, 90, t, 0.002, 0.09, 0.08 * v, { pan });
     } else if (kind === 'cannon' || kind === 'flak') {

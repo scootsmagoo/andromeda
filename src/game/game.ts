@@ -20,7 +20,7 @@ import { FACTIONS, capitalStars } from '../universe/civ';
 import { GALAXY_RADIUS, decodeAddress, distLy, encodeAddress, regionName, starsNear } from '../universe/galaxy';
 import { speciesName } from '../universe/names';
 import { FRAME, SMALL_ARM, slotHint } from '../universe/smallarms';
-import { modelOf, tooBig } from '../universe/arms';
+import { WEAPONS, modelOf, tooBig } from '../universe/arms';
 import { KEEPER_LABEL, type KeeperRole } from '../universe/keepers';
 import { TYPE_LABEL, generateSystem, starDescription } from '../universe/system';
 import type { StarRef } from '../universe/types';
@@ -1260,6 +1260,11 @@ export class Game {
     this.me.alive = own;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
     const free = own && f.mode === 'fly';
+    if (own && !this.talk.isOpen) {
+      // The guns aboard, in the order they were made: numbers pick, the wheel goes round.
+      const guns = WEAPONS.filter((w) => this.deals.fitout.weapons.includes(w.id)), n = guns.findIndex((_, k) => i.pressed(k === 9 ? 'Digit0' : `Digit${k + 1}`)), now = guns.findIndex((w) => w.id === this.deals.fitout.weapon), next = n >= 0 ? guns[n] : i.wheel && guns.length > 1 ? guns[(now + Math.sign(i.wheel) + guns.length) % guns.length] : null, name = next && C.arm(next.id);
+      if (name) this.hud.toast(name, next!.how ?? next!.note);
+    }
     if (this.mode === 'ship') C.update(dt, { flight: f, craft: this.ship, traffic: t, foes: this.foes, free, trigger: free && i.held('Mouse0', 'KeyZ'), missile: free && (i.pressed('KeyR') || i.pressed('Mouse2')) });
     else {
       if (big) C.sight(this.foes, c.ship!.pos, f1.set(0, 0, -1).applyQuaternion(this.camQuat));
@@ -2347,7 +2352,7 @@ export class Game {
     const h = this.hud, C = this.combat, f = this.flight, c = this.command, helm = this.mode === 'helm', st = this.deals.stats, fit = this.deals.fitout;
     const own = this.mode === 'ship' && f.mode !== 'landed' && !(f.berth && f.mode === 'landing');
     if (helm) h.setGauges({ shield: c.flag!.shield, hull: c.flag!.hull, energy: c.lances, power: 'Lances', missiles: null, hot: C.threat < 20e3 || c.alert });
-    else h.setGauges(own ? { shield: C.shield / st.shield, hull: fit.hull, energy: C.energy / st.energy, power: 'Guns', missiles: fit.missiles, hot: C.threat < 20e3 || C.quiet < 20 || C.energy < st.energy * 0.98 || fit.hull < 0.6 } : null);
+    else h.setGauges(own ? { shield: C.shield / st.shield, hull: fit.hull, energy: C.energy / st.energy, power: WEAPONS.find((w) => w.id === fit.weapon)!.tag, missiles: fit.missiles, hot: C.threat < 20e3 || C.quiet < 20 || C.energy < st.energy * 0.98 || fit.hull < 0.6 } : null);
     const A = this.armed, up = this.mode === 'foot' && A.drawn;
     if (this.mode === 'foot' && (A.drawn || (this.boarding.inside && !this.boarding.guest))) {
       const s = A.status;

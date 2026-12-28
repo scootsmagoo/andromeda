@@ -1,5 +1,5 @@
 // Fights, on the station test page. Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/battle.mjs [part ...]
-// Parts: duel fleet boom safe day arms hulls
+// Parts: duel fleet boom safe day arms guns hulls
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
   await page.routeWebSocket(/.*/, () => {});
@@ -10,7 +10,7 @@ export default async (page, shot, base, args) => {
     const { Ordnance } = await import('/src/render/ordnance.ts'), { leadPoint } = await import('/src/render/traffic-war.ts'), { WEAPONS } = await import('/src/universe/arms.ts');
     const V = dev.THREE.Vector3, W = dev.W, Q = dev.THREE.Quaternion;
     let time = 100;
-    window.V3 = V;
+    window.V3 = V; window.WEAPONS = WEAPONS;
     dev.capital(0); dev.station(0);
     /** Moves the test somewhere, with fresh traffic. Stations keep still, so by default it is out in the open beyond one. */
     window.scene = (at, vel = new V()) => {
@@ -130,6 +130,31 @@ export default async (page, shot, base, args) => {
     scene(open()); run(0.5); const spot = me.pos.clone().add(new V3(0, 0, -9000)), [w] = dev.tr.raise({ faction: 100, classes: ['interceptor'], at: spot, hold: true, against: 'player', wanted: 1200 }); run(40, 1 / 20);
     const waits = [w.fight.mode, w.pos.distanceTo(spot) | 0]; me.pos.add(new V3(0, 0, -6000)); run(6); return [got, w.title, waits, w.fight.mode, pic];
   });
+  if (part('guns')) {
+    // Every gun in the shop at a small, patient crowd: what lands, on how many, and how it looks at its best.
+    const at = { pulse: 1, cannon: 1, beam: 1, flak: 1.2, gatling: 1, mortar: 1.25, arc: 0.55, swarm: 0.62, mine: 1.7, well: 2.4, nova: 0.12 };
+    for (const id of Object.keys(at).filter((k) => !args.some((q) => q in at) || args.includes(k))) await go(`gun-${id}`, async ([id, when]) => {
+      scene(open()); run(0.3); const w = WEAPONS.find((q) => q.id === id), sum = {}, pals = dev.tr.raise({ faction: 100, classes: Array(6).fill('interceptor'), at: me.pos.clone().add(new V3(0, 0, -620)), from: 'here', against: null });
+      const spots = pals.map((c, i) => me.pos.clone().add(new V3((i % 3 - 1) * 110, Math.floor(i / 3) * 90 - 40, -560 - i * 45))); pals.forEach((c, i) => { c.pos.copy(spots[i]); c.p.copy(spots[i]); c.v.set(0, 0, 0); c.vel.set(0, 0, 0); c.hullMax = c.hull = 1e6; });
+      const hit = ord.onHit; ord.onHit = (t, d, p, s) => { sum[t.id] = (sum[t.id] ?? 0) + d; hit(t, d, p, s); };
+      let next = 0, gun = 0; const T = 0.9 * when; const shots = w.salvo ? w.salvo : 1; let left = when;
+      const pilot = (dt) => {
+        if (id !== 'well' && id !== 'swarm' && id !== 'mortar') for (const [i, c] of pals.entries()) { c.pos.copy(spots[i]); c.p.copy(spots[i]); c.v.set(0, 0, 0); c.vel.set(0, 0, 0); }
+        next -= dt;
+        while (next <= 0) {
+          next += 1 / (w.rate * (w.single ? 1 : 2));
+          for (let k = 0; k < shots; k++) {
+            const side = gun++ % 2 ? 1 : -1, pos = me.pos.clone().add(new V3(side * 4, -3, -8)), mark = pals[id === 'swarm' ? k % 6 : 1], dir = mark.pos.clone().sub(pos).normalize();
+            if (id === 'swarm') dir.set(Math.cos(k * 0.785) * 0.5, Math.sin(k * 0.785) * 0.42, -1).normalize();
+            if (id === 'mine') pos.copy(spots[1]).add(new V3(-90, 40, 330));
+            ord.fire({ by: 'player', side: -2, kind: id, pos, vel: me.vel, dir, damage: w.damage, range: w.range, speed: w.speed, splash: w.splash, target: mark, gun: gun % 2, css: { gatling: '#ffd36b', mortar: '#6dff8f', arc: '#b79bff', swarm: '#ffc08a', nova: '#9fe4ff', well: '#a274ff', mine: '#ff6d5a' }[id] ?? '#7fd0ff' });
+          }
+        }
+      };
+      run(when, 1 / 30, pilot); const pic = await see(me.pos.clone().add(new V3(14, 16, 34)), spots[1], 40);
+      const drawn = pals.map((c, i) => c.pos.distanceTo(spots[i]) | 0); run(5, 1 / 30); return { hurt: Object.values(sum).map(Math.round), drawn, bolts: ord.load.bolts, pic };
+    }, [id, at[id]]);
+  }
   if (part('safe')) await go('safe', () => {
     // Ordinary traffic with nobody hostile: same crowd, nobody fighting, nobody shooting.
     scene(dev.st.toWorld(new V3(-300 * dev.st.side, 700, 4200), new V3())); let fired = 0; const fire = ord.fire.bind(ord); ord.fire = (s) => { fired++; fire(s); };

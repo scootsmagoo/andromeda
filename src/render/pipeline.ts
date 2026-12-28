@@ -4,6 +4,7 @@ import { FULLSCREEN_VERT, NOISE_GLSL } from './shaders/common';
 import { AO_BLUR, AO_FRAG, RUSH_FRAG, SHAFT_FRAG, SURFACE_FRAG } from './shaders/finish';
 import { CLOUD_FRAG, COMPOSITE_FRAG } from './shaders/composite';
 import type { SharedTextures } from './textures';
+import { seaUniforms } from './undersea';
 
 export const FAR = 1e13;
 export const LOG_FAR = Math.log2(FAR + 1);
@@ -25,6 +26,8 @@ export interface PlanetView {
   cover: number; cBase: number; cThick: number; cSeed: number; cloudCol: THREE.Color;
   /** Wounds from the Quiet Engines. */
   scars: ScarUniforms;
+  /** The sea from inside: what `undersea` in shaders/under.ts goes by. */
+  under: ReturnType<typeof seaUniforms>;
 }
 
 const raw = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -168,7 +171,7 @@ export class Pipeline {
     };
     this.cloudM = raw(CLOUD_FRAG, { ...planet, uSteps: u(this.spec.cloudSteps) });
     this.compM = raw(COMPOSITE_FRAG, {
-      ...planet, uSteps: u(this.spec.airSteps), uColor: u(null), uCloud: u(null), uDetail: u(tex.detail), uCloudTexel: u(new THREE.Vector2()),
+      ...planet, ...seaUniforms(), uAltU: u(1), uRays: u(quality === 'low' ? 7 : quality === 'medium' ? 10 : 14), uSteps: u(this.spec.airSteps), uColor: u(null), uCloud: u(null), uDetail: u(tex.detail), uCloudTexel: u(new THREE.Vector2()),
       uHasOcean: u(0), uHasCloud: u(0), uHasAtmo: u(0), uGiant: u(0), uWave: u(1), uWaterCol: u(new THREE.Color()), uAbsorb: u(new THREE.Vector3()), uCloudCol: u(new THREE.Color()),
       uSkyAmbW: u(new THREE.Color()), uStarAmbW: u(new THREE.Color()), uScan: u(-1), uTan: this.tan, uMirror: this.mirror, ...makeScars(),
     });
@@ -247,7 +250,7 @@ export class Pipeline {
       const set = (k: string, v: unknown) => {
         if (c[k]) c[k]!.value = v;
       };
-      set('uC', p.c); set('uR', p.r); set('uAlt', p.alt); set('uSunD', p.sunD); set('uSunE', p.sunE); set('uBetaR', p.betaR); set('uBetaM', p.betaM);
+      set('uC', p.c); set('uR', p.r); set('uAlt', p.alt); set('uAltU', p.alt); for (const k in p.under) set(k, p.under[k as keyof typeof p.under].value); set('uSunD', p.sunD); set('uSunE', p.sunE); set('uBetaR', p.betaR); set('uBetaM', p.betaM);
       set('uMieCol', p.mieCol); set('uHR', p.hr); set('uHM', p.hm); set('uTop', p.top); set('uG', p.g); set('uToLocal', p.toLocal); set('uCamTile', p.camTile);
       set('uTime', time); set('uCover', p.cover); set('uCBase', p.cBase); set('uCThick', p.cThick); set('uCSeed', p.cSeed); set('uInvProj', camera.projectionMatrixInverse);
       for (const k of Object.keys(this.cloudM.uniforms)) if (k !== 'uSteps' && c[k]) this.cloudM.uniforms[k]!.value = c[k]!.value;
@@ -255,7 +258,7 @@ export class Pipeline {
       set('uWave', p.wave); set('uWaterCol', p.waterCol); set('uAbsorb', p.absorb); set('uCloudCol', p.cloudCol); set('uSkyAmbW', p.skyAmb); set('uStarAmbW', p.starAmb);
       set('uScarN', p.scars.uScarN.value); set('uScar', p.scars.uScar.value); set('uScarHeat', p.scars.uScarHeat.value);
       set('uScan', p === planets[planets.length - 1] ? this.scan : -1);
-      if (p.cloud) this.pass(this.cloudM, this.cloudT);
+      if (p.cloud && !(p.ocean && p.alt < -0.7)) this.pass(this.cloudM, this.cloudT);
       set('uCloud', this.cloudT.texture);
       (c.uCloudTexel!.value as THREE.Vector2).set(1 / this.cloudT.width, 1 / this.cloudT.height);
       set('uColor', src.texture);

@@ -1,16 +1,19 @@
 import * as THREE from 'three';
-import { clamp, damp, smoothstep } from '../../core/math';
-import { hash32 } from '../../core/rng';
+import { clamp, smoothstep } from '../../core/math';
 import { FxFollow, SlowWork } from '../../render/life-mesh';
 import type { PlanetBody } from '../../render/planet';
 import { Rays } from '../../render/ruinfx';
 import { raise, stoneSkin, strike, WARM, COLD, type StoneSkin } from '../../render/ruinstone';
 import { Chest, Works } from '../../render/ruinworks';
 import { Seat } from '../../render/seat';
-import { CH, DOOR, RuinPlan } from '../../universe/ruinplan';
+import { DOOR, RuinPlan } from '../../universe/ruinplan';
 import { PitchLock, WeightLock, type Answer } from '../../universe/ruinpuzzle';
 import type { Site } from '../../universe/sites';
-import type { Act, Ctx, Place, Sight } from '../field';
+import { VaultPlan } from '../../universe/ruinvault';
+import { VaultKit } from '../../render/ruinvault';
+import type { Act, Ctx, Place } from '../field';
+import { Sentinel, type Yard } from '../sentinel';
+import { Vault } from './ruinvault';
 
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -99,6 +102,11 @@ export class Ruin extends OldStone {
   plan: RuinPlan | null = null;
   works: Works | null = null;
   coffers: Chest[] = [];
+  vault: VaultKit | null = null;
+  /** The one that sits by the door like a piece of the furniture. */
+  sentry: Sentinel | null = null;
+  /** Something of theirs has left its box since we got here. */
+  private robbed = false;
   private ground: (x: number, z: number) => number = () => 0;
   private hum = 3; private hint = 6; private swing = 0; private met = false; private pinned = V();
   constructor(site: Site, body: PlanetBody, c: Ctx) {
@@ -121,9 +129,23 @@ export class Ruin extends OldStone {
     for (const l of p.lamps) this.light(l.x, l.y, l.z, l.p, l.r, l.cold);
     this.root.add(stone, w.group);
     this.rays.floor = (x, y, z) => Math.max(this.ground(x, z), p.stone.floor(x, y, z));
+    if (s.tier > 1) {
+      const yard: Yard = { stone: p.stone, rays: this.rays, skin: this.skin, floor: (x, y, z) => Math.max(this.ground(x, z), p.drift(x, z), p.stone.floor(x, y, z)), haze: () => this.haze, to: (q, o) => this.seat.global(q.x, q.y, q.z, o), from: (q, o) => this.seat.local(q, o), dirTo: (d, o) => this.seat.dirGlobal(d, o), dirFrom: (d, o) => this.seat.dirLocal(d, o) };
+      const g = new Sentinel((s.tier - 1) as 1 | 2, s.seed ^ 0x55, yard, { x: p.sentry.x, y: p.sentry.y, z: p.sentry.z, yaw: p.sentry.r }, 44, 45);
+      g.onWake = () => c.say('The machine by the door is getting up', this.robbed ? 'It has counted, and it is one short' : 'It would rather you had not done that');
+      g.onDeath = () => { c.done(s, 'sentry'); c.say('It has stopped', 'Something in there might be worth having'); };
+      if (c.has(s, 'sentry')) g.bury();
+      this.sentry = g; this.root.add(g.body.group);
+    }
     this.works = w; this.plan = p;
+    yield;
+    // What is below is got ready while they are still thinking about the door.
+    const k = new VaultKit(c.world, this.body.def.type, this.dirt, new VaultPlan(s.seed, s.tier));
+    this.vault = k;
+    yield* k.build();
   }
   get ready() { return !!this.plan; }
+  get quarry() { return this.sentry ?? undefined; }
   /** Highest thing to stand on, seat metres. */
   under(x: number, y: number, z: number) { const p = this.plan!; return Math.max(p.drift(x, z), p.stone.floor(x, y, z)); }
 
@@ -151,6 +173,8 @@ export class Ruin extends OldStone {
       }
     }
     for (const k of this.coffers) k.update(dt, this.time, this.rays, this.skin.gain.value);
+    const g = this.sentry;
+    if (g) { if (g.state === 'sleep' && this.robbed && f && Math.hypot(f.x, f.z) < 40) g.wake(); g.update(dt, c, f, this.time, 58); }
     this.shine(near);
     this.sing(dt, c, near);
     this.rays.end(dt, this.time);
@@ -200,9 +224,12 @@ export class Ruin extends OldStone {
       else if (L instanceof PitchLock) out.push({ key: 'listen', pos: this.at(0, s.y, DOOR.z + 0.9), reach: 2, label: 'Listen at the door', do: () => { this.play(c, 1); this.hint = 15; } });
     }
     this.coffers.forEach((k, i) => { if (!k.open) out.push({ key: `coffer${i}`, pos: this.at(k.at.x, k.at.y, k.at.z), reach: 2.2, label: 'Open the coffer', hold: 0.7, do: () => { k.open = true; c.done(this.site, `coffer${i}`); c.audio.grind(0.6, 0.8); c.loot(this.site, 'relic', 40 + i, 'From the coffer'); } }); });
+    if (w.open >= 1) out.push({ key: 'down', pos: this.at(p.down.x, p.down.y, p.down.z), reach: 2.1, label: 'Go down', off: this.vault?.ready ? null : 'The dust has not settled yet', do: () => this.descend() });
+    const g = this.sentry;
+    if (g?.dead && !c.has(this.site, 'sentryloot')) out.push({ key: 'sentry', pos: this.at(g.pose.x, g.pose.y - 0.6, g.pose.z), reach: 3, label: 'Search the machine', hold: 0.8, do: () => { c.done(this.site, 'sentryloot'); c.loot(this.site, 'wreck', 61, 'From the machine'); } });
     return out;
   }
-  sights(): Sight[] { return []; }
+  private descend() { const c = this.c; c.audio.grind(0.4, 1.2); c.audio.drone(33, 0.9, 10); c.enter(new Vault(this.vault!, this.site, c, () => { this.robbed = true; }), this.site); }
 
   // ---- Solid
 
@@ -210,7 +237,7 @@ export class Ruin extends OldStone {
   collide(p: V3, r: number) {
     const l = this.in(p); if (!l) return;
     const y = l.y; this.pinned.copy(l);
-    if (this.plan!.stone.collide(this.pinned, r)) this.seat.global(this.pinned.x, y, this.pinned.z, p);
+    const hit = this.plan!.stone.collide(this.pinned, r); if (this.sentry?.push(this.pinned, r) || hit) this.seat.global(this.pinned.x, y, this.pinned.z, p);
   }
   floor(p: V3) { const l = this.in(p); return l ? this.site.h + this.under(l.x, l.y, l.z) : -Infinity; }
   ceiling(p: V3) { const l = this.in(p); return l ? this.site.h + this.plan!.stone.ceiling(l.x, l.y, l.z) : Infinity; }
@@ -219,8 +246,7 @@ export class Ruin extends OldStone {
   override dispose() {
     this.queue.forEach(clearTimeout);
     super.dispose();
-    this.works?.dispose(); for (const k of this.coffers) k.dispose();
+    this.works?.dispose(); this.sentry?.dispose(); this.vault?.dispose(); for (const k of this.coffers) k.dispose();
   }
 }
 export const ruin = (site: Site, body: PlanetBody, c: Ctx): Place => new Ruin(site, body, c);
-void CH; void damp; void hash32;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hash32 } from '../src/core/rng';
-import { PUZZLES, makePuzzle } from '../src/universe/ruinpuzzle';
+import { BeamLock, PUZZLES, makePuzzle } from '../src/universe/ruinpuzzle';
 
 describe('the locks on ruins', () => {
   it('open for every seed, and never by themselves', () => {
@@ -10,7 +10,7 @@ describe('the locks on ruins', () => {
       expect(p.done, `${kind} ${tier} ${s}`).toBe(false);
       const way = p.way();
       expect(way.length).toBeGreaterThan(0);
-      expect(way.length).toBeLessThan(26);
+      expect(way.length).toBeLessThan(30);
       if (s < 200) seen.add(`${kind}${tier}${way.join()}`);
       const mess = (s * 7) % 5;
       for (let i = 0; i < mess && !p.done; i++) p.use((s + i * 3) % p.items().length);
@@ -19,19 +19,29 @@ describe('the locks on ruins', () => {
     }
     expect(seen.size).toBeGreaterThan(900);
   });
+  it('take as many mirrors as they look as if they do', () => {
+    let short = 0;
+    for (const tier of [1, 2, 3]) for (let s = 0; s < 300; s++) { const p = makePuzzle('beam', hash32(s, tier, 7), tier) as BeamLock, n = BeamLock.least([p.from.i, p.from.j, p.from.way], p.mirrors.map((m) => [m.i, m.j] as const), [p.eye.i, p.eye.j]); expect(n).toBeGreaterThan(1); if (n < tier + 1) short++; }
+    expect(short).toBeLessThan(200);
+  });
 });
 
 import { LAYOUTS, RuinPlan } from '../src/universe/ruinplan';
+import { VAULTS, VaultPlan } from '../src/universe/ruinvault';
+import { LEAVES, pickLeaf } from '../src/universe/ruinlore';
+import type { Masonry } from '../src/universe/masonry';
+import { LAMPS } from '../src/render/lit';
 import * as THREE from 'three';
 
 /** Ground of a few kinds, falling away in front as the game turns it. */
 const hill = (k: number, bumps: number) => (x: number, z: number) => -z * k + Math.sin(x * 0.07 + 1) * bumps + Math.sin(z * 0.11 + x * 0.03) * bumps;
-/** Everywhere a pair of feet can get to from the front, on foot or with the jets on. */
-function roam(p: RuinPlan, ground: (x: number, z: number) => number, jets: boolean) {
+/** Everywhere a pair of feet can get to from a spot, on foot or with the jets on. */
+interface Spread { stone: Masonry; drift(x: number, z: number): number }
+function roam(p: Spread, ground: (x: number, z: number) => number, jets: boolean, from: [number, number, number] = [0, 1e3, 55]) {
   const C = 0.5, N = 130, seen = new Set<number>(), q: [number, number, number][] = [], v = new THREE.Vector3();
   const floor = (x: number, y: number, z: number, step = 0.6) => Math.max(ground(x, z), p.drift(x, z), p.stone.floor(x, y, z, step));
   const put = (i: number, j: number, y: number) => { const k = (i + N) * 400 * 400 + (j + N) * 400 + Math.round((y + 40) * 2); if (seen.has(k)) return; seen.add(k); q.push([i, j, y]); };
-  put(0, 110, floor(0, 1e3, 55, 0));
+  put(Math.round(from[0] / C), Math.round(from[2] / C), floor(from[0], from[1], from[2]));
   for (let n = 0; n < q.length; n++) {
     const [i, j, y] = q[n]!, lid = p.stone.ceiling(i * C, y, j * C);
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
@@ -43,13 +53,36 @@ function roam(p: RuinPlan, ground: (x: number, z: number) => number, jets: boole
         p.stone.collide(v, 0.38);
         if (Math.hypot(v.x - x, v.z - z) > 0.12) continue;
         const f = floor(x, y + up, z);
-        if (f > y + up + 0.6 || p.stone.ceiling(x, f, z) - f < 1.9) continue;
+        if (f > y + up + 0.6 || f < -50 || p.stone.ceiling(x, f, z) - f < 1.9) continue;
         put(i + a, j + b, f);
       }
     }
   }
-  return (x: number, y: number, z: number, r: number) => q.some(([i, j, h]) => Math.hypot(i * C - x, h - y, j * C - z) < r);
+  const on = (x: number, y: number, z: number, r: number) => q.some(([i, j, h]) => Math.hypot(i * C - x, h - y, j * C - z) < r);
+  return Object.assign(on, { all: q, C });
 }
+
+describe('vaults', () => {
+  it('can be walked all over, and not out of', () => {
+    for (const kind of VAULTS) for (const tier of [1, 2, 3] as const) for (let s = 0; s < 3; s++) {
+      const p = new VaultPlan(hash32(s, tier), tier, kind), on = roam(p, () => -Infinity, false, [0, 0.2, 8.9]), what = `${kind} ${tier} ${s}`;
+      expect(p.chests.length).toBe(tier + 1);
+      expect(p.lamps.length).toBeLessThanOrEqual(LAMPS - 1);
+      p.chests.forEach((c, i) => expect(on(c.x, c.y, c.z, 1.9), `${what} chest ${i}`).toBe(true));
+      expect(on(p.leaf.x, p.leaf.y, p.leaf.z, 1.2), `${what} leaf`).toBe(true);
+      expect(on(p.guard.x, p.guard.y, p.guard.z, 1), `${what} guard`).toBe(true);
+      // Sealed: every step of it has a roof, and none of it goes further than the stone does.
+      for (const [i, j, y] of on.all) expect(p.stone.ceiling(i * on.C, y, j * on.C), `${what} sky at ${i * on.C},${j * on.C}`).toBeLessThan(20);
+    }
+  }, 60000);
+  it('have plenty to read, all of it different', () => {
+    expect(LEAVES.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(LEAVES.map((l) => l[0])).size).toBe(LEAVES.length);
+    for (const [t, x] of LEAVES) { expect(`${t}${x}`).not.toMatch(/[!—–]/); expect(x.length).toBeLessThan(420); }
+    const read = new Set<number>();
+    for (let i = 0; i < LEAVES.length; i++) { const k = pickLeaf(i * 991, read); expect(read.has(k)).toBe(false); read.add(k); }
+  });
+});
 
 describe('ruins', () => {
   it('can be walked round, solved, climbed and gone down into', () => {

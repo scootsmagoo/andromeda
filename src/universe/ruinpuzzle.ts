@@ -69,7 +69,7 @@ export class BeamLock implements Puzzle {
     const free = (i: number, j: number) => i >= -W && i <= W && j >= 0 && j <= H;
     let best: { from: [number, number, number]; path: [number, number][]; ways: number[] } | null = null;
     const eye: [number, number] = [2, -1];
-    for (let t = 0; t < 400 && !best; t++) {
+    for (let t = 0; t < 1500 && !best; t++) {
       const from: [number, number, number] = [rng.chance(0.5) ? -W : W, rng.int(1, H), 0];
       from[2] = from[0] < 0 ? rng.pick([0, 0, 7, 1]) : rng.pick([4, 4, 5, 3]);
       const path: [number, number][] = [], ways = [from[2]], used = new Set([`${from[0]},${from[1]}`, `${eye[0]},${eye[1]}`]);
@@ -85,9 +85,10 @@ export class BeamLock implements Puzzle {
         w = next; ways.push(w);
         if (k === want - 1) for (let q = 1; q < Math.max(Math.abs(di), Math.abs(dj)); q++) if (used.has(`${i + Math.sign(di) * q},${j + Math.sign(dj) * q}`)) ok = false;
       }
-      if (ok) best = { from, path, ways };
+      // Not if there is a quicker way than the one meant.
+      if (ok && BeamLock.least(from, path, eye) >= (t < 1000 ? want : Math.min(2, want))) best = { from, path, ways };
     }
-    best ??= { from: [-3, 2, 0], path: [[2, 2]], ways: [0, 6] };
+    best ??= { from: [-3, 2, 0], path: [[0, 2], [2, 4]], ways: [0, 1, 6] };
     this.from = { i: best.from[0], j: best.from[1], way: best.from[2] };
     this.eye = { i: eye[0], j: eye[1] };
     best.path.forEach(([i, j], k) => {
@@ -99,7 +100,7 @@ export class BeamLock implements Puzzle {
     if (tier > 1) for (let t = 0; t < 40; t++) {
       // One that is only there to be helpful.
       const i = rng.int(-W, W), j = rng.int(0, H);
-      if (this.mirrors.some((m) => Math.abs(m.i - i) + Math.abs(m.j - j) < 2) || Math.abs(i - this.from.i) + Math.abs(j - this.from.j) < 2 || this.crossed(best, i, j)) continue;
+      if (this.mirrors.some((m) => Math.abs(m.i - i) + Math.abs(m.j - j) < 2) || Math.abs(i - this.from.i) + Math.abs(j - this.from.j) < 2 || this.crossed(best, i, j) || BeamLock.least(best.from, [...best.path, [i, j]], eye) < Math.min(want, BeamLock.least(best.from, best.path, eye))) continue;
       this.mirrors.push({ i, j, turn: rng.int(0, 7) });
       break;
     }
@@ -109,6 +110,25 @@ export class BeamLock implements Puzzle {
     const all: [number, number][] = [[b.from[0], b.from[1]], ...b.path, [this.eye.i, this.eye.j]];
     for (let k = 0; k + 1 < all.length; k++) { const [a, c] = all[k]!, [d, e] = all[k + 1]!, n = Math.max(Math.abs(d - a), Math.abs(e - c)); for (let q = 0; q <= n; q++) if (a + ((d - a) / n) * q === i && c + ((e - c) / n) * q === j) return true; }
     return false;
+  }
+  /** Fewest mirrors that could bring the light to the eye, turned any way at all. */
+  static least(from: readonly [number, number, number], mirrors: readonly (readonly [number, number])[], eye: readonly [number, number]): number {
+    let edge: [number, number, number][] = [[from[0], from[1], from[2]]];
+    const seen = new Set<string>();
+    for (let n = 0; n <= mirrors.length && edge.length; n++) {
+      const next: [number, number, number][] = [];
+      for (const [i, j, w] of edge) {
+        const [a, b] = STEP8[w]!;
+        for (let k = 1; k < 9; k++) {
+          const x = i + a * k, y = j + b * k;
+          if (x === eye[0] && y === eye[1]) return n;
+          if (mirrors.some((m) => m[0] === x && m[1] === y)) { for (let q = 0; q < 8; q++) if (q !== w && q !== (w + 4) % 8 && !seen.has(`${x},${y},${q}`)) { seen.add(`${x},${y},${q}`); next.push([x, y, q]); } break; }
+          if (y < -1) break;
+        }
+      }
+      edge = next;
+    }
+    return 99;
   }
   static place(i: number, j: number) { return { x: i * BeamLock.CELL, z: j * BeamLock.CELL }; }
   /** Where the light goes, and whether it gets there. */

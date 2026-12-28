@@ -266,7 +266,7 @@ export interface StoneSkin {
 export function stoneSkin(world: World, lit: LitUniforms, type: PlanetType, ground: THREE.Color, o: { indoors?: boolean } = {}): StoneSkin {
   const L = lookOf(type), glow = new Float32Array(CHANNELS), gain = { value: 1 }, C = (c: Rgb3) => new THREE.Color(c[0], c[1], c[2]), art = carving();
   const cover = C(L.cover); if (type !== 'ice' && type !== 'terran' && type !== 'ocean') cover.lerp(ground, 0.65);
-  const u = { uDetail: { value: world.tex.detail }, uPale: { value: C(L.pale) }, uDark: { value: C(L.dark) }, uSlab: { value: C(L.slab) }, uCover: { value: new THREE.Vector4(cover.r, cover.g, cover.b, o.indoors ? 0.12 : L.lie) }, uGround: { value: ground }, uGlow: { value: glow }, uGain: gain, uAtlas: { value: art.atlas }, uScript: { value: art.script }, uCold: { value: C(COLD) }, uWarm: { value: C(WARM) }, uIn: { value: o.indoors ? 1 : 0 } };
+  const u = { uDetail: { value: world.tex.detail }, uPale: { value: C(L.pale) }, uDark: { value: C(L.dark).multiplyScalar(o.indoors ? 1.9 : 1) }, uSlab: { value: C(L.slab) }, uCover: { value: new THREE.Vector4(cover.r, cover.g, cover.b, o.indoors ? 0.12 : L.lie) }, uGround: { value: ground }, uGlow: { value: glow }, uGain: gain, uAtlas: { value: art.atlas }, uScript: { value: art.script }, uCold: { value: C(COLD) }, uWarm: { value: C(WARM) }, uIn: { value: o.indoors ? 1 : 0 } };
   const vert = { vertPars: `attribute vec4 aS; attribute vec2 aUV; attribute float aLit; uniform float uGlow[${CHANNELS}]; varying vec3 vSP, vSN; varying vec4 vS; varying vec2 vUV2; varying float vLitK, vGl;`, vertBegin: 'vSP = position; vSN = normal; vS = aS; vUV2 = aUV; vLitK = aLit; vGl = aS.w < -0.5 ? 0.0 : uGlow[int(aS.w + 0.5)];' };
   const pars = /* glsl */ `
     uniform sampler2D uDetail, uAtlas, uScript; uniform vec3 uPale, uDark, uSlab, uGround, uCold, uWarm; uniform vec4 uCover; uniform float uGain, uIn; uniform mat3 normalMatrix;
@@ -304,7 +304,7 @@ export function stoneSkin(world: World, lit: LitUniforms, type: PlanetType, grou
       }
       c *= clamp(0.55 + 0.5 * h1 + 0.55 * h2 + (h0 - 0.5) * 0.7 * near, 0.4, 1.6);
       // Pits, and the marks of rain running down.
-      c *= 1.0 - 0.45 * smoothstep(0.62, 0.8, triG_a(w)) * near;
+      c *= 1.0 - 0.24 * smoothstep(0.62, 0.85, triG_a(w)) * near;
       if (k < 19.0) c *= mix(1.0, 0.52 + 0.85 * h3, (1.0 - abs(n.y)) * (1.0 - uIn) * 0.75);
       c *= 1.0 - 0.6 * seam; gBump *= 1.0 - 0.5 * seam;
       if (k > 2.5 && k < 3.5) { c = mix(vec3(0.3, 0.17, 0.06), vec3(0.05, 0.13, 0.1), smoothstep(0.42, 0.62, h1 * 0.5 + h0 * 0.5) * (1.0 - 0.6 * uIn)); gRough = 0.42 + 0.3 * h0; gMetal = 0.8; gBump *= 0.35; }
@@ -319,10 +319,10 @@ export function stoneSkin(world: World, lit: LitUniforms, type: PlanetType, grou
       return c;
     }`.replace('triG_a(w)', '(texture2D(uDetail, vSP.zy * 0.7).a * w.x + texture2D(uDetail, vSP.xz * 0.7).a * w.y + texture2D(uDetail, vSP.xy * 0.7).a * w.z)');
   const normal = '{ vec3 ln = normalize(normalize(vSN) * (gl_FrontFacing ? 1.0 : -1.0) - gBump * 1.15); normal = normalize(normalMatrix * ln); metalnessFactor = gMetal; }';
-  const shade = `diffuseColor.rgb *= ${o.indoors ? 'mix(0.12, 1.0, vLitK)' : 'vLitK'};`;
+  const shade = `diffuseColor.rgb *= ${o.indoors ? 'mix(0.2, 1.0, vLitK)' : 'vLitK'};`;
   const body = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.9 }), lit, {
     key: `ruin${o.indoors ? 'in' : ''}`, uniforms: u, ...vert, fragPars: pars,
-    color: `{ if (vS.x > 6.5 && vS.x < 7.5) { diffuseColor.rgb = vec3(0.002); gBump = vec3(0.0); gRough = 1.0; gGlowS = vec3(0.0); } else if (vS.x > 5.5 && vS.x < 6.5) { diffuseColor.rgb = vec3(0.2); gBump = vec3(0.0); gRough = 0.5; gGlowS = uWarm * 9.0; } else { diffuseColor.rgb = stoneAt(normalize(vSN)); gGlowS = vS.w > -0.5 ? uCold * vGl * uGain * 2.2 * smoothstep(0.62, 0.3, abs(vUV2.y)) : vec3(0.0); } ${shade} }`,
+    color: `{ if (vS.x > 6.5 && vS.x < 7.5) { diffuseColor.rgb = vec3(0.002); gBump = vec3(0.0); gRough = 1.0; gGlowS = vec3(0.0); } else if (vS.x > 5.5 && vS.x < 6.5) { diffuseColor.rgb = vec3(0.2); gBump = vec3(0.0); gRough = 0.5; gGlowS = vS.w < -0.5 ? uWarm * 9.0 : mix(uCold, vec3(1.0, 0.36, 0.1), smoothstep(1.2, 1.7, vGl)) * (0.05 + vGl) * 4.5; } else { diffuseColor.rgb = stoneAt(normalize(vSN)); gGlowS = vS.w > -0.5 ? uCold * vGl * uGain * 2.2 * smoothstep(0.62, 0.3, abs(vUV2.y)) : vec3(0.0); } ${shade} }`,
     normal, rough: 'roughnessFactor = gRough;',
     emissive: 'totalEmissiveRadiance += gGlowS;',
     ...(o.indoors ? { wet: 'gWetS * step(0.9, vSN.y)' } : {}),

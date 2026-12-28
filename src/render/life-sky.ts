@@ -363,7 +363,7 @@ export class Titans extends Species {
       // Something that size has been hit by lightning and birds. It minds, but it does not die of it.
       m.hp -= damage; m.flinch = Math.min(1, m.flinch + damage / 60 + 0.15); p.fear = Math.min(2, p.fear + 0.3 + damage / 200);
       return { name: this.name, size: m.s * 0.1, down: false };
-    });
+    }, m);
   }
   each(cb: (p: THREE.Vector3) => void) {
     for (const t of this.at) cb(t.p);

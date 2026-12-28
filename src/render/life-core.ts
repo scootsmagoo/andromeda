@@ -32,7 +32,7 @@ export function awake(h: Hours, mu: number): number {
 /** What became of a creature that was hit. */
 export interface Wound { name: string; /** Metres through the middle. */ size: number; /** This is what finished it. */ down: boolean }
 /** One solid creature, in planet axes: a middle, which way it lies, half its length and its thickness. `hurt` takes the damage, the way it was going and where. */
-export type BodyCall = (p: THREE.Vector3, along: THREE.Vector3 | null, half: number, r: number, hurt: (damage: number, dir: THREE.Vector3, at: THREE.Vector3) => Wound | null) => void;
+export type BodyCall = (p: THREE.Vector3, along: THREE.Vector3 | null, half: number, r: number, hurt: (damage: number, dir: THREE.Vector3, at: THREE.Vector3) => Wound | null, /** The same thing every time, for the same one. */ who: object) => void;
 
 /** What all species share: a name for the scanner and cells that fill and empty around the player. */
 export abstract class Species {

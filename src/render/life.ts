@@ -220,9 +220,9 @@ export class Life {
   splat(p: THREE.Vector3, size: number) { this.onSplat(p, size); }
   private each1(cb: BodyCall) { if (this.root.visible) for (const s of this.species) s.bodies(cb); }
   /** The first creature along a line in planet axes. */
-  ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; hurt: Parameters<BodyCall>[4] } | null {
-    let best = max, got: Parameters<BodyCall>[4] | null = null;
-    this.each1((p, along, half, r, hurt) => {
+  ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; hurt: Parameters<BodyCall>[4]; who: object; p: THREE.Vector3; r: number } | null {
+    let best = max, got: Parameters<BodyCall>[4] | null = null, is: object = this, r1 = 0; const mid = new THREE.Vector3();
+    this.each1((p, along, half, r, hurt, who) => {
       // Line against capsule, by way of the nearest pair of points.
       rw.copy(from).sub(p);
       const b = along ? dir.dot(along) : 0, d = rw.dot(dir), e = along ? rw.dot(along) : 0, k = 1 - b * b;
@@ -233,14 +233,14 @@ export class Life {
       const m = rw.lengthSq();
       if (m > r * r) return;
       const at = Math.max(0, t - Math.sqrt(r * r - m));
-      if (at < best) { best = at; got = hurt; }
+      if (at < best) { best = at; got = hurt; is = who; mid.copy(p); r1 = r + half * 0.5; }
     });
-    return got ? { d: best, hurt: got } : null;
+    return got ? { d: best, hurt: got, who: is, p: mid, r: r1 } : null;
   }
   /** Everyone whose middle is within `r` metres of a point, and how far off its hide is. */
-  within(at: THREE.Vector3, r: number, cb: (p: THREE.Vector3, d: number, hurt: Parameters<BodyCall>[4]) => void) {
-    const got: [THREE.Vector3, number, Parameters<BodyCall>[4]][] = [];
-    this.each1((p, _a, half, thick, hurt) => { const d = Math.max(0, p.distanceTo(at) - thick - half * 0.5); if (d < r) got.push([p.clone(), d, hurt]); });
+  within(at: THREE.Vector3, r: number, cb: (p: THREE.Vector3, d: number, hurt: Parameters<BodyCall>[4], who: object, size: number) => void) {
+    const got: [THREE.Vector3, number, Parameters<BodyCall>[4], object, number][] = [];
+    this.each1((p, _a, half, thick, hurt, who) => { const d = Math.max(0, p.distanceTo(at) - thick - half * 0.5); if (d < r) got.push([p.clone(), d, hurt, who, thick + half * 0.5]); });
     for (const g of got) cb(...g);
   }
   /** Gunfire carries. */

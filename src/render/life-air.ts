@@ -212,7 +212,7 @@ export class Flyers extends Species {
       if (down) { b.dead = this.life.time.value || 1e-3; b.down = false; b.gy = NaN; b.u += dir.dot(k.e) * 4; b.v += 1.5 + dir.dot(k.dir) * 3; b.w += dir.dot(k.n) * 4; }
       this.scatter(k);
       return { name: this.name, size: this.spec.size * 0.3, down };
-    });
+    }, b);
   }
   private scatter(k: Flock) {
     if (!k.air) { k.air = true; k.until = k.rng.range(25, 60); for (const b of k.list) b.wait = b.ph * 0.4; }

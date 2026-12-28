@@ -138,7 +138,7 @@ export class Ground extends Species {
       const lie = w.fall ? Math.abs(Math.sin(w.fall.roll)) : 0, mid = w.s * lerp(g.hip * 0.95, g.T * 0.5, lie) * (1 - 0.35 * w.crouch) + (w.fall?.air ?? 0);
       vq.copy(w.p).addScaledVector(h.dir, mid);
       tE.copy(h.e).multiplyScalar(Math.sin(w.head)).addScaledVector(h.n, Math.cos(w.head));
-      cb(vq, tE, w.s * 0.42, w.s * (g.T * 0.5 + 0.1), (damage, dir) => this.hurt(h, w, damage, dir));
+      cb(vq, tE, w.s * 0.42, w.s * (g.T * 0.5 + 0.1), (damage, dir) => this.hurt(h, w, damage, dir), w);
     }
   }
   private hurt(h: Herd, w: Beastie, damage: number, dir: THREE.Vector3): Wound {

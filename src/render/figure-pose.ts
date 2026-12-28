@@ -78,6 +78,8 @@ export interface Doing {
   /** Laid out as in `Walkers.act`, or nothing. */
   act: Float32Array | null; o: number;
   /** A child: head this much larger. */ head: number;
+  /** Fifteen joints as `Rag` in `ragdoll.ts` has them, from `ro`, and how much of the body goes by them: 0 none, 1 all. */
+  rag?: Float32Array | null; ro?: number; rw?: number;
 }
 
 const rot: Q = new Float64Array(BONES * 4), rec: Q = new Float64Array(BONES * 4), pos = new Float64Array(BONES * 3), hip = new Float64Array(3), t3 = new Float64Array(4), qa = new Float64Array(4), qb = new Float64Array(4), qc = new Float64Array(4), body: Q = new Float64Array(4);
@@ -132,6 +134,53 @@ const reach = (o: Q, i: number, s: number, leg: boolean, S: Float64Array, r: num
 export const gait = (M: Moves, leg: number, v: number, luck: number) => {
   const run = smoothstep(2.0, 2.9, v / Math.sqrt(leg / 0.86)), w = luck > 0.7 ? M.stroll : M.walk, natural = (w.stride * leg) / w.secs, amp = clamp(Math.pow(v / natural, 0.5), 0.4, 1.12);
   return { run, amp, round: (w.stride * amp * (1 - run) + M.run.stride * clamp(Math.pow((v * M.run.secs) / (M.run.stride * leg), 0.5), 0.7, 1.15) * run) * leg };
+};
+
+/** Turns from joints alone: a body that is falling, or has. */
+const limp: Q = new Float64Array(BONES * 4), rx = new Float64Array(3), ry = new Float64Array(3), rz = new Float64Array(3), rd = new Float64Array(3), re = new Float64Array(3), rn = new Float64Array(3);
+const unit = (a: Float64Array) => { const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1e-6; a[0]! /= l; a[1]! /= l; a[2]! /= l; };
+const flat = (a: Float64Array, n: Float64Array) => { const k = a[0]! * n[0]! + a[1]! * n[1]! + a[2]! * n[2]!; a[0]! -= n[0]! * k; a[1]! -= n[1]! * k; a[2]! -= n[2]! * k; unit(a); };
+/** The turn that takes the three axes to `rx`, `ry` and their cross. */
+const basis = (o: Q, i: number) => {
+  const X = rx, Y = ry, z0 = X[1]! * Y[2]! - X[2]! * Y[1]!, z1 = X[2]! * Y[0]! - X[0]! * Y[2]!, z2 = X[0]! * Y[1]! - X[1]! * Y[0]!;
+  rz[0] = z0; rz[1] = z1; rz[2] = z2;
+  const m00 = X[0]!, m11 = Y[1]!, m22 = z2, t = m00 + m11 + m22;
+  let x, y, z, w;
+  if (t > 0) { const s = Math.sqrt(t + 1) * 2; w = s / 4; x = (Y[2]! - z1) / s; y = (z0 - X[2]!) / s; z = (X[1]! - Y[0]!) / s; }
+  else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; w = (Y[2]! - z1) / s; x = s / 4; y = (Y[0]! + X[1]!) / s; z = (z0 + X[2]!) / s; }
+  else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; w = (z0 - X[2]!) / s; x = (Y[0]! + X[1]!) / s; y = s / 4; z = (z1 + Y[2]!) / s; }
+  else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; w = (X[1]! - Y[0]!) / s; x = (z0 + X[2]!) / s; y = (z1 + Y[2]!) / s; z = s / 4; }
+  o[i] = x; o[i + 1] = y; o[i + 2] = z; o[i + 3] = w;
+};
+const fall = (R: Float32Array, o: number, w: number) => {
+  const to = (out: Float64Array, a: number, b: number) => { for (let c = 0; c < 3; c++) out[c] = R[o + b * 3 + c]! - R[o + a * 3 + c]!; unit(out); };
+  // Trunk: the line of the hips and the line of the shoulders, each with the spine between them for up.
+  const trunk = (r: number, l: number, at: number) => { to(rx, l, r); to(ry, 0, 1); flat(ry, rx); basis(limp, at); };
+  trunk(9, 12, Bone.hips * 4); const hz0 = -rz[0]!, hz1 = -rz[1]!, hz2 = -rz[2]!;
+  trunk(3, 6, Bone.chest * 4); const cz0 = -rz[0]!, cz1 = -rz[1]!, cz2 = -rz[2]!;
+  for (let c = 0; c < 4; c++) limp[Bone.spine * 4 + c] = limp[Bone.hips * 4 + c]!; mixQ(limp, Bone.spine * 4, limp, Bone.chest * 4, 0.5);
+  to(rx, 6, 3); to(ry, 1, 2); flat(rx, ry); basis(limp, Bone.head * 4);
+  for (let c = 0; c < 4; c++) limp[Bone.neck * 4 + c] = limp[Bone.chest * 4 + c]!; mixQ(limp, Bone.neck * 4, limp, Bone.head * 4, 0.5);
+  for (const s of [1, -1]) {
+    const C = s > 0 ? Bone.claR : Bone.claL, T = s > 0 ? Bone.thighR : Bone.thighL, a = s > 0 ? 3 : 6, l = s > 0 ? 9 : 12;
+    limp.copyWithin(C * 4, Bone.chest * 4, Bone.chest * 4 + 4);
+    const limb = (j: number, at: number, leg: boolean, f0: number, f1: number, f2: number) => {
+      to(rd, j, j + 1); to(re, j + 1, j + 2);
+      // The inside of a bent joint is known; a straight one goes by the way the trunk faces.
+      const k = leg ? -1 : 1;
+      for (let c = 0; c < 3; c++) rn[c] = re[c]! * k; { const q = rn[0]! * rd[0]! + rn[1]! * rd[1]! + rn[2]! * rd[2]!; rn[0]! += f0 * 0.22 - rd[0]! * q; rn[1]! += f1 * 0.22 - rd[1]! * q; rn[2]! += f2 * 0.22 - rd[2]! * q; } flat(rn, rd);
+      along(limp, at, s, leg, rd[0]!, rd[1]!, rd[2]!, rn[0]!, rn[1]!, rn[2]!);
+      for (let c = 0; c < 3; c++) rn[c] = rd[c]! * -k; { const q = rn[0]! * re[0]! + rn[1]! * re[1]! + rn[2]! * re[2]!; rn[0]! += f0 * 0.22 - re[0]! * q; rn[1]! += f1 * 0.22 - re[1]! * q; rn[2]! += f2 * 0.22 - re[2]! * q; } flat(rn, re);
+      along(limp, at + 4, s, leg, re[0]!, re[1]!, re[2]!, rn[0]!, rn[1]!, rn[2]!);
+    };
+    limb(a, (C + 1) * 4, false, cz0, cz1, cz2); limp.copyWithin((C + 3) * 4, (C + 2) * 4, (C + 2) * 4 + 4);
+    about(qa, 0, 2, -s * 0.5); mulQ(limp, (C + 4) * 4, limp, (C + 3) * 4, qa, 0);
+    limb(l, T * 4, true, hz0, hz1, hz2);
+    // Feet hang from their shins.
+    about(qa, 0, 2, s * 0.3491); about(qb, 0, 0, -0.55); mulQ(qc, 0, qa, 0, qb, 0); mulQ(limp, (T + 2) * 4, limp, (T + 1) * 4, qc, 0); limp.copyWithin((T + 3) * 4, (T + 2) * 4, (T + 2) * 4 + 4);
+  }
+  for (let b = 0; b < BONES; b++) mixQ(rot, b * 4, limp, b * 4, w);
+  for (let c = 0; c < 3; c++) hip[c] = pos[c]! + (R[o + c]! - pos[c]!) * w;
 };
 
 /** Works the whole body out and writes 23 bones of 12 numbers, rows of 3 x 4, at `at` in `out`. */
@@ -220,6 +269,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
     about(qa, 0, 2, -s * (0.42 + 0.75 * w)); mulQ(rot, (U + 3) * 4, rot, (U + 2) * 4, qa, 0);
     for (let b = U + 1; b <= U + 3; b++) join(F, b, 1);
   }
+  if (d.rag && d.rw! > 0) { fall(d.rag, d.ro!, d.rw!); place(F, d.head); }
   for (let b = 0; b < BONES; b++) {
     mulQ(t3, 0, rot, b * 4, F.fit, b * 4);
     const x = t3[0]!, y = t3[1]!, z = t3[2]!, w = t3[3]!, k = b === Bone.head ? d.head : 1, i = at + b * 12, j = b * 3, X = F.at[j]!, Y = F.at[j + 1]!, Z = F.at[j + 2]!;

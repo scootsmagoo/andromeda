@@ -115,7 +115,7 @@ export class Pods extends Species {
       m.hp -= damage; k.fear = Math.min(2, k.fear + 0.5);
       if (m.hp <= 0 && was) { m.dead = 0; m.stop = k.u - (Math.sign(k.w) * m.lag) / ((k.a + k.b) / 2); this.life.foam.splash(vq.copy(m.p).setLength(this.life.R + 0.05), m.s * 0.6); }
       return { name: this.name, size: m.s * 0.15, down: was && m.dead >= 0 };
-    });
+    }, m);
   }
   /** Height of the body's middle at a moment, relative to the sea. */
   private rise(m: Pod['list'][0], time: number): number {

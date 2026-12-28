@@ -39,6 +39,8 @@ export interface Walkers {
    * standing body about its middle, 0.88 up from the feet before scaling, and how far to lift it off the ground. A turn of 0 0 0 0 is none.
    */
   tumble?: Float32Array;
+  /** Forty-six numbers each: how much of them goes by their joints, 0 to 1, and fifteen joints as `Rag` in `ragdoll.ts` has them, metres from `pos` with `dir` for -z and `up` for y. */
+  rag?: Float32Array;
 }
 export const ACT = 12;
 
@@ -671,6 +673,14 @@ export class Crowd {
     return this.size[i]!;
   }
 
+  /** Joints of slot `i` as last drawn, as `Rag` has them, in the axes the crowd stands in. False if there are none to be had. */
+  joints(i: number, out: Float64Array) { return this.figures.ready && this.kind[i] !== ROBOT && this.figures.joints(i, out); }
+  /** Whether slot `i` runs on batteries. */
+  machine(i: number) { return this.kind[i] === ROBOT; }
+  wound(i: number, at: { x: number; y: number; z: number }, size: number, rgb: Rgb) { if (this.kind[i] !== ROBOT) this.figures.wound(i, at, size, rgb); }
+  tint(i: number, rgb: Rgb, k: number) { if (this.kind[i] !== ROBOT) this.figures.tint(i, rgb, k); }
+  clean(i: number) { this.figures.clean(i); }
+
   update(dt: number, time: number, w: Walkers, camLocal: THREE.Vector3): void {
     this.u.uTime.value = time % 3600;
     const eye = clamp(0.36 / Math.max(this.world.pipe.exposure, 0.05), 0.2, 1.4);
@@ -682,7 +692,7 @@ export class Crowd {
     for (const s of this.dim) if (s) s.n = 0;
     const n = Math.min(w.count, this.max), L = this.look, at = this.shadeGeo.attributes.aAt!.array as Float32Array, ups = this.shadeGeo.attributes.aUp!.array as Float32Array, sz = this.shadeGeo.attributes.aSize!.array as Float32Array;
     const F = this.figures.ready ? this.figures : null;
-    F?.begin();
+    F?.begin(dt);
     let close = 0, shades = 0;
     for (let i = 0; i < n; i++) {
       if (w.scale && w.scale[i]! <= 0) continue;
@@ -722,6 +732,15 @@ export class Crowd {
         qt.set(W[e5]!, W[e5 + 1]!, W[e5 + 2]!, W[e5 + 3]!); vs.copy(vy).multiplyScalar(h).applyQuaternion(qt);
         m4.makeRotationFromQuaternion(qt).multiply(m5.makeBasis(vx, vy, vz).scale(v1.setScalar(g))).setPosition(vp.x + vy.x * (h + W[e5 + 4]!) - vs.x, vp.y + vy.y * (h + W[e5 + 4]!) - vs.y, vp.z + vy.z * (h + W[e5 + 4]!) - vs.z);
       }
+      const G = w.rag, e46 = i * 46, rw = G ? G[e46]! : 0;
+      if (rw > 0 && !real) {
+        // All in one piece: the way the trunk lies, with the hips where the hips are.
+        const J = (n: number, t: THREE.Vector3) => t.set(G![e46 + 1 + n * 3]!, G![e46 + 2 + n * 3]!, G![e46 + 3 + n * 3]!);
+        J(1, v2).sub(J(0, v1)).normalize(); J(9, v3).sub(J(12, v1)).addScaledVector(v2, -v3.dot(v2)).normalize(); v1.copy(v3).cross(v2);
+        qt.setFromRotationMatrix(m5.makeBasis(v3, v2, v1)); qt.slerp(q0.identity(), 1 - rw);
+        J(0, v1).multiplyScalar(rw).addScaledVector(v3.set(0, 0.92 * size, 0), 1 - rw); v1.sub(v3.set(0, 0.92 * size, 0).applyQuaternion(qt));
+        m4.makeBasis(vx, vy, vz).setPosition(vp).multiply(m5.compose(v1, qt, vs.setScalar(g)));
+      }
       const A = w.act, o = i * 12, own = w.idle && w.idle[i]! < 5 ? w.idle[i]! : this.idle[i]!;
       for (let c = 0; c < 12; c++) dye[c] = L[o + c]!;
       const U = w.uniform;
@@ -732,7 +751,9 @@ export class Crowd {
         dye[9 + c] = w.trim && w.trim[j]! >= 0 ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
       if (real) {
-        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
+        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.rw = rw; doing.rag = null;
+        if (rw > 0) { for (let c = 0; c < 45; c++) bones[c] = G![e46 + 1 + c]! / size; doing.rag = bones; doing.ro = 0; }
+        doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
         real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0);
       }
       const q = s ? s.n++ : 0;
@@ -747,7 +768,11 @@ export class Crowd {
         at[e * 3] = vp.x; at[e * 3 + 1] = vp.y; at[e * 3 + 2] = vp.z;
         ups[e * 3] = vy.x; ups[e * 3 + 1] = vy.y; ups[e * 3 + 2] = vy.z;
         sz[e] = (k === 3 ? 0.95 : 0.74) * size;
-        if (A && A[o + 11]! > 0.5) {
+        if (rw > 0.5) {
+          const x = (G![e46 + 1]! + G![e46 + 4]!) / 2, z = (G![e46 + 3]! + G![e46 + 6]!) / 2, h = (G![e46 + 2]! + G![e46 + 5]!) / 2;
+          at[e * 3] = vp.x + vx.x * x + vz.x * z; at[e * 3 + 1] = vp.y + vx.y * x + vz.y * z; at[e * 3 + 2] = vp.z + vx.z * x + vz.z * z;
+          sz[e] = Math.max(0.2, 1.05 - Math.max(0, h - 0.4) * 0.5) * size;
+        } else if (A && A[o + 11]! > 0.5) {
           // Lying down: the shade goes under the middle of them, on the floor.
           at[e * 3] = vp.x + vy.x * 0.8 * size; at[e * 3 + 1] = vp.y - 0.1; at[e * 3 + 2] = vp.z + vy.z * 0.8 * size;
           ups[e * 3] = 0; ups[e * 3 + 1] = 1; ups[e * 3 + 2] = 0;
@@ -781,6 +806,6 @@ export class Crowd {
 }
 
 const m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
-const m5 = new THREE.Matrix4(), qt = new THREE.Quaternion(), v1 = new THREE.Vector3();
+const m5 = new THREE.Matrix4(), qt = new THREE.Quaternion(), q0 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), bones = new Float32Array(45);
 const dye = new Float32Array(12);
 const doing: Doing = { phase: 0, speed: 0, idle: 0, luck: 0, time: 0, act: null, o: 0, head: 1 };

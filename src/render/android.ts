@@ -3,6 +3,8 @@ import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { Rng } from '../core/rng';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
+import { loadBody, type Body } from './android-body';
+import { bodySkin, digits, extraBones, LID } from './android-skin';
 import { carry, elbow, reachFor, seat, setSeat, shorten, slideBack, wrists } from './android-hold';
 import { sdfMesh, smin, type Sdf } from './life';
 import { patchLit } from './lit';
@@ -551,6 +553,7 @@ export function buildSkeleton(): THREE.Bone[] {
     make(l + 3, l + 2, 0, 0.012 - ANKLE, -BALL);
   }
   for (let i = 0; i < TAILS; i++) make(B.tail + i, i ? B.tail + i - 1 : B.chest, i ? 0 : TAIL0[0], i ? -TAIL_SEG : TAIL0[1] - CHEST_Y, i ? 0 : TAIL0[2]);
+  extraBones(b, b[B.head]!, new THREE.Vector3(0, HEAD_Y, 0.006), [b[B.handR]!, b[B.handL]!]);
   return b;
 }
 
@@ -822,11 +825,25 @@ export class Android {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.trash.push(mat, this.mesh.skeleton);
-    this.grow();
+    // The modelled body is a fetch away. If it dawdles, one is grown on the spot to be going on with.
+    const slow = setTimeout(() => this.grow(), 1500);
+    loadBody().then((b) => { clearTimeout(slow); this.wear(b); }, (e) => { clearTimeout(slow); console.warn('The android came as a kit:', e); if (!this.mesh.visible) this.grow(); });
     this.buildFx();
     world.scene.add(this.group);
     world.fx.add(this.fx);
   }
+
+  private async wear(b: Body) {
+    // One map a frame: three at once would be felt.
+    for (const t of [b.shape, b.paint, b.stuff]) { if (this.dead) return; this.world.renderer.initTexture(t); await new Promise((r) => setTimeout(r, 16)); }
+    if (this.dead) return;
+    const mat = bodySkin(this.world, this.u, b);
+    this.trash.push(mat);
+    this.mesh.geometry = b.whole;
+    this.mesh.material = mat;
+    this.modelled = this.mesh.visible = this.ready = true;
+  }
+  private modelled = false;
 
   /** Builds the body in slices between frames, about a second's work, so nothing has to wait for it. */
   private grow() {
@@ -837,8 +854,9 @@ export class Android {
       while (performance.now() - t < 7) {
         const r = it.next();
         if (!r.done) continue;
-        this.mesh.geometry = r.value;
         this.trash.push(r.value);
+        if (this.modelled) return;
+        this.mesh.geometry = r.value;
         this.mesh.visible = this.ready = true;
         return;
       }
@@ -923,6 +941,7 @@ export class Android {
     this.shoulder(o, dt, p);
     this.solve(o, p, dt);
     this.wield(o, time, p);
+    digits(this.bones, [B.fingR, B.fingL], time);
     this.wind(dt, time, p);
     this.face(dt, time, p);
     this.effects(dt, time, p);
@@ -1396,8 +1415,26 @@ export class Android {
     e.set(g.x * 0.0085, g.y * 0.0065 - 0.002 * glare, 0, 2.9 + glare * 2.2);
     lid.y += (happy * 0.9 - lid.y) * damp(8, dt);
     lid.x = this.open * (1 - shut * 0.96);
+    if (this.modelled) this.eyes(shut, happy, glare, time);
   }
   private open = 1;
+  /** The modelled face: balls that turn and lids that slide over them. */
+  private eyes(shut: number, happy: number, glare: number, time: number) {
+    const g = this.gaze, u = this.u, b = this.bones, x = g.x * 0.3, y = g.y * 0.24;
+    // One brow goes up when something is worth a look.
+    const quiz = smoothstep(0.35, 0.8, Math.abs(g.tx)) * smoothstep(1, 3, this.still) * (1 - happy);
+    this.quiz += (quiz - this.quiz) * 0.12;
+    const up = lerp(0.54 - 0.24 * glare + (this.open > 1 ? 0.2 : 0), 0.42, happy) + y * 0.55, low = lerp(0.66 - 0.26 * glare, 0.16, happy) - y * 0.35;
+    for (const k of [0, 1]) {
+      const s = k ? -1 : 1, cock = this.quiz * s * Math.sign(g.tx || 1) * 0.16, U = lerp(up + cock, -0.16, shut), D = lerp(low - Math.min(0, cock) * 0.4, 0.2, shut);
+      // Lids tip in towards the middle when happy, and a little outwards at rest: nobody likes to be glared at.
+      b[LID + k * 2]!.quaternion.setFromEuler(eu.set(U - 0.66, 0, -s * (0.05 + 0.03 * Math.sin(time * 0.4)), 'YXZ'));
+      b[LID + k * 2 + 1]!.quaternion.setFromEuler(eu.set(0.78 - D, 0, -s * 0.07 * happy, 'YXZ'));
+      if (!k) u.uLids.value.set(U, 0);
+    }
+    u.uEye.value.set(x, y, 1 - 0.25 * glare + 0.12 * this.quiz, 1 + glare * 0.8);
+  }
+  private quiz = 0;
 
   private effects(dt: number, time: number, p: AndroidPose) {
     const u = this.u, w = this.world, g = this.group;

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, smoothstep } from '../core/math';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
 import { B, FORE, SH, UPPER, androidSkin, buildBody, buildSkeleton, skinUniforms, type AndroidPose } from './android';
+import { loadBody } from './android-body';
+import { bodySkin, digits } from './android-skin';
 import { elbow, mixSeat, reachFor, seat, setSeat, shorten, slideBack, wrists } from './android-hold';
 import { ArmMesh, reloadCurve } from './sidearms';
 import type { World } from './world';
@@ -71,6 +73,18 @@ export class FirstArms {
     this.glass.visible = false;
     world.fx.add(this.glass);
     this.trash.push(mat, this.mesh.skeleton, g, m);
+    loadBody().then((b) => {
+      if (this.dead) return;
+      const own = bodySkin(world, this.u, b, true);
+      this.trash.push(own);
+      this.mesh.geometry = b.arms;
+      this.mesh.material = own;
+      this.mesh.visible = this.ready = true;
+    }, () => this.grow());
+  }
+
+  /** Arms cut on the spot, for when the modelled ones cannot be had. */
+  private grow() {
     const it = buildBody(true);
     const slice = () => {
       if (this.dead) return;
@@ -205,6 +219,7 @@ export class FirstArms {
       b[i + 3]!.quaternion.setFromAxisAngle(Z, -side * curl);
       b[i + 4]!.quaternion.setFromAxisAngle(Z, -side * curl * 1.15);
     }
+    digits(this.bones, [B.fingR, B.fingL]);
   }
 
   private light() {

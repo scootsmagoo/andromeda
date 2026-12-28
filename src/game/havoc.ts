@@ -375,6 +375,7 @@ export class Havoc {
   private stage(o: Block, seed: number, at: THREE.Vector3, vel: THREE.Vector3, H: number, how: HowId, y: number) {
     const L = this.city!.layout, up = at.clone().normalize(), back = vel.clone().addScaledVector(up, -vel.dot(up)).normalize().negate(), side = up.clone().cross(back), down = how >= How.top, tall = down ? H : 46, base = at.clone().addScaledVector(up, -y), eye = V();
     let best = -9;
+    const wide = Math.max(30, tall * 0.45);
     const eyeline = down ? clamp(y, tall * 0.3, tall * 0.62) : y, mid = base.clone().addScaledVector(up, eyeline), far = down ? clamp(tall * 1.15 + 45, 80, 520) : 105;
     for (let i = 0; i < 60; i++) {
       const an = (i % 15 - 7) * 0.42 + 0.35, lift = [0.14, 0.36, 0.62, 0.95][Math.floor(i / 15)]!, d = back.clone().multiplyScalar(Math.cos(an)).addScaledVector(side, Math.sin(an)).multiplyScalar(Math.cos(lift)).addScaledVector(up, Math.sin(lift));
@@ -383,11 +384,11 @@ export class Havoc {
       if (g < 6) p.addScaledVector(up, 6 - g);
       let clear = 0;
       // The middle, the top, the foot, and a street's width to either side.
-      for (const [u, w, k] of [[0, 0, 3], [0, tall * 0.42, 1], [0, -tall * 0.3, 1.5], [26, -tall * 0.1, 1.2], [-26, -tall * 0.1, 1.2]] as const) {
+      for (const [u, w, k] of [[0, 0, 3], [0, tall * 0.42, 1], [0, -tall * 0.3, 1.5], [wide, -tall * 0.1, 2], [-wide, -tall * 0.1, 2], [wide * 0.8, tall * 0.35, 1], [-wide * 0.8, tall * 0.35, 1]] as const) {
         const t = b.copy(mid).addScaledVector(up, w).addScaledVector(c.crossVectors(up, d).normalize(), u).sub(p), l = t.length(), hit = castCity(L, [p.x, p.y, p.z], [t.x / l, t.y / l, t.z / l], l);
         clear += k * (!hit || hit.v.seed === seed && hit.o.key === o.key ? 1 : hit.far < 25 ? -0.5 : 0.7 * (hit.far / l) ** 2);
       }
-      const score = clear / 7.9 - lift * 0.06 - Math.abs(an) * 0.01 + (how === How.top ? 0.16 * Math.abs(Math.sin(an)) : 0);
+      const score = clear / 11.5 - lift * 0.06 - Math.abs(an) * 0.01 + (how === How.top ? 0.05 * Math.abs(Math.sin(an)) : 0);
       if (score > best) { best = score; eye.copy(p); }
     }
     const w = this.d.world;
@@ -397,7 +398,7 @@ export class Havoc {
   view(pos: THREE.Vector3, quat: THREE.Quaternion): boolean {
     const s = this.cam;
     if (!s || !this.body) return false;
-    const k = smoothstep(0.05, 1.5, s.t), up = l1.copy(s.at).normalize(), at = c.copy(s.at).addScaledVector(up, -s.low * smoothstep(2, 7, s.t)), eye = a.copy(s.eye).sub(s.at).applyAxisAngle(up, s.t * 0.007).multiplyScalar(1 + s.t * 0.012).add(s.at);
+    const k = smoothstep(0.05, 1.5, s.t), up = l1.copy(s.at).normalize(), at = c.copy(s.at).addScaledVector(up, -s.low * smoothstep(2, 7, s.t)), eye = a.copy(s.eye).sub(s.at).applyAxisAngle(up, s.t * 0.004).multiplyScalar(1 + s.t * 0.012).add(s.at);
     pos.copy(this.toWorld(b.copy(s.from).lerp(eye, k), V()));
     m4.lookAt(eye, at, up);
     quat.setFromRotationMatrix(m4).premultiply(this.body.quat);

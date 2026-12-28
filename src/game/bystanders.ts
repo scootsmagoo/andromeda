@@ -46,6 +46,8 @@ interface Mark extends Target { cold: number; burn: number; seen: number }
 export class Bystanders implements Quarry {
   /** Where the fight is, if there is one. Its axes are the ones weapons talk in. */
   arena: GroundArena | null = null;
+  /** Whatever else is out there to be hit: rocks, nests, machines. Same axes. */
+  more: Quarry | null = null;
   private marks = new WeakMap<object, Mark>();
   private hot = new Set<{ f: Folk; m: Mark }>();
   /** What has been spilt, and axes to keep it in. */
@@ -204,12 +206,15 @@ export class Bystanders implements Quarry {
     }
     const k = o.pile.aim(o.pile.patch.to(p, a).clone(), o.pile.patch.dir(v, b).clone(), best);
     if (k) { best = k.d; head = false; got = () => this.car(k.c); }
+    const m = this.more?.line(from, dir, best);
+    if (m && m.d < best) return m;
     return got ? { d: best, head, t: got() } : null;
   }
 
   near(at: V3, r: number, out: Target[]) {
     const A = this.arena;
     if (!A) return;
+    this.more?.near(at, r, out);
     const o = this.h.around(), p = A.outTo(at, V());
     o.life?.within(p, r, (mid, _d, hurt, who, size) => out.push(this.beast(who, mid, size, hurt)));
     for (const f of this.folk()) {
@@ -221,6 +226,7 @@ export class Bystanders implements Quarry {
   }
 
   noise(at: V3, loud: number) {
+    this.more?.noise?.(at, loud);
     if (!this.arena || this.time - this.told < 1.6) return;
     this.told = this.time;
     const o = this.h.around(), p = this.arena.outTo(at, V());

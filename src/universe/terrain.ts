@@ -15,7 +15,7 @@ export interface SurfaceSample {
   urban: number;
 }
 
-export interface CitySite extends CityPlan { index: number; /** Unit direction of the centre, planet axes. */ x: number; y: number; z: number; /** Ground level there. */ h: number }
+export interface CitySite extends CityPlan { index: number; /** Unit direction of the centre, planet axes. */ x: number; y: number; z: number; /** Ground level there. */ h: number; /** No town at all: bare ground, picked for a ship to stand on. */ wild?: boolean }
 
 /**
  * Height and surface colour of a planet at any point. Pure and deterministic, so the

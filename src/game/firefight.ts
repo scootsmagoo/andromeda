@@ -64,9 +64,9 @@ export function openArena(o: Partial<Arena> = {}): Arena {
 
 /** Any footing at all as an open arena, in level axes of its own round a point. Works on planets that turn. */
 export class GroundArena implements Arena, Frame {
-  readonly nodes = [];
-  readonly cover = [];
-  readonly spawns = [];
+  readonly nodes: Arena['nodes'] = [];
+  readonly cover: CoverSpot[] = [];
+  readonly spawns: GuardSpawn[] = [];
   get gravity() { return this.on.gravity; }
   readonly pos = V();
   readonly quat = new THREE.Quaternion();

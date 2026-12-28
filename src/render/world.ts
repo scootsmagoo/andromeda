@@ -46,6 +46,8 @@ export class World {
   readonly self = makeLit();
   /** 0 under the sky to 1 inside a station. */
   indoors = 0;
+  /** Under the ground, or as good as: nothing outside is drawn, and `glow` is all the light there is. */
+  sealed: THREE.Color | null = null;
   /** Tighter, crisper shadows when walking. */
   onFoot = false;
   time = 0;
@@ -158,6 +160,11 @@ export class World {
     this.self.uAtmoH.value = this.lit.uAtmoH.value;
     this.self.uSunE.value.multiplyScalar(1 - this.indoors);
     this.self.uStarAmb.value.lerp(ROOM, this.indoors);
+    if (this.sealed) {
+      for (const p of this.planets) p.group.visible = false;
+      this.self.uSunE.value.set(0, 0, 0); this.self.uSkyAmb.value.set(0, 0, 0); this.self.uStarAmb.value.set(this.sealed.r, this.sealed.g, this.sealed.b);
+    }
+    this.sky.box.visible = this.sky.points.visible = this.star.group.visible = !this.sealed;
     this.pool.pump();
     this.star.update(pos, this.time);
     this.placeSun(pos, focus);
@@ -256,6 +263,7 @@ export class World {
 
   /** Bodies whose air, sea or clouds are worth compositing, far to near. */
   private views(): PlanetView[] {
+    if (this.sealed) return [];
     return this.planets
       .filter((p) => (p.def.atmosphere || p.def.ocean) && p.def.radius / p.group.position.length() > 0.0025)
       .sort((a, b) => b.group.position.length() / b.def.radius - a.group.position.length() / a.def.radius)

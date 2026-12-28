@@ -3,7 +3,7 @@ import type { Ledger } from '../universe/wreck';
 import type { Ending } from '../universe/saga';
 import type { Quality } from '../render/pipeline';
 
-export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station'; name: string; where: string }
+export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station' | 'site'; name: string; where: string }
 export interface SaveData {
   v: 1;
   address: string | null;

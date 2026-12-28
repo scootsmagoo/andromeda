@@ -1,0 +1,76 @@
+// Everything a script needs to play the game with nobody at the keys. Used by field.mjs; import it for scripts of your own.
+//   const { go, look, ok, done } = await play(page, shot, base);
+//   await go('label', async () => { ...runs in the page, with the helpers below... });
+/** Starts a new game with the clock stopped, and puts helpers on `window`: G V F run see until tap keep key mouse stand face level arm shoot site land walk */
+export async function play(page, shot, base) {
+  let bad = 0;
+  page.on('pageerror', (e) => { bad++; console.log('PAGE ERROR', e.stack ?? e.message); });
+  await page.routeWebSocket(/.*/, () => {});
+  await page.goto(`${base.replace(/\/$/, '')}/?manual&quality=${process.env.Q ?? 'low'}`);
+  await page.waitForFunction(() => window.andromeda, null, { timeout: 180000 });
+  await page.evaluate(async () => {
+    const g = window.andromeda, w = g.world, draw = w.draw.bind(w);
+    const { decodeAddress, starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { Sites, explorable, SITE } = await import('/src/universe/sites.ts'), { ITEM } = await import('/src/universe/items.ts'), { SMALL_ARMS } = await import('/src/universe/smallarms.ts');
+    w.autoScale = false;
+    Object.assign(window, { G: g, V: g.flight.pos.constructor, F: (v, n = 2) => +v.toFixed(n), ARMS: SMALL_ARMS, ITEM, SITE });
+    /** Game seconds, undrawn, letting the page's background work through now and then. */
+    window.run = async (secs, dt = 1 / 30, each) => { w.draw = () => {}; let n = 0; for (let t = 0; t < secs - 1e-6; t += dt) { each?.(g); g.step(dt); if (++n % 20 === 0 || w.pool.pending > 20 || g.locals.city?.busy) await new Promise((r) => setTimeout(r, 1)); } w.draw = draw; };
+    /** Waits for the ground and draws one frame. */
+    window.see = async () => {
+      document.querySelectorAll('.hud-banner.on').forEach((e) => e.classList.remove('on')); w.draw = () => {};
+      for (let i = 0; i < 600; i++) { g.step(1e-5); await new Promise((r) => setTimeout(r, 3)); if (!w.pool.pending && !g.locals.city?.busy && i > 20) break; }
+      g.fade = 1; w.draw = draw; g.step(1e-5); w.renderer.getContext().finish(); return w.renderer.info.render.triangles;
+    };
+    window.until = async (cond, max = 60, each) => { let t = 0; while (!cond(g) && t < max) { await run(0.25, 1 / 30, each); t += 0.25; } return cond(g) ? t : `gave up after ${t}`; };
+    window.tap = async (c) => { g.input.fake(c, true); await run(0.04); g.input.fake(c, false); await run(0.04); };
+    /** Holds a key or mouse button (KeyE, Mouse0) down for a while. */
+    window.keep = async (c, secs, each) => { g.input.fake(c, true); await run(secs, 1 / 30, each); g.input.fake(c, false); await run(0.04); };
+    window.toasts = () => [...document.querySelectorAll('.hud-toast')].map((e) => e.textContent);
+    window.prompts = () => document.querySelector('.hud-prompts, .hud-keys')?.textContent ?? '';
+    /** Turns the planet until the sun stands `want` high (sine) over a direction. */
+    window.hour = (b, d, want) => { let best = 0, bm = 9; for (let i = 0; i < 90; i++) { w.spinPlanets(g.time + (i / 90) * b.def.day); const u = d.clone().normalize().applyQuaternion(b.quat).dot(b.sunDir); if (Math.abs(u - want) < bm) { bm = Math.abs(u - want); best = (i / 90) * b.def.day; } } g.time += best; w.spinPlanets(g.time); };
+    window.level = (d, p) => { const u = g.walker.on.body ? p.clone().normalize() : new V(0, 1, 0); return d.clone().addScaledVector(u, -d.dot(u)).normalize(); };
+    /** Puts the feet at `p`, footing axes (planet or room), facing `d`. */
+    window.stand = (p, d) => { const W = g.walker, on = W.on, b = on.body, q = on.quat, o = on.pos; if (b) p = p.clone().setLength(b.def.radius + b.heightAt(p.clone().normalize()) + 0.05); W.enter(p.clone().applyQuaternion(q).add(o), d.clone().applyQuaternion(q)); W.pos.copy(p); W.vel.set(0, 0, 0); };
+    window.face = (p) => { const W = g.walker, u = W.on.body ? W.pos.clone().normalize() : new V(0, 1, 0), eye = W.pos.clone().addScaledVector(u, 1.66), to = p.clone().sub(eye).normalize(); W.fwd.copy(level(to, W.pos)); W.pitch = Math.asin(Math.max(-1, Math.min(1, to.dot(u)))); };
+    /** Walks to a place by holding W, as a person would. True if they got there. */
+    window.walk = async (p, near = 1.5, max = 40) => { let t = 0; g.input.fake('KeyW', true); while (g.walker && g.walker.pos.distanceTo(p) > near && t < max) { face(p); g.walker.pitch = 0; await run(0.1); t += 0.1; } g.input.fake('KeyW', false); await run(0.1); return !!g.walker && g.walker.pos.distanceTo(p) <= near + 0.6; };
+    window.arm = async (id) => { const A = g.armed; if (!A.kit.has(id)) A.kit.give(id); if (!A.drawn) A.draw(true, g.walker); A.hold(id); g.save.third = g.walker.third = false; A.kit.shield = 999; A.kit.hull = 100; await run(0.7); };
+    window.shoot = async (at, secs) => { g.input.fake('Mouse0', true); await run(secs, 1 / 30, () => { const p = at(); if (p) face(p); }); g.input.fake('Mouse0', false); };
+    /** Every solid world within some light years that a person could walk on. */
+    const worlds = () => [w.sys.star, ...starsNear(w.sys.star.pos, 40)].map((s) => ({ s, sys: generateSystem(s) }));
+    /**
+     * Goes to a site of a kind and gets out of the ship. `o`: tier, type (planet type), nth. `back` metres from its middle.
+     * Leaves you on foot facing it by day; `window.S` is the site, `window.P` its Place.
+     */
+    window.site = async (kind, o = {}) => {
+      let n = o.nth ?? 0;
+      const { Terrain } = await import('/src/universe/terrain.ts');
+      for (const { s, sys } of worlds()) for (const [i, d] of sys.planets.entries()) {
+        if (!explorable(d) || (o.type && d.type !== o.type) || (o.air && !d.atmosphere)) continue;
+        const all = new Sites(new Terrain(d)); let got = null;
+        for (let k = 0; k < 14 && !got; k++) { const a = k * 2.4, z = 0.7 - k * 0.1, r = Math.sqrt(1 - z * z), dir = new V(Math.cos(a) * r, z, Math.sin(a) * r); got = all.around(dir, 9000).find((q) => q.kind === kind && (!o.tier || q.tier === o.tier) && !(n-- > 0)) ?? null; }
+        if (!got) continue;
+        if (g.walker) { g.board?.(); await run(0.2); }
+        if (g.world.sys.star.seed !== s.seed) g.arrive(s, i); await run(0.5);
+        const b = w.planets[i], R = b.def.radius, f = g.flight, spot = g.field.landing(got, b), at = new V(spot.x, spot.y, spot.z);
+        hour(b, got.dir, o.sun ?? 0.55);
+        g.put({ key: `f${got.id}`, name: got.name, kind: got.hint, pos: at.clone().multiplyScalar(R).applyQuaternion(b.quat).add(b.pos), radius: 0, body: b, city: spot }, true);
+        const t = await until(() => f.mode === 'landed', 90); if (f.mode !== 'landed') return ['did not land', f.mode, t];
+        if (g.talk.isOpen) await tap('Escape'); await tap('KeyE'); await until(() => g.mode === 'foot', 12);
+        const m = got.dir.clone().multiplyScalar(R + got.h), away = g.walker.pos.clone().sub(m).normalize(), e = level(away, m);
+        stand(m.clone().addScaledVector(e, o.back ?? got.radius + 6), e.negate()); face(m.clone().setLength(R + got.h + 2)); await run(1);
+        window.S = g.field.near.find((q) => q.id === got.id) ?? got; await until(() => g.field.places.has(S.id), 15); window.P = g.field.places.get(S.id) ?? null; await run(o.wait ?? 1);
+        return { site: S.name, kind, tier: S.tier, world: b.def.name, type: b.def.type, built: !!window.P, mode: g.mode };
+      }
+      return 'none found';
+    };
+    /** Seat metres of the current site to planet axes. */
+    window.at = async (x, y, z) => { const { Seat } = await import('/src/render/seat.ts'); return new Seat(w.nearest, S.dir, S.h, S.turn).global(x, y, z, new V()); };
+    g.start?.(true);
+  });
+  const go = async (name, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg).catch((e) => { bad++; return `FAILED ${e.message.split('\n').slice(0, 5).join(' ')}`; }); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
+  const look = async (name) => { await page.evaluate(() => see()); await shot(name); };
+  const ok = (what, yes) => { if (!yes) bad++; console.log(yes ? '  ok  ' : '  BAD ', what); };
+  return { go, look, ok, done: () => console.log(bad ? `${bad} BAD` : 'all well') };
+}

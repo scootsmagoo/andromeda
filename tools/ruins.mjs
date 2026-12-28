@@ -198,6 +198,12 @@ export default async (page, shot, base, args) => {
     ok('it was thrown away, and remembered', r?.gone && r.open === 1 && r.off && r.chests[1] && !r.chests[0]);
     const w = await go('saved and read back', async () => { const { purse } = JSON.parse(JSON.stringify(G.save)); return { same: JSON.stringify(purse.field) === JSON.stringify(G.field.save()), n: Object.keys(purse.field.sites).length }; });
     ok('in the save', w?.same && w.n > 0);
+    const key = await go('a keystone does for any lock', async () => {
+      const R = G.field.inside; if (R) { G.walker.pos.copy(R.deck.door.pos); await run(0.2); await tap('KeyE'); await run(0.4); }
+      delete G.field.save().sites[G.field.key(S)]; await recast(); G.pack.all.keystone = 1; const q = P.plan.socket; G.walker.pos.copy(L(0, P.plan.Y + 0.1, 6)); G.walker.vel.set(0, 0, 0); await run(0.3); await walk(L(0, P.plan.Y + 2.2, -10.4), 1, 10); await walk(L(q.x, P.plan.Y + 2.2, q.z + 0.9), 0.8, 5); face(L(q.x, q.y, q.z)); await run(0.1);
+      const act = G.field.act?.label ?? null; await keep('KeyE', 2.2); await until(() => P.works.open >= 1 && P.vault.ready, 20); const left = G.pack.all.keystone ?? 0; return { act, left, at: P.seat.local(G.walker.pos, new V()).toArray(), q, open: P.works.open, in: await below() };
+    });
+    ok('the keystone opened it, and stayed there', key?.open === 1 && key.left === 0 && key.in);
     const h = await go('home from inside', async () => { const n = G.world.fx.children.length; G.board(); await run(1.5); const lampN = G.world.self.uLampN.value; return { mode: G.mode, inside: !!G.field.inside, n, now: G.world.fx.children.length, lampN }; });
     ok('in the ship, and the lights went off down there', h && h.mode !== 'foot' && !h.inside && h.lampN === 0);
     const z = await go('gone in the middle of it', async () => { G.arrive({ ...G.world.sys.star }, 1); await run(1); return { mode: G.mode, places: G.field.places.size }; });

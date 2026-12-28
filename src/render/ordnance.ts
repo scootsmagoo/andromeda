@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, saturate, smoothstep } from '../core/math';
 import type { ShotKind } from '../universe/arms';
+import { Daylight } from './daylight';
 import { patchLit } from './lit';
 import { DEPTH_GLSL } from './shaders/common';
 import { Floating } from './stationkit';
@@ -178,6 +179,7 @@ export class Ordnance {
   private origin = V();
   private lit: Floating;
   private fx: Floating;
+  private day = new Daylight();
   private mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private bufs: THREE.InstancedBufferAttribute[];
   private n = 0;
@@ -203,7 +205,7 @@ export class Ordnance {
     const attr = (g: THREE.InstancedBufferGeometry, name: string, cap: number) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, q); return q; };
     this.bufs = ['aA', 'aB', 'aC', 'aD'].map((k) => attr(quad, k, MOTES));
     const blend = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
-    const { uSunV, uSunE, uStarAmb, uSkyAmb } = world.lit;
+    const { uSunV, uStarAmb } = world.lit, { uSunE, uSkyAmb } = this.day;
     this.mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({ ...blend, uniforms: { ...shared, uVol: { value: world.tex.volume }, uSunV, uSunE, uStarAmb, uSkyAmb }, vertexShader: VERT, fragmentShader: FRAG }));
     const ball = new THREE.IcosahedronGeometry(1, 9), dome = new THREE.InstancedBufferGeometry();
     dome.setAttribute('position', ball.getAttribute('position'));
@@ -584,6 +586,7 @@ export class Ordnance {
 
   private draw(cam: THREE.Vector3, dt: number) {
     this.origin.copy(cam);
+    this.day.update(this.world);
     this.n = 0;
     // Smoke covers what is behind it, so it goes far to near, and light goes over the top.
     const F = this.order;

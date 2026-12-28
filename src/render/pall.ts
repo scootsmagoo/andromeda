@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../core/math';
+import { Daylight } from './daylight';
 import type { PlanetBody } from './planet';
 import { DEPTH_GLSL } from './shaders/common';
 import { Floating } from './stationkit';
@@ -90,6 +91,7 @@ export class Pall {
   private time = { value: 0 };
   private gain = { value: 1 };
   private uUp = { value: new THREE.Vector3(0, 1, 0) };
+  private day = new Daylight();
   private warm = 4;
   private tick = 0;
   /** Which way the wind blows here, planet axes, m/s. */
@@ -102,7 +104,7 @@ export class Pall {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this.bufs = ['aA', 'aB', 'aC', 'aD'].map((k) => { const t = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, t); return t; });
-    const { uSunV, uSunE, uStarAmb, uSkyAmb } = world.lit;
+    const { uSunV, uStarAmb } = world.lit, { uSunE, uSkyAmb } = this.day;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: { ...world.pipe.depthUniforms, uTime: this.time, uGain: this.gain, uUp: this.uUp, uVol: { value: world.tex.volume }, uSunV, uSunE, uStarAmb, uSkyAmb }, vertexShader: VERT, fragmentShader: FRAG }));
     this.mesh.frustumCulled = false;
@@ -165,6 +167,7 @@ export class Pall {
   }
 
   private draw() {
+    this.day.update(this.world);
     const B = this.bits, body = this.body, w = this.world;
     this.at.copy(this.base).applyQuaternion(body.quat).add(body.pos);
     this.group.quaternion.copy(body.quat);

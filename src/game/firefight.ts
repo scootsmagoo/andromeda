@@ -135,6 +135,9 @@ export class Kit {
   mags: Partial<Record<ArmId, number>> = {};
   hull: number = FRAME.hull;
   shield: number = FRAME.shield;
+  /** Shield on top of what everybody has: plates in the suit. */
+  plates = 0;
+  get room() { return FRAME.shield + this.plates; }
   /** Seconds since anything hurt. */
   quiet = 99;
   /** Cheats: nothing hurts, and nothing runs out. */
@@ -146,7 +149,7 @@ export class Kit {
     this.owned.sort((a, b) => SMALL_ARMS.indexOf(SMALL_ARM[a]) - SMALL_ARMS.indexOf(SMALL_ARM[b]));
     this.mags[id] = SMALL_ARM[id].mag;
   }
-  heal() { this.hull = FRAME.hull; this.shield = FRAME.shield; this.quiet = 99; }
+  heal() { this.hull = FRAME.hull; this.shield = this.room; this.quiet = 99; }
   save() { return { owned: [...this.owned], current: this.current }; }
   static load(s?: { owned: ArmId[]; current: ArmId | null } | null): Kit {
     const k = new Kit(), owned = s?.owned.filter((id) => id in SMALL_ARM);
@@ -606,7 +609,7 @@ export class Firefight {
     const k = this.kit;
     k.quiet += dt;
     if (!this.lost) {
-      if (k.quiet > FRAME.rest) k.shield = Math.min(FRAME.shield, k.shield + FRAME.regain * dt);
+      if (k.quiet > FRAME.rest) k.shield = Math.min(k.room, k.shield + FRAME.regain * dt);
       if (k.quiet > FRAME.rest * 1.5) k.hull = Math.min(FRAME.hull, k.hull + FRAME.mend * dt);
       this.shoot(dt, inp);
     }

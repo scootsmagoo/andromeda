@@ -21,6 +21,8 @@ export class Walker {
   grounded = true;
   swimming = false;
   fuel = 1;
+  /** How many times the ordinary jetpack this one holds. */
+  tank = 1;
   jetting = false;
   /** Camera over the shoulder. */
   third = true;
@@ -131,7 +133,7 @@ export class Walker {
     this.jetting = !this.grounded && inp.jet && this.fuel > 0 && !inp.jump && on.ceiling(this.pos) - on.floor(this.pos) > LOFT;
     if (this.jetting) {
       v = Math.min(v + (g + 11) * dt, 9);
-      this.fuel = Math.max(0, this.fuel - dt / 3.4);
+      this.fuel = Math.max(0, this.fuel - dt / (3.4 * this.tank));
     } else if (this.grounded) this.fuel = Math.min(1, this.fuel + dt / 1.4);
     if (!this.grounded) v -= g * dt;
     if (on.station && on.height(this.pos) > on.floor(this.pos) + 9 && v > 0) v = 0; // Nobody needs to go higher than that indoors.

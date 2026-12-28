@@ -296,6 +296,10 @@ export class Audio {
     // A barrel going round, a charge going up, and somewhere warm.
     const whirr = gain(0, sfx), wo = osc('sawtooth', 70, filter('lowpass', 900, 0.7, whirr)), chg = gain(0, sfx), co = osc('triangle', 160, chg), burn = gain(0, sfx);
     loop(brown, filter('bandpass', 520, 0.6, burn), 1.2); set.whirr = whirr.gain; set.whirrF = wo.frequency; set.charge = chg.gain; set.chargeF = co.frequency; set.burn = burn.gain;
+    {
+      const cut = gain(0, sfx), cf = osc('sawtooth', 118, filter('lowpass', 1500, 0.8, cut)), low = gain(0, sfx), hf = osc('triangle', 59, low), sizz = gain(0, sfx), sf = filter('bandpass', 1700, 0.55, sizz), high = gain(0, sfx), wf = osc('triangle', 700, high);
+      loop(white, sf, 0.9); Object.assign(set, { cut: cut.gain, cutF: cf.frequency, cutHum: low.gain, cutHumF: hf.frequency, sizz: sizz.gain, sizzF: sf.frequency, squeal: high.gain, squealF: wf.frequency });
+    }
     // Bodywork along a wall, and four pads that would rather be going the other way.
     const scrape = gain(0, sfx), sf = filter('bandpass', 2300, 1.4, scrape);
     loop(white, sf, 1.3); loop(brown, filter('bandpass', 420, 2, gain(1.4, scrape)), 2.2);
@@ -928,6 +932,47 @@ export class Audio {
     this.to('charge', charge > 0.01 ? 0.02 + 0.045 * charge : 0, 0.03); this.to('chargeF', 160 * 2 ** (charge * 3.2), 0.03);
     this.to('burn', 0.2 * saturate(fire), 0.12);
   }
+  // ---- Mining: the cutter, the rock, and what comes of it.
+  /** Every frame. `bite` is how well it is eating, `heat` how long there is left of that. */
+  cutter(on: number, bite: number, heat: number) {
+    if (this.now() === null) return;
+    this.to('cut', on ? 0.028 + 0.02 * bite : 0, on ? 0.03 : 0.07); this.to('cutF', 118 + 96 * bite + 60 * heat, 0.08);
+    this.to('cutHum', on ? 0.05 + 0.03 * bite : 0, 0.05); this.to('cutHumF', 59 + 48 * bite, 0.1);
+    this.to('sizz', on ? 0.035 + 0.2 * bite : 0, 0.05); this.to('sizzF', 1700 + 2600 * bite, 0.12);
+    this.to('squeal', on * Math.max(0, heat - 0.55) * 0.055, 0.05); this.to('squealF', 700 + 1500 * heat, 0.05);
+  }
+  cutOn() { const t = this.now(); if (t !== null) { this.play('beam', t, 0.14, { rate: 1.5, secs: 0.3 }); this.tone('sawtooth', 90, 240, t, 0.004, 0.16, 0.04, { cut: 1600 }); } }
+  cutHot() { const t = this.now(); if (t !== null) { this.play('gas', t, 0.34, { rate: 0.9 }); this.tone('square', 520, 150, t, 0.003, 0.34, 0.05, { cut: 1500 }); this.hiss(false, 'highpass', 3600, 1800, 0.7, t, 0.01, 1.5, 0.12, 0.1); } }
+  /** A piece of rock giving up. */
+  crack(near: number, crystal: boolean, size: number) {
+    const t = this.now();
+    if (t === null || near < 0.04) return;
+    const v = near * clamp(0.45 + 0.4 * size, 0.4, 1), pan = rand(-0.25, 0.25);
+    this.play('thud', t, 0.5 * v, { near, rate: rand(0.62, 0.85), pan }); this.hiss(false, 'bandpass', rand(1500, 2400), 420, 0.9, t, 0.001, 0.13, 0.34 * v, 0.12, pan);
+    this.hiss(true, 'lowpass', 900, 140, 0.6, t + 0.02, 0.004, 0.55, 0.5 * v, 0.15, pan); this.tone('sine', 88, 34, t, 0.002, 0.24, 0.3 * v, { pan });
+    for (let i = 0; i < 5; i++) this.hiss(false, 'bandpass', rand(900, 2800), rand(400, 900), 2.2, t + 0.08 + 0.55 * Math.random(), 0.001, rand(0.03, 0.09), rand(0.04, 0.12) * v, 0.1, clamp(pan + rand(-0.5, 0.5), -1, 1));
+    if (crystal) for (let i = 0; i < 7; i++) { const h = rand(1500, 4600); this.tone('sine', h, h * 0.985, t + rand(0, 0.35), 0.001, rand(0.15, 0.6), 0.03 * v, { hall: 0.35, pan: rand(-0.5, 0.5) }); }
+  }
+  private pebbled = 0;
+  pebble(v: number, crystal: boolean) {
+    const t = this.now();
+    if (t === null || v < 0.04 || t - this.pebbled < 0.045) return;
+    this.pebbled = t;
+    if (crystal) this.tone('sine', rand(2200, 4200), 2000, t, 0.001, 0.12, 0.03 * v, { hall: 0.2, pan: rand(-0.4, 0.4) }); else this.hiss(false, 'bandpass', rand(700, 1500), 380, 2, t, 0.001, 0.05, 0.2 * v, 0.05, rand(-0.4, 0.4));
+  }
+  private picked = 0; private rung = 0;
+  /** Something into the pack: a run of them climbs a scale, and dearer things ring longer. */
+  pick(worth: number) {
+    const t = this.now();
+    if (t === null) return;
+    this.rung = t - this.picked < 1.1 ? Math.min(this.rung + 1, 9) : 0;
+    this.picked = t;
+    const f = 440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][this.rung]! / 12);
+    this.tone('triangle', f, f, t, 0.003, 0.13, 0.075, { hall: 0.12 });
+    if (worth > 40) this.tone('sine', f * 2, f * 2, t + 0.03, 0.003, 0.4, 0.035, { hall: 0.4 });
+  }
+  /** A charge that is thinking about it. `k` 0 to 1. */
+  fuse(near: number, k: number) { const t = this.now(); if (t !== null) this.tone('square', 900 + 700 * k, 900 + 700 * k, t, 0.002, 0.06, 0.07 * near ** 0.7, { cut: 3200, hall: 0.05 }); }
   /** A shot of yours went home. */
   strike(down: boolean) {
     const t = this.now();

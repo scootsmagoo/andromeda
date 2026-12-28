@@ -1,0 +1,26 @@
+.item-pic { display: inline-block; width: 32px; height: 32px; flex: none; }
+.item-pic svg { display: block; width: 100%; height: 100%; }
+.pops { position: absolute; left: calc(50% + 120px); top: calc(50% + 40px); display: grid; gap: 4px; }
+.pop { display: flex; align-items: center; gap: 8px; font-size: 19px; transition: opacity 0.4s, transform 0.4s; }
+.pop .item-pic { width: 26px; height: 26px; }
+.pop b { color: var(--gold); font-weight: 600; min-width: 26px; }
+.pop.hop { animation: hop 0.22s ease-out; }
+.pop.gone { opacity: 0; transform: translateY(-10px); }
+@keyframes hop { 0% { transform: scale(1.22); } 100% { transform: none; } }
+.cutter { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; transition: opacity 0.15s; }
+.cutter.on { opacity: 1; }
+.cutter svg { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; overflow: visible; }
+.cutter .ring { fill: none; stroke: rgb(243 238 230 / 0.75); stroke-width: 1.5; }
+.cutter .heat { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; }
+.cutter .left { fill: none; stroke: var(--blue); stroke-width: 2; }
+.cutter .dot { fill: var(--ink); }
+.cutter.seam .ring, .cutter.seam .dot { stroke: #ffe08a; fill: none; }
+.cutter.seam .dot { fill: #ffe08a; }
+.cutter.hot .heat { stroke: var(--red); }
+.cutter.hot svg { animation: shiver 0.09s infinite; }
+@keyframes shiver { 0% { transform: translate(0.8px, -0.6px); } 50% { transform: translate(-0.8px, 0.6px); } }
+.cutter p { position: absolute; left: -130px; width: 260px; top: 42px; text-align: center; font-size: 16px; line-height: 1.2; }
+.cutter p b { font-weight: 600; display: block; }
+.cutter p small { font-size: 14px; color: var(--dim); }
+.cutter.seam p small { color: #ffe08a; }
+.cutter.hot p small { color: var(--red); }

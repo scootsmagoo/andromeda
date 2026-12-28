@@ -2625,7 +2625,7 @@ export class Game {
     const A = this.armed, up = this.mode === 'foot' && A.drawn;
     if (this.mode === 'foot' && (A.drawn || (this.boarding.inside && !this.boarding.guest))) {
       const s = A.status;
-      h.setGauges({ shield: A.kit.shield / FRAME.shield, hull: A.kit.hull / FRAME.hull, energy: s.rounds / s.mag, power: 'Rounds', missiles: null, note: `${s.name}, ${s.rounds} of ${s.mag}`, hot: true });
+      h.setGauges({ shield: A.kit.shield / A.kit.room, hull: A.kit.hull / FRAME.hull, energy: s.rounds / s.mag, power: 'Rounds', missiles: null, note: `${s.name}, ${s.rounds} of ${s.mag}`, hot: true });
     }
     const m = up ? A.mark() : null;
     h.setCross(up && !A.scoped && !this.talk.isOpen ? { px: (Math.tan(A.fight?.spread ?? 0.02) / Math.tan((this.world.camera.fov * Math.PI) / 360)) * innerHeight / 2, on: !!m, hit: A.hit, head: A.hitKind === 'head' } : null);

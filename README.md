@@ -77,6 +77,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Precision** (`src/render/world.ts`). Positions are doubles. The camera stays at the origin and everything is drawn relative to it, with a logarithmic depth buffer.
 - **Planets** (`src/render/planet.ts`, `src/workers`). A cube-sphere quadtree of terrain chunks built in web workers. The same height function drives physics.
 - **You** (`src/render/android*.ts`, `tools/models/android*.py`). The android is modelled in code: distance fields for the shell and the machinery, a jacket dropped on it by Blender's cloth solver, all baked to one skinned mesh and three maps in `src/assets`. `python tools/models/android.py` with `bpy`, scikit-image, scipy and Pillow installed builds it again in a few minutes. If the files cannot be fetched, a plainer body is grown on the spot.
+- **Everybody else** (`src/render/figures.ts`, `figure-*.ts`, `crowd.ts`, `tools/models/people*`). Nineteen dressed bodies and sixteen heads that mix, in three sizes for near and far, cut down from MakeHuman's public domain models. They walk and run the way somebody once did in a recording studio, and everything else (sitting, carrying, talking with their hands) is worked out on top. Poses go to the graphics card as one texture, so a street of two hundred is a few dozen draws.
 - **Air, sea and clouds** (`src/render/shaders/composite.ts`). Drawn from the depth buffer after the scene, with one set of formulas from orbit down to the beach.
 - **Night sky** (`src/render/shaders/galaxy.ts`). The real galaxy model ray marched from wherever you are. Nearby stars in the sky are the ones on the map.
 - **Cities** (`src/universe/citylayout.ts`, `src/render/city*.ts`). A street grid over the whole planet decides every block. The ground shader paints the same plan from orbit that is built in 3D as you come down, and you collide with those buildings. Every town has a temper (`citylook.ts`), neighbourhoods, a cluster of towers and one landmark (`cityforms.ts`, `landmarks.ts`). What stands in its streets and squares comes from `streetplan.ts`, who walks there from `src/game/streetlife.ts`. `tools/citylook.mjs` takes stills of any of it.
@@ -99,7 +100,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Colonies** (`src/universe/colony.ts`, `colonyplan.ts`, `src/render/settlement.ts`, `colonykit.ts`, `src/game/homestead.ts`). The rules are plain arithmetic on fifteen-second ticks, so a colony you have not visited for an hour catches up in one go. Buildings stand on the real ground, light the grass at night, and can all be walked into or round.
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
-- **Ship, plants, creatures and sound.** All made in code. There are no asset files.
+- **Ship, plants, creatures and sound.** All made in code. The only asset files are Claude's body and the people of the towns.
 
 ## Automated playtest
 
@@ -112,7 +113,14 @@ SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
 SHOTS=shots node tools/shot.mjs tools/cities.mjs travel drive-city quarter-city people favour-noodles
 SHOTS=shots node tools/shot.mjs tools/impact.mjs house mid tower scrape safe back
+SHOTS=shots node tools/shot.mjs tools/crash.mjs
+SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/war.mjs shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 ```
+
+## Credits
+
+- The people are made from the [MakeHuman](http://www.makehumancommunity.org/) base mesh, targets, clothes, hair and skins, released under CC0 by the MakeHuman community.
+- Their walks and runs come from the Carnegie Mellon University motion capture database, [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), created with funding from NSF EIA-0196217. They were taken from the copy in [ara3d](https://www.npmjs.com/package/ara3d) (MIT).

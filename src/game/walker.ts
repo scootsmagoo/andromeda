@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { clamp, damp, saturate } from '../core/math';
+import { clamp, damp, saturate, smoothstep } from '../core/math';
 import type { AndroidPose } from '../render/android';
 import { lookQuat } from './flight';
 import type { Footing } from './footing';
+import { SWIM, stroke, surge, swell } from './swimming';
 
 const V = () => new THREE.Vector3();
 const EYE = 1.68;
@@ -45,6 +46,12 @@ export class Walker {
   onStep: () => void = () => {};
   onLand: (v: number) => void = () => {};
   onJump: () => void = () => {};
+  /** Into the water or out of it, how fast. */
+  onWater: (into: boolean, speed: number) => void = () => {};
+  /** Metres of water over the eyes, 0 with the head out. */
+  under = 0;
+  /** Lying in the water: nose up, and over to the right. Radians. */
+  private lie = { tilt: 0, bank: 0 }; private haul = 0; private clock = 0; private dip = 0; private nudge = 0;
 
   constructor(readonly on: Footing) {}
 
@@ -53,7 +60,7 @@ export class Walker {
     this.on.toLocal(world, this.pos);
     const up = this.on.up(this.pos, V());
     const f = this.on.floor(this.pos);
-    if (f > -Infinity) this.on.setHeight(this.pos, f);
+    if (f > -Infinity) this.on.setHeight(this.pos, f < this.on.sea ? Math.max(f, Math.min(this.on.height(this.pos), this.on.sea)) : f);
     this.fwd.copy(look).applyQuaternion(this.on.quat.clone().invert());
     this.fwd.addScaledVector(up, -this.fwd.dot(up)).normalize();
     this.face.copy(this.fwd);
@@ -87,6 +94,10 @@ export class Walker {
   get dazed() { return this.daze > 0; }
   /** Turns a body that has been knocked down, about its middle. World space. */
   flop(pos: THREE.Vector3, quat: THREE.Quaternion) {
+    if (Math.abs(this.lie.tilt) + Math.abs(this.lie.bank) > 0.004) {
+      const u = this.on.up(this.pos, V()).applyQuaternion(this.on.quat), f = V().set(0, 0, -1).applyQuaternion(quat), q = new THREE.Quaternion().setFromAxisAngle(V().copy(f).cross(u).normalize(), this.lie.tilt).multiply(new THREE.Quaternion().setFromAxisAngle(f, this.lie.bank)), mid = V().copy(u).multiplyScalar(SWIM.middle);
+      pos.add(mid).sub(mid.applyQuaternion(q)); quat.premultiply(q);
+    }
     if (Math.abs(this.roll) < 0.01) return;
     const up = this.on.up(this.pos, V()).applyQuaternion(this.on.quat), q = new THREE.Quaternion().setFromAxisAngle(V().copy(this.over).applyQuaternion(this.on.quat), this.roll), mid = V().copy(up).multiplyScalar(0.95);
     pos.add(mid).sub(mid.clone().applyQuaternion(q)).addScaledVector(up, this.grounded ? -0.72 * Math.abs(Math.sin(this.roll)) : 0);
@@ -100,7 +111,7 @@ export class Walker {
     return this.vel.length();
   }
 
-  update(dt: number, inp: { lookX: number; lookY: number; x: number; z: number; sprint: boolean; jump: boolean; jet: boolean }) {
+  update(dt: number, inp: { lookX: number; lookY: number; x: number; z: number; sprint: boolean; jump: boolean; jet: boolean; down?: boolean }) {
     if (this.daze > 0) {
       this.daze -= dt;
       const down = this.daze > 0.7;
@@ -115,10 +126,14 @@ export class Walker {
     this.pitch = clamp(this.pitch - inp.lookY, -1.5, 1.5);
     const right = this.fwd.clone().cross(up);
     const g = on.gravity;
+    if (on.sea > -Infinity) {
+      if (on.floor(this.pos) < on.sea && (this.swimming ? on.height(this.pos) < on.sea + 0.5 : on.height(this.pos) <= on.sea) && this.swim(dt, inp, up, right)) return;
+      this.dryOff(dt);
+    }
 
     const wish = V().addScaledVector(this.fwd, inp.z).addScaledVector(right, inp.x);
     if (wish.lengthSq() > 1) wish.normalize();
-    const pace = this.swimming ? 2.6 : inp.sprint ? 9.5 : 4.8;
+    const pace = inp.sprint ? 9.5 : 4.8;
     wish.multiplyScalar(pace);
     const vy = this.vel.dot(up);
     const flat = this.vel.clone().addScaledVector(up, -vy);
@@ -174,9 +189,8 @@ export class Walker {
         this.lost = 0;
       }
     } else this.lost = 0;
-    const floor = Math.max(ground === -Infinity ? on.height(this.pos) : ground, on.sea);
+    const floor = ground === -Infinity ? on.height(this.pos) : ground;
     let alt = on.height(this.pos);
-    this.swimming = ground < on.sea;
     if (alt <= floor || (this.grounded && alt - floor < 0.55 && v <= 0.1)) {
       if (!this.grounded) {
         if (v < -2.5) this.onLand(saturate(-v / 16));
@@ -215,12 +229,71 @@ export class Walker {
     p.grounded = this.grounded;
     p.vy = v;
     p.jet = this.jetting;
-    p.swim = this.swimming;
+    p.swim = false;
     const yaw = Math.atan2(this.face.clone().cross(this.fwd).dot(up), this.face.dot(this.fwd));
     // Nobody looks straight behind themselves for long.
     p.lookYaw = Math.abs(yaw) > 2 ? 0 : clamp(yaw, -1.2, 1.2);
     p.lookPitch = clamp(this.pitch, -0.7, 0.7);
     p.crouch = this.squash;
+  }
+
+  /** In deep enough to swim. False if they have just jumped out of it. */
+  private swim(dt: number, inp: Parameters<Walker['update']>[1], up: THREE.Vector3, right: THREE.Vector3): boolean {
+    const on = this.on, wave = on.body?.view.wave ?? 0, L = this.lie, v = this.vel, was = V().copy(this.pos), h0 = on.height(was);
+    this.clock += dt;
+    if (!this.swimming) { this.swimming = true; this.grounded = this.jetting = false; this.onWater(true, Math.max(0.4, -v.dot(up))); }
+    const deep = on.sea + swell(was, this.clock, wave) - h0;
+    if (inp.jump && deep < 0.5 && on.ceiling(was) > 1.5) {
+      // Out like a cork, and the jetpack can take it from there.
+      v.addScaledVector(up, 4.6 - v.dot(up)); this.swimming = false; this.onWater(false, 4); return false;
+    }
+    if (deep < -0.42 && v.dot(up) > 2.2) { this.swimming = false; this.onWater(false, v.dot(up)); return false; }
+    const ahead = this.fwd.clone().applyAxisAngle(right, this.pitch), lift = (inp.jet ? 1 : 0) - (inp.down ? 1 : 0);
+    const trying = stroke(v, { ahead, right, up, z: inp.z, x: inp.x, lift, rush: inp.sprint, deep, gravity: on.gravity }, dt);
+    this.fuel = Math.min(1, this.fuel + dt / 3);
+    this.pos.addScaledVector(v, dt).addScaledVector(surge(was, up, deep, this.clock, wave, V()), dt);
+    on.collide(this.pos, 0.45);
+    const lid = on.ceiling(this.pos) - HEAD;
+    if (on.height(this.pos) > lid) { on.setHeight(this.pos, Math.max(lid, Math.min(h0, lid + 0.02))); if (v.dot(up) > 0) v.addScaledVector(up, -v.dot(up)); }
+    let ground = on.floor(this.pos), h = on.height(this.pos), rest = false;
+    if (ground - h > 0.9 + v.length() * dt * 2.5) {
+      // A wall. From the top, with something to push for and not too high, it is a way out.
+      const high = ground - on.sea - SWIM.float;
+      this.pos.copy(was);
+      const out = v.clone(); out.addScaledVector(up, -out.dot(up));
+      if (deep < 1 && trying > 0.3 && high < SWIM.ledge && inp.z > 0) {
+        this.haul = Math.max(this.haul, h0) + 3.1 * dt; h = Math.min(this.haul, ground + 0.02);
+        on.setHeight(this.pos, h); v.addScaledVector(up, -v.dot(up));
+        if (h >= ground - 0.35) { this.pos.addScaledVector(out.normalize(), 0.45); on.setHeight(this.pos, Math.max(h, on.floor(this.pos))); this.swimming = false; this.grounded = true; this.haul = 0; this.onWater(false, 1); }
+      } else { this.haul = 0; v.addScaledVector(out, -1); on.setHeight(this.pos, Math.max(h0 + v.dot(up) * dt, on.floor(was))); }
+      h = on.height(this.pos); ground = on.floor(this.pos);
+    } else {
+      if (deep < 0.2) this.haul = 0;
+      if (h < ground + 0.02) { on.setHeight(this.pos, (h = Math.max(h, ground))); const u = v.dot(up); if (u < 0) v.addScaledVector(up, -u); rest = trying < 0.05 && deep > 0.4; }
+    }
+    if (ground > -Infinity) this.safe.copy(this.pos);
+    this.lost = 0; this.bob *= 0.9; this.squash *= Math.exp(-dt * 6);
+    this.eye += (1.6 - this.eye) * damp(5, dt);
+    this.under = Math.max(0, -(h + this.eye));
+
+    // The body lies along the way it is going, and stands up again when it is going nowhere.
+    const vy = v.dot(up), fast = v.length(), flat = v.clone().addScaledVector(up, -vy), s = flat.length(), go = smoothstep(0.4, 1.6, fast), under = smoothstep(0.1, 0.8, deep);
+    const aim = this.third && this.ready < 0.5 ? (s > 0.5 ? flat.divideScalar(s) : this.face) : this.fwd;
+    this.face.addScaledVector(up, -this.face.dot(up)).normalize();
+    const turn = Math.atan2(V().copy(this.face).cross(aim).dot(up), this.face.dot(aim));
+    this.face.applyAxisAngle(up, turn * damp(this.third ? 3.4 : 30, dt)).normalize();
+    L.tilt += (go * under * Math.atan2(vy, Math.max(s, 0.01)) - L.tilt) * damp(4, dt);
+    L.bank += (go * clamp(-turn * 0.9, -0.7, 0.7) - L.bank) * damp(3, dt);
+    const p = this.pose, yaw = Math.atan2(V().copy(this.face).cross(this.fwd).dot(up), this.face.dot(this.fwd));
+    p.speed = rest ? 0 : fast; p.forward = 1; p.strafe = 0; p.grounded = rest; p.vy = vy; p.jet = false; p.swim = !rest;
+    p.dive = under; p.rush = inp.sprint && trying > 0.1 ? 1 : 0; p.effort = trying;
+    p.lookYaw = Math.abs(yaw) > 2 ? 0 : clamp(yaw, -1.2, 1.2); p.lookPitch = clamp(this.pitch - L.tilt, -0.7, 0.9); p.crouch = 0;
+    return true;
+  }
+  private dryOff(dt: number) {
+    this.under = 0; this.haul = 0;
+    if (this.swimming) { this.swimming = false; if (this.on.floor(this.pos) >= this.on.sea) { this.grounded = true; this.onWater(false, 0.6); } }
+    const k = 1 - damp(8, dt); this.lie.tilt *= k; this.lie.bank *= k; this.pose.rush = this.pose.effort = 0;
   }
 
   /** Feet in world space. */
@@ -252,6 +325,14 @@ export class Walker {
       this.boom = free < this.boom ? free : this.boom + (free - this.boom) * (dt > 0 ? damp(4, dt) : 1);
       this.squeezed = this.boom < (this.squeezed ? 1.25 : 0.9);
       if (!this.squeezed) eye.addScaledVector(out, this.boom);
+    }
+    if (this.on.sea > -Infinity && (this.swimming || this.dip > 0.01)) {
+      // The camera keeps to the side of the surface that the head is on.
+      const h = this.on.height(eye), dive = this.swimming && this.under > 0.12;
+      this.dip += ((this.swimming ? 1 : 0) - this.dip) * damp(5, dt);
+      const want = !this.third || this.squeezed ? 0 : dive ? Math.min(0, -0.42 - h) : this.swimming ? Math.max(0, 0.3 - h) : 0;
+      this.nudge += (want - this.nudge) * (dt > 0 ? damp(7, dt) : 1);
+      this.on.setHeight(eye, h + this.nudge);
     }
     pos.copy(eye).applyQuaternion(this.on.quat).add(this.on.pos);
     lookQuat(f, up, quat);

@@ -199,7 +199,7 @@ export class Audio {
     dr.connect(fb).connect(damp);
     dl.connect(gain(0.5, hall));
 
-    const sfx = gain(0.9, out), music = gain(0.8, out);
+    const muff = filter('lowpass', 20000, 0.3, out), sfx = gain(0.9, muff), music = gain(0.8, out);
     sfx.connect(gain(0.12, hall));
 
     const white = this.noise(ctx, 3.7, false), brown = this.noise(ctx, 7.3, true);
@@ -269,7 +269,10 @@ export class Audio {
       osc('sine', f, m);
       loop(cut > 1000 ? white : brown, filter('lowpass', cut, 0.3, cut > 1000 ? gain(0.13, g) : g), rate);
     }
-    set.sea = sea.gain;
+    set.sea = sea.gain; set.muff = muff.frequency;
+    // Under it: a weight of water, and something a very long way off that may be an engine.
+    const deep = gain(0, out), dq = filter('lowpass', 150, 0.7, deep), dm = gain(0.5, dq); loop(brown, dq, 0.55); loop(brown, filter('bandpass', 420, 1.2, gain(0.16, deep)), 0.8);
+    osc('sine', 41, dm); osc('sine', 61.7, gain(0.22, dq)); osc('sine', 0.043, gain(0.35)).connect(dm.gain); set.deep = deep.gain; set.deepF = dq.frequency;
     // A town: tyres and fans a street away, and a crowd whose words cannot be made out.
     const hum = gain(0, sfx), swell = gain(1, hum);
     loop(brown, filter('lowpass', 210, 0.4, swell), 0.9);
@@ -1229,6 +1232,18 @@ export class Audio {
   spout(k: number, near: number) { const t = this.now(); if (t === null || near < 0.03) return; if (k < 0.5) { for (let i = 0; i < 7; i++) this.tone('sine', 90 + rand(0, 90), 210 + rand(0, 140), t + i * 0.13, 0.01, 0.09, 0.12 * near); return; } this.hiss(false, 'bandpass', 480, 2600, 0.5, t, 0.12, 2.6, 0.4 * near, 0.35); this.hiss(true, 'lowpass', 260, 90, 0.6, t, 0.05, 2.4, 1.1 * near, 0.3); }
   purr() { const t = this.now(); if (t === null) return; for (let i = 0; i < 44; i++) this.hiss(true, 'bandpass', i % 22 < 11 ? 190 : 150, 110, 2, t + i * 0.042, 0.006, 0.03, 0.42); }
   mew(seed: number) { const t = this.now(); if (t === null) return; const f = 560 + (seed % 5) * 60; this.tone('sawtooth', f, f * 1.5, t, 0.06, 0.16, 0.035, { cut: 2200 }); this.tone('sawtooth', f * 1.5, f * 0.85, t + 0.16, 0.03, 0.34, 0.04, { cut: 1800, hall: 0.15 }); }
+  /** Every frame in or near the sea: 0 in the air to 1 with the head under, and metres down. */
+  dive(k: number, deep: number) { if (this.now() === null) return; this.to('muff', k > 0.02 ? 20000 * Math.pow(0.045, k) * (1 - 0.35 * Math.min(1, deep / 200)) : 20000, 0.07); this.to('deep', k * (0.2 + 0.24 * Math.min(1, deep / 150)), 0.25); this.to('deepF', 190 - 90 * Math.min(1, deep / 200), 0.5); }
+  /** A few bubbles, by the size of them. */
+  bubbles(n: number, near = 1) { const t = this.now(); if (t === null || near < 0.03) return; for (let i = 0; i < n; i++) { const f = rand(320, 980); this.tone('sine', f, f * rand(1.5, 2.3), t + rand(0, 0.05 + n * 0.035), 0.004, rand(0.04, 0.09), rand(0.03, 0.07) * near, { pan: rand(-0.4, 0.4) }); } }
+  /** In at the top, and what follows one down. `k` 0 to 1. */
+  plunge(k: number) { const t = this.now(); if (t === null) return; this.splash(0.4 + 0.6 * k); this.play('splash', t, 0.3 + 0.4 * k, { rate: 0.8 }); this.hiss(true, 'lowpass', 900, 160, 0.6, t, 0.02, 0.5 + 0.7 * k, 0.7 * k + 0.15); this.bubbles(5 + Math.round(9 * k)); }
+  /** Plates finding out how deep it is. */
+  groan(k: number) { const t = this.now(); if (t === null) return; const f = rand(58, 96); this.tone('sawtooth', f, f * rand(0.72, 1.3), t, 0.18, 0.7 + k, 0.1 + 0.13 * k, { cut: 520, hold: 0.2, hall: 0.35 }); this.tone('triangle', f * 3.02, f * 2.5, t + 0.05, 0.1, 0.6, 0.05 + 0.05 * k, { cut: 900, hall: 0.35 }); if (k > 0.5) this.hiss(false, 'bandpass', 620, 1100, 7, t + 0.12, 0.02, 0.2, 0.3 * k, 0.3); }
+  /** One of the large ones, saying where it is. */
+  song(near: number, big: number, seed: number) { const t = this.now(); if (t === null || near < 0.03) return; const f = (150 + (seed % 7) * 17) / (0.6 + big); let at = t; for (let i = 0; i < 3; i++) { const a = f * [1, 1.5, 0.75, 1.25][(seed + i * 5) % 4]!, b1 = f * [0.7, 1.9, 1.1, 0.55][(seed * 3 + i) % 4]!, d = 0.9 + ((seed >> i) % 4) * 0.35; this.tone('sine', a, b1, at, 0.3, d, 0.17 * near, { hall: 0.9, hold: d * 0.4, pan: rand(-0.3, 0.3) }); this.tone('triangle', a * 2.01, b1 * 2, at + 0.05, 0.3, d, 0.035 * near, { hall: 0.9, cut: 900 }); at += d * 1.15; } }
+  /** A question put to the dark, and later the answer: `near` 0 is the asking. */
+  sonar(near = 0) { const t = this.now(); if (t === null) return; if (!near) { this.tone('sine', 1180, 1165, t, 0.004, 1.5, 0.13, { hall: 0.9 }); this.tone('sine', 1770, 1750, t, 0.004, 0.5, 0.03, { hall: 0.8 }); } else this.tone('sine', 960 + 300 * near, 930 + 300 * near, t, 0.01, 0.5, 0.05 * near + 0.012, { hall: 0.9, pan: rand(-0.5, 0.5) }); }
   splash(k: number) { const t = this.now(); if (t === null) return; this.hiss(false, 'bandpass', 900, 2400, 0.7, t, 0.01, 0.16 + 0.3 * k, 0.12 + 0.2 * k, 0.1); for (let i = 0; i < 5; i++) this.tone('sine', 500 + rand(0, 500), 900 + rand(0, 700), t + 0.05 + i * 0.06, 0.005, 0.06, 0.03); }
   coin() { const t = this.now(); if (t === null) return; for (const [f, d] of [[2637, 0], [3951, 0.07]] as const) this.tone('triangle', f, f, t + d, 0.002, 0.4, 0.04, { hall: 0.3 }); }
   /** A few bars of something, out of a small speaker. */

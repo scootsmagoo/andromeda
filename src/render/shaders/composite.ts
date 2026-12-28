@@ -1,6 +1,7 @@
 import { DEPTH_GLSL, NOISE_GLSL } from './common';
 import { SCAR_AIR } from './scar';
 import { TRACE_GLSL } from './finish';
+import { UNDER_GLSL } from './under';
 
 /**
  * Planet composite. Runs over the finished scene and adds, from the depth buffer:
@@ -170,7 +171,7 @@ uniform int uSteps;
 uniform float uScan; // radius of the scan pulse, metres; negative when idle
 ${TRACE_GLSL}
 ${NOISE_GLSL}
-${PLANET_PARS}
+${PLANET_PARS.replace('uR, uAlt;', 'uR, uAltU; float uAlt;')}
 ${CLOUD_FIELD}
 ${SCAR_AIR}
 
@@ -236,7 +237,9 @@ vec3 waveNormal(vec3 tile, vec3 upL, float dist, out float rough) {
   return normalize(upL - g * 0.42 * uWave * (1.0 - far * 0.88));
 }
 
+${UNDER_GLSL}
 void main() {
+  uAlt = uAltU;
   vec4 src = texture2D(uColor, vUv);
   vec3 col = src.rgb;
   vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
@@ -254,15 +257,17 @@ void main() {
   float surf = dist;
   bool wet = false;
   if (uHasOcean > 0.5) {
-    if (uAlt < 0.0) {
-      // Under water: everything fades into the deep.
-      float path = min(dist, 400.0);
-      float sunUp = max(dot(up0, uSunD), 0.0);
-      vec3 glow = uWaterCol * (uSunE * sunUp * 0.09 + uSkyAmbW * 0.25) * exp(uAlt * 0.03);
-      vec3 k = exp(-uAbsorb * path * 1.3);
-      gl_FragColor = vec4(col * k + glow * (1.0 - k), 1.0);
+    // The eye is a lens a hand wide, so it can be half under.
+    float lens = uAlt + dot(rd, up0) * 0.2;
+    if (abs(uAlt) < 0.5) { vec2 q = flatAt(rd * 0.6); lens += 0.03 * sin(q.x * 9.0 + uTime * 2.3) + 0.022 * sin(q.y * 14.0 - uTime * 3.1) + 0.012 * sin((q.x + q.y) * 27.0 + uTime * 4.0); }
+    if (lens < 0.0) {
+      uAlt = min(uAlt, -0.03);
+      col = undersea(col, rd, vd, dist);
+      // Water climbs a little way up the glass.
+      gl_FragColor = vec4(col * (1.0 - 0.55 * smoothstep(-0.03, -0.004, lens)) + uScat * (uSunE * max(dot(up0, uSunD), 0.0) + uSkyAmbW) * 0.2 * smoothstep(-0.012, -0.002, lens), 1.0);
       return;
     }
+    if (uAlt < 0.03) { uAlt = 0.03; ground = shell(rd, 0.0, g0, g1); }
     if (ground && g0 > 0.0 && g0 < dist) {
       wet = true;
       vec3 p = rd * g0 - uC;
@@ -315,6 +320,8 @@ void main() {
         float swash = 0.5 + 0.5 * sin(depth * 2.6 + uTime * 1.1 + TRI(128.0) * 14.0);
         float foam = smoothstep(2.4, 0.0, depth) * smoothstep(0.38, 0.72, TRI(16.0) * 0.75 + swash * 0.42);
         foam *= 1.0 - smoothstep(6000.0, 30000.0, g0);
+        // Surf is for beaches: a swimmer close by is no beach.
+        if (g0 < 60.0) { vec3 bp = rd * dist, bn = normalize(cross(dFdx(bp), dFdy(bp))); foam *= mix(smoothstep(0.7, 0.92, abs(dot(bn, up))), 1.0, smoothstep(30.0, 60.0, g0)); }
         w = mix(w, (E * max(muS, 0.0) + sky) * 0.26, clamp(foam, 0.0, 1.0) * 0.85);
       }
       // Boiling water over a fresh wound.

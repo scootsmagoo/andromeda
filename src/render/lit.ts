@@ -28,13 +28,15 @@ export interface LitUniforms {
   uShine: { value: THREE.Color };
   /** Straight up where the camera is, view space: what still water and polished floors are square to. */
   uUpV: { value: THREE.Vector3 };
+  /** Daylight lost per metre down, by colour, while the eye is under water (`w` 1). See undersea.ts. */
+  uSea: { value: THREE.Vector4 };
   /** Lamps on the ground: view-space place and reach, and how bright. */
   uLampN: { value: number }; uLamp: { value: THREE.Vector4[] }; uLampC: { value: THREE.Vector3[] };
 }
 export const makeLit = (): LitUniforms => ({
   uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
   uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
-  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSea: { value: new THREE.Vector4() }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
 });
 
 interface Hooks {

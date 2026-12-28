@@ -1798,7 +1798,7 @@ export class Game {
       lookX: i.dx * k + ((i.held('ArrowRight') ? 1 : 0) - (i.held('ArrowLeft') ? 1 : 0)) * dt * 1.8,
       lookY: (i.dy * k + ((i.held('ArrowDown') ? 1 : 0) - (i.held('ArrowUp') ? 1 : 0)) * dt * 1.2) * (this.save.invertY ? -1 : 1),
       x: (i.held('KeyD') ? 1 : 0) - (i.held('KeyA') ? 1 : 0), z: (i.held('KeyW') ? 1 : 0) - (i.held('KeyS') ? 1 : 0),
-      sprint: !aiming && i.held('ShiftLeft', 'ShiftRight'), jump: i.pressed('Space'), jet: i.held('Space'),
+      sprint: !aiming && i.held('ShiftLeft', 'ShiftRight'), jump: i.pressed('Space'), jet: i.held('Space'), down: i.held('KeyC'),
     });
     this.audio.jet(w.jetting);
     if (this.cabin.inside) this.govern();
@@ -2002,7 +2002,7 @@ export class Game {
   private stepBuild(w: Walker, feet: THREE.Vector3): boolean {
     const i = this.input, H = this.homes, b = w.on.body, c = b && H.here?.body === b ? H.at(feet, 0) : null;
     if (H.building && (!c || this.mode !== 'foot')) H.stop();
-    if (b && i.pressed('KeyC') && !this.armed.drawn) {
+    if (b && i.pressed('KeyC') && !this.armed.drawn && !w.swimming) {
       if (H.building) H.stop();
       else if (c) { H.start(); this.done('build'); }
       else if (H.claim(b, w.pos, w.look, this.time)) { this.done('claim'); this.audio.confirm(); if (this.flight.mode === 'landed') this.moor(); }
@@ -2450,6 +2450,8 @@ export class Game {
     L.intensity = this.lamp ? (this.walker ? 260 * (r?.k ?? 1) : 9000) : 0; L.decay = r?.decay ?? 1.4;
     L.angle = r?.wide ?? 0.5; L.penumbra = r ? 1 : 0.6;
     L.distance = this.walker ? 60 : 420;
+    // Water eats light, so there is more of it, in a wider and softer beam.
+    if (this.walker && this.world.deep > 0) { L.intensity *= 1.5; L.decay = 1.2; L.angle = 0.56; L.penumbra = 0.85; }
     if (!this.lamp) return;
     if (this.walker) L.position.set(r ? 0.5 : 0.25, r ? 0.36 : -0.2, 0).applyQuaternion(this.camQuat);
     else L.position.copy(this.ship.lampPos).applyQuaternion(this.flight.quat).add(this.ship.group.position);
@@ -2480,7 +2482,7 @@ export class Game {
     return best;
   }
   private showBeacons() {
-    const cam = this.camPos, b = this.world.nearest, on = this.flight.target, inside = this.locals.room || (this.walker && !this.walker.on.body);
+    const cam = this.camPos, b = this.world.nearest, on = this.flight.target, inside = this.locals.room || this.world.deep > 0 || (this.walker && !this.walker.on.body);
     this.beacons.update(this.time, cam, inside || this.mode === 'title' ? [] : this.locals.marks.filter((m) => m.city && !isSpot(m) && m.pos.distanceTo(cam) < m.body.def.radius * 60).sort((x, y) => x.pos.distanceTo(cam) - y.pos.distanceTo(cam)).map((m) => ({ pos: m.pos, centre: m.body.pos, radius: m.body.def.radius, css: FACTIONS[m.city!.faction]?.css ?? '#f2c485', on: m === on, size: m.city!.radius })), smoothstep(12e3, 5e3, cam.distanceTo(b.pos) - b.def.radius), inTown(b, b.toLocal(cam, new THREE.Vector3())) * smoothstep(9e3, 4e3, cam.distanceTo(b.pos) - b.def.radius));
   }
 
@@ -2543,12 +2545,13 @@ export class Game {
       else if (this.lift && (this.lift.moving || door < 5 || !this.locals.people?.nearest(feet, 2.8))) prompts.push(['E', `${this.lift.moving ? 'Flag down' : 'Take'} the ${this.lift.name}`]);
       else if (door > 5 && this.locals.people?.nearest(feet, 2.8)) prompts.push(['E', 'Talk']);
       else if (door < 9 && f.mode === 'landed') prompts.push(['E', B ? 'Back to your ship' : this.gate ? 'Take the shuttle back' : 'Board the ship'], ...(B || !this.cabin.has(this.save.purse.ship) ? [] : [['K', 'Go in through the airlock'] as [string, string]]));
-      else if (toShip > 400 && !this.walker.on.station && !this.armed.drawn) prompts.push(['R', 'Call the ship']);
+      else if (toShip > 400 && !this.walker.on.station && !this.armed.drawn && !this.walker.under) prompts.push(['R', 'Call the ship']);
       if (this.armed.drawn) prompts.push(['R', 'Reload'], ['Q', 'Put it away']);
       else if (B) prompts.push(['Q', 'Draw']);
       const H = this.homes, land = this.walker.on.body, own = land && H.here ? H.at(feet, 0) : null;
       if (H.building) prompts.splice(0, 9, ['Click', 'Build'], ['Q E', 'Choose'], ['R', 'Turn'], ['X', H.building.aim?.hurt ? 'Mend it' : 'Take down'], ['C', 'Done']);
-      else if (land && !this.armed.drawn && prompts.length < 2) { if (own) prompts.push(['C', 'Build']); else if (!prompts.length && !this.field.amid && !H.upon(land) && !unfit(land.def) && !this.town(feet)) prompts.push(['C', 'Claim this land']); }
+      else if (land && !this.armed.drawn && !this.walker.swimming && prompts.length < 2) { if (own) prompts.push(['C', 'Build']); else if (!prompts.length && !this.field.amid && !H.upon(land) && !unfit(land.def) && !this.town(feet)) prompts.push(['C', 'Claim this land']); }
+      if (this.walker.swimming && !this.armed.drawn) prompts.push(...(this.walker.under > 0 ? [['Space', 'Up'], ['C', 'Down']] as [string, string][] : [['C', 'Dive']] as [string, string][]), ...(this.world.deep > 12 && !this.lamp ? [['H', 'Lamp'] as [string, string]] : []));
       const cure = this.outfit.hint();
       if (cure) prompts.push(['J', cure]);
       if (mate && !H.building) prompts.push([prompts.some(([k]) => k === 'E') ? 'T' : 'E', `Talk to ${HAND[mate.id]!.name}`]);

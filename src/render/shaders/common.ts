@@ -42,6 +42,8 @@ uniform vec3 uStarAmb;
 uniform float uTown;
 uniform vec3 uUpV;      // straight up where the camera is
 uniform vec3 uShine;     // colour of the world below, for whatever hangs over it
+uniform vec4 uSea;      // how fast daylight goes with depth, and whether to bother: only with the eye under water
+vec3 seaDim(float r, float k) { return uSea.w > 0.0 ? exp(-uSea.rgb * max(uPR - r, 0.0) * k) : vec3(1.0); }
 float airmass(float mu) { mu = max(mu, 0.0); return 1.0 / (mu + 0.085 * exp(-6.0 * mu)); }
 vec3 sunAt(vec3 vp) {
   vec3 q = vp - uPC;
@@ -51,7 +53,7 @@ vec3 sunAt(vec3 vp) {
   float dip = sqrt(max(0.0, 1.0 - k * k));
   float vis = smoothstep(-0.02, 0.012, mu + dip);
   float dens = uAtmoH > 0.0 ? exp(-max(r - uPR, 0.0) / uAtmoH) : 0.0;
-  return uSunE * vis * exp(-uTau * dens * airmass(mu + dip * 0.5));
+  return uSunE * vis * exp(-uTau * dens * airmass(mu + dip * 0.5)) * seaDim(r, 1.0);
 }
 vec3 skyAt(vec3 vp, vec3 n) {
   vec3 q = vp - uPC;
@@ -66,7 +68,7 @@ vec3 skyAt(vec3 vp, vec3 n) {
   vec3 bounce = uSunE * 0.028 * max(mu, 0.0) * (0.5 - 0.5 * dot(n, up)) + uSunE * vec3(1.06, 1.0, 0.92) * (0.145 * uTown * sqrt(max(mu, 0.0)) * (1.0 - 0.25 * dot(n, up)));
   // From orbit the whole lit world is a lamp from underneath.
   vec3 shine = uShine * uSunE * (min(uPR / r, 1.0) * min(uPR / r, 1.0) * (0.12 + 0.88 * max(mu, 0.0)) * (0.5 - 0.5 * dot(n, up)) * smoothstep(0.01, 0.12, r / uPR - 1.0));
-  return c * hemi + bounce + shine + uStarAmb * (0.7 + 0.3 * hemi);
+  return (c * hemi + bounce + shine) * seaDim(r, 0.9) + uStarAmb * (0.7 + 0.3 * hemi) * (uSea.w > 0.0 ? 0.12 + 0.88 * seaDim(r, 1.2) : vec3(1.0));
 }
 // What a smooth surface sees that a rough one only averages: a bright rim to the sky, a dark ground, the lit half of a world.
 float mirrorAt(vec3 vp, vec3 d, float rough) {

@@ -25,6 +25,7 @@ export interface AndroidPose {
   vy: number;
   jet: boolean;
   swim: boolean;
+  /** Swimming: 0 at the top to 1 under it, the propeller on, and how hard it is trying. */ dive?: number; rush?: number; effort?: number;
   /** Head relative to body, radians. Yaw is positive to the left, pitch positive upwards. */
   lookYaw: number;
   lookPitch: number;

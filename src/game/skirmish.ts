@@ -4,7 +4,7 @@ import type { RoomDeck } from '../render/roomdeck';
 import type { Seat } from '../render/seat';
 import { SMALL_ARM, slotHint } from '../universe/smallarms';
 import type { Act, Ctx } from './field';
-import { Firefight, GroundArena, type Arena, type CoverSpot, type Guard, type GuardSpawn } from './firefight';
+import { Firefight, GroundArena, type Ally, type Arena, type CoverSpot, type Guard, type GuardSpawn } from './firefight';
 
 type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3();
@@ -21,6 +21,15 @@ export interface SkirmishOptions {
   /** What E does to somebody who is past minding. Left out: nothing is offered. */ search?: { label: string; done(g: Guard): boolean; do(g: Guard): void };
 }
 
+/** Companions for a fight out of doors. Those already walking about are known by where they are on the planet, which is not how the fight sees it. */
+export function friends(c: Ctx, arena: GroundArena | null, at: V3, face: V3): Ally[] {
+  return c.party({ pos: at, face }).map((q) => {
+    if (!arena) return q;
+    const out = q.pos.distanceTo(at) > 1000, pos = out ? arena.inTo(q.pos, V()) : q.pos.clone();
+    pos.y = arena.floor(pos.x, pos.y, pos.z) ?? pos.y;
+    return { ...q, pos, face: out ? arena.inDir(q.face, V()) : q.face };
+  });
+}
 /** People with guns somewhere that is not a ship. Looks after joining and leaving the fight as the player comes and goes. */
 export class Skirmish {
   fight: Firefight | null = null;
@@ -56,7 +65,7 @@ export class Skirmish {
       const arena: Arena = this.arena ?? Object.assign(Object.create(o.room!) as RoomDeck, { nodes: [...(o.nodes ?? [])], cover: [...(o.cover ?? [])], spawns: [] });
       const at = this.arena ? this.arena.inTo(c.feet!, V()) : c.feet!.clone(), face = this.arena ? this.arena.inDir(w.look, V()) : w.look.clone();
       this.scene = new FightScene(c.world, { faction: o.faction, lit: S?.body.lit ?? c.world.self, max: Math.max(2, o.guards.length + 2) });
-      const allies = o.friends === false || !o.guards.length ? [] : c.party({ pos: at, face });
+      const allies = o.friends === false || !o.guards.length ? [] : friends(c, this.arena, at, face);
       this.fight = new Firefight(arena, { kit: c.armed.kit, frame: this.arena ?? o.room!, seed: o.seed, difficulty: (o.difficulty ?? 1) + allies.length * 0.1, allies, view: this.scene, guards: o.guards.map((g) => ({ ...g, pos: put(g.pos), face: turn(g.face) })) });
     }
     const f = this.fight, A = c.armed;

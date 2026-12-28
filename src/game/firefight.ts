@@ -1848,7 +1848,8 @@ export class Firefight {
     if (g.pos.distanceTo(to) < 0.3) return;
     if (this.clearWalk(g.pos, to)) { m.goal = V().copy(to); return; }
     const way = this.route(this.nearestNode(g.pos), this.nearestNode(to));
-    if (!way) return;
+    // Open country has no nodes, and a slope is no reason to stand still: straight there, feeling round whatever is in the way.
+    if (!way) { if (!this.arena.nodes.length) m.goal = V().copy(to); return; }
     m.path = way.map((i) => this.arena.nodes[i]!.pos);
     if (this.clearWalk(m.path[m.path.length - 1]!, to)) m.path.push(V().copy(to));
     m.goal = m.path.shift() ?? null;

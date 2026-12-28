@@ -16,7 +16,7 @@ import { Eggs, together } from '../eggs';
 import type { Act, Ctx, Place, PlaceMaker, Sight } from '../field';
 import type { GroundArena } from '../firefight';
 import type { Quarry, Target } from '../munitions';
-import { Skirmish } from '../skirmish';
+import { Skirmish, friends } from '../skirmish';
 import { LOGS } from './cave-words';
 
 type V3 = THREE.Vector3;
@@ -115,7 +115,7 @@ class NestPlace implements Place {
     if (far > 330 && !B.hunting) return;
     if (far < NEAR || (this.fight.fight && far < 270)) this.fight.update();
     const f = this.fight.fight, on = f && c.armed.fight === f;
-    if (on && !this.pals && this.angry) { this.pals = true; for (const q of c.party({ pos: this.arena!.inTo(c.feet!, V()), face: this.arena!.inDir(c.walker!.look, V()) })) f.addAlly(q); }
+    if (on && !this.pals && this.angry) { this.pals = true; for (const q of friends(c, this.arena, this.arena!.inTo(c.feet!, V()), this.arena!.inDir(c.walker!.look, V()))) f.addAlly(q); }
     this.host.update(dt, B);
     if (!this.over && feet) { for (const h of this.holes) if (h.hp > 0 && h.b.pos.distanceTo(feet) < WAKE * 0.5) this.wake(); if (far < WAKE || B.hunting) this.wake(); }
     if (this.angry) { this.calm += dt; if (far < CARE) { if (far < 45) this.calm = Math.min(this.calm, 1); this.waves(dt); } else if (this.calm > 12) { this.angry = false; for (const x of B.all) if (x.state !== 'dead') { x.aware = 0; x.state = 'idle'; x.goal.copy(x.home); } } }

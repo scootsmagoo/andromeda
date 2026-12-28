@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { clamp, damp, smoothstep } from '../core/math';
-import { Body, type Crash } from './crash';
+import type { Crash } from './crash';
 import type { Patch } from './kerbside';
+import { RAG, Rag, Ragdoll } from './ragdoll';
 
 /** Anybody who can be got out of the way. `p` is where their own business has them, planet axes; `hit` is where they are instead. */
 export interface Folk { p: THREE.Vector3; face: THREE.Vector3; scale: number; here: number; seed: number; hit?: Fall | null }
+/** Nobody shorter than this is ever hurt, by anything. */
+export const GROWN = 0.8;
 type Stage = 'leap' | 'fly' | 'lie' | 'sit' | 'rise' | 'back';
 
 const SHOUT = [
@@ -28,22 +31,31 @@ export class Fall {
   /** Off from where they should be, on the patch. */
   readonly off = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
-  body: Body | null = null;
-  /** Facing when it began, on the patch, and lying when it stopped. */
-  yaw = 0; readonly lay = new THREE.Quaternion(); y0 = 0;
+  /** Every joint of them, on the patch, for as long as nothing is holding them up; and the same as `Walkers.rag` wants it. */
+  rag: Ragdoll | null = null; readonly bones = new Float32Array(1 + RAG * 3);
+  /** Facing, on the patch. */
+  yaw = 0; y0 = 0;
+  /** Seconds yet before they so much as sit up, how much has been done to them, and how much of that shows. */
+  out = 0; harm = 0; leak = 0; pooled = false; float = 0;
   limp = false; said = false;
 }
 
-const a = new THREE.Vector3(), b = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), NONE = new THREE.Quaternion();
+const J = new Float64Array(RAG * 3), v0 = new THREE.Vector3(), v1 = new THREE.Vector3();
+const a = new THREE.Vector3(), b = new THREE.Vector3(), q1 = new THREE.Quaternion(), NONE = new THREE.Quaternion();
 
-/** People who have been missed, or not quite. Nobody here is ever hurt in a way that a cup of tea would not mend. */
+/** People who have been missed, or not quite. They bleed, and they lie there longer than anybody likes, but the clinic in every town is very good. */
 export class Falls {
   readonly down = new Set<Folk>();
-  constructor(private sim: Crash, private patch: Patch, /** Height of whatever is under a place on the patch. */ private floor: (x: number, y: number, z: number) => number, private say: (who: Folk, hit: boolean) => void) {}
+  /** Where somebody's joints are drawn just now, patch axes. */
+  joints: (f: Folk, out: Float64Array) => boolean = () => false;
+  /** Something for whoever draws blood and dust: a landing, a drip, a pool. Patch axes. */
+  onMess: (f: Folk, at: THREE.Vector3, what: 'thump' | 'drip' | 'pool', size: number) => void = () => {};
+  constructor(sim: Crash, private patch: Patch, /** Height of whatever is under a place on the patch. */ private floor: (x: number, y: number, z: number) => number, private say: (who: Folk, hit: boolean) => void) { this.sim = sim; }
+  private sim: Crash;
 
   private begin(f: Folk): Fall {
     const h = f.hit ??= new Fall();
-    if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = false; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
+    if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = h.pooled = false; h.rag = null; h.bones[0] = h.out = h.harm = h.leak = h.float = 0; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
     return h;
   }
   /** Whether somebody is on their own feet and free to do something about it. */
@@ -58,23 +70,45 @@ export class Falls {
   }
   /** Somebody walked into them, or something slow leant on them. */
   nudge(f: Folk, x: number, z: number) { const h = this.begin(f); if (h.stage === 'back') { h.off.x += x; h.off.z += z; } }
+  /** Off their feet and through the air, metres a second. `wild` is how much they turn over on the way. */
   throw(f: Folk, vx: number, vy: number, vz: number, wild: number) {
-    const h = this.begin(f), s = f.scale;
-    if (h.stage === 'fly') return;
-    this.patch.to(h.pos, a); this.patch.dir(h.face, b);
-    h.yaw = Math.atan2(b.x, b.z);
-    const c = (h.body ??= new Body(0.24 * s, 0.86 * s, 0.16 * s, 70 * s * s * s));
-    c.place(a.x, a.y + 0.88 * s, a.z); c.face(b.x, b.z); c.vx = vx; c.vy = vy; c.vz = vz; c.ghost = true; c.bounce = 0.25; c.grip = 0.7; c.ref = f; c.wake();
-    // Over in the direction they were sent, with something of their own.
-    const r = () => (Math.random() - 0.5) * wild;
-    c.wx = vz * 0.55 + r(); c.wy = r() * 1.4; c.wz = -vx * 0.55 + r();
-    if (!this.sim.bodies.includes(c)) this.sim.add(c);
-    h.stage = 'fly'; h.t = 0; h.limp = true; h.said = false;
+    // Children are quicker than cars. They have had the practice.
+    if (f.scale < GROWN) { if (this.free(f)) this.leap(f, vz || 1, -vx, 3.2); return; }
+    const h = this.begin(f), R = this.drop(f), r = () => (Math.random() - 0.5) * wild;
+    if (!R) return;
+    // Knees first: whatever hit them hit them low.
+    R.at(Rag.knR, a); R.push(a, b.set(vx, vy * 0.6, vz), 0.7 * f.scale); R.at(Rag.neck, a); R.push(a, b.set(vx * 0.35 + r(), vy * 0.8, vz * 0.35 + r()), 0.5);
+    h.harm += 12; h.leak = Math.min(8, h.leak + 1.5);
   }
-  private stop(f: Folk) { const h = f.hit; if (h?.body) this.sim.remove(h.body); f.hit = null; this.down.delete(f); }
+  /** Hurt by something in particular, at a place, sent some way. All on the patch. */
+  strike(f: Folk, damage: number, at: THREE.Vector3, dv: THREE.Vector3, wide: number) {
+    const h = this.begin(f), was = h.harm;
+    h.harm += damage; h.leak = Math.min(9, h.leak + damage * 0.09);
+    const R = this.drop(f);
+    if (!R) return false;
+    R.push(at, dv, wide); h.out = Math.max(h.out, Math.min(75, 5 + h.harm * 0.75));
+    return was < 60 && h.harm >= 60;
+  }
+  /** Drawn towards a point, or away from it if `a` is less than nothing. */
+  tug(f: Folk, to: THREE.Vector3, k: number) { const R = this.drop(f); if (R) { R.wake(); R.draw(to, k, 1); R.calm(0.012); this.begin(f).out = Math.max(f.hit!.out, 3); } }
+  /** Off the ground for a while. */
+  lift(f: Folk, secs: number) { const R = this.drop(f), h = this.begin(f); if (R) { h.float = secs; h.out = Math.max(h.out, 3); R.wake(); } }
+  /** Lets go of them. */
+  private drop(f: Folk): Ragdoll | null {
+    const h = this.begin(f), s = f.scale;
+    if (h.stage === 'fly' || h.stage === 'lie') { if (h.stage === 'lie') { h.stage = 'fly'; h.t = 0.3; } return h.rag; }
+    this.patch.to(h.pos, a); this.patch.dir(h.face, b); b.y = 0; b.normalize();
+    h.yaw = Math.atan2(b.x, b.z);
+    h.rag = new Ragdoll(this.joints(f, J) ? J : null, a, b, s);
+    h.rag.gravity = this.sim.gravity;
+    h.stage = 'fly'; h.t = 0; h.limp = true; h.said = false; h.pooled = false;
+    return h.rag;
+  }
+  private stop(f: Folk) { f.hit = null; this.down.delete(f); }
+  private world = { floor: (x: number, y: number, z: number) => this.floor(x, y, z) };
   clear() { for (const f of [...this.down]) this.stop(f); }
   /** The patch has been laid somewhere else. */
-  shift(from: Patch) { for (const f of this.down) { const h = f.hit!; for (const v of [h.off, h.vel]) this.patch.dir(from.way(v, v), v); q0.copy(this.patch.q).multiply(from.inv); h.lay.premultiply(q0); } }
+  shift(from: Patch) { for (const f of this.down) { const h = f.hit!; for (const v of [h.off, h.vel]) this.patch.dir(from.way(v, v), v); h.rag?.move((p) => this.patch.to(from.out(p, p), p)); } }
 
   update(dt: number) {
     for (const f of this.down) {
@@ -83,27 +117,32 @@ export class Falls {
       h.t += dt; A.fill(0); h.high = 0; h.speed = 0;
       this.patch.to(f.p, a);
       if (h.stage === 'fly' || h.stage === 'lie') {
-        const c = h.body!;
-        // The turn since they stood: what the body has now, less the way it faced.
-        q0.setFromAxisAngle(UP, h.yaw).invert(); q1.set(c.qx, c.qy, c.qz, c.qw).multiply(q0);
-        h.lay.copy(q1);
-        b.set(c.x, c.y - 0.88 * s, c.z);
-        h.off.copy(b).sub(a); h.y0 = b.y;
-        const flap = h.stage === 'fly' && c.awake ? 1 : 0.35, w = h.t * 13;
-        A.set([0.5 + 0.12 * Math.sin(w), 1.35 + 0.3 * Math.sin(w * 0.8) * flap, -0.2, 0.9, -0.5 - 0.12 * Math.cos(w), 1.3 + 0.3 * Math.cos(w * 0.9) * flap, -0.15, 0.9, 0.25 * flap, 0.1, 0.3 * Math.sin(w * 0.6) * flap, 0]);
-        if (h.stage === 'fly' && ((!c.awake || Math.hypot(c.vx, c.vy, c.vz) < 0.7) && c.grounded && h.t > 0.6 || h.t > 6)) { h.stage = 'lie'; h.t = 0; }
-        else if (h.stage === 'lie' && h.t > 1.1) {
-          // They sit up toward their own feet.
-          const face = c.m[5]! > 0 ? -1 : 1;
-          h.yaw = Math.atan2(face * c.m[1]!, face * c.m[7]!);
-          q0.setFromAxisAngle(UP, h.yaw).invert(); h.lay.set(c.qx, c.qy, c.qz, c.qw).multiply(q0);
-          this.sim.remove(c); h.stage = 'sit'; h.t = 0;
+        const R = h.rag!;
+        if (h.float > 0) { h.float -= dt; h.t = Math.min(h.t, 0.4); R.wake(); R.gravity = -1.1; R.calm(1.4 * dt); if (h.float <= 0) R.gravity = this.sim.gravity; }
+        R.update(dt, this.world);
+        if (R.bump > 2) this.onMess(f, R.bumpAt, 'thump', R.bump);
+        R.at(Rag.pelvis, b); b.y = this.floor(b.x, b.y + 0.3, b.z);
+        h.off.copy(b).sub(a); h.y0 = b.y; h.out -= dt; q1.copy(NONE);
+        R.lend(b, v0.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)), h.bones, 0, 1);
+        A[11] = h.harm > 45 ? 1 : 0;
+        if (h.leak > 0) {
+          h.leak -= dt * 0.8;
+          if (h.stage === 'fly' && Math.random() < dt * 5) this.onMess(f, v0.copy(b), 'drip', 0.03 + Math.random() * 0.07);
+          if (R.asleep && !h.pooled) { h.pooled = true; R.at(Rag.neck, v0).setY(b.y); this.onMess(f, v0, 'pool', 0.16 + 0.07 * h.leak); }
+        }
+        if (h.stage === 'fly' && ((R.asleep && h.t > 0.6) || h.t > 7)) { h.stage = 'lie'; h.t = 0; }
+        else if (h.stage === 'lie' && h.t > 1.1 && h.out <= 0) {
+          // They sit up toward their own feet, or push themselves up off their face.
+          R.chest(v0, v1); const face = v0.y > 0 ? -1 : 1;
+          if (Math.hypot(v1.x, v1.z) > 0.1) h.yaw = Math.atan2(face * v1.x, face * v1.z);
+          h.stage = 'sit'; h.t = 0;
         }
       } else if (h.stage === 'sit' || h.stage === 'rise') {
         const k = h.stage === 'sit' ? smoothstep(0, 0.75, h.t) : 1, y = this.floor(a.x + h.off.x, h.y0 + 0.88 * s, a.z + h.off.z);
         b.set(a.x + h.off.x, h.y0 + (y - h.y0) * k, a.z + h.off.z);
         h.off.y = b.y - a.y;
-        q1.copy(h.lay).slerp(NONE, k);
+        q1.copy(NONE);
+        if (h.rag) { if (k < 1) h.rag.lend(b, v0.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)), h.bones, 0, 1 - k); else { h.rag = null; h.bones[0] = 0; } }
         A[8] = h.stage === 'sit' ? 2 * k : 2 * (1 - smoothstep(0, 1.15, h.t));
         A[9] = h.stage === 'sit' ? 0.12 : 0.35 * Math.sin(Math.min(1, h.t / 1.15) * Math.PI);
         // A hand to the head, then a fist at whoever it was.

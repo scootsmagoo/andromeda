@@ -5,6 +5,8 @@ import { properName } from '../universe/names';
 import { BREACH_BLAST, FRAME, GUARDS, SMALL_ARM, SMALL_ARMS, type ArmId, type GuardKind, type GuardRank, type SmallArm } from '../universe/smallarms';
 import type { Footing } from './footing';
 import type { MateLook } from './mates';
+import { Munitions, type Blow, type Quarry, type Range, type Target, type Thing } from './munitions';
+import { RAG, Rag, Ragdoll } from './ragdoll';
 
 /**
  * Fights on foot: Claude's weapon, and the people who would rather Claude left. Rules only, in the arena's own axes
@@ -22,6 +24,8 @@ export interface Arena {
   nodes: { pos: V3; to: number[] }[];
   cover: CoverSpot[];
   spawns: GuardSpawn[];
+  /** Metres a second each second, 9.8 if nobody says. */
+  readonly gravity?: number;
 }
 /** Where the arena's axes stand in system space. Decks and ships have both already. */
 export interface Frame { readonly pos: V3; readonly quat: THREE.Quaternion }
@@ -62,6 +66,7 @@ export class GroundArena implements Arena, Frame {
   readonly nodes = [];
   readonly cover = [];
   readonly spawns = [];
+  get gravity() { return this.on.gravity; }
   readonly pos = V();
   readonly quat = new THREE.Quaternion();
   private p0 = V();
@@ -86,10 +91,17 @@ export class GroundArena implements Arena, Frame {
     this.rebase(feetWorld);
     return true;
   }
+  /** Moves with the ground, and otherwise not at all. */
+  stay() { this.place(); }
   private place() {
     this.pos.copy(this.p0).applyQuaternion(this.on.quat).add(this.on.pos);
     this.quat.copy(this.on.quat).multiply(this.q0);
   }
+  /** The same places and directions in the footing's axes, and back. */
+  outTo(p: V3, to: V3) { return to.copy(p).applyQuaternion(this.q0).add(this.p0); }
+  outDir(d: V3, to: V3) { return to.copy(d).applyQuaternion(this.q0); }
+  inTo(p: V3, to: V3) { return to.copy(p).sub(this.p0).applyQuaternion(qa.copy(this.q0).invert()); }
+  inDir(d: V3, to: V3) { return to.copy(d).applyQuaternion(qa.copy(this.q0).invert()); }
   /** Into the footing's axes. */
   private out(x: number, y: number, z: number) { return this.a.set(x, y, z).applyQuaternion(this.q0).add(this.p0); }
   floor(x: number, y: number, z: number): number | null {
@@ -151,8 +163,12 @@ export interface Guard {
   /** For whoever draws them, 0..1 each, already smooth. Pitch in radians. */
   look: { drawn: number; aim: number; pitch: number; kick: number; crouch: number; flinch: number; /** Which way a hit pushes them, their own axes. */ fx: number; fz: number; hands: number; fall: number; reload: number };
   armed: boolean;
+  /** What is the matter with them, besides being shot at. Left out until something is. */
+  woe?: Woe;
 }
-export interface Bolt { arm: ArmId; look: SmallArm['look']; pos: V3; was: V3; dir: V3; speed: number; left: number; damage: number; by: Guard | null; warned: boolean; /** Fired by one of Claude's own. */ pal?: Comrade }
+/** Seconds left of each, except `chill`, 0 to 1 and then they are solid. */
+export interface Woe { burn: number; chill: number; ice: number; float: number; /** Knocked down. */ floor: number; /** 0 on the floor to 1 on their feet, on the way up. */ rise: number; /** In a great many pieces. */ shards: boolean }
+export interface Bolt { arm: ArmId; look: SmallArm['look']; pos: V3; was: V3; dir: V3; speed: number; left: number; damage: number; by: Guard | null; warned: boolean; /** Fired by one of Claude's own. */ pal?: Comrade; /** One of theirs, on its way back. */ turned?: boolean }
 export interface Drop { arm: ArmId; pos: V3; yaw: number; /** Seconds since it left somebody's hand, and where that was. */ age: number; from: V3; taken: boolean }
 
 /** Somebody on Claude's side: what the caller knows about them. Arena axes. */
@@ -177,10 +193,23 @@ export interface FightView {
   streak(arm: ArmId, from: V3, to: V3, mine: boolean): void;
   arc(from: V3, to: V3, hit: boolean): void;
   spark(pos: V3, normal: V3, arm: ArmId): void;
-  thud(pos: V3, dir: V3, arm: ArmId): void;
+  /** `wet`: how much of it got through to somebody, in hull. */
+  thud(pos: V3, dir: V3, arm: ArmId, who?: Guard | Comrade | null, wet?: number): void;
   ripple(who: Guard | Comrade | null, dir: V3, broke: boolean): void;
   blast(pos: V3, normal: V3): void;
   casing(arm: ArmId, pos: V3, dir: V3): void;
+  /** Where somebody's joints are drawn, as `Rag` has them, arena axes. False if nobody knows. */
+  joints?(who: Guard, out: Float64Array): boolean;
+  /** An explosion of a given size, or a bubble if less than nothing. */
+  boom?(pos: V3, normal: V3, size: number): void;
+  /** Air, in a hurry. */
+  wave?(pos: V3, dir: V3): void;
+  dust?(pos: V3, normal: V3, size: number): void;
+  /** Somebody landed: how fast. */
+  thump?(who: Guard, pos: V3, speed: number): void;
+  /** Frozen solid, and then hit. */
+  shatter?(who: Guard, pos: V3, dir: V3): void;
+  thing?(t: Thing): void;
   update(dt: number, time: number, fight: Firefight, cam: V3): void;
   dispose(): void;
 }
@@ -303,12 +332,31 @@ export class Firefight {
   onClear: () => void = () => {};
   /** Claude's hull has run out. */
   onFall: () => void = () => {};
+  /** Something of Claude's own has thrown Claude: arena axes, metres a second. `hard` 0 is only a push, and less than that a tug along the ground. */
+  onFling: (v: V3, hard: number) => void = () => {};
+  /** Something bounced, landed or burst: 0 to 1. */
+  onTink: (arm: ArmId, pos: V3, hard: number) => void = () => {};
+  onThump: (pos: V3, speed: number) => void = () => {};
+  onBoom: (pos: V3, size: number) => void = () => {};
+  onShatter: (pos: V3) => void = () => {};
   onLine: (guard: Guard, text: string) => void = () => {};
   onAllyLine: (ally: Comrade, text: string) => void = () => {};
   /** Sat down, out of it until it is over. */
   onAllyDown: (ally: Comrade) => void = () => {};
   /** Up again. */
   onAllyUp: (ally: Comrade) => void = () => {};
+
+  /** 0 to 1: held, for what has to be held. Spinning, for what spins. */
+  charge = 0;
+  spin = 0;
+  /** Everybody who is not standing up by themselves. */
+  readonly rags = new Map<Guard, Ragdoll>();
+  readonly munitions: Munitions;
+  /** Whatever else there is to hit round here. */
+  quarry: Quarry | null = null;
+  private marksOf = new Map<Guard, Target>();
+  /** What is about to land, for whoever falls over because of it. */
+  private last: { at: V3; dv: V3; wide: number } | null = null;
 
   private minds: Mind[] = [];
   private pals: Mind[] = [];
@@ -344,6 +392,7 @@ export class Firefight {
     this.frame = o.frame ?? { pos: V(), quat: new THREE.Quaternion() };
     (o.guards ?? arena.spawns).forEach((s, i) => this.enlist(s, i, o.seed ?? 1));
     for (const a of o.allies ?? []) this.addAlly(a);
+    this.munitions = new Munitions(this.range());
   }
 
   private enlist(s: GuardSpawn, i: number, seed: number) {
@@ -460,6 +509,7 @@ export class Firefight {
     this.kit.current = id;
     this.reload = 0;
     this.bloom = 0;
+    this.charge = this.spin = 0;
     this.swapT = 0.5;
   }
   /** Next or previous of what is owned. */
@@ -470,6 +520,8 @@ export class Firefight {
   startReload() {
     const a = this.arm;
     if (!a || this.reload > 0 || this.kit.rounds() >= a.mag) return;
+    // It is on its way. Shouting will not bring it any faster, but it does come.
+    if (a.way === 'disc' && this.munitions.out('disc')) { for (const t of this.munitions.things) if (t.kind === 'disc') t.back = true; return; }
     this.reload = 1e-4;
     this.onReload(a.id);
   }
@@ -534,6 +586,8 @@ export class Firefight {
     const n = Math.ceil(dt / 0.034);
     for (let i = 0; i < n; i++) this.think(dt / n);
     this.fly(dt);
+    this.munitions.update(dt);
+    this.tumble(dt);
     for (const d of this.drops) d.age += dt;
   }
 
@@ -564,10 +618,23 @@ export class Firefight {
     if (inp.pressed) this.eager = 0.18;
     this.eager -= dt;
     if (inp.busy || this.swapT > 0) return;
+    if (a.wind && a.way === 'rail') {
+      // Held until it is sure, and let go.
+      const ready = this.kit.rounds() > 0 && this.reload === 0 && this.cool <= 0;
+      if (inp.trigger && ready) { this.charge = Math.min(1, this.charge + dt / a.wind); return; }
+      if (this.charge > 0.12 && ready) { this.eager = 0; this.discharge(a, from, inp.look, mark); this.cool = 1 / a.rate; this.charge = 0; return; }
+      this.charge = 0;
+      if (inp.pressed && this.kit.rounds() <= 0 && this.reload === 0) { this.onDry(); this.startReload(); }
+      return;
+    }
+    if (a.wind) {
+      this.spin = clamp(this.spin + (inp.trigger && this.reload === 0 ? dt / a.wind : -dt / 0.9), 0, 1);
+      if (this.spin < 0.4) { this.eager = 0; if (this.kit.rounds() > 0 || this.reload > 0) return; }
+    }
     const wants = a.auto ? inp.trigger || this.eager > 0 : this.eager > 0;
     if (!wants) return;
     if (this.kit.rounds() <= 0) {
-      if (this.reload === 0) { this.onDry(); this.startReload(); }
+      if (this.reload === 0) { if (a.way !== 'disc' || !this.munitions.out('disc') || inp.pressed) this.onDry(); this.startReload(); }
       return;
     }
     if (this.reload > 0 && this.reload < 0.8) return;
@@ -576,7 +643,7 @@ export class Firefight {
       this.eager = 0;
       this.reload = 0;
       this.discharge(a, from, inp.look, mark);
-      this.cool = Math.max(this.cool, -0.05) + 1 / a.rate;
+      this.cool = Math.max(this.cool, -0.05) + 1 / (a.rate * (a.wind ? this.spin : 1));
       if (!a.auto || this.kit.rounds() <= 0) break;
     }
   }
@@ -614,8 +681,13 @@ export class Firefight {
     const side = perp(dir, V()), up = V().copy(side).cross(dir);
     this.onShot(a.id, gun, true);
     if (!this.scoped) this.view?.flash(a.id, gun, dir, true);
-    if (a.look === 'slug' && a.id !== 'breacher' && !this.scoped) this.view?.casing(a.id, gun, side);
-    if (a.id === 'breacher') {
+    if (a.look === 'slug' && (!a.way || a.way === 'shot') && !this.scoped) this.view?.casing(a.id, gun, side);
+    if (a.way && a.way !== 'shell') {
+      // Aimed from the eye, thrown from the hand.
+      const end = Math.max(4, Math.min(this.arena.ray(from, dir, a.range)?.d ?? a.range, a.range)), d = V().copy(from).addScaledVector(dir, end).sub(gun).normalize();
+      this.gazeAt = V().copy(from).addScaledVector(dir, end);
+      this.munitions.fire(a, a.way === 'rail' ? from : gun, a.way === 'rail' ? dir : d, this.charge, this.spread, gun);
+    } else if (a.way === 'shell') {
       const end = this.arena.ray(from, dir, a.range)?.d ?? a.range, to = V().copy(from).addScaledVector(dir, end);
       const d = to.sub(gun).normalize();
       this.bolts.push({ arm: a.id, look: 'slug', pos: gun.clone(), was: gun.clone(), dir: d, speed: 48, left: a.range, damage: a.damage, by: null, warned: true });
@@ -624,17 +696,23 @@ export class Firefight {
       const marks = new Map<Guard, number>();
       for (let i = 0; i < a.pellets; i++) {
         const w = Math.sqrt(r.next()) * this.spread, t = r.next() * TAU, d = V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize();
-        const wall = this.arena.ray(from, d, a.range), reach = wall?.d ?? a.range, hit = this.trace(from, d, reach), end = V().copy(from).addScaledVector(d, hit?.d ?? reach);
-        if (a.look === 'arc') this.view?.arc(gun, end, !!hit || !!wall);
+        const wall = this.arena.ray(from, d, a.range), reach = wall?.d ?? a.range, hit = this.trace(from, d, reach), other = this.beyond(from, d, hit?.d ?? reach), end = V().copy(from).addScaledVector(d, other?.d ?? hit?.d ?? reach);
+        if (a.look === 'arc') this.view?.arc(gun, end, !!hit || !!wall || !!other);
         else this.view?.streak(a.id, gun, end, true);
-        if (hit) {
+        if (other) {
+          const far = 1 - 0.55 * smoothstep(a.range * 0.45, a.range, other.d);
+          other.t.blow({ damage: a.damage * far * (other.head ? 1.5 : 1), dir: d, at: end, punch: a.punch, how: 'shot', arm: a, head: other.head });
+        } else if (hit) {
           const far = 1 - 0.55 * smoothstep(a.range * 0.45, a.range, hit.d);
           marks.set(hit.g, (marks.get(hit.g) ?? 0) + a.damage * far * (hit.head ? 1.5 : 1));
-          const wasDown = hit.g.state === 'down', got = this.strike(hit.g, a.damage * far * (hit.head ? 1.5 : 1), a, d, hit.head);
+          const wasDown = hit.g.state === 'down', had = hit.g.hull;
+          this.last = { at: end, dv: V().copy(d).multiplyScalar(a.punch), wide: 0.3 };
+          const got = this.strike(hit.g, a.damage * far * (hit.head ? 1.5 : 1), a, d, hit.head);
+          this.last = null;
           struck = hit.g;
           killed ||= !wasDown && (hit.g.state as GuardState) === 'down';
           if (got) kind = kind === 'head' ? kind : got;
-          this.view?.thud(end, d, a.id);
+          this.view?.thud(end, d, a.id, hit.g, had - hit.g.hull);
         } else if (wall) this.view?.spark(end, wall.normal, a.id);
       }
       if (struck && kind !== 'wall') this.onHit(kind, killed, struck);
@@ -657,12 +735,161 @@ export class Firefight {
     let best: { g: Guard; d: number; head: boolean } | null = null, bd = max;
     for (const g of this.guards) {
       if (g.state === 'down' || (fair && g.state === 'surrender')) continue;
+      const rag = this.rags.get(g);
+      if (rag) { const t = rag.ray(from, dir, bd); if (t !== null && t <= bd) { bd = t; best = { g, d: t, head: false }; } continue; }
       const h = this.height(g), t = cross(from, dir, g.pos, h, THICK);
       if (t === null || t > bd) continue;
       bd = t;
       best = { g, d: t, head: from.y + dir.y * t > g.pos.y + h - 0.3 };
     }
     return best;
+  }
+
+  /** What a shot would meet before `max` that is not a guard on their feet: whoever lives here, or whoever has stopped. */
+  private beyond(from: V3, dir: V3, max: number): { d: number; head: boolean; t: Target } | null {
+    let best = this.quarry?.line(from, dir, max) ?? null;
+    for (const [g, rag] of this.rags) {
+      if (g.state !== 'down' || g.woe?.shards) continue;
+      const d = rag.ray(from, dir, best?.d ?? max);
+      if (d !== null && d < (best?.d ?? max)) best = { d, head: false, t: this.target(g) };
+    }
+    return best;
+  }
+  /** A guard, as munitions see them. */
+  private target(g: Guard): Target {
+    let t = this.marksOf.get(g);
+    if (!t) this.marksOf.set(g, (t = { key: g, mid: V(), r: 0.4, dead: false, blow: (b) => this.land(g, b) }));
+    const rag = this.rags.get(g);
+    if (rag) rag.at(Rag.neck, t.mid).add(rag.at(Rag.pelvis, tE)).multiplyScalar(0.5); else t.mid.copy(g.pos).setY(g.pos.y + this.height(g) * 0.58);
+    t.dead = g.state === 'down';
+    return t;
+  }
+  /** Something other than a plain shot has got to a guard. */
+  private land(g: Guard, b: Blow) {
+    const dv = V().copy(b.dir).multiplyScalar(b.punch), rag = this.rags.get(g), W = (g.woe ??= { burn: 0, chill: 0, ice: 0, float: 0, floor: 0, rise: 0, shards: false });
+    if (W.shards) return;
+    if (b.how === 'pull') {
+      const r = rag ?? this.flop(g, 1.2, null); W.floor = Math.max(W.floor, 1); W.rise = 0;
+      r.draw(b.at, b.punch, 1); r.calm(0.012);
+      if (g.state !== 'down' && b.damage > 0) this.sear(g, b.damage, b);
+      return;
+    }
+    if (g.state === 'down') {
+      if (b.punch > 0.2) rag?.push(b.at, dv.multiplyScalar(b.how === 'blast' || b.how === 'shove' ? 1 : 0.6), b.how === 'blast' || b.how === 'shove' ? 1.2 : 0.3);
+      if (b.how === 'fire') W.burn = Math.max(W.burn, 2.5);
+      if (b.how === 'lift' && rag) { W.float = 4; rag.weight = -0.12; rag.wake(); }
+      if (b.how === 'shot' || b.how === 'blade') this.view?.thud(b.at, b.dir, b.arm.id, g, b.damage * 0.5);
+      return;
+    }
+    if (b.how === 'cold') {
+      W.burn = 0;
+      if (W.ice <= 0) { W.chill += (g.shield > 0 ? 0.045 : 0.085) / (g.rank === 'heavy' ? 1.8 : 1); if (W.chill >= 1) { W.ice = 5; W.chill = 1; this.release(this.minds[g.id]!); this.onTink('frost', g.pos, 1); } } else W.ice = Math.max(W.ice, 4);
+      this.sear(g, b.damage, b);
+      return;
+    }
+    if (b.how === 'fire') { W.chill = Math.max(0, W.chill - 0.1); W.ice = Math.max(0, W.ice - 0.4); if (g.shield <= 0) W.burn = 4; this.sear(g, b.damage, b); return; }
+    const had = g.hull;
+    this.last = { at: b.at, dv, wide: b.how === 'shot' || b.how === 'blade' ? 0.3 : 1.3 };
+    const kind = this.strike(g, b.damage * (W.ice > 0 ? 3 : 1), b.arm, b.dir, !!b.head);
+    this.last = null;
+    if (b.how === 'shot' || b.how === 'blade' || had > g.hull) this.view?.thud(b.how === 'blast' ? V().copy(g.pos).setY(g.pos.y + 1.1) : b.at, b.dir, b.arm.id, g, had - g.hull);
+    const down = (g.state as GuardState) === 'down';
+    if (kind) this.onHit(kind, down, g);
+    if (down) return;
+    // A good shove needs no permission from a shield, but a breaker takes some shoving.
+    if (b.how === 'lift') { this.flop(g, 9, { at: b.at, dv, wide: 2 }); W.float = 4.2; this.rags.get(g)!.weight = -0.14; return; }
+    if (b.punch > (g.rank === 'heavy' ? 7 : 3.5) && b.how !== 'shot') this.flop(g, 0.9, { at: b.at, dv, wide: 1.3 });
+  }
+  /** Hurt a little at a time, with nothing said about it. */
+  private sear(g: Guard, damage: number, b: Blow) {
+    if (g.state === 'down' || g.state === 'surrender') return;
+    if (!this.alarmed) this.alarm(this.feet);
+    this.minds[g.id]!.calmed = this.time;
+    const s = Math.min(g.shield, damage * b.arm.versus.shield);
+    g.shield -= s; g.hull -= (damage - s / b.arm.versus.shield) * b.arm.versus.body;
+    if (g.hull > 0) return;
+    this.last = { at: b.at, dv: V().copy(b.dir).multiplyScalar(1), wide: 0.5 }; this.fell(g, b.dir); this.last = null;
+    this.onHit('body', true, g);
+  }
+  /** Off their feet. `floor` is how long before they think about getting up. */
+  private flop(g: Guard, floor: number, by: { at: V3; dv: V3; wide: number } | null): Ragdoll {
+    let rag = this.rags.get(g);
+    const W = (g.woe ??= { burn: 0, chill: 0, ice: 0, float: 0, floor: 0, rise: 0, shards: false });
+    if (!rag) {
+      rag = new Ragdoll(this.view?.joints?.(g, joints) ? joints : null, g.pos, g.face, g.rank === 'heavy' ? 1.1 : 1, g.vel);
+      rag.gravity = this.arena.gravity ?? 9.8;
+      this.rags.set(g, rag);
+      this.release(this.minds[g.id]!); this.minds[g.id]!.goal = null;
+    }
+    W.floor = Math.max(W.floor, floor); W.rise = 0; g.vel.set(0, 0, 0);
+    if (by) rag.push(by.at, by.dv, by.wide);
+    return rag;
+  }
+  /** Everybody who is falling, has fallen, or is getting up again; and everybody who is on fire. */
+  private tumble(dt: number) {
+    for (const g of this.guards) {
+      const W = g.woe;
+      if (!W) continue;
+      if (W.burn > 0) { W.burn -= dt; if (g.state !== 'down') this.sear(g, 13 * dt, { damage: 0, dir: UP, at: g.pos, punch: 0, how: 'fire', arm: SMALL_ARM.flamer }); }
+      if (W.ice > 0) { W.ice -= dt; if (W.ice <= 0) W.chill = 0.4; } else if (W.chill > 0) W.chill = Math.max(0, W.chill - dt * 0.16);
+    }
+    for (const [g, rag] of this.rags) {
+      const W = g.woe!, dead = g.state === 'down';
+      if (W.float > 0) {
+        W.float -= dt; rag.wake();
+        const h = rag.at(Rag.pelvis, tP).y - (this.arena.floor(tP.x, tP.y, tP.z) ?? tP.y - 1);
+        rag.weight = W.float > 0 ? clamp((h - 2.3) * 0.12, -0.14, 0.1) : 1; rag.calm(Math.min(1, dt * 1.4));
+      }
+      if (W.rise <= 0) {
+        rag.update(dt, this.arena);
+        if (rag.bump > 2.2) {
+          this.view?.thump?.(g, rag.bumpAt, rag.bump); this.onThump(rag.bumpAt, rag.bump);
+          // Walls and floors hurt too.
+          if (!dead && rag.bump > 6.5) this.sear(g, (rag.bump - 5.5) * 7, { damage: 0, dir: UP, at: rag.bumpAt, punch: 0, how: 'shove', arm: SMALL_ARM.shove });
+        }
+        rag.at(Rag.pelvis, tP); const f = this.arena.floor(tP.x, tP.y + 0.3, tP.z);
+        g.pos.set(tP.x, f ?? tP.y - 0.1, tP.z);
+        this.arena.collide(g.pos, 0.2);
+      }
+      if (g.state === 'down') continue;
+      W.floor -= dt;
+      if (W.rise <= 0) {
+        if (W.floor > 0 || W.float > 0 || W.ice > 0 || (!rag.asleep && rag.speed(Rag.pelvis, tP).length() > 0.9 && W.floor > -3)) continue;
+        // Up they get, facing whichever way is least trouble.
+        rag.chest(tP, tQ); const s = tP.y > 0 ? -1 : 1; tQ.setY(0);
+        if (tQ.lengthSq() > 0.01) g.face.copy(tQ).normalize().multiplyScalar(s);
+        this.arena.collide(g.pos, 0.33); const f = this.arena.floor(g.pos.x, g.pos.y + 0.4, g.pos.z); if (f !== null) g.pos.y = f;
+        g.look.crouch = 1; g.look.aim = 0;
+      }
+      W.rise = Math.min(1, W.rise + dt / 1.15);
+      if (W.rise >= 1) { this.rags.delete(g); W.floor = W.rise = 0; const m = this.minds[g.id]!; if (m.plan !== 'idle') { m.plan = 'startle'; m.t = 0.2; } m.spot = null; }
+    }
+  }
+  /** The fight, as its munitions need it. */
+  private gazeAt = V();
+  private range(): Range {
+    const self = this, list: Target[] = [];
+    return {
+      arena: this.arena, get view() { return self.view; }, feet: this.feet, eye: this.eye,
+      line: (from, dir, max, dead) => {
+        const t = this.trace(from, dir, max), q = this.quarry?.line(from, dir, t?.d ?? max) ?? null;
+        if (q) return q;
+        if (t) return { d: t.d, head: t.head, t: this.target(t.g) };
+        return dead ? this.beyond(from, dir, max) : null;
+      },
+      around: (at, r) => {
+        list.length = 0;
+        for (const g of this.guards) { if (g.woe?.shards || g.state === 'surrender') continue; const t = this.target(g); if (t.mid.distanceTo(at) < r + t.r) list.push(t); }
+        this.quarry?.near(at, r, list);
+        return [...list];
+      },
+      sight: () => this.gazeAt, fling: (v, hard) => { if (!this.lost) this.onFling(v, hard); },
+      scald: (damage, at) => this.hurt(Math.min(damage, Math.max(0, this.kit.hull + this.kit.shield - 1)), at),
+      boom: (at, size) => { this.onBoom(at, size); this.noise(at); this.quarry?.noise?.(at, 60); },
+      tink: (arm, at, hard) => this.onTink(arm, at, hard),
+      deflect: (from, dir, reach, wide) => { for (const b of this.bolts) { if (!b.by) continue; const to = tv.copy(b.pos).sub(from), l = to.length(); if (l > reach || to.dot(dir) < l * wide) continue; b.dir.copy(b.by.pos).setY(b.by.pos.y + 1.1).sub(b.pos).normalize(); b.by = null; b.turned = true; b.left = 60; b.speed *= 1.4; } },
+      home: (arm) => { this.kit.mags[arm] = SMALL_ARM[arm].mag; this.onTink(arm, this.feet, 0.4); this.kick = Math.max(this.kick, 0.35); },
+    };
   }
 
   /** Damage to a guard. Returns what it landed on, or null if it did not count. */
@@ -691,6 +918,8 @@ export class Firefight {
     if (!by) m.ready = Math.max(m.ready, 0.18);
     g.vel.addScaledVector(dir, Math.min(2.4, damage * 0.03)).setY(0);
     if (g.hull <= 0) { this.fell(g, dir); return kind; }
+    // Down for a moment, if there was enough behind it.
+    if (left > 0 && this.last && (this.rags.has(g) || (this.last.dv.length() > 7 && g.rank !== 'heavy'))) this.flop(g, 0.7, this.last);
     if (left > 0) this.say(g, 'hit');
     const share = g.hull / g.hullMax, alone = this.standing <= 1;
     if (left > 0 && share < g.kind.nerve && (g.rank !== 'captain' || alone || this.standing <= this.guards.length * 0.4) && this.rng.chance(alone ? 0.8 : 0.5)) {
@@ -721,6 +950,9 @@ export class Firefight {
     g.look.fz = this.toOwn(g, dir).z > 0 ? 1 : -1;
     this.release(m);
     m.goal = null;
+    const iced = !!g.woe && g.woe.ice > 0, rag = this.flop(g, 0, this.last ?? { at: V().copy(g.pos).setY(g.pos.y + 1.15), dv: V().copy(dir).multiplyScalar(2), wide: 0.4 });
+    if (g.woe!.float > 0) g.woe!.float = Math.min(g.woe!.float, 1.5); else rag.weight = 1;
+    if (iced) { g.woe!.shards = true; this.view?.shatter?.(g, V().copy(g.pos).setY(g.pos.y + 0.9), dir); this.onShatter(g.pos); }
     this.letGo(g);
     this.onDown(g);
     const friend = this.guards.filter((x) => x.state !== 'down' && x.state !== 'surrender' && x.pos.distanceTo(g.pos) < 16).sort((a, b) => a.pos.distanceTo(g.pos) - b.pos.distanceTo(g.pos))[0];
@@ -778,7 +1010,14 @@ export class Firefight {
       if (g.state === 'down') {
         L.fall = Math.min(1, L.fall + dt / 0.95);
         L.aim *= Math.exp(-dt * 8);
-        this.slide(g, dt);
+        continue;
+      }
+      const W = g.woe;
+      if (W && W.ice > 0) { g.vel.set(0, 0, 0); m.goal = null; continue; }
+      if (this.rags.has(g)) {
+        L.aim *= Math.exp(-dt * 8); L.reload = 0;
+        if (W!.rise > 0) L.crouch = 1 - smoothstep(0.45, 1, W!.rise);
+        if (g.state !== 'surrender') m.calmed = this.time;
         continue;
       }
       if (g.state === 'surrender') {
@@ -859,6 +1098,13 @@ export class Firefight {
     m.t -= dt;
     m.ready -= dt;
     m.gap -= dt;
+    if (g.woe && g.woe.burn > 0) {
+      // Anywhere but here.
+      this.release(m); m.spot = null; m.plan = 'stand'; m.t = 0.6;
+      L.aim *= Math.exp(-dt * 8); L.crouch *= Math.exp(-dt * 8); L.hands = Math.min(1, L.hands + dt * 5);
+      if (!m.goal || m.markT > 1.2) { const a = Math.random() * TAU, to = V().copy(g.pos).add(tw.set(Math.cos(a) * 4, 0, Math.sin(a) * 4)); if (this.clearWalk(g.pos, to)) { m.goal = to; m.path = []; m.pace = RUN * 1.15; m.stuck = 0; m.mark.copy(g.pos); m.markT = 0; } }
+      return;
+    }
     let duck = 0;
     const moving = !!m.goal, shy = m.flee === 1;
     if (m.plan === 'idle') m.plan = 'startle';
@@ -1359,7 +1605,7 @@ export class Firefight {
       if (hit) this.score(a, hit.g, hurt, dir, hit.head);
     } else for (let i = 0; i < arm.pellets; i++) {
       const w = arm.pellets > 1 ? Math.sqrt(r.next()) * arm.spread : 0, t = r.next() * TAU;
-      this.bolts.push({ arm: arm.id, look: arm.look, pos: from.clone(), was: from.clone(), dir: V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize(), speed: arm.id === 'breacher' ? 48 : speed, left: arm.range, damage: hurt, by: null, warned: true, pal: a });
+      this.bolts.push({ arm: arm.id, look: arm.look, pos: from.clone(), was: from.clone(), dir: V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize(), speed: arm.way === 'shell' ? 48 : speed, left: arm.range, damage: hurt, by: null, warned: true, pal: a });
     }
     a.look.kick = Math.min(1, 0.5 + arm.kick * 0.5);
     this.onShot(arm.id, from, false);
@@ -1392,8 +1638,9 @@ export class Firefight {
           for (const a of this.allies) { const ta = a.state === 'down' ? null : cross(b.pos, b.dir, a.pos, this.height(a), 0.3); if (ta !== null && ta <= nd) { nd = ta; near = a; } }
           if (near) {
             b.pos.addScaledVector(b.dir, nd);
-            this.view?.thud(b.pos, b.dir, b.arm);
+            const had = near.hull;
             this.bruise(near, b.damage, b.dir, b.by);
+            this.view?.thud(b.pos, b.dir, b.arm, near, had - near.hull);
             this.bolts.splice(i, 1);
             continue;
           }
@@ -1412,15 +1659,22 @@ export class Firefight {
           const to = tv.copy(this.eye).sub(b.pos), l = to.dot(b.dir);
           if (l > 0 && l < step && to.addScaledVector(b.dir, -l).length() < 1.3) { b.warned = true; this.onWhizz(tw.copy(b.pos).addScaledVector(b.dir, l)); }
         }
+      } else if (b.turned) {
+        const hit = this.trace(b.pos, b.dir, d);
+        if (hit) { d = hit.d; gone = true; this.target(hit.g).blow({ damage: b.damage * 2.5, dir: b.dir.clone(), at: V().copy(b.pos).addScaledVector(b.dir, d), punch: 5, how: 'shot', arm: SMALL_ARM[b.arm], head: hit.head }); if (this.won) return; }
       } else {
-        const hit = this.trace(b.pos, b.dir, d, !!b.pal);
+        const hit = this.trace(b.pos, b.dir, d, !!b.pal), other = b.pal ? null : this.quarry?.line(b.pos, b.dir, hit?.d ?? d);
+        if (other) { d = other.d; gone = true; } else
         if (hit) {
           d = hit.d;
           gone = true;
           if (b.pal && b.arm !== 'breacher') {
             b.pos.addScaledVector(b.dir, d);
-            this.view?.thud(b.pos, b.dir, b.arm);
+            const had = hit.g.hull, who = hit.g;
+            this.last = { at: b.pos.clone(), dv: V().copy(b.dir).multiplyScalar(SMALL_ARM[b.arm].punch), wide: 0.3 };
             this.score(b.pal, hit.g, b.damage, b.dir, hit.head);
+            this.last = null;
+            this.view?.thud(b.pos, b.dir, b.arm, who, had - who.hull);
             if (this.won) return;
             this.bolts.splice(this.bolts.indexOf(b), 1);
             continue;
@@ -1445,18 +1699,27 @@ export class Firefight {
       if (g.state === 'down' || (b.pal && g.state === 'surrender')) continue;
       const mid = V().copy(g.pos).setY(g.pos.y + this.height(g) * 0.55), d = mid.distanceTo(at);
       if (d > BREACH_BLAST || (d > 0.8 && !this.arena.sight(at, mid))) continue;
+      const had = g.hull, k = 1 - (d / BREACH_BLAST) * 0.7;
+      this.last = { at: at.clone(), dv: V().copy(mid).sub(at).normalize().addScaledVector(UP, 0.5).normalize().multiplyScalar(a.punch * k), wide: 1.3 };
       const got = this.strike(g, (b.pal ? b.damage : a.damage) * Math.pow(1 - (d / BREACH_BLAST) * 0.8, 0.8), a, mid.sub(at).normalize(), false, b.pal);
+      if (got && had > g.hull) this.view?.thud(V().copy(g.pos).setY(g.pos.y + 1.1), mid, a.id, g, had - g.hull);
+      this.last = null;
       if (!got) continue;
       struck = g;
       kind = got;
       killed ||= (g.state as GuardState) === 'down';
     }
+    for (const [g, rag] of this.rags) if (g.state === 'down' && !g.woe?.shards && rag.at(Rag.pelvis, tP).distanceTo(at) < BREACH_BLAST * 1.3) rag.blast(at, BREACH_BLAST * 1.5, a.punch);
     // Friends are careful where they put these. Nobody asks how.
     if (b.pal) return;
+    const near: Target[] = [];
+    this.quarry?.near(at, BREACH_BLAST, near); this.quarry?.noise?.(at, 60);
+    for (const t of near) { const to = V().copy(t.mid).sub(at), k = Math.max(0, 1 - (Math.max(0, to.length() - t.r * 0.5) / BREACH_BLAST) * 0.8); if (k > 0) t.blow({ damage: a.damage * k, dir: to.normalize().addScaledVector(UP, 0.5).normalize(), at: at.clone(), punch: a.punch * k, how: 'blast', arm: a }); }
     if (struck) this.onHit(kind, killed, struck);
     const d = tv.copy(this.feet).setY(this.feet.y + 1).distanceTo(at);
     // Sharing one's own fireworks is a lesson, not an ending.
     if (d < BREACH_BLAST && this.arena.sight(at, this.eye)) this.hurt(Math.min(40 * (1 - d / BREACH_BLAST), Math.max(0, this.kit.hull + this.kit.shield - 1)), at);
+    if (d < BREACH_BLAST) { const v = V().copy(this.feet).setY(this.feet.y + 1).sub(at).normalize().multiplyScalar(4 + 7 * (1 - d / BREACH_BLAST)); v.y = Math.max(v.y, 4); this.onFling(v, 0); }
     this.noise(at);
   }
 
@@ -1587,6 +1850,7 @@ const mindOf = (r: Rng, at: V3, arm: ArmId): Mind => ({
 });
 const taken = (minds: readonly Mind[], m: Mind, p: V3) => minds.some((o) => o !== m && o.spot && o.spot.pos.distanceToSquared(p) < 0.8);
 const UP = new THREE.Vector3(0, 1, 0);
+const joints = new Float64Array(RAG * 3);
 const tv = V(), tw = V(), tx = V(), tE = V(), tP = V(), tQ = V(), qa = new THREE.Quaternion();
 /** Something square to a direction, level if possible: its right. */
 const perp = (dir: V3, out: V3) => { out.copy(dir).cross(UP); return out.lengthSq() < 1e-6 ? out.set(1, 0, 0) : out.normalize(); };

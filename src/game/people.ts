@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { damp, smoothstep } from '../core/math';
+import { damp, smoothstep, type Rgb } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { ACT, Crowd, type Walkers } from '../render/crowd';
+import { BLOOD } from '../render/guards';
 import { Props } from '../render/crowd-props';
 import type { World } from '../render/world';
 import { FACTIONS } from '../universe/civ';
@@ -85,7 +86,7 @@ export class People {
     this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
     if (company || this.kept || town) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
     if (town) {
-      Object.assign(this.data, { act: new Float32Array(slots * ACT), tumble: new Float32Array(slots * 5), idle: new Uint8Array(slots).fill(255) });
+      Object.assign(this.data, { act: new Float32Array(slots * ACT), tumble: new Float32Array(slots * 5), rag: new Float32Array(slots * 46), idle: new Uint8Array(slots).fill(255) });
       this.data.scale!.fill(0);
       this.props = new Props(this.group, on.body!.lit);
       this.street = new StreetLife(on, town, max, this.kept, seed, this.props, () => this.find(this.on.toLocal(this.focus, foc)));
@@ -102,12 +103,24 @@ export class People {
     this.clerks.forEach((c, i) => { if (!c.guest) return; const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: 1, here: 0, seed: this.data.seed[i]! }); f.here = this.data.scale![i]! > 0 ? 1 : 0; all.push(f); });
     return all;
   }
+  private slotOf(f: Folk): number { const s = (f as { slot?: number }).slot; return s !== undefined ? s : this.clerks.findIndex((c) => c.folk === f); }
+  /** Where their joints are drawn, planet axes. */
+  joints(f: Folk, out: Float64Array): boolean {
+    const i = this.slotOf(f);
+    if (i < 0 || !this.crowd.joints(i, out)) return false;
+    for (let k = 0; k < out.length; k += 3) { out[k] = out[k]! + this.anchor.x; out[k + 1] = out[k + 1]! + this.anchor.y; out[k + 2] = out[k + 2]! + this.anchor.z; }
+    return true;
+  }
+  /** What somebody is full of. */
+  blood(f: Folk): Rgb { return BLOOD[this.crowd.sort(this.slotOf(f))] ?? BLOOD[0]!; }
+  wound(f: Folk, at: THREE.Vector3, size: number) { const i = this.slotOf(f); if (i >= 0) this.crowd.wound(i, tmp.copy(at).sub(this.anchor), size, this.blood(f)); }
+  tint(f: Folk, rgb: Rgb, k: number) { const i = this.slotOf(f); if (i >= 0) this.crowd.tint(i, rgb, k); }
   /** Writes somebody down where they have been thrown instead of where they ought to be. */
   private fallen(i: number, h: Fall) {
     const D = this.data;
     tmp.copy(h.pos).sub(this.anchor).toArray(D.pos, i * 3); h.face.toArray(D.dir, i * 3); D.speed[i] = h.speed;
     D.act!.set(h.act, i * ACT); h.turn.toArray(D.tumble!, i * 5); D.tumble![i * 5 + 4] = h.high;
-    D.idle![i] = 0;
+    D.idle![i] = 0; D.rag!.set(h.bones, i * 46);
   }
   private props: Props | null = null;
 
@@ -163,7 +176,7 @@ export class People {
       tmp.copy(pos).addScaledVector(up, D.cast![i] === 3 && !c.guest ? 0.5 : 0).sub(this.anchor).toArray(D.pos, i * 3);
       c.face.toArray(D.dir, i * 3);
       up.toArray(D.up, i * 3);
-      if (D.tumble) { D.tumble.fill(0, i * 5, i * 5 + 5); if (D.act) D.act.fill(0, i * ACT, i * ACT + ACT); D.speed[i] = 0; if (c.folk?.hit) this.fallen(i, c.folk.hit); else D.idle![i] = 255; }
+      if (D.tumble) { D.tumble.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0; if (D.act) D.act.fill(0, i * ACT, i * ACT + ACT); D.speed[i] = 0; if (c.folk?.hit) this.fallen(i, c.folk.hit); else D.idle![i] = 255; }
     });
   }
 
@@ -273,7 +286,7 @@ export class People {
         D.speed[i] = s.speed; D.seed[i] = s.seed; D.scale![i] = s.scale * smoothstep(0, 1, s.here); D.cast![i] = s.cast; D.idle![i] = s.idle;
         if (s.coat) { D.uniform!.set(s.coat, j); D.trim!.set(s.trim, j); } else D.uniform![j] = -1;
         A.fill(0, o, o + ACT);
-        D.tumble!.fill(0, i * 5, i * 5 + 5);
+        D.tumble!.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0;
         if (s.hit) { this.fallen(i, s.hit); continue; }
         if (s.sit) A[o + 8] = s.sit;
         if (s.plays) {

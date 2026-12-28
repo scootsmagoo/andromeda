@@ -77,6 +77,11 @@ export class Walker {
     this.daze = hard > 0.35 ? 1.5 + hard : 0.4;
     this.jolt((Math.random() - 0.3) * 0.25 * hard, (Math.random() - 0.5) * 0.5 * hard);
   }
+  /** Thrown, but still in charge of what the legs do next. */
+  push(v: THREE.Vector3) {
+    this.vel.add(v);
+    if (v.dot(this.on.up(this.pos, V())) > 1.2) { this.grounded = false; this.jetting = false; }
+  }
   get dazed() { return this.daze > 0; }
   /** Turns a body that has been knocked down, about its middle. World space. */
   flop(pos: THREE.Vector3, quat: THREE.Quaternion) {

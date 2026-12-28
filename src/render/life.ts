@@ -7,7 +7,7 @@ import { Flyers, Murmuration, wingShape, type AirSpec } from './life-air';
 import { dress } from './life-beast';
 import { genome, heritage, type Arche } from './life-body';
 import { Peepers } from './life-burrow';
-import { awake, m4, vp, vx, vy, vz, type Coat, type Hours, type Species, type Swarm } from './life-core';
+import { awake, m4, vp, vx, vy, vz, type BodyCall, type Coat, type Hours, type Species, type Swarm } from './life-core';
 import { Ground, type GroundSpec } from './life-ground';
 import { FxFollow, SlowWork, sdfMesh, type SdfJob } from './life-mesh';
 import { SMALL_NOTES, airNote, choose, groundNote, podNote } from './life-notes';
@@ -32,6 +32,7 @@ const COATS: [Rgb, Rgb, Rgb][] = [
   [[0.05, 0.045, 0.045], [0.32, 0.12, 0.05], [0.18, 0.15, 0.13]], [[0.3, 0.33, 0.3], [0.09, 0.12, 0.11], [0.56, 0.58, 0.5]], [[0.26, 0.12, 0.16], [0.06, 0.025, 0.05], [0.55, 0.42, 0.42]],
 ];
 
+const rw = new THREE.Vector3();
 /** Everything that moves by itself on one world. */
 export class Life {
   readonly R: number;
@@ -50,6 +51,13 @@ export class Life {
   /** Which way the camera looks, in planet axes. */
   readonly gaze = new THREE.Vector3();
   foam!: Foam;
+  /** What runs in everybody here. Red is a local custom, not a law. */
+  blood: Rgb = [0.11, 0.004, 0.004];
+  /** Something has reached the player and is cross: damage, which way it was going (planet axes), and how hard it shoves. */
+  onMaul: (damage: number, dir: THREE.Vector3, shove: number) => void = () => {};
+  /** Dust, and the other thing: whoever draws those listens here. Planet axes. */
+  onDust: (p: THREE.Vector3, size: number) => void = () => {};
+  onSplat: (p: THREE.Vector3, size: number) => void = () => {};
   readonly sea: boolean;
   /** Green worlds, where bare ground means nobody is home. */
   readonly lush: boolean;
@@ -93,6 +101,8 @@ export class Life {
     const [lo, hi] = RICH[def.type]!;
     let room = Math.round(lo + (hi - lo) * saturate((def.creatures || rng.next()) * 0.75 + rng.next() * 0.3));
     const family = [rng.int(0, COATS.length - 1), rng.int(0, COATS.length - 1), rng.int(0, COATS.length - 1)], hue = rng.next();
+    if (def.type === 'exotic') this.blood = hsl(hue, 0.85, 0.09);
+    if (def.type === 'toxic') this.blood = [0.07, 0.11, 0.006];
     const glowHue = rng.pick([0.48, 0.55, 0.08, 0.95, 0.74, 0.13, 0.33]) + rng.range(-0.03, 0.03), wild = def.type === 'exotic';
     let salt = 1;
     const enlist = (s: Species) => {
@@ -203,6 +213,39 @@ export class Life {
     { const r = new Rng(rng.seed()); enlist(new Fireflies(this, hsl(glowHue, 0.75, 0.6), small('firefly', r), salt)); }
     { const r = new Rng(rng.seed()); enlist(new Hoppers(this, coat(r), r.range(0.07, 0.14), small('hopper', r), salt)); }
   }
+  // -------------------------------------------------------------------------------------------
+  // For whoever comes with a gun.
+
+  dust(p: THREE.Vector3, size: number, _r = 0) { this.onDust(p, size); }
+  splat(p: THREE.Vector3, size: number) { this.onSplat(p, size); }
+  private each1(cb: BodyCall) { if (this.root.visible) for (const s of this.species) s.bodies(cb); }
+  /** The first creature along a line in planet axes. */
+  ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; hurt: Parameters<BodyCall>[4]; who: object; p: THREE.Vector3; r: number } | null {
+    let best = max, got: Parameters<BodyCall>[4] | null = null, is: object = this, r1 = 0; const mid = new THREE.Vector3();
+    this.each1((p, along, half, r, hurt, who) => {
+      // Line against capsule, by way of the nearest pair of points.
+      rw.copy(from).sub(p);
+      const b = along ? dir.dot(along) : 0, d = rw.dot(dir), e = along ? rw.dot(along) : 0, k = 1 - b * b;
+      const s = along ? Math.max(-half, Math.min(half, k > 1e-4 ? (e - b * d) / k : 0)) : 0, t = s * b - d;
+      if (t < 0 || t - r > best) return;
+      rw.addScaledVector(dir, t);
+      if (along) rw.addScaledVector(along, -s);
+      const m = rw.lengthSq();
+      if (m > r * r) return;
+      const at = Math.max(0, t - Math.sqrt(r * r - m));
+      if (at < best) { best = at; got = hurt; is = who; mid.copy(p); r1 = r + half * 0.5; }
+    });
+    return got ? { d: best, hurt: got, who: is, p: mid, r: r1 } : null;
+  }
+  /** Everyone whose middle is within `r` metres of a point, and how far off its hide is. */
+  within(at: THREE.Vector3, r: number, cb: (p: THREE.Vector3, d: number, hurt: Parameters<BodyCall>[4], who: object, size: number) => void) {
+    const got: [THREE.Vector3, number, Parameters<BodyCall>[4], object, number][] = [];
+    this.each1((p, _a, half, thick, hurt, who) => { const d = Math.max(0, p.distanceTo(at) - thick - half * 0.5); if (d < r) got.push([p.clone(), d, hurt, who, thick + half * 0.5]); });
+    for (const g of got) cb(...g);
+  }
+  /** Gunfire carries. */
+  startle(at: THREE.Vector3, r: number) { if (this.root.visible) for (const s of this.species) if (s instanceof Ground || s instanceof Flyers) s.startle(at, r); }
+
   private titanCoat(c: Coat): Coat {
     const a = mixRgb(c.a, [0.06, 0.068, 0.08], 0.75);
     return { a, b: mixRgb(a, [0.02, 0.016, 0.014], 0.7), belly: mixRgb(c.belly, a, 0.3), glow: c.glow };

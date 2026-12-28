@@ -34,6 +34,8 @@ export interface Car {
   is: 'mine' | 'left' | 'live' | 'loose' | 'near';
   lane: Lane | null; from: { data: Slot['data']; i: number; base: THREE.Vector3; lane: number; id: number; size: number; kind: number } | null; seen: boolean;
   age: number; fuse: number; blown: boolean;
+  /** Parked, and only given a body because somebody took aim at it. */
+  lent?: boolean;
 }
 interface Bit { body: Body; group: THREE.Group; thing: Thing; h: number; age: number }
 interface Spout { x: number; y: number; z: number; t: number }
@@ -561,6 +563,8 @@ export class Pileup {
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const c = this.cars[i]!, b = c.body, d = Math.hypot(b.x - here.x, b.z - here.z);
       if (c.is === 'live') continue;
+      if (c.is === 'mine') c.lent = false;
+      if (c.lent && d > 90) { this.drop(c); continue; }
       if (c.is === 'left' && c.hp > 0 && b.awake) this.hover(c, dt);
       if (c.fuse > 0 && c.fuse < 1e8) { c.fuse -= dt; if (c.fuse <= 0) this.blast(c, here, mine, s); }
       c.age = b.awake ? 0 : c.age + dt;
@@ -609,6 +613,50 @@ export class Pileup {
     } else if (s.feet) {
       const p = this.patch.to(s.feet, v0), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1;
       if (d < 8 && Math.abs(p.y - y) < 5) { const v = (1 - d / 8) * 11 + 3; this.onKnock(this.patch.way(v1.set((dx / d) * v, v * 0.5, (dz / d) * v), v1), saturate(v / 13)); this.knocked = 1; }
+    }
+  }
+
+  /** The first car along a line on the patch. */
+  aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null {
+    let best = max, got: Car | null = null;
+    // Nearly every car in town is only a picture. One about to be shot at had better be more than that.
+    const T = this.city?.traffic, far = Math.min(max, 130), mid = v2.copy(dir).multiplyScalar(far / 2).add(from).clone();
+    if (T && far > 0.01) {
+      const met: Slot[] = [];
+      T.each(this.patch.out(mid.clone(), mid.clone()), far / 2 + 4, this.time, 3, (q) => {
+        if (q.size < 0.1 || (q.kind !== Kind.Parked && q.kind !== Kind.Street)) return;
+        const p = this.patch.to(q.pos, v0).sub(from), k = clamp(p.dot(dir), 0, far);
+        if (p.addScaledVector(dir, -k).lengthSq() < 3.2 * 3.2 && !this.near.some((n) => n.from!.data === q.data && n.from!.i === q.i && n.from!.id === q.id)) met.push({ ...q, pos: q.pos.clone(), fwd: q.fwd.clone(), up: q.up.clone() });
+      });
+      for (const q of met.slice(0, 6)) {
+        const c = this.adopt(q, q.lane >= 0 ? 'live' : 'left');
+        if (q.lane >= 0) { c.lane = { data: q.data, i: q.i, base: q.base, lane: q.lane, id: q.id, trip: q.trip, n: q.n, run: q.run, v: q.speed, stuck: 0, honk: 0.3 + Math.random() }; c.body.kin = true; } else c.lent = true;
+      }
+    }
+    for (const c of this.near.length ? [...this.cars, ...this.near] : this.cars) {
+      const b = c.body, m = b.m, x = from.x - b.x, y = from.y - b.y, z = from.z - b.z;
+      if (c.is === 'mine') continue;
+      let t0 = 0, t1 = best;
+      for (let k = 0; k < 3 && t0 <= t1; k++) {
+        const p = m[k]! * x + m[k + 3]! * y + m[k + 6]! * z, v = m[k]! * dir.x + m[k + 3]! * dir.y + m[k + 6]! * dir.z, h = k ? (k === 1 ? b.hy : b.hz) : b.hx;
+        if (Math.abs(v) < 1e-6) { if (Math.abs(p) > h) t1 = -1; continue; }
+        const a = (-h - p) / v, e = (h - p) / v; t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
+      }
+      if (t0 <= t1 && t0 < best) { best = t0; got = c; }
+    }
+    return got && { d: best, c: got };
+  }
+  /** Something other than a road accident. `dv` is what it would do to a person, metres a second; `damage` as people count it. */
+  shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number) {
+    const b = c.body, k = 0.11 * b.mass, l = dv.length() || 1;
+    c.lent = false;
+    if (c.is === 'near') { if (!this.freed.includes(c)) this.freed.push(c); }
+    else if (c.is === 'live' || c.is === 'left') { c.is = 'loose'; c.lane = null; c.age = 0; }
+    b.kin = false; b.upright = false; b.push(dv.x * k, dv.y * k, dv.z * k, at.x, at.y, at.z); b.wake();
+    if (damage > 0.5) {
+      this.hurt(c, 1.5 + damage * 0.09, -dv.x / l, 0, -dv.z / l); c.hp -= damage * 0.42;
+      this.fx?.burst(Puff.Spark, Math.min(14, 3 + Math.round(damage / 8)), at.x, at.y, at.z, 0, 2, 0, 4);
+      if (c.hp <= 0 && !c.blown && (!c.fuse || c.fuse > 1e8)) { this.doom(c); c.fuse = 0.5 + Math.random() * 1.5; }
     }
   }
 

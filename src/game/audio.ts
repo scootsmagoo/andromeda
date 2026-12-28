@@ -289,6 +289,9 @@ export class Audio {
     loop(white, filter('bandpass', 900, 0.5, gain(0.5, jet)), 0.9);
     loop(brown, filter('lowpass', 420, 0.5, jet), 1.8);
     set.jet = jet.gain;
+    // A barrel going round, a charge going up, and somewhere warm.
+    const whirr = gain(0, sfx), wo = osc('sawtooth', 70, filter('lowpass', 900, 0.7, whirr)), chg = gain(0, sfx), co = osc('triangle', 160, chg), burn = gain(0, sfx);
+    loop(brown, filter('bandpass', 520, 0.6, burn), 1.2); set.whirr = whirr.gain; set.whirrF = wo.frequency; set.charge = chg.gain; set.chargeF = co.frequency; set.burn = burn.gain;
     // Bodywork along a wall, and four pads that would rather be going the other way.
     const scrape = gain(0, sfx), sf = filter('bandpass', 2300, 1.4, scrape);
     loop(white, sf, 1.3); loop(brown, filter('bandpass', 420, 2, gain(1.4, scrape)), 2.2);
@@ -683,7 +686,22 @@ export class Audio {
     if (t === null || near < 0.12 || t - this.guns < (mine ? 0.03 : 0.07)) return;
     this.guns = t;
     const v = near * (mine ? 1 : 0.55), k = rand(0.94, 1.06), pan = rand(-0.25, 0.25);
-    if (kind === 'pulse') {
+    if (kind === 'gatling') {
+      this.tone('sine', 260 * k, 70, t, 0.001, 0.06, 0.16 * v, { pan }); this.hiss(false, 'bandpass', 2600 * k, 800, 0.8, t, 0.001, 0.05, 0.13 * v, 0.06, pan);
+    } else if (kind === 'mortar') {
+      this.tone('sine', 130 * k, 40, t, 0.004, 0.45, 0.42 * v, { pan, hall: 0.2 }); this.tone('triangle', 520 * k, 180, t, 0.01, 0.4, 0.06 * v, { pan, hall: 0.4 });
+    } else if (kind === 'arc') {
+      this.hiss(false, 'bandpass', 3000 * k, 6200, 3, t, 0.001, 0.13, 0.2 * v, 0.2, pan); this.tone('sawtooth', 92 * k, 70, t, 0.002, 0.16, 0.07 * v, { cut: 2600, pan });
+    } else if (kind === 'swarm') {
+      this.tone('sine', 110, 44, t, 0.004, 0.3, 0.3 * v, { pan });
+      for (let i = 0; i < 8; i++) this.hiss(false, 'bandpass', rand(600, 1100), rand(2800, 5000), 1.4, t + i * 0.04, 0.02, rand(0.4, 0.8), 0.06 * v, 0.2, rand(-0.7, 0.7));
+    } else if (kind === 'mine') {
+      this.tone('sine', 200, 90, t, 0.002, 0.16, 0.25 * v, { pan }); this.tone('square', 1760, 1760, t + 0.3, 0.002, 0.05, 0.02 * v); this.tone('square', 2349, 2349, t + 0.42, 0.002, 0.07, 0.02 * v);
+    } else if (kind === 'well') {
+      this.tone('sine', 300, 34, t, 0.01, 1.2, 0.45 * v, { pan, hall: 0.4 }); this.tone('sawtooth', 48, 110, t + 0.3, 0.6, 1.4, 0.07 * v, { cut: 420, hold: 1.4, hall: 0.6 });
+    } else if (kind === 'nova') {
+      this.hiss(false, 'highpass', 6500, 900, 0.7, t, 0.001, 0.4, 0.3 * v, 0.5); this.tone('sawtooth', 1900, 46, t, 0.001, 0.6, 0.16 * v, { cut: 4200, hall: 0.6 }); this.tone('sine', 88, 24, t, 0.002, 1.3, 0.55 * v, { hall: 0.4 });
+    } else if (kind === 'pulse') {
       this.tone('square', 1450 * k, 210, t, 0.002, 0.1, 0.035 * v, { cut: 2600, pan });
       this.tone('sine', 520 * k, 90, t, 0.002, 0.09, 0.08 * v, { pan });
     } else if (kind === 'cannon' || kind === 'flak') {
@@ -700,7 +718,7 @@ export class Audio {
     }
   }
   /** Hand weapons, up close. */
-  arm(id: ArmId, near: number, mine: boolean) {
+  arm(id: ArmId, near: number, mine: boolean, power = 1) {
     const t = this.now();
     if (t === null || near < 0.08 || t - this.guns < (mine ? 0.03 : 0.05)) return;
     this.guns = t;
@@ -712,6 +730,36 @@ export class Audio {
     } else if (id === 'arc') {
       this.hiss(false, 'bandpass', 3400 * k, 5200, 3, t, 0.002, 0.07, 0.11 * v, 0.15, pan);
       this.tone('sawtooth', 660 * k, 990, t, 0.004, 0.07, 0.022 * v, { cut: 2800, pan, hall: 0.3 });
+    } else if (id === 'gatling') {
+      this.tone('sine', 230 * k, 60, t, 0.001, 0.06, 0.24 * v, { pan });
+      this.hiss(false, 'bandpass', 2900 * k, 900, 0.7, t, 0.001, 0.045, 0.2 * v, 0.1, pan);
+    } else if (id === 'lobber' || id === 'swarm') {
+      // A cork, and then somebody's cousin going past with a firework.
+      this.tone('sine', 150 * k, 62, t, 0.002, 0.16, 0.4 * v, { pan, hall: 0.1 });
+      this.hiss(false, 'bandpass', 900, 380, 1.2, t, 0.002, 0.1, 0.2 * v, 0.1, pan);
+      if (id === 'swarm') for (let i = 0; i < 6; i++) this.hiss(false, 'bandpass', rand(700, 1200), rand(3000, 5200), 1.6, t + i * 0.035, 0.02, rand(0.3, 0.6), 0.075 * v, 0.2, rand(-0.6, 0.6));
+    } else if (id === 'flamer') {
+      this.hiss(true, 'lowpass', 900 * k, 380, 0.5, t, 0.03, 0.2, 0.36 * v, 0.05, pan);
+      this.hiss(false, 'bandpass', 1500 * k, 700, 0.7, t, 0.03, 0.16, 0.05 * v, 0, pan);
+    } else if (id === 'frost') {
+      this.hiss(false, 'highpass', 5200 * k, 7600, 0.8, t, 0.02, 0.13, 0.085 * v, 0.12, pan);
+      if (Math.random() < 0.3) this.tone('sine', rand(2600, 4300), rand(2400, 4000), t, 0.002, 0.12, 0.014 * v, { hall: 0.5, pan: rand(-0.4, 0.4) });
+    } else if (id === 'rail') {
+      const p = 0.5 + 0.5 * power;
+      this.hiss(false, 'highpass', 7000, 1800, 0.7, t, 0.001, 0.09, 0.3 * v * p, 0.4, pan);
+      this.tone('sawtooth', 2600 * k, 60, t, 0.001, 0.22, 0.12 * v * p, { cut: 5200, pan, hall: 0.5 });
+      this.tone('sine', 120, 26, t, 0.001, 0.55, 0.5 * v * p, { pan, hall: 0.3 });
+    } else if (id === 'disc') {
+      this.tone('triangle', 1480 * k, 1470, t, 0.001, 0.5, 0.06 * v, { hall: 0.5, pan }); this.tone('triangle', 2217 * k, 2200, t, 0.001, 0.35, 0.03 * v, { hall: 0.5, pan });
+      this.hiss(false, 'bandpass', 1800, 4200, 2.4, t, 0.01, 0.22, 0.1 * v, 0.15, pan);
+    } else if (id === 'well') {
+      this.tone('sine', 420, 55, t, 0.004, 0.5, 0.3 * v, { pan, hall: 0.4 }); this.tone('triangle', 640, 82, t, 0.004, 0.45, 0.07 * v, { pan, hall: 0.6, cut: 1500 });
+    } else if (id === 'shove') {
+      this.tone('sine', 88 * k, 28, t, 0.002, 0.4, 0.6 * v, { pan, hall: 0.2 }); this.hiss(true, 'lowpass', 2400, 160, 0.5, t, 0.004, 0.35, 0.8 * v, 0.2, pan);
+    } else if (id === 'lift') {
+      // The first two notes of something from a hotel.
+      this.tone('sine', 523 * k, 530, t, 0.004, 0.2, 0.09 * v, { hall: 0.6, pan }); this.tone('sine', 784 * k, 790, t + 0.09, 0.004, 0.32, 0.08 * v, { hall: 0.7, pan });
+      this.tone('sine', 190, 620, t, 0.01, 0.14, 0.12 * v, { pan });
     } else {
       const big = id === 'breacher' ? 1.5 : id === 'longrifle' ? 1.2 : 1;
       this.tone('sine', 210 * k, 34, t, 0.001, 0.22 * big, 0.34 * v, { pan, hall: 0.15 });
@@ -722,6 +770,39 @@ export class Audio {
     const t = this.now();
     if (t === null) return;
     for (const [d, f] of [[0.05, 900], [0.5, 1300], [0.62, 700]] as const) this.hiss(false, 'bandpass', f * 2.2, f, 3, t + d, 0.001, 0.045, 0.13, 0.05);
+  }
+  private tinked = 0;
+  /** Something of yours bounced, burst, stuck or came home. */
+  tink(id: ArmId, near: number, hard: number) {
+    const t = this.now();
+    if (t === null || near < 0.06 || t - this.tinked < 0.03) return;
+    this.tinked = t;
+    const v = near * (0.35 + 0.65 * hard), pan = rand(-0.4, 0.4);
+    if (id === 'lift') { this.tone('sine', 700, 1500, t, 0.001, 0.05, 0.12 * v, { pan }); this.hiss(false, 'highpass', 4000, 7000, 0.7, t, 0.001, 0.04, 0.09 * v); return; }
+    if (id === 'well') { this.tone('sine', 40, 74, t, 0.3, 1.2, 0.5 * v, { hold: 1.9, hall: 0.4 }); this.tone('sawtooth', 61, 124, t, 0.5, 1, 0.1 * v, { hold: 1.8, cut: 380, hall: 0.6 }); return; }
+    const f = id === 'disc' ? 1900 : id === 'rail' ? 640 : 380;
+    this.tone('triangle', f * rand(0.92, 1.1), f * 0.97, t, 0.001, id === 'disc' ? 0.4 : 0.14, 0.1 * v, { hall: 0.3, pan });
+    this.hiss(false, 'bandpass', f * 3, f * 2, 2, t, 0.001, 0.04, 0.12 * v, 0.05, pan);
+  }
+  private thumped = 0;
+  /** Somebody meeting the floor. */
+  thump(near: number, speed: number) {
+    const t = this.now(), v = near * saturate(speed / 9);
+    if (t === null || v < 0.05 || t - this.thumped < 0.05) return;
+    this.thumped = t;
+    const pan = rand(-0.4, 0.4);
+    this.tone('sine', 105, 42, t, 0.002, 0.12, 0.34 * v, { pan }); this.hiss(true, 'lowpass', 700, 180, 0.6, t, 0.003, 0.12, 0.6 * v, 0.06, pan);
+  }
+  /** Wet, brief, and not dwelt upon. */
+  splat(near: number) { const t = this.now(); if (t !== null && near > 0.06) { this.hiss(true, 'bandpass', 900, 240, 1.4, t, 0.002, 0.07, 0.5 * near); this.hiss(false, 'bandpass', 2400, 900, 1.6, t + 0.012, 0.002, 0.05, 0.06 * near); } }
+  /** The last one down, slowly. */
+  hush() { const t = this.now(); if (t !== null) { this.tone('sine', 72, 30, t, 0.01, 1.1, 0.4, { hall: 0.4 }); this.hiss(true, 'lowpass', 600, 90, 0.6, t, 0.05, 1, 0.3, 0.3); } }
+  /** Loops, 0 to 1: a barrel up to speed, a charge building, and something burning. */
+  whirr(spin: number, charge: number, fire: number) {
+    if (this.now() === null) return;
+    this.to('whirr', 0.05 * saturate(spin * 1.6), 0.05); this.to('whirrF', 70 + 210 * spin, 0.05);
+    this.to('charge', charge > 0.01 ? 0.02 + 0.045 * charge : 0, 0.03); this.to('chargeF', 160 * 2 ** (charge * 3.2), 0.03);
+    this.to('burn', 0.2 * saturate(fire), 0.12);
   }
   /** A shot of yours went home. */
   strike(down: boolean) {

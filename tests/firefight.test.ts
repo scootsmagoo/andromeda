@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { Firefight, GroundArena, Kit, openArena, type FightInput, type FightOptions, type Guard } from '../src/game/firefight';
 import type { Footing } from '../src/game/footing';
-import { FRAME, SMALL_ARM, type ArmId, type GuardRank } from '../src/universe/smallarms';
+import { FRAME, SMALL_ARM, SMALL_ARMS, type ArmId, type GuardRank } from '../src/universe/smallarms';
 import { dress } from '../src/render/guards';
 import { boxArena } from '../tools/dev/box-arena';
 
@@ -99,6 +99,13 @@ describe('a boarding', () => {
       expect(f.won || f.lost, `seed ${s} still going`).toBe(true);
     }
   }, 60_000);
+  it('can be fought with every weapon in the shop', () => {
+    for (const w of SMALL_ARMS) {
+      let hurt = 0;
+      for (let s = 1; s <= 3 && !hurt; s++) { const f = play(s + 40, { arm: w.id, difficulty: 0.6, limit: 60 }); hurt = f.guards.filter((g) => gone(g) || g.hull < g.hullMax).length; for (const g of f.guards) expect(Number.isFinite(g.pos.x + g.pos.y + g.pos.z), w.id).toBe(true); }
+      expect(hurt, w.id).toBeGreaterThan(0);
+    }
+  });
   it('is the same fight for the same seed', () => {
     const a = play(9), b = play(9);
     expect(a.time).toBe(b.time);

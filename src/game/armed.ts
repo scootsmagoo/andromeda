@@ -7,6 +7,7 @@ import { SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import type { Audio } from './audio';
 import { Firefight, GroundArena, Kit, type Guard, type HitKind } from './firefight';
 import type { Input } from './input';
+import { Bystanders } from './bystanders';
 import type { Purse } from './dealings';
 import type { Walker } from './walker';
 
@@ -23,6 +24,14 @@ export class Armed {
   hitKind: HitKind = 'body';
   hurt = 0;
   onFire: () => void = () => {};
+  /** What the view is owed for all this, 0 to about 1.5. */
+  shake = 0;
+  /** Everybody out of doors who did not ask to be in this. Set by the game. */
+  others: Bystanders | null = null;
+  /** Seconds left of the world holding its breath, and of it moving slowly. */
+  private stop = 0; private slow = 0;
+  private drum = 0;
+  private walker: Walker | null = null;
   private first: FirstArms | null = null;
   private ground: GroundArena | null = null;
   private saw = { eye: V(), look: V(), feet: V() };
@@ -59,15 +68,33 @@ export class Armed {
   private wire(f: Firefight) {
     const near = (p: THREE.Vector3) => 1 / (1 + p.distanceTo(this.saw.feet) / 14);
     f.onShot = (arm, pos, mine) => {
-      this.audio.arm(arm, mine ? 1 : near(pos), mine);
-      if (mine) this.onFire();
+      this.audio.arm(arm, mine ? 1 : near(pos), mine, f.charge || 1);
+      if (!mine) return;
+      const a = SMALL_ARM[arm];
+      this.shake = Math.min(1.3, this.shake + a.kick * (a.auto && !a.wind ? 0.12 : a.wind && a.way !== 'rail' ? 0.09 : 0.5));
+      f.quarry?.noise?.(pos, arm === 'lift' || arm === 'frost' || arm === 'disc' ? 20 : 55);
+      // Something that size pushes back.
+      if (a.way === 'rail' || a.way === 'shell') this.throwMe(V().copy(this.saw.look).multiplyScalar(-3.2 * (f.charge || 1)), 0);
+      this.onFire();
     };
     f.onHit = (kind, killed) => {
       if (kind === 'wall') return;
       this.hit = 1;
       this.hitKind = kind;
       this.audio.strike(killed);
+      if (kind !== 'shield') this.audio.splat(killed ? 0.9 : 0.4);
+      if (!killed) return;
+      // The world stops for a moment, so that everybody can see what you did.
+      const a = f.arm;
+      this.stop = Math.max(this.stop, a && a.punch > 7 ? 0.07 : 0.035);
+      this.shake = Math.min(1.4, this.shake + 0.2);
+      if (f.guards.length > 1 && f.standing === 0) { this.slow = 1.5; this.audio.hush(); }
     };
+    f.onTink = (arm, pos, hard) => this.audio.tink(arm, near(pos), hard);
+    f.onThump = (pos, speed) => this.audio.thump(near(pos), speed);
+    f.onShatter = (pos) => { this.audio.glass(near(pos)); this.stop = Math.max(this.stop, 0.05); };
+    f.onBoom = (pos, size) => { this.audio.boom(9 + 16 * size, near(pos)); this.shake = Math.min(1.6, this.shake + size * 0.9 * near(pos) ** 2); };
+    f.onFling = (v, hard) => this.throwMe(v, hard);
     f.onHurt = () => {
       this.hurt = Math.min(1, this.hurt + 0.5);
       this.audio.hit(this.kit.shield > 0);
@@ -75,6 +102,15 @@ export class Armed {
     f.onReload = () => this.audio.reload();
     f.onDry = () => this.audio.dry();
     f.onBlast = (pos) => this.audio.boom(20, near(pos));
+  }
+
+  /** Throws the player about: `v` in the fight's axes. */
+  private throwMe(v: THREE.Vector3, hard: number) {
+    const w = this.walker, f = this.fight;
+    if (!w || !f) return;
+    const q = V().copy(v).applyQuaternion(f.frame.quat).applyQuaternion(w.on.quat.clone().invert());
+    if (hard > 0) w.shove(q, hard); else w.push(q);
+    if (v.lengthSq() > 9) this.shake = Math.min(1.5, this.shake + 0.35);
   }
 
   draw(on: boolean, w: Walker | null) {
@@ -87,6 +123,7 @@ export class Armed {
     if (!this.fight && w!.on.body) {
       this.ground = new GroundArena(w!.on, w!.world(V()));
       this.fight = new Firefight(this.ground, { kit: this.kit, guards: [], frame: this.ground, view: new FightScene(this.world, { lit: w!.on.body.lit, max: 1 }) });
+      if (this.others) { this.others.arena = this.ground; this.fight.quarry = this.others; }
       this.wire(this.fight);
     }
   }
@@ -95,6 +132,9 @@ export class Armed {
     this.drawn = false;
     if (this.ground) this.fight?.dispose();
     this.ground = this.fight = null;
+    if (this.others) this.others.arena = null;
+    this.stop = this.slow = this.shake = 0;
+    this.audio.whirr(0, 0, 0);
     this.hurt = this.hit = 0;
     this.android.hold(null);
     if (this.first) this.first.visible = false;
@@ -104,7 +144,7 @@ export class Armed {
   keys(i: Input, w: Walker, free: boolean): boolean {
     const f = this.fight;
     if (!this.drawn || !f || !free) return false;
-    this.kit.owned.forEach((id, n) => { if (i.pressed(`Digit${n + 1}`, `Numpad${n + 1}`)) this.hold(id); });
+    this.kit.owned.forEach((id, n) => { if (n < 10 && i.pressed(`Digit${(n + 1) % 10}`, `Numpad${(n + 1) % 10}`)) this.hold(id); });
     if (i.wheel) { f.cycle(Math.sign(i.wheel)); this.store(); }
     const j = f.takeRecoil();
     w.jolt(j.pitch, j.yaw);
@@ -118,6 +158,8 @@ export class Armed {
     const f = this.fight, a = this.android, F = this.first, p: AndroidPose = w.pose;
     this.hit = Math.max(0, this.hit - dt * 5);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
+    this.walker = w;
+    this.shake *= Math.exp(-dt * 7);
     w.ready += ((this.drawn ? 1 : 0) - w.ready) * Math.min(1, dt * 9);
     if (f) {
       this.ground?.follow(w.world(V()));
@@ -126,7 +168,10 @@ export class Armed {
       f.dirToLocal(s.look.set(0, 0, -1).applyQuaternion(camQuat).clone(), s.look);
       f.toLocal(w.world(V()), s.feet);
       const on = this.drawn && free && !p.swim;
-      f.update(dt, { ...s, trigger: on && i.held('Mouse0', 'KeyZ'), pressed: on && this.pressed, aim: on && i.held('Mouse2', 'KeyC'), reload: false, moving: p.speed > 0.6, sprint: p.speed > 6, busy: !on });
+      // Time is only slow for whoever is being shot at.
+      this.stop -= dt; this.slow -= dt;
+      const pace = this.stop > 0 ? 0.06 : this.slow > 0 ? 0.28 + 0.72 * Math.max(0, 1 - this.slow / 0.5) : 1;
+      f.update(dt * pace, { ...s, trigger: on && i.held('Mouse0', 'KeyZ'), pressed: on && this.pressed, aim: on && i.held('Mouse2', 'KeyC'), reload: false, moving: p.speed > 0.6, sprint: p.speed > 6, busy: !on });
       this.pressed = false;
     }
     w.aiming = f && this.drawn ? f.ads : 0;
@@ -135,6 +180,11 @@ export class Armed {
     p.kick = f?.kick ?? 0;
     p.reload = f?.reload ?? 0;
     p.pitch = w.lookPitch;
+    this.drum = (this.drum + dt * 9 * (f?.spin ?? 0)) % 1;
+    p.drum = this.drum;
+    p.full = f?.arm ? (f.arm.way === 'rail' ? 0.15 + 0.85 * f.charge : this.kit.rounds() / f.arm.mag) : 1;
+    const T = f?.munitions.things;
+    this.audio.whirr(this.drawn ? f?.spin ?? 0 : 0, this.drawn ? f?.charge ?? 0 : 0, T ? T.reduce((n, t) => n + (t.kind === 'fire' ? 0.2 : t.kind === 'flame' ? 0.04 : 0), 0) : 0);
     a.hold(this.drawn ? this.kit.current : null);
     a.update(dt, time, p);
     if (F) {

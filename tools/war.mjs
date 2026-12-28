@@ -1,5 +1,5 @@
 // Plays the fighting half of the game with no human: shop, duel, bounty, battle, command ship, planet killer, defeat.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/war.mjs [part ...]   Parts: shop duel bounty battle flag quiet burn die reload soak
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/war.mjs [part ...]   Parts: guns shop duel bounty battle flag quiet burn die reload soak
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
@@ -47,6 +47,21 @@ export default async (page, shot, base, args) => {
     }
     await go('leave', async () => { const g = andromeda; await tap('KeyW'); const t = await until((g) => g.flight.mode === 'fly', 40); g.flight.throttle = 0.3; await run(1); return [t, g.flight.mode]; });
     await see('s6-out');
+  }
+  if (part('guns')) for (const id of ['gatling', 'mortar', 'arc', 'swarm', 'well', 'nova', 'mine']) {
+    // The seven loud ones, flown by hand against three raiders apiece, picked with the number keys.
+    await go(`gun ${id}`, async (id) => {
+      const g = andromeda, f = g.flight, C = g.combat, t = g.locals.traffic, fit = g.deals.fitout, V = f.pos.constructor; await run(0.5); t.calm(); fit.weapons = ['pulse', id]; fit.weapon = 'pulse'; fit.hull = 1; f.vel.setLength(200);
+      if (g.talk.isOpen) await tap('Escape'); await tap('Digit2'); const picked = fit.weapon, at = new V(0, 0, -1300).applyQuaternion(f.quat).add(f.pos); t.raise({ faction: 100, classes: Array(3).fill('interceptor'), at, from: 'here', against: 'player' });
+      let shots = 0, sum = 0; const o = C.ord, fire = o.fire, hit = o.onHit; o.fire = function (s) { if (s.by === 'player') shots++; fire.call(this, s); }; o.onHit = (b, d, p, s) => { if (s.by === 'player') sum += d; hit(b, d, p, s); };
+      const k0 = g.save.purse.score.kills; window.held = 0;
+      // The ace holds on whenever it likes the look of things; a charged gun has to be let go again.
+      const fly = (g) => { ace(g); C.shield = 100; if ((id === 'nova' || id === 'mine') && window.firing) { window.held = (window.held + 1) % 60; g.input.fake('Mouse0', window.held < 54); } if (id === 'mine') g.input.fake('Mouse0', C.threat < 900); };
+      let n = 0, pic = false; while (n++ < 100 && t.contacts.some((c) => c.hostile)) { await run(0.4, 1 / 30, fly); if (shots > (id === 'gatling' ? 8 : 0) && !pic && o.load.bolts + o.load.motes > 24) { pic = true; break; } }
+      Object.assign(window, { more: async () => { let m = 0; while (m++ < 110 && t.contacts.some((c) => c.hostile)) await run(0.4, 1 / 30, fly); g.input.fake('Mouse0', false); window.firing = false; o.fire = fire; o.onHit = hit; const r = { picked, shots, dealt: Math.round(sum), kills: g.save.purse.score.kills - k0, secs: Math.round((n + m) * 0.4), hull: fit.hull, mode: g.mode }; return r; } });
+      return picked;
+    }, id);
+    await see(`gun-${id}`); await go('  and then', () => more());
   }
   if (part('duel')) {
     await go('duel', async () => {

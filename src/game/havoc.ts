@@ -336,7 +336,7 @@ export class Havoc {
     const B = this.body;
     if (!B || !this.city) return;
     q1.copy(B.quat).invert();
-    const L = this.city.layout, at = B.toLocal(p, V()), d = V().copy(dir).applyQuaternion(q1), far = castCity(L, [at.x - d.x * 25, at.y - d.y * 25, at.z - d.z * 25], [d.x, d.y, d.z], 60), big = s.kind === 'missile';
+    const L = this.city.layout, at = B.toLocal(p, V()), d = V().copy(dir).applyQuaternion(q1), far = castCity(L, [at.x - d.x * 25, at.y - d.y * 25, at.z - d.z * 25], [d.x, d.y, d.z], 60), big = s.kind === 'missile' || s.kind === 'mortar' || s.kind === 'nova';
     const n = d.clone().negate();
     this.show!.chips(at, n, big ? 0.7 : 0.16, big ? 16 : 4, [0.34, 0.31, 0.27]);
     if (!far || s.by !== 'player') return;

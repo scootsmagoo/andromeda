@@ -4,7 +4,7 @@ import type { Rng } from '../core/rng';
 import type { Life } from './life';
 import { BEAST_RIG, beastSkin, beastUniforms, type Dress } from './life-beast';
 import { buildBeast, type Beast, type Genome } from './life-body';
-import { Patch, Species, awake, turnTo, vp, vq, vx, vy, vz, type Hours, type Plan, type Swarm } from './life-core';
+import { Patch, Species, awake, turnTo, vp, vq, vx, vy, vz, type BodyCall, type Hours, type Plan, type Swarm, type Wound } from './life-core';
 import { tangents, type Cell } from './life-mesh';
 
 export type Habitat = 'open' | 'wood' | 'crag' | 'shore' | 'any';
@@ -34,11 +34,17 @@ interface Beastie {
   p: THREE.Vector3; d: number;
   /** Where the poses are heading, set by `steer`. */
   tGraze: number; tCrouch: number; tYaw: number; tUp: number; tHide: number;
+  hp: number; /** Fades after a hit. */ flinch: number;
+  /** Dead, and still subject to physics. */
+  fall: Tumble | null;
 }
-type Mood = 'graze' | 'drink' | 'rest' | 'flee' | 'visit' | 'stalk' | 'chase' | 'pant';
-export interface Herd extends Patch { rng: Rng; list: Beastie[]; mood: Mood; until: number; gx: number; gz: number; tx: number; tz: number; bored: number; nearCity: boolean; cx: number; cz: number; d: number; prey: { h: Herd; w: Beastie } | null; spook: number }
+/** A carcass on its way to lying still: speeds along the map and up, height off the ground, and how far it has rolled. */
+interface Tumble { t: number; x: number; z: number; up: number; air: number; roll: number; spin: number }
+type Mood = 'charge' | 'graze' | 'drink' | 'rest' | 'flee' | 'visit' | 'stalk' | 'chase' | 'pant';
+export interface Herd extends Patch { owner: Ground; rng: Rng; list: Beastie[]; /** Those who will not be getting up. */ fallen: Beastie[]; /** Seconds until it may bite again. */ bite: number; mood: Mood; until: number; gx: number; gz: number; tx: number; tz: number; bored: number; nearCity: boolean; cx: number; cz: number; d: number; prey: { h: Herd; w: Beastie } | null; spook: number }
 
 const WALK = 0.2;
+const tE = new THREE.Vector3();
 
 export class Ground extends Species {
   readonly size: number;
@@ -99,7 +105,7 @@ export class Ground extends Species {
       dir = d;
     }
     if (!dir || life.urban(dir) > 0.05) return;
-    const h = Object.assign(new Patch(c.key, dir, e, n, R), { rng, list: [] as Beastie[], mood: 'graze' as Mood, until: rng.range(5, 40), gx: 0, gz: 0, tx: 0, tz: 0, bored: 0, nearCity: life.nearCity(dir), cx: 0, cz: 0, d: 1e9, prey: null, spook: 0 });
+    const h = Object.assign(new Patch(c.key, dir, e, n, R), { owner: this as Ground, rng, list: [] as Beastie[], fallen: [] as Beastie[], bite: 0, mood: 'graze' as Mood, until: rng.range(5, 40), gx: 0, gz: 0, tx: 0, tz: 0, bored: 0, nearCity: life.nearCity(dir), cx: 0, cz: 0, d: 1e9, prey: null, spook: 0 });
     const count = rng.int(...spec.group), sp = this.leg * 1.6 + spec.size * spec.g.T * 1.4 + 0.3;
     for (let i = 0; i < count; i++) {
       const a = i * 2.4 + rng.range(-0.6, 0.6), r = sp * Math.sqrt(i + 0.3) * rng.range(0.8, 1.35), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -107,8 +113,10 @@ export class Ground extends Species {
       h.list.push({
         x, z, ox: x, oz: z, dx: 0, dz: 1, want: 0, head: rng.range(0, TAU), v: 0, phase: rng.next(), stride: 0, gait: 0, graze: 0, crouch: 0, fold: 0, hide: 0, yaw: 0, up: 0,
         s: spec.size * (young ? rng.range(0.45, 0.65) : rng.range(0.88, 1.1)), ph: rng.next(), shade: rng.next(), next: rng.range(0, 9), busy: false,
-        sx: 0, sz: 0, h0: 0, ge: 0, gn: 0, err: 0, r: 0, seen: false, p: new THREE.Vector3(), d: 1e9, tGraze: 0, tCrouch: 0, tYaw: 0, tUp: 0, tHide: 0,
+        sx: 0, sz: 0, h0: 0, ge: 0, gn: 0, err: 0, r: 0, seen: false, p: new THREE.Vector3(), d: 1e9, tGraze: 0, tCrouch: 0, tYaw: 0, tUp: 0, tHide: 0, hp: 0, flinch: 0, fall: null,
       });
+      const w = h.list[h.list.length - 1]!;
+      w.hp = 24 * Math.pow(w.s, 1.4);
     }
     this.herds.push(h);
     this.relist();
@@ -118,7 +126,92 @@ export class Ground extends Species {
     this.relist();
   }
   private relist() {
-    this.all = this.herds.flatMap((h) => h.list.map((w) => ({ h, w })));
+    this.all = this.herds.flatMap((h) => [...h.list, ...h.fallen].map((w) => ({ h, w })));
+  }
+
+  // ---- being shot at, which nobody here had planned for
+
+  bodies(cb: BodyCall) {
+    const { g } = this.spec;
+    for (const { h, w } of this.all) {
+      if (!w.seen || w.d > 700 || w.hide > 0.5) continue;
+      const lie = w.fall ? Math.abs(Math.sin(w.fall.roll)) : 0, mid = w.s * lerp(g.hip * 0.95, g.T * 0.5, lie) * (1 - 0.35 * w.crouch) + (w.fall?.air ?? 0);
+      vq.copy(w.p).addScaledVector(h.dir, mid);
+      tE.copy(h.e).multiplyScalar(Math.sin(w.head)).addScaledVector(h.n, Math.cos(w.head));
+      cb(vq, tE, w.s * 0.42, w.s * (g.T * 0.5 + 0.1), (damage, dir) => this.hurt(h, w, damage, dir), w);
+    }
+  }
+  private hurt(h: Herd, w: Beastie, damage: number, dir: THREE.Vector3): Wound {
+    const { spec, life } = this, rng = h.rng, x = dir.dot(h.e), z = dir.dot(h.n), up = dir.dot(h.dir), wound = { name: this.name, size: w.s * spec.g.T, down: false }, push = clamp((damage * 0.11) / Math.pow(w.s, 1.3), 0.3, 12);
+    w.hp -= damage;
+    w.flinch = 1;
+    if (w.fall) {
+      // Unkind, but physics does not take sides.
+      w.fall.x += x * push * 0.7; w.fall.z += z * push * 0.7; w.fall.up = Math.max(w.fall.up, push * (0.25 + Math.max(0, up))); w.fall.spin += (rng.next() - 0.5) * push;
+      return wound;
+    }
+    const px = h.x(life.player.p), pz = h.z(life.player.p);
+    if (w.hp > 0) {
+      w.v *= 0.35;
+      // Teeth, or a great deal of weight, are both reasons to come and discuss it.
+      if ((spec.hunts || spec.size > 2.4) && h.mood !== 'charge' && rng.chance(0.75)) { h.mood = 'charge'; h.until = rng.range(9, 16); }
+      else if (h.mood !== 'charge') { h.mood = 'flee'; h.tx = px; h.tz = pz; h.until = rng.range(5, 9); }
+      return wound;
+    }
+    this.kill(h, w, x * push, z * push, push * (0.32 + Math.max(0, up)) );
+    if (h.mood !== 'charge') { h.mood = 'flee'; h.tx = px; h.tz = pz; h.until = rng.range(6, 11); }
+    wound.down = true;
+    return wound;
+  }
+  /** Caught by something. */
+  fell(h: Herd, w: Beastie) { this.kill(h, w, Math.sin(w.head) * 1.5, Math.cos(w.head) * 1.5, 0.8); }
+  private kill(h: Herd, w: Beastie, x: number, z: number, up: number) {
+    // Whatever it was doing with its legs, it carries on the way it was going.
+    const side = x * Math.cos(w.head) - z * Math.sin(w.head) > 0 ? 1 : -1, v = Math.hypot(x, z);
+    w.fall = { t: 0, x: x + Math.sin(w.head) * w.v * 0.8, z: z + Math.cos(w.head) * w.v * 0.8, up, air: 0.01, roll: 0, spin: side * (1.2 + v * 0.5) / Math.sqrt(w.s) };
+    h.list = h.list.filter((q) => q !== w);
+    h.fallen.push(w);
+    if (h.fallen.length > 12) h.fallen.shift();
+    this.relist();
+  }
+  /** A loud noise. Everybody within `r` metres has somewhere else to be. */
+  startle(at: THREE.Vector3, r: number) {
+    for (const h of this.herds) {
+      const x = h.x(at), z = h.z(at);
+      if (h.mood === 'charge' || h.mood === 'flee' || h.d > 900 || Math.hypot(x - h.cx, z - h.cz) > r) continue;
+      h.mood = 'flee'; h.tx = x; h.tz = z; h.until = h.rng.range(4, 8);
+    }
+  }
+  /** One step of falling over. Returns how high the feet are off the ground. */
+  private topple(h: Herd, w: Beastie, f: Tumble, dt: number) {
+    const g = Math.max(2, this.life.body.def.gravity);
+    f.t += dt;
+    w.x += f.x * dt; w.z += f.z * dt;
+    if (f.air > 0 || f.up > 0) {
+      f.up -= g * dt; f.air += f.up * dt;
+      if (f.air <= 0) {
+        f.air = 0;
+        if (f.up < -1.2) { f.up *= -0.28; f.spin *= 0.7; this.life.dust(w.p, w.s * 0.5, this.life.R); } else f.up = 0;
+      }
+    } else {
+      const k = Math.exp(-dt * 3.4);
+      f.x *= k; f.z *= k;
+      // Down the hill, if it is that sort of hill.
+      if (Math.hypot(w.ge, w.gn) > 0.45) { f.x -= w.ge * g * 0.35 * dt; f.z -= w.gn * g * 0.35 * dt; }
+      // Over onto whichever side is nearer.
+      const flat = (Math.floor(f.roll / Math.PI) + 0.5) * Math.PI, q = (g * 2.6) / w.s;
+      f.spin += ((flat - f.roll) * q - f.spin * 1.9 * Math.sqrt(q) * 0.62) * dt;
+    }
+    f.roll += f.spin * dt;
+    // The legs have not all heard yet.
+    const kick = Math.exp(-f.t * 0.9) * Math.sin(f.t * 11 + w.ph * 20);
+    w.v = 0; w.stride += (0.25 * Math.abs(kick) - w.stride) * damp(8, dt); w.phase += dt * 1.6 * Math.exp(-f.t * 0.8);
+    w.fold += (0.42 + 0.3 * kick - w.fold) * damp(6, dt);
+    w.gait = 0; w.graze *= 1 - damp(4, dt); w.crouch *= 1 - damp(4, dt);
+    w.up += (-0.7 - w.up) * damp(3, dt); w.yaw += ((w.ph - 0.5) * 1.4 - w.yaw) * damp(2, dt);
+    // The ground takes them back in the end.
+    w.hide = smoothstep(75, 88, f.t);
+    if (f.t > 90) { h.fallen = h.fallen.filter((q) => q !== w); this.relist(); }
   }
 
   /** Fits a plane to the ground under those who have walked off their last one. */
@@ -144,6 +237,7 @@ export class Ground extends Species {
   /** What the group as a whole has decided. A few times a second is plenty. */
   private think(h: Herd, dt: number) {
     const { spec, life } = this, me = life.player, rng = h.rng, on = awake(spec.hours, life.mu);
+    if (!h.list.length) { h.d = Math.hypot(h.cx - h.x(me.p), h.cz - h.z(me.p)); return; }
     let cx = 0, cz = 0;
     for (const w of h.list) { cx += w.x; cz += w.z; }
     h.cx = cx / h.list.length; h.cz = cz / h.list.length;
@@ -151,13 +245,18 @@ export class Ground extends Species {
     let near = 1e9;
     for (const w of h.list) near = Math.min(near, Math.hypot(w.x - px, w.z - pz));
     h.d = near;
-    h.until -= dt; h.bored -= dt; h.spook -= dt;
+    h.until -= dt; h.bored -= dt; h.spook -= dt; h.bite -= dt;
     const low = Math.abs(me.r - life.R - lead.h0), flying = low > 5 + this.leg;
     // A ship is a very large, very loud bird of prey.
     const shy = low < 90 ? spec.shy * (flying ? 3 : 1) + Math.min(me.speed, 40) * (flying ? 1.6 : 0.5) : 0;
     const flee = (x: number, z: number, t: number) => {
       h.mood = 'flee'; h.tx = x; h.tz = z; h.until = t; h.prey = null;
     };
+    if (h.mood === 'charge') {
+      h.gx = px; h.gz = pz;
+      if (h.until < 0 || flying || near > 140) { h.mood = flying ? 'flee' : 'graze'; h.tx = px; h.tz = pz; h.until = 5; }
+      return;
+    }
     if (spec.curious && !flying && me.speed < 4.5 && low < 12) {
       if (h.mood !== 'visit' && h.mood !== 'flee' && h.bored < 0 && near < 48 && on > 0.3) { h.mood = 'visit'; h.until = rng.range(18, 45); }
     } else if (near < shy) flee(px, pz, rng.range(2.5, 5));
@@ -172,13 +271,17 @@ export class Ground extends Species {
       if (Math.hypot(x - h.cx, z - h.cz) < 30 + spec.size * 12) flee(x, z, rng.range(3, 6));
     }
     if (h.mood === 'stalk' || h.mood === 'chase') {
-      const q = h.prey, w = q && q.h.list.length ? q.w : null;
+      const q = h.prey, w = q && q.h.list.includes(q.w) ? q.w : null;
       if (!w || !w.seen) { h.mood = 'graze'; h.until = 5; h.prey = null; return; }
       h.gx = h.x(w.p); h.gz = h.z(w.p);
       const d = Math.hypot(h.gx - lead.x, h.gz - lead.z);
       if (h.mood === 'stalk' && (d < 9 + spec.size * 7 || q!.h.mood === 'flee')) { h.mood = 'chase'; h.until = rng.range(8, 13); }
       else if (h.mood === 'stalk' && (h.until < 0 || d > 260)) { h.mood = 'graze'; h.until = rng.range(8, 20); }
-      else if (h.mood === 'chase' && (h.until < 0 || d < spec.size * 1.1)) { h.mood = 'pant'; h.until = rng.range(12, 26); h.gx = lead.x; h.gz = lead.z; }
+      else if (h.mood === 'chase' && (h.until < 0 || d < spec.size * 1.1)) { 
+        // Sometimes the hunt works. It has to, now and then, or there would be no hunters.
+        if (d < spec.size * 1.1 && rng.chance(0.45)) { q!.h.owner.fell(q!.h, w); life.splat(w.p, w.s * 0.5); }
+        h.mood = 'pant'; h.until = rng.range(12, 26); h.gx = lead.x; h.gz = lead.z;
+      }
       return;
     }
     if (h.until > 0) return;
@@ -219,6 +322,7 @@ export class Ground extends Species {
     for (const s of this.life.grazers) {
       if (s === this || s.spec.size * s.spec.g.hip > this.spec.hunts || s.spec.size < this.spec.size * 0.25) continue;
       for (const k of s.herds) {
+        if (!k.list.length) continue;
         const x = h.x(k.o) + k.cx, z = h.z(k.o) + k.cz, d = Math.hypot(x - h.cx, z - h.cz);
         if (d > best) continue;
         const w = k.list[k.list.length - 1]!;
@@ -252,6 +356,12 @@ export class Ground extends Species {
       w.busy = false;
       up = 0.4;
       if (spec.burrows && d < spec.shy * 0.9) hide = 1;
+    } else if (m === 'charge') {
+      // Heads down, and straight at whoever did that.
+      const d = seek(px + w.x + w.ox * 0.12, pz + w.z + w.oz * 0.12, w.s * 0.4, walk * spec.fast);
+      want = d > w.s ? walk * spec.fast * (0.9 + 0.2 * w.ph) : walk;
+      up = spec.hunts ? 0.1 : -0.7;
+      if (pd < w.s * 0.75 + 0.9 && h.bite < 0) { h.bite = 1.1; w.flinch = 0.6; life.onMaul(6 + spec.size * 9, vq.copy(h.e).multiplyScalar(px / pd).addScaledVector(h.n, pz / pd), 2.5 + spec.size * 2.2); }
     } else if (m === 'chase') {
       // Spread out a little and aim ahead.
       const lead = h.prey ? Math.min(1, h.prey.w.v * 0.05) : 0, a = h.prey ? h.prey.w.head : 0;
@@ -309,7 +419,7 @@ export class Ground extends Species {
       if (crouch < 0.5) want = Math.max(want, walk * 0.4 * (1 - d / r) + 0.05 * walk);
     }
     // Heads up when something is close, but not yet close enough to leave.
-    const wary = m === 'visit' ? 1 : m === 'rest' || m === 'chase' || m === 'stalk' ? 0 : smoothstep(spec.shy * 2.6, spec.shy * 1.5, pd) * (Math.abs(life.player.r - life.R - w.h0) < 60 ? 1 : 0);
+    const wary = m === 'visit' ? 1 : m === 'charge' || m === 'rest' || m === 'chase' || m === 'stalk' ? 0 : smoothstep(spec.shy * 2.6, spec.shy * 1.5, pd) * (Math.abs(life.player.r - life.R - w.h0) < 60 ? 1 : 0);
     if (wary > 0.3) { down = 0; up = Math.max(up, wary); if (crouch > 0.5 && pd < spec.shy * 1.5) crouch = 0; look = clamp(turnTo(w.head, Math.atan2(px, pz)), -1.15, 1.15) * wary; }
     // The lie of the land.
     const l = Math.hypot(dx, dz) || 1;
@@ -340,9 +450,13 @@ export class Ground extends Species {
     for (let q = 0; q < this.herds.length; q++) {
       const h = this.herds[q]!, every = h.d < 200 ? 6 : 14;
       if ((frame + q) % every === 0) this.think(h, dt * every);
-      for (const w of h.list) {
+      for (let n = 0; n < h.list.length + h.fallen.length; n++) {
+        const w = h.list[n] ?? h.fallen[n - h.list.length]!, fall = w.fall;
         id++;
         if (!w.seen) continue;
+        w.flinch *= 1 - damp(4, dt);
+        if (fall) this.topple(h, w, fall, dt);
+        else {
         const step = w.d < 120 ? 3 : w.d < 400 ? 8 : 16;
         if ((frame + id) % step === 0) this.steer(h, w, dt * step);
         // Turn, then go: nobody walks sideways except those built for it.
@@ -366,10 +480,11 @@ export class Ground extends Species {
         w.yaw += (w.tYaw - w.yaw) * damp(3, dt);
         w.up += (w.tUp - w.up) * damp(3, dt);
         w.hide += (w.tHide - w.hide) * damp(w.tHide ? 5 : 1.2, dt);
+        }
         w.err *= 1 - damp(6, dt);
         let y = this.ground(w);
-        if (spec.hops) {
-          const t = w.phase - Math.floor(w.phase), b = Math.max(0, Math.sin((t - 0.38) * TAU * 0.81)) * (t > 0.38 ? 1 : 0) * Math.min(1, w.stride * 1.2);
+        if (spec.hops && !fall) {
+          const run = w.gait, t = w.phase - Math.floor(w.phase), b = Math.max(0, Math.sin((t - 0.38) * TAU * 0.81)) * (t > 0.38 ? 1 : 0) * Math.min(1, w.stride * 1.2);
           y += b * w.s * (0.12 + 0.3 * run); w.fold = b * 0.8;
         }
         h.at(w.x, w.z, y - w.hide * w.s * (this.beast.top + 0.1), w.p);
@@ -385,14 +500,21 @@ export class Ground extends Species {
         vx.crossVectors(vy, vz).normalize();
         vz.crossVectors(vx, vy);
         vp.copy(w.p);
+        if (fall) {
+          // Round the middle of the body, which comes down to rest on its own ribs.
+          const c = Math.cos(fall.roll), sr = Math.sin(fall.roll), mid = w.s * spec.g.hip * 0.95, rest = w.s * spec.g.T * 0.46;
+          vp.addScaledVector(vy, fall.air + rest + (mid - rest) * Math.max(0, c));
+          vq.copy(vx).multiplyScalar(c).addScaledVector(vy, sr); vy.multiplyScalar(c).addScaledVector(vx, -sr); vx.copy(vq);
+          vp.addScaledVector(vy, -mid);
+        }
         const near = this.near && w.d < this.lod && i < this.near.max ? this.near : this.mid && w.d < this.lod * 3.4 && k < this.mid.max ? this.mid : this.far;
         if (!near) continue;
         const at = near === this.near ? i++ : near === this.mid ? k++ : j++;
         if (at >= near.max) continue;
         life.put(near, at, s, w.phase % 1024, w.stride, clamp(w.graze, 0, 1), w.ph);
         // Model right is west of north when facing north.
-        near.more[0]!.setXYZW(at, w.yaw, w.crouch, spec.hops ? Math.min(1, w.stride * 1.4) * 0.8 : w.gait, w.fold);
-        near.more[1]!.setXYZW(at, clamp(w.gn * sn - w.ge * cs, -1, 1), clamp(w.ge * sn + w.gn * cs, -1, 1), w.up, w.shade);
+        near.more[0]!.setXYZW(at, w.yaw + w.flinch * Math.sin(w.ph * 90 + w.flinch * 14) * 0.7, clamp(w.crouch + (fall ? 0 : w.flinch * 0.35), 0, 1), spec.hops ? Math.min(1, w.stride * 1.4) * 0.8 : w.gait, w.fold);
+        near.more[1]!.setXYZW(at, fall ? 0 : clamp(w.gn * sn - w.ge * cs, -1, 1), fall ? 0 : clamp(w.ge * sn + w.gn * cs, -1, 1), w.up - w.flinch * 0.6, w.shade);
       }
     }
     this.closest = closest;
@@ -401,6 +523,6 @@ export class Ground extends Species {
     if (this.far) life.flush(this.far, j);
   }
   each(cb: (p: THREE.Vector3) => void) {
-    for (const { w } of this.all) if (w.seen && w.d < this.range * 0.9 && w.hide < 0.5) cb(w.p);
+    for (const { w } of this.all) if (w.seen && !w.fall && w.d < this.range * 0.9 && w.hide < 0.5) cb(w.p);
   }
 }

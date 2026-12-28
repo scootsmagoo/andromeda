@@ -3,7 +3,7 @@ import { TAU, clamp, mixRgb, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { Rng } from '../core/rng';
 import type { Life } from './life';
-import { Species, vp, vq, vx, vy, vz, type Coat, type Swarm } from './life-core';
+import { Species, vp, vq, vx, vy, vz, type BodyCall, type Coat, type Swarm } from './life-core';
 import { blade, bone, egg, smin, table, tangents, type Cell, type Sdf, type SdfJob } from './life-mesh';
 import { FX_DEPTH, SKIN_BEGIN } from './life-skin';
 import { DEPTH_GLSL, LIT_PARS } from './shaders/common';
@@ -100,12 +100,14 @@ function jellyGeometry(rng: Rng, far: boolean): THREE.BufferGeometry {
 const GLIDER_VERT = /* glsl */ `
   attribute vec4 aPose; uniform float uTime; uniform vec4 uFlap;
   varying vec3 vOP; varying vec3 vON; varying vec4 vX;
-  // uFlap: rate, height, reach, tail.
+  // aPose: the beat, own number, sideways bend, arch of the back. uFlap: wave along the body, wing height, reach, tail.
+  // Only whole multiples of the beat are used, so that it can wrap.
   float lift(vec2 q) {
-    float t = uTime * uFlap.x + aPose.x, r = abs(q.x) / uFlap.z;
-    float w = pow(max(r, 0.0001), 1.55) * uFlap.y * (sin(t - r * 1.35 + q.y * 1.1) + 0.18);
-    float k = clamp(-q.y * 1.7, 0.0, 1.5);
-    return w + k * k * uFlap.w * sin(t * 0.9 + q.y * 3.4 - 0.8) - uFlap.y * 0.12 * sin(t);
+    float t = aPose.x, r = abs(q.x) / uFlap.z, k = clamp(0.32 - q.y, 0.0, 1.3);
+    float w = pow(max(r, 0.0001), 1.4) * uFlap.y * (sin(t - r * 1.5 + q.y * 1.1) + 0.22 * sin(2.0 * t - r * 2.0) + 0.16);
+    // The wave starts behind the head and grows all the way to the flukes, which whip.
+    float wave = k * k * uFlap.w * (sin(t + q.y * uFlap.x - 0.6) + 0.18 * sin(2.0 * t + q.y * uFlap.x * 1.6));
+    return w + wave - uFlap.w * 0.12 * sin(t - 0.4) * smoothstep(0.0, 0.5, q.y) - aPose.w * q.y * q.y - uFlap.y * 0.1 * sin(t);
   }
   void rig(inout vec3 p, inout vec3 n) {
     vOP = p; vON = n; vX = vec4(aPose.y, 0.0, 0.0, 0.0);
@@ -256,10 +258,14 @@ export const SHADE_FRAG = /* glsl */ `
   }`;
 
 
+const tv = new THREE.Vector3();
+interface Giant { lag: number; side: number; up: number; s: number; ph: number; /** Where in its stroke it is. */ beat: number; hp: number; flinch: number; blew: number; p: THREE.Vector3; f: THREE.Vector3; seen: boolean }
+interface TitanPod { key: string; o: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; alt: number; a: number; b: number; w: number; /** How far round they are. */ u: number; ph: number; /** How deep they dive between climbs, metres, and how many times a lap. */ dive: number; laps: number; fear: number; climb: number; list: Giant[] }
+
 export class Titans extends Species {
   readonly size = 6000;
   readonly range = 13_000;
-  private pods: { key: string; o: THREE.Vector3; e: THREE.Vector3; n: THREE.Vector3; alt: number; a: number; b: number; w: number; ph: number; list: { lag: number; side: number; up: number; s: number; ph: number }[] }[] = [];
+  private pods: TitanPod[] = [];
   private swarm: Swarm | null = null;
   private far: Swarm | null = null;
   readonly manta: boolean;
@@ -273,7 +279,7 @@ export class Titans extends Species {
     this.manta = manta;
     const s: GliderShape = { kind: manta ? 'manta' : 'whale', span: manta ? rng.range(0.55, 0.78) : rng.range(0.27, 0.44), sweep: manta ? rng.range(0.2, 0.42) : rng.range(0.14, 0.3), chord: manta ? rng.range(0.9, 1.15) : rng.range(0.13, 0.19), fins: rng.int(1, 3), tail: rng.range(0.85, 1.35), seed: rng.seed(), lumps: rng.chance(0.65) ? 1 : 0.25 };
     const mat = life.skin('glider', GLIDER_VERT, GLIDER_COLOR, coat, manta ? 7 : 8, new THREE.Vector4(s.lumps > 0.5 ? 1 : 0.15, manta ? 0 : 1, 1, 0), {
-      uFlap: { value: new THREE.Vector4(manta ? 0.42 : 0.34, manta ? 0.17 : 0.1, s.span + 0.1, manta ? 0.02 : 0.05) },
+      uFlap: { value: new THREE.Vector4(manta ? 2.2 : 3.6, manta ? 0.24 : 0.13, s.span + 0.1, manta ? 0.045 : 0.115) },
     });
     life.grow(gliderJob(s, 3, 0.005), (g) => {
       this.far = life.swarm(g, mat, 40, null, false);
@@ -290,44 +296,74 @@ export class Titans extends Species {
       top = Math.max(top, this.life.height(vp.copy(c.dir).multiplyScalar(R).addScaledVector(e, Math.cos(t) * a * k).addScaledVector(n, Math.sin(t) * b * k).normalize()));
     }
     const big = rng.range(150, 300) * (this.manta ? 0.85 : 1);
-    const list = [{ lag: 0, side: 0, up: 0, s: big, ph: rng.range(0, TAU) }];
-    const kids = rng.weighted([[0, 3], [1, 4], [2, 2], [4, 0.7]] as const);
-    for (let i = 0; i < kids; i++) list.push({ lag: big * (0.5 + 0.55 * i) * rng.range(0.8, 1.2), side: (i % 2 ? -1 : 1) * big * rng.range(0.65, 1.0), up: rng.range(-0.3, 0.25) * big, s: big * rng.range(0.28, 0.62), ph: rng.range(0, TAU) });
-    this.pods.push({ key: c.key, o: c.dir.clone(), e, n, alt: top + big * 0.6 + rng.range(90, 460), a, b, w: ((rng.chance(0.5) ? 1 : -1) * rng.range(11, 17)) / ((a + b) / 2), ph: rng.range(0, TAU), list });
+    const list: Giant[] = [], add = (lag: number, side: number, up: number, s: number) => list.push({ lag, side, up, s, ph: rng.range(0, TAU), beat: rng.range(0, TAU), hp: 6 * s, flinch: 0, blew: 0, p: new THREE.Vector3(), f: new THREE.Vector3(0, 0, 1), seen: false });
+    add(0, 0, 0, big);
+    const kids = rng.weighted([[0, 2], [1, 4], [2, 3], [4, 1]] as const);
+    for (let i = 0; i < kids; i++) add(big * (0.35 + 0.5 * i) * rng.range(0.8, 1.2), (i % 2 ? -1 : 1) * big * rng.range(0.6, 0.95), rng.range(-0.15, 0.2) * big, big * rng.range(0.26, 0.55));
+    const alt = top + big * 0.6 + rng.range(90, 420), r = (a + b) / 2, speed = rng.range(26, 38);
+    // Long swoops: about three quarters of a minute from the top of one to the top of the next.
+    const laps = Math.max(2, Math.round((TAU * r) / speed / rng.range(38, 56)));
+    this.pods.push({ key: c.key, o: c.dir.clone(), e, n, alt, a, b, w: ((rng.chance(0.5) ? 1 : -1) * speed) / r, u: rng.range(0, TAU), ph: rng.range(0, TAU), dive: Math.min((alt - top - big * 0.42) * 0.9, rng.range(0.3, 0.55) * big), laps, fear: 0, climb: 0, list });
   }
   protected drop(key: string) {
     this.pods = this.pods.filter((p) => p.key !== key);
   }
-  update(_dt: number, time: number, f: THREE.Vector3) {
+  /** Where one of them is when the pod is `u` of the way round. */
+  private where(p: TitanPod, m: Giant, u: number, time: number, out: THREE.Vector3): THREE.Vector3 {
+    const t = u - (Math.sign(p.w) * m.lag) / ((p.a + p.b) / 2), wide = 1 + 0.1 * Math.sin(t * 3 + p.ph), calf = m.lag > 0;
+    // Calves will not swim in a straight line if there is a mother to go round.
+    const c = calf ? time * 0.16 + m.ph : 0, side = calf ? m.side * (0.72 + 0.28 * Math.cos(c)) : 0, up = m.up + (calf ? Math.sin(c) * Math.abs(m.side) * 0.45 : 0);
+    out.copy(p.o).multiplyScalar(this.life.R).addScaledVector(p.e, Math.cos(t) * (p.a * wide + side)).addScaledVector(p.n, Math.sin(t) * (p.b * wide + side));
+    return out.setLength(this.life.R + p.alt + up + p.climb + p.dive * Math.sin(t * p.laps + p.ph) + 5 * Math.sin(time * 0.31 + m.ph));
+  }
+  update(dt: number, time: number, f: THREE.Vector3) {
     this.at.length = 0;
-    const R = this.life.R;
+    dt = Math.min(dt, 0.2);
     let i = 0, j = 0;
-    for (const p of this.pods)
+    for (const p of this.pods) {
+      p.fear = Math.max(0, p.fear - dt * 0.05);
+      p.climb += ((p.fear > 0.05 ? 260 * Math.min(1, p.fear) : 0) - p.climb) * Math.min(1, dt * 0.12);
+      const rush = 1 + 1.3 * Math.min(1, p.fear);
+      p.u += dt * p.w * rush;
       for (const m of p.list) {
-        const t = p.ph + time * p.w - (Math.sign(p.w) * m.lag) / ((p.a + p.b) / 2);
-        const st = Math.sin(t), ct = Math.cos(t), dir = Math.sign(p.w);
-        vz.copy(p.e).multiplyScalar(-st * p.a * dir).addScaledVector(p.n, ct * p.b * dir).normalize();
-        vq.copy(p.o).multiplyScalar(R).addScaledVector(p.e, ct * p.a).addScaledVector(p.n, st * p.b);
-        vy.copy(vq).normalize();
+        this.where(p, m, p.u, time, vp);
+        const ahead = this.where(p, m, p.u + p.w * 0.9, time + 0.9, vq), then = this.where(p, m, p.u + p.w * 1.8, time + 1.8, tv);
+        vy.copy(vp).normalize();
+        vz.copy(ahead).sub(vp).normalize();
+        // How hard the path turns and lifts from here on: that is what bends the body and tips the wings.
+        then.sub(ahead).normalize();
         vx.copy(vy).cross(vz).normalize();
-        vz.copy(vx).cross(vy);
-        const bob = Math.sin(time * 0.045 + m.ph);
-        vp.copy(vy).multiplyScalar(R + p.alt + m.up + bob * 26).addScaledVector(vx, m.side);
-        // Bank into the turn, and nose up or down with the climb.
-        vy.addScaledVector(vx, -dir * -0.16).normalize();
-        vz.addScaledVector(vy, Math.cos(time * 0.045 + m.ph) * 0.07).normalize();
-        vx.copy(vy).cross(vz).normalize();
+        const bend = clamp(then.dot(vx) * 5, -0.7, 0.7), lifts = clamp((then.dot(vy) - vz.dot(vy)) * 4, -0.6, 0.6), rise = vz.dot(vy);
         vy.copy(vz).cross(vx);
+        // Every so often one of them goes right over, because it can.
+        const every = m.lag > 0 ? 34 + m.ph * 5 : 70 + m.ph * 11, over = (time / every + m.ph) % 1, long = (m.lag > 0 ? 6 : 11) / every;
+        const roll = bend * 0.9 + 0.1 * Math.sin(time * 0.23 + m.ph) + (over < long ? TAU * smoothstep(0, 1, over / long) : 0) + m.flinch * 0.5 * Math.sin(time * 5);
+        vy.multiplyScalar(Math.cos(roll)).addScaledVector(vx, Math.sin(roll)).normalize();
+        vx.copy(vy).cross(vz);
+        m.flinch *= Math.exp(-dt * 0.9);
+        // A stroke takes a big one six seconds and a small one three. Climbing is work; going down is not.
+        m.beat = (m.beat + ((dt * TAU) / (1.9 + m.s * 0.019)) * (0.62 + 0.75 * smoothstep(-0.12, 0.25, rise)) * (rush + m.flinch)) % TAU;
         const d = vp.distanceTo(f), s = m.s * smoothstep(this.range, this.range * 0.9, d);
+        m.p.copy(vp); m.f.copy(vz); m.seen = s > 0;
         this.at.push({ p: vp.clone(), f: vz.clone(), r: vx.clone(), s, d });
         if (s <= 0) continue;
+        // They breathe out at the top of the climb, all at once.
+        if (!this.manta && d < 2600 && time - m.blew > 24 && Math.abs(rise) < 0.03 && lifts < 0) { m.blew = time; this.life.foam.plume(vq.copy(vp).addScaledVector(vz, m.s * 0.34).addScaledVector(vy, m.s * 0.07), m.s * 0.16); }
         const near = !!this.swarm && d < 1600 && i < 12, sw = near ? this.swarm : this.far;
-        if (sw && (near || j < 40)) this.life.put(sw, near ? i++ : j++, s, m.ph, m.ph / TAU, dir * -0.12, 0);
+        if (sw && (near || j < 40)) this.life.put(sw, near ? i++ : j++, s, m.beat, m.ph / TAU, bend * 0.55, -lifts * 0.35);
       }
+    }
     this.at.sort((a, b) => a.d - b.d);
     this.closest = this.at[0]?.d ?? 1e9;
     if (this.swarm) this.life.flush(this.swarm, i);
     if (this.far) this.life.flush(this.far, j);
+  }
+  bodies(cb: BodyCall) {
+    for (const p of this.pods) for (const m of p.list) if (m.seen) cb(m.p, m.f, m.s * 0.36, m.s * (this.manta ? 0.12 : 0.085), (damage) => {
+      // Something that size has been hit by lightning and birds. It minds, but it does not die of it.
+      m.hp -= damage; m.flinch = Math.min(1, m.flinch + damage / 60 + 0.15); p.fear = Math.min(2, p.fear + 0.3 + damage / 200);
+      return { name: this.name, size: m.s * 0.1, down: false };
+    }, m);
   }
   each(cb: (p: THREE.Vector3) => void) {
     for (const t of this.at) cb(t.p);

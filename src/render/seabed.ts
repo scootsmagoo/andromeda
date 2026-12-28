@@ -10,13 +10,40 @@ import type { World } from './world';
 
 type V3 = THREE.Vector3;
 /** How one sort of thing is strewn about: where, how thick, how big, how far off it is drawn, and what it does when swum through. */
-interface Sort {
+export interface Sort {
   kind: SeaKind; /** Metres down: starts, thick from, thick to, ends. */ deep: [number, number, number, number]; /** To the thousand square metres, at its thickest. */ thick: number;
   /** Patches: how wide, and how much of the bed is outside them, 0 to 1. */ wide: number; bare: number; /** Clings to boulders and coral heads. */ reef?: boolean;
   size: [number, number]; range: number; max: number; near: number; /** Most drawn in full. */ fine: number; loose: number; /** Swept aside by a swimmer. */ soft?: boolean; /** Not there by the time anybody gets near. */ shy?: boolean; two?: boolean; shade?: boolean; glow?: number;
   /** Something to bump into: how wide and how high, before size. */ solid?: [number, number]; lean?: number;
   a: Rgb; b: Rgb; rough?: number;
 }
+/** What anything on the bottom needs to say about itself to be painted. */
+export type Look = Pick<Sort, 'kind' | 'loose' | 'soft' | 'shy' | 'two' | 'glow' | 'a' | 'b' | 'rough' | 'range'>;
+/** How it moves: with the swell, away from a swimmer, and out of the way of the camera. */
+function vert(s: Look) {
+    return `
+      vec3 ip = instanceMatrix[3].xyz; float sy = length(instanceMatrix[1].xyz);
+      ${s.loose ? `transformed += seaSway(ip.xz * 0.37, position.y * sy, ${s.loose.toFixed(3)}) * aT.y / sy;` : ''}
+      ${s.shy ? `transformed.y -= 0.75 * (1.0 - smoothstep(3.2, 5.6, length(ip - uMe) + fract(ip.x * 3.7) * 1.4));` : ''}
+      ${s.soft ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, d = w - uMe; float l = length(d); w = d / max(l, 0.05) * smoothstep(uMeR, 0.0, l) * uMeR * 0.6; d = (instanceMatrix * vec4(transformed, 1.0)).xyz - uEye; l = length(d); w += d / max(l, 0.05) * smoothstep(2.6, 0.3, l) * 1.7; w *= min(aT.y, 1.0); transformed += (w * mat3(instanceMatrix)) / (sy * sy); }` : ''}`;
+  }
+export type SeaU = Record<'uTime' | 'uMe' | 'uMeR' | 'uEye', THREE.IUniform>;
+export function seaPaint(world: World, body: PlanetBody, s: Look, u: SeaU) {
+    const c = (v: Rgb) => ({ value: new THREE.Color(...v) }), glow = s.glow ?? 0;
+    return patchLit(new THREE.MeshStandardMaterial({ roughness: s.rough ?? 0.75, side: s.two ? THREE.DoubleSide : THREE.FrontSide }), body.lit, {
+      key: `sea-${s.kind}-${s.loose}`, uniforms: { ...u, uDetail: { value: world.tex.detail }, uCA: c(s.a), uCB: c(s.b), uGlowK: { value: glow }, uRange: { value: s.range } },
+      vertPars: `attribute vec3 aT; uniform float uTime, uMeR, uRange; uniform vec3 uMe, uEye; varying vec3 vT; varying vec3 vOP, vON; ${SEA_SWAY}`,
+      vertBegin: `vT = aT; vON = normal; ${vert(s)} vOP = position * sy + fract(ip * 0.137) * 7.0; transformed *= 1.0 - smoothstep(uRange * 0.8, uRange, length((modelViewMatrix * vec4(ip, 1.0)).xyz));`,
+      fragPars: 'uniform sampler2D uDetail; uniform vec3 uCA, uCB; uniform float uGlowK, uTime; varying vec3 vT; varying vec3 vOP, vON; vec4 sd1, sd2;',
+      color: `vec3 sw = pow(abs(normalize(vON)), vec3(4.0)); sw /= sw.x + sw.y + sw.z;
+        sd1 = texture2D(uDetail, vOP.yz * 0.6) * sw.x + texture2D(uDetail, vOP.xz * 0.6) * sw.y + texture2D(uDetail, vOP.xy * 0.6) * sw.z;
+        sd2 = texture2D(uDetail, vOP.yz * 3.1) * sw.x + texture2D(uDetail, vOP.xz * 3.1) * sw.y + texture2D(uDetail, vOP.xy * 3.1) * sw.z;
+        diffuseColor.rgb *= mix(uCA, uCB, clamp(vT.x + (sd1.r - 0.5) * 0.35, 0.0, 1.0)) * (0.55 + 0.5 * sd1.r + 0.45 * sd2.r);`,
+      normal: s.two ? 'if (!gl_FrontFacing) normal = -normal;' : 'normal = normalize(normal + vec3((sd1.gb - 0.5) * 0.7 + (sd2.gb - 0.5) * 0.9, 0.0));',
+      thin: s.two ? 'vec3(0.95, 1.05, 0.45)' : undefined,
+      emissive: glow ? 'totalEmissiveRadiance += mix(uCB, vec3(1.0), 0.15) * uGlowK * vT.z * (0.75 + 0.25 * sin(uTime * 0.9 + vOP.x * 3.0 + vOP.z * 2.0)) * (1.0 - 0.9 * smoothstep(0.02, 0.5, dot(sunAt(-vViewPosition), vec3(0.33))));' : undefined,
+    });
+  }
 const CELL = 20;
 interface Bed { cell: Cell; at: V3; /** For each sort: x y z from `at`, turn, size, lean, tint. */ rows: Float32Array[]; d: number }
 interface Shown { s: Sort; near: THREE.InstancedMesh | null; far: THREE.InstancedMesh | null; mat: THREE.Material }
@@ -29,13 +56,13 @@ export interface Solid { p: V3; r: number; h: number }
 export class Seabed {
   private sorts: Sort[]; private shown: Shown[] = []; private root = new THREE.Group(); private work = new SlowWork();
   private cells: Cell[] = []; private beds = new Map<string, Bed>(); private mid = new THREE.Vector3(1e12, 0, 0); private at = new THREE.Vector3(); private stale = false; private wait = 0;
-  private dead = false; private u = { uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMeR: { value: 1.5 } };
+  private dead = false; readonly u = { uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMeR: { value: 1.5 } };
   private e = new THREE.Vector3(); private n = new THREE.Vector3(); private q = new THREE.Vector3(); private up = new THREE.Vector3();
   constructor(private world: World, private body: PlanetBody) {
     const d = body.def, low = world.quality === 'low';
     this.sorts = palette(body);
     for (const s of this.sorts) {
-      const mat = this.paint(s), row: Shown = { s, near: null, far: null, mat }, make = (far: boolean, most: number) => (g: THREE.BufferGeometry) => {
+      const mat = seaPaint(world, body, s, this.u), row: Shown = { s, near: null, far: null, mat }, make = (far: boolean, most: number) => (g: THREE.BufferGeometry) => {
         if (this.dead) return;
         // The shape is shared by every sea; the copies are not.
         const m = new THREE.InstancedMesh(g, mat, Math.max(1, Math.round(most * (low ? 0.6 : 1)))); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true;
@@ -49,32 +76,9 @@ export class Seabed {
     }
     this.root.visible = false; body.group.add(this.root); void d;
   }
-  private vert(s: Sort) {
-    return `
-      vec3 ip = instanceMatrix[3].xyz; float sy = length(instanceMatrix[1].xyz);
-      ${s.loose ? `transformed += seaSway(ip.xz * 0.37, position.y * sy, ${s.loose.toFixed(3)}) * aT.y / sy;` : ''}
-      ${s.shy ? `transformed.y -= 0.75 * (1.0 - smoothstep(3.2, 5.6, length(ip - uMe) + fract(ip.x * 3.7) * 1.4));` : ''}
-      ${s.soft ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, d = w - uMe; float l = length(d); w = d / max(l, 0.05) * smoothstep(uMeR, 0.0, l) * uMeR * 0.6; d = (instanceMatrix * vec4(transformed, 1.0)).xyz - uEye; l = length(d); w += d / max(l, 0.05) * smoothstep(2.6, 0.3, l) * 1.7; w *= min(aT.y, 1.0); transformed += (w * mat3(instanceMatrix)) / (sy * sy); }` : ''}`;
-  }
-  private paint(s: Sort) {
-    const c = (v: Rgb) => ({ value: new THREE.Color(...v) }), glow = s.glow ?? 0;
-    return patchLit(new THREE.MeshStandardMaterial({ roughness: s.rough ?? 0.75, side: s.two ? THREE.DoubleSide : THREE.FrontSide }), this.body.lit, {
-      key: `sea-${s.kind}-${s.loose}`, uniforms: { ...this.u, uDetail: { value: this.world.tex.detail }, uCA: c(s.a), uCB: c(s.b), uGlowK: { value: glow }, uRange: { value: s.range } },
-      vertPars: `attribute vec3 aT; uniform float uTime, uMeR, uRange; uniform vec3 uMe, uEye; varying vec3 vT; varying vec3 vOP, vON; ${SEA_SWAY}`,
-      vertBegin: `vT = aT; vON = normal; ${this.vert(s)} vOP = position * sy + fract(ip * 0.137) * 7.0; transformed *= 1.0 - smoothstep(uRange * 0.8, uRange, length((modelViewMatrix * vec4(ip, 1.0)).xyz));`,
-      fragPars: 'uniform sampler2D uDetail; uniform vec3 uCA, uCB; uniform float uGlowK, uTime; varying vec3 vT; varying vec3 vOP, vON; vec4 sd1, sd2;',
-      color: `vec3 sw = pow(abs(normalize(vON)), vec3(4.0)); sw /= sw.x + sw.y + sw.z;
-        sd1 = texture2D(uDetail, vOP.yz * 0.6) * sw.x + texture2D(uDetail, vOP.xz * 0.6) * sw.y + texture2D(uDetail, vOP.xy * 0.6) * sw.z;
-        sd2 = texture2D(uDetail, vOP.yz * 3.1) * sw.x + texture2D(uDetail, vOP.xz * 3.1) * sw.y + texture2D(uDetail, vOP.xy * 3.1) * sw.z;
-        diffuseColor.rgb *= mix(uCA, uCB, clamp(vT.x + (sd1.r - 0.5) * 0.35, 0.0, 1.0)) * (0.55 + 0.5 * sd1.r + 0.45 * sd2.r);`,
-      normal: s.two ? 'if (!gl_FrontFacing) normal = -normal;' : 'normal = normalize(normal + vec3((sd1.gb - 0.5) * 0.7 + (sd2.gb - 0.5) * 0.9, 0.0));',
-      thin: s.two ? 'vec3(0.95, 1.05, 0.45)' : undefined,
-      emissive: glow ? 'totalEmissiveRadiance += mix(uCB, vec3(1.0), 0.15) * uGlowK * vT.z * (0.75 + 0.25 * sin(uTime * 0.9 + vOP.x * 3.0 + vOP.z * 2.0)) * (1.0 - 0.9 * smoothstep(0.02, 0.5, dot(sunAt(-vViewPosition), vec3(0.33))));' : undefined,
-    });
-  }
   private shade(s: Sort) {
     const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide });
-    m.onBeforeCompile = (p) => { Object.assign(p.uniforms, this.u); p.vertexShader = p.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aT; uniform float uTime, uMeR; uniform vec3 uMe, uEye; ${SEA_SWAY}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${this.vert(s)}`); };
+    m.onBeforeCompile = (p) => { Object.assign(p.uniforms, this.u); p.vertexShader = p.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aT; uniform float uTime, uMeR; uniform vec3 uMe, uEye; ${SEA_SWAY}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert(s)}`); };
     m.customProgramCacheKey = () => `sea-shade-${s.kind}-${s.loose}`; this.trash.push(m);
     return m;
   }

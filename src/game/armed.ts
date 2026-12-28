@@ -3,7 +3,8 @@ import type { Android, AndroidPose } from '../render/android';
 import { FirstArms } from '../render/android-first';
 import { FightScene } from '../render/guards';
 import type { World } from '../render/world';
-import { SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { FRAME, SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { jetTank, shieldRoom } from '../universe/bench';
 import type { Rgb } from '../core/math';
 import { BLOOD } from '../render/guards';
 import { Tracers } from '../render/tracers';
@@ -171,12 +172,15 @@ export class Armed {
 
   /** After the camera has settled. */
   update(dt: number, time: number, i: Input, w: Walker, cam: THREE.Vector3, camQuat: THREE.Quaternion, free: boolean) {
+    if (w.pose.cut) this.first ??= new FirstArms(this.world);
     const f = this.fight, a = this.android, F = this.first, p: AndroidPose = w.pose;
     this.hit = Math.max(0, this.hit - dt * 5);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     this.walker = w;
+    const suit = this.purse().suit;
+    this.kit.plates = shieldRoom(suit); w.tank = jetTank(suit);
     this.shake *= Math.exp(-dt * 7);
-    w.ready += ((this.drawn ? 1 : 0) - w.ready) * Math.min(1, dt * 9);
+    w.ready += ((this.drawn || p.cut ? 1 : 0) - w.ready) * Math.min(1, dt * 9);
     if (f) {
       this.ground?.follow(w.world(V()));
       const s = this.saw;
@@ -204,16 +208,29 @@ export class Armed {
     a.hold(this.drawn ? this.kit.current : null);
     a.update(dt, time, p);
     if (F) {
-      F.visible = !w.outside && this.drawn;
+      F.visible = !w.outside && (this.drawn || !!p.cut);
       F.hold(this.drawn ? this.kit.current : null);
       F.update(dt, p, camQuat);
     }
-    if (!f) return;
+    if (!f) {
+      // Nobody is shooting: the shield sees to itself.
+      const k = this.kit;
+      if ((k.quiet += dt) > FRAME.rest) { k.shield = Math.min(k.room, k.shield + FRAME.regain * dt); k.hull = Math.min(FRAME.hull, Math.max(k.hull, Math.min(FRAME.hull * 0.35, k.hull + FRAME.mend * dt))); }
+      return;
+    }
     const m = V(), first = !!F?.visible;
     f.hasMuzzle = this.drawn && (first ? (F!.muzzle(m), F!.ready) : a.visible && a.muzzle(m));
     f.scoped = first && F!.scoped > 0.5;
     if (f.hasMuzzle) f.toLocal(m.add(cam), f.muzzle);
     f.draw(dt, time, cam);
+  }
+
+  /** Where the cutter on the right wrist is, camera at the origin. False if there is nobody to see. */
+  wrist(out: THREE.Vector3): boolean {
+    if (this.first?.visible && this.first.ready) { this.first.beam(out); return true; }
+    if (!this.android.visible) return false;
+    out.setFromMatrixPosition(this.android.wrist.tip.matrixWorld);
+    return true;
   }
 
   get scoped() { return !!this.first?.visible && this.first.scoped > 0.5; }

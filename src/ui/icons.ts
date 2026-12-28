@@ -1,0 +1,63 @@
+import { ITEM } from '../universe/items';
+
+/** Little pictures of everything that fits in a pocket: drawn, and tinted by what it is. No files to load, so nothing to wait for. */
+
+type Ink = { c: string; hi: string; lo: string; ln: string };
+const css = (r: number, g: number, b: number) => `rgb(${[r, g, b].map((x) => Math.round(255 * Math.min(1, Math.max(0, x)) ** (1 / 2.2))).join(' ')})`;
+const inkOf = (t: readonly [number, number, number]): Ink => {
+  // The dark ones would be lost on a dark page.
+  const top = Math.max(...t), k = top < 0.3 ? 0.3 / top : 1, [r, g, b] = [t[0] * k, t[1] * k, t[2] * k];
+  return { c: css(r, g, b), hi: css(r * 1.5 + 0.12, g * 1.5 + 0.12, b * 1.5 + 0.12), lo: css(r * 0.32, g * 0.32, b * 0.32), ln: css(r * 0.12, g * 0.12, b * 0.12) };
+};
+const P = (d: string, fill: string, x = '') => `<path d="${d}" fill="${fill}" ${x}/>`;
+const L = (d: string, ink: string, w = 1.6, x = '') => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+const O = (x: number, y: number, r: number, fill: string, s = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${s}/>`;
+const R = (x: number, y: number, w: number, h: number, r: number, fill: string, s = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${s}/>`;
+
+type Draw = (k: Ink) => string;
+/** A cut lump: light from the upper left, as everywhere. */
+const lump: Draw = (k) => P('M5 21 8 11 16 5 25 9 28 19 22 27 11 28Z', k.c) + P('M8 11 16 5 17 13 11 17Z', k.hi) + P('M16 5 25 9 17 13Z', k.c, 'opacity=".8"') + P('M17 13 25 9 28 19 20 20Z', k.lo, 'opacity=".55"') + P('M20 20 28 19 22 27 11 28 15 21Z', k.lo) + P('M5 21 11 17 15 21 11 28Z', k.lo, 'opacity=".35"');
+const nuggets: Draw = (k) => P('M4 22 8 15 15 15 18 21 14 27 7 27Z', k.c) + P('M8 15 15 15 13 19 7 20Z', k.hi) + P('M18 21 14 27 7 27 12 23Z', k.lo) + P('M15 13 19 5 26 7 28 14 23 19 17 17Z', k.c) + P('M19 5 26 7 22 11 17 11Z', k.hi) + P('M28 14 23 19 17 17 22 15Z', k.lo) + P('M20 25 23 21 28 23 27 28 22 28Z', k.c) + P('M23 21 28 23 24 24Z', k.hi);
+const crystal: Draw = (k) => P('M12 28 10 12 15 3 20 12 19 28Z', k.c) + P('M10 12 15 3 14.5 28 12 28Z', k.hi) + P('M15 3 20 12 19 28 16.5 28 16 12Z', k.lo, 'opacity=".55"') + P('M20 28 21.5 17 25.5 12 28 18 25 28Z', k.c) + P('M21.5 17 25.5 12 24 28 20 28Z', k.hi, 'opacity=".75"') + P('M11 28 8 28 4 20 6 15 9.5 20Z', k.c) + P('M4 20 6 15 7 28Z', k.hi, 'opacity=".6"');
+const slab: Draw = (k) => P('M3 20 9 9 24 7 29 17 23 26 8 26Z', k.c) + P('M3 20 9 9 24 7 19 17Z', k.hi) + P('M19 17 24 7 29 17 23 26Z', k.lo, 'opacity=".7"') + L('M5.5 22 20 20 M7 24 21.5 23', k.lo, 1.2);
+const gear: Draw = (k) => { let d = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 8.6 : 11.6, b = a + 0.2; d += `${i ? 'L' : 'M'}${(15 + Math.cos(a - 0.12) * r).toFixed(1)} ${(16 + Math.sin(a - 0.12) * r).toFixed(1)}L${(15 + Math.cos(b) * r).toFixed(1)} ${(16 + Math.sin(b) * r).toFixed(1)}`; } return P(`${d}Z`, k.c) + O(15, 16, 6.4, k.lo) + O(15, 16, 3.2, k.hi) + P('M20 27 29 19 30 22 23 29Z', k.hi); };
+const wire: Draw = (k) => L('M6 22a8 5 0 1 1 16 0a8 5 0 1 1-16 0', k.lo, 3.4) + L('M7 17a8 5 0 1 1 16 0a8 5 0 1 1-16 0', k.c, 3) + L('M8 12a8 5 0 1 1 16 0a8 5 0 1 1-16 0', k.hi, 2.4) + L('M24 13c4 2 0 8 4 13', k.c, 2.4);
+const board: Draw = (k) => R(5, 6, 22, 20, 2, k.c) + R(12, 11, 9, 9, 1, k.ln) + R(14, 13, 5, 5, 0.5, k.hi) + L('M12 13H8V9 M12 18H8v5 M21 13h3V9 M21 18h3v5 M15 20v4 M18 20v4', k.hi, 1.1);
+const cell: Draw = (k) => R(9, 7, 14, 21, 3, k.lo) + R(12.5, 3.5, 7, 4, 1, '#c9c4ba') + R(11, 16, 10, 10, 1.5, k.c) + R(11, 16, 10, 2.4, 1, k.hi) + R(10.5, 9, 2.2, 17, 1, '#fff', 'opacity=".25"');
+const coil: Draw = (k) => R(4, 13, 24, 6, 2, '#6d6a66') + [8, 12.5, 17, 21.5].map((x) => L(`M${x} 7c-3 5-3 13 0 18`, k.c, 3) + L(`M${x} 7c-3 5-3 13 0 18`, k.hi, 0.9)).join('');
+const shard: Draw = (k) => P('M7 25 6 10 17 4 26 13 19 17 22 27Z', k.c) + P('M6 10 17 4 14 14Z', k.hi) + P('M19 17 22 27 7 25 14 14Z', k.lo, 'opacity=".6"') + L('M10 13l3 1 M10 17l4 0 M10 21l5 1 M18 9l3 3', k.hi, 1.4);
+const idol: Draw = (k) => P('M9 28 11 18 8 13 11 5h10l3 8-3 5 2 10Z', k.c) + P('M11 5h10l1 3H10Z', k.hi) + O(13, 11.5, 1.7, k.ln) + O(19, 11.5, 1.7, k.ln) + L('M14 15.5h4 M12 21h8 M12 24.5h8', k.ln, 1.3);
+const mask: Draw = (k) => P('M5 8 16 4 27 8 25 19 16 29 7 19Z', k.c) + P('M5 8 16 4V29L7 19Z', k.hi, 'opacity=".35"') + P('M8 13 14 11 13 14.5 9 15.5Z M24 16 18 14 19 18.5 23 19Z', k.ln) + L('M16 16v5 M13 24h6', k.ln, 1.3);
+const key: Draw = (k) => P('M9 6h14l4 9-8 13h-6L5 15Z', k.c) + P('M9 6h14l-7 6Z', k.hi) + P('M27 15 19 28 16 12Z', k.lo, 'opacity=".5"') + O(16, 15, 4, k.ln) + O(16, 15, 2, k.hi);
+const box: Draw = (k) => P('M4 14 16 8 28 14V24L16 30 4 24Z', k.c) + P('M4 14 16 8 28 14 16 20Z', k.hi) + P('M16 20 28 14V24L16 30Z', k.lo, 'opacity=".6"') + L('M20 9V3l5 1.5', '#f3eee6', 1.6) + O(18.6, 9.4, 1.7, '#f3eee6');
+const leaf: Draw = (k) => P('M6 28C4 14 12 5 27 4 28 18 20 27 9 25Z', k.c) + P('M6 28C4 14 12 5 27 4Z', k.hi, 'opacity=".5"') + L('M6 28 21 11 M12 21v-8 M16 17V9 M13 20h7 M17 15h6', k.lo, 1.2);
+const berry: Draw = (k) => L('M16 4c-1 5-5 6-6 11 M16 4c1 5 5 7 6 12 M16 4v14', '#7f9a55', 1.5) + [[10, 19], [22, 20], [16, 24]].map(([x, y]) => O(x!, y!, 5, k.c) + O(x! - 1.6, y! - 1.7, 1.5, k.hi)).join('');
+const drop: Draw = (k) => P('M16 3C22 12 26 16 26 21A10 9 0 0 1 6 21C6 16 10 12 16 3Z', k.c) + P('M16 3C10 12 8 16 8 21c0 3 2 6 5 7 0-9 1-16 3-25Z', k.hi, 'opacity=".6"') + O(19, 21, 2.2, k.lo, 'opacity=".7"');
+const egg: Draw = (k) => P('M16 3C23 3 27 14 27 20a11 9 0 0 1-22 0C5 14 9 3 16 3Z', k.c) + P('M16 3C10 3 6 13 6 20c3-1 7-9 10-17Z', k.hi) + L('M15 4l3 6-4 4 4 5-2 5', k.ln, 1.5) + P('M18 10l6-2 2 7-7 1Z', k.ln, 'opacity=".6"');
+const plate: Draw = (k) => P('M5 9C12 3 20 3 27 9L25 22 16 29 7 22Z', k.c) + L('M7 12c6-5 12-5 18 0 M8 17c5-4 11-4 16 0 M10 22c4-3 8-3 12 0', k.hi, 1.6);
+const gland: Draw = (k) => P('M12 4h8l-1 6c7 3 9 9 6 14-4 6-14 6-18 0-3-5-1-11 6-14Z', k.c) + O(13, 19, 3, k.hi) + O(19.5, 22, 1.8, k.hi) + L('M13 4v5 M19 4v5', k.lo, 1.4);
+const page: Draw = (k) => R(6, 4, 20, 24, 2, k.c) + P('M6 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3H6Z', k.hi) + L('M10 14h12 M10 18h9 M10 22h11', '#f3eee6', 1.5, 'opacity=".85"');
+const chart: Draw = (k) => P('M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3Z', k.c) + P('M12 5l8 3v19l-8-3Z', k.lo, 'opacity=".45"') + L('M7 20c4-6 7 1 10-5s4-3 7-5', k.hi, 1.5, 'stroke-dasharray="2.4 2.4"') + L('M22 9l3.4 3.4 M25.4 9 22 12.4', '#ff8a70', 1.7);
+const patch: Draw = (k) => `<g transform="rotate(-38 16 16)">${R(2.5, 10.5, 27, 11, 5, k.c)}${R(11, 10.5, 10, 11, 0, k.hi)}${O(14, 14, 0.9, k.lo)}${O(18, 14, 0.9, k.lo)}${O(14, 18, 0.9, k.lo)}${O(18, 18, 0.9, k.lo)}${O(6.5, 16, 0.9, k.lo)}${O(25.5, 16, 0.9, k.lo)}</g>`;
+const shield: Draw = (k) => R(8, 5, 16, 23, 3, '#4a4d55') + R(8, 5, 16, 4, 2, '#8d919c') + P('M16 11.5l5 1.8v4.5c0 3-2 5-5 6.4-3-1.4-5-3.4-5-6.4v-4.5Z', k.c) + P('M16 11.5v12.7c-3-1.4-5-3.4-5-6.4v-4.5Z', k.hi);
+const can: Draw = (k) => P('M7 9h14l4 4v15H7Z', k.c) + P('M7 9h3v19H7Z', k.hi) + L('M10 9V5h8v4', k.lo, 2.4) + L('M11 14l10 10 M21 14 11 24', k.lo, 1.8) + P('M21 9l4 4 2.4-2.4-3.4-3Z', k.hi);
+const bomb: Draw = (k) => R(7, 11, 5.6, 17, 1.6, k.c) + R(13.2, 11, 5.6, 17, 1.6, k.c) + R(19.4, 11, 5.6, 17, 1.6, k.c) + [7, 13.2, 19.4].map((x) => R(x + 0.8, 11, 1.4, 17, 0.7, k.hi)).join('') + R(6, 17, 20, 4, 0.8, '#2b2a2e') + L('M16 11C16 6 20 8 21 4', '#cfc9bd', 1.4) + O(21.4, 3.8, 1.8, '#ffd28a');
+
+const DRAWN: Record<string, Draw> = {
+  iron: lump, copper: nuggets, silicate: slab, frost: crystal, sulphur: crystal, titanium: lump, cobalt: nuggets, gold: nuggets, uranium: lump, lumen: crystal, voidglass: crystal,
+  scrapmetal: gear, wiring: wire, circuit: board, powercell: cell, coil, shard, idol, mask, keystone: key, songbox: box, fibre: leaf, berry, resin: drop, egg, chitin: plate, gland, log: page, chart, patch, charge: shield, fuelcan: can, bomb,
+};
+const KIND: Record<string, Draw> = { ore: lump, salvage: gear, relic: shard, living: leaf, data: page, supply: cell };
+/** The markup of a picture, 32 by 32, for anything on the list of items; things nobody has drawn yet get one that suits their kind. */
+export function iconSvg(id: string): string {
+  const it = ITEM[id], draw = DRAWN[id] ?? KIND[it?.kind ?? 'ore']!;
+  return `<svg viewBox="0 0 32 32" aria-hidden="true">${draw(inkOf(it?.tint ?? [0.4, 0.4, 0.4]))}</svg>`;
+}
+export function icon(id: string): HTMLElement {
+  const e = document.createElement('span');
+  e.className = 'item-pic';
+  // All of it written above: nothing anybody typed.
+  e.innerHTML = iconSvg(id);
+  if (ITEM[id]?.glow) e.style.filter = `drop-shadow(0 0 ${2 + 5 * ITEM[id]!.glow!}px ${inkOf(ITEM[id]!.tint).c})`;
+  return e;
+}

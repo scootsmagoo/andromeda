@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlanetBody } from '../render/planet';
 import type { RoomDeck } from '../render/roomdeck';
 import type { World } from '../render/world';
+import { scanReach } from '../universe/bench';
 import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
 import { Sites, type Site } from '../universe/sites';
 import type { CitySite } from '../universe/terrain';
@@ -231,7 +232,7 @@ export class Field {
   scan(): string | null {
     const c = this.c, feet = c.near;
     let fresh = 0;
-    for (const s of this.near) if (!this.has(s, 'seen') && s.dir.distanceTo(V().copy(feet).normalize()) * this.body!.def.radius < 3500) { this.done(s, 'seen'); fresh++; }
+    for (const s of this.near) if (!this.has(s, 'seen') && s.dir.distanceTo(V().copy(feet).normalize()) * this.body!.def.radius < 3500 * scanReach(c.deals.p.suit)) { this.done(s, 'seen'); fresh++; }
     const said = [...this.all()].map((l) => l.scan?.(feet) ?? null).filter((x): x is string => !!x);
     return [fresh ? `${fresh === 1 ? 'One place' : `${fresh} places`} worth a look` : '', ...said].filter(Boolean).join('. ') || null;
   }

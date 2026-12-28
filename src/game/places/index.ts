@@ -2,6 +2,7 @@ import type { SiteKind } from '../../universe/sites';
 import type { LayerMaker, PlaceMaker } from '../field';
 import { Finds } from '../finds';
 import { Forage } from '../forage';
+import { Ranch } from '../ranch';
 import { Streetwise } from '../streetwise';
 import { Bones } from './bones';
 import { boons } from './boons';
@@ -25,4 +26,4 @@ export const PLACES: Partial<Record<SiteKind, PlaceMaker>> = {
   geyser: (s, b, c) => new Geysers(s, b, c), bones: (s, b, c) => new Bones(s, b, c), grove: (s, b, c) => new Grove(s, b, c),
 };
 /** Things that are everywhere. */
-export const LAYERS: readonly LayerMaker[] = [mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c)];
+export const LAYERS: readonly LayerMaker[] = [mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c), (b, c) => new Ranch(b, c)];

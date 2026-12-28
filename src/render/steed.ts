@@ -98,7 +98,7 @@ export class Steed {
     this.leather = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), lit, {
       key: `${key}-tack`, uniforms: { ...rig, uDetail: { value: detail }, uClothA: this.clothA, uClothB: this.clothB },
       vertPars: `${vert}\nattribute vec4 aTack; varying vec4 vT; varying vec3 vW;`, vertNormal: 'vec3 rp = position; vT = aTack; vW = position; rig(rp, objectNormal);', vertBegin: 'transformed = rp;',
-      fragPars: TACK_PARS, color: TACK_COLOR, rough: 'roughnessFactor = tkRough; metalnessFactor = tkMetal;', emissive: 'totalEmissiveRadiance += tkGlow * vec3(1.0, 0.56, 0.2) * 2.2;',
+      fragPars: TACK_PARS, color: TACK_COLOR, rough: 'roughnessFactor = tkRough; ', emissive: 'metalnessFactor = tkMetal; totalEmissiveRadiance += tkGlow * vec3(1.0, 0.56, 0.2) * 2.2;',
     });
     const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = (s) => {

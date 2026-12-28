@@ -114,7 +114,7 @@ export class Lode {
   }
   private blow(x: Blow) {
     if (!this.form || x.how === 'pull' || x.how === 'lift' || x.damage <= 0) return;
-    const wide = x.how === 'blast' ? 3.2 : 0, hp = x.damage / 90, o: Off = { extra: 0, from: x.at.clone().addScaledVector(x.dir, -1), hard: x.how === 'blast' ? 1 : 0.6 };
+    const wide = x.how === 'blast' ? 3.2 : 0, hp = x.damage / 45, o: Off = { extra: 0, from: x.at.clone().addScaledVector(x.dir, -1), hard: x.how === 'blast' ? 1 : 0.6 };
     if (wide) return this.blast(x.at, wide, hp * 2.4, o);
     const h = this.ray(a.copy(x.at).addScaledVector(x.dir, -1.5).clone(), x.dir, 4, n0);
     let i = h?.piece ?? -1;
@@ -126,7 +126,7 @@ export class Lode {
   /** Everything within `wide` of `at` gets some, those nearest most. */
   blast(at: V3, wide: number, hp: number, o: Off) {
     if (!this.form) return;
-    for (let i = 0; i < this.hp.length; i++) { const p = this.form.pieces[i]!, d = Math.max(0, this.mid(i, a).distanceTo(at) - p.r * this.slot.size); if (d < wide) this.cut(i, hp * (1 - (d / wide) ** 2), o); }
+    for (let i = 0; i < this.hp.length; i++) { const p = this.form.pieces[i]!, d = Math.max(0, this.mid(i, a).distanceTo(at) - p.r * this.slot.size); if (d < wide) this.cut(i, hp * (1 - d / wide) ** 1.5, o); }
   }
 
   /** Feet at `p`, parent's axes. */
@@ -205,7 +205,8 @@ export class Workings {
     return best;
   }
   readonly quarry: Quarry = {
-    line: (from, dir, max) => { const h = this.ray(from, dir, max); return h && { d: h.d, head: false, t: h.lode.target }; },
+    // Whoever asks may have been stopped short by `blocked`, which is rounder than the rock is.
+    line: (from, dir, max) => { const h = this.ray(from, dir, max + (max > 3 ? 0.9 : 0.25)); return h && { d: Math.min(h.d, max - 0.01), head: false, t: h.lode.target }; },
     near: (at, r, out) => { for (const l of this.lodes) if (l.form && !l.done && l.target.mid.distanceTo(at) < r + l.target.r) out.push(l.target); },
   };
   collide(p: V3, r: number) { for (const l of this.lodes) l.collide(p, r); }
@@ -309,7 +310,7 @@ export class Workings {
       const p = this.at(at, V());
       this.fx.burst(Puff.Fire, 26, p.x, p.y, p.z, 0, 3, 0, 6.5, 2.1, 0.9); this.fx.burst(Puff.Spark, 60, p.x, p.y, p.z, 0, 6, 0, 15, 1.6, 1.8); this.fx.burst(Puff.Smoke, 14, p.x, p.y, p.z, 0, 2, 0, 4, 1.7, 1.1); this.fx.burst(Puff.Dust, 30, p.x, 0.2, p.z, 0, 1.2, 0, 9, 2.4, 1.6);
     }
-    for (const l of this.lodes) if (l.slot.pos.distanceTo(at) < BLAST + l.reach) l.blast(at, BLAST, 6, { extra: 0.4, from: at.clone().addScaledVector(up, -1), hard: 1.5 });
+    for (const l of this.lodes) if (l.slot.pos.distanceTo(at) < BLAST + l.reach) l.blast(at, BLAST, 4, { extra: 0.4, from: at.clone().addScaledVector(up, -1), hard: 1.5 });
     c.audio.boom(26, near);
     c.shake(1.1 * near ** 0.6);
     const f = this.feet;
@@ -325,7 +326,8 @@ export class Workings {
 
   update(dt: number, c: Ctx) {
     this.c = c;
-    growForms(2.5);
+    // One of these does the growing for all of them.
+    if (OPEN.values().next().value === this) growForms(2.5);
     const eye = this.feet ?? (this.rock.deck ? this.rock.deck.toLocal(c.cam, V()) : c.near);
     for (const l of this.lodes) if (!l.form && l.slot.far < 300) l.form = lodeForm(l.spec.form, l.spec.variant, l.slot.far);
     this.bed.update(dt, eye);

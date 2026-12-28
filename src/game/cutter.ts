@@ -49,9 +49,11 @@ export class Cutter {
     let hit: { works: Workings; lode: Lode; piece: number; d: number; normal: V3 } | null = null;
     if (able) {
       // Camera and ground as they stood in the last picture: worlds go a long way between that and now.
-      const on = w!.on, G = c.room ? c.room.deck.group : on.body?.group ?? null, turn = (G?.quaternion ?? on.quat).clone().invert();
-      if (G) from.copy(G.position).negate().applyQuaternion(turn); else on.toLocal(c.cam, from);
-      dir.copy(c.look).applyQuaternion(turn).normalize(); this.look.copy(dir);
+      const on = w!.on, b = c.world.nearest, turn = b.group.quaternion.clone().invert();
+      from.copy(b.group.position).negate().applyQuaternion(turn); dir.copy(c.look).applyQuaternion(turn);
+      // A room rides along with the planet, so by way of that.
+      if (c.room) { on.toLocal(from.applyQuaternion(b.quat).add(b.pos).clone(), from); dir.applyQuaternion(b.quat).applyQuaternion(on.quat.clone().invert()); }
+      dir.normalize(); this.look.copy(dir);
       const chest = on.up(feet!, V()).multiplyScalar(EYE).add(feet!), max = from.distanceTo(chest) + reach;
       for (const works of workingsIn(c.room?.deck ?? null)) { const h = works.ray(from, dir, hit?.d ?? max); if (h && h.d < (hit?.d ?? max) + 1e-6) hit = { works, ...h }; }
       if (hit && V().copy(from).addScaledVector(dir, hit.d).distanceTo(chest) > reach) hit = null;
@@ -123,7 +125,7 @@ export class Cutter {
     // On the face of it, as seen from here.
     const d = V().copy(S.at).sub(from), far = d.length(), h = hit.works.ray(from, d.normalize(), far + 3);
     if (h && h.lode === l && Math.abs(h.d - far) < 1.6) { S.at.copy(from).addScaledVector(d, h.d); if (h.piece !== S.piece && !idle && Math.random() < dt * 2) S.piece = h.piece; }
-    else if (!idle) { S.goal.copy(from).addScaledVector(this.look, hit.d); S.at.lerp(S.goal, damp(2, dt)); }
+    else if (!idle) { S.goal.copy(from).addScaledVector(this.look, hit.d); S.at.lerp(S.goal, damp(6, dt)); }
     S.k = Math.min(idle ? 0.35 : 1, S.k + dt * 3.5);
     hit.works.bed.seam(S.at, S.k * (idle ? 0.35 : 1));
   }

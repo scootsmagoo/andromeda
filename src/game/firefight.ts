@@ -370,6 +370,10 @@ export class Firefight {
   readonly munitions: Munitions;
   /** Whatever else there is to hit round here. */
   quarry: Quarry | null = null;
+  /** Those of them who are after Claude, for friends to shoot at. Whoever they belong to keeps `pos` and `state`, and takes the hits through `quarry`. */
+  readonly beasts: Guard[] = [];
+  /** Something other than a guard got hold of a friend. */
+  maul(a: Comrade, damage: number, dir: V3) { if (a.state !== 'down') this.bruise(a, damage, dir, null); }
   private marksOf = new Map<Guard, Target>();
   /** What is about to land, for whoever falls over because of it. */
   private last: { at: V3; dv: V3; wide: number; how?: Blow['how']; far?: number } | null = null;
@@ -1474,7 +1478,7 @@ export class Firefight {
   }
 
   /** Something hit a friend. */
-  private bruise(a: Comrade, damage: number, dir: V3, by: Guard) {
+  private bruise(a: Comrade, damage: number, dir: V3, by: Guard | null) {
     const m = this.pals[this.allies.indexOf(a)]!, take = Math.min(a.shield, damage), own = this.toOwn(a, dir), L = a.look;
     m.calmed = this.time;
     m.grudge = by;
@@ -1501,7 +1505,7 @@ export class Firefight {
   }
 
   private help(a: Comrade, m: Mind, dt: number) {
-    const L = a.look, r = this.luck, arm = SMALL_ARM[a.arm], on = this.alarmed && !this.won && !this.lost && this.standing > 0, out = a.state === 'down';
+    const L = a.look, r = this.luck, arm = SMALL_ARM[a.arm], on = !this.lost && ((this.alarmed && !this.won && this.standing > 0) || this.beasts.some((b) => b.state !== 'down')), out = a.state === 'down';
     L.kick = Math.max(0, L.kick - dt * 6);
     L.flinch *= Math.exp(-dt * 6);
     L.sit = clamp(L.sit + (out ? dt / 0.9 : -dt / 0.8), 0, 1);
@@ -1579,11 +1583,11 @@ export class Firefight {
   /** Picks somebody to be cross with: in sight, near, busy with Claude, and not already spoken for. */
   private aimAt(a: Comrade, m: Mind) {
     let best = Infinity, who: Guard | null = null;
-    this.guards.forEach((g, i) => {
+    (this.beasts.length ? [...this.guards, ...this.beasts] : this.guards).forEach((g, i) => {
       if (g.state === 'down' || g.state === 'surrender') return;
       const d = g.pos.distanceTo(a.pos);
       if (d > Math.min(45, SMALL_ARM[a.arm].range) || !this.spies(a, g)) return;
-      const c = d + this.pals.reduce((n, o) => n + (o !== m && o.foe === g ? 3 : 0), 0) - (m.foe === g ? 3 : 0) - (m.grudge === g ? 2 : 0) - (this.minds[i]!.token ? 1.5 : 0);
+      const c = d + this.pals.reduce((n, o) => n + (o !== m && o.foe === g ? 3 : 0), 0) - (m.foe === g ? 3 : 0) - (m.grudge === g ? 2 : 0) - (this.minds[i]?.token ? 1.5 : 0);
       if (c < best) { best = c; who = g; }
     });
     m.sees = !!who;
@@ -1687,6 +1691,7 @@ export class Firefight {
       const wall = this.arena.ray(from, dir, arm.range), hit = this.trace(from, dir, wall?.d ?? arm.range, true), end = V().copy(from).addScaledVector(dir, hit?.d ?? wall?.d ?? arm.range);
       this.view?.arc(from, end, !!hit || !!wall);
       if (hit) this.score(a, hit.g, hurt, dir, hit.head);
+      else if (this.beasts.length) { const q = this.quarry?.line(from, dir, wall?.d ?? arm.range); q?.t.blow({ damage: hurt, dir: dir.clone(), at: V().copy(from).addScaledVector(dir, q.d), punch: arm.punch, how: 'shot', arm, head: q.head }); }
     } else for (let i = 0; i < arm.pellets; i++) {
       const w = arm.pellets > 1 ? Math.sqrt(r.next()) * arm.spread : 0, t = r.next() * TAU;
       this.bolts.push({ arm: arm.id, look: arm.look, pos: from.clone(), was: from.clone(), dir: V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize(), speed: arm.way === 'shell' ? 48 : speed, left: arm.range, damage: hurt, by: null, warned: true, pal: a });
@@ -1747,8 +1752,8 @@ export class Firefight {
         const hit = this.trace(b.pos, b.dir, d);
         if (hit) { d = hit.d; gone = true; this.target(hit.g).blow({ damage: b.damage * 2.5, dir: b.dir.clone(), at: V().copy(b.pos).addScaledVector(b.dir, d), punch: 5, how: 'shot', arm: SMALL_ARM[b.arm], head: hit.head }); if (this.won) return; }
       } else {
-        const hit = this.trace(b.pos, b.dir, d, !!b.pal), other = b.pal ? null : this.quarry?.line(b.pos, b.dir, hit?.d ?? d);
-        if (other) { d = other.d; gone = true; } else
+        const hit = this.trace(b.pos, b.dir, d, !!b.pal), other = b.pal && !this.beasts.length ? null : this.quarry?.line(b.pos, b.dir, hit?.d ?? d);
+        if (other) { d = other.d; gone = true; if (b.pal && b.arm !== 'breacher') other.t.blow({ damage: b.damage, dir: b.dir.clone(), at: V().copy(b.pos).addScaledVector(b.dir, d), punch: SMALL_ARM[b.arm].punch, how: 'shot', arm: SMALL_ARM[b.arm], head: other.head }); } else
         if (hit) {
           d = hit.d;
           gone = true;
@@ -1795,10 +1800,11 @@ export class Firefight {
     }
     for (const [g, rag] of this.rags) if (g.state === 'down' && !g.woe?.shards && rag.at(Rag.pelvis, tP).distanceTo(at) < BREACH_BLAST * 1.3) { rag.blast(at, BREACH_BLAST * 1.5, a.punch); if (g !== struck) this.maim(g, at, UP, a.damage * Math.max(0, 1 - tP.distanceTo(at) / (BREACH_BLAST * 1.1)), 'blast', false); }
     // Friends are careful where they put these. Nobody asks how.
-    if (b.pal) return;
+    if (b.pal && !this.beasts.length) return;
     const near: Target[] = [];
     this.quarry?.near(at, BREACH_BLAST, near); this.quarry?.noise?.(at, 60);
-    for (const t of near) { const to = V().copy(t.mid).sub(at), k = Math.max(0, 1 - (Math.max(0, to.length() - t.r * 0.5) / BREACH_BLAST) * 0.8); if (k > 0) t.blow({ damage: a.damage * k, dir: to.normalize().addScaledVector(UP, 0.5).normalize(), at: at.clone(), punch: a.punch * k, how: 'blast', arm: a }); }
+    for (const t of near) { const to = V().copy(t.mid).sub(at), k = Math.max(0, 1 - (Math.max(0, to.length() - t.r * 0.5) / BREACH_BLAST) * 0.8); if (k > 0) t.blow({ damage: (b.pal ? b.damage : a.damage) * k, dir: to.normalize().addScaledVector(UP, 0.5).normalize(), at: at.clone(), punch: a.punch * k, how: 'blast', arm: a }); }
+    if (b.pal) return;
     if (struck) this.onHit(kind, killed, struck);
     const d = tv.copy(this.feet).setY(this.feet.y + 1).distanceTo(at);
     // Sharing one's own fireworks is a lesson, not an ending.

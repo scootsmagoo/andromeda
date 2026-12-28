@@ -920,6 +920,24 @@ export class Audio {
     else this.play('scream', t, 0.3 * near, { ...o, rate: 0.74 + 0.55 * own, secs: rand(0.5, 1.5) });
   }
   /** The last one down, slowly. */
+  /** Things with too many legs. `size` 0.2 for a small one to 2 for one that fills the tunnel; `near` 0 to 1. */
+  beast(what: 'chitter' | 'hiss' | 'roar' | 'spit' | 'creak' | 'shriek' | 'die' | 'skitter', near: number, size: number) {
+    const t = this.now();
+    if (t === null || near < 0.05 || (what === 'skitter' || what === 'chitter' ? t - this.beastly < 0.07 : t - this.beastly < 0.02)) return;
+    this.beastly = t;
+    const p = 1 / Math.sqrt(size), v = near * near, pan = rand(-0.4, 0.4), hall = 0.35;
+    if (what === 'skitter') { for (let i = 0; i < 3; i++) this.hiss(false, 'bandpass', 3400 * p * rand(0.7, 1.2), 2200, 6, t + i * rand(0.03, 0.05), 0.001, 0.018, 0.05 * v, 0.2, pan); return; }
+    if (what === 'chitter') { const n = 4 + ((Math.random() * 5) | 0); for (let i = 0; i < n; i++) this.tone('square', 1500 * p * rand(0.8, 1.3), 620 * p, t + i * rand(0.032, 0.05), 0.002, 0.024, 0.022 * v, { pan, hall, cut: 3800 }); return; }
+    if (what === 'creak') { for (let i = 0; i < 5; i++) this.tone('sawtooth', rand(90, 150) * p, 60, t + i * 0.07 + rand(0, 0.03), 0.002, 0.03, 0.07 * v, { pan, hall, cut: 1400 }); return; }
+    if (what === 'spit') { this.hiss(true, 'bandpass', 420, 1500, 2, t, 0.01, 0.16, 0.5 * v, hall, pan); this.tone('sine', 190 * p, 520 * p, t, 0.01, 0.12, 0.13 * v, { pan, hall }); return; }
+    if (what === 'hiss') { this.hiss(false, 'bandpass', 2600 * p, 5200 * p, 1.2, t, 0.09, 0.42, 0.13 * v, hall, pan); return; }
+    if (what === 'shriek') { this.tone('sawtooth', 900 * p, 2300 * p, t, 0.04, 0.26, 0.07 * v, { pan, hall: 0.6, cut: 4200 }); this.tone('sawtooth', 960 * p, 1700 * p, t + 0.03, 0.03, 0.4, 0.05 * v, { pan, hall: 0.6, cut: 3000 }); this.hiss(false, 'bandpass', 3000, 1600, 2, t, 0.05, 0.4, 0.09 * v, 0.5, pan); return; }
+    if (what === 'die') { this.tone('sawtooth', 620 * p, 110 * p, t, 0.01, 0.5, 0.08 * v, { pan, hall, cut: 2200 }); this.hiss(true, 'bandpass', 900, 200, 1.5, t, 0.01, 0.5, 0.4 * v, hall, pan); return; }
+    // From somewhere lower than a throat ought to go.
+    for (const [f, k] of [[62, 1], [93, 0.6], [147, 0.4]] as const) this.tone('sawtooth', f * p * 1.5, f * p * 0.8, t, 0.12, 0.9, 0.16 * k * v, { pan, hall: 0.6, cut: 700 + 500 * p, hold: 0.2 * size });
+    this.hiss(true, 'bandpass', 340 * p, 180 * p, 2.4, t, 0.1, 1 + 0.3 * size, 0.9 * v, 0.6, pan); this.hiss(false, 'bandpass', 1500 * p, 700, 1.4, t + 0.05, 0.1, 0.8, 0.06 * v, 0.5, pan);
+  }
+  private beastly = -1;
   hush() { const t = this.now(); if (t !== null) { this.tone('sine', 72, 30, t, 0.01, 1.1, 0.4, { hall: 0.4 }); this.hiss(true, 'lowpass', 600, 90, 0.6, t, 0.05, 1, 0.3, 0.3); } }
   /** Loops, 0 to 1: a barrel up to speed, a charge building, and something burning. */
   whirr(spin: number, charge: number, fire: number) {

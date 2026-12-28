@@ -24,7 +24,7 @@ export function moodOf(theme: Theme, seed: number): Mood {
   switch (theme) {
     case 'crystal': return m([0.125, 0.105, 0.14], [0.06, 0.052, 0.085], [0.115, 0.1, 0.115], [0.3, 0.27, 0.33], a, b, [lerp(a[0], 0.4, 0.45) * 0.5, lerp(a[1], 0.4, 0.45) * 0.5, lerp(a[2], 0.45, 0.45) * 0.5], 0.016, [0.05, 0.045, 0.065], 0.35);
     case 'ice': return m([0.3, 0.46, 0.56], [0.1, 0.25, 0.38], [0.52, 0.62, 0.68], [0.7, 0.85, 0.95], [0.3, 0.72, 1], [0.45, 0.85, 0.95], [0.2, 0.42, 0.6], 0.014, [0.05, 0.085, 0.12], 0.6, [0.03, 0.13, 0.2]);
-    case 'lava': return m([0.062, 0.052, 0.05], [0.028, 0.024, 0.025], [0.05, 0.042, 0.04], [0.12, 0.07, 0.05], [1, 0.27, 0.035], [1, 0.45, 0.08], [0.5, 0.15, 0.045], 0.024, [0.05, 0.028, 0.02], 0.1);
+    case 'lava': return m([0.062, 0.052, 0.05], [0.028, 0.024, 0.025], [0.05, 0.042, 0.04], [0.12, 0.07, 0.05], [1, 0.27, 0.035], [1, 0.45, 0.08], [0.42, 0.13, 0.045], 0.015, [0.05, 0.028, 0.02], 0.1);
     case 'fungal': { const c = r.pick<readonly [Rgb, Rgb]>([[[0.12, 1, 0.55], [0.75, 0.2, 1]], [[0.1, 0.75, 1], [1, 0.35, 0.12]], [[0.75, 1, 0.16], [0.08, 0.8, 0.75]]]); return m([0.13, 0.105, 0.075], [0.06, 0.055, 0.04], [0.085, 0.08, 0.045], [0.1, 0.17, 0.05], c[0], c[1], [c[0][0] * 0.22 + 0.05, c[0][1] * 0.22 + 0.05, c[0][2] * 0.22 + 0.05], 0.021, [0.035, 0.045, 0.035], 0.45); }
     case 'flooded': return m([0.26, 0.215, 0.16], [0.13, 0.115, 0.095], [0.19, 0.16, 0.12], [0.42, 0.36, 0.28], [0.12, 0.55, 1], [0.15, 0.95, 0.8], [0.09, 0.2, 0.28], 0.015, [0.035, 0.045, 0.055], 0.75, [0.015, 0.1, 0.11]);
     case 'bone': return m([0.34, 0.225, 0.13], [0.2, 0.115, 0.065], [0.36, 0.26, 0.16], [0.46, 0.34, 0.22], [1, 0.62, 0.22], [1, 0.8, 0.45], [0.42, 0.28, 0.15], 0.019, [0.06, 0.045, 0.032], 0);
@@ -83,13 +83,13 @@ export function dressCave(cave: Cave): Dress {
     // One good piece of light for each part of each hall.
     if (theme === 'crystal') {
       const floor = i % 3 !== 2, c = pick2();
-      if (floor) { const p = ground(h, 0.45, 0.95, 2.1); if (!p || !free(p, 2.4)) return; R.normal(p.x, p.y + 0.1, p.z, n); const s = r.range(0.7, 1.5) * (h.kind === 'end' ? 1.4 : 1), up = V(n.x, n.y, n.z).lerp(UP, 0.4).normalize(); taken.push(p); add(`crystal${r.int(0, 2)}`, p, up, V(s, s * r.range(0.9, 1.5), s), mix(c, [1, 1, 1], 0.25), mul(c, 1.5)); stand(p, 0.42 * s, s * 1.1); lamp(p.clone().addScaledVector(up, s * 0.9 + 0.3), c, 9 + 9 * s, 7 + 3.4 * s); }
-      else { const a = r.range(0, TAU), q = wall(h.x, h.y + r.range(2.4, 4.5), h.z, a); if (!q) return; const s = r.range(0.8, 1.7); add(`crystal${r.int(0, 2)}`, q.p.addScaledVector(q.n, -0.1), q.n, V(s, s * 1.2, s), mix(c, [1, 1, 1], 0.25), mul(c, 1.5)); lamp(q.p.clone().addScaledVector(q.n, s + 0.4), c, 14, 10); }
+      if (floor) { const p = ground(h, 0.45, 0.95, 2.1); if (!p || !free(p, 2.4)) return; R.normal(p.x, p.y + 0.1, p.z, n); const s = r.range(0.7, 1.5) * (h.kind === 'end' ? 1.4 : 1), up = V(n.x, n.y, n.z).lerp(UP, 0.4).normalize(); taken.push(p); add(`crystal${r.int(0, 2)}`, p, up, V(s, s * r.range(0.9, 1.5), s), mix(c, [1, 1, 1], 0.25), mul(c, 0.75)); stand(p, 0.42 * s, s * 1.1); lamp(p.clone().addScaledVector(up, s * 0.9 + 0.3), c, 9 + 9 * s, 7 + 3.4 * s); }
+      else { const a = r.range(0, TAU), q = wall(h.x, h.y + r.range(2.4, 4.5), h.z, a); if (!q) return; const s = r.range(0.8, 1.7); add(`crystal${r.int(0, 2)}`, q.p.addScaledVector(q.n, -0.1), q.n, V(s, s * 1.2, s), mix(c, [1, 1, 1], 0.25), mul(c, 0.75)); lamp(q.p.clone().addScaledVector(q.n, s + 0.4), c, 14, 10); }
     } else if (theme === 'fungal') {
       const p = ground(h, 0.4, 0.96, 1.7); if (!p || !free(p, 1.9)) return;
       taken.push(p); const c = pick2(), k = r.int(0, 2), big = r.range(1.1, 2.6) * (h.high > 7 ? 1.25 : 1);
-      add(`shroom${k}`, p, V(r.range(-0.12, 0.12), 1, r.range(-0.12, 0.12)).normalize(), big, mix(c, [0.55, 0.42, 0.36], 0.62), mul(c, 1.25)); stand(p, 0.09 * big + 0.05, big * 0.8); lamp(p.clone().setY(p.y + big * 0.72), c, 7 + big * 3, 5.5 + big * 1.9);
-      for (let j = r.int(3, 7); j > 0; j--) { const a = r.range(0, TAU), q = r.range(0.4, 1.7), x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, y = R.floor(x, p.y + 0.3, z, 2); if (y !== null && lane(x, z) > 0.9) { const s = r.range(0.16, 0.6); add(`shroom${r.int(0, 2)}`, V(x, y, z), V(r.range(-0.3, 0.3), 1, r.range(-0.3, 0.3)).normalize(), s, mix(c, [0.6, 0.45, 0.4], 0.55), mul(c, 1.1)); } }
+      add(`shroom${k}`, p, V(r.range(-0.12, 0.12), 1, r.range(-0.12, 0.12)).normalize(), big, mix(c, [0.55, 0.42, 0.36], 0.62), mul(c, 0.55)); stand(p, 0.09 * big + 0.05, big * 0.8); lamp(p.clone().setY(p.y + big * 0.72), c, 7 + big * 3, 5.5 + big * 1.9);
+      for (let j = r.int(3, 7); j > 0; j--) { const a = r.range(0, TAU), q = r.range(0.4, 1.7), x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, y = R.floor(x, p.y + 0.3, z, 2); if (y !== null && lane(x, z) > 0.9) { const s = r.range(0.16, 0.6); add(`shroom${r.int(0, 2)}`, V(x, y, z), V(r.range(-0.3, 0.3), 1, r.range(-0.3, 0.3)).normalize(), s, mix(c, [0.6, 0.45, 0.4], 0.55), mul(c, 0.5)); } }
     } else if (theme === 'flooded') {
       // A sky of their own, low down.
       const a = r.range(0, TAU), q = r.range(0, 0.7), x = h.x + Math.cos(a) * h.rx * q, z = h.z + Math.sin(a) * h.rz * q, top = R.ceiling(x, h.y + 1, z); if (top - h.y < 4) return;
@@ -124,10 +124,10 @@ export function dressCave(cave: Cave): Dress {
     along(2, (x, y, z, a) => { const w = wall(x, y + 0.5, z, a, 5); if (w) lamp(w.p.addScaledVector(w.n, 0.5), look.hue, 6.5, 6.5); });
     for (const h of plan.halls) for (let i = 0; i < (h.rx * h.rz) / 30; i++) { const w = wall(h.x, h.y + r.range(0.4, 2.5), h.z, r.range(0, TAU)); if (w) lamp(w.p.addScaledVector(w.n, 0.7), look.hue, 11, 9); }
   }
-  for (const h of plan.halls) if (h.pool) { const p = h.pool; if (theme === 'lava') for (let i = 0; i < 3; i++) lamp(V(p.x + Math.cos(i * 2.1) * p.r * 0.5, p.level + 0.9, p.z + Math.sin(i * 2.1) * p.r * 0.5), look.hue, 30, 12 + p.r); else if (theme === 'flooded' || theme === 'fungal') lamp(V(p.x, p.level + 0.5, p.z), look.hue2, 5, 6 + p.r); }
+  for (const h of plan.halls) if (h.pool) { const p = h.pool; if (theme === 'lava') for (let i = 0; i < 3; i++) lamp(V(p.x + Math.cos(i * 2.1) * p.r * 0.5, p.level + 0.9, p.z + Math.sin(i * 2.1) * p.r * 0.5), look.hue, 17, 11 + p.r); else if (theme === 'flooded' || theme === 'fungal') lamp(V(p.x, p.level + 0.5, p.z), look.hue2, 5, 6 + p.r); }
 
   // The far end of the way in: outdoors, as seen from inside.
-  lamp(V(0, 1.7, 1.2), [1, 0.95, 0.86], 60, 13, true);
+  lamp(V(0, 1.7, 1.2), [1, 0.95, 0.86], 26, 12, true);
 
   // What there is to find.
   const spot = (kind: SpotKind, hall: number, pos: THREE.Vector3, face: THREE.Vector3, size = 1, o: { up?: THREE.Vector3; item?: string } = {}) => { const s: Spot = { id: `${kind}${D.spots.length}`, kind, pos: pos.clone(), face: face.clone().setY(0).normalize(), up: o.up ?? UP.clone(), hall, size, item: o.item }; D.spots.push(s); taken.push(s.pos); return s; };

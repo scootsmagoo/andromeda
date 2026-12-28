@@ -51,7 +51,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | J | Pulse drive to the target | H | Lamp |
 | N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |
-| L | Land, dock with a station or a stopped ship, take off. Hold it beside a ship that refuses you, to force the airlock | V | First or third person |
+| L | Land, dock with a station or a stopped ship, take off. Hold it beside any ship that refuses you, fighters and ships in dock included, to force the airlock | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |

@@ -317,17 +317,17 @@ export class Dealings {
     this.onShip(true);
     this.changed();
   }
-  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold. */
-  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { flown: boolean; kept: number } {
+  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold; what the player had comes along whether it fits or not. */
+  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { cramped: boolean; kept: number } {
     this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 0 };
     this.p.score.prizes++;
-    const flown = this.used <= this.roomOn(cls);
-    if (flown) this.p.ship = cls;
+    const cramped = this.used > this.roomOn(cls);
+    this.p.ship = cls;
     let kept = 0;
-    if (flown) for (const g of goods) kept += this.stow(g.good, g.n);
-    if (flown) this.onShip(true);
+    for (const g of goods) kept += this.stow(g.good, g.n);
+    this.onShip(true);
     this.changed();
-    return { flown, kept };
+    return { cramped, kept };
   }
   whyNotSell(id: ShipId): string | null {
     return !this.yard ? 'Ships are sold at a port' : this.p.ship === id ? 'You came in it' : id === 'wayfarer' ? 'She was your first' : null;

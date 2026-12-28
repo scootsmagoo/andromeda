@@ -176,8 +176,8 @@ export class War {
     if (s.dead || s.here < 0.5) return;
     if (s.held || (mine && s.adrift && s.out < GRACE)) { if (point) this.ord?.hullHit(point, s.vel, 0.8); return; }
     const from = mine ? null : tr.ships.find((q) => q.id === by), at = point ?? s.pos;
-    // Tied up at a dock, or caught by a stray round in somebody else's quarrel: sparks and nothing more.
-    const safe = s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2) || (from && !this.enemy(from, s) && !this.enemy(s, from));
+    // Tied up at a dock with only passers-by shooting, or caught by a stray round in somebody else's quarrel: sparks and nothing more.
+    const safe = (!mine && s.snug) || (from && !this.enemy(from, s) && !this.enemy(s, from));
     if (safe) { if (s.shield > 0) this.ord?.shieldHit(s, at, 0.4, this.tint(s)); return; }
     s.quiet = 0;
     // Fleets trade blows for minutes, so there is time to get there and matter. The player's shots count in full.
@@ -226,8 +226,9 @@ export class War {
     if (s.hove) this.tr.heave(s.id, false);
     if (s.fight?.battle) { this.anger(s.side, s.pos, s.fight.battle); return; }
     s.hostile = true;
-    const f = this.enlist(s, 'player');
-    if (!armed(s.cls)) { f.mode = 'flee'; f.t = 26; }
+    // It has to get out of the dock before it can run away.
+    if (s.snug) this.tr.launch(s);
+    else { const f = this.enlist(s, 'player'); if (!armed(s.cls)) { f.mode = 'flee'; f.t = 26; } }
     if (s.side !== PIRATES) this.outcry(s); else if (s.side === PIRATES) for (const o of this.tr.ships) if (o.side === PIRATES && o.fight && !this.out(o) && o.pos.distanceTo(s.pos) < 8e3) { o.hostile = true; o.fight.prey = 'player'; if (o.fight.mode === 'hold') o.fight.mode = 'close'; }
     this.tr.onProvoke(s);
   }

@@ -80,11 +80,19 @@ export default async (page, shot, base, args) => {
     await go('at the seat', async () => { const g = andromeda; if (g.walker) g.board(); open(); await run(0.3); await tap('KeyK'); await until((g) => g.cabin.home.ready, 60); await run(1); const h = g.cabin.home, sit = () => stand(h.seat.pos.clone(), new V(0, 0, -1)); sit(); return [await press('KeyT'), await press('KeyE')]; });
     await go('on a station', async () => {
       const g = andromeda; await dockAt(g.locals.stations.find((s) => s.def.posts !== 0)); await until((g) => g.cabin.mates?.heads().length > 0, 20); const out = [];
-      const near = (p) => stand(p.pos.clone().addScaledVector(p.face, 1.6), p.face.clone().negate());
-      const k = g.locals.people.clerks.find((c) => c.role && !c.guest); if (k) { near(k.post); await run(0.3); out.push(await press('KeyE')); near(k.post); out.push(await press('KeyT')); }
-      const o = g.walker.on; stand(o.offset ? new V().copy(g.walker.pos).add(new V(0, 0, 9)) : g.walker.pos.clone(), new V(0, 0, 1)); await run(0.3); out.push(await press('KeyE')); return out;
+      const o = g.walker.on, q = o.station.posts[0]; stand(q.front, q.face.clone().negate()); await run(0.7); await until((g) => g.cabin.mates?.heads().length > 0, 10);
+      out.push(await press('KeyE')); stand(q.front, q.face.clone().negate()); await run(0.3); out.push(await press('KeyT'));
+      // Nothing about but her. Somewhere along the hall.
+      const w = o.station.walks.map((k) => k.pos.clone()).find((p) => !g.locals.people.nearest(o.station.toWorld(p, new V()), 6) && g.doorway(o.station.toWorld(p, new V())) > 12); if (w) { stand(w, new V(0, 0, 1)); await run(0.3); out.push(await press('KeyE')); }
+      return out;
     });
     await go('at the ship', async () => { const g = andromeda; g.board(); await run(0.5); await tap('KeyE'); await until((g) => g.cabin.mates?.heads().length > 0, 20); await run(0.5); return [await press('KeyT'), await press('KeyE')]; });
+    await go('by a car', async () => {
+      const g = andromeda; if (g.walker) g.board(); const b = g.world.planets.find((p) => p.terrain && !p.giant); g.flight.berth = null; g.flight.parkNear(b, new V(0.3, 0.2, 0.9).normalize()); g.flight.mode = 'landed'; await run(1); await tap('KeyE'); await until((g) => g.cabin.mates?.heads().length > 0, 20);
+      // Any car will do, as what matters is who gets the key.
+      const near = g.cars.near, get = g.getIn; let got = 0; g.mateHere = () => ({ id: 'tamsin' }); g.cars.near = () => ({ name: 'little red car', moving: false }); g.getIn = () => { got++; };
+      const out = await press('KeyE'); g.cars.near = near; g.getIn = get; delete g.mateHere; return [g.mode, !!g.walker?.on.body, out, got];
+    });
   }
   if (part('party')) {
     await go('board with two', async () => {

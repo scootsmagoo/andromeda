@@ -1,5 +1,5 @@
 // Types cheats into the console, and forces a way into ships that said no, with no human.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/breach.mjs [part ...]   Parts: cheat plough force let hostile
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/breach.mjs [part ...]   Parts: cheat plough force let hostile any docks low guest
 import { marine } from './dev/marine.mjs';
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p);
@@ -136,6 +136,52 @@ export default async (page, shot, base, args) => {
     await barge();
     await go('half', async () => { const g = andromeda; g.input.fake('KeyL', true); await run(2.2); const a = [g.breach.t, prey.hove]; g.input.fake('KeyL', false); await run(3); return [a, g.breach.contact, prey.hove, g.flight.mode, toasts()]; });
     await go('all the way', async () => { const g = andromeda; g.input.fake('KeyL', true); await run(4.5); g.input.fake('KeyL', false); const t = await until((g) => g.flight.mode === 'landed', 90); const at = g.boarding.ship?.name; await tap('KeyW'); await until((g) => g.flight.mode === 'fly', 40); g.input.fake('KeyW', false); await run(2); return [t, at, g.boarding.deck, prey.held, prey.hove, g.flight.mode]; });
+  }
+  // From beside a ship to its captain's chair, whatever ship it is: the real keys, with the crew dealt with by the console.
+  const take = async (what) => {
+    await go(`${what}: grab`, async () => {
+      const g = andromeda, c = window.prey, f = g.flight, p0 = [c.kind, c.cls, c.snug, c.boardable]; g.radio.bye(); if (f.tail) f.tail = null; g.goBeside(c);
+      const by = await until((g) => g.flight.beside, 60), gap = f.gapTo(c) | 0, p = prompts(); let t = 0, back = 0;
+      g.input.fake('KeyL', true); while (!g.boarding.deck && t < 40) { await run(0.25); t += 0.25; if (!g.breach.contact && !g.boarding.deck) { back++; g.input.fake('KeyL', false); await run(0.1); if (!g.flight.tail) g.goBeside(c); await until((g) => g.flight.beside, 10); g.input.fake('KeyL', true); } }
+      g.input.fake('KeyL', false); const l = await until((g) => g.flight.mode === 'landed', 90); return [p0, by, gap, p, `held ${t}`, back, l, toasts().slice(-2)];
+    });
+    await see(`${what}-beside`);
+    await go(`${what}: in`, async () => { const g = andromeda; await until((g) => g.boarding.deck?.ready, 30); await tap('KeyE'); await run(1); return [g.mode, g.boarding.fight?.guards.length]; });
+    await type('kill'); await close();
+    await go(`${what}: chair`, async () => { const g = andromeda; if (!g.boarding.deck) return 'never got in'; await run(1); const s = g.boarding.deck.seat; stand(s.pos, s.face); await run(0.5); const p = prompts(); for (let i = 0; i < 4 && !g.talk.isOpen; i++) await tap('KeyE'); const l = lines(); await tap('Digit1'); await run(2); const a = [p, l[1], g.mode, g.deals.p.ship, g.flight.mode]; g.flight.throttle = 1; const at = g.flight.pos.clone(); await run(3); g.flight.throttle = 0; return [...a, `moved ${at.distanceTo(g.flight.pos) | 0}`, g.flight.speed | 0]; });
+    await see(`${what}-mine`);
+  };
+  if (part('any')) {
+    await type('god on'); await close();
+    const one = args.filter((x) => ['shuttle', 'courier', 'interceptor', 'gunship', 'freighter', 'hauler', 'barge', 'capital'].includes(x));
+    for (const cls of one.length ? one : ['interceptor', 'capital', 'barge', 'interceptor', 'shuttle']) { await go(`bring ${cls}`, async (cls) => { window.prey = await bring(cls, 1, cls === 'capital' ? 2500 : 900); if (prey.fight) prey.fight.bored = -999; return prey.name; }, cls); await take(cls); }
+  }
+  // One on its way up from a world, with the ground turning underneath.
+  if (part('low')) {
+    await type('god on'); await close();
+    await go('low', async () => { const g = andromeda, f = g.flight, b = g.world.planets.find((p) => p.terrain && !p.giant), n = new V(0.3, 0.2, 0.9).normalize(); f.berth = null; f.mode = 'fly'; f.pos.copy(b.pos).addScaledVector(n, b.def.radius + 9000); f.quat.setFromUnitVectors(new V(0, 1, 0), n); f.vel.set(0, 0, 0); await run(1.5); window.prey = await bring('freighter', 1, 900); if (prey.fight) prey.fight.bored = -999; return [prey.name, !!prey.body, f.clear | 0]; });
+    await take('low');
+  }
+  // Asked in for tea, and sitting in the wrong chair.
+  if (part('guest')) {
+    await go('guest', async () => { const g = andromeda, c = window.prey = await bring('freighter', 1); if (c.fight) c.fight.bored = -999; g.locals.traffic.heave(c.id, true); g.boarding.expect(c, true); const how = await board(c); await tap('KeyE'); await run(1); const s = g.boarding.deck.seat; stand(s.pos, s.face); await run(0.4); const p = prompts(), was = g.boarding.guest; await tap('KeyE'); const l = lines(); await tap('Digit1'); await run(0.5); return [how, was, p, l, g.boarding.guest, g.boarding.fight.guards.length, g.armed.drawn]; });
+  }
+  if (part('docks')) {
+    await type('god on'); await close();
+    for (const job of ['moored', 'parked']) {
+      await go(`find ${job}`, async (job) => {
+        const g = andromeda, f = g.flight, t = g.locals.traffic; let c = null;
+        for (const s of g.locals.stations) { f.berth = null; f.mode = 'fly'; f.auto = false; f.vel.set(0, 0, 0); f.pos.copy(s.toWorld(s.approach.clone().setLength(s.radius + 900), new V())); await until(() => t.ships.some((q) => q.job === job && q.station === s), 40); c = t.ships.find((q) => q.job === job && q.station === s); if (c) break; }
+        window.prey = c; if (!c) return 'none'; const st = c.station, l = st.toLocal(c.p, new V());
+        // From off the front door, or off the outside of the arm.
+        f.pos.copy(st.toWorld(job === 'parked' ? l.clone().add(new V(0, 14, 420)) : l.clone().addScaledVector(l.clone().normalize(), 500), new V())); await run(0.5);
+        return [c.name, st.def.name, c.snug, l.toArray().map(Math.round)];
+      }, job);
+      await see(`${job}-there`);
+      // The guns first: it should notice.
+      await go(`${job}: shot at`, async () => { const g = andromeda, c = prey, was = c.shield + c.hull; g.locals.traffic.war.hurt(c.id, 25, 'player', c.pos.clone()); await run(0.5); const a = [was - c.shield - c.hull, c.hostile, !!c.tow]; g.locals.traffic.calm(); return a; });
+      await take(job);
+    }
   }
   if (part('hostile')) {
     await type('god on');

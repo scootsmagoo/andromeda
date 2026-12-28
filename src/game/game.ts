@@ -1432,7 +1432,13 @@ export class Game {
 
   private takeSeat() {
     const B = this.boarding, c = B.ship!;
-    if (B.guest) return this.tell('The pilot looks at you, then at the chair, then at you');
+    if (B.guest) return this.talk.open({
+      name: c.name, title: 'Pilot’s chair', css: FACTIONS[c.faction]?.css, line: 'The pilot looks at you, then at the chair, then at you.',
+      options: [
+        { label: 'Up you get. This is my ship now', note: 'They will not like it', pick: () => { this.talk.close(); B.turn(); } },
+        { label: 'Just admiring the upholstery', pick: () => this.hush() },
+      ],
+    });
     if (B.fight?.standing && B.fight.alarmed) return this.tell('Not while somebody is still shooting');
     if (B.fight?.standing) return this.tell('Somebody aboard might object');
     this.audio.confirm();
@@ -1464,10 +1470,6 @@ export class Game {
     const r = this.deals.seize(id, Math.max(0.4, c.hull / c.hullMax), goods);
     this.fade = 0;
     this.audio.discover();
-    if (!r.flown) {
-      this.hud.announce(c.name, 'Yours, but your cargo will not fit. A hired crew is taking her to port for you.', 7);
-      return;
-    }
     f.place(pos, V().set(0, 0, -100).applyQuaternion(quat).add(pos), V().set(0, 1, 0).applyQuaternion(quat));
     f.vel.set(0, 0, 0);
     f.throttle = 0;
@@ -1476,6 +1478,7 @@ export class Game {
     this.hud.announce(`The ${c.name} is yours`, `${was[0]!.toUpperCase()}${was.slice(1)} will be waiting at any port.${r.kept ? ` ${r.kept} units of cargo came with her.` : ''}`, 7);
     if (tooBig(id)) this.hud.toast('She is too big to land', 'Stations will send a shuttle. Any shipyard will buy her.');
     else this.hud.toast('Keep her or sell her', 'Any shipyard will take her, no questions asked.');
+    if (r.cramped) this.hud.toast('Your cargo came too', 'It is in the corridors, the galley and somebody’s bunk. Nothing more will fit.');
     this.persist();
   }
   private scrap() {
@@ -2305,7 +2308,7 @@ export class Game {
       const gun = B?.fight?.dropNear(me) ?? -1, box = B?.crateNear(me) ?? -1;
       if (home?.atChair(feet)) prompts.push(['E', 'Take the helm']);
       else if (gun >= 0) prompts.push(['E', `Pick up the ${SMALL_ARM[B!.fight!.drops[gun]!.arm].name}`]);
-      else if (B?.atSeat(me)) prompts.push(['E', B.guest ? 'Look longingly at the chair' : 'Sit down']);
+      else if (B?.atSeat(me)) prompts.push(['E', B.guest ? 'Eye up the pilot’s chair' : 'Sit down']);
       else if (box >= 0) prompts.push(['E', `${B!.guest ? 'Rob' : 'Open'} the ${B!.crateName(box)}`]);
       else if (guest && (!keeper || guest.d < 1.7)) prompts.push(['E', `Talk to ${guest.guest.name}`]);
       else if (keeper) prompts.push(['E', `Talk to ${keeper.name}`]);

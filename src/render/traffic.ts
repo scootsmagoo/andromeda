@@ -38,6 +38,8 @@ export interface Contact extends Body {
   adrift: boolean;
   /** Stopped because it was told to, with its engines idling. */
   hove: boolean;
+  /** Tied up at a station, or not yet clear of one. The grapples can have it out of there. */
+  readonly snug: boolean;
   /** Pinned in place for docking. Nothing can hurt it or send it away. */
   held: boolean;
   variant: number;
@@ -107,6 +109,8 @@ export interface Ship extends Contact {
   /** What is left of its tumble, in system axes. */
   spin: THREE.Vector3;
   hidden: boolean;
+  /** The way out of the dock it is leaving in a hurry, in its station's axes. */
+  tow: THREE.Vector3[] | null;
   /** Which axes it was flying in when it was told to stop. */
   home: PlanetBody | null;
 }
@@ -163,6 +167,8 @@ export class Traffic {
   readonly ships: Ship[] = [];
   readonly war = new War(this);
   private prizes = new Prizes(this);
+  /** Stations whose big berths have been filled once: nobody takes a stolen ship's place while the thief is looking. */
+  private moored = new WeakSet<Station>();
   /** Stations, as things a shot can hit. */
   readonly halls: (Body & { faction: number; gap(p: THREE.Vector3): number })[];
   private wrecks: Wrecks;
@@ -292,8 +298,9 @@ export class Traffic {
       role: cls === 'interceptor' || cls === 'gunship' ? 'patrol' : cls === 'capital' ? 'capital' : freight ? 'freight' : 'civil',
       cargo: !freight ? '' : cls === 'barge' ? nr.pick(variant ? TANKED : BULK) : nr.pick(nr.chance(0.4) ? KNOWN[FACTIONS[fac]?.style ?? 'patched']! : CRATED),
       faction: fac, pos: V(), vel: V(), radius: shape.radius, cls, variant, seed, shape, own: new THREE.Quaternion(), at, quat: at, job,
-      get boardable() { return cls !== 'interceptor' && fac !== -2 && !s.dead && !s.going && !(s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2)); },
-      adrift: false, hove: false, held: false, out: 0, spin: V(), hidden: false, home: null,
+      get boardable() { return fac !== -2 && !s.dead && !(s.going && s.here < 1); },
+      get snug() { return !!s.tow || Prizes.docked(s); },
+      adrift: false, hove: false, held: false, out: 0, spin: V(), hidden: false, tow: null, home: null,
       side: fac, hull, hullMax: hull, shield, shieldMax: shield, hostile: false, wanted: 0, title: '', half, fight: null, dead: false, mine: 0, grudge: 0, quiet: 99, barrel: 0,
       gap: (p) => {
         // A shot stops at the shield while there is one, unless it was fired from inside it.
@@ -381,7 +388,7 @@ export class Traffic {
       }
       const civ = this.world.sys.civ, giants = civ.capital ? 2 : civ.strength > 0.6 ? 1 : 0;
       if (this.ships.reduce((n, s) => n + (s.cls === 'capital' ? 1 : 0), 0) < giants) this.giant(st);
-      if (st.berths.length && !this.ships.some((s) => s.job === 'moored')) st.berths.forEach((q) => {
+      if (st.berths.length && !this.ships.some((s) => s.job === 'moored') && (!this.moored.has(st) || sd > 12e3)) this.moored.add(st), st.berths.forEach((q) => {
         const s = this.spawn('freighter', 'moored', st!.toWorld(q.pos, a), null, this.home!.id);
         if (s) { s.own.copy(st!.quat).multiply(q2.setFromUnitVectors(a.set(0, 0, -1), q.dir)); s.station = st; s.thrust = 0; }
       });
@@ -1238,6 +1245,8 @@ export class Traffic {
   private ship(id: string) { return this.ships.find((q) => q.id === id && !q.dead); }
   /** Tells a ship to stop and wait, or lets it go again. False if it cannot: gone, warping out, or in dock. */
   heave(id: string, on: boolean): boolean { const s = this.ship(id); return !!s && this.prizes.heave(s, on); }
+  /** Has a ship leave its dock at once. */
+  launch(s: Ship) { this.prizes.launch(s); }
   /** Pins a ship still and level for docking. Let go, it stays stopped if it was, and flies on if it was not. */
   hold(id: string, on: boolean): boolean { const s = this.ship(id); return !!s && this.prizes.hold(s, on); }
   /** Out of the picture while the player walks around inside it. */

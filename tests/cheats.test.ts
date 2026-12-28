@@ -99,6 +99,8 @@ describe('forcing an airlock', () => {
   it('lets go when the key does', () => { const b = new Breach(); go(b, FORCE * (BITE + 0.1), true, ship()); expect(b.bitten).toBe(true); expect(go(b, FORCE, false, null)).toEqual(['slip']); expect(b.contact).toBeNull(); });
   it('snaps when the other ship gets away, or docks', () => {
     const b = new Breach(), c = ship(); go(b, 1, true, c); expect(go(b, 1, true, null, grip(c) * 3)).toEqual(['slip']);
+    // One in dock has to come out of it before the lock gives.
+    const k = ship({ snug: true }); go(b, 1, true, k); expect(go(b, 6, true, null)).not.toContain('in'); (k as { snug: boolean }).snug = false; expect(go(b, 0.2, true, null)).toContain('in'); b.clear();
     const d = ship(); go(b, 1, true, d); (d as { boardable: boolean }).boardable = false; expect(go(b, 1, true, null)).toEqual(['slip']);
   });
   it('reaches as far off as the ship keeps by itself', () => { for (const r of [8, 40, 160, 445]) expect(grip({ radius: r })).toBeGreaterThan(Math.min(420, Math.max(70, r * 0.5)) + 25 + r * 0.1); });

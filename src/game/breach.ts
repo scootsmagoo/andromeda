@@ -32,6 +32,8 @@ export class Breach {
     if (!on.boardable || gap(on) > grip(on) * 1.8 + 60) return this.drop();
     this.t += held ? dt / FORCE : (-dt / FORCE) * 1.6;
     if (this.t <= 0) return this.drop();
+    // A ship in dock has to be dragged out into the open first.
+    if (this.t >= 1 && on.snug && this.bitten) { this.t = 0.99; return null; }
     if (this.t >= 1) { this.t = 1; return 'in'; }
     if (!this.bitten && this.t >= BITE) { this.bitten = true; return 'bite'; }
     return null;

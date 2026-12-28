@@ -19,7 +19,7 @@ type Say = (title: string, sub?: string, bad?: boolean) => void;
 /** Metres of clear space between hulls at which the lock can take over. */
 const REACH = 1400;
 /** What a safe is worth, by ship. */
-const PURSE: Record<string, number> = { shuttle: 250, courier: 900, gunship: 1100, freighter: 1000, hauler: 1600, barge: 700, capital: 6000 };
+const PURSE: Record<string, number> = { shuttle: 250, interceptor: 400, courier: 900, gunship: 1100, freighter: 1000, hauler: 1600, barge: 700, capital: 6000 };
 
 const FOUND = ['And a very worn pair of slippers. You leave the slippers.', 'And a letter to somebody called Mum. You post it later.', 'Under a jumper with a duck on it.', 'And half a sandwich. The good half is gone.', 'In a sock. The other sock is just a sock.', 'And a poster of a tractor.', 'Behind a photograph of somebody’s dog. A very good dog.', 'And a book called Boarding Actions for Beginners.'];
 const seedless = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -62,7 +62,7 @@ export class Boarding {
     this.waiting.delete(c.id);
     this.traffic?.heave(c.id, false);
   }
-  willing(c: Contact) { return c.boardable && (c.adrift || c.hove); }
+  willing(c: Contact) { return c.boardable && !c.snug && (c.adrift || c.hove); }
 
   /** The ship that could be docked with from here. */
   near(from: THREE.Vector3): Contact | null {
@@ -90,7 +90,7 @@ export class Boarding {
     this.rng = new Rng(seed);
     this.tag = `${seed.toString(36)}-${Math.floor(this.deals.p.clock).toString(36)}`;
     this.goods = t.manifest(c).map((g) => ({ ...g }));
-    this.deck = new PrizeDeck(this.world, { id: c.id, name: c.name, cls: c.cls, faction: c.faction, seed, hullRadius: c.radius, hullHalf: c.half, guestRadius: f.perf.radius, guestClearance: 0 });
+    this.deck = new PrizeDeck(this.world, { id: c.id, name: c.name, cls: c.cls === 'interceptor' ? 'shuttle' : c.cls, faction: c.faction, seed, hullRadius: c.radius, hullHalf: c.half, guestRadius: f.perf.radius, guestClearance: 0 });
     this.deck.pos.copy(c.pos);
     this.deck.quat.copy(c.quat);
     this.deck.power = c.adrift ? 0.45 : 1;
@@ -249,7 +249,7 @@ export class Boarding {
   }
   /** Something not owned yet, dearer on bigger ships. */
   private weapon(): ArmId | null {
-    const cap = { shuttle: 3500, courier: 7000 }[this.ship!.cls as string] ?? Infinity, left = SMALL_ARMS.filter((a) => !this.armed.kit.has(a.id) && a.cost <= cap);
+    const cap = { shuttle: 3500, interceptor: 5000, courier: 7000 }[this.ship!.cls as string] ?? Infinity, left = SMALL_ARMS.filter((a) => !this.armed.kit.has(a.id) && a.cost <= cap);
     return left.length ? this.rng.pick(left).id : null;
   }
 

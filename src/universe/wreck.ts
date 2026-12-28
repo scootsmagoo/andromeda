@@ -68,10 +68,10 @@ export function grade(vs: readonly Vol[], y: number, P: number, kind: Block['kin
   const at = clamp(y, 0, H - 0.5), section = vs.reduce((s, v) => (v.b <= at && v.t > at ? s + 4 * v.hx * v.hz * lerp(1, v.taper, (at - v.b) / (v.t - v.b)) ** 2 : s), 0), above = volume(vs.filter((v) => v.t > at).map((v) => (v.b >= at ? v : { ...v, b: at })));
   const giant = kind === 'mega' || V > 2.6e6 || H > 700;
   if (P < 12) return { how: How.mark, cut: Infinity, r };
-  if (!giant && P * 160 > V) return H < 15 ? { how: How.flat, cut: clamp(H * 0.13, 0.7, 1.6), r } : { how: How.fall, cut: clamp(H * 0.1, 2.5, 9), r };
-  if (!giant && y < H * 0.3 && P * 420 > V && P * 9 > section) return { how: How.fall, cut: clamp(H * 0.1, 2.5, 9), r };
+  if (!giant && P * 210 > V) return H < 15 ? { how: How.flat, cut: clamp(H * 0.13, 0.7, 1.6), r } : { how: How.fall, cut: clamp(H * 0.1, 2.5, 9), r };
+  if (!giant && y < H * 0.3 && P * 520 > V && P * 14 > section) return { how: How.fall, cut: clamp(H * 0.1, 2.5, 9), r };
   const cut = clamp(y - r * 0.4, 2, H);
-  if (P * 9 > section && above < 4.5e5 && H - cut > 3.5) return { how: How.top, cut, r };
+  if (P * 14 > section && above < 4.5e5 && H - cut > 3.5) return { how: How.top, cut, r };
   return { how: How.hole, cut: Infinity, r };
 }
 /** Gunfire adds up. The same building, after `hurt` points of it. */

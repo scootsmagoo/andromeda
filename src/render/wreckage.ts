@@ -456,7 +456,7 @@ export class Wreckage {
     outOfBlock(q.o, L.R, x, y, z, e);
     const T = Math.max(0.3, (vy + Math.sqrt(vy * vy + 2 * G * Math.max(y, 0.1))) / G), gx = x + vx * T, gz = z + vz * T;
     this.shards.push({ v: { ...w, x: 0, z: 0, n: 4, taper: 1, hx: s * rnd(0.4, 1.5), hz: slab ? Math.min(0.25, s * 0.2) : s * rnd(0.25, 0.7), skin: slab ? w.skin : Math.random() < 0.5 ? Skin.Brick : Skin.Solid }, lo, hi: lo + hi, mid: lo + hi / 2, tone: [t[0], t[1], t[2], 5],
-      p: new THREE.Vector3(e[0], e[1], e[2]), u: new THREE.Vector3(eu[0] * vx + dir[0] * vy + ev[0] * vz, eu[1] * vx + dir[1] * vy + ev[1] * vz, eu[2] * vx + dir[2] * vy + ev[2] * vz), X: new THREE.Vector3(...eu), Z: new THREE.Vector3(...ev), ax: new THREE.Vector3().randomDirection(), w: rnd(1, 7) / Math.sqrt(Math.max(s, 0.4)), floor: L.R + q.o.ground + this.groundAt(q, gx, gz) + s * 0.12, t: 0, rest: 0, heat, r: s, dusty: s > 0.7 && Math.random() < 0.3, dust: q.dust });
+      p: new THREE.Vector3(e[0], e[1], e[2]), u: new THREE.Vector3(eu[0] * vx + dir[0] * vy + ev[0] * vz, eu[1] * vx + dir[1] * vy + ev[1] * vz, eu[2] * vx + dir[2] * vy + ev[2] * vz), X: new THREE.Vector3(...eu), Z: new THREE.Vector3(...ev), ax: new THREE.Vector3().randomDirection(), w: rnd(1, 7) / Math.sqrt(Math.max(s, 0.4)), floor: L.R + q.o.ground + this.groundAt(q, gx, gz) + s * 0.12, t: 0, rest: 0, heat, r: s, dusty: s > 0.7 && Math.random() < (heat > 0.6 ? 0.14 : 0.3), dust: q.dust });
   }
   /** Chips off a wall, a street or a parked car: `size` is about how big the largest are. For anything that is hit, by anyone. */
   chips(p: THREE.Vector3, n: THREE.Vector3, size: number, count: number, tone: readonly [number, number, number], glass = 0) {
@@ -484,7 +484,7 @@ export class Wreckage {
         s.p.addScaledVector(s.u, dt);
         s.X.applyAxisAngle(s.ax, s.w * dt).normalize(); s.Z.applyAxisAngle(s.ax, s.w * dt);
         s.Z.addScaledVector(s.X, -s.Z.dot(s.X)).normalize();
-        if (s.dusty && Math.random() < dt * 7) this.pall.puff(s.p, b.copy(s.u).multiplyScalar(0.25), { dur: rnd(2, 4.5), s0: s.r * 0.6, s1: s.r * 2.6, rgb: s.heat > 0.6 ? SOOT : s.dust, alpha: 0.55, heat: s.heat > 0.6 ? 0.7 : 0, drag: 1.2 });
+        if (s.dusty && Math.random() < dt * 7) this.pall.puff(s.p, b.copy(s.u).multiplyScalar(0.25), { dur: s.heat > 0.6 ? rnd(0.9, 2) : rnd(2, 4.5), s0: s.r * 0.6, s1: s.r * 2.6, rgb: s.heat > 0.6 ? SOOT : s.dust, alpha: 0.55, heat: s.heat > 0.6 ? 0.7 : 0, drag: 1.2 });
         const h = s.p.length() - s.floor;
         if (h < 0) {
           s.p.addScaledVector(up, -h);
@@ -506,7 +506,7 @@ export class Wreckage {
   /** Flames, embers and the column over it that the whole town can see. */
   private smoulder(q: Act, dt: number, age: number, cam: THREE.Vector3) {
     if (!q.fires.length || age > SITE) return;
-    const far = a.copy(q.sheet.group.position).distanceTo(cam), hot = q.heat.value, thick = clamp(1.15 - age / 1500, 0.14, 1), late = q.t < q.len && q.w.how >= How.top ? smoothstep(5, 10, q.t) : 1;
+    const far = a.copy(q.sheet.group.position).distanceTo(cam), hot = q.heat.value, thick = clamp(1.15 - age / 1500, 0.14, 1), late = q.t < q.len && q.w.how >= How.top ? smoothstep(q.w.how === How.top ? 2.5 : 5, q.w.how === How.top ? 6 : 10, q.t) : 1;
     // Coming upon one that has been burning for a while: its smoke is already up there.
     if (!q.smoked && q.t === Infinity) { q.smoked = true; for (let t = 24; t > 0; t -= 0.8) for (const f of q.fires) if (Math.random() < 0.5 * clamp(3 / q.fires.length, 0.3, 1)) this.column(q, f, thick, t); }
     q.smoked = true;

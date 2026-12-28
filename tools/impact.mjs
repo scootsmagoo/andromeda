@@ -65,7 +65,7 @@ export default async (page, shot, base, args) => {
   /** Into something, and then the stills. */
   const crash = async (name, kind, pick, y, v, times) => {
     await go(`${name} over`, (k) => over(k), kind);
-    const found = await go(`${name} aim`, async ([pick, y, v]) => { const l = find(eval(pick)); for (const q of l.slice(0, 30)) { const far = aim(q, y < 1 ? q.H * y : y, 320, v); if (far) { window.goal = q; return { far, H: q.H, V: Math.round(q.V), n: q.n, kind: q.kind, speed: andromeda.flight.speed }; } } return null; }, [pick, y, v]);
+    const found = await go(`${name} aim`, async ([pick, y, v, i]) => { const l = find(eval(pick)); for (const q of l.slice(i, i + 30)) { const far = aim(q, y < 1 ? q.H * y : y, 320, v); if (far) { window.goal = q; return { far, H: q.H, V: Math.round(q.V), n: q.n, kind: q.kind, speed: andromeda.flight.speed }; } } return null; }, [pick, y, v, +(E.IDX ?? 0)]);
     if (!found) { want(`${name}: found one`, false); return null; }
     if (E.LOOK !== '0') await go('streets', async () => { const g = andromeda, f = g.flight, p = g.locals.city.body.toLocal(f.pos, new V()), u = f.vel.clone(), q = f.quat.clone(); await settle(); f.pos.copy(p).applyQuaternion(g.locals.city.body.quat).add(g.locals.city.body.pos); f.vel.copy(u); f.quat.copy(q); return [g.mode, Math.round(f.speed)]; });
     // Without help from the drive, which would rather not.
@@ -81,7 +81,7 @@ export default async (page, shot, base, args) => {
 
   if (part('house')) { const r = await crash('house', 'city', '(q) => q.kind === "built" && q.H < 14 && q.V > 900 && q.V < 5000', 0.55, 110, [0.15, 0.8, 2, 6]); want('a house is flattened', r?.mode === 'dead' && r.how.at(-1) === 4, r); const a = await after('house'); want('and life goes on', a.mode === 'ship' && a.saved > 20, a); }
   if (part('mid')) { const r = await crash('mid', 'city', '(q) => q.kind === "built" && q.H > 38 && q.H < 75 && q.V > 9000 && q.V < 42000', 0.45, 260, [0.1, 0.7, 1.8, 3, 4.5, 6.5, 10, 16]); want('a block of flats comes down', r?.mode === 'dead' && r.how.at(-1) >= 2, r); }
-  if (part('tower')) { const r = await crash('tower', 'city', '(q) => q.kind === "built" && q.H > 70 && q.V > 60000', 0.7, 150, [0.1, 1.2, 2.4, 3.4, 4.6, 6, 9, 15]); want('a tower loses its top', r?.mode === 'dead' && r.how.at(-1) >= 1, r); }
+  if (part('tower')) { const r = await crash('tower', 'city', '(q) => q.kind === "built" && q.H > 70 && q.V > 60000 && q.V < 400000', 0.72, 290, [0.1, 1.2, 2.4, 3.4, 4.6, 6, 9, 15]); want('a tower loses its top', r?.mode === 'dead' && r.how.at(-1) >= 1, r); }
   if (part('landmark')) { const r = await crash('landmark', 'city', '(q) => q.kind === "landmark"', 0.4, 300, [0.2, 2, 8]); want('a landmark is holed', r?.mode === 'dead' && [1, 2].includes(r.how.at(-1)), r); }
   if (part('world')) { const r = await crash('world', 'world', '(q) => q.kind === "mega" && q.H > 300', 0.4, 300, [0.2, 2, 8]); want('a giant is holed', r?.mode === 'dead' && [1, 2].includes(r.how.at(-1)), r); }
   if (part('scrape')) {

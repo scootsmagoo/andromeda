@@ -370,9 +370,9 @@ export class Havoc {
   // ------------------------------------------------------------ the view from across the street
 
   private stage(o: Block, seed: number, at: THREE.Vector3, vel: THREE.Vector3, H: number, how: HowId, y: number) {
-    const L = this.city!.layout, up = at.clone().normalize(), back = vel.clone().addScaledVector(up, -vel.dot(up)).normalize().negate(), side = up.clone().cross(back), tall = how >= How.top ? H : Math.min(H, y + 60), base = at.clone().addScaledVector(up, -y), eye = V();
+    const L = this.city!.layout, up = at.clone().normalize(), back = vel.clone().addScaledVector(up, -vel.dot(up)).normalize().negate(), side = up.clone().cross(back), down = how >= How.top, tall = down ? H : 46, base = at.clone().addScaledVector(up, -y), eye = V();
     let best = -9;
-    const mid = base.clone().addScaledVector(up, clamp(y, tall * 0.3, tall * 0.62)), far = clamp(tall * 1.15 + 45, 80, 520);
+    const eyeline = down ? clamp(y, tall * 0.3, tall * 0.62) : y, mid = base.clone().addScaledVector(up, eyeline), far = down ? clamp(tall * 1.15 + 45, 80, 520) : 105;
     for (let i = 0; i < 60; i++) {
       const an = (i % 15 - 7) * 0.42 + 0.35, lift = [0.14, 0.36, 0.62, 0.95][Math.floor(i / 15)]!, d = back.clone().multiplyScalar(Math.cos(an)).addScaledVector(side, Math.sin(an)).multiplyScalar(Math.cos(lift)).addScaledVector(up, Math.sin(lift));
       // Seen from the eye, so that the building itself is not in its own way.
@@ -384,11 +384,11 @@ export class Havoc {
         const t = b.copy(mid).addScaledVector(up, w).addScaledVector(c.crossVectors(up, d).normalize(), u).sub(p), l = t.length(), hit = castCity(L, [p.x, p.y, p.z], [t.x / l, t.y / l, t.z / l], l);
         clear += k * (!hit || hit.v.seed === seed && hit.o.key === o.key ? 1 : hit.far < 25 ? -0.5 : 0.7 * (hit.far / l) ** 2);
       }
-      const score = clear / 7.9 - lift * 0.06 - Math.abs(an) * 0.01;
+      const score = clear / 7.9 - lift * 0.06 - Math.abs(an) * 0.01 + (how === How.top ? 0.16 * Math.abs(Math.sin(an)) : 0);
       if (score > best) { best = score; eye.copy(p); }
     }
     const w = this.d.world;
-    this.cam = { eye, at: mid, low: how >= How.top ? Math.max(0, clamp(y, tall * 0.3, tall * 0.62) - 14) : 0, H: tall, t: 0, from: this.body!.toLocal(w.camPos, V()), look: new THREE.Quaternion().copy(this.body!.quat).invert().multiply(w.camera.quaternion) };
+    this.cam = { eye, at: mid, low: down ? Math.max(0, eyeline - 14) : 0, H: tall, t: 0, from: this.body!.toLocal(w.camPos, V()), look: new THREE.Quaternion().copy(this.body!.quat).invert().multiply(w.camera.quaternion) };
   }
   /** Puts the camera across the street from the last crash. False if there is nothing to see. */
   view(pos: THREE.Vector3, quat: THREE.Quaternion): boolean {

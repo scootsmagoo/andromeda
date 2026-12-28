@@ -1,3 +1,4 @@
+import { freshCheats, type CheatState } from './cheats';
 import type { Colony } from '../universe/colony';
 import type { Errand } from '../universe/favours';
 import type { Contact, Traffic } from '../render/traffic';
@@ -63,12 +64,14 @@ export interface Purse {
   colonies: Colony[];
   /** Life in cities: favours under way and done, back doors that have been pointed out, and what the player has on. */
   town: { open: Errand[]; done: string[]; dens: string[]; scarf: Tint | null; coat: Tint | null };
+  /** What has been typed into the console and left on. */
+  cheats: CheatState;
 }
 export type Tint = readonly [number, number, number];
 /** `past` counts how much of their story they have told, last at `spoke`. `party` walks with the player on foot. */
 export interface Hand { id: string; since: number; past: number; spoke: number; party: boolean }
 export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
-  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], town: { open: [], done: [], dens: [], scarf: null, coat: null } });
+  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], town: { open: [], done: [], dens: [], scarf: null, coat: null }, cheats: freshCheats() });
 export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;
 
@@ -112,9 +115,10 @@ export class Dealings {
 
   // ---- Crew
 
+  get cheats() { return (this.p.cheats ??= freshCheats()); }
   /** Those with a bunk on the ship being flown. The rest follow on the next freighter. */
   get aboardship(): Hand[] { return this.p.hands.slice(0, bunks(this.p.ship)); }
-  has(trade: Trade) { return this.aboardship.some((h) => HAND[h.id]?.trade === trade); }
+  has(trade: Trade) { return (this.cheats.crew ? this.p.hands : this.aboardship).some((h) => HAND[h.id]?.trade === trade); }
 
   // ---- Hold
 
@@ -313,17 +317,17 @@ export class Dealings {
     this.onShip(true);
     this.changed();
   }
-  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold. */
-  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { flown: boolean; kept: number } {
+  /** Puts the player in a ship taken in flight. What fits of its cargo stays in the hold; what the player had comes along whether it fits or not. */
+  seize(cls: PrizeId, hull: number, goods: readonly { good: string; n: number }[]): { cramped: boolean; kept: number } {
     this.p.ships[cls] = { ...freshFit(), hull: Math.max(0.35, Math.min(1, hull)), missiles: 0 };
     this.p.score.prizes++;
-    const flown = this.used <= this.roomOn(cls);
-    if (flown) this.p.ship = cls;
+    const cramped = this.used > this.roomOn(cls);
+    this.p.ship = cls;
     let kept = 0;
-    if (flown) for (const g of goods) kept += this.stow(g.good, g.n);
-    if (flown) this.onShip(true);
+    for (const g of goods) kept += this.stow(g.good, g.n);
+    this.onShip(true);
     this.changed();
-    return { flown, kept };
+    return { cramped, kept };
   }
   whyNotSell(id: ShipId): string | null {
     return !this.yard ? 'Ships are sold at a port' : this.p.ship === id ? 'You came in it' : id === 'wayfarer' ? 'She was your first' : null;

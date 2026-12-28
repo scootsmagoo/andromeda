@@ -1,0 +1,15 @@
+.cheat { position: fixed; inset: 0 0 auto; z-index: 45; display: flex; flex-direction: column; height: min(46vh, 460px); padding: 14px 22px 12px; background: rgb(9 11 15 / 0.975); border-bottom: 2px solid var(--gold); font-size: 18px; line-height: 1.4; animation: cheat-in 0.14s ease-out; }
+.cheat[hidden] { display: none; }
+.cheat ol { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; user-select: text; -webkit-user-select: text; }
+.cheat li { padding: 1px 0; max-width: 110ch; text-wrap: pretty; }
+.cheat li.said { margin-top: 8px; color: var(--gold); }
+.cheat li.two { display: grid; grid-template-columns: 210px 1fr; gap: 14px; }
+.cheat li.two b { font-weight: 500; color: var(--blue); }
+.cheat li.two span { color: var(--dim); }
+.cheat label { display: flex; align-items: baseline; gap: 10px; padding-top: 9px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 20px; }
+.cheat label > b { color: var(--gold); font-weight: 600; }
+.cheat-line { position: relative; flex: 1; }
+.cheat-line input { position: relative; width: 100%; padding: 0; background: none; border: 0; outline: 0; caret-color: var(--gold); }
+.cheat-ghost { position: absolute; left: 0; top: 0; color: var(--faint); pointer-events: none; white-space: pre; }
+@keyframes cheat-in { from { transform: translateY(-24px); } }
+@media (prefers-reduced-motion: reduce) { .cheat { animation: none; } }

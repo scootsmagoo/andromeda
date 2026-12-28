@@ -120,6 +120,7 @@ export class Command {
     const f = this.flag, s = this.ship;
     if (!f || !s || !this.body) return;
     this.quiet = 0;
+    if (this.combat.untouchable) { f.shield = Math.max(f.shield, 0.05); this.combat.ord.shieldHit(this.body, at, clamp(damage / 60, 0.5, 2)); return; }
     if (f.shield > 0) {
       f.shield = Math.max(0, f.shield - damage / this.spec.shield);
       this.combat.ord.shieldHit(this.body, at, clamp(damage / 60, 0.5, 2));

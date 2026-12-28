@@ -13,6 +13,8 @@ import type { Contact, Ship, Traffic } from './traffic';
 export const CRIPPLED = (c: ShipClass) => (c === 'capital' ? 0.25 : 0.3);
 /** Seconds after that before it can be hurt again, so nobody loses a prize to the last shots of a burst. */
 export const GRACE = 4;
+/** Metres a second a ship comes out of a dock at, once it has got going. */
+const HAUL = 95;
 /** Seconds of tumbling. */
 const TUMBLE = 5;
 
@@ -25,13 +27,14 @@ export class Prizes {
 
   /** Whether the player's guns stop this one short of destroying it. */
   static spared(s: Ship) { return s.cls !== 'interceptor' && s.faction !== -2 && s.here >= 1 && !s.adrift; }
-  stopped(s: Ship) { return s.adrift || s.hove || s.held; }
-  /** In dock, or on its way into or out of one: not to be interfered with. */
-  private docked(s: Ship) { return s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2); }
+  stopped(s: Ship) { return s.adrift || s.hove || s.held || !!s.tow; }
+  /** In dock, or on its way into or out of one. */
+  static docked(s: Ship) { return s.job === 'parked' || s.job === 'moored' || (s.job === 'arrive' && s.leg > 0) || (s.job === 'depart' && s.leg < 2); }
 
   /** Off the timetable, out of the formation, out of the fight. */
   private free(s: Ship) {
     if (!this.stopped(s)) s.home = s.body;
+    if (Prizes.docked(s)) this.launch(s);
     const loose = !!s.rail || !!s.fight || s.job === 'form' || s.job === 'wing' || s.job === 'tail' || s.job === 'escort';
     if (loose) {
       this.tr.detach(s);
@@ -49,7 +52,7 @@ export class Prizes {
       return true;
     }
     if (s.hove || s.adrift) return true;
-    if (this.docked(s) || (s.going && s.here < 1)) return false;
+    if (s.going && s.here < 1) return false;
     this.free(s);
     s.hove = true;
     return true;
@@ -60,7 +63,8 @@ export class Prizes {
       return true;
     }
     if (s.held) return true;
-    if (this.docked(s) || (s.going && s.here < 1)) return false;
+    // Nobody can tie up to a ship that is still between two walls.
+    if (s.snug || (s.going && s.here < 1)) return false;
     this.free(s);
     this.tr.frame(s);
     s.held = true;
@@ -68,6 +72,34 @@ export class Prizes {
     s.v.set(0, 0, 0);
     s.spin.set(0, 0, 0);
     return true;
+  }
+  /** Out of its dock and into the open, where there is room to be rude to it. Backwards, if that is the way out. */
+  launch(s: Ship) {
+    const st = s.station, slot = s.slot;
+    if (s.tow || !st) return;
+    const l = st.toLocal(s.p, V()), pad = st.slots[slot]?.pos;
+    this.tr.detach(s);
+    s.job = 'leave'; s.home = null;
+    // Up off the pad and along the hall, or straight away from the arm it was tied to.
+    s.tow = pad ? [V().set(l.x, Math.max(l.y, pad.y + 14), l.z), V().set(pad.x, pad.y + 14, Math.max(l.z, pad.z) + 380)] : [l.clone().addScaledVector(l.clone().normalize(), 260 + s.radius * 2)];
+  }
+  /** One frame of being hauled out. */
+  private haul(s: Ship, dt: number) {
+    const st = s.station!, go = s.tow![0]!, l = st.toLocal(s.p, a), left = l.distanceTo(go), last = s.tow!.length === 1;
+    const v = Math.min(s.v.length() + 34 * dt, HAUL, last ? 4 + left * 0.8 : 4 + left * 1.5), step = Math.min(left, v * dt);
+    if (left > 1e-3) l.addScaledVector(b.copy(go).sub(l).divideScalar(left), step);
+    b.copy(s.p);
+    st.toWorld(l, s.p);
+    if (dt > 0) s.v.copy(s.p).sub(b).divideScalar(dt);
+    this.level(s, damp(0.8, dt));
+    if (left - step > 0.5) return;
+    s.tow!.shift();
+    if (s.tow!.length) return;
+    s.tow = null; s.station = null;
+    s.v.multiplyScalar(0.3);
+    if (this.stopped(s)) return;
+    if (s.hostile) this.tr.war.enlist(s, 'player');
+    else { s.age = 0; s.goal.copy(s.p).sub(st.pos).normalize(); }
   }
   private resume(s: Ship) {
     if (this.stopped(s)) return;
@@ -102,7 +134,11 @@ export class Prizes {
   rest(s: Ship, dt: number) {
     const tr = this.tr;
     s.age += dt;
-    if (!s.held) {
+    if (s.tow) {
+      if (s.adrift) s.out += dt;
+      s.thrust += ((s.adrift ? 0 : 0.3) - s.thrust) * damp(1, dt);
+      this.haul(s, dt);
+    } else if (!s.held) {
       tr.frame(s);
       // From any speed at all, in a few seconds.
       const v = s.v.length(), k = v > 0.05 ? Math.max(0, v * Math.exp(-dt * (s.adrift ? 0.75 : 0.95)) - dt * (s.adrift ? 3 : 7)) / v : 0;

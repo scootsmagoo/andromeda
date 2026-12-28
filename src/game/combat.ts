@@ -90,10 +90,12 @@ export class Combat {
     this.threat = Infinity;
   }
 
+  get untouchable() { return this.deals.cheats.god; }
   /** Damage from a shot, at a point on the hull. */
   take(damage: number, at: THREE.Vector3, me: Body) {
     if (this.quiet > 6) this.warned = false;
     this.quiet = 0;
+    if (this.deals.cheats.god) { this.ord.shieldHit(me, at, clamp(damage / 14, 0.4, 1.4)); if (damage > 3) this.audio.hit(true); return; }
     const f = this.deals.fitout, max = this.deals.stats.hull;
     if (this.shield > 0) {
       this.shield = Math.max(0, this.shield - damage);
@@ -168,6 +170,7 @@ export class Combat {
     if (this.quiet > REST) this.shield = Math.min(st.shield, this.shield + st.shield * REGAIN * dt);
     this.shield = Math.min(this.shield, st.shield);
     this.energy = Math.min(st.energy, this.energy + st.energy * (this.idle > 0.6 ? 0.34 : 0.15) * dt);
+    if (this.deals.cheats.ammo) { this.energy = st.energy; fit.missiles = st.missiles; }
     this.next -= dt;
     this.reload -= dt;
     this.foes = s.foes;

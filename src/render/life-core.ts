@@ -29,6 +29,11 @@ export function awake(h: Hours, mu: number): number {
   return 1;
 }
 
+/** What became of a creature that was hit. */
+export interface Wound { name: string; /** Metres through the middle. */ size: number; /** This is what finished it. */ down: boolean }
+/** One solid creature, in planet axes: a middle, which way it lies, half its length and its thickness. `hurt` takes the damage, the way it was going and where. */
+export type BodyCall = (p: THREE.Vector3, along: THREE.Vector3 | null, half: number, r: number, hurt: (damage: number, dir: THREE.Vector3, at: THREE.Vector3) => Wound | null) => void;
+
 /** What all species share: a name for the scanner and cells that fill and empty around the player. */
 export abstract class Species {
   cells: Cell[] = [];
@@ -66,6 +71,8 @@ export abstract class Species {
   abstract update(dt: number, time: number, f: THREE.Vector3): void;
   /** Calls back with each visible creature's position in planet axes. */
   abstract each(cb: (p: THREE.Vector3) => void): void;
+  /** Calls back with everybody who can be hit. The very small and the very wispy cannot. */
+  bodies(_cb: BodyCall): void {}
 }
 
 /** A patch of flat map around a group: x east, z north, metres from `o`. */

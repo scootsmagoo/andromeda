@@ -3,7 +3,7 @@ import { TAU, clamp, damp, lerp, smoothstep } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { Life } from './life';
 import { Parts } from './life-body';
-import { Patch, Species, awake, vp, vq, vx, vy, vz, type Coat, type Hours, type Plan, type Swarm } from './life-core';
+import { Patch, Species, awake, vp, vq, vx, vy, vz, type BodyCall, type Coat, type Hours, type Plan, type Swarm } from './life-core';
 import { bone, egg, sdfMesh, smin, tangents, type Cell, type P3 } from './life-mesh';
 import { SKIN_BEGIN } from './life-skin';
 
@@ -169,8 +169,8 @@ const SUN = /* glsl */ `
   // Thin wings let the sun through.
   totalEmissiveRadiance += skSun * diffuseColor.rgb * sunAt(-vViewPosition) * max(0.0, -dot(normal, uSunV)) * 0.28;`;
 
-interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number }
-interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number }
+interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number; /** When it was hit, or 0. */ dead: number }
+interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number; /** Somebody has lain there long enough. */ gone: boolean }
 
 export class Flyers extends Species {
   readonly size: number;
@@ -200,12 +200,25 @@ export class Flyers extends Species {
     if (!rng.chance(spec.often)) return;
     const [e, n] = tangents(c.dir), h = Math.max(0, life.height(c.dir));
     if (life.urban(c.dir) > 0.4) return;
-    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { rng, list: [] as Bird[], h, alt: rng.range(...spec.alt), ang: rng.chance(0.5) ? 1 : -1, r0: spec.darts ? 9 : this.speed * rng.range(5, 10), ph: rng.range(0, TAU), air: true, until: rng.range(5, 50), cx: 0, cz: 0, cy: 0, d: 1e9 });
+    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { rng, list: [] as Bird[], h, alt: rng.range(...spec.alt), ang: rng.chance(0.5) ? 1 : -1, r0: spec.darts ? 9 : this.speed * rng.range(5, 10), ph: rng.range(0, TAU), air: true, until: rng.range(5, 50), cx: 0, cz: 0, cy: 0, d: 1e9, gone: false });
     const count = rng.int(...spec.group), sp = spec.size * 2.6 * Math.cbrt(count);
-    for (let i = 0; i < count; i++) k.list.push({ x: rng.gauss() * sp, y: h + k.alt + rng.gauss() * sp * 0.4, z: rng.gauss() * sp, u: 0, v: 0, w: this.speed, a: rng.gauss() * sp, b: rng.gauss() * sp * 0.4, c: rng.gauss() * sp, ph: rng.next(), beat: rng.next(), amp: 0.5, fold: 0, down: false, gx: 0, gz: 0, gy: NaN, head: 0, bank: 0, tilt: 0, d: 1e9, wait: 0 });
+    for (let i = 0; i < count; i++) k.list.push({ x: rng.gauss() * sp, y: h + k.alt + rng.gauss() * sp * 0.4, z: rng.gauss() * sp, u: 0, v: 0, w: this.speed, a: rng.gauss() * sp, b: rng.gauss() * sp * 0.4, c: rng.gauss() * sp, ph: rng.next(), beat: rng.next(), amp: 0.5, fold: 0, down: false, gx: 0, gz: 0, gy: NaN, head: 0, bank: 0, tilt: 0, d: 1e9, wait: 0, dead: 0 });
     if (spec.lands && rng.chance(0.45)) this.settle(k, true);
     this.flocks.push(k);
   }
+  bodies(cb: BodyCall) {
+    for (const k of this.flocks) if (k.d < 420) for (const b of k.list) if (!b.dead) cb(k.at(b.x, b.z, b.y, vq), null, 0, this.spec.size * 0.3, (damage, dir) => {
+      const down = damage > this.spec.size * 9 * k.rng.next();
+      if (down) { b.dead = this.life.time.value || 1e-3; b.down = false; b.gy = NaN; b.u += dir.dot(k.e) * 4; b.v += 1.5 + dir.dot(k.dir) * 3; b.w += dir.dot(k.n) * 4; }
+      this.scatter(k);
+      return { name: this.name, size: this.spec.size * 0.3, down };
+    });
+  }
+  private scatter(k: Flock) {
+    if (!k.air) { k.air = true; k.until = k.rng.range(25, 60); for (const b of k.list) b.wait = b.ph * 0.4; }
+  }
+  /** A loud noise. */
+  startle(at: THREE.Vector3, r: number) { for (const k of this.flocks) if (Math.hypot(k.x(at) - k.cx, k.z(at) - k.cz) < r) this.scatter(k); }
   protected drop(key: string) {
     this.flocks = this.flocks.filter((p) => p.key !== key);
   }
@@ -232,6 +245,7 @@ export class Flyers extends Species {
       const px = k.x(me.p), pz = k.z(me.p), py = me.r - life.R;
       k.d = Math.hypot(px - k.cx, pz - k.cz, py - k.cy);
       if (k.d > this.range * 1.25) { k.cx = 0; k.cz = 0; k.cy = k.h + k.alt; continue; }
+      if (!k.list.length) continue;
       k.until -= dt;
       const scare = !k.air && Math.hypot(px - k.cx, pz - k.cz) < spec.shy * (1 + me.speed * 0.12) && Math.abs(py - k.cy) < 60;
       if (scare || (k.until < 0 && on > 0.4)) {
@@ -244,10 +258,23 @@ export class Flyers extends Species {
       const cvx = -speed * k.ang * Math.sin(u), cvz = speed * k.ang * Math.cos(u), wide = 1 + 0.45 * Math.sin(u * 1.1 + 2), rc = Math.cos(u * 0.5), rs = Math.sin(u * 0.5);
       let sx = 0, sy = 0, sz = 0;
       const mist = spec.plan === 'soarer' && !spec.lands ? on : 1;
+      if (k.gone) { k.gone = false; k.list = k.list.filter((b) => !b.dead || time - b.dead < 45); if (!k.list.length) continue; }
       for (const b of k.list) {
         b.wait -= dt;
         let ax = b.u, ay = b.v, az = b.w, work = 0;
-        if (k.air ? b.down && b.wait > 0 : b.down) {
+        if (b.dead) {
+          // Down it comes, turning over, one wing still trying.
+          if (Number.isNaN(b.gy) && life.budget > 0) b.gy = Math.max(life.sea ? -0.05 : -1e9, life.height(k.dirAt(b.x, b.z, vq)));
+          const gy = (Number.isNaN(b.gy) ? -1e9 : b.gy) + 0.12 * spec.size, drag = Math.exp(-dt * 0.5);
+          if (time - b.dead > 45) k.gone = true;
+          if (b.y > gy) {
+            b.v -= Math.max(3, life.body.def.gravity) * dt; b.u *= drag; b.v *= Math.exp(-dt * 0.35); b.w *= drag;
+            b.x += b.u * dt; b.y += b.v * dt; b.z += b.w * dt; b.bank += dt * (5 + 4 * b.ph) * (b.ph > 0.5 ? 1 : -1); b.head += dt * 3 * (b.ph - 0.5);
+            b.amp += (0.35 - b.amp) * damp(2, dt); b.fold = 0.35;
+            if (time % 0.4 < dt) b.gy = NaN;
+            if (b.y <= gy) { b.y = gy; b.u = b.v = b.w = 0; b.bank = Math.PI * (b.ph > 0.5 ? 0.92 : 1.06); life.dust(k.at(b.x, b.z, b.y, vq), spec.size * 0.4, 0); }
+          } else { b.y = gy; b.amp *= 1 - damp(3, dt); }
+        } else if (k.air ? b.down && b.wait > 0 : b.down) {
           // On the ground: folded up, pecking, the odd hop.
           if (Number.isNaN(b.gy) && life.budget > 0) b.gy = Math.max(life.sea ? -0.02 * spec.size : -1e9, life.height(k.dirAt(b.gx, b.gz, vq)));
           const gy = (Number.isNaN(b.gy) ? b.y : b.gy) + 0.27 * spec.size;
@@ -304,7 +331,7 @@ export class Flyers extends Species {
         if (at >= near.max) continue;
         vy.copy(vp).normalize();
         const hv = Math.hypot(b.u, b.w);
-        if (!b.down && hv > 0.4) {
+        if (b.dead) { /* Nobody is steering. */ } else if (!b.down && hv > 0.4) {
           const to = Math.atan2(b.u, b.w), d = Math.atan2(Math.sin(to - b.head), Math.cos(to - b.head));
           b.head += d * damp(spec.darts ? 4 : 7, dt);
           b.bank += (clamp(d * 5, -0.95, 0.95) - b.bank) * damp(3, dt);

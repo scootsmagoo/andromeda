@@ -68,7 +68,10 @@ export class Kerbside {
     if (e.x * f.z - e.z * f.x < 0) for (let i = 0, j = out.length - 2; i < j; i += 2, j -= 2) { const a = out[i]!, b = out[i + 1]!; out[i] = out[j]!; out[i + 1] = out[j + 1]!; out[j] = a; out[j + 1] = b; }
     return out;
   }
+  private seen = 0;
   of(o: Block): Solid[] {
+    // A house that has come down is no longer in the way, though its rubble is.
+    if (this.seen !== this.layout.version) { this.seen = this.layout.version; this.blocks.clear(); this.plans.clear(); }
     const had = this.blocks.get(o.key);
     if (had) return had;
     if (this.plans.size > 60) this.plans.clear();

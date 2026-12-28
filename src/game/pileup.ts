@@ -423,7 +423,7 @@ export class Pileup {
     if (dv < 1.2) return;
     const b = c.body, x = b.x - n.x * 1.6, z = b.z - n.z * 1.6;
     this.hurt(c, dv, -n.x, -n.y, -n.z); this.s.audio?.crash(clamp(dv / 34, 0.05, 1), 1);
-    if (c.is === 'mine' && dv > 5 && Math.abs(n.y) < 0.5) this.onWall(this.patch.out(t0.set(x, b.y, z), new THREE.Vector3()), this.patch.way(t0.copy(n).negate(), new THREE.Vector3()), dv);
+    if (c.is === 'mine' && dv > 5 && Math.abs(n.y) < 0.5) this.onWall(this.patch.out(v3.set(x, b.y, z), new THREE.Vector3()), this.patch.way(v3.copy(n).negate(), new THREE.Vector3()), dv);
     if (dv > 5) this.fx?.burst(Puff.Spark, Math.min(20, Math.round(dv)), x, b.y - 0.2, z, n.x * dv * 0.3, 2, n.z * dv * 0.3, 4);
   }
   /** `x`, `y`, `z` points at whatever did it. */

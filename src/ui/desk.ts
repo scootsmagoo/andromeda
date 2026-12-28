@@ -4,7 +4,7 @@ import { MAX_BOUNTIES, MAX_JOBS, cr } from '../game/dealings';
 import type { Sighting } from '../game/doom';
 import { PIECE, REWARD, clockText } from '../game/doom';
 import { FITS, MODEL, MODELS, WEAPONS, modelOf, readPrize, resale, type ShipId } from '../universe/arms';
-import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { type Way as Fires, SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { KEEPER_LABEL, type KeeperRole } from '../universe/keepers';
 import { FACTIONS } from '../universe/civ';
 import { BUILD, CLAIM, moodName, needs, repairCost, tally, tierName, type Built, type Colony } from '../universe/colony';
@@ -55,6 +55,8 @@ export interface DeskHooks {
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
 }
+/** What to expect of the ones that do more than go bang. */
+const WAYS: Partial<Record<Fires, string>> = { shell: 'Bursts', grenade: 'Bounces, then bursts', flame: 'Sets fire to things', frost: 'Freezes them solid', rail: 'Hold to charge, let go to fire. Goes through everybody', swarm: 'Finds its own way', disc: 'Comes back. R calls it home early', well: 'Pulls everything in, then bursts', shove: 'Throws them, and you too if you aim it at a wall', bubble: 'They float off, and then they do not' };
 const TABS: [Tab, string][] = [['journal', 'Journal'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
@@ -408,11 +410,11 @@ export class Desk {
   private arms() {
     const d = this.d, k = d.p.arms;
     return [
-      el('p', 'desk-tip', 'For boarding ships, and for places without a door policy. Ammunition is free. Weapons stay holstered on stations and in town.'),
+      el('p', 'desk-tip', 'For boarding ships, and for places without a door policy. Ammunition is free. Weapons stay holstered on stations. In town they are your own affair, until somebody calls a constable.'),
       el('div', 'desk-ships', ...SMALL_ARMS.map((a) => {
         const own = k.owned.includes(a.id), on = k.current === a.id, cost = d.armCost(a.id);
         return el('article', on ? 'on' : '', this.picture(`arm:${a.id}`, () => this.on.armPortrait(a.id)), el('header', '', el('b', '', a.name), el('em', '', a.maker)), el('p', '', a.note),
-          el('p', 'desk-tip', `${a.damage}${a.pellets > 1 ? ` × ${a.pellets}` : ''} damage, ${a.rate} a second, ${a.mag} in the magazine, good to ${a.range} m${a.versus.shield >= 1.5 ? '. Hard on shields' : a.versus.body > 1.1 ? '. Hard on people' : a.id === 'breacher' ? '. Bursts' : ''}`),
+          el('p', 'desk-tip', `${a.damage}${a.pellets > 1 ? ` × ${a.pellets}` : ''} damage, ${a.rate} a second, ${a.mag} in the magazine, good to ${a.range} m${a.versus.shield >= 1.5 ? '. Hard on shields' : a.versus.body > 1.1 ? '. Hard on people' : a.way && WAYS[a.way] ? `. ${WAYS[a.way]}` : ''}`),
           el('footer', '', own ? '' : el('span', 'num', cr(cost)), on ? el('em', '', 'In your holster') : own ? this.act('Carry this one', () => { k.current = a.id; this.tell(`${a.name} it is`); }, null, 'primary') : this.act('Buy', () => { if (d.buyArm(a.id)) this.tell(`The ${a.name} is yours`, 'Q draws it, away from polite company'); }, !d.yard ? 'Not here' : cost > d.p.credits ? 'Not enough credits' : null, 'primary')));
       })),
     ];

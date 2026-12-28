@@ -5,7 +5,7 @@ import { PrizeDeck, type Crate } from '../render/prize';
 import type { Contact, Traffic } from '../render/traffic';
 import type { World } from '../render/world';
 import { prizeId, resale, type PrizeClass, type PrizeId } from '../universe/arms';
-import { SMALL_ARM, SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { SMALL_ARM, SMALL_ARMS, slotHint, type ArmId } from '../universe/smallarms';
 import { GOOD } from '../universe/trade';
 import { PIRATE_SIDE } from '../universe/trouble';
 import type { Armed } from './armed';
@@ -230,7 +230,7 @@ export class Boarding {
       this.armoury = true;
       if (got) {
         this.armed.take(got);
-        return [`${SMALL_ARM[got].name}, by ${SMALL_ARM[got].maker}`, `${SMALL_ARM[got].note} Press ${this.armed.kit.owned.indexOf(got) + 1} to use it.`];
+        return [`${SMALL_ARM[got].name}, by ${SMALL_ARM[got].maker}`, `${SMALL_ARM[got].note} ${slotHint(this.armed.kit.owned.indexOf(got))}`];
       }
     }
     if (c.kind === 'cargo') {

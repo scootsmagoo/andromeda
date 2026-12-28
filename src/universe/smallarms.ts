@@ -50,6 +50,8 @@ export const SMALL_ARMS: readonly SmallArm[] = [
   { id: 'lift', name: 'Lift Music', maker: 'Meridian Leisure', note: 'Everybody goes up, slowly, wondering what they came in for. Then they get out.', cost: 12_500, damage: 6, pellets: 1, rate: 1.5, auto: false, mag: 4, reload: 2.2, spread: 0.012, aimed: 0.005, range: 60, zoom: 52, kick: 0.3, hands: 1, punch: 1, way: 'bubble', look: 'bolt', versus: { shield: 1.5, body: 1 } },
 ];
 export const SMALL_ARM = Object.fromEntries(SMALL_ARMS.map((a) => [a.id, a])) as Record<ArmId, SmallArm>;
+/** Which key it is on, `n` from 0. There are only ten of those. */
+export const slotHint = (n: number) => (n < 10 ? `Press ${(n + 1) % 10} to use it.` : 'Turn the wheel to it.');
 /** The breacher's shells burst: metres. */
 export const BREACH_BLAST = 3.2;
 

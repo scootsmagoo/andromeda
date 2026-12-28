@@ -677,6 +677,8 @@ export class Crowd {
   joints(i: number, out: Float64Array) { return this.figures.ready && this.kind[i] !== ROBOT && this.figures.joints(i, out); }
   /** Whether slot `i` runs on batteries. */
   machine(i: number) { return this.kind[i] === ROBOT; }
+  /** Which shape slot `i` is. */
+  sort(i: number) { return this.kind[i] ?? 0; }
   wound(i: number, at: { x: number; y: number; z: number }, size: number, rgb: Rgb) { if (this.kind[i] !== ROBOT) this.figures.wound(i, at, size, rgb); }
   tint(i: number, rgb: Rgb, k: number) { if (this.kind[i] !== ROBOT) this.figures.tint(i, rgb, k); }
   clean(i: number) { this.figures.clean(i); }

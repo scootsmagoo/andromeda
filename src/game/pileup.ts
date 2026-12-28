@@ -612,6 +612,34 @@ export class Pileup {
     }
   }
 
+  /** The first car along a line on the patch. */
+  aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null {
+    let best = max, got: Car | null = null;
+    for (const c of this.cars) {
+      const b = c.body, m = b.m, x = from.x - b.x, y = from.y - b.y, z = from.z - b.z;
+      if (c.is === 'mine') continue;
+      let t0 = 0, t1 = best;
+      for (let k = 0; k < 3 && t0 <= t1; k++) {
+        const p = m[k]! * x + m[k + 3]! * y + m[k + 6]! * z, v = m[k]! * dir.x + m[k + 3]! * dir.y + m[k + 6]! * dir.z, h = k ? (k === 1 ? b.hy : b.hz) : b.hx;
+        if (Math.abs(v) < 1e-6) { if (Math.abs(p) > h) t1 = -1; continue; }
+        const a = (-h - p) / v, e = (h - p) / v; t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
+      }
+      if (t0 <= t1 && t0 < best) { best = t0; got = c; }
+    }
+    return got && { d: best, c: got };
+  }
+  /** Something other than a road accident. `dv` is what it would do to a person, metres a second; `damage` as people count it. */
+  shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number) {
+    const b = c.body, k = 0.11 * b.mass, l = dv.length() || 1;
+    if (c.is === 'live' || c.is === 'left') { c.is = 'loose'; c.lane = null; c.age = 0; }
+    b.kin = false; b.upright = false; b.push(dv.x * k, dv.y * k, dv.z * k, at.x, at.y, at.z); b.wake();
+    if (damage > 0.5) {
+      this.hurt(c, 1.5 + damage * 0.09, -dv.x / l, 0, -dv.z / l); c.hp -= damage * 0.42;
+      this.fx?.burst(Puff.Spark, Math.min(14, 3 + Math.round(damage / 8)), at.x, at.y, at.z, 0, 2, 0, 4);
+      if (c.hp <= 0 && !c.blown && (!c.fuse || c.fuse > 1e8)) { this.doom(c); c.fuse = 0.5 + Math.random() * 1.5; }
+    }
+  }
+
   /** Bits of street, and water where a hydrant was. */
   private litter(dt: number, here: THREE.Vector3) {
     for (let i = this.bits.length - 1; i >= 0; i--) {

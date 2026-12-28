@@ -38,6 +38,9 @@ export interface AndroidPose {
   kick?: number;
   /** 0..1 through a reload, 0 when not. */
   reload?: number;
+  /** Turns the barrels have made, for guns with several, and how full the gauge on the side is, 0 to 1. */
+  drum?: number;
+  full?: number;
 }
 
 type V3 = [number, number, number];
@@ -1221,7 +1224,9 @@ export class Android {
   private bored = 9;
 
   /** Before the bones are set: how much of a grip there is, and what the back and shoulders do about it. */
+  private drum = 0; private full = 1;
   private shoulder(o: Float32Array, dt: number, p: AndroidPose) {
+    this.drum = p.drum ?? 0; this.full = p.full ?? 1;
     const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
     g.drawn = clamp(g.drawn + (out ? dt / 0.42 : -dt / 0.34), 0, 1);
     if (swap && g.drawn === 0) this.take();
@@ -1273,7 +1278,7 @@ export class Android {
     now.quat.copy(kept.quat).slerp(held.quat, come);
     gun.position.copy(now.pos);
     gun.quaternion.copy(now.quat);
-    gun.motion.x = slideBack(g.kick);
+    gun.motion.x = slideBack(g.kick); gun.motion.z = this.drum; gun.motion.w = this.full;
     belt.set(-0.17, 1.0, -0.06).applyQuaternion(tq.copy(pel.quaternion)).setY(1.0 + o[C.py]! - this.drop);
     gun.motion.y = wrists(now, at, t, belt, wR, wL).out;
     if (near <= 0) return;

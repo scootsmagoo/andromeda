@@ -135,7 +135,9 @@ export class FirstArms {
     return out.set(out.x * this.group.scale.x, out.y * this.group.scale.y, out.z * this.group.scale.z).divideScalar(BLOW).applyQuaternion(this.group.quaternion);
   }
 
+  private drum = 0; private full = 1;
   update(dt: number, p: AndroidPose, camQuat: THREE.Quaternion) {
+    this.drum = p.drum ?? 0; this.full = p.full ?? 1;
     const s = this.s;
     dt = Math.min(dt, 0.1);
     s.t += dt;
@@ -197,7 +199,7 @@ export class FirstArms {
     hip.pos.z += 0.062 * kk + 0.05 * rise - (two ? 0.17 : 0.02) * down;
     gun.position.copy(hip.pos);
     gun.quaternion.copy(hip.quat);
-    gun.motion.x = slideBack(clamp(s.kick, 0, 1)) + c.rack;
+    gun.motion.x = slideBack(clamp(s.kick, 0, 1)) + c.rack; gun.motion.z = this.drum; gun.motion.w = this.full;
     belt.set(-0.17, -0.5, -0.16);
     gun.motion.y = wrists(hip, at, reload, belt, wR, wL).out;
     const lefty = two || reload > 0.02 ? 1 : smoothstep(0.35, 0.95, s.aim);

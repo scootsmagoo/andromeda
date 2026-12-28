@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import { saturate, type Rgb } from '../core/math';
+import type { Life } from '../render/life';
+import { Tracers } from '../render/tracers';
+import type { World } from '../render/world';
+import { GROWN, type Folk } from './falls';
+import { GroundArena } from './firefight';
+import type { Footing } from './footing';
+import type { Blow, Quarry, Target } from './munitions';
+import type { People } from './people';
+import type { Car, Pileup } from './pileup';
+import { RAG } from './ragdoll';
+
+/**
+ * Everybody and everything out of doors that did not come for a fight: wildlife, people in the street, parked cars.
+ * Weapons see them as `Quarry`. It also keeps whatever they leave on the ground, since a car can do that to somebody too.
+ */
+export interface Outdoors { life: Life | null; people: People | null; pile: Pileup }
+interface Hooks {
+  /** What is about just now. */
+  around(): Outdoors;
+  /** Something of the player's went home. */
+  onHit(down: boolean, head: boolean): void;
+  /** A person was hurt, and whether that has put them out of it. */
+  onPerson(down: boolean): void;
+  /** Something has died, or had the sense to pretend. */
+  onGame(name: string, size: number): void;
+  onThump(at: THREE.Vector3, speed: number): void;
+  /** A creature has reached the player: planet axes. */
+  onMaul(damage: number, dir: THREE.Vector3, shove: number): void;
+}
+type V3 = THREE.Vector3;
+const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0);
+const a = V(), b = V(), c = V(), d = V(), e = V(), seg = V();
+const RIME: Rgb = [0.62, 0.8, 0.92], SOOT: Rgb = [0.018, 0.015, 0.013];
+interface Mark extends Target { cold: number; burn: number; seen: number }
+
+export class Bystanders implements Quarry {
+  /** Where the fight is, if there is one. Its axes are the ones weapons talk in. */
+  arena: GroundArena | null = null;
+  private marks = new WeakMap<object, Mark>();
+  private hot = new Set<{ f: Folk; m: Mark }>();
+  /** What has been spilt, and axes to keep it in. */
+  private mess: { on: Footing; axes: GroundArena; T: Tracers } | null = null;
+  private time = 0;
+  private told = -9;
+  constructor(private world: World, private h: Hooks) {}
+
+  /** Starts listening to somewhere's cars and animals. */
+  listen(o: Outdoors) {
+    const { falls, patch } = o.pile;
+    falls.joints = (f, out) => {
+      if (!this.h.around().people?.joints(f, out)) return false;
+      for (let i = 0; i < RAG; i++) patch.to(a.fromArray(out, i * 3), a).toArray(out, i * 3);
+      return true;
+    };
+    falls.onMess = (f, at, what, size) => {
+      const T = this.mess?.T, p = this.h.around().people;
+      if (!T || !p) return;
+      this.mess!.axes.inTo(patch.out(at, a), a);
+      if (what === 'thump') { T.dust(a, UP, Math.min(1, size / 9)); this.h.onThump(patch.out(at, b), size); if (f.hit && f.hit.leak > 0 && size > 3) T.stain(a, UP, 0.12 + 0.03 * Math.min(size, 9), p.blood(f), 1); }
+      else if (what === 'drip') T.stain(a, UP, size, p.blood(f), 1);
+      else T.stain(a, UP, size, p.blood(f), 0.12, 7);
+    };
+    if (o.life) {
+      o.life.onMaul = (damage, dir, shove) => this.h.onMaul(damage, dir, shove);
+      o.life.onDust = (p, size) => { if (this.mess) this.mess.T.dust(this.mess.axes.inTo(p, a), UP, size); };
+      o.life.onSplat = (p, size) => { if (this.mess) this.mess.T.stain(this.mess.axes.inTo(p, a), UP, size, o.life!.blood, 0.4, 4); };
+    }
+  }
+
+  /** Once a frame, on foot and after the camera has settled. `feet` and `cam` in system space. */
+  update(dt: number, time: number, on: Footing | null, feet: V3, cam: V3) {
+    this.time = time;
+    if (!on?.body) { this.clear(); return; }
+    let M = this.mess;
+    if (M && (M.on !== on || M.axes.pos.distanceToSquared(feet) > 700 * 700)) { this.clear(); M = null; }
+    if (!M) {
+      const T = new Tracers(this.world, on.body.lit), axes = new GroundArena(on, feet);
+      T.floor = (x, y, z) => axes.floor(x, y, z); T.wall = (p, dir, max) => axes.ray(p, dir, max);
+      M = this.mess = { on, axes, T };
+    }
+    M.axes.stay();
+    for (const g of [M.T.fx, M.T.solid]) { g.position.copy(M.axes.pos).sub(cam); g.quaternion.copy(M.axes.quat); g.updateMatrixWorld(); }
+    const people = this.h.around().people;
+    for (const x of this.hot) {
+      const { f, m } = x;
+      m.burn -= dt; m.cold = Math.max(0, m.cold - dt * 0.09);
+      if (f.here <= 0 || (m.burn <= 0 && m.cold <= 0)) { this.hot.delete(x); people?.tint(f, SOOT, m.burn > -900 ? 0.35 : 0); continue; }
+      if (m.burn > 0) { for (let i = 0; i < 2; i++) { this.part(f, Math.random(), a); M.T.flames(M.axes.inTo(a, a), dt, 1); } people?.tint(f, SOOT, 0.35); } else people?.tint(f, RIME, m.cold);
+    }
+    M.T.update(dt, time);
+  }
+  clear() { this.mess?.T.dispose(); this.mess = null; this.hot.clear(); }
+
+  // ---- Who is where, planet axes
+
+  private folk(): readonly Folk[] { return this.h.around().people?.folk ?? []; }
+  /** Somewhere on a person, 0 at the hips to 1 at the head. */
+  private part(f: Folk, k: number, out: V3): V3 {
+    const h = f.hit, P = this.h.around().pile;
+    if (h?.rag && P.falls.down.has(f)) { h.rag.at(0, out).lerp(h.rag.at(2, seg), k); return P.patch.out(out, out); }
+    const at = h ? h.pos : f.p;
+    return out.copy(at).addScaledVector(seg.copy(at).normalize(), (0.85 + 0.75 * k) * f.scale);
+  }
+  private mark(key: object, blow: (b: Blow) => void): Mark {
+    let m = this.marks.get(key);
+    if (!m) this.marks.set(key, (m = { key, mid: V(), r: 0.4, dead: false, cold: 0, burn: -999, seen: 0, blow }));
+    m.seen = this.time;
+    return m;
+  }
+  private person(f: Folk): Mark {
+    const m = this.mark(f, (x) => this.hurt(f, m, x));
+    this.arena!.inTo(this.part(f, 0.4, a), m.mid);
+    m.dead = !!f.hit && f.hit.harm >= 60;
+    return m;
+  }
+  private car(k: Car): Mark {
+    const P = this.h.around().pile, m = this.mark(k, (x) => {
+      const p = P.patch.to(this.arena!.outTo(x.at, a), a).clone(), v = P.patch.dir(this.arena!.outDir(x.dir, b), b).multiplyScalar(x.punch).clone();
+      if (x.how === 'cold') return;
+      // Hovering things fall up very readily.
+      if (x.how === 'lift') { v.set(0, 60, 0); p.set(k.body.x + 0.2, k.body.y, k.body.z + 0.3); }
+      else if (x.how === 'pull') v.multiplyScalar(5);
+      else if (x.how === 'blast' || x.how === 'shove') v.multiplyScalar(4.2);
+      P.shot(k, x.how === 'pull' ? c.set(k.body.x, k.body.y + 0.1, k.body.z) : p, v, x.how === 'pull' ? 0 : x.damage);
+      if (x.damage > 1) this.h.onHit(k.hp <= 0 && !k.blown, false);
+    });
+    this.arena!.inTo(P.patch.out(a.set(k.body.x, k.body.y, k.body.z), a), m.mid);
+    m.r = 1.6; m.dead = k.blown || k.hp <= 0;
+    return m;
+  }
+  private beast(who: object, p: V3, r: number, hurt: (damage: number, dir: V3, at: V3) => { name: string; size: number; down: boolean } | null): Mark {
+    const m = this.mark(who, () => {}), life = this.h.around().life!;
+    m.blow = (x) => {
+      const dir = this.arena!.outDir(x.dir, V()), at = this.arena!.outTo(x.at, V());
+      const w = hurt(x.damage + (x.how === 'shove' || x.how === 'blast' ? x.punch * 1.4 : 0), dir, at);
+      if (!w) return;
+      if (x.how !== 'pull') this.h.onHit(w.down && !m.dead, false);
+      if (x.damage > 1.5 && x.how !== 'cold' && this.mess) {
+        const M = this.mess, bad = saturate(x.damage / 60) * (x.how === 'fire' ? 0.15 : 1);
+        M.T.bleed(M.axes.inTo(at, a), M.axes.inDir(dir, b), saturate(bad * (0.7 + Math.min(w.size, 4) * 0.15)), life.blood);
+        if (x.how === 'fire') M.T.flames(M.axes.inTo(at, a), 0.1, 1.2);
+      }
+      if (w.down && !m.dead) { m.dead = true; this.h.onGame(w.name, w.size); }
+    };
+    this.arena!.inTo(p, m.mid); m.r = r;
+    return m;
+  }
+
+  // ---- For weapons
+
+  line(from: V3, dir: V3, max: number): { d: number; head: boolean; t: Target } | null {
+    const A = this.arena;
+    if (!A) return null;
+    const o = this.h.around(), p = A.outTo(from, V()), v = A.outDir(dir, V());
+    let best = max, got: (() => Target) | null = null, head = false;
+    const l = o.life?.ray(p, v, best);
+    if (l) { best = l.d; got = () => this.beast(l.who, l.p, l.r, l.hurt); }
+    for (const f of this.folk()) {
+      if (f.scale < GROWN || f.here < 0.5) continue;
+      const near = d.copy(f.hit && o.pile.falls.down.has(f) ? f.hit.pos : f.p).sub(p), t = near.dot(v);
+      if (t < -2 || t > best + 2 || near.addScaledVector(v, -t).lengthSq() > 9) continue;
+      let hit: number | null = null, top = false;
+      if (f.hit?.rag && o.pile.falls.down.has(f)) hit = f.hit.rag.ray(o.pile.patch.to(p, a), o.pile.patch.dir(v, b), best);
+      else {
+        // Body, then head.
+        const feet = f.hit ? f.hit.pos : f.p, up = c.copy(feet).normalize();
+        hit = pill(p, v, a.copy(feet).addScaledVector(up, 0.25 * f.scale), up, 1.15 * f.scale, 0.27 * f.scale, best);
+        const h = pill(p, v, a.copy(feet).addScaledVector(up, 1.58 * f.scale), up, 0.08, 0.15 * f.scale, best);
+        if (h !== null && (hit === null || h <= hit + 0.12)) { hit = h; top = true; }
+      }
+      if (hit !== null && hit < best) { best = hit; head = top; got = () => this.person(f); }
+    }
+    const k = o.pile.aim(o.pile.patch.to(p, a).clone(), o.pile.patch.dir(v, b).clone(), best);
+    if (k) { best = k.d; head = false; got = () => this.car(k.c); }
+    return got ? { d: best, head, t: got() } : null;
+  }
+
+  near(at: V3, r: number, out: Target[]) {
+    const A = this.arena;
+    if (!A) return;
+    const o = this.h.around(), p = A.outTo(at, V());
+    o.life?.within(p, r, (mid, _d, hurt, who, size) => out.push(this.beast(who, mid, size, hurt)));
+    for (const f of this.folk()) {
+      if (f.scale < GROWN || f.here < 0.5 || (f.hit?.pos ?? f.p).distanceToSquared(p) > (r + 2.5) ** 2) continue;
+      const m = this.person(f);
+      if (m.mid.distanceTo(at) < r + m.r) out.push(m);
+    }
+    for (const k of o.pile.cars) { if (k.is === 'mine') continue; const m = this.car(k); if (m.mid.distanceTo(at) < r + m.r) out.push(m); }
+  }
+
+  noise(at: V3, loud: number) {
+    if (!this.arena || this.time - this.told < 1.6) return;
+    this.told = this.time;
+    const o = this.h.around(), p = this.arena.outTo(at, V());
+    o.life?.startle(p, loud * 2.5); o.people?.street?.scare(p, loud);
+  }
+
+  /** Somebody who was only out for bread. */
+  private hurt(f: Folk, m: Mark, x: Blow) {
+    const o = this.h.around(), P = o.pile, A = this.arena, people = o.people;
+    if (!A || !people) return;
+    const at = P.patch.to(A.outTo(x.at, a), V()), dir = P.patch.dir(A.outDir(x.dir, b), V());
+    if (x.how === 'pull') { P.falls.tug(f, at, x.punch); return; }
+    if (x.how === 'lift') { P.falls.strike(f, 4, at, dir.multiplyScalar(x.punch), 1.2); P.falls.lift(f, 3.4); this.h.onHit(false, false); return; }
+    const wet = x.how === 'shot' || x.how === 'blade' || x.how === 'blast', broad = x.how === 'blast' || x.how === 'shove';
+    if (x.how === 'cold') {
+      m.cold = Math.min(1, m.cold + 0.12); this.warm(f, m);
+      if (m.cold < 0.7) return;
+    }
+    if (x.how === 'fire') { m.burn = 2.8; this.warm(f, m); }
+    const v = dir.clone().multiplyScalar(x.punch * (broad ? 1 : 0.85)), had = !!f.hit?.rag;
+    // A shot to somebody standing takes them off their feet; the knees give either way.
+    const out = P.falls.strike(f, x.damage * (x.head ? 2 : 1), at, v, broad ? 1.3 : 0.32);
+    if (!broad && !had) f.hit?.rag?.push(at, d.copy(dir).multiplyScalar(1.4).setY(-0.6), 1.1);
+    if (wet && x.damage > 1 && this.mess) {
+      const M = this.mess, bad = saturate(x.damage / 45), rgb = people.blood(f);
+      M.T.bleed(M.axes.inTo(A.outTo(x.at, e), e), M.axes.inDir(A.outDir(x.dir, b), b), bad, rgb);
+      if (Tracers.gore) people.wound(f, A.outTo(x.at, e), 0.07 + 0.15 * Math.sqrt(bad));
+    }
+    this.h.onHit(out, !!x.head); this.h.onPerson(out);
+  }
+  private warm(f: Folk, m: Mark) { for (const x of this.hot) if (x.f === f) return; this.hot.add({ f, m }); }
+}
+
+/** A line against an upright pill: how far along, or null. */
+function pill(from: V3, dir: V3, foot: V3, up: V3, tall: number, r: number, max: number): number | null {
+  const k = dir.dot(up), w = d.copy(from).sub(foot), h = w.dot(up), t0 = w.dot(dir), q = 1 - k * k;
+  const s = Math.min(tall, Math.max(0, q > 1e-4 ? (h - k * t0) / q : 0)), t = s * k - t0;
+  if (t < 0) return null;
+  const m = w.addScaledVector(dir, t).addScaledVector(up, -s).lengthSq();
+  if (m > r * r) return null;
+  const at = Math.max(0, t - Math.sqrt(r * r - m));
+  return at < max ? at : null;
+}

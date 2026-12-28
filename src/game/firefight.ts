@@ -91,10 +91,17 @@ export class GroundArena implements Arena, Frame {
     this.rebase(feetWorld);
     return true;
   }
+  /** Moves with the ground, and otherwise not at all. */
+  stay() { this.place(); }
   private place() {
     this.pos.copy(this.p0).applyQuaternion(this.on.quat).add(this.on.pos);
     this.quat.copy(this.on.quat).multiply(this.q0);
   }
+  /** The same places and directions in the footing's axes, and back. */
+  outTo(p: V3, to: V3) { return to.copy(p).applyQuaternion(this.q0).add(this.p0); }
+  outDir(d: V3, to: V3) { return to.copy(d).applyQuaternion(this.q0); }
+  inTo(p: V3, to: V3) { return to.copy(p).sub(this.p0).applyQuaternion(qa.copy(this.q0).invert()); }
+  inDir(d: V3, to: V3) { return to.copy(d).applyQuaternion(qa.copy(this.q0).invert()); }
   /** Into the footing's axes. */
   private out(x: number, y: number, z: number) { return this.a.set(x, y, z).applyQuaternion(this.q0).add(this.p0); }
   floor(x: number, y: number, z: number): number | null {

@@ -6,6 +6,8 @@ import { RAG, Rag, Ragdoll } from './ragdoll';
 
 /** Anybody who can be got out of the way. `p` is where their own business has them, planet axes; `hit` is where they are instead. */
 export interface Folk { p: THREE.Vector3; face: THREE.Vector3; scale: number; here: number; seed: number; hit?: Fall | null }
+/** Nobody shorter than this is ever hurt, by anything. */
+export const GROWN = 0.8;
 type Stage = 'leap' | 'fly' | 'lie' | 'sit' | 'rise' | 'back';
 
 const SHOUT = [
@@ -34,7 +36,7 @@ export class Fall {
   /** Facing, on the patch. */
   yaw = 0; y0 = 0;
   /** Seconds yet before they so much as sit up, how much has been done to them, and how much of that shows. */
-  out = 0; harm = 0; leak = 0; pooled = false;
+  out = 0; harm = 0; leak = 0; pooled = false; float = 0;
   limp = false; said = false;
 }
 
@@ -53,7 +55,7 @@ export class Falls {
 
   private begin(f: Folk): Fall {
     const h = f.hit ??= new Fall();
-    if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = h.pooled = false; h.rag = null; h.bones[0] = h.out = h.harm = h.leak = 0; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
+    if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = h.pooled = false; h.rag = null; h.bones[0] = h.out = h.harm = h.leak = h.float = 0; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
     return h;
   }
   /** Whether somebody is on their own feet and free to do something about it. */
@@ -70,6 +72,8 @@ export class Falls {
   nudge(f: Folk, x: number, z: number) { const h = this.begin(f); if (h.stage === 'back') { h.off.x += x; h.off.z += z; } }
   /** Off their feet and through the air, metres a second. `wild` is how much they turn over on the way. */
   throw(f: Folk, vx: number, vy: number, vz: number, wild: number) {
+    // Children are quicker than cars. They have had the practice.
+    if (f.scale < GROWN) { if (this.free(f)) this.leap(f, vz || 1, -vx, 3.2); return; }
     const h = this.begin(f), R = this.drop(f), r = () => (Math.random() - 0.5) * wild;
     if (!R) return;
     // Knees first: whatever hit them hit them low.
@@ -85,6 +89,10 @@ export class Falls {
     R.push(at, dv, wide); h.out = Math.max(h.out, Math.min(75, 5 + h.harm * 0.75));
     return was < 60 && h.harm >= 60;
   }
+  /** Drawn towards a point, or away from it if `a` is less than nothing. */
+  tug(f: Folk, to: THREE.Vector3, k: number) { const R = this.drop(f); if (R) { R.wake(); R.draw(to, k, 1); R.calm(0.012); this.begin(f).out = Math.max(f.hit!.out, 3); } }
+  /** Off the ground for a while. */
+  lift(f: Folk, secs: number) { const R = this.drop(f), h = this.begin(f); if (R) { h.float = secs; h.out = Math.max(h.out, 3); R.wake(); } }
   /** Lets go of them. */
   private drop(f: Folk): Ragdoll | null {
     const h = this.begin(f), s = f.scale;
@@ -110,6 +118,7 @@ export class Falls {
       this.patch.to(f.p, a);
       if (h.stage === 'fly' || h.stage === 'lie') {
         const R = h.rag!;
+        if (h.float > 0) { h.float -= dt; h.t = Math.min(h.t, 0.4); R.wake(); R.gravity = -1.1; R.calm(1.4 * dt); if (h.float <= 0) R.gravity = this.sim.gravity; }
         R.update(dt, this.world);
         if (R.bump > 2) this.onMess(f, R.bumpAt, 'thump', R.bump);
         R.at(Rag.pelvis, b); b.y = this.floor(b.x, b.y + 0.3, b.z);

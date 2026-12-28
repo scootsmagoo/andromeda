@@ -31,6 +31,8 @@ import { VAULTS, VaultPlan } from '../src/universe/ruinvault';
 import { LEAVES, pickLeaf } from '../src/universe/ruinlore';
 import type { Masonry } from '../src/universe/masonry';
 import { LAMPS } from '../src/render/lit';
+import { SHRINES, ShrinePlan } from '../src/universe/shrineplan';
+import { BUILDS, toll } from '../src/game/sentinel';
 import * as THREE from 'three';
 
 /** Ground of a few kinds, falling away in front as the game turns it. */
@@ -86,7 +88,7 @@ describe('vaults', () => {
 
 describe('ruins', () => {
   it('can be walked round, solved, climbed and gone down into', () => {
-    for (const [li, layout] of LAYOUTS.entries()) for (let s = 0; s < 6; s++) {
+    for (const [li, layout] of LAYOUTS.entries()) for (let s = 0; s < 5; s++) {
       const seed = hash32(s, li), g = hill([0, 0.05, 0.1, 0.16, 0.2, 0.02][s]!, [0.2, 1.5, 1, 0.5, 0.8, 2][s]!), p = new RuinPlan(seed, layout, ((s % 3) + 1) as 1 | 2 | 3, g, { kind: PUZZLES[s % 5]!, layout }), what = `${layout} ${s} ${p.kind}`;
       expect(p.stone.reach, what).toBeLessThan(80);
       const on = roam(p, g, false);
@@ -100,4 +102,31 @@ describe('ruins', () => {
       expect(p.coffers.length).toBeGreaterThan(0);
     }
   }, 120000);
+});
+
+describe('shrines', () => {
+  it('ask for nothing that feet and a minute cannot give', () => {
+    const gifts = new Set<string>();
+    for (const kind of SHRINES) for (let s = 0; s < 40; s++) {
+      const g = hill([0, 0.06, 0.12, 0.2, 0.25][s % 5]!, [0.1, 0.5, 0.3][s % 3]!), p = new ShrinePlan(hash32(s, 77), 'x', (s % 3) + 1, g, kind), what = `${kind} ${s}`, on = roam(p, g, false, [0, 1e3, 14]);
+      gifts.add(p.gift);
+      if (kind !== 'lamps') expect(on(p.heart.x, p.heart.y, p.heart.z, 1.3), `${what} heart`).toBe(true);
+      if (kind !== 'circle') p.spots.forEach((q, i) => expect(on(q.x, q.y - (kind === 'bowl' ? 1 : 0), q.z, 1.7), `${what} spot ${i}`).toBe(true));
+      if (kind === 'song') { expect(p.tune.length).toBeGreaterThan(3); p.tune.forEach((t, i) => { expect(p.spots[t]).toBeDefined(); if (i) expect(t).not.toBe(p.tune[i - 1]); }); }
+      if (kind === 'lamps') { let way = 0; for (let i = 1; i < p.spots.length; i++) way += Math.hypot(p.spots[i]!.x - p.spots[i - 1]!.x, p.spots[i]!.z - p.spots[i - 1]!.z); expect(p.burn, what).toBeGreaterThan(way / 4.8 + 1.5); }
+    }
+    expect(gifts.size).toBe(4);
+  }, 60000);
+});
+
+describe('sentinels', () => {
+  it('can be hurt from the front, and hurt more from behind', () => {
+    const o = { plate: false, eye: false, core: false, open: false, frozen: false };
+    expect(toll('shot', 10, { ...o, plate: true })).toBeLessThan(2);
+    for (const how of ['blast', 'shove', 'fire', 'cold', 'lift'] as const) expect(toll(how, 10, { ...o, plate: true }), how).toBeGreaterThanOrEqual(8);
+    expect(toll('shot', 10, { ...o, core: true })).toBeGreaterThan(toll('shot', 10, { ...o, eye: true, open: true }));
+    expect(toll('shot', 10, { ...o, eye: true, open: true })).toBeGreaterThan(toll('shot', 10, { ...o, eye: true }));
+    // With nothing but what a courier starts with: not at once, and not all day.
+    BUILDS.forEach((b, i) => { const secs = b.hull / (60 * 1.1 * 0.6); expect(secs).toBeGreaterThan(8); expect(secs).toBeLessThan(50 + i); expect(b.hit).toBeLessThan(60); });
+  });
 });

@@ -1,5 +1,6 @@
 // Ruins and shrines. Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/ruins.mjs <what>
 //   play [kind ...]             solves each sort of lock with the keys, goes down, opens things, fights, comes out
+//   shrines [kind ...]          does what each sort of shrine asks
 //   vaults [kind ...]           each sort of vault, and its keeper, in pictures
 //   looks [layout[:type] ...]   every layout on a different sort of world, by day and by dusk
 import { play } from './lib/play.mjs';
@@ -146,6 +147,27 @@ export default async (page, shot, base, args) => {
     await page.evaluate(() => see()); await shot('fight-gone');
     const l = await go('fall', async () => { const g = await fresh(); G.armed.kit.hull = 5; G.armed.kit.shield = 0; g.hit(1, new V(0, 0, 1), 3); await run(0.5); const m = G.mode; await run(9); return { m, then: G.mode, state: P.sentry.state }; });
     ok('falls, and is carried off', l?.m === 'dead' && l.then !== 'dead');
+  }
+  if (mode === 'shrines') for (const [n, kind] of (rest.length ? rest : ['circle', 'song', 'bowl', 'lamps']).entries()) {
+    await go('to a shrine', (o) => site('shrine', o), { type: ['terran', 'desert', 'ice', 'ocean'][n] });
+    const b = await go(`a ${kind}`, async (k) => { const W = { circle: 'Circle', song: 'Stones', bowl: 'Shrine', lamps: 'Lamps' }[k]; S.name = S.name.replace(/\w+$/, W); if (k === 'circle') { const { ShrinePlan } = await import('/src/universe/shrineplan.ts'); while (new ShrinePlan(S.seed, S.name, S.tier, () => 0).gift !== 'relic') S.seed = (S.seed + 1) >>> 0; } P.dispose(); G.field.places.delete(S.id); G.field.asked = 0; await until(() => G.field.places.get(S.id)?.ready, 30); window.P = G.field.places.get(S.id); const m = []; P.root.traverse((o) => o.geometry && m.push(o.geometry.index.count / 3)); return { kind: P.plan.kind, gift: P.plan.gift, tris: m.reduce((a, b) => a + b, 0), Y: P.plan.Y }; }, kind);
+    ok('there', b?.kind === kind);
+    await photo(`shrine-${kind}-day`, 9, b.Y + 3.4, 14, 0, b.Y + 1.8, 0);
+    const r = await go(`do ${kind}`, async (k) => {
+      const p = P.plan, t0 = G.time, H = L(p.heart.x, p.heart.y, p.heart.z), to = async (s, near = 1.7) => { const q = L(s.x, s.y, s.z); if (!(await walk(q, near, 12))) { const e = L(s.x * 0.86, s.y + 0.2, s.z * 0.86 + 0.3); G.walker.pos.copy(e); G.walker.vel.set(0, 0, 0); await run(0.2); } face(q); await run(0.1); };
+      G.pack.all.scrapmetal = 1; G.pack.all.iron = 2; delete G.pack.all.keystone; stand(L(0, 0, 13), L(0, 0, 0).sub(L(0, 0, 13)));
+      if (k === 'circle') { await walk(L(0, p.heart.y, 0), 0.9, 20); await until(() => P.done, 12); }
+      if (k === 'song') { await to(p.heart, 1.7); await tap('KeyE'); await run(4); await to(p.spots[(p.tune[0] + 1) % p.spots.length]); await tap('KeyE'); const wrong = P.step; for (const i of p.tune) { await to(p.spots[i]); await tap('KeyE'); await run(0.2); } void wrong; }
+      if (k === 'bowl') { await to(p.heart, 1.3); await keep('KeyE', 1.1); }
+      if (k === 'lamps') for (const s of p.spots) { await to(s, 1.9); await tap('KeyE'); }
+      await run(0.6); const F = G.field.save();
+      return { done: P.done, secs: Math.round(G.time - t0), toasts: toasts(), boon: F.boon ?? null, read: G.hud.readT.textContent, seen: Object.entries(F.sites).filter(([, w]) => w.length === 1 && w[0] === 'seen').length };
+    }, kind);
+    ok(`${kind} is content`, r?.done);
+    await page.evaluate(async () => { await run(2.5); });
+    if (b.gift === 'relic') ok('and gives up its box', await page.evaluate(async () => { const q = P.box.at; await walk(L(q.x, q.y, q.z), 1.8, 10); await keep('KeyE', 1); await run(0.3); return P.box.open; }));
+    await page.evaluate(() => dusk(-0.12)); await photo(`shrine-${kind}-dusk`, -7, b.Y + 2.4, 12, 0, b.Y + 2, 0);
+    if (r?.boon) await go('the blessing holds', async () => { const f = G.walker; f.fuel = 1; const t0 = G.time; G.input.fake('Space', true); let t = 0; await run(0.1); while (f.fuel > 0.02 && t < 12) { await run(0.1); t += 0.1; } G.input.fake('Space', false); return { kind: G.field.save().boon?.kind, jets: +t.toFixed(1), t0 }; });
   }
   done();
 };

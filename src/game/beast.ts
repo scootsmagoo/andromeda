@@ -152,7 +152,7 @@ export class Pet implements Mount {
     this.bank += (lean - this.bank) * damp(3.2, dt);
     // Height for speed, and back again.
     const rise = dir.dot(up), thin = smoothstep(900, 600, high), push = beat * 7.4 * this.strength * thin, drag = (0.0032 * (1 - 0.55 * fold) + brake * 0.02) * s * s + 0.12;
-    s += (-G * rise * (rise > 0 ? 0.82 : 1) + push - drag) * dt;
+    s += (-G * rise * (rise > 0 ? 0.82 : 1 + 0.6 * fold) + push - drag) * dt;
     // Too slow to hold itself up: the nose goes down whether anybody asked or not.
     const slow = smoothstep(8.5, 4, s) * (1 - Math.min(1, beat * 1.4));
     if (slow > 0) { dir.addScaledVector(up, -slow * 1.5 * dt).normalize(); }

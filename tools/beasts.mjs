@@ -1,5 +1,6 @@
 // Beasts: taming them, riding them, and everything they get up to. `node tools/shot.mjs tools/beasts.mjs [part] [...]`
 //   tame [nth ...]     walks up to something on the nth world with something to walk up to, by the keys, until it is ridden
+//   fly                calls something large down out of the sky, rides it off the ground, climbs, dives, glides, lands
 //   look [arche ...]   one of every body plan with the player on it, standing and at a gallop
 import { play } from './lib/play.mjs';
 
@@ -39,7 +40,7 @@ export default async (page, shot, base, args) => {
     window.ARCHES = ['dainty', 'heavy', 'colossus', 'stilt', 'cat', 'biped', 'ostrich', 'sprawler', 'hopper', 'scuttler', 'dome'];
     window.specOf = (arche, seed, limbs) => { const like = G.near.life.everyone.find((s) => s.spec?.g).spec, r = new Rng(seed), H = body.heritage(r); if (limbs) H.limbs = limbs; return { kind: 'ground', spec: { ...like, g: body.genome(arche, H, r), seed, hunts: 0 } }; };
   });
-  const run = (p) => part === 'all' || part === p;
+  const run = (p) => part === 'all' || part === p; void run;
   await page.evaluate(() => {
     /** The nearest one that could be ridden: stands the player `m` metres in front of it. */
     window.meet = async (m = 24, side = 0, arche = null) => {
@@ -68,6 +69,34 @@ export default async (page, shot, base, args) => {
     window.stay = async (wit = 1) => { const p = G.mount, B = p?.buck; if (!B) return 'not being thrown'; let hi = 0; while (G.mount === p && p.buck) { const k = (B.lean * 2 + B.v * 0.7) * wit; G.input.fake('KeyA', k > 0.12); G.input.fake('KeyD', k < -0.12); await run(0.066); hi = Math.max(hi, Math.abs(B.lean)); } G.input.fake('KeyA', false); G.input.fake('KeyD', false); return { secs: F(B.t), of: F(B.secs), hard: F(B.hard), lean: F(hi), thrown: B.thrown, on: G.mount === p }; };
   });
 
+  if (run('fly')) {
+    await go('outside', async () => { for (let i = 0; i < 20; i++) { const r = await outside((d) => d.creatures, 0.55, i); if (/soarer/.test(r.kinds)) return r; } return 'none'; });
+    await go('stock', () => { for (const k of ['berry', 'fibre', 'resin', 'egg', 'frost', 'sulphur', 'copper', 'silicate']) G.pack.add(k, 6); });
+    await go('look up', async () => {
+      window.W1 = null; for (let i = 0; i < 80 && !W1; i++) { let bd = 1e9; WILD.around(G.near.life, G.walker.pos, 40, 700, (w, d) => { if (w.up && d < bd) { bd = d; window.W1 = w; } }); if (!W1) { stand(G.walker.pos.clone().addScaledVector(G.walker.fwd, 260), G.walker.fwd); await run(1); } }
+      if (!W1) return 'nothing up there'; const a = W1.at(new V()), u = a.clone().normalize(); stand(a.clone().addScaledVector(G.walker.fwd, -90), G.walker.fwd);
+      const t = await until(() => { face(W1.at(new V())); return /Put down/.test(document.querySelector('.hud-prompt').textContent); }, 20); return { name: W1.name, kind: W1.build.spec.shape.kind, size: F(W1.size), d: F(W1.at(new V()).distanceTo(G.walker.pos)), t, says: document.querySelector('.hud-prompt').textContent };
+    });
+    await look('fly-lure');
+    await go('put it down', async () => { let n = 0; for (; n < 8 && !ranch().taming.bait; n++) await keep('KeyE', 1.4, () => face(W1.at(new V()))); return { n, toasts: toasts(), bait: !!ranch().taming.bait }; });
+    await go('coming', async () => { const t = await until(() => { face(W1.at(new V())); return !W1.up; }, 50); return { t, d: F(W1.at(new V()).distanceTo(G.walker.pos)), says: toasts() }; }); await look('fly-down');
+    await go('befriend', () => befriend(W1, 120)); await go('stay', () => stay(1)); await look('fly-won');
+    ok('something with wings is ours', await page.evaluate(() => !!G.mount?.flies && !G.mount.buck));
+  }
+  if (run('fly') || part === 'wings') {
+    if (part === 'wings') { await go('outside', () => outside()); await go('made', async (k) => { const A = await import('/src/render/life-air.ts'), { Rng } = await import('/src/core/rng.ts'), coat = { a: [0.2, 0.12, 0.06], b: [0.04, 0.025, 0.02], belly: [0.5, 0.42, 0.3], glow: [0, 0, 0] }; const p = await beast({ kind: 'air', spec: { plan: 'soarer', shape: A.wingShape(k, 2, new Rng(5)), coat, pattern: 0.4, glow: 0, size: 3, group: [1, 2], often: 1, hours: 'day', alt: [50, 90], lands: false, water: false, darts: false, shy: 20, voice: 0.3 } }, 3, 9, { seed: 4 }); beside(p, 1, 5, 0.5); return { half: F(p.steed.half), back: F(p.steed.back), stand: F(p.steed.stand) }; }, more[0] ?? 'feather'); await look('wing-ground'); await go('on', async () => { window.EYE = null; await run(0.3); return G.outdoors.ride([...ranch().pets.values()][0]); }); }
+    const state = () => page.evaluate(() => { const p = G.mount; return p && { v: F(p.speed), high: F(p.high), wind: F(p.wind), wing: !!p.wing, bank: F(p.bank) }; });
+    const side = (r = 1, off = 6, hi = 0.5, fore = 0) => page.evaluate(([r, off, hi, fore]) => { lens(G.mount); beside(G.mount, r, off, hi, fore); G.step(1e-5); }, [r, off, hi, fore]), eye = () => page.evaluate(() => { window.EYE = null; });
+    await go('seat', async () => { await run(0.5); }); await side(1, 5, 0.6); await look('wing-sit'); await eye();
+    await go('take off', async () => { await tap('Space'); await run(1.2); }); console.log(await state()); await look('wing-off'); await side(1, 6, 0.5, 1); await look('wing-off-side'); await eye();
+    await go('climb', async () => { G.input.fake('KeyW', true); G.input.fake('Space', true); await run(9); G.input.fake('Space', false); await run(0.5); }); console.log(await state()); await look('wing-climb');
+    await go('level', async () => { await run(3); }); console.log(await state()); await look('wing-level');
+    await go('turn', async () => { G.input.fake('KeyD', true); await run(1.6); G.input.fake('KeyD', false); }); console.log(await state()); await look('wing-turn'); await side(1, 7, 1.5, 3); await look('wing-turn-side'); await eye();
+    await go('glide', async () => { G.input.fake('KeyW', false); await run(6); }); console.log(await state()); await look('wing-glide');
+    await go('dive', async () => { G.input.fake('KeyC', true); await run(1.6); }); console.log(await state()); await look('wing-dive'); await side(1, 6, 0.4, 1); await look('wing-dive-side'); await eye(); await go('pull up', async () => { G.input.fake('KeyC', false); await run(2); }); console.log(await state());
+    await go('land', async () => { G.input.fake('KeyS', true); let t = 0; while (G.mount?.wing && t < 60) { await run(0.5); t += 0.5; if (G.mount?.wing && G.mount.high < 4) G.mount.tilt = -0.1; else if (G.mount) G.mount.tilt = -0.5; } G.input.fake('KeyS', false); await run(1); return { t, on: !!G.mount, says: toasts() }; }); console.log(await state()); await look('wing-landed');
+    ok('landed with somebody still on it', await page.evaluate(() => !!G.mount && !G.mount.wing));
+  }
   if (part === 'worlds') for (let i = 0; i < 14; i++) await go('outside', (n) => outside((d) => d.creatures, 0.55, n), i);
   if (part === 'look') {
     await go('outside', () => outside());
@@ -92,6 +121,5 @@ export default async (page, shot, base, args) => {
     await go('stay', () => stay(1)); await look(`tame${nth}-won`);
     ok('it is ours', await page.evaluate(() => ranch().stable.list.length === N0 + 1 && G.mount?.rec === ranch().stable.list.at(-1)));
   }
-  void run;
   done();
 };

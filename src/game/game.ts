@@ -2464,7 +2464,7 @@ export class Game {
     const mu = p.clone().sub(b.pos).normalize().dot(b.sunDir);
     this.audio.update(dt, {
       mode: this.mode === 'helm' || this.mode === 'dead' || this.cars.at ? 'ship' : this.mode, throttle: this.cars.at ? 0.12 + Math.min(0.5, Math.abs(this.cars.speed) / 200) : this.mode === 'helm' ? Math.abs(this.command.throttle) * 0.7 : this.ship.throttle, boost: f.boost, pulse: f.pulse, speed: f.speed, air: dens,
-      wind: this.near ? dens * clamp(0.25 + (alt - 200) / 4000, 0.15, 0.8) : 0,
+      wind: this.near ? dens * clamp(0.25 + (alt - 200) / 4000 + (this.mount ? (this.mount.speed / 45) ** 2 : 0), 0.15, 0.95) : 0,
       water: b.def.ocean && alt < 60 ? 1 - smoothstep(4, 45, alt) : 0,
       night: alt < 50_000 ? 1 - smoothstep(-0.15, 0.1, mu) : 0,
       life: alt < 20_000 ? Math.max(this.near?.life.sound().calls ?? 0, b.def.flora ? 0.4 : 0) : 0,

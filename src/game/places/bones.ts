@@ -85,7 +85,7 @@ export class Bones implements Place {
     })());
     const floor = (x: number, z: number) => s.ground(x, z) - this.sag(x, z);
     this.box = new Box(c.world, body.lit, this.group, 'chest', { at: [SKULL.x - 3.4, floor(SKULL.x - 3.4, -0.5) - 0.02, -0.5], turn: 1.35, seed: site.seed ^ 0x501, tier: Math.min(3, site.tier + 1) as 2 | 3, table: 'relic', name: 'Chest behind the teeth', title: 'Kept in the skull', open: c.has(site, 'skull'), done: () => c.done(site, 'skull') });
-    this.lamp = { pos: s.global(SKULL.x - 3.2, y0 + 2.6, 0.6, V()), rgb: [0.5, 1.5, 1.35], reach: 7 };
+    this.lamp = { pos: s.global(SKULL.x - 3.2, y0 + 2.6, 0.6, V()), rgb: [0.9, 2.8, 2.4], reach: 13 };
     litter(c.touch.loose, this, site.seed, 13, (i) => { const q = new Rng(hash32(site.seed, i, 0xb0)), x = q.range(-22, 36), z = q.range(4, 13) * (q.chance(0.5) ? 1 : -1); return s.global(x, s.ground(x, z), z, V()); }, ['bone', 'bone', 'bone', 'bone', 'rock', 'limb'], { scale: 1.25 });
   }
   private gone = false;

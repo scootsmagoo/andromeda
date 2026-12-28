@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { freshField } from '../src/game/field-save';
+import { findKind } from '../src/game/finds';
 import { Ring, TURN } from '../src/game/lockring';
 import { LOOSE, throwHurt, throwSpeed, type LooseKind } from '../src/game/loose';
+import { skullSdf } from '../src/game/places/bones';
+import { spoutAt, spoutHeight } from '../src/game/places/geyser';
 import { REGROW, Touched } from '../src/game/touched';
 import { body, knock, tumble, under, wake, type Ground } from '../src/game/tumble';
 
@@ -86,5 +89,28 @@ describe('touched', () => {
     const save = freshField(); let clock = 100; const T = new Touched(() => save, () => clock);
     expect(T.grown(5)).toBe(1); T.pick(5); expect(T.grown(5)).toBe(0); clock += REGROW / 2; expect(T.grown(5)).toBeCloseTo(0.5, 1); clock += REGROW; expect(T.grown(5)).toBe(1);
     T.pick(6); expect(save.picked!.length).toBe(1);
+  });
+});
+
+describe('wonders and finds', () => {
+  it('a vent keeps to its timetable, and says when it goes next', () => {
+    for (let seed = 1; seed < 9; seed++) for (const i of [0, 1, 3]) for (const t of [0, 11.5, 400, 9000.25]) {
+      const q = spoutAt(seed, i, t);
+      expect(q.from).toBeLessThanOrEqual(t); expect(q.from + q.every).toBeGreaterThan(t); expect(q.last).toBeLessThan(q.every * 0.4);
+      expect(spoutAt(seed, i, q.from + q.every + 0.01).from).toBeCloseTo(q.from + q.every, 4);
+    }
+  });
+  it('goes higher where there is less holding it down, within reason', () => {
+    expect(spoutHeight(1.5, true)).toBeGreaterThan(spoutHeight(9.8, true)); expect(spoutHeight(0.1, true)).toBeLessThan(80); expect(spoutHeight(9.8, false)).toBeLessThan(spoutHeight(9.8, true));
+  });
+  it('the skull is hollow, with a way in and bone over it', () => {
+    expect(skullSdf(-3.4, 1.2, -0.5)).toBeGreaterThan(0.3); // room for a chest
+    let bone = false; for (let y = 1.5; y < 12; y += 0.1) bone ||= skullSdf(-3, y, 0) < 0;
+    expect(bone).toBe(true); expect(skullSdf(0, 30, 0)).toBeGreaterThan(10);
+  });
+  it('the same ground always has the same thing on it, and some of it has nothing', () => {
+    const all = Array.from({ length: 400 }, (_, i) => findKind(i * 7919, 'barren'));
+    expect(all).toEqual(Array.from({ length: 400 }, (_, i) => findKind(i * 7919, 'barren')));
+    const none = all.filter((k) => k === null).length; expect(none).toBeGreaterThan(20); expect(none).toBeLessThan(110); expect(new Set(all).size).toBeGreaterThan(6);
   });
 });

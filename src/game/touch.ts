@@ -99,7 +99,7 @@ export class Touch {
     const f = this.fight(w), on = w.on, L = SMALL_ARM.lobber;
     if (!f) { this.c.audio.boom(18, 1); this.c.shake(0.8); return; }
     const p = f.toLocal(at.clone().applyQuaternion(on.quat).add(on.pos), V()), up = f.dirToLocal(on.up(at, V()).applyQuaternion(on.quat), V());
-    f.munitions.burst(L, p.addScaledVector(up, 0.2), up, 5.2, 95, 11, 1.5);
+    f.munitions.burst(L, p.addScaledVector(up, 0.5), up, 5.2, 95, 11, 1.5);
   }
   /** Sticks a blasting charge to something. */
   charge(at: V3, then: () => void) {

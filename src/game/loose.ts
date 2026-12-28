@@ -143,7 +143,8 @@ export class Loose {
     const mesh = new THREE.Mesh(propGeo(kind, o.look ?? 0), o.tint ? tintMat(this.world, S.lit, o.tint) : thingMat(this.world, S.lit).mat);
     mesh.scale.setScalar(z); mesh.castShadow = mesh.receiveShadow = true; S.root.add(mesh);
     const b = body(shape, p), t: LooseThing = { kind, make, b, mesh, o, hp: make.hp ?? Infinity, fuse: -1, gone: false, flown: 99, struck: new Set(), quiet: 0, t: null as never };
-    t.t = { key: t, mid: b.pos, r: shape.r * 1.25, get dead() { return t.gone; }, blow: (x) => this.blow(t, x) };
+    // The heavy ones count as ground, so a blast has to see the lid: the middle is out of sight inside itself.
+    const lid = V(), over = (q: V3) => lid.copy(q).addScaledVector(U.copy(this.up(q)), under(b, U) + 0.2); t.t = { key: t, get mid() { return shape.mass < 16 ? b.pos : over(b.pos); }, r: shape.r * 1.25, get dead() { return t.gone; }, blow: (x) => this.blow(t, x) };
     S.list.push(t);
     return t;
   }
@@ -291,7 +292,7 @@ export class Loose {
 
   // ---- For the ground and the weapons
 
-  /** Out of doors, crates are for standing on. Planet axes. */
+  /** Out of doors, crates are for standing on. Planet axes, and measured from the middle of the planet. */
   floor(p: V3): number {
     const S = this.out;
     if (!S || this.room) return -Infinity;

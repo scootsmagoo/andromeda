@@ -130,6 +130,7 @@ export class Draft {
   mark(x: number, y: number, z: number, r: number, w: number, h: number, art: Art, ch: number = CH.script, rx = 0) { this.pieces.push({ t: 'mark', x, y, z, r, k: S.slab, w, h, art, ch, rx }); }
   /** Earth, sand or snow that has blown up against something. */
   mound(x: number, z: number, a: number, b: number, h: number, r = 0) {
+    a *= 1.3; b *= 1.3; h *= 0.72;
     if (this.kept(x, z, Math.max(a, b))) return;
     const y = Math.max(this.stone.floor(x, this.ground(x, z) + 0.8, z, 0.6), this.ground(x, z)) - 0.25;
     this.mounds.push({ x, z, r, a, b, h, y });

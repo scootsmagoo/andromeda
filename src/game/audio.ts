@@ -1067,4 +1067,36 @@ export class Audio {
     this.tone('sine', 41, 30, t, 0.03, 3.2, 0.28, { hall: 0.3 });
     this.hiss(true, 'bandpass', 220, 640, 4, t + 0.5, 3, 3.5, 0.3, 0.8);
   }
+  // ---- Old stone. `near` is 0 to 1 throughout.
+  /** One note out of a rock. */
+  chime(midi: number, near: number, long = 1, pan = 0) {
+    const t = this.now();
+    if (t === null || near < 0.02) return;
+    for (const [k, v, d] of [[1, 0.11, 2.2], [2.01, 0.035, 1.3], [3.02, 0.012, 0.7], [0.5, 0.05, 1.6]] as const) this.tone(k < 1 ? 'triangle' : 'sine', hz(midi) * k, hz(midi) * k * 0.999, t, 0.008, d * long, v * near, { hall: 0.7, pan });
+    this.hiss(false, 'bandpass', 2600, 1500, 1.4, t, 0.001, 0.03, 0.05 * near, 0.1, pan);
+  }
+  /** Something heavy being dragged over something else that is heavy. */
+  grind(near: number, secs: number) {
+    const t = this.now();
+    if (t === null || near < 0.02) return;
+    this.hiss(true, 'lowpass', 240, 420, 0.8, t, 0.25, secs, 0.85 * near, 0.35); this.hiss(false, 'bandpass', 620, 380, 2.2, t, 0.3, secs * 0.9, 0.07 * near, 0.2);
+    for (let i = 0, n = Math.ceil(secs * 7); i < n; i++) this.hiss(false, 'bandpass', rand(300, 900), rand(160, 340), 1.8, t + 0.1 + (i / n) * secs * 0.85 + rand(0, 0.08), 0.004, rand(0.05, 0.16), rand(0.05, 0.15) * near, 0.25, rand(-0.3, 0.3));
+    this.tone('sine', 48, 38, t, 0.3, secs, 0.24 * near); this.tone('sine', 66, 30, t + secs * 0.92, 0.004, 0.5, 0.34 * near, { hall: 0.3 });
+  }
+  /** The hum old places have when nobody else is talking. */
+  drone(midi: number, near: number, secs = 7) {
+    const t = this.now();
+    if (t === null || near < 0.02) return;
+    for (const [k, v] of [[1, 0.1], [1.5, 0.035], [2.004, 0.03], [3.01, 0.008]] as const) this.tone('sine', hz(midi) * k, hz(midi) * k * rand(0.997, 1.003), t + rand(0, 0.5), secs * 0.35, secs * 0.4, v * near, { hold: secs * 0.3, hall: 0.8, pan: rand(-0.4, 0.4) });
+  }
+  /** An old machine: waking, winding itself up for something, or letting go of it. */
+  machine(what: 'wake' | 'wind' | 'beam' | 'step' | 'stop', near: number, secs = 1) {
+    const t = this.now();
+    if (t === null || near < 0.02) return;
+    if (what === 'wake') { this.tone('sawtooth', 38, 92, t, 0.9, 0.7, 0.13 * near, { cut: 700, hall: 0.4, hold: 0.4 }); [60, 63, 69].forEach((n, i) => this.tone('triangle', hz(n), hz(n), t + 0.7 + i * 0.22, 0.01, 0.7, 0.07 * near, { hall: 0.6 })); this.grind(near * 0.5, 1.2); }
+    else if (what === 'wind') { this.tone('sawtooth', 150, 620, t, secs * 0.9, 0.08, 0.05 * near, { cut: 2200, hall: 0.3 }); this.tone('sine', 300, 1500, t, secs * 0.95, 0.06, 0.06 * near, { hall: 0.3 }); }
+    else if (what === 'beam') { this.tone('sawtooth', 210, 204, t, 0.02, 0.2, 0.09 * near, { cut: 2600, hold: secs, hall: 0.3 }); this.tone('square', 417, 410, t, 0.02, 0.2, 0.035 * near, { cut: 3000, hold: secs }); this.hiss(false, 'bandpass', 3400, 3000, 1.4, t, 0.02, secs + 0.2, 0.08 * near, 0.2); }
+    else if (what === 'step') { this.tone('sine', 92, 40, t, 0.003, 0.16, 0.28 * near); this.hiss(false, 'bandpass', 900, 400, 1.3, t, 0.002, 0.09, 0.12 * near, 0.1); this.tone('triangle', rand(380, 460), 300, t, 0.003, 0.06, 0.02 * near, { hall: 0.2 }); }
+    else { this.tone('sawtooth', 320, 28, t, 0.01, 1.5, 0.12 * near, { cut: 900, hall: 0.5 }); [69, 63, 57, 50].forEach((n, i) => this.tone('triangle', hz(n), hz(n - 0.4), t + i * 0.16, 0.01, 0.5, 0.06 * near, { hall: 0.7 })); }
+  }
 }

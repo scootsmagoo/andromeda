@@ -255,7 +255,7 @@ export class City {
     else if (f.k !== 'tree') {
       const { soup, bag } = this.street!.loose(o, f, f.k === 'lamp'), s = soup.build(6);
       if (s) { const m = new THREE.Mesh(s, this.street!.mat); m.castShadow = m.receiveShadow = true; g.add(m); }
-      g.add(...bag.meshes(this.rings[0]!.kit, 6, trash).plain);
+      for (const m of bag.meshes(this.rings[0]!.kit, 6, trash).plain) g.add(m);
       g.userData.soup = s;
     }
     g.userData.free = () => { g.removeFromParent(); (g.userData.soup as THREE.BufferGeometry | undefined)?.dispose(); trash.forEach(freeTile); tree?.dispose(); };

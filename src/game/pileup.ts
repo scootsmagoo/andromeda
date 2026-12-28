@@ -564,7 +564,7 @@ export class Pileup {
         const m = b.m, nose = (k: number, h: number) => v0.set(b.x + m[2]! * k + m[1]! * h, b.y + m[5]! * k + m[4]! * h, b.z + m[8]! * k + m[7]! * h);
         const smoke = c.blown ? 5 * Math.exp(-c.age * 0.04) : c.fuse > 0 ? 9 : c.hp < 45 ? (45 - c.hp) / 9 : 0;
         if (Math.random() < smoke * dt) { nose(c.blown ? 0 : 1.7, 0.4); this.fx.put(Puff.Smoke, v0.x, v0.y, v0.z, b.vx * 0.35, 1.4 + Math.random(), b.vz * 0.35, c.blown || c.fuse ? 1.3 : 0.7); }
-        if ((c.fuse > 0 || (c.blown && c.age < 14)) && Math.random() < 22 * dt) { nose((c.blown ? 2 * Math.random() - 1 : 1.2 + Math.random() * 0.9) * 1.1, 0.35); this.fx.put(Puff.Fire, v0.x + (Math.random() - 0.5), v0.y, v0.z + (Math.random() - 0.5), b.vx * 0.6, 1.6, b.vz * 0.6, c.blown ? 0.8 : 0.95); }
+        if ((c.fuse > 0 || (c.blown && c.age < 14)) && Math.random() < 22 * dt) { nose((c.blown ? 2 * Math.random() - 1 : 1.2 + Math.random() * 0.9) * 1.1, 0.35); this.fx.put(Puff.Fire, v0.x + (Math.random() - 0.5), v0.y, v0.z + (Math.random() - 0.5), b.vx * 0.6, 1.6, b.vz * 0.6, c.blown ? 0.6 : 0.55); }
       }
       if (c.is !== 'loose') continue;
       if (d > 280 || (c.age > 40 && d > 75) || (wrecks > WRECKS && d > 40 && c.age > 3)) { this.drop(c); wrecks--; }

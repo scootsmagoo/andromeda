@@ -8,7 +8,6 @@ import type { Vector3 } from 'three';
 export interface RoadHooks {
   scene: () => Scene;
   toast(title: string, sub: string): void;
-  read(name: string, line: string): void;
   tell(text: string): void;
   /** Takes armour off, shield first. Never the last of it. */
   hurt(n: number): void;
@@ -31,7 +30,7 @@ export class RoadSense {
   constructor(private C: Cars, private g: RoadHooks) {
     const P = C.pile;
     P.scene = g.scene;
-    P.onSay = (f, hit) => { if (this.spoke > 0) return; this.spoke = 5; g.read(hit ? 'Somebody you have met' : 'Somebody you nearly met', shout(f.seed, hit)); };
+    P.onSay = (f, hit) => { if (this.spoke > 0) return; this.spoke = 5; g.toast(shout(f.seed, hit), hit ? 'Somebody you have met' : 'Somebody you nearly met'); };
     P.onDamage = (what) => { const n = what === 'person' ? 4 : what === 'car' ? 2 : 1; this.score += n; this.count++; this.quiet = 0; };
     P.onKnock = (v, hard) => { g.shove(v, hard); if (hard > 0.4) g.hurt(6 + hard * 16); this.bump = 1; };
     P.onDoomed = (c) => { g.toast(`The ${modelName(c.seed)} has had enough`, 'It is about to go up. Press E and get well away.'); };
@@ -50,10 +49,10 @@ export class RoadSense {
     this.score = Math.max(0, this.score - dt * 0.05);
     // Whoever is on the beat gets there once it has gone quiet.
     if (this.score > 13 && this.quiet > 2.5 && this.word <= 0 && !C.doomed) {
-      const fine = Math.min(this.g.purse(), Math.min(160, 25 + Math.round(this.score) * 3)), n = this.count;
+      const fine = Math.min(this.g.purse(), Math.min(90, 15 + Math.round(this.score) * 2)), n = this.count;
       this.word = 80; this.score = 3; this.count = 0; this.since = 0;
-      this.g.read('A constable, in passing', CONSTABLE[(n * 7 + Math.round(fine)) % CONSTABLE.length]!.replace('{n}', String(n)));
-      if (fine > 0) { this.g.pay(fine); this.g.toast('Reckless driving', `Fined ${fine} credits. You may keep the bollard.`); }
+      this.g.toast(CONSTABLE[(n * 7 + Math.round(fine)) % CONSTABLE.length]!.replace('{n}', String(n)), fine > 0 ? `A constable, in passing. Reckless driving, ${fine} credits` : 'A constable, in passing. The fine is waived, on account of your pockets');
+      if (fine > 0) this.g.pay(fine);
     }
     this.since += dt;
   }

@@ -235,7 +235,7 @@ export class Game {
           if (this.locals.bazaar?.body === b) this.locals.bazaar.boxes(add);
         },
       }),
-      toast: (t, s) => this.hud.toast(t, s), read: (n, l) => this.hud.read(n, l), tell: (t) => this.tell(t),
+      toast: (t, s) => this.hud.toast(t, s), tell: (t) => this.tell(t),
       hurt: (n) => { const k = this.armed.kit, s = Math.min(k.shield, n); k.shield -= s; k.hull = Math.max(Math.min(k.hull, 12), k.hull - (n - s)); k.quiet = 0; this.armed.hurt = Math.min(1, this.armed.hurt + 0.2 + n * 0.02); },
       shove: (v, hard) => this.walker?.shove(v, hard), eject: () => { if (this.cars.at) this.getOut(); },
       purse: () => this.save.purse.credits, pay: (n) => { this.deals.earn(-n); storeSave(this.save); },

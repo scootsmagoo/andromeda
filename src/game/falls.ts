@@ -118,13 +118,13 @@ export class Falls {
         b.set(a.x + h.off.x, 0, a.z + h.off.z); b.y = this.floor(b.x, a.y + 0.6, b.z); h.off.y = b.y - a.y;
       } else {
         // Back to whatever it was they were doing.
-        const l = Math.hypot(h.off.x, h.off.z), pace = Math.min(l / Math.max(dt, 1e-3), h.limp ? 1.15 : l > 4 ? 2.2 : 1.5);
+        const l = Math.hypot(h.off.x, h.off.z), pace = Math.min(l / Math.max(dt, 1e-3), h.limp ? 1.15 + clamp((h.t - 5) * 0.2, 0, 2) : 1.5 + clamp(h.t * 0.2, 0, 1.6));
         if (l < 0.03 || l > 120) { this.stop(f); continue; }
         const go = (pace * dt) / l; h.off.x -= h.off.x * go; h.off.z -= h.off.z * go;
         h.speed = pace;
         q1.copy(NONE);
         if (l > 0.3) { b.set(-h.off.x, 0, -h.off.z).normalize(); this.patch.way(b, b); h.face.lerp(b, damp(6, dt)).normalize(); } else h.face.lerp(f.face, damp(5, dt)).normalize();
-        if (h.limp) { const w = Math.sin(h.t * 5.2); A[9] = 0.1 + 0.07 * w; A[10] = 0.12 * w; A[8] = 0.07 + 0.07 * Math.max(0, w); A.set([0.24, 0.98, 0.12, 0.8], 0); }
+        if (h.limp) { const w = Math.sin(h.t * 5.2), k = clamp(1.6 - h.t * 0.08, 0, 1); A[9] = k * (0.1 + 0.07 * w); A[10] = k * 0.12 * w; A[8] = k * (0.07 + 0.07 * Math.max(0, w)); A.set([0.24, 0.98, 0.12, 0.8 * k], 0); }
         b.set(a.x + h.off.x, 0, a.z + h.off.z); b.y = this.floor(b.x, a.y + 0.6, b.z); h.off.y = b.y - a.y;
       }
       this.patch.out(b, h.pos);

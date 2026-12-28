@@ -15,6 +15,7 @@ import type { World } from './world';
 
 export interface AndroidPose {
   /** 0 to 1: both arms out in front, round something; and sitting on something. */ carry?: number; sit?: number;
+  /** On something's back: how much, half its width under the legs in metres, whether it is so wide that the legs go out in front, how far they lean out sideways (radians, + left) and forwards, and one hand up. */ ride?: { k: number; wide: number; broad: boolean; lean: number; fore: number; whoop: number } | null;
   /** m/s over ground. */
   speed: number;
   /** -1 left to 1 right. */
@@ -948,6 +949,7 @@ export class Android {
     this.waveOver(o, dt, time);
     this.readout(o, dt, p);
     this.handful(o, dt, p);
+    this.astride(o, dt, p);
     this.shoulder(o, dt, p);
     this.solve(o, p, dt);
     this.wield(o, time, p);
@@ -1201,6 +1203,22 @@ export class Android {
 
   private sat = 0;
   /** Arms round a crate; and a seat that has been waiting for somebody. */
+  private rode = 0; private how: NonNullable<AndroidPose['ride']> | null = null;
+  /** Astride: a knee either side and both hands on whatever there is to hold. */
+  private astride(o: Float32Array, dt: number, p: AndroidPose) {
+    if (p.ride) this.how = p.ride;
+    this.rode += ((p.ride?.k ?? 0) - this.rode) * damp(12, dt);
+    const s = this.rode, r = this.how;
+    if (s < 0.002 || !r) return;
+    const set = (i: number, v: number) => { o[i] = lerp(o[i]!, v, s); }, f = clamp(r.fore, -0.5, 0.9);
+    set(C.px, 0); set(C.py, -0.44); set(C.pz, 0); set(C.pPitch, -0.06 - f * 0.42); set(C.pYaw, 0); set(C.pRoll, r.lean * 0.5); set(C.sPitch, -0.05 - f * 0.4); set(C.sYaw, 0); set(C.sRoll, r.lean * 0.6); set(C.hPitch, 0.08 + f * 0.6); set(C.hRoll, -r.lean * 0.6);
+    for (const side of [1, -1]) {
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, w = Math.min(r.wide, 0.46);
+      const leg = r.broad ? [side * 0.2, 0.3, -0.62, -0.25, -side * 0.12, 0.12, 0] : [side * (w + 0.085), -0.1 + w * 0.18, -0.13 - w * 0.1, -0.12, -side * 0.22, 0.75 + w * 0.5, 0], up = side > 0 ? r.whoop : 0;
+      const arm = [lerp(0.62 + f * 0.25, 2.5, up), lerp(0.05, 0.5, up), lerp(0.12, 0, up), lerp(0.62 - f * 0.25, 0.5, up), 0, 0, lerp(0.75, 0.2, up)];
+      for (let i = 0; i < 7; i++) { set(L + i, leg[i]!); if (!(side > 0 && this.waveAmt > 0.3)) set(A + i, arm[i]!); }
+    }
+  }
   private handful(o: Float32Array, dt: number, p: AndroidPose) {
     const c = p.carry ?? 0;
     if (c > 0.002) { const to = [0.72, 0.1, 0.34, 1.12, 0, 0, 0.5]; for (const A of [C.armR, C.armL]) for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, c); }

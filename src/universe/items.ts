@@ -40,6 +40,10 @@ export const ITEMS: readonly Item[] = [
   it('patch', 'Repair patch', 'supply', 45, [0.55, 0.5, 0.44], 'Goes over the hole. Mends the android under it.'),
   it('charge', 'Shield charge', 'supply', 60, [0.12, 0.4, 0.75], 'One good shield, in a tin.', 0.6),
   it('fuelcan', 'Jet fuel', 'supply', 30, [0.55, 0.2, 0.04], 'Fills the jetpack. Do not drink.'),
+  it('saddle', 'Saddle', 'supply', 160, [0.26, 0.12, 0.05], 'Fits anything with a back, after some discussion.'),
+  it('panniers', 'Saddlebags', 'supply', 90, [0.24, 0.2, 0.12], 'Room for lunch, and for whatever it digs up.'),
+  it('beastlamp', 'Saddle lamp', 'supply', 110, [0.7, 0.42, 0.14], 'So that others can see you coming, and it can see where.', 0.5),
+  it('blanket', 'Saddle blanket', 'supply', 60, [0.42, 0.1, 0.06], 'Woven by an android. Very even.'),
   it('bomb', 'Blasting charge', 'supply', 90, [0.6, 0.12, 0.04], 'For rock. Mostly for rock.', 0.2),
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i])) as Record<string, Item>;

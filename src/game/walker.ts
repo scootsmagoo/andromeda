@@ -26,6 +26,8 @@ export class Walker {
   jetting = false;
   /** Camera over the shoulder. */
   third = true;
+  /** How gently they go about it: 1 is ordinary, less is for getting near something that would rather they did not. And how far down they keep. */
+  soft = 1; low = 0;
   /** 0 hands free to 1 gun up: the body squares to the view and the camera moves in. */
   ready = 0;
   aiming = 0;
@@ -118,7 +120,7 @@ export class Walker {
 
     const wish = V().addScaledVector(this.fwd, inp.z).addScaledVector(right, inp.x);
     if (wish.lengthSq() > 1) wish.normalize();
-    const pace = this.swimming ? 2.6 : inp.sprint ? 9.5 : 4.8;
+    const pace = this.swimming ? 2.6 : inp.sprint ? 9.5 : 4.8 * this.soft;
     wish.multiplyScalar(pace);
     const vy = this.vel.dot(up);
     const flat = this.vel.clone().addScaledVector(up, -vy);
@@ -220,7 +222,7 @@ export class Walker {
     // Nobody looks straight behind themselves for long.
     p.lookYaw = Math.abs(yaw) > 2 ? 0 : clamp(yaw, -1.2, 1.2);
     p.lookPitch = clamp(this.pitch, -0.7, 0.7);
-    p.crouch = this.squash;
+    p.crouch = Math.max(this.squash, this.low);
   }
 
   /** Feet in world space. */

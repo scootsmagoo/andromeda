@@ -43,9 +43,13 @@ const shield: Draw = (k) => R(8, 5, 16, 23, 3, '#4a4d55') + R(8, 5, 16, 4, 2, '#
 const can: Draw = (k) => P('M7 9h14l4 4v15H7Z', k.c) + P('M7 9h3v19H7Z', k.hi) + L('M10 9V5h8v4', k.lo, 2.4) + L('M11 14l10 10 M21 14 11 24', k.lo, 1.8) + P('M21 9l4 4 2.4-2.4-3.4-3Z', k.hi);
 const bomb: Draw = (k) => R(7, 11, 5.6, 17, 1.6, k.c) + R(13.2, 11, 5.6, 17, 1.6, k.c) + R(19.4, 11, 5.6, 17, 1.6, k.c) + [7, 13.2, 19.4].map((x) => R(x + 0.8, 11, 1.4, 17, 0.7, k.hi)).join('') + R(6, 17, 20, 4, 0.8, '#2b2a2e') + L('M16 11C16 6 20 8 21 4', '#cfc9bd', 1.4) + O(21.4, 3.8, 1.8, '#ffd28a');
 
+const saddle: Draw = (k) => P('M4 9c4 0 5 4 11 4s8-4 9-8c3 0 5 2 4 5-2 5-5 9-8 10l-9 1C7 20 4 15 4 9Z', k.c) + P('M4 9c4 0 5 4 11 4s8-4 9-8l2 1c-1 5-5 10-11 10S6 14 4 9Z', k.hi, 'opacity=".5"') + L('M14 20v6M12 26h5v3h-5Z', k.lo, 1.6);
+const bags: Draw = (k) => R(3, 12, 11, 15, 3, k.c) + R(18, 12, 11, 15, 3, k.c) + P('M3 13h11v6H3ZM18 13h11v6H18Z', k.hi, 'opacity=".55"') + L('M9 12C10 4 22 4 23 12M8.5 19v4M23.5 19v4', k.lo, 1.8);
+const lantern: Draw = (k) => L('M11 8a5 5 0 0 1 10 0', k.lo, 1.8) + R(9, 8, 14, 3, 1, k.lo) + R(10, 11, 12, 13, 2, k.c) + O(16, 17.5, 3.6, k.hi) + R(9, 24, 14, 3, 1, k.lo);
+const cloth: Draw = (k) => P('M5 7 26 4 28 23 8 28Z', k.c) + L('M6 11 26.5 8M7.5 23.5 27.6 19.5', k.hi, 2) + L('M9 18l3-3 3 2 3-3 3 2 3-3', k.lo, 1.6);
 const DRAWN: Record<string, Draw> = {
   iron: lump, copper: nuggets, silicate: slab, frost: crystal, sulphur: crystal, titanium: lump, cobalt: nuggets, gold: nuggets, uranium: lump, lumen: crystal, voidglass: crystal,
-  scrapmetal: gear, wiring: wire, circuit: board, powercell: cell, coil, shard, idol, mask, keystone: key, songbox: box, fibre: leaf, berry, resin: drop, egg, chitin: plate, gland, log: page, chart, patch, charge: shield, fuelcan: can, bomb,
+  scrapmetal: gear, wiring: wire, circuit: board, powercell: cell, coil, shard, idol, mask, keystone: key, songbox: box, fibre: leaf, berry, resin: drop, egg, chitin: plate, gland, log: page, chart, patch, charge: shield, fuelcan: can, bomb, saddle, panniers: bags, beastlamp: lantern, blanket: cloth,
 };
 const KIND: Record<string, Draw> = { ore: lump, salvage: gear, relic: shard, living: leaf, data: page, supply: cell };
 /** The markup of a picture, 32 by 32, for anything on the list of items; things nobody has drawn yet get one that suits their kind. */

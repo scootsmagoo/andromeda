@@ -21,6 +21,20 @@ export default async (page0, shot, base, args) => {
   });
   const go = async (name, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg).catch((e) => `FAILED ${e.message.slice(0, 600)}`); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
   const out = process.env.SHOTS ?? 'shots', snap = async (n) => { writeFileSync(`${out}/${n}.png`, await page.screenshot()); };
+  // Uses it as a person would: open, point, click, go and look at something else, close, hide, switch off.
+  const play = async (want) => {
+    const now = () => page.evaluate(async () => { const g = andromeda, m = document.querySelector('.mini'); await run(0.5); return { open: g.way.big.isOpen, on: m.classList.contains('on'), hud: !g.hud.root.classList.contains('off'), way: g.way.way?.name, legs: g.way.chart.legs, foot: document.querySelector('.cm-foot').innerText, tip: document.querySelector('.cm-tip').innerText, enabled: g.input.enabled, paused: g.paused, scale: g.way.big.lens.s.toFixed(2), mode: g.mode, mark: [...document.querySelectorAll('.mark')].map((e) => e.innerText).join('|').slice(0, 200) }; });
+    const say = async (n) => console.log(n, JSON.stringify(await now()));
+    await page.evaluate(async () => { if (andromeda.mode === 'ship') { await press('KeyE'); await run(1); } await press('KeyI'); }); await page.waitForTimeout(400); await say('open');
+    await page.mouse.move(900, 200); await say('point'); await page.mouse.down(); await page.mouse.up(); await say('click'); await page.mouse.move(700, 560); await now(); await snap(`${want}-play${K > 1 ? '@2' : ''}`);
+    await page.mouse.move(800, 400); await page.mouse.wheel(0, 300); await say('wheel out'); await page.mouse.down(); await page.mouse.move(700, 300, { steps: 4 }); await page.mouse.up(); await say('dragged');
+    await page.click('.cm-list li:nth-child(4) button'); await say('picked shop'); await page.click('.cm-list li:nth-child(4) button'); await say('unpicked');
+    await page.click('.cm-list li:nth-child(4) button'); await page.keyboard.press('Escape'); await page.waitForTimeout(300); await say('esc'); await page.evaluate(() => see()); await page.waitForTimeout(600); await snap(`${want}-played${K > 1 ? '@2' : ''}`);
+    await page.evaluate(() => press('KeyM')); await say('M'); await page.keyboard.press('KeyM'); await say('M again');
+    await page.evaluate(() => press('KeyU')); await say('hidden'); await page.evaluate(() => press('KeyU')); await say('shown');
+    await page.evaluate(() => { andromeda.save.minimap = false; }); await say('off'); await page.evaluate(() => { andromeda.save.minimap = true; }); await say('on');
+    await page.evaluate(async () => { const g = andromeda; await press('KeyI'); g.way.big.close; }); await page.evaluate(() => document.querySelector('.cm-close').click()); await say('closed by button');
+  };
   for (const want of args.length ? args : ['clean']) {
     await go(`land ${want}`, async (want) => {
       const { decodeAddress } = await import('/src/universe/galaxy.ts'), { FACTIONS } = await import('/src/universe/civ.ts'), g = andromeda, [style, world] = want.split('-');
@@ -34,6 +48,7 @@ export default async (page0, shot, base, args) => {
       g.travel(m.key, 'appear'); await run(2); COST.length = 0; return [m.name, m.city?.radius];
     }, want);
     for (const v of (process.env.VIEW ?? 'foot').split(',')) {
+      if (v === 'play') { await play(want); continue; }
       await go(v, async (v) => {
         const g = andromeda; COST.length = 0; if (g.way.big.isOpen) g.closeTown();
         const out = async () => { if (g.mode === 'ship' && g.flight.mode === 'landed') { await press('KeyE'); await run(1); } if (g.cars.at) { await press('KeyE'); await run(0.5); } };

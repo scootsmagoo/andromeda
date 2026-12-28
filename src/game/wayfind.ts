@@ -322,7 +322,7 @@ export class Wayfinder {
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
     if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'You cannot miss it', { x: s.x * R, y: s.y * R, z: s.z * R }); }
     const look = L.look({ face: f, cx, cy, site }), who = FACTIONS[site?.faction ?? G.locals.city!.faction.id]!;
-    this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: site ? `${TEMPER[look.temper]} of ${who.name.replace(/^The /, 'the ')}, on ${b.def.name}` : `One district of ${b.def.name}, which is all town`, limit: site ? { at: site, r: site.radius } : null });
+    this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: site ? `${TEMPER[look.temper]}. ${who.name}, ${b.def.name}` : `One district of ${b.def.name}, which is all town`, limit: site ? { at: site, r: site.radius } : null });
     return null;
   }
   private great(L: CityLayout, face: number, cx: number, cy: number) {

@@ -1,16 +1,17 @@
 // Beasts: taming them, riding them, and everything they get up to. `node tools/shot.mjs tools/beasts.mjs [part] [...]`
+//   tame [nth ...]     walks up to something on the nth world with something to walk up to, by the keys, until it is ridden
 //   look [arche ...]   one of every body plan with the player on it, standing and at a gallop
 import { play } from './lib/play.mjs';
 
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), [part = "all", ...more] = args;
   await page.evaluate(async () => {
-    const body = await import('/src/render/life-body.ts'), { Rng } = await import('/src/core/rng.ts'), B = await import('/src/universe/beasts.ts'), { generateSystem } = await import('/src/universe/system.ts'), { starsNear } = await import('/src/universe/galaxy.ts');
-    window.BEASTS = B; window.ranch = () => G.field.layers.find((l) => l.whistle) ?? null;
+    const body = await import('/src/render/life-body.ts'), { Rng } = await import('/src/core/rng.ts'), B = await import('/src/universe/beasts.ts'), { generateSystem } = await import('/src/universe/system.ts'), { starsNear, decodeAddress, encodeAddress } = await import('/src/universe/galaxy.ts');
+    window.AT = '6PS-7P3-BKO-0'; window.BEASTS = B; window.WILD = await import('/src/game/wild.ts'); window.ranch = () => G.field.layers.find((l) => l.whistle) ?? null;
     /** Out of the ship on the first world that suits, by day, on dry open ground. */
     window.outside = async (want = (d) => d.creatures && d.type === 'terran', sun = 0.55, nth = 0) => {
-      const g = G, w = g.world;
-      for (const s of [w.sys.star, ...starsNear(w.sys.star.pos, 60)]) { const sys = generateSystem(s); for (const [i, d] of sys.planets.entries()) {
+      const g = G, w = g.world, from = decodeAddress(window.AT ?? '') ?? w.sys.star;
+      for (const s of [from, ...starsNear(from.pos, 60)]) { const sys = generateSystem(s); for (const [i, d] of sys.planets.entries()) {
         if (!d.atmosphere || !want(d) || nth-- > 0) continue;
         if (g.walker) { g.board?.(); await run(0.2); }
         if (w.sys.star.seed !== s.seed) g.arrive(s, i); await run(0.5);
@@ -19,7 +20,7 @@ export default async (page, shot, base, args) => {
         hour(b, dir, sun);
         g.put({ key: 'x', name: 'x', kind: 'x', pos: dir.clone().multiplyScalar(R).applyQuaternion(b.quat).add(b.pos), radius: 0, body: b, city: { index: -1, wild: true, seed: 1, name: 'x', faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) } }, true);
         await until(() => f.mode === 'landed', 90); if (g.talk.isOpen) await tap('Escape'); await tap('KeyE'); await until(() => g.mode === 'foot', 12); await until(() => !!ranch(), 10); await run(1);
-        return { world: d.name, type: d.type, mode: g.mode, kinds: g.near.life.everyone.map((s) => `${s.plan} ${s.name} ${s.spec?.g?.arche ?? s.spec?.shape?.kind ?? ''} ${F(s.spec?.size ?? 0)}`) };
+        return { at: encodeAddress(s), world: d.name, type: d.type, mode: g.mode, kinds: g.near.life.everyone.map((s) => `${s.plan} ${s.name} ${s.spec?.g?.arche ?? s.spec?.shape?.kind ?? ''} ${F(s.spec?.size ?? 0)}`) };
       } }
       return 'nowhere';
     };
@@ -39,7 +40,35 @@ export default async (page, shot, base, args) => {
     window.specOf = (arche, seed, limbs) => { const like = G.near.life.everyone.find((s) => s.spec?.g).spec, r = new Rng(seed), H = body.heritage(r); if (limbs) H.limbs = limbs; return { kind: 'ground', spec: { ...like, g: body.genome(arche, H, r), seed, hunts: 0 } }; };
   });
   const run = (p) => part === 'all' || part === p;
+  await page.evaluate(() => {
+    /** The nearest one that could be ridden: stands the player `m` metres in front of it. */
+    window.meet = async (m = 24, side = 0, arche = null) => {
+      const T = ranch().taming, W = G.walker, { around } = WILD; let w = null, bd = 1e9;
+      for (let i = 0; i < 90 && !w; i++) { around(G.near.life, W.pos, 1500, 0, (q, d) => { if (!q.up && d < bd && (!arche || q.build.spec.g?.arche === arche)) { bd = d; w = q; } }); if (!w) { const u = W.pos.clone().normalize(); const p = W.pos.clone().addScaledVector(W.fwd, 260); stand(p, W.fwd.clone().applyAxisAngle(u, i % 8 === 7 ? 1.4 : 0)); await run(1.5); } }
+      if (!w) return null;
+      const at = w.at(new V()), f = w.facing(new V()), u = at.clone().normalize(); stand(at.clone().addScaledVector(f, m).addScaledVector(f.clone().cross(u), side), f.clone().negate()); face(w.at(new V())); await run(0.8); return w;
+    };
+    /** Does what a person with patience does, on the keys alone. Gives back what happened. */
+    window.befriend = async (w, max = 120, stopAt = 'ride') => {
+      const T = ranch().taming, log = [], t0 = G.time; let last = '', worst = 0, went = false;
+      const prompts = () => document.querySelector('.hud-prompt')?.textContent ?? ''; const eye = (o) => { const a = w.at(new V()); face(a.addScaledVector(a.clone().normalize(), w.size * 0.7)); };
+      while (G.time - t0 < max) {
+        if (G.mount?.buck || G.mount) break;
+        const on = T.who === w, n = on ? T.nerve : 0, d = w.at(new V()).distanceTo(G.walker.pos) - w.wide; worst = Math.max(worst, n);
+        eye(); const m = T.meeting(w), say = toasts().at(-1) ?? ''; if (say !== last) { last = say; log.push(`${F(G.time - t0, 0)}s ${say}`); }
+        if (m.rush > 0) { G.input.fake('KeyW', false); await keep('KeyD', 0.5); continue; }
+        const act = G.outdoors?.act ?? null, p = prompts();
+        if (d < 2.4 || (m.bluffs > 0 && /Throw/.test(p))) { G.input.fake('KeyW', false); went = false; if (stopAt === 'near') break; if (n < 0.6 && /Hold out|Lay|Climb|Throw/.test(p) && !/nothing|even|round/.test(p)) { await keep('KeyE', /Climb|Throw/.test(p) ? 0.1 : 1.7); await run(0.4); } else await run(0.3); if (d > 2) went = true; }
+        else went = m.gone > T.t ? false : went ? n < 0.55 : n < 0.25;
+        if (went && d > 1.6) { G.input.fake('KeyW', true); await run(0.1); } else { G.input.fake('KeyW', false); await run(0.1); }
+      }
+      G.input.fake('KeyW', false); return { secs: F(G.time - t0, 0), bond: F(T.meeting(w).bond), nerve: F(worst), on: !!G.mount, log, prompts: prompts() };
+    };
+    /** Stays on, or does not. `wit` 1 leans against every lurch, -1 with it. */
+    window.stay = async (wit = 1) => { const p = G.mount, B = p?.buck; if (!B) return 'not being thrown'; let hi = 0; while (G.mount === p && p.buck) { const k = (B.lean * 2 + B.v * 0.7) * wit; G.input.fake('KeyA', k > 0.12); G.input.fake('KeyD', k < -0.12); await run(0.066); hi = Math.max(hi, Math.abs(B.lean)); } G.input.fake('KeyA', false); G.input.fake('KeyD', false); return { secs: F(B.t), of: F(B.secs), hard: F(B.hard), lean: F(hi), thrown: B.thrown, on: G.mount === p }; };
+  });
 
+  if (part === 'worlds') for (let i = 0; i < 14; i++) await go('outside', (n) => outside((d) => d.creatures, 0.55, n), i);
   if (part === 'look') {
     await go('outside', () => outside());
     const SIZE = { dainty: 1.25, heavy: 1.7, colossus: 3, stilt: 1.9, cat: 1.5, biped: 1.6, ostrich: 1.5, sprawler: 1.8, hopper: 1.7, scuttler: 2.2, dome: 1.9 };
@@ -51,6 +80,18 @@ export default async (page, shot, base, args) => {
       await go('off', async () => { window.EYE = null; G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); away(P1); await run(0.3); });
     }
   }
-  void ok; void run;
+
+  if (part === 'tame') for (const [nth, kind] of (more.length ? more : ['0']).map((m) => [+m.split(':')[0], m.split(':')[1] ?? null])) {
+    await go('outside', (n) => outside((d) => d.creatures, 0.55, n), nth);
+    await go('stock', () => { for (const [k, n] of [['berry', 6], ['fibre', 6], ['resin', 4], ['egg', 3], ['frost', 3], ['sulphur', 3], ['copper', 3], ['silicate', 3]]) G.pack.add(k, n); return G.pack.count('berry'); });
+    await go('meet', async (kind) => { window.N0 = ranch().stable.list.length; window.W1 = await meet(26, 0, kind); return W1 && { name: W1.name, size: F(W1.size), fierce: W1.fierce, calm: W1.calm, shy: W1.shy, arche: W1.build.spec.g?.arche, wide: F(W1.wide), long: F(W1.long) }; }, kind);
+    await go('near', () => befriend(W1, 60, 'near')); await look(`tame${nth}-near`);
+    await go('befriend', () => befriend(W1, 160)); await look(`tame${nth}-buck`);
+    await go('lose', () => stay(-1)); await go('fallen', async () => { await run(0.5); return toasts(); }); await look(`tame${nth}-thrown`);
+    await go('again', async () => { const w = W1, tell = () => [w.here, F(w.at(new V()).distanceTo(G.walker.pos)), ranch().taming.who === w, F(ranch().taming.meeting(w).gone - ranch().taming.t)]; const a = tell(); await run(3); const b = tell(), r = await befriend(W1, 60); return { a, b, c: tell(), ...r }; });
+    await go('stay', () => stay(1)); await look(`tame${nth}-won`);
+    ok('it is ours', await page.evaluate(() => ranch().stable.list.length === N0 + 1 && G.mount?.rec === ranch().stable.list.at(-1)));
+  }
+  void run;
   done();
 };

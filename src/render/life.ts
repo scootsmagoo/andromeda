@@ -212,6 +212,8 @@ export class Life {
     { const r = new Rng(rng.seed()); enlist(new Flutters(this, coat(r), r.range(0.1, 0.22), small('flutter', r), salt)); }
     { const r = new Rng(rng.seed()); enlist(new Fireflies(this, hsl(glowHue, 0.75, 0.6), small('firefly', r), salt)); }
     { const r = new Rng(rng.seed()); enlist(new Hoppers(this, coat(r), r.range(0.07, 0.14), small('hopper', r), salt)); }
+    // Last, so that nobody else is any different for it: something overhead that is big enough to have opinions about.
+    if (rng.chance(wild ? 0.75 : 0.45) && !this.species.some((s) => s.plan === 'soarer')) bird({ size: size(2.5, 4.4), plan: 'soarer', group: [1, 3], alt: [55, 150], lands: false, often: 0.7, voice: 0.3 });
   }
   // -------------------------------------------------------------------------------------------
   // For whoever comes with a gun.

@@ -18,6 +18,7 @@ interface Meeting { nerve: number; bond: number; /** Bluffs left before a fierce
  */
 export class Taming {
   private book = new WeakMap<object, Meeting>();
+  /** Seconds of this that there have been. */ t = 0;
   /** Who all this is about just now. */ who: Wild | null = null; d = 1e9;
   private look = 0; private had = V(); private speed = 0; private lure: { w: Wild; at: V3; t: number } | null = null;
   constructor(private body: PlanetBody, private world: string, private stable: () => Stable, private on: { mount(w: Wild, bond: number): void; ready(w: Wild): boolean; full(): boolean }) {}
@@ -31,14 +32,14 @@ export class Taming {
   private drop() { if (this.who?.here) this.who.hold(null); this.who = null; this.d = 1e9; }
 
   update(dt: number, c: Ctx) {
-    const W = c.walker, life = c.life;
+    const W = c.walker, life = c.life; this.t += dt;
     if (!c.feet || !W || !life || c.riding) { this.soften(c, 1, 0, dt); if (this.who) this.drop(); return; }
     me.copy(c.feet); up.copy(me).normalize();
     this.speed += ((dt > 0 ? me.distanceTo(this.had) / dt : 0) - this.speed) * damp(8, dt); this.had.copy(me);
     if (this.speed > 60) this.speed = 0;
     if ((this.look -= dt) < 0) {
       this.look = 0.3; let best: Wild | null = null, bd = 46;
-      around(life, me, 46, 0, (w, d) => { const m = this.book.get(w.key), k = d - (w === this.who ? 5 : 0) + (m && m.gone > 0 ? 30 : 0); if (!w.up && k < bd) { bd = k; best = w; } });
+      around(life, me, 46, 0, (w, d) => { const m = this.book.get(w.key), k = d - (w === this.who ? 5 : 0) + (m && m.gone > this.t ? 30 : 0) - (m ? m.bond * 12 : 0); if (!w.up && k < bd) { bd = k; best = w; } });
       if (best !== this.who) { this.drop(); this.who = best; }
     }
     this.lured(dt);
@@ -48,8 +49,8 @@ export class Taming {
     w.at(at); w.facing(fc);
     const gap = Math.max(0, t1.copy(at).sub(me).addScaledVector(up, -t1.dot(up)).length() - w.wide), front = to.copy(me).sub(at).addScaledVector(up, -to.dot(up)).normalize().dot(fc), armed = c.armed.drawn;
     this.d = gap;
-    m.gone -= dt; m.rest -= dt; m.fed -= dt; m.touched -= dt; m.kick -= dt; m.eat -= dt; m.stamp -= dt; m.said -= dt; m.rush -= dt;
-    if (m.gone > 0) { this.soften(c, 1, 0, dt); return; }
+    m.rest -= dt; m.fed -= dt; m.touched -= dt; m.kick -= dt; m.eat -= dt; m.stamp -= dt; m.said -= dt; m.rush -= dt;
+    if (m.gone > this.t) { this.soften(c, 1, 0, dt); return; }
     const shy = w.shy, near = gap < shy * 1.7, running = c.input.held('ShiftLeft', 'ShiftRight');
     // Nobody creeps by accident: the legs know what this is, unless they are told to run.
     this.soften(c, near && !running && m.bond < 0.9 ? 0.34 : 1, near && this.speed < 0.4 && gap < shy ? 0.5 : 0, dt);
@@ -62,7 +63,7 @@ export class Taming {
     if (front < -0.55 && gap < 1.7 && m.kick < 0 && m.bond < 0.75 && m.nerve > 0.22) { m.kick = 5; m.nerve = Math.min(0.9, m.nerve + 0.2); c.shove(V().copy(to).multiplyScalar(6.5).addScaledVector(up, 4.4), 0.7); c.hurt(3); c.audio.steed('stamp', 1, w.size, w.seed); c.audio.steed('snort', 1, w.size, w.seed); c.say('Kicked', 'They like to see who it is.'); return; }
     const mind = mindOf(m.nerve);
     if (mind === 'going') {
-      m.gone = 9; m.nerve = 0.4; m.bond = Math.max(0, m.bond - 0.08); w.bolt(me); c.audio.steed('call', saturate(1.4 - gap / 30), w.size, w.seed);
+      m.gone = this.t + 9; m.nerve = 0.4; m.bond = Math.max(0, m.bond - 0.08); w.bolt(me); c.audio.steed('call', saturate(1.4 - gap / 30), w.size, w.seed);
       c.say(`The ${w.name} has gone`, m.tries++ ? 'Slower. Stop when it looks at you.' : 'It will not go far. Stand still when it looks up.'); this.who = null; return;
     }
     if (m.eat > 0) { w.hold({ to, speed: 0, down: gap < 2.5 ? 0.42 : 1, look: 0 }); return; }
@@ -104,18 +105,18 @@ export class Taming {
   private feed(c: Ctx, w: Wild, m: Meeting, f: Food, thrown = false) {
     const v = m.tastes[f];
     Taming.spend(c, f); this.learn(w.name, f, v);
-    m.fed = 1.6;
+    m.fed = thrown ? 3.4 : 1.6;
     if (v < 0) { m.nerve = Math.min(0.9, m.nerve + 0.18); m.bond = Math.max(0, m.bond - 0.04); c.audio.steed('snort', 1, w.size, w.seed); c.say(`It spits out ${foodName(f)}`, 'And looks at you as if you had said something about its mother.'); return; }
-    m.eat = 1.8; m.bond = Math.min(1, m.bond + [0.1, 0.22, 0.36][v]! * (0.8 + 0.2 * TEMPER[temperOf(w.seed)].food)); m.nerve = Math.max(0, m.nerve - [0.1, 0.25, 0.45][v]!);
+    m.eat = 1.8; m.bond = Math.min(1, m.bond + (thrown ? 0.4 : 1) * [0.1, 0.22, 0.36][v]! * (0.8 + 0.2 * TEMPER[temperOf(w.seed)].food)); m.nerve = Math.max(0, m.nerve - [0.1, 0.25, 0.45][v]!);
     c.audio.munch(); if (v === 2) c.audio.steed('happy', 1, w.size, w.seed);
-    if (thrown && m.bluffs > 0) { m.bluffs -= v === 2 ? 2 : 1; m.rest = 5; if (m.bluffs <= 0) { this.tired(c, w, m); return; } }
+    if (thrown && m.bluffs > 0) { m.bluffs -= v === 2 ? 2 : 1; m.rest = 2.4; if (m.bluffs <= 0) { this.tired(c, w, m); return; } }
     c.say(v === 2 ? `It loves ${foodName(f)}` : v === 1 ? `It likes ${foodName(f)}` : `It eats ${foodName(f)}, to be polite`, m.bond >= 0.55 ? 'It would let you on, probably.' : m.bond >= 0.3 ? 'Near enough to lay a hand on.' : '');
   }
 
   acts(c: Ctx, feet: V3): Act[] {
     const w = this.who, out: Act[] = [];
     if (w && w.here && !w.up && this.d < 16) {
-      const m = this.meeting(w); if (m.gone > 0) return out;
+      const m = this.meeting(w); if (m.gone > this.t) return out;
       w.at(at); w.facing(fc); up.copy(at).normalize(); const f = m.fed < 0 && m.eat < 0 ? this.pick(c, w) : null;
       if (m.bluffs > 0) { if (f && this.d < 14 && m.rush <= 0) out.push({ key: 'throwfood', pos: feet, reach: 1, label: `Throw it ${foodName(f)}`, do: () => { c.audio.whoosh(0.4); this.feed(c, w, m, f, true); } }); return out; }
       if (this.d > 3.2) return out;
@@ -162,7 +163,7 @@ export class Taming {
 
   sights(): Sight[] {
     const w = this.who; if (!w || !w.here || w.up) return [];
-    const m = this.meeting(w); if (m.gone > 0 || this.d > w.shy * 1.7) return [];
+    const m = this.meeting(w); if (m.gone > this.t || this.d > w.shy * 1.7) return [];
     w.at(at); up.copy(at).normalize();
     const mind = mindOf(m.nerve), sub = m.rush > 0 ? 'Coming at you. Step aside' : m.bluffs > 0 ? 'Wants you to leave' : m.eat > 0 ? 'Eating' : mind === 'uneasy' ? 'Stamping. Stand still' : mind === 'watching' ? 'Watching you' : m.bond >= 0.55 ? 'Would let you on, probably' : m.bond >= 0.3 ? 'Used to you' : 'Not minding you';
     return [{ key: 'wild', pos: V().copy(at).addScaledVector(up, w.size * (w.build.kind === 'air' ? 0.6 : 1.65) + 0.5), label: w.name, sub }];
@@ -175,7 +176,7 @@ export class Taming {
     return `The ${w.name} ${w.fierce ? 'bites' : 'does not bite'}. Loves ${love.join(' and ')}, likes ${like.join(' and ')}`;
   }
   /** It came off second best, or the player did. */
-  parted(w: Wild) { const m = this.meeting(w); m.bond = Math.max(0.45, m.bond - 0.06); m.nerve = 0.45; m.gone = 2.5; }
+  parted(w: Wild) { const m = this.meeting(w); m.bond = Math.max(0.45, m.bond - 0.06); m.nerve = 0.45; m.gone = this.t + 2.5; }
   dispose() { this.drop(); }
 }
 const specSeed = (w: Wild) => (w.build.kind === 'ground' ? w.build.spec.seed : w.build.spec.shape.span * 1e6) | 0;

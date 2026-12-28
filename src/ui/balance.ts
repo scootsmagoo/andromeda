@@ -1,7 +1,7 @@
 /** Staying on: a bubble in a curved glass, and which way the animal is about to throw it. */
 export class BalanceView {
   private c = document.createElement('canvas'); private on = false; private at = 0;
-  constructor() { Object.assign(this.c.style, { position: 'fixed', left: '50%', top: '74%', width: '380px', height: '130px', transform: 'translate(-50%,-50%)', pointerEvents: 'none', display: 'none', zIndex: '20' }); this.c.width = 760; this.c.height = 260; }
+  constructor() { Object.assign(this.c.style, { position: 'fixed', left: '50%', top: '60%', width: '380px', height: '130px', transform: 'translate(-50%,-50%)', pointerEvents: 'none', display: 'none', zIndex: '20' }); this.c.width = 760; this.c.height = 260; }
   show(on: boolean) { if (on === this.on) return; this.on = on; this.at = 0; if (on && !this.c.parentNode) document.body.append(this.c); this.c.style.display = on ? 'block' : 'none'; }
   /** `lean` -1 to 1, `coming` and `throwing` which way it is going, `way` how much of it there is left. */
   draw(b: { lean: number; coming: number; throwing: number; way: number }, dt: number, who: string) {

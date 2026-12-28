@@ -2352,7 +2352,7 @@ export class Game {
   private lights() {
     const L = this.world.lamp;
     const r = this.field.inside?.lamp;
-    L.intensity = this.lamp ? (this.walker ? 260 * (r?.k ?? 1) : 9000) : 0;
+    L.intensity = this.lamp ? (this.walker ? 260 * (r?.k ?? 1) : 9000) : 0; L.decay = r?.decay ?? 1.4;
     L.angle = r?.wide ?? 0.5; L.penumbra = r ? 1 : 0.6;
     L.distance = this.walker ? 60 : 420;
     if (!this.lamp) return;

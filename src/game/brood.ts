@@ -367,7 +367,7 @@ export class Brood {
   private blow(x: Beast, w: Blow) {
     const R = x.rig, K = STATS[x.kind], T = this.T, wet = w.how === 'shot' || w.how === 'blade' || w.how === 'blast', cracked = x.kind === 'mother' && x.phase === 2, where = this.soft(x, w.at); let k = 1;
     if (x.state === 'dead') { this.nudge(x, w, 0.8); if (wet && w.damage > 4) { T?.bleed(w.at, w.dir, saturate(w.damage / 60), R.plan.blood); this.maim(x, w); } return; }
-    if (w.how === 'shot' || w.how === 'blade') k = where === 'soft' ? (x.kind === 'ram' ? 3 : x.kind === 'mother' ? 1.7 : 2) : where === 'hard' && !cracked ? (x.kind === 'ram' ? 0.16 : x.kind === 'hanger' ? 0.4 : 0.5) : 1;
+    if (w.how === 'shot' || w.how === 'blade') k = where === 'soft' ? (x.kind === 'ram' ? 3 : 1.7) / (w.head ? 1.5 : 1) : where === 'hard' && !cracked ? (x.kind === 'ram' ? 0.16 : x.kind === 'hanger' ? 0.4 : 0.5) : 1;
     else if (w.how === 'blast' && (x.kind === 'ram' || x.kind === 'mother')) k = 0.75;
     const frozen = x.state === 'frozen'; if (frozen) k = Math.max(1, k) * 3;
     if (w.how === 'cold') { x.chill = Math.min(1, x.chill + 0.075 / Math.sqrt(K.mass)); this.wake(x); if (x.chill >= 1 && !frozen && x.kind !== 'mother') { x.state = 'frozen'; x.t = 0; this.host.crunch(R.pos, 0.5); } }
@@ -436,7 +436,7 @@ export class Brood {
   /** Where everything is. After `update`, once a frame. */
   draw(eye: V3) {
     const w = this.view; if (!w) return; w.begin(this.time);
-    for (const x of this.all) if (x.rig.pos.distanceToSquared(eye) < 75 * 75) x.rig.draw(w, this.lair);
+    for (const x of this.all) if (x.rig.pos.distanceToSquared(eye) < (this.o.open ? 90 * 90 : x.aware >= 1 || x.kind === 'mother' ? 60 * 60 : 38 * 38)) x.rig.draw(w, this.lair);
     for (const g of this.gibs) { a.copy(g.off).multiply(g.scale).applyQuaternion(g.q).add(g.at); w.put(g.id, m0.compose(a, g.q, g.scale), g.coat); }
     for (const g of this.globs) { a.copy(g.v).normalize(); w.put(g.egg ? 'any:egg' : 'any:glob', m0.compose(g.p, q0.setFromUnitVectors(UP, a), b.setScalar(0.15 * g.size).setY(0.2 * g.size)), ACID); }
     for (const p of this.pools) w.put('any:puddle', m0.compose(p.p, q0.setFromUnitVectors(UP, p.n), b.set(p.r, 0.028, p.r).multiplyScalar(Math.min(1, p.t * 0.7) * Math.min(1, (4.6 - p.t) * 6 + 0.3))), ACID);

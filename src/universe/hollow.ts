@@ -39,8 +39,8 @@ export class Hollow {
           const i1 = Math.min(i + B, n[0] + 1), j1 = Math.min(j + B, n[1] + 1), k1 = Math.min(k + B, n[2] + 1);
           for (let z = k; z < k1; z++) for (let y = j; y < j1; y++) { const o = y * sy + z * sz; for (let x = i; x < i1; x++) data[o + x] = far ? v : put(s.at(min[0] + x * cell, min[1] + y * cell, min[2] + z * cell)); }
         }
+        yield;
       }
-      yield;
     }
     // Whatever happens at the edge, the rock goes on past it.
     if (this.out < 0) for (let k = 0; k <= n[2]; k++) for (let j = 0; j <= n[1]; j++) for (let i = 0; i <= n[0]; i += j === 0 || j === n[1] || k === 0 || k === n[2] ? 1 : n[0]) data[i + j * sy + k * sz] = Math.min(data[i + j * sy + k * sz]!, -UNIT);
@@ -128,7 +128,7 @@ export function* skin(h: Hollow, size = 28): Generator<void, Patch3[]> {
   for (let K = 0; K < n[2]; K += size) for (let J = 0; J < n[1]; J += size) for (let I = 0; I < n[0]; I += size) {
     const i0 = Math.max(0, I - 1), j0 = Math.max(0, J - 1), k0 = Math.max(0, K - 1), i1 = Math.min(n[0], I + size), j1 = Math.min(n[1], J + size), k1 = Math.min(n[2], K + size), w = i1 - i0, t = j1 - j0;
     const id = new Int32Array(w * t * (k1 - k0)).fill(-1), pos: number[] = [], nrm: number[] = [], idx: number[] = [];
-    for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0, o = i0 + j * sy + k * sz; i < i1; i++, o++) {
+    for (let k = k0; k < k1; k++) { if ((k - k0) % 6 === 5) yield; for (let j = j0; j < j1; j++) for (let i = i0, o = i0 + j * sy + k * sz; i < i1; i++, o++) {
       const s = data[o]! < 0;
       if (s === data[o + 1]! < 0 && s === data[o + sy]! < 0 && s === data[o + sy + 1]! < 0 && s === data[o + sz]! < 0 && s === data[o + sz + 1]! < 0 && s === data[o + sz + sy]! < 0 && s === data[o + sz + sy + 1]! < 0) continue;
       let x = 0, y = 0, z = 0, m = 0;
@@ -140,12 +140,12 @@ export function* skin(h: Hollow, size = 28): Generator<void, Patch3[]> {
       x = min[0] + (i + x / m) * cell; y = min[1] + (j + y / m) * cell; z = min[2] + (k + z / m) * cell;
       id[i - i0 + (j - j0) * w + (k - k0) * w * t] = pos.length / 3;
       pos.push(x, y, z); h.normal(x, y, z, g); nrm.push(g.x, g.y, g.z);
-    }
+    } }
     if (!pos.length) continue;
     const v = (i: number, j: number, k: number) => id[i - i0 + (j - j0) * w + (k - k0) * w * t]!;
     // Seen from the open side.
     const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d); };
-    for (let k = Math.max(1, K); k < k1; k++) for (let j = Math.max(1, J); j < j1; j++) for (let i = Math.max(1, I); i < i1; i++) {
+    yield; for (let k = Math.max(1, K); k < k1; k++) for (let j = Math.max(1, J); j < j1; j++) for (let i = Math.max(1, I); i < i1; i++) {
       const o = i + j * sy + k * sz, s = data[o]! < 0;
       if (s !== data[o + 1]! < 0) quad(v(i, j - 1, k - 1), v(i, j, k - 1), v(i, j, k), v(i, j - 1, k), !s);
       if (s !== data[o + sy]! < 0) quad(v(i - 1, j, k - 1), v(i - 1, j, k), v(i, j, k), v(i, j, k - 1), !s);

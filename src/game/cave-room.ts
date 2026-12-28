@@ -24,7 +24,7 @@ interface Thingy { spot: Spot; meshes: THREE.InstancedMesh[]; open: number; done
 
 /** Being in a cave: what is there to take, to read, to run from and to follow back out. */
 export class CaveRoom implements Room {
-  readonly deck: CaveDeck; readonly lamp = { k: 0.34, wide: 0.85 }; readonly brood: Brood; readonly quarry: Quarry; readonly mining: Mining;
+  readonly deck: CaveDeck; readonly lamp = { k: 0.115, wide: 0.85, decay: 0.85 }; readonly brood: Brood; readonly quarry: Quarry; readonly mining: Mining;
   private T: Tracers; private host: Between; private things: Thingy[] = []; private eggs: Eggs | null = null;
   private met = false; private away = false; private fierce = false; private rareSeen = false; private hot = 0; private hint = { at: V(), left: 0 }; private hintT = 0; private swim = 0; private ring = 0; private beat: Glow | null = null; private stepWas: (() => void) | null = null;
   constructor(private c: Ctx, readonly site: Site, readonly dug: Dug, private day: () => { k: number; rgb: Rgb }) {
@@ -32,7 +32,7 @@ export class CaveRoom implements Room {
     const deck = (this.deck = new CaveDeck(c.world, dug, { id: `cave-${site.id}`, name: site.name, seed: site.seed })), R = cave.rock, solids = dress.solids;
     this.T = new Tracers(c.world, c.world.self); deck.fx.add(this.T.fx); deck.group.add(this.T.solid); this.T.floor = (x, y, z) => R.floor(x, y, z, 12); this.T.wall = (p, d, m) => deck.ray(p, d, m);
     const lair: Lair = { dist: (x, y, z) => R.at(x, y, z), normal: (x, y, z, o) => R.normal(x, y, z, o), ray: (p, v, m) => R.ray(p, v, m), floor: (x, y, z) => R.floor(x, y, z, 14), ceiling: (x, y, z) => R.ceiling(x, y, z), nodes: cave.nodes, push: (p, r) => { R.push(p, Math.min(r, 1.35)); for (const s of solids) { const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz); if (d < s.r + r && d > 1e-3) { const k = (s.r + r - d) / d; p.x += dx * k; p.z += dz * k; } } } };
-    const view = new BroodView(c.world, c.world.self); deck.group.add(view.solid); deck.fx.add(view.fx);
+    const view = new BroodView(c.world, c.world.self, false); deck.group.add(view.solid); deck.fx.add(view.fx);
     this.host = new Between(c, SAME, () => c.world.lamp.intensity > 1, (b) => { if (/^(h|e)\d/.test(b.id)) return; done(`b-${b.id}`); if (b.kind === 'mother') this.won(); });
     this.brood = new Brood(lair, this.host, { seed: site.seed, tier: site.tier, hue: dress.look.hue, hue2: dress.look.hue2 }, view, this.T);
     for (const d of densOf(cave)) if (!has(`b-${d.id}`)) this.brood.add({ id: d.id, kind: d.kind, at: V(...d.at), den: d.den, size: d.size, up: d.up ? V(...d.up) : undefined });

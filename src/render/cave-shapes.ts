@@ -71,7 +71,7 @@ function* shroom(kind: number): Generator<void, THREE.BufferGeometry> {
     const gill = Math.max(egg(cx, y - tall + 0.03, z, wide * 0.8, dome * 0.4, wide * 0.8), 0) + 0.012 * Math.sin(a * 26);
     return smin(smin(cap, gill, 0.03), bone(x, y, z, [0, -0.08, 0], [lean, tall, 0], stalk * 1.5, stalk * 0.8) + 0.006 * Math.sin(Math.atan2(z, x) * 7), 0.09);
   };
-  return yield* grown(sdf, [-0.8, -0.14, -0.8], [0.8, 1.24, 0.8], 0.045, (x, y, z, n) => {
+  return yield* grown(sdf, [-0.8, -0.14, -0.8], [0.8, 1.24, 0.8], 0.06, (x, y, z, n) => {
     const q = Math.hypot(x - lean, z), under = saturate(-n.y * 1.6 + 0.1) * smoothstep(tall - 0.2, tall - 0.06, y) * smoothstep(stalk, stalk + 0.08, q), top = n.y > 0.1 && y > tall - 0.12, spot = top ? smoothstep(0.24, 0.42, N.get(x * 7, kind * 9, z * 7)) : 0;
     return { c: top ? [lerp(0.55, 1.3, spot), lerp(0.42, 1.25, spot), lerp(0.5, 1.2, spot)] : [0.95, 0.92, 0.84], rough: top ? 0.35 : 0.8, e: [under * 1.5 + spot * 0.5 + 0.02, under * 1.5 + spot * 0.5 + 0.02, under * 1.5 + spot * 0.5 + 0.02], thin: 0.6 };
   });
@@ -109,7 +109,7 @@ function* ribs(): Generator<void, THREE.BufferGeometry> {
 }
 function* longBones(): Generator<void, THREE.BufferGeometry> {
   const one = (x: number, y: number, z: number, a: P3, b: P3, r: number) => { const d = bone(x, y, z, a, b, r, r * 0.9); return smin(smin(d, Math.hypot(x - a[0], y - a[1], z - a[2]) - r * 1.8, 0.03), Math.hypot(x - b[0], y - b[1], z - b[2]) - r * 1.6, 0.03); };
-  return yield* grown((x, y, z) => Math.min(one(x, y, z, [-0.4, 0.05, -0.1], [0.35, 0.05, 0.12], 0.035), one(x, y, z, [-0.1, 0.1, 0.32], [0.18, 0.07, -0.3], 0.026), one(x, y, z, [0.3, 0.035, -0.25], [0.48, 0.03, 0.2], 0.022)), [-0.55, -0.05, -0.42], [0.62, 0.22, 0.46], 0.022, (x, y, z) => ({ c: IVORY(x, y, z), rough: 0.7 }));
+  return yield* grown((x, y, z) => Math.min(one(x, y, z, [-0.4, 0.05, -0.1], [0.35, 0.05, 0.12], 0.035), one(x, y, z, [-0.1, 0.1, 0.32], [0.18, 0.07, -0.3], 0.026), one(x, y, z, [0.3, 0.035, -0.25], [0.48, 0.03, 0.2], 0.022)), [-0.55, -0.05, -0.42], [0.62, 0.22, 0.46], 0.028, (x, y, z) => ({ c: IVORY(x, y, z), rough: 0.7 }));
 }
 /** Not empty. Not yet. */
 function* clutch(): Generator<void, THREE.BufferGeometry> {

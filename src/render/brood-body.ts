@@ -160,7 +160,7 @@ export class BroodView {
   readonly solid = new THREE.Group(); readonly fx = new THREE.Group();
   private bins = new Map<string, Bin>(); private mat: THREE.MeshStandardMaterial; private time = { value: 0 };
   private shade: THREE.InstancedMesh; private shades = 0;
-  constructor(world: World, lit: LitUniforms) {
+  constructor(world: World, lit: LitUniforms, /** Only where there is a sun to be in the way of. */ private cast = true) {
     this.mat = hide(lit, world.tex.detail, this.time);
     const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2);
     this.shade = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
@@ -187,7 +187,7 @@ export class BroodView {
   private bin(id: string, geo: THREE.BufferGeometry, max: number, was?: Bin): Bin {
     const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'aC', 'aE']) g.setAttribute(k, geo.getAttribute(k)); g.index = geo.index;
     for (const k of ['aT', 'aG', 'aS']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); if (was) (a.array as Float32Array).set(was.geo.getAttribute(k).array as Float32Array); g.setAttribute(k, a); }
-    const mesh = new THREE.InstancedMesh(g, this.mat, max); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = true;
+    const mesh = new THREE.InstancedMesh(g, this.mat, max); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = this.cast;
     if (was) { (mesh.instanceMatrix.array as Float32Array).set(was.mesh.instanceMatrix.array as Float32Array); this.drop(was); }
     this.solid.add(mesh); const b: Bin = { mesh, n: was?.n ?? 0, max, geo: g }; this.bins.set(id, b);
     return b;

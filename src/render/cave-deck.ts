@@ -38,7 +38,7 @@ export function* digDeck(seed: number, tier: 1 | 2 | 3, theme: Theme): Generator
   for (const t of dress.things) { let e = things.get(t.id); if (!e) things.set(t.id, (e = { geo: null!, list: [], lit: null! })); e.list.push(t); }
   for (const id of ['ore', 'crystal0', 'chest', 'lid', 'sitter', 'camp', 'clutch', 'swimmer', 'hull']) if (dress.spots.length) yield* shape(id);
   for (const [id, e] of things) { e.geo = yield* shape(id); yield; }
-  const patches = yield* skin(R), rock: THREE.BufferGeometry[] = [];
+  const patches = yield* skin(R, 46), rock: THREE.BufferGeometry[] = [];
   let n = 0;
   for (const p of patches) {
     const c = p.pos.length / 3, L = new Float32Array(c * 4), D = new Float32Array(c * 3), M = new Float32Array(c * 4), g = new THREE.BufferGeometry();

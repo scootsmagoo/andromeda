@@ -58,8 +58,8 @@ export interface Place extends Layer { readonly site: Site }
 /** An inside. Points are in the deck's own axes. */
 export interface Room {
   readonly deck: RoomDeck;
-  /** For somewhere dark: the player's lamp comes on by itself, this many times as bright, this wide (half its angle). */
-  readonly lamp?: { k: number; wide: number };
+  /** For somewhere dark: the player's lamp comes on by itself, this many times as bright, this wide (half its angle), and falling off this fast. */
+  readonly lamp?: { k: number; wide: number; decay?: number };
   update(dt: number, c: Ctx): void;
   acts?(feet: V3): Act[];
   sights?(feet: V3): Sight[];

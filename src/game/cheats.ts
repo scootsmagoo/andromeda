@@ -1,4 +1,4 @@
-import { HANDS, type Trade } from '../universe/hands';
+import { HANDS } from '../universe/hands';
 import { FITS, MODELS, WEAPONS, type ModelId } from '../universe/arms';
 import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { cr, type Dealings, type Fitout } from './dealings';
@@ -166,15 +166,13 @@ export class Cheats {
     return `The ${P.flag.name}, a mile of command ship, is standing off nearby. She came with eleven hundred people. They have questions.`;
   }
   private crew(): Say {
-    const P = this.deals.p, had = P.hands.length, party = P.hands.filter((h) => h.party).length, order = new Map(BEST_CREW.map((h, i) => [h.id, i]));
+    const P = this.deals.p, had = P.hands.length, order = new Map(BEST_CREW.map((h, i) => [h.id, i]));
     for (const h of BEST_CREW) if (!P.hands.some((q) => q.id === h.id)) P.hands.push({ id: h.id, since: P.clock, past: 0, spoke: -1e4, party: false });
     P.hands.sort((x, y) => (order.get(x.id) ?? 99) - (order.get(y.id) ?? 99));
-    // Two to walk along, if nobody has been asked to: somebody with a gun, and somebody with bandages.
-    if (!party) for (const t of ['marine', 'medic'] as Trade[]) { const h = P.hands.find((q) => BEST_CREW.find((d) => d.id === q.id)?.trade === t); if (h) h.party = true; }
     this.lit.crew = true;
     this.on.crewed();
     const n = P.hands.length - had;
-    return [n ? `${n} joined, which makes ${P.hands.length}. Nobody asked what it pays.` : 'They are all here already.', 'Those without a bunk have hung hammocks somewhere, and still do their jobs.'];
+    return [n ? `${n} joined, which makes ${P.hands.length}. Nobody asked what it pays.` : 'They are all here already.', 'Those without a bunk have hung hammocks somewhere, and still do their jobs. They stay with the ship unless you ask them along: press O.'];
   }
   private friends(): Say {
     this.deals.p.standing = this.deals.p.standing.map(() => 100);

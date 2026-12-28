@@ -56,11 +56,11 @@ export class Hands {
   }
   private hire(d: HandDef) {
     if (this.list.some((h) => h.id === d.id) || this.deals.p.credits < d.fee) return;
-    this.list.push({ id: d.id, since: this.clock, past: 0, spoke: -OPEN_UP, party: this.party.length < PARTY });
+    this.list.push({ id: d.id, since: this.clock, past: 0, spoke: -OPEN_UP, party: false });
     this.deals.earn(-d.fee);
     this.talk.close();
     this.deals.onShip(false);
-    this.on.tell(`${d.name} has joined the crew`, `${TRADE_NOTE[d.trade]}. Press K in the ship to go and see them.`);
+    this.on.tell(`${d.name} has joined the crew`, `${TRADE_NOTE[d.trade]}. Press K in the ship to go and see them, and ask if you want company on foot.`);
     this.on.changed();
   }
   private dismiss(d: HandDef) {

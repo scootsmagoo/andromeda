@@ -64,7 +64,7 @@ describe('cheats', () => {
     cheats.run('crew'); cheats.run('crew');
     expect(new Set(p.hands.map((h) => h.id)).size).toBe(HANDS.length); expect(p.hands.length).toBe(HANDS.length);
     for (const h of HANDS) expect(deals.has(h.trade), h.trade).toBe(true);
-    expect(p.hands.filter((h) => h.party).length).toBe(2);
+    expect(p.hands.some((h) => h.party)).toBe(false);
   });
   it('do the lot at once, twice', () => {
     const { cheats, p } = rig();

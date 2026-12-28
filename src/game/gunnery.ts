@@ -43,10 +43,10 @@ export class Gunnery {
     if (s.kind === 'missiles') { const n = Math.max(0, Math.min(s.n, most - f.missiles)); if (!n) { this.deals.earn(40 * s.n); return `The rack is full. ${cr(40 * s.n)} for the parts`; } f.missiles += n; return `${n} in the rack. They still work, probably`; }
     const k = Math.min(1 - f.hull, s.k); if (k < 0.01) { this.deals.earn(50); return `Nothing to patch. ${cr(50)}`; } f.hull += k; return `${Math.round(k * 100)}% of the hull back`;
   }
-  /** How fast it is wise to go with canisters about, m/s: slow near one, slower still with one dead ahead. */
+  /** How fast it is wise to go with canisters about, m/s: slow near one, slower still with one dead ahead, and never so fast that one being reeled in is left behind. */
   pull(pos: THREE.Vector3, look: THREE.Vector3): number {
     let top = Infinity;
-    for (const c of this.salvage.cans) { if (c.caught) continue; const d = a.copy(c.pos).sub(pos).length(); top = Math.min(top, a.dot(look) > d * 0.93 ? 260 + Math.max(0, d - 900) * 0.35 : 420 + Math.max(0, d - 2500) * 0.6); }
+    for (const c of this.salvage.cans) { if (c.caught) { top = Math.min(top, 420); continue; } const d = a.copy(c.pos).sub(pos).length(); top = Math.min(top, a.dot(look) > d * 0.93 ? 260 + Math.max(0, d - 900) * 0.35 : 420 + Math.max(0, d - 2500) * 0.6); }
     return top;
   }
   marks(out: Marker[], from: THREE.Vector3) {

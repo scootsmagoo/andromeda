@@ -45,7 +45,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Space, C | Rise, sink | E | Board, talk, trade at a counter, open a crate, read a monolith |
 | Shift | Boost | R | Call the ship over |
 | Left mouse, Z | Fire | Q | Draw or holster a weapon |
-| Right mouse, R | Missile | Mouse, R | With a weapon out: fire, aim, reload |
+| Right mouse, R | Missile. Keep a ship in front to lock on first, hold to mark several. Y or middle mouse throws flares | Mouse, R | With a weapon out: fire, aim, reload |
 | T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
 | Q | Fly to the ship picked out and stay beside it | T | Talk to crew beside you. E does too, when it has nothing else to do |
 | J | Pulse drive to the target | H | Lamp |
@@ -142,7 +142,7 @@ SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
 SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
 SHOTS=shots node tools/shot.mjs tools/gore.mjs scatter rail disc breacher
-SHOTS=shots node tools/shot.mjs tools/war.mjs guns shop duel bounty battle flag quiet burn die reload
+SHOTS=shots node tools/shot.mjs tools/war.mjs lock missiles neutral shots flares scoop mayday air helmlock guns shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 SKY=small SHOTS=shots Q=medium node tools/shot.mjs tools/artpass.mjs space cruise fast wood shore dusk bare step
 ```

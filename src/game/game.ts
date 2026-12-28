@@ -617,6 +617,7 @@ export class Game {
     f.throttle = 0;
     this.hud.setGauges(null);
     this.hud.setFoe(null);
+    this.hud.sight.draw(null, 0);
     this.hud.show(false);
   }
   /** An android is hard to finish off. Somebody always fishes the core out and builds a new body round it. */

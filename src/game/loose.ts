@@ -214,7 +214,7 @@ export class Loose {
       const b = t.b, d = at ? b.pos.distanceTo(at) : 999;
       t.mesh.visible = d < SHOW || !b.still;
       if (t.fuse >= 0 && (t.fuse -= dt) < 0 && !t.gone) { const p = b.pos.clone(); if (t.o.id !== undefined) this.h.take(t.o.id); S.break(t, this.up(p)); this.remove(t); this.h.bang(p); continue; }
-      if (t === this.held || d > SIM) continue;
+      if (t === this.held || d > (b.still ? SIM : SIM * 5)) continue; // something thrown is seen to the end of it
       t.flown += dt; t.quiet -= dt;
       if (w && d < 2.6 && !t.o.held) this.boot(t, w, dt);
       if (b.still) continue;

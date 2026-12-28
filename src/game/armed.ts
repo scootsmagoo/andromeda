@@ -140,6 +140,7 @@ export class Armed {
   }
   /** Somewhere for things to hit and blow up out of doors, gun or no gun. */
   open(w: Walker): Firefight | null {
+    this.ground?.stay(); // the planet has moved on since last frame, and whoever asks wants to hit something now
     if (!this.fight && w.on.body) {
       this.ground = new GroundArena(w.on, w.world(V()));
       this.fight = new Firefight(this.ground, { kit: this.kit, guards: [], frame: this.ground, view: new FightScene(this.world, { lit: w.on.body.lit, max: 1 }) });

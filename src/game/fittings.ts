@@ -29,7 +29,7 @@ const tap = (k: Kit) => { k.mat(STEEL, K.metal).lathe([[0, 0], [0.2, 0], [0.18, 
 const bag = (k: Kit) => { k.mat([0.22, 0.1, 0.04], K.leaf).in(new THREE.Matrix4().makeScale(0.27, 0.19, 0.17).setPosition(0, 0.17, 0), () => lump(k, 1, 3, { rough: 0.07 })); k.mat(DARK, K.metal); for (const z of [-0.06, 0.06]) { k.rod([-0.12, 0.32, z], [-0.05, 0.45, z], 0.01, 6); k.rod([-0.05, 0.45, z], [0.05, 0.45, z], 0.01, 6); k.rod([0.05, 0.45, z], [0.12, 0.32, z], 0.01, 6); } k.mat(STEEL, K.metal).box(0, 0.3, 0.1, 0.05, 0.04, 0.02); };
 /** Sitting, as they mostly are. */
 const cat = (n: number) => (k: Kit) => {
-  const c = ([[0.2, 0.1, 0.035], [0.03, 0.03, 0.034], [0.4, 0.37, 0.32]] as Rgb[])[n % 3]!, w: Rgb = [0.5, 0.47, 0.42], M = new THREE.Matrix4();
+  const c = ([[0.2, 0.1, 0.035], [0.022, 0.02, 0.022], [0.62, 0.55, 0.42]] as Rgb[])[n % 3]!, w: Rgb = [0.5, 0.47, 0.42], M = new THREE.Matrix4();
   k.mat(c, K.leaf).in(M.clone().makeScale(0.1, 0.105, 0.13).setPosition(0, 0.1, -0.045), () => lump(k, 1, 4, { rough: 0.05 })); k.in(M.clone().makeScale(0.075, 0.135, 0.08).setPosition(0, 0.18, 0.03), () => lump(k, 1, 6, { rough: 0.04 })); k.mat(w, K.leaf).in(M.clone().makeScale(0.045, 0.08, 0.03).setPosition(0, 0.2, 0.09), () => lump(k, 1, 7, { rough: 0.05 }));
   k.mat(c, K.leaf).in(M.clone().makeScale(0.066, 0.058, 0.06).setPosition(0, 0.345, 0.07), () => lump(k, 1, 5, { rough: 0.04 })); k.mat(w, K.leaf).ball(0, 0.325, 0.122, 0.024, 9);
   for (const s of [-1, 1]) { k.mat(c, K.leaf).at(s * 0.038, 0.385, 0.06, () => k.lathe([[0.026, 0], [0.004, 0.055], [0, 0.056]], 8), 0, 0, -s * 0.25); k.glow([0.55, 0.8, 0.12], 0.9).ball(s * 0.026, 0.352, 0.121, 0.0105, 8); k.mat(DARK, K.metal).ball(s * 0.026, 0.352, 0.13, 0.0045, 6); k.mat(n % 3 ? c : w, K.leaf).rod([s * 0.038, 0.14, 0.07], [s * 0.036, 0.015, 0.105], 0.021, 8, 0.018); k.ball(s * 0.036, 0.016, 0.118, 0.022, 8); }
@@ -38,6 +38,7 @@ const cat = (n: number) => (k: Kit) => {
 const NAMES = ['Biscuit', 'Admiral', 'Seventeen', 'Mister Pockets', 'The Auditor', 'Gravel'];
 const DRINK = ['Something orange. It is mostly noise', 'Tea, in a tin, at the temperature of a star', 'Coffee, by reputation', 'A tin of water. The label calls it artisanal'];
 const NEWS = ['A man is explaining interest rates to a brass band', 'It is the shipping forecast. Somewhere, everybody is becalmed', 'An advertisement for silence, read very loudly', 'Four bars of something you will be humming in a fortnight'];
+const what0 = (r: readonly [string, string, string?]) => r[1] !== 'sit'; // shelves and top bunks are used from the floor
 const TEA = ['Tea. The ship’s own blend: hot, brown and forgiving', 'You make two cups, out of habit', 'It boils. In low gravity that is a team sport'];
 const BOOK = ['Page 212 again. The detective suspects the lighthouse', 'A manual for a toaster nobody aboard has ever owned', 'Poems. Somebody has corrected the scansion in pencil'];
 
@@ -97,8 +98,8 @@ class Concourse extends Set0 {
 }
 /** What E does to each piece of furniture on board, for the ones that are more than furniture. */
 const ROOM: Record<string, readonly [string, 'tea' | 'rest' | 'sit' | 'telly' | 'book' | 'lift' | 'log' | 'look', string?]> = {
-  galley: ['Put the kettle on', 'tea'], still: ['Put the kettle on', 'tea'], stove: ['Put the kettle on', 'tea'], icebox: ['Look in the icebox', 'look', 'Something in a tub, with a date on it. The date is a warning'], bunks: ['Lie down for a bit', 'rest'], bunk: ['Lie down for a bit', 'rest'], twin: ['Lie down for a bit', 'rest'], hammock: ['Lie down for a bit', 'rest'],
-  couch: ['Sit down', 'sit'], armchair: ['Sit down', 'sit'], throne: ['Sit down', 'sit'], telly: ['Watch something', 'telly'], books: ['Read a page', 'book'], weights: ['Lift something heavy', 'lift'], writing: ['Write it down', 'log'], laundry: ['Fold something', 'look', 'One sock short. It is always the same sock'], clock: ['Wind the clock', 'look', 'It is now right twice a day, on two different worlds'], shells: ['Listen to a shell', 'look', 'The sea. Or the air recycler. They have never been seen together'], souvenirs: ['Dust the souvenirs', 'look', 'Every one of them was going to be the last'], hobby: ['Fiddle with it', 'look', 'It is nearly finished. It has been nearly finished for a year'],
+  galley: ['Put the kettle on', 'tea'], still: ['Check the still', 'look', 'It drips once, to show willing'], stove: ['Put the kettle on', 'tea'], icebox: ['Look in the icebox', 'look', 'Something in a tub, with a date on it. The date is a warning'], bunks: ['Lie down for a bit', 'rest'], bunk: ['Lie down for a bit', 'rest'], twin: ['Lie down for a bit', 'rest'], hammock: ['Lie down for a bit', 'rest'],
+  couch: ['Sit down', 'sit'], armchair: ['Sit down', 'sit'], throne: ['Sit down', 'sit'], telly: ['Watch something', 'telly'], books: ['Read a page', 'book'], weights: ['Lift something heavy', 'lift'], writing: ['Write it down', 'log'], laundry: ['Fold something', 'look', 'One sock short. It is always the same sock'], clock: ['Wind the clock', 'look', 'It is now right twice a day, on two different worlds'], shells: ['Listen to a shell', 'look', 'The sea. Or the air recycler. They have never been seen together'], souvenirs: ['Dust the souvenirs', 'look', 'Every one of them was going to be the last'], hobby: ['Fiddle with the model', 'look', 'It is nearly finished. It has been nearly finished for a year'],
 };
 class Aboard extends Set0 {
   constructor(c: Ctx, deck: HomeDeck, parent: THREE.Object3D, pieces: readonly { t: string; x: number; y: number; z: number; q: number; w: number; d: number; s: number }[]) {
@@ -106,7 +107,8 @@ class Aboard extends Set0 {
     const seen = new Set<string>(), T = c.touch;
     for (const p of pieces) {
       const R = ROOM[p.t]; if (!R || (seen.has(p.t) && R[1] !== 'sit' && R[1] !== 'rest')) continue;
-      seen.add(p.t); const pos = V(p.x, p.y, p.z), f = V(Math.sin((p.q * Math.PI) / 2), 0, Math.cos((p.q * Math.PI) / 2)), what = R[1];
+      const pos = V(p.x, p.y, p.z); if (pos.distanceTo(deck.seat.pos) < 1.5) continue; // the pilot's chair already does something
+      seen.add(p.t); if (what0(R)) pos.y = deck.floor(pos.x, 0.5, pos.z) ?? 0; const f = V(Math.sin((p.q * Math.PI) / 2), 0, Math.cos((p.q * Math.PI) / 2)), what = R[1];
       this.put('', null, pos, null, 0, Math.min(2.1, 1.0 + Math.max(p.w, p.d) * 0.45), R[0], () => {
         const n = this.n++, K0 = c.armed.kit;
         if (what === 'tea') { c.audio.spout(0, 0.5); K0.hull = Math.min(100, K0.hull + 25); c.say('Tea', `${TEA[n % TEA.length]}.`); c.touch.loose.set('cup', c.touch.front(0.7), { owner: this }); }

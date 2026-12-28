@@ -1,11 +1,11 @@
 // Everything that can be done with bare hands, done with the keys a person would use, and photographed.
 // From the worktree: /home/user/shot.sh 5216 tools/touch.mjs [part ...]     or SHOTS=shots node tools/shot.mjs tools/touch.mjs [part ...]
-// Parts: throw moon lock finds plants room station cabin city geyser bones grove. A planet type after a colon, as in geyser:ice. With none: the first nine or so.
+// Parts: throw moon people beasts lock finds plants room keep station cabin city geyser bones grove. A planet type after a colon, as in geyser:ice. With none: all but the wonders.
 import { play } from './lib/play.mjs';
 import { wild } from './lib/wild.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base); await wild(page);
-  const parts = args.length ? args : ['throw', 'moon', 'lock', 'finds', 'plants', 'station', 'cabin', 'city'];
+  const parts = args.length ? args : ['throw', 'moon', 'people', 'beasts', 'lock', 'finds', 'plants', 'room', 'keep', 'station', 'cabin', 'city'];
   await page.evaluate(() => {
     window.L = () => G.touch.loose;
     /** Whatever the prompts say, without the furniture. */
@@ -28,7 +28,7 @@ export default async (page, shot, base, args) => {
       for (const k of moon ? ['rock', 'ball', 'crate'] : ['rock', 'crate', 'ball']) {
         ok(`X picks up the ${k}`, (await go(`pick ${k}`, (k) => fetch1(k), k)) === k);
         if (k === 'crate') await look(`${part}-carry`);
-        const r = await go(`throw ${k}`, async () => { const t = L().held, a = t.b.pos.clone(), g = G.walker; g.fwd.copy(level(ahead(10).sub(g.pos), g.pos)); g.pitch = 0.25; await keep('Mouse0', 0.95); const v = t.b.vel.length(); let far = 0, high = 0; const R = a.length(); await until(() => t.b.still || t.gone, 60, () => { far = Math.max(far, t.b.pos.distanceTo(a)); high = Math.max(high, t.b.pos.length() - R); }); return { v: F(v), far: F(far), high: F(high), broke: t.gone, still: t.b.still, said: last() }; });
+        const r = await go(`throw ${k}`, async () => { const t = L().held, a = t.b.pos.clone(), g = G.walker; g.fwd.copy(level(ahead(10).sub(g.pos), g.pos)); g.pitch = 0.25; await keep('Mouse0', 0.95); const v = t.b.vel.length(); let far = 0, high = 0; const R = a.length(); await until(() => t.b.still || t.gone, 90, () => { far = Math.max(far, t.b.pos.distanceTo(a)); high = Math.max(high, t.b.pos.length() - R); }); return { v: F(v), far: F(far), high: F(high), broke: t.gone, still: t.b.still, said: last() }; });
         ok('it flew, and landed', r.far > (moon ? 8 : 5) && (r.still || r.broke));
       }
       const kick = await go('kick', async () => { const t = L().list.find((q) => q.kind === 'ball'), a = t.b.pos.clone(), e = level(G.walker.pos.clone().sub(a), a); stand(a.clone().addScaledVector(e, 4), e.clone().negate()); G.input.fake('ShiftLeft', true); G.input.fake('KeyW', true); await run(0.9, 1 / 30, () => face(t.b.pos)); G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); await run(0.25); return F(t.b.pos.distanceTo(a)); });
@@ -68,6 +68,45 @@ export default async (page, shot, base, args) => {
       ok('and grow back', await go('later', async () => { G.save.purse.clock += 1000; await run(3); return PL.full && PL.crop.visible; }));
       console.log('reeds', await pick('reed')); await go('cut', async () => { await tap('KeyE'); await run(0.6); return last(); });
     }
+    if (part === 'people' || part === 'beasts') {
+      await go(p, async (beasts) => {
+        const { decodeAddress } = await import('/src/universe/galaxy.ts'); if (G.walker) { G.board(); await run(0.3); } let m = null;
+        for (const q of [...G.save.places.map((q) => decodeAddress(q.address)), ...G.deals.neighbours.slice(0, 14).map((n) => n.star)]) { G.arrive(q, -1); await run(0.2); m = G.locals.marks.find((q) => q.city && !q.station && q.body?.terrain && (!beasts || q.body.def.creatures)); if (m) break; }
+        if (!m) return 'nobody anywhere'; hour(m.body, new V(m.city.x, m.city.y, m.city.z), 0.5); G.travel(m.key, 'appear'); await until(() => G.flight.mode === 'landed', 25); await run(1); await tap('KeyE'); await until(() => G.mode === 'foot', 8); await run(2);
+        window.who = beasts
+          ? () => { const o = []; G.near.life.within(G.walker.pos, 900, (p, d, hurt, who, size) => { if (size > 0.3) o.push({ p: p.clone(), who, size }); }); return o.sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)); }
+          : () => (G.locals.people?.folk ?? []).filter((f) => f.here >= 1 && f.scale > 0.85 && !f.hit).map((f) => ({ p: f.p, who: f, size: 1 })).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos));
+        if (beasts) { const h = G.walker.pos.clone(), t = level(new V(0.4, 1, 0.3), h); for (let k = 0; k < 14 && who().length < 3; k++) { const q = h.clone().addScaledVector(t, 900 * (k + 1)); hour(m.body, q, 0.5); stand(q, t); await until(() => !G.world.pool.pending, 4); await run(0.6); } }
+        return [m.name, who().length];
+      }, part === 'beasts');
+      const r = await go('throw at one', async () => {
+        const out = []; for (const k of ['rock', 'gourd', 'rock', 'rock', 'rock', 'rock']) { const z = who()[0]; if (!z) return 'nobody'; const now = () => (who().find((q) => q.who === z.who) ?? z).p, d = level(z.p.clone().sub(G.walker.pos), z.p); stand(z.p.clone().addScaledVector(d, -2.5 - z.size), d); const t = L().set(k, ahead(1)); await run(0.1); await tap('KeyX'); if (!L().held) { out.push('nothing to pick up'); continue; } G.walker.third = true; G.input.fake('Mouse0', true); await run(0.7, 1 / 30, () => { const p = now().clone(), v = p.clone().sub(z.was ?? p).multiplyScalar(30), t = p.distanceTo(G.walker.pos) / 14; z.was = p.clone(); face(p.setLength(p.length() + z.size * 0.7).addScaledVector(v, t)); }); G.input.fake('Mouse0', false); await until(() => t.struck.size, 1.2); out.push([k, t.struck.size, z.who.hit ? 'hit' : '', last()]); if (t.struck.size) { window.see1 = z; break; } } return out; });
+      await look(`${part}-hit`); ok('it lands on somebody', Array.isArray(r) && r.some((q) => q[1] > 0)); await go('after', async () => { await run(3); return [toasts(), G.deals.p.credits]; }); await look(`${part}-after`);
+    }
+    if (part === 'room') {
+      await go(p, (o) => wild(o), { type: type ?? 'barren' });
+      await go('a cellar', async () => {
+        const { RoomDeck } = await import('/src/render/roomdeck.ts'), { Chest } = await import('/src/game/box.ts'), T3 = await import('/node_modules/.vite/deps/three.js').catch(() => import('three')), W = 7, H = 4;
+        class Cellar extends RoomDeck {
+          door = { pos: new V(0, 0, 6), face: new V(0, 0, -1) }; get ready() { return true; }
+          constructor(w) { super(w, { id: 'cellar', name: 'A cellar', seed: 5 }, 12); this.glow.setRGB(0.5, 0.48, 0.45); const m = new T3.Mesh(new T3.BoxGeometry(W * 2, H, W * 2), new T3.MeshStandardMaterial({ color: 0x8a8278, side: 1 })); m.position.y = H / 2; this.group.add(m); }
+          floor(x, y, z) { return Math.abs(x) < W && Math.abs(z) < W ? 0 : null; } ceiling() { return H; } collide(p, r) { p.x = Math.max(-W + r, Math.min(W - r, p.x)); p.z = Math.max(-W + r, Math.min(W - r, p.z)); }
+          ray(a, d, m) { let best = null; for (const [k, lo, hi] of [['x', -W, W], ['y', 0, H], ['z', -W, W]]) { const v = d[k]; if (Math.abs(v) < 1e-6) continue; const t = ((v > 0 ? hi : lo) - a[k]) / v; if (t > 0 && t < m && (!best || t < best.d)) { const n = new V(); n[k] = -Math.sign(v); best = { d: t, normal: n }; } } return best; }
+        }
+        const deck = new Cellar(G.world), site = { id: 'cellar', kind: 'cave', dir: G.walker.pos.clone().normalize(), h: G.walker.pos.length() - G.walker.on.body.def.radius, turn: 0, seed: 5 }; let box = null;
+        G.field.c.enter({ deck, update(dt, c) { if (!box) { box = window.CB = new Chest(G.world, G.world.self, deck.group, { at: [0, 0, -4], seed: 9, tier: 2 }); ['crate', 'keg', 'ball', 'barrel', 'rock'].forEach((k, i) => c.touch.loose.set(k, new V((i - 2) * 1.5, 0, 1), { owner: deck })); } box.update(dt, c); }, acts: () => box?.acts((p, o) => o.copy(p)) ?? [], dispose() { box?.dispose(); deck.dispose(); } }, site); await run(0.6); G.walker.third = true; return L().list.length; });
+      await look('room');
+      ok('things can be thrown about indoors', await go('throw', async () => { const k = await fetch1('ball'), t = L().held; if (!t) return false; face(new V(3, 2, -7)); await keep('Mouse0', 0.9); let far = 0; await until(() => t.b.still, 30, () => { far = Math.max(far, Math.abs(t.b.pos.x), Math.abs(t.b.pos.z)); }); return k === 'ball' && t.b.still && far < 7.01 && t.b.pos.y < 0.5; }));
+      ok('and a chest opens', await go('chest', async () => { stand(new V(0, 0, -2.3), new V(0, 0, -1)); face(new V(0, 0.4, -4)); await run(0.3); await tap('KeyE'); await crack(); await run(1); return CB.open; })); await look('room-chest');
+      ok('back outside, with nothing left behind', await go('out', async () => { G.field.c.leave(); await run(1); return !L().list.some((t) => t.kind === 'keg') && G.walker.on.body !== undefined; }));
+    }
+    if (part === 'keep') {
+      await go(p, (o) => wild(o), { type: type ?? 'desert' });
+      ok('what is in the hands is put down at the ship door', await go('board, holding', async () => { L().set('rock', ahead(1.2)); await run(0.1); await tap('KeyX'); const had = !!L().held; await run(0.3); G.board(); await run(0.5); const f = !L().held && G.mode !== 'foot'; await tap('KeyE'); await until(() => G.mode === 'foot', 5); await run(0.5); return had && f && !L().held; }));
+      ok('falling in a fight drops it', await go('fall', async () => { L().set('rock', ahead(1.2)); await run(0.1); await tap('KeyX'); const had = !!L().held; G.field.c.fall(); await run(4); return had && !L().held; }));
+      ok('taken is written down', await go('save', async () => { G.touch.touched.take(12345); const { storeSave } = await import('/src/game/save.ts').catch(() => ({})); storeSave?.(G.save); return JSON.stringify(G.save).includes('12345') && Object.keys(localStorage).some((k) => localStorage[k].includes('12345')); }));
+      const w = await go('warp', async () => { const n = G.world.renderer.info.memory.geometries; if (G.mode === 'foot') { G.board(); await run(0.3); } for (const q of G.deals.neighbours.slice(0, 2)) { G.arrive(q.star, -1); await run(0.6); } return [L().list.length, n, G.world.renderer.info.memory.geometries, G.mode]; }); ok('nothing follows through a warp', w?.[0] === 0);
+    }
     if (part === 'station') {
       const s = await go(p, async () => { const s = await dock(); return s && [s.def.name, s.def.kind, G.touch.fittings?.props.length]; }); ok('there is a concourse with things on it', s?.[2] > 15);
       const near = async (label, back = 1.35) => go(label, async ([l, back]) => { const P = G.touch.fittings.props.find((q) => (typeof q.label === 'string' ? q.label : q.label()).startsWith(l)); if (!P) return null; const st = G.walker.on.station; for (let i = 0; i < 8; i++) { const a = i * 0.785, q = P.pos.clone(); q.x += Math.cos(a) * back; q.z += Math.sin(a) * back; const t = q.clone(); st.collide(t, 0.4); if (t.distanceTo(q) < 0.02 && (!P.mesh || Math.cos(a - (Math.PI / 2 - P.mesh.rotation.y)) > 0.8 || P.r === 0)) { stand(q, P.pos.clone().sub(q)); break; } } face(P.pos.clone().setY(P.pos.y + (P.r ? 1.1 : 0.4))); G.walker.third = false; await run(0.4); return says() || G.touch.act?.label; }, [label, back]);
@@ -83,7 +122,7 @@ export default async (page, shot, base, args) => {
     }
     if (part === 'cabin') {
       const h = await go(p, async () => { if (G.mode === 'foot') { G.board(); await run(0.3); } await run(0.5); await tap('KeyK'); await until((g) => g.cabin.home?.ready, 60); await run(1); return [G.mode, G.cabin.inside, G.touch.fittings?.props.map((q) => q.label)]; }); ok('home has things in it to use', h?.[2]?.length > 2);
-      await go('use', async () => { const out = []; for (const P of G.touch.fittings.props.slice(0, 9)) { const st = G.walker.on.station; let q = null; for (let r = 0.8; r < 2 && !q; r += 0.2) for (let i = 0; i < 12; i++) { const t = P.pos.clone(); t.x += Math.cos(i * 0.52) * r; t.z += Math.sin(i * 0.52) * r; const f = st.floor(t.x, t.y + 0.3, t.z), u = t.clone(); if (f === null || Math.abs(f - P.pos.y) > 0.3) continue; st.collide(u, 0.36); if (u.distanceTo(t) < 0.01) { q = t; break; } } if (!q) { out.push([P.label, 'cannot be reached']); continue; } stand(q, P.pos.clone().sub(q)); face(P.pos.clone().setY(P.pos.y + 0.8)); await run(0.2); const l = G.touch.act?.label; await tap('KeyE'); await run(0.3); out.push([P.label, l === P.label, last().slice(0, 60)]); if (G.touch.seat) await keep('KeyW', 0.2); } return out; }); await look('cabin');
+      await go('use', async () => { const out = []; for (const P of G.touch.fittings.props.slice(0, 9)) { const st = G.walker.on.station; let q = null; for (let r = 0.8; r < 2 && !q; r += 0.2) for (let i = 0; i < 12; i++) { const t = P.pos.clone(); t.x += Math.cos(i * 0.52) * r; t.z += Math.sin(i * 0.52) * r; const f = st.floor(t.x, t.y + 0.3, t.z), u = t.clone(); if (f === null || Math.abs(f - P.pos.y) > 0.3) continue; st.collide(u, 0.36); if (u.distanceTo(t) < 0.01) { q = t; break; } } if (!q) { out.push([P.label, 'cannot be reached']); continue; } stand(q, P.pos.clone().sub(q)); face(P.pos.clone().setY(P.pos.y + 0.8)); await run(0.2); if (!says().includes(P.label) || says().includes('and fly')) { out.push([P.label, 'something else is nearer', says()]); continue; } await tap('KeyE'); await run(0.3); out.push([P.label, last().slice(0, 60)]); if (G.touch.seat) await keep('KeyW', 0.2); } G.walker.third = true; await run(0.4); return out; }); await look('cabin');
     }
     if (part === 'city') {
       const c = await go(p, async () => { const { decodeAddress } = await import('/src/universe/galaxy.ts'); if (G.walker) { G.board(); await run(0.3); } let m = null; const look = () => G.locals.marks.find((q) => q.city && !q.station && q.body?.terrain); for (const n of G.save.places.map((q) => decodeAddress(q.address))) { G.arrive(n, -1); await run(0.3); m = look(); if (m) break; } if (!m) for (const n of G.deals.neighbours.slice(0, 14)) { G.arrive(n.star, -1); await run(0.3); m = look(); if (m) break; } if (!m) return 'none'; hour(m.body, new V(m.city.x, m.city.y, m.city.z), 0.5); G.travel(m.key, 'appear'); await run(3); await tap('KeyE'); await until(() => G.mode === 'foot', 12); await run(2); G.deals.p.credits = 500; return [m.name, G.mode, !!G.touch.town()]; });

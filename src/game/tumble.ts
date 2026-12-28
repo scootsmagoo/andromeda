@@ -97,7 +97,7 @@ function step(b: Body, g: Ground, dt: number, hit: Knock) {
   }
   if (b.touching) {
     T.copy(b.vel).addScaledVector(N, -b.vel.dot(N));
-    const v = T.length(), roller = s.form === 'ball' || (s.form === 'drum' && Math.abs(A.copy(up).applyQuaternion(qi.copy(b.quat).invert()).y) < 0.5), slow = (roller ? s.grip : 0.55 + s.grip) * Math.max(G, 3) * dt;
+    const v = T.length(), roller = s.form === 'ball' || (s.form === 'drum' && Math.abs(A.copy(up).applyQuaternion(qi.copy(b.quat).invert()).y) < 0.5), slow = (roller ? s.grip * (1 + v * 0.5) : 0.55 + s.grip) * Math.max(G, 3) * dt;
     if (v > slow) b.vel.addScaledVector(T, -slow / v); else b.vel.sub(T);
     if (roller) {
       E.copy(N).cross(b.vel).divideScalar(s.r);

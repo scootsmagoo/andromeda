@@ -83,7 +83,7 @@ export class Touch {
 
   // ---- Fights, such as there are
 
-  private fight(w: Walker) { const A = this.c.armed; return A.fight ?? (w.on.body ? A.open(w) : null); }
+  private fight(w: Walker) { const A = this.c.armed; return w.on.body ? A.open(w) : A.fight; }
   private around(at: V3, r: number): { list: Target[]; dir(d: V3): V3; at(p: V3): V3 } | null {
     const w = this.w;
     if (!w) return null;

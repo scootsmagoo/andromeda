@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, saturate, smoothstep } from '../core/math';
 import { BattleMoon } from '../render/battlemoon';
 import type { PlanetBody } from '../render/planet';
-import { Burn, Burst, Rubble } from '../render/sunder';
+import { Arrival, Burn, Burst, Rubble } from '../render/sunder';
 import type { Traffic } from '../render/traffic';
 import type { World } from '../render/world';
 import { COOL, REACH, SHOT, count, outrage, souls, warning, type Prey } from '../universe/deathstar';
@@ -28,6 +28,10 @@ export interface RuinHooks {
   /** Somebody has died of this who was not on a planet: the story and the log may want to know. */
   gone(name: string): void;
   save(): void;
+  /** It has started on something that cannot be put back, with this many people on it and this many stations. */
+  alarm(people: number, stations: number): void;
+  /** Somewhere with people on it has gone, and whose it was. */
+  wrong(faction: number): void;
 }
 
 /**
@@ -50,20 +54,22 @@ export class Ruin {
   private rubble: Rubble[] = [];
   private spot = V();
   private now = 0;
-  /** Who is coming about it, and in how long. */
-  private wrath: { t: number; faction: number } | null = null;
+  /** The target is over the horizon, or a very long way off: the beam goes the short way, and so does the camera. */
+  far = false;
+  private inn: Arrival | null = null;
+  private size = 1;
 
   constructor(private world: World, private deals: Dealings, private doom: Doom, private audio: Audio, private say: Say, private on: RuinHooks) {}
 
   /** Call after a system has loaded, or changed. */
   settle(same = false) {
-    this.burn?.dispose(); this.burn = null;
+    this.burn?.dispose(); this.burn = null; this.inn?.dispose(); this.inn = null;
     for (const r of this.rubble) r.dispose();
     const loss = lossesAt(this.world.sys.star);
     this.rubble = this.world.planets.filter((b) => b.def.rubble).map((b) => new Rubble(this.world, b, loss?.planets.find((p) => p.id === b.def.id)?.at ?? 0));
     if (same) return;
     for (const b of this.bursts) b.dispose();
-    this.bursts = []; this.phase = 'idle'; this.aim = null; this.wrath = null; this.watch = false; this.glare = 0;
+    this.bursts = []; this.phase = 'idle'; this.aim = null; this.watch = false; this.glare = 0;
   }
   get busy() { return this.phase === 'charge' || this.phase === 'burn' || this.phase === 'flash'; }
   /** 0 to 1: how full, or how far back it is from being ready to fill. */
@@ -88,14 +94,18 @@ export class Ruin {
     if (this.phase === 'cool') return `The dish is cooling: ${Math.ceil(COOL - this.t)} s`;
     if (!a) return 'Pick something first: T or Tab';
     if (a.body?.def.rubble) return 'That has been seen to';
-    const d = from.distanceTo(a.pos), to = V().copy(a.pos).sub(from).divideScalar(d);
-    if (d - a.radius > REACH) return `Too far away. Press J to jump closer to ${a.name}`;
-    for (const b of this.world.planets) {
-      if (b === a.body || (a.mark?.body === b && a.kind !== 'world' && b.pos.distanceTo(a.pos) < b.def.radius)) continue;
-      const l = V().copy(b.pos).sub(from), along = l.dot(to);
-      if (along > 0 && along < d - a.radius && l.addScaledVector(to, -along).length() < b.def.radius) return `${b.def.name} is in the way. It need not be, of course`;
-    }
+    if (a.kind === 'ship' && from.distanceTo(a.pos) > REACH) return `The gunners cannot make out ships from here. Press J to jump to ${a.name}`;
     return null;
+  }
+  /** Whether it has to go round, or through nowhere, to get there. */
+  private around(a: Aim, from: THREE.Vector3): boolean {
+    const d = from.distanceTo(a.pos), to = V().copy(a.pos).sub(from).divideScalar(d);
+    if (d - a.radius > REACH) return true;
+    return this.world.planets.some((b) => {
+      if (b === a.body || (a.mark?.body === b && a.kind !== 'world' && b.pos.distanceTo(a.pos) < b.def.radius)) return false;
+      const l = V().copy(b.pos).sub(from), along = l.dot(to);
+      return along > 0 && along < d - a.radius && l.addScaledVector(to, -along).length() < b.def.radius;
+    });
   }
   /** X. Asks first about anything that cannot be taken back, then starts filling the dish. */
   press(a: Aim | null, from: THREE.Vector3) {
@@ -110,9 +120,10 @@ export class Ruin {
       return;
     }
     this.asked.key = '';
-    this.aim = a; this.phase = 'charge'; this.t = 0; this.watch = false;
+    this.aim = a; this.phase = 'charge'; this.t = 0; this.watch = false; this.far = this.around(a!, from); this.size = a!.radius;
     this.audio.doom();
-    this.say(`The dish is filling. Target: ${a!.name}`, 'X again calls it off.');
+    this.say(`The dish is filling. Target: ${a!.name}`, this.far ? 'It is a long way off. The beam knows a short cut. X again calls it off.' : 'X again calls it off.');
+    if (a!.kind === 'world' || a!.kind === 'station') this.on.alarm(a!.body ? souls(a!.body.def) : 5000, a!.body ? this.world.sys.civ.stations.filter((s) => s.planet === a!.body!.def.id).length : 1);
   }
   cancel(why = 'You have called it off') {
     if (this.phase !== 'charge') return;
@@ -131,7 +142,6 @@ export class Ruin {
     const cam = this.world.camPos;
     for (const r of this.rubble) r.update(this.deals.p.clock, time, cam);
     this.bursts = this.bursts.filter((b) => { b.update(dt, time); if (b.done) b.dispose(); return !b.done; });
-    if (this.wrath && (this.wrath.t -= dt) < 0 && moon && traffic) this.answer(moon, traffic);
     if (!moon) { if (this.busy && this.phase !== 'flash') { this.phase = 'idle'; this.aim = null; } if (this.phase !== 'flash') return; }
     const a = this.aim;
     if (this.phase === 'cool') { if ((this.t += dt) > COOL) this.phase = 'idle'; }
@@ -151,7 +161,12 @@ export class Ruin {
       if (a.body) { const sun = V().copy(a.body.sunDir), l = d.divideScalar(far); this.spot.copy(a.pos).addScaledVector(l, -a.radius); if (a.kind === 'world') { this.spot.addScaledVector(sun, a.radius * 0.12).sub(a.pos).setLength(a.radius).add(a.pos); } }
       else this.spot.copy(a.pos);
       const reach = saturate(this.t / 0.7);
-      moon.shot = { to: this.spot, power, reach };
+      if (this.far) {
+        // Out of the dish and gone, a little way off; and out of nowhere at the other end.
+        moon.shot = { to: V().copy(from).addScaledVector(moon.aim(), 150e3), power, reach: saturate(this.t / 0.35), away: true };
+        const back = V().copy(this.spot).sub(a.pos).normalize(); if (!a.body) back.copy(from).sub(a.pos).normalize();
+        (this.inn ??= new Arrival(this.world, EMBER)).update(time, V().copy(this.spot).addScaledVector(back, a.radius * 2.2).addScaledVector(V().set(0, 1, 0), a.radius * 1.1), this.spot, power, saturate((this.t - 0.3) / 0.4));
+      } else moon.shot = { to: this.spot, power, reach };
       this.shake = Math.max(this.shake, 0.4 * power);
       if (reach >= 1 && a.body && a.kind === 'world') {
         this.burn ??= new Burn(this.world, a.body, this.spot, EMBER);
@@ -186,7 +201,7 @@ export class Ruin {
     }
     this.rest();
   }
-  private rest() { this.phase = 'cool'; this.t = 0; this.aim = null; this.burn?.dispose(); this.burn = null; }
+  private rest() { this.phase = 'cool'; this.t = 0; this.aim = null; this.burn?.dispose(); this.burn = null; this.inn?.dispose(); this.inn = null; }
 
   /** What the clerks would have to do, if there were any left. */
   private after(a: Aim) {
@@ -203,24 +218,22 @@ export class Ruin {
     this.bursts.push(new Burst(W, at, body ? body.def.radius * 1.02 : Math.max(a.radius * 2.4, 3000), body ? FIRE : EMBER, !!body));
     this.rest();
     this.say(`${a.name} is gone`, [people ? `About ${count(people)} people have stopped writing letters.` : body ? 'Nobody lived there. Several rocks have been inconvenienced.' : 'There was a gift shop.', lost.homes ? 'Your colony was on it.' : '', lost.jobs ? `${lost.jobs === 1 ? 'A contract has' : `${lost.jobs} contracts have`} lapsed, there being nowhere to deliver to.` : ''].filter(Boolean).join(' '), true);
-    if (holder >= 0 && (people || over.length || !body)) this.wrath = { t: 16, faction: holder };
+    if (people || !body) this.on.wrong(a.mark?.station?.def.faction ?? holder);
     this.on.gone(a.name);
     this.on.save();
   }
-  private answer(moon: BattleMoon, traffic: Traffic) {
-    const w = this.wrath!, at = moon.muzzle().addScaledVector(moon.aim(), 9000).addScaledVector(V(0, 1, 0).applyQuaternion(moon.quat), 5000);
-    this.wrath = null;
-    if (this.busy) { this.wrath = { ...w, t: 6 }; return; }
-    traffic.raise({ faction: w.faction, classes: ['capital', 'gunship', 'gunship', 'interceptor', 'interceptor', 'interceptor', 'interceptor', 'interceptor'], at, against: 'player' });
-    this.audio.alarm();
-    this.say('Somebody has come about the planet', 'A warship and her friends. Your escort is already on its way to meet them.', true);
-  }
-
   /** Where to stand to see a shot. True while there is one worth going outside for. */
   view(moon: BattleMoon | null, pos: THREE.Vector3, quat: THREE.Quaternion, up: THREE.Vector3): boolean {
     if (!this.watch || !moon) return false;
     if (this.phase !== 'cool' && this.aim) this.last.copy(this.aim.pos);
     else if (this.phase === 'cool' && this.t > COOL - 0.5) { this.watch = false; return false; }
+    if (this.far && this.phase !== 'charge') {
+      // Somebody left a camera there.
+      const L = this.last, d = V().copy(moon.centre).sub(L).normalize(), s = V().copy(d).cross(V(0, 1, 0)).normalize(), at = V().copy(d).multiplyScalar(0.55).addScaledVector(s, 0.8).addScaledVector(V(0, 1, 0), 0.32).normalize();
+      pos.copy(L).addScaledVector(at, Math.max(this.size * (this.phase === 'cool' ? 4.4 + this.t * 0.25 : 3.3), 1500));
+      quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, L, V(0, 1, 0)));
+      return true;
+    }
     const c = moon.centre, dir = V().copy(this.last).sub(c), far = dir.length(); dir.divideScalar(far);
     const side = V().copy(dir).cross(up).normalize(), top = V().copy(side).cross(dir), look = V();
     pos.copy(c).addScaledVector(side, 24e3).addScaledVector(dir, -31e3).addScaledVector(top, 13e3);

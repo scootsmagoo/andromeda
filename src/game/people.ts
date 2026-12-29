@@ -24,8 +24,10 @@ export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number }
 export interface Company {
   /** Somebody who belongs at a point (footing axes), or -1 for a stranger. */
   pick(p: THREE.Vector3, rng: Rng): number;
-  look(id: number): { seed: number; scale: number; cast: number; uniform: readonly number[] };
+  look(id: number): { seed: number; scale: number; cast: number; uniform: readonly number[]; /** Second colour. */ trim?: readonly number[] };
   talk(id: number): { name: string; line: string };
+  /** Somebody else draws this one, in armour: told where they are at every step. */
+  armour?(id: number, slot: number, p: THREE.Vector3, face: THREE.Vector3, speed: number, dt: number): boolean;
   /** How likely somebody is to be standing at their post here, 0 to 1. */
   posted(p: THREE.Vector3): number;
 }
@@ -237,6 +239,7 @@ export class People {
           D.scale![i] = l.scale;
           D.cast![i] = l.cast;
           D.uniform!.set(l.uniform, i * 3);
+          if (l.trim) D.trim!.set(l.trim, i * 3);
         }
         this.souls.push(s);
       }
@@ -278,6 +281,7 @@ export class People {
         // Nobody sets off before they have come about.
         if (Math.abs(off) > 0.9 && s.look < 0.5) s.pace *= Math.exp(-dt * 14);
       }
+      if (s.who >= 0 && this.company?.armour?.(s.who, i, tmp, s.face, s.pace, dt)) { D.scale![i] = 0; n = i + 1; return; }
       tmp.sub(this.anchor).toArray(D.pos, i * 3);
       s.face.toArray(D.dir, i * 3);
       up.toArray(D.up, i * 3);

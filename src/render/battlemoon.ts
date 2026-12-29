@@ -149,7 +149,7 @@ export class BattleMoon {
   private trash: { dispose(): void }[] = [];
   private nodes: THREE.Vector3[] = [];
 
-  constructor(private world: World, private ship: { pos: THREE.Vector3; quat: THREE.Quaternion }) {
+  constructor(private world: World, private ship: { pos: THREE.Vector3; quat: THREE.Quaternion; /** The camera is somewhere under the skin. */ deep?: boolean }) {
     const lit = world.lit, mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.32 }), lit, {
       key: 'battlemoon', uniforms: this.u,
       vertPars: `attribute float aK; attribute vec3 aL;\n#ifdef USE_INSTANCING\nattribute float aT;\n#endif\n${PARS}`,
@@ -208,7 +208,7 @@ export class BattleMoon {
     this.follow();
     this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat);
     const d = cam.distanceTo(this.centre), c = this.charge, s = this.shot, T = this.time.value, G = this.u.uGlow.value;
-    this.fine.visible = d < 90e3;
+    this.fine.visible = d < 90e3; this.group.visible = this.fx.visible = !this.ship.deep;
     this.u.uCharge.value += (Math.max(c, s ? s.power : 0) - this.u.uCharge.value) * (dt ? 1 - Math.exp(-dt * 5) : 1);
     this.u.uAlarm.value += (this.alarm - this.u.uAlarm.value) * (1 - Math.exp(-dt * 2));
     this.beams.reset(); this.lights.reset();

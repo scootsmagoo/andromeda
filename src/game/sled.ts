@@ -115,7 +115,7 @@ export class Sled implements Layer, Mount, Diver {
     c.say('The sled has come apart', 'The ship can put another one together. It takes a minute', true);
   }
   hurt(n: number) { if (!this.on) return false; this.hull -= n; if (n > 0.5 && this.busy <= 0) { this.busy = 0.6; this.c.audio.rap('metal', 0.8, 2); } return true; }
-  private eye = V(); private back = V();
+  private sight = V(); private gaze = V(0, 0, -1); private eye = V(); private back = V();
   view() { this.inside = !this.inside; }
   fov() { return 64 + 9 * saturate((this.speed - SLED.pace) / 8); }
   camera(pos: V3, quat: THREE.Quaternion, on: Footing, dt: number) {
@@ -130,7 +130,8 @@ export class Sled implements Layer, Mount, Diver {
       const R = this.body.def.radius, h = eye.length() - R, down = this.pos.length() - R < -0.9; if (down && h > -0.4) eye.setLength(R - 0.4); else if (!down && h < 0.45) eye.setLength(R + 0.45);
       b.copy(eye); lookQuat(d.copy(mid).addScaledVector(f, 7).sub(eye), up, quat);
     }
-    pos.copy(b).applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat);
+    // Kept in the planet's axes: by the next frame the planet has moved on, and the camera has not.
+    this.sight.copy(b); this.gaze.set(0, 0, -1).applyQuaternion(quat); pos.copy(b).applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat);
   }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {
     // Stretched out behind, held on by the hands.
@@ -158,14 +159,14 @@ export class Sled implements Layer, Mount, Diver {
     if (this.wait > 0 || this.dry) return;
     this.wait = 1.5; const from = V().copy(MUZZLE).applyQuaternion(this.quat).add(this.pos), dir = V(0, 0, -1).applyQuaternion(this.quat);
     // At whatever is in the middle of the picture, not at whatever is in front of the keel.
-    const inv = q.copy(this.body.quat).invert(), eye = this.body.toLocal(c.cam, V()), look = V().copy(c.look).applyQuaternion(inv), G = this.game(c), far = G?.line(eye, look, 60)?.d ?? 32; const aim = eye.addScaledVector(look, Math.max(far, 9)).sub(from).normalize(); if (aim.dot(dir) > 0.55) dir.copy(aim);
+    const eye = this.sight.clone(), look = this.gaze, G = this.game(c), far = G?.line(eye, look, 60)?.d ?? 32; const aim = eye.addScaledVector(look, Math.max(far, 9)).sub(from).normalize(); if (aim.dot(dir) > 0.55) dir.copy(aim);
     this.shot = { pos: from, dir, v: SLED.spear, age: 0, far: 0, stuck: null }; c.audio.rap('metal', 0.9, 3); c.audio.bubbles(6, 1); c.shake(0.12); seaFx?.bubble(from, 26, 0.12, 0.022, V().copy(dir).multiplyScalar(6)); this.v.addScaledVector(dir, -1.2); G?.noise(from);
   }
   private harpoon(dt: number, c: Ctx) {
     const s = this.shot, B = this.bolt!, L = this.line!; if (!s) { B.visible = L.visible = false; return; }
     const home = b.copy(MUZZLE).applyQuaternion(this.quat).add(this.pos).clone(); s.age += dt;
     if (s.stuck === null) {
-      const step = s.v * dt; s.v *= Math.exp(-0.55 * dt); const G = this.game(c), hit = G?.line(s.pos, s.dir, step + 0.3);
+      const step = s.v * dt; s.v *= Math.exp(-0.55 * dt); const G = this.game(c), hit = G?.line(s.pos, s.dir, step + 0.3) ?? this.graze(G, s, step);
       if (hit) { s.pos.addScaledVector(s.dir, hit.d); s.stuck = hit.t; G!.blow(hit.t, s.dir, s.pos); c.audio.rap('soft', 1, 3); seaFx?.bubble(s.pos, 20, 0.2, 0.02); }
       else { for (let k = 0; k < step; k += 0.5) { if (c.walker?.on.blocked(d.copy(s.pos).addScaledVector(s.dir, Math.min(step, k + 0.5)))) { s.pos.copy(d); s.stuck = false; c.audio.rap('stone', saturate(1 - s.far / 50), 2); seaFx?.silt(s.pos, 12, 0.3); break; } } if (s.stuck === null) { s.pos.addScaledVector(s.dir, step); s.far += step; if (Math.random() < 0.8) seaFx?.bubble(s.pos, 2, 0.06, 0.014); } }
       if (s.far > SLED.line || s.age > 1.6) s.stuck = false;
@@ -175,6 +176,11 @@ export class Sled implements Layer, Mount, Diver {
     }
     B.visible = L.visible = true; B.position.copy(s.pos); d.copy(s.pos).sub(home); const l = d.length(); B.quaternion.setFromUnitVectors(V(0, 0, -1), l > 0.8 ? d.divideScalar(l) : s.dir);
     L.position.copy(home); L.scale.set(1, 1, Math.max(0.01, l)); L.quaternion.setFromUnitVectors(Z, l > 0.05 ? d.copy(s.pos).sub(home).normalize() : s.dir);
+  }
+  /** A barb is wider than a line, which is as well, since small things are quick. */
+  private graze(G: ReturnType<Sled['game']>, s: { pos: V3; dir: V3 }, step: number) {
+    for (const { t, mid } of G?.near(s.pos, step + 1) ?? []) { const x = d.copy(mid).sub(s.pos), l = x.dot(s.dir); if (!t.dead && l > 0 && l < step + 0.2 && x.addScaledVector(s.dir, -l).length() < t.r + 0.3) return { d: l, t }; }
+    return null;
   }
   /** A question put to the dark. Whatever is out there answers with its shape. */
   private call(c: Ctx) {

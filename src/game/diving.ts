@@ -110,10 +110,11 @@ export class Diving implements Layer {
     for (const t of f.munitions.things) if (t.kind === 'disc' && Math.random() < dt * 50) fx.bubble(w.on.toLocal(c1.copy(t.pos).applyQuaternion(f.frame.quat).add(f.frame.pos), c1), 1, 0.08, 0.012);
   }
   private press(dt: number, down: number, limit: number, ride: boolean) {
-    const c = this.c, k = strain(down, limit, this.body.def.gravity), s = plight(k);
-    this.gauge!.set(down > 0.3 ? down : null, limit, s, s === 2 ? 'Too deep' : s === 1 ? 'Hull creaking' : '');
+    const c = this.c, k = strain(down, limit, this.body.def.gravity), s = plight(k), far = Math.round(1 / strain(1, limit, this.body.def.gravity));
+    // What it was made for, in this world's metres: water weighs less on a small one.
+    this.gauge!.set(down > 0.3 ? down : null, far, s, s === 2 ? 'Too deep' : s === 1 ? 'Hull creaking' : '');
     if (down < 0.3) { this.told = 0; return; }
-    if (s > this.told) { if (s === 2) c.say('That is further than the plates go', ride ? 'It will hold for a moment. Not for two' : 'Come up, or wear better ones', true); else c.say(ride ? 'The frame is ticking' : 'Your plates are creaking', `Made for ${limit} m`); this.told = s; }
+    if (s > this.told) { if (s === 2) c.say('That is further than the plates go', ride ? 'It will hold for a moment. Not for two' : 'Come up, or wear better ones', true); else c.say(ride ? 'The frame is ticking' : 'Your plates are creaking', `Good for ${far} m here`); this.told = s; }
     else if (s < this.told - 1 || (s === 0 && k < 0.7)) this.told = s;
     if (s && (this.creak -= dt) < 0) { this.creak = (s === 2 ? 1.1 : 3.4) * (0.6 + Math.random() * 0.8); c.audio.groan(clamp((k - 0.8) * 3, 0, 1)); if (s === 2) c.shake(0.25); }
     const hurt = crush(k);

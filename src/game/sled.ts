@@ -143,7 +143,7 @@ export class Sled implements Layer, Mount, Diver {
   }
   off(on: Footing) { const up = a.copy(this.pos).normalize(); return V(-1.25, 0, 0.7).applyQuaternion(this.quat).add(this.pos).addScaledVector(up, -1.05).clone().setLength(Math.max(this.pos.length() - 1.05, on.floor(this.pos) + this.body.def.radius + 0.02)); }
   lamp(at: V3, dir: V3, on: Footing) { at.copy(LAMP).applyQuaternion(this.quat).add(this.pos).applyQuaternion(on.quat).add(on.pos); dir.set(0, -0.04, -1).applyQuaternion(this.quat).applyQuaternion(on.quat); return 2.1; }
-  prompts(): [string, string][] { return [['Shift', 'Faster'], ['Click', this.wait > 0 ? 'Winding in' : 'Harpoon'], ['X', 'Sonar'], ...(this.c.world.deep > 10 && this.c.world.lamp.intensity <= 0 ? [['H', 'Lamps'] as [string, string]] : [])]; }
+  prompts(): [string, string][] { return !this.on ? [] : [['Shift', 'Faster'], ['Click', this.wait > 0 ? 'Winding in' : 'Harpoon'], ['X', 'Sonar'], ...(this.c.world.deep > 10 && this.c.world.lamp.intensity <= 0 ? [['H', 'Lamps'] as [string, string]] : [])]; }
   gauges(): Gauges { const k = this.c.armed.kit; return { shield: k.shield / Math.max(1, k.plates), hull: this.hull / 100, energy: this.charge, missiles: null, power: 'Battery', hot: this.charge < 0.15, note: this.wait > 0 ? 'Winding in' : 'Harpoon ready' }; }
 
   // ---- What it can do

@@ -2458,7 +2458,7 @@ export class Game {
     L.distance = this.walker ? 60 : 420;
     if (this.mount?.lamps) return this.mount.lamps(L, this.lamp, this.camPos, this.walker!.on);
     // Water eats light, so there is more of it, in a wider and softer beam.
-    if (this.walker && this.world.deep > 0) { L.intensity *= 0.42; L.decay = 1.05; L.angle = 0.72; L.penumbra = 1; }
+    if (this.walker && this.world.deep > 0) { L.intensity *= 0.3; L.decay = 1; L.angle = 0.72; L.penumbra = 1; }
     if (!this.lamp) return;
     // A mount with a lamp of its own points it where it is going.
     const at = V(), dir = V(), own = this.walker && this.mount?.lamp?.(at, dir, this.walker.on);
@@ -2568,9 +2568,9 @@ export class Game {
       if (cure) prompts.push(['J', cure]);
       if (mate && !H.building) prompts.push([prompts.some(([k]) => k === 'E') ? 'T' : 'E', `Talk to ${HAND[mate.id]!.name}`]);
       if (!car && !H.building) this.touch.prompts(this.walker, prompts);
-      if (!car && !H.building && !this.armed.drawn && prompts.length < 4) prompts.push(...this.field.prompts());
+      if (!car && !this.mount && !H.building && !this.armed.drawn && prompts.length < 4) prompts.push(...this.field.prompts());
       if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ['E', 'Get out']);
-      if (this.mount) prompts.splice(0, 9, ...(this.mount.prompts?.() ?? []), ['E', 'Get off']);
+      if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', 'Get off']);
       h.setStrip(this.talk.isOpen ? null : H.strip());
       h.setPrompts(this.talk.isOpen ? [] : prompts);
       h.setStick(0, 0, 'foot');

@@ -186,7 +186,7 @@ export class Gunsight {
     c.globalAlpha = 0.75 + 0.25 * Math.sin(s.time * (9 + 26 * k));
     this.text(all.length > 1 ? `${all.length} MISSILES` : 'MISSILE', X, Y - 136 * u, RED, 24);
     c.globalAlpha = 1;
-    this.text(`${fmtDist(m.far)}. ${!s.arms || s.arms.flares > 0 ? 'Y throws flares' : 'Turn hard, or shoot it'}`, X, Y - 114 * u, INK, 16, 500);
+    this.text(`${fmtDist(m.far)}${!s.arms ? '' : s.arms.flares > 0 ? '. Y throws flares' : '. Turn hard, or shoot it'}`, X, Y - 114 * u, INK, 16, 500);
   }
 
   /** Which way the last few blows came from. */

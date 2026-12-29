@@ -3,7 +3,8 @@ import { Rng } from '../core/rng';
 import type { KeeperRole } from '../universe/keepers';
 import type { ShipId } from '../universe/arms';
 import { Room, type P3 } from './flagship-rooms';
-import { SIDES, corners, trooper, type Cohort, type Muster, type Stand } from './legion';
+import { cloth, statue } from './grim';
+import { trooper, type Cohort, type Muster, type Stand } from './legion';
 import { K, type Livery } from './stationkit';
 
 /**
@@ -69,29 +70,9 @@ export abstract class Vast extends Room {
     for (const s of [-1, 1]) { k.box(x, y, z + s * (d / 2 + 0.08), w + 0.3, t, 0.2); k.box(x + s * (w / 2 + 0.08), y, z, 0.2, t, d + 0.3); }
   }
   /** Long cloth with a device on it that needs no words. `ry` 0 hangs it facing +Z. */
-  banner(x: number, y: number, z: number, w: number, h: number, ry: number) {
-    const { k } = this;
-    k.at(x, y, z, () => {
-      k.mat([0.016, 0.014, 0.017], K.leaf, x).sheet([-w / 2, -h, 0], [w, 0, 0], [0, h, 0], 4); k.tri([-w / 2, -h, 0], [0, -h - w * 0.42, 0], [w / 2, -h, 0]);
-      k.glow([1, 0.05, 0.03], 1.1); const e = w * 0.05, f = w * 0.09; for (const s of [-1, 1]) { const x0 = s * (w / 2 - f), x1 = x0 + s * e; k.quad([Math.min(x0, x1), -h, 0.04], [Math.max(x0, x1), -h, 0.04], [Math.max(x0, x1), 0, 0.04], [Math.min(x0, x1), 0, 0.04]); }
-      k.mat([0.42, 0.4, 0.36], K.metal).box(0, -0.2, 0.05, w + 1.2, 0.5, 0.5, 0.1);
-      const r = w * 0.32, cy = -h * 0.36, ring = (a: number, b: number, z0: number) => { for (let i = 0; i < 28; i++) { const p = (i / 28) * TAU, q = ((i + 1) / 28) * TAU, at = (t: number, u: number): P3 => [Math.sin(t) * u, cy + Math.cos(t) * u, z0]; k.quad(at(p, a), at(q, a), at(q, b), at(p, b)); } };
-      // A disc with a groove round its middle and one round hollow in it. Everybody knows whose that is.
-      const dot = (x: number, y: number, a: number, z0: number) => { for (let i = 0; i < 20; i++) { const p = (i / 20) * TAU, q = ((i + 1) / 20) * TAU; k.tri([x, cy + y, z0], [x + Math.sin(q) * a, cy + y + Math.cos(q) * a, z0], [x + Math.sin(p) * a, cy + y + Math.cos(p) * a, z0]); } };
-      k.mat([0.01, 0.008, 0.009], K.leaf); ring(0.001, r * 1.16, 0.05); k.glow([1, 0.05, 0.03], 1.3); ring(0.001, r, 0.09); k.mat([0.01, 0.008, 0.009], K.leaf).quad([-r, cy - r * 0.05, 0.12], [r, cy - r * 0.05, 0.12], [r, cy + r * 0.05, 0.12], [-r, cy + r * 0.05, 0.12]); dot(r * 0.36, r * 0.46, r * 0.26, 0.13); k.glow(RED, 5); dot(r * 0.36, r * 0.46, r * 0.09, 0.15);
-    }, ry);
-  }
+  banner(x: number, y: number, z: number, w: number, h: number, ry: number) { this.k.at(x, y, z, () => cloth(this.k, w, h), ry); }
   /** A soldier the size of a building, with nothing behind the visor. */
-  colossus(x: number, y: number, z: number, h: number, ry: number) {
-    const { k } = this, s = h / 1.9, paint: [Rgb, number][] = [[[0.06, 0.062, 0.072], K.hull], [BLACK, K.metal], [CLOTH, K.metal], [RED, K.lamp], [[0.1, 0.1, 0.11], K.metal]];
-    k.at(x, y, z, () => {
-      for (const q of trooper(true)) {
-        const c = corners(q).map((p) => [p[0] * s, p[1] * s, p[2] * s] as P3), [col, kind] = paint[q.tone]!;
-        if (kind === K.lamp) k.glow(RED, 13); else k.mat(col, kind, q.y);
-        for (const f of SIDES) k.quad(c[f[0]]!, c[f[1]]!, c[f[2]]!, c[f[3]]!);
-      }
-    }, ry);
-  }
+  colossus(x: number, y: number, z: number, h: number, ry: number) { statue(this.k, x, y, z, h, ry, { list: trooper(true) }); }
   /** A lift let into a wall anywhere but on the ground. */
   liftAt(name: string | null, x: number, y: number, z: number, ry: number, label: string, to?: string) {
     const b = this.blocks.length, c = this.calls.length, l = this.lifts.length;

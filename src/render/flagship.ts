@@ -63,6 +63,7 @@ export interface LiftStop { name: string; pos: THREE.Vector3; face: THREE.Vector
 const CLEAR = 2.65, BUILD = 200e3, DECKS = 14e3, DROP = 700e3;
 const LIVERY: Livery = { style: 'clean', main: [0.4, 0.385, 0.36], alt: [0.15, 0.16, 0.18], trim: [0.25, 0.085, 0.04], dark: [0.045, 0.047, 0.055], steel: [0.27, 0.27, 0.28], light: [1, 0.76, 0.46], patch: 0 };
 const SHOPS = ['Noodles', 'Barber', 'Lending Library', 'Post Room', 'Tailor', 'Quartermaster', 'Last Orders', 'Toys, Mended'];
+const GRIM_SHOPS = ['Boots', 'Barber', 'Records', 'Post Room', 'Tailor', 'Quartermaster', 'Canteen', 'Repairs'];
 const ORIGIN: Record<Zone, P3> = { decks: DECK, bridge: BRIDGE, garden: GARDEN, engine: REACTOR, citadel: [0, -2400, 0], armada: [0, -2400, 1500] };
 /** The parts that are under the skin of a battle moon, for ships that have one. */
 const DEEP = (z: Zone | null) => z === 'citadel' || z === 'armada';
@@ -245,8 +246,8 @@ export class Flagship implements Deck {
     // Lit panels stand in for the rooms behind the openings until someone can see into them.
     const c = new Kit(), b = new Kit(), g = new Kit();
     c.at(...DECK, () => {
-      c.glow([1, 0.88, 0.72], 0.75).quad([-HALL.open, 0, 88], [HALL.open, 0, 88], [HALL.open, HALL.lintel, 88], [-HALL.open, HALL.lintel, 88]);
-      for (let i = 0; i < 13; i++) c.glow([1, 0.8, 0.55], i % 3 ? 0.8 : 1.3).quad([CON.x1 - 1, 0, 108 - i * 18 - 1], [CON.x1 - 1, 0, 108 - i * 18 - 17], [CON.x1 - 1, CON.h, 108 - i * 18 - 17], [CON.x1 - 1, CON.h, 108 - i * 18 - 1]);
+      c.glow(this.grim ? [0.72, 0.84, 1] : [1, 0.88, 0.72], 0.75).quad([-HALL.open, 0, 88], [HALL.open, 0, 88], [HALL.open, HALL.lintel, 88], [-HALL.open, HALL.lintel, 88]);
+      for (let i = 0; i < 13; i++) c.glow(this.grim ? (i % 3 ? [0.72, 0.84, 1] : EVIL.light) : [1, 0.8, 0.55], i % 3 ? 0.8 : 1.3).quad([CON.x1 - 1, 0, 108 - i * 18 - 1], [CON.x1 - 1, 0, 108 - i * 18 - 17], [CON.x1 - 1, CON.h, 108 - i * 18 - 17], [CON.x1 - 1, CON.h, 108 - i * 18 - 1]);
     });
     b.at(...BRIDGE, () => b.glow([0.7, 0.85, 1], 0.5).quad([21, 0, -14], [-21, 0, -14], [-21, 11, -14], [21, 11, -14]));
     g.at(...GARDEN, () => { g.mat([0.03, 0.07, 0.02], K.leaf).sheet([-36, 1, 56], [72, 0, 0], [0, 0, -112], 12); for (let i = 0; i < 40; i++) g.glow([1, 0.75, 0.45], 7).box(Math.cos(i * 0.39) * 24, 2, Math.sin(i * 0.39) * 45, 0.8, 0.8, 0.8); });
@@ -267,19 +268,19 @@ export class Flagship implements Deck {
   private get garb(): HullUniforms { return this.grim ? { ...this.u, uLight: { value: new THREE.Color(...EVIL.light) }, uTrim: { value: new THREE.Color(...EVIL.trim) } } : this.u; }
 
   private *furnish(): Generator<void, void> {
-    const k = new Kit(), d = new HallDeck(k, this.grim ? EVIL : LIVERY, this.signs!, this.def.seed ^ 0x77, this.def.name, this.def.faction, 1, { open: true, lifts: 'LIFTS', shops: SHOPS, hall: ['yard', 'arms'], row: [], names: { yard: 'Deck chief', arms: 'Armoury' } }), O = this.offset;
+    const k = new Kit(), d = new HallDeck(k, this.grim ? EVIL : LIVERY, this.signs!, this.def.seed ^ 0x77, this.def.name, this.def.faction, 1, { open: true, lifts: 'LIFTS', grim: this.grim, shops: this.grim ? GRIM_SHOPS : SHOPS, hall: ['yard', 'arms'], row: [], names: { yard: 'Deck chief', arms: 'Armoury' } }), O = this.offset;
     const mat = hullMaterial(this.world.lit, this.garb, 'bay');
     this.trash.push(mat);
     yield* d.build();
     if (this.dead) return;
     // The ship's own fighters, on the back pads and nose to tail along the walls.
-    const f = buildHull('interceptor', this.def.faction), from = k.nv, park = (x: number, z: number, ry: number) => {
+    const f = this.grim ? buildHull('interceptor', 1, 0, false) : buildHull('interceptor', this.def.faction), from = k.nv, park = (x: number, z: number, ry: number) => {
       k.merge(f.geo, new THREE.Matrix4().makeRotationY(ry).setPosition(x, f.feet, z));
       d.blocks.push({ x0: x - 4, x1: x + 4, z0: z - 7, z1: z + 7, y0: 0, y1: 4.4 });
       d.blobs.push({ x, z, w: 3, d: 7, soft: 4.5, a: 0.75 });
     };
     for (const s of [-1, 1]) for (const [x, z, a] of [[21, -36, 0.25], [34, -36, 0.25]] as const) park(s * x, z, s * a);
-    k.bake((_x, y, _z, _nx, ny, _nz, o) => { const e = 1.3 + 3 * Math.max(ny, 0) + 0.4 * ny + y * 0.02; o[0] = e; o[1] = e * 0.94; o[2] = e * 0.84; }, from);
+    k.bake((_x, y, _z, _nx, ny, _nz, o) => { const e = 1.3 + 3 * Math.max(ny, 0) + 0.4 * ny + y * 0.02; if (this.grim) { o[0] = e * 0.9; o[1] = e; o[2] = e * 1.12; } else { o[0] = e; o[1] = e * 0.94; o[2] = e * 0.84; } }, from);
     yield;
     this.hall.push(this.mesh(k, mat, DECK));
     this.hall[0]!.receiveShadow = false;
@@ -292,9 +293,10 @@ export class Flagship implements Deck {
     this.group.add(b, this.guestBlob);
     this.settle('decks', FLOORS.map((q) => ({ ...q, y: 0, h: q.x0 < 60 && q.x1 <= 60 ? 40 : 13 })), d.blocks, d.walks);
     for (const p of d.posts) this.posts.push({ role: p.role, pos: new THREE.Vector3(p.x, 0, p.z).add(O), face: new THREE.Vector3(p.dx, 0, p.dz), front: new THREE.Vector3(p.fx, 0, p.fz).add(O) });
-    const stop = (name: string, p: P3, face: P3) => { const pos = v3(p).add(O); this.lifts.push({ name, pos, face: v3(face), zone: 'decks' }); this.calls.push({ pos, zone: 'decks' }); };
+    // Where you find yourself, and the door you came by, which wants a step or two of room behind you.
+    const stop = (name: string, p: P3, face: P3, door = p) => { this.lifts.push({ name, pos: v3(p).add(O), face: v3(face), zone: 'decks' }); this.calls.push({ pos: v3(door).add(O), zone: 'decks' }); };
     stop('Hangar', [-56.6, 0, 24], [1, 0, 0]);
-    stop('Promenade', [86, 0, 105], [0, 0, -1]);
+    stop('Promenade', [89.6, 0, 98], [-0.04, 0, -1], [86, 0, 105]);
     this.stage = 4;
   }
 
@@ -378,7 +380,7 @@ export class Flagship implements Deck {
 
   /** The hangar's membrane and the garden's glass. */
   private panes() {
-    const pane = (g: THREE.BufferGeometry, frag: string) => this.pane(g, LIVERY.light as P3, frag);
+    const pane = (g: THREE.BufferGeometry, frag: string) => this.pane(g, (this.grim ? EVIL : LIVERY).light, frag);
     this.curtain = pane(new THREE.PlaneGeometry(HALL.open * 2, HALL.lintel).translate(DECK[0], DECK[1] + HALL.lintel / 2, DECK[2] + HALL.mouth), /* glsl */ `
       vec2 e = (0.5 - abs(vQ - 0.5)) * vec2(${(HALL.open * 2).toFixed(1)}, ${HALL.lintel.toFixed(1)}); float d = min(e.x, e.y), n = 0.6 + 0.4 * sin(vQ.x * 60.0 + sin(vQ.y * 9.0 + uTime * 0.7) * 3.0);
       gl_FragColor = vec4(uC * (exp(-d * 1.1) * 0.5 + exp(-d * 0.16) * 0.04 * n), 0.0);`);
@@ -483,7 +485,7 @@ export class Flagship implements Deck {
   private rooms() {
     const box = (x0: number, x1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(x0, -5, z0), new THREE.Vector3(x1, 45, z1)), s = this.signs!, L = LIVERY, sd = this.def.seed, evil = this.grim;
     const all: [Zone, () => Room & { build(): Generator<void, void> }, Partial<Record<'uRoom' | 'uOpen' | 'uMist' | 'uTwin' | 'uLight' | 'uTrim', THREE.IUniform>>, THREE.Box3][] = [
-      ['decks', () => evil ? new Mile(EVIL, s, sd ^ 21) : new Street(L, s, sd ^ 1), { uRoom: { value: new THREE.Vector4(STREET.h, 3.6, 10, 5) } }, box(-60, 104, -340, 150)],
+      ['decks', () => evil ? new Mile(EVIL, s, sd ^ 21) : new Street(L, s, sd ^ 1), evil ? { uRoom: { value: new THREE.Vector4(STREET.h, 0.55, 12, 5) }, uTwin: { value: 4.6 } } : { uRoom: { value: new THREE.Vector4(STREET.h, 3.6, 10, 5) } }, box(-60, 104, -340, 150)],
       ['bridge', () => evil ? new WarBridge(EVIL, s, sd ^ 21) : new Bridge(L, s, sd ^ 2), { uRoom: { value: new THREE.Vector4(11, 0.3, 40, 2) }, uOpen: { value: 0.35 } }, box(-99, 99, -99, 99)],
       ['decks', () => evil ? new Refectory(EVIL, s, sd ^ 21) : new Mess(L, s, sd ^ 3), {}, box(-60, 14, -240, -112)],
       ['decks', () => evil ? new Academy(EVIL, s, sd ^ 21) : new School(L, s, sd ^ 4), {}, box(-14, 40, -220, -112)],
@@ -550,7 +552,7 @@ export class Flagship implements Deck {
 
   /** Lamps go down in the evening so the children know. */
   private dim(c: Cabin) {
-    const h = ((this.hour % 24) + 24) % 24, night = 1 - smoothstep(5.5, 7.5, h) * (1 - smoothstep(20, 22.5, h)), dusk = smoothstep(17, 19.5, h) * (1 - night), t = c.u.uDim!.value as THREE.Color, k = c.zone === 'bridge' ? 0.25 : c.zone === 'engine' || DEEP(c.zone) ? 0 : 1;
+    const h = ((this.hour % 24) + 24) % 24, night = 1 - smoothstep(5.5, 7.5, h) * (1 - smoothstep(20, 22.5, h)), dusk = smoothstep(17, 19.5, h) * (1 - night), t = c.u.uDim!.value as THREE.Color, k = c.zone === 'engine' || DEEP(c.zone) || (this.grim && c.zone === 'decks') ? 0 : c.zone === 'bridge' ? 0.25 : 1;
     t.setRGB(lerp(1, 0.4, night * k) - dusk * 0.12 * k, lerp(1, 0.42, night * k) - dusk * 0.24 * k, lerp(1, 0.55, night * k) - dusk * 0.36 * k);
     if (c.zone === 'engine') c.u.uBurn!.value = 0.55 + 0.4 * Math.max(0, this.spool) + 0.07 * Math.sin(this.time.value * 2.3) + 0.04 * Math.sin(this.time.value * 7.1);
     if (c.zone === 'citadel') c.u.uBurn!.value = 0.8 + 0.16 * Math.sin(this.time.value * 1.1) + 0.05 * Math.sin(this.time.value * 5.3);

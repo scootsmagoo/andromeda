@@ -53,7 +53,7 @@ export class Trouble {
     this.epoch = '';
     t.onKill = (v, by) => this.killed(v, by);
     t.onProvoke = (v) => this.provoked(v);
-    t.onAdrift = (v) => { if (!this.hushed) this.say(`${v.name} is adrift`, v.boardable ? 'Fly close and press L to board her. Or keep shooting, if you are in a mood.' : 'Engines out, nobody steering.'); };
+    t.onAdrift = (v) => { if (!this.hushed) this.say(`${v.name} is disabled`, v.boardable ? 'Fly close and press L to board it, or keep shooting to destroy it.' : 'Its engines are out.'); };
     this.sync();
   }
 
@@ -72,7 +72,7 @@ export class Trouble {
         this.epoch = f?.id ?? '';
         this.front = f;
         this.frontMark = f ? this.spot('front', `Battle: ${sideName(f.a)} and ${sideName(f.b)}`, ['', 'Skirmish', 'Fleet action', 'Major battle'][f.size]!, f.seed, 13e3) : null;
-        if (f && p.clock > 20) this.say(f.b === PIRATE_SIDE ? `Pirates are attacking in ${this.world.sys.star.name}` : `${cap(the(f.a))} and ${the(f.b)} are fighting here`, `Both sides pay for help. It is on the places list: N.`);
+        if (f && p.clock > 20) this.say(f.b === PIRATE_SIDE ? `Pirates are attacking in ${this.world.sys.star.name}` : `${cap(the(f.a))} and ${the(f.b)} are fighting here`, 'Both sides pay for help. Press N to find the battle.');
       }
     }
     this.marks = [...this.hunts.map((h) => h.mark), ...(this.frontMark ? [this.frontMark] : []), ...(this.mayday ? [this.mayday.mark] : [])];
@@ -106,7 +106,7 @@ export class Trouble {
       B.score[lost ? 0 : 1]++;
       if (B.joined === null) {
         B.joined = helped;
-        this.say(`You are with ${the(helped)} now`, 'They have noticed. So have the others.');
+        this.say(`You have joined ${the(helped)}`, 'They pay for each enemy you destroy. The other side will attack you.');
       }
       if (helped === B.joined) this.deals.earn(pay);
       if (v.side < 5) this.deals.regard(v.side, -1.5);
@@ -114,12 +114,12 @@ export class Trouble {
       const home = this.world.sys.civ.faction, pay = { interceptor: 220, gunship: 1100, capital: 12_000 }[v.cls as 'interceptor'] ?? 200;
       if (home) {
         this.deals.regard(home.id, 1.2);
-        this.say(whole ? `${v.name} is out of business` : `${v.name} destroyed`, `${home.short} pays ${cr(pay)} for pirates.`);
+        this.say(whole ? `${v.name} captured` : `${v.name} destroyed`, `${cr(pay)} bounty from ${the(home.id)}.`);
         this.deals.earn(pay);
-      } else if (!whole) this.say(`${v.name} destroyed`, 'Nobody pays for it out here, but look what fell out.');
+      } else if (!whole) this.say(`${v.name} destroyed`, 'No bounty here. Fly close to the wreck to collect its cargo.');
     } else if (!whole) {
       this.deals.regard(v.side, v.role === 'capital' ? -30 : -9);
-      this.say(`${v.name} destroyed`, 'There are canisters in the wreck. Fly near one and it is yours. In a sense.');
+      this.say(`${v.name} destroyed`, `${v.side >= 0 ? `Your standing with ${the(v.side)} has dropped. ` : ''}Fly close to the wreck to collect its cargo.`);
     }
   }
   private provoked(v: Contact) {
@@ -127,7 +127,7 @@ export class Trouble {
     this.deals.regard(v.side, -4);
     if (this.deals.p.clock - this.sore < 20) return;
     this.sore = this.deals.p.clock;
-    this.say(`${v.name} takes that personally`, v.side >= 0 ? `So will ${the(v.side)}.` : '', true);
+    this.say(`${v.name} is now hostile`, v.side >= 0 ? `Your standing with ${the(v.side)} has dropped.` : '', true);
   }
 
   /** How rough the company should be, 1 to 5, from what the player flies. */
@@ -160,7 +160,7 @@ export class Trouble {
       if (d < 200e3) this.preyed = F.seed;
       if (d < 70e3) {
         this.battle = { s: t.skirmish(F.a, F.b, M.pos, F.size), score: [0, 0], joined: null, begun: p.clock };
-        this.say(`${sideName(F.a)} against ${sideName(F.b)}`, 'Shoot at one side and you are on the other.');
+        this.say(`${sideName(F.a)} against ${sideName(F.b)}`, 'Shoot at one side to join the other.');
       }
     }
     if (this.battle && F) this.settleBattle(F, this.battle, s.pos);
@@ -197,7 +197,7 @@ export class Trouble {
     this.mayday = { mark: { key: 'mayday', name: `The ${v.name}`, kind: 'Distress call', pos: v.pos.clone(), radius: 0, body: w.nearest, spot: 2600 }, victim: v.id, name: v.name, foes: them.map((c) => c.id), t: 0, met: false, hard: them.length + (them.some((c) => c.cls === 'gunship') ? 3 : 0) };
     this.sync();
     this.point(this.mayday.mark);
-    this.say(`Distress call from the ${v.name}`, `${them.length === 1 ? 'One raider' : `${them.length} raiders`} on her, ${Math.round(at.distanceTo(s.pos) / 1000)} km from here. J flies you there.`, true);
+    this.say(`Distress call from the ${v.name}`, `${them.length === 1 ? 'One raider' : `${them.length} raiders`} attacking it, ${Math.round(at.distanceTo(s.pos) / 1000)} km away. Press J to fly there.`, true);
   }
   private rescue(dt: number, t: Traffic, pos: THREE.Vector3) {
     const M = this.mayday!, v = t.contacts.find((c) => c.id === M.victim), left = M.foes.filter((id) => t.contacts.some((c) => c.id === id && !c.adrift)), near = M.mark.pos.distanceTo(pos) < 16e3;
@@ -205,7 +205,7 @@ export class Trouble {
     if (v) M.mark.pos.copy(v.pos);
     if (near) M.met = true;
     const done = (title: string, sub: string, bad = false) => { this.mayday = null; this.point(null); this.cry = 210 + Math.random() * 170; this.sync(); this.say(title, sub, bad); };
-    if (!v) return done(`The ${M.name} is gone`, M.met ? 'You did try.' : 'Nobody got there in time.', true);
+    if (!v) return done(`The ${M.name} was destroyed`, M.met ? 'The raiders got it.' : 'You did not get there in time.', true);
     if (!left.length) {
       t.strand(v.id, false);
       const pay = 250 + 220 * M.hard;
@@ -213,12 +213,12 @@ export class Trouble {
       if (v.side >= 0) this.deals.regard(v.side, 3);
       this.shout(v.name, LINES.thanks[Math.floor(Math.random() * LINES.thanks.length)]!);
       this.spill(v);
-      return done(`The ${M.name} is safe`, `${cr(pay)} from a grateful crew.`);
+      return done(`The ${M.name} is safe`, `${cr(pay)} reward from the crew.`);
     }
     // Nobody came. It is over by the time anybody asks.
     if (!M.met && M.t > 240) {
       for (const id of [M.victim, ...left]) t.remove(id);
-      done(`The ${M.name} has stopped calling`, 'It might have been the radio.', true);
+      done(`The ${M.name} was destroyed`, 'You did not get there in time.', true);
     }
   }
 
@@ -233,7 +233,7 @@ export class Trouble {
         this.deals.p.score.battles++;
         this.deals.earn(F.pay);
       }
-      this.say(mine ? `Victory. ${cap(the(won))} will not forget it` : `${cap(the(won))} ${won === 2 || won === PIRATE_SIDE ? 'have' : 'has'} won`, mine ? `${cr(F.pay)} for your part in it.` : B.joined !== null ? 'You backed the other side. It happens.' : 'They managed without you.');
+      this.say(mine ? `Your side won: ${the(won)}` : `${cap(the(won))} ${won === 2 || won === PIRATE_SIDE ? 'have' : 'has'} won`, mine ? `You earned ${cr(F.pay)}.` : B.joined !== null ? 'Your side lost, so you are not paid.' : '');
       if (mine) this.t?.calm();
     }
     this.deals.over = F.id;
@@ -253,7 +253,7 @@ export class Trouble {
     const at = s.pos.clone().addScaledVector(new THREE.Vector3().randomDirection(), 5200), classes = this.crowd();
     const them = t.raise({ faction: grudge ? s.settled : PIRATE_SIDE, classes, at, from: 'warp', against: 'player' });
     if (!them.length) return;
-    this.say(grudge ? `${sideName(s.settled)} hunters` : 'Pirates', grudge ? 'They have your picture, and it is not a flattering one.' : `${them[0]!.name}: ${DEMANDS[Math.floor(Math.random() * DEMANDS.length)]}`, true);
+    this.say(grudge ? `${sideName(s.settled)} hunters are attacking you` : 'Pirates are attacking you', grudge ? 'They hunt you because your standing with them is so low.' : `${them[0]!.name}: ${DEMANDS[Math.floor(Math.random() * DEMANDS.length)]}`, true);
   }
   /** Nobody jumps a ship that has only just come back to life. */
   rest() { this.calm = 300; this.cry = Math.max(this.cry, 120); }

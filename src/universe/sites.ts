@@ -37,21 +37,21 @@ export interface SiteRule {
 const pick = (l: readonly string[]) => (rng: Rng) => rng.pick(l);
 const of = (l: readonly string[]) => (rng: Rng) => `${properName(rng)} ${rng.pick(l)}`;
 export const SITE: Record<SiteKind, SiteRule> = {
-  ruin: { hint: 'Old stone', name: of(['Halls', 'Court', 'Stair', 'Observatory', 'Archive', 'Terraces']), radius: 60, slope: [0, 0.2], weight: 1.5 },
-  shrine: { hint: 'Faint resonance', name: of(['Circle', 'Stones', 'Shrine', 'Lamps']), radius: 22, slope: [0, 0.25], weight: 1.2 },
+  ruin: { hint: 'Old stonework', name: of(['Halls', 'Court', 'Stair', 'Observatory', 'Archive', 'Terraces']), radius: 60, slope: [0, 0.2], weight: 1.5 },
+  shrine: { hint: 'Humming stones', name: of(['Circle', 'Stones', 'Shrine', 'Lamps']), radius: 22, slope: [0, 0.25], weight: 1.2 },
   cave: { hint: 'Hollow ground', name: of(['Cave', 'Deep', 'Hollow', 'Caverns', 'Sink']), radius: 26, slope: [0.02, 0.75], weight: 2.2 },
-  nest: { hint: 'Something moving', name: of(['Nest', 'Warren', 'Brood']), radius: 34, slope: [0, 0.35], weight: 1.1, worlds: { barren: 0.5, molten: 0.3, ice: 0.7 } },
+  nest: { hint: 'Creatures moving', name: of(['Nest', 'Warren', 'Brood']), radius: 34, slope: [0, 0.35], weight: 1.1, worlds: { barren: 0.5, molten: 0.3, ice: 0.7 } },
   camp: { hint: 'Heat and voices', name: of(['Camp', 'Hideout', 'Landing', 'Post']), radius: 42, slope: [0, 0.18], weight: 1.5 },
-  wreck: { hint: 'Metal, a lot of it', name: (rng) => `Wreck of the ${properName(rng)}`, radius: 46, slope: [0, 0.3], weight: 1.4 },
+  wreck: { hint: 'A lot of metal', name: (rng) => `Wreck of the ${properName(rng)}`, radius: 46, slope: [0, 0.3], weight: 1.4 },
   outpost: { hint: 'Weak radio', name: of(['Station', 'Survey', 'Relay', 'Outpost']), radius: 38, slope: [0, 0.16], weight: 1.2 },
   pod: { hint: 'Distress beacon', name: pick(['Escape pod', 'Drop pod', 'Supply drop']), radius: 12, slope: [0, 0.4], weight: 1.1 },
   geyser: { hint: 'Hot ground', name: of(['Springs', 'Geysers', 'Vents']), radius: 40, slope: [0, 0.16], weight: 0.8, worlds: { barren: 0.2, desert: 0.7, molten: 1.6, ice: 1.4 } },
-  bones: { hint: 'Something very large', name: of(['Bones', 'Ribs', 'Rest']), radius: 48, slope: [0, 0.2], weight: 0.7, worlds: { barren: 0.5, molten: 0.3 } },
+  bones: { hint: 'Giant bones', name: of(['Bones', 'Ribs', 'Rest']), radius: 48, slope: [0, 0.2], weight: 0.7, worlds: { barren: 0.5, molten: 0.3 } },
   reef: { hint: 'Colour in the water', name: of(['Reef', 'Shoals', 'Gardens']), radius: 60, slope: [0, 0.4], weight: 1.6, wet: [9, 45] },
-  sunken: { hint: 'Something sunk', name: (rng) => `The ${properName(rng)}, sunk`, radius: 50, slope: [0, 0.4], weight: 1.4, wet: [18, 140] },
-  deep: { hint: 'A hole in the sea', name: of(['Trench', 'Deep', 'Drop', 'Blue']), radius: 80, slope: [0, 0.6], weight: 0.9, wet: [45, 260] },
+  sunken: { hint: 'Sunken metal', name: (rng) => `The ${properName(rng)}, sunk`, radius: 50, slope: [0, 0.4], weight: 1.4, wet: [18, 140] },
+  deep: { hint: 'Deep water', name: of(['Trench', 'Deep', 'Drop', 'Blue']), radius: 80, slope: [0, 0.6], weight: 0.9, wet: [45, 260] },
   dome: { hint: 'Lights below', name: of(['Dome', 'Station', 'Halls']), radius: 46, slope: [0, 0.3], weight: 0.9, wet: [25, 120] },
-  grove: { hint: 'Strange light', name: of(['Grove', 'Garden', 'Glade']), radius: 36, slope: [0, 0.25], weight: 0.9 },
+  grove: { hint: 'Glowing trees', name: of(['Grove', 'Garden', 'Glade']), radius: 36, slope: [0, 0.25], weight: 0.9 },
 };
 export const SITE_KINDS = Object.keys(SITE) as SiteKind[];
 

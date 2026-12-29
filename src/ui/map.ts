@@ -1030,7 +1030,7 @@ export class GalaxyMap {
       return;
     }
     const hits = this.matches();
-    this.foundText.textContent = this.scanQueue.length ? `Searching nearby stars. ${hits.length} so far.` : hits.length ? `${hits.length} ${hits.length === 1 ? 'star' : 'stars'} around here. Closest:` : 'None here. Try somewhere else.';
+    this.foundText.textContent = this.scanQueue.length ? `Searching nearby stars. ${hits.length} so far.` : hits.length ? `${hits.length} ${hits.length === 1 ? 'star' : 'stars'} around here. Closest:` : 'No matching stars here. Move the map or pick another filter.';
     this.foundList.replaceChildren(...hits.slice(0, 3).map((s) => this.placeRow(s.name, starDescription(s.kind), () => this.focusOn(s))));
   }
 

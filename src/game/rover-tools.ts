@@ -98,7 +98,7 @@ export class RoofTools {
   /** Onto the rack with it, if there is room and it is a thing that stacks. */
   stow(t: LooseThing, save: RoverSave, c: Ctx): boolean {
     if (t.kind !== 'crate' && t.kind !== 'barrel' && t.kind !== 'keg') return false;
-    if (save.rack.length >= RACK) { c.say('The rack is full', 'Four is what it takes', true); return false; }
+    if (save.rack.length >= RACK) { c.say('The rack is full', `It holds ${RACK}.`, true); return false; }
     if (t.o.id !== undefined) c.touch.touched.take(t.o.id);
     c.touch.loose.remove(t); save.rack.push({ kind: t.kind, seed: t.o.seed ?? 1, tier: t.o.tier ?? 1, table: t.o.table }); c.audio.rap(t.make.rap, 1, 5);
     c.say(`${LOOSE[t.kind].name} on the rack`, `${save.rack.length} of ${RACK}`); return true;

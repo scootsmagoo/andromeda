@@ -7,7 +7,7 @@ import { FRAME } from '../../universe/smallarms';
 import type { Ctx, Layer } from '../field';
 
 /** What a shrine leaves on somebody for a while. Kept in the save by the clock that prices run on, so it lasts through doors, naps and restarts. */
-export const BOONS = { light: { name: 'Lighter', note: 'Your jets carry you further and faster', secs: 600 }, ward: { name: 'Looked after', note: 'Your shield comes back at once, and quicker', secs: 600 } } as const;
+export const BOONS = { light: { name: 'Stronger jetpack', note: 'It carries you further and faster', secs: 600 }, ward: { name: 'Faster shield', note: 'It recharges sooner and quicker', secs: 600 } } as const;
 export type Boon = keyof typeof BOONS;
 export function bless(c: Ctx, kind: Boon) {
   const p = c.deals.p, B = BOONS[kind];
@@ -24,7 +24,7 @@ class Boons implements Layer {
   update(dt: number, c: Ctx) {
     const F = c.deals.p.field, b = F.boon, w = c.walker;
     this.time += dt;
-    if (b && b.until <= c.deals.p.clock) { delete F.boon; c.say('It has worn off', BOONS[b.kind].name === 'Lighter' ? 'You weigh what you always did' : 'You are on your own again'); }
+    if (b && b.until <= c.deals.p.clock) { delete F.boon; c.say(`${BOONS[b.kind].name} has ended`, ''); }
     const on = boonOf(c);
     if (on && !this.rays) { this.rays = new Rays(c.world); this.sky.add(this.rays.mesh); c.world.fx.add(this.sky); }
     const r = this.rays;

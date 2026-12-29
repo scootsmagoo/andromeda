@@ -48,7 +48,7 @@ export class Diving implements Layer {
     folk.silt = (p, n, size) => { this.fx?.silt(p, n, size); if (near(p) > 0.3) c.audio.rap('soft', near(p) * 0.7, 1); };
     folk.bubble = (p, n, size) => { this.fx?.bubble(p, n, 0.4, size); c.audio.bubbles(Math.min(4, n >> 2), near(p)); };
     folk.song = (k, big, seed) => c.audio.song(k, big, seed);
-    folk.circled = (name) => { if (c.time - this.met > 60) c.say('Something is going round you', `${name}. It has not made up its mind`, true); this.met = c.time; c.audio.groan(0.2); };
+    folk.circled = (name) => { if (c.time - this.met > 60) c.say(`${name} is circling you`, 'It may attack.', true); this.met = c.time; c.audio.groan(0.2); };
   }
   /** Splashes, on the way in and on the way out. */
   private wire(w: Walker) {
@@ -100,7 +100,7 @@ export class Diving implements Layer {
   private shots(dt: number, c: Ctx, w: Walker) {
     const A = c.armed, k = A.kit, id = k.current, f = A.fight, n = k.rounds(), fx = this.fx!; this.nag -= dt;
     if (!A.drawn || !id || !f) { this.arm = ''; return; }
-    if (!wetArm(id)) { if (c.input.pressed('Mouse0', 'KeyZ') && this.nag < 0) { this.nag = 6; c.audio.dry(); c.say(`${SMALL_ARM[id].name} is no use in the water`, 'Light, a rail, a disc or anything that bends space still works'); } return; }
+    if (!wetArm(id)) { if (c.input.pressed('Mouse0', 'KeyZ') && this.nag < 0) { this.nag = 6; c.audio.dry(); c.say(`${SMALL_ARM[id].name} does not work in water`, 'Use a laser, rail, disc or gravity weapon.'); } return; }
     if (this.arm === id && n < this.rounds && w.under > 0) {
       const a = wetted(SMALL_ARM[id]), q = w.on.quat.clone().invert(), dir = V().copy(c.look).applyQuaternion(q), from = V().copy(w.pos).addScaledVector(b.copy(w.pos).normalize(), 1.35).addScaledVector(dir, 0.9), rail = a.way === 'rail';
       if (rail || a.look === 'bolt' && !a.way) { const far = Math.min(a.range, rail ? 40 : 14), step = rail ? 0.28 : 0.5; for (let d = 0; d < far; d += step * (1 + d * 0.03)) { c1.copy(from).addScaledVector(dir, d); if (w.on.blocked(c1)) break; fx.bubble(c1, 1, rail ? 0.05 : 0.025, rail ? 0.02 : 0.009); } }
@@ -112,9 +112,9 @@ export class Diving implements Layer {
   private press(dt: number, down: number, limit: number, ride: boolean) {
     const c = this.c, k = strain(down, limit, this.body.def.gravity), s = plight(k), far = Math.round(1 / strain(1, limit, this.body.def.gravity));
     // What it was made for, in this world's metres: water weighs less on a small one.
-    this.gauge!.set(down > 0.3 ? down : null, far, s, s === 2 ? 'Too deep' : s === 1 ? 'Hull creaking' : '');
+    this.gauge!.set(down > 0.3 ? down : null, far, s, s === 2 ? 'Too deep' : s === 1 ? 'Near the limit' : '');
     if (down < 0.3) { this.told = 0; return; }
-    if (s > this.told) { if (s === 2) c.say('That is further than the plates go', ride ? 'It will hold for a moment. Not for two' : 'Come up, or wear better ones', true); else c.say(ride ? 'The frame is ticking' : 'Your plates are creaking', `Good for ${far} m here`); this.told = s; }
+    if (s > this.told) { if (s === 2) c.say(ride ? 'Too deep: the sled is taking damage' : 'Too deep: you are taking damage', ride ? 'Go back up.' : 'Go back up, or fit stronger plates.', true); else c.say('Close to your depth limit', `The limit here is ${far} m.`); this.told = s; }
     else if (s < this.told - 1 || (s === 0 && k < 0.7)) this.told = s;
     if (s && (this.creak -= dt) < 0) { this.creak = (s === 2 ? 1.1 : 3.4) * (0.6 + Math.random() * 0.8); c.audio.groan(clamp((k - 0.8) * 3, 0, 1)); if (s === 2) c.shake(0.25); }
     const hurt = crush(k);

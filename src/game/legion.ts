@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Contact, Traffic } from '../render/traffic';
 import type { ShipClass } from '../render/hulls';
-import { count, souls } from '../universe/deathstar';
+import { souls } from '../universe/deathstar';
 import { cr, type Dealings } from './dealings';
 import type { Aim } from './ruin';
 
@@ -21,12 +21,6 @@ const TAKES = { conquer: 75, occupy: 45, strip: 60, plunder: 150 } as const, LEG
 export const tribute = (people: number) => Math.round((300 + Math.sqrt(Math.max(0, people)) * 2) / 50) * 50;
 const WINGMEN: readonly [ShipClass, number, number, number][] = [['interceptor', 60, 14, 70], ['interceptor', -60, 14, 70], ['interceptor', 120, 24, 140], ['interceptor', -120, 24, 140]];
 const HUNT: readonly [ShipClass, number, number, number][] = [['gunship', 1.2, 0.9, -6.5], ['gunship', -1.2, 0.9, -6.5], ...[-3, -2, -1, 1, 2, 3].map((i): [ShipClass, number, number, number] => ['interceptor', i * 0.6, 1.4, -7.4 + Math.abs(i) * 0.3])];
-const DONE = {
-  conquer: ['They held out for most of an afternoon.', 'The keys to the city were handed over. Then the city.', 'There was a speech about freedom. It was short in the end.'],
-  occupy: ['The gift shop is under new management.', 'The staff have been told to carry on as normal, but more quietly.', 'Nobody was very brave about it.'],
-  strip: ['They have left the outline.', 'It was not doing anything with it anyway.', 'The legion says it is lighter now, and so is the planet.'],
-  plunder: ['Several people are going to have to buy new things.', 'They would like you to know that none of it was nailed down when they left.', 'They have brought you a small statue. It is not clear whose.'],
-};
 
 /** Four million people who do as they are told, and what they have been told to do. */
 export class Legion {
@@ -45,17 +39,17 @@ export class Legion {
     const n = aim?.body ? souls(aim.body.def) : 0;
     if (aim?.kind === 'ship' && aim.id) out.push({ label: `Destroy ${aim.name}`, run: () => this.hunt(traffic, [aim.id!]) });
     else if (aim?.kind === 'station') out.push({ label: `Occupy ${aim.name}`, run: go('occupy', aim.key, aim.name, 0) });
-    else if (aim?.body && !aim.body.def.rubble) out.push(n ? { label: `Conquer ${aim.name}, ${count(n)} people`, run: go('conquer', aim.key, aim.name, n) } : { label: `Strip ${aim.name} bare`, run: go('strip', aim.key, aim.name, 0) });
+    else if (aim?.body && !aim.body.def.rubble) out.push(n ? { label: `Conquer ${aim.name}`, run: go('conquer', aim.key, aim.name, n) } : { label: `Strip ${aim.name} for money`, run: go('strip', aim.key, aim.name, 0) });
     out.push({ label: 'Attack every ship in range', run: () => this.hunt(traffic, null) });
-    out.push({ label: 'Go out and plunder', run: go('plunder', `x${H.jobs.length}`, 'the lanes', 0) });
-    out.push({ label: H.wing ? 'Stop flying with me' : 'Fly with me when I leave', run: () => { H.wing = !H.wing; this.say(H.wing ? 'Four fighters will go where you go' : 'They will stay at home', H.wing ? 'They take off when you do.' : 'They are trying not to look relieved.'); return null; } });
+    out.push({ label: 'Raid passing ships for money', run: go('plunder', `x${H.jobs.length}`, 'the lanes', 0) });
+    out.push({ label: H.wing ? 'Stop flying with me' : 'Fly with me when I leave', run: () => { H.wing = !H.wing; this.say(H.wing ? 'Four fighters will fly with you' : 'The fighters will stay here', H.wing ? 'They take off when you do.' : ''); return null; } });
     return out;
   }
   private hunt(traffic: Traffic | null, ids: string[] | null): string | null {
-    if (!traffic?.charge) return 'There is nobody to send them after';
-    if (this.hunters) return 'The hunters are already out';
+    if (!traffic?.charge) return 'There are no ships here to attack';
+    if (this.hunters) return 'Your hunters are already out. Wait for them to come back';
     const n = ids ? (ids.forEach((id) => traffic.provoke(id)), traffic.contacts.some((c) => ids.includes(c.id)) ? 1 : 0) : traffic.uproar(120e3) + traffic.contacts.filter((c) => c.hostile).length;
-    if (!n) return 'There is nobody out there to attack';
+    if (!n) return 'There are no ships in range to attack';
     const name = this.deals.p.flag!.name;
     this.hunters = { t: 0, ids: HUNT.map(([cls, x, y, z], i) => traffic.escort(cls, V(x * 1000, y * 1000, z * 1000), i < 2 ? `Consequence ${i + 1}` : `Regret ${i - 1}`, `${name} hunter`, true).id) };
     this.bark('Flight deck', ids ? 'One ship. Eight of us. Understood, Commander.' : 'Everybody, Commander? Everybody. Understood.');
@@ -64,7 +58,7 @@ export class Legion {
   private send(e: Errand, traffic: Traffic | null, from: { pos: THREE.Vector3; quat: THREE.Quaternion } | null, aim: Aim | null): string | null {
     const H = this.host;
     if (this.holds(e.star, e.key)) return `${e.name} is yours already`;
-    if (H.jobs.some((j) => j.star === e.star && j.key === e.key)) return 'They are on their way';
+    if (H.jobs.some((j) => j.star === e.star && j.key === e.key)) return 'A legion is already on its way there';
     if (H.jobs.length >= LEGIONS) return 'All four legions are out. Wait for one to come back';
     H.jobs.push(e);
     if (traffic && from) {
@@ -72,7 +66,7 @@ export class Legion {
       traffic.sortie(['gunship', 'gunship', 'gunship', 'interceptor', 'interceptor', 'interceptor', 'interceptor'], V(0, 700, -2600).applyQuaternion(from.quat).add(from.pos), way);
     }
     if (e.kind === 'conquer' || e.kind === 'occupy') this.deals.regard(e.faction, -30);
-    this.say(`${['The First', 'The Second', 'The Third', 'The Fourth'][H.jobs.length - 1]} Legion is on its way`, e.kind === 'plunder' ? 'Back in a few minutes, with whatever is not nailed down.' : `${e.name} has about ${Math.round(e.left)} seconds.`);
+    this.say(`${['The First', 'The Second', 'The Third', 'The Fourth'][H.jobs.length - 1]} Legion is on its way`, e.kind === 'plunder' ? `It will be back in about ${Math.round(e.left)} seconds.` : `It will reach ${e.name} in about ${Math.round(e.left)} seconds.`);
     this.bark('Legate', { conquer: 'It will be yours by supper, Commander.', occupy: 'We will knock first. Hard.', strip: 'Everything? Everything, Commander.', plunder: 'Anything in particular, Commander? No. All of it, then.' }[e.kind]);
     return null;
   }
@@ -96,15 +90,15 @@ export class Legion {
     WINGMEN.forEach(([cls, x, y, z], i) => { if (!this.wing[i] || !here.has(this.wing[i]!)) this.wing[i] = traffic.escort(cls, V(x, y, z), `Shadow ${i + 1}`, 'Your wing', true, true).id; });
   }
   private back(j: Errand) {
-    const H = this.host, line = DONE[j.kind][Math.floor(Math.random() * 3)]!;
+    const H = this.host;
     if (j.kind === 'conquer' || j.kind === 'occupy') {
       const pay = j.kind === 'conquer' ? tribute(j.people) : 450;
       H.realm.push({ star: j.star, key: j.key, name: j.name, pay });
-      this.say(`${j.name} is yours`, `${line} It pays ${cr(pay)} a minute. All of it together: ${cr(this.income)}.`);
+      this.say(`${j.name} is yours`, `It pays you ${cr(pay)} a minute. Total from everything you hold: ${cr(this.income)} a minute.`);
       return;
     }
     const got = j.kind === 'strip' ? 4000 + Math.round(Math.random() * 40) * 100 : 9000 + Math.round(Math.random() * 90) * 100;
     this.deals.p.credits += got;
-    this.say(j.kind === 'strip' ? `${j.name} has been stripped` : 'The raiders are back', `${line} ${cr(got)}.`);
+    this.say(j.kind === 'strip' ? `${j.name} has been stripped` : 'Your raiders are back', `They brought ${cr(got)}.`);
   }
 }

@@ -63,22 +63,22 @@ export class Cheats {
   readonly commands: Command[];
   constructor(private deals: Dealings, private on: CheatHooks) {
     this.commands = [
-      { name: 'god', also: ['godmode', 'iddqd'], args: '[on|off]', note: 'Nothing hurts you, your ship or your command ship. Buildings lose arguments with you', run: (a) => this.flip('god', a, 'You cannot be hurt. Try to be nice about it.', 'You can be hurt again. Mind the corners.') },
-      { name: 'ammo', also: ['infiniteammo', 'infammo'], args: '[on|off]', note: 'Endless rounds, missiles, gun power and jetpack', run: (a) => this.flip('ammo', a, 'Nothing you carry will ever run dry.', 'Magazines have bottoms again.') },
-      { name: 'money', also: ['credits', 'motherlode', 'rosebud', 'cash'], args: '[on|off|amount]', note: 'An endless purse, or just some: money 50k', run: (a) => this.money(a) },
-      { name: 'weapons', also: ['guns', 'arms'], note: 'Every hand weapon, and every gun on the ship you are flying', run: () => this.weapons() },
-      { name: 'ship', also: ['bestship'], args: '[name]', note: 'The best ship there is with everything fitted, and a command ship to park it in', run: (a) => this.ship(a) },
+      { name: 'god', also: ['godmode', 'iddqd'], args: '[on|off]', note: 'You, your ship and your command ship take no damage', run: (a) => this.flip('god', a, 'God mode on. You and your ships take no damage.', 'God mode off. You and your ships can be damaged again.') },
+      { name: 'ammo', also: ['infiniteammo', 'infammo'], args: '[on|off]', note: 'Unlimited rounds, missiles, gun power and jetpack fuel', run: (a) => this.flip('ammo', a, 'Unlimited ammo on.', 'Unlimited ammo off.') },
+      { name: 'money', also: ['credits', 'motherlode', 'rosebud', 'cash'], args: '[on|off|amount]', note: 'Unlimited credits, or a set amount: money 50k', run: (a) => this.money(a) },
+      { name: 'weapons', also: ['guns', 'arms'], note: 'Gives you every hand weapon, and every gun for the ship you are flying', run: () => this.weapons() },
+      { name: 'ship', also: ['bestship'], args: '[name]', note: 'Gives you the best ship, fully upgraded, and a command ship', run: (a) => this.ship(a) },
       { name: 'deathstar', also: ['moon', 'thatsnomoon', 'battlestation', 'lastword'], note: 'A death star, free, with its escort. Puts you on the bridge', run: () => this.deathstar() },
       { name: 'restore', also: ['rebuild', 'undo', 'genesis'], note: 'Puts back every planet and station you have destroyed', run: () => this.restore() },
-      { name: 'fit', also: ['upgrade', 'maxship'], note: 'Every upgrade and gun on the ship you are flying', run: () => this.fit() },
-      { name: 'crew', also: ['hire'], note: 'Everybody worth hiring, hired, and all of them working', run: () => this.crew() },
-      { name: 'friends', also: ['rep', 'standing'], note: 'Everybody likes you, and whoever is chasing you goes home', run: () => this.friends() },
-      { name: 'heal', also: ['repair', 'mend'], note: 'You and your ships, good as new and fully loaded', run: () => { this.on.mend(); return 'Everything that was broken is not.'; } },
-      { name: 'kill', also: ['killall', 'smite'], note: 'Everybody hostile nearby has a very bad moment', run: () => this.kill() },
-      { name: 'all', also: ['everything'], note: 'The lot', run: () => this.all() },
+      { name: 'fit', also: ['upgrade', 'maxship'], note: 'Fits every upgrade to the ship you are flying', run: () => this.fit() },
+      { name: 'crew', also: ['hire'], note: 'Hires the best crew, all working', run: () => this.crew() },
+      { name: 'friends', also: ['rep', 'standing'], note: 'Every faction likes you, and nobody nearby is hostile', run: () => this.friends() },
+      { name: 'heal', also: ['repair', 'mend'], note: 'Repairs and reloads you and your ships', run: () => { this.on.mend(); return 'You and your ships are repaired and reloaded.'; } },
+      { name: 'kill', also: ['killall', 'smite'], note: 'Kills every enemy nearby', run: () => this.kill() },
+      { name: 'all', also: ['everything'], note: 'Runs god, ammo, money, ship, weapons, crew and friends', run: () => this.all() },
       { name: 'off', also: ['nocheat', 'honest'], note: 'Turns off god, ammo and money. You keep what you were given', run: () => this.off() },
-      { name: 'status', note: 'What is on', run: () => this.status() },
-      { name: 'help', also: ['?', 'commands'], note: 'This list', run: () => this.help() },
+      { name: 'status', note: 'Shows which cheats are on', run: () => this.status() },
+      { name: 'help', also: ['?', 'commands'], note: 'Shows this list', run: () => this.help() },
     ];
   }
   private get lit() { return this.deals.cheats; }
@@ -97,7 +97,7 @@ export class Cheats {
   private find(w: string) { return this.commands.find((c) => c.name === w || c.also?.includes(w)); }
   private guess(w: string) {
     const near = this.commands.find((c) => c.name.startsWith(w[0]!) && [...w].filter((ch) => c.name.includes(ch)).length >= w.length * 0.7);
-    return `There is no "${w.slice(0, 24)}".${near ? ` Did you mean ${near.name}?` : ' Type help for what there is.'}`;
+    return `There is no command "${w.slice(0, 24)}".${near ? ` Did you mean ${near.name}?` : ' Type help for the list.'}`;
   }
   /** What a half typed word could become. */
   complete(start: string): string[] {
@@ -112,7 +112,7 @@ export class Cheats {
 
   private flip(k: 'god' | 'ammo', arg: string, yes: string, no: string): Say {
     const C = this.lit, want = wants(arg);
-    if (want === undefined) return `${k} takes on, off or nothing.`;
+    if (want === undefined) return `Type ${k} on, ${k} off, or just ${k} to switch it.`;
     C[k] = want ?? !C[k];
     if (C[k]) this.on.mend();
     return C[k] ? yes : no;
@@ -120,35 +120,35 @@ export class Cheats {
   private money(arg: string): Say {
     const C = this.lit, P = this.deals.p, n = amount(arg), want = /^(inf|infinite|endless)$/.test(arg) ? true : wants(arg);
     if (n > 0) {
-      if (C.money) return 'You already have all of it.';
+      if (C.money) return 'You already have unlimited credits.';
       this.deals.earn(Math.min(n, FORTUNE - P.credits));
-      return `${cr(n)}, found down the back of the pilot's chair. You have ${cr(P.credits)}.`;
+      return `Added ${cr(n)}. You have ${cr(P.credits)}.`;
     }
-    if (want === undefined) return 'money takes an amount, on or off. For example: money 50k';
+    if (want === undefined) return 'Type money on, money off, or an amount. For example: money 50k';
     const on = want ?? !C.money;
-    if (on === C.money) return on ? 'It is already endless.' : 'It is already finite, sadly.';
+    if (on === C.money) return on ? 'Unlimited credits are already on.' : 'Unlimited credits are already off.';
     if (on) C.was = P.credits;
     else P.credits = C.was;
     C.money = on;
     this.tick();
-    return on ? 'Your purse no longer has a bottom.' : `Your purse is itself again: ${cr(P.credits)}.`;
+    return on ? 'Unlimited credits on.' : `Unlimited credits off. You have ${cr(P.credits)}.`;
   }
   private weapons(): Say {
     for (const a of SMALL_ARMS) this.on.arm(a.id);
     const f = this.deals.fitout, m = this.deals.model;
     f.weapons = WEAPONS.map((w) => w.id);
     this.deals.onShip(false);
-    return [`${SMALL_ARMS.length} hand weapons in your holster. It is a large holster.`, `${WEAPONS.length} guns on the ${m.name}. Numbers or the wheel change between them.`];
+    return [`${SMALL_ARMS.length} hand weapons added. Press Q to draw.`, `${WEAPONS.length} guns on the ${m.name}. Numbers or the wheel change between them.`];
   }
   private fit(): Say {
     const P = this.deals.p, gun = this.deals.fitout.weapon;
     P.ships[P.ship] = { ...fullFit(), weapon: gun };
     this.deals.onShip(false);
-    return `The ${this.deals.model.name} has everything a yard can sell, bolted on.`;
+    return `The ${this.deals.model.name} now has every upgrade.`;
   }
   private ship(arg: string): Say {
     const m = arg ? MODELS.find((q) => q.id === arg || q.name.toLowerCase() === arg || (arg.length > 2 && q.id.startsWith(arg))) : null;
-    if (arg && !m) return [`Nobody builds one of those. There are: ${MODELS.map((q) => q.id).join(', ')}.`];
+    if (arg && !m) return [`There is no ship by that name. Choose from: ${MODELS.map((q) => q.id).join(', ')}.`];
     const out: string[] = [];
     if (!m || m.id !== 'sovereign') out.push(this.bestow(m?.id ?? BEST));
     if (!m || m.id === 'sovereign') out.push(this.command());
@@ -157,19 +157,19 @@ export class Cheats {
   private bestow(id: ModelId): string {
     const P = this.deals.p, name = MODELS.find((m) => m.id === id)!.name;
     P.ships[id] = fullFit();
-    if (P.ship === id) { this.deals.onShip(false); return `The ${name} you are in has just got a great deal better.`; }
+    if (P.ship === id) { this.deals.onShip(false); return `The ${name} you are flying now has every upgrade.`; }
     const why = this.on.swap() ?? (this.deals.used > this.deals.roomOn(id) ? 'your cargo does not fit in it' : null);
-    if (why) return `The ${name} is yours, with everything fitted. It is waiting at any port, because ${why}.`;
+    if (why) return `The ${name} is yours, fully upgraded. It is waiting at any port, because ${why}.`;
     P.ship = id;
     this.deals.onShip(true);
-    return `You are flying the ${name}, with everything fitted. Your old ship waits at any port.`;
+    return `You are flying the ${name}, fully upgraded. Your old ship waits at any port.`;
   }
   private command(): string {
     const P = this.deals.p;
-    if (P.flag) { P.flag.hull = P.flag.shield = 1; this.on.flagged(); return `The ${P.flag.name} is mended, and has come to find you.`; }
+    if (P.flag) { P.flag.hull = P.flag.shield = 1; this.on.flagged(); return `The ${P.flag.name} is repaired and waiting nearby.`; }
     P.flag = { name: MODELS.find((m) => m.id === 'sovereign')!.name, hull: 1, shield: 1, morale: null };
     this.on.flagged();
-    return `The ${P.flag.name}, a mile of command ship, is standing off nearby. She came with eleven hundred people. They have questions.`;
+    return `The ${P.flag.name}, your new command ship, is waiting nearby. Press N and pick it to go aboard.`;
   }
   private deathstar(): Say {
     const P = this.deals.p, had = !!P.flag?.moon;
@@ -184,7 +184,7 @@ export class Cheats {
   }
   private restore(): Say {
     const n = this.on.rebuild(), say = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
-    return n.planets + n.stations ? `${[say(n.planets, 'planet'), say(n.stations, 'station')].filter(Boolean).join(' and ')} put back, exactly as they were. Nobody there will hear a word about it.` : 'Nothing is missing. Not on your account, anyway.';
+    return n.planets + n.stations ? `${[say(n.planets, 'planet'), say(n.stations, 'station')].filter(Boolean).join(' and ')} restored.` : 'Nothing to restore: you have not destroyed any planets or stations.';
   }
   private crew(): Say {
     const P = this.deals.p, had = P.hands.length, order = new Map(BEST_CREW.map((h, i) => [h.id, i]));
@@ -193,16 +193,16 @@ export class Cheats {
     this.lit.crew = true;
     this.on.crewed();
     const n = P.hands.length - had;
-    return [n ? `${n} joined, which makes ${P.hands.length}. Nobody asked what it pays.` : 'They are all here already.', 'Those without a bunk have hung hammocks somewhere, and still do their jobs. They stay with the ship unless you ask them along: press O.'];
+    return [n ? `${n} joined. You have ${P.hands.length} crew.` : 'You already have the best crew.', 'They all work, even without a bunk. Press O to ask them to come with you on foot.'];
   }
   private friends(): Say {
     this.deals.p.standing = this.deals.p.standing.map(() => 100);
     this.on.calm();
-    return 'Everybody likes you now. Several of them could not say why.';
+    return 'Every faction likes you now.';
   }
   private kill(): Say {
     const n = this.on.smite();
-    return n ? `${n} fewer ${n === 1 ? 'person has' : 'people have'} a problem with you.` : 'Nobody here means you any harm. Awkward.';
+    return n ? `Killed ${n} ${n === 1 ? 'enemy' : 'enemies'}.` : 'No enemies nearby.';
   }
   private all(): Say {
     const C = this.lit, out: string[] = [];
@@ -216,11 +216,11 @@ export class Cheats {
     const C = this.lit, any = C.god || C.ammo || C.money;
     if (C.money) this.money('off');
     C.god = C.ammo = false;
-    return any ? 'You are mortal, and on a budget.' : 'Nothing was on. You are doing this by yourself.';
+    return any ? 'God mode, unlimited ammo and unlimited credits are off.' : 'No cheats were on.';
   }
   private status(): Say {
     const C = this.lit, on = [C.god && 'god', C.ammo && 'ammo', C.money && 'money'].filter(Boolean);
-    return on.length ? `On: ${on.join(', ')}.` : 'Nothing is on.';
+    return on.length ? `On: ${on.join(', ')}.` : 'No cheats are on.';
   }
   private help(): Say { return this.commands.map((c) => `${`${c.name}${c.args ? ` ${c.args}` : ''}`}\t${c.note}`); }
 }
@@ -229,7 +229,6 @@ export class Cheats {
 const wants = (s: string): boolean | null | undefined => (s === '' ? null : /^(on|1|true|yes)$/.test(s) ? true : /^(off|0|false|no)$/.test(s) ? false : undefined);
 
 const EGGS: Record<string, string> = {
-  xyzzy: 'Nothing happens.', sudo: 'You are already in charge here. It is only you.', hello: 'Hello. This is a console. It is flattered, though.', please: 'Lovely manners. Which one, though? Type help.',
-  sorry: 'It is all right. Type off if you mean it.', exit: 'Press ~ or Esc.', quit: 'Press ~ or Esc.', noclip: 'The walls have asked us not to.', idclip: 'The walls have asked us not to.', idkfa: 'Old habits. Type all.', win: 'You are a robot with a spaceship. You have won.',
-  cat: 'The one on the command ship. Nobody admits to owning it.', npm: 'added 1,140 crew, and found 0 vulnerabilities',
+  hello: 'Type help for the list of cheats.', please: 'Type help for the list of cheats.',
+  sorry: 'Type off to turn the cheats off.', exit: 'Press ~ or Esc to close this.', quit: 'Press ~ or Esc to close this.', noclip: 'There is no cheat for walking through walls.', idclip: 'There is no cheat for walking through walls.', idkfa: 'Type all to turn everything on.',
 };

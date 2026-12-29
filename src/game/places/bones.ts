@@ -40,7 +40,7 @@ interface Rod { a: P3; b: P3; ra: number; rb: number }
 
 export class Bones implements Place {
   private seat: Seat; private group = new THREE.Group(); private mat: THREE.Material; private trash: THREE.BufferGeometry[] = []; private rods: Rod[] = []; private work = new SlowWork(); private box: Box; private lamp: PlanetBody['lamps'][number]; private clear: { pos: V3; r: number }[] = [];
-  private high = false; private skullY: number;
+  private skullY: number;
   constructor(readonly site: Site, private body: PlanetBody, private c: Ctx) {
     const s = this.seat = new Seat(body, site.dir, site.h, site.turn), r = new Rng(site.seed), F = body.def.flora, ice = body.def.type === 'ice', k = new Sprig();
     this.group.position.copy(s.origin); this.group.quaternion.copy(s.quat); body.group.add(this.group);
@@ -128,7 +128,6 @@ export class Bones implements Place {
     if (!c.feet || c.room) return;
     const q = this.seat.local(c.feet, D);
     if (Math.abs(q.z) < 14 && q.x > -44 && q.x < 42) c.found(this.site, 'The bones of something enormous');
-    if (!this.high && c.walker?.grounded && q.x > -12 && q.x < 12 && q.y > this.spine(q.x) + this.sag(q.x, q.z)) { this.high = true; c.say('Top of the world', 'It must have had a fine view of whatever it ate.'); }
   }
   acts(feet: V3) { return feet.distanceTo(this.seat.origin) < 50 ? this.box.acts((p, o) => this.seat.global(p.x, p.y + this.sag(p.x, p.z), p.z, o)) : []; }
   get quarry() { return this.box.quarry; }

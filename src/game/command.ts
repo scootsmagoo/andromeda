@@ -231,7 +231,7 @@ export class Command {
     else if (this.fought && !hot.length) {
       this.fought = 0;
       this.tell(f.hull < 0.6 ? 'damage' : 'victory');
-      this.say('Stand down from battle stations', f.hull < 0.6 ? 'Repair parties are out. She will mend.' : 'The mess is already out of cake.');
+      this.say('The fight is over', f.hull < 0.6 ? 'The crew is repairing the hull.' : '');
     }
     this.wing = this.wing.filter((id) => traffic?.contacts.some((c) => c.id === id));
   }
@@ -281,8 +281,8 @@ export class Command {
   }
   private volley(foe: Foe | null) {
     const s = this.ship!, C = this.combat;
-    if (this.tubes > 0) { this.audio.dry(); C.say('Tubes are loading', `${Math.ceil(this.tubes)} s`, 'bad'); return; }
-    if (!foe || !C.lock.on) { this.audio.dry(); C.say('No lock', foe ? 'Keep them in view until it says locked' : 'T picks out a ship', 'bad'); return; }
+    if (this.tubes > 0) { this.audio.dry(); C.say('Missiles are reloading', `${Math.ceil(this.tubes)} s`, 'bad'); return; }
+    if (!foe || !C.lock.on) { this.audio.dry(); C.say('No lock', foe ? 'Keep the enemy in view until it says locked' : 'Press T to select a ship', 'bad'); return; }
     this.tubes = TUBES.every;
     const at = [...s.turrets].sort((x, y) => x.z - y.z);
     for (let i = 0; i < TUBES.count; i++) {
@@ -290,7 +290,7 @@ export class Command {
       C.ord.later(i * 0.12, s.toWorld(from, V()), s.vel, (p, v) => C.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: p, vel: v, dir: V().set(side * (0.25 + 0.1 * i), 0.8, -0.8).normalize().applyQuaternion(s.quat), damage: TUBES.damage, range: TUBES.range, speed: TUBES.speed, target: foe, locked: true, turn: 2.6, css: '#ffb27a' }));
     }
     this.audio.shot('missile', 1, true);
-    C.say(`${TUBES.count} away`, '', 'plain', 1.4);
+    C.say(`${TUBES.count} missiles fired`, '', 'plain', 1.4);
   }
   /** The batteries all over the ball. Nobody has to ask them. */
   private surface(hot: readonly Foe[]) {
@@ -306,22 +306,22 @@ export class Command {
   /** Two dozen at once, shared out among whoever is asking for them. No lock needed: there are plenty more. */
   private swarm(hot: readonly Foe[], foe: Foe | null) {
     const s = this.ship!, M = this.moon!, C = this.combat;
-    if (this.tubes > 0) { this.audio.dry(); C.say('Tubes are loading', `${Math.ceil(this.tubes)} s`, 'bad'); return; }
+    if (this.tubes > 0) { this.audio.dry(); C.say('Missiles are reloading', `${Math.ceil(this.tubes)} s`, 'bad'); return; }
     const list = [...(foe ? [foe] : []), ...hot.filter((o) => o !== foe).sort((x, y) => x.pos.distanceToSquared(s.pos) - y.pos.distanceToSquared(s.pos))].filter((o) => o.pos.distanceTo(s.pos) < MOONGUNS.far).slice(0, 8);
-    if (!list.length) { this.audio.dry(); C.say('Nobody in range', 'T picks out a ship, Tab lists them', 'bad'); return; }
+    if (!list.length) { this.audio.dry(); C.say('No enemy in missile range', 'Press T to select a ship, or Tab for a list', 'bad'); return; }
     this.tubes = MOONGUNS.reload;
     for (let i = 0; i < MOONGUNS.swarm; i++) {
       const to = list[i % list.length]!, out = V().copy(to.pos).sub(M.centre).normalize().addScaledVector(a.randomDirection(), 0.6).normalize(), at = V().copy(out).multiplyScalar(MOON + 90).add(M.centre);
       C.ord.later(i * MOONGUNS.apart, at, s.vel, (p, v) => C.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: p, vel: v, dir: out, damage: MOONGUNS.missile, range: MOONGUNS.far * 1.3, speed: MOONGUNS.speed, target: to, locked: true, turn: 3.4, css: '#a8ffb8' }));
     }
     this.audio.shot('missile', 1, true);
-    C.say(`${MOONGUNS.swarm} away`, `${list.length} ${list.length === 1 ? 'ship' : 'ships'} to share them`, 'plain', 1.6);
+    C.say(`${MOONGUNS.swarm} missiles fired`, `At ${list.length} ${list.length === 1 ? 'ship' : 'ships'}`, 'plain', 1.6);
   }
   /** Stops every engine for thirty kilometres round, except the ones that matter. Why not, or null. */
   pulse(): string | null {
     const M = this.moon;
     if (!M) return null;
-    if (this.ion > 0) return `The pulse is building up: ${Math.ceil(this.ion)} s`;
+    if (this.ion > 0) return `The ion pulse is recharging: ${Math.ceil(this.ion)} s`;
     this.ion = PULSE.every;
     this.wave = { p: new Pulse(this.world, M.centre, MOON, MOON + PULSE.reach), at: M.centre, hit: new Set() };
     this.audio.boom(400, 1);
@@ -334,23 +334,23 @@ export class Command {
     for (const c of traffic?.contacts ?? []) if (c.hostile && !w.hit.has(c.id) && c.pos.distanceTo(w.at) < w.p.r) { w.hit.add(c.id); traffic!.cripple(c.id); }
     if (!w.p.done) return;
     w.p.dispose(); this.wave = null;
-    if (w.hit.size) this.say(`${w.hit.size} ${w.hit.size === 1 ? 'ship is' : 'ships are'} adrift`, 'No engines, no guns, no hurry.');
+    if (w.hit.size) this.say(`${w.hit.size} ${w.hit.size === 1 ? 'ship is' : 'ships are'} disabled`, 'Engines and guns are out.');
   }
   /** Six fighters off the deck and at whoever is nearest. */
   launch(traffic: Traffic | null): string | null {
     const s = this.ship;
     if (!s || !traffic) return null;
     const foes = traffic.contacts.filter((c) => c.hostile), foe = foes.sort((x, y) => x.pos.distanceTo(s.pos) - y.pos.distanceTo(s.pos))[0];
-    if (this.wing.length) return 'The wing is already out';
-    if (this.hangar > 0) return `The wing is refuelling: ${Math.ceil(this.hangar)} s`;
-    if (!foe) return 'Nobody out there to launch at';
+    if (this.wing.length) return 'Your fighters are already out';
+    if (this.hangar > 0) return `Your fighters are refuelling: ${Math.ceil(this.hangar)} s`;
+    if (!foe) return 'No enemies nearby, so the fighters stay in the hangar';
     const bay = s.bays[0], at = bay ? s.toWorld(bay.pos, V()).addScaledVector(V().copy(bay.dir).applyQuaternion(s.quat), 260) : s.pos.clone();
     const out = traffic.raise({ faction: -2, classes: Array(WING).fill('interceptor'), at, from: 'here', against: foe.side });
     out.forEach((c: Contact, i) => { c.name = `Kestrel ${i + 1}`; c.kind = `${this.flag!.name} fighter`; });
     this.wing = out.map((c) => c.id);
     this.hangar = RELAUNCH;
     this.audio.gear();
-    this.say('Kestrels away', 'Six pilots, one of whom is humming.');
+    this.say('Six fighters launched', 'They attack the nearest enemy.');
     return null;
   }
 

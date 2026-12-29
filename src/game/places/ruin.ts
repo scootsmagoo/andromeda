@@ -132,8 +132,8 @@ export class Ruin extends OldStone {
     if (s.tier > 1) {
       const yard: Yard = { stone: p.stone, rays: this.rays, skin: this.skin, floor: (x, y, z) => Math.max(this.ground(x, z), p.drift(x, z), p.stone.floor(x, y, z)), haze: () => this.haze, to: (q, o) => this.seat.global(q.x, q.y, q.z, o), from: (q, o) => this.seat.local(q, o), dirTo: (d, o) => this.seat.dirGlobal(d, o), dirFrom: (d, o) => this.seat.dirLocal(d, o) };
       const g = new Sentinel((s.tier - 1) as 1 | 2, s.seed ^ 0x55, yard, { x: p.sentry.x, y: p.sentry.y, z: p.sentry.z, yaw: p.sentry.r }, 44, 45);
-      g.onWake = () => c.say('The machine by the door is getting up', this.robbed ? 'It has counted, and it is one short' : 'It would rather you had not done that');
-      g.onDeath = () => { c.done(s, 'sentry'); c.say('It has stopped', 'Something in there might be worth having'); };
+      g.onWake = () => c.say('The guard machine is awake', this.robbed ? 'It noticed that you took something.' : 'Shoot its eye while it winds up, or the light on its back.');
+      g.onDeath = () => { c.done(s, 'sentry'); c.say('Guard machine destroyed', 'Search it for parts.'); };
       if (c.has(s, 'sentry')) g.bury();
       this.sentry = g; this.root.add(g.body.group);
     }
@@ -157,7 +157,7 @@ export class Ruin extends OldStone {
     const L = p.lock;
     let hands: V3 | null = null;
     if (L instanceof WeightLock && L.held >= 0) {
-      if (!f || Math.hypot(f.x, f.z - 5) > 21) { const i = L.held; L.held = -1; if (f) { c.say('Too heavy to take far', 'It goes back where it was'); c.audio.thump(0.7, 4); } void i; }
+      if (!f || Math.hypot(f.x, f.z - 5) > 21) { const i = L.held; L.held = -1; if (f) { c.say('Too heavy to carry that far', 'It is back where you found it.'); c.audio.thump(0.7, 4); } void i; }
       else if (c.walker) { const d = this.seat.dirLocal(c.walker.facing, a); hands = V(f.x + d.x * 0.62, f.y + 0.85, f.z + d.z * 0.62); }
     }
     w.update(dt, this.time, this.rays, hands, this.night, near);
@@ -220,11 +220,11 @@ export class Ruin extends OldStone {
     if (!L.done) {
       L.items().forEach((it, i) => { if (Math.abs(it.x - f.x) + Math.abs(it.z - f.z) < 5) out.push({ key: `lock${i}`, pos: this.at(it.x, p.Y, it.z), reach: 2.05, label: it.label, do: () => this.touch(i) }); });
       const s = p.socket, at = this.at(s.x, s.y, s.z + 0.5);
-      if (c.pack.count('keystone')) out.push({ key: 'key', pos: at, reach: 1.7, label: 'Fit a keystone', hold: 1.2, do: () => { if (!c.pack.take('keystone')) return; L.finish(); c.audio.chime(62, 1); c.say('It turns', 'The keystone stays in the wall'); this.solved(); } });
+      if (c.pack.count('keystone')) out.push({ key: 'key', pos: at, reach: 1.7, label: 'Fit a keystone', hold: 1.2, do: () => { if (!c.pack.take('keystone')) return; L.finish(); c.audio.chime(62, 1); c.say('The door is unlocked', 'The keystone was used up.'); this.solved(); } });
       else if (L instanceof PitchLock) out.push({ key: 'listen', pos: this.at(0, s.y, DOOR.z + 0.9), reach: 2, label: 'Listen at the door', do: () => { this.play(c, 1); this.hint = 15; } });
     }
     this.coffers.forEach((k, i) => { if (!k.open) out.push({ key: `coffer${i}`, pos: this.at(k.at.x, k.at.y, k.at.z), reach: 2.2, label: 'Open the coffer', hold: 0.7, do: () => { k.open = true; c.done(this.site, `coffer${i}`); c.audio.grind(0.6, 0.8); c.loot(this.site, 'relic', 40 + i, 'From the coffer'); } }); });
-    if (w.open >= 1) out.push({ key: 'down', pos: this.at(p.down.x, p.down.y, p.down.z), reach: 2.1, label: 'Go down', off: this.vault?.ready ? null : 'The dust has not settled yet', do: () => this.descend() });
+    if (w.open >= 1) out.push({ key: 'down', pos: this.at(p.down.x, p.down.y, p.down.z), reach: 2.1, label: 'Go down', off: this.vault?.ready ? null : 'The way down is still opening. Wait a moment', do: () => this.descend() });
     const g = this.sentry;
     if (g?.dead && !c.has(this.site, 'sentryloot')) out.push({ key: 'sentry', pos: this.at(g.pose.x, g.pose.y - 0.6, g.pose.z), reach: 3, label: 'Search the machine', hold: 0.8, do: () => { c.done(this.site, 'sentryloot'); c.loot(this.site, 'wreck', 61, 'From the machine'); } });
     return out;

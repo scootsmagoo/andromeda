@@ -11,7 +11,7 @@ import './mining.css';
 
 /** Two pages' worth for the desk: what is in the pack and what can be made of it, and the part of a market that buys it. */
 export interface Bits { act(name: string, fn: () => void, why?: string | null, cls?: string): HTMLButtonElement; tell(title: string, sub?: string): void }
-const KINDS: readonly [ItemKind, string][] = [['supply', 'Supplies'], ['ore', 'Ore'], ['salvage', 'Salvage'], ['relic', 'Relics'], ['living', 'Things that grew'], ['data', 'Records']];
+const KINDS: readonly [ItemKind, string][] = [['supply', 'Supplies'], ['ore', 'Ore'], ['salvage', 'Salvage'], ['relic', 'Relics'], ['living', 'Plants and animals'], ['data', 'Records']];
 const each = (n: number) => `${n.toLocaleString('en-US')}`;
 const held = (pack: Record<string, number>, kind: ItemKind) => ITEMS.filter((i) => i.kind === kind && (pack[i.id] ?? 0) > 0);
 
@@ -26,12 +26,12 @@ export function packPage(d: Dealings, o: Outfitting, b: Bits): HTMLElement[] {
   const card = (id: string) => {
     const it = ITEM[id]!, sup = it.kind === 'supply', why = sup ? o.whyNot(id) : null;
     return el('article', 'pack-item', icon(id), el('div', '', el('b', '', it.name), el('span', '', it.note), el('small', '', `${cr(it.worth)} each`)), el('strong', '', each(P[id]!)),
-      sup && id !== 'bomb' ? b.act('Use', () => { if (o.use(id)) b.tell(id === 'patch' ? 'Mended' : id === 'charge' ? 'Shield full' : 'Tank full'); }, why, why ? '' : 'primary') : null);
+      sup && id !== 'bomb' ? b.act('Use', () => { if (o.use(id)) b.tell(id === 'patch' ? 'Repaired' : id === 'charge' ? 'Shield full' : 'Tank full'); }, why, why ? '' : 'primary') : null);
   };
   const left = el('div', 'pack-have',
     el('div', 'pack-self', bar('Hull', s.hull), bar('Shield', s.shield), s.fuel === null ? null : bar('Jet', s.fuel)),
     ...(any ? KINDS.flatMap(([k, name]) => { const l = held(P, k); return l.length ? [el('h3', '', name, k === 'supply' ? null : el('em', '', `about ${cr(worthOf(P, k))}`)), el('div', 'pack-grid', ...l.map((i) => card(i.id)))] : []; })
-      : [el('p', 'desk-empty', 'Nothing in it but lint. Ore stands about on almost any world: walk up to a rock that looks better than its neighbours, put the gun away and hold the left mouse button. F marks what is near.')]));
+      : [el('p', 'desk-empty', 'Your pack is empty. To mine ore, press F to mark what is near, walk up to it, put your gun away and hold the left mouse button.')]));
   const bench = el('div', 'pack-bench',
     el('h3', '', 'Make'),
     el('ul', 'desk-list', ...RECIPES.map((r) => {
@@ -41,13 +41,13 @@ export function packPage(d: Dealings, o: Outfitting, b: Bits): HTMLElement[] {
     el('h3', '', 'Improve the suit'),
     el('ul', 'desk-list', ...SUIT.map((p) => {
       const n = nextOf(d.p, p), l = S[p.id], why = o.whyNotImprove(p.id);
-      return el('li', '', el('div', 'grow', el('b', '', p.name), el('span', 'desk-pips', ...p.levels.map((_, i) => el('i', i < l ? 'on' : ''))), el('span', '', n ? `${p.gives(l + 1)}. ${p.note}` : `${p.gives(l)}. As good as it gets.`), n ? needs(P, n) : null),
+      return el('li', '', el('div', 'grow', el('b', '', p.name), el('span', 'desk-pips', ...p.levels.map((_, i) => el('i', i < l ? 'on' : ''))), el('span', '', n ? `${p.gives(l + 1)}. ${p.note}` : `${p.gives(l)}. This is the highest level.`), n ? needs(P, n) : null),
         n ? b.act('Fit', () => { if (o.improve(p.id)) b.tell(p.name, p.gives(l + 1)); }, why, why ? '' : 'primary') : null);
     })),
     el('h3', '', 'Improve the rover'),
     el('ul', 'desk-list', ...ROVER_PARTS.map((p) => {
       const l = roverOf(d.p).parts[p.id], n = roverNeeds(d.p, p.id), why = whyNotFit(d.p, p.id);
-      return el('li', '', el('div', 'grow', el('b', '', p.name), el('span', 'desk-pips', ...p.levels.map((_, i) => el('i', i < l ? 'on' : ''))), el('span', '', n ? `${p.gives(l + 1)}. ${p.note}` : `${p.gives(l)}. As good as it gets.`), n ? needs(P, n) : null),
+      return el('li', '', el('div', 'grow', el('b', '', p.name), el('span', 'desk-pips', ...p.levels.map((_, i) => el('i', i < l ? 'on' : ''))), el('span', '', n ? `${p.gives(l + 1)}. ${p.note}` : `${p.gives(l)}. This is the highest level.`), n ? needs(P, n) : null),
         n ? b.act('Fit', () => { if (fitPart(d.p, p.id)) { d.earn(0); b.tell(p.name, p.gives(l + 1)); } }, why, why ? '' : 'primary') : null);
     })));
   return [el('div', 'pack', left, bench)];
@@ -64,9 +64,9 @@ export function sellPack(d: Dealings, port: Port, b: Bits): HTMLElement[] {
       el('div', 'pack-sell', all('ore', 'Sell all ore'), all('salvage', 'Sell all salvage'), held(P, 'relic').length ? all('relic', 'Sell all relics') : null),
       ...mine.flatMap(([, , l]) => l).length ? [el('ul', 'desk-list', ...mine.flatMap(([, , l]) => l.map((i) => {
         const n = P[i.id]!, p = offer(port, i.id), k = p / i.worth;
-        return el('li', '', icon(i.id), el('div', 'grow', el('b', '', i.name), i.kind !== 'supply' && k > 1.25 ? el('em', '', 'They want these') : i.kind === 'relic' && k < 0.8 ? el('em', 'hot', 'Wrong buyer') : null, el('span', '', i.note)),
+        return el('li', '', icon(i.id), el('div', 'grow', el('b', '', i.name), i.kind !== 'supply' && k > 1.25 ? el('em', '', 'High price') : i.kind === 'relic' && k < 0.8 ? el('em', 'hot', 'Low price') : null, el('span', '', i.note)),
           el('span', 'num', `${n} at ${cr(p)}`), b.act('Sell 1', () => sold(sellOne(d.p, port, i.id, 1), i.name.toLowerCase())), n > 1 ? b.act(`Sell ${n}`, () => sold(sellOne(d.p, port, i.id), `${n} ${i.name.toLowerCase()}`)) : null);
       })))] : [],
-    ] : [el('p', 'desk-empty', 'There is nothing in your pack. Rocks, wrecks and other people’s crates are all good places to start.')]),
+    ] : [el('p', 'desk-empty', 'There is nothing in your pack to sell. Mine rocks or search wrecks and crates.')]),
   ];
 }

@@ -27,13 +27,13 @@ describe('cheats', () => {
     cheats.run('god'); expect(p.cheats.god).toBe(false);
     cheats.run('infinite ammo'); cheats.run('infinite ammo'); expect(p.cheats.ammo).toBe(true);
     cheats.run('ammo off'); expect(p.cheats.ammo).toBe(false);
-    expect(cheats.run('god sideways')[0]).toContain('on, off'); expect(p.cheats.god).toBe(false);
+    expect(cheats.run('god sideways')[0]).toContain('god off'); expect(p.cheats.god).toBe(false);
   });
   it('give a death star for nothing, mend it the second time, and put planets back', () => {
     const { cheats, p, did } = rig(), had = p.credits;
     expect(cheats.run('deathstar').join()).toContain('bridge'); expect(p.flag?.moon).toBe(true); expect(p.credits).toBe(had); expect(did).toEqual(expect.arrayContaining(['flag', 'bridge']));
     p.flag!.hull = 0.2; p.flag!.name = 'Biscuit'; cheats.run('thatsnomoon'); expect(p.flag).toMatchObject({ name: 'Biscuit', hull: 1 });
-    expect(cheats.run('restore')[0]).toContain('Nothing is missing');
+    expect(cheats.run('restore')[0]).toContain('Nothing to restore');
   });
   it('never fail on nonsense, and never run nonsense', () => {
     const { cheats, p } = rig(), before = JSON.stringify(p);
@@ -63,7 +63,7 @@ describe('cheats', () => {
     for (const m of MODELS) if (m.id !== 'sovereign') { cheats.run(`ship ${m.name}`); expect(p.ship).toBe(m.id); }
   });
   it('leave the ship at a port when it cannot be swapped here', () => {
-    const { cheats, p } = rig(freshPurse(), 'you are standing in this one');
+    const { cheats, p } = rig(freshPurse(), 'you are standing inside your current ship');
     expect(cheats.run('ship palatine')[0]).toContain('any port'); expect(p.ship).toBe('wayfarer'); expect(p.ships.palatine).toBeTruthy();
   });
   it('hire everybody once, and put them all to work', () => {

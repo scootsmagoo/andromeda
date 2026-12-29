@@ -54,21 +54,21 @@ export class Hail {
     this.contact = c;
     this.said = Math.floor(this.deals.p.clock);
     const pirate = c.side === PIRATE_SIDE;
-    this.view(c.adrift ? 'There is static, and somebody a long way from the microphone saying a word you will not repeat.' : c.hove ? 'We have stopped. We are stopped. This is us, being stopped.' : pirate ? this.pick(PIRATE) : this.on.line(c));
+    this.view(c.adrift ? 'No answer. The ship is disabled.' : c.hove ? 'We have stopped. We are stopped. This is us, being stopped.' : pirate ? this.pick(PIRATE) : this.on.line(c));
   }
   private pick(list: readonly string[]) { return list[this.said++ % list.length]!; }
 
   private view(line: string, refused = false) {
     const c = this.contact!, d = this.deals, pirate = c.side === PIRATE_SIDE, options: TalkOption[] = [];
-    if (c.adrift) options.push({ label: 'Stand by. We are coming across', note: 'The ship flies you there', off: c.boardable ? undefined : 'There is no way in', pick: () => this.go(c) });
+    if (c.adrift) options.push({ label: 'Stand by. We are coming across', note: 'The ship flies you there', off: c.boardable ? undefined : 'This ship has no airlock you can use', pick: () => this.go(c) });
     else if (c.hove) options.push({ label: 'Stay there. We are coming across', note: 'The ship flies you there', pick: () => this.go(c) }, { label: 'Carry on, then', pick: () => { this.on.release(c); this.bye(); } });
     else {
       if (!pirate) options.push({ label: 'Where are you headed?', pick: () => this.view(c.cargo ? `${c.cargo[0]!.toUpperCase()}${c.cargo.slice(1)}, mostly. ${this.pick(WORK)}` : this.pick(WORK)) });
-      if (!pirate) options.push({ label: 'May I come aboard?', off: c.boardable ? undefined : 'They have no airlock that fits', pick: () => this.ask(c) });
+      if (!pirate) options.push({ label: 'May I come aboard?', off: c.boardable ? undefined : 'This ship has no airlock you can use', pick: () => this.ask(c) });
       options.push({ label: 'Cut your engines. I am taking your ship', off: c.boardable ? undefined : 'Too small to board', pick: () => this.threaten(c) });
       if (pirate && c.hostile) {
         const toll = Math.max(150, Math.round(d.p.credits * 0.08));
-        options.push({ label: `Would ${cr(toll)} change your mind?`, off: d.p.credits < toll ? 'You do not have it' : undefined, pick: () => { d.earn(-toll); this.on.traffic()?.calm(); this.view('It would! Pleasure robbing you. Same time next week?'); } });
+        options.push({ label: `Would ${cr(toll)} change your mind?`, off: d.p.credits < toll ? 'Not enough credits' : undefined, pick: () => { d.earn(-toll); this.on.traffic()?.calm(); this.view('It would! Pleasure robbing you. Same time next week?'); } });
       }
     }
     if (refused) options.unshift(this.barge(c));
@@ -95,14 +95,14 @@ export class Hail {
   }
   /** They have said no, and that is not the end of it. */
   private barge(c: Contact): TalkOption {
-    return { label: 'Then I am coming in anyway', note: 'We fly up close. Then hold L', off: c.boardable ? undefined : 'There is no way in', pick: () => { const line = this.pick(DARE); this.go(c); this.on.dared(c, line); } };
+    return { label: 'Then I am coming in anyway', note: 'The ship flies you there. Then hold L', off: c.boardable ? undefined : 'This ship has no airlock you can use', pick: () => { const line = this.pick(DARE); this.go(c); this.on.dared(c, line); } };
   }
   private go(c: Contact) {
     this.bye();
     this.on.approach(c);
   }
   private closing(c: Contact, line: string, agreed: boolean) {
-    this.talk.open({ name: c.title || c.name, title: c.kind, css: FACTIONS[c.faction]?.css, radio: true, line, options: [...(agreed ? [{ label: 'Take us alongside', note: 'The ship flies itself', pick: () => this.go(c) }] : [this.barge(c)]), { label: 'Out', note: agreed ? 'Fly up close yourself, then press L' : 'Or shoot out the engines, and ask again', pick: () => this.bye() }] });
+    this.talk.open({ name: c.title || c.name, title: c.kind, css: FACTIONS[c.faction]?.css, radio: true, line, options: [...(agreed ? [{ label: 'Take us alongside', note: 'The ship flies itself', pick: () => this.go(c) }] : [this.barge(c)]), { label: 'Out', note: agreed ? 'Fly up close yourself, then press L' : 'Or disable its engines first, then board', pick: () => this.bye() }] });
   }
   bye() {
     if (!this.contact) return;

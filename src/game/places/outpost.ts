@@ -57,7 +57,7 @@ export class OutpostPlace extends OpenPlace {
     if (this.up) this.order = [...P.order]; else if (this.has('cell')) this.later(() => this.dimly());
     if (P.mood === 'kept') this.keep(r);
     if (P.mood === 'wrong' && !this.has('clear')) {
-      this.swarm = new Swarm(c, { sort: 'drone', at: P.drones.map((q) => V(q.x, this.ground(q.x, q.z) + 2.3, q.z)), seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.36, 0.35, 0.32], eye: [1, 0.12, 0.04], parent: this.group, mat: this.many(), fx: () => this.puffs, wary: 21, onWake: () => { c.shout('Station', 'Visitor not on list. Visitor will be tidied.'); c.audio.alarm(); }, onClear: () => { this.done('clear'); c.say('The last drone is down', 'The station has stopped shouting'); c.audio.confirm(); } });
+      this.swarm = new Swarm(c, { sort: 'drone', at: P.drones.map((q) => V(q.x, this.ground(q.x, q.z) + 2.3, q.z)), seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.36, 0.35, 0.32], eye: [1, 0.12, 0.04], parent: this.group, mat: this.many(), fx: () => this.puffs, wary: 21, onWake: () => { c.shout('Station', 'Visitor not on list. Visitor will be tidied.'); c.audio.alarm(); }, onClear: () => { this.done('clear'); c.say('All the drones are down', ''); c.audio.confirm(); } });
       this.hits = this.swarm.quarry; this.bin.push(this.swarm);
     }
     // Something has to raise the dust and sparks, whether or not anything burns.
@@ -72,7 +72,7 @@ export class OutpostPlace extends OpenPlace {
   private keep(r: Rng) {
     const P = this.plan, [x, z] = outOf(P.desk, -0.4, 1.7);
     this.keeper = this.add({ pos: V(x, this.floorY, z), seed: hash32(this.site.seed, 0x4ee), cast: this.robot ? 5 : r.int(0, 2), cloth: this.look.cloth[0]!, face: V(Math.sin(P.hut.r), 0, Math.cos(P.hut.r)), hp: 50 });
-    this.keeper.onHurt = () => { this.c.deals.regard(this.side, -8); if (this.keeper!.hp <= 0) { this.done('lone'); this.c.say(this.robot ? 'It had been here for years' : 'They had been here for years', 'Nobody will answer now', true); } };
+    this.keeper.onHurt = () => { this.c.deals.regard(this.side, -8); if (this.keeper!.hp <= 0) { this.done('lone'); this.c.say(this.robot ? 'The caretaker is destroyed' : `${this.name} is dead`, 'You can no longer trade here.', true); } };
     if (this.has('lone')) this.keeper.gone = true;
   }
   private talk(line?: string) {
@@ -80,7 +80,7 @@ export class OutpostPlace extends OpenPlace {
     const jobs = [['wiring', 3], ['powercell', 1], ['circuit', 2], ['berry', 2], ['scrapmetal', 5]] as const, [id, n] = jobs[this.site.seed % jobs.length]!, have = c.pack.count(id), it = ITEM[id]!, pay = Math.round(it.worth * n * 2.2 + 60);
     const hello = bot ? r.pick(['Welcome. You are visitor number four. Visitor number three was weather.', 'Please wipe your feet. I have just done the floor. I have done it every day for eleven years.', 'You are an android. So am I, after a fashion. After quite an old fashion.']) : r.pick(['Come in, come in. Shut the. There is no door. I keep meaning to.', 'A face! Sorry. I have been talking to the kettle. It does not hold up its end.', 'If you are my relief you are nineteen months late and I would like you to know I am not cross.']);
     this.say(who, line ?? hello, [
-      ...(this.has('job') ? [] : [{ label: `You need ${it.name.toLowerCase()}, do you not?`, note: have >= n ? `Hands over ${n}. Pays ${pay} credits` : `Wants ${n}. You have ${have}`, off: have >= n ? undefined : 'Come back with enough', pick: () => { if (!c.pack.take(id, n)) return; this.done('job'); D.earn(pay); D.regard(this.side, 3); c.audio.confirm(); this.talk(bot ? 'Correct item. Correct quantity. I did not know I could feel this about wiring.'.replace('wiring', it.name.toLowerCase()) : 'Oh, you beauty. Not you. Well, you as well.'); } }]),
+      ...(this.has('job') ? [] : [{ label: `You need ${it.name.toLowerCase()}, do you not?`, note: have >= n ? `Hands over ${n}. Pays ${pay} credits` : `Wants ${n}. You have ${have}`, off: have >= n ? undefined : `You need ${n - have} more`, pick: () => { if (!c.pack.take(id, n)) return; this.done('job'); D.earn(pay); D.regard(this.side, 3); c.audio.confirm(); this.talk(bot ? 'Correct item. Correct quantity. I did not know I could feel this about wiring.'.replace('wiring', it.name.toLowerCase()) : 'Oh, you beauty. Not you. Well, you as well.'); } }]),
       { label: 'What can you see from up here?', off: this.has('tip') ? 'They have shown you' : undefined, note: 'Marks every site within 10 km', pick: () => { this.done('tip'); const k = marksNear(c, 10000); c.audio.discover(); this.talk(k ? `Everything for ten kilometres. ${k === 1 ? 'One place' : `${k} places`} you did not have. There. ${bot ? 'I name them to pass the time.' : 'Do not tell them I sent you.'}` : 'Nothing you have not found already. You get about.'); } },
       { label: 'Do you sell anything?', pick: () => this.trade(who) },
       { label: 'Does it get lonely?', pick: () => this.talk(bot ? r.pick(['I have a word for it. It is filed under other.', 'I leave the light on. Nobody asked me to stop.', 'There is a rock outside that is shaped like a person. We have an understanding.']) : r.pick(['Only when people ask.', 'There is a woman two rocks over I play chess with. By radio. I have never beaten her. I hope I never do.', 'The trick is to have a routine. Mine is talking about my routine.'])) },
@@ -98,20 +98,20 @@ export class OutpostPlace extends OpenPlace {
   private dimly() { const [x, z] = outOf(this.plan.breakers[1]!, 0, 0.9); this.lamps.push({ x, y: this.floorY + 2.2, z, c: [1, 0.42, 0.16], p: 3.4, r: 6, far: true }); this.sparks.push({ x, y: this.floorY + 2.5, z, s: 1.2, c: [1.5, 0.5, 0.15], k: 0 }); this.lights(); }
   private plug() {
     this.carrying = false; this.done('cell'); this.dimly(); this.c.audio.close(0.4); this.c.audio.confirm();
-    this.c.say('Power, of a sort', this.has('dish') ? 'The breakers are in the hut' : 'The dish still has to be turned, and then the breakers in the hut');
+    this.c.say('Power is on', this.has('dish') ? 'Now throw the breakers in the hut.' : 'Now turn the dish, then throw the breakers in the hut.');
   }
   private flip(n: number) {
     const P = this.plan, c = this.c;
     if (this.order.includes(n)) return;
     c.audio.thump(0.4, 3);
-    if (P.order[this.order.length] !== n) { this.order = []; c.audio.deny(); c.say('Everything trips', 'There is a card by the breakers with the order on it', true); const q = P.breakers[n]!; for (let i = 0; i < 12; i++) this.puffs?.burst(0, 1, q.x, this.floorY + 1.2, q.z, 0, 1.6, 0, 3); return; }
+    if (P.order[this.order.length] !== n) { this.order = []; c.audio.deny(); c.say('Wrong breaker order', 'Start again. The card by the breakers shows the order.', true); const q = P.breakers[n]!; for (let i = 0; i < 12; i++) this.puffs?.burst(0, 1, q.x, this.floorY + 1.2, q.z, 0, 1.6, 0, 3); return; }
     this.order.push(n);
     if (this.order.length < 3) return;
     this.done('up');
     const k = marksNear(c, 10000), best = rarest(c, 14000, this.site);
     if (best) c.done(best, 'seen');
     c.deals.regard(this.side, 4); c.deals.earn(60 + 60 * this.site.tier); c.pack.add('chart', 1);
-    c.announce(`${this.site.name} is back on the air`, `${k ? `${k} ${k === 1 ? 'place' : 'places'} marked within 10 km. ` : ''}A survey chart from the printer`, 5);
+    c.announce(`${this.site.name} is back on the air`, `${k ? `${k} ${k === 1 ? 'place' : 'places'} marked within 10 km. ` : ''}You got a survey chart`, 5);
     c.audio.discover();
     this.sparks.push({ x: P.dish.x, y: this.ground(P.dish.x, P.dish.z) + 5, z: P.dish.z, s: 2, c: [0.4, 1.6, 0.7], k: 1.4 });
     const [x, z] = outOf(P.hut, 0, 4.7); this.lamps.push({ x, y: this.floorY + 2.7, z, c: [1, 0.85, 0.6], p: 6, r: 12, far: true }, { x: P.hut.x, y: this.floorY + 2.6, z: P.hut.z, c: [1, 0.85, 0.6], p: 15, r: 10, far: true }); this.lights();
@@ -120,7 +120,7 @@ export class OutpostPlace extends OpenPlace {
   private resupply() {
     const c = this.c, A = c.armed.kit; A.hull = 100;
     const today = Math.floor(c.deals.p.clock / 900), w = `z${today % 97}`;
-    if (!this.has(w)) { this.done(w); c.pack.add('patch', 1); c.pack.add('fuelcan', 1); if (c.deals.stats.missiles) c.deals.fitout.missiles = c.deals.stats.missiles; c.deals.fitout.hull = 1; c.say('Restocked', 'A patch, a can of jet fuel, and the ship’s hull and missiles seen to'); } else c.say('Patched up', 'The stores have not been refilled since you were last here');
+    if (!this.has(w)) { this.done(w); c.pack.add('patch', 1); c.pack.add('fuelcan', 1); if (c.deals.stats.missiles) c.deals.fitout.missiles = c.deals.stats.missiles; c.deals.fitout.hull = 1; c.say('Restocked', 'A repair patch, a can of jet fuel, and your ship’s hull and missiles are full.'); } else c.say('You are repaired', 'There are no more supplies here.');
     c.audio.confirm();
   }
 
@@ -141,12 +141,12 @@ export class OutpostPlace extends OpenPlace {
       if (this.beep < 0) { this.beep = 1; c.audio.close(s); }
       if (on) c.audio.scrape(0.35);
       const off = Math.abs(Math.atan2(Math.sin(this.turn - P.peak), Math.cos(this.turn - P.peak)));
-      if (off < NEAR && !on && !back) { this.held += dt; if (this.held > 0.7) { this.done('dish'); this.turn = P.peak; c.audio.discover(); c.say('Signal locked', 'Somebody is calling. The breakers in the hut, now, in the right order'); } } else this.held = 0;
+      if (off < NEAR && !on && !back) { this.held += dt; if (this.held > 0.7) { this.done('dish'); this.turn = P.peak; c.audio.discover(); c.say('Signal locked', 'Now throw the breakers in the hut, in the order on the card.'); } } else this.held = 0;
     }
     if (this.cell) {
       this.cell.visible = this.carrying || this.powered || !this.has('cell');
       if (this.powered && !this.carrying) { const q = P.cradle; const [x, z] = outOf(P.store, 0.75, 1.1); if (this.up && P.mood === 'kept') this.cell.position.set(x, this.ground(x, z), z); else this.cell.position.set(q.x, floorOf(P.props.find((p) => p.k === 'shed')!, this.ground) + 0.5, q.z); this.cell.rotation.y = q.r; }
-      else if (this.carrying && c.feet && c.walker) { const f = this.seat.dirLocal(c.walker.look, V()).setY(0).normalize(); this.cell.position.set(this.me.x + f.x * 0.62 + f.z * -0.28, this.me.y + 0.72, this.me.z + f.z * 0.62 + f.x * 0.28); this.cell.rotation.y = Math.atan2(f.x, f.z); if (this.far > 90) { this.carrying = false; c.say('You put the cell down', 'It is no use out here'); } }
+      else if (this.carrying && c.feet && c.walker) { const f = this.seat.dirLocal(c.walker.look, V()).setY(0).normalize(); this.cell.position.set(this.me.x + f.x * 0.62 + f.z * -0.28, this.me.y + 0.72, this.me.z + f.z * 0.62 + f.x * 0.28); this.cell.rotation.y = Math.atan2(f.x, f.z); if (this.far > 90) { this.carrying = false; c.say('You dropped the power cell', 'You went too far from the station with it.'); } }
       else { const [x, z] = outOf(P.store, 0.75, 1.1); this.cell.position.set(x, this.ground(x, z), z); this.cell.rotation.y = P.store.r; }
     }
     this.lever.forEach((m, i) => { if (m) m.rotation.x += ((this.order.includes(i) ? 0.95 : -0.95) - m.rotation.x) * damp(12, dt); });
@@ -169,12 +169,12 @@ export class OutpostPlace extends OpenPlace {
     if (!this.up) {
       if (!this.has('cell')) {
         const [x, z] = outOf(P.store, 0.75, 1.1);
-        if (!this.carrying) out.push(this.act('cell', x, gy({ x, z }), z, 1.9, 'Pick up the power cell', () => { this.carrying = true; c.audio.thump(0.3, 2); c.say('A power cell, and a heavy one', 'The cradle it came out of is in the shed'); }));
+        if (!this.carrying) out.push(this.act('cell', x, gy({ x, z }), z, 1.9, 'Pick up the power cell', () => { this.carrying = true; c.audio.thump(0.3, 2); c.say('Power cell taken', 'Fit it into the cradle in the shed.'); }));
         else { const shed = P.props.find((p) => p.k === 'shed')!; out.push(this.act('plug', P.cradle.x, floorOf(shed, this.ground), P.cradle.z, 1.9, 'Fit the power cell', () => this.plug(), { hold: 1 })); }
       }
-      if (!this.has('dish')) out.push(this.act('dish', P.crank.x, gy(P.crank), P.crank.z, 1.9, this.powered ? `Hold to turn the dish. Signal ${Math.round(this.seen * 100)}%` : 'Turn the dish', () => { /* It is all in the holding. */ }, { off: this.powered ? null : 'No power. The cell is missing from the shed' }));
+      if (!this.has('dish')) out.push(this.act('dish', P.crank.x, gy(P.crank), P.crank.z, 1.9, this.powered ? `Hold to turn the dish. Signal ${Math.round(this.seen * 100)}%` : 'Turn the dish', () => { /* It is all in the holding. */ }, { off: this.powered ? null : 'There is no power. Find the power cell and fit it in the shed' }));
       if (this.has('cell')) {
-        const b = this.faced(P.breakers, 1.9); if (b && !this.order.includes(b.n)) { const [x, z] = outOf(b, 0, 0.5); out.push(this.act(`b${b.n}`, x, y, z, 1.5, `Throw the ${COLOUR[b.n]!.toLowerCase()} breaker`, () => this.flip(b.n), { off: this.has('dish') ? null : 'The dish has to find somebody first' })); }
+        const b = this.faced(P.breakers, 1.9); if (b && !this.order.includes(b.n)) { const [x, z] = outOf(b, 0, 0.5); out.push(this.act(`b${b.n}`, x, y, z, 1.5, `Throw the ${COLOUR[b.n]!.toLowerCase()} breaker`, () => this.flip(b.n), { off: this.has('dish') ? null : 'Turn the dish until it finds a signal first' })); }
         const [x, z] = outOf(P.breakers[1]!, 1.95, 0.5); out.push(this.act('card', x, y, z, 1.1, 'Read the card by the breakers', () => { c.read('Restart', `${P.order.map((n, i) => `${['First', 'Then', 'Last'][i]} ${COLOUR[n]!.toLowerCase()}`).join('. ')}. Not any other way. Ask Osric about any other way. You cannot, that is the point.`); c.audio.blip(); }));
       }
     } else if (!mad) out.push(this.act('stock', P.store.x, gy(P.store), P.store.z, 2, 'Resupply', () => this.resupply(), { hold: 1 }));
@@ -186,5 +186,5 @@ export class OutpostPlace extends OpenPlace {
     if (!this.has('cell')) { if (this.carrying) at('s1', P.cradle, 2, 'Empty cradle', 'The cell goes here'); else if (this.has('read') || this.far < 16) at('s0', this.cell ? this.cell.position : P.store, 1.2, 'Power cell'); } else if (!this.has('dish')) at('s2', P.crank, 2, 'Dish control'); else at('s3', P.hut, 4, 'Breakers', 'Inside');
     return out;
   }
-  scan() { return this.far < 90 ? `${this.site.name}. ${this.up ? 'On the air' : 'No power'}${this.swarm?.left ? `. ${this.swarm.left} drones, not well` : ''}${this.keeper && !this.keeper.gone ? '. Somebody lives here' : ''}` : null; }
+  scan() { return this.far < 90 ? `${this.site.name}. ${this.up ? 'Working' : 'No power'}${this.swarm?.left ? `. ${this.swarm.left} hostile drones` : ''}${this.keeper && !this.keeper.gone ? '. Somebody lives here' : ''}` : null; }
 }

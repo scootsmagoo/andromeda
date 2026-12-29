@@ -92,12 +92,12 @@ export class WreckPlace extends OpenPlace {
         seat: this.seat, seed: hash32(site.seed, 0x5ca), faction: PIRATES, difficulty: 0.55 + site.tier * 0.2, truce: !this.has('sour'),
         guards: list.map(({ s, i }) => ({ pos: V(s.x, this.ground(s.x, s.z), s.z), face: V(Math.sin(s.a), 0, Math.cos(s.a)), room: 0, rank: i ? 'hand' : 'guard', beat: i > 1 ? 9 : undefined })),
         cover: P.cover.map((q) => ({ pos: V(q.x, this.ground(q.x, q.z), q.z), low: q.low, away: V(-q.ax, 0, -q.az) })), nodes: P.nodes.map((n) => ({ pos: V(n.x, this.ground(n.x, n.z), n.z), to: n.to })),
-        onAlarm: () => this.done('sour'), onDown: (g: Guard) => this.done(`g${list[g.id]?.i ?? 90}`), onClear: () => { this.done('clear'); c.say('The wreck is yours', 'Such as it is'); },
+        onAlarm: () => this.done('sour'), onDown: (g: Guard) => this.done(`g${list[g.id]?.i ?? 90}`), onClear: () => { this.done('clear'); c.say('The wreck is clear', 'You can search it safely now.'); },
         search: { label: 'Go through their pockets', done: (g) => this.has(`s${list[g.id]?.i}`), do: (g) => { this.done(`s${list[g.id]?.i}`); c.loot(site, 'body', 60 + g.id, 'Pockets'); } },
       });
     } else if (P.who === 'mites' && !this.has('clear')) {
       const n = 3 + site.tier * 2, spots = [...P.spot.cargo, P.spot.lockers[2] ?? P.spot.door, P.spot.people[1]!], at = Array.from({ length: n }, (_, i) => { const q = spots[i % spots.length]!, a = r.range(0, 6.28), l = i < spots.length ? 1.1 : r.range(7, 12), x = q.x + Math.sin(a) * l, z = q.z + Math.cos(a) * l, y = this.ground(x, z); return V(x, Math.max(y, this.S.floor(x, y + 1.2, z)), z); });
-      this.swarm = new Swarm(c, { sort: 'mite', at, seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.2, 0.13, 0.09], eye: [1, 0.55, 0.1], parent: this.group, mat: this.many(), fx: () => this.puffs, wary: 9, onWake: () => c.say('Something is eating the ship', 'It has noticed you as well', true), onClear: () => { this.done('clear'); c.say('That was the last of them', 'They tasted of metal, going by the noise'); c.audio.confirm(); } });
+      this.swarm = new Swarm(c, { sort: 'mite', at, seat: this.seat, solids: this.S, ground: this.ground, seed: site.seed, tint: [0.2, 0.13, 0.09], eye: [1, 0.55, 0.1], parent: this.group, mat: this.many(), fx: () => this.puffs, wary: 9, onWake: () => c.say('Metal eaters are awake', 'Shoot them or get away.', true), onClear: () => { this.done('clear'); c.say('All the metal eaters are dead', ''); c.audio.confirm(); } });
       this.hits = this.swarm.quarry; this.bin.push(this.swarm);
     } else if (P.who === 'survivors' && !this.has('gone')) {
       const n = r.chance(0.5) ? 2 : 1;
@@ -106,7 +106,7 @@ export class WreckPlace extends OpenPlace {
       for (let i = 0; i < n; i++) {
         const q = fire ? { x: fire.x + (i ? -1.4 : 1.4), z: fire.z + (i ? 1.3 : 1.2) } : { x: P.spot.people[i]!.x, z: P.spot.people[i]!.z }, y = Math.max(this.ground(q.x, q.z), this.S.floor(q.x, this.ground(q.x, q.z) + 1.2, q.z));
         const s = this.add({ pos: V(q.x, y, q.z), seed: hash32(site.seed, i, 0x50), pose: i ? 'stand' : 'sit', face: V(i ? 1 : -1, 0, -0.6).normalize(), cloth: i ? [0.12, 0.16, 0.22] : [0.32, 0.2, 0.08] });
-        s.onHurt = () => { this.c.deals.regard(this.side < 5 ? this.side : 0, -6); if (s.hp <= 0) c.say('They had survived the crash', '', true); };
+        s.onHurt = () => { this.c.deals.regard(this.side < 5 ? this.side : 0, -6); if (s.hp <= 0) c.say('The survivor is dead', '', true); };
         if (!i) this.hurtOne = s;
       }
     }
@@ -116,7 +116,7 @@ export class WreckPlace extends OpenPlace {
     this.say(who, line ?? r.pick(['Hold it there. We were here first. That is how it works: here, first, us.', 'If this is your ship, you have our sympathy. If it is not, get in the queue.', 'Easy. Nobody has shot anybody today and it has been lovely.']), this.deal ? [{ label: 'Find anything good?', pick: () => this.scav(r.pick(['A boot. The other boot. We are hopeful about the hat.', 'Somebody’s wedding plates. All whole. The ship broke in two and not one plate.', 'The reactor is still warm. We are leaving that for you. We insist.'])) }] : [
       { label: 'Plenty here for everybody. Shall we share?', note: 'They keep the freight. You take what is bolted down', pick: () => { this.done('split'); ok('Now that is a sensible person. You do the engine room, we do the boxes. Shout if it ticks.'); } },
       { label: 'Take this and find another wreck', note: `${90 * n} credits`, off: D.p.credits < 90 * n ? 'You cannot afford it' : undefined, pick: () => { D.earn(-90 * n); this.done('left'); c.audio.confirm(); this.say(who, 'For doing nothing? People pay for that? Lads, get your things. We are going to go and not be here.', [], 'Goodbye'); this.leaving = 3; } },
-      { label: 'I have a bigger gun than you', off: c.armed.kit.owned.length < 2 ? 'You have a rather small one' : undefined, note: 'They may agree', pick: () => { if (r.chance(0.42 + 0.06 * c.armed.kit.owned.length)) { this.done('left'); this.say(who, 'So you have. So you have. Right. We have just remembered somewhere we need to be.', [], 'Goodbye'); this.leaving = 3; } else { c.talk.close(); c.shout(this.name, 'And only two hands to hold it with. Lads?'); this.fight?.sour(); } } },
+      { label: 'I have a bigger gun than you', off: c.armed.kit.owned.length < 2 ? 'You need at least two guns for this' : undefined, note: 'They may agree', pick: () => { if (r.chance(0.42 + 0.06 * c.armed.kit.owned.length)) { this.done('left'); this.say(who, 'So you have. So you have. Right. We have just remembered somewhere we need to be.', [], 'Goodbye'); this.leaving = 3; } else { c.talk.close(); c.shout(this.name, 'And only two hands to hold it with. Lads?'); this.fight?.sour(); } } },
     ], this.deal ? 'As you were' : 'I will just look round');
   }
   private leaving = 0;
@@ -127,7 +127,7 @@ export class WreckPlace extends OpenPlace {
     this.say(who, line ?? intro, [
       ...(mended ? [] : [{ label: 'Hold still. This goes over the hole', note: c.pack.count('patch') ? 'Uses a repair patch' : undefined, off: c.pack.count('patch') ? undefined : 'You have no repair patch', pick: () => { if (!c.pack.take('patch')) return; this.done('mended'); c.audio.confirm(); if (this.side < 5) c.deals.regard(this.side, 4); s.pose = 'stand'; this.survivor('Is that not for androids? It is lovely. It tickles. Thank you.'); } }]),
       { label: `What happened to the ${this.ship}?`, pick: () => { this.done('asked'); this.survivor(r.pick(['We hit something. Or something hit us. There was a discussion about it, and then there was the ground.', 'The captain said she could take the heat. The captain was talking about herself, as it turned out. The ship could not.', 'Pirates. Then a wing. Then, for quite a long time, no wing.'])); } },
-      { label: 'Come on. I will take you to a port', note: `${two ? 'Both of them. ' : ''}They will pay when you arrive`, off: passage.can(c) ? undefined : 'Your ship knows of no port within reach', pick: () => { const to = passage.take(c, two ? `${this.name} and a friend` : this.name, this.site.seed, two ? 1.8 : 1.2); if (!to) return; this.done('gone'); for (const q of this.souls) q.gone = true; if (this.side < 5) c.deals.regard(this.side, 5); this.say({ ...who, at: null }, `${to}? They have baths at ${to}. Lead on. If there is a window seat I do not want it.`, [], 'This way'); } },
+      { label: 'Come on. I will take you to a port', note: `${two ? 'Both of them. ' : ''}They will pay when you arrive`, off: passage.can(c) ? undefined : 'There is no port close enough to take them to', pick: () => { const to = passage.take(c, two ? `${this.name} and a friend` : this.name, this.site.seed, two ? 1.8 : 1.2); if (!to) return; this.done('gone'); for (const q of this.souls) q.gone = true; if (this.side < 5) c.deals.regard(this.side, 5); this.say({ ...who, at: null }, `${to}? They have baths at ${to}. Lead on. If there is a window seat I do not want it.`, [], 'This way'); } },
       ...(mended && !this.has('paid') ? [{ label: 'Can you manage from here?', note: 'They have called for help', pick: () => { this.done('paid'); c.deals.earn(pay); c.audio.confirm(); this.survivor(`There is a boat coming for us at first light, whenever that is here. Take this. ${pay} credits. It was for emergencies.`); } }] : []),
     ]);
   }
@@ -137,14 +137,14 @@ export class WreckPlace extends OpenPlace {
   private pull() {
     this.done('coil'); this.ring?.removeFromParent(); this.ring = null;
     this.c.pack.add('coil', 1 + this.site.tier); this.c.pack.add('powercell', 1);
-    this.c.say(`Drive coil x${1 + this.site.tier}, Power cell`, 'Still warm');
-    if (this.plan.live) { this.fuse = FUSE; this.c.announce('Reactor going', 'Get clear. Forty metres, and something between you and it', 4); this.c.audio.alarm(); }
+    this.c.say(`Drive coil x${1 + this.site.tier}, power cell`, '');
+    if (this.plan.live) { this.fuse = FUSE; this.c.announce('Reactor about to explode', 'Get 40 metres away and behind cover', 4); this.c.audio.alarm(); }
   }
   private bang() {
     const c = this.c, q = this.plan.spot.coil, d = this.me.distanceTo(V(q.x, q.y, q.z)), P = this.puffs;
     this.fuse = -1; this.done('blown'); c.audio.boom(40, clamp(1.25 - d / 160, 0.3, 1));
     c.shake(clamp(2 - d / 45, 0.2, 1.5));
-    if (c.feet && d < 36) { const k = 1 - d / 36, away = V(this.me.x - q.x, 3, this.me.z - q.z).normalize(); if (d < 9) c.fall(); else { c.hurt(75 * k); c.shove(this.seat.dirGlobal(away, V()).multiplyScalar(5 + 15 * k), 1); } } else if (c.feet && d < 90) c.say('That was the reactor', 'You were not there. Well done');
+    if (c.feet && d < 36) { const k = 1 - d / 36, away = V(this.me.x - q.x, 3, this.me.z - q.z).normalize(); if (d < 9) c.fall(); else { c.hurt(75 * k); c.shove(this.seat.dirGlobal(away, V()).multiplyScalar(5 + 15 * k), 1); } } else if (c.feet && d < 90) c.say('The reactor exploded', 'You were far enough away.');
     for (let i = 0; i < 70 && P; i++) { const a = Math.random() * 6.28, up = Math.random(), v = 4 + Math.random() * 9; P.put(i % 3 ? Puff.Fire : Puff.Smoke, q.x + Math.sin(a), q.y + 1 + up * 2, q.z + Math.cos(a), Math.sin(a) * v, up * 11, Math.cos(a) * v, 2.6 + Math.random() * 2.4, 1.6); if (i < 60) P.put(Puff.Spark, q.x, q.y + 1.5, q.z, Math.sin(a) * v * 2.4, 5 + up * 15, Math.cos(a) * v * 2.4, 2, 2.4); }
     if (P) for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.28; P.put(Puff.Dust, q.x + Math.sin(a) * 4, this.ground(q.x, q.z) + 0.6, q.z + Math.cos(a) * 4, Math.sin(a) * 17, 1.4, Math.cos(a) * 17, 3.6, 1.5); }
     this.blown(); this.fight?.alarm();
@@ -191,9 +191,9 @@ export class WreckPlace extends OpenPlace {
     G.cargo.forEach((q, i) => { if (!this.has(`c${i}`)) out.push(this.act(`c${i}`, q.x, q.y, q.z, 1.9, their ? 'Take their share' : 'Break open the crate', () => { this.done(`c${i}`); this.c.loot(this.site, i ? 'crate' : 'wreck', i, 'Freight'); if (their) { this.c.shout(this.name, 'And there it is. Every time.'); this.fight!.sour(); } }, { hold: 0.7 })); });
     G.lockers.forEach((q, i) => { if (!this.has(`l${i}`) && !(blown && i === 2)) out.push(this.act(`l${i}`, q.x, q.y, q.z, 1.7, 'Search the locker', () => { this.done(`l${i}`); this.c.loot(this.site, i ? 'locker' : 'wreck', 10 + i, 'Locker'); }, { hold: 0.5 })); });
     if (!this.has('box')) out.push(this.act('box', G.box.x, G.box.y, G.box.z, 1.9, 'Pull the flight recorder', () => { this.done('box'); this.c.pack.add('log', 1); this.story('wreck'); }, { hold: 1.2 }));
-    if (!this.has('door') && !blown) out.push(this.act('door', G.door.x, G.door.y, G.door.z, 1.8, 'Cut through the door', () => { this.done('door'); this.S.drop('door'); this.c.audio.crash(9, 0.9); if (this.door) this.falling = 0.001; }, { hold: 5, off: hot ? 'Not while they are shooting' : null }));
+    if (!this.has('door') && !blown) out.push(this.act('door', G.door.x, G.door.y, G.door.z, 1.8, 'Cut through the door', () => { this.done('door'); this.S.drop('door'); this.c.audio.crash(9, 0.9); if (this.door) this.falling = 0.001; }, { hold: 5, off: hot ? 'You cannot do this while they are shooting' : null }));
     else if (!this.has('coil') && !blown) {
-      if (P.live && !this.has('look')) out.push(this.act('look', G.coil.x, G.coil.y, G.coil.z, 1.9, 'Look at the reactor', () => { this.done('look'); this.c.say('The reactor is still running', `Pull the coil and you have about ${FUSE - 1} seconds to be somewhere else`, true); this.c.audio.scan(); }));
+      if (P.live && !this.has('look')) out.push(this.act('look', G.coil.x, G.coil.y, G.coil.z, 1.9, 'Look at the reactor', () => { this.done('look'); this.c.say('The reactor is still running', `If you pull the coil it explodes in about ${FUSE - 1} seconds.`, true); this.c.audio.scan(); }));
       else out.push(this.act('coil', G.coil.x, G.coil.y, G.coil.z, 1.9, P.live ? 'Pull the drive coil, then run' : 'Pull the drive coil', () => this.pull(), { hold: 3 }));
     }
     if (busy && !this.c.talk.isOpen) { const g = this.fight!.fight?.guards.find((x) => x.state === 'calm'), q = this.where(g); if (q) out.push(this.act('scav', q.x, q.y, q.z, 3, `Talk to ${this.name}`, () => this.scav())); }
@@ -210,6 +210,6 @@ export class WreckPlace extends OpenPlace {
     const q = this.plan.spot.coil;
     return [{ key: `${this.site.id}/fuse`, pos: this.seat.global(q.x, q.y + 3, q.z, V()), label: `Reactor: ${Math.ceil(this.fuse)}`, sub: `${Math.round(this.me.distanceTo(V(q.x, q.y, q.z)))} m`, edge: true }];
   }
-  scan() { return this.far < 90 ? `The ${this.ship}, ${this.law?.name ?? 'no flag'}. ${this.plan.live && !this.has('coil') ? 'The reactor is still warm' : 'Everything is off'}${this.swarm?.left ? '. Something in it is moving' : ''}` : null; }
+  scan() { return this.far < 90 ? `The ${this.ship}, ${this.law?.name ?? 'no flag'}. ${this.plan.live && !this.has('coil') ? 'The reactor is still running' : 'No power'}${this.swarm?.left ? '. Something is moving inside' : ''}` : null; }
   override dispose() { this.fight?.dispose(); for (const m of this.loose) m.removeFromParent(); super.dispose(); }
 }

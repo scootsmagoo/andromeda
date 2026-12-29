@@ -29,7 +29,7 @@ describe('people who follow a death star', () => {
     const n = t.contacts.length; expect(n).toBeGreaterThan(4); expect(a.near).toBe(n);
     const dead = t.contacts[0]!; a.fell(dead.id); expect(p.posse!.lost).toBe(1); expect(p.posse!.ships.some((s) => s.name === dead.name)).toBe(false);
     d.p.posse = JSON.parse(JSON.stringify(p.posse)); const u = sky(), b = new Pursuit(d, (s) => says.push(s), () => {}); b.moved(); b.update(10, u, HERE);
-    expect(u.contacts.length).toBe(n); expect(u.contacts.some((c) => c.name === t.contacts[1]!.name)).toBe(true); expect(says).toContain('They have followed you');
+    expect(u.contacts.length).toBe(n); expect(u.contacts.some((c) => c.name === t.contacts[1]!.name)).toBe(true); expect(says).toContain('The fleet hunting you has caught up');
     b.forgive(); expect(p.posse).toBeNull();
   });
 });
@@ -39,7 +39,7 @@ describe('the legions', () => {
   const does = (l: Legion, re: RegExp, a: never, star = 'A') => l.orders(a, star, 1, sky(), HERE).find((o) => re.test(o.label))!.run();
   it('strip a rock once and bring the money home', () => {
     const { p, d } = rig(), l = new Legion(d, () => {}, () => {}), was = p.credits;
-    expect(does(l, /^Strip/, aim(0))).toBeNull(); expect(does(l, /^Strip/, aim(0))).toMatch(/on their way/); expect(p.credits).toBe(was);
+    expect(does(l, /^Strip/, aim(0))).toBeNull(); expect(does(l, /^Strip/, aim(0))).toMatch(/on its way/); expect(p.credits).toBe(was);
     for (let i = 0; i < 100; i++) l.update(1, null, null);
     expect(p.credits).toBeGreaterThan(was + 3000); expect(l.host.jobs).toEqual([]);
   });

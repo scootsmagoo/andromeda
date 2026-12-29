@@ -39,12 +39,12 @@ export class Leviathan {
       const d = e.near(h).d, stir = under && d < 26 ? Math.max(0, p.pace - 1.35) * (1 - d / 30) * 0.22 + (d < 1.5 ? 0.5 : 0) + 0.004 : -0.05; if (this.nerve < 1) this.nerve = clamp(this.nerve + stir * dt, 0, 1);
       e.glow = 0.75 + 0.4 * Math.sin(p.now * 0.7) + 0.8 * this.nerve; e.jaw = 0.05 + 0.05 * Math.sin(p.now * 0.7); e.effort = 0.05; e.pulse = -1;
       // It breathes, in so far as it does.
-      e.spine.forEach((s, i) => { s.y += 0.0016 * Math.sin(p.now * 0.7 - i * 0.2); }); if (under && d < 34 && !this.met) { this.met = true; c.say('Those are not lamps', 'They are all on the same animal. Go slowly and it need not know'); }
+      e.spine.forEach((s, i) => { s.y += 0.0016 * Math.sin(p.now * 0.7 - i * 0.2); }); if (under && d < 34 && !this.met) { this.met = true; c.say('A huge animal is ahead', 'Move slowly so it does not notice you.'); }
       if ((this.voice -= dt) < 0 && d < 60) { this.voice = 9 + (p.now % 4); c.audio.song(clamp(0.7 - d / 90, 0.05, 0.6), 3.2, this.o.seed); }
       if (this.nerve >= 1) { this.to('stir'); this.o.woke(); c.audio.groan(1); c.audio.song(1, 3.6, this.o.seed); }
       e.update(p.now, dt); return;
     }
-    if (this.cross > 0 && this.mood !== 'leave') { this.hidden = sees ? 0 : this.hidden + dt; this.cross = Math.max(0, this.cross - dt / (this.hidden > 5 ? 26 : 110)); if (this.cross === 0) c.say('It has lost interest', 'You were not that interesting to begin with'); }
+    if (this.cross > 0 && this.mood !== 'leave') { this.hidden = sees ? 0 : this.hidden + dt; this.cross = Math.max(0, this.cross - dt / (this.hidden > 5 ? 26 : 110)); if (this.cross === 0) c.say('It has stopped hunting you', ''); }
     if (this.mood === 'stir') { const f = this.clock / 3; e.glow = 0.4 + 2.2 * f; e.pulse = f; pace = 5 * smoothstep(0.35, 1, f); want = this.on(BED, P.floor + 4 + 3 * f); if (this.clock > 3) this.to('circle'); }
     else if (this.mood === 'circle') {
       // Round and round, level with whoever it is, which is the polite distance.
@@ -60,7 +60,7 @@ export class Leviathan {
     } else if (this.mood === 'lunge') {
       want.copy(this.aim); pace = 25; agile = 0.25; e.jaw = this.hit ? 0 : 1; e.pulse = -1; e.glow = 3; const maw = V().copy(this.nose).addScaledVector(this.dir, -1.6);
       if (!this.hit && maw.distanceTo(h) < 3.1 && this.reach(h)) { this.hit = true; c.hurt(26 + 9 * this.tier); c.shake(1.2); c.audio.snap(1, 2); p.throw(this.dir, 15); p.bubble(h, 60, 1.2, 0.05); }
-      if (V().copy(this.aim).sub(this.nose).dot(this.dir) < 1 || this.clock > 2.2) { if (!this.hit && far < 9) { p.throw(this.dir, 5); c.shake(0.5); } this.to('past'); c.audio.snap(0.8, 2.4); if (!this.hit && ++this.missed === 1) c.say('That was the whole head', 'Watch the light run up it. When it gets to the front, be elsewhere'); }
+      if (V().copy(this.aim).sub(this.nose).dot(this.dir) < 1 || this.clock > 2.2) { if (!this.hit && far < 9) { p.throw(this.dir, 5); c.shake(0.5); } this.to('past'); c.audio.snap(0.8, 2.4); if (!this.hit && ++this.missed === 1) c.say('It missed you', 'When the light on its body reaches its head, it bites. Move away then.'); }
     } else if (this.mood === 'past') { want = this.on(ROUND, clamp(this.nose.y, P.floor + 7, P.rim)); pace = 13 - 7 * Math.min(1, this.clock / 1.6); agile = 1; e.jaw = 0.15; e.glow = 0.6; if (this.clock > 2.4) { this.to('circle'); this.wait = 3.5 + 2.5 * (1 - this.cross); } }
     else if (this.mood === 'settle') { const y = P.floor + 3.1; want = this.on(BED, y); pace = 5; e.glow = 0.5; e.jaw = 0.05; e.pulse = -1; if (this.nose.y < y + 1.2) this.swum += 5 * dt; else this.swum = 0; if (this.swum > 50) { this.to('sleep'); this.swum = 0; this.nerve = 0; this.v = 0; } else if (under && this.swum < 20 && e.near(h).d < 5 && p.pace > 2) this.to('circle'); }
     else { want.set(this.nose.x * 3 + this.dir.x * 60, this.p.top - 6, this.nose.z * 3 + this.dir.z * 60); if (this.nose.y < P.rim + 9) want.set(0, P.rim + 40, 0).addScaledVector(this.dir, 6); pace = 11; agile = 0.9; e.glow = 0.5; e.jaw = 0.1; if (this.clock > 26) { this.mood = 'gone'; e.mesh.visible = false; return; } }
@@ -87,7 +87,7 @@ export class Leviathan {
   private wound(n: number, at: V3, head: boolean) {
     const e = this.body; if (!e || this.mood === 'gone' || this.mood === 'leave') return; const open = head && e.jaw > 0.55, k = open ? 3 : head ? 0.8 : 0.3; this.hp -= n * k; e.hurt = open ? 1 : 0.35; this.p.bubble(at, open ? 14 : 4, 0.5, 0.02); this.rouse(1);
     if (this.hp <= 0) { this.to('leave'); this.cross = 0; e.jaw = 0.6; this.p.c.audio.beast('shriek', 1, 4); this.p.c.audio.song(1, 2.4, this.o.seed); this.p.c.shake(0.8); this.o.gone(); return; }
-    if (open && this.mood === 'tell' && (this.sore += n * k) > 210) { this.sore = 0; this.to('past'); this.p.c.audio.beast('shriek', 0.9, 3); this.p.c.say('It thinks better of it', 'The inside of the mouth is the only soft part'); }
+    if (open && this.mood === 'tell' && (this.sore += n * k) > 210) { this.sore = 0; this.to('past'); this.p.c.audio.beast('shriek', 0.9, 3); this.p.c.say('You hurt it', 'Keep shooting the inside of its mouth.'); }
   }
   /** Out of the way of its sides, site metres. True if somebody was moved. */
   shove(p: V3): boolean {

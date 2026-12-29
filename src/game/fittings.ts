@@ -36,10 +36,8 @@ const cat = (n: number) => (k: Kit) => {
   k.mat(DARK, K.metal).ball(0, 0.332, 0.146, 0.006, 6); k.mat(c, K.leaf); const t: [number, number, number][] = [[0, 0.04, -0.15], [0.09, 0.025, -0.17], [0.15, 0.022, -0.08], [0.14, 0.022, 0.03], [0.09, 0.03, 0.09]]; for (let i = 0; i < 4; i++) k.rod(t[i]!, t[i + 1]!, 0.021, 8, 0.02 - i * 0.002);
 };
 const NAMES = ['Biscuit', 'Admiral', 'Seventeen', 'Mister Pockets', 'The Auditor', 'Gravel'];
-const DRINK = ['Something orange. It is mostly noise', 'Tea, in a tin, at the temperature of a star', 'Coffee, by reputation', 'A tin of water. The label calls it artisanal'];
 const NEWS = ['A man is explaining interest rates to a brass band', 'It is the shipping forecast. Somewhere, everybody is becalmed', 'An advertisement for silence, read very loudly', 'Four bars of something you will be humming in a fortnight'];
 const what0 = (r: readonly [string, string, string?]) => r[1] !== 'sit'; // shelves and top bunks are used from the floor
-const TEA = ['Tea. The ship’s own blend: hot, brown and forgiving', 'You make two cups, out of habit', 'It boils. In low gravity that is a team sport'];
 const BOOK = ['Page 212 again. The detective suspects the lighthouse', 'A manual for a toaster nobody aboard has ever owned', 'Poems. Somebody has corrected the scansion in pencil'];
 
 interface Prop { pos: V3; r: number; reach: number; label: string | (() => string); use(): void; mesh: THREE.Mesh | null }
@@ -53,7 +51,7 @@ class Set0 implements Fittings {
   }
   protected cat(pos: V3, seed: number) {
     const name = NAMES[seed % NAMES.length]!, c = this.c; this.put(`cat${seed % 3}`, cat(seed), pos, V(1, 0, 0), 0, 1.5, () => `Stroke ${name}`, () => {
-      const k = this.kitten!; k.pats++; if (k.pats === 1) c.audio.mew(seed); c.audio.purr(); if (k.pats === 3) { k.tag = 45; c.say(name, 'You have been chosen. There is no appeal.'); } else c.say(name, k.pats === 1 ? 'Permits it.' : k.pats === 2 ? 'Insists on it.' : 'Goes round again.');
+      const k = this.kitten!; k.pats++; if (k.pats === 1) c.audio.mew(seed); c.audio.purr(); if (k.pats === 3) { k.tag = 45; c.say(`${name} is following you`, ''); }
     }); this.kitten = { mesh: this.props.at(-1)!.mesh!, pos, name, pats: 0, tag: 0, wait: 0 };
   }
   update(dt: number, w: Walker) {
@@ -74,22 +72,22 @@ class Concourse extends Set0 {
     const seed = deck.def.seed, r = new Rng(hash32(seed, 0xf17)), O = deck.offset, S = deck.side, at = (x: number, z: number) => { const p = V(x * S + O.x, O.y, z + O.z); p.y = deck.floor(p.x, p.y + 0.4, p.z) ?? O.y; return p; };
     /** From a clear spot, back until there is something to stand against. */
     const against = (x: number, z: number, dx: number, dz: number, half: number): V3 => { let p = at(x, z); for (let i = 0; i < 60; i++) { const q = at(x + dx * i * 0.1, z + dz * i * 0.1), t = q.clone(); deck.collide(t, half); if (t.distanceToSquared(q) > 1e-5 || deck.floor(q.x, q.y + 0.3, q.z) === null) break; p = q; } return p; };
-    const T = c.touch, coins = (n: number) => { if (T.purse() < n) { c.say(`${n === 1 ? 'One credit' : `${n} credits`}`, 'Which you do not have. The machine is very nice about it.', true); return false; } T.pay(n); c.audio.coin(); return true; };
+    const T = c.touch, coins = (n: number) => { if (T.purse() < n) { c.say('You cannot afford this', `It costs ${n === 1 ? '1 credit' : `${n} credits`}.`, true); return false; } T.pay(n); c.audio.coin(); return true; };
     const out = V(S, 0, 0), a = against(83.5, -30, -1, 0, 0.42), b = against(83.5, 22, -1, 0, 0.42), e = at(93.2, -96 + 14.6 * 5 + 2.3), f = against(83, 74, -1, 0, 0.3);
     this.put('vending', vending, a, out, 0.5, 1.2, 'Buy a drink, 3 credits', () => {
-      if (!coins(3)) return; const n = this.n++; if (n % 5 === 3) { c.audio.rap('drum', 0.8, 6); c.say('It is stuck', 'You hit it. Two come out.'); } else c.say('A drink', `${DRINK[(n + seed) % DRINK.length]}.`);
+      if (!coins(3)) return; const n = this.n++; if (n % 5 === 3) { c.audio.rap('drum', 0.8, 6); } c.say('Repaired a little', '');
       const K0 = c.armed.kit; K0.hull = Math.min(100, K0.hull + 10); for (let i = 0; i < (n % 5 === 3 ? 2 : 1); i++) c.touch.loose.toss('tin', a.clone().add(V(S * 0.62, 0.35, 0.1 * i)), V(S * 1.1, 0.6, r.range(-0.4, 0.4)), { look: n + i });
     });
     let best = 0;
     this.put('arcade', arcade, b, out, 0.46, 1.2, () => `Play Orbit, 1 credit${best ? `. Best ${best}` : ''}`, () => {
-      if (!coins(1)) return; let round = 0; const go = () => T.pick({ name: 'Orbit', seed: hash32(seed, this.n++), hard: 1 + round * 0.8, pos: b, won: () => { round++; best = Math.max(best, round * 100); c.audio.jingle(seed + round); if (round >= 3) { c.deals.earn(25); c.say('Orbit: a perfect landing', 'Twenty-five credits, and a small tune.'); } else { c.say(`Orbit: ${round * 100}`, 'Again, and faster.'); go(); } }, lost: () => { c.audio.deny(); c.say('Orbit: you have hit the moon', round ? `${round * 100}. The moon is fine.` : 'The moon is fine.'); } }); go();
+      if (!coins(1)) return; let round = 0; const go = () => T.pick({ name: 'Orbit', seed: hash32(seed, this.n++), hard: 1 + round * 0.8, pos: b, won: () => { round++; best = Math.max(best, round * 100); c.audio.jingle(seed + round); if (round >= 3) { c.deals.earn(25); c.say('You won 25 credits', 'All three rounds of Orbit.'); } else { c.say(`Orbit: ${round * 100} points`, 'The next round is faster.'); go(); } }, lost: () => { c.audio.deny(); c.say('Orbit: you lost', `${round * 100} points.`); } }); go();
     });
-    this.put('tap', tap, at(88.6, 30), V(-S, 0, 0), 0.26, 1.2, 'Drink from the tap', () => { c.audio.splash(0.15); c.say('Water', this.n++ % 2 ? 'Recycled. Everybody aboard has met this water.' : 'Cold, and faintly of pipe.'); });
-    this.put('radio', radio, f, out, 0.34, 1.2, 'Turn the wireless on', () => { c.audio.jingle(seed + this.n * 7); c.say('Wireless', `${NEWS[(this.n++ + seed) % NEWS.length]}.`); });
+    this.put('tap', tap, at(88.6, 30), V(-S, 0, 0), 0.26, 1.2, 'Drink from the tap', () => { c.audio.splash(0.15); });
+    this.put('radio', radio, f, out, 0.34, 1.2, 'Turn the radio on', () => { c.audio.jingle(seed + this.n * 7); c.say('Radio', `${NEWS[(this.n++ + seed) % NEWS.length]}.`); });
     // Benches face the glass, and the glass faces everything.
-    for (let i = 0; i < 14; i++) { const z = -96 + 14.6 * i, p = at(94, z); this.put(`bench`, null, p, null, 0, 1.5, 'Sit and look out', () => { T.sit(p.clone().setY(O.y), V(S, 0, 0)); c.say('The view', ['It has been there the whole time.', 'Somebody’s ship goes by, with its indicator on.', 'All that room, and people still queue.'][this.n++ % 3]!); }); }
+    for (let i = 0; i < 14; i++) { const z = -96 + 14.6 * i, p = at(94, z); this.put(`bench`, null, p, null, 0, 1.5, 'Sit and look out', () => { T.sit(p.clone().setY(O.y), V(S, 0, 0)); }); }
     const id = hash32(seed, 0xba6);
-    if (!T.touched.taken(id)) this.put('bag', bag, e, V(-S, 0, 0.3), 0, 1.3, 'Look in the bag nobody is holding', () => {
+    if (!T.touched.taken(id)) this.put('bag', bag, e, V(-S, 0, 0.3), 0, 1.3, 'Search the bag', () => {
       T.touched.take(id); const p = this.props.find((q) => q.mesh && q.pos === e)!; p.mesh!.removeFromParent(); this.props.splice(this.props.indexOf(p), 1); const who = T.witness(11); if (who) T.caught(who, 'That is my bag. I was sitting next to it'); else c.touch.pop(c.loot({ seed: id, tier: 1 }, 'body', 1, 'Lost property'), e, V(0, 1, 0));
     });
     this.cat(at(89.4 + r.range(-1, 1), -14 + r.range(-6, 6)), hash32(seed, 0xca7));
@@ -111,10 +109,10 @@ class Aboard extends Set0 {
       seen.add(p.t); if (what0(R)) pos.y = deck.floor(pos.x, 0.5, pos.z) ?? 0; const f = V(Math.sin((p.q * Math.PI) / 2), 0, Math.cos((p.q * Math.PI) / 2)), what = R[1];
       this.put('', null, pos, null, 0, Math.min(2.1, 1.0 + Math.max(p.w, p.d) * 0.45), R[0], () => {
         const n = this.n++, K0 = c.armed.kit;
-        if (what === 'tea') { c.audio.spout(0, 0.5); K0.hull = Math.min(100, K0.hull + 25); c.say('Tea', `${TEA[n % TEA.length]}.`); c.touch.loose.set('cup', c.touch.front(0.7), { owner: this }); }
-        else if (what === 'rest') { K0.hull = 100; K0.shield = Math.max(K0.shield, 50); c.audio.hush(); c.say('Rested', n % 2 ? 'You do not sleep. You are very good at lying there.' : 'You dream of a slightly larger bunk.'); }
-        else if (what === 'sit') T.sit(pos, f); else if (what === 'telly') { c.audio.jingle(n + 3); c.say('The telly', n % 2 ? 'A documentary about dust. It is gripping, and then it is over.' : 'Somebody has been voted out of a space station.'); }
-        else if (what === 'book') { c.audio.rap('soft', 0.3, 2); c.say('A page', `${BOOK[n % BOOK.length]}.`); } else if (what === 'lift') { c.audio.rap('metal', 1, 5); c.say('Lifted', 'You could do this all day. That is rather the problem.'); } else if (what === 'log') { c.audio.click(0.2); c.say('Captain’s log', 'Nothing exploded. Will try again tomorrow.'); } else { c.audio.rap('wood', 0.5, 2); c.say(R[0].replace(/^\w+ (in |to |with )?(the |a )?/, '').replace(/^\w/, (m) => m.toUpperCase()), `${R[2]!}.`); }
+        if (what === 'tea') { c.audio.spout(0, 0.5); K0.hull = Math.min(100, K0.hull + 25); c.say('Repaired a little', ''); c.touch.loose.set('cup', c.touch.front(0.7), { owner: this }); }
+        else if (what === 'rest') { K0.hull = 100; K0.shield = Math.max(K0.shield, 50); c.audio.hush(); c.say('Fully repaired', ''); }
+        else if (what === 'sit') T.sit(pos, f); else if (what === 'telly') { c.audio.jingle(n + 3); c.say('On television', n % 2 ? 'A documentary about dust. It is gripping, and then it is over.' : 'Somebody has been voted out of a space station.'); }
+        else if (what === 'book') { c.audio.rap('soft', 0.3, 2); c.say('A page', `${BOOK[n % BOOK.length]}.`); } else if (what === 'lift') { c.audio.rap('metal', 1, 5); } else if (what === 'log') { c.audio.click(0.2); } else { c.audio.rap('wood', 0.5, 2); c.say(R[0].replace(/^\w+ (in |to |with )?(the |a )?/, '').replace(/^\w/, (m) => m.toUpperCase()), `${R[2]!}.`); }
       });
     }
     const b = deck.airlock, q = V(b.pos.x + b.face.x * 1.6, b.pos.y, b.pos.z + b.face.z * 1.6); if (deck.floor(q.x, q.y + 0.3, q.z) !== null) c.touch.loose.set('ball', q, { owner: this });

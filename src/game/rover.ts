@@ -156,9 +156,9 @@ export class Rover implements Layer, Mount {
     const s = this.save, was = s.hull; if (was <= 0) return;
     s.hull = Math.max(0, was - n / roverHull(s.parts.armour));
     const told = s.hull <= 0 ? 'wreck' : s.hull <= DEAD ? 'dead' : s.hull < SMOKES ? 'smoke' : ''; if (!told || told === this.warned) return; this.warned = told;
-    if (told === 'wreck') { this.puffs.burst(Puff.Fire, 26, this.sim.pos, this.sim.up(V()).multiplyScalar(3), 4, 1.4); this.puffs.burst(Puff.Smoke, 16, this.sim.pos, this.sim.up(V()).multiplyScalar(2), 2, 1.2); this.c.audio.boom(12, 0.9); this.c.say('The rover is a wreck', 'Call it back to the ship. There is enough left to build from', true); }
-    else if (told === 'dead') this.c.say('The rover has stopped', 'Get out and hold E on it. It takes scrap', true);
-    else this.c.say('The rover is smoking', 'Nothing in it is meant to burn', true);
+    if (told === 'wreck') { this.puffs.burst(Puff.Fire, 26, this.sim.pos, this.sim.up(V()).multiplyScalar(3), 4, 1.4); this.puffs.burst(Puff.Smoke, 16, this.sim.pos, this.sim.up(V()).multiplyScalar(2), 2, 1.2); this.c.audio.boom(12, 0.9); this.c.say('The rover is wrecked', 'Winch it to the ship from its door, then rebuild it there.', true); }
+    else if (told === 'dead') this.c.say('The rover has stopped', 'Get out and hold E on it to repair it with scrap metal.', true);
+    else this.c.say('The rover is badly damaged', 'Repair it soon with scrap metal.', true);
   }
   hurt(n: number) { if (!this.driven || this.save.hull <= 0) return false; this.harm(n * 0.7); this.jolt = Math.min(1, this.jolt + 0.2); return true; }
 
@@ -167,12 +167,12 @@ export class Rover implements Layer, Mount {
   /** L. From the ship if that is near, and otherwise through the air. */
   call() {
     const c = this.c, w = c.walker, feet = c.feet; if (!w || !feet || w.on.body !== this.body || this.mode === 'carried' || this.mode === 'ramp') return;
-    if (this.mode === 'out' && this.sim.pos.distanceTo(feet) < 24) { c.say('It is right there', 'Large, six wheels'); return; }
-    if (this.save.hull <= 0) { c.say(this.mode === 'out' ? 'It is a wreck' : 'The rover needs rebuilding', this.mode === 'out' ? 'Winch it home from beside it, then rebuild it at the ship' : 'Six scrap, at the ship', true); return; }
+    if (this.mode === 'out' && this.sim.pos.distanceTo(feet) < 24) { c.say('The rover is right here', ''); return; }
+    if (this.save.hull <= 0) { c.say(this.mode === 'out' ? 'The rover is wrecked' : 'The rover needs rebuilding', this.mode === 'out' ? 'Go to it, winch it to the ship, then rebuild it there.' : 'Rebuild it at the ship with scrap metal.', true); return; }
     if (this.mode === 'in' && this.fromShip() < this.c.craft.radius + 22 && this.rollOut()) return;
-    const to = this.clearing(feet, w.facing); if (!to) { c.say('Nowhere to put it down', 'Find somewhere flatter', true); return; }
+    const to = this.clearing(feet, w.facing); if (!to) { c.say('The rover cannot land here', 'Find flatter ground.', true); return; }
     this.carryTo(to, V().copy(w.facing), this.mode === 'out' ? this.sim.pos : null);
-    c.say(this.mode === 'out' ? 'Fetching the rover' : 'The rover is on its way', 'Stand clear. It lands how it lands');
+    c.say(this.mode === 'out' ? 'The rover is coming back to you' : 'The rover is on its way', 'Stand clear.');
   }
   private fromShip() { const s = this.c.craft, w = this.c.walker; return s.parked && w ? w.on.toLocal(s.pos, a).distanceTo(w.pos) : Infinity; }
   /** Somewhere near that will take it, ahead if possible. */
@@ -213,7 +213,7 @@ export class Rover implements Layer, Mount {
     const top = V().copy(sp).addScaledVector(X, hw * 0.35).setLength(sp.length() - s.clear * 0.12), dir = V().copy(foot).sub(top), len = dir.length(), k = new Kit(); k.fine = 2;
     k.mat([0.06, 0.063, 0.07], K.metal, 2).box(0, -0.09, -len / 2, 2.9, 0.09, len, 0.02); k.mat([0.24, 0.24, 0.245], K.metal); for (let i = 0; i < len / 0.42; i++) k.box(0, 0, -0.2 - i * 0.42, 2.7, 0.03, 0.07); for (const x of [-1.42, 1.42]) { k.mat([0.6, 0.575, 0.52], K.hull); k.box(x, -0.06, -len / 2, 0.09, 0.2, len, 0.02); k.glow([1, 0.6, 0.2], 3); for (let i = 1; i < len; i++) k.box(x * 0.985, 0.142, -i, 0.03, 0.012, 0.16); }
     const g = whole(k), z = V().copy(dir).normalize().negate(), x = V().crossVectors(up, z).normalize(), Q = new THREE.Quaternion().setFromRotationMatrix(m4.makeBasis(x, V().crossVectors(z, x), z)), mesh = new THREE.Mesh(g, this.rampMat()); mesh.castShadow = mesh.receiveShadow = true; mesh.position.copy(top); mesh.quaternion.copy(Q); this.body.group.add(mesh); this.fold(9);
-    this.ramp = { mesh, top, foot, q: Q, t: 0 }; this.mode = 'ramp'; c.audio.gear(); c.say('Rolling out the rover', 'Mind your feet'); return true;
+    this.ramp = { mesh, top, foot, q: Q, t: 0 }; this.mode = 'ramp'; c.audio.gear(); c.say('Rolling out the rover', 'Stand clear.'); return true;
   }
   private plain: THREE.Material | null = null;
   private rampMat() { return (this.plain ??= solid(this.c.world, this.body)); }
@@ -225,7 +225,7 @@ export class Rover implements Layer, Mount {
   }
   private fold(dt: number) { const r = this.ramp; if (!r) return; r.t += dt; r.mesh.scale.z = 1 - smoothstep(1.6, 2.6, r.t); if (r.t > 2.6) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); this.ramp = null; } }
   /** Back where it lives. */
-  private stow(why = 'The rover is back in the ship') { if (this.driven) this.c.dismount(); this.tools.drop(this.c); this.mode = 'in'; this.save.at = null; this.c.audio.gear(); this.c.say(why, this.save.rack.length ? 'With what was on the rack' : this.save.hull < 0.6 ? 'It would like some scrap' : ''); this.c.deals.earn(0); }
+  private stow(why = 'The rover is back in the ship') { if (this.driven) this.c.dismount(); this.tools.drop(this.c); this.mode = 'in'; this.save.at = null; this.c.audio.gear(); this.c.say(why, this.save.rack.length ? 'The load on its rack is aboard too.' : this.save.hull < 0.6 ? 'It is damaged. Repair it with scrap metal.' : ''); this.c.deals.earn(0); }
 
   // ---- Things to do about it on foot
 
@@ -243,25 +243,25 @@ export class Rover implements Layer, Mount {
     if (s.hull <= 0) list.push(near ? { ...this.rebuild(nose), reach: 3.5 } : { key: 'rover-haul', pos: door, reach: 3.2, label: 'Winch the wreck back to the ship', hold: 1.4, do: () => this.stow('The wreck is back in the ship') });
     else if (s.hull < 0.97) for (const p of s.hull <= DEAD ? [nose, door] : [nose]) list.push({ key: `rover-mend${p === nose ? 0 : 1}`, pos: p, reach: p === nose ? 2 : 1.8, label: `Mend the rover, ${Math.round(s.hull * 100)}% (${scrap} scrap)`, hold: 1.1, off: scrap < MEND.scrap ? 'Needs scrap metal' : null, do: () => this.mend() });
     const held = c.touch.loose.held;
-    if (held && (held.kind === 'crate' || held.kind === 'barrel' || held.kind === 'keg')) list.push({ key: 'rover-load', pos: rear, reach: 2.4, label: `Put the ${held.make.name.toLowerCase()} on the rack`, off: s.rack.length >= 4 ? 'It is full' : null, do: () => { this.tools.stow(held, s, c); } });
+    if (held && (held.kind === 'crate' || held.kind === 'barrel' || held.kind === 'keg')) list.push({ key: 'rover-load', pos: rear, reach: 2.4, label: `Put the ${held.make.name.toLowerCase()} on the rack`, off: s.rack.length >= 4 ? 'The rack is full' : null, do: () => { this.tools.stow(held, s, c); } });
     else if (s.rack.length) list.push({ key: 'rover-unload', pos: rear, reach: 1.7, label: `Take something off the rack (${s.rack.length} on it)`, do: () => this.unload() });
     if (near) list.push({ key: 'rover-stow', pos: at(door.distanceTo(at(1.2, -0.5, -0.5)) < 0.1 ? 1.7 : -1.7, -0.5, 2.3), reach: 1.3, label: 'Put the rover back in the ship', hold: 0.7, do: () => this.stow() });
     if (s.hull >= 0.97) list.push({ key: 'rover-paint', pos: nose, reach: 1.7, label: `Paint it ${this.nextPaint().name.toLowerCase()}`, hold: 0.6, do: () => this.paint() });
     const fit = this.offer(); if (fit) list.push({ key: 'rover-fit', pos: at(door.distanceTo(at(1.2, -0.5, -0.5)) < 0.1 ? 1.5 : -1.5, -0.5, 1.2), reach: 1.3, label: `Fit: ${fit.name.toLowerCase()}`, hold: 1, do: () => { if (this.fit(fit.id)) c.say(fit.name, fit.gives(s.parts[fit.id])); } });
     return list;
   }
-  private rebuild(pos: V3): Act { const p = this.c.deals.p, why = wanting(p, REBUILD); return { key: 'rover-new', pos: pos.clone(), reach: 3, label: `Rebuild the rover (${REBUILD.scrapmetal} ${ITEM.scrapmetal!.name.toLowerCase()})`, hold: 2, off: why, do: () => { if (!spend(p, REBUILD)) return; this.save.hull = 0.7; this.warned = ''; this.c.audio.confirm(); this.c.say('The rover goes again', 'Most of it is the same rover'); this.c.deals.earn(0); } }; }
-  private mend() { const s = this.save, c = this.c; if (!c.pack.take('scrapmetal', MEND.scrap)) return; const was = s.hull; s.hull = Math.min(1, s.hull + MEND.by); this.warned = ''; c.audio.rap('metal', 1, 6); this.puffs.burst(Puff.Spark, 12, V(0, 0.5, -1.9).applyQuaternion(this.sim.quat).add(this.sim.pos), this.sim.up(V()).multiplyScalar(2), 2.5); if (was <= DEAD && s.hull > DEAD) c.say('It goes again', 'Slightly to its own surprise'); else if (s.hull >= 1) c.say('Good as new', 'Newer, in places'); c.deals.earn(0); }
+  private rebuild(pos: V3): Act { const p = this.c.deals.p, why = wanting(p, REBUILD); return { key: 'rover-new', pos: pos.clone(), reach: 3, label: `Rebuild the rover (${REBUILD.scrapmetal} ${ITEM.scrapmetal!.name.toLowerCase()})`, hold: 2, off: why, do: () => { if (!spend(p, REBUILD)) return; this.save.hull = 0.7; this.warned = ''; this.c.audio.confirm(); this.c.say('The rover is rebuilt', ''); this.c.deals.earn(0); } }; }
+  private mend() { const s = this.save, c = this.c; if (!c.pack.take('scrapmetal', MEND.scrap)) return; const was = s.hull; s.hull = Math.min(1, s.hull + MEND.by); this.warned = ''; c.audio.rap('metal', 1, 6); this.puffs.burst(Puff.Spark, 12, V(0, 0.5, -1.9).applyQuaternion(this.sim.quat).add(this.sim.pos), this.sim.up(V()).multiplyScalar(2), 2.5); if (was <= DEAD && s.hull > DEAD) c.say('The rover runs again', ''); else if (s.hull >= 1) c.say('The rover is fully repaired', ''); c.deals.earn(0); }
   /** Something there is enough in the pack for, best first. */
   private offer() { const p = this.c.deals.p; return ROVER_PARTS.find((u) => whyNotFit(p, u.id) === null) ?? null; }
   fit(id: RoverPart) { const ok = fitPart(this.c.deals.p, id); if (ok) { if (id === 'gun' && this.save.parts.gun === 1) this.save.tool = 'gun'; this.c.audio.confirm(); this.c.deals.earn(0); } return ok; }
   private nextPaint() { const g = golds(this.save); for (let i = 1; i <= PAINTS.length; i++) { const p = PAINTS[(this.save.paint + i) % PAINTS.length]!; if ((p.golds ?? 0) <= g) return p; } return PAINTS[0]!; }
-  private paint() { const p = this.nextPaint(); this.save.paint = PAINTS.indexOf(p); this.c.audio.whoosh(0.3); this.c.say(p.name, 'It will dry on the way'); this.c.deals.earn(0); }
+  private paint() { const p = this.nextPaint(); this.save.paint = PAINTS.indexOf(p); this.c.audio.whoosh(0.3); this.c.say(`Painted ${p.name.toLowerCase()}`, ''); this.c.deals.earn(0); }
   private unload() { const s = this.save, x = s.rack.pop(), S = this.sim; if (!x) return; const p = V().copy(RACK).setZ(2.75).applyQuaternion(S.quat).add(S.pos); this.c.touch.loose.toss(x.kind, p, S.X(2, V()).multiplyScalar(1.4).addScaledVector(S.up(a), 0.8), { seed: x.seed, tier: x.tier, table: x.table as Table | undefined }); this.c.audio.rap('metal', 1, 4); this.c.deals.earn(0); }
   prompts(): [string, string][] { if (this.driven) return this.seated(); const c = this.c, w = c.walker; if (!w || w.swimming || w.on.body !== this.body || !c.free) return []; const d = this.mode === 'out' ? this.sim.pos.distanceTo(w.pos) : Infinity; return this.mode === 'in' || (this.mode === 'out' && d > 60) ? [['L', this.mode === 'in' ? 'Call the rover' : 'Fetch the rover']] : []; }
   sights(feet: V3): Sight[] {
     const list = this.races.sights(this.driven ? this.sim.pos : feet); if (this.mode !== 'out' || this.driven) return list;
-    const d = this.sim.pos.distanceTo(feet); if (d > 14) list.push({ key: 'rover', pos: V().copy(this.sim.pos).addScaledVector(this.sim.up(a), 2.4), label: this.save.hull <= 0 ? 'Rover, what is left' : 'Rover', sub: d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, edge: d < 400 });
+    const d = this.sim.pos.distanceTo(feet); if (d > 14) list.push({ key: 'rover', pos: V().copy(this.sim.pos).addScaledVector(this.sim.up(a), 2.4), label: this.save.hull <= 0 ? 'Rover wreck' : 'Rover', sub: d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, edge: d < 400 });
     return list;
   }
   /** Keeps people on foot out of it. */
@@ -279,13 +279,13 @@ export class Rover implements Layer, Mount {
     if (by) {
       this.trail.copy(S.X(2, a)).negate(); this.ly = this.lp = 0; this.still = 9; this.litWas = null; this.flip = false; this.was.copy(S.pos); this.camP.set(0, 0, 0);
       this.aboard = c.crew.party.map((h) => h.id).filter((id) => { const w = c.mates?.where(id); return !!w && w.pos.distanceTo(S.pos) < 45; });
-      if (this.aboard.length) c.say(this.aboard.length > 1 ? 'Both of them get in the back' : 'Somebody gets in the back', 'They have opinions about your driving already');
+      if (this.aboard.length) c.say(this.aboard.length > 1 ? 'Your crew get in the back' : 'Your crew member gets in the back', '');
     } else {
       this.tools.off(c); c.audio.rover(0, 0, 0, 0, 0, 0); this.lights = 0; const i = this.body.lamps.indexOf(this.beam); if (i >= 0) this.body.lamps.splice(i, 1);
       for (const [k, id] of this.aboard.entries()) { c.mates?.ride(id, null); const p = V(k ? 2 : -2, -0.5, 1.2).applyQuaternion(S.quat).add(S.pos); c.mates?.place(id, p); } this.aboard = []; this.saved = 0; this.mark(0.01); c.deals.earn(0);
     }
   }
-  stuck() { return this.speed > 9 ? 'Not at this speed' : null; }
+  stuck() { return this.speed > 9 ? 'Too fast to get out. Slow down first' : null; }
   off(on: Footing): V3 { const S = this.sim, R = this.body.def.radius; for (const x of [-2, 2, -2.6, 2.6]) { const p = V(x, 0, -0.4).applyQuaternion(S.quat).add(S.pos), h = on.floor(p); on.setHeight(p, h + 0.05); const z = p.clone(); on.collide(z, 0.35); if (z.distanceTo(p) < 0.4 && Math.abs(h - (S.pos.length() - R)) < 2.4) return z; } return V().copy(S.pos).addScaledVector(S.X(2, a), 3.2); }
 
   drive(dt: number, k: Reins, on: Footing, c: Ctx) {
@@ -379,7 +379,7 @@ export class Rover implements Layer, Mount {
   private held = 0;
   private seated(): [string, string][] {
     const S = this.sim, s = this.save; if (!this.alive) return [];
-    if (S.upright < 0.4 && this.speed < 4) return [['R', 'Right it']];
+    if (S.upright < 0.4 && this.speed < 4) return [['R', 'Turn it upright']];
     if (this.tools.hook) return [['X', 'Let go of the cable']];
     // Once somebody has got the hang of it, it stops telling them.
     if (this.held > 40 && this.speed > 3) return [];

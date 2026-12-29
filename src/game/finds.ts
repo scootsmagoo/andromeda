@@ -97,7 +97,7 @@ export class Finds implements Layer {
     }
   }
   readonly quarry = { line: (a: V3, b: V3, m: number) => { let best = null as ReturnType<Box['quarry']['line']>; for (const f of this.cells) if (f.box && !f.done) { const h = f.box.quarry.line(a, b, best?.d ?? m); if (h) best = h; } return best; }, near: (a: V3, r: number, out: never[]) => { for (const f of this.cells) if (f.box && !f.done) f.box.quarry.near(a, r, out); } };
-  scan(feet: V3) { const l = [...this.cells].filter((f) => !f.done && f.pos.distanceTo(feet) < 220).sort((a, b) => a.pos.distanceTo(feet) - b.pos.distanceTo(feet)); if (!l.length) return null; this.told = 40; return l.length === 1 ? `Something dropped, ${Math.round(l[0]!.pos.distanceTo(feet) / 10) * 10} m off` : `${l.length} things somebody dropped`; }
+  scan(feet: V3) { const l = [...this.cells].filter((f) => !f.done && f.pos.distanceTo(feet) < 220).sort((a, b) => a.pos.distanceTo(feet) - b.pos.distanceTo(feet)); if (!l.length) return null; this.told = 40; return l.length === 1 ? `Lost item, ${Math.round(l[0]!.pos.distanceTo(feet) / 10) * 10} m off` : `${l.length} lost items nearby`; }
   sights(feet: V3): Sight[] { if (this.told <= 0) return []; return [...this.cells].filter((f) => !f.done).map((f) => ({ f, d: f.pos.distanceTo(feet) })).filter((q) => q.d > 3 && q.d < 240).sort((a, b) => a.d - b.d).slice(0, 4).map(({ f, d }) => ({ key: `find${f.id}`, pos: V().copy(f.pos).setLength(f.pos.length() + 0.9 + d * 0.012), label: findName(f.kind), sub: `${Math.round(d)} m` })); }
   dispose() { this.cells.clear(); this.glints.dispose(); this.fx.removeFromParent(); }
 }

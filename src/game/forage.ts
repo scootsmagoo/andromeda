@@ -51,7 +51,7 @@ export class Forage implements Layer {
   private pick(p: Plant) {
     const c = this.c, S = SAY[p.kind], n = new Rng(hash32(p.id, Math.round(c.time))).int(S.lo, S.hi);
     c.touch.touched.pick(p.id); this.show(p); c.pack.add(S.id, n); c.audio.rap('soft', 0.5, 2);
-    c.say(`${ITEM[S.id]!.name} x${n}`, S.id === 'berry' && !this.fed ? 'E again to eat one. They light you up, and the jets like them.' : ITEM[S.id]!.note);
+    c.say(`${ITEM[S.id]!.name} x${n}`, S.id === 'berry' && !this.fed ? 'Press E to eat one. It repairs you a little and refills your jetpack.' : '');
     c.touch.pop({ items: [{ id: S.id, n }] }, V().copy(p.pos).addScaledVector(D.copy(p.pos).normalize(), 0.8), D.clone());
     this.fed = c.time;
   }
@@ -95,7 +95,7 @@ export class Forage implements Layer {
       if (p.full) out.push({ key: `plant${p.id}`, pos: p.pos, reach: 1.9, label: SAY[p.kind].act, do: () => this.pick(p) });
       else if (p.kind === 'berry' && c.pack.count('berry') > 0) out.push({ key: `eat${p.id}`, pos: p.pos, reach: 1.9, label: 'Eat a lamp berry', do: () => { c.touch.berry(); } });
     }
-    for (const k of this.knots.values()) if (k.full && k.pos.distanceTo(feet) < 2.4) out.push({ key: `resin${k.id}`, pos: k.pos, reach: 2.2, label: 'Work the resin loose', hold: 1.1, do: () => { const n = 1 + (k.id >> 5) % 3; c.touch.touched.pick(k.id); this.look = 0; c.pack.add('resin', n); c.say(`Amber resin x${n}`, ITEM.resin!.note); c.touch.pop({ items: [{ id: 'resin', n }] }, k.pos, D.copy(feet).sub(k.pos).normalize().clone()); } });
+    for (const k of this.knots.values()) if (k.full && k.pos.distanceTo(feet) < 2.4) out.push({ key: `resin${k.id}`, pos: k.pos, reach: 2.2, label: 'Take the resin', hold: 1.1, do: () => { const n = 1 + (k.id >> 5) % 3; c.touch.touched.pick(k.id); this.look = 0; c.pack.add('resin', n); c.say(`Amber resin x${n}`, ''); c.touch.pop({ items: [{ id: 'resin', n }] }, k.pos, D.copy(feet).sub(k.pos).normalize().clone()); } });
     return out;
   }
   scan(feet: V3) {

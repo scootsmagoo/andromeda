@@ -93,7 +93,7 @@ export class ReefPlace extends SeaPlace {
     const { den: D } = this.plan, M = thingMat(this.c.world, this.body.lit).mat;
     if (!this.has('hoard')) ['pearl', 'gold', 'idol', 'bone'].forEach((id, i) => { const m = new THREE.Mesh(itemGeo(id === 'bone' ? 'egg' : id), M); m.position.set(D.hoard.x + Math.cos(i * 1.9) * 0.4, D.hoard.y + 0.34, D.hoard.z + Math.sin(i * 1.9) * 0.4); m.scale.setScalar(1.4); this.group.add(m); this.hoard.push(m); });
     if (this.has('eel')) return; const v = D.vent, c = this.c;
-    this.eel = new Eel(this, { inside: D.inside, out: D.out, mouth: D.mouth, vent: { x: v.x, y: v.y + 2, z: v.z }, reach: 6, coil: 1.5, hp: 90 + 90 * this.site.tier, bite: 10 + 6 * this.site.tier, met: () => c.say('Two eyes, and a great deal behind them', 'It would like you to leave', true), gone: () => { this.done('eel'); c.say('It has gone out the back', 'It took its dignity and left the furniture'); } });
+    this.eel = new Eel(this, { inside: D.inside, out: D.out, mouth: D.mouth, vent: { x: v.x, y: v.y + 2, z: v.z }, reach: 6, coil: 1.5, hp: 90 + 90 * this.site.tier, bite: 10 + 6 * this.site.tier, met: () => c.say('A giant eel lives here', 'It attacks if you stay close. Shoot it or back away.', true), gone: () => { this.done('eel'); c.say('The eel has fled', 'You can search its den now.'); } });
     this.hits = this.eel.quarry; this.slow.add(this.eel.build(), () => 5);
   }
 
@@ -116,7 +116,7 @@ export class ReefPlace extends SeaPlace {
           // It feels the water move long before it sees anybody.
           s.nerve += dt * (d < 2.4 ? 0.2 : 0.03) + Math.max(0, this.pace - 0.9) * dt * (4.4 - d) * 0.75;
           s.want = 1 - 0.35 * smoothstep(0.35, 1, s.nerve);
-          if (s.nerve >= 1) { s.want = 0; s.shut = 7 + (s.c.x % 3) + 3; this.c.audio.rap('china', clamp(1 - d / 9, 0.1, 1), 0.8); this.bubble({ x: s.c.x, y: s.c.y + 0.5, z: s.c.z }, 14, 0.4, 0.02); if (d < 2 && holding) { this.c.hurt(7); this.c.shake(0.3); this.c.say('It has your hand', 'It gives it back, after thinking about it', true); this.throw(this.heart.sub(V(s.c.x, s.c.y, s.c.z)), 2.4); } }
+          if (s.nerve >= 1) { s.want = 0; s.shut = 7 + (s.c.x % 3) + 3; this.c.audio.rap('china', clamp(1 - d / 9, 0.1, 1), 0.8); this.bubble({ x: s.c.x, y: s.c.y + 0.5, z: s.c.z }, 14, 0.4, 0.02); if (d < 2 && holding) { this.c.hurt(7); this.c.shake(0.3); this.c.say('The clam shut on your hand', 'Keep still until it opens again.', true); this.throw(this.heart.sub(V(s.c.x, s.c.y, s.c.z)), 2.4); } }
         } else s.nerve = Math.max(0, s.nerve - dt * 0.3);
       }
       s.open += (s.want - s.open) * damp(s.want < s.open - 0.5 ? 16 : 1.6, dt); s.top.rotation.x = -0.03 - 0.95 * s.open * (1 + 0.02 * Math.sin(this.t * 0.9 + s.c.x));
@@ -125,16 +125,16 @@ export class ReefPlace extends SeaPlace {
   }
   private pluck(s: Shell, i: number) {
     s.had = true; s.want = 0.15; s.shut = 0; s.pearl?.removeFromParent(); s.pearl = null; this.done(`pearl${i}`); const c = this.c, n = s.c.black ? 3 + this.site.tier : 1; c.pack.add('pearl', n); c.audio.pick(3); c.audio.bubbles(4, 0.8);
-    c.say(s.c.black ? 'A black pearl' : 'A pearl', s.c.black ? `Any dealer will call it ${n} ordinary ones, and be lying` : 'Still warm, somehow'); this.bubble({ x: s.c.x, y: s.c.y + 0.5, z: s.c.z }, 8, 0.3, 0.015);
+    c.say(s.c.black ? 'A black pearl' : 'A pearl', s.c.black ? `It counts as ${n} ordinary pearls.` : ''); this.bubble({ x: s.c.x, y: s.c.y + 0.5, z: s.c.z }, 8, 0.3, 0.015);
   }
-  private rob(e: { mesh: THREE.Object3D; i: number }) { e.mesh.visible = false; this.eggs = this.eggs.filter((q) => q !== e); this.done(`eggs${e.i}`); this.c.loot(this.site, 'nest', 40 + e.i, 'Eggs'); if (this.eel && this.eel.mood !== 'gone') { this.eel.cross = 1; this.c.say('Something in the rocks has noticed', 'They were not its eggs. It is the principle', true); } }
+  private rob(e: { mesh: THREE.Object3D; i: number }) { e.mesh.visible = false; this.eggs = this.eggs.filter((q) => q !== e); this.done(`eggs${e.i}`); this.c.loot(this.site, 'nest', 40 + e.i, 'Eggs'); if (this.eel && this.eel.mood !== 'gone') { this.eel.cross = 1; this.c.say('The eel has noticed you', 'Taking the eggs made it angry.', true); } }
 
   /** Hold still by the round rock, and somebody will see to you. */
   private barber(dt: number) {
     const { cleaner: q } = this.plan, F = this.fish; if (!F) return; const c = this.c, at = V(q.x, q.y + q.r * 1.7 + 0.6, q.z), d = this.wet ? this.heart.distanceTo(at) : 99, still = d < 3 && this.pace < 0.9 && this.t - this.cleaned > 80 && !this.eel?.cross;
     this.rest = still ? this.rest + dt : Math.max(0, this.rest - dt * 2);
     const K = c.armed.kit, on = clamp(this.rest / 1.4, 0, 1); if (on >= 1 && K.hull < FRAME.hull) { K.hull = Math.min(FRAME.hull, K.hull + dt * 7); if (Math.random() < dt * 3) c.audio.click(0.4); }
-    if (this.rest > 7) { this.rest = 0; this.cleaned = this.t; c.say('Cleaned', 'They found a great deal to do. They were too polite to list it'); }
+    if (this.rest > 7) { this.rest = 0; this.cleaned = this.t; c.say('Repaired', 'The small fish cleaned you.'); }
     const m4 = new THREE.Matrix4(), e = new THREE.Euler(), p = V(), one = V(1, 1, 1), h = this.heart;
     for (let i = 0; i < F.count; i++) { const t = this.t * (0.5 + (i % 4) * 0.13) + i * 2.1, R = q.r + 0.35 + 0.25 * Math.sin(t * 0.7 + i); p.set(q.x + Math.cos(t) * R, q.y + q.r * 0.9 + 0.7 * Math.sin(t * 1.3 + i), q.z + Math.sin(t) * R); let yaw = -t; if (on > 0) { const u = this.t * 1.6 + i * 1.7, v = V(h.x + Math.cos(u) * 0.55, h.y + ((i / F.count) * 1.6 - 0.8) + 0.12 * Math.sin(u * 3), h.z + Math.sin(u) * 0.55); p.lerp(v, on); yaw += (Math.PI / 2) * on; } F.setMatrixAt(i, m4.compose(p, new THREE.Quaternion().setFromEuler(e.set(0, yaw, 0.2 * Math.sin(this.t * 14 + i))), one)); }
     F.instanceMatrix.needsUpdate = true;
@@ -144,13 +144,13 @@ export class ReefPlace extends SeaPlace {
   acts(): Act[] {
     if (this.far > 75) return []; const out: Act[] = this.box.acts((p, o) => this.seat.global(p.x, p.y, p.z, o)), D = this.plan.den;
     if (!this.wet) return out;
-    this.shells.forEach((s, i) => { if (!s.had) out.push(this.act(`clam${i}`, s.c.x, s.c.y + 0.1, s.c.z, 2.2, 'Take the pearl', () => this.pluck(s, i), { hold: 0.9, off: s.open < 0.5 ? 'Shut. It will open again if you are nobody for a while' : null })); });
+    this.shells.forEach((s, i) => { if (!s.had) out.push(this.act(`clam${i}`, s.c.x, s.c.y + 0.1, s.c.z, 2.2, 'Take the pearl', () => this.pluck(s, i), { hold: 0.9, off: s.open < 0.5 ? 'The clam is shut. Keep still and wait for it to open' : null })); });
     for (const e of this.eggs) out.push(this.act(`eggs${e.i}`, e.at.x, e.at.y, e.at.z, 1.9, 'Take the eggs', () => this.rob(e), { hold: 0.7 }));
-    if (!this.has('hoard')) out.push(this.act('hoard', D.hoard.x, D.hoard.y, D.hoard.z, 2.3, 'Take what it was sleeping on', () => { this.done('hoard'); for (const h of this.hoard) h.removeFromParent(); this.c.loot(this.site, 'hoard', 61, 'The eel’s things'); this.c.pack.add('pearl', 2); }, { hold: 0.8 }));
+    if (!this.has('hoard')) out.push(this.act('hoard', D.hoard.x, D.hoard.y, D.hoard.z, 2.3, 'Take the eel’s hoard', () => { this.done('hoard'); for (const h of this.hoard) h.removeFromParent(); this.c.loot(this.site, 'hoard', 61, 'The eel’s hoard'); this.c.pack.add('pearl', 2); }, { hold: 0.8 }));
     return out;
   }
-  sights(): Sight[] { const D = this.plan.den; return this.wet && this.far < 60 && !this.has('hoard') && this.gap(D.mouth) < 24 ? [{ key: `${this.site.id}/den`, pos: this.seat.global(D.mouth.x, D.mouth.y + 2.6, D.mouth.z, V()), label: 'A hole in the rock' }] : []; }
-  scan() { if (this.far > 120) return null; const n = this.shells.filter((s) => !s.had).length; const at = this.eel && this.eel.mood !== 'gone'; return n || at ? [n ? `${n} clams with something in them` : '', at ? 'something long in the big rock' : ''].filter(Boolean).join(', ') : 'Picked clean'; }
+  sights(): Sight[] { const D = this.plan.den; return this.wet && this.far < 60 && !this.has('hoard') && this.gap(D.mouth) < 24 ? [{ key: `${this.site.id}/den`, pos: this.seat.global(D.mouth.x, D.mouth.y + 2.6, D.mouth.z, V()), label: 'Den' }] : []; }
+  scan() { if (this.far > 120) return null; const n = this.shells.filter((s) => !s.had).length; const at = this.eel && this.eel.mood !== 'gone'; return n || at ? [n ? `${n} ${n === 1 ? 'clam' : 'clams'} with pearls` : '', at ? 'a giant eel in the big rock' : ''].filter(Boolean).join(', ') : 'Nothing left to take'; }
   override collide(p: V3, r: number) { super.collide(p, r); const l = this.seat.local(p, V()); if (Math.hypot(l.x - this.plan.box.x, l.z - this.plan.box.z) < 2) { const x = l.x, z = l.z; this.box.collide(l, r); if (l.x !== x || l.z !== z) this.seat.global(l.x, l.y, l.z, p); } }
   override dispose() { super.dispose(); this.box.dispose(); this.eel?.dispose(); }
 }

@@ -200,7 +200,7 @@ export class Flight {
   canPulse(): string | null {
     const n = this.body;
     const need = Math.max(n.atmoTop * 0.8, n.def.radius * 0.05);
-    if (this.altitude() < need) return `Climb to ${Math.round(need / 1000)} km to use the pulse drive`;
+    if (this.altitude() < need) return `Too low for the pulse drive. Climb to ${Math.round(need / 1000)} km first`;
     return null;
   }
   togglePulse(): string | null {
@@ -208,7 +208,7 @@ export class Flight {
       this.endPulse('pulse-off');
       return null;
     }
-    if (this.mode !== 'fly') return 'Take off first';
+    if (this.mode !== 'fly') return 'You cannot use the pulse drive while landed. Press W to take off';
     const why = this.canPulse();
     if (why) return why;
     this.mode = 'pulse';
@@ -248,9 +248,9 @@ export class Flight {
     }
     if (this.mode !== 'fly') return null;
     const n = this.body;
-    if (n.giant) return 'There is no ground down there';
-    if (this.perf.big) return 'She was built out here and is too big to land. Any station will swap her for something smaller';
-    if (!this.attached) return 'Fly closer to a world to land';
+    if (n.giant) return 'Cannot land: this planet has no solid ground';
+    if (this.perf.big) return 'Cannot land: this ship is too big. Dock at a station, or change to a smaller ship there';
+    if (!this.attached) return 'Cannot land: too far from a planet. Fly closer first';
     this.seek = null;
     const alt = this.clear, town = this.target?.body === n && this.target.city;
     // From high up, or for a town further off, the ship makes its own way down.
@@ -266,10 +266,10 @@ export class Flight {
     // Over water she comes down on the water.
     if (this.findSea(n)) { this.mode = 'landing'; return null; }
     const near = this.findSpot(n);
-    if (!near && this.findSea(n, 3000)) { this.mode = 'landing'; return 'No good ground below. The ship will lie off the shore'; }
-    if (!near && !this.findSpot(n, 160_000)) return 'Nowhere to put down for 160 km. Try another part of this world';
+    if (!near && this.findSea(n, 3000)) { this.mode = 'landing'; return 'No flat ground here. Landing on the water'; }
+    if (!near && !this.findSpot(n, 160_000)) return 'Cannot land: no flat ground within 160 km. Try another part of this planet';
     this.mode = 'landing';
-    return near ? null : 'No good ground below. The ship is heading for the nearest';
+    return near ? null : 'No flat ground here. Flying to the nearest';
   }
 
   private descend(n: PlanetBody, to: Aim): null {

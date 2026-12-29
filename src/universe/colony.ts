@@ -91,9 +91,9 @@ export function yieldsOf(p: PlanetDef, lum: number): Colony['yields'] {
 }
 /** Why nobody could live on this sort of world, or null. */
 export function unfit(p: PlanetDef): string | null {
-  if (p.type === 'gas' || p.type === 'icegiant') return 'There is no land down there to claim';
-  if (p.type === 'city') return 'Every metre of this world has been owned for nine thousand years';
-  if (p.type === 'molten') return 'The land here is still deciding whether to be land';
+  if (p.type === 'gas' || p.type === 'icegiant') return 'This planet has no solid ground to build on';
+  if (p.type === 'city') return 'All the land on this planet is already owned';
+  if (p.type === 'molten') return 'The ground here is molten. Nothing can be built on it';
   return null;
 }
 export const nameFor = (seed: number) => {
@@ -153,13 +153,13 @@ export interface Need { k: BuildKind; text: string; /** 0 to 1. */ much: number 
 export function needs(c: Colony, t = tally(c)): Need[] {
   const n = c.folk.length, out: Need[] = [];
   const say = (k: BuildKind, much: number, text: string) => { if (much > 0) out.push({ k, much: Math.min(1, much), text }); };
-  if (!t.pads) say('pad', 1, 'Nobody can land. Build a landing pad');
-  if (t.power < 0.995) say('solar', 0.5 + (1 - t.power), `Short of power: ${Math.round(t.made)} made, ${t.used} needed`);
-  if (n && t.feeds < n) say('farm', c.food < 6 ? 0.95 : 0.55, `Growing food for ${Math.floor(t.feeds)}, and ${n} are eating`);
-  if (t.beds <= n) say('home', n > t.beds ? 0.8 : 0.5, n > t.beds ? `${n - t.beds} sleeping on the floor` : 'Every bed is taken. Nobody else will come');
-  if (n >= 8 && t.guard < Math.floor(n / 12) + 1) say('turret', 0.4, 'Raiders have noticed the lights');
-  if (n >= 4 && t.joy < 8 + n * 0.5) say(c.built.some((q) => q.k === 'canteen') ? 'garden' : 'canteen', 0.35, 'There is nothing to do in the evenings');
-  if (n > t.jobs + 2) say('mine', 0.3, `${n - t.jobs} have nothing to do`);
+  if (!t.pads) say('pad', 1, 'Settlers cannot land. Build a landing pad');
+  if (t.power < 0.995) say('solar', 0.5 + (1 - t.power), `Not enough power: ${Math.round(t.made)} made, ${t.used} needed`);
+  if (n && t.feeds < n) say('farm', c.food < 6 ? 0.95 : 0.55, `Not enough food: grown for ${Math.floor(t.feeds)}, needed for ${n}`);
+  if (t.beds <= n) say('home', n > t.beds ? 0.8 : 0.5, n > t.beds ? `Not enough beds: ${n - t.beds} more needed` : 'All beds are taken, so nobody new can move in');
+  if (n >= 8 && t.guard < Math.floor(n / 12) + 1) say('turret', 0.4, 'Raiders may attack. Build more turrets');
+  if (n >= 4 && t.joy < 8 + n * 0.5) say(c.built.some((q) => q.k === 'canteen') ? 'garden' : 'canteen', 0.35, 'People are bored and want somewhere to go');
+  if (n > t.jobs + 2) say('mine', 0.3, `${n - t.jobs} settlers have no job`);
   if (t.stocked >= t.store) say('store', 0.32, 'The warehouse is full, so work has stopped');
   return out.sort((p, q) => q.much - p.much);
 }
@@ -168,7 +168,7 @@ export function outlook(c: Colony, t = tally(c)): number {
   const n = c.folk.length;
   return clamp(48 + Math.min(42, t.joy) - (c.food <= 0 ? 45 : 0) - (1 - t.power) * 30 - (n > t.beds ? 8 + 25 * (n / Math.max(1, t.beds) - 1) : 0) - (n >= 8 && !t.guard ? 6 : 0) - Math.min(20, n * 0.35), 0, 100);
 }
-export const moodName = (m: number) => (m < 22 ? 'Packing' : m < 38 ? 'Grumbling' : m < 55 ? 'Getting by' : m < 72 ? 'Content' : m < 88 ? 'Happy' : 'Singing');
+export const moodName = (m: number) => (m < 22 ? 'Ready to leave' : m < 38 ? 'Unhappy' : m < 55 ? 'Getting by' : m < 72 ? 'Content' : m < 88 ? 'Happy' : 'Very happy');
 
 export function note(c: Colony, text: string) { c.log = [{ t: c.clock, text }, ...c.log].slice(0, 14); }
 const TICK = 15;
@@ -193,7 +193,7 @@ function tick(c: Colony, rng: Rng, tell: (h: Happening) => void) {
   const had = c.food, larder = 24 + t.feeds * 3;
   c.food += (t.feeds - n) * min;
   if (c.food > larder) { make('grain', (c.food - larder) / 5); c.food = larder; }
-  if (c.food <= 0) { c.food = 0; if (had > 0) say('hungry', n, 'The larder is empty'); }
+  if (c.food <= 0) { c.food = 0; if (had > 0) say('hungry', n, 'The colony has run out of food'); }
   const at = (k: BuildKind) => c.built.reduce((s, q) => s + (q.k === k && works(q, c.clock) ? 1 : 0), 0) * BUILD[k].jobs * (t.staff[k] ?? 0) * t.power * (0.6 + c.mood / 150) * min;
   make(c.yields.mine, at('mine') * 0.5);
   // The workshop melts down whatever the mine has.
@@ -305,7 +305,7 @@ export const heldAlone = (c: Colony, t = tally(c)) => t.guard * t.power >= raidS
 export function afterRaid(c: Colony, held: boolean, wrecked: number, clock: number): string {
   const rng = new Rng(hash32(c.seed, Math.round(clock), 0x4a1d));
   c.raid = clock + rng.range(1500, 2700);
-  if (held) { c.mood = Math.min(100, c.mood + 6); note(c, 'Raiders came. They will not be recommending it'); return 'The guns and the neighbours saw to it.'; }
+  if (held) { c.mood = Math.min(100, c.mood + 6); note(c, 'Raiders came. They will not be recommending it'); return 'Your turrets drove them off.'; }
   let took = 0;
   for (const g in c.stock) { const n = Math.ceil(c.stock[g]! * 0.4); c.stock[g]! -= n; took += n; }
   const cash = Math.round(c.till * 0.3);
@@ -315,6 +315,6 @@ export function afterRaid(c: Colony, held: boolean, wrecked: number, clock: numb
   c.mood = Math.max(0, c.mood - 18);
   const text = `Raiders took ${took ? `${took} units and ` : ''}${cash.toLocaleString('en-US')} cr`;
   note(c, text);
-  return `${text}. Nobody was hurt, only insulted.`;
+  return `${text}.`;
 }
 export const repairCost = (q: Built) => Math.max(20, Math.round(BUILD[q.k].cost * 0.2 / 10) * 10);

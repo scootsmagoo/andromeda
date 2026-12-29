@@ -8,7 +8,7 @@ import type { Errand } from '../universe/favours';
 import type { Contact, Traffic } from '../render/traffic';
 import type { RoverSave } from '../universe/rover';
 import { Rng } from '../core/rng';
-import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId, type ModelId, type PrizeId, type ShipId, type ShotKind } from '../universe/arms';
+import { FITS, WEAPONS, fitScale, modelOf, resale, tooBig, type FitId, type ModelId, type PrizeId, type ShipId, type ShotKind } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
 import { generateSystem } from '../universe/system';
@@ -189,9 +189,9 @@ export class Dealings {
   canJoin(id: number, port = this.port): string | null {
     const g = GROUPS[id]!;
     if (this.p.group?.id === id) return 'You are a member';
-    if (!port) return 'Sign up at a port';
-    if (g.faction >= 0 && port.faction !== g.faction) return `Sign up at any ${FACTIONS[g.faction]!.short} port`;
-    if (g.faction < 0) return this.p.quiet > 0 ? null : 'Finish one quiet job first';
+    if (!port) return 'You can only join at a port';
+    if (g.faction >= 0 && port.faction !== g.faction) return `You can only join at a ${FACTIONS[g.faction]!.short} port`;
+    if (g.faction < 0) return this.p.quiet > 0 ? null : 'Deliver one smuggling contract first';
     return this.p.standing[g.faction]! >= 3 ? null : `Do some trade with ${g.faction === 2 ? 'Rustwake' : FACTIONS[g.faction]!.name.replace(/^The /, 'the ')} first`;
   }
   join(id: number) {
@@ -287,7 +287,7 @@ export class Dealings {
     if (cost === null || cost > this.p.credits || !this.port) return;
     this.p.credits -= cost;
     this.p[what]++;
-    this.say(what === 'hold' ? `The hold now takes ${this.room} units` : `Hidden locker: ${this.secret} units`, what === 'hold' ? '' : 'Patrols will not find it.');
+    this.say(what === 'hold' ? `The hold now takes ${this.room} units` : `Hidden locker: ${this.secret} units`, what === 'hold' ? '' : 'Patrols cannot find what is in it.');
     this.changed();
   }
 
@@ -320,7 +320,7 @@ export class Dealings {
     if (id === 'sovereign') {
       if (this.p.flag || !this.port || !this.spend(m.cost)) return;
       this.p.flag = { name: name.trim().slice(0, 18) || m.name, hull: 1, shield: 1, morale: null };
-      this.say(`The ${this.p.flag.name} is yours`, 'She is standing off nearby, with eleven hundred people wondering what you are like.');
+      this.say(`The ${this.p.flag.name} is yours`, 'It is waiting nearby. Press N and pick it to go aboard.');
       this.changed();
       this.onFlag();
       return;
@@ -336,7 +336,7 @@ export class Dealings {
   buyMoon(name = '') {
     if (this.p.flag?.moon || !this.port || !this.spend(this.moonCost)) return;
     this.giveMoon(name);
-    this.say(`The ${this.p.flag!.name} is yours`, 'She is standing off nearby with her escort. You cannot miss her. Please do not.');
+    this.say(`The ${this.p.flag!.name} is yours`, 'It is waiting nearby with its escort. Press N and pick it to go aboard.');
     this.changed();
     this.onFlag();
   }
@@ -357,9 +357,9 @@ export class Dealings {
     return { jobs: jobs - P.jobs.length, homes: homes - P.colonies.length };
   }
   whyNotFly(id: ShipId): string | null {
-    if (!this.yard) return 'Change ships at a port';
-    if (tooBig(id) && (this.port?.kind === 'city' || this.port?.kind === 'world')) return 'Too big to land. Pick her up at a station';
-    return this.used > this.roomOn(id) ? 'Your cargo does not fit in it' : null;
+    if (!this.yard) return 'You can only change ships at a port with a shipyard';
+    if (tooBig(id) && (this.port?.kind === 'city' || this.port?.kind === 'world')) return 'This ship is too big to land. Pick it up at a station';
+    return this.used > this.roomOn(id) ? 'Your cargo does not fit in this ship' : null;
   }
   fly(id: ShipId) {
     if (!this.p.ships[id] || this.p.ship === id || this.whyNotFly(id)) return;
@@ -389,13 +389,13 @@ export class Dealings {
     return { cramped, kept };
   }
   whyNotSell(id: ShipId): string | null {
-    return !this.yard ? 'Ships are sold at a port' : this.p.ship === id ? 'You came in it' : id === 'wayfarer' ? 'She was your first' : null;
+    return !this.yard ? 'You can only sell ships at a port with a shipyard' : this.p.ship === id ? 'You are flying it. Switch ships first' : id === 'wayfarer' ? 'Your first ship cannot be sold' : null;
   }
   sellShip(id: ShipId) {
     if (!this.p.ships[id] || this.whyNotSell(id)) return;
     const pay = resale(id);
     delete this.p.ships[id];
-    this.say(`Sold the ${modelOf(id).name.toLowerCase()} for ${cr(pay)}`, readPrize(id) ? 'Nobody asked where it came from. One of them winked.' : 'They promise to look after her.');
+    this.say(`Sold the ${modelOf(id).name.toLowerCase()} for ${cr(pay)}`, '');
     this.earn(pay);
   }
   /** Finds room for goods nobody paid for. Returns how many fitted. */
@@ -445,7 +445,7 @@ export class Dealings {
   /** Comes to rest aboard the command ship. */
   come() {
     this.aboard = true;
-    if (this.fitout.hull < 0.99) this.say('The deck crew has patched the ship', 'They have opinions about how you fly.');
+    if (this.fitout.hull < 0.99) this.say('Hull repaired', 'Free on your command ship.');
     this.service();
     this.onShip(false);
   }
@@ -478,7 +478,7 @@ export class Dealings {
     this.p.bounties = this.p.bounties.filter((q) => q.id !== b.id);
     this.p.score.bounties++;
     this.regard(b.faction, 2 + b.level * 1.5);
-    this.say(`${b.who} is done`, `${cr(b.pay)} paid by ${FACTIONS[b.faction]!.name.replace(/^The /, 'the ')}.`);
+    this.say(`Bounty collected: ${b.who}`, `${cr(b.pay)} paid by ${FACTIONS[b.faction]!.name.replace(/^The /, 'the ')}.`);
     this.earn(b.pay);
   }
   /** Whatever was drifting in the wreck, if there is room for it. */
@@ -512,9 +512,9 @@ export class Dealings {
     return Math.round(j.pay * (1 + k));
   }
   whyNot(j: Job): string | null {
-    if (this.p.jobs.length >= MAX_JOBS) return 'You have enough on';
-    if (j.units > this.freeFor({ kind: j.hot ? 'hot' : '' })) return 'No room';
-    if ((this.p.standing[j.faction] ?? 0) <= -40 && !j.hot) return 'They do not trust you';
+    if (this.p.jobs.length >= MAX_JOBS) return `You can only carry ${MAX_JOBS} contracts at once`;
+    if (j.units > this.freeFor({ kind: j.hot ? 'hot' : '' })) return 'Not enough room in your hold';
+    if ((this.p.standing[j.faction] ?? 0) <= -40 && !j.hot) return 'Your standing with them is too low';
     return null;
   }
   take(j: Job) {
@@ -535,7 +535,7 @@ export class Dealings {
     this.port = port;
     this.aboard = false;
     if (!port) return;
-    if (this.fitout.hull < 0.99) this.say('The dock crew has patched the hull', 'No charge. They enjoyed it.');
+    if (this.fitout.hull < 0.99) this.say('Hull repaired', 'Free at any port.');
     this.service();
     this.onShip(false);
     this.dockside(port);
@@ -547,11 +547,11 @@ export class Dealings {
       if (j.hot) this.p.quiet++;
       this.regard(j.faction, j.hot ? 0.5 : 3);
       this.regard(port.faction, j.hot ? 0 : 1.5);
-      this.say(`Delivered: ${j.what}`, late ? `Late, so ${cr(pay)}.` : `${cr(pay)} paid.`);
+      this.say(`Delivered: ${j.what}`, late ? `${cr(pay)} paid, reduced for being late.` : `${cr(pay)} paid.`);
       const g = this.p.group;
       if (g) {
         const was = rankOf(g.done++), now = rankOf(g.done);
-        if (now > was) this.say(`${GROUPS[g.id]!.name}: you are now ${now === 2 ? 'an' : 'a'} ${RANKS[now]}`, 'Your member benefit just got better.');
+        if (now > was) this.say(`${GROUPS[g.id]!.name}: you are now ${now === 2 ? 'an' : 'a'} ${RANKS[now]}`, 'Your member benefit is now bigger.');
       }
     }
     this.changed();
@@ -565,7 +565,7 @@ export class Dealings {
     const n = this.exposed(port.faction);
     if (!n) return;
     if (this.rng.chance(this.perk(5) ? 0.12 : 0.25)) this.caught(port.faction, 'Dock inspectors');
-    else this.say('Nobody looked in the hold', 'This time.');
+    else this.say('No inspection at this port', 'Your illegal cargo was not found.');
   }
   private caught(faction: number, who: string) {
     let worth = 0, units = 0, spare = this.secret;
@@ -601,7 +601,7 @@ export class Dealings {
     if (!n) return false;
     for (const g of GOODS) if (g.kind === 'hot') delete this.p.cargo[g.id];
     for (const j of this.p.jobs.filter((q) => q.hot)) this.p.jobs = this.p.jobs.filter((q) => q !== j);
-    this.say(`${n} units went out of the airlock`, 'Officially, there was never anything there.');
+    this.say(`Threw ${n} units of illegal cargo overboard`, '');
     this.changed();
     return true;
   }
@@ -625,7 +625,7 @@ export class Dealings {
       const by = s.traffic?.intercept();
       if (!by) return;
       this.stop = { by, left: 13, near: false, age: 0 };
-      this.say(`${by.name} wants a look in your hold`, hot ? 'Hold still and be searched, or run: J, or put 8 km behind you. X throws it overboard.' : 'Nothing to hide. Fly steady for a moment.', hot);
+      this.say(`${by.name} wants to search your ship`, hot ? 'You carry illegal cargo. Press J to run, or X to throw it overboard.' : 'You carry nothing illegal. Wait for it to finish.', hot);
       return;
     }
     const q = this.stop, d = s.pos.distanceTo(q.by.pos);
@@ -635,7 +635,7 @@ export class Dealings {
     if (s.pulsing || (q.near && d > 8000)) {
       s.traffic?.standDown();
       if (hot) this.regard(s.settled, -1.5);
-      this.stand(hot ? 'You lost them' : '');
+      this.stand(hot ? 'You escaped the search' : '');
       return;
     }
     if (q.age > 75 || !s.traffic?.contacts.includes(q.by)) {
@@ -651,7 +651,7 @@ export class Dealings {
     if (hot) this.caught(s.settled, q.by.name);
     else {
       this.regard(s.settled, 0.6);
-      this.say(`${q.by.name}: all in order`, FACTIONS[s.settled]!.style === 'patched' ? 'You could use more junk in there, though.' : 'Thank you for your patience. Safe travels.');
+      this.say('Search over: nothing illegal found', 'You are free to go.');
       this.changed();
     }
   }

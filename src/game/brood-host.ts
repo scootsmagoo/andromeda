@@ -43,5 +43,5 @@ export class Between implements Host {
 export const YIELD: Record<Beast['kind'], { label: string; items: readonly [string, number, number, number][] }> = {
   skitter: { label: 'Break off a plate', items: [['chitin', 0.7, 1, 1], ['gland', 0.06, 1, 1]] }, hanger: { label: 'Break off a plate', items: [['chitin', 1, 1, 3], ['silicate', 0.7, 1, 3]] },
   spitter: { label: 'Cut out the gland', items: [['gland', 1, 1, 2], ['resin', 0.4, 1, 2]] }, ram: { label: 'Lever off the armour', items: [['chitin', 1, 3, 5], ['resin', 0.6, 1, 3]] },
-  wing: { label: 'Take the lamp', items: [['gland', 0.4, 1, 1], ['fibre', 0.8, 1, 2], ['lumen', 0.12, 1, 1]] }, mother: { label: 'See what she was sitting on', items: [['egg', 1, 3, 6], ['chitin', 1, 4, 7], ['gland', 1, 2, 3], ['lumen', 1, 2, 4], ['voidglass', 0.6, 1, 2]] },
+  wing: { label: 'Take the lamp', items: [['gland', 0.4, 1, 1], ['fibre', 0.8, 1, 2], ['lumen', 0.12, 1, 1]] }, mother: { label: 'Take what it was guarding', items: [['egg', 1, 3, 6], ['chitin', 1, 4, 7], ['gland', 1, 2, 3], ['lumen', 1, 2, 4], ['voidglass', 0.6, 1, 2]] },
 };

@@ -36,10 +36,10 @@ export const count = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion
 /** What is asked before a world goes, once. */
 export function warning(d: PlanetDef, own: string | null, stations: number): string {
   const n = souls(d);
-  if (own) return `${own} is on it. That is yours. Press X again if you mean it.`;
-  if (n) return `About ${count(n)} people live there${stations ? ', and more in orbit' : ''}. Press X again if you mean it.`;
-  if (stations) return 'Nobody lives on it, but there are people in orbit. Press X again if you mean it.';
-  return `Nobody lives there. It has been there ${d.type === 'gas' || d.type === 'icegiant' ? 'four' : 'three'} billion years. Press X again if you mean it.`;
+  if (own) return `You would lose ${own}. Press X again to destroy the planet.`;
+  if (n) return 'People live there. Your standing with every faction will drop. Press X again to destroy it.';
+  if (stations) return 'Nobody lives there, but its stations will be destroyed too. Press X again to destroy it.';
+  return 'Nobody lives there. Press X again to destroy it.';
 }
 /** What it does to a reputation: a blow to whoever lived there, and a lesser one to everybody who heard. */
 export function outrage(d: PlanetDef, holder = -1): number[] {

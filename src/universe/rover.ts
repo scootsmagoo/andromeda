@@ -73,7 +73,7 @@ export const golds = (r: RoverSave) => Object.values(r.races).filter((x) => x.me
 /** A purse, as far as this bench cares. */
 export type RoverOutfit = Outfit & { rover?: RoverSave };
 export const roverNeeds = (o: RoverOutfit, id: RoverPart): Needs | null => roverPart(id).levels[roverOf(o).parts[id]] ?? null;
-export const whyNotFit = (o: RoverOutfit, id: RoverPart) => { const n = roverNeeds(o, id); return n ? wanting(o, n) : 'As good as it gets'; };
+export const whyNotFit = (o: RoverOutfit, id: RoverPart) => { const n = roverNeeds(o, id); return n ? wanting(o, n) : 'Already at the highest level'; };
 export function fitPart(o: RoverOutfit, id: RoverPart): boolean {
   const n = roverNeeds(o, id);
   if (!n || !spend(o, n)) return false;
@@ -137,9 +137,9 @@ export const clockOf = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(
 
 /** What is said about a stunt, now and then. */
 const SAID = {
-  air: ['Briefly an aircraft', 'The wheels have asked what happened', 'That was mostly sky', 'Gravity sends its regards'],
-  far: ['The ground was over there', 'Nobody measured, but it was far', 'You could have walked under that'],
-  roll: ['All the way round', 'The other way up is also a way up', 'The coffee did not make it'],
-  tight: ['Sideways is a direction', 'The tyres would like a word'],
+  air: ['Big jump'],
+  far: ['Long jump'],
+  roll: ['Full roll'],
+  tight: ['Sharp turn'],
 } as const;
 export function remark(kind: keyof typeof SAID, n: number) { const l = SAID[kind]; return l[n % l.length]!; }

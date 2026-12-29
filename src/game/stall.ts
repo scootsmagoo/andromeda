@@ -24,18 +24,18 @@ export class Stall {
   where(b: BeastSave): string {
     const r = ranchHere(), a = b.at;
     if (a.in === 'ship') return 'In the hold';
-    const s = decodeAddress(a.star), sys = a.star === this.star() ? this.world.sys : s && generateSystem(s), w = sys?.planets.find((p) => p.id === a.planet)?.name ?? 'some world or other';
-    if (r?.riding(b)) return 'Under you';
+    const s = decodeAddress(a.star), sys = a.star === this.star() ? this.world.sys : s && generateSystem(s), w = sys?.planets.find((p) => p.id === a.planet)?.name ?? 'an unknown world';
+    if (r?.riding(b)) return 'You are riding it';
     return a.home ? `In the paddock on ${w}` : r?.pets.has(b.id) ? (b.follow ? 'With you' : 'Waiting near by') : `Waiting on ${w}`;
   }
   /** Out of the hold, onto whatever is outside. */
-  whyNotOut(b: BeastSave): string | null { const r = ranchHere(); return b.hp <= 0.25 ? 'Still mending' : !r ? 'Not in space' : r.whyNotOut(b); }
+  whyNotOut(b: BeastSave): string | null { const r = ranchHere(); return b.hp <= 0.25 ? 'It is still healing' : !r ? 'Land on a planet first' : r.whyNotOut(b); }
   out(b: BeastSave) { ranchHere()?.letOut(b); }
   far(b: BeastSave) { return b.at.in === 'world' && !ranchHere()?.pets.has(b.id); }
-  whyNotFetch() { return this.d.p.credits < FETCH ? `Costs ${FETCH}` : null; }
+  whyNotFetch() { return this.d.p.credits < FETCH ? `You need ${FETCH} credits` : null; }
   fetch(b: BeastSave) { this.d.earn(-FETCH); b.at = { in: 'ship' }; }
   /** Into the paddock, if there is one in walking distance, and out again. */
-  whyNotHome(b: BeastSave): string | null { const r = ranchHere(); return !r?.yarded ? 'There is a paddock beside any colony of yours' : r.unfit(b); }
+  whyNotHome(b: BeastSave): string | null { const r = ranchHere(); return !r?.yarded ? 'Go to one of your colonies. The paddock is beside it' : r.unfit(b); }
   home(b: BeastSave, on: boolean) { ranchHere()?.stable1(b, on); this.d.earn(0); }
   rename(b: BeastSave, n: string) { b.name = n.trim().slice(0, 18) || b.name; this.d.earn(0); }
   has(p: Piece | 'blanket') { return this.pack.count(p === 'blanket' ? 'blanket' : PIECES[p]) > 0; }

@@ -89,7 +89,7 @@ export default async (page, shot, base, args) => {
       await E('hello', async () => { const q = R.folk[0]; await trot(q.x + 1.3, q.z + 1, 0.8); return press('Talk to'); }); await pic('talk');
       await E('take the job', async () => { const a = await choose('Is there any work'), b = await choose('I will do it'); if (g.talk.isOpen) await choose('I should go'); return a === true && b === true && P.has('took'); });
       const leave = () => E('out by the pool', async () => { if (g.talk.isOpen) await choose('I should go'); const r = await room(0); if (r !== true) return r; const q = P.plan.pool; await trot(q.x, q.z, 0.4, 8); await run(1); return !g.field.inside && g.walker.swimming; }); await leave();
-      await E('three jobs', async () => { for (const t of P.tasks) { await window.go(t.at.x + 6, t.at.y + 3, t.at.z + 4, [t.at.x, t.at.y, t.at.z]); const r = await use({ floats: 'Thump', cores: 'Pull', nets: 'Cut' }[P.plan.job], () => [t.at.x, t.at.y + 1.2, t.at.z]); if (r !== true) return r; if (t.i === 0) await run(0.5); } return P.tasks.every((t) => t.done); }); await pic('job');
+      await E('three jobs', async () => { for (const t of P.tasks) { await window.go(t.at.x + 6, t.at.y + 3, t.at.z + 4, [t.at.x, t.at.y, t.at.z]); const r = await use({ floats: 'Repair the lamp', cores: 'Pull', nets: 'Cut' }[P.plan.job], () => [t.at.x, t.at.y + 1.2, t.at.z]); if (r !== true) return r; if (t.i === 0) await run(0.5); } return P.tasks.every((t) => t.done); }); await pic('job');
       await enter(); await E('paid', async () => { const n = P.c.deals.p.credits; let r = await room(1); if (r !== true) return r; const q = R.folk[0]; await trot(q.x + 1.3, q.z + 1, 0.8); r = await press('Talk to'); if (r !== true) return r; r = await choose('That is all three'); return r === true ? P.c.deals.p.credits > n && P.has('paid') : r; }); await leave();
     } else {
       await E('cell', async () => { const s = spotOf('cell'); const r = await room(s.room); return r === true ? press('Take the cell', s) : r; }); await pic('wet');
@@ -105,7 +105,7 @@ export default async (page, shot, base, args) => {
           console.log(k, n, JSON.stringify(r)); if (r !== true) return [n, r]; await run(0.5);
         } return P.has('dry') || 'forty goes at it';
       }); await go('drains', () => run(6)); await pic('dry');
-      await E('reward', async () => { const s = spotOf('hoard') ?? spotOf('console'); const r = await room(s.room); if (r !== true) return r; await run(5); if (s.k === 'hoard') pickWon(); return press(s.k === 'hoard' ? 'Open the strong' : 'Wake the desk', s); }); await pic('strong');
+      await E('reward', async () => { const s = spotOf('hoard') ?? spotOf('console'); const r = await room(s.room); if (r !== true) return r; await run(5); if (s.k === 'hoard') pickWon(); return press(s.k === 'hoard' ? 'Open the strongbox' : 'Switch on the console', s); }); await pic('strong');
     }
   }
   if (what === 'old') {

@@ -23,7 +23,7 @@ const V = () => new THREE.Vector3();
 const HIGH = 1700, LOW = 1300;
 /** Redraws a second, and seconds between looking round for things to show. */
 const RATE = 1 / 30, LOOK = 0.3;
-const TEMPER: Record<Temper, string> = { market: 'A market town', garden: 'A garden town', works: 'A working town', neon: 'A town that stays up late', old: 'An old town', grand: 'A town with opinions about columns' };
+const TEMPER: Record<Temper, string> = { market: 'A market town', garden: 'A garden town', works: 'A working town', neon: 'A nightlife town', old: 'An old town', grand: 'A town of grand buildings' };
 const INK = '#ff7fae';
 
 /** Knows where in town the player is, what is worth pointing at, and the way there. Feeds the round map and the large one. */
@@ -70,7 +70,7 @@ export class Wayfinder {
     this.clock += dt;
     const on = this.locate() && !G.hud.root.classList.contains('off') && G.save.minimap;
     if (this.way && this.way.body !== this.body && this.body) this.way = null;
-    if (this.way && this.inTown && this.by !== 'ship' && this.way.pos.distanceTo(me) < (this.by === 'car' ? 22 : 13)) { G.hud.toast('You are there', this.way.name); G.audio.confirm(); this.way = null; this.path = null; this.look = 0; }
+    if (this.way && this.inTown && this.by !== 'ship' && this.way.pos.distanceTo(me) < (this.by === 'car' ? 22 : 13)) { G.hud.toast('You have arrived', this.way.name); G.audio.confirm(); this.way = null; this.path = null; this.look = 0; }
     if (on !== this.mini.on) { this.mini.show(on); if (on) this.wait = this.look = this.read = 0; }
     if (!on) return;
     const q = this.chart, k = damp(this.by === 'ship' ? 1.6 : 2.2, dt);
@@ -168,7 +168,7 @@ export class Wayfinder {
       if (near(f1.set(s.x, s.y, s.z).multiplyScalar(me.length()), q.span * 1.2)) q.put(f.kind, f1, false, f.kind === 'port' ? 'Landing pads' : f.kind === 'quarter' ? 'Old quarter' : placeName(A.L, 'landmark', f.key)!);
     }
     const shops = foot && there < 260 && q.span < 190;
-    if (quarter && (there > 100 || !foot) && !shops) q.put('quarter', quarter, there < 700, D.name, 'Shops and people');
+    if (quarter && (there > 100 || !foot) && !shops) q.put('quarter', quarter, there < 700, D.name, 'Shops');
     const sights = quarter && foot ? D.sights(me) : [];
     if (quarter && shops) for (const { trade, name, label } of D.list()) {
       const at = this.shop(trade);
@@ -188,7 +188,7 @@ export class Wayfinder {
       else if (wish && !s.goal) q.put('wish', s.pos, false, s.label, s.sub);
       else if (s.goal) { q.put(s.key.slice(2) as BlipKind, s.pos, true, s.label, s.sub); this.aim(s.pos, 4); }
     }
-    for (const c of G.locals.traffic?.contacts ?? []) if (c.hostile && near(home(c.pos), 4000)) q.put('foe', f2, true, c.name, 'Not friendly');
+    for (const c of G.locals.traffic?.contacts ?? []) if (c.hostile && near(home(c.pos), 4000)) q.put('foe', f2, true, c.name, 'Hostile');
     if (this.way) { q.put('way', this.way.pos, true, this.way.name); this.aim(this.way.pos, 1, true); }
   }
   /** Contracts and the story, when they lead somewhere on this world. */
@@ -307,22 +307,22 @@ export class Wayfinder {
   /** Opens the large map. Says why not, if not. */
   open(): string | null {
     const G = this.g, b = this.body;
-    if (!this.locate() || !this.inTown || !b) return this.chart.hamlet ? 'No map of this one. You know where everything is, you put it there' : 'No streets here to have a map of';
+    if (!this.locate() || !this.inTown || !b) return this.chart.hamlet ? 'There is no map of your own colony' : 'There is no street map here. Maps only work in a city';
     this.gather();
     this.steer(true);
     const L = this.atlas!.L, A = this.atlas!, site = L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15), f = faceOf(L.N, dir.x, dir.y, dir.z, here), cx = clamp(Math.floor(here.x), 0, L.N - 1), cy = clamp(Math.floor(here.y), 0, L.N - 1), R = me.length(), D = G.downtown, out: MapPlace[] = [];
     const add = (kind: BlipKind, name: string, sub: string, p: { x: number; y: number; z: number }) => out.push({ kind, name, sub, at: { x: p.x, y: p.y, z: p.z } });
     if (this.by !== 'ship') add('ship', 'Your ship', G.deals.model.name[0]!.toUpperCase() + G.deals.model.name.slice(1), b.toLocal(G.flight.pos, f2));
     if (D.here?.body === b) {
-      add('quarter', D.name, 'Shops, gardens and other people’s business', D.here.origin);
+      add('quarter', D.name, 'Shops and side jobs', D.here.origin);
       for (const { trade, name, label } of D.list()) { const p = this.shop(trade); if (p) add(trade, name, label, p); }
     }
     for (const k of G.locals.people?.keepers() ?? []) add(k.role, KEEPER_LABEL[k.role].shop, `${k.name}, by the pads`, b.toLocal(k.pos, f2));
     const pad = this.berth(L), great = site ? L.plan(site) : this.great(L, f, cx, cy);
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
-    if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'You cannot miss it', { x: s.x * R, y: s.y * R, z: s.z * R }); }
+    if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'The biggest landmark', { x: s.x * R, y: s.y * R, z: s.z * R }); }
     const look = L.look({ face: f, cx, cy, site }), who = FACTIONS[site?.faction ?? G.locals.city!.faction.id]!;
-    this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: site ? `${TEMPER[look.temper]}. ${who.name}, ${b.def.name}` : `One district of ${b.def.name}, which is all town`, limit: site ? { at: site, r: site.radius } : null });
+    this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: site ? `${TEMPER[look.temper]}. ${who.name}, ${b.def.name}` : `One district of ${b.def.name}, a planet that is one big city`, limit: site ? { at: site, r: site.radius } : null });
     return null;
   }
   private great(L: CityLayout, face: number, cx: number, cy: number) {

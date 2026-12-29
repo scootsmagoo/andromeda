@@ -37,11 +37,11 @@ export class Gunnery {
   }
   private take(s: Spoil): string {
     const f = this.deals.fitout, most = this.deals.stats.missiles;
-    if (s.kind === 'money') { this.deals.earn(s.n); return `${cr(s.n)}, slightly singed`; }
+    if (s.kind === 'money') { this.deals.earn(s.n); return `Picked up ${cr(s.n)}`; }
     if (s.kind === 'things') return this.pack.loot(s.loot);
-    if (s.kind === 'goods') { const got = this.deals.salvage(s.size); if (got) return `${got[0]!.toUpperCase()}${got.slice(1)}, into the hold`; this.deals.earn(60); return `Hold is full. Sold it to nobody in particular for ${cr(60)}`; }
-    if (s.kind === 'missiles') { const n = Math.max(0, Math.min(s.n, most - f.missiles)); if (!n) { this.deals.earn(40 * s.n); return `The rack is full. ${cr(40 * s.n)} for the parts`; } f.missiles += n; return `${n} in the rack. They still work, probably`; }
-    const k = Math.min(1 - f.hull, s.k); if (k < 0.01) { this.deals.earn(50); return `Nothing to patch. ${cr(50)}`; } f.hull += k; return `${Math.round(k * 100)}% of the hull back`;
+    if (s.kind === 'goods') { const got = this.deals.salvage(s.size); if (got) return `${got[0]!.toUpperCase()}${got.slice(1)}, into the hold`; this.deals.earn(60); return `Hold is full, so the cargo was sold for ${cr(60)}`; }
+    if (s.kind === 'missiles') { const n = Math.max(0, Math.min(s.n, most - f.missiles)); if (!n) { this.deals.earn(40 * s.n); return `Missile rack is full, so they were sold for ${cr(40 * s.n)}`; } f.missiles += n; return `Picked up ${n} ${n === 1 ? 'missile' : 'missiles'}`; }
+    const k = Math.min(1 - f.hull, s.k); if (k < 0.01) { this.deals.earn(50); return `Hull is full, so the plating was sold for ${cr(50)}`; } f.hull += k; return `Hull repaired by ${Math.round(k * 100)}%`;
   }
   /** How fast it is wise to go with canisters about, m/s: slow near one, slower still with one dead ahead, and never so fast that one being reeled in is left behind. */
   pull(pos: THREE.Vector3, look: THREE.Vector3): number {

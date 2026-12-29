@@ -55,6 +55,6 @@ export function after(sys: SystemDef, l: Loss | null = lossesAt(sys.star)): Syst
   const gone = new Set(l.planets.map((p) => p.id)), planets = sys.planets.map((p) => (gone.has(p.id) ? cinderOf(p) : p));
   const stations = sys.civ.stations.filter((s) => !gone.has(s.planet) && !l.stations.includes(s.id)), n = [...gone].filter((id) => id < planets.length).length;
   const notes = sys.notes.filter((t) => (t !== 'City world' || planets.some((p) => p.type === 'city')) && (t !== 'Temperate world' || planets.some((p) => p.type === 'terran' && p.parent < 0)) && (t !== 'Anomalous world' || planets.some((p) => p.type === 'exotic')) && (t !== 'Habitable moon' || planets.some((p) => p.type === 'terran' && p.parent >= 0)));
-  if (n) notes.unshift(n === 1 ? 'One world fewer than there was' : `${n} worlds fewer than there were`);
+  if (n) notes.unshift(n === 1 ? '1 planet destroyed' : `${n} planets destroyed`);
   return { ...sys, planets, notes, civ: { ...sys.civ, stations } };
 }

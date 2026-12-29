@@ -14,7 +14,7 @@ export interface MapHooks {
   way(): V3 | null;
   blip(): void;
 }
-const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Where to'], ['favour', 'Favours'], ['wish', 'Wants a word'], ['story', 'The story'], ['job', 'Contracts'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['landmark', 'Landmark'], ['target', 'Next town']];
+const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Has a job for you'], ['story', 'The story'], ['job', 'Contracts'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['landmark', 'Landmark'], ['target', 'Next town']];
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 /** Most and least pixels to a metre. */
 const MOST = 2.4;
@@ -30,7 +30,7 @@ export class CityMap {
   private tipB = el('b');
   private tipS = el('span');
   private tip = el('div', 'cm-tip', this.tipB, this.tipS);
-  private foot = el('span', '', 'Click where you want to go. Click it again to forget it');
+  private foot = el('span', '', 'Click where you want to go. Click again to clear it');
   private root = el('div', 'cmap');
   private lens = new Lens();
   /** What is at the top of the screen, planet axes. It stays put while the map is moved about. */
@@ -50,7 +50,7 @@ export class CityMap {
     const shut = el('button', 'cm-close', 'Close');
     shut.onclick = () => on.close();
     const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); return el('li', '', i, t); }));
-    this.root.append(this.can, el('div', 'cm-side', this.name, this.sub, el('h3', '', 'Places'), this.list, el('h3', '', 'What is what'), key), shut, el('div', 'cm-foot', this.foot), this.tip);
+    this.root.append(this.can, el('div', 'cm-side', this.name, this.sub, el('h3', '', 'Places'), this.list, el('h3', '', 'Key'), key), shut, el('div', 'cm-foot', this.foot), this.tip);
     this.root.hidden = this.tip.hidden = true;
     parent.append(this.root);
     addEventListener('keydown', (e) => {
@@ -98,7 +98,7 @@ export class CityMap {
     lens.s = this.want = Math.max(this.least, Math.min(0.55, this.limit ? h / 1500 : h / 1700));
     this.move(up);
     this.fill();
-    this.foot.textContent = 'Click where you want to go. Click it again to forget it';
+    this.foot.textContent = 'Click where you want to go. Click again to clear it';
   }
   close() { this.isOpen = false; this.root.hidden = this.tip.hidden = true; this.keys.clear(); this.drag = null; }
   private fit() {
@@ -112,7 +112,7 @@ export class CityMap {
     this.list.replaceChildren(...(this.places.length ? this.places : []).map((p) => {
       const i = el('i'), b = el('button', way && far(way, p.at) < 3 ? 'on' : '', i, el('div', '', el('b', '', p.name), el('span', '', p.sub)));
       i.append(this.icon(p.kind));
-      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Forgotten. Click somewhere else' : `${p.name}, ${fmtDist(far(p.at, this.q.me))}. The dots know the way`; this.fill(); this.on.blip(); this.stale = true; };
+      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : `${p.name}, ${fmtDist(far(p.at, this.q.me))}. Follow the dots`; this.fill(); this.on.blip(); this.stale = true; };
       return el('li', '', b);
     }));
   }
@@ -146,10 +146,10 @@ export class CityMap {
 
   private hit(x: number, y: number): { at: V3; name: string; sub: string; way: boolean } | null {
     const { lens, q } = this, way = this.on.way(), near = (p: V3, r: number, up = 0) => { lens.to(p.x, p.y, p.z); return Math.hypot(lens.px - lens.x + this.mid - x, lens.py - lens.y + innerHeight / 2 - up - y) < r; };
-    if (way && near(way, 13, 7)) return { at: way, name: 'Where you are going', sub: 'Click to forget it', way: true };
+    if (way && near(way, 13, 7)) return { at: way, name: 'Where you are going', sub: 'Click to clear it', way: true };
     for (const p of this.places) if (near(p.at, 12)) return { at: p.at, name: p.name, sub: p.sub, way: false };
     for (let i = q.count - 1; i >= 0; i--) { const b = q.blips[i]!; if (b.label && near(b, 12)) return { at: { x: b.x, y: b.y, z: b.z }, name: b.label, sub: b.sub, way: false }; }
-    for (const f of q.atlas!.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); if (near(p, 13)) return { at: p, name: f.kind === 'port' ? 'Landing pads' : placeName(q.atlas!.L, 'landmark', f.key)!, sub: f.kind === 'port' ? 'Four of them, and a tower' : 'You cannot miss it', way: false }; }
+    for (const f of q.atlas!.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); if (near(p, 13)) return { at: p, name: f.kind === 'port' ? 'Landing pads' : placeName(q.atlas!.L, 'landmark', f.key)!, sub: f.kind === 'port' ? 'Ships land here' : 'Landmark', way: false }; }
     return null;
   }
   private point() {
@@ -166,12 +166,12 @@ export class CityMap {
   }
   private click(x: number, y: number, clear: boolean) {
     const h = this.hit(x, y);
-    if (h?.way || clear) { this.on.mark(null, ''); this.foot.textContent = 'Forgotten. Click somewhere else'; }
+    if (h?.way || clear) { this.on.mark(null, ''); this.foot.textContent = 'Marker cleared'; }
     else {
       const at = h?.at ?? this.under(x, y), what = h ?? this.describe(at);
-      if (!what) { this.foot.textContent = 'Nothing but countryside out there'; return; }
+      if (!what) { this.foot.textContent = 'There is nothing to mark out there. Click inside the city'; return; }
       this.on.mark(at, what.name);
-      this.foot.textContent = `${what.name}, ${fmtDist(far(at, this.q.me))}. The dots know the way`;
+      this.foot.textContent = `${what.name}, ${fmtDist(far(at, this.q.me))}. Follow the dots`;
     }
     this.on.blip();
     this.fill();

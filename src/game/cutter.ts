@@ -171,7 +171,7 @@ export class Cutter {
     const l = hit?.lode;
     U.left.setAttribute('d', l ? arc(19, -0.75 * Math.PI, 1.5 * Math.PI * saturate(l.hp[hit!.piece]! / l.full)) : '');
     set(U.name, l ? l.name : '');
-    set(U.note, this.stuck > 0 ? 'Too hot. Give it a moment' : well ? (this.flow > 0.35 ? 'On the seam, and it is giving more' : 'On the seam') : this.cutting ? (l ? 'Follow the bright seam' : '') : l ? 'Hold left mouse to cut' : '');
+    set(U.note, this.stuck > 0 ? 'Cutter too hot. Wait a moment' : well ? (this.flow > 0.35 ? 'On the seam: extra ore' : 'On the seam') : this.cutting ? (l ? 'Follow the bright seam' : '') : l ? 'Hold left mouse to cut' : '');
   }
 
   dispose() {

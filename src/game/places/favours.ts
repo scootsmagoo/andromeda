@@ -25,7 +25,7 @@ export const passage = {
     const pay = Math.round((260 + (hash32(seed, 3) % 180)) * k / 10) * 10, id = `open-${seed}`;
     if (D.p.jobs.some((j) => j.id === id)) return null;
     D.p.jobs.push({ id, kind: 'people', what: who, units: 1, pay, hot: false, from: 'out here', faction: q.faction, to: { id: q.id, key: q.key, star: q.star, name: q.name, system: q.system }, ly: 0, limit: 0, due: 0, group: -1 });
-    c.say(`${who} is coming with you`, `To ${q.name}. ${pay} credits when you arrive`);
+    c.say(`Passenger: ${who}`, `Take them to ${q.name} for ${pay} credits.`);
     c.audio.confirm();
     return q.name;
   },

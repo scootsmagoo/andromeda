@@ -46,7 +46,7 @@ export class Pursuit {
     if (!name || !p) return;
     this.here.delete(id);
     p.ships = p.ships.filter((s) => s.name !== name); p.lost++;
-    if (!p.ships.length) { this.say('That was all of them', 'It will not be all of them for long.'); this.due = AGAIN; }
+    if (!p.ships.length) { this.say('You destroyed the whole fleet that was hunting you', 'Another will come later.'); this.due = AGAIN; }
   }
   /** `on` while the player is aboard the thing they are after. */
   update(dt: number, traffic: Traffic | null, on: { pos: THREE.Vector3; quat: THREE.Quaternion } | null) {
@@ -68,7 +68,7 @@ export class Pursuit {
     if (!out.length) { this.due = 20; return; }
     p.met++;
     const lead = come[0]!.name;
-    this.say(p.met === 1 ? 'They have come about the planet' : 'They have followed you', `The ${lead} and ${out.length - 1} others.${p.lost ? ` They have lost ${p.lost} ship${p.lost === 1 ? '' : 's'} so far.` : ''}`, true);
+    this.say(p.met === 1 ? 'A fleet is attacking you for destroying a planet' : 'The fleet hunting you has caught up', `${out.length} ships, led by the ${lead}.`, true);
     this.shout(lead, LINES[(p.met - 1) % LINES.length]!);
   }
 }

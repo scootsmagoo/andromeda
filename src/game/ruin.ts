@@ -5,7 +5,7 @@ import type { PlanetBody } from '../render/planet';
 import { Arrival, Burn, Burst, Rubble } from '../render/sunder';
 import type { Traffic } from '../render/traffic';
 import type { World } from '../render/world';
-import { COOL, REACH, SHOT, count, outrage, souls, warning, type Prey } from '../universe/deathstar';
+import { COOL, REACH, SHOT, outrage, souls, warning, type Prey } from '../universe/deathstar';
 import { encodeAddress } from '../universe/galaxy';
 import { losePlanet, loseStation, lossesAt, relicOf } from '../universe/lost';
 import type { Audio } from './audio';
@@ -91,10 +91,10 @@ export class Ruin {
   }
   /** Why not, or null. */
   whyNot(a: Aim | null, from: THREE.Vector3): string | null {
-    if (this.phase === 'cool') return `The dish is cooling: ${Math.ceil(COOL - this.t)} s`;
-    if (!a) return 'Pick something first: T or Tab';
-    if (a.body?.def.rubble) return 'That has been seen to';
-    if (a.kind === 'ship' && from.distanceTo(a.pos) > REACH) return `The gunners cannot make out ships from here. Press J to jump to ${a.name}`;
+    if (this.phase === 'cool') return `Cannot fire yet: the gun is cooling for ${Math.ceil(COOL - this.t)} s`;
+    if (!a) return 'No target. Press T or Tab to pick one';
+    if (a.body?.def.rubble) return 'That planet is already destroyed';
+    if (a.kind === 'ship' && from.distanceTo(a.pos) > REACH) return `${a.name} is out of range. Press J to jump to it`;
     return null;
   }
   /** Whether it has to go round, or through nowhere, to get there. */
@@ -116,19 +116,19 @@ export class Ruin {
     if ((a!.kind === 'world' || a!.kind === 'station') && (this.asked.key !== a!.key || this.now > this.asked.until)) {
       this.asked = { key: a!.key, until: this.now + 12 };
       this.audio.alarm();
-      this.say(`Destroy ${a!.name}?`, a!.body ? warning(a!.body.def, this.on.mine(a!.body), this.world.sys.civ.stations.filter((s) => s.planet === a!.body!.def.id).length) : 'Everybody aboard would rather you did not. Press X again if you mean it.', true);
+      this.say(`Destroy ${a!.name}?`, a!.body ? warning(a!.body.def, this.on.mine(a!.body), this.world.sys.civ.stations.filter((s) => s.planet === a!.body!.def.id).length) : 'Your standing with every faction will drop. Press X again to destroy it.', true);
       return;
     }
     this.asked.key = '';
     this.aim = a; this.phase = 'charge'; this.t = 0; this.watch = false; this.far = this.around(a!, from); this.size = a!.radius;
     this.audio.doom();
-    this.say(`The dish is filling. Target: ${a!.name}`, this.far ? 'It is a long way off. The beam knows a short cut. X again calls it off.' : 'X again calls it off.');
+    this.say(`Charging the gun. Target: ${a!.name}`, 'Press X again to call it off.');
     if (a!.kind === 'world' || a!.kind === 'station') this.on.alarm(a!.body ? souls(a!.body.def) : 5000, a!.body ? this.world.sys.civ.stations.filter((s) => s.planet === a!.body!.def.id).length : 1);
   }
-  cancel(why = 'You have called it off') {
+  cancel(why = 'Shot called off') {
     if (this.phase !== 'charge') return;
     this.phase = 'cool'; this.t = COOL * 0.6; this.watch = false; this.aim = null;
-    this.say(why, 'Somebody on the gun deck breathes out.');
+    this.say(why, 'The gun is cooling down.');
   }
   /** Which way the ship has to point for the shot, while there is one. */
   heading(moon: BattleMoon, out: THREE.Quaternion) { return this.aim && (this.phase === 'charge' || this.phase === 'burn') ? BattleMoon.heading(V().copy(this.aim.pos).sub(moon.muzzle()), moon.quat, out) : null; }
@@ -147,7 +147,7 @@ export class Ruin {
     if (this.phase === 'cool') { if ((this.t += dt) > COOL) this.phase = 'idle'; }
     if (moon) { moon.charge = this.phase === 'charge' ? this.full : 0; moon.shot = null; moon.alarm = this.busy ? 1 : 0; }
     if (!a) return;
-    if (a.kind === 'ship' && a.id && this.phase === 'charge' && !foes.some((f) => f.id === a.id)) return this.cancel(`${a.name} is not there any more`);
+    if (a.kind === 'ship' && a.id && this.phase === 'charge' && !foes.some((f) => f.id === a.id)) return this.cancel(`${a.name} is gone, so the shot was called off`);
     if (this.phase === 'charge' && moon) {
       const way = V().copy(a.pos).sub(moon.muzzle()), off = moon.aim().angleTo(way), S = this.shot;
       this.t = Math.min(this.t + dt, off < 0.05 ? S.charge : S.charge * 0.92);
@@ -196,7 +196,7 @@ export class Ruin {
     } else {
       const near = (traffic?.contacts ?? []).filter((c) => c.faction !== -2 && c.pos.distanceTo(a.pos) < (a.id ? 1500 : 12e3) + c.radius);
       for (const c of near) traffic!.slay(c.id);
-      this.say(near.length > 1 ? `${near.length} ships gone` : near.length ? `${a.name} is gone` : 'There was nobody there', near.length ? 'So is the part of space it was in, briefly.' : 'There is certainly nobody there now.');
+      this.say(near.length > 1 ? `${near.length} ships destroyed` : near.length ? `${a.name} is destroyed` : 'The shot hit nothing', '');
       this.bursts.push(new Burst(this.world, a.pos, a.id ? clamp(a.radius * 7, 500, 9000) : 9000, FIRE, false));
     }
     this.rest();
@@ -217,7 +217,7 @@ export class Ruin {
     this.settle(true);
     this.bursts.push(new Burst(W, at, body ? body.def.radius * 1.02 : Math.max(a.radius * 2.4, 3000), body ? FIRE : EMBER, !!body));
     this.rest();
-    this.say(`${a.name} is gone`, [people ? `About ${count(people)} people have stopped writing letters.` : body ? 'Nobody lived there. Several rocks have been inconvenienced.' : 'There was a gift shop.', lost.homes ? 'Your colony was on it.' : '', lost.jobs ? `${lost.jobs === 1 ? 'A contract has' : `${lost.jobs} contracts have`} lapsed, there being nowhere to deliver to.` : ''].filter(Boolean).join(' '), true);
+    this.say(`${a.name} is destroyed`, ['Your standing with every faction has dropped.', lost.homes ? 'Your colony there is gone.' : '', lost.jobs ? `${lost.jobs === 1 ? 'One contract there is' : `${lost.jobs} contracts there are`} cancelled.` : ''].filter(Boolean).join(' '), true);
     if (people || !body) this.on.wrong(a.mark?.station?.def.faction ?? holder);
     this.on.gone(a.name);
     this.on.save();

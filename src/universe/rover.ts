@@ -91,6 +91,9 @@ const RACES: Partial<Record<SiteKind, number>> = { ruin: 0.6, shrine: 0.6, outpo
 /** Whether the surveyors, who had been out here a long time, laid a course round a place. */
 export const raced = (s: Pick<Site, 'seed' | 'kind'>) => (hash32(s.seed, 0x4ace) % 1000) / 1000 < (RACES[s.kind] ?? 0);
 
+/** The steepest rise a course may have in it: about 23 degrees. */
+const STEEP = 0.42;
+
 /** Lays the gates out: a loop past a site, over the kindest ground there is without making it dull. */
 export function course(s: Site, T: Terrain): Course | null {
   const rng = new Rng(s.seed ^ 0x4ace), R = T.R, H = (v: THREE.Vector3) => T.height(v.x, v.y, v.z), wet = !!T.def.ocean, V = () => new THREE.Vector3();
@@ -110,6 +113,8 @@ export function course(s: Site, T: Terrain): Course | null {
     if (!best || cost > 2) return null;
     pts.push(best);
   }
+  // Nothing between two gates that six wheels in snow could not get up.
+  for (let i = 0; i < n; i++) { const p = pts[i]!, q = pts[(i + 1) % n]!, m = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 9), step = Math.hypot(q.x - p.x, q.z - p.z) / m; for (let k = 1, h = p.h; k <= m; k++) { const g = H(spot(p.x + ((q.x - p.x) * k) / m, p.z + ((q.z - p.z) * k) / m)); if (g - h > step * STEEP) return null; h = g; } }
   let long = 0, climb = 0, bend = 0;
   const gates = pts.map((p, i): Gate => {
     const q = pts[(i + 1) % n]!, o = pts[(i + n - 1) % n]!, dir = spot(p.x, p.z), way = V().copy(e).multiplyScalar(q.x - o.x).addScaledVector(f, q.z - o.z);

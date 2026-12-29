@@ -135,6 +135,7 @@ describe('the rover on paper', () => {
         expect(d!.gates.map((g) => g.dir.toArray())).toEqual(c.gates.map((g) => g.dir.toArray()));
         expect(c.gates.length).toBeGreaterThan(7); expect(c.long).toBeGreaterThan(600); expect(c.long).toBeLessThan(2600); expect(c.par[0]).toBeLessThan(c.par[1]);
         for (const g of c.gates) { expect(Math.abs(g.way.dot(g.dir))).toBeLessThan(1e-6); expect(g.dir.distanceTo(s.dir) * T.R).toBeGreaterThan(s.radius); if (def.ocean) expect(g.h).toBeGreaterThan(0); }
+        c.gates.forEach((g, i) => { const q = c.gates[(i + 1) % c.gates.length]!, l = g.dir.distanceTo(q.dir) * T.R, m = Math.ceil(l / 9); let h = g.h; for (let k = 1; k <= m; k++) { const v = g.dir.clone().lerp(q.dir, k / m).normalize(), y = T.height(v.x, v.y, v.z); expect((y - h) / (l / m)).toBeLessThan(0.5); h = y; } });
       }
     }
     expect(n).toBeGreaterThan(3);

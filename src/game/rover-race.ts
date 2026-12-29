@@ -40,16 +40,17 @@ export class Races {
     const far = h.post.distanceTo(pos), K = save.races[this.key(h.c.site)];
     if (driven && !this.run && far < 45 && this.told !== h.c.site) { this.told = h.c.site; c.say('Survey course', `${h.c.gates.length} gates, ${Math.round(h.c.long)} m. Gold is ${clockOf(h.c.par[0])}${K ? `, your best ${clockOf(K.best)}` : ''}. Through the first pair of poles and the clock starts`); }
     if (far > 200) this.told = '';
-    const passed = (i: number) => {
+    // A gate missed and come back to counts from either side. Only the start has a right way through.
+    const passed = (i: number, back = false) => {
       const g = h.c.gates[i]!, rel = a.copy(pos).sub(h.at[i]!), now = rel.dot(g.way), lat = Math.abs(rel.dot(h.side[i]!)), was = a.copy(this.was).sub(h.at[i]!).dot(g.way);
-      return was < 0 && now >= 0 && now < 12 && lat < g.wide / 2 + 0.9;
+      return ((was < 0 && now >= 0) || (back && was > 0 && now <= 0)) && Math.abs(now) < 12 && lat < g.wide / 2 + 0.9;
     };
     const r = this.run;
     if (!driven) { if (r) { this.run = null; c.say('The clock has stopped', 'It only times wheels', true); } }
     else if (!r) { if (passed(0)) { this.run = { next: 1, t: 0, passed: 1 }; c.announce('Go', `${h.c.gates.length} gates and back to this one`, 1.6); c.audio.blip(); } }
     else {
       r.t += dt;
-      if (passed(r.next)) {
+      if (passed(r.next, true)) {
         r.passed++; r.next = (r.next + 1) % h.c.gates.length; c.audio.blip();
         if (r.passed > h.c.gates.length) this.finish(c, h.c, r.t, save);
       } else if (h.at[r.next]!.distanceTo(pos) > 420 || r.t > h.c.par[2] * 3) { this.run = null; c.say('Course abandoned', 'The poles will not tell anybody', true); }

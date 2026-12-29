@@ -72,7 +72,7 @@ export class Knocks {
       const x = rel.dot(X), z = rel.dot(Z), cx = clamp(x, -1.12, 1.12), cz = clamp(z, -HL + 0.1, HL - 0.1), ex = x - cx, ez = z - cz, d = Math.hypot(ex, ez); if (d > s.r) continue;
       const nn = d > 1e-3 ? V().copy(X).multiplyScalar(-ex / d).addScaledVector(Z, -ez / d) : V().copy(rel).negate().normalize(); nn.addScaledVector(up, -nn.dot(up)).normalize();
       const at = V().copy(p).addScaledVector(X, cx).addScaledVector(Z, cz), v = -S.at(at, V()).dot(nn);
-      if (s.kind !== 'rock' && (s.small || s.kind === 'tree')) { if (v > (s.small ? 2.4 : s.h * s.h * 0.27)) { this.fell(s, S.vel); S.vel.multiplyScalar(1 - clamp(0.015 * s.h + (s.small ? 0 : 0.14), 0, 0.4)); this.h.bump(s.small ? Math.min(v, 3) * 0.8 : 6, at, nn, 'tree'); s.r = -1; continue; } }
+      if (s.kind !== 'rock' && (s.small || s.kind === 'tree')) { if (v > (s.small ? 2.4 : s.h * s.h * 0.145)) { this.fell(s, S.vel); S.vel.multiplyScalar(1 - clamp(0.015 * s.h + (s.small ? 0 : 0.14), 0, 0.4)); this.h.bump(s.small ? Math.min(v, 3) * 0.8 : 6, at, nn, 'tree'); s.r = -1; continue; } }
       p.addScaledVector(nn, Math.min(s.r - d, 0.4)); if (S.knock(at, nn, 1, s.kind === 'tree' ? 0.1 : 0.2) > 0.9) this.h.bump(v, at, nn, s.kind === 'tree' ? 'tree' : 'rock');
     }
     this.near = this.near.filter((s) => s.r > 0);

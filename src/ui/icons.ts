@@ -36,6 +36,8 @@ const drop: Draw = (k) => P('M16 3C22 12 26 16 26 21A10 9 0 0 1 6 21C6 16 10 12 
 const egg: Draw = (k) => P('M16 3C23 3 27 14 27 20a11 9 0 0 1-22 0C5 14 9 3 16 3Z', k.c) + P('M16 3C10 3 6 13 6 20c3-1 7-9 10-17Z', k.hi) + L('M15 4l3 6-4 4 4 5-2 5', k.ln, 1.5) + P('M18 10l6-2 2 7-7 1Z', k.ln, 'opacity=".6"');
 const plate: Draw = (k) => P('M5 9C12 3 20 3 27 9L25 22 16 29 7 22Z', k.c) + L('M7 12c6-5 12-5 18 0 M8 17c5-4 11-4 16 0 M10 22c4-3 8-3 12 0', k.hi, 1.6);
 const gland: Draw = (k) => P('M12 4h8l-1 6c7 3 9 9 6 14-4 6-14 6-18 0-3-5-1-11 6-14Z', k.c) + O(13, 19, 3, k.hi) + O(19.5, 22, 1.8, k.hi) + L('M13 4v5 M19 4v5', k.lo, 1.4);
+const pearl: Draw = (k) => P('M4 17C4 9 28 9 28 17L16 29Z', '#8d8078') + L('M16 28 8 14 M16 28V12 M16 28 24 14', '#6b5f59', 1.2) + O(16, 15, 6.2, k.c) + O(14, 12.8, 2, '#ffffff');
+const sponge: Draw = (k) => P('M7 28C4 20 6 13 9 6c3-2 5 0 5 4 2-4 7-5 9-1 3 6 4 13 2 19Z', k.c) + [[11, 9], [20, 11], [10, 17], [16, 20], [22, 19], [13, 25], [20, 26]].map(([x, y]) => O(x!, y!, 1.7, k.lo)).join('');
 const page: Draw = (k) => R(6, 4, 20, 24, 2, k.c) + P('M6 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3H6Z', k.hi) + L('M10 14h12 M10 18h9 M10 22h11', '#f3eee6', 1.5, 'opacity=".85"');
 const chart: Draw = (k) => P('M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3Z', k.c) + P('M12 5l8 3v19l-8-3Z', k.lo, 'opacity=".45"') + L('M7 20c4-6 7 1 10-5s4-3 7-5', k.hi, 1.5, 'stroke-dasharray="2.4 2.4"') + L('M22 9l3.4 3.4 M25.4 9 22 12.4', '#ff8a70', 1.7);
 const patch: Draw = (k) => `<g transform="rotate(-38 16 16)">${R(2.5, 10.5, 27, 11, 5, k.c)}${R(11, 10.5, 10, 11, 0, k.hi)}${O(14, 14, 0.9, k.lo)}${O(18, 14, 0.9, k.lo)}${O(14, 18, 0.9, k.lo)}${O(18, 18, 0.9, k.lo)}${O(6.5, 16, 0.9, k.lo)}${O(25.5, 16, 0.9, k.lo)}</g>`;
@@ -43,9 +45,13 @@ const shield: Draw = (k) => R(8, 5, 16, 23, 3, '#4a4d55') + R(8, 5, 16, 4, 2, '#
 const can: Draw = (k) => P('M7 9h14l4 4v15H7Z', k.c) + P('M7 9h3v19H7Z', k.hi) + L('M10 9V5h8v4', k.lo, 2.4) + L('M11 14l10 10 M21 14 11 24', k.lo, 1.8) + P('M21 9l4 4 2.4-2.4-3.4-3Z', k.hi);
 const bomb: Draw = (k) => R(7, 11, 5.6, 17, 1.6, k.c) + R(13.2, 11, 5.6, 17, 1.6, k.c) + R(19.4, 11, 5.6, 17, 1.6, k.c) + [7, 13.2, 19.4].map((x) => R(x + 0.8, 11, 1.4, 17, 0.7, k.hi)).join('') + R(6, 17, 20, 4, 0.8, '#2b2a2e') + L('M16 11C16 6 20 8 21 4', '#cfc9bd', 1.4) + O(21.4, 3.8, 1.8, '#ffd28a');
 
+const saddle: Draw = (k) => P('M4 9c4 0 5 4 11 4s8-4 9-8c3 0 5 2 4 5-2 5-5 9-8 10l-9 1C7 20 4 15 4 9Z', k.c) + P('M4 9c4 0 5 4 11 4s8-4 9-8l2 1c-1 5-5 10-11 10S6 14 4 9Z', k.hi, 'opacity=".5"') + L('M14 20v6M12 26h5v3h-5Z', k.lo, 1.6);
+const bags: Draw = (k) => R(3, 12, 11, 15, 3, k.c) + R(18, 12, 11, 15, 3, k.c) + P('M3 13h11v6H3ZM18 13h11v6H18Z', k.hi, 'opacity=".55"') + L('M9 12C10 4 22 4 23 12M8.5 19v4M23.5 19v4', k.lo, 1.8);
+const lantern: Draw = (k) => L('M11 8a5 5 0 0 1 10 0', k.lo, 1.8) + R(9, 8, 14, 3, 1, k.lo) + R(10, 11, 12, 13, 2, k.c) + O(16, 17.5, 3.6, k.hi) + R(9, 24, 14, 3, 1, k.lo);
+const cloth: Draw = (k) => P('M5 7 26 4 28 23 8 28Z', k.c) + L('M6 11 26.5 8M7.5 23.5 27.6 19.5', k.hi, 2) + L('M9 18l3-3 3 2 3-3 3 2 3-3', k.lo, 1.6);
 const DRAWN: Record<string, Draw> = {
   iron: lump, copper: nuggets, silicate: slab, frost: crystal, sulphur: crystal, titanium: lump, cobalt: nuggets, gold: nuggets, uranium: lump, lumen: crystal, voidglass: crystal,
-  scrapmetal: gear, wiring: wire, circuit: board, powercell: cell, coil, shard, idol, mask, keystone: key, songbox: box, fibre: leaf, berry, resin: drop, egg, chitin: plate, gland, log: page, chart, patch, charge: shield, fuelcan: can, bomb,
+  scrapmetal: gear, wiring: wire, circuit: board, powercell: cell, coil, shard, idol, mask, keystone: key, songbox: box, fibre: leaf, berry, seagrape: berry, pearl, sponge, resin: drop, egg, chitin: plate, gland, log: page, chart, patch, charge: shield, fuelcan: can, bomb, saddle, panniers: bags, beastlamp: lantern, blanket: cloth,
 };
 const KIND: Record<string, Draw> = { ore: lump, salvage: gear, relic: shard, living: leaf, data: page, supply: cell };
 /** The markup of a picture, 32 by 32, for anything on the list of items; things nobody has drawn yet get one that suits their kind. */

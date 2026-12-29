@@ -3,6 +3,7 @@ import type { Outfitting } from '../game/outfit';
 import { RECIPES, SUIT, nextOf } from '../universe/bench';
 import { ITEM, ITEMS, type ItemKind } from '../universe/items';
 import { offer, sellKind, sellOne, taste, worthOf } from '../universe/pawn';
+import { ROVER_PARTS, fitPart, roverNeeds, roverOf, whyNotFit } from '../universe/rover';
 import type { Port } from '../universe/trade';
 import { el } from './dom';
 import { icon } from './icons';
@@ -42,6 +43,12 @@ export function packPage(d: Dealings, o: Outfitting, b: Bits): HTMLElement[] {
       const n = nextOf(d.p, p), l = S[p.id], why = o.whyNotImprove(p.id);
       return el('li', '', el('div', 'grow', el('b', '', p.name), el('span', 'desk-pips', ...p.levels.map((_, i) => el('i', i < l ? 'on' : ''))), el('span', '', n ? `${p.gives(l + 1)}. ${p.note}` : `${p.gives(l)}. As good as it gets.`), n ? needs(P, n) : null),
         n ? b.act('Fit', () => { if (o.improve(p.id)) b.tell(p.name, p.gives(l + 1)); }, why, why ? '' : 'primary') : null);
+    })),
+    el('h3', '', 'Improve the rover'),
+    el('ul', 'desk-list', ...ROVER_PARTS.map((p) => {
+      const l = roverOf(d.p).parts[p.id], n = roverNeeds(d.p, p.id), why = whyNotFit(d.p, p.id);
+      return el('li', '', el('div', 'grow', el('b', '', p.name), el('span', 'desk-pips', ...p.levels.map((_, i) => el('i', i < l ? 'on' : ''))), el('span', '', n ? `${p.gives(l + 1)}. ${p.note}` : `${p.gives(l)}. As good as it gets.`), n ? needs(P, n) : null),
+        n ? b.act('Fit', () => { if (fitPart(d.p, p.id)) { d.earn(0); b.tell(p.name, p.gives(l + 1)); } }, why, why ? '' : 'primary') : null);
     })));
   return [el('div', 'pack', left, bench)];
 }

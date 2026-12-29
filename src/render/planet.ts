@@ -13,6 +13,7 @@ import { LAMPS, makeLit, makeScars, terrainMaterial, type LitUniforms } from './
 import type { PlanetView, QualitySpec } from './pipeline';
 import { SCARS } from './shaders/scar';
 import type { SharedTextures } from './textures';
+import { SeaFrame, optics, seaUniforms } from './undersea';
 
 let sharedIndex: THREE.BufferAttribute | null = null;
 const getIndex = () => (sharedIndex ??= new THREE.BufferAttribute(chunkIndex(), 1));
@@ -59,6 +60,7 @@ export class PlanetBody {
   private flora: FloraKit | null = null;
   private chunks = 0;
   private spec: QualitySpec;
+  private sea = new SeaFrame();
 
   constructor(readonly def: PlanetDef, starColor: THREE.Color, starLum: number, private tex: SharedTextures, spec: QualitySpec) {
     this.spec = spec;
@@ -121,7 +123,7 @@ export class PlanetBody {
       atmo: !!a, ocean: !!o, cloud: !!c, giant: this.giant,
       waterCol: new THREE.Color(...(o?.color ?? [0, 0, 0])), absorb: new THREE.Vector3(...(o?.absorb ?? [0, 0, 0])), wave: o?.wave ?? 0,
       skyAmb: sky, starAmb: new THREE.Color(0.07, 0.08, 0.115),
-      scars: this.scarU, cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
+      under: seaUniforms(o), scars: this.scarU, cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
     };
   }
 
@@ -226,6 +228,12 @@ export class PlanetBody {
     v.toLocal.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(tmpQ.copy(this.quat).invert()));
     const m = (a: number) => a - Math.floor(a / VOL_PERIOD) * VOL_PERIOD;
     v.camTile.set(m(local.x), m(local.y), m(local.z));
+    if (this.def.ocean) {
+      const wet = alt < 0.6 && detail;
+      if (wet || (alt < 60 && detail)) v.under.uBed.value = -this.heightAt(tmpA.copy(local).normalize());
+      if (wet) this.sea.follow(local, this.quat, v.under);
+      if (alt < 0 && detail) { const o = optics(this.def.ocean); this.lit.uSea.value.set(...o.down, 1); } else this.lit.uSea.value.w = 0;
+    }
 
     this.lit.uPC.value.copy(this.group.position).applyMatrix4(viewRot);
     this.lit.uSunV.value.copy(this.sunDir).applyMatrix4(viewRot);
@@ -285,7 +293,7 @@ export class PlanetBody {
     }
     if (n.mesh) {
       const rad = n.mesh.geometry.boundingSphere!.radius;
-      const far = Math.sqrt(Math.max(0, 2 * R * Math.max(0, n.h + 1500)));
+      const far = Math.sqrt(Math.max(0, 2 * R * Math.max(this.def.ocean ? 200 : 0, n.h + 1500)));
       n.mesh.visible = n.dist - rad < horizon + far;
       if (n.mesh.visible) this.chunks++;
     }
@@ -306,7 +314,8 @@ export class PlanetBody {
     g.setAttribute('aMat', new THREE.BufferAttribute(r.mat, 4, true));
     g.setAttribute('aTile', new THREE.BufferAttribute(r.tile, 3));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
-    n.h = clamp(r.maxH, 0, 9000) * (n.level > 3 ? 1 : 0);
+    // Sea bed counts from where it is, or a diver would be shown the coarse version of what is under them.
+    n.h = clamp(r.maxH, this.def.ocean ? -9000 : 0, 9000) * (n.level > 3 ? 1 : 0);
     const mesh = new THREE.Mesh(g, this.mat!);
     mesh.position.set(...r.center);
     mesh.receiveShadow = n.level >= this.maxLevel - 3;

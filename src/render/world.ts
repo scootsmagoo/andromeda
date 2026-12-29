@@ -142,6 +142,9 @@ export class World {
   }
 
   /** Lines everything up for a camera at `pos` looking along `quat`. */
+  private dry = new THREE.Vector4();
+  /** Metres of sea over the camera, 0 in the dry. */
+  get deep() { const n = this.nearest; return n?.def.ocean && !this.sealed ? Math.max(0, -n.view.alt) : 0; }
   /** How far into a town the camera is, 0 to 1. */
   town = 0;
   private spot = new THREE.Vector3();
@@ -158,6 +161,7 @@ export class World {
     this.town = over < 9000 ? inTown(this.nearest, this.nearest.toLocal(pos, this.spot)) * smoothstep(9000, 2500, over) : 0;
     this.lit.uTown.value = this.self.uTown.value = this.nearest.lit.uTown.value = this.town;
     this.lit.uPR.value = this.nearest.lit.uPR.value;
+    this.lit.uSea.value.copy(this.nearest.lit.uSea.value); this.self.uSea.value.copy(this.sealed ? this.dry : this.nearest.lit.uSea.value);
     this.lit.uAtmoH.value = this.nearest.lit.uAtmoH.value;
     for (const k of ['uPC', 'uSunV', 'uSunE', 'uTau', 'uSkyAmb', 'uStarAmb'] as const) (this.self[k].value as THREE.Vector3).copy(this.lit[k].value as THREE.Vector3);
     this.self.uPR.value = this.lit.uPR.value;
@@ -170,6 +174,7 @@ export class World {
       for (const q of this.fx.children) if (q instanceof FxFollow && q.visible) { q.visible = false; this.hid.add(q); }
       this.self.uSunE.value.set(0, 0, 0); this.self.uSkyAmb.value.set(0, 0, 0); this.self.uStarAmb.value.set(this.sealed.r, this.sealed.g, this.sealed.b);
     }
+    else if (this.deep > 0.12) { for (const q of this.fx.children) if (q instanceof FxFollow && !q.wet && q.visible) { q.visible = false; this.hid.add(q); } }
     else if (this.hid.size) { for (const q of this.hid) q.visible = true; this.hid.clear(); }
     this.sky.box.visible = this.sky.points.visible = this.star.group.visible = !this.sealed;
     this.pool.pump();
@@ -260,7 +265,9 @@ export class World {
     const near = 1 - smoothstep(n.def.radius * 0.02, n.def.radius * 0.35, alt);
     const day = smoothstep(-0.12, 0.22, mu);
     // In town the eye settles on the shady side of the street.
-    const ground = 2.3 * (1 - day) + (0.6 + 0.14 * this.town) * day;
+    let ground = 2.3 * (1 - day) + (0.6 + 0.14 * this.town) * day;
+    // The eye opens as the light goes with depth, as it does at dusk.
+    if (this.deep > 0) ground += (1.9 - ground) * (1 - Math.exp(-this.deep * n.lit.uSea.value.y * 0.75)) * day;
     const base = 0.36 + 0.2 * this.indoors;
     const target = this.sealed && this.eye !== null ? this.eye : base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
@@ -281,6 +288,11 @@ export class World {
 
   draw() {
     this.renderer.info.reset();
+    if (this.deep > 0) {
+      const u = this.nearest.view.under, L = this.lamp, on = L.intensity > 0;
+      u.uTorch.value.set(L.position.x, L.position.y, L.position.z, L.intensity);
+      if (on) { const d = this.spot.copy(L.target.position).sub(L.position).normalize(); u.uTorchD.value.set(d.x, d.y, d.z, Math.cos(L.angle)); }
+    }
     this.pipe.render(this.scene, this.fx, this.camera, this.views(), this.time);
   }
 

@@ -246,7 +246,7 @@ export class Touch {
     this.place(w);
     if (!w && L.held) L.release(V());
     if (!w && (this.ring || this.wind >= 0)) this.stop();
-    L.update(dt, w);
+    L.update(dt, w, w?.pos ?? this.c.riding?.pos);
     this.fly(dt, w); this.glow(dt, w);
     this.act = null;
     if (!w) return;

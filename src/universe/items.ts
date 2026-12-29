@@ -35,11 +35,18 @@ export const ITEMS: readonly Item[] = [
   it('egg', 'Empty egg', 'living', 48, [0.5, 0.46, 0.36], 'Whatever was in it has left. Probably.'),
   it('chitin', 'Chitin plate', 'living', 44, [0.16, 0.1, 0.08], 'Its last owner put up an argument.'),
   it('gland', 'Venom gland', 'living', 95, [0.3, 0.5, 0.08], 'Do not squeeze.', 0.3),
+  it('pearl', 'Pearl', 'living', 85, [0.72, 0.68, 0.66], 'The best thing anybody ever did about an itch.'),
+  it('sponge', 'Sponge', 'living', 12, [0.62, 0.36, 0.08], 'An animal. It has never let that worry it.'),
+  it('seagrape', 'Sea grapes', 'living', 9, [0.14, 0.4, 0.12], 'They pop. That is most of the appeal.'),
   it('log', 'Data log', 'data', 40, [0.1, 0.3, 0.42], 'Somebody’s last entry. They misspelt it.', 0.4),
   it('chart', 'Survey chart', 'data', 130, [0.3, 0.34, 0.4], 'Marks a place. Does not say why.', 0.3),
   it('patch', 'Repair patch', 'supply', 45, [0.55, 0.5, 0.44], 'Goes over the hole. Mends the android under it.'),
   it('charge', 'Shield charge', 'supply', 60, [0.12, 0.4, 0.75], 'One good shield, in a tin.', 0.6),
   it('fuelcan', 'Jet fuel', 'supply', 30, [0.55, 0.2, 0.04], 'Fills the jetpack. Do not drink.'),
+  it('saddle', 'Saddle', 'supply', 160, [0.26, 0.12, 0.05], 'Fits anything with a back, after some discussion.'),
+  it('panniers', 'Saddlebags', 'supply', 90, [0.24, 0.2, 0.12], 'Room for lunch, and for whatever it digs up.'),
+  it('beastlamp', 'Saddle lamp', 'supply', 110, [0.7, 0.42, 0.14], 'So that others can see you coming, and it can see where.', 0.5),
+  it('blanket', 'Saddle blanket', 'supply', 60, [0.42, 0.1, 0.06], 'Woven by an android. Very even.'),
   it('bomb', 'Blasting charge', 'supply', 90, [0.6, 0.12, 0.04], 'For rock. Mostly for rock.', 0.2),
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i])) as Record<string, Item>;

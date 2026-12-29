@@ -147,14 +147,14 @@ export default async (page, shot, base, args) => {
     await look('hurt');
     const m = await go('J', async () => { await tap('KeyJ'); return { hull: G.armed.kit.hull, patches: G.pack.count('patch'), toasts: toasts() }; });
     ok('J mends', m?.hull === 92);
-    await go('Y', async () => { await tap('KeyY'); return { open: G.desk.isOpen, tab: G.desk.tab }; });
+    await go('Tab', async () => { await tap('Tab'); return { open: G.desk.isOpen, tab: G.desk.tab }; });
     await shot('pack-page');
     const press = (t) => page.evaluate((t) => { const b = [...document.querySelectorAll('.desk-body li, .desk-body article')].find((e) => e.querySelector('b')?.textContent === t)?.querySelector('button'); if (!b || b.disabled) return `no: ${b?.title}`; b.click(); return document.querySelector('.desk-news').textContent; }, t);
     for (const t of ['Shield charge', 'Blasting charges', 'Repair patch', 'Two ship missiles', 'Hot loads', 'Cutter lens', 'Scanner dish']) console.log(t, await press(t));
     await go('after', () => ({ pack: pack(), suit: G.save.purse.suit, mags: G.armed.kit.mags }));
     await page.evaluate(() => (document.querySelector('.desk-body').scrollTop = 420)); await shot('pack-page-2');
     ok('things were made and fitted', await page.evaluate(() => G.save.purse.suit.cutter === 1 && G.pack.count('bomb') >= 2));
-    await page.keyboard.press('KeyY'); ok('Y shuts it', !(await page.evaluate(() => G.desk.isOpen)));
+    await page.keyboard.press('Tab'); ok('Tab shuts it', !(await page.evaluate(() => G.desk.isOpen)));
     ok('and it is all in the save', await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('andromeda.save')).purse; return p.suit.cutter === 1 && p.pack.bomb >= 2; }));
   }
   if (on('sell')) {

@@ -13,6 +13,7 @@ import { FxFollow, SlowWork, sdfMesh, type SdfJob } from './life-mesh';
 import { SMALL_NOTES, airNote, choose, groundNote, podNote } from './life-notes';
 import { SKIN_GLOW, SKIN_NORMAL, SKIN_PARS, SKIN_ROUGH } from './life-skin';
 import { Jellies, SHADE_FRAG, Titans } from './life-sky';
+import { seaFolk } from './life-deep';
 import { Fireflies, Flutters, Hoppers } from './life-small';
 import { Foam, Pods, Shoals, type PodSpec, type SwimShape } from './life-water';
 import { patchLit } from './lit';
@@ -156,19 +157,22 @@ export class Life {
     const small = (k: keyof typeof SMALL_NOTES, r: Rng) => choose(SMALL_NOTES[k], r, used);
     const size = (a: number, b: number) => a * Math.pow(b / a, rng.next()) * Math.pow(9.8 / g, 0.18);
 
+    const under = () => { if (this.sea) seaFolk(this, new Rng(hash32(def.seed, 0x5ea11fe)), coat, hsl(glowHue, 0.75, 0.55), (make) => enlist(make(salt))); };
+
     if (!lush) {
       // Hard places keep two or three of the stubborn.
       const cold = def.type === 'ice', day: Hours = def.type === 'desert' ? 'dusk' : 'any';
       beast(rng.pick(cold ? ['heavy', 'dainty'] : ['sprawler', 'dome', 'heavy'] as Arche[]), { size: size(0.8, 1.9), group: [2, 6], often: 0.34, habitat: 'any', hours: 'any' });
       const next = rng.int(0, 3);
       if (next === 0) enlist(new Peepers(this, new Rng(rng.seed()), coat(rng), salt));
-      else if (next === 1) bird({ size: size(0.8, 2.2), plan: 'soarer', group: [1, 2], alt: [50, 130], lands: false, often: 0.6, hours: 'any' });
+      else if (next === 1) bird({ size: size(1.5, 3.8), plan: 'soarer', group: [1, 2], alt: [50, 130], lands: false, often: 0.6, hours: 'any' });
       else beast(rng.pick(['hopper', 'sprawler', 'scuttler'] as Arche[]), { plan: 'small', size: size(0.25, 0.5), group: [1, 4], often: 0.4, habitat: 'any', hours: day, burrows: rng.chance(0.6), fast: 6 });
       if (room > 0) {
         if (def.type === 'toxic') enlist(new Jellies(this, new Rng(rng.seed()), coat(rng), salt));
         else if (rng.chance(0.5)) enlist(new Titans(this, new Rng(rng.seed()), this.titanCoat(coat(rng)), salt));
         else beast('cat', { plan: 'hunter', size: size(0.6, 1), group: [1, 2], often: 0.16, hunts: 2.4, habitat: 'any', hours: 'any', fast: 6.5, shy: 6, voice: 0.25 });
       }
+      under();
       return;
     }
 
@@ -190,7 +194,7 @@ export class Life {
       () => beast(rng.pick(['dainty', 'heavy', 'hopper'] as Arche[]), { plan: 'crag', size: size(0.55, 1), group: [3, 7], often: 0.4, habitat: 'crag', fast: 4.5 }),
       () => beast(rng.pick(['dome', 'sprawler', 'heavy'] as Arche[]), { size: size(0.6, 1.5), group: [1, 3], often: 0.34, habitat: 'any', hours: rng.pick(['any', 'day'] as Hours[]), fast: 2.6, shy: 4, voice: 0.2 }),
       () => beast(rng.pick(['dainty', 'sprawler', 'hopper'] as Arche[]), { size: size(0.5, 1.2), group: [2, 5], often: 0.4, habitat: 'wood', hours: rng.pick(['night', 'dusk'] as Hours[]), fast: 5 }),
-      () => bird({ size: size(1.4, 3), plan: 'soarer', group: [1, 3], alt: [55, 150], lands: false, often: 0.7, voice: 0.3 }),
+      () => bird({ size: size(2.1, 4.4), plan: 'soarer', group: [1, 3], alt: [55, 150], lands: false, often: 0.7, voice: 0.3 }),
       () => bird({ size: size(0.3, 0.7), group: [8, 22], hours: rng.pick(['night', 'dusk'] as Hours[]), lands: false, alt: [8, 30] }),
       () => { const r = new Rng(rng.seed()); enlist(new Murmuration(this, coat(r), r, small('murmur', r), salt)); },
       () => bird({ size: size(0.16, 0.45), darts: true, group: [3, 8], alt: [1.6, 3.6], lands: false, often: 0.6, voice: 0.2 }),
@@ -212,6 +216,9 @@ export class Life {
     { const r = new Rng(rng.seed()); enlist(new Flutters(this, coat(r), r.range(0.1, 0.22), small('flutter', r), salt)); }
     { const r = new Rng(rng.seed()); enlist(new Fireflies(this, hsl(glowHue, 0.75, 0.6), small('firefly', r), salt)); }
     { const r = new Rng(rng.seed()); enlist(new Hoppers(this, coat(r), r.range(0.07, 0.14), small('hopper', r), salt)); }
+    // Last, so that nobody else is any different for it: something overhead that is big enough to have opinions about.
+    if (rng.chance(wild ? 0.75 : 0.45) && !this.species.some((s) => s.plan === 'soarer')) bird({ size: size(2.5, 4.4), plan: 'soarer', group: [1, 3], alt: [55, 150], lands: false, often: 0.7, voice: 0.3 });
+    under();
   }
   // -------------------------------------------------------------------------------------------
   // For whoever comes with a gun.
@@ -251,6 +258,8 @@ export class Life {
     return { a, b: mixRgb(a, [0.02, 0.016, 0.014], 0.7), belly: mixRgb(c.belly, a, 0.3), glow: c.glow };
   }
 
+  /** Every kind here, for whoever wants to meet one. */
+  get everyone(): readonly Species[] { return this.root.visible ? this.species : []; }
   get kinds(): { plan: string; name: string; note: string }[] {
     return this.species.map((s) => ({ plan: s.plan, name: s.name, note: s.note }));
   }

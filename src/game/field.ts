@@ -7,6 +7,7 @@ import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
 import { Sites, type Site } from '../universe/sites';
 import type { CitySite } from '../universe/terrain';
 import { tangents } from '../render/life-mesh';
+import type { Life } from '../render/life';
 import { Rng } from '../core/rng';
 import type { Armed } from './armed';
 import type { Audio } from './audio';
@@ -22,6 +23,8 @@ import type { Pack } from './pack';
 import type { Touch } from './touch';
 import { litter } from './loose';
 import { LAYERS, PLACES } from './places';
+import type { Mates } from './mates';
+import type { Mount } from './ride';
 import type { Walker } from './walker';
 
 type V3 = THREE.Vector3;
@@ -57,6 +60,7 @@ export interface Layer {
   quarry?: Quarry;
   /** The player pressed F. Returns a few words if there was something to say. */
   scan?(feet: V3): string | null;
+  /** Keys of its own to mention while on foot. */ prompts?(): [string, string][];
 }
 /** One site, built. It exists while the player is within reach of it and is thrown away after, so what matters goes in `c.done`. */
 export interface Place extends Layer { readonly site: Site }
@@ -97,12 +101,17 @@ export interface Ctx {
   /** Into a room that is reached from `site`, and back out to where they came in. */
   enter(room: Room, site: Site): void; leave(): void;
   readonly room: Room | null;
+  /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
+  /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean };
+  /** Whoever of the crew is walking about with the player, as drawn. */ readonly mates: Mates | null;
+  /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void;
   /** Companions who will join a fight, for `FightOptions.allies`. */
   party(at: { pos: V3; face: V3 }): Ally[];
   /** Whether something at a site has been done for good, and doing it. Any short word: 'crate2', 'boss'. */
   has(site: Site, what: string): boolean; done(site: Site, what: string): void;
   /** Puts a site in the player's log, the first time they really get there. */
   found(site: Site, note: string): void;
+  /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
@@ -259,6 +268,7 @@ export class Field {
   // ---- For the ground, the display and the weapons. Planet axes.
 
   collide(p: V3, r: number) { for (const l of this.all()) l.collide?.(p, r); }
+  prompts(): [string, string][] { return this.inside ? [] : this.layers.flatMap((l) => l.prompts?.() ?? []); }
   floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }

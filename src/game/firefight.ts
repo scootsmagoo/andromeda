@@ -3,6 +3,7 @@ import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { properName } from '../universe/names';
 import { BREACH_BLAST, FRAME, GUARDS, SMALL_ARM, SMALL_ARMS, type ArmId, type GuardKind, type GuardRank, type SmallArm } from '../universe/smallarms';
+import { wetted } from '../universe/wetarms';
 import type { Footing } from './footing';
 import type { MateLook } from './mates';
 import { PARTS, Wreck, type Limb } from './gore';
@@ -106,8 +107,9 @@ export class GroundArena implements Arena, Frame {
   /** Into the footing's axes. */
   private out(x: number, y: number, z: number) { return this.a.set(x, y, z).applyQuaternion(this.q0).add(this.p0); }
   floor(x: number, y: number, z: number): number | null {
-    const p = this.out(x, y, z), f = this.on.floor(p);
-    return f === -Infinity ? null : y + Math.max(f, this.on.sea) - this.on.height(p);
+    const p = this.out(x, y, z), f = this.on.floor(p), h = this.on.height(p);
+    // From under water the sea is not in the way of anything.
+    return f === -Infinity ? null : y + (h < -1.4 ? f : Math.max(f, this.on.sea)) - h;
   }
   collide(p: V3, r: number) {
     this.on.collide(this.b.copy(this.out(p.x, p.y, p.z)), r);
@@ -646,8 +648,10 @@ export class Firefight {
 
   // ---- Claude's side
 
+  /** Shots go through water, and not far. */
+  wet = false;
   private shoot(dt: number, inp: FightInput) {
-    const a = this.arm;
+    const a = this.wet && this.arm ? wetted(this.arm) : this.arm;
     this.kick = Math.max(0, this.kick - dt * (3 + this.kick * 5));
     this.cool -= dt;
     this.swapT -= dt;

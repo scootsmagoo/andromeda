@@ -14,6 +14,10 @@ You need not go alone. Nine people around the galaxy are looking for a ship. Hir
 
 Every world with ground under it has things to do on it. Press F on foot or low over the ground and the places nearby are marked: ruins with a lock to work out and a vault under them, shrines, caves with something living in them, nests to close, raider camps, crashed ships, silent outposts, escape pods, geysers, bones and glowing groves. Get closer and they are yours to search. In between there is ore: with no weapon out, hold the left button on a rock and follow the bright seam. What you find goes in your pack (Tab), where it can be used, made into missiles, repairs and suit parts, or sold over a counter. Nearly anything loose can be picked up with X and thrown.
 
+You do not have to walk. Every ship carries a rover: press L on foot and it is dropped beside you, with six wheels, jets for jumping, a winch, a rack for cargo and a roof tool that cuts ore or shoots. It can be upgraded, your crew ride in the back, and survey posts out in the wild have timed courses for it. Or make a friend. Walk up slowly to anything big enough to sit on, with something it likes to eat, get on, and stay on. After that it has a name, comes when you whistle, can be saddled and loaded, lives in a paddock at your colony or rides along in the hold, and if it has wings, it flies.
+
+And most seas can be swum in, right down to the bottom. The deeper you go the darker it gets and the more your plates complain, until better ones are made. Your ship floats and carries a sled with a harpoon and a sonar. Down there are kelp and coral, pearls, sunken ships with something still in the strong room, domes where people live or used to, and trenches with something very large at the bottom.
+
 Or stay put. Walk to a spot you like on almost any world, press C, and claim it. Then build: a landing pad, habitats, greenhouses, a mine, a market, a statue of yourself. Settlers fly in, take jobs, complain and stay. The colony earns while you are away, freighters buy what it makes, and sooner or later raiders notice the lights.
 
 Cities have a column of light over them, and an old quarter beside every port: shops with somebody minding each, gardens, city farms, a bar, a night house, and a laundry that is not a laundry. People there want favours done, from snails to house calls. Any car in the street is yours to take, and all of them fly.
@@ -59,8 +63,12 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
 | Y, middle mouse | Flares, for a missile that is after you | X | Pick up something loose, or put it down. Hold left mouse to throw it |
 | Fly near | Take aboard a canister from a wreck | Hold left mouse | No weapon out: cut ore |
-| | | Tab, Y | Your pack: use, make, improve |
+| | | Tab | Your pack: use, make, improve |
 | | | J | Patch yourself up |
+| | | L | Call the rover. In it: W, S, A, D drive, Shift rushes, Space jumps, C is the handbrake, left mouse uses the roof tool and Q changes it, X winches, G sounds the horn, R rights it, V changes the view, H does the lights, E gets out |
+| | | Y | Whistle for your beasts. Beside one, tell it to wait or to come along |
+| | | E at a beast | Get on, if it lets you. A and D lean while it makes up its mind. Then W and S, the mouse to turn, Shift to gallop, Space to jump. With wings, Space climbs and C dives |
+| | | In the sea | Space goes up, C down, H is the lamp. On the sled, Shift is faster, left mouse the harpoon, X the sonar |
 | | | C | Claim land. On your own land, build |
 | | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out. Walls are hard, lamp posts are not, and a car that starts burning is a car to leave |
 | O | Journal: the story and your crew | O | The same |
@@ -126,6 +134,11 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Wildlife** (`src/render/life*.ts`). Each living world gets its own species: herds, hunters, flyers and swimmers, with bodies and gaits grown from the seed. They breathe, flinch, bleed, fall and hold a grudge.
 - **Being hit** (`src/game/ragdoll.ts`, `falls.ts`, `bystanders.ts`). Anybody knocked off their feet becomes fifteen joints and the bones between them until they get up. Townspeople get up after a while unless the harm was too much; those who do not are about again once you have gone away. Children are never hit: they are too quick. Weapons see wildlife, people and cars as one list of targets, and constables see weapons. Blood can be turned off in the settings.
 - **Weapons** (`src/universe/smallarms.ts`, `src/game/firefight.ts`, `munitions.ts` for things that fly, bounce and burn; `src/universe/arms.ts`, `src/game/combat.ts`, `src/render/ordnance.ts` for ships).
+- **Anything with a seat** (`src/game/ride.ts`). One way to get on, steer, look round and get off. Rovers, beasts and the sled each only say how they move.
+- **The rover** (`src/game/rover*.ts`, `src/universe/rover.ts`, `src/render/rover-*.ts`). A body on six springs with tyres that grip, slide and leave tracks. It is stepped finely enough to stay out of the ground at any frame rate, and tests drive it.
+- **Beasts** (`src/universe/beasts.ts`, `src/game/beast.ts`, `ranch.ts`, `taming.ts`, `src/render/steed.ts`, `tack.ts`). The ones you ride are the ones that were grazing there. Their size, gait, wings and temper come from the species, and the ones you keep are in the save.
+- **Under water** (`src/game/swimming.ts`, `diving.ts`, `afloat.ts`, `sled.ts`, `src/render/undersea.ts`, `seabed.ts`, `life-deep.ts`). Light is lost by colour and by depth, so each sea has its own. What grows on the bottom is strewn round the swimmer from the seed.
+- **Places under the sea** (`src/game/places/coral.ts`, `sunken.ts`, `deep.ts`, `dome.ts`). Planned as plain data first, so tests can check that every room can be reached.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Gore** (`src/game/gore.ts` for the rules, `src/render/gore.ts` for the mess). Every part of somebody keeps its own tally of harm and comes off when that is enough; the living can lose arms, the rest is for the dead. A lost limb is a mask on the bones that the shader leaves out, and the limb is a second figure with the mask turned round. "Blood and gore" in the settings switches all of it off. Children and companions are never touched.
 - **Giving up** (`firefight.ts`). Crews who surrender kneel, or run if they see another prisoner shot. They can be killed; companions will not do it for you.
@@ -149,6 +162,10 @@ SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
 SHOTS=shots node tools/shot.mjs tools/gore.mjs scatter rail disc breacher
 SHOTS=shots node tools/shot.mjs tools/war.mjs lock missiles neutral shots flares scoop mayday air helmlock guns shop duel bounty battle flag quiet burn die reload
+SHOTS=shots node tools/shot.mjs tools/rover.mjs look terran race sea
+SHOTS=shots node tools/shot.mjs tools/beasts.mjs ride
+SHOTS=shots node tools/shot.mjs tools/dive.mjs terran ship,sled
+SHOTS=shots node tools/shot.mjs tools/sunken.mjs reef
 SHOTS=shots node tools/shot.mjs tools/looks.mjs terran:3:0.5:0 ice:200:0.3:0:1:peak
 SKY=small SHOTS=shots Q=medium node tools/shot.mjs tools/artpass.mjs space cruise fast wood shore dusk bare step
 ```

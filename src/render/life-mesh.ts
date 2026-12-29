@@ -222,6 +222,8 @@ export function tangents(up: THREE.Vector3): [THREE.Vector3, THREE.Vector3] {
 
 /** Rides along with a planet inside the effects scene, whatever order things are updated in. */
 export class FxFollow extends THREE.Group {
+  /** Belongs under water: everything else that floats about is not drawn while the eye is. */
+  wet = false;
   constructor(private src: THREE.Object3D) {
     super();
     this.matrixAutoUpdate = false;

@@ -161,6 +161,9 @@ export class Mile extends Grim {
     k.glow(RED, 4).quad([-9, 0.013, -115.94], [72, 0.013, -115.94], [72, 0.013, -116.06], [-9, 0.013, -116.06]);
     this.lift('Main Street', 22, -108.1, Math.PI); Object.assign(this.lifts.at(-1)!, { p: [19.4, 0, -111.6], d: [-0.79, 0, -0.61] });
     (['Bridge', 'Garden', 'Engine room'] as const).forEach((s, i) => this.lift(null, 31 + i * 9, -108.1, Math.PI, ['BRIDGE', 'GALLERY', 'GREAT GUN'][i]!, s));
+    // The end wall has somebody on it who has been watching the lifts for years.
+    k.mat(PLATE, K.hull, 9).box(-12, 0, -116, 3.4, 1.7, 5, 0.12); this.red(-10.26, 1.5, -116, 0.05, 0.08, 5, 7); this.block(-12, -116, 3.4, 5, 1.7); statue(k, -12.2, 1.7, -116, 8.4, -Math.PI / 2); this.lamp(-6, 8.5, -116, COLD, 46, 13); for (const e of [-1, 1]) pennant(k, -13.8, 11.6, -116 + e * 5, 2.6, 6.6, Math.PI / 2);
+    for (const x of [-7, 0, 7]) { pennant(k, x, 11.6, -108.15, 2.6, 6.6, Math.PI); this.lamp(x, 7.5, -112, COLD, 24, 9); }
     // The long wall opposite: the device, a statue, the device, until it has sunk in.
     for (const [i, x] of [24, 38, 52, 66, 80].entries()) {
       if (i % 2) { k.mat(PLATE, K.hull, i).box(x, 0, z1 + 1.7, 4, 1.5, 3, 0.12); this.red(x, 1.3, z1 + 3.22, 4, 0.08, 0.05, 7); this.block(x, z1 + 1.6, 4, 3.2, 1.5); statue(k, x, 1.5, z1 + 1.7, 8.2, Math.PI); this.lamp(x, 8.5, z1 + 6.5, COLD, 46, 12); for (const s of [-1, 1]) pennant(k, x + s * 4.6, 10.6, z1 + 0.12, 2, 6.4, 0); }

@@ -396,8 +396,8 @@ export class Command {
     return {
       pick: (p, rng: Rng, post) => {
         const place = s.whereIs(p);
+        if (s.citadel) return enlist(place ?? 'hangar', rng, post);
         if (!place) return -1;
-        if (s.citadel) return enlist(place, rng, post);
         let l = lists.get(place as Place);
         if (!l) lists.set(place as Place, (l = r.whoIsHere(place as Place, hour, alert)));
         return l.length ? rng.pick(l).id : -1;

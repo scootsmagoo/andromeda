@@ -13,7 +13,7 @@ import { K, type Livery, type Prof, type Signs } from './stationkit';
 const COLD: Rgb = [0.78, 0.9, 1], RED: Rgb = [1, 0.07, 0.035], GREEN: Rgb = [0.2, 1, 0.42], EMBER: Rgb = [1, 0.32, 0.07], BLACK: Rgb = [0.026, 0.027, 0.032], SLATE: Rgb = [0.105, 0.11, 0.127], PALE: Rgb = [0.19, 0.195, 0.215], RIB: Rgb = [0.055, 0.057, 0.066];
 
 /** A hall lit like the city, with nobody on parade in it. */
-abstract class Grand extends Vast {
+export abstract class Grand extends Vast {
   readonly muster: Muster = { cohorts: [], sentries: [], round: null };
   constructor(_: Livery, signs: Signs, seed: number) { super(signs, seed); }
   /** Square-edged ring about Y: middle radius, half its width, half its height. */

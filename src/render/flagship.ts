@@ -552,7 +552,7 @@ export class Flagship implements Deck {
 
   /** Lamps go down in the evening so the children know. */
   private dim(c: Cabin) {
-    const h = ((this.hour % 24) + 24) % 24, night = 1 - smoothstep(5.5, 7.5, h) * (1 - smoothstep(20, 22.5, h)), dusk = smoothstep(17, 19.5, h) * (1 - night), t = c.u.uDim!.value as THREE.Color, k = c.zone === 'engine' || DEEP(c.zone) || (this.grim && c.zone === 'decks') ? 0 : c.zone === 'bridge' ? 0.25 : 1;
+    const h = ((this.hour % 24) + 24) % 24, night = 1 - smoothstep(5.5, 7.5, h) * (1 - smoothstep(20, 22.5, h)), dusk = smoothstep(17, 19.5, h) * (1 - night), t = c.u.uDim!.value as THREE.Color, k = c.zone === 'engine' || DEEP(c.zone) || this.grim ? 0 : c.zone === 'bridge' ? 0.25 : 1;
     t.setRGB(lerp(1, 0.4, night * k) - dusk * 0.12 * k, lerp(1, 0.42, night * k) - dusk * 0.24 * k, lerp(1, 0.55, night * k) - dusk * 0.36 * k);
     if (c.zone === 'engine') c.u.uBurn!.value = 0.55 + 0.4 * Math.max(0, this.spool) + 0.07 * Math.sin(this.time.value * 2.3) + 0.04 * Math.sin(this.time.value * 7.1);
     if (c.zone === 'citadel') c.u.uBurn!.value = 0.8 + 0.16 * Math.sin(this.time.value * 1.1) + 0.05 * Math.sin(this.time.value * 5.3);

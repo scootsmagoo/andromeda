@@ -111,7 +111,7 @@ interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Ar
 interface Who { body: number; head: number; size: number; hair: Rgb }
 const HAIRS: Rgb[] = [[0.012, 0.01, 0.009], [0.03, 0.019, 0.012], [0.07, 0.04, 0.02], [0.16, 0.09, 0.04], [0.32, 0.2, 0.09], [0.17, 0.05, 0.02], [0.02, 0.018, 0.02]], DYED: Rgb[] = [[0.05, 0.12, 0.2], [0.24, 0.04, 0.1], [0.04, 0.15, 0.1]], GREYS: Rgb[] = [[0.3, 0.3, 0.3], [0.5, 0.49, 0.47], [0.16, 0.155, 0.15]];
 const DUTY = ['m-jacket', 'm-vest', 'm-work', 'm-suit', 'f-suit', 'f-work', 'f-tee'], PLAY = ['m-tee', 'm-stripes', 'm-vest', 'm-work', 'f-tee', 'f-midi', 'f-skirt', 'f-work'];
-const SMART = [[], ['m-double', 'm-suit', 'f-suit'], ['m-jacket', 'm-suit', 'f-suit']];
+const SMART = [[], ['m-suit'], ['m-jacket', 'm-suit']];
 const NEAR = 11, MID = 42;
 
 /** Draws people who have a face. `Crowd` decides who, where and what they are doing. */
@@ -358,10 +358,10 @@ export class Figures {
     };
     // Even odds first, then clothes: there are more frocks than suits. Frocks are for days off.
     const known = KNOWN.get(seed), sex = known?.sex ?? (h(5) < 0.5 ? 'male' : 'female');
-    const body = pick(P.bodies, 1, (p) => (this.smart[i] ? SMART[this.smart[i]!]!.includes(p.name) : young ? PLAY.includes(p.name) : uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
-    const dark = tone < 0.1, head = pick(P.heads, 2, (p) => p.cast === set && p.sex === B.sex, (p) => (known?.old && !young ? (p as HeadPart).old : !young || !(p as HeadPart).old), (p) => set > 2 || ((p as HeadPart).race === 'african') === dark), H = P.heads[head]!;
+    const body = pick(P.bodies, 1, (p) => (this.smart[i] ? SMART[this.smart[i]!]!.includes(p.name) : young ? PLAY.includes(p.name) : uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => !!this.smart[i] || p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
+    const dark = tone < 0.1, head = pick(P.heads, 2, (p) => p.cast === set && p.sex === (this.smart[i] ? sex : B.sex), (p) => (known?.old && !young ? (p as HeadPart).old : !young || !(p as HeadPart).old), (p) => set > 2 || ((p as HeadPart).race === 'african') === dark), H = P.heads[head]!;
     const hair = H.old ? GREYS[Math.floor(h(3) * 2)]! : cast === 4 ? ([0.36, 0.38, 0.42] as Rgb) : cast === 3 ? HAIRS[3 + Math.floor(h(3) * 3)]! : h(4) > 0.94 ? DYED[Math.floor(luck * 3)]! : HAIRS[Math.floor(h(3) * (H.race === 'caucasian' ? 6 : 2.6))]!;
-    return (this.who[i] = { body, head, size: (this.shoulder[cast]! / B.joints[6]![1]!) * (B.sex === 'female' && cast < 3 ? 0.945 : 1), hair });
+    return (this.who[i] = { body, head, size: (this.shoulder[cast]! / B.joints[6]![1]!) * ((this.smart[i] ? sex : B.sex) === 'female' && cast < 3 ? 0.945 : 1), hair });
   }
   /** Metres one round of steps takes slot `i` at `v` metres a second, both in their own size. */
   round(i: number, v: number) { const w = this.who[i]; return w ? gait(this.P.moves, this.P.bodies[w.body]!.frame.leg, v / w.size, this.luck[i]!).round * w.size : 1.4; }

@@ -557,7 +557,7 @@ export class Game {
           }
           this.locals.traffic?.calm();
           if (s === this.command.ship) {
-            this.hud.announce(s.def.name, `${this.command.morale.label}. ${this.command.roster!.crew} crew and ${this.command.roster!.people.length - this.command.roster!.crew} family aboard.`);
+            this.hud.announce(s.def.name, this.command.ship?.citadel ? 'Four million aboard, and nobody late for work.' : `${this.command.morale.label}. ${this.command.roster!.crew} crew and ${this.command.roster!.people.length - this.command.roster!.crew} family aboard.`);
             this.done('dock');
             this.moor();
             break;
@@ -2951,7 +2951,7 @@ export class Game {
     else if (this.saga.vault?.inside) h.setPlace(this.saga.vault.deck.def.name, 'Seventy thousand years without a visitor');
     else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, `Under ${d.name}`);
     else if (deck && deck === this.boarding.deck?.def) h.setPlace(deck.name, `${this.boarding.ship!.kind}. ${this.boarding.guest ? 'You are a guest' : this.boarding.won ? 'Nobody is arguing' : 'You were not invited'}`);
-    else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? `Your command. ${c.morale.label}` : this.whoseDeck(deck));
+    else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? c.ship?.citadel ? 'Your command. Everybody obeys' : `Your command. ${c.morale.label}` : this.whoseDeck(deck));
     else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);
     else if (yours) h.setPlace(yours.name, `Your ${tierName(yours.folk.length).toLowerCase()} on ${d.name}. ${yours.folk.length === 1 ? 'One settler' : `${yours.folk.length} settlers`}`);
     else h.setPlace(close ? d.name : this.world.sys.star.name, close ? typeLabel(d) : `${starDescription(this.world.sys.star.kind)}, ${this.world.sys.planets.length} worlds`);
@@ -3114,7 +3114,7 @@ export class Game {
     if (this.cabin.inside) return had('cabin') ? '' : (this.walker!.pos.distanceTo(this.cabin.home!.seat.pos) > 9 && this.done('cabin'), this.hands.aboard.length ? 'Your crew are about somewhere. The ship looks after itself while you are up' : 'All yours. There are bunks for a crew, if you find people looking for a ship');
     if (this.saga.vault?.inside) return '';
     if (this.walker) {
-      if (this.aboard) return this.command.ship?.deep ? (had('orders') ? '' : 'Four million people live here and do as they are told. C gives orders') : had('talk') ? '' : 'Eleven hundred people live here. Press E near one to talk';
+      if (this.aboard) return this.command.ship?.citadel ? (had('orders') ? '' : 'Four million people live here and do as they are told. C gives orders') : had('talk') ? '' : 'Eleven hundred people live here. Press E near one to talk';
       if (this.walker.on.station && this.walker.on.station === this.boarding.deck) return this.boarding.guest ? (had('visit') ? '' : 'Have a look round. They would rather you left the crates alone') : had('fight') ? '' : 'Left button fires, right button aims, R reloads. The number keys or the wheel change weapon';
       if (this.field.inside) return '';
       if (this.walker.on.station) return !had('counter') ? 'Shops have people in them now. Follow the markers and press E at a counter' : had('talk') ? '' : 'The long hall with the windows is through the side doors. Press E near someone to talk';

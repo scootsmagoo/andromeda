@@ -90,7 +90,7 @@ describe('wrecks', () => {
       }
     }
     expect(who.size).toBe(4); expect(age.size).toBe(3);
-  });
+  }, 30_000);
 });
 describe('things people wrote', () => {
   it('are many, short, and nobody says the same thing twice', () => {

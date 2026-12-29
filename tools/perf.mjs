@@ -2,6 +2,8 @@
 // Run a dev server, then: SKY=small node tools/shot.mjs tools/perf.mjs [space station town flight wild bridge boulevard fight]   PROFILE=1 names the dearest functions, PROFILE=spikes what the slow frames were doing. Run it alone.
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
+  // The same start every time, so that two builds can be compared.
+  await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
   const { go, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p), cdp = await page.context().newCDPSession(page);
   await page.evaluate(async () => { 
     window.home = G.world.sys.star.pos;
@@ -15,7 +17,7 @@ export default async (page, shot, base, args) => {
       mute(false); I.autoReset = true; T.sort((a, b) => a - b); const q = (k) => F(T[Math.floor(k * (T.length - 1))]);
       return { mean: F(T.reduce((a, b) => a + b, 0) / T.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), calls: Math.max(...calls), Mtris: F(tris / 1e6), KBframe: F(grew / 1024 / T.length, 0), slow: slow.join(' ') };
     };
-    window.townOf = async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); const L = starsNear(home, 600).sort((a, b) => a.seed - b.seed); for (const s of L) if (generateSystem(s).planets.some((p) => p.cities.length)) { G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => q.city && /^[pc]\d/.test(q.key)); if (m) return m; } };
+    window.townOf = async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); for (let n = 0; n < 12; n++, G.start(true)) for (const s of starsNear(G.world.sys.star.pos, 120)) if (generateSystem(s).planets.some((p) => p.cities.length)) { G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => q.city && /^[pc]\d/.test(q.key)); if (m) return m; } };
   });
   const time = async (n, setup, how) => {
     if (!want(n)) return;

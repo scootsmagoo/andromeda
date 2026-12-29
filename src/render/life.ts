@@ -13,6 +13,7 @@ import { FxFollow, SlowWork, sdfMesh, type SdfJob } from './life-mesh';
 import { SMALL_NOTES, airNote, choose, groundNote, podNote } from './life-notes';
 import { SKIN_GLOW, SKIN_NORMAL, SKIN_PARS, SKIN_ROUGH } from './life-skin';
 import { Jellies, SHADE_FRAG, Titans } from './life-sky';
+import { seaFolk } from './life-deep';
 import { Fireflies, Flutters, Hoppers } from './life-small';
 import { Foam, Pods, Shoals, type PodSpec, type SwimShape } from './life-water';
 import { patchLit } from './lit';
@@ -156,6 +157,8 @@ export class Life {
     const small = (k: keyof typeof SMALL_NOTES, r: Rng) => choose(SMALL_NOTES[k], r, used);
     const size = (a: number, b: number) => a * Math.pow(b / a, rng.next()) * Math.pow(9.8 / g, 0.18);
 
+    const under = () => { if (this.sea) seaFolk(this, new Rng(hash32(def.seed, 0x5ea11fe)), coat, hsl(glowHue, 0.75, 0.55), (make) => enlist(make(salt))); };
+
     if (!lush) {
       // Hard places keep two or three of the stubborn.
       const cold = def.type === 'ice', day: Hours = def.type === 'desert' ? 'dusk' : 'any';
@@ -169,6 +172,7 @@ export class Life {
         else if (rng.chance(0.5)) enlist(new Titans(this, new Rng(rng.seed()), this.titanCoat(coat(rng)), salt));
         else beast('cat', { plan: 'hunter', size: size(0.6, 1), group: [1, 2], often: 0.16, hunts: 2.4, habitat: 'any', hours: 'any', fast: 6.5, shy: 6, voice: 0.25 });
       }
+      under();
       return;
     }
 
@@ -214,6 +218,7 @@ export class Life {
     { const r = new Rng(rng.seed()); enlist(new Hoppers(this, coat(r), r.range(0.07, 0.14), small('hopper', r), salt)); }
     // Last, so that nobody else is any different for it: something overhead that is big enough to have opinions about.
     if (rng.chance(wild ? 0.75 : 0.45) && !this.species.some((s) => s.plan === 'soarer')) bird({ size: size(2.5, 4.4), plan: 'soarer', group: [1, 3], alt: [55, 150], lands: false, often: 0.7, voice: 0.3 });
+    under();
   }
   // -------------------------------------------------------------------------------------------
   // For whoever comes with a gun.

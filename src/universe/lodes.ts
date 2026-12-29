@@ -100,7 +100,8 @@ export class Lodes {
     for (let i = 0; i < 3; i++) {
       p.copy(middle).multiplyScalar(R).addScaledVector(e, rng.range(-0.42, 0.42) * LODE_CELL).addScaledVector(f, rng.range(-0.42, 0.42) * LODE_CELL).normalize();
       const h = H(p);
-      if ((T.def.ocean && h < 1.6) || (T.def.type === 'molten' && h < 6)) continue;
+      // On dry land, or on the shelf: not in the surf, and not where nobody will ever look.
+      if ((T.def.ocean && h < 1.6 && (h > -4 || h < -140)) || (T.def.type === 'molten' && h < 6)) continue;
       const [x, z] = tangents(p), at = (a: number, b: number) => H(q.copy(p).multiplyScalar(R).addScaledVector(x, a).addScaledVector(z, b).normalize());
       const hs = [at(wide, 0), at(-wide, 0), at(0, wide), at(0, -wide)], low = Math.min(...hs, h), slope = Math.max(...hs, h) - low;
       if (slope > wide * (mother ? 0.7 : 1.1) || T.cityAt(p.x, p.y, p.z, 1.35) || this.taken(p)) continue;

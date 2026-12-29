@@ -362,7 +362,7 @@ export class Rover implements Layer, Mount {
     return !this.cab;
   }
 
-  lamp(L: THREE.SpotLight, lit: boolean, cam: V3, on: Footing) {
+  lamps(L: THREE.SpotLight, lit: boolean, cam: V3, on: Footing) {
     // By night they come on by themselves; H has the last word.
     if (this.litWas !== null && this.litWas !== lit) this.flip = !this.flip; this.litWas = lit;
     const S = this.sim, up = S.up(V()), dark = up.applyQuaternion(on.quat).dot(this.body.sunDir) < 0.06, want = this.alive && dark !== this.flip ? 1 : 0; this.lights = want; const k = roverLamps(this.save.parts.lights);

@@ -1,3 +1,4 @@
+import { rated } from './pressure';
 import { ITEM } from './items';
 
 /**
@@ -7,10 +8,10 @@ import { ITEM } from './items';
 
 // ---- The suit
 
-export type SuitId = 'cutter' | 'reach' | 'cooling' | 'jet' | 'scan' | 'shield';
+export type SuitId = 'cutter' | 'reach' | 'cooling' | 'jet' | 'scan' | 'shield' | 'depth';
 /** How many times each part has been improved. In the save. */
 export type Suit = Record<SuitId, number>;
-export const bareSuit = (): Suit => ({ cutter: 0, reach: 0, cooling: 0, jet: 0, scan: 0, shield: 0 });
+export const bareSuit = (): Suit => ({ cutter: 0, reach: 0, cooling: 0, jet: 0, scan: 0, shield: 0, depth: 0 });
 type Needs = Readonly<Record<string, number>>;
 export interface SuitPart { id: SuitId; name: string; note: string; /** What a level does, in a few words. */ gives(level: number): string; levels: readonly Needs[] }
 /** What each part is good for, by level. */
@@ -20,6 +21,8 @@ export const cutCool = (s: Suit) => [1, 1.4, 2][s.cooling] ?? 1;
 export const jetTank = (s: Suit) => [1, 1.4, 1.9][s.jet] ?? 1;
 export const scanReach = (s: Suit) => [1, 1.6, 2.4][s.scan] ?? 1;
 export const shieldRoom = (s: Suit) => [0, 25, 60][s.shield] ?? 0;
+/** Metres of water it will stand. */
+export const suitDepth = (s: Suit) => rated(s.depth ?? 0);
 const of = (o: Partial<Suit>): Suit => ({ ...bareSuit(), ...o }), pc = (x: number) => `${Math.round((x - 1) * 100)}%`;
 export const SUIT: readonly SuitPart[] = [
   { id: 'cutter', name: 'Cutter lens', note: 'Ground by hand. The beam changes colour, so everybody can tell.', gives: (l) => `Cuts ${pc(cutSpeed(of({ cutter: l })))} faster`, levels: [{ copper: 8, silicate: 10 }, { titanium: 10, cobalt: 6, circuit: 2 }, { lumen: 6, voidglass: 2, coil: 1 }] },
@@ -28,6 +31,7 @@ export const SUIT: readonly SuitPart[] = [
   { id: 'jet', name: 'Jetpack tank', note: 'The same jetpack, with more in it.', gives: (l) => `Flies ${pc(jetTank(of({ jet: l })))} longer`, levels: [{ titanium: 8, scrapmetal: 6, fuelcan: 1 }, { titanium: 16, cobalt: 8, coil: 1 }] },
   { id: 'scan', name: 'Scanner dish', note: 'Hears rocks thinking from further off.', gives: (l) => `Scans ${pc(scanReach(of({ scan: l })))} further on foot`, levels: [{ copper: 8, wiring: 3, silicate: 6 }, { gold: 4, circuit: 4, lumen: 2 }] },
   { id: 'shield', name: 'Shield plates', note: 'Two more plates in the coat, where a lunch would go.', gives: (l) => `${shieldRoom(of({ shield: l }))} more shield`, levels: [{ titanium: 8, uranium: 2, circuit: 1 }, { cobalt: 10, uranium: 5, powercell: 3 }] },
+  { id: 'depth', name: 'Pressure plates', note: 'For androids who hear a nice sound from the bottom of something.', gives: (l) => `Good to ${suitDepth(of({ depth: l }))} m down`, levels: [{ iron: 10, titanium: 4 }, { titanium: 12, pearl: 2, cobalt: 4 }, { cobalt: 12, pearl: 5, voidglass: 1 }] },
 ];
 export const suitPart = (id: SuitId) => SUIT.find((p) => p.id === id)!;
 

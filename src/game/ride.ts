@@ -33,9 +33,11 @@ export interface Mount {
   /** Why they cannot get off just now, if they cannot. */
   stuck?(): string | null;
   prompts?(): [string, string][];
+  /** Where its lamp is and which way that points, system space, and how bright: 1 is what somebody carries. Instead of the player's own, when H has it on. */
+  lamp?(at: V3, dir: V3, on: Footing): number;
   /** The bars at the bottom. */
   gauges?(): Gauges | null;
-  /** With lamps of its own: aims the one real light there is, in place of the rider's. `lit` is what H says, `cam` the camera in system space. */ lamp?(L: THREE.SpotLight, lit: boolean, cam: V3, on: Footing): void;
+  /** With lamps of its own: aims the one real light there is, in place of the rider's. `lit` is what H says, `cam` the camera in system space. */ lamps?(L: THREE.SpotLight, lit: boolean, cam: V3, on: Footing): void;
   /** It is hurt instead of the rider. False passes it on. */
   hurt?(n: number): boolean;
 }

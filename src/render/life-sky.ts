@@ -60,7 +60,7 @@ function gliderJob(s: GliderShape, q: number, fat = 0): SdfJob {
 }
 
 /** Bell, frilled arms and tentacles, as parameters the vertex shader turns into shape. */
-function jellyGeometry(rng: Rng, far: boolean): THREE.BufferGeometry {
+export function jellyGeometry(rng: Rng, far: boolean): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [];
   // position = (angle, distance along the part, side); aPart = (part, random).
   const part: number[] = [];
@@ -146,7 +146,7 @@ const GLIDER_COLOR = /* glsl */ `
     diffuseColor.rgb = c;
   }`;
 
-const JELLY_VERT = /* glsl */ `
+export const JELLY_VERT = /* glsl */ `
   attribute vec4 aPart; attribute vec4 aPose; uniform float uTime, uTail, uDome;
   varying vec3 vP; varying vec3 vN; varying vec4 vQ; varying float vPulse;
   float beat(float t) { float x = fract(t); return smoothstep(0.0, 0.22, x) * (1.0 - smoothstep(0.22, 0.95, x)); }
@@ -189,7 +189,7 @@ const JELLY_VERT = /* glsl */ `
       vN = normalize(-q.xyz); vP = q.xyz; gl_Position = projectionMatrix * q;
     }
   }`;
-const JELLY_FRAG = /* glsl */ `
+export const JELLY_FRAG = /* glsl */ `
   varying vec3 vP; varying vec3 vN; varying vec4 vQ; varying float vPulse;
   uniform vec3 uTint, uTint2; uniform float uGlow, uTime;
   ${LIT_PARS}

@@ -16,6 +16,7 @@ import type { World } from './world';
 export interface AndroidPose {
   /** 0 to 1: both arms out in front, round something; and sitting on something. */ carry?: number; sit?: number;
   /** On something's back: how much, half its width under the legs in metres, whether it is so wide that the legs go out in front, how far they lean out sideways (radians, + left) and forwards, and one hand up. */ ride?: { k: number; wide: number; broad: boolean; lean: number; fore: number; whoop: number } | null;
+  /** Pulled along by the hands, swimming or not. */ tow?: boolean;
   /** m/s over ground. */
   speed: number;
   /** -1 left to 1 right. */
@@ -26,6 +27,7 @@ export interface AndroidPose {
   vy: number;
   jet: boolean;
   swim: boolean;
+  /** Swimming: 0 at the top to 1 under it, the propeller on, and how hard it is trying. */ dive?: number; rush?: number; effort?: number; /** What is in hand works in water. */ wet?: boolean;
   /** Head relative to body, radians. Yaw is positive to the left, pitch positive upwards. */
   lookYaw: number;
   lookPitch: number;
@@ -1161,47 +1163,60 @@ export class Android {
     }
   }
 
-  /** The sea stands 1.35 m above the feet here: float at it, treading or stroking. */
+  private rushed = 0; private work = 0; private sunk = 0;
+  /**
+   * The sea stands 1.35 m above the feet here: float at it, treading or stroking. Under it, long strokes with a glide after each one; in a
+   * hurry the jetpack does the pushing, so the arms go back out of the way and the rest is a wave from the chest to the toes.
+   */
   private swimPose(o: Float32Array, dt: number, time: number, p: AndroidPose) {
-    const go = smoothstep(0.3, 1.8, this.spd) * (p.forward < -0.3 ? 0.35 : 1);
-    this.swimPhase = (this.swimPhase + dt * lerp(0.55, 0.82, go)) % 1;
-    const t = this.swimPhase * TAU, tread = Math.sin(t);
+    // With something in hand to point at things, the body stays more upright and the legs do the work.
+    const go = smoothstep(0.3, 1.8, this.spd) * (p.forward < -0.3 ? 0.35 : 1) * (1 - 0.5 * Math.max(this.grip.drawn, this.cutUp));
+    this.rushed += ((p.rush ?? 0) - this.rushed) * damp(4, dt); this.work += ((p.effort ?? go) - this.work) * damp(5, dt); this.sunk += ((p.dive ?? 0) - this.sunk) * damp(4, dt);
+    const r = this.rushed * go, u = this.sunk, keen = Math.max(this.work, 0);
+    // Nobody pushing: finish the stroke and stay stretched out in the glide of it.
+    const coast = go * (1 - smoothstep(0.05, 0.3, keen)), late = smoothstep(0.66, 0.9, this.swimPhase);
+    this.swimPhase = (this.swimPhase + dt * lerp(lerp(0.55, 0.34, u), 0.82 - 0.2 * u, go) * (1 - 0.97 * coast * late)) % 1;
+    const t = this.swimPhase * TAU, tread = Math.sin(t), wag = time * lerp(5.2, 8.6, r), wave = Math.sin(wag);
     // Breaststroke: pull, gather, shoot, glide.
-    const f = this.swimPhase, pull = smoothstep(0.02, 0.34, f) * smoothstep(0.62, 0.42, f), kick = smoothstep(0.3, 0.52, f) * smoothstep(0.74, 0.58, f);
-    const pitch = lerp(-0.12, -1.28 + 0.16 * pull, go), y = lerp(0.62, 1.16, go) + lerp(0.03 * Math.sin(t * 2), 0.045 * pull, go);
-    o[C.px] = 0;
+    const f = this.swimPhase, pull = smoothstep(0.02, 0.34, f) * smoothstep(0.62, 0.42, f), kick = smoothstep(0.3, 0.52, f) * smoothstep(0.74, 0.58, f), hang = u * (1 - go);
+    const pitch = lerp(-0.12 - 0.2 * hang - 0.05 * hang * Math.sin(time * 0.6), -1.28 + 0.16 * pull * (1 - r) - 0.17 * u + r * 0.075 * Math.sin(wag - 0.9), go), y = lerp(0.62 + 0.12 * hang, 1.16, go) + lerp(0.03 * Math.sin(t * 2), 0.045 * pull * (1 - r) + 0.03 * r * wave, go);
+    o[C.px] = 0.02 * hang * Math.sin(time * 0.43);
     o[C.py] = y - PELVIS_Y;
-    o[C.pz] = lerp(0, 0.35, go);
+    o[C.pz] = lerp(-0.1 * hang, 0.35, go);
     o[C.pPitch] = pitch;
-    o[C.pYaw] = 0;
-    o[C.pRoll] = -0.25 * go * clamp(p.strafe, -1, 1) + 0.03 * Math.sin(time * 0.9);
-    o[C.sPitch] = lerp(-0.05, 0.22 + 0.2 * pull, go);
-    o[C.sYaw] = o[C.sRoll] = 0;
-    o[C.hPitch] = o[C.hYaw] = o[C.hRoll] = 0;
+    o[C.pYaw] = 0.1 * hang * Math.sin(time * 0.31);
+    o[C.pRoll] = -0.25 * go * clamp(p.strafe, -1, 1) + (0.03 + 0.05 * u) * Math.sin(time * 0.9) + 0.09 * r * Math.sin(time * 1.3);
+    o[C.sPitch] = lerp(-0.05 + 0.12 * hang, 0.22 - 0.1 * u + 0.2 * pull * (1 - r) - r * (0.12 + 0.1 * wave), go);
+    o[C.sYaw] = -0.12 * hang * Math.sin(time * 0.31 + 0.6); o[C.sRoll] = 0;
+    // There is a lot to see down here.
+    o[C.hPitch] = 0.12 * u * Math.sin(time * 0.23 + 1); o[C.hYaw] = u * (0.45 - 0.3 * r) * Math.sin(time * 0.37) * Math.sin(time * 0.83 + 0.4); o[C.hRoll] = 0;
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     for (const side of [1, -1]) {
-      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, ph = t + (side > 0 ? 0 : Math.PI);
+      const L = side > 0 ? C.legR : C.legL, A = side > 0 ? C.armR : C.armL, ph = t + (side > 0 ? 0 : Math.PI), beat = Math.sin(wag * lerp(1, 1.25, r) - 1.6 + (side > 0 ? 0 : lerp(Math.PI, 0.7, r)));
+      // Legs that are not kicking keep up a small flutter, from the hip.
+      const flut = u * go * lerp(0.35 * (1 - kick) * (0.3 + 0.7 * keen), 1, r), k = kick * (1 - r);
       // In the pelvis frame, then turned with it.
-      const lx = side * lerp(0.14 + 0.04 * Math.sin(ph), 0.1 + 0.2 * kick * smoothstep(0.62, 0.5, f) + 0.09 * kick, go);
-      const ly = lerp(-0.72 + 0.07 * Math.cos(ph), -0.8 + 0.42 * kick, go), lz = lerp(0.05 + 0.16 * Math.sin(ph), 0.05 + 0.06 * kick, go);
+      const lx = side * lerp(0.14 + 0.04 * Math.sin(ph) + 0.05 * hang, 0.1 + 0.2 * k * smoothstep(0.62, 0.5, f) + 0.09 * k - 0.02 * r, go);
+      const ly = lerp(-0.72 + 0.07 * Math.cos(ph) + 0.06 * hang, -0.8 - 0.075 * u + 0.46 * k + 0.02 * Math.abs(beat) * flut, go), lz = lerp(0.05 + 0.16 * Math.sin(ph) * (1 - 0.35 * hang) + 0.12 * hang, 0.05 - 0.13 * u * (1 - k) + 0.06 * k - 0.15 * beat * flut, go);
       o[L] = lx;
       o[L + 1] = y + ly * cp - lz * sp;
       o[L + 2] = o[C.pz]! + ly * sp + lz * cp;
-      o[L + 3] = lerp(0.7, 0.9 - pitch - 0.7 * kick, go);
-      o[L + 4] = -side * lerp(0.2, 0.15 + 0.5 * kick, go);
-      o[L + 5] = side * lerp(0.45, 0.25 + 0.9 * kick, go);
+      o[L + 3] = lerp(0.7 + 0.35 * hang + 0.2 * hang * Math.cos(ph), 0.9 - pitch - 0.7 * k + 0.3 * beat * flut, go);
+      o[L + 4] = -side * lerp(0.2, 0.15 + 0.5 * k, go);
+      o[L + 5] = side * lerp(0.45, 0.25 + 0.9 * k - 0.15 * r, go);
       o[L + 6] = 0;
-      o[A] = lerp(0.55 + 0.12 * tread, lerp(2.85, 1.25, pull), go);
-      o[A + 1] = lerp(0.75 + 0.25 * Math.sin(t + 0.6), lerp(0.1, 0.72, Math.sin(Math.PI * pull)), go);
-      o[A + 2] = lerp(0.5, 0.3 * pull, go);
-      o[A + 3] = lerp(0.75 - 0.2 * tread, 0.12 + 1.5 * pull * pull, go);
-      o[A + 4] = lerp(-0.3, 0.1, go);
-      o[A + 5] = 0;
-      o[A + 6] = 0.12;
+      const scull = Math.sin(time * 1.9 + side * 0.4), arm = [
+        lerp(0.55 + 0.12 * tread - 0.1 * hang, lerp(lerp(2.85, 1.25, pull), -0.22 + 0.05 * wave, r), go),
+        lerp(0.75 + 0.25 * Math.sin(t + 0.6) * (1 - hang) + 0.14 * scull * hang, lerp(lerp(0.1, 0.72, Math.sin(Math.PI * pull)), 0.2 + 0.03 * wave, r), go),
+        lerp(0.5 + 0.35 * scull * hang, 0.3 * pull * (1 - r), go),
+        lerp(0.75 - 0.2 * tread * (1 - hang) - 0.1 * hang, lerp(0.12 + 1.5 * pull * pull, 0.22, r), go),
+        lerp(-0.3, 0.1, go), 0, 0.12 + 0.12 * u,
+      ];
+      for (let i = 0; i < 7; i++) o[A + i] = arm[i]!;
     }
   }
 
-  private sat = 0;
+  private sat = 0; private towed = 0;
   /** Arms round a crate; and a seat that has been waiting for somebody. */
   private rode = 0; private how: NonNullable<AndroidPose['ride']> | null = null;
   /** Astride: a knee either side and both hands on whatever there is to hold. */
@@ -1220,6 +1235,8 @@ export class Android {
     }
   }
   private handful(o: Float32Array, dt: number, p: AndroidPose) {
+    this.towed += ((p.tow ? 1 : 0) - this.towed) * damp(7, dt);
+    if (this.towed > 0.002) for (const A of [C.armR, C.armL]) { const to = [2.62, 0.08, 0, 0.42, -0.35, 0, 1]; for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, this.towed); }
     const c = p.carry ?? 0;
     if (c > 0.002) { const to = [0.72, 0.1, 0.34, 1.12, 0, 0, 0.5]; for (const A of [C.armR, C.armL]) for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, c); }
     this.sat += ((p.sit ?? 0) - this.sat) * damp(9, dt);
@@ -1266,7 +1283,7 @@ export class Android {
   private drum = 0; private full = 1;
   private shoulder(o: Float32Array, dt: number, p: AndroidPose) {
     this.drum = p.drum ?? 0; this.full = p.full ?? 1;
-    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && !p.swim && !!this.gun;
+    const g = this.grip, swap = !!this.gun && this.next !== this.gun.arm, out = !!p.armed && !swap && (!p.swim || !!p.wet) && !!this.gun;
     g.drawn = clamp(g.drawn + (out ? dt / 0.42 : -dt / 0.34), 0, 1);
     if (swap && g.drawn === 0) this.take();
     const kick = p.kick ?? 0;
@@ -1278,7 +1295,7 @@ export class Android {
     g.raise = Math.max(g.aim, g.hip) * smoothstep(0.4, 1, g.drawn);
     g.yaw += (p.lookYaw - g.yaw) * damp(20, dt);
     g.pitch += ((p.pitch ?? p.lookPitch) - g.pitch) * damp(20, dt);
-    this.cutUp += ((p.cut && !p.swim && !p.armed ? 1 : 0) - this.cutUp) * damp(p.cut ? 13 : 7, dt);
+    this.cutUp += ((p.cut && !p.armed ? 1 : 0) - this.cutUp) * damp(p.cut ? 13 : 7, dt);
     if (this.cutUp > 0.01) {
       o[C.sYaw] = lerp(o[C.sYaw]!, -o[C.pYaw]! * 0.9 + clamp(g.yaw, -1.5, 1.5) * 0.68 + 0.3, this.cutUp);
       o[C.sPitch] = lerp(o[C.sPitch]!, -o[C.pPitch]! * 0.6 + g.pitch * 0.32 - 0.05, this.cutUp);

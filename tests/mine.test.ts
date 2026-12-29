@@ -21,7 +21,7 @@ describe('ore in the ground', () => {
     for (const dir of dirs.slice(0, 6)) {
       const x = a.around(dir, 300).list, y = b.around(dir, 300).list;
       expect(x.map((s) => [s.id, s.ore, s.form, s.units])).toEqual(y.map((s) => [s.id, s.ore, s.form, s.units]));
-      if (d.ocean) for (const s of x) expect(a.terrain.height(s.dir.x, s.dir.y, s.dir.z)).toBeGreaterThan(0);
+      if (d.ocean) for (const s of x) { const h = a.terrain.height(s.dir.x, s.dir.y, s.dir.z); expect(h > 0 || h < -4).toBe(true); }
     }
   });
   it('turns up on any walk of 200 m on open ground', () => {

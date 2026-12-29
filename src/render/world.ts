@@ -105,14 +105,19 @@ export class World {
       this.scene.remove(this.star.group);
       this.star.dispose();
     }
+    this.sky.moveTo(star.pos, star);
+    this.build(star);
+    this.star = new StarBody(this.sys, this.sky.cube.texture);
+    this.scene.add(this.star.group);
+  }
+  /** The worlds again, after something has happened to one of them. The star and the sky are as they were. */
+  rebuild() { this.build(this.sys.star); }
+  private build(star: StarRef) {
     for (const p of this.planets) {
       this.scene.remove(p.group);
       p.dispose();
     }
     this.sys = generateSystem(star);
-    this.sky.moveTo(star.pos, star);
-    this.star = new StarBody(this.sys, this.sky.cube.texture);
-    this.scene.add(this.star.group);
     this.pool.setSystem(this.sys.planets);
     const col = new THREE.Color(...star.color);
     this.planets = this.sys.planets.map((d) => new PlanetBody(d, col, star.lum, this.tex, this.pipe.spec));

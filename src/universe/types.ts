@@ -82,6 +82,8 @@ export interface PlanetDef {
   /** Tones for banded giants. */
   bands: Rgb[];
   tagline: string;
+  /** Set on what is left once a world has been destroyed: what it was, and what is floating about where it stood. */
+  rubble?: { was: string; radius: number; rock: Rgb; crust: Rgb; giant: boolean };
 }
 
 export interface SystemDef {

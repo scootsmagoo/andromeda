@@ -112,8 +112,21 @@ export class Saga {
     const cap = [...capitalStars()].sort((a, b) => distLy(a.star.pos, here.star.pos) - distLy(b.star.pos, here.star.pos))[0]!.star;
     this.meetAt(local.length ? here.star : near?.star ?? cap);
   }
+  /** Wherever they were waiting may not be there any more. They are quick on their feet: they wait somewhere else. */
+  moved() {
+    const s = this.s, star = s.star ? decodeAddress(s.star) : null;
+    if (!star || (s.ch !== 2 && s.ch !== 5 && s.ch !== 3 && s.ch !== 4 && s.ch !== 6) || !s.key || s.key === 'story' || stationPorts(generateSystem(star)).some((p) => p.key === s.key)) return;
+    const was = s.place;
+    this.meetAt(star);
+    this.on.save();
+    this.on.say(`${was} is gone, but the appointment is not`, `You are expected at ${s.place} instead. Nobody is asking questions.`);
+  }
   private meetAt(star: StarRef, kind = '') {
-    const all = stationPorts(generateSystem(star)).filter((p) => p.kind !== 'city' && p.kind !== 'world'), p = all.find((q) => q.kind === kind) ?? all[0]!;
+    const at = (s: StarRef) => stationPorts(generateSystem(s)).filter((p) => p.kind !== 'city' && p.kind !== 'world');
+    // Somebody may have been through with a death star.
+    if (!at(star).length) star = [...this.deals.neighbours.map((n) => n.star), ...capitalStars().map((c) => c.star)].find((s) => at(s).length) ?? star;
+    const all = at(star), p = all.find((q) => q.kind === kind) ?? all[0];
+    if (!p) return;
     Object.assign(this.s, { star: encodeAddress(star), key: p.key, place: p.name, system: star.name });
   }
 

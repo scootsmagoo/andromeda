@@ -5,6 +5,7 @@ import type { Ending } from '../universe/saga';
 import type { Quality } from '../render/pipeline';
 
 export interface Discovery { kind: 'world' | 'creature' | 'plant' | 'star' | 'monolith' | 'city' | 'station' | 'site'; name: string; where: string }
+export interface Pin { star: string; system: string; key: string; name: string; what: string; world: string }
 export interface SaveData {
   v: 1;
   address: string | null;
@@ -13,6 +14,8 @@ export interface SaveData {
   read: string[];
   places: { name: string; address: string; note: string }[];
   hints: string[];
+  /** Places the player wants to come back to, from anywhere. */
+  pins: Pin[];
   quality: Quality;
   volume: number;
   look: number;
@@ -45,7 +48,7 @@ export interface SagaSave {
 export const freshSaga = (): SagaSave => ({ ch: 0, got: false, star: '', key: '', place: '', system: '', read: [], ending: null, over: false });
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], pins: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
 
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {

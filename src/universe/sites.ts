@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cellsAround, tangents } from '../render/life-mesh';
+import { dirToFace, faceDir } from './cubesphere';
 import { Rng, hash32 } from '../core/rng';
 import { properName } from './names';
 import type { Terrain } from './terrain';
@@ -68,7 +69,7 @@ export interface Site {
 /** One site to a square this wide, or none. */
 export const SITE_CELL = 2400;
 /** Whether a world has sites at all. */
-export const explorable = (d: PlanetDef) => d.type !== 'gas' && d.type !== 'icegiant' && d.type !== 'city';
+export const explorable = (d: PlanetDef) => !d.rubble && d.type !== 'gas' && d.type !== 'icegiant' && d.type !== 'city';
 
 /** Finds sites, and remembers the ones it has found. `kinds` limits it to those somebody knows how to build. */
 export class Sites {
@@ -91,13 +92,34 @@ export class Sites {
     if (this.known.size > 4000) this.known.clear();
     return out.sort((a, b) => a.dir.distanceToSquared(dir) - b.dir.distanceToSquared(dir));
   }
-  private found(id: string, middle: THREE.Vector3, seed: number): Site | null {
+  /** Squares along one edge of a face of the world. */
+  get across() { return Math.max(1, Math.ceil((this.terrain.R * Math.PI * 0.5) / SITE_CELL)); }
+  /** Which square a direction is in: the id of whatever is there. */
+  cellOf(d: { x: number; y: number; z: number }) {
+    const n = this.across, c = dirToFace(d.x, d.y, d.z), at = (u: number) => Math.min(n - 1, Math.max(0, Math.floor(((u + 1) / 2) * n)));
+    return `${c.face}.${at(c.u)}.${at(c.v)}`;
+  }
+  /** The same site again from nothing but its id, wherever on the world that is. `want` turns down the wrong kinds before any real work is done. */
+  byId(id: string, want?: (k: SiteKind) => boolean): Site | null {
+    const was = this.known.get(id);
+    if (was !== undefined) return was && (!want || want(was.kind)) ? was : null;
+    const [face, i, j] = id.split('.').map(Number) as [number, number, number], n = this.across;
+    if (!(face >= 0 && face < 6 && i >= 0 && i < n && j >= 0 && j < n) || (!this.bag.length && !this.sea.length)) return null;
+    const dir = new THREE.Vector3(...faceDir(face, ((i + 0.5) / n) * 2 - 1, ((j + 0.5) / n) * 2 - 1, [0, 0, 0])), s = this.found(id, dir, hash32(hash32(this.terrain.def.seed, 0x517e), face, i, j), want);
+    if (s || !want) this.known.set(id, s);
+    return s;
+  }
+  /** Whether this world could have any of a kind at all. */
+  has(kind: SiteKind) { return [...this.bag, ...this.sea].some(([k, w]) => k === kind && w > 0); }
+  private found(id: string, middle: THREE.Vector3, seed: number, want?: (k: SiteKind) => boolean): Site | null {
     const rng = new Rng(seed), T = this.terrain, R = T.R;
     if (!rng.chance(0.82)) return null;
     // A cell with its middle in the water has something in the water, or nothing.
     const wet = !!T.def.ocean && T.height(middle.x, middle.y, middle.z) < -4;
     if (wet ? !this.sea.length : !this.bag.length) return null;
-    const kind = rng.weighted(wet ? this.sea : this.bag), rule = SITE[kind], [lo, hi] = rule.slope, [e, f] = tangents(middle), p = new THREE.Vector3(), q = new THREE.Vector3(), H = (v: THREE.Vector3) => T.height(v.x, v.y, v.z);
+    const kind = rng.weighted(wet ? this.sea : this.bag);
+    if (want && !want(kind)) return null;
+    const rule = SITE[kind], [lo, hi] = rule.slope, [e, f] = tangents(middle), p = new THREE.Vector3(), q = new THREE.Vector3(), H = (v: THREE.Vector3) => T.height(v.x, v.y, v.z);
     let best: { dir: THREE.Vector3; h: number; down: number } | null = null, cost = 0.12;
     for (let i = 0; i < 9; i++) {
       p.copy(middle).multiplyScalar(R).addScaledVector(e, rng.range(-0.33, 0.33) * SITE_CELL).addScaledVector(f, rng.range(-0.33, 0.33) * SITE_CELL).normalize();

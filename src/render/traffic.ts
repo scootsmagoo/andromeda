@@ -65,7 +65,7 @@ export interface Party {
 }
 export interface Skirmish { ids: string[]; /** Ships still in it on each side. */ left(): [number, number]; /** The winning side, once there is one. */ over(): number | null }
 
-type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail' | 'fight';
+type Job = 'lane' | 'arrive' | 'depart' | 'parked' | 'patrol' | 'wing' | 'climb' | 'circle' | 'escort' | 'leave' | 'moored' | 'rail' | 'anchor' | 'ferry' | 'cruise' | 'form' | 'tail' | 'fight' | 'guard';
 const LINGER: ReadonlySet<Job> = new Set(['lane', 'cruise', 'patrol', 'escort', 'leave', 'depart', 'wing']), NOBODY = new THREE.Vector3(1e15, 0, 0);
 export interface Ship extends Contact {
   seed: number;
@@ -120,7 +120,11 @@ export interface Ship extends Contact {
   tow: THREE.Vector3[] | null;
   /** Which axes it was flying in when it was told to stop. */
   home: PlanetBody | null;
+  /** Its place beside the player's own great ship, in that ship's axes, for one that flies with it. `offset` is where it has got to. */
+  ward: THREE.Vector3 | null;
 }
+/** Something with an escort: where it is, and the ball under it that nobody should fly through. */
+export interface Charge { pos: THREE.Vector3; quat: THREE.Quaternion; vel: THREE.Vector3; ball: { centre: THREE.Vector3; r: number } | null }
 interface Fleet { mesh: THREE.InstancedMesh; low: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; instLow: THREE.InstancedBufferAttribute; n: number; nLow: number; key: string; hull: Hull; hot: readonly [number, number, number] }
 interface Mini { mesh: THREE.InstancedMesh; inst: THREE.InstancedBufferAttribute; n: number }
 interface Spark { p: THREE.Vector3; d: THREE.Vector3; v: THREE.Vector3; t: number; size: number }
@@ -160,6 +164,8 @@ function sent(q: THREE.InstancedBufferAttribute, n: number) {
 
 export class Traffic {
   readonly contacts: Contact[] = [];
+  /** What the player's own escort keeps round. Set by the game every frame. */
+  charge: Charge | null = null;
   /** Set by the game every frame. Anyone hostile aims at this while it is alive. */
   player: Player = { id: 'player', pos: V(), vel: V(), radius: 9, side: -2, alive: false };
   /** Shared with the player's guns. Without one, nobody shoots. */
@@ -324,7 +330,7 @@ export class Traffic {
         }
         return Math.sqrt(best);
       }, body, p: p.clone(), v: V(), age: 0, next: 0, station: null, slot: -1, leader: null, goal: V(), leg: 0,
-      top: TOP[cls] * rng.range(0.85, 1.2), accel: ACC[cls], thrust: 0.4, here: 1, going: false, flash: 0, hail: 0, ground: 0, offset: V(), rail: null, lane: null,
+      top: TOP[cls] * rng.range(0.85, 1.2), accel: ACC[cls], thrust: 0.4, here: 1, going: false, flash: 0, hail: 0, ground: 0, offset: V(), rail: null, lane: null, ward: null,
     };
     this.ships.push(s);
     this.contacts.push(s);
@@ -1016,7 +1022,7 @@ export class Traffic {
     if (this.stock.length) { this.fleet(...this.stock.shift()!); this.draw(dt); return; }
     if (this.larder.length) this.fleet(...this.larder.shift()!);
     if (jumped) {
-      for (const s of [...this.ships]) if (!s.fight && !s.held && s.pos.distanceTo(player) > RANGE) this.drop(s);
+      for (const s of [...this.ships]) if (!s.fight && !s.held && !s.ward && s.pos.distanceTo(player) > RANGE) this.drop(s);
     }
     // So does the end of a pulse run. Some let go with us; the rest turn up once we have settled to a speed.
     if (sp > 95e3) { this.pulsed = 0; this.let = false; }
@@ -1055,7 +1061,7 @@ export class Traffic {
     for (let i = this.ships.length - 1; i >= 0; i--) {
       const s = this.ships[i]!;
       if (dt > 0) {
-        if (this.prizes.stopped(s)) this.prizes.rest(s, dt); else if (s.fight) this.war.fly(s, dt); else this.think(s, dt, player, vel);
+        if (s.ward && !s.fight) this.keep(s, dt); else if (this.prizes.stopped(s)) this.prizes.rest(s, dt); else if (s.fight) this.war.fly(s, dt); else this.think(s, dt, player, vel);
         if (s.rail) { /* here, or not, by the timetable */ }
         else if (s.going) {
           s.flash += dt / 1.1;
@@ -1065,9 +1071,10 @@ export class Traffic {
         } else if (s.here < 1 && !(s.job === 'climb' && s.leg < 0 && s.age > 5)) s.here = Math.min(1, s.here + dt * 4);
         s.hail = Math.max(0, s.hail - dt);
       }
+      if (dt > 0 && this.charge?.ball && !s.ward && !s.rail) this.fend(s);
       this.export(s);
       const d = s.pos.distanceTo(player);
-      if ((d > RANGE * 1.2 && !s.fight?.raised && !s.held) || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.drop(s);
+      if ((d > RANGE * 1.2 && !s.fight?.raised && !s.held && !s.ward) || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.drop(s);
     }
     // Formations last, once their leaders have moved.
     if (dt > 0) for (const s of this.ships) if (s.job === 'form' && s.leader && !this.prizes.stopped(s)) { s.age += dt; if (s.leader.going && !s.going) this.warpOut(s); this.form(s, dt); this.export(s); }
@@ -1276,6 +1283,56 @@ export class Traffic {
   scuttle(id: string) { const s = this.ship(id); if (s) { s.dead = true; this.wreck(s); } }
   crewOf(c: Contact): number { return crewOf(c); }
   manifest(c: Contact) { return manifest(c); }
+
+  /** Somebody to fly beside the player's own great ship until told otherwise. `ward` is their place, in its axes. */
+  escort(cls: ShipClass, ward: THREE.Vector3, name: string, kind: string, warp: boolean): Contact {
+    const C = this.charge!, s = this.spawn(cls, 'guard', a.copy(ward).applyQuaternion(C.quat).add(C.pos), null, -2, { variant: cls === 'capital' ? 1 : 0, must: true })!;
+    s.ward = ward.clone(); s.offset.copy(ward); s.own.copy(C.quat); s.name = name; s.kind = kind;
+    this.export(s);
+    if (warp) { s.here = 0; this.spark(s, f.set(0, 0, -1).applyQuaternion(C.quat).clone()); }
+    return s;
+  }
+  /** Beside its charge, or on the way back there. Worked out in the charge's own axes, so that it neither lags nor cuts corners. */
+  private keep(s: Ship, dt: number) {
+    const C = this.charge;
+    if (!C) { s.ward = null; s.job = 'leave'; s.age = 0; s.goal.set(0, 0, -1).applyQuaternion(s.own); return; }
+    this.axes(s, null);
+    s.job = 'guard'; s.age += dt;
+    const go = a.copy(s.ward!).sub(s.offset), d = go.length(), v = Math.min(d * 0.5, s.cls === 'capital' ? 160 : 420);
+    if (d > 60e3) { s.offset.copy(s.ward!); go.set(0, 0, 0); }
+    else if (d > 0.01) { go.multiplyScalar(v / d); s.offset.addScaledVector(go, dt); }
+    if (C.ball) {
+      // Over the horizon of the thing, not through it.
+      b.copy(C.ball.centre).sub(C.pos).applyQuaternion(q1.copy(C.quat).invert()); c.copy(s.offset).sub(b);
+      const r = c.length(), least = C.ball.r + s.radius + 250;
+      if (r < least) s.offset.addScaledVector(c, (least - r) / Math.max(r, 1));
+    }
+    const sway = s.cls === 'capital' ? 0 : 6;
+    s.p.copy(s.offset).add(c.set(Math.sin(s.age * 0.31 + s.seed), Math.sin(s.age * 0.43 + s.seed * 2), 0).multiplyScalar(sway)).applyQuaternion(C.quat).add(C.pos);
+    s.v.copy(go).applyQuaternion(C.quat);
+    if (v > 40) this.face(s, f.copy(s.v).normalize(), damp(1.5, dt)); else s.own.slerp(C.quat, damp(1.2, dt));
+    s.v.add(C.vel);
+    s.thrust += (saturate(0.3 + C.vel.length() / 3000 + v / 500) - s.thrust) * damp(1, dt);
+  }
+  /** After a fight: carries on from where it is. */
+  rejoin(s: Ship) {
+    const C = this.charge;
+    this.axes(s, null);
+    s.job = 'guard'; s.age = 0;
+    if (C) s.offset.copy(s.p).sub(C.pos).applyQuaternion(q1.copy(C.quat).invert());
+  }
+  /** Nobody flies through the ball. */
+  private fend(s: Ship) {
+    const B = this.charge!.ball!, need = B.r + s.radius + 60;
+    this.export(s);
+    const d = a.copy(s.pos).sub(B.centre).length();
+    if (d > need || d < 1) return;
+    a.divideScalar(d);
+    if (s.body) a.applyQuaternion(q1.copy(s.body.quat).invert());
+    s.p.addScaledVector(a, Math.min(need - d, 120));
+    const into = s.v.dot(a);
+    if (into < 0) s.v.addScaledVector(a, -into);
+  }
 
   /** Drops every quarrel with the player. Battles between others go on. */
   calm() { this.war.calm(); }

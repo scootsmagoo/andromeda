@@ -6,13 +6,15 @@ Press N for a list of everywhere people live and pick one. Appear there and you 
 
 Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy one of five bigger ships. Save up enough and there is the Sovereign: a mile of command ship with 1,140 crew, their 436 children, a school, a garden and a bridge you can walk onto. You will want her for the Quiet Engines, ancient stations that wander the galaxy and burn a hole in a planet at each stop, unless somebody stops them.
 
+Or be the problem yourself. For five million credits a shipyard will sell you the Last Word, a death star 22 km across, less if you already own a Sovereign to build it on. It comes with two warships, four gunships and eight fighters that go wherever it goes, fight whoever attacks it and are replaced when lost. Sit in the captain's chair, pick something with T or Tab and press X. Planets, moons, gas giants, stations, fleets and Quiet Engines all go, and stay gone: what is left is a debris field you can fly through, round a lump of hot core you can land on. It asks first. People hear about it, and if anybody lived there somebody comes to discuss it.
+
 Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. If it says no to all of that, fly alongside and hold L: the grapples go across, the airlock gives up, and the crew will be waiting behind it. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Sixteen hand weapons help with the arguing, bought from an armourer or picked up off the deck: some shoot, some burn or freeze, one opens a small black hole and one just makes people float. Eleven kinds of gun fit on a ship, from pulse lasers to a singularity driver, and any you own can be changed in flight.
 
 There is a story, too. A retired surveyor calls about the monoliths, and it goes on from there for six chapters and one of three endings. The journal (O) always says what to do next, and nothing happens if you ignore it.
 
 You need not go alone. Nine people around the galaxy are looking for a ship. Hire them at a port, bring two along on foot or into a fight, and find the rest of them at home: every ship big enough to stand up in has rooms, and you can walk about in yours while the autopilot flies it.
 
-Every world with ground under it has things to do on it. Press F on foot or low over the ground and the places nearby are marked: ruins with a lock to work out and a vault under them, shrines, caves with something living in them, nests to close, raider camps, crashed ships, silent outposts, escape pods, geysers, bones and glowing groves. Get closer and they are yours to search. In between there is ore: with no weapon out, hold the left button on a rock and follow the bright seam. What you find goes in your pack (Tab), where it can be used, made into missiles, repairs and suit parts, or sold over a counter. Nearly anything loose can be picked up with X and thrown.
+Every world with ground under it has things to do on it. The places page (N) sorts all of it: cities, stations, dungeons, fights, wrecks, sights, what is under the sea, battles, and whatever is yours, each with what to do there, how dangerous it is and two ways to be taken to it. Every world is known for a handful of places, marked from orbit by thin beads of light, and the page will find you the nearest cave, ruin or nest on any world in the system, whether or not anybody has been there. On foot a strip along the top shows which way everything is, and F gives it all a name: ruins with a lock to work out and a vault under them, shrines, caves with something living in them, nests to close, raider camps, crashed ships, silent outposts, escape pods, geysers, bones and glowing groves. Get closer and they are yours to search. In between there is ore: with no weapon out, hold the left button on a rock and follow the bright seam. What you find goes in your pack (Tab), where it can be used, made into missiles, repairs and suit parts, or sold over a counter. Nearly anything loose can be picked up with X and thrown.
 
 You do not have to walk. Every ship carries a rover: press L on foot and it is dropped beside you, with six wheels, jets for jumping, a winch, a rack for cargo and a roof tool that cuts ore or shoots. It can be upgraded, your crew ride in the back, and survey posts out in the wild have timed courses for it. Or make a friend. Walk up slowly to anything big enough to sit on, with something it likes to eat, get on, and stay on. After that it has a name, comes when you whistle, can be saddled and loaded, lives in a paddock at your colony or rides along in the hold, and if it has wings, it flies.
 
@@ -55,7 +57,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
 | Q | Fly to the ship picked out and stay beside it | T | Talk to crew beside you. E does too, when it has nothing else to do |
 | J | Pulse drive to the target | H | Lamp |
-| N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
+| N | Places: everything there is to visit, the nearest of any kind, and two ways to be taken there. Arrows move, Enter goes, / searches | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |
 | L | Land, dock with a station or a stopped ship, take off. Hold it beside any ship that refuses you, fighters and ships in dock included, to force the airlock | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
@@ -85,6 +87,8 @@ Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and th
 | `money`, `money 50k` | An endless purse, or just some |
 | `weapons` | Every hand weapon, and every gun on the ship you are flying |
 | `ship`, `ship needle` | The best ship with everything fitted, and the command ship. Or any ship by name |
+| `deathstar` | A death star with its escort, free, and you on its bridge. `moon` and `thatsnomoon` do the same |
+| `restore` | Puts back every planet and station you have destroyed |
 | `fit` | Every upgrade and gun on the ship you are flying |
 | `crew` | All nine hands hired and working |
 | `friends`, `heal`, `kill` | Everybody likes you; everything is mended; everybody hostile nearby is not there any more |
@@ -94,7 +98,7 @@ Trading is done with people. Step out at a station or in a city and look for the
 
 While building: look where it should go, click to place it, Q and E or the wheel to choose, R to turn it, X to take down or mend what you are looking at, C when you are done. The Colonies tab (O) has the accounts.
 
-At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys.
+At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, X fires a death star's main gun if she has one (X again calls it off), V looks from outside and E stands up. Lifts are picked with the number keys.
 
 You can crash. Speed follows altitude, so the ship slows itself as you approach the ground, and it warns you of walls and leans away from them if you let go of the stick. Brushing a building costs paint and shield. Flying into one costs the ship, and most of the building: everybody gets out, and the city sends a bill. Autopilot, landing and taking off are safe. Crashing or being shot down costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
 
@@ -126,6 +130,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Cheats** (`src/game/cheats.ts`, `src/ui/console.ts`). A table of commands, and a line to type them into. The ones that stay on are kept in the save.
 - **Counters** (`src/game/counter.ts`, `keepers.ts`, `src/render/bazaar.ts`). Whoever stands behind one is the same person every visit, and remembers you.
 - **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.
+- **The death star** (`src/universe/deathstar.ts`, `lost.ts`, `src/render/battlemoon.ts`, `sunder.ts`, `src/game/ruin.ts`). Systems are still worked out from their address; what has been destroyed is a short list in the save, laid over the top, which is why `restore` can put it all back.
 - **Quiet Engines** (`src/universe/breaker.ts`, `src/render/breaker*.ts`, `src/game/doom.ts`). They follow fixed routes from star to star. The scars they leave are cut into the terrain itself.
 - **The story** (`src/universe/saga.ts`, `src/game/saga.ts`, `vault.ts`, `src/render/archive*.ts`). The words are data, and the places in them are picked from wherever you are.
 - **Crew** (`src/universe/hands.ts`, `src/game/hands.ts`, `mates*.ts`). Each has a trade that helps the ship, a past to tell and a place they like to sit. They only ever walk the way they face.
@@ -138,6 +143,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **The rover** (`src/game/rover*.ts`, `src/universe/rover.ts`, `src/render/rover-*.ts`). A body on six springs with tyres that grip, slide and leave tracks. It is stepped finely enough to stay out of the ground at any frame rate, and tests drive it.
 - **Beasts** (`src/universe/beasts.ts`, `src/game/beast.ts`, `ranch.ts`, `taming.ts`, `src/render/steed.ts`, `tack.ts`). The ones you ride are the ones that were grazing there. Their size, gait, wings and temper come from the species, and the ones you keep are in the save.
 - **Under water** (`src/game/swimming.ts`, `diving.ts`, `afloat.ts`, `sled.ts`, `src/render/undersea.ts`, `seabed.ts`, `life-deep.ts`). Light is lost by colour and by depth, so each sea has its own. What grows on the bottom is strewn round the swimmer from the seed.
+- **Finding places** (`src/universe/finder.ts`, `src/game/atlas.ts`, `src/ui/atlas.ts`, `compass.ts`). A site can be worked out from its square of the map alone, so nothing has to be visited to be found. The looking is done a millisecond at a time.
 - **Places under the sea** (`src/game/places/coral.ts`, `sunken.ts`, `deep.ts`, `dome.ts`). Planned as plain data first, so tests can check that every room can be reached.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Gore** (`src/game/gore.ts` for the rules, `src/render/gore.ts` for the mess). Every part of somebody keeps its own tally of harm and comes off when that is enough; the living can lose arms, the rest is for the dead. A lost limb is a mask on the bones that the shader leaves out, and the limb is a second figure with the mask turned round. "Blood and gore" in the settings switches all of it off. Children and companions are never touched.
@@ -155,6 +161,7 @@ SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
 SHOTS=shots node tools/shot.mjs tools/cities.mjs travel drive-city quarter-city people favour-noodles
+SHOTS=shots node tools/shot.mjs tools/atlas.mjs page find trips orbit walk
 SHOTS=shots node tools/shot.mjs tools/impact.mjs house mid tower scrape safe back
 SHOTS=shots node tools/shot.mjs tools/crash.mjs
 SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean
@@ -162,6 +169,7 @@ SHOTS=shots node tools/shot.mjs tools/traffic.mjs
 SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
 SHOTS=shots node tools/shot.mjs tools/gore.mjs scatter rail disc breacher
 SHOTS=shots node tools/shot.mjs tools/war.mjs lock missiles neutral shots flares scoop mayday air helmlock guns shop duel bounty battle flag quiet burn die reload
+SHOTS=shots node tools/shot.mjs tools/deathstar.mjs yard bridge world people ship station engine jump reload restore
 SHOTS=shots node tools/shot.mjs tools/rover.mjs look terran race sea
 SHOTS=shots node tools/shot.mjs tools/beasts.mjs ride
 SHOTS=shots node tools/shot.mjs tools/dive.mjs terran ship,sled

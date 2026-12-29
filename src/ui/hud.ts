@@ -3,8 +3,9 @@ import { mapBox } from './minimap';
 import './hud.css';
 import { el, fmtDist, fmtSpeed } from './dom';
 import { Gunsight } from './gunsight';
+import { pictogram, type BlipKind } from './glyphs';
 
-export interface Marker { key: string; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'pick' | 'call' | 'ship' | 'lead' | 'doom' | 'can'; /** Metres across the middle, for brackets that fit what is in them. */ size?: number; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
+export interface Marker { key: string; /** Drawn in place of the usual square, for what has a picture of its own. */ icon?: BlipKind; pos: THREE.Vector3; label: string; sub?: string; kind: '' | 'target' | 'moon' | 'poi' | 'aim' | 'job' | 'person' | 'foe' | 'pick' | 'call' | 'ship' | 'lead' | 'doom' | 'can' | 'site'; /** Metres across the middle, for brackets that fit what is in them. */ size?: number; /** Its own colour, for places that belong to somebody. */ css?: string; edge?: boolean }
 
 /** The state of the ship, for the bars. Each is 0 to 1. */
 export interface Gauges { shield: number; hull: number; energy: number; missiles: number | null; /** Said under the bars, instead of the missiles. */ note?: string; /** What the third bar is. */ power: string; hot: boolean; /** What the rack holds, how far along the next one is, and the flares. */ rack?: { most: number; print: number; flares: number; flareMost: number } }
@@ -77,7 +78,7 @@ export class Hud {
   private stripL = el('ol');
   private strip = el('div', 'hud-strip', el('div', '', this.stripT, this.stripW), this.stripP, this.stripL);
   private stripKey = '';
-  private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement }>();
+  private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement; icon?: BlipKind }>();
   private layer = el('div');
   private bannerTimer = 0;
   private readTimer = 0;
@@ -307,6 +308,8 @@ export class Hud {
       }
       e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
       e.root.style.color = m.css && (m.kind !== 'target' || m.key === 'quiet') ? m.css : '';
+      if (e.icon !== m.icon) { e.root.querySelector('.pict')?.remove(); if (m.icon) e.root.prepend(pictogram(m.icon)); e.icon = m.icon; }
+      e.root.classList.toggle('iconed', !!m.icon);
       e.root.classList.toggle('sized', !!m.size);
       if (m.size) {
         e.root.style.setProperty('--r', `${Math.max(17, Math.min(innerHeight * 0.36, ((m.size * 0.8) / deep / ty) * innerHeight * 0.5)).toFixed(1)}px`);

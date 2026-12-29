@@ -45,7 +45,7 @@ export async function play(page, shot, base) {
      */
     window.site = async (kind, o = {}) => {
       let n = o.nth ?? 0;
-      const { Terrain } = await import('/src/universe/terrain.ts'), { PLACES } = await import('/src/game/places/index.ts');
+      const { Terrain } = await import('/src/universe/terrain.ts'), { PLACES } = await import('/src/game/places/index.ts'), { landing } = await import("/src/game/field.ts");
       for (const { s, sys } of worlds()) for (const [i, d] of sys.planets.entries()) {
         if (!explorable(d) || (o.type && d.type !== o.type) || (o.air && !d.atmosphere)) continue;
         const all = new Sites(new Terrain(d), Object.keys(PLACES)); let got = null;
@@ -53,9 +53,9 @@ export async function play(page, shot, base) {
         if (!got) continue;
         if (g.walker) { g.board?.(); await run(0.2); }
         if (g.world.sys.star.seed !== s.seed) g.arrive(s, i); await run(0.5);
-        const b = w.planets[i], R = b.def.radius, f = g.flight, spot = g.field.landing(got, b), at = new V(spot.x, spot.y, spot.z);
+        const b = w.planets[i], R = b.def.radius, f = g.flight, spot = landing(got, b), at = new V(spot.x, spot.y, spot.z);
         hour(b, got.dir, o.sun ?? 0.55);
-        g.put({ key: `f${got.id}`, name: got.name, kind: got.hint, pos: at.clone().multiplyScalar(R).applyQuaternion(b.quat).add(b.pos), radius: 0, body: b, city: spot }, true);
+        g.put({ key: `f${i}:${got.id}`, name: got.name, kind: got.hint, pos: at.clone().multiplyScalar(R).applyQuaternion(b.quat).add(b.pos), radius: 0, body: b, city: spot }, true);
         const t = await until(() => f.mode === 'landed', 90); if (f.mode !== 'landed') return ['did not land', f.mode, t];
         if (g.talk.isOpen) await tap('Escape'); await tap('KeyE'); await until(() => g.mode === 'foot', 12);
         const m = got.dir.clone().multiplyScalar(R + got.h), away = g.walker.pos.clone().sub(m).normalize(), e = level(away, m);

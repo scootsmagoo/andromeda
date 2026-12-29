@@ -1,0 +1,122 @@
+import * as THREE from 'three';
+import type { PlanetBody } from '../render/planet';
+import type { World } from '../render/world';
+import { nearest, notable, progress, work, type Progress } from '../universe/finder';
+import { Sites, explorable, type Site, type SiteKind } from '../universe/sites';
+import { landing, spotKey } from './field';
+import type { Mark } from './flight';
+
+const V = () => new THREE.Vector3();
+interface Entry { mark: Mark; site: Site; body: PlanetBody }
+interface Job { gen: Generator<void, unknown>; out?: unknown; done?: boolean; body?: PlanetBody }
+export interface Found { key: string; site: Site; body: PlanetBody }
+/** How many places somebody can have asked after before the first is forgotten. */
+const PICKED = 12;
+
+/**
+ * Knows what there is to find on every world of this system, whether or not anybody has been there: a few places each world is
+ * known for, and the nearest of any kind when asked. Works in crumbs of a millisecond or so, never all at once.
+ */
+export class Gazetteer {
+  private books = new Map<PlanetBody, Sites>();
+  /** What a world is known for, by its seed. Kept from system to system, since it never changes. */
+  private known = new Map<number, Site[]>();
+  private listed = new Map<PlanetBody, Entry[]>();
+  private all = new Map<string, Entry>();
+  private picked: string[] = [];
+  private jobs: Job[] = [];
+  private asked: Job | null = null;
+  /** Something new is known. */
+  onNews: () => void = () => {};
+
+  constructor(private world: World, private field: { words(s: Site, b: PlanetBody): readonly string[] | undefined }, private where: () => THREE.Vector3) {}
+
+  /** Call after a system has loaded. */
+  settle() {
+    this.books.clear(); this.listed.clear(); this.all.clear();
+    this.picked = []; this.asked = null;
+    this.jobs = this.world.planets.filter((b) => b.terrain && explorable(b.def)).map((b) => ({ gen: this.survey(b), body: b }));
+  }
+  /** A world that is not there any more. */
+  drop(b: PlanetBody) {
+    this.jobs = this.jobs.filter((j) => j.body !== b);
+    for (const [k, e] of this.all) if (e.body === b) { this.all.delete(k); this.picked = this.picked.filter((q) => q !== k); }
+    this.books.delete(b); this.listed.delete(b);
+  }
+  private book(b: PlanetBody) {
+    let s = this.books.get(b);
+    if (!s) this.books.set(b, (s = new Sites(b.terrain!)));
+    return s;
+  }
+  private entry(b: PlanetBody, site: Site): Entry {
+    const key = spotKey(b.def.id, site.id);
+    let e = this.all.get(key);
+    if (!e) this.all.set(key, (e = { site, body: b, mark: { key, name: site.name, kind: site.hint, pos: V(), radius: 0, body: b, city: landing(site, b) } }));
+    const m = e.mark;
+    m.pos.copy(site.dir).multiplyScalar(b.def.radius + site.h + 10).applyQuaternion(b.quat).add(b.pos);
+    return e;
+  }
+  private *survey(b: PlanetBody): Generator<void, void> {
+    const seed = b.def.seed, list = this.known.get(seed) ?? (yield* notable(this.book(b))), out: Entry[] = [];
+    this.known.set(seed, list);
+    if (this.known.size > 200) this.known.delete(this.known.keys().next().value!);
+    for (const s of list) { yield; out.push(this.entry(b, s)); }
+    this.listed.set(b, out);
+    this.onNews();
+  }
+  private far(b: PlanetBody) { return b.pos.distanceTo(this.where()) - b.def.radius; }
+
+  /** Gets on with it for so many milliseconds. */
+  work(ms: number) {
+    const end = performance.now() + ms;
+    if (this.asked && work(this.asked, ms)) this.asked = null;
+    while (this.jobs.length && performance.now() < end) {
+      // Whichever world the player is nearest to goes first. A half-read book is put down for that without losing the place.
+      let best = 0;
+      for (let i = 1; i < this.jobs.length; i++) if (this.far(this.jobs[i]!.body!) < this.far(this.jobs[best]!.body!)) best = i;
+      const j = this.jobs[best]!;
+      if (!work(j, end - performance.now())) return;
+      this.jobs.splice(this.jobs.indexOf(j), 1);
+    }
+  }
+  /** Worlds still to be read. */
+  get left() { return this.jobs.length; }
+  get searching() { return !!this.asked; }
+
+  /** The mark of a site. There is only ever one, so that it can be told from any other by looking. */
+  mark(b: PlanetBody, s: Site): Mark { return this.entry(b, s).mark; }
+  of(m: { key: string }): Entry | null { return this.all.get(m.key) ?? null; }
+  /** What a world is known for, or null while that is still being read. */
+  on(b: PlanetBody): readonly Site[] | null { return this.listed.get(b)?.map((e) => e.site) ?? null; }
+  progress(e: { site: Site; body: PlanetBody }): Progress { return progress(e.site.kind, this.field.words(e.site, e.body)); }
+  /** Marks for everything on the list, and for what the player has asked after. Where they are this very moment. */
+  marks(): Mark[] {
+    const out = new Set<Mark>();
+    for (const l of this.listed.values()) for (const e of l) out.add(this.entry(e.body, e.site).mark);
+    for (const k of this.picked) { const e = this.all.get(k); if (e) out.add(this.entry(e.body, e.site).mark); }
+    return [...out];
+  }
+  /** Turns a key back into a place, on any world of this system, and keeps it on the list. */
+  want(key: string): Mark | null {
+    const [, id, cell] = /^f(\d+):(.+)$/.exec(key) ?? [], b = id && this.world.planets.find((q) => q.def.id === Number(id));
+    if (!b || !b.terrain || !cell) return null;
+    const s = this.all.get(key)?.site ?? this.book(b).byId(cell);
+    if (!s) return null;
+    if (!this.picked.includes(key)) this.picked = [...this.picked, key].slice(-PICKED);
+    return this.entry(b, s).mark;
+  }
+  /** Looks for the nearest of a kind: on one world, or on whichever has one, starting from where the player is. */
+  find(kind: SiteKind, on: number | null, skip: (f: Found) => boolean, then: (f: Found | null) => void) {
+    const list = this.world.planets.filter((b) => b.terrain && explorable(b.def) && (on === null || b.def.id === on)).sort((a, b) => this.far(a) - this.far(b)), self = this;
+    this.asked = { gen: (function* (): Generator<void, void> {
+      for (const body of list) {
+        const key = (s: Site) => spotKey(body.def.id, s.id), site = yield* nearest(self.book(body), body.toLocal(self.where(), V()).normalize(), (k) => k === kind, (s) => skip({ key: key(s), site: s, body }));
+        if (!site) continue;
+        yield;
+        self.want(key(site));
+        return then({ key: key(site), site, body });
+      }
+      then(null);
+    })() };
+  }
+}

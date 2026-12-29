@@ -2821,7 +2821,9 @@ export class Game {
       }
       (this.locals.people?.around(feet, 70, 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
       const gun = B?.fight?.dropNear(me) ?? -1, box = B?.crateNear(me) ?? -1;
-      if (home?.atChair(feet)) prompts.push(['E', 'Take the helm']);
+      const own0 = home?.berthed(feet);
+      if (home?.atChair(feet) || home?.atThrone(feet)) prompts.push(['E', home.atChair(feet) ? 'Take the helm' : 'Sit on the throne'], ...(this.save.purse.flag?.moon ? [['C', 'Give orders'] as [string, string]] : []));
+      else if (own0) prompts.push(['E', `Fly the ${modelOf(own0.model).name}`]);
       else if (gun >= 0) prompts.push(['E', `Pick up the ${SMALL_ARM[B!.fight!.drops[gun]!.arm].name}`]);
       else if (B?.atSeat(me)) prompts.push(['E', B.guest ? 'Eye up the pilot’s chair' : 'Sit down']);
       else if (box >= 0) prompts.push(['E', `${B!.guest ? 'Rob' : 'Open'} the ${B!.crateName(box)}`]);

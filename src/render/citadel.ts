@@ -453,7 +453,7 @@ export class Armada extends Vast {
       const b = BERTHS.find((q) => q.model === p.model)!, s = -p.dx, len = b.nose + b.tail, xm = p.x + s * (b.tail - b.nose) / 2, z = p.z;
       // A painted box to stand in, lamps at the corners, a hose cart and a rack of tools.
       k.glow(RED, 2.6); for (const e of [-1, 1]) { k.quad([xm - len / 2 - 3, 0.02, z + e * (b.half + 3) + 0.12], [xm + len / 2 + 3, 0.02, z + e * (b.half + 3) + 0.12], [xm + len / 2 + 3, 0.02, z + e * (b.half + 3) - 0.12], [xm - len / 2 - 3, 0.02, z + e * (b.half + 3) - 0.12]); for (const q of [-1, 1]) { const x = xm + q * (len / 2 + 3), zz = z + e * (b.half + 3); k.mat(EVIL.alt, K.metal).box(x, 0, zz, 0.7, 1.2, 0.7, 0.1); k.glow(q * e > 0 ? RED : COLD, 9).box(x, 1.2, zz, 0.4, 0.3, 0.4); this.solid(x, zz, 0.7, 0.7, 1.4); } }
-      this.pool(xm, 30, z, COLD, 5, 44 + len * 0.3);
+      this.pool(xm, 30, z, COLD, 11, 48 + len * 0.3);
       this.blobs.push({ x: xm, z, w: len * 0.4, d: b.half * 0.45, soft: b.half * 0.7, a: 0.7 });
       const lo = p.y - b.belly; this.blocks.push({ x0: xm - len / 2 + 1, x1: xm + len / 2 - 1, z0: z - b.half * 0.42, z1: z + b.half * 0.42, y0: lo, y1: lo + b.half });
       // The name of the thing, on a post by its nose.

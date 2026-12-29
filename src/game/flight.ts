@@ -230,7 +230,7 @@ export class Flight {
 
   /** The deck that would take the ship in from here: the one picked as the target if it can, or the closest. */
   dockable(): Deck | null {
-    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
+    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000 || !!s.bulk && s.toLocal(this.pos, V()).distanceTo(s.bulk.at) < s.bulk.r + 7000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
     return near.find((s) => this.target?.station && s.pos.distanceTo(this.target.pos) < s.radius) ?? near.sort((x, y) => far(x) - far(y))[0] ?? null;
   }
   toggleLanding(): string | null {
@@ -396,6 +396,12 @@ export class Flight {
       // Behind the station: swing wide first.
       if (p.z < s.approach.z * 0.75) goal.set(side < 1 ? 1 : p.x / side, side < 1 ? 0 : p.y / side, 0).multiplyScalar(s.radius * 1.7).setZ(Math.min(p.z + 900, s.approach.z));
       top = clamp(p.distanceTo(s.approach) * 0.5, 120, 1400);
+      // There is a moon in the way: round it, a little at a time, well clear of the guns.
+      if (s.bulk) {
+        const u = p.clone().sub(s.bulk.at), g = s.approach.clone().sub(s.bulk.at), far = u.angleTo(g);
+        if (far > 0.22) { const ax = u.clone().cross(g); if (ax.lengthSq() < 1) ax.set(1, 0, 0); goal.copy(u).applyAxisAngle(ax.normalize(), 0.2).setLength(Math.max(s.bulk.r + 1500, Math.min(u.length(), s.bulk.r + 4000))).add(s.bulk.at); top = 1900; }
+        else goal.copy(s.approach);
+      }
       if (p.distanceTo(s.approach) < 120) this.leg = 1;
     } else if (this.leg === 1) {
       goal.set(D.x, D.y + 7, D.z);

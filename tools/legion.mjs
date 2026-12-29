@@ -63,6 +63,12 @@ export default async (page, shot, base, args) => {
     const r = await go('ships', async () => { G.legion.host.wing = true; const s = G.command.ship; G.ride(s.lifts.find((q) => q.name === 'Armada')); await run(2); const q = s.fleet.find((x) => x.model === 'corsair') ?? s.fleet[0]; const L = 14; const at = q.pos.clone().add(new V(1, 0, 0).multiplyScalar(-Math.sign(q.pos.x) * L)); G.walker.enter(s.toWorld(at, new V()), q.pos.clone().sub(at).setY(0).normalize().applyQuaternion(s.quat)); await run(0.5); return [q.model, prompts(), !!G.command.berthed(G.walker.pos ? s.toWorld(G.walker.pos, new V()) : at)]; }); await look('a1-beside');
     const o = await go('take', async () => { await tap('KeyE'); await run(1); return [G.mode, G.flight.mode, G.save.purse.ship, F(G.command.moon.gap(G.flight.pos)), G.world.camera.position.toArray()]; }); ok('out of the doors in a ship', o[0] === 'ship' && o[1] === 'fly'); await look('a2-out');
     const w = await go('wing', async () => { await run(8); return [G.locals.traffic.ships.filter((s) => s.wingman).length, G.locals.traffic.ships.filter((s) => s.wingman).map((s) => Math.round(s.pos.distanceTo(G.flight.pos))), F(G.command.moon.gap(G.flight.pos))]; }); ok('four fighters alongside', w[0] === 4); await look('a3-wing');
+    ok('the prompt names it', /Fly the/.test(r[1]));
+    const d = await go('dock again', async () => { const f = G.flight, M = G.command.moon; await run(4); const n = foes(); { const o = f.pos.clone().sub(M.centre).normalize(); f.pos.addScaledVector(o, 1500 - M.gap(f.pos)); } f.vel.copy(G.command.ship.vel); f.throttle = 0; await run(0.4); const p = prompts(); await tap('KeyL'); await until((g) => g.flight.berth || g.mode === 'foot', 40); await run(1); return [n, p, !!f.berth, G.mode, G.save.purse.ship]; }); ok('and back in', d[2] || d[3] === 'foot'); await look('a4-home');
+  }
+  if (part('conquer')) {
+    const r = await go('conquer', async () => { const b = ids().find((p) => p.people); aimAt(`p${b.id}`); await tap('KeyC'); const a = await pick(/Conquer/); await run(100); const c = G.save.purse.credits; const realm = JSON.stringify(G.legion.host.realm); await run(61); return [a, realm, G.save.purse.credits - c]; }); ok('it is ours and it pays', r[2] > 0);
+    const q = await go('then gone', async () => { const b = ids().find((p) => p.people); await jump(`p${b.id}`); await fire(`p${b.id}`); await until((g) => g.ruin.phase === 'cool', 40); await run(1); return G.legion.host.realm; }); ok('nothing pays from beyond the grave', q.length === 0);
   }
   done();
 };

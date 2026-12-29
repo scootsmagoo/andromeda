@@ -263,7 +263,7 @@ export class Pulse {
       ...GLOW, side: THREE.DoubleSide, uniforms: { ...world.pipe.depthUniforms, uTime: { value: 0 }, uK: { value: 1 } },
       vertexShader: 'varying vec3 vP, vD, vN; void main() { vD = position; vN = normalMatrix * position; vec4 v = modelViewMatrix * vec4(position, 1.0); vP = v.xyz; gl_Position = projectionMatrix * v; }',
       fragmentShader: /* glsl */ `
-        varying vec3 vP, vD, vN; uniform float uTime, uK;
+        varying vec3 vP, vD, vN; uniform float uK;
         ${ATLAS}
         void main() {
           float t = length(vP); vec3 d = vP / t; if (sceneAt(d) < t) discard;

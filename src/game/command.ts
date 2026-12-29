@@ -14,7 +14,7 @@ import type { Combat, Foe } from './combat';
 import { Morale, rosterAt, talkTo, type CrewEvent, type Place, type Roster } from './crew';
 import type { Dealings } from './dealings';
 import type { Mark } from './flight';
-import { BattleMoon, MOON } from '../render/battlemoon';
+import { BattleMoon, MOON, SEAT } from '../render/battlemoon';
 import { ESCORT, ESCORT_NAMES, TOUGHER } from '../universe/deathstar';
 import { enlist, isSoldier, report, stationOf, uniform } from './legionnaires';
 import type { Company } from './people';
@@ -98,6 +98,7 @@ export class Command {
     if (!!f.moon !== !!this.moon) {
       this.moon?.dispose();
       this.moon = f.moon ? new BattleMoon(this.world, this.ship) : null;
+      this.ship.bulk = f.moon ? { at: V().set(0, -MOON - SEAT, 0), r: MOON } : undefined;
       const M = this.moon;
       this.ballBody = M && { id: 'flag', pos: M.centre, vel: this.ship.vel, radius: MOON, side: -2, gap: (p) => M.gap(p) };
     }
@@ -147,7 +148,7 @@ export class Command {
     if (turn) this.throttle *= Math.exp(-dt * 2);
     const boost = !!helm?.boost && this.throttle > 0;
     const room = Math.min(near(mid) - wide, mid.distanceTo(n.pos) - R - wide - (M ? 16e3 : 9000));
-    s.helm(dt, { yaw: helm?.yaw ?? 0, pitch: helm?.pitch ?? 0, throttle: this.throttle }, M ? { speed: clamp(room * (boost ? 0.5 : 0.2), 300, boost ? 60e3 : 12e3), accel: boost ? 12e3 : 2200, yaw: 0.36, pitch: 0.27, snap: 2.6 } : { speed: clamp(room * 0.16, 60, 2600), accel: 90, yaw: 0.13, pitch: 0.085 });
+    s.helm(dt, { yaw: helm?.yaw ?? 0, pitch: helm?.pitch ?? 0, throttle: this.throttle }, M ? { speed: clamp(room * (boost ? 0.5 : 0.2), 300, boost ? 60e3 : 12e3), accel: boost ? 12e3 : 2200, yaw: 0.52, pitch: 0.4, snap: 3.4 } : { speed: clamp(room * 0.16, 60, 2600), accel: 90, yaw: 0.13, pitch: 0.085 });
     if (turn && !s.quat.equals(turn)) s.quat.rotateTowards(turn, dt * (M ? 0.62 : 0.17) * Math.min(1, 0.15 + s.quat.angleTo(turn) * 5));
     // Sideways and up, for anybody who would rather not turn a moon round.
     const side = helm && !turn ? (M ? clamp(room * 0.15, 150, 3000) : 60) : 0;

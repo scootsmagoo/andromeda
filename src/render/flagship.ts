@@ -26,6 +26,8 @@ export interface Deck {
   readonly side: number;
   readonly offset: THREE.Vector3;
   readonly docks: Dock[];
+  /** A great ball it sits on top of, for small ships to go round rather than through. */
+  bulk?: { at: THREE.Vector3; r: number };
   readonly slots: Dock[];
   readonly berths: { pos: THREE.Vector3; dir: THREE.Vector3 }[];
   readonly approach: THREE.Vector3;
@@ -74,6 +76,7 @@ export class Flagship implements Deck {
   readonly side = 1;
   readonly offset = v3(DECK);
   readonly docks: Dock[] = [];
+  bulk?: { at: THREE.Vector3; r: number };
   readonly slots: Dock[] = [];
   readonly berths: { pos: THREE.Vector3; dir: THREE.Vector3 }[] = [];
   readonly approach = v3(DECK).add(new THREE.Vector3(0, 15, 1500));

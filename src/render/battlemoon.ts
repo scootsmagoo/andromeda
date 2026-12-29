@@ -9,7 +9,7 @@ import type { World } from './world';
 /** Metres. The command ship stands on the top of it like a tower. */
 export const MOON = 11_000;
 /** How far below the middle of the ship the skin of the moon is. */
-const SEAT = 210;
+export const SEAT = 210;
 /** The dish: which way it looks in the ship's axes, how wide as an angle, and how deep. */
 const TILT = 0.52, WIDE = 0.37, DEEP = 1700;
 const RIM = MOON * Math.sin(WIDE), LIP = MOON * Math.cos(WIDE), GATHER = LIP + 3400, NODES = 8;

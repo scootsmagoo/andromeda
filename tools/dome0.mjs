@@ -1,0 +1,14 @@
+import { play } from './lib/play.mjs'; import { wet } from './lib/sea.mjs'; import { sunk } from './lib/deepsite.mjs';
+export default async (page, shot, base, args) => {
+  const { go, look, done } = await play(page, shot, base); await wet(page); await sunk(page); const o = JSON.parse(args[0] ?? '{}'), N = args[1] ?? 'dome', mood = o.mood;
+  let r; for (let n = 0; n < 14; n++) { r = await page.evaluate(async ([o, n, mood]) => { const { planDome } = await import('/src/universe/domeplan.ts'); window.DP ??= planDome; const q = await place('dome', { ...o, nth: n }); return [q, P?.plan?.mood]; }, [o, n, mood]); if (r[1] === mood || !mood) break; } console.log(JSON.stringify(r));
+  await go('hud', () => { document.querySelector('.hud')?.style.setProperty('display', 'none'); return [F(P.lift), F(P.top)]; }); const y = await page.evaluate(() => P.lift);
+  await go('a', (y) => window.go(24, y + 5, 22, [0, y, 0]), y); await look(`${N}-a`); await go('b', (y) => window.go(-10, y + 8, 20, [0, y + 1, 0]), y); await look(`${N}-b`);
+  if (r[1] === 'old') { await go('c', (y) => window.go(1.5, y + 0.4, 24, [0, y + 3, 10]), y); await look(`${N}-c`); await go('open', async () => { P.lock.way().forEach((i) => P.press(i)); await run(4); return P.lock.done; }); await look(`${N}-d`); await go('in', async () => { P.acts()[0].do(); await run(1); return !!g.field.inside; }); await look(`${N}-e`); done(); return; }
+  await go('under', async (y) => { const q = P.plan.pool; await window.go(q.x + 6, y - 5.4, q.z + 1, [q.x, y - 1, q.z]); }, y); await look(`${N}-c`);
+  await go('in', async (y) => { const q = P.plan.pool; await window.go(q.x, y - 3, q.z, [0, y, 0]); P.acts().find((a) => a.label.startsWith('Come')).do(); await run(2); return [!!g.field.inside, F(g.walker.pos.x), F(g.walker.pos.y)]; }, y); await look(`${N}-d`);
+  const at = (k, x, y2, z, X, Y, Z) => go(k, async (q) => { const W = g.walker, [x, y2, z, X, Y, Z] = q; W.pos.set(x, y2, z); W.vel.set(0, 0, 0); const e = new V(x, y2 + 1.6, z), d = new V(X, Y, Z).sub(e).normalize(); W.fwd.set(d.x, 0, d.z).normalize(); W.pitch = Math.asin(d.y); await run(0.6); return [F(W.pos.x), F(W.pos.y), F(W.pos.z)]; }, [x, y2, z, X, Y, Z]);
+  { const q = await page.evaluate(() => { const p = P.plan.pool; return [p.x, p.z]; }); await at('pool', q[0] + 3, 0, q[1] + 2.4, q[0], -0.4, q[1]); await look(`${N}-p`); } await at('hall', 5.4, -2.4, 3.2, -3, 0.5, -2); await look(`${N}-e`); await at('up', 3, -2.4, 3, -3, 5, -4); await look(`${N}-f`);
+  const rooms = await page.evaluate(() => P.plan.rooms.map((q) => [q.k, q.x, q.z, q.a])); for (const [k, x, z, a] of rooms.slice(2)) { await at(k, x + Math.cos(a) * 2.6, -2.4, z + Math.sin(a) * 2.6, x - Math.cos(a) * 3, -1.4, z - Math.sin(a) * 3); await look(`${N}-${k}`); }
+  await go('perf', () => perf()); done();
+};

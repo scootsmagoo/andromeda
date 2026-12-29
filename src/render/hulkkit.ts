@@ -57,14 +57,14 @@ export function* shadeHulk(k: Hulk, ray: (x: number, y: number, z: number, dx: n
   return out;
 }
 
-export interface HulkLook { /** Where the paint went from red lead to a colour, ship's metres. */ line: number; under: Rgb; grown: number; turf: Rgb; crust: readonly [Rgb, Rgb, Rgb]; silt: Rgb }
+export interface HulkLook { /** Where the paint went from red lead to a colour, ship's metres. */ line: number; under: Rgb; grown: number; turf: Rgb; crust: readonly [Rgb, Rgb, Rgb]; silt: Rgb; /** 0 looked after to 1 not. */ worn?: number }
 export function hulkMat(lit: LitUniforms, detail: THREE.Texture, time: THREE.IUniform, L: HulkLook, instanced = false): THREE.MeshStandardMaterial {
   const c = (q: Rgb) => ({ value: new THREE.Color(...q) });
   void instanced;
   return patchLit(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), lit, {
-    key: 'hulk', uniforms: { uDetail: { value: detail }, uTime: time, uLine: { value: L.line }, uUnder: c(L.under), uGrown: { value: L.grown }, uTurf: c(L.turf), uC0: c(L.crust[0]), uC1: c(L.crust[1]), uC2: c(L.crust[2]), uSilt: c(L.silt) },
+    key: 'hulk', uniforms: { uDetail: { value: detail }, uTime: time, uLine: { value: L.line }, uUnder: c(L.under), uGrown: { value: L.grown }, uWorn: { value: L.worn ?? 1 }, uTurf: c(L.turf), uC0: c(L.crust[0]), uC1: c(L.crust[1]), uC2: c(L.crust[2]), uSilt: c(L.silt) },
     vertPars: 'attribute vec2 aSk; varying vec3 vRP, vRN; varying vec2 vSk;', vertBegin: 'vRP = position; vRN = normal; vSk = aSk;',
-    fragPars: /* glsl */ `varying vec3 vRP, vRN; varying vec2 vSk; uniform sampler2D uDetail; uniform vec3 uUnder, uTurf, uC0, uC1, uC2, uSilt; uniform float uLine, uGrown, uTime; float hkSky = 1.0, hkH = 0.0, hkR = 0.85, hkM = 0.0; vec3 hkGlow = vec3(0.0), hkFl = vec3(0.0);
+    fragPars: /* glsl */ `varying vec3 vRP, vRN; varying vec2 vSk; uniform sampler2D uDetail; uniform vec3 uUnder, uTurf, uC0, uC1, uC2, uSilt; uniform float uLine, uGrown, uWorn, uTime; float hkSky = 1.0, hkH = 0.0, hkR = 0.85, hkM = 0.0; vec3 hkGlow = vec3(0.0), hkFl = vec3(0.0);
       vec3 skyZ(vec3 p, vec3 n) { return skyAt(p, n) * hkSky; } vec3 sunZ(vec3 p) { return sunAt(p) * smoothstep(0.04, 0.3, hkSky); }
       #define skyAt skyZ
       #define sunAt sunZ`,
@@ -75,8 +75,8 @@ export function hulkMat(lit: LitUniforms, detail: THREE.Texture, time: THREE.IUn
         // Plates in courses, rivets along them, paint hanging on where it can.
         vec2 pl = vec2(q.x / 2.4 + floor(q.y / 1.25) * 0.5, q.y / 1.25), f = fract(pl), e = min(f, 1.0 - f) * vec2(2.4, 1.25); float ed = min(e.x, e.y), far = length(vViewPosition), sm = smoothstep(26.0, 6.0, far);
         float seam = smoothstep(0.03, 0.0, ed) * sm, riv = smoothstep(0.03, 0.016, length(vec2(fract((e.x < e.y ? q.y : q.x) / 0.16) - 0.5, (ed - 0.09) / 0.16) * 0.16)) * sm;
-        float hold = kd > 0.5 ? 0.0 : smoothstep(0.42, 0.56, d0.r * 0.45 + d1.g * 0.35 + run.r * 0.3 - 0.05); vec3 rust = mix(vec3(0.055, 0.024, 0.014), vec3(0.36, 0.13, 0.04), clamp(d1.r * 0.9 + d2.r * 0.45 - 0.25, 0.0, 1.0)); rust = mix(rust, vec3(0.34, 0.15, 0.04), smoothstep(0.6, 0.8, run.g) * 0.6);
-        vec3 paint = mix(base, uUnder, wl > 0.5 ? smoothstep(uLine + 0.06, uLine - 0.06, vRP.y) : 0.0) * (0.7 + 0.5 * d1.b); paint = mix(paint, rust, smoothstep(0.5, 0.75, run.b) * 0.55); if (kd > 0.5) rust = mix(rust, base * (0.6 + 0.6 * d1.r), 0.35);
+        float hold = kd > 0.5 ? 0.0 : smoothstep(0.42, 0.56, d0.r * 0.45 + d1.g * 0.35 + run.r * 0.3 - 0.05); hold = kd > 0.5 ? hold : mix(1.0, hold, uWorn); vec3 rust = mix(vec3(0.055, 0.024, 0.014), vec3(0.36, 0.13, 0.04), clamp(d1.r * 0.9 + d2.r * 0.45 - 0.25, 0.0, 1.0)); rust = mix(rust, vec3(0.34, 0.15, 0.04), smoothstep(0.6, 0.8, run.g) * 0.6);
+        vec3 paint = mix(base, uUnder, wl > 0.5 ? smoothstep(uLine + 0.06, uLine - 0.06, vRP.y) : 0.0) * (0.7 + 0.5 * d1.b); paint = mix(paint, rust, smoothstep(0.5, 0.75, run.b) * 0.55 * (0.06 + 0.94 * uWorn)); if (kd > 0.5) rust = mix(rust, base * (0.6 + 0.6 * d1.r), 0.35);
         base = mix(rust, paint, hold) * (1.0 - 0.55 * seam) * (1.0 + 0.35 * riv); hkH = hold * 0.02 + riv * 0.05 - seam * 0.05 + d2.r * 0.03 * (1.0 - hold); hkR = mix(0.95, 0.7, hold);
       } else if (kd < 2.5) {
         float wide = 0.28, row = floor(q.y / wide), g = fract(q.y / wide), off = fract(sin(row * 91.7) * 437.5), but = abs(fract((q.x + off * 5.0) / 5.0) - 0.5) * 5.0, gap = max(smoothstep(0.09, 0.02, min(g, 1.0 - g)), smoothstep(0.03, 0.01, 2.5 - but)); vec3 gr = texture2D(uDetail, vec2(q.x / 2.6 + off, q.y / 0.21)).rgb; float worm = smoothstep(0.3, 0.24, d2.b);

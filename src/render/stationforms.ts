@@ -52,6 +52,7 @@ export class Builder implements Shape {
   *build(): Generator<void, void> {
     const go = { ring: () => this.ring(), spindle: () => this.spindle(), yard: () => this.yard(), spire: () => this.spire() }[this.def.kind];
     yield* go();
+    yield;
     this.shell();
     yield;
   }
@@ -258,21 +259,20 @@ export class Builder implements Shape {
     ];
     const turn = new THREE.Matrix4().makeRotationX(Math.PI / 2);
     const per = st === 'crystal' ? 1 : 5;
-    r.in(turn, () => {
-      for (let i = 0; i < sectors; i++) {
+    for (let i = 0; i < sectors; i++, yield) r.in(turn, () => {
         const a0 = (i / sectors) * TAU, a1 = ((i + 1) / sectors) * TAU;
         if (gone(i)) {
           r.mat(L.steel, K.metal);
           for (const [e, y] of [[C + 42, -56], [C + 42, 56], [C - 44, -56], [C - 44, 56]] as const) r.truss([Math.cos(a0) * e, y, Math.sin(a0) * e], [Math.cos(a1) * e, y, Math.sin(a1) * e], 9, 1.3);
           for (let j = 0; j < 6; j++) { const a = a0 + ((j + 0.5) / 6) * (a1 - a0); if (rng.chance(0.6)) r.at(Math.cos(a) * C, -20, Math.sin(a) * C, () => r.mat(rng.pick(CARGO), K.box, j).box(0, 0, 0, 34, 26, 22), -a); }
-          continue;
+          return;
         }
         r.mat(L.main, K.hull, i * 3).lathe(prof, per, { a0, a1, flat: st === 'crystal' });
-      }
     });
     yield;
     // Frames, bulkheads and hatches along the rim.
     for (let i = 0; i < 72; i++) {
+      if (i % 6 === 5) yield;
       const a = (i / 72) * TAU;
       if (gone(Math.floor(i / 3))) continue;
       const big = i % 6 === 0;
@@ -285,7 +285,7 @@ export class Builder implements Shape {
         if (big) for (const s of [-1, 1]) { r.glow(L.light, 9).box(C, -0.7, s * (z / 2 + 4.2), t * 1.1, 1.4, 0.8); r.glow(WHITE, 12).box(C + t + 7, -1, s * 40, 1, 2, 5); }
       }, 0, 0, a);
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 12; i++, yield) {
       const a = ((i + 0.5) / 12) * TAU;
       if (gone(Math.floor((i + 0.5) * 2)) || st === 'patched' && i % 3) continue;
       r.at(0, 0, 0, () => this.flourish(r, C - t + 2, 0, 0, st === 'crystal' ? 84 : 70, 0, Math.PI / 2), 0, 0, a);
@@ -294,7 +294,7 @@ export class Builder implements Shape {
     yield;
     // Six spokes with lift shafts, braced to an inner service ring.
     const S = 6, ri = R * 0.46;
-    for (let i = 0; i < S; i++) r.at(0, 0, 0, () => {
+    for (let i = 0; i < S; i++, yield) r.at(0, 0, 0, () => {
       r.loft([112, 200, C - t - 60, C - t + 6].map((x, j) => { const a = [17, 11, 10, 20][j]!, b = [26, 15, 14, 30][j]!; return ([[-a, -b * 0.6], [-a * 0.6, -b], [a * 0.6, -b], [a, -b * 0.6], [a, b * 0.6], [a * 0.6, b], [-a * 0.6, b], [-a, b * 0.6]] as const).map(([y, z]) => [x, y, z] as Ring[0]); }), { crease: 0.4, caps: false, paint: (_, j) => void r.mat(L.main, j % 2 ? K.hull : K.windows, i) });
       r.mat(L.steel, K.metal);
       for (const s of [-1, 1]) r.truss([118, s * 24, 0], [C - t, s * 24, 0], 8, 1);
@@ -306,8 +306,8 @@ export class Builder implements Shape {
       // Bearing drum.
       r.mat(L.main, K.hull, 6).lathe([[104, -56], [132, -52, K.windows, L.main], [132, -26, K.hull, L.alt], [138, -22], [138, 18], [132, 22, K.windows, L.main], [132, 40, K.hull, L.main], [104, 46]], 72, { flat: this.flat });
     });
-    rq.at(0, 0, 0, () => {
-      for (let i = 0; i < sectors; i++) {
+    {
+      for (let i = 0; i < sectors; i++, yield) {
         if (gone(i)) continue;
         const a = ((i + 0.5) / sectors) * TAU, l = (TAU / sectors) * C * 0.8;
         rq.at(0, 0, 0, () => {
@@ -315,7 +315,7 @@ export class Builder implements Shape {
           for (const s of [-1, 1]) this.crust(rq, 13, s > 0 ? [C - 38, -l / 2, w - 0.6] : [C + 38, -l / 2, -w + 0.6], [s * 76, 0, 0], [0, l, 0], 1.6, 7, 0.45);
         }, 0, 0, a);
       }
-    });
+    }
     yield;
 
     // The still part: core, stores and power aft of the wheel; the hall forward.
@@ -325,7 +325,7 @@ export class Builder implements Shape {
       for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; k.mat(i % 2 ? L.main : L.alt, K.hull, i).at(Math.cos(a) * 82, -318, Math.sin(a) * 82, () => k.lathe([[0, -34], [14, -30], [20, -20], [20, 22], [14, 32], [0, 36]], 20)); }
     });
     // The face of the drum: ring corridors, plant and a crown of masts round the hall.
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 18; i++, yield) {
       const a = (i / 18) * TAU;
       k.at(0, 0, 0, () => { k.mat(i % 3 ? L.alt : L.main, i % 3 ? K.hull : K.windows, i).box(104, -5, 62, 34, 10, i % 3 ? 10 : 22, 1.5); k.glow(i % 3 ? L.light : WHITE, 9).box(122.8, -1.5, 58, 0.6, 3, 1); }, 0, 0, a);
       q.at(0, 0, 0, () => this.crust(q, 9, [60, -14, 63], [58, 0, 0], [0, 28, 0], 2, 11, 0.8), 0, 0, a);
@@ -337,10 +337,11 @@ export class Builder implements Shape {
     for (const s of [-1, 1]) {
       this.wing(k, [0, s * 58, -290], [0, s, 0], R * 0.62, 74, [1, 0, 0]);
       this.wing(k, [s * 58, 0, -290], [s, 0, 0], R * 0.36, 46, [0, 0, 1], K.radiator, 4);
+      yield;
     }
     yield;
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.78; this.boom([Math.cos(a) * 92, Math.sin(a) * 92, -206], [Math.cos(a), Math.sin(a), 0], 110 + (i % 2) * 40, [0, 0, 1], i !== 2, i % 2); }
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; q.at(0, 0, 0, () => this.crust(q, 9, [97, -20, -238], [0, 40, 0], [0, 0, 130], 2, 9, 0.7), 0, 0, a); }
+    for (let i = 0; i < 4; i++, yield) { const a = (i / 4) * TAU + 0.78; this.boom([Math.cos(a) * 92, Math.sin(a) * 92, -206], [Math.cos(a), Math.sin(a), 0], 110 + (i % 2) * 40, [0, 0, 1], i !== 2, i % 2); }
+    for (let i = 0; i < 10; i++, yield) { const a = (i / 10) * TAU; q.at(0, 0, 0, () => this.crust(q, 9, [97, -20, -238], [0, 40, 0], [0, 0, 130], 2, 9, 0.7), 0, 0, a); }
     this.dish(k, 60, 112, -190, 34, 1.2, 0.5);
     this.flood([0, 210, -40], [1, 0.9, 0.78], 7, 90);
     this.flood([0, -210, -60], L.light, 6, 90);
@@ -363,37 +364,39 @@ export class Builder implements Shape {
     ], n, o);
     yield;
     // Wide decks above and below the hall, like brims.
-    const brim = (y: number, r: number, h: number, seed: number, gard: boolean) => {
+    const self = this, brim = function* (y: number, r: number, h: number, seed: number, gard: boolean): Generator<void, void> {
       k.mat(L.main, B, seed).at(0, y, 0, () => k.lathe([[80, -h * 1.6], [r * 0.55, -h * 1.1, B, L.alt], [r * 0.82, -h * 0.62], [r * 0.97, -h * 0.3, W, L.main], [r, h * 0.12, B, L.trim], [r * 1.012, h * 0.16], [r * 1.012, h * 0.3], [r * 0.985, h * 0.36, B, L.main], [r * 0.86, h * 0.44], [r * 0.85, h * 0.8, W, L.main], [r * 0.6, h * 0.95, B, L.alt], [80, h * 1.5]], n * 2, o));
+      yield;
       const m = 28;
-      for (let i = 0; i < m; i++) { const a = (i / m) * TAU; k.at(0, y, 0, () => { k.mat(L.alt, B, i).box(r * 0.94, -h * 0.5, 0, r * 0.14, h * 0.95, 4, 0.8); if (i % 7 === 0) this.lamps.push({ p: [Math.cos(a) * r * 1.02, y + h * 0.3, -Math.sin(a) * r * 1.02], size: 24, c: i ? WHITE : RED, blink: 0.1 + (i / m) * 0.8 }); }, a); }
-      for (let i = 0; i < (gard ? 9 : 5); i++) { const a = (i / (gard ? 9 : 5)) * TAU + seed; this.flourish(k, Math.cos(a) * r * 0.71, y + h * 0.84, Math.sin(a) * r * 0.71, 50); }
-      for (let i = 0; i < 12; i++) q.at(0, y, 0, () => { this.crust(q, 12, [r * 0.62, h * 0.86, 40], [r * 0.24, 0, 0], [0, 0, -80], 2, 10, 0.8); this.crust(q, 9, [r * 0.9, -h * 0.55, 30], [-r * 0.34, -h * 0.36, 0], [0, 0, -60], 2, 9, 0.6); }, (i / 12) * TAU);
-      this.solids.push({ rod: [[0, y - 6, 0], [0, y + 6, 0], r] });
+      for (let i = 0; i < m; i++) { const a = (i / m) * TAU; k.at(0, y, 0, () => { k.mat(L.alt, B, i).box(r * 0.94, -h * 0.5, 0, r * 0.14, h * 0.95, 4, 0.8); if (i % 7 === 0) self.lamps.push({ p: [Math.cos(a) * r * 1.02, y + h * 0.3, -Math.sin(a) * r * 1.02], size: 24, c: i ? WHITE : RED, blink: 0.1 + (i / m) * 0.8 }); }, a); }
+      yield;
+      for (let i = 0; i < (gard ? 9 : 5); i++, yield) { const a = (i / (gard ? 9 : 5)) * TAU + seed; self.flourish(k, Math.cos(a) * r * 0.71, y + h * 0.84, Math.sin(a) * r * 0.71, 50); }
+      for (let i = 0; i < 12; i++, yield) q.at(0, y, 0, () => { self.crust(q, 12, [r * 0.62, h * 0.86, 40], [r * 0.24, 0, 0], [0, 0, -80], 2, 10, 0.8); self.crust(q, 9, [r * 0.9, -h * 0.55, 30], [-r * 0.34, -h * 0.36, 0], [0, 0, -60], 2, 9, 0.6); }, (i / 12) * TAU);
+      self.solids.push({ rod: [[0, y - 6, 0], [0, y + 6, 0], r] });
     };
-    brim(R * 0.24, R * 0.44, 26, 1, true);
-    brim(-R * 0.33, R * 0.34, 20, 2, false);
+    yield* brim(R * 0.24, R * 0.44, 26, 1, true);
+    yield* brim(-R * 0.33, R * 0.34, 20, 2, false);
     yield;
-    if (st !== 'organic') brim(R * 0.6, R * 0.16, 11, 3, false);
+    if (st !== 'organic') yield* brim(R * 0.6, R * 0.16, 11, 3, false);
     else for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; k.at(Math.cos(a) * 88, R * 0.5, Math.sin(a) * 88, () => k.mat(i % 2 ? L.main : L.alt, K.windows, i).lathe([[0, -52], [18, -38], [30, -8], [26, 22], [10, 44], [0, 50]], 24)); }
     // Buttress shafts tie the brims together behind the hall.
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 7; i++, yield) {
       const a = Math.PI * 0.95 + (i / 6 - 0.5) * 3.6 + Math.PI * 0.55, x = Math.cos(a) * 150, z = Math.sin(a) * 150;
       if (z > 60) continue;
       k.mat(i % 2 ? L.main : L.alt, i % 2 ? W : B, i).at(x, -R * 0.32, z, () => k.lathe([[17, 0], [17, R * 0.56]], st === 'crystal' ? 5 : 14, { flat: this.flat }));
     }
     k.mat(L.main, B, 14).box(-14, -40, 78, 150, 84, 54, 9);
     // Power: panels fanned off the crown, radiators off the keel.
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4; i++, yield) {
       const a = (i / 4) * TAU + 0.5, c = Math.cos(a), s = Math.sin(a);
       this.wing(k, [c * 52, R * 0.64, s * 52], [c, 0.16, s], R * 0.4, 38, [0, 1, 0]);
       this.wing(k, [c * 44, -R * 0.69, s * 44], [c, 0, s], R * 0.17, 40, [0, 1, 0], K.radiator, 3);
     }
     yield;
     // Tanks hang in a bunch round the keel.
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; k.mat(i % 2 ? L.main : L.alt, B, i).at(Math.cos(a) * 124, -R * 0.5, Math.sin(a) * 124, () => k.lathe([[0, -44], [16, -39], [25, -24], [25, 24], [16, 39], [0, 44]], 20)); k.mat(L.steel, K.metal).truss([Math.cos(a) * 80, -R * 0.5, Math.sin(a) * 80], [Math.cos(a) * 110, -R * 0.5, Math.sin(a) * 110], 10, 1.2); }
-    for (let i = 0; i < 5; i++) { const a = 2.3 + i * 0.62; this.boom([Math.cos(a) * 110, R * 0.27 - 78 - (i % 2) * 40, Math.sin(a) * 110], [Math.cos(a), 0, Math.sin(a)], 170 + (i % 2) * 60, [-Math.sin(a), 0, Math.cos(a)], i !== 1 && i !== 4, i % 2); }
-    for (let i = 0; i < 10; i++) q.at(0, 0, 0, () => { this.crust(q, 10, [117, R * 0.2, -26], [0, R * 0.13, 0], [0, 0, 52], 2, 8, 0.6); this.crust(q, 8, [83, R * 0.39, -20], [0, R * 0.12, 0], [0, 0, 40], 2, 7, 0.6); }, (i / 10) * TAU);
+    for (let i = 0; i < 7; i++, yield) { const a = (i / 7) * TAU; k.mat(i % 2 ? L.main : L.alt, B, i).at(Math.cos(a) * 124, -R * 0.5, Math.sin(a) * 124, () => k.lathe([[0, -44], [16, -39], [25, -24], [25, 24], [16, 39], [0, 44]], 20)); k.mat(L.steel, K.metal).truss([Math.cos(a) * 80, -R * 0.5, Math.sin(a) * 80], [Math.cos(a) * 110, -R * 0.5, Math.sin(a) * 110], 10, 1.2); }
+    for (let i = 0; i < 5; i++, yield) { const a = 2.3 + i * 0.62; this.boom([Math.cos(a) * 110, R * 0.27 - 78 - (i % 2) * 40, Math.sin(a) * 110], [Math.cos(a), 0, Math.sin(a)], 170 + (i % 2) * 60, [-Math.sin(a), 0, Math.cos(a)], i !== 1 && i !== 4, i % 2); }
+    for (let i = 0; i < 10; i++, yield) q.at(0, 0, 0, () => { this.crust(q, 10, [117, R * 0.2, -26], [0, R * 0.13, 0], [0, 0, 52], 2, 8, 0.6); this.crust(q, 8, [83, R * 0.39, -20], [0, R * 0.12, 0], [0, 0, 40], 2, 7, 0.6); }, (i / 10) * TAU);
     for (let i = 0; i < 4; i++) { const a = rng.range(0, TAU); this.dish(k, Math.cos(a) * 40, R * 0.735 + i * 7, Math.sin(a) * 40, 16 + i * 3, -a, 0.9); }
     this.lamp([0, up + 6, 0], 60, RED, 1.2);
     this.lamp([0, -up - 4, 0], 60, RED, 1.7);
@@ -411,7 +414,7 @@ export class Builder implements Shape {
     this.offset = [-14, -18, 262];
     const steel: Rgb = [L.steel[0] * 0.9, L.steel[1] * 0.9, L.steel[2] * 0.9], gold: Rgb = [0.4, 0.25, 0.04];
     // Slipway: eight great frames on eight rails.
-    for (let i = 0; i < F; i++) {
+    for (let i = 0; i < F; i++, yield) {
       const z = z0 - i * step;
       k.mat(steel, K.metal);
       for (const s of [-1, 1]) { k.truss([s * hw, -hh, z], [s * hw, hh, z], 20, 2.6); k.truss([-hw, s * hh, z], [hw, s * hh, z], 20, 2.6); }
@@ -427,7 +430,9 @@ export class Builder implements Shape {
     for (const s of [-1, 1]) for (const t of [-1, 1]) { k.mat(steel, K.metal).truss([s * hw, t * hh, z0], [s * hw, t * hh, zl], 16, 2.2); k.truss([s * hw, t * hh * 0.35, z0], [s * hw, t * hh * 0.35, zl], 9, 1.5); }
     yield;
     // The keel being laid: a capital hull with plates still missing and its ribs showing.
-    const hull = buildHull('capital', def.faction), part = new Kit(), scale = Math.min(1, (R * 0.86) / 900), from = hull.geo, pick = new Uint32Array(from.ni);
+    const hull = buildHull('capital', def.faction);
+    yield;
+    const part = new Kit(), scale = Math.min(1, (R * 0.86) / 900), from = hull.geo, pick = new Uint32Array(from.ni);
     let c = 0;
     for (let i = 0; i < from.ni; i += 3) {
       const a = from.idx[i]! * 3, b = from.idx[i + 1]! * 3, d = from.idx[i + 2]! * 3, z = (from.pos[a + 2]! + from.pos[b + 2]! + from.pos[d + 2]!) / 3, x = (from.pos[a]! + from.pos[b]! + from.pos[d]!) / 3, y = (from.pos[a + 1]! + from.pos[b + 1]! + from.pos[d + 1]!) / 3;
@@ -437,9 +442,12 @@ export class Builder implements Shape {
     }
     Object.assign(part, { pos: from.pos, nor: from.nor, uv: from.uv, col: from.col, lit: from.lit, nv: from.nv, idx: pick, ni: c });
     const mid = (z0 + zl) / 2 - 20;
+    yield;
     k.merge(part, new THREE.Matrix4().makeScale(scale, scale, scale).setPosition(0, -6, mid));
     this.solids.push({ rod: [[0, -6, mid - 380 * scale], [0, -6, mid + 380 * scale], 80] });
+    yield;
     for (let i = 0; i < 40; i++) {
+      if (i % 5 === 4) yield;
       const z = mid + (-400 + i * 20) * scale, f = Math.sqrt(Math.max(0.05, 1 - ((i - 20) / 22) ** 2));
       k.mat(i % 5 ? [0.2, 0.1, 0.06] : gold, K.metal);
       const N = 14, w = 60 * f * scale * (def.faction === 1 || def.faction === 4 ? 1.35 : 1), h = 50 * f * scale;
@@ -449,7 +457,7 @@ export class Builder implements Shape {
     for (const [x, y] of [[-40, 0], [40, 0], [0, 34], [0, -40]] as const) k.mat([0.2, 0.1, 0.06], K.metal).truss([x * scale, y - 6, mid - 330 * scale], [x * scale, y - 6, mid + 360 * scale], 7, 1);
     yield;
     // Gantries with arms reaching in, scaffolds, and welders at work.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 6; i++, yield) {
       const z = z0 - step * (0.5 + i * 1.05), s = i % 2 ? 1 : -1, y = rng.range(-40, 60);
       k.mat(gold, K.metal).truss([s * hw, y, z], [s * 78, y + rng.range(-20, 20), z + rng.range(-20, 20)], 11, 1.4);
       k.mat(gold, K.hull, i).box(s * (hw - 14), y - 10, z, 26, 20, 26, 3);
@@ -465,27 +473,33 @@ export class Builder implements Shape {
     // Workers' town along the -X side, stores and tanks below.
     const tx = -hw - 96;
     k.mat(L.alt, K.hull, 5).box(tx, -36, -170, 130, 14, 480, 5);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 26; i++, yield) {
       const h = rng.range(26, 130) * (i % 2 ? 1 : 0.75), w = rng.range(22, 44), x = tx + rng.range(-44, 44), z = -388 + i * 17.4, below = i % 2;
       k.mat(rng.pick([L.main, L.main, L.alt]), K.windows, i).box(x, below ? -34 - h : -24, z, w, h, rng.range(20, 34), 2.5);
       if (!below) { this.crust(q, 5, [x - w * 0.4, h - 24, z + 9], [w * 0.8, 0, 0], [0, 0, -18], 2, 8); if (i % 6 === 0) this.lamp([x, h - 10, z], 24, RED, 1 + i * 0.04); }
     }
-    for (let i = 0; i < 4; i++) this.flourish(k, tx + (i % 2 ? 34 : -34), -22, 30 - i * 134, 58);
+    for (let i = 0; i < 4; i++, yield) this.flourish(k, tx + (i % 2 ? 34 : -34), -22, 30 - i * 134, 58);
     for (const z of [-20, -190, -360]) k.mat(steel, K.metal).truss([tx + 60, -30, z], [-hw, -52, z], 16, 2);
-    for (let i = 0; i < 9; i++) { const z = 60 - i * 66; k.mat(i % 3 ? L.main : L.alt, K.hull, i).at(40 - (i % 2) * 100, -hh - 46, z, () => (i % 2 ? k.ball(0, 0, 0, 30, 24) : k.lathe([[0, -34], [20, -30], [28, -14], [28, 14], [20, 30], [0, 34]], 20))); k.mat(steel, K.metal).truss([40 - (i % 2) * 100, -hh - 24, z], [40 - (i % 2) * 100, -hh, z], 10, 1.2); }
+    for (let i = 0; i < 9; i++, yield) { const z = 60 - i * 66; k.mat(i % 3 ? L.main : L.alt, K.hull, i).at(40 - (i % 2) * 100, -hh - 46, z, () => (i % 2 ? k.ball(0, 0, 0, 30, 24) : k.lathe([[0, -34], [20, -30], [28, -14], [28, 14], [20, 30], [0, 34]], 20))); k.mat(steel, K.metal).truss([40 - (i % 2) * 100, -hh - 24, z], [40 - (i % 2) * 100, -hh, z], 10, 1.2); }
     yield;
     for (let i = 0; i < 90; i++) k.mat(rng.pick(CARGO), K.box, i).box(46 + (i % 5) * 13, hh + 12 + Math.floor(i / 45) * 3.2 + rng.int(0, 2) * 3.05, -30 - (Math.floor(i / 5) % 9) * 32, 12.2, 2.9, 24);
     k.mat(L.alt, K.hull, 8).box(72, hh + 6, -160, 82, 5.5, 330, 1.5);
     k.mat(L.main, K.hull, 14).box(-14, -56, 140, 190, 98, 30, 9);
     k.mat(L.main, K.windows, 15).box(-120, -70, 176, 80, 130, 96, 6);
     this.dish(k, -120, 88, 176, 24, 0.8, 0.8);
+    yield;
     for (const s of [-1, 1]) this.wing(k, [s > 0 ? 40 : -60, hh + 10, zl + 60], [s * 0.35, 1, 0], R * 0.4, 48, [0, 0, 1]);
     this.wing(k, [0, -hh - 10, zl + 90], [0, -1, 0], R * 0.34, 50, [0, 0, 1], K.radiator, 4);
+    yield;
     this.boom([hw + 10, 40, -260], [1, 0, 0], 120, [0, 0, -1], true, 1);
+    yield;
     this.boom([hw + 10, -60, -470], [1, 0, 0], 90, [0, 0, 1], true, 0);
+    yield;
     this.boom([hw + 10, 40, -640], [1, 0.1, 0], 130, [0, 0, 1], false);
+    yield;
     this.moored([-60, hh + 76, zl + 230], [0, 0, 1], [0, 1, 0], 1, 2);
-    for (let i = 0; i < 6; i++) this.crust(q, 16, [-hw - 12, hh + 9, z0 - i * step], [24, 0, 0], [0, 0, -step], 2, 8);
+    yield;
+    for (let i = 0; i < 6; i++, yield) this.crust(q, 16, [-hw - 12, hh + 9, z0 - i * step], [24, 0, 0], [0, 0, -step], 2, 8);
     this.flood([0, 120, mid + 240], [1, 0.93, 0.82], 22, 70);
     this.flood([110, 90, mid], [1, 0.93, 0.82], 22, 66);
     this.flood([-110, 90, mid - 200], [1, 0.93, 0.82], 22, 66);
@@ -512,7 +526,7 @@ export class Builder implements Shape {
     tower(R * 1.02, R * 0.66, 126, 1);
     yield;
     const m = 9;
-    for (let i = 0; i < m; i++) {
+    for (let i = 0; i < m; i++, yield) {
       // The seat facing the hall is left clear.
       const a = Math.PI / 2 + ((i + 1) / (m + 1)) * TAU, d = 196 + (i % 2) * 34, h = R * (0.34 + 0.3 * rng.next()), r = rng.range(30, 46), x = Math.cos(a) * d, z = Math.sin(a) * d;
       k.at(x, -40, z, () => tower(h, h * rng.range(0.3, 0.6), r, i + 2, i % 3 === 2), 0, Math.sin(a) * 0.05, -Math.cos(a) * 0.05);
@@ -545,7 +559,8 @@ export class Builder implements Shape {
     });
     yield;
     k.mat(L.main, B, 14).box(-14, -58, 126, 150, 92, 44, 9);
-    for (let i = 0; i < 4; i++) { const a = Math.PI * 1.1 + i * 0.62; this.boom([Math.cos(a) * 280, -84, Math.sin(a) * 280], [Math.cos(a), -0.1, Math.sin(a)], 100 + (i % 2) * 40, [-Math.sin(a), 0, Math.cos(a)], i !== 1, i % 2); }
+    yield;
+    for (let i = 0; i < 4; i++, yield) { const a = Math.PI * 1.1 + i * 0.62; this.boom([Math.cos(a) * 280, -84, Math.sin(a) * 280], [Math.cos(a), -0.1, Math.sin(a)], 100 + (i % 2) * 40, [-Math.sin(a), 0, Math.cos(a)], i !== 1, i % 2); }
     for (const s of [-1, 1]) this.wing(k, [s * 60, -R * 0.3, -50], [s, -0.3, -0.4], R * 0.42, 44, [0, 1, 0]);
     this.dish(k, 0, -R * 0.2, -150, 30, Math.PI, 1.2);
     this.lamp([0, R * 1.03, 0], 70, L.light, 1.2);

@@ -5,6 +5,7 @@ import { AO_BLUR, AO_FRAG, RUSH_FRAG, SHAFT_FRAG, SURFACE_FRAG } from './shaders
 import { CLOUD_FRAG, COMPOSITE_FRAG } from './shaders/composite';
 import type { SharedTextures } from './textures';
 import { seaUniforms } from './undersea';
+import { Warmup } from './warmup';
 
 export const FAR = 1e13;
 export const LOG_FAR = Math.log2(FAR + 1);
@@ -160,7 +161,10 @@ export class Pipeline {
   private camRot = new THREE.Matrix3();
   spec: QualitySpec;
 
+  private warm: Warmup;
+
   constructor(readonly renderer: THREE.WebGLRenderer, tex: SharedTextures, quality: Quality) {
+    this.warm = new Warmup(renderer);
     this.spec = { ...QUALITY[quality] };
     const u = <T>(value: T) => ({ value });
     const planet = {
@@ -236,6 +240,7 @@ export class Pipeline {
     const r = this.renderer;
     r.setRenderTarget(this.main);
     r.clear();
+    this.warm.look(scene, camera);
     r.render(scene, camera);
 
     let src: THREE.WebGLRenderTarget = this.main, dst = this.ping;
@@ -275,6 +280,7 @@ export class Pipeline {
     }
     const shaft = this.shafts(src);
     r.setRenderTarget(src);
+    this.warm.look(fx, camera);
     r.render(fx, camera);
     this.develop(src, time, shaft, true);
   }

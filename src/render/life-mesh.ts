@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, saturate, smoothstep } from '../core/math';
 import { hash32 } from '../core/rng';
+import { spend } from '../core/spare';
 import { dirToFace, faceDir } from '../universe/cubesphere';
 
 // ---------------------------------------------------------------------------------------------
@@ -31,6 +32,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
   const [cx, cy, cz] = cell;
   const X = (i: number) => min[0] + i * cx, Y = (j: number) => min[1] + j * cy, Z = (k: number) => min[2] + k * cz;
   const reach = 0.5 * Math.hypot(cx, cy, cz) * B * 1.3;
+  let busy = 0;
   for (let k = 0; k < nz; k += B) {
     for (let j = 0; j < ny; j += B)
       for (let i = 0; i < nx; i += B) {
@@ -42,6 +44,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
         if (near) for (let c = 0; c < B; c++) for (let b = 0; b < B; b++) for (let a = 0; a < B; a++)
           val[i + a + (j + b) * sy + (k + c) * sz] = sdf(X(i + a), Y(j + b), Z(k + c));
         else for (let c = 0; c < B; c++) for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) val[i + a + (j + b) * sy + (k + c) * sz] = d;
+        if ((busy += near ? B * B * B : 1) > 200) { busy = 0; yield; }
       }
     yield;
   }
@@ -90,6 +93,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
           a.at(x, y, z, a.out);
           a.data.push(...a.out);
         }
+        if (++busy > 16) { busy = 0; yield; }
       }
     yield;
   }
@@ -99,7 +103,8 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
     if (flip) idx.push(a, c, b, a, d, c);
     else idx.push(a, b, c, a, c, d);
   };
-  for (let k = 1; k < nz; k++)
+  for (let k = 1; k < nz; k++) {
+    if (k % 6 === 0) yield;
     for (let j = 1; j < ny; j++)
       for (let i = 1; i < nx; i++) {
         const o = i + j * sy + k * sz, s = val[o]! < 0;
@@ -107,6 +112,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
         if (s !== val[o + sy]! < 0) quad(V(i - 1, j, k - 1), V(i - 1, j, k), V(i, j, k), V(i, j, k - 1), !s);
         if (s !== val[o + sz]! < 0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), !s);
       }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
@@ -126,10 +132,9 @@ export class SlowWork {
     return !this.q.length && !this.now;
   }
   run(ms: number) {
-    const t = performance.now();
-    while (performance.now() - t < ms) {
+    if (this.idle) return;
+    spend(ms, () => {
       if (!this.now) {
-        if (!this.q.length) return;
         let best = 0, low = Infinity;
         for (let i = 0; i < this.q.length; i++) {
           const r = this.q[i]!.rank();
@@ -138,7 +143,8 @@ export class SlowWork {
         this.now = this.q.splice(best, 1)[0]!.g;
       }
       if (this.now.next().done) this.now = null;
-    }
+      return this.idle;
+    });
   }
   clear() {
     this.q.length = 0;

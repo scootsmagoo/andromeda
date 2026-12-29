@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lerp, smoothstep, type Rgb } from '../../core/math';
+import { spend } from '../../core/spare';
 import { Rng, hash32 } from '../../core/rng';
 import { BroodView, sculpt, type BeastKind } from '../../render/brood-body';
 import { buildNest, Lie, type Burrow, type NestBuild } from '../../render/nest-look';
@@ -108,7 +109,7 @@ class NestPlace implements Place {
   }
 
   update(dt: number, c: Ctx) {
-    if (this.work && !c.room) { const t = performance.now(); while (this.work && performance.now() - t < SPARE) if (this.work.next().done) this.work = null; }
+    if (this.work && !c.room) { const w = this.work; if (spend(SPARE, () => !!w.next().done)) this.work = null; }
     const N = this.N, B = this.brood; if (!N || !B || this.work || c.room) return;
     const feet = c.feet && c.walker?.on.body ? this.seat.local(c.feet, V()) : null, far = feet ? Math.hypot(feet.x, feet.z) : 999; N.time.value = c.time % 512;
     for (const o of this.anchors) o.visible = far < 400;

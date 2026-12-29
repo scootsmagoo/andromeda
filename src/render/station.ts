@@ -158,8 +158,12 @@ export class Station {
     this.trash.push(mat);
     yield* d.build();
     if (this.dead) return;
+    yield;
     const g = k.build();
-    g.translate(O.x, O.y, O.z);
+    // Only moved: no call for working all its normals and bounds out anew, as `translate` does.
+    const at = g.attributes.position!.array as Float32Array;
+    for (let i = 0; i < at.length; i += 3) { at[i]! += O.x; at[i + 1]! += O.y; at[i + 2]! += O.z; }
+    g.boundingSphere!.center.add(O);
     this.trash.push(g);
     const m = new THREE.Mesh(g, mat);
     m.matrixAutoUpdate = false;

@@ -13,6 +13,7 @@ import { Downtown } from './downtown';
 import type { Trade } from '../universe/quarter';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
+import { newFrame, spare, spent } from '../core/spare';
 import { Android } from '../render/android';
 import { Life } from '../render/life';
 import { Monoliths } from '../render/monolith';
@@ -517,9 +518,12 @@ export class Game {
       },
     });
     this.input.onUnlock = () => {
-      if (this.hush()) return;
+      // Escape out of a conversation only ends the conversation. They still want the mouse.
+      if (this.hush()) return true;
       if (this.mode === 'ship' || this.mode === 'foot' || this.mode === 'helm') this.setPaused(true);
+      return !this.paused;
     };
+    this.input.onRefused = () => { if (this.input.enabled) this.hud.toast('Click to give the game your mouse', 'Your browser is holding on to it. You can still look around and steer.'); };
     this.wireFlight();
     const star = (this.save.address && decodeAddress(this.save.address)) || findHome();
     this.arrive(star, this.save.address ? this.save.planet : -1);
@@ -1529,9 +1533,9 @@ export class Game {
     const steering = f.mode !== 'landed';
     f.update(dt, {
       x: steering ? i.stick.x : 0, y: steering ? i.stick.y * (this.save.invertY ? -1 : 1) : 0,
-      roll: (i.held('KeyA', 'ArrowLeft') ? 1 : 0) - (i.held('KeyD', 'ArrowRight') ? 1 : 0),
+      roll: (i.held('KeyA') ? 1 : 0) - (i.held('KeyD') ? 1 : 0),
       lift: (i.held('Space') ? 1 : 0) - (i.held('KeyC', 'ControlLeft') ? 1 : 0),
-      throttleUp: i.held('KeyW', 'ArrowUp'), throttleDown: i.held('KeyS', 'ArrowDown'), boost: i.held('ShiftLeft', 'ShiftRight'),
+      throttleUp: i.held('KeyW'), throttleDown: i.held('KeyS'), boost: i.held('ShiftLeft', 'ShiftRight'),
     });
     if (!talking) this.keysShared();
   }
@@ -2554,6 +2558,11 @@ export class Game {
     cam.updateProjectionMatrix();
   }
 
+  /** After a frame that went wrong half way: keys must not count twice, and whatever is there still gets drawn. */
+  recover() {
+    this.input.endFrame();
+    try { this.world.draw(); } catch { /* Next time, perhaps. */ }
+  }
   step(dt: number) {
     const i = this.input;
     this.cheats.tick();
@@ -2582,17 +2591,19 @@ export class Game {
       return;
     }
     if (this.paused) {
-      if (i.pressed('Escape')) this.setPaused(false);
+      if (i.struck('Escape', 'KeyP')) this.setPaused(false);
       i.endFrame();
       return;
     }
+    if (this.mode === 'foot') i.look(dt);
+    newFrame(dt, this.fade < 0.15 || this.mode === 'warp');
     this.time += dt;
     const w = this.world, f = this.flight;
     w.spinPlanets(this.time);
     this.combat.ord.carry(this.camPos);
     const cmd = this.command, stick = i.stick;
     cmd.stations = this.locals.stations;
-    cmd.move(dt, this.mode === 'helm' ? { yaw: i.held('KeyQ', 'Mouse1') ? 0 : stick.x, pitch: i.held('KeyQ', 'Mouse1') ? 0 : -stick.y * (this.save.invertY ? -1 : 1), up: i.held('KeyW', 'ArrowUp'), down: i.held('KeyS', 'ArrowDown'), slide: (i.held('KeyD', 'ArrowRight') ? 1 : 0) - (i.held('KeyA', 'ArrowLeft') ? 1 : 0), lift: (i.held('Space') ? 1 : 0) - (i.held('KeyZ') ? 1 : 0), boost: i.held('ShiftLeft', 'ShiftRight') } : null, (p) => Math.min(this.doom.gap(p), this.ruin.gap(p), ...this.locals.stations.map((q) => q.pos.distanceTo(p) - q.radius - 900)), cmd.moon ? this.ruin.heading(cmd.moon, this.slew) : null);
+    cmd.move(dt, this.mode === 'helm' ? { yaw: i.held('KeyQ', 'Mouse1') ? 0 : stick.x, pitch: i.held('KeyQ', 'Mouse1') ? 0 : -stick.y * (this.save.invertY ? -1 : 1), up: i.held('KeyW'), down: i.held('KeyS'), slide: (i.held('KeyD') ? 1 : 0) - (i.held('KeyA') ? 1 : 0), lift: (i.held('Space') ? 1 : 0) - (i.held('KeyZ') ? 1 : 0), boost: i.held('ShiftLeft', 'ShiftRight') } : null, (p) => Math.min(this.doom.gap(p), this.ruin.gap(p), ...this.locals.stations.map((q) => q.pos.distanceTo(p) - q.radius - 900)), cmd.moon ? this.ruin.heading(cmd.moon, this.slew) : null);
     sea.t = this.time;
     f.carry();
     w.camera.userData.focus = this.focus();
@@ -2701,7 +2712,7 @@ export class Game {
     this.display();
     this.way.update(dt);
     this.steerBy(dt);
-    if (this.mode !== 'title') this.atlas.work(this.mode === 'warp' ? 5 : 1.2);
+    if (this.mode !== 'title') { const t = performance.now(); this.atlas.work(spare(this.mode === 'warp' ? 5 : 1.2)); spent(performance.now() - t); }
     this.sound(dt, dens);
     w.draw();
     i.endFrame();

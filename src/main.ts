@@ -39,13 +39,22 @@ function boot() {
   loading.style.opacity = '0';
   setTimeout(() => loading.remove(), 900);
   if (params.has('manual')) return;
-  let last = performance.now();
+  let last = performance.now(), bad = 0;
   const frame = (now: number) => {
     const ms = Math.max(0, now - last);
     last = now;
-    game.step(Math.min(ms / 1000, 0.05));
-    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
+    // Asked for first: one bad frame must not be the last one.
     requestAnimationFrame(frame);
+    try {
+      game.step(Math.min(ms / 1000, 0.05));
+      bad = 0;
+    } catch (e) {
+      if (bad++ < 3 || bad % 600 === 0) console.error(e);
+      game.recover();
+      if (bad === 240) fail('The game has stopped working. Reload the page to go on from your last save.');
+      return;
+    }
+    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
   };
   requestAnimationFrame(frame);
 }

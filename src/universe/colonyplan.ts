@@ -175,11 +175,16 @@ export function solidAt(list: readonly Placed[], x: number, y: number, z: number
 export function ways(list: readonly Placed[], clock: number): { x: number; z: number; dx: number; dz: number; len: number }[] {
   const ready = list.filter((p) => p.q.done <= clock), doors: [number, number][] = [];
   for (const p of ready) if (p.q.k !== 'lamp') doors.push(outof(p.q, 0, p.s.hd + p.at.run + 1.6));
-  const out: ReturnType<typeof ways> = [], open = (x: number, z: number) => ready.every(({ q, s }) => outside(s, ...into(q, x, z)) > 0.7);
+  const out: ReturnType<typeof ways> = [], GAP = 0.7;
+  // Hundreds of lines, a hundred steps each, tens of houses: only the houses a line comes near are worth asking.
+  const houses = ready.map(({ q, s }) => ({ q, s, far: Math.hypot(s.hw + GAP, s.hd + GAP) })), close: typeof houses = [];
+  const open = (x: number, z: number) => close.every(({ q, s, far }) => Math.abs(x - q.x) > far || Math.abs(z - q.z) > far || outside(s, ...into(q, x, z)) > GAP);
   for (let i = 0; i < doors.length; i++) for (let j = i + 1; j < doors.length; j++) {
     const [ax, az] = doors[i]!, [bx, bz] = doors[j]!, len = Math.hypot(bx - ax, bz - az);
     if (len < 4 || len > 90) continue;
     let ok = true;
+    close.length = 0;
+    for (const h of houses) { const t = Math.max(0, Math.min(1, ((h.q.x - ax) * (bx - ax) + (h.q.z - az) * (bz - az)) / (len * len))); if (Math.hypot(ax + (bx - ax) * t - h.q.x, az + (bz - az) * t - h.q.z) <= h.far) close.push(h); }
     for (let t = 0; t <= len && ok; t += 1.2) ok = open(ax + ((bx - ax) * t) / len, az + ((bz - az) * t) / len);
     if (ok) out.push({ x: ax, z: az, dx: (bx - ax) / len, dz: (bz - az) / len, len });
   }

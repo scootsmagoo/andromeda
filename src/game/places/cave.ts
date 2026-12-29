@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { saturate, smoothstep } from '../../core/math';
+import { spend } from '../../core/spare';
 import { hash32 } from '../../core/rng';
 import { sculpt } from '../../render/brood-body';
 import { digDeck, type Dug } from '../../render/cave-deck';
@@ -31,7 +32,7 @@ class CavePlace implements Place {
     yield* sculpt([...new Set(['skitter' as const, ...densOf(this.dug.cave).map((d) => d.kind)])]);
   }
   update(_dt: number, c: Ctx) {
-    if (this.work && !c.room) { const t = performance.now(); while (this.work && performance.now() - t < SPARE) if (this.work.next().done) this.work = null; }
+    if (this.work && !c.room) { const w = this.work; if (spend(SPARE, () => !!w.next().done)) this.work = null; }
     const m = this.mouth, feet = c.room ? null : c.feet; if (!m) return;
     m.glow.value = 0.75 + 0.25 * Math.sin(c.time * 0.8);
     if (!feet) return;

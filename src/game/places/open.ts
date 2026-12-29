@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp, type Rgb } from '../../core/math';
+import { spend } from '../../core/spare';
 import { Rng, hash32 } from '../../core/rng';
 import type { Lamp, Spark } from '../../render/colonykit';
 import { CrashFx, Puff } from '../../render/crashfx';
@@ -157,7 +158,7 @@ export abstract class OpenPlace implements Place {
   abstract tick(dt: number): void;
   update(dt: number, c: Ctx) {
     this.t += dt;
-    for (const t = performance.now(), ms = this.far < 260 ? 6 : 3; this.work.length && performance.now() - t < ms; ) this.work.shift()!();
+    if (this.work.length) spend(this.far < 260 ? 6 : 3, () => { this.work.shift()!(); return !this.work.length; });
     this.seat.local(c.near, this.me); this.far = Math.hypot(this.me.x, this.me.z);
     this.u.uTime!.value = c.time % 3600;
     const dim = clamp(1.5 * (0.6 / c.world.pipe.exposure) ** 1.45, 0.16, 1.6), B = this.body;

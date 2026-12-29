@@ -100,17 +100,17 @@ export class Deck {
     yield;
     this.pads();
     yield;
-    this.cargo();
+    yield* this.cargo();
     yield;
     this.plant();
     yield;
     this.booths();
     yield;
-    this.concourse();
+    yield* this.concourse();
     yield;
-    this.shops();
+    yield* this.shops();
     yield;
-    this.furniture();
+    yield* this.furniture();
     yield;
     for (const l of this.lamps) for (let i = Math.floor((l.z - l.r) / 8); i <= Math.floor((l.z + l.r) / 8); i++) (this.near[i + 20] ??= []).push(l);
     for (let v = from; v < this.k.nv; v += 6000) {
@@ -348,7 +348,7 @@ export class Deck {
     this.solid(x, z, w, d, h, y, 0.5);
   }
 
-  private cargo() {
+  private *cargo(): Generator<void, void> {
     const { k, L, rng } = this;
     // Long containers stacked at the back corners, small freight along the walls.
     if (!this.fit.grim) for (const [cx, n] of [[-38, 3], [40, 4]] as const) for (let i = 0; i < n; i++) {
@@ -357,6 +357,7 @@ export class Deck {
     }
     const lots: [number, number][] = [[-43, -56], [-43, 8], [-43, 58], [43, -14], [43, 66], [43, -70], [0, -72]];
     for (const [x, z] of lots) {
+      yield;
       const n = rng.int(4, 8);
       for (let i = 0; i < n; i++) {
         const s = rng.range(1, 2.2), px = x + ((i % 3) - 1) * 2.5 * (Math.abs(x) > 1 ? 0.92 : 1.6), pz = z + (Math.floor(i / 3) - 1) * 2.6;
@@ -372,6 +373,7 @@ export class Deck {
       k.mat(c, K.metal, i).at(px, 0, pz, () => k.lathe([[0.4, 0], [0.4, 0.38], [0.43, 0.4], [0.4, 0.42], [0.4, 0.78], [0.43, 0.8], [0.4, 0.82], [0.4, 1.15], [0.37, 1.18], [0.37, 1.13], [0, 1.13]], 14));
       this.solid(px, pz, 0.84, 0.84, 1.18, 0, 0.35);
     }
+    yield;
     // One local shuttle up on the workshop cradle with its panels open.
     const h = buildHull('shuttle', this.faction, 1);
     k.merge(h.geo, new THREE.Matrix4().makeRotationY(0.55).setPosition(-2, h.feet, -58));
@@ -474,7 +476,7 @@ export class Deck {
 
   // ------------------------------------------------------------ the concourse
 
-  private concourse() {
+  private *concourse(): Generator<void, void> {
     const { k, L } = this, X = CON.x0, E = CON.x1, Z = CON.z, H = CON.h;
     k.mat(this.or<Rgb>([0.27, 0.26, 0.24], [0.055, 0.056, 0.064]), K.tile).sheet([X, 0, Z], [E - X, 0, 0], [0, 0, -Z * 2], 2);
     // An inlaid path along the glass, in house colours.
@@ -482,6 +484,7 @@ export class Deck {
     if (this.fit.grim) { k.glow(RED, 3.6); for (const x of [90.9, 81.1]) k.quad([x - 0.06, 0.014, Z], [x + 0.06, 0.014, Z], [x + 0.06, 0.014, -Z], [x - 0.06, 0.014, -Z]); }
     const wall: Rgb = this.or<Rgb>([0.4, 0.38, 0.35], SLATE);
     k.mat(this.or<Rgb>([0.3, 0.29, 0.275], PLATE), K.wall, 21).sheet([X, H, -Z], [E - X, 0, 0], [0, 0, Z * 2], 3);
+    yield;
     // Gallery floor above the shops, lit behind glass.
     k.mat(wall, K.wall, 22).sheet([X, 7.6, Z], [0, 0, -Z * 2], [0, H - 7.6, 0], 3);
     for (let i = 0; i < 30; i++) {
@@ -547,7 +550,7 @@ export class Deck {
   }
 
   /** Shopfronts let into the wall between the doorways. */
-  private shops() {
+  private *shops(): Generator<void, void> {
     const { k, L, rng } = this, X = CON.x0, Z = CON.z, D = 7;
     const trades = this.fit.shops ?? (rng.chance(0.5) ? ['Noodles', 'Star Charts', 'Lamp Oil and Tea', 'Suit Repair', 'Barber', 'Seeds', 'Last Orders', 'Parts, Used'] : ['Tea House', 'Outfitters', 'Post Office', 'Bakery', 'Spares', 'Letters Home', 'Quiet Bar', 'Curios']);
     const edges = [-Z, ...DOORS.flatMap((d) => [d - 5.2, d + 5.2]), Z];
@@ -557,6 +560,7 @@ export class Deck {
     const roles = new Map(plots.slice().sort((p, q) => Math.abs(p.z - DOORS[2]) - Math.abs(q.z - DOORS[2])).map((p, i) => [p, (this.fit.row ?? ['arms', 'yard', 'hunt', 'groups'])[i]] as const));
     let n = 0;
     for (const plot of plots) {
+      yield;
       const { z, w } = plot, half = w / 2 - 0.7, role = roles.get(plot), name = role ? this.fit.names?.[role] ?? KEEPER_LABEL[role].shop : trades[n % trades.length]!, warm = n % 3 !== 1;
       const tone: Rgb = this.fit.grim ? COLD : role ? STALL_LIGHT[role] : warm ? [1, 0.7, 0.4] : [0.85, 0.94, 1], sign: Rgb = this.fit.grim ? COLD : role ? tone : warm ? [1, 0.74, 0.42] : L.light;
       n++;
@@ -631,11 +635,12 @@ export class Deck {
     // Along the glass, guns that have been kept polished since they were last pointed at anybody.
     for (let i = 0; i < 7; i++) { const z = -90 + i * 30; k.mat(BLACK, K.hull, i).box(94, 0, z, 1.8, 0.7, 3.6, 0.1); k.glow(RED, 5).box(93.08, 0.5, z, 0.04, 0.06, 3.5); k.at(94, 1.25, z, () => { k.mat(PLATE, K.metal, i).box(0, -0.55, 0, 0.5, 0.5, 1.2, 0.05); k.mat([0.2, 0.205, 0.225], K.metal).lathe([[0, -1.6], [0.34, -1.6], [0.4, -1.4], [0.4, 0], [0.24, 0.12], [0.2, 1.7], [0.27, 1.72], [0.27, 2], [0.13, 2]], 16); k.glow(RED, 7).lathe([[0.41, -0.6], [0.41, -0.5]], 16); }, 0, Math.PI / 2); this.solid(94, z, 1.8, 3.8, 1.6, 0, 0.5); }
   }
-  private furniture() {
+  private *furniture(): Generator<void, void> {
     const { k, L, rng } = this;
     if (this.fit.grim) return this.order();
     // Planters with trees down the middle, a bench round each.
     for (let i = 0; i < 8; i++) {
+      yield;
       const z = -91 + i * 26, x = 86;
       if (DOORS.some((d) => Math.abs(d - z) < 5)) continue;
       k.mat([0.36, 0.35, 0.33], K.wall, i).at(x, 0, z, () => k.lathe([[1.9, 0], [2, 0.08], [2, 0.62], [1.92, 0.7], [1.66, 0.7], [1.62, 0.5]], 32));
@@ -652,6 +657,7 @@ export class Deck {
     }
     // Benches facing the glass.
     for (let i = 0; i < 14; i++) {
+      if (i % 4 === 0) yield;
       const z = -96 + i * 14.6, x = 94;
       k.mat([0.22, 0.135, 0.075], K.metal, i);
       for (let q = 0; q < 4; q++) k.box(x - 0.24 + q * 0.17, 0.44, z, 0.13, 0.05, 2.6);

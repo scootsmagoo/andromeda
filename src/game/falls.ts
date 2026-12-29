@@ -60,6 +60,18 @@ export class Falls {
   /** Keeps a joint on this side of the walls, patch axes, where somebody knows where they are. */
   wall: ((p: THREE.Vector3) => void) | null = null;
 
+  /** Out of the walls, and no faster for it. A joint deep inside something was there to begin with (behind a counter, say) and is left. */
+  private keepOut(R: Ragdoll) {
+    for (let i = 0; i < RAG; i++) {
+      this.wall!(R.at(i, v0));
+      if (Math.hypot(v0.x - R.p[i * 3]!, v0.z - R.p[i * 3 + 2]!) > 0.35) continue;
+      for (const [k, to] of [[i * 3, v0.x], [i * 3 + 2, v0.z]] as const) {
+        const v = Math.abs(R.p[k]! - R.q[k]!);
+        if (to !== R.p[k]) { R.p[k] = to; R.q[k] = to - Math.max(-v, Math.min(v, to - R.q[k]!)); }
+      }
+    }
+  }
+
   private begin(f: Folk): Fall {
     const h = f.hit ??= new Fall();
     if (!this.down.has(f)) { this.down.add(f); h.stage = 'back'; h.off.set(0, 0, 0); h.vel.set(0, 0, 0); h.limp = h.said = h.pooled = h.dead = h.gone = false; h.rag = h.wreck = null; h.bones[0] = h.out = h.harm = h.leak = h.float = 0; h.turn.copy(NONE); h.high = 0; h.pos.copy(f.p); h.face.copy(f.face); }
@@ -129,7 +141,7 @@ export class Falls {
         const R = h.rag!;
         if (h.float > 0) { h.float -= dt; h.t = Math.min(h.t, 0.4); R.wake(); R.gravity = -1.1; R.calm(1.4 * dt); if (h.float <= 0) R.gravity = this.sim.gravity; }
         R.update(dt, this.world);
-        if (this.wall && !R.asleep) for (let i = 0; i < RAG; i++) { this.wall(R.at(i, v0)); R.p[i * 3] = v0.x; R.p[i * 3 + 2] = v0.z; }
+        if (this.wall && !R.asleep) this.keepOut(R);
         if (R.bump > 2) this.onMess(f, R.bumpAt, 'thump', R.bump);
         R.at(Rag.pelvis, b); b.y = this.floor(b.x, b.y + 0.3, b.z);
         h.off.copy(b).sub(a); h.y0 = b.y; h.out -= dt; q1.copy(NONE);

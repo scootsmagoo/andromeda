@@ -2456,6 +2456,9 @@ export class Game {
     // Water eats light, so there is more of it, in a wider and softer beam.
     if (this.walker && this.world.deep > 0) { L.intensity *= 0.75; L.decay = 1.15; L.angle = 0.72; L.penumbra = 1; }
     if (!this.lamp) return;
+    // A mount with a lamp of its own points it where it is going.
+    const at = V(), dir = V(), own = this.walker && this.mount?.lamp?.(at, dir, this.walker.on);
+    if (own) { L.intensity *= own; L.position.copy(at).sub(this.camPos); L.target.position.copy(dir).multiplyScalar(20).add(L.position); L.target.updateMatrixWorld(); return; }
     if (this.walker) L.position.set(r ? 0.5 : 0.25, r ? 0.36 : -0.2, 0).applyQuaternion(this.camQuat);
     else L.position.copy(this.ship.lampPos).applyQuaternion(this.flight.quat).add(this.ship.group.position);
     // Under water a beam is a thing to look at, so it starts where the lamp is: on the chest, not behind the camera.

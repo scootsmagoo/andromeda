@@ -321,7 +321,7 @@ void main() {
         float foam = smoothstep(2.4, 0.0, depth) * smoothstep(0.38, 0.72, TRI(16.0) * 0.75 + swash * 0.42);
         foam *= 1.0 - smoothstep(6000.0, 30000.0, g0);
         // Surf is for beaches: a swimmer close by is no beach.
-        if (g0 < 60.0) { vec3 bp = rd * dist, bn = normalize(cross(dFdx(bp), dFdy(bp))); foam *= mix(smoothstep(0.7, 0.92, abs(dot(bn, up))), 1.0, smoothstep(30.0, 60.0, g0)); }
+        if (g0 < 60.0) { vec3 bp = rd * dist, bn = normalize(cross(dFdx(bp), dFdy(bp))); foam *= mix(smoothstep(0.7, 0.92, abs(dot(bn, up))), 1.0, smoothstep(30.0, 60.0, g0)); foam *= max(1.0 - smoothstep(2.4, 4.5, uBed), smoothstep(25.0, 60.0, g0)); }
         w = mix(w, (E * max(muS, 0.0) + sky) * 0.26, clamp(foam, 0.0, 1.0) * 0.85);
       }
       // Boiling water over a fresh wound.

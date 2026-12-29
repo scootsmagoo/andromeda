@@ -15,6 +15,7 @@ import type { World } from './world';
 
 export interface AndroidPose {
   /** 0 to 1: both arms out in front, round something; and sitting on something. */ carry?: number; sit?: number;
+  /** Pulled along by the hands, swimming or not. */ tow?: boolean;
   /** m/s over ground. */
   speed: number;
   /** -1 left to 1 right. */
@@ -1213,9 +1214,11 @@ export class Android {
     }
   }
 
-  private sat = 0;
+  private sat = 0; private towed = 0;
   /** Arms round a crate; and a seat that has been waiting for somebody. */
   private handful(o: Float32Array, dt: number, p: AndroidPose) {
+    this.towed += ((p.tow ? 1 : 0) - this.towed) * damp(7, dt);
+    if (this.towed > 0.002) for (const A of [C.armR, C.armL]) { const to = [2.62, 0.08, 0, 0.42, -0.35, 0, 1]; for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, this.towed); }
     const c = p.carry ?? 0;
     if (c > 0.002) { const to = [0.72, 0.1, 0.34, 1.12, 0, 0, 0.5]; for (const A of [C.armR, C.armL]) for (let i = 0; i < 7; i++) o[A + i] = lerp(o[A + i]!, to[i]!, c); }
     this.sat += ((p.sit ?? 0) - this.sat) * damp(9, dt);

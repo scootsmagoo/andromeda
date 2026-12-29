@@ -273,6 +273,9 @@ export class Audio {
     // Under it: a weight of water, and something a very long way off that may be an engine.
     const deep = gain(0, out), dq = filter('lowpass', 150, 0.7, deep), dm = gain(0.5, dq); loop(brown, dq, 0.55); loop(brown, filter('bandpass', 420, 1.2, gain(0.16, deep)), 0.8);
     osc('sine', 41, dm); osc('sine', 61.7, gain(0.22, dq)); osc('sine', 0.043, gain(0.35)).connect(dm.gain); set.deep = deep.gain; set.deepF = dq.frequency;
+    // Two small screws, not quite in step.
+    const sc = gain(0, sfx), scF = filter('lowpass', 700, 0.7, sc);
+    for (const [n, f] of [['screwA', 74], ['screwB', 77.3]] as const) { const o = osc('sawtooth', f, scF); set[n] = o.frequency; } osc('sine', 148, scF); set.screw = sc.gain;
     // A town: tyres and fans a street away, and a crowd whose words cannot be made out.
     const hum = gain(0, sfx), swell = gain(1, hum);
     loop(brown, filter('lowpass', 210, 0.4, swell), 0.9);
@@ -1234,6 +1237,8 @@ export class Audio {
   mew(seed: number) { const t = this.now(); if (t === null) return; const f = 560 + (seed % 5) * 60; this.tone('sawtooth', f, f * 1.5, t, 0.06, 0.16, 0.035, { cut: 2200 }); this.tone('sawtooth', f * 1.5, f * 0.85, t + 0.16, 0.03, 0.34, 0.04, { cut: 1800, hall: 0.15 }); }
   /** Every frame in or near the sea: 0 in the air to 1 with the head under, and metres down. */
   dive(k: number, deep: number) { if (this.now() === null) return; this.to('muff', k > 0.02 ? 20000 * Math.pow(0.045, k) * (1 - 0.35 * Math.min(1, deep / 200)) : 20000, 0.07); this.to('deep', k * (0.2 + 0.24 * Math.min(1, deep / 150)), 0.25); this.to('deepF', 190 - 90 * Math.min(1, deep / 200), 0.5); }
+  /** An electric motor with a screw on it, 0 to 1. */
+  screw(k: number) { if (this.now() === null) return; this.to('screw', 0.09 * Math.min(1, k), 0.12); this.to('screwA', 52 + 78 * k, 0.2); this.to('screwB', 54.3 + 80 * k, 0.2); }
   /** A few bubbles, by the size of them. */
   bubbles(n: number, near = 1) { const t = this.now(); if (t === null || near < 0.03) return; for (let i = 0; i < n; i++) { const f = rand(320, 980); this.tone('sine', f, f * rand(1.5, 2.3), t + rand(0, 0.05 + n * 0.035), 0.004, rand(0.04, 0.09), rand(0.03, 0.07) * near, { pan: rand(-0.4, 0.4) }); } }
   /** In at the top, and what follows one down. `k` 0 to 1. */

@@ -24,7 +24,7 @@ export const seaUniforms = (o?: OceanDef | null) => {
   const q = o ? optics(o) : null, v = (l?: readonly number[]) => ({ value: new THREE.Vector3(...((l ?? [0.1, 0.1, 0.1]) as [number, number, number])) });
   return {
     uBeamC: v(q?.beam), uDownK: v(q?.down), uScat: v(q?.scatter),
-    uTorch: { value: new THREE.Vector4() }, uTorchD: { value: new THREE.Vector4(0, 0, -1, 0.9) }, uFlat: { value: new THREE.Matrix3() }, uFlatAt: { value: new THREE.Vector2() },
+    uBed: { value: 0 }, uPing: { value: new THREE.Vector3() }, uTorch: { value: new THREE.Vector4() }, uTorchD: { value: new THREE.Vector4(0, 0, -1, 0.9) }, uFlat: { value: new THREE.Matrix3() }, uFlatAt: { value: new THREE.Vector2() },
   };
 };
 

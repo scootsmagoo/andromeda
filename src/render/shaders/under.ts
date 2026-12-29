@@ -7,6 +7,8 @@ export const UNDER_GLSL = /* glsl */ `
 uniform vec3 uBeamC, uDownK, uScat;  // lost along a line of sight, lost by daylight going down, and what colour comes back
 uniform vec4 uTorch, uTorchD;        // lamp: where and how bright; which way and the cosine of its edge
 uniform mat3 uFlat; uniform vec2 uFlatAt; // a level grid that stays put under the camera
+uniform float uBed;                  // metres of water there are where the camera is, over it or not
+uniform vec3 uPing;                  // the last call of a sonar: how far it has got, how fresh it is, how far it goes
 uniform int uRays;                   // steps along each line of sight
 
 vec2 flatAt(vec3 p) { return uFlatAt + (uFlat * p).xz; }
@@ -107,6 +109,12 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
   }
   vec3 o = c * k + fog;
   if (uScan > 0.0 && !up && dist < 4000.0) o += vec3(0.35, 0.9, 1.0) * exp(-pow((dist - uScan) / (6.0 + uScan * 0.035), 2.0)) * 0.9 * (1.0 - smoothstep(500.0, 1500.0, uScan));
+  if (uPing.y > 0.0 && !up && dist < uPing.z) {
+    // Sound does not mind the dark: what it has passed over keeps its outline for a while.
+    vec3 p = rd * dist, nr = cross(dFdx(p), dFdy(p)); nr /= max(length(nr), 1e-9); float face = abs(dot(nr, rd)), past = uPing.x - dist, rim = (1.0 - min(face, 1.0)) * (1.0 - min(face, 1.0)), lines = smoothstep(0.82, 1.0, sin(dist * 2.6 * step(dist, 45.0)) * 0.5 + 0.5) * smoothstep(45.0, 20.0, dist);
+    float shell1 = exp(-past * past / 9.0) * 0.55, trail = step(0.0, past) * exp(-past / 42.0) * (0.12 + 0.75 * rim + 0.22 * lines);
+    o += mix(vec3(0.08, 0.85, 0.75), vec3(0.4, 1.0, 0.8), shell1) * (shell1 + trail) * uPing.y * (1.0 - smoothstep(uPing.z * 0.6, uPing.z, dist)) * 0.42;
+  }
   o += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.012 * o;
   return o;
 }

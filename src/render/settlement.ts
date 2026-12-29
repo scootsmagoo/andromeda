@@ -125,6 +125,14 @@ export class Settlement {
 
   /** Straight stretches to walk, planet axes. */
   walks() {
+    // The same until something is built or finished, and asked for every second or so.
+    const n = this.list.filter((p) => p.q.done <= this.clock).length, was = this.trod;
+    if (was && was.list === this.list && was.all === this.list.length && was.n === n) return was.walks;
+    this.trod = { list: this.list, all: this.list.length, n, walks: this.tread() };
+    return this.trod.walks;
+  }
+  private trod: { list: unknown; all: number; n: number; walks: ReturnType<Settlement['tread']> } | null = null;
+  private tread() {
     return ways(this.list, this.clock).map((w) => {
       const p = this.global(w.x, 0, w.z, new THREE.Vector3()), y = Math.max(this.ground(w.x, w.z), floorAt(this.list, w.x, 50, w.z) > -Infinity && w.len < 1 ? this.standing(w.x, w.z) : -Infinity);
       return { pos: p.setLength(this.level + y), dir: new THREE.Vector3(w.dx, 0, w.dz).applyQuaternion(this.quat), length: w.len };

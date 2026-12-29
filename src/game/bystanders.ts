@@ -198,8 +198,8 @@ export class Bystanders implements Quarry {
         if (soon > -0.05 && soon < (child ? 1.5 : 0.95) && Math.abs(lat) < hw + (child ? 1.5 : 0.8)) { const w = P.patch.dir(d.copy(side).multiplyScalar(Math.sign(lat) || 1), d); P.falls.leap(f, w.x, w.z, child ? 3.4 : 2.7); }
       }
     }
-    o.life?.within(at, hl + 2.5, (p, gap, hurt, who, size) => {
-      const rel = c.copy(p).sub(at), x = rel.dot(R), z = rel.dot(F), r = Math.max(0.15, rel.length() - gap) * 0 + 0.25 + Math.min(size, 3) * 0.2; if (Math.abs(x) > hw + r || Math.abs(z) > hl + r || Math.abs(rel.dot(up)) > 2.6) return;
+    o.life?.within(at, hl + 2.5, (p, _gap, hurt, who, size) => {
+      const rel = c.copy(p).sub(at), x = rel.dot(R), z = rel.dot(F), r = 0.25 + Math.min(size, 3) * 0.2; if (Math.abs(x) > hw + r || Math.abs(z) > hl + r || Math.abs(rel.dot(up)) > 2.6) return;
       const m = this.mark(who, () => {}); if (v < 3 || m.dead || this.time - m.burn < 0.7) return; m.burn = this.time;
       const w = hurt(v * 2.6, go.clone(), p.clone()); if (!w) return;
       if (w.down) { m.dead = true; this.h.onGame(w.name, w.size); }

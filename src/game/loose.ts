@@ -203,14 +203,13 @@ export class Loose {
 
   // ---- Every frame
 
-  /** `w` null while the player is not on foot: then nothing moves, and nobody is there to mind. */
-  update(dt: number, w: Walker | null) {
+  /** `w` null while the player is not on foot: then nothing moves, and nobody is there to mind, unless they are riding something, `at`. */
+  update(dt: number, w: Walker | null, at: V3 | undefined = w?.pos) {
     const S = this.stage;
     if (!S || dt <= 0) return;
     const g: Ground | null = w?.on ?? S.under;
     if (!g) return;
     S.update(dt, g.gravity);
-    const at = w?.pos;
     for (const t of [...S.list]) {
       const b = t.b, d = at ? b.pos.distanceTo(at) : 999;
       t.mesh.visible = d < SHOW || !b.still;

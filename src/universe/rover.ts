@@ -81,7 +81,7 @@ export function fitPart(o: RoverOutfit, id: RoverPart): boolean {
   return true;
 }
 /** Scrap to put a tenth of the hull right, and to build it again from nothing. */
-export const MEND = { scrap: 1, by: 0.12 }, REBUILD: Needs = { scrapmetal: 6 };
+export const MEND = { scrap: 1, by: 0.2 }, REBUILD: Needs = { scrapmetal: 6 };
 
 // ---- Races
 

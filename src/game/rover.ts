@@ -49,11 +49,11 @@ export class Rover implements Layer, Mount {
   private aimed = false; private fire = false; private hooked = false;
   private lights = 0; private litWas: boolean | null = null; private flip = false; private brake = 0; private beam: PlanetBody['lamps'][number] = { pos: V(), rgb: [1, 0.86, 0.62], reach: 9 };
   private bring: { t: number; long: number; from: V3; to: V3; fwd: V3; gone: number; away: V3 } | null = null; private ramp: { mesh: THREE.Mesh; top: V3; foot: V3; q: THREE.Quaternion; t: number } | null = null;
-  private saved = 0; private puff = 0; private smoke = 0; private jolt = 0; private was = V(); private airAt = V(); private airT = 0; private roll = 0; private pride = 0; private said = 0; private best = 0; private wasAir = false; private warned = ''; private horned = 0;
+  private saved = 0; private puff = 0; private smoke = 0; private jolt = 0; private was = V(); private airAt = V(); private airT = 0; private roll = 0; private pride = 0; private said = 0; private wasAir = false; private warned = ''; private horned = 0;
   private aboard: string[] = []; private clock = 0;
 
   constructor(private body: PlanetBody, private c: Ctx) {
-    const d = body.def;
+    const d = body.def; this.star = encodeAddress(c.world.sys.star);
     this.sim = new RoverSim({ R: d.radius, gravity: d.gravity, sea: d.ocean ? 0 : -Infinity, height: (n) => body.heightAt(n) });
     this.sim.parked = true;
     this.puffs = new Clouds(c.world, body); this.tracks = new Tracks(body); this.tools = new RoofTools(c, body, this.sim, this.puffs);
@@ -63,7 +63,8 @@ export class Rover implements Layer, Mount {
     if (at && at.star === this.star && at.planet === d.id) { this.sim.place(V(...at.p), V(0, 0, 1), 0); this.sim.pos.set(...at.p); this.sim.quat.set(...at.q); this.mode = 'out'; }
   }
   get save(): RoverSave { return roverOf(this.c.deals.p); }
-  private get star() { return encodeAddress(this.c.world.sys.star); }
+  /** Taken down at the start: by the time this is put away the ship may be somewhere else. */
+  private readonly star: string;
   private get where() { return `${this.star}/${this.body.def.id}`; }
   get speed() { return this.sim.vel.length(); }
   get out() { return this.mode === 'out'; }
@@ -111,19 +112,19 @@ export class Rover implements Layer, Mount {
   private feel(dt: number) {
     if ((this.felt -= dt) > 0) return;
     this.felt = 0.1; const S = this.sim, T = this.body.terrain, d = this.body.def, u = S.up(V()), n = V(); if (!T) return;
-    const h = S.lay.ask(S.pos, n), s = T.surface(u.x, u.y, u.z, h, Math.sqrt(Math.max(0, 1 - n.dot(u) ** 2)), this.sample), deck = S.wheels.some((w) => w.on && w.deck > -Infinity);
-    this.ground = deck || s.urban > 0.4 ? 'paved' : s.lava > 0.15 || d.type === 'molten' ? 'slag' : s.snow > 0.45 ? 'snow' : d.type === 'ice' ? 'ice' : s.rock > 0.72 ? 'rock' : d.type === 'desert' || (d.ocean && h < 3.5) ? 'sand' : 'soil';
+    const h = S.lay.ask(S.pos, n), s = T.surface(u.x, u.y, u.z, h, n.dot(u), this.sample), deck = S.wheels.some((w) => w.on && w.deck > -Infinity);
+    this.ground = deck || s.urban > 0.4 ? 'paved' : s.lava > 0.15 || d.type === 'molten' ? 'slag' : s.snow > 0.45 ? 'snow' : d.type === 'ice' ? 'ice' : s.rock > 0.7 ? 'rock' : d.type === 'desert' || (d.ocean && h < 3.5) ? 'sand' : 'soil';
     S.grip = GRIP[this.ground]; const k = this.ground === 'snow' ? 0.9 : 1.05; this.rgb = [s.r * k, s.g * k, s.b * k]; this.puffs.tint(this.rgb);
   }
   /** Dust, marks, spray and smoke. */
   private wear(dt: number) {
     const S = this.sim, [dust, mark] = FEEL[this.ground], v = S.vel.length(), up = S.up(V()), X = S.X(0, V());
     for (const i of [0, 1] as const) { const w = S.wheels[4 + i]!; if (w.on && !S.wet && w.deck === -Infinity) this.tracks.roll(i, w.at, w.n, X, clamp(mark + w.slip * 0.3, 0, 0.8)); else this.tracks.lift(i); }
-    this.puff += dt * (S.wet ? 26 * saturate(v / 4) : dust * (saturate(v / 22) * 30 + S.wheels.reduce((n, w) => n + (w.on ? w.slip : 0), 0) * 7));
+    this.puff += dt * (S.wet ? 26 * saturate(v / 4) : dust * (saturate(v / 22) * 46 + S.wheels.reduce((n, w) => n + (w.on ? w.slip : 0), 0) * 7));
     for (; this.puff > 1; this.puff--) {
       const w = S.wheels[Math.random() < 0.7 ? 4 + ((Math.random() * 2) | 0) : (Math.random() * 6) | 0]!; if (!w.on && !S.wet) continue;
       const at = S.wet ? V().copy(w.mount).setY(-0.2).applyQuaternion(S.quat).add(S.pos) : w.at.clone().addScaledVector(up, 0.12), kick = V().copy(S.vel).multiplyScalar(S.wet ? 0.3 : 0.16).addScaledVector(up, S.wet ? 1.8 : 0.5 + 0.05 * v).addScaledVector(X, (Math.random() - 0.5) * 1.6);
-      this.puffs.put(S.wet ? Puff.Water : Puff.Dust, at, kick, S.wet ? 1.6 : 0.55 + 0.022 * v + 0.5 * w.slip, 0.7 + 0.35 * dust);
+      this.puffs.put(S.wet ? Puff.Water : Puff.Dust, at, kick, S.wet ? 1.6 : 0.7 + 0.032 * v + 0.6 * w.slip, 0.7 + 0.35 * dust);
     }
     const J = S.jets; if ((J.lift || J.right || J.down > 0.05) && Math.random() < dt * (J.lift || J.right ? 60 : 12)) { const s = Math.random() < 0.5 ? 1 : -1, z = Math.random() < 0.5 ? -0.82 : 0.86, at = V(s * 0.62, J.down > 0.05 && !J.lift && !J.right ? 1.5 : -0.25, z).applyQuaternion(S.quat).add(S.pos); this.puffs.put(J.lift || J.right ? Puff.Fire : Puff.Dust, at, S.X(1, V()).multiplyScalar(J.lift || J.right ? -7 : 5).add(S.vel), J.lift || J.right ? 0.32 : 0.25, 0.4); if (S.high < 4 && (J.lift || J.right)) this.puffs.put(Puff.Dust, V().copy(S.pos).addScaledVector(up, -S.high - 0.7), V((Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 5), 0.7, 0.6); }
     const L = this.look; if (L) { if (S.wet) L.dust([0.1, 0.1, 0.1], 0.03, 0.6, dt); else if (v > 1) L.dust(this.rgb, clamp(dust * 0.75, 0.1, 0.66), 0.012 + 0.0016 * v * (0.3 + dust), dt); }
@@ -131,7 +132,7 @@ export class Rover implements Layer, Mount {
   /** Smoke when it is poorly, and writing down where it is. */
   private mark(dt: number) {
     const S = this.sim, hull = this.save.hull;
-    if (hull < SMOKES && this.c.near.distanceTo(S.pos) < 260) { this.smoke += dt * (hull <= 0 ? 7 : lerp(9, 2.5, hull / SMOKES)); for (; this.smoke > 1; this.smoke--) { const at = V((Math.random() - 0.5) * 0.5, 0.62, -1.4 + Math.random() * 0.5).applyQuaternion(S.quat).add(S.pos); this.puffs.put(Puff.Smoke, at, S.up(V()).multiplyScalar(1.4).addScaledVector(S.vel, 0.4), 0.7, 0.9); if (hull <= DEAD && Math.random() < 0.3) this.puffs.put(Puff.Fire, at, S.up(V()).multiplyScalar(1.2).addScaledVector(S.vel, 0.7), 0.55, 0.8); } }
+    if (hull < SMOKES && this.c.near.distanceTo(S.pos) < 260) { this.smoke += dt * (hull <= 0 ? 7 : lerp(18, 10, hull / SMOKES)); for (; this.smoke > 1; this.smoke--) { const at = V((Math.random() - 0.5) * 0.5, 0.62, -1.4 + Math.random() * 0.5).applyQuaternion(S.quat).add(S.pos); this.puffs.put(Puff.Smoke, at, S.up(V()).multiplyScalar(1.4).addScaledVector(S.vel, 0.8), 1.1, 1); if (hull <= DEAD && Math.random() < 0.3) this.puffs.put(Puff.Fire, at, S.up(V()).multiplyScalar(1.2).addScaledVector(S.vel, 0.7), 0.55, 0.8); } }
     if ((this.saved -= dt) > 0) return;
     this.saved = 2; const p = S.pos, r = S.quat; this.save.at = { star: this.star, planet: this.body.def.id, p: [p.x, p.y, p.z], q: [r.x, r.y, r.z, r.w] };
   }
@@ -148,7 +149,7 @@ export class Rover implements Layer, Mount {
   /** `at` and `n` in its own axes. */
   private hurtBy(v: number, at: V3, n: V3) {
     const free = 7.5 + this.save.parts.springs * 1.2; if (v > 2) { this.look?.dent(at, n, clamp((v - 3) / 14, 0, 1)); if (n.y > 0.5) this.bump(v * 0.6, V().copy(at).applyQuaternion(this.sim.quat).add(this.sim.pos), V().copy(n).applyQuaternion(this.sim.quat), 'rock'); }
-    if (v > free) this.harm((v - free) * 1.7 + (v - free) ** 2 * 0.045);
+    if (v > free) this.harm(Math.min(55, (v - free) * 1.7 + (v - free) ** 2 * 0.045));
   }
   /** Points of damage, against what plates it has. */
   private harm(n: number) {
@@ -233,7 +234,7 @@ export class Rover implements Layer, Mount {
     if (this.mode === 'in' && near && c.walker) {
       const door = c.walker.on.toLocal(V().copy(c.craft.door).applyQuaternion(c.craft.quat).add(c.craft.pos), V()), d = door.distanceTo(feet);
       // Beside the ship, but not in the way of getting into it.
-      if (d > 5) list.push(s.hull <= 0 ? this.rebuild(feet) : { key: 'rover-out', pos: feet.clone(), reach: 3, label: 'Roll out the rover', do: () => this.call() });
+      if (d > 7) list.push(s.hull <= 0 ? this.rebuild(feet) : { key: 'rover-out', pos: feet.clone(), reach: 3, label: 'Roll out the rover', do: () => this.call() });
     }
     if (this.mode !== 'out' || S.pos.distanceTo(feet) > 6 || S.vel.length() > 2) return list;
     const at = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(S.quat).add(S.pos), door = [at(-1.2, -0.5, -0.5), at(1.2, -0.5, -0.5)].sort((p, r) => p.distanceTo(feet) - r.distanceTo(feet))[0]!, rear = at(0, -0.5, 2.7), nose = at(0, -0.5, -2.6);
@@ -244,7 +245,7 @@ export class Rover implements Layer, Mount {
     const held = c.touch.loose.held;
     if (held && (held.kind === 'crate' || held.kind === 'barrel' || held.kind === 'keg')) list.push({ key: 'rover-load', pos: rear, reach: 2.4, label: `Put the ${held.make.name.toLowerCase()} on the rack`, off: s.rack.length >= 4 ? 'It is full' : null, do: () => { this.tools.stow(held, s, c); } });
     else if (s.rack.length) list.push({ key: 'rover-unload', pos: rear, reach: 1.7, label: `Take something off the rack (${s.rack.length} on it)`, do: () => this.unload() });
-    if (near) list.push({ key: 'rover-stow', pos: rear, reach: s.rack.length ? 0.9 : 1.8, label: 'Put the rover back in the ship', hold: 0.7, do: () => this.stow() });
+    if (near) list.push({ key: 'rover-stow', pos: at(door.distanceTo(at(1.2, -0.5, -0.5)) < 0.1 ? 1.7 : -1.7, -0.5, 2.3), reach: 1.3, label: 'Put the rover back in the ship', hold: 0.7, do: () => this.stow() });
     if (s.hull >= 0.97) list.push({ key: 'rover-paint', pos: nose, reach: 1.7, label: `Paint it ${this.nextPaint().name.toLowerCase()}`, hold: 0.6, do: () => this.paint() });
     const fit = this.offer(); if (fit) list.push({ key: 'rover-fit', pos: at(door.distanceTo(at(1.2, -0.5, -0.5)) < 0.1 ? 1.5 : -1.5, -0.5, 1.2), reach: 1.3, label: `Fit: ${fit.name.toLowerCase()}`, hold: 1, do: () => { if (this.fit(fit.id)) c.say(fit.name, fit.gives(s.parts[fit.id])); } });
     return list;
@@ -324,7 +325,7 @@ export class Rover implements Layer, Mount {
     const hit = clamp(t / 1.6, 0.1, 1); this.c.audio.land(hit); c.shake(hit * 0.25); this.jolt = Math.min(1, this.jolt + hit * 0.4); this.puffs.burst(Puff.Dust, Math.round(8 + 16 * hit), V().copy(S.pos).addScaledVector(S.up(a), -0.7), V().copy(S.vel).multiplyScalar(0.25), 3 * hit + 0.6, 0.9);
     const big = t > 1.4 || far > 28 || turns > 0.8, record = (t > s.air + 0.3 && t > 1.2) || (far > s.jump + 4 && far > 22); s.air = Math.max(s.air, t); s.jump = Math.max(s.jump, far); if (!big && !record) return;
     if (this.pride > 0 && !(record && this.pride < 20)) return; this.pride = 40;
-    const kind = turns > 0.8 ? 'roll' : far > 40 ? 'far' : 'air'; c.say(remark(kind, this.said++), `${t.toFixed(1)} s, ${Math.round(far)} m${turns > 0.8 ? `, ${Math.round(turns)} over` : ''}${record ? '. Your best yet' : ''}`); this.best = Math.max(this.best, far);
+    const kind = turns > 0.8 ? 'roll' : far > 40 ? 'far' : 'air'; c.say(remark(kind, this.said++), `${t.toFixed(1)} s, ${Math.round(far)} m${turns > 0.8 ? `, ${Math.round(turns)} over` : ''}${record ? '. Your best yet' : ''}`);
   }
 
   view() { this.cab = !this.cab; }
@@ -342,7 +343,7 @@ export class Rover implements Layer, Mount {
       const T = this.trail; T.addScaledVector(up, -T.dot(up)).normalize(); if (T.dot(flat) < -0.995) T.addScaledVector(S.X(0, a), 0.05); T.lerp(flat, damp(S.grounded ? 3.6 : 1.4, dt)).normalize();
       this.back += ((this.aimed ? 4.4 : 6.5 + 2.2 * fast + 1.2 * rush) - this.back) * damp(3, dt); const rise = S.vel.dot(up); this.bob += (clamp(-rise * 0.05, -0.8, 0.8) - this.bob) * damp(4, dt);
       const X = V().crossVectors(T, up), dir = V().copy(T).applyAxisAngle(up, this.ly); X.crossVectors(dir, up); this.tilt += (clamp(fwd.dot(up), -0.6, 0.6) * 0.75 * (S.grounded ? 1 : 0.3) - this.tilt) * damp(2.4, dt); const pitch = this.lp - 0.17 + this.tilt; dir.applyAxisAngle(X, pitch); const pivot = V().copy(S.pos).addScaledVector(up, 1.35 + this.bob).addScaledVector(X, this.aimed ? 1.1 : 0);
-      this.self = true; let d = this.back; for (let t = 1.6; t <= this.back + 0.3; t += 0.4) if (on.blocked(a.copy(pivot).addScaledVector(dir, -t))) { d = Math.max(1.4, t - 0.5); break; } this.self = false;
+      this.self = true; let d = this.back; for (let t = 1.6; t <= this.back + 0.3; t += 0.4) if (on.blocked(a.copy(pivot).addScaledVector(dir, -t)) || this.hullOf(on, a)) { d = Math.max(1.4, t - 0.5); break; } this.self = false;
       const p = V().copy(pivot).addScaledVector(dir, -d).addScaledVector(up, 0.25); const f = this.sim.lay.ask(p) + 0.7, h = p.length() - this.body.def.radius, need = Math.max(0, f - h, this.body.def.ocean ? 0.5 - h : 0); this.lift += (need - this.lift) * damp(need > this.lift ? 25 : 4, dt); p.addScaledVector(up, Math.max(need, this.lift));
       const to = V().copy(pivot).addScaledVector(dir, 5.5).addScaledVector(up, 0.1).sub(p).normalize(); this.camP.copy(p); this.camD.copy(to);
       m4.lookAt(a.set(0, 0, 0), to, up); quat.copy(on.quat).multiply(q.setFromRotationMatrix(m4));
@@ -350,6 +351,8 @@ export class Rover implements Layer, Mount {
     pos.copy(this.camP).applyQuaternion(on.quat).add(on.pos);
     const j = this.jolt * 0.05 + fast * 0.004 * (S.grounded ? 1 : 0) * (this.ground === 'rock' ? 2 : 1); if (j > 0.001) pos.addScaledVector(up.applyQuaternion(on.quat), Math.sin(this.clock * 61) * j);
   }
+  /** Whether a place is inside the parked ship, near enough. */
+  private hullOf(on: Footing, p: V3) { const s = this.c.craft; if (!s.parked || this.sim.pos.distanceTo(on.toLocal(s.pos, b)) > s.radius + 14) return false; b.sub(p).applyQuaternion(on.quat).applyQuaternion(q.copy(s.quat).invert()); return Math.abs(b.x) < s.radius * 0.55 && Math.abs(b.z) < s.radius * 0.85 && b.y < s.clear * 0.55 && b.y > -s.radius * 0.3; }
   private get steer() { return this.sim.wheels[0]!.steer / 0.5; }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {
     const S = this.sim, [x, y, z] = SEATS[0]!; pos.set(x, y - 0.42, z).applyQuaternion(S.quat).add(S.pos).applyQuaternion(on.quat).add(on.pos);

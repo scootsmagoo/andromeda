@@ -39,7 +39,7 @@ export class Taming {
     if (this.speed > 60) this.speed = 0;
     if ((this.look -= dt) < 0) {
       this.look = 0.3; let best: Wild | null = null, bd = 46;
-      around(life, me, 46, 0, (w, d) => { const m = this.book.get(w.key), k = d - (w === this.who ? 5 : 0) + (m && m.gone > this.t ? 30 : 0) - (m ? m.bond * 12 : 0); if (!w.up && k < bd) { bd = k; best = w; } });
+      around(life, me, 46, 0, (w, d) => { const m = this.book.get(w.key), k = d - (w === this.who ? 5 : 0) + (m && m.gone > this.t ? 30 : 0) - (m ? m.bond * 26 : 0); if (!w.up && k < bd) { bd = k; best = w; } });
       if (best !== this.who) { this.drop(); this.who = best; }
     }
     this.lured(dt);
@@ -176,7 +176,7 @@ export class Taming {
     return `The ${w.name} ${w.fierce ? 'bites' : 'does not bite'}. Loves ${love.join(' and ')}, likes ${like.join(' and ')}`;
   }
   /** It came off second best, or the player did. */
-  parted(w: Wild) { const m = this.meeting(w); m.bond = Math.max(0.45, m.bond - 0.06); m.nerve = 0.45; m.gone = this.t + 2.5; }
+  parted(w: Wild) { const m = this.meeting(w); m.bond = Math.max(0.45, m.bond - 0.06); m.nerve = 0.45; m.gone = this.t + 1.5; }
   dispose() { this.drop(); }
 }
 const specSeed = (w: Wild) => (w.build.kind === 'ground' ? w.build.spec.seed : w.build.spec.shape.span * 1e6) | 0;

@@ -51,7 +51,7 @@ class Walker implements Wild {
   }
   bolt(from: V3) { this.w.rein = null; this.g.bolt(this.h, from, 6); }
   take() { this.g.take(this.h, this.w); }
-  give(at: V3, face: V3) { this.g.give(this.h, this.w, at, Math.atan2(face.dot(this.h.e), face.dot(this.h.n))); this.h.calm = 3; }
+  give(at: V3, face: V3) { this.g.give(this.h, this.w, at, Math.atan2(face.dot(this.h.e), face.dot(this.h.n))); this.h.calm = 12; }
 }
 
 class Winged implements Wild {

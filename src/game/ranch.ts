@@ -106,7 +106,7 @@ export class Ranch implements Layer {
       p.mind = fights && b.hp > 0.35 ? 'guard' : 'flee';
       if (p.mind === 'guard' && p.pos.distanceTo(foe.at) < 1.6 + p.steed.nose && p.rear < 0.15) {
         p.rear = 0.8; c.audio.steed('stamp', 1, p.size, p.seed); p.wound(0.045);
-        foe.t.blow({ damage: 14 + p.size * 9, dir: V(0, 0.4, 0).add(this.inArena(c, t1.copy(p.face))).normalize(), at: foe.t.mid.clone(), punch: 6 + p.size * 2, how: 'shove', arm: SMALL_ARM.scatter });
+        foe.t.blow({ damage: 8 + p.size * 5, dir: V(0, 0.4, 0).add(this.inArena(c, t1.copy(p.face))).normalize(), at: foe.t.mid.clone(), punch: 6 + p.size * 2, how: 'shove', arm: SMALL_ARM.scatter });
       }
       return;
     }

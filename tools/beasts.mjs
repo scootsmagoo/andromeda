@@ -3,6 +3,7 @@
 //   fly                calls something large down out of the sky, rides it off the ground, climbs, dives, glides, lands
 //   ride               hills, a jump, a cliff it will not have, the sea, a gun going off, a whistle, something dug up
 //   keep               the page, the saddle, a paddock beside a colony, into the ship, out on another world, saved and loaded
+//   last               what it costs a frame, a fight, falling with one under you, and flying off on the spot
 //   look [arche ...]   one of every body plan with the player on it, standing and at a gallop
 import { play } from './lib/play.mjs';
 
@@ -35,12 +36,13 @@ export default async (page, shot, base, args) => {
     };
     window.away = (p) => { const R = ranch(); if (p.ridden) G.dismount(); R.stable.list.splice(R.stable.list.indexOf(p.rec), 1); R.forget(p); };
     /** A picture from beside something. `k` which side, metres off and up. */
+    window.specOf0 = () => { const r = new Rng(47), H = body.heritage(r); const c = { a: [0.36, 0.2, 0.085], b: [0.07, 0.035, 0.018], belly: [0.62, 0.52, 0.38], glow: [0, 0, 0] }; return { kind: 'ground', spec: { ...LIKE, g: body.genome('heavy', H, r), seed: 47, hunts: 0, dress: LIKE.dress ?? c } }; };
     window.beside = (p, right = 1, off = 1, high = 0.3, fore = 0) => { const u = p.pos.clone().normalize(), s = p.face.clone().cross(u), q = G.near.body.quat, o = G.near.body.pos, h = p.steed.back; const eye = p.pos.clone().addScaledVector(s, right * off).addScaledVector(p.face, fore).addScaledVector(u, h * high + 0.4), to = p.pos.clone().addScaledVector(u, h * 0.85 + 0.25).sub(eye).normalize();
       window.EYE = () => { const x = to.clone().cross(u).normalize(), y = x.clone().cross(to), M = new (G.camera?.matrix ?? G.world.camera.matrix).constructor().makeBasis(x, y, to.clone().negate()); return { eye: eye.clone().applyQuaternion(q).add(o), quat: G.camQuat.clone().setFromRotationMatrix(M).premultiply(q) }; }; };
     /** Lets a picture be taken from somewhere other than where the player is looking from. */
     window.lens = (p) => { const P = p.constructor.prototype; if (P.lens) return; P.lens = true; const cam = P.camera; P.camera = function (pos, quat, on, dt) { cam.call(this, pos, quat, on, dt); if (window.EYE) { const e = window.EYE(); pos.copy(e.eye); quat.copy(e.quat); } }; };
     window.ARCHES = ['dainty', 'heavy', 'colossus', 'stilt', 'cat', 'biped', 'ostrich', 'sprawler', 'hopper', 'scuttler', 'dome'];
-    window.specOf = (arche, seed, limbs) => { const like = G.near.life.everyone.find((s) => s.spec?.g).spec, r = new Rng(seed), H = body.heritage(r); if (limbs) H.limbs = limbs; return { kind: 'ground', spec: { ...like, g: body.genome(arche, H, r), seed, hunts: 0 } }; };
+    window.specOf = (arche, seed, limbs) => { const like = window.LIKE = G.near.life.everyone.find((s) => s.spec?.g).spec, r = new Rng(seed), H = body.heritage(r); if (limbs) H.limbs = limbs; return { kind: 'ground', spec: { ...like, g: body.genome(arche, H, r), seed, hunts: 0 } }; };
   });
   const run = (p) => part === 'all' || part === p; void run;
   await page.evaluate(() => {
@@ -57,7 +59,7 @@ export default async (page, shot, base, args) => {
       const prompts = () => document.querySelector('.hud-prompt')?.textContent ?? ''; const eye = (o) => { const a = w.at(new V()); face(a.addScaledVector(a.clone().normalize(), w.size * 0.7)); };
       while (G.time - t0 < max) {
         if (G.mount?.buck || G.mount) break;
-        const on = T.who === w, n = on ? T.nerve : 0, d = w.at(new V()).distanceTo(G.walker.pos) - w.wide; worst = Math.max(worst, n);
+        const on = T.who?.key === w.key, n = on ? T.nerve : 0, d = w.at(new V()).distanceTo(G.walker.pos) - w.wide; worst = Math.max(worst, n);
         eye(); const m = T.meeting(w), say = toasts().at(-1) ?? ''; if (say !== last) { last = say; log.push(`${F(G.time - t0, 0)}s ${say}`); }
         if (m.rush > 0) { G.input.fake('KeyW', false); await keep('KeyD', 0.5); continue; }
         const act = G.outdoors?.act ?? null, p = prompts();
@@ -150,6 +152,20 @@ export default async (page, shot, base, args) => {
     ok('the same three after a reload', now.same === was); console.log(JSON.stringify(now.at));
     return done();
   }
+  if (run('last')) {
+    await go('outside', () => outside());
+    await go('five', async () => { for (const [i, a] of ['dainty', 'cat', 'ostrich', 'scuttler', 'heavy'].entries()) window[`P${i + 1}`] = await beast(specOf(a, 47 + i * 9, i % 2 ? 4 : 6), 1.6, 9, { seed: 13 + i, side: (i - 2) * 5, follow: true, hp: i === 4 ? 0.9 : 1 }); });
+    await go('cost', async () => { const R = ranch(), up = R.update.bind(R); let ms = 0, n = 0, most = 0; R.update = (dt, c) => { const t = performance.now(); up(dt, c); const d = performance.now() - t; ms += d; most = Math.max(most, d); n++; }; G.input.fake('KeyW', true); await run(8); G.input.fake('KeyW', false); R.update = up; window.COST = ms / n; const i = G.world.renderer.info; await see(); const c = i.render.calls; const v = [...R.pets.values()].map((p) => p.steed.group); v.forEach((g) => g.parent.remove(g)); await see(); const c0 = i.render.calls; v.forEach((g) => R.body.group.add(g)); return { ms: F(COST, 3), most: F(most, 2), calls: c - c0 }; });
+    ok('cheap enough', await page.evaluate(() => COST < 1.5));
+    await go('own fire', async () => { const h = [...ranch().pets.values()].map((p) => p.rec.hp); await arm(ARMS[0].id); await shoot(() => P1.pos.clone().addScaledVector(P1.pos.clone().normalize(), 1.2), 2); await run(0.5); G.armed.draw(false, G.walker); return { before: h, after: [...ranch().pets.values()].map((p) => F(p.rec.hp)) }; });
+    ok('nobody shot their own', await page.evaluate(() => [...ranch().pets.values()].every((p) => p.rec.hp > 0.89)));
+    await go('fall', async () => { await run(3); for (const p of ranch().pets.values()) p.fright = 0; G.outdoors.ride(P1); await run(0.5); const on = !!G.mount; G.fall(); await run(1); const m = G.mode; await until(() => G.mode === 'foot' || G.mode === 'helm' || G.mode === 'fly', 25); await run(2); return { on, m, mode: G.mode, mount: !!G.mount, list: ranch()?.stable.list.map((b) => [b.name, b.at.in, F(b.hp)]) }; }); await look('last-fallen');
+    ok('all five are still somewhere', await page.evaluate(() => G.deals.p.beasts.list.length === 5 && !G.mount));
+    await go('away on the spot', async () => { if (G.mode === 'foot') { const p = [...ranch().pets.values()][0]; if (p) G.outdoors.ride(p); await run(0.5); } const on = !!G.mount, s = G.world.sys.star, L = BEASTS; void L; const n = (await import('/src/universe/galaxy.ts')).starsNear(s.pos, 30).find((q) => q.seed !== s.seed); G.board?.(); await run(0.3); G.arrive(n, -1); await run(2); return { on, mode: G.mode, mount: !!G.mount, list: G.deals.p.beasts.list.map((b) => [b.name, b.at.in]) }; });
+    await go('camp', () => site('camp', { back: 34, air: true }));
+    await go('a brave one', async () => { G.deals.p.beasts.list.length = 0; await run(1); window.P1 = await beast(specOf0(), 1.9, 5, { seed: 5, trust: 0.9, follow: true, temper: 'brave' }); await arm(ARMS[0].id); const f = G.armed.fight; if (!f) return 'no fight'; const n0 = f.standing; let guard = 0, near = 99; const minds = {}; for (let i = 0; i < 24; i++) { G.armed.kit.shield = 999; const g = f.guards.find((q) => q.state !== 'down'); if (i < 3) await keep('Mouse0', 0.3); await run(1); minds[P1.mind] = (minds[P1.mind] ?? 0) + 1; if (P1.mind === 'guard') guard++; if (i === 8) { const at = P1.pos.clone(); face(at.addScaledVector(at.clone().normalize(), 1.5)); await see(); } } return { guards: n0, left: f.standing, minds, hp: F(P1.rec.hp), says: toasts() }; }); await look('last-fight');
+    ok('not still riding', await page.evaluate(() => !G.mount));
+  }
   if (part === 'worlds') for (let i = 0; i < 14; i++) await go('outside', (n) => outside((d) => d.creatures, 0.55, n), i);
   if (part === 'look') {
     await go('outside', () => outside());
@@ -170,7 +186,7 @@ export default async (page, shot, base, args) => {
     await go('near', () => befriend(W1, 60, 'near')); await look(`tame${nth}-near`);
     await go('befriend', () => befriend(W1, 160)); await look(`tame${nth}-buck`);
     await go('lose', () => stay(-1)); await go('fallen', async () => { await run(0.5); return toasts(); }); await look(`tame${nth}-thrown`);
-    await go('again', async () => { const w = W1, tell = () => [w.here, F(w.at(new V()).distanceTo(G.walker.pos)), ranch().taming.who === w, F(ranch().taming.meeting(w).gone - ranch().taming.t)]; const a = tell(); await run(3); const b = tell(), r = await befriend(W1, 60); return { a, b, c: tell(), ...r }; });
+    await go('again', async () => { const w = W1, tell = () => [w.here, F(w.at(new V()).distanceTo(G.walker.pos)), ranch().taming.who?.key === w.key, F(ranch().taming.meeting(w).gone - ranch().taming.t)]; const a = tell(); await run(3); const b = tell(), r = await befriend(W1, 60); return { a, b, c: tell(), ...r }; });
     await go('stay', () => stay(1)); await look(`tame${nth}-won`);
     ok('it is ours', await page.evaluate(() => ranch().stable.list.length === N0 + 1 && G.mount?.rec === ranch().stable.list.at(-1)));
   }

@@ -431,7 +431,7 @@ export function hullUniforms(detail: THREE.Texture, l: Livery, sign: THREE.Textu
     uFlood: { value: Array.from({ length: FLOODS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFloodC: { value: Array.from({ length: FLOODS }, () => new THREE.Vector3()) },
     uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 },
     uSunL: { value: new THREE.Vector3(0, 1, 0) }, uEyeL: { value: new THREE.Vector3() }, uDeck: { value: new THREE.Vector3() }, uSpin: { value: 0 }, uSide: { value: 1 },
-    uBurn: { value: 1 }, uHurt: { value: 0 }, uDim: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: new THREE.Vector4() }, uOpen: { value: 0 },
+    uBurn: { value: 1 }, uHurt: { value: 0 }, uDim: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: new THREE.Vector4() }, uOpen: { value: 0 }, uMist: { value: new THREE.Vector4() }, uTwin: { value: 0 },
   };
 }
 
@@ -445,7 +445,7 @@ const FRAG_PARS = /* glsl */ `
   float burnt(vec3 p) { return uHurt < 0.01 ? 0.0 : smoothstep(0.62 - uHurt * 0.42, 0.52 - uHurt * 0.42, texture2D(uDetail, p.xz / 610.0 + p.y / 370.0).r * 0.7 + texture2D(uDetail, p.zy / 170.0).r * 0.3 - 0.1); }
   #endif
   #ifdef ROOMS
-  uniform vec3 uDim; uniform vec4 uRoom; uniform float uOpen;
+  uniform vec3 uDim; uniform vec4 uRoom, uMist; uniform float uOpen, uTwin;
   #endif
   float gSun, gSky, gMetal, gRough, gKind; vec3 gEmit, gBake; vec2 gTilt;
   vec3 sunX(vec3 p) { return sunAt(p) * gSun; }
@@ -473,6 +473,10 @@ const FRAG_PARS = /* glsl */ `
     float busy = texture2D(uDetail, id * size / vec2(620.0, 210.0) + sd).r, deck = h21(vec2(floor(id.y * exp2(lv) / 4.0), sd * 19.0));
     float on = step(a, clamp((busy - 0.36) * 2.6 + (deck - 0.5) * 0.7, 0.03, 0.9));
     vec3 c = mix(vec3(1.0, 0.68, 0.36), b < 0.3 ? uLight : b < 0.82 ? vec3(1.0, 0.76, 0.48) : vec3(0.75, 0.88, 1.0), 0.75);
+    #ifdef ROOMS
+    // Nobody has hung curtains in the great halls: red lamps, white lamps, and the odd furnace.
+    if (uMist.w > 0.0) c = (b < 0.42 ? uLight * 1.3 : b < 0.86 ? vec3(0.62, 0.8, 1.0) : vec3(1.0, 0.5, 0.2)) * 0.8;
+    #endif
     return vec4(c * on * (0.25 + 1.6 * b * b), 1.0) * (m.x * m.y);
   }
   float stat(vec3 q, float b) {
@@ -522,9 +526,13 @@ const COLOR = /* glsl */ `
     gRough = 0.42 + 0.22 * d2.r + 0.12 * b.y; gMetal = 0.16;
     gTilt = (a.zw * 0.05 + b.zw * 0.04) * (1.0 - far) + (d2.gb - 0.5) * 0.12 * near;
     if (gKind > 1.5) {
+      vec2 wp = p;
+      #ifdef ROOMS
+      if (uMist.w > 0.0) wp *= vec2(1.9, 0.62); // slits
+      #endif
       float lv = max(0.0, log2(px / 1.45)), l0 = floor(lv);
-      vec4 w = mix(rooms(p, l0, sd, px), rooms(p, l0 + 1.0, sd, px), smoothstep(0.25, 1.0, lv - l0));
-      vec2 q = abs(fract(p / vec2(3.4, 3.9)) - 0.5); float glass = step(q.x, 0.27) * step(q.y, 0.21);
+      vec4 w = mix(rooms(wp, l0, sd, px), rooms(wp, l0 + 1.0, sd, px), smoothstep(0.25, 1.0, lv - l0));
+      vec2 q = abs(fract(wp / vec2(3.4, 3.9)) - 0.5); float glass = step(q.x, 0.27) * step(q.y, 0.21);
       float sill = step(q.x, 0.33) * step(q.y, 0.27) * (1.0 - glass);
       float fine = 1.0 - smoothstep(0.4, 1.4, px);
       base = mix(base, vec3(0.018, 0.02, 0.025), mix(0.3, glass, fine)); base *= 1.0 - 0.4 * sill * fine;
@@ -649,7 +657,8 @@ const EMIT = /* glsl */ `
     // The strip along the ceiling, mirrored. uRoom: height, half width, bay length, strength.
     vec3 v = normalize(vLP - uEyeL), lp = vLP - uDeck, r = vec3(v.x, abs(v.y), v.z); r.xz += gTilt * 0.12;
     float t = (uRoom.x - lp.y) / max(r.y, 0.02), s = 0.25 + t * gRough * 0.075; vec3 q = lp + r * t;
-    float g = smoothstep(s, -s, abs(q.x) - uRoom.y) * smoothstep(-0.02, 0.06 + s * 0.05, abs(fract(q.z / uRoom.z) - 0.5) - 0.06);
+    // Halls with two rows of lamps have them this far out from the middle.
+    float g = smoothstep(s, -s, abs(abs(q.x) - uTwin) - uRoom.y) * smoothstep(-0.02, 0.06 + s * 0.05, abs(fract(q.z / uRoom.z) - 0.5) - 0.06);
     totalEmissiveRadiance += vec3(1.0, 0.95, 0.88) * uDim * g * uRoom.w * (0.045 + 0.6 * pow(1.0 - clamp(r.y, 0.0, 1.0), 5.0)) * (1.0 - gRough) * (1.0 - smoothstep(0.6, 0.9, gRough));
   }
   #elif defined(INSIDE)
@@ -671,6 +680,10 @@ const EMIT = /* glsl */ `
     float fres = 0.045 + 0.6 * pow(1.0 - clamp(r.y, 0.0, 1.0), 5.0);
     totalEmissiveRadiance += vec3(1.0, 0.93, 0.82) * g * fres * 11.0 * (1.0 - gRough) * (1.0 - smoothstep(0.6, 0.9, gRough));
   }
+  #endif
+  #ifdef ROOMS
+  // Halls big enough to have weather. uMist: its colour, and how much of it there is to a metre.
+  if (uMist.w > 0.0) { float hz = 1.0 - exp(-length(vViewPosition) * uMist.w); totalEmissiveRadiance = mix(totalEmissiveRadiance, uMist.rgb, hz); diffuseColor.rgb *= 1.0 - hz; }
   #endif
 }`;
 

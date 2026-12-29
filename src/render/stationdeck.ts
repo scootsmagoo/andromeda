@@ -24,7 +24,7 @@ export const FLOORS: readonly Rect[] = [
   { x0: -HALL.w, x1: HALL.w, z0: HALL.back, z1: HALL.mouth }, { x0: -55, x1: 55, z0: 60, z1: APRON - 1.2 },
   ...DOORS.map((z) => ({ x0: 55, x1: 77, z0: z - 4.6, z1: z + 4.6 })), { x0: CON.x0, x1: CON.x1 - 0.7, z0: -CON.z, z1: CON.z },
 ];
-export interface Walk { x: number; z: number; dx: number; dz: number; len: number }
+export interface Walk { x: number; z: number; dx: number; dz: number; len: number; /** Height, where there is more than one floor to choose from. */ y?: number }
 interface Lamp { x: number; y: number; z: number; c: Rgb; p: number; r: number }
 /** Soft dark patch under something: centre, half sizes, softness, strength. */
 export interface Blob { x: number; z: number; w: number; d: number; soft: number; a: number }

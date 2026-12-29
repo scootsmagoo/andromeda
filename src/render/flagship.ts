@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { StationKind } from '../universe/civ';
 import type { Post } from '../universe/keepers';
+import { Armada, Citadel, EVIL, YARD } from './citadel';
+import { Deep, GATE, type FleetShip } from './deep';
 import { Mess, Quarters, STREET, School, Street } from './flagship-decks';
 import { BRIDGE, DECK, GARDEN, LENGTH, REACTOR, ShipHull } from './flagship-hull';
 import type { Floor, P3, Room } from './flagship-rooms';
@@ -10,7 +12,7 @@ import { buildHull } from './hulls';
 import { SlowWork } from './life';
 import { DEPTH_GLSL } from './shaders/common';
 import type { Dock } from './station';
-import { CON, Deck as HallDeck, FLOORS, HALL, PADS, blobMesh, type Block } from './stationdeck';
+import { CON, Deck as HallDeck, FLOORS, HALL, PADS, blobMesh, type Block, type Walk } from './stationdeck';
 import { FLOODS, Floating, Glints, K, Kit, Signs, hullMaterial, hullUniforms, planetshine, type HullUniforms, type Livery } from './stationkit';
 import type { World } from './world';
 
@@ -44,7 +46,7 @@ export interface Deck {
   dispose(): void;
 }
 
-export type Zone = 'decks' | 'bridge' | 'garden' | 'engine';
+export type Zone = 'decks' | 'bridge' | 'garden' | 'engine' | 'citadel' | 'armada';
 export interface HelmInput { /** -1 left to 1 right. */ yaw: number; /** -1 down to 1 up. */ pitch: number; /** Where the lever stands: -0.15 astern to 1 full ahead. */ throttle: number }
 export interface HelmLimits { speed?: number; accel?: number; yaw?: number; pitch?: number; /** How much quicker than a mile of ship she answers. */ snap?: number }
 export interface LiftStop { name: string; pos: THREE.Vector3; face: THREE.Vector3; zone: Zone }
@@ -52,7 +54,10 @@ export interface LiftStop { name: string; pos: THREE.Vector3; face: THREE.Vector
 const CLEAR = 2.65, BUILD = 200e3, DECKS = 14e3, DROP = 700e3;
 const LIVERY: Livery = { style: 'clean', main: [0.4, 0.385, 0.36], alt: [0.15, 0.16, 0.18], trim: [0.25, 0.085, 0.04], dark: [0.045, 0.047, 0.055], steel: [0.27, 0.27, 0.28], light: [1, 0.76, 0.46], patch: 0 };
 const SHOPS = ['Noodles', 'Barber', 'Lending Library', 'Post Room', 'Tailor', 'Quartermaster', 'Last Orders', 'Toys, Mended'];
-const ORIGIN: Record<Zone, P3> = { decks: DECK, bridge: BRIDGE, garden: GARDEN, engine: REACTOR };
+const ORIGIN: Record<Zone, P3> = { decks: DECK, bridge: BRIDGE, garden: GARDEN, engine: REACTOR, citadel: [0, -2400, 0], armada: [0, -2400, 1500] };
+/** The parts that are under the skin of a battle moon, for ships that have one. */
+const DEEP = (z: Zone | null) => z === 'citadel' || z === 'armada';
+const MIST = { citadel: new THREE.Vector4(0.1, 0.052, 0.066, 0.0024), armada: new THREE.Vector4(0.07, 0.078, 0.1, 0.0014) };
 const tmp = new THREE.Vector3(), e1 = new THREE.Vector3(), qi = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 const v3 = (p: P3) => new THREE.Vector3(...p);
@@ -91,6 +96,15 @@ export class Flagship implements Deck {
   readonly turrets: THREE.Vector3[] = [];
   readonly guns: THREE.Vector3[] = [];
   readonly bays: { pos: THREE.Vector3; dir: THREE.Vector3 }[] = [];
+  /** Give her a city: set it when she carries a battle moon, before or after her decks are built. */
+  citadel = false;
+  /** Every ship in the armada, two of each, ready to go. Mark one `out` to take it off the deck. */
+  readonly fleet: FleetShip[] = [];
+  /** Where to stand to give orders, by the war table on the balcony, and where to stand to sit on the throne, which faces `throne.face`. */
+  muster: THREE.Vector3 | null = null;
+  throne: { pos: THREE.Vector3; seat: THREE.Vector3; face: THREE.Vector3 } | null = null;
+  /** Middle of the open blast doors, and the way out through them. */
+  sally: { pos: THREE.Vector3; dir: THREE.Vector3 } | null = null;
   engines = 5;
   speed = 0;
   throttle = 0;
@@ -120,7 +134,11 @@ export class Flagship implements Deck {
   private covers: { hall: THREE.Mesh; bridge: THREE.Mesh; garden: THREE.Mesh } | null = null;
   private cabins: Cabin[] = [];
   private levels = new Map<Zone, Level>();
-  private strolls: Record<Zone, { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[]> = { decks: [], bridge: [], garden: [], engine: [] };
+  private strolls: Record<Zone, { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[]> = { decks: [], bridge: [], garden: [], engine: [], citadel: [], armada: [] };
+  private halls = new Map<Zone, Deep>();
+  private dug = false;
+  private force: THREE.Mesh | null = null;
+  private rays: THREE.Mesh | null = null;
   private curtain: THREE.Mesh | null = null;
   private glass: THREE.Mesh | null = null;
   private guestBlob: THREE.Mesh | null = null;
@@ -149,6 +167,8 @@ export class Flagship implements Deck {
 
   /** True once there is a hangar to stand in. */
   get ready() { return this.stage >= 4; }
+  /** The camera is in the city, and nothing of the ship above can be seen. */
+  get deep() { return DEEP(this.zone); }
   /** True once every room is furnished. */
   get complete() { return this.stage >= 4 && !this.left; }
 
@@ -260,7 +280,7 @@ export class Flagship implements Deck {
   }
 
   /** Adds floors, walls and strolling lines to the zone they belong to. */
-  private settle(zone: Zone, floors: readonly Floor[], blocks: readonly Block[], walks: readonly { x: number; z: number; dx: number; dz: number; len: number }[]) {
+  private settle(zone: Zone, floors: readonly Floor[], blocks: readonly Block[], walks: readonly Walk[]) {
     const o = ORIGIN[zone];
     let l = this.levels.get(zone);
     if (!l) this.levels.set(zone, (l = { zone, o, floors: [], blocks: [], box: new THREE.Box3() }));
@@ -268,13 +288,13 @@ export class Flagship implements Deck {
     l.blocks.push(...blocks);
     for (const f of floors) { l.box.expandByPoint(tmp.set(f.x0, f.y - 3, f.z0)); l.box.expandByPoint(tmp.set(f.x1, f.y + f.h, f.z1)); }
     for (const w of walks) {
-      const y = this.level(l, w.x, zone === 'bridge' ? UPPER + 0.4 : 0.1, w.z) ?? 0;
+      const y = this.level(l, w.x, w.y ?? (zone === 'bridge' ? UPPER + 0.4 : 0.1), w.z) ?? 0;
       this.strolls[zone].push({ pos: new THREE.Vector3(w.x, y, w.z).add(v3(o)), dir: new THREE.Vector3(w.dx, 0, w.dz).normalize(), length: w.len });
     }
     if (zone === this.zone) { this.walks.length = 0; this.walks.push(...this.strolls[zone]); }
   }
 
-  private *room(zone: Zone, make: () => Room & { build(): Generator<void, void> }, u: Partial<Record<'uRoom' | 'uOpen', THREE.IUniform>>, from: THREE.Box3): Generator<void, void> {
+  private *room(zone: Zone, make: () => Room & { build(): Generator<void, void> }, u: Partial<Record<'uRoom' | 'uOpen' | 'uMist' | 'uTwin' | 'uLight' | 'uTrim', THREE.IUniform>>, from: THREE.Box3): Generator<void, void> {
     const r = make(), o = ORIGIN[zone];
     yield* r.build();
     if (this.dead) return;
@@ -289,21 +309,57 @@ export class Flagship implements Deck {
     this.left--;
   }
 
+  /** The city under the ship: halls, and then everybody and everything that stands in them. */
+  private dig() {
+    const s = this.signs!, sd = this.def.seed, all = new THREE.Box3(new THREE.Vector3(-1e3, -99, -1e3), new THREE.Vector3(1e3, 999, 1e3)), light = { value: new THREE.Color(...EVIL.light) }, trim = { value: new THREE.Color(...EVIL.trim) };
+    const c = new Citadel(s, sd ^ 8), a = new Armada(s, sd ^ 9);
+    this.dug = true; this.left += 3;
+    this.work.add(this.room('citadel', () => c, { uRoom: { value: new THREE.Vector4(94, 1.8, 34, 1.3) }, uTwin: { value: 23 }, uMist: { value: MIST.citadel }, uLight: light, uTrim: trim }, all));
+    this.work.add(this.room('armada', () => a, { uRoom: { value: new THREE.Vector4(75, 12, 41, 1.6) }, uMist: { value: MIST.armada }, uLight: light, uTrim: trim }, all));
+    this.work.add(this.garrison(c, a));
+  }
+  private *garrison(c: Citadel, a: Armada): Generator<void, void> {
+    for (const [zone, plan] of [['citadel', c], ['armada', a]] as const) {
+      const o = v3(ORIGIN[zone]), h = new Deep(this.world, ORIGIN[zone], plan, this.time, MIST[zone], zone === 'citadel' ? [1.5, 1.75, 2.1] : [1.9, 2.1, 2.4]);
+      h.visible = false; this.halls.set(zone, h); this.group.add(h.root); this.fx.add(h.fxRoot);
+      for (const p of plan.posts) this.posts.push({ role: p.role, pos: new THREE.Vector3(p.x, 0, p.z).add(o), face: new THREE.Vector3(p.dx, 0, p.dz), front: new THREE.Vector3(p.fx, 0, p.fz).add(o) });
+      yield;
+    }
+    const o = v3(ORIGIN.citadel), y = v3(ORIGIN.armada);
+    this.muster = v3(c.map).add(o); this.throne = { pos: v3(c.throne).add(o), seat: v3(c.seat).add(o), face: new THREE.Vector3(0, 0, 1) };
+    this.sally = { pos: new THREE.Vector3(0, YARD.lintel / 2, YARD.z1).add(y), dir: new THREE.Vector3(0, 0, 1) };
+    this.force = this.pane(new THREE.PlaneGeometry(GATE.w, GATE.h).translate(y.x, y.y + GATE.h / 2, y.z + GATE.z), EVIL.light, `
+      vec2 e = (0.5 - abs(vQ - 0.5)) * vec2(${GATE.w.toFixed(1)}, ${GATE.h.toFixed(1)}); float d = min(e.x, e.y), n = 0.6 + 0.4 * sin(vQ.x * 90.0 + sin(vQ.y * 11.0 + uTime * 0.6) * 3.0);
+      gl_FragColor = vec4(uC * (exp(-d * 0.7) * 0.9 + exp(-d * 0.1) * 0.05 * n), 0.0);`);
+    // Light with enough in the air to land on.
+    const cones = c.beams.map(([x, h, z]) => new THREE.CylinderGeometry(5, 21, h, 20, 1, true).translate(x, h / 2, z)), ray = new THREE.BufferGeometry(), idx: number[] = [];
+    for (const n of ['position', 'normal', 'uv'] as const) ray.setAttribute(n, new THREE.Float32BufferAttribute(cones.flatMap((g) => [...g.attributes[n]!.array]), n === 'uv' ? 2 : 3));
+    cones.forEach((g, i) => { for (const q of g.index!.array) idx.push(q + i * g.attributes.position!.count); g.dispose(); });
+    ray.setIndex(idx);
+    this.rays = this.pane(ray.translate(o.x, o.y, o.z), [0.62, 0.8, 1], 'float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC * f * f * f * vQ.y * vQ.y * 0.15 * smoothstep(1.0, 22.0, -vV.z), 0.0);');
+    const own: HullUniforms = { ...this.u, uDim: { value: new THREE.Color(1, 1, 1) }, uOpen: { value: 0 }, uMist: { value: MIST.armada }, uRoom: { value: new THREE.Vector4() }, uLight: { value: new THREE.Color(...EVIL.light) } };
+    yield* this.halls.get('armada')!.moor(this.fleet, own);
+    this.left--;
+  }
+
+  /** A sheet of something you can see through. */
+  private pane(g: THREE.BufferGeometry, tint: P3, frag: string): THREE.Mesh {
+    const pars = `varying vec3 vV, vN; varying vec2 vQ; void main() { vQ = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }`;
+    const m = new THREE.ShaderMaterial({
+      uniforms: { ...this.world.pipe.depthUniforms, uTime: this.time, uC: { value: new THREE.Color(...tint) }, uShineE: this.u.uShineE!, uShineV: this.u.uShineV! },
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: pars,
+      fragmentShader: `varying vec3 vV, vN; varying vec2 vQ; uniform vec2 uRes; uniform float uTime; uniform vec3 uC, uShineE, uShineV; ${DEPTH_GLSL}
+        void main() { if (viewDepth(gl_FragCoord.xy / uRes) < -vV.z * 0.9995) discard; ${frag} }`,
+    });
+    const q = new THREE.Mesh(g, m);
+    this.fx.add(q);
+    this.trash.push(g, m);
+    return q;
+  }
+
   /** The hangar's membrane and the garden's glass. */
   private panes() {
-    const pars = `varying vec3 vV, vN; varying vec2 vQ; void main() { vQ = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }`;
-    const pane = (g: THREE.BufferGeometry, frag: string) => {
-      const m = new THREE.ShaderMaterial({
-        uniforms: { ...this.world.pipe.depthUniforms, uTime: this.time, uC: { value: new THREE.Color(...LIVERY.light) }, uShineE: this.u.uShineE!, uShineV: this.u.uShineV! },
-        transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: pars,
-        fragmentShader: `varying vec3 vV, vN; varying vec2 vQ; uniform vec2 uRes; uniform float uTime; uniform vec3 uC, uShineE, uShineV; ${DEPTH_GLSL}
-          void main() { if (viewDepth(gl_FragCoord.xy / uRes) < -vV.z * 0.9995) discard; ${frag} }`,
-      });
-      const q = new THREE.Mesh(g, m);
-      this.fx.add(q);
-      this.trash.push(g, m);
-      return q;
-    };
+    const pane = (g: THREE.BufferGeometry, frag: string) => this.pane(g, LIVERY.light as P3, frag);
     this.curtain = pane(new THREE.PlaneGeometry(HALL.open * 2, HALL.lintel).translate(DECK[0], DECK[1] + HALL.lintel / 2, DECK[2] + HALL.mouth), /* glsl */ `
       vec2 e = (0.5 - abs(vQ - 0.5)) * vec2(${(HALL.open * 2).toFixed(1)}, ${HALL.lintel.toFixed(1)}); float d = min(e.x, e.y), n = 0.6 + 0.4 * sin(vQ.x * 60.0 + sin(vQ.y * 9.0 + uTime * 0.7) * 3.0);
       gl_FragColor = vec4(uC * (exp(-d * 1.1) * 0.5 + exp(-d * 0.16) * 0.04 * n), 0.0);`);
@@ -368,8 +424,9 @@ export class Flagship implements Deck {
     this.inv.copy(this.quat).invert();
     if (this.stage === 0 && d < BUILD) { this.stage = 1; this.work.add(this.raise()); }
     if (this.stage === 2 && d < DECKS) { this.stage = 3; this.work.add(this.furnish()); this.rooms(); }
+    if (this.citadel && !this.dug && this.complete) this.dig();
     if (!this.work.idle) this.work.run(d < 3000 ? 12 : 5);
-    if (this.stage >= 2 && d > DROP) this.strip();
+    if ((this.stage >= 2 && d > DROP) || (this.dug && !this.citadel)) this.strip();
     this.group.quaternion.copy(this.quat);
     this.fx.quaternion.copy(this.quat);
 
@@ -380,12 +437,13 @@ export class Flagship implements Deck {
     u.uBurn!.value = 0.1 + 1.05 * Math.max(0, this.spool) * (1 - 0.5 * this.damage);
     u.uHurt!.value = clamp(this.damage, 0, 1);
     this.see(eye, d);
+    for (const [z, h] of this.halls) { h.visible = z === this.zone && d < 6000; if (z === this.zone && d < 6000) h.update(time, eye); }
     this.burn(time, d);
   }
 
   private rooms() {
     const box = (x0: number, x1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(x0, -5, z0), new THREE.Vector3(x1, 45, z1)), s = this.signs!, L = LIVERY, sd = this.def.seed;
-    const all: [Zone, () => Room & { build(): Generator<void, void> }, Partial<Record<'uRoom' | 'uOpen', THREE.IUniform>>, THREE.Box3][] = [
+    const all: [Zone, () => Room & { build(): Generator<void, void> }, Partial<Record<'uRoom' | 'uOpen' | 'uMist' | 'uTwin' | 'uLight' | 'uTrim', THREE.IUniform>>, THREE.Box3][] = [
       ['decks', () => new Street(L, s, sd ^ 1), { uRoom: { value: new THREE.Vector4(STREET.h, 3.6, 10, 5) } }, box(-60, 104, -340, 150)],
       ['bridge', () => new Bridge(L, s, sd ^ 2), { uRoom: { value: new THREE.Vector4(11, 0.3, 40, 2) }, uOpen: { value: 0.35 } }, box(-99, 99, -99, 99)],
       ['decks', () => new Mess(L, s, sd ^ 3), {}, box(-60, 14, -240, -112)],
@@ -399,23 +457,30 @@ export class Flagship implements Deck {
   }
 
   /** The room at a point in deck axes, in the crew roster's words. */
-  whereIs(p: THREE.Vector3): 'bridge' | 'garden' | 'engine' | 'hangar' | 'promenade' | 'street' | 'mess' | 'school' | 'quarters' | null {
+  whereIs(p: THREE.Vector3): 'bridge' | 'garden' | 'engine' | 'hangar' | 'promenade' | 'street' | 'mess' | 'school' | 'quarters' | 'citadel' | 'armada' | null {
     for (const l of this.levels.values()) if (l.zone !== 'decks' && l.box.containsPoint(tmp.copy(p).sub(e1.set(...l.o)))) return l.zone;
     if (!this.sheltered(p)) return null;
     const x = p.x - DECK[0], z = p.z - DECK[2];
     return z > -100 ? (x < 58 ? 'hangar' : 'promenade') : z > STREET.z1 ? 'promenade' : x < -STREET.w ? 'mess' : x < STREET.w ? 'street' : z > -180 ? 'school' : 'quarters';
   }
 
+  /** Draws one of the crowd as a soldier in armour, if there is a legion here to belong to. Ship axes. */
+  drill(who: number, p: THREE.Vector3, face: THREE.Vector3, speed: number, dt: number): boolean {
+    const h = this.halls.get(this.zone), o = ORIGIN[this.zone];
+    h?.legion.errand(who, p.x - o[0], p.y - o[1], p.z - o[2], Math.atan2(-face.x, -face.z), speed, dt);
+    return !!h;
+  }
+
   /** Draws only what can be seen from here. */
   private see(eye: THREE.Vector3, d: number) {
     const near = d < 6000 && this.stage >= 4, was = this.zone;
     let inside: Zone | null = null;
-    if (d < 1000) for (const l of this.levels.values()) if (l.box.containsPoint(tmp.copy(eye).sub(e1.set(...l.o)))) inside = l.zone;
+    if (d < 1000 || (this.dug && d < 6000)) for (const l of this.levels.values()) if (l.box.containsPoint(tmp.copy(eye).sub(e1.set(...l.o)))) inside = l.zone;
     // Out on the apron or beyond, the decks are still the nearest place to be.
     this.zone = inside ?? this.zone;
     if (this.zone !== was) { this.walks.length = 0; this.walks.push(...this.strolls[this.zone]); }
     const lx = eye.x - DECK[0], ly = eye.y - DECK[1], lz = eye.z - DECK[2], roofed = inside === 'decks' && lz < HALL.mouth && ly < 40;
-    const buried = inside === 'engine' || (roofed && lx < 58 && lz < -20);
+    const buried = inside === 'engine' || DEEP(inside) || (roofed && lx < 58 && lz < -20);
     this.group.visible = d < BUILD * 1.6;
     for (const m of this.mainMesh) m.visible = !buried;
     for (const m of this.midMesh) m.visible = !buried && !roofed && d < 45e3;
@@ -424,7 +489,7 @@ export class Flagship implements Deck {
     for (const m of this.hall) m.visible = hall;
     let hasBridge = false, hasGarden = false;
     for (const c of this.cabins) {
-      const on = c.zone === 'decks' ? (roofed && c.from.containsPoint(tmp.set(lx, ly, lz)) && (lz < -90 || lx > 58)) || (!inside && c.from.max.z > 0 && lx - 95 > Math.abs(lz) * 0.4 && d < 1500) : c.zone === 'bridge' ? bridge : c.zone === 'garden' ? garden : inside === 'engine';
+      const on = c.zone === 'decks' ? (roofed && c.from.containsPoint(tmp.set(lx, ly, lz)) && (lz < -90 || lx > 58)) || (!inside && c.from.max.z > 0 && lx - 95 > Math.abs(lz) * 0.4 && d < 1500) : c.zone === 'bridge' ? bridge : c.zone === 'garden' ? garden : inside === c.zone;
       for (const m of c.mesh) m.visible = on;
       if (c.zone === 'bridge') hasBridge = on;
       if (c.zone === 'garden') hasGarden = on;
@@ -433,6 +498,9 @@ export class Flagship implements Deck {
     if (this.covers) { this.covers.hall.visible = !hall && !inside; this.covers.bridge.visible = !hasBridge && !inside; this.covers.garden.visible = !hasGarden && inside !== 'garden'; }
     if (this.curtain) this.curtain.visible = d < 9000 && !buried && inside !== 'garden' && inside !== 'bridge';
     if (this.glass) this.glass.visible = d < 12e3 && !roofed && !buried;
+    if (this.force) this.force.visible = inside === 'armada';
+    if (this.rays) this.rays.visible = inside === 'citadel';
+    this.flames.mesh.visible = !DEEP(inside);
     this.lights.mesh.visible = this.lights.n > 0 && d < 160e3 && !buried;
     if (this.guestBlob) {
       this.guestBlob.visible = hall && !!this.guest;
@@ -442,9 +510,10 @@ export class Flagship implements Deck {
 
   /** Lamps go down in the evening so the children know. */
   private dim(c: Cabin) {
-    const h = ((this.hour % 24) + 24) % 24, night = 1 - smoothstep(5.5, 7.5, h) * (1 - smoothstep(20, 22.5, h)), dusk = smoothstep(17, 19.5, h) * (1 - night), t = c.u.uDim!.value as THREE.Color, k = c.zone === 'bridge' ? 0.25 : c.zone === 'engine' ? 0 : 1;
+    const h = ((this.hour % 24) + 24) % 24, night = 1 - smoothstep(5.5, 7.5, h) * (1 - smoothstep(20, 22.5, h)), dusk = smoothstep(17, 19.5, h) * (1 - night), t = c.u.uDim!.value as THREE.Color, k = c.zone === 'bridge' ? 0.25 : c.zone === 'engine' || DEEP(c.zone) ? 0 : 1;
     t.setRGB(lerp(1, 0.4, night * k) - dusk * 0.12 * k, lerp(1, 0.42, night * k) - dusk * 0.24 * k, lerp(1, 0.55, night * k) - dusk * 0.36 * k);
     if (c.zone === 'engine') c.u.uBurn!.value = 0.55 + 0.4 * Math.max(0, this.spool) + 0.07 * Math.sin(this.time.value * 2.3) + 0.04 * Math.sin(this.time.value * 7.1);
+    if (c.zone === 'citadel') c.u.uBurn!.value = 0.8 + 0.16 * Math.sin(this.time.value * 1.1) + 0.05 * Math.sin(this.time.value * 5.3);
   }
 
   /** Plumes, fires, and the spark she is from far away. */
@@ -536,6 +605,8 @@ export class Flagship implements Deck {
     }
     p.x = x + l.o[0];
     p.z = z + l.o[2];
+    const h = this.halls.get(l.zone);
+    if (h) { e1.set(p.x - l.o[0], y, p.z - l.o[2]); h.legion.collide(e1, r); p.x = e1.x + l.o[0]; p.z = e1.z + l.o[2]; }
   }
 
   /** Metres from a ship-axes point to the skin, negative inside: for shots. */
@@ -551,6 +622,10 @@ export class Flagship implements Deck {
 
   private strip() {
     this.work.clear();
+    for (const h of this.halls.values()) h.dispose();
+    this.halls.clear(); this.dug = false; this.muster = this.throne = this.sally = null; this.fleet.length = 0; this.left = 0;
+    for (const m of [this.force, this.rays]) if (m) this.fx.remove(m);
+    this.force = this.rays = null;
     for (const o of [...this.group.children]) this.group.remove(o);
     for (const m of [this.curtain, this.glass]) if (m) this.fx.remove(m);
     this.curtain = this.glass = this.guestBlob = null;

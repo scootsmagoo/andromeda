@@ -14,6 +14,7 @@ import type { Dealings } from './dealings';
 import type { Mark } from './flight';
 import { BattleMoon, MOON } from '../render/battlemoon';
 import { ESCORT, ESCORT_NAMES, TOUGHER } from '../universe/deathstar';
+import { enlist, isSoldier, report, stationOf, uniform } from './legionnaires';
 import type { Company } from './people';
 
 type Say = (title: string, sub?: string, bad?: boolean) => void;
@@ -86,6 +87,7 @@ export class Command {
       const M = this.moon;
       this.ballBody = M && { id: 'flag', pos: M.centre, vel: this.ship.vel, radius: MOON, side: -2, gap: (p) => M.gap(p) };
     }
+    this.ship.citadel = !!f.moon;
     this.mark!.name = f.name; this.mark!.kind = f.moon ? 'Your death star' : 'Your command ship';
     this.ship.def.name = f.name;
     const s = this.ship;
@@ -311,20 +313,29 @@ export class Command {
       pick: (p, rng: Rng) => {
         const place = s.whereIs(p);
         if (!place) return -1;
+        if (place === 'citadel' || place === 'armada') return enlist(place, rng);
         let l = lists.get(place);
         if (!l) lists.set(place, (l = r.whoIsHere(place, hour, alert)));
         return l.length ? rng.pick(l).id : -1;
       },
-      posted: (p) => ({ bridge: 0.88, engine: 0.6, school: 0.6, mess: 0.6, garden: 0.45 } as Partial<Record<string, number>>)[s.whereIs(p) ?? ''] ?? 0.25,
-      look: (id) => r.look(r.people[id]!, hour, alert),
+      posted: (p) => ({ bridge: 0.88, engine: 0.6, school: 0.6, mess: 0.6, garden: 0.45, citadel: 0.52, armada: 0.52 } as Partial<Record<string, number>>)[s.whereIs(p) ?? ''] ?? 0.25,
+      look: (id) => (isSoldier(id) ? uniform(id) : r.look(r.people[id]!, hour, alert)),
+      armour: (id, slot, p, face, speed, dt) => isSoldier(id) && stationOf(id) === 'trooper' && s.drill(slot, p, face, speed, dt),
       talk: (id) => {
-        const p = r.people[id]!, n = this.visits.get(id) ?? 0, here = this.ship!.whereIs(this.ship!.toLocal(this.world.camera.userData.focus as THREE.Vector3, V()));
+        const n = this.visits.get(id) ?? 0, here = this.ship!.whereIs(this.ship!.toLocal(this.world.camera.userData.focus as THREE.Vector3, V()));
         this.visits.set(id, n + 1);
+        if (isSoldier(id) || here === 'citadel' || here === 'armada') return report(id, here === 'armada' ? here : 'citadel', n, this.alert);
+        const p = r.people[id]!;
         return talkTo(p, { clock: this.hours, place: here ?? undefined, morale: this.morale.value, events: this.morale.log, alert: this.alert, visits: n, shipName: this.flag!.name }, r);
       },
     };
   }
 
+  /** There are nine buttons. With a city underneath, those who want the far end of Main Street can walk. */
+  private stops(s: Flagship) {
+    const deep = ['Bridge', 'Throne', 'Citadel', 'Armada'], at = (n: string) => (deep.indexOf(n) + 1 || 9);
+    return s.throne ? s.lifts.filter((l) => l.name !== 'Street end').sort((x, y) => at(x.name) - at(y.name)) : s.lifts;
+  }
   /** The lift door within reach, and where it goes. */
   lift(feet: THREE.Vector3): { to: LiftStop | null; stops: LiftStop[] } | null {
     const s = this.ship;
@@ -332,7 +343,7 @@ export class Command {
     s.toLocal(feet, a);
     const c = s.calls.find((k) => k.pos.distanceTo(a) < 3.4);
     if (!c) return null;
-    return { to: c.to ? s.lifts.find((l) => l.name === c.to) ?? null : null, stops: s.lifts.filter((l) => l.pos.distanceTo(a) > 6) };
+    return { to: c.to ? s.lifts.find((l) => l.name === c.to) ?? null : null, stops: this.stops(s).filter((l) => l.pos.distanceTo(a) > 6).slice(0, 9) };
   }
   atChair(feet: THREE.Vector3) {
     const s = this.ship;

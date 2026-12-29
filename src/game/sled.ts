@@ -43,7 +43,7 @@ export class Sled implements Layer, Mount, Diver {
   private launch() {
     const c = this.c; this.build(); this.davit(this.pos); this.v.set(0, 0, 0); this.pitch = this.bank = this.turn = 0;
     const up = a.copy(this.pos).normalize(); this.fwd.copy(this.pos).sub(afloat.pos); this.fwd.addScaledVector(up, -this.fwd.dot(up)).normalize();
-    this.out = true; this.shot = null; this.root!.visible = true; c.audio.plunge(0.4); seaFx?.bubble(b.copy(this.pos).addScaledVector(up, -0.4), 60, 0.6, 0.03); c.say('The sled is in the water', 'E to take hold of it');
+    this.out = true; this.shot = null; this.root!.visible = true; c.audio.plunge(0.4); seaFx?.bubble(b.copy(this.pos).addScaledVector(up, -0.4), 60, 0.6, 0.03); c.say('The sled is in the water', 'Press E to ride it.');
   }
   private build() {
     if (this.root) return;
@@ -114,7 +114,7 @@ export class Sled implements Layer, Mount, Diver {
   }
   private lose(c: Ctx) {
     seaFx?.bubble(b.copy(this.pos), 260, 1.1, 0.05); c.audio.groan(1); c.audio.rap('metal', 1, 3); c.shake(0.7); c.dismount(); this.stow(); this.wrecked = 60;
-    c.say('The sled has come apart', 'The ship can put another one together. It takes a minute', true);
+    c.say('The sled is destroyed', 'Your ship builds a new one in a minute.', true);
   }
   hurt(n: number) { if (!this.on) return false; this.hull -= n; if (n > 0.5 && this.busy <= 0) { this.busy = 0.6; this.c.audio.rap('metal', 0.8, 2); } return true; }
   private sight = V(); private gaze = V(0, 0, -1); private eye = V(); private back = V();
@@ -200,14 +200,14 @@ export class Sled implements Layer, Mount, Diver {
   acts(feet: V3): Act[] {
     if (this.on || this.c.room) return [];
     const list: Act[] = [];
-    if (this.out && feet.distanceTo(this.pos) < 5) list.push({ key: 'sled', pos: this.pos, reach: 2.9, label: 'Take the sled', do: () => { if (!this.c.ride(this)) this.c.say('Not just now'); } });
-    if (afloat.on === this.body && (!this.out || afloat.pos.distanceTo(this.pos) > 70)) { const at = this.davit(); list.push({ key: 'davit', pos: at, reach: 4, label: this.out ? 'Call the sled back' : 'Let the sled down', off: this.wrecked > 0 ? `Being put together: ${Math.ceil(this.wrecked)} s` : null, do: () => this.launch() }); }
+    if (this.out && feet.distanceTo(this.pos) < 5) list.push({ key: 'sled', pos: this.pos, reach: 2.9, label: 'Ride the sled', do: () => { if (!this.c.ride(this)) this.c.say('You cannot ride the sled right now'); } });
+    if (afloat.on === this.body && (!this.out || afloat.pos.distanceTo(this.pos) > 70)) { const at = this.davit(); list.push({ key: 'davit', pos: at, reach: 4, label: this.out ? 'Call the sled back' : 'Lower the sled into the water', off: this.wrecked > 0 ? `Being rebuilt: ${Math.ceil(this.wrecked)} s` : null, do: () => this.launch() }); }
     return list;
   }
   sights(feet: V3): Sight[] {
     const far = (m: number) => `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m`, out: Sight[] = [];
     if (this.out && !this.on) { const m = this.pos.distanceTo(feet); if (m > 6) out.push({ key: 'sled', pos: V().copy(this.pos).addScaledVector(a.copy(this.pos).normalize(), 0.7), label: 'Sled', sub: far(m), edge: m < 400 }); }
-    else if (!this.out && afloat.on === this.body && this.c.walker?.swimming) { const at = this.davit(), m = at.distanceTo(feet); if (m > 4 && m < 60) out.push({ key: 'davit', pos: at.addScaledVector(a.copy(at).normalize(), 0.6), label: 'Sled', sub: 'Slung under the stern' }); }
+    else if (!this.out && afloat.on === this.body && this.c.walker?.swimming) { const at = this.davit(), m = at.distanceTo(feet); if (m > 4 && m < 60) out.push({ key: 'davit', pos: at.addScaledVector(a.copy(at).normalize(), 0.6), label: 'Sled', sub: 'Under the back of the ship' }); }
     for (const f of this.found) if (f.heard && f.till > this.c.time) out.push({ key: `ping${this.found.indexOf(f)}`, pos: V().copy(f.pos), label: f.r > 4 ? 'Something very large' : f.r > 1.6 ? 'Something large' : 'Something alive', sub: far(f.pos.distanceTo(feet)) });
     return out;
   }

@@ -15,10 +15,10 @@ export class Outfitting {
   whyNot(id: string): string | null {
     const s = this.state();
     if (!(this.outfit.pack[id]! > 0)) return 'You have none';
-    if (id === 'patch') return s.hull > 0.985 ? 'Nothing to mend' : null;
-    if (id === 'charge') return s.shield > 0.985 ? 'The shield is full' : null;
-    if (id === 'fuelcan') return s.fuel === null ? 'Only on foot' : s.fuel > 0.985 ? 'The tank is full' : null;
-    return id === 'bomb' ? 'Set these beside a rock, with E' : 'Not that sort of thing';
+    if (id === 'patch') return s.hull > 0.985 ? 'You are not damaged' : null;
+    if (id === 'charge') return s.shield > 0.985 ? 'Your shield is already full' : null;
+    if (id === 'fuelcan') return s.fuel === null ? 'You can only use this on foot' : s.fuel > 0.985 ? 'Your jetpack is already full' : null;
+    return id === 'bomb' ? 'Use these next to a rock, with E' : 'You cannot use this item';
   }
   use(id: string): boolean {
     if (this.whyNot(id)) return false;
@@ -37,21 +37,21 @@ export class Outfitting {
     if (s.shield < 0.5 && !this.whyNot('charge')) return 'charge';
     return s.hull < 0.98 && !this.whyNot('patch') ? 'patch' : null;
   }
-  hint(): string | null { const id = this.pick(); return id && `${id === 'patch' ? 'Mend' : 'Charge the shield'} (${this.outfit.pack[id]})`; }
+  hint(): string | null { const id = this.pick(); return id && `${id === 'patch' ? 'Repair' : 'Charge the shield'} (${this.outfit.pack[id]})`; }
   quick() {
     const id = this.pick(), s = this.state();
-    if (!id) { this.g.sound(false); this.g.say(s.hull < 0.98 ? 'No repair patches' : 'Nothing wrong with you', s.hull < 0.98 ? 'The Pack page can make one: scrap and copper.' : ''); return; }
+    if (!id) { this.g.sound(false); this.g.say(s.hull < 0.98 ? 'You have no repair patches' : 'You are not damaged', s.hull < 0.98 ? 'Make one on the Pack page from scrap and copper.' : ''); return; }
     this.use(id);
     this.g.sound(true);
-    this.g.say(id === 'patch' ? 'Mended' : 'Shield full', this.outfit.pack[id] ? `${this.outfit.pack[id]} left` : 'That was the last one');
+    this.g.say(id === 'patch' ? 'Repaired' : 'Shield full', this.outfit.pack[id] ? `${this.outfit.pack[id]} left` : 'None left');
   }
 
   /** Why this cannot be made now, or null. */
   whyNotMake(r: Recipe): string | null {
     const m = r.makes, D = this.g.deals;
-    if ('ship' in m && m.ship === 'missiles' && D.fitout.missiles >= D.stats.missiles) return 'The rack is full';
-    if ('ship' in m && m.ship === 'hull' && D.fitout.hull > 0.995) return 'The hull is whole';
-    if ('rounds' in m) { const k = this.g.kit(); if (k.owned.every((id) => k.rounds(id) >= SMALL_ARM[id].mag * 2)) return 'Every magazine is loaded already'; }
+    if ('ship' in m && m.ship === 'missiles' && D.fitout.missiles >= D.stats.missiles) return 'Your missile rack is already full';
+    if ('ship' in m && m.ship === 'hull' && D.fitout.hull > 0.995) return 'Your ship is not damaged';
+    if ('rounds' in m) { const k = this.g.kit(); if (k.owned.every((id) => k.rounds(id) >= SMALL_ARM[id].mag * 2)) return 'All your weapons are fully loaded'; }
     return wanting(this.outfit, r.needs);
   }
   make(r: Recipe): boolean {
@@ -64,7 +64,7 @@ export class Outfitting {
     D.earn(0);
     return true;
   }
-  whyNotImprove(id: SuitId) { const n = nextOf(this.outfit, suitPart(id)); return n ? wanting(this.outfit, n) : 'As good as it gets'; }
+  whyNotImprove(id: SuitId) { const n = nextOf(this.outfit, suitPart(id)); return n ? wanting(this.outfit, n) : 'Already at the highest level'; }
   improve(id: SuitId) { const ok = improve(this.outfit, id); if (ok) this.g.deals.earn(0); return ok; }
 }
 export const recipeOf = (id: string) => RECIPES.find((r) => r.id === id)!;

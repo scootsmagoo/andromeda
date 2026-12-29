@@ -29,7 +29,7 @@ export class Eggs {
     for (const e of this.all) { const l = e.spot.pos.distanceTo(feet), was = e.warm; e.warm = l < 3 ? e.warm + dt * (1 + speed * 0.3) : Math.max(0, e.warm - dt * 0.5); if (e.warm > 0 || was > 0) this.set(e, 1 + 0.05 * saturate(e.warm) * Math.sin(this.c.time * 14)); if (e.warm > 4.5) { this.smash(e, 2); break; } }
   }
   acts(feet: V3, out: (p: V3) => V3 = (p) => p): Act[] {
-    return this.all.filter((e) => e.spot.pos.distanceTo(feet) < 2.4).map((e) => ({ key: e.spot.id, pos: out(e.spot.pos), reach: 2.2, label: 'Lift one out, gently', hold: 1.6, do: () => { this.c.pack.add('egg', 1); const woke = Math.random() < 0.4; this.smash(e, woke ? 1 : 0); this.c.say('Empty egg', woke ? 'That one was. Its neighbour was not' : 'Nobody woke up'); } }));
+    return this.all.filter((e) => e.spot.pos.distanceTo(feet) < 2.4).map((e) => ({ key: e.spot.id, pos: out(e.spot.pos), reach: 2.2, label: 'Take an egg', hold: 1.6, do: () => { this.c.pack.add('egg', 1); const woke = Math.random() < 0.4; this.smash(e, woke ? 1 : 0); this.c.say('Took an empty egg', woke ? 'You woke the one next to it.' : ''); } }));
   }
   readonly quarry: Quarry = {
     line: (f, d, m) => { let best = m, got: Clutch | null = null; for (const e of this.all) { const v = S.copy(e.mark.mid).sub(f), t = v.dot(d), h = e.mark.r ** 2 - (v.lengthSq() - t * t); if (h > 0 && t > 0 && t - Math.sqrt(h) < best) { best = Math.max(0, t - Math.sqrt(h)); got = e; } } return got ? { d: best, head: false, t: got.mark } : null; },

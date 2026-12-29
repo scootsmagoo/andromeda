@@ -79,14 +79,14 @@ export class Doom {
       this.deals.earn(PIECE);
       this.audio.boom(400, 0.9);
       const left = h.body.parts.filter((q) => q.alive && q.id !== 'core').length;
-      this.say(left ? `Emitter broken. ${left} to go` : 'Every emitter is down', left ? `The survey office pays ${cr(PIECE)} for each.` : 'The core is open. Now.');
+      this.say(left ? `Emitter broken. ${left} to go` : 'Every emitter is broken', left ? `You earned ${cr(PIECE)}.` : 'The core is open. Shoot it now.');
     } else if (e === 'misfire' && w) {
       p.stopped[shotKey(h.engine, w.stop)] = p.clock;
-      this.say('It cannot fire', `${h.body.planet.def.name} is safe. For now.`);
+      this.say(`${h.body.planet.def.name} is safe`, 'The Engine cannot fire this time.');
     } else if (e === 'dying') {
       p.stopped[h.engine.id] = p.clock;
       p.score.engines++;
-      this.say(`${h.engine.name} is coming apart`, 'Get clear!');
+      this.say(`${h.engine.name} is about to explode`, 'Fly away from it.');
       this.audio.alarm();
     } else if (e === 'burst') {
       this.audio.boom(600, 1);
@@ -94,10 +94,10 @@ export class Doom {
       this.shake = 1;
       this.deals.earn(REWARD);
       for (let i = 0; i < 5; i++) this.deals.regard(i, 15);
-      this.say(`${h.engine.name} has stopped`, `${cr(REWARD)}, from all five peoples. They could not agree on a speech.`);
+      this.say(`${h.engine.name} is destroyed`, `You earned ${cr(REWARD)}. All five factions like you more.`);
     } else if (e === 'fire') {
       this.audio.doom();
-      this.say(`${h.engine.name} is firing on ${h.body.planet.def.name}`, 'The evacuation ships got away in time. The ground did not.', true);
+      this.say(`${h.engine.name} is firing on ${h.body.planet.def.name}`, 'You were too late to stop the shot.', true);
     } else if (e === 'impact') this.shake = 0.8;
   }
 
@@ -154,7 +154,7 @@ export class Doom {
         if (s.ly > HEAR || p.told.includes(key) || s.where.phase === 'cooling' || s.where.spoiled || s.where.fires < BURN) continue;
         p.told = [...p.told, key].slice(-40);
         const min = Math.ceil(s.where.fires / 60);
-        this.say(`Quiet Engine: ${s.engine.name}`, s.here ? `It is here, over ${this.world.planets[s.where.planet]?.def.name}. ${min} minutes until it fires.` : `Bound for ${s.where.star.name}, ${s.ly.toFixed(0)} light years away. It fires in ${min} minutes. Bounties tab (N) for more.`, true);
+        this.say(`Quiet Engine: ${s.engine.name}`, s.here ? `It is here, over ${this.world.planets[s.where.planet]?.def.name}. It fires in ${min} minutes.` : `Bound for ${s.where.star.name}, ${s.ly.toFixed(0)} light years away. It fires in ${min} minutes. Press N and open Bounties for more.`, true);
         break;
       }
     }

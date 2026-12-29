@@ -16,7 +16,7 @@ const AIR: Partial<Record<SiteKind, readonly string[]>> = {
   outpost: ['A carrier wave with nobody on it', 'Weak signal. Station idents, every hour, on the hour', 'Somebody’s dish is pointing at the ground'],
   pod: ['A beacon. Pod, one seat', 'Distress call, small and regular', 'Something came down here not long ago'],
 };
-const REST = ['Something the scanner has no word for', 'A shape that was not made by weather', 'Faint, and not on any chart'];
+const REST = ['Unknown signal', 'Built by somebody', 'Weak signal, not on any chart'];
 const ROSE = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const;
 
 /** Which way one place is from another, by the pole, in a word. */
@@ -39,11 +39,11 @@ export function openData(c: Ctx, id: 'log' | 'chart'): boolean {
     if (!read.includes(s.id)) read.push(s.id);
     c.read(s.title, s.text); c.audio.blip();
     c.pack.take('log'); c.deals.earn(40);
-    c.say(`Log ${Math.min(read.length, STORIES.length)} of ${STORIES.length}`, 'Copied, and the copy sold on the open band for 40 credits');
+    c.say(`Log ${Math.min(read.length, STORIES.length)} of ${STORIES.length}`, 'You sold a copy for 40 credits.');
     return true;
   }
   const s = rarest(c, 14000);
-  if (!s) { c.say('The chart does not match', 'Not this part of this world', true); return false; }
+  if (!s) { c.say('The chart does not match', 'It covers another area. Try it somewhere else.', true); return false; }
   c.pack.take('chart'); c.done(s, 'seen'); c.done(s, 'led');
   c.say(s.name, `${s.hint}. ${howFar(s.dir.distanceTo(V().copy(c.near).normalize()) * c.near.length())}, ${bearing(c.near, s.dir.clone().multiplyScalar(c.near.length()))}`);
   c.audio.discover();

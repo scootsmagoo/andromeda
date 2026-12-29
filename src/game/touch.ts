@@ -104,9 +104,9 @@ export class Touch {
   /** Sticks a blasting charge to something. */
   charge(at: V3, then: () => void) {
     const c = this.c;
-    if (!c.pack.take('bomb')) { c.say('No charges', 'They turn up in crates.', true); then(); return; }
+    if (!c.pack.take('bomb')) { c.say('You have no blasting charges', 'Look for them in crates.', true); then(); return; }
     this.fuses.push({ mesh: this.item('bomb', at), at: at.clone(), t: 3.4, then, beep: 0 });
-    c.audio.click(0.5); c.say('Charge set', 'Three seconds. Be somewhere else.');
+    c.audio.click(0.5); c.say('Charge set: 3 seconds', 'Get away from it.');
   }
 
   // ---- Things in the air
@@ -162,7 +162,7 @@ export class Touch {
   caught(who: { line(said: string): void }, said: string) {
     const fine = Math.min(this.purse(), 45 + 30 * Math.min(4, this.nicked++)); who.line(said); this.c.audio.deny();
     if (fine > 0) this.pay(fine);
-    this.c.say(this.nicked > 2 ? 'You again. Put it back' : 'Put it back, please', fine > 0 ? `A constable, who was standing right there. Theft, ${fine} credits` : 'A constable, who was standing right there. The fine is waived, on account of your pockets', true);
+    this.c.say(fine > 0 ? `Fined ${fine} credits` : 'No fine: you have no credits', 'Somebody saw you stealing.', true);
   }
   private nicked = 0;
   /** On the floor, a little way ahead of the player. */
@@ -175,7 +175,7 @@ export class Touch {
     const c = this.c, w = this.w;
     if (!w || !c.pack.take('berry')) return false;
     const k = c.armed.kit; k.hull = Math.min(100, k.hull + 12); w.fuel = 1; this.lit = 40;
-    c.audio.munch(); c.say('Eaten', 'Sweet, then electric. You appear to be glowing.');
+    c.audio.munch(); c.say('Ate a lamp berry', 'Repaired a little, jetpack refilled. You glow for 40 seconds.');
     return true;
   }
   get glowing() { return this.lit; }
@@ -203,16 +203,16 @@ export class Touch {
     if (this.ring && this.lock) {
       const r = this.ring, p = this.lock;
       r.tick(dt); this.still -= dt;
-      if (w.pos.distanceTo(p.pos) > 3 || i.pressed('Escape', 'KeyQ') || w.dazed) { this.stop(); return true; }
+      if (w.pos.distanceTo(p.pos) > 3 || i.pressed('Escape', 'KeyQ') || w.dazed) { this.stop(); return !i.pressed('KeyQ'); }
       const blow = p.blown && c.pack.count('bomb') > 0;
       if (blow && i.pressed('KeyX')) { this.stop(); p.blown!(); return true; }
       if (i.pressed('KeyE') && this.still <= 0) {
         const good = r.strike(); c.audio.click(good ? 0.8 : 0, !good);
         if (good) c.shake(0.05); else { c.shake(0.35); w.jolt(0.02, 0.01); }
         if (r.done) { this.stop(); p.won(); return true; }
-        if (r.jammed) { this.stop(); if (p.lost) p.lost(); else c.say('It has shut its teeth', 'Give it a moment, then try again.', true); return true; }
+        if (r.jammed) { this.stop(); if (p.lost) p.lost(); else c.say('The lock has jammed', 'Wait a moment, then try again.', true); return true; }
       }
-      if (this.ring) this.view!.draw(r, dt, blow ? 'E in the gap, or X to blow it' : 'E in the gap');
+      if (this.ring) this.view!.draw(r, dt, blow ? 'Press E in the gap, or X to use a blasting charge' : 'Press E in the gap');
       return true;
     }
     if (this.seat && (i.held('KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space') || i.pressed('KeyE', 'KeyX', 'KeyQ') || w.dazed)) { const was = i.pressed('KeyE'); this.stand(w); if (was) return true; }

@@ -22,7 +22,7 @@ import { Vault } from './ruinvault';
 import { SeaPlace } from './sea';
 
 interface Task { at: P3; mesh: THREE.Object3D; i: number; done: boolean }
-const JOB = { floats: ['Thump the lamp', 'A dark lamp', 'It thinks about it, and comes on'], cores: ['Pull the core', 'A core drill', 'Four metres of mud, in order of age'], nets: ['Cut the net away', 'A net', 'It goes off on its own, looking for somebody else'] } as const;
+const JOB = { floats: ['Repair the lamp', 'Dark lamp'], cores: ['Pull the core', 'Core drill'], nets: ['Cut the net away', 'Loose net'] } as const;
 /** The door of the old sort, and the stones before it. */
 const FRONT = 11.6, WAY = 2.1;
 
@@ -102,7 +102,7 @@ export class DomePlace extends SeaPlace {
     const a = this.lock!.use(i), c = this.c; if (a.how === 'nothing') { c.audio.deny(); return; } if (a.how === 'wrong') { this.wrong = 0; c.audio.deny(); c.audio.chime(44, 0.8, 0.5); return; } c.audio.chime(noteOf(a.pitch ?? 0.5), 1); const s = this.lock!.spots[i]!; this.bubble({ x: s.x, y: this.lift + 2.2, z: s.z + 5.2 }, 10, 0.4, 0.02);
     if (a.how === 'done') this.opens();
   }
-  private opens() { const c = this.c; this.done('open'); this.open = 0.001; c.audio.grind(0.9, 3.4); c.shake(0.4); c.announce(this.site.name, 'The door is open. It is dry in there, which nobody can explain', 4); }
+  private opens() { const c = this.c; this.done('open'); this.open = 0.001; c.audio.grind(0.9, 3.4); c.shake(0.4); c.announce(this.site.name, 'The door is open. It is dry inside', 4); }
 
   // ---- Every frame
 
@@ -111,25 +111,25 @@ export class DomePlace extends SeaPlace {
     if (this.skin && this.lock) {
       const G = this.skin.glow, L = this.lock; this.wrong += dt; const no = this.wrong < 0.9 ? Math.max(0, Math.sin(this.wrong * 21)) * 1.5 : 0, beat = 0.8 + 0.2 * Math.sin(t * 0.9); G[0] = 0.5 * beat; G[1] = 0.95 * beat; G[2] = 0.5 * beat + (L.done ? 0.7 : 0); L.spots.forEach((_, i) => { const n = L.order.indexOf(i), on = no || (L.done || (n >= 0 && n < L.at) ? 1.6 : 0.3); G[4 + i]! += (on - G[4 + i]!) * Math.min(1, dt * 8); });
       if (this.open > 0 && this.open < 1) { this.open = Math.min(1, this.open + dt / 3.4); if (Math.random() < dt * 30) this.bubble({ x: (Math.random() - 0.5) * 3, y: this.lift + 0.3, z: FRONT }, 5, 0.4, 0.03); if (this.open === 1) { this.B.open('gate'); c.audio.thump(1, 9); } } if (this.gate) { this.gate.position.y = this.lift - 4.5 * this.open; this.gate.visible = this.open < 1; }
-    } else if (this.wet && this.plan.mood === 'kept' && !this.near2 && this.far < 34) { this.near2 = true; if (!this.has('been')) c.say('There is a pool under the tall end', 'Come up inside'); }
+    } else if (this.wet && this.plan.mood === 'kept' && !this.near2 && this.far < 34) { this.near2 = true; if (!this.has('been')) c.say('The way in is underneath', 'Swim under the tall end and come up in the pool.'); }
   }
   protected override twinkle(g: Glints, k: number) {
     const y = this.lift, P = this.plan; if (P.mood === 'old') { g.add(0, y + 9.8, 0, 1.1, 0.5 * k, 1.5 * k, 1.8 * k); return; }
     if (P.mood === 'kept') { g.add(P.pool.x, y - 1.6, P.pool.z, 1.6, 1.4 * k, 1.1 * k, 0.7 * k); g.add(0, y + DOWN + 7.2, 0, 0.7, 1.8 * k * (Math.sin(this.t * 2) > 0 ? 1 : 0.1), 0.2 * k, 0.1 * k); }
     if (P.job === 'floats') for (const q of this.tasks) if (q.done) g.add(q.at.x, q.at.y + 2.2, q.at.z, 1.1, 0.6 * k, 1.8 * k, 1.5 * k);
   }
-  private toil(t: Task) { const c = this.c, J = JOB[this.plan.job]; t.done = true; this.done(`job${t.i}`); if (this.plan.job !== 'floats') { t.mesh.visible = false; this.B.open(`task${t.i}`); } c.audio.rap('metal', 1, 0.8); this.bubble({ ...t.at, y: t.at.y + 1.6 }, 18, 0.5, 0.025); const n = this.tasks.filter((q) => !q.done).length; c.say(n ? `${3 - n} of three` : 'That is all three', n ? J[2] : 'They will want to know'); }
+  private toil(t: Task) { const c = this.c; t.done = true; this.done(`job${t.i}`); if (this.plan.job !== 'floats') { t.mesh.visible = false; this.B.open(`task${t.i}`); } c.audio.rap('metal', 1, 0.8); this.bubble({ ...t.at, y: t.at.y + 1.6 }, 18, 0.5, 0.025); const n = this.tasks.filter((q) => !q.done).length; c.say(n ? `${3 - n} of 3 done` : 'All 3 done', n ? '' : 'Go back inside the dome to be paid.'); }
   acts(): Act[] {
     if (this.far > 60 || !this.wet) return []; const out: Act[] = [], P = this.plan, y = this.lift;
     if (this.lock) {
       if (!this.lock.done) { this.lock.spots.forEach((s, i) => out.push(this.act(`s${i}`, s.x, y + 0.5, s.z + 5.2, 2.2, 'Touch the stone', () => this.press(i)))); if (this.c.pack.count('keystone')) out.push(this.act('key', 0, y + 0.8, FRONT + 0.4, 2, 'Fit a keystone', () => { if (!this.c.pack.take('keystone')) return; this.lock!.finish(); this.opens(); }, { hold: 1.2 })); }
-      else if (this.open >= 1) out.push(this.act('in', 0, y + 0.4, FRONT - 1.6, WAY + 0.6, 'Go in', () => { this.c.audio.drone(33, 0.9, 10); this.c.enter(new Vault(this.vault!, this.site, this.c, () => { /* Nobody left out here to mind. */ }), this.site); }, { off: this.vault?.ready ? null : 'It is still draining' })); return out;
+      else if (this.open >= 1) out.push(this.act('in', 0, y + 0.4, FRONT - 1.6, WAY + 0.6, 'Go in', () => { this.c.audio.drone(33, 0.9, 10); this.c.enter(new Vault(this.vault!, this.site, this.c, () => { /* Nobody left out here to mind. */ }), this.site); }, { off: this.vault?.ready ? null : 'The water inside is still draining. Wait a moment' })); return out;
     }
-    const q = P.pool; out.push(this.act('pool', q.x, y - 1.9, q.z, 2.9, 'Come up inside', () => { this.done('been'); this.enter(); }, { off: this.kit?.inside ? null : 'Somebody is still wiping the glass' }));
+    const q = P.pool; out.push(this.act('pool', q.x, y - 1.9, q.z, 2.9, 'Come up inside', () => { this.done('been'); this.enter(); }, { off: this.kit?.inside ? null : 'The inside is still loading. Wait a moment' }));
     if (this.has('took')) for (const t of this.tasks) if (!t.done) out.push(this.act(`job${t.i}`, t.at.x, t.at.y + 0.6, t.at.z, 2.6, JOB[P.job][0], () => this.toil(t), { hold: 1.2 }));
     return out;
   }
-  sights(): Sight[] { const out: Sight[] = [], y = this.lift, P = this.plan; if (!this.wet || this.far > 70) return out; const at = (key: string, x: number, Y: number, z: number, label: string, edge = false): Sight => ({ key: `${this.site.id}/${key}`, pos: this.seat.global(x, Y, z, V()), label, edge }); if (this.lock) { if (this.open < 1) out.push(at('door', 0, y + 6.6, FRONT, 'A door')); } else { out.push(at('pool', P.pool.x, y - 1.2, P.pool.z, 'A way up inside')); if (this.has('took')) for (const t of this.tasks) if (!t.done) out.push(at(`j${t.i}`, t.at.x, t.at.y + 3, t.at.z, JOB[P.job][1], true)); } return out; }
-  scan() { return this.far > 120 ? null : this.plan.mood === 'kept' ? `${this.plan.people} people, one kettle, dry` : this.lock ? 'Hollow, and dry inside' : this.has('dry') ? 'Dry where it matters' : 'Hollow. Most of it is full of sea'; }
+  sights(): Sight[] { const out: Sight[] = [], y = this.lift, P = this.plan; if (!this.wet || this.far > 70) return out; const at = (key: string, x: number, Y: number, z: number, label: string, edge = false): Sight => ({ key: `${this.site.id}/${key}`, pos: this.seat.global(x, Y, z, V()), label, edge }); if (this.lock) { if (this.open < 1) out.push(at('door', 0, y + 6.6, FRONT, 'Door')); } else { out.push(at('pool', P.pool.x, y - 1.2, P.pool.z, 'Way in')); if (this.has('took')) for (const t of this.tasks) if (!t.done) out.push(at(`j${t.i}`, t.at.x, t.at.y + 3, t.at.z, JOB[P.job][1], true)); } return out; }
+  scan() { return this.far > 120 ? null : this.plan.mood === 'kept' ? 'Lived in, and dry inside' : this.lock ? 'Hollow, and dry inside' : this.has('dry') ? 'Abandoned, and pumped dry' : 'Abandoned, and mostly flooded'; }
   override dispose() { super.dispose(); if (this.stone) strike(this.stone); if (this.gate) strike(this.gate); this.skin?.dispose(); this.vault?.dispose(); }
 }

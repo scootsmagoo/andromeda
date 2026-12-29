@@ -200,7 +200,7 @@ export class Flight {
   canPulse(): string | null {
     const n = this.body;
     const need = Math.max(n.atmoTop * 0.8, n.def.radius * 0.05);
-    if (this.altitude() < need) return `Climb to ${Math.round(need / 1000)} km to use the pulse drive`;
+    if (this.altitude() < need) return `Too low for the pulse drive. Climb to ${Math.round(need / 1000)} km first`;
     return null;
   }
   togglePulse(): string | null {
@@ -208,7 +208,7 @@ export class Flight {
       this.endPulse('pulse-off');
       return null;
     }
-    if (this.mode !== 'fly') return 'Take off first';
+    if (this.mode !== 'fly') return 'You cannot use the pulse drive while landed. Press W to take off';
     const why = this.canPulse();
     if (why) return why;
     this.mode = 'pulse';
@@ -230,7 +230,7 @@ export class Flight {
 
   /** The deck that would take the ship in from here: the one picked as the target if it can, or the closest. */
   dockable(): Deck | null {
-    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
+    const near = this.stations.filter((s) => this.pos.distanceTo(s.pos) < s.radius + 9000 || !!s.bulk && s.toLocal(this.pos, V()).distanceTo(s.bulk.at) < s.bulk.r + 7000), far = (s: Deck) => this.pos.distanceTo(s.pos) - s.radius;
     return near.find((s) => this.target?.station && s.pos.distanceTo(this.target.pos) < s.radius) ?? near.sort((x, y) => far(x) - far(y))[0] ?? null;
   }
   toggleLanding(): string | null {
@@ -248,9 +248,9 @@ export class Flight {
     }
     if (this.mode !== 'fly') return null;
     const n = this.body;
-    if (n.giant) return 'There is no ground down there';
-    if (this.perf.big) return 'She was built out here and is too big to land. Any station will swap her for something smaller';
-    if (!this.attached) return 'Fly closer to a world to land';
+    if (n.giant) return 'Cannot land: this planet has no solid ground';
+    if (this.perf.big) return 'Cannot land: this ship is too big. Dock at a station, or change to a smaller ship there';
+    if (!this.attached) return 'Cannot land: too far from a planet. Fly closer first';
     this.seek = null;
     const alt = this.clear, town = this.target?.body === n && this.target.city;
     // From high up, or for a town further off, the ship makes its own way down.
@@ -266,10 +266,10 @@ export class Flight {
     // Over water she comes down on the water.
     if (this.findSea(n)) { this.mode = 'landing'; return null; }
     const near = this.findSpot(n);
-    if (!near && this.findSea(n, 3000)) { this.mode = 'landing'; return 'No good ground below. The ship will lie off the shore'; }
-    if (!near && !this.findSpot(n, 160_000)) return 'Nowhere to put down for 160 km. Try another part of this world';
+    if (!near && this.findSea(n, 3000)) { this.mode = 'landing'; return 'No flat ground here. Landing on the water'; }
+    if (!near && !this.findSpot(n, 160_000)) return 'Cannot land: no flat ground within 160 km. Try another part of this planet';
     this.mode = 'landing';
-    return near ? null : 'No good ground below. The ship is heading for the nearest';
+    return near ? null : 'No flat ground here. Flying to the nearest';
   }
 
   private descend(n: PlanetBody, to: Aim): null {
@@ -396,6 +396,12 @@ export class Flight {
       // Behind the station: swing wide first.
       if (p.z < s.approach.z * 0.75) goal.set(side < 1 ? 1 : p.x / side, side < 1 ? 0 : p.y / side, 0).multiplyScalar(s.radius * 1.7).setZ(Math.min(p.z + 900, s.approach.z));
       top = clamp(p.distanceTo(s.approach) * 0.5, 120, 1400);
+      // There is a moon in the way: round it, a little at a time, well clear of the guns.
+      if (s.bulk) {
+        const u = p.clone().sub(s.bulk.at), g = s.approach.clone().sub(s.bulk.at), far = u.angleTo(g);
+        if (far > 0.22) { const ax = u.clone().cross(g); if (ax.lengthSq() < 1) ax.set(1, 0, 0); goal.copy(u).applyAxisAngle(ax.normalize(), 0.2).setLength(Math.max(s.bulk.r + 1500, Math.min(u.length(), s.bulk.r + 4000))).add(s.bulk.at); top = 1900; }
+        else goal.copy(s.approach);
+      }
       if (p.distanceTo(s.approach) < 120) this.leg = 1;
     } else if (this.leg === 1) {
       goal.set(D.x, D.y + 7, D.z);
@@ -676,8 +682,18 @@ export class Flight {
   /** Where the middle of this ship goes on a pad. Pads are drawn up for the smallest. */
   private pad(d: Dock) { return V().copy(d.pos).setY(d.pos.y + this.perf.clearance - 2.65); }
 
+  /** Where she was last known to be. */
+  private good: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
   update(dt: number, inp: FlightInput) {
+    const p = this.pos, v = this.vel, q = this.quat, good = (this.good ??= { pos: V(), quat: new THREE.Quaternion() }), fine = () => Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z + q.x + q.y + q.z + q.w);
+    if (fine()) { good.pos.copy(p); good.quat.copy(q); }
     this.move(dt, inp);
+    // One bad number would spread to everything on the screen and stay there. Back to where she was a frame ago.
+    if (!fine()) {
+      console.warn(`The ship lost its position (${this.mode})`);
+      p.copy(good.pos); q.copy(good.quat); v.set(0, 0, 0); this.rates.set(0, 0, 0); this.drift.set(0, 0, 0);
+      if (!Number.isFinite(this.throttle + this.boost + this.pulse)) this.throttle = this.boost = this.pulse = 0;
+    }
     this.pin();
   }
   private move(dt: number, inp: FlightInput) {
@@ -980,7 +996,7 @@ export class Flight {
   /** Slides off a ship's side rather than through it. */
   private bounce(h: Flight['hulls'][number]) {
     const pad = this.perf.radius * 0.7;
-    if (h.held || this.pos.distanceToSquared(h.pos) > (h.radius + pad) ** 2) return;
+    if (!Number.isFinite(h.pos.x + h.pos.y + h.pos.z) || h.held || this.pos.distanceToSquared(h.pos) > (h.radius + pad) ** 2) return;
     const l = V().copy(this.pos).sub(h.pos).applyQuaternion(q1.copy(h.quat).invert()), s = V().copy(h.half).addScalar(pad), k = V().copy(l).divide(s).length();
     if (k >= 1) return;
     if (k < 1e-3) l.set(0, s.y * 1e-3, 0);

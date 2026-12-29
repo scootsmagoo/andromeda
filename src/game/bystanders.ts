@@ -10,14 +10,18 @@ import type { Footing } from './footing';
 import { PARTS, Wreck, type Limb } from './gore';
 import type { Blow, Quarry, Target } from './munitions';
 import type { People } from './people';
-import type { Car, Pileup } from './pileup';
+import type { Car } from './pileup';
+import type { Patch } from './kerbside';
+import type { Falls } from './falls';
 import { RAG } from './ragdoll';
 
 /**
- * Everybody and everything out of doors that did not come for a fight: wildlife, people in the street, parked cars.
+ * Everybody and everything that did not come for a fight: wildlife, people in the street or on a deck, parked cars.
  * Weapons see them as `Quarry`. It also keeps whatever they leave on the ground, since a car can do that to somebody too.
  */
-export interface Outdoors { life: Life | null; people: People | null; pile: Pileup }
+export interface Outdoors { life: Life | null; people: People | null; pile: Pile; /** Soldiers by the thousand, footing axes. */ ranks?: Quarry | null }
+/** Whatever keeps the fallen, and the cars where there are any: a street, or a deck. */
+export interface Pile { readonly patch: Patch; readonly falls: Falls; readonly cars: readonly Car[]; aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null; shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number): void }
 interface Hooks {
   /** What is about just now. */
   around(): Outdoors;
@@ -53,6 +57,11 @@ export class Bystanders implements Quarry {
   /** What has been spilt, and axes to keep it in. */
   private mess: { on: Footing; axes: GroundArena; T: Tracers } | null = null;
   private time = 0;
+  /** What everybody is standing on. */
+  private on: Footing | null = null;
+  private upAt(p: V3, out: V3) { return this.on ? this.on.up(p, out) : out.copy(p).normalize(); }
+  /** For whoever hits something of their own that bleeds: `f` gets the mess, and the way into its axes. */
+  spill(f: (T: Tracers, into: (p: V3) => V3) => void) { const M = this.mess; if (M) f(M.T, (p) => M.axes.inTo(p, V())); }
   private told = -9;
   private gore: { of: People; T: Tracers; g: Gore } | null = null;
   /** Where the player is, planet axes; and where their last footprint was, in the mess's. */
@@ -86,11 +95,12 @@ export class Bystanders implements Quarry {
   /** Once a frame, on foot and after the camera has settled. `feet` and `cam` in system space. */
   update(dt: number, time: number, on: Footing | null, feet: V3, cam: V3) {
     this.time = time;
-    if (!on?.body) { this.clear(); return; }
+    this.on = on;
+    if (!on) { this.clear(); return; }
     let M = this.mess;
-    if (M && (M.on !== on || M.axes.pos.distanceToSquared(feet) > 700 * 700)) { this.clear(); M = null; }
+    if (M && (M.on !== on || (on.body && M.axes.pos.distanceToSquared(feet) > 700 * 700))) { this.clear(); M = null; }
     if (!M) {
-      const T = new Tracers(this.world, on.body.lit), axes = new GroundArena(on, feet);
+      const T = new Tracers(this.world, on.body?.lit ?? this.world.self), axes = new GroundArena(on, feet);
       T.rich = 3;
       T.floor = (x, y, z) => axes.floor(x, y, z); T.wall = (p, dir, max) => axes.ray(p, dir, max);
       M = this.mess = { on, axes, T };
@@ -132,7 +142,7 @@ export class Bystanders implements Quarry {
     const h = f.hit, P = this.h.around().pile;
     if (h?.rag && P.falls.down.has(f)) { h.rag.at(0, out).lerp(h.rag.at(2, seg), k); return P.patch.out(out, out); }
     const at = h ? h.pos : f.p;
-    return out.copy(at).addScaledVector(seg.copy(at).normalize(), (0.85 + 0.75 * k) * f.scale);
+    return out.copy(at).addScaledVector(this.upAt(at, seg), (0.85 + 0.75 * k) * f.scale);
   }
   private mark(key: object, blow: (b: Blow) => void): Mark {
     let m = this.marks.get(key);
@@ -229,7 +239,7 @@ export class Bystanders implements Quarry {
       if (f.hit?.rag && o.pile.falls.down.has(f)) hit = f.hit.rag.ray(o.pile.patch.to(p, a), o.pile.patch.dir(v, b), best);
       else {
         // Body, then head.
-        const feet = f.hit ? f.hit.pos : f.p, up = c.copy(feet).normalize();
+        const feet = f.hit ? f.hit.pos : f.p, up = this.upAt(feet, c);
         hit = pill(p, v, a.copy(feet).addScaledVector(up, 0.25 * f.scale), up, 1.15 * f.scale, 0.27 * f.scale, best);
         const h = pill(p, v, a.copy(feet).addScaledVector(up, 1.58 * f.scale), up, 0.08, 0.15 * f.scale, best);
         if (h !== null && (hit === null || h <= hit + 0.12)) { hit = h; top = true; }
@@ -238,16 +248,25 @@ export class Bystanders implements Quarry {
     }
     const k = o.pile.aim(o.pile.patch.to(p, a).clone(), o.pile.patch.dir(v, b).clone(), best);
     if (k) { best = k.d; head = false; got = () => this.car(k.c); }
+    const s = o.ranks?.line(p, v, best);
+    if (s && s.d < best) { best = s.d; head = s.head; got = () => this.soldier(s.t); }
     const m = this.more?.line(from, dir, best);
     if (m && m.d < best) return m;
     return got ? { d: best, head, t: got() } : null;
   }
 
+  /** One of the ranks, turned from the footing's axes into the fight's. */
+  private soldier(t: Target): Target {
+    const A = this.arena!;
+    return { key: t.key, mid: A.inTo(t.mid, V()), r: t.r, dead: t.dead, blow: (x) => t.blow({ ...x, at: A.outTo(x.at, V()), dir: A.outDir(x.dir, V()) }) };
+  }
   near(at: V3, r: number, out: Target[]) {
     const A = this.arena;
     if (!A) return;
     this.more?.near(at, r, out);
-    const o = this.h.around(), p = A.outTo(at, V());
+    const o = this.h.around(), p = A.outTo(at, V()), ranks: Target[] = [];
+    o.ranks?.near(p, r, ranks);
+    for (const t of ranks) out.push(this.soldier(t));
     o.life?.within(p, r, (mid, _d, hurt, who, size) => out.push(this.beast(who, mid, size, hurt)));
     for (const f of this.folk()) {
       if (f.scale < GROWN || f.here < 0.5 || f.hit?.gone || (f.hit?.pos ?? f.p).distanceToSquared(p) > (r + 2.5) ** 2) continue;
@@ -262,7 +281,7 @@ export class Bystanders implements Quarry {
     if (!this.arena || this.time - this.told < 1.6) return;
     this.told = this.time;
     const o = this.h.around(), p = this.arena.outTo(at, V());
-    o.life?.startle(p, loud * 2.5); o.people?.street?.scare(p, loud);
+    o.life?.startle(p, loud * 2.5); o.people?.scare(p, loud);
   }
 
   /** Somebody who was only out for bread. */
@@ -294,7 +313,7 @@ export class Bystanders implements Quarry {
   private maim(f: Folk, x: Blow, at: V3, dir: V3, alive: boolean, people: People) {
     const h = f.hit, P = this.h.around().pile, M = this.mess, A = this.arena!;
     if (!h?.rag || h.gone || !M || !Tracers.gore || f.scale < GROWN) return;
-    const far = A.outTo(x.at, e).distanceTo(this.me), rgb = people.blood(f), g = this.butcher(people), out = P.patch.way(dir, V()), up = V().copy(h.pos).normalize(), r = () => Math.random() * 2 - 1;
+    const far = A.outTo(x.at, e).distanceTo(this.me), rgb = people.blood(f), g = this.butcher(people), out = P.patch.way(dir, V()), up = this.upAt(h.pos, V()), r = () => Math.random() * 2 - 1;
     if (far < 3.4 && x.damage > 12) this.h.onSplash(saturate((h.dead ? 0.75 : 0.3) * (1.25 - far / 4)), rgb);
     const w = (h.wreck ??= new Wreck()), off = w.hurt(h.rag.p, { at, damage: x.damage, how: x.how, head: !!x.head, fatal: h.dead && alive, dead: h.dead });
     const all = w.gone ? (['head', 'armR', 'armL', 'legR', 'legL'] as const).filter((l) => !w.off.has(l) || off.includes(l)) : off;

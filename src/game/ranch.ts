@@ -63,7 +63,7 @@ export class Ranch implements Layer {
     if (this.trial && !this.trial.pet.ridden) this.trial.pet.steed.group.visible = false;
     if (ridden) this.aback(dt, ridden, c);
     // Got off inside the fence: that is that, then.
-    else if (this.last?.rec && this.pets.has(this.last.rec.id) && this.yardAt && this.last.pos.distanceTo(this.yardAt) < Paddock.R && !this.home(this.last)) { this.place(this.last.rec, this.last.pos, true); this.last.mind = 'wait'; c.say(`${this.last.name} lives here now`, 'Ride it out through the gate, or ask on its page, when you want it.'); }
+    else if (this.last?.rec && this.pets.has(this.last.rec.id) && this.yardAt && this.last.pos.distanceTo(this.yardAt) < Paddock.R && !this.home(this.last)) { this.place(this.last.rec, this.last.pos, true); this.last.mind = 'wait'; c.say(`${this.last.name} lives in this paddock now`, 'To take it out, ride it through the gate or use its page in the pack.'); }
     this.last = ridden;
     this.balance.show(!!ridden?.buck); if (ridden?.buck) this.balance.draw(ridden.buck, dt, 'Stay on');
     if (me && c.free && c.input.pressed('KeyY')) this.whistle(c, me);
@@ -96,7 +96,7 @@ export class Ranch implements Layer {
   private mood(dt: number, p: Pet, me: V3 | null, c: Ctx, enemy: (at: V3, r: number) => { at: V3; t: Target } | null) {
     const b = p.rec; if (!b) return;
     // Too hurt to be any use: goes and lies down in the hold, which is where the biscuits are.
-    if (b.hp < 0.2 && p.mind !== 'home' && c.parked) { p.mind = 'home'; p.goal.copy(c.parked); c.say(`${b.name} has had enough`, 'Limping back to the ship. It will mend.', true); }
+    if (b.hp < 0.2 && p.mind !== 'home' && c.parked) { p.mind = 'home'; p.goal.copy(c.parked); c.say(`${b.name} is badly hurt`, 'It is walking back to the ship to heal.', true); }
     if (p.mind === 'home') { if (!c.parked || p.pos.distanceTo(c.parked) < 9 || p.idle > 4) { b.at = { in: 'ship' }; this.forget(p); } return; }
     if (this.home(p)) { if (p.mind !== 'come') p.mind = 'wait'; return; }
     const foe = enemy(p.pos, 34);
@@ -127,7 +127,7 @@ export class Ranch implements Layer {
       if (this.body.def.ocean && p.goal.length() < this.body.def.radius + 0.5) return;
       p.mind = 'dig'; this.far = 0; c.audio.steed('ask', saturate(1.3 - d / 30), p.size, p.seed);
     }
-    if (b.temper !== 'dreamy' && clock > this.warned && c.life?.hunters.length) for (const h of c.life.hunters) if (h.w.p.distanceTo(me) < (b.temper === 'nosy' ? 110 : 60)) { this.warned = clock + 60; c.audio.steed('call', saturate(1.4 - d / 40), p.size, p.seed); c.say(`${b.name} has heard something`, 'Something with teeth, not far off.'); break; }
+    if (b.temper !== 'dreamy' && clock > this.warned && c.life?.hunters.length) for (const h of c.life.hunters) if (h.w.p.distanceTo(me) < (b.temper === 'nosy' ? 110 : 60)) { this.warned = clock + 60; c.audio.steed('call', saturate(1.4 - d / 40), p.size, p.seed); c.say(`${b.name} hears a predator`, 'It is close by.'); break; }
   }
   private dug(p: Pet, c: Ctx) {
     const b = p.rec!; p.mind = 'follow'; this.far = 0;
@@ -154,26 +154,26 @@ export class Ranch implements Layer {
     const near = [...this.pets.values()].filter((p) => p.pos.distanceTo(me) < 12 + p.size && !this.home(p)).sort((a, b) => a.pos.distanceTo(me) - b.pos.distanceTo(me))[0];
     if (near?.rec && near.mind !== 'come') {
       const b = near.rec; b.follow = !b.follow; near.mind = b.follow ? 'follow' : 'wait'; near.idle = 0; near.sleep = 0;
-      c.audio.steed(b.follow ? 'happy' : 'ask', 1, near.size, near.seed); c.say(b.follow ? `${b.name} is coming along` : `${b.name} will wait here`, b.follow ? '' : 'Whistle, and it will come.');
+      c.audio.steed(b.follow ? 'happy' : 'ask', 1, near.size, near.seed); c.say(b.follow ? `${b.name} is following you` : `${b.name} will wait here`, b.follow ? '' : 'Press Y to call it.');
       return;
     }
     c.audio.whistle();
     const out = [...this.pets.values()].filter((p) => p.rec && !this.home(p) && p.mind !== 'home');
     // Dreamy ones hear it a little later.
     for (const p of out) { p.sleep = 0; p.mind = 'come'; if (p.pos.distanceTo(me) > EARSHOT) this.bring(p, me); }
-    if (out.length) { c.say(out.length === 1 ? `${out[0]!.name} has heard you` : `${out.length} of them have heard you`); return; }
+    if (out.length) { c.say(out.length === 1 ? `${out[0]!.name} is coming` : `${out.length} beasts are coming`); return; }
     const away = this.list.filter((b) => this.isHere(b) && !this.pets.has(b.id) && b.at.in === 'world' && !b.at.home)[0], hold = this.list.filter((b) => b.at.in === 'ship');
-    if (away) { const p = this.make(away); this.bring(p, me); p.mind = 'come'; c.say(`${away.name} has heard you`, 'It was some way off.'); return; }
-    if (hold.length) { const ok = hold.filter((b) => !this.unfit(b) && b.hp > 0.25), b = ok[this.called++ % Math.max(1, ok.length)]; if (b) this.letOut(b); else c.say(`${hold[0]!.name} is staying in the hold`, hold[0]!.hp <= 0.25 ? 'It is still mending.' : `${this.unfit(hold[0]!)}.`, true); return; }
-    c.say(this.list.length ? 'Nobody within earshot' : 'Nobody comes', this.list.length ? '' : 'You do not know anybody here yet.');
+    if (away) { const p = this.make(away); this.bring(p, me); p.mind = 'come'; c.say(`${away.name} is coming`, 'It was far away.'); return; }
+    if (hold.length) { const ok = hold.filter((b) => !this.unfit(b) && b.hp > 0.25), b = ok[this.called++ % Math.max(1, ok.length)]; if (b) this.letOut(b); else c.say(`${hold[0]!.name} cannot come out of the hold`, hold[0]!.hp <= 0.25 ? 'It is still healing.' : `${this.unfit(hold[0]!)}.`, true); return; }
+    c.say(this.list.length ? 'None of your beasts can hear you' : 'You have no beasts to call', this.list.length ? 'Go closer to one, or to your ship.' : 'Tame one first.');
   }
-  whyNotOut(b: BeastSave): string | null { const c = this.c; return this.unfit(b) ?? (!c.feet || c.room ? 'You would have to be outside' : !c.parked || c.parked.distanceTo(c.feet) > 260 ? 'The ship is too far away' : null); }
+  whyNotOut(b: BeastSave): string | null { const c = this.c; return this.unfit(b) ?? (!c.feet || c.room ? 'You have to be outside' : !c.parked || c.parked.distanceTo(c.feet) > 260 ? 'Your ship is too far away' : null); }
   /** Down the ramp, if the ship is about, or out of thin air behind the nearest hill if it is not. */
   letOut(b: BeastSave): string | null {
     const c = this.c, why = this.whyNotOut(b); if (why || !c.feet || !c.parked) return why;
     up.copy(c.parked).normalize(); side.copy(c.feet).sub(c.parked).addScaledVector(up, -side.dot(up)); if (side.lengthSq() < 4) side.set(up.y, up.z, -up.x).cross(up);
     const at = V().copy(c.parked).addScaledVector(side.normalize(), 11); this.place(b, at); const p = this.make(b); p.put(at, side); p.mind = 'come';
-    c.say(`${b.name} comes down the ramp`, b.trust > 0.5 ? 'And is very pleased about it.' : ''); return null;
+    c.say(`${b.name} is out of the ship`, ''); return null;
   }
   /** Too far to run it all: it turns up out of sight and runs the rest. */
   private bring(p: Pet, me: V3) {
@@ -191,7 +191,7 @@ export class Ranch implements Layer {
     for (const b of this.list) if (this.isHere(b) && b.at.in === 'world' && !b.at.home && !this.pets.has(b.id) && D.set(...b.at.dir).multiplyScalar(at.length()).distanceTo(at) < ABOARD) { b.at = { in: 'ship' }; came.push(b.name); }
     if (!came.length) return;
     const first = !this.stable.told.includes('hold'); if (first) this.stable.told.push('hold');
-    this.c.say(came.length === 1 ? `${came[0]} is aboard` : `${came.length} beasts aboard`, first ? 'The hold smells of it now.' : ''); this.save();
+    this.c.say(came.length === 1 ? `${came[0]} is aboard` : `${came.length} beasts aboard`, ''); this.save();
   }
   private save() { this.c.deals.earn(0); }
 
@@ -213,9 +213,9 @@ export class Ranch implements Layer {
   private thrown(p: Pet, v: V3, hard: number, why: 'buck' | 'balk' | 'land' | 'fright') {
     const c = this.c, W = c.walker; if (c.riding !== p) return;
     c.dismount(); W?.shove(v, hard); c.audio.land(0.6); c.shake(0.3);
-    if (why === 'buck' && this.trial?.pet === p) { const w = this.trial.w; w.give(p.pos, p.face); this.taming.parted(w); this.trial = null; p.dispose(); c.say('Off', ['It has made its point.', 'That was very nearly a landing.', 'Lean against the lurch, not with it.'][Math.floor(c.time) % 3]!); return; }
+    if (why === 'buck' && this.trial?.pet === p) { const w = this.trial.w; w.give(p.pos, p.face); this.taming.parted(w); this.trial = null; p.dispose(); c.say('It threw you off', 'Lean the opposite way when it lurches.'); return; }
     if (p.rec) p.rec.trust = trustAfter(p.rec.trust, 'scared', p.temper, 1);
-    p.mind = 'follow'; c.say(why === 'balk' ? `${p.name} stopped. You did not` : why === 'fright' ? `${p.name} took fright` : 'That was not a landing', why === 'balk' ? 'It had seen the edge.' : '');
+    p.mind = 'follow'; c.say(why === 'balk' ? `${p.name} threw you off` : why === 'fright' ? `${p.name} was scared and threw you off` : 'You fell off', why === 'balk' ? 'It stopped at a drop.' : '');
   }
   private won(p: Pet) {
     const t = this.trial, c = this.c; if (!t || t.pet !== p) return;
@@ -224,8 +224,8 @@ export class Ranch implements Layer {
       from: { world: this.body.def.name, type: this.body.def.type, tempK: this.body.def.tempK, star: c.star }, at: { in: 'ship' }, follow: true, tack: { ...BARE }, far: 0, since: clock, dig: clock + 150 };
     this.place(b, p.pos); S.list.push(b); p.rec = b; p.steed.dress(b.tack); this.pets.set(b.id, p);
     c.audio.discover(); c.audio.steed('happy', 1, p.size, p.seed);
-    c.announce(b.name, `${TEMPER[b.temper].name} ${b.species}. ${S.list.length === 1 ? 'It has decided to keep you.' : 'It is coming with you.'}`, 6);
-    if (S.list.length === 1) c.say('Y whistles for it', 'Beside it, Y tells it to wait or to come along. Its page is in the pack.');
+    c.announce(b.name, `${TEMPER[b.temper].name} ${b.species}. It is yours now.`, 6);
+    if (S.list.length === 1) c.say('Press Y to call it', 'Beside it, Y makes it wait or follow. Its page is in the pack.');
     this.save();
   }
   private aback(dt: number, p: Pet, c: Ctx) {
@@ -233,7 +233,7 @@ export class Ranch implements Layer {
     const km = Math.floor(b.far / 250); if (km > this.hints) { if (this.hints) b.trust = trustAfter(b.trust, 'ridden', b.temper, 1); this.hints = km; } else if (km < this.hints) this.hints = km;
     if (this.yardAt && !p.wing && p.pos.distanceTo(this.yardAt) < Paddock.R && this.home(p)) return;
     if (b.at.in === 'world' && b.at.home) delete b.at.home;
-    if (b.hp < 0.12) { this.leaving = p; c.say(`${b.name} cannot carry you any further`, '', true); }
+    if (b.hp < 0.12) { this.leaving = p; c.say(`${b.name} is too hurt to carry you`, 'Let it rest, or use a repair patch.', true); }
     void dt;
   }
   private footfall(p: Pet, hard: number) {
@@ -261,9 +261,9 @@ export class Ranch implements Layer {
       const flank = V().copy(p.pos).addScaledVector(side, (side.dot(t1.copy(feet).sub(p.pos)) > 0 ? 1 : -1) * p.steed.half), head = p.muzzle(V()).addScaledVector(p.face, -0.4), reach = 1.9 + p.size * 0.35;
       out.push({ key: `on${b.id}`, pos: flank, reach, label: `Get on ${b.name}`, off: b.hp < 0.3 ? 'too hurt to carry anybody' : null, do: () => { p.sleep = 0; if (p.stuck() === null && c.ride(p)) c.audio.steed(b.trust > 0.4 ? 'happy' : 'ask', 1, p.size, p.seed); } });
       const f = this.meal(b);
-      if (b.hp < 0.8 && c.pack.count('patch') > 0) out.push({ key: `mend${b.id}`, pos: head, reach, label: `Patch up ${b.name}`, hold: 1.4, do: () => { c.pack.take('patch'); b.hp = Math.min(1, b.hp + 0.5); b.trust = trustAfter(b.trust, 'mended', b.temper); c.audio.confirm(); c.say(`${b.name} is mended`, 'The patch is not its colour.'); } });
+      if (b.hp < 0.8 && c.pack.count('patch') > 0) out.push({ key: `mend${b.id}`, pos: head, reach, label: `Patch up ${b.name}`, hold: 1.4, do: () => { c.pack.take('patch'); b.hp = Math.min(1, b.hp + 0.5); b.trust = trustAfter(b.trust, 'mended', b.temper); c.audio.confirm(); c.say(`${b.name} is healed`, ''); } });
       else if (b.full < 0.75 && f) out.push({ key: `feed${b.id}`, pos: head, reach, label: `Give ${b.name} ${foodName(f)}`, hold: 0.7, do: () => this.feed(p, f) });
-      else out.push({ key: `brush${b.id}`, pos: head, reach, label: `Brush ${b.name}`, hold: 2, do: () => { const k = b.sleek < 0.75; b.sleek = 1; if (k) b.trust = trustAfter(b.trust, 'brushed', b.temper); c.audio.steed('happy', 1, p.size, p.seed); c.say(k ? `${b.name} leans on the brush` : `${b.name} is already very clean`, k ? trustWord(b.trust) : 'It does not mind.'); } });
+      else out.push({ key: `brush${b.id}`, pos: head, reach, label: `Brush ${b.name}`, hold: 2, do: () => { const k = b.sleek < 0.75; b.sleek = 1; if (k) b.trust = trustAfter(b.trust, 'brushed', b.temper); c.audio.steed('happy', 1, p.size, p.seed); c.say(k ? `${b.name} liked that` : `${b.name} is already clean`, k ? trustWord(b.trust) : ''); } });
     }
     return [...out, ...this.taming.acts(c, feet)];
   }

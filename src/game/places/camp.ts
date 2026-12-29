@@ -80,7 +80,7 @@ export class CampPlace extends OpenPlace {
     });
   }
   private raised() {
-    if (this.friendly && !this.has('sour')) { this.done('sour'); this.c.deals.regard(this.side, -10); this.c.say(`${this.their()} will hear about this`, 'They had not done anything', true); }
+    if (this.friendly && !this.has('sour')) { this.done('sour'); this.c.deals.regard(this.side, -10); this.c.say('You attacked a peaceful camp', `Your standing with ${this.their()} has dropped.`, true); }
     this.c.audio.alarm();
     if (this.plan.mast && !this.has('radio')) { this.c.audio.horn(this.site.seed % 7, clamp(1 - this.far / 120, 0.2, 1), true); if (this.plan.drop && !this.has('dropped')) this.call = 24; }
   }
@@ -93,16 +93,16 @@ export class CampPlace extends OpenPlace {
     const i = this.spawns[g.id] ?? 100 + g.id;
     this.done(`s${i}`);
     this.c.loot(this.site, 'body', 50 + i, g.rank === 'captain' ? `Captain ${this.chief}` : 'Pockets');
-    if (g.rank === 'captain') { this.done('key'); this.c.say('A key on a bootlace', 'It is warm, and somebody has bitten it to see if it was real'); }
+    if (g.rank === 'captain') { this.done('key'); this.c.say('Strongbox key', 'It opens the strongbox in this camp.'); }
   }
   private cleared() {
     if (this.call > 0 || this.drop?.coming) return;
     this.done('clear');
-    if (this.friendly) { this.c.announce('Nobody left', 'It was a survey party'); return; }
+    if (this.friendly) { this.c.announce('Camp destroyed', ''); return; }
     const pay = 180 * this.site.tier + 20 * this.plan.stands.length, side = holdAt(this.c.world.sys.star.pos).faction;
     this.c.deals.earn(pay);
     if (side) this.c.deals.regard(side.id, 2 + this.site.tier);
-    this.c.announce('Camp cleared', side ? `${side.name} will be glad. ${pay} credits` : `${pay} credits from the standing bounty`, 4.5);
+    this.c.announce('Camp cleared', side ? `${pay} credits, and better standing with ${side.name}` : `Bounty paid: ${pay} credits`, 4.5);
     this.c.audio.discover();
   }
   private their() { return FACTIONS[this.side]?.name ?? 'Somebody'; }
@@ -113,7 +113,7 @@ export class CampPlace extends OpenPlace {
   private lockUp() {
     const q = this.plan.cage!, seed = hash32(this.site.seed, 0xca9e), r = new Rng(seed);
     this.captive = this.add({ pos: V(q.x, this.ground(q.x, q.z) + 0.05, q.z), seed, face: V(Math.sin(q.r), 0, Math.cos(q.r)), cast: r.int(0, 2), cloth: r.pick([[0.3, 0.26, 0.2], [0.12, 0.17, 0.2], [0.26, 0.12, 0.1]] as Rgb[]), pose: 'sit' });
-    this.captive.onHurt = () => { if (this.captive!.hp <= 0) { this.done('freed'); this.done('lost'); this.c.say('The prisoner is dead', 'They had been waiting for somebody to come', true); } };
+    this.captive.onHurt = () => { if (this.captive!.hp <= 0) { this.done('freed'); this.done('lost'); this.c.say('The prisoner is dead', '', true); } };
   }
   private free() {
     const s = this.captive!, P = this.plan;
@@ -136,7 +136,7 @@ export class CampPlace extends OpenPlace {
       { label: 'You are free. Take what you need', note: 'They will remember it', pick: () => { const f = holdAt(c.world.sys.star.pos).faction; if (f) c.deals.regard(f.id, 5); end('No charge? People will not believe me. I shall tell them anyway.'); } },
       { label: 'I would not refuse a reward', note: `${pay} credits`, pick: () => { c.deals.earn(pay); c.audio.confirm(); end('Fair. It is most of what I had sewn into my coat. They never did check the coat.'); } },
       { label: 'Did you hear anything useful in there?', note: 'Marks places nearby', pick: () => { const n = marksNear(c, 9000); end(n ? 'They talked all night, every night. I can show you on your map. Here, here, and I think here.' : 'Only snoring. I am sorry. It was very detailed snoring.'); } },
-      ...(hand ? [{ label: 'My ship could use somebody', off: room ? undefined : 'Every bunk is taken', pick: () => { this.done('thanked'); s.gone = true; c.crew.thanks(hand, 'You opened the door. As interviews go I have had worse. Where do I put my things? I do not have any things.'); } }] : []),
+      ...(hand ? [{ label: 'My ship could use somebody', off: room ? undefined : 'Your ship has no free bunk', pick: () => { this.done('thanked'); s.gone = true; c.crew.thanks(hand, 'You opened the door. As interviews go I have had worse. Where do I put my things? I do not have any things.'); } }] : []),
       ...(passage.can(c) ? [{ label: 'I can take you to a port', note: 'They will pay when you get there', pick: () => { const to = passage.take(c, name, this.site.seed, 1.1); end(to ? `${to}. Yes. I can get home from there. Or I can stay on the ship and never go outdoors again.` : 'On reflection I will walk.'); if (to) s.gone = true; } }] : []),
     ], 'You are welcome');
   }
@@ -178,7 +178,7 @@ export class CampPlace extends OpenPlace {
     // Friends of theirs.
     if (this.call > 0 && (this.call -= dt) <= 0) {
       this.call = -1;
-      if (!this.has('radio') && F && !F.won) { this.done('dropped'); this.drop = new Dropship(this, this.plan.drop!, () => this.land()); { const q = this.plan.drop!; this.lamps.push(this.flood = { x: q.x, y: this.ground(q.x, q.z) + 6, z: q.z, c: [1, 0.85, 0.65], p: 9, r: 16, far: true }); this.lights(); } c.shout('Radio', 'Two minutes out. Keep them busy.'); c.say('A dropship is coming down', 'Somebody got through on the radio', true); }
+      if (!this.has('radio') && F && !F.won) { this.done('dropped'); this.drop = new Dropship(this, this.plan.drop!, () => this.land()); { const q = this.plan.drop!; this.lamps.push(this.flood = { x: q.x, y: this.ground(q.x, q.z) + 6, z: q.z, c: [1, 0.85, 0.65], p: 9, r: 16, far: true }); this.lights(); } c.shout('Radio', 'Two minutes out. Keep them busy.'); c.say('Enemy dropship coming', 'The camp called for help on its radio.', true); }
     }
     if (this.drop && !this.drop.update(dt, c)) { this.drop.dispose(); this.drop = null; this.lamps = this.lamps.filter((l) => l !== this.flood); this.lights(); if (F?.won) this.cleared(); }
   }
@@ -200,22 +200,22 @@ export class CampPlace extends OpenPlace {
   acts(feet: THREE.Vector3): Act[] {
     if (this.far > 60) return [];
     const P = this.plan, out: Act[] = this.fight?.acts(feet) ?? [], y = (q: { x: number; z: number }) => this.ground(q.x, q.z) + 0.3, hot = this.hot, calm = this.friendly && !this.has('sour') && !!this.fight && !this.fight.won;
-    for (const q of P.crates) if (!this.has(`c${q.n}`)) out.push(this.act(`c${q.n}`, q.x, y(q), q.z, 2, calm ? 'Help yourself to their crate' : 'Open the crate', () => this.help(q.n), { hold: calm ? 0.8 : 0.35 }));
+    for (const q of P.crates) if (!this.has(`c${q.n}`)) out.push(this.act(`c${q.n}`, q.x, y(q), q.z, 2, calm ? 'Steal from their crate' : 'Open the crate', () => this.help(q.n), { hold: calm ? 0.8 : 0.35 }));
     if (!this.has('box')) {
       const key = this.has('key'), q = P.box;
       out.push(this.act('box', q.x, y(q), q.z, 1.9, key ? 'Open the strongbox' : calm ? 'Force their strongbox' : 'Force the strongbox', () => {
         this.done('box'); this.c.audio.crash(4, 0.5);
         this.c.loot(this.site, 'hoard', 9, key ? 'The captain’s strongbox' : 'The strongbox gives up');
         if (calm) { this.c.deals.regard(this.side, -6); this.fight?.sour(); } else if (!key && this.fight && !this.fight.alarmed) this.fight.alarm();
-      }, { hold: key ? 0.8 : 8, off: hot ? 'Not while they are shooting' : null }));
+      }, { hold: key ? 0.8 : 8, off: hot ? 'You cannot do this while they are shooting' : null }));
     }
     if (this.captive && !this.has('freed')) { const q = P.cage!; out.push(this.act('cage', q.x + Math.sin(q.r), y(q), q.z + Math.cos(q.r), 2.4, 'Break the lock on the cage', () => this.free(), { hold: 2.2 })); }
     else if (this.captive && !this.captive.gone && this.captive.hp > 0 && !this.has('thanked') && !this.captive.goal) out.push(this.act('free', this.captive.pos.x, this.captive.pos.y, this.captive.pos.z, 2.4, 'Talk to the prisoner', () => this.captive!.there?.()));
-    if (P.mast && !this.has('radio') && !this.friendly && !this.fight?.won && this.fight) out.push(this.act('radio', P.mast.x, y(P.mast), P.mast.z, 2, 'Pull the wires out of the radio', () => { this.done('radio'); this.c.audio.dry(); this.c.say('The radio is dead', this.call > 0 ? 'Nobody got through' : 'They cannot call for help now'); this.call = -1; }, { hold: 1.6 }));
+    if (P.mast && !this.has('radio') && !this.friendly && !this.fight?.won && this.fight) out.push(this.act('radio', P.mast.x, y(P.mast), P.mast.z, 2, 'Pull the wires out of the radio', () => { this.done('radio'); this.c.audio.dry(); this.c.say('Radio disabled', 'They cannot call for help now.'); this.call = -1; }, { hold: 1.6 }));
     const table = P.props.find((p) => p.k === 'table');
     if (table && !this.has('read')) out.push(this.act('read', table.x, y(table), table.z, 1.9, 'Read what is on the table', () => this.story('camp')));
     if (calm) { const g = this.fight?.fight?.guards.find((x) => x.rank === 'captain' && x.state === 'calm'); if (g) { const big = P.props.find((p) => p.k === 'marquee')!; out.push(this.act('chief', big.x + Math.sin(big.r) * 1.6, y(big), big.z + Math.cos(big.r) * 1.6, 3, `Talk to ${this.chief}`, () => this.foreman())); } }
-    if ((!this.fight || this.fight.won || calm) && this.c.armed.kit.hull < 99) out.push(this.act('warm', P.fire.x, y(P.fire), P.fire.z, 2.6, 'Sit by the fire a while', () => { this.c.armed.kit.hull = 100; this.c.say('Better', 'Hull patched, shield charged, soup declined'); this.c.audio.confirm(); }, { hold: 3 }));
+    if ((!this.fight || this.fight.won || calm) && this.c.armed.kit.hull < 99) out.push(this.act('warm', P.fire.x, y(P.fire), P.fire.z, 2.6, 'Rest by the fire to repair', () => { this.c.armed.kit.hull = 100; this.c.say('Fully repaired', ''); this.c.audio.confirm(); }, { hold: 3 }));
     return out;
   }
   sights(): Sight[] {
@@ -223,7 +223,7 @@ export class CampPlace extends OpenPlace {
     if (this.drop?.coming) out.push({ key: `${this.site.id}/drop`, pos: this.seat.global(this.drop.pos.x, this.drop.pos.y + 4, this.drop.pos.z, V()), label: 'Dropship', sub: 'Reinforcements', edge: true });
     return out;
   }
-  scan() { return this.far < 90 && this.fight && !this.fight.won ? `${this.fight.fight?.standing ?? this.spawns.length} people${this.friendly ? `, ${this.their()}` : ', armed'}${this.captive && !this.has('freed') ? '. One of them is in a cage' : ''}` : null; }
+  scan() { return this.far < 90 && this.fight && !this.fight.won ? `${this.friendly ? `Peaceful camp, ${this.their()}` : 'Armed camp'}${this.captive && !this.has('freed') ? '. There is a prisoner in a cage' : ''}` : null; }
   override dispose() { this.fight?.dispose(); this.drop?.dispose(); super.dispose(); }
 }
 

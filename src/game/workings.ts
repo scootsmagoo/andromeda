@@ -286,7 +286,7 @@ export class Workings {
     this.rock.group.add(group);
     this.fuses.push({ pos, quat, t: FUSE, beep: 0, mesh: group, lamp });
     c.audio.reload(undefined, true);
-    c.say('Charge set', 'Stand well back.');
+    c.say('Charge set', 'Get away from it.');
   }
   private burn(dt: number) {
     for (const f of [...this.fuses]) {

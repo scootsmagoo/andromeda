@@ -21,10 +21,10 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D = V(), N = 128, W = 41, STEP = (2 * W) / N;
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => { const k = clamp(t, 0, 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
 interface Look { crust: Rgb; edge: Rgb; pool: readonly Rgb[]; glow: number; hot: string; item: string; steam: Rgb }
-const WARM: Look = { crust: [0.62, 0.55, 0.42], edge: [0.55, 0.27, 0.08], pool: [[0.01, 0.07, 0.26], [0.01, 0.2, 0.32], [0.05, 0.36, 0.2], [0.5, 0.42, 0.05], [0.55, 0.2, 0.02], [0.3, 0.07, 0.02]], glow: 0.02, hot: 'Ninety degrees, and that is the shallow end.', item: 'sulphur', steam: [0.92, 0.95, 1] };
+const WARM: Look = { crust: [0.62, 0.55, 0.42], edge: [0.55, 0.27, 0.08], pool: [[0.01, 0.07, 0.26], [0.01, 0.2, 0.32], [0.05, 0.36, 0.2], [0.5, 0.42, 0.05], [0.55, 0.2, 0.02], [0.3, 0.07, 0.02]], glow: 0.02, hot: 'This water is scalding. Get out of it.', item: 'sulphur', steam: [0.92, 0.95, 1] };
 const LOOK: Partial<Record<PlanetType, Look>> = {
-  ice: { crust: [0.62, 0.72, 0.8], edge: [0.3, 0.52, 0.7], pool: [[0.005, 0.03, 0.14], [0.01, 0.1, 0.3], [0.04, 0.26, 0.42], [0.2, 0.5, 0.6], [0.5, 0.66, 0.72], [0.6, 0.7, 0.78]], glow: 0.05, hot: 'So cold that it burns. It has a sense of humour.', item: 'frost', steam: [0.85, 0.93, 1] },
-  molten: { crust: [0.1, 0.082, 0.075], edge: [0.34, 0.2, 0.03], pool: [[1, 0.42, 0.06], [1, 0.3, 0.03], [0.85, 0.16, 0.01], [0.3, 0.05, 0.01], [0.42, 0.27, 0.03], [0.16, 0.11, 0.05]], glow: 2.4, hot: 'That is not water.', item: 'sulphur', steam: [0.75, 0.68, 0.55] },
+  ice: { crust: [0.62, 0.72, 0.8], edge: [0.3, 0.52, 0.7], pool: [[0.005, 0.03, 0.14], [0.01, 0.1, 0.3], [0.04, 0.26, 0.42], [0.2, 0.5, 0.6], [0.5, 0.66, 0.72], [0.6, 0.7, 0.78]], glow: 0.05, hot: 'This water is cold enough to hurt you. Get out of it.', item: 'frost', steam: [0.85, 0.93, 1] },
+  molten: { crust: [0.1, 0.082, 0.075], edge: [0.34, 0.2, 0.03], pool: [[1, 0.42, 0.06], [1, 0.3, 0.03], [0.85, 0.16, 0.01], [0.3, 0.05, 0.01], [0.42, 0.27, 0.03], [0.16, 0.11, 0.05]], glow: 2.4, hot: 'This is lava. Get out of it.', item: 'sulphur', steam: [0.75, 0.68, 0.55] },
   desert: { ...WARM, crust: [0.66, 0.5, 0.34], edge: [0.56, 0.2, 0.05] },
   exotic: { ...WARM, crust: [0.5, 0.42, 0.55], edge: [0.45, 0.1, 0.4], pool: [[0.12, 0.01, 0.3], [0.05, 0.1, 0.45], [0.02, 0.4, 0.42], [0.2, 0.55, 0.2], [0.6, 0.45, 0.1], [0.5, 0.1, 0.35]], glow: 0.12, item: 'lumen' },
   barren: { ...WARM, crust: [0.5, 0.47, 0.44], edge: [0.42, 0.24, 0.12] },
@@ -126,13 +126,13 @@ export class Geysers implements Place {
       if (!w || !c.feet || d > (m.main ? 2 : 1.25) || me.y - m.y > 4 || this.flung > 0) continue;
       // Up you go.
       const v = m.speed * (m.main ? 1.12 : 1.05); w.vel.multiplyScalar(0.5).addScaledVector(up, v); w.grounded = false; w.fuel = 1; this.flung = 2.5; this.fell = 0; c.hurt(5); c.shake(0.9); c.audio.whoosh(1);
-      if (!this.told) { this.told = true; c.say('Up', 'What goes up has a jetpack. Hold Space before you need it.'); }
+      if (!this.told) { this.told = true; c.say('A geyser threw you up', 'Hold Space to use your jetpack before you land.'); }
     }
     // What came after going up.
     this.flung -= dt;
     const w = c.walker;
     if (w && this.flung > -20) { const vy = w.vel.dot(D.copy(w.pos).normalize()); if (!w.grounded) this.fell = Math.max(this.fell * 0.9, -vy); else if (this.flung < 2) { if (this.fell > 12) { c.hurt((this.fell - 11) * 4); c.shake(0.8); w.shove(V(), 0.6); } this.flung = -99; } }
-    if (w && c.feet && !c.room && (this.scald -= dt) <= 0) for (const p of this.pools) if (Math.hypot(me.x - p.x, me.z - p.z) < p.r * 0.95 && me.y < p.y + 0.4) { this.scald = 0.6; c.hurt(6); c.audio.splash(0.5); if (this.dipped !== p) { this.dipped = p; c.say('Hot', this.look.hot, true); } }
+    if (w && c.feet && !c.room && (this.scald -= dt) <= 0) for (const p of this.pools) if (Math.hypot(me.x - p.x, me.z - p.z) < p.r * 0.95 && me.y < p.y + 0.4) { this.scald = 0.6; c.hurt(6); c.audio.splash(0.5); if (this.dipped !== p) { this.dipped = p; c.say('This pool hurts you', this.look.hot, true); } }
     this.plume.update(t);
   }
   private dipped: object | null = null;
@@ -140,12 +140,12 @@ export class Geysers implements Place {
     const c = this.c, s = this.seat, out = feet.distanceTo(s.origin) < 45 ? this.box.acts((p, o) => s.global(p.x, p.y + this.sag(p.x, p.z), p.z, o)) : [];
     if (this.gem.visible) out.push({ key: 'gem', pos: s.global(this.gem.position.x, this.gem.position.y, this.gem.position.z, V()), reach: 1.7, label: 'Prise the crystal out of the rim', hold: 1.5, do: () => {
       this.gem.visible = false; c.done(this.site, 'gem'); const items = [{ id: 'lumen', n: 1 + this.site.tier }, { id: this.look.item, n: 4 + this.site.tier * 2 }];
-      c.say('Out of the rim', c.pack.loot({ items, credits: 0, arm: null })); c.audio.confirm(); c.touch.pop({ items }, s.global(this.gem.position.x, this.gem.position.y + 0.3, this.gem.position.z, V()), feet.clone().normalize());
+      c.say('Crystal taken', c.pack.loot({ items, credits: 0, arm: null })); c.audio.confirm(); c.touch.pop({ items }, s.global(this.gem.position.x, this.gem.position.y + 0.3, this.gem.position.z, V()), feet.clone().normalize());
     } });
     return out;
   }
   get quarry() { return this.box.quarry; }
-  scan(feet: V3) { if (feet.distanceTo(this.seat.origin) > 70) return null; const q = spoutAt(this.seed, 0, this.c.time); return `The big one goes in ${Math.max(1, Math.round(q.from + q.every - this.c.time))} seconds`; }
+  scan(feet: V3) { if (feet.distanceTo(this.seat.origin) > 70) return null; const q = spoutAt(this.seed, 0, this.c.time); return `The big geyser erupts in ${Math.max(1, Math.round(q.from + q.every - this.c.time))} seconds`; }
   dispose() {
     this.box.dispose(); this.plume.dispose(); this.group.removeFromParent(); this.mat.dispose(); for (const g of this.trash) g.dispose();
     this.body.cleared = this.body.cleared.filter((q) => q !== this.clear); for (const l of this.lamps) { const i = this.body.lamps.indexOf(l); if (i >= 0) this.body.lamps.splice(i, 1); } this.c.touch.loose.clear(this, this.c.near);

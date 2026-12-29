@@ -63,7 +63,7 @@ export default async (page, shot, base, args) => {
         eye(); const m = T.meeting(w), say = toasts().at(-1) ?? ''; if (say !== last) { last = say; log.push(`${F(G.time - t0, 0)}s ${say}`); }
         if (m.rush > 0) { G.input.fake('KeyW', false); await keep('KeyD', 0.5); continue; }
         const act = G.outdoors?.act ?? null, p = prompts();
-        if (d < 2.4 || (m.bluffs > 0 && /Throw/.test(p))) { G.input.fake('KeyW', false); went = false; if (stopAt === 'near') break; if (n < 0.6 && /Hold out|Lay|Climb|Throw/.test(p) && !/nothing|even|round/.test(p)) { await keep('KeyE', /Climb|Throw/.test(p) ? 0.1 : 1.7); await run(0.4); } else await run(0.3); if (d > 2) went = true; }
+        if (d < 2.4 || (m.bluffs > 0 && /Throw/.test(p))) { G.input.fake('KeyW', false); went = false; if (stopAt === 'near') break; if (n < 0.6 && /Offer|Touch|Climb|Throw/.test(p) && !/no food|five beasts|stands still/.test(p)) { await keep('KeyE', /Climb|Throw/.test(p) ? 0.1 : 1.7); await run(0.4); } else await run(0.3); if (d > 2) went = true; }
         else went = m.gone > T.t ? false : went ? n < 0.55 : n < 0.25;
         if (went && d > 1.6) { G.input.fake('KeyW', true); await run(0.1); } else { G.input.fake('KeyW', false); await run(0.1); }
       }

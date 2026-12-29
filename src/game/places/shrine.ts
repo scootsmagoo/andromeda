@@ -153,7 +153,7 @@ const h = 0.3 + 0.7 * k, b = s.y + 1.72;
     if (!best) return false;
     c.done(best.x, 'seen');
     this.seat.local(q.copy(best.x.dir).multiplyScalar(R + best.x.h), a); const l = Math.hypot(a.x, a.z); this.line = { x: a.x / l, z: a.z / l };
-    c.say(best.x.name, `${SITE[best.x.kind].hint}, ${(best.d / 1000).toFixed(1)} km, the way the light goes`);
+    c.say(best.x.name, `${SITE[best.x.kind].hint}, ${(best.d / 1000).toFixed(1)} km. Follow the light.`);
     return true;
   }
 
@@ -161,12 +161,12 @@ const h = 0.3 + 0.7 * k, b = s.y + 1.72;
     const p = this.plan, f = this.feet, c = this.c, out: Act[] = [];
     if (!p || !f || Math.hypot(f.x, f.z) > 20) return out;
     const spot = (key: string, i: number, reach: number, label: string, go: () => void) => { const s = p.spots[i]!; out.push({ key, pos: this.at(s.x, s.y, s.z), reach, label, do: go }); };
-    if (p.kind === 'song') { p.spots.forEach((_, i) => spot(`ring${i}`, i, 2.1, 'Strike the stone', () => this.sound(i))); if (!this.done) out.push({ key: 'hear', pos: this.at(0, p.heart.y, 0), reach: 2.2, label: 'Ask how it goes', do: () => this.hear() }); }
+    if (p.kind === 'song') { p.spots.forEach((_, i) => spot(`ring${i}`, i, 2.1, 'Strike the stone', () => this.sound(i))); if (!this.done) out.push({ key: 'hear', pos: this.at(0, p.heart.y, 0), reach: 2.2, label: 'Hear the tune again', do: () => this.hear() }); }
     if (p.kind === 'lamps' && !this.done) p.spots.forEach((_, i) => { if (this.left[i]! <= 0) spot(`wick${i}`, i, 2.2, 'Light the lamp', () => this.kindle(i)); });
     const h = this.at(p.heart.x, p.heart.y, p.heart.z);
     if (p.kind === 'bowl') {
-      if (!this.done) { const id = this.spare(); out.push({ key: 'give', pos: h, reach: 1.9, label: id ? `Leave ${ITEM[id]!.name.toLowerCase()} in the bowl` : 'Leave something in the bowl', hold: id ? 0.8 : undefined, off: id ? null : 'You have nothing to leave. It does not want money', do: () => { if (id && c.pack.take(id)) this.finish(); } }); }
-      else if (this.time - this.rested > 90 && (c.armed.kit.hull < FRAME.hull || c.armed.kit.shield < FRAME.shield)) out.push({ key: 'rest', pos: h, reach: 1.9, label: 'Rest here a moment', hold: 1.5, do: () => { this.rested = this.time; c.armed.kit.hull = FRAME.hull; c.armed.kit.shield = FRAME.shield; c.audio.chime(62, 0.8, 1.6); c.say('Mended', 'It was only ever a matter of sitting down'); } });
+      if (!this.done) { const id = this.spare(); out.push({ key: 'give', pos: h, reach: 1.9, label: id ? `Leave ${ITEM[id]!.name.toLowerCase()} in the bowl` : 'Leave something in the bowl', hold: id ? 0.8 : undefined, off: id ? null : 'You are carrying nothing it accepts. Money does not count', do: () => { if (id && c.pack.take(id)) this.finish(); } }); }
+      else if (this.time - this.rested > 90 && (c.armed.kit.hull < FRAME.hull || c.armed.kit.shield < FRAME.shield)) out.push({ key: 'rest', pos: h, reach: 1.9, label: 'Rest here to repair', hold: 1.5, do: () => { this.rested = this.time; c.armed.kit.hull = FRAME.hull; c.armed.kit.shield = FRAME.shield; c.audio.chime(62, 0.8, 1.6); c.say('Fully repaired', ''); } });
     }
     if (this.box && this.up >= 1 && !this.box.open) out.push({ key: 'relic', pos: this.at(this.box.at.x, this.box.at.y, this.box.at.z), reach: 2.4, label: 'Open the box', hold: 0.7, do: () => { this.box!.open = true; c.done(this.site, 'relic'); c.audio.grind(0.5, 0.8); c.loot(this.site, 'relic', 1, 'Under the stone'); } });
     return out;

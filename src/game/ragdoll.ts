@@ -39,7 +39,7 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3()
 
 export class Ragdoll {
   readonly p = new Float64Array(RAG * 3);
-  private q = new Float64Array(RAG * 3);
+  readonly q = new Float64Array(RAG * 3);
   private ground = new Float64Array(RAG);
   private len = new Float64Array(BONES.length);
   private soft = new Float64Array(GRISTLE.length);

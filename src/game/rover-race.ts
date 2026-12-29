@@ -38,7 +38,7 @@ export class Races {
     const h = this.here; if (!h) return;
     h.poles.show(c.time, this.run ? this.run.next : -1);
     const far = h.post.distanceTo(pos), K = save.races[this.key(h.c.site)];
-    if (driven && !this.run && far < 45 && this.told !== h.c.site) { this.told = h.c.site; c.say('Survey course', `${h.c.gates.length} gates, ${Math.round(h.c.long)} m. Gold is ${clockOf(h.c.par[0])}${K ? `, your best ${clockOf(K.best)}` : ''}. Through the first pair of poles and the clock starts`); }
+    if (driven && !this.run && far < 45 && this.told !== h.c.site) { this.told = h.c.site; c.say('Survey course', `${h.c.gates.length} gates, ${Math.round(h.c.long)} m. Gold is ${clockOf(h.c.par[0])}${K ? `, your best ${clockOf(K.best)}` : ''}. Drive through the first pair of poles to start the clock`); }
     if (far > 200) this.told = '';
     // A gate missed and come back to counts from either side. Only the start has a right way through.
     const passed = (i: number, back = false) => {
@@ -46,14 +46,14 @@ export class Races {
       return ((was < 0 && now >= 0) || (back && was > 0 && now <= 0)) && Math.abs(now) < 12 && lat < g.wide / 2 + 0.9;
     };
     const r = this.run;
-    if (!driven) { if (r) { this.run = null; c.say('The clock has stopped', 'It only times wheels', true); } }
+    if (!driven) { if (r) { this.run = null; c.say('Race stopped', 'You have to stay in the rover.', true); } }
     else if (!r) { if (passed(0)) { this.run = { next: 1, t: 0, passed: 1 }; c.announce('Go', `${h.c.gates.length} gates and back to this one`, 1.6); c.audio.blip(); } }
     else {
       r.t += dt;
       if (passed(r.next, true)) {
         r.passed++; r.next = (r.next + 1) % h.c.gates.length; c.audio.blip();
         if (r.passed > h.c.gates.length) this.finish(c, h.c, r.t, save);
-      } else if (h.at[r.next]!.distanceTo(pos) > 420 || r.t > h.c.par[2] * 3) { this.run = null; c.say('Course abandoned', 'The poles will not tell anybody', true); }
+      } else if (h.at[r.next]!.distanceTo(pos) > 420 || r.t > h.c.par[2] * 3) { this.run = null; c.say('Race over', 'You went too far from the gate or took too long.', true); }
     }
     this.was.copy(pos);
   }
@@ -62,7 +62,7 @@ export class Races {
     const key = this.key(k.site), old = save.races[key], m = medalFor(t, k.par), had = old?.medal ?? 0; this.run = null;
     save.races[key] = { best: Math.min(t, old?.best ?? Infinity), medal: Math.max(m, had) as typeof m };
     const all = Object.keys(save.races); if (all.length > 200) delete save.races[all[0]!];
-    const next = m < 3 ? `${MEDAL[m + 1]} is ${clockOf(k.par[2 - m]!)}` : 'The surveyors would have been annoyed';
+    const next = m < 3 ? `${MEDAL[m + 1]} is ${clockOf(k.par[2 - m]!)}` : 'Best medal earned';
     c.announce(m ? `${MEDAL[m]}, ${clockOf(t)}` : clockOf(t), old && t < old.best ? `Better than your ${clockOf(old.best)}. ${next}` : next, 5);
     if (m) c.audio.discover(); else c.audio.confirm();
     let paid = 0; const got: string[] = [];

@@ -161,7 +161,7 @@ export class Morale {
   }
   /** People settle back to their usual selves, half the way in two days. */
   tick(clock: number) { if (clock > this.at) { this.value = REST + (this.value - REST) * 0.5 ** ((clock - this.at) / 48); this.at = clock; } }
-  get label(): string { const v = this.value; return v < 15 ? 'Near mutiny' : v < 32 ? 'Bitter' : v < 48 ? 'Weary' : v < 66 ? 'Steady' : v < 84 ? 'In good heart' : 'Proud as anything'; }
+  get label(): string { const v = this.value; return v < 15 ? 'Near mutiny' : v < 32 ? 'Bitter' : v < 48 ? 'Weary' : v < 66 ? 'Steady' : v < 84 ? 'Good' : 'Very high'; }
   /** How well they work: repairs, reloads, launches. */
   get effort(): number { return 0.8 + this.value * 0.003; }
   save(): MoraleSave { return { value: this.value, at: this.at, log: this.log.slice() }; }

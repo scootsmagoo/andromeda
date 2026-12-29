@@ -101,7 +101,7 @@ export class Downtown {
     this.feet.copy(p.feet);
     if (!this.greeted && !p.driving && this.inside(p.feet)) {
       this.greeted = true;
-      this.on.announce(this.name, `${this.on.town().name}. Shops, gardens, music and other people’s business.`, 5);
+      this.on.announce(this.name, `Shops and side jobs in ${this.on.town().name}.`, 5);
     }
     if (this.marked) { const v = this.venue(this.marked); if (v && this.at(v, ...v.front).distanceTo(p.feet) < 6) this.marked = null; }
     this.step(p.feet);
@@ -220,7 +220,7 @@ export class Downtown {
       if (goals.has(g.id) || d < 2.6 || !(mark || (near && (wish ? d < 150 : d < 75 && g.id[2] !== 'c' && g.id[3] !== ':')))) continue;
       if (t === 'den' && !this.knows && !mark) continue;
       const v = this.venue(t);
-      out.push({ key: g.id, pos: over(p), label: wish ? `${g.name} wants a word` : v ? v.sign : g.name, sub: wish ? g.note : v ? v.label : g.note, goal: mark });
+      out.push({ key: g.id, pos: over(p), label: wish ? `${g.name} has a job for you` : v ? v.sign : g.name, sub: wish ? g.note : v ? v.label : g.note, goal: mark });
     }
     return out;
   }
@@ -308,7 +308,7 @@ export class Downtown {
           if (!this.driving || feet.distanceTo(S.origin) > START) continue;
           e.by = s.secs ? clock + s.secs : 1e12;
           e.got = [];
-          this.on.say(s.do === 'race' ? 'Go!' : L.f.title, s.do === 'race' ? 'Low, and through every gate.' : s.secs ? `${s.secs} seconds. Up and over is quicker than round.` : 'Nobody is in a hurry. That is what worries them.');
+          this.on.say(s.do === 'race' ? 'Go' : L.f.title, s.do === 'race' ? 'Fly low, through every gate.' : s.secs ? `Get there within ${s.secs} seconds.` : 'Follow the marker. There is no time limit.');
           this.gate(L);
           continue;
         }
@@ -316,7 +316,7 @@ export class Downtown {
         if (clock > e.by) {
           e.by = undefined; e.got = [];
           this.gate(L);
-          this.on.say(s.do === 'race' ? 'Out of time' : 'Too late', `Come back to the ${this.name} in a car to try again.`, true);
+          this.on.say(s.do === 'race' ? 'Out of time' : 'Too late', `Get into a car near the ${this.name} to try again.`, true);
         } else if (d < (s.do === 'race' ? 13 : 16) && high < (s.do === 'race' ? 26 : 7) && high > -6) {
           e.got.push(e.got.length);
           this.on.chime();
@@ -425,12 +425,12 @@ export class Downtown {
     if (S.wares.length > 2) o.push({ label: v.trade === 'den' ? 'What do you not have?' : 'Show me what you have', pick: () => this.shop(v, this.idle(v)) });
     else for (const g of S.wares) o.push(this.ware(v, g, (l) => this.counter(v, l)));
     if (v.trade === 'den') o.push(...this.fence(v));
-    if (v.trade === 'night') o.push({ label: 'Cut the cards', note: cr(CUT), off: this.deals.p.credits < CUT ? 'You cannot cover it' : undefined, pick: () => this.counter(v, this.cards()) });
+    if (v.trade === 'night') o.push({ label: 'Cut the cards', note: cr(CUT), off: this.deals.p.credits < CUT ? 'Not enough credits' : undefined, pick: () => this.counter(v, this.cards()) });
     if ((v.trade === 'bar' || v.trade === 'night' || v.trade === 'hall') && !this.knows) o.push({ label: 'Where would I buy something I should not?', pick: () => { this.learn(); this.counter(v, v.trade === 'hall' ? 'I am a clerk. I could not possibly say. I could possibly look at the back of the square, and at a sign, and raise one eyebrow. There.' : `There is a door round the back that says “${this.venue('den')!.sign}”. It has never been that. Do not say I sent you. They will know.`); } });
     for (const [q, a] of S.asks) o.push({ label: q, pick: () => this.counter(v, a) });
     this.view(w, line, o.slice(0, 8));
   }
-  private learn() { if (!this.knows) { this.p.dens.push(this.key); this.on.say('Marked: a back door', 'It is on your list of places now.'); this.on.save(); } }
+  private learn() { if (!this.knows) { this.p.dens.push(this.key); this.on.say('Black market found', 'It is in your Places list. Press N.'); this.on.save(); } }
   private idle(v: Venue) { const h = ['Anything else?', 'What else can I do for you?', 'Take your time.', 'Go on.']; return h[(this.chats.get(v.who.id) ?? 0) % h.length]!; }
   private shop(v: Venue, line: string) {
     this.view(v.who, line, [...SCRIPT[v.trade].wares.map((g) => this.ware(v, g, (l) => this.shop(v, l))), { label: 'Something else', pick: () => this.counter(v, this.idle(v)) }]);

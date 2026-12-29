@@ -18,6 +18,6 @@ export const LOGS: readonly { title: string; text: string }[] = [
 export const WRECK_LOG = { title: 'Flight recorder', text: 'Altitude: falling. Altitude: falling. Altitude: none. Altitude: less than none. Recorder notes that the ground was open at the time, and has since closed.' };
 /** Under the name, on the way in. */
 export const AIR: Record<Theme, string> = {
-  crystal: 'Something down there is shining, and it is not the sun', ice: 'Blue all the way down', lava: 'The floor has not finished', fungal: 'It smells of rain, and of something that likes rain', flooded: 'Water, a long way in, talking to itself', bone: 'Dry as a sermon. Others have rested here',
+  crystal: 'Crystal cave', ice: 'Ice cave', lava: 'Lava cave. The floor can burn you', fungal: 'Fungus cave', flooded: 'Flooded cave', bone: 'Dry cave full of bones',
 };
-export const RARE = { heart: 'A heart of crystal, still beating', hull: 'The front half of a ship, a long way below the ground', lake: 'Something pale is swimming down there, in no hurry' } as const;
+export const RARE = { heart: 'A living crystal heart', hull: 'A buried shipwreck', lake: 'A rare cave fish' } as const;

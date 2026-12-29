@@ -22,6 +22,8 @@ export interface Footing {
   ceiling(p: THREE.Vector3): number;
   /** Whether a camera at `p` would be inside something. */
   blocked(p: THREE.Vector3): boolean;
+  /** Whether a shot stops at `p`, where that is known better than `blocked` does. */
+  stops?(p: THREE.Vector3): boolean;
   toLocal(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
   /** As `collide`, for what the city's own plan does not know of: whatever has been built there since. */
   yard?(p: THREE.Vector3, radius: number): void;
@@ -79,5 +81,6 @@ export class DeckFooting implements Footing {
     this.station.collide(t.copy(p), 0.25);
     return t.distanceToSquared(p) > 1e-6;
   }
+  stops(p: THREE.Vector3) { return this.station.stops?.(p) ?? this.blocked(p); }
   toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.station.toLocal(world, out); }
 }

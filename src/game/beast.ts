@@ -237,7 +237,7 @@ export class Pet implements Mount {
     if (wall && was > P.trot * 1.15 && this.stall <= 0) {
       // Says no, with all four feet. How politely depends on how well you know each other.
       this.stall = 2.5; this.squat = 0.3; c.audio.steed('snort', 1, this.size, this.seed);
-      if (this.trust < 0.45 && was > P.gallop * 0.7) this.throwOff(0.75, 'balk'); else c.say(`${this.name} would rather not`, 'Too steep, or too far down.');
+      if (this.trust < 0.45 && was > P.gallop * 0.7) this.throwOff(0.75, 'balk'); else c.say(`${this.name} will not go there`, 'It is too steep or too far down.');
     }
     if (this.rec) this.rec.far += Math.abs(this.v) * dt;
     this.still = Math.abs(this.v) < 0.2 && !k.go ? this.still + dt : 0;
@@ -375,9 +375,9 @@ export class Pet implements Mount {
   }
   off(): V3 { up.copy(this.pos).normalize(); side.crossVectors(up, this.face); return V().copy(this.pos).addScaledVector(side, this.wing ? 0 : this.girth).addScaledVector(up, this.wing ? this.steed.back - 0.4 : 0); }
   stuck(): string | null {
-    if (this.buck) return 'Getting off is not up to you just now';
+    if (this.buck) return 'You cannot get off while it is bucking';
     if (!this.wing || this.high < 5 || this.sure > 0) return null;
-    this.sure = 2.5; return `It is ${Math.round(this.high)} m down. Again, if you mean it`;
+    this.sure = 2.5; return `You are ${Math.round(this.high)} m up. Press E again to jump off`;
   }
   view() { this.third = !this.third; }
   fov() { return 64 + 13 * smoothstep(0.45, 1, this.wing ? this.speed / 48 : this.v / this.paces.gallop * 0.9); }

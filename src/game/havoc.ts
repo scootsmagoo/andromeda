@@ -36,15 +36,9 @@ interface Deps {
   lost(crash: Crash): void; store(): void;
 }
 
-const pick = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)]!;
 const OUT = {
-  hole: ['The people on that floor were at lunch. One of them would like a word about their curtains.', 'The evacuation bell went off two seconds before you did. Everybody got out. A cactus did not.', 'Nobody was hurt. Somebody’s tomatoes were, and they have your number.'],
-  top: ['Everybody was out before the top floors were. The penthouse now has a garden view of the pavement.', 'The top floors have been moved to the street. Everybody walked down first, some of them in slippers.', 'The sirens here are very good. The whole building was across the road before it came down, holding its houseplants.'],
-  fall: ['Everybody was out in time. It was drilled every Thursday, and nobody will ever complain about Thursdays again.', 'The building is gone, and all of the people in it are fine. They are standing in the street, discussing your flying.', 'Everyone got out, two of them with a piano. Somebody is very cross about their orchids.'],
-  flat: ['Nobody was home. They are now, and they are looking at where home was.', 'The house was empty. The owner would like you to know that they had just finished painting it.'],
-  mark: ['The wall has a mark in the shape of your ship. The neighbours are thinking of putting a frame round it.', 'The building is fine. It would like its paint back.'],
-  ground: ['The ground was exactly where the altimeter said it would be.', 'You found the planet. It did not move.', 'Everything that could bend has bent. The hillside is fine.'],
-  sea: ['Water, at that speed, is only a softer kind of floor.', 'You are the first to dive here without getting out of the ship.'],
+  hole: 'You crashed into a building and left a hole in it.', top: 'You crashed into a building and knocked its top off.', fall: 'You crashed into a building and brought it down.', flat: 'You crashed into a house and flattened it.',
+  mark: 'You crashed into a building.', ground: 'You crashed into the ground.', sea: 'You crashed into the sea.',
 };
 
 export class Havoc {
@@ -220,7 +214,7 @@ export class Havoc {
       if (was > 3) continue;
       // From above it is a roof, from the side a wall.
       const flat = vel.clone().addScaledVector(up, -vel.dot(up)), n = d < 2.5 || flat.lengthSq() < 1 ? up : flat.clone().normalize().negate(), closing = Math.max(0, -vel.dot(n)), spot = p.clone().addScaledVector(n, -f.perf.radius * 0.24);
-      if (closing >= FATAL && !this.d.combat.untouchable) { this.boom(spot, vel); this.d.lost({ how: How.mark, title: 'You are still here', line: 'You flew into a house. The people who live there had stepped out to look at the noise, which was you.', fee: this.charge(1500, How.fall), secs: 6 }); return true; }
+      if (closing >= FATAL && !this.d.combat.untouchable) { this.boom(spot, vel); this.d.lost({ how: How.mark, title: 'Your ship was destroyed', line: 'You crashed into a house.', fee: this.charge(1500, How.fall), secs: 6 }); return true; }
       if (n === up) f.pos.addScaledVector(b.copy(up).applyQuaternion(B.quat), d); else f.pos.copy(from);
       vel.addScaledVector(n, closing * 1.1 + 2);
       f.vel.copy(vel).applyQuaternion(B.quat);
@@ -279,7 +273,7 @@ export class Havoc {
     this.d.deals.regard(o.site?.faction ?? this.city!.faction.id, [-1, -4, -8, -12, -6][how]!);
     this.d.street()?.scare(spot, 60 + H);
     if (how >= How.hole) this.siren = 2.6;
-    this.d.lost({ how, title: 'You are still here', line: pick(OUT[kind]), fee, secs: how === How.fall ? 13 : how === How.top ? 12 : how === How.flat ? 8 : how === How.hole ? 9 : 5.5 });
+    this.d.lost({ how, title: 'Your ship was destroyed', line: OUT[kind], fee, secs: how === How.fall ? 13 : how === How.top ? 12 : how === How.flat ? 8 : how === How.hole ? 9 : 5.5 });
   }
   /** With nothing able to hurt her, it is the building that gives way. */
   private plough(o: Block, v: Vol, at: Vec3, n: THREE.Vector3, spot: THREE.Vector3, vel: THREE.Vector3, closing: number) {
@@ -291,7 +285,7 @@ export class Havoc {
     f.shake = 1;
     this.d.street()?.scare(spot, 60 + (did?.H ?? 20));
     if (how >= How.hole && this.siren <= 0) this.siren = 2.6;
-    if (fee) this.d.tell('Straight through', `Everybody was out in time. The city has sent a bill for ${fee.toLocaleString('en-US')} cr.`);
+    if (fee) this.d.tell(`The city fined you ${fee.toLocaleString('en-US')} cr`, 'You flew through a building.');
   }
   private charge(V: number, how: HowId) {
     if (!V) return 0;
@@ -331,7 +325,7 @@ export class Havoc {
     const n = f.body, l = n.toLocal(f.pos, V()), wet = !!n.def.ocean && n.heightAt(l.clone().normalize()) < 0;
     this.d.combat.ord.explode(f.pos.clone(), V(), Math.max(26, Math.min(f.perf.radius * 1.4, 110)));
     if (this.body === n && this.show) { this.show.chips(l, l.clone().normalize(), 0.8, 26, [0.2, 0.17, 0.13]); this.d.street()?.scare(l, 120); }
-    this.d.lost({ how: -1, title: 'You are still here', line: pick(wet ? OUT.sea : OUT.ground), fee: 0, secs: 5 });
+    this.d.lost({ how: -1, title: 'Your ship was destroyed', line: wet ? OUT.sea : OUT.ground, fee: 0, secs: 5 });
     return true;
   }
 
@@ -362,11 +356,11 @@ export class Havoc {
     const did = this.break(far.o, far.v, [...p0], d, (vs, y) => worn(vs, y, now, far.o.kind), now);
     if (!did) return;
     this.d.street()?.scare(at, 70);
-    if (did.w.how < How.top || !did.V) { if (step(was) < 2 && step(now) >= 2) { this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -2); this.d.tell('Someone lives there', 'They have gone downstairs, and they are writing down your registration.'); } return; }
+    if (did.w.how < How.top || !did.V) { if (step(was) < 2 && step(now) >= 2) { this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -2); this.d.tell('People live in this building', 'Your standing here has dropped. Destroy it and you will be fined.'); } return; }
     const fee = this.charge(did.V, did.w.how);
     this.siren = 2;
     this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -14);
-    this.d.tell(did.w.how === How.top ? 'That was the top half' : 'That was a building', `${pick(OUT[did.w.how === How.top ? 'top' : 'fall'])}${fee ? ` The city has sent a bill for ${fee.toLocaleString('en')} credits.` : ''}`);
+    this.d.tell(did.w.how === How.top ? 'You shot the top off a building' : 'You destroyed a building', `${fee ? `The city fined you ${fee.toLocaleString('en')} credits. ` : ''}Your standing here has dropped.`);
   }
 
   /**

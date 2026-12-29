@@ -56,7 +56,7 @@ export class Reef implements Layer {
   }
   private take(b: Bit) {
     const c = this.c, S = SAY[b.crop], n = new Rng(hash32(b.id, Math.round(c.time))).int(S.lo, S.hi), up = V().copy(b.pos).normalize();
-    c.touch.touched.pick(b.id); this.show(b); c.pack.add(S.id, n); c.audio.rap(b.crop === 'clam' ? 'china' : 'soft', 0.6, 2); c.say(`${ITEM[S.id]!.name}${n > 1 ? ` x${n}` : ''}`, b.crop === 'clam' ? 'It shut as soon as your hand was out. Good manners' : ITEM[S.id]!.note);
+    c.touch.touched.pick(b.id); this.show(b); c.pack.add(S.id, n); c.audio.rap(b.crop === 'clam' ? 'china' : 'soft', 0.6, 2); c.say(`${ITEM[S.id]!.name}${n > 1 ? ` x${n}` : ''}`, ITEM[S.id]!.note);
     seaFx?.silt(V().copy(b.pos).addScaledVector(up, 0.2), 6, 0.2); seaFx?.bubble(V().copy(b.pos).addScaledVector(up, 0.35), 9, 0.2, 0.014);
   }
   acts(feet: V3): Act[] {

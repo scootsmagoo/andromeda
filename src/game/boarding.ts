@@ -21,8 +21,6 @@ const REACH = 1400;
 /** What a safe is worth, by ship. */
 const PURSE: Record<string, number> = { shuttle: 250, interceptor: 400, courier: 900, gunship: 1100, freighter: 1000, hauler: 1600, barge: 700, capital: 6000 };
 
-const FOUND = ['And a very worn pair of slippers. You leave the slippers.', 'And a letter to somebody called Mum. You post it later.', 'Under a jumper with a duck on it.', 'And half a sandwich. The good half is gone.', 'In a sock. The other sock is just a sock.', 'And a poster of a tractor.', 'Behind a photograph of somebody’s dog. A very good dog.', 'And a book called Boarding Actions for Beginners.'];
-const seedless = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
 
 /** Going through somebody else's front door, with or without knocking. */
 export class Boarding {
@@ -50,7 +48,6 @@ export class Boarding {
   private tag = '';
   /** One new weapon a ship, and no two lockers alike. */
   private armoury = false;
-  private pockets = 0;
   private scene: FightScene | null = null;
 
   constructor(private world: World, private deals: Dealings, private locals: Locals, private armed: Armed, private audio: Audio, private say: Say) {}
@@ -83,7 +80,6 @@ export class Boarding {
     this.forced = forced;
     this.guest = !forced && !c.adrift && !!this.waiting.get(c.id)?.guest;
     this.won = this.armoury = false;
-    this.pockets = seedless(c.id);
     let seed = 7;
     for (let i = 0; i < c.id.length; i++) seed = (seed * 31 + c.id.charCodeAt(i)) >>> 0;
     seed = (seed ^ Math.round(c.hullMax * 13)) >>> 0;
@@ -148,7 +144,7 @@ export class Boarding {
     this.won = true;
     this.deck!.alarm = false;
     this.audio.discover();
-    this.say(`The ${this.ship!.name} is yours to take`, 'Find the pilot’s chair. The crates are yours too.');
+    this.say(`The ${this.ship!.name} is yours to take`, 'Sit in the pilot’s chair to take it. You can empty the crates too.');
   }
   /** Manners have been abandoned. */
   turn() {
@@ -163,7 +159,7 @@ export class Boarding {
     this.armed.draw(true, this.walker());
     this.fight!.alarm(at);
     this.traffic?.trespass(c.id);
-    this.say('You have outstayed your welcome', 'The crew has gone to fetch something heavier than biscuits.', true);
+    this.say('The crew is now hostile', 'You fired a weapon on their ship.', true);
   }
 
   leave() {
@@ -240,12 +236,12 @@ export class Boarding {
     if (c.kind === 'cargo') {
       const all = this.share[n] ?? [], got = all.map((g) => ({ g, k: D.stow(g.good, g.n) })), kept = got.filter((x) => x.k > 0);
       for (const { g, k } of got) { g.n -= k; const m = this.goods.find((q) => q.good === g.good); if (m) m.n -= k; }
-      if (!all.length) return ['Packing straw', 'High quality packing straw.'];
-      return kept.length ? [kept.map(({ g, k }) => `${k} ${GOOD[g.good]!.name.toLowerCase()}`).join(', '), 'Moved to your hold.'] : ['Your hold is full', `${all.map((g) => GOOD[g.good]!.name).join(' and ')} would have been nice.`];
+      if (!all.length) return ['Empty crate', ''];
+      return kept.length ? [kept.map(({ g, k }) => `${k} ${GOOD[g.good]!.name.toLowerCase()}`).join(', '), 'Moved to your hold.'] : ['Your hold is full', `${all.map((g) => GOOD[g.good]!.name).join(' and ')} left behind.`];
     }
     const pay = Math.round(worth * (c.kind === 'locker' ? this.rng.range(0.06, 0.25) : c.kind === 'arms' ? this.rng.range(0.2, 0.5) : this.rng.range(0.8, 1.7)));
     D.earn(pay);
-    return [cr(pay), c.kind === 'locker' ? FOUND[this.pockets++ % FOUND.length]! : c.kind === 'arms' ? 'No guns you do not have already, but somebody will buy the scopes.' : 'In small, unmarked credits.'];
+    return [`Found ${cr(pay)}`, c.kind === 'arms' ? 'You already own these weapons, so you sold them.' : ''];
   }
   /** Something not owned yet, dearer on bigger ships. */
   private weapon(): ArmId | null {

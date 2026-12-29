@@ -55,7 +55,7 @@ export class Counter {
       ...list.map((q, i) => ({ q, i })).filter(({ i }) => !this.asked.has(i)).map(({ q, i }) => ({ label: q.q, pick: () => { this.asked.add(i); this.view(q.a); } })),
       { label: 'How is business?', pick: () => this.view(speak(k, { ...this.about(), visits: this.met.n + this.chats++ }, 'chat')) },
     ];
-    options.push({ label: shut ? 'I will come back when you like me' : 'Goodbye', pick: () => this.leave() });
+    options.push({ label: 'Goodbye', pick: () => this.leave() });
     this.talk.open({ name: k.name, title: k.title, css: FACTIONS[k.faction]?.css, line, options });
   }
 

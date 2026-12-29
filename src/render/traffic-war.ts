@@ -212,7 +212,7 @@ export class War {
     for (const o of this.tr.ships) {
       if (!this.enemy(s, o)) continue;
       const d = s.pos.distanceTo(o.pos);
-      if (d > (f.battle ? 60e3 : s.ward ? 34e3 : 14e3)) continue;
+      if (d > (f.battle ? 60e3 : s.ward ? 48e3 : 14e3)) continue;
       // Fighters split between fighters and bigger game; warships look for warships. A little chance keeps them from all choosing the same.
       const k = d * (big(s) ? (big(o) ? 0.3 : o.cls === 'gunship' ? 1.5 : 6) : big(o) ? 2 : 1) * (o.fight?.foe === s ? 0.7 : 1) * (0.75 + 0.5 * Math.random()) * (f.foe === o ? 0.7 : 1);
       if (k < score) { score = k; best = o; }
@@ -340,6 +340,20 @@ export class War {
     if (!battle && first && side === this.tr.homeId) this.calls.push({ wait: 9, side, at: at.clone(), against: 'player' });
   }
 
+  /** The player has started on something nobody can look away from. Whoever is armed goes for them, whatever they were doing; the rest run. */
+  uproar(reach: number): number {
+    const at = this.tr.player.pos;
+    let n = 0;
+    for (const s of this.tr.ships) {
+      if (s.ward || s.side === -2 || s.dead || s.going || s.hostile || this.out(s) || s.pos.distanceTo(at) > reach) continue;
+      if (s.side >= 0) this.foes.add(s.side);
+      if (s.snug) this.tr.launch(s);
+      const f = this.enlist(s, 'player');
+      f.battle = null; s.hostile = true;
+      if (armed(s.cls)) { n++; if (f.mode === 'hold') f.mode = 'close'; } else { f.mode = 'flee'; f.t = 26; s.hostile = false; }
+    }
+    return n;
+  }
   /** Everybody forgets about the player. */
   calm() {
     this.foes.clear();
@@ -416,13 +430,14 @@ export class War {
     }
   }
   /** The escort goes for whoever has come for what it is escorting, and stays home otherwise. */
-  private cover() {
-    const C = this.tr.charge, all = this.tr.ships;
+  private cover() { this.guard(this.tr.charge, false); this.guard(this.tr.wing, true); }
+  private guard(C: Traffic['charge'], mine: boolean) {
+    const all = this.tr.ships;
     if (!C) return;
-    const reach = (C.ball?.r ?? 0) + 24e3, at = C.ball?.centre ?? C.pos, bad = all.filter((s) => s.hostile && s.fight && !this.out(s) && !s.dead && !s.going && s.pos.distanceTo(at) < reach);
+    const reach = (C.ball?.r ?? 0) + 36e3, at = C.ball?.centre ?? C.pos, bad = all.filter((s) => s.hostile && s.fight && !this.out(s) && !s.dead && !s.going && s.pos.distanceTo(at) < reach);
     if (!bad.length) return;
     for (const s of all) {
-      if (!s.ward || s.fight || s.here < 1) continue;
+      if (!s.ward || !!s.wingman !== mine || s.fight || s.here < 1) continue;
       let near = bad[0]!; for (const q of bad) if (q.pos.distanceToSquared(s.pos) < near.pos.distanceToSquared(s.pos)) near = q;
       this.enlist(s, near.side); this.train(s, s.cls === 'capital' ? 2 : 3);
     }
@@ -570,7 +585,7 @@ export class War {
         want.copy(aim).sub(s.pos).normalize();
         // The patient ones come round behind first.
         if (f.temper === 'tail' && foe.at && dist < 2200 && dist > 350) want.copy(aim).addScaledVector(t1.set(0, 0, 1).applyQuaternion(foe.at), Math.min(dist * 0.55, 650)).sub(s.pos).normalize();
-        if (me && this.onRun >= TURNS && dist < 2600) {
+        if (me && this.onRun >= (this.tr.charge?.ball ? 9 : TURNS) && dist < 2600) {
           // Somebody else's turn: stay out on the flank and look dangerous.
           t1.copy(to).cross(t2.set(0.2, 1, 0.1)).normalize().multiplyScalar(f.dir.x > 0 ? 1 : -1);
           want.copy(t1).addScaledVector(to, clamp((dist - 1500) / 900, -0.8, 1) / dist).normalize();

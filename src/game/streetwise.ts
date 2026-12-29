@@ -4,6 +4,7 @@ import { Rng, hash32 } from '../core/rng';
 import { Plume, type Vent } from '../render/plume';
 import type { PlanetBody } from '../render/planet';
 import type { Block, CityLayout } from '../universe/citylayout';
+import { ITEM } from '../universe/items';
 import type { FitKind } from '../universe/streetplan';
 import type { Act, Ctx, Layer } from './field';
 import { things, type Thing } from './kerbside';
@@ -14,12 +15,7 @@ import { things, type Thing } from './kerbside';
  */
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), d3: Vec3 = [0, 0, 0];
-const BIN = ['A wrapper, folded into a very small boat', 'Somebody’s resolutions, in order, crossed out', 'A sandwich with one bite in it. A disappointed bite', 'Eleven identical left gloves', 'Nothing. It has been emptied by a professional', 'A parking summons, torn into eighths'];
-const SNACK = ['A hot bun, with something in it that was once ambitious', 'Noodles. You have no stomach, and enjoy them very much', 'Skewer of the day. It is best not to ask which day', 'A cone of something pink. It hums'];
-const WISH = ['It goes in without a sound worth mentioning', 'You wish for something. The water keeps its own counsel', 'Somebody else’s coin shifts over to make room', 'A wish for the usual'];
-const CHESS = ['You move a pawn. Black has been thinking since spring', 'You move the bishop. A pigeon disapproves', 'Check, possibly. Nobody here is sure', 'You move it back. Best not to interfere'];
-const SEAT = ['The city goes past', 'Nobody wants anything from you for a moment', 'Somebody has scratched a very good likeness of a duck into the arm'];
-const VERB: Partial<Record<FitKind, string>> = { bench: 'Sit down', bin: 'Look in the bin', kiosk: 'Buy something hot, 4 credits', cart: 'Buy something hot, 4 credits', hydrant: 'Open the hydrant', pool: 'Throw a coin in', bikes: 'Ring a bell', piece: 'Make a move', crates: 'Help yourself to a crate', barrels: 'Help yourself to a barrel', swing: 'Have a go on the swing' };
+const VERB: Partial<Record<FitKind, string>> = { bench: 'Sit down', bin: 'Look in the bin', kiosk: 'Buy hot food, 4 credits', cart: 'Buy hot food, 4 credits', hydrant: 'Open the hydrant', pool: 'Throw a coin in', bikes: 'Ring a bell', piece: 'Make a move', crates: 'Steal a crate', barrels: 'Steal a barrel', swing: 'Use the swing' };
 const REACH: Partial<Record<FitKind, number>> = { kiosk: 2.2, cart: 1.9, pool: 1.6, bikes: 1.7, swing: 2.0, crates: 1.4, barrels: 1.4 };
 export interface Town { layout: CityLayout; purse(): number; pay(n: number): void; /** Somebody who could see the player, and what they are called. */ witness(reach: number): { line(said: string): void } | null }
 
@@ -60,28 +56,28 @@ export class Streetwise implements Layer {
     if (k === 'bench') {
       // It looks along its front, and so does whoever sits on it.
       const f = this.place(T.layout, t.o, t.f.x - Math.sin(t.f.a) * 2, t.f.z + Math.cos(t.f.a) * 2).sub(pos); f.addScaledVector(up, -f.dot(up)).normalize();
-      c.touch.sit(pos.clone().addScaledVector(f, 0.12), f); c.say(SEAT[n % SEAT.length]!, 'Any step gets you up again.');
+      c.touch.sit(pos.clone().addScaledVector(f, 0.12), f);
     } else if (k === 'bin') {
       c.touch.touched.take(id); c.audio.rap('metal', 0.7, 3);
       const x = r.next(), at = pos.clone().addScaledVector(up, 1.15);
-      if (x < 0.42) { for (let i = 0; i < 3; i++) c.touch.loose.toss(i ? 'tin' : 'cup', at, up.clone().multiplyScalar(2.4).add(V(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1))), { owner: this, look: i }); c.say('Bin', 'It was fuller than it looked.'); }
-      else if (x < 0.62) { const m = r.int(3, 18); c.deals.earn(m); c.audio.coin(); c.say('Bin', `${m} credits, in a sock.`); }
-      else if (x < 0.76) { const got = r.pick(['circuit', 'wiring', 'patch', 'log']); c.pack.add(got, 1); c.touch.pop({ items: [{ id: got, n: 1 }] }, at, up); c.say('Bin', 'People throw away the strangest things.'); }
-      else c.say('Bin', `${r.pick(BIN)}.`);
+      if (x < 0.42) { for (let i = 0; i < 3; i++) c.touch.loose.toss(i ? 'tin' : 'cup', at, up.clone().multiplyScalar(2.4).add(V(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1))), { owner: this, look: i }); c.say('Nothing useful in the bin', ''); }
+      else if (x < 0.62) { const m = r.int(3, 18); c.deals.earn(m); c.audio.coin(); c.say(`Found ${m} credits in the bin`, ''); }
+      else if (x < 0.76) { const got = r.pick(['circuit', 'wiring', 'patch', 'log']); c.pack.add(got, 1); c.touch.pop({ items: [{ id: got, n: 1 }] }, at, up); c.say(`Found in the bin: ${ITEM[got]!.name.toLowerCase()}`, ''); }
+      else c.say('Nothing useful in the bin', '');
     } else if (k === 'kiosk' || k === 'cart') {
-      if (T.purse() < 4) return c.say('Four credits', 'It is not much. It is more than you have.', true);
-      T.pay(4); c.audio.coin(); c.audio.munch(); const K = c.armed.kit; K.hull = Math.min(100, K.hull + 15); c.say('Lunch', `${SNACK[(t.id + n) % SNACK.length]}.`);
+      if (T.purse() < 4) return c.say('You cannot afford this', 'It costs 4 credits.', true);
+      T.pay(4); c.audio.coin(); c.audio.munch(); const K = c.armed.kit; K.hull = Math.min(100, K.hull + 15); c.say('Repaired a little', '');
     } else if (k === 'hydrant') {
       const v: Vent = { x: 0, y: 0.4, z: 0, speed: Math.sqrt(2 * this.body.def.gravity * 6), wide: 0.34, from: c.time, last: 7 };
       this.spouts.push({ plume: new Plume(c.world, this.body, pos, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), up), [v], { air: true }), vent: v, at: pos.clone(), till: c.time + 9.5 });
       c.audio.spout(1, 0.7); T.witness(9)?.line('That is for fires. Is there a fire?');
     } else if (k === 'pool') {
-      if (T.purse() < 1) return c.say('No coins', 'Wishing is free. The coin is not.', true);
+      if (T.purse() < 1) return c.say('You have no credits to throw in', '', true);
       T.pay(1); c.audio.coin(); c.audio.splash(0.2);
-      if (n % 9 === 8) { c.deals.earn(40); c.say('Granted', 'Forty credits, wet.'); } else c.say('Fountain', `${WISH[n % WISH.length]}.`);
-    } else if (k === 'bikes') { c.audio.coin(); c.say('Ding', n % 3 ? 'Nobody looks round. They never do.' : 'Somewhere, another bell answers.'); }
-    else if (k === 'piece') { c.audio.rap('stone', 0.6, 3); c.say('Chess', `${CHESS[n % CHESS.length]}.`); }
-    else if (k === 'swing') { const w = c.walker; if (w) { w.push(up.clone().multiplyScalar(Math.sqrt(2 * w.on.gravity * 1.8)).addScaledVector(w.facing, 5)); c.audio.whoosh(0.4); c.say('Whee', n % 2 ? 'Dignity is a renewable resource.' : ''); } }
+      if (n % 9 === 8) { c.deals.earn(40); c.say('Found 40 credits in the water', ''); }
+    } else if (k === 'bikes') { c.audio.coin(); }
+    else if (k === 'piece') { c.audio.rap('stone', 0.6, 3); }
+    else if (k === 'swing') { const w = c.walker; if (w) { w.push(up.clone().multiplyScalar(Math.sqrt(2 * w.on.gravity * 1.8)).addScaledVector(w.facing, 5)); c.audio.whoosh(0.4); } }
     else {
       c.touch.touched.take(id);
       const who = T.witness(14);

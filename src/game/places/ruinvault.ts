@@ -27,8 +27,8 @@ export class Vault implements Room {
       const g = this.guard = new Sentinel(site.tier, site.seed, yard, { ...p.guard, yaw: p.guard.r }, 46, 47);
       this.deck.group.add(g.body.group);
       if (c.has(site, 'guard')) g.bury();
-      g.onWake = () => c.say('It has noticed you', 'The eye while it winds up. The light on its back at any time');
-      g.onDeath = () => { c.done(site, 'guard'); c.say('It has stopped', 'Something in there might be worth having'); };
+      g.onWake = () => c.say('The guard machine has seen you', 'Shoot its eye while it winds up, or the light on its back at any time.');
+      g.onDeath = () => { c.done(site, 'guard'); c.say('Guard machine destroyed', 'Search it for parts.'); };
     }
   }
   get quarry() { return this.guard ?? undefined; }
@@ -59,7 +59,7 @@ export class Vault implements Room {
       this.took();
     } }); });
     const l = this.kit.plan.leaf, at = V(l.x, l.y, l.z);
-    if (at.distanceTo(feet) < 4) out.push({ key: 'leaf', pos: at, reach: 2.2, label: 'Read the wall', off: busy ? 'Not while that is walking about' : null, do: () => this.read() });
+    if (at.distanceTo(feet) < 4) out.push({ key: 'leaf', pos: at, reach: 2.2, label: 'Read the wall', off: busy ? 'You cannot read this while the guard machine is active' : null, do: () => this.read() });
     if (g?.dead && !c.has(s, 'guardloot')) out.push({ key: 'wreck', pos: V(g.pose.x, g.pose.y - 0.6, g.pose.z), reach: 3, label: 'Search the machine', hold: 0.8, do: () => { c.done(s, 'guardloot'); c.loot(s, 'wreck', 60, 'From the machine'); } });
     return out;
   }

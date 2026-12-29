@@ -52,7 +52,7 @@ class CavePlace implements Place {
   floor(p: THREE.Vector3) { const l = this.near(p); if (!l) return -Infinity; const f = this.mouth!.rock.floor(l.x, l.y, l.z, 12); return f === null ? -Infinity : f + this.site.h; }
   ceiling(p: THREE.Vector3) { const l = this.near(p); if (!l || l.y < this.mouth!.rock.min[1]) return Infinity; const f = this.mouth!.rock.ceiling(l.x, l.y, l.z, 9); return Number.isFinite(f) && f < l.y + 9 ? f + this.site.h : Infinity; }
   blocked(p: THREE.Vector3) { const l = this.near(p); return !!l && this.mouth!.rock.at(l.x, l.y, l.z) < 0; }
-  scan(feet: THREE.Vector3) { if (this.site.dir.distanceTo(V().copy(feet).normalize()) * this.body.def.radius > 300) return null; return { crystal: 'Crystal underneath, a good deal of it', ice: 'Hollow ice below', lava: 'Hot voids below. Mind the floor', fungal: 'Something is growing under here, in the dark', flooded: 'Water below, standing still', bone: 'A dry cave, and calcium' }[this.theme] + (this.dug ? `. ${saturate(densOf(this.dug.cave).length / 14) > 0.7 ? 'A great many things are moving about in it' : 'It is not empty'}` : ''); }
+  scan(feet: THREE.Vector3) { if (this.site.dir.distanceTo(V().copy(feet).normalize()) * this.body.def.radius > 300) return null; return { crystal: 'Crystal cave', ice: 'Ice cave', lava: 'Lava cave. The floor can burn you', fungal: 'Fungus cave', flooded: 'Flooded cave', bone: 'Dry cave full of bones' }[this.theme] + (this.dug ? `. ${saturate(densOf(this.dug.cave).length / 14) > 0.7 ? 'Many creatures inside' : 'Creatures inside'}` : ''); }
   dispose() { if (this.mouth) { this.body.group.remove(this.mouth.group); this.mouth.dispose(); } this.dug?.dispose(); }
 }
 export const cave: PlaceMaker = (site, body, c) => new CavePlace(site, body, c);

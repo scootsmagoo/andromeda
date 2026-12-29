@@ -6,7 +6,9 @@ Press N for a list of everywhere people live and pick one. Appear there and you 
 
 Or fight. Hunt bounties, pick a side in a fleet battle, fit better guns, and buy one of five bigger ships. Save up enough and there is the Sovereign: a mile of command ship with 1,140 crew, their 436 children, a school, a garden and a bridge you can walk onto. You will want her for the Quiet Engines, ancient stations that wander the galaxy and burn a hole in a planet at each stop, unless somebody stops them.
 
-Or be the problem yourself. For five million credits a shipyard will sell you the Last Word, a death star 22 km across, less if you already own a Sovereign to build it on. It comes with two warships, four gunships and eight fighters that go wherever it goes, fight whoever attacks it and are replaced when lost. Sit in the captain's chair, pick something with T or Tab and press X. Planets, moons, gas giants, stations, fleets and Quiet Engines all go, and stay gone: what is left is a debris field you can fly through, round a lump of hot core you can land on. It asks first. People hear about it, and if anybody lived there somebody comes to discuss it.
+Or be the problem yourself. For five million credits a shipyard will sell you the Last Word, a death star 22 km across, less if you already own a Sovereign to build it on. It comes with two warships, four gunships and eight fighters that go wherever it goes, fight whoever attacks it and are replaced when lost. Sit in the captain's chair, pick something from the Tab list or point at it and press T, then press X. Distance does not matter: for anything far off in the same system the beam takes a short cut and you watch from the other end. Planets, moons, gas giants, stations, fleets and Quiet Engines all go, and stay gone: what is left is a debris field you can fly through, round a lump of hot core you can land on. It asks first. Fire on a world and every ship nearby comes to stop you, and your escort goes to meet them. If anybody lived there, the survivors' friends follow you from star to star, a few more each time, and it never helps them.
+
+Inside it is a city: a boulevard with thousands of soldiers drawn up on it, a throne, barracks, and a hangar with twelve ships in it, any of which you can walk up to and fly away. Press C aboard to give orders. The legions conquer worlds, which then pay you, occupy stations, strip rocks, raid the trade lanes, hunt down every ship in range, or fly beside you as an escort.
 
 Or take what you like the look of. Hail any ship and ask to come aboard, frighten it into stopping, or shoot its engines out. If it says no to all of that, fly alongside and hold L: the grapples go across, the airlock gives up, and the crew will be waiting behind it. Dock with it, walk in through the airlock, argue with the crew, empty the crates and sit down in the pilot's chair: the ship is yours to fly or to sell. Sixteen hand weapons help with the arguing, bought from an armourer or picked up off the deck: some shoot, some burn or freeze, one opens a small black hole and one just makes people float. Eleven kinds of gun fit on a ship, from pulse lasers to a singularity driver, and any you own can be changed in flight.
 
@@ -87,7 +89,7 @@ Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and th
 | `money`, `money 50k` | An endless purse, or just some |
 | `weapons` | Every hand weapon, and every gun on the ship you are flying |
 | `ship`, `ship needle` | The best ship with everything fitted, and the command ship. Or any ship by name |
-| `deathstar` | A death star with its escort, free, and you on its bridge. `moon` and `thatsnomoon` do the same |
+| `deathstar` | A death star with its escort, free, right where you are. `deathstar bridge` starts you at the helm. `moon` and `thatsnomoon` do the same |
 | `restore` | Puts back every planet and station you have destroyed |
 | `fit` | Every upgrade and gun on the ship you are flying |
 | `crew` | All nine hands hired and working |
@@ -98,7 +100,7 @@ Trading is done with people. Step out at a station or in a city and look for the
 
 While building: look where it should go, click to place it, Q and E or the wheel to choose, R to turn it, X to take down or mend what you are looking at, C when you are done. The Colonies tab (O) has the accounts.
 
-At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, X fires a death star's main gun if she has one (X again calls it off), V looks from outside and E stands up. Lifts are picked with the number keys.
+At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys. A death star has more: Tab lists targets by kind and a number picks one, X fires the main gun (X again calls it off), R sends 24 missiles after everybody at once, Y sets off an ion pulse that leaves ships drifting, C gives orders, A and D slide, Space and Z rise and sink, Shift boosts, and holding Q or the middle button looks round it while the wheel zooms.
 
 You can crash. Speed follows altitude, so the ship slows itself as you approach the ground, and it warns you of walls and leans away from them if you let go of the stick. Brushing a building costs paint and shield. Flying into one costs the ship, and most of the building: everybody gets out, and the city sends a bill. Autopilot, landing and taking off are safe. Crashing or being shot down costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
 
@@ -130,7 +132,8 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Cheats** (`src/game/cheats.ts`, `src/ui/console.ts`). A table of commands, and a line to type them into. The ones that stay on are kept in the save.
 - **Counters** (`src/game/counter.ts`, `keepers.ts`, `src/render/bazaar.ts`). Whoever stands behind one is the same person every visit, and remembers you.
 - **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.
-- **The death star** (`src/universe/deathstar.ts`, `lost.ts`, `src/render/battlemoon.ts`, `sunder.ts`, `src/game/ruin.ts`). Systems are still worked out from their address; what has been destroyed is a short list in the save, laid over the top, which is why `restore` can put it all back.
+- **The death star** (`src/universe/deathstar.ts`, `lost.ts`, `src/render/battlemoon.ts`, `sunder.ts`, `src/game/ruin.ts`). Systems are still worked out from their address; what has been destroyed is a short list in the save, laid over the top, which is why `restore` can put it all back. The city inside is `src/render/citadel*.ts` and `deep.ts`, its people `src/game/legionnaires.ts`, orders and tribute `legion.ts`, and the ships that follow you `pursuit.ts`.
+- **Inside the death star** (`src/render/evil-bridge.ts`, `evil-upper.ts`, `evil-decks.ts`, `hats.ts`). The same ship with other rooms: a war bridge, the Black Mile, barracks, a war college, the works of the great gun, and a gallery with a piece of every world you have destroyed. A `post` in a room is a job with one person at it, dressed for it by `src/game/legionnaires.ts`. `tools/evil.mjs` walks through all of it.
 - **Quiet Engines** (`src/universe/breaker.ts`, `src/render/breaker*.ts`, `src/game/doom.ts`). They follow fixed routes from star to star. The scars they leave are cut into the terrain itself.
 - **The story** (`src/universe/saga.ts`, `src/game/saga.ts`, `vault.ts`, `src/render/archive*.ts`). The words are data, and the places in them are picked from wherever you are.
 - **Crew** (`src/universe/hands.ts`, `src/game/hands.ts`, `mates*.ts`). Each has a trade that helps the ship, a past to tell and a place they like to sit. They only ever walk the way they face.
@@ -170,6 +173,8 @@ SHOTS=shots node tools/shot.mjs tools/mischief.mjs street arms car beasts
 SHOTS=shots node tools/shot.mjs tools/gore.mjs scatter rail disc breacher
 SHOTS=shots node tools/shot.mjs tools/war.mjs lock missiles neutral shots flares scoop mayday air helmlock guns shop duel bounty battle flag quiet burn die reload
 SHOTS=shots node tools/shot.mjs tools/deathstar.mjs yard bridge world people ship station engine jump reload restore
+SHOTS=shots node tools/shot.mjs tools/legion.mjs helm list far uproar hunt orders walk armada conquer
+SHOTS=shots node tools/shot.mjs tools/citadel.mjs
 SHOTS=shots node tools/shot.mjs tools/rover.mjs look terran race sea
 SHOTS=shots node tools/shot.mjs tools/beasts.mjs ride
 SHOTS=shots node tools/shot.mjs tools/dive.mjs terran ship,sled

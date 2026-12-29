@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlanetBody } from '../render/planet';
 import { Settlement } from '../render/settlement';
 import type { World } from '../render/world';
-import { BUILD, CLAIM, MOST, PALETTE, REACH, advance, afterRaid, found, heldAlone, jobOf, needs, note, raidReady, raidSize, repairCost, speak, tierName, unfit, who, type Built, type Colony, type Happening } from '../universe/colony';
+import { BUILD, CLAIM, MOST, PALETTE, REACH, advance, afterRaid, found, heldAlone, jobOf, needs, note, raidReady, raidSize, repairCost, speak, unfit, who, type Built, type Colony, type Happening } from '../universe/colony';
 import { SHAPE, into } from '../universe/colonyplan';
 import { encodeAddress } from '../universe/galaxy';
 import type { CitySite } from '../universe/terrain';
@@ -94,25 +94,25 @@ export class Homestead {
     const bad = unfit(body.def);
     if (bad) return bad;
     const have = this.upon(body);
-    if (have) return `${have.name} is on this world already, and one is all the registry allows`;
-    if (!body.terrain) return 'There is nothing here to put a flag in';
+    if (have) return `${have.name} is already on this planet. You can only have one colony per planet`;
+    if (!body.terrain) return 'There is no ground here to build on';
     const d = t1.copy(p).normalize(), h = body.heightAt(d);
-    if (body.def.ocean && h < 3) return 'This is under water some of the time, and the rest of the time it is thinking about it';
-    if (this.taken(p)) return 'Something was here first. The registry is firm about that';
-    if (body.terrain.cityAt(d.x, d.y, d.z, 1.6)) return 'Somebody else’s city starts here';
+    if (body.def.ocean && h < 3) return 'This ground is too close to the water. Go further inland';
+    if (this.taken(p)) return 'Too close to a cave, ruin or other site. Move further away';
+    if (body.terrain.cityAt(d.x, d.y, d.z, 1.6)) return 'Too close to a city. Move further away';
     const R = body.def.radius, side = V().set(0, 1, 0); if (Math.abs(d.y) > 0.9) side.set(1, 0, 0);
     side.cross(d).normalize();
     const fwd = V().crossVectors(d, side), hs = [[5, 0], [-5, 0], [0, 5], [0, -5], [5, 5], [-5, -5]].map(([a, b]) => body.heightAt(t2.copy(d).multiplyScalar(R).addScaledVector(side, a!).addScaledVector(fwd, b!).normalize()));
-    if (Math.max(...hs, h) - Math.min(...hs, h) > 2) return 'Too steep. Find somewhere flatter to start from';
-    if (this.deals.p.credits < CLAIM) return `The registry wants ${cr(CLAIM)}`;
+    if (Math.max(...hs, h) - Math.min(...hs, h) > 2) return 'Too steep. Find flatter ground';
+    if (this.deals.p.credits < CLAIM) return `A claim costs ${cr(CLAIM)} and you do not have enough`;
     return null;
   }
   /** Asked once, it says what it will do. Asked again soon after, it does it. */
   claim(body: PlanetBody, feet: THREE.Vector3, look: THREE.Vector3, now: number): boolean {
     // The charter house goes up a few steps in front, not on anybody's head.
     const p = V().copy(feet).addScaledVector(V().copy(look).addScaledVector(t2.copy(feet).normalize(), -look.dot(t2)).normalize(), 11), why = this.whyNot(body, p);
-    if (why) { this.sure = -1; this.say('Not here', why, true); return false; }
-    if (now > this.sure) { this.sure = now + 9; this.say(`Claim this land for ${cr(CLAIM)}?`, 'Press C again. A charter house will go up in front of you.'); return false; }
+    if (why) { this.sure = -1; this.say('You cannot claim this land', why, true); return false; }
+    if (now > this.sure) { this.sure = now + 9; this.say(`Claim this land for ${cr(CLAIM)}?`, 'Press C again to confirm. The first building goes up in front of you.'); return false; }
     this.sure = -1;
     const P = this.deals.p, d = p.clone().normalize(), up = d, x = V().set(0, 1, 0);
     if (Math.abs(up.y) > 0.9) x.set(1, 0, 0);
@@ -125,7 +125,7 @@ export class Homestead {
     this.settle();
     this.open(body, c);
     this.on.chime();
-    this.on.announce(c.name, `${body.def.name} is on the register, and so are you.`, 7);
+    this.on.announce(c.name, `Your new colony on ${body.def.name}. Press C to build.`, 7);
     this.on.changed();
     return true;
   }
@@ -158,20 +158,20 @@ export class Homestead {
     const inside = (x: number, z: number, r: number) => { const [u, v] = into({ x: b.x, z: b.z, r: this.facing(me) }, x, z); return Math.hypot(Math.max(0, Math.abs(u) - shape.hw), Math.max(0, Math.abs(v) - shape.hd)) < r; };
     const broke = this.deals.p.credits < k.cost, young = s.c.folk.length < k.need;
     const why = s.preview(k.id, b.x, b.z, this.facing(me), (x, z) => this.edge(x, z), broke || young);
-    b.why = young ? `Needs ${k.need} settlers first` : broke ? `Costs ${cr(k.cost)}` : s.c.built.length >= MOST ? 'The registry says that is plenty' : why ?? (inside(me.x, me.z, 0.8) ? 'You are standing in it' : ship.parked && k.id !== 'lamp' && inside(at.x, at.z, ship.radius * 0.7) ? 'The ship is in the way' : null);
+    b.why = young ? `Needs ${k.need} settlers first` : broke ? `Not enough credits: costs ${cr(k.cost)}` : s.c.built.length >= MOST ? 'This colony has the most buildings allowed' : why ?? (inside(me.x, me.z, 0.8) ? 'You are standing in the way' : ship.parked && k.id !== 'lamp' && inside(at.x, at.z, ship.radius * 0.7) ? 'Your ship is in the way' : null);
   }
   /** Doors turn to whoever is building, in eighths, and then however far they have been told. */
   private facing(me: THREE.Vector3) { const b = this.building!; return Math.round(Math.atan2(me.x - b.x, me.z - b.z) / (Math.PI / 4)) * (Math.PI / 4) + b.turn; }
   private edge(x: number, z: number): string | null {
     const s = this.here!, h = s.ground(x, z) + s.c.h, d = s.global(x, 0, z, t1).normalize();
-    if (s.body.def.ocean && h < 1.4) return 'Under water, some of the time';
-    return s.body.terrain?.cityAt(d.x, d.y, d.z, 1.1) ? 'The city would object' : null;
+    if (s.body.def.ocean && h < 1.4) return 'Too close to the water';
+    return s.body.terrain?.cityAt(d.x, d.y, d.z, 1.1) ? 'Too close to a city' : null;
   }
   /** Puts down what is being held up. */
   put(feet: THREE.Vector3): boolean {
     const b = this.building, s = this.here, k = this.choice;
     if (!b || !s) return false;
-    if (b.why) { this.say('Not there', b.why, true); return false; }
+    if (b.why) { this.say('You cannot build there', b.why, true); return false; }
     this.deals.p.credits -= k.cost;
     s.c.built.push({ k: k.id, x: b.x, z: b.z, r: this.facing(s.local(s.body.toLocal(feet, V()), V())), done: this.deals.p.clock + k.time });
     s.sync(this.deals.p.clock);
@@ -181,23 +181,23 @@ export class Homestead {
   /** Mends or takes down whatever is being looked at. */
   undo(): boolean {
     const s = this.here, q = this.building?.aim;
-    if (!s || !q) { this.say('Look at a building first', '', true); return false; }
+    if (!s || !q) { this.say('No building selected', 'Look at a building first.', true); return false; }
     const d = BUILD[q.k];
     if (q.hurt) return this.mend(s.c, q);
-    if (q.k === 'post') { this.say('The charter house stays', 'It is the only thing here with your name on it. In places.', true); return false; }
+    if (q.k === 'post') { this.say('You cannot take down the charter house', 'The colony needs it.', true); return false; }
     s.c.built = s.c.built.filter((o) => o !== q);
     this.deals.earn(Math.round(d.cost / 2));
     s.sync(this.deals.p.clock);
-    this.say(`${d.name} taken down`, `${cr(d.cost / 2)} back for the parts.`);
+    this.say(`${d.name} taken down`, `${cr(d.cost / 2)} refunded.`);
     return true;
   }
   mend(c: Colony, q: Built): boolean {
     const cost = repairCost(q);
-    if (this.deals.p.credits < cost) { this.say(`Repairs cost ${cr(cost)}`, '', true); return false; }
+    if (this.deals.p.credits < cost) { this.say('You cannot afford the repair', `It costs ${cr(cost)}.`, true); return false; }
     this.deals.p.credits -= cost;
     q.hurt = false;
     if (this.here?.c === c) this.here.sync(this.deals.p.clock);
-    this.say(`${BUILD[q.k].name} mended`, cr(cost));
+    this.say(`${BUILD[q.k].name} repaired`, `Cost ${cr(cost)}.`);
     this.on.changed();
     return true;
   }
@@ -211,13 +211,13 @@ export class Homestead {
 
   // ---- Business
 
-  collect(c: Colony) { const n = Math.floor(c.till); c.till -= n; this.deals.earn(n); this.say(`${cr(n)} from ${c.name}`, 'Counted twice, by two different people.'); }
+  collect(c: Colony) { const n = Math.floor(c.till); c.till -= n; this.deals.earn(n); this.say(`Collected ${cr(n)} from ${c.name}`, ''); }
   /** Whether the ship is close enough to load. */
   get loading() { const s = this.on.ship(); return !!this.here && s.parked && this.at(s.pos, 120) === this.here.c; }
   load(c: Colony, good: string) {
     const n = this.deals.stow(good, c.stock[good] ?? 0);
     c.stock[good]! -= n;
-    this.say(n ? `${n} ${GOOD[good]!.name.toLowerCase()} aboard` : 'No room in the hold', '', !n);
+    this.say(n ? `Loaded ${n} ${GOOD[good]!.name.toLowerCase()}` : 'Your hold is full', '', !n);
   }
   rename(c: Colony, name: string) {
     c.name = name.trim().slice(0, 24) || c.name;
@@ -274,9 +274,9 @@ export class Homestead {
   }
   private hear(h: Happening, near: boolean) {
     const { c } = h, far = near ? '' : `${c.name}: `;
-    if (h.kind === 'arrive') { if (near) { this.here!.call(false); this.say(h.text, `${c.folk.length} live here now.`); } }
-    else if (h.kind === 'freight') { if (near) this.here!.call(true); if (near) this.say(h.text, 'It is in the till.'); }
-    else if (h.kind === 'grew') { this.on.announce(h.text, `${h.n} people, and every one of them moved here on purpose.`, 6); this.on.chime(); }
+    if (h.kind === 'arrive') { if (near) { this.here!.call(false); this.say(h.text, ''); } }
+    else if (h.kind === 'freight') { if (near) this.here!.call(true); if (near) this.say(h.text, 'Collect the money from the colony page.'); }
+    else if (h.kind === 'grew') { this.on.announce(h.text, '', 6); this.on.chime(); }
     else if (h.kind === 'leave' || h.kind === 'hungry') this.say(`${far}${h.text}`, needs(c)[0]?.text ?? '', true);
     else if (near) this.say(h.text);
   }
@@ -287,14 +287,14 @@ export class Homestead {
     if (!this.warned.has(c.id)) {
       this.warned.add(c.id);
       c.raid = clock + WARN;
-      this.say(`Raiders are heading for ${c.name}`, near ? 'You have four minutes. Turrets help. So does being in the sky.' : mine ? 'They will be there in four minutes.' : `It is in ${c.system}. They will have to manage.`, true);
+      this.say(`Raiders are heading for ${c.name}`, near ? 'They arrive in four minutes. Build turrets, or take off and shoot them down.' : mine ? 'They arrive in four minutes. Go there to help.' : `They arrive in four minutes, in ${c.system}.`, true);
       note(c, 'Somebody on the radio said "nice place you have there"');
       return;
     }
     this.warned.delete(c.id);
     if (!near) {
       const held = heldAlone(c), text = afterRaid(c, held, raidSize(c), clock);
-      this.say(held ? `${c.name} saw the raiders off` : `${c.name} was raided`, text, !held);
+      this.say(held ? `${c.name} fought off the raiders` : `${c.name} was raided`, text, !held);
       return;
     }
     this.raid = { c, until: clock + STAY, ids: [], hit: 7, wrecked: 0, live: true, began: false, foes: raidSize(c) + 1, on: '', was: V(), bend: V() };
@@ -311,7 +311,7 @@ export class Homestead {
       const side = V().set(0, 1, 0).cross(up).normalize(), at = mid.clone().addScaledVector(up, 520), from = at.clone().addScaledVector(side, 2600).addScaledVector(up, 900);
       const them = t.raise({ faction: PIRATE_SIDE, classes: Array(R.foes).fill('interceptor'), at: from, from: 'here', against: 'player', hold: true });
       R.ids = them.map((c) => c.id);
-      this.on.announce('Raiders', `${R.ids.length} of them, over ${R.c.name}. Take off, or trust the turrets.`, 5);
+      this.on.announce(`Raiders are attacking ${R.c.name}`, 'Take off and shoot them down, or let the turrets fight.', 5);
       if (!R.ids.length) return this.finish(true);
     }
     // They circle over the roofs, and the roofs are on a world that does not hold still.
@@ -345,7 +345,7 @@ export class Homestead {
         if (this.raid !== R || R.wrecked >= raidSize(R.c) + 1) return;
         q.hurt = true;
         R.wrecked++;
-        this.say(`They hit the ${BUILD[q.k].name.toLowerCase()}`, `Mending it will cost ${cr(repairCost(q))}.`, true);
+        this.say(`Raiders damaged the ${BUILD[q.k].name.toLowerCase()}`, `Repairing it costs ${cr(repairCost(q))}.`, true);
       });
     }
   }
@@ -354,8 +354,8 @@ export class Homestead {
     this.raid = null;
     if (this.here) this.here.aim = null;
     const text = afterRaid(R.c, won, 0, this.deals.p.clock);
-    if (won) { const gift = 150 * R.foes + R.c.folk.length * 12; this.deals.earn(gift); this.on.announce(`${R.c.name} is still here`, `The whole ${tierName(R.c.folk.length).toLowerCase()} came out to cheer, and somebody passed a hat: ${cr(gift)}.`, 6); }
-    else this.say('The raiders have what they came for', text, true);
+    if (won) { const gift = 150 * R.foes + R.c.folk.length * 12; this.deals.earn(gift); this.on.announce(`You saved ${R.c.name}`, `The settlers gave you ${cr(gift)}.`, 6); }
+    else this.say(`The raiders robbed ${R.c.name}`, text, true);
     this.on.changed();
   }
   get besieged() { return this.raid?.began ? this.raid.c : null; }

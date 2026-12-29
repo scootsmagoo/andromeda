@@ -9,7 +9,7 @@ import type { World } from './world';
 /** Metres. The command ship stands on the top of it like a tower. */
 export const MOON = 11_000;
 /** How far below the middle of the ship the skin of the moon is. */
-const SEAT = 210;
+export const SEAT = 210;
 /** The dish: which way it looks in the ship's axes, how wide as an angle, and how deep. */
 const TILT = 0.52, WIDE = 0.37, DEEP = 1700;
 const RIM = MOON * Math.sin(WIDE), LIP = MOON * Math.cos(WIDE), GATHER = LIP + 3400, NODES = 8;
@@ -137,7 +137,7 @@ export class BattleMoon {
   /** How full the dish is, 0 to 1. */
   charge = 0;
   /** The shot: where it lands in system space, how much of it there is, and how far along the way it has got, 0 to 1. */
-  shot: { to: THREE.Vector3; power: number; reach: number } | null = null;
+  shot: { to: THREE.Vector3; power: number; reach: number; /** It leaves for somewhere else at the end of that. */ away?: boolean } | null = null;
   alarm = 0;
   private group: Floating;
   private fx: Floating;
@@ -149,7 +149,7 @@ export class BattleMoon {
   private trash: { dispose(): void }[] = [];
   private nodes: THREE.Vector3[] = [];
 
-  constructor(private world: World, private ship: { pos: THREE.Vector3; quat: THREE.Quaternion }) {
+  constructor(private world: World, private ship: { pos: THREE.Vector3; quat: THREE.Quaternion; /** The camera is somewhere under the skin. */ deep?: boolean }) {
     const lit = world.lit, mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.32 }), lit, {
       key: 'battlemoon', uniforms: this.u,
       vertPars: `attribute float aK; attribute vec3 aL;\n#ifdef USE_INSTANCING\nattribute float aT;\n#endif\n${PARS}`,
@@ -208,7 +208,7 @@ export class BattleMoon {
     this.follow();
     this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat);
     const d = cam.distanceTo(this.centre), c = this.charge, s = this.shot, T = this.time.value, G = this.u.uGlow.value;
-    this.fine.visible = d < 90e3;
+    this.fine.visible = d < 90e3; this.group.visible = this.fx.visible = !this.ship.deep;
     this.u.uCharge.value += (Math.max(c, s ? s.power : 0) - this.u.uCharge.value) * (dt ? 1 - Math.exp(-dt * 5) : 1);
     this.u.uAlarm.value += (this.alarm - this.u.uAlarm.value) * (1 - Math.exp(-dt * 2));
     this.beams.reset(); this.lights.reset();
@@ -225,6 +225,7 @@ export class BattleMoon {
     if (s && s.power > 0) {
       const to = V().copy(s.to).sub(this.centre).applyQuaternion(qi.copy(this.quat).invert());
       this.beams.add(F, to, 250 * (0.4 + 0.6 * s.power) * clamp(1 + to.length() / 3e6, 1, 1.6), s.power * beat, s.reach, 9.1);
+      if (s.away && s.reach >= 1) { const g = 30 * s.power; this.lights.add(to.x, to.y, to.z, 16e3, G.r * g + g * 0.3, G.g * g + g * 0.3, G.b * g + g * 0.3); }
     }
     // Riding lights round the waist and one on each pole, for anybody who has not noticed.
     if (d < 1.2e6) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, r = MOON + 120; this.lights.add(Math.sin(a) * r, 0, Math.cos(a) * r, 260, 5, i % 2 ? 0.7 : 5, i % 2 ? 0.4 : 5.4, 1.05 + i * 0.07); }

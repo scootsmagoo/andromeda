@@ -15,6 +15,20 @@ function street() {
 }
 
 describe('people in the way', () => {
+  it('stop at a wall, but are left alone if they fell inside something', () => {
+    const run = (x1: number) => {
+      const { falls, who, go, patch } = street(), at = new THREE.Vector3(); let far = -9;
+      // Solid from x1 on to 40, and out by the near side.
+      falls.wall = (p) => { if (p.x > x1 && p.x < 40) p.x = x1; };
+      falls.throw(who, 9, 0, 3, 3);
+      go(4, () => { if (who.hit?.rag) for (let i = 0; i < 15; i++) far = Math.max(far, who.hit.rag.at(i, at).x); });
+      patch.to(who.p, at);
+      return { far, start: at.x };
+    };
+    const w = run(4.5); expect(w.far).toBeLessThan(4.95);
+    const c = run(-20); expect(c.far).toBeGreaterThan(c.start); expect(c.far).toBeLessThan(30);
+  });
+
   it('fly, lie, sit up, get up and go back to what they were doing', () => {
     const { falls, who, said, go, sim, patch } = street(), was: string[] = [], v = new THREE.Vector3();
     falls.throw(who, 9, 4, 3, 3);

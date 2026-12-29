@@ -112,10 +112,10 @@ export class Combat {
     };
     this.ord.onSpoil = (shot, how, _at, by) => {
       const mine = shot.by === 'player', atMe = by === 'player';
-      if (mine && how === 'flare') this.say('It went for the flares', 'Try again, closer', 'bad');
-      else if (mine) this.say('They shot the missile down', '', 'bad');
-      else if (atMe && how === 'flare') { this.say('Fooled it', '', 'good'); this.audio.confirm(); }
-      else if (atMe) { this.say('Shot it down', 'That was the missile', 'good'); this.audio.strike(true); }
+      if (mine && how === 'flare') this.say('Missile missed: it hit their flares', 'Fire from closer.', 'bad');
+      else if (mine) this.say('They shot down your missile', '', 'bad');
+      else if (atMe && how === 'flare') { this.say('Missile dodged', '', 'good'); this.audio.confirm(); }
+      else if (atMe) { this.say('Incoming missile shot down', '', 'good'); this.audio.strike(true); }
     };
   }
   /** 1 at the ear to 0 far off. Space is quiet, but the speakers help. */
@@ -225,7 +225,7 @@ export class Combat {
   private aimLock(dt: number, from: THREE.Vector3, on: boolean) {
     const L = this.lock, foe = on ? this.foe : null, k = L.k, what = L.update(dt, from, nose, foe && !foe.adrift ? foe : null, this.orbs);
     if (what === 'made') { this.audio.lockOn(); if (foe && !foe.hostile) this.onLock(foe); }
-    else if (what === 'lost') { this.audio.lockOff(); if (foe && foe.hull > 0) this.say('Lock lost', L.state === 'hidden' ? 'Something large is in the way' : 'Keep them in front', 'bad'); }
+    else if (what === 'lost') { this.audio.lockOff(); if (foe && foe.hull > 0) this.say('Lock lost', L.state === 'hidden' ? 'Something is blocking the view' : 'Keep the enemy in front', 'bad'); }
     else if (L.k > k && L.k < 1 && (this.tick -= dt) <= 0) { this.tick = 0.17 - 0.11 * L.k; this.audio.lockTick(L.k); }
     else if (L.k >= 1 && foe?.hostile && (this.tick -= dt) <= 0) { this.tick = 1.1; this.audio.lockHum(); }
   }
@@ -240,11 +240,11 @@ export class Combat {
   }
   private pop(craft: PlayerCraft, f: Flight, me: Body) {
     if (this.flareGap > 0) return;
-    if (this.flares <= 0) { this.audio.dry(); this.flareGap = 0.3; this.say('No flares left', `One more in ${Math.ceil(FLARES.every - this.flareT)} s`, 'bad'); return; }
+    if (this.flares <= 0) { this.audio.dry(); this.flareGap = 0.3; this.say('No flares left', `Next one in ${Math.ceil(FLARES.every - this.flareT)} s`, 'bad'); return; }
     this.flares--; this.flareGap = FLARES.gap;
     const n = this.inbound.length, got = this.ord.flare(Object.assign(this.tail, { id: me.id, side: me.side, pos: me.pos, vel: me.vel, radius: craft.radius }), a.set(0, -0.25, 1).normalize().applyQuaternion(f.quat).clone(), 7);
     this.audio.flares();
-    if (n) this.say(got ? 'It is looking at the flares' : 'It is still coming', got ? '' : 'Turn hard', got ? 'good' : 'bad');
+    if (n) this.say(got ? 'The missile is following the flares' : 'The missile is still coming', got ? '' : 'Turn hard', got ? 'good' : 'bad');
   }
   private tail = {} as Body;
 
@@ -429,7 +429,7 @@ export class Combat {
     if (fit.missiles <= 0) {
       this.audio.dry();
       this.reload = 0.4;
-      if (!marked) this.say('Missile rack empty', `Printing one: ${Math.ceil((1 - this.print) * PRINT.every)} s. Any port fills it`, 'bad');
+      if (!marked) this.say('No missiles left', `Next one in ${Math.ceil((1 - this.print) * PRINT.every)} s. Dock at any port for a full rack`, 'bad');
       return;
     }
     const homing = !!foe && (marked || (foe === this.lock.of && this.lock.on));
@@ -440,8 +440,8 @@ export class Combat {
     this.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: at, vel: f.vel.clone(), dir: homing ? V().set(side * fan, marked ? (Math.random() - 0.3) * 0.4 : -0.03, -1).normalize().applyQuaternion(f.quat) : V().set(0, 0, -1).applyQuaternion(f.quat), damage: MISSILE.damage * punch, range: MISSILE.range * 1.2, speed: MISSILE.speed, target: homing ? foe : null, locked: homing, turn: MISSILE.turn, css: SHOT_CSS.missile });
     this.audio.shot('missile', 1, true);
     this.shake = Math.max(this.shake, 0.16);
-    if (!homing) this.say('No lock: flying straight', !foe ? 'T picks out a ship' : this.lock.state === 'far' ? 'Too far to lock. Get within 9 km' : this.lock.state === 'hidden' ? 'Something large is in the way' : 'Keep them in front until it says locked', 'bad');
-    else if (!marked) this.say('Missile away', '', 'plain', 1.1);
+    if (!homing) this.say('No lock, so the missile flies straight', !foe ? 'Press T to select a ship' : this.lock.state === 'far' ? 'Too far to lock. Get within 9 km' : this.lock.state === 'hidden' ? 'Something is blocking the view' : 'Keep the enemy in front until it says locked', 'bad');
+    else if (!marked) this.say('Missile fired', '', 'plain', 1.1);
   }
   private turrets(dt: number, craft: PlayerCraft, f: Flight, foe: Foe | null, punch: number, free: boolean) {
     if (!craft.turrets.length) return;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lerp, saturate, smoothstep, type Rgb } from '../../core/math';
+import { lerp, smoothstep, type Rgb } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
 import { BroodView, sculpt, type BeastKind } from '../../render/brood-body';
 import { buildNest, Lie, type Burrow, type NestBuild } from '../../render/nest-look';
@@ -72,7 +72,7 @@ class NestPlace implements Place {
 
   private wake() {
     this.calm = 0; if (this.angry || this.over || !this.brood) return; this.angry = true; const c = this.c, w = c.walker; for (const h of this.holes) h.next = Math.min(h.next, 2.5);
-    if (!this.met) { this.met = true; c.announce(this.site.name, `${this.left} burrows, and somebody home in all of them`, 4.5); c.audio.beast('roar', 0.7, 1.3); if (!c.pack.count('bomb')) c.say('Close the burrows', 'Shoot them until they fall in. A blasting charge is quicker'); else c.say('Close the burrows', 'A blasting charge will do it. So will shooting them'); }
+    if (!this.met) { this.met = true; c.announce(this.site.name, `Close all ${this.left} burrows to clear the nest`, 4.5); c.audio.beast('roar', 0.7, 1.3); if (!c.pack.count('bomb')) c.say('Close the burrows', 'Shoot each one until it collapses. A blasting charge is quicker.'); else c.say('Close the burrows', 'Set a blasting charge at each one, or shoot it until it collapses.'); }
     if (w && !c.armed.drawn && c.armed.kit.owned.length) c.armed.draw(true, w);
   }
   private struck(h: Hole, n: number, at: V3, dir: V3) {
@@ -81,11 +81,11 @@ class NestPlace implements Place {
   private collapse(h: Hole) {
     const { c, N, T } = this, p = h.b.pos; h.hp = 0; h.fall = 1; c.done(this.site, h.b.id); h.mesh.geometry = N!.ruin; this.quake = 1;
     for (let i = 0; i < 7; i++) T.dust(a.set(p.x + Math.cos(i) * 1.2, p.y + 0.3 + i * 0.25, p.z + Math.sin(i) * 1.2), UP, 2.6); T.crumble(a.copy(p).setY(p.y + 1.2), UP, 2.4, [0.2, 0.13, 0.08]); T.mince(a.copy(p).setY(p.y + 0.8), UP, [0.4, 0.24, 0.05], 1.2); this.host.boom(p, 0.55); c.audio.beast('die', this.host.near(p), 1.6);
-    const left = this.left; if (left) { c.say('Burrow closed', left === 1 ? 'One to go' : `${left} to go`); for (let i = 0; i < 2; i++) this.out(h, 'skitter'); return; }
-    if (this.site.tier === 3 && !this.mum) { c.announce('Something under the larder', 'It has been listening', 4); c.audio.doom(); this.calm = -4; } else this.won();
+    const left = this.left; if (left) { c.say('Burrow closed', `${left} to go`); for (let i = 0; i < 2; i++) this.out(h, 'skitter'); return; }
+    if (this.site.tier === 3 && !this.mum) { c.announce('Something big is coming', 'It will dig its way out near the larder', 4); c.audio.doom(); this.calm = -4; } else this.won();
   }
   private won() {
-    if (this.over) return; const { c, site } = this; this.over = true; this.angry = false; c.done(site, 'clear'); c.announce('Nest cleared', this.mum ? 'All of it, and her' : 'What they dragged home is yours', 5); c.audio.discover(); c.found(site, 'Closed, by you');
+    if (this.over) return; const { c, site } = this; this.over = true; this.angry = false; c.done(site, 'clear'); c.announce('Nest cleared', 'Open the larder for your reward', 5); c.audio.discover(); c.found(site, 'Closed, by you');
   }
   /** One more, out of a hole, at some speed. */
   private out(h: Hole, kind: BeastKind) {
@@ -120,7 +120,7 @@ class NestPlace implements Place {
     if (!this.over && feet) { for (const h of this.holes) if (h.hp > 0 && h.b.pos.distanceTo(feet) < WAKE * 0.5) this.wake(); if (far < WAKE || B.hunting) this.wake(); }
     if (this.angry) { this.calm += dt; if (far < CARE) { if (far < 45) this.calm = Math.min(this.calm, 1); this.waves(dt); } else if (this.calm > 12) { this.angry = false; for (const x of B.all) if (x.state !== 'dead') { x.aware = 0; x.state = 'idle'; x.goal.copy(x.home); } } }
     // The last of it. She does not use a door.
-    if (!this.over && !this.left && this.site.tier === 3 && !this.mum && feet && far < CARE) { this.calm += dt; this.quake = 1; if (Math.random() < dt * 9) this.T.dust(a.set((Math.random() - 0.5) * 6, N.plan.larder.y + 0.2, (Math.random() - 0.5) * 6), UP, 2); if (this.calm > 0) { const at = a.copy(N.plan.larder).setZ(N.plan.larder.z + 2.2).clone(); at.y = this.lie.at(at.x, at.z); this.mum = B.add({ id: 'mum', kind: 'mother', at, den: 0, up: UP, size: 0.82 }, true); this.T.blast(at, UP, 1.4); for (let i = 0; i < 10; i++) this.T.dust(b.set(at.x + Math.cos(i) * 2, at.y + 0.4, at.z + Math.sin(i) * 2), UP, 3.4); this.host.boom(at, 1); this.host.voice('roar', at, 2.6); this.mum.rig.now.crouch = 2.2; c.announce('Brood mother', 'All of this was hers', 4); } }
+    if (!this.over && !this.left && this.site.tier === 3 && !this.mum && feet && far < CARE) { this.calm += dt; this.quake = 1; if (Math.random() < dt * 9) this.T.dust(a.set((Math.random() - 0.5) * 6, N.plan.larder.y + 0.2, (Math.random() - 0.5) * 6), UP, 2); if (this.calm > 0) { const at = a.copy(N.plan.larder).setZ(N.plan.larder.z + 2.2).clone(); at.y = this.lie.at(at.x, at.z); this.mum = B.add({ id: 'mum', kind: 'mother', at, den: 0, up: UP, size: 0.82 }, true); this.T.blast(at, UP, 1.4); for (let i = 0; i < 10; i++) this.T.dust(b.set(at.x + Math.cos(i) * 2, at.y + 0.4, at.z + Math.sin(i) * 2), UP, 3.4); this.host.boom(at, 1); this.host.voice('roar', at, 2.6); this.mum.rig.now.crouch = 2.2; c.announce('Brood mother', 'Kill it to clear the nest', 4); } }
     B.update(dt, c.time); B.draw(b.copy(feet ?? V(999)));
     if (feet) this.eggs.update(dt, feet, c.walker?.speed ?? 0);
     this.quake = Math.max(0, this.quake - dt * 0.8); if (this.quake > 0.2 && far < 30) c.shake(0.12 * this.quake);
@@ -131,9 +131,9 @@ class NestPlace implements Place {
 
   acts(planet: V3): Act[] {
     const N = this.N, B = this.brood, { c, site, seat } = this; if (!N || !B || !c.feet) return []; const feet = seat.local(planet, V()); if (Math.hypot(feet.x, feet.z) > 45) return []; const out: Act[] = [], g = (p: V3) => seat.global(p.x, p.y, p.z, V());
-    for (const h of this.holes) if (h.hp > 0 && h.b.pos.distanceTo(feet) < h.b.r + 2.4 && !this.charges.some((q) => q.hole === h)) { const d = feet.clone().sub(h.b.pos).setY(0).normalize(), p = h.b.pos.clone().addScaledVector(d, h.b.r + 0.1); p.y = this.lie.at(p.x, p.z) + 0.12; out.push({ key: h.b.id, pos: g(p), reach: 2.6, label: 'Set a blasting charge', hold: 0.8, off: c.pack.count('bomb') ? null : 'No blasting charges. Shooting it works too', do: () => { if (!c.pack.take('bomb', 1)) return; const m = new THREE.Mesh(N.charge, N.mat); m.position.copy(p); N.group.add(m); this.charges.push({ hole: h, mesh: m, t: 4, beep: 0 }); c.audio.reload(); c.say('Four seconds', 'Be somewhere else'); this.wake(); } }); }
-    if (!c.has(site, 'larder') && N.plan.larder.distanceTo(feet) < 3.5) out.push({ key: 'larder', pos: g(N.plan.larder), reach: 2.4, label: 'Open the larder', hold: 1, off: this.over ? null : 'Not with the burrows still open', do: () => { c.done(site, 'larder'); c.loot(site, site.tier > 1 ? 'hoard' : 'locker', 71, 'What they dragged home'); c.loot(site, 'nest', 72, 'And what they made themselves'); } });
-    const by = N.plan.body; if (by && by.pos.distanceTo(feet) < 3) { const had = c.has(site, 'visitor'), L = new Rng(site.seed ^ 77).pick(LOGS); out.push({ key: 'visitor', pos: g(by.pos), reach: 2, label: had ? 'Read the log again' : 'Go through the pockets', hold: had ? 0 : 0.7, do: () => { if (!had) { c.done(site, 'visitor'); c.loot(site, 'body', 73, 'They will not miss it'); } c.read(L.title, L.text); } }); }
+    for (const h of this.holes) if (h.hp > 0 && h.b.pos.distanceTo(feet) < h.b.r + 2.4 && !this.charges.some((q) => q.hole === h)) { const d = feet.clone().sub(h.b.pos).setY(0).normalize(), p = h.b.pos.clone().addScaledVector(d, h.b.r + 0.1); p.y = this.lie.at(p.x, p.z) + 0.12; out.push({ key: h.b.id, pos: g(p), reach: 2.6, label: 'Set a blasting charge', hold: 0.8, off: c.pack.count('bomb') ? null : 'You have no blasting charges. Shoot the burrow instead', do: () => { if (!c.pack.take('bomb', 1)) return; const m = new THREE.Mesh(N.charge, N.mat); m.position.copy(p); N.group.add(m); this.charges.push({ hole: h, mesh: m, t: 4, beep: 0 }); c.audio.reload(); c.say('Charge set', 'It goes off in 4 seconds. Get clear.'); this.wake(); } }); }
+    if (!c.has(site, 'larder') && N.plan.larder.distanceTo(feet) < 3.5) out.push({ key: 'larder', pos: g(N.plan.larder), reach: 2.4, label: 'Open the larder', hold: 1, off: this.over ? null : 'Close all the burrows first', do: () => { c.done(site, 'larder'); c.loot(site, site.tier > 1 ? 'hoard' : 'locker', 71, 'Larder'); c.loot(site, 'nest', 72, 'Nest'); } });
+    const by = N.plan.body; if (by && by.pos.distanceTo(feet) < 3) { const had = c.has(site, 'visitor'), L = new Rng(site.seed ^ 77).pick(LOGS); out.push({ key: 'visitor', pos: g(by.pos), reach: 2, label: had ? 'Read the log again' : 'Go through the pockets', hold: had ? 0 : 0.7, do: () => { if (!had) { c.done(site, 'visitor'); c.loot(site, 'body', 73, 'Body'); } c.read(L.title, L.text); } }); }
     out.push(...this.eggs.acts(feet, g));
     for (const x of B.all) if (x.state === 'dead' && !x.picked && x.t > 0.8 && x.rig.lost.size < 6 && x.rig.pos.distanceTo(feet) < 2.4 + x.rig.ride * 0.6) out.push({ key: `b${x.id}`, pos: g(x.rig.pos), reach: 2.3 + x.rig.ride * 0.6, label: YIELD[x.kind].label, hold: 0.5, do: () => { x.picked = true; const got: { id: string; n: number }[] = [], r = new Rng(hash32(site.seed, (x.age * 100) | 0)); for (const [id, p, lo, hi] of YIELD[x.kind].items) if (r.chance(p)) got.push({ id, n: r.int(lo, hi) }); c.audio.splat(0.7); c.audio.confirm(); c.say(STATS[x.kind].name, c.pack.loot({ items: got, credits: 0, arm: null })); } });
     return out;
@@ -153,7 +153,7 @@ class NestPlace implements Place {
   private turned(t: Target): Target { const S = this.seat, m = V(); return { key: t.key, r: t.r, get dead() { return t.dead; }, meek: t.meek, get mid() { return S.global(t.mid.x, t.mid.y, t.mid.z, m); }, blow: (w) => t.blow({ ...w, dir: S.dirLocal(w.dir, V()), at: S.local(w.at, V()) }) }; }
   collide(p: V3, r: number) { const N = this.N; if (!N || p.distanceToSquared(this.seat.origin) > 1600) return; const l = this.seat.local(p, a), x = l.x, z = l.z; for (const h of this.holes) if (l.y < h.b.pos.y + (h.hp > 0 ? 2.6 : 0.5) * h.b.size) this.shoulder(l, h.b.pos.x, h.b.pos.z, h.b.size * (h.hp > 0 ? 1.55 : 0.4) + r); for (const q of N.plan.posts) if (l.y < this.lie.at(q.x, q.z) + 3) this.shoulder(l, q.x, q.z, q.r + r); this.shoulder(l, 0, 0, 0.55 + r); if (Math.abs(l.x - x) + Math.abs(l.z - z) > 1e-5) this.seat.global(l.x, l.y, l.z, p); }
   blocked(p: V3) { if (!this.N || p.distanceToSquared(this.seat.origin) > 1600) return false; const l = this.seat.local(p, a); return this.holes.some((h) => h.hp > 0 && l.distanceTo(h.mark.mid) < h.mark.r); }
-  scan(planet: V3) { if (planet.distanceTo(this.seat.origin) > 300) return null; return this.over ? 'An old nest. Nobody is in' : `${this.left || 'Several'} burrows, warm. ${saturate(this.site.tier / 3) === 1 ? 'Something large underneath' : 'They have noticed the scan'}`; }
+  scan(planet: V3) { if (planet.distanceTo(this.seat.origin) > 300) return null; return this.over ? 'Cleared nest' : `${this.left || 'Several'} burrows still open${this.site.tier === 3 ? '. Something large underneath' : ''}`; }
   dispose() {
     this.fight.dispose(); this.brood?.dispose(); for (const o of this.anchors) this.c.world.fx.remove(o); if (this.N) { this.body.group.remove(this.N.group); this.N.dispose(); }
   }

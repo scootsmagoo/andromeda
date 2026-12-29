@@ -53,7 +53,7 @@ describe('worlds that are gone', () => {
   });
   it('are asked about first, and held against you after', () => {
     const lived = settled.flatMap((s) => s.planets.filter((p) => p.cities.length).map((p) => ({ p, holder: s.civ.faction!.id })))[0]!, empty = settled[0]!.planets.find((p) => !souls(p))!;
-    expect(souls(lived.p)).toBeGreaterThan(1000); expect(warning(lived.p, null, 1)).toContain('people live there'); expect(warning(empty, null, 0)).toContain('Nobody lives there');
+    expect(souls(lived.p)).toBeGreaterThan(1000); expect(warning(lived.p, null, 1)).toContain('People live there'); expect(warning(empty, null, 0)).toContain('Nobody lives there');
     expect(warning(lived.p, 'Port Murk', 0)).toContain('Port Murk');
     expect(Math.min(...outrage(lived.p, lived.holder))).toBe(outrage(lived.p, lived.holder)[lived.holder]);
     expect(Math.max(...outrage(lived.p, lived.holder))).toBeLessThan(Math.min(...outrage(empty)));

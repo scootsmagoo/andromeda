@@ -30,6 +30,6 @@ export class Pack {
     }
     for (const { id, n } of l.items) { this.add(id, n); said.push(n > 1 ? `${ITEM[id]!.name} x${n}` : ITEM[id]!.name); }
     if (l.credits) { this.on.earn(l.credits); said.push(cr(l.credits)); }
-    return said.join(', ') || 'Nothing but dust';
+    return said.join(', ') || 'Nothing useful';
   }
 }

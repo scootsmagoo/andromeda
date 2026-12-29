@@ -26,7 +26,7 @@ export async function play(page, shot, base) {
     /** Holds a key or mouse button (KeyE, Mouse0) down for a while. */
     window.keep = async (c, secs, each) => { g.input.fake(c, true); await run(secs, 1 / 30, each); g.input.fake(c, false); await run(0.04); };
     window.toasts = () => [...document.querySelectorAll('.hud-toast')].map((e) => e.textContent);
-    window.prompts = () => document.querySelector('.hud-prompts, .hud-keys')?.textContent ?? '';
+    window.prompts = () => document.querySelector('.hud-prompt')?.textContent ?? '';
     /** Turns the planet until the sun stands `want` high (sine) over a direction. */
     window.hour = (b, d, want) => { let best = 0, bm = 9; for (let i = 0; i < 90; i++) { w.spinPlanets(g.time + (i / 90) * b.def.day); const u = d.clone().normalize().applyQuaternion(b.quat).dot(b.sunDir); if (Math.abs(u - want) < bm) { bm = Math.abs(u - want); best = (i / 90) * b.def.day; } } g.time += best; w.spinPlanets(g.time); };
     window.level = (d, p) => { const u = g.walker.on.body ? p.clone().normalize() : new V(0, 1, 0); return d.clone().addScaledVector(u, -d.dot(u)).normalize(); };

@@ -86,6 +86,8 @@ export class Room {
   }
   lamp(x: number, y: number, z: number, c: Rgb, p: number, r = 12) { this.lamps.push({ x, y, z, c, p, r }); }
   walk(x: number, z: number, dx: number, dz: number, len = 0) { this.walks.push({ x, z, dx, dz, len }); }
+  /** Somebody's place of work: where they are, which way they face, what they are for, and whether they get a chair. */
+  post(job: string, x: number, z: number, dx: number, dz: number, sit = false, y?: number) { this.walks.push({ x, z, dx, dz, len: 0, y, post: job, sit }); }
   floor(x0: number, x1: number, z0: number, z1: number, h = 9, y = 0) { this.floors.push({ x0, x1, z0, z1, y, h }); }
 
   /** Four walls, a floor and a ceiling seen from inside. Doors are cut per side: [middle, width, height, sill]. */

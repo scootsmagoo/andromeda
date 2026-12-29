@@ -3,7 +3,7 @@ import { SHAPES, Serpent, serpentGeo } from '../../render/serpent';
 import type { DeepPlan } from '../../universe/deepplan';
 import type { Quarry } from '../munitions';
 import { V, type V3 } from './open';
-import { preyOf, type SeaPlace, type Swimmer } from './sea';
+import { preyOf, suited, type SeaPlace, type Swimmer } from './sea';
 
 export type Temper = 'sleep' | 'stir' | 'circle' | 'look' | 'tell' | 'lunge' | 'past' | 'settle' | 'leave' | 'gone';
 /** Where it lies when it is lying down, metres from the middle. */
@@ -17,14 +17,14 @@ export class Leviathan {
   body: Serpent | null = null; mood: Temper = 'sleep'; readonly nose = V(); private dir = V(1, 0, 0); private v = 0; private clock = 0; private swum = 0; private aim = V(); private hit = false; private spin: 1 | -1 = 1; private voice = 4; private missed = 0;
   /** 0 fast asleep to 1 not. */ nerve = 0; /** 0 calm to 1 not at all. */ cross = 0; private hidden = 0; private wait = 0; private met = false; private sore = 0; private rimmed = false;
   /** What it lights up on its way past: one off the chin and two along the back. */ readonly lamps: { pos: V3; rgb: [number, number, number]; reach: number }[] = [0, 1, 2].map((i) => ({ pos: V(), rgb: [0, 0, 0], reach: i ? 26 : 34 }));
-  readonly quarry: Quarry; readonly most: number; hp: number;
+  private light: [number, number, number]; readonly quarry: Quarry; readonly most: number; hp: number;
   constructor(private p: SeaPlace & Swimmer, private P: DeepPlan, private tier: 1 | 2 | 3, private o: { seed: number; woke(): void; looked(): void; gone(): void; rim(): void }) {
-    this.hp = this.most = tier > 2 ? 1500 : 1100; this.spin = o.seed & 1 ? 1 : -1;
+    this.light = suited(p.body, SHAPES.leviathan.light); this.hp = this.most = tier > 2 ? 1500 : 1100; this.spin = o.seed & 1 ? 1 : -1;
     this.quarry = preyOf({ place: p, r: 3.4, dead: () => !this.body || this.mood === 'gone', mid: () => this.nose, near: (q) => this.body!.near(q).d, ray: (q, d, m) => { const h = this.body!.ray(q, d, m); return h ? { t: h.t, head: h.i < 2 } : null; }, blow: (q, at, head) => this.wound(q.damage, at, head) });
   }
   get awake() { return this.mood !== 'sleep' && this.mood !== 'gone'; }
   *build(): Generator<void, void> {
-    const g = yield* serpentGeo(SHAPES.leviathan); if (this.p.over) return; this.body = new Serpent(this.p.body.lit, this.p.c.world.tex.detail, g, SHAPES.leviathan, this.p.group); this.lie();
+    const g = yield* serpentGeo(SHAPES.leviathan); if (this.p.over) return; this.body = new Serpent(this.p.body.lit, this.p.c.world.tex.detail, g, { ...SHAPES.leviathan, light: this.light }, this.p.group); this.lie();
   }
   /** Round the stone, chin on tail. */
   private lie() { const e = this.body!, y = this.P.floor + 3.1, pts: V3[] = []; for (let i = 0; i < 90; i++) { const a = -this.spin * i * 0.062, q = BED + i * 0.03; pts.push(V(Math.cos(a) * q, y - 0.4 * Math.min(1, i / 30) + (i > 70 ? 0.6 : 0), Math.sin(a) * q)); } this.nose.copy(pts[0]!); this.dir.copy(pts[0]!).sub(pts[1]!).normalize(); e.along(pts); this.v = 0; }
@@ -70,7 +70,7 @@ export class Leviathan {
     if (this.v > 9 && Math.random() < dt * 20) p.bubble(V().copy(this.nose).addScaledVector(this.dir, -4), 3, 2, 0.04);
   }
   private shine() {
-    const e = this.body!, S = this.p.seat, c = SHAPES.leviathan.light; [0, 8, 15].forEach((n, i) => { const l = this.lamps[i]!, s = e.spine[n]!, o = i ? V(0, 5, 0) : V().copy(this.dir).multiplyScalar(5).setY(this.dir.y * 5 - 3), run = e.pulse < 0 ? 0 : 5 * Math.exp(-(((1 - n / 25 - e.pulse) / 0.12) ** 2)), k = this.gone0 ? 0 : (i ? 3 : 5) * (0.5 + 0.6 * Math.min(2, e.glow) + run); S.global(s.x + o.x, s.y + o.y, s.z + o.z, l.pos); for (let j = 0; j < 3; j++) l.rgb[j] = c[j]! * k; });
+    const e = this.body!, S = this.p.seat, c = this.light; [0, 8, 15].forEach((n, i) => { const l = this.lamps[i]!, s = e.spine[n]!, o = i ? V(0, 5, 0) : V().copy(this.dir).multiplyScalar(5).setY(this.dir.y * 5 - 3), run = e.pulse < 0 ? 0 : 5 * Math.exp(-(((1 - n / 25 - e.pulse) / 0.12) ** 2)), k = this.gone0 ? 0 : (i ? 3 : 5) * (0.5 + 0.6 * Math.min(2, e.glow) + run); S.global(s.x + o.x, s.y + o.y, s.z + o.z, l.pos); for (let j = 0; j < 3; j++) l.rgb[j] = c[j]! * k; });
   }
   private get gone0() { return this.mood === 'gone'; }
   /** A point ahead of it on a ring. */

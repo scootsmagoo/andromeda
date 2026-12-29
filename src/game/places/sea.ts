@@ -5,7 +5,9 @@ import type { Livery } from '../../render/stationkit';
 import type { Look } from '../../render/openkit';
 import { Growth, growMat, rockGeo, seaLook, seaRockMat, settle, strew, type RockUniforms, type SeaLook, type Sown } from '../../render/seakit';
 import { Bulk, type P3 } from '../../universe/bulk';
+import { clamp, type Rgb } from '../../core/math';
 import { Rng } from '../../core/rng';
+import { optics } from '../../render/undersea';
 import type { Rock } from '../../universe/rock';
 import type { Site } from '../../universe/sites';
 import { seaFx } from '../diving';
@@ -14,6 +16,10 @@ import type { Blow, Quarry, Target } from '../munitions';
 import { OpenPlace, V, type V3 } from './open';
 
 const a = V(), b = V();
+/** A light the way something living in this water would have made it: of the colour that gets furthest, and more of it where nothing does. */
+export function suited(body: PlanetBody, c: Rgb): Rgb {
+  const o = body.def.ocean; if (!o || body.def.type !== 'exotic') return [...c]; const T = optics(o).beam.map((q) => Math.exp(-q * 22)), m = Math.max(...T), l = Math.max(...c) * clamp(0.42 / m, 1, 2.6); return c.map((v, i) => v * 0.3 + l * 0.7 * (T[i]! / m)) as Rgb;
+}
 /** What the things that live in a place may ask of it. */
 export interface Swimmer { readonly wet: boolean; readonly pace: number; readonly heart: V3; readonly now: number; readonly over: boolean; readonly drift: V3; throw(d: V3, hard: number): void; bubble(p: P3, n?: number, wide?: number, size?: number, push?: V3): void }
 /** What every place under the sea has in common: things solid from all sides, rock and coral, and somewhere to be put back to by the tide if all else fails. */
@@ -25,9 +31,9 @@ export abstract class SeaPlace extends OpenPlace implements Swimmer {
   protected rocks: RockUniforms; protected rockMat: THREE.Material; protected liveMat: THREE.Material; protected growth: Growth[] = [];
   /** The player is in the water here, and how fast they are going. */ wet = false; pace = 0;
   private good = V(0, 0, 1e6); private stuck = 0; private greeted = false; protected hail = '';
-  constructor(site: Site, body: PlanetBody, c: Ctx, L: Livery, look: Partial<Look> = {}, o: { grown?: number; shine?: number; /** Added to what everything that grows gives off by itself. */ own?: number } = {}) {
+  constructor(site: Site, body: PlanetBody, c: Ctx, L: Livery, look: Partial<Look> = {}, o: { grown?: number; shine?: number; /** Added to what everything that grows gives off by itself. */ own?: number; /** Its lights take after the water. */ suit?: boolean } = {}) {
     super(site, body, c, L, look);
-    this.top = -site.h; this.water = seaLook(body.def.type, site.seed);
+    this.top = -site.h; this.water = seaLook(body.def.type, site.seed); if (o.suit) this.water = { ...this.water, live: this.water.live.map((q) => suited(body, q)) };
     const r = seaRockMat(body.lit, c.world.tex.detail, this.water, o); this.rocks = r.u; this.rockMat = r.mat; this.liveMat = growMat(body.lit, this.rocks, c.world.tex.detail, 0.12 + this.water.glow * 0.8 + (o.own ?? 0));
     this.bin.push(this.rockMat, this.liveMat);
   }

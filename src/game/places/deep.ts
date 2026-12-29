@@ -17,7 +17,7 @@ import type { Act, Ctx, Sight } from '../field';
 import type { Quarry } from '../munitions';
 import { Leviathan } from './leviathan';
 import { V, type V3 } from './open';
-import { SeaPlace } from './sea';
+import { SeaPlace, suited } from './sea';
 
 /** What the surveyors wrote where they thought nobody would come. */
 const BOTTOM = [
@@ -33,8 +33,8 @@ interface Node { at: P3; ore: string; n: number; mesh: THREE.Object3D; key: stri
 export class DeepPlace extends SeaPlace {
   readonly plan: DeepPlan; readonly beast: Leviathan | null = null; private smoke: VentSmoke | null = null; private nodes: Node[] = []; private hoard: THREE.Object3D[] = []; private skin: StoneSkin; private stones: THREE.Object3D | null = null; protected override hits: Quarry | null = null; private hot: Rgb;
   constructor(site: Site, body: PlanetBody, c: Ctx) {
-    super(site, body, c, livery(null), {}, { grown: 0.75, shine: 2.4 + 4 * smoothstep(40, 150, -site.h), own: 0.42 });
-    const P = this.plan = planDeep({ seed: site.seed, tier: site.tier, top: -site.h }, this.ground), r = new Rng(hash32(site.seed, 0xdee)), exotic = body.def.type === 'exotic'; this.hot = exotic ? [0.5, 0.2, 1] : [1, 0.36, 0.08];
+    super(site, body, c, livery(null), {}, { grown: 0.75, shine: 2.4 + 4 * smoothstep(40, 150, -site.h), own: 0.42, suit: true });
+    const P = this.plan = planDeep({ seed: site.seed, tier: site.tier, top: -site.h }, this.ground), r = new Rng(hash32(site.seed, 0xdee)), exotic = body.def.type === 'exotic'; this.hot = suited(body, exotic ? [0.5, 0.2, 1] : [1, 0.36, 0.08]);
     this.hail = `${Math.round(P.rim - P.floor)} metres of nothing, with walls`; for (const l of P.solids.lumps) this.B.add(l);
     this.clear([{ x: 0, z: 0, r: 66 }]);
     const S0 = P.shaft, self = this;
@@ -44,7 +44,7 @@ export class DeepPlace extends SeaPlace {
     this.skin = stoneSkin(c.world, body.lit, body.def.type, new THREE.Color(...this.soil())); this.skin.gain.value = 2; this.slow.add(this.stone(), () => 1);
     this.later(() => { this.smoke = new VentSmoke(c.world, body, this.group, P.vents.map((v) => ({ x: v.x, y: v.y, z: v.z, r: v.r * 0.8 })), new THREE.Color(...this.hot).multiplyScalar(2.2)); });
     this.later(() => this.ores()); this.later(() => this.treasure());
-    this.later(() => { P.vents.forEach((v) => this.lamps.push({ x: v.x, y: v.y + 0.6, z: v.z, c: this.hot, p: 14, r: 17, far: true })); this.lamps.push({ x: 0, y: P.stone.y + 5, z: 0, c: [...COLD], p: 12, r: 18, far: true }, { x: P.lair.back.x, y: P.lair.back.y + 2, z: P.lair.back.z, c: this.water.live[0]!, p: 9, r: 12, far: true }); for (const n of this.nodes.filter((q) => q.key.startsWith('node'))) this.lamps.push({ x: n.at.x, y: n.at.y + 1.2, z: n.at.z, c: [...ITEM[n.ore]!.tint] as Rgb, p: 9, r: 6, far: true }); this.lights(); if (this.beast) this.mine.push(...this.beast.lamps); });
+    this.later(() => { P.vents.forEach((v) => this.lamps.push({ x: v.x, y: v.y + 0.6, z: v.z, c: this.hot, p: 14, r: 17, far: true })); this.lamps.push({ x: 0, y: P.stone.y + 5, z: 0, c: suited(body, [...COLD]), p: 12, r: 18, far: true }, { x: P.lair.back.x, y: P.lair.back.y + 2, z: P.lair.back.z, c: [1, 0.8, 0.5], p: 12, r: 12, far: true }); for (const n of this.nodes.filter((q) => q.key.startsWith('node'))) this.lamps.push({ x: n.at.x, y: n.at.y + 1.2, z: n.at.z, c: suited(body, [...ITEM[n.ore]!.tint] as Rgb), p: 9, r: 6, far: true }); this.lights(); if (this.beast) this.mine.push(...this.beast.lamps); });
     if (!this.has('levi')) {
       const b = this.beast = new Leviathan(this, P, site.tier, { seed: hash32(site.seed, 0x1e) % 900, woke: () => c.say(site.tier > 2 ? 'It is awake, and it lives here' : 'It is awake', site.tier > 2 ? 'The holes in the walls are too small for it. They are not too small for you' : 'It would like to know who you are', true), rim: () => c.say('It stops at the rim', 'Out here is somebody else’s'), looked: () => { this.done('seen'); c.say('It has had a look at you', 'Whatever it was looking for, you are not it. You may go on'); c.deals.earn(60 * site.tier); }, gone: () => { this.done('levi'); c.say('It is leaving', 'Up, and over the rim, and it takes a while to go past. It will find another hole. There are not many'); } });
       this.hits = b.quarry; this.slow.add(b.build(), () => 2);
@@ -87,7 +87,7 @@ export class DeepPlace extends SeaPlace {
   }
   private treasure() {
     if (this.has('hoard')) return; const b = this.plan.lair.back, y = Math.max(this.B.floor(b.x, b.y, b.z, 0.4, 8), this.plan.floor - 2), M = thingMat(this.c.world, this.body.lit).mat;
-    ['mask', 'gold', 'idol', 'keystone', 'gold', 'songbox', 'pearl', 'egg'].forEach((id, i) => { const m = new THREE.Mesh(itemGeo(id), M), a = i * 2.4, d = 0.3 + i * 0.13; m.position.set(b.x + Math.cos(a) * d, y + 0.16, b.z + Math.sin(a) * d); m.rotation.set(0.4 * Math.sin(i), a, 0.3); m.scale.setScalar(i === 7 ? 5 : 1.8); this.group.add(m); this.hoard.push(m); });
+    ['mask', 'gold', 'idol', 'keystone', 'gold', 'songbox', 'pearl', 'egg'].forEach((id, i) => { const m = new THREE.Mesh(itemGeo(id), M), a = i * 2.4, d = 0.3 + i * 0.13; m.position.set(b.x + Math.cos(a) * d, y + 0.16, b.z + Math.sin(a) * d); m.rotation.set(0.4 * Math.sin(i), a, 0.3); m.scale.setScalar(i === 7 ? 2.6 : 1.8); this.group.add(m); this.hoard.push(m); });
     this.den = { x: b.x, y, z: b.z };
   }
   private den: P3 | null = null;

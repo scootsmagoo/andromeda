@@ -13,6 +13,8 @@ export const SWIM = {
   /** Highest ledge somebody can haul themselves out onto, over the water. */ ledge: 1.35,
 };
 
+/** What time it is for the waves. One sea, one clock: a swimmer beside a ship goes up when she does. */
+export const sea = { t: 0 };
 /** The sea going up and down, metres, at a place in planet axes. `wave` is the planet's own idea of how rough it is. */
 export function swell(p: V3, time: number, wave: number): number {
   return wave * (0.13 * Math.sin(p.x * 0.31 + p.z * 0.22 - time * 1.25) + 0.09 * Math.sin(p.y * 0.27 - p.x * 0.19 + time * 0.83) + 0.05 * Math.sin((p.z - p.y) * 0.61 + time * 2.1));

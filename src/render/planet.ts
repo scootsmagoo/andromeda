@@ -230,6 +230,7 @@ export class PlanetBody {
     v.camTile.set(m(local.x), m(local.y), m(local.z));
     if (this.def.ocean) {
       const wet = alt < 0.6 && detail;
+      if (wet || (alt < 60 && detail)) v.under.uBed.value = -this.heightAt(tmpA.copy(local).normalize());
       if (wet) this.sea.follow(local, this.quat, v.under);
       if (alt < 0 && detail) { const o = optics(this.def.ocean); this.lit.uSea.value.set(...o.down, 1); } else this.lit.uSea.value.w = 0;
     }

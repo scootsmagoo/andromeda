@@ -18,7 +18,7 @@ export const wet = (page) => page.evaluate(async () => {
           if (Math.abs(D - deep) < Math.max(0.6, deep * 0.06)) { got = v; beach = p; }
         }
       }
-      if (!got) return `no ${deep} m on ${d.name}`;
+      if (!got) continue;
       if (g.walker) { g.board?.(); await run(0.2); }
       if (g.world.sys.star.seed !== s.seed) { g.arrive(s, i); await run(0.5); }
       const b = w.planets[i], f = g.flight; hour(b, got, sun);

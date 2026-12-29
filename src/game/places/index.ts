@@ -4,6 +4,8 @@ import { Finds } from '../finds';
 import { Forage } from '../forage';
 import { Streetwise } from '../streetwise';
 import { Diving } from '../diving';
+import { Sled } from '../sled';
+import { Reef } from './reef';
 import { Bones } from './bones';
 import { boons } from './boons';
 import { CampPlace } from './camp';
@@ -15,7 +17,7 @@ import { mining } from './mining';
 import { nest } from './nest';
 import { OutpostPlace } from './outpost';
 import { PodPlace } from './pod';
-import { ReefPlace } from './reef';
+import { ReefPlace } from './coral';
 import { ruin } from './ruin';
 import { shrine } from './shrine';
 import { SunkenPlace } from './sunken';
@@ -31,4 +33,4 @@ export const PLACES: Partial<Record<SiteKind, PlaceMaker>> = {
   reef: (s, b, c) => new ReefPlace(s, b, c), sunken: (s, b, c) => new SunkenPlace(s, b, c), deep: (s, b, c) => new DeepPlace(s, b, c), dome: (s, b, c) => new DomePlace(s, b, c),
 };
 /** Things that are everywhere. */
-export const LAYERS: readonly LayerMaker[] = [mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c), (b, c) => new Diving(b, c)];
+export const LAYERS: readonly LayerMaker[] = [mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c), (b, c) => new Diving(b, c), (b, c) => new Reef(b, c), (b, c) => new Sled(b, c)];

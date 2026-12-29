@@ -7,6 +7,8 @@ export const UNDER_GLSL = /* glsl */ `
 uniform vec3 uBeamC, uDownK, uScat;  // lost along a line of sight, lost by daylight going down, and what colour comes back
 uniform vec4 uTorch, uTorchD;        // lamp: where and how bright; which way and the cosine of its edge
 uniform mat3 uFlat; uniform vec2 uFlatAt; // a level grid that stays put under the camera
+uniform float uBed;                  // metres of water there are where the camera is, over it or not
+uniform vec3 uPing;                  // the last call of a sonar: how far it has got, how fresh it is, how far it goes
 uniform int uRays;                   // steps along each line of sight
 
 vec2 flatAt(vec3 p) { return uFlatAt + (uFlat * p).xz; }
@@ -46,13 +48,18 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
       float s = (float(i) + jit) / n, s1 = float(i + 1) / n; s *= s; s1 *= s1; float r = s * reach, ds = (s1 - prev) * reach; prev = s1;
       vec3 p = rd * r; float dp = d0 - mu * r;
       if (sunny > 0.004 && dp > 0.0) rays += exp(-C * r - K * dp) * (shaft(flatAt(p) - slope * dp, t) - 0.3) * smoothstep(0.0, 2.5, dp) * exp(-dp * 0.024) * ds;
-      if (uTorch.w > 0.0) {
-        vec3 q = p - uTorch.xyz; float l = max(length(q), 0.25), a = dot(q / l, uTorchD.xyz);
-        glow += exp(-C * (r + l)) * smoothstep(uTorchD.w, mix(uTorchD.w, 1.0, 0.55), a) / (l * l + 1.6) * ds;
-      }
     }
     fog = max(fog + uScat * Es * rays * C * (0.45 + 2.6 * pow(toward, 4.0)) * 1.7, fog * 0.6);
-    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.08;
+    if (uTorch.w > 0.0) {
+      // Steps laid out by angle as seen from the lamp, so that they are thick where the light is and none of them is wasted.
+      float mid = dot(uTorch.xyz, rd), D = sqrt(max(dot(uTorch.xyz, uTorch.xyz) - mid * mid, 0.0) + 0.5), th0 = atan(-mid / D), th1 = atan((min(L, 60.0) - mid) / D);
+      for (int i = 0; i < uRays; i++) {
+        float r = max(mid + D * tan(mix(th0, th1, (float(i) + jit) / n)), 0.0); vec3 q = rd * r - uTorch.xyz; float l = max(length(q), 0.05);
+        glow += exp(-C * (r + l)) * smoothstep(uTorchD.w, mix(uTorchD.w, 1.0, 0.7), dot(q / l, uTorchD.xyz));
+      }
+      glow *= (th1 - th0) / (D * n);
+    }
+    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.05;
   }
 
   vec3 c;
@@ -95,11 +102,19 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
       vec3 p = rd * dist; float dp = d0 - mu * dist;
       vec3 nr = normalize(cross(dFdx(p), dFdy(p))); if (dot(nr, rd) > 0.0) nr = -nr;
       float lay = clamp(dot(nr, -low) * 1.3 + 0.15, 0.0, 1.0), foc = smoothstep(0.05, 1.4, dp) * exp(-dp * 0.055) * (1.0 - smoothstep(40.0, 130.0, dist));
+      // Not across an edge, where the slope of things is anybody's guess.
+      foc *= 1.0 - smoothstep(0.02, 0.06, max(abs(dFdx(dist)), abs(dFdy(dist))) / max(dist, 1.0) * max(-dot(nr, rd), 0.2) );
       if (foc > 0.01) c *= 1.0 + lay * foc * sunny * (net(flatAt(p) - slope * dp, t) * 3.1 - 0.5) * vec3(1.0, 1.02, 0.94);
     }
   }
   vec3 o = c * k + fog;
   if (uScan > 0.0 && !up && dist < 4000.0) o += vec3(0.35, 0.9, 1.0) * exp(-pow((dist - uScan) / (6.0 + uScan * 0.035), 2.0)) * 0.9 * (1.0 - smoothstep(500.0, 1500.0, uScan));
+  if (uPing.y > 0.0 && !up && dist < uPing.z) {
+    // Sound does not mind the dark: what it has passed over keeps its outline for a while.
+    vec3 p = rd * dist, nr = cross(dFdx(p), dFdy(p)); nr /= max(length(nr), 1e-9); float face = abs(dot(nr, rd)), past = uPing.x - dist, rim = (1.0 - min(face, 1.0)) * (1.0 - min(face, 1.0)), lines = smoothstep(0.82, 1.0, sin(dist * 2.6 * step(dist, 45.0)) * 0.5 + 0.5) * smoothstep(45.0, 20.0, dist);
+    float shell1 = exp(-past * past / 9.0) * 0.55, trail = step(0.0, past) * exp(-past / 42.0) * (0.12 + 0.75 * rim + 0.22 * lines);
+    o += mix(vec3(0.08, 0.85, 0.75), vec3(0.4, 1.0, 0.8), shell1) * (shell1 + trail) * uPing.y * (1.0 - smoothstep(uPing.z * 0.6, uPing.z, dist)) * 0.42;
+  }
   o += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.012 * o;
   return o;
 }

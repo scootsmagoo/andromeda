@@ -174,7 +174,7 @@ export class World {
       for (const q of this.fx.children) if (q instanceof FxFollow && q.visible) { q.visible = false; this.hid.add(q); }
       this.self.uSunE.value.set(0, 0, 0); this.self.uSkyAmb.value.set(0, 0, 0); this.self.uStarAmb.value.set(this.sealed.r, this.sealed.g, this.sealed.b);
     }
-    else if (this.deep > 0.5) { for (const q of this.fx.children) if (q instanceof FxFollow && !q.wet && q.visible) { q.visible = false; this.hid.add(q); } }
+    else if (this.deep > 0.12) { for (const q of this.fx.children) if (q instanceof FxFollow && !q.wet && q.visible) { q.visible = false; this.hid.add(q); } }
     else if (this.hid.size) { for (const q of this.hid) q.visible = true; this.hid.clear(); }
     this.sky.box.visible = this.sky.points.visible = this.star.group.visible = !this.sealed;
     this.pool.pump();

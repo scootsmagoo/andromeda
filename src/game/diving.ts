@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { clamp, damp, saturate } from '../core/math';
 import type { PlanetBody } from '../render/planet';
 import { SeaFx } from '../render/seafx';
+import { Seabed } from '../render/seabed';
+import { deep as folk } from '../render/life-deep';
 import { DepthGauge } from '../ui/depth';
 import { suitDepth } from '../universe/bench';
 import { crush, plight, strain } from '../universe/pressure';
+import { afloat } from './afloat';
 import { SMALL_ARM } from '../universe/smallarms';
 import { wetArm, wetted } from '../universe/wetarms';
 import type { Ctx, Layer } from './field';
@@ -19,14 +22,15 @@ export let seaFx: SeaFx | null = null;
 
 /** Being under water: what it sounds like, what goes up past you, how deep it is and what the hull thinks of that. One per world with a sea. */
 export class Diving implements Layer {
-  private fx: SeaFx | null = null; private gauge: DepthGauge | null = null;
+  private fx: SeaFx | null = null; private bed: Seabed | null = null; private gauge: DepthGauge | null = null;
   private k = 0; private told = 0; private creak = 3; private bite = 0; private last = 0; private puff = 0; private jet = 0; private of: Walker | null = null;
   constructor(private body: PlanetBody, private c: Ctx) {}
   update(dt: number, c: Ctx) {
     if (!this.body.def.ocean) return;
     const w = c.walker, W = c.world, here = W.nearest === this.body, deep = here ? W.deep : 0, near = here && c.near.length() - this.body.def.radius < 60;
     if (!near && this.fx && !this.fx.busy) { this.drop(); }
-    if (near && !this.fx) { this.fx = seaFx = new SeaFx(W, this.body); this.gauge = new DepthGauge(); }
+    if (near && !this.fx) { this.fx = seaFx = new SeaFx(W, this.body); this.gauge = new DepthGauge(); this.hear(c); }
+    folk.shut = !!c.riding || !!c.room;
     this.k += ((deep > 0.04 ? 1 : 0) - this.k) * damp(9, dt);
     if (near || this.k > 0.01) c.audio.dive(this.k > 0.01 ? this.k : 0, deep);
     if (!this.fx) return;
@@ -35,7 +39,16 @@ export class Diving implements Layer {
     if (w && !c.room) this.breath(dt, w, !!m);
     if (w && w.swimming && !c.room) this.shots(dt, c, w);
     this.press(dt, down, d ? d.rated : suitDepth(c.deals.p.suit), !!d);
-    this.fx.update(dt, c.time, deep > 0);
+    this.fx.update(dt, c.time, deep > 0); this.ground(dt, c, down, !!m);
+  }
+  private met = -99;
+  /** What the residents have to say, and what they stir up. */
+  private hear(c: Ctx) {
+    const near = (p: THREE.Vector3) => saturate(1 - p.distanceTo(c.near) / 30);
+    folk.silt = (p, n, size) => { this.fx?.silt(p, n, size); if (near(p) > 0.3) c.audio.rap('soft', near(p) * 0.7, 1); };
+    folk.bubble = (p, n, size) => { this.fx?.bubble(p, n, 0.4, size); c.audio.bubbles(Math.min(4, n >> 2), near(p)); };
+    folk.song = (k, big, seed) => c.audio.song(k, big, seed);
+    folk.circled = (name) => { if (c.time - this.met > 60) c.say('Something is going round you', `${name}. It has not made up its mind`, true); this.met = c.time; c.audio.groan(0.2); };
   }
   /** Splashes, on the way in and on the way out. */
   private wire(w: Walker) {
@@ -62,6 +75,26 @@ export class Diving implements Layer {
     // Hands that work leave a little behind.
     if (!p.rush && (p.effort ?? 0) > 0.3 && w.under > 0 && Math.random() < dt * 5) fx.bubble(V().copy(mid).addScaledVector(w.facing, 0.5), 1, 0.35, 0.008);
   }
+  /** What is on the bottom is only there for those who might see it. */
+  private ground(dt: number, c: Ctx, down: number, ride: boolean) {
+    const R = this.body.def.radius, bed = c.room ? 0 : -this.body.heightAt(a.copy(c.near).normalize()), want = !!c.walker && !c.room && c.near.length() - R < 25 && bed > -3;
+    if (!want) { this.bed?.hide(); return; }
+    this.bed ??= new Seabed(c.world, this.body);
+    this.bed.update(dt, c.time, c.near, b.copy(c.near).addScaledVector(a, ride ? 0 : 1), ride ? 3 : 1.5, down > 0);
+  }
+  /** A body in the water is a ball about its middle; one on its feet is one about the knees. */
+  collide(p: THREE.Vector3, r: number) {
+    if (afloat.on === this.body) { const u = V().copy(p).normalize(); afloat.push(p.addScaledVector(u, 0.9), r + 0.2); p.addScaledVector(u, -0.9); }
+    if (!this.bed) return;
+    const up = V().copy(p).normalize(), high = this.of?.swimming && !this.c.riding ? 1 : 0.4, m = V().copy(p).addScaledVector(up, high), d = V();
+    for (const s of this.bed.solids(m, r)) {
+      d.copy(m).sub(s.p); const y = d.dot(up), over = Math.max(0, y - s.h), k = 1 - 0.25 * saturate(y / Math.max(s.h, 0.1)); d.addScaledVector(up, -Math.min(y, s.h));
+      const l = d.length(), want = r + s.r * (over > 0 ? 0.8 : k) * (s.h > 5 ? 1 + 0.9 * saturate(1.3 - y * 1.1 / s.r) : 1); if (y < -0.5 || l >= want || l < 1e-4) continue;
+      m.addScaledVector(d, (want - l) / l);
+    }
+    p.copy(m).addScaledVector(up, -high);
+  }
+  blocked(p: THREE.Vector3) { if (this.bed) for (const s of this.bed.solids(p, 0.1)) { a.copy(p).sub(s.p); const y = a.dot(b.copy(p).normalize()); if (y < s.h && a.addScaledVector(b, -y).length() < s.r * 0.95) return true; } return false; }
   private rounds = 0; private arm = ''; private nag = 0;
   /** Everything that goes through water in a hurry leaves a line of air behind it. What does not go says so. */
   private shots(dt: number, c: Ctx, w: Walker) {
@@ -89,6 +122,6 @@ export class Diving implements Layer {
     // Hurting never kills; being at the bottom of the sea in one's shirt does.
     if (!ride && c.armed.kit.hull <= 12.5 && !c.armed.kit.safe) { if ((this.last += dt) > 5) { this.last = 0; c.fall(); } } else this.last = 0;
   }
-  private drop() { this.fx?.dispose(); this.gauge?.dispose(); if (seaFx === this.fx) seaFx = null; this.fx = null; this.gauge = null; if (this.of) this.of.onWater = () => {}; this.of = null; }
+  private drop() { this.fx?.dispose(); this.gauge?.dispose(); this.bed?.dispose(); this.bed = null; if (seaFx === this.fx) seaFx = null; this.fx = null; this.gauge = null; if (this.of) this.of.onWater = () => {}; this.of = null; }
   dispose() { this.c.audio.dive(0, 0); this.drop(); }
 }

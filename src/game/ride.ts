@@ -33,6 +33,8 @@ export interface Mount {
   /** Why they cannot get off just now, if they cannot. */
   stuck?(): string | null;
   prompts?(): [string, string][];
+  /** Where its lamp is and which way that points, system space, and how bright: 1 is what somebody carries. Instead of the player's own, when H has it on. */
+  lamp?(at: V3, dir: V3, on: Footing): number;
   /** The bars at the bottom. */
   gauges?(): Gauges | null;
   /** It is hurt instead of the rider. False passes it on. */

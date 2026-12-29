@@ -3,7 +3,7 @@ import { clamp, damp, saturate, smoothstep } from '../core/math';
 import type { AndroidPose } from '../render/android';
 import { lookQuat } from './flight';
 import type { Footing } from './footing';
-import { SWIM, stroke, surge, swell } from './swimming';
+import { sea, SWIM, stroke, surge, swell } from './swimming';
 
 const V = () => new THREE.Vector3();
 const EYE = 1.68;
@@ -51,7 +51,7 @@ export class Walker {
   /** Metres of water over the eyes, 0 with the head out. */
   under = 0;
   /** Lying in the water: nose up, and over to the right. Radians. */
-  private lie = { tilt: 0, bank: 0 }; private haul = 0; private clock = 0; private dip = 0; private nudge = 0;
+  private lie = { tilt: 0, bank: 0 }; private haul = 0; private dip = 0; private nudge = 0;
 
   constructor(readonly on: Footing) {}
 
@@ -240,9 +240,8 @@ export class Walker {
   /** In deep enough to swim. False if they have just jumped out of it. */
   private swim(dt: number, inp: Parameters<Walker['update']>[1], up: THREE.Vector3, right: THREE.Vector3): boolean {
     const on = this.on, wave = on.body?.view.wave ?? 0, L = this.lie, v = this.vel, was = V().copy(this.pos), h0 = on.height(was);
-    this.clock += dt;
     if (!this.swimming) { this.swimming = true; this.grounded = this.jetting = false; this.onWater(true, Math.max(0.4, -v.dot(up))); }
-    const deep = on.sea + swell(was, this.clock, wave) - h0;
+    const deep = on.sea + swell(was, sea.t, wave) - h0;
     if (inp.jump && deep < 0.5 && on.ceiling(was) > 1.5) {
       // Out like a cork, and the jetpack can take it from there.
       v.addScaledVector(up, 4.6 - v.dot(up)); this.swimming = false; this.onWater(false, 4); return false;
@@ -251,7 +250,7 @@ export class Walker {
     const ahead = this.fwd.clone().applyAxisAngle(right, this.pitch), lift = (inp.jet ? 1 : 0) - (inp.down ? 1 : 0);
     const trying = stroke(v, { ahead, right, up, z: inp.z, x: inp.x, lift, rush: inp.sprint, deep, gravity: on.gravity }, dt);
     this.fuel = Math.min(1, this.fuel + dt / 3);
-    this.pos.addScaledVector(v, dt).addScaledVector(surge(was, up, deep, this.clock, wave, V()), dt);
+    this.pos.addScaledVector(v, dt).addScaledVector(surge(was, up, deep, sea.t, wave, V()), dt);
     on.collide(this.pos, 0.45);
     const lid = on.ceiling(this.pos) - HEAD;
     if (on.height(this.pos) > lid) { on.setHeight(this.pos, Math.max(lid, Math.min(h0, lid + 0.02))); if (v.dot(up) > 0) v.addScaledVector(up, -v.dot(up)); }

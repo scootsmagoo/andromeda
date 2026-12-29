@@ -11,7 +11,7 @@ import { LIT_PARS } from './shaders/common';
 
 export interface SwimShape { kind: 'fish' | 'shark' | 'whale'; deep: number; fin: number; pec: number; tail: number; snout: number; lumps: number }
 
-function swimmerJob(s: SwimShape, q: number, fat = 0): SdfJob {
+export function swimmerJob(s: SwimShape, q: number, fat = 0): SdfJob {
   const whale = s.kind === 'whale', fish = s.kind === 'fish';
   const w = whale ? 0.1 : fish ? 0.062 : 0.08, h = whale ? 0.095 : (fish ? 0.125 : 0.088) * s.deep;
   const prof = [[-0.5, 0.1], [-0.4, 0.2], [-0.18, 0.62], [0.08, 0.98], [0.24, 1], [0.38, 0.8], [0.47, s.snout], [0.5, 0.12]] as const;
@@ -31,7 +31,7 @@ function swimmerJob(s: SwimShape, q: number, fat = 0): SdfJob {
   };
 }
 
-const SWIM_VERT = /* glsl */ `
+export const SWIM_VERT = /* glsl */ `
   attribute vec4 aPose; uniform vec4 uSwim; varying vec3 vOP, vON; varying vec4 vX;
   // aPose: beat, arch of the back, roll, own number. uSwim: sideways, up and down, reach.
   void rig(inout vec3 p, inout vec3 n) {
@@ -39,7 +39,7 @@ const SWIM_VERT = /* glsl */ `
     float k = clamp(0.42 - p.z, 0.0, 1.1), a = sin(aPose.x * 6.28318 + p.z * 5.0) * k * k * uSwim.z, b = cos(aPose.x * 6.28318 + p.z * 5.0) * k * k * 5.0 * uSwim.z;
     p.x += a * uSwim.x; p.y += a * uSwim.y - aPose.y * p.z * p.z; n = normalize(n - vec3(0.0, 0.0, b * uSwim.x * n.x + (b * uSwim.y - 2.0 * aPose.y * p.z) * n.y));
   }`;
-const SWIM_COLOR = /* glsl */ `
+export const SWIM_COLOR = /* glsl */ `
   {
     ${SKIN_BEGIN}
     float y = vOP.y / uMark.x, band = uMark.y > 1.5 ? smoothstep(0.1, 0.4, sin(vOP.z * 38.0 + sk3.r * 4.0)) : uMark.y > 0.5 ? smoothstep(0.5, 0.62, sk3.r * 0.8 + sk1.r * 0.25) : 0.0;
@@ -55,7 +55,7 @@ const SWIM_COLOR = /* glsl */ `
     // deeper than it is keeps swimmers from wearing the beach.
     vec3 q0 = -vViewPosition, q1 = q0 - uPC; float d = uPR - length(q1), slant = max(0.12, dot(normalize(q0), -normalize(q1)));
     #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
-      gl_FragDepth = log2(1.0 + (vFragDepth - 1.0) * (1.0 + uPush * smoothstep(0.0, 0.2, d) / (slant * length(q0)))) * logDepthBufFC * 0.5;
+      gl_FragDepth = log2(1.0 + (vFragDepth - 1.0) * (1.0 + uPush * (1.0 - uSea.w) * smoothstep(0.0, 0.2, d) / (slant * length(q0)))) * logDepthBufFC * 0.5;
     #endif
   }`;
 

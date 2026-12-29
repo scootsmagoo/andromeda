@@ -54,6 +54,7 @@ export interface Contact extends Body {
   readonly quat: THREE.Quaternion;
 }
 export type Player = Body & { alive: boolean };
+export interface Carried { id: string; cls: ShipClass; faction: number; variant: number; seed: number; name: string; title: string; wanted: number; hull: number; shield: number; skill?: number; pos: THREE.Vector3; vel: THREE.Vector3; quat: THREE.Quaternion }
 /** Who to bring, and what for. */
 export interface Party {
   faction: number; classes: ShipClass[]; at: THREE.Vector3; from?: 'warp' | 'here'; against: 'player' | number | null;
@@ -1342,6 +1343,22 @@ export class Traffic {
     const n = this.world.nearest;
     return !!n.terrain && (n.terrain.cityWorld || n.terrain.cities.length > 0) && p.distanceTo(n.pos) < n.def.radius * 1.5;
   }
+
+  /** Everybody with a quarrel with the player, to be put back with `restore` when the scene has been started over. */
+  carry(): Carried[] {
+    return this.ships.filter((s) => s.hostile && s.fight && !s.dead && !s.going && !this.prizes.stopped(s)).map((s) => ({ id: s.id, cls: s.cls, faction: s.faction, variant: s.variant, seed: s.seed, name: s.name, title: s.title, wanted: s.wanted, hull: s.hull, shield: s.shield, skill: s.skill, pos: s.pos.clone(), vel: s.vel.clone(), quat: s.quat.clone() }));
+  }
+  restore(list: readonly Carried[]) {
+    for (const o of list) {
+      const s = this.spawn(o.cls, 'leave', o.pos.clone(), null, o.faction, { variant: o.variant, seed: o.seed, id: `c${o.id}`, must: true })!;
+      s.name = o.name; s.title = o.title; s.wanted = o.wanted; s.v.copy(o.vel); s.own.copy(o.quat);
+      this.export(s);
+      this.war.enlist(s, 'player', true); this.war.train(s, (o.skill ?? 1) as Skill);
+      s.hull = Math.min(s.hullMax, o.hull); s.shield = Math.min(s.shieldMax, o.shield); s.hostile = true;
+    }
+  }
+  /** Everybody with a gun, for one reason, at once. How many that was. */
+  uproar(reach: number) { return this.war.uproar(reach); }
 
   /** Brings people here on purpose. They stay until it is settled one way or the other. */
   raise(o: Party): Contact[] {

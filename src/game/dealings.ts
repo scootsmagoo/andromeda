@@ -12,7 +12,7 @@ import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
 import { generateSystem } from '../universe/system';
-import { DEATHSTAR } from '../universe/deathstar';
+import { DEATHSTAR, type Posse } from '../universe/deathstar';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
 import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
 import type { Losses } from '../universe/lost';
@@ -62,6 +62,8 @@ export interface Purse {
   flag: Flag | null;
   /** What is no longer on any map because of the player: see universe/lost.ts. Older games have none. */
   lost?: Losses;
+  /** Who is following the death star about, if it has given anybody cause. */
+  posse?: Posse | null;
   bounties: Bounty[];
   /** Ships beaten, bounties paid, battles won, machines stopped, ships taken. */
   score: { kills: number; bounties: number; battles: number; engines: number; prizes: number };

@@ -137,7 +137,7 @@ export class BattleMoon {
   /** How full the dish is, 0 to 1. */
   charge = 0;
   /** The shot: where it lands in system space, how much of it there is, and how far along the way it has got, 0 to 1. */
-  shot: { to: THREE.Vector3; power: number; reach: number } | null = null;
+  shot: { to: THREE.Vector3; power: number; reach: number; /** It leaves for somewhere else at the end of that. */ away?: boolean } | null = null;
   alarm = 0;
   private group: Floating;
   private fx: Floating;
@@ -225,6 +225,7 @@ export class BattleMoon {
     if (s && s.power > 0) {
       const to = V().copy(s.to).sub(this.centre).applyQuaternion(qi.copy(this.quat).invert());
       this.beams.add(F, to, 250 * (0.4 + 0.6 * s.power) * clamp(1 + to.length() / 3e6, 1, 1.6), s.power * beat, s.reach, 9.1);
+      if (s.away && s.reach >= 1) { const g = 30 * s.power; this.lights.add(to.x, to.y, to.z, 16e3, G.r * g + g * 0.3, G.g * g + g * 0.3, G.b * g + g * 0.3); }
     }
     // Riding lights round the waist and one on each pole, for anybody who has not noticed.
     if (d < 1.2e6) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, r = MOON + 120; this.lights.add(Math.sin(a) * r, 0, Math.cos(a) * r, 260, 5, i % 2 ? 0.7 : 5, i % 2 ? 0.4 : 5.4, 1.05 + i * 0.07); }

@@ -46,7 +46,7 @@ export interface Deck {
 
 export type Zone = 'decks' | 'bridge' | 'garden' | 'engine';
 export interface HelmInput { /** -1 left to 1 right. */ yaw: number; /** -1 down to 1 up. */ pitch: number; /** Where the lever stands: -0.15 astern to 1 full ahead. */ throttle: number }
-export interface HelmLimits { speed?: number; accel?: number; yaw?: number; pitch?: number }
+export interface HelmLimits { speed?: number; accel?: number; yaw?: number; pitch?: number; /** How much quicker than a mile of ship she answers. */ snap?: number }
 export interface LiftStop { name: string; pos: THREE.Vector3; face: THREE.Vector3; zone: Zone }
 
 const CLEAR = 2.65, BUILD = 200e3, DECKS = 14e3, DROP = 700e3;
@@ -164,12 +164,12 @@ export class Flagship implements Deck {
   helm(dt: number, input: HelmInput, limits: HelmLimits = {}) {
     const top = limits.speed ?? 900, accel = limits.accel ?? 42, health = 1 - 0.55 * clamp(this.damage, 0, 1);
     this.throttle = clamp(input.throttle, -0.15, 1);
-    this.spool += (this.throttle - this.spool) * damp(0.55, dt);
+    this.spool += (this.throttle - this.spool) * damp(0.55 * (limits.snap ?? 1), dt);
     const want = this.spool * top * health, dv = want - this.speed;
-    this.speed += clamp(dv * 0.5, -accel * 0.8, accel) * health * dt;
+    this.speed += clamp(dv * 0.5 * (limits.snap ?? 1), -accel * 0.8, accel) * health * dt;
     const bite = 0.45 + 0.55 * smoothstep(0, 0.35, Math.abs(this.speed) / top), my = (limits.yaw ?? 0.075) * bite * health, mp = (limits.pitch ?? 0.05) * bite * health;
-    this.yawRate += (-clamp(input.yaw, -1, 1) * my - this.yawRate) * damp(0.7, dt);
-    this.pitchRate += (clamp(input.pitch, -1, 1) * mp - this.pitchRate) * damp(0.7, dt);
+    this.yawRate += (-clamp(input.yaw, -1, 1) * my - this.yawRate) * damp(0.7 * (limits.snap ?? 1), dt);
+    this.pitchRate += (clamp(input.pitch, -1, 1) * mp - this.pitchRate) * damp(0.7 * (limits.snap ?? 1), dt);
     // The lean is taken off before steering and put back after, so it never builds into the heading.
     this.quat.multiply(q1.setFromAxisAngle(AZ, -this.bank));
     this.quat.multiply(q1.setFromAxisAngle(AY, this.yawRate * dt)).multiply(q1.setFromAxisAngle(AX, this.pitchRate * dt));

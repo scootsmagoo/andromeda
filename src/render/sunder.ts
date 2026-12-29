@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { ATLAS, Fires, GLOW, skyMesh } from './breakerfx';
+import { ATLAS, Beams, Fires, GLOW, skyMesh } from './breakerfx';
 import { patchLit } from './lit';
 import type { PlanetBody } from './planet';
 import { SCARS, scarFireGlsl } from './shaders/scar';
@@ -227,4 +227,58 @@ export class Rubble {
     return Math.max(best, 0);
   }
   dispose() { this.world.scene.remove(this.group); this.world.fx.remove(this.fx); for (const t of this.trash) t.dispose(); }
+}
+
+/** The far end of a shot that took the short way: it comes out of nothing, some way off, and carries on. */
+export class Arrival {
+  private sky: Floating; private time = { value: 0 }; private beams: Beams; private lights: Glints;
+  private at = V();
+  constructor(private world: World, private ember: THREE.Color) {
+    const deep = world.pipe.depthUniforms;
+    this.beams = new Beams(1, deep, this.time, { value: ember }); this.lights = new Glints(2, deep, this.time);
+    this.sky = new Floating(world, this.at);
+    this.beams.mesh.renderOrder = 3;
+    this.sky.add(this.beams.mesh, this.lights.mesh);
+    world.fx.add(this.sky);
+  }
+  /** `from` is where it comes out and `to` where it lands. */
+  update(time: number, from: THREE.Vector3, to: THREE.Vector3, power: number, reach: number) {
+    this.time.value = time % 3600; this.at.copy(to);
+    const a = V().copy(from).sub(to), L = a.length(), e = this.ember, g = power * (3 + 24 * reach), w = L * 0.0022;
+    this.beams.reset(); this.lights.reset();
+    if (power > 0) { this.beams.add(a, V(), w, power, reach, 4.7); this.lights.add(a.x, a.y, a.z, w * 26, e.r * g + g * 0.3, e.g * g + g * 0.3, e.b * g + g * 0.3); }
+    this.beams.flush(); this.lights.flush();
+  }
+  dispose() { this.world.fx.remove(this.sky); this.beams.mesh.geometry.dispose(); this.beams.mesh.material.dispose(); this.lights.dispose(); }
+}
+
+/** A shell of nothing much, travelling outward, after which nobody's engines work. */
+export class Pulse {
+  r = 0;
+  private sky: Floating; private mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  constructor(private world: World, centre: THREE.Vector3, private from: number, readonly most: number) {
+    this.r = from;
+    this.sky = new Floating(world, centre);
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({
+      ...GLOW, side: THREE.DoubleSide, uniforms: { ...world.pipe.depthUniforms, uTime: { value: 0 }, uK: { value: 1 } },
+      vertexShader: 'varying vec3 vP, vD, vN; void main() { vD = position; vN = normalMatrix * position; vec4 v = modelViewMatrix * vec4(position, 1.0); vP = v.xyz; gl_Position = projectionMatrix * v; }',
+      fragmentShader: /* glsl */ `
+        varying vec3 vP, vD, vN; uniform float uTime, uK;
+        ${ATLAS}
+        void main() {
+          float t = length(vP); vec3 d = vP / t; if (sceneAt(d) < t) discard;
+          float rim = pow(1.0 - abs(dot(d, normalize(vN))), 3.5), n = vnoise(vD * 9.0 + uTime * 2.0), arc = exp(-pow((vnoise(vD * 14.0 - uTime * 3.0) - 0.5) / 0.018, 2.0)) * smoothstep(0.45, 0.75, n);
+          gl_FragColor = vec4((vec3(0.35, 0.75, 1.0) * rim * 2.6 + vec3(0.7, 0.9, 1.0) * arc * 2.2) * uK, 0.0);
+        }`,
+    }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
+    this.sky.add(this.mesh); world.fx.add(this.sky);
+  }
+  get done() { return this.r >= this.most; }
+  update(dt: number, time: number) {
+    this.r = Math.min(this.most, this.r + dt * 15e3);
+    const u = this.mesh.material.uniforms; u.uTime!.value = time % 3600; u.uK!.value = 1 - smoothstep(0.55, 1, (this.r - this.from) / (this.most - this.from));
+    this.mesh.scale.setScalar(this.r);
+  }
+  dispose() { this.world.fx.remove(this.sky); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

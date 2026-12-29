@@ -430,13 +430,14 @@ export class War {
     }
   }
   /** The escort goes for whoever has come for what it is escorting, and stays home otherwise. */
-  private cover() {
-    const C = this.tr.charge, all = this.tr.ships;
+  private cover() { this.guard(this.tr.charge, false); this.guard(this.tr.wing, true); }
+  private guard(C: Traffic['charge'], mine: boolean) {
+    const all = this.tr.ships;
     if (!C) return;
     const reach = (C.ball?.r ?? 0) + 36e3, at = C.ball?.centre ?? C.pos, bad = all.filter((s) => s.hostile && s.fight && !this.out(s) && !s.dead && !s.going && s.pos.distanceTo(at) < reach);
     if (!bad.length) return;
     for (const s of all) {
-      if (!s.ward || s.fight || s.here < 1) continue;
+      if (!s.ward || !!s.wingman !== mine || s.fight || s.here < 1) continue;
       let near = bad[0]!; for (const q of bad) if (q.pos.distanceToSquared(s.pos) < near.pos.distanceToSquared(s.pos)) near = q;
       this.enlist(s, near.side); this.train(s, s.cls === 'capital' ? 2 : 3);
     }

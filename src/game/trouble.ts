@@ -53,7 +53,7 @@ export class Trouble {
     this.epoch = '';
     t.onKill = (v, by) => this.killed(v, by);
     t.onProvoke = (v) => this.provoked(v);
-    t.onAdrift = (v) => this.say(`${v.name} is adrift`, v.boardable ? 'Fly close and press L to board her. Or keep shooting, if you are in a mood.' : 'Engines out, nobody steering.');
+    t.onAdrift = (v) => { if (!this.hushed) this.say(`${v.name} is adrift`, v.boardable ? 'Fly close and press L to board her. Or keep shooting, if you are in a mood.' : 'Engines out, nobody steering.'); };
     this.sync();
   }
 
@@ -79,7 +79,12 @@ export class Trouble {
   }
 
   /** What each kill in a battle is worth. */
+  /** Anybody at all has gone. */
+  fell: (v: Contact) => void = () => {};
+  /** A great many ships are about to go adrift at once, and there is no need to go on about it. */
+  hushed = false;
   private killed(v: Contact, by: string) {
+    this.fell(v);
     // Somebody else finished it off. What falls out is still lying about.
     if (by !== 'player') { if (v.hostile && v.shield < v.shieldMax) this.spill(v); return; }
     this.deals.p.score.kills++;

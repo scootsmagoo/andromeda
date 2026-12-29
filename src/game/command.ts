@@ -6,8 +6,9 @@ import type { Body } from '../render/ordnance';
 import type { Contact, Traffic } from '../render/traffic';
 import { leadPoint } from '../render/traffic-war';
 import { Pulse } from '../render/sunder';
+import type { FleetShip } from '../render/deep';
 import type { World } from '../render/world';
-import { MODEL } from '../universe/arms';
+import { MODEL, modelOf } from '../universe/arms';
 import type { Audio } from './audio';
 import type { Combat, Foe } from './combat';
 import { Morale, rosterAt, talkTo, type CrewEvent, type Place, type Roster } from './crew';
@@ -426,6 +427,18 @@ export class Command {
     if (!c) return null;
     return { to: c.to ? s.lifts.find((l) => l.name === c.to) ?? null : null, stops: this.stops(s).filter((l) => l.pos.distanceTo(a) > 6).slice(0, 9) };
   }
+  /** The other chair, for days when the bridge is not grand enough. */
+  atThrone(feet: THREE.Vector3) { const t = this.ship?.throne; return !!t && this.ship!.toLocal(feet, a).distanceTo(t.pos) < 3; }
+  /** The ship of the armada the player is standing beside. */
+  berthed(feet: THREE.Vector3): FleetShip | null {
+    const s = this.ship;
+    if (!s?.fleet.length) return null;
+    s.toLocal(feet, a);
+    let best: FleetShip | null = null, bd = Infinity;
+    for (const q of s.fleet) { if (q.out) continue; const d = b.copy(q.pos).sub(a).setY(0).length() - modelOf(q.model).length * 0.5; if (d < bd) { bd = d; best = q; } }
+    return bd < 4 ? best : null;
+  }
+  get pulsing() { return !!this.wave; }
   atChair(feet: THREE.Vector3) {
     const s = this.ship;
     return !!s && s.toLocal(feet, a).distanceTo(s.chairPos) < 2.6;

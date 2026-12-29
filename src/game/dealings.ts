@@ -12,6 +12,7 @@ import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
 import { generateSystem } from '../universe/system';
+import type { Host } from './legion';
 import { DEATHSTAR, type Posse } from '../universe/deathstar';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
 import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
@@ -64,6 +65,8 @@ export interface Purse {
   lost?: Losses;
   /** Who is following the death star about, if it has given anybody cause. */
   posse?: Posse | null;
+  /** What the legions have been told to do, and what they have taken. */
+  legion?: Host;
   bounties: Bounty[];
   /** Ships beaten, bounties paid, battles won, machines stopped, ships taken. */
   score: { kills: number; bounties: number; battles: number; engines: number; prizes: number };
@@ -344,6 +347,8 @@ export class Dealings {
   }
   /** Drops whatever was bound for somewhere that no longer exists. How many contracts and colonies that was. */
   bereave(star: string, keys: (key: string) => boolean, planets: (id: number) => boolean) {
+    const L = this.p.legion;
+    if (L) { L.realm = L.realm.filter((h) => h.star !== star || !keys(h.key)); L.jobs = L.jobs.filter((j) => j.star !== star || !keys(j.key)); }
     const P = this.p, jobs = P.jobs.length, homes = P.colonies.length;
     P.jobs = P.jobs.filter((j) => j.to.star !== star || !keys(j.to.key));
     P.colonies = P.colonies.filter((c) => c.star !== star || !planets(c.planet));
@@ -358,6 +363,14 @@ export class Dealings {
   }
   fly(id: ShipId) {
     if (!this.p.ships[id] || this.p.ship === id || this.whyNotFly(id)) return;
+    this.p.ship = id;
+    this.service();
+    this.onShip(true);
+    this.changed();
+  }
+  /** One of the armada's, for as long as it is wanted. It comes as it is and goes on the list with the rest. */
+  draw(id: ShipId) {
+    this.p.ships[id] ??= freshFit();
     this.p.ship = id;
     this.service();
     this.onShip(true);

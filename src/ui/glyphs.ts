@@ -1,8 +1,10 @@
 import type { Trade } from '../universe/quarter';
 import type { KeeperRole } from '../universe/keepers';
+import { GROUP, WORD } from '../universe/finder';
+import type { SiteKind } from '../universe/sites';
 
-/** Every sort of thing a map of a town points at. */
-export type BlipKind = Trade | KeeperRole | 'ship' | 'car' | 'port' | 'quarter' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
+/** Every sort of thing a map of a town points at, and everything on the list of places. */
+export type BlipKind = Trade | KeeperRole | SiteKind | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
 
 /** Drawn in a box of 24. `f` is filled, `s` is stroked. */
 const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
@@ -33,11 +35,35 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   story: { f: 'M12 2l2.9 6.7 7.1.7-5.4 4.8 1.6 7.1L12 17.5l-6.2 3.8 1.6-7.1L2 9.4l7.1-.7z' },
   job: { f: 'M3.5 8 12 3.5 20.5 8 12 12.5zM3.5 10.2l7.5 4v7l-7.5-4zM20.5 10.2l-7.5 4v7l7.5-4z' },
   target: { s: 'M12 4a8 8 0 1 0 .01 0z', f: 'M12 9a3 3 0 1 0 .01 0z', w: 2.6 },
+  cave: { f: 'M2 21C2 11 6 4 12 4s10 7 10 17h-5.5c0-6-1.500-9-4.500-9s-4.500 3-4.500 9z' },
+  ruin: { f: 'M3 20h18v2.500H3zM4.500 8.500h3.200V19H4.500zM10.400 12h3.200v7h-3.200zM16.300 8.500h3.200V19h-3.200zM3 4.500h9.500l-1.500 2.700H3zM15 4.500h6v2.700h-7.500z' },
+  shrine: { f: 'M2.500 21 3.800 9.500 7 8.500 8 21zM9.800 21V5l4.400-1.500V21zM16 21l1-12.500 3.200 1L21.500 21z' },
+  nest: { f: 'M12 7.500a4.200 5.200 0 1 0 .01 0z', s: 'M8.500 10 4 5.500M8 13H2.500M8.500 15.500 4.500 20M15.500 10 20 5.500M16 13h5.500M15.500 15.500l4 4.500', w: 2.2 },
+  camp: { f: 'M12 3 22 21h-6.800L12 13.500 8.800 21H2z' },
+  wreck: { f: 'M3 8.500 12 11l3.500 6.500H7zM14.500 3l5.500 2-2.500 9-4.500-4zM2 19.500h20V22H2z' },
+  outpost: { f: 'M3.500 4.500C2.500 11 8.500 17 15.500 15.500z', s: 'M9.500 10l6-6M10.500 15v6M6 21h9M17 9a5 5 0 0 0-3.500-3.500', w: 2.2 },
+  pod: { f: 'M12 9.500c3.700 0 5.800 2.800 5.800 6L16 21.500H8l-1.800-6c0-3.200 2.100-6 5.800-6z', s: 'M8.300 6.800a5.500 5.500 0 0 1 7.400 0M5.500 3.800a9.500 9.500 0 0 1 13 0', w: 2 },
+  geyser: { f: 'M2.500 21.500c2-4 17-4 19 0z', s: 'M12 17V8.500M12 9c0-4-5.500-5-6.500-.500M12 9c0-4 5.500-5 6.500-.500M12 6V3', w: 2.4 },
+  bones: { s: 'M4 20C3 9 8 4 20 4M7 8.500l5.500 6M10.500 6.500 16 13M15 5l4.500 5.500M4.500 12.500 9.500 18', w: 2.3 },
+  grove: { f: 'M12 2c4 0 7 2.800 7 6.300 0 3.400-2.800 5.500-5.500 5.700V21.500h-3V14C7.800 13.800 5 11.700 5 8.300 5 4.800 8 2 12 2z' },
+  reef: { s: 'M12 21.500V4M12 16.500C8 16.500 6 14 6 8.500M12 13.500c4 0 6-2 6-7M6 12.500 3 10.500M18 10l3-2.500', w: 2.5 },
+  sunken: { f: 'M2.500 9.500 20 14l-4 4.500H7.500zM11 2l3.500 8.800-6-1.600z', s: 'M2 21.500c2-1.500 4.500-1.500 6.500 0s4.500 1.500 6.500 0 4.500-1.500 6.500 0', w: 1.8 },
+  deep: { s: 'M2.500 5H7l5 15.500L17 5h4.500M9.800 11h4.400', w: 2.4 },
+  dome: { f: 'M3 16.500a9 9.500 0 0 1 18 0zM2 18h20v3H2z' },
+  all: { f: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  city: { f: 'M3 21V10.500h5V21zM9.300 21V3h5.500v18zM16.200 21V7.500H21V21z' },
+  station: { s: 'M12 4a8 8 0 1 0 .01 0zM4 12h16', f: 'M12 8.800a3.200 3.200 0 1 0 .01 0z', w: 2.3 },
+  battle: { s: 'M4 4l13.500 13.500M20 4 6.500 17.500M4 14.500l5.500 5.500M20 14.500 14.500 20', w: 2.4 },
+  world: { f: 'M12 5.500a6.500 6.500 0 1 0 .01 0z', s: 'M5.500 15C0 20.500 8 19.500 14 15.500S23.500 4 17.500 7', w: 1.8 },
+  moon: { f: 'M15 3a9 9 0 1 0 6 12.500A8 8 0 0 1 15 3z' },
+  system: { f: 'M12 8a4 4 0 1 0 .01 0z', s: 'M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', w: 2 },
+  mine: { f: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.300a2.700 2.700 0 1 0 .01 0z' },
   wish: { f: 'M10.2 3h3.6l-.6 11h-2.4zM12 16a2.3 2.3 0 1 0 .01 0z' },
 };
 interface Style { /** Behind the glyph, or none for a bare shape. */ disc: string | null; ink: string; size: number; bare?: boolean }
 const VENUE = '#e8c79a', PORT = '#a9d2f0', GOLD = '#ffd07a';
 const STYLE = (k: BlipKind): Style => {
+  if (k in WORD) return { disc: '#15171d', ink: GROUP[WORD[k as SiteKind].group].css, size: 21 };
   switch (k) {
     case 'ship': return { disc: '#f3eee6', ink: '#1a1c22', size: 20 };
     case 'car': return { disc: '#2a4a6a', ink: '#f3eee6', size: 17 };
@@ -88,4 +114,13 @@ export function glyph(k: BlipKind, scale: number): HTMLCanvasElement {
   }
   made.set(key, can);
   return can;
+}
+/** The same picture as part of a page, in whatever colour the words round it are. */
+export function pictogram(k: BlipKind, cls = 'pict'): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), a = ART[k] ?? ART.target!;
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', cls); svg.setAttribute('aria-hidden', 'true');
+  const add = (d: string, on: Record<string, string>) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); for (const [q, v] of Object.entries(on)) p.setAttribute(q, v); svg.append(p); };
+  if (a.f) add(a.f, { fill: 'currentColor', 'fill-rule': 'evenodd' });
+  if (a.s) add(a.s, { fill: 'none', stroke: 'currentColor', 'stroke-width': String(a.w ?? 2), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  return svg;
 }

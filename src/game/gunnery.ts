@@ -60,7 +60,7 @@ export class Gunnery {
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i]!, ahead = a.copy(m.pos).sub(from).normalize().dot(look) > 0.8;
       if (m.key === 'foe') { if (aim && ahead) marks.splice(i, 1); }
-      else if (hot ? m.kind === '' || m.kind === 'moon' || m.kind === 'poi' || m.kind === 'job' || m.kind === 'doom' : ahead && (m.kind === '' || m.kind === 'poi')) marks.splice(i, 1);
+      else if (hot ? m.kind === '' || m.kind === 'moon' || m.kind === 'poi' || m.kind === 'site' || m.kind === 'job' || m.kind === 'doom' : ahead && (m.kind === '' || m.kind === 'poi' || m.kind === 'site')) marks.splice(i, 1);
       else if (m.kind === 'target' && (hot || ahead)) m.label = m.sub = '';
     }
   }

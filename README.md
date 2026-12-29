@@ -12,7 +12,7 @@ There is a story, too. A retired surveyor calls about the monoliths, and it goes
 
 You need not go alone. Nine people around the galaxy are looking for a ship. Hire them at a port, bring two along on foot or into a fight, and find the rest of them at home: every ship big enough to stand up in has rooms, and you can walk about in yours while the autopilot flies it.
 
-Every world with ground under it has things to do on it. Press F on foot or low over the ground and the places nearby are marked: ruins with a lock to work out and a vault under them, shrines, caves with something living in them, nests to close, raider camps, crashed ships, silent outposts, escape pods, geysers, bones and glowing groves. Get closer and they are yours to search. In between there is ore: with no weapon out, hold the left button on a rock and follow the bright seam. What you find goes in your pack (Tab), where it can be used, made into missiles, repairs and suit parts, or sold over a counter. Nearly anything loose can be picked up with X and thrown.
+Every world with ground under it has things to do on it. The places page (N) sorts all of it: cities, stations, dungeons, fights, wrecks, sights, what is under the sea, battles, and whatever is yours, each with what to do there, how dangerous it is and two ways to be taken to it. Every world is known for a handful of places, marked from orbit by thin beads of light, and the page will find you the nearest cave, ruin or nest on any world in the system, whether or not anybody has been there. On foot a strip along the top shows which way everything is, and F gives it all a name: ruins with a lock to work out and a vault under them, shrines, caves with something living in them, nests to close, raider camps, crashed ships, silent outposts, escape pods, geysers, bones and glowing groves. Get closer and they are yours to search. In between there is ore: with no weapon out, hold the left button on a rock and follow the bright seam. What you find goes in your pack (Tab), where it can be used, made into missiles, repairs and suit parts, or sold over a counter. Nearly anything loose can be picked up with X and thrown.
 
 You do not have to walk. Every ship carries a rover: press L on foot and it is dropped beside you, with six wheels, jets for jumping, a winch, a rack for cargo and a roof tool that cuts ore or shoots. It can be upgraded, your crew ride in the back, and survey posts out in the wild have timed courses for it. Or make a friend. Walk up slowly to anything big enough to sit on, with something it likes to eat, get on, and stay on. After that it has a name, comes when you whistle, can be saddled and loaded, lives in a paddock at your colony or rides along in the hold, and if it has wings, it flies.
 
@@ -55,7 +55,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | T, Tab | Pick out the ship or place you see (again for the next), next place | F | Scan |
 | Q | Fly to the ship picked out and stay beside it | T | Talk to crew beside you. E does too, when it has nothing else to do |
 | J | Pulse drive to the target | H | Lamp |
-| N | Places: the list, and two ways to be taken there | B | Your contracts, bounties and cargo (works in the ship too) |
+| N | Places: everything there is to visit, the nearest of any kind, and two ways to be taken there. Arrows move, Enter goes, / searches | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |
 | L | Land, dock with a station or a stopped ship, take off. Hold it beside any ship that refuses you, fighters and ships in dock included, to force the airlock | V | First or third person |
 | V | Cockpit or chase view | G | Wave |
@@ -138,6 +138,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **The rover** (`src/game/rover*.ts`, `src/universe/rover.ts`, `src/render/rover-*.ts`). A body on six springs with tyres that grip, slide and leave tracks. It is stepped finely enough to stay out of the ground at any frame rate, and tests drive it.
 - **Beasts** (`src/universe/beasts.ts`, `src/game/beast.ts`, `ranch.ts`, `taming.ts`, `src/render/steed.ts`, `tack.ts`). The ones you ride are the ones that were grazing there. Their size, gait, wings and temper come from the species, and the ones you keep are in the save.
 - **Under water** (`src/game/swimming.ts`, `diving.ts`, `afloat.ts`, `sled.ts`, `src/render/undersea.ts`, `seabed.ts`, `life-deep.ts`). Light is lost by colour and by depth, so each sea has its own. What grows on the bottom is strewn round the swimmer from the seed.
+- **Finding places** (`src/universe/finder.ts`, `src/game/atlas.ts`, `src/ui/atlas.ts`, `compass.ts`). A site can be worked out from its square of the map alone, so nothing has to be visited to be found. The looking is done a millisecond at a time.
 - **Places under the sea** (`src/game/places/coral.ts`, `sunken.ts`, `deep.ts`, `dome.ts`). Planned as plain data first, so tests can check that every room can be reached.
 - **On foot** (`src/game/walker.ts`, `footing.ts`). One walker works on planets, rooftops and station decks.
 - **Gore** (`src/game/gore.ts` for the rules, `src/render/gore.ts` for the mess). Every part of somebody keeps its own tally of harm and comes off when that is enough; the living can lose arms, the rest is for the dead. A lost limb is a mask on the bones that the shader leaves out, and the limb is a second figure with the mask turned round. "Blood and gore" in the settings switches all of it off. Children and companions are never touched.
@@ -155,6 +156,7 @@ SHOTS=shots node tools/shot.mjs tools/playtest.mjs
 SHOTS=shots node tools/shot.mjs tools/civil.mjs dock city world
 SHOTS=shots node tools/shot.mjs tools/trade.mjs work law city far
 SHOTS=shots node tools/shot.mjs tools/cities.mjs travel drive-city quarter-city people favour-noodles
+SHOTS=shots node tools/shot.mjs tools/atlas.mjs page find trips orbit walk
 SHOTS=shots node tools/shot.mjs tools/impact.mjs house mid tower scrape safe back
 SHOTS=shots node tools/shot.mjs tools/crash.mjs
 SHOTS=shots node tools/shot.mjs tools/maplook.mjs clean

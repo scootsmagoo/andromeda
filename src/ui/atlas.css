@@ -1,0 +1,73 @@
+.desk-body:has(> .atlas) { padding: 0; overflow: hidden; }
+.desk-box:has(.atlas) { width: min(1240px, 100%); }
+.atlas { height: 100%; display: grid; grid-template-columns: 216px minmax(0, 1fr) 320px; }
+.atlas button { white-space: normal; text-align: left; }
+.atlas .pict { width: 20px; height: 20px; flex: none; }
+.atlas-kinds, .atlas-list, .atlas-say { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+.atlas-kinds { padding: 10px 8px 14px; border-right: 1px solid var(--line); }
+.atlas-kinds h4 { margin: 14px 10px 4px; font-weight: 500; font-size: 14px; color: var(--dim); }
+.atlas-kinds button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; background: none; border-color: transparent; font-size: 16px; line-height: 1.2; }
+.atlas-kinds button span { flex: 1; }
+.atlas-kinds button small { font-size: 14px; color: var(--dim); }
+.atlas-kinds button:hover { background: rgb(243 238 230 / 0.08); }
+.atlas-kinds button[aria-pressed='true'] { background: rgb(243 238 230 / 0.15); font-weight: 600; }
+.atlas-mid { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.desk .atlas-head { padding: 12px 18px 10px; gap: 10px; border: 0; }
+.atlas-head > div { flex: 1; min-width: 0; line-height: 1.25; }
+.desk .atlas-head b { font-size: 20px; display: block; }
+.atlas-head span { font-size: 15px; color: var(--dim); }
+.atlas-head input { width: 168px; padding: 6px 11px; background: rgb(243 238 230 / 0.07); border: 1px solid var(--line); border-radius: 3px; }
+.atlas-head input::placeholder { color: var(--dim); }
+.desk .atlas-order { white-space: nowrap; }
+.atlas-find { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 0 18px 8px; padding: 8px 11px; background: rgb(243 238 230 / 0.06); border-radius: 4px; font-size: 15px; }
+.atlas-find[hidden] { display: none; }
+.atlas-find .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; white-space: nowrap; }
+.atlas-find .chip .pict { width: 17px; height: 17px; color: var(--c); }
+.atlas-find select { font: inherit; color: inherit; background: #24222a; border: 1px solid var(--line); border-radius: 3px; padding: 4px 7px; max-width: 190px; }
+.desk .atlas-find em { margin: 0; font-size: 15px; }
+.atlas-list { flex: 1; padding: 0 10px 14px; }
+.atlas-list h4 { display: flex; align-items: baseline; gap: 9px; margin: 12px 0 2px; padding: 4px 10px; }
+.atlas-list h4 span { flex: 1; font-weight: 400; font-size: 15px; color: var(--dim); }
+.atlas-list h4 small { font-weight: 400; font-size: 14px; color: var(--dim); }
+.desk .atlas-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 10px; background: none; border-color: transparent; line-height: 1.25; }
+.atlas-row.moon { padding-left: 34px; }
+.desk .atlas-row.world { margin-top: 10px; background: rgb(243 238 230 / 0.05); }
+.desk .atlas-row:hover { background: rgb(243 238 230 / 0.08); }
+.desk .atlas-row[aria-selected='true'] { background: rgb(242 196 133 / 0.16); border-color: rgb(242 196 133 / 0.5); }
+.atlas-row .grow b { display: block; font-size: 16px; }
+.atlas-row .grow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atlas-row .end { text-align: right; white-space: nowrap; font-size: 15px; color: var(--dim); }
+.atlas-row .end span, .atlas-row .end em { display: block; }
+.desk .atlas-row .end em { margin: 0; }
+.desk .atlas-row .end em.on { color: var(--ink); }
+.atlas-row.over .grow, .atlas-row.over .pict { opacity: 0.5; }
+.atlas-wait { padding: 0 10px; color: var(--dim); }
+.atlas-info { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: rgb(243 238 230 / 0.025); }
+.atlas-say { flex: 1; padding: 14px 18px; }
+.atlas-title { display: flex; gap: 12px; align-items: center; line-height: 1.2; }
+.atlas .atlas-title .pict { width: 34px; height: 34px; }
+.desk .atlas-title b { font-size: 21px; display: block; }
+.atlas-title span { color: var(--dim); }
+.atlas-where { color: var(--dim); font-size: 15px; }
+.atlas-where span::before { content: ' \00b7  '; }
+.atlas-say .dim { color: var(--dim); }
+.atlas-say dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 12px 0 0; line-height: 1.32; }
+.atlas-say dt { color: var(--dim); font-size: 15px; }
+.atlas-say dd { margin: 0; }
+.atlas-say dd.gold { color: var(--gold); }
+.atlas-say dd.bad { color: var(--red); }
+.atlas-say dd.good { color: #a5e08f; }
+.atlas-there { list-style: none; margin: 10px 0 0 -8px; padding: 0; }
+.atlas button.plain { display: flex; align-items: center; gap: 9px; background: none; border-color: transparent; padding: 4px 8px; color: var(--blue); }
+.atlas-there button.plain { color: var(--ink); }
+.atlas button.plain:hover { background: rgb(243 238 230 / 0.09); }
+.atlas-acts { padding: 12px 18px 14px; border-top: 1px solid var(--line); display: grid; gap: 7px; }
+.atlas-acts p { margin: 0; font-size: 14px; line-height: 1.3; color: var(--dim); }
+.atlas-acts p:empty { display: none; }
+.atlas-acts .pair { display: flex; gap: 7px; }
+.atlas-acts .pair:empty { display: none; }
+.atlas-acts .pair button { flex: 1; text-align: center; white-space: nowrap; }
+.atlas-acts > button:not(.plain) { text-align: center; }
+@media (max-width: 1100px) { .atlas { grid-template-columns: 198px minmax(0, 1fr) 258px; } .atlas-kinds button { font-size: 15px; padding: 5px 8px; gap: 8px; } .atlas-head span { display: none; } .atlas-head input { width: 120px; } .atlas-say, .atlas-acts { padding-left: 14px; padding-right: 14px; } }
+@media (max-width: 760px) { .atlas { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; } .atlas-kinds { display: flex; overflow-x: auto; border: 0; } .atlas-kinds h4 { display: none; } .atlas-kinds button { width: auto; white-space: nowrap; } .atlas-info { border: 0; border-top: 1px solid var(--line); max-height: 45vh; } }
+@media (max-height: 640px) { .atlas-acts .soft { display: none; } .atlas-kinds { padding: 5px 6px; } .desk { padding: 10px; } .desk-box:has(.atlas) header { padding: 8px 14px; } .desk .atlas-head { padding: 8px 14px 6px; } .atlas-kinds button { padding: 3px 8px; } .atlas-kinds h4 { margin: 5px 8px 0; } .atlas-find { margin: 0 14px 6px; padding: 5px 9px; } .atlas-say { padding-top: 10px; } .atlas-acts { padding-top: 8px; padding-bottom: 9px; } }

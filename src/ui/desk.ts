@@ -13,16 +13,19 @@ import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, midPrice, rankOf, st
 import { decodeAddress } from '../universe/galaxy';
 import type { StarRef } from '../universe/types';
 import type { Outfitting } from '../game/outfit';
-import { el, fmtDist } from './dom';
+import { el } from './dom';
 import type { Stall } from '../game/stall';
 import { beastPage } from './beastpage';
-import { packPage, sellPack } from './packpage';
+import { packPage, sellPack, type Bits } from './packpage';
+import { AtlasPage, type AtlasHooks } from './atlas';
+import type { Progress } from '../universe/finder';
+import type { SiteKind } from '../universe/sites';
 
 export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts';
 /** Somewhere the ship can go in this system. */
 /** Ways of getting to a place that has been picked from a list. */
 export type Way = 'appear' | 'warp';
-export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean }
+export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean; /** The world it is, or is on, or goes round. */ on: number; /** Something out in the open to be found, and how far the player has got with it. */ site: { kind: SiteKind; tier: 1 | 2 | 3; progress: Progress } | null }
 export interface Story {
   pages: { title: string; text: string; now: boolean }[];
   /** `go` is false when there is nowhere in particular to be. */
@@ -34,6 +37,8 @@ export interface Story {
 export interface Quarter { name: string; venues: { trade: string; name: string; label: string }[]; /** Why nobody can walk in from here just now. */ off: string | null }
 export interface DeskHooks {
   places(): Place[];
+  /** For the page of places. */
+  atlas: AtlasHooks;
   quarter(): Quarter | null;
   /** To the doorstep of a venue, or a marker over it. */
   call(trade: string, how: 'appear' | 'mark'): void;
@@ -67,7 +72,6 @@ export interface DeskHooks {
 const WAYS: Partial<Record<Fires, string>> = { shell: 'Bursts', grenade: 'Bounces, then bursts', flame: 'Sets fire to things', frost: 'Freezes them solid', rail: 'Hold to charge, let go to fire. Goes through everybody', swarm: 'Finds its own way', disc: 'Comes back. R calls it home early', well: 'Pulls everything in, then bursts', shove: 'Throws them, and you too if you aim it at a wall', bubble: 'They float off, and then they do not' };
 const TABS: [Tab, string][] = [['journal', 'Journal'], ['pack', 'Pack'], ['beasts', 'Beasts'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
-const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
 const ly = (n: number) => `${n.toFixed(1)} light years`;
 
 /** What anybody can look up without leaving the ship. The rest is across a counter from somebody. */
@@ -85,6 +89,9 @@ export class Desk {
   private money = el('b');
   private hold = el('span');
   private news = el('p', 'desk-news');
+  private atlas!: AtlasPage;
+  /** Just opened, rather than shown again. */
+  private fresh = false;
 
   constructor(parent: HTMLElement, private d: Dealings, private on: DeskHooks) {
     const shut = el('button', '', 'Close');
@@ -99,10 +106,13 @@ export class Desk {
     }
     this.news.setAttribute('role', 'status');
     this.root.append(el('div', 'desk-box', el('header', '', this.tabs, el('div', 'desk-purse', this.money, this.hold), shut), this.news, this.body));
+    this.atlas = new AtlasPage(d, on, this.bits, (t) => this.show(t));
     this.root.hidden = true;
     parent.append(this.root);
     addEventListener('keydown', (e) => {
-      if (!this.isOpen || e.repeat || (e.target instanceof HTMLInputElement && e.code !== 'Escape')) return;
+      if (!this.isOpen) return;
+      if (this.tab === 'places' && this.atlas.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.repeat || (e.target instanceof HTMLInputElement && e.code !== 'Escape')) return;
       if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB' || e.code === 'KeyO' || (e.code === 'Tab' && this.tab === 'pack' && document.activeElement === document.body)) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -120,7 +130,9 @@ export class Desk {
     this.isOpen = true;
     this.root.hidden = false;
     this.news.textContent = '';
+    this.fresh = true;
     this.show(tab);
+    this.fresh = false;
   }
   close() {
     this.isOpen = false;
@@ -139,10 +151,10 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), beasts: () => beastPage(this.on.beasts, this.bits), places: () => this.places(), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), beasts: () => beastPage(this.on.beasts, this.bits), places: () => this.atlas.page(!same || this.fresh), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
-  private bits = { act: (n: string, fn: () => void, why: string | null = null, cls = '') => this.act(n, fn, why, cls), tell: (t: string, s?: string) => this.tell(t, s) };
+  private bits: Bits = { act: (n: string, fn: () => void, why: string | null = null, cls = '') => this.act(n, fn, why, cls), tell: (t: string, s?: string) => this.tell(t, s) };
   private act(name: string, fn: () => void, why: string | null = null, cls = '') {
     const b = el('button', cls, name);
     b.disabled = !!why;
@@ -178,38 +190,6 @@ export class Desk {
         c.aboard ? this.act(c.party ? 'Stay with the ship' : 'Come with me', () => this.on.bring(c.id, !c.party), !c.party && c.full ? 'Two at a time' : null) : ''))) : this.empty('Just you. People looking for a ship stand near the counters at stations and in cities. Somebody will be there most days.'),
       past.length ? el('h3', '', 'Before that') : '',
       past.length ? el('div', 'desk-past', ...past.map(page)) : '',
-    ].filter((x) => x !== '') as HTMLElement[];
-  }
-
-  // ---- Places
-
-  private places() {
-    const all = this.on.places().sort((a, b) => a.far - b.far), lived = all.filter((p) => p.port), rough = all.filter((p) => p.trouble), own = all.find((p) => p.own), wild = all.filter((p) => !p.port && !p.trouble && !p.own), stuck = this.on.grounded();
-    const row = (p: Place): HTMLElement => {
-      const due = this.d.p.jobs.filter((j) => j.to.id === p.port?.id).length;
-      return el('li', p.target ? 'on' : '', this.dot(p.faction),
-        el('div', 'grow', el('b', '', p.name), due > 0 && el('em', '', due === 1 ? 'Delivery due here' : `${due} deliveries due here`), el('span', '', `${p.kind}${p.port ? `, ${folk(p.port.souls)}` : ''}`)),
-        el('span', 'num', p.here ? 'You are here' : fmtDist(p.far)),
-        !p.here && this.act('Mark', () => { this.on.mark(p.key); this.tell(`${p.name} is marked`); }),
-        !p.here && this.ways(p.key));
-    };
-    const near = this.d.neighbours, q = this.on.quarter();
-    return [
-      own ? el('ul', 'desk-list', el('li', 'on', this.dot(-1), el('div', 'grow', el('b', '', own.name), el('em', '', 'Yours'), el('span', '', own.kind)), el('span', 'num', this.d.aboard ? 'You are aboard' : fmtDist(own.far)), !this.d.aboard && this.act('Call her over', () => this.on.callFlag(), stuck), !this.d.aboard && this.ways(own.key))) : '',
-      rough.length ? el('h3', '', 'Trouble in this system') : '',
-      rough.length ? el('ul', 'desk-list rough', ...rough.map(row)) : '',
-      el('h3', '', 'Where people live in this system'),
-      lived.length ? el('ul', 'desk-list', ...lived.map(row)) : this.empty('Nobody lives here. The nearest settled systems are below.'),
-      ...(q ? [el('h3', '', q.name), el('ul', 'desk-list', ...q.venues.map((v) => el('li', '', this.dot(-1), el('div', 'grow', el('b', '', v.name), el('span', '', v.label)), this.act('Mark', () => { this.on.call(v.trade, 'mark'); this.tell(`${v.name} is marked`); }), this.act('Appear there', () => this.on.call(v.trade, 'appear'), q.off ?? this.on.grounded(), 'primary'))))] : []),
-      el('h3', '', 'Settled systems nearby'),
-      near.length ? el('ul', 'desk-list', ...near.map((n) => {
-        const due = this.d.p.jobs.filter((j) => n.ports.some((q) => q.id === j.to.id)).length, st = n.ports.filter((q) => q.kind !== 'world').length;
-        return el('li', '', this.dot(n.faction.id), el('div', 'grow', el('b', '', n.star.name), n.capital && el('em', '', 'Capital'), due > 0 && el('em', '', 'Delivery due here'),
-          el('span', '', `${n.faction.short} space. ${st} ${st === 1 ? 'station' : 'stations'}${n.cities ? `, ${n.cities} ${n.cities === 1 ? 'city' : 'cities'}` : ''}${n.ports.some((q) => q.kind === 'world') ? ', a city world' : ''}`)),
-        el('span', 'num', ly(n.ly)), this.ways('', n.star));
-      })) : this.empty('Nobody within 42 light years. Open the galaxy map and look for coloured territory.'),
-      wild.length ? el('h3', '', 'Other worlds here') : '',
-      wild.length ? el('ul', 'desk-list', ...wild.map(row)) : '',
     ].filter((x) => x !== '') as HTMLElement[];
   }
 

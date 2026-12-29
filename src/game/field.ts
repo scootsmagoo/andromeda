@@ -4,7 +4,8 @@ import type { RoomDeck } from '../render/roomdeck';
 import type { World } from '../render/world';
 import { scanReach } from '../universe/bench';
 import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
-import { Sites, type Site } from '../universe/sites';
+import { GROUP, WORD, progress } from '../universe/finder';
+import { Sites, type Site, type SiteKind } from '../universe/sites';
 import type { CitySite } from '../universe/terrain';
 import { tangents } from '../render/life-mesh';
 import type { Life } from '../render/life';
@@ -38,7 +39,7 @@ export interface Act {
   do(): void;
 }
 /** A name in the air over something. */
-export interface Sight { key: string; pos: V3; label: string; sub?: string; job?: boolean; /** Stays at the edge of the screen when behind you. */ edge?: boolean }
+export interface Sight { key: string; pos: V3; label: string; sub?: string; css?: string; /** What to draw it as. */ icon?: SiteKind; job?: boolean; /** Stays at the edge of the screen when behind you. */ edge?: boolean }
 
 /**
  * Part of the outdoors, in planet axes: everything of one sort for as far as matters round the player (rocks to mine, things to
@@ -120,6 +121,8 @@ export interface Ctx {
 
 /** How far off a site is built, and then thrown away again; and how far off one is noticed. */
 const BUILD = 650, DROP = 950, NOTICE = 5200, MARKS = 4;
+/** How near one has to be to see what sort of place it is without scanning. */
+const TELL = 2600;
 
 const SHY = 0.7;
 
@@ -138,13 +141,15 @@ export class Field {
   /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
   get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius); }
   inside: Room | null = null;
-  private marks = new Map<string, Mark>();
   constructor(readonly c: Ctx, private save: () => FieldSave, private where: () => string, private on: {
     /** Puts the player's feet on a room's floor, or back on the ground. */ indoors(room: Room | null, at: V3, face: V3): void;
     force(t: number | null, label: string): void; log(site: Site, note: string): void; changed(): void;
+    /** The one mark there is for a site: see atlas.ts. */ mark(b: PlanetBody, s: Site): Mark;
   }) {}
 
-  key(s: Site) { return `${this.where()}/${this.body?.def.id ?? 0}/${s.id}`; }
+  key(s: Site, b = this.body) { return `${this.where()}/${b?.def.id ?? 0}/${s.id}`; }
+  /** Everything that has been done at a site, on this world or another in the system. */
+  words(s: Site, b = this.body): readonly string[] | undefined { return this.save().sites[this.key(s, b)]; }
   has(s: Site, what: string) { return !!this.save().sites[this.key(s)]?.includes(what); }
   done(s: Site, what: string) {
     const all = this.save().sites, k = this.key(s), l = all[k] ?? [];
@@ -176,7 +181,7 @@ export class Field {
     if (this.inside) { this.inside.dispose(); this.inside = null; this.from = null; }
     for (const p of this.places.values()) p.dispose();
     for (const l of this.layers) l.dispose();
-    this.places.clear(); this.layers = []; this.near = []; this.marks.clear();
+    this.places.clear(); this.layers = []; this.near = [];
     this.body = this.sites = this.act = null;
   }
   enter(room: Room, site: Site) {
@@ -286,8 +291,10 @@ export class Field {
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
     for (const { s, d } of near.slice(0, MARKS)) {
-      const known = this.has(s, 'seen');
-      list.push(out({ key: `f${s.id}`, pos: V().copy(s.dir).multiplyScalar(R + s.h + 6 + d * 0.012), label: known ? s.name : s.hint, sub: `${known ? s.hint + ', ' : ''}${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`}`, edge: !!feet && d < 1500 }));
+      // From close by anybody can see what it is. What it is called takes a scan, or walking up to it.
+      if (feet && d < s.radius + 150 && !this.has(s, 'seen')) this.done(s, 'seen');
+      const known = this.has(s, 'seen'), plain = known || d < TELL, one = WORD[s.kind].one, state = progress(s.kind, this.words(s));
+      list.push(out({ key: spotKey(b.def.id, s.id), pos: V().copy(s.dir).multiplyScalar(R + s.h + 6 + d * 0.012), css: GROUP[WORD[s.kind].group].css, icon: plain ? s.kind : undefined, label: known ? s.name : plain ? one : s.hint, sub: `${known ? `${one}${state === 'over' ? ', done' : ''}, ` : ''}${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`}`, edge: !!feet && d < 1500 }));
     }
     return list;
   }
@@ -321,32 +328,27 @@ export class Field {
     const at = V();
     return { key: t.key, r: t.r, get dead() { return t.dead; }, meek: t.meek, get mid() { return A.inTo(t.mid, at); }, blow: (b: Blow) => t.blow({ ...b, dir: A.outDir(b.dir, V()), at: A.outTo(b.at, V()) }) };
   }
-  /** Level ground a little way off, for a ship to come down on. */
-  private landing(s: Site, b: PlanetBody): CitySite {
-    const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);
-    let dir = s.dir.clone(), cost = Infinity;
-    for (let i = 0; i < 32; i++) {
-      const a = i * 2.4, r = s.radius + 45 + i * 3;
-      p.copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize();
-      const h = H(p);
-      if (b.def.ocean && h < 3) continue;
-      const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
-      if (k < cost) { cost = k; dir = p.clone(); }
-    }
-    return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) };
-  }
   /** Anywhere on this list can be flown to. System space. */
-  spots(): Mark[] {
-    const b = this.body;
-    if (!b) return [];
-    return this.near.slice(0, 8).filter((s) => this.has(s, 'seen')).map((s) => {
-      let m = this.marks.get(s.id);
-      if (!m) this.marks.set(s.id, (m = { key: `f${s.id}`, name: s.name, kind: s.hint, pos: V(), radius: 0, body: b, city: this.landing(s, b) }));
-      m.pos.copy(s.dir).multiplyScalar(b.def.radius + s.h + 10).applyQuaternion(b.quat).add(b.pos);
-      return m;
-    });
-  }
+  spots(): Mark[] { const b = this.body; return b ? this.near.slice(0, 8).filter((s) => this.has(s, 'seen')).map((s) => this.on.mark(b, s)) : []; }
+  /** Those within sight of somebody out walking, nearest first, for the strip along the top. */
+  get about(): readonly Site[] { return this.inside ? [] : this.near; }
 }
+/** What a site's mark is called. The world is part of it, since two worlds can have the same square. */
+export const spotKey = (body: number, id: string) => `f${body}:${id}`;
 /** Whether a mark is one of these. */
-export const isSpot = (m: { key: string }) => m.key[0] === 'f' && m.key !== 'flag';
+export const isSpot = (m: { key: string }) => /^f\d+:/.test(m.key);
+/** Level ground a little way off, for a ship to come down on. */
+export function landing(s: Site, b: PlanetBody): CitySite {
+  const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);
+  let dir = s.dir.clone(), cost = Infinity;
+  for (let i = 0; i < 32; i++) {
+    const a = i * 2.4, r = s.radius + 45 + i * 3;
+    p.copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize();
+    const h = H(p);
+    if (b.def.ocean && h < 3) continue;
+    const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
+    if (k < cost) { cost = k; dir = p.clone(); }
+  }
+  return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) };
+}
 export const itemName = (id: string) => ITEM[id]?.name ?? id;

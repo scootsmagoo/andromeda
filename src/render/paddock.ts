@@ -62,6 +62,8 @@ export class Paddock {
     this.lamp = { pos: V(mid[0], mid[1] - 0.5, mid[2]).applyQuaternion(this.mesh.quaternion).add(best), rgb: [1, 0.62, 0.28], reach: 15 };
     body.lamps.push(this.lamp);
   }
+  /** So many metres outside the gate. */
+  gateAt(m: number) { const r = Paddock.R + m, p = V().copy(this.at).addScaledVector(this.e, Math.cos(this.gate) * r).addScaledVector(this.n, Math.sin(this.gate) * r); return p.setLength(this.body.def.radius + this.body.heightAt(D.copy(p).normalize())); }
   /** The fence is a fence, unless one goes over it. */
   collide(p: V3, r: number) {
     D.copy(p).sub(this.at); const x = D.dot(this.e), z = D.dot(this.n), d = Math.hypot(x, z), g = r + 0.08;

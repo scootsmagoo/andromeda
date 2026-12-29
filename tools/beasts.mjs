@@ -1,6 +1,8 @@
 // Beasts: taming them, riding them, and everything they get up to. `node tools/shot.mjs tools/beasts.mjs [part] [...]`
 //   tame [nth ...]     walks up to something on the nth world with something to walk up to, by the keys, until it is ridden
 //   fly                calls something large down out of the sky, rides it off the ground, climbs, dives, glides, lands
+//   ride               hills, a jump, a cliff it will not have, the sea, a gun going off, a whistle, something dug up
+//   keep               the page, the saddle, a paddock beside a colony, into the ship, out on another world, saved and loaded
 //   look [arche ...]   one of every body plan with the player on it, standing and at a gallop
 import { play } from './lib/play.mjs';
 
@@ -28,7 +30,7 @@ export default async (page, shot, base, args) => {
     /** Somebody new, made to order, standing `m` metres off. */
     window.beast = async (spec, size, m = 9, more = {}) => {
       const R = ranch(), W = G.walker, S = R.stable, seed = more.seed ?? 7, u = W.pos.clone().normalize(), at = W.pos.clone().addScaledVector(W.fwd, m).addScaledVector(W.fwd.clone().cross(u), more.side ?? 0);
-      const b = { id: S.next++, name: B.suggestName(seed + S.next, S.list.map((q) => q.name)), species: 'thing', note: '', build: spec, size, ph: 0.3, shade: 0.5, seed, temper: 'brave', tastes: B.tastesOf(seed), trust: 0.6, hp: 1, full: 0.7, sleek: 1, from: { world: '', type: R.body.def.type, tempK: R.body.def.tempK, star: '' }, at: { in: 'ship' }, follow: false, tack: { straps: true, saddle: true, bags: true, lamp: true, blanket: seed % 5 }, far: 0, since: 0, dig: 1e9, ...more };
+      const b = { id: S.next++, name: B.suggestName(seed + S.next, S.list.map((q) => q.name)), species: 'thing', note: '', build: spec, size, ph: 0.3, shade: 0.5, seed, temper: 'brave', tastes: B.tastesOf(seed), trust: 0.6, hp: 1, full: 0.7, sleek: 1, from: { world: 'Lulilar II', type: R.body.def.type, tempK: R.body.def.tempK, star: '' }, at: { in: 'ship' }, follow: false, tack: { straps: true, saddle: true, bags: true, lamp: true, blanket: seed % 5 }, far: 0, since: 0, dig: 1e9, ...more };
       S.list.push(b); R.place(b, at); const p = R.make(b); lens(p); p.put(at, W.fwd.clone().cross(u)); await until(() => p.steed.ready, 30); return p;
     };
     window.away = (p) => { const R = ranch(); if (p.ridden) G.dismount(); R.stable.list.splice(R.stable.list.indexOf(p.rec), 1); R.forget(p); };
@@ -96,6 +98,57 @@ export default async (page, shot, base, args) => {
     await go('dive', async () => { G.input.fake('KeyC', true); await run(1.6); }); console.log(await state()); await look('wing-dive'); await side(1, 6, 0.4, 1); await look('wing-dive-side'); await eye(); await go('pull up', async () => { G.input.fake('KeyC', false); await run(2); }); console.log(await state());
     await go('land', async () => { G.input.fake('KeyS', true); let t = 0; while (G.mount?.wing && t < 60) { await run(0.5); t += 0.5; if (G.mount?.wing && G.mount.high < 4) G.mount.tilt = -0.1; else if (G.mount) G.mount.tilt = -0.5; } G.input.fake('KeyS', false); await run(1); return { t, on: !!G.mount, says: toasts() }; }); console.log(await state()); await look('wing-landed');
     ok('landed with somebody still on it', await page.evaluate(() => !!G.mount && !G.mount.wing));
+  }
+  if (run('ride')) {
+    await go('outside', () => outside());
+    await go('made', async () => { const p = window.P1 = await beast(specOf('dainty', 47, 6), 1.7, 9, { seed: 13, trust: 0.35, temper: 'nosy' }); G.outdoors.ride(p); await run(0.5); return p.paces; });
+    await go('over the hills', async () => {
+      // Looks for the roughest ground about and goes at it.
+      const b = G.near.body, u = G.walker.pos.clone().normalize(); let best = null, k0 = 0;
+      for (let i = 0; i < 700; i++) { const a = i * 2.4, r = 300 + i * 22, e = P1.face.clone().cross(u), p = u.clone().multiplyScalar(b.def.radius).addScaledVector(P1.face, Math.cos(a) * r).addScaledVector(e, Math.sin(a) * r).normalize(), h = b.heightAt(p); if (h < 8) continue; const h2 = b.heightAt(p.clone().multiplyScalar(b.def.radius).addScaledVector(P1.face, 60).normalize()), k = Math.min(0.55, Math.abs(h2 - h) / 60); if (k > k0 && h2 > 6) { k0 = k; best = p.clone(); } }
+      P1.put(best.multiplyScalar(b.def.radius + 2), P1.face.clone()); await run(1.5); let air = 0, off = 0, hi = -1e9, lo = 1e9, sink = 0; G.input.fake('KeyW', true); G.input.fake('ShiftLeft', true);
+      await run(9, 1 / 30, () => { if (!G.mount) { off++; return; } if (P1.aloft) air++; const h = P1.pos.length() - b.def.radius; hi = Math.max(hi, h); lo = Math.min(lo, h); sink = Math.min(sink, P1.high); });
+      return { slope: F(k0), climbed: F(hi - lo), airborne: F(air / 30), deepest: F(sink), v: F(P1.speed), off, wind: F(P1.wind) };
+    }); await look('ride-hill'); await go('side', () => { if (G.mount) { beside(P1, 1, 4.5, 0.4, 0.4); G.step(1e-5); } }); await look('ride-hill-side');
+    await go('jump', async () => { window.EYE = null; if (!G.mount) G.outdoors.ride(P1); await run(1); let top = 0; await until(() => !P1.aloft, 3); await tap('Space'); const vy = P1.vy, g = P1.body.def.gravity; await run(0.45, 1 / 30, () => { top = Math.max(top, P1.high); }); window.TOP = top; beside(P1, 1, 4.5, 0.4, 0.4); G.step(1e-5); return { top: F(top), vy: F(vy), g: F(g), aloft: P1.aloft }; }); await look('ride-jump');
+    await go('cliff', async () => {
+      window.EYE = null; await run(1.5); G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); await run(1); if (!G.mount) G.outdoors.ride(P1);
+      // A cliff made to order: ten metres down, twenty-five metres on.
+      const W = G.walker.on, was = W.floor.bind(W), o = P1.pos.clone(), f = P1.face.clone(); W.floor = (p) => was(p) - (p.clone().sub(o).dot(f) > 40 ? 12 : 0);
+      G.input.fake('KeyW', true); G.input.fake('ShiftLeft', true); let most = 0; await run(6, 1 / 30, () => { most = Math.max(most, P1.pos.clone().sub(o).dot(f)); }); G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); W.floor = was; const on = !!G.mount; await run(2.5); return { stoppedAt: F(most), still: on, says: toasts() };
+    });
+    ok('it would not go over', await page.evaluate(() => toasts().some((t) => /rather not|You did not/.test(t))));
+    await go('bang', async () => { if (!G.mount) { stand(P1.pos.clone().addScaledVector(P1.face, 3), P1.face); G.outdoors.ride(P1); } await run(0.5); let n = 0; for (let i = 0; i < 12 && P1.fright <= 0 && G.mount; i++) { ranch().quarry.noise(P1.pos, 1); n++; await run(0.1); } const f = P1.fright; await run(0.4); return { shots: n, fright: F(f), on: !!G.mount }; }); await look('ride-fright');
+    await go('trusted', async () => { await run(3); if (!G.mount) { stand(P1.pos.clone().addScaledVector(P1.face, 3), P1.face); G.outdoors.ride(P1); } P1.rec.trust = 0.95; let n = 0; for (let i = 0; i < 30; i++) { P1.fright = 0; ranch().quarry.noise(P1.pos, 1); if (P1.fright > 0) n++; } return `${n} of 30 bangs`; });
+    await go('off', async () => { P1.fright = 0; await run(1); await tap('KeyE'); await run(0.6); return { on: !!G.mount, gap: F(P1.pos.distanceTo(G.walker.pos)) }; }); await look('ride-off');
+    await go('brush', async () => { P1.rec.sleek = 0.2; const t = P1.rec.trust = 0.5; const h = P1.muzzle(new V()), u = h.clone().normalize(); stand(h.addScaledVector(P1.face, 0.6), P1.face.clone().negate()); face(P1.muzzle(new V())); await run(0.5); const s = document.querySelector('.hud-prompt').textContent; await keep('KeyE', 2.4); await run(0.3); return { s, by: F(P1.rec.trust - t, 3), says: toasts() }; }); await look('ride-brush');
+    await go('whistle', async () => { const W = G.walker; stand(W.pos.clone().addScaledVector(P1.face, 95), P1.face.clone().negate()); await run(0.5); const d = P1.pos.distanceTo(W.pos); await tap('KeyL'); const s = toasts().at(-1), t = await until(() => P1.pos.distanceTo(W.pos) < 6.5, 30); return { from: F(d), secs: t, says: s, d: F(P1.pos.distanceTo(W.pos)) }; }); await look('ride-whistle');
+    ok('it can jump', await page.evaluate(() => TOP > 0.8)); ok('it came', await page.evaluate(() => P1.pos.distanceTo(G.walker.pos) < 7));
+    await go('come along', async () => { await run(1); await tap('KeyL'); const s = toasts().at(-1), f = P1.rec.follow; if (!f) await tap('KeyL'); G.input.fake('KeyW', true); await run(14); G.input.fake('KeyW', false); await run(2); return { s, d: F(P1.pos.distanceTo(G.walker.pos)), mind: P1.mind }; }); await look('ride-follow');
+    await go('dig', async () => { P1.rec.dig = 1; const t = await until(() => P1.mind === 'dig', 30), u = await until(() => P1.mind !== 'dig', 30); return { t, u, says: toasts() }; });
+    await go('swim', async () => { const b = G.near.body; if (!b.def.ocean) return 'no sea'; G.outdoors.ride(P1); const u = P1.pos.clone().normalize(); let best = null; for (let i = 0; i < 9000 && !best; i++) { const a = i * 2.4, r = 200 + i * 9, p = u.clone().multiplyScalar(b.def.radius).addScaledVector(P1.face, Math.cos(a) * r).addScaledVector(P1.face.clone().cross(u), Math.sin(a) * r).normalize(), h = b.heightAt(p); if (h < -3 && h > -30) best = p; } if (!best) return 'no sea near'; P1.put(best.multiplyScalar(b.def.radius), P1.face.clone()); G.input.fake('KeyW', true); await run(4); G.input.fake('KeyW', false); beside(P1, 1, 5, 1.25); G.step(1e-5); return { swims: P1.paces.swims, swimming: P1.swimming, v: F(P1.speed), on: !!G.mount }; }); await look('ride-swim');
+    await go('done', async () => { window.EYE = null; if (G.mount) G.outdoors.dismount(); away(P1); });
+  }
+  if (run('keep')) {
+    await go('outside', () => outside());
+    await go('three of them', async () => { const bare = { straps: true, saddle: false, bags: false, lamp: false, blanket: -1 }; window.P1 = await beast(specOf('heavy', 47, 6), 1.7, 9, { seed: 13, tack: { ...bare } }); window.P2 = await beast(specOf('ostrich', 61), 1.6, 9, { seed: 21, side: 6, tack: { ...bare } }); window.P3 = await beast(specOf('cat', 77), 1.5, 9, { seed: 33, side: -6, tack: { ...bare } }); for (const k of ['saddle', 'panniers', 'beastlamp', 'blanket']) G.pack.add(k, 1); ranch().stable.known.thing = { berry: 2, fibre: 1, frost: -1 }; await run(1); return ranch().stable.list.map((b) => b.name); });
+    await go('page', async () => { G.openDesk('beasts'); const btn = (t) => [...document.querySelectorAll('.beasts article:first-child button')].find((b) => b.textContent === t); for (const t of ['Saddle', 'Saddlebags', 'Lamp']) btn(t).click(); document.querySelectorAll('.beasts article:first-child .cloth')[1].click(); const n = document.querySelector('.beasts input'); n.value = 'Marjorie'; n.dispatchEvent(new Event('change')); G.desk.refresh(); for (let i = 0; i < 400 && document.querySelectorAll('.beasts canvas').length < 3; i++) await new Promise((r) => setTimeout(r, 50)); return { pictures: document.querySelectorAll('.beasts canvas').length, name: P1.rec.name, tack: P1.rec.tack, left: ['saddle', 'panniers', 'beastlamp', 'blanket'].map((k) => G.pack.count(k)) }; });
+    await shot('keep-page'); await page.evaluate(() => { document.querySelector('.desk-body').scrollTop = 330; }); await shot('keep-page2'); await go('shut', async () => { G.closeDesk(); await run(0.3); });
+    await go('claim', async () => { G.deals.p.credits = 90000; const c = async () => { await tap('KeyC'); await tap('KeyC'); await run(0.5); return !!G.homes.here; }; let i = 0; while (!(await c()) && i++ < 12) { if (G.homes.building) await tap('KeyC'); stand(G.walker.pos.clone().addScaledVector(G.walker.fwd, 260), G.walker.fwd); await run(2); } await run(1); const y = ranch().yardAt; return { i, home: !!G.homes.here, says: toasts(), yard: !!y && F(y.distanceTo(G.walker.pos)) }; });
+    await go('paddock', async () => { const R = ranch(), y = R.yardAt; if (!y) return 'no paddock'; if (G.homes.building) await tap('KeyC'); for (const p of [...R.pets.values()]) if (p !== P1) R.stable1(p.rec, true); const g = R.yard.gateAt(13); stand(g, y.clone().sub(g)); face(y.clone().addScaledVector(y.clone().normalize(), 1)); await run(7); return [...R.pets.values()].map((p) => [p.name, F(p.pos.distanceTo(y)), p.mind]); }); await look('keep-paddock');
+    await go('off inside', async () => { const R = ranch(), y = R.yardAt; P1.put(y.clone().addScaledVector(P1.face, 3), P1.face.clone()); stand(P1.off(), P1.face); G.outdoors.ride(P1); await run(0.5); await tap('KeyE'); await run(1); return { home: P1.rec.at.home, says: toasts() }; }); await look('keep-inside');
+    ok('it lives here now', await page.evaluate(() => P1.rec.at.home === true));
+    await go('one comes', async () => { const R = ranch(); R.stable1(P1.rec, false); await run(4); window.N1 = P1.rec; window.SPEC = JSON.stringify(P1.rec.build); return P1.mind; });
+    await go('aboard', async () => { const f = G.flight, b = G.near.body; P1.put(b.toLocal(f.pos, new V()).addScaledVector(P1.face, 14), P1.face.clone()); stand(P1.pos.clone().addScaledVector(P1.face, 3), P1.face); await run(0.5); G.board(); await run(1); f.takeOff?.(); G.input.fake('Space', true); await run(5); G.input.fake('Space', false); return { mode: f.mode, at: N1.at, says: toasts() }; });
+    ok('in the hold', await page.evaluate(() => N1.at.in === 'ship'));
+    await go('elsewhere', () => outside((d) => d.creatures && d.type !== 'terran', 0.55, 2));
+    await go('whistle', async () => { await tap('KeyL'); await run(1); const p = window.P1 = ranch().pets.get(N1.id); if (!p) { window.P1 = null; return toasts(); } await until(() => p.steed.ready && p.mind !== 'come', 20); face(p.pos.clone().addScaledVector(p.pos.clone().normalize(), 1)); return { says: toasts(), same: JSON.stringify(p.rec.build) === SPEC, name: p.name, d: F(p.pos.distanceTo(G.walker.pos)) }; }); await look('keep-elsewhere');
+    ok('out on another world', await page.evaluate(() => !!P1));
+    const was = await page.evaluate(() => { G.deals.earn(0); G.persist?.(); return JSON.stringify(ranch().stable.list.map((b) => [b.name, b.build, b.size, b.ph, b.shade, b.seed, b.temper, b.tastes, b.tack])); });
+    await page.evaluate(() => { dispatchEvent(new Event('beforeunload')); dispatchEvent(new Event('pagehide')); }); await page.reload(); await page.waitForFunction(() => window.andromeda, null, { timeout: 180000 });
+    const now = await page.evaluate(async () => { const g = window.andromeda; g.start(false); for (let i = 0; i < 30; i++) { g.step(1 / 30); await new Promise((r) => setTimeout(r, 2)); } const l = g.deals.p.beasts.list; return { same: JSON.stringify(l.map((b) => [b.name, b.build, b.size, b.ph, b.shade, b.seed, b.temper, b.tastes, b.tack])), at: l.map((b) => [b.name, b.at]) }; });
+    ok('the same three after a reload', now.same === was); console.log(JSON.stringify(now.at));
+    return done();
   }
   if (part === 'worlds') for (let i = 0; i < 14; i++) await go('outside', (n) => outside((d) => d.creatures, 0.55, n), i);
   if (part === 'look') {

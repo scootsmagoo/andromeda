@@ -27,7 +27,7 @@ export class Ranch implements Layer {
   readonly pets = new Map<number, Pet>();
   private work = new SlowWork(); private scuff: Scuff; private time = { value: 0 }; private balance = new BalanceView();
   readonly taming: Taming; private trial: { w: Wild; pet: Pet; bond: number } | null = null; private leaving: Pet | null = null;
-  private wasParked = false; private c: Ctx; private lamp = { pos: V(), rgb: [1, 0.62, 0.28] as const, reach: 16 }; private slow = 0; private salt = 0; private called = 0; private warned = 0; private far = 0; private hints = 0;
+  private wasParked = false; private c: Ctx; private lamp = { pos: V(), rgb: [1, 0.62, 0.28] as const, reach: 16 }; private slow = 0; private salt = 0; private called = 0; private warned = 0; private far = 0; private hints = 0; private last: Pet | null = null;
   private yard: Paddock | null = null; private yardAt: V3 | null = null;
   constructor(readonly body: PlanetBody, c: Ctx) {
     this.c = c; this.scuff = new Scuff(c.world);
@@ -61,7 +61,10 @@ export class Ranch implements Layer {
     const enemy = this.enemies(c);
     for (const p of this.pets.values()) if (p !== ridden) { this.mood(dt, p, me, c, enemy); p.live(dt, me, c, { yard: this.home(p) && this.yardAt ? { at: this.yardAt, r: Paddock.R - 3 } : null, enemy: enemy(p.pos, 60)?.at ?? null }); }
     if (this.trial && !this.trial.pet.ridden) this.trial.pet.steed.group.visible = false;
-    if (ridden) this.riding(dt, ridden, c);
+    if (ridden) this.aback(dt, ridden, c);
+    // Got off inside the fence: that is that, then.
+    else if (this.last?.rec && this.pets.has(this.last.rec.id) && this.yardAt && this.last.pos.distanceTo(this.yardAt) < Paddock.R && !this.home(this.last)) { this.place(this.last.rec, this.last.pos, true); this.last.mind = 'wait'; c.say(`${this.last.name} lives here now`, 'Ride it out through the gate, or ask on its page, when you want it.'); }
+    this.last = ridden;
     this.balance.show(!!ridden?.buck); if (ridden?.buck) this.balance.draw(ridden.buck, dt, 'Stay on');
     if (me && c.free && c.input.pressed('KeyL')) this.whistle(c, me);
     this.lamps(ridden);
@@ -164,11 +167,10 @@ export class Ranch implements Layer {
     if (hold.length) { const ok = hold.filter((b) => !this.unfit(b) && b.hp > 0.25), b = ok[this.called++ % Math.max(1, ok.length)]; if (b) this.letOut(b); else c.say(`${hold[0]!.name} is staying in the hold`, hold[0]!.hp <= 0.25 ? 'It is still mending.' : `${this.unfit(hold[0]!)}.`, true); return; }
     c.say(this.list.length ? 'Nobody within earshot' : 'Nobody comes', this.list.length ? '' : 'You do not know anybody here yet.');
   }
+  whyNotOut(b: BeastSave): string | null { const c = this.c; return this.unfit(b) ?? (!c.feet || c.room ? 'You would have to be outside' : !c.parked || c.parked.distanceTo(c.feet) > 260 ? 'The ship is too far away' : null); }
   /** Down the ramp, if the ship is about, or out of thin air behind the nearest hill if it is not. */
   letOut(b: BeastSave): string | null {
-    const c = this.c, why = this.unfit(b); if (why) return why;
-    if (!c.feet || c.room) return 'You would have to be outside';
-    if (!c.parked || c.parked.distanceTo(c.feet) > 260) return 'The ship is too far away';
+    const c = this.c, why = this.whyNotOut(b); if (why || !c.feet || !c.parked) return why;
     up.copy(c.parked).normalize(); side.copy(c.feet).sub(c.parked).addScaledVector(up, -side.dot(up)); if (side.lengthSq() < 4) side.set(up.y, up.z, -up.x).cross(up);
     const at = V().copy(c.parked).addScaledVector(side.normalize(), 11); this.place(b, at); const p = this.make(b); p.put(at, side); p.mind = 'come';
     c.say(`${b.name} comes down the ramp`, b.trust > 0.5 ? 'And is very pleased about it.' : ''); return null;
@@ -226,7 +228,7 @@ export class Ranch implements Layer {
     if (S.list.length === 1) c.say('L whistles for it', 'Beside it, L tells it to wait or to come along. Its page is in the pack.');
     this.save();
   }
-  private riding(dt: number, p: Pet, c: Ctx) {
+  private aback(dt: number, p: Pet, c: Ctx) {
     const b = p.rec; if (!b) return;
     const km = Math.floor(b.far / 250); if (km > this.hints) { if (this.hints) b.trust = trustAfter(b.trust, 'ridden', b.temper, 1); this.hints = km; } else if (km < this.hints) this.hints = km;
     if (this.yardAt && !p.wing && p.pos.distanceTo(this.yardAt) < Paddock.R && this.home(p)) return;
@@ -287,7 +289,14 @@ export class Ranch implements Layer {
 
   // ---- For the page
 
-  rename(b: BeastSave, name: string) { b.name = name.trim().slice(0, 18) || b.name; }
+  riding(b: BeastSave) { return !!this.pets.get(b.id)?.ridden; }
+  get yarded() { return !!this.yardAt; }
+  /** Through the gate, one way or the other. */
+  stable1(b: BeastSave, on: boolean) {
+    if (!this.yardAt || this.riding(b)) return;
+    const at = on ? this.yardAt : this.yard!.gateAt(4), p = this.pets.get(b.id) ?? this.make(b);
+    this.place(b, at, on); p.wing = null; p.put(at, p.face); p.mind = on ? 'wait' : 'come';
+  }
   redress(b: BeastSave) { this.pets.get(b.id)?.steed.dress(b.tack); }
   part(b: BeastSave) { const p = this.pets.get(b.id); if (p?.ridden) this.c.dismount(); if (p) this.forget(p); }
   dispose() {

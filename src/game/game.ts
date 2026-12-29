@@ -5,6 +5,7 @@ import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
 import type { Mount } from './ride';
+import { Stall } from './stall';
 import { Firefight } from './firefight';
 import { FightScene } from '../render/guards';
 import { Downtown } from './downtown';
@@ -384,6 +385,7 @@ export class Game {
     this.outfit = new Outfitting({ deals: this.deals, kit: () => this.armed.kit, walker: () => this.walker, say: (t, s) => this.hud.toast(t, s), sound: (ok) => (ok ? this.audio.confirm() : this.audio.deny()) });
     this.desk = new Desk(root, this.deals, {
       pack: this.outfit,
+      beasts: new Stall(world, this.deals, this.pack, () => encodeAddress(world.sys.star)),
       places: () => this.places(),
       quarter: () => (this.downtown.here && this.mode !== 'helm' ? { name: this.downtown.name, venues: this.downtown.list(), off: this.mode === 'foot' || this.flight.mode === 'landed' ? null : 'Land first' } : null),
       call: (t, how) => this.callOn(t as Trade, how === 'appear'),

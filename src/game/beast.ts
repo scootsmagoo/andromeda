@@ -45,7 +45,7 @@ export class Pet implements Mount {
   /** Seconds of running wherever it likes. */ fright = 0;
   /** Asleep, 0 to 1. */ sleep = 0;
   graze = 0; rear = 0;
-  private spin = 0; private climbing = 0; private lean = 0; private nod = 0; private squat = 0; private held = 0; private stall = 0; private falls = 0; private flap = 0; private beats = 0; private hop = 0; private bank = 0; private still = 0; private whoop = 0; private sure = 0; private hull = -1;
+  private spin = 0; private climbing = 0; private lean = 0; private nod = 0; private squat = 0; private held = 0; private stall = 0; private falls = 0; private flap = 0; private beats = 0; private hop = 0; private bank = 0; private still = 0; private whoop = 0; private sure = 0; private hull = -1; private ask = 0;
   /** Which way the rider looks. */ private look = V().set(0, 0, 1); private tilt = -0.14; private third = true; private boom = 5; private eye = V(); private roll = 0;
   private n = 0;
   /** The last height under it, over the datum. */ ground = 0;
@@ -66,7 +66,7 @@ export class Pet implements Mount {
   /** Metres off the ground. */ get high() { return this.pos.length() - this.R - this.ground; }
   /** Metres from its middle to where one stands to be beside it. */ get girth() { return this.steed.half + 0.75; }
   put(p: V3, face: V3) { this.pos.copy(p); up.copy(p).normalize(); this.face.copy(face).addScaledVector(up, -face.dot(up)); if (this.face.lengthSq() < 1e-6) this.face.set(up.y, up.z, -up.x).cross(up); this.face.normalize(); this.look.copy(this.face); this.ground = this.under(p); if (!this.wing) this.pos.setLength(this.R + Math.max(this.ground, this.afloat)); this.v = this.vy = 0; }
-  private get afloat() { return this.body.def.ocean ? -this.steed.back * (this.flies ? 0.12 : 0.62) : -Infinity; }
+  private get afloat() { return this.body.def.ocean ? -this.steed.back * (this.flies ? 0.12 : 0.84) : -Infinity; }
   private under(p: V3) { return this.body.heightAt(t4.copy(p).normalize()); }
   /** Beside its head, and beside where one gets on. */
   muzzle(out: V3) { return out.copy(this.pos).addScaledVector(this.face, this.steed.nose + 0.35); }
@@ -191,7 +191,7 @@ export class Pet implements Mount {
   taken(by: boolean) {
     this.ridden = by; this.idle = 0; this.sleep = 0; this.held = 0; this.hull = -1; this.sure = 0;
     if (by) { this.look.copy(this.face); this.tilt = -0.16; this.eye.set(0, 0, 0); this.mind = 'wait'; }
-    else { this.pose = null; if (this.wing) { this.mind = 'follow'; this.idle = 0; } }
+    else { if (this.pose) this.pose.ride = undefined; this.pose = null; if (this.wing) { this.mind = 'follow'; this.idle = 0; } }
   }
   private pose: AndroidPose | null = null;
   drive(dt: number, k: Reins, on: Footing, c: Ctx) {
@@ -228,7 +228,9 @@ export class Pet implements Mount {
     if (rush) { this.wind -= dt / P.wind; if (this.wind <= 0) { this.blown = true; this.wind = 0; } } else if (this.wind > 0.35) this.blown = false;
     const wet = this.swimming;
     if (this.flies && k.input.pressed('Space')) { if (this.wind > 0.12) { this.rise(); return this.settle(dt); } }
-    const jump = !this.flies && k.lift > 0 && k.input.pressed('Space') && !this.aloft && !wet, was = this.v;
+    // Asked for a moment early, in the air over a brow, it is remembered.
+    this.ask = !this.flies && k.lift > 0 && k.input.pressed('Space') ? 0.3 : this.ask - dt;
+    const jump = this.ask > 0 && !this.aloft && !wet, was = this.v; if (jump) this.ask = 0;
     // At a standstill the head can look about without the rest having to follow.
     const aim = k.aim ? null : k.go || k.turn || Math.abs(this.v) > 0.6 ? this.look : null;
     const wall = this.walk(dt, want, aim, jump, floor, collide);

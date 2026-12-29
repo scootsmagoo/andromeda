@@ -1,3 +1,4 @@
+import { DEATHSTAR } from '../universe/deathstar';
 import './desk.css';
 import type { Dealings } from '../game/dealings';
 import { MAX_BOUNTIES, MAX_JOBS, cr } from '../game/dealings';
@@ -347,6 +348,10 @@ export class Desk {
     name.value = big.name;
     name.maxLength = 18;
     name.setAttribute('aria-label', 'Name for the ship');
+    const moon = el('input');
+    moon.value = d.p.flag && !d.p.flag.moon && d.p.flag.name !== big.name ? d.p.flag.name : DEATHSTAR.name;
+    moon.maxLength = 18;
+    moon.setAttribute('aria-label', 'Name for the death star');
     return [
       el('h3', '', `Modifications: ${d.model.name}`),
       el('p', 'desk-tip', shut ? 'Dock at a station or land in a city to buy parts or change ships.' : 'Parts stay with the ship they are fitted to. Repairs and missiles are free wherever you park, and with nobody about the ship prints itself half a rack.'),
@@ -371,6 +376,9 @@ export class Desk {
       el('div', 'desk-big', el('div', '', el('b', '', d.p.flag ? d.p.flag.name : `${big.name}, ${big.role.toLowerCase()}`), el('p', '', d.p.flag ? 'Yours. She jumps with you from star to star. Land in her hangar, take the lift to the bridge and sit in the captain’s chair.' : big.note),
         el('p', 'desk-tip', `${big.length.toLocaleString('en-US')} m. ${big.crew.toLocaleString('en-US')} crew, 436 children, a school, a garden, a mess, lance batteries and a fighter wing. You walk around in her, talk to anybody, and fly her yourself. She does not replace the ship you fly now: that one lives in her hangar.`)),
         d.p.flag ? '' : el('footer', '', el('label', '', 'Name', name), el('span', 'num', cr(big.cost)), this.act('Buy her', () => d.buyShip('sovereign', name.value), !d.port ? 'Bought at a port' : poor(big.cost), 'primary'))),
+      el('div', 'desk-big', el('div', '', el('b', '', d.p.flag?.moon ? d.p.flag.name : `${DEATHSTAR.name}, ${DEATHSTAR.role.toLowerCase()}`), el('p', '', d.p.flag?.moon ? 'Yours. Take the helm, pick a target with T or Tab, and press X. It cannot be taken back.' : DEATHSTAR.note),
+        el('p', 'desk-tip', `${DEATHSTAR.across} km across, built on to the bottom of a Sovereign, with the same crew, hangar and bridge. It comes with an escort that goes wherever it goes: two warships, four gunships and eight fighters. Losses are made good.${d.p.flag && !d.p.flag.moon ? ` They take the ${d.p.flag.name} in part exchange, and you keep her.` : ''}`)),
+        d.p.flag?.moon ? '' : el('footer', '', el('label', '', 'Name', moon), el('span', 'num', cr(d.moonCost)), this.act('Buy it', () => d.buyMoon(moon.value), !d.port ? 'Bought at a port' : poor(d.moonCost), 'primary'))),
     ];
   }
 

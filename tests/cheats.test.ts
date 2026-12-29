@@ -10,12 +10,13 @@ import type { Contact, Traffic } from '../src/render/traffic';
 import type { Talk, TalkView } from '../src/ui/talk';
 import { FITS, MODELS, WEAPONS } from '../src/universe/arms';
 import { HANDS } from '../src/universe/hands';
+import { restoreAll } from '../src/universe/lost';
 import { SMALL_ARMS } from '../src/universe/smallarms';
 
 function rig(purse: Purse = freshPurse(), stuck: string | null = null) {
   const deals = new Dealings({ purse } as SaveData, () => {}, () => {}), kit = new Kit(), swaps: boolean[] = [], did: string[] = [];
   deals.onShip = (s) => swaps.push(s);
-  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), smite: () => 3, calm: () => did.push('calm'), save: () => did.push('save') });
+  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), smite: () => 3, calm: () => did.push('calm'), save: () => did.push('save'), bridge: () => (did.push('bridge'), true), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
   return { deals, kit, swaps, did, cheats, p: purse };
 }
 
@@ -27,6 +28,12 @@ describe('cheats', () => {
     cheats.run('infinite ammo'); cheats.run('infinite ammo'); expect(p.cheats.ammo).toBe(true);
     cheats.run('ammo off'); expect(p.cheats.ammo).toBe(false);
     expect(cheats.run('god sideways')[0]).toContain('on, off'); expect(p.cheats.god).toBe(false);
+  });
+  it('give a death star for nothing, mend it the second time, and put planets back', () => {
+    const { cheats, p, did } = rig(), had = p.credits;
+    expect(cheats.run('deathstar').join()).toContain('bridge'); expect(p.flag?.moon).toBe(true); expect(p.credits).toBe(had); expect(did).toEqual(expect.arrayContaining(['flag', 'bridge']));
+    p.flag!.hull = 0.2; p.flag!.name = 'Biscuit'; cheats.run('thatsnomoon'); expect(p.flag).toMatchObject({ name: 'Biscuit', hull: 1 });
+    expect(cheats.run('restore')[0]).toContain('Nothing is missing');
   });
   it('never fail on nonsense, and never run nonsense', () => {
     const { cheats, p } = rig(), before = JSON.stringify(p);

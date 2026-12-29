@@ -9,7 +9,7 @@ import {
   CORE_STAR, REGIONS, SECTOR, comfortableRadius, decodeAddress, distLy, encodeAddress, getStar, regionName, sectorCount, starDensity, starsNear,
 } from '../universe/galaxy';
 import { FACTIONS, UNALIGNED_CSS, capitalStars, holdAt } from '../universe/civ';
-import { TYPE_LABEL, generateSystem, isGiant, starDescription } from '../universe/system';
+import { typeLabel, generateSystem, isGiant, starDescription } from '../universe/system';
 import type { PlanetDef, StarRef } from '../universe/types';
 
 export interface MapCallbacks {
@@ -1102,7 +1102,7 @@ export class GalaxyMap {
     const towns = p.cities.length + moons.reduce((n, m) => n + m.cities.length, 0);
     if (towns) extra.push(towns === 1 ? '1 city' : `${towns} cities`);
     if (moons.length) extra.push(moons.length === 1 ? '1 moon' : `${moons.length} moons`);
-    const row = h('li', '', undefined, dot, h('div', '', undefined, h('b', '', p.name), h('span', '', TYPE_LABEL[p.type] + (extra.length ? `, ${extra.join(', ')}` : ''))));
+    const row = h('li', '', undefined, dot, h('div', '', undefined, h('b', '', p.name), h('span', '', typeLabel(p) + (extra.length ? `, ${extra.join(', ')}` : ''))));
     if (p.type === 'terran' || p.type === 'city' || moons.some((m) => m.type === 'terran')) row.classList.add('good');
     return row;
   }

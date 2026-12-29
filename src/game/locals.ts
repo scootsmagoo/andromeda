@@ -10,7 +10,7 @@ import type { World } from '../render/world';
 import { FACTIONS, capitalStars, type StationKind } from '../universe/civ';
 import { distLy } from '../universe/galaxy';
 import { cityPort, stationPorts, type Port } from '../universe/trade';
-import { TYPE_LABEL } from '../universe/system';
+import { typeLabel } from '../universe/system';
 import type { Mark } from './flight';
 import type { Footing } from './footing';
 import type { Post } from '../universe/keepers';
@@ -18,6 +18,8 @@ import { People, type Company, type Guest, type Path } from './people';
 
 export const STATION_LABEL: Record<StationKind | 'flagship', string> = { flagship: 'Command ship', ring: 'Wheel station', spindle: 'Spindle station', yard: 'Shipyard', spire: 'Spire' };
 const FREE = ['Hello! A real person. Or close enough.', 'Nobody has said a word on this channel in nine years. I had a speech ready and now I have lost it.', 'Prospecting. Do not follow me. Or do, it is quiet out here.'];
+
+const OWN = ['With you, Captain. Beside you, more accurately. It is hard to be with something that size.', 'Escort here. Nothing to report. Nothing usually comes this close twice.', 'We heard. We are not going to talk about it. Holding position.'];
 
 /** Everyone who lives in the current system: stations, ships, cities and the people in them. */
 export class Locals {
@@ -62,7 +64,7 @@ export class Locals {
     const w = this.world;
     this.stations = w.sys.civ.stations.map((d) => new Station(w, d));
     this.traffic = new Traffic(w, this.stations);
-    this.fixed = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: TYPE_LABEL[b.def.type], pos: b.pos, radius: b.def.radius, body: b }));
+    this.fixed = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: typeLabel(b.def), pos: b.pos, radius: b.def.radius, body: b }));
     for (const s of this.stations) this.fixed.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
     this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} city`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
     this.fixed.push(...this.cityMarks);
@@ -165,7 +167,7 @@ export class Locals {
     return best;
   }
   answer(faction: number, name: string, times: number): string {
-    const lines = FACTIONS[faction]?.hails ?? FREE;
+    const lines = faction === -2 ? OWN : FACTIONS[faction]?.hails ?? FREE;
     let h = 0;
     for (let i = 0; i < name.length; i++) h = hash32(h, name.charCodeAt(i));
     return lines[(new Rng(h).int(0, 99) + times) % lines.length]!;

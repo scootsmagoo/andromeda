@@ -170,6 +170,8 @@ export class War {
   enemy(s: Ship, o: Ship): boolean {
     if (s === o || s.side === o.side || o.dead || o.going || this.out(o)) return false;
     const f = s.fight, g = o.fight;
+    // The player's escort bothers only whoever is bothering the player.
+    if (s.ward) return o.hostile && !!g;
     if (f?.battle) return g?.battle === f.battle || (g?.prey === s.side);
     if (o.side === PIRATES && s.side !== PIRATES) return !!g && (g.prey !== null || g.foe !== null || s.role === 'patrol');
     return (f && f.prey === o.side) || (!!g && g.prey === s.side) || (s.side === PIRATES && !!g && g.foe === (s as Body));
@@ -210,7 +212,7 @@ export class War {
     for (const o of this.tr.ships) {
       if (!this.enemy(s, o)) continue;
       const d = s.pos.distanceTo(o.pos);
-      if (d > (f.battle ? 60e3 : 14e3)) continue;
+      if (d > (f.battle ? 60e3 : s.ward ? 34e3 : 14e3)) continue;
       // Fighters split between fighters and bigger game; warships look for warships. A little chance keeps them from all choosing the same.
       const k = d * (big(s) ? (big(o) ? 0.3 : o.cls === 'gunship' ? 1.5 : 6) : big(o) ? 2 : 1) * (o.fight?.foe === s ? 0.7 : 1) * (0.75 + 0.5 * Math.random()) * (f.foe === o ? 0.7 : 1);
       if (k < score) { score = k; best = o; }
@@ -363,6 +365,7 @@ export class War {
   private stand(s: Ship) {
     const f = s.fight!;
     s.fight = null; s.hostile = false;
+    if (s.ward) { this.tr.rejoin(s); return; }
     if (f.was === 'patrol' && s.station) { s.job = 'patrol'; s.age = 0; s.next = 160; return; }
     s.job = 'leave'; s.age = 0; s.goal.copy(s.v).normalize();
     if (s.goal.lengthSq() < 0.5) s.goal.set(0, 0, -1).applyQuaternion(s.own);
@@ -402,6 +405,7 @@ export class War {
   }
   /** Patrols keep an eye out for pirates. */
   private watch(busy: number) {
+    this.cover();
     const all = this.tr.ships, bad = all.filter((s) => s.side === PIRATES && s.fight && !s.dead && s.fight.mode !== 'hold');
     if (!bad.length) return;
     // Enough of them to matter, and no more: this is not a parade.
@@ -409,6 +413,18 @@ export class War {
     for (const s of all) {
       if (room <= 0 || busy >= FIGHTERS || s.fight || s.dead || s.going || s.role !== 'patrol' || this.out(s) || s.side === PIRATES || s.job === 'tail' || s.job === 'form' || s.here < 1) continue;
       if (bad.some((q) => q.pos.distanceTo(s.pos) < 9e3)) { this.enlist(s, PIRATES); busy++; room--; }
+    }
+  }
+  /** The escort goes for whoever has come for what it is escorting, and stays home otherwise. */
+  private cover() {
+    const C = this.tr.charge, all = this.tr.ships;
+    if (!C) return;
+    const reach = (C.ball?.r ?? 0) + 24e3, at = C.ball?.centre ?? C.pos, bad = all.filter((s) => s.hostile && s.fight && !this.out(s) && !s.dead && !s.going && s.pos.distanceTo(at) < reach);
+    if (!bad.length) return;
+    for (const s of all) {
+      if (!s.ward || s.fight || s.here < 1) continue;
+      let near = bad[0]!; for (const q of bad) if (q.pos.distanceToSquared(s.pos) < near.pos.distanceToSquared(s.pos)) near = q;
+      this.enlist(s, near.side); this.train(s, s.cls === 'capital' ? 2 : 3);
     }
   }
   /** Calls a fleet action once one side is spent; what is left of it runs. */
@@ -465,7 +481,7 @@ export class War {
     else if (!foe) {
       f.bored += dt;
       want.copy(nose); speed *= 0.6;
-      if (f.bored > 7) { if (f.raised) tr.warpOut(s); else { this.stand(s); return; } }
+      if (f.bored > (s.ward ? 2 : 7)) { if (f.raised) tr.warpOut(s); else { this.stand(s); return; } }
     } else {
       f.bored = Math.min(f.bored, 0);
       // Keep up with somebody who will not stand still, within reason.

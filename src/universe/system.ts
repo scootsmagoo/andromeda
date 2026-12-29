@@ -2,6 +2,7 @@ import { clamp, hex, hsl, lerp, mixRgb, type Rgb, type Vec3 } from '../core/math
 import { Rng, hash32 } from '../core/rng';
 import { capitalOf, holdAt, settle } from './civ';
 import { moonName, planetName } from './names';
+import { after } from './lost';
 import type {
   AtmosphereDef, CloudDef, FloraDef, OceanDef, Palette, PlanetDef, PlanetType, RingDef, StarKind, StarRef, SystemDef, TerrainParams,
 } from './types';
@@ -232,7 +233,10 @@ function typeAt(rng: Rng, tempK: number): PlanetType {
   return rng.weighted([['ice', 3], ['gas', 2], ['icegiant', 4], ['barren', 1.4]] as const);
 }
 
-export function generateSystem(star: StarRef): SystemDef {
+/** A system as it stands today, less whatever somebody has done to it. */
+export const generateSystem = (star: StarRef): SystemDef => after(pristine(star));
+/** A system as it was made. */
+export function pristine(star: StarRef): SystemDef {
   const rng = new Rng(hash32(star.seed, 0x5e57));
   const planets: PlanetDef[] = [];
   const notes: string[] = [];
@@ -298,4 +302,6 @@ function crown(star: StarRef, planets: PlanetDef[]) {
   planets[p.id] = city;
 }
 
+/** What a world is called on a label. */
+export const typeLabel = (p: Pick<PlanetDef, 'type' | 'rubble'>) => (p.rubble ? 'Debris field' : TYPE_LABEL[p.type]);
 export const isGiant = (p: PlanetDef) => p.type === 'gas' || p.type === 'icegiant';

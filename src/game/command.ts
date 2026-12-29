@@ -12,6 +12,8 @@ import type { Combat, Foe } from './combat';
 import { Morale, rosterAt, talkTo, type CrewEvent, type Place, type Roster } from './crew';
 import type { Dealings } from './dealings';
 import type { Mark } from './flight';
+import { BattleMoon, MOON } from '../render/battlemoon';
+import { ESCORT, ESCORT_NAMES, TOUGHER } from '../universe/deathstar';
 import type { Company } from './people';
 
 type Say = (title: string, sub?: string, bad?: boolean) => void;
@@ -29,6 +31,12 @@ const HALF = new THREE.Vector3(300, 260, 840);
 export class Command {
   ship: Flagship | null = null;
   mark: Mark | null = null;
+  /** The rest of a death star, for those who have one. */
+  moon: BattleMoon | null = null;
+  /** What a shot sees when it hits the ball. */
+  private ballBody: Body | null = null;
+  /** Everything of hers that a shot can hit. */
+  get bodies(): Body[] { return [...(this.body ? [this.body] : []), ...(this.ballBody ? [this.ballBody] : [])]; }
   roster: Roster | null = null;
   morale = new Morale();
   body: Body | null = null;
@@ -72,6 +80,14 @@ export class Command {
       this.body = { id: 'flag', pos: s.pos, vel: s.vel, radius: s.radius, side: -2, at: s.quat, half: HALF, gap: (p) => s.gap(a.copy(p).sub(s.pos).applyQuaternion(qi.copy(s.quat).invert())) };
       this.mark = { key: 'flag', name: f.name, kind: 'Your command ship', pos: s.pos, radius: s.radius, body: w.nearest, station: s };
     }
+    if (!!f.moon !== !!this.moon) {
+      this.moon?.dispose();
+      this.moon = f.moon ? new BattleMoon(this.world, this.ship) : null;
+      const M = this.moon;
+      this.ballBody = M && { id: 'flag', pos: M.centre, vel: this.ship.vel, radius: MOON, side: -2, gap: (p) => M.gap(p) };
+    }
+    this.mark!.name = f.name; this.mark!.kind = f.moon ? 'Your death star' : 'Your command ship';
+    this.ship.def.name = f.name;
     const s = this.ship;
     s.pos.copy(at);
     a.copy(look).sub(at).normalize();
@@ -83,14 +99,17 @@ export class Command {
     this.low = -1;
     this.wing = [];
     this.mark!.body = this.world.findNearest(at);
+    this.moon?.follow();
+    this.posts = []; this.wait = [];
   }
   dispose() {
     this.ship?.dispose();
-    this.ship = this.body = this.mark = null;
+    this.moon?.dispose();
+    this.ship = this.body = this.mark = this.moon = this.ballBody = null;
   }
 
   /** Moves her for this frame: under the player's hand, or holding station. */
-  move(dt: number, helm: { yaw: number; pitch: number; up: boolean; down: boolean } | null, near: (p: THREE.Vector3) => number) {
+  move(dt: number, helm: { yaw: number; pitch: number; up: boolean; down: boolean } | null, near: (p: THREE.Vector3) => number, turn: THREE.Quaternion | null = null) {
     const s = this.ship, f = this.flag;
     if (!s || !f) return;
     // Close to a world she turns with it, like everyone else.
@@ -107,14 +126,18 @@ export class Command {
     if (helm) this.throttle = clamp(this.throttle + ((helm.up ? 0.5 : 0) - (helm.down ? 0.6 : 0)) * dt, -0.15, 1);
     else this.throttle *= Math.exp(-dt * 0.6);
     // The great cabin has no brakes: slow down for scenery.
-    const room = Math.min(near(s.pos), s.pos.distanceTo(n.pos) - R - 9000);
-    s.helm(dt, { yaw: helm?.yaw ?? 0, pitch: helm?.pitch ?? 0, throttle: this.throttle }, { speed: clamp(room * 0.16, 60, 2600), accel: 90, yaw: 0.13, pitch: 0.085 });
-    const floor = n.giant ? n.atmoTop + 20e3 : 6500, h = a.copy(s.pos).sub(n.pos).length() - R;
+    const M = this.moon, mid = M ? M.centre : s.pos, wide = M ? MOON : 0;
+    if (turn) this.throttle *= Math.exp(-dt * 2);
+    const room = Math.min(near(mid) - wide, mid.distanceTo(n.pos) - R - wide - (M ? 16e3 : 9000));
+    s.helm(dt, { yaw: helm?.yaw ?? 0, pitch: helm?.pitch ?? 0, throttle: this.throttle }, M ? { speed: clamp(room * 0.12, 90, 9000), accel: 260, yaw: 0.085, pitch: 0.06 } : { speed: clamp(room * 0.16, 60, 2600), accel: 90, yaw: 0.13, pitch: 0.085 });
+    if (turn && !s.quat.equals(turn)) s.quat.rotateTowards(turn, dt * 0.17 * Math.min(1, 0.15 + s.quat.angleTo(turn) * 5));
+    const floor = (n.giant ? n.atmoTop + 20e3 : 6500) + (M ? 2 * MOON + 5000 : 0), h = a.copy(s.pos).sub(n.pos).length() - R;
     if (h < floor) s.pos.addScaledVector(a.normalize(), Math.min(floor - h, 400 * dt + (floor - h) * 0.05));
     for (const st of this.stations) {
-      const d = a.copy(s.pos).sub(st.pos).length() - st.radius - s.radius - 300;
+      const d = a.copy(mid).sub(st.pos).length() - st.radius - (M ? MOON + 2500 : s.radius + 300);
       if (d < 0) s.pos.addScaledVector(a.normalize(), Math.min(-d, 200 * dt - d * 0.05));
     }
+    M?.follow();
     s.damage = 1 - f.hull;
     s.hour = ((this.hours % 24) + 24) % 24;
   }
@@ -126,6 +149,7 @@ export class Command {
     const f = this.flag, s = this.ship;
     if (!f || !s || !this.body) return;
     this.quiet = 0;
+    if (f.moon) damage /= TOUGHER;
     if (this.combat.untouchable) { f.shield = Math.max(f.shield, 0.05); this.combat.ord.shieldHit(this.body, at, clamp(damage / 60, 0.5, 2)); return; }
     if (f.shield > 0) {
       f.shield = Math.max(0, f.shield - damage / this.spec.shield);
@@ -181,6 +205,30 @@ export class Command {
     }
     this.wing = this.wing.filter((id) => traffic?.contacts.some((c) => c.id === id));
   }
+  /** Who is flying with her, by their place in the list, and seconds until an empty place is filled. */
+  private posts: (string | null)[] = [];
+  private wait: number[] = [];
+  /** Keeps the escort up to strength. They arrive with her, and replacements come from wherever such people come from. */
+  tend(dt: number, traffic: Traffic | null) {
+    const s = this.ship, M = this.moon;
+    if (!traffic) return;
+    traffic.charge = s && M ? { pos: s.pos, quat: s.quat, vel: s.vel, ball: { centre: M.centre, r: MOON } } : null;
+    if (!s || !M) return;
+    const first = !this.posts.length, here = new Set(traffic.contacts.map((c) => c.id));
+    let caps = 0, guns = 0, small = 0;
+    ESCORT.forEach(([cls, x, y, z], i) => {
+      const n = cls === 'capital' ? caps++ : cls === 'gunship' ? guns++ : small++, id = this.posts[i];
+      if (id && here.has(id)) return;
+      if (!first && id) { this.posts[i] = null; this.wait[i] = cls === 'capital' ? 100 : cls === 'gunship' ? 55 : 25; }
+      if (!first && (this.wait[i] = (this.wait[i] ?? 0) - dt) > 0) return;
+      const name = cls === 'capital' ? ESCORT_NAMES[n]! : cls === 'gunship' ? ESCORT_NAMES[2 + n]! : `Comma ${n + 1}`;
+      this.posts[i] = traffic.escort(cls, V().set(x * 1000, y * 1000, z * 1000), name, `${this.flag!.name} escort`, !first).id;
+    });
+  }
+  /** Call when the traffic has been started over: everybody has to be found again. */
+  regroup() { this.posts = []; this.wait = []; this.wing = []; }
+  get escort() { return this.posts.filter(Boolean).length; }
+
   private fire(look: THREE.Vector3, foe: Foe | null) {
     const s = this.ship!;
     this.lance = LANCES.every;
@@ -241,7 +289,8 @@ export class Command {
       return;
     }
     this.camQ.slerp(s.quat, dt === 0 ? 1 : 1 - Math.exp(-dt * 1.4));
-    pos.set(0, s.chase.height, s.chase.dist).applyQuaternion(this.camQ).add(s.pos);
+    if (this.moon) pos.set(0, 11e3, 36e3).applyQuaternion(this.camQ).add(this.moon.centre);
+    else pos.set(0, s.chase.height, s.chase.dist).applyQuaternion(this.camQ).add(s.pos);
     quat.copy(this.camQ).multiply(q.setFromEuler(new THREE.Euler(-0.16 - stick.y * 0.2, -stick.x * 0.35, 0, 'YXZ')));
   }
 

@@ -12,8 +12,10 @@ import { FITS, WEAPONS, fitScale, modelOf, readPrize, resale, tooBig, type FitId
 import { FACTIONS } from '../universe/civ';
 import { GOOD, GOODS, GROUPS, HOLDS, LOCKERS, RANKS, deals, glutNow, jobsAt, neighbours, quote, rankOf, reach, stockOf, type Glut, type Good, type Job, type Neighbour, type Port } from '../universe/trade';
 import { generateSystem } from '../universe/system';
+import { DEATHSTAR } from '../universe/deathstar';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
 import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
+import type { Losses } from '../universe/lost';
 import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
@@ -30,7 +32,7 @@ export interface Fitout {
 export const rackOf = (guns: number, rack: number) => 6 + guns + 4 * rack;
 export const freshFit = (): Fitout => ({ weapons: ['pulse'], weapon: 'pulse', fits: { shield: 0, armour: 0, engine: 0, reactor: 0, rack: 0 }, hull: 1, missiles: 8 });
 /** The command ship, once there is one. */
-export interface Flag { name: string; hull: number; shield: number; morale: MoraleSave | null }
+export interface Flag { name: string; hull: number; shield: number; morale: MoraleSave | null; /** She has a small moon bolted to the bottom of her: see universe/deathstar.ts. */ moon?: boolean }
 /** What a fitted ship can do. */
 export interface Stats { hull: number; shield: number; energy: number; missiles: number; speed: number; turn: number; guns: number; /** Bigger ships carry bigger guns. */ punch: number }
 
@@ -58,6 +60,8 @@ export interface Purse {
   /** Keepers of counters met: how often, and what was spent there last. */
   met: Record<string, { n: number; bought: number }>;
   flag: Flag | null;
+  /** What is no longer on any map because of the player: see universe/lost.ts. Older games have none. */
+  lost?: Losses;
   bounties: Bounty[];
   /** Ships beaten, bounties paid, battles won, machines stopped, ships taken. */
   score: { kills: number; bounties: number; battles: number; engines: number; prizes: number };
@@ -321,6 +325,29 @@ export class Dealings {
     this.say(`The ${m.name} is yours`, 'Your other ships wait for you at any port.');
     if (this.used <= this.roomOn(id)) this.fly(id);
     this.changed();
+  }
+  /** What the yard wants for a death star. A command ship is taken in part exchange: they build the rest onto it. */
+  get moonCost() { return DEATHSTAR.cost - (this.p.flag ? modelOf('sovereign').cost : 0); }
+  buyMoon(name = '') {
+    if (this.p.flag?.moon || !this.port || !this.spend(this.moonCost)) return;
+    this.giveMoon(name);
+    this.say(`The ${this.p.flag!.name} is yours`, 'She is standing off nearby with her escort. You cannot miss her. Please do not.');
+    this.changed();
+    this.onFlag();
+  }
+  /** Hers, however it was paid for. */
+  giveMoon(name = '') {
+    const f = this.p.flag, called = name.trim().slice(0, 18);
+    this.p.flag = { name: called || (f && f.name !== modelOf('sovereign').name ? f.name : DEATHSTAR.name), hull: 1, shield: 1, morale: f?.morale ?? null, moon: true };
+  }
+  /** Drops whatever was bound for somewhere that no longer exists. How many contracts and colonies that was. */
+  bereave(star: string, keys: (key: string) => boolean, planets: (id: number) => boolean) {
+    const P = this.p, jobs = P.jobs.length, homes = P.colonies.length;
+    P.jobs = P.jobs.filter((j) => j.to.star !== star || !keys(j.to.key));
+    P.colonies = P.colonies.filter((c) => c.star !== star || !planets(c.planet));
+    this.far = null;
+    this.changed();
+    return { jobs: jobs - P.jobs.length, homes: homes - P.colonies.length };
   }
   whyNotFly(id: ShipId): string | null {
     if (!this.yard) return 'Change ships at a port';

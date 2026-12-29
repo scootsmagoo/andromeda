@@ -30,6 +30,10 @@ export interface CheatHooks {
   swap(): string | null;
   /** The crew, the ship or the command ship are not what they were. */
   crewed(): void; flagged(): void;
+  /** Puts the player in the captain's chair, if they can be spared from where they are. */
+  bridge(): boolean;
+  /** Everything the death star has done, undone. How many worlds and stations that was. */
+  rebuild(): { planets: number; stations: number };
   /** Everything mended and full. */
   mend(): void;
   /** Whoever is hostile stops being anything. How many that was. */
@@ -64,6 +68,8 @@ export class Cheats {
       { name: 'money', also: ['credits', 'motherlode', 'rosebud', 'cash'], args: '[on|off|amount]', note: 'An endless purse, or just some: money 50k', run: (a) => this.money(a) },
       { name: 'weapons', also: ['guns', 'arms'], note: 'Every hand weapon, and every gun on the ship you are flying', run: () => this.weapons() },
       { name: 'ship', also: ['bestship'], args: '[name]', note: 'The best ship there is with everything fitted, and a command ship to park it in', run: (a) => this.ship(a) },
+      { name: 'deathstar', also: ['moon', 'thatsnomoon', 'battlestation', 'lastword'], note: 'A death star, free, with its escort. Puts you on the bridge', run: () => this.deathstar() },
+      { name: 'restore', also: ['rebuild', 'undo', 'genesis'], note: 'Puts back every planet and station you have destroyed', run: () => this.restore() },
       { name: 'fit', also: ['upgrade', 'maxship'], note: 'Every upgrade and gun on the ship you are flying', run: () => this.fit() },
       { name: 'crew', also: ['hire'], note: 'Everybody worth hiring, hired, and all of them working', run: () => this.crew() },
       { name: 'friends', also: ['rep', 'standing'], note: 'Everybody likes you, and whoever is chasing you goes home', run: () => this.friends() },
@@ -164,6 +170,21 @@ export class Cheats {
     P.flag = { name: MODELS.find((m) => m.id === 'sovereign')!.name, hull: 1, shield: 1, morale: null };
     this.on.flagged();
     return `The ${P.flag.name}, a mile of command ship, is standing off nearby. She came with eleven hundred people. They have questions.`;
+  }
+  private deathstar(): Say {
+    const P = this.deals.p, had = !!P.flag?.moon;
+    if (had) P.flag!.hull = P.flag!.shield = 1; else this.deals.giveMoon();
+    this.on.flagged();
+    const aboard = this.on.bridge();
+    return [
+      had ? `The ${P.flag!.name} is mended.` : `The ${P.flag!.name} is yours. The dockyard has been told it was a clerical error.`,
+      aboard ? 'You are on the bridge. T or Tab picks a target, X fires. J jumps to the target, M is the star map.' : 'She is standing off nearby. Land in her hangar, take the lift to the bridge and sit in the captain’s chair.',
+      'Two warships, four gunships and eight fighters go wherever she goes.',
+    ];
+  }
+  private restore(): Say {
+    const n = this.on.rebuild(), say = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
+    return n.planets + n.stations ? `${[say(n.planets, 'planet'), say(n.stations, 'station')].filter(Boolean).join(' and ')} put back, exactly as they were. Nobody there will hear a word about it.` : 'Nothing is missing. Not on your account, anyway.';
   }
   private crew(): Say {
     const P = this.deals.p, had = P.hands.length, order = new Map(BEST_CREW.map((h, i) => [h.id, i]));

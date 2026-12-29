@@ -69,7 +69,7 @@ export interface Site {
 /** One site to a square this wide, or none. */
 export const SITE_CELL = 2400;
 /** Whether a world has sites at all. */
-export const explorable = (d: PlanetDef) => d.type !== 'gas' && d.type !== 'icegiant' && d.type !== 'city';
+export const explorable = (d: PlanetDef) => !d.rubble && d.type !== 'gas' && d.type !== 'icegiant' && d.type !== 'city';
 
 /** Finds sites, and remembers the ones it has found. `kinds` limits it to those somebody knows how to build. */
 export class Sites {

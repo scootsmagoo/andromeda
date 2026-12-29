@@ -4,8 +4,8 @@ import { scarFireGlsl } from './shaders/scar';
 
 /** Light made by the Quiet Engines: beam, gathering glow, lightning, fire, and what the shot does to the sky it hits. All of it is added over the finished frame. */
 type Depth = Record<string, THREE.IUniform>;
-const GLOW = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
-const ATLAS = /* glsl */ `
+export const GLOW = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
+export const ATLAS = /* glsl */ `
 ${DEPTH_GLSL}
 ${NOISE_GLSL}
 uniform vec2 uRes; uniform float uTime; uniform vec3 uEmber;

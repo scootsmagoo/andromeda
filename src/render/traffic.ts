@@ -165,6 +165,10 @@ function sent(q: THREE.InstancedBufferAttribute, n: number) {
   q.needsUpdate = true;
 }
 
+/** How hard to climb, metres a second, for somebody `over` metres up who ought to be `floor`. Those landing have a floor of nothing at all, and may well be under it. */
+export const lift = (over: number, floor: number) => (over < floor ? Math.min((floor - over) / Math.max(floor, 60), 4) * 90 : 0);
+const sound = (v: { x: number; y: number; z: number }) => Number.isFinite(v.x + v.y + v.z);
+
 export class Traffic {
   readonly contacts: Contact[] = [];
   /** What the player's own escort keeps round. Set by the game every frame. */
@@ -702,7 +706,7 @@ export class Traffic {
       }
     } else {
       const over = s.p.length() - s.body.def.radius - s.ground, floor = s.job === 'climb' ? (s.leg < 0 ? 0 : 60) : 420;
-      if (over < floor) w.addScaledVector(b.copy(s.p).normalize(), (1 - over / floor) * 90);
+      w.addScaledVector(b.copy(s.p).normalize(), lift(over, floor));
     }
   }
 
@@ -1078,6 +1082,8 @@ export class Traffic {
       }
       if (dt > 0 && this.charge?.ball && !s.ward && !s.rail) this.fend(s);
       this.export(s);
+      // Nowhere at all is no place for a ship: anything that touched it would go there too.
+      if (!sound(s.pos) || !sound(s.vel)) { console.warn(`${s.name} (${s.job}) lost its position`); this.drop(s); continue; }
       const d = s.pos.distanceTo(player);
       if ((d > RANGE * 1.2 && !s.fight?.raised && !s.held && !s.ward) || (s.rail && d > HAND * 1.35 && s.offset.lengthSq() < 900)) this.drop(s);
     }

@@ -682,8 +682,18 @@ export class Flight {
   /** Where the middle of this ship goes on a pad. Pads are drawn up for the smallest. */
   private pad(d: Dock) { return V().copy(d.pos).setY(d.pos.y + this.perf.clearance - 2.65); }
 
+  /** Where she was last known to be. */
+  private good: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
   update(dt: number, inp: FlightInput) {
+    const p = this.pos, v = this.vel, q = this.quat, good = (this.good ??= { pos: V(), quat: new THREE.Quaternion() }), fine = () => Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z + q.x + q.y + q.z + q.w);
+    if (fine()) { good.pos.copy(p); good.quat.copy(q); }
     this.move(dt, inp);
+    // One bad number would spread to everything on the screen and stay there. Back to where she was a frame ago.
+    if (!fine()) {
+      console.warn(`The ship lost its position (${this.mode})`);
+      p.copy(good.pos); q.copy(good.quat); v.set(0, 0, 0); this.rates.set(0, 0, 0); this.drift.set(0, 0, 0);
+      if (!Number.isFinite(this.throttle + this.boost + this.pulse)) this.throttle = this.boost = this.pulse = 0;
+    }
     this.pin();
   }
   private move(dt: number, inp: FlightInput) {
@@ -986,7 +996,7 @@ export class Flight {
   /** Slides off a ship's side rather than through it. */
   private bounce(h: Flight['hulls'][number]) {
     const pad = this.perf.radius * 0.7;
-    if (h.held || this.pos.distanceToSquared(h.pos) > (h.radius + pad) ** 2) return;
+    if (!Number.isFinite(h.pos.x + h.pos.y + h.pos.z) || h.held || this.pos.distanceToSquared(h.pos) > (h.radius + pad) ** 2) return;
     const l = V().copy(this.pos).sub(h.pos).applyQuaternion(q1.copy(h.quat).invert()), s = V().copy(h.half).addScalar(pad), k = V().copy(l).divide(s).length();
     if (k >= 1) return;
     if (k < 1e-3) l.set(0, s.y * 1e-3, 0);

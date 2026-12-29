@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Rng } from '../src/core/rng';
+import { lift } from '../src/render/traffic';
 import { Flight, berthing, type FlightInput } from '../src/game/flight';
 import { DeckFooting } from '../src/game/footing';
 import { Walker } from '../src/game/walker';
@@ -115,5 +116,25 @@ describe('going over to another ship', () => {
     f.quat.setFromAxisAngle(UP, Math.PI);
     fly(6, { ...HANDS, throttleUp: true });
     expect(f.gapTo(ship)).toBeGreaterThan(5000);
+  });
+});
+
+describe('a number that is not one', () => {
+  it('never comes out of how hard to climb, not even under the ground with no floor', () => {
+    for (const floor of [0, 60, 420]) for (const over of [-500, -3, -1e-9, 0, 30, 1000]) { const v = lift(over, floor); expect(Number.isFinite(v)).toBe(true); expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(360); }
+    expect(lift(0, 60)).toBe(90); expect(lift(210, 420)).toBe(45);
+  });
+  it('does not spread from another ship to this one', () => {
+    const { f, ship, fly } = setOff(40, [0, 0, 0]);
+    ship.pos.set(NaN, NaN, NaN);
+    fly(1, HANDS);
+    expect(Number.isFinite(f.pos.x + f.pos.y + f.pos.z + f.vel.length())).toBe(true);
+  });
+  it('is thrown away if it turns up all the same, and she flies on', () => {
+    const { f, fly } = setOff(4000, [0, 0, 0]), warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fly(0.5, HANDS); f.vel.set(NaN, 0, 0); fly(0.1, HANDS);
+    expect(Number.isFinite(f.pos.x + f.vel.length())).toBe(true);
+    const was = f.pos.clone(); fly(2, { ...HANDS, throttleUp: true }); expect(f.pos.distanceTo(was)).toBeGreaterThan(20);
+    warn.mockRestore();
   });
 });

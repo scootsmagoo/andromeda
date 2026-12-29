@@ -4,7 +4,7 @@
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p);
-  await go('begin', async () => { G.cheats.run('deathstar'); await until((g) => g.mode === 'helm', 30); await run(1); await tap('KeyE'); await run(1); await until(() => G.command.ship.complete, 60); G.command.ship.show([['Vellum Prime', 'ocean', [0.2, 0.2, 0.2], [0.1, 0.3, 0.3], 4e9], ['Tash', 'ice', [0.3, 0.3, 0.35], [0.6, 0.7, 0.8], 0], ['Orrin', 'desert', [0.4, 0.2, 0.1], [0.5, 0.3, 0.15], 2e6]].map(([name, type, rock, crust, souls]) => ({ name, star: 'Kess', type, rock, crust, souls }))); await until(() => G.command.ship.complete, 60); return 1; });
+  await go('begin', async () => { G.cheats.run('deathstar'); await until((g) => g.mode === 'helm', 30); await run(1); await tap('KeyE'); await run(1); await until(() => G.command.ship.complete, 60); return 1; });
   const ride = (n) => go(n, async (n) => { const s = G.command.ship; G.ride(s.lifts.find((q) => q.name === n)); await run(1); for (let i = 0; i < 40 && !G.locals.people.crowd.figures.ready; i++) await new Promise((r) => setTimeout(r, 250)); await run(1); const S = G.locals.people.souls; return { people: S.length, strangers: S.filter((q) => q.who < 1e6).length, posts: S.filter((q) => q.path.post).length, lost: S.filter((q) => q.path.post && !q.live).length, doubled: S.length - new Set(S.filter((q) => q.path.post).map((q) => q.path)).size - S.filter((q) => !q.path.post).length }; }, n);
   const fine = (n, r) => ok(`${n}: only soldiers, one to a post, all with a floor under them`, r && r.people > 8 && !r.strangers && !r.doubled && !r.lost);
   if (want('bridge')) {
@@ -20,5 +20,8 @@ export default async (page, shot, base, args) => {
     await go('back', async () => { await tap('KeyV'); return 0; });
   }
   if (want('decks')) for (const n of ['Hangar', 'Promenade', 'Main Street', 'Street end', 'Quarters', 'Garden', 'Engine room']) { fine(n, await ride(n)); await look(n.toLowerCase().replace(' ', '-')); }
+  if (want('decks')) for (const [n, p, d] of [['black-mile', [0, 0, -130], [0, 0.06, -1]], ['mess', [-15, 0, -168], [-1, 0, 0.05]], ['war-college', [16, 0, -154], [1, 0, 0]]]) {
+    await go(n, async ([p, d]) => { const s = G.command.ship, V = G.walker.pos.constructor; if (s.zone !== 'decks') { G.ride(s.lifts.find((q) => q.name === 'Main Street')); await run(1); } G.walker.enter(s.toWorld(new V(p[0], p[1] - 140, p[2] + 150), new V()), new V(...d).applyQuaternion(s.quat)); await run(1.2); return 0; }, [p, d]); await look(n);
+  }
   done();
 };

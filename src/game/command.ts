@@ -103,7 +103,7 @@ export class Command {
       const M = this.moon;
       this.ballBody = M && { id: 'flag', pos: M.centre, vel: this.ship.vel, radius: MOON, side: -2, gap: (p) => M.gap(p) };
     }
-    this.ship.citadel = !!f.moon; if (f.moon) this.ship.show(relics());
+    this.ship.citadel = !!f.moon;
     this.mark!.name = f.name; this.mark!.kind = f.moon ? 'Your death star' : 'Your command ship';
     this.ship.def.name = f.name;
     const s = this.ship;
@@ -127,8 +127,11 @@ export class Command {
     this.ship = this.body = this.mark = this.moon = this.ballBody = null;
   }
 
+  private dust = 0;
   /** Moves her for this frame: under the player's hand, or holding station. */
   move(dt: number, helm: { yaw: number; pitch: number; up: boolean; down: boolean; slide?: number; lift?: number; boost?: boolean } | null, near: (p: THREE.Vector3) => number, turn: THREE.Quaternion | null = null) {
+    // The gallery hears about new pieces within the second, and puts them up when nobody is looking.
+    if (this.ship?.citadel && (this.dust -= dt) < 0) { this.dust = 1; this.ship.show(relics()); }
     const s = this.ship, f = this.flag;
     if (!s || !f) return;
     // Close to a world she turns with it, like everyone else.

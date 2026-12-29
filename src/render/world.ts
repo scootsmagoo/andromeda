@@ -67,6 +67,8 @@ export class World {
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
     this.renderer.setClearColor(0, 1);
+    // Asking whether each shader came out right makes the browser stop and wait for it. Only worth it while they are being written.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.tex = { detail: detailTexture(), volume: volumeTexture() };

@@ -49,7 +49,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 
 | In the ship | | On foot | |
 | --- | --- | --- | --- |
-| Mouse | Steer | W A S D | Walk |
+| Mouse, arrow keys | Steer | W A S D | Walk. The mouse or the arrow keys look round |
 | W, S | Faster, slower | Shift | Run |
 | A, D | Roll | Space | Jump, then hold for the jetpack |
 | Space, C | Rise, sink | E | Board, talk, trade at a counter, open a crate, read a monolith |

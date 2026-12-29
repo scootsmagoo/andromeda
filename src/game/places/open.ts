@@ -51,7 +51,7 @@ export abstract class OpenPlace implements Place {
   protected sparks: Spark[] = [];
   /** Lamps in patch metres; the ones marked `far` light the ground too. */
   protected lamps: Lamp[] = [];
-  private mine: PlanetBody['lamps'] = [];
+  protected mine: PlanetBody['lamps'] = [];
   private plots: PlanetBody['cleared'] = [];
   protected fires: Fire[] = [];
   protected puffs: CrashFx | null = null;

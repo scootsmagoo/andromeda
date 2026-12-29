@@ -7,6 +7,7 @@ import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
 import { Sites, type Site } from '../universe/sites';
 import type { CitySite } from '../universe/terrain';
 import { tangents } from '../render/life-mesh';
+import type { Life } from '../render/life';
 import { Rng } from '../core/rng';
 import type { Armed } from './armed';
 import type { Audio } from './audio';
@@ -110,6 +111,7 @@ export interface Ctx {
   has(site: Site, what: string): boolean; done(site: Site, what: string): void;
   /** Puts a site in the player's log, the first time they really get there. */
   found(site: Site, note: string): void;
+  /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */

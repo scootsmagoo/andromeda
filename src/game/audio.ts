@@ -1210,6 +1210,33 @@ export class Audio {
     else if (what === 'step') { this.tone('sine', 92, 40, t, 0.003, 0.16, 0.28 * near); this.hiss(false, 'bandpass', 900, 400, 1.3, t, 0.002, 0.09, 0.12 * near, 0.1); this.tone('triangle', rand(380, 460), 300, t, 0.003, 0.06, 0.02 * near, { hall: 0.2 }); }
     else { this.tone('sawtooth', 320, 28, t, 0.01, 1.5, 0.12 * near, { cut: 900, hall: 0.5 }); [69, 63, 57, 50].forEach((n, i) => this.tone('triangle', hz(n), hz(n - 0.4), t + i * 0.16, 0.01, 0.5, 0.06 * near, { hall: 0.7 })); }
   }
+  /** Something with legs, or wings, and what it thinks. `seed` is its voice and `size` how big a chest it comes out of. */
+  steed(what: 'hoof' | 'snort' | 'call' | 'ask' | 'stamp' | 'wing' | 'brush' | 'happy' | 'grumble', near: number, size: number, seed = 0) {
+    const t = this.now();
+    if (t === null || near < 0.02) return;
+    const h = (k: number) => { const x = Math.sin(seed * 12.9 + k * 78.2) * 43758.5; return x - Math.floor(x); }, base = (320 + 260 * h(1)) / Math.pow(Math.max(0.6, size), 0.75), v = near * near, wave: OscillatorType = h(2) < 0.5 ? 'sawtooth' : 'triangle', cut = 700 + 900 * h(3);
+    if (what === 'hoof') { const k = rand(0.85, 1.15) / Math.sqrt(size); this.tone('sine', 120 * k, 52 * k, t, 0.003, 0.08, 0.13 * v, {}); this.hiss(true, 'lowpass', 900 * k, 260, 0.7, t, 0.003, 0.07, 0.26 * v); }
+    else if (what === 'stamp') { this.tone('sine', 92 / Math.sqrt(size), 38, t, 0.004, 0.2, 0.3 * v, {}); this.hiss(true, 'lowpass', 700, 180, 0.6, t, 0.004, 0.16, 0.5 * v, 0.1); }
+    else if (what === 'snort') { this.hiss(false, 'bandpass', 900 + 500 * h(4), 420, 0.9, t, 0.02, 0.28, 0.2 * v, 0.08); this.hiss(true, 'lowpass', 500, 200, 0.8, t + 0.05, 0.03, 0.22, 0.3 * v); }
+    else if (what === 'wing') this.hiss(true, 'lowpass', 620 / Math.sqrt(size / 2), 170, 0.6, t, 0.09, 0.24, 0.55 * v, 0.05);
+    else if (what === 'brush') this.hiss(false, 'bandpass', 2600, 1700, 0.8, t, 0.12, 0.2, 0.05 * v);
+    else {
+      // Every one of them has its own few notes, and says different things with them.
+      const n = what === 'call' ? 2 + Math.floor(h(5) * 3) : what === 'happy' ? 3 : what === 'grumble' ? 1 : 2;
+      for (let i = 0; i < n; i++) {
+        const u = base * (1 + 0.28 * (h(6 + i) - 0.4)), to = what === 'grumble' ? 0.72 : what === 'ask' ? 1.35 : 0.8 + 0.5 * h(11 + i), len = (what === 'call' ? 0.34 : 0.15) * (0.7 + 0.6 * h(16 + i)) * Math.sqrt(size), at = t + i * (len + 0.06);
+        this.tone(wave, u, u * to, at, 0.03, len, (what === 'call' ? 0.06 : 0.034) * v, { cut: cut * (what === 'grumble' ? 0.5 : 1), hall: what === 'call' ? 0.8 : 0.2 });
+        this.tone('sine', u * 0.5, u * 0.5 * to, at, 0.03, len, 0.05 * v, {});
+      }
+    }
+  }
+  /** Two fingers and no lips: it is a skill. */
+  whistle() {
+    const t = this.now();
+    if (t === null) return;
+    this.tone('sine', 1350, 2300, t, 0.03, 0.2, 0.09, { hall: 0.7 }); this.tone('sine', 2250, 1500, t + 0.2, 0.02, 0.16, 0.08, { hall: 0.7 }); this.tone('sine', 1700, 2650, t + 0.38, 0.02, 0.34, 0.09, { hall: 1 });
+    this.hiss(false, 'bandpass', 2400, 3200, 3, t, 0.03, 0.6, 0.02, 0.2);
+  }
 
   // ---- Hands, and what they are on
 

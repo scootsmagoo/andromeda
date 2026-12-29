@@ -5,6 +5,7 @@ import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
 import type { Mount } from './ride';
+import { Stall } from './stall';
 import { Firefight } from './firefight';
 import { FightScene } from '../render/guards';
 import { Downtown } from './downtown';
@@ -318,6 +319,7 @@ export class Game {
       say, read: (t, x) => this.hud.read(t, x), announce: (t, s = '', secs) => this.hud.announce(t, s, secs), shout: (n, l) => this.hud.shout(n, l),
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),
       enter: (r, s) => this.field.enter(r, s), leave: () => this.field.leave(), get room() { return g.field.inside; }, get quarry() { return g.field.quarry; }, get touch() { return g.touch; }, get riding() { return g.mount; }, get mates() { return g.cabin.mates; }, craft: { pos: this.flight.pos, quat: this.flight.quat, get radius() { return g.ship.radius; }, get clear() { return g.ship.clearance; }, get door() { return g.ship.ramp; }, get parked() { return g.flight.mode === 'landed' && !g.flight.berth; } }, ride: (m) => this.getOn(m), dismount: () => this.dismount(),
+      get life() { return g.near?.life ?? null; }, get parked() { const b = g.near?.body; return b && g.flight.mode === 'landed' ? b.toLocal(g.flight.pos, V()) : null; }, get home() { const b = g.near?.body, h = b && g.homes.upon(b); return h ? V().set(...h.dir).multiplyScalar(b.def.radius + h.h) : null; }, get star() { return encodeAddress(world.sys.star); },
       party: (at) => this.cabin.allies(at), has: (s, w) => this.field.has(s, w), done: (s, w) => this.field.done(s, w),
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
@@ -383,6 +385,7 @@ export class Game {
     this.outfit = new Outfitting({ deals: this.deals, kit: () => this.armed.kit, walker: () => this.walker, say: (t, s) => this.hud.toast(t, s), sound: (ok) => (ok ? this.audio.confirm() : this.audio.deny()) });
     this.desk = new Desk(root, this.deals, {
       pack: this.outfit,
+      beasts: new Stall(world, this.deals, this.pack, () => encodeAddress(world.sys.star)),
       places: () => this.places(),
       quarter: () => (this.downtown.here && this.mode !== 'helm' ? { name: this.downtown.name, venues: this.downtown.list(), off: this.mode === 'foot' || this.flight.mode === 'landed' ? null : 'Land first' } : null),
       call: (t, how) => this.callOn(t as Trade, how === 'appear'),
@@ -2464,7 +2467,7 @@ export class Game {
     const mu = p.clone().sub(b.pos).normalize().dot(b.sunDir);
     this.audio.update(dt, {
       mode: this.mode === 'helm' || this.mode === 'dead' || this.cars.at ? 'ship' : this.mode, throttle: this.cars.at ? 0.12 + Math.min(0.5, Math.abs(this.cars.speed) / 200) : this.mode === 'helm' ? Math.abs(this.command.throttle) * 0.7 : this.ship.throttle, boost: f.boost, pulse: f.pulse, speed: f.speed, air: dens,
-      wind: this.near ? dens * clamp(0.25 + (alt - 200) / 4000, 0.15, 0.8) : 0,
+      wind: this.near ? dens * clamp(0.25 + (alt - 200) / 4000 + (this.mount ? (this.mount.speed / 45) ** 2 : 0), 0.15, 0.95) : 0,
       water: b.def.ocean && alt < 60 ? 1 - smoothstep(4, 45, alt) : 0,
       night: alt < 50_000 ? 1 - smoothstep(-0.15, 0.1, mu) : 0,
       life: alt < 20_000 ? Math.max(this.near?.life.sound().calls ?? 0, b.def.flora ? 0.4 : 0) : 0,

@@ -26,7 +26,9 @@ export interface GroundSpec {
   voice: number;
 }
 
-interface Beastie {
+/** Somebody else has its attention: `Ground` still walks it about and draws it, but this says where, in the group's own map. */
+export interface Rein { dx: number; dz: number; want: number; down: number; crouch: number; look: number; up: number }
+export interface Beastie {
   x: number; z: number; ox: number; oz: number; dx: number; dz: number; want: number;
   head: number; v: number; phase: number; stride: number; gait: number; graze: number; crouch: number; fold: number; hide: number; yaw: number; up: number;
   s: number; ph: number; shade: number; next: number; busy: boolean;
@@ -37,11 +39,12 @@ interface Beastie {
   hp: number; /** Fades after a hit. */ flinch: number;
   /** Dead, and still subject to physics. */
   fall: Tumble | null;
+  rein?: Rein | null;
 }
 /** A carcass on its way to lying still: speeds along the map and up, height off the ground, and how far it has rolled. */
 interface Tumble { t: number; x: number; z: number; up: number; air: number; roll: number; spin: number }
 type Mood = 'charge' | 'graze' | 'drink' | 'rest' | 'flee' | 'visit' | 'stalk' | 'chase' | 'pant';
-export interface Herd extends Patch { owner: Ground; rng: Rng; list: Beastie[]; /** Those who will not be getting up. */ fallen: Beastie[]; /** Seconds until it may bite again. */ bite: number; mood: Mood; until: number; gx: number; gz: number; tx: number; tz: number; bored: number; nearCity: boolean; cx: number; cz: number; d: number; prey: { h: Herd; w: Beastie } | null; spook: number }
+export interface Herd extends Patch { owner: Ground; rng: Rng; list: Beastie[]; /** Those who will not be getting up. */ fallen: Beastie[]; /** Seconds until it may bite again. */ bite: number; mood: Mood; until: number; gx: number; gz: number; tx: number; tz: number; bored: number; nearCity: boolean; cx: number; cz: number; d: number; prey: { h: Herd; w: Beastie } | null; spook: number; /** Seconds for which it will not mind the player. */ calm?: number }
 
 const WALK = 0.2;
 const tE = new THREE.Vector3();
@@ -163,6 +166,20 @@ export class Ground extends Species {
     wound.down = true;
     return wound;
   }
+  // ---- for anybody who would rather be friends
+
+  /** Everybody on their feet within `r` metres. */
+  wild(at: THREE.Vector3, r: number, cb: (h: Herd, w: Beastie) => void) { for (const h of this.herds) if (h.d < r + 80 || h.d > 1e8) for (const w of h.list) if (w.seen && w.hide < 0.4 && w.p.distanceTo(at) < r) cb(h, w); }
+  /** A comfortable walk, metres a second. */
+  get pace() { return this.walk; }
+  /** The good mesh, if it has been grown yet. */
+  get mesh(): THREE.BufferGeometry | null { return this.near?.mesh.geometry ?? null; }
+  /** Out of the group, and into somebody else's hands. */
+  take(h: Herd, w: Beastie) { h.list = h.list.filter((q) => q !== w); this.relist(); }
+  /** And back, wherever it is now, if its group is still about. */
+  give(h: Herd, w: Beastie, p: THREE.Vector3, head: number) { if (!this.herds.includes(h) || h.list.includes(w)) return; w.rein = null; w.x = h.x(p); w.z = h.z(p); w.head = head; w.seen = false; w.crouch = w.graze = 0; h.list.push(w); this.relist(); }
+  /** Off, all of them, away from a point. */
+  bolt(h: Herd, at: THREE.Vector3, secs: number) { h.mood = 'flee'; h.tx = h.x(at); h.tz = h.z(at); h.until = secs; h.calm = 0; }
   /** Caught by something. */
   fell(h: Herd, w: Beastie) { this.kill(h, w, Math.sin(w.head) * 1.5, Math.cos(w.head) * 1.5, 0.8); }
   private kill(h: Herd, w: Beastie, x: number, z: number, up: number) {
@@ -248,7 +265,8 @@ export class Ground extends Species {
     h.until -= dt; h.bored -= dt; h.spook -= dt; h.bite -= dt;
     const low = Math.abs(me.r - life.R - lead.h0), flying = low > 5 + this.leg;
     // A ship is a very large, very loud bird of prey.
-    const shy = low < 90 ? spec.shy * (flying ? 3 : 1) + Math.min(me.speed, 40) * (flying ? 1.6 : 0.5) : 0;
+    if (h.calm) h.calm = Math.max(0, h.calm - dt);
+    const shy = h.calm ? 0 : low < 90 ? spec.shy * (flying ? 3 : 1) + Math.min(me.speed, 40) * (flying ? 1.6 : 0.5) : 0;
     const flee = (x: number, z: number, t: number) => {
       h.mood = 'flee'; h.tx = x; h.tz = z; h.until = t; h.prey = null;
     };
@@ -257,7 +275,7 @@ export class Ground extends Species {
       if (h.until < 0 || flying || near > 140) { h.mood = flying ? 'flee' : 'graze'; h.tx = px; h.tz = pz; h.until = 5; }
       return;
     }
-    if (spec.curious && !flying && me.speed < 4.5 && low < 12) {
+    if (spec.curious && !h.calm && !flying && me.speed < 4.5 && low < 12) {
       if (h.mood !== 'visit' && h.mood !== 'flee' && h.bored < 0 && near < 48 && on > 0.3) { h.mood = 'visit'; h.until = rng.range(18, 45); }
     } else if (near < shy) flee(px, pz, rng.range(2.5, 5));
     if (h.mood === 'visit') {
@@ -335,6 +353,7 @@ export class Ground extends Species {
 
   /** Where one animal wants to go, given the group's mood and its neighbours. */
   private steer(h: Herd, w: Beastie, dt: number) {
+    if (w.rein) { const r = w.rein; w.dx = r.dx; w.dz = r.dz; w.want = r.want; w.tGraze = r.down; w.tCrouch = r.crouch; w.tYaw = r.look; w.tUp = r.up; w.tHide = 0; return; }
     const { spec, life, walk } = this, m = h.mood, rng = h.rng;
     let dx = 0, dz = 0, want = 0, down = 0, crouch = 0, look = 0, up = 0, hide = 0;
     const px = h.x(life.player.p) - w.x, pz = h.z(life.player.p) - w.z, pd = Math.hypot(px, pz) || 1;

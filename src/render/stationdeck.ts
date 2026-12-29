@@ -20,7 +20,7 @@ const DOORS = [-56, -4, 48] as const;
 export const PADS = [[27, 36], [-27, 36], [27, -36], [-27, -36]] as const;
 
 /** Solid thing on the deck, for walking into. */
-export interface Block { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
+export interface Block { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; /** How high it stops a shot, where that is less than what stops a walker. */ cover?: number }
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 export const FLOORS: readonly Rect[] = [
   { x0: -HALL.w, x1: HALL.w, z0: HALL.back, z1: HALL.mouth }, { x0: -55, x1: 55, z0: 60, z1: APRON - 1.2 },
@@ -455,7 +455,7 @@ export class Deck {
     const { k } = this;
     k.at(x, 0, z, () => {
       const f = stall(k, this.signs, this.L, role, { hw, back, shell, label: this.fit.names?.[role], faction: this.faction, seed: this.posts.length + this.faction });
-      for (const q of f.solids) this.solid(x + s * q.z, z - s * q.x, q.d, q.w, shell && q === f.solids[0] ? 3.6 : q.h, 0, 0.6);
+      for (const q of f.solids) { this.solid(x + s * q.z, z - s * q.x, q.d, q.w, shell && q === f.solids[0] ? 3.6 : q.h, 0, 0.6); this.blocks[this.blocks.length - 1]!.cover = q.h; }
       for (const l of f.lamps) this.lamp(x + s * l.z, l.y, z - s * l.x, l.c, l.p, l.r);
     }, (s * Math.PI) / 2);
     this.posts.push({ role, x, z, dx: s, dz: 0, fx: x + s * FRONT, fz: z });

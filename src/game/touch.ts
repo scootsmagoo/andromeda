@@ -203,7 +203,7 @@ export class Touch {
     if (this.ring && this.lock) {
       const r = this.ring, p = this.lock;
       r.tick(dt); this.still -= dt;
-      if (w.pos.distanceTo(p.pos) > 3 || i.pressed('Escape', 'KeyQ') || w.dazed) { this.stop(); return true; }
+      if (w.pos.distanceTo(p.pos) > 3 || i.pressed('Escape', 'KeyQ') || w.dazed) { this.stop(); return !i.pressed('KeyQ'); }
       const blow = p.blown && c.pack.count('bomb') > 0;
       if (blow && i.pressed('KeyX')) { this.stop(); p.blown!(); return true; }
       if (i.pressed('KeyE') && this.still <= 0) {

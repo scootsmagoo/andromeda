@@ -50,7 +50,7 @@ export class RoadSense {
     if (this.score > 9 && this.quiet > 2.5 && this.word <= 0 && !C.doomed && this.shots > 2) {
       const n = this.felled, fine = Math.min(this.g.purse(), 180 + 320 * n);
       this.word = 60; this.score = this.shots = this.felled = 0; this.since = 0;
-      this.g.toast(fine > 0 ? `Fined ${fine} credits` : 'No fine: you have no credits', n ? `For shooting ${n} ${n === 1 ? 'person' : 'people'} in the street.` : 'For firing a weapon in the street.');
+      this.g.toast(fine > 0 ? `Fined ${fine} credits` : 'No fine: you have no credits', n ? `For shooting ${n} ${n === 1 ? 'person' : 'people'}.` : 'For shooting at people.');
       if (fine > 0) this.g.pay(fine);
     } else if (this.score > 13 && this.quiet > 2.5 && this.word <= 0 && !C.doomed) {
       const fine = Math.min(this.g.purse(), Math.min(90, 15 + Math.round(this.score) * 2));

@@ -25,7 +25,8 @@ import type { SiteKind } from '../universe/sites';
 export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts';
 /** Somewhere the ship can go in this system. */
 /** Ways of getting to a place that has been picked from a list. */
-export type Way = 'appear' | 'warp';
+/** `alone` is appearing there without the command ship the player is at the helm of. */
+export type Way = 'appear' | 'warp' | 'alone';
 export interface Place { key: string; name: string; kind: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** The player's command ship. */ own: boolean; /** The world it is, or is on, or goes round. */ on: number; /** Something out in the open to be found, and how far the player has got with it. */ site: { kind: SiteKind; tier: 1 | 2 | 3; progress: Progress } | null }
 export interface Story {
   pages: { title: string; text: string; now: boolean }[];
@@ -68,6 +69,8 @@ export interface DeskHooks {
   homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony, how: Way): void; local(c: Colony): boolean };
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
+  /** The command ship the player is steering, or null. */
+  helm(): string | null;
 }
 /** What to expect of the ones that do more than go bang. */
 const WAYS: Partial<Record<Fires, string>> = { shell: 'Bursts', grenade: 'Bounces, then bursts', flame: 'Sets fire to things', frost: 'Freezes them solid', rail: 'Hold to charge, let go to fire. Goes through everybody', swarm: 'Finds its own way', disc: 'Comes back to you. Press R to call it back early', well: 'Pulls everything in, then bursts', shove: 'Throws them, and you too if you aim it at a wall', bubble: 'Lifts them up, then drops them' };

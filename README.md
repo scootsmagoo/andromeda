@@ -89,7 +89,7 @@ Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and th
 | `money`, `money 50k` | An endless purse, or just some |
 | `weapons` | Every hand weapon, and every gun on the ship you are flying |
 | `ship`, `ship needle` | The best ship with everything fitted, and the command ship. Or any ship by name |
-| `deathstar` | A death star with its escort, free, and you on its bridge. `moon` and `thatsnomoon` do the same |
+| `deathstar` | A death star with its escort, free, right where you are. `deathstar bridge` starts you at the helm. `moon` and `thatsnomoon` do the same |
 | `restore` | Puts back every planet and station you have destroyed |
 | `fit` | Every upgrade and gun on the ship you are flying |
 | `crew` | All nine hands hired and working |

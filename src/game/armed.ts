@@ -23,7 +23,7 @@ const V = () => new THREE.Vector3();
 export class Armed {
   readonly kit: Kit;
   drawn = false;
-  /** The fight on board somebody's ship, or none. Out of doors there is one with nobody in it. */
+  /** The fight on board somebody's ship, or none. Anywhere else there is one with nobody in it. */
   fight: Firefight | null = null;
   /** Fades: a hit on somebody, and one taken. */
   hit = 0;
@@ -136,16 +136,18 @@ export class Armed {
     this.drawn = on;
     if (!on) return this.audio.blip();
     if (!this.kit.current) this.kit.current = this.kit.owned[0]!;
+    // Under water, something that works there.
+    if (w!.swimming && !wetArm(this.kit.current)) this.kit.current = this.kit.owned.find((id) => wetArm(id)) ?? this.kit.current;
     this.audio.reload(this.kit.current, true);
     this.first ??= new FirstArms(this.world);
     this.open(w!);
   }
-  /** Somewhere for things to hit and blow up out of doors, gun or no gun. */
+  /** Somewhere for things to hit and blow up, wherever there is no fight already, gun or no gun. */
   open(w: Walker): Firefight | null {
     this.ground?.stay(); // the planet has moved on since last frame, and whoever asks wants to hit something now
-    if (!this.fight && w.on.body) {
+    if (!this.fight) {
       this.ground = new GroundArena(w.on, w.world(V()));
-      this.fight = new Firefight(this.ground, { kit: this.kit, guards: [], frame: this.ground, view: new FightScene(this.world, { lit: w.on.body.lit, max: 1 }) });
+      this.fight = new Firefight(this.ground, { kit: this.kit, guards: [], frame: this.ground, view: new FightScene(this.world, { lit: w.on.body?.lit ?? this.world.self, max: 1 }) });
       if (this.others) { this.others.arena = this.ground; this.fight.quarry = this.others; }
       this.wire(this.fight);
     }

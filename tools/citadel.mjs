@@ -4,7 +4,7 @@ import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const part = (p) => !args.length || args.includes(p), { go, look, ok, done } = await play(page, shot, base);
   const got = await go('aboard', async () => {
-    const g = G, t0 = performance.now(); g.cheats.run('deathstar'); await until((q) => q.mode === 'helm', 30); await until((q) => q.command.ship.complete && q.command.ship.fleet.length, 200);
+    const g = G, t0 = performance.now(); g.cheats.run('deathstar bridge'); await until((q) => q.mode === 'helm', 30); await until((q) => q.command.ship.complete && q.command.ship.fleet.length, 200);
     window.S = g.command.ship; window.lift = async (n) => { const s = S.lifts.find((l) => l.name === n); g.ride(s); await run(1); await until((q) => q.command.ship.zone === s.zone, 5); await run(1.5); return [S.zone, s.name]; };
     /** The camera anywhere in a hall, looking anywhere: hall axes. */
     window.film = async (at, to, fov = 62) => {

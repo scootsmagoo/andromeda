@@ -108,7 +108,7 @@ export function along(r: Round, at: number, off: number, out: { x: number; z: nu
 }
 
 const NEAR = 24, MID = 95, PACE = 1.35;
-const spot = { x: 0, z: 0, ry: 0 }, m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), p0 = new THREE.Vector3(), s0 = new THREE.Vector3();
+const spot = { x: 0, z: 0, ry: 0 }, m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), p0 = new THREE.Vector3(), s0 = new THREE.Vector3();
 /** One who has somewhere to be, moved about by somebody else. */
 interface Errand { x: number; y: number; z: number; ry: number; speed: number; step: number; at: number }
 
@@ -119,6 +119,9 @@ export class Legion {
   private lod: { mesh: THREE.InstancedMesh; gait: THREE.InstancedBufferAttribute; n: number }[] = [];
   private errands = new Map<number, Errand>();
   private turn = 0;
+  /** Those who have been shot, and how far through falling over they are: where they stood, which way they went, how fast and how high. */
+  private down = new Map<number, { t: number; x: number; y: number; z: number; ry: number; dx: number; dz: number; push: number; hop: number; gone: boolean }>();
+  private time = 0;
   private last = new THREE.Vector3(1e9, 0, 0);
   private trash: { dispose(): void }[] = [];
   private u = { uKey: { value: new THREE.Color(0.9, 1, 1.15) }, uLow: { value: new THREE.Color(0.5, 0.06, 0.04) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) }, uEye: { value: new THREE.Vector3() } };
@@ -171,6 +174,47 @@ export class Legion {
     return 0;
   }
 
+  /** Where one of them is just now, zone axes. */
+  spot(i: number, out: THREE.Vector3) { const y = this.where(i, this.time); return out.set(spot.x, y, spot.z); }
+  /** The first of them still standing along a line, zone axes. */
+  ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): { i: number; d: number; head: boolean } | null {
+    let best: { i: number; d: number; head: boolean } | null = null, far = max;
+    const flat = dir.x * dir.x + dir.z * dir.z;
+    for (let i = 0; i < this.count; i++) {
+      if (this.down.has(i)) continue;
+      const y = this.where(i, this.time), dx = spot.x - from.x, dz = spot.z - from.z;
+      // The nearest the line comes to them on the plan, and how high it is by then.
+      const t = flat > 1e-6 ? (dx * dir.x + dz * dir.z) / flat : 0, off = (dx - dir.x * t) ** 2 + (dz - dir.z * t) ** 2;
+      if (t <= 0 || t >= far || off > 0.09) continue;
+      const h = from.y + dir.y * t - y;
+      if (h < 0 || h > HEIGHT || (h > 1.56 && off > 0.03)) continue;
+      far = t; best = { i, d: Math.max(0.05, t - Math.sqrt(0.09 - off)), head: h > 1.56 };
+    }
+    return best;
+  }
+  within(at: THREE.Vector3, r: number, each: (i: number) => void) {
+    for (let i = 0; i < this.count; i++) { if (this.down.has(i)) continue; const y = this.where(i, this.time); if ((spot.x - at.x) ** 2 + (spot.z - at.z) ** 2 < r * r && Math.abs(y + 1 - at.y) < r + 1) each(i); }
+  }
+  /** Puts one down: which way they go, metres a second along the floor and off it, and whether there is anything left. */
+  fell(i: number, dir: THREE.Vector3, push: number, hop: number, gone: boolean) {
+    const y = this.where(i, this.time), l = Math.hypot(dir.x, dir.z), k = l > 0.05 ? 1 / l : 0;
+    this.down.set(i, { t: 0, x: spot.x, y, z: spot.z, ry: spot.ry, dx: k ? dir.x * k : Math.sin(spot.ry), dz: k ? dir.z * k : Math.cos(spot.ry), push, hop, gone });
+    this.last.set(1e9, 0, 0);
+  }
+  get fallen() { return this.down.size; }
+  /** The dead are taken away and their places filled. */
+  revive() { if (this.down.size) { this.down.clear(); this.last.set(1e9, 0, 0); } }
+  /** Over they go: about their own feet, along the floor a little, and then they stay there. */
+  private lay(i: number, eye: THREE.Vector3) {
+    const f = this.down.get(i)!;
+    if (f.gone) return;
+    const go = 1 - Math.exp(-f.t * 3.2), s = (f.push / 3.2) * go * 0.55, air = f.hop ? Math.max(0, f.hop * f.t - 4.9 * f.t * f.t) : 0, k = Math.min(1, f.t / (f.hop ? 0.7 : 0.55)), tilt = (Math.PI / 2 - 0.04) * k * k;
+    const x = f.x + f.dx * s, z = f.z + f.dz * s, y = f.y + air + 0.15 * Math.sin(tilt), l = this.lod[Math.hypot(x - eye.x, y - eye.y, z - eye.z) < NEAR ? 0 : 1]!, n = l.n++;
+    q1.setFromAxisAngle(p0.set(f.dz, 0, -f.dx), tilt).multiply(q0.setFromAxisAngle(UP, f.ry));
+    m4.compose(p0.set(x, y, z), q1, s0.setScalar(1)).toArray(l.mesh.instanceMatrix.array as Float32Array, n * 16);
+    l.gait.setXY(n, 0, 0);
+  }
+
   private put(d: number, x: number, y: number, z: number, ry: number, k: number, step: number, swing: number) {
     const l = this.lod[d < NEAR ? 0 : d < MID ? 1 : 2]!, n = l.n++;
     m4.compose(p0.set(x, y, z), q0.setFromAxisAngle(UP, ry), s0.setScalar(k)).toArray(l.mesh.instanceMatrix.array as Float32Array, n * 16);
@@ -178,11 +222,16 @@ export class Legion {
   }
   /** `eye` in the axes the ranks stand in. */
   update(time: number, eye: THREE.Vector3) {
+    const dt = Math.min(0.1, Math.max(0, time - this.time));
+    let falling = false;
+    for (const d of this.down.values()) if (d.t < 2.5) { d.t += dt; falling = true; }
+    this.time = time;
     this.u.uEye.value.copy(eye); this.turn++;
-    if (!this.marchers.length && !this.errands.size && eye.distanceToSquared(this.last) < 1) return;
+    if (!falling && !this.marchers.length && !this.errands.size && eye.distanceToSquared(this.last) < 1) return;
     this.last.copy(eye);
     for (const l of this.lod) l.n = 0;
     for (let i = 0; i < this.count; i++) {
+      if (this.down.has(i)) { this.lay(i, eye); continue; }
       const y = this.where(i, time), walk = i >= this.list.length;
       // In step, all of them: that is the point of it.
       this.put(Math.hypot(spot.x - eye.x, y - eye.y, spot.z - eye.z), spot.x, y, spot.z, spot.ry, 0.97 + (hash32(i, 5) % 100) * 0.0006, walk ? time * PACE * 3.9 : 0, walk ? 0.42 : 0);
@@ -196,12 +245,14 @@ export class Legion {
 
   /** Nobody walks through a soldier, not even the one who owns them. Zone axes. */
   collide(p: { x: number; y: number; z: number }, r: number) {
+    let from = 0;
     for (const c of this.muster.cohorts) {
+      const first = from; from += c.files * c.ranks;
       if (Math.abs(p.y - (c.y ?? 0)) > 1.6 || Math.hypot(p.x - c.x, p.z - c.z) > 0.5 * Math.hypot(c.files * FILE, c.ranks * RANK) + 1) continue;
       const s = Math.sin(c.ry), k = Math.cos(c.ry), dx = p.x - c.x, dz = p.z - c.z, a = dx * k - dz * s, b = dx * s + dz * k;
       const i = Math.min(c.files - 1, Math.max(0, Math.round(a / FILE + (c.files - 1) / 2))), j = Math.min(c.ranks - 1, Math.max(0, Math.round(b / RANK + (c.ranks - 1) / 2)));
       const ea = a - (i - (c.files - 1) / 2) * FILE, eb = b - (j - (c.ranks - 1) / 2) * RANK, d = Math.hypot(ea, eb), R = r * 0.7 + 0.24;
-      if (d >= R || d < 1e-4) continue;
+      if (d >= R || d < 1e-4 || this.down.has(first + i * c.ranks + j)) continue;
       const m = (R - d) / d; p.x += (ea * k + eb * s) * m; p.z += (-ea * s + eb * k) * m;
     }
   }

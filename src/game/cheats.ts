@@ -32,6 +32,8 @@ export interface CheatHooks {
   crewed(): void; flagged(): void;
   /** Puts the player in the captain's chair, if they can be spared from where they are. */
   bridge(): boolean;
+  /** Whether the player is aboard the command ship already. */
+  aboard(): boolean;
   /** Everything the death star has done, undone. How many worlds and stations that was. */
   rebuild(): { planets: number; stations: number };
   /** Everything mended and full. */
@@ -68,7 +70,7 @@ export class Cheats {
       { name: 'money', also: ['credits', 'motherlode', 'rosebud', 'cash'], args: '[on|off|amount]', note: 'Unlimited credits, or a set amount: money 50k', run: (a) => this.money(a) },
       { name: 'weapons', also: ['guns', 'arms'], note: 'Gives you every hand weapon, and every gun for the ship you are flying', run: () => this.weapons() },
       { name: 'ship', also: ['bestship'], args: '[name]', note: 'Gives you the best ship, fully upgraded, and a command ship', run: (a) => this.ship(a) },
-      { name: 'deathstar', also: ['moon', 'thatsnomoon', 'battlestation', 'lastword'], note: 'A death star, free, with its escort. Puts you on the bridge', run: () => this.deathstar() },
+      { name: 'deathstar', also: ['moon', 'thatsnomoon', 'battlestation', 'lastword'], args: '[bridge]', note: 'A free death star with its escort, right where you are. Add bridge to start at the helm', run: (a) => this.deathstar(a) },
       { name: 'restore', also: ['rebuild', 'undo', 'genesis'], note: 'Puts back every planet and station you have destroyed', run: () => this.restore() },
       { name: 'fit', also: ['upgrade', 'maxship'], note: 'Fits every upgrade to the ship you are flying', run: () => this.fit() },
       { name: 'crew', also: ['hire'], note: 'Hires the best crew, all working', run: () => this.crew() },
@@ -171,15 +173,17 @@ export class Cheats {
     this.on.flagged();
     return `The ${P.flag.name}, your new command ship, is waiting nearby. Press N and pick it to go aboard.`;
   }
-  private deathstar(): Say {
-    const P = this.deals.p, had = !!P.flag?.moon;
+  private deathstar(arg: string): Say {
+    if (arg && arg !== 'bridge') return 'Type deathstar, or deathstar bridge to start at the helm.';
+    const P = this.deals.p, had = !!P.flag?.moon, name = () => P.flag!.name;
     if (had) P.flag!.hull = P.flag!.shield = 1; else this.deals.giveMoon();
     this.on.flagged();
-    const aboard = this.on.bridge();
+    const helm = arg === 'bridge' && this.on.bridge(), in0 = this.on.aboard();
     return [
-      had ? `The ${P.flag!.name} is mended.` : `The ${P.flag!.name} is yours. The dockyard has been told it was a clerical error.`,
-      aboard ? 'You are on the bridge. Tab lists targets, X fires, C gives orders. The lift goes down to the city.' : 'She is standing off nearby. Land in her hangar, take the lift to the bridge and sit in the captain’s chair.',
-      'Two warships, four gunships and eight fighters go wherever she goes.',
+      had ? `Your death star, the ${name()}, is repaired and ${in0 ? 'you are aboard it' : 'has come to you'}.` : `Your death star, the ${name()}, is ${in0 ? 'ready and you are aboard it' : 'here, in front of you'}.`,
+      helm ? 'You are at the helm. Tab lists targets, X fires the main gun, C gives orders, E leaves the chair.'
+        : in0 ? 'Take the lift to the bridge and press E at the captain’s chair to fly it.'
+          : `${arg ? 'You have to be in your ship to start at the helm. ' : ''}To go aboard: press N, pick the ${name()}, then Appear there. The lift goes to the bridge.`,
     ];
   }
   private restore(): Say {

@@ -37,7 +37,7 @@ const STAND = WHEEL_R + DROP * 0.72;
 type Mode = 'in' | 'ramp' | 'carried' | 'out';
 
 export class Rover implements Layer, Mount {
-  readonly id = 'rover'; readonly name = 'Rover';
+  readonly id = 'rover'; readonly name = 'Rover'; readonly armed = true;
   readonly pos = V();
   readonly sim: RoverSim;
   mode: Mode = 'in';

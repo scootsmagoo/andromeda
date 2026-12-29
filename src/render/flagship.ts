@@ -50,6 +50,8 @@ export interface Deck {
   /** Underside of whatever is over a point, or Infinity under open sky. Below the point itself when it is inside the roof. */
   ceiling(x: number, y: number, z: number): number;
   clearance(at: THREE.Vector3): number;
+  /** Whether a shot stops here: inside something, and exactly inside it, whatever a walker would make of that. */
+  stops?(p: THREE.Vector3): boolean;
   sheltered(p: THREE.Vector3): boolean;
   update(dt: number, time: number, cam: THREE.Vector3): void;
   dispose(): void;
@@ -64,6 +66,7 @@ const CLEAR = 2.65, BUILD = 200e3, DECKS = 14e3, DROP = 700e3;
 const LIVERY: Livery = { style: 'clean', main: [0.4, 0.385, 0.36], alt: [0.15, 0.16, 0.18], trim: [0.25, 0.085, 0.04], dark: [0.045, 0.047, 0.055], steel: [0.27, 0.27, 0.28], light: [1, 0.76, 0.46], patch: 0 };
 const SHOPS = ['Noodles', 'Barber', 'Lending Library', 'Post Room', 'Tailor', 'Quartermaster', 'Last Orders', 'Toys, Mended'];
 const GRIM_SHOPS = ['Boots', 'Barber', 'Records', 'Post Room', 'Tailor', 'Quartermaster', 'Canteen', 'Repairs'];
+const ranksAt = new THREE.Vector3();
 const ORIGIN: Record<Zone, P3> = { decks: DECK, bridge: BRIDGE, garden: GARDEN, engine: REACTOR, citadel: [0, -2400, 0], armada: [0, -2400, 1500] };
 /** The parts that are under the skin of a battle moon, for ships that have one. */
 const DEEP = (z: Zone | null) => z === 'citadel' || z === 'armada';
@@ -513,6 +516,11 @@ export class Flagship implements Deck {
     return !!h;
   }
 
+  /** The ranks in the hall the player is in, and where its axes start in the ship's. */
+  ranks(): { legion: Legion; at: THREE.Vector3 } | null { const h = this.halls.get(this.zone); return h ? { legion: h.legion, at: ranksAt.set(...ORIGIN[this.zone]) } : null; }
+  /** New soldiers for old. */
+  relieve() { for (const h of this.halls.values()) h.legion.revive(); }
+
   /** Draws only what can be seen from here. */
   private see(eye: THREE.Vector3, d: number) {
     const near = d < 6000 && this.stage >= 4, was = this.zone;
@@ -619,6 +627,13 @@ export class Flagship implements Deck {
     return top + l.o[1];
   }
 
+  stops(p: THREE.Vector3): boolean {
+    const l = this.at(p);
+    if (!l) return false;
+    const x = p.x - l.o[0], y = p.y - l.o[1], z = p.z - l.o[2];
+    for (const b of l.blocks) if (x > b.x0 - 0.08 && x < b.x1 + 0.08 && z > b.z0 - 0.08 && z < b.z1 + 0.08 && y > b.y0 && y < (b.cover ?? b.y1)) return true;
+    return this.level(l, x, y, z) === null || p.y > this.ceiling(p.x, p.y, p.z);
+  }
   /** Pushes a walker out of walls and back from edges (ship axes, feet). */
   collide(p: THREE.Vector3, r: number): void {
     const l = this.at(p);

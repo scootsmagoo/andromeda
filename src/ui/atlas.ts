@@ -278,7 +278,7 @@ export class AtlasPage {
   private detail() {
     const r = this.shown.find((q) => q.id === this.sel);
     if (!r) { this.info.replaceChildren(); return; }
-    const H = this.hooks, A = this.bits, stuck = r.note && r.id[0] === 'q' ? r.note : H.grounded(), icon = pictogram(r.icon), go = r.go, pinned = r.key && H.atlas.pins().some((p) => p.here && p.key === r.key), beside = r.id.startsWith('q:');
+    const H = this.hooks, A = this.bits, helm = H.helm(), stuck = r.note && r.id[0] === 'q' ? r.note : H.grounded(), icon = pictogram(r.icon), go = r.go, pinned = r.key && H.atlas.pins().some((p) => p.here && p.key === r.key), beside = r.id.startsWith('q:');
     icon.style.color = r.css;
     const link = (t: Tab, name: string) => { const b = el('button', 'plain', name); b.onclick = () => this.show(t); return b; };
     const body = el('div', 'atlas-say',
@@ -293,7 +293,8 @@ export class AtlasPage {
     }
     const acts = el('div', 'atlas-acts',
       go && !r.here ? el('div', 'pair', A.act('Appear there', () => go('appear'), stuck, 'primary'), beside ? null : A.act('Warp there', () => go('warp'), stuck, 'primary')) : r.here ? el('p', '', 'You are here.') : null,
-      go && !r.here ? el('p', stuck ? '' : 'soft', stuck ? stuck : beside ? '' : 'Appear takes you straight there. Warp shows the flight.') : null,
+      go && !r.here ? el('p', stuck ? '' : 'soft', stuck ? stuck : beside ? '' : helm ? `Both bring the ${helm} with you.` : 'Appear takes you straight there. Warp shows the flight.') : null,
+      go && !r.here && helm && !beside ? A.act('Go alone in your own ship', () => go('alone'), null) : null,
       ...(r.more ?? []).map(([n, f, why]) => A.act(n, f, why)),
       el('div', 'pair', r.mark && !r.here ? A.act(r.target ? 'Marked' : 'Mark it', r.mark, r.target ? 'Already marked' : null) : null, r.pin && r.key ? A.act(pinned ? 'Stop keeping it' : 'Keep for later', () => { H.atlas.pin(r.key!); A.tell(pinned ? `${r.name} is off your list` : `${r.name} is on your list, wherever you go`); }) : null),
       r.link ? link(...r.link) : null);

@@ -119,8 +119,10 @@ export class GroundArena implements Arena, Frame {
   ray(from: V3, dir: V3, max: number) {
     const hit = this.open.ray(from, dir, max);
     // Houses and bulkheads: only as fine as the footing knows them.
-    for (let t = 0.5, end = Math.min(hit?.d ?? max, 80); t < end; t += 0.35 + t * 0.02) {
-      if (!this.on.blocked(this.out(from.x + dir.x * t, from.y + dir.y * t, from.z + dir.z * t))) continue;
+    const fine = !!this.on.stops;
+    for (let t = fine ? 0.1 : 0.5, end = Math.min(hit?.d ?? max, 80); t < end; t += fine ? 0.2 + t * 0.004 : 0.35 + t * 0.02) {
+      const p = this.out(from.x + dir.x * t, from.y + dir.y * t, from.z + dir.z * t);
+      if (fine ? !this.on.stops!(p) : !this.on.blocked(p)) continue;
       return { d: Math.max(0.1, t - 0.2), normal: new THREE.Vector3(-dir.x, 0, -dir.z).normalize() };
     }
     return hit;

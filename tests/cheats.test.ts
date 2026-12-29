@@ -16,7 +16,7 @@ import { SMALL_ARMS } from '../src/universe/smallarms';
 function rig(purse: Purse = freshPurse(), stuck: string | null = null) {
   const deals = new Dealings({ purse } as SaveData, () => {}, () => {}), kit = new Kit(), swaps: boolean[] = [], did: string[] = [];
   deals.onShip = (s) => swaps.push(s);
-  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), smite: () => 3, calm: () => did.push('calm'), save: () => did.push('save'), bridge: () => (did.push('bridge'), true), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
+  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), smite: () => 3, calm: () => did.push('calm'), save: () => did.push('save'), bridge: () => (did.push('bridge'), true), aboard: () => did.includes('bridge'), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
   return { deals, kit, swaps, did, cheats, p: purse };
 }
 
@@ -31,7 +31,7 @@ describe('cheats', () => {
   });
   it('give a death star for nothing, mend it the second time, and put planets back', () => {
     const { cheats, p, did } = rig(), had = p.credits;
-    expect(cheats.run('deathstar').join()).toContain('bridge'); expect(p.flag?.moon).toBe(true); expect(p.credits).toBe(had); expect(did).toEqual(expect.arrayContaining(['flag', 'bridge']));
+    expect(cheats.run('deathstar').join()).toContain('Appear there'); expect(did).not.toContain('bridge'); expect(cheats.run('deathstar bridge').join()).toContain('at the helm'); expect(p.flag?.moon).toBe(true); expect(p.credits).toBe(had); expect(did).toEqual(expect.arrayContaining(['flag', 'bridge']));
     p.flag!.hull = 0.2; p.flag!.name = 'Biscuit'; cheats.run('thatsnomoon'); expect(p.flag).toMatchObject({ name: 'Biscuit', hull: 1 });
     expect(cheats.run('restore')[0]).toContain('Nothing to restore');
   });

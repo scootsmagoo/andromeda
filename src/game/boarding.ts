@@ -159,7 +159,7 @@ export class Boarding {
     this.armed.draw(true, this.walker());
     this.fight!.alarm(at);
     this.traffic?.trespass(c.id);
-    this.say('You have outstayed your welcome', 'The crew has gone to fetch something heavier than biscuits.', true);
+    this.say('The crew is now hostile', 'You fired a weapon on their ship.', true);
   }
 
   leave() {

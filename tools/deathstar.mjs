@@ -7,7 +7,7 @@ export default async (page, shot, base, args) => {
     const g = G;
     window.frame = async () => { g.fade = 1; g.world.draw = Object.getPrototypeOf(g.world).draw.bind(g.world); g.step(1 / 30); g.world.renderer.getContext().finish(); };
     window.fire = async (key) => { const m = g.locals.marks.find((q) => q.key === key); g.flight.target = m; g.pointed = 'mark'; await tap('KeyX'); if (g.ruin.phase !== 'charge') await tap('KeyX'); return [m?.name, g.ruin.phase, ...toasts()]; };
-    window.helm = async () => { if (G.mode !== 'helm') { G.talk.isOpen && await tap('Escape'); G.flight.takeoff(); await run(10); G.cheats.run('deathstar'); await until((g) => g.mode === 'helm', 30); } };
+    window.helm = async () => { if (G.mode !== 'helm') { G.talk.isOpen && await tap('Escape'); G.flight.takeoff(); await run(10); G.cheats.run('deathstar bridge'); await until((g) => g.mode === 'helm', 30); } };
     /** The first star of a well-settled patch of the map with such a world, and a station to dock at. */
     window.lived = async (want) => { const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'); return starsNear([200, 0, 200], 60, 60).find((q) => { const s = generateSystem(q); return s.civ.stations.length && s.planets.some(want); }); };
     window.worlds = () => g.world.planets.map((b) => `${b.def.id} ${b.def.name} ${b.def.type}${b.def.rubble ? ' GONE' : ''} ${Math.round(b.def.radius / 1000)}km`);
@@ -20,7 +20,7 @@ export default async (page, shot, base, args) => {
     await look('d1-alongside');
     await page.evaluate(() => { G.deals.p.flag = null; G.command.dispose(); G.hoist(); G.flight.takeoff(); return run(8); });
   }
-  const got = await go('cheat', async () => { const l = G.cheats.run('deathstar'); await until((g) => g.mode === 'helm', 30); await run(1); return [l, G.mode, G.command.escort, worlds()]; });
+  const got = await go('cheat', async () => { const l = G.cheats.run('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await run(1); return [l, G.mode, G.command.escort, worlds()]; });
   ok('on the bridge of a death star', got[1] === 'helm' && got[2] === 14);
   if (part('bridge')) {
     await look('d2-outside');

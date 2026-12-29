@@ -4,7 +4,7 @@
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p);
-  await go('begin', async () => { G.cheats.run('deathstar'); await until((g) => g.mode === 'helm', 30); await run(1); await tap('KeyE'); await run(1); await until(() => G.command.ship.complete, 60); return 1; });
+  await go('begin', async () => { G.cheats.run('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await run(1); await tap('KeyE'); await run(1); await until(() => G.command.ship.complete, 60); return 1; });
   const ride = (n) => go(n, async (n) => { const s = G.command.ship; G.ride(s.lifts.find((q) => q.name === n)); await run(1); for (let i = 0; i < 40 && !G.locals.people.crowd.figures.ready; i++) await new Promise((r) => setTimeout(r, 250)); await run(1); const S = G.locals.people.souls; return { people: S.length, strangers: S.filter((q) => q.who < 1e6).length, posts: S.filter((q) => q.path.post).length, lost: S.filter((q) => q.path.post && !q.live).length, doubled: S.length - new Set(S.filter((q) => q.path.post).map((q) => q.path)).size - S.filter((q) => !q.path.post).length }; }, n);
   const fine = (n, r) => ok(`${n}: only soldiers, one to a post, all with a floor under them`, r && r.people > 8 && !r.strangers && !r.doubled && !r.lost);
   if (want('bridge')) {

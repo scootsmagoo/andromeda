@@ -87,8 +87,10 @@ export class Sled implements Layer, Mount, Diver {
       const mid = V().copy(p); this.self = true; F.collide(p, SLED.round); this.self = false; const shoved = d.copy(p).sub(mid), l = shoved.length();
       if (l > 1e-4) { shoved.divideScalar(l); const into = this.v.dot(shoved); if (into < 0) { this.v.addScaledVector(shoved, -into * 1.15); this.knock(-into); } }
       const floor = F.floor(p) + SLED.round * 0.8, lid = F.ceiling(p) - SLED.round, h = p.length() - R;
-      if (floor - h > 1 + this.speed * dt * 2) { p.copy(was); this.knock(this.speed); this.v.multiplyScalar(-0.2); }
-      else if (h < floor) { const vy = this.v.dot(up); if (vy < 0) { this.v.addScaledVector(up, -vy * 1.1); this.knock(-vy); } p.setLength(R + floor); if (this.puff <= 0 && this.speed > 2) { this.puff = 0.12; seaFx?.silt(b.copy(p).addScaledVector(up, -0.5), 5, 0.5); } }
+      if (floor - h > 1 + this.speed * dt * 2 && F.floor(was) - h0 < 0.5) { p.copy(was); this.knock(this.speed); this.v.multiplyScalar(-0.2); }
+      else if (h < floor) { const vy = this.v.dot(up); if (vy < 0) { this.v.addScaledVector(up, -vy * 1.1); this.knock(-vy); } p.setLength(R + floor);
+        // Run aground it is a lump on two skids, and drags itself about on them.
+        if (wet <= 0) { this.v.addScaledVector(up, -this.v.dot(up)); this.v.lerp(d.copy(this.fwd).multiplyScalar(k.go * 1.3), damp(5, dt)); this.pitch *= 1 - damp(4, dt); } if (this.puff <= 0 && this.speed > 2) { this.puff = 0.12; seaFx?.silt(b.copy(p).addScaledVector(up, -0.5), 5, 0.5); } }
       if (h > lid) { p.setLength(R + Math.max(lid, floor)); const vy = this.v.dot(up); if (vy > 0) this.v.addScaledVector(up, -vy); }
     }
     lookQuat(f, up, this.quat); this.quat.multiply(q.setFromAxisAngle(Z, this.bank));

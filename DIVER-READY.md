@@ -19,4 +19,4 @@ Transparent things in `world.fx` are drawn after the haze. An `FxFollow` is hidd
 
 **New items.** pearl, sponge, seagrape.
 
-**Test.** `tools/lib/sea.mjs`: `await wet(page)` after `play(...)`, then in the page `await sea({ type: 'terran', deep: 20, sun: 0.6 })` lands, steps out and floats you over a bed that deep; `float(dir, metresUnder)`, `heading(yaw, pitch)`, `depth()`, `state()`. Example: `tools/dive.mjs` (later `tools/dive.mjs`).
+**Test.** `tools/lib/sea.mjs`: `await wet(page)` after `play(...)`, then in the page `await sea({ type: 'terran', deep: 20, sun: 0.6 })` lands, steps out and floats you over a bed that deep; `float(dir, metresUnder)`, `heading(yaw, pitch)`, `depth()`, `state()`. Example: `tools/dive.mjs [terran|ocean|toxic|exotic] [day,night,life,deep,ship,sled,leave]`.

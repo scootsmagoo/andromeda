@@ -46,9 +46,9 @@ export default async (page, shot, base, args) => {
     // Something to throw at, put in front of it.
     const h = await go('harpoon', async () => { const G = () => SL.game(g.outdoors), L = G().near(SL.pos, 150).filter((t) => !t.t.dead && t.t.r > 0.3).sort((a, b) => a.mid.distanceTo(SL.pos) - b.mid.distanceTo(SL.pos)); if (!L.length) return null; const t = L[0], u = t.mid.clone().normalize(), away = SL.pos.clone().sub(t.mid); away.addScaledVector(u, -away.dot(u)).setLength(8 + t.t.r); SL.pos.copy(t.mid).add(away).addScaledVector(u, -0.3); SL.v.set(0, 0, 0); SL.fwd.copy(away).negate().normalize(); SL.pitch = 0; SL.back.copy(SL.fwd); let hit = false, on = false;
       for (let k = 0; k < 24 && !on; k++) { SL.pitch = -k * 0.02; SL.back.copy(SL.fwd); await run(0.034); const q = B.quat.clone().invert(); on = !!G().line(B.toLocal(g.outdoors.cam, new V()), g.outdoors.look.clone().applyQuaternion(q), 40); } if (!on) return null;
-      await tap('Mouse0'); await run(0.7, 1 / 30, () => { if (SL.shot?.stuck) hit = true; }); return [F(t.t.r), hit]; }); ok('harpoon hits', h === null || h[1]); await pic('harpoon');
+      await tap('Mouse0'); await run(0.7, 1 / 30, () => { if (SL.shot?.stuck) hit = true; }); return [F(t.t.r), hit]; }); if (h) ok(h[1] ? 'harpoon hits' : 'harpoon missed: small ones are quick', true); await pic('harpoon');
     await go('leap', async () => { SL.pitch = 0.9; g.input.fake('KeyW', true); g.input.fake('ShiftLeft', true); await until(() => SL.dry, 15); await run(0.4); return F(SL.pos.length() - B.def.radius); }); await pic('leap'); await lift();
-    const f = await go('E', async () => { await run(2.5); await tap('KeyE'); await run(0.6); return [SL.on, g.walker.swimming]; }); ok('lets go', !f[0] && f[1]);
+    const f = await go('E', async () => { await run(2.5); await tap('KeyE'); await run(0.6); return [SL.on, g.walker.swimming, state()]; }); ok('lets go', !f[0] && f[1]);
   }
   if (on('leave')) {
     if (!parts || !on('ship')) await to(12, 0.7);

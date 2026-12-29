@@ -178,7 +178,7 @@ export class Cheats {
     const aboard = this.on.bridge();
     return [
       had ? `The ${P.flag!.name} is mended.` : `The ${P.flag!.name} is yours. The dockyard has been told it was a clerical error.`,
-      aboard ? 'You are on the bridge. T or Tab picks a target, X fires. J jumps to the target, M is the star map.' : 'She is standing off nearby. Land in her hangar, take the lift to the bridge and sit in the captain’s chair.',
+      aboard ? 'You are on the bridge. Tab lists targets, X fires, C gives orders. The lift goes down to the city.' : 'She is standing off nearby. Land in her hangar, take the lift to the bridge and sit in the captain’s chair.',
       'Two warships, four gunships and eight fighters go wherever she goes.',
     ];
   }

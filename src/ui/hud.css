@@ -11,7 +11,7 @@
 .hud-place { position: absolute; right: 36px; bottom: 30px; text-align: right; max-width: 320px; }
 .hud-place b { display: block; font-size: 21px; font-weight: 600; line-height: 1.15; }
 .hud-place span { color: var(--dim); display: block; }
-.hud-prompt { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: flex; gap: 18px; }
+.hud-prompt { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; width: max-content; max-width: max(520px, calc(100vw - 940px)); }
 .hud-prompt span { display: flex; align-items: center; gap: 8px; }
 kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padding: 5px 7px; text-align: center; border-radius: 3px; background: rgb(243 238 230 / 0.92); color: #17151b; text-shadow: none; }
 .hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: 80vw; transition: opacity 0.4s; }
@@ -107,6 +107,9 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-flash.shield { background: radial-gradient(ellipse at center, transparent 60%, rgb(80 170 255 / 0.5) 120%); }
 .hud-menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgb(14 13 18 / 0.9); border-radius: 4px; padding: 16px 24px; text-shadow: none; opacity: 0; transition: opacity 0.2s; }
 .hud-menu.on { opacity: 1; }
+/* At the helm it stands to one side: there is something to look at. */
+.hud-menu.aside { left: auto; right: 36px; transform: translateY(-50%); }
+.hud:has(.hud-menu.aside.on) .hud-prompt { opacity: 1; }
 .hud:has(.hud-menu.on) .hud-prompt { opacity: 0; }
 .hud-menu b { font-weight: 600; font-size: 19px; }
 .hud-menu ol { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -166,7 +169,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .loading { position: fixed; inset: 0; z-index: 50; background: #000; display: grid; place-items: center; font-size: 19px; color: var(--dim); transition: opacity 0.8s; }
 @media (max-width: 1100px) { .pause .cols { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .pause .cols { grid-template-columns: 1fr; } }
-@media (max-width: 1240px) { .hud-prompt { bottom: 134px; } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }
+@media (max-width: 1240px) { .hud-prompt { bottom: 134px; max-width: calc(100vw - 48px); } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }
 @media (prefers-reduced-motion: reduce) { .hud-toast { animation-timing-function: step-end; } }
 .hud-cross { position: absolute; left: 50%; top: 50%; --r: 10px; --hit: 0; color: rgb(243 238 230 / 0.9); }
 .hud-cross i { position: absolute; width: 2px; height: 8px; margin: -4px -1px; background: currentColor; box-shadow: 0 0 2px rgb(0 0 0 / 0.8); }

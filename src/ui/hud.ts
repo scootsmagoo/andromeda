@@ -209,7 +209,8 @@ export class Hud {
     this.barkTimer = window.setTimeout(() => this.bark.classList.remove('on'), 1600 + text.length * 45);
   }
   /** A short list to pick from by number, or null to put it away. */
-  setMenu(title: string, items: string[] | null) {
+  setMenu(title: string, items: string[] | null, aside = false) {
+    if (items) this.menuBox.classList.toggle('aside', aside);
     const k = items ? `${title}|${items.join('|')}` : '';
     if (k === this.menuKey) return;
     this.menuKey = k;

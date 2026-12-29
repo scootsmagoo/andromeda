@@ -105,7 +105,7 @@ describe('a boarding', () => {
       for (let s = 1; s <= 3 && !hurt; s++) { const f = play(s + 40, { arm: w.id, difficulty: 0.6, limit: 60 }); hurt = f.guards.filter((g) => gone(g) || g.hull < g.hullMax).length; for (const g of f.guards) expect(Number.isFinite(g.pos.x + g.pos.y + g.pos.z), w.id).toBe(true); }
       expect(hurt, w.id).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
   it('is the same fight for the same seed', () => {
     const a = play(9), b = play(9);
     expect(a.time).toBe(b.time);

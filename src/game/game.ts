@@ -2855,7 +2855,7 @@ export class Game {
       h.setStick(0, 0, 'foot');
       h.setJet(car || this.mount ? null : this.walker.fuel);
     } else {
-      { const L = helm ? this.slateNow() : null; h.setMenu(L ? (this.slate!.kind === 'targets' ? `${L.title}. Tab for more` : L.title) : '', L?.items.map((q) => q.label) ?? null); }
+      { const L = helm ? this.slateNow() : null; h.setMenu(L ? (this.slate!.kind === 'targets' ? `${L.title}. Tab for more` : L.title) : '', L?.items.map((q) => q.label) ?? null, helm); }
       h.setStrip(null);
       const alt = f.clear;
       const hot = f.boost > 0.3 || f.mode === 'pulse';

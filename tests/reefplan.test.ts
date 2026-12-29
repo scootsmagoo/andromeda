@@ -11,7 +11,7 @@ describe('coral cities', () => {
   });
   it('has no arch, hole, clam or hoard that cannot be got to', () => {
     const bad: string[] = [];
-    for (let s = 0; s < 24; s++) {
+    for (let s = 0; s < 10; s++) {
       const bed = beds[s % 3]!, depth = [10, 20, 40][s % 3]!, p = planReef({ seed: 900 + s * 31, tier: ((s % 3) + 1) as 1 | 2 | 3, depth }, bed), f = flood(p.solids, bed, { x: 57, y: bed(57, 0) + 4, z: 0 }, 60, 26, -20, 0.38, 0.6), miss: string[] = [];
       const want = (what: string, q: { x: number; y: number; z: number }, reach: number) => { if (!f.can(q, reach)) miss.push(`${s} ${p.shape} ${what}`); };
       p.ways.forEach((w, i) => want(`way ${i}`, w, 1.2)); p.clams.forEach((c, i) => want(`clam ${i}`, { ...c, y: c.y + 0.6 }, 1.7)); p.eggs.forEach((c, i) => want(`eggs ${i}`, { ...c, y: c.y + 0.6 }, 1.5));

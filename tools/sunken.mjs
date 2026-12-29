@@ -3,7 +3,7 @@
 // Swimming to the place is skipped, and so is anything a lock would ask. Everything after that is done by hand. Pictures: sea-<what>-*.png
 import { play } from './lib/play.mjs'; import { wet } from './lib/sea.mjs'; import { sunk } from './lib/deepsite.mjs';
 export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base); await wet(page); await sunk(page); const what = args[0] ?? 'reef', o = JSON.parse(args[1] ?? '{}'), dome = ['kept', 'flooded', 'old'].includes(what), kind = dome ? 'dome' : what === 'hunt' ? 'deep' : what, pic = (n) => look(`sea-${what}-${n}`);
+  const { go, look, ok, done } = await play(page, shot, base); await wet(page); await sunk(page); const what = args[0] ?? 'reef', o = JSON.parse(args[1] ?? '{}'), dome = ['kept', 'flooded', 'old'].includes(what), kind = dome ? 'dome' : what === 'hunt' ? 'deep' : what, pic = async (n) => { await page.evaluate(() => document.querySelector('.hud-read')?.classList.remove('on')); await look(`sea-${what}-${n}`); };
   if (what === 'hunt') o.tier = 3;
   for (let n = 0; n < 16; n++) { const r = await page.evaluate(async ([k, o, n]) => { const q = await place(k, { ...o, nth: n }); return [q, window.P?.plan?.mood]; }, [kind, o, (o.nth ?? 0) + n]); if (!dome || r[1] === what) { console.log(JSON.stringify(r[0])); break; } }
   await go('ready', async () => {
@@ -50,10 +50,10 @@ export default async (page, shot, base, args) => {
     await go('rim', () => window.go(38, P.plan.rim + 5, 8, [0, P.plan.rim - 16, 0])); await pic('rim');
     await go('sink', async () => { const f = P.plan.floor, r = P.plan.rim; await window.go(4, r - 2, 6, [0, f, 0]); return swimTo(4, f + (r - f) * 0.6, 6, 2, 40); }); await pic('down');
     if (what === 'deep') {
-      await E('it wakes', async () => { const t = await until(() => P.beast.awake, 10); return typeof t === 'number' || P.beast.mood; }); await go('look', async () => { const p = P.plan; await window.go(3, p.floor + 14, 3, [0, p.floor, 0]); P.beast.cross = 0; const t = await until(() => P.beast.mood === 'look' && P.beast.clock > 5.5, 90, () => { const n = P.beast.nose; aimAt(n.x, n.y, n.z); }); return [t, P.beast.mood, F(P.gap(P.beast.nose))]; }); await pic('eye');
       await E('stone', async () => { const s = P.plan.stone; await window.go(s.x + 3.6, s.y + 1.2, s.z + 3, [s.x, s.y + 3, s.z]); const r = await use('Read the stone', () => [s.x, s.y + 2.4, s.z]); return r; }); await pic('stone');
       await E('crystal', async () => { const n = P.nodes.find((q) => q.key.startsWith('node')); const l = Math.hypot(n.at.x, n.at.z); await window.go(n.at.x * (1 - 5 / l), n.at.y + 1.5, n.at.z * (1 - 5 / l), [n.at.x, n.at.y, n.at.z]); const r = await use('Break off', () => [n.at.x, n.at.y + 0.3, n.at.z]); return r; });
-      await E('seen', async () => { const t = await until(() => P.has('seen'), 40); return typeof t === 'number' || [t, P.beast.mood]; });
+      await E('it wakes', async () => { const t = await until(() => P.beast.awake, 10); return typeof t === 'number' || P.beast.mood; }); await go('look', async () => { const p = P.plan; await window.go(3, p.floor + 14, 3, [0, p.floor, 0]); P.beast.cross = 0; P.beast.nerve = 1; const log = []; const t = await until(() => P.beast.mood === 'look' && P.beast.clock > 5.5, 90, () => { const n = P.beast.nose; aimAt(n.x, n.y, n.z); if (log.at(-1) !== P.beast.mood) log.push(P.beast.mood); }); return [t, log, P.beast.mood, F(P.gap(P.beast.nose))]; }); await pic('eye');
+      await E('seen', async () => { const t = await until(() => P.has('eyed'), 40); return typeof t === 'number' || [t, P.beast.mood]; });
       await E('nook', async () => { const k = P.nodes.find((q) => q.key.startsWith('nook')), n = P.plan.nooks[+k.key.slice(4)]; await window.go(n.mouth.x * 0.75, n.mouth.y - 1, n.mouth.z * 0.75, [n.back.x, n.back.y, n.back.z]); return use('Break off', () => [k.at.x, k.at.y + 0.5, k.at.z], { via: [[n.mouth.x, n.mouth.y, n.mouth.z]], near: 1.2 }); }); await pic('nook');
       await E('hoard', async () => { const l = P.plan.lair; await window.go(l.mouth.x * 0.7, l.mouth.y, l.mouth.z * 0.7, [l.back.x, l.back.y, l.back.z]); return use('Take what', () => [P.den.x, P.den.y + 0.5, P.den.z], { via: [[l.mouth.x, l.mouth.y, l.mouth.z]] }); });
       await go('chased', async () => { const l = P.plan.lair, p = P.plan; await swimTo(l.mouth.x * 0.6, p.floor + 9, l.mouth.z * 0.6, 2, 15); const t = await until(() => P.beast.mood === 'tell' && P.beast.clock > 1.4, 45, () => { const n = P.beast.nose; aimAt(n.x, n.y, n.z); }); return [t, P.beast.mood, F(P.beast.cross)]; }); await pic('tell');
@@ -114,5 +114,8 @@ export default async (page, shot, base, args) => {
     await E('in order', async () => { for (const i of P.lock.way()) { const s = P.lock.spots[i]; await window.go(s.x * 1.25, P.lift + 1.2, s.z + 7.2, [s.x, P.lift + 1.4, s.z + 5.2]); const r = await use('Touch', () => [s.x, P.lift + 1.4, s.z + 5.2]); if (r !== true) return r; } return P.lock.done; }); await go('opens', () => run(4)); await go('see', () => window.go(3, P.lift + 0.5, 21, [0, P.lift + 2, 10])); await pic('open');
     await E('in', async () => { const r = await use('Go in', () => [0, P.lift + 1.6, 9.8]); await run(0.8); return r === true && !!g.field.inside; }); await pic('in'); await E('and out', async () => { await tap('KeyE'); await run(1); return !g.field.inside && g.walker.swimming; });
   }
-  await go('perf', () => perf()); done();
+  await go('perf', () => perf());
+  // Away, back and away again: it is dropped, it is built again, and nothing is left lying about.
+  await E('leaves nothing behind', async () => { const h = P.site, I = g.world.renderer.info.memory, n = [], off = async () => { await window.go(1400, -h.h - 3, 0, [0, 0, 0]); await until(() => !g.field.places.has(h.id), 20); await run(3); await see(); n.push([I.geometries, I.textures]); return !g.field.places.has(h.id); }; for (let i = 0; i < 3; i++) { if (!(await off())) return 'it stays'; if (i < 2) { await window.go(30, -h.h - 3, 0, [0, 0, 0]); await until(() => g.field.places.get(h.id)?.ready, 60); await run(1); await see(); n.push([I.geometries, I.textures]); } } return Math.abs(n[4][0] - n[2][0]) < 12 && Math.abs(n[4][1] - n[2][1]) < 4 ? true : n; });
+  done();
 };

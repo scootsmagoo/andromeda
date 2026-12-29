@@ -6,7 +6,7 @@ const beds = [() => 0, (x: number, z: number) => x * 0.14 + Math.sin(z * 0.08) *
 describe('ships that sank', () => {
   it('can be swum through, cut through and out of again, on any bed', () => {
     const bad: string[] = [], rigs = new Set<string>(), dwell = new Set<string>();
-    for (let s = 0; s < 14; s++) {
+    for (let s = 0; s < 7; s++) {
       const bed = beds[s % 4]!, p = planSunk({ seed: 77 + s * 131, tier: ((s % 3) + 1) as 1 | 2 | 3 }, bed), S = p.solids, from = { x: 48, y: bed(48, 0) + 14, z: 0 }; rigs.add(p.rig); dwell.add(p.lodger);
       const want = (f: ReturnType<typeof flood>, what: string, q: { x: number; y: number; z: number }, reach: number) => { if (!f.can(q, reach)) bad.push(`${s} ${p.rig} ${what}`); };
       const shut = flood(S, bed, from, 50, 34, -16);

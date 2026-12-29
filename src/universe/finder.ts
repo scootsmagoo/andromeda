@@ -74,7 +74,7 @@ export function* notable(sites: Sites): Generator<void, Site[]> {
     let best = 0, score = -Infinity;
     for (let i = 0; i < pool.length; i++) {
       const s = pool[i]!, w = WORD[s.kind], apart = out.reduce((n, o) => Math.min(n, o.dir.angleTo(s.dir)), 1.2);
-      const v = [0, 0.8, 2.2, 2.4][s.tier]! - out.filter((o) => o.tier === s.tier).length * 0.45 + (out.some((o) => o.kind === s.kind) ? 0 : 1.6) - out.filter((o) => WORD[o.kind].group === w.group).length * 0.9 + apart * 1.3 + (w.group === 'dungeons' ? 0.5 : 0);
+      const v = [0, 0.8, 2.2, 2.4][s.tier]! - out.filter((o) => o.tier === s.tier).length * 0.85 + (out.some((o) => o.kind === s.kind) ? 0 : 1.6) - out.filter((o) => WORD[o.kind].group === w.group).length * 0.9 + apart * 1.3 + (w.group === 'dungeons' ? 0.5 : 0);
       if (v > score) { score = v; best = i; }
     }
     out.push(...pool.splice(best, 1));

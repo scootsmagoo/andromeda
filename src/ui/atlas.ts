@@ -42,7 +42,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
 ];
 const css = (f: number) => FACTIONS[f]?.css ?? '#d9d5cc';
 const folk = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion people` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million people` : `${n.toLocaleString('en-US')} people`);
-const ly = (n: number) => `${n.toFixed(1)} light years`;
+const ly = (n: number) => `${n < 1000 ? n.toFixed(1) : Math.round(n).toLocaleString('en-US')} light years`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const cap = (s: string) => s && s[0]!.toUpperCase() + s.slice(1);
 

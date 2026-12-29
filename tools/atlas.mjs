@@ -15,7 +15,7 @@ export default async (page, shot, base, args) => {
     /** The game stands still while a window is open, but goes on reading. */
     window.idle = async (cond, max = 400) => { let n = 0; while (!cond() && n++ < max) { G.step(1 / 60); await new Promise((r) => setTimeout(r, 1)); } return cond() ? n : `gave up after ${n}`; };
     window.onKey = (code, key = code) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true }));
-    window.open1 = async () => { if (!G.desk.isOpen) await tap('KeyN'); await idle(() => !G.atlas.left); };
+    window.open1 = async () => { if (G.talk.isOpen) { await tap('Escape'); await run(0.3); } if (!G.desk.isOpen) await tap('KeyN'); await idle(() => !G.atlas.left); };
     window.gap = () => { const e = G.atlas.of(G.flight.target); if (!e) return -1; const b = e.body, p = b.toLocal(G.flight.pos, new V()); return Math.round(p.distanceTo(e.site.dir.clone().multiplyScalar(b.def.radius + e.site.h))); };
     await run(1);
   });

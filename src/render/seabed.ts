@@ -25,14 +25,15 @@ function vert(s: Look) {
       vec3 ip = instanceMatrix[3].xyz; float sy = length(instanceMatrix[1].xyz);
       ${s.loose ? `transformed += seaSway(ip.xz * 0.37, position.y * sy, ${s.loose.toFixed(3)}) * aT.y / sy;` : ''}
       ${s.shy ? `transformed.y -= 0.75 * (1.0 - smoothstep(3.2, 5.6, length(ip - uMe) + fract(ip.x * 3.7) * 1.4));` : ''}
-      ${s.soft ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, d = w - uMe; float l = length(d); w = d / max(l, 0.05) * smoothstep(uMeR, 0.0, l) * uMeR * 0.6; d = (instanceMatrix * vec4(transformed, 1.0)).xyz - uEye; l = length(d); w += d / max(l, 0.05) * smoothstep(2.6, 0.3, l) * 1.7; w *= min(aT.y, 1.0); transformed += (w * mat3(instanceMatrix)) / (sy * sy); }` : ''}`;
+      ${s.soft ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, d = w - uMe; float l = length(d); w = d / max(l, 0.05) * smoothstep(uMeR, 0.0, l) * uMeR * 0.6; d = (instanceMatrix * vec4(transformed, 1.0)).xyz - uEye; l = length(d); w += d / max(l, 0.05) * smoothstep(2.6, 0.3, l) * 1.7; w *= min(aT.y, 1.0); transformed += (w * mat3(instanceMatrix)) / (sy * sy); }` : ''}
+      ${s.kind === 'kelp' ? `{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz; float over = max(0.0, dot(w, uTop.xyz) - uTop.w + 0.1 + 0.25 * fract(aT.x * 7.3 + position.x * 3.1)); vec3 f = normalize(cross(uTop.xyz, vec3(0.31, 0.8, 0.52)) + 0.6 * sin(ip.zxy * 0.7)); transformed += ((f - uTop.xyz * dot(f, uTop.xyz)) * over * 0.8 - uTop.xyz * over) * mat3(instanceMatrix) / (sy * sy); }` : ''}`;
   }
 export type SeaU = Record<'uTime' | 'uMe' | 'uMeR' | 'uEye', THREE.IUniform>;
 export function seaPaint(world: World, body: PlanetBody, s: Look, u: SeaU) {
     const c = (v: Rgb) => ({ value: new THREE.Color(...v) }), glow = s.glow ?? 0;
     return patchLit(new THREE.MeshStandardMaterial({ roughness: s.rough ?? 0.75, side: s.two ? THREE.DoubleSide : THREE.FrontSide }), body.lit, {
       key: `sea-${s.kind}-${s.loose}`, uniforms: { ...u, uDetail: { value: world.tex.detail }, uCA: c(s.a), uCB: c(s.b), uGlowK: { value: glow }, uRange: { value: s.range } },
-      vertPars: `attribute vec3 aT; uniform float uTime, uMeR, uRange; uniform vec3 uMe, uEye; varying vec3 vT; varying vec3 vOP, vON; ${SEA_SWAY}`,
+      vertPars: `attribute vec3 aT; uniform float uTime, uMeR, uRange; uniform vec3 uMe, uEye; ${s.kind === 'kelp' ? 'uniform vec4 uTop;' : ''} varying vec3 vT; varying vec3 vOP, vON; ${SEA_SWAY}`,
       vertBegin: `vT = aT; vON = normal; ${vert(s)} vOP = position * sy + fract(ip * 0.137) * 7.0; transformed *= 1.0 - smoothstep(uRange * 0.8, uRange, length((modelViewMatrix * vec4(ip, 1.0)).xyz));`,
       fragPars: 'uniform sampler2D uDetail; uniform vec3 uCA, uCB; uniform float uGlowK, uTime; varying vec3 vT; varying vec3 vOP, vON; vec4 sd1, sd2;',
       color: `vec3 sw = pow(abs(normalize(vON)), vec3(4.0)); sw /= sw.x + sw.y + sw.z;
@@ -56,7 +57,7 @@ export interface Solid { p: V3; r: number; h: number }
 export class Seabed {
   private sorts: Sort[]; private shown: Shown[] = []; private root = new THREE.Group(); private work = new SlowWork();
   private cells: Cell[] = []; private beds = new Map<string, Bed>(); private mid = new THREE.Vector3(1e12, 0, 0); private at = new THREE.Vector3(); private stale = false; private wait = 0;
-  private dead = false; readonly u = { uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMeR: { value: 1.5 } };
+  private dead = false; readonly u = { uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMeR: { value: 1.5 }, /** Which way is up, and how far up the sea stops: kelp lies down on it. */ uTop: { value: new THREE.Vector4() } };
   private e = new THREE.Vector3(); private n = new THREE.Vector3(); private q = new THREE.Vector3(); private up = new THREE.Vector3();
   constructor(private world: World, private body: PlanetBody) {
     const d = body.def, low = world.quality === 'low';
@@ -78,7 +79,7 @@ export class Seabed {
   }
   private shade(s: Sort) {
     const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide });
-    m.onBeforeCompile = (p) => { Object.assign(p.uniforms, this.u); p.vertexShader = p.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aT; uniform float uTime, uMeR; uniform vec3 uMe, uEye; ${SEA_SWAY}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert(s)}`); };
+    m.onBeforeCompile = (p) => { Object.assign(p.uniforms, this.u); p.vertexShader = p.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aT; uniform float uTime, uMeR; uniform vec3 uMe, uEye; uniform vec4 uTop; ${SEA_SWAY}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert(s)}`); };
     m.customProgramCacheKey = () => `sea-shade-${s.kind}-${s.loose}`; this.trash.push(m);
     return m;
   }
@@ -122,6 +123,7 @@ export class Seabed {
     let n = this.beds.size < 12 ? 5 : 2;
     for (const c of this.cells) if (!this.beds.has(c.key)) { this.beds.set(c.key, this.strew(c)); this.stale = true; if (!--n) break; }
     if (this.at.distanceToSquared(feet) > 600 * 600) { this.at.copy(feet); this.root.position.copy(feet); this.stale = true; }
+    const far = this.at.length(); this.u.uTop.value.set(this.at.x / far, this.at.y / far, this.at.z / far, this.body.def.radius - far);
     this.u.uMe.value.copy(me).sub(this.at); this.body.toLocal(this.world.camPos, this.u.uEye.value).sub(this.at);
     if (this.stale && (this.wait -= dt) < 0) { this.stale = false; this.wait = 0.22; this.lay(feet); }
   }

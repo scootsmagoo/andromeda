@@ -7,6 +7,7 @@ import { deep as folk } from '../render/life-deep';
 import { DepthGauge } from '../ui/depth';
 import { suitDepth } from '../universe/bench';
 import { crush, plight, strain } from '../universe/pressure';
+import { afloat } from './afloat';
 import { SMALL_ARM } from '../universe/smallarms';
 import { wetArm, wetted } from '../universe/wetarms';
 import type { Ctx, Layer } from './field';
@@ -83,6 +84,7 @@ export class Diving implements Layer {
   }
   /** A body in the water is a ball about its middle; one on its feet is one about the knees. */
   collide(p: THREE.Vector3, r: number) {
+    if (afloat.on === this.body) { const u = V().copy(p).normalize(); afloat.push(p.addScaledVector(u, 0.9), r + 0.2); p.addScaledVector(u, -0.9); }
     if (!this.bed) return;
     const up = V().copy(p).normalize(), high = this.of?.swimming && !this.c.riding ? 1 : 0.4, m = V().copy(p).addScaledVector(up, high), d = V();
     for (const s of this.bed.solids(m, r)) {

@@ -73,6 +73,7 @@ import type { Contact } from '../render/traffic';
 import { Saga } from './saga';
 import { loadSave, storeSave, type Discovery } from './save';
 import { Trouble } from './trouble';
+import { sea } from './swimming';
 import { Walker } from './walker';
 import { Wayfinder } from './wayfind';
 
@@ -480,6 +481,7 @@ export class Game {
         case 'landed': {
           this.audio.land(0.5);
           const b = this.flight.body;
+          if (this.flight.wet) this.audio.plunge(0.8);
           this.discover({ kind: 'world', name: b.def.name, where: `${TYPE_LABEL[b.def.type].toLowerCase()} at ${this.world.sys.star.name}` });
           const l = b.toLocal(this.flight.pos, V()).normalize(), town = b.terrain?.cityAt(l.x, l.y, l.z);
           if (town) this.discover({ kind: 'city', name: town.name, where: `${FACTIONS[town.faction]!.name}, ${b.def.name}` });
@@ -2298,6 +2300,7 @@ export class Game {
     const cmd = this.command, stick = i.stick;
     cmd.stations = this.locals.stations;
     cmd.move(dt, this.mode === 'helm' ? { yaw: stick.x, pitch: -stick.y * (this.save.invertY ? -1 : 1), up: i.held('KeyW', 'ArrowUp'), down: i.held('KeyS', 'ArrowDown') } : null, (p) => Math.min(this.doom.gap(p), ...this.locals.stations.map((q) => q.pos.distanceTo(p) - q.radius - 900)));
+    sea.t = this.time;
     f.carry();
     w.camera.userData.focus = this.focus();
     this.locals.update(dt, this.time, this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
@@ -2582,7 +2585,7 @@ export class Game {
         p.push(['N', 'Set a course'], ['M', 'Galaxy map'], ['V', c.outside ? 'Bridge' : 'Outside view'], ['E', 'Stand up']);
       } else if (f.mode === 'landed' && f.berth && f.berth.station === this.saga.vault?.deck) p.push(['E', 'Go in'], ['W', 'Cast off']);
       else if (f.mode === 'landed' && f.berth?.station === this.boarding.deck && f.berth) p.push(['E', 'Go aboard'], ['W', 'Cast off']);
-      else if (f.mode === 'landed') p.push(['E', f.berth?.aside ? 'Take the shuttle in' : 'Step outside'], ['N', 'Places'], ['W', 'Take off']);
+      else if (f.mode === 'landed') p.push(['E', f.berth?.aside ? 'Take the shuttle in' : f.wet ? 'Into the water' : 'Step outside'], ['N', 'Places'], ['W', 'Take off']);
       else if (holding) p.push(['L', 'Keep holding']);
       else if (f.auto || (f.tail && !prey)) p.push(...(wall ? [['L', `Hold to force your way into the ${wall.name}`] as [string, string]] : []), [f.tail ? 'Q' : 'S', 'Take the controls']);
       else if (f.mode === 'landing') p.push(['W', 'Cancel landing']);
@@ -2654,7 +2657,7 @@ export class Game {
       h.announce(town.name, `${FACTIONS[town.faction]!.short} city. ${FACTIONS[town.faction]!.blurb}`);
     }
     const yours = close ? this.homes.at(this.focus()) : null;
-    if (this.cabin.inside) h.setPlace(`Aboard the ${this.deals.model.name}`, f.auto ? `Flying to ${f.target?.name ?? 'somewhere'}` : f.mode === 'landed' ? `${f.berth ? 'Docked at' : 'Parked on'} ${f.berth?.station.def.name ?? d.name}` : 'Drifting, on purpose');
+    if (this.cabin.inside) h.setPlace(`Aboard the ${this.deals.model.name}`, f.auto ? `Flying to ${f.target?.name ?? 'somewhere'}` : f.mode === 'landed' ? `${f.berth ? 'Docked at' : f.wet ? 'Afloat on' : 'Parked on'} ${f.berth?.station.def.name ?? d.name}` : 'Drifting, on purpose');
     else if (deck && !this.walker && deck === this.saga.vault?.deck.def) h.setPlace(deck.name, 'At the door');
     else if (this.saga.vault?.inside) h.setPlace(this.saga.vault.deck.def.name, 'Seventy thousand years without a visitor');
     else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, `Under ${d.name}`);
@@ -2702,7 +2705,7 @@ export class Game {
     if (H.seat.pos.distanceTo(w.pos) > 3) marks.push({ key: 'seat', pos: H.toWorld(V().copy(H.seat.pos).setY(H.seat.pos.y + 1.3), V()), label: 'Pilot’s seat', sub: '', kind: 'poi' });
     if (f.mode === 'landed' && H.airlock.pos.distanceTo(w.pos) > 3) marks.push({ key: 'lock', pos: H.toWorld(V().copy(H.airlock.pos).setY(H.airlock.pos.y + 1.6), V()), label: 'Way out', sub: '', kind: 'poi' });
     if (at?.what === 'seat') p.push(['E', 'Sit down and fly']);
-    else if (at?.what === 'lock') p.push(['E', f.mode === 'landed' ? 'Step outside' : 'Look out of the little window']);
+    else if (at?.what === 'lock') p.push(['E', f.mode === 'landed' ? f.wet ? 'Into the water' : 'Step outside' : 'Look out of the little window']);
     const mate = this.mateHere();
     if (mate) p.push([at?.what === 'mate' ? 'E' : 'T', `Talk to ${HAND[mate.id]!.name}`]);
     if (!at && !mate && this.touch.act) p.push(['E', this.touch.act.label]);

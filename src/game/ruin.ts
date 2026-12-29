@@ -7,7 +7,7 @@ import type { Traffic } from '../render/traffic';
 import type { World } from '../render/world';
 import { COOL, REACH, SHOT, count, outrage, souls, warning, type Prey } from '../universe/deathstar';
 import { encodeAddress } from '../universe/galaxy';
-import { losePlanet, loseStation, lossesAt } from '../universe/lost';
+import { losePlanet, loseStation, lossesAt, relicOf } from '../universe/lost';
 import type { Audio } from './audio';
 import type { Foe } from './combat';
 import type { Dealings } from './dealings';
@@ -208,7 +208,7 @@ export class Ruin {
     const W = this.world, star = W.sys.star, here = encodeAddress(star), P = this.deals.p, at = a.pos.clone(), body = a.body, holder = W.sys.civ.faction?.id ?? -1;
     const over = body ? W.sys.civ.stations.filter((s) => s.planet === body.def.id) : [], keys = new Set(body ? [...over.map((s) => s.id), `p${body.def.id}`] : [a.key]);
     if (body) {
-      losePlanet(star, body.def.id, P.clock);
+      losePlanet(star, body.def.id, P.clock, relicOf(star, body.def, souls(body.def)));
       if (souls(body.def) || over.length) outrage(body.def, holder).forEach((n, i) => this.deals.regard(i, n));
       else for (let i = 0; i < 5; i++) this.deals.regard(i, -4);
     } else { loseStation(star, a.key); for (let i = 0; i < 5; i++) this.deals.regard(i, i === (a.mark?.station?.def.faction ?? holder) ? -60 : -15); }

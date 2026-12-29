@@ -124,7 +124,7 @@ export class Locals {
       if (on.station === this.room) return;
       const own = on.station === this.flag?.deck, prize = on.station === this.prize?.deck;
       if (prize && !this.prize!.crew) return;
-      const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length }));
+      const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length, post: w.post, sit: w.sit }));
       this.people = new People(this.world, on, on.station.def.faction, () => paths, own ? 230 : prize ? this.prize!.crew : 140, on.station.def.seed, own ? this.flag!.company() : null, on.station.posts ?? null, undefined, own || prize ? [] : this.guests());
       return;
     }

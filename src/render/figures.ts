@@ -4,6 +4,7 @@ import { KNOWN } from '../universe/faces';
 import { BONES, gait, pose, type Doing } from './figure-pose';
 import type { Limb } from '../game/gore';
 import { loadPeople, peopleNow, type HeadPart, type Part, type People } from './figure-load';
+import { Hats } from './hats';
 import { patchLit, type LitUniforms } from './lit';
 
 /** Everything about one person that the shader wants, in a row of a texture: bones, where they stand, colours, which maps. */
@@ -110,6 +111,7 @@ interface Lot { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; rows: Float32Ar
 interface Who { body: number; head: number; size: number; hair: Rgb }
 const HAIRS: Rgb[] = [[0.012, 0.01, 0.009], [0.03, 0.019, 0.012], [0.07, 0.04, 0.02], [0.16, 0.09, 0.04], [0.32, 0.2, 0.09], [0.17, 0.05, 0.02], [0.02, 0.018, 0.02]], DYED: Rgb[] = [[0.05, 0.12, 0.2], [0.24, 0.04, 0.1], [0.04, 0.15, 0.1]], GREYS: Rgb[] = [[0.3, 0.3, 0.3], [0.5, 0.49, 0.47], [0.16, 0.155, 0.15]];
 const DUTY = ['m-jacket', 'm-vest', 'm-work', 'm-suit', 'f-suit', 'f-work', 'f-tee'], PLAY = ['m-tee', 'm-stripes', 'm-vest', 'm-work', 'f-tee', 'f-midi', 'f-skirt', 'f-work'];
+const SMART = [[], ['m-double', 'm-suit', 'f-suit'], ['m-jacket', 'm-suit', 'f-suit']];
 const NEAR = 11, MID = 42;
 
 /** Draws people who have a face. `Crowd` decides who, where and what they are doing. */
@@ -120,6 +122,8 @@ export class Figures {
   private tex: THREE.DataTexture;
   private lots: Lot[][][] = [[], []];
   private who: (Who | null)[];
+  /** 1 for those buttoned up to the neck, 2 for those dressed to fly. Set before they are met. */
+  readonly smart: Uint8Array;
   private age: Uint8Array;
   private luck: Float32Array;
   private mats: THREE.Material[] = [];
@@ -135,13 +139,14 @@ export class Figures {
   ground: Ground | null = null;
   private bloodOf = new Map<number, Rgb>();
   private caps: { flesh: THREE.InstancedMesh; bone: THREE.InstancedMesh; n: number } | null = null;
+  private hats: Hats | null = null;
   private eye = new THREE.Vector3();
   private hurts: Uint16Array; private stale: Float32Array; private full: Float32Array;
 
   constructor(private root: THREE.Object3D, private lit: LitUniforms, private shared: Record<string, THREE.IUniform>, private max: number, private fine: number, rich: boolean, /** How high shoulders are in each cast, as everybody who hands them things believes. */ private shoulder: readonly number[]) {
     this.rows = new Float32Array(ROW * 4 * (max + PIECES)); this.hurts = new Uint16Array(max); this.stale = new Float32Array(max); this.full = new Float32Array(max * WOUNDS);
     this.tex = new THREE.DataTexture(this.rows, ROW, max + PIECES, THREE.RGBAFormat, THREE.FloatType);
-    this.who = new Array<Who | null>(max).fill(null); this.age = new Uint8Array(max); this.luck = new Float32Array(max);
+    this.who = new Array<Who | null>(max).fill(null); this.smart = new Uint8Array(max); this.age = new Uint8Array(max); this.luck = new Float32Array(max);
     const now = peopleNow();
     if (now) this.dress(now); else loadPeople(rich).then((p) => { if (!this.dead) this.dress(p); }, (e: unknown) => console.warn('no people', e));
   }
@@ -353,16 +358,16 @@ export class Figures {
     };
     // Even odds first, then clothes: there are more frocks than suits. Frocks are for days off.
     const known = KNOWN.get(seed), sex = known?.sex ?? (h(5) < 0.5 ? 'male' : 'female');
-    const body = pick(P.bodies, 1, (p) => (young ? PLAY.includes(p.name) : uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
+    const body = pick(P.bodies, 1, (p) => (this.smart[i] ? SMART[this.smart[i]!]!.includes(p.name) : young ? PLAY.includes(p.name) : uniform && cast === 0 ? DUTY.includes(p.name) : p.cast === cast), (p) => p.sex === sex), B = P.bodies[body]!, set = cast > 2 ? cast : 0;
     const dark = tone < 0.1, head = pick(P.heads, 2, (p) => p.cast === set && p.sex === B.sex, (p) => (known?.old && !young ? (p as HeadPart).old : !young || !(p as HeadPart).old), (p) => set > 2 || ((p as HeadPart).race === 'african') === dark), H = P.heads[head]!;
     const hair = H.old ? GREYS[Math.floor(h(3) * 2)]! : cast === 4 ? ([0.36, 0.38, 0.42] as Rgb) : cast === 3 ? HAIRS[3 + Math.floor(h(3) * 3)]! : h(4) > 0.94 ? DYED[Math.floor(luck * 3)]! : HAIRS[Math.floor(h(3) * (H.race === 'caucasian' ? 6 : 2.6))]!;
     return (this.who[i] = { body, head, size: (this.shoulder[cast]! / B.joints[6]![1]!) * (B.sex === 'female' && cast < 3 ? 0.945 : 1), hair });
   }
   /** Metres one round of steps takes slot `i` at `v` metres a second, both in their own size. */
   round(i: number, v: number) { const w = this.who[i]; return w ? gait(this.P.moves, this.P.bodies[w.body]!.frame.leg, v / w.size, this.luck[i]!).round * w.size : 1.4; }
-  begin(dt = 0, eye?: THREE.Vector3) { this.dt = dt; if (eye) this.eye.copy(eye); if (this.caps) this.caps.n = 0; this.tick++; this.close = 0; for (const k of this.lots) for (const v of k) for (const l of v) l.n = 0; }
+  begin(dt = 0, eye?: THREE.Vector3) { this.dt = dt; if (eye) this.eye.copy(eye); if (this.caps) this.caps.n = 0; this.hats?.begin(); this.tick++; this.close = 0; for (const k of this.lots) for (const v of k) for (const l of v) l.n = 0; }
   /** One person. `m` is where they stand, with their size in it; `d` what they are doing. */
-  add(i: number, cast: number, seed: number, dist: number, m: THREE.Matrix4, d: Doing, dye: Float32Array, uniform: boolean) {
+  add(i: number, cast: number, seed: number, dist: number, m: THREE.Matrix4, d: Doing, dye: Float32Array, uniform: boolean, hat = 0) {
     const w = this.who[i] ?? this.meet(i, cast, seed, uniform, d.luck, dye[6]! * 0.3 + dye[7]! * 0.6 + dye[8]! * 0.1, d.head > 1), B = this.P.bodies[w.body]!, H = this.P.heads[w.head]!, R = this.rows, o = i * ROW * 4, e = m.elements, k = w.size;
     // The further off, the fewer drawings a second.
     const every = dist < 24 || d.rw! > 0 ? 1 : dist < 60 ? 2 : dist < 120 ? 4 : 8;
@@ -388,6 +393,7 @@ export class Figures {
     R[q + 3] = d.idle === 1 && d.speed < 0.3 && limp < 0.5 ? Math.max(0, Math.sin(d.time * 11 + d.luck * 40) * 0.5 + 0.35 * Math.sin(d.time * 17)) * smoothstep(-0.1, 0.5, Math.sin(d.time * 0.5 + d.luck * 97 * 0.5)) : 0;
     const J = B.joints[4]!; R[q + 4] = J[0]!; R[q + 5] = J[1]!; R[q + 6] = J[2]!; R[q + 8] = dye[9]!; R[q + 9] = dye[10]!; R[q + 10] = dye[11]!; R[q + 11] = uniform ? 0.8 : 0;
     this.luck[i] = d.luck;
+    if (hat) this.crown(o, hat, dist, B.frame.at, k);
     let l = dist < MID ? 1 : 2;
     if (dist < this.near) { this.close++; if (this.close <= this.fine) l = 0; }
     const off = this.mask(i);
@@ -396,9 +402,20 @@ export class Figures {
       if (h && off & 16) continue;
       const lot = this.lots[h]![v]![l]!; lot.rows[lot.n++] = i; }
   }
+  /** Puts the hat on whoever row `o` is, and their boards if they are near enough for it to matter. */
+  private crown(o: number, hat: number, dist: number, F: ArrayLike<number>, k: number) {
+    if (dist > 90) return;
+    const H = (this.hats ??= new Hats(this.root, this.lit, this.shared)), R = this.rows, q = o + DYE * 4, row = (at: number, m: THREE.Matrix4) => m.set(R[at]!, R[at + 1]!, R[at + 2]!, R[at + 3]!, R[at + 4]!, R[at + 5]!, R[at + 6]!, R[at + 7]!, R[at + 8]!, R[at + 9]!, R[at + 10]!, R[at + 11]!, 0, 0, 0, 1);
+    const put = (kind: number, bone: number, x: number, y: number, z: number, turn = false) => { row(o + PLACE * 4, m1).multiply(row(o + bone * 12, m2)).multiply(m2.makeTranslation(x, y, z)); if (turn) m1.multiply(m2.makeRotationY(Math.PI)); H.put(kind, m1, R, q, R, q + 24); };
+    if (this.mask(o / ROW / 4) & 16) return;
+    put(hat - 1, 4, F[12]!, F[13]!, F[14]!);
+    if (dist > 30) return;
+    for (const [b, a] of [[5, 6], [10, 11]] as const) put(2, b, F[a * 3]! * 0.86, F[a * 3 + 1]! + 0.062 / k, F[a * 3 + 2]!, b === 10);
+  }
   end() {
     if (this.pieces.length) this.fallen(this.dt);
     if (this.caps) for (const x of [this.caps.flesh, this.caps.bone]) { x.count = this.caps.n; x.visible = x.count > 0; if (x.count) { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; } }
+    this.hats?.end();
     if (this.close > this.fine) this.near = Math.max(4, this.near * 0.9); else if (this.close < this.fine * 0.7) this.near = Math.min(NEAR, this.near * 1.05);
     let any = false;
     for (const k of this.lots) for (const v of k) for (const l of v) { l.mesh.visible = l.n > 0; l.mesh.geometry.instanceCount = l.n; if (l.n) { l.at.needsUpdate = true; any = true; } }
@@ -408,6 +425,7 @@ export class Figures {
     this.dead = true;
     for (const k of this.lots) for (const v of k) for (const l of v) { this.root.remove(l.mesh); for (const n of Object.keys(l.mesh.geometry.attributes)) if (n !== 'aRow') l.mesh.geometry.deleteAttribute(n); l.mesh.geometry.index = null; l.mesh.geometry.dispose(); }
     if (this.caps) for (const x of [this.caps.flesh, this.caps.bone]) { this.root.remove(x); x.geometry.dispose(); x.dispose(); }
+    this.hats?.dispose();
     for (const m of [...this.mats, ...this.depth]) m.dispose();
     this.tex.dispose();
   }

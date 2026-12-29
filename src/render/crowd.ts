@@ -25,8 +25,10 @@ export interface Walkers {
   idle?: Uint8Array;
   /** Uniform cloth, linear rgb per walker. Negative red leaves them in their own clothes. */
   uniform?: Float32Array;
-  /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 255 goes by the seed. Read when a slot's seed changes. */
+  /** Body: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot; 6 is a coat buttoned to the neck, 7 one to fly in; 255 goes by the seed. Read when a slot's seed changes. */
   cast?: Uint8Array;
+  /** On their heads: 0 nothing, 1 a peaked cap, 2 a flight helmet. */
+  hat?: Uint8Array;
   /** Second colour to go with `uniform`, linear rgb. Left out, it is made from the first. */
   trim?: Float32Array;
   /**
@@ -655,7 +657,8 @@ export class Crowd {
   private meet(i: number, seed: number, cast = 255) {
     this.known[i] = seed; this.figures.forget(i);
     const r = new Rng(seed);
-    const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : own;
+    const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : cast < 8 ? 0 : own;
+    this.figures.smart[i] = cast === 6 ? 1 : cast === 7 ? 2 : 0;
     this.kind[i] = k;
     this.size[i] = k === 5 ? 1 : 1 + clamp(r.gauss(), -1.8, 1.8) * (k === 0 || k === 1 ? 0.04 : 0.05);
     this.idle[i] = k === 5 ? r.pick([0, 0, 4]) : r.weighted([[0, 2], [1, 3], [2, 1.6], [3, 1.8], [4, 0.8]] as const);
@@ -765,7 +768,7 @@ export class Crowd {
         doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.rw = rw; doing.rag = null;
         if (rw > 0) { for (let c = 0; c < 45; c++) bones[c] = G![e46 + 1 + c]! / size; doing.rag = bones; doing.ro = 0; }
         doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
-        real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0);
+        real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0, w.hat?.[i]);
       }
       const q = s ? s.n++ : 0;
       if (s) {

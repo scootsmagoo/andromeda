@@ -16,7 +16,8 @@ import type { Dealings } from './dealings';
 import type { Mark } from './flight';
 import { BattleMoon, MOON, SEAT } from '../render/battlemoon';
 import { ESCORT, ESCORT_NAMES, TOUGHER } from '../universe/deathstar';
-import { enlist, isSoldier, report, stationOf, uniform } from './legionnaires';
+import { relics } from '../universe/lost';
+import { KEEPING, enlist, isSoldier, report, stationOf, uniform } from './legionnaires';
 import type { Company } from './people';
 
 type Say = (title: string, sub?: string, bad?: boolean) => void;
@@ -102,7 +103,7 @@ export class Command {
       const M = this.moon;
       this.ballBody = M && { id: 'flag', pos: M.centre, vel: this.ship.vel, radius: MOON, side: -2, gap: (p) => M.gap(p) };
     }
-    this.ship.citadel = !!f.moon;
+    this.ship.citadel = !!f.moon; if (f.moon) this.ship.show(relics());
     this.mark!.name = f.name; this.mark!.kind = f.moon ? 'Your death star' : 'Your command ship';
     this.ship.def.name = f.name;
     const s = this.ship;
@@ -393,23 +394,24 @@ export class Command {
     if (!s || !r) return null;
     const lists = new Map<Place, ReturnType<Roster['whoIsHere']>>(), hour = this.hours, alert = this.alert;
     return {
-      pick: (p, rng: Rng) => {
+      pick: (p, rng: Rng, post) => {
         const place = s.whereIs(p);
         if (!place) return -1;
-        if (place === 'citadel' || place === 'armada') return enlist(place, rng);
-        let l = lists.get(place);
-        if (!l) lists.set(place, (l = r.whoIsHere(place, hour, alert)));
+        if (s.citadel) return enlist(place, rng, post);
+        let l = lists.get(place as Place);
+        if (!l) lists.set(place as Place, (l = r.whoIsHere(place as Place, hour, alert)));
         return l.length ? rng.pick(l).id : -1;
       },
-      posted: (p) => ({ bridge: 0.88, engine: 0.6, school: 0.6, mess: 0.6, garden: 0.45, citadel: 0.52, armada: 0.52 } as Partial<Record<string, number>>)[s.whereIs(p) ?? ''] ?? 0.25,
+      posted: (p) => ({ bridge: 0.88, engine: 0.6, school: 0.6, mess: 0.6, garden: 0.45, citadel: 0.52, armada: 0.52, ...(s.citadel ? { bridge: 0.3, garden: 0.7 } : {}) } as Partial<Record<string, number>>)[s.whereIs(p) ?? ''] ?? 0.25,
       look: (id) => (isSoldier(id) ? uniform(id) : r.look(r.people[id]!, hour, alert)),
+      keeps: s.citadel ? KEEPING : undefined,
       armour: (id, slot, p, face, speed, dt) => isSoldier(id) && stationOf(id) === 'trooper' && s.drill(slot, p, face, speed, dt),
       talk: (id) => {
         const n = this.visits.get(id) ?? 0, here = this.ship!.whereIs(this.ship!.toLocal(this.world.camera.userData.focus as THREE.Vector3, V()));
         this.visits.set(id, n + 1);
-        if (isSoldier(id) || here === 'citadel' || here === 'armada') return report(id, here === 'armada' ? here : 'citadel', n, this.alert);
+        if (isSoldier(id)) return report(id, here ?? 'citadel', n, this.alert);
         const p = r.people[id]!;
-        return talkTo(p, { clock: this.hours, place: here ?? undefined, morale: this.morale.value, events: this.morale.log, alert: this.alert, visits: n, shipName: this.flag!.name }, r);
+        return talkTo(p, { clock: this.hours, place: (here as Place | null) ?? undefined, morale: this.morale.value, events: this.morale.log, alert: this.alert, visits: n, shipName: this.flag!.name }, r);
       },
     };
   }

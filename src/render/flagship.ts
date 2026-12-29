@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { StationKind } from '../universe/civ';
+import type { Relic } from '../universe/lost';
 import type { Post } from '../universe/keepers';
 import { Armada, Citadel, EVIL, YARD } from './citadel';
 import { Deep, GATE, type FleetShip } from './deep';
+import { Legion } from './legion';
+import { Academy, Barracks, Mile, Refectory } from './evil-decks';
+import { GunWorks, Trophies } from './evil-upper';
+import { WarBridge } from './evil-bridge';
 import { Mess, Quarters, STREET, School, Street } from './flagship-decks';
 import { BRIDGE, DECK, GARDEN, LENGTH, REACTOR, ShipHull } from './flagship-hull';
 import type { Floor, P3, Room } from './flagship-rooms';
@@ -16,6 +21,8 @@ import { CON, Deck as HallDeck, FLOORS, HALL, PADS, blobMesh, type Block, type W
 import { FLOODS, Floating, Glints, K, Kit, Signs, hullMaterial, hullUniforms, planetshine, type HullUniforms, type Livery } from './stationkit';
 import type { World } from './world';
 
+/** A stretch to walk, or a place to be. */
+export interface Stroll { pos: THREE.Vector3; dir: THREE.Vector3; length: number; post?: string; sit?: boolean }
 /** Anything with a floor to walk on and pads to land on, in its own axes: a station, or a ship big enough to be one. */
 export interface Deck {
   readonly def: { id: string; name: string; kind: StationKind | 'flagship'; faction: number; seed: number; planet: number; pos: [number, number, number]; radius: number };
@@ -31,7 +38,7 @@ export interface Deck {
   readonly slots: Dock[];
   readonly berths: { pos: THREE.Vector3; dir: THREE.Vector3 }[];
   readonly approach: THREE.Vector3;
-  readonly walks: { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[];
+  readonly walks: Stroll[];
   /** Keepers of counters, where there are any. Empty until the decks are built. */
   readonly posts?: Post<THREE.Vector3>[];
   readonly ready: boolean;
@@ -81,7 +88,7 @@ export class Flagship implements Deck {
   readonly berths: { pos: THREE.Vector3; dir: THREE.Vector3 }[] = [];
   readonly approach = v3(DECK).add(new THREE.Vector3(0, 15, 1500));
   /** Everywhere somebody might stand or stroll in the zone the camera is in. Changes with `zone`. */
-  readonly walks: { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[] = [];
+  readonly walks: Stroll[] = [];
   /** The deck chief and the ship's armoury, both in the hangar. */
   readonly posts: Post<THREE.Vector3>[] = [];
   guest: THREE.Vector3 | null = null;
@@ -89,7 +96,7 @@ export class Flagship implements Deck {
   zone: Zone = 'decks';
   /** Named stops, and every lift door there is (a stop, or marked for one). Ship axes. */
   readonly lifts: LiftStop[] = [];
-  readonly calls: { pos: THREE.Vector3; to?: string }[] = [];
+  readonly calls: { pos: THREE.Vector3; to?: string; zone: Zone }[] = [];
   /** Captain's chair: where to stand to use it, which way it looks, and the eye of whoever sits in it. */
   readonly chairPos = v3(BRIDGE).add(v3(CHAIR)).add(new THREE.Vector3(0, 0, 1.3));
   readonly chairFace = new THREE.Vector3(0, 0, -1);
@@ -137,9 +144,14 @@ export class Flagship implements Deck {
   private covers: { hall: THREE.Mesh; bridge: THREE.Mesh; garden: THREE.Mesh } | null = null;
   private cabins: Cabin[] = [];
   private levels = new Map<Zone, Level>();
-  private strolls: Record<Zone, { pos: THREE.Vector3; dir: THREE.Vector3; length: number }[]> = { decks: [], bridge: [], garden: [], engine: [], citadel: [], armada: [] };
+  private strolls: Record<Zone, Stroll[]> = { decks: [], bridge: [], garden: [], engine: [], citadel: [], armada: [] };
   private halls = new Map<Zone, Deep>();
   private dug = false;
+  /** What the decks above were furnished for: a family, or the other thing. */
+  private grim = false;
+  /** Pieces of worlds, for the gallery. Set with `show`. */
+  private relics: readonly Relic[] = [];
+  private guard: { root: THREE.Group; legion: Legion } | null = null;
   private force: THREE.Mesh | null = null;
   private rays: THREE.Mesh | null = null;
   private curtain: THREE.Mesh | null = null;
@@ -217,6 +229,7 @@ export class Flagship implements Deck {
   }
 
   private *raise(): Generator<void, void> {
+    this.grim = this.citadel;
     const signs = (this.signs = new Signs(2048)), h = new ShipHull(LIVERY, signs, this.def.name, this.def.seed);
     this.u.uSign!.value = signs.tex;
     yield* h.build();
@@ -250,9 +263,12 @@ export class Flagship implements Deck {
     this.stage = 2;
   }
 
+  /** The ship's own colours, or the ones she wears with a battle moon under her. */
+  private get garb(): HullUniforms { return this.grim ? { ...this.u, uLight: { value: new THREE.Color(...EVIL.light) }, uTrim: { value: new THREE.Color(...EVIL.trim) } } : this.u; }
+
   private *furnish(): Generator<void, void> {
-    const k = new Kit(), d = new HallDeck(k, LIVERY, this.signs!, this.def.seed ^ 0x77, this.def.name, this.def.faction, 1, { open: true, lifts: 'LIFTS', shops: SHOPS, hall: ['yard', 'arms'], row: [], names: { yard: 'Deck chief', arms: 'Armoury' } }), O = this.offset;
-    const mat = hullMaterial(this.world.lit, this.u, 'bay');
+    const k = new Kit(), d = new HallDeck(k, this.grim ? EVIL : LIVERY, this.signs!, this.def.seed ^ 0x77, this.def.name, this.def.faction, 1, { open: true, lifts: 'LIFTS', shops: SHOPS, hall: ['yard', 'arms'], row: [], names: { yard: 'Deck chief', arms: 'Armoury' } }), O = this.offset;
+    const mat = hullMaterial(this.world.lit, this.garb, 'bay');
     this.trash.push(mat);
     yield* d.build();
     if (this.dead) return;
@@ -276,7 +292,7 @@ export class Flagship implements Deck {
     this.group.add(b, this.guestBlob);
     this.settle('decks', FLOORS.map((q) => ({ ...q, y: 0, h: q.x0 < 60 && q.x1 <= 60 ? 40 : 13 })), d.blocks, d.walks);
     for (const p of d.posts) this.posts.push({ role: p.role, pos: new THREE.Vector3(p.x, 0, p.z).add(O), face: new THREE.Vector3(p.dx, 0, p.dz), front: new THREE.Vector3(p.fx, 0, p.fz).add(O) });
-    const stop = (name: string, p: P3, face: P3) => { const pos = v3(p).add(O); this.lifts.push({ name, pos, face: v3(face), zone: 'decks' }); this.calls.push({ pos }); };
+    const stop = (name: string, p: P3, face: P3) => { const pos = v3(p).add(O); this.lifts.push({ name, pos, face: v3(face), zone: 'decks' }); this.calls.push({ pos, zone: 'decks' }); };
     stop('Hangar', [-56.6, 0, 24], [1, 0, 0]);
     stop('Promenade', [86, 0, 105], [0, 0, -1]);
     this.stage = 4;
@@ -292,7 +308,7 @@ export class Flagship implements Deck {
     for (const f of floors) { l.box.expandByPoint(tmp.set(f.x0, f.y - 3, f.z0)); l.box.expandByPoint(tmp.set(f.x1, f.y + f.h, f.z1)); }
     for (const w of walks) {
       const y = this.level(l, w.x, w.y ?? (zone === 'bridge' ? UPPER + 0.4 : 0.1), w.z) ?? 0;
-      this.strolls[zone].push({ pos: new THREE.Vector3(w.x, y, w.z).add(v3(o)), dir: new THREE.Vector3(w.dx, 0, w.dz).normalize(), length: w.len });
+      this.strolls[zone].push({ pos: new THREE.Vector3(w.x, y, w.z).add(v3(o)), dir: new THREE.Vector3(w.dx, 0, w.dz).normalize(), length: w.len, post: w.post, sit: w.sit });
     }
     if (zone === this.zone) { this.walks.length = 0; this.walks.push(...this.strolls[zone]); }
   }
@@ -301,14 +317,14 @@ export class Flagship implements Deck {
     const r = make(), o = ORIGIN[zone];
     yield* r.build();
     if (this.dead) return;
-    const own: HullUniforms = { ...this.u, uDeck: { value: v3(o) }, uDim: { value: new THREE.Color(1, 1, 1) }, uBurn: { value: 1 }, ...u }, mat = hullMaterial(this.world.lit, own, 'rooms');
+    const own: HullUniforms = { ...this.garb, uDeck: { value: v3(o) }, uDim: { value: new THREE.Color(1, 1, 1) }, uBurn: { value: 1 }, ...u }, mat = hullMaterial(this.world.lit, own, 'rooms');
     this.trash.push(mat);
     const m = this.mesh(r.k, mat, o), all = [m];
     if (r.blobs.length) { const b = blobMesh(r.blobs, 0.03); b.position.set(...o); this.group.add(b); this.trash.push(b.geometry, b.material); all.push(b); }
     this.cabins.push({ zone, mesh: all, u: own, from });
     this.settle(zone, r.floors, r.blocks, r.walks);
     for (const q of r.lifts) this.lifts.push({ name: q.name, pos: v3(q.p).add(v3(o)), face: v3(q.d), zone });
-    for (const q of r.calls) this.calls.push({ pos: v3(q.p).add(v3(o)), to: q.to });
+    for (const q of r.calls) this.calls.push({ pos: v3(q.p).add(v3(o)), to: q.to, zone });
     this.left--;
   }
 
@@ -427,9 +443,9 @@ export class Flagship implements Deck {
     this.inv.copy(this.quat).invert();
     if (this.stage === 0 && d < BUILD) { this.stage = 1; this.work.add(this.raise()); }
     if (this.stage === 2 && d < DECKS) { this.stage = 3; this.work.add(this.furnish()); this.rooms(); }
-    if (this.citadel && !this.dug && this.complete) this.dig();
+    if (this.citadel && this.grim && !this.dug && this.complete) this.dig();
     if (!this.work.idle) this.work.run(d < 3000 ? 12 : 5);
-    if ((this.stage >= 2 && d > DROP) || (this.dug && !this.citadel)) this.strip();
+    if ((this.stage >= 2 && d > DROP) || (this.stage >= 2 && this.grim !== this.citadel && this.work.idle)) this.strip();
     this.group.quaternion.copy(this.quat);
     this.fx.quaternion.copy(this.quat);
 
@@ -441,21 +457,42 @@ export class Flagship implements Deck {
     u.uHurt!.value = clamp(this.damage, 0, 1);
     this.see(eye, d);
     for (const [z, h] of this.halls) { h.visible = z === this.zone && d < 6000; if (z === this.zone && d < 6000) h.update(time, eye); }
+    const g = this.guard;
+    if (g && (g.root.visible = !DEEP(this.zone) && d < 1500)) { const o = ORIGIN[this.zone]; g.root.position.set(...o); g.legion.update(time, e1.set(eye.x - o[0], eye.y - o[1], eye.z - o[2])); }
     this.burn(time, d);
   }
 
+  /** Under the glass: a garden, or whatever has been collected. */
+  private vault(): Parameters<Flagship['room']> {
+    const s = this.signs!, sd = this.def.seed, all = new THREE.Box3(new THREE.Vector3(-99, -5, -99), new THREE.Vector3(99, 45, 99));
+    return ['garden', () => (this.grim ? new Trophies(EVIL, s, sd ^ 22, this.relics) : new Garden(LIVERY, s, sd ^ 6)), { uOpen: { value: 1 } }, all];
+  }
+  /** Tells the gallery what there is to show. It is rearranged if there is something new, unless somebody is in it. */
+  show(list: readonly Relic[]) {
+    if (list.length === this.relics.length && list.every((r, i) => r.name === this.relics[i]!.name)) return;
+    if (this.grim && this.stage >= 4) {
+      if (this.zone === 'garden' || !this.complete) return;
+      for (const c of this.cabins) if (c.zone === 'garden') for (const m of c.mesh) { this.group.remove(m); m.geometry.dispose(); }
+      const rest = <T extends { zone: Zone }>(l: T[]) => { const keep = l.filter((q) => q.zone !== 'garden'); l.length = 0; l.push(...keep); };
+      rest(this.cabins); rest(this.lifts); rest(this.calls); this.levels.delete('garden'); this.strolls.garden.length = 0;
+      this.left++; this.work.add(this.room(...this.vault()));
+    }
+    this.relics = list;
+  }
+
   private rooms() {
-    const box = (x0: number, x1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(x0, -5, z0), new THREE.Vector3(x1, 45, z1)), s = this.signs!, L = LIVERY, sd = this.def.seed;
+    const box = (x0: number, x1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(x0, -5, z0), new THREE.Vector3(x1, 45, z1)), s = this.signs!, L = LIVERY, sd = this.def.seed, evil = this.grim;
     const all: [Zone, () => Room & { build(): Generator<void, void> }, Partial<Record<'uRoom' | 'uOpen' | 'uMist' | 'uTwin' | 'uLight' | 'uTrim', THREE.IUniform>>, THREE.Box3][] = [
-      ['decks', () => new Street(L, s, sd ^ 1), { uRoom: { value: new THREE.Vector4(STREET.h, 3.6, 10, 5) } }, box(-60, 104, -340, 150)],
-      ['bridge', () => new Bridge(L, s, sd ^ 2), { uRoom: { value: new THREE.Vector4(11, 0.3, 40, 2) }, uOpen: { value: 0.35 } }, box(-99, 99, -99, 99)],
-      ['decks', () => new Mess(L, s, sd ^ 3), {}, box(-60, 14, -240, -112)],
-      ['decks', () => new School(L, s, sd ^ 4), {}, box(-14, 40, -220, -112)],
-      ['decks', () => new Quarters(L, s, sd ^ 5), {}, box(-14, 60, -320, -160)],
-      ['garden', () => new Garden(L, s, sd ^ 6), { uOpen: { value: 1 } }, box(-99, 99, -99, 99)],
-      ['engine', () => new Reactor(L, s, sd ^ 7), {}, box(-99, 99, -99, 99)],
+      ['decks', () => evil ? new Mile(EVIL, s, sd ^ 21) : new Street(L, s, sd ^ 1), { uRoom: { value: new THREE.Vector4(STREET.h, 3.6, 10, 5) } }, box(-60, 104, -340, 150)],
+      ['bridge', () => evil ? new WarBridge(EVIL, s, sd ^ 21) : new Bridge(L, s, sd ^ 2), { uRoom: { value: new THREE.Vector4(11, 0.3, 40, 2) }, uOpen: { value: 0.35 } }, box(-99, 99, -99, 99)],
+      ['decks', () => evil ? new Refectory(EVIL, s, sd ^ 21) : new Mess(L, s, sd ^ 3), {}, box(-60, 14, -240, -112)],
+      ['decks', () => evil ? new Academy(EVIL, s, sd ^ 21) : new School(L, s, sd ^ 4), {}, box(-14, 40, -220, -112)],
+      ['decks', () => evil ? new Barracks(EVIL, s, sd ^ 21) : new Quarters(L, s, sd ^ 5), {}, box(-14, 60, -320, -160)],
+      this.vault(),
+      ['engine', () => evil ? new GunWorks(EVIL, s, sd ^ 21) : new Reactor(L, s, sd ^ 7), {}, box(-99, 99, -99, 99)],
     ];
     this.left = all.length;
+    if (evil && !this.guard) { const root = new THREE.Group(); this.guard = { root, legion: new Legion(this.world, root, { cohorts: [], sentries: [], round: null }, new THREE.Vector4(0, 0, 0, 0), [1.5, 1.6, 1.8]) }; this.group.add(root); }
     for (const a of all) this.work.add(this.room(...a), () => 1);
   }
 
@@ -469,7 +506,7 @@ export class Flagship implements Deck {
 
   /** Draws one of the crowd as a soldier in armour, if there is a legion here to belong to. Ship axes. */
   drill(who: number, p: THREE.Vector3, face: THREE.Vector3, speed: number, dt: number): boolean {
-    const h = this.halls.get(this.zone), o = ORIGIN[this.zone];
+    const h = this.halls.get(this.zone) ?? this.guard, o = ORIGIN[this.zone];
     h?.legion.errand(who, p.x - o[0], p.y - o[1], p.z - o[2], Math.atan2(-face.x, -face.z), speed, dt);
     return !!h;
   }
@@ -626,6 +663,7 @@ export class Flagship implements Deck {
   private strip() {
     this.work.clear();
     for (const h of this.halls.values()) h.dispose();
+    this.guard?.legion.dispose(); this.guard = null;
     this.halls.clear(); this.dug = false; this.muster = this.throne = this.sally = null; this.fleet.length = 0; this.left = 0;
     for (const m of [this.force, this.rays]) if (m) this.fx.remove(m);
     this.force = this.rays = null;

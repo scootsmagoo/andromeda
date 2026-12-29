@@ -19,12 +19,14 @@ import { keeperAt, type Keeper } from './keepers';
 import { StreetLife } from './streetlife';
 
 /** A free stretch to walk: footing axes. */
-export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number }
+export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number; /** A job to be done here, by one person who stays, and whether they do it sitting down. */ post?: string; sit?: boolean }
 /** People with names and jobs, where there are any. */
 export interface Company {
   /** Somebody who belongs at a point (footing axes), or -1 for a stranger. */
-  pick(p: THREE.Vector3, rng: Rng): number;
-  look(id: number): { seed: number; scale: number; cast: number; uniform: readonly number[]; /** Second colour. */ trim?: readonly number[] };
+  pick(p: THREE.Vector3, rng: Rng, post?: string): number;
+  /** What those behind the counters are made to wear, if it is not up to them. */
+  keeps?: { cloth: readonly number[]; trim: readonly number[]; cast: number };
+  look(id: number): { seed: number; scale: number; cast: number; uniform: readonly number[]; /** Second colour. */ trim?: readonly number[]; hat?: number };
   talk(id: number): { name: string; line: string };
   /** Somebody else draws this one, in armour: told where they are at every step. */
   armour?(id: number, slot: number, p: THREE.Vector3, face: THREE.Vector3, speed: number, dt: number): boolean;
@@ -91,6 +93,7 @@ export class People {
     this.crowd = town ? new Crowd(world, on.body!.lit, this.group, slots, 14, 13) : new Crowd(world, on.body ? on.body.lit : world.self, this.group, slots);
     this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
     if (company || this.kept || town) Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
+    if (company && !town) Object.assign(this.data, { act: new Float32Array(slots * ACT), hat: new Uint8Array(slots) });
     if (town) {
       Object.assign(this.data, { act: new Float32Array(slots * ACT), tumble: new Float32Array(slots * 5), rag: new Float32Array(slots * 46), idle: new Uint8Array(slots).fill(255) });
       this.data.scale!.fill(0);
@@ -146,6 +149,8 @@ export class People {
       D.seed[i] = who.seed;
       D.cast![i] = cast;
       D.uniform!.set(d.cloth, i * 3);
+      const own = this.company?.keeps;
+      if (own) { D.cast![i] = own.cast; D.uniform!.set(own.cloth, i * 3); D.trim!.set(own.trim, i * 3); }
       return { who, post, face: post.face.clone(), look: 0 };
     });
     this.guests.slice(0, this.posts?.length ? CLERKS - this.clerks.length : 0).forEach((g, n) => {
@@ -195,27 +200,36 @@ export class People {
     });
   }
 
+  /** Paths nobody has a claim to. */
+  private free: Path[] = [];
   private seat(s: Soul, f: THREE.Vector3, fresh: boolean) {
     const rng = this.rng;
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; !s.path.post && i < 14; i++) {
       // Long halls hold more people than doorsteps do.
-      const a = rng.pick(this.paths), b = rng.pick(this.paths), p = this.on.station && b.length > a.length ? b : a;
+      const a = rng.pick(this.free), b = rng.pick(this.free), p = this.on.station && b.length > a.length ? b : a;
       // One person to a stool. Whoever finds it taken goes for a walk.
       if (i < 13 && p0(p) && this.souls.some((o) => o !== s && o.path === p)) continue;
       s.path = p;
       s.at = rng.next() * p.length;
       if (fresh || this.on.station || this.where(s, tmp).distanceTo(f) > 45) break;
     }
-    s.way = rng.chance(0.5) ? 1 : -1;
+    s.way = s.path.post || rng.chance(0.5) ? 1 : -1;
     s.idle = this.company?.posted(this.where(s, tmp)) ?? 0.2;
     s.want = p0(s.path) || rng.chance(s.idle) ? 0 : rng.range(0.9, 1.6);
     s.pace = s.want;
     s.till = rng.range(8, 50);
     s.face.copy(s.path.dir).multiplyScalar(s.way);
-    s.who = this.company?.pick(this.where(s, tmp), rng) ?? -1;
+    s.who = this.company?.pick(this.where(s, tmp), rng, s.path.post) ?? -1;
     s.seed = s.who >= 0 ? this.company!.look(s.who).seed : rng.seed();
     s.h = this.on.floor(this.where(s, tmp));
     s.live = s.h > -Infinity;
+  }
+  /** Hands on the desk, for whoever has one. They leave off when they are looked at. */
+  private toil(s: Soul, i: number, time: number) {
+    const A = this.data.act!, o = i * ACT, t = time + (s.seed % 97), k = s.path.sit ? 1 - s.look : 0, tap = (n: number) => Math.max(0, Math.sin(t * 7 + n) * Math.sin(t * 1.3 + n * 2)) * 0.03, reach = 0.05 * Math.sin(t * 0.31);
+    A.fill(0, o, o + ACT);
+    if (!s.path.sit) return;
+    A.set([0.19 + reach, 0.86 + tap(0), -0.46, k, -0.19 + reach, 0.86 + tap(2), -0.46, k, 3, 0.12 * k, 0.12 * Math.sin(t * 0.23) * k, 0], o);
   }
   private where(s: Soul, out: THREE.Vector3) {
     return out.copy(s.path.pos).addScaledVector(s.path.dir, s.at);
@@ -230,9 +244,11 @@ export class People {
       const first = !this.paths.length;
       this.paths = this.find(f);
       this.fetched.copy(f);
-      const n = this.limit < Infinity ? Math.min(this.max, this.limit) : Math.min(this.max, Math.round(this.paths.length * (!this.on.station ? 1.3 : (this.company?.posted(this.paths[0]?.pos ?? f) ?? 0) > 0.5 ? 1.8 : 3)));
+      const jobs = this.paths.filter((p) => p.post);
+      this.free = jobs.length ? this.paths.filter((p) => !p.post) : this.paths;
+      const n = this.limit < Infinity ? Math.min(this.max, this.limit) : Math.min(this.max, jobs.length + Math.round(this.free.length * (!this.on.station ? 1.3 : (this.company?.posted(this.paths[0]?.pos ?? f) ?? 0) > 0.5 ? 1.8 : 3)));
       while (this.paths.length && this.souls.length < n) {
-        const s: Soul = { who: -1, path: this.paths[0]!, at: 0, way: 1, pace: 0, want: 0, idle: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
+        const s: Soul = { who: -1, path: jobs[this.souls.length] ?? this.free[0]!, at: 0, way: 1, pace: 0, want: 0, idle: 0, till: 0, face: new THREE.Vector3(1, 0, 0), seed: 0, h: 0, look: 0, live: true };
         this.seat(s, f, first);
         if (s.who >= 0) {
           const l = this.company!.look(s.who), i = this.souls.length + this.kept, D = this.data;
@@ -240,6 +256,7 @@ export class People {
           D.cast![i] = l.cast;
           D.uniform!.set(l.uniform, i * 3);
           if (l.trim) D.trim!.set(l.trim, i * 3);
+          if (D.hat) D.hat[i] = l.hat ?? 0;
         }
         this.souls.push(s);
       }
@@ -287,6 +304,7 @@ export class People {
       up.toArray(D.up, i * 3);
       D.speed[i] = s.pace;
       D.seed[i] = s.seed;
+      if (s.path.post && D.act) this.toil(s, i, time);
       n = i + 1;
     });
     if (this.street) {

@@ -2,13 +2,16 @@ import { clamp, mixRgb, type Rgb } from '../core/math';
 import { isGiant, makePlanet } from './system';
 import type { PlanetDef, StarRef, SystemDef } from './types';
 
+/** What somebody thought worth keeping of a world: its name, whose sky it was in, its colours, and how many people used to live there. */
+export interface Relic { name: string; star: string; type: PlanetDef['type']; rock: Rgb; crust: Rgb; souls: number }
+
 /**
  * Worlds and stations that are not there any more, and whose fault that is. Systems are worked out from their
  * address every time, so what the player has done to them is a list laid over the top.
  */
 export interface Loss {
   /** Indexes of worlds, and the clock each went at. */
-  planets: { id: number; at: number }[];
+  planets: { id: number; at: number; relic?: Relic }[];
   /** Ids of stations shot down by themselves. Those over a lost world go with it. */
   stations: string[];
 }
@@ -20,7 +23,13 @@ let ledger: Losses = {};
 export const reckon = (l: Losses) => { ledger = l; };
 export const lossesAt = (star: StarRef): Loss | null => ledger[star.seed] ?? null;
 const open = (star: StarRef): Loss => (ledger[star.seed] ??= { planets: [], stations: [] });
-export function losePlanet(star: StarRef, id: number, at: number) { const l = open(star); if (!l.planets.some((p) => p.id === id)) l.planets.push({ id, at }); }
+export function losePlanet(star: StarRef, id: number, at: number, relic?: Relic) { const l = open(star); if (!l.planets.some((p) => p.id === id)) l.planets.push(relic ? { id, at, relic } : { id, at }); }
+/** Every world there is a piece of, oldest first. */
+export const relics = (): Relic[] => Object.values(ledger).flatMap((l) => l.planets).filter((p) => p.relic).sort((a, b) => a.at - b.at).map((p) => p.relic!);
+export function relicOf(star: StarRef, d: PlanetDef, souls: number): Relic {
+  const r = cinderOf(d).rubble!, n = (c: Rgb): Rgb => [Math.round(c[0] * 1e3) / 1e3, Math.round(c[1] * 1e3) / 1e3, Math.round(c[2] * 1e3) / 1e3];
+  return { name: d.name, star: star.name, type: d.type, rock: n(r.rock), crust: n(r.crust), souls };
+}
 export function loseStation(star: StarRef, id: string) { const l = open(star); if (!l.stations.includes(id)) l.stations.push(id); }
 /** Puts everything back everywhere. How many worlds and stations that was. */
 export function restoreAll(): { planets: number; stations: number } {

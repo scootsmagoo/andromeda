@@ -29,6 +29,7 @@ export class Input {
   private wanted = false;
   /** Asked, and no answer yet. */
   private asking = false;
+  private asked = 0;
   /** Refusals in a row. After a few, clicks count as clicks whether the pointer is held or not. */
   private refused = 0;
   private again: ReturnType<typeof setTimeout> | null = null;
@@ -87,7 +88,7 @@ export class Input {
       if (now - this.rolled > 250 || (Math.abs(d) >= 40 && d * this.roll < 0)) this.roll = 0;
       this.rolled = now;
       this.roll += d;
-      if (Math.abs(this.roll) >= 40) { this.wheel += Math.sign(this.roll); this.roll = Math.abs(d) >= 40 ? 0 : -Math.sign(this.roll) * 60; }
+      if (Math.abs(this.roll) >= 40 && this.roll * d > 0) { this.wheel += Math.sign(this.roll); this.roll = Math.abs(d) >= 40 ? 0 : -Math.sign(this.roll) * 60; }
     }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
@@ -125,8 +126,10 @@ export class Input {
     document.exitPointerLock();
   }
   private ask() {
-    if (!this.wanted || this.locked || this.asking || !this.el.requestPointerLock || document.hidden) return;
-    this.asking = true;
+    if (!this.wanted || this.locked || !this.el.requestPointerLock || document.hidden) return;
+    // Some browsers never answer at all.
+    if (this.asking && performance.now() - this.asked < 2500) return;
+    this.asking = true; this.asked = performance.now();
     try {
       const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined;
       p?.catch?.(() => this.no());

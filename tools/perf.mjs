@@ -1,21 +1,21 @@
 // What a frame costs the processor in different places: every step of the game and all of Three's bookkeeping, with only the drawing itself left out.
-// Run a dev server, then: SKY=small node tools/shot.mjs tools/perf.mjs [space station town flight wild bridge boulevard fight]   PROFILE=1 names the dearest functions. Run it alone.
+// Run a dev server, then: SKY=small node tools/shot.mjs tools/perf.mjs [space station town flight wild bridge boulevard fight]   PROFILE=1 names the dearest functions, PROFILE=spikes what the slow frames were doing. Run it alone.
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p), cdp = await page.context().newCDPSession(page);
   await page.evaluate(async () => { 
     window.home = G.world.sys.star.pos;
-    const gl = G.world.renderer.getContext(); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) window[`was_${k}`] = gl[k].bind(gl);
+    G.world.renderer.debug.checkShaderErrors = false; const gl = G.world.renderer.getContext(); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) window[`was_${k}`] = gl[k].bind(gl);
     window.mute = (on) => { for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) gl[k] = on ? () => {} : window[`was_${k}`]; };
     /** Milliseconds for each of so many frames, once whatever is coming has come. */
     window.cost = async (secs = 5, each) => {
-      await run(3); mute(true); const I = G.world.renderer.info, T = [], calls = []; I.autoReset = false; let tris = 0;
+      await run(3); mute(true); window.spikes = []; window.zero = performance.now(); (function CALIBRATE() { while (performance.now() - zero < 8); })(); for (let i = 0; i < 3; i++) G.step(1 / 60); const I = G.world.renderer.info, T = [], calls = [], slow = []; I.autoReset = false; let tris = 0;
       const heap = performance.memory?.usedJSHeapSize ?? 0; let grew = 0, was = heap;
-      for (let i = 0; i < secs * 60; i++) { each?.(i); I.reset(); const t = performance.now(); G.step(1 / 60); T.push(performance.now() - t); calls.push(I.render.calls); tris = Math.max(tris, I.render.triangles); const h = performance.memory?.usedJSHeapSize ?? 0; if (h > was) grew += h - was; was = h; if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0)); }
+      for (let i = 0; i < secs * 60; i++) { each?.(i); I.reset(); const t = performance.now(); G.step(1 / 60); const ms = performance.now() - t; if (i < 3) continue; T.push(ms); if (ms > 25) { slow.push(`${i}:${ms | 0}`); (window.spikes ??= []).push([t, t + ms, i]); } calls.push(I.render.calls); tris = Math.max(tris, I.render.triangles); const h = performance.memory?.usedJSHeapSize ?? 0; if (h > was) grew += h - was; was = h; if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0)); }
       mute(false); I.autoReset = true; T.sort((a, b) => a - b); const q = (k) => F(T[Math.floor(k * (T.length - 1))]);
-      return { mean: F(T.reduce((a, b) => a + b, 0) / T.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), calls: Math.max(...calls), Mtris: F(tris / 1e6), KBframe: F(grew / 1024 / T.length, 0) };
+      return { mean: F(T.reduce((a, b) => a + b, 0) / T.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), calls: Math.max(...calls), Mtris: F(tris / 1e6), KBframe: F(grew / 1024 / T.length, 0), slow: slow.join(' ') };
     };
-    window.townOf = async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); const L = starsNear(home, 600).sort((a, b) => a.seed - b.seed); for (const s of L) if (generateSystem(s).civ.strength > 0.5) { G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => /^c\d/.test(q.key)); if (m) return m; } };
+    window.townOf = async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); const L = starsNear(home, 600).sort((a, b) => a.seed - b.seed); for (const s of L) if (generateSystem(s).planets.some((p) => p.cities.length)) { G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => q.city && /^[pc]\d/.test(q.key)); if (m) return m; } };
   });
   const time = async (n, setup, how) => {
     if (!want(n)) return;
@@ -26,6 +26,11 @@ export default async (page, shot, base, args) => {
       const { profile: P } = await cdp.send('Profiler.stop'), by = new Map(P.nodes.map((q) => [q.id, q])), self = new Map(), all = new Map(), up = new Map(); for (const q of P.nodes) for (const c of q.children ?? []) up.set(c, q.id);
       const name = (q) => `${q.callFrame.functionName || '(anon)'} ${q.callFrame.url.replace(/.*\//, '').replace(/\?.*/, '')}:${q.callFrame.lineNumber + 1}`; let sum = 0;
       P.samples.forEach((id, i) => { const d = P.timeDeltas[i], q = by.get(id), k = name(q); if (/\((idle|program)\)/.test(k)) return; sum += d; self.set(k, (self.get(k) ?? 0) + d); const seen = new Set(); for (let j = id; j; j = up.get(j)) { const n2 = name(by.get(j)); if (!seen.has(n2)) { seen.add(n2); all.set(n2, (all.get(n2) ?? 0) + d); } } });
+      if (process.env.PROFILE === 'spikes') {
+        const S = await page.evaluate(() => [spikes, zero]); let at = P.startTime, t0 = 0; const when = P.samples.map((id, i) => { at += P.timeDeltas[i]; if (!t0 && /CALIBRATE/.test(name(by.get(id)))) t0 = at; return at; });
+        for (const [a, b, i] of S[0].slice(0, 8)) { const m = new Map(); let tot = 0; P.samples.forEach((id, j) => { const ms = (when[j] - t0) / 1000 + S[1]; if (ms < a || ms > b) return; const d = P.timeDeltas[j]; tot += d; const seen = new Set(); for (let k = id; k; k = up.get(k)) { const n2 = name(by.get(k)); if (!seen.has(n2)) { seen.add(n2); m.set(n2, (m.get(n2) ?? 0) + d); } } }); console.log(`  frame ${i}, ${(b - a) | 0} ms: ` + [...m].filter(([, v]) => v > tot * 0.12).sort((x, y) => y[1] - x[1]).slice(4, 22).map(([k, v]) => `${((v / tot) * 100) | 0}% ${k}`).join(' > ')); }
+        return;
+      }
       const top = (m, n2) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n2).map(([k, v]) => `${((v / sum) * 100).toFixed(1)}% ${k}`).join('\n    ');
       console.log('  self\n    ' + top(self, 16)); console.log('  with callees\n    ' + top(all, 45));
     }

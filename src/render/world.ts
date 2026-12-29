@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { FxFollow } from './life-mesh';
+import { Scaler } from './scaler';
 import { inTown } from './weather';
-import { clamp, damp, saturate, smoothstep } from '../core/math';
+import { damp, saturate, smoothstep } from '../core/math';
 import { generateSystem } from '../universe/system';
 import type { StarRef, SystemDef } from '../universe/types';
 import { BuildPool } from '../workers/pool';
@@ -56,9 +57,6 @@ export class World {
   onFoot = false;
   time = 0;
   private viewRot = new THREE.Matrix4();
-  private pixelScale = 1;
-  private frameAvg = 16;
-  private sinceScale = 0;
   autoScale = true;
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
@@ -73,6 +71,7 @@ export class World {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.tex = { detail: detailTexture(), volume: volumeTexture() };
     this.pipe = new Pipeline(this.renderer, this.tex, quality);
+    this.fine = { splitK: this.pipe.spec.splitK, grass: this.pipe.spec.grass };
     const gal = bakeGalaxyMap(this.renderer, quality === 'low' ? 1024 : 2048);
     if (this.pipe.spec.far) FloraKit.reach = 420;
     this.sky = new Sky(this.renderer, gal, this.tex, this.pipe.spec);
@@ -93,7 +92,7 @@ export class World {
     const area = w * h * dpr * dpr;
     // Cap internal resolution near 1440p; past that the pixels cost more than they show.
     const cap = Math.min(1, Math.sqrt(3.9e6 / area));
-    const s = dpr * cap * this.pipe.spec.scale * this.pixelScale;
+    const s = dpr * cap * this.pipe.spec.scale * this.scaler.scale;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(Math.floor(w * s), Math.floor(h * s), false);
     this.pipe.setSize(w * s, h * s);
@@ -303,26 +302,19 @@ export class World {
     this.pipe.render(this.scene, this.fx, this.camera, this.views(), this.time);
   }
 
-  /** Trade resolution for frame rate until it settles near 60. */
+  /** A frame took `ms`: trades how fine the picture is for how smoothly it moves, and back. */
   adapt(ms: number) {
     if (!this.autoScale || document.hidden || ms > 400) return;
-    this.frameAvg += (ms - this.frameAvg) * 0.05;
-    this.sinceScale += ms;
-    if (this.sinceScale < 1600) return;
-    const old = this.pixelScale;
-    if (this.frameAvg > 24 && this.pixelScale < 0.5) {
-      // Resolution alone was not enough: thin out the ground and grass too.
-      const q = this.pipe.spec;
-      q.splitK = Math.min(0.75, q.splitK * 1.15);
-      q.grass = Math.max(35, q.grass * 0.8);
-    }
-    // The finish goes before the resolution has to go far: what the eye misses least first.
-    if (this.frameAvg > 24 && this.pixelScale < 0.86) { const m = this.pipe.mute; for (const k of ['shafts', 'mirror', 'far', 'ao'] as const) if (!m.has(k)) { m.add(k); break; } }
-    if (this.frameAvg > 24) this.pixelScale = Math.max(0.45, this.pixelScale * clamp(17 / this.frameAvg, 0.7, 0.92));
-    else if (this.frameAvg < 13.5 && this.pixelScale < 1) this.pixelScale = Math.min(1, this.pixelScale * 1.08);
-    this.sinceScale = 0;
-    if (Math.abs(old - this.pixelScale) > 0.01) this.resize();
+    if (!this.scaler.feed(ms)) return;
+    const n = this.scaler.rung, q = this.pipe.spec, m = this.pipe.mute;
+    // The finish goes before the resolution has to go far: what the eye misses least first. On the last rungs the ground and grass thin out too.
+    (['shafts', 'mirror', 'far', 'ao'] as const).forEach((k, i) => { if (n > i + 2) m.add(k); else m.delete(k); });
+    q.splitK = n > 6 ? Math.min(0.75, this.fine.splitK * 1.15 ** (n - 6)) : this.fine.splitK;
+    q.grass = n > 6 ? Math.max(35, this.fine.grass * 0.7 ** (n - 6)) : this.fine.grass;
+    this.resize();
   }
+  private scaler = new Scaler();
+  private fine: { splitK: number; grass: number };
 
   /** 0 in vacuum to 1 at the surface of a thick atmosphere. */
   airDensity(pos: THREE.Vector3): number {

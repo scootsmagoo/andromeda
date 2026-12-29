@@ -54,6 +54,7 @@ export class PlanetBody {
   private mat: THREE.MeshStandardMaterial | null = null;
   private gmat: THREE.ShaderMaterial | null = null;
   private ring: THREE.Mesh | null = null;
+  private ball: THREE.Mesh | null = null;
   private maxLevel = 0;
   private scatterLevel = 0;
   private grassLevel = 0;
@@ -76,7 +77,7 @@ export class PlanetBody {
 
     if (this.giant) {
       this.gmat = giantMaterial(def);
-      this.group.add(new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
+      this.group.add(this.ball = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
     } else {
       this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0 });
       this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
@@ -395,6 +396,8 @@ export class PlanetBody {
     for (const n of this.roots) this.drop(n);
     this.mat?.dispose();
     this.gmat?.dispose();
+    this.ball?.geometry.dispose();
+    if (this.ring) { this.ring.geometry.dispose(); (this.ring.material as THREE.Material).dispose(); }
     this.flora?.dispose();
   }
 }

@@ -431,7 +431,7 @@ export function hullUniforms(detail: THREE.Texture, l: Livery, sign: THREE.Textu
     uFlood: { value: Array.from({ length: FLOODS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFloodC: { value: Array.from({ length: FLOODS }, () => new THREE.Vector3()) },
     uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 },
     uSunL: { value: new THREE.Vector3(0, 1, 0) }, uEyeL: { value: new THREE.Vector3() }, uDeck: { value: new THREE.Vector3() }, uSpin: { value: 0 }, uSide: { value: 1 },
-    uBurn: { value: 1 }, uHurt: { value: 0 }, uDim: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: new THREE.Vector4() }, uOpen: { value: 0 }, uMist: { value: new THREE.Vector4() }, uTwin: { value: 0 },
+    uBurn: { value: 1 }, uHurt: { value: 0 }, uDim: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: new THREE.Vector4() }, uOpen: { value: 0 }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) }, uTwin: { value: 0 },
   };
 }
 

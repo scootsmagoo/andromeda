@@ -11,7 +11,7 @@ let parting = -1;
 export function beastPage(s: Stall, b: Bits): HTMLElement[] {
   const L = s.list;
   if (!L.length) return [el('p', 'desk-empty beast-none', 'Nobody yet. Anything big enough to sit on can be asked. Walk up slowly from where it can see you, stop when it lifts its head, and hold out something from the pack. F, close by, says what it eats. Large things overhead come down for food put on the ground. When it lets you, climb on, and lean against the lurches with A and D.')];
-  return [el('p', 'desk-tip', `${L.length} of ${s.most}. L whistles for them. Beside one, L tells it to wait or to come along.`), el('div', 'beasts', ...L.map((q) => card(s, q, b)))];
+  return [el('p', 'desk-tip', `${L.length} of ${s.most}. Y whistles for them. Beside one, Y tells it to wait or to come along.`), el('div', 'beasts', ...L.map((q) => card(s, q, b)))];
 }
 
 function card(s: Stall, q: BeastSave, b: Bits): HTMLElement {

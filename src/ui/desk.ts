@@ -103,7 +103,7 @@ export class Desk {
     parent.append(this.root);
     addEventListener('keydown', (e) => {
       if (!this.isOpen || e.repeat || (e.target instanceof HTMLInputElement && e.code !== 'Escape')) return;
-      if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB' || e.code === 'KeyO' || e.code === 'KeyY' || (e.code === 'Tab' && this.tab === 'pack' && document.activeElement === document.body)) {
+      if (e.code === 'Escape' || e.code === 'KeyN' || e.code === 'KeyB' || e.code === 'KeyO' || (e.code === 'Tab' && this.tab === 'pack' && document.activeElement === document.body)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         on.close();

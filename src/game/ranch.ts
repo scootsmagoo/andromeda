@@ -66,7 +66,7 @@ export class Ranch implements Layer {
     else if (this.last?.rec && this.pets.has(this.last.rec.id) && this.yardAt && this.last.pos.distanceTo(this.yardAt) < Paddock.R && !this.home(this.last)) { this.place(this.last.rec, this.last.pos, true); this.last.mind = 'wait'; c.say(`${this.last.name} lives here now`, 'Ride it out through the gate, or ask on its page, when you want it.'); }
     this.last = ridden;
     this.balance.show(!!ridden?.buck); if (ridden?.buck) this.balance.draw(ridden.buck, dt, 'Stay on');
-    if (me && c.free && c.input.pressed('KeyL')) this.whistle(c, me);
+    if (me && c.free && c.input.pressed('KeyY')) this.whistle(c, me);
     this.lamps(ridden);
     for (const b of this.list) { const mend = b.at.in === 'ship' ? 1.6 : 1; b.hp = Math.min(1, b.hp + dt * MEND * mend * (0.4 + b.full)); b.full = Math.max(0, b.full - dt * HUNGRY * (b.at.in === 'ship' ? 0.3 : 1)); b.sleek = Math.max(0, b.sleek - dt / 2400); }
   }
@@ -225,7 +225,7 @@ export class Ranch implements Layer {
     this.place(b, p.pos); S.list.push(b); p.rec = b; p.steed.dress(b.tack); this.pets.set(b.id, p);
     c.audio.discover(); c.audio.steed('happy', 1, p.size, p.seed);
     c.announce(b.name, `${TEMPER[b.temper].name} ${b.species}. ${S.list.length === 1 ? 'It has decided to keep you.' : 'It is coming with you.'}`, 6);
-    if (S.list.length === 1) c.say('L whistles for it', 'Beside it, L tells it to wait or to come along. Its page is in the pack.');
+    if (S.list.length === 1) c.say('Y whistles for it', 'Beside it, Y tells it to wait or to come along. Its page is in the pack.');
     this.save();
   }
   private aback(dt: number, p: Pet, c: Ctx) {

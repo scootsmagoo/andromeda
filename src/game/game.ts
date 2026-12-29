@@ -1208,7 +1208,7 @@ export class Game {
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
     if (i.pressed('KeyO')) this.openDesk('journal');
-    if (this.mode === 'foot' && i.pressed('KeyY', 'Tab')) this.openDesk('pack');
+    if (this.mode === 'foot' && i.pressed('Tab')) this.openDesk('pack');
     if (this.mode === 'foot' && !this.mount && i.pressed('KeyJ') && !this.homes.building) this.outfit.quick();
     if (i.pressed('KeyF') && !(this.mode === 'ship' && this.saga.listen(this.flight.pos))) this.scan();
     if (i.pressed('KeyH')) {
@@ -2458,7 +2458,7 @@ export class Game {
     L.distance = this.walker ? 60 : 420;
     if (this.mount?.lamps) return this.mount.lamps(L, this.lamp, this.camPos, this.walker!.on);
     // Water eats light, so there is more of it, in a wider and softer beam.
-    if (this.walker && this.world.deep > 0) { L.intensity *= 0.75; L.decay = 1.15; L.angle = 0.72; L.penumbra = 1; }
+    if (this.walker && this.world.deep > 0) { L.intensity *= 0.42; L.decay = 1.05; L.angle = 0.72; L.penumbra = 1; }
     if (!this.lamp) return;
     // A mount with a lamp of its own points it where it is going.
     const at = V(), dir = V(), own = this.walker && this.mount?.lamp?.(at, dir, this.walker.on);

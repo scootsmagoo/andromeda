@@ -56,7 +56,7 @@ export interface Solid { p: V3; r: number; h: number }
  */
 export class Seabed {
   private sorts: Sort[]; private shown: Shown[] = []; private root = new THREE.Group(); private work = new SlowWork();
-  private cells: Cell[] = []; private beds = new Map<string, Bed>(); private mid = new THREE.Vector3(1e12, 0, 0); private at = new THREE.Vector3(); private stale = false; private wait = 0;
+  private cells: Cell[] = []; private beds = new Map<string, Bed>(); private mid = new THREE.Vector3(1e12, 0, 0); private at = new THREE.Vector3(); private stale = false; private wait = 0; private plots: PlanetBody['cleared'] = [];
   private dead = false; readonly u = { uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMeR: { value: 1.5 }, /** Which way is up, and how far up the sea stops: kelp lies down on it. */ uTop: { value: new THREE.Vector4() } };
   private e = new THREE.Vector3(); private n = new THREE.Vector3(); private q = new THREE.Vector3(); private up = new THREE.Vector3();
   constructor(private world: World, private body: PlanetBody) {
@@ -91,6 +91,7 @@ export class Seabed {
     let mean = 0;
     for (let i = 0; i < N * N; i++) { q.copy(c.dir).multiplyScalar(R).addScaledVector(e, ((i % N) / (N - 1) - 0.5) * W).addScaledVector(n, (Math.floor(i / N) / (N - 1) - 0.5) * W).normalize(); mean += H[i] = body.heightAt(q); }
     mean /= N * N; at.copy(c.dir).setLength(R + mean);
+    const built = body.cleared.filter((p) => p.pos.distanceTo(at) < p.r + CELL * 1.5);
     const high = (x: number, z: number) => { const u = clamp((x / W + 0.5) * (N - 1), 0, N - 1.001), v = clamp((z / W + 0.5) * (N - 1), 0, N - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (H[k]! * (1 - a) + H[k + 1]! * a) * (1 - b) + (H[k + N]! * (1 - a) + H[k + N + 1]! * a) * b; };
     const dir = c.dir, field = (w: number, k: number) => { const x = dir.x * R + k * 977, y = dir.y * R - k * 311, z = dir.z * R; return clamp(noise.fbm(x, y, z, w, 3, 8, 0.5) * 1.25 + 0.5, 0, 1); };
     const T = body.terrain!, town = T.cityAt(dir.x, dir.y, dir.z, 1.05), reef = smoothstep(0.42, 0.72, field(150, 5)), heads: number[] = [], rows = this.sorts.map((s, k) => {
@@ -106,7 +107,9 @@ export class Seabed {
         // Kelp grows until it is at the top, and then lies on it.
         if (s.kind === 'kelp') size = Math.min(size, d / 9.2); if (s.kind === 'stack') size = Math.min(size, d / 11);
         if (s.kind === 'stone') heads.push(x, z, 0.6 * size, 0.55 * size);
-        q.copy(c.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(n, z).setLength(R + y + lift - 0.03 * size).sub(at);
+        q.copy(c.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(n, z).setLength(R + y + lift - 0.03 * size);
+        if (built.some((p) => p.pos.distanceToSquared(q) < p.r * p.r)) continue;
+        q.sub(at);
         out.push(q.x, q.y, q.z, rng.range(0, TAU), size, (s.lean ?? 0.12) * rng.range(-1, 1), rng.next());
       }
       return new Float32Array(out);
@@ -120,6 +123,8 @@ export class Seabed {
     this.u.uTime.value = time % 3600; this.u.uMeR.value = room;
     const R = this.body.def.radius; this.far ||= Math.max(...this.sorts.map((s) => s.range));
     if (this.mid.distanceToSquared(feet) > 49) { this.mid.copy(feet); this.cells = cellsAround(this.q.copy(feet).normalize(), R, CELL, this.far, hash32(this.body.def.seed, 0x5eabed)); const keep = new Set(this.cells.map((c) => c.key)); for (const k of this.beds.keys()) if (!keep.has(k)) { this.beds.delete(k); this.stale = true; } }
+    // Somebody has built here, or stopped: those squares are strewn again.
+    if (this.plots !== this.body.cleared) { const odd = [...this.plots.filter((p) => !this.body.cleared.includes(p)), ...this.body.cleared.filter((p) => !this.plots.includes(p))]; this.plots = this.body.cleared; for (const [k, b] of this.beds) if (odd.some((p) => p.pos.distanceTo(b.at) < p.r + CELL)) { this.beds.delete(k); this.stale = true; } }
     let n = this.beds.size < 12 ? 5 : 2;
     for (const c of this.cells) if (!this.beds.has(c.key)) { this.beds.set(c.key, this.strew(c)); this.stale = true; if (!--n) break; }
     if (this.at.distanceToSquared(feet) > 600 * 600) { this.at.copy(feet); this.root.position.copy(feet); this.stale = true; }

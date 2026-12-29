@@ -59,7 +59,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
 | Y, middle mouse | Flares, for a missile that is after you | X | Pick up something loose, or put it down. Hold left mouse to throw it |
 | Fly near | Take aboard a canister from a wreck | Hold left mouse | No weapon out: cut ore |
-| | | Tab, Y | Your pack: use, make, improve |
+| | | Tab | Your pack: use, make, improve |
 | | | J | Patch yourself up |
 | | | C | Claim land. On your own land, build |
 | | | E at a car | Take it. W and S drive, the mouse steers, Space and C go up and down, Shift is faster, E gets out. Walls are hard, lamp posts are not, and a car that starts burning is a car to leave |

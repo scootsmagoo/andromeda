@@ -59,7 +59,7 @@ vec3 undersea(vec3 src, vec3 rd, vec3 vd, float dist) {
       }
       glow *= (th1 - th0) / (D * n);
     }
-    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.05;
+    fog += (uScat * 0.55 + 0.1) * glow * uTorch.w * C * 0.035;
   }
 
   vec3 c;

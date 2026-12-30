@@ -80,7 +80,7 @@ export class Flyers implements Quarry {
     const h = this.h, { dt } = h, c = h.c;
     if (this.live > 0) { this.live -= dt; const p = this.patch.to(h.pos, a); this.fx.floor = p.y - Math.max(0, h.alt) + 0.05; this.fx.update(dt, clamp(this.body.def.gravity, 3, 14)); }
     if (dt <= 0) return;
-    const want = h.as !== 'ship' && h.on && h.age < 45 && h.alt < 260, drones = want ? DRONES[h.level]! : 0, heavy = want && h.level >= 4 ? 1 : 0;
+    const want = h.as !== 'ship' && h.on && h.age < 45 && h.alt < 260, ways = c.law.ways, drones = want ? (ways?.drones ?? DRONES)[h.level]! : 0, heavy = want && h.level >= (ways?.heavy ?? 4) ? 1 : 0;
     let n = 0, m = 0; for (const f of this.all) if (!f.dead) { if (f.big) m++; else n++; }
     this.wait -= dt; this.heavy -= dt;
     if (n < drones && this.wait < 0) this.wait = this.bring(false) ? 3 : 0.2;
@@ -117,7 +117,7 @@ export class Flyers implements Quarry {
     if ((f.look -= dt) < 0) {
       f.look = 0.22; const reach = f.big ? 150 : 95;
       a.copy(h.pos).addScaledVector(up, 1).sub(f.mid); const far = a.length(), on = a.divideScalar(far || 1).dot(f.beam) > Math.cos(WIDE + 0.07);
-      f.sees = wanted && far < reach && (on || far < 14 || h.age < 0.6) && h.clear(f.mid, b.copy(h.pos).addScaledVector(up, 1));
+      f.sees = wanted && far < reach * h.c.law.keen && (on || far < 14 || h.age < 0.6) && h.clear(f.mid, b.copy(h.pos).addScaledVector(up, 1));
       if (f.sees && h.as !== 'ship') h.spot();
     }
     // Where to be: off to one side and well up, going round slowly; or along the streets toward it.
@@ -188,7 +188,7 @@ export class Flyers implements Quarry {
     f.hit.copy(muzzle).addScaledVector(a, hits ? t : far); f.hitT = 0.07; c.audio.shot('gatling', Math.max(0.2, near), false);
     this.lay(f.hit); const p = this.patch.to(f.hit, c0); this.fx.burst(hits ? Puff.Spark : Puff.Dust, 3, p.x, p.y, p.z, 0, 2, 0, 2, hits ? 1 : 0.6); this.fx.burst(Puff.Spark, 2, p.x, p.y, p.z, 0, 3, 0, 3); this.live = 3;
     if (!hits) return;
-    if (h.as === 'car' && c.cars.at) c.cars.pile.wound(c.cars.at, 3.2, a); else c.hurt(3.4);
+    if (h.as === 'car' && c.cars.at) c.cars.pile.wound(c.cars.at, 1.7, a); else c.hurt(2.6);
   }
   private muzzle(f: Flyer, out: V3) { return out.set(0, -1.02, 3.35).applyQuaternion(f.quat).add(f.mid); }
 

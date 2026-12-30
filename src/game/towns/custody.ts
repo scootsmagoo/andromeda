@@ -97,7 +97,7 @@ export class Custody {
     const dir = foot.clone().normalize(), law = c.law, key = T.key;
     const site = { id: `precinct${T.scheme.key}`, kind: 'outpost', seed: hash32(T.scheme.seed, 0x9c), name: `${T.name} precinct`, hint: '', radius: 20, dir, h: foot.length() - this.body.def.radius, turn: 0, tier: 1 } as unknown as Site;
     const room: Station = new Station(c, {
-      style: L.style, town: T.name, seed: site.seed, order: T.order, peoples: T.scheme.enclaves.map((e) => e.people), jailed,
+      style: L.style, town: T.name, seed: site.seed, order: T.order, peoples: T.scheme.enclaves.map((e) => e.people), dye: T.ways?.dye, jailed,
       what: () => say(jailed ? this.sentence.what : law.charges()), fine: () => (jailed ? this.sentence.fine : Object.keys(law.charges()).length ? law.fine : 0),
       held: () => (this.book.held?.town === key ? this.book.held.arms : []), reclaim: () => this.reclaim(c),
       release: (how) => { if (jailed) this.release(how, room); else law.clear(); },

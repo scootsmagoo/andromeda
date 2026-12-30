@@ -103,7 +103,7 @@ export class Knocks {
       if (rate > (x.make.frail ?? 99)) c.touch.loose.smash(x);
     }
     const K = c.armed.others;
-    K?.way(p, fwd, S.vel, HW, HL, (what, w, size, at) => { const k = what === 'person' ? 0.05 : clamp(size * 0.05, 0.02, 0.4); S.vel.multiplyScalar(1 - k); this.h.bump(what === 'person' ? Math.min(3, w * 0.2) : Math.min(8, w * 0.12 * size), at.clone(), V().copy(S.vel).negate().normalize(), 'soft'); });
+    K?.way(p, fwd, S.vel, HW, HL, (what, w, size, at) => { if (what === 'person') c.law.street('person', at); const k = what === 'person' ? 0.05 : clamp(size * 0.05, 0.02, 0.4); S.vel.multiplyScalar(1 - k); this.h.bump(what === 'person' ? Math.min(3, w * 0.2) : Math.min(8, w * 0.12 * size), at.clone(), V().copy(S.vel).negate().normalize(), 'soft'); });
     // People who came for a fight, and things that shoot.
     const F = c.armed.fight;
     if (F && c.walker && v > 3) {

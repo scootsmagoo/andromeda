@@ -16,9 +16,9 @@ export const LIVERY: Record<HullStyle, Livery> = {
   crystal: { one: 'Listener', many: 'Listeners', cloth: [0.075, 0.03, 0.15], trim: [0.55, 0.62, 0.72], hat: 7, plate: [0.05, 0.03, 0.09], bodies: [0] },
   organic: { one: 'Ranger', many: 'Rangers', cloth: [0.028, 0.105, 0.035], trim: [0.5, 0.36, 0.13], hat: 8, plate: [0.03, 0.055, 0.02], bodies: [0, 1, 1] },
 };
-/** Everybody joins: one in three is of whichever people has a quarter here, where there are bodies for them. */
-export function dressed(style: HullStyle, post: Post, seed: number, peoples: readonly PeopleId[]): Dress {
+/** `dye` is what the town makes of the house's colours: towns/policing.ts. Everybody joins: one in three is of whichever people has a quarter here, where there are bodies for them. */
+export function dressed(style: HullStyle, post: Post, seed: number, peoples: readonly PeopleId[], dye?: { cloth: Rgb; k: number; trim?: Rgb }): Dress {
   const L = LIVERY[style], h = hash32(seed, 0x9011), kin = peoples.length && h % 3 === 0 ? kinCast(peoples[(h >>> 4) % peoples.length]!) : -1, own = L.bodies[(h >>> 8) % L.bodies.length]!;
   const heavy = post === 'shield' || post === 'elite', cast = heavy ? 1 : kin >= 0 && STATURE[kin] ? kin : own;
-  return { cast, scale: post === 'shield' ? 1.14 : post === 'elite' ? 1.05 : 1, cloth: heavy ? L.plate : L.cloth, trim: L.trim, hat: heavy ? 2 : L.hat };
+  return { cast, scale: post === 'shield' ? 1.14 : post === 'elite' ? 1.05 : 1, cloth: heavy ? L.plate : dye ? [0, 1, 2].map((i) => L.cloth[i]! + (dye.cloth[i]! - L.cloth[i]!) * dye.k) as unknown as Rgb : L.cloth, trim: dye?.trim ?? L.trim, hat: heavy ? 2 : L.hat };
 }

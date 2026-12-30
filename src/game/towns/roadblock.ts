@@ -31,7 +31,7 @@ export class Roadblock {
 
   clear() { const P = this.h.pile; for (const k of this.cops.splice(0)) if (k.car.is === 'law' || k.car.is === 'left') P.drop(k.car); for (const b of this.bars.splice(0)) P.sim.remove(b); this.spikes = null; }
 
-  update(squad: Cop[], put: (pos: V3, fwd: V3) => Cop) {
+  update(squad: Cop[], most: number, put: (pos: V3, fwd: V3) => Cop) {
     const h = this.h, { dt } = h, P = h.pile;
     if (dt <= 0) return;
     if (!this.spikes) {
@@ -50,12 +50,13 @@ export class Roadblock {
       // Knocked out of its place it stays wherever it was knocked to.
     }
     const d = this.mid.distanceTo(h.pos), past = v0.copy(h.pos).sub(this.mid).dot(this.fwd);
-    if (!this.out && d < 90 && this.cops.length) { this.out = true; const k = this.cops[0]!; for (const q of this.cops) q.crew = 0; k.open = true; Cruisers.onOfficers(V().copy(this.mid).addScaledVector(this.fwd, 5), this.fwd.clone().negate(), 2); }
+    if (!this.out && d < 90 && this.cops.length) { this.out = true; const k = this.cops[0]!; k.open = true; k.crew -= Cruisers.onOfficers(V().copy(this.mid).addScaledVector(this.fwd, 5), this.fwd.clone().negate(), k.crew); }
     this.bite();
     // Past it, or gone some other way: those that can still drive come after them, as far as there is room for more.
     if (past > 14 && this.t > 1 && this.cops.length && h.on) {
-      const k = this.cops.at(-1)!, n = squad.filter((q) => q.doing === 'hunt' || q.doing === 'halt').length;
-      if (n < 3 && k.car.body.upright) { this.cops.pop(); k.crew = Math.max(0, Cruisers.onAboard(k.pos, 2)); if (k.crew > 0) { k.set('hunt'); k.open = false; squad.push(k); } else { k.car.is = 'left'; } }
+      // Whoever is still at the wheel goes first; the others have to get back in, and see to that as any car does.
+      const k = this.cops.find((q) => q.crew > 0) ?? this.cops[0]!, n = squad.filter((q) => q.doing === 'hunt' || q.doing === 'halt').length;
+      if (n < most && k.car.body.upright) { this.cops.splice(this.cops.indexOf(k), 1); k.open = k.crew <= 0; k.set(k.crew > 0 ? 'hunt' : 'halt'); squad.push(k); }
     }
     if ((d > 170 && (past > 25 || this.t > 17) && h.hidden(this.mid, 120)) || d > 520 || (!h.on && h.hidden(this.mid))) { this.clear(); this.wait = 22; }
   }

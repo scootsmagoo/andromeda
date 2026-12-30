@@ -94,6 +94,7 @@ export class Wayfinder {
     if ((this.look -= dt) <= 0) { this.look = LOOK; this.gather(); this.steer(false); }
     if ((this.read -= dt) <= 0) { this.read = 0.35; this.name(); }
     const hunted = G.law.seen, hunt = q.hunt; hunt.r = hunted && this.inTown ? G.law.circle : 0; if (hunted) { hunt.x = hunted.at.x; hunt.y = hunted.at.y; hunt.z = hunted.at.z; }
+    q.police.list = G.law.units; q.police.n = this.inTown ? G.law.count : 0;
     if ((this.wait -= dt) > 0) return;
     this.wait = Math.max(0, this.wait + RATE);
     const t0 = performance.now();

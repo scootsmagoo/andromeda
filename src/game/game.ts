@@ -2231,12 +2231,12 @@ export class Game {
     if (!it || !w.on.body) return;
     if (this.armed.drawn) this.armed.draw(false, w);
     this.hush();
-    const line = this.cars.enter(it, w.on, this.locals.city), name = modelName(this.cars.at!.seed);
+    const theirs = !!it.ride || it.moving || !!it.car?.lent, line = this.cars.enter(it, w.on, this.locals.city), name = modelName(this.cars.at!.seed);
     this.lift = null;
     this.audio.gear();
     this.done('drive');
     this.hud.toast(`The ${name} is yours`, 'Press E to get out.');
-    const mine = it.ride && this.law.robbed(this.cars.at!.seed, w.pos, !line);
+    const mine = theirs && this.law.robbed(this.cars.at!.seed, w.pos, !line);
     if (line) this.hud.read('Whoever was driving', mine || line);
   }
   private getOut() {

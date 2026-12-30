@@ -28,7 +28,7 @@ export class RoadSense {
   constructor(private C: Cars, private g: RoadHooks) {
     const P = C.pile;
     P.scene = g.scene;
-    P.onSay = (f, hit) => { if (this.spoke > 0) return; this.spoke = 5; g.toast(hit ? 'You hit someone' : 'You nearly hit someone', `“${shout(f.seed, hit)}”`); };
+    P.onSay = (f, hit) => { if (this.spoke > 0 || !C.at) return; this.spoke = 5; g.toast(hit ? 'You hit someone' : 'You nearly hit someone', `“${shout(f.seed, hit)}”`); };
     P.onDamage = (what) => { if (g.crime?.(what)) return; const n = what === 'person' ? 4 : what === 'car' ? 2 : 1; this.score += n; this.quiet = 0; };
     P.onKnock = (v, hard) => { g.shove(v, hard); if (hard > 0.4) g.hurt(6 + hard * 16); this.bump = 1; };
     P.onDoomed = (c) => { g.toast(`The ${modelName(c.seed)} is about to explode`, 'Press E to get out, then run.'); };

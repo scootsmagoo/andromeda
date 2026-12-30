@@ -84,7 +84,7 @@ export class Fauna implements Layer {
     for (const w of h.list) { hp = Math.min(hp, w.hp / lifeOf(w.s)); if (out) near = Math.min(near, w.p.distanceTo(this.me.at) - this.me.r - girth(h.owner, w)); }
     // Whoever shot it from further off than this is somebody else's problem.
     if (!h.list.length) return;
-    const dark = life.mu < 0.02; let m = decide(N, { d: N.kind === 'skittish' && !car && this.me.vel.length() < 3 ? 99 : Math.max(0, near), hurt: h.wrath > 0, hp, left: h.list.length / B.n, dark, awake: N.night || life.mu > -0.1 || h.owner.hours !== 'day', car, high: !out || near > EARSHOT, fright: h.fright, sated: h.tired > 0 }, was);
+    const dark = life.mu < 0.02; let m = decide(N, { d: N.kind === 'skittish' && !car && this.me.vel.length() < 3 ? 99 : Math.max(0, near), hurt: h.wrath > 0, hp, left: h.list.length / B.n, dark, awake: N.night || life.mu > -0.1 || h.owner.hours !== 'day', car, high: !out || near > EARSHOT || !h.owner.drawn, fright: h.fright, sated: h.tired > 0 }, was);
     if (m === 'fight' && this.town(life, h.dirAt(h.x(this.me.at), h.z(this.me.at), a))) { m = 'calm'; h.tired = 25; }
     // A bright enough light is as good as a fence, to those who mind it.
     if (m === 'fight' && dark && N.lamp > 0.45 && h.wrath <= 0 && this.lit(this.me.at)) m = 'stalk';
@@ -97,7 +97,7 @@ export class Fauna implements Layer {
   private turn(B: Brain, N: Nature, was: Mind, m: Mind, c: Ctx, near: number) {
     const h = B.h, g = h.owner, w = h.list[0]!, k = saturate(1.35 - near / 55); B.mind = m; B.since = 0;
     if (m === 'warn') { c.audio.beast(w.s > 1.5 ? 'roar' : 'hiss', k, w.s); this.tell(`w${g.name}`, `The ${g.name} is warning you`, 'Back away slowly, or it will attack.'); }
-    else if (m === 'fight') { c.audio.beast('roar', k, Math.max(0.6, w.s)); if (N.kind === 'ambusher') { h.fright = 0; this.tell(`a${g.name}`, `A ${g.name} was lying in wait`, 'Step aside when it jumps.'); } else this.tell(`f${g.name}`, `The ${g.name} is attacking`, 'Step aside when it charges, or shoot it in the head.'); }
+    else if (m === 'fight') { c.audio.beast('roar', k, Math.max(0.6, w.s)); if (N.kind === 'ambusher') { h.fright = 0; this.tell(`a${g.name}`, `A ${g.name} was lying in wait`, 'Step aside when it jumps.'); } else this.tell(`f${g.name}`, `The ${g.name} is attacking`, ADVICE[N.moves[0] ?? 'bite']); }
     else if (m === 'stalk' && was === 'calm') this.tell(`s${g.name}`, `A ${g.name} is hunting you`, `${dread(N) || 'It will keep its distance until it is ready.'}`);
     else if (m === 'rout') { this.free(B); B.mind = 'rout'; g.bolt(h, this.me.at, 9); if (N.bold || was === 'fight') { h.tired = 45; if (was === 'fight' || was === 'stalk') this.tell(`r${g.name}`, `The ${g.name} ${h.list.length > 1 ? 'are' : 'is'} running away`, ''); } c.audio.beast('shriek', k, w.s); }
     if (m === 'calm' || m === 'watch') this.free(B), (B.mind = m);
@@ -148,6 +148,8 @@ export class Fauna implements Layer {
       const can = N.moves.filter((m) => { const M = MOVES[m]; return m === 'sweep' || m === 'stomp' ? gap < this.catches(g, w, m, long) * 0.85 : gap < M.from * (m === 'charge' || m === 'spit' ? 1 : 0.55 + 0.45 * w.s) + (m === 'pounce' ? 1 : 0) && gap > (m === 'charge' ? 4.5 : m === 'pounce' ? 2.4 : m === 'spit' ? 5 : -9) && !(m === 'pounce' && w.mass > 900); });
       const m = can[Math.floor(hash32(Math.floor(c.time * 9), Math.floor(w.ph * 1e6)) / 4294967296 * can.length)];
       if (m) { q.move = m; q.ph = 'wind'; q.t = 0; q.hit = false; q.hp = w.hp; q.far = 0; if (this.near(w) > 0.1) c.audio.beast(m === 'spit' || m === 'pinch' ? 'hiss' : m === 'pounce' ? 'chitter' : 'roar', this.near(w), Math.max(0.5, w.s)); return; }
+      // Needs a run-up, and is standing on their feet.
+      if (gap < 5 && N.moves.every((m) => m === 'charge' || m === 'pounce' || m === 'spit')) { r.dx = -ux + uz * q.side * 0.7; r.dz = -uz - ux * q.side * 0.7; r.want = run * 0.6; return; }
       r.dx = ux; r.dz = uz; r.want = gap > 1 ? run * (gap > 12 ? 0.9 : 0.55) : gap < -0.2 ? 0 : g.pace; return;
     }
     // Waiting for a turn: round and round, a few metres out.
@@ -354,4 +356,5 @@ export class Fauna implements Layer {
   }
   dispose() { this.drop(); if (this.dive) this.dive.b.stoop = null; this.pin = null; this.dens.dispose(); this.body.group.remove(this.globs); this.globs.geometry.dispose(); (this.globs.material as THREE.Material).dispose(); this.globs.dispose(); }
 }
+const ADVICE: Record<MoveName, string> = { charge: 'Step aside when it charges, or shoot it in the head.', pounce: 'Step aside when it leaps, or shoot it in the head.', sweep: 'Keep away from its tail, or shoot it in the head.', stomp: 'Keep away from its feet, or shoot it in the head.', kick: 'Step back when it kicks, or shoot it in the head.', bite: 'Step back when it lunges, or shoot it in the head.', pinch: 'Step back when it lunges, or shoot it.', spit: 'Step aside when it spits, or shoot it in the head.', dive: 'Step aside at the last moment.' };
 const lerp = (x: number, y: number, k: number) => x + (y - x) * k, M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion();

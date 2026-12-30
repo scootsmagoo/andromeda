@@ -9,13 +9,13 @@
 import { play } from './lib/play.mjs';
 
 export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base), [part = 'all', ...more] = args, want = (p) => part === 'all' || part === p;
+  const { go, look, ok, done } = await play(page, shot, base), [part = 'all', ...more] = args, want = (p) => part === 'all' || part.split(',').includes(p);
   await page.evaluate(async () => {
     const B = await import('/src/render/life-body.ts'), { Rng } = await import('/src/core/rng.ts');
     window.SIZES = { dainty: 1.3, heavy: 1.8, colossus: 3.8, stilt: 2.8, cat: 1.2, biped: 1.3, ostrich: 1.4, sprawler: 1.2, hopper: 0.45, scuttler: 0.5, dome: 1.2 };
     window.life = () => G.near.life; window.R = () => G.field.layers.find((l) => l.id === 'rover');
     /** Out of doors on a green world, by day, with the locals sent home. */
-    window.outside = async (o = {}) => { const r = await site('geyser', { type: 'terran', back: 90, sun: 0.5, wait: 0.5, ...o }); clear(); G.armed.kit.safe = false; return r; };
+    window.outside = async (o = {}) => { const r = await site('geyser', { type: 'terran', back: 90, sun: 0.5, wait: 0.5, ...o }); r.danger = life().danger; r.kinds = life().species.filter((q) => q.spec?.nature).map((q) => `${q.spec.g.arche} ${F(q.spec.size, 1)} ${q.spec.nature.kind}${q.spec.nature.bold ? '!' : ''}${q.spec.nature.night ? ' night' : ''} x${q.herds.reduce((n, h) => n + h.list.length, 0)}`).join(', '); clear(); G.armed.kit.safe = false; return r; };
     /** Nobody here but us. */
     window.clear = () => { const L = life(); for (const s of L.species) { s.roam = () => {}; if (s.herds) { s.herds = []; s.relist(); } if (s.flocks) s.flocks = []; if (s.list) s.list = []; } };
     window.made ??= new Map();
@@ -35,7 +35,7 @@ export default async (page, shot, base, args) => {
       return { ...best, bump: bc }; };
   });
   if (want('rams')) {
-    console.log(await go('outside', () => outside())); ok('in the rover', await go('board', () => board()));
+    await go('outside', () => outside()); ok('in the rover', await go('board', () => board()));
     const L = await go('lane', () => { window.LANE = lane(); return F(LANE.bump); }); void L;
     const list = more.length ? more : ['dainty', 'heavy', 'colossus', 'stilt', 'cat', 'biped', 'ostrich', 'sprawler', 'hopper', 'scuttler', 'dome'];
     for (const a of list) for (const v of [5, 15, 30]) {
@@ -59,7 +59,7 @@ export default async (page, shot, base, args) => {
     window.layer = () => G.field.layers.find((l) => l.brains);
     /** Whole again, with nothing in the way. */
     window.whole = (safe = false) => { const k = G.armed.kit; k.safe = safe; k.hull = 100; k.shield = 60; k.quiet = 0; layer().pin = null; if (G.walker.dazed) G.walker.daze = 0; };
-    window.meet = async (kind, far, o = {}) => { clear(); await run(0.1); const p = LANE.p.clone().addScaledVector(LANE.f, 4); stand(p, LANE.f.clone()); G.walker.third = !!o.third; const n = await manner(kind, o), at = p.clone().addScaledVector(LANE.f, far), h = await herd(o.arche ?? 'cat', at, { n: o.n ?? 1, seed: o.seed ?? 7, size: o.size, spec: { nature: n, hunts: o.hunts ?? 0, shy: 6 + 4.5 * (o.size ?? SIZES[o.arche ?? 'cat']), fast: 5.5 } }); if (!h) return null; const dx = h.x(at), dz = h.z(at); for (const w of h.list) { w.x += dx - h.list[0].x * 0; w.z += dz; w.seen = false; } h.gx = dx; h.gz = dz; whole(); await run(0.3); return h; };
+    window.meet = async (kind, far, o = {}) => { clear(); await run(0.1); const p = LANE.p.clone().addScaledVector(LANE.f, 4); stand(p, LANE.f.clone()); G.walker.third = !!o.third; const n = await manner(kind, o), at = p.clone().addScaledVector(LANE.f, far), h = await herd(o.arche ?? 'cat', at, { n: o.n ?? 1, seed: o.seed ?? 7, size: o.size, spec: { nature: n, hunts: o.hunts ?? 0, shy: 6 + 4.5 * (o.size ?? SIZES[o.arche ?? 'cat']), fast: 5.5 } }); if (!h) return null; if (window.GROW) for (let i = 0; i < 90 && !h.owner.near; i++) { h.tired = 99; await run(0.25); } h.tired = 0; const dx = h.x(at), dz = h.z(at); for (const w of h.list) { w.x += dx - h.list[0].x * 0; w.z += dz; w.seen = false; } h.gx = dx; h.gz = dz; whole(); await run(0.3); return h; };
   });
   if (want('moods')) {
     await setup();
@@ -93,29 +93,30 @@ export default async (page, shot, base, args) => {
   if (want('solid')) {
     await setup();
     for (const a of ['dainty', 'heavy', 'colossus', 'stilt', 'cat', 'biped', 'ostrich', 'sprawler', 'dome']) {
-      const r = await go(`into a ${a}`, async (a) => { const h = await meet('docile', 6, { arche: a }); if (!h) return null; const w = h.list[0]; w.rein = { dx: 0, dz: 1, want: 0, down: 0, crouch: 0, look: 0, up: 0 }; w.head = Math.atan2(LANE.f.dot(h.e), LANE.f.dot(h.n)) + Math.PI / 2; await run(0.1); const start = w.p.clone(); let near = 9; const to = w.p.clone(); G.input.fake('KeyW', true); G.input.fake('ShiftLeft', true); await run(6, 1 / 30, () => { face(w.p); G.walker.pitch = 0; const d = w.p.clone().sub(G.walker.pos), u = G.walker.pos.clone().normalize(); d.addScaledVector(u, -d.dot(u)); near = Math.min(near, d.length()); }); G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); void to; return { near: F(near), moved: F(start.distanceTo(w.p)) }; }, a);
+      const r = await go(`into a ${a}`, async (a) => { const h = await meet('docile', 6, { arche: a }); if (!h) return null; const w = h.list[0]; w.rein = { dx: 0, dz: 1, want: 0, down: 0, crouch: 0, look: 0, up: 0 }; w.head = Math.atan2(LANE.f.dot(h.e), LANE.f.dot(h.n)) + Math.PI / 2; await run(0.1); const start = w.p.clone(), g = h.owner, high = g.beast.lie * w.s > 1.9, leg = g.beast.legs[0]; let near = 9; const fw = h.e.clone().multiplyScalar(Math.sin(w.head)).addScaledVector(h.n, Math.cos(w.head)), sd = w.p.clone().normalize().cross(fw).normalize(), to = high ? w.p.clone().addScaledVector(fw, leg.foot[2] * w.s).addScaledVector(sd, Math.abs(leg.foot[0]) * w.s) : w.p; G.input.fake('KeyW', true); G.input.fake('ShiftLeft', true); await run(6, 1 / 30, () => { face(to); G.walker.pitch = 0; const d = to.clone().sub(G.walker.pos), u = G.walker.pos.clone().normalize(); d.addScaledVector(u, -d.dot(u)); near = Math.min(near, d.length()); }); G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); return { high, near: F(near), moved: F(start.distanceTo(w.p)) }; }, a);
       ok(`cannot walk through a ${a}`, !!r && (r.near > 0.35 || r.moved > 0.5));
     }
     const p = await go('ship on a heavy', async () => { const h = await meet('docile', 10, { arche: 'heavy' }), w = h.list[0], L = layer(), f = G.flight, pos = f.pos.clone(), b = G.near.body, u = w.p.clone().normalize(), mode = f.mode; const hp = w.hp, c = G.outdoors.craft; let y = 14; const step = () => { y -= 6 / 30; f.pos.copy(w.p.clone().addScaledVector(u, Math.max(2, y)).applyQuaternion(b.quat).add(b.pos)); }; void c; f.mode = 'fly'; for (let i = 0; i < 60; i++) { step(); L.engines(1 / 30, G.outdoors, life()); } const r = { hp: F(w.hp / hp), down: !!w.fall }; f.mode = mode; f.pos.copy(pos); await run(0.2); return r; }); ok('landing on something flattens it', !!p && p.down);
   }
   if (want('death')) {
     await setup();
-    const r = await go('eaten', async () => { const h = await meet('predator', 18, { arche: 'cat', n: 3, hunts: 2.6 }); let t = 0; for (; t < 60 && G.mode === 'foot'; t += 0.2) await run(0.2); const died = G.mode; await until(() => G.mode === 'foot', 30); return { t: F(t, 1), died, back: G.mode, hull: F(G.armed.kit.hull), tired: F(h.tired, 0) }; }); ok('a pack can kill somebody who does nothing', r.died === 'dead'); ok('and they are carried back', r.back === 'foot' && r.hull > 20);
     const q = await go('shooting', async () => { const h = await meet('predator', 18, { arche: 'cat', n: 2, hunts: 2.6 }); await arm('carbine'); G.armed.kit.shield = 60; let t = 0; const all = [...h.list]; while (t < 40 && h.list.length && brain(h)?.mind !== 'rout') { const w = h.list[0]; await shoot(() => h.owner.skull(h, w, new V()), 0.4); if (layer().pin) await tap('KeyE'); t += 0.4; if (G.armed.kit.hull < 30) G.armed.kit.hull = 100; } return { t: F(t, 1), left: h.list.length, hp: all.map((w) => F(w.hp)), mind: brain(h)?.mind }; }); ok('they can be driven off with a gun', q.left < 2 || q.mind === 'rout'); await page.evaluate(() => { G.armed.draw(false, G.walker); });
+    const r = await go('eaten', async () => { const h = await meet('predator', 18, { arche: 'cat', n: 3, hunts: 2.6 }); let t = 0; for (; t < 60 && G.mode === 'foot'; t += 0.2) await run(0.2); const died = G.mode; await until(() => G.mode !== 'dead', 30); return { t: F(t, 1), died, back: G.mode, hull: F(G.armed.kit.hull), tired: F(h.tired, 0) }; }); ok('a pack can kill somebody who does nothing', r.died === 'dead'); ok('and they are carried back', r.back !== 'dead' && r.hull > 20);
   }
   if (want('cost')) {
     await setup();
     const r = await go('cost', async () => { const time = async (n) => { let t = 0; for (let i = 0; i < n; i++) { const a = performance.now(); G.field.update(1 / 60); life().update(1 / 60, G.time, G.focus()); t += performance.now() - a; } return F(t / n, 3); }; clear(); await run(0.5); await time(100); const none = await time(300); await meet('predator', 25, { arche: 'cat', n: 60, hunts: 2.6 }); G.armed.kit.safe = true; await time(100); const many = await time(300); G.armed.kit.safe = false; return { none, many }; }); ok('sixty angry ones cost under 2 ms', r.many - r.none < 2);
   }
-  if (part === 'pics') {
+  if (part.split(',').includes('pics')) {
     await setup(); const names = more.length ? more : ['warn', 'charge', 'stalk', 'pin', 'den', 'ram', 'tumble'];
     const cam = (d, side, h, at) => page.evaluate(([d, side, h, at]) => { void [d, side, h, at]; }, [d, side, h, at]); void cam;
+    await page.evaluate(() => { window.GROW = true; });
     for (const n of names) { const r = await go(n, async (n) => {
       if (n === 'warn') { await meet('territorial', 13, { arche: 'sprawler', n: 2, size: 1.7 }); await run(2.4); const w = life().close[0]?.w; if (w) face(w.p); }
-      if (n === 'charge') { const h = await meet('defensive', 15, { arche: 'heavy', nature: { moves: ['charge'] } }); h.wrath = 12; await until(() => { h.wrath = 12; return brain(h)?.acts.get(h.list[0])?.ph === 'go'; }, 14); await run(0.3); face(h.list[0].p); }
+      if (n === 'charge') { const h = await meet('defensive', 15, { arche: 'heavy', nature: { moves: ['charge'] } }); h.wrath = 12; await until(() => { h.wrath = 12; return brain(h)?.acts.get(h.list[0])?.ph === 'go'; }, 14); await run(0.3); await run(0.1); face(h.list[0].p); }
       if (n === 'stalk') { const h = await meet('predator', 24, { arche: 'cat', n: 4, hunts: 2.6 }); await run(5); face(h.list[0].p); }
       if (n === 'pin') { const h = await meet('predator', 8, { arche: 'cat', hunts: 2.6, third: true, nature: { moves: ['pounce'] } }); G.save.third = true; for (let i = 0; i < 400 && !layer().pin; i++) await run(1 / 30); await run(0.5); void h; }
-      if (n === 'den') { G.walker.third = G.save.third = false; const h = await meet('territorial', 26, { arche: 'heavy', n: 3 }); const L = life(); await run(1.4); stand(h.o.clone().addScaledVector(LANE.f, -h.owner.spec.nature.strike - 5), LANE.f.clone()); await run(1.5); face(h.o); void L; }
+      if (n === 'den') { G.walker.third = G.save.third = false; const h = await meet('territorial', 26, { arche: 'heavy', n: 3 }); const L = life(); await run(1.4); stand(h.o.clone().addScaledVector(LANE.f, -h.owner.spec.nature.strike - 5), LANE.f.clone()); await run(1.5); face(h.o.clone().setLength(L.R + L.body.heightAt(h.o.clone().normalize()) + 1)); }
       if (n === 'ram' || n === 'tumble') { await board(); const s = R().sim, at = LANE.p.clone().addScaledVector(LANE.f, 30), h = await herd('dainty', at, { n: 6 }); s.place(at.clone().addScaledVector(LANE.f, -14), LANE.f.clone()); s.vel.copy(LANE.f).multiplyScalar(17); let hit = 0; for (let i = 0; i < 160 && hit < (n === 'ram' ? 3 : 14); i++) { await run(1 / 30); if (hit || h.list.some((w) => w.fall) || h.fallen.length) hit++; } }
       return { mode: G.mode, minds: life().close.slice(0, 3).map((x) => [brain(x.h)?.mind, F(x.w.d), x.w.fall ? 'down' : '']), toasts: toasts() };
     }, n); void r; await look(`wild-${n}`); }

@@ -178,6 +178,8 @@ export class Ground extends Species {
     if (!N || N.kind === 'docile' || N.kind === 'skittish' || N.kind === 'scavenger' || h.d > 90) { h.until = 0; this.run(h, h.x(me), h.z(me), h.rng.range(7, 11)); }
   }
   private hurt(h: Herd, w: Beastie, damage: number, dir: THREE.Vector3): Wound {
+    // Anything that goes looking for trouble has the hide for it.
+    if (this.spec.nature?.bold) damage /= 1.8;
     const { spec, life } = this, rng = h.rng, x = dir.dot(h.e), z = dir.dot(h.n), up = dir.dot(h.dir), wound = { name: this.name, size: w.s * spec.g.T, down: false }, push = clamp((damage * 0.11) / Math.pow(w.s, 1.3), 0.3, 12);
     w.hp -= damage;
     w.flinch = 1;
@@ -212,6 +214,8 @@ export class Ground extends Species {
   wild(at: THREE.Vector3, r: number, cb: (h: Herd, w: Beastie) => void) { for (const h of this.herds) if (h.d < r + 80 || h.d > 1e8) for (const w of h.list) if (w.seen && w.hide < 0.4 && w.p.distanceTo(at) < r) cb(h, w); }
   /** A comfortable walk, metres a second. */
   get pace() { return this.walk; }
+  /** Whether there is anything to see of them yet. */
+  get drawn() { return !!(this.near || this.mid || this.far); }
   /** The good mesh, if it has been grown yet. */
   get mesh(): THREE.BufferGeometry | null { return this.near?.mesh.geometry ?? null; }
   /** Out of the group, and into somebody else's hands. */

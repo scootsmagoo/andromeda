@@ -23,8 +23,10 @@ jobs:
       - run: BASE=http://localhost:5100/ SKY=small ENGINE=webkit SHOTS=out/safari node tools/shot.mjs tools/looks-same.mjs 2>&1 | tee out-safari.log || true
         timeout-minutes: 7
         continue-on-error: true
-      - run: mkdir -p out && cp out-*.log vite.log out/ || true
-        if: always()
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: look, path: out }
+      # Small copies go with the run as notes, which can be read without downloading anything.
+      - if: always()
+        run: |
+          for e in chrome safari; do echo "::notice title=$e.log::$(head -c 9000 out-$e.log | base64 | tr -d '\n')"; done
+          for e in chrome; do for f in out/$e/*.png; do sips -Z 720 -s format jpeg -s formatOptions 50 $f --out s.jpg > /dev/null; echo "::notice title=$e-$(basename $f .png).jpg::$(base64 -i s.jpg | tr -d '\n')"; done; done
+      - if: always()
+        run: for e in safari; do for f in out/$e/*.png; do sips -Z 720 -s format jpeg -s formatOptions 50 $f --out s.jpg > /dev/null; echo "::notice title=$e-$(basename $f .png).jpg::$(base64 -i s.jpg | tr -d '\n')"; done; done

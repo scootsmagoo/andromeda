@@ -8,7 +8,7 @@ export default async (page, shot, base, args) => {
   for (const what of args) {
     const at = await page.evaluate(([w, n]) => (window.at = window.dev.claim(w, n)), [what, +(process.env.NTH ?? 0)]); console.log(what, at && [at.name, at.town, at.style, at.r].join(' ')); if (!at) continue;
     // Prisms and what they cost, for each block of the quarter against the ones outside it.
-    console.log(await page.evaluate(() => { const L = window.dev.city.layout, cost = (o) => o.vols.reduce((s, v) => s + (v.n === 20 ? (v.skin > 23 ? 10 : 24) : v.n) * 8, 0), out = [], say = (o) => `${o.vols.length}/${Math.round(cost(o) / 1000)}k`; let own = '', other = ''; const q = at.r + 1;
+    console.log(await page.evaluate(() => { const L = window.dev.city.layout, cost = (o) => o.vols.reduce((s, v) => s + (v.skin > 39 ? (v.n === 20 && v.hx >= 3.2 ? 20 : v.n > 6 ? 10 : v.n) * 4 : (v.n === 20 ? 24 : v.n) * 8), 0), out = [], say = (o) => `${o.vols.length}/${Math.round(cost(o) / 1000)}k`; let own = '', other = ''; const q = at.r + 1;
       for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) { const o = L.block(at.face, at.cx + i, at.cy + j); if (!o) continue; if (o.zone?.enclave) own += say(o) + ' '; else if (o.kind === 'built') other += say(o) + ' '; } return `prisms/triangles  own: ${own}\n   others: ${other}`; }));
     if (process.env.COST) console.log(await page.evaluate(async () => {
       // What each kind of street thing costs in points, and how many there are, in the tile the heart is in.

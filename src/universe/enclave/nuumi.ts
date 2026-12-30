@@ -2,7 +2,7 @@ import { clamp } from '../../core/math';
 import type { Rng } from '../../core/rng';
 import { Skin, type Block } from '../cityvol';
 import type { EnclaveForm } from './index';
-import { Kin, ahead, facing, front, gates, laid, middle, noted, pick4, spanOf, strung, swap, type Plot, type Rect } from './weave';
+import { Kin, ahead, facing, front, gates, middle, noted, pick4, spanOf, strung, swap, type Plot, type Rect } from './weave';
 
 /**
  * Nuumi houses are grown from the dark half of a locked world: stalks to live in, caps to keep the sun off the street,
@@ -24,7 +24,7 @@ function mooncap(p: Kin, x: number, z: number, r: number, h: number, a: number, 
   p.spun(x, z, [[r * 1.12, 0], [r, 1.2], [r * 0.9, h + 0.6]], S.Stem);
   cap(p, x, z, h, r * over, r * 0.86, g.weighted([['broad', 4], ['bell', 3], ['point', 1.4]] as const));
   p.wall('x:nuumi-door', x, z, r * 1.02, a, 1.1, 0.35, 2.8);
-  if (trade && r > 3.6) for (const e of g.chance(0.6) ? [-1, 1] : [1]) p.wall('x:nuumi-shop', x, z, r * 1.0, a + e * Math.min(1.1, 3.6 / r), 1.35, 0.7, 2.7, true);
+  if (trade && r > 3.6) for (const e of g.chance(0.6) ? [-1, 1] : [1]) p.wall('x:nuumi-shop', x, z, r * 1.0, a + e * Math.min(1.1, 3.6 / r), 1.35, 0.44, 2.7, true);
 }
 /** Shelves of fungus up one stalk, a household on each. */
 function shelves(p: Kin, x: number, z: number, m: number, h: number, a: number) {
@@ -35,7 +35,7 @@ function shelves(p: Kin, x: number, z: number, m: number, h: number, a: number) 
     cap(p, x + Math.cos(b) * k, z + Math.sin(b) * k, Math.max(4.4, y), R, r * (last ? 0.76 : 0.98), last ? g.pick(['bell', 'point', 'broad'] as const) : 'flat');
   }
   p.wall('x:nuumi-door', x, z, r * 1.17, a, 1.1, 0.35, 2.8);
-  for (const e of [-1, 1]) p.wall('x:nuumi-shop', x, z, r * 1.17, a + e * Math.min(1.1, 3.9 / r), 1.35, 0.7, 2.7, true);
+  for (const e of [-1, 1]) p.wall('x:nuumi-shop', x, z, r * 1.17, a + e * Math.min(1.1, 3.9 / r), 1.35, 0.44, 2.7, true);
 }
 /** A terrace that something has grown on: a long low wall, brackets out over the pavement at two heights, a loaf of a roof. */
 function brackets(p: Kin, q: Plot, h: number) {
@@ -49,7 +49,7 @@ function brackets(p: Kin, q: Plot, h: number) {
     p.drum(bx, bz, R * 0.55, y, y + 0.4, S.Cap, 1.8); p.drum(bx, bz, R, y + 0.4, y + 0.85, S.Cap, 0.62);
   }
   const m = Math.max(1, Math.round(q.w / 2.1)), door = g.int(0, m - 1);
-  for (let i = 0; i < m; i++) { const t = ((i + 0.5) / m - 0.5) * 2 * q.w, X = x + dx * d + tx * t, Z = z + dz * d + tz * t; if (i === door) p.note('x:nuumi-door', X, Z, q.a, 1.1, 0.35, 2.8); else p.note('x:nuumi-shop', X, Z, q.a, 1.35, 0.7, 2.7, true); }
+  for (let i = 0; i < m; i++) { const t = ((i + 0.5) / m - 0.5) * 2 * q.w, X = x + dx * d + tx * t, Z = z + dz * d + tz * t; if (i === door) p.note('x:nuumi-door', X, Z, q.a, 1.1, 0.35, 2.8); else p.note('x:nuumi-shop', X, Z, q.a, 1.35, 0.44, 2.7, true); }
 }
 /** Bath house, hush hall, granary: a ball that has settled into the ground. */
 function puffball(p: Kin, x: number, z: number, R: number, a: number) {
@@ -120,7 +120,7 @@ export const nuumi: EnclaveForm = {
     }
     // Houses close the corners; the four sides stay open to the street.
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const cx = x + sx * (L.hx - 9), cz = z + sz * (L.hz - 9), a = facing(-sx, 0);
+      const cx = x + sx * (L.hx - 9.8), cz = z + sz * (L.hz - 9.8), a = facing(-sx, 0);
       shelves(p, cx, cz, 8.4, r.range(17, 26), sx * sz > 0 ? facing(0, sz) : facing(sx, 0));
       mooncap(p, cx - sx * 15.5, cz + sz * 2.6, 5, r.range(6, 9), facing(0, sz), 1.3); mooncap(p, cx + sx * 2.6, cz - sz * 15.5, 5, r.range(6, 9), facing(sx, 0), 1.3); mooncap(p, cx - sx * 11, cz - sz * 11, 3.4, r.range(4.5, 6), a, 1.5, false);
     }
@@ -139,7 +139,7 @@ export const nuumi: EnclaveForm = {
   fit(p, e, heart) {
     const { o, r } = p, lot = o.lot;
     swap(p, { tree: 'x:nuumi-shroom', bench: 'x:nuumi-seat', planter: 'x:nuumi-bed', kiosk: 'x:nuumi-stall', cart: 'x:nuumi-stall', hydrant: 'x:gone', cabinet: 'x:gone', parklet: 'x:nuumi-bed', bin: 'x:nuumi-jar', post: 'x:nuumi-jar' });
-    noted(p); gates(p, e, 'x:nuumi-gatepost', 'x:nuumi-gate', 8.4, 0.6); strung(p, 'x:nuumi-string', 7.4, 0.55);
+    noted(p); gates(p, e, 'x:nuumi-gatepost', 'x:nuumi-gate', 8.4, 0.5); strung(p, 'x:nuumi-string', 7.4, 0.55);
     // What is left of the ground grows by itself.
     const n = heart ? 90 : 70;
     for (let i = 0; i < n; i++) {
@@ -148,6 +148,5 @@ export const nuumi: EnclaveForm = {
       const [hx, hz, t, solid] = ({ 'x:nuumi-tuft': [0.7, 0.7, 0.8, false], 'x:nuumi-shroom': [0.22, 0.22, 2.5, true], 'x:nuumi-seat': [0.95, 0.35, 0.5, false], 'x:nuumi-jar': [0.35, 0.35, 1, true], 'x:nuumi-bed': [1.4, 0.45, 0.6, false] } as const)[k];
       p.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5708, true);
     }
-    laid(p, 'nuumi');
   },
 };

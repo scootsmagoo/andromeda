@@ -499,7 +499,8 @@ export class CityLayout {
     for (let pass = 0; pass < 2; pass++) {
       let moved = false;
       for (const v of o.vols) {
-        if (v.t <= y + 0.6 || v.b > y + 2.2) continue;
+        // Low leaves are pushed aside, not walked into.
+        if (v.t <= y + 0.6 || v.b > y + (v.skin === Skin.Crown ? 1 : 2.2)) continue;
         const k = v.taper === 1 ? 1 : lerp(1, v.taper, saturate((y + 1 - v.b) / (v.t - v.b)));
         const hx = v.hx * k, hz = v.hz * k, dx = px - v.x, dz = pz - v.z;
         if (Math.abs(dx) > hx * 1.2 + radius || Math.abs(dz) > hz * 1.2 + radius) continue;

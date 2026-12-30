@@ -25,6 +25,13 @@ export class Kin extends Pen {
   }
   /** Something belonging to the house last built, or to nobody if `free`. */
   note(k: Kind, x: number, z: number, a: number, hx: number, hz: number, t: number, solid = false, free = false) { NOTES.get(this.block)!.push({ k, x, z, a, hx, hz, t, solid, of: free ? 0 : this.mark }); }
+  /** Room for something `r` across that nobody has a claim on: no wall within it, no door or bridge foot. */
+  free(x: number, z: number, r: number) {
+    const { vols, lot } = this.block; if (x - r < lot[0] || x + r > lot[1] || z - r < lot[2] || z + r > lot[3]) return false;
+    for (const v of vols) if (v.b < 3 && (v.n > 4 ? Math.hypot(v.x - x, v.z - z) < v.hx * Math.max(1, v.taper) + r : Math.abs(v.x - x) < v.hx + r && Math.abs(v.z - z) < v.hz + r)) return false;
+    for (const n of NOTES.get(this.block)!) if (n.t > 0.2 && (n.solid || n.k.endsWith('door')) && Math.hypot(n.x - x, n.z - z) < Math.max(n.hx, n.hz) + r + 1.6) return false;
+    return true;
+  }
   /** On the wall of something round or square: `r` out from its middle. */
   wall(k: Kind, x: number, z: number, r: number, a: number, hx: number, hz: number, t: number, solid = false) { const [dx, dz] = ahead(a); this.note(k, x + dx * r, z + dz * r, a, hx, hz, t, solid); }
 }
@@ -59,9 +66,6 @@ export const middle = ([x0, x1, z0, z1]: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + 
 /** Same rule as zoning.ts: a square with its corners cut. */
 const within = (e: Enclave, cx: number, cy: number) => { const a = Math.abs(cx - e.cx), b = Math.abs(cy - e.cy); return Math.max(a, b) <= e.r && a + b <= e.r * 1.6; };
 
-/** Their own ground inside the pavements. Goes last, and only where towns are level. */
-export function laid(p: Plan, who: string) { if (p.o.site) { const { x, z, hx, hz } = middle(p.o.lot); p.put(`x:${who}-yard`, x, z, hx, hz, 0.045); } }
-
 /** Turns the town's own kerb things into theirs, in place: they stand clear of each other already. */
 export function swap(p: Plan, to: Partial<Record<FitKind, FitKind>>, tree = 0.22) {
   for (const f of p.out) { const k = to[f.k]; if (!k) continue; const was = f.k; f.k = k; if (k === 'x:gone') f.solid = false; else if (was === 'tree') { f.hx = f.hz = tree; f.t = 2.5; f.solid = true; } }
@@ -71,17 +75,17 @@ const across = (cy: number) => roadHalf(cy) + 10.2;
  * A gate over every street that leaves the quarter, just before the crossing: a post on each pavement at the kerb, and what joins them.
  * Each block sees to its own posts; the one on the low side hangs the rest.
  */
-export function gates(p: Plan, e: Enclave, post: Kind, span: Kind, h: number, r = 0.55) {
+export function gates(p: Plan, e: Enclave, post: Kind, span: Kind, h: number, r = 0.5) {
   const { o } = p;
   for (let side = 0; side < 4; side++) for (const end of [0, 1]) {
     const along = side < 2, s = side & 1, x1 = along ? (s ? 1 : -1) : 0, y1 = along ? 0 : s ? 1 : -1, ex = along ? 0 : end ? 1 : -1, ey = along ? (end ? 1 : -1) : 0;
     if (!within(e, o.cx + x1, o.cy + y1) || (within(e, o.cx + ex, o.cy + ey) && within(e, o.cx + x1 + ex, o.cy + y1 + ey))) continue;
-    const L = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rh = roadHalf(along ? o.cx + s : o.cy + s), t = (end ? 1 : -1) * (L / 2 - across((along ? o.cy : o.cx) + end)), q = (s ? 1 : -1) * (W / 2 - rh - 0.35 - r), a = along ? 0 : Math.PI / 2;
+    const L = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rh = roadHalf(along ? o.cx + s : o.cy + s), t = (end ? 1 : -1) * (L / 2 - across((along ? o.cy : o.cx) + end)), q = (s ? 1 : -1) * (W / 2 - rh - 0.2 - r), a = along ? 0 : Math.PI / 2;
     const x = along ? q : t, z = along ? t : q;
     for (const f of p.out) if (Math.abs(f.x - x) < f.hx + r + 0.8 && Math.abs(f.z - z) < f.hz + r + 0.8) { f.k = 'x:gone'; f.solid = false; }
     // Turned so that its local x points out over the road.
     p.put(post, x, z, r, r, h, true, a + (s ? 0 : Math.PI));
-    if (s) p.put(span, along ? W / 2 : t, along ? t : W / 2, rh + 0.35 + r, 0.4, h, false, a);
+    if (s) p.put(span, along ? W / 2 : t, along ? t : W / 2, rh + 0.2 + r, 0.4, h, false, a);
   }
 }
 /** Lines strung from lamp post to lamp post over the narrower streets, by the block on the low side. */

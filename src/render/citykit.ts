@@ -11,8 +11,8 @@ import { patchLit, type LitUniforms } from './lit';
  * number of sides, with a parapet round the roof; the pixel shader dresses it as stone, glass or scrap.
  */
 export const SEG = 24;
-/** The same for round things that never have a parapet, of which the peoples' quarters are full: a third of the triangles. */
-export const BARE = 20;
+/** The same without the bands of a parapet, for surfaces that never have one, of which the peoples' quarters are full: half the triangles or fewer. Round ones, small round ones, boxes, six-sided ones. */
+const BARE = 20, BUD = 10, BOX = 104, HEX = 106;
 
 /** x: angle, y: level (0 foot, 1 outer rim, 2 inner rim, 3 roof, 4 its middle; 5 and 6 are a plain roof, 7 and 8 the underside), z: middle of its segment, w: wall, top, inside or underside. */
 function prism(seg: number, plain: boolean, bare = false): THREE.BufferGeometry {
@@ -42,7 +42,7 @@ uniform vec2 uReach; uniform float uGrow;
 varying vec4 vF; varying vec4 vG; varying vec4 vT; varying vec3 vTan; flat varying vec4 vI, vCut, vHole, vScar;
 vec3 cvP, cvN, cvT;
 void cityVert() {
-  float sides = floor(aS.z / 32.0), skin = aS.z - sides * 32.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
+  float sides = floor(aS.z / 64.0), skin = aS.z - sides * 64.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
   vec3 X = aX.xyz, Z = aZ.xyz, U = normalize(cross(X, Z));
   float hx = aX.w, hz = aZ.w;
   float dist = length((modelViewMatrix * vec4(aPos.xyz, 1.0)).xyz);
@@ -53,7 +53,7 @@ void cityVert() {
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
-  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin >= 18.0;
+  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0 || skin > 39.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   bool under = lev > 6.5;
 ${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
@@ -96,7 +96,7 @@ ${FACADE_GLSL}
 ${KIN_GLSL}
 ${RUIN_FRAG}
 void skinBody(vec3 vp, vec3 N) {
-  float sides = floor(vI.y / 32.0); int sk = int(vI.y - sides * 32.0 + 0.5); float seed = vI.x, y = vF.y, u = vF.x;
+  float sides = floor(vI.y / 64.0); int sk = int(vI.y - sides * 64.0 + 0.5); float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
   float fp = 0.5 * (max(fw.x, fw.y) + sqrt(fw.x * fw.y)), dist = length(vp);
   vec3 q = vp - uPC, up = normalize(q); float mu = dot(up, uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu);
@@ -106,7 +106,7 @@ void skinBody(vec3 vp, vec3 N) {
   float near = 1.0 - smoothstep(0.05, 0.4, fp);
 
   if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.05, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
-  if (sk > 23) { kinSkin(sk, seed, y, u, fw, fp, dist, mu, night, near, vp, V, T, up, N, d0, d1, d2); return; }
+  if (sk > 39) { kinSkin(sk, seed, y, u, fw, fp, dist, mu, night, near, vp, V, T, up, N, d0, d1, d2); return; }
   if (vF.w > 2.5) {
     // Soffits: boarded, with lamps let into them.
     vec2 g = vG.xy / 2.4, c = (fract(g) - 0.5) * 2.4; float w = max(fp, 0.02), seam = clamp((0.035 - abs(abs(c.x) - 1.2)) / w + 0.5, 0.0, 1.0) * near;
@@ -434,13 +434,14 @@ export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, f
 }
 
 type Kit = { mat: THREE.Material; depth: THREE.Material };
-const SEGS = [4, 6, 8, 24, BARE] as const;
+const SEGS = [4, 6, 8, 24, BARE, BUD, BOX, HEX] as const;
+type Seg = (typeof SEGS)[number];
 /** Collects prisms for one tile. */
 export class PrismBag {
-  private lists: Record<4 | 6 | 8 | 24 | 20, number[]> = { 4: [], 6: [], 8: [], 24: [], 20: [] };
+  private lists: Record<Seg, number[]> = { 4: [], 6: [], 8: [], 24: [], [BARE]: [], [BUD]: [], [BOX]: [], [HEX]: [] };
   /** Small fittings make do with fewer sides. */
   constructor(private trim: boolean) {}
-  private bufs: Partial<Record<4 | 6 | 8 | 24 | 20, THREE.InstancedInterleavedBuffer>> = {};
+  private bufs: Partial<Record<Seg, THREE.InstancedInterleavedBuffer>> = {};
   /** How many of each there are so far. */
   mark(): number[] { return SEGS.map((s) => this.lists[s].length / 20); }
   /** Takes out what was put in between two marks. */
@@ -453,12 +454,13 @@ export class PrismBag {
     });
   }
   get size() {
-    return (this.lists[4].length + this.lists[6].length + this.lists[8].length + this.lists[24].length + this.lists[BARE].length) / 20;
+    return SEGS.reduce((n, s) => n + this.lists[s].length, 0) / 20;
   }
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
-    const bare = n === 20 && skin >= Skin.Cap;
-    this.lists[n === 4 || n === 6 || n === 8 ? n : bare ? BARE : 24].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 && !bare ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
+    // Bark, caps and leaves with eight sides are only round things that are small.
+    const kin = skin >= Skin.Cap, round = n > 8 || (n === 8 && kin && skin !== Skin.Cabin && skin !== Skin.Glow && skin !== Skin.Comb), seg: Seg = kin ? (round ? (n === 8 || hx < 3.2 ? BUD : BARE) : n === 4 ? BOX : n === 6 ? HEX : 8) : n === 4 || n === 6 || n === 8 ? n : 24;
+    this.lists[seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 64 * (round ? (kin ? BARE : SEG) : n), (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */
   meshes(m: Kit, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {
@@ -468,7 +470,7 @@ export class PrismBag {
       if (!data.length) continue;
       const buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
       for (const plain of this.trim ? [true] : [false, true]) {
-        const src = shape(plain && !this.trim && seg >= 20 ? seg / 2 : seg, plain), g = new THREE.InstancedBufferGeometry();
+        const src = shape(plain && !this.trim && (seg === 24 || seg === BARE) ? seg / 2 : seg, plain), g = new THREE.InstancedBufferGeometry();
         g.index = src.index;
         for (const k of SHARED) g.setAttribute(k, src.getAttribute(k));
         ['aPos', 'aX', 'aZ', 'aS', 'aT'].forEach((k, i) => g.setAttribute(k, attrs[i]!));
@@ -489,7 +491,7 @@ export const SHARED = ['aV', 'position', 'normal'];
 const shapes = new Map<number, THREE.BufferGeometry>();
 export const shape = (seg: number, plain: boolean) => {
   const k = seg * 2 + (plain ? 1 : 0);
-  return shapes.get(k) ?? shapes.set(k, prism(seg, plain, seg === BARE)).get(k)!;
+  return shapes.get(k) ?? shapes.set(k, prism(seg > 100 ? seg - 100 : seg, plain, seg === BARE || seg === BUD || seg > 100)).get(k)!;
 };
 
 /** Frees a tile's own buffers and leaves the shared prism alone. */

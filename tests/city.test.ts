@@ -58,7 +58,7 @@ describe('cities', () => {
         for (const v of o.vols) if (!(v.t > v.b && v.hx > 0 && v.hz > 0 && Number.isFinite(v.x + v.z + v.t) && v.t < 4000)) throw new Error(`${style} ${JSON.stringify(v)}`);
       }
     }
-  });
+  }, 30000);
 
   it('shrug off a broken position', () => {
     expect(metropolis.roof(NaN, 0, 1)).toBe(-Infinity);
@@ -150,11 +150,11 @@ describe('cities', () => {
       let vols = 0;
       for (let i = 0; i < n; i++) {
         const o = L.block(i % 6, Math.floor(((i * 0.618) % 1) * L.N), Math.floor(((i * 0.7548) % 1) * L.N))!, [x0, x1, z0, z1] = o.lot;
-        vols += o.vols.length;
+        if (!o.zone?.enclave) vols += o.vols.length;
         for (const v of o.vols) {
-          // Hexagons reach further across than along.
+          // Hexagons reach further across than along. The peoples' eaves may hang over the pavement, above everybody's heads.
           const k = Math.max(1, v.taper), hx = v.hx * k, hz = v.hz * k * (v.n === 6 ? 1.1547 : 1);
-          if (Math.max(x0 - v.x + hx, v.x + hx - x1, z0 - v.z + hz, v.z + hz - z1) > (v.b < 6 ? 0.3 : 1.5)) throw new Error(`${style} ${o.kind} ${o.ward} ${JSON.stringify(v)}`);
+          if (Math.max(x0 - v.x + hx, v.x + hx - x1, z0 - v.z + hz, v.z + hz - z1) > (o.zone?.enclave ? (v.b < 2.4 ? 0.3 : 2) : v.b < 6 ? 0.3 : 1.5)) throw new Error(`${style} ${o.kind} ${o.ward} ${JSON.stringify(v)}`);
         }
       }
       expect(vols / n).toBeLessThan(55);

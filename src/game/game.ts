@@ -382,7 +382,7 @@ export class Game {
     this.field.arena = () => this.others.arena;
     this.others.more = this.field.quarry;
     this.homes.taken = (p) => this.field.taken(p, 90);
-    this.flight.shun = (n, dir) => this.near?.body === n && this.field.taken(V().copy(dir).multiplyScalar(n.def.radius), this.ship.radius + 4);
+    this.flight.shun = (n, dir) => this.near?.body === n && (this.field.taken(V().copy(dir).multiplyScalar(n.def.radius), this.ship.radius + 4) || this.field.bouldery(dir, this.ship.radius));
     this.way = new Wayfinder(this, root);
     this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat);
     this.locals.guests = () => [...this.saga.guests(), ...this.hands.seekers()];

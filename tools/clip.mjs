@@ -57,11 +57,19 @@ export default async (page, shot, base, args) => {
       G.world.draw = draw; const c = {}; for (const b of bad) { const k = b.replace(/ \d+: /, ' ').replace(/ at .*/, ''); c[k] ??= { n: 0, at: b }; c[k].n++; } return { bad: c, longestStill: +(slow / 30).toFixed(1), frames, worst: +worst.toFixed(0), walkerMs: +(ms / frames).toFixed(3) };
     };
   });
+  /** Where a town stops and the land begins, at some bearing from its middle. */
+  const edge = (turn) => go(`edge ${turn}`, async (turn) => {
+    const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { Seat } = await import('/src/render/seat.ts');
+    if (!window.TOWN) { for (const s of [G.world.sys.star, ...starsNear(G.world.sys.star.pos, 90)]) { const y = generateSystem(s); if (!y.planets.some((p) => p.cities.length)) continue; if (s.seed !== G.world.sys.star.seed) G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => q.city && /^[pc]\d/.test(q.key)); if (!m) continue; G.travel(m.key, 'appear'); await until(() => G.flight.mode === 'landed', 30); await tap('KeyE'); await until(() => G.mode === 'foot', 12); window.TOWN = m.name; break; } }
+    if (G.mode !== 'foot') return { built: false, mode: G.mode }; const B = G.walker.on.body, T = B.terrain, d = G.walker.pos.clone().normalize(), C = T.cityAt(d.x, d.y, d.z, 1.6), m = new V(C.x, C.y, C.z), e = new V(0, 1, 0).cross(m).normalize(), f = m.clone().cross(e); let at = null;
+    for (let r = 100; r < 20000; r += 15) { const q = m.clone().multiplyScalar(B.def.radius).addScaledVector(e, Math.cos(turn) * r).addScaledVector(f, Math.sin(turn) * r).normalize(); if (T.reach(C, q.x, q.y, q.z) > 0.96) { at = q; break; } }
+    hour(B, at, 0.6); const p = at.clone().multiplyScalar(B.def.radius); stand(p, level(m.clone().multiplyScalar(B.def.radius).sub(p), p)); await run(6); window.S = { radius: 46 }; window.P = null; window.SEAT = new Seat(B, at, B.heightAt(at), 0); return { built: true, town: TOWN };
+  }, +turn);
   for (const kind of args.length ? args : DRY) {
-    const [k, nth] = kind.split(':'), r = await go(k, async ([k, nth]) => { const r = await site(k, { nth: +(nth ?? 0) }); if (window.P) await until(() => P.ready !== false && !P.work?.length && (P.work?.idle ?? true), 25); await run(1.5); return r; }, [k, nth]);
+    const [k, nth] = kind.split(':'), r = k === 'edge' ? await edge(nth ?? 0) : await go(k, async ([k, nth]) => { const r = await site(k, { nth: +(nth ?? 0) }); if (window.P) await until(() => P.ready !== false && !P.work?.length && (P.work?.idle ?? true), 25); await run(1.5); return r; }, [k, nth]);
     if (!r?.built) { ok(`${k} is there`, false); continue; }
     await look(`clip-${k}-look`);
-    const m = await go(`${k} map`, async () => { const { Seat } = await import('/src/render/seat.ts'); const seat = P.seat ?? new Seat(G.world.nearest, S.dir, S.h, S.turn); const crowd = new Set(); P.crowd?.group?.traverse?.((o) => crowd.add(o)); window.SEAT = seat; return clip(seat, S.radius + 6, G.walker.on, { skip: (m) => crowd.has(m) }); });
+    const m = await go(`${k} map`, async () => { const { Seat } = await import('/src/render/seat.ts'); const seat = !P && window.SEAT && !S.dir ? SEAT : P?.seat ?? new Seat(G.world.nearest, S.dir, S.h, S.turn); const crowd = new Set(); P?.crowd?.group?.traverse?.((o) => crowd.add(o)); window.SEAT = seat; return clip(seat, S.radius + 6, G.walker.on, { skip: (m) => crowd.has(m) }); });
     await shot(`clip-${k}`); await page.evaluate(() => document.getElementById('clipmap')?.remove());
     ok(`${k}: ${m.through} walked through, ${m.unseen} unseen`, m.through < 12 && m.unseen < 12);
     if (!process.env.NOWALK) { const c = await go(`${k} charge`, (n) => charge(SEAT, S.radius + 4, n), k === 'cave' ? 2 : 8); ok(`${k}: nobody ends up in anything`, !Object.keys(c.bad ?? { x: 1 }).length); }

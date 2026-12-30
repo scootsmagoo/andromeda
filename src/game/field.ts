@@ -290,6 +290,9 @@ export class Field {
   /** Whether somebody would be building on top of a site. */
   taken(p: V3, r: number) { return this.near.some((s) => V().copy(s.dir).multiplyScalar(p.length()).distanceTo(p) < s.radius + r); }
 
+  /** Whether there are stones too big to set a ship of this size down on. */
+  bouldery(p: V3, r: number) { const b = this.body; return !!b && standing(b).list(V().copy(p).setLength(b.def.radius + b.heightAt(V().copy(p).normalize())), r * 0.7).some((s) => s.kind === 'rock' && s.h > 1.3); }
+
   /** Names in the air: system space. */
   sights(): Sight[] {
     const b = this.body, c = this.c, feet = c.feet;

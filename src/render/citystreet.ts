@@ -5,7 +5,7 @@ import type { Faction } from '../universe/civ';
 import { LAMPS, Skin, roadHalf, type Block, type CityLayout, type SkinId, type Vol } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
 import { folkOf } from '../universe/zoning';
-import { floorAt, onPath, streetPlan, type Fit } from '../universe/streetplan';
+import { floorAt, onPath, orphan, streetPlan, type Fit } from '../universe/streetplan';
 import { PrismBag, type KitUniforms } from './citykit';
 import { CitySigns } from './citysigns';
 import type { TreeSpot } from './citytrees';
@@ -127,7 +127,7 @@ export class CityStreet {
       } else if (f.k === 'sign') d.wayfinder(S, f, way);
       else if (f.k === 'pool') d.pool(f);
       else if (f.k === 'lamp') { d.lamp(style, 4.4, false); soup.glow(0, 3.7, 1, warm, 22, 17); }
-      else put(d, f, S);
+      else if (!folk || !orphan(o, f)) put(d, f, S);
       cuts.set(thingId(o, fi), { v0, v1: soup.points, b0, b1: bag.mark(), tree: spots.length > t0 ? spots[t0]! : null });
       if ((++n & 15) === 15) yield;
     }

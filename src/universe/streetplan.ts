@@ -4,6 +4,7 @@ import type { CityLook } from './citylook';
 import { civicForm } from './civic';
 import { FORMS } from './enclave';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
+import type { Vol } from './cityvol';
 
 /**
  * What stands on the pavements, squares, parks and yards of a block. Pure and seeded, so that what is
@@ -43,6 +44,12 @@ export function floorAt(o: Block, x: number, z: number): number {
   let h = 0;
   if (o.zone?.enclave) for (const v of o.vols) if (v.t < 1.5 && v.t > h && v.b <= h + 0.6 && Math.abs(x - v.x) <= v.hx && Math.abs(z - v.z) <= v.hz) h = v.t;
   return h;
+}
+/** Whether a thing that a people fixed to a house has lost the house: a door with nothing behind it, a rope with one end. */
+export function orphan(o: Block, f: Fit): boolean {
+  if (!o.intact || f.solid || f.k[1] !== ':') return false;
+  const at = (vs: readonly Vol[], x: number, z: number) => vs.some((v) => v.t > Math.min(f.t, 3) && v.t - v.b > 0.8 && v.b < Math.max(f.t, 1) && Math.abs(x - v.x) < v.hx + 0.7 && Math.abs(z - v.z) < v.hz + 0.7), c = Math.cos(f.a) * f.hx, s = Math.sin(f.a) * f.hx;
+  return (/\.over$/.test(f.k) ? [-1, 1] : [0]).some((e) => at(o.intact!, f.x + e * c, f.z + e * s) && !at(o.vols, f.x + e * c, f.z + e * s));
 }
 /** Angle whose front looks along a direction. */
 const toward = (dx: number, dz: number) => Math.atan2(-dx, dz);

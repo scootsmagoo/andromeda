@@ -8,12 +8,14 @@ vec4 hexes(vec2 p) {
   const vec2 s = vec2(1.0, 1.7320508); vec4 c = floor(vec4(p, p - vec2(0.5, 0.866)) / s.xyxy) + 0.5; vec4 h = vec4(p - c.xy * s, p - (c.zw + 0.5) * s);
   vec4 r = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, c.xy) : vec4(h.zw, c.zw + 0.5); vec2 a = abs(r.xy); return vec4(0.5 - max(dot(a, vec2(0.5, 0.8660254)), a.x), r.zw, atan(r.y, r.x));
 }
-/** Glazed tile: hexagons with a star in each, in the wall's own colour, its neighbour and white, gold in the joints. Returns colour, gloss in w. */
+/** Where one is in its hexagon, from the middle of it. */
+vec2 hexMid(vec2 p) { const vec2 s = vec2(1.0, 1.7320508); vec2 a = p - (floor(p / s) + 0.5) * s, b = p - (floor((p - vec2(0.5, 0.866)) / s) + 1.0) * s; return dot(a, a) < dot(b, b) ? a : b; }
+/** Glazed tile: hexagons with an eye in each, slit like their own, in the wall's own colour, its neighbour and white, gold in the joints. Returns colour, gloss in w. */
 vec4 glaze(vec2 p, vec3 c, float seed, float fp) {
-  vec4 h = hexes(p); float w = fp + 0.004, near = 1.0 - smoothstep(0.08, 0.5, fp), k = h1(h.yz * 2.0 + 60.0, seed), star = 0.5 + 0.5 * cos(h.w * 6.0), d = 0.5 - h.x;
+  vec4 h = hexes(p); float w = fp + 0.004, near = 1.0 - smoothstep(0.08, 0.5, fp), k = h1(h.yz * 2.0 + 60.0, seed), d = 0.5 - h.x; vec2 eye = hexMid(p) * vec2(1.0, 0.86);
   vec3 two = c.b > c.r ? vec3(0.02, 0.24, 0.26) : vec3(0.5, 0.18, 0.03), pale = vec3(0.74, 0.7, 0.58), gold = vec3(0.62, 0.38, 0.09);
-  float a = smoothstep(w, -w, d - mix(0.16, 0.31, star)), b = smoothstep(w, -w, d - 0.1), e = smoothstep(w, -w, h.x - 0.035), q = smoothstep(w, -w, abs(h.x - 0.09) - 0.016);
-  vec3 t = mix(c * (0.75 + 0.5 * k), two, step(0.72, k)); t = mix(t, pale, a); t = mix(t, c * 0.7, b); t = mix(t, pale * 0.9, q); t = mix(t, gold, e);
+  float a = smoothstep(w, -w, length(eye) - 0.245), b = smoothstep(w, -w, length(vec2(abs(eye.x) + 0.17, eye.y)) - 0.265), e = smoothstep(w, -w, h.x - 0.035), q = smoothstep(w, -w, abs(h.x - 0.09) - 0.016);
+  vec3 t = mix(c * (0.75 + 0.5 * k), two, step(0.72, k)); t = mix(t, pale, a); t = mix(t, c * 0.45, b); t = mix(t, pale * 0.9, q); t = mix(t, gold, e);
   return vec4(mix(mix(c, pale, 0.22), t, near), mix(0.35, 0.16, near));
 }
 /** Inside of an oval, soft by a pixel. */
@@ -79,7 +81,7 @@ void folkSkin(int sk, bool top, float u, float y, float H, float seed, vec2 fw, 
   if (sk == 26) {
     // Clay laid up by hand in the colours of the cliff it is meant to be, and round holes in it at odd heights, some with a painted lip.
     float n = run > 0.0 ? max(1.0, floor(run / 2.3 + 0.5)) : max(4.0, floor(6.2832 * max(vI.z, vI.w) / 2.6 + 0.5)), bw = run > 0.0 ? run / n : 0.0, ux = run > 0.0 ? (u + half_) / bw : atan(vG.y, vG.x) / 6.2832 * n + n; if (run <= 0.0) bw = 6.2832 * 0.5 * (vI.z + vI.w) / n;
-    float col = floor(ux), fh = 3.3, off = 1.25 * h1(vec2(col, 2.0 + side * 9.0), seed); vec2 q = vec2((fract(ux) - 0.5) * bw, 0.0); float ry = (ys - off) / fh, fl = floor(ry); q.y = (fract(ry) - 0.45) * fh; vec2 id = vec2(col + side * 40.0, fl); float a = h1(id, seed), b = h1(id + 17.0, seed), r = 0.42 + 0.22 * b, open = step(0.34, a) * step(0.0, fl) * step(q.y + (H - y), 1e3) * step(1.6, H - y) * step(0.9 + r, ys) * step(r + 0.35, bw * 0.5);
+    float col = floor(ux), fh = 3.3, off = 1.25 * h1(vec2(col, 2.0 + side * 9.0), seed); vec2 q = vec2((fract(ux) - 0.5) * bw, 0.0); float ry = (ys - off) / fh, fl = floor(ry); q.y = (fract(ry) - 0.45) * fh; vec2 id = vec2(col + side * 40.0, fl); float a = h1(id, seed), b = h1(id + 17.0, seed), r = 0.42 + 0.22 * b, open = step(0.34, a) * step(0.0, fl) * step(q.y + (H - y), 1e3) * step(1.6, H - y) * step((vG.z < 0.5 ? 3.1 : 0.9) + r, ys) * step(r + 0.35, bw * 0.5);
     vec2 hs = vec2(r, r * 1.22); float win = oval(q, hs, fw) * open, ring = max(oval(q, hs + 0.17, fw) * open - win, 0.0); vec3 pick_ = b < 0.3 ? vec3(0.6, 0.34, 0.03) : b < 0.55 ? vec3(0.03, 0.11, 0.38) : b < 0.75 ? vec3(0.52, 0.04, 0.07) : vec3(0.04, 0.26, 0.17);
     float lump = d0.r * 0.6 + d1.r * 0.4; vec3 wall = c * (0.74 + 0.42 * lump) * (0.92 + 0.16 * d2.r); wall *= 1.0 - 0.3 * smoothstep(0.52, 0.7, texture2D(uDetail, vec2(u / 3.1, y / 31.0) + seed).r) * near; gN = normalize(N + (T * (d0.g - 0.5) + up * (d0.b - 0.5)) * 0.5 + (T * (d2.g - 0.5) + up * (d2.b - 0.5)) * 0.22 * near);
     // Bands in the clay, running on from one storey into the next like beds in a rock face.
@@ -89,7 +91,7 @@ void folkSkin(int sk, bool top, float u, float y, float H, float seed, vec2 fw, 
   }
   // 23. Plaster as smooth as an egg, tile to shoulder height and under the roof, and tall six-sided windows with tile about them and a screen inside.
   float fh = HS / max(1.0, floor(HS / 4.1 + 0.5)), fl = floor(ys / fh), fy = ys - fl * fh, bw = run > 0.0 ? run / max(1.0, floor(run / 3.1 + 0.5)) : 3.1, ux = (u + (run > 0.0 ? half_ : 0.0)) / bw; vec2 id = vec2(floor(ux) + side * 40.0, fl), q = vec2((fract(ux) - 0.5) * bw, fy - fh * 0.52);
-  float a = h1(id, seed), open = step(0.25, a) * step(0.95, corner) * step(2.6, HS); vec2 hs = vec2(0.52, 1.12); float dw = max(abs(q.x) - hs.x, abs(q.x) * 0.62 + abs(q.y) - hs.y - 0.1), win = clamp(-dw / fp + 0.5, 0.0, 1.0) * open, about = clamp((0.3 - dw) / fp + 0.5, 0.0, 1.0) * open - win;
+  float a = h1(id, seed), open = step(0.25, a) * step(0.95, corner) * step(2.6, HS) * (vG.z < 0.5 ? step(0.5, fl) : 1.0); vec2 hs = vec2(0.52, 1.12); float dw = max(abs(q.x) - hs.x, abs(q.x) * 0.62 + abs(q.y) - hs.y - 0.1), win = clamp(-dw / fp + 0.5, 0.0, 1.0) * open, about = clamp((0.3 - dw) / fp + 0.5, 0.0, 1.0) * open - win;
   vec3 blue = s2 < 0.45 ? vec3(0.02, 0.13, 0.36) : s2 < 0.75 ? vec3(0.02, 0.25, 0.28) : vec3(0.45, 0.13, 0.03); vec4 t = glaze(dp / 0.62, blue, seed, fp / 0.62); float dado = (vG.z < 0.5 ? 1.0 - band(ys, 1.9 + 0.5 * s1, 1e3, fw.y) : 0.0), frieze = band(H - y, 0.25, 1.25, fw.y), tile = clamp(dado + frieze + max(about, 0.0), 0.0, 1.0);
   vec3 wall = c * (0.8 + 0.32 * d0.r) * (0.93 + 0.14 * d2.r); wall *= 1.0 - 0.22 * smoothstep(0.52, 0.7, d1.r) * near; float line = band(ys, 2.05 + 0.5 * s1, 2.17 + 0.5 * s1, fw.y) * step(vG.z, 0.5) + band(H - y, 1.35, 1.45, fw.y); wall = mix(wall, vec3(0.5, 0.3, 0.07), clamp(line, 0.0, 1.0)); wall = mix(wall, t.rgb, tile); gRo = mix(0.88, t.w + 0.12, tile); gN = normalize(N + (T * (d0.g - 0.5) + up * (d0.b - 0.5)) * 0.2);
   vec4 hx = hexes(q / 0.2); float screen = smoothstep(0.06 + fp, 0.1 + fp, hx.x) , show = 1.0 - smoothstep(0.03, 0.14, fp), pass = mix(0.55, screen, show), lit = step(0.4, h1(id + 31.0, seed)); vec2 in_ = q + ray * 0.35; float deep = clamp((hs.x - abs(in_.x)) / 0.15, 0.0, 1.0);

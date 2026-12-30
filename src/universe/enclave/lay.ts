@@ -75,11 +75,13 @@ export function gates(p: Plan, e: Enclave, kind: `x:${string}`, leg = 0.42) {
   for (const s of [-1, 1]) for (const q of [-1, 1]) for (const alongZ of [true, false]) {
     // The street on side `s`, and the end of it on side `q`.
     const nb: [number, number] = alongZ ? [o.cx + s, o.cy] : [o.cx, o.cy + s], past: [number, number] = alongZ ? [o.cx, o.cy + q] : [o.cx + q, o.cy];
+    // A public building on either side has pavements of its own.
+    const c = o.scheme?.civic, theirs = Object.values(c ?? {}).some((q) => q[0] === nb[0] && q[1] === nb[1]);
     if (!inside(e, ...nb) || inside(e, ...past)) continue;
     const line = (alongZ ? o.cx : o.cy) + (s > 0 ? 1 : 0), cross = (alongZ ? o.cy : o.cx) + (q > 0 ? 1 : 0), rh = roadHalf(line), W = alongZ ? o.lu : o.lv, D = alongZ ? o.lv : o.lu;
     const side = s * (W / 2 - rh - 0.18 - leg), end = q * (D / 2 - roadHalf(cross) - walkWidth(cross) - 2.2), x = alongZ ? side : end, z = alongZ ? end : side;
     p.out = p.out.filter((f) => f.k === 'signal' || Math.abs(f.x - x) > size(f)[0] + 1.6 || Math.abs(f.z - z) > size(f)[1] + 1.6);
-    p.put(kind, x, z, leg, leg, rh < 10 ? 1 : 0, true, alongZ ? along(s, 0) : along(0, s));
+    p.put(kind, x, z, leg, leg, rh < 10 && !theirs ? 1 : 0, true, alongZ ? along(s, 0) : along(0, s));
   }
 }
 /** Keeps from the usual kerb things only what will do for a quarter. */

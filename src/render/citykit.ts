@@ -13,17 +13,17 @@ import { patchLit, type LitUniforms } from './lit';
 export const SEG = 24;
 
 /** x: angle, y: level (0 foot, 1 outer rim, 2 inner rim, 3 roof, 4 its middle; 5 and 6 are a plain roof, 7 and 8 the underside), z: middle of its segment, w: wall, top, inside or underside. */
-function prism(seg: number, plain: boolean): THREE.BufferGeometry {
+function prism(seg: number, plain: boolean, bare = false): THREE.BufferGeometry {
   const p: number[] = [], idx: number[] = [], w = (Math.PI * 2) / seg, off = -w / 2 - (seg === 8 ? 0.1308997 : 0);
   const v = (a: number, l: number, m: number, k: number) => p.push(a, l, m, k) / 4 - 1;
   for (let i = 0; i < seg; i++) {
-    const a = off + i * w, b = a + w, m = a + w / 2, t = plain ? 5 : 1;
+    const a = off + i * w, b = a + w, m = a + w / 2, t = plain || bare ? 5 : 1;
     const bands = [[v(a, 0, m, 0), v(b, 0, m, 0), v(b, t, m, 0), v(a, t, m, 0)]];
-    if (!plain) bands.push([v(a, 1, m, 1), v(b, 1, m, 1), v(b, 2, m, 1), v(a, 2, m, 1)], [v(a, 2, m, 2), v(b, 2, m, 2), v(b, 3, m, 2), v(a, 3, m, 2)]);
+    if (!plain && !bare) bands.push([v(a, 1, m, 1), v(b, 1, m, 1), v(b, 2, m, 1), v(a, 2, m, 1)], [v(a, 2, m, 2), v(b, 2, m, 2), v(b, 3, m, 2), v(a, 3, m, 2)]);
     for (const c of bands) idx.push(c[0]!, c[1]!, c[2]!, c[0]!, c[2]!, c[3]!);
     // An underside for whatever hangs in the air. Seen only from close by.
     if (!plain) idx.push(v(m, 8, m, 3), v(b, 7, m, 3), v(a, 7, m, 3));
-    idx.push(v(m, plain ? 6 : 4, m, 1), v(a, plain ? 5 : 3, m, 1), v(b, plain ? 5 : 3, m, 1));
+    idx.push(v(m, t > 4 ? 6 : 4, m, 1), v(a, t > 4 ? 5 : 3, m, 1), v(b, t > 4 ? 5 : 3, m, 1));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(p), 4));
@@ -434,13 +434,15 @@ export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, f
 }
 
 type Kit = { mat: THREE.Material; depth: THREE.Material };
-const SEGS = [4, 6, 8, 24] as const;
+/** Sides of the shapes prisms are drawn with. A hundred more is the same without a parapet, for the peoples' roofs, which have none: half the work. */
+const SEGS = [4, 6, 8, 12, 24, 104, 106, 108, 112, 124] as const;
+type Seg = (typeof SEGS)[number];
 /** Collects prisms for one tile. */
 export class PrismBag {
-  private lists: Record<4 | 6 | 8 | 24, number[]> = { 4: [], 6: [], 8: [], 24: [] };
+  private lists = Object.fromEntries(SEGS.map((s) => [s, []])) as unknown as Record<Seg, number[]>;
   /** Small fittings make do with fewer sides. */
   constructor(private trim: boolean) {}
-  private bufs: Partial<Record<4 | 6 | 8 | 24, THREE.InstancedInterleavedBuffer>> = {};
+  private bufs: Partial<Record<Seg, THREE.InstancedInterleavedBuffer>> = {};
   /** How many of each there are so far. */
   mark(): number[] { return SEGS.map((s) => this.lists[s].length / 20); }
   /** Takes out what was put in between two marks. */
@@ -453,21 +455,22 @@ export class PrismBag {
     });
   }
   get size() {
-    return (this.lists[4].length + this.lists[6].length + this.lists[8].length + this.lists[24].length) / 20;
+    let n = 0; for (const s of SEGS) n += this.lists[s].length; return n / 20;
   }
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
-    this.lists[n === 5 ? 4 : n === 4 || n === 6 || n === 8 ? n : 24].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
+    const seg = n === 5 ? 4 : n === 4 || n === 6 || n === 8 || n === 12 ? n : 24, bare = !this.trim && skin >= 20 && (taper <= 0.965 || y1 - y0 <= 4.5 || Math.min(hx, hz) <= 3 || skin === 20 || skin === 21 || skin === 27);
+    this.lists[(bare ? seg + 100 : seg) as Seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */
   meshes(m: Kit, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {
     const out = { full: [] as THREE.Mesh[], plain: [] as THREE.Mesh[] };
-    for (const seg of [4, 6, 8, 24] as const) {
+    for (const seg of SEGS) {
       const data = this.lists[seg];
       if (!data.length) continue;
       const buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
       for (const plain of this.trim ? [true] : [false, true]) {
-        const src = shape(plain && !this.trim && seg === 24 ? 12 : seg, plain), g = new THREE.InstancedBufferGeometry();
+        const src = shape(plain && !this.trim && seg % 100 === 24 ? 12 : seg % 100, plain, seg > 100), g = new THREE.InstancedBufferGeometry();
         g.index = src.index;
         for (const k of SHARED) g.setAttribute(k, src.getAttribute(k));
         ['aPos', 'aX', 'aZ', 'aS', 'aT'].forEach((k, i) => g.setAttribute(k, attrs[i]!));
@@ -486,9 +489,9 @@ export class PrismBag {
 }
 export const SHARED = ['aV', 'position', 'normal'];
 const shapes = new Map<number, THREE.BufferGeometry>();
-export const shape = (seg: number, plain: boolean) => {
-  const k = seg * 2 + (plain ? 1 : 0);
-  return shapes.get(k) ?? shapes.set(k, prism(seg, plain)).get(k)!;
+export const shape = (seg: number, plain: boolean, bare = false) => {
+  const k = seg * 4 + (plain ? 1 : bare ? 2 : 0);
+  return shapes.get(k) ?? shapes.set(k, prism(seg, plain, bare)).get(k)!;
 };
 
 /** Frees a tile's own buffers and leaves the shared prism alone. */

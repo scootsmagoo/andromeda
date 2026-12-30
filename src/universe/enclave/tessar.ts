@@ -21,7 +21,7 @@ function cap(p: Pen, x: number, z: number, q: number, b: number, hue: Rgb, skin:
   p.hue = hue;
   if (kind === 'bowl') { const n = b + q * 0.42 * tall, t = n + q * 0.52 * tall; p.hue = tint(WALLS[0], 0.8); p.drum(x, z, q * 0.62, b, n, S.Solid, 0.7, 6); p.hue = hue; p.drum(x, z, q * 0.43, n, t, skin, 2.5, 6); if (q > 3) p.drum(x, z, q * 1.1, t, t + 0.18 + q * 0.04, S.Glaze, 1, 6); p.hue = WATER; p.drum(x, z, q * 0.98, t, t + 0.21 + q * 0.04, S.Water, 1, 6); return; }
   if (kind === 'lid') { p.drum(x, z, q, b, b + q * 0.5, skin, 0.7, 6); if (q > 2) { p.hue = GOLD; p.drum(x, z, q * 0.5, b + q * 0.5, b + q * 0.5 + 0.35, S.Lamp, 1, 6); p.hue = hue; p.drum(x, z, q * 0.82, b + q * 0.5 + 0.35, b + q * 0.5 + 0.6, S.Glaze, 0.94, 6); } return; }
-  const h = q * 0.52 * tall; for (let i = 0; i < 3; i++) p.drum(x, z, q * [1.06, 0.84, 0.58][i]!, b + i * h * 0.86, b + i * h * 0.86 + h, skin, [0.72, 0.62, 0.3][i]!, 6); p.hue = GOLD; p.drum(x, z, q * 0.1 + 0.1, b + 2.7 * h, b + 2.7 * h + q * 0.36, S.Lamp, 0.4, 6);
+  const h = q * 0.52 * tall; for (let i = 0; i < 3; i++) p.drum(x, z, q * [1.06, 0.9, 0.66][i]!, b + i * h * 0.86, b + i * h * 0.86 + h, skin, [0.66, 0.56, 0.24][i]!, 6); p.hue = GOLD; p.drum(x, z, q * 0.1 + 0.1, b + 2.7 * h, b + 2.7 * h + q * 0.36, S.Lamp, 0.4, 6);
 }
 /** Tower that catches what wind there is and sends it down to the cellar. */
 function vent(p: Pen, x: number, z: number, w: number, b: number, t: number, r: Rng) {
@@ -86,14 +86,14 @@ function block(o: Block, r: Rng) {
   const p = new Pen(o, r), c = pave(o, p), dep = 10.5, l = inset(o.lot, dep + 0.4), lanes: Rect[] = [], plots: Rect[] = []; edge(o, p, r, dep);
   const I = inset(l, LANE); lanes.push([l[0], l[1], l[2], I[2]], [l[0], l[1], I[3], l[3]], [l[0], I[0], I[2], I[3]], [I[1], l[1], I[2], I[3]]);
   // Cut, and cut again, until what is left is the size of a family.
-  const cut = (q: Rect, first: boolean) => { const w = q[1] - q[0], d = q[3] - q[2], m = Math.max(w, d), g = (first ? 5.4 : LANE) / 2; if (m < 23 || (m < 30 && r.chance(0.4))) return void plots.push(q); const f = r.range(0.4, 0.6); if (w > d) { const x = q[0] + w * f; lanes.push([x - g, x + g, q[2], q[3]]); cut([q[0], x - g, q[2], q[3]], false); cut([x + g, q[1], q[2], q[3]], false); } else { const z = q[2] + d * f; lanes.push([q[0], q[1], z - g, z + g]); cut([q[0], q[1], q[2], z - g], false); cut([q[0], q[1], z + g, q[3]], false); } };
+  const cut = (q: Rect, first: boolean) => { const w = q[1] - q[0], d = q[3] - q[2], m = Math.max(w, d), g = (first ? 5.4 : LANE) / 2; if (m < 25 || (m < 32 && r.chance(0.4))) return void plots.push(q); const f = r.range(0.4, 0.6); if (w > d) { const x = q[0] + w * f; lanes.push([x - g, x + g, q[2], q[3]]); cut([q[0], x - g, q[2], q[3]], false); cut([x + g, q[1], q[2], q[3]], false); } else { const z = q[2] + d * f; lanes.push([q[0], q[1], z - g, z + g]); cut([q[0], q[1], q[2], z - g], false); cut([q[0], q[1], z + g, q[3]], false); } };
   cut(I, true); let open_ = 0;
   for (const q of plots) {
-    const { x, z, hx, hz } = mid(q), a = Math.min(hx, hz), k = o.vols.length > 780 ? r.range(0.5, 0.75) : r.next();
+    const { x, z, hx, hz } = mid(q), a = Math.min(hx, hz), k = o.vols.length > 560 ? r.range(0.5, 0.75) : r.next();
     if ((k < 0.14 || (!open_ && q === plots[plots.length - 1])) && open_ < 2) { open_++; p.next(); p.hue = tile(r); p.drum(x, z, 2.5, 0, 0.55, S.Glaze, 1, 6); p.hue = WATER; p.drum(x, z, 2.1, 0.3, 0.6, S.Water, 1, 6); p.hue = tint(WALLS[2], 0.9); p.drum(x, z, 0.5, 0, 2, S.Glaze, 0.7, 6); continue; }
     if (k < 0.5 && a > 7.6) court(p, x, z, hx, hz, r); else if (k < 0.7 && a > 4.6) { const n = Math.max(1, Math.round((Math.max(hx, hz) / a) * 0.8)), P = turn(hz > hx), L = Math.max(hx, hz); for (let i = 0; i < n; i++) { const [dx, dz] = P(((i + 0.5) / n - 0.5) * 2 * L, 0); hexhouse(p, x + dx, z + dz, Math.min(hx > hz ? L / n : hx, (hx > hz ? hz : L / n) / 1.1547) - 0.05, r.int(2, 5), r); } } else if (k < 0.8) stores(p, x, z, hx, hz, r); else if (Math.max(hx, hz) > 9) { const w = hx > hz ? 0 : 1, m = (w ? hz : hx) / 2; for (const s of [-1, 1]) house(p, x + (w ? 0 : s * (m + 0.05)), z + (w ? s * (m + 0.05) : 0), w ? hx : m - 0.05, w ? m - 0.05 : hz, r); } else house(p, x, z, hx, hz, r);
   }
-  for (const q of lanes) { p.next(); runnel(p, q); if (o.vols.length < 960) shade(p, q, r); } void c;
+  for (const q of lanes) { p.next(); runnel(p, q); if (o.vols.length < 760) shade(p, q, r); } void c;
 }
 
 /** Saltgate: the great inn. Two floors of rooms about a court a caravan can turn round in, four gates, water in the middle, and everything in the world for sale. */
@@ -137,10 +137,10 @@ function fit(p: Plan, e: Enclave, main: boolean) {
     const n = Math.max(1, Math.floor(w.half / 1.75)), door = r.int(0, n - 1), street = w.edge < 5;
     for (let i = 0; i < n; i++) {
       const at = ((2 * i + 1) / n - 1) * w.half, [x, z] = on(w, at, 0), k = r.next(), tight = w.edge < 1.6; if (!open(p, w, at, 1.3, tight ? Math.max(0.2, Math.min(1, w.edge)) : street ? 2 : 1.6, false)) continue;
-      if (i === door && r.chance(street ? 0.7 : 0.4)) { p.put('x:tessar.door', x, z, 1, 0.15, 2.9, false, w.a); continue; }
-      if (k < (street ? 0.55 : 0.13)) p.put('x:tessar.shopface', x, z, 1.45, 0.1, 2.9, false, w.a);
-      else if (k < 0.38 && !street) { const [cx, cz] = on(w, at, 0.5); if (open(p, w, at, 1.3, 3.2)) set(p, 'x:tessar.counter', cx, cz, 1.35, 0.42, 1.05, true, w.a, 0); }
-      else if (k < 0.55 && !tight) { const [cx, cz] = on(w, at, 0.42); set(p, r.pick(['x:tessar.seat', 'x:tessar.jars', 'x:tessar.jars'] as const), cx, cz, 1, 0.3, 0.6, false, w.a, 0); }
+      if (i === door && r.chance(street ? 0.7 : 0.34)) { p.put('x:tessar.door', x, z, 1, 0.15, 2.9, false, w.a); continue; }
+      if (k < (street ? (w.v.n === 6 ? 0.85 : 0.5) : 0.1)) p.put('x:tessar.shopface', x, z, 1.45, 0.1, 2.9, false, w.a);
+      else if (k < 0.3 && !street) { const [cx, cz] = on(w, at, 0.5); if (open(p, w, at, 1.3, 3.2)) set(p, 'x:tessar.counter', cx, cz, 1.35, 0.42, 1.05, true, w.a, 0); }
+      else if (k < 0.42 && !tight) { const [cx, cz] = on(w, at, 0.42); set(p, r.pick(['x:tessar.seat', 'x:tessar.jars', 'x:tessar.jars'] as const), cx, cz, 1, 0.3, 0.6, false, w.a, 0); }
       else if (k < 0.67) p.put('x:tessar.rug.trim', x, z, 0.8, 0.1, 2.9, false, w.a);
       else if (k < 0.76) p.put('x:tessar.sconce.trim', x, z, 0.2, 0.2, 2.6, false, w.a);
     }

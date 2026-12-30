@@ -31,3 +31,7 @@ fits({
 });
 /** A pipe has been let into most of the posts, since it was going that way. */
 LAMP_DRESS.forge = (d, h) => { const { g, r } = d; if (r.chance(0.5)) return; d.metal(dim(IRON, 1.1)); g.bend([[-0.16, 0, 0], [-0.16, h * 0.55, 0], [-0.16, h * 0.62, -0.25], [-0.16, h * 0.62, -0.55]], 0.055, 0.055, 6); g.turned(-0.16, h * 0.3, 0, [[0.09, 0], [0.09, 0.07]], 7); d.metal(d.brass); g.rod(-0.16, h * 0.62, -0.55, -0.16, h * 0.62 + 0.24, -0.55, 0.05, 0.07, 6); };
+fits({
+  /** Not a thing: only what light there is from something hot nearby. `hx` is how far it carries. */
+  heat(d, f) { d.g.glow(0, Math.max(1.5, f.t), 0, [1, 0.36, 0.08], 22 + f.hx * 1.6, f.hx); },
+});

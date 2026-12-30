@@ -153,6 +153,10 @@ export class Armed {
     }
     return this.fight;
   }
+  /** Shield on top of what the suit gives, for a while. */
+  padding = 0;
+  /** What the android has on. */
+  dress(scarf: readonly [number, number, number] | null, coat: readonly [number, number, number] | null) { this.android.dress(scarf, coat); }
   /** Puts it away and forgets the fight. */
   drop() {
     this.drawn = false;
@@ -187,7 +191,7 @@ export class Armed {
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     this.walker = w;
     const suit = this.purse().suit;
-    this.kit.plates = shieldRoom(suit); w.tank = jetTank(suit);
+    this.kit.plates = shieldRoom(suit) + this.padding; w.tank = jetTank(suit);
     this.shake *= Math.exp(-dt * 7);
     w.ready += ((this.drawn || p.cut ? 1 : 0) - w.ready) * Math.min(1, dt * 9);
     if (f) {

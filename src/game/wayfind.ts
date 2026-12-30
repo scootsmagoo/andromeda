@@ -6,6 +6,7 @@ import { FACTIONS } from '../universe/civ';
 import { AVENUE, DISTRICT, roadHalf, walkWidth, type CityLayout } from '../universe/citylayout';
 import { Streets, along, districtName, faceOf, gridAt, placeName, streetName, wardName } from '../universe/citymap';
 import { faceDir } from '../universe/cubesphere';
+import { placesAt } from '../universe/townplaces';
 import type { Temper } from '../universe/citylook';
 import { tierName } from '../universe/colony';
 import { encodeAddress } from '../universe/galaxy';
@@ -61,6 +62,15 @@ export class Wayfinder {
     });
   }
 
+  /** Peoples' quarters and public buildings of this town, for the list of places: keys start with `kin:`. */
+  venues() { return this.inTown && this.atlas ? placesAt(this.atlas.L, dir).map((p) => ({ trade: `kin:${p.key}`, icon: p.kind, name: p.name, label: p.sub, where: p.site?.name ?? 'This district' })) : []; }
+  /** Where to be put down for one of those, and which way to look. Planet axes. */
+  stop(key: string): { pos: THREE.Vector3; look: THREE.Vector3; name: string } | null {
+    const b = this.body, p = b && key.startsWith('kin:') && this.inTown && this.atlas ? placesAt(this.atlas.L, dir).find((q) => `kin:${q.key}` === key) : null;
+    if (!b || !p) return null;
+    const u = V().set(...p.step), look = V().set(...p.dir).sub(u);
+    return { name: p.name, pos: u.clone().multiplyScalar(b.def.radius + b.heightAt(u)), look: look.addScaledVector(u, -look.dot(u)).normalize() };
+  }
   send(at: { x: number; y: number; z: number } | null, name = '') { this.way = at && this.body ? { body: this.body, pos: V().set(at.x, at.y, at.z), name } : null; this.path = null; }
 
   // ---- Every frame
@@ -167,6 +177,7 @@ export class Wayfinder {
       const s = A.spot(f.face, f.x, f.y);
       if (near(f1.set(s.x, s.y, s.z).multiplyScalar(me.length()), q.span * 1.2)) q.put(f.kind, f1, false, f.kind === 'port' ? 'Landing pads' : f.kind === 'quarter' ? 'Old quarter' : placeName(A.L, 'landmark', f.key)!);
     }
+    for (const p of placesAt(A.L, dir)) if (near(f1.set(...p.dir).multiplyScalar(me.length()), q.span * 1.2)) q.put(p.kind, f1, false, p.name, p.sub);
     const shops = foot && there < 260 && q.span < 190;
     if (quarter && (there > 100 || !foot) && !shops) q.put('quarter', quarter, there < 700, D.name, 'Shops');
     const sights = quarter && foot ? D.sights(me) : [];
@@ -180,7 +191,7 @@ export class Wayfinder {
     const T = G.flight.target;
     if (T?.city && T.body === b && T.pos.distanceTo(f1.copy(me).applyQuaternion(b.quat).add(b.pos)) > T.city.radius * 1.1) q.put('target', home(T.pos), true, T.name, 'Next town');
     if (foot) q.put('ship', home(G.flight.pos), true, 'Your ship');
-    for (const w of G.locals.people?.waiting(f1.copy(me).applyQuaternion(b.quat).add(b.pos)) ?? []) if (!D.owns(w.guest.id) && w.guest.id !== 'saga') q.put('wish', home(w.pos), false, w.guest.name, w.guest.note);
+    for (const w of G.locals.people?.waiting(f1.copy(me).applyQuaternion(b.quat).add(b.pos)) ?? []) if (!D.owns(w.guest.id) && !w.guest.meet && w.guest.id !== 'saga') q.put('wish', home(w.pos), false, w.guest.name, w.guest.note);
     this.errands(b);
     for (const s of sights) {
       const fav = s.key[0] === 'f', wish = s.label.endsWith('wants a word');
@@ -285,10 +296,12 @@ export class Wayfinder {
     if (!this.inTown) { const c = h && G.homes.here?.c; if (c) M.say(c.name, `Your ${tierName(c.folk.length).toLowerCase()}`); return; }
     const L = this.atlas!.L, N = L.N, f = faceOf(N, dir.x, dir.y, dir.z, here), cx = Math.floor(here.x), cy = Math.floor(here.y), b = L.brief(f, cx, cy), S = this.streets!, m = this.atlas!.S;
     const ward = b ? wardName(b.ward) : 'The edge of town', district = L.world ? districtName(L, f, cx, cy) : '';
+    const kin = b?.zone?.enclave;
     const under = [ward, district].filter(Boolean).join(', ');
     // From up there one street is much like another.
     if (this.by === 'ship' && this.high > 160) return M.say(L.world ? district : ward, L.world ? ward : '');
     if (b && G.downtown.inside(me, 2)) return M.say(G.downtown.name, under);
+    if (kin && this.by !== 'ship') return M.say(kin.name, under);
     // Off the kerb by this much, along each of the two nearest lines.
     const off = (axis: 0 | 1) => { const v = axis ? here.y : here.x, line = Math.round(v); return { line, d: Math.abs(v - line) * m - roadHalf(line) - walkWidth(line) - 4, ok: S.road(f, axis, line, axis ? cx : cy) }; };
     const a = off(0), c = off(1), ina = a.ok && a.d < 0, inc = c.ok && c.d < 0, o = this.on;
@@ -317,6 +330,7 @@ export class Wayfinder {
       add('quarter', D.name, 'Shops and side jobs', D.here.origin);
       for (const { trade, name, label } of D.list()) { const p = this.shop(trade); if (p) add(trade, name, label, p); }
     }
+    for (const p of placesAt(L, dir)) add(p.kind, p.name, p.sub, f2.set(...p.step).multiplyScalar(R));
     for (const k of G.locals.people?.keepers() ?? []) add(k.role, KEEPER_LABEL[k.role].shop, `${k.name}, by the pads`, b.toLocal(k.pos, f2));
     const pad = this.berth(L), great = site ? L.plan(site) : this.great(L, f, cx, cy);
     if (pad) add('port', 'Landing pads', 'The nearest', pad);

@@ -4,6 +4,7 @@ import { Rng, hash32 } from '../core/rng';
 import { ACT, Crowd, type Walkers } from '../render/crowd';
 import { BLOOD } from '../render/guards';
 import { Props } from '../render/crowd-props';
+import { kinBlood } from '../render/kin';
 import type { Ground } from '../render/figures';
 import { Gore } from '../render/gore';
 import type { Tracers } from '../render/tracers';
@@ -120,7 +121,7 @@ export class People {
     return true;
   }
   /** What somebody is full of. */
-  blood(f: Folk): Rgb { return BLOOD[this.crowd.sort(this.slotOf(f))] ?? BLOOD[0]!; }
+  blood(f: Folk): Rgb { const i = this.slotOf(f), k = this.crowd.kin(i); return k >= 0 ? kinBlood(k) : BLOOD[this.crowd.sort(i)] ?? BLOOD[0]!; }
   wound(f: Folk, at: THREE.Vector3, size: number) { const i = this.slotOf(f); if (i >= 0) this.crowd.wound(i, tmp.copy(at).sub(this.anchor), size, this.blood(f)); }
   /** Takes something off somebody. `vel` in planet axes; `gore` is whoever keeps the mess. */
   sever(gore: Gore, f: Folk, limb: Limb, vel: THREE.Vector3, burst: boolean) { return f.scale >= GROWN && gore.sever(f, this.slotOf(f), limb, vel, this.blood(f), burst); }

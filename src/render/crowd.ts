@@ -4,6 +4,8 @@ import { Rng } from '../core/rng';
 import { FxFollow, SlowWork, sdfMesh, smin, type Sdf } from './life';
 import { patchLit, type LitUniforms } from './lit';
 import type { Limb } from '../game/gore';
+import { kinOf, PEOPLE_IDS } from '../universe/peoples';
+import { kinDress, kinTall } from './kin';
 import { Figures, type Ground, type Piece } from './figures';
 import type { Doing } from './figure-pose';
 import type { World } from './world';
@@ -660,6 +662,8 @@ export class Crowd {
     const own = r.weighted([[0, 3.4], [1, 2.2], [2, 1.5], [3, 1.5], [4, 1.2], [5, 1.1]] as const), k = cast < KINDS ? cast : cast < 8 ? 0 : own;
     this.figures.smart[i] = cast === 6 ? 1 : cast === 7 ? 2 : 0;
     this.kind[i] = k;
+    const kin = kinOf(cast); this.figures.kin[i] = kin ? PEOPLE_IDS.indexOf(kin) + 1 : 0;
+    if (kin) this.kind[i] = 0;
     this.size[i] = k === 5 ? 1 : 1 + clamp(r.gauss(), -1.8, 1.8) * (k === 0 || k === 1 ? 0.04 : 0.05);
     this.idle[i] = k === 5 ? r.pick([0, 0, 4]) : r.weighted([[0, 2], [1, 3], [2, 1.6], [3, 1.8], [4, 0.8]] as const);
     this.luck[i] = r.next();
@@ -669,6 +673,7 @@ export class Crowd {
     const a = k === 5 ? vary(r.pick(SHELLS), 0.1) : vary(r.pick(CLOTH), 0.3), b = vary(r.pick(TROUSERS), 0.3);
     const t = k === 1 ? r.pick(HI_VIS) : k === 5 ? r.pick(HI_VIS) : vary(r.pick(TRIMS), 0.25), s = vary(r.pick(SKINS[k === 3 ? 1 : k === 4 ? 2 : 0]!), 0.12);
     this.look.set([...a, ...b, ...s, ...t], i * 12);
+    if (kin) { const n = PEOPLE_IDS.indexOf(kin); this.size[i] = kinTall(n) * (1 + clamp(r.gauss(), -1.6, 1.6) * 0.045); this.look.set(kinDress(n, r), i * 12); }
   }
 
   /** How much larger than their pattern somebody is, before the caller's own scale. */
@@ -681,6 +686,8 @@ export class Crowd {
   joints(i: number, out: Float64Array) { return this.figures.ready && this.kind[i] !== ROBOT && this.figures.joints(i, out); }
   /** Whether slot `i` runs on batteries. */
   machine(i: number) { return this.kind[i] === ROBOT; }
+  /** Which of the peoples slot `i` is, or -1. */
+  kin(i: number) { return (this.figures.kin[i] ?? 0) - 1; }
   /** Which shape slot `i` is. */
   sort(i: number) { return this.kind[i] ?? 0; }
   wound(i: number, at: { x: number; y: number; z: number }, size: number, rgb: Rgb) { if (this.kind[i] !== ROBOT) this.figures.wound(i, at, size, rgb); }
@@ -765,7 +772,7 @@ export class Crowd {
         dye[9 + c] = w.trim && w.trim[j]! >= 0 ? w.trim[j + c]! : x * 0.45 + (c === 0 ? 0.2 : c === 1 ? 0.18 : 0.14);
       }
       if (real) {
-        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.rw = rw; doing.rag = null;
+        doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.rw = rw; doing.rag = null; doing.chair = this.figures.kin[i] ? 0.55 / size : undefined;
         if (rw > 0) { for (let c = 0; c < 45; c++) bones[c] = G![e46 + 1 + c]! / size; doing.rag = bones; doing.ro = 0; }
         doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
         real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0, w.hat?.[i]);

@@ -7,7 +7,7 @@ import { dirToFace } from '../universe/cubesphere';
 import { folkOf } from '../universe/zoning';
 import { districtCode, lateness } from '../universe/districts';
 import { cityPaint } from './citypaint';
-import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
+import { PrismBag, CityStuff, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
 import { CityStreet, type Cut } from './citystreet';
 import { kinTint, yardOf } from './kinskin';
@@ -33,7 +33,7 @@ interface Ring {
   /** Blocks per tile side, a power of two. */
   tile: number;
   range: number;
-  kit: { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial };
+  kit: CityStuff;
   /** Which prisms belong here, by roof height. */
   low: number; high: number;
   trim: boolean;
@@ -104,7 +104,7 @@ export class City {
     this.kit = { uClock: { value: 0 }, uLate: { value: 0 }, uCLight: { value: new THREE.Color(...glow) }, uDetail: { value: world.tex.detail } };
     if (!this.live) return;
     const wide = t!.cityWorld;
-    const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: cityMaterial(body.lit, this.kit, range * 0.72, range * 0.97, !trim, trim ? 0 : this.fine) });
+    const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: new CityStuff(body.lit, this.kit, range * 0.72, range * 0.97, trim ? THREE.DoubleSide : THREE.FrontSide, !trim, trim ? 0 : this.fine) });
     // Street furniture and window frames are most of the triangles, so slower machines draw them less far.
     const trim = { low: 260, medium: 380, high: 520 }[world.quality];
     this.rings = [ring(2, trim, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, wide ? 480 : 170), ring(32, wide ? 62_000 : 46_000, wide ? 480 : 170, 1e9)];
@@ -435,8 +435,7 @@ export class City {
     for (const r of this.rings) {
       for (const t of r.tiles.values()) this.drop(t);
       r.tiles.clear();
-      r.kit.mat.dispose();
-      r.kit.depth.dispose();
+      r.kit.dispose();
     }
     this.trees?.dispose();
     this.prowl?.dispose();

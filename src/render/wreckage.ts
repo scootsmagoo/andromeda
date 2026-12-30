@@ -5,7 +5,7 @@ import { Skin, type Block, type Ruin, type Vol } from '../universe/cityvol';
 import { outOfBlock } from '../universe/hullhit';
 import { How, SITE, heapsAt, height, phase, volume, type Wreck } from '../universe/wreck';
 import type { City } from './city';
-import { cityMaterial } from './citykit';
+import { CityStuff } from './citykit';
 import { patchLit } from './lit';
 import { Pall, Puff, rnd } from './pall';
 import type { PlanetBody } from './planet';
@@ -62,7 +62,7 @@ export class Wreckage {
   readonly pall: Pall;
   /** A jolt somewhere, planet axes, and how strong: for cameras and ears. */
   onShock: (at: THREE.Vector3, size: number, kind: 'thud' | 'crack' | 'roar') => void = () => {};
-  private kit: ReturnType<typeof cityMaterial>;
+  private kit: CityStuff;
   private loose: PrismSheet;
   private shards: Shard[] = [];
   private anchor = V();
@@ -73,8 +73,8 @@ export class Wreckage {
 
   constructor(world: World, private body: PlanetBody, private city: City) {
     this.pall = new Pall(world, body);
-    this.kit = cityMaterial(body.lit, city.kit, NEAR * 0.9, NEAR * 1.1, false);
-    this.loose = new PrismSheet(this.kit.mat, this.kit.depth);
+    this.kit = new CityStuff(body.lit, city.kit, NEAR * 0.9, NEAR * 1.1, THREE.DoubleSide, false, 0, true);
+    this.loose = new PrismSheet(this.kit);
     this.root.add(this.loose.group);
     body.group.add(this.root);
     const w = new Rng(body.def.seed ^ 0x51d), L = city.layout;
@@ -109,7 +109,7 @@ export class Wreckage {
     const g = new Float32Array(GRID * GRID), l = L.R + o.ground;
     for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) { outOfBlock(o, L.R, (i / (GRID - 1) - 0.5) * 200, 0, (j / (GRID - 1) - 0.5) * 200, e); a.set(e[0], e[1], e[2]).normalize(); g[i * GRID + j] = o.kind === 'port' && o.slab ? o.slab.t : clamp(this.body.heightAt(a) - o.ground, -12, 12); }
     const q: Act = { w, o, r, key: `${++this.serial}`, t: Infinity, len: 0, from: before ?? r.was.map((v) => v.t), tone, H, size: Math.cbrt(volume(r.was)), dust: [lerp(0.36, t0[0], 0.35), lerp(0.325, t0[1], 0.35), lerp(0.28, t0[2], 0.35)],
-      sheet: new PrismSheet(this.kit.mat, this.kit.depth, H + 160), rubble: null, heat: { value: 0 }, shown: -1, ground: g, fires: [], litter: [], s: 0, v: 0, lean: 0, spin: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stage: 0, owed: 0, shed: 0, smoked: false };
+      sheet: new PrismSheet(this.kit, H + 160), rubble: null, heat: { value: 0 }, shown: -1, ground: g, fires: [], litter: [], s: 0, v: 0, lean: 0, spin: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, stage: 0, owed: 0, shed: 0, smoked: false };
     q.sheet.group.position.set(o.dir[0] * l, o.dir[1] * l, o.dir[2] * l);
     q.sheet.group.updateMatrix();
     this.root.add(q.sheet.group);
@@ -577,8 +577,7 @@ export class Wreckage {
   dispose() {
     for (const q of [...this.acts.values()]) this.remove(q);
     this.loose.dispose();
-    this.kit.mat.dispose();
-    this.kit.depth.dispose();
+    this.kit.dispose();
     this.body.group.remove(this.root);
     this.pall.dispose();
   }

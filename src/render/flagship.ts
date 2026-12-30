@@ -185,6 +185,10 @@ export class Flagship implements Deck {
   }
 
   /** True once there is a hangar to stand in. */
+  /** Somebody is at the helm, and may get out of the chair, however far off the picture is taken from. */ manned = false;
+  /** Whether there is anything yet to stand on at a place aboard. */
+  built(p: THREE.Vector3) { if (this.complete) this.whole = true; if (this.whole) return true; for (const l of this.levels.values()) if (this.stage >= 4 && l.box.containsPoint(tmp.copy(p).sub(e1.set(...l.o)))) return true; return false; }
+  private whole = false;
   get ready() { return this.stage >= 4; }
   /** The camera is in the city, and nothing of the ship above can be seen. */
   get deep() { return DEEP(this.zone); }
@@ -447,7 +451,7 @@ export class Flagship implements Deck {
     this.time.value = time % 3600;
     this.inv.copy(this.quat).invert();
     if (this.stage === 0 && d < BUILD) { this.stage = 1; this.work.add(this.raise()); }
-    if (this.stage === 2 && d < DECKS) { this.stage = 3; this.work.add(this.furnish()); this.rooms(); }
+    if (this.stage === 2 && (d < DECKS || this.manned)) { this.stage = 3; this.work.add(this.furnish()); this.rooms(); }
     if (this.citadel && this.grim && !this.dug && this.complete) this.dig();
     if (!this.work.idle) this.work.run(d < 3000 ? 12 : 5);
     if ((this.stage >= 2 && d > DROP) || (this.stage >= 2 && this.grim !== this.citadel && this.work.idle)) this.strip();
@@ -697,7 +701,7 @@ export class Flagship implements Deck {
     this.levels.clear();
     this.lights.reset();
     this.lights.flush();
-    this.stage = 0;
+    this.stage = 0; this.whole = false;
   }
 
   dispose() {

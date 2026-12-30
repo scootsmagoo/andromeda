@@ -87,6 +87,7 @@ import { Input } from './input';
 import { Locals, STATION_LABEL } from './locals';
 import type { Contact } from '../render/traffic';
 import { Saga } from './saga';
+import { forget } from '../ui/rescue';
 import { loadSave, storeSave, type Discovery } from './save';
 import { Ruin } from './ruin';
 import { MOON } from '../render/battlemoon';
@@ -525,7 +526,7 @@ export class Game {
         storeSave(this.save);
       },
       quality: (q) => {
-        this.save.quality = q;
+        this.save.quality = q; forget();
         this.persist();
         location.reload();
       },
@@ -2486,6 +2487,8 @@ export class Game {
     this.flight.city = null;
   }
 
+  /** Frames since a world came near. */
+  private opened = 0;
   private tendBody(dt: number) {
     const f = this.focus();
     const b = this.world.findNearest(f);
@@ -2493,7 +2496,7 @@ export class Game {
     const alt = f.distanceTo(b.pos) - b.def.radius;
     if (this.near && (this.near.body !== b || alt > 120_000)) this.leaveBody();
     if (!this.near && !b.giant && alt < 80_000 && this.mode !== 'warp') {
-      this.near = { body: b, life: new Life(this.world, b), stones: new Monoliths(this.world, b) };
+      this.near = { body: b, life: new Life(this.world, b), stones: new Monoliths(this.world, b) }; this.opened = 0;
       this.near.stones.markRead(this.save.read);
       this.locals.near(b);
       this.others.listen({ life: this.near.life, people: null, pile: this.cars.pile });
@@ -2504,14 +2507,16 @@ export class Game {
       this.flight.city = c.layout.empty ? null : c.layout;
       this.havoc.near(c);
     }
-    this.locals.city?.update(dt, this.time, f);
-    this.havoc.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, this.time);
+    // From high up nobody misses the first frames of anything, and all their first frames in one are a hitch.
+    const turn = alt > 6000 && this.near ? this.opened++ : 99;
+    if (turn > 0) this.locals.city?.update(dt, this.time, f);
+    if (turn > 2) this.havoc.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, this.time);
     this.flight.plot = this.homes.here;
-    this.homes.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, { focus: f, cam: this.camPos, time: this.time, foot: this.mode === 'foot' && !!this.walker?.on.body });
-    if (this.mode !== 'title' && this.mode !== 'warp') this.downtown.update(dt, { focus: f, cam: this.camPos, time: this.time, body: this.near?.body ?? null, feet: this.mode === 'foot' && this.walker?.on.body ? this.cars.at?.pos ?? this.walker.pos : null, driving: !!this.cars.at });
-    this.stepField(this.mode === 'title' || this.mode === 'warp' ? 0 : dt);
-    if (!this.field.inside) this.near?.life.update(dt, this.time, f);
-    this.near?.stones.update(dt, this.time, f);
+    if (turn > 4) this.homes.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, { focus: f, cam: this.camPos, time: this.time, foot: this.mode === 'foot' && !!this.walker?.on.body });
+    if (turn > 6 && this.mode !== 'title' && this.mode !== 'warp') this.downtown.update(dt, { focus: f, cam: this.camPos, time: this.time, body: this.near?.body ?? null, feet: this.mode === 'foot' && this.walker?.on.body ? this.cars.at?.pos ?? this.walker.pos : null, driving: !!this.cars.at });
+    if (turn > 8) this.stepField(this.mode === 'title' || this.mode === 'warp' ? 0 : dt);
+    if (turn > 10 && !this.field.inside) this.near?.life.update(dt, this.time, f);
+    if (turn > 12) this.near?.stones.update(dt, this.time, f);
   }
 
   private stepTouch(dt: number) { this.outdoors.time = this.time; this.outdoors.look.set(0, 0, -1).applyQuaternion(this.camQuat); this.touch.update(dt); }
@@ -2586,6 +2591,8 @@ export class Game {
   }
 
   /** After a frame that went wrong half way: keys must not count twice, and whatever is there still gets drawn. */
+  /** For when there may be no other chance. */
+  saveNow() { this.persist(); }
   recover() {
     this.input.endFrame();
     try { this.world.draw(); } catch { /* Next time, perhaps. */ }
@@ -2634,6 +2641,7 @@ export class Game {
     sea.t = this.time;
     f.carry();
     w.camera.userData.focus = this.focus();
+    if (cmd.ship) cmd.ship.manned = this.mode === 'helm';
     this.locals.update(dt, this.time, this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
     if ((this.boarding.deck || this.saga.vault) && f.berth) f.carry();
     this.cabin.follow(f);
@@ -2732,7 +2740,7 @@ export class Game {
       if (f.snap || w.pool.pending > 0 || this.locals.city?.busy) this.fade = 0;
       else this.patience = 0;
     }
-    if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false) this.fade = 0;
+    if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false || (this.mode === 'foot' && this.aboard && !this.command.ship!.built(this.walker!.pos))) this.fade = 0;
     this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;
     this.showBeacons();

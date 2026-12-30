@@ -64,7 +64,7 @@ export default async (page, shot, base, [place = 'ship', seed = '1', secs = '40'
     else if (place === 'town') { const m = await mark((q) => q.city && /^[pc]\d/.test(q.key)); G.travel(m.key, 'appear'); await until((g) => g.flight.mode === 'landed', 30); await tap('KeyE'); await until((g) => g.mode === 'foot', 10); }
     else if (place === 'rover') { await site('ruin', { back: 80 }); await tap('KeyL'); await run(3); await tap('KeyE'); await run(1); }
     else if (place === 'deathstar') { C('deathstar'); await run(3); C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); }
-    else if (place === 'citadel') { C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await until((g) => g.command.ship.complete && g.command.ship.lifts.length > 1, 30); await tap('KeyE'); await run(1); G.ride(G.command.ship.lifts[1 + (Math.random() * (G.command.ship.lifts.length - 1) | 0)]); }
+    else if (place === 'citadel') { C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await until((g) => g.command.ship.complete && g.command.ship.lifts.length > 1, 400); await tap('KeyE'); await run(1); G.ride(G.command.ship.lifts[1 + (Math.random() * (G.command.ship.lifts.length - 1) | 0)]); }
     else if (/^(quarter|civic|precinct|transit|drive)\b/.test(place)) { // Somewhere in a town, by the list of places or by the nearest platform.
       const [kind, who] = place.split(':'), { FACTIONS } = await import('/src/universe/civ.ts'), { CityLayout } = await import('/src/universe/citylayout.ts'), { Terrain } = await import('/src/universe/terrain.ts');
       for (const Q of FACTIONS) for (const s of starsNear(Q.seat, 80).slice(0, 10)) for (const [i, p] of generateSystem(s).planets.entries()) {

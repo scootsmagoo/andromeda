@@ -7,6 +7,7 @@ import { kinEarly } from './render/kin';
 import { prepareArms } from './render/sidearms';
 import { World } from './render/world';
 import { el } from './ui/dom';
+import { lighter, watchCard } from './ui/rescue';
 
 const params = new URLSearchParams(location.search);
 const loading = el('div', 'loading', 'Charting Andromeda');
@@ -20,16 +21,17 @@ function fail(why: string) {
 
 function boot() {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
-  const quality = (params.get('quality') as Quality | null) ?? loadSave().quality;
-  let game: Game;
+  const quality = (params.get('quality') as Quality | null) ?? lighter() ?? loadSave().quality;
+  let game: Game, card: { gone: boolean };
   try {
     const world = new World(canvas, quality);
     game = new Game(world, document.body, canvas);
-    // Fetched early, so that people have their faces on by the time anybody meets them.
-    setTimeout(() => void loadPeople(world.quality !== 'low').then(kinEarly).then(prepareArms).catch(() => {}), 2500);
+    card = watchCard(canvas, quality, () => game.saveNow(), fail);
+    // Fetched early and put on the card one at a time, so that people have their faces on by the time anybody meets them.
+    setTimeout(() => void loadPeople(world.quality !== 'low').then((p) => { [p.faces, p.cloth, p.bump].forEach((t, i) => setTimeout(() => { if (t && !card.gone) world.renderer.initTexture(t); }, 400 * (i + 1))); return p; }).then(kinEarly).then(prepareArms).catch(() => {}), 2500);
   } catch (e) {
     console.error(e);
-    fail('Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');
+    fail(lighter() ? 'The browser will not give the game the graphics card back after the driver stopped responding. Close this tab, or the whole browser, and open the game again. Your game is saved.' : 'Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');
     return;
   }
   // Handy in the browser console, and how the automated playtest drives the game.
@@ -38,11 +40,17 @@ function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (game.mode === 'ship' || game.mode === 'foot')) game.setPaused(true);
   });
-  loading.style.opacity = '0';
-  setTimeout(() => loading.remove(), 900);
-  if (params.has('manual')) return;
-  let last = performance.now(), bad = 0;
+  if (params.has('manual')) { loading.remove(); return; }
+  // The driver is still writing the passes every frame goes through. Drawing before it is done would stop the whole browser.
+  const since = performance.now(), wait = () => {
+    if (card.gone) return;
+    if (!game.world.pipe.ready && performance.now() - since < 40_000) { setTimeout(wait, 50); return; }
+    loading.style.opacity = '0'; setTimeout(() => { if (!card.gone) loading.remove(); }, 900);
+    last = performance.now(); requestAnimationFrame(frame);
+  };
+  let last = 0, bad = 0;
   const frame = (now: number) => {
+    if (card.gone) return;
     const ms = Math.max(0, now - last);
     last = now;
     // Asked for first: one bad frame must not be the last one.
@@ -58,7 +66,7 @@ function boot() {
     }
     if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
   };
-  requestAnimationFrame(frame);
+  wait();
 }
 // Let the loading line paint before the heavy work.
 requestAnimationFrame(() => setTimeout(boot, 30));

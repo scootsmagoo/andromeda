@@ -153,7 +153,7 @@ export default async (page, shot, base, args = []) => {
     const r = await go('cost of 60 people and 10 falling', async () => {
       const P = G.locals.people, C = G.cars, w = P.street.people.filter((p) => p.scale > 0.9).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)), u = G.walker.pos.clone().normalize(); await run(1);
       const time = async (secs) => { let a = 0, b = 0, n = 0; const pu = P.update.bind(P), cu = C.update.bind(C); P.update = (...x) => { const t = performance.now(); pu(...x); a += performance.now() - t; n++; }; C.update = (...x) => { const t = performance.now(); cu(...x); b += performance.now() - t; }; await run(secs); P.update = pu; C.update = cu; return [F(a / n, 3), F(b / n, 3)]; };
-await time(3); const calm = await time(4); for (const p of w.slice(0, 10)) falls().throw(p, 3, 3, 3, 4); const fall = await time(1.6); await run(6); const lie = await time(2); return { people: P.street.people.length, calm, fall, lie, gravity: G.walker.on.gravity };
+await time(3); const S = P.street, calm = await time(4), C1 = S.crush, step = S.nerves.step; S.crush = () => S.press.begin(G.walker.pos, G.walker.pos.clone().normalize()); S.nerves.step = () => false; const bare = await time(4); S.crush = C1; S.nerves.step = step; for (const p of w.slice(0, 10)) falls().throw(p, 3, 3, 3, 4); const fall = await time(1.6); await run(6); const lie = await time(2); return { people: P.street.people.length, calm, bare, fall, lie, gravity: G.walker.on.gravity };
     });
   }
   if (deck) {

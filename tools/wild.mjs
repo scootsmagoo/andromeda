@@ -62,7 +62,7 @@ export default async (page, shot, base, args) => {
       const out = { hull: F(R().save.hull), slow: F(s.vel.length()), high: F(high), drops }; R().save.hull = 1; return out; }, [ghost, v]);
       ok(`a hopper at ${v} costs next to nothing`, got.nothing.hull - got.hopper.hull < 0.08); }
   }
-  const setup = async () => { if (!(await go('site', () => !!window.S))) await go('outside', () => outside()); await go('home', () => { if (G.mount) G.dismount(); clear(); if (!window.LANE) { const keep = R().sim.pos.clone(); R().sim.pos.copy(G.walker.pos); window.LANE = lane(); R().sim.pos.copy(keep); } return F(LANE.bump); }); };
+  const setup = async () => { if (!(await go('site', () => !!window.S))) await go('outside', () => outside()); await go('home', async () => { if (G.mount) G.dismount(); if (G.mode !== 'foot') { /* carried back to the ship */ await until(() => G.flight.mode === 'landed' && G.mode === 'ship', 20); await tap('KeyE'); await until(() => G.mode === 'foot', 12); } clear(); if (!window.LANE) { const keep = R().sim.pos.clone(); R().sim.pos.copy(G.walker.pos); window.LANE = lane(); R().sim.pos.copy(keep); } return F(LANE.bump); }); };
   await page.evaluate(() => {
     /** A nature of our own, near enough what the game would deal. */
     window.manner = async (kind, o = {}) => { const T = await import('/src/universe/temperament.ts'); const arche = o.arche ?? 'cat', size = o.size ?? SIZES[arche]; let n = null; for (let s = 1; s < 4000 && !(n?.kind === kind); s++) n = T.natureOf(s, { arche, size, hunts: o.hunts ?? 0, lush: true }, o.danger ?? 'wild'); n = { ...n, kind, ...(o.nature ?? {}) }; return n; };

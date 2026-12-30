@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { into } from '../src/game/skyknock';
 import { PLATE, bound, bowl, course, lips } from '../src/render/outskirts-moon';
 import { guardAt, guards } from '../src/universe/temperament';
+import { HARD, NOTICE, ROUND, WIDE, showerAt, struck } from '../src/universe/meteors';
 import { Rng } from '../src/core/rng';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -40,5 +41,12 @@ describe('flying into something alive', () => {
   it('knows how deep and which way out', () => {
     const o = V(); expect(into(V(), null, 0, 5, V(0, 7, 0), 1, o)).toBeLessThan(0); expect(into(V(), null, 0, 5, V(0, 5, 0), 1, o)).toBeCloseTo(1); expect(o.y).toBeCloseTo(1);
     const f = V(0, 0, 1); expect(into(V(), f, 50, 12, V(0, 12, 0), 3, o)).toBeCloseTo(3); expect(into(V(), f, 50, 12, V(0, 0, 70), 3, o)).toBeLessThan(0); expect(into(V(), f, 50, 12, V(9, 0, 49), 3, o)).toBeGreaterThan(-3);
+  });
+});
+describe('stones out of a sky with nothing in it', () => {
+  it('come by the clock, and leave time to walk away', () => {
+    for (let seed = 1; seed < 40; seed++) { let last = -1; for (let t = 0; t < ROUND * 6; t += 7) { const s = showerAt(seed, t); expect(s.to).toBeGreaterThan(t); expect(s.to - s.from).toBeGreaterThan(40); expect(s.from).toBeGreaterThanOrEqual(last); last = s.from; } }
+    // From the middle to where it only stings, walking.
+    expect(HARD / NOTICE).toBeLessThan(1.5); expect(struck(0)).toBeGreaterThan(30); expect(struck(HARD + 0.1)).toBeLessThan(15); expect(struck(WIDE)).toBe(0);
   });
 });

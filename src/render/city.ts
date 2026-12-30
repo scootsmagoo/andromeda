@@ -11,6 +11,7 @@ import { CityStreet, type Cut } from './citystreet';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
+import { pale } from '../universe/civic/streets';
 import { Soup, poolMaterial, wipe } from './streetkit';
 import type { PlanetBody } from './planet';
 import type { World } from './world';
@@ -99,6 +100,9 @@ export class City {
     this.street.signs.refine((g) => this.work.add(g));
     this.traffic = new CityTraffic(world, body, this.layout, this.faction, this.kit);
   }
+
+  /** The town's written things, for whoever hangs signs of their own. */
+  get signs() { return this.street!.signs; }
 
   /** True while blocks near the player are still being built. */
   get busy() {
@@ -279,12 +283,12 @@ export class City {
     if (v.skin === Skin.Lamp) return mixRgb(this.layout.look(o).neon[0]!, [1, 0.85, 0.65], 0.5);
     if (v.skin === Skin.Water) return [0.03, 0.07, 0.08];
     if (v.skin === Skin.Hedge || v.skin === Skin.Green) return [0.04, 0.075, 0.022];
-    if (v.skin === Skin.Solid && o.kind !== 'landmark') {
+    if (v.skin === Skin.Solid && o.kind !== 'landmark' && !pale(o)) {
       const k = r.range(0.6, 0.95);
       return [pal.plain[0] * k, pal.plain[1] * k, pal.plain[2] * k];
     }
     // Landmarks are built of the best the town could get: paler, and all of a piece.
-    if (o.kind === 'landmark') { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
+    if (o.kind === 'landmark' || pale(o)) { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
     // Neighbours in a block share a taste. Some of every town is plain stone, which lets its own colours sing.
     const taste = new Rng(o.key), a = taste.pick(walls), raw = r.chance(0.5) ? a : r.pick(walls), k = r.range(0.66, 1), grey = (raw[0] + raw[1] + raw[2]) / 3;
     const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], r.chance(0.3) ? r.range(0.5, 0.8) : 0.22);

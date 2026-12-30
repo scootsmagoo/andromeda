@@ -2,6 +2,7 @@ import { Rng, hash32 } from '../core/rng';
 import type { HullStyle } from './civ';
 import type { CityLook } from './citylook';
 import { civicForm } from './civic';
+import { habit } from './civic/streets';
 import { FORMS } from './enclave';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
 
@@ -69,12 +70,15 @@ export class Plan {
 
   pavements() {
     const { o, r, look } = this, busy = o.kind === 'port' || o.kind === 'quarter' ? 0.5 : 0.68 + 0.3 * look.lively + 0.1 * o.density;
-    const all: Mix = [...HABIT[this.style].map(([k, w]) => [k, k === 'tree' ? w * (0.4 + 1.6 * look.green) : w] as const), ...EXTRA[look.temper]];
+    const all: Mix = [...HABIT[this.style].map(([k, w]) => [k, k === 'tree' ? w * (0.4 + 1.6 * look.green) : w] as const), ...EXTRA[look.temper]], own = habit(look).kerb ?? [];
+    // What the town is for shows here and there among the rest: civic/streets.ts.
+    const share = all.reduce((n, [, w]) => n + w, 0) * 0.045; for (const q of own) (all as (readonly [FitKind, number])[]).push([q[0], q[1] * share]);
+    const size = (k: FitKind) => { const q = own.find((e) => e[0] === k); return q ? [q[2], q[3], q[4], q[5], q[6]] as const : KERB[k]!; };
     for (let side = 0; side < 4; side++) {
       const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, L = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rh = roadHalf(line), w = walkWidth(line);
       const at = (p: number, kerb: number): [number, number] => { const q = s * (W / 2 - rh - kerb); return along ? [q, p] : [p, q]; };
       const inward = along ? toward(-s, 0) : toward(0, -s), room = w - w * 0.42 - 1;
-      const mix = all.filter(([k]) => KERB[k]![4] <= w);
+      const mix = all.filter(([k]) => size(k)[4] <= w);
       // Between lamps, in threes; the middle one is a tree wherever the street has trees.
       const leafy = r.next() < look.green * 0.8 + (w > 4 ? 0.35 : 0.05) && o.kind !== 'port';
       let was: FitKind | null = null;
@@ -85,7 +89,7 @@ export class Plan {
         if (k === was && k !== 'planter' && k !== 'tree') k = r.weighted(mix);
         was = k;
         if (!(leafy && j === 1) && !r.chance(busy)) continue;
-        const [hx, hz, t, solid] = KERB[k]!, deep = Math.min(0.35 + hz, room - hz);
+        const [hx, hz, t, solid] = size(k), deep = Math.min(0.35 + hz, room - hz);
         const [x, z] = at(p + r.range(-0.5, 0.5), k === 'tree' ? Math.min(1.15, room - 0.5) : deep);
         this.put(k, x, z, hx, hz, t, solid, k === 'shelter' ? inward + Math.PI : inward);
       }
@@ -356,6 +360,8 @@ export class Plan {
       const [hx, hz, t, solid] = ({ crates: [1.1, 0.8, 1.5, true], barrels: [0.9, 0.7, 1, true], skip: [1.6, 0.9, 1.4, true], cart: [1.2, 0.7, 2.4, true], tree: [0.7, 0.7, 0.1, false], planter: [1.5, 0.5, 0.6, false], table: [1.1, 1.1, 0.8, false], bench: [1, 0.35, 0.5, false], washing: [2.6, 0.3, 2.3, false], tank: [1.2, 1.2, 2.6, true], bikes: [1.9, 0.5, 1, true], bush: [0.6, 0.6, 1.2, false] } as const)[k];
       this.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5707963, true);
     }
+    const { yard = [], tries = 0 } = habit(look);
+    for (let i = 0; i < tries && yard.length; i++) { const [k, , hx, hz, t, solid] = r.weighted(yard.map((q) => [q, q[1]] as const)); this.try(k, r.range(x0 + 4, x1 - 4), r.range(z0 + 4, z1 - 4), hx, hz, t, solid, r.int(0, 1) * 1.5707963, true); }
   }
 }
 type Room = 'market' | 'night' | 'cafe' | 'garden' | 'pool' | 'sculpture' | 'amphi' | 'grove' | 'play' | 'chess';

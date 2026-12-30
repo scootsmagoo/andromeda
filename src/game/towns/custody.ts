@@ -81,6 +81,8 @@ export class Custody {
     if (c.room) { this.room = null; c.leave(); }
     c.law.seize(); kit.heal();
     const mine = kit.owned.slice(); B.held = { town: T.key, name: T.name, arms: [...new Set([...(B.held?.arms ?? []), ...mine])] };
+    // On file at once, so that somebody who stops playing here has not got away with it, nor lost anything.
+    B.warrants[T.key] = { name: T.name, owed: 3, fine: this.sentence.fine, what: this.sentence.what, at: c.deals.p.clock };
     kit.owned = []; kit.current = null; Object.assign(c.deals.p.arms, kit.save()); B.served++;
     this.go(true);
   }

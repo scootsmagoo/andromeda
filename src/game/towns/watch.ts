@@ -58,7 +58,7 @@ const VOICE = {
   alarm: ['Shots! Get those people off the street!', 'Weapon! Everybody down!'], fight: ['Keep them pinned!', 'Watch the crowd behind!', 'Steady. Aim, then fire.'], cover: ['Moving to cover!', 'Behind here!'],
   flank: ['Going left! Cover me!', 'I will take the far side!', 'Going round!'], hit: ['I am hit! Still up!', 'Taking fire!'], shield: ['Shield is down!'], hunt: ['Anybody see them?', 'Check that corner.', 'Quiet. Listen.'],
   friend: ['Officer down! Officer down!', 'Get a medic here!'], reload: ['Reloading!', 'Changing cells!'], retreat: ['Falling back!'], yield: ['All right! I am done!'], mercy: ['I am done. Please.'], wound: ['I was finished!'],
-  horror: ['They had given up!'], limb: ['My arm!'], captain: ['Stand down, all of you.'], win: ['They are down. Hold your fire!', 'It is over. Somebody bring the wagon.'], off: ['Hold your fire.'],
+  horror: ['They had given up!'], limb: ['My arm!'], captain: ['Stand down, all of you.'], win: ['They are down. Hold your fire!', 'It is over. Somebody bring the wagon.'], off: [''],
 } as const;
 
 interface Officer {
@@ -77,7 +77,7 @@ export class Watch implements Layer {
   private town: (TownLaw & { scheme: Scheme }) | null = null;
   private asked = 0; private next = 2; private rng = new Rng(1);
   /** Feet, planet axes and the arena's, and how fast. */
-  private me = V(); private at = V(); private was = V(); private pace = 0;
+  private me = V(); private at = V(); private was = V(); private vel = V(); private pace = 0;
   private hot = false; private meek = 0; private still = 0; private grab = 0; private jolt = 0; private chat = 0; private ran = 0; private spoke = 0; private warned = 0; private argued = -1;
   private door: { at: V3; t: number } | null = null; private state = 'calm';
   private guards: { spots: V3[]; face: V3 } | null = null;
@@ -95,6 +95,7 @@ export class Watch implements Layer {
   dispose() {
     this.close(); this.custody.dispose();
     const i = this.c.law.eyes.indexOf(this.saw); if (i >= 0) this.c.law.eyes.splice(i, 1);
+    if (this.c.law.state === 'arrest') this.c.law.leave();
     this.c.law.visit(null);
   }
 
@@ -125,7 +126,7 @@ export class Watch implements Layer {
     let moved = false;
     if (this.at.lengthSq() > 260 * 260) { this.shift(A); moved = true; }
     this.beats!.update(this.me, A, moved);
-    this.pace += (Math.min(40, dt > 0 && !moved ? this.at.distanceTo(this.was) / dt : 0) - this.pace) * damp(9, dt); this.was.copy(this.at);
+    if (dt > 0 && !moved && this.was.lengthSq()) this.vel.lerp(e.copy(this.at).sub(this.was).divideScalar(dt).clampLength(0, 40), damp(9, dt)); this.pace = this.vel.length(); this.was.copy(this.at);
     this.lawful(dt, c, f);
     if (this.beats!.ready) { this.call(dt, c, f, A); this.retire(dt, c, f, A); }
     if (car && c.cars.speed ? Math.abs(c.cars.speed) > 2.5 : c.riding && c.riding.speed > 2.5) this.wheels(car ? car.fwd : c.look, Math.abs(car ? c.cars.speed : c.riding!.speed), !!car, f, A);
@@ -164,17 +165,17 @@ export class Watch implements Layer {
       const f = (this.fight = new Firefight(this.arena, { kit: A.kit, frame: this.arena, seed: hash32(scheme.seed, 0x1a3), guards: [], view: this.scene, difficulty: 1 }));
       f.stern = true; f.lines = VOICE; f.lead = (g, dt) => this.lead(g, dt);
       f.ward = (g, dir) => (this.crew.get(g)?.post === 'shield' && dir.dot(g.face) < -0.25 ? 0.12 : 1);
-      this.rng = new Rng(hash32(scheme.seed, 0xbea7)); this.beats = new Beats(L); this.was.set(0, 0, 0); this.pace = 0; this.hot = false;
+      this.rng = new Rng(hash32(scheme.seed, 0xbea7)); this.beats = new Beats(L); this.was.set(0, 0, 0); this.pace = 0; this.hot = false; this.spoke = 0; this.next = 0.4;
       const mesh = (this.shields = new THREE.InstancedMesh(shieldGeo(), thingMat(c.world, this.body.lit).mat, 6)); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; this.scene.group.add(mesh);
     }
     const f = this.fight;
     A.join(f);
     if (A.others) { A.others.arena = this.arena; f.quarry = A.others; } else f.quarry = c.quarry;
-    f.onLine = (g, t) => c.shout(g.name, t); f.onFall = () => c.fall();
+    f.onLine = (g, t) => { if (t) c.shout(g.name, t); }; f.onFall = () => c.fall();
     const down = f.onDown, hit = f.onHit;
     f.onDown = (g) => { down(g); const o = this.crew.get(g); if (o) { o.dead = 0.01; if (o.mate) o.mate.mate = null; } c.law.hush(g); c.law.report('officer', this.arena!.outTo(g.pos, V()), 3); };
     f.onHit = (kind, killed, g) => { hit(kind, killed, g); if (g && !killed && kind !== 'wall') c.law.report('officer', this.arena!.outTo(g.pos, V())); };
-    const fire = A.onFire; A.onFire = () => { fire(); this.gun = 2; this.meek = 0; if (this.town) c.law.report('reckless', this.me); };
+    A.onFire = () => { if (!this.fight || A.fight !== this.fight) return; this.gun = 2; this.meek = 0; if (this.town && c.law.level < 3) c.law.report('reckless', this.me); };
     if (was && w) A.draw(true, w);
   }
   private close() {
@@ -358,12 +359,11 @@ export class Watch implements Layer {
     if (o.path <= 0) {
       // From all round, and a little ahead of somebody who is running.
       o.path = d < 14 ? 0.3 : 0.8;
-      const p = V().copy(goal); if (o.sees) p.add(b.copy(this.at).sub(this.last).multiplyScalar(d < 6 ? 0.4 : 1.1).clampLength(0, 7)); p.x += Math.cos(o.slot) * k; p.z += Math.sin(o.slot) * k;
-      f.send(g, p, quick); this.last.copy(this.at);
+      const p = V().copy(goal); if (o.sees) p.addScaledVector(this.vel, Math.min(1.1, d / 9)); p.x += Math.cos(o.slot) * k; p.z += Math.sin(o.slot) * k;
+      f.send(g, p, quick);
     }
     if (!f.going(g)) f.face(g, this.at, dt, 6);
   }
-  private last = V();
   private tell1(o: Officer) { if (this.ran < 99 && this.chat < -6) this.tell(o, 'word'); }
   /** A stunner: it does not hurt much, but it is hard to run with. */
   private stun(o: Officer, d: number, f: Firefight, c: Ctx) {

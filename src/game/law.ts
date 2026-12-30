@@ -222,6 +222,8 @@ export class Law {
   arrest() { this.state = 'arrest'; this.heat = 1; this.pending.length = 0; if (!this.level) this.level = 1; }
   /** Out of a cell the wrong way. */
   escape(at: Vector3) { this.state = 'chase'; this.score = Math.max(this.score, STEPS[3]!); this.level = Math.max(3, levelOf(this.score)); this.mark(at); this.unseen = 0; this.wait = 0; this.book.push({ crime: 'officer', at: at.clone(), time: this.time, n: 1 }); }
+  /** The town is gone from under them, cell and all. What is on file stays there. */
+  leave() { this.rest(); }
   /** Forgotten, or paid for. */
   clear() { if (this.town) delete this.store().warrants[this.town]; this.rest(); }
 }

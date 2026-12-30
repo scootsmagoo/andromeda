@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { PATIENCE, STEPS, Law, fineOf, freshLaw, levelOf } from '../src/game/law';
+import { PATIENCE, STEPS, Law, fineOf, freshLaw, levelOf, words } from '../src/game/law';
+import { NODES } from '../src/render/precinct-deck';
 
 const at = (x = 0) => new Vector3(x, 0, 0);
 const make = (order = 0.5) => { const l = new Law(), s = freshLaw(); l.store = () => s; l.visit({ key: 'a', name: 'Anywhere', order }); l.update(0.01, 1, at(), 1); return { l, s }; };
@@ -41,5 +42,22 @@ describe('law', () => {
   it('minds nothing out in the wilds, and breaking out is a serious matter', () => {
     const { l } = make(); l.visit(null); l.report('murder', at()); expect(l.level).toBe(0);
     const { l: c } = make(); c.report('theft', at()); c.arrest(); c.report('murder', at()); expect(c.book.length).toBe(1); c.escape(at()); expect(c.level).toBe(3); expect(c.state).toBe('chase');
+  });
+  it('asks everybody who has eyes', () => {
+    const { l } = make(); l.eyes.push(() => [], () => [{ who: null, secs: 0 }]); l.report('assault', at()); expect(l.level).toBe(1);
+    const { l: m } = make(); m.eyes.push(() => []); m.report('assault', at()); expect(m.level).toBe(0); expect(m.calls).toBe(0);
+  });
+  it('makes more of somebody who will not stop', () => { const { l } = make(); l.report('theft', at()); l.report('assault', at(50)); expect(l.level).toBe(1); l.spot(at(), 2); l.resist(); expect(l.level).toBe(2); l.arrest(); l.resist(); expect(l.level).toBe(2); });
+  it('takes what cars and guns do for a matter of its own in town, and nowhere else', () => {
+    const { l } = make(); expect(l.street('kill', at())).toBe(true); expect(l.level).toBeGreaterThan(1);
+    l.visit(null); l.clear(); expect(l.street('kill', at())).toBe(false); expect(l.robbed(0.5, at())).toBe(null);
+  });
+  it('says what somebody is wanted for in plain words', () => { expect(words({ theft: 1 })).toBe('theft'); expect(words({ theft: 1, murder: 2, assault: 1 })).toBe('killing, assault and theft'); expect(words({})).toBe('nothing much'); });
+});
+
+describe('inside a precinct', () => {
+  it('has a way from every post to every other, and none out of a cell', () => {
+    const seen = new Set([0]), q = [0]; while (q.length) for (const n of NODES[q.pop()!]!.to) if (!seen.has(n)) { seen.add(n); q.push(n); } expect(seen.size).toBe(NODES.length);
+    for (const [i, n] of NODES.entries()) for (const m of n.to) expect(NODES[m]!.to).toContain(i);
   });
 });

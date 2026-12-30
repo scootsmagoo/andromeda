@@ -5,7 +5,8 @@ import type { Ride } from '../render/citytraffic';
 import type { World } from '../render/world';
 import type { Footing } from './footing';
 import { lookQuat } from './flight';
-import { CAR, Pileup, type Car } from './pileup';
+import { hullOf, vanName } from '../universe/vans';
+import { Pileup, type Car } from './pileup';
 
 const V = () => new THREE.Vector3();
 /** Metres a second along the street and up in the air, before anybody leans on Shift. */
@@ -15,7 +16,7 @@ export const CEILING = 700;
 /** Cars left standing about that are remembered. */
 const LEFT = 6;
 const MODELS = ['Sandpiper', 'Dray Nine', 'Little Comet', 'Murmur', 'Second Cousin', 'Tuesday', 'Gentle Reminder', 'Plover', 'Brass Monkey', 'Errand'];
-export const modelName = (seed: number) => seed >= 1 ? 'police car' : MODELS[Math.floor(seed * 977) % MODELS.length]!;
+export const modelName = (seed: number) => vanName(seed) ?? (seed >= 1 ? 'police car' : MODELS[Math.floor(seed * 977) % MODELS.length]!);
 /** What whoever was in it says. City cars belong to everybody, which is not the same as being pleased. */
 const OUT = ['It is all yours. I was only going to work.', 'Mind the second gear. There is no second gear.', 'Oh good, I was hoping somebody would do that.', 'Leave it anywhere. Everybody does.', 'The seat is warm. You are welcome.', 'I will walk. My doctor will be thrilled.', 'If it hums in C, that is normal. If it hums in D, get out.'];
 
@@ -98,7 +99,7 @@ export class Cars {
     const c = this.at!, up = c.pos.clone().normalize(), side = up.clone().cross(c.fwd).normalize();
     this.at = null;
     if (c.fuse > 0 || c.blown) c.is = 'loose'; else this.park(c, false);
-    return c.pos.clone().addScaledVector(side, 2.1).addScaledVector(up, 0.3);
+    return c.pos.clone().addScaledVector(side, 1.04 + hullOf(c.seed).x).addScaledVector(up, 0.3);
   }
   /** Forgets every car. Call when leaving the world they are on. */
   clear() { this.at = null; this.left.length = 0; this.pile.clear(); }
@@ -126,7 +127,7 @@ export class Cars {
     if (!b.upright) { this.bent = 0; return; }
     level(c.fwd);
     const sea = c.planet.def.ocean ? 0 : -Infinity, ground = Math.max(on.floor(c.pos), sea) + 0.08, high = (this.high = c.pos.length() - R - ground), air = smoothstep(0.8, 25, high), hold = 1 - 0.85 * saturate(this.stun / 0.5), hurt = 0.55 + 0.45 * saturate(c.hp / 45);
-    const f = this.pile.patch.dir(c.fwd, d0), side = d1.set(f.z, 0, -f.x), was = b.vx * f.x + b.vz * f.z, off = Math.atan2(V().crossVectors(c.fwd, this.aim).dot(up), c.fwd.dot(this.aim)), flat = c.flat ?? 0, top = lerp(ROAD, SKY, air) * (w.rush ? RUSH : 1) * hurt * (1 - 0.45 * flat), pace = saturate(Math.abs(was) / 9);
+    const f = this.pile.patch.dir(c.fwd, d0), side = d1.set(f.z, 0, -f.x), was = b.vx * f.x + b.vz * f.z, off = Math.atan2(V().crossVectors(c.fwd, this.aim).dot(up), c.fwd.dot(this.aim)), flat = c.flat ?? 0, top = lerp(ROAD, SKY, air) * Math.min(1, (1150 / hullOf(c.seed).mass) ** 0.2) * (w.rush ? RUSH : 1) * hurt * (1 - 0.45 * flat), pace = saturate(Math.abs(was) / 9);
     // A bent one pulls to the side it was hit on.
     const pull = ((c.dents.left - c.dents.right) * 0.16 + flat * 0.13 * Math.sin(c.pos.x * 0.11 + c.pos.z * 0.09)) * pace, yaw = (off + pull) * lerp(2.6, 1.9, air) * (0.25 + 0.75 * Math.max(pace, w.go ? 0.35 : 0));
     b.wy += (yaw - b.wy) * damp(16 * hold * hold, dt);
@@ -151,7 +152,7 @@ export class Cars {
     const b = c.body, P = this.pile.patch, R = c.planet.def.radius, m = b.m;
     P.way(d0.set(m[2]!, m[5]!, m[8]!), c.fwd);
     this.speed = b.vx * m[2]! + b.vy * m[5]! * (b.upright ? 0 : 1) + b.vz * m[8]!;
-    const k = CAR.mid * c.size;
+    const k = hullOf(c.seed).mid * c.size;
     P.out(d0.set(b.x - m[1]! * k, b.y - m[4]! * k, b.z - m[7]! * k), c.pos);
     if (!b.upright) return;
     // Something with no house round it, a stall or a hut of the player's own: those know only how to push.
@@ -183,14 +184,14 @@ export class Cars {
 
   private shaken = 0;
   camera(pos: THREE.Vector3, quat: THREE.Quaternion, on: Footing, dt: number) {
-    const c = this.at!, up = V().copy(c.pos).normalize(), side = V().crossVectors(this.aim, up).normalize(), k = this.pile.kick;
+    const c = this.at!, up = V().copy(c.pos).normalize(), side = V().crossVectors(this.aim, up).normalize(), k = this.pile.kick, hull = hullOf(c.seed);
     this.shaken += dt * 34;
     this.far += (6.6 + clamp(this.speed, -9, 145) * 0.03 - this.far) * damp(3, dt);
     const look = this.aim.clone().applyAxisAngle(side, this.tilt + Math.sin(this.shaken * 1.3) * k * 0.022).applyAxisAngle(up, Math.sin(this.shaken) * k * 0.022), p = V();
-    if (this.inside && c.body.upright) p.copy(c.pos).addScaledVector(up, 1.17 + Math.sin(this.shaken * 1.7) * k * 0.05).addScaledVector(c.fwd, 0.55);
+    if (this.inside && c.body.upright) p.copy(c.pos).addScaledVector(up, hull.mid + 0.33 + Math.sin(this.shaken * 1.7) * k * 0.05).addScaledVector(c.fwd, hull.z - 2.07);
     else {
-      const from = V().copy(c.pos).addScaledVector(up, 1.9 + Math.sin(this.shaken * 1.7) * k * 0.14).addScaledVector(side, Math.sin(this.shaken * 0.9) * k * 0.12);
-      let d = this.far;
+      const from = V().copy(c.pos).addScaledVector(up, hull.mid + 1.06 + Math.sin(this.shaken * 1.7) * k * 0.14).addScaledVector(side, Math.sin(this.shaken * 0.9) * k * 0.12);
+      let d = this.far + (hull.z - 2.62) * 1.7 + (hull.mid - 0.84) * 1.5;
       // Pulled in rather than put behind a wall.
       for (; d > 1.6; d -= 0.6) { p.copy(from).addScaledVector(look, -d); if (!on.blocked(p)) break; }
       p.copy(from).addScaledVector(look, -d);

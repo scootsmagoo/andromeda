@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
+import type { Purpose } from '../universe/character';
 import type { Faction } from '../universe/civ';
 import { DISTRICT, STYLE, Skin, cellHash, domeHeight, roadHalf, type CityLayout } from '../universe/citylayout';
 import { inClear, trammed } from '../universe/transit';
@@ -8,9 +9,11 @@ import { dirToFace, faceDir } from '../universe/cubesphere';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import { FxFollow, SlowWork } from './life';
 import { TownAir } from './life-town';
+import { VAN, WORK, vanFor, vanSeed } from '../universe/vans';
 import { patchLit } from './lit';
 import type { PlanetBody } from './planet';
 import { DEPTH_GLSL, LIT_PARS } from './shaders/common';
+import { VanLots, VanShapes } from './worktraffic';
 import type { World } from './world';
 
 const TILE = 8, REACH = 3400, FLOATS = 20;
@@ -26,6 +29,8 @@ const carHash = (lane: number, id: number) => { let x = Math.imul(lane + 1, 7385
 /** Who is in a slot, 0 to 1. The shader does the same sum, so that a car can be found again by somebody who wants to get in. */
 export const pickCar = (lane: number, id: number) => (carHash(lane, id) & 0xffff) / 65535;
 
+/** Which of them work for a living, 0 to 255: those under WORK. Its own bits, so the shader and this cannot disagree. */
+const works = (h: number) => ((h >>> 16) & 255) < WORK;
 /** A car somebody could get into. Everything in planet axes. */
 export interface Ride { pos: THREE.Vector3; fwd: THREE.Vector3; up: THREE.Vector3; seed: number; size: number; moving: boolean; take(): void }
 
@@ -41,6 +46,13 @@ export interface Beam { pos: THREE.Vector3; side: THREE.Vector3; fwd: THREE.Vect
 /** How knocked about a car is, each 0 to 1, and whether it has burnt. */
 export interface Dents { front: number; rear: number; left: number; right: number; burnt: number }
 const dent = (a: Float32Array, i: number, d: Dents | null) => { const q = (v: number) => Math.round(clamp(v, 0, 1) * 31); a[i + 17] = d ? d.front : 0; a[i + 18] = d ? d.rear : 0; a[i + 19] = d ? q(d.left) + 32 * q(d.right) + 1024 * q(d.burnt) : 0; };
+
+/** The numbers of one that goes its own way: place, nose and roof, looks, size, lamps, dents. */
+function write(a: Float32Array, i: number, x: number, y: number, z: number, fx: number, fy: number, fz: number, ux: number, uy: number, uz: number, seed: number, size: number, on: number, d: Dents | null) {
+  const van = seed >= VAN;
+  a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = 0; a[i + 4] = fx; a[i + 5] = fy; a[i + 6] = fz; a[i + 7] = 1e6; a[i + 8] = ux; a[i + 9] = uy; a[i + 10] = uz; a[i + 11] = size; a[i + 12] = van ? seed % 1 : seed; a[i + 13] = on; a[i + 14] = 0; a[i + 15] = van ? Math.floor(seed) - VAN + 1 : 0; a[i + 16] = Kind.Own;
+  dent(a, i, d);
+}
 
 /** What a bit of a car is made of. */
 const Part = { Paint: 0, Glass: 1, Dark: 2, Front: 3, Rear: 4, Glow: 5, /** Only on taxis and the police. */ Roof: 6 } as const;
@@ -160,6 +172,12 @@ export class CityTraffic {
   /** For the ones overhead. */
   private light = carShape(true);
   private drone = droneShape();
+  /** Omnibuses, drays and the like. */
+  private vans = new VanShapes({ pen: () => new Flat(), shape: (f) => shapeOf(f.p, f.n, f.m, f.idx), mesh: (g, data) => this.meshOf(g, data, 0, 600), floats: FLOATS });
+  private yard = new VanLots(this.vans);
+  private known = new Map<number, { seed: number; at: number }>();
+  /** What the town round the player is for, and whether its lamps are lit. */
+  private town: Purpose = 'court'; private dark = false; private round = 0;
   lines: Lines | null = null;
   /** Birds, steam and smoke. */
   private air: TownAir;
@@ -186,21 +204,22 @@ export class CityTraffic {
   constructor(private world: World, private body: PlanetBody, private layout: CityLayout, private faction: Faction, kit: KitUniforms) {
     this.clock = kit.uClock;
     body.group.add(this.root);
+    this.root.add(this.yard.group);
     this.sky = new FxFollow(body.group);
     world.fx.add(this.sky);
     this.mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.35 }), body.lit, {
       key: 'citycar', uniforms: { uClock: kit.uClock, uCLight: kit.uCLight, uHull: { value: new THREE.Color(...faction.hull) }, uGone: { value: this.gone }, uBits: { value: this.bits } },
       vertPars: /* glsl */ `
-        attribute vec4 aA, aB, aU, aK, aT; attribute float aPart; uniform float uClock; uniform vec3 uSunV, uPC; uniform vec2 uGone[${GONE}]; uniform uint uBits[32]; flat varying vec4 vDent; varying vec3 vL; varying vec4 vK; flat varying float vPart, vKind; varying float vFar;
-        mat3 carM; vec3 carO; float carS;
+        attribute vec4 aA, aB, aU, aK, aT; attribute float aPart; uniform float uClock; uniform vec3 uSunV, uPC; uniform vec2 uGone[${GONE}]; uniform uint uBits[32]; flat varying vec4 vDent; varying vec3 vL; varying vec4 vK; flat varying float vPart, vKind, vWork; varying float vFar;
+        mat3 carM; vec3 carO, carW; float carS;
         void carPlace() {
           // aT: 0 parked, 1 in the air, 2 on the street; where on its round trip this stretch is, how long that is, which street.
-          float parked = step(1e5, aB.w), street = step(1.5, aT.x) * step(aT.x, 2.5), rail = step(3.5, aT.x) * step(aT.x, 4.5), drone = step(4.5, aT.x), grid = street + rail + drone, run = aA.w + uClock / aB.w, t = parked > 0.5 ? aA.w : fract(run), len = length(aB.xyz), here = 1.0;
+          float parked = step(1e5, aB.w), street = step(1.5, aT.x) * step(aT.x, 2.5), rail = step(3.5, aT.x) * step(aT.x, 4.5), drone = step(4.5, aT.x), grid = street + rail + drone, run = aA.w + uClock / aB.w, t = parked > 0.5 ? aA.w : fract(run), len = length(aB.xyz), here = 1.0, work = 0.0;
           vec3 F = aB.xyz / len, U = normalize(aU.xyz - F * dot(F, aU.xyz)), S = cross(U, F), at = F * (len * t); vK = aK; vKind = aT.x;
           if (grid > 0.5) {
             float id = mod(aT.y - floor(run), aT.z), k; uint x = uint(aT.w + 1.0) * 73856093u ^ uint(id + 1.5) * 19349663u;
             x ^= x >> 13; x *= 0x5bd1e995u; x ^= x >> 15; k = float(x & 0xffffu) / 65535.0;
-            here = step(k, rail > 0.5 ? 0.42 : drone > 0.5 ? 0.3 : ${BUSY}); vK.x = fract(k * 57.31);
+            here = step(k, rail > 0.5 ? 0.42 : drone > 0.5 ? 0.3 : ${BUSY}); vK.x = fract(k * 57.31); if (street > 0.5 && ((x >> 16) & 255u) < ${WORK}u) work = 7.0;
             if ((uBits[(x >> 21) & 31u] >> ((x >> 16) & 31u) & 1u) == 1u) for (int i = 0; i < ${GONE}; i++) if (abs(uGone[i].x - aT.w) < 0.5 && abs(uGone[i].y - id) < 0.5) here = 0.0;
           }
           // Where the road ends, round to the other side of it.
@@ -214,12 +233,14 @@ export class CityTraffic {
           vec3 v = (modelViewMatrix * vec4(carO, 1.0)).xyz; vFar = length(v); vec3 q = v - uPC;
           // Exactly one of the two shapes is there at any distance. Those overhead only have the one.
           here *= abs(aT.x - 1.0) < 0.5 ? 1.0 : aPart > 9.0 ? step(${CLOSE}.0, vFar) : aT.x > 2.5 ? 1.0 : 1.0 - step(${CLOSE}.0, vFar);
+          // Those that work are drawn by themselves when they are near, and are a taller shell when they are not.
+          vWork = abs(aT.x - 3.0) < 0.5 ? aK.w : work; carW = work > 0.5 ? vec3(1.1, 1.6, 1.45) : vec3(1.0); if (work > 0.5 && aPart < 9.5) here = 0.0;
           float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q)), air = 1.0 - min(1.0, parked + grid);
           // Gone before it is too small to be a car: a speck in the sky is not traffic. After dark the lamps carry further.
           float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 130.0 : ${CARS[world.quality]}.0;
           carS = mix(1.0, 1.0 + 0.35 * night * smoothstep(400.0, 1700.0, vFar), air) * aU.w * here * (1.0 - smoothstep(air > 0.5 ? 0.6 : 0.85, 1.0, vFar / seen));
           // No sign on the roof of an ordinary car.
-          if (abs(mod(aPart, 10.0) - 6.0) < 0.5 && vK.x < 0.9) carS = 0.0;
+          if (abs(mod(aPart, 10.0) - 6.0) < 0.5 && (vK.x < 0.9 || vWork > 0.5)) carS = 0.0;
           vDent = abs(aT.x - 3.0) < 0.5 ? vec4(aT.y, aT.z, mod(aT.w, 32.0) / 31.0 + 2.0 * floor(mod(aT.w, 1024.0) / 32.0), floor(aT.w / 1024.0) / 31.0) : vec4(0.0);
         }
         // Knocked in where it was hit: shorter, buckled, the lid up and flapping.
@@ -233,8 +254,8 @@ export class CityTraffic {
           n = normalize(n + w * min(1.0, kf + kb + kr + kl) * 0.55); return q;
         }`,
       vertNormal: 'carPlace(); vec3 bent = crumple(position, objectNormal); objectNormal = carM * objectNormal; vL = position; vPart = mod(aPart, 10.0);',
-      vertBegin: 'transformed = carO + carM * (bent * carS);',
-      fragPars: 'uniform float uClock; uniform vec3 uCLight, uHull; flat varying vec4 vDent; varying vec3 vL; varying vec4 vK; flat varying float vPart, vKind; varying float vFar; float cGlass; vec3 cGlow;',
+      vertBegin: 'transformed = carO + carM * (bent * carS * carW);',
+      fragPars: 'uniform float uClock; uniform vec3 uCLight, uHull; flat varying vec4 vDent; varying vec3 vL; varying vec4 vK; flat varying float vPart, vKind, vWork; varying float vFar; float cGlass; vec3 cGlow;',
       color: /* glsl */ `
         {
           float s = vK.x; vec3 q = -vViewPosition - uPC; float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q));
@@ -243,12 +264,24 @@ export class CityTraffic {
           // Trains are in the town's own colours, with a pale stripe under the windows.
           if (rail) paint = mix(uHull * 0.75 + 0.05, vec3(0.62), smoothstep(0.03, 0.0, abs(vL.y - 0.86) - 0.1) + step(2.2, vL.y));
           if (drone) paint = vPart > 6.5 ? mix(vec3(0.36, 0.22, 0.1), vec3(0.6, 0.55, 0.45), step(abs(vL.x), 0.03)) : s < 0.5 ? vec3(0.6) : uHull;
+          bool van = vWork > 0.5;
+          if (van) {
+            // Omnibuses in the town's colour under cream; the rest in whatever the yard had, and loads in no colour anybody chose.
+            float g = fract(s * 7.31), rust = 0.5 + 0.5 * sin(vL.x * 5.0 + vL.z * 3.1 + s * 20.0) * sin(vL.y * 7.0 - vL.z * 1.7); vec3 crate = mix(vec3(0.34, 0.2, 0.09), vec3(0.5, 0.36, 0.18), fract(floor(vL.z * 1.28 + 9.2) * 0.37 + step(0.0, vL.x) * 0.51));
+            vec3 box = g < 0.25 ? vec3(0.36, 0.08, 0.05) : g < 0.5 ? vec3(0.06, 0.18, 0.3) : g < 0.75 ? vec3(0.1, 0.24, 0.14) : vec3(0.5, 0.3, 0.06);
+            if (vWork < 1.5 || vWork > 6.5) paint = mix(uHull * 0.7 + 0.06, vec3(0.62, 0.58, 0.48), step(1.24, vL.y));
+            else if (vWork < 2.5) paint = vPart > 7.5 ? mix(vec3(0.12, 0.26, 0.3), vec3(0.42, 0.12, 0.08), g) : vPart > 6.5 ? crate : mix(vec3(0.6, 0.57, 0.5), uHull, 0.25);
+            else if (vWork < 3.5) paint = vPart > 7.5 ? vec3(0.3, 0.07, 0.06) : vPart > 6.5 ? mix(box * 0.9, vec3(0.6, 0.55, 0.44), 0.5 * step(0.5, fract(vL.x * 1.65 + 0.25))) : box * 0.55 + 0.02;
+            else if (vWork < 4.5) paint = vPart > 7.5 ? vec3(0.1, 0.09, 0.07) : vPart > 6.5 ? vec3(0.5) : vec3(0.55, 0.34, 0.05);
+            else if (vWork < 5.5) paint = vPart > 7.5 ? box * 0.6 : vPart > 6.5 ? box * (0.75 + 0.35 * rust) : vec3(0.2, 0.22, 0.24) + uHull * 0.2;
+            else paint = vPart > 7.5 ? vec3(0.27, 0.28, 0.28) * (0.6 + 0.6 * rust) : vPart > 6.5 ? mix(vec3(0.2, 0.085, 0.035), vec3(0.32, 0.3, 0.27), rust * rust) : mix(vec3(0.34, 0.25, 0.05), vec3(0.16, 0.08, 0.04), 0.7 * rust);
+          }
           cGlass = step(abs(vPart - 1.0), 0.5); float dark = step(abs(vPart - 2.0), 0.5) + step(2.5, vPart) * step(vPart, 6.5);
           // Doors, a pillar behind the seats, and a line along the side that catches the light.
           float seam = (1.0 - smoothstep(0.008, 0.02, min(abs(vL.z - 0.98), abs(vL.z + 0.62)))) * step(0.5, abs(vL.x)) * step(vL.y, 0.86);
           float pillar = cGlass * step(abs(vL.z + 0.1), 0.05) * step(0.55, abs(vL.x));
           if (rail) { float d = abs(abs(vL.z) - 3.4); seam = (1.0 - smoothstep(0.02, 0.05, abs(d - 0.75))) * step(1.0, abs(vL.x)) * 0.8; pillar = cGlass * step(0.93, fract(vL.z / 1.7 + 0.5)); cGlass *= 1.0 - pillar; }
-          if (drone) { seam = pillar = 0.0; }
+          if (drone || van) { seam = pillar = 0.0; }
           diffuseColor.rgb = mix(mix(paint * (1.0 - 0.75 * seam), vec3(0.02, 0.024, 0.028), max(cGlass, pillar)), vec3(0.03, 0.031, 0.034), min(dark, 1.0));
           // Scraped to the metal where it was hit, one eye out, and black all over once it has burnt.
           float hurt = clamp(vDent.x * smoothstep(0.9, 2.4, vL.z) + vDent.y * smoothstep(-0.9, -2.4, vL.z) + floor(vDent.z * 0.5) / 31.0 * smoothstep(0.5, 1.0, vL.x) + mod(vDent.z, 2.0) * smoothstep(0.5, 1.0, -vL.x), 0.0, 1.0);
@@ -264,6 +297,8 @@ export class CityTraffic {
           // The roof: a lit sign on a taxi, a slow pair of lamps on the police.
           if (abs(vPart - 6.0) < 0.5) cGlow += (s < 0.965 ? vec3(1.0, 0.8, 0.35) * 2.0 : step(0.0, sin(uClock * 7.0) * vL.x) * (vL.x > 0.0 ? vec3(0.1, 0.25, 1.0) : vec3(1.0, 0.06, 0.05)) * 7.0) * on;
           if (rail) cGlow += vec3(1.0, 0.86, 0.62) * cGlass * step(1.2, abs(vL.x)) * mix(0.12, 0.85, night) * (0.8 + 0.2 * step(0.5, fract(vL.z / 1.7)));
+          // Night seats have a lamp over them, and anything slow has one that says so.
+          if (van) { cGlow += vec3(1.0, 0.8, 0.52) * cGlass * night * on * (vWork < 1.5 ? 0.75 : 0.06) + vec3(1.0, 0.5, 0.06) * step(8.5, vPart) * step(0.0, sin(uClock * 6.0 + s * 40.0)) * 7.0 * vK.y; }
           // Somebody is in there, by the light of the dashboard.
           cGlow += vec3(0.3, 0.6, 0.8) * cGlass * 0.03 * on * night;
         }`,
@@ -286,6 +321,7 @@ export class CityTraffic {
     }
     this.mend();
     if (f.length() - this.layout.R < 9000) this.gather(f);
+    this.deliver(f);
     this.work.run(3);
     if (this.barges.length) this.fly(time, f);
   }
@@ -294,6 +330,7 @@ export class CityTraffic {
 
   private sweep(f: THREE.Vector3) {
     const L = this.layout, R = L.R, r = f.length(), up = f.clone().divideScalar(r), h = r - R - this.body.heightAt(up);
+    if (h < REACH) { const c = L.toCell(up.x, up.y, up.z), site = L.world ? null : L.terrain.cityAt(up.x, up.y, up.z, 1.4) ?? null; if (L.world || site) this.town = L.scheme({ face: c.face, cx: c.cx, cy: c.cy, site }).purpose; }
     const want = new Set<number>(), side = (TILE * R * Math.PI * 0.5) / L.N, near = new Map<number, number>();
     if (h < REACH) {
       const e = new THREE.Vector3(Math.abs(up.y) < 0.9 ? 0 : 1, Math.abs(up.y) < 0.9 ? 1 : 0, 0).cross(up).normalize(), n = up.clone().cross(e), q = new THREE.Vector3(), flat = Math.sqrt(REACH * REACH - Math.max(h, 0) ** 2), m = Math.ceil(flat / (side * 0.45));
@@ -477,6 +514,32 @@ export class CityTraffic {
     C.mesh.visible = n > 0;
   }
 
+  /** One of the many by its lane and number, if it is one that works: what it is, for as long as it is about. */
+  private van(lane: number, id: number, who: number): number {
+    const h = carHash(lane, id); if (!works(h)) return (who * 57.31) % 1;
+    const key = lane * 4096 + id; let q = this.known.get(key);
+    if (!q) this.known.set(key, (q = { seed: vanSeed(vanFor(this.town, this.dark, ((h >>> 24) & 255) / 256, (Math.imul(h, 40503) >>> 24) / 256), (who * 57.31) % 1), at: 0 }));
+    q.at = this.round; return q.seed;
+  }
+  /** Draws those that work and are near, where the clock has them. */
+  private deliver(f: THREE.Vector3) {
+    const C = this.closeBy, clock = this.clock.value, l = lv, Y = this.yard;
+    if (++this.round % 60 === 0) { this.dark = f.dot(this.body.sunDir) < 0.02 * f.length(); for (const [k, q] of this.known) if (this.round - q.at > 240) this.known.delete(k); }
+    if (C?.mesh.visible) {
+      const a = C.data.array as Float32Array, n = (C.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount, s = this.slot; l.copy(f).sub(C.at); Y.group.position.copy(C.at);
+      for (let i = 0, e = n * FLOATS; i < e; i += FLOATS) {
+        if (a[i + 16] !== Kind.Street) continue;
+        const run = a[i + 3]! + clock / a[i + 7]!, t = Math.floor(run), N = a[i + 18]!, id = (((a[i + 17]! - t) % N) + N) % N, lane = a[i + 19]!, h = carHash(lane, id);
+        if (!works(h)) continue;
+        const who = (h & 0xffff) / 65535; if (who > BUSY || this.isGone(lane, id)) continue;
+        this.locate(s, a, i, zv, run); if (s.pos.distanceToSquared(l) > CLOSE * CLOSE) continue;
+        const seed = this.van(lane, id, who), q = Y.next(seed); if (!q) continue;
+        write(q.a, (q.n - 1) * FLOATS, s.pos.x, s.pos.y, s.pos.z, s.fwd.x, s.fwd.y, s.fwd.z, s.up.x, s.up.y, s.up.z, seed, 1, 1, null);
+      }
+    }
+    Y.show();
+  }
+
   private runs = new Map<string, [number, number] | null>();
   /** First and last block of the street that carries on through this one, or null where there is no street. */
   private stretch(face: number, axis: number, line: number, at: number): [number, number] | null {
@@ -549,7 +612,7 @@ export class CityTraffic {
             id = (((a[i + 17]! - f) % n) + n) % n;
             const k = pickCar(a[i + 19]!, id);
             if (k > BUSY || this.isGone(a[i + 19]!, id)) continue;
-            seed = (k * 57.31) % 1;
+            seed = this.van(a[i + 19]!, id, k);
           }
           const d = A.distanceTo(l);
           if (d >= bd) continue;
@@ -618,7 +681,7 @@ export class CityTraffic {
         const N = a[i + 18]!, id = (((a[i + 17]! - f) % N) + N) % N, lane = a[i + 19]!, who = pickCar(lane, id);
         if (who > BUSY || this.isGone(lane, id)) continue;
         this.locate(s, src.data.array as Float32Array, src.i, src.base, run);
-        s.data = src.data; s.lane = lane; s.id = id; s.trip = a[i + 17]!; s.n = N; s.seed = (who * 57.31) % 1;
+        s.data = src.data; s.lane = lane; s.id = id; s.trip = a[i + 17]!; s.n = N; s.seed = this.van(lane, id, who);
         if (s.pos.distanceToSquared(p) < reach * reach) fn(s);
       }
     }
@@ -670,16 +733,18 @@ export class CityTraffic {
   }
   /** Room for cars that go their own way, all drawn at once. Places are from the mesh's own. */
   fleet(room: number) {
-    const a = new Float32Array(room * FLOATS), data = new THREE.InstancedInterleavedBuffer(a, FLOATS).setUsage(THREE.DynamicDrawUsage), mesh = this.meshOf(this.shape, data, 0, 400), g = mesh.geometry as THREE.InstancedBufferGeometry;
+    const a = new Float32Array(room * FLOATS), data = new THREE.InstancedInterleavedBuffer(a, FLOATS).setUsage(THREE.DynamicDrawUsage), cars = this.meshOf(this.shape, data, 0, 400), g = cars.geometry as THREE.InstancedBufferGeometry, vans = new VanLots(this.vans, 24), mesh = vans.group;
+    mesh.add(cars);
     return {
       mesh,
       put(k: number, x: number, y: number, z: number, fx: number, fy: number, fz: number, ux: number, uy: number, uz: number, seed: number, size: number, on: number, d: Dents | null) {
-        const i = k * FLOATS;
-        a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = 0; a[i + 4] = fx; a[i + 5] = fy; a[i + 6] = fz; a[i + 7] = 1e6; a[i + 8] = ux; a[i + 9] = uy; a[i + 10] = uz; a[i + 11] = size; a[i + 12] = seed; a[i + 13] = on; a[i + 14] = 0; a[i + 15] = 0; a[i + 16] = Kind.Own;
-        dent(a, i, d);
+        // Those that work have shapes of their own; the place in the ordinary lot stays empty.
+        const v = seed >= VAN ? vans.next(seed) : null;
+        if (v) write(v.a, (v.n - 1) * FLOATS, x, y, z, fx, fy, fz, ux, uy, uz, seed, size, on, d);
+        write(a, k * FLOATS, x, y, z, fx, fy, fz, ux, uy, uz, seed, v ? 0 : size, on, d);
       },
-      show(n: number) { g.instanceCount = n; mesh.visible = n > 0; data.needsUpdate = true; },
-      dispose() { mesh.removeFromParent(); for (const k of SHAPE_KEYS) g.deleteAttribute(k); g.setIndex(null); g.dispose(); },
+      show(n: number) { g.instanceCount = n; cars.visible = n > 0; data.needsUpdate = true; vans.show(); },
+      dispose() { vans.dispose(SHAPE_KEYS); for (const k of SHAPE_KEYS) g.deleteAttribute(k); g.setIndex(null); g.dispose(); },
     };
   }
   /** One car by itself, to be put wherever the player leaves it. */
@@ -840,7 +905,7 @@ export class CityTraffic {
     this.tiles.clear();
     this.closeBy?.mesh.geometry.dispose();
     this.shape.dispose();
-    this.light.dispose();
+    this.light.dispose(); this.yard.dispose(SHAPE_KEYS); this.vans.dispose();
     this.drone.dispose();
     this.air.dispose();
     this.mat.dispose();
@@ -855,4 +920,4 @@ export class CityTraffic {
     this.world.fx.remove(this.sky);
   }
 }
-const p0 = new THREE.Vector3(), sv = new THREE.Vector3(), lv = new THREE.Vector3();
+const p0 = new THREE.Vector3(), sv = new THREE.Vector3(), lv = new THREE.Vector3(), zv = new THREE.Vector3();

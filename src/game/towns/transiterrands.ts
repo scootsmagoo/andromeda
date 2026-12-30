@@ -39,12 +39,12 @@ const RELIEF = ['Thank you. I will not forget it.', 'You are very decent. I will
 export class Errands {
   private band: Band | null = null; private lost: Lost | null = null; private carry: Carry | null = null; private check: Check | null = null; private post: { p: Person; halt: Halt } | null = null;
   /** Parcels seen to one way or another. */ private gone = new Set<string>(); private shift: { left: number; pay: number; seen: Set<number> } | null = null;
-  private wait = 0; private hush = 0; private note = 0; private beat = 0; private seenTurn = -1; private last = -1e9;
+  private wait = 0; private hush = 0; /** Whoever has their parcel back, and stays to look at it. */ private glad: { p: Person; t: number } | null = null; private note = 0; private beat = 0; private seenTurn = -1; private last = -1e9;
   constructor(private c: Ctx, private h: Host) {}
   /** On duty: nobody asks a colleague. */
   get duty() { return !!this.shift; }
 
-  clear() { this.packUp(); this.dropLost(); this.leaveCheck(); this.leavePost(); if (this.carry) { this.carry.who = null; this.carry.at = null; } }
+  clear() { if (this.glad && !this.glad.p.hit) this.back(this.glad.p); this.glad = null; this.packUp(); this.dropLost(); this.leaveCheck(); this.leavePost(); if (this.carry) { this.carry.who = null; this.carry.at = null; } }
   private lend(n: Net, station: number, seed: number) { const s = this.h.street(), look = this.h.look(n); return s && look ? s.lend(look, seed, this.h.home(n, station)) : null; }
   private back(p: Person | null) { if (!p) return; p.aboard = false; p.plays = false; p.sit = 0; this.h.street()?.giveBack(p); }
 
@@ -56,6 +56,7 @@ export class Errands {
       b.t += dt; if (scared && scared.distanceTo(b.halt.pos) < 60) { this.packUp(); this.hush = 60; } else { this.stage(b, dt); if (feet) this.play(dt, b, feet); }
     }
     for (const p of [this.post?.p, this.carry?.who]) if (p && !p.hit) p.here = Math.min(1, p.here + dt * 1.4);
+    if (this.glad && (this.glad.p.hit || (this.glad.t -= dt) <= 0)) { if (!this.glad.p.hit) this.back(this.glad.p); this.glad = null; }
     if (this.post?.p.hit) this.post = null;
     if (this.carry?.who?.hit) { this.carry.who = null; this.carry.at = null; }
     this.rounds(dt, c, aboard, roof, feet);
@@ -129,7 +130,7 @@ export class Errands {
   }
   private hand() {
     const c = this.c, k = this.carry; if (!k?.who) return; const p = k.who; this.carry = null; c.deals.earn(k.p.pay); c.audio.confirm(); c.shout(k.name, pick(GLAD, k.p.who >>> 4)); c.say(`${k.p.pay} credits`, `${k.name} has the parcel back.`);
-    if (c.city) c.deals.regard(c.city.faction.id, 1.5); setTimeout(() => { if (!p.hit) this.back(p); }, 9000);
+    if (c.city) c.deals.regard(c.city.faction.id, 1.5); this.glad = { p, t: 9 };
   }
 
   // ---- Tickets, please

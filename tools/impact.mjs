@@ -20,6 +20,7 @@ export default async (page, shot, base, args) => {
     // Over a town, or a world that is all town, ship in the air and nobody flying it.
     window.over = async (kind) => {
       if (g.mode === 'dead') { if (g.crash) g.crash.secs = 0; await run(0.5); }
+      if (g.mode === 'foot' && g.walker) { g.board(); await run(0.5); }
       for (const p of g.save.places) { g.arrive(decodeAddress(p.address), -1); const M = g.locals.marks; if (kind === 'city' ? M.some((m) => m.city) : M.some((m) => m.body.terrain?.cityWorld)) break; }
       const m = g.locals.marks.find((m) => (kind === 'city' ? m.city : !m.city && !m.station && m.body.terrain?.cityWorld)), d = m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body);
       hour(m.body, d, env.night ? -0.35 : 0.55);

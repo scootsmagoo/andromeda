@@ -578,7 +578,7 @@ export class Pileup {
       const b = this.trains[k]!, v = Math.hypot(b.vx, b.vz); if (v < 2.5) continue;
       for (let i = 0; i < this.folkN; i++) {
         const a = this.folk[i]!; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 90 || b.y + b.lo > a.y + 1.7 || b.y + b.hi < a.y || !inside(b, a.x, a.z, 0.26 * a.f.scale, way) || (!this.falls.free(a.f) && a.f.hit!.stage !== 'leap')) continue;
-        this.falls.throw(a.f, b.vx * 0.8 + way.nx * 2.2, 2.4 + v * 0.17, b.vz * 0.8 + way.nz * 2.2, 3 + v * 0.2); s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
+        aside(b, a.x, a.z, v * 0.45, 2.4 + v * 0.17); this.falls.throw(a.f, v1.x, v1.y, v1.z, 3 + v * 0.2); s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
       }
     }
   }
@@ -603,7 +603,8 @@ export class Pileup {
       if (v < 1.6 && all < 5) continue;
       const k = Math.min(16, all), c = carOf(b);
       this.knocked = 1.1;
-      this.onKnock(this.patch.way(v1.set(b.vx / (all || 1) * k * 0.8 + way.nx * 2.5, 1.5 + k * 0.22, b.vz / (all || 1) * k * 0.8 + way.nz * 2.5), v1), saturate(all / 16));
+      if (c) v1.set(b.vx / (all || 1) * k * 0.8 + way.nx * 2.5, 1.5 + k * 0.22, b.vz / (all || 1) * k * 0.8 + way.nz * 2.5); else aside(b, x, z, k * 0.45, 1.5 + k * 0.22);
+      this.onKnock(this.patch.way(v1, v1), saturate(all / 16));
       s.audio?.crash(clamp(all / 34, 0.12, 0.7), 1, true);
       if (c?.lane) { c.lane.v *= 0.3; }
       return;
@@ -800,5 +801,7 @@ export class Pileup {
   }
 }
 const box = new Body(1, 1, 1, 1);
+/** Off the rails, to whichever side is nearer: it is not slowing down, and in front of it is no place to land. Into `v1`. */
+const aside = (b: Body, x: number, z: number, on: number, up: number) => { const m = b.m, e = (x - b.x) * m[0]! + (z - b.z) * m[6]! < 0 ? -6.5 : 6.5, l = Math.hypot(b.vx, b.vz) || 1; return v1.set((b.vx / l) * on + m[0]! * e, up, (b.vz / l) * on + m[6]! * e); };
 const damped = (v: number, to: number, rate: number, dt: number) => v + (to - v) * damp(rate, dt);
 const carOf = (b: Body): Car | null => (b.ref && typeof b.ref === 'object' && 'planet' in b.ref ? (b.ref as Car) : null);

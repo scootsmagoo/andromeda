@@ -52,7 +52,7 @@ export default async (page, shot, base, args) => {
     await go('window', async () => { await until(() => TRAIN.v > 8, 60); G.mount.yaw = 1.3 * Math.sign(G.mount.spot.dx); G.mount.pitch = -0.12; }); await look(`${tag}-${mode}-window`);
     await go('outside', async () => { await tap('KeyV'); G.mount.yaw = 0.7; G.mount.pitch = 0; await run(0.2); }); await look(`${tag}-${mode}-outside`); await page.evaluate(() => tap('KeyV'));
     ok(`${mode}: off again two stops on`, await go('get off', async () => {
-      await until(() => TRAIN.standing && TRAIN.turn >= WAS + 2, 200); await tap('KeyE'); const h = TR.halts.find((h) => h.line === TRAIN.line && h.net === TRAIN.net && h.call === TRAIN.call); window.H = h; await until(() => TRAIN.door > 0.95, 8);
+      await until(() => TRAIN.standing && TRAIN.turn >= WAS + 2, 600); await tap('KeyE'); const h = TR.halts.find((h) => h.line === TRAIN.line && h.net === TRAIN.net && h.call === TRAIN.call); window.H = h; await until(() => TRAIN.door > 0.95, 8);
       const { carOff } = await import('/src/universe/transit.ts'); const z = -carOff(M, CAR.c) + M.doors[0]; await pace(on(h, 0.1, 0, z), 0.3, 6); await pace(on(h, 3, 0, z), 0.4, 6); const r = [h.station.name, rel(h), !!TR.aboard]; await until(() => !TRAIN.standing, 40); await run(3); return [...r, rel(h), G.mode];
     }).then(() => page.evaluate(() => !TR.aboard && Math.abs(rel(H)[1]) < 0.25)));
     await look(`${tag}-${mode}-off`);

@@ -14,9 +14,13 @@ export class Law {
   /** What has been put down so far, newest last. */
   readonly book: Report[] = [];
   /** Where they last saw the player, planet axes. */
-  readonly seen: { at: Vector3; time: number } | null = null;
+  seen: { at: Vector3; time: number } | null = null;
+  /** What they are doing about it. */
+  state: 'calm' | 'looking' | 'chase' | 'search' | 'arrest' = 'calm';
+  /** Somebody of theirs has the player in sight. */
+  spot(at: Vector3, time: number) { if (this.seen) { this.seen.at.copy(at); this.seen.time = time; } else this.seen = { at: at.clone(), time }; }
   /** Called with every crime, whether or not anybody saw it. */
   report(_crime: Crime, _at: Vector3, _n = 1) {}
   /** Forgotten, or paid for. */
-  clear() { this.level = 0; this.book.length = 0; }
+  clear() { this.level = 0; this.state = 'calm'; this.seen = null; this.book.length = 0; }
 }

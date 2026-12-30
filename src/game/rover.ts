@@ -16,6 +16,7 @@ import type { Act, Ctx, Layer, Sight } from './field';
 import type { Footing } from './footing';
 import type { Mount, Reins } from './ride';
 import { Knocks, HL, HW } from './rover-knock';
+import { standing } from './solids';
 import { Races } from './rover-race';
 import { DROP, GRIP, IDLE, RoverSim, WHEEL_R, type Ask, type Surface } from './rover-sim';
 import { RoofTools, type ToolAsk } from './rover-tools';
@@ -86,7 +87,7 @@ export class Rover implements Layer, Mount {
     }
     if (this.bring && this.bring.gone > 0) this.leave(dt);
     if (this.ramp && this.mode !== 'ramp') this.fold(dt);
-    this.knocks.settle(dt); this.puffs.update(dt);
+    this.puffs.update(dt);
     this.races.update(dt, c, this.driven ? S.pos : feet ?? c.near, this.driven, this.save);
     if (c.free && c.input.pressed('KeyL') && !c.room) this.call();
     if (this.mode === 'in') { if (this.look) this.look.root.visible = false; }
@@ -99,11 +100,12 @@ export class Rover implements Layer, Mount {
     const S = this.sim; S.parked = !this.driven || !this.alive;
     if (S.asleep && !this.driven) { this.pos.copy(S.pos).setLength(S.pos.length() - STAND); return; }
     this.feel(dt); this.knocks.gather(dt);
-    this.self = true;
+    // Stones and trees are for the bumper: some go over, and some go under.
+    const W = standing(this.body); this.self = W.mute = true;
     S.deck = on ? (p) => on.floor(p) : null;
     S.step(dt, ask);
     if (on) this.knocks.after(dt, on, this.c, this.driven);
-    this.self = false;
+    this.self = W.mute = false;
     for (const h of S.hits) this.hurtBy(h.v, h.at, h.n); S.hits.length = 0;
     this.pos.copy(S.pos).addScaledVector(S.X(1, a), -STAND);
     this.wear(dt);

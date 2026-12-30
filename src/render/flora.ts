@@ -10,6 +10,7 @@ import type { SharedTextures } from './textures';
 /** Accumulates triangles with colour, sway and glow for one merged plant mesh. */
 export class MeshBuilder {
   p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; s: number[] = []; idx: number[] = [];
+  /** Every stretch of stem, for whoever walks into it: both ends and how thick there. See game/solids.ts. */ limbs: number[] = [];
   vert(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: Rgb, sway: number, glow: number): number {
     this.p.push(p.x, p.y, p.z);
     this.n.push(n.x, n.y, n.z);
@@ -25,6 +26,7 @@ export class MeshBuilder {
   tube(path: THREE.Vector3[], radii: number[], sides: number, c: Rgb, sway: (t: number) => number, glow = 0) {
     const rings: number[][] = [];
     const nrm = new THREE.Vector3(), up = new THREE.Vector3();
+    for (let i = 1; i < path.length; i++) this.limbs.push(...path[i - 1]!.toArray(), ...path[i]!.toArray(), radii[i - 1]!, radii[i]!);
     for (let i = 0; i < path.length; i++) {
       const dir = path[Math.min(i + 1, path.length - 1)]!.clone().sub(path[Math.max(i - 1, 0)]!).normalize();
       up.set(0, 0, 1);
@@ -65,6 +67,7 @@ export class MeshBuilder {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.s, 2));
     g.setIndex(this.idx);
+    g.userData.limbs = this.limbs;
     return g;
   }
 }
@@ -143,7 +146,7 @@ function foliageTexture(style: number, seed: number): THREE.CanvasTexture {
   return t;
 }
 
-function tree(style: number, h: number, leafA: Rgb, leafB: Rgb, bark: Rgb, glow: number, seed: number, far: boolean): THREE.BufferGeometry {
+export function tree(style: number, h: number, leafA: Rgb, leafB: Rgb, bark: Rgb, glow: number, seed: number, far: boolean): THREE.BufferGeometry {
   const rng = new Rng(seed);
   const m = new MeshBuilder();
   const sides = far ? 4 : 7;
@@ -246,7 +249,7 @@ function tree(style: number, h: number, leafA: Rgb, leafB: Rgb, bark: Rgb, glow:
   return m.build();
 }
 
-function rock(seed: number, detail: number): THREE.BufferGeometry {
+export function rock(seed: number, detail: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, detail);
   const n = new Noise(seed), rng = new Rng(seed);
   const p = g.getAttribute('position') as THREE.BufferAttribute;
@@ -329,14 +332,15 @@ function bloom(seed: number, stem: Rgb, petal: Rgb, glow: number): THREE.BufferG
   return m.build();
 }
 
-function crystal(seed: number): THREE.BufferGeometry {
+export function crystal(seed: number): THREE.BufferGeometry {
   const rng = new Rng(seed);
-  const pos: number[] = [];
+  const pos: number[] = [], limbs: number[] = [];
   for (let k = 0; k < 7; k++) {
     const h = k ? rng.range(0.4, 1.1) : 1.5, r = h * rng.range(0.11, 0.17), tilt = k ? rng.range(0.2, 0.75) : 0.06, a = rng.range(0, 6.283);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.cos(a) * tilt, rng.range(0, 6), Math.sin(a) * tilt));
     const pt = (i: number, y: number, s: number) => V(Math.cos((i / 6) * 6.283) * r * s, y, Math.sin((i / 6) * 6.283) * r * s).applyQuaternion(q);
     const tip = V(r * 0.2, h, 0).applyQuaternion(q);
+    limbs.push(0, 0, 0, ...V(0, h * 0.8, 0).applyQuaternion(q).toArray(), r * 0.8, r * 0.95, ...V(0, h * 0.8, 0).applyQuaternion(q).toArray(), ...tip.toArray(), r * 0.85, 0.02);
     for (let i = 0; i < 6; i++) {
       const b0 = pt(i, -0.1, 0.8), b1 = pt(i + 1, -0.1, 0.8), t0 = pt(i, h * 0.78, 1), t1 = pt(i + 1, h * 0.78, 1);
       for (const v of [b0, t0, b1, b1, t0, t1, t0, tip, t1]) pos.push(v.x, v.y, v.z);
@@ -345,6 +349,7 @@ function crystal(seed: number): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
+  g.userData.limbs = limbs;
   return g;
 }
 

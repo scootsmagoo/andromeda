@@ -131,7 +131,8 @@ export class LandPlace extends LotPlace {
   protected override get note() { return this.lot.town ? `Outside ${this.lot.town.name}` : this.lot.hint; }
   protected override ready2() {
     const c = this.c, k = this.lot.kind as LandKind, r = new Rng(this.lot.seed ^ 0x3e), A = c.audio; this.keeper = this.folk('talk', 0, { pose: k === 'wayside' ? 'sit' : 'stand' });
-    if (this.keeper) { const p = this.keeper.pos; this.deed({ key: 'talk', at: { x: p.x, y: p.y + 1, z: p.z }, reach: 2.8, label: `Talk to the ${HANDS[k].title.toLowerCase()}`, when: () => !!this.keeper && this.keeper.hp > 0 && !this.angry, fn: () => this.chat() }); }
+    const owed = () => this.host.errands.words(this.lot.id).find((w) => w.startsWith('for:') && !this.has(`got:${w.slice(4)}`));
+    if (this.keeper) { const p = this.keeper.pos; this.deed({ key: 'talk', at: { x: p.x, y: p.y + 1, z: p.z }, reach: 2.8, label: `Talk to the ${HANDS[k].title.toLowerCase()}`, when: () => !!this.keeper && this.keeper.hp > 0 && !this.angry && !owed(), fn: () => this.chat() }); }
     if (k === 'farm') { this.gather('pick', 'Pick lamp berries', 'berry', [2, 4]); this.gather('fruit', 'Shake the tree', 'berry', [1, 3], { done: 'A few came down. One hit you.' }); }
     if (k === 'glass') this.gather('pick', 'Pick what is ripe', r.chance(0.6) ? 'berry' : 'fibre', [2, 5]);
     if (k === 'quarry') this.blasting();
@@ -146,7 +147,7 @@ export class LandPlace extends LotPlace {
     if (k === 'wayside') this.lampwork();
     if (k === 'vines') { const s = this.spot('tread'); if (s) this.deed({ key: 'tread', at: { ...s, y: s.y + 0.5 }, reach: 1.7, label: 'Tread the grapes', hold: 3.5, when: () => !this.had('tread'), fn: () => { this.have('tread'); const n = 25 + (hash32(this.lot.seed, this.day) % 20); c.deals.earn(n); A.splash(0.6); this.puffs?.burst(3, 24, s.x, s.y + 0.2, s.z, 0, 2.4, 0, 3); c.say(`${11 + (this.day % 7)} litres`, `They paid you ${n} credits and asked what your feet are made of.`); } }); }
     // Doors elsewhere may be waiting for something somebody handed the player.
-    if (this.keeper) { const p = this.keeper.pos, owed = () => this.host.errands.words(this.lot.id).find((w) => w.startsWith('for:') && !this.has(`got:${w.slice(4)}`)); this.deed({ key: 'parcel', at: { x: p.x, y: p.y + 1.2, z: p.z }, reach: 3.2, label: 'Hand over the parcel', when: () => !!owed(), fn: () => { const w = owed(); if (!w) return; this.done(`got:${w.slice(4)}`); this.host.errands.changed(); A.confirm(); c.say('Parcel delivered', 'Go back to the hamlet and tell them.'); c.shout(HANDS[k].title, r.pick(['For me? Nobody ever. It ticks. No, that is you.', 'At last. I had started without it.', 'They remembered. They said they would, and they did.'])); } }); }
+    if (this.keeper) { const p = this.keeper.pos; this.deed({ key: 'parcel', at: { x: p.x, y: p.y + 1.2, z: p.z }, reach: 3.2, label: 'Hand over the parcel', when: () => !!owed(), fn: () => { const w = owed(); if (!w) return; this.done(`got:${w.slice(4)}`); this.host.errands.changed(); A.confirm(); c.say('Parcel delivered', 'Go back to the hamlet and tell them.'); c.shout(HANDS[k].title, r.pick(['For me? Nobody ever. It ticks. No, that is you.', 'At last. I had started without it.', 'They remembered. They said they would, and they did.'])); } }); }
     this.fires.push({ x: 0, y: this.ground(0, 0), z: 0, size: 0, smoke: 0 });
     for (const f of this.spots('fire')) this.fires.push({ x: f.x, y: f.y + 0.25, z: f.z, size: 0.9, smoke: 0.5 });
   }

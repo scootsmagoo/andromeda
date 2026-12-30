@@ -1,7 +1,7 @@
 // Goes to what lies between the towns, pictures it by day and by night, and plays it with real keys.
 // Run a dev server, then: SKY=small SHOTS=shots node tools/shot.mjs tools/outskirts.mjs [part ...]
 // A part is a kind of place, `kind`, `kind:type`, `kind:type:nth` (farm, stop, hamlet, driver:barren, ...), pictured by day and night, or a thing to play:
-//   road drive pump beasts lost parcel rest fling crate rig tune sand surfer crawler save cost. Without any: a short round of everything.
+//   road bridge street drive pump beasts lost parcel rest fling crate rig tune sand surfer crawler save cost. Without any: a short round of everything.
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), LAND = ['farm', 'glass', 'wind', 'solar', 'quarry', 'hulks', 'yard', 'vines', 'villa', 'relay', 'wayside', 'scopes', 'stop', 'hamlet'], WILD = ['icerig', 'tubes', 'harvester', 'landing', 'driver', 'crystals', 'dunes', 'waves'];
@@ -56,6 +56,18 @@ export default async (page, shot, base, args) => {
 
 /** Each is a thing somebody would do, from walking up to being paid. */
 const PLAY = {
+  /** Where a road stands on legs: over it, under it. */
+  async bridge({ go, look, ok }) {
+    const r = await go('a bridge', async () => {
+      const { spans } = await import('/src/render/outskirts-road.ts'); let most = 0, hit = null, C = null, tries = 0;
+      const r0 = await lot('stop'); C = O().country; for (const q of C.roads) for (let k = 0; k < q.legs && tries < 700; k++) { tries++; const l = C.leg(q, k); if (!l) continue; const n = spans(l).filter(Boolean).length; if (n > most) { most = n; hit = l; } if (most > 14) break; }
+      if (!hit) return { r0, tries }; const u = spans(hit), first = u.indexOf(true), i = first + 3, R = B.def.radius, dir = hit.dir[i], side = hit.side[i]; hour(B, dir, 0.5); window.BR = { hit, i }; const deck = dir.clone().multiplyScalar(R + hit.deck[i]); stand(deck.clone().addScaledVector(side, 24), side.clone().negate()); await until(() => [...O().roads.values()].some((s) => s.leg === hit && s.mesh), 20); await run(2); face(deck);
+      // On the deck, against the rail, and under it.
+      G.walker.pos.copy(deck).setLength(R + hit.deck[i] + 0.1); G.walker.vel.set(0, 0, 0); await run(1); const on = G.walker.pos.length() - R - hit.deck[i]; face(deck.clone().addScaledVector(side, 30)); await keep('KeyW', 3); const rail = G.walker.pos.clone().sub(deck).dot(side), still = G.walker.pos.length() - R - hit.deck[i]; stand(deck.clone().addScaledVector(side, 22), side.clone().negate()); await run(0.5); face(deck);
+      return { most, high: F(hit.deck[i] - hit.bed[i]), on: F(on), rail: F(rail), half: hit.road.half, still: F(still) };
+    }); ok('the deck holds and the rail stops us', Math.abs(r?.on) < 0.3 && r?.rail < r?.half && Math.abs(r?.still) < 0.4); await look('bridge');
+  },
+  async street({ go, look, want }) { await go('a hamlet', (o) => lot('hamlet', o), want); await page0(go, 'in it', async () => { hour(B, L.dir, 0.35); await run(6); return eye(4, 2, 19, -2, 1.4, 0); }); await look('street-a'); await page0(go, 'the shop', () => { const c = P.spot('counter'); return eye(c.x - 3, 1.8, c.z - 5, c.x, 1.3, c.z); }); await look('street-b'); await page0(go, 'after dark', async () => { hour(B, L.dir, -0.25); await run(1); return eye(4, 2, 19, -2, 1.4, 0); }); await look('street-c'); },
   async drive({ go, look, ok, want }) {
     await go('a road', (o) => lot('stop', o), want);
     const r = await go('driving it', async () => {
@@ -67,7 +79,7 @@ const PLAY = {
     await go('stop', async () => { ['KeyW', 'KeyA', 'KeyD'].forEach((q) => G.input.fake(q, false)); await keep('KeyC', 4); await tap('KeyE'); await run(1); return G.mode; });
   },
   async pump({ go, look, ok }) { await job(go, ok, look, 'pump', async () => { for (const [id, n] of P.parts()) G.save && O().c.pack.add(id, n); return deedAt('pump'); }); },
-  async beasts({ go, look, ok }) { await job(go, ok, look, 'beasts', async () => { const pen = P.spot('pen') ?? { x: 0, y: 0, z: -44 }; stand(pt(pen.x + 12, 0, pen.z + 8), new V(1, 0, 0)); await arm('rifle' in ARMS ? 'rifle' : Object.keys(ARMS)[0]); const c = P.swarm; const out = []; for (let i = 0; i < 40 && !P.has('fixed'); i++) { const t = []; P.quarry.near(G.walker.pos, 60, t); const a = t.filter((q) => !q.dead && !q.meek); if (!a.length) { await run(0.5); continue; } a.sort((p, q) => p.mid.distanceTo(G.walker.pos) - q.mid.distanceTo(G.walker.pos)); out.push(a.length); await shoot(() => a[0].mid, 0.8); G.armed.kit.hull = 100; } if (G.armed.drawn) await tap('KeyQ'); return [out.join(' '), !!c]; }); },
+  async beasts({ go, look, ok }) { await job(go, ok, look, 'beasts', async () => { const pen = P.spot('pen') ?? { x: 0, y: 0, z: -44 }; stand(pt(pen.x + 12, 0, pen.z + 8), new V(1, 0, 0)); await arm('carbine'); const c = P.swarm; const out = []; for (let i = 0; i < 40 && !P.has('fixed'); i++) { const t = []; P.quarry.near(G.walker.pos, 60, t); const a = t.filter((q) => !q.dead && !q.meek); if (!a.length) { await run(0.5); continue; } a.sort((p, q) => p.mid.distanceTo(G.walker.pos) - q.mid.distanceTo(G.walker.pos)); out.push(a.length); await shoot(() => a[0].mid, 0.8); G.armed.kit.hull = 100; } if (G.armed.drawn) await tap('KeyQ'); return [out.join(' '), !!c]; }); },
   async lost({ go, look, ok }) { await job(go, ok, look, 'lost', async () => { const s = O().jobs.find((j) => j.what.startsWith('Missing')); if (!s) return 'nobody is missing'; const H = L, HP = P; await near(s.l, { back: 9 }); const up = !!P?.up; const r = await deedAt('stray'); const p = await pick('They are worried'); await run(1); const f = P?.c.has(H, 'fixed'); window.L = H; await near(H); return [up, r, p, f, F(s.l.dir.distanceTo(H.dir) * B.def.radius, 0)]; }); },
   async parcel({ go, look, ok }) { await job(go, ok, look, 'parcel', async () => { const s = O().jobs.find((j) => j.what.startsWith('Parcel')); if (!s) return 'nobody wants it'; const H = L; await near(s.l); const r = await deedAt('parcel'); window.L = H; await near(H); return [s.l.kind, r, F(s.l.dir.distanceTo(H.dir) * B.def.radius, 0)]; }); },
   async rest({ go, look, ok, want }) {
@@ -94,9 +106,11 @@ const PLAY = {
     const s = await go('up and away', async () => { G.board?.(); await run(1); const o = O(), f = G.flight, h0 = B.group.children.length; G.arrive(G.world.sys.star, 0); await run(1); return { layers: G.field.layers.length, roads: o.roads.size, lots: o.lots.size, h0 }; }); ok('all taken down', s?.roads === 0 && s?.lots === 0);
   },
   async cost({ go, want }) {
-    await go('cost', async (o) => { const r = await lot('hamlet', o), l = L, away = l.dir.clone().applyAxisAngle(new V(0, 1, 0), 7000 / B.def.radius).multiplyScalar(B.def.radius); stand(away, new V(1, 0, 0)); await run(4); const o2 = O(), was = o2.update.bind(o2), ms = []; o2.update = (dt, c) => { const t = performance.now(); was(dt, c); ms.push(performance.now() - t); }; await near(l, o); await run(4); const on = ms.splice(0).sort((a, b) => b - a); await run(4); const idle = ms.splice(0); const p = G.walker.pos.clone(); let t = performance.now(); for (let i = 0; i < 2000; i++) o2.floor(p); const fl = (performance.now() - t) / 2000; t = performance.now(); for (let i = 0; i < 2000; i++) o2.blocked(p); const bl = (performance.now() - t) / 2000; return { r: r.name, worst: on.slice(0, 12).map((x) => F(x, 1)), idle: F(idle.reduce((a, b) => a + b, 0) / idle.length, 3), floor: F(fl, 4), blocked: F(bl, 4), verts: P.k.nv }; }, want);
+    await go('cost', async (o) => { const r = await lot('hamlet', o), l = L, away = l.dir.clone().applyAxisAngle(new V(0, 1, 0), 7000 / B.def.radius).multiplyScalar(B.def.radius); stand(away, new V(1, 0, 0)); await run(4); const o2 = O(), was = o2.update.bind(o2), ms = []; o2.update = (dt, c) => { const t = performance.now(); was(dt, c); ms.push(performance.now() - t); }; const step = {}, watch = (k, f) => function (...a) { const t = performance.now(), r = f.apply(this, a), m = performance.now() - t; if (m > (step[k] ?? 0)) step[k] = +m.toFixed(1); return r; }, make = o2.make; o2.make = function (q) { const L = Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf(P))), old = [L.later, L.soon]; void old; const p = watch('make', make).call(this, q), wrap = (f) => { const k = f.toString().replace(/\s+/g, ' ').slice(0, 90); return watch(k, f); }; p.work = p.work.map(wrap); const push = p.work.push.bind(p.work), un = p.work.unshift.bind(p.work); p.work.push = (f) => push(wrap(f)); p.work.unshift = (f) => un(wrap(f)); return p; }; o2.look = watch('look', o2.look); o2.shine = watch('shine', o2.shine); o2.errand = watch('errand', o2.errand); const sc = o2.country.scan; o2.country.scan = function (...a) { const it = sc.apply(this, a), nx = it.next.bind(it); return { next: watch('scan', nx) }; };
+    await near(l, o); await run(4); const on = ms.splice(0).sort((a, b) => b - a); await run(4); const idle = ms.splice(0); const p = G.walker.pos.clone(); let t = performance.now(); for (let i = 0; i < 2000; i++) o2.floor(p); const fl = (performance.now() - t) / 2000; t = performance.now(); for (let i = 0; i < 2000; i++) o2.blocked(p); const bl = (performance.now() - t) / 2000; return { step: Object.entries(step).sort((a, b) => b[1] - a[1]).slice(0, 14), r: r.name, worst: on.slice(0, 12).map((x) => F(x, 1)), idle: F(idle.reduce((a, b) => a + b, 0) / idle.length, 3), floor: F(fl, 4), blocked: F(bl, 4), verts: P.k.nv }; }, want);
   },
 };
+const page0 = (go, n, f) => go(n, f);
 /** Asks what is wrong, does it, and goes back to be thanked. */
 async function job(go, ok, look, what, act) {
   const r = await go(`a hamlet with ${what}`, (t) => lot('hamlet', { want: (l, C) => trouble(l, C) === t }), what); if (!r?.up) return ok(`${what}: found`, false);

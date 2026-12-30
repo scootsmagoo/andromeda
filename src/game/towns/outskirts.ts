@@ -16,6 +16,7 @@ import type { Spot } from '../../universe/finder';
 import { LandPlace, LotPlace, asSite, type Host } from './outskirts-lot';
 import { Hamlet, Stray, WayStation, takerOf, troubleOf } from './outskirts-hamlet';
 import { moonful } from './outskirts-moons';
+import { Traffic } from './outskirts-traffic';
 import { wonder } from './outskirts-wonders';
 
 type V3 = THREE.Vector3;
@@ -65,8 +66,11 @@ export class Outskirts implements Layer, Host {
     if (this.scanning) spend(2.5, () => { const n = this.scanning!.next(); if (!n.done) return false; this.near2 = n.value; this.scanning = null; this.errand(); return true; });
     else if (this.laying) spend(3, () => { const n = this.laying!.it.next(); if (!n.done) return false; this.laying = null; return true; });
     for (const l of [...this.lots.values()]) l.update(dt, c);
+    if (this.roads.size && this.kits) { this.wheels ??= new Traffic(b, c, this.country, this.iron!, this.whole, livery(this.flag()).main, livery(this.flag()).trim); this.wheels.update(dt, [...this.roads.values()].map((s) => s.leg), this.near2, this.high); }
     this.shine();
   }
+  /** Whoever is on the road just now. */ private wheels: Traffic | null = null;
+  private flag() { const f = this.body.terrain!.cities[0]; return f ? FACTIONS[f.faction] ?? null : null; }
   /** What is within reach now, what no longer is. Twice a second. */
   private look(dir: V3) {
     const c = this.c, R = this.R, near = (d: V3) => d.distanceTo(dir) * R;
@@ -86,11 +90,12 @@ export class Outskirts implements Layer, Host {
     if (l.kind === 'hamlet') return new Hamlet(l, b, c, this, this.country.around(l.dir, NOTICE)); if (l.kind === 'stop') return new WayStation(l, b, c, this);
     return LAND_KINDS.includes(l.kind as LandKind) ? new LandPlace(l, b, c, this) : moonful(l, b, c, this) ?? wonder(l, b, c, this);
   }
+  private whole = (k: Kit) => { const g = k.build(), n = new Float32Array(k.nv * 4); for (let i = 3; i < n.length; i += 4) n[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(n, 4)); this.bin.push(g); return g; };
   private kit() {
-    if (this.kits) return; const w = this.c.world, b = this.body, f = b.terrain!.cities[0], whole = (k: Kit) => { const g = k.build(), n = new Float32Array(k.nv * 4); for (let i = 3; i < n.length; i += 4) n[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(n, 4)); this.bin.push(g); return g; };
-    this.mat = roadMaterial(b, w.tex.detail, this.dim); this.u = hullUniforms(w.tex.detail, livery(f ? FACTIONS[f.faction] ?? null : null), null); this.iron = openMaterial(b.lit, this.u, { value: new THREE.Vector4(0.4, 0.38, 0.35, 0.12) }); this.bin.push(this.mat, this.iron);
+    if (this.kits) return; const w = this.c.world, b = this.body, whole = this.whole;
+    this.mat = roadMaterial(b, w.tex.detail, this.dim); this.u = hullUniforms(w.tex.detail, livery(this.flag()), null); this.iron = openMaterial(b.lit, this.u, { value: new THREE.Vector4(0.4, 0.38, 0.35, 0.12) }); this.bin.push(this.mat, this.iron);
     const piers = new Map<number, THREE.BufferGeometry>(); this.kits = { post: whole(postKit()), rail: whole(railKit()), pier: (h) => { let g = piers.get(h); if (!g) piers.set(h, (g = whole(pierKit(h)))); return g; } };
-    this.glints = new Glints(160, w.pipe.depthUniforms, this.u.uTime!); this.float = new Floating(w, this.anchor); this.float.add(this.glints.mesh); w.fx.add(this.float); this.bin.push(this.glints);
+    this.glints = new Glints(200, w.pipe.depthUniforms, this.u.uTime!); this.float = new Floating(w, this.anchor); this.float.add(this.glints.mesh); w.fx.add(this.float); this.bin.push(this.glints);
   }
   /** Nothing grows on a road. Set only when there is a new stretch of it underfoot, since the whole list is gone over each time. */
   private bare(s: Stretch) { if (s.bared || !s.plots.length) return; s.bared = true; this.body.cleared = [...this.body.cleared, ...s.plots]; }
@@ -101,7 +106,8 @@ export class Outskirts implements Layer, Host {
   private shine() {
     const G = this.glints; if (!G || !this.u) return; const c = this.c, k = clamp(1.5 * (0.6 / c.world.pipe.exposure) ** 1.45, 0.16, 1.6), b = this.body, g = Math.max(0.05, k - 0.22); this.dim.value = k; (this.u.uDim!.value as THREE.Color).setScalar(k); this.u.uTime!.value = c.time % 3600; G.reset();
     let best: Stretch | null = null, d0 = 1e12; for (const s of this.roads.values()) { s.show(!c.room); const d = s.leg.mid.distanceToSquared(c.near); if (d < d0) { d0 = d; best = s; } }
-    if (best && !c.room && this.high < 3000) { this.mid.copy(best.leg.mid); this.anchor.copy(this.mid).applyQuaternion(b.quat).add(b.pos); this.float!.quaternion.copy(b.quat); for (const s of this.roads.values()) if (s.leg.mid.distanceTo(c.near) < s.leg.reach + 900) for (const p of s.posts) if (G.n < G.cap && p.top.distanceToSquared(c.near) < 8.1e5) G.add(p.top.x - this.mid.x, p.top.y - this.mid.y, p.top.z - this.mid.z, 1.7, 2.6 * g, 1.6 * g, 0.7 * g, 0); }
+    if (best && !c.room && this.high < 3000) { this.mid.copy(best.leg.mid); this.anchor.copy(this.mid).applyQuaternion(b.quat).add(b.pos); this.float!.quaternion.copy(b.quat); for (const s of this.roads.values()) if (s.leg.mid.distanceTo(c.near) < s.leg.reach + 900) for (const p of s.posts) if (G.n < G.cap && p.top.distanceToSquared(c.near) < 8.1e5) G.add(p.top.x - this.mid.x, p.top.y - this.mid.y, p.top.z - this.mid.z, 1.7, 2.6 * g, 1.6 * g, 0.7 * g, 0);
+      this.wheels?.lamps((p, s, r, g2, b2) => { if (G.n < G.cap) G.add(p.x - this.mid.x, p.y - this.mid.y, p.z - this.mid.z, s, r, g2, b2, 0); }, g * 1.3); }
     G.flush();
   }
 
@@ -132,22 +138,22 @@ export class Outskirts implements Layer, Host {
   // ---- For the ground, the display and the weapons. Planet axes.
 
   private *on(p: V3, wide: number): Generator<{ s: Stretch; i: number; x: number; deck: number }> { for (const s of this.roads.values()) { const q = onLeg(s.leg, p, this.R, s.leg.road.half + wide); if (q) yield { s, ...q }; } }
-  acts(feet: V3): Act[] { return [...this.lots.values()].flatMap((l) => l.acts(feet)); }
+  acts(feet: V3): Act[] { return [...[...this.lots.values()].flatMap((l) => l.acts(feet)), ...(this.wheels?.acts(feet) ?? [])]; }
   collide(p: V3, r: number) {
-    for (const l of this.lots.values()) l.collide(p, r); if (this.high > 60) return; const h = p.length() - this.R;
+    for (const l of this.lots.values()) l.collide(p, r); if (this.high > 60) return; this.wheels?.collide(p, r); const h = p.length() - this.R;
     for (const { s, i, x, deck } of this.on(p, 1)) { const n = Math.round(i), hw = s.leg.road.half; if (!s.up[n]) { const k = Math.round(i / POSTS) * POSTS, side = (k / POSTS) % 2 ? -1 : 1, y = (k - i) * STEP, dx = x - side * (hw + 0.7), d = Math.hypot(dx, y), m = r + 0.09; if (d < m && d > 1e-3 && h < deck + 1.1 && h > deck - 1.5) p.addScaledVector(s.leg.side[n]!, (dx / d) * (m - d)).addScaledVector(s.leg.on[n]!, (-y / d) * (m - d)); continue; }
       if (h < deck - 0.6 || h > deck + 0.95) continue; const most = hw - 0.2 - r; if (Math.abs(x) > most && Math.abs(x) < hw + 0.3) p.addScaledVector(s.leg.side[n]!, Math.sign(x) * (most - Math.abs(x))); }
   }
   floor(p: V3) {
-    let f = -Infinity; for (const l of this.lots.values()) f = Math.max(f, l.floor(p)); if (this.high > 60) return f; const h = p.length() - this.R;
+    let f = -Infinity; for (const l of this.lots.values()) f = Math.max(f, l.floor(p)); if (this.high > 60) return f; if (this.wheels) f = Math.max(f, this.wheels.floor(p)); const h = p.length() - this.R;
     for (const { s, i, x, deck } of this.on(p, bank(HIGH))) { const n = Math.round(i), hw = s.leg.road.half, ax = Math.abs(x); if (h < deck - (s.up[n] ? 0.8 : 4)) continue; if (ax <= hw) { f = Math.max(f, deck + 0.05); continue; } if (s.up[n]) continue; const g = this.body.heightAt(a.copy(p).normalize()), w = bank(deck - g), t = (ax - hw) / w; if (t < 1) f = Math.max(f, lerp(deck, g, t < 0.5 ? t * 0.84 : 0.42 + (t - 0.5) * 1.16)); }
     return f;
   }
   ceiling(p: V3) { let f = Infinity; for (const l of this.lots.values()) f = Math.min(f, l.ceiling(p)); if (this.high > 60) return f; const h = p.length() - this.R; for (const { s, i, deck } of this.on(p, 0)) if (s.up[Math.round(i)] && h < deck - 0.9) f = Math.min(f, deck - 0.95); return f; }
-  blocked(p: V3) { for (const l of this.lots.values()) if (l.blocked(p)) return true; if (this.high > 60) return false; const h = p.length() - this.R; for (const { s, i, deck } of this.on(p, 0)) if (h < deck - 0.02 && (!s.up[Math.round(i)] || h > deck - 0.9)) return true; return false; }
+  blocked(p: V3) { for (const l of this.lots.values()) if (l.blocked(p)) return true; if (this.high > 60) return false; if (this.wheels?.blocked(p)) return true; const h = p.length() - this.R; for (const { s, i, deck } of this.on(p, 0)) if (h < deck - 0.02 && (!s.up[Math.round(i)] || h > deck - 0.9)) return true; return false; }
   readonly quarry: Quarry = {
-    line: (from, dir, max) => { let best = null as ReturnType<Quarry['line']>; for (const l of this.lots.values()) if (l.far < 700) best = l.quarry.line(from, dir, best ? best.d : max) ?? best; return best; },
-    near: (at, r, out) => { for (const l of this.lots.values()) if (l.far < 700) l.quarry.near(at, r, out); },
+    line: (from, dir, max) => { let best = null as ReturnType<Quarry['line']>; for (const l of this.lots.values()) if (l.far < 700) best = l.quarry.line(from, dir, best ? best.d : max) ?? best; return this.wheels?.quarry.line(from, dir, best ? best.d : max) ?? best; },
+    near: (at, r, out) => { for (const l of this.lots.values()) if (l.far < 700) l.quarry.near(at, r, out); this.wheels?.quarry.near(at, r, out); },
     noise: (at, loud) => { for (const l of this.lots.values()) if (l.far < 300) l.quarry.noise?.(at, loud); },
   };
   scan(feet: V3) { let n = 0; for (const l of this.near2) if (!this.strays.has(l.id) && !this.c.has(asSite(l), 'seen') && this.off(l, feet) < NOTICE) { this.c.done(asSite(l), 'seen'); n++; } return n ? `${n === 1 ? 'One place' : `${n} places`} where people are, or were` : null; }
@@ -163,6 +169,6 @@ export class Outskirts implements Layer, Host {
   /** For the strip along the top, and for flying to: what is worth going to on purpose. */
   listed(): readonly Spot[] { return this.ready && this.high < 30e3 ? this.near2.filter((l) => !this.strays.has(l.id)).map(spotOf).filter((s): s is Spot => !!s) : []; }
 
-  private clear() { for (const [id, l] of this.lots) { this.c.touch.loose.clear(l); l.dispose(); this.lots.delete(id); } this.laying = null; const gone = new Set<unknown>(); for (const s of this.roads.values()) { if (s.bared) for (const q of s.plots) gone.add(q); s.dispose(this.body); } if (gone.size) this.body.cleared = this.body.cleared.filter((q) => !gone.has(q)); this.roads.clear(); }
-  dispose() { this.clear(); this.scanning = null; if (this.float) this.c.world.fx.remove(this.float); for (const b of this.bin) b.dispose(); this.bin = []; this.kits = null; this.glints = null; }
+  private clear() { for (const [id, l] of this.lots) { this.c.touch.loose.clear(l); l.dispose(); this.lots.delete(id); } this.wheels?.rest(); this.laying = null; const gone = new Set<unknown>(); for (const s of this.roads.values()) { if (s.bared) for (const q of s.plots) gone.add(q); s.dispose(this.body); } if (gone.size) this.body.cleared = this.body.cleared.filter((q) => !gone.has(q)); this.roads.clear(); }
+  dispose() { this.clear(); this.wheels?.dispose(); this.wheels = null; this.scanning = null; if (this.float) this.c.world.fx.remove(this.float); for (const b of this.bin) b.dispose(); this.bin = []; this.kits = null; this.glints = null; }
 }

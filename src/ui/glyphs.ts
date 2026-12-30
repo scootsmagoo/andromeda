@@ -4,7 +4,7 @@ import { GROUP, WORD } from '../universe/finder';
 import type { SpotKind } from '../universe/finder';
 
 /** Every sort of thing a map of a town points at, and everything on the list of places. */
-export type BlipKind = Trade | KeeperRole | SpotKind | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
+export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
 
 /** Drawn in a box of 24. `f` is filled, `s` is stroked. */
 const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
@@ -53,6 +53,7 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   deep: { s: 'M2.500 5H7l5 15.500L17 5h4.500M9.800 11h4.400', w: 2.4 },
   dome: { f: 'M3 16.500a9 9.500 0 0 1 18 0zM2 18h20v3H2z' },
   hamlet: { f: 'M7 6 1.500 11v9.500h11V11zM16.500 3l-4.200 4.200 2.200 2.200v11.100H22.500V9zM5.500 14h3v6.500h-3z' },
+  works: { f: 'M3 20.500V10l5 3.500V10l5 3.500V10l5 3.500V4h3v16.500z' },
   stop: { f: 'M3 20.500V11L12 5l9 6v9.500h-3.500V13h-11v7.500zM9.500 15h5v5.500h-5z' },
   icerig: { s: 'M6 21 11 4h2l5 17M7.700 15.500h8.600M9.300 10h5.400M12 4v17M12 1.500V4', w: 2.1 },
   tubes: { f: 'M1.500 20.500C1.500 10 6 5 12 5s10.500 5 10.500 15.500zM8 20.500h8c0-6-1.300-9-4-9s-4 3-4 9z' },
@@ -93,6 +94,7 @@ const STYLE = (k: BlipKind): Style => {
     case 'enclave': return { disc: '#5a2438', ink: '#ffc9d6', size: 20 };
     case 'civic': return { disc: '#34405a', ink: '#dbe6ff', size: 18 };
     case 'port': return { disc: null, ink: PORT, size: 18 };
+    case 'works': return { disc: '#2c2a24', ink: '#c9bd9c', size: 14 };
     case 'market': case 'work': case 'hunt': case 'yard': case 'arms': case 'groups': return { disc: '#1d3448', ink: PORT, size: 17 };
     default: return { disc: '#38291c', ink: VENUE, size: 17 };
   }

@@ -496,11 +496,11 @@ async function photograph(world: World, id: ArmId): Promise<HTMLCanvasElement> {
   return out;
 }
 
-/** Cuts every model ahead of time, one a frame, so the first draw of one never hitches. */
+/** Cuts every model ahead of time, a few frames apart, so that the first guard to draw one is not a stutter as well. */
 export async function prepareArms(): Promise<void> {
   for (const a of SMALL_ARMS) {
     armModel(a.id);
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 120));
   }
 }
 /** Where a hand's motion through a reload is: down to the magazine, off to the belt, back, home. */

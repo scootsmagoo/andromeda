@@ -31,3 +31,5 @@ const OF: Record<Temper, readonly [Purpose, Purpose]> = {
 };
 /** What a town with this temper and seed is for. */
 export const purposeOf = (temper: Temper, seed: number): Purpose => OF[temper][hash32(seed, 0x9c4) & 1]!;
+/** The other way about: which temper goes with a purpose. */
+export const temperOf = (p: Purpose): Temper => (Object.keys(OF) as Temper[]).find((t) => OF[t].includes(p))!;

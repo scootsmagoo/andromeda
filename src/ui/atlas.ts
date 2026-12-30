@@ -3,8 +3,11 @@ import { cr, type Dealings } from '../game/dealings';
 import { PIECE, REWARD, clockText } from '../game/doom';
 import { DANGER, GROUP, SITE_GROUPS, SPOT_KINDS, WORD, danger, kindsIn, riches, type Progress, type SiteGroup, type SpotKind } from '../universe/finder';
 import { FACTIONS } from '../universe/civ';
+import type { Hit, Quarry, StarNote } from '../game/starbook';
+import { PURPOSES, type Purpose } from '../universe/character';
+import { typeLabel } from '../universe/system';
 import { tierName } from '../universe/colony';
-import { decodeAddress } from '../universe/galaxy';
+import { decodeAddress, distLy } from '../universe/galaxy';
 import { LEVELS, PIRATE_SIDE, sideName } from '../universe/trouble';
 import type { StarRef } from '../universe/types';
 import type { DeskHooks, Place, Tab, Way } from './desk';
@@ -19,23 +22,37 @@ export interface AtlasHooks {
   left(): number; news(f: () => void): void;
   /** Looks for the nearest of a kind, on one world or anywhere in the system, that is not finished with and not one of `skip`. */
   find(kind: SpotKind, on: number | null, skip: readonly string[], then: (f: { key: string } | null) => void): void;
+  /** What is known of other systems, nearest first: the closest stars, and the closest with people. Asking starts the reading. */
+  beyond(): { home: StarRef | null; near: readonly StarNote[]; settled: readonly StarNote[]; reading: boolean };
+  /** Looks for the nearest of something in any other system. */
+  seek(q: Quarry, skip: readonly string[], then: (h: Hit | null) => void): void;
   /** Places kept for later, from any system. */
   pins(): PinRow[]; pin(key: string): void;
 }
 export interface PinRow { star: string; system: string; key: string; name: string; what: string; world: string; /** In this system. */ here: boolean }
 export interface WorldRow { id: number; name: string; kind: string; parent: number; far: number; /** Has ground, with things on it. */ open: boolean; wet: boolean; /** The one the player is at. */ here: boolean }
 
-type Group = 'all' | 'cities' | 'stations' | SiteGroup | 'trouble' | 'mine' | 'worlds' | 'systems';
+/** Whatever can be asked for by name of kind. */
+type Want = SpotKind | 'dock' | `town:${Purpose | 'any' | 'world'}`;
+const town = (w: Want) => (w.startsWith('town:') ? (w.slice(5) as Purpose | 'any' | 'world') : null);
+const quarry = (w: Want): Quarry => { const t = town(w); return t ? { town: t } : w === 'dock' ? { dock: true } : { site: w as SpotKind }; };
+const oneOf = (w: Want) => { const t = town(w); return t === 'any' ? 'City' : t === 'world' ? 'City world' : t ? PURPOSES[t].label : w === 'dock' ? 'Space station' : WORD[w as SpotKind].one; };
+const TOWNS: readonly Want[] = ['town:any', 'town:world', ...(Object.keys(PURPOSES) as Purpose[]).map((p) => `town:${p}` as const)];
+/** Where to look: anywhere, only here, only elsewhere, or on one world. */
+type Scope = 'any' | 'here' | 'away' | number;
+
+type Group = 'all' | 'town' | 'cities' | 'stations' | SiteGroup | 'trouble' | 'mine' | 'worlds' | 'systems';
 const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] = [
   ['all', 'Everything here', 'all', 'Everything in this system, nearest world first'],
-  ['cities', 'Cities', 'city', 'Shops, work, people and somewhere to land'],
-  ['stations', 'Space stations', 'station', 'Dock, trade, and find work'],
+  ['town', 'In this town', 'quarter', 'Shops, quarters and public buildings near you'],
+  ['cities', 'Cities', 'city', 'Every city in this system, then the nearest in other systems'],
+  ['stations', 'Space stations', 'station', 'Every station in this system, then the nearest in other systems'],
   'Things to find',
   ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
   ['worlds', 'Worlds and moons', 'world', 'Every planet and moon in this system'],
-  ['systems', 'Other systems', 'system', 'Settled stars nearby. Open the galaxy map with M for the rest'],
+  ['systems', 'Other systems', 'system', 'The nearest settled systems. Pick one to see its cities, stations and worlds'],
   'For you',
   ['mine', 'Yours', 'mine', 'Your ships and colonies, deliveries, favours, the story, and places you kept'],
 ];
@@ -51,6 +68,7 @@ interface Row {
   id: string; groups: Group[]; icon: BlipKind; css: string; name: string; sub: string;
   /** Which heading it goes under: a world, or a word. */
   under: number | 'space' | 'beside' | 'town' | 'away'; far: number; dist: string;
+  /** In another system, by its seed. */ sys?: number; /** Turned up by a search, so it shows wherever they are looking. */ found?: boolean;
   here?: boolean; target?: boolean; tag?: string; hot?: boolean; state?: Progress;
   /** For the panel. */
   kind: string; where: string; what: string; facts: [string, string, string?][]; note?: string;
@@ -62,9 +80,9 @@ export class AtlasPage {
   readonly root = el('div', 'atlas');
   private left = el('nav', 'atlas-kinds'); private list = el('div', 'atlas-list'); private info = el('section', 'atlas-info'); private head = el('header', 'atlas-head'); private find = el('div', 'atlas-find');
   private search = el('input'); private order = el('button', 'atlas-order');
-  private group: Group = 'all'; private near = false; private sel = ''; private on: number | null = null;
+  private group: Group = 'all'; private near = false; private sel = ''; private on: Scope = 'any'; private want: Want = 'town:any'; private finds: Hit[] = []; private drawn = '';
   private rows: Row[] = []; private shown: Row[] = [];
-  private hunt: { kind: SpotKind; skip: string[]; busy: boolean } | null = null;
+  private hunt: { kind: Want; skip: string[]; busy: boolean } | null = null;
   private miss = '';
   private first = false;
   constructor(private d: Dealings, private hooks: DeskHooks, private bits: Bits, private show: (t: Tab) => void) {
@@ -81,6 +99,9 @@ export class AtlasPage {
   /** Called whenever the desk shows the page, and after anything on it has been pressed. */
   page(fresh: boolean): HTMLElement[] {
     if (fresh) { this.first = true; this.search.value = ''; this.sel = ''; this.miss = ''; this.hunt = null; }
+    // Told again from wherever they have got to since.
+    const home = this.hooks.atlas.beyond().home;
+    if (home) this.finds = this.finds.filter((h) => h.note.star.seed !== home.seed).map((h) => ({ ...h, note: { ...h.note, ly: distLy(h.note.star.pos, home.pos) } }));
     this.draw();
     return [this.root];
   }
@@ -146,7 +167,7 @@ export class AtlasPage {
       }
     }
     const Q = H.quarter();
-    if (Q) for (const [i, v] of Q.venues.entries()) out.push({ id: `q:${v.trade}`, groups: ['cities'], icon: (v.icon ?? v.trade) as BlipKind, css: '#e8c79a', name: v.name, sub: v.label, under: v.where ? 'town' : 'beside', far: v.where ? i * 1e-9 : 0, dist: '', kind: v.label, where: v.where ?? Q.name, what: v.where ? v.about ?? 'In this town.' : 'Close to where you are standing.', facts: [], go: () => H.call(v.trade, 'appear'), mark: () => { H.call(v.trade, 'mark'); this.bits.tell(`${v.name} is marked`); }, note: Q.off ?? undefined });
+    if (Q) for (const [i, v] of Q.venues.entries()) out.push({ id: `q:${v.trade}`, groups: ['town'], icon: (v.icon ?? v.trade) as BlipKind, css: '#e8c79a', name: v.name, sub: v.label, under: v.where ? 'town' : 'beside', far: v.where ? i * 1e-9 : 0, dist: '', kind: v.label, where: v.where ?? Q.name, what: v.where ? v.about ?? 'In this town.' : 'Close to where you are standing.', facts: [], go: () => H.call(v.trade, 'appear'), mark: () => { H.call(v.trade, 'mark'); this.bits.tell(`${v.name} is marked`); }, note: Q.off ?? undefined });
     const star = (address: string) => decodeAddress(address) ?? undefined, away = d.neighbours, lyTo = (s: string) => away.find((n) => n.ports[0]?.star === s)?.ly, off = (s: string) => { const n = lyTo(s); return n === undefined ? 'Far away' : ly(n); };
     // Yours, here and elsewhere.
     for (const c of H.homes.list()) { const here = H.homes.local(c), p = all.find((q) => q.key === `y${c.planet}` && here); out.push({ id: `home${c.id}`, groups: ['mine'], icon: 'quarter', css: '#ffd9a0', name: c.name, sub: `Your ${tierName(c.folk.length).toLowerCase()} on ${c.world}`, under: here ? c.planet : 'away', far: p?.far ?? 1e18, dist: here ? (c === H.homes.here() ? 'You are here' : p ? fmtDist(p.far) : '') : off(c.star), here: c === H.homes.here(), tag: c.till >= 1 ? `${cr(Math.floor(c.till))} in the till` : 'Yours', kind: tierName(c.folk.length), where: here ? c.world : `${c.world}, ${c.system}`, what: c.log[0]?.text ?? 'Your colony.', facts: [['People', String(c.folk.length)], ['In the till', cr(Math.floor(c.till))]], go: (how) => H.homes.visit(c, how), ...(p ? { mark: () => { H.mark(p.key); this.bits.tell(`${c.name} is marked`); } } : {}), link: ['colony', 'Open your colonies'] }); }
@@ -158,16 +179,38 @@ export class AtlasPage {
     for (const p of pins) if (!p.here) out.push({ id: `pin${p.star}${p.key}`, groups: ['mine'], icon: 'mine', css: '#cfd8ea', name: p.name, sub: `${p.what} on ${p.world}`, under: 'away', far: (lyTo(p.star) ?? 99) * 1e16, dist: off(p.star), tag: 'Kept', kind: p.what, where: `${p.world}, ${p.system}`, what: 'You kept this one for later.', facts: [], go: (how) => H.go(p.key, how, star(p.star)) });
     for (const { front: f, star: at, ly: far } of d.fronts()) if (far) out.push({ id: `front${at.seed}`, groups: ['trouble'], icon: 'battle', css: '#ff9a84', name: `${sideName(f.a)} against ${f.b === PIRATE_SIDE ? 'pirates' : sideName(f.b)}`, sub: `${['', 'Skirmish', 'Fleet action', 'Major battle'][f.size]!}, ${at.name}`, under: 'away', far: far * 1e16, dist: ly(far), hot: true, kind: 'Battle', where: at.name, what: 'Two fleets are shooting at each other. Shoot at one side and the other pays you.', facts: [['Reward', `${cr(f.pay)} if your side wins, and more for every ship`], ['Over in', clockText(f.until - d.p.clock)]], go: (how) => H.go('front', how, at), link: ['hunt', 'All bounties and battles'] });
     for (const q of H.doom()) if (!q.here) out.push({ id: `quiet${q.engine.id}`, groups: ['trouble'], icon: 'battle', css: q.engine.css, name: q.engine.name, sub: `Quiet Engine, ${q.where.star.name}`, under: 'away', far: q.ly * 1e16, dist: ly(q.ly), hot: true, kind: 'Quiet Engine', where: q.where.star.name, what: 'A war machine the size of a moon. It burns a hole in one world, then goes to the next.', facts: [['Danger', 'Bring a big ship', 'bad'], ['Reward', `${cr(PIECE)} an emitter, ${cr(REWARD)} for all of it`]], go: (how) => H.go('quiet', how, q.where.star), link: ['hunt', 'All bounties and battles'] });
-    for (const n of away) {
-      const jobs = d.p.jobs.filter((j) => n.ports.some((q) => q.id === j.to.id)).length, st = n.ports.filter((q) => q.kind !== 'world').length, city = n.ports.some((q) => q.kind === 'world');
-      out.push({ id: `sys${n.star.seed}`, groups: ['systems'], icon: 'system', css: n.faction.css, name: n.star.name, sub: [`${n.faction.short} space`, plural(st, 'station'), n.cities ? plural(n.cities, 'city', 'cities') : '', city ? 'a city world' : ''].filter(Boolean).join(', '), under: 'away', far: n.ly * 1e16, dist: ly(n.ly), tag: jobs ? 'Delivery due' : n.capital ? 'Capital' : undefined, kind: n.capital ? 'Capital system' : 'Settled system', where: `${ly(n.ly)} from here`, what: `${cap(n.faction.name.replace(/^The /, 'the '))} run it.`, facts: [['Stations', String(st)], ['Cities', city ? 'A whole world of it' : String(n.cities)], ...(jobs ? [['Due here', plural(jobs, 'delivery', 'deliveries'), 'gold'] as [string, string, string]] : [])], go: (how) => H.go('', how, n.star), note: 'Its caves, ruins and the rest are on this page once you are there.' });
+    const B = H.atlas.beyond(), notes = new Map([...B.settled, ...B.near].map((n) => [n.star.seed, n]));
+    for (const n of away) if (!notes.has(n.star.seed)) this.system(out, { star: n.star, ly: n.ly, faction: n.faction, capital: n.capital, st: n.ports.filter((q) => q.kind !== 'world').length, cities: n.cities, world: n.ports.some((q) => q.kind === 'world'), ids: n.ports.map((q) => q.id) });
+    for (const n of notes.values()) {
+      const c = n.sys.civ, at = { sys: n.star.seed, under: 'away' as const, far: n.ly * 1e16, dist: ly(n.ly), facts: [] as Row['facts'] };
+      this.system(out, { star: n.star, ly: n.ly, faction: c.faction, capital: c.capital, st: n.stations.length, cities: n.towns.filter((t) => t.purpose).length, world: n.towns.some((t) => !t.purpose), ids: [...n.stations, ...n.towns.map((t) => t.port)].map((q) => q.id) });
+      for (const t of n.towns) out.push(this.abroad({ id: `${n.address}/${t.port.key}`, note: n, key: t.port.key, town: t }));
+      for (const q of n.stations) out.push(this.abroad({ id: `${n.address}/${q.key}`, note: n, key: q.key, dock: q }));
+      for (const p of n.sys.planets) if (p.type !== 'city') { const up = n.sys.planets.find((q) => q.id === p.parent); out.push({ ...at, id: `${n.address}/p${p.id}`, groups: [], icon: up ? 'moon' : 'world', css: '#cfd8ea', name: p.name, sub: `${typeLabel(p)}, ${n.star.name}`, kind: typeLabel(p), where: `${up ? `Moon of ${up.name}, ` : ''}${n.star.name}`, what: p.cities.length ? `${plural(p.cities.length, 'city', 'cities')} on it.` : 'Nobody lives here.', go: (how) => H.go(`p${p.id}`, how, n.star) }); }
     }
+    // Whatever a search turned up further out than the lists go.
+    for (const h of this.finds) { const r = out.find((q) => q.id === h.id); if (r) r.found = true; else out.push({ ...this.abroad(h), found: true }); }
     return out;
+  }
+
+  /** A settled system, or one nobody lives in, which only a search will show. */
+  private system(out: Row[], n: { star: StarRef; ly: number; faction: { css: string; short: string; name: string } | null; capital: boolean; st: number; cities: number; world: boolean; ids: string[] }) {
+    const jobs = this.d.p.jobs.filter((j) => n.ids.includes(j.to.id)).length, f = n.faction;
+    out.push({ id: `sys${n.star.seed}`, sys: n.star.seed, groups: f ? ['systems'] : [], icon: 'system', css: f?.css ?? '#cfd8ea', name: n.star.name, sub: f ? [`${f.short} space`, plural(n.st, 'station'), n.cities ? plural(n.cities, 'city', 'cities') : '', n.world ? 'a city world' : ''].filter(Boolean).join(', ') : 'Nobody lives here', under: 'away', far: n.ly * 1e16, dist: ly(n.ly), tag: jobs ? 'Delivery due' : n.capital ? 'Capital' : undefined, kind: n.capital ? 'Capital system' : f ? 'Settled system' : 'Empty system', where: `${ly(n.ly)} from here`, what: f ? `${cap(f.name.replace(/^The /, 'the '))} run it.` : 'No cities or stations.',
+      facts: f ? [['Stations', String(n.st)], ['Cities', n.world ? 'A whole world of it' : String(n.cities)], ...(jobs ? [['Due here', plural(jobs, 'delivery', 'deliveries'), 'gold'] as [string, string, string]] : [])] : [], go: (how) => this.hooks.go('', how, n.star) });
+  }
+  /** A place in another system. */
+  private abroad(h: Hit): Row {
+    const n = h.note, base = { id: h.id, sys: n.star.seed, under: 'away' as const, far: n.ly * 1e16, dist: ly(n.ly), go: (how: Way) => this.hooks.go(h.key, how, n.star) }, port = h.town?.port ?? h.dock, f = port && FACTIONS[port.faction]!;
+    if (h.town) { const t = h.town, P = t.purpose && PURPOSES[t.purpose], kind = P ? P.label : 'City world'; return { ...base, groups: ['cities'], icon: 'city', css: f!.css, name: port!.name, sub: `${kind}, ${folk(port!.souls)}. ${t.purpose ? `On ${t.planet.name}` : n.star.name}`, kind, where: t.purpose ? `${t.planet.name}, ${n.star.name}` : n.star.name, what: P ? `${P.about} Land at the port and walk in.` : 'One city from pole to pole. Land anywhere.', facts: [['People', folk(port!.souls)], ['Belongs to', f!.name]] }; }
+    if (h.dock) return { ...base, groups: ['stations'], icon: 'station', css: f!.css, name: port!.name, sub: `${cap(`${f!.short} station`)}, ${folk(port!.souls)}. ${n.star.name}`, kind: 'Space station', where: n.star.name, what: 'Dock here to trade, repair and find work.', facts: [['People', folk(port!.souls)], ['Belongs to', f!.name]] };
+    const x = h.site!, W = WORD[x.kind], k = danger(x);
+    return { ...base, groups: [W.group], icon: x.kind, css: GROUP[W.group].css, name: x.name, sub: `${x.name === W.one ? '' : `${W.one}. `}${DANGER[k]}. On ${h.planet!.name}`, kind: W.one, where: `${h.planet!.name}, ${n.star.name}`, what: W.what, facts: [['To do', W.todo], ['Danger', DANGER[k], ['good', '', 'gold', 'bad'][k]], ['Reward', `${W.gain}. ${riches(x.tier)}.`]] };
   }
 
   // ---- Drawing
 
-  private in(r: Row, g: Group) { return g === 'all' ? r.under !== 'away' : r.groups.includes(g); }
+  private in(r: Row, g: Group) { return g === 'all' ? r.under !== 'away' || !!r.found : r.groups.includes(g); }
   private draw() {
     this.rows = this.gather();
     if (!this.q && !this.rows.some((r) => this.in(r, this.group)) && this.first) this.group = 'all';
@@ -192,7 +235,7 @@ export class AtlasPage {
     this.detail();
   }
   private fill(worlds: WorldRow[], q: string) {
-    const hits = this.rows.filter((r) => (q ? `${r.name} ${r.kind} ${r.sub} ${r.where} ${r.tag ?? ''}`.toLowerCase().includes(q) : this.in(r, this.group))), by = new Map(worlds.map((w) => [w.id, w])), out: HTMLElement[] = [];
+    const words = q.replace(/\bcities\b/g, 'city').replace(/\b(cave|ruin|nest|camp|station|hamlet|moon|world|shrine|wreck|outpost)s\b/g, '$1').split(/\s+/), hits = this.rows.filter((r) => (q ? ((t: string) => words.every((w) => t.includes(w)))(`${r.name} ${r.kind} ${r.sub} ${r.where} ${r.groups.includes('cities') ? 'city' : ''} ${r.tag ?? ''}`.toLowerCase()) : this.in(r, this.group))), by = new Map(worlds.map((w) => [w.id, w])), out: HTMLElement[] = [];
     this.shown = [];
     const add = (l: Row[]) => { for (const r of l.sort((a, b) => a.far - b.far || a.name.localeCompare(b.name))) { this.shown.push(r); out.push(this.line(r)); } };
     if (this.near && !q) add(hits);
@@ -214,11 +257,13 @@ export class AtlasPage {
         }
       }
       if (space.length) { title('In space', ''); add(space); }
-      if (away.length) { if (this.group !== 'systems' || q) title('In other systems', ''); add(away); }
+      if (away.length) { if (this.group !== 'systems' || q) title('In other systems', 'Nearest first'); add(away); }
     }
     const left = this.hooks.atlas.left();
     if (left && !q && (this.group === 'all' || this.group in GROUP)) out.push(el('p', 'atlas-wait', `Still loading ${plural(left, 'world')}…`));
-    if (!out.length) out.push(el('p', 'desk-empty', q ? 'Nothing by that name. Try a word like cave, city or moon.' : this.group === 'cities' || this.group === 'stations' ? 'None in this system. See Other systems for where people live.' : this.group === 'mine' ? 'Nothing yet. Mark or keep a place and it shows up here.' : this.group === 'trouble' ? 'No battles or bounties here right now.' : this.group === 'systems' ? 'No settled systems within 42 light years. Press M for the galaxy map and look for coloured areas.' : 'None found in this system yet. Use Find the nearest above.'));
+    const far = this.group === 'cities' || this.group === 'stations' || this.group === 'systems', B = this.hooks.atlas.beyond();
+    if (B.reading && (q || far)) out.push(el('p', 'atlas-wait', 'Reading the charts of nearby systems…'));
+    if (!out.length) out.push(el('p', 'desk-empty', q ? 'Nothing by that name in this system or the nearest ones. To find the nearest of a kind in any system, clear the search and use Find the nearest.' : this.group === 'town' ? 'You are not in a town. Pick Cities to find one.' : this.group === 'cities' || this.group === 'stations' ? 'None found. Use Find the nearest above.' : this.group === 'mine' ? 'Nothing yet. Mark or keep a place and it shows up here.' : this.group === 'trouble' ? 'No battles or bounties here right now.' : this.group === 'systems' ? 'No settled systems found. Press M for the galaxy map and look for coloured areas.' : 'None found in this system yet. Use Find the nearest above.'));
     const at = this.list.scrollTop;
     this.list.replaceChildren(...out);
     this.list.scrollTop = at;
@@ -233,47 +278,60 @@ export class AtlasPage {
     e.ondblclick = () => { if (r.go && !this.hooks.grounded()) r.go('appear'); };
     return e;
   }
-  /** The bar that finds the nearest of something nobody has been near yet. */
+  /** The bar that finds the nearest of something nobody has been near yet, here or under any other star. */
   private finder(worlds: WorldRow[]) {
-    const g = this.group, kinds = g in GROUP ? kindsIn(g as SiteGroup) : g === 'all' ? SPOT_KINDS : [];
-    this.find.hidden = !kinds.length || !!this.q;
-    if (this.find.hidden) return;
-    const open = worlds.filter((w) => w.open).sort((a, b) => a.far - b.far), on = el('select');
-    if (!open.length) { this.find.replaceChildren(el('span', '', 'There is no ground to walk on in this system.')); return; }
-    if (this.on !== null && !open.some((w) => w.id === this.on)) this.on = null;
+    const g = this.group, all: readonly Want[] = g in GROUP ? kindsIn(g as SiteGroup) : g === 'cities' ? TOWNS : g === 'stations' ? ['dock'] : g === 'all' || g === 'systems' ? [...TOWNS, 'dock', ...SPOT_KINDS] : [], q = this.q;
+    // Somebody typing "cave" is offered the nearest cave.
+    const kinds = q ? (q.length < 3 ? [] : [...TOWNS, 'dock' as const, ...SPOT_KINDS].filter((k) => oneOf(k).toLowerCase().startsWith(q.replace(/ies$/, 'y').replace(/s$/, '')) || oneOf(k).toLowerCase().split(' ').some((w) => w.startsWith(q.replace(/ies$/, 'y').replace(/s$/, '')))).slice(0, 4)) : all;
+    this.find.hidden = !kinds.length;
+    if (this.find.hidden) { this.drawn = ''; return; }
+    const open = worlds.filter((w) => w.open).sort((a, b) => a.far - b.far), busy = !!this.hunt?.busy;
+    if (typeof this.on === 'number' && !open.some((w) => w.id === this.on)) this.on = 'any';
+    // News from the charts must not shut a list somebody is choosing from.
+    const now = [g, kinds.join(), busy, this.miss, open.map((w) => `${w.id}${w.here}`).join()].join('|');
+    if (now === this.drawn && this.find.contains(document.activeElement)) return;
+    this.drawn = now;
+    const on = el('select'), go = (k: Want) => this.look(k), chips = kinds.length <= 4, option = (v: string, t: string) => { const o = el('option', '', t); o.value = v; return o; };
     on.setAttribute('aria-label', 'Where to look');
-    for (const [v, t] of [['', 'on any world here'], ...open.map((w) => [String(w.id), `on ${w.name}${w.here ? ' (here)' : ''}`])] as const) { const o = el('option', '', t); o.value = v; on.append(o); }
-    on.value = this.on === null ? '' : String(this.on);
-    on.onchange = () => { this.on = on.value ? Number(on.value) : null; this.hunt = null; };
-    const busy = !!this.hunt?.busy, go = (k: SpotKind) => this.look(k);
-    const chip = (k: SpotKind) => { const b = el('button', 'chip', pictogram(k), WORD[k].one); b.dataset.kind = k; b.disabled = busy; b.onclick = () => go(k); return b; };
+    on.append(option('any', 'in any system'), option('here', 'in this system'), option('away', 'in other systems'));
+    const ground = el('optgroup'); ground.label = 'On one world'; ground.append(...open.map((w) => option(String(w.id), `on ${w.name}${w.here ? ' (here)' : ''}`)));
+    /** Stations are not on worlds. */
+    const suit = (k: Want) => { if (k === 'dock' || !open.length) { ground.remove(); if (typeof this.on === 'number') this.on = 'any'; } else on.append(ground); on.value = String(this.on); };
+    on.onchange = () => { this.on = /^\d+$/.test(on.value) ? Number(on.value) : (on.value as Scope); this.hunt = null; this.miss = ''; };
     let what: HTMLElement[];
-    if (kinds.length <= 4) what = kinds.map(chip);
+    if (chips) { what = kinds.map((k) => { const b = el('button', 'chip', pictogram(town(k) ? 'city' : k === 'dock' ? 'station' : (k as SpotKind)), oneOf(k)); b.dataset.kind = k; b.disabled = busy; b.onclick = () => go(k); return b; }); suit(kinds[0]!); }
     else {
-      const s = el('select'), b = el('button', '', 'Find'); s.setAttribute('aria-label', 'What to look for');
-      for (const sg of SITE_GROUPS) { const o = el('optgroup'); o.label = GROUP[sg].name; for (const k of kindsIn(sg)) { const q = el('option', '', WORD[k].one.toLowerCase()); q.value = k; o.append(q); } s.append(o); }
-      s.value = this.hunt?.kind ?? 'cave'; b.disabled = busy; b.dataset.find = '1'; b.onclick = () => go(s.value as SpotKind);
-      what = [s, on, b];
+      const s = el('select', 'kinds'), b = el('button', '', 'Find'); s.setAttribute('aria-label', 'What to look for');
+      const some = (label: string, l: readonly Want[]) => { if (!l.length) return; const o = el('optgroup'); o.label = label; for (const k of l) o.append(option(k, town(k) === 'any' ? 'any city' : oneOf(k).toLowerCase())); s.append(o); };
+      some('Cities', kinds.filter((k) => town(k))); some('In space', kinds.filter((k) => k === 'dock'));
+      for (const sg of SITE_GROUPS) some(GROUP[sg].name, kindsIn(sg).filter((k) => kinds.includes(k)));
+      if (!kinds.includes(this.want)) this.want = kinds[0]!;
+      s.value = this.want; s.onchange = () => { this.want = s.value as Want; this.miss = ''; suit(this.want); };
+      b.disabled = busy; b.dataset.find = '1'; b.onclick = () => go(s.value as Want);
+      what = [s, on, b]; suit(this.want);
     }
-    this.find.replaceChildren(el('span', '', 'Find the nearest'), ...what, ...(kinds.length <= 4 ? [on] : []), el('em', '', busy ? 'Looking…' : this.miss));
+    this.find.replaceChildren(el('span', '', 'Find the nearest'), ...what, ...(chips ? [on] : []), el('em', '', busy ? 'Looking…' : this.miss));
     this.find.style.setProperty('--c', g in GROUP ? GROUP[g as SiteGroup].css : '#f2c485');
   }
-  private look(kind: SpotKind) {
+  private look(kind: Want) {
     // Asked again, it is the next one they want.
-    const again = this.hunt?.kind === kind ? this.hunt.skip : [];
-    this.hunt = { kind, skip: again, busy: true };
-    this.miss = '';
-    const H = this.hooks.atlas;
-    H.find(kind, this.on, again, (f) => {
-      if (!this.hunt) return;
-      this.hunt.busy = false;
-      if (f) { this.hunt.skip = [...again, f.key]; this.sel = f.key; } else {
-        const W = WORD[kind], spot = this.on === null ? 'in this system' : `on ${H.worlds().find((w) => w.id === this.on)?.name}`;
-        this.miss = again.length ? 'There are no more of those here' : `There ${/s$/.test(W.one) ? 'are' : 'is'} no ${W.one.toLowerCase()} ${spot}`; this.hunt = null;
-      }
-      this.draw();
-    });
+    const again = this.hunt?.kind === kind ? this.hunt.skip : [], H = this.hooks.atlas, on = this.on, hunt = { kind, skip: again, busy: true };
+    this.hunt = hunt; this.want = kind; this.miss = ''; this.search.value = '';
+    const show = (id: string) => { hunt.busy = false; hunt.skip = [...again, id]; this.sel = id; this.rows = this.gather(); const r = this.rows.find((q) => q.id === id); if (r && !this.in(r, this.group)) this.group = r.groups.find((g) => g !== 'mine') ?? 'all'; this.draw(); };
+    const none = () => {
+      hunt.busy = false; this.hunt = null;
+      const one = oneOf(kind).toLowerCase(), where = on === 'here' ? 'in this system' : typeof on === 'number' ? `on ${H.worlds().find((w) => w.id === on)?.name}` : on === 'away' ? 'in the systems within reach' : 'here or in the systems within reach';
+      this.miss = again.length ? `There are no more ${where}` : `There ${/s$/.test(one) ? 'are' : 'is'} no ${one} ${where}`; this.draw();
+    };
+    const beyond = () => (on === 'here' || typeof on === 'number' ? none() : H.seek(quarry(kind), again, (h) => { if (this.hunt !== hunt) return; if (!h) return none(); if (!this.finds.some((f) => f.id === h.id)) this.finds = [...this.finds, h].slice(-12); show(h.id); }));
+    const t = town(kind);
     this.finder(H.worlds());
+    if (on === 'away') return beyond();
+    if (t || kind === 'dock') {
+      const l = this.gather().filter((r) => r.sys === undefined && r.key && !r.here && !again.includes(r.id) && (kind === 'dock' ? r.groups.includes('stations') : r.groups.includes('cities') && (t === 'any' || (t === 'world' ? r.key[0] === 'p' : r.key[0] === 'c' && r.kind.toLowerCase().endsWith(PURPOSES[t as Purpose].label.toLowerCase())))) && (typeof on !== 'number' || r.world === on || r.under === on)).sort((a, b) => a.far - b.far);
+      return l[0] ? show(l[0].id) : beyond();
+    }
+    H.find(kind as SpotKind, typeof on === 'number' ? on : null, again, (f) => { if (this.hunt !== hunt) return; if (f) show(f.key); else beyond(); });
   }
   private detail() {
     const r = this.shown.find((q) => q.id === this.sel);
@@ -290,6 +348,10 @@ export class AtlasPage {
     if (r.world !== undefined && r.key === `p${r.world}`) {
       const l = this.rows.filter((o) => o.under === r.world && o.id !== r.id);
       if (l.length) body.append(el('ul', 'atlas-there', ...l.map((o) => { const b = el('button', 'plain', pictogram(o.icon), o.name); (b.firstElementChild as SVGElement).style.color = o.css; b.onclick = () => { if (!this.shown.some((q) => q.id === o.id)) this.turn('all'); this.pick(o.id); }; return el('li', '', b); })));
+    }
+    if (r.icon === 'system' && r.sys !== undefined) {
+      const l = this.rows.filter((o) => o.sys === r.sys && o.id !== r.id);
+      if (l.length) body.append(el('ul', 'atlas-there', ...l.map((o) => { const b = el('button', 'plain', pictogram(o.icon), o.name); (b.firstElementChild as SVGElement).style.color = o.css; b.title = o.kind; b.onclick = () => { this.search.value = r.name; this.sel = o.id; this.draw(); }; return el('li', '', b); })));
     }
     const acts = el('div', 'atlas-acts',
       go && !r.here ? el('div', 'pair', A.act('Appear there', () => go('appear'), stuck, 'primary'), beside ? null : A.act('Warp there', () => go('warp'), stuck, 'primary')) : r.here ? el('p', '', 'You are here.') : null,

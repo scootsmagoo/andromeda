@@ -65,7 +65,7 @@ export function curios(seed: number): { list: Curio[]; real: number } {
 // ---- Harbour
 export interface Runner { name: string; /** What a credit on it brings. */ pays: number; /** Metres a second on the board, more or less. */ pace: number; luck: number }
 /** Four ships on their way in. What they pay is what the clerk thinks of them, which is not always so. */
-export function field(seed: number): Runner[] { const r = new Rng(hash32(seed, 0x5a11)), A = ['Patient', 'Second', 'Honest', 'Lucky', 'Northern', 'Quiet', 'Copper', 'Late', 'Morning', 'Salt'], B = ['Heron', 'Lantern', 'Argument', 'Daughter', 'Kettle', 'Promise', 'Widow', 'Cousin', 'Anchor', 'Magpie'], used = new Set<string>(); return Array.from({ length: 4 }, (_, i) => { let n = ''; do n = `${r.pick(A)} ${r.pick(B)}`; while (used.has(n)); used.add(n); const pace = 1 - i * 0.035 + r.range(-0.012, 0.012); return { name: n, pace, pays: [2.2, 3.2, 4.6, 7.5][i]!, luck: 0.05 + i * 0.012 }; }).sort((a, b) => hash32(seed, a.name.length) - hash32(seed, b.name.length)); }
+export function field(seed: number): Runner[] { const r = new Rng(hash32(seed, 0x5a11)), A = ['Patient', 'Second', 'Honest', 'Lucky', 'Northern', 'Quiet', 'Copper', 'Late', 'Morning', 'Salt'], B = ['Heron', 'Lantern', 'Argument', 'Daughter', 'Kettle', 'Promise', 'Widow', 'Cousin', 'Anchor', 'Magpie'], used = new Set<string>(); return Array.from({ length: 4 }, (_, i) => { let n = ''; do n = `${r.pick(A)} ${r.pick(B)}`; while (used.has(n)); used.add(n); const pace = 1 - i * 0.035 + r.range(-0.012, 0.012); return { name: n, pace, pays: [1.6, 3.5, 6.5, 11][i]!, luck: 0.05 + i * 0.012 }; }).sort((a, b) => hash32(seed, a.name.length) - hash32(seed, b.name.length)); }
 /** How far along each is after `t` of the `secs` it takes the quickest, 0 to 1 and a bit. Goes in fits, and always forward. */
 export const RACE = 22;
 export function place(q: Runner, i: number, seed: number, t: number): number { let x = 0; const n = 8, u = Math.max(0, t / RACE) * n; for (let k = 0; k < Math.min(n + 3, Math.ceil(u)); k++) { const w = q.pace + (new Rng(hash32(seed, i, k, 0x7ace)).next() - 0.5) * q.luck * 9; x += Math.max(0.25, w) * Math.min(1, u - k); } return x / n; }
@@ -83,6 +83,10 @@ export function seams(hulk: (typeof HULKS)[number], seed: number): Seam[] {
   const r = new Rng(hash32(seed, 0x5ea)), T = [[['scrapmetal', 3], ['wiring', 2], ['circuit', 1]], [['wiring', 3], ['circuit', 2], ['powercell', 1], ['titanium', 1]], [['circuit', 3], ['powercell', 2], ['titanium', 3], ['coil', 1]]][hulk.rich]! as [string, number][];
   const bad = new Set<number>(); while (bad.size < hulk.gas) bad.add(r.int(1, hulk.seams - 1)); return Array.from({ length: hulk.seams }, (_, i) => { const [item, n] = r.pick(T); return { secs: r.range(1.5, 2.6), item, n: r.int(1, n), gas: bad.has(i) }; });
 }
+/** What comes down the belt: so many lumps, so many of them worth having, never three good ones running. */
+export const BELTRUN = { n: 18, good: 7 } as const;
+export function beltList(seed: number): boolean[] { const r = new Rng(hash32(seed, 0xbe17)); for (;;) { const l = Array.from({ length: BELTRUN.n }, (_, i) => i < BELTRUN.good); for (let i = l.length - 1; i > 0; i--) { const j = r.int(0, i); [l[i], l[j]] = [l[j]!, l[i]!]; } if (!l.some((q, i) => q && l[i + 1] && l[i + 2])) return l; } }
+export const beltPay = (good: number, bad: number, before: number) => Math.max(0, Math.round((good * 16 - bad * 12) * [1, 0.8, 0.6, 0.4][Math.min(3, before)]!));
 
 // ---- Court
 /** What can be said for oneself. `good` are crimes it suits, `bad` crimes it is an insult to; for anything else it does nothing. */

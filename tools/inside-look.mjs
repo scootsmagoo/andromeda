@@ -1,5 +1,5 @@
 // Pictures of the insides of public buildings without walking to them: lands in one town and goes into rooms of any kind, style and seed from there.
-//   ... tools/inside-look.mjs forge:great:brass:7 court:lesser:crystal:3 ...     HOUR: sine of the sun, -0.5 is night. VIEWS: how many of a room's views.
+//   ... tools/inside-look.mjs forge:great:brass:7 court:lesser:crystal:3 ...     HOUR: sine of the sun, -0.5 is night. VIEWS: how many of a room's views. AT: views of one's own, x,y,z>x,y,z;...
 import { play } from './lib/play.mjs';
 const DRAW = { 'forge:great': ['forge', 'foundry'] };
 export default async (page, shot, base, args) => {
@@ -20,6 +20,7 @@ export default async (page, shot, base, args) => {
       const d = room.deck, w = room.views ?? views(d); window.VIEWS = w; let tris = 0; d.group.traverse((o) => { tris += (o.geometry?.index?.count ?? 0) / 3; }); return { ms: F(ms, 0), tris, lumps: d.lumps.length, folk: G.locals.people?.folk.length ?? 0, views: w.length };
       function views(d) { const q = d.areas[0], x = (q.x0 ?? q.x - q.r), X = (q.x1 ?? q.x + q.r), z = (q.z0 ?? q.z - q.r), Z = (q.z1 ?? q.z + q.r), mx = (x + X) / 2, mz = (z + Z) / 2, W = X - x, D = Z - z; return [[[mx, 0, Z - 2], [mx, 4, z]], [[x + W * 0.18, 0, z + D * 0.5], [X, 2, mz + D * 0.1]], [[X - W * 0.16, 0, z + D * 0.75], [mx - W * 0.2, 4, z]], [[mx, 0, z + D * 0.3], [mx + 0.5, 5, Z]], [[x + 2, 4.2, z + 5], [mx + 4, 1, mz + 4]], [[mx, 0, mz], [mx, 40, mz - 9]]]; }
     }, [purpose, what, style, seed, [...(DRAW[`${purpose}:${what}`] ?? []), process.env.RAW]]);
+    if (process.env.AT) n.views = await page.evaluate((a) => (window.VIEWS = a.split(';').map((v) => v.split('>').map((q) => q.split(',').map(Number)))).length, process.env.AT);
     for (let i = 0; i < Math.min(n.views ?? 0, +(process.env.VIEWS ?? 6)); i++) {
       const lum = await page.evaluate(async (i) => { const [p, t] = VIEWS[i]; const d = ROOM.deck, f = d.floor(p[0], p[1] + 0.1, p[2]) ?? 0; stand(new V(p[0], f, p[2]), new V(0, 0, -1)); await run(0.7); G.walker.pos.set(p[0], f, p[2]); face(new V(...t)); await see(); const g = G.world.renderer.domElement, c = Object.assign(document.createElement('canvas'), { width: 96, height: 54 }), x = c.getContext('2d'); G.step(1e-5); x.drawImage(g, 0, 0, 96, 54); const a = x.getImageData(0, 0, 96, 54).data; let s = 0; for (let k = 0; k < a.length; k += 4) s += a[k] * 0.3 + a[k + 1] * 0.59 + a[k + 2] * 0.11; return [F(s / (96 * 54), 0), G.world.renderer.info.render.calls, G.world.renderer.info.render.triangles]; }, i);
       console.log(' view', i, 'brightness', ...lum); await shot(`${purpose}-${what}-${style}-${seed}-${i}`);

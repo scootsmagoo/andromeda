@@ -7,6 +7,7 @@ import type { PlanetBody } from '../render/planet';
 import type { World } from '../render/world';
 import type { Audio } from './audio';
 import { Body, Crash, inside, outline, solid, type Solid, type Touch } from './crash';
+import { Elbows, keepOut, topOf, type Near } from './elbows';
 import { Falls, type Folk } from './falls';
 import type { Footing } from './footing';
 import { Kerbside, Patch, isThing, type Thing } from './kerbside';
@@ -59,6 +60,9 @@ export class Pileup {
   readonly patch = new Patch();
   readonly cars: Car[] = [];
   readonly falls: Falls;
+  readonly elbows: Elbows;
+  /** What stands about the body that is moving just now, and the cars by it. */
+  private hard: Solid[] = []; private tins: Body[] = []; private odd = false;
   scene: () => Scene = () => EMPTY;
   /** The driver was shaken: speed lost at once, and armour with it. */
   onJolt: (dv: number) => void = () => {};
@@ -108,6 +112,8 @@ export class Pileup {
     this.sim.ground = (b, o) => this.lie(b, o);
     this.sim.onTouch = (t) => this.touch(t);
     this.falls = new Falls(this.sim, this.patch, (x, y, z) => this.floor(x, y, z), (f, hit) => this.onSay(f, hit));
+    this.elbows = new Elbows(this.falls);
+    this.falls.wide = true; this.falls.ready = (at) => this.about(at); this.falls.wall = (p, r) => this.wall(p, r); this.falls.rest = (x, y, z) => this.rest(x, y, z);
   }
 
   // ---- Where things are
@@ -118,6 +124,28 @@ export class Pileup {
     if (!on) return 0;
     const p = this.patch.out(v3.set(x, y, z), v3), h = on.height(p), f = on.floor(p);
     return y + Math.max(f, this.planet?.def.ocean ? 0 : -Infinity) - h;
+  }
+  /** Fetches the walls, benches and cars near somebody who is falling over. */
+  private about(at: THREE.Vector3) {
+    const H = this.hard, T = this.tins; H.length = T.length = 0;
+    this.kerb?.near(at.x, at.y, at.z, 2.4, H);
+    for (const s of this.extra) if ((s.x - at.x) ** 2 + (s.z - at.z) ** 2 < (s.r + 2.4) ** 2) H.push(s);
+    for (const b of this.sim.bodies) if (b.ref !== 'train' && (b.x - at.x) ** 2 + (b.z - at.z) ** 2 < (b.r + 1.6) ** 2 && b.y - b.r < at.y + 1.5) T.push(b);
+  }
+  private rest(x: number, y: number, z: number) {
+    let h = topOf(this.hard, x, y, z, this.floor(x, y, z));
+    for (const b of this.tins) { const top = b.y + b.hi - (carOf(b) ? 0.12 : 0); if (top > h && top < y - 0.1 && inside(b, x, z, 0, way)) h = top; }
+    return h;
+  }
+  private wall(p: THREE.Vector3, r: number) {
+    keepOut(this.hard, p, r);
+    for (const b of this.tins) if (b.y + b.hi - 0.12 > p.y + 0.15 && b.y + b.lo < p.y + 0.1 && inside(b, p.x, p.z, r, way)) { p.x += way.nx * way.d; p.z += way.nz * way.d; }
+    // Whatever else has been put up out here. The whole body is asked about first, and only then its elbows.
+    if (!this.on || (r < 1 && !this.odd)) return;
+    const o = this.patch.out(v0.set(p.x, p.y - 0.4, p.z), v0), q = v1.copy(o);
+    if (this.kerb) this.on.yard?.(q, r); else this.on.collide(q, r);
+    this.odd = q.distanceToSquared(o) > 1e-8;
+    if (this.odd) { this.patch.dir(q.sub(o), q); p.x += q.x; p.z += q.z; }
   }
   private lie(b: Body, o: Float64Array) {
     const h = (o[0] = this.floor(b.x, b.y, b.z)), a = this.floor(b.x + 1.3, b.y, b.z) - h, c = this.floor(b.x, b.y, b.z + 1.3) - h;
@@ -189,7 +217,7 @@ export class Pileup {
       v0.set(b.wx, b.wy, b.wz).applyQuaternion(q0); b.wx = v0.x; b.wy = v0.y; b.wz = v0.z;
       const q = new THREE.Quaternion(b.qx, b.qy, b.qz, b.qw).premultiply(q0); b.turn(q.x, q.y, q.z, q.w);
     }
-    this.falls.shift(was);
+    this.falls.shift(was); this.elbows.reset();
     for (const s of this.spouts) { this.patch.to(was.out(v0.set(s.x, s.y, s.z), v0), v0); s.x = v0.x; s.y = v0.y; s.z = v0.z; }
     this.kerb?.clear(); this.extraAge = 9;
     this.fx?.lay(this.patch.o, this.patch.inv);
@@ -213,9 +241,11 @@ export class Pileup {
       this.sim.step(dt);
       this.after();
       this.crowd(mine, s);
+      this.jostle(dt, s);
       this.walkers(dt, s);
       this.wear(dt, here, mine, s);
     }
+    this.falls.gravity = this.planet.def.gravity;
     this.falls.update(dt);
     for (const c of this.cars) if (c.is !== 'mine') this.write(c);
     this.litter(dt, here);
@@ -492,7 +522,6 @@ export class Pileup {
   // ---- People
 
   private crowd(mine: Car | null, s: Scene) {
-    const feet = s.feet ? this.patch.to(s.feet, new THREE.Vector3()) : null;
     for (const c of [...this.cars, ...this.near]) {
       const b = c.body, v = Math.hypot(b.vx, b.vz), low = b.y + b.lo;
       if (!b.awake && v < 0.1 && this.turn % 3) continue;
@@ -504,7 +533,7 @@ export class Pileup {
         if (v > 3.2) {
           const lat = dx * uz - dz * ux, soon = (along - b.hz) / v, sharp = 0.38 + ((f.seed >>> 5) % 97) / 97 * 0.75;
           if (inside(b, a.x, a.z, 0.26 * f.scale, way)) {
-            if (!free && f.hit!.stage !== 'leap') continue;
+            if (!free && f.hit!.stage !== 'leap') { this.run(f, b); continue; }
             // Up and over. Speed is worth less to somebody who bounces.
             const k = Math.min(v, 15 + v * 0.16);
             this.falls.throw(f, ux * k * 0.8 + way.nx * 2.2, 2.4 + k * 0.17, uz * k * 0.8 + way.nz * 2.2, 3 + k * 0.2);
@@ -516,7 +545,7 @@ export class Pileup {
             // `lat` is how far to the right of the way it is going; that is the way to go on.
             this.falls.leap(f, side * uz, -side * ux, 2.6 - Math.abs(lat) * 0.55);
           }
-        } else if (free && inside(b, a.x, a.z, 0.3 * f.scale, way)) this.falls.nudge(f, way.nx * way.d, way.nz * way.d);
+        } else if (free && inside(b, a.x, a.z, 0.3 * f.scale, way)) this.falls.nudge(f, way.nx * way.d, way.nz * way.d); else if (!free && v > 0.4) this.run(f, b);
       }
     }
     // Nor does a tram stop for anybody.
@@ -527,11 +556,16 @@ export class Pileup {
         this.falls.throw(a.f, b.vx * 0.8 + way.nx * 2.2, 2.4 + v * 0.17, b.vz * 0.8 + way.nz * 2.2, 3 + v * 0.2); s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
       }
     }
-    // The player shoulders through.
-    if (feet) for (let i = 0; i < this.folkN; i++) {
-      const a = this.folk[i]!, dx = a.x - feet.x, dz = a.z - feet.z, d = Math.hypot(dx, dz), r = 0.52;
-      if (d < r && d > 1e-3 && Math.abs(a.y - feet.y) < 1.2 && this.falls.free(a.f)) this.falls.nudge(a.f, (dx / d) * (r - d), (dz / d) * (r - d));
-    }
+  }
+  /** Over somebody who is down already, or along with them. */
+  private run(f: Folk, b: Body) { if (this.elbows.shunt(f, b.vx, b.vz, (x, z, r, out) => inside(b, x, z, r, out), b.y + b.lo, b.y + b.hi)) { const v = Math.hypot(b.vx, b.vz); if (v > 5) { b.vx *= 0.99; b.vz *= 0.99; } } }
+  /** The player shoulders through, and is shouldered. */
+  private jostle(dt: number, s: Scene) {
+    if (s.feet) {
+      const feet = this.patch.to(s.feet, v0), back = v1;
+      if (this.elbows.walk(dt, feet, this.folk as readonly Near[], this.folkN, back) && back.lengthSq() > 1e-8) { const l = s.feet.length(); s.feet.add(this.patch.way(back, back)).setLength(l); }
+    } else this.elbows.reset();
+    this.elbows.mix(this.folk as readonly Near[], this.folkN);
   }
   /** The player on foot, and what is coming. */
   private walkers(dt: number, s: Scene) {

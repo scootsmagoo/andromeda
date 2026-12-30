@@ -17,7 +17,7 @@ import { Bystanders } from './bystanders';
 import type { Purse } from './dealings';
 import type { Walker } from './walker';
 
-const V = () => new THREE.Vector3();
+const V = () => new THREE.Vector3(), AIM = V();
 
 /** Whatever is in Claude's hands, and whichever fight it is being used in. */
 export class Armed {
@@ -222,6 +222,7 @@ export class Armed {
       F.hold(this.drawn ? this.kit.current : null);
       F.update(dt, p, camQuat);
     }
+    this.others?.point(this.drawn && free ? w.world(V()) : null, AIM.set(0, 0, -1).applyQuaternion(camQuat));
     if (!f) {
       // Nobody is shooting: the shield sees to itself.
       const k = this.kit;

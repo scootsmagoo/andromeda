@@ -19,7 +19,9 @@ import { kinCast, kinOf } from '../universe/peoples';
 import { GROWN, type Fall, type Folk } from './falls';
 import type { Limb } from './gore';
 import type { Footing } from './footing';
+import { covered, gesture } from './nerves';
 import { keeperAt, type Keeper } from './keepers';
+import { Press } from './steer';
 import { StreetLife } from './streetlife';
 
 /** A free stretch to walk: footing axes. */
@@ -37,7 +39,7 @@ export interface Company {
   /** How likely somebody is to be standing at their post here, 0 to 1. */
   posted(p: THREE.Vector3): number;
 }
-interface Soul extends Folk { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; h: number; look: number; live: boolean; /** Place in the crowd. */ slot: number; /** Drawn by somebody else, in armour. */ plated: boolean; /** Seconds of fright left, and what of. */ fear: number; from: THREE.Vector3 }
+interface Soul extends Folk { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; h: number; look: number; live: boolean; /** Place in the crowd. */ slot: number; /** Drawn by somebody else, in armour. */ plated: boolean; /** Seconds of fright left, and what of. */ fear: number; from: THREE.Vector3; /** Metres to the right of their path, to let somebody by. */ side?: number }
 /** Somebody behind a counter. They keep the first slots in the crowd. */
 interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number; folk?: Folk; /** Nobody is near enough to see what becomes of them. */ far?: boolean; /** Seconds of fright left. */ fear?: number }
 /** Somebody waiting about by the counters for the player in particular. */
@@ -98,7 +100,7 @@ export class People {
     this.data = { count: 0, pos: new Float32Array(slots * 3), dir: new Float32Array(slots * 3), up: new Float32Array(slots * 3), speed: new Float32Array(slots), seed: new Uint32Array(slots) };
     Object.assign(this.data, { scale: new Float32Array(slots).fill(1), uniform: new Float32Array(slots * 3).fill(-1), trim: new Float32Array(slots * 3).fill(-1), cast: new Uint8Array(slots).fill(255) });
     if (company && !town) this.data.hat = new Uint8Array(slots);
-    Object.assign(this.data, { act: new Float32Array(slots * ACT), tumble: new Float32Array(slots * 5), rag: new Float32Array(slots * 46), idle: new Uint8Array(slots).fill(255) });
+    Object.assign(this.data, { act: new Float32Array(slots * ACT), tumble: new Float32Array(slots * 5), rag: new Float32Array(slots * 46), gaze: new Float32Array(slots * 2), idle: new Uint8Array(slots).fill(255) });
     if (town) {
       this.data.scale!.fill(0);
       this.props = new Props(this.group, on.body!.lit);
@@ -107,12 +109,21 @@ export class People {
     this.open();
   }
   private focus = new THREE.Vector3();
+  /** A gun being pointed, footing axes. */
+  menace: { p: THREE.Vector3; d: THREE.Vector3 } | null = null;
+  /** Turns a head towards `at`, as far as necks go. Whoever has nothing to look at looks where they like. */
+  private look(i: number, p: THREE.Vector3, face: THREE.Vector3, up: THREE.Vector3, at: THREE.Vector3 | null, dt: number) {
+    const G = this.data.gaze!, o = i * 2; let to = 0, k = 0;
+    if (at) { aim.copy(at).sub(p); aim.addScaledVector(up, -aim.dot(up)); if (aim.lengthSq() > 0.04) { to = Math.atan2(side.copy(face).cross(aim).dot(up), face.dot(aim)); k = Math.abs(to) < 1.9 ? 1 : 0; } }
+    if (k) G[o] = G[o]! + (Math.min(1.15, Math.max(-1.15, to)) - G[o]!) * damp(6, dt);
+    G[o + 1] = G[o + 1]! + (k - G[o + 1]!) * damp(k ? 5 : 2, dt);
+  }
   street: StreetLife | null = null;
   /** Everybody about who could be run into or shot, those with a doorstep or a counter of their own included. */
   get folk(): readonly Folk[] {
     all.length = 0;
     if (this.street) for (const s of this.street.people) all.push(s); else for (const s of this.souls) all.push(s);
-    this.clerks.forEach((c, i) => { const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: c.guest?.look.scale ?? 1, here: 0, seed: this.data.seed[i]! }); f.here = (this.data.scale![i]! > 0 || f.hit?.gone) && !(f.hit?.dead && c.far) ? 1 : 0; all.push(f); });
+    this.clerks.forEach((c, i) => { const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: c.guest?.look.scale ?? 1, here: 0, seed: this.data.seed[i]!, rooted: !!c.who }); f.here = (this.data.scale![i]! > 0 || f.hit?.gone) && !(f.hit?.dead && c.far) ? 1 : 0; all.push(f); });
     return all;
   }
   private slotOf(f: Folk): number { const s = (f as { slot?: number }).slot; return s !== undefined ? s : this.clerks.findIndex((c) => c.folk === f); }
@@ -142,6 +153,7 @@ export class People {
     if (h.gone) D.scale![i] = 0;
   }
   private props: Props | null = null;
+  private press = new Press();
   private lie: Ground = { up: new THREE.Vector3(0, 1, 0), gravity: 9.8, alt: (p) => { lo.copy(p).add(this.anchor); return this.on.height(lo) - this.on.floor(lo); } };
 
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
@@ -199,7 +211,7 @@ export class People {
       tmp.copy(pos).addScaledVector(up, D.cast![i] === 3 && !c.guest ? 0.5 : 0).sub(this.anchor).toArray(D.pos, i * 3);
       c.face.toArray(D.dir, i * 3);
       up.toArray(D.up, i * 3);
-      if (D.tumble) { D.tumble.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0; if (D.act) D.act.fill(0, i * ACT, i * ACT + ACT); D.speed[i] = 0; if (c.folk?.hit) this.fallen(i, c.folk.hit); else { D.idle![i] = 255; if ((c.fear = (c.fear ?? 0) - dt) > 0) { const k = Math.min(1, c.fear * 2); D.act!.set([0.18, 1.5, -0.12, k, -0.18, 1.5, -0.12, k, 0.7 * k, 0.3 * k], i * ACT); } } }
+      if (D.tumble) { D.tumble.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0; if (D.act) D.act.fill(0, i * ACT, i * ACT + ACT); D.speed[i] = 0; if (c.folk?.hit) this.fallen(i, c.folk.hit); else { D.idle![i] = 255; if (covered(this.menace, pos, this.on.up(pos, upv))) { c.fear = 3; D.act!.set([0.34, 1.68, -0.16, 1, -0.34, 1.68, -0.16, 1], i * ACT); } else if ((c.fear = (c.fear ?? 0) - dt) > 0) { const k = Math.min(1, c.fear * 2); D.act!.set([0.18, 1.5, -0.12, k, -0.18, 1.5, -0.12, k, 0.7 * k, 0.3 * k], i * ACT); } } }
     });
   }
 
@@ -290,6 +302,10 @@ export class People {
     let n = this.clerks.length;
     this.turn++;
     this.serve(dt, f);
+    if (!this.street && this.souls.length) {
+      const P = this.press; P.begin(f, this.on.up(f, up)); P.add(-1, -1, f, up, 0, 0.32);
+      for (const s of this.souls) if (s.here && Math.abs(this.on.height(s.p) - this.on.height(f)) < 2) P.add(s.slot, s.slot, s.hit ? s.hit.pos : s.p, s.face, s.hit ? 0 : s.pace, 0.27);
+    }
     this.souls.forEach((s, j) => {
       const i = j + this.kept;
       s.here = s.live && s.h > -Infinity ? 1 : 0;
@@ -313,7 +329,8 @@ export class People {
         s.till = this.rng.range(6, 45);
         s.want = p0(s.path) || this.rng.chance(Math.max(0.25, s.idle)) ? 0 : this.rng.range(0.9, 1.6);
       }
-      const cower = this.fright(s, dt);
+      const held = !s.plated && s.scale >= GROWN && covered(this.menace, s.p, up.set(0, 1, 0)), cower = held ? null : this.fright(s, dt);
+      if (held) { s.fear = Math.max(s.fear, 3); s.from.copy(f); s.look = Math.max(s.look, 0.9); s.pace = 0; }
       if (cower === null) s.pace += (s.want * (near < 1.6 ? 0 : 1) - s.pace) * damp(3, dt);
       s.at += s.pace * s.way * dt;
       if (s.at < 0 || s.at > s.path.length) {
@@ -325,8 +342,13 @@ export class People {
       if (!s.live || s.h === -Infinity) return;
       this.on.setHeight(tmp, s.h);
       this.on.up(tmp, up);
-      s.p.copy(tmp);
       dir.copy(s.path.dir).multiplyScalar(s.way);
+      if (near < 40 && !s.path.post) {
+        // To one side for whoever is coming, and back again. The side stays the same side of the path when they turn round.
+        side.copy(s.path.dir).cross(up).normalize(); s.side = (s.side ?? 0) + ((s.pace > 0.1 ? this.press.dodge(s.slot, dir, side, s.pace) * 0.75 : s.side ?? 0) - (s.side ?? 0)) * damp(3, dt);
+        if (Math.abs(s.side) > 0.01) { tmp.addScaledVector(side, s.side); this.on.collide(tmp, 0.3); }
+      }
+      s.p.copy(tmp);
       if (s.look > 0.01 && cower === null) dir.lerp(aim.copy(f).sub(tmp).normalize(), s.look);
       dir.addScaledVector(up, -dir.dot(up));
       if (dir.lengthSq() > 1e-6) {
@@ -344,7 +366,9 @@ export class People {
       D.speed[i] = s.pace;
       D.seed[i] = s.seed;
       if (s.path.post && D.act) this.toil(s, i, time); else D.act!.fill(0, i * ACT, i * ACT + ACT);
-      if (cower) { const o = i * ACT, A = D.act!, k = cower, sat = s.path.sit; A.set([0.18, sat ? 1.15 : 1.5, -0.12, k, -0.18, sat ? 1.15 : 1.5, -0.12, k], o); if (sat) A[o + 9] = 0.45 * k; else { A[o + 8] = 0.95 * k; A[o + 9] = 0.3 * k; } }
+      this.look(i, s.p, s.face, up, near < 5 ? f : null, dt);
+      if (held) D.act!.set([0.34, s.path.sit ? 1.3 : 1.68, -0.16, 1, -0.34, s.path.sit ? 1.3 : 1.68, -0.16, 1], i * ACT);
+      else if (cower) { const o = i * ACT, A = D.act!, k = cower, sat = s.path.sit; A.set([0.18, sat ? 1.15 : 1.5, -0.12, k, -0.18, sat ? 1.15 : 1.5, -0.12, k], o); if (sat) A[o + 9] = 0.45 * k; else { A[o + 8] = 0.95 * k; A[o + 9] = 0.3 * k; } }
       n = i + 1;
     });
     if (this.street) {
@@ -352,19 +376,23 @@ export class People {
       P.anchor.copy(this.anchor);
       P.begin(time);
       D.scale!.fill(0, this.kept);
+      S.nerves.gun = this.menace;
       S.update(dt, time, f, 1 - smoothstep(-0.12, 0.05, up.copy(focusWorld).sub(b.pos).normalize().dot(b.sunDir)));
       for (const s of S.people) {
         const i = s.slot, j = i * 3, o = i * ACT, A = D.act!;
         tmp.copy(s.p).sub(this.anchor).toArray(D.pos, j);
         s.face.toArray(D.dir, j);
         this.on.up(s.p, up).toArray(D.up, j);
-        D.speed[i] = s.speed; D.seed[i] = s.seed; D.scale![i] = s.scale * smoothstep(0, 1, s.here); D.cast![i] = s.cast; D.idle![i] = s.idle;
+        D.speed[i] = Math.max(s.speed, s.step ?? 0); D.seed[i] = s.seed; D.scale![i] = s.scale * smoothstep(0, 1, s.here); D.cast![i] = s.cast; D.idle![i] = s.idle;
         if (s.coat) { D.uniform!.set(s.coat, j); D.trim!.set(s.trim, j); } else D.uniform![j] = -1;
         A.fill(0, o, o + ACT);
         D.tumble!.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0;
         if (s.hit) { this.fallen(i, s.hit); continue; }
+        const dist = s.p.distanceToSquared(f);
+        if (dist < 900) this.look(i, s.p, s.face, up, s.idle === 3 && dist > 6 ? null : dist < 20 + (s.seed % 30) ? f : S.nearest(s.p, 22), dt); else D.gaze![i * 2 + 1] = 0;
         if (s.sit) A[o + 8] = s.sit;
-        if (s.plays) {
+        if (s.nerve && (s.nerve.k > 0.02 || s.nerve.sore > 0)) gesture(s.nerve, s.seed, !!s.sit, time, A, o);
+        else if (s.plays) {
           // One hand on the strings, the other going up and down the neck.
           const k = this.crowd.sizeOf(i, s.seed, s.cast), t = time * 5.2 + s.slot;
           A.set([0.1 + 0.03 * Math.sin(t), (0.98 + 0.05 * Math.sin(t)), -0.27, 1, -0.4 - 0.05 * Math.sin(time * 0.9), 1.2 + 0.03 * Math.sin(time * 0.9), -0.24, 1, 0, 0.06 + 0.04 * Math.sin(time * 2.6), 0.08 * Math.sin(time * 1.3), 0], o);
@@ -463,4 +491,4 @@ export class People {
 }
 const all: Folk[] = [];
 const p0 = (p: Path) => p.length < 1.5;
-const lo = new THREE.Vector3(), tmp = new THREE.Vector3(), foc = new THREE.Vector3(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), upv = new THREE.Vector3();
+const lo = new THREE.Vector3(), tmp = new THREE.Vector3(), foc = new THREE.Vector3(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), upv = new THREE.Vector3(), side = new THREE.Vector3();

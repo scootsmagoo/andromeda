@@ -297,6 +297,7 @@ export class Game {
       onMaul: (damage, dir, shove) => { if (this.mode !== 'foot' || this.cars.at) return; this.bruise(damage); this.walker?.shove(dir.clone().multiplyScalar(shove), saturate(shove / 14)); this.audio.crash(0.4, 1, true); },
     });
     this.others.listen({ life: null, people: null, pile: this.deckPile });
+    for (const e of [this.deckPile.elbows, this.cars.pile.elbows]) { e.onWord = (f, line) => this.outdoors.shout(this.locals.people?.talk(f.seed, 0).name ?? 'Somebody', line); e.onRam = (_f, v) => { this.audio.crash(0.12 + v * 0.01, 1, true); }; }
     this.ranks = new Ranks(() => this.command.ship?.ranks() ?? null, (down, head, wet) => { this.armed.fight?.onHit(head ? 'head' : 'body', down, null); if (down) this.audio.scream(0.7, Math.random() * 99); if (wet) this.others.spill(wet); });
     this.armed.onSplash = (k, rgb) => this.hud.splash(k, rgb);
     Tracers.gore = this.save.gore !== false;
@@ -2674,7 +2675,7 @@ export class Game {
     else { this.grapple.hide(); if (this.mode !== 'foot') this.hud.setForce(null); if (held) { this.boarding.release(held); this.breach.clear(); } }
     if (this.walker) this.cabin.update(dt, this.time, this.walker, this.camPos);
     this.locals.people?.update(dt, this.time, this.focus(), this.camPos);
-    this.deckPile.update(dt, this.walker?.on.station ? this.walker.on : null);
+    this.deckPile.update(dt, this.walker?.on.station ? this.walker.on : null, this.walker?.pos, this.locals.people?.folk);
     if (this.mode !== 'warp' && this.mode !== 'title') this.others.update(dt, this.time, this.walker?.on ?? null, this.focus(), this.camPos);
 
     const s = this.ship;

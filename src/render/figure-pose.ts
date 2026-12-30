@@ -81,6 +81,8 @@ export interface Doing {
   /** Fifteen joints as `Rag` in `ragdoll.ts` has them, from `ro`, and how much of the body goes by them: 0 none, 1 all. */
   rag?: Float32Array | null; ro?: number; rw?: number;
   /** How their people go about, if it is not like everybody else, and how high a chair is by their own measure. */ way?: Way | null; chair?: number;
+  /** Where they are looking, radians left of ahead, and how much they mean it. */
+  gaze?: number; keen?: number;
 }
 /** A way of carrying oneself: how far they roll from foot to foot, stoop, put their neck out, spring, and hold their arms off their sides. Radians, and metres. */
 export interface Way { roll: number; hunch: number; neck: number; bob: number; out: number }
@@ -250,7 +252,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   const busy = A ? Math.max(A[o + 3]!, A[o + 7]!) : 0;
   let yaw = still * (kind === 1 ? 0.32 * Math.sin(t * 0.6) : 0.6 * smoothstep(0.3, 0.8, Math.abs(Math.sin(t * 0.19))) * Math.sin(t * 0.31)) + go * 0.35 * smoothstep(0.6, 0.95, Math.sin(t * 0.37));
   let nod = kind === 3 ? -0.42 * still : kind === 1 ? 0.09 * Math.sin(t * 2.3) * still : 0.03 * Math.sin(t * 0.5);
-  yaw *= 1 - busy; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
+  yaw *= 1 - busy; if (d.keen) yaw += (d.gaze! - yaw) * d.keen; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
   for (const [b, k] of NECK) { const i = b * 4; if (go < 1) { qc.set(rot.subarray(Bone.chest * 4, Bone.chest * 4 + 4)); mixQ(qc, 0, rec, i, go); } else qc.set(rot.subarray(i, i + 4)); about(qa, 0, 1, yaw * k); about(qb, 0, 0, nod * k); mulQ(t3, 0, qa, 0, qb, 0); mulQ(rot, i, qc, 0, t3, 0); }
   if (d.way) manner(d.way, d.phase, go, kind);
   // Fingers at rest are never straight.

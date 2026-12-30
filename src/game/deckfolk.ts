@@ -3,7 +3,8 @@ import { BLOOD } from '../render/guards';
 import type { Legion } from '../render/legion';
 import type { Tracers } from '../render/tracers';
 import { Crash } from './crash';
-import { Falls } from './falls';
+import { Elbows, type Near } from './elbows';
+import { Falls, type Folk } from './falls';
 import type { Footing } from './footing';
 import { Patch } from './kerbside';
 import type { Blow, Quarry, Target } from './munitions';
@@ -16,6 +17,8 @@ const V = () => new THREE.Vector3(), a = V(), b = V(), up = V().set(0, 1, 0);
 export class DeckPile {
   readonly patch = new Patch();
   readonly falls: Falls;
+  readonly elbows: Elbows;
+  private near: Near[] = [];
   readonly cars: readonly Car[] = [];
   private on: Footing | null = null;
   private last = 0;
@@ -24,13 +27,26 @@ export class DeckPile {
     this.patch.o.set(0, 0, 0);
     // Past the edge of a floor there is no telling how deep it is. It is as deep as the last one.
     this.falls = new Falls(sim, this.patch, (x, y, z) => { const f = this.on?.floor(a.set(x, y + 0.3, z)) ?? -Infinity; return f > -Infinity ? (this.last = f) : this.last; }, () => {});
-    this.falls.wall = (p) => this.on?.collide(p, 0.12);
+    this.falls.wall = (p, r) => this.on?.collide(p, r);
+    this.falls.wide = true; this.elbows = new Elbows(this.falls);
   }
   aim(): { d: number; c: Car } | null { return null; }
   shot() {}
-  update(dt: number, on: Footing | null) {
-    if (on !== this.on) { this.falls.clear(); this.on = on; }
-    if (on) this.falls.update(dt);
+  /** `feet` is where the player stands, and is moved if there is somebody there already. */
+  update(dt: number, on: Footing | null, feet: V3 | null = null, folk: readonly Folk[] = []) {
+    if (on !== this.on) { this.falls.clear(); this.elbows.reset(); this.on = on; }
+    if (!on || dt <= 0) return;
+    if (feet) {
+      let n = 0;
+      for (const f of folk) {
+        const p = f.hit && this.falls.down.has(f) ? f.hit.pos : f.p;
+        if (f.here < 0.5 || Math.abs(p.y - feet.y) > 2.5 || p.distanceToSquared(feet) > 900) continue;
+        const q = (this.near[n++] ??= { f, x: 0, y: 0, z: 0 }); q.f = f; q.x = p.x; q.y = p.y; q.z = p.z;
+      }
+      if (this.elbows.walk(dt, feet, this.near, n, b)) { a.copy(feet).add(b); const x = a.x, z = a.z; on.collide(a, 0.35); if (Math.hypot(a.x - x, a.z - z) < 0.3) { feet.x = a.x; feet.z = a.z; } }
+      this.elbows.mix(this.near, n);
+    }
+    this.falls.update(dt);
   }
 }
 

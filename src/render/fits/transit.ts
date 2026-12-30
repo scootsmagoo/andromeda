@@ -33,6 +33,8 @@ fits({
   /** A star set into the floor under the lights, eight points for eight ways out. */
   'inlay': (d, f) => {
     const { g } = d, r = f.hx, ring = (q: number, w: number, c: Rgb) => { d.metal(c); for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832, b = ((i + 1) / 40) * 6.2832, x = Math.cos(a), z = Math.sin(a), X = Math.cos(b), Z = Math.sin(b); g.quad(X * q, 0.022, Z * q, x * q, 0.022, z * q, x * (q - w), 0.022, z * (q - w), X * (q - w), 0.022, Z * (q - w)); } };
+    // Town floors are never quite level, so it is let in as a disc of its own.
+    g.use(Mat.Plain, [0.16, 0.15, 0.14]); g.turned(0, -0.4, 0, [[r, 0], [r, 0.41], [0, 0.415]], 40);
     ring(r, 0.35, d.brass); ring(r * 0.93, 0.12, d.brass); ring(r * 0.42, 0.18, d.brass);
     for (let i = 0; i < 8; i++) {
       const a = i * 0.7854, q = i % 2 ? r * 0.62 : r * 0.9, x = Math.cos(a), z = Math.sin(a), w = r * (i % 2 ? 0.075 : 0.11), b = r * 0.2;

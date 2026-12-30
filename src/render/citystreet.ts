@@ -118,7 +118,7 @@ export class CityStreet {
     let n = 0;
     for (const [fi, f] of plan.entries()) {
       const v0 = soup.points, b0 = bag.mark(), t0 = spots.length;
-      const flat = f.k === 'pool' || f.k === 'lawn' || f.k === 'mat' || f.k === 'inlay' || f.k === 'board8' || f.k === 'bed' || f.k === 'stage' || f.k === 'pavilion';
+      const flat = f.k === 'pool' || f.k === 'lawn' || f.k === 'mat' || f.k === 'inlay' || f.k === 'x:inlay' || f.k === 'board8' || f.k === 'bed' || f.k === 'stage' || f.k === 'pavilion';
       at(f.x, f.z, f.a, flat ? top(f) : undefined);
       d.r = new Rng(f.s);
       if (f.k === 'tree') {

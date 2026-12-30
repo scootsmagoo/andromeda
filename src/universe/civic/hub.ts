@@ -32,7 +32,7 @@ export const hub: CivicForm = {
   },
   fit(p) {
     const [x0, x1, z0, z1] = p.o.lot, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, w = (x1 - x0) / 2 - 5, d = (z1 - z0) / 2 - 5, H = tones(p.style).high;
-    p.put('x:inlay', mx, mz, 13, 13, 0, false); p.put('x:chandelier', mx, mz, 7, 7, H, false); p.put('x:booth', mx, mz, 2.1, 2.1, 3.6, true);
+    p.put('x:inlay', mx, mz, 8, 8, 0.03, false); p.put('x:chandelier', mx, mz, 7, 7, H, false); p.put('x:booth', mx, mz, 2.1, 2.1, 3.6, true);
     // The floor beyond the pillars: somewhere to ask on each side, somewhere to sit between.
     for (const s of [-1, 1]) { p.try('x:booth', mx + s * w * 0.42, mz, 1.5, 1.5, 3.6, true); p.try('x:booth', mx, mz + s * d * 0.42, 1.5, 1.5, 3.6, true); for (const e of [-1, 1]) { p.try('x:island', mx + s * w * 0.5, mz + e * 11, 2, 2, 0.55, true); p.try('x:island', mx + e * 11, mz + s * d * 0.5, 2, 2, 0.55, true); } }
     for (const i of [-1, 1]) for (const j of [-1, 1]) { p.put('x:island', mx + i * 11, mz + j * 11, 2.3, 2.3, 0.55, true); p.put('x:lampring', mx + i * w * 0.36, mz + j * 9, 2, 2, H, false); p.put('x:lampring', mx + i * 9, mz + j * d * 0.36, 2, 2, H, false); }

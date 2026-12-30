@@ -52,11 +52,15 @@ const great: CivicForm = {
 /** The House: a glass foot, three round towers with light running up them, a wheel on the roof, a pool up there too. */
 export function house(o: Block) {
   const { W, D } = lotOf(o), X = W - 7, z0 = -D + 3, z1 = D - 14, H = RISE * 30, k = Math.min(1, W / 73);
-  return { W, D, X, z0, z1, H, towers: [{ x: -X + 21 * k, z: z0 + 25 * k, r: 13 * k, h: 74 }, { x: 4 * k, z: z0 + 19 * k, r: 15 * k, h: 104 }, { x: X - 17 * k, z: z0 + 18 * k, r: 12 * k, h: 58 }], wheel: { x: X - 27 * k, z: z1 - 9, r: 19, y: H + 21.5 }, pool: { x: -X + 24 * k, z: z1 - 17 * k, hx: 14 * k, hz: 7 * k }, floor: { x: 0, z: (z0 + 40 * k + z1 - 20) / 2, h: 5.4 }, nooks: [-1, 1].flatMap((s) => [0, 1, 2].map((i) => ({ x: s * (14 + i * 9.5) * k, z: z0 + 46 * k + (i % 2) * 2 }))) };
+  const q = { W, D, X, z0, z1, H, towers: [{ x: -X + 21 * k, z: z0 + 25 * k, r: 13 * k, h: 74 }, { x: 4 * k, z: z0 + 19 * k, r: 15 * k, h: 104 }, { x: X - 17 * k, z: z0 + 18 * k, r: 12 * k, h: 58 }], wheel: { x: X - 27 * k, z: z1 - 9, r: 19, y: H + 21.5 }, pool: { x: -X + 24 * k, z: z1 - 17 * k, hx: 14 * k, hz: 7 * k }, floor: { x: 0, z: (z0 + 40 * k + z1 - 20) / 2, h: 5.4 }, nooks: [-1, 1].flatMap((s) => [0, 1, 2].map((i) => ({ x: s * (14 + i * 9.5) * k, z: z0 + 46 * k + (i % 2) * 2 }))) };
+  // What is left of the roof is a garden: beds in rows wherever there is nothing else within a few steps.
+  const beds: { x: number; z: number }[] = [], off = (x: number, z: number, u: { x: number; z: number }, hx: number, hz = hx) => Math.abs(x - u.x) > hx + 5.6 || Math.abs(z - u.z) > hz + 3.4;
+  for (let z = z0 + 44 * k; z < z1 - 6; z += 8.5) for (let x = 6.5; x < X - 8; x += 13) for (const s of [-1, 1]) if (off(s * x, z, q.pool, q.pool.hx + 1, q.pool.hz + 3.6) && off(s * x, z, q.floor, q.floor.h + 2) && off(s * x, z, q.wheel, 21, 5) && off(s * x, z, { x: 0, z: z1 - 14 }, 7) && !(s > 0 && x > X - 11 && z > z1 - 24) && q.nooks.every((n) => off(s * x, z, n, 4.6))) beds.push({ x: s * x, z });
+  return { ...q, beds };
 }
 const lesser: CivicForm = {
   build(o, r, T) {
-    const p = new Lay(o, r, T), q = house(o), c = p.d, [A, B, bulb] = NEON[T.style], { X, z0, z1, H } = q, zc = (z0 + z1) / 2, hz = (z1 - z0) / 2;
+    const p = new Lay(o, r, T), q = house(o), k = Math.min(1, q.W / 73), c = p.d, [A, B, bulb] = NEON[T.style], { X, z0, z1, H } = q, zc = (z0 + z1) / 2, hz = (z1 - z0) / 2;
     p.next(); p.stone(0, zc, X, hz, 0, 1, c.dark); p.c(mix(c.glow, c.pale, 0.35)).box(0, zc, X - 0.3, hz - 0.3, 1, 8, S.Curtain); p.stone(0, zc, X + 0.25, hz + 0.25, 8, 8.6, c.pale); p.c(A).box(0, zc, X, hz, 8.6, H - 0.9, S.Show); p.stone(0, zc, X + 0.35, hz + 0.35, H - 0.9, H, c.pale);
     // Ribs of light down the glass.
     for (let x = -X + 4; x < X; x += 8) if (Math.abs(x) > 11) p.lamp(x, z1 - 0.1, 0.16, 0.12, 1, 8, x % 16 ? A : B); for (const s of [-1, 1]) for (let z = z0 + 4; z < z1; z += 8) p.lamp(s * (X - 0.1), z, 0.12, 0.16, 1, 8, z % 16 ? B : A);
@@ -74,6 +78,9 @@ const lesser: CivicForm = {
     // Hedges to sit behind, and a floor to dance on that has its own ideas.
     const y = q.floor; p.next(); p.c(c.dark).box(y.x, y.z, y.h + 0.5, y.h + 0.5, H, H + 0.3, S.Metal); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const t = (i * 2 + j * 3) % 5; p.lamp(y.x + (i - 2.5) * y.h / 3, y.z + (j - 2.5) * y.h / 3, y.h / 6 - 0.07, y.h / 6 - 0.07, H + 0.3, H + 0.36, (t < 2 ? A : t < 4 ? B : bulb).map((v) => v * 0.45) as unknown as Rgb); }
     for (const g of q.nooks) { p.next(); p.c([0.06, 0.12, 0.03]); for (const s of [-1, 1]) { p.box(g.x + s * 3.4, g.z, 0.4, 3.4, H, H + 1.1, S.Hedge); } p.box(g.x, g.z - 3.4, 3.8, 0.4, H, H + 1.1, S.Hedge); }
+    // Boards underfoot along the front and out to everything, and beds with a lit edge.
+    p.next(); p.c(mix(c.dark, c.pale, 0.35)).box(0, z1 - 4.2, X - 1, 2.6, H, H + 0.06, S.Wood); p.box(0, z0 + 41 * k, X - 1, 1.5, H, H + 0.06, S.Wood); for (const s of [-1, 1]) p.box(s * (X - 3), (z0 + 41 * k + z1 - 6.8) / 2, 1.8, (z1 - 6.8 - z0 - 41 * k) / 2 - 1.5, H, H + 0.06, S.Wood);
+    for (const [i, b] of q.beds.entries()) { p.next(); p.stone(b.x, b.z, 4.6, 1.5, H, H + 0.5, c.pale); p.lamp(b.x, b.z, 4.66, 1.56, H + 0.08, H + 0.16, i % 2 ? A : B); p.c([0.07, 0.13, 0.03]).box(b.x, b.z, 4.2, 1.1, H + 0.5, H + 0.95, S.Hedge); }
     p.parapet(-X, X, z1 - 0.2, H, [], 1, c.pale); p.parapet(-X, X, z0 + 0.2, H, [], 1, c.pale); p.stone(-X + 0.2, zc, 0.22, hz, H, H + 1, c.pale); p.stone(X - 0.2, (z0 + z1 - 21) / 2, 0.22, (z1 - 21 - z0) / 2, H, H + 1, c.pale);
     p.next(); p.flight(X + 2.4, 2.1, z1 - 1, z1 - 17.6, 0, H, c.pale); p.stone(X + 2.4, z1 - 19.3, 2.1, 1.72, 0, H, c.pale); p.stone(X + 4.72, z1 - 9.5, 0.22, 11.6, 0, 1, c.pale); for (let i = 0; i < 6; i++) p.stone(X + 4.72, z1 - 3 - i * 3.1, 0.22, 1.6, 0, 1 + H * Math.min(1, (3.6 + i * 3.1) / 16.6), c.pale); p.stone(X + 2.4, z1 - 21.2, 2.4, 0.22, 0, H + 1, c.pale);
     // The roof over the front door, all bulbs underneath.
@@ -87,6 +94,7 @@ const lesser: CivicForm = {
     const w = q.pool; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) trim(p, i % 3 === 2 ? 'pleasure.palm' : 'pleasure.lounger', w.x + (i - 2.5) * w.hx * 0.36, w.z + s * (w.hz + 2.6), H, 1, 0.5, 0.6, s > 0 ? Math.PI : 0);
     for (let i = 0; i < 8; i++) { const a = i * 0.785; trim(p, 'pleasure.stool', Math.cos(a) * 6.1, z1 - 14 + Math.sin(a) * 6.1, H, 0.25, 0.25, 0.8); }
     for (const g of q.nooks) { trim(p, 'pleasure.sofa', g.x, g.z, H, 2.6, 2.4, 0.8); trim(p, 'pleasure.palm', g.x - 4.4, g.z + 2, H, 0.6, 0.6, 1); }
+    for (const [i, b] of q.beds.entries()) { for (const e of [-1, 1]) trim(p, 'pleasure.palm', b.x + e * 2.6, b.z, H + 0.5, 0.6, 0.6, 1); trim(p, 'pleasure.lounger', b.x + (i % 2 ? 1.5 : -1.5), b.z + 2.7, H, 1, 0.5, 0.6); }
     const y = q.floor; for (const s of [-1, 1]) { trim(p, 'pleasure.lights', y.x, y.z + s * (y.h + 1.4), H, y.h + 1.4, 0.2, 4.6); trim(p, 'pleasure.lights', y.x + s * (y.h + 1.4), y.z, H, y.h + 1.4, 0.2, 4.6, Math.PI / 2); }
     for (let x = -X + 5; x < X - 4; x += 9) trim(p, 'pleasure.palm', x, z1 - 2, H, 0.6, 0.6, 1);
     for (const s of [-1, 1]) for (const x of [20, 34, 48]) if (x < X - 4) p.try('tree', l.x + s * x, l.z + q.D - 3, 0.8, 0.8, 0.1, false, 0, true);

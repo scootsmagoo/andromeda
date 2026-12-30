@@ -10,7 +10,7 @@ export const inTune = Object.assign((at: number, zone: number, round: number) =>
 
 /** A silence across the cloth. The price comes down fast and then hardly at all; patience runs out all at once, and only the fingers say when. */
 export function haggle(seed: number) {
-  const patience = new Rng(seed).range(4, 11);
+  const patience = new Rng(seed).range(8.5, 13);
   return {
     patience,
     price: (ask: number, s: number) => Math.round(ask * (0.34 + 0.66 * Math.exp(-s / 4.6))),

@@ -109,7 +109,8 @@ class Quarter {
   watch(P: People) {
     for (const s of this.stands) {
       const f = P.felt(s.id); if (!f || f.harm <= 0 && !f.dead) continue;
-      if (!this.held.has(s.id)) { this.held.add(s.id); this.on.harm(this, HARM.struck); }
+      // Once for the first wound and again as it gets worse, so that leaving somebody for dead is not the price of a shove.
+      for (let n = 0; n <= Math.min(2, f.harm / 30); n++) if (!this.held.has(`${s.id}${n}`)) { this.held.add(`${s.id}${n}`); this.on.harm(this, HARM.struck); }
       if (f.dead && !this.held.has(`${s.id}!`)) { this.held.add(`${s.id}!`); this.k.lost[`${this.key}/${s.q.id}`] = this.lost(s.q.id) + 1; this.on.harm(this, HARM.killed - HARM.struck); }
     }
   }

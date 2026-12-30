@@ -82,7 +82,7 @@ class Basin extends Custom {
   acts(): Act[] { return []; }
   step(dt: number, me: THREE.Vector3 | null) {
     const c = this.h.c, L = c.touch.loose, near = !!me && Math.hypot(me.x, me.z) < 40;
-    this.bowls.forEach((q, i) => { q.a += dt * (0.24 + i * 0.05) * (i % 2 ? -1 : 1); const r = [0.55, 1.05, 1.5][i]!; q.m.position.set(Math.cos(q.a) * r, 0.42 + Math.sin(this.t * 1.7 + i * 2) * 0.012, Math.sin(q.a) * r); q.m.rotation.set(Math.sin(this.t * 1.3 + i) * 0.05, q.a, Math.cos(this.t * 1.1 + i) * 0.05); q.lit = Math.max(0, q.lit - dt); q.lamp.scale.setScalar(q.lit > 0 ? 1 : 0.001); });
+    this.bowls.forEach((q, i) => { q.a += dt * (0.13 + i * 0.03) * (i % 2 ? -1 : 1); const r = [0.5, 0.95, 1.4][i]!; q.m.position.set(Math.cos(q.a) * r, 0.42 + Math.sin(this.t * 1.7 + i * 2) * 0.012, Math.sin(q.a) * r); q.m.rotation.set(Math.sin(this.t * 1.3 + i) * 0.05, q.a, Math.cos(this.t * 1.1 + i) * 0.05); q.lit = Math.max(0, q.lit - dt); q.lamp.scale.setScalar(q.lit > 0 ? 1 : 0.001); });
     for (const q of this.rings) { q.t += dt; q.m.visible = q.t < 1.1; if (q.m.visible) q.m.scale.set(0.15 + q.t * 0.7, 1, 0.15 + q.t * 0.7); }
     this.stones.forEach((s, i) => {
       if (s.t && (s.t.gone || !L.list.includes(s.t))) { s.t = null; s.wait = 1; }
@@ -101,11 +101,11 @@ class Basin extends Custom {
     const s = this.stones[i]!, c = this.h.c, thrown = s.t!.flown < 20, ring = this.rings.reduce((p, q) => (q.t > p.t ? q : p));
     c.touch.loose.remove(s.t!); s.t = null; s.wait = 1.6;
     ring.t = 0; ring.m.position.set(x, 0.45, z);
-    const hit = this.bowls.find((q) => Math.hypot(q.m.position.x - x, q.m.position.z - z) < 0.46);
+    const hit = this.bowls.find((q) => Math.hypot(q.m.position.x - x, q.m.position.z - z) < 0.5);
     if (!thrown || !hit) { c.audio.splash(0.35 * this.near); this.said = 2.5; return; }
-    const fresh = hit.lit <= 0; hit.lit = 45; this.said = 4;
+    const fresh = hit.lit <= 0; hit.lit = 90; this.said = 4;
     c.audio.tinkle(5 + this.bowls.indexOf(hit) * 2, this.near);
-    if (fresh && this.bowls.every((q) => q.lit > 0)) { for (const q of this.bowls) q.lit = 90; this.h.won('basin', 'All three. Most people get one answer and go home. You will have to decide between them.', { pearl: 1, seagrape: 3 }); }
+    if (fresh && this.bowls.every((q) => q.lit > 0)) { for (const q of this.bowls) q.lit = 120; this.h.won('basin', 'All three. Most people get one answer and go home. You will have to decide between them.', { pearl: 1, seagrape: 3 }); }
   }
   override dispose() { this.h.c.touch.loose.clear(this); super.dispose(); }
 }

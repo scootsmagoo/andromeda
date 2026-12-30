@@ -80,12 +80,12 @@ export default async (page, shot, base, args) => {
           await placed(0, 1.35); log.push(prompts()); await tap(E);
           for (let i = 0; i < 700 && C.playing; i++) { await run(1 / 30); if (C.at > 0.47 && C.at < 0.56 && !C.struck) { await tap(E); if (C.beat === 4) await snap(); } }
         } else if (id === 'veshi') {
-          await run(1.5); await placed(2.9, 2.6, 2.7, 1.5); const sink = C.sink.bind(C); let mark = null, dx = 0, dz = 0; /* Corrects the aim by where the last one fell, as anybody would. */ C.sink = (i, x, z) => { if (mark) { dx += (mark.x - x) * 0.7; dz += (mark.z - z) * 0.7; } sink(i, x, z); };
+          await run(1.5); await placed(2.9, 2.6, 2.7, 1.5); const sink = C.sink.bind(C); let mark = null, dx = 0, dz = 0; /* Corrects the aim by where the last one fell, as anybody would. */ C.sink = (i, x, z) => { if (mark) { dx += (mark.x - x) * 0.4; dz += (mark.z - z) * 0.4; mark = null; } sink(i, x, z); };
           for (let t = 0; t < 20 && !won(); t++) {
             await placed(2.95, 2.5, 2.8, 1.5); await until(() => C.stones.some((s) => s.t), 4); const s = C.stones.find((s) => s.t && !s.t.gone); if (!s) { log.push('no stone'); continue; } const p = s.t.b.pos.clone(); face(p); await run(0.15); if (!t) log.push(prompts()); await tap('KeyX'); await run(0.3);
             if (!C.mine) { log.push(['not picked up', prompts()]); continue; }
             await placed(1.1, 3.1, 0, 0); const b = C.bowls.find((q) => q.lit <= 0) ?? C.bowls[0], aim = () => { const m = b.m.position; mark = m; face(spot(m.x + dx, m.z + dz).setLength(C.S.level + 0.5)); };
-            aim(); await run(0.1); if (t === 1) await snap(); await keep('Mouse0', 0.35, aim); await run(1.2); log.push(C.bowls.filter((q) => q.lit > 0).length);
+            await until(() => b.m.position.z > -0.2, 30); aim(); await run(0.1); if (t === 1) await snap(); await keep('Mouse0', 0.35, aim); await run(1.2); if (mark) { dx *= 0.5; dz *= 0.5; log.push('past it'); } log.push(C.bowls.filter((q) => q.lit > 0).length);
           }
         } else if (id === 'ithiri') {
           await placed(0, 0.8); log.push(prompts()); await tap(E); let n = 0;
@@ -132,7 +132,7 @@ export default async (page, shot, base, args) => {
     }
     if (part('harm')) {
       const r = await go('harm', async (id) => {
-        await bye(); const s = Q().stands.find((x) => x.q.shop && !x.q.elder), key = `${Q().key}/${s.q.id}`; kin(); await before(s.q.id); await arm('sidearm'); const m0 = kin()?.mind[id] ?? 0; for (let n = 0; n < 40 && !G.locals.people.felt(s.id)?.dead; n++) { const h = G.locals.people.felt(s.id), p = h ? h.pos : s.pos; ; face(p.clone().setLength(p.length() + (h ? 0.2 + (n % 3) * 0.25 : 1.2))); await run(0.12); await tap('Mouse0'); await run(0.25); if (n % 7 === 6) { await tap('KeyR'); await run(2); } } await run(1); if (G.armed.drawn) await tap('KeyQ');
+        await bye(); const s = Q().stands.find((x) => x.q.shop && !x.q.elder), key = `${Q().key}/${s.q.id}`; kin(); await before(s.q.id); await arm('sidearm'); const m0 = kin()?.mind[id] ?? 0; for (let n = 0; n < 40 && !G.locals.people.felt(s.id)?.dead; n++) { const h = G.locals.people.felt(s.id), p = h ? h.pos : s.pos; ; face(p.clone().setLength(p.length() + (h ? 0.2 + (n % 3) * 0.25 : 1.2))); await run(0.12); await tap('Mouse0'); await run(0.25); if (n % 6 === 5) { await tap('KeyR'); await run(2); const h = G.locals.people.felt(s.id); if (h) { const e = level(G.walker.pos.clone().sub(h.pos), h.pos); stand(h.pos.clone().addScaledVector(e, 1.6), e.negate()); await run(0.4); } } } await run(1); if (G.armed.drawn) await tap('KeyQ');
         const m1 = kin().mind[id], t = toasts(), other = Q().stands.find((x) => x.q !== s.q && !x.q.elder); const refused = await ask(other.q.id); await bye(); const el = Q().stands.find((x) => x.q.elder); G.save.purse.credits = 9000; const a = await ask(el.q.id); await pick('amends'); const pardon = lines(); await bye();
         return { at: where(el.pos), hit: G.locals.people.felt(s.id) && [G.locals.people.felt(s.id).harm, G.locals.people.felt(s.id).dead], mind: [m0, m1, kin().mind[id]], lost: kin().lost[key], t, refused, a, pardon };
       }, id);

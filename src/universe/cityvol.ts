@@ -1,3 +1,4 @@
+import type { Clear } from './transit';
 import type { Rgb, Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { CitySite } from './terrain';
@@ -57,6 +58,8 @@ export interface Block {
   eu: Vec3; ev: Vec3; lu: number; lv: number;
   /** Open ground inside the pavements: x0, x1, z0, z1. */
   lot: [number, number, number, number];
+  /** Room taken at the edges by stations: transit.ts. */
+  clear?: Clear[];
   ground: number;
   vols: Vol[];
   /** Raised deck with sloping sides, for ports. */

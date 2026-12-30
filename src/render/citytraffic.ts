@@ -3,7 +3,7 @@ import { clamp, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction } from '../universe/civ';
 import { DISTRICT, STYLE, Skin, cellHash, domeHeight, roadHalf, type CityLayout } from '../universe/citylayout';
-import { railed } from '../universe/citymap';
+import { inClear, trammed } from '../universe/transit';
 import { dirToFace, faceDir } from '../universe/cubesphere';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import { FxFollow, SlowWork } from './life';
@@ -46,8 +46,12 @@ const dent = (a: Float32Array, i: number, d: Dents | null) => { const q = (v: nu
 const Part = { Paint: 0, Glass: 1, Dark: 2, Front: 3, Rear: 4, Glow: 5, /** Only on taxis and the police. */ Roof: 6 } as const;
 /** aT.x: how something moves. */
 export const Kind = { Parked: 0, Air: 1, Street: 2, Own: 3, Rail: 4, Drone: 5 } as const;
-/** The elevated line: how high the beams are, how far off the middle, metres in a carriage, carriages. */
-export const RAIL = { up: 8.6, off: 2.1, long: 14.4, cars: 4 };
+/** Trains, trams and all they run on, for whoever might drive into them. The game puts them here: game/towns/transit.ts. */
+export interface Lines {
+  beams(p: THREE.Vector3, reach: number, fn: (b: Beam) => void): void;
+  /** Every carriage near a point, by the middle of its floor. The one the player is in is left out. */
+  cars(p: THREE.Vector3, reach: number, time: number, fn: (pos: THREE.Vector3, fwd: THREE.Vector3, up: THREE.Vector3, speed: number, hw: number, high: number, hz: number) => void): void;
+}
 
 /** A small flying car, nose toward +z, metres: a wedge lofted through a few stations, with a glass cabin and a pod at each corner. */
 function carShape(plain: boolean): THREE.BufferGeometry {
@@ -124,16 +128,6 @@ class Flat {
     for (const q of [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]] as const) this.quad(q.map(([i, j, k]) => c(i, j, k)), part);
   }
 }
-/** One carriage of the elevated line, sitting astride its beam. Both ends alike, since it runs both ways. */
-function trainShape(): THREE.BufferGeometry {
-  const f = new Flat(), H = RAIL.long / 2 - 0.35, half = [[0, 0.05], [0.95, -0.55], [1.32, -0.2], [1.42, 1.0], [1.36, 2.05], [1.0, 2.65], [0, 2.8]] as const, part = [Part.Dark, Part.Dark, Part.Paint, Part.Glass, Part.Paint, Part.Paint];
-  const Z = [[-H, 0.8], [-H + 0.9, 1], [H - 0.9, 1], [H, 0.8]] as const, at = (k: number, s: number, [z, w]: readonly [number, number]) => [s * half[k]![0] * w, 1 + (half[k]![1] - 1) * (w * 0.35 + 0.65), z];
-  for (const s of [1, -1]) for (let k = 0; k < 6; k++) {
-    for (let j = 0; j < 3; j++) { const q = [at(k, s, Z[j]!), at(k + 1, s, Z[j]!), at(k + 1, s, Z[j + 1]!), at(k, s, Z[j + 1]!)]; f.quad(s > 0 ? q : [q[1]!, q[0]!, q[3]!, q[2]!], part[k]!); }
-    for (const e of [0, 3] as const) { const z = Z[e]!, q = [[0, at(k, s, z)[1]!, z[0]], at(k, s, z), at(k + 1, s, z), [0, at(k + 1, s, z)[1]!, z[0]]]; f.quad(s * z[0] > 0 ? q : [q[1]!, q[0]!, q[3]!, q[2]!], k === 3 ? Part.Glass : k === 2 ? (e ? Part.Front : Part.Rear) : Part.Dark); }
-  }
-  return shapeOf(f.p, f.n, f.m, f.idx);
-}
 /** A courier with four fans and somebody's dinner. */
 function droneShape(): THREE.BufferGeometry {
   const f = new Flat();
@@ -156,7 +150,7 @@ const CLOSE = 130;
 const MANY = 900;
 /** One lot of instances. */
 interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer }
-interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; /** Trains, tracks and couriers, and how far off each is worth drawing. */ extra: [THREE.Mesh, number][]; /** Those overhead, and trains. */ high: THREE.InstancedInterleavedBuffer[]; beams: Beam[]; /** The numbers behind the trains, for the map. */ rails?: Float32Array; solid?: THREE.BufferGeometry; far: number; dead: boolean }
+interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; /** Couriers, and how far off they are worth drawing. */ extra: [THREE.Mesh, number][]; /** Those overhead. */ high: THREE.InstancedInterleavedBuffer[]; far: number; dead: boolean }
 
 /** Cars in the lanes between towers, parked ones along the kerb, freight overhead, and the glass over airless towns. */
 export class CityTraffic {
@@ -165,9 +159,8 @@ export class CityTraffic {
   private shape = carShape(false);
   /** For the ones overhead. */
   private light = carShape(true);
-  private train = trainShape();
   private drone = droneShape();
-  private rail: THREE.MeshStandardMaterial;
+  lines: Lines | null = null;
   /** Birds, steam and smoke. */
   private air: TownAir;
   private mat: THREE.MeshStandardMaterial;
@@ -277,10 +270,6 @@ export class CityTraffic {
       rough: 'roughnessFactor = mix(vPart > 1.5 ? 0.6 : 0.26, 0.06, cGlass);', emissive: 'totalEmissiveRadiance += cGlow;',
     });
     this.air = new TownAir(world, body, this.root, layout);
-    this.rail = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.75 }), body.lit, {
-      key: 'cityrail', uniforms: { uHull: { value: new THREE.Color(...faction.hull) }, uDetail: kit.uDetail }, vertPars: 'attribute float aPart; varying float vPart; varying vec3 vO;', vertBegin: 'vPart = aPart; vO = position;', fragPars: 'uniform vec3 uHull; uniform sampler2D uDetail; varying float vPart; varying vec3 vO;',
-      color: '{ float d = texture2D(uDetail, vO.xz * 0.11 + vO.y * 0.17).r; diffuseColor.rgb = (vPart < 0.5 ? vec3(0.33, 0.32, 0.3) : vPart < 1.5 ? uHull * 0.5 + 0.03 : vec3(0.05)) * (0.72 + 0.5 * d); }',
-    });
     const big = layout.terrain.cities.some((c) => c.radius > 900);
     if (layout.world || big) this.freight(kit, layout.world ? 14 : 1);
     for (const c of layout.terrain.cities) if (c.dome) this.dome(c);
@@ -323,7 +312,7 @@ export class CityTraffic {
       this.tiles.delete(k);
     }
     for (const k of [...want].sort((a, b) => near.get(a)! - near.get(b)!)) if (!this.tiles.has(k)) {
-      const t: Tile = { group: new THREE.Group(), geos: [], lots: [], extra: [], high: [], beams: [], far: near.get(k)!, dead: false };
+      const t: Tile = { group: new THREE.Group(), geos: [], lots: [], extra: [], high: [], far: near.get(k)!, dead: false };
       this.tiles.set(k, t);
       this.work.add(this.fill(k, t));
     }
@@ -368,22 +357,17 @@ export class CityTraffic {
     this.root.add(t.group);
     if (out.length) this.lot(t, out, true);
     // Down on the street, a block at a time, so that they keep to the ground.
-    const street: number[] = [], rails: number[] = [], drones: number[] = [], way = new Flat();
+    const street: number[] = [], drones: number[] = [];
     for (let axis = 0; axis < 2; axis++) for (let i = 0; i < TILE; i++) {
       const line = (axis ? y0 : x0) + i, w = roadHalf(line), from = axis ? x0 : y0;
       for (let j = 0; j < TILE; j++) {
         const at = from + j, run = this.stretch(face, axis, line, at);
         if (!run) continue;
         const [b0, b1] = run, L2 = b1 - b0 + 1, a = axis ? dir(at, line) : dir(line, at), b = axis ? dir(at + 1, line) : dir(line, at + 1), p = pos(a, T.height(...a) + 0.12), q = pos(b, T.height(...b) + 0.12);
-        const many = w > 15 ? 2 : 1, line2 = w > 8 && this.railed(face, axis, line) && L2 > 4;
-        if (line2) this.track(t, way, p, q, c, at === b0, at === b1);
+        const many = w > 15 ? 2 : 1;
         for (const s of [1, -1]) for (let n = 0; n < many; n++) {
           const A = s > 0 ? p : q, B = s > 0 ? q : p, D: Vec3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...D), S = [(D[1] * c[2] - D[2] * c[1]) / l, (D[2] * c[0] - D[0] * c[2]) / l, (D[0] * c[1] - D[1] * c[0]) / l];
           const lane = w > 15 ? 5 + n * 4.4 : w > 8 ? 5 : 1.9, trip = s > 0 ? at - b0 : L2 + b1 - at, flag = s * ((s > 0 ? at === b0 : at === b1) ? 1 : 0) + s * ((s > 0 ? at === b1 : at === b0) ? 2 : 0);
-          if (line2 && !n) {
-            const o = RAIL.off, len = l / BLOCK, step = RAIL.long / len / BLOCK;
-            for (let k = 0; k < RAIL.cars; k++) rails.push(A[0] + S[0]! * o + c[0] * RAIL.up, A[1] + S[1]! * o + c[1] * RAIL.up, A[2] + S[2]! * o + c[2] * RAIL.up, 0.2 + k * step, D[0], D[1], D[2], BLOCK, c[0], c[1], c[2], 1, 0, 1, 0, 0, Kind.Rail, trip, L2 * 2, 5000 + axis * 97 + (line % 97));
-          }
           if (!n && !(cellHash(face + 140 + axis, line, 3, N) & 1)) {
             const o = w * 0.55, up = 13 + (cellHash(face, line, axis, 9) & 7);
             for (let k = 0; k < 2; k++) drones.push(A[0] + S[0]! * o + c[0] * up, A[1] + S[1]! * o + c[1] * up, A[2] + S[2]! * o + c[2] * up, 0.3 + k * 0.45, D[0], D[1], D[2], BLOCK * 1.5, c[0], c[1], c[2], 1.15, 0, 1, flag, o, Kind.Drone, trip, L2 * 2, 7000 + (axis * 97 + (line % 97)) * 2 + k);
@@ -393,12 +377,6 @@ export class CityTraffic {
       }
     }
     if (street.length) this.lot(t, street);
-    if (rails.length) {
-      const cars = this.pack(rails), m = this.meshOf(this.train, cars, rails.length / FLOATS, 1500), g = shapeOf(way.p, way.n, way.m, way.idx), r = new THREE.Mesh(g, this.rail);
-      r.castShadow = r.receiveShadow = true;
-      t.geos.push(m.geometry as THREE.InstancedBufferGeometry); t.solid = g; t.high.push(cars); t.rails = cars.array as Float32Array;
-      t.group.add(m, r); t.extra.push([m, 1e9], [r, 1e9]);
-    }
     if (drones.length) { const m = this.meshOf(this.drone, this.pack(drones), drones.length / FLOATS, 1500); t.geos.push(m.geometry as THREE.InstancedBufferGeometry); t.group.add(m); t.extra.push([m, 230]); }
     this.show(t);
     yield;
@@ -419,7 +397,8 @@ export class CityTraffic {
           const at = s * (wide / 2 - w + 1.35);
           for (let q = -len / 2 + 30; q < len / 2 - 30; q += 6.6) {
             if (!r.chance(L.world ? 0.36 : 0.3)) continue;
-            const px = along ? at : q, pz = along ? q : at, u = px / o.lu + 0.5, v = pz / o.lv + 0.5, h = (g[0]! * (1 - u) + g[1]! * u) * (1 - v) + (g[2]! * (1 - u) + g[3]! * u) * v - 0.12;
+            const px = along ? at : q, pz = along ? q : at; if (inClear(o.clear, px, pz, 2.7)) continue;
+            const u = px / o.lu + 0.5, v = pz / o.lv + 0.5, h = (g[0]! * (1 - u) + g[1]! * u) * (1 - v) + (g[2]! * (1 - u) + g[3]! * u) * v - 0.12;
             const f = along ? o.ev : o.eu, turn = s * (along ? 1 : -1);
             still.push(base[0] + o.eu[0] * px + o.ev[0] * pz + o.dir[0] * h, base[1] + o.eu[1] * px + o.ev[1] * pz + o.dir[1] * h, base[2] + o.eu[2] * px + o.ev[2] * pz + o.dir[2] * h, 0, f[0] * turn, f[1] * turn, f[2] * turn, 1e6, c[0], c[1], c[2], r.range(0.88, 1.06), r.next(), 0, 0, 0, 0, 0, 0, 0);
           }
@@ -457,28 +436,6 @@ export class CityTraffic {
   private show(t: Tile) {
     for (const l of t.lots) l.mesh.visible = t.far < CARS[this.world.quality];
     for (const [m, d] of t.extra) m.visible = t.far < Math.min(d, CARS[this.world.quality] * 1.4);
-  }
-
-  // The elevated line.
-
-  /** Lines that have one: avenues that run the same way, so that no two ever meet. */
-  private railed(face: number, axis: number, line: number) { return railed(this.layout, face, axis, line); }
-  /** Beams and pillars over a block of avenue, with a shed at either end of the line for trains to come out of. */
-  private track(t: Tile, f: Flat, p: Vec3, q: Vec3, up: Vec3, first: boolean, last: boolean) {
-    const Z = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...Z), U = [...up];
-    for (let i = 0; i < 3; i++) Z[i]! /= l;
-    const k = Z[0]! * U[0]! + Z[1]! * U[1]! + Z[2]! * U[2]!;
-    for (let i = 0; i < 3; i++) U[i]! -= Z[i]! * k;
-    const n = Math.hypot(...U);
-    for (let i = 0; i < 3; i++) U[i]! /= n;
-    const X = [U[1]! * Z[2]! - U[2]! * Z[1]!, U[2]! * Z[0]! - U[0]! * Z[2]!, U[0]! * Z[1]! - U[1]! * Z[0]!], b = (x: number, y: number, z: number, w: number, h: number, d: number, part: number, solid = false) => {
-      f.box(x, y, z, w, h, d, part, X, U, Z, p);
-      if (solid) t.beams.push({ pos: new THREE.Vector3(...[0, 1, 2].map((k) => p[k]! + X[k]! * x + U[k]! * y + Z[k]! * z) as Vec3).add(t.group.position), side: new THREE.Vector3(...(X as Vec3)), fwd: new THREE.Vector3(...(Z as Vec3)), hx: w / 2, hy: h / 2, hz: d / 2 });
-    };
-    for (const s of [-1, 1]) b(s * RAIL.off, RAIL.up - 0.55, l / 2, 0.72, 1.1, l + 0.1, 0, true);
-    // None on the crossing itself.
-    for (let i = 0, m = Math.max(2, Math.round((l - 44) / 30)); i <= m; i++) { const z = 22 + ((l - 44) * i) / m; b(0, RAIL.up / 2 - 0.9, z, 0.9, RAIL.up - 0.4, 1.3, 0, true); b(0, RAIL.up - 1.45, z, 5.2, 0.7, 1.1, 1, true); }
-    for (const [on, z] of [[first, 24], [last, l - 24]] as const) if (on) { b(0, RAIL.up + 4.1, z, 8.4, 0.35, 50, 1, true); b(0, RAIL.up - 0.75, z, 1.6, 0.3, 50, 0); for (const s of [-1, 1]) { b(s * 4, RAIL.up + 1.7, z, 0.2, 5, 50, 2, true); b(s * 4, RAIL.up + 0.2, z, 0.3, 1.6, 50.1, 1); } b(0, RAIL.up + 1.5, on && z < l / 2 ? 0.2 : l - 0.2, 8, 5.4, 0.3, 1); }
   }
 
   private closeBy: { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; at: THREE.Vector3 } | null = null;
@@ -524,9 +481,10 @@ export class CityTraffic {
   /** First and last block of the street that carries on through this one, or null where there is no street. */
   private stretch(face: number, axis: number, line: number, at: number): [number, number] | null {
     const L = this.layout;
-    if (L.world) return [0, L.N - 1];
+    // Trams have their streets to themselves, and the lesser streets of a city world stop at the great ones.
+    if (L.world && roadHalf(line) > 8) return [0, L.N - 1];
     const tall = (x: number, y: number) => x >= 0 && y >= 0 && L.skyline(face, x, y) > 0;
-    const road = (b: number) => b >= 0 && b < L.N && (axis ? tall(b, line) || tall(b, line - 1) : tall(line, b) || tall(line - 1, b));
+    const road = (b: number) => b >= 0 && b < L.N && (L.world ? b >> 5 === at >> 5 : axis ? tall(b, line) || tall(b, line - 1) : tall(line, b) || tall(line - 1, b)) && !trammed(L, face, axis as 0 | 1, line, b);
     const key = (b: number) => `${face} ${axis} ${line} ${b}`, had = this.runs.get(key(at));
     if (had !== undefined) return had;
     if (!road(at)) { this.runs.set(key(at), null); return null; }
@@ -548,19 +506,19 @@ export class CityTraffic {
     for (const t of this.tiles.values()) {
       if (t.far > reach) continue;
       const lx = p.x - t.group.position.x, ly = p.y - t.group.position.y, lz = p.z - t.group.position.z;
-      for (let s = t.rails ? -1 : 0; s < t.lots.length; s++) {
-        const a = s < 0 ? t.rails! : (t.lots[s]!.data.array as Float32Array), most = s < 0 ? 0.42 : BUSY;
+      for (let s = 0; s < t.lots.length; s++) {
+        const a = t.lots[s]!.data.array as Float32Array;
         // Parked cars have a lot to themselves.
         if (a[7]! >= 1e5) continue;
         for (let i = 0; i < a.length; i += FLOATS) {
           const run = a[i + 3]! + clock / a[i + 7]!, f = Math.floor(run), k = run - f, x = a[i]! + a[i + 4]! * k - lx, y = a[i + 1]! + a[i + 5]! * k - ly, z = a[i + 2]! + a[i + 6]! * k - lz;
           if (x * x + y * y + z * z > r2) continue;
           const m = a[i + 18]!, id = (((a[i + 17]! - f) % m) + m) % m;
-          if (pickCar(a[i + 19]!, id) > most) continue;
+          if (pickCar(a[i + 19]!, id) > BUSY) continue;
           let gone = false;
-          if (s >= 0) for (const g of this.gone) if (g.x === a[i + 19] && g.y === id) gone = true;
+          for (const g of this.gone) if (g.x === a[i + 19] && g.y === id) gone = true;
           if (gone) continue;
-          out[n * 4] = x; out[n * 4 + 1] = y; out[n * 4 + 2] = z; out[n * 4 + 3] = s < 0 ? 1 : 0;
+          out[n * 4] = x; out[n * 4 + 1] = y; out[n * 4 + 2] = z; out[n * 4 + 3] = 0;
           if (++n * 4 >= out.length) return n;
         }
       }
@@ -678,7 +636,7 @@ export class CityTraffic {
     for (const q of this.overhead) {
       const a = q.data.array as Float32Array, i = q.i, run = a[i + 3]! + clock / a[i + 7]!, f = Math.floor(run), t = run - f, qx = a[i]! + q.base.x + a[i + 4]! * t - p.x, qy = a[i + 1]! + q.base.y + a[i + 5]! * t - p.y, qz = a[i + 2]! + q.base.z + a[i + 6]! * t - p.z, far = reach + 14;
       if (qx * qx + qy * qy + qz * qz > far * far || a[i + 11]! < 0.1) continue;
-      if (a[i + 16] === Kind.Rail) { const N = a[i + 18]!, id = (((a[i + 17]! - f) % N) + N) % N; if (pickCar(a[i + 19]!, id) > 0.42) continue; s.lane = a[i + 19]!; s.id = id * 8 + Math.round(a[i + 3]! * 40); } else { s.lane = -2; s.id = i; }
+      s.lane = -2; s.id = i;
       this.locate(s, a, i, q.base, run); s.data = q.data;
       fn(s);
     }
@@ -710,9 +668,6 @@ export class CityTraffic {
   private mend() {
     for (let k = this.mends.length - 1; k >= 0; k--) { const m = this.mends[k]!, a = m.data.array as Float32Array; if (Math.floor(a[m.i + 3]! + this.clock.value / a[m.i + 7]!) !== m.turn) { a[m.i + 11] = m.size; m.data.needsUpdate = true; this.mends.splice(k, 1); } }
   }
-  /** The elevated line near a point. */
-  beams(p: THREE.Vector3, reach: number, fn: (b: Beam) => void) { for (const t of this.tiles.values()) if (t.far < 60) for (const b of t.beams) if (b.pos.distanceToSquared(p) < (reach + b.hz + b.hx) ** 2) fn(b); }
-
   /** Room for cars that go their own way, all drawn at once. Places are from the mesh's own. */
   fleet(room: number) {
     const a = new Float32Array(room * FLOATS), data = new THREE.InstancedInterleavedBuffer(a, FLOATS).setUsage(THREE.DynamicDrawUsage), mesh = this.meshOf(this.shape, data, 0, 400), g = mesh.geometry as THREE.InstancedBufferGeometry;
@@ -739,7 +694,6 @@ export class CityTraffic {
   private drop(t: Tile) {
     t.dead = true;
     this.root.remove(t.group);
-    t.solid?.dispose();
     for (const g of t.geos) {
       g.deleteAttribute('position');
       g.deleteAttribute('normal');
@@ -887,9 +841,7 @@ export class CityTraffic {
     this.closeBy?.mesh.geometry.dispose();
     this.shape.dispose();
     this.light.dispose();
-    this.train.dispose();
     this.drone.dispose();
-    this.rail.dispose();
     this.air.dispose();
     this.mat.dispose();
     this.hullGeos.forEach(freeTile);

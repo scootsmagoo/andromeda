@@ -7,6 +7,8 @@ import { AVENUE, DISTRICT, roadHalf, walkWidth, type CityLayout } from '../unive
 import { Streets, along, districtName, faceOf, gridAt, placeName, streetName, wardName } from '../universe/citymap';
 import { faceDir } from '../universe/cubesphere';
 import { PURPOSES } from '../universe/character';
+import { netsNear } from '../universe/transit';
+import { stopAt, stopSub } from '../ui/transitmap';
 import { tierName } from '../universe/colony';
 import { encodeAddress } from '../universe/galaxy';
 import { KEEPER_LABEL } from '../universe/keepers';
@@ -160,6 +162,7 @@ export class Wayfinder {
       this.party(b);
       return;
     }
+    q.nets = netsNear(this.atlas!.L, faceOf(this.atlas!.L.N, dir.x, dir.y, dir.z, here), clamp(Math.floor(here.x), 0, this.atlas!.L.N - 1), clamp(Math.floor(here.y), 0, this.atlas!.L.N - 1), 7); q.time = G.time;
     const A = this.atlas!, quarter = D.here?.body === b ? D.here.origin : null, there = quarter ? quarter.distanceTo(me) : Infinity;
     for (const f of A.fixtures.values()) {
       if (f.kind === 'quarter' && there < 1e5) continue;
@@ -234,6 +237,7 @@ export class Wayfinder {
     const q = this.chart, b = this.body!, T = this.inTown ? this.g.locals.city?.traffic : null;
     // Crew only ever walk, so ten times a second is plenty, and there are at most two of them.
     if ((this.beat = (this.beat + 1) % 3) === 0) this.party(b);
+    q.time = this.g.time;
     q.dotCount = T && q.span < 440 ? T.dots(me, q.span * (1 + q.drop), q.dots) : 0;
   }
   private beat = 0;
@@ -320,6 +324,8 @@ export class Wayfinder {
     const pad = this.berth(L), great = site ? L.plan(site) : this.great(L, f, cx, cy);
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
     if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'The biggest landmark', { x: s.x * R, y: s.y * R, z: s.z * R }); }
+    // Every station, nearest first: they are places to go, and to go from.
+    out.push(...this.chart.nets.flatMap((n) => n.stations.map((s) => ({ kind: 'station' as const, name: s.name, sub: stopSub(n, s), at: stopAt(L, n, s, R) }))).map((p) => ({ p, d: f1.set(p.at.x, p.at.y, p.at.z).distanceTo(me) })).sort((a, b) => a.d - b.d).slice(0, 24).map((q) => q.p));
     const plan = L.scheme({ face: f, cx, cy, site }), town = PURPOSES[plan.purpose];
     for (const k of ['great', 'lesser'] as const) { const q = plan.civic[k]; if (q) { const s = A.spot(plan.face, q[0] + 0.5, q[1] + 0.5); add('landmark', town[k], town.label, { x: s.x * R, y: s.y * R, z: s.z * R }); } }
     const who = FACTIONS[site?.faction ?? G.locals.city!.faction.id]!;

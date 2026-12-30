@@ -20,3 +20,5 @@ import './pleasure';
 import './signal';
 import './spa';
 import './university';
+
+import './transit';

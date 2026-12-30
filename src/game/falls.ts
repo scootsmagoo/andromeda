@@ -6,7 +6,7 @@ import type { Patch } from './kerbside';
 import { RAG, Rag, Ragdoll } from './ragdoll';
 
 /** Anybody who can be got out of the way. `p` is where their own business has them, planet axes; `hit` is where they are instead. */
-export interface Folk { p: THREE.Vector3; face: THREE.Vector3; scale: number; here: number; seed: number; hit?: Fall | null }
+export interface Folk { p: THREE.Vector3; face: THREE.Vector3; scale: number; here: number; seed: number; hit?: Fall | null; /** Inside something that carries them. */ aboard?: boolean }
 /** Nobody shorter than this is ever hurt, by anything. */
 export const GROWN = 0.8;
 /** Harm that nobody walks away from. Less than this and the clinic will do. */

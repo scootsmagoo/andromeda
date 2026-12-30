@@ -5,6 +5,8 @@ import { drawMe, drawRoute, stamp, type Chart } from './minimap';
 import { AVENUE, DISTRICT, type CityLayout } from '../universe/citylayout';
 import { districtName, faceOf, placeName, streetName, wardName, type Streets } from '../universe/citymap';
 
+import { advice, drawLines, drawStops, stopAt, stopSub } from './transitmap';
+
 type V3 = { x: number; y: number; z: number };
 export interface MapPlace { kind: BlipKind; name: string; sub: string; at: V3 }
 export interface MapHooks {
@@ -14,7 +16,7 @@ export interface MapHooks {
   way(): V3 | null;
   blip(): void;
 }
-const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Has a job for you'], ['story', 'The story'], ['job', 'Contracts'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['landmark', 'Landmark'], ['target', 'Next town']];
+const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Has a job for you'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['landmark', 'Landmark'], ['target', 'Next town']];
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 /** Most and least pixels to a metre. */
 const MOST = 2.4;
@@ -112,7 +114,7 @@ export class CityMap {
     this.list.replaceChildren(...(this.places.length ? this.places : []).map((p) => {
       const i = el('i'), b = el('button', way && far(way, p.at) < 3 ? 'on' : '', i, el('div', '', el('b', '', p.name), el('span', '', p.sub)));
       i.append(this.icon(p.kind));
-      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : `${p.name}, ${fmtDist(far(p.at, this.q.me))}. Follow the dots`; this.fill(); this.on.blip(); this.stale = true; };
+      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.anchor.x = this.mid; this.anchor.y = innerHeight / 2; this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : this.told(p.name, p.at); this.fill(); this.on.blip(); this.stale = true; };
       return el('li', '', b);
     }));
   }
@@ -149,8 +151,14 @@ export class CityMap {
     if (way && near(way, 13, 7)) return { at: way, name: 'Where you are going', sub: 'Click to clear it', way: true };
     for (const p of this.places) if (near(p.at, 12)) return { at: p.at, name: p.name, sub: p.sub, way: false };
     for (let i = q.count - 1; i >= 0; i--) { const b = q.blips[i]!; if (b.label && near(b, 12)) return { at: { x: b.x, y: b.y, z: b.z }, name: b.label, sub: b.sub, way: false }; }
+    for (const n of q.nets) for (const s of n.stations) { const p = stopAt(q.atlas!.L, n, s, Math.hypot(q.me.x, q.me.y, q.me.z)); if (near(p, 9)) return { at: p, name: s.name, sub: stopSub(n, s), way: false }; }
     for (const f of q.atlas!.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); if (near(p, 13)) return { at: p, name: f.kind === 'port' ? 'Landing pads' : placeName(q.atlas!.L, 'landmark', f.key)!, sub: f.kind === 'port' ? 'Ships land here' : 'Landmark', way: false }; }
     return null;
+  }
+  /** What it says once somewhere has been chosen, with the train to take if there is a good one. */
+  private told(name: string, at: V3) {
+    const f = this.face(at.x, at.y, at.z), x = g.x, y = g.y, F = this.face(this.q.me.x, this.q.me.y, this.q.me.z), by = f === F ? advice(this.q.nets, f, g.x, g.y, x, y) : '';
+    return `${name}, ${fmtDist(far(at, this.q.me))}. ${by ? `${by}, or follow the dots` : 'Follow the dots'}`;
   }
   private point() {
     const { x, y } = this.mouse;
@@ -171,7 +179,7 @@ export class CityMap {
       const at = h?.at ?? this.under(x, y), what = h ?? this.describe(at);
       if (!what) { this.foot.textContent = 'There is nothing to mark out there. Click inside the city'; return; }
       this.on.mark(at, what.name);
-      this.foot.textContent = `${what.name}, ${fmtDist(far(at, this.q.me))}. Follow the dots`;
+      this.foot.textContent = this.told(what.name, at);
     }
     this.on.blip();
     this.fill();
@@ -219,11 +227,13 @@ export class CityMap {
     A.draw(c, lens, W, H);
     if (A.pending || A.fresh !== before) this.stale = true;
     this.boxes.length = 0;
+    const r = Math.hypot(q.me.x, q.me.y, q.me.z); drawLines(c, lens, L, q.nets, r, k, s < 0.2 ? 2.6 : 4, q.time);
     this.letters(L, W, H, k);
     drawRoute(c, lens, q, k * 1.15);
     for (const f of A.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); lens.to(p.x, p.y, p.z); if (seen(lens, W, H)) stamp(c, f.kind, lens.px, lens.py, k, s < 0.15 ? 0.8 : 1.1); }
+    drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && x > 0 && y > 0 && x < W && y < H) this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
     // Shops are on top of one another from far off.
-    if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'landmark' && p.kind !== 'quarter') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
+    if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'station' && p.kind !== 'landmark' && p.kind !== 'quarter') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
     for (const p of this.places) if (p.kind === 'quarter' && s <= 0.42) { lens.to(p.at.x, p.at.y, p.at.z); stamp(c, 'quarter', lens.px, lens.py, k); }
     for (let i = 0; i < q.count; i++) { const b = q.blips[i]!; if (b.kind === 'port' || b.kind === 'landmark' || b.kind === 'quarter' || this.places.some((p) => p.kind === b.kind)) continue; lens.to(b.x, b.y, b.z); if (seen(lens, W, H)) stamp(c, b.kind, lens.px, lens.py, k, 1.15); }
     lens.to(q.me.x, q.me.y, q.me.z);

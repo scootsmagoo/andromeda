@@ -14,6 +14,7 @@ import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
 import { floorAt, streetSolids, type Solid } from './streetplan';
 import type { CitySite, Terrain } from './terrain';
+import { clearings } from './transit';
 
 /**
  * Where every street, building and landing pad stands. One grid of blocks covers each cube face, and
@@ -317,6 +318,8 @@ export class CityLayout {
     const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site, zone: this.claimed(face, cx, cy, s) };
     if (o.zone) o.scheme = this.scheme(o);
     if (folkOf(o)) o.kin = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([i, j]) => { const b = this.brief(face, cx + i, cy + j); return !!b && folkOf(b) === folkOf(o); });
+    // Only asked for close by: a town's whole railway has to be planned to know.
+    let kept: Block['clear'] | null = null; Object.defineProperty(o, 'clear', { configurable: true, get: () => (kept === null ? (kept = clearings(this, o)) : kept) });
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
@@ -576,6 +579,8 @@ export class CityLayout {
     }
   }
 
+  /** The blocks a town's ports stand on: face, across, up. */
+  docks(site: CitySite): [number, number, number][] { return [...this.ports].filter(([, c]) => c === site).map(([k]) => [Math.floor(k / 67108864), Math.floor(k / 8192) % 8192, k % 8192]); }
   /** Nearest landing pad within `reach` metres. */
   pad(x: number, y: number, z: number, reach: number): Pad | null {
     if (this.empty) return null;

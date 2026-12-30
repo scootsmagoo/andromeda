@@ -4,6 +4,7 @@ import type { CityLook } from './citylook';
 import { civicForm } from './civic';
 import { habit } from './civic/streets';
 import { FORMS } from './enclave';
+import { inClear } from './transit';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
 import type { Vol } from './cityvol';
 
@@ -381,6 +382,11 @@ type Room = 'market' | 'night' | 'cafe' | 'garden' | 'pool' | 'sculpture' | 'amp
 
 /** Everything that stands about in a block outside its buildings. The same every time it is asked. */
 export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
+  const all = planned(o, look, style);
+  // Nobody leaves a bench on the steps of the railway.
+  return o.clear ? all.filter((f) => !inClear(o.clear, f.x, f.z, 0.5)) : all;
+}
+function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const p = new Plan(o, look, style, new Rng(hash32(o.key, 0x57ee)));
   p.pavements();
   const z = o.zone;

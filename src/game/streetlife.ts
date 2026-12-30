@@ -5,6 +5,7 @@ import type { Props } from '../render/crowd-props';
 import { AVENUE, walkWidth, type Block, type CityLayout } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
 import { streetPlan } from '../universe/streetplan';
+import { inClear } from '../universe/transit';
 import { dirToFace } from '../universe/cubesphere';
 import type { Fall } from './falls';
 import type { Footing } from './footing';
@@ -39,6 +40,8 @@ export interface Person {
   home: THREE.Vector3;
   /** Where a car has put them, for as long as that lasts: see falls.ts. */
   hit?: Fall | null;
+  /** On something that moves, which sees to them: a car hitting it is not a car hitting them. */
+  aboard?: boolean;
 }
 interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
 interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
@@ -123,6 +126,7 @@ export class StreetLife {
     const { o, look } = s, r = new Rng(hash32(o.key, 0x50c1)), quiet = o.kind === 'port' || o.kind === 'quarter' ? 0.35 : 1, full = (0.35 + 0.65 * look.lively) * (0.55 + 0.45 * o.density) * quiet;
     const add = (spots: Spot[], room = 0.3) => {
       const m = spots[0]!;
+      if (inClear(o.clear, m.x, m.z, 0.6)) return;
       this.layout.at(o, m.x, m.z, q3);
       s.scenes.push({ at: new THREE.Vector3(...q3).multiplyScalar(this.layout.R + o.ground), room, dud: false, spots, seed: r.seed(), o, who: null, d: 0 });
     };
@@ -178,6 +182,14 @@ export class StreetLife {
     this.people.push(p);
     return p;
   }
+  /** Places kept free for whoever waits on platforms and sits in trains, and somebody to fill one: towns/transit.ts puts them where they go. */
+  reserve = 0;
+  lend(look: CityLook, seed: number) { return this.person(look, seed, false); }
+  giveBack(p: Person) { this.leave(p); }
+  /** Moves somebody walking along clear of what stands on the pavement: a way up to a platform. */
+  wayside: ((p: THREE.Vector3) => void) | null = null;
+  /** Whether everybody is running from something, and from where. */
+  get alarm(): THREE.Vector3 | null { return this.panic && this.panic.t < 14 ? this.panic.p : null; }
   private leave(p: Person) {
     const i = this.people.indexOf(p);
     if (i < 0) return;
@@ -324,9 +336,9 @@ export class StreetLife {
   /** Where somebody walks who is with the first of a party. */
   private beside(g: Party, i: number, out: THREE.Vector3) {
     out.copy(g.p);
-    if (!i) return out;
-    up.copy(g.p).normalize();
-    return out.addScaledVector(t2.copy(g.dir).cross(up).normalize(), i === 1 ? -0.68 : 0.62 - (i - 2) * 0.6).addScaledVector(g.dir, -(i > 2 ? 0.9 : i * 0.12));
+    if (i) { up.copy(g.p).normalize(); out.addScaledVector(t2.copy(g.dir).cross(up).normalize(), i === 1 ? -0.68 : 0.62 - (i - 2) * 0.6).addScaledVector(g.dir, -(i > 2 ? 0.9 : i * 0.12)); }
+    this.wayside?.(out);
+    return out;
   }
 
   private face(p: Person, to: THREE.Vector3, dt: number, rate: number) {
@@ -383,7 +395,7 @@ export class StreetLife {
       this.busy = 1 - night * (0.62 - 0.5 * here);
       this.gather(f);
       if (this.near.length) {
-        const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
+        const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4 - this.reserve, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
         while (this.free.length > 3 && out() < most) {
           const g: Party = { who: [], lane: null, end: 0, pet: r.chance(0.13) ? r.range(0.1, 1) : 0, site: this.near[0]!, from: 0, to: 1, over: -1, goal: V(), lat: 0, pace: r.range(0.95, 1.55), waiting: false, yard: false, p: V(), dir: V(), dodge: 0, h: 0, tick: r.int(0, 30) };
           this.send(g, f);
@@ -476,7 +488,7 @@ export class StreetLife {
         const s = off < 0.12 && v < 0.05 ? 0 : want;
         p.speed = was + (s - was) * damp(6, dt);
         if (off > 6) p.p.add(t1); else if (off > 1e-3) p.p.addScaledVector(t1.divideScalar(off), Math.min(off, p.speed * dt));
-      } else { p.speed = was + (want - was) * damp(6, dt); p.p.copy(g.p); }
+      } else { p.speed = was + (want - was) * damp(6, dt); p.p.copy(t1.add(p.p)); }
       this.on.setHeight(p.p, g.h);
       // Friends waiting at a kerb turn to each other a little.
       if (held) t0.copy(f).sub(p.p);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction, HullStyle } from '../universe/civ';
+import { inClear } from '../universe/transit';
 import { LAMPS, Skin, roadHalf, type Block, type CityLayout, type SkinId, type Vol } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
 import { folkOf } from '../universe/zoning';
@@ -82,6 +83,7 @@ export class CityStreet {
         const p = (f - 0.5) * len;
         if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) { last = null; continue; }
         const px = along ? off : p, pz = along ? p : off;
+        if (inClear(o.clear, px, pz, 0.6)) { last = null; continue; }
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
@@ -123,7 +125,7 @@ export class CityStreet {
     let n = 0;
     for (const [fi, f] of plan.entries()) {
       const v0 = soup.points, b0 = bag.mark(), t0 = spots.length;
-      const flat = f.k === 'pool' || f.k === 'lawn' || f.k === 'mat' || f.k === 'inlay' || f.k === 'board8' || f.k === 'bed' || f.k === 'stage' || f.k === 'pavilion';
+      const flat = f.k === 'pool' || f.k === 'lawn' || f.k === 'mat' || f.k === 'inlay' || f.k === 'x:inlay' || f.k === 'board8' || f.k === 'bed' || f.k === 'stage' || f.k === 'pavilion';
       at(f.x, f.z, f.a, f.y ?? (flat ? top(f) : folk ? Math.max(ground(f.x, f.z), floorAt(o, f.x, f.z)) : undefined));
       d.r = new Rng(f.s);
       if (f.k === 'tree') {

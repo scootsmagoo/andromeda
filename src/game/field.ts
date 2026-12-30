@@ -307,7 +307,7 @@ export class Field {
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
     // In town there is enough to look at. What is kilometres off is on the list of places.
-    const u = V().copy(c.near).normalize(), town = !!feet && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
+    const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
     for (const { s, d } of near.slice(0, MARKS)) {
       if (town && d > 900) break;
       // From close by anybody can see what it is. What it is called takes a scan, or walking up to it.

@@ -78,7 +78,7 @@ export const stamp = (c: CanvasRenderingContext2D, kind: BlipKind, x: number, y:
 const across = () => Math.round(Math.min(212, Math.max(150, innerHeight * 0.272)));
 const BOX = { r: 0, t: 0, b: 0 };
 /** The corner of the window that the map takes up, with room for the words of a marker. */
-export const mapBox = () => { BOX.r = 36 + across() + 66; BOX.b = innerHeight - (innerWidth > 1000 ? 112 : 212); BOX.t = BOX.b - across() - 118; return BOX; };
+export const mapBox = () => { BOX.r = 36 + across() + 66; BOX.b = innerHeight - (innerWidth > 1000 ? 112 : 212); BOX.t = BOX.b - across() - 118 - (document.querySelector('.wanted:not([hidden])') ? 62 : 0); return BOX; };
 
 /** Spare canvas round the disc, for things that sit on its rim. */
 const ROOM = 16;

@@ -303,7 +303,7 @@ export class Hud {
       if (map && px < map.r && py > map.t && py < map.b) { if (off) px = map.r; else if (px < map.r - 40) continue; }
       // Nor over the bars and the keys along the bottom.
       // Along the rim they stand one under another, mark and words and all.
-      if (off) { for (let i = 0; i < used.length; i++) if (Math.abs(used[i]![0] - px) < 130 && Math.abs(used[i]![1] - py) < 56) { py = used[i]![1] + 57; i = -1; if (py > bars) break; } if (py > bars) py = bars; }
+      if (off) { for (let i = 0; i < used.length; i++) if (Math.abs(used[i]![0] - px) < 130 && Math.abs(used[i]![1] - py) < 56) { py = used[i]![1] + 57; i = -1; if (py > bars) break; } if (py > bars) py = bars; if (map && px < map.r && py > map.t && py < map.b) px = map.r; }
       // Earlier markers win; later ones that would overlap lose their text, and a bare mark that nobody can read is no mark at all.
       const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36));
       if (clash && m.kind === 'poi' && this.walking) continue;

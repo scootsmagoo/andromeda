@@ -226,6 +226,8 @@ export class Pileup {
     this.show();
   }
 
+  /** How many of them are not part of a station. */
+  private lent = 0;
   /** Ships, stalls and the elevated line, once in a while. */
   private surround(at: THREE.Vector3, here: THREE.Vector3, dt: number, s: Scene) {
     this.extraAge += dt;
@@ -239,6 +241,7 @@ export class Pileup {
       this.extra.push(solid(p.x, p.z, p.y + y0, p.y + y1, pts));
     };
     s.blocks(add);
+    this.lent = this.extra.length;
     this.city?.traffic?.lines?.beams(at, 60, (b: Beam) => add(b.pos, b.side, b.fwd, b.hx, -b.hy, b.hy, b.hz));
   }
 
@@ -558,7 +561,9 @@ export class Pileup {
       if ((b.x - x) ** 2 + (b.z - z) ** 2 > (b.r + r) ** 2 || b.y + b.hi - 0.15 < y || b.y + b.lo > y + 1.7) continue;
       if (inside(b, x, z, r, way)) { x += way.nx * way.d; z += way.nz * way.d; }
     }
-    for (const s of this.extra) {
+    // Nor are steps a wall to somebody on foot.
+    for (let i = 0; i < this.lent; i++) {
+      const s = this.extra[i]!;
       if (s.y1 < y + 0.5 || s.y0 > y + 1.8 || (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + r) ** 2) continue;
       box.x = s.x; box.z = s.z; box.n = 4; box.hull.set(s.pts);
       if (inside(box, x, z, r, way)) { x += way.nx * way.d; z += way.nz * way.d; }

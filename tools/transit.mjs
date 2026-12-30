@@ -1,6 +1,7 @@
 // Takes the train with nobody at the keys: up the steps, aboard, two stops, out again; and pictures it.
 // Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/transit.mjs [city|world] [rail|tram|cable|ferry ...]   Env: NTH which capital, SUN sine of its height, LOOK=1 pictures only, NIGHT=1 the same again after dark
 import { play } from './lib/play.mjs';
+const run_ = (page) => page.evaluate(() => see());
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), kind = args[0] ?? 'city', want = args.slice(1), nth = +(process.env.NTH ?? 0), sun = +(process.env.SUN ?? 0.5), tag = `${process.env.NAME ?? kind + nth}`;
   page.on('console', (m) => { if (m.type() === 'error' || m.text().includes('THREE.')) console.log('CONSOLE', m.text().slice(0, 500)); });
@@ -55,7 +56,20 @@ export default async (page, shot, base, args) => {
       const { carOff } = await import('/src/universe/transit.ts'); const z = -carOff(M, CAR.c) + M.doors[0]; await pace(on(h, 0.1, 0, z), 0.3, 6); await pace(on(h, 3, 0, z), 0.4, 6); const r = [h.station.name, rel(h), !!TR.aboard]; await until(() => !TRAIN.standing, 40); await run(3); return [...r, rel(h), G.mode];
     }).then(() => page.evaluate(() => !TR.aboard && Math.abs(rel(H)[1]) < 0.25)));
     await look(`${tag}-${mode}-off`);
+    if (mode === 'tram') ok('tram: does not stop for anybody', await go('in its way', async () => {
+      const t = TR.trains.filter((t) => t.line === H.line).sort((a, b) => a.d - b.d); let at = 0; await until(() => (at = TR.trains.find((t) => t.line.mode === 'tram' && !t.standing && t.v > 7 && t.d < 300)), 90); if (!at) return [false, t.length];
+      const k = at.cars[0], p = k.pos.clone().addScaledVector(k.fwd, 26); await put(p, k.pos); const from = G.walker.pos.clone(); let fast = 0; await run(4, 1 / 30, () => { fast = Math.max(fast, G.walker.vel.length()); }); return [fast > 5 && !TR.aboard, F(fast), F(G.walker.pos.distanceTo(from)), G.mode, G.armed?.kit?.hull];
+    }).then((r) => r[0]));
   }
-  if (process.env.NIGHT) { await go('night', () => { hour(B, G.walker.pos, -0.3); }); await look(`${tag}-night`); }
+  if (!process.env.LOOK || process.env.MAP) {
+    await go('map', async () => { await put(on(H, H.line.mode === 'tram' ? 6.5 : H.W.way[0], -H.H + 0.3, H.W.way[1] + 1)); await run(0.5); await tap('KeyM'); await run(1); const b = [...document.querySelectorAll('.cm-list button')], far = b.filter((e) => /Line|Cable|Ferry|Loop/.test(e.textContent)).at(-1); far?.click(); await run(1); return [b.length, far?.textContent, document.querySelector('.cm-foot')?.textContent]; }); await run_(page); await shot(`${tag}-map`); await page.evaluate(() => tap('KeyM'));
+  }
+  if (process.env.NIGHT) {
+    await go('night', async () => { hour(B, G.walker.pos, -0.3); await run(1); });
+    for (const mode of modes) {
+      await go(`night ${mode}`, async (mode) => { const f = G.walker.pos; window.H = TR.halts.filter((h) => h.line.mode === mode).sort((a, b) => a.pos.distanceTo(f) - b.pos.distanceTo(f))[0]; const m = mode === 'tram' ? 11 : mode === 'rail' ? 15 : 4.4; await put(on(H, 3.2, 0.3, m)); await run(1); const t = () => TR.trains.find((t) => t.line === H.line && t.standing && t.call === H.call && t.door > 0.9); await until(t, 100); await run(1); G.save.third = G.walker.third = false; face(on(H, 1.5, 1.2, -6)); return !!t(); }, mode); await look(`${tag}-${mode}-night`);
+      await go('inside', async () => { const k = TR.trains.find((t) => t.line === H.line && t.standing && t.call === H.call)?.cars.at(-1); if (!k) return; await put(k.pos.clone().addScaledVector(k.fwd, -k.line.mode.length * 0.4).addScaledVector(k.up, 0.1)); G.walker.fwd.copy(k.fwd); G.walker.pitch = -0.08; }); await look(`${tag}-${mode}-night-in`);
+    }
+  }
   done();
 };

@@ -36,7 +36,7 @@ export function carriage(line: Line, end: 0 | 1 | 2, only: boolean, style: HullS
     use(Mat.Metal, T.body); s.quad(o, head, a, o, head, b, o, H, b, o, H, a);
     use(Mat.Lamp, T.inner, T.inner, 0.28); s.quad(i, 0, a, i, 0, b, i, sill, b, i, sill, a); s.quad(i, head, a, i, head, b, i, H, b, i, H, a);
     use(Mat.Metal, T.metal); s.quad(o, sill, a, o, sill, b, i, sill, b, i, sill, a); s.quad(o, head, a, o, head, b, i, head, b, i, head, a);
-    for (let k = 0; k <= n; k++) { const z = a + ((b - a) * k) / n; slabBox(s, Math.min(o, i), Math.max(o, i), sill, head, Math.max(a, z - 0.055), Math.min(b, z + 0.055), 'tb'); }
+    for (let k = 0; k <= n; k++) { const z = a + ((b - a) * k) / n; slabBox(s, Math.min(o, i), Math.max(o, i), sill, head, Math.max(a, z - 0.035), Math.min(b, z + 0.035), 'tb'); }
   };
   side(-1, -L, L);
   const cuts = m.doors.map((z) => [z - m.door, z + m.door] as const).sort((a, b) => a[0] - b[0]);

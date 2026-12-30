@@ -6,7 +6,8 @@ import type { Cell } from './citysigns';
 
 /** Every written thing on one town's network, drawn once: the names of the stations, the lines, and a true list of the stops of each. Same colours as citysigns.ts, so the street's own material reads it. */
 const S = 2048, ROW = 56, LIST = 1024, WIDE = 400;
-const cell = (x: number, y: number, w: number, h: number): Cell => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
+/** The other way round from citysigns.ts: a block's axes are left-handed and a carriage's are not. */
+const cell = (x: number, y: number, w: number, h: number): Cell => [(x + w - 1) / S, 1 - (y + h - 1) / S, (x + 1) / S, 1 - (y + 1) / S];
 const SANS = '"Barlow Semi Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif', SERIF = 'Georgia, "DejaVu Serif", "Liberation Serif", serif';
 const BG = '#000080', INK = '#ff0080', ORN = '#00ff80';
 

@@ -27,7 +27,7 @@ export function works(mode: Mode, K: number, H: number): Works {
     slabs.push(box('reader', 3.1, 3.36, -8.6, -8.4, y, 1.15));
     for (const z of [-3.6, -2.5, 2.5, 3.6]) spots.push({ x: b - 0.5, z, dx: -1, dz: 0, sit: true });
     for (const [x, z] of [[2.4, -7.6], [2.9, -1], [2.3, 1.1], [2.7, 7.4], [2.35, 8.3], [3.2, 10], [2.5, -4.6], [2.6, 4.4]] as const) spots.push({ x, z, dx: -1, dz: 0, sit: false });
-    return { slabs, spots, shafts, reader: [3.23, -8.5], boards: [[2.12, 2.55, 3.4, 1.9, 1], [2.12, 2.55, -3.4, 1.9, 1], [b + 0.38, 2.55, 0, 1.9, -1], [3.4, 2.5, 6.44, 0.95, 0]], chart: [b - 0.05, 1.32, 1.75], way: [x1 - 0.4, 0], reach: hz + 3 };
+    return { slabs, spots, shafts, reader: [3.23, -8.5], boards: [[2.12, 2.55, 3.4, 1.9, 1], [2.12, 2.55, -3.4, 1.9, 1], [b + 0.38, 2.55, 0, 1.9, -1], [3.4, 2.5, 6.44, 0.95, 0]], chart: [b - 0.05, 1.32, 1.75], way: [x1 - 0.4, 8], reach: hz + 3 };
   }
   const rail = (ax: number, bx: number, az: number, bz: number, t0 = y, t1 = y) => slabs.push({ x0: ax, x1: bx, z0: az, z1: bz, t0: t0 + 1.08, t1: t1 + 1.08, d: 1.08, k: 'rail' });
   if (mode === 'rail') {
@@ -107,7 +107,7 @@ export function pushOut(slabs: readonly Slab[], p: { x: number; y: number; z: nu
   let hit = false;
   for (const s of slabs) {
     if (s.off || p.x < s.x0 - r || p.x > s.x1 + r || p.z < s.z0 - r || p.z > s.z1 + r) continue;
-    const t = topAt(s, p.z); if (t <= p.y + 0.58 || t - s.d >= p.y + 1.72) continue;
+    const t = topAt(s, p.z); if (t <= p.y + (s.k === 'bench' ? 0.2 : 0.58) || t - s.d >= p.y + 1.72) continue;
     const cx = Math.min(s.x1, Math.max(s.x0, p.x)), cz = Math.min(s.z1, Math.max(s.z0, p.z)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
     if (d >= r) continue;
     hit = true;

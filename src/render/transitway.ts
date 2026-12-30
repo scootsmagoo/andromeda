@@ -55,7 +55,7 @@ export function* way(s: Soup, l: Line, s0: number, at: Vec3, T: Taste, near: rea
       const y = -m.floor; s.use(Mat.Plain, dim(T.stone, 0.42)); s.quad(-1.05, y + 0.035, h, 1.05, y + 0.035, h, 1.05, y + 0.035, -h, -1.05, y + 0.035, -h);
       for (const e of [-0.72, 0.72]) { s.use(Mat.Metal, [0.5, 0.5, 0.52]); s.quad(e - 0.05, y + 0.055, h, e + 0.05, y + 0.055, h, e + 0.05, y + 0.055, -h, e - 0.05, y + 0.055, -h); s.use(Mat.Plain, [0.015, 0.015, 0.016]); const q = e - Math.sign(e) * 0.085; s.quad(q - 0.035, y + 0.05, h, q + 0.035, y + 0.05, h, q + 0.035, y + 0.05, -h, q - 0.035, y + 0.05, -h); }
       s.use(Mat.Metal, [0.03, 0.03, 0.03]); s.rod(0, 3.75, -h, 0, 3.75, h, 0.014, 0.014, 3);
-    } else if (l.mode === 'cable') { s.use(Mat.Metal, [0.05, 0.05, 0.055]); s.rod(0, 3, -h, 0, 3, h, 0.055, 0.055, 4); }
+    } else if (l.mode === 'cable') { s.use(Mat.Metal, [0.05, 0.05, 0.055]); s.rod(0, 3, -h, 0, 3, h, 0.08, 0.08, 4); }
   };
   if (l.mode !== 'ferry') for (let i = 0; i < n - 1; i++) { const d = p[i * 5 + 3]!; if (d >= s0 && d < s0 + PIECE) { step(i); if (++k % 6 === 0) yield; } }
   for (const q of near) {

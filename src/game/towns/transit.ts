@@ -170,20 +170,20 @@ export class Transit implements Layer {
   private shut(k: Coach): readonly Slab[] { const c = cabinOf(k.line.mode); for (const d of c.doors) d.slab.off = k.door > 0.5; return c.slabs; }
   collide(p: V3, r: number) {
     for (const k of this.solid) { if (k.pos.distanceToSquared(p) > 90) continue; this.inCar(k, p, loc); if (loc.y < -2.6 || loc.y > 4) continue; const x = loc.x, y = loc.y, z = loc.z; if (pushOut(this.shut(k), loc, r)) p.addScaledVector(k.side, loc.x - x).addScaledVector(k.up, loc.y - y).addScaledVector(k.fwd, z - loc.z); }
-    for (const h of this.stand) { if (h.pos.distanceToSquared(p) > 60 * 60) continue; this.inHalt(h, p, loc); if (loc.x < -4 || loc.x > 16 || Math.abs(loc.z) > h.W.reach + 1) continue; const x = loc.x, z = loc.z; if (pushOut(h.W.slabs, loc, r)) p.addScaledVector(h.x, loc.x - x).addScaledVector(h.z, loc.z - z); }
+    for (const h of this.stand) { if (h.pos.distanceToSquared(p) > 60 * 60) continue; this.inHalt(h, p, loc); if (loc.x < -4 || loc.x > 24 || Math.abs(loc.z) > h.W.reach + 1) continue; const x = loc.x, z = loc.z; if (pushOut(h.W.slabs, loc, r)) p.addScaledVector(h.x, loc.x - x).addScaledVector(h.z, loc.z - z); }
     for (const m of this.poles) { q.set(m.p[0], m.p[1], m.p[2]); b.copy(q).normalize(); a.copy(p).sub(q); const h = a.dot(b); if (h > m.h || h < -3) continue; a.addScaledVector(b, -h); const d = a.length(), R = m.hx + r + (h < 1 ? 0.35 : 0); if (d < R && d > 1e-4) p.addScaledVector(a, (R - d) / d); }
   }
   floor(p: V3): number {
     let best = -Infinity; const R = this.body.def.radius;
     const put = (o: V3, x: V3, y: V3, z: V3, s: number, t: number) => { if (t > -Infinity) best = Math.max(best, q.copy(o).addScaledVector(x, loc.x).addScaledVector(y, t).addScaledVector(z, s * loc.z).length() - R); };
     for (const k of this.solid) { if (k.pos.distanceToSquared(p) > 110) continue; this.inCar(k, p, loc); if (loc.y < -1) continue; put(k.pos, k.side, k.up, k.fwd, -1, floorIn(this.shut(k), loc.x, loc.y, loc.z)); }
-    for (const h of this.stand) { if (h.pos.distanceToSquared(p) > 60 * 60) continue; this.inHalt(h, p, loc); if (loc.x < 0 || loc.x > 14 || Math.abs(loc.z) > h.W.reach + 1) continue; put(h.pos, h.x, h.y, h.z, 1, floorIn(h.W.slabs, loc.x, loc.y, loc.z)); }
+    for (const h of this.stand) { if (h.pos.distanceToSquared(p) > 60 * 60) continue; this.inHalt(h, p, loc); if (loc.x < 0 || loc.x > 24 || Math.abs(loc.z) > h.W.reach + 1) continue; put(h.pos, h.x, h.y, h.z, 1, floorIn(h.W.slabs, loc.x, loc.y, loc.z)); }
     return best;
   }
   ceiling(p: V3): number {
     let best = Infinity; const R = this.body.def.radius, put = (o: V3, x: V3, y: V3, z: V3, s: number, t: number) => { if (t < Infinity) best = Math.min(best, q.copy(o).addScaledVector(x, loc.x).addScaledVector(y, t).addScaledVector(z, s * loc.z).length() - R); };
     for (const k of this.solid) { if (k.pos.distanceToSquared(p) > 200) continue; this.inCar(k, p, loc); put(k.pos, k.side, k.up, k.fwd, -1, lidIn(this.shut(k), loc.x, loc.y, loc.z)); }
-    for (const h of this.stand) { if (h.pos.distanceToSquared(p) > 60 * 60) continue; this.inHalt(h, p, loc); if (loc.x < 0 || loc.x > 14 || Math.abs(loc.z) > h.W.reach + 1) continue; put(h.pos, h.x, h.y, h.z, 1, lidIn(h.W.slabs, loc.x, loc.y, loc.z)); }
+    for (const h of this.stand) { if (h.pos.distanceToSquared(p) > 60 * 60) continue; this.inHalt(h, p, loc); if (loc.x < 0 || loc.x > 24 || Math.abs(loc.z) > h.W.reach + 1) continue; put(h.pos, h.x, h.y, h.z, 1, lidIn(h.W.slabs, loc.x, loc.y, loc.z)); }
     return best;
   }
   /** From inside, everything outside is out of bounds for a camera, or it would be left behind. */

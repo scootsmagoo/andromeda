@@ -78,7 +78,7 @@ export interface Walk { dir: Vec3; along: Vec3; h: number; length: number }
 /** Decks fall away one metre in two. */
 export const SLAB_SLOPE = 0.5;
 export const PAD_RADIUS = 19;
-const KEPT = 100;
+const KEPT = 48;
 const S60 = Math.sqrt(3) / 2;
 
 export class CityLayout {
@@ -440,7 +440,7 @@ export class CityLayout {
   }
 
   /** Planet-local unit direction of a spot in a block. */
-  at(o: Block, x: number, z: number, out: Vec3): Vec3 {
+  at(o: Pick<Block, 'face' | 'cx' | 'cy' | 'lu' | 'lv'>, x: number, z: number, out: Vec3): Vec3 {
     return faceDir(o.face, ((o.cx + 0.5 + x / o.lu) * 2) / this.N - 1, ((o.cy + 0.5 + z / o.lv) * 2) / this.N - 1, out);
   }
 
@@ -563,13 +563,22 @@ export class CityLayout {
     return true;
   }
 
+  /** How big a block is, and enough else for `at`, without raising anything on it. */
+  extent(face: number, cx: number, cy: number): Pick<Block, 'face' | 'cx' | 'cy' | 'lu' | 'lv'> | null {
+    if (!this.brief(face, cx, cy)) return null;
+    const N = this.N, u = ((cx + 0.5) * 2) / N - 1, v = ((cy + 0.5) * 2) / N - 1, k = 1 / N, a = faceDir(face, u - k, v, [0, 0, 0]), b = faceDir(face, u + k, v, [0, 0, 0]), c = faceDir(face, u, v - k, [0, 0, 0]), e = faceDir(face, u, v + k, [0, 0, 0]);
+    return { face, cx, cy, lu: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * this.R, lv: Math.hypot(e[0] - c[0], e[1] - c[1], e[2] - c[2]) * this.R };
+  }
+
+  /** What is in `cache`, in volumes: a quarter's block is a hundred kilobytes and more. */
+  private held = 0;
   /** The same, kept for a while. */
   fetch(face: number, cx: number, cy: number): Block | null {
     const k = this.key(face, cx, cy);
     let b = this.cache.get(k);
     if (b === undefined) {
-      if (this.cache.size > 900) this.cache.clear();
-      this.cache.set(k, (b = this.block(face, cx, cy)));
+      if (this.cache.size > 900 || this.held > 40_000) { this.cache.clear(); this.held = 0; }
+      this.cache.set(k, (b = this.block(face, cx, cy))); if (b) this.held += b.vols.length;
     }
     return b;
   }

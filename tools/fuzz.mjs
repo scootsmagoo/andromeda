@@ -1,6 +1,6 @@
 // A cat on the keyboard. Goes to a place, presses anything and clicks anything, and reports whatever throws, turns to nonsense or gets stuck.
 // Run a dev server, then: SKY=small node tools/shot.mjs tools/fuzz.mjs <place> [seed] [seconds of real time]
-// Places: ship station town rover deathstar citadel fight, or any kind of site (ruin shrine cave nest camp wreck reef ...)
+// Places: ship station town quarter[:people] civic precinct transit cityworld country moon drive rover deathstar citadel fight, or any kind of site (ruin shrine cave nest camp wreck reef ...)
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, [place = 'ship', seed = '1', secs = '40']) => {
   const { go, done } = await play(page, shot, base);
@@ -65,6 +65,32 @@ export default async (page, shot, base, [place = 'ship', seed = '1', secs = '40'
     else if (place === 'rover') { await site('ruin', { back: 80 }); await tap('KeyL'); await run(3); await tap('KeyE'); await run(1); }
     else if (place === 'deathstar') { C('deathstar'); await run(3); C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); }
     else if (place === 'citadel') { C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await until((g) => g.command.ship.complete, 30); await tap('KeyE'); await run(1); G.ride(G.command.ship.lifts[1 + (Math.random() * (G.command.ship.lifts.length - 1) | 0)]); }
+    else if (/^(quarter|civic|precinct|transit|drive)\b/.test(place)) { // Somewhere in a town, by the list of places or by the nearest platform.
+      const [kind, who] = place.split(':'), { FACTIONS } = await import('/src/universe/civ.ts'), { CityLayout } = await import('/src/universe/citylayout.ts'), { Terrain } = await import('/src/universe/terrain.ts');
+      for (const Q of FACTIONS) for (const s of starsNear(Q.seat, 80).slice(0, 10)) for (const [i, p] of generateSystem(s).planets.entries()) {
+        if (!p.cities.length || p.type === 'city') continue; const L = new CityLayout(new Terrain(p), Q.style);
+        for (const c of L.terrain.cities) {
+          const S = L.scheme({ ...L.toCell(c.x, c.y, c.z), site: c }), e = S.enclaves.find((k) => !who || k.people === who); if (kind === 'quarter' ? !e : kind === 'precinct' ? !S.civic.precinct : kind === 'civic' ? !S.civic.great : false) continue;
+          if (G.world.sys.star.seed !== s.seed) G.arrive(s, i); await run(0.5); const b = G.world.planets[i]; hour(b, new V(c.x, c.y, c.z), 0.4); G.travel(`c${p.id}-${c.index}`, 'appear'); await until((g) => g.flight.mode === 'landed', 40); if (G.talk.isOpen) G.talk.close(); await tap('KeyE'); await until((g) => g.mode === 'foot', 12); await until(() => !G.locals.city.busy, 20);
+          if (kind === 'transit') { const T = G.field.layers.find((l) => 'nets' in l && 'halts' in l); await until(() => T.halts.length, 15); const h = [...T.halts].sort((x, y) => x.pos.distanceTo(G.walker.pos) - y.pos.distanceTo(G.walker.pos))[0]; if (!h) continue; stand(h.pos.clone().addScaledVector(h.x, -1), h.z.clone()); G.walker.pos.copy(h.pos).addScaledVector(h.y, 0.3); await run(1); return [c.name, h.station?.name, G.mode]; }
+          if (kind === 'drive') { await tap('KeyL'); await run(3); await tap('KeyE'); await run(1); return [c.name, G.mode]; }
+          const at = G.way.venues().find((q) => (kind === 'quarter' ? q.name === e.name : kind === 'precinct' ? /precinct|watch|police|station house/i.test(q.name + q.label) : q.icon === 'civic')); if (!at) return ['not on the list', G.way.venues().map((v) => v.name + ', ' + v.label)];
+          G.callOn(at.trade, true); await until(() => !G.locals.city.busy && !G.world.pool.pending, 20); await run(3); return [c.name, at.name, G.mode];
+        }
+      }
+      return 'none anywhere';
+    }
+    else if (place === 'cityworld' || place === 'country' || place === 'moon') {
+      const { FACTIONS } = await import('/src/universe/civ.ts');
+      for (const Q of FACTIONS) for (const s of starsNear(Q.seat, 80).slice(0, 14)) for (const [i, d] of generateSystem(s).planets.entries()) {
+        if (place === 'cityworld' ? d.type !== 'city' : place === 'moon' ? d.parent === undefined || d.parent === null || d.parent < 0 || d.atmosphere || d.type === 'gas' : d.type === 'city' || !d.cities.length) continue;
+        if (G.world.sys.star.seed !== s.seed) G.arrive(s, i); await run(0.5); const b = G.world.planets[i], M = G.locals.marks.filter((m) => m.body === b), m = M.find((q) => q.key === `p${i}`) ?? M.find((q) => q.city) ?? M[0]; if (!m) continue;
+        G.travel(m.key, 'appear'); await until((g) => g.flight.mode === 'landed', 40); if (G.flight.mode !== 'landed') return ['did not land', d.name]; await tap('KeyE'); await until((g) => g.mode === 'foot', 12);
+        if (place === 'country') { const c = b.terrain.cities[0], u = new V(c.x, c.y, c.z), t = new V(0, 1, 0).cross(u).normalize(); u.addScaledVector(t, ((c.radius ?? 1500) + 700) / b.def.radius).normalize(); stand(u.multiplyScalar(b.def.radius), t); await run(4); }
+        return [d.name, d.type, G.mode];
+      }
+      return 'none anywhere';
+    }
     else if (place === 'fight') { if (G.flight.attached) G.flight.takeoff(); await run(8); const m = await mark((q) => q.station && q.key !== 'flag'); G.travel(m.key, 'appear'); await run(2); for (const c of [...G.locals.traffic.contacts].slice(0, 8)) G.locals.traffic.provoke(c.id); }
     else { const r = await site(place, { back: place === 'cave' ? 14 : 24 }); if (place === 'cave') await until((g) => g.field.inside, 6, () => { G.input.fake('KeyW', true); }); G.input.fake('KeyW', false); return r; }
     return [G.mode, G.flight.mode];

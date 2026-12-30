@@ -17,7 +17,7 @@ export function placesAt(L: CityLayout, dir: { x: number; y: number; z: number }
   const s = L.scheme({ face: b ? L.plan(b).face : q.face, cx: q.cx, cy: q.cy, site: b }), had = kept.get(s);
   if (had) return had;
   const out: TownPlace[] = [], add = (kind: TownPlace['kind'], name: string, sub: string, face: number, cx: number, cy: number, more: Partial<TownPlace> = {}) => {
-    const o = L.fetch(face, cx, cy); if (!o) return;
+    const o = L.extent(face, cx, cy); if (!o) return;
     // Out on the pavement at the middle of one side, clear of the road.
     out.push({ key: `${face}-${cx}-${cy}`, kind, name, sub, dir: L.at(o, 0, 0, [0, 0, 0]) as Vec3, step: L.at(o, 0, kind === 'civic' ? o.lv / 2 - roadHalf(o.cy + 1) - 1.6 : -o.lv / 2 + roadHalf(o.cy) + 1.6, [0, 0, 0]) as Vec3, site: b, ...more });
   };

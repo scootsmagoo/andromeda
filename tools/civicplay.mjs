@@ -14,7 +14,8 @@ export default async (page, shot, base, args) => {
         G.put(m, true); await until(() => G.flight.mode === 'landed', 90); if (G.flight.mode !== 'landed') return 'did not land'; if (G.talk.isOpen) await tap('Escape'); await tap('KeyE'); await until(() => G.mode === 'foot', 12);
         const L = G.locals.city.layout, S = L.scheme({ ...L.toCell(site.x, site.y, site.z), site }); G.hud.announce = A;
         window.T = { b, L, S, site, place: (o, x, y, z) => { const p = [0, 0, 0]; L.at(o, x, z, p); return new V(...p).setLength(L.R + o.ground + y); }, block: (k) => L.fetch(S.face, ...S.civic[k]), door: (k) => doorOf(T.block(k)) };
-        return { town: site.name, purpose: S.purpose, said, kind: m.kind, about: G.places().find((q) => q.key === m.key).about.slice(0, 60) };
+        const map = G.way.open(), text = document.querySelector('.cmap .cm-side')?.textContent.slice(0, 400); if (!map) G.way.big.root.querySelector('.cm-close').click();
+        return { map: map ?? text, town: site.name, purpose: S.purpose, said, kind: m.kind, about: G.places().find((q) => q.key === m.key).about.slice(0, 60) };
       } }
       return 'none found';
     };

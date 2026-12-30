@@ -4,6 +4,7 @@ import type { Leg } from '../universe/outskirts';
 import type { SurfaceSample } from '../universe/terrain';
 import { patchLit } from './lit';
 import type { PlanetBody } from './planet';
+import type { Seat } from './seat';
 import { K, Kit } from './stationkit';
 
 /** Roads across open country: a ribbon laid over the ground on a bank of its own dirt, on piers where the ground drops away, with a lit post every sixty metres. */
@@ -15,21 +16,23 @@ export const POSTS = 10, PIERS = 4;
 export const HIGH = 3.2;
 /** Width of the dirt beside it, given how high it is banked. */
 export const bank = (fill: number) => 1.1 + clamp(fill, 0, HIGH) * 1.5;
-export const POST_H = 1.15;
+export const POST_H = 1.35;
 /** Whether the road is a bridge at a point: short dips do not count. */
 export function spans(l: Leg): boolean[] { const up = l.deck.map((h, i) => h - l.bed[i]! > HIGH); return up.map((u, i) => u || (up[i - 1] ?? false) || (up[i + 1] ?? false)); }
 
 export function roadMaterial(body: PlanetBody, detail: THREE.Texture, dim: { value: number }): THREE.MeshStandardMaterial {
   const m = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide }), body.lit, {
     key: 'country-road', uniforms: { uDetail: { value: detail }, uNight: dim },
-    vertPars: 'attribute vec4 aRoad; attribute vec4 aCol; varying vec4 vRoad; varying vec4 vCol;', vertBegin: 'vRoad = aRoad; vCol = aCol;',
-    fragPars: 'uniform sampler2D uDetail; uniform float uNight; varying vec4 vRoad; varying vec4 vCol; float gRo, gPool;',
+    vertPars: 'attribute vec4 aRoad; attribute vec4 aCol; attribute vec3 aTile; varying vec4 vRoad; varying vec4 vCol; varying vec3 vTile; varying vec3 vUpN;', vertBegin: 'vRoad = aRoad; vCol = aCol; vTile = aTile; vUpN = normal;',
+    fragPars: 'uniform sampler2D uDetail; uniform float uNight; varying vec4 vRoad; varying vec4 vCol; varying vec3 vTile; varying vec3 vUpN; float gRo, gPool; float triR(float s, vec3 w) { return texture2D(uDetail, vTile.yz / s).r * w.x + texture2D(uDetail, vTile.xz / s).r * w.y + texture2D(uDetail, vTile.xy / s).r * w.z; }',
     // x metres across, y posts passed, z half its width, w kind: 0 dirt, 1 paved, 2 the side of a bridge.
     color: /* glsl */ `
       {
         float x = vRoad.x, hw = vRoad.z, s = vRoad.y * 60.0, ax = abs(x), kind = vRoad.w, vd = length(vViewPosition); vec2 q = vec2(x, s);
         float n0 = texture2D(uDetail, q / 1.3).r, n1 = texture2D(uDetail, q / 6.0).r, n2 = texture2D(uDetail, q / 37.0).r, fine = 1.0 - smoothstep(30.0, 160.0, vd);
-        vec3 soil = vCol.rgb * vCol.rgb; float lum = dot(soil, vec3(0.3, 0.6, 0.1)); gRo = 0.95;
+        // Lighter and darker where the ground beside it is: the same patches, from the same picture (lit.ts).
+        vec3 w = pow(abs(normalize(vUpN)), vec3(5.0)); w /= w.x + w.y + w.z; float h2 = triR(32.0, w), h3 = triR(256.0, w), h4 = triR(2048.0, w);
+        vec3 soil = vCol.rgb * vCol.rgb * clamp(1.0 + (n1 - 0.5) * 0.5 * fine + (h2 - 0.5) * 0.55 + (h3 - 0.5) * 0.7 + (h4 - 0.5) * 0.6, 0.35, 1.7); soil = mix(soil, soil * vec3(1.12, 1.0, 0.84), clamp((h3 - 0.45) * 2.0, 0.0, 1.0)) * 0.9; float lum = dot(soil, vec3(0.3, 0.6, 0.1)); gRo = 0.95;
         if (kind > 1.5) { diffuseColor.rgb = vec3(0.17, 0.165, 0.155) * (0.7 + 0.6 * n1) * (0.8 + 0.4 * n0); }
         else {
           // Dirt: the ground it runs over, packed, dusty in the middle and pressed smooth where the wheels go.
@@ -45,7 +48,7 @@ export function roadMaterial(body: PlanetBody, detail: THREE.Texture, dim: { val
         }
         // What the post beside it throws on the ground after dark.
         float k = floor(vRoad.y + 0.5), along = (vRoad.y - k) * 60.0, side = mod(k, 2.0) < 0.5 ? 1.0 : -1.0, far = length(vec2(along, x - side * (hw + 0.7)));
-        gPool = kind > 1.5 ? 0.0 : uNight * (0.5 * exp(-far * far / 5.0) + 0.1 * exp(-far * far / 46.0));
+        gPool = kind > 1.5 || kind < -0.5 ? 0.0 : uNight * (0.5 * exp(-far * far / 5.0) + 0.1 * exp(-far * far / 46.0));
       }`,
     rough: 'roughnessFactor = gRo;', emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.7, 0.36) * gPool * 5.0;',
   });
@@ -59,8 +62,8 @@ const p = new THREE.Vector3(), q = new THREE.Vector3();
 /** Lays one stretch, some points at a time. Positions are from `leg.mid`, planet axes. */
 export function* pave(l: Leg, body: PlanetBody): Generator<void, THREE.BufferGeometry> {
   const T = body.terrain!, R = body.def.radius, n = l.dir.length, hw = l.road.half, up = spans(l), paved = l.road.towns[1] ? 1 : 0, o: SurfaceSample = { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 };
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], road: number[] = [], idx: number[] = [];
-  const M = 9, vert = (at: V3, N: V3, c: Rgb, a: number, x: number, s: number, kind: number) => { pos.push(at.x - l.mid.x, at.y - l.mid.y, at.z - l.mid.z); nor.push(N.x, N.y, N.z); col.push(Math.sqrt(clamp(c[0], 0, 1)), Math.sqrt(clamp(c[1], 0, 1)), Math.sqrt(clamp(c[2], 0, 1)), a); road.push(x, s, hw, kind); return pos.length / 3 - 1; };
+  const base = l.mid.clone().divideScalar(2048).floor().multiplyScalar(2048), tile: number[] = [], pos: number[] = [], nor: number[] = [], col: number[] = [], road: number[] = [], idx: number[] = [];
+  const M = 9, vert = (at: V3, N: V3, c: Rgb, a: number, x: number, s: number, kind: number) => { pos.push(at.x - l.mid.x, at.y - l.mid.y, at.z - l.mid.z); tile.push(at.x - base.x, at.y - base.y, at.z - base.z); nor.push(N.x, N.y, N.z); col.push(Math.sqrt(clamp(c[0], 0, 1)), Math.sqrt(clamp(c[1], 0, 1)), Math.sqrt(clamp(c[2], 0, 1)), a); road.push(x, s, hw, kind); return pos.length / 3 - 1; };
   const spot = (i: number, x: number, h: number, out: V3) => out.copy(l.dir[i]!).multiplyScalar(R).addScaledVector(l.side[i]!, x).setLength(R + h), bedAt = (i: number, x: number) => { spot(i, x, 0, q).normalize(); return T.height(q.x, q.y, q.z); };
   const N = new THREE.Vector3(), rows: number[][] = [], edges: { l: number; r: number }[] = [];
   for (let i = 0; i < n; i++) {
@@ -85,7 +88,7 @@ export function* pave(l: Leg, body: PlanetBody): Generator<void, THREE.BufferGeo
     idx.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('aRoad', new THREE.Float32BufferAttribute(road, 4)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('aRoad', new THREE.Float32BufferAttribute(road, 4)); g.setAttribute('aTile', new THREE.Float32BufferAttribute(tile, 3)); g.setIndex(idx);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), l.reach + hw + 8);
   return g;
 }
@@ -105,3 +108,18 @@ export function postKit(): Kit { const k = new Kit(); k.mat([0.3, 0.29, 0.27], K
 export function railKit(): Kit { const k = new Kit(); k.mat([0.26, 0.25, 0.24], K.metal, 3).box(0, -0.2, 0, 0.12, 1.15, 0.14, 0.02); k.box(0, 0.86, 0, 0.09, 0.08, 6.6); k.box(0, 0.46, 0, 0.05, 0.05, 6.6); return k; }
 /** One metre high, to be stretched downwards. */
 export function pierKit(half: number): Kit { const k = new Kit(); k.mat([0.2, 0.195, 0.185], K.wall, 5); for (const s of [-1, 1]) k.box(s * half * 0.55, -1, 0, 0.9, 1, 1.1, 0.02); k.box(0, -0.08, 0, half * 1.9, 0.08, 1.3); return k; }
+
+/** Where people have walked and wheels have turned: strips of bare dirt through patch points, laid on the ground. `half` metres to each side; a ring closes itself. */
+export function* trails(seat: Seat, body: PlanetBody, ground: (x: number, z: number) => number, list: readonly { way: readonly (readonly [number, number])[]; half: number }[]): Generator<void, THREE.BufferGeometry> {
+  const T = body.terrain!, o: SurfaceSample = { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 }, pos: number[] = [], nor: number[] = [], col: number[] = [], road: number[] = [], tile: number[] = [], idx: number[] = [], base = seat.origin.clone().divideScalar(2048).floor().multiplyScalar(2048), N = new THREE.Vector3();
+  for (const { way, half } of list) {
+    const pts: [number, number][] = []; way.forEach((w, i) => { const v = way[i + 1]; if (!v) { pts.push([w[0], w[1]]); return; } const n = Math.max(1, Math.ceil(Math.hypot(v[0] - w[0], v[1] - w[1]) / 1.8)); for (let j = 0; j < n; j++) pts.push([lerp(w[0], v[0], j / n), lerp(w[1], v[1], j / n)]); });
+    const last = pts.length - 1; let was = -1;
+    for (let i = 0; i <= last; i++) {
+      if (i % 10 === 9) yield; const [x, z] = pts[i]!, a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(last, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, sx = (b[1] - a[1]) / l, sz = -(b[0] - a[0]) / l, hw = half * (0.88 + 0.16 * Math.sin(i * 0.9) + 0.1 * Math.sin(i * 0.37 + 1)), first = pos.length / 3; seat.global(x, ground(x, z), z, p).normalize(); T.surface(p.x, p.y, p.z, seat.h + ground(x, z), 0.97, o);
+      for (let j = 0; j < 5; j++) { const t = (j / 2 - 1) * (hw + 0.8), gx = x + sx * t, gz = z + sz * t; seat.global(gx, ground(gx, gz) + (j === 0 || j === 4 ? 0.01 : 0.035), gz, p); N.set((ground(gx - 0.6, gz) - ground(gx + 0.6, gz)) / 1.2, 1, (ground(gx, gz - 0.6) - ground(gx, gz + 0.6)) / 1.2).normalize(); seat.dirGlobal(N, q); pos.push(p.x - seat.origin.x, p.y - seat.origin.y, p.z - seat.origin.z); tile.push(p.x - base.x, p.y - base.y, p.z - base.z); nor.push(q.x, q.y, q.z); col.push(Math.sqrt(clamp(o.r, 0, 1)), Math.sqrt(clamp(o.g, 0, 1)), Math.sqrt(clamp(o.b, 0, 1)), j === 0 || j === 4 ? 0 : 0.8); road.push(t, i * 0.03, hw, -1); }
+      if (was >= 0) for (let j = 0; j < 4; j++) idx.push(was + j, was + j + 1, first + j + 1, was + j, first + j + 1, first + j); was = first;
+    }
+  }
+  const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', pos, 3], ['normal', nor, 3], ['aCol', col, 4], ['aRoad', road, 4], ['aTile', tile, 3]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+}

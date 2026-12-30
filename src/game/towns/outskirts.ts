@@ -46,19 +46,20 @@ class Stretch {
 
 /** Between the towns: roads, farms, works, way stations and hamlets; and on worlds without a town, whatever it is that makes that one worth the trip. */
 export class Outskirts implements Layer, Host {
-  country!: Country; private open = false; private wait = 0; private high = 1e9;
+  country!: Country; private open = false; private ready = false; private wait = 0; private high = 1e9;
   private roads = new Map<string, Stretch>(); private laying: { s: Stretch; it: Generator<void, void> } | null = null; private lots = new Map<string, LotPlace>(); private near2: Lot[] = []; private scanning: Generator<void, Lot[]> | null = null; private from = V(9); private stale = true;
   private mat: THREE.MeshStandardMaterial | null = null; private iron: THREE.MeshStandardMaterial | null = null; private dim = { value: 0.3 }; private u: ReturnType<typeof hullUniforms> | null = null; private kits: { post: THREE.BufferGeometry; rail: THREE.BufferGeometry; pier(half: number): THREE.BufferGeometry } | null = null; private bin: { dispose(): void }[] = [];
   private glints: Glints | null = null; private float: Floating | null = null; private anchor = V(); private mid = V();
   constructor(private body: PlanetBody, private c: Ctx) {}
+  get dirt() { return this.mat; }
   private get R() { return this.body.def.radius; }
 
   // ---- Coming and going
 
   update(dt: number, c: Ctx) {
     const b = this.body; if (!b.terrain) return; this.wait -= dt;
-    if (this.wait <= 0) { this.wait = 0.5; const u = V().copy(c.near).normalize(); this.high = c.near.length() - this.R - Math.max(0, b.heightAt(u)); if (!this.open && this.high < 14e3) { this.open = true; this.stale = true; this.country = new Country(b.terrain, new Sites(b.terrain, Object.keys(PLACES) as Site['kind'][])); return; } if (this.open && this.country.live) this.look(u); }
-    if (!this.open || !this.country.live) return;
+    if (this.wait <= 0) { this.wait = 0.5; const u = V().copy(c.near).normalize(); this.high = c.near.length() - this.R - Math.max(0, b.heightAt(u)); if (!this.open && this.high < 14e3) { this.open = true; this.stale = true; this.country = new Country(b.terrain, new Sites(b.terrain, Object.keys(PLACES) as Site['kind'][]), true); return; } if (this.ready && this.country.live) this.look(u); }
+    if (!this.open || !this.country.live) return; if (!this.ready) { spend(2.5, () => (this.ready = !!this.country.survey.next().done)); return; }
     if (this.scanning) spend(2.5, () => { const n = this.scanning!.next(); if (!n.done) return false; this.near2 = n.value; this.scanning = null; this.errand(); return true; });
     else if (this.laying) spend(3, () => { const n = this.laying!.it.next(); if (!n.done) return false; this.laying = null; return true; });
     for (const l of [...this.lots.values()]) l.update(dt, c);
@@ -79,7 +80,7 @@ export class Outskirts implements Layer, Host {
     for (const [id, p] of this.lots) { if ((p as { busy?: boolean }).busy) continue; const d = near(p.lot.dir); if (this.high > 1600 || d > (HIGHS.has(p.lot.kind) ? TALL + 400 : DROP) + p.lot.radius || (p instanceof Stray && !this.strays.has(p.lot.id) && d > 60)) { c.touch.loose.clear(p); p.dispose(); this.lots.delete(id); } }
   }
   private make(l: Lot): LotPlace {
-    const b = this.body, c = this.c, of = this.strays.get(l.id); if (of) return new Stray(l, b, c, this, of);
+    this.kit(); const b = this.body, c = this.c, of = this.strays.get(l.id); if (of) return new Stray(l, b, c, this, of);
     if (l.kind === 'hamlet') return new Hamlet(l, b, c, this, this.country.around(l.dir, NOTICE)); if (l.kind === 'stop') return new WayStation(l, b, c, this);
     return LAND_KINDS.includes(l.kind as LandKind) ? new LandPlace(l, b, c, this) : wonder(l, b, c, this);
   }
@@ -98,7 +99,7 @@ export class Outskirts implements Layer, Host {
   private shine() {
     const G = this.glints; if (!G || !this.u) return; const c = this.c, k = clamp(1.5 * (0.6 / c.world.pipe.exposure) ** 1.45, 0.16, 1.6), b = this.body; this.dim.value = k; (this.u.uDim!.value as THREE.Color).setScalar(k); this.u.uTime!.value = c.time % 3600; G.reset();
     let best: Stretch | null = null, d0 = 1e12; for (const s of this.roads.values()) { s.show(!c.room); const d = s.leg.mid.distanceToSquared(c.near); if (d < d0) { d0 = d; best = s; } }
-    if (best && !c.room && this.high < 3000) { this.mid.copy(best.leg.mid); this.anchor.copy(this.mid).applyQuaternion(b.quat).add(b.pos); this.float!.quaternion.copy(b.quat); for (const s of this.roads.values()) if (s.leg.mid.distanceTo(c.near) < s.leg.reach + 900) for (const p of s.posts) if (G.n < G.cap && p.top.distanceToSquared(c.near) < 8.1e5) G.add(p.top.x - this.mid.x, p.top.y - this.mid.y, p.top.z - this.mid.z, 1.1, 1.5 * k, 0.95 * k, 0.42 * k, 0); }
+    if (best && !c.room && this.high < 3000) { this.mid.copy(best.leg.mid); this.anchor.copy(this.mid).applyQuaternion(b.quat).add(b.pos); this.float!.quaternion.copy(b.quat); for (const s of this.roads.values()) if (s.leg.mid.distanceTo(c.near) < s.leg.reach + 900) for (const p of s.posts) if (G.n < G.cap && p.top.distanceToSquared(c.near) < 8.1e5) G.add(p.top.x - this.mid.x, p.top.y - this.mid.y, p.top.z - this.mid.z, 2.6, 3.4 * k, 2.1 * k, 0.9 * k, 0); }
     G.flush();
   }
 
@@ -150,7 +151,7 @@ export class Outskirts implements Layer, Host {
   scan(feet: V3) { let n = 0; for (const l of this.near2) if (!this.strays.has(l.id) && !this.c.has(asSite(l), 'seen') && this.off(l, feet) < NOTICE) { this.c.done(asSite(l), 'seen'); n++; } return n ? `${n === 1 ? 'One place' : `${n} places`} where people are, or were` : null; }
   private off(l: Lot, feet: V3) { return a.copy(l.dir).multiplyScalar(this.R + l.h).distanceTo(feet); }
   sights(feet: V3): Sight[] {
-    if (!this.open || this.high > 3000) return []; const c = this.c, out: Sight[] = [], how = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`), id = this.body.def.id, busy = new Set(this.jobs.map((j) => j.l.id));
+    if (!this.ready || this.high > 3000) return []; const c = this.c, out: Sight[] = [], how = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`), id = this.body.def.id, busy = new Set(this.jobs.map((j) => j.l.id));
     const put = (l: Lot, label: string, sub: string, css: string, d: number, job = false) => out.push({ key: `o${id}:${l.id}`, pos: V().copy(l.dir).multiplyScalar(this.R + l.h + 5 + l.radius * 0.1 + d * 0.012), label, sub, css, ...(job ? { job: true } : {}), edge: job || d < 700 });
     for (const j of this.jobs) { const d = this.off(j.l, feet); if (d > j.l.radius * 0.5 + 4) put(j.l, this.strays.has(j.l.id) ? 'A small fire' : j.l.name, `${j.what}, ${how(d)}`, INK.job, d, true); }
     let n = 0; for (const l of this.near2) { if (n >= MARKS) break; if (busy.has(l.id) || this.strays.has(l.id)) continue; const d = this.off(l, feet); if (d < l.radius * 0.8 || d > NOTICE) continue; if (d < l.radius + 170 && !c.has(asSite(l), 'seen')) c.done(asSite(l), 'seen'); const seen = c.has(asSite(l), 'seen'), plain = seen || d < 1500; n++; put(l, seen ? l.name : plain ? ONE[l.kind] : l.hint, `${seen ? `${ONE[l.kind]}, ` : ''}${how(d)}`, l.town ? INK.road : INK.wild, d); }

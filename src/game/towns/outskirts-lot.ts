@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Rgb } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
 import { BUILD_LAND, hamlet } from '../../render/outskirts-land';
+import { trails } from '../../render/outskirts-road';
 import { Yard } from '../../render/outskirts-yard';
 import { BUILD_WILD } from '../../render/outskirts-wild';
 import type { PlanetBody } from '../../render/planet';
@@ -20,7 +21,7 @@ export interface Spot { x: number; y: number; z: number; r: number }
 /** Something to do at a lot, looked at afresh whenever somebody is near enough. */
 export interface Deed { key: string; at: { x: number; y: number; z: number }; reach?: number; label: string | (() => string); hold?: number; when?(): boolean; off?(): string | null | undefined; fn(): void }
 /** What the layer does for its lots, and they cannot do for themselves. */
-export interface Host { country: Country; /** Everything that has been left to do somewhere else: see outskirts.ts. */ readonly errands: Errands; near(l: Lot, reach: number): Lot[] }
+export interface Host { country: Country; /** Everything that has been left to do somewhere else: see outskirts.ts. */ readonly errands: Errands; near(l: Lot, reach: number): Lot[]; /** What tracks are drawn with. */ readonly dirt: THREE.Material | null }
 export interface Errands { /** What has been written against a place, by its id. */ words(id: string): readonly string[]; /** Something new to go to, or no longer. */ changed(): void }
 
 /** Any lot is a `Site` as far as what remembers and names it is concerned. */
@@ -52,7 +53,14 @@ export class LotPlace extends OpenPlace {
     this.later(() => { const g = k.build(), w = new Float32Array(k.nv * 4); for (let i = 3; i < w.length; i += 4) w[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(w, 4)); this.mesh(g); this.lights(); });
     this.later(() => { if (!this.yard.glass.nv) return; const m = patchLit(new THREE.MeshStandardMaterial({ color: 0x9fc4bd, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; });
     this.later(() => { for (const s of this.yard.spins) { const m = this.mesh(this.whole(s.kit)); m.position.set(...s.at); const base = new THREE.Quaternion().setFromAxisAngle(Y, s.r); m.quaternion.copy(base); this.turning.push({ m, axis: s.axis === 'x' ? V(1, 0, 0) : s.axis === 'y' ? Y : V(0, 0, 1), speed: s.speed, now: s.speed, at: 0, tag: s.tag, base }); } });
-    this.later(() => { this.clear(this.yard.bare); this.ready2(); this.up = true; });
+    this.later(() => { this.clear(this.yard.bare); this.ready2(); this.up = true; this.tread(); });
+  }
+  /** The way in from the road, and between doors. */
+  private tread() {
+    const l = this.lot, m = this.host.dirt; if (!m) return; const ways: { way: [number, number][]; half: number }[] = [], ring = (r: number, half: number) => ways.push({ way: Array.from({ length: 19 }, (_, i): [number, number] => [Math.sin(i * 0.349) * r * (1 + 0.06 * Math.sin(i * 1.7)), Math.cos(i * 0.349) * r]), half });
+    if (l.road) { const from = l.back - 3, to = l.kind === 'hamlet' ? 12 : Math.min(from - 4, l.radius * (l.kind === 'stop' ? 0.62 : 0.4)); ways.push({ way: [[0, from], [Math.sin(l.seed) * 1.5, (from + to) / 2], [0, to]], half: 1.7 }); }
+    if (l.kind === 'hamlet') { ring(12, 1.6); for (const h of this.spots('house')) { const d = Math.hypot(h.x, h.z); if (d > 14) ways.push({ way: [[(h.x / d) * 12, (h.z / d) * 12], [h.x * 0.8 + Math.sin(d) * 1.2, h.z * 0.8], [h.x, h.z]], half: 0.75 }); } }
+    if (!ways.length) return; const it = trails(this.seat, this.body, this.ground, ways), on = () => { const n = it.next(); if (!n.done) { this.soon(on); return; } const q = new THREE.Mesh(n.value, m); q.position.copy(this.seat.origin); q.receiveShadow = true; this.body.group.add(q); this.bin.push(n.value, { dispose: () => this.body.group.remove(q) }); }; this.later(on);
   }
   protected whole(k: Kit) { const g = k.build(), w = new Float32Array(k.nv * 4); for (let i = 3; i < w.length; i += 4) w[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(w, 4)); return g; }
   /** Everything stands: time to put people in it and give them something to do. */

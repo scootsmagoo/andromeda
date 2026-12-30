@@ -125,11 +125,13 @@ export class Country {
   private T: Terrain; private R: number; private wildBag: [WonderKind | 'hamlet', number][];
   private posts = new Map<string, { dir: V3; h: number; wet: boolean }>(); private stretches = new Map<string, Leg | null>(); private beside = new Map<string, Lot[]>(); private cells = new Map<string, Lot | null>();
   private purpose = new Map<CitySite, Purpose>();
-  constructor(readonly terrain: Terrain, sites?: Sites) {
+  /** What is left of finding out where the roads go, for whoever would rather have it a town at a time (`slowly`): nothing is right until it is done. */
+  readonly survey: Generator<void, void>;
+  constructor(readonly terrain: Terrain, sites?: Sites, slowly = false) {
     const d = terrain.def; this.T = terrain; this.R = terrain.R; this.sites = sites ?? new Sites(terrain);
     this.live = explorable(d) && !terrain.cityWorld;
     this.wildBag = this.live ? [...wild(d), ...(terrain.cities.length ? [['hamlet', d.atmosphere ? 3 : 1.6] as [ 'hamlet', number]] : [])] : [];
-    if (this.live && terrain.cities.length) this.survey();
+    this.survey = this.live ? this.surveying() : (function* () { /* Nothing to find. */ })(); if (!slowly) while (!this.survey.next().done);
   }
   private H(v: V3) { return this.T.height(v.x, v.y, v.z); }
   purposeOf(c: CitySite) { return this.purpose.get(c)!; }
@@ -137,7 +139,7 @@ export class Country {
   // ---- Roads
 
   /** Four ways out of every town, each at the end of a street, and where each one goes. */
-  private survey() {
+  private *surveying(): Generator<void, void> {
     const T = this.T, R = this.R, gates: { c: CitySite; i: number; dir: V3; out: V3; taken?: boolean }[] = [];
     for (const c of T.cities) {
       const L = new CityLayout(T, FACTIONS[c.faction]!.style), q = L.toCell(c.x, c.y, c.z), N = L.N, at = (u: number, v: number) => V(...faceDir(q.face, (2 * u) / N - 1, (2 * v) / N - 1, [0, 0, 0]));
@@ -148,7 +150,7 @@ export class Country {
         const line = du ? iv : iu, from = du ? q.cx : q.cy, s = du || dv, built = (n: number) => (du ? L.brief(q.face, n, line) ?? L.brief(q.face, n, line - 1) : L.brief(q.face, line, n) ?? L.brief(q.face, line - 1, n));
         let last = from; for (let n = from; Math.abs(n - from) < 60; n += s) if (built(n)) last = n;
         const e = s > 0 ? last + 1 : last, dir = du ? at(e, line) : at(line, e), out = du ? at(e + s, line) : at(line, e + s);
-        gates.push({ c, i, dir, out: flat(out.sub(dir), dir) });
+        gates.push({ c, i, dir, out: flat(out.sub(dir), dir) }); yield;
       }
     }
     // The next town, by whichever gate looks that way: every pair that has nobody nearer in between.
@@ -162,7 +164,7 @@ export class Country {
     }
     // The rest go out into the country: to something worth seeing if there is any, or as far as anybody could be bothered.
     for (const g of gates) {
-      if (g.taken) continue;
+      if (g.taken) continue; yield;
       const rng = new Rng(hash32(g.c.seed, 0x60ad, g.i)), goal = this.sites.around(g.dir, 11_000).filter((s) => { if (s.h < 0) return false; const l = tmp.copy(s.dir).sub(g.dir); const m = l.length() * R; return m > 2500 && l.normalize().dot(g.out) > 0.72; })[0];
       if (goal) { const e = tmq.copy(g.dir).sub(goal.dir), t = flat(e.clone(), goal.dir), end = step(goal.dir, t, goal.radius + 14, R); this.lay(`g${g.c.index}-${g.i}`, [g.c, null], g.dir, end, g.out, null, 3.3, `${g.c.name} to ${goal.name}`); }
       else this.lay(`g${g.c.index}-${g.i}`, [g.c, null], g.dir, step(g.dir, g.out.clone().applyAxisAngle(g.dir, rng.range(-0.5, 0.5)), rng.range(5200, 9000), R), g.out, null, 3.3, `${g.c.name} country road`);

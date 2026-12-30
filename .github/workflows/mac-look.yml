@@ -1,0 +1,30 @@
+# Photographs the game on a Mac with Apple's own graphics. Only runs on the branch named here.
+name: Look on a Mac
+on:
+  push:
+    branches: [claude/project-thread-9atxj7]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm i --no-save playwright && npx playwright install chromium webkit
+      - run: |
+          (npx vite --port 5100 --strictPort > vite.log 2>&1 &) ; sleep 5
+          BASE=http://localhost:5100/ SKY=small ANGLE=metal SHOTS=out/chrome node tools/shot.mjs tools/looks-same.mjs 2>&1 | tee out-chrome.log || true
+        timeout-minutes: 7
+        continue-on-error: true
+      - run: BASE=http://localhost:5100/ SKY=small ENGINE=webkit SHOTS=out/safari node tools/shot.mjs tools/looks-same.mjs 2>&1 | tee out-safari.log || true
+        timeout-minutes: 7
+        continue-on-error: true
+      - run: mkdir -p out && cp out-*.log vite.log out/ || true
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: look, path: out }

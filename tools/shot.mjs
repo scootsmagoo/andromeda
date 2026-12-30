@@ -2,11 +2,12 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+const engines = createRequire(import.meta.url)('playwright');
 const [, , file, ...args] = process.argv;
 const out = process.env.SHOTS ?? 'shots';
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// ANGLE=metal draws with the card of a Mac; ENGINE=webkit is Safari's.
+const browser = await engines[process.env.ENGINE ?? 'chromium'].launch(process.env.ENGINE ? {} : { args: process.env.ANGLE ? ['--use-gl=angle', `--use-angle=${process.env.ANGLE}`, '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: +(process.env.VW ?? 960), height: +(process.env.VH ?? 540) }, deviceScaleFactor: +(process.env.SCALE ?? 1) });
 page.setDefaultTimeout(400000);
 page.on('console', (m) => { if (['error', 'warning', 'info'].includes(m.type())) console.log(`[${m.type()}]`, m.text().slice(0, 1800)); });

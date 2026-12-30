@@ -154,7 +154,7 @@ export class Traffic {
       const { hw, hl } = w.F; X.crossVectors(w.up, w.fwd); for (const e of [-1, 1]) { a.copy(w.pos).addScaledVector(w.fwd, hl + 0.1).addScaledVector(X, e * (hw - 0.3)).addScaledVector(w.up, 0.98); put(a, dark ? 1.9 : 0.9, 2.6 * k, 2.3 * k, 1.8 * k); a.copy(w.pos).addScaledVector(w.fwd, -hl - 0.1).addScaledVector(X, e * (hw - 0.22)).addScaledVector(w.up, 0.98); const on = w.v < 1 || w.held > 0 ? 1.7 : 1; put(a, (dark ? 0.9 : 0.6) * on, 1.5 * k, 0.1 * k, 0.05 * k); }
       if (dark && n < MOST && w.pos.distanceToSquared(this.c.near) < 1.6e5 && !this.c.room) { const P = (this.pool ??= this.beam()); a.copy(w.pos).addScaledVector(w.fwd, hl + 6.4).addScaledVector(w.up, 0.1).sub(P.position); P.setMatrixAt(n++, m4.compose(a, w.q, this.s1)); }
     }
-    if (this.pool) { this.pool.count = n; this.pool.visible = n > 0; this.pool.instanceMatrix.needsUpdate = true; this.pool.material.opacity = clamp(k * 0.16, 0, 0.3); }
+    if (this.pool) { this.pool.count = n; this.pool.visible = n > 0; this.pool.instanceMatrix.needsUpdate = true; this.pool.material.opacity = clamp(k * 0.3, 0, 0.5); }
   }
   /** What the headlamps do to the road: a long patch of light that goes along in front. */
   private pool: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;

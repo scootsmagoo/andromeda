@@ -38,7 +38,7 @@ function prism(seg: number, plain: boolean, bare = false): THREE.BufferGeometry 
 
 const VERT_PARS = /* glsl */ `
 attribute vec4 aV; attribute vec4 aPos; attribute vec4 aX; attribute vec4 aZ; attribute vec4 aS; attribute vec4 aT; attribute vec4 aCut; attribute vec4 aHole; attribute vec4 aScar;
-uniform vec2 uReach; uniform float uGrow;
+uniform vec2 uReach; uniform float uGrow, uFine;
 varying vec4 vF; varying vec4 vG; varying vec4 vT; varying vec3 vTan; flat varying vec4 vI, vCut, vHole, vScar;
 vec3 cvP, cvN, cvT;
 void cityVert() {
@@ -50,6 +50,8 @@ void cityVert() {
   float k = 1.0 - smoothstep(uReach.x, uReach.y, dist);
   // Far buildings settle into the painted ground; small fittings just shrink.
   if (uGrow > 0.5) { y0 *= k; y1 *= k; } else { hx *= k; hz *= k; y1 = mix(y0, y1, k); }
+  // What would be a few dots across shrinks to nothing before it is left out altogether: PrismBag.fine.
+  if (uFine > 0.0) { float a = aX.w * 2.0, b = aZ.w * 2.0, h = aS.x - aPos.w, big = max(a, max(b, h)), mid = a + b + h - big - min(a, min(b, h)), s = sqrt(big * mid), f = 1.0 - smoothstep(0.7, 0.95, dist / (s * max(1.0, s / 6.0) * uFine)); hx *= f; hz *= f; y1 = mix(y0, y1, f); }
   float th = aV.x, mid = aV.z, st = 6.2831853 / sides;
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
@@ -418,8 +420,8 @@ void citySkin(vec3 vp, vec3 N) {
 export interface KitUniforms { uClock: { value: number }; uCLight: { value: THREE.Color }; uDetail: { value: THREE.Texture } }
 
 /** Solid city material. `near` and `far` are where it starts and finishes shrinking away. */
-export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, far: number, grow: boolean): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
-  const u = { ...kit, uReach: { value: new THREE.Vector2(near, far) }, uGrow: { value: grow ? 1 : 0 } };
+export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, far: number, grow: boolean, fine = 0): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
+  const u = { ...kit, uReach: { value: new THREE.Vector2(near, far) }, uGrow: { value: grow ? 1 : 0 }, uFine: { value: fine } };
   const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8, side: grow ? THREE.FrontSide : THREE.DoubleSide }), lit, {
     key: 'city', uniforms: u, vertPars: VERT_PARS, vertNormal: 'cityVert(); objectNormal = cvN; vTan = mat3(modelViewMatrix) * cvT;', vertBegin: 'transformed = cvP;',
     fragPars: FRAG_PARS, color: 'citySkin(-vViewPosition, normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0)); diffuseColor.rgb = gAlb;', rough: 'roughnessFactor = gRo;', normal: 'normal = gN;', emissive: 'totalEmissiveRadiance += gEmit;',
@@ -439,6 +441,9 @@ export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, f
   return { mat, depth };
 }
 
+/** How large a thing so many metres across counts as, for being left out far away. Whole houses stay much longer than what is on them. The vertex shader has the same rule. */
+const seem = (s: number) => s * Math.max(1, s / 6);
+
 type Kit = { mat: THREE.Material; depth: THREE.Material };
 /** Sides of the shapes prisms are drawn with. A hundred more is the same without a parapet, for the peoples' roofs, which have none: half the work. 110 and 120 are round things of theirs, small and large. */
 const SEGS = [4, 6, 8, 12, 24, 104, 106, 108, 110, 112, 120, 124] as const, ROUND = 20;
@@ -448,6 +453,21 @@ export class PrismBag {
   private lists = Object.fromEntries(SEGS.map((s) => [s, []])) as unknown as Record<Seg, number[]>;
   /** Small fittings make do with fewer sides. */
   constructor(private trim: boolean) {}
+  /** Leaves out whatever is smaller than `least` metres: a tile keeps its prisms largest first, and one far off draws only the start of the list. */
+  static fine(m: THREE.Mesh, least: number) {
+    const g = m.geometry as THREE.InstancedBufferGeometry, s = g.userData.sizes as Float32Array | undefined; if (!s) return;
+    let a = 0, b = s.length; if (least > 0) while (a < b) { const c = (a + b) >> 1; if (s[c]! >= least) a = c + 1; else b = c; } else a = b;
+    g.instanceCount = a; m.userData.none = a === 0;
+  }
+  /** Largest first. Not for things on the pavement, which are found again by their place in the list. */
+  private sorted(d: number[]): { data: Float32Array; sizes: Float32Array } {
+    const n = d.length / 20, size = new Float32Array(n), data = new Float32Array(d.length);
+    for (let i = 0; i < n; i++) { const k = i * 20, a = d[k + 7]! * 2, b = d[k + 11]! * 2, h = d[k + 12]! - d[k + 3]!, big = Math.max(a, b, h); size[i] = seem(Math.sqrt(big * (a + b + h - big - Math.min(a, b, h)))); }
+    // Size in centimetres and place in one number, which sorts without anybody having to be asked.
+    const order = Float64Array.from(size, (s, i) => Math.floor(s * 100) * 1048576 + i).sort(), sizes = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const k = order[n - 1 - i]! % 1048576, t = i * 20; sizes[i] = size[k]!; for (let j = 0; j < 20; j++) data[t + j] = d[k * 20 + j]!; }
+    return { data, sizes };
+  }
   private bufs: Partial<Record<Seg, THREE.InstancedInterleavedBuffer>> = {};
   /** How many of each there are so far. */
   mark(): number[] { return SEGS.map((s) => this.lists[s].length / 20); }
@@ -482,19 +502,20 @@ export class PrismBag {
     for (const seg of SEGS) {
       const data = this.lists[seg];
       if (!data.length) continue;
-      const buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
+      const order = this.trim ? null : this.sorted(data), buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(order?.data ?? new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
       for (const plain of this.trim ? [true] : [false, true]) {
         const src = shape(plain && !this.trim && (seg % 100 === 24 || seg === 120) ? (seg % 100) / 2 : seg % 100, plain, seg > 100), g = new THREE.InstancedBufferGeometry();
         g.index = src.index;
         for (const k of SHARED) g.setAttribute(k, src.getAttribute(k));
         ['aPos', 'aX', 'aZ', 'aS', 'aT'].forEach((k, i) => g.setAttribute(k, attrs[i]!));
-        g.instanceCount = data.length / 20;
+        g.instanceCount = data.length / 20; if (order) g.userData.sizes = order.sizes;
         g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius);
         const mesh = new THREE.Mesh(g, m.mat);
         mesh.customDepthMaterial = m.depth;
         mesh.receiveShadow = true;
         mesh.matrixAutoUpdate = false;
         trash.push(g);
+        if (seg > 100) mesh.userData.bare = true;
         out[plain ? 'plain' : 'full'].push(mesh);
       }
     }

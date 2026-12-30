@@ -17,10 +17,10 @@ function lattice([x0, x1, z0, z1]: Rect, w: number): Cell[] {
 }
 const side = (k: number): [number, number] => [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)];
 /** Works out which walls nobody has built against. */
-function settle(cells: readonly Cell[], w: number) { const at = new Map(cells.map((c) => [`${Math.round(c.x * 2)},${Math.round(c.z * 2)}`, c])), get = (x: number, z: number) => { for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) { const c = at.get(`${Math.round(x * 2) + a},${Math.round(z * 2) + b}`); if (c) return c; } return undefined; }; for (const c of cells) { c.open = []; for (let k = 0; k < 6; k++) { const [a, b] = side(k), q = get(c.x + a * 2 * w, c.z + b * 2 * w); if (!q || q.h <= 0 || q.under) c.open.push(k); } } }
+function settle(cells: readonly Cell[], w: number) { const key = (a: number, b: number) => (a + 4096) * 8192 + b + 4096, at = new Map(cells.map((c) => [key(Math.round(c.x * 2), Math.round(c.z * 2)), c])), get = (x: number, z: number) => { for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) { const c = at.get(key(Math.round(x * 2) + a, Math.round(z * 2) + b)); if (c) return c; } return undefined; }; for (const c of cells) { c.open = []; for (let k = 0; k < 6; k++) { const [a, b] = side(k), q = get(c.x + a * 2 * w, c.z + b * 2 * w); if (!q || q.h <= 0 || q.under) c.open.push(k); } } }
 /** Nobody gets walled in: every court has a way out to the street, under somebody's floor if need be. */
 function letOut(cells: readonly Cell[], w: number) {
-  const near = cells.map((c) => cells.map((q, i) => (q !== c && Math.hypot(q.x - c.x, q.z - c.z) < w * 2.2 ? i : -1)).filter((i) => i >= 0)), out = new Set<number>(), spread = (i: number) => { const todo = [i]; while (todo.length) { const k = todo.pop()!; if (out.has(k)) continue; out.add(k); for (const j of near[k]!) if (cells[j]!.h <= 0 || cells[j]!.under) todo.push(j); } };
+  const reach = (w * 2.2) ** 2, near = cells.map((c) => { const l: number[] = []; for (let i = 0; i < cells.length; i++) { const q = cells[i]!, x = q.x - c.x, z = q.z - c.z; if (q !== c && x * x + z * z < reach) l.push(i); } return l; }), out = new Set<number>(), spread = (i: number) => { const todo = [i]; while (todo.length) { const k = todo.pop()!; if (out.has(k)) continue; out.add(k); for (const j of near[k]!) if (cells[j]!.h <= 0 || cells[j]!.under) todo.push(j); } };
   cells.forEach((c, i) => { if (c.h <= 0 && near[i]!.length < 6) spread(i); });
   for (let i = 0; i < cells.length; i++) {
     if (cells[i]!.h > 0 || out.has(i)) continue;

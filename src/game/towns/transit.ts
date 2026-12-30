@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, type Vec3 } from '../../core/math';
 import { hash32 } from '../../core/rng';
+import { spend } from '../../core/spare';
 import { TransitLook, frame, haltOf, type Coach, type Halt } from '../../render/transit';
 import type { PlanetBody } from '../../render/planet';
 import type { City } from '../../render/city';
@@ -8,7 +9,7 @@ import type { Beam, Lines } from '../../render/citytraffic';
 import type { Mast } from '../../render/transitway';
 import type { CityLook } from '../../universe/citylook';
 import { dirToFace } from '../../universe/cubesphere';
-import { FARE, MAKES, besideOf, carOff, doing, doorsAt, netsNear, nextAt, pointAt, whereAt, type Doing, type Line, type Net } from '../../universe/transit';
+import { FARE, MAKES, besideOf, carOff, doing, doorsAt, netsAbout, nextAt, pointAt, whereAt, type Doing, type Line, type Net } from '../../universe/transit';
 import { floorIn, liftAt, lidIn, pushOut, type Slab } from '../../universe/transitworks';
 import type { Act, Ctx, Layer } from '../field';
 import type { StreetLife } from '../streetlife';
@@ -25,7 +26,7 @@ const a = V(), b = V(), q = V(), f0 = V(), p0: Vec3 = [0, 0, 0], p1: Vec3 = [0, 
 export class Transit implements Layer {
   private city: City | null = null; private look: TransitLook | null = null; private nets: Net[] = []; private halts: Halt[] = []; private trains: Train[] = [];
   /** Those near enough to matter just now. */ private close: Train[] = []; private flat: Coach[] = []; private solid: Coach[] = []; private stand: Halt[] = []; private poles: Mast[] = [];
-  private asked = V().set(1e12, 0, 0); private polled = V().set(1e12, 0, 0);
+  private asking: Generator<void, void> | null = null; private asked = V().set(1e12, 0, 0); private polled = V().set(1e12, 0, 0);
   /** What the player is in or on. */ private aboard: { train: Train; car: Coach } | null = null; private seat: Seat | null = null;
   private folk = new Passengers((n) => this.lookOf(n)); private board = new Board(); private street: StreetLife | null = null;
   private paid = -1e9; private rung = new Map<Train, number>(); private hum = 0; private looks = new Map<Net, CityLook | null>(); private seen = -1; private busy = false; private now = 0;
@@ -34,13 +35,17 @@ export class Transit implements Layer {
   dispose() { this.close_(); this.board.dispose(); }
   private close_() {
     this.leaveSeat(); this.part(); this.folk.clear(); this.look?.dispose(); this.look = null; if (this.city?.traffic?.lines === this.lines) this.city.traffic.lines = null; if (this.street) { this.street.wayside = null; this.street.reserve = 0; this.street = null; }
-    this.city = null; this.nets = []; this.halts = []; this.trains = []; this.close = []; this.flat = []; this.solid = []; this.stand = []; this.poles = []; this.aboard = null; this.rung.clear(); this.looks.clear(); this.asked.set(1e12, 0, 0); this.polled.set(1e12, 0, 0); this.board.hide();
+    this.city = null; this.asking = null; this.nets = []; this.halts = []; this.trains = []; this.close = []; this.flat = []; this.solid = []; this.stand = []; this.poles = []; this.aboard = null; this.rung.clear(); this.looks.clear(); this.asked.set(1e12, 0, 0); this.polled.set(1e12, 0, 0); this.board.hide();
   }
   private leaveSeat() { if (this.seat && this.c.riding === this.seat) this.c.dismount(); this.seat = null; }
 
   /** Lines round here, and all that runs on them. Planning a town takes a moment, so it is asked for one at a time. */
-  private gather(f: V3) {
-    const L = this.city!.layout, d = f.length(), g = dirToFace(f.x / d, f.y / d, f.z / d), cx = clamp(Math.floor(((g.u + 1) * L.N) / 2), 0, L.N - 1), cy = clamp(Math.floor(((g.v + 1) * L.N) / 2), 0, L.N - 1), nets = netsNear(L, g.face, cx, cy, 7).filter((n) => n.lines.length);
+  private *plan(f: V3): Generator<void, void> {
+    const L = this.city!.layout, d = f.length(), g = dirToFace(f.x / d, f.y / d, f.z / d), cx = clamp(Math.floor(((g.u + 1) * L.N) / 2), 0, L.N - 1), cy = clamp(Math.floor(((g.v + 1) * L.N) / 2), 0, L.N - 1);
+    this.gather((yield* netsAbout(L, g.face, cx, cy, 7)).filter((n) => n.lines.length));
+  }
+  private gather(nets: Net[]) {
+    const L = this.city!.layout;
     if (nets.length === this.nets.length && nets.every((n) => this.nets.includes(n))) return;
     const held = this.aboard?.train.net; if (held && !nets.includes(held)) nets.push(held);
     const same = (n: Net) => this.nets.includes(n) && nets.includes(n); this.halts = this.halts.filter((h) => same(h.net)); this.trains = this.trains.filter((t) => same(t.net));
@@ -78,7 +83,8 @@ export class Transit implements Layer {
     if (!city?.traffic || c.room || high > 60_000) { if (this.city) this.close_(); return; }
     if (this.city !== city) { this.close_(); this.city = city; this.look = new TransitLook(this.body, city.layout, city.faction.style, city.kit, c.world.quality === 'low'); }
     this.now = c.time; city.traffic.lines = this.lines;
-    if (this.asked.distanceToSquared(f) > 160 * 160) { this.asked.copy(f); this.gather(f); }
+    if (this.asked.distanceToSquared(f) > 160 * 160) { this.asked.copy(f); this.asking = this.plan(f); }
+    if (this.asking && spend(3, () => !!this.asking!.next().done)) this.asking = null;
     if (!this.nets.length) { this.board.hide(); return; }
     const w = c.walker, feet = c.feet, foot = !!w && !!feet && !!w.on.body, riding = this.seat && c.riding === this.seat;
     if (this.seat && !riding) { this.seat = null; }

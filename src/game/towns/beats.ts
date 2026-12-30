@@ -36,7 +36,7 @@ export class Beats {
     N.length = this.out.length = A.cover.length = this.todo.length = 0;
     for (let x = c.cx - REACH; x <= c.cx + REACH; x++) for (let y = c.cy - REACH; y <= c.cy + REACH; y++) {
       if (x < 0 || y < 0 || x >= L.N || y >= L.N) continue;
-      const o = L.block(c.face, x, y); if (!o) continue;
+      const o = L.fetch(c.face, x, y); if (!o) continue;
       const w = [walkWidth(x), walkWidth(x + 1), walkWidth(y), walkWidth(y + 1)] as const, x0 = o.lot[0] - w[0] * 0.5, x1 = o.lot[1] + w[1] * 0.5, z0 = o.lot[2] - w[2] * 0.5, z1 = o.lot[3] + w[3] * 0.5, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, n = N.length;
       first.set(x * 8192 + y, n); blocks.push({ o, x, y });
       // Corners by number, one bit each way; then the middles, on the side they are.

@@ -78,6 +78,7 @@ export interface Walk { dir: Vec3; along: Vec3; h: number; length: number }
 /** Decks fall away one metre in two. */
 export const SLAB_SLOPE = 0.5;
 export const PAD_RADIUS = 19;
+const KEPT = 100;
 const S60 = Math.sqrt(3) / 2;
 
 export class CityLayout {
@@ -301,9 +302,13 @@ export class CityLayout {
     if (!made && spare) this.ports.set(spare.k, c);
   }
 
-  /** The block at a grid address, fully worked out. Not cached: renderers build whole tiles at once. */
+  /** Blocks of quarters and public buildings lately asked for. They are a few milliseconds each, and the houses, the street, the traffic and whoever lives there all ask. */
+  private kept = new Map<number, Block>();
+  /** The block at a grid address, fully worked out. Ordinary ones are not cached: renderers build whole tiles at once. */
   block(face: number, cx: number, cy: number): Block | null {
     if (cx < 0 || cy < 0 || cx >= this.N || cy >= this.N) return null;
+    const id = this.key(face, cx, cy), had = this.kept.get(id);
+    if (had) { this.kept.delete(id); this.kept.set(id, had); return had; }
     const dir = this.centre(face, cx, cy, [0, 0, 0]);
     const s = this.sketch(face, cx, cy, dir);
     if (!s) return null;
@@ -333,6 +338,7 @@ export class CityLayout {
     if (hit) ruin(o, hit, this.now);
     // Sorted so that a column can be climbed bottom up.
     o.vols.sort((p, q) => p.b - q.b);
+    if (o.zone && !hit) { if (this.kept.size >= KEPT) this.kept.delete(this.kept.keys().next().value!); this.kept.set(id, o); }
     return o;
   }
 
@@ -349,7 +355,7 @@ export class CityLayout {
   }
 
   /** Time has changed something in a block: work it out again when next asked. */
-  refresh(k: number) { this.cache.delete(k); this.lastKey = -1; this.last = null; this.version++; }
+  refresh(k: number) { this.kept.delete(k); this.cache.delete(k); this.lastKey = -1; this.last = null; this.version++; }
 
   private solidity = new WeakMap<Block, readonly Vol[]>();
   /** Everything in a block that a ship can fly into: its buildings, and streets in the air to the next. */

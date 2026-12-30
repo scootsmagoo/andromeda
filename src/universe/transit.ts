@@ -71,18 +71,30 @@ export function netOf(L: CityLayout, o: { face: number; cx: number; cy: number; 
   const s = L.scheme(o);
   let m = nets.get(L);
   if (!m) nets.set(L, (m = new Map()));
-  let n = m.get(s.key);
-  if (!n) { if (m.size > 60) m.clear(); m.set(s.key, (n = new Planner(L, s).plan())); }
-  return n;
+  const n = m.get(s.key); if (n) return n;
+  for (const g = plotted(L, o); ;) { const q = g.next(); if (q.done) return q.value; }
 }
-/** Every network that comes within so many blocks of a place. */
-export function netsNear(L: CityLayout, face: number, cx: number, cy: number, reach: number): Net[] {
-  const out: Net[] = [];
-  const ask = (x: number, y: number) => { const b = L.brief(face, x, y); if (!b) return; const n = netOf(L, { face, cx: x, cy: y, site: b.site }); if (!out.includes(n)) out.push(n); };
-  if (L.world) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = cx + i * reach, y = cy + j * reach; if (x >= 0 && y >= 0 && x < L.N && y < L.N) ask(x, y); } return out; }
-  for (const c of L.terrain.cities) { const p = L.plan(c); if (p.face === face && Math.max(Math.abs(p.cx - cx), Math.abs(p.cy - cy)) < c.radius / 150 + reach) { const n = netOf(L, { face, cx: p.cx, cy: p.cy, site: c }); out.push(n); } }
+/** Half-made plans, so that whoever cannot wait takes over from whoever could. */
+const drafts = new WeakMap<CityLayout, Map<number, Generator<void, Net>>>();
+/** The same, a few milliseconds at a time: a big town's lines are fifty or more, which is felt. */
+export function* plotted(L: CityLayout, o: { face: number; cx: number; cy: number; site: CitySite | null }): Generator<void, Net> {
+  const s = L.scheme(o); let m = nets.get(L), d = drafts.get(L); if (!m) nets.set(L, (m = new Map())); if (!d) drafts.set(L, (d = new Map()));
+  for (;;) {
+    const n = m.get(s.key); if (n) return n;
+    let g = d.get(s.key); if (!g) d.set(s.key, (g = new Planner(L, s).plan()));
+    const q = g.next(); if (q.done) { d.delete(s.key); if (m.size > 60) m.clear(); m.set(s.key, q.value); return q.value; }
+    yield;
+  }
+}
+/** Every network that comes within so many blocks of a place, a few milliseconds at a time. */
+export function* netsAbout(L: CityLayout, face: number, cx: number, cy: number, reach: number): Generator<void, Net[]> {
+  const out: Net[] = [], ask: { face: number; cx: number; cy: number; site: CitySite | null }[] = [];
+  if (L.world) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = cx + i * reach, y = cy + j * reach, b = x >= 0 && y >= 0 && x < L.N && y < L.N ? L.brief(face, x, y) : null; if (b) ask.push({ face, cx: x, cy: y, site: b.site }); } }
+  else for (const c of L.terrain.cities) { const p = L.plan(c); if (p.face === face && Math.max(Math.abs(p.cx - cx), Math.abs(p.cy - cy)) < c.radius / 150 + reach) ask.push({ face, cx: p.cx, cy: p.cy, site: c }); }
+  for (const o of ask) { const n = yield* plotted(L, o); if (!out.includes(n)) out.push(n); }
   return out;
 }
+export function netsNear(L: CityLayout, face: number, cx: number, cy: number, reach: number): Net[] { for (const g = netsAbout(L, face, cx, cy, reach); ;) { const q = g.next(); if (q.done) return q.value; } }
 
 class Planner {
   private streets: Streets; private r: Rng; private box: [number, number, number, number];
@@ -95,7 +107,7 @@ class Planner {
     this.box = s.site ? [Math.max(1, s.cx - q), Math.max(1, s.cy - q), Math.min(L.N - 1, s.cx + q), Math.min(L.N - 1, s.cy + q)] : [x + 1, y + 1, x + DISTRICT - 1, y + DISTRICT - 1];
   }
 
-  plan(): Net {
+  *plan(): Generator<void, Net> {
     const { L, s } = this, R = s.site?.radius ?? 3000, name = s.site?.name ?? districtName(L, s.face, s.cx, s.cy), P = PURPOSES[s.purpose];
     const inner: Place[] = [], outer: Place[] = [], put = (to: Place[], p: readonly [number, number] | undefined, n: string, short = n) => { if (p) to.push({ cx: p[0], cy: p[1], name: n, short, outer: to === outer }); };
     const hub = s.civic.hub;
@@ -110,7 +122,7 @@ class Planner {
     const sky: Mode = L.style === 'organic' || L.style === 'crystal' ? 'ferry' : 'cable';
     const order: Mode[] = ({ brass: ['tram', 'rail', sky, 'tram'], clean: ['rail', 'tram', sky, 'tram'], patched: ['tram', sky, 'rail', 'tram'], crystal: [sky, 'tram', 'rail', 'tram'], organic: ['tram', sky, 'tram', 'rail'] } as const)[L.style].slice();
     const want = !s.site ? 4 : R < 900 ? 1 : R < 1500 ? 2 : R < 2300 ? 3 : 4;
-    if (want === 1) { this.line('tram', [mid, ...inner.slice(0, 1), ...outer], true); return this.done(net); }
+    if (want === 1) { yield* this.line('tram', [mid, ...inner.slice(0, 1), ...outer], true); return this.done(net); }
     // Opposite ends of town go on one line, through the middle; whoever is left over gets a line of their own from there.
     const ends = outer.slice(), pairs: Place[][] = [], half = Math.ceil(ends.length / 2);
     for (let i = 0; i < half; i++) pairs.push([ends[i]!, ...(ends[i + half] ? [ends[i + half]!] : [])]);
@@ -121,12 +133,12 @@ class Planner {
     const far = outer.slice().sort((a, b) => Math.hypot(b.cx - mid.cx, b.cy - mid.cy) - Math.hypot(a.cx - mid.cx, a.cy - mid.cy));
     for (let i = 0; i < want; i++) {
       const p = pairs[i] ?? [], [a, b] = p, w = by[i]!;
-      if (a && b) this.line(order[i]!, [a, ...w, mid, b], false); else if (a) this.line(order[i]!, [a, mid, ...w], false); else far.some((q) => this.line(order[i]!, [mid, ...w, q], true));
+      if (a && b) yield* this.line(order[i]!, [a, ...w, mid, b], false); else if (a) yield* this.line(order[i]!, [a, mid, ...w], false); else for (const q of far) if (yield* this.line(order[i]!, [mid, ...w, q], true)) break;
     }
     // Anywhere nobody got to yet.
-    for (const p of [...pairs.slice(want).flat(), ...outer.filter((q) => !pairs.slice(want).flat().includes(q) && !this.names.has(q.name))]) if (this.lines.length < 5 && !this.names.has(p.name)) this.line('tram', [p, mid], false);
+    for (const p of [...pairs.slice(want).flat(), ...outer.filter((q) => !pairs.slice(want).flat().includes(q) && !this.names.has(q.name))]) if (this.lines.length < 5 && !this.names.has(p.name)) yield* this.line('tram', [p, mid], false);
     if (!inner[0] || this.names.has(inner[0].name) || this.lines.length > 4) return this.done(net);
-    this.line('tram', [inner[0], mid], true);
+    yield* this.line('tram', [inner[0], mid], true);
     return this.done(net);
   }
   private done(n: Net) { n.spare = this.spare; return n; }
@@ -189,29 +201,29 @@ class Planner {
   }
 
   /** Lays one line past these places in this order, and back again or round. */
-  private line(mode: Mode, places: Place[], loop: boolean): boolean {
+  private *line(mode: Mode, places: Place[], loop: boolean): Generator<void, boolean> {
     const id = this.lines.length, mine = new Map<number, number>(), legs: Leg[] = [], halts: { p: Place; e: number }[] = [];
     let from: Leg[] = this.sides(places[0]!, mode), start: Leg | null = null;
-    if (!from.length) return places.length > 2 ? this.line(mode, places.slice(1), loop) : false;
+    if (!from.length) return places.length > 2 ? yield* this.line(mode, places.slice(1), loop) : false;
     const add = (w: Leg[]) => { for (const l of w.slice(legs.length ? 1 : 0)) { legs.push(l); mine.set(legKey(l), legs.length); } };
     for (const p of places.slice(1)) {
       const sides = this.sides(p, mode).filter((l) => !halts.some((q) => q.e === edgeKey(l))), w = sides.length ? this.way(from, sides, mode, mine) : null;
-      if (!w) continue;
+      yield; if (!w) continue;
       if (!start) { start = w[0]!; halts.push({ p: places[0]!, e: edgeKey(start) }); }
       add(w); from = [w[w.length - 1]!]; halts.push({ p, e: edgeKey(from[0]!) });
     }
     if (!start || halts.length < 2 || (loop && halts[halts.length - 1]!.p !== places[places.length - 1])) return false;
     // Back by way of the middle, on the other side of the same street if there is no reason not to.
-    if (!loop && halts.length > 2) for (const q of halts.slice(1, -1).reverse()) { const l = legs.find((e) => edgeKey(e) === q.e)!, w = this.way(from, [back(l)], mode, mine); if (w) { add(w); from = [w[w.length - 1]!]; } }
-    const home = this.way(from, [start], mode, mine, true);
+    if (!loop && halts.length > 2) for (const q of halts.slice(1, -1).reverse()) { const l = legs.find((e) => edgeKey(e) === q.e)!, w = this.way(from, [back(l)], mode, mine); yield; if (w) { add(w); from = [w[w.length - 1]!]; } }
+    const home = this.way(from, [start], mode, mine, true); yield;
     if (!home || home.length < 2) return false;
     add(home.slice(0, -1));
     if (new Set(legs.map(legKey)).size !== legs.length) return false;
-    this.halt(id, mode, legs, halts, places, loop);
+    yield* this.halt(id, mode, legs, halts, places, loop);
     return true;
   }
 
-  private halt(id: number, mode: Mode, legs: Leg[], halts: { p: Place; e: number }[], places: Place[], loop: boolean) {
+  private *halt(id: number, mode: Mode, legs: Leg[], halts: { p: Place; e: number }[], places: Place[], loop: boolean): Generator<void, void> {
     const { L, s } = this, n = legs.length, mk = MAKES[mode], at = new Map<number, number>();
     const fresh = (nm: string, ...or: string[]) => { let k = [nm, ...or].find((q) => !this.names.has(q)) ?? nm, i = 2; while (this.names.has(k)) k = `${nm} ${['', '', 'East', 'West', 'Side', 'End'][i] ?? i}`, i++; this.names.add(k); return k; };
     const make = (l: Leg, nm: string) => { const q = street(l), st: Station = { id: this.stations.length, name: nm, mode, line: id, face: s.face, axis: q.axis, street: q.line, at: q.at, dirs: [] }; this.stations.push(st); this.halts.add(edgeKey(l)); at.set(edgeKey(l), st.id); return st; };
@@ -232,14 +244,14 @@ class Planner {
     for (const l of legs) if (!this.used.has(edgeKey(l)) || mode === 'tram') this.used.set(edgeKey(l), mode);
     const stop = legs.map((l) => at.get(edgeKey(l)) ?? -1);
     stop.forEach((q, i) => { if (q >= 0 && !this.stations[q]!.dirs.includes(legs[i]!.d)) this.stations[q]!.dirs.push(legs[i]!.d); });
-    const c = this.course(mode, legs, stop, mk), head = places[0]!, tail = places[places.length - 1]!, of = (loop ? places.find((p) => p.outer && this.names.has(p.name)) : head) ?? tail;
+    yield; const c = yield* this.course(mode, legs, stop, mk), head = places[0]!, tail = places[places.length - 1]!, of = (loop ? places.find((p) => p.outer && this.names.has(p.name)) : head) ?? tail;
     const [css, colour] = LIVERY[(hash32(s.seed, 0x1c0) + id) % LIVERY.length]!, word = mode === 'cable' ? 'Cable' : mode === 'ferry' ? 'Ferry' : loop ? 'Circle' : 'Line';
     const grid: number[] = []; legs.forEach((l, i) => { if (l.d !== legs[(i + n - 1) % n]!.d) grid.push(l.x, l.y); });
     this.lines.push({ id, mode, name: `${of.short === 'Exchange' ? this.lines.length + 1 : of.short} ${word}`, short: String(id + 1), css, colour, grid, ...c, stops: [...new Set(stop.filter((q) => q >= 0))], loop });
   }
 
   /** Bends the legs into a track with corners a vehicle can take, and works out when it is where. */
-  private course(mode: Mode, legs: Leg[], stop: number[], mk: Make): Pick<Line, 'path' | 'length' | 'T' | 'S' | 'V' | 'cycle' | 'n' | 'headway' | 'shift' | 'calls'> {
+  private *course(mode: Mode, legs: Leg[], stop: number[], mk: Make): Generator<void, Pick<Line, 'path' | 'length' | 'T' | 'S' | 'V' | 'cycle' | 'n' | 'headway' | 'shift' | 'calls'>> {
     const { L, s } = this, n = legs.length, N = L.N, R = L.R, pts: number[] = [], d0: Vec3 = [0, 0, 0], floor = floorOf(L, mode), g = new Map<number, number>();
     const ground = (x: number, y: number) => { const k = x * 8192 + y; let h = g.get(k); if (h === undefined) { faceDir(s.face, (x * 2) / N - 1, (y * 2) / N - 1, d0); g.set(k, (h = L.terrain.height(d0[0], d0[1], d0[2]))); } return h; };
     // The surface between four corners, as the street furniture and the cars have it.
@@ -265,6 +277,7 @@ class Planner {
         for (let k = i ? 0 : m; k <= (i < n ? 2 * m : m); k++) { const q = (k / (2 * m)) * 1.5708, e = rad * (1 - Math.sin(q)), f = rad * (1 - Math.cos(q)); add(X(cx - w[0]! * e + u[0]! * f), Y(cy - w[1]! * e + u[1]! * f)); if (k === m) node.push(len); }
       }
       if (i === n) break;
+      if ((i & 15) === 15) yield;
       const [au, av] = size(l.x + DX[l.d] / 2, l.y + DY[l.d] / 2), e = 22 / (l.d & 1 ? lv : lu);
       for (let k = 0; k <= 12; k++) { const q = e + ((1 - 2 * e) * k) / 12; add(l.x + DX[l.d] * q + (a[0]! * o) / au, l.y + DY[l.d] * q + (a[1]! * o) / av); if (k === 6) mid.push(len); }
     }
@@ -302,6 +315,7 @@ class Planner {
     for (const more of [0, H]) { if (best >= 6 || (more && !sync)) break; const short = slack + more, bits = short > 1e-6 ? Math.max(1, Math.round(short / unit)) : 0;
     for (let tries = 0; tries < 260 && best < 6.2; tries++) {
       if (more && !tries) best = -1;
+      if ((tries & 15) === 15) yield;
       // Anything at first, then small changes to the best so far.
       const near = tries > 60 && tries & 3, extra = near ? pick.extra.slice() : legs.map(() => 0), one = () => at[Math.floor(this.r.next() * at.length)]!;
       if (near && bits) { let i = one(); for (let k = 0; k < 20 && extra[i]! < 1e-6; k++) i = one(); if (extra[i]! > 1e-6) { extra[i]! -= short / bits; extra[one()]! += short / bits; } } else for (let k = 0; k < bits; k++) extra[one()]! += short / bits;

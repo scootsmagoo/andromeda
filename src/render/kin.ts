@@ -5,6 +5,7 @@ import { PEOPLES, PEOPLE_IDS, type PeopleId } from '../universe/peoples';
 import type { BodyPart, People } from './figure-load';
 import { Bone, type Doing, type Way } from './figure-pose';
 import { SlowWork } from './life-mesh';
+import { coarse } from './coarse';
 import { Clay, EXTRA, PART, frameOf, pull, sew, v, type Hold, type V3 } from './kin-clay';
 import { HEADS } from './kin-heads';
 import { BODIES, lower, tail, type Place } from './kin-parts';
@@ -58,7 +59,7 @@ function* sewKin(P: People, kin: number, out: (KinBody | null)[]): Generator<voi
     for (let l = 0; l < 3; l++) {
       const c = new Clay(l), hold = NECKS(J); B.add(c, J, q, !!B.short || B.from === 'f-flapper'); yield;
       c.tube([v.add(J[3]!, [0, -0.075, 0.012]), v.add(J[3]!, [0, -0.01, 0.004]), v.mix(J[3]!, J[4]!, 0.5), v.add(J[4]!, [0, 0.0, 0.004])], [B.neck[0] * (B.open ? 1.8 : 1.25), B.neck[0] * (B.open ? 1.08 : 1), (B.neck[0] + B.neck[1]) / 2, B.neck[1]], { part: id === 'unowned' ? PART.dark : PART.hide, on: hold }, { n: 14, smooth: 3 });
-      c.put(heads[l]!, J[4]!, B.head); lods.push(yield* sew(src, l, pulled, snip, c, B.short && [B.short[0] * k, B.short[1]])); yield;
+      c.put(heads[l]!, J[4]!, B.head); const g = yield* sew(src, l, pulled, snip, c, B.short && [B.short[0] * k, B.short[1]]); yield; lods.push(l < 2 ? g : coarse(g, 0.034)); yield;
     }
     const pivots: V3[] = id === 'tessar' ? tail(J, q).slice(0, 4) : id === 'kyth' ? [...lower(J, q, 1).slice(0, 2), ...lower(J, q, -1).slice(0, 2)] as V3[] : [];
     out[n] = { name: `${id}-${n}`, sex: src.sex, cast: 16 + kin, lods, joints: pulled.joints, mean: src.mean, frame: frameOf(pulled.joints), size: 1.76 / (J[4]![1] + 0.155 * B.head), head: B.head, pivots, cloth: P.bodies.indexOf(src), plain: B.from === 'f-tall' };

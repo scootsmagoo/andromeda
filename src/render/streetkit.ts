@@ -18,6 +18,8 @@ class Grow<T extends Float32Array | Uint8Array | Int8Array | Uint16Array | Uint3
   done() { return this.a.slice(0, this.n) as T; }
 }
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+/** Sizes of triangle, metres across, that a tile sorts its own into. */
+const FINE = [0.4, 0.28, 0.2, 0.14, 0.1, 0.07, 0.05];
 /** Metres a cloth or railing coordinate can run to. */
 const SPAN = 64;
 
@@ -134,6 +136,23 @@ export class Soup {
       if (edge) { const c = Math.cos(m), s = Math.sin(m), k = [this.v(x + ax, y, z + az, c, 0, s, u, 0), this.v(x + bx, y, z + bz, c, 0, s, u, 0), this.v(x + bx, y - edge, z + bz, c, 0, s, u, 0), this.v(x + ax, y - edge, z + az, c, 0, s, u, 0)] as const; this.tri(k[0], k[1], k[2]); this.tri(k[0], k[2], k[3]); }
     }
   }
+  /** Triangles put in order of how much of the view they can fill, coarsest first, with how many there are of each: far tiles draw only the start. Lamps count for more than their size, being seen from further. */
+  private steps: number[] | null = null;
+  *sort(): Generator<void, void> {
+    const { a, n } = this.idx, p = this.pos.a, m = this.col.a, k = FINE.length, bin = new Uint8Array(n / 3), count = new Array<number>(k + 1).fill(0);
+    for (let i = 0, t = 0; i < n; i += 3, t++) {
+      if ((t & 16383) === 16383) yield;
+      const u = a[i]! * 3, v = a[i + 1]! * 3, w = a[i + 2]! * 3, ax = p[v]! - p[u]!, ay = p[v + 1]! - p[u + 1]!, az = p[v + 2]! - p[u + 2]!, bx = p[w]! - p[u]!, by = p[w + 1]! - p[u + 1]!, bz = p[w + 2]! - p[u + 2]!, x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, q = m[a[i]! * 4 + 3]!, s = Math.sqrt(x * x + y * y + z * z) * (q === Mat.Lamp || q === Mat.Neon ? 12 : 1);
+      let b = 0; while (b < k && s < FINE[b]! * FINE[b]!) b++; bin[t] = b; count[b]!++;
+    }
+    yield;
+    const at = [0]; for (let b = 0; b < k; b++) at.push(at[b]! + count[b]! * 3);
+    const out = new Uint32Array(n), ends = at.slice(1).concat(n);
+    for (let i = 0, t = 0; i < n; i += 3, t++) { if ((t & 32767) === 32767) yield; const b = bin[t]!, j = at[b]!; out[j] = a[i]!; out[j + 1] = a[i + 1]!; out[j + 2] = a[i + 2]!; at[b] = j + 3; }
+    this.idx.a = out; this.steps = ends;
+  }
+  /** Leaves out triangles smaller than `least` metres across. */
+  static fine(g: THREE.BufferGeometry, least: number) { const e = g.userData.steps as number[] | undefined; if (!e) return; let b = FINE.length; while (b > 0 && FINE[b - 1]! <= least) b--; g.setDrawRange(0, e[b]!); }
   build(radius: number): THREE.BufferGeometry | null {
     if (!this.idx.n) return null;
     const g = new THREE.BufferGeometry();
@@ -142,7 +161,7 @@ export class Soup {
     g.setAttribute('aCol', new THREE.BufferAttribute(this.col.done(), 4, false));
     g.setAttribute('aInk', new THREE.BufferAttribute(this.ink.done(), 4, false));
     g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2, true));
-    g.setIndex(new THREE.BufferAttribute(this.idx.done(), 1));
+    g.setIndex(new THREE.BufferAttribute(this.idx.done(), 1)); if (this.steps) g.userData.steps = this.steps;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius);
     // Typed copies live on the graphics card from the first frame on.
     for (const a of [...Object.values(g.attributes), g.index!]) (a as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) { this.array = EMPTY; });

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction, HullStyle } from '../universe/civ';
-import { inClear } from '../universe/transit';
+import { inClear, plotted } from '../universe/transit';
 import { LAMPS, Skin, roadHalf, type Block, type CityLayout, type SkinId, type Vol } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
 import { folkOf } from '../universe/zoning';
@@ -51,6 +51,8 @@ export class CityStreet {
     const q: Vec3 = [0, 0, 0], g = [0, 0, 0, 0], T = L.terrain;
     if (L.world) for (let i = 0; i < 4; i++) { L.at(o, (i & 1 ? 0.5 : -0.5) * lu, (i & 2 ? 0.5 : -0.5) * lv, q); g[i] = T.height(q[0], q[1], q[2]) - o.ground; }
     const ground = (px: number, pz: number) => { const s = px / lu + 0.5, t = pz / lv + 0.5; return (g[0]! * (1 - s) + g[1]! * s) * (1 - t) + (g[2]! * (1 - s) + g[3]! * s) * t; };
+    // Where the lines stop has to be known before anything is stood at a kerb.
+    yield* plotted(L, o);
     soup.block(x, y, z, eu, ev, o.dir);
     // The frame things are set down in: place, turn and level, and prisms given in it.
     let fx = 0, fz = 0, ca = 1, sa = 0, by = 0;

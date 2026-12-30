@@ -2,7 +2,7 @@ import { clamp } from '../../core/math';
 import type { Rng } from '../../core/rng';
 import { Skin, type SkinId } from '../cityvol';
 import type { EnclaveForm } from './index';
-import { Kin, ahead, facing, front, gates, middle, noted, pick4, spanOf, strung, swap, type Plot } from './weave';
+import { Kin, ahead, facing, front, gates, middle, noted, pick4, spanOf, strung, swap, type Plot, type Rect } from './weave';
 
 /**
  * The Unowned live in cabins of one size, because a cabin of one size fits any frame, any crane and any friend's roof.
@@ -13,6 +13,16 @@ const S = Skin, TAU = Math.PI * 2;
 const A = 4.4, B = 1.75, C = 3.1;
 /** One cabin, lying along x or z. */
 const cabin = (p: Kin, x: number, z: number, b: number, alongX: boolean, half = A) => p.box(x, z, alongX ? half : B, alongX ? B : half, b, b + C - 0.08, S.Cabin);
+/** How high whatever stands over a spot goes. */
+const over = (p: Kin, x: number, z: number) => p.block.vols.reduce((h, v) => (v.skin === S.Cabin && Math.abs(v.x - x) < v.hx - 0.6 && Math.abs(v.z - z) < v.hz - 0.6 ? Math.max(h, v.t) : h), 0);
+/** Whoever came last parks where there is room, and next year somebody else lands on top. `lanes` keeps the ways in open. */
+function parked(p: Kin, [x0, x1, z0, z1]: Rect, tries: number, lanes = 0) {
+  const g = p.r; for (let i = 0; i < tries; i++) {
+    const x = g.range(x0, x1), z = g.range(z0, z1), alongX = g.chance(0.5), s = g.chance(0.5) ? 1 : -1; if (Math.min(Math.abs(x - (x0 + x1) / 2), Math.abs(z - (z0 + z1) / 2)) < lanes + A || !p.free(x, z, A + 2.6)) continue;
+    p.next(); cabin(p, x, z, 0, alongX); if (g.chance(0.4)) cabin(p, x + (alongX ? g.range(-1.5, 1.5) : 0), z + (alongX ? 0 : g.range(-1.5, 1.5)), C, alongX); else if (g.chance(0.3)) cabin(p, x, z, C, !alongX);
+    const a = alongX ? facing(s, 0) : facing(0, s), [dx, dz] = ahead(a); p.note(g.chance(0.5) ? 'x:unowned-shop' : 'x:unowned-door', x + dx * A, z + dz * A, a, 1.5, 0.44, 2.6, true); const b = alongX ? facing(0, s) : facing(s, 0), [ex, ez] = ahead(b); p.note(g.chance(0.5) ? 'x:unowned-seat' : 'x:unowned-bed', x + ex * (B + 0.6), z + ez * (B + 0.6), b, 1.2, 0.4, 0.6, false);
+  }
+}
 /** Cabins stacked in a frame, two deep, no two floors alike, workshop underneath. */
 function stack(p: Kin, q: Plot, floors: number) {
   const g = p.r, [hx, hz] = spanOf(q), [dx, dz] = ahead(q.a), tx = Math.cos(q.a), tz = Math.sin(q.a), along = Math.abs(tx) > 0.5, at = (t: number, d: number): [number, number] => [q.x + tx * t + dx * d, q.z + tz * t + dz * d]; p.next();
@@ -27,7 +37,7 @@ function stack(p: Kin, q: Plot, floors: number) {
     else for (let i = 0; i < n; i++) if (!g.chance(thin)) { const [cx, cz] = at((i - (n - 1) / 2) * (B * 2 + 0.12), g.pick([-0.4, 0, 0, 0.5, 1.1])); cabin(p, cx, cz, b, !along); }
   }
   const top = y0 + floors * C, [ex, ez] = at(-w - 0.25, -deep * 0.3); if (floors > 2) { p.box(ex, ez, 0.22, 0.22, 0, top + 2.6, S.Metal); p.drum(ex, ez, 0.34, top + 2.6, top + 3.3, S.Glow, 0.6, 6); } void hx; void hz;
-  if (g.chance(0.6)) { const [sx, sz] = at(w * 0.2, 0); p.note('x:unowned-roof', sx, sz, q.a, Math.min(w * 0.6, 3), 1.6, top, false); }
+  if (g.chance(0.6)) { const [sx, sz] = at(w * 0.2, 0); const h = over(p, sx, sz); if (h > 3) p.note('x:unowned-roof', sx, sz, q.a, Math.min(w * 0.4, 1.6), 1.6, h, false); }
   if (floors > 3) { const [sx, sz] = at(w + 0.1, 0); p.note('x:unowned-stairs', sx, sz, q.a + Math.PI / 2, 3.2, 0.7, Math.min(top, 16), false); }
 }
 /** A core with cabins plugged into all four sides, and a lamp that says who is home. */
@@ -76,6 +86,7 @@ export const unowned: EnclaveForm = {
       const { plots, yard } = front(lot, r, 13, [18, 24], 2, 5), Y = middle(yard); for (const q of plots) stack(p, q, (q.side < 2 ? r.int(1, 3) : r.int(4, 7)) + up);
       for (const s of [-1, 1]) for (let i = 0; i < 3; i++) stack(p, { x: Y.x + (i - 1) * Y.hx * 0.68, z: Y.z + s * (4 + 6.4), w: Y.hx * 0.32, d: 6.2, a: facing(0, -s), at: 0, side: 0 }, r.int(1, 4)); plugs(p, Y.x - Y.hx + 3, Y.z + Y.hz - 3, 26, 0); plugs(p, Y.x + Y.hx - 3, Y.z - Y.hz + 3, 30, 0);
     }
+    parked(p, lot, 70);
   },
 
   /** The charging plaza: a mast with everybody's light on it, sails that drink the sun, docks under them, open workshops looking on. */
@@ -89,6 +100,7 @@ export const unowned: EnclaveForm = {
     // Rows down both sides of every way in, so that the plaza has walls, and a crane over each to say where the way is.
     for (const [ux, uz, len] of [[1, 0, L.hx], [-1, 0, L.hx], [0, 1, L.hz], [0, -1, L.hz]] as const) { const t = len * 0.67, w = len * 0.17; for (const s of [-1, 1]) stack(p, { x: x + ux * t - uz * s * 13.6, z: z + uz * t + ux * s * 13.6, w, d: 6, a: facing(uz * s, -ux * s), at: 0, side: ux ? 0 : 2 }, r.int(2, 4)); gantry(p, x + ux * len * 0.44, z + uz * len * 0.44, 7, 7, 13.5, !!uz); }
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const k = m * 0.46; stack(p, { x: x + sx * k, z: z + sz * k, w: 6, d: 6, a: facing(0, -sz), at: 0, side: 0 }, r.int(1, 3)); }
+    parked(p, o.lot, 90, 5);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.26; p.note(i % 3 ? 'x:unowned-seat' : 'x:unowned-shrine', x + Math.cos(a) * 8.6, z + Math.sin(a) * 8.6, facing(Math.cos(a), Math.sin(a)), i % 3 ? 1.2 : 0.6, 0.4, i % 3 ? 0.5 : 1.8, !(i % 3), true); }
     for (const [ux, uz, len] of [[1, 0, L.hx], [-1, 0, L.hx], [0, 1, L.hz], [0, -1, L.hz]] as const) { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const t = len - 5 - i * 4.4; p.note(i % 2 ? 'x:unowned-counter' : 'x:unowned-stall', x + ux * t - uz * s * 4.4, z + uz * t + ux * s * 4.4, facing(uz * s, -ux * s), 1.7, 1.1, 2.6, true, true); } for (let i = 0; i < 3; i++) { const t = len - 3 - i * 7; p.note('x:unowned-string', x + ux * t, z + uz * t, ux ? Math.PI / 2 : 0, 5.6, 0.1, 5.4, false, true); } }
   },
@@ -97,8 +109,8 @@ export const unowned: EnclaveForm = {
     const { r, o } = p, lot = o.lot, L = middle(lot);
     swap(p, { tree: 'x:unowned-tree', bench: 'x:unowned-seat', planter: 'x:unowned-bed', kiosk: 'x:unowned-stall', cart: 'x:unowned-stall', hydrant: 'x:gone', parklet: 'x:unowned-bed', bin: 'x:unowned-crate', post: 'x:unowned-crate', charger: 'x:unowned-dock' }, 0.22);
     noted(p); gates(p, e, 'x:unowned-gatepost', 'x:unowned-gate', 8, 0.5); strung(p, 'x:unowned-string', 7.6, 0.5);
-    for (let i = 0; i < 80; i++) {
-      const x = r.range(lot[0] + 1.2, lot[1] - 1.2), z = r.range(lot[2] + 1.2, lot[3] - 1.2), k = r.weighted([['x:unowned-crate', 4], ['x:unowned-bed', 1.6], ['x:unowned-seat', 1.4], ['x:unowned-dock', 1.6], ['x:unowned-tree', 1.6], ['tank', 0.7], ['x:unowned-lift', 0.5]] as const); if (heart && (Math.min(Math.abs(x - L.x), Math.abs(z - L.z)) < 3.6 || Math.hypot(x - L.x, z - L.z) < 11)) continue;
+    for (let i = 0; i < 130; i++) {
+      const x = r.range(lot[0] + 1.2, lot[1] - 1.2), z = r.range(lot[2] + 1.2, lot[3] - 1.2), k = r.weighted([['x:unowned-crate', 4], ['x:unowned-bed', 3.4], ['x:unowned-seat', 1.4], ['x:unowned-dock', 1.6], ['x:unowned-tree', 2.6], ['tank', 0.7], ['x:unowned-lift', 0.5]] as const); if (heart && (Math.min(Math.abs(x - L.x), Math.abs(z - L.z)) < 3.6 || Math.hypot(x - L.x, z - L.z) < 11)) continue;
       const [hx, hz, t, solid] = ({ 'x:unowned-crate': [0.6, 0.6, 1, true], 'x:unowned-bed': [1.4, 0.45, 0.6, false], 'x:unowned-seat': [1.2, 0.4, 0.5, false], 'x:unowned-dock': [0.9, 0.5, 2.4, true], 'x:unowned-tree': [0.22, 0.22, 2.5, true], tank: [1.2, 1.2, 2.6, true], 'x:unowned-lift': [1.6, 1.4, 2.2, true] } as const)[k]; p.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5708, true);
     }
   },

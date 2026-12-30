@@ -98,7 +98,7 @@ void kinSkin(int sk, float seed, float y, float u, vec2 fw, float fp, float dist
     return;
   }
   // Cabins: one prism, one cabin. Panels, a band of window, corner castings, a stripe of its owner's colour and a light that says all is well.
-  seed = fract(seed + vT.r * 7.31 + B * 0.137); vec2 hs = vec2(vF.z, tall * 0.5), p = vec2(u, y - B - hs.y); vec3 trim = vec3(0.045, 0.05, 0.055), coat = vT.rgb * (0.86 + 0.28 * d0.r) * (1.0 - 0.3 * smoothstep(0.56, 0.75, d1.r) * near);
+  seed = fract(seed + floor(vT.r * 256.0 + 0.5) * 0.02855 + floor(B * 16.0 + 0.5) * 0.00856); vec2 hs = vec2(vF.z, tall * 0.5), p = vec2(u, y - B - hs.y); vec3 trim = vec3(0.045, 0.05, 0.055), coat = vT.rgb * (0.86 + 0.28 * d0.r) * (1.0 - 0.3 * smoothstep(0.56, 0.75, d1.r) * near);
   float own = fract(seed * 91.0); vec3 mark = own < 0.3 ? vec3(0.75, 0.17, 0.03) : own < 0.55 ? vec3(0.03, 0.14, 0.4) : own < 0.8 ? vec3(0.03, 0.42, 0.5) : vec3(0.75, 0.42, 0.04), lamp = own < 0.5 ? vec3(0.05, 0.75, 1.0) : own < 0.8 ? vec3(1.0, 0.32, 0.05) : vec3(0.85, 0.93, 1.0); gRo = 0.42; gMe = 0.15;
   if (top || under) {
     vec2 q = g / 2.4, f = abs(fract(q) - 0.5) * 2.4; float seam = 1.0 - smoothstep(0.02, 0.05 + fp, 1.2 - max(f.x, f.y)); vec2 in0 = R - abs(g); float rim = min(in0.x, in0.y); gAlb = coat * 0.75 * (1.0 - 0.45 * seam * near);

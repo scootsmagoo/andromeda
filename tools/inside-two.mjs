@@ -8,7 +8,7 @@ export default async (page, shot, base, args) => {
     window.town = async (purpose) => {
       G.cars.pile.running = 0; // pileup.ts forgets its carriages on a change of world, and then looks for them: not what is being tried here
       for (const f of FACTIONS) for (const s of starsNear(f.seat, 60).slice(0, 60)) { const sys = generateSystem(s); for (const [i, d] of sys.planets.entries()) for (const c of d.cities) if (knownFor({ ...c, faction: c.faction ?? f.id }).id === purpose && c.radius > 1000) {
-        if (G.walker) { G.board?.(); await run(0.3); } if (G.world.sys.star.seed !== s.seed) G.arrive(s, i); await run(0.5);
+        if (G.walker) { G.board?.(); await run(0.3); } if (G.world.sys.star.seed !== s.seed) G.arrive(s, i); G.cars.pile.running = 0; await run(0.5);
         const b = G.world.planets[i], site = b.terrain.cities.find((q) => q.name === c.name), m = G.locals.marks.find((q) => q.city === site); hour(b, new V(site.x, site.y, site.z), 0.5);
         G.put(m, true); await until(() => G.flight.mode === 'landed', 90); if (G.flight.mode !== 'landed') return 'did not land'; if (G.talk.isOpen) await tap('Escape'); await tap('KeyE'); await until(() => G.mode === 'foot', 12);
         const L = G.locals.city.layout, S = L.scheme({ ...L.toCell(site.x, site.y, site.z), site });

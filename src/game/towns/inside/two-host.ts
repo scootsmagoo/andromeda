@@ -41,7 +41,7 @@ export interface Stand {
   id: string; /** Drawn from the peoples if there is none. */ name?: string; note?: string; kin?: PeopleId | number; at: readonly [number, number, number]; /** Towards this, on the floor plan. */ to: readonly [number, number];
   pose?: Pose; cloth?: readonly number[]; trim?: readonly number[]; reach?: number; meet?(): void; /** What they say if that is all they do. */ says?: readonly string[];
 }
-interface Spot { key: string; pos: THREE.Vector3; reach: number; label: string | (() => string); hold?: number; off?: () => string | null; when?: () => boolean; do(): void }
+interface Spot { key: string; pos: THREE.Vector3; reach: number; label: string | (() => string); hold?: number; off?: () => string | null; when?: () => boolean; /** Nobody gets a word in while this is going on. */ first?: () => boolean; do(): void }
 export interface Folks { /** At most, walking about. */ max: number; /** Bodies that turn up, commonest first; a number is one of the ordinary casts. */ kin: readonly (PeopleId | number)[]; /** What they have to say, about here. */ lines: readonly string[]; /** Colours most of them have on. */ cloth: readonly (readonly number[])[]; /** What they do for a living. */ trades: readonly string[]; /** How likely they are to stand still. */ idle?: number }
 
 export class Host implements Room {
@@ -56,7 +56,13 @@ export class Host implements Room {
   get t() { return this.c.time; }
   // ---- Things to do
   /** Something E does at a place. */
-  spot(key: string, at: readonly [number, number, number], label: string | (() => string), run: () => void, o: Partial<Pick<Spot, 'reach' | 'hold' | 'off' | 'when'>> = {}) { this.spots.push({ key, pos: V(...at), reach: o.reach ?? 2, label, do: run, hold: o.hold, off: o.off, when: o.when }); }
+  spot(key: string, at: readonly [number, number, number], label: string | (() => string), run: () => void, o: Partial<Pick<Spot, 'reach' | 'hold' | 'off' | 'when' | 'first'>> = {}) { this.spots.push({ key, pos: V(...at), reach: o.reach ?? 2, label, do: run, hold: o.hold, off: o.off, when: o.when, first: o.first }); }
+  /** E goes to people before it goes to things, so whoever stands further off than the thing at one's hand is out of earshot. */
+  private hush() {
+    let near = Infinity; for (const s of this.spots) { const d = s.pos.distanceTo(this.feet); if (d < s.reach && (!s.when || s.when())) near = Math.min(near, s.first?.() ? 0 : d); }
+    this.guests.forEach((g, i) => { const far = (this.ears[i] ??= g.reach ?? 2.6); g.reach = near < Infinity && g.post!.pos.distanceTo(this.feet) >= near ? 0 : far; });
+  }
+  private ears: number[] = [];
   /** A name in the air, for those who have just come in. */
   mark(key: string, at: readonly [number, number, number], label: string, sub?: string) { this.marks.push({ key, pos: V(...at), label, sub }); }
   acts(feet: THREE.Vector3): Act[] { this.feet.copy(feet); return this.spots.filter((s) => Math.abs(s.pos.y - feet.y) < 1.6 && s.pos.distanceToSquared(feet) < 40 && (!s.when || s.when())).map((s) => ({ key: s.key, pos: s.pos, reach: s.reach, label: typeof s.label === 'string' ? s.label : s.label(), hold: s.hold, off: s.off?.() ?? null, do: s.do })); }
@@ -101,7 +107,7 @@ export class Host implements Room {
   /** Whether something has happened that a show does not go on after. */
   get upset() { return !!this.crowd && this.guests.some((g) => this.crowd!.felt(g.id)); }
 
-  update(dt: number, c: Ctx) { if (c.feet) this.feet.copy(c.feet); if (!this.deck.ready) return; if (!this.moved && this.crowd) { this.moved = true; this.crowd.host(this, this.guests.slice(0, 38)); this.crowd.refresh(this.paths.length ? this.folks.max : 0); } for (const f of this.frames) f(dt, c, c.time); }
+  update(dt: number, c: Ctx) { if (c.feet) this.feet.copy(c.feet); if (!this.deck.ready) return; if (!this.moved && this.crowd) { this.moved = true; this.crowd.host(this, this.guests.slice(0, 38)); this.crowd.refresh(this.paths.length ? this.folks.max : 0); } this.hush(); for (const f of this.frames) f(dt, c, c.time); }
   dispose() { for (const f of this.last) f(); this.crowd = null; this.deck.dispose(); }
 }
 /** Puts one up. `make` stops for breath whenever it likes, and must have put down its areas and its door before the first time. */

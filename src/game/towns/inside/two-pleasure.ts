@@ -110,7 +110,7 @@ export const pleasureGreat: InsideMaker = (c, of) => raise(c, of, function* (d, 
     if (h.upset) return h.ask('Vesper Illoway', 'Sings here', 'Not tonight. Not after that.', [h.bye('Go')]);
     h.ask('Vesper Illoway', 'Sings here', 'You came all the way down to the stage, so you want something. Everybody up there is waiting to see what.', [{ label: 'Play something', note: 'Free. Sit through it and it stays with you', pick: () => start(false) }, { label: 'Play with you', note: 'Keep the beat. The crowd pays for what it likes', off: w ? `They want a rest: ${Host_span(w)}` : undefined, pick: () => start(true) }, h.bye('Only to say hello')]);
   };
-  h.spot('beat', [0, 0.58, 2.6], 'Keep the beat', () => { SHOW.hits.push(onBeat(SHOW.t, tune.gap)); c.audio.rap('drum', 1, 0.9); beat.value = 1; }, { reach: 5, when: () => on() && SHOW.join && SHOW.t < 26 });
+  h.spot('beat', [0, 0.58, 2.6], 'Keep the beat', () => { SHOW.hits.push(onBeat(SHOW.t, tune.gap)); c.audio.rap('drum', 1, 0.9); beat.value = 1; }, { reach: 5, when: () => on() && SHOW.join && SHOW.t < 26, first: () => true });
   h.each((dt, q) => {
     const goal = on() ? 1 : 0; show.value += (goal * (0.5 + 0.6 * beat.value) - show.value) * Math.min(1, dt * 5); beat.value *= Math.exp(-dt * 6); if (SHOW.t < 0 && SHOW.t > -5) { SHOW.t += dt; if (SHOW.t >= -0.05) SHOW.t = 0; return; } if (!on()) return;
     const was = SHOW.t; SHOW.t += dt; tune.tick(SHOW.t); if (Math.floor(SHOW.t / tune.gap) !== Math.floor(was / tune.gap)) beat.value = 1; const len = SHOW.join ? 27 : LEN;

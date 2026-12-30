@@ -103,7 +103,7 @@ export function reflexes(d: HallDeck, h: Host, at: readonly [number, number, num
     if (s.n >= 0) { if (s.lit) { s.t.push(Math.min(1.5, c.time - s.lit)); c.audio.chime(72, 0.5, 0.4); } else { s.t.push(1); c.audio.deny(); c.say('Too soon', 'That one counts as a whole second'); } if (++s.n >= 3) end(); else next(); return; }
     const w = h.wait('lab', every); if (w) return h.ask(who, title, `We cannot use you twice so soon, you have got good at it. Come back in ${Host.span(w)}.`, [h.bye('Very well')]);
     h.ask(who, title, 'It is quite safe. You look at the lamp. When it goes red, you press E. Three times. The quicker you are the more we pay, and pressing before it is lit counts as a whole second. Ready?', [{ label: 'Ready', pick: () => { c.talk.close(); s.rng = new Rng(hash32(h.of.seed, Math.floor(c.deals.p.clock))); s.n = 0; s.t = []; next(); c.say('Watch the lamp', 'Press E when it goes red'); } }, h.bye('Not today')]);
-  }, { reach: 1.9 });
+  }, { reach: 1.9, first: () => s.n >= 0 });
   h.each((dt, q) => { if (s.n < 0) return; if (!q.feet || Math.hypot(q.feet.x - at[0], q.feet.z - at[2]) > 3.2) { s.n = -1; B.visible = false; q.say('You have left the experiment', 'Nothing was written down'); return; } if (s.lit) { if (q.time - s.lit > 1.5) { s.t.push(1.5); if (++s.n >= 3) end(); else next(); } return; } s.wait -= dt; if (s.wait <= 0) { s.lit = q.time; B.visible = true; q.audio.blip(); } });
   return s;
 }

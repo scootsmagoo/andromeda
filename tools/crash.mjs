@@ -71,8 +71,8 @@ export default async (page, shot, base, args) => {
   if (part('wall')) {
     const r = await go('wall', async () => {
       const g = andromeda, C = g.cars; put(home[0], home[1]); await run(0.1); const w = solids((s) => s.ref.skin !== undefined && s.y1 - s.y0 > 16 && s.r > 7)[0], c = home[0].clone(), d = level(w.p.clone().sub(c), c), from = c.clone(); put(from, d, 30, 5); key('KeyW', true);
-      let deepest = 0, top = 0, jolt = 0, last = 30; await run(3, 1 / 30, () => { deepest = Math.max(deepest, deep()); top = Math.max(top, C.speed); jolt = Math.max(jolt, last - C.speed); last = C.speed; }); key('KeyW', false);
-      return { deepest, top: F(top), jolt: F(jolt), speed: F(C.speed), hp: F(C.at.hp), dents: { ...C.at.dents } };
+      let deepest = 0, top = 0, jolt = 0, last = 30; await run(3, 1 / 30, () => { const q = deep(); if (q > deepest) { deepest = q; window.DEEP = [F(C.speed), F(C.at.body.y), F(C.at.body.m[4]), F(C.at.pos.distanceTo(from))]; } top = Math.max(top, C.speed); jolt = Math.max(jolt, last - C.speed); last = C.speed; }); key('KeyW', false);
+      return { deepest, deep: window.DEEP, end: F(deep(), 3), skin: w.s.ref.skin, top: F(top), jolt: F(jolt), speed: F(C.speed), hp: F(C.at.hp), dents: { ...C.at.dents } };
     });
     ok('no corner in the wall', r.deepest < 0.12); ok('stopped hard', r.jolt > 12); ok('dented, and still going', r.hp < 100 && r.hp > 0 && r.dents.front + r.dents.left + r.dents.right > 0.1); await look('wall'); await look('wall-front', [2.6, 1.6, 4.6]);
   }
@@ -143,7 +143,7 @@ export default async (page, shot, base, args) => {
     // From the pavement, to see how they take it.
     const u = await go('sits up', async () => { const g = andromeda, C = g.cars, f = who, side = f.p.clone().normalize().cross(home[1]); if (!f.hit) return 'missed'; await until(() => f.hit?.stage === 'lie' || f.hit?.stage === 'sit', 8, eachF); const p = f.hit.pos.clone(); put(p.clone().addScaledVector(home[1], -7), home[1]); await run(0.2, 1 / 30, eachF); return [trail, F(p.distanceTo(f.p)), C.pile.falls.down.size]; });
     await look('lying', [-2.2, 1.9, 2.4], '() => who.hit?.pos ?? who.p'); await go('sitting', async () => { await until(() => who.hit?.stage === 'sit', 4, eachF); await run(1.9, 1 / 30, eachF); return [who.hit?.stage, toasts()]; }); await look('sitting', [-2, 1.5, 2.2], '() => who.hit?.pos ?? who.p');
-    const e = await go('walks it off', async () => { const t = await until(() => !who.hit, 40, eachF); return [t, trail]; });
+    const e = await go('walks it off', async () => { const t = await until(() => !who.hit, 40, eachF); return [t, trail, who.hit && { stage: who.hit.stage, dead: !!who.hit.dead, harm: F(who.hit.harm ?? 0), out: F(who.hit.out ?? 0) }]; });
     ok('thrown, lay, sat, got up, went on', ['fly', 'lie', 'sit', 'rise', 'back', 'none'].every((s) => e[1]?.includes(s)));
   }
   if (part('rail')) {
@@ -166,7 +166,7 @@ export default async (page, shot, base, args) => {
     await look('foot-hit', [-3.5, 1.8, 3.5]); ok('and being hit is noticed', h[0] > 1); await go('foot, up again', async () => { const g = andromeda; await run(4); return [g.mode, !!g.walker.dazed]; });
   }
   if (part('nudge')) {
-    const r = await go('nudge', async () => { const g = andromeda, W = g.walker; if (g.mode !== 'foot') { put(home[0], home[1]); await run(0.5); await tap('KeyE'); await run(1.5); } const f = [...g.locals.people.folk].filter((f) => f.here >= 1 && !f.hit && !f.sit && !f.rooted).sort((a, b) => a.p.distanceTo(W.pos) - b.p.distanceTo(W.pos))[0]; if (!f) return 'nobody'; const d = level(home[1], f.p); stand(f.p.clone().addScaledVector(d, -1.2), d); key('KeyW', true); let off = 0, near = 9; await run(0.8, 1 / 30, () => { if (f.hit) off = Math.max(off, Math.hypot(f.hit.off.x, f.hit.off.z)); near = Math.min(near, W.pos.distanceTo(f.hit?.pos ?? f.p)); }); key('KeyW', false); return [F(off), F(near)]; });
+    const r = await go('nudge', async () => { const g = andromeda, W = g.walker; if (g.mode !== 'foot') { put(home[0], home[1]); await run(0.5); await tap('KeyE'); await run(1.5); } const f = [...g.locals.people.folk].filter((f) => f.here >= 1 && !f.hit && !f.sit && !f.rooted).sort((a, b) => a.p.distanceTo(W.pos) - b.p.distanceTo(W.pos))[0]; if (!f) return 'nobody'; const d = level(home[1], f.p); stand(f.p.clone().addScaledVector(d, -1.2), d); key('KeyW', true); let off = 0, near = 9; await run(0.8, 1 / 30, () => { if (f.hit) off = Math.max(off, Math.hypot(f.hit.off.x, f.hit.off.z)); near = Math.min(near, W.pos.distanceTo(f.hit?.pos ?? f.p)); }); key('KeyW', false); return [F(off), F(near), Object.fromEntries(Object.entries(f).filter(([, v]) => typeof v !== 'object' && typeof v !== 'function')), f.hit?.stage]; });
     ok('they step aside', r[0] > 0.1); await look('nudge');
   }
   if (part('boom')) {

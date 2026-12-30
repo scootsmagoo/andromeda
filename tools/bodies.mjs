@@ -107,7 +107,7 @@ export default async (page, shot, base, args = []) => {
       let n = 0, over = 0, pairs = 0, near = 9, inside = 0, jump = 0, slide = 0, walked = 0; const jumps = [], last = new Map();
       for (let i = 0; i < 8; i++) { await snap(`${i * 2.5} s`); await run(2.5, 1 / 30, () => {
         n++; near = Math.min(near, gap()); const l = S.people.filter((p) => p.here > 0.9 && !p.hit && p.p.distanceTo(G.walker.pos) < 40);
-        for (const p of l) { const was = last.get(p); if (was) { const v = was.p.distanceTo(p.p) * 30; if (v > 6.5) { jump++; jumps.push([F(v), !!p.nerve, p.hit?.stage ?? '-', p.sit]); } if (v > 0.3) { walked++; const dir = p.p.clone().sub(was.p).normalize(); if (dir.dot(p.face) < 0.5) slide++; } } last.set(p, { p: p.p.clone() }); const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (!p.sit && h > p.p.length() - L.R + 0.4) inside++; }
+        for (const p of l) { if (p.aboard) { last.delete(p); continue; } const was = last.get(p); if (was) { const v = was.p.distanceTo(p.p) * 30; if (v > 6.5) { jump++; jumps.push([F(v), p.speed && F(p.speed), !!p.leash, !!p.nerve, p.hit?.stage ?? '-', p.sit]); } if (v > 0.3) { walked++; const dir = p.p.clone().sub(was.p).normalize(); if (dir.dot(p.face) < 0.5) slide++; } } last.set(p, { p: p.p.clone() }); const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (!p.sit && h > p.p.length() - L.R + 0.4) inside++; }
         if (n % 5 === 0) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { pairs++; if (l[a].p.distanceTo(l[b].p) < 0.33 && !l[a].sit && !l[b].sit) over++; }
       }); }
       CAM = null; return { near: F(near), over, pairs, inside, jump, jumps: jumps.slice(0, 6), slide, walked };

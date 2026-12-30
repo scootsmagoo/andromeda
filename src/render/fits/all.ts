@@ -8,6 +8,7 @@ import './thessil';
 import './kyth';
 import './unowned';
 import './homeware';
+import './rites';
 import './yard';
 import './harbour';
 import './bazaar';

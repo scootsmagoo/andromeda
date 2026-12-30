@@ -55,7 +55,10 @@ export function open(p: Plan, w: Wall, at: number, h: number, d: number, mind = 
   return !mind || !crowded(p, x, z, hx, hz);
 }
 /** Something already stands there. */
-export const crowded = (p: Plan, x: number, z: number, hx: number, hz: number, gap = 0) => p.out.some((f) => !AIR.test(f.k) && Math.abs(x - f.x) < size(f)[0] + hx + gap && Math.abs(z - f.z) < size(f)[1] + hz + gap);
+export const crowded = (p: Plan, x: number, z: number, hx: number, hz: number, gap = 0) => {
+  for (const f of p.out) { const dx = Math.abs(x - f.x), dz = Math.abs(z - f.z), far = f.hx + f.hz + gap; if (dx >= far + hx || dz >= far + hz) continue; const [a, b] = size(f); if (dx < a + hx + gap && dz < b + hz + gap && !AIR.test(f.k)) return true; }
+  return false;
+};
 /** Overhead, or underfoot. */
 const AIR = /\.(over|trim|flat|gate)\w*$|^(inlay|string)$/;
 export const size = (f: Fit): [number, number] => { const c = Math.abs(Math.cos(f.a)), s = Math.abs(Math.sin(f.a)); return [c * f.hx + s * f.hz, s * f.hx + c * f.hz]; };

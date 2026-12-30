@@ -48,7 +48,7 @@ export const RITE: Record<PeopleId, Rite> = {
   ithiri: { n: 8, r: 2.9, does: 'kite', look: 'along', turn: 1.5, small: true, mid: 'clap', watch: 5 },
   tessar: { n: 7, r: 2.6, does: 'clap', look: 'in', mid: 'trade', watch: 4 },
   nuumi: { n: 9, r: 2.8, does: 'clap', look: 'in', sit: 2, mid: 'tell', watch: 3 },
-  thessil: { n: 7, r: 2.4, does: 'tend', look: 'in', mid: 'tell', watch: 4 },
+  thessil: { n: 7, r: 2.4, does: 'tend', look: 'in', watch: 4 },
   kyth: { n: 12, r: 3.3, does: 'sway', look: 'along', turn: 0.8, watch: 3 },
   unowned: { n: 9, r: 1.5, does: 'drill', look: 'one way', watch: 4 },
 };
@@ -93,10 +93,14 @@ export function homely(o: Block, plan: readonly Fit[], people: PeopleId, heart: 
 }
 
 /** Where on a heart they do it: the open ground nearest the middle, with some room left round it. Metres out from there that are theirs. */
-export function gathering(o: Block, plan: readonly Fit[], people: PeopleId) { const at = ground(RITE[people].r + 1, (o.lot[0] + o.lot[1]) / 2, (o.lot[2] + o.lot[3]) / 2, stander(o, plan)); return at && { x: at[0], z: at[1], r: RITE[people].r + 0.8 }; }
+export function gathering(o: Block, plan: readonly Fit[], people: PeopleId) {
+  const mx = (o.lot[0] + o.lot[1]) / 2, mz = (o.lot[2] + o.lot[3]) / 2, at = ground(RITE[people].r + 1, mx, mz, stander(o, plan));
+  // Its front is towards the middle, as theirs is.
+  return at && { x: at[0], z: at[1], r: RITE[people].r + 0.8, a: Math.atan2(at[0] - mx, mz - at[1]) };
+}
 type Free = (x: number, z: number, r: number) => boolean;
 function ground(d: number, mx: number, mz: number, free: Free): [number, number] | null {
-  const fits = (x: number, z: number) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; if (!free(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.4) || !free(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, 0.4)) return false; } return free(x, z, 0.5); };
+  const fits = (x: number, z: number) => { if (!free(x, z, 0.5)) return false; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; if (!free(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.4) || !free(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, 0.4)) return false; } return true; };
   for (let i = 0; i < 700; i++) { const t = i * 2.39996, q = 7 + Math.sqrt(i / 700) * 42, x = mx + Math.cos(t) * q, z = mz + Math.sin(t) * q; if (fits(x, z)) return [x, z]; }
   return null;
 }

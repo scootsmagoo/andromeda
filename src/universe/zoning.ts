@@ -15,6 +15,8 @@ export type Civic =
   /** The middle of a people's quarter: their market, shrine or hearth. */ | 'heart';
 /** A people's own quarter. `r` in blocks from its heart, square corners cut. */
 export interface Enclave { key: number; people: PeopleId; name: string; face: number; cx: number; cy: number; r: number }
+/** Whose hands built a block, if not the town's own: only public buildings in a quarter keep the town's look. */
+export const folkOf = (o: { zone?: Zone | null }): PeopleId | null => (o.zone?.enclave && (!o.zone.civic || o.zone.civic === 'heart') ? o.zone.enclave.people : null);
 export interface Zone { enclave: Enclave | null; civic: Civic | null }
 /** A whole town, or one district of a city world. */
 export interface Scheme {

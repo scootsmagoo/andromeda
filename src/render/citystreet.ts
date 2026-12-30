@@ -4,7 +4,8 @@ import { Rng, hash32 } from '../core/rng';
 import type { Faction } from '../universe/civ';
 import { LAMPS, Skin, roadHalf, type Block, type CityLayout, type SkinId, type Vol } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
-import { onPath, streetPlan, type Fit } from '../universe/streetplan';
+import { folkOf } from '../universe/zoning';
+import { floorAt, onPath, streetPlan, type Fit } from '../universe/streetplan';
 import { PrismBag, type KitUniforms } from './citykit';
 import { CitySigns } from './citysigns';
 import type { TreeSpot } from './citytrees';
@@ -60,17 +61,17 @@ export class CityStreet {
     };
     const tree = (px: number, pz: number, s: number, k: number) => { const h = ground(px, pz); spots.push({ x: x + eu[0] * px + ev[0] * pz + o.dir[0] * h, y: y + eu[1] * px + ev[1] * pz + o.dir[1] * h, z: z + eu[2] * px + ev[2] * pz + o.dir[2] * h, s, seed: rng.seed(), k }); };
     const steel: Rgb = style === 'brass' ? [0.13, 0.085, 0.04] : style === 'organic' ? [0.09, 0.075, 0.05] : style === 'patched' ? [0.12, 0.1, 0.085] : [0.09, 0.095, 0.105], metal: Rgb = style === 'brass' ? [0.42, 0.24, 0.08] : style === 'patched' ? [0.22, 0.17, 0.13] : [0.32, 0.34, 0.36];
-    const warm = mixRgb(FIRE, light, 0.3), S = this.signs, d = new Draw(rng, look, box, soup, steel, metal, warm);
+    const warm = mixRgb(FIRE, folkOf(o) ? look.neon[0]! : light, 0.3), S = folkOf(o) ? this.signs.of(folkOf(o)!) : this.signs, d = new Draw(rng, look, box, soup, steel, metal, warm);
     const top = (f: Fit) => { const c = Math.abs(Math.cos(f.a)), s = Math.abs(Math.sin(f.a)), a = c * f.hx + s * f.hz, b = s * f.hx + c * f.hz; return Math.max(ground(f.x - a, f.z - b), ground(f.x + a, f.z - b), ground(f.x - a, f.z + b), ground(f.x + a, f.z + b)); };
 
     // ---- Lamps, and what hangs from them
-    const poorly = style === 'patched' || look.temper === 'works', strung = look.temper === 'neon' || look.temper === 'market' || look.temper === 'old' ? 0.5 : 0.2;
+    const folk = folkOf(o), post = folk ? FITS['lamp.' + folk] : undefined, poorly = !folk && (style === 'patched' || look.temper === 'works'), strung = look.temper === 'neon' || look.temper === 'market' || look.temper === 'old' ? 0.5 : 0.2;
     for (let side = 0; side < 4; side++) {
       const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, len = along ? lv : lu, W = along ? lu : lv, w = roadHalf(line), off = s * (W / 2 - w - 0.8);
       const a = along ? Math.atan2(-s, 0) : Math.atan2(0, s), h = w > 8 ? 9 : 6.4;
       // A whole stretch of street is hung with the same thing, and only once: by the block on its low side.
       const hr = new Rng(hash32(line, crossA >> 1, along ? 1 : 2, o.face)), far = along ? [o.cx + 1, o.cy] as const : [o.cx, o.cy + 1] as const;
-      const hung = w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = w > 8 && hr.chance(0.75) && look.temper !== 'works', cloth = hr.pick(look.cloth);
+      const hung = !folk && w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = !folk && w > 8 && hr.chance(0.75) && look.temper !== 'works', cloth = hr.pick(look.cloth);
       let last: [number, number] | null = null;
       for (const [li, f] of LAMPS.entries()) {
         const p = (f - 0.5) * len;
@@ -78,8 +79,8 @@ export class CityStreet {
         const px = along ? off : p, pz = along ? p : off;
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
-        d.lamp(style, h, w > 8);
-        soup.glow(0, h - 0.9, 1.05, warm, 11, 17, 0);
+        if (post) post(d, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: 0, solid: false }, S); else d.lamp(style, h, w > 8);
+        soup.glow(0, h - 0.9, 1.05, folk ? look.neon[0]! : warm, 11, 17, 0);
         if (banner) { soup.use(Mat.Cloth, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
         cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
         if (hung) {
@@ -117,7 +118,7 @@ export class CityStreet {
     for (const [fi, f] of plan.entries()) {
       const v0 = soup.points, b0 = bag.mark(), t0 = spots.length;
       const flat = f.k === 'pool' || f.k === 'lawn' || f.k === 'mat' || f.k === 'inlay' || f.k === 'board8' || f.k === 'bed' || f.k === 'stage' || f.k === 'pavilion';
-      at(f.x, f.z, f.a, flat ? top(f) : undefined);
+      at(f.x, f.z, f.a, flat ? top(f) : folk ? Math.max(ground(f.x, f.z), floorAt(o, f.x, f.z)) : undefined);
       d.r = new Rng(f.s);
       if (f.k === 'tree') {
         const kerb = f.t === 0.1, park = o.kind === 'park';
@@ -143,7 +144,7 @@ export class CityStreet {
     // ---- Buildings: shop fronts, doors, balconies, roofs
     const pal = tint;
     for (const v of o.vols) {
-      if (v.whole || v.site) continue;
+      if (v.whole || v.site || v.skin >= Skin.Scales) continue;
       if (v.skin === Skin.Metal || v.skin === Skin.Solid || v.skin === Skin.Crystal || v.skin === Skin.Green || v.skin === Skin.Water || v.skin === Skin.Hedge || v.skin === Skin.Wood || v.skin === Skin.Cloth || v.skin === Skin.Board || v.skin === Skin.Lamp) {
         // Spires have plinths: people still trade at their feet.
         if (!(v.skin === Skin.Solid && v.b <= 0 && v.t < 2 && v.hx > 9 && o.kind === 'built')) continue;
@@ -211,7 +212,8 @@ export class CityStreet {
     soup.block(0, 0, 0, X, Z, [0, 1, 0]);
     const steel: Rgb = style === 'brass' ? [0.13, 0.085, 0.04] : style === 'organic' ? [0.09, 0.075, 0.05] : style === 'patched' ? [0.12, 0.1, 0.085] : [0.09, 0.095, 0.105], metal: Rgb = style === 'brass' ? [0.42, 0.24, 0.08] : style === 'patched' ? [0.22, 0.17, 0.13] : [0.32, 0.34, 0.36];
     const d = new Draw(new Rng(f.s), look, (lx, lz, hx, hz, b, t, skin, c, n = 4, taper = 1, w = 0) => bag.add(lx, 0, -lz, X, hx, Z, hz, Math.max(b, -0.05), t, n, taper, skin, rng.seed(), c[0], c[1], c[2], skin === Skin.Lamp ? 0.4 : w), soup, steel, metal, lamp ? dim(mixRgb(FIRE, light, 0.3), 0.12) : mixRgb(FIRE, light, 0.3));
-    if (f.k === 'lamp') d.lamp(style, f.t, f.t > 8); else if (f.k === 'sign') d.wayfinder(this.signs, f, null); else put(d, f, this.signs);
+    const folk = folkOf(o), post = folk ? FITS['lamp.' + folk] : undefined;
+    if (f.k === 'lamp' && post && lamp && f.s === -1) post(d, { ...f, hx: f.t > 8 ? 1 : 0 }, this.signs); else if (f.k === 'lamp') d.lamp(style, f.t, f.t > 8); else if (f.k === 'sign') d.wayfinder(this.signs, f, null); else put(d, f, folk ? this.signs.of(folk) : this.signs);
     return { soup, bag };
   }
 
@@ -283,11 +285,11 @@ type Box = (lx: number, lz: number, hx: number, hz: number, b: number, t: number
 
 /** Draws one thing at a time in whatever frame has been set. Every method named after a kind of fitting draws that kind. */
 export class Draw {
-  constructor(public r: Rng, readonly look: CityLook, private box: Box, readonly g: Soup, readonly steel: Rgb, readonly brass: Rgb, readonly warm: Rgb) {}
+  constructor(public r: Rng, readonly look: CityLook, readonly box: Box, readonly g: Soup, readonly steel: Rgb, readonly brass: Rgb, readonly warm: Rgb) {}
   metal(c: Rgb = this.steel) { this.g.use(Mat.Metal, c); }
-  private plain(c: Rgb) { this.g.use(Mat.Plain, c); }
-  private cloth() { return this.r.pick(this.look.cloth); }
-  private neon() { return this.r.pick(this.look.neon); }
+  plain(c: Rgb) { this.g.use(Mat.Plain, c); }
+  cloth() { return this.r.pick(this.look.cloth); }
+  neon() { return this.r.pick(this.look.neon); }
 
   lamp(style: string, h: number, wide: boolean) {
     const { g, box, steel, warm } = this;
@@ -357,7 +359,7 @@ export class Draw {
       else { this.plain(WOOD); for (const q of [-0.3, 0.3]) g.rod(lx + q, 0, 0.3, lx + q, 0.45, 0.3, 0.02, 0.02, 3); box(lx, 0.3, 0.42, 0.18, 0.42, 0.47, Skin.Wood, WOOD); }
     }
   }
-  private goods(x: number, y: number, z: number, w: number, d: number, n: number) { const { g, r } = this; for (let i = 0; i < n; i++) { this.plain(dim(r.pick(GOODS), r.range(0.8, 1.2))); g.bulb(x + ((i + 0.5) / n - 0.5) * 2 * w, y, z + r.range(-1, 1) * d, r.range(0.09, 0.14)); } }
+  goods(x: number, y: number, z: number, w: number, d: number, n: number) { const { g, r } = this; for (let i = 0; i < n; i++) { this.plain(dim(r.pick(GOODS), r.range(0.8, 1.2))); g.bulb(x + ((i + 0.5) / n - 0.5) * 2 * w, y, z + r.range(-1, 1) * d, r.range(0.09, 0.14)); } }
   entrance(w: number, street: boolean) {
     const { g, r, box, warm } = this, c = this.cloth(), k = r.next(), q = Math.min(1.5, w * 0.5);
     box(0, 0.2, q + 0.25, 0.3, -0.4, 0.14, Skin.Solid, STONE); 
@@ -428,7 +430,7 @@ export class Draw {
     for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * 1.8 * w; if (r.chance(0.55)) this.flowers(x, 0.72, 0, r.range(0.35, 0.5), r.range(0.24, 0.4)); else { g.use(Mat.Leaf, dim(LEAF, r.range(0.8, 1.3))); g.turned(x, 0.5, 0, [[0.05, 0], [0.32, 0.25], [0.24, 0.7], [0, r.range(0.9, 1.5)]], 6); } }
   }
   /** A rim and two spokes, flat: turned 0 it rolls along z, a quarter turn along x. */
-  private wheel(x: number, y: number, z: number, R: number, a: number) {
+  wheel(x: number, y: number, z: number, R: number, a: number) {
     const { g } = this, c = Math.cos(a), s = Math.sin(a), n = 9, P = (i: number, k: number) => { const t = (i / n) * 6.2832; return g.v(x + Math.cos(t) * k * s, y + Math.sin(t) * k, z + Math.cos(t) * k * c, c, 0, s); };
     this.metal(DARK);
     for (let i = 0; i < n; i++) { const p = P(i, R), q = P(i + 1, R), u = P(i + 1, R * 0.8), v = P(i, R * 0.8); g.tri(p, q, u); g.tri(p, u, v); }
@@ -486,7 +488,7 @@ export class Draw {
     const c = this.cloth(); g.use(Mat.Cloth, c, this.r.chance(0.5) ? c : CREAM, 0.6); this.metal(); g.rod(-1.4, 0.7, 0, -1.4, 2.5, 0, 0.022); g.use(Mat.Cloth, c, CREAM, 0.6); g.parasol(-1.4, 2.2, 0, 1.15, 0.45);
   }
   /** Seat, back and legs; `a` turns its front. */
-  private chair(x: number, z: number, a: number) {
+  chair(x: number, z: number, a: number) {
     const { g } = this, c = Math.cos(a), s = Math.sin(a), P = (lx: number, y: number, lz: number) => [x + lx * c - lz * s, y, z + lx * s + lz * c] as const;
     this.plain(dim(this.look.cloth[0]!, 0.45)); g.quad(...P(-0.2, 0.45, -0.2), ...P(0.2, 0.45, -0.2), ...P(0.2, 0.45, 0.2), ...P(-0.2, 0.45, 0.2)); g.quad(...P(-0.2, 0.9, -0.26), ...P(0.2, 0.9, -0.26), ...P(0.2, 0.55, -0.21), ...P(-0.2, 0.55, -0.21));
     this.metal(); for (const [i, j] of [[-0.18, -0.2], [0.18, -0.2], [0.18, 0.2], [-0.18, 0.2]] as const) g.rod(...P(i, 0, j * 1.15), ...P(i, j < 0 ? 0.88 : 0.45, j * (j < 0 ? 1.25 : 1)), 0.014, 0.014, 3);

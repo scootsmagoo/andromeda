@@ -23,7 +23,7 @@ export class PrismSheet {
    * `state` as in cityruin.ts.
    */
   put(v: Vol, px: number, py: number, pz: number, X: V3, Z: V3, tone: V3, lo: number, hi: number, burn: number, state: number, y0 = v.b, y1 = v.t) {
-    const s = v.n === 4 ? 0 : v.n === 6 ? 1 : v.n === 8 ? 2 : 3, i = this.n[s]!++ * N;
+    const s = v.n === 4 || v.n === 5 ? 0 : v.n === 6 ? 1 : v.n === 8 ? 2 : 3, i = this.n[s]!++ * N;
     let a = this.data[s]!;
     if (i + N > a.length) { const b = new Float32Array(a.length * 2); b.set(a); this.data[s] = a = b; }
     a[i] = px; a[i + 1] = py; a[i + 2] = pz; a[i + 3] = y0;

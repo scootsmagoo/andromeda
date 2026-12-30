@@ -22,7 +22,7 @@ type Ink = CanvasRenderingContext2D;
 
 /** Outline of a prism seen from above. */
 function outline(c: Ink, v: Vol, dx = 0, dz = 0) {
-  if (v.n === 4) return c.rect(v.x - v.hx + dx, v.z - v.hz + dz, v.hx * 2, v.hz * 2);
+  if (v.n === 4 || v.n === 5) return c.rect(v.x - v.hx + dx, v.z - v.hz + dz, v.hx * 2, v.hz * 2);
   if (v.n > 8) { c.moveTo(v.x + v.hx + dx, v.z + dz); return c.ellipse(v.x + dx, v.z + dz, v.hx, v.hz, 0, 0, 6.2832); }
   const k = 1 / Math.cos(Math.PI / v.n);
   for (let i = 0; i < v.n; i++) { const a = ((i + 0.5) / v.n) * 6.2832, x = v.x + Math.cos(a) * v.hx * k + dx, z = v.z + Math.sin(a) * v.hz * k + dz; if (i) c.lineTo(x, z); else c.moveTo(x, z); }

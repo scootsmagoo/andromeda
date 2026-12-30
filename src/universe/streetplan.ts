@@ -38,6 +38,12 @@ const EXTRA: Record<CityLook['temper'], Mix> = {
   neon: [['vent', 1.4], ['kiosk', 1.5], ['parklet', 1.4]], old: [['parklet', 2.4], ['post', 1.2], ['bench', 1], ['planter', 1.4]], grand: [['planter', 2], ['bench', 1.4], ['shelter', 1]],
 };
 
+/** Height of the deck or paving a quarter has laid at a spot, over the block's own ground. */
+export function floorAt(o: Block, x: number, z: number): number {
+  let h = 0;
+  if (o.zone?.enclave) for (const v of o.vols) if (v.t < 1.5 && v.t > h && v.b <= h + 0.6 && Math.abs(x - v.x) <= v.hx && Math.abs(z - v.z) <= v.hz) h = v.t;
+  return h;
+}
 /** Angle whose front looks along a direction. */
 const toward = (dx: number, dz: number) => Math.atan2(-dx, dz);
 

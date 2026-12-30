@@ -4,6 +4,7 @@ import { Rng } from '../core/rng';
 import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
 import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../universe/citylayout';
 import { dirToFace } from '../universe/cubesphere';
+import { folkOf } from '../universe/zoning';
 import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
@@ -272,7 +273,8 @@ export class City {
   }
 
   private tint(o: Block, v: Vol): Rgb {
-    const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, r = new Rng(v.seed ^ 0x33);
+    if (v.hue) return v.hue;
+    const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, folk = folkOf(o), r = new Rng(v.seed ^ 0x33);
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));
     if (v.skin === Skin.Board || v.skin === Skin.Sign) return r.pick(this.layout.look(o).neon);
@@ -280,14 +282,14 @@ export class City {
     if (v.skin === Skin.Water) return [0.03, 0.07, 0.08];
     if (v.skin === Skin.Hedge || v.skin === Skin.Green) return [0.04, 0.075, 0.022];
     if (v.skin === Skin.Solid && o.kind !== 'landmark') {
-      const k = r.range(0.6, 0.95);
-      return [pal.plain[0] * k, pal.plain[1] * k, pal.plain[2] * k];
+      const k = r.range(0.6, 0.95), q = folk ? walls[walls.length - 1]! : pal.plain;
+      return [q[0] * k, q[1] * k, q[2] * k];
     }
     // Landmarks are built of the best the town could get: paler, and all of a piece.
     if (o.kind === 'landmark') { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
     // Neighbours in a block share a taste. Some of every town is plain stone, which lets its own colours sing.
     const taste = new Rng(o.key), a = taste.pick(walls), raw = r.chance(0.5) ? a : r.pick(walls), k = r.range(0.66, 1), grey = (raw[0] + raw[1] + raw[2]) / 3;
-    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], r.chance(0.3) ? r.range(0.5, 0.8) : 0.22);
+    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], folk ? 0.05 : r.chance(0.3) ? r.range(0.5, 0.8) : 0.22);
     if (v.skin === Skin.Wood) { const w = r.range(0.7, 1.15), d = r.next(); return [lerp(0.15, 0.24, d) * w, lerp(0.075, 0.085, d) * w, lerp(0.05, 0.045, d) * w]; }
     if (v.skin === Skin.Brick) return mixRgb([c[0] * k, c[1] * k, c[2] * k], [0.3, 0.13, 0.08], 0.45);
     return [c[0] * k, c[1] * k, c[2] * k];

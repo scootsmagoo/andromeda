@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
 import { CITY_GLSL } from './citypaint';
+import { FOLK_GLSL } from './cityfolk';
 import { RUIN_FRAG, RUIN_VERT } from './cityruin';
 import { patchLit, type LitUniforms } from './lit';
 
@@ -42,6 +43,7 @@ void cityVert() {
   float sides = floor(aS.z / 32.0), skin = aS.z - sides * 32.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
   vec3 X = aX.xyz, Z = aZ.xyz, U = normalize(cross(X, Z));
   float hx = aX.w, hz = aZ.w;
+  bool ridge = sides == 5.0, wide = aX.w > aZ.w; if (ridge) sides = 4.0;
   float dist = length((modelViewMatrix * vec4(aPos.xyz, 1.0)).xyz);
   float k = 1.0 - smoothstep(uReach.x, uReach.y, dist);
   // Far buildings settle into the painted ground; small fittings just shrink.
@@ -50,12 +52,12 @@ void cityVert() {
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
-  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0;
+  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0 || skin == 20.0 || skin == 21.0 || skin == 27.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   bool under = lev > 6.5;
 ${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
   float tp = mix(1.0, aS.y, ruin ? clamp((y - aPos.w) / full, 0.0, 1.0) : lev < 0.5 || under ? 0.0 : 1.0);
-  vec2 h = vec2(hx, hz) * tp;
+  vec2 h = vec2(hx, hz) * (ridge ? (wide ? vec2(1.0, tp) : vec2(tp, 1.0)) : vec2(tp));
   if (deck) h += (y1 - y) * 2.0;
   vec2 hw = h;
   if (lev > 1.5 && !under) h -= torn > 0.0 ? (lev < 2.5 || aV.w > 1.5 ? min(vec2(0.3), h * 0.3) : vec2(0.0)) : vec2(lip > 0.0 ? 0.42 : 0.0);
@@ -66,6 +68,7 @@ ${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
   float s = dot(X, Z); vec3 Xd = normalize(X - Z * s), Zd = normalize(Z - X * s);
   vec3 side = normalize(Xd * (n.x / hx) + Zd * (n.y / hz));
   float lean = deck ? 2.0 : (1.0 - aS.y) * min(hx, hz) / max(y1 - y0, 0.1);
+  if (ridge) lean *= abs(wide ? n.y : n.x);
   cvN = aV.w < 0.5 ? normalize(side + U * lean) : aV.w < 1.5 ? U : aV.w > 2.5 ? -U : -side;
   cvT = normalize(cross(U, side));
   vF = vec4(sides > 12.0 ? th * 0.5 * (hw.x + hw.y) : tan(d) * run, uGrow > 0.5 ? y / max(k, 0.01) : y, sides > 12.0 ? 1e4 : tan(st * 0.5) * run, aV.w);
@@ -91,8 +94,9 @@ float rooms(vec2 id, float seed, float share, float lod) {
 }
 ${FACADE_GLSL}
 ${RUIN_FRAG}
+${FOLK_GLSL}
 void skinBody(vec3 vp, vec3 N) {
-  float sides = floor(vI.y / 32.0); int sk = int(vI.y - sides * 32.0 + 0.5); float seed = vI.x, y = vF.y, u = vF.x;
+  float sides = floor(vI.y / 32.0); int sk = int(vI.y - sides * 32.0 + 0.5); if (sides == 5.0) sides = 4.0; float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
   float fp = 0.5 * (max(fw.x, fw.y) + sqrt(fw.x * fw.y)), dist = length(vp);
   vec3 q = vp - uPC, up = normalize(q); float mu = dot(up, uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu);
@@ -145,6 +149,7 @@ void skinBody(vec3 vp, vec3 N) {
   gSun = mix(1.0, smoothstep(-8.0, 10.0, y - vT.w + 32.0 * te), smoothstep(70.0, 220.0, dist) * 0.9);
   float ao = mix(0.62, 1.0, smoothstep(0.0, max(6.0, vT.w * 0.85), ab)); 
 
+  if (sk >= 20) { folkSkin(sk, top, u, y, H, seed, fw, fp, near, night, ao, sides, V, N, T, up, d0, d1, d2); return; }
   if (sk == 17) {
     // Lit board: pictures on the broad sides, a frame round them, dots when you stand close.
     vec2 hs = vec2(vF.z, (H - vG.z) * 0.5), p = vec2(u, y - vG.z - hs.y); gAlb = vec3(0.035); gRo = 0.5; float broad = max(vI.z, vI.w); if (top || vF.z < min(broad * 0.5, 0.7)) return;
@@ -452,7 +457,7 @@ export class PrismBag {
   }
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
-    this.lists[n === 4 || n === 6 || n === 8 ? n : 24].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
+    this.lists[n === 5 ? 4 : n === 4 || n === 6 || n === 8 ? n : 24].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */
   meshes(m: Kit, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {

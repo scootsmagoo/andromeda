@@ -1,5 +1,5 @@
 import type { Vec3 } from '../core/math';
-import type { Block, Vol } from './cityvol';
+import { RIDGE, taperX, taperZ, type Block, type Vol } from './cityvol';
 import type { CityLayout } from './citylayout';
 
 /**
@@ -12,13 +12,13 @@ export function gapTo(v: Vol, x: number, y: number, z: number, out?: Vec3): numb
   const dx = x - v.x, dz = z - v.z, h = v.t - v.b, up = y - v.t, down = v.b - y;
   let g = up > down ? up : down, nx = 0, ny = up > down ? 1 : -1, nz = 0;
   // Sides lean in as the prism narrows.
-  const lean = ((1 - v.taper) * Math.min(v.hx, v.hz)) / h, L = Math.sqrt(1 + lean * lean), k = 1 - (1 - v.taper) * Math.min(1, Math.max(0, (y - v.b) / h));
-  const hx = Math.max(v.hx * k, 1e-3), hz = Math.max(v.hz * k, 1e-3);
+  const lean = ((1 - v.taper) * Math.min(v.hx, v.hz)) / h, L = Math.sqrt(1 + lean * lean), k = Math.min(1, Math.max(0, (y - v.b) / h)), sides = v.n === RIDGE ? 4 : v.n;
+  const hx = Math.max(v.hx * taperX(v, k), 1e-3), hz = Math.max(v.hz * taperZ(v, k), 1e-3);
   if (v.n > 8) {
     const d = ((Math.hypot(dx / hx, dz / hz) - 1) * Math.min(hx, hz)) / L;
     if (d > g) { const l = Math.hypot(dx / hx / hx, dz / hz / hz) || 1; g = d; nx = dx / hx / hx / l / L; nz = dz / hz / hz / l / L; ny = lean / L; }
-  } else for (let i = 0; i < v.n; i++) {
-    const a = (i / v.n) * 6.283185307, c = Math.cos(a) / hx, s = Math.sin(a) / hz, m = Math.hypot(c, s), d = ((dx * c + dz * s - 1) / m) / L;
+  } else for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * 6.283185307, c = Math.cos(a) / hx, s = Math.sin(a) / hz, m = Math.hypot(c, s), d = ((dx * c + dz * s - 1) / m) / L;
     if (d > g) { g = d; nx = c / m / L; nz = s / m / L; ny = lean / L; }
   }
   if (out) { out[0] = nx; out[1] = ny; out[2] = nz; }

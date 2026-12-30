@@ -4,14 +4,15 @@ import type { HullStyle } from './civ';
 import { build, mega, plaza } from './cityforms';
 import { civicForm } from './civic';
 import { FORMS } from './enclave';
-import { Zoning, type Scheme, type Zone } from './zoning';
+import { PEOPLES, PEOPLE_IDS } from './peoples';
+import { Zoning, folkOf, type Scheme, type Zone } from './zoning';
 import { cityLook, type CityLook, type Temper } from './citylook';
-import { Skin, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
+import { RIDGE, Skin, taperX, taperZ, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
 import { heapsAt, merge, ruin, type Wreck } from './wreck';
 import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
-import { streetSolids, type Solid } from './streetplan';
+import { floorAt, streetSolids, type Solid } from './streetplan';
 import type { CitySite, Terrain } from './terrain';
 
 /**
@@ -150,8 +151,18 @@ export class CityLayout {
   private claimed(face: number, cx: number, cy: number, s: { kind: BlockKind; site: CitySite | null }): Zone | null { return s.kind === 'built' ? this.zoning.zone(face, cx, cy, s.site) : null; }
 
   private looks = new Map<number, CityLook>();
+  private folks = new Map<number, CityLook>();
   /** The taste of the town a block belongs to, or of its district on a city world. */
-  look(o: { face: number; cx: number; cy: number; site: CitySite | null }): CityLook {
+  look(o: { face: number; cx: number; cy: number; site: CitySite | null; zone?: Zone | null }): CityLook {
+    const folk = folkOf(o);
+    if (folk) {
+      // Same town, other people: their walls, their cloth, their lamps.
+      const t = this.look({ face: o.face, cx: o.cx, cy: o.cy, site: o.site }), at = t.seed * 16 + PEOPLE_IDS.indexOf(folk), had = this.folks.get(at), P = PEOPLES[folk];
+      if (had) return had;
+      const l: CityLook = { ...t, walls: [...P.walls], cloth: [...P.cloth], neon: [...P.light], lively: Math.max(t.lively, 0.8) };
+      this.folks.set(at, l);
+      return l;
+    }
     const k = o.site ? o.site.seed : cellHash(o.face + 120, o.cx >> 5, o.cy >> 5, this.N);
     let l = this.looks.get(k);
     if (!l) {
@@ -467,7 +478,7 @@ export class CityLayout {
       if (v.b > Math.max(top, 0) + 0.6 || v.t <= top) continue;
       const g = reach(v, px, pz);
       if (g > 1) continue;
-      const h = v.taper >= 1 || g <= v.taper ? v.t : v.b + ((1 - g) / (1 - v.taper)) * (v.t - v.b);
+      const q = v.n === RIDGE ? (v.hx > v.hz ? Math.abs(pz - v.z) / v.hz : Math.abs(px - v.x) / v.hx) : g, h = v.taper >= 1 || q <= v.taper ? v.t : v.b + ((1 - q) / (1 - v.taper)) * (v.t - v.b);
       if (h > top) top = h;
     }
     if (o.ruins) for (const q of o.ruins) if (q.heaps.length) {
@@ -483,7 +494,7 @@ export class CityLayout {
     let l = this.solids.get(o);
     if (!l) {
       const d: Vec3 = [0, 0, 0];
-      l = o.kind === 'port' || o.kind === 'quarter' ? [] : streetSolids(o, this.look(o), this.style).map((f) => { this.at(o, f.x, f.z, d); const b = this.terrain.height(d[0], d[1], d[2]) - o.ground; return { ...f, b: b - 0.3, t: b + f.t }; });
+      l = o.kind === 'port' || o.kind === 'quarter' ? [] : streetSolids(o, this.look(o), this.style).map((f) => { this.at(o, f.x, f.z, d); const b = Math.max(this.terrain.height(d[0], d[1], d[2]) - o.ground, floorAt(o, f.x, f.z)); return { ...f, b: b - 0.3, t: b + f.t }; });
       this.solids.set(o, l);
     }
     return l;
@@ -500,8 +511,8 @@ export class CityLayout {
       let moved = false;
       for (const v of o.vols) {
         if (v.t <= y + 0.6 || v.b > y + 2.2) continue;
-        const k = v.taper === 1 ? 1 : lerp(1, v.taper, saturate((y + 1 - v.b) / (v.t - v.b)));
-        const hx = v.hx * k, hz = v.hz * k, dx = px - v.x, dz = pz - v.z;
+        const k = v.taper === 1 ? 0 : saturate((y + 1 - v.b) / (v.t - v.b));
+        const hx = v.hx * taperX(v, k), hz = v.hz * taperZ(v, k), sides = v.n === RIDGE ? 4 : v.n, dx = px - v.x, dz = pz - v.z;
         if (Math.abs(dx) > hx * 1.2 + radius || Math.abs(dz) > hz * 1.2 + radius) continue;
         // The nearest side that still has the circle behind it.
         let best = Infinity, nx = 0, nz = 0;
@@ -510,8 +521,8 @@ export class CityLayout {
           best = e + radius - l;
           nx = dx / l;
           nz = dz / l;
-        } else for (let i = 0; i < v.n; i++) {
-          const a = (i / v.n) * 6.283185307, c = Math.cos(a) / hx, s = Math.sin(a) / hz, m = Math.hypot(c, s);
+        } else for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * 6.283185307, c = Math.cos(a) / hx, s = Math.sin(a) / hz, m = Math.hypot(c, s);
           const d = (1 - dx * c - dz * s) / m + radius;
           if (d < best) { best = d; nx = c / m; nz = s / m; }
         }
@@ -662,7 +673,7 @@ export const domeHeight = (c: { radius: number }) => 40 + c.radius * 0.3;
 /** Position inside a prism's base as a fraction of the way to its wall. */
 function reach(v: Vol, px: number, pz: number): number {
   const x = Math.abs(px - v.x) / v.hx, z = Math.abs(pz - v.z) / v.hz;
-  if (v.n === 4) return Math.max(x, z);
+  if (v.n === 4 || v.n === RIDGE) return Math.max(x, z);
   if (v.n === 6) return Math.max(x, x * 0.5 + z * S60);
   if (v.n === 8) return Math.max(x, z, (x + z) * Math.SQRT1_2);
   return Math.sqrt(x * x + z * z);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { HullStyle } from '../universe/civ';
+import { PEOPLE_IDS, type PeopleId } from '../universe/peoples';
 
 /**
  * Every written thing in a town, on one sheet drawn once. Red is lettering, green ornament, blue the
@@ -61,6 +62,14 @@ export class CitySigns {
     this.plain = cell(200, 840, 16, 16);
   }
 
+  private own = new Map<PeopleId, CitySigns>();
+  /** The same sheet as a people's quarter uses it: over a door there, the name is in their own hand. */
+  of(p: PeopleId): CitySigns {
+    let s = this.own.get(p);
+    if (!s) { s = Object.create(this, { shops: { value: Array.from({ length: 6 }, (_, i) => ({ name: '', trade: TRADES[(i * 5 + PEOPLE_IDS.indexOf(p)) % TRADES.length]!, cell: cell(...folkCell(PEOPLE_IDS.indexOf(p) * 6 + i), 512, 64) })) } }) as CitySigns; this.own.set(p, s); }
+    return s;
+  }
+
   *draw(): Generator<void, void> {
     const g = this.c.getContext('2d')!;
     g.setTransform(this.size / S, 0, 0, this.size / S, 0, 0);
@@ -92,6 +101,18 @@ export class CitySigns {
     g.beginPath(); g.arc(0, 0, rim, 0, 6.3); g.stroke();
     for (let i = 0; i < n; i++) { g.rotate(6.2832 / n); g.beginPath(); if (n % 2) { g.moveTo(0, -10); g.lineTo(9, -rim + 2); g.lineTo(-9, -rim + 2); } else g.arc(0, -rim - 8, 7, 0, 6.3); g.fill(); }
     g.restore();
+    for (const [k, p] of PEOPLE_IDS.entries()) {
+      const own = script(HAND[p], new Rng(0x51 + k * 977)), q = new Rng(this.seed ^ (k * 7919 + 5)), soft = HAND[p] === 'organic' || HAND[p] === 'clean';
+      for (let i = 0; i < 6; i++) {
+        const [x, y] = folkCell(k * 6 + i), n = q.int(5, 9), w = 512 - 90, step = Math.min(44, w / n);
+        g.save(); g.beginPath(); g.rect(x, y, 512, 64); g.clip(); g.strokeStyle = g.fillStyle = INK; g.lineWidth = 5.5; g.lineCap = soft ? 'round' : 'butt'; g.lineJoin = soft ? 'round' : 'miter';
+        for (let j = 0; j < n; j++) own[Math.floor(q.next() * own.length)]!(g, x + 256 + (j - n / 2) * step, y + 14, 36);
+        g.strokeStyle = g.fillStyle = ORN; g.lineWidth = 3;
+        for (const e of [-1, 1]) { const cx = x + 256 + e * (n * step * 0.5 + 34); g.beginPath(); if (k % 4 === 0) { for (let t = 0; t < 3; t++) { g.moveTo(cx - 16, y + 22 + t * 10); g.quadraticCurveTo(cx - 8, y + 14 + t * 10, cx, y + 22 + t * 10); g.quadraticCurveTo(cx + 8, y + 30 + t * 10, cx + 16, y + 22 + t * 10); } } else if (k % 4 === 1) { g.rect(cx - 12, y + 20, 24, 24); g.rect(cx - 5, y + 27, 10, 10); } else if (k % 4 === 2) { g.moveTo(cx - 14, y + 46); g.lineTo(cx, y + 18); g.lineTo(cx + 14, y + 46); g.moveTo(cx - 8, y + 46); g.lineTo(cx, y + 30); g.lineTo(cx + 8, y + 46); } else for (let t = 0; t < 7; t++) { const a = t * 1.0472; g.lineTo(cx + Math.cos(a) * 14, y + 32 + Math.sin(a) * 14); } g.stroke(); }
+        g.restore();
+      }
+      yield;
+    }
     this.tex.needsUpdate = true;
   }
   /** Once the game's typeface has arrived, letters are drawn again with it. */
@@ -101,6 +122,10 @@ export class CitySigns {
   dispose() { this.dead = true; this.tex.dispose(); this.c.width = this.c.height = 1; }
 }
 
+const TRADES: readonly Trade[] = ['fish', 'cog', 'bowl', 'lamp', 'leaf', 'cup', 'flask', 'key', 'blades', 'star', 'loaf'];
+/** Whose letters look like whose. */
+const HAND: Record<PeopleId, HullStyle> = { veshi: 'organic', korrum: 'patched', ithiri: 'crystal', tessar: 'brass', nuumi: 'clean', thessil: 'organic', kyth: 'patched', unowned: 'clean' };
+const folkCell = (i: number): [number, number] => [(i % 4) * 512, 1024 + Math.floor(i / 4) * 64];
 const cell = (x: number, y: number, w: number, h: number): Cell => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
 
 type Ctx = CanvasRenderingContext2D;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../core/math';
-import { LAMPS, Skin, roadHalf, type Block, type CityLayout } from '../universe/citylayout';
-import { streetPlan, type Fit, type FitKind } from '../universe/streetplan';
+import { LAMPS, RIDGE, Skin, roadHalf, type Block, type CityLayout } from '../universe/citylayout';
+import { floorAt, streetPlan, type Fit, type FitKind } from '../universe/streetplan';
 import { lampId, thingId } from '../universe/kerbs';
 import { outline, solid, type Solid } from './crash';
 
@@ -35,7 +35,7 @@ export const lampHeight = (line: number) => (roadHalf(line) > 8 ? 9 : 6.4);
 
 /** Everything a block has standing about on its pavements that a car can meet. Lamps are not in the plan: they go by the rule. */
 export function things(L: CityLayout, o: Block): Thing[] {
-  const out: Thing[] = [], rise = (x: number, z: number) => { L.at(o, x, z, d3); return L.terrain.height(d3[0], d3[1], d3[2]) - o.ground; };
+  const out: Thing[] = [], rise = (x: number, z: number) => { L.at(o, x, z, d3); return Math.max(L.terrain.height(d3[0], d3[1], d3[2]) - o.ground, floorAt(o, x, z)); };
   streetPlan(o, L.look(o), L.style).forEach((f, i) => { if (!FLAT.has(f.k)) out.push({ id: thingId(o, i), o, f, base: rise(f.x, f.z) }); });
   for (let side = 0; side < 4; side++) {
     const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, len = along ? o.lv : o.lu, off = s * ((along ? o.lu : o.lv) / 2 - roadHalf(line) - 0.8);
@@ -81,7 +81,7 @@ export class Kerbside {
     for (const v of o.vols) {
       if (v.skin === Skin.Water) continue;
       const c = this.at(o, v.x, 0, v.z, t0);
-      list.push(solid(c.x, c.z, c.y + (v.b > 0 ? v.b : -14), c.y + v.t, this.lay(o, outline(v.n, v.hx, v.hz)), { taper: v.taper, ref: v }));
+      list.push(solid(c.x, c.z, c.y + (v.b > 0 ? v.b : -14), c.y + v.t, this.lay(o, outline(v.n === RIDGE ? 4 : v.n, v.hx, v.hz)), { taper: v.n === RIDGE ? 1 : v.taper, ref: v }));
     }
     for (const t of plan) {
       const { f } = t, light = LIGHT[f.k], tree = f.k === 'tree';

@@ -48,7 +48,7 @@ export class Host implements Room {
   deck!: HallDeck;
   readonly rng: Rng; readonly T: Taste; readonly site: Site; /** 0 at night to 1 by day, as it was when the door opened. */ readonly day: number;
   readonly guests: Guest[] = []; private paths: Path[] = []; private spots: Spot[] = []; private marks: Sight[] = []; private frames: ((dt: number, c: Ctx, t: number) => void)[] = []; private last: (() => void)[] = [];
-  folks: Folks = { max: 0, kin: [0], lines: [''], cloth: [[0.2, 0.2, 0.2]], trades: ['visitor'] }; private crowd: People | null = null; private feet = V();
+  folks: Folks = { max: 0, kin: [0], lines: [''], cloth: [[0.2, 0.2, 0.2]], trades: ['visitor'] }; private crowd: People | null = null; private moved = false; private feet = V();
   constructor(readonly c: Ctx, readonly of: InsideOf) {
     this.rng = new Rng(hash32(of.seed, 0x1a5)); this.T = taste(of.style); this.site = { id: `inside${of.scheme.key}${of.what}`, seed: of.seed, name: of.name, tier: 1, kind: 'outpost' } as unknown as Site;
     const b = c.world.nearest; this.day = b ? daylight(c.near.clone().normalize().applyQuaternion(b.quat).dot(b.sunDir)) : 1;
@@ -88,20 +88,20 @@ export class Host implements Room {
   /** Somewhere for people to walk up and down. */
   walk(x0: number, z0: number, x1: number, z1: number, y = 0) { const d = V(x1 - x0, 0, z1 - z0), l = d.length(); this.paths.push({ pos: V(x0, y, z0), dir: d.normalize(), length: l }); }
   throng(on: Footing): People {
-    const F = this.folks, kin = F.kin, company: Company = {
-      pick: (_p, rng) => rng.int(1, 1 << 28), posted: () => F.idle ?? 0.35,
-      look: (id) => { const r = new Rng(id), k = r.chance(0.5) ? kin[0]! : r.pick(kin), P = typeof k === 'string' ? PEOPLES[k] : null; return { seed: hash32(id, 1) >>> 0, scale: 1, cast: P ? kinCast(P.id) : (k as number), uniform: P ? r.pick(P.cloth) : r.pick(F.cloth), trim: P ? r.pick(P.cloth) : r.pick(F.cloth) }; },
-      talk: (id) => { const r = new Rng(id), k = r.chance(0.5) ? kin[0]! : r.pick(kin), P = typeof k === 'string' ? PEOPLES[k] : null; if (P && r.chance(0.35)) return kinTalk(P.id, id, 0); return { name: `${properName(new Rng(hash32(id, 5)))}, ${P ? P.name : r.pick(F.trades)}`, line: F.lines[Math.floor(r.next() * F.lines.length + this.c.time * 0.05) % F.lines.length]! }; },
+    // The room is still going up when this is asked, so what there is to say about them is looked up when it is said.
+    const host = this, company: Company = {
+      pick: (_p, rng) => rng.int(1, 1 << 28), posted: () => host.folks.idle ?? 0.35,
+      look: (id) => { const F = host.folks, kin = F.kin, r = new Rng(id), k = r.chance(0.5) ? kin[0]! : r.pick(kin), P = typeof k === 'string' ? PEOPLES[k] : null; return { seed: hash32(id, 1) >>> 0, scale: 1, cast: P ? kinCast(P.id) : (k as number), uniform: P ? r.pick(P.cloth) : r.pick(F.cloth), trim: P ? r.pick(P.cloth) : r.pick(F.cloth) }; },
+      talk: (id) => { const F = host.folks, kin = F.kin, r = new Rng(id), k = r.chance(0.5) ? kin[0]! : r.pick(kin), P = typeof k === 'string' ? PEOPLES[k] : null; if (P && r.chance(0.35)) return kinTalk(P.id, id, 0); return { name: `${properName(new Rng(hash32(id, 5)))}, ${P ? P.name : r.pick(F.trades)}`, line: F.lines[Math.floor(r.next() * F.lines.length + this.c.time * 0.05) % F.lines.length]! }; },
     };
-    const P = (this.crowd = new People(this.c.world, on, -1, () => this.paths, this.paths.length ? F.max : 0, this.of.seed, company, null, undefined, [], this.guests.slice(0, 22)));
-    if (this.guests.length > 22) P.host(this, this.guests.slice(22, 38)); return P;
+    this.moved = false; return (this.crowd = new People(this.c.world, on, -1, () => this.paths, 16, this.of.seed, company, null, undefined, [], []));
   }
   /** Whether somebody of ours is still in a state to do their work. */
   well(id: string) { return !this.crowd?.felt(`in2${id}`); }
   /** Whether something has happened that a show does not go on after. */
   get upset() { return !!this.crowd && this.guests.some((g) => this.crowd!.felt(g.id)); }
 
-  update(dt: number, c: Ctx) { if (c.feet) this.feet.copy(c.feet); if (this.deck.ready) for (const f of this.frames) f(dt, c, c.time); }
+  update(dt: number, c: Ctx) { if (c.feet) this.feet.copy(c.feet); if (!this.deck.ready) return; if (!this.moved && this.crowd) { this.moved = true; this.crowd.host(this, this.guests.slice(0, 38)); this.crowd.refresh(this.paths.length ? this.folks.max : 0); } for (const f of this.frames) f(dt, c, c.time); }
   dispose() { for (const f of this.last) f(); this.crowd = null; this.deck.dispose(); }
 }
 /** Puts one up. `make` stops for breath whenever it likes, and must have put down its areas and its door before the first time. */

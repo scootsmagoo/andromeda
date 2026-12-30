@@ -76,3 +76,26 @@ export class Dial {
 /** How much one holy city adds to the shield for good, and how many of them count. */
 export const BLESS = { each: 10, most: 4 } as const;
 export const blessed = (list: readonly string[] | undefined) => Math.min(BLESS.most, list?.length ?? 0) * BLESS.each;
+
+// ---- The Department of Reflexes
+
+/** What so many thousandths of a second are worth. */
+export const quickPay = (ms: number) => (ms < 260 ? 90 : ms < 340 ? 70 : ms < 450 ? 50 : ms < 700 ? 30 : 15);
+export const quick = (ms: number) => (ms < 260 ? 'We will have to check the clock.' : ms < 340 ? 'That is very quick.' : ms < 450 ? 'That is quicker than most.' : ms < 700 ? 'That is exactly ordinary, which is the most useful thing one can be.' : 'You were thinking about something else. We have a column for that.');
+
+// ---- The wheel
+
+/** Twenty-five places on the wheel: twelve of each colour and one that is the house's. What each pays, the stake included. */
+export const WHEEL = 25, PAYS = { colour: 2, third: 3, one: 24 } as const;
+/** 0 the house, 1 the first colour, 2 the other. */
+export const colourOf = (n: number) => (n === 0 ? 0 : n % 2 ? 1 : 2);
+/** Which third a number is in, 1 to 3; the house is in none. */
+export const thirdOf = (n: number) => (n === 0 ? 0 : Math.ceil(n / 8));
+export type Call = { kind: 'colour' | 'third' | 'one'; n: number };
+export const called = (q: Call, n: number) => (q.kind === 'one' ? n === q.n : q.kind === 'colour' ? colourOf(n) === q.n : thirdOf(n) === q.n);
+export const callOdds = (q: Call) => { let k = 0; for (let n = 0; n < WHEEL; n++) if (called(q, n)) k++; return k / WHEEL; };
+
+// ---- Sitting still
+
+/** Time spent without moving, which is harder than it sounds. */
+export class Still { t = 0; private x = NaN; private z = 0; private a = 0; constructor(readonly secs: number) {} /** Returns 1 when it is done, -1 when it has been spoilt, else 0. */ tick(dt: number, x: number, z: number, a: number): number { const off = Number.isNaN(this.x) ? 0 : Math.hypot(x - this.x, z - this.z) + Math.abs(Math.atan2(Math.sin(a - this.a), Math.cos(a - this.a))) * 0.25; if (Number.isNaN(this.x)) { this.x = x; this.z = z; this.a = a; } if (off > 0.12) return -1; this.t += dt; return this.t >= this.secs ? 1 : 0; } }

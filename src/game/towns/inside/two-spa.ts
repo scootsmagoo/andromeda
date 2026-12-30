@@ -42,7 +42,7 @@ export function healing(h: Host, baths: readonly Bath[], each = 6) {
 export const spaGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h) {
   const T = h.T, r = h.rng, k = d.k, day = h.day, chalk: Rgb = mix(dim(CHALK, 0.92), T.pale, 0.35), tileC: Rgb = mix([0.13, 0.42, 0.44], T.accent, T.style === 'clean' ? 0.15 : 0.3), LAMP: Rgb = [0.72, 1, 0.96], SUN: Rgb = [1, 0.93, 0.8], s = r.chance(0.5) ? 1 : -1, R = 14;
   const C = coat(T, { wall: chalk, dado: tileC, dk: K.tile, dh: 1.9, floor: mix(chalk, T.stone, 0.3), roof: mix(chalk, [0.7, 0.85, 0.85], 0.3), trim: T.metal });
-  d.area({ x: 0, z: 0, hx: R, hz: R, r: R, h: 6.6, roof: 'dome', rise: 8.4, coat: C, amb: [0.42 + 0.25 * day, 0.47 + 0.25 * day, 0.48 + 0.22 * day] });
+  d.area({ x: 0, z: 0, hx: R, hz: R, r: R, h: 6.6, roof: 'dome', rise: 8.4, dim: 0.5, coat: C, amb: [0.42 + 0.25 * day, 0.47 + 0.25 * day, 0.48 + 0.22 * day] });
   d.area({ x: 0, z: 17.2, hx: 4, hz: 5, h: 4.6, roof: 'barrel', rise: 1.6, along: 'z', coat: C, amb: [0.45, 0.46, 0.44] });
   const hot = coat(T, { wall: mix([0.62, 0.34, 0.2], chalk, 0.35), dado: mix([0.42, 0.13, 0.07], T.accent, 0.3), dk: K.tile, dh: 1.7, floor: [0.4, 0.27, 0.2], roof: mix([0.6, 0.36, 0.22], chalk, 0.4) }), cold = coat(T, { wall: [0.2, 0.28, 0.36], wk: K.leaf, dado: undefined, floor: [0.2, 0.27, 0.32], roof: [0.15, 0.22, 0.3], rk: K.leaf }), rest = coat(T, { wall: mix(chalk, [0.4, 0.5, 0.36], 0.4), dado: mix(T.wood, chalk, 0.2), floor: mix(T.wood, chalk, 0.3), fk: K.deck, roof: chalk });
   d.area({ x: s * 15.4, z: 0, hx: 2.6, hz: 1.4, h: 3, along: 'x', link: true, coat: hot }); d.area({ x: s * 24, z: 0, hx: 7, hz: 8.5, h: 3.8, roof: 'barrel', rise: 2.6, along: 'z', coat: hot, amb: [0.5, 0.36, 0.26] });

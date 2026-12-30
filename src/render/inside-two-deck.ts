@@ -19,7 +19,7 @@ export interface Area {
   x: number; z: number; hx: number; hz: number; /** Round, this wide. */ r?: number; y?: number; h: number;
   roof?: 'flat' | 'barrel' | 'gable' | 'dome'; rise?: number; /** Which way a barrel or a gable runs. */ along?: 'x' | 'z'; coat: Coat;
   /** A way through: its floor and roof stop where the rooms at its ends begin. */ link?: boolean;
-  /** Light from nowhere in particular. */ amb?: Rgb; /** Parts somebody else draws. */ bare?: { wall?: boolean; roof?: boolean; floor?: boolean };
+  /** Light from nowhere in particular. */ amb?: Rgb; /** All of its light, the lamps in it included, turned down to this. */ dim?: number; /** Parts somebody else draws. */ bare?: { wall?: boolean; roof?: boolean; floor?: boolean };
 }
 /** Something in the way: a box (turned by `a`, as Kit.at turns), or a drum, or a piece of a ring from `a0` to `a1`. `b` to `t` high. */
 export interface Solid { x: number; z: number; hx: number; hz: number; a?: number; r?: number; ri?: number; a0?: number; a1?: number; b: number; t: number; /** Stops feet and not bullets. */ thin?: boolean; /** Only there while this says so. */ on?: () => boolean }
@@ -145,7 +145,7 @@ class Lights extends THREE.Object3D {
   }
   override updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force); const L: LitUniforms = this.world.self, view = this.world.camera.matrixWorldInverse;
-    this.best.forEach((b, i) => { a_.set(b.x, b.y, b.z).applyMatrix4(this.matrixWorld).applyMatrix4(view); L.uLamp.value[i]!.set(a_.x, a_.y, a_.z, 6 + b.k * 3.2); const k = b.p * 1.25; L.uLampC.value[i]!.set(b.c[0] * k, b.c[1] * k, b.c[2] * k); });
+    this.best.forEach((b, i) => { a_.set(b.x, b.y, b.z).applyMatrix4(this.matrixWorld).applyMatrix4(view); L.uLamp.value[i]!.set(a_.x, a_.y, a_.z, 6 + b.k * 3.2); const k = b.p * 1.25 * (this.deck.plan.areas[b.area]?.dim ?? 1); L.uLampC.value[i]!.set(b.c[0] * k, b.c[1] * k, b.c[2] * k); });
     L.uLampN.value = this.best.length;
   }
 }
@@ -191,11 +191,11 @@ export class HallDeck extends RoomDeck {
   }
   private light(x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Rgb) {
     let r = 0, g = 0, b = 0, in0 = 0, ar = 0, ag = 0, ab = 0, an = 0; const A = this.plan.areas;
-    for (let i = 0; i < A.length; i++) if (within(A[i]!, x, z, 0.4) && y < roofAt(A[i]!, x, z) + 0.5) { in0 |= 1 << i; const q = A[i]!.amb ?? AMB; ar += q[0]; ag += q[1]; ab += q[2]; an++; }
+    for (let i = 0; i < A.length; i++) if (within(A[i]!, x, z, 0.4) && y < roofAt(A[i]!, x, z) + 0.5) { in0 |= 1 << i; const q = A[i]!.amb ?? AMB, m = A[i]!.dim ?? 1; ar += q[0] * m; ag += q[1] * m; ab += q[2] * m; an++; }
     if (an) { const h = (0.8 + 0.2 * ny + (ny < -0.5 ? 0.12 : 0)) / an; r = ar * h; g = ag * h; b = ab * h; } else { r = AMB[0] * 0.6; g = AMB[1] * 0.6; b = AMB[2] * 0.6; }
     for (const l of this.bulbs) {
       const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, kk = l.k * l.k; if (d2 > kk * 64) continue;
-      const d = Math.sqrt(d2) + 1e-4, c = (nx * dx + ny * dy + nz * dz) / d, w = c > 0 ? 0.16 + 0.84 * c : 0.16 * (1 + c); let e = (l.p * w) / (1 + d2 / kk); if (!((in0 >> l.area) & 1)) e *= 0.14;
+      const d = Math.sqrt(d2) + 1e-4, c = (nx * dx + ny * dy + nz * dz) / d, w = c > 0 ? 0.16 + 0.84 * c : 0.16 * (1 + c); let e = (l.p * w * (A[l.area]?.dim ?? 1)) / (1 + d2 / kk); if (!((in0 >> l.area) & 1)) e *= 0.14;
       r += l.c[0] * e; g += l.c[1] * e; b += l.c[2] * e;
     }
     // Furniture darkens the floor it stands on.
@@ -251,7 +251,7 @@ export function shell(k: Kit, plan: Plan, i: number) {
   const fy = y0 + (q.link ? 0.008 : 0), w = x1 - x0, l = z1 - z0;
   if (!q.bare?.floor) { k.mat(C.floor, C.fk ?? K.tile); if (q.r) { const n = Math.ceil(q.r / 0.9); k.at(q.x, fy, q.z, () => k.lathe(Array.from({ length: n + 1 }, (_, j) => [q.r! * (1 - j / n), 0]), 40)); } else k.sheet([x0, fy, z1], [w, 0, 0], [0, 0, -l], 0.8); }
   if (q.bare?.roof) return; k.mat(C.roof, C.rk ?? K.wall); const top = y0 + q.h, rise = q.rise ?? 0;
-  if (q.r) { const n = rise ? 12 : Math.ceil(q.r / 1.4); k.at(q.x, top, q.z, () => k.lathe(Array.from({ length: n + 1 }, (_, j) => { const u = (j / n) * (Math.PI / 2); return rise ? [q.r! * Math.sin(u), rise * Math.cos(u)] : [(q.r! * j) / n, 0]; }), 40)); return; }
+  if (q.r) { const n = rise ? 12 : Math.ceil(q.r / 1.4); k.at(q.x, top, q.z, () => k.lathe(Array.from({ length: n + 1 }, (_, j) => { const u = (j / n) * (Math.PI / 2); return (rise ? [q.r! * Math.sin(u), rise * Math.cos(u)] : [(q.r! * j) / n, 0]) as [number, number]; }).concat([[q.r! * 1.012, -0.3]]), 40)); return; }
   if (!rise || !q.roof || q.roof === 'flat') { k.sheet([x0, top, z0], [w, 0, 0], [0, 0, l], 1.5); return; }
   const X = q.along === 'x', n = q.roof === 'gable' ? 8 : 16, half = X ? q.hz : q.hx, run = X ? w : l, m = Math.max(1, Math.round(run / 1.5)), at = k.nv;
   for (let a = 0; a <= m; a++) for (let j = 0; j <= n; j++) { const f = (j / n) * 2 - 1, u = q.roof === 'gable' ? f : -Math.cos((j / n) * Math.PI), y = top + rise * (q.roof === 'gable' ? 1 - Math.abs(u) : Math.sqrt(Math.max(0, 1 - u * u))), s = (run * a) / m, nu = q.roof === 'gable' ? -Math.sign(u || 1) * rise : -u / half, ny = q.roof === 'gable' ? -half : -Math.sqrt(Math.max(0, 1 - u * u)) / rise; if (X) k.vert(x0 + s, y, q.z + u * half, 0, ny, nu, s, u * half); else k.vert(q.x + u * half, y, z0 + s, nu, ny, 0, u * half, s); }

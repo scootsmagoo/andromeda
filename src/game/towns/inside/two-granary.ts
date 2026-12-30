@@ -28,8 +28,8 @@ const sunlamp = (d: HallDeck, x: number, y: number, z: number, l: number, c: Rgb
 export const granaryGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h) {
   const T = h.T, r = h.rng, k = d.k, day = h.day, iron = T.dark, H = 5, RISE = T.style === 'clean' ? 4.6 : 7, WARM: Rgb = mix([1, 0.78, 0.5], T.glow, 0.3), PINK: Rgb = mix([1, 0.72, 0.6], GROW, 0.15), flip = r.chance(0.5) ? 1 : -1;
   const C = coat(T, { wall: mix(T.pale, T.stone, 0.4), dado: mix(T.stone, T.dark, 0.35), dh: 1.4, floor: mix(T.stone, [0.35, 0.33, 0.28], 0.5), fk: K.tile });
-  d.area({ x: 0, z: 2, hx: 12, hz: 20, h: H, roof: 'barrel', rise: RISE, along: 'z', coat: C, amb: [0.3 + 0.5 * day, 0.32 + 0.6 * day, 0.34 + 0.55 * day], bare: { roof: true } });
-  d.area({ x: 0, z: -27, hx: 11.5, hz: 11.5, r: 11.5, h: 7, roof: 'dome', rise: 8, coat: { ...C, dado: undefined, floor: mix(T.stone, T.pale, 0.5) }, amb: [0.32 + 0.5 * day, 0.36 + 0.55 * day, 0.36 + 0.5 * day], bare: { roof: true } });
+  d.area({ x: 0, z: 2, hx: 12, hz: 20, h: H, roof: 'barrel', rise: RISE, along: 'z', coat: C, amb: [0.24 + 0.3 * day, 0.26 + 0.36 * day, 0.28 + 0.34 * day], bare: { roof: true } });
+  d.area({ x: 0, z: -27, hx: 11.5, hz: 11.5, r: 11.5, h: 7, roof: 'dome', rise: 8, coat: { ...C, dado: undefined, floor: mix(T.stone, T.pale, 0.5) }, amb: [0.3 + 0.26 * day, 0.33 + 0.32 * day, 0.35 + 0.3 * day], bare: { roof: true } });
   const cold = coat(T, { wall: mix([0.55, 0.62, 0.68], T.pale, 0.3), dado: [0.16, 0.2, 0.25], floor: [0.3, 0.33, 0.36], roof: [0.4, 0.46, 0.52] }), store = coat(T, { wall: mix(T.wood, T.pale, 0.35), dado: T.wood, floor: mix(T.wood, T.stone, 0.4), fk: K.deck, roof: mix(T.wood, T.stone, 0.3) });
   d.area({ x: flip * 13, z: 3, hx: 2, hz: 1.4, h: 3, along: 'x', link: true, coat: cold }); d.area({ x: flip * 21.5, z: 3, hx: 7.5, hz: 8, h: 4.6, coat: cold, amb: [0.32, 0.42, 0.52] });
   d.area({ x: -flip * 13, z: 3, hx: 2, hz: 1.4, h: 3, along: 'x', link: true, coat: store }); d.area({ x: -flip * 21, z: 3, hx: 7, hz: 7, h: 4.4, roof: 'gable', rise: 1.6, along: 'z', coat: store, amb: [0.4, 0.34, 0.26] });
@@ -39,7 +39,7 @@ export const granaryGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h
   for (const s of [-1, 1]) frame(d, s * 11.85, 3, Math.PI / 2, 2.8, 3, T.pale, T.metal, { deep: 0.4 });
   yield;
   // The palm court: a dome of glass, a rock with water down it, and trees older than the town.
-  { const n = 16, m = 8, sky = SKY(day), R = 11.5, P = (a: number, b: number): [number, number, number] => [Math.cos(a) * R * Math.cos(b), 7 + 8 * Math.sin(b), -27 + Math.sin(a) * R * Math.cos(b)]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a0 = (i / n) * 6.2832, a1 = ((i + 1) / n) * 6.2832, b0 = (j / m) * 1.5708, b1 = ((j + 1) / m) * 1.5708; k.glow(sky, 0.05 + day * (0.45 + 0.8 * (j / m))).quad(P(a1, b0), P(a0, b0), P(a0, b1), P(a1, b1)); k.mat(T.metal).bar(P(a0, b0), P(a0, b1), 0.12); if (j) k.bar(P(a0, b0), P(a1, b0), 0.08); }
+  { const n = 16, m = 8, sky = SKY(day), R = 11.5, P = (a: number, b: number): [number, number, number] => [Math.cos(a) * R * Math.cos(b), 7 + 8 * Math.sin(b), -27 + Math.sin(a) * R * Math.cos(b)]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a0 = (i / n) * 6.2832, a1 = ((i + 1) / n) * 6.2832, b0 = (j / m) * 1.5708, b1 = ((j + 1) / m) * 1.5708; k.glow(sky, 0.05 + day * (0.45 + 0.8 * (j / m))).quad(P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)); k.mat(T.metal).bar(P(a0, b0), P(a0, b1), 0.12); if (j) k.bar(P(a0, b0), P(a1, b0), 0.08); }
     if (day > 0.02) for (const [x, z] of [[-4, -24], [4, -24], [0, -32]] as const) d.bulb(x, 11, z, sky, 8 * day, 9); }
   { const rock = mix(T.stone, [0.25, 0.24, 0.22], 0.6); for (let i = 0; i < 16; i++) { const a = -1.5708 + (i - 7.5) * 0.17, q = 9.6 + 0.5 * Math.sin(i * 2.7), t = 1.2 + 3.6 * Math.exp(-(((i - 7.5) / 3.2) ** 2)) + r.range(-0.3, 0.4), s = r.range(1.4, 2.2); k.mat(dim(rock, r.range(0.8, 1.2)), K.leaf); block(d, Math.cos(a) * q, -0.2, -27 + Math.sin(a) * q, s, t, s, 0.35, r.range(0, 3)); if (i % 2) crop(k, r, Math.cos(a) * (q - 0.5), t - 0.25, -27 + Math.sin(a) * (q - 0.5), 0, dim(LEAF, 1.4), LEAF, 2.4); }
     k.mat(rock, K.leaf); block(d, 0, 0, -36.4, 3, 5.2, 1.6, 0.3); falls(d, [{ x: 0, z: -35.55, y0: 0.45, y1: 5, w: 2.2, a: 0, out: 0.7 }], [0.75, 0.9, 0.95]);
@@ -94,7 +94,7 @@ export const granaryGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h
 });
 
 /** The cold room: walls of drawers and jars, and the long table where seeds are told apart by hand. */
-function* vault(d: HallDeck, h: Host, X: number, Z: number, s: number): Generator<void, void> {
+export function* vault(d: HallDeck, h: Host, X: number, Z: number, s: number): Generator<void, void> {
   const { k } = d, r = h.rng, T = h.T, c = h.c, ICE: Rgb = [0.6, 0.85, 1], steel: Rgb = [0.34, 0.38, 0.42];
   for (const e of [-1, 1]) { const z = Z + e * 7.4; for (let i = 0; i < 7; i++) { const x = X + (i - 3) * 2.05; k.mat(steel).box(x, 0, z, 1.95, 3.7, 0.8, 0.03); for (let q = 0; q < 5; q++) for (const o of [-0.62, 0, 0.62]) { k.mat(mix(steel, T.accent, q === 2 ? 0.35 : 0.08)).box(x + o, 0.3 + q * 0.64, z - e * 0.42, 0.56, 0.56, 0.05, 0.02); k.mat(T.metal).box(x + o, 0.52 + q * 0.64, z - e * 0.47, 0.2, 0.05, 0.05); k.glow(r.chance(0.86) ? GROW : [1, 0.5, 0.1], 1.3).box(x + o + 0.2, 0.74 + q * 0.64, z - e * 0.455, 0.04, 0.03, 0.01); } } d.solid({ x: X, z, hx: 7.3, hz: 0.45, b: 0, t: 3.7 }); }
   yield;

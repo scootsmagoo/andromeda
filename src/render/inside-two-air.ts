@@ -56,7 +56,7 @@ export function fire(d: HallDeck, list: readonly { x: number; y: number; z: numb
       #include <logdepthbuf_fragment>
       vec2 q = vQ; float n = texture2D(uDetail, vec2(q.x * 0.22 + vS, q.y * 0.34 - uTime * 0.62 + vS * 3.0)).r, m = texture2D(uDetail, vec2(q.x * 0.6 - vS, q.y * 0.8 - uTime * 1.15)).r; q.x += (n - 0.5) * 1.3 * q.y;
       float w = (1.0 - q.y) * (0.55 + 0.9 * sqrt(q.y + 0.02)), a = smoothstep(w, w * 0.35, abs(q.x) + (m - 0.5) * 0.5 * q.y) * smoothstep(1.0, 0.65, q.y + (n - 0.5) * 0.5) * smoothstep(0.0, 0.06, q.y) * min(1.0, uOn * 3.0), hot = clamp(1.4 - q.y * 1.5 - abs(q.x) * 0.8 + (m - 0.5), 0.0, 1.0);
-      gl_FragColor = vec4(mix(uC, vec3(1.0, 0.8, 0.42) * (0.5 + uC), hot * 0.6) * a * 2.4, a * 0.35);
+      gl_FragColor = vec4(mix(uC, vec3(1.0, 0.8, 0.42) * (0.5 + uC), hot * 0.45) * a * ${(2.6 / (1 + list.length * 0.45)).toFixed(2)}, a * 0.3);
     }`, { u: { uC: { value: new THREE.Color(...c) }, uOn: on } }), 4);
 }
 /** Light falling through dusty air: from a round or square hole at `y1` down to `y0`, spreading from `r1` to `r0`, leaning by `lx`, `lz`. */

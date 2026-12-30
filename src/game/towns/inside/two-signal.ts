@@ -77,7 +77,7 @@ export function sender(h: Host, rush: { value: number }, name: string, title: st
 export const signalGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h) {
   const T = h.T, r = h.rng, k = d.k, [A, B] = PULSE[of.style], R = 15, H = 13, black: Rgb = [0.055, 0.06, 0.07], steel: Rgb = mix([0.16, 0.17, 0.19], T.metal, 0.3), s = r.chance(0.5) ? 1 : -1, WH: Rgb = mix([0.85, 0.95, 1], A, 0.25);
   const C = coat(T, { wall: mix(black, [0.16, 0.17, 0.2], 0.6), dado: mix(steel, T.dark, 0.4), dh: 1.2, trim: T.metal, floor: mix(black, [0.2, 0.21, 0.24], 0.5), roof: mix(black, [0.12, 0.13, 0.15], 0.5) }), room = { ...C, wall: mix(steel, T.accent, 0.12), wk: K.leaf, floor: mix(steel, T.dark, 0.5), fk: K.deck, roof: mix(steel, black, 0.4) };
-  d.area({ x: 0, z: 0, hx: R, hz: R, r: R, h: H, roof: 'dome', rise: 3, coat: C, amb: [0.44, 0.48, 0.54] }); d.area({ x: 0, z: 17.6, hx: 2.6, hz: 4.2, h: 3.6, coat: C, amb: [0.42, 0.46, 0.5] });
+  d.area({ x: 0, z: 0, hx: R, hz: R, r: R, h: H, roof: 'dome', rise: 3, dim: 0.5, coat: C, amb: [0.44, 0.48, 0.54] }); d.area({ x: 0, z: 17.6, hx: 2.6, hz: 4.2, h: 3.6, coat: C, amb: [0.42, 0.46, 0.5] });
   for (const e of [-1, 1]) { d.area({ x: e * 16.2, z: 0, hx: 2.4, hz: 1.3, h: 2.7, along: 'x', link: true, coat: C }); d.area({ x: e * 23.6, z: 0, hx: 6, hz: 7, h: 3.6, coat: room, amb: [0.4, 0.44, 0.48] }); }
   d.door = { pos: new THREE.Vector3(0, 0, 20.2), face: new THREE.Vector3(0, 0, -1) }; d.glow.setRGB(0.46, 0.5, 0.55); d.u.uMist!.value.set(0.07, 0.09, 0.12, 0.004);
   yield;

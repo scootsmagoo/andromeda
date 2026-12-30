@@ -160,6 +160,7 @@ export class Touch {
   town(): Town | null { const layout = this.w?.on.body ? this.h.layout() : null; return layout && { layout, purse: () => this.purse(), pay: (n) => this.pay(n), witness: (r) => this.witness(r) }; }
   /** Helped themselves, and were seen. Nothing changes hands but money. */
   caught(who: { line(said: string): void }, said: string) {
+    if (this.w?.on.body && this.c.law.town) { who.line(said); this.c.audio.deny(); this.c.law.report('theft', this.w.pos); return; }
     const fine = Math.min(this.purse(), 45 + 30 * Math.min(4, this.nicked++)); who.line(said); this.c.audio.deny();
     if (fine > 0) this.pay(fine);
     this.c.say(fine > 0 ? `Fined ${fine} credits` : 'No fine: you have no credits', 'Somebody saw you stealing.', true);

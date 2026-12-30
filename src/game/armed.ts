@@ -132,7 +132,7 @@ export class Armed {
   }
 
   draw(on: boolean, w: Walker | null) {
-    if (on === this.drawn || (on && !w)) return;
+    if (on === this.drawn || (on && (!w || !this.kit.owned.length))) return;
     this.drawn = on;
     if (!on) return this.audio.blip();
     if (!this.kit.current) this.kit.current = this.kit.owned[0]!;

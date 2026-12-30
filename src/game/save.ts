@@ -1,5 +1,6 @@
 import { mendStable } from '../universe/beasts';
 import { freshPurse, type Purse } from './dealings';
+import { freshLaw } from './law';
 import type { Ledger } from '../universe/wreck';
 import { freshKin } from '../universe/enclave-life';
 import type { Ending } from '../universe/saga';
@@ -57,7 +58,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, ...(raw.purse?.kin && { kin: { ...freshKin(), ...raw.purse.kin } }) } };
+      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: { ...freshLaw(), ...raw.purse?.law }, ...(raw.purse?.kin && { kin: { ...freshKin(), ...raw.purse.kin } }) } };
     }
   } catch {
     // Fall through to a new game.

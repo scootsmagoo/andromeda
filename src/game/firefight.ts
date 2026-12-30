@@ -17,7 +17,7 @@ import { RAG, Rag, Ragdoll } from './ragdoll';
 
 type V3 = THREE.Vector3;
 export interface CoverSpot { pos: V3; /** Has to be crouched behind. */ low: boolean; /** From the spot towards what shields it. */ away: V3 }
-export interface GuardSpawn { pos: V3; face: V3; room: string | number; rank: GuardRank; /** On their rounds: how far those go. Otherwise they stay about where they are. */ beat?: number }
+export interface GuardSpawn { pos: V3; face: V3; room: string | number; rank: GuardRank; /** On their rounds: how far those go. Otherwise they stay about where they are. */ beat?: number; /** Somebody in particular, in place of whoever the rank says. */ as?: { kind: GuardKind; name: string; seed: number } }
 export interface Arena {
   floor(x: number, y: number, z: number): number | null;
   collide(p: V3, r: number): void;
@@ -174,6 +174,7 @@ export interface Guard {
   /** For whoever draws them, 0..1 each, already smooth. Pitch in radians. */
   look: { drawn: number; aim: number; pitch: number; kick: number; crouch: number; flinch: number; /** Which way a hit pushes them, their own axes. */ fx: number; fz: number; hands: number; fall: number; reload: number };
   armed: boolean;
+  /** Not here any more: see `vacate`. */ gone?: boolean;
   /** What is the matter with them, besides being shot at. Left out until something is. */
   woe?: Woe;
 }
@@ -414,6 +415,19 @@ export class Firefight {
   private grace = 0;
   private mercy = true;
   view: FightView | null;
+  /** Somebody else tells this one what to do for now, with `send`, `halt` and `face`: towns/watch.ts. Nobody takes fright by themselves while this is set. */
+  lead: ((g: Guard, dt: number) => boolean) | null = null;
+  /** What they say instead of the usual. */ lines: Partial<Record<Cue, readonly string[]>> | null = null;
+  /** Nobody gives up for being the last one. */ stern = false;
+  /** How many may shoot at once, if not the usual. */ together = 0;
+  /** What share of a hit gets past whatever somebody is holding in front of them. */ ward: ((g: Guard, dir: V3) => number) | null = null;
+  /** Nobody in it is after anything: any other fight may have the player instead. */ spare = false;
+  /** The arena has new axes: puts everybody where they were. Whatever is in the air is let go. */
+  shift(p: (v: V3) => void, d: (v: V3) => void) {
+    this.guards.forEach((g, i) => { const m = this.minds[i]!; p(g.pos); d(g.face); d(g.vel); p(m.home); p(m.mark); m.goal = null; m.path = []; m.spot = null; m.plan = this.alarmed ? 'stand' : 'idle'; this.release(m); });
+    for (const x of this.drops) { p(x.pos); p(x.from); }
+    p(this.known); p(this.feet); p(this.feetWas); this.bolts.length = 0;
+  }
   private placed = false;
 
   constructor(readonly arena: Arena, o: FightOptions = {}) {
@@ -435,26 +449,37 @@ export class Firefight {
   readonly near: (at: V3, r: number) => Target[];
 
   private enlist(s: GuardSpawn, i: number, seed: number) {
-    const kind = GUARDS[s.rank], own = hash32(seed, i, 41), r = new Rng(own), k = lerp(0.8, 1.35, (this.difficulty - 0.5) / 1.5);
+    const kind = s.as?.kind ?? GUARDS[s.rank], own = s.as?.seed ?? hash32(seed, i, 41), r = new Rng(own), k = lerp(0.8, 1.35, (this.difficulty - 0.5) / 1.5);
     const face = V().copy(s.face).setY(0);
     if (face.lengthSq() < 1e-6) face.set(0, 0, 1);
-    this.guards.push({
-      id: i, rank: s.rank, kind, name: `${kind.name} ${properName(r)}`, seed: own, room: s.room, arm: kind.arm, pos: s.pos.clone(), vel: V(), face: face.normalize(),
+    this.guards[i] = {
+      id: i, rank: s.rank, kind, name: s.as?.name ?? `${kind.name} ${properName(r)}`, seed: own, room: s.room, arm: kind.arm, pos: s.pos.clone(), vel: V(), face: face.normalize(),
       hull: kind.hull * k, hullMax: kind.hull * k, shield: kind.shield * k, shieldMax: kind.shield * k, state: 'calm', armed: true,
       look: { drawn: 0, aim: 0, pitch: 0, kick: 0, crouch: 0, flinch: 0, fx: 0, fz: 0, hands: 0, fall: 0, reload: 0 },
-    });
-    this.minds.push(mindOf(r, s.pos, kind.arm));
+    };
+    this.minds[i] = mindOf(r, s.pos, kind.arm);
     this.minds[i]!.beat = s.beat;
   }
 
   /** More of the other side, late and cross about it. */
   reinforce(s: GuardSpawn): Guard {
-    const i = this.guards.length;
+    const left = this.guards.findIndex((g) => g.gone), i = left < 0 ? this.guards.length : left;
     this.enlist(s, i, hash32(i, 0x1a7e));
     this.won = false;
     if (this.alarmed) { this.alarmed = false; const on = this.onAlarm; this.onAlarm = () => {}; this.alarm(this.feet); this.onAlarm = on; }
     return this.guards[i]!;
   }
+
+  /** Somebody has gone home, or been carried there. The next to come has their place. */
+  vacate(g: Guard) { this.release(this.minds[g.id]!); this.minds[g.id]!.goal = null; this.rags.delete(g); this.marksOf.delete(g); g.gone = true; g.state = 'down'; (g.woe ??= fresh()).shards = true; }
+  /** For whoever leads them. */
+  send(g: Guard, to: V3, pace: number) { this.walkTo(g, this.minds[g.id]!, to, pace); }
+  halt(g: Guard) { const m = this.minds[g.id]!; m.goal = null; m.path = []; }
+  going(g: Guard) { return !!this.minds[g.id]!.goal; }
+  face(g: Guard, at: V3, dt: number, rate = 6) { this.turn(g, tv.copy(at).sub(g.pos), rate, dt); }
+  sees(g: Guard) { return this.arena.sight(this.headOf(g, tw), this.eye) || this.arena.sight(tw, tx.copy(this.feet).setY(this.feet.y + 0.95)); }
+  /** What somebody in the fight knows of where the player is, seconds old. */
+  get news() { return this.time - this.knownAt; }
 
   /** Somebody joins Claude's side, whenever they like. */
   addAlly(a: Ally): Comrade {
@@ -786,6 +811,7 @@ export class Firefight {
   /** Everybody in earshot. */
   private noise(at: V3) {
     if (this.alarmed || this.lost) { if (this.alarmed && this.guards.some((g) => g.state !== 'calm' && g.pos.distanceTo(at) < 26)) { this.known.copy(this.feet); this.knownAt = this.time; } return; }
+    if (this.lead) return;
     const g = this.guards.find((x) => x.state === 'calm' && x.pos.distanceTo(at) < 34);
     if (g) { this.alarm(this.feet); this.say(g, 'alarm', true); }
   }
@@ -961,6 +987,7 @@ export class Firefight {
     if (g.state === 'down') return null;
     // Giving up is a request.
     const meek = g.state === 'surrender';
+    if (this.ward && !this.rags.has(g)) damage *= this.ward(g, dir);
     if (meek) { if (by) return null; damage *= 1.6; g.shield = 0; this.say(g, 'wound', this.time - m.spoke > 2); }
     else if (!this.alarmed) this.alarm(this.feet);
     m.calmed = this.time;
@@ -1057,7 +1084,7 @@ export class Firefight {
     }
     const captain = this.guards.find((x) => x.rank === 'captain' && x.state !== 'down' && x.state !== 'surrender'), out = 1 - this.standing / this.guards.length;
     if (captain && out >= 0.6 && this.rng.chance(0.55)) this.captainYields(captain);
-    else if (this.standing === 1 && this.guards.length > 2) {
+    else if (!this.stern && this.standing === 1 && this.guards.length > 2) {
       // The last one does the sums.
       const last = this.guards.find((x) => x.state !== 'down' && x.state !== 'surrender')!;
       if (last.rank !== 'heavy' && this.rng.chance(0.35)) this.surrender(last);
@@ -1090,13 +1117,13 @@ export class Firefight {
     if (!must && (this.hush > 0 || this.time - m.spoke < 5 || !this.rng.chance(0.6))) return;
     this.hush = 2.2;
     m.spoke = this.time;
-    this.onLine(g, this.rng.pick(LINES[cue]));
+    this.onLine(g, this.rng.pick(this.lines?.[cue] ?? LINES[cue]));
   }
 
   // ---- the other side
 
   /** How many may shoot at once. One more if there is a friend to shoot at: Claude is spared some of it, not all. */
-  private get seats() { return (this.difficulty > 1.4 ? 3 : 2) + (this.allies.some((a) => a.state !== 'down') ? 1 : 0); }
+  private get seats() { if (this.together) return this.together; return (this.difficulty > 1.4 ? 3 : 2) + (this.allies.some((a) => a.state !== 'down') ? 1 : 0); }
   private release(m: Mind) { m.token = false; m.burst = 0; m.up = false; }
 
   private think(dt: number) {
@@ -1125,6 +1152,7 @@ export class Firefight {
         continue;
       }
       if (g.shieldMax && g.shield < g.shieldMax && this.time - m.calmed > 6) g.shield = Math.min(g.shieldMax, g.shield + 9 * dt);
+      if (this.lead?.(g, dt)) { if (m.token) this.release(m); this.walk(g, m, dt); continue; }
       this.watch(g, m, dt);
       if (this.lost) this.stand(g, m, dt);
       else if (!this.alarmed) this.idle(g, m, dt);

@@ -35,6 +35,7 @@ interface Deps {
   tell(title: string, sub: string): void;
   /** The ship is lost. */
   lost(crash: Crash): void; store(): void;
+  /** So much of a town has come down, cubic metres. */ crime?(V: number): void;
 }
 
 const OUT = {
@@ -300,6 +301,7 @@ export class Havoc {
   }
   private charge(V: number, how: HowId) {
     if (!V) return 0;
+    this.d.crime?.(V);
     const fee = bill(V, how, this.d.deals.p.credits);
     this.d.deals.p.credits -= fee;
     return fee;

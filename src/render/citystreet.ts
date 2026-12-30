@@ -12,6 +12,8 @@ import { CitySigns } from './citysigns';
 import type { TreeSpot } from './citytrees';
 import type { LitUniforms } from './lit';
 import { Mat, Soup, streetMaterial } from './streetkit';
+import { across, bustle, fireEscape, hangingSign, lane, let_, quiet, tallSign } from './fronts';
+import { rooftop } from './rooftops';
 import { lampId, thingId } from '../universe/kerbs';
 import { FITS } from './fits';
 import { LAMP_DRESS, lampScale } from './fits/lamps';
@@ -89,7 +91,7 @@ export class CityStreet {
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
         if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
         soup.glow(0, h - 0.9, 1.05, folk ? mixRgb(warm, look.neon[0]!, 0.75) : warm, 11, 17, 0);
-        if (banner) { soup.use(Mat.Cloth, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
+        if (banner) { soup.use(Mat.Loose, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
         cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
         if (hung) {
           const y1 = h * 0.86, zz = w * 2 + 1.6;
@@ -181,8 +183,11 @@ export class CityStreet {
       for (let s = 0; s < 4; s++) {
         const alongZ = s < 2, sg = s & 1 ? 1 : -1, half = alongZ ? v.hz : v.hx, out = alongZ ? v.hx : v.hz, a = alongZ ? Math.atan2(-sg, 0) : Math.atan2(0, sg), px = v.x + (alongZ ? sg * out : 0), pz = v.z + (alongZ ? 0 : sg * out);
         const edge = alongZ ? (sg > 0 ? o.lot[1] - px : px - o.lot[0]) : sg > 0 ? o.lot[3] - pz : pz - o.lot[2], street = edge < 3 || o.kind === 'plaza';
-        if (v.b <= 0 && half > 3 && v.t > 4) { yield* this.front(v, r, d, at, ground, a, px, pz, half, street); yield; }
+        if (v.b <= 0 && half > 3 && v.t > 4) { yield* this.front(o, v, r, d, at, ground, a, px, pz, half, street); yield; }
         at(px, pz, a, 0);
+        if (v.b <= 0 && !street && half > 4 && v.t > 4) { lane(d, v, half, (x) => across(o, px + x * Math.cos(a), pz + x * Math.sin(a), -Math.sin(a), Math.cos(a), 5), style); yield; }
+        if (v.b <= 0 && (v.skin === Skin.Punched || v.skin === Skin.Brick) && H > 12 && v.t < 48 && half > 5 && style !== 'clean' && style !== 'crystal' && r.chance(street ? 0.12 : 0.5)) fireEscape(d, r.range(-0.5, 0.5) * half, 5.25, v.t);
+        if (street && v.b <= 0 && H > 11 && look.lively > 0.6 && look.temper !== 'old' && look.temper !== 'grand' && r.chance(look.temper === 'neon' ? 0.75 : 0.25)) tallSign(d, this.signs, r.pick([-1, 1]) * (half - 0.7), 5.4, Math.min(3.4, (H - 6.5) / 2));
         if (v.skin === Skin.Punched && H > 9 && v.t < 90 && r.chance(0.7)) {
           const bays = Math.max(1, Math.floor(half / 5.2)), lid = Math.min(v.t - 3, g0 + 32), col = dim(c, 0.8);
           for (let h = g0 + 5.3; h < lid; h += 3.65) for (let i = 0; i < bays; i++) {
@@ -225,14 +230,17 @@ export class CityStreet {
     return { soup, bag };
   }
 
-  private *front(v: Vol, r: Rng, d: Draw, at: At, ground: Ground, a: number, px: number, pz: number, half: number, street: boolean): Generator<void, void> {
-    const look = d.look, n = Math.max(1, Math.round((half * 2) / 7)), w = half / n, ca = Math.cos(a), sa = Math.sin(a), door = r.int(0, n - 1), busy = street ? 0.5 + 0.5 * look.lively : 0.08;
+  private *front(o: Block, v: Vol, r: Rng, d: Draw, at: At, ground: Ground, a: number, px: number, pz: number, half: number, street: boolean): Generator<void, void> {
+    const look = d.look, n = Math.max(1, Math.round((half * 2) / 7)), w = half / n, ca = Math.cos(a), sa = Math.sin(a), door = r.int(0, n - 1), busy = street ? 0.5 + 0.5 * look.lively : 0.08, long = Math.abs(ca) > 0.5, [x0, x1, z0, z1] = o.lot, lo = long ? x0 : z0, hi = long ? x1 : z1, line = long ? (ca > 0 ? o.cy + 1 : o.cy) : (sa < 0 ? o.cx + 1 : o.cx);
     for (let i = 0; i < n; i++) {
       const p = (2 * i + 1) * w - half, X = px + p * ca, Z = pz + p * sa;
       at(X, Z, a, ground(X, Z));
       if (i === door) { d.entrance(w, street); continue; }
-      if (r.chance(busy)) d.shop(this.signs, w, v.t, street);
-      else if (r.chance(street ? 0.6 : 0.18)) d.wallThings(w);
+      // Trade gathers at the corners; half way along people have their front doors.
+      const u = long ? X : Z, s = Math.min(u - lo, hi - u) / Math.max(1, (hi - lo) / 2);
+      if (r.chance(busy * (street ? bustle(s, line % 8 === 0) : 1))) d.shop(this.signs, w, v.t, street);
+      else if (street && r.chance(0.75)) quiet(d, w, d.style);
+      else if (r.chance(0.18)) d.wallThings(w);
       if ((i & 3) === 3) yield;
     }
   }
@@ -264,14 +272,16 @@ export class CityStreet {
   private roof(o: Block, v: Vol, r: Rng, d: Draw, at: At, box: Box) {
     const clearOf = (px: number, pz: number, w: number, e: number) => !o.vols.some((u) => u !== v && u.b < v.t + 1 && u.t > v.t + 0.5 && Math.abs(px - u.x) < u.hx + w && Math.abs(pz - u.z) < u.hz + e);
     // Ducts, tanks and lift heads.
-    const n = clamp(Math.floor((v.hx * v.hz) / 60), 1, 9);
+    const n = clamp(Math.floor((v.hx * v.hz) / 90), 1, 6);
     at(v.x, v.z, 0, v.t);
     for (let i = 0; i < n; i++) {
       const w = r.range(0.7, 2.1), e = r.range(0.7, 1.8), lx = r.range(-1, 1) * Math.max(0, v.hx - w - 1.2), lz = r.range(-1, 1) * Math.max(0, v.hz - e - 1.2), k = r.range(0.16, 0.36);
       if (clearOf(v.x + lx, v.z + lz, w, e)) box(lx, lz, w, e, 0, r.range(0.9, 2.4), r.chance(0.6) ? Skin.Metal : Skin.Solid, [k, k * 0.99, k * 0.97], r.chance(0.8) ? 4 : 8);
     }
     if (r.chance(0.5)) { d.metal(); d.g.rod(v.hx * r.range(-0.7, 0.7), 0, v.hz * r.range(-0.7, 0.7), v.hx * 0.3, r.range(3, 9), 0, 0.05, 0.02, 3); }
-    if (v.t > 75 || v.t < 5 || Math.min(v.hx, v.hz) < 5) return;
+    if (v.t > 75 || v.t < 5 || Math.min(v.hx, v.hz) < 4) return;
+    rooftop(d, v, d.style, clearOf, (x, z, a) => at(x, z, a, v.t));
+    if (Math.min(v.hx, v.hz) < 5) return;
     // Which street this roof looks down on.
     const [x0, x1, z0, z1] = o.lot, gaps = [v.x - v.hx - x0, x1 - v.x - v.hx, v.z - v.hz - z0, z1 - v.z - v.hz], s = gaps.indexOf(Math.min(...gaps)), alongZ = s < 2, sg = s & 1 ? 1 : -1, out = alongZ ? v.hx : v.hz, half = alongZ ? v.hz : v.hx, a = alongZ ? Math.atan2(-sg, 0) : Math.atan2(0, sg);
     const spot = (p: number, back: number): [number, number] => alongZ ? [v.x + sg * (out - back), v.z + p] : [v.x + p, v.z + sg * (out - back)];
@@ -328,7 +338,7 @@ export class Draw {
       g.use(Mat.Lamp, warm, warm, 7); g.egg(0, h * 0.86 - 0.3, 1.25, 0.17, 0.3, 0.17, 6, 4); g.use(Mat.Leaf, LEAF); g.turned(0, h * 0.86 - 0.12, 1.25, [[0.3, 0], [0.14, 0.17], [0, 0.2]], 6);
     }
   }
-  lantern(x: number, y: number, z: number, r: number, c: Rgb) { const { g } = this; g.use(Mat.Lamp, c, c, 3.2); g.egg(x, y, z, r, r * 1.05, r, 7, 4); this.metal(DARK); g.rod(x, y + r, z, x, y + r + 0.12, z, r * 0.3, r * 0.3, 4); }
+  lantern(x: number, y: number, z: number, r: number, c: Rgb) { const { g } = this; g.use(Mat.Lamp, c, c, 3.2); g.egg(x, y, z, r, r * 1.05, r, 6, 3); this.metal(DARK); g.rod(x, y + r, z, x, y + r + 0.12, z, r * 0.3, r * 0.3, 4); }
   flowers(x: number, y: number, z: number, w: number, h: number, r = this.r) { this.g.use(Mat.Flower, dim(LEAF, r.range(0.8, 1.3)), r.pick(FLOWERS)); this.g.egg(x, y, z, w, h, Math.min(w, 0.35), 6, 3); }
   tuft(x: number, z: number, h: number, bloom: boolean) {
     const { g, r } = this, c: Rgb = dim(GRASS, r.range(0.8, 1.5));
@@ -340,7 +350,7 @@ export class Draw {
   // ---- Shops
 
   shop(S: CitySigns, w: number, top: number, street: boolean) {
-    const { g, r, box, look, warm } = this, shop = r.pick(S.shops), neon = look.temper === 'neon' || r.chance(0.2 * look.lively), lit = neon || r.chance(0.45), hw = Math.min(w * 0.86, 2.9), hh = hw / 8, y = 3.42;
+    const { g, r, box, look, warm } = this, shop = let_(r, S, look), neon = look.temper === 'neon' || r.chance(0.2 * look.lively), lit = neon || r.chance(0.45), hw = Math.min(w * 0.86, 2.9), hh = hw / 8, y = 3.42;
     const c = this.cloth(), paint = r.chance(0.6) ? dim(c, 0.55) : r.pick([[0.03, 0.05, 0.045], [0.04, 0.035, 0.05], [0.07, 0.02, 0.018], [0.5, 0.46, 0.38]] as Rgb[]), pale = paint[0] + paint[1] + paint[2] > 0.9, ink: Rgb = pale ? [0.06, 0.05, 0.045] : r.chance(0.35) ? [0.75, 0.5, 0.16] : CREAM;
     if (top > 4) {
       box(0, 0.09, hw + 0.08, 0.09, y - hh - 0.06, y + hh + 0.06, Skin.Solid, neon ? DARK : dim(paint, 0.8));
@@ -358,7 +368,9 @@ export class Draw {
       this.metal(); g.rod(-aw, ye, ze - 0.04, aw, ye, ze - 0.04, 0.016, 0.016, 3);
     } else if (kind === 'flat') { box(0, deep * 0.45, aw, deep * 0.45, ay - 0.12, ay, Skin.Metal, dim(c, 0.6)); g.use(Mat.Lamp, neon ? this.neon() : warm, warm, neon ? 5 : 3); g.quad(-aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.09, deep * 0.9 + 0.02, -aw, ay - 0.09, deep * 0.9 + 0.02); }
     else if (kind === 'round') for (const e of [-0.5, 0.5]) { g.use(Mat.Cloth, c, two, stripe); const n = 6; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI, q = 0.95, u = (i % 2 ? 0.5 : 1.5) * stripe / 64, t = g.v(e * aw, ay, 0.05, 0, 1, 0.3, u, 0), k = g.v(e * aw + Math.cos(a) * q, ay - 0.6, 0.05 + Math.sin(a) * q, Math.cos(a), 1, Math.sin(a), u, 0), m = g.v(e * aw + Math.cos(b) * q, ay - 0.6, 0.05 + Math.sin(b) * q, Math.cos(b), 1, Math.sin(b), u, 0); g.tri(t, k, m); } }
+    g.spill(0, 0.1, w * 1.05, 4.4, neon ? mixRgb(warm, this.neon(), 0.35) : warm, 0.11);
     if (!street) return;
+    if (r.chance(0.55)) hangingSign(this, S, r.pick([-1, 1]) * w * 0.94, shop.trade, neon);
     // What the shopkeeper has put out by the door.
     for (const e of [-1, 1]) if (r.chance(0.45)) {
       const lx = e * w * 0.7, k = r.next();
@@ -400,12 +412,12 @@ export class Draw {
     const { g, r } = this; this.metal(DARK);
     const hang: [number, number][] = [];
     g.sag(x0, y, z, x1, y, z, 0.18, 0.008, n, (x, h) => hang.push([x, h]));
-    for (const [x, h] of hang) { if (r.chance(0.2)) continue; const w = r.range(0.14, 0.3), l = r.range(0.4, 1), c = r.chance(0.5) ? CREAM : r.pick(GOODS); g.use(Mat.Cloth, c, r.chance(0.3) ? this.cloth() : c, 0.12); g.quad(x - w, h, z, x + w, h, z, x + w * 0.95, h - l, z + r.range(-0.12, 0.12), x - w * 0.95, h - l, z + r.range(-0.12, 0.12)); }
+    for (const [x, h] of hang) { if (r.chance(0.2)) continue; const w = r.range(0.14, 0.3), l = r.range(0.4, 1), c = r.chance(0.5) ? CREAM : r.pick(GOODS); g.use(Mat.Loose, c, r.chance(0.3) ? this.cloth() : c, 0.12); g.quad(x - w, h, z, x + w, h, z, x + w * 0.95, h - l, z + r.range(-0.12, 0.12), x - w * 0.95, h - l, z + r.range(-0.12, 0.12)); }
   }
   flag(x = 0, y = 0) {
     const { g } = this, up = typeof x !== 'number', c = this.cloth(), e = this.cloth();
-    if (up) { this.metal([0.4, 0.4, 0.38]); g.rod(0, -0.2, 0, 0, 7, 0, 0.05, 0.03, 5); g.use(Mat.Cloth, c, e, 0.55); g.quad(0.05, 6.8, 0, 0.05, 4, 0, 0.75, 3.9, 0.18, 0.8, 6.75, 0.12); return; }
-    this.metal(); g.rod(x, y, 0, x, y + 1.6, 1.7, 0.03, 0.02, 4); g.use(Mat.Cloth, c, e, 0.4); g.quad(x, y + 0.3, 0.3, x, y - 1.3, 0.35, x + 0.1, y - 0.1, 1.68, x, y + 1.55, 1.65);
+    if (up) { this.metal([0.4, 0.4, 0.38]); g.rod(0, -0.2, 0, 0, 7, 0, 0.05, 0.03, 5); g.use(Mat.Loose, c, e, 0.55); g.quad(0.05, 6.8, 0, 0.05, 4, 0, 0.75, 3.9, 0.18, 0.8, 6.75, 0.12); return; }
+    this.metal(); g.rod(x, y, 0, x, y + 1.6, 1.7, 0.03, 0.02, 4); g.use(Mat.Loose, c, e, 0.4); g.quad(x, y + 0.3, 0.3, x, y - 1.3, 0.35, x + 0.1, y - 0.1, 1.68, x, y + 1.55, 1.65);
   }
   scaffold(half: number, h: number) {
     const { g, box, r } = this, w = Math.min(half - 0.5, 9), n = Math.round(w / 1.4), c = r.pick([[0.55, 0.3, 0.06], [0.25, 0.27, 0.28]] as Rgb[]);
@@ -439,7 +451,7 @@ export class Draw {
   }
   /** A rim and two spokes, flat: turned 0 it rolls along z, a quarter turn along x. */
   wheel(x: number, y: number, z: number, R: number, a: number) {
-    const { g } = this, c = Math.cos(a), s = Math.sin(a), n = 9, P = (i: number, k: number) => { const t = (i / n) * 6.2832; return g.v(x + Math.cos(t) * k * s, y + Math.sin(t) * k, z + Math.cos(t) * k * c, c, 0, s); };
+    const { g } = this, c = Math.cos(a), s = Math.sin(a), n = 7, P = (i: number, k: number) => { const t = (i / n) * 6.2832; return g.v(x + Math.cos(t) * k * s, y + Math.sin(t) * k, z + Math.cos(t) * k * c, c, 0, s); };
     this.metal(DARK);
     for (let i = 0; i < n; i++) { const p = P(i, R), q = P(i + 1, R), u = P(i + 1, R * 0.8), v = P(i, R * 0.8); g.tri(p, q, u); g.tri(p, u, v); }
     this.metal(); for (const t of [0, 3, 6]) { const p = P(t, R * 0.8), q = P(t + 4.4, R * 0.8), u = P(t + 4.6, R * 0.8); g.tri(p, q, u); }

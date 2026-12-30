@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Skin, type SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
+import { DISTRICT_GLSL, ROOF_GLSL } from './frontage';
 import { KIN_GLSL } from './kinskin';
 import { CIVIC_GLSL } from './civic/skins';
 import { CITY_GLSL } from './citypaint';
@@ -94,12 +95,15 @@ float rooms(vec2 id, float seed, float share, float lod) {
   if (l > 0.5) va = share * mix(7.0 * pow(a, 6.0), 0.5 + a, smoothstep(2.0, 5.0, l)); vb = share * mix(7.0 * pow(b, 6.0), 0.5 + b, smoothstep(2.0, 5.0, l + 1.0));
   return mix(va, vb, lod - l) * mix(mix(1.0, 0.45, smoothstep(0.0, 2.5, lod)), 0.9, smoothstep(3.0, 6.0, lod));
 }
+${DISTRICT_GLSL}
 ${FACADE_GLSL}
+${ROOF_GLSL}
 ${KIN_GLSL}
 ${RUIN_FRAG}
 ${FOLK_GLSL}
 ${CIVIC_GLSL}
 void skinBody(vec3 vp, vec3 N) {
+  district();
   float sides = floor(vI.y / 64.0); int sk = int(vI.y - sides * 64.0 + 0.5); if (sides == 5.0) sides = 4.0; float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
   float fp = 0.5 * (max(fw.x, fw.y) + sqrt(fw.x * fw.y)), dist = length(vp);
@@ -203,14 +207,15 @@ void skinBody(vec3 vp, vec3 N) {
       // Skylights and hatches.
       vec2 s = vG.xy / 7.0, si = floor(s); float on = step(0.72, h1(si + 40.0, seed));
       float m = cbox((fract(s) - 0.5) * 7.0, vec2(1.5, 2.2), fw.xy + 0.02) * on * step(5.0, rim) * near;
-      c = mix(c, vec3(0.04), m); gEmit += uCLight * m * night * 0.35;
+      vec2 bar = abs(fract((fract(s) - 0.5) * 7.0 / vec2(0.75, 1.1)) - 0.5); c = mix(c, vec3(0.04), m); gEmit += hood() * m * night * 0.13 * (1.0 - 0.8 * step(0.45, max(bar.x, bar.y)));
     }
     if (sk != 10 && sk != 11) {
       // Pale sheet in strips, or gravel, or tar with puddles.
       float kind = fract(seed * 19.0), seam = 1.0 - band(fract(vG.x / 1.9) * 1.9, 0.03, 1.87, fw.x); if (kind < 0.4) c = mix(c, vec3(0.34, 0.33, 0.31) * (0.55 + 0.6 * e0.r) * (0.85 + 0.3 * e1.r), 0.7) * (1.0 - 0.35 * seam * near); else if (kind > 0.75) { float wet = smoothstep(0.6, 0.64, e0.r + 0.06 * e1.r); c = c * mix(0.6, 0.3, wet); gSoft = 1.0; if (wet > 0.5) { gAlb = c; gRo = 0.12; return; } }
     }
     c *= mix(0.6, 1.0, smoothstep(0.0, 2.5, rim));
-    gAlb = sk == 11 ? vT.rgb * (0.7 + 0.5 * e0.r) : c; gRo = sk == 11 ? 0.42 : 0.9; gMe = sk == 11 ? 0.75 : 0.0; return;
+    float rr = 0.9; if ((sk < 4 || sk == 13) && gWard < 6.5 && fp < 9.0 && min(vI.z, vI.w) > 5.0) roofLife(vG.xy, vec2(vI.z, vI.w), seed, fp, night, c, gEmit, rr);
+    gAlb = sk == 11 ? vT.rgb * (0.7 + 0.5 * e0.r) : c; gRo = sk == 11 ? 0.42 : rr; gMe = sk == 11 ? 0.75 : 0.0; return;
   }
   vec3 wall = vT.rgb * (0.78 + 0.44 * d0.r) * mix(1.0, 0.72 + 0.5 * d1.r, 0.8);
   float corner = vF.z - abs(u);
@@ -243,7 +248,7 @@ void skinBody(vec3 vp, vec3 N) {
     float face = max(-dot(V, N), 0.1); vec2 ray = vec2(dot(V, T), dot(V, up)) / face; float close_ = 1.0 - smoothstep(0.06, 0.25, fp);
     if (vG.z < 3.0 && y - vG.z < 4.6 && vF.z > 1.9 && H > 12.0) {
       // Its foot is hollowed out for trade.
-      float w = 0.0; vec3 glow = vec3(0.0), wall = gAlb; shopRow(u, y - vG.z, 4.6, floor(atan(vG.y, vG.x) * 0.955 + 6.0), seed, 0.1, fw, fp, dist, night, V, T, up, N, d0, d2, wall, w, glow);
+      float w = 0.0; vec3 glow = vec3(0.0), wall = gAlb; shopRow(u, y - vG.z, 4.6, floor(atan(vG.y, vG.x) * 0.955 + 6.0), seed, closed(night) * 0.7, fw, fp, dist, night, V, T, up, N, d0, d2, wall, w, glow);
       float F = 0.06 + 0.94 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 5.0); gAlb = mix(wall * gShade * ao, vec3(0.02), w); gMe = 0.0; gRo = mix(0.62, 0.12, w); gRef = 1.0 - 0.9 * w; gSoft = 1.0 - w; gEmit = glow * (1.0 - 0.6 * F) + w * F * mirror(reflect(V, N), vp, u, y, seed, fp, dist, T, up, N, gDay); return;
     }
     // Flaws and milky veins at two depths, sliding past each other as you walk.
@@ -270,7 +275,7 @@ void skinBody(vec3 vp, vec3 N) {
   // Bays fill each side exactly, so no window is cut by a corner.
   float run = sides == 4.0 ? 2.0 * (side < 2.5 ? vI.w : vI.z) : sides < 12.0 ? 2.0 * tan(3.14159 / sides) * min(vI.z, vI.w) : 0.0, half_ = vF.z > 900.0 ? 0.0 : vF.z, bays = max(1.0, floor((run - 0.8) / bw + 0.5)), inset = run > 0.0 ? 0.4 * half_ * 2.0 / run : 0.0;
   if (run > 0.0) bw = 2.0 * (half_ - inset) / bays;
-  share *= 0.45 + 1.1 * s1;
+  bool office = !mason && sk != 10 && gWard < 3.5; share = mix(share, awake(!office), night) * (sk == 3 ? 0.8 : 1.0); share *= 0.5 + s1;
   bool street = foot && ys < SH;
   vec2 g = vec2((u + half_ - inset) / bw, (ys - SH) / fh + 1.0), id = floor(g), f = fract(g) - 0.5; vec2 wpx = fw / vec2(bw, fh);
   float show = 1.0 - smoothstep(0.35, 1.1, max(wpx.x, wpx.y * 0.8)), rows = floor((HS - 0.95 - SH) / fh + 1.02);
@@ -358,7 +363,7 @@ void skinBody(vec3 vp, vec3 N) {
   wall = mix(wall, vec3(0.045), belt * (0.6 + 0.4 * step(0.5, fract(y * 2.2))) * 0.8);
 
   vec3 glowIn = vec3(0.0); float shopWin = 0.0;
-  if (street) { shopRow(u, ys, SH, side, seed, sk == 3 ? 0.4 : 0.14, fw, fp, dist, night, V, T, up, N, d0, d2, wall, shopWin, glowIn); win = shopWin; wall *= gShade; glassy = 0.05; hs = vec2(9.0); pw = vec2(0.0); }
+  if (street) { shopRow(u, ys, SH, side, seed, sk == 3 ? 0.25 + 0.6 * closed(night) : closed(night), fw, fp, dist, night, V, T, up, N, d0, d2, wall, shopWin, glowIn); win = shopWin; wall *= gShade; glassy = 0.05; hs = vec2(9.0); pw = vec2(0.0); }
 
   // Rooms.
   vec2 rid = vec2(floor(id.x / per) + side * 64.0, id.y); float lod = max(0.0, log2(max(fw.x / (bw * per), fw.y / fh) * 1.5));
@@ -366,7 +371,15 @@ void skinBody(vec3 vp, vec3 N) {
   float hue = lod < 1.0 ? h1(rid + 77.0, seed) : 0.5; vec3 lc = mix(mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.86, 0.66), hue), mix(vec3(0.95, 0.97, 1.0), uCLight, 0.3), step(0.72, fract(seed * 5.1) + (hue - 0.5) * 0.12));
   // One room in a dozen by coloured light, or the flicker of a screen.
   if (lod < 1.0) { float odd = h1(rid + 91.0, seed); lc = mix(lc, odd < 0.04 ? paint(hue) * 1.5 : vec3(0.42, 0.6, 1.0) * (0.75 + 0.25 * sin(uClock * (2.0 + hue) + sin(uClock * 5.3 + hue * 9.0) * 1.5)), step(odd, 0.09) * (1.0 - lod)); }
-  lit *= 0.45 + 0.85 * (lod < 1.0 ? h1(rid + 53.0, seed) : 0.5); vec3 room = lc * 0.42, dayRoom = vec3(0.012);
+  // Each quarter burns its own sort of lamp, which is most of what you see of it from the air.
+  lc = mix(lc, hood() * (0.75 + 0.35 * hue), mix(0.35, 0.9, smoothstep(200.0, 1200.0, dist))); lc = mix(lc, pow(lc, vec3(mix(1.4, 2.5, smoothstep(250.0, 1300.0, dist)))), night);
+  lit *= 0.45 + 0.85 * (lod < 1.0 ? h1(rid + 53.0, seed) : 0.5);
+  if (lod < 2.0 && night > 0.0 && !street) {
+    // The stairs are always lit, top to bottom; in offices one floor is, and the cleaners take it with them.
+    float on = mason ? (H > 9.0 ? step(abs(id.x - floor(bays * fract(seed * 71.0 + side * 0.37))), 0.1) : 0.0) : office ? step(abs(id.y - floor(fract(uLate * 1.7 + s3) * rows)), 0.1) : 0.0; on *= 1.0 - smoothstep(1.0, 2.0, lod);
+    lit = mix(lit, 0.62, on * night); lc = mix(lc, mason ? vec3(0.9, 1.0, 0.78) : vec3(0.9, 0.96, 1.0), on * 0.7);
+  }
+  vec3 room = lc * 0.34, dayRoom = vec3(0.012);
   vec3 frameC = mason ? (fract(seed * 61.0) < 0.55 ? vec3(0.55, 0.52, 0.46) : paint(s1 + 0.3) * 0.7) : vec3(0.07);
   if (!street && fp < 0.3 && dist < 320.0 && win > 0.001) {
     // The pane sits back in the wall, so its reveal shows from the side and shades it.
@@ -411,15 +424,15 @@ void citySkin(vec3 vp, vec3 N) {
   // Light thrown back by the street and the walls across it: warm, and most on faces turned from the sun.
   gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.035 + 0.05 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
   // Street lamps on whatever stands low, in pools along the walls.
-  float mu = dot(normalize(vp - uPC), uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu); if (night > 0.0) gEmit += gAlb * mix(vec3(1.0, 0.6, 0.27), uCLight, 0.35) * night * 0.36 * exp(-max(vF.y, 0.0) / 6.0) * mix(0.55, 0.25 + 0.75 * pow(0.5 + 0.5 * cos(vF.x * 0.2732), 2.0), 1.0 - smoothstep(300.0, 900.0, length(vp))) * gSoft;
+  float mu = dot(normalize(vp - uPC), uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu); if (night > 0.0) gEmit += gAlb * mix(mix(vec3(1.0, 0.6, 0.27), uCLight, 0.35), TRADE[gTown], gWard > 1.5 && gWard < 2.5 ? 0.6 : 0.2) * night * 0.36 * exp(-max(vF.y, 0.0) / 6.0) * mix(0.55, 0.25 + 0.75 * pow(0.5 + 0.5 * cos(vF.x * 0.2732), 2.0), 1.0 - smoothstep(300.0, 900.0, length(vp))) * gSoft;
 }
 `;
 
-export interface KitUniforms { uClock: { value: number }; uCLight: { value: THREE.Color }; uDetail: { value: THREE.Texture } }
+export interface KitUniforms { uClock: { value: number }; /** 0 at dusk, 1 at dawn, where the player is. */ uLate?: { value: number }; uCLight: { value: THREE.Color }; uDetail: { value: THREE.Texture } }
 
 /** Solid city material. `near` and `far` are where it starts and finishes shrinking away. */
 export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, far: number, grow: boolean): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
-  const u = { ...kit, uReach: { value: new THREE.Vector2(near, far) }, uGrow: { value: grow ? 1 : 0 } };
+  const u = { uLate: { value: 0 }, ...kit, uReach: { value: new THREE.Vector2(near, far) }, uGrow: { value: grow ? 1 : 0 } };
   const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8, side: grow ? THREE.FrontSide : THREE.DoubleSide }), lit, {
     key: 'city', uniforms: u, vertPars: VERT_PARS, vertNormal: 'cityVert(); objectNormal = cvN; vTan = mat3(modelViewMatrix) * cvT;', vertBegin: 'transformed = cvP;',
     fragPars: FRAG_PARS, color: 'citySkin(-vViewPosition, normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0)); diffuseColor.rgb = gAlb;', rough: 'roughnessFactor = gRo;', normal: 'normal = gN;', emissive: 'totalEmissiveRadiance += gEmit;',

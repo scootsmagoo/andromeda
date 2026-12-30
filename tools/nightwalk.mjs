@@ -1,5 +1,5 @@
 // The ordinary streets of towns, by day, dusk and night, without the game: node tools/shot.mjs tools/nightwalk.mjs <purpose[/style[/nth]]> ...
-// VIEW: street (on the pavement) road (down the middle) shops (the fronts across the way) lane (behind the houses) roof (on somebody's roof) air (80 m up) ship (500 m off and 220 up) far.
+// VIEW: street (on the pavement) road (down the middle) shops (the fronts across the way) lane (behind the houses) roof (on somebody's roof) air (80 m up) ship (500 m off and 220 up) far, cat (whatever sits on the nearest wall).
 // SUN: 0.5 day, 0.02 dusk, -0.3 night; several with commas. WARD: core mid market old works garden suburb. NTH: another block of that kind. COST=1: what forty blocks take to lay out, and how many triangles they come to.
 export default async (page, shot, base, args) => {
   await page.routeWebSocket(/.*/, () => {});
@@ -40,7 +40,7 @@ export default async (page, shot, base, args) => {
     for (const mu of suns) {
       await page.evaluate((mu) => { const o = dev.city.layout.block(at.face, ...mid); dev.sun(new dev.THREE.Vector3(...o.dir), mu); }, +mu);
       for (const v of views) {
-        const r = await page.evaluate(async ([v, w, n]) => { const l = blocks(w); const b = l[n] ?? l[0] ?? blocks('')[n]; const s = stand(v, b); const d = await dev.draw(25000); return { s, tris: d.tris, calls: d.calls, wait: d.wait, ...lum(), exp: +dev.W.pipe.exposure.toFixed(2) }; }, [v, process.env.WARD ?? '', +(process.env.NTH ?? 3)]);
+        const r = await page.evaluate(async ([v, w, n]) => { const l = blocks(w); const b = l[n] ?? l[0] ?? blocks('')[n]; const s = stand(v === 'cat' ? 'street' : v, b); if (v === 'cat') { await dev.draw(25000); dev.wait(3); await dev.draw(3000); const o = dev.city.prowl?.here.map((q) => q.perch).sort((a, b) => a.h - b.h).find((q) => q.h > 0.3); if (o) { const c = o.at.clone().addScaledVector(o.out, 2.75).addScaledVector(o.out.clone().cross(o.up), 0.9); dev.between(c, c.length() - dev.body.def.radius + 0.75, o.at, o.at.length() - dev.body.def.radius + 0.12); } } const d = await dev.draw(25000); return { s, tris: d.tris, calls: d.calls, wait: d.wait, ...lum(), exp: +dev.W.pipe.exposure.toFixed(2) }; }, [v, process.env.WARD ?? '', +(process.env.NTH ?? 3)]);
         const name = `${p}-${t.style}-${v}${process.env.WARD ? `-${process.env.WARD}` : ''}_${mu > 0.2 ? 'day' : mu > -0.1 ? 'dusk' : 'night'}${process.env.TAG ?? ''}`; console.log('  ', name, JSON.stringify(r)); await shot(name);
       }
     }

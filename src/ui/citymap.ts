@@ -31,6 +31,8 @@ export class CityMap {
   private list = el('ul', 'cm-list');
   private tipB = el('b');
   private tipS = el('span');
+  /** What the marks mean. Only those that are on this map: a key to what is not there is no help. */
+  private key = new Map<BlipKind | 'me', HTMLElement>();
   private tip = el('div', 'cm-tip', this.tipB, this.tipS);
   private foot = el('span', '', 'Click where you want to go. Click again to clear it');
   private root = el('div', 'cmap');
@@ -51,7 +53,7 @@ export class CityMap {
   constructor(parent: HTMLElement, private on: MapHooks) {
     const shut = el('button', 'cm-close', 'Close');
     shut.onclick = () => on.close();
-    const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); return el('li', '', i, t); }));
+    const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); const e = el('li', '', i, t); this.key.set(k, e); return e; }));
     this.root.append(this.can, el('div', 'cm-side', this.name, this.sub, el('h3', '', 'Places'), this.list, el('h3', '', 'Key'), key), shut, el('div', 'cm-foot', this.foot), this.tip);
     this.root.hidden = this.tip.hidden = true;
     parent.append(this.root);
@@ -117,6 +119,10 @@ export class CityMap {
       b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.anchor.x = this.mid; this.anchor.y = innerHeight / 2; this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : this.told(p.name, p.at); this.fill(); this.on.blip(); this.stale = true; };
       return el('li', '', b);
     }));
+    const on = new Set<string>(['me', ...this.places.map((p) => p.kind)]);
+    for (let i = 0; i < this.q.count; i++) on.add(this.q.blips[i]!.kind);
+    if (way) on.add('way');
+    for (const [k, e] of this.key) e.style.display = on.has(k) ? '' : 'none';
   }
 
   // ---- Looking about

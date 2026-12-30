@@ -92,6 +92,7 @@ import { MOON } from '../render/battlemoon';
 import { reckon, restoreAll } from '../universe/lost';
 import { Trouble } from './trouble';
 import { sea } from './swimming';
+import { turnedTo } from './nearest';
 import { Walker } from './walker';
 import { Wayfinder } from './wayfind';
 
@@ -2196,7 +2197,8 @@ export class Game {
         if (lift.to) return this.ride(lift.to);
         this.liftOpen = !this.liftOpen;
         this.audio.blip();
-      } else if (this.field.act) this.field.use();
+      } else if (who && door > 5 && this.addressed(w, who.pos)) this.chat(who.id);
+      else if (this.field.act) this.field.use();
       else if (this.touch.act) this.touch.use();
       else if (stone && stone.dist < 32 && door > 8) this.readStone(stone.id);
       else if (this.lift && (!who || this.lift.moving || door < 5)) this.getIn();
@@ -2345,6 +2347,8 @@ export class Game {
   /** On foot somewhere in the command ship. */
   private get aboard() { return !!this.command.ship && this.walker?.on.station === this.command.ship; }
   /** Metres to the foot of the ship's stair, or to its side, so nobody has to go looking for the stair. */
+  /** Whether the passer-by in front is who E is about, and not what else is near. */
+  private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; return (!!a || !!this.lift) && turnedTo(w, who, a?.pos ?? null); }
   private doorway(feet: THREE.Vector3) {
     // Corridors are tight: a couple of metres from the lock, not from the ship.
     if (this.gate && this.walker) return this.walker.pos.distanceTo(this.gate) * (this.walker.on.station === this.boarding.deck || this.saga.vault?.inside ? 4.5 : 1.8);
@@ -2868,6 +2872,7 @@ export class Game {
         if (Math.abs(on.toLocal(feet, V()).sub(on.offset).x) < 66) marks.push({ key: 'hall', pos: door, label: 'Concourse', sub: 'Shops', kind: 'poi', edge: true });
       }
       (this.locals.people?.around(feet, 70, 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
+      const passer = this.locals.people?.nearest(feet, 2.8) ?? null;
       const gun = B?.fight?.dropNear(me) ?? -1, box = B?.crateNear(me) ?? -1;
       const own0 = home?.berthed(feet);
       if (home?.atChair(feet) || home?.atThrone(feet)) prompts.push(['E', home.atChair(feet) ? 'Take the helm' : 'Sit on the throne'], ...(this.save.purse.flag?.moon ? [['C', 'Give orders'] as [string, string]] : []));
@@ -2878,6 +2883,7 @@ export class Game {
       else if (guest && (!keeper || guest.d < 1.7)) prompts.push(['E', `Talk to ${guest.guest.name}`]);
       else if (keeper) prompts.push(['E', `Talk to ${keeper.name}`]);
       else if (lift) prompts.push(['E', lift.to ? `Lift to ${lift.to.name}` : this.liftOpen ? 'Close' : 'Call the lift']);
+      else if (door > 5 && passer && this.addressed(this.walker, passer.pos)) prompts.push(['E', 'Talk']);
       else if (this.field.act) prompts.push([this.field.act.hold ? 'Hold E' : 'E', this.field.act.off ? `${this.field.act.label} (${this.field.act.off})` : this.field.act.label]);
       else if (this.touch.act) prompts.push(['E', this.touch.act.label]);
       else if (stone && stone.dist < 32 && door > 8) prompts.push(['E', 'Read the monolith']);

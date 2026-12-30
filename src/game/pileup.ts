@@ -239,15 +239,18 @@ export class Pileup {
       this.extra.push(solid(p.x, p.z, p.y + y0, p.y + y1, pts));
     };
     s.blocks(add);
-    this.city?.traffic?.beams(at, 60, (b: Beam) => add(b.pos, b.side, b.fwd, b.hx, -b.hy, b.hy, b.hz));
+    this.city?.traffic?.lines?.beams(at, 60, (b: Beam) => add(b.pos, b.side, b.fwd, b.hx, -b.hy, b.hy, b.hz));
   }
 
+  /** Carriages in reach just now. */
+  private running = 0;
   /** Makes the list of what the traffic has to stop for, and of the people about. */
   private watch(here: THREE.Vector3, s: Scene, mine: Car | null) {
     let n = 0;
     const put = (x: number, y: number, z: number, vx: number, vz: number, b: Body | null, r: number, me: boolean) => { const a = (this.ahead[n] ??= { x, y, z, vx, vz, b, r, me }); n++; a.x = x; a.y = y; a.z = z; a.vx = vx; a.vz = vz; a.b = b; a.r = r; a.me = me; };
     if (s.feet) { const p = this.patch.to(s.feet, v0); put(p.x, p.y + 0.9, p.z, 0, 0, null, 0.45, true); }
     for (const c of this.cars) { const b = c.body; put(b.x, b.y, b.z, b.vx, b.vz, b, 0, c === mine); }
+    for (let i = 0; i < this.running; i++) { const b = this.trains[i]!; put(b.x, b.y, b.z, b.vx, b.vz, b, 0, false); }
     for (const b of this.bits) if (b.body.mass > 60 && b.age > 0.5) put(b.body.x, b.body.y, b.body.z, 0, 0, b.body, 0, false);
     // Somebody sitting in the road is stopped for, by everyone.
     for (const f of this.falls.down) { const h = f.hit!; if (h.stage === 'back' || h.stage === 'leap') continue; const p = this.patch.to(h.pos, v0); put(p.x, p.y + 0.9, p.z, 0, 0, null, 0.5, false); }
@@ -357,15 +360,7 @@ export class Pileup {
     for (const c of this.near) c.seen = false;
     let rails = 0;
     const look = (x: number, y: number, z: number, reach: number, high: boolean) => T!.each(this.patch.out(v2.set(x, y, z), v2).clone(), reach, time - dt, high ? 7 : 3, (q) => {
-      const p = this.patch.to(q.pos, v0), f = this.patch.dir(q.fwd, v1);
-      if (q.kind === Kind.Rail) {
-        const b = (this.trains[rails] ??= new Body(1.42, 1.6, 6.85, Infinity));
-        if (rails >= 12) return;
-        rails++; b.kin = true; b.ref = 'train';
-        b.place(p.x, p.y + 1.2, p.z); b.face(f.x, f.z); b.vx = f.x * q.speed; b.vy = 0; b.vz = f.z * q.speed;
-        if (!this.sim.bodies.includes(b)) this.sim.add(b);
-        return;
-      }
+      const f = this.patch.dir(q.fwd, v1);
       if (q.kind === Kind.Drone || q.size < 0.1) return;
       let c = this.near.find((n) => n.from!.data === q.data && n.from!.i === q.i && n.from!.id === q.id);
       if (!c) {
@@ -388,6 +383,14 @@ export class Pileup {
       if (s.feet) look(here.x, here.y, here.z, 7, false);
     }
     for (let i = this.near.length - 1; i >= 0; i--) { const c = this.near[i]!; if (!c.seen) { this.near.splice(i, 1); this.sim.remove(c.body); this.pool.push(c); } }
+    // A little slimmer than they are, or nobody could stand on a platform.
+    if (T) T.lines?.cars(this.patch.out(v2.copy(here), v2).clone(), 100, time - dt, (pos, fwd, _up, v, hw, high, hz) => {
+      if (rails >= 12) return;
+      const b = (this.trains[rails] ??= new Body(1, 1, 1, Infinity)), p = this.patch.to(pos, v0), f = this.patch.dir(fwd, v1); rails++;
+      b.size(hw - 0.3, high / 2, hz, Infinity); b.kin = true; b.ref = 'train'; b.place(p.x, p.y + high / 2 - 0.15, p.z); b.face(f.x, f.z); b.vx = f.x * v; b.vy = f.y * v; b.vz = f.z * v;
+      if (!this.sim.bodies.includes(b)) this.sim.add(b);
+    });
+    this.running = rails;
     for (let i = rails; i < this.trains.length; i++) this.sim.remove(this.trains[i]!);
   }
 
@@ -513,6 +516,14 @@ export class Pileup {
         } else if (free && inside(b, a.x, a.z, 0.3 * f.scale, way)) this.falls.nudge(f, way.nx * way.d, way.nz * way.d);
       }
     }
+    // Nor does a tram stop for anybody.
+    for (let k = 0; k < this.running; k++) {
+      const b = this.trains[k]!, v = Math.hypot(b.vx, b.vz); if (v < 2.5) continue;
+      for (let i = 0; i < this.folkN; i++) {
+        const a = this.folk[i]!; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 90 || b.y + b.lo > a.y + 1.7 || b.y + b.hi < a.y || !inside(b, a.x, a.z, 0.26 * a.f.scale, way) || (!this.falls.free(a.f) && a.f.hit!.stage !== 'leap')) continue;
+        this.falls.throw(a.f, b.vx * 0.8 + way.nx * 2.2, 2.4 + v * 0.17, b.vz * 0.8 + way.nz * 2.2, 3 + v * 0.2); s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
+      }
+    }
     // The player shoulders through.
     if (feet) for (let i = 0; i < this.folkN; i++) {
       const a = this.folk[i]!, dx = a.x - feet.x, dz = a.z - feet.z, d = Math.hypot(dx, dz), r = 0.52;
@@ -542,7 +553,8 @@ export class Pileup {
     const q = this.patch.to(p, v0), x0 = q.x, z0 = q.z, y = q.y;
     let x = x0, z = z0;
     for (const b of this.sim.bodies) {
-      if (!carOf(b) && b.ref !== 'train') continue;
+      // Carriages have an inside, and see to themselves: towns/transit.ts.
+      if (!carOf(b)) continue;
       if ((b.x - x) ** 2 + (b.z - z) ** 2 > (b.r + r) ** 2 || b.y + b.hi - 0.15 < y || b.y + b.lo > y + 1.7) continue;
       if (inside(b, x, z, r, way)) { x += way.nx * way.d; z += way.nz * way.d; }
     }

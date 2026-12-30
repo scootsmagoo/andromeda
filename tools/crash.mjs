@@ -145,7 +145,7 @@ export default async (page, shot, base, args) => {
     ok('thrown, lay, sat, got up, went on', ['fly', 'lie', 'sit', 'rise', 'back', 'none'].every((s) => e[1]?.includes(s)));
   }
   if (part('rail')) {
-    const r = await go('rail', async () => { const g = andromeda, C = g.cars, P = C.pile, T = g.locals.city.traffic; put(home[0], home[1]); await run(0.2); const L = []; T.beams(home[0], 900, (b) => L.push({ ...b, pos: b.pos.clone(), fwd: b.fwd.clone(), side: b.side.clone() })); if (!L.length) return 'no line here'; const b = L.sort((a, b) => a.pos.distanceTo(home[0]) - b.pos.distanceTo(home[0]))[0], d = level(b.side, b.pos); const from = b.pos.clone().addScaledVector(d, -20 - b.hx); put(from, d, 30, 0); const c = C.at; c.pos.setLength(b.pos.length() - 0.5); P.seat(c); let x = -99; await run(1.2, 1 / 30, () => (x = Math.max(x, C.at.pos.clone().sub(b.pos).dot(d)))); return [L.length, F(x), F(b.hx), F(C.speed)]; });
+    const r = await go('rail', async () => { const g = andromeda, C = g.cars, P = C.pile, T = g.locals.city.traffic; put(home[0], home[1]); await run(0.2); const L = []; T.lines?.beams(home[0], 900, (b) => L.push({ ...b, pos: b.pos.clone(), fwd: b.fwd.clone(), side: b.side.clone() })); if (!L.length) return 'no line here'; const b = L.sort((a, b) => a.pos.distanceTo(home[0]) - b.pos.distanceTo(home[0]))[0], d = level(b.side, b.pos); const from = b.pos.clone().addScaledVector(d, -20 - b.hx); put(from, d, 30, 0); const c = C.at; c.pos.setLength(b.pos.length() - 0.5); P.seat(c); let x = -99; await run(1.2, 1 / 30, () => (x = Math.max(x, C.at.pos.clone().sub(b.pos).dot(d)))); return [L.length, F(x), F(b.hx), F(C.speed)]; });
     if (Array.isArray(r)) ok('the line stops it', r[1] < 0); await look('rail');
   }
   if (part('cost')) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction } from '../universe/civ';
+import { inClear } from '../universe/transit';
 import { LAMPS, Skin, roadHalf, type Block, type CityLayout, type SkinId, type Vol } from '../universe/citylayout';
 import type { CityLook } from '../universe/citylook';
 import { onPath, streetPlan, type Fit } from '../universe/streetplan';
@@ -76,6 +77,7 @@ export class CityStreet {
         const p = (f - 0.5) * len;
         if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) { last = null; continue; }
         const px = along ? off : p, pz = along ? p : off;
+        if (inClear(o.clear, px, pz, 0.6)) { last = null; continue; }
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
         d.lamp(style, h, w > 8);

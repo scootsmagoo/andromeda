@@ -71,9 +71,6 @@ export function placeName(L: CityLayout, kind: BlockKind, key: number): string |
 
 // ------------------------------------------------------------------------------------------------ streets
 
-/** Lines with trains over them: avenues that run the same way, so that no two ever meet. */
-export const railed = (L: { N: number; world: boolean }, face: number, axis: number, line: number) => axis === (cellHash(face, 9, 4, L.N) & 1) && (!L.world || (line >> 3) % 2 === 1);
-
 export interface Snap { axis: 0 | 1; line: number; /** Block along it. */ at: number; x: number; y: number; far: number }
 
 /** Finds ways along the streets of one cube face. Remembers which blocks are built, so asking again costs little. */

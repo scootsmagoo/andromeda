@@ -166,7 +166,8 @@ export function* sew(src: BodyPart, lod: number, P: ReturnType<typeof pull>, sni
   for (let i = 0; i < n; i++) {
     let x = 0, y = 0, z = 0, a = 0, b = 0, c = 0, most = 0, who = 0; const part = A[i * 4 + 3]!, y0 = A[i * 4 + 1]!, p: V3 = [A[i * 4]!, short && (part === 1 || part === 2) && y0 < short[0] ? short[0] + (y0 - short[0]) * short[1] : y0, A[i * 4 + 2]!], q = [N[i * 4]!, N[i * 4 + 1]!, N[i * 4 + 2]!];
     for (let k = 0; k < 4; k++) { const w = H[i * 4 + k]! / 255, j = B[i * 4 + k]!; if (!w) continue; if (w > most) { most = w; who = j; } const r = P.move(j, p), e = inv[j]!; x += r[0] * w; y += r[1] * w; z += r[2] * w; a += (e[0]! * q[0]! + e[3]! * q[1]! + e[6]! * q[2]!) * w; b += (e[1]! * q[0]! + e[4]! * q[1]! + e[7]! * q[2]!) * w; c += (e[2]! * q[0]! + e[5]! * q[1]! + e[8]! * q[2]!) * w; }
-    const l = 127 / (Math.hypot(a, b, c) || 1); pos.set([x, y, z, A[i * 4 + 3]!], i * 4); nrm.set([a * l, b * l, c * l, 0], i * 4); uv.set([U[i * 2]!, U[i * 2 + 1]!], i * 2);
+    if (!(Math.hypot(a, b, c) > 1e-3)) { a = x; b = 0; c = z || 1; }
+    const l = 127 / Math.hypot(a, b, c); pos.set([x, y, z, A[i * 4 + 3]!], i * 4); nrm.set([a * l, b * l, c * l, 0], i * 4); uv.set([U[i * 2]!, U[i * 2 + 1]!], i * 2);
     for (let k = 0; k < 4; k++) { bone[i * 4 + k] = B[i * 4 + k]!; hold[i * 4 + k] = H[i * 4 + k]!; } kin[i * 4 + 1] = 255; if (snip?.(A[i * 4 + 3]!, who, ...p)) out[i] = 1;
     if (i % 900 === 899) yield;
   }
@@ -176,6 +177,8 @@ export function* sew(src: BodyPart, lod: number, P: ReturnType<typeof pull>, sni
   for (let i = 0; i < m; i++) {
     const o = (n + i) * 4; for (let k = 0; k < 4; k++) { pos[o + k] = add.P[i * 4 + k]!; bone[o + k] = add.B[i * 4 + k]!; hold[o + k] = Math.round(add.H[i * 4 + k]! * 255); kin[o + k] = k ? Math.round(Math.min(1, Math.max(0, add.K[i * 4 + k]!)) * 255) : add.K[i * 4]!; }
     for (let k = 0; k < 3; k++) nrm[o + k] = Math.round(add.N[i * 3 + k]! * 127); for (let k = 0; k < 2; k++) uv[(n + i) * 2 + k] = Math.round(Math.min(1, Math.max(0, add.U[i * 2 + k]!)) * 65535);
+    // Where a tip or a fold has no way to face, it faces outwards: a normal of nothing is a hole in the light.
+    if (!nrm[o] && !nrm[o + 1] && !nrm[o + 2]) { const x = pos[o]!, z = pos[o + 2]! || 1e-3, l = 127 / Math.hypot(x, z); nrm[o] = x * l; nrm[o + 2] = z * l; }
     if (i % 2000 === 1999) yield;
   }
   // Whichever way round a triangle was put, its front is the side its normals are on.

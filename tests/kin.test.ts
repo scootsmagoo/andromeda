@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { unpack } from '../src/render/figure-load';
+import { shape, unpack } from '../src/render/figure-load';
 import { Bone, Frame, gait, joints, pose, type Doing } from '../src/render/figure-pose';
-import { Clay, PART, pull, type V3 } from '../src/render/kin-clay';
+import { Clay, PART, pull, sew, type V3 } from '../src/render/kin-clay';
 import { HEADS } from '../src/render/kin-heads';
 import { BODIES } from '../src/render/kin-parts';
 import { kinSelf, wayOf } from '../src/render/kin';
@@ -13,7 +13,7 @@ import { COMMON, Passers, bustle, deckKin, WITHIN } from '../src/universe/passer
 import { PEOPLES, PEOPLE_IDS, kinCast, kinOf, type PeopleId } from '../src/universe/peoples';
 import type { Block, CityLayout } from '../src/universe/citylayout';
 
-const z = gunzipSync(readFileSync('src/assets/people.bin')), { meta, moves } = unpack(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), out = new Float32Array(23 * 12);
+const z = gunzipSync(readFileSync('src/assets/people.bin')), { meta, raw, moves } = unpack(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), out = new Float32Array(23 * 12);
 const at = (b: number) => [joints[b * 3]!, joints[b * 3 + 1]!, joints[b * 3 + 2]!] as const;
 const all = PEOPLE_IDS.flatMap((p, k) => BODIES[p].map((B, n) => [`${p} ${n}`, B, k] as const));
 
@@ -36,6 +36,14 @@ describe('bodies of the peoples', () => {
       const box = new THREE.Box3(); for (let i = 0; i < c.P.length; i += 4) box.expandByPoint(new THREE.Vector3(c.P[i]!, c.P[i + 1]!, c.P[i + 2]!)); expect(box.max.y).toBeLessThan(0.45); expect(box.min.y).toBeGreaterThan(-0.3);
       if (l === 0) expect(c.P.some((x, i) => i % 4 === 3 && (x === PART.eye || x === PART.glow))).toBe(true);
     }
+  });
+  it.each(all)('%s is sewn with every normal pointing somewhere', (_, B) => {
+    const m = meta.bodies.find((b) => b.name === B.from)!, src = { ...m, lods: m.lods.map((l) => shape(raw, m, l)) }, P = pull(src.joints, B.build), J = P.to as V3[]; let bare = 0;
+    for (const l of [0, 1, 2]) {
+      const c = new Clay(l); B.add(c, J, (_b, x, y, z) => [x, y, z], !!B.short); const run = sew(src as never, l, P, null, c, null); let r = run.next(); while (!r.done) r = run.next();
+      const N = r.value.getAttribute('normal').array, A = r.value.getAttribute('aAt').array; for (let i = 0; i < N.length; i += 4) { if (!N[i] && !N[i + 1] && !N[i + 2]) bare++; } expect(Array.from(A).every(Number.isFinite)).toBe(true);
+    }
+    expect(bare).toBe(0);
   });
   it('come in sorts', () => { for (let k = 0; k < 8; k++) expect(new Set(Array.from({ length: 200 }, (_, i) => { const s = kinSelf(k, i * 7919 + 3); return `${s.body} ${s.sort}`; })).size).toBeGreaterThan(24); });
   it('casts go there and back', () => { for (const p of PEOPLE_IDS) expect(kinOf(kinCast(p))).toBe(p); expect(kinOf(255)).toBe(null); expect(kinOf(5)).toBe(null); });

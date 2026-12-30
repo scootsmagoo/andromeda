@@ -416,6 +416,8 @@ export class Figures {
   /** Metres one round of steps takes slot `i` at `v` metres a second, both in their own size. */
   round(i: number, v: number) { const w = this.who[i]; return w ? gait(this.P.moves, this.bodies[w.body]!.frame.leg, v / w.size, this.luck[i]!).round * w.size : 1.4; }
   begin(dt = 0, eye?: THREE.Vector3) { this.dt = dt; if (kinBusy()) kinWork(4); if (eye) this.eye.copy(eye); if (this.caps) this.caps.n = 0; this.hats?.begin(); this.tick++; this.close = 0; for (const k of this.lots) k.forEach(EMPTY); }
+  /** Whether somebody can be drawn yet: the peoples' bodies take a moment to make, the first time. */
+  known(i: number) { return !!this.who[i]; }
   /** One person. `m` is where they stand, with their size in it; `d` what they are doing. */
   add(i: number, cast: number, seed: number, dist: number, m: THREE.Matrix4, d: Doing, dye: Float32Array, uniform: boolean, hat = 0) {
     const w = this.who[i] ?? this.meet(i, cast, seed, uniform, d.luck, dye[6]! * 0.3 + dye[7]! * 0.6 + dye[8]! * 0.1, d.head > 1);

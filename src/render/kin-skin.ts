@@ -127,6 +127,8 @@ export const KIN_PARS = /* glsl */ `
 export const KIN_ROUGH = /* glsl */ `if (gRough >= 0.0) roughnessFactor = mix(gRough, 0.24, gWet * 0.8);`;
 /** Bumps from a height in metres, and metal where there is some. */
 export const KIN_NORMAL = /* glsl */ `
-  { metalnessFactor = max(metalnessFactor, gMetal * (1.0 - gWet)); vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float d = dot(a, r1); vec2 g = vec2(dFdx(gHigh), dFdy(gHigh)); vec3 k = sign(d) * (g.x * r1 + g.y * r2); normal = normalize(max(abs(d), 1e-12) * normal - k * smoothstep(0.012, 0.002, length(a) + length(b))); }`;
+  { metalnessFactor = max(metalnessFactor, gMetal * (1.0 - gWet)); vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float d = dot(a, r1); vec2 g = vec2(dFdx(gHigh), dFdy(gHigh)); vec3 k = sign(d) * (g.x * r1 + g.y * r2); vec3 m = max(abs(d), 1e-12) * normal - k * smoothstep(0.012, 0.002, length(a) + length(b)); float l = dot(m, m);
+    // One pixel that is not a number puts out everything round it, so nothing gets past here that is not a direction.
+    normal = l > 1e-30 && l < 1e30 ? m * inversesqrt(l) : normalize(vViewPosition); }`;
 export const KIN_EMIT = /* glsl */ `
   { vec3 V = normalize(vViewPosition); float f = pow(1.0 - saturate(dot(normal, V)), 3.0); totalEmissiveRadiance += gLight * (1.0 - gWet) * uGain * 1.6; totalEmissiveRadiance += skyAt(-vViewPosition, normal) * f * gRim * 0.12 * mix(diffuseColor.rgb * 2.0 + 0.1, vec3(1.0), 0.3); }`;

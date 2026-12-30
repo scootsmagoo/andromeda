@@ -786,7 +786,7 @@ export class Crowd {
         s.act.forEach((x, h) => { if (A) x.setXYZW(q, A[o + h * 4]!, A[o + h * 4 + 1]!, A[o + h * 4 + 2]!, A[o + h * 4 + 3]!); });
       }
       s?.dye.forEach((x, h) => x.setXYZW(q, dye[h * 4]!, dye[h * 4 + 1]!, dye[h * 4 + 2]!, dye[h * 4 + 3]!));
-      if (d < 90) {
+      if (d < 90 && (!real || real.known(i))) {
         const e = shades++;
         at[e * 3] = vp.x; at[e * 3 + 1] = vp.y; at[e * 3 + 2] = vp.z;
         ups[e * 3] = vy.x; ups[e * 3 + 1] = vy.y; ups[e * 3 + 2] = vy.z;

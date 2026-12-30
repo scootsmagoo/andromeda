@@ -32,16 +32,16 @@ export const wayOf = (kin: number) => LOOKS[PEOPLE_IDS[kin]!].way;
 export const kinBlood = (kin: number): Rgb => PEOPLES[PEOPLE_IDS[kin]!].blood;
 /** Height against anybody's, before they are any age or size in particular. */
 export const kinTall = (kin: number) => PEOPLES[PEOPLE_IDS[kin]!].tall;
-/** Twelve numbers of colour, as crowd.ts keeps them: top, bottom, skin, trim. Theirs, from their own cloth. */
+/** Twelve numbers of colour, as crowd.ts keeps them: top, bottom, skin, trim. Theirs, from their own cloth, washed a few times: the game's own light makes colours a good deal louder than the bench does. */
 export function kinDress(kin: number, r: Rng): number[] {
-  const p = PEOPLES[PEOPLE_IDS[kin]!], L = LOOKS[p.id], dye = (c: Rgb, k: number, s = 0.12): Rgb => { const g = (c[0] + c[1] + c[2]) / 3, m = k * (1 + r.range(-0.18, 0.18)); return [(c[0] * (1 - s) + g * s) * m, (c[1] * (1 - s) + g * s) * m, (c[2] * (1 - s) + g * s) * m]; };
+  const p = PEOPLES[PEOPLE_IDS[kin]!], L = LOOKS[p.id], dye = (c: Rgb, k: number, s = 0.36): Rgb => { const g = (c[0] + c[1] + c[2]) / 3, m = k * (1 + r.range(-0.18, 0.18)); return [(c[0] * (1 - s) + g * s) * m, (c[1] * (1 - s) + g * s) * m, (c[2] * (1 - s) + g * s) * m]; };
   const a = r.int(0, p.cloth.length - 1), b = (a + r.int(1, p.cloth.length - 1)) % p.cloth.length, skin = r.weighted(p.skin.map((c, i) => [c, 4 / (i + 1.6)] as const));
-  return [...dye(p.cloth[a]!, 0.62), ...dye(r.pick(L.low), 0.8), ...dye(skin, 0.95, 0), ...dye(p.cloth[b]!, 0.72)];
+  return [...dye(p.cloth[a]!, 0.56), ...dye(r.pick(L.low), 0.8), ...dye(skin, 0.92, 0.2), ...dye(p.cloth[b]!, 0.64)];
 }
 /** The rest of who they are, from their seed. */
 export function kinSelf(kin: number, seed: number) {
-  const r = new Rng(seed ^ 0x6b696e), p = PEOPLES[PEOPLE_IDS[kin]!], c = r.pick(LOOKS[p.id].second);
-  return { body: r.chance(0.5) ? 1 : 0, sort: r.int(0, 3) + 4 * r.int(0, 3), second: [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8] as Rgb, own: r.next() };
+  const r = new Rng(seed ^ 0x6b696e), p = PEOPLES[PEOPLE_IDS[kin]!], c = r.pick(LOOKS[p.id].second), g = (c[0] + c[1] + c[2]) * 0.07;
+  return { body: r.chance(0.5) ? 1 : 0, sort: r.int(0, 3) + 4 * r.int(0, 3), second: [c[0] * 0.58 + g, c[1] * 0.58 + g, c[2] * 0.58 + g] as Rgb, own: r.next() };
 }
 
 /** Eyes, mouths and light, for the shader: see kin-skin.ts. Mouth: height, how it curves, half width, how thick. */
@@ -70,6 +70,11 @@ const made: (KinBody | null)[][] = PEOPLE_IDS.map(() => [null, null]), asked = n
 /** Whether anybody is still being made. */
 export const kinBusy = () => !bench.idle;
 export const kinWork = (ms: number) => { if (!bench.idle) bench.run(ms); };
+/** All of them, a few milliseconds at a time while the player is still in the ship, so that nobody is missing from the first street. */
+export function kinEarly(P: People) {
+  PEOPLE_IDS.forEach((_, k) => kinBody(P, k, 0));
+  const on = () => { kinWork(3); if (kinBusy()) setTimeout(on, 24); }; on();
+}
 export function kinBody(P: People, kin: number, n: number): KinBody | null {
   if (!asked.has(kin)) { asked.add(kin); bench.add(sewKin(P, kin, made[kin]!)); }
   return made[kin]![n]!;

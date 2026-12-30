@@ -13,7 +13,7 @@ export const LIVERY: Record<HullStyle, Livery> = {
   brass: { one: 'Warden', many: 'Wardens', cloth: [0.018, 0.045, 0.16], trim: [0.62, 0.38, 0.08], hat: 4, plate: [0.02, 0.035, 0.09], bodies: [0, 0, 1] },
   clean: { one: 'Constable', many: 'Constables', cloth: [0.62, 0.64, 0.63], trim: [0.01, 0.27, 0.32], hat: 5, plate: [0.3, 0.33, 0.34], bodies: [1, 0, 0] },
   patched: { one: 'Marshal', many: 'Marshals', cloth: [0.42, 0.13, 0.018], trim: [0.55, 0.42, 0.12], hat: 6, plate: [0.16, 0.07, 0.03], bodies: [1, 1, 0] },
-  crystal: { one: 'Listener', many: 'Listeners', cloth: [0.13, 0.045, 0.24], trim: [0.55, 0.62, 0.72], hat: 7, plate: [0.05, 0.03, 0.09], bodies: [0] },
+  crystal: { one: 'Listener', many: 'Listeners', cloth: [0.075, 0.03, 0.15], trim: [0.55, 0.62, 0.72], hat: 7, plate: [0.05, 0.03, 0.09], bodies: [0] },
   organic: { one: 'Ranger', many: 'Rangers', cloth: [0.028, 0.105, 0.035], trim: [0.5, 0.36, 0.13], hat: 8, plate: [0.03, 0.055, 0.02], bodies: [0, 1, 1] },
 };
 /** Everybody joins: one in three is of whichever people has a quarter here, where there are bodies for them. */

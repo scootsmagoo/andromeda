@@ -1,7 +1,7 @@
 import type { Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { CitySite } from './terrain';
-import type { Zone } from './zoning';
+import type { Scheme, Zone } from './zoning';
 import type { Heap, Wreck } from './wreck';
 
 /** What a surface is made of. The city material draws each its own way. */
@@ -52,6 +52,8 @@ export interface Block {
   site: CitySite | null;
   /** What the block has been claimed for, if anything: zoning.ts. */
   zone: Zone | null;
+  /** The town it belongs to, if it was claimed. */
+  scheme?: Scheme;
   /** Prisms as they were before anything happened to them, and what did. */
   intact?: Vol[];
   ruins?: Ruin[];

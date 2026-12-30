@@ -7,6 +7,8 @@ import type { Quality } from '../../src/render/pipeline';
 import { FACTIONS, capitalStars } from '../../src/universe/civ';
 import { starsNear } from '../../src/universe/galaxy';
 import { generateSystem } from '../../src/universe/system';
+import { CityLayout } from '../../src/universe/citylayout';
+import { Terrain } from '../../src/universe/terrain';
 
 const V = THREE.Vector3;
 const W = new World(document.getElementById('view') as HTMLCanvasElement, (new URLSearchParams(location.search).get('q') ?? 'low') as Quality);
@@ -38,6 +40,27 @@ const dev = {
       if (p && nth-- <= 0) return use(s, p.id);
     }
     return null;
+  },
+  /** The nth town with a people's quarter ('veshi'), or a public building ('forge.great', 'hub', 'precinct'). Returns its middle block and size. */
+  claim(what: string, nth = 0) {
+    const [a, b] = what.split('.') as [string, 'great' | 'lesser' | undefined];
+    for (let near = 0; near < 5; near++) for (const F of FACTIONS) for (const s of starsNear(F.seat, 90).slice(near * 6, near * 6 + 6)) for (const p of generateSystem(s).planets) {
+      if (!p.cities.length || p.type === 'city') continue;
+      const L = new CityLayout(new Terrain(p), F.style);
+      for (const site of L.terrain.cities) {
+        const q = L.toCell(site.x, site.y, site.z), S = L.scheme({ ...q, site }), e = S.enclaves.find((k) => k.people === a), c = b ? (S.purpose === a ? S.civic[b] : undefined) : S.civic[a as 'hub'];
+        if (!e && !c) continue;
+        if (nth-- > 0) continue;
+        const was = use(s, p.id), [cx, cy] = e ? [e.cx, e.cy] : c!;
+        return { ...was, town: site.name, purpose: S.purpose, style: city.layout.style, face: S.face, cx, cy, r: e?.r ?? 0 };
+      }
+    }
+    return null;
+  },
+  /** Camera at a spot of a block, metres along its streets and up from the ground there, looking at another. */
+  inBlock(face: number, cx: number, cy: number, from: readonly number[], to: readonly number[]) {
+    const L = city.layout, o = L.block(face, cx, cy)!, q: [number, number, number] = [0, 0, 0], p = (v: readonly number[]) => { L.at(o, v[0]!, v[2]!, q); const d = new V(...q); return [d, Math.max(body.heightAt(d), body.def.ocean ? 0 : -1e9) + v[1]!] as const; };
+    dev.between(...p(from), ...p(to));
   },
   /** Turn the planet until a local direction has the sun at sin(height) = mu, as near as its axis allows. */
   sun(dir: THREE.Vector3, mu: number, evening = true) {

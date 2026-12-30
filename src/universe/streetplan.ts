@@ -1,6 +1,8 @@
 import { Rng, hash32 } from '../core/rng';
 import type { HullStyle } from './civ';
 import type { CityLook } from './citylook';
+import { civicForm } from './civic';
+import { FORMS } from './enclave';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
 
 /**
@@ -10,7 +12,7 @@ import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
 export type FitKind =
   | 'tree' | 'bush' | 'bench' | 'bin' | 'planter' | 'bikes' | 'kiosk' | 'shelter' | 'post' | 'hydrant' | 'cabinet' | 'vent' | 'cart' | 'parklet' | 'sign' | 'charger' | 'signal' | 'bollard'
   | 'stall' | 'table' | 'string' | 'lamp' | 'hedge' | 'bed' | 'lawn' | 'pool' | 'jet' | 'statue' | 'urn' | 'tier' | 'stage' | 'pavilion' | 'swing' | 'slide' | 'dome' | 'mat' | 'board8' | 'piece' | 'rock' | 'reeds' | 'rug' | 'sail'
-  | 'inlay' | 'crates' | 'barrels' | 'skip' | 'washing' | 'tank' | 'flag';
+  | `x:${string}` | 'inlay' | 'crates' | 'barrels' | 'skip' | 'washing' | 'tank' | 'flag';
 /** Something standing at x, z in block metres, turned by `a`: its front looks along (-sin a, cos a). Half sizes are its own. */
 export interface Fit { k: FitKind; x: number; z: number; a: number; hx: number; hz: number; t: number; s: number; solid: boolean }
 export interface Solid { x: number; z: number; hx: number; hz: number; t: number }
@@ -43,7 +45,7 @@ const toward = (dx: number, dz: number) => Math.atan2(-dx, dz);
 export const onPath = (o: Block, x: number, z: number, r: number) =>
   Math.abs(Math.hypot(x, z) - Math.min(o.lu, o.lv) * 0.24) < 1.8 + r || Math.min(Math.abs(x * 0.8 + z * 0.6 + Math.sin(z * 0.07) * 6), Math.abs(x * 0.6 - z * 0.8 + Math.sin(x * 0.06) * 7)) < 1.5 + r;
 
-class Plan {
+export class Plan {
   out: Fit[] = [];
   constructor(readonly o: Block, readonly look: CityLook, readonly style: HullStyle, readonly r: Rng) {}
   /** Clear of buildings, and of anything already placed if `mind`. */
@@ -362,6 +364,9 @@ type Room = 'market' | 'night' | 'cafe' | 'garden' | 'pool' | 'sculpture' | 'amp
 export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const p = new Plan(o, look, style, new Rng(hash32(o.key, 0x57ee)));
   p.pavements();
+  const z = o.zone;
+  if (z?.civic && z.civic !== 'heart') { civicForm(z.civic, o.scheme!).fit?.(p, o.scheme!); return p.out; }
+  if (z?.enclave) { FORMS[z.enclave.people].fit?.(p, z.enclave, z.civic === 'heart'); return p.out; }
   if (o.kind === 'plaza') p.square();
   else if (o.kind === 'park') p.park();
   else if (o.kind === 'built' || o.kind === 'landmark') {

@@ -46,3 +46,6 @@ export const PEOPLES: Record<PeopleId, PeopleDef> = {
     quarters: ['Freehold', 'Second Shift', 'The Stacks', 'Switchyard', 'Own Accord'], hello: 'Yours truly, and nobody else’s.', hours: 'any', among: { crystal: 3, patched: 4, clean: 2, brass: 1 } },
 };
 export const PEOPLE_IDS = Object.keys(PEOPLES) as PeopleId[];
+/** Bodies go by number in the crowd: 0 to 7 are the usual ones (see crowd.ts), these are the peoples'. Works anywhere a `cast` does. */
+export const kinCast = (p: PeopleId) => 16 + PEOPLE_IDS.indexOf(p);
+export const kinOf = (cast: number): PeopleId | null => (cast >= 16 && cast < 255 ? PEOPLE_IDS[cast - 16] ?? null : null);

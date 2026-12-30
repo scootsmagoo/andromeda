@@ -2,8 +2,8 @@ import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
 import { build, mega, plaza } from './cityforms';
-import { civicBlock } from './civicforms';
-import { enclaveBlock } from './enclaveforms';
+import { civicForm } from './civic';
+import { FORMS } from './enclave';
 import { Zoning, type Scheme, type Zone } from './zoning';
 import { cityLook, type CityLook, type Temper } from './citylook';
 import { Skin, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
@@ -304,12 +304,14 @@ export class CityLayout {
     const side = (i: number) => roadHalf(i) + walkWidth(i);
     const lot: Block['lot'] = [-lu / 2 + side(cx), lu / 2 - side(cx + 1), -lv / 2 + side(cy), lv / 2 - side(cy + 1)];
     const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site, zone: this.claimed(face, cx, cy, s) };
+    if (o.zone) o.scheme = this.scheme(o);
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
       const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
-      if (o.zone?.civic) civicBlock(o, rng, T, o.zone, this.scheme(o));
-      else if (o.zone?.enclave) enclaveBlock(o, rng, T, o.zone.enclave);
+      const z = o.zone;
+      if (z?.civic && z.civic !== 'heart') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);
+      else if (z?.enclave) FORMS[z.enclave.people][z.civic ? 'heart' : 'block'](o, rng, T, z.enclave);
       else ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
     }
     const hit = this.wrecks.size ? this.wrecks.get(o.key) : undefined;

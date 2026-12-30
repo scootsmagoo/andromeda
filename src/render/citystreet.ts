@@ -11,6 +11,11 @@ import type { TreeSpot } from './citytrees';
 import type { LitUniforms } from './lit';
 import { Mat, Soup, streetMaterial } from './streetkit';
 import { lampId, thingId } from '../universe/kerbs';
+import { FITS } from './fits';
+import './fits/all';
+
+/** Draws one thing by the name of its kind: a method of Draw, or an entry of fits/ for the `x:` ones. */
+const put = (d: Draw, f: Fit, S: CitySigns) => { if (f.k[1] === ':') FITS[f.k.slice(2)]?.(d, f, S); else (d[f.k as 'bin'] as (f: Fit, S: CitySigns) => void).call(d, f, S); };
 
 type Tint = (o: Block, v: Vol) => Rgb;
 const CREAM: Rgb = [0.72, 0.67, 0.55], DARK: Rgb = [0.025, 0.026, 0.028], WOOD: Rgb = [0.16, 0.09, 0.045], STONE: Rgb = [0.3, 0.285, 0.26], SOIL: Rgb = [0.045, 0.032, 0.022], GRASS: Rgb = [0.05, 0.085, 0.024], LEAF: Rgb = [0.05, 0.09, 0.025], FIRE: Rgb = [1, 0.62, 0.3];
@@ -121,7 +126,7 @@ export class CityStreet {
       } else if (f.k === 'sign') d.wayfinder(S, f, way);
       else if (f.k === 'pool') d.pool(f);
       else if (f.k === 'lamp') { d.lamp(style, 4.4, false); soup.glow(0, 3.7, 1, warm, 22, 17); }
-      else (d[f.k as Exclude<typeof f.k, 'lamp'>] as (f: Fit, S: CitySigns) => void).call(d, f, S);
+      else put(d, f, S);
       cuts.set(thingId(o, fi), { v0, v1: soup.points, b0, b1: bag.mark(), tree: spots.length > t0 ? spots[t0]! : null });
       if ((++n & 15) === 15) yield;
     }
@@ -206,7 +211,7 @@ export class CityStreet {
     soup.block(0, 0, 0, X, Z, [0, 1, 0]);
     const steel: Rgb = style === 'brass' ? [0.13, 0.085, 0.04] : style === 'organic' ? [0.09, 0.075, 0.05] : style === 'patched' ? [0.12, 0.1, 0.085] : [0.09, 0.095, 0.105], metal: Rgb = style === 'brass' ? [0.42, 0.24, 0.08] : style === 'patched' ? [0.22, 0.17, 0.13] : [0.32, 0.34, 0.36];
     const d = new Draw(new Rng(f.s), look, (lx, lz, hx, hz, b, t, skin, c, n = 4, taper = 1, w = 0) => bag.add(lx, 0, -lz, X, hx, Z, hz, Math.max(b, -0.05), t, n, taper, skin, rng.seed(), c[0], c[1], c[2], skin === Skin.Lamp ? 0.4 : w), soup, steel, metal, lamp ? dim(mixRgb(FIRE, light, 0.3), 0.12) : mixRgb(FIRE, light, 0.3));
-    if (f.k === 'lamp') d.lamp(style, f.t, f.t > 8); else if (f.k === 'sign') d.wayfinder(this.signs, f, null); else (d[f.k as 'bin'] as (f: Fit, S: CitySigns) => void).call(d, f, this.signs);
+    if (f.k === 'lamp') d.lamp(style, f.t, f.t > 8); else if (f.k === 'sign') d.wayfinder(this.signs, f, null); else put(d, f, this.signs);
     return { soup, bag };
   }
 

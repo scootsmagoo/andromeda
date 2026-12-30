@@ -10,6 +10,7 @@ export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal:
   Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18,
   /** What the peoples build with (render/cityfolk.ts), from 20 up. Nothing of the town's own is hung on these. Scale tiles, reeds, glazed tile, plaster with tile let in, carved stone, timber and screens, a wall of roosts, paving. */
   Scales: 20, Thatch: 21, Glaze: 22, Tiled: 23, Carved: 24, Lattice: 25, Roost: 26, Flags: 27,
+  /** Dressed stone in just the colour it is given, on top as well, floodlit after dark; black glass with light running in its seams; a front made of moving lamps: render/civic/skins.ts. */ Stone: 30, Slab: 31, Show: 32,
   /** And what others of them do, drawn by render/kinskin.ts: mushroom cap, comb, living wood, one stacked cabin, a lamp in their own colours, mushroom stalk, treetop. */
   Cap: 40, Comb: 41, Bark: 42, Cabin: 43, Glow: 44, Stem: 45, Crown: 46, /** Ground of their yards. */ Yard: 47 } as const;
 export type SkinId = (typeof Skin)[keyof typeof Skin];
@@ -33,8 +34,8 @@ export interface Vol {
   skin: SkinId;
   /** The parts of one building share a seed, and with it their colour and storey height. */
   seed: number;
-  /** Its own colour, whatever the town's taste. */
-  hue?: Rgb;
+  /** Its own colour, whatever the town's taste (a lamp's may go over 1); and nothing hung on it, for public buildings that see to themselves. */
+  hue?: Rgb; bare?: boolean;
   /** The rest of it, when only what is below `t` still stands. */
   whole?: Vol;
   /** Part of a wrecked building, or of one going up again: drawn by render/wreckage.ts, not with the block. */

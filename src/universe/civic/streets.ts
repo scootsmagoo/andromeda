@@ -1,3 +1,9 @@
+import { STREET as G } from './granary';
+import { STREET as P0 } from './pilgrim';
+import { STREET as P1 } from './pleasure';
+import { STREET as S0 } from './signal';
+import { STREET as S1 } from './spa';
+import { STREET as U } from './university';
 import { purposeOf, type Purpose } from '../character';
 import type { CityLook } from '../citylook';
 import type { Block } from '../cityvol';
@@ -36,9 +42,11 @@ export const HABITS: Record<Purpose, Habit> = {
   },
   granary: {}, spa: {}, pleasure: {}, signal: {}, pilgrim: {}, university: {},
 };
+/** Six of them keep theirs beside their buildings. Read when first asked for, since those files and the street plan know each other. */
+const own = (P: Purpose) => { const t = { granary: G, pilgrim: P0, pleasure: P1, signal: S0, spa: S1, university: U }[P as 'granary']; return t?.map((f): Kerb => [f.k as FitKind, f.weight * 0.3, f.hx, f.hz, f.t, f.solid, f.hz > 0.7 ? 6 : 0]); };
 /** What the town a look belongs to is for: the same answer as its scheme gives, from anywhere in it. */
 export const purposeBy = (look: CityLook): Purpose => purposeOf(look.temper, look.seed);
-export const habit = (look: CityLook): Habit => HABITS[purposeBy(look)];
+export const habit = (look: CityLook): Habit => { const P = purposeBy(look), h = HABITS[P]; h.kerb ??= own(P); return h; };
 
 /** Those whose great buildings bring all their own trimmings: nobody hangs washing on them or lets them out as shops, but for walls of `Skin.Shop`. */
 const DRESSED: ReadonlySet<Purpose> = new Set<Purpose>(['harbour', 'bazaar', 'forge', 'breakers', 'court', 'observatory']);

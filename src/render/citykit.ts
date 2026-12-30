@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Skin, type SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
 import { KIN_GLSL } from './kinskin';
+import { CIVIC_GLSL } from './civic/skins';
 import { CITY_GLSL } from './citypaint';
 import { FOLK_GLSL } from './cityfolk';
 import { RUIN_FRAG, RUIN_VERT } from './cityruin';
@@ -53,7 +54,7 @@ void cityVert() {
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
-  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0 || skin == 20.0 || skin == 21.0 || skin == 27.0 || skin > 39.0;
+  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0 || skin == 20.0 || skin == 21.0 || skin == 27.0 || skin > 29.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   bool under = lev > 6.5;
 ${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
@@ -97,6 +98,7 @@ ${FACADE_GLSL}
 ${KIN_GLSL}
 ${RUIN_FRAG}
 ${FOLK_GLSL}
+${CIVIC_GLSL}
 void skinBody(vec3 vp, vec3 N) {
   float sides = floor(vI.y / 64.0); int sk = int(vI.y - sides * 64.0 + 0.5); if (sides == 5.0) sides = 4.0; float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
@@ -152,6 +154,7 @@ void skinBody(vec3 vp, vec3 N) {
   gSun = mix(1.0, smoothstep(-8.0, 10.0, y - vT.w + 32.0 * te), smoothstep(70.0, 220.0, dist) * 0.9);
   float ao = mix(0.62, 1.0, smoothstep(0.0, max(6.0, vT.w * 0.85), ab)); 
 
+  if (sk > 29) { civicSkin(sk, vp, V, N, T, up, u, y, H, seed, fw, fp, near, night, ao, top, d0, d1, d2); return; }
   if (sk >= 20) { folkSkin(sk, top, u, y, H, seed, fw, fp, near, night, ao, sides, V, N, T, up, d0, d1, d2); return; }
   if (sk == 17) {
     // Lit board: pictures on the broad sides, a frame round them, dots when you stand close.
@@ -468,7 +471,7 @@ export class PrismBag {
       const round = n > 8 || (n === 8 && skin !== Skin.Cabin && skin !== Skin.Glow && skin !== Skin.Comb);
       seg = round ? (n === 8 || hx < (skin === Skin.Crown ? 7 : 3.2) ? 110 : 120) : n === 4 || n === 5 ? 104 : n === 6 ? 106 : 8; if (round) sides = ROUND;
     } else {
-      const s = n === 5 ? 4 : n === 4 || n === 6 || n === 8 || n === 12 ? n : 24, bare = !this.trim && skin >= Skin.Scales && (taper <= 0.965 || y1 - y0 <= 4.5 || Math.min(hx, hz) <= 3 || skin === 20 || skin === 21 || skin === 27);
+      const s = n === 5 ? 4 : n === 4 || n === 6 || n === 8 || n === 12 ? n : 24, bare = !this.trim && skin >= Skin.Scales && (taper <= 0.965 || y1 - y0 <= 4.5 || Math.min(hx, hz) <= 3 || skin === 20 || skin === 21 || skin === 27 || skin >= Skin.Stone);
       seg = (bare ? s + 100 : s) as Seg;
     }
     this.lists[seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 64 * sides, (seed >>> 0) / 4294967296, r, g, b, w);

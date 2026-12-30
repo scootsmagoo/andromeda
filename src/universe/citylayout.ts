@@ -476,7 +476,7 @@ export class CityLayout {
     }
     // Only what stands on the ground or on something else counts: overhangs and bridges are not floors.
     for (const v of o.vols) {
-      if (v.b > Math.max(top, 0) + 0.6 || v.t <= top) continue;
+      if (v.b > Math.max(top, 0) + 0.6 || v.t <= top || v.skin === Skin.Water) continue;
       const g = reach(v, px, pz);
       if (g > 1) continue;
       const q = v.n === RIDGE ? (v.hx > v.hz ? Math.abs(pz - v.z) / v.hz : Math.abs(px - v.x) / v.hx) : g, h = v.taper >= 1 || q <= v.taper ? v.t : v.b + ((1 - q) / (1 - v.taper)) * (v.t - v.b);

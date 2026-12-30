@@ -26,7 +26,7 @@ const taken = (n: Net, l: Line, k: number, c: number, i: number, epi: number) =>
 
 export class Passengers {
   private live = new Map<string, Fare>(); private street: StreetLife | null = null; private wait = 0;
-  /** The seat the player is in. */ mine: { train: Train; c: number; i: number } | null = null;
+  /** Seats that the player and whoever is with them have. */ mine: { train: Train; c: number; seats: Set<number> } | null = null;
   constructor(private lookOf: (n: Net) => CityLook | null) {}
   get size() { return this.live.size; }
 
@@ -45,7 +45,7 @@ export class Passengers {
     let room = ROOM - [...this.live.values()].filter((q) => q.keep).length;
     const want = (t: Train, c: number, i: number, epi: number, by: Boarder | null) => {
       const key = `${t.net.key}:${t.line.id}:${t.k}:${c}:${i}:${epi}`, had = this.live.get(key); if (had) { if (!had.keep) { had.keep = true; room--; } return; }
-      if (room <= 0 || (this.mine && this.mine.train === t && this.mine.c === c && this.mine.i === i)) return;
+      if (room <= 0 || (this.mine && this.mine.train === t && this.mine.c === c && this.mine.seats.has(i))) return;
       const look = this.lookOf(t.net), p = look && street.lend(look, hash32(t.net.key | 0, t.line.id * 64 + t.k, c * 64 + i, epi, 9)); if (!p) return;
       room--; p.idle = 255; this.live.set(key, { key, train: t, c, i, p, by, out: null, loose: 0, keep: true });
     };

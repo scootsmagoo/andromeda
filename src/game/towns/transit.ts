@@ -33,10 +33,10 @@ export class Transit implements Layer {
 
   dispose() { this.close_(); this.board.dispose(); }
   private close_() {
-    this.leaveSeat(); this.folk.clear(); this.look?.dispose(); this.look = null; if (this.city?.traffic?.lines === this.lines) this.city.traffic.lines = null; if (this.street) { this.street.wayside = null; this.street.reserve = 0; this.street = null; }
+    this.leaveSeat(); this.part(); this.folk.clear(); this.look?.dispose(); this.look = null; if (this.city?.traffic?.lines === this.lines) this.city.traffic.lines = null; if (this.street) { this.street.wayside = null; this.street.reserve = 0; this.street = null; }
     this.city = null; this.nets = []; this.halts = []; this.trains = []; this.close = []; this.flat = []; this.solid = []; this.stand = []; this.poles = []; this.aboard = null; this.rung.clear(); this.looks.clear(); this.asked.set(1e12, 0, 0); this.polled.set(1e12, 0, 0); this.board.hide();
   }
-  private leaveSeat() { if (this.seat && this.c.riding === this.seat) this.c.dismount(); this.seat = null; this.folk.mine = null; }
+  private leaveSeat() { if (this.seat && this.c.riding === this.seat) this.c.dismount(); this.seat = null; }
 
   /** Lines round here, and all that runs on them. Planning a town takes a moment, so it is asked for one at a time. */
   private gather(f: V3) {
@@ -81,7 +81,7 @@ export class Transit implements Layer {
     if (this.asked.distanceToSquared(f) > 160 * 160) { this.asked.copy(f); this.gather(f); }
     if (!this.nets.length) { this.board.hide(); return; }
     const w = c.walker, feet = c.feet, foot = !!w && !!feet && !!w.on.body, riding = this.seat && c.riding === this.seat;
-    if (this.seat && !riding) { this.seat = null; this.folk.mine = null; }
+    if (this.seat && !riding) { this.seat = null; }
     // Who is on what is settled where things were when the feet last moved, and then everything moves on with them.
     if (riding) this.aboard = { train: this.aboard!.train, car: this.seat!.car };
     else if (!foot || c.riding) this.aboard = null;
@@ -101,6 +101,7 @@ export class Transit implements Layer {
         w!.look.applyQuaternion(Q0); w!.facing.applyQuaternion(Q0); w!.vel.applyQuaternion(Q0);
       }
     } else if (lift) { const dy = lift.s.car.t0 - was; if (Math.abs(dy) < 1) w!.pos.addScaledVector(lift.h.y, dy); }
+    this.company(c, foot ? w!.pos : null);
     const street = c.people?.street ?? null; if (street !== this.street) { if (this.street) this.street.wayside = null; this.street = street; if (street) street.wayside = (p) => this.round(p); }
     const low = high < 9000 && foot; this.folk.update(dt, f, low ? this.close : [], low ? this.stand : [], low ? street : null);
     this.look!.update(f, c.time, this.nets, this.halts, this.flat, fresh);
@@ -108,6 +109,23 @@ export class Transit implements Layer {
     this.busy = this.look!.busy;
     this.sound(dt, c, f); this.words(c, foot ? w!.pos : null); if (A) this.inspect(c, A.train);
   }
+  // ---- Whoever is with the player gets on too, and off again
+
+  private party: { id: string; i: number }[] = [];
+  private company(c: Ctx, p: V3 | null) {
+    const A = this.aboard, M = c.mates;
+    if (!A || !p) { if (this.party.length) this.part(p); this.folk.mine = null; return; }
+    const cab = cabinOf(A.car.line.mode), k = A.car; if (this.folk.mine && (this.folk.mine.c !== k.c || this.folk.mine.train !== A.train)) { this.part(p); this.folk.mine = null; }
+    const { seats } = (this.folk.mine ??= { train: A.train, c: k.c, seats: new Set() }); seats.clear(); if (this.seat) seats.add(this.seat.i); for (const q of this.party) seats.add(q.i); if (!M) return;
+    if (!this.party.length && (!A.train.standing || A.train.left < 2.5)) for (const h of c.crew.party) {
+      const at = M.where(h.id); if (!at || at.pos.distanceTo(p) > 14) continue;
+      let best = -1, bd = 1e9; cab.seats.forEach((s, i) => { if (seats.has(i) || this.taken(k, s)) return; const d = this.on(k, s.x, s.z).distanceTo(p); if (d > 0.9 && d < bd) { bd = d; best = i; } }); if (best >= 0) { this.party.push({ id: h.id, i: best }); seats.add(best); }
+    }
+    for (const q of this.party) { const s = cab.seats[q.i]!; M.ride(q.id, { pos: this.on(k, s.x, s.z), face: V().copy(k.side).multiplyScalar(s.dx), up: k.up.clone() }); }
+  }
+  private on(k: Coach, x: number, z: number) { return V().copy(k.pos).addScaledVector(k.side, x).addScaledVector(k.fwd, -z); }
+  private part(p: V3 | null = null) { const M = this.c.mates; this.party.forEach((q, i) => { M?.ride(q.id, null); if (p) { const f = V().copy(this.c.walker?.facing ?? p).multiplyScalar(-0.9 - i * 0.5); M?.place(q.id, f.add(p)); } }); this.party = []; }
+
   private lifted(p: V3) { for (const h of this.stand) if (h.W.shafts.length) { this.inHalt(h, p, loc); for (const s of h.W.shafts) if (loc.x > s.x0 && loc.x < s.x1 && loc.z > s.z0 && loc.z < s.z1 && Math.abs(loc.y - s.car.t0) < 1.2) return { h, s }; } return null; }
 
   // ---- What there is to say and hear
@@ -156,8 +174,8 @@ export class Transit implements Layer {
       this.inCar(A.car, feet, loc); const k = A.car, cab = cabinOf(k.line.mode), m = MAKES[k.line.mode], x = loc.x, z = loc.z; if (loc.y > 1.2) return out;
       const place = (px: number, py: number, pz: number) => V().copy(k.pos).addScaledVector(k.side, px).addScaledVector(k.up, py).addScaledVector(k.fwd, -pz);
       if (!this.ticket) for (const d of m.doors) { const p = place(m.hw - 0.62, 0, d + m.door + 0.12); if (p.distanceTo(feet) < 0.95) out.push({ key: 'transit:fare', pos: p, reach: 0.95, label: `Buy a ticket, ${FARE} credits`, do: () => this.pay(k.line) }); }
-      let best = -1, bd = 1.5; cab.seats.forEach((s, i) => { const d = Math.hypot(s.x - x, s.z - z); if (d < bd && !this.taken(k, s)) { bd = d; best = i; } });
-      if (best >= 0) { const s = cab.seats[best]!, i = best; out.push({ key: `transit:seat${i}`, pos: place(s.x, 0, s.z), reach: 1.5, label: 'Sit down', do: () => { const seat = new Seat(k, s, i, () => { this.folk.mine = null; if (this.seat === seat) this.seat = null; }); this.folk.mine = { train: A.train, c: k.c, i }; if (this.c.ride(seat)) this.seat = seat; else this.folk.mine = null; } }); }
+      let best = -1, bd = 1.5; cab.seats.forEach((s, i) => { const d = Math.hypot(s.x - x, s.z - z); if (d < bd && !this.taken(k, s) && !this.party.some((q) => q.i === i)) { bd = d; best = i; } });
+      if (best >= 0) { const s = cab.seats[best]!, i = best; out.push({ key: `transit:seat${i}`, pos: place(s.x, 0, s.z), reach: 1.5, label: 'Sit down', do: () => { const seat = new Seat(k, s, i, () => { if (this.seat === seat) this.seat = null; }); if (this.c.ride(seat)) this.seat = seat; } }); }
       return out;
     }
     if (!this.ticket) for (const h of this.stand) if (h.d < 40) { const [x, z] = h.W.reader, p = V().copy(h.pos).addScaledVector(h.x, x).addScaledVector(h.z, z); if (p.distanceTo(feet) < 1.7) out.push({ key: 'transit:fare', pos: p, reach: 1.7, label: `Buy a ticket, ${FARE} credits`, do: () => this.pay(h.line) }); }

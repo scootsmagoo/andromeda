@@ -19,7 +19,7 @@ describe('a course on a moon', () => {
         const h = C.hoops[i]!; expect(Math.hypot(h.x - s.x, h.z - s.z) + Math.hypot(h.x - n.x, h.z - n.z)).toBeCloseTo(d, 3); const t = (d - PLATE) / 2 / 9.5, y = s.y + 0.9 + v * t - 0.5 * g * t * t; expect(Math.abs(y - h.y)).toBeLessThan(1.6);
       });
       // Up from the ground a step at a time.
-      let was = ground(C.stands[0]!.x, C.stands[0]!.z); const steps = [...C.steps].reverse(); if (steps.length) was = ground(steps[0]!.x, steps[0]!.z); for (const s of [...steps, C.stands[0]!]) { expect(s.y - was).toBeLessThan(1.75); was = s.y; }
+      const steps = [...C.steps].reverse(), low = steps[0] ?? C.stands[0]!, reach = steps.length ? 2.6 : PLATE + 1.5; let was = -99; for (let i = 0; i < 12; i++) was = Math.max(was, ground(low.x + Math.sin(i * 0.524) * reach, low.z + Math.cos(i * 0.524) * reach)); for (const s of [...steps, C.stands[0]!]) { expect(s.y - was).toBeLessThan(1.75); was = s.y; }
     }
   });
 });

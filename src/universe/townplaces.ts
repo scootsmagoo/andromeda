@@ -8,7 +8,7 @@ import type { Scheme } from './zoning';
 
 /** What each public building is, for a list. */
 export const civicName = (s: Scheme, k: keyof Scheme['civic']): readonly [string, string] => k === 'great' ? [PURPOSES[s.purpose].great, PURPOSES[s.purpose].label] : k === 'lesser' ? [PURPOSES[s.purpose].lesser, PURPOSES[s.purpose].label] : k === 'hub' ? ['Central station', 'All lines'] : ['Police station', 'The law'];
-const RUNS: Record<Mode, string> = { rail: 'trains', tram: 'trams', cable: 'cable cars', ferry: 'air ferries' };
+const RUNS: Record<Mode, string> = { rail: 'trains', tram: 'trams', cable: 'cable cars', ferry: 'air ferries', express: 'a district express' };
 const list = (l: readonly string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`), cap = (s: string) => s && s[0]!.toUpperCase() + s.slice(1);
 /** Who lives here and how one gets about, for somebody who has just stepped off a ship. */
 export function townWords(s: Scheme, modes: Iterable<Mode>): string {

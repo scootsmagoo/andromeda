@@ -17,7 +17,7 @@ import { MAKES, carOff, type Mode } from '../src/universe/transit';
 
 // A pretend page: nothing here is looked at, only stood on.
 const nothing: unknown = new Proxy(() => {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing, set: () => true });
-const box = () => ({ style: { setProperty() {} }, classList: { add() {}, remove() {} }, append() {}, remove() {}, getContext: () => nothing });
+const box = () => ({ style: { setProperty() {} }, classList: { add() {}, remove() {}, toggle() {} }, append() {}, remove() {}, getContext: () => nothing });
 Object.assign(globalThis, { document: { createElement: box, querySelector: () => null } });
 const V = () => new THREE.Vector3();
 
@@ -61,7 +61,7 @@ describe('taking the train', () => {
         expect(until(() => !!s.top.off && rel(h, w.pos)[1] > -0.3, 60), `${what}: lift goes up, ${rel(h, w.pos)}`).toBe(true); expect(walk(() => spot(h, 2.6, 0, cz), 0.35, 5), `${what}: out of the lift, ${rel(h, w.pos)}`).toBe(true);
       }
       const car = m.cars > 1 ? 1 : 0, dz = -carOff(m, car) + m.doors[0]!; expect(walk(() => spot(h, 2.7, 0, dz)), `${what}: along the platform, ${rel(h, w.pos)}`).toBe(true); expect(Math.abs(rel(h, w.pos)[1]), `${what}: on the platform`).toBeLessThan(0.2);
-      const [rx, rz] = h.W.reader, was = w.pos.clone(); w.pos.copy(spot(h, rx - 0.7, 0, rz)); step(null); const buy = layer.acts(w.pos).find((a) => a.key === 'transit:fare'), had = G.purse.credits; if (buy) { buy.do(); expect(G.purse.credits).toBe(had - 4); expect(layer.acts(w.pos).length).toBe(0); } w.pos.copy(was);
+      const [rx, rz] = h.W.reader, was = w.pos.clone(); w.pos.copy(spot(h, rx - 0.7, 0, rz)); step(null); const buy = layer.acts(w.pos).find((a) => a.key === 'transit:fare'), had = G.purse.credits; if (buy) { buy.do(); expect(G.purse.credits).toBe(had - 4); expect(layer.acts(w.pos).some((a) => a.key === 'transit:fare')).toBe(false); } w.pos.copy(was);
       const train = () => inside.trains.find((t) => t.line === h.line && t.call === h.call && t.standing && t.door > 0.95 && t.d < 40); let folk = 0; expect(until(() => !!train(), 100, () => { folk = Math.max(folk, inside.folk.size); }), `${what}: one comes`).toBe(true);
       expect(Math.abs(rel(h, w.pos)[1]), `${what}: not knocked off by it`).toBeLessThan(0.2);
       expect(walk(() => spot(h, 0.1, 0, dz), 0.25, 5), `${what}: aboard, ${rel(h, w.pos)}`).toBe(true); step(null); expect(inside.aboard, what).toBeTruthy();

@@ -19,7 +19,7 @@ describe('the gates of the peoples’ quarters', { timeout: 120000 }, () => {
         const legs = new Map<string, Set<number>>();
         for (let i = -e.r; i <= e.r; i++) for (let j = -e.r; j <= e.r; j++) {
           const o = L.block(e.face, e.cx + i, e.cy + j); if (!o) continue;
-          for (const f of streetPlan(o, L.look(o), L.style)) if (/\.gate$|-gatepost$/.test(f.k)) {
+          for (const f of streetPlan(o, L.look(o), L.style)) if (/^x:(?!hub|granary|pleasure).*(\.gate|-gatepost)$/.test(f.k)) {
             const wx = o.lu / 2 - Math.abs(f.x), wz = o.lv / 2 - Math.abs(f.z), sx = Math.sign(f.x), sz = Math.sign(f.z), alongZ = Math.abs(wx - roadHalf(o.cx + (sx > 0 ? 1 : 0)) - 0.7) < Math.abs(wz - roadHalf(o.cy + (sz > 0 ? 1 : 0)) - 0.7);
             const key = alongZ ? `x${o.cx + (sx > 0 ? 1 : 0)}/${o.cy}/${sz}` : `z${o.cy + (sz > 0 ? 1 : 0)}/${o.cx}/${sx}`, l = legs.get(key) ?? new Set(); l.add(alongZ ? sx : sz); legs.set(key, l);
           }

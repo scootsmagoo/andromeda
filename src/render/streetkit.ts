@@ -15,7 +15,8 @@ class Grow<T extends Float32Array | Uint8Array | Int8Array | Uint16Array | Uint3
   n = 0;
   constructor(public a: T) {}
   room(k: number) { if (this.n + k > this.a.length) { const b = new (this.a.constructor as new (n: number) => T)(Math.max(this.a.length * 2, this.n + k)); b.set(this.a as never); this.a = b; } }
-  done() { return this.a.slice(0, this.n) as T; }
+  /** What is in it. A tile's worth is handed over as it is: copying it all was most of a frame, and it is let go of once it is on the card. */
+  done() { return (this.n > 40_000 ? this.a.subarray(0, this.n) : this.a.slice(0, this.n)) as T; }
 }
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
 /** Sizes of triangle, metres across, that a tile sorts its own into. */

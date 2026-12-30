@@ -2905,7 +2905,7 @@ export class Game {
       if (!car && !H.building) this.touch.prompts(this.walker, prompts);
       if (!car && !this.mount && !H.building && !this.armed.drawn && prompts.length < 4) prompts.push(...this.field.prompts());
       if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ...(car.keys ?? []), ['E', 'Get out']);
-      if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', 'Get off']);
+      if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', this.mount.parting ?? 'Get off']);
       h.setStrip(this.talk.isOpen ? null : H.strip());
       h.setPrompts(this.talk.isOpen ? [] : prompts);
       h.setStick(0, 0, 'foot');
@@ -3166,9 +3166,9 @@ export class Game {
   private nags = new Map<string, number>();
   private nagAt = 0;
   private nudge(): string {
-    const t = this.hint(), dt = clamp(this.time - this.nagAt, 0, 1), n = (this.nags.get(t) ?? 0) + dt;
+    const t = this.hint(), dt = clamp(this.time - this.nagAt, 0, 1), k = t.slice(0, 24), n = (this.nags.get(k) ?? 0) + dt; // The same advice about another part of town is the same advice.
     this.nagAt = this.time;
-    if (t) this.nags.set(t, n);
+    if (t) this.nags.set(k, n);
     return n < 40 ? t : '';
   }
   /** One thing to press at a time, only until you have done it once. */

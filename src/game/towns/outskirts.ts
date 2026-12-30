@@ -154,7 +154,9 @@ export class Outskirts implements Layer, Host {
     if (!this.ready || this.high > 3000) return []; const c = this.c, out: Sight[] = [], how = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`), id = this.body.def.id, busy = new Set(this.jobs.map((j) => j.l.id));
     const put = (l: Lot, label: string, sub: string, css: string, d: number, job = false) => out.push({ key: `o${id}:${l.id}`, pos: V().copy(l.dir).multiplyScalar(this.R + l.h + 5 + l.radius * 0.1 + d * 0.012), label, sub, css, ...(job ? { job: true } : {}), edge: job || d < 700 });
     for (const j of this.jobs) { const d = this.off(j.l, feet); if (d > j.l.radius * 0.5 + 4) put(j.l, this.strays.has(j.l.id) ? 'A small fire' : j.l.name, `${j.what}, ${how(d)}`, INK.job, d, true); }
-    let n = 0; for (const l of this.near2) { if (n >= MARKS) break; if (busy.has(l.id) || this.strays.has(l.id)) continue; const d = this.off(l, feet); if (d < l.radius * 0.8 || d > NOTICE) continue; if (d < l.radius + 170 && !c.has(asSite(l), 'seen')) c.done(asSite(l), 'seen'); const seen = c.has(asSite(l), 'seen'), plain = seen || d < 1500; n++; put(l, seen ? l.name : plain ? ONE[l.kind] : l.hint, `${seen ? `${ONE[l.kind]}, ` : ''}${how(d)}`, l.town ? INK.road : INK.wild, d); }
+    // From inside a town the farms round it are nobody's business: the list of places has them.
+    const u = V().copy(feet).normalize(), town = !!this.body.terrain?.cityAt(u.x, u.y, u.z, 1);
+    let n = 0; for (const l of this.near2) { if (n >= MARKS) break; if (busy.has(l.id) || this.strays.has(l.id)) continue; const d = this.off(l, feet); if (d < l.radius * 0.8 || d > NOTICE) continue; if (d < l.radius + 170 && !c.has(asSite(l), 'seen')) c.done(asSite(l), 'seen'); if (town && d > 700) continue; const seen = c.has(asSite(l), 'seen'), plain = seen || d < 1500; n++; put(l, seen ? l.name : plain ? ONE[l.kind] : l.hint, `${seen ? `${ONE[l.kind]}, ` : ''}${how(d)}`, l.town ? INK.road : INK.wild, d); }
     return out;
   }
 

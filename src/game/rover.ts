@@ -39,7 +39,7 @@ const STAND = WHEEL_R + DROP * 0.72;
 type Mode = 'in' | 'ramp' | 'carried' | 'out';
 
 export class Rover implements Layer, Mount {
-  readonly id = 'rover'; readonly name = 'Rover'; readonly armed = true;
+  readonly id = 'rover'; readonly parting = 'Get out'; readonly name = 'Rover'; readonly armed = true;
   readonly pos = V();
   readonly sim: RoverSim;
   mode: Mode = 'in';
@@ -346,7 +346,7 @@ export class Rover implements Layer, Mount {
       const T = this.trail; T.addScaledVector(up, -T.dot(up)).normalize(); if (T.dot(flat) < -0.995) T.addScaledVector(S.X(0, a), 0.05); T.lerp(flat, damp(S.grounded ? 3.6 : 1.4, dt)).normalize();
       this.back += ((this.aimed ? 4.4 : 6.5 + 2.2 * fast + 1.2 * rush) - this.back) * damp(3, dt); const rise = S.vel.dot(up); this.bob += (clamp(-rise * 0.05, -0.8, 0.8) - this.bob) * damp(4, dt);
       const X = V().crossVectors(T, up), dir = V().copy(T).applyAxisAngle(up, this.ly); X.crossVectors(dir, up); this.tilt += (clamp(fwd.dot(up), -0.6, 0.6) * 0.75 * (S.grounded ? 1 : 0.3) - this.tilt) * damp(2.4, dt); const pitch = this.lp - 0.17 + this.tilt; dir.applyAxisAngle(X, pitch); const pivot = V().copy(S.pos).addScaledVector(up, 1.35 + this.bob).addScaledVector(X, this.aimed ? 1.1 : 0);
-      this.self = true; let d = this.back; for (let t = 1.6; t <= this.back + 0.3; t += 0.4) if (on.blocked(a.copy(pivot).addScaledVector(dir, -t)) || this.hullOf(on, a)) { d = Math.max(1.4, t - 0.5); break; } this.self = false;
+      this.self = true; let d = this.back; for (let t = 1.6; t <= this.back + 0.3; t += 0.4) if (on.blocked(a.copy(pivot).addScaledVector(dir, -t)) || this.hullOf(on, a) || this.inShop(on, a)) { d = Math.max(1.4, t - 0.5); break; } this.self = false;
       const p = V().copy(pivot).addScaledVector(dir, -d).addScaledVector(up, 0.25); const f = this.sim.lay.ask(p) + 0.7, h = p.length() - this.body.def.radius, need = Math.max(0, f - h, this.body.def.ocean ? 0.5 - h : 0); this.lift += (need - this.lift) * damp(need > this.lift ? 25 : 4, dt); p.addScaledVector(up, Math.max(need, this.lift));
       const to = V().copy(pivot).addScaledVector(dir, 5.5).addScaledVector(up, 0.1).sub(p).normalize(); this.camP.copy(p); this.camD.copy(to);
       m4.lookAt(a.set(0, 0, 0), to, up); quat.copy(on.quat).multiply(q.setFromRotationMatrix(m4));
@@ -355,6 +355,8 @@ export class Rover implements Layer, Mount {
     const j = this.jolt * 0.05 + fast * 0.004 * (S.grounded ? 1 : 0) * (this.ground === 'rock' ? 2 : 1); if (j > 0.001) pos.addScaledVector(up.applyQuaternion(on.quat), Math.sin(this.clock * 61) * j);
   }
   /** Whether a place is inside the parked ship, near enough. */
+  /** Deep in a kiosk or the like, which has walls for whoever walks and none for `blocked`. Posts do not count: the view would jump at every lamp. */
+  private inShop(on: Footing, p: V3) { if (!this.c.city || on.height(p) - on.floor(p) > 3.4) return false; b.copy(p); on.collide(b, 0.2); return b.distanceTo(p) > 0.5; }
   private hullOf(on: Footing, p: V3) { const s = this.c.craft; if (!s.parked || this.sim.pos.distanceTo(on.toLocal(s.pos, b)) > s.radius + 14) return false; b.sub(p).applyQuaternion(on.quat).applyQuaternion(q.copy(s.quat).invert()); return Math.abs(b.x) < s.radius * 0.55 && Math.abs(b.z) < s.radius * 0.85 && b.y < s.clear * 0.55 && b.y > -s.radius * 0.3; }
   private get steer() { return this.sim.wheels[0]!.steer / 0.5; }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {

@@ -4,7 +4,7 @@ import { Pen, Skin, type Block } from '../cityvol';
 import type { Plan } from '../streetplan';
 import type { EnclaveForm } from './index';
 import type { Enclave } from '../zoning';
-import { crowded, facing, gates, kerbs, mid, on, open, pieces, set, thin, tint, turn, walls } from './lay';
+import { crowded, facing, gates, kerbs, low, mid, on, open, pieces, set, thin, tint, turn, walls } from './lay';
 
 /**
  * The Korrum do not put a town up, they take away what is not town. A plot is one worked mass: thick leaning walls round the
@@ -127,7 +127,7 @@ function fit(p: Plan, e: Enclave, main: boolean) {
     }
   }
   // Braziers wherever two ways meet, and down the longer ones; fires to cook at, anvils, standing stones.
-  const far = (k: string, x: number, z: number, d: number) => !p.out.some((f) => f.k === k && Math.hypot(f.x - x, f.z - z) < d), room = (x: number, z: number, d: number) => !(o.intact ?? o.vols).some((v) => v.t > 1.4 && v.b < 2.4 && Math.abs(x - v.x) < v.hx + d && Math.abs(z - v.z) < v.hz + d);
+  const far = (k: string, x: number, z: number, d: number) => !p.out.some((f) => f.k === k && Math.hypot(f.x - x, f.z - z) < d), room = (x: number, z: number, d: number) => !low(o).some((v) => Math.abs(x - v.x) < v.hx + d && Math.abs(z - v.z) < v.hz + d);
   for (let i = 0; i < 420; i++) {
     const x = r.range(l[0] + 1.4, l[1] - 1.4), z = r.range(l[2] + 1.4, l[3] - 1.4), k = r.next(), a = r.int(0, 3) * 1.5707963, d = Math.hypot(x - c.x, z - c.z);
     if (d < 8 || Math.abs(x - c.x) < 1.6 || Math.abs(z - c.z) < 1.6) continue;
@@ -143,9 +143,9 @@ function fit(p: Plan, e: Enclave, main: boolean) {
     else set(p, 'x:korrum.seat', x, z, 1.2, 0.34, 0.45, false, a, 1);
   }
   // Fire cages on chains across the narrow ways.
-  let n = 0; for (let i = 0; i < 300 && n < 16; i++) {
+  const tall = (o.intact ?? o.vols).filter((v) => v.t > 6 && v.b < 0.5 && v.n === 4); let n = 0; for (let i = 0; i < 300 && n < 16; i++) {
     const x = r.range(l[0] + 3, l[1] - 3), z = r.range(l[2] + 3, l[3] - 3), sw = r.chance(0.5); if (!room(x, z, 0.6)) continue;
-    const hit = (s: number) => { for (let q = 0.5; q < 8; q += 0.25) { const X = x + (sw ? 0 : s * q), Z = z + (sw ? s * q : 0); if ((o.intact ?? o.vols).some((v) => v.t > 6 && v.b < 0.5 && v.n === 4 && Math.abs(X - v.x) < v.hx * 0.93 && Math.abs(Z - v.z) < v.hz * 0.93)) return q; } return 99; }, a = hit(-1), b = hit(1); if (a + b > 11) continue;
+    const hit = (s: number) => { for (let q = 0.5; q < 8; q += 0.25) { const X = x + (sw ? 0 : s * q), Z = z + (sw ? s * q : 0); if (tall.some((v) => Math.abs(X - v.x) < v.hx * 0.93 && Math.abs(Z - v.z) < v.hz * 0.93)) return q; } return 99; }, a = hit(-1), b = hit(1); if (a + b > 11) continue;
     const X = x + (sw ? 0 : (b - a) / 2), Z = z + (sw ? (b - a) / 2 : 0); if (!far('x:korrum.chain.over', X, Z, 11)) continue; p.put('x:korrum.chain.over', X, Z, (a + b) / 2, 0.1, 5.2, false, sw ? Math.PI / 2 : 0); n++;
   }
   kerbs(p, 13, 1.5, 0.45, (x, z, a, i, narrow, rh) => { if (narrow && i % 3 === 1) p.put('x:korrum.street.over', x, z, 0.2, 0.2, rh, false, a); else { const k = r.next(); if (k < 0.45) p.put('x:korrum.brazier', x, z, 0.45, 0.45, 1.5, true, a); else if (k < 0.8) p.put(r.pick(['x:korrum.stack', 'x:korrum.coal', 'x:korrum.stall', 'x:korrum.grill'] as const), x, z, 1.4, 0.45, 1, true, a); } });

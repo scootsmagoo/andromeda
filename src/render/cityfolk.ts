@@ -16,7 +16,8 @@ vec4 glaze(vec2 p, vec3 c, float seed, float fp) {
   vec3 t = mix(c * (0.75 + 0.5 * k), two, step(0.72, k)); t = mix(t, pale, a); t = mix(t, c * 0.7, b); t = mix(t, pale * 0.9, q); t = mix(t, gold, e);
   return vec4(mix(mix(c, pale, 0.22), t, near), mix(0.35, 0.16, near));
 }
-/** One bay of windows: middle of the opening in metres, its half size, arch; gives how open, and whether somebody is in. */
+/** Inside of an oval, soft by a pixel. */
+float oval(vec2 p, vec2 h, vec2 w) { return clamp((1.0 - length(p / h)) * min(h.x, h.y) / max(w.x, w.y) + 0.5, 0.0, 1.0); }
 void folkSkin(int sk, bool top, float u, float y, float H, float seed, vec2 fw, float fp, float near, float night, float ao, float sides, vec3 V, vec3 N, vec3 T, vec3 up, vec4 d0, vec4 d1, vec4 d2) {
   float slope = 1.0 / max(sqrt(max(1.0 - dot(N, up) * dot(N, up), 0.0)), 0.12), base = max(vG.z, 0.0), ys = y - base, HS = H - base, half_ = vF.z > 900.0 ? 1e3 : vF.z, corner = half_ - abs(u);
   vec3 c = vT.rgb, warm = mix(uCLight, vec3(1.0, 0.62, 0.28), 0.8), street = vec3(1.0, 0.6, 0.3) * night;
@@ -76,15 +77,15 @@ void folkSkin(int sk, bool top, float u, float y, float H, float seed, vec2 fw, 
     gAlb = mix(rock, c * 0.25, win) * ao; gEmit = mix(gEmit, fire * vec3(1.0, 1.35, 1.6) * (0.12 + deep * (0.5 + 0.5 * exp(-(in_.y + 0.8) * 1.4))) * home * mix(0.3, 1.25, night), win); gEmit += gAlb * street * 0.10; gRo = mix(0.55 + 0.35 * d2.r, 0.9, cut); return;
   }
   if (sk == 26) {
-    // Lime plaster over daub, all soft edges: round-headed roosts at odd heights, a painted ring round each, stripes where a storey ends.
+    // Clay laid up by hand in the colours of the cliff it is meant to be, and round holes in it at odd heights, some with a painted lip.
     float n = run > 0.0 ? max(1.0, floor(run / 2.3 + 0.5)) : max(4.0, floor(6.2832 * max(vI.z, vI.w) / 2.6 + 0.5)), bw = run > 0.0 ? run / n : 0.0, ux = run > 0.0 ? (u + half_) / bw : atan(vG.y, vG.x) / 6.2832 * n + n; if (run <= 0.0) bw = 6.2832 * 0.5 * (vI.z + vI.w) / n;
     float col = floor(ux), fh = 3.3, off = 1.25 * h1(vec2(col, 2.0 + side * 9.0), seed); vec2 q = vec2((fract(ux) - 0.5) * bw, 0.0); float ry = (ys - off) / fh, fl = floor(ry); q.y = (fract(ry) - 0.45) * fh; vec2 id = vec2(col + side * 40.0, fl); float a = h1(id, seed), b = h1(id + 17.0, seed), r = 0.42 + 0.22 * b, open = step(0.34, a) * step(0.0, fl) * step(q.y + (H - y), 1e3) * step(1.6, H - y) * step(0.9 + r, ys) * step(r + 0.35, bw * 0.5);
-    vec2 hs = vec2(r, r * 1.35 + 0.15); float win = hole(q, hs, 1.0, fw) * open, ring = max(hole(q, hs + 0.2, 1.0, fw) * open - win, 0.0); vec3 pick_ = b < 0.3 ? vec3(0.6, 0.34, 0.03) : b < 0.55 ? vec3(0.03, 0.11, 0.38) : b < 0.75 ? vec3(0.52, 0.04, 0.07) : vec3(0.04, 0.26, 0.17);
+    vec2 hs = vec2(r, r * 1.22); float win = oval(q, hs, fw) * open, ring = max(oval(q, hs + 0.17, fw) * open - win, 0.0); vec3 pick_ = b < 0.3 ? vec3(0.6, 0.34, 0.03) : b < 0.55 ? vec3(0.03, 0.11, 0.38) : b < 0.75 ? vec3(0.52, 0.04, 0.07) : vec3(0.04, 0.26, 0.17);
     float lump = d0.r * 0.6 + d1.r * 0.4; vec3 wall = c * (0.74 + 0.42 * lump) * (0.92 + 0.16 * d2.r); wall *= 1.0 - 0.3 * smoothstep(0.52, 0.7, texture2D(uDetail, vec2(u / 3.1, y / 31.0) + seed).r) * near; gN = normalize(N + (T * (d0.g - 0.5) + up * (d0.b - 0.5)) * 0.5 + (T * (d2.g - 0.5) + up * (d2.b - 0.5)) * 0.22 * near);
-    // Stripes under the eaves and at the foot.
-    float hh = H - y, stripe = band(hh, 0.5, 0.95, fw.y) + band(hh, 1.15, 1.35, fw.y) + (vG.z < 0.5 ? band(ys, 0.0, 1.0, fw.y) : 0.0), tooth = band(hh, 0.5, 0.95, fw.y) * step(0.5, fract(u / 0.62)); vec3 paint_ = s2 < 0.35 ? vec3(0.03, 0.12, 0.4) : s2 < 0.65 ? vec3(0.55, 0.05, 0.07) : vec3(0.62, 0.35, 0.03); wall = mix(wall, paint_ * (0.75 + 0.5 * d2.r), clamp(stripe, 0.0, 1.0) * 0.85); wall = mix(wall, c, tooth * 0.8);
-    wall = mix(wall, pick_ * (0.75 + 0.5 * d2.r), ring * 0.9); float sill = band(q.y, -hs.y - 0.16, -hs.y, fw.y) * band(abs(q.x), -1.0, hs.x + 0.16, fw.x) * open, shade = band(q.y, -hs.y - 0.75, -hs.y - 0.16, 0.2) * band(abs(q.x), -1.0, hs.x + 0.1, 0.1) * open; wall *= 1.0 - 0.35 * shade * near; wall = mix(wall, vec3(0.17, 0.1, 0.05), sill);
-    vec2 in_ = q + ray * 0.45; float deep = hole(in_, hs, 1.0, fw + 0.08), lit = step(0.42, h1(id + 31.0, seed)); vec2 lp = q + ray * 1.4 - vec2(0.0, 0.2); gAlb = mix(wall, wall * 0.12, win) * mix(0.8, 1.0, ao); gEmit = win * mix(vec3(1.0, 0.72, 0.38), vec3(0.45, 0.75, 1.0), step(0.86, b)) * (0.05 + deep * (0.35 + 1.1 * exp(-dot(lp, lp) * 1.3))) * lit * mix(0.12, 1.15, night) + gAlb * street * 0.10; gRo = 0.9; return;
+    // Bands in the clay, running on from one storey into the next like beds in a rock face.
+    float yw = y + 0.35 * sin(u * 0.31 + seed * 9.0) + 0.5 * (d1.g - 0.5), bed = yw / 2.35 + s1 * 5.0, bf = fract(bed), bi = h1(vec2(floor(bed), 4.0), seed), th = 0.05 + 0.16 * bi, far_ = smoothstep(0.1, 0.6, fp / 2.35), seamy = mix(clamp((th - bf) * 2.35 / fw.y + 0.5, 0.0, 1.0) * smoothstep(0.0, fw.y / 2.35 + 0.004, bf), th, far_); wall = mix(wall, bi < 0.34 ? c * vec3(0.62, 0.36, 0.24) : bi < 0.68 ? c * vec3(0.8, 0.6, 0.4) : c * vec3(1.25, 1.22, 1.15), seamy * 0.8); wall *= 1.0 - (vG.z < 0.5 ? 0.35 * smoothstep(1.6, 0.0, ys) : 0.0);
+    wall = mix(wall, pick_ * (0.75 + 0.5 * d2.r), ring * (a > 0.62 ? 0.85 : 0.0)); wall *= 1.0 - 0.35 * ring * step(a, 0.62); float shade = band(q.y, -hs.y - 0.75, -hs.y - 0.16, 0.2) * band(abs(q.x), -1.0, hs.x + 0.1, 0.1) * open; wall *= 1.0 - 0.35 * shade * near;
+    vec2 in_ = q + ray * 0.45; float deep = oval(in_, hs, fw + 0.08), lit = step(0.42, h1(id + 31.0, seed)); vec2 lp = q + ray * 1.4 - vec2(0.0, 0.2); gAlb = mix(wall, wall * 0.12, win) * mix(0.8, 1.0, ao); gEmit = win * mix(vec3(1.0, 0.72, 0.38), vec3(0.45, 0.75, 1.0), step(0.86, b)) * (0.05 + deep * (0.35 + 1.1 * exp(-dot(lp, lp) * 1.3))) * lit * mix(0.12, 1.15, night) + gAlb * street * 0.10; gRo = 0.9; return;
   }
   // 23. Plaster as smooth as an egg, tile to shoulder height and under the roof, and tall six-sided windows with tile about them and a screen inside.
   float fh = HS / max(1.0, floor(HS / 4.1 + 0.5)), fl = floor(ys / fh), fy = ys - fl * fh, bw = run > 0.0 ? run / max(1.0, floor(run / 3.1 + 0.5)) : 3.1, ux = (u + (run > 0.0 ? half_ : 0.0)) / bw; vec2 id = vec2(floor(ux) + side * 40.0, fl), q = vec2((fract(ux) - 0.5) * bw, fy - fh * 0.52);

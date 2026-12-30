@@ -44,11 +44,14 @@ export function walls(o: Block, skins: readonly SkinId[], least = 1.6): Wall[] {
 export const on = (w: Wall, p: number, d: number): [number, number] => [w.x + p * Math.cos(w.a) - d * Math.sin(w.a), w.z + p * Math.sin(w.a) + d * Math.cos(w.a)];
 /** Too high to step onto, and not a bridge. */
 export const bars = (v: Vol) => v.t > 1.8 || (v.t > 0.7 && v.skin !== Skin.Wood && v.skin !== Skin.Flags);
+const LOW = new WeakMap<readonly Vol[], Vol[]>();
+/** What stands in one's way on the ground, picked out once. */
+export function low(o: Block): Vol[] { const all = o.intact ?? o.vols; let l = LOW.get(all); if (!l) LOW.set(all, (l = all.filter((v) => v.b < 2.6 && bars(v)))); return l; }
 /** Whether so much ground in front of a stretch of wall is open: `h` half wide, `d` deep. */
 export function open(p: Plan, w: Wall, at: number, h: number, d: number, mind = true): boolean {
   const [x, z] = on(w, at, d / 2 + 0.06), c = Math.abs(Math.cos(w.a)), s = Math.abs(Math.sin(w.a)), hx = c * h + s * d / 2, hz = s * h + c * d / 2, { lot } = p.o, e = 0.4;
   if (x - hx < lot[0] - e || x + hx > lot[1] + e || z - hz < lot[2] - e || z + hz > lot[3] + e) return false;
-  for (const v of p.o.intact ?? p.o.vols) if (v !== w.v && v.b < 2.6 && bars(v) && Math.abs(x - v.x) < v.hx + hx && Math.abs(z - v.z) < v.hz + hz) return false;
+  for (const v of low(p.o)) if (v !== w.v && Math.abs(x - v.x) < v.hx + hx && Math.abs(z - v.z) < v.hz + hz) return false;
   return !mind || !crowded(p, x, z, hx, hz);
 }
 /** Something already stands there. */
@@ -60,7 +63,7 @@ export const size = (f: Fit): [number, number] => { const c = Math.abs(Math.cos(
 export function set(p: Plan, k: FitKind, x: number, z: number, hx: number, hz: number, t: number, solid = false, a = 0, gap = 0.15): boolean {
   const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), ex = c * hx + s * hz, ez = s * hx + c * hz, { lot } = p.o;
   if (x - ex < lot[0] || x + ex > lot[1] || z - ez < lot[2] || z + ez > lot[3]) return false;
-  for (const v of p.o.intact ?? p.o.vols) if (v.b < Math.max(2.4, t) && bars(v) && Math.abs(x - v.x) < v.hx + ex + gap && Math.abs(z - v.z) < v.hz + ez + gap) return false;
+  for (const v of t > 2.6 ? p.o.intact ?? p.o.vols : low(p.o)) if (v.b < Math.max(2.4, t) && bars(v) && Math.abs(x - v.x) < v.hx + ex + gap && Math.abs(z - v.z) < v.hz + ez + gap) return false;
   if (crowded(p, x, z, ex, ez, gap)) return false;
   p.put(k, x, z, hx, hz, t, solid, a);
   return true;

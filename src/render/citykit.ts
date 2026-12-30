@@ -106,10 +106,10 @@ void skinBody(vec3 vp, vec3 N) {
   float near = 1.0 - smoothstep(0.05, 0.4, fp);
 
   if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.05, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
-  if (vF.w > 2.5) {
+  if (vF.w > 2.5 && sk != 14) {
     // Soffits: boarded, with lamps let into them.
     vec2 g = vG.xy / 2.4, c = (fract(g) - 0.5) * 2.4; float w = max(fp, 0.02), seam = clamp((0.035 - abs(abs(c.x) - 1.2)) / w + 0.5, 0.0, 1.0) * near;
-    float on = step(0.5, fract((floor(g.x) + floor(g.y)) * 0.5)) * step(3.0, min(vI.z, vI.w)), r = max(0.16, fp); gEmit = mix(uCLight, vec3(1.0, 0.85, 0.65), 0.6) * on * smoothstep(r, r * 0.6, length(c)) * (0.0256 / (r * r)) * mix(1.2, 5.0, night);
+    float on = step(0.5, fract((floor(g.x) + floor(g.y)) * 0.5)) * step(3.0, min(vI.z, vI.w)) * step(float(sk), 19.5), r = max(0.16, fp); gEmit = mix(uCLight, vec3(1.0, 0.85, 0.65), 0.6) * on * smoothstep(r, r * 0.6, length(c)) * (0.0256 / (r * r)) * mix(1.2, 5.0, night);
     gAlb = mix(vT.rgb, vec3(0.3, 0.28, 0.25), 0.5) * (0.4 + 0.3 * texture2D(uDetail, vG.xy / 5.0).r) * (1.0 - 0.5 * seam); return;
   }
   if (sk == 8) {
@@ -141,7 +141,7 @@ void skinBody(vec3 vp, vec3 N) {
     }
     return;
   }
-  bool top = vF.w > 0.5 && vF.w < 1.5;
+  bool top = (vF.w > 0.5 && vF.w < 1.5) || vF.w > 2.5;
   float ab = max(y, 0.0), H = vG.w;
   // Lower floors of a canyon lose the sun first and see less sky.
   float te = max(mu, 0.0) / sqrt(max(1.0 - mu * mu, 1e-4));

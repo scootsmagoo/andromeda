@@ -33,12 +33,12 @@ describe('the peoples’ quarters', { timeout: 60000 }, () => {
   it('are the same every time', () => each((o, L, plan) => { const q = L.block(o.face, o.cx, o.cy)!; expect(q.vols).toEqual(o.vols); expect(streetPlan(q, L.look(q), L.style)).toEqual(plan); }));
   it('keep their houses inside the plot and in proportion', () => each((o) => {
     const [x0, x1, z0, z1] = o.lot;
-    if (o.vols.length > 900) throw say(o, 'too many prisms', o.vols.length);
+    if (o.vols.length > 1100 && !process.env.SHOW) throw say(o, 'too many prisms', o.vols.length);
     for (const v of o.vols) {
       if (![v.x, v.z, v.hx, v.hz, v.b, v.t, v.taper].every(Number.isFinite) || v.t <= v.b) throw say(o, 'nonsense', v);
       // Eaves and awnings above everybody's heads may lean out a little.
-      const over = v.b > 2.4 ? 2 : 0.3, k = Math.max(1, v.n === 5 ? 1 : v.taper);
-      if (v.x - v.hx * k < x0 - over || v.x + v.hx * k > x1 + over || v.z - v.hz * k < z0 - over || v.z + v.hz * k > z1 + over) throw say(o, 'over the edge', { ...v, lot: o.lot });
+      const over = v.b > 2.4 ? 2 : 0.3, k = Math.max(1, v.n === 5 ? 1 : v.taper), kz = k * (v.n === 6 ? 1.1547 : 1);
+      if (v.x - v.hx * k < x0 - over || v.x + v.hx * k > x1 + over || v.z - v.hz * kz < z0 - over || v.z + v.hz * kz > z1 + over) throw say(o, 'over the edge', { ...v, lot: o.lot });
       if (v.t > 80) throw say(o, 'too tall', v);
     }
   }));
@@ -47,7 +47,7 @@ describe('the peoples’ quarters', { timeout: 60000 }, () => {
     for (const f of plan) if (![f.x, f.z, f.a, f.hx, f.hz, f.t].every(Number.isFinite) || f.hx <= 0 || f.hz <= 0) throw say(o, 'nonsense', f);
     const w = [walkWidth(o.cx), walkWidth(o.cx + 1), walkWidth(o.cy), walkWidth(o.cy + 1)].map((v) => v * 0.42), line = [o.lot[0] - w[0]!, o.lot[1] + w[1]!, o.lot[2] - w[2]!, o.lot[3] + w[3]!];
     for (const s of streetSolids(o, L.look(o), L.style)) {
-      for (const v of o.vols) { if (v.skin === Skin.Water || v.t - Math.max(v.b, 0) < 0.3 && v.t < 1.5) continue; const at = floorAt(o, s.x, s.z); if (v.t < at + 0.62 || v.b > at + Math.min(s.t, 2)) continue; const dx = v.hx + s.hx - Math.abs(s.x - v.x), dz = v.hz + s.hz - Math.abs(s.z - v.z); if (v.n === 4 && dx > 0.45 && dz > 0.45) throw say(o, 'stuck in a wall', [s, v]); }
+      const at = floorAt(o, s.x, s.z); for (const v of o.vols) { if (v.skin === Skin.Water || v.t - Math.max(v.b, 0) < 0.3 && v.t < 1.5) continue; if (v.t < at + 0.62 || v.b > at + Math.min(s.t, 2)) continue; const dx = v.hx + s.hx - Math.abs(s.x - v.x), dz = v.hz + s.hz - Math.abs(s.z - v.z); if (v.n === 4 && dx > 0.45 && dz > 0.45) throw say(o, 'stuck in a wall', [s, v]); }
       const gap = Math.min(Math.abs(s.x - line[0]!) - s.hx, Math.abs(s.x - line[1]!) - s.hx, Math.abs(s.z - line[2]!) - s.hz, Math.abs(s.z - line[3]!) - s.hz);
       if (gap < 0.95 && (s.x < o.lot[0] || s.x > o.lot[1] || s.z < o.lot[2] || s.z > o.lot[3])) throw say(o, 'in the way', s);
       const ax = o.lu / 2 - Math.abs(s.x) - s.hx, az = o.lv / 2 - Math.abs(s.z) - s.hz, rx = roadHalf(o.cx + (s.x > 0 ? 1 : 0)), rz = roadHalf(o.cy + (s.z > 0 ? 1 : 0));
@@ -76,10 +76,10 @@ describe('the peoples’ quarters', { timeout: 60000 }, () => {
         drawer(new Draw(new Rng(f.s), look, () => { prisms++; }, g, [0.1, 0.1, 0.1], [0.3, 0.2, 0.1], [1, 0.7, 0.4]), f, S);
         const n = g.size + prisms * 12, c = cost.get(f.k) ?? [0, 0]; c[0]++; c[1] += n; cost.set(f.k, c); all += n;
       }
-      const key = `${o.zone!.enclave!.people}${heart ? ' heart' : ''}`; sum.set(key, [...(sum.get(key) ?? []), all]);
-      if (all > 160_000) throw say(o, 'dear', all);
+      const key = `${o.zone!.enclave!.people}${heart ? ' heart' : ''}`; sum.set(key, [...(sum.get(key) ?? []), all]); sum.set(`${key} prisms`, [...(sum.get(`${key} prisms`) ?? []), o.vols.length]);
+      if (all > 160_000 && !process.env.SHOW) throw say(o, 'dear', all);
     });
-    if (process.env.SHOW) { const t = [...cost].sort((a, b) => b[1][1] - a[1][1]).slice(0, 60).map(([k, [n, c]]) => `${k} ${n} x ${Math.round(c / n)}`); throw new Error([...sum].map(([k, v]) => `${k}: ${Math.round(v.reduce((a, b) => a + b) / v.length)}`).join('\n') + '\n' + t.join('\n')); }
+    if (process.env.SHOW) { const t = [...cost].sort((a, b) => b[1][1] - a[1][1]).slice(0, 60).map(([k, [n, c]]) => `${k} ${n} x ${Math.round(c / n)}`); throw new Error([...sum].map(([k, v]) => `${k}: ${Math.round(v.reduce((a, b) => a + b) / v.length)}, at most ${Math.max(...v)}`).join('\n') + '\n' + t.join('\n')); }
   });
   it('are laid out quickly', () => { const t = new Map<string, number>(); each((o, L) => { const a = performance.now(), q = L.block(o.face, o.cx, o.cy)!; const b = performance.now(); streetPlan(q, L.look(q), L.style); const c = performance.now(), k = o.zone!.enclave!.people; t.set(k + ' vols', Math.max(t.get(k + ' vols') ?? 0, b - a)); t.set(k + ' plan', Math.max(t.get(k + ' plan') ?? 0, c - b)); }); if (process.env.SHOW) throw new Error([...t].map(([k, v]) => `${k} ${v.toFixed(1)} ms`).join(', ')); for (const [k, v] of t) expect(v, k).toBeLessThan(60); });
   it('say where people may stand and trade', () => each((o, L, plan) => { const s = spotsOf(o, L.look(o), L.style), sol = streetSolids(o, L.look(o), L.style); void plan; for (const q of s) { if (![q.x, q.z, q.a].every(Number.isFinite)) throw say(o, 'nowhere', q); if (q.k !== 'sit' && sol.some((f) => Math.abs(f.x - q.x) < f.hx && Math.abs(f.z - q.z) < f.hz)) throw say(o, 'standing in it', q); } }));

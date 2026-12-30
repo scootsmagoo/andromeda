@@ -47,7 +47,9 @@ export function tallSign(d: Draw, S: CitySigns, x: number, y: number, h: number)
 export function stoop(d: Draw, w: number) {
   const { g, r, box, warm } = d, c = d.cloth(), n = r.int(2, 3), x = r.pick([-1, 1]) * w * 0.3, h = n * 0.17;
   for (let i = 0; i < n; i++) box(x, 0.18 + (n - 1 - i) * 0.15, 0.78, 0.2 + (n - 1 - i) * 0.15, -0.3, (i + 1) * 0.17, Skin.Solid, STONE);
-  box(x, 0.05, 0.62, 0.06, h, h + 2.35, Skin.Solid, k3(c, 0.35)); box(x, 0.08, 0.46, 0.06, h, h + 2.05, Skin.Wood, mixRgb(WOOD, c, 0.65)); g.use(Mat.Lamp, warm, warm, 1.2); g.quad(x - 0.45, h + 2.32, 0.13, x + 0.45, h + 2.32, 0.13, x + 0.45, h + 2.08, 0.13, x - 0.45, h + 2.08, 0.13);
+  // Its own bit of house front, over whatever window the wall would have had there.
+  box(x, 0.0, 1.5, 0.07, -0.2, 3.92, Skin.Solid, k3(r.pick(d.look.walls), 0.62)); box(x, 0.04, 1.6, 0.12, 3.92, 4.06, Skin.Solid, STONE);
+  box(x, 0.08, 0.62, 0.06, h, h + 2.35, Skin.Solid, k3(c, 0.35)); box(x, 0.11, 0.46, 0.06, h, h + 2.05, Skin.Wood, mixRgb(WOOD, c, 0.65)); g.use(Mat.Lamp, warm, warm, 1.2); g.quad(x - 0.45, h + 2.32, 0.16, x + 0.45, h + 2.32, 0.16, x + 0.45, h + 2.08, 0.16, x - 0.45, h + 2.08, 0.16);
   d.metal(); for (const s of [-1, 1]) g.bend([[x + s * 0.76, h, 0.1], [x + s * 0.76, h + 0.85, 0.1], [x + s * 0.76, 0.9, 0.2 + n * 0.3], [x + s * 0.76, 0, 0.2 + n * 0.3]], 0.018, 0.018, 3);
   g.use(Mat.Lamp, warm, warm, 5); g.bulb(x + 0.85, h + 2.15, 0.14, 0.08); g.spill(x, 0, 2.1, 3.2, warm, 0.05);
   if (r.chance(0.5)) { box(x - 1.05, 0.28, 0.2, 0.2, 0, 0.38, Skin.Solid, k3(c, 0.5), 8, 1.2); d.flowers(x - 1.05, 0.62, 0.28, 0.25, 0.28); } else g.perch(x, h, 0.3 + 0.1 * n);

@@ -6,6 +6,7 @@ import type { Comrade, Drop, FightView, Firefight, Guard } from '../game/firefig
 import { FACTIONS } from '../universe/civ';
 import { SMALL_ARM, type ArmId, type GuardRank } from '../universe/smallarms';
 import { carry, seat, type Seat } from './android-hold';
+import { PEOPLES, PEOPLE_IDS, kinCast } from '../universe/peoples';
 import { ACT, Crowd, STATURE, type Walkers } from './crowd';
 import type { LitUniforms } from './lit';
 import { ArmRack, armModel, lyingArm, reloadCurve } from './sidearms';
@@ -50,6 +51,7 @@ interface Body { d: Dress; size: number; hit: number; struck: THREE.Vector3; for
   /** Seconds until the next drip, and how much more there is to come. */ drip: number; leak: number; pooled: boolean; step?: { at: THREE.Vector3; left: boolean } }
 /** What people are full of, by the shape they are. Robots are full of oil. */
 export const BLOOD: Rgb[] = [[0.12, 0.004, 0.004], [0.12, 0.004, 0.004], [0.12, 0.004, 0.004], [0.1, 0.008, 0.004], [0.012, 0.035, 0.12], [0.01, 0.009, 0.01]];
+PEOPLE_IDS.forEach((p) => (BLOOD[kinCast(p)] = PEOPLES[p].blood));
 const RIME: Rgb = [0.62, 0.8, 0.92], SOOT: Rgb = [0.018, 0.015, 0.013];
 const TWO = (id: ArmId) => SMALL_ARM[id].hands === 2;
 

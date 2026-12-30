@@ -4,6 +4,7 @@ import { Rng, hash32 } from '../core/rng';
 import { ACT, Crowd, type Walkers } from '../render/crowd';
 import { BLOOD } from '../render/guards';
 import { Props } from '../render/crowd-props';
+import { kinBlood } from '../render/kin';
 import type { Ground } from '../render/figures';
 import { Gore } from '../render/gore';
 import type { Tracers } from '../render/tracers';
@@ -11,7 +12,10 @@ import type { World } from '../render/world';
 import { FACTIONS } from '../universe/civ';
 import type { CityLayout } from '../universe/citylayout';
 import type { KeeperRole, Post } from '../universe/keepers';
+import { kinTalk } from '../universe/kinlines';
 import { properName } from '../universe/names';
+import { deckKin } from '../universe/passers';
+import { kinCast, kinOf } from '../universe/peoples';
 import { GROWN, type Fall, type Folk } from './falls';
 import type { Limb } from './gore';
 import type { Footing } from './footing';
@@ -120,7 +124,7 @@ export class People {
     return true;
   }
   /** What somebody is full of. */
-  blood(f: Folk): Rgb { return BLOOD[this.crowd.sort(this.slotOf(f))] ?? BLOOD[0]!; }
+  blood(f: Folk): Rgb { const i = this.slotOf(f), k = this.crowd.kin(i); return k >= 0 ? kinBlood(k) : BLOOD[this.crowd.sort(i)] ?? BLOOD[0]!; }
   wound(f: Folk, at: THREE.Vector3, size: number) { const i = this.slotOf(f); if (i >= 0) this.crowd.wound(i, tmp.copy(at).sub(this.anchor), size, this.blood(f)); }
   /** Takes something off somebody. `vel` in planet axes; `gore` is whoever keeps the mess. */
   sever(gore: Gore, f: Folk, limb: Limb, vel: THREE.Vector3, burst: boolean) { return f.scale >= GROWN && gore.sever(f, this.slotOf(f), limb, vel, this.blood(f), burst); }
@@ -227,6 +231,8 @@ export class People {
     s.face.copy(s.path.dir).multiplyScalar(s.way);
     s.who = this.company?.pick(this.where(s, tmp), rng, s.path.post) ?? -1;
     s.seed = s.who >= 0 ? this.company!.look(s.who).seed : rng.seed();
+    // A few of everybody pass through a station.
+    if (this.on.station && !this.company) { const kin = deckKin(FACTIONS[this.faction]?.style ?? 'clean', s.seed); this.data.cast![s.slot] = kin ? kinCast(kin) : 255; }
     s.h = this.on.floor(this.where(s, tmp));
     s.live = s.h > -Infinity;
   }
@@ -442,6 +448,8 @@ export class People {
     this.street?.hold(id);
     const known = this.souls.find((s) => s.seed === id && s.who >= 0);
     if (known) return this.company!.talk(known.who);
+    const at = this.street ? this.street.people.find((s) => s.seed === id)?.slot : this.souls.find((s) => s.seed === id)?.slot, kin = at === undefined ? null : kinOf(this.data.cast![at]!);
+    if (kin) return kinTalk(kin, id, times);
     const rng = new Rng(hash32(id, 5)), name = properName(rng);
     const lines = [...ANY, ...(LOCAL[this.faction] ?? []), ...(LOCAL[this.faction] ?? [])];
     return { name: `${name}, ${FACTIONS[this.faction]?.short ?? 'free'} ${rng.pick(['trader', 'pilot', 'cook', 'surveyor', 'mechanic', 'clerk', 'gardener', 'student', 'courier', 'nobody in particular'])}`, line: lines[(rng.int(0, 999) + times * 7) % lines.length]! };

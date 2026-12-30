@@ -240,8 +240,8 @@ export class Bystanders implements Quarry {
       else {
         // Body, then head.
         const feet = f.hit ? f.hit.pos : f.p, up = this.upAt(feet, c);
-        hit = pill(p, v, a.copy(feet).addScaledVector(up, 0.25 * f.scale), up, 1.15 * f.scale, 0.27 * f.scale, best);
-        const h = pill(p, v, a.copy(feet).addScaledVector(up, 1.58 * f.scale), up, 0.08, 0.15 * f.scale, best);
+        hit = pill(p, v, a.copy(feet).addScaledVector(up, 0.25 * f.scale), up, 1.15 * f.scale * (f.tall ?? 1), 0.27 * f.scale, best);
+        const h = pill(p, v, a.copy(feet).addScaledVector(up, 1.58 * f.scale * (f.tall ?? 1)), up, 0.08, 0.15 * f.scale, best);
         if (h !== null && (hit === null || h <= hit + 0.12)) { hit = h; top = true; }
       }
       if (hit !== null && hit < best) { best = hit; head = top; got = () => this.person(f); }

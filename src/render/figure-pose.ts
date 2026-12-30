@@ -80,7 +80,10 @@ export interface Doing {
   /** A child: head this much larger. */ head: number;
   /** Fifteen joints as `Rag` in `ragdoll.ts` has them, from `ro`, and how much of the body goes by them: 0 none, 1 all. */
   rag?: Float32Array | null; ro?: number; rw?: number;
+  /** How their people go about, if it is not like everybody else, and how high a chair is by their own measure. */ way?: Way | null; chair?: number;
 }
+/** A way of carrying oneself: how far they roll from foot to foot, stoop, put their neck out, spring, and hold their arms off their sides. Radians, and metres. */
+export interface Way { roll: number; hunch: number; neck: number; bob: number; out: number }
 
 const rot: Q = new Float64Array(BONES * 4), rec: Q = new Float64Array(BONES * 4), pos = new Float64Array(BONES * 3), hip = new Float64Array(3), t3 = new Float64Array(4), qa = new Float64Array(4), qb = new Float64Array(4), qc = new Float64Array(4), body: Q = new Float64Array(4);
 /** One moment of a recording into `rec`. Returns the hips' height in leg lengths. */
@@ -191,7 +194,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   let lift = 0, run = 0;
   for (let b = 0; b < BONES; b++) { rot[b * 4] = rot[b * 4 + 1] = rot[b * 4 + 2] = 0; rot[b * 4 + 3] = 1; }
   // Standing: the hips over one foot and then the other, the shoulders the other way.
-  const drop = 0.012 + duck * legL * 0.46 + flo * (hipY - 0.13) + chr * Math.max(hipY - 0.55, 0);
+  const drop = 0.012 + duck * legL * 0.46 + flo * (hipY - 0.13) + chr * Math.max(hipY - (d.chair ?? 0.55), 0);
   hip[0] = shift * 0.028; hip[1] = F.at[1]! - drop; hip[2] = F.at[2]!;
   about(rot, 0, 2, -shift * 0.045);
   const breath = 0.012 * Math.sin(t * 1.5) * (1 - go), lean = -(A ? A[o + 9]! : 0), twist = A ? A[o + 10]! : 0;
@@ -249,6 +252,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   let nod = kind === 3 ? -0.42 * still : kind === 1 ? 0.09 * Math.sin(t * 2.3) * still : 0.03 * Math.sin(t * 0.5);
   yaw *= 1 - busy; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
   for (const [b, k] of NECK) { const i = b * 4; if (go < 1) { qc.set(rot.subarray(Bone.chest * 4, Bone.chest * 4 + 4)); mixQ(qc, 0, rec, i, go); } else qc.set(rot.subarray(i, i + 4)); about(qa, 0, 1, yaw * k); about(qb, 0, 0, nod * k); mulQ(t3, 0, qa, 0, qb, 0); mulQ(rot, i, qc, 0, t3, 0); }
+  if (d.way) manner(d.way, d.phase, go, kind);
   // Fingers at rest are never straight.
   for (const s of [1, -1]) { const H = s > 0 ? Bone.handR : Bone.handL, w = A ? A[o + (s > 0 ? 3 : 7)]! : 0; about(qa, 0, 2, -s * (0.42 + 0.75 * w + 0.35 * run)); mulQ(rot, (H + 1) * 4, rot, H * 4, qa, 0); }
   // The pattern was made with its arms straight out. Shoulders have to come down with them, or they stay up about the ears.
@@ -258,7 +262,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   if (go > 0) {
     let least = 9;
     for (const b of FEET) least = Math.min(least, pos[b * 3 + 1]! - F.at[b * 3 + 1]!);
-    const up = -least * (least < 0 ? 1 : (1 - run)) * go; for (let b = 0; b < BONES; b++) pos[b * 3 + 1]! += up;
+    const up = -least * (least < 0 ? 1 : (1 - run)) * go + (d.way ? d.way.bob * Math.sin(d.phase * Math.PI * 2) ** 2 * go * (1 - run) : 0); for (let b = 0; b < BONES; b++) pos[b * 3 + 1]! += up;
   }
   // Hands with somewhere to be.
   if (A) for (const s of [1, -1]) {
@@ -279,6 +283,15 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
     out[i + 8] = h; out[i + 9] = l; out[i + 10] = m; out[i + 11] = pos[j + 2]! - h * X - l * Y - m * Z;
   }
 }
+/** Their own manner on top of anybody's walk. */
+const manner = (w: Way, phase: number, go: number, kind: number) => {
+  const r = -w.roll * Math.sin(phase * Math.PI * 2) * go, pre = (b: number, axis: 0 | 1 | 2, a: number) => { about(qa, 0, axis, a); mulQ(qb, 0, qa, 0, rot, b * 4); rot.set(qb, b * 4); };
+  for (let b = 0; b < 15; b++) if (b !== Bone.head) pre(b, 2, b === 0 ? r * 0.5 : r);
+  for (const [b, k] of STOOP) pre(b, 0, -w.hunch * k);
+  pre(Bone.neck, 0, -w.neck); pre(Bone.head, 0, w.hunch * 0.15);
+  for (const s of [1, -1]) { const U = s > 0 ? Bone.armR : Bone.armL, k = kind === 2 || kind === 3 ? 0.35 : 1; for (let b = U; b < U + 3; b++) pre(b, 2, s * w.out * k); }
+};
+const STOOP = [[Bone.spine, 0.6], [Bone.chest, 1], [Bone.claR, 1], [Bone.claL, 1]] as const;
 const DROOP = 0.3;
 const UP = [[Bone.spine, 0.5], [Bone.chest, 1]] as const, NECK = [[Bone.neck, 0.4], [Bone.head, 1]] as const, FEET = [Bone.footR, Bone.toeR, Bone.footL, Bone.toeL], low8: Q = new Float64Array(BONES * 4);
 /** Joints as the last pose left them, for tests. */

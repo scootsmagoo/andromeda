@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import type { SkinId } from '../universe/citylayout';
+import { Skin, type SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
+import { KIN_GLSL } from './kinskin';
 import { CITY_GLSL } from './citypaint';
 import { FOLK_GLSL } from './cityfolk';
 import { RUIN_FRAG, RUIN_VERT } from './cityruin';
@@ -40,7 +41,7 @@ uniform vec2 uReach; uniform float uGrow;
 varying vec4 vF; varying vec4 vG; varying vec4 vT; varying vec3 vTan; flat varying vec4 vI, vCut, vHole, vScar;
 vec3 cvP, cvN, cvT;
 void cityVert() {
-  float sides = floor(aS.z / 32.0), skin = aS.z - sides * 32.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
+  float sides = floor(aS.z / 64.0), skin = aS.z - sides * 64.0, y0 = aPos.w, y1 = aS.x, lev = aV.y;
   vec3 X = aX.xyz, Z = aZ.xyz, U = normalize(cross(X, Z));
   float hx = aX.w, hz = aZ.w;
   bool ridge = sides == 5.0, wide = aX.w > aZ.w; if (ridge) sides = 4.0;
@@ -52,7 +53,7 @@ void cityVert() {
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
-  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0 || skin == 20.0 || skin == 21.0 || skin == 27.0;
+  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0 || skin == 20.0 || skin == 21.0 || skin == 27.0 || skin > 39.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   bool under = lev > 6.5;
 ${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
@@ -93,10 +94,11 @@ float rooms(vec2 id, float seed, float share, float lod) {
   return mix(va, vb, lod - l) * mix(mix(1.0, 0.45, smoothstep(0.0, 2.5, lod)), 0.9, smoothstep(3.0, 6.0, lod));
 }
 ${FACADE_GLSL}
+${KIN_GLSL}
 ${RUIN_FRAG}
 ${FOLK_GLSL}
 void skinBody(vec3 vp, vec3 N) {
-  float sides = floor(vI.y / 32.0); int sk = int(vI.y - sides * 32.0 + 0.5); if (sides == 5.0) sides = 4.0; float seed = vI.x, y = vF.y, u = vF.x;
+  float sides = floor(vI.y / 64.0); int sk = int(vI.y - sides * 64.0 + 0.5); if (sides == 5.0) sides = 4.0; float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
   float fp = 0.5 * (max(fw.x, fw.y) + sqrt(fw.x * fw.y)), dist = length(vp);
   vec3 q = vp - uPC, up = normalize(q); float mu = dot(up, uSunV), night = 1.0 - smoothstep(-0.05, 0.12, mu);
@@ -106,6 +108,7 @@ void skinBody(vec3 vp, vec3 N) {
   float near = 1.0 - smoothstep(0.05, 0.4, fp);
 
   if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.05, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
+  if (sk > 39) { kinSkin(sk, seed, y, u, fw, fp, dist, mu, night, near, vp, V, T, up, N, d0, d1, d2); return; }
   if (vF.w > 2.5 && sk != 14) {
     // Soffits: boarded, with lamps let into them.
     vec2 g = vG.xy / 2.4, c = (fract(g) - 0.5) * 2.4; float w = max(fp, 0.02), seam = clamp((0.035 - abs(abs(c.x) - 1.2)) / w + 0.5, 0.0, 1.0) * near;
@@ -434,8 +437,8 @@ export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, f
 }
 
 type Kit = { mat: THREE.Material; depth: THREE.Material };
-/** Sides of the shapes prisms are drawn with. A hundred more is the same without a parapet, for the peoples' roofs, which have none: half the work. */
-const SEGS = [4, 6, 8, 12, 24, 104, 106, 108, 112, 124] as const;
+/** Sides of the shapes prisms are drawn with. A hundred more is the same without a parapet, for the peoples' roofs, which have none: half the work. 110 and 120 are round things of theirs, small and large. */
+const SEGS = [4, 6, 8, 12, 24, 104, 106, 108, 110, 112, 120, 124] as const, ROUND = 20;
 type Seg = (typeof SEGS)[number];
 /** Collects prisms for one tile. */
 export class PrismBag {
@@ -459,8 +462,16 @@ export class PrismBag {
   }
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
-    const seg = n === 5 ? 4 : n === 4 || n === 6 || n === 8 || n === 12 ? n : 24, bare = !this.trim && skin >= 20 && (taper <= 0.965 || y1 - y0 <= 4.5 || Math.min(hx, hz) <= 3 || skin === 20 || skin === 21 || skin === 27);
-    this.lists[(bare ? seg + 100 : seg) as Seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 32 * (n === 20 ? SEG : n), (seed >>> 0) / 4294967296, r, g, b, w);
+    let seg: Seg, sides = n === 20 ? SEG : n;
+    if (skin >= Skin.Cap) {
+      // Bark, caps and leaves with eight sides are only round things that are small.
+      const round = n > 8 || (n === 8 && skin !== Skin.Cabin && skin !== Skin.Glow && skin !== Skin.Comb);
+      seg = round ? (n === 8 || hx < (skin === Skin.Crown ? 7 : 3.2) ? 110 : 120) : n === 4 || n === 5 ? 104 : n === 6 ? 106 : 8; if (round) sides = ROUND;
+    } else {
+      const s = n === 5 ? 4 : n === 4 || n === 6 || n === 8 || n === 12 ? n : 24, bare = !this.trim && skin >= Skin.Scales && (taper <= 0.965 || y1 - y0 <= 4.5 || Math.min(hx, hz) <= 3 || skin === 20 || skin === 21 || skin === 27);
+      seg = (bare ? s + 100 : s) as Seg;
+    }
+    this.lists[seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 64 * sides, (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */
   meshes(m: Kit, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {
@@ -470,7 +481,7 @@ export class PrismBag {
       if (!data.length) continue;
       const buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
       for (const plain of this.trim ? [true] : [false, true]) {
-        const src = shape(plain && !this.trim && seg % 100 === 24 ? 12 : seg % 100, plain, seg > 100), g = new THREE.InstancedBufferGeometry();
+        const src = shape(plain && !this.trim && (seg % 100 === 24 || seg === 120) ? (seg % 100) / 2 : seg % 100, plain, seg > 100), g = new THREE.InstancedBufferGeometry();
         g.index = src.index;
         for (const k of SHARED) g.setAttribute(k, src.getAttribute(k));
         ['aPos', 'aX', 'aZ', 'aS', 'aT'].forEach((k, i) => g.setAttribute(k, attrs[i]!));

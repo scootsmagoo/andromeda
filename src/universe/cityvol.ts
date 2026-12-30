@@ -9,7 +9,9 @@ export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal:
   /** Row of shop fronts, brickwork with windows, striped cloth, planks, still water, big lit picture, clipped hedge. */
   Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18,
   /** What the peoples build with (render/cityfolk.ts), from 20 up. Nothing of the town's own is hung on these. Scale tiles, reeds, glazed tile, plaster with tile let in, carved stone, timber and screens, a wall of roosts, paving. */
-  Scales: 20, Thatch: 21, Glaze: 22, Tiled: 23, Carved: 24, Lattice: 25, Roost: 26, Flags: 27 } as const;
+  Scales: 20, Thatch: 21, Glaze: 22, Tiled: 23, Carved: 24, Lattice: 25, Roost: 26, Flags: 27,
+  /** And what others of them do, drawn by render/kinskin.ts: mushroom cap, comb, living wood, one stacked cabin, a lamp in their own colours, mushroom stalk, treetop. */
+  Cap: 40, Comb: 41, Bark: 42, Cabin: 43, Glow: 44, Stem: 45, Crown: 46, /** Ground of their yards. */ Yard: 47 } as const;
 export type SkinId = (typeof Skin)[keyof typeof Skin];
 
 /** Number of sides that means a gabled roof. */

@@ -9,6 +9,7 @@ import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
 import { CityStreet, type Cut } from './citystreet';
+import { kinTint, yardOf } from './kinskin';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
@@ -274,6 +275,7 @@ export class City {
 
   private tint(o: Block, v: Vol): Rgb {
     if (v.hue) return v.hue;
+    if (v.skin >= Skin.Cap || (v.skin === Skin.Metal && o.zone?.enclave?.people === 'unowned')) return kinTint(v, o.zone?.enclave?.people);
     const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, folk = folkOf(o), r = new Rng(v.seed ^ 0x33);
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));
@@ -311,6 +313,7 @@ export class City {
       const s = o.slab;
       bag.add(x, y, z, eu, s.hx, ev, s.hz, s.t - 9, s.t, 4, 1, Skin.Pad, o.key, s.qx, s.qz, 0, canyon);
     }
+    const q = ring.low === 0 && yardOf(o); if (q) bag.add(x + eu[0] * q.x + ev[0] * q.z, y + eu[1] * q.x + ev[1] * q.z, z + eu[2] * q.x + ev[2] * q.z, eu, q.hx, ev, q.hz, -0.4, 0.045, 4, 1, Skin.Yard, o.key, q.c[0], q.c[1], q.c[2], q.who);
     for (const v of o.vols) {
       if (v.wreck) continue;
       // A landmark is seen whole or not at all.

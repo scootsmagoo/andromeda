@@ -61,7 +61,7 @@ export default async (page, shot, base, args) => {
     const T = g.locals.city.traffic, r = T.ride(g.walker.pos, 400); if (!r) return 'no cars'; const u = r.up.clone(); stand(r.pos.clone().addScaledVector(u, 0.4).addScaledVector(u.cross(r.fwd), -2.6), r.fwd); await run(0.3); await tap('KeyE'); await run(0.3);
     // This is about metal. What the law has to say about it is tools/law.mjs, and it would have the driver in a cell by the second accident.
     g.law.report = () => {};
-    hook(); window.home = [g.cars.at.pos.clone(), g.cars.at.fwd.clone()]; return [m.name, g.mode, !!g.cars.at, kinds(), F(g.cars.health)];
+    hook(); window.home = [g.cars.at.pos.clone(), g.cars.at.fwd.clone()]; return [m.name, g.mode, !!g.cars.at, F(g.cars.at?.seed ?? -1), kinds(), F(g.cars.health)];
   });
 
   if (part('open')) {
@@ -102,7 +102,7 @@ export default async (page, shot, base, args) => {
       const early = hit && F(hit.pos.distanceTo(q.pos)); return { k, lift, early, dents: hit && { ...hit.dents }, hp: F(C.at.hp), track: hit ? 0 : track.filter((_, i) => i % 3 === 0) };
     });
     await look('parked');
-    const e = await go('parked, later', async () => { const c = window.hit; if (!c) return 'missed'; const t = await until(() => !c.body.awake, 15); return [t, c.is, F(c.pos.distanceTo(andromeda.cars.at.pos)), kinds()]; });
+    const e = await go('parked, later', async () => { const c = window.hit; if (!c) return 'missed'; const t = await until(() => !c.body.awake, 15); const b = c.body; return [t, c.is, F(c.pos.distanceTo(andromeda.cars.at.pos)), kinds(), F(c.seed), [b.vx, b.vy, b.vz, b.wx, b.wy, b.wz].map((v) => F(v, 3)), F(b.m[4])]; });
     ok('it was shoved', r.early > 0.6 && r.k.loose > 0); ok('it came to rest', typeof e[0] === 'number'); ok('no hopping', r.lift < 0.8);
   }
   // Across the road in front of whoever is coming.
@@ -137,7 +137,7 @@ export default async (page, shot, base, args) => {
     }, find);
     ok('they saw it coming', r[1]?.includes('leap') || r[1]?.length); await look('leap', [-3, 1.8, 4], '() => who.hit?.pos ?? who.p');
     const t = await go('thrown', async (find) => {
-      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(4); const f = eval(find)[0]; if (!f) return 'nobody'; window.who = f; const d = level(home[1], f.p); put(f.p.clone().addScaledVector(d, -4.6), d, 17, 0.1); const st = []; let high = 0; window.trail = st; const each = () => { const s = f.hit?.stage ?? 'none'; if (st.at(-1) !== s) st.push(s); if (f.hit) high = Math.max(high, f.hit.off.y); }; window.eachF = each; await run(0.45, 1 / 30, each); C.pile.scene().feet; return [st.slice(), F(high), F(C.speed, 1), F(C.at.hp)];
+      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(4); let f, st, high; /* Somebody quick on their feet gets out of the way, and then it is the next one's turn. */ for (let n = 0; n < 6; n++) { f = eval(find).filter((f) => !f.sit && !f.rooted)[n]; if (!f) return 'nobody'; window.who = f; const d = level(home[1], f.p); put(f.p.clone().addScaledVector(d, -4.6), d, 17, 0.1); st = []; high = 0; window.trail = st; const each = () => { const s = f.hit?.stage ?? 'none'; if (st.at(-1) !== s) st.push(s); if (f.hit) high = Math.max(high, f.hit.off.y); }; window.eachF = each; await run(0.45, 1 / 30, each); if (st.includes('fly')) break; await run(2); } return [st.slice(), F(high), F(C.speed, 1), F(C.at.hp)];
     }, find);
     await look('thrown', [-3.5, 1.8, 3.5], '() => who.hit?.pos ?? who.p');
     // From the pavement, to see how they take it.
@@ -166,7 +166,7 @@ export default async (page, shot, base, args) => {
     await look('foot-hit', [-3.5, 1.8, 3.5]); ok('and being hit is noticed', h[0] > 1); await go('foot, up again', async () => { const g = andromeda; await run(4); return [g.mode, !!g.walker.dazed]; });
   }
   if (part('nudge')) {
-    const r = await go('nudge', async () => { const g = andromeda, W = g.walker; if (g.mode !== 'foot') { put(home[0], home[1]); await run(0.5); await tap('KeyE'); await run(1.5); } const f = [...g.locals.people.folk].filter((f) => f.here >= 1 && !f.hit).sort((a, b) => a.p.distanceTo(W.pos) - b.p.distanceTo(W.pos))[0]; if (!f) return 'nobody'; const d = level(home[1], f.p); stand(f.p.clone().addScaledVector(d, -1.2), d); key('KeyW', true); let off = 0, near = 9; await run(0.8, 1 / 30, () => { if (f.hit) off = Math.max(off, Math.hypot(f.hit.off.x, f.hit.off.z)); near = Math.min(near, W.pos.distanceTo(f.hit?.pos ?? f.p)); }); key('KeyW', false); return [F(off), F(near)]; });
+    const r = await go('nudge', async () => { const g = andromeda, W = g.walker; if (g.mode !== 'foot') { put(home[0], home[1]); await run(0.5); await tap('KeyE'); await run(1.5); } const f = [...g.locals.people.folk].filter((f) => f.here >= 1 && !f.hit && !f.sit && !f.rooted).sort((a, b) => a.p.distanceTo(W.pos) - b.p.distanceTo(W.pos))[0]; if (!f) return 'nobody'; const d = level(home[1], f.p); stand(f.p.clone().addScaledVector(d, -1.2), d); key('KeyW', true); let off = 0, near = 9; await run(0.8, 1 / 30, () => { if (f.hit) off = Math.max(off, Math.hypot(f.hit.off.x, f.hit.off.z)); near = Math.min(near, W.pos.distanceTo(f.hit?.pos ?? f.p)); }); key('KeyW', false); return [F(off), F(near)]; });
     ok('they step aside', r[0] > 0.1); await look('nudge');
   }
   if (part('boom')) {

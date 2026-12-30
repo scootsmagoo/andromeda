@@ -125,12 +125,16 @@ export class Transit implements Layer {
 
   private over(k: Coach, p: V3) { this.inCar(k, p, loc); return loc.y > MAKES[k.line.mode].high - 0.3; }
   /** Nobody stops dead in the air for having stepped off something: they go on as fast as it did. */
-  private fling(w: Walker, t: Train, k: Coach) { w.vel.addScaledVector(k.fwd, k.v); w.grounded = false; this.left = { train: t, t: 1.5 }; this.flung = 0; this.falling.copy(w.vel); }
+  private fling(w: Walker, t: Train, k: Coach) { w.vel.addScaledVector(k.fwd, k.v); w.grounded = false; this.left = { train: t, t: 1.5 }; this.flung = 0; b.copy(w.pos).normalize(); this.falling.copy(w.vel).addScaledVector(b, -w.vel.dot(b)); }
   /** Down onto a roof that is going somewhere else. */
   private catch_(c: Ctx, w: Walker, k: Coach) { w.vel.addScaledVector(k.fwd, -k.v); this.flung = -1; const s = w.vel.length(); if (s > 8) c.shove(V().copy(w.vel).multiplyScalar(0.35), saturate(s / 24)); }
   /** What happens when their feet touch the street again. */
   private tumble(dt: number, c: Ctx, w: Walker | null) {
-    if (!w || this.aboard || w.swimming || (this.flung += dt) > 14) { this.flung = -1; return; } if (!w.grounded) { this.falling.copy(w.vel); return; }
+    if (!w || this.aboard || w.swimming || (this.flung += dt) > 14) { this.flung = -1; return; }
+    if (!w.grounded) {
+      // Legs steer in the air as if it stood still, which would stop anybody dead. What the train gave them they keep, short of running into something.
+      const H = this.falling; b.copy(w.pos).normalize(); a.copy(w.vel).addScaledVector(b, -w.vel.dot(b)); if (a.length() > H.length() * 0.75 && !w.jetting) w.vel.addScaledVector(a, -1).add(H.multiplyScalar(Math.exp(-dt * 0.15))); else H.copy(a); return;
+    }
     // Feet stop dead the moment they touch, so what counts is how fast they were going just before.
     b.copy(w.pos).normalize(); const v = V().copy(this.falling); v.addScaledVector(b, -v.dot(b)); const s = v.length(); this.flung = -1; if (s < 5.5) return;
     c.shove(v.multiplyScalar(0.6).addScaledVector(b, 1.6 + s * 0.08), saturate(s / 15)); c.hurt(Math.round((s - 5) * 1.7)); c.audio.thump(0.8, 0);

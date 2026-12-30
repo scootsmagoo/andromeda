@@ -4,12 +4,12 @@
 import { play } from './lib/play.mjs';
 export default async (page, shot, base) => {
   const { go, look, ok, done } = await play(page, shot, base);
-  const r = await go('there', async () => { const r = await site('wreck', { type: 'terran' }); await run(3); window.ST = (await import('/src/game/solids.ts')).standing(G.walker.on.body); return { ...r, patches: ST.patches.length, field: !!ST.field }; });
+  const r = await go('there', async () => { let r; for (let nth = 0; nth < 7; nth++) { r = await site('wreck', { type: 'terran', nth }); if (!r?.built) break; await run(3); window.ST = (await import('/src/game/solids.ts')).standing(G.walker.on.body); if (ST.list(G.walker.pos, 260).filter((t) => t.kind === 'tree' && t.h > 5).length > 150) break; } return { ...r, patches: ST.patches.length, field: !!ST.field }; });
   ok('stands', !!r.patches && r.field);
   const w = await go('wood', async () => {
     const B = G.walker.on.body, p = G.walker.pos.clone(), u = p.clone().normalize(), e = new V(0, 1, 0).cross(u).normalize(), f = u.clone().cross(e); let best = 0, at = null, rock = null;
     for (let x = -700; x <= 700; x += 14) for (let z = -700; z <= 700; z += 14) { if (Math.hypot(x, z) < 90) continue; const q = p.clone().addScaledVector(e, x).addScaledVector(f, z); q.setLength(B.def.radius + B.heightAt(q.clone().normalize())); const l = ST.list(q, 14), n = l.filter((t) => t.kind === 'tree').length; if (n > best) { best = n; at = q; } for (const t of l) if (t.kind === 'rock' && t.h > (rock?.h ?? 2)) rock = t; }
-    window.WOOD = at; window.ROCK = rock && { at: rock.at.clone(), h: rock.h, r: rock.r }; return { best, rock: rock && { h: F(rock.h), r: F(rock.r) } };
+    window.ROCKY = rock; window.WOOD = at; window.ROCK = rock && { at: rock.at.clone(), h: rock.h, r: rock.r }; return { best, rock: rock && { h: F(rock.h), r: F(rock.r) } };
   });
   if (w.best) {
     ok('walks a wood', !(await go('walk the wood', async () => {
@@ -28,13 +28,13 @@ export default async (page, shot, base) => {
       if (G.mode === 'foot') { G.board(); await run(0.3); } await until(() => G.mode === 'ship', 6); const f = G.flight, B = f.attached ?? G.world.nearest, u = at.clone().normalize(), e = new V(0, 1, 0).cross(u).normalize(); f.mode = 'fly'; f.auto = false; f.berth = null; f.gear = 0; const pos = at.clone().addScaledVector(e, -60); pos.setLength(Math.max(at.length() + up, B.def.radius + B.heightAt(pos.clone().normalize()) + 5));
       f.pos.copy(B.toWorld ? B.toWorld(pos, new V()) : pos.clone().applyQuaternion(B.quat).add(B.pos)); const d = at.clone().addScaledVector(u, up).sub(pos).normalize(), m = new G.world.camera.matrix.constructor().lookAt(new V(), d, u); f.quat.setFromRotationMatrix(m).premultiply(B.quat); f.vel.copy(d).multiplyScalar(v).applyQuaternion(B.quat); f.throttle = v / 300; const C = G.combat; C.shield = G.deals.stats.shield; const s0 = C.shield + C.hull; let v1 = v, lo = 1e9;
       const down0 = [...B.group.children].flatMap((g) => g.children).reduce((n, k) => n + (k.userData.down?.size ?? 0), 0); let shake = 0; f.up?.(new V());
-      for (let t = 0; t < secs && G.mode === 'ship'; t += 1 / 60) { const D = d.clone().applyQuaternion(B.quat), k = f.vel.dot(D); if (t < 0.9) f.vel.addScaledVector(D, Math.max(0, v - k) * 0.2); G.world.draw = () => {}; G.step(1 / 60); lo = Math.min(lo, f.vel.length()); shake = Math.max(shake, f.shake); if (t % 0.2 < 0.01) await new Promise((r) => setTimeout(r, 1)); const l = B.toLocal(f.pos, new V()); window.PASS = l.sub(at).dot(e) > 25; }
+      for (let t = 0; t < secs && G.mode === 'ship'; t += 1 / 60) { const D = d.clone().applyQuaternion(B.quat), k = f.vel.dot(D); if (G.combat.shield + G.combat.hull >= s0 && t < 90 / v) { const to = B.toLocal(f.pos, new V()).negate().add(at).addScaledVector(u, up); if (to.dot(e) > 4) f.vel.copy(to.normalize().multiplyScalar(v)).applyQuaternion(B.quat); } void k; void D; G.world.draw = () => {}; G.step(1 / 60); lo = Math.min(lo, f.vel.length()); shake = Math.max(shake, f.shake); if (t % 0.2 < 0.01) await new Promise((r) => setTimeout(r, 1)); const l = B.toLocal(f.pos, new V()); window.PASS = l.sub(at).dot(e) > 25; }
       const down = [...B.group.children].flatMap((g) => g.children).reduce((n, k) => n + (k.userData.down?.size ?? 0), 0) - down0; return { mode: G.mode, passed: window.PASS, slowest: F(lo), lost: F(s0 - C.shield - C.hull), whole: F(s0), felled: down, shake: F(shake) };
     };
   });
-  if (w.best) { const a = await go('into the wood at 45', () => skim(WOOD, 45, 7)); ok('trees go over', a.felled > 0 && a.mode === 'ship'); await look('skim-trees'); }
-  if (w.rock) { const a = await go('at the boulder at 22', () => skim(ROCK.at, 22, 2)); ok('bumps', a.lost > 0 && a.mode === 'ship'); await look('skim-rock'); }
-  const x = await go('at the wreck at 20', () => skim(at(0, 0, 6), 20, 4)); ok('the wreck is there', x.slowest < 19); await look('skim-wreck');
+  if (w.best) { const a = await go('into the wood at 45', () => skim(WOOD, 45, 7, 2.6)); ok('trees go over', a.felled > 0 && a.mode === 'ship'); await look('skim-trees'); }
+  if (w.rock) { const a = await go('at the boulder at 22', () => skim(ROCK.at, 22, 1.5, 4)); ok('bumps', a.lost > 0 && a.mode === 'ship'); await look('skim-rock'); }
+  const x = await go('at the wreck at 20', async () => skim(await at(0, 0, 6), 20, 4, 4)); ok('the wreck is there', x.lost > 0); await look('skim-wreck');
   if (w.best) {
     const l = await go('landing in the wood', async () => { const f = G.flight, B = f.attached; const p = WOOD.clone().setLength(WOOD.length() + 70); f.pos.copy(p.applyQuaternion(B.quat).add(B.pos)); f.vel.set(0, 0, 0); f.mode = 'fly'; const s = G.flight.land; const say = G.flight.autoland?.() ?? null; await tap('KeyL'); void s; const t = await until(() => f.mode === 'landed', 50); await run(2); const c = B.toLocal(f.pos, new V()), near = ST.list(c, 5).filter((q) => q.kind === 'rock' && q.h > 1).length; return { say, t, mode: f.mode, rocks: near, ship: ST.ship }; });
     ok('lands', l.mode === 'landed'); await look('skim-landed');

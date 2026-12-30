@@ -36,7 +36,7 @@ export class Plume {
             float up = speed * power; p = vec3(cos(a) * sp * 0.55 * age * (0.4 + power), up * age - 0.5 * uG * age * age, sin(a) * sp * 0.55 * age * (0.4 + power));
             // Air has views on spray that vacuum does not.
             p.xz *= 1.0 + uAir * 0.4 * f; p.x += uAir * age * age * 0.12;
-            size = W.z * (0.45 + 1.9 * f * (0.5 + r)) * (0.8 + speed * 0.02); alpha = on * (1.0 - f * f) * step(-0.6, p.y) * 0.75;
+            size = W.z * (0.45 + 1.9 * f * (0.5 + r)) * (0.8 + speed * 0.02) * (1.0 + (1.0 - uAir) * min(1.6, speed * 0.05)); alpha = on * (1.0 - f * f) * step(-0.6, p.y) * (0.75 - 0.3 * (1.0 - uAir));
           } else {
             float low = 1.0 - on; p = vec3(cos(a) * sp * (0.3 + f) + age * 0.7 * uAir, age * (0.7 + 1.1 * r) * (1.0 + 2.2 * on), sin(a) * sp * (0.3 + f)); size = W.z * (0.6 + 2.6 * f); alpha = uAir * (0.13 + 0.12 * on) * smoothstep(0.0, 0.15, f) * (1.0 - f);
           }

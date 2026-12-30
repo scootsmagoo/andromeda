@@ -78,9 +78,9 @@ export class Traffic {
   private people(legs: readonly Leg[]) {
     const c = this.c, near = legs.filter((l) => l.mid.distanceTo(c.near) < l.reach + 300); if (!near.length || this.list.length >= MOST) return;
     const paved = near.some((l) => l.road.towns[1]), dusk = b.copy(c.near).normalize().applyQuaternion(this.body.quat).dot(this.body.sunDir) < -0.1, want = Math.max(1, (paved ? 4 : 2) - (dusk ? 1 : 0)); if (this.list.length >= want) return;
-    const pool = legs.filter((l) => { const d = l.mid.distanceTo(c.near); return d > NEAR + 200 && d < FAR && !l.stops[0] && !l.stops[1] && l.dir.every((_, i) => i % 40 || a.copy(l.dir[i]!).multiplyScalar(l.mid.length()).distanceTo(c.near) > NEAR); }); if (!pool.length) return;
-    const seed = hash32(this.body.def.seed, Math.floor(c.deals.p.clock / 30), ++this.n), leg = pool[seed % pool.length]!, me = b.copy(c.near).sub(leg.mid), way = me.dot(leg.on[leg.on.length >> 1]!) > 0 ? 1 : -1, r = (seed >>> 8) % 10, kind: Sort = leg.road.towns[1] ? (r < 5 ? 'hauler' : r < 8 ? 'pickup' : 'bus') : r < 6 ? 'pickup' : 'hauler';
-    if (this.list.some((w) => w.leg === leg && w.way === way)) return; const w = new Wagon(this, kind, seed, leg, leg.dir.length >> 1, way); w.place(this.body.def.radius); this.dress(w); this.list.push(w);
+    const pool: { leg: Leg; i: number }[] = [], R = this.body.def.radius; for (const l of legs) { const d = l.mid.distanceTo(c.near); if (d - l.reach > FAR || d + l.reach < NEAR) continue; for (let i = 12; i < l.dir.length - 12; i += 24) { const q = a.copy(l.dir[i]!).multiplyScalar(R + l.deck[i]!).distanceTo(c.near); if (q > NEAR + 40 && q < FAR - 200) pool.push({ leg: l, i }); } } if (!pool.length) return;
+    const seed = hash32(this.body.def.seed, Math.floor(c.deals.p.clock / 30), ++this.n), { leg, i } = pool[seed % pool.length]!, me = b.copy(c.near).sub(a.copy(leg.dir[i]!).multiplyScalar(R + leg.deck[i]!)), way = me.dot(leg.on[i]!) > 0 ? 1 : -1, r = (seed >>> 8) % 10, kind: Sort = leg.road.towns[1] ? (r < 5 ? 'hauler' : r < 8 ? 'pickup' : 'bus') : r < 6 ? 'pickup' : 'hauler';
+    if (this.list.some((w) => w.leg === leg && w.way === way)) return; const w = new Wagon(this, kind, seed, leg, i, way); w.place(this.body.def.radius); this.dress(w); this.list.push(w);
   }
   /** Three shapes, three colours of each at most, and all wheels in one go. */
   private dress(w: Wagon) {
@@ -135,7 +135,7 @@ export class Traffic {
     near: (at, r, out) => { for (const w of this.list) if (w.pos.distanceTo(at) < r + 3) out.push(this.target(w)); }, noise: () => { /* It is noisy enough in there. */ },
   };
   acts(feet: V3): Act[] {
-    const out: Act[] = []; if (this.talking) return out; for (const w of this.list) { if (w.v > 0.6 || w.scared > 0 || w.rode) continue; X.crossVectors(w.up, w.fwd).normalize(); for (const e of [-1, 1]) { const p = V().copy(w.pos).addScaledVector(w.fwd, w.F.hl * 0.7).addScaledVector(X, e * w.F.hw).addScaledVector(w.up, 1.3); if (p.distanceTo(feet) < 4.4) { out.push({ key: `wagon${w.seed}${e}`, pos: p, reach: 3.6, label: 'Talk to the driver', do: () => this.chat(w) }); break; } } } return out;
+    const out: Act[] = []; if (this.talking) return out; for (const w of this.list) { if (w.v > 0.6 || w.scared > 0 || w.rode) continue; X.crossVectors(w.up, w.fwd).normalize(); /* from either door, or from where one stopped it */ for (const e of [-1, 1, 0]) { const p = V().copy(w.pos).addScaledVector(w.fwd, w.F.hl * (e ? 0.7 : 1)).addScaledVector(X, e * w.F.hw).addScaledVector(w.up, 1.3); if (p.distanceTo(feet) < 4.8) { out.push({ key: `wagon${w.seed}${e}`, pos: p, reach: e ? 3.6 : 4.2, label: 'Talk to the driver', do: () => this.chat(w) }); break; } } } return out;
   }
   private chat(w: Wagon, line?: string) {
     const c = this.c, D = c.deals, r = w.leg.road, to = w.way > 0 ? r.towns[1]?.name ?? 'the end of the road' : r.towns[0].name, name = nameOf(w.seed), goods = (w.kind === 'pickup' ? [['berry', 12], ['patch', 55]] : [['fuelcan', 36], ['patch', 58], ['powercell', 66]]) as [string, number][]; this.talking = w; c.audio.blip();

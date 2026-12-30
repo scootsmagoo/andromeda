@@ -50,8 +50,8 @@ export class Leap extends Wonder {
 export class Jets extends Raised {
   private mouths: (Vent & { muttered: number; roared: number })[] = []; private plume: Plume | null = null; private flung = 0; private high = 0; private stars: { x: number; y: number; z: number; n: number }[] = []; private told = false; private fell = 0;
   constructor(lot: Lot, body: PlanetBody, c: Ctx, host: Host) { super(lot, body, c, host); this.raise(lips(lot.seed), 1.9); }
-  /** Metres a second somebody leaves at. Fifteen, on nearly nothing, is a very long way up. */
-  private get kick() { return Math.min(17, Math.sqrt(2 * this.body.def.gravity * 82)); }
+  /** Metres a second somebody leaves at. Twenty, on nearly nothing, is a very long way up. */
+  private get kick() { return Math.min(20, Math.sqrt(2 * this.body.def.gravity * 82)); }
   protected override ready2() {
     const c = this.c, g = this.body.def.gravity, r = new Rng(this.lot.seed ^ 0x57a); this.dusty();
     this.spots('mouth').forEach((s, m) => { const t = spoutAt(this.lot.seed, m, c.time); this.mouths.push({ x: MOUTHS[m]!, y: s.y + 0.3, z: s.z, speed: Math.sqrt(2 * g * (m ? r.range(28, 46) : 105)), wide: m ? 0.5 : 1.1, from: t.from, last: t.last, muttered: 0, roared: t.from }); });

@@ -87,7 +87,7 @@ const WILD: Partial<Record<PlanetType, Partial<Record<WonderKind, number>>>> = {
   toxic: { crystals: 1.2, tubes: 1, landing: 0.7 }, terran: { landing: 0.8 }, ocean: { landing: 0.5 },
 };
 export function wild(d: PlanetDef): [WonderKind, number][] {
-  return Object.entries(WILD[d.type] ?? {}).map(([k, w]): [WonderKind, number] => [k as WonderKind, (k === 'driver' || k === 'leap') && (d.atmosphere || d.gravity > 3.2) ? 0 : k === 'strike' && d.atmosphere ? 0 : /* Ice is what a small bare world has inside, if it is cold enough out there. */ k === 'jets' && (d.atmosphere || d.tempK > 230) ? 0 : k === 'harvester' && d.atmosphere ? 0 : w!]).filter(([, w]) => w > 0);
+  return Object.entries(WILD[d.type] ?? {}).map(([k, w]): [WonderKind, number] => [k as WonderKind, (k === 'driver' || k === 'leap') && (d.atmosphere || d.gravity > 3.2) ? 0 : k === 'strike' && d.atmosphere ? 0 : /* Ice is what a small bare world has inside, if it is cold enough out there. */ k === 'jets' && (d.atmosphere || d.tempK > 230 || d.gravity > 4.5) ? 0 : k === 'harvester' && d.atmosphere ? 0 : w!]).filter(([, w]) => w > 0);
 }
 
 /** A place out here. Shaped like a `Site`, so that everything that remembers, names and finds sites works on it. */

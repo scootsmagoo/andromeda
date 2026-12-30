@@ -50,6 +50,7 @@ float person(vec2 p, float w) {
   float ax = abs(p.x), body = p.y > 1.38 ? mix(0.05, 0.2, smoothstep(1.5, 1.4, p.y)) : p.y > 0.8 ? mix(0.155, 0.205, smoothstep(0.95, 1.4, p.y)) : mix(0.1, 0.16, p.y / 0.8);
   return max(disc((p - vec2(0.0, 1.62)) * vec2(1.25, 1.0), 0.118, w), max(band(ax, p.y < 0.76 ? 0.018 : -1.0, body, w) * band(p.y, 0.0, 1.54, w), band(ax - (1.45 - p.y) * 0.07, 0.195, 0.255, w) * band(p.y, 0.78, 1.42, w)));
 }
+#if SHOP
 /** Inside of a shop: a lit box with stocked walls, people part way in and a dressed window. rp runs from the room's own corner. */
 vec3 shopRoom(vec3 rp, vec3 rd, vec3 sz, vec2 id, float seed, float kind, float fp, vec3 tone) {
   vec3 tt = vec3((step(0.0, rd.x) * sz.x - rp.x) / (abs(rd.x) < 1e-3 ? (rd.x < 0.0 ? -1e-3 : 1e-3) : rd.x), (step(0.0, rd.y) * sz.y - rp.y) / (abs(rd.y) < 1e-3 ? (rd.y < 0.0 ? -1e-3 : 1e-3) : rd.y), sz.z / rd.z);
@@ -188,6 +189,8 @@ void shopRow(float u, float y, float tall, float side, float seed, float shut, v
   glow += alb * tone * (1.0 - win) * below * mix(0.05, 0.12, night);
 }
 
+#endif
+#if KIT == 0
 /** A big lit picture: adverts for things that need no words. p is -1 to 1 across, with the shape in k. */
 vec3 boardArt(vec2 p, float k, float seed, vec3 tint, float w) {
   float beat = uClock / 7.0 + seed * 9.0, id = floor(beat), t = fract(beat), kind = floor(h1(vec2(id, 3.0), seed) * 6.0), a = h1(vec2(id, 5.0), seed), b = h1(vec2(id, 6.0), seed); w = max(w, 0.004);
@@ -210,6 +213,7 @@ vec3 boardArt(vec2 p, float k, float seed, vec3 tint, float w) {
   return c * smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.96, t);
 }
 
+#endif
 /** What a pane mirrors: the far side of the street, windows and all, and the sky above its roofs. */
 vec3 mirror(vec3 r, vec3 vp, float u, float y, float seed, float fp, float dist, vec3 T, vec3 up, vec3 N, vec3 day) {
   float rn = max(dot(r, N), 0.02), ry = dot(r, up), s = 26.0 / rn, U = u + dot(r, T) * s, Y = y + ry * s, wide = fp * (dist + s) / dist / rn;

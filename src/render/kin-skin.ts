@@ -12,7 +12,8 @@ export const KIN_VERT = /* glsl */ `
     p += w * vec3(sin(t * 1.7 + p.y * 9.0) + 0.4 * sin(t * 4.3 + p.x * 23.0), 0.3 * sin(t * 2.9 + p.z * 17.0), cos(t * 1.3 + p.x * 11.0) + 0.4 * sin(t * 3.7 + p.y * 19.0)) * 0.007;
   }`;
 export const KIN_PARS = /* glsl */ `
-  uniform int uKin; uniform float uPlain; uniform vec4 uMouth; uniform vec3 uGlowA, uGlowB; varying vec3 vHeadAt; varying vec4 vKin; flat varying vec4 vOwn;
+  #define uKin KIN
+  uniform float uPlain; uniform vec4 uMouth; uniform vec3 uGlowA, uGlowB; varying vec3 vHeadAt; varying vec4 vKin; flat varying vec4 vOwn;
   float gRough, gHigh, gMetal, gRim; vec3 gLight;
   vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.1137)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
   /** Nearest of a scatter of points: how far, how far from the edge of its cell, and a number of its own. */

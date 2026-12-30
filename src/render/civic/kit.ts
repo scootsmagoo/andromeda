@@ -7,7 +7,7 @@ import type { CityLook } from '../../universe/citylook';
 import { Skin, type Block, type SkinId } from '../../universe/cityvol';
 import type { Scheme } from '../../universe/zoning';
 import type { City } from '../city';
-import { PrismBag, cityMaterial, freeTile } from '../citykit';
+import { PrismBag, CityStuff, freeTile } from '../citykit';
 import type { PlanetBody } from '../planet';
 import { cube } from '../fits/shapes';
 import { Mat, Soup, streetMaterial } from '../streetkit';
@@ -37,13 +37,13 @@ export const palette = (style: HullStyle) => PAL[style];
 /** What one town's public buildings are drawn with. Shared by all of them, and let go with the last. */
 export class Yard {
   readonly street: THREE.MeshStandardMaterial;
-  readonly prism: { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial };
+  readonly prism: CityStuff;
   readonly clock = { value: 0 };
   constructor(readonly city: City, readonly body: PlanetBody, readonly reach: number) {
     this.street = streetMaterial(body.lit, city.kit, city.signs.tex, reach * 0.86, reach);
-    this.prism = cityMaterial(body.lit, city.kit, reach * 0.86, reach, false);
+    this.prism = new CityStuff(body.lit, city.kit, reach * 0.86, reach, THREE.DoubleSide);
   }
-  dispose() { this.street.dispose(); this.prism.mat.dispose(); this.prism.depth.dispose(); }
+  dispose() { this.street.dispose(); this.prism.dispose(); }
 }
 
 /** One great or lesser building, as whoever draws its moving parts is told of it. */

@@ -82,7 +82,8 @@ export class Downtown {
   }
   update(dt: number, p: { focus: THREE.Vector3; cam: THREE.Vector3; time: number; body: PlanetBody | null; /** On foot or in a car, planet axes. */ feet: THREE.Vector3 | null; driving: boolean }) {
     const city = this.locals.city, body = p.body;
-    if (this.bare) { this.bare = false; if (this.here) this.grounds(); }
+    if (this.bare) { this.bare = false; this.laying = this.here && this.grounds(this.here); }
+    else if (this.laying && (this.laying.next().done || !this.here)) this.laying = null;
     if ((this.tick += dt) > 0.7) {
       this.tick = 0;
       if (!city || !body || city.layout.empty || city.body !== body) { if (this.here) this.far(); }
@@ -144,8 +145,9 @@ export class Downtown {
   }
 
   /** Lawns, a paved round in the middle, and lanterns on strings. */
-  private grounds() {
-    const S = this.here!, k = new Kit(), rng = new Rng(this.seed), y0 = S.ground(0, 0), y = (x: number, z: number, up = 0) => S.ground(x, z) - y0 + up;
+  private laying: Generator<void, void> | null = null;
+  private *grounds(S: Settlement): Generator<void, void> {
+    const k = new Kit(), rng = new Rng(this.seed), y0 = S.ground(0, 0), y = (x: number, z: number, up = 0) => S.ground(x, z) - y0 + up;
     const lay = (x0: number, x1: number, z0: number, z1: number, up: number, keep: (x: number, z: number) => boolean = () => true) => {
       const n = Math.round((x1 - x0) / 2), m = Math.round((z1 - z0) / 2), P = (i: number, j: number): [number, number, number] => { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * j) / m; return [x, y(x, z, up), z]; };
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) if (keep(x0 + ((i + 0.5) / n) * (x1 - x0), z0 + ((j + 0.5) / m) * (z1 - z0))) k.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j));
@@ -153,17 +155,19 @@ export class Downtown {
     const stone: [number, number, number] = [0.3, 0.26, 0.2];
     for (const [a, b, c, d] of [[-32, -5, -17, -3], [5, 32, -17, -3], [-32, -5, 5, 18], [5, 32, 5, 18]] as const) {
       k.mat(stone, K.wall, a).at(0, 0, 0, () => { for (const [p, q, r, s] of [[a, c, b, c], [b, c, b, d], [b, d, a, d], [a, d, a, c]] as const) k.bar([p, y(p, q, 0.06), q], [r, y(r, s, 0.06), s], 0.28, 0.16); });
-      k.mat([0.05, 0.095, 0.022], K.leaf, b); lay(a, b, c, d, 0.05);
+      k.mat([0.05, 0.095, 0.022], K.leaf, b); lay(a, b, c, d, 0.05); yield;
       for (let i = 0; i < 130; i++) { const x = rng.range(a + 0.6, b - 0.6), z = rng.pick([c + 0.7, d - 0.7]) + rng.range(-0.3, 0.3), h = rng.range(0.15, 0.36); k.mat([0.08, 0.2, 0.05]).rod([x, y(x, z), z], [x, y(x, z, h), z], 0.012, 3); k.mat(rng.pick([[0.5, 0.34, 0.05], [0.46, 0.08, 0.07], [0.36, 0.16, 0.42], [0.55, 0.52, 0.45]] as [number, number, number][]), K.leaf, i).ball(x, y(x, z, h), z, 0.065, 5); }
     }
     k.mat(stone, K.tile); lay(-4.6, 4.6, -19, 20, 0.045); lay(-32, -4.6, -2.6, 4.6, 0.045); lay(4.6, 32, -2.6, 4.6, 0.045);
+    yield;
     // From one lamp to the one across the square, sagging as they do.
     for (const x of [-36, -18, 0, 18, 36]) {
+      yield; if (S !== this.here) return;
       const a = y(x, -21.6, 4.3), b = y(x, 22.6, 4.3), at = (t: number): [number, number, number] => [x, a + (b - a) * t + (4.6 * (Math.abs(t - 0.5) * 2) ** 2 - 4.6) * 0.32 + 0.4, -21.6 + 44.2 * t], N = 22;
       k.mat([0.03, 0.03, 0.03]); for (let i = 0; i < N; i++) k.rod(at(i / N), at((i + 1) / N), 0.012, 3);
       for (let i = 1; i < N; i++) { const [u, v, w] = at(i / N); k.glow(i % 3 ? [1, 0.72, 0.38] : [1, 0.42, 0.26], 7).ball(u, v - 0.12, w, 0.085, 7, 0.11); }
     }
-    S.put(k, 0, 0);
+    yield; if (S === this.here) S.put(k, 0, 0);
   }
 
   // ---- Who is where

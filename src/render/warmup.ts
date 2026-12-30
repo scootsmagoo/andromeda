@@ -1,42 +1,88 @@
 import * as THREE from 'three';
 
 /**
- * A new kind of surface needs a new program on the graphics card, and drawing it before the driver has finished writing one stops the whole game
- * until it has: a tenth of a second, sometimes a good deal more. So whatever is new is asked for first and stays out of the picture until its program
- * is ready, which is usually a few frames. Anything drawn with programs already there shows at once, as does everything in a browser that cannot say.
+ * A new kind of surface needs a new program on the graphics card, and drawing it before the driver has finished writing one stops the whole browser
+ * until it has: on Windows a second for an ordinary wall, a good ten for a shop front. Stopped for long enough, the browser takes the graphics card for
+ * dead and the game goes with it. So whatever is new is asked for first, a few at a time, and is never drawn before its program is ready, however long that takes.
+ * Until then it stays out of the picture, or wears something simpler if its material names a stand-in. Anything drawn with programs already there shows at once.
  */
-const PATIENCE = 1500, KEEP = 240;
+const KEEP = 240;
+/** How many of the slow programs, those with a stand-in, the driver is asked for at once, and how many milliseconds of a frame go on asking. */
+const ABREAST = 4, BUDGET = 5;
+/** What to wear until `m` is ready. Must be quick to build and draw the same shapes. */
+export const standIn = (m: THREE.Material, make: () => THREE.Material) => { m.userData.standIn = make; };
+const insteadOf = (m: THREE.Material) => (m.userData.standIn as (() => THREE.Material) | undefined)?.();
 type Drawn = THREE.Object3D & { material?: THREE.Material | THREE.Material[]; isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean; isInstancedMesh?: boolean; instanceColor?: unknown; isSkinnedMesh?: boolean };
-interface Wait { since: number; hid: Map<Drawn, number> }
+interface Prog { isReady(): boolean }
+/** What is kept out of sight, or in a stand-in, for want of one program. `prog` is there once the driver has been asked. */
+interface Wait { m: THREE.Material; kind: number; first: Drawn; prog?: Prog; hid: Set<Drawn>; worn: Set<Drawn> }
 
 export class Warmup {
   private known = new WeakMap<THREE.Material, number>();
-  private waits = new Map<THREE.Material, Wait>();
+  /** For each scene, by material and the kind of thing it is on. */
+  private waits = new Map<THREE.Scene, Map<number, Wait>>();
+  /** What is out of sight, for how many reasons, and what it was seen by. */
+  private veiled = new Map<Drawn, { n: number; mask: number }>();
   private able: boolean;
+  /** Scripts that take one picture want everything in it, however long it takes. */
+  private posed = typeof location !== 'undefined' && /[?&]manual/.test(location.search);
   constructor(private r: THREE.WebGLRenderer) { this.able = !!r.getContext().getExtension('KHR_parallel_shader_compile'); }
-  /** Materials still being got ready. */
-  get waiting() { return this.waits.size; }
+  /** Programs still being got ready. */
+  get waiting() { let n = 0; for (const L of this.waits.values()) n += L.size; return n; }
 
   /** Call just before drawing `scene` for real, with the target it will be drawn to already set. */
-  look(scene: THREE.Scene, camera: THREE.Camera, now = performance.now()) {
+  look(scene: THREE.Scene, camera: THREE.Camera) {
     this.keep();
-    if (!this.able) return;
-    for (const [m, w] of this.waits) if (this.ready(m) || now - w.since > PATIENCE) { for (const [o, mask] of w.hid) o.layers.mask = mask; this.waits.delete(m); }
-    const fresh: Drawn[] = [];
+    if (this.posed && !this.able) return;
+    let mine = this.waits.get(scene); if (!mine) this.waits.set(scene, mine = new Map());
+    let busy = 0;
+    for (const L of this.waits.values()) for (const [k, w] of L) {
+      if (w.prog && !w.prog.isReady()) busy += w.m.userData.standIn ? 1 : 0; else if (w.prog && L === mine) { this.show(mine, w); L.delete(k); }
+    }
     scene.traverseVisible((q) => {
       const o = q as Drawn, m = o.material;
-      if (!m || !o.layers.mask || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+      if (!m || !(o.layers.mask || this.veiled.has(o)) || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
       const kind = 1 << ((o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0) + (o.isSkinnedMesh ? 3 : 0));
-      let is = false;
-      for (const x of Array.isArray(m) ? m : [m]) { const k = this.known.get(x) ?? 0; if (!(k & kind)) { this.known.set(x, k | kind); is = true; } else if (this.waits.has(x)) this.hide(o, x, now); }
-      if (is) fresh.push(o);
+      if (Array.isArray(m)) for (const x of m) this.meet(mine, o, x, kind, false); else this.meet(mine, o, m, kind, true);
     });
-    for (const o of fresh) {
-      // Its children, if any, are on the list themselves.
-      const kids = o.children; o.children = [];
-      try { this.r.compile(o, camera, scene); } finally { o.children = kids; }
-      for (const x of Array.isArray(o.material) ? o.material : [o.material!]) if (!this.ready(x)) { this.hide(o, x, now); break; }
+    if (!mine.size) return;
+    const until = performance.now() + BUDGET;
+    // One at a time where the browser can't say when it is done: a stutter each, and not all of them in one go.
+    const most = this.able ? ABREAST : 1;
+    // The quick ones first: what has something to wear meanwhile can wait longest.
+    for (const later of [false, true]) for (const [k, w] of mine) {
+      if (busy >= most || w.prog || !!w.m.userData.standIn !== later) continue;
+      const p = this.ask(w, w.m, scene, camera); w.prog = p; if (performance.now() > until) busy = most;
+      if (!p || p.isReady()) { this.show(mine, w); mine.delete(k); if (!this.able) busy++; } else if (later) busy++;
     }
+  }
+  private meet(mine: Map<number, Wait>, o: Drawn, m: THREE.Material, kind: number, alone: boolean) {
+    const k = this.known.get(m) ?? 0, key = m.id * 64 + kind; let w = mine.get(key);
+    if (!(k & kind)) { this.known.set(m, k | kind); mine.set(key, w ??= { m, kind, first: o, hid: new Set(), worn: new Set() }); }
+    if (!w || w.hid.has(o)) return;
+    // A stand-in may have to be waited for as well, or have a stand-in of its own.
+    const alt = alone ? insteadOf(m) : undefined; if (alt) { w.worn.add(o); o.material = alt; this.meet(mine, o, alt, kind, true); return; }
+    w.hid.add(o); const v = this.veiled.get(o); if (v) v.n++; else { this.veiled.set(o, { n: 1, mask: o.layers.mask }); o.layers.mask = 0; }
+  }
+  private unveil(o: Drawn) { const v = this.veiled.get(o); if (v && !--v.n) { o.layers.mask = v.mask; this.veiled.delete(o); } }
+  private show(mine: Map<number, Wait>, w: Wait) {
+    for (const o of w.hid) this.unveil(o);
+    for (const o of w.worn) {
+      // Whichever stand-in it has got as far as.
+      for (let a = insteadOf(w.m); a; a = insteadOf(a)) {
+        const on = o.material === a, x = mine.get(a.id * 64 + w.kind); if (on) o.material = w.m;
+        if (x) { x.worn.delete(o); if (x.hid.delete(o)) this.unveil(o); } if (on) break;
+      }
+    }
+    w.hid.clear(); w.worn.clear();
+  }
+  /** Asks the driver for the program that draws `m` on the sort of thing that is waiting for it. */
+  private ask(w: Wait, m: THREE.Material, scene: THREE.Scene, camera: THREE.Camera): Prog | undefined {
+    // Its children, if any, are on the list themselves.
+    const o = w.first, kids = o.children, own = o.material; o.children = []; o.material = m;
+    try { this.r.compile(o, camera, scene); } finally { o.children = kids; o.material = own; }
+    this.known.set(m, (this.known.get(m) ?? 0) | w.kind);
+    return (this.r.properties.get(m) as { currentProgram?: Prog }).currentProgram;
   }
   /** Three throws a program away with the last thing drawn by it, and the next world wants the very same one a second later. They are small; they stay. Not our own from scratch: those are numbered afresh each time, and would pile up. */
   private keep() {
@@ -47,13 +93,4 @@ export class Warmup {
   }
   private kept = new Set<{ usedTimes: number }>();
   private count = 0;
-  private ready(m: THREE.Material) {
-    const p = (this.r.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
-    return !p || p.isReady();
-  }
-  private hide(o: Drawn, m: THREE.Material, now: number) {
-    let w = this.waits.get(m);
-    if (!w) this.waits.set(m, w = { since: now, hid: new Map() });
-    if (o.layers.mask) { w.hid.set(o, o.layers.mask); o.layers.mask = 0; }
-  }
 }

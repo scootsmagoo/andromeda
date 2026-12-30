@@ -117,7 +117,6 @@ ${CITY_GLSL}
 uniform mat3 normalMatrix;
 uniform vec4 uCityH; uniform vec4 uCitySites[6]; uniform vec4 uCityPlan[6]; uniform vec3 uCityLand[6]; uniform vec3 uCityLight, uCityTone;
 varying vec3 vCell; varying vec2 vCellM; varying vec3 vSunC; varying vec3 vDirP;
-float gPave; float gGloss; vec3 gCityE;
 /** Share of a pixel fp wide that a stripe of half width w covers, d from its middle. */
 float cstripe(float d, float w, float fp) { return clamp((min(d + fp * 0.5, w) - max(d - fp * 0.5, -w)) / fp, 0.0, 1.0); }
 float clattice(vec3 p, int o) {
@@ -125,6 +124,7 @@ float clattice(vec3 p, int o) {
   #define CL(I, J, K) cbyte(chash(q.x + I, q.y + J, q.z + K, o), 3)
   return mix(mix(mix(CL(0,0,0), CL(1,0,0), f.x), mix(CL(0,1,0), CL(1,1,0), f.x), f.y), mix(mix(CL(0,0,1), CL(1,0,1), f.x), mix(CL(0,1,1), CL(1,1,1), f.x), f.y), f.z);
 }
+#if TOWNS
 float cRaw;
 float cityMetro() {
   vec3 p = vDirP * (uPR / 52000.0);
@@ -354,4 +354,5 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   e = mix(e, web * bright * 0.6 * taken * boost, high);
   gCityE += e * night;
 }
+#endif
 `;

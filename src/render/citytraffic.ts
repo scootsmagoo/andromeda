@@ -6,7 +6,7 @@ import type { Faction } from '../universe/civ';
 import { DISTRICT, STYLE, Skin, cellHash, domeHeight, roadHalf, type CityLayout } from '../universe/citylayout';
 import { inClear, trammed } from '../universe/transit';
 import { dirToFace, faceDir } from '../universe/cubesphere';
-import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
+import { PrismBag, CityStuff, freeTile, type KitUniforms } from './citykit';
 import { FxFollow, SlowWork } from './life';
 import { TownAir } from './life-town';
 import { VAN, WORK, vanFor, vanSeed } from '../universe/vans';
@@ -185,7 +185,7 @@ export class CityTraffic {
   private tiles = new Map<number, Tile>();
   private work = new SlowWork();
   private last = new THREE.Vector3(1e12, 0, 0);
-  private hull: { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } | null = null;
+  private hull: CityStuff | null = null;
   private hullGeos: THREE.BufferGeometry[] = [];
   private barges: THREE.Group[] = [];
   private domes: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
@@ -771,8 +771,7 @@ export class CityTraffic {
 
   /** A hauler a quarter of a kilometre long, built from the same prisms as the city. */
   private freight(kit: KitUniforms, count: number) {
-    this.hull = cityMaterial(this.body.lit, kit, 24_000, 30_000, false);
-    this.hull.mat.side = THREE.DoubleSide;
+    this.hull = new CityStuff(this.body.lit, kit, 24_000, 30_000, THREE.DoubleSide);
     const X = [1, 0, 0], Z = [0, 0, -1], f = this.faction, r = new Rng(hash32(this.body.def.seed, 0xba6e)), bag = new PrismBag(false);
     const add = (x: number, z: number, hx: number, hz: number, b: number, t: number, n: number, tp: number, sk: Parameters<PrismBag['add']>[11], c: readonly number[], w = 0) => bag.add(x, 0, z, X, hx, Z, hz, b, t, n, tp, sk, r.seed(), c[0]!, c[1]!, c[2]!, w);
     const hull = f.hull.map((v) => v * 0.7), dark = [0.07, 0.07, 0.075];
@@ -910,8 +909,7 @@ export class CityTraffic {
     this.air.dispose();
     this.mat.dispose();
     this.hullGeos.forEach(freeTile);
-    this.hull?.mat.dispose();
-    this.hull?.depth.dispose();
+    this.hull?.dispose();
     for (const d of this.domes) {
       d.geometry.dispose();
       d.material.dispose();

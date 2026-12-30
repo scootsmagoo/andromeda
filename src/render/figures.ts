@@ -195,7 +195,7 @@ export class Figures {
       vertBegin: `transformed = rp; vUvF = uv; vPart = aAt.w; vTop = row(${DYE}); vLow = row(${DYE + 1}); vSkin = row(${DYE + 2}); vHair = row(${DYE + 3}); vTrim = row(${DYE + 6}); vec4 lay = row(${DYE + 4}); vLayer = uHead > 0.5 ? lay.y : lay.x;`,
       fragPars: FRAG_PARS, color: FRAG_COLOR, rough: FRAG_ROUGH, normal: FRAG_NORMAL, emissive: FRAG_EMIT,
     });
-    if (face) m.defines = { ...m.defines, FACE: '' }; if (kin) m.defines = { ...m.defines, KIN: '' };
+    if (face) m.defines = { ...m.defines, FACE: '' }; /* One people to a shader: all eight in one took Windows twelve seconds. */ if (kin) m.defines = { ...m.defines, KIN: kin.uKin!.value as number };
     this.mats.push(m);
     return m;
   }

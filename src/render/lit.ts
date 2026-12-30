@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CITY_FRAG, CITY_VERT, CITY_VERT_PARS, chunkAddress, cityPaint } from './citypaint';
+import { standIn } from './warmup';
 import { LIT_PARS } from './shaders/common';
 import { SCARS, SCAR_GROUND, SCAR_PARS } from './shaders/scar';
 
@@ -132,8 +133,11 @@ export type ScarUniforms = { uScarN: { value: number }; uScar: { value: THREE.Ve
 export const makeScars = (): ScarUniforms => ({ uScarN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uScarHeat: { value: new THREE.Vector4() } });
 
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
-export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }): THREE.MeshStandardMaterial {
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  // Streets take the longest of all to build a shader for, so ground without any has none, and ground with them starts out bare.
+  m.defines = { ...m.defines, TOWNS: towns ? 1 : 0, CRATERS: craters ? 1 : 0 };
+  if (towns) { let bare: THREE.Material | null = null; standIn(m, () => (bare ??= terrainMaterial(lit, detail, lava, scars, air, false, false))); m.addEventListener('dispose', () => bare?.dispose()); }
   patchLit(m, lit, {
     key: 'terrain',
     uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, ...cityPaint(lit), ...scars },
@@ -159,9 +163,12 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         return vec4(normalize(k) * cos(lean) * (1.0 + 0.75 * cos(a)) * steep, sin(lean)) * on;
       }
       vec3 gScarE; float gScar;
+      float gPave, gGloss; vec3 gCityE;
       ${CITY_FRAG}
+      #if CRATERS
       ${SCAR_PARS}
-      ${SCAR_GROUND}`,
+      ${SCAR_GROUND}
+      #endif`,
     color: `
       {
         vec3 ln = normalize(vLN);
@@ -201,7 +208,10 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         // Scattered stones.
         base = mix(base, base * 0.55 + 0.045, peb * f1 * 0.8 * (1.0 - gSnow) * (1.0 - vMat.z * 0.7));
         float ao = vCol.a;
+        gPave = 0.0; gGloss = 0.9; gCityE = vec3(0.0);
+        #if TOWNS
         cityGround(base, ao, vec4(h0, h1, h2, h3), vd);
+        #endif
         gBump *= 1.0 - 0.9 * gPave; gWet = 0.0;
         if (uAir.y > 0.5 && vd < 900.0 && gPave < 0.5) {
           // The sea has just been here.
@@ -213,7 +223,9 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
           float low = h2 * 0.62 + h3 * 0.38 + (h1 - 0.5) * 0.12, line = 0.66 - 0.17 * uAir.z, pool = smoothstep(line, line + 0.025, low), damp = smoothstep(line - 0.13, line, low), fade = 1.0 - smoothstep(250.0, 420.0, vd);
           base *= 1.0 - 0.38 * damp * fade; gBump *= 1.0 - pool; gGloss = mix(gGloss, mix(gGloss * 0.72, 0.09, pool), damp * fade); gWet = (0.95 * pool + 0.16 * damp) * fade * smoothstep(0.5, 0.9, gPave);
         }
+        #if CRATERS
         if (uScarN > 0) { scorch(base, ao, gBump, vec4(h0, h1, h2, h3), vd); gPave *= 1.0 - gScar; }
+        #endif
         diffuseColor.rgb = base * ao;
       }`,
     normal: `
@@ -226,7 +238,9 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
     gloss: 'mix(0.18 + 0.4 * gSnow, 1.0, max(gPave, clamp(gWet * 1.5, 0.0, 1.0)))',
     wet: 'gWet * smoothstep(0.955, 0.995, dot(normalize(mat3(modelViewMatrix) * normalize(vLN)), uUpV))',
     emissive: `
+      #if CRATERS
       if (uScarN > 0) { gCityE *= pow(1.0 - gScar, 2.0); totalEmissiveRadiance += gScarE; }
+      #endif
       totalEmissiveRadiance += gCityE;
       if (gLava > 0.01) {
         float h2, h3; vec3 lnw = pow(abs(normalize(vLN)), vec3(5.0)); lnw /= lnw.x + lnw.y + lnw.z;

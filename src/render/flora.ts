@@ -426,10 +426,12 @@ export class FloraKit {
       normal: 'normal = normalize(normal + vec3((rk.gb - 0.5) * 1.3 + (rk2.gb - 0.5) * 1.1, 0.0));',
     });
     this.garbage.push(rockMat);
-    const rr = new Rng(def.seed ^ 0x99);
+    const rr = new Rng(def.seed ^ 0x99), keep = (g: THREE.BufferGeometry) => { this.garbage.push(g); return g; };
     for (let i = 0; i < 3; i++) {
       const s = rr.seed();
-      this.geo.set(`rock${i}`, { near: rock(s, 6), far: rock(s, 2), mat: rockMat, shadow: true, height: 6 });
+      let near: THREE.BufferGeometry | null = null, far: THREE.BufferGeometry | null = null;
+      // Not before one is wanted: all three at once were a hitch on the way to every planet.
+      this.geo.set(`rock${i}`, { get near() { return (near ??= keep(rock(s, 6))); }, get far() { return (far ??= keep(rock(s, 2))); }, mat: rockMat, shadow: true, height: 6 });
     }
     const cc: Rgb = def.type === 'exotic' ? def.palette.grass : def.type === 'ice' ? [0.35, 0.72, 0.95] : def.type === 'molten' ? [0.9, 0.25, 0.08] : [0.7, 0.85, 0.2];
     const crystalMat = patchLit(new THREE.MeshStandardMaterial({ color: new THREE.Color(...cc), roughness: 0.12, metalness: 0.1, flatShading: true, emissive: new THREE.Color(...cc), emissiveIntensity: 0.22 }), lit, { key: 'crystal' });
@@ -482,7 +484,8 @@ export class FloraKit {
   }
 
   dispose() {
-    for (const k of this.geo.values()) {
+    for (const [n, k] of this.geo) {
+      if (n.startsWith('rock')) continue;
       k.near.dispose();
       k.far.dispose();
     }

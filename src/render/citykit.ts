@@ -3,6 +3,7 @@ import { Skin, type SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
 import { DISTRICT_GLSL, ROOF_GLSL } from './frontage';
 import { KIN_GLSL } from './kinskin';
+import { standIn } from './warmup';
 import { CIVIC_GLSL } from './civic/skins';
 import { CITY_GLSL } from './citypaint';
 import { FOLK_GLSL } from './cityfolk';
@@ -100,10 +101,16 @@ float rooms(vec2 id, float seed, float share, float lod) {
 ${DISTRICT_GLSL}
 ${FACADE_GLSL}
 ${ROOF_GLSL}
+#if KIT == 6
 ${KIN_GLSL}
+#endif
 ${RUIN_FRAG}
+#if KIT == 4
 ${FOLK_GLSL}
+#endif
+#if KIT == 5
 ${CIVIC_GLSL}
+#endif
 void skinBody(vec3 vp, vec3 N) {
   district();
   float sides = floor(vI.y / 64.0); int sk = int(vI.y - sides * 64.0 + 0.5); if (sides == 5.0) sides = 4.0; float seed = vI.x, y = vF.y, u = vF.x;
@@ -115,14 +122,19 @@ void skinBody(vec3 vp, vec3 N) {
   vec4 d0 = texture2D(uDetail, vec2(u, y) / 23.0 + seed), d1 = texture2D(uDetail, vec2(u + vG.x * 0.3, y * 0.13) / 9.0 + seed * 3.0), d2 = texture2D(uDetail, vec2(u, y) / 3.1);
   float near = 1.0 - smoothstep(0.05, 0.4, fp);
 
+#if KIT == 0
   if (sk == 7) { gSoft = 0.0; gEmit = vT.rgb * mix(0.05, 1.0, night) * vT.w; gAlb = vec3(0.5); return; }
-  if (sk > 39) { kinSkin(sk, seed, y, u, fw, fp, dist, mu, night, near, vp, V, T, up, N, d0, d1, d2); return; }
+#endif
+#if KIT == 6
+  kinSkin(sk, seed, y, u, fw, fp, dist, mu, night, near, vp, V, T, up, N, d0, d1, d2);
+#else
   if (vF.w > 2.5 && sk != 14) {
     // Soffits: boarded, with lamps let into them.
     vec2 g = vG.xy / 2.4, c = (fract(g) - 0.5) * 2.4; float w = max(fp, 0.02), seam = clamp((0.035 - abs(abs(c.x) - 1.2)) / w + 0.5, 0.0, 1.0) * near;
     float on = step(0.5, fract((floor(g.x) + floor(g.y)) * 0.5)) * step(3.0, min(vI.z, vI.w)) * step(float(sk), 19.5), r = max(0.16, fp); gEmit = mix(uCLight, vec3(1.0, 0.85, 0.65), 0.6) * on * smoothstep(r, r * 0.6, length(c)) * (0.0256 / (r * r)) * mix(1.2, 5.0, night);
     gAlb = mix(vT.rgb, vec3(0.3, 0.28, 0.25), 0.5) * (0.4 + 0.3 * texture2D(uDetail, vG.xy / 5.0).r) * (1.0 - 0.5 * seam); return;
   }
+#if KIT == 0
   if (sk == 8) {
     gSoft = 0.0;
     // Landing deck: poured slabs, painted circles, a ring of lamps, burnt middles.
@@ -152,6 +164,7 @@ void skinBody(vec3 vp, vec3 N) {
     }
     return;
   }
+#endif
   bool top = (vF.w > 0.5 && vF.w < 1.5) || vF.w > 2.5;
   float ab = max(y, 0.0), H = vG.w;
   // Lower floors of a canyon lose the sun first and see less sky.
@@ -160,8 +173,12 @@ void skinBody(vec3 vp, vec3 N) {
   gSun = mix(1.0, smoothstep(-8.0, 10.0, y - vT.w + 32.0 * te), smoothstep(70.0, 220.0, dist) * 0.9);
   float ao = mix(0.62, 1.0, smoothstep(0.0, max(6.0, vT.w * 0.85), ab)); 
 
-  if (sk > 29) { civicSkin(sk, vp, V, N, T, up, u, y, H, seed, fw, fp, near, night, ao, top, d0, d1, d2); return; }
-  if (sk >= 20) { folkSkin(sk, top, u, y, H, seed, fw, fp, near, night, ao, sides, V, N, T, up, d0, d1, d2); return; }
+#if KIT == 5
+  civicSkin(sk, vp, V, N, T, up, u, y, H, seed, fw, fp, near, night, ao, top, d0, d1, d2);
+#elif KIT == 4
+  folkSkin(sk, top, u, y, H, seed, fw, fp, near, night, ao, sides, V, N, T, up, d0, d1, d2);
+#else
+#if KIT == 0
   if (sk == 17) {
     // Lit board: pictures on the broad sides, a frame round them, dots when you stand close.
     vec2 hs = vec2(vF.z, (H - vG.z) * 0.5), p = vec2(u, y - vG.z - hs.y); gAlb = vec3(0.035); gRo = 0.5; float broad = max(vI.z, vI.w); if (top || vF.z < min(broad * 0.5, 0.7)) return;
@@ -200,6 +217,7 @@ void skinBody(vec3 vp, vec3 N) {
     vec4 e = texture2D(uDetail, vG.xy / 4.0 + y * 0.2);
     gAlb = mix(vec3(0.028, 0.055, 0.016), vec3(0.075, 0.1, 0.03), e.r) * (0.5 + d2.r) * ao; gN = normalize(N + T * (d2.g - 0.5) * 1.6 + up * (d2.b - 0.5) * 1.2); gRo = 0.95; return;
   }
+#endif
   if (top) {
     vec4 e0 = texture2D(uDetail, vG.xy / 13.0 + seed), e1 = texture2D(uDetail, vG.xy / 2.7);
     vec3 c = mix(vec3(0.16, 0.155, 0.15), vT.rgb, 0.45) * (0.45 + 0.8 * e0.r) * (0.75 + 0.5 * e1.r);
@@ -216,11 +234,17 @@ void skinBody(vec3 vp, vec3 N) {
       float kind = fract(seed * 19.0), seam = 1.0 - band(fract(vG.x / 1.9) * 1.9, 0.03, 1.87, fw.x); if (kind < 0.4) c = mix(c, vec3(0.34, 0.33, 0.31) * (0.55 + 0.6 * e0.r) * (0.85 + 0.3 * e1.r), 0.7) * (1.0 - 0.35 * seam * near); else if (kind > 0.75) { float wet = smoothstep(0.6, 0.64, e0.r + 0.06 * e1.r); c = c * mix(0.6, 0.3, wet); gSoft = 1.0; if (wet > 0.5) { gAlb = c; gRo = 0.12; return; } }
     }
     c *= mix(0.6, 1.0, smoothstep(0.0, 2.5, rim));
-    float rr = 0.9; if ((sk < 4 || sk == 13) && gWard < 6.5 && fp < 9.0 && min(vI.z, vI.w) > 5.0) roofLife(vG.xy, vec2(vI.z, vI.w), seed, fp, night, c, gEmit, rr);
+    float rr = 0.9;
+#if KIT == 1 || KIT == 2
+    if ((sk < 4 || sk == 13) && gWard < 6.5 && fp < 9.0 && min(vI.z, vI.w) > 5.0) roofLife(vG.xy, vec2(vI.z, vI.w), seed, fp, night, c, gEmit, rr);
+#endif
     gAlb = sk == 11 ? vT.rgb * (0.7 + 0.5 * e0.r) : c; gRo = sk == 11 ? 0.42 : rr; gMe = sk == 11 ? 0.75 : 0.0; return;
   }
   vec3 wall = vT.rgb * (0.78 + 0.44 * d0.r) * mix(1.0, 0.72 + 0.5 * d1.r, 0.8);
   float corner = vF.z - abs(u);
+#if KIT == 7
+  gAlb = wall * ao; return;
+#elif KIT == 0
   if (sk == 5 || sk == 11) {
     float rib = sk == 11 ? 0.9 : 2.6; vec2 g = vec2(u / rib, y / (sk == 11 ? 3.2 : 2.6)), f = fract(g);
     float jn = max(cbox(vec2(f.x - 0.5, 0.0) * rib, vec2(rib * 0.5 - 0.03, 9.0), fw.xx), 0.0);
@@ -232,12 +256,13 @@ void skinBody(vec3 vp, vec3 N) {
     if (H - vG.z > max(3.0, 7.0 * min(vI.z, vI.w)) && H > 30.0 && H - y < tip) gEmit += vec3(1.0, 0.06, 0.03) * mix(1.5, 7.0, night) * smoothstep(0.1, 0.9, sin(uClock * 2.6 + seed * 6.28)) * min(1.0, 3.0 / tip + 0.25);
     gAlb = wall * ao; return;
   }
-  if (sk == 9) {
+  {
     vec2 s = vec2(u, y - vG.z) ; vec2 id = floor(s / vec2(0.42, 0.6)); float on = step(0.45, h1(id, seed)) * cbox(fract(s / vec2(0.42, 0.6)) - 0.5, vec2(0.36), vec2(fw / 0.5));
     on = mix(0.3, on, near) * step(0.35, corner);
     gAlb = vec3(0.03); gEmit = vT.rgb * (0.16 + 1.5 * on) * mix(0.8, 1.5, night); gRo = 0.3; return;
   }
-  if (sk == 4) {
+#elif KIT == 3
+  {
     // Grown glass: flat facets, light moving far inside, rooms like seeds.
     vec2 g = vec2(u, y) / vec2(3.4, 9.0); vec2 id = floor(g), f = fract(g); float tri = step(f.x + f.y, 1.0);
     float a = h1(id, seed + tri * 0.3), lod = clamp(log2(fp / 2.2), 0.0, 1.0);
@@ -248,11 +273,13 @@ void skinBody(vec3 vp, vec3 N) {
     gN = normalize(N + (T * (a - 0.5) + up * (h1(id + 9.0, seed) - 0.5)) * 0.09 * (1.0 - lod));
     vec2 sg = vec2(u / 1.7, y / 3.6); float seeds = rooms(floor(sg), seed, mix(0.16, 0.04 + 0.36 * awake(false), night), max(0.0, log2(fp / 0.9))) * mix(cbox(fract(sg) - 0.5, vec2(0.27, 0.32), fw / vec2(1.7, 3.6)), 0.35, smoothstep(0.5, 1.5, fp));
     float face = max(-dot(V, N), 0.1); vec2 ray = vec2(dot(V, T), dot(V, up)) / face; float close_ = 1.0 - smoothstep(0.06, 0.25, fp);
+#if SHOP
     if (vG.z < 3.0 && y - vG.z < 4.6 && vF.z > 1.9 && H > 12.0) {
       // Its foot is hollowed out for trade.
       float w = 0.0; vec3 glow = vec3(0.0), wall = gAlb; shopRow(u, y - vG.z, 4.6, floor(atan(vG.y, vG.x) * 0.955 + 6.0), seed, closed(night) * 0.7, fw, fp, dist, night, V, T, up, N, d0, d2, wall, w, glow);
       float F = 0.06 + 0.94 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 5.0); gAlb = mix(wall * gShade * ao, vec3(0.02), w); gMe = 0.0; gRo = mix(0.62, 0.12, w); gRef = 1.0 - 0.9 * w; gSoft = 1.0 - w; gEmit = glow * (1.0 - 0.6 * F) + w * F * mirror(reflect(V, N), vp, u, y, seed, fp, dist, T, up, N, gDay); return;
     }
+#endif
     // Flaws and milky veins at two depths, sliding past each other as you walk.
     vec2 uv = vec2(u, y); float v1 = texture2D(uDetail, (uv + ray * 0.7) / vec2(7.0, 15.0) + a).r, v2 = texture2D(uDetail, (uv + ray * 2.4) / vec2(12.0, 23.0) + a * 3.0).r, vein = 0.55 * smoothstep(0.05, 0.0, abs(v1 - 0.5)) * smoothstep(0.35, 0.6, v2) + 0.4 * smoothstep(0.1, 0.0, abs(v2 - 0.52)), cloud_ = smoothstep(0.45, 0.75, v2);
     gAlb *= 1.0 + close_ * (0.9 * vein + 0.7 * cloud_ - 0.35); gMe = 0.25;
@@ -264,9 +291,10 @@ void skinBody(vec3 vp, vec3 N) {
     gEmit += F * mix(vec3(1.0), vT.rgb * 1.5 + 0.2, 0.5) * mirror(reflect(V, gN), vp, u, y, seed, fp, dist, T, up, N, gDay); gRef = 0.15; return;
   }
 
+#else
   // Everything with windows. Storey, bay, opening, panes to a room, share of rooms lit.
   float s1 = fract(seed * 7.31), s2 = fract(seed * 13.7), s3 = fract(seed * 29.3), base = max(vG.z, 0.0), ys = y - base, HS = H - base;
-  bool mason = sk == 0 || sk == 13 || sk == 12, foot = vG.z <= 0.0 || sk == 12;
+  const bool mason = KIT == 1; bool foot = vG.z <= 0.0 || sk == 12;
   float side = sides == 4.0 ? (abs(vG.x) * vI.w > abs(vG.y) * vI.z ? (vG.x > 0.0 ? 1.0 : 2.0) : (vG.y > 0.0 ? 3.0 : 4.0)) : 0.0;
   float fh = 3.65, bw = 2.9 + 1.1 * s2, share = 0.34, glassy = 0.05, SH = mason ? 4.9 : 0.0; vec2 op = vec2(0.46, 0.54); float per = 1.0, arch = 0.0, pair = 0.0;
   if (sk == 1) { fh = 3.9; bw = 3.0; op = vec2(0.96, 0.5); per = 2.0; share = 0.42; glassy = 0.3; SH = 3.9; }
@@ -278,7 +306,11 @@ void skinBody(vec3 vp, vec3 N) {
   float run = sides == 4.0 ? 2.0 * (side < 2.5 ? vI.w : vI.z) : sides < 12.0 ? 2.0 * tan(3.14159 / sides) * min(vI.z, vI.w) : 0.0, half_ = vF.z > 900.0 ? 0.0 : vF.z, bays = max(1.0, floor((run - 0.8) / bw + 0.5)), inset = run > 0.0 ? 0.4 * half_ * 2.0 / run : 0.0;
   if (run > 0.0) bw = 2.0 * (half_ - inset) / bays;
   bool office = !mason && sk != 10 && gWard < 3.5; share = mix(share, awake(!office), night) * (sk == 3 ? 0.8 : 1.0); share *= 0.5 + s1;
+#if SHOP
   bool street = foot && ys < SH;
+#else
+  const bool street = false;
+#endif
   vec2 g = vec2((u + half_ - inset) / bw, (ys - SH) / fh + 1.0), id = floor(g), f = fract(g) - 0.5; vec2 wpx = fw / vec2(bw, fh);
   float show = 1.0 - smoothstep(0.35, 1.1, max(wpx.x, wpx.y * 0.8)), rows = floor((HS - 0.95 - SH) / fh + 1.02);
   bool ended = mason && id.y >= rows;
@@ -335,6 +367,7 @@ void skinBody(vec3 vp, vec3 N) {
     // Coolers bolted under a window, dripping.
     if (close_ > 0.0 && h1(id + vec2(side * 64.0, 21.0), seed) < 0.16 * step(0.35, s3)) { vec2 q = pw + vec2(-0.15, hs.y + 0.52); float box = cbox(q, vec2(0.42, 0.28), fw), fan = disc(q - vec2(0.08, 0.0), 0.22, fw.x); wall = mix(wall * (1.0 - 0.45 * cbox(q + vec2(0.0, 0.38), vec2(0.4, 0.14), vec2(0.12)) * close_), vec3(0.42, 0.41, 0.38) * (0.85 + 0.3 * d2.r) * (1.0 - fan * (0.55 + 0.3 * step(0.5, fract(length(q - vec2(0.08, 0.0)) * 18.0)))), box * close_); }
   }
+#if KIT == 2
   if (sk == 1) {
     // Ribbon: bands of panel or ribbed sheet between strips of glass.
     if (s3 > 0.6) { float rb = fract(u / 0.3) - 0.5, r1 = (1.0 - smoothstep(0.06, 0.2, fw.x)) * (1.0 - pane); gN = normalize(gN + T * sin(rb * 6.2832) * 0.5 * r1); wall *= 1.0 - 0.3 * band(abs(rb), 0.4, 0.6, fw.x / 0.3) * r1; }
@@ -362,10 +395,13 @@ void skinBody(vec3 vp, vec3 N) {
     float vine = smoothstep(0.52, 0.6, texture2D(uDetail, vec2(u / 2.3, y / 9.0) + seed).r + 0.12 * (f.y - 0.3) + 0.1 * (d2.r - 0.5)) * near;
     float lush = smoothstep(0.35, 0.6, d0.r + 0.12); planter = max(planter, vine * 0.9); wall = mix(wall, leaf, mix(0.3, planter, show) * max(lush, vine)); win *= 1.0 - 0.85 * planter * max(lush, vine) * show; gN = normalize(gN + (T * (d2.g - 0.5) + up * (d2.b - 0.5)) * 1.3 * planter * near);
   }
+#endif
   wall = mix(wall, vec3(0.045), belt * (0.6 + 0.4 * step(0.5, fract(y * 2.2))) * 0.8);
 
   vec3 glowIn = vec3(0.0); float shopWin = 0.0;
+#if SHOP
   if (street) { shopRow(u, ys, SH, side, seed, sk == 3 ? 0.25 + 0.6 * closed(night) : closed(night), fw, fp, dist, night, V, T, up, N, d0, d2, wall, shopWin, glowIn); win = shopWin; wall *= gShade; glassy = 0.05; hs = vec2(9.0); pw = vec2(0.0); }
+#endif
 
   // Rooms.
   vec2 rid = vec2(floor(id.x / per) + side * 64.0, id.y); float lod = max(0.0, log2(max(fw.x / (bw * per), fw.y / fh) * 1.5));
@@ -418,11 +454,19 @@ void skinBody(vec3 vp, vec3 N) {
   // A lit crown on some towers.
   if (H > 90.0 && s2 > 0.62 && vF.z > 6.0 && sk < 3) gEmit += mix(uCLight, vec3(1.0, 0.93, 0.85), 0.3) * smoothstep(max(1.6, fp), 0.0, abs(H - 1.2 - y)) * min(1.0, 1.6 / fp) * night * 0.7;
   gSoft = 1.0 - win; gWin = street ? 0.0 : win;
+#endif
+#endif
+#endif
 }
 void citySkin(vec3 vp, vec3 N) {
   gDay = vec3(0.0); gWin = 0.0; bool hurt = vCut.w < 0.5;
+#if RUIN
   if (hurt && ruined(vp, N)) return;
-  skinBody(vp, N); if (hurt) charred();
+#endif
+  skinBody(vp, N);
+#if RUIN
+  if (hurt) charred();
+#endif
   // Light thrown back by the street and the walls across it: warm, and most on faces turned from the sun.
   gEmit += gAlb * gDay * vec3(1.06, 1.0, 0.9) * (0.035 + 0.05 * clamp(-dot(gN, uSunV), 0.0, 1.0)) * (1.0 - gMe) * gSoft;
   // Street lamps on whatever stands low, in pools along the walls.
@@ -432,38 +476,65 @@ void citySkin(vec3 vp, vec3 N) {
 
 export interface KitUniforms { uClock: { value: number }; /** 0 at dusk, 1 at dawn, where the player is. */ uLate?: { value: number }; uCLight: { value: THREE.Color }; uDetail: { value: THREE.Texture } }
 
-/** Solid city material. `near` and `far` are where it starts and finishes shrinking away. */
-export function cityMaterial(lit: LitUniforms, kit: KitUniforms, near: number, far: number, grow: boolean, fine = 0): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
-  const u = { uLate: { value: 0 }, ...kit, uReach: { value: new THREE.Vector2(near, far) }, uGrow: { value: grow ? 1 : 0 }, uFine: { value: fine } };
-  const mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8, side: grow ? THREE.FrontSide : THREE.DoubleSide }), lit, {
-    key: 'city', uniforms: u, vertPars: VERT_PARS, vertNormal: 'cityVert(); objectNormal = cvN; vTan = mat3(modelViewMatrix) * cvT;', vertBegin: 'transformed = cvP;',
-    fragPars: FRAG_PARS, color: 'citySkin(-vViewPosition, normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0)); diffuseColor.rgb = gAlb;', rough: 'roughnessFactor = gRo;', normal: 'normal = gN;', emissive: 'totalEmissiveRadiance += gEmit;',
-  });
-  const base = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => {
-    base.call(mat, s, r);
-    s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMe;')
-      .replace('sunAt( geometryPosition )', 'sunAt( geometryPosition ) * gSun').replace('radiance += skyAt(', 'radiance += gRef * skyAt(');
-  };
-  const depth = new THREE.MeshDepthMaterial();
-  depth.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <begin_vertex>', 'cityVert(); vec3 transformed = cvP;');
-  };
-  depth.customProgramCacheKey = () => 'city-depth';
-  return { mat, depth };
+/**
+ * What a prism is made of, as far as its shader goes. One shader for every wall in the galaxy took Windows a minute and a half to put together, and the
+ * browser gave the graphics card up for dead before that. So there is a small one for each family of skins, and shops only for walls with a foot in the street.
+ */
+const enum Made { Plain, Stone, Modern, Glass, Folk, Civic, Kin, Bare, ShopStone, ShopModern, ShopGlass }
+export const MADES = 11;
+export const madeOf = (skin: number, foot: number): number => {
+  if (skin >= 40) return Made.Kin; if (skin >= 30) return Made.Civic; if (skin >= 20) return Made.Folk;
+  if (skin === 0 || skin === 13) return foot <= 0 ? Made.ShopStone : Made.Stone;
+  if (skin === 12) return Made.ShopStone;
+  if (skin === 4) return foot < 3 ? Made.ShopGlass : Made.Glass;
+  if (skin === 1 || skin === 2 || skin === 3 || skin === 10) return foot <= 0 ? Made.ShopModern : Made.Modern;
+  return Made.Plain;
+};
+
+/** The city's materials, made as they are asked for. */
+export class CityStuff {
+  readonly depth = new THREE.MeshDepthMaterial();
+  private mats: (THREE.MeshStandardMaterial | undefined)[] = [];
+  private u: Record<string, THREE.IUniform>;
+  /** `near` and `far` are where things start and finish shrinking away. `ruin` is for prisms that carry damage. */
+  constructor(private lit: LitUniforms, kit: KitUniforms, near: number, far: number, private side: THREE.Side, grow = false, fine = 0, private ruin = false) {
+    const u = this.u = { uLate: { value: 0 }, ...kit, uReach: { value: new THREE.Vector2(near, far) }, uGrow: { value: grow ? 1 : 0 }, uFine: { value: fine } };
+    this.depth.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <begin_vertex>', 'cityVert(); vec3 transformed = cvP;');
+    };
+    this.depth.customProgramCacheKey = () => 'city-depth';
+  }
+  of(made: number): THREE.MeshStandardMaterial {
+    const old = this.mats[made]; if (old) return old;
+    const shop = made >= Made.ShopStone, mat = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8, side: this.side }), this.lit, {
+      key: 'city', uniforms: this.u, vertPars: VERT_PARS, vertNormal: 'cityVert(); objectNormal = cvN; vTan = mat3(modelViewMatrix) * cvT;', vertBegin: 'transformed = cvP;',
+      fragPars: FRAG_PARS, color: 'citySkin(-vViewPosition, normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0)); diffuseColor.rgb = gAlb;', rough: 'roughnessFactor = gRo;', normal: 'normal = gN;', emissive: 'totalEmissiveRadiance += gEmit;',
+    });
+    mat.defines = { ...mat.defines, KIT: shop ? made - Made.ShopStone + Made.Stone : made, SHOP: shop ? 1 : 0, RUIN: this.ruin ? 1 : 0 };
+    const base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (s, r) => {
+      base.call(mat, s, r);
+      s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gMe;')
+        .replace('sunAt( geometryPosition )', 'sunAt( geometryPosition ) * gSun').replace('radiance += skyAt(', 'radiance += gRef * skyAt(');
+    };
+    // Shops start out as walls, and walls as bare ones.
+    if (made !== Made.Bare && made !== Made.Plain) standIn(mat, () => this.of(shop ? made - Made.ShopStone + Made.Stone : Made.Bare));
+    return this.mats[made] = mat;
+  }
+  dispose() { for (const m of this.mats) m?.dispose(); this.depth.dispose(); }
 }
 
 /** How large a thing so many metres across counts as, for being left out far away. Whole houses stay much longer than what is on them. The vertex shader has the same rule. */
 const seem = (s: number) => s * Math.max(1, s / 6);
 
-type Kit = { mat: THREE.Material; depth: THREE.Material };
 /** Sides of the shapes prisms are drawn with. A hundred more is the same without a parapet, for the peoples' roofs, which have none: half the work. 110 and 120 are round things of theirs, small and large. */
 const SEGS = [4, 6, 8, 12, 24, 104, 106, 108, 110, 112, 120, 124] as const, ROUND = 20;
 type Seg = (typeof SEGS)[number];
 /** Collects prisms for one tile. */
 export class PrismBag {
-  private lists = Object.fromEntries(SEGS.map((s) => [s, []])) as unknown as Record<Seg, number[]>;
+  /** One list for each shape and make: shape by shape, and the makes in order. */
+  private lists: (number[] | undefined)[] = [];
   /** Small fittings make do with fewer sides. */
   constructor(private trim: boolean) {}
   /** Leaves out whatever is smaller than `least` metres: a tile keeps its prisms largest first, and one far off draws only the start of the list. */
@@ -481,20 +552,20 @@ export class PrismBag {
     for (let i = 0; i < n; i++) { const k = order[n - 1 - i]! % 1048576, t = i * 20; sizes[i] = size[k]!; for (let j = 0; j < 20; j++) data[t + j] = d[k * 20 + j]!; }
     return { data, sizes };
   }
-  private bufs: Partial<Record<Seg, THREE.InstancedInterleavedBuffer>> = {};
+  private bufs: (THREE.InstancedInterleavedBuffer | undefined)[] = [];
   /** How many of each there are so far. */
-  mark(): number[] { return SEGS.map((s) => this.lists[s].length / 20); }
+  mark(): number[] { return Array.from({ length: SEGS.length * MADES }, (_, k) => (this.lists[k]?.length ?? 0) / 20); }
   /** Takes out what was put in between two marks. */
   wipe(from: readonly number[], to: readonly number[]) {
-    SEGS.forEach((s, k) => {
-      const b = this.bufs[s], a = b?.array as Float32Array | undefined;
+    from.forEach((_, k) => {
+      const b = this.bufs[k], a = b?.array as Float32Array | undefined;
       if (!a || to[k]! <= from[k]!) return;
       for (let i = from[k]!; i < to[k]!; i++) { a[i * 20 + 7] = a[i * 20 + 11] = 0; a[i * 20 + 12] = a[i * 20 + 3]!; }
       b!.addUpdateRange(from[k]! * 20, (to[k]! - from[k]!) * 20); b!.needsUpdate = true;
     });
   }
   get size() {
-    let n = 0; for (const s of SEGS) n += this.lists[s].length; return n / 20;
+    let n = 0; for (const l of this.lists) if (l) n += l.length; return n / 20;
   }
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
@@ -507,15 +578,15 @@ export class PrismBag {
       const s = n === 5 ? 4 : n === 4 || n === 6 || n === 8 || n === 12 ? n : 24, bare = !this.trim && skin >= Skin.Scales && (taper <= 0.965 || y1 - y0 <= 4.5 || Math.min(hx, hz) <= 3 || skin === 20 || skin === 21 || skin === 27 || skin >= Skin.Stone);
       seg = (bare ? s + 100 : s) as Seg;
     }
-    this.lists[seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 64 * sides, (seed >>> 0) / 4294967296, r, g, b, w);
+    (this.lists[SEGS.indexOf(seg) * MADES + madeOf(skin, y0)] ??= []).push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 64 * sides, (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */
-  meshes(m: Kit, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {
+  meshes(m: CityStuff, radius: number, trash: THREE.BufferGeometry[]): { full: THREE.Mesh[]; plain: THREE.Mesh[] } {
     const out = { full: [] as THREE.Mesh[], plain: [] as THREE.Mesh[] };
-    for (const seg of SEGS) {
-      const data = this.lists[seg];
-      if (!data.length) continue;
-      const order = this.trim ? null : this.sorted(data), buf = (this.bufs[seg] = new THREE.InstancedInterleavedBuffer(order?.data ?? new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
+    for (let k = 0; k < this.lists.length; k++) {
+      const data = this.lists[k], seg = SEGS[Math.floor(k / MADES)]!;
+      if (!data) continue;
+      const order = this.trim ? null : this.sorted(data), buf = (this.bufs[k] = new THREE.InstancedInterleavedBuffer(order?.data ?? new Float32Array(data), 20)), attrs = [0, 1, 2, 3, 4].map((i) => new THREE.InterleavedBufferAttribute(buf, 4, i * 4));
       for (const plain of this.trim ? [true] : [false, true]) {
         const src = shape(plain && !this.trim && (seg % 100 === 24 || seg === 120) ? (seg % 100) / 2 : seg % 100, plain, seg > 100), g = new THREE.InstancedBufferGeometry();
         g.index = src.index;
@@ -523,7 +594,7 @@ export class PrismBag {
         ['aPos', 'aX', 'aZ', 'aS', 'aT'].forEach((k, i) => g.setAttribute(k, attrs[i]!));
         g.instanceCount = data.length / 20; if (order) g.userData.sizes = order.sizes;
         g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius);
-        const mesh = new THREE.Mesh(g, m.mat);
+        const mesh = new THREE.Mesh(g, m.of(k % MADES));
         mesh.customDepthMaterial = m.depth;
         mesh.receiveShadow = true;
         mesh.matrixAutoUpdate = false;

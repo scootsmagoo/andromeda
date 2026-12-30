@@ -194,6 +194,18 @@ export class Pipeline {
     this.qScene.add(this.quad);
   }
 
+  /** Asks for the programs of every pass while there is still a loading line to look at. */
+  private early() {
+    if (this.asked || !this.main) return; this.asked = true;
+    const all = [this.cloudM, this.compM, this.aoM, this.aoBlurM, this.surfM, this.rushM, this.shaftM, this.copyM, this.downM, this.upM], r = this.renderer;
+    r.setRenderTarget(this.ping); for (const m of all) { this.quad.material = m; r.compile(this.qScene, this.qCam); }
+    r.setRenderTarget(null); this.quad.material = this.finalM; r.compile(this.qScene, this.qCam); this.passes = [...all, this.finalM];
+  }
+  private asked = false;
+  private passes: THREE.Material[] = [];
+  /** Whether the passes can be drawn without the browser stopping to wait for the driver. */
+  get ready() { return this.passes.every((m) => { const p = (this.renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram; return !p || p.isReady(); }); }
+
   setSize(w: number, h: number) {
     w = Math.max(2, Math.floor(w));
     h = Math.max(2, Math.floor(h));
@@ -222,6 +234,7 @@ export class Pipeline {
     }
     this.depthUniforms.uDepth.value = depth;
     this.depthUniforms.uRes.value.set(w, h);
+    this.early();
   }
 
   private dispose() {

@@ -25,7 +25,8 @@ export class Insides implements Layer {
       const x = door.x - Math.sin(door.a) * 1.2, z = door.z + Math.cos(door.a) * 1.2, u = L.at(o, x, z, [0, 0, 0]), dir = new THREE.Vector3(u[0], u[1], u[2]), h = Math.max(this.body.heightAt(dir), o.ground + (door.y ?? 0)), at = dir.clone().multiplyScalar(R + h);
       const key = `${s.key}${what}`, town = site?.name ?? districtName(L, cell.face, cell.cx, cell.cy), name = PURPOSES[s.purpose][what], seed = hash32(s.seed, what === 'great' ? 0x61 : 0x62);
       const of: InsideOf = { what, purpose: s.purpose, name, town, style: L.style, seed, scheme: s, block: o };
-      out.push({ key, at, dir, make: () => c.enter(make(c, of), { id: `inside${key}`, kind: 'outpost', seed, name: `${name}, ${town}`, hint: '', radius: 20, dir, h, turn: 0, tier: 1 } as unknown as Site) });
+      // The room is put well below the street: else a ship parked round the corner has its nose in the hall.
+      out.push({ key, at, dir, make: () => c.enter(make(c, of), { id: `inside${key}`, kind: 'outpost', seed, name: `${name}, ${town}`, hint: '', radius: 20, dir, h: h - 90, turn: 0, tier: 1 } as unknown as Site) });
     }
     return out;
   }

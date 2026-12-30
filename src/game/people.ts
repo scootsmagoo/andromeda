@@ -26,7 +26,7 @@ import { work } from './homework';
 import { StreetLife } from './streetlife';
 
 /** A free stretch to walk: footing axes. */
-export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number; /** A job to be done here, by one person who stays, and whether they do it sitting down. */ post?: string; sit?: boolean }
+export interface Path { pos: THREE.Vector3; dir: THREE.Vector3; length: number; /** A job to be done here, by one person who stays, and whether they do it sitting down. */ post?: string; sit?: boolean; /** What their hands do there: writes an `ACT` at `o`. `k` is how much their mind is on it, 0 to 1. */ act?(t: number, k: number, A: Float32Array, o: number): void }
 /** People with names and jobs, where there are any. */
 export interface Company {
   /** Somebody who belongs at a point (footing axes), or -1 for a stranger. */
@@ -262,6 +262,7 @@ export class People {
   private toil(s: Soul, i: number, time: number) {
     const A = this.data.act!, o = i * ACT, t = time + (s.seed % 97), k = s.path.sit ? 1 - s.look : 0, tap = (n: number) => Math.max(0, Math.sin(t * 7 + n) * Math.sin(t * 1.3 + n * 2)) * 0.03, reach = 0.05 * Math.sin(t * 0.31);
     A.fill(0, o, o + ACT);
+    if (s.path.act) return s.path.act(t, 1 - s.look, A, o);
     if (!s.path.sit) return;
     A.set([0.19 + reach, 0.86 + tap(0), -0.46, k, -0.19 + reach, 0.86 + tap(2), -0.46, k, 3, 0.12 * k, 0.12 * Math.sin(t * 0.23) * k, 0], o);
   }

@@ -36,7 +36,7 @@ export class Station implements Room {
     this.out = !o.jailed;
     const L = LIVERY[o.style], kind = (arm: ArmId, hull: number) => ({ name: '', hull, shield: 10, arm, aim: 0.32, nerve: 0 }), who = (i: number, title: string) => ({ name: `${title} ${properName(new Rng(hash32(o.seed, i)))}`, seed: hash32(o.seed, i) });
     this.crew = new Skirmish(c, {
-      room: this.deck, seed: o.seed, truce: true, friends: false, nodes: NODES, cover: COVER, dress: (g) => dressed(o.style, 'desk', g.seed, o.peoples),
+      room: this.deck, seed: o.seed, truce: true, friends: false, nodes: NODES, cover: COVER, dress: (g) => dressed(o.style, 'desk', g.seed, g.id ? o.peoples : []),
       guards: [{ pos: SPOT.clerk.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', as: { kind: kind('sidearm', 60), ...who(1, 'Sergeant') } }, { pos: SPOT.beat[1]!.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 50), ...who(2, L.one) } }, { pos: SPOT.beat[2]!.clone(), face: V(1, 0, 0), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 50), ...who(3, L.one) } }].slice(0, o.order > 0.35 ? 3 : 2) as never,
       onAlarm: () => { if (!this.free) this.rouse(); },
     });

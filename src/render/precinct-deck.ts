@@ -32,7 +32,7 @@ class Lamps extends THREE.Object3D {
   override updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force);
     const L: LitUniforms = this.world.self, view = this.world.camera.matrixWorldInverse, c = this.rgb;
-    LAMP.slice(0, LAMPS).forEach(([x, z, r, p], i) => { a.set(x, HALL.h - 0.35, z).applyMatrix4(this.matrixWorld).applyMatrix4(view); L.uLamp.value[i]!.set(a.x, a.y, a.z, r); L.uLampC.value[i]!.set(c[0] * p, c[1] * p, c[2] * p); });
+    LAMP.slice(0, LAMPS).forEach(([x, z, r, p], i) => { a.set(x, HALL.h - 0.35, z).applyMatrix4(this.matrixWorld).applyMatrix4(view); L.uLamp.value[i]!.set(a.x, a.y, a.z, r); L.uLampC.value[i]!.set(c[0] * p * 1.6, c[1] * p * 1.6, c[2] * p * 1.6); });
     L.uLampN.value = Math.min(LAMPS, LAMP.length);
   }
 }

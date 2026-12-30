@@ -4,7 +4,7 @@ export default async (page, shot, base, args) => {
   await page.goto(`${base}/tools/dev/city.html?q=${process.env.Q ?? 'medium'}`);
   await page.waitForFunction(() => window.dev, null, { timeout: 120000 });
   const VIEWS = { front: [[17, 2, 91], [-5, 8, 45]], air: [[62, 40, 118], [0, 3, 30]], yard: [[60, 12, 6], [-10, 1, 22]], door: [[7, 1.7, 76], [-1, 3.4, 58]] }, left = new Set(args.length ? args : ['brass', 'clean', 'patched', 'crystal', 'organic']);
-  for (let n = 0; n < 90 && left.size; n += 3) {
+  for (let n = 0; n < 700 && left.size; n += 7) {
     const at = await page.evaluate((k) => (window.at = window.dev.claim('precinct', k)), n);
     if (!at || !left.delete(at.style)) continue;
     console.log(n, JSON.stringify(at));

@@ -44,7 +44,7 @@ interface Soul extends Folk { /** Number on the roster, or -1. */ who: number; p
 /** Somebody behind a counter. They keep the first slots in the crowd. */
 interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number; folk?: Folk; /** Nobody is near enough to see what becomes of them. */ far?: boolean; /** Seconds of fright left. */ fear?: number }
 /** Somebody waiting about by the counters for the player in particular. */
-export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number; /** For those who were put there by a layer of the outdoors: what talking to them does. */ meet?(): void }
+export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number; /** For those who were put there by a layer of the outdoors: what talking to them does. */ meet?(): void; /** What their hands and knees are at while nobody bothers them (`ACT` numbers from `o`), and how fast their feet go. */ pose?(act: Float32Array, o: number): void; pace?: number }
 /** Slots kept for them, and how close a customer has to be before they look up. */
 const CLERKS = 10, REGULARS = 22, HOSTED = 16, NOTICE = 6.5;
 /** What they wear to work: linear cloth, and which body it goes on. Bodies are the crowd's: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot. */
@@ -210,7 +210,7 @@ export class People {
       // Not through the floor of another deck.
       D.scale![i] = d < 170 && !(c.guest && this.gone.has(c.guest.id)) ? c.guest?.look.scale ?? 1 : 0;
       c.far = d > 130;
-      c.look += ((d < NOTICE ? 1 : 0) - c.look) * damp(4, dt);
+      c.look += ((d < NOTICE && !c.guest?.pose ? 1 : 0) - c.look) * damp(4, dt);
       aim.copy(f).sub(pos).addScaledVector(up, -aim.dot(up));
       const to = aim.lengthSq() > 0.01 ? Math.atan2(dir.copy(face).cross(aim.normalize()).dot(up), face.dot(aim)) : 0;
       // They look round as far as a counter allows, and not over their shoulder.
@@ -221,7 +221,7 @@ export class People {
       tmp.copy(pos).addScaledVector(up, D.cast![i] === 3 && !c.guest ? 0.5 : 0).sub(this.anchor).toArray(D.pos, i * 3);
       c.face.toArray(D.dir, i * 3);
       up.toArray(D.up, i * 3);
-      if (D.tumble) { D.tumble.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0; if (D.act) D.act.fill(0, i * ACT, i * ACT + ACT); D.speed[i] = 0; if (c.folk?.hit) this.fallen(i, c.folk.hit); else { D.idle![i] = 255; if (covered(this.menace, pos, this.on.up(pos, upv))) { c.fear = 3; D.act!.set([0.34, 1.68, -0.16, 1, -0.34, 1.68, -0.16, 1], i * ACT); } else if ((c.fear = (c.fear ?? 0) - dt) > 0) { const k = Math.min(1, c.fear * 2); D.act!.set([0.18, 1.5, -0.12, k, -0.18, 1.5, -0.12, k, 0.7 * k, 0.3 * k], i * ACT); } } }
+      if (D.tumble) { D.tumble.fill(0, i * 5, i * 5 + 5); D.rag![i * 46] = 0; if (D.act) D.act.fill(0, i * ACT, i * ACT + ACT); D.speed[i] = 0; if (c.folk?.hit) this.fallen(i, c.folk.hit); else { D.idle![i] = 255; c.guest?.pose?.(D.act!, i * ACT); D.speed[i] = c.guest?.pace ?? 0; if (covered(this.menace, pos, this.on.up(pos, upv))) { c.fear = 3; D.act!.set([0.34, 1.68, -0.16, 1, -0.34, 1.68, -0.16, 1], i * ACT); } else if ((c.fear = (c.fear ?? 0) - dt) > 0) { const k = Math.min(1, c.fear * 2); D.act!.set([0.18, 1.5, -0.12, k, -0.18, 1.5, -0.12, k, 0.7 * k, 0.3 * k], i * ACT); } } }
     });
   }
 

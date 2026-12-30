@@ -4,6 +4,7 @@ import { FRAME } from '../../universe/smallarms';
 import { BOOSTS, BRISK, HONED, HUSH, PLATED, type BoostId, type KinSave } from '../../universe/enclave-life';
 import type { Ctx } from '../field';
 import { scent } from '../taming';
+import { blessed } from './inside/two-play';
 
 type Lamp = PlanetBody['lamps'][number];
 
@@ -14,7 +15,7 @@ export class Boosts {
   update(dt: number, c: Ctx, k: KinSave | undefined) {
     const w = c.walker, now = c.deals.p.clock, on = (b: BoostId) => (k?.boosts[b] ?? 0) > now;
     if (k) for (const b in k.boosts) if (k.boosts[b as BoostId]! <= now) { delete k.boosts[b as BoostId]; c.say(BOOSTS[b as BoostId].over); }
-    c.armed.padding = on('plated') ? PLATED : 0;
+    c.armed.padding = (on('plated') ? PLATED : 0) + blessed(k?.blest);
     scent.k = on('hush') ? HUSH : 1;
     c.armed.kit.edge = on('honed') ? HONED : 1; c.law.mum = on('mum');
     if (w) {

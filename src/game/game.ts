@@ -1976,7 +1976,8 @@ export class Game {
     if (r?.lamp) { this.lampWas = this.lamp; this.lamp = true; } else if (!r && this.lampWas !== null) { this.lamp = this.lampWas; this.lampWas = null; }
     this.gate = null;
     this.fade = 0;
-    if (d) {
+    if (r?.throng) this.locals.people = r.throng(w.on);
+    else if (d) {
       // Somewhere to fire a gun in, until the room has a fight of its own.
       this.hole = new Firefight(d as never, { kit: this.armed.kit, frame: d, guards: [], view: new FightScene(this.world, { max: 1 }) });
       this.hole.quarry = this.field.quarry;
@@ -2720,7 +2721,7 @@ export class Game {
       if (f.snap || w.pool.pending > 0 || this.locals.city?.busy) this.fade = 0;
       else this.patience = 0;
     }
-    if (this.cabin.inside && !this.cabin.home!.ready) this.fade = 0;
+    if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false) this.fade = 0;
     this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;
     this.showBeacons();
@@ -2997,7 +2998,7 @@ export class Game {
     if (this.cabin.inside) h.setPlace(`Aboard the ${this.deals.model.name}`, f.auto ? `Flying to ${f.target?.name ?? 'somewhere'}` : f.mode === 'landed' ? `${f.berth ? 'Docked at' : f.wet ? 'Afloat on' : 'Parked on'} ${f.berth?.station.def.name ?? d.name}` : 'In open space');
     else if (deck && !this.walker && deck === this.saga.vault?.deck.def) h.setPlace(deck.name, 'Docked');
     else if (this.saga.vault?.inside) h.setPlace(this.saga.vault.deck.def.name, 'Inside the Engine');
-    else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, `Under ${d.name}`);
+    else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, this.field.inside.throng ? d.name : `Under ${d.name}`);
     else if (deck && deck === this.boarding.deck?.def) h.setPlace(deck.name, `${this.boarding.ship!.kind}. ${this.boarding.guest ? 'You are a guest' : this.boarding.won ? 'Crew defeated' : 'Hostile crew'}`);
     else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? c.ship?.citadel ? 'Your death star' : `Your command ship. Crew morale: ${c.morale.label.toLowerCase()}` : this.whoseDeck(deck));
     else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);

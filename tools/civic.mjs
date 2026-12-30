@@ -1,4 +1,4 @@
-// Looks at public buildings with everything that moves: node tools/shot.mjs tools/civic.mjs <what[@nth]> ...   spa.great pilgrim.lesser@2
+// Looks at public buildings with everything that moves: node tools/shot.mjs tools/civic.mjs <what[@nth]> ...   spa.great pilgrim.lesser@2 or @organic
 // VIEW: names below or "x,y,z>x,y,z" (metres from the middle of the lot), with spaces between; SUN sine(s), commas; sine of its height; SECS clock between pictures; Q quality.
 export default async (page, shot, base, args) => {
   await page.routeWebSocket(/.*/, () => {});
@@ -11,7 +11,7 @@ export default async (page, shot, base, args) => {
   }, views = (process.env.VIEW ?? 'air front corner').split(' '), suns = (process.env.SUN ?? '0.5').split(',').map(Number);
   for (const arg of args) {
     const [what, nth = '0'] = arg.split('@');
-    const at = await page.evaluate(([w, n]) => { const r = (window.at = window.dev.claim(w, n)); return r; }, [what, +nth]);
+    const at = await page.evaluate(([w, n]) => { const r = (window.at = window.dev.claim(w, isNaN(+n) ? window.dev.nth(w, n) : +n)); return r; }, [what, nth]);
     if (!at) { console.log(arg, 'none'); continue; }
     console.log(arg, at.style, at.town, JSON.stringify(await page.evaluate((w) => dev.live(w, at.face, at.cx, at.cy), what)));
     for (const sun of suns) {

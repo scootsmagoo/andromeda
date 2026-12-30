@@ -72,14 +72,14 @@ const lesser: CivicForm = {
     const p = new Lay(o, r, T), q = rest(o), c = p.d, { W, D, deep, floors, up, back } = q, chalk = mix(CHALK, c.pale, 0.35), glass = mix(c.glow, [1, 1, 1], 0.4);
     // Each floor is a slab, a wall of windows set back under it, and the one above starts further from the garden.
     for (let i = 0; i < floors; i++) {
-      const y = i * up, e = i * back, d = deep + (floors - 1 - i) * back;
+      const y = i * up, lo = i ? y : 0.6, e = i * back, d = deep + (floors - 1 - i) * back;
       p.next();
-      p.c(mix(glass, chalk, 0.55)).box(0, -D + d / 2, W - e * 0.35, d / 2 - 1.4, y, y + up - 0.45, S.Curtain); p.stone(0, -D + d / 2 + 0.2, W - e * 0.35 + 0.5, d / 2 + 0.2, y + up - 0.45, y + up, chalk);
-      for (const s of [-1, 1]) { const x = s * (W - e * 0.35 - (d - e * 0.35) / 2), hx = (d - e * 0.35) / 2, z0 = -D + d - 1, z1 = D - 12 - e * 1.6, zc = (z0 + z1) / 2, hz = (z1 - z0) / 2; p.c(mix(glass, chalk, 0.55)).box(x + s * 0.6, zc, hx - 1, hz - 1, y, y + up - 0.45, S.Curtain); p.stone(x, zc, hx + 0.3, hz + 0.3, y + up - 0.45, y + up, chalk); }
+      p.c(mix(glass, chalk, 0.55)).box(0, -D + d / 2, W - e * 0.35, d / 2 - 1.4, lo, y + up - 0.45, S.Curtain); if (!i) p.stone(0, -D + d / 2, W + 0.1, d / 2 - 1.3, 0, lo, chalk); p.stone(0, -D + d / 2 + 0.2, W - e * 0.35 + 0.5, d / 2 + 0.2, y + up - 0.45, y + up, chalk);
+      for (const s of [-1, 1]) { const x = s * (W - e * 0.35 - (d - e * 0.35) / 2), hx = (d - e * 0.35) / 2, z0 = -D + d - 1, z1 = D - 12 - e * 1.6, zc = (z0 + z1) / 2, hz = (z1 - z0) / 2; p.c(mix(glass, chalk, 0.55)).box(x + s * 0.6, zc, hx - 1, hz - 1, lo, y + up - 0.45, S.Curtain); if (!i) p.stone(x + s * 0.6, zc, hx - 0.9, hz - 0.9, 0, lo, chalk); p.stone(x, zc, hx + 0.3, hz + 0.3, y + up - 0.45, y + up, chalk); }
     }
     const H = floors * up;
     // Glass drums where the wings meet, with the stairs in them, and a sun room on top.
-    for (const s of [-1, 1]) { p.next(); const x = s * (W - 9), z = -D + 9; p.c(mix(glass, chalk, 0.4)).drum(x, z, 7.4, 0, H + 7, S.Curtain); p.c(chalk).drum(x, z, 8, H + 7, H + 7.6, S.Stone); p.c(c.roof).dome(x, z, 7.4, H + 7.6, c.dome, T.style === 'crystal' ? 1.4 : 0.6, 3); p.lamp(x, z, 7.5, 7.5, H + 6.4, H + 6.7, UNDER, 20); }
+    for (const s of [-1, 1]) { p.next(); const x = s * (W - 9), z = -D + 9; p.c(mix(glass, chalk, 0.4)).drum(x, z, 7.4, 0.6, H + 7, S.Curtain); p.c(chalk).drum(x, z, 8, H + 7, H + 7.6, S.Stone); p.c(c.roof).dome(x, z, 7.4, H + 7.6, c.dome, T.style === 'crystal' ? 1.4 : 0.6, 3); p.lamp(x, z, 7.5, 7.5, H + 6.4, H + 6.7, UNDER, 20); }
     p.next(); p.c(c.wall === S.Terrace ? chalk : c.stone).box(0, -D + 6.4, 17, 5, H, H + 4.4, S.Curtain); p.stone(0, -D + 6.4, 18.4, 6.2, H + 4.4, H + 4.9, chalk); p.c([0.09, 0.15, 0.04]).box(0, -D + 6.4, 17.6, 5.4, H + 4.9, H + 5.3, S.Green);
     // Garden, still water, a round temple to nothing but quiet.
     const zg = q.zp, R = q.pond; p.next(); p.stone(0, 0, W + 1, D + 1, 0, 0.05, chalk); p.c([0.075, 0.13, 0.035]).box(0, zg - 1, W - deep - floors * back - 3.5, D - 18, 0, 0.12, S.Green);

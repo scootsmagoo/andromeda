@@ -60,8 +60,10 @@ const lesser: CivicForm = {
     for (const s of [-1, 1]) { const z1 = D - 2, z0 = zh + hz + 1; p.c().box(s * (W + 5.6) / 2, (z0 + z1) / 2, (W - 5.6) / 2 - 1, (z1 - z0) / 2, 0.05, 0.16, S.Water); }
     q.stones.forEach((s, i) => { if (i % 6 === 0) p.next(); p.c(i % 5 ? A : B).box(s.x, s.z, s.w, s.w, 0, s.h, S.Slab); });
     // The foot, in shadow, all lit from the inside; then the blocks.
-    p.next(); p.c(mix(A, [1, 1, 1], 0.4)).box(0, zh, q.foot.hx, q.foot.hz, 0, y, S.Curtain); for (const s of [-1, 1]) for (const e of [-1, 1]) p.c(A).box(s * (hx - 5), zh + e * (hz - 5), 1.5, 1.5, 0, y, S.Slab);
-    const slab = (x: number, z: number, w: number, d: number, b: number, t: number, tone: Rgb) => { p.next(); p.lamp(x, z, Math.min(w, 60) - 1.4, d - 1.4, b, b + 0.55, tone); p.c(tone).box(x, z, w, d, b + 0.55, t, S.Slab); };
+    p.next(); p.c(A).box(0, zh, q.foot.hx + 0.15, q.foot.hz + 0.15, 0, 0.8, S.Slab); p.c(mix(A, [1, 1, 1], 0.4)).box(0, zh, q.foot.hx, q.foot.hz, 0.8, y, S.Curtain); for (const s of [-1, 1]) { p.lamp(0, zh + s * (hz - 3), hx - 3, 0.12, y - 0.1, y + 0.6, A); p.lamp(s * (hx - 3), zh, 0.12, hz - 3, y - 0.1, y + 0.6, A); } for (const s of [-1, 1]) for (const e of [-1, 1]) p.c(A).box(s * (hx - 5), zh + e * (hz - 5), 1.5, 1.5, 0, y, S.Slab);
+    let on: [number, number, number, number] | null = null;
+    /** One block on the last, with a joint of light only where the two really touch. */
+    const slab = (x: number, z: number, w: number, d: number, b: number, t: number, tone: Rgb) => { p.next(); const now: [number, number, number, number] = [x - w, x + w, z - d, z + d]; if (on) { const a0 = Math.max(on[0], now[0]) + 1, a1 = Math.min(on[1], now[1]) - 1, b0 = Math.max(on[2], now[2]) + 1, b1 = Math.min(on[3], now[3]) - 1; p.lamp((a0 + a1) / 2, (b0 + b1) / 2, (a1 - a0) / 2, (b1 - b0) / 2, b, b + 0.55, tone); } p.c(tone).box(x, z, w, d, b + 0.55, t, S.Slab); on = now; };
     slab(0, zh, hx, hz, y, 22, A); slab(-5, zh - 2, hx * 0.66, hz + 3, 22, 37, B); slab(6, zh + 2, hx * 0.82, hz * 0.6, 37, 48, A); slab(-3, zh, hx * 0.4, hz * 0.72, 48, 66, B); p.lamp(-3, zh, hx * 0.4 - 1, hz * 0.72 - 1, 66, 66.4, A);
     // One needle, for the line that comes in from everywhere else.
     p.next(); p.c(A).box(hx * 0.62, zh - 6, 1.1, 1.1, 48, 104, S.Slab, 0.3); p.lamp(hx * 0.62, zh - 6, 0.4, 0.4, 104, 105, [1, 0.12, 0.06], 8);

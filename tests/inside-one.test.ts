@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as R from '../src/game/towns/inside/one-rules';
+import * as S from '../src/game/towns/inside/one-rules-small';
+import { PEOPLE_IDS } from '../src/universe/peoples';
 import { Rng } from '../src/core/rng';
 import { CHARGE, type Crime } from '../src/game/law';
 import { ITEM } from '../src/universe/items';
@@ -28,4 +30,9 @@ describe('what there is to do inside public buildings', () => {
   it('whatever one is charged with, three good answers exist, or two and a harmless one', () => { for (const k of Object.keys(CHARGE) as Crime[]) { const best = R.PLEAS.map((q) => Math.max(...q.say.map((p) => R.pleaded(p, k)))); expect(best.reduce((a, b) => a + b, 0), k).toBeGreaterThanOrEqual(2); expect(Math.min(...best), k).toBeGreaterThanOrEqual(0); } expect(R.lessened(3, 0)).toBe(0.25); expect(R.lessened(0, 3)).toBeGreaterThan(1); });
   it('the House is always within a vote', () => { for (const q of seeds) { const d = R.division(q, 24); expect(Math.abs(d.yes - d.no)).toBeLessThanOrEqual(1); } });
   it('one marked speck moves between the plates', () => { for (const q of seeds) { const p = R.plates(q); expect(p.marks.length).toBeGreaterThan(3); expect(p.marks[p.moved]).toBeDefined(); } });
+  it('the hollow box can always be found by somebody who asks both people first', () => { for (const q of seeds) for (let n = 0; n < 3; n++) { const h = S.hunt(q, n); for (let row = 0; row < 3; row++) expect(new Set(h.hues.slice(row * 3, row * 3 + 3)).size).toBe(3); const left = h.hues.map((_, i) => i).filter((i) => h.hues[i] !== h.notHue && Math.floor(i / 3) !== h.notRow); expect(left).toContain(h.hollow); expect(left.length).toBeLessThanOrEqual(S.KNOCKS); } });
+  it('the dice are fair and the house takes one in twelve', () => { let back = 0, n = 0; for (let a = 1; a < 7; a++) for (let b = 1; b < 7; b++) { n++; back += S.DICE[S.called(a, b)]; } expect(back / n / 3).toBeCloseTo(11 / 12, 2); const sums = new Array(13).fill(0); for (let i = 0; i < 6000; i++) { const [a, b] = S.cast(9, i); expect(Math.min(a, b)).toBeGreaterThan(0); expect(Math.max(a, b)).toBeLessThan(7); sums[a + b]++; } expect(sums[7] / 6000).toBeGreaterThan(0.14); expect(sums[7] / 6000).toBeLessThan(0.195); });
+  it('nothing can be swapped round in a circle for a profit', () => { for (const s of S.SWAPS) expect(ITEM[s.get]!.worth * s.k).toBeLessThanOrEqual(ITEM[s.give]!.worth * s.n); });
+  it('three envoys of three peoples, and the right greeting is among the three on offer', () => { for (const q of seeds) { const l = S.legation(q, PEOPLE_IDS); expect(new Set(l.who).size).toBe(3); l.ways.forEach((w, i) => { expect(new Set(w).size).toBe(3); expect(w).toContain(l.who[i]); }); } });
+  it('three different questions, each about something on show, with one true answer', () => { for (const q of seeds) { const l = S.onShow(q, 6), k = S.quiz(q, l); expect(new Set(l.map((x) => x.name)).size).toBe(6); expect(new Set(k.map((x) => x.show)).size).toBe(3); for (const x of k) { expect(l[x.show]).toBeDefined(); expect([...x.order].sort()).toEqual([0, 1, 2]); } } });
 });

@@ -9,7 +9,8 @@ import { faceDir } from '../universe/cubesphere';
 import { PURPOSES } from '../universe/character';
 import { netsNear } from '../universe/transit';
 import { stopAt, stopSub } from '../ui/transitmap';
-import { placesAt } from '../universe/townplaces';
+import { civicName, placesAt } from '../universe/townplaces';
+import { PEOPLES } from '../universe/peoples';
 import { tierName } from '../universe/colony';
 import { encodeAddress } from '../universe/galaxy';
 import { KEEPER_LABEL } from '../universe/keepers';
@@ -64,7 +65,7 @@ export class Wayfinder {
   }
 
   /** Peoples' quarters and public buildings of this town, for the list of places: keys start with `kin:`. */
-  venues() { return this.inTown && this.atlas ? placesAt(this.atlas.L, dir).map((p) => ({ trade: `kin:${p.key}`, icon: p.kind, name: p.name, label: p.sub, where: p.site?.name ?? 'This district' })) : []; }
+  venues() { return this.inTown && this.atlas ? placesAt(this.atlas.L, dir).map((p) => ({ trade: `kin:${p.key}`, icon: p.kind, name: p.name, label: p.sub, about: p.about, where: p.site?.name ?? 'This district' })) : []; }
   /** Where to be put down for one of those, and which way to look. Planet axes. */
   stop(key: string): { pos: THREE.Vector3; look: THREE.Vector3; name: string } | null {
     const b = this.body, p = b && key.startsWith('kin:') && this.inTown && this.atlas ? placesAt(this.atlas.L, dir).find((q) => `kin:${q.key}` === key) : null;
@@ -305,7 +306,9 @@ export class Wayfinder {
     // From up there one street is much like another.
     if (this.by === 'ship' && this.high > 160) return M.say(L.world ? district : ward, L.world ? ward : '');
     if (b && G.downtown.inside(me, 2)) return M.say(G.downtown.name, under);
-    if (kin && this.by !== 'ship') return M.say(kin.name, under);
+    // The great buildings have a name of their own, which is worth more than the street's.
+    if (b?.zone?.civic && b.zone.civic !== 'heart' && this.by !== 'ship') return M.say(civicName(L.scheme({ face: f, cx, cy, site: L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15) }), b.zone.civic)[0], under);
+    if (kin && this.by !== 'ship') return M.say(kin.name, `${PEOPLES[kin.people].of} quarter`);
     // Off the kerb by this much, along each of the two nearest lines.
     const off = (axis: 0 | 1) => { const v = axis ? here.y : here.x, line = Math.round(v); return { line, d: Math.abs(v - line) * m - roadHalf(line) - walkWidth(line) - 4, ok: S.road(f, axis, line, axis ? cx : cy) }; };
     const a = off(0), c = off(1), ina = a.ok && a.d < 0, inc = c.ok && c.d < 0, o = this.on;
@@ -342,7 +345,9 @@ export class Wayfinder {
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
     if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'The biggest landmark', { x: s.x * R, y: s.y * R, z: s.z * R }); }
     // Every station, nearest first: they are places to go, and to go from.
-    out.push(...this.chart.nets.flatMap((n) => n.stations.map((s) => ({ kind: 'station' as const, name: s.name, sub: stopSub(n, s), at: stopAt(L, n, s, R) }))).map((p) => ({ p, d: f1.set(p.at.x, p.at.y, p.at.z).distanceTo(me) })).sort((a, b) => a.d - b.d).slice(0, 24).map((q) => q.p));
+    const stops = new Map<string, MapPlace>();
+    for (const p of this.chart.nets.flatMap((n) => n.stations.map((s) => ({ kind: 'station' as const, name: s.name, sub: stopSub(n, s), at: stopAt(L, n, s, R) }))).map((p) => ({ p, d: f1.set(p.at.x, p.at.y, p.at.z).distanceTo(me) })).sort((a, b) => a.d - b.d).map((q) => q.p)) { const had = stops.get(p.name); if (!had) stops.set(p.name, p); else if (!had.sub.includes(p.sub)) had.sub += `. ${p.sub}`; }
+    out.push(...[...stops.values()].slice(0, 24));
     const plan = L.scheme({ face: f, cx, cy, site }), town = PURPOSES[plan.purpose];
     const who = FACTIONS[site?.faction ?? G.locals.city!.faction.id]!;
     this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: `${town.label}. ${town.about} ${site ? `${who.name}, ${b.def.name}` : `One district of ${b.def.name}, a planet that is one big city`}`, limit: site ? { at: site, r: site.radius } : null });

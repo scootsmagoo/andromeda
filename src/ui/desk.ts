@@ -36,7 +36,7 @@ export interface Story {
   bunks: number;
 }
 /** The quarter outside, when the player is near one. */
-export interface Quarter { name: string; venues: { trade: string; name: string; label: string; /** For places outside the quarter: what to draw them as, and where they are. */ icon?: string; where?: string }[]; /** Why nobody can walk in from here just now. */ off: string | null }
+export interface Quarter { name: string; venues: { trade: string; name: string; label: string; /** For places outside the quarter: what to draw them as, and where they are. */ icon?: string; where?: string; /** What anybody should know about it. */ about?: string }[]; /** Why nobody can walk in from here just now. */ off: string | null }
 export interface DeskHooks {
   places(): Place[];
   /** For the page of places. */

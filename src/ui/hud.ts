@@ -115,7 +115,9 @@ export class Hud {
     setText(this.goalT, g?.title ?? '');
     setText(this.goalS, g?.step ?? '');
   }
+  private walking = false;
   setStick(x: number, y: number, mode: 'ship' | 'foot' | 'none') {
+    this.walking = mode === 'foot';
     this.stick.style.display = mode === 'none' ? 'none' : '';
     this.stick.classList.toggle('foot', mode === 'foot');
     const r = Math.min(innerWidth, innerHeight) * 0.13;
@@ -251,7 +253,9 @@ export class Hud {
     for (const old of [...this.toasts.children]) if (old.firstChild?.textContent === title) old.remove();
     const t = el('div', 'hud-toast', el('b', '', title), sub && el('span', '', sub));
     this.toasts.append(t);
-    while (this.toasts.children.length > 4) this.toasts.firstChild!.remove();
+    // As many as there is room for over the round map.
+    const room = innerHeight - 440;
+    while (this.toasts.children.length > 4 || (this.toasts.children.length > 2 && innerWidth > 1000 && this.root.querySelector('.mini.on') && this.toasts.offsetHeight > room)) this.toasts.firstChild!.remove();
     setTimeout(() => t.remove(), 6100);
   }
   announce(title: string, sub: string, secs = 5) {
@@ -275,7 +279,7 @@ export class Hud {
     const ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect;
     const v = new THREE.Vector3();
     // The next step of the story has the corner to itself.
-    const map = this.root.querySelector('.mini.on') ? mapBox() : null;
+    const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 170 : innerHeight - 100;
     const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);
@@ -297,6 +301,11 @@ export class Hud {
       let py = (0.5 - y * 0.5) * innerHeight;
       // Nothing is written behind the map of the town. It has a mark of its own for most of them.
       if (map && px < map.r && py > map.t && py < map.b) { if (off) { px = map.r; for (const [a, b] of used) if (Math.abs(a - px) < 90 && Math.abs(b - py) < 44) py = b + 44; } else if (px < map.r - 40) continue; }
+      // Nor over the bars and the keys along the bottom.
+      if (off && py > bars) py = bars;
+      // Earlier markers win; later ones that would overlap lose their text, and a bare mark that nobody can read is no mark at all.
+      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
+      if (clash && m.kind === 'poi' && this.walking) continue;
       seen.add(m.key);
       let e = this.marks.get(m.key);
       if (!e) {
@@ -307,7 +316,7 @@ export class Hud {
         this.marks.set(m.key, e);
         this.layer.append(e.root);
       }
-      e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
+      e.root.className = `mark ${m.kind}${off ? ` edge${px < 110 || px === map?.r ? ' l' : px > innerWidth - 110 ? ' r' : ''}` : ''}`;
       e.root.style.color = m.css && (m.kind !== 'target' || m.key === 'quiet') ? m.css : '';
       if (e.icon !== m.icon) { e.root.querySelector('.pict')?.remove(); if (m.icon) e.root.prepend(pictogram(m.icon)); e.icon = m.icon; }
       e.root.classList.toggle('iconed', !!m.icon);
@@ -318,8 +327,6 @@ export class Hud {
         if (off) e.root.style.setProperty('--a', `${Math.atan2(v.x, v.y).toFixed(3)}rad`);
       }
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
-      // Earlier markers win; later ones that would overlap lose their text.
-      const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36);
       e.label.style.display = clash ? 'none' : '';
       if (!clash) used.push([px, py]);
       setText(e.name, m.label);

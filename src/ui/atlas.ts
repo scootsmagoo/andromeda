@@ -51,7 +51,7 @@ interface Row {
   /** Unique on the page. */
   id: string; groups: Group[]; icon: BlipKind; css: string; name: string; sub: string;
   /** Which heading it goes under: a world, or a word. */
-  under: number | 'space' | 'beside' | 'away'; far: number; dist: string;
+  under: number | 'space' | 'beside' | 'town' | 'away'; far: number; dist: string;
   here?: boolean; target?: boolean; tag?: string; hot?: boolean; state?: Progress;
   /** For the panel. */
   kind: string; where: string; what: string; facts: [string, string, string?][]; note?: string;
@@ -147,7 +147,7 @@ export class AtlasPage {
       }
     }
     const Q = H.quarter();
-    if (Q) for (const v of Q.venues) out.push({ id: `q:${v.trade}`, groups: ['cities'], icon: (v.icon ?? v.trade) as BlipKind, css: '#e8c79a', name: v.name, sub: v.label, under: 'beside', far: 0, dist: '', kind: v.label, where: v.where ?? Q.name, what: v.where ? 'In this town.' : 'Close to where you are standing.', facts: [], go: () => H.call(v.trade, 'appear'), mark: () => { H.call(v.trade, 'mark'); this.bits.tell(`${v.name} is marked`); }, note: Q.off ?? undefined });
+    if (Q) for (const [i, v] of Q.venues.entries()) out.push({ id: `q:${v.trade}`, groups: ['cities'], icon: (v.icon ?? v.trade) as BlipKind, css: '#e8c79a', name: v.name, sub: v.label, under: v.where ? 'town' : 'beside', far: v.where ? i * 1e-9 : 0, dist: '', kind: v.label, where: v.where ?? Q.name, what: v.where ? v.about ?? 'In this town.' : 'Close to where you are standing.', facts: [], go: () => H.call(v.trade, 'appear'), mark: () => { H.call(v.trade, 'mark'); this.bits.tell(`${v.name} is marked`); }, note: Q.off ?? undefined });
     const star = (address: string) => decodeAddress(address) ?? undefined, away = d.neighbours, lyTo = (s: string) => away.find((n) => n.ports[0]?.star === s)?.ly, off = (s: string) => { const n = lyTo(s); return n === undefined ? 'Far away' : ly(n); };
     // Yours, here and elsewhere.
     for (const c of H.homes.list()) { const here = H.homes.local(c), p = all.find((q) => q.key === `y${c.planet}` && here); out.push({ id: `home${c.id}`, groups: ['mine'], icon: 'quarter', css: '#ffd9a0', name: c.name, sub: `Your ${tierName(c.folk.length).toLowerCase()} on ${c.world}`, under: here ? c.planet : 'away', far: p?.far ?? 1e18, dist: here ? (c === H.homes.here() ? 'You are here' : p ? fmtDist(p.far) : '') : off(c.star), here: c === H.homes.here(), tag: c.till >= 1 ? `${cr(Math.floor(c.till))} in the till` : 'Yours', kind: tierName(c.folk.length), where: here ? c.world : `${c.world}, ${c.system}`, what: c.log[0]?.text ?? 'Your colony.', facts: [['People', String(c.folk.length)], ['In the till', cr(Math.floor(c.till))]], go: (how) => H.homes.visit(c, how), ...(p ? { mark: () => { H.mark(p.key); this.bits.tell(`${c.name} is marked`); } } : {}), link: ['colony', 'Open your colonies'] }); }
@@ -199,7 +199,8 @@ export class AtlasPage {
     if (this.near && !q) add(hits);
     else {
       const title = (t: string, s: string, far = '') => out.push(el('h4', '', el('b', '', t), el('span', '', s), el('small', '', far)));
-      const beside = hits.filter((r) => r.under === 'beside'), space = hits.filter((r) => r.under === 'space'), away = hits.filter((r) => r.under === 'away');
+      const town = hits.filter((r) => r.under === 'town'), beside = hits.filter((r) => r.under === 'beside'), space = hits.filter((r) => r.under === 'space'), away = hits.filter((r) => r.under === 'away');
+      if (town.length) { title(town[0]!.where, 'Quarters and public buildings'); add(town); }
       if (beside.length) { title(this.hooks.quarter()?.name ?? 'Right here', ''); add(beside); }
       if (this.group === 'worlds' && !q) { const fam = (w: WorldRow) => by.get(w.parent) ?? w, close = (w: WorldRow) => Math.min(...worlds.filter((o) => fam(o) === fam(w)).map((o) => o.far)); const row = (w: WorldRow) => hits.find((r) => r.world === w.id && r.key === `p${w.id}`); for (const w of worlds.filter((o) => o.parent < 0).sort((a, b) => close(a) - close(b))) for (const o of [w, ...worlds.filter((m) => m.parent === w.id).sort((a, b) => a.far - b.far)]) { const r = row(o); if (r) { this.shown.push(r); const e = this.line(r); if (o !== w) e.classList.add('moon'); out.push(e); } } }
       else {

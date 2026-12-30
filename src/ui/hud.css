@@ -12,9 +12,12 @@
 .hud-place b { display: block; font-size: 21px; font-weight: 600; line-height: 1.15; }
 .hud-place span { color: var(--dim); display: block; }
 .hud-prompt { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; width: max-content; max-width: max(520px, calc(100vw - 940px)); }
+/* In a narrow window the bars and the name of the place leave no room beside them. */
+@media (max-width: 1439px) { .hud:has(.hud-gauges:not([style*='none'])) .hud-prompt { bottom: 34px; left: calc(50% + 62px); max-width: calc(100vw - 840px); } }
+@media (max-width: 1240px) { .hud:has(.hud-gauges:not([style*='none'])) .hud-prompt { left: 50%; bottom: 138px; max-width: 90vw; } }
 .hud-prompt span { display: flex; align-items: center; gap: 8px; }
 kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padding: 5px 7px; text-align: center; border-radius: 3px; background: rgb(243 238 230 / 0.92); color: #17151b; text-shadow: none; }
-.hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: 80vw; transition: opacity 0.4s; }
+.hud-hint { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); font-size: 18px; padding: 9px 16px; background: var(--panel); border-radius: 4px; text-shadow: none; max-width: max(420px, calc(100vw - 760px)); width: max-content; text-align: center; text-wrap: balance; transition: opacity 0.4s; }
 .hud-hint:empty { opacity: 0; }
 .hud-force { position: absolute; left: 50%; top: 116px; width: 300px; transform: translateX(-50%); text-align: center; font-size: 18px; visibility: hidden; }
 .hud-force.on { visibility: visible; }

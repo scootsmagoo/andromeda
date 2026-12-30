@@ -92,7 +92,7 @@ import { MOON } from '../render/battlemoon';
 import { reckon, restoreAll } from '../universe/lost';
 import { Trouble } from './trouble';
 import { sea } from './swimming';
-import { turnedTo } from './nearest';
+import { ahead, turnedTo } from './nearest';
 import { Walker } from './walker';
 import { Wayfinder } from './wayfind';
 
@@ -2105,6 +2105,8 @@ export class Game {
     if (this.cars.at) return this.stepDrive(dt, talking);
     if (this.mount) return this.stepRide(dt, talking, this.mount);
     this.lift = w.on.body ? this.cars.near(w.pos, this.locals.city) : null;
+    // Traffic going by behind one's back is no offer of a lift.
+    if (this.lift?.moving && ahead(w, (this.lift.car ?? this.lift.ride!).pos) < 0.4) this.lift = null;
     this.cars.update(dt, this.time, null, w.on, this.locals.city, w.pos);
     this.road.update(dt);
     const k = 0.0021 * this.save.look * (A.drawn && A.fight ? A.fight.steady : 1), aiming = A.drawn && (A.fight?.ads ?? 0) > 0.4;

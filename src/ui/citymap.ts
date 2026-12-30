@@ -237,7 +237,9 @@ export class CityMap {
     this.letters(L, W, H, k);
     drawRoute(c, lens, q, k * 1.15);
     for (const f of A.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); lens.to(p.x, p.y, p.z); if (seen(lens, W, H)) stamp(c, f.kind, lens.px, lens.py, k, s < 0.15 ? 0.8 : 1.1); }
-    drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && x > 0 && y > 0 && x < W && y < H) this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
+    // A stop called after the quarter it is in, or after the other platform across the road, has its name up already.
+    const up = new Set(this.places.filter((p) => p.kind === 'enclave').map((p) => p.name));
+    drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && !up.has(t.name) && x > 0 && y > 0 && x < W && y < H) up.add(t.name), this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
     // Shops are on top of one another from far off.
     if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'station' && p.kind !== 'landmark' && p.kind !== 'quarter' && p.kind !== 'enclave' && p.kind !== 'civic') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
     for (const p of this.places) if (p.kind === 'quarter' && s <= 0.42) { lens.to(p.at.x, p.at.y, p.at.z); stamp(c, 'quarter', lens.px, lens.py, k); }

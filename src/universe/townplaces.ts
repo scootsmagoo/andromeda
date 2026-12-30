@@ -21,8 +21,8 @@ export function placesAt(L: CityLayout, dir: { x: number; y: number; z: number }
     // Out on the pavement at the middle of one side, clear of the road.
     out.push({ key: `${face}-${cx}-${cy}`, kind, name, sub, dir: L.at(o, 0, 0, [0, 0, 0]) as Vec3, step: L.at(o, 0, kind === 'civic' ? o.lv / 2 - roadHalf(o.cy + 1) - 1.6 : -o.lv / 2 + roadHalf(o.cy) + 1.6, [0, 0, 0]) as Vec3, site: b, ...more });
   };
-  for (const e of s.enclaves) add('enclave', e.name, `${PEOPLES[e.people].of} quarter`, e.face, e.cx, e.cy, { people: e.people, r: e.r });
-  for (const k of ['great', 'lesser', 'hub', 'precinct'] as const) { const p = s.civic[k]; if (p) add('civic', ...civicName(s, k), s.face, p[0], p[1]); }
+  for (const e of s.enclaves) add('enclave', e.name, `${PEOPLES[e.people].of} quarter`, e.face, e.cx, e.cy, { people: e.people, r: e.r, about: PEOPLES[e.people].about });
+  for (const k of ['great', 'lesser', 'hub', 'precinct'] as const) { const p = s.civic[k]; if (p) add('civic', ...civicName(s, k), s.face, p[0], p[1], { about: k === 'great' ? PURPOSES[s.purpose].about : k === 'hub' ? 'Every line in town stops here.' : k === 'precinct' ? 'Officers set out from here. People who are arrested are held here, and their weapons with them.' : 'One of the two great buildings of this town.' }); }
   kept.set(s, out);
   return out;
 }

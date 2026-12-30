@@ -8,6 +8,7 @@ import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
 import { CityStreet, type Cut } from './citystreet';
+import { kinTint } from './kinskin';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
@@ -273,6 +274,7 @@ export class City {
 
   private tint(o: Block, v: Vol): Rgb {
     const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, r = new Rng(v.seed ^ 0x33);
+    if (v.skin >= Skin.Cap) return kinTint(v, o.zone?.enclave?.people);
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));
     if (v.skin === Skin.Board || v.skin === Skin.Sign) return r.pick(this.layout.look(o).neon);

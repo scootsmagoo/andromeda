@@ -7,7 +7,9 @@ import type { Heap, Wreck } from './wreck';
 /** What a surface is made of. The city material draws each its own way. */
 export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11,
   /** Row of shop fronts, brickwork with windows, striped cloth, planks, still water, big lit picture, clipped hedge. */
-  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18 } as const;
+  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18,
+  /** What some peoples build with, drawn by render/kinskin.ts: mushroom cap, comb, living wood, one stacked cabin, a lamp in their own colours, mushroom stalk, treetop. */
+  Cap: 24, Comb: 25, Bark: 26, Cabin: 27, Glow: 28, Stem: 29, Crown: 30, /** Ground of their yards. */ Yard: 31 } as const;
 export type SkinId = (typeof Skin)[keyof typeof Skin];
 
 /** An upright prism in block coordinates: metres along the block's own two street directions, from its centre. */

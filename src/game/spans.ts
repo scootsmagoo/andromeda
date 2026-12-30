@@ -73,6 +73,8 @@ export class Spans {
     }
     return moved ? [x, z] : null;
   }
+  /** Nothing is left in one column between two heights. */
+  sweep(k: number, m: number, y0: number, y1: number) { const a = Math.max(0, this.level(y0)), b = Math.min(this.words * 32 - 1, this.level(y1)), o = (m * this.nx + k) * this.words; if (b >= a) for (let w = a >> 5; w <= b >> 5; w++) this.bits[o + w]! &= ~mask(w, a, b); }
   /** Nothing is left within so far of a point. */
   hollow(x: number, y: number, z: number, r: number) {
     for (let m = 0; m < this.nz; m++) for (let k = 0; k < this.nx; k++) {

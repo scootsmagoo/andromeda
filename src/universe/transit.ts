@@ -58,9 +58,9 @@ const LIVERY: readonly (readonly [string, Rgb])[] = [['#e2483d', [0.74, 0.066, 0
 interface Place { cx: number; cy: number; name: string; short: string; outer: boolean }
 /** A piece of street and which way it is taken. */
 interface Leg { x: number; y: number; d: Dir }
-const legKey = (l: Leg) => (l.x * 4096 + l.y) * 4 + l.d, back = (l: Leg): Leg => ({ x: l.x + DX[l.d], y: l.y + DY[l.d], d: ((l.d + 2) % 4) as Dir });
+const keyOf = (x: number, y: number, d: Dir) => (x * 4096 + y) * 4 + d, legKey = (l: Leg) => keyOf(l.x, l.y, l.d), back = (l: Leg): Leg => ({ x: l.x + DX[l.d], y: l.y + DY[l.d], d: ((l.d + 2) % 4) as Dir }), backKey = (l: Leg) => keyOf(l.x + DX[l.d], l.y + DY[l.d], ((l.d + 2) % 4) as Dir);
 /** The same piece of street either way. */
-const edgeKey = (l: Leg) => (l.d < 2 ? legKey(l) : legKey(back(l)));
+const edgeKey = (l: Leg) => (l.d < 2 ? legKey(l) : backKey(l));
 const street = (l: Leg) => { const q = l.d < 2 ? l : back(l); return { axis: (l.d & 1 ? 0 : 1) as 0 | 1, line: l.d & 1 ? l.x : l.y, at: l.d & 1 ? q.y : q.x }; };
 
 /** The number a block goes by, without building it: a block has to ask us about its stations. */
@@ -140,14 +140,18 @@ class Planner {
     return all.sort((a, b) => b[1] - a[1]);
   }
 
+  /** Whether there is a road each way out of each corner, once asked: 1 yes, 2 no. */ private roads: Uint8Array | null = null;
   private open(l: Leg) {
-    const [x0, y0, x1, y1] = this.box, ex = l.x + DX[l.d], ey = l.y + DY[l.d], q = street(l);
-    return ex >= x0 && ey >= y0 && ex <= x1 && ey <= y1 && l.x >= x0 && l.y >= y0 && l.x <= x1 && l.y <= y1 && this.streets.road(this.s.face, q.axis, q.line, q.at);
+    const [x0, y0, x1, y1] = this.box, ex = l.x + DX[l.d], ey = l.y + DY[l.d];
+    if (ex < x0 || ey < y0 || ex > x1 || ey > y1 || l.x < x0 || l.y < y0 || l.x > x1 || l.y > y1) return false;
+    const w = x1 - x0 + 1, R = (this.roads ??= new Uint8Array(w * (y1 - y0 + 1) * 4)), k = ((l.y - y0) * w + l.x - x0) * 4 + l.d;
+    if (!R[k]) { const q = street(l); R[k] = this.streets.road(this.s.face, q.axis, q.line, q.at) ? 1 : 2; }
+    return R[k] === 1;
   }
   /** What it costs to run a line of this sort along here. Trams keep off the wide roads and trains like them. */
   private toll(m: Mode, l: Leg, mine: Map<number, number>): number {
     if (mine.has(legKey(l))) return 400;
-    const wide = roadHalf(street(l).line) > 8, was = this.used.get(edgeKey(l)), own = mine.has(legKey(back(l)));
+    const wide = roadHalf(l.d & 1 ? l.x : l.y) > 8, was = this.used.get(edgeKey(l)), own = mine.has(backKey(l));
     if (was && !own) { if (was === m || (m !== 'rail' && m !== 'tram' && was !== 'tram' && was !== 'rail')) return 400; }
     const clash = was && !own ? (m === 'tram' || was === 'tram' ? 1.2 : 3) : 0;
     return (m === 'tram' ? (wide ? 7 : 1) : m === 'rail' ? (wide ? 0.7 : 1.1) : 1) * (own ? 0.72 : 1) + clash;
@@ -165,16 +169,21 @@ class Planner {
   /** The cheapest way from any of some pieces of street to any of some others, first and last included. No turning round in the road. */
   private way(from: Leg[], to: Leg[], m: Mode, mine: Map<number, number>, home = false): Leg[] | null {
     const [x0, y0, x1, y1] = this.box, w = x1 - x0 + 1, h = y1 - y0 + 1, n = w * h * 4, cost = new Float64Array(n).fill(Infinity), was = new Int32Array(n).fill(-1), at = (l: Leg) => ((l.y - y0) * w + (l.x - x0)) * 4 + l.d;
-    const goal = new Set(to.map(at)), heap: [number, number][] = [], first = new Set(from.map(at));
-    const push = (k: number, c: number, p: number) => { if (c >= cost[k]!) return; cost[k] = c; was[k] = p; let i = heap.length; heap.push([c, k]); while (i > 0) { const q = (i - 1) >> 1; if (heap[q]![0] <= c) break; heap[i] = heap[q]!; i = q; } heap[i] = [c, k]; };
-    const pop = () => { const top = heap[0]!, e = heap.pop()!; if (heap.length) { let i = 0; for (;;) { let j = i * 2 + 1; if (j >= heap.length) break; if (j + 1 < heap.length && heap[j + 1]![0] < heap[j]![0]) j++; if (heap[j]![0] >= e[0]) break; heap[i] = heap[j]!; i = j; } heap[i] = e; } return top; };
+    // The heap is two plain lists, cost and which: a big town goes through a hundred thousand of these.
+    const goal = new Set(to.map(at)), hc: number[] = [], hk: number[] = [], first = new Set(from.map(at)), e: Leg = { x: 0, y: 0, d: 0 };
+    const push = (k: number, c: number, p: number) => { if (c >= cost[k]!) return; cost[k] = c; was[k] = p; let i = hc.length; hc.push(c); hk.push(k); while (i > 0) { const q = (i - 1) >> 1; if (hc[q]! <= c) break; hc[i] = hc[q]!; hk[i] = hk[q]!; i = q; } hc[i] = c; hk[i] = k; };
+    const drop = () => { const c = hc.pop()!, k = hk.pop()!, n = hc.length; if (!n) return; let i = 0; for (;;) { let j = i * 2 + 1; if (j >= n) break; if (j + 1 < n && hc[j + 1]! < hc[j]!) j++; if (hc[j]! >= c) break; hc[i] = hc[j]!; hk[i] = hk[j]!; i = j; } hc[i] = c; hk[i] = k; };
     for (const l of from) push(at(l), 0, -1);
-    while (heap.length) {
-      const [c, k] = pop(); if (c > cost[k]!) continue;
-      const d = (k & 3) as Dir, q = k >> 2, l: Leg = { x: x0 + (q % w), y: y0 + Math.floor(q / w), d };
+    while (hc.length) {
+      const c = hc[0]!, k = hk[0]!; drop(); if (c > cost[k]!) continue;
+      const d = (k & 3) as Dir, q = k >> 2, lx = x0 + (q % w), ly = y0 + Math.floor(q / w);
       if (goal.has(k) && !(first.has(k) && was[k]! < 0)) { const out: Leg[] = []; for (let i = k; i >= 0; i = was[i]!) { const e = i >> 2; out.push({ x: x0 + (e % w), y: y0 + Math.floor(e / w), d: (i & 3) as Dir }); if (was[i]! < 0) break; } return c < 350 ? out.reverse() : null; }
-      const x = l.x + DX[d], y = l.y + DY[d];
-      for (const t of [0, 1, 3] as const) { const e: Leg = { x, y, d: ((d + t) % 4) as Dir }; if (this.open(e)) push(at(e), c + (home && goal.has(at(e)) ? 1 : this.toll(m, e, mine)) + (t === 1 ? 0.5 : t ? 0.4 : 0), k); }
+      e.x = lx + DX[d]; e.y = ly + DY[d];
+      for (let t = 0; t < 4; t++) {
+        if (t === 2) continue; e.d = ((d + t) % 4) as Dir; if (!this.open(e)) continue;
+        const i = at(e), more = t === 1 ? 0.5 : t ? 0.4 : 0; if (c + more >= cost[i]!) continue;
+        push(i, c + (home && goal.has(i) ? 1 : this.toll(m, e, mine)) + more, k);
+      }
     }
     return null;
   }

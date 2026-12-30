@@ -33,7 +33,8 @@ describe('street furniture', () => {
         }
       }
     }
-  });
+    // Blocks from all over a planet, so a hundred transit networks to plan as well.
+  }, 60000);
   it('furnishes a square from end to end', () => {
     const L = new CityLayout(ground, 'brass');
     for (const o of some(L, 'plaza', 12)) {

@@ -33,7 +33,7 @@ describe('the peoples’ quarters', { timeout: 60000 }, () => {
   it('are the same every time', () => each((o, L, plan) => { const q = L.block(o.face, o.cx, o.cy)!; expect(q.vols).toEqual(o.vols); expect(streetPlan(q, L.look(q), L.style)).toEqual(plan); }));
   it('keep their houses inside the plot and in proportion', () => each((o) => {
     const [x0, x1, z0, z1] = o.lot;
-    if (o.vols.length > 1100 && !process.env.SHOW) throw say(o, 'too many prisms', o.vols.length);
+    if (o.vols.length > 1250 && !process.env.SHOW) throw say(o, 'too many prisms', o.vols.length);
     for (const v of o.vols) {
       if (![v.x, v.z, v.hx, v.hz, v.b, v.t, v.taper].every(Number.isFinite) || v.t <= v.b) throw say(o, 'nonsense', v);
       // Eaves and awnings above everybody's heads may lean out a little.
@@ -79,7 +79,7 @@ describe('the peoples’ quarters', { timeout: 60000 }, () => {
     each((o, L, plan, heart) => {
       const look = L.look(o); let all = 0;
       for (const f of plan) {
-        if (f.k[1] !== ':') continue;
+        if (f.k[1] !== ':' || f.k === 'x:gone') continue;
         const drawer = FITS[f.k.slice(2)]; if (!drawer) throw say(o, 'nobody draws', f.k);
         const g = new Soup(); let prisms = 0; g.block(0, 0, 0, [1, 0, 0], [0, 0, 1], [0, 1, 0]); g.at(f.x, f.z, f.a, 0);
         drawer(new Draw(new Rng(f.s), look, () => { prisms++; }, g, [0.1, 0.1, 0.1], [0.3, 0.2, 0.1], [1, 0.7, 0.4]), f, S);

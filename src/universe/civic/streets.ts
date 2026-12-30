@@ -43,7 +43,7 @@ export const HABITS: Record<Purpose, Habit> = {
   granary: {}, spa: {}, pleasure: {}, signal: {}, pilgrim: {}, university: {},
 };
 /** Six of them keep theirs beside their buildings. Read when first asked for, since those files and the street plan know each other. */
-const own = (P: Purpose) => { const t = { granary: G, pilgrim: P0, pleasure: P1, signal: S0, spa: S1, university: U }[P as 'granary']; return t?.map((f): Kerb => [f.k as FitKind, f.weight * 0.3, f.hx, f.hz, f.t, f.solid, f.hz > 0.7 ? 6 : 0]); };
+const own = (P: Purpose) => { const t = { granary: G, pilgrim: P0, pleasure: P1, signal: S0, spa: S1, university: U }[P as 'granary']; return t?.map((f): Kerb => [f.k as FitKind, f.weight * 0.3, f.hx, f.hz, f.t, f.solid, f.hz > 0.6 ? (2 * f.hz + 1.05) / 0.58 : 0]); };
 /** What the town a look belongs to is for: the same answer as its scheme gives, from anywhere in it. */
 export const purposeBy = (look: CityLook): Purpose => purposeOf(look.temper, look.seed);
 export const habit = (look: CityLook): Habit => { const P = purposeBy(look), h = HABITS[P]; h.kerb ??= own(P); return h; };

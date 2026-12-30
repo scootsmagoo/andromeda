@@ -74,7 +74,7 @@ export class Havoc {
     this.wild = new Treetops({
       world: d.world, flight: d.flight, audio: d.audio, hull: HULL, touch: TOUCH, fatal: FATAL, whole: () => this.whole(), left: () => C.shield + C.hull, untouchable: () => C.untouchable,
       hurt: (n, p) => { const s = Math.min(n, C.shield); if (s > 0) C.take(s, at(p), d.me()); if (n - s > 0.5) C.take(n - s, at(p), d.me()); },
-      lost: (what, p) => { o.explode(at(p), V(), Math.max(20, Math.min(d.flight.perf.radius * 1.2, 110))); d.lost({ how: -1, title: 'Your ship was destroyed', line: what === 'rock' ? 'You crashed into a rock.' : 'You crashed into a building.', fee: 0, secs: 5 }); },
+      lost: (what, p) => { o.explode(at(p), V(), Math.max(20, Math.min(d.flight.perf.radius * 1.2, 110))); d.lost({ how: -1, title: 'Your ship was destroyed', line: what === 'rock' ? 'You crashed into a rock.' : what === 'beast' ? 'You crashed into an animal much larger than your ship.' : 'You crashed into a building.', fee: 0, secs: 5 }); },
     });
   }
   /** Trees, stones and lone walls, wherever there is no city. */

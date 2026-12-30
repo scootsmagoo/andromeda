@@ -22,7 +22,7 @@ export function course(seed: number, g: number, ground: (x: number, z: number) =
   for (let i = 0; i < n; i++) { const a = from + (way * i * gap) / R, q = R + (i % 2 ? 1 : -1) * r.range(0, 3), x = Math.sin(a) * q, z = Math.cos(a) * q; stands.push({ x, z, r: a, y: ground(x, z) + 1.4 + 9 * Math.sin((i / (n - 1)) * Math.PI) ** 1.3 }); }
   for (let i = n - 2; i >= 0; i--) stands[i]!.y = Math.max(stands[i]!.y, stands[i + 1]!.y - rise);
   // Something to climb up to the first of them by.
-  const s = stands[0]!, steps: Stand[] = [], out = Math.atan2(s.x, s.z); for (let y = s.y - 1.3, k = 1; k < 16; k++, y -= 1.3) { const q = Math.hypot(s.x, s.z) - PLATE - 1.4 - (k - 1) * 2.6, x = Math.sin(out) * q, z = Math.cos(out) * q; if (y < ground(x, z) + 0.25) break; steps.push({ x, z, r: out, y }); }
+  const s = stands[0]!, steps: Stand[] = [], out = Math.atan2(s.x, s.z); for (let y = s.y - 1.2, k = 1; k < 18; k++, y -= 1.2) { const q = Math.hypot(s.x, s.z) - PLATE - 1.4 - (k - 1) * 2.6, x = Math.sin(out) * q, z = Math.cos(out) * q; if (y < ground(x, z) + 0.25) break; steps.push({ x, z, r: out, y }); }
   const hoops = stands.slice(1).map((b, i): Hoop => { const a = stands[i]!, d = Math.hypot(b.x - a.x, b.z - a.z) - PLATE, f = 0.5, t = (d * f) / 9, v = Math.min(5.2, Math.sqrt(3 * g) + 0.6); return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: a.y + 0.9 + v * t - 0.5 * g * t * t, r: Math.atan2(b.x - a.x, b.z - a.z) }; });
   let long = 0; for (let i = 1; i < n; i++) long += Math.hypot(stands[i]!.x - stands[i - 1]!.x, stands[i]!.z - stands[i - 1]!.z);
   return { stands, steps, hoops, crew: Math.round((long / 9.5) * 1.35 + n * 0.5) };

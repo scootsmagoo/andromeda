@@ -135,7 +135,7 @@ export class Traffic {
     near: (at, r, out) => { for (const w of this.list) if (w.pos.distanceTo(at) < r + 3) out.push(this.target(w)); }, noise: () => { /* It is noisy enough in there. */ },
   };
   acts(feet: V3): Act[] {
-    const out: Act[] = []; if (this.talking) return out; for (const w of this.list) { if (w.v > 0.6 || w.scared > 0 || w.rode) continue; X.crossVectors(w.up, w.fwd).normalize(); /* from either door, or from where one stopped it */ for (const e of [-1, 1, 0]) { const p = V().copy(w.pos).addScaledVector(w.fwd, w.F.hl * (e ? 0.7 : 1)).addScaledVector(X, e * w.F.hw).addScaledVector(w.up, 1.3); if (p.distanceTo(feet) < 4.8) { out.push({ key: `wagon${w.seed}${e}`, pos: p, reach: e ? 3.6 : 4.2, label: 'Talk to the driver', do: () => this.chat(w) }); break; } } } return out;
+    const out: Act[] = []; if (this.talking) return out; for (const w of this.list) { if (w.v > 0.6 || w.scared > 0 || w.rode) continue; X.crossVectors(w.up, w.fwd).normalize(); /* from either door, or from where one stopped it */ for (const e of [-1, 1, 0]) { const p = V().copy(w.pos).addScaledVector(w.fwd, w.F.hl * (e ? 0.7 : 1)).addScaledVector(X, e * w.F.hw).addScaledVector(w.up, 1.3); if (p.distanceTo(feet) < (e ? 3.6 : 4.2)) { out.push({ key: `wagon${w.seed}${e}`, pos: p, reach: e ? 3.6 : 4.2, label: 'Talk to the driver', do: () => this.chat(w) }); break; } } } return out;
   }
   private chat(w: Wagon, line?: string) {
     const c = this.c, D = c.deals, r = w.leg.road, to = w.way > 0 ? r.towns[1]?.name ?? 'the end of the road' : r.towns[0].name, name = nameOf(w.seed), goods = (w.kind === 'pickup' ? [['berry', 12], ['patch', 55]] : [['fuelcan', 36], ['patch', 58], ['powercell', 66]]) as [string, number][]; this.talking = w; c.audio.blip();

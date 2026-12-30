@@ -145,7 +145,7 @@ export class Fauna implements Layer {
     let busy = 0; for (const o of B.acts.values()) if (o.ph === 'wind' || o.ph === 'go') busy++;
     const cap = h.list.length > 3 && F.kind === 'rover' ? 3 : h.list.length > 2 ? 2 : 1; r.crouch = 0; r.up = -0.2;
     if (q.cool <= 0 && busy < cap) {
-      const can = N.moves.filter((m) => { const M = MOVES[m]; return gap < M.from * (m === 'charge' || m === 'spit' ? 1 : 0.55 + 0.45 * w.s) + (m === 'pounce' ? 1 : 0) && gap > (m === 'charge' ? 4.5 : m === 'pounce' ? 2.4 : m === 'spit' ? 5 : -9) && !(m === 'pounce' && w.mass > 900); });
+      const can = N.moves.filter((m) => { const M = MOVES[m]; return m === 'sweep' || m === 'stomp' ? gap < this.catches(g, w, m, long) * 0.85 : gap < M.from * (m === 'charge' || m === 'spit' ? 1 : 0.55 + 0.45 * w.s) + (m === 'pounce' ? 1 : 0) && gap > (m === 'charge' ? 4.5 : m === 'pounce' ? 2.4 : m === 'spit' ? 5 : -9) && !(m === 'pounce' && w.mass > 900); });
       const m = can[Math.floor(hash32(Math.floor(c.time * 9), Math.floor(w.ph * 1e6)) / 4294967296 * can.length)];
       if (m) { q.move = m; q.ph = 'wind'; q.t = 0; q.hit = false; q.hp = w.hp; q.far = 0; if (this.near(w) > 0.1) c.audio.beast(m === 'spit' || m === 'pinch' ? 'hiss' : m === 'pounce' ? 'chitter' : 'roar', this.near(w), Math.max(0.5, w.s)); return; }
       r.dx = ux; r.dz = uz; r.want = gap > 1 ? run * (gap > 12 ? 0.9 : 0.55) : gap < -0.2 ? 0 : g.pace; return;
@@ -154,6 +154,8 @@ export class Fauna implements Layer {
     const ring = 5.5 + w.s * 2 + F.r + w.ph * 3, k = clamp((l - ring) / 3, -1, 1), tx = ux * k + uz * q.side * (1 - Math.abs(k) * 0.6), tz = uz * k - ux * q.side * (1 - Math.abs(k) * 0.6), tl = Math.hypot(tx, tz) || 1;
     r.dx = tx / tl; r.dz = tz / tl; r.want = l > ring * 2 ? run * 0.85 : g.pace * 1.7;
   }
+  /** Metres past its nose that a swing or a stamp gets to. */
+  private catches(g: Ground, w: Beastie, m: 'sweep' | 'stomp', long: number) { return m === 'stomp' ? MOVES.stomp.reach + 0.45 * w.s : (g.spec.g.T * 0.5 + g.spec.g.tail.len * 0.9) * w.s + MOVES.sweep.reach - long; }
   private near(w: Beastie) { return 1 / (1 + (w.p.distanceTo(this.c.near) / 16) ** 1.3); }
 
   /** Winding up, doing it, or getting over it. */
@@ -200,10 +202,10 @@ export class Fauna implements Layer {
     // Blowing, and open to suggestions.
     w.tip *= 1 - Math.min(1, dt * 7); r.crouch = 0.22; r.up = -0.35; r.look = 0; r.want = 0;
     if (q.t < M.spent * slow) return;
-    q.ph = 'free'; q.move = null; q.cool = (q.hit ? 1.3 : 0.7) + w.ph * 1.2; q.side = -q.side;
-    if (F.kind === 'pet' || q.hit) return;
+    q.ph = 'free'; q.move = null; q.cool = (q.hit ? 0.7 : 0.5) + w.ph * 0.9; q.side = -q.side;
+    if (F.kind === 'pet' || q.hit || F.vel.length() < 1) return;
     // It is hard work, missing.
-    if (++B.missed >= 2 + Math.min(3, h.list.length)) { B.missed = 0; h.tired = 26; h.wrath = 0; c.audio.steed('grumble', this.near(w), w.s, g.spec.seed); c.say(`The ${g.name} is out of breath`, 'It will leave you alone for a while.'); }
+    if (++B.missed >= 2 + Math.min(4, h.list.length)) { B.missed = 0; h.tired = 26; h.wrath = 0; c.audio.steed('grumble', this.near(w), w.s, g.spec.seed); c.say(`The ${g.name} is out of breath`, 'It will leave you alone for a while.'); }
   }
 
   // ---- What it does to people
@@ -236,7 +238,7 @@ export class Fauna implements Layer {
     P.t += dt; if (P.t % 1.5 < dt) c.shove(V(), 0.9); W.vel.set(0, 0, 0); W.pos.copy(P.at);
     w.rein = q.rein; Object.assign(q.rein, { want: 0, crouch: 0.35, up: -0.8, down: 0.5, look: Math.sin(c.time * 17) * 0.7 }); q.ph = 'spent'; q.t = 0;
     facing(h, w, f); w.x = h.x(P.at) - f.dot(h.e) * w.s * 0.35; w.z = h.z(P.at) - f.dot(h.n) * w.s * 0.35; w.v = 0; w.lift = 0.42; w.tip = 0.08 * Math.sin(c.time * 13);
-    if ((P.bite -= dt) < 0) { P.bite = 0.75; c.audio.beast('chitter', 1, w.s); c.shake(0.14); this.maul(5 * might(w.s), c); if (!this.pin) { w.lift = w.tip = 0; return; } }
+    if ((P.bite -= dt) < 0) { P.bite = 0.75; c.audio.beast('chitter', 1, w.s); c.shake(0.14); this.maul(8 * might(w.s), c); if (!this.pin) { w.lift = w.tip = 0; return; } }
     if (c.input.pressed('KeyE')) { P.need--; c.audio.steed('grumble', 1, w.s, 1); c.shake(0.1); }
     if (P.need > 0 && P.t < 9) return;
     this.pin = null; w.lift = 0.4; w.tip = 0; up.copy(P.at).normalize(); h.owner.ram(h, w, f.multiplyScalar(-4.5).addScaledVector(up, 3).clone(), lifeOf(w.s) * 0.08, true); c.audio.beast('shriek', 1, w.s); c.say('You shook it off');

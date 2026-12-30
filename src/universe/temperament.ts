@@ -21,14 +21,14 @@ export interface Nature {
 /** One way of hurting somebody. Seconds of warning, of doing it, and of being sorry; metres it covers and catches; points and how hard it throws. */
 export interface Move { wind: number; go: number; spent: number; from: number; reach: number; hurt: number; shove: number; /** Times its walk. */ pace: number; say: string }
 export const MOVES: Record<MoveName, Move> = {
-  bite: { wind: 0.55, go: 0.34, spent: 0.9, from: 2.6, reach: 0.5, hurt: 15, shove: 3.2, pace: 4, say: 'Biting' },
-  pinch: { wind: 0.5, go: 0.3, spent: 0.8, from: 1.7, reach: 0.4, hurt: 8, shove: 2, pace: 4, say: 'Pinching' },
-  charge: { wind: 0.95, go: 1.9, spent: 1.5, from: 19, reach: 0.45, hurt: 24, shove: 9, pace: 9, say: 'Charging. Step aside' },
-  pounce: { wind: 0.7, go: 0.75, spent: 1.3, from: 8.5, reach: 0.6, hurt: 12, shove: 2, pace: 0, say: 'About to leap' },
-  sweep: { wind: 0.7, go: 0.42, spent: 1, from: 3.2, reach: 1.1, hurt: 18, shove: 8.5, pace: 0, say: 'Swinging its tail' },
-  stomp: { wind: 0.95, go: 0.3, spent: 1.4, from: 3.4, reach: 1.3, hurt: 30, shove: 7, pace: 0, say: 'Rearing up' },
-  kick: { wind: 0.45, go: 0.25, spent: 0.9, from: 2.1, reach: 0.6, hurt: 12, shove: 8, pace: 3, say: 'Kicking' },
-  spit: { wind: 0.75, go: 0.25, spent: 1.2, from: 17, reach: 1.1, hurt: 9, shove: 0.6, pace: 0, say: 'Spitting' },
+  bite: { wind: 0.55, go: 0.34, spent: 0.9, from: 2.6, reach: 0.5, hurt: 20, shove: 3.2, pace: 4, say: 'Biting' },
+  pinch: { wind: 0.5, go: 0.3, spent: 0.8, from: 1.7, reach: 0.4, hurt: 10, shove: 2, pace: 4, say: 'Pinching' },
+  charge: { wind: 0.95, go: 1.9, spent: 1.5, from: 19, reach: 0.45, hurt: 30, shove: 9, pace: 9, say: 'Charging. Step aside' },
+  pounce: { wind: 0.7, go: 0.75, spent: 1.3, from: 8.5, reach: 0.6, hurt: 16, shove: 2, pace: 0, say: 'About to leap' },
+  sweep: { wind: 0.7, go: 0.42, spent: 1, from: 3.2, reach: 1.1, hurt: 22, shove: 8.5, pace: 0, say: 'Swinging its tail' },
+  stomp: { wind: 0.95, go: 0.3, spent: 1.4, from: 3.4, reach: 1.3, hurt: 36, shove: 7, pace: 0, say: 'Rearing up' },
+  kick: { wind: 0.45, go: 0.25, spent: 0.9, from: 2.1, reach: 0.6, hurt: 15, shove: 8, pace: 3, say: 'Kicking' },
+  spit: { wind: 0.75, go: 0.25, spent: 1.2, from: 17, reach: 1.1, hurt: 11, shove: 0.6, pace: 0, say: 'Spitting' },
   dive: { wind: 1.1, go: 2.2, spent: 5, from: 60, reach: 1.2, hurt: 16, shove: 7, pace: 0, say: 'Diving' },
 };
 /** What each body has to do it with. The first is what it would rather do. */

@@ -9,7 +9,7 @@ import { faceDir } from '../universe/cubesphere';
 import { PURPOSES } from '../universe/character';
 import { netsNear } from '../universe/transit';
 import { stopAt, stopSub } from '../ui/transitmap';
-import { civicName, placesAt } from '../universe/townplaces';
+import { civicName, placesAt, townWords } from '../universe/townplaces';
 import { PEOPLES } from '../universe/peoples';
 import { tierName } from '../universe/colony';
 import { encodeAddress } from '../universe/galaxy';
@@ -296,10 +296,17 @@ export class Wayfinder {
 
   // ---- What it is called
 
+  /** Seconds on foot here, and the towns that have been introduced: the first time one is out of the ship, it says who lives there and what runs. */
+  private stood = 0; private met = new Set<number>();
   private name() {
     const G = this.g, M = this.mini, h = this.chart.hamlet;
     if (!this.inTown) { const c = h && G.homes.here?.c; if (c) M.say(c.name, `Your ${tierName(c.folk.length).toLowerCase()}`); return; }
     const L = this.atlas!.L, N = L.N, f = faceOf(N, dir.x, dir.y, dir.z, here), cx = Math.floor(here.x), cy = Math.floor(here.y), b = L.brief(f, cx, cy), S = this.streets!, m = this.atlas!.S;
+    if (this.by !== 'foot') this.stood = 0;
+    else if (b && (this.stood += 0.35) > 2.4) {
+      const s = L.scheme({ face: f, cx, cy, site: L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15) });
+      if (!this.met.has(s.key)) { this.met.add(s.key); if (s.enclaves.length || s.civic.hub) G.hud.announce(s.site?.name ?? districtName(L, f, cx, cy), townWords(s, this.chart.nets.flatMap((n) => n.lines.map((l) => l.mode))), 7); }
+    }
     const ward = b ? wardName(b.ward) : 'The edge of town', district = L.world ? districtName(L, f, cx, cy) : '';
     const kin = b?.zone?.enclave;
     const under = [ward, district].filter(Boolean).join(', ');

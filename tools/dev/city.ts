@@ -114,6 +114,8 @@ const dev = {
     } while ((W.pool.pending || city.busy || lives.busy || k < 5) && performance.now() - t0 < maxWait);
     W.time = time;
     W.place(eye, quat, eye, 0);
+    // Slow things, doors and shutters, are given half a minute to finish.
+    for (let i = 0; i < 30; i++) lives.update(1, time, near, city);
     city.update(0, time, focus); lives.update(0, time, near, city);
     W.draw();
     const px = new Uint8Array(4), gl = W.renderer.getContext();

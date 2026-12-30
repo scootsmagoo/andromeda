@@ -30,6 +30,8 @@ function great(o: Block, rng: Rng, T: Taste) {
   // Reading rooms either side, and a small dome at each back corner for the students.
   for (const s of [-1, 1]) { p.next(); const hx = (c.W - 12) / 2; p.box(x + s * (11 + hx), z - 4, hx, 8, 0, 4.4, S.Solid); p.box(x + s * (11 + hx), z - 4, hx - 0.3, 7.7, 4.4, 9, wall); p.box(x + s * (11 + hx), z - 4, hx + 0.5, 8.5, 9, 9.9, S.Solid); }
   for (const q of c.small) { p.next(); p.drum(q.x, q.z, q.r, 0, q.t, S.Solid); p.drum(q.x, q.z, q.r + 0.5, q.t, q.t + 0.8, S.Solid); }
+  // Lawns behind, kept dark, for lying on.
+  p.next(); for (const s of [-1, 1]) { const a = 11, b = c.W - 20; p.box(x + s * (a + b) / 2, c.z0 + 9, (b - a) / 2, 6.5, 0, 0.16, S.Green); p.box(x + s * (c.W - 1.4), z + 1, 0.7, 20, 0, 1.5, S.Hedge); p.box(x + s * (c.W * 0.62), c.front - 5, c.W * 0.3, 5, 0, 0.16, S.Green); }
   p.next(); for (const w of c.worlds) { p.drum(w.x, w.z, w.r * 0.8, 0, 0.5, S.Solid, 1, 12); p.drum(w.x, w.z, w.r * 0.42, 0.5, 1.5, S.Solid, 0.8, 12); }
 }
 
@@ -47,7 +49,7 @@ export const observatory: { great: CivicForm; lesser: CivicForm } = {
     build: great,
     fit(p) {
       const c = eye(p.o), { r } = p;
-      for (const s of [-1, 1]) { for (const d of [5, 14, 23]) p.try('lamp', c.x + s * 7.6, c.front + d, 0.2, 0.2, 4.2); for (const k of [0.32, 0.56, 0.86]) p.try('x:starseat', c.x + s * c.W * k, c.z1 - 3, 1.2, 0.5, 0.9, true, r.range(-0.3, 0.3)); p.try('x:spyglass', c.x + s * c.W * 0.7, c.z1 - 3.4, 0.5, 0.5, 1.8, true); p.try('x:sundial', c.x + s * 10.5, c.front + 24, 0.5, 0.5, 1.4, true, 0); for (const k of [0.5, 0.94]) p.try('tree', c.x + s * c.W * k, c.front + 1.5, 0.9, 0.9, 0.1); p.try('x:starseat', c.x + s * c.W * 0.5, c.z0 + 6, 1.2, 0.5, 0.9, true, 0); p.try('x:spyglass', c.x + s * c.W * 0.4, c.z0 + 5, 0.5, 0.5, 1.8, true); }
+      for (const s of [-1, 1]) { for (const d of [5, 14, 23]) p.try('lamp', c.x + s * 7.6, c.front + d, 0.2, 0.2, 4.2); for (const k of [0.32, 0.56, 0.86]) p.try('x:starseat', c.x + s * c.W * k, c.z1 - 3, 1.2, 0.5, 0.9, true, r.range(-0.3, 0.3)); p.try('x:spyglass', c.x + s * c.W * 0.7, c.z1 - 3.4, 0.5, 0.5, 1.8, true); p.try('x:sundial', c.x + s * 10.5, c.front + 24, 0.5, 0.5, 1.4, true, 0); for (const k of [0.4, 0.62, 0.84]) p.put('tree', c.x + s * c.W * k, c.front - 5, 0.9, 0.9, 0.1); for (const k of [0.94]) p.try('tree', c.x + s * c.W * k, c.front + 1.5, 0.9, 0.9, 0.1); p.try('x:starseat', c.x + s * c.W * 0.5, c.z0 + 6, 1.2, 0.5, 0.9, true, 0); p.try('x:spyglass', c.x + s * c.W * 0.4, c.z0 + 5, 0.5, 0.5, 1.8, true); }
     },
   },
   lesser: {

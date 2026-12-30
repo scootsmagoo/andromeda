@@ -19,7 +19,7 @@ export function works(o: Block) {
 }
 /** The Casting yard: moulds in the open, a gantry over them, and whatever turned out well stood by the street. */
 export function castings(o: Block) {
-  const g = ground(o), z1 = g.z + g.D, z0 = g.z - g.D, shop = { x: g.x, z: z1 - 14 - 7.5, hx: g.W * 0.52, hz: 7.5, t: 11 }, lane = { z: (shop.z - shop.hz + z0) / 2 + 2, half: 21 };
+  const g = ground(o), z1 = g.z + g.D, z0 = g.z - g.D, shop = { x: g.x, z: z1 - 14 - 7.5, hx: g.W * 0.64, hz: 7.5, t: 13 }, lane = { z: (shop.z - shop.hz + z0) / 2 + 2, half: 21 };
   return { ...g, z0, z1, shop, lane, moulds: Array.from({ length: 12 }, (_, i) => ({ x: g.x + ((i % 6) - 2.5) * 19, z: lane.z + (i < 6 ? -8.6 : 8.6) })), stock: Array.from({ length: 7 }, (_, i) => ({ x: g.x - g.W * 0.42 + i * g.W * 0.19, z: z0 + 6.5, r: 3 + ((o.key >>> (i * 2)) & 3) * 0.35, kind: ((o.key >>> (i * 3 + 1)) & 7) % 3 })), bell: { x: g.x + g.W - 12, z: z1 - 14 }, cupola: { x: g.x - g.W + 11, z: z0 + 9, r: 5, t: 24 }, stack: { x: g.x - g.W + 24, z: z0 + 7, r: 2.8, t: 66 }, tank: { x: g.x + g.W - 12, z: z0 + 9 } };
 }
 

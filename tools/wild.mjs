@@ -1,5 +1,6 @@
 // Wild animals: whether they are solid, and what they are like. `node tools/shot.mjs tools/wild.mjs [part ...]`
 //   rams [arche ...]   the rover into every body plan at 5, 15 and 30 m/s: how close it got, what each of them had left
+//   bump               a small animal under the wheels, against the same road with nothing on it
 //   moods              one herd of every temperament, the player walking up to it by the keys, and who did what to whom
 //   moves              every way of attacking: how long the warning is, what it does to somebody standing still, and to somebody who steps aside
 //   solid              the player, by the keys, into every body plan; the ship on top of one; a burrower and the rover
@@ -40,16 +41,26 @@ export default async (page, shot, base, args) => {
     const list = more.length ? more : ['dainty', 'heavy', 'colossus', 'stilt', 'cat', 'biped', 'ostrich', 'sprawler', 'hopper', 'scuttler', 'dome'];
     for (const a of list) for (const v of [5, 15, 30]) {
       const r = await go(`${a} at ${v}`, async ([a, v]) => {
-        const s = R().sim, b = G.near.body, at = LANE.p.clone().addScaledVector(LANE.f, 30), h = await herd(a, at, { still: true }); if (!h) return null; const w = h.list[0]; w.x = h.x(at); w.z = h.z(at); w.seen = false; await run(0.2); w.head = Math.PI / 2 + Math.atan2(LANE.f.dot(h.e), LANE.f.dot(h.n)); const S = G.save.purse.rover ?? null; void S; void b;
+        clear(); await run(0.1); /* or the last one is still standing there, and takes the knock for this one */ const s = R().sim, b = G.near.body, at = LANE.p.clone().addScaledVector(LANE.f, 30), h = await herd(a, at, { still: true }); if (!h) return null; const w = h.list[0]; w.x = h.x(at); w.z = h.z(at); w.seen = false; await run(0.2); w.head = Math.PI / 2 + Math.atan2(LANE.f.dot(h.e), LANE.f.dot(h.n)); const S = G.save.purse.rover ?? null; void S; void b;
         s.place(at.clone().addScaledVector(LANE.f, -8 - v * 0.35), LANE.f.clone()); s.vel.copy(LANE.f).multiplyScalar(v); s.power = 1; await run(0.05); s.vel.setLength(v);
-        let near = 9, low = v, through = false; const hp = w.hp, z0 = new V(), hull = R().save.hull; R().save.hull = 1;
-        await run(0.35 + 14 / v + 0.6, 1 / 60, () => { if (v < 20) s.vel.addScaledVector(LANE.f, 0.01); const d = w.p.clone().sub(s.pos), q = s.quat.clone().invert(), l = d.applyQuaternion(q); near = Math.min(near, Math.hypot(l.x, l.z)); if (Math.abs(l.x) < 0.7 && Math.abs(l.z) < 1.2) through = true; low = Math.min(low, s.vel.length()); z0.copy(l); });
-        const out = { m: Math.round(w.mass ?? 0), near: F(near), inside: through, slowest: F(low), hp: F(w.hp / hp), dead: !h.list.includes(w), down: !!w.fall || w.lame > 0, moved: F(w.p.distanceTo(at)), hull: F(R().save.hull), up: F(s.upright) }; R().save.hull = Math.max(hull, 0.9); return out;
+        let near = 9, low = v, through = false, side = 9, met = 0, free = true; const hp = w.hp, z0 = new V(), from = w.p.clone(), alone = life().species.reduce((n, q) => n + (q.herds ?? []).reduce((m, k) => m + k.list.length, 0), 0), hull = R().save.hull; R().save.hull = 1;
+        await run(0.35 + 14 / v + 0.6, 1 / 60, () => { const d = w.p.clone().sub(s.pos); /* dead on and at speed right up to the bumper, whatever the hill thinks */ if (free) { const u = s.pos.clone().normalize(), k = d.clone().addScaledVector(u, -d.dot(u)), long = k.dot(LANE.f), off = k.addScaledVector(LANE.f, -long); if (long > 2.2 + SIZES[a] && !w.fall) { s.pos.add(off); s.vel.addScaledVector(LANE.f, v - s.vel.dot(LANE.f)); met = s.vel.length(); } else { free = false; side = off.length(); } } const q = s.quat.clone().invert(), l = d.applyQuaternion(q); near = Math.min(near, Math.hypot(l.x, l.z)); if (Math.abs(l.x) < 0.7 && Math.abs(l.z) < 1.2) through = true; low = Math.min(low, s.vel.length()); z0.copy(l); });
+        const out = { m: Math.round(w.mass ?? 0), near: F(near), inside: through, slowest: F(low), hp: F(w.hp / hp), dead: !h.list.includes(w), down: !!w.fall || w.lame > 0, moved: F(w.p.distanceTo(from)), side: F(side), met: F(met), alone, hull: F(R().save.hull), up: F(s.upright) }; R().save.hull = Math.max(hull, 0.9); return out;
       }, [a, v]);
       if (!r) { ok(`${a} at ${v}: got a herd`, false); continue; }
       const small = r.m < 95, giant = r.m > 9000;
-      ok(`${a} at ${v}: solid`, small ? r.dead || r.moved > 1.5 : !r.inside && r.slowest < v * (giant ? 0.35 : 0.97) && (giant || r.moved > 0.2));
+      ok(`${a} at ${v}: solid`, r.alone === 1 && (small ? r.dead || r.moved > 1.5 : !r.inside && r.slowest < v * (giant ? 0.35 : 0.97) && (giant || r.moved > 0.2 || r.slowest < 0.5)));
     }
+  }
+  // A small thing under the wheels at speed, against the same stretch of road with nothing on it.
+  if (want('bump')) {
+    await go('outside', () => outside()); ok('in the rover', await go('board', () => board())); await go('lane', () => { window.LANE = lane(); return F(LANE.bump); });
+    for (const v of [15, 30]) { const got = {}; for (const ghost of [true, false]) got[ghost ? 'nothing' : 'hopper'] = await go(`${ghost ? 'nothing' : 'a hopper'} at ${v}`, async ([ghost, v]) => {
+      clear(); await run(0.1); const s = R().sim, at = LANE.p.clone().addScaledVector(LANE.f, 22), h = await herd('hopper', at, { still: true }), w = h.list[0]; w.x = h.x(at); w.z = h.z(at); if (ghost) { h.list.length = 0; } await run(0.1);
+      s.place(LANE.p.clone().addScaledVector(LANE.f, 6), LANE.f.clone()); s.vel.copy(LANE.f).multiplyScalar(v); s.power = 1; R().save.hull = 1; let t = 0, free = true, high = 0; const drops = []; let was = 1;
+      await run(6 / v + 10 / v + 22 / v, 1 / 60, () => { t += 1 / 60; const k = s.pos.clone().sub(LANE.p), go = k.dot(LANE.f); if (go < 18 && free) s.vel.addScaledVector(LANE.f, v - s.vel.dot(LANE.f)); else free = false; const b = G.near.body, y = s.pos.length() - b.def.radius - b.heightAt(s.pos.clone().normalize()); high = Math.max(high, y); if (R().save.hull < was - 0.005) drops.push([F(go, 0), F(R().save.hull), F(y, 1)]); was = R().save.hull; });
+      const out = { hull: F(R().save.hull), slow: F(s.vel.length()), high: F(high), drops }; R().save.hull = 1; return out; }, [ghost, v]);
+      ok(`a hopper at ${v} costs next to nothing`, got.nothing.hull - got.hopper.hull < 0.08); }
   }
   const setup = async () => { if (!(await go('site', () => !!window.S))) await go('outside', () => outside()); await go('home', () => { if (G.mount) G.dismount(); clear(); if (!window.LANE) { const keep = R().sim.pos.clone(); R().sim.pos.copy(G.walker.pos); window.LANE = lane(); R().sim.pos.copy(keep); } return F(LANE.bump); }); };
   await page.evaluate(() => {
@@ -65,11 +76,11 @@ export default async (page, shot, base, args) => {
     await setup();
     for (const [kind, arche, n, hunts] of [['docile', 'heavy', 3, 0], ['skittish', 'dainty', 7, 0], ['defensive', 'dome', 2, 0], ['territorial', 'sprawler', 2, 0], ['predator', 'cat', 3, 2.6], ['ambusher', 'cat', 1, 2.6], ['scavenger', 'cat', 2, 2.6]]) {
       const r = await go(kind, async ([kind, arche, n, hunts]) => {
-        const h = await meet(kind, 34, { arche, n, hunts }); if (!h) return null; const N = h.owner.spec.nature, minds = []; let first = null, hurt = 0, near = 99, was = 160, warnAt = null;
-        const look = () => { const m = brain(h)?.mind ?? 'calm', d = Math.min(...h.list.map((w) => w.p.distanceTo(G.walker.pos))); near = Math.min(near, d); if (minds[minds.length - 1] !== m) { minds.push(m); if (m === 'warn') warnAt = F(d); } const k = G.armed.kit, now = k.hull + k.shield; if (now < was - 0.5) { hurt += was - now; first ??= F(d); } was = now; if (now < 60) { k.hull = 100; k.shield = 60; was = 160; } };
+        const h = await meet(kind, 34, { arche, n, hunts }); if (!h) return null; const N = h.owner.spec.nature, minds = []; const by = []; let kicks = 0, first = null, hurt = 0, near = 99, was = 160, warnAt = null;
+        const look = () => { const m = brain(h)?.mind ?? 'calm', d = Math.min(...h.list.map((w) => w.p.distanceTo(G.walker.pos))); near = Math.min(near, d); if (minds[minds.length - 1] !== m) { minds.push(m); if (m === 'warn') warnAt = F(d); } const k = G.armed.kit, now = k.hull + k.shield; if (now < was - 0.5 && was - now < 3.5 && /^It kicked you/.test(toasts().at(-1) ?? '')) kicks++; /* taming's own rule for coming up behind one: counted, but not an attack */ else if (now < was - 0.5) { hurt += was - now; first ??= F(d); by.push(toasts().at(-1) ?? ''); } was = now; if (now < 60) { k.hull = 100; k.shield = 60; was = 160; } };
         for (let t = 0; t < 26 && h.list.length; t += 0.1) { const w = h.list[0], d = w.p.distanceTo(G.walker.pos); if (!G.walker.dazed) { face(w.p); G.walker.pitch = 0; } G.input.fake('KeyW', d > 2.2 && t < 22); G.input.fake('ShiftLeft', kind === 'skittish'); await run(0.1, 1 / 30, look); } G.input.fake('ShiftLeft', false); G.input.fake('KeyW', false);
         const calmly = F(hurt, 0); let after = null; if (h.list.length) { hurt = 0; const w = h.list[0]; h.owner.hurt(h, w, 3, LANE.f.clone()); await run(8, 1 / 30, look); after = [brain(h)?.mind, F(Math.min(...h.list.map((w) => w.p.distanceTo(G.walker.pos))), 0), F(hurt, 0)]; }
-        return { warn: N.warn, strike: N.strike, minds: minds.join('>'), near: F(near), warnAt, hurt: calmly, first, after, says: layer().scan() };
+        return { warn: N.warn, strike: N.strike, minds: minds.join('>'), near: F(near), warnAt, hurt: calmly, first, after, kicks, by: [...new Set(by)].join(' | '), says: layer().scan() };
       }, [kind, arche, n, hunts]);
       if (!r) { ok(`${kind}: herd`, false); continue; }
       const peaceful = ['docile', 'skittish', 'scavenger'].includes(kind); ok(`${kind}: ${peaceful ? 'never attacks unprovoked, nor after being hurt' : 'attacks'}`, peaceful ? r.hurt === 0 && r.after?.[2] === 0 : r.hurt > 0);
@@ -117,7 +128,7 @@ export default async (page, shot, base, args) => {
       if (n === 'stalk') { const h = await meet('predator', 24, { arche: 'cat', n: 4, hunts: 2.6 }); await run(5); face(h.list[0].p); }
       if (n === 'pin') { const h = await meet('predator', 8, { arche: 'cat', hunts: 2.6, third: true, nature: { moves: ['pounce'] } }); G.save.third = true; for (let i = 0; i < 400 && !layer().pin; i++) await run(1 / 30); await run(0.5); void h; }
       if (n === 'den') { G.walker.third = G.save.third = false; const h = await meet('territorial', 26, { arche: 'heavy', n: 3 }); const L = life(); await run(1.4); stand(h.o.clone().addScaledVector(LANE.f, -h.owner.spec.nature.strike - 5), LANE.f.clone()); await run(1.5); face(h.o.clone().setLength(L.R + L.body.heightAt(h.o.clone().normalize()) + 1)); }
-      if (n === 'ram' || n === 'tumble') { await board(); const s = R().sim, at = LANE.p.clone().addScaledVector(LANE.f, 30), h = await herd('dainty', at, { n: 6 }); s.place(at.clone().addScaledVector(LANE.f, -14), LANE.f.clone()); s.vel.copy(LANE.f).multiplyScalar(17); let hit = 0; for (let i = 0; i < 160 && hit < (n === 'ram' ? 3 : 14); i++) { await run(1 / 30); if (hit || h.list.some((w) => w.fall) || h.fallen.length) hit++; } }
+      if (n === 'ram' || n === 'tumble') { clear(); await board(); const s = R().sim, at = LANE.p.clone().addScaledVector(LANE.f, 30), h = await herd('dainty', at, { n: 6 }); s.place(at.clone().addScaledVector(LANE.f, -14), LANE.f.clone()); s.vel.copy(LANE.f).multiplyScalar(17); let hit = 0; for (let i = 0; i < 160 && hit < (n === 'ram' ? 3 : 14); i++) { await run(1 / 30); if (hit || h.list.some((w) => w.fall) || h.fallen.length) hit++; } }
       return { mode: G.mode, minds: life().close.slice(0, 3).map((x) => [brain(x.h)?.mind, F(x.w.d), x.w.fall ? 'down' : '']), toasts: toasts() };
     }, n); void r; await look(`wild-${n}`); }
   }

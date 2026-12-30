@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SkinId } from '../universe/citylayout';
 import { FACADE_GLSL } from './cityfacade';
+import { CIVIC_GLSL } from './civic/skins';
 import { CITY_GLSL } from './citypaint';
 import { RUIN_FRAG, RUIN_VERT } from './cityruin';
 import { patchLit, type LitUniforms } from './lit';
@@ -50,7 +51,7 @@ void cityVert() {
   if (sides == 8.0) { th += 0.1308997; mid += 0.1308997; }
   float ph = sides > 12.0 ? th : floor(mid / st + 0.5) * st, d = th - ph;
   vec2 e = vec2(cos(th), sin(th)) / cos(d), n = vec2(cos(ph), sin(ph));
-  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin == 18.0;
+  bool deck = skin == 8.0, bit = skin == 14.0 || skin == 15.0 || skin == 16.0 || skin == 17.0 || skin >= 18.0;
   float full = aS.x - aPos.w, lip = !deck && !bit && aS.y > 0.965 && skin != 5.0 && skin != 7.0 && skin != 9.0 && min(aX.w, aZ.w) > 3.0 && full > 4.5 && lev < 4.5 ? 1.05 * k : 0.0;
   bool under = lev > 6.5;
 ${RUIN_VERT}  float y = lev < 0.5 || under ? y0 : lev < 2.5 ? y1 + lip : y1;
@@ -91,6 +92,7 @@ float rooms(vec2 id, float seed, float share, float lod) {
 }
 ${FACADE_GLSL}
 ${RUIN_FRAG}
+${CIVIC_GLSL}
 void skinBody(vec3 vp, vec3 N) {
   float sides = floor(vI.y / 32.0); int sk = int(vI.y - sides * 32.0 + 0.5); float seed = vI.x, y = vF.y, u = vF.x;
   vec2 fw = max(abs(dFdx(vF.xy)) + abs(dFdy(vF.xy)), vec2(1e-4));
@@ -145,6 +147,7 @@ void skinBody(vec3 vp, vec3 N) {
   gSun = mix(1.0, smoothstep(-8.0, 10.0, y - vT.w + 32.0 * te), smoothstep(70.0, 220.0, dist) * 0.9);
   float ao = mix(0.62, 1.0, smoothstep(0.0, max(6.0, vT.w * 0.85), ab)); 
 
+  if (sk > 18) { civicSkin(sk, vp, V, N, T, up, u, y, H, seed, fw, fp, near, night, ao, top, d0, d1, d2); return; }
   if (sk == 17) {
     // Lit board: pictures on the broad sides, a frame round them, dots when you stand close.
     vec2 hs = vec2(vF.z, (H - vG.z) * 0.5), p = vec2(u, y - vG.z - hs.y); gAlb = vec3(0.035); gRo = 0.5; float broad = max(vI.z, vI.w); if (top || vF.z < min(broad * 0.5, 0.7)) return;

@@ -14,7 +14,7 @@ export type FitKind =
   | 'stall' | 'table' | 'string' | 'lamp' | 'hedge' | 'bed' | 'lawn' | 'pool' | 'jet' | 'statue' | 'urn' | 'tier' | 'stage' | 'pavilion' | 'swing' | 'slide' | 'dome' | 'mat' | 'board8' | 'piece' | 'rock' | 'reeds' | 'rug' | 'sail'
   | `x:${string}` | 'inlay' | 'crates' | 'barrels' | 'skip' | 'washing' | 'tank' | 'flag';
 /** Something standing at x, z in block metres, turned by `a`: its front looks along (-sin a, cos a). Half sizes are its own. */
-export interface Fit { k: FitKind; x: number; z: number; a: number; hx: number; hz: number; t: number; s: number; solid: boolean }
+export interface Fit { k: FitKind; x: number; z: number; a: number; hx: number; hz: number; t: number; s: number; solid: boolean; /** Metres over the block that it stands, if not on the ground, and numbers its own kind knows the meaning of. */ y?: number; p?: readonly number[] }
 export interface Solid { x: number; z: number; hx: number; hz: number; t: number }
 interface Zone { x: number; z: number; hx: number; hz: number }
 

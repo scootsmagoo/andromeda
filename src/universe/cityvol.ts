@@ -1,4 +1,4 @@
-import type { Vec3 } from '../core/math';
+import type { Rgb, Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { CitySite } from './terrain';
 import type { Scheme, Zone } from './zoning';
@@ -7,7 +7,8 @@ import type { Heap, Wreck } from './wreck';
 /** What a surface is made of. The city material draws each its own way. */
 export const Skin = { Punched: 0, Ribbon: 1, Curtain: 2, Industrial: 3, Crystal: 4, Solid: 5, Green: 6, Lamp: 7, Pad: 8, Sign: 9, Terrace: 10, Metal: 11,
   /** Row of shop fronts, brickwork with windows, striped cloth, planks, still water, big lit picture, clipped hedge. */
-  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18 } as const;
+  Shop: 12, Brick: 13, Cloth: 14, Wood: 15, Water: 16, Board: 17, Hedge: 18,
+  /** Dressed stone in just the colour it is given, on top as well, floodlit after dark; black glass with light running in its seams; a front made of moving lamps: render/civic/skins.ts. */ Stone: 19, Slab: 20, Show: 21 } as const;
 export type SkinId = (typeof Skin)[keyof typeof Skin];
 
 /** An upright prism in block coordinates: metres along the block's own two street directions, from its centre. */
@@ -24,6 +25,8 @@ export interface Vol {
   skin: SkinId;
   /** The parts of one building share a seed, and with it their colour and storey height. */
   seed: number;
+  /** Its own colour, instead of one the town would pick (a lamp's may go over 1), and nothing hung on it: the public buildings see to themselves. */
+  rgb?: Rgb; bare?: boolean;
   /** The rest of it, when only what is below `t` still stands. */
   whole?: Vol;
   /** Part of a wrecked building, or of one going up again: drawn by render/wreckage.ts, not with the block. */

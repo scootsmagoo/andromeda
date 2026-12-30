@@ -272,6 +272,7 @@ export class City {
   }
 
   private tint(o: Block, v: Vol): Rgb {
+    if (v.rgb) return v.rgb;
     const pal = WALLS[this.faction.style], walls = this.layout.look(o).walls, r = new Rng(v.seed ^ 0x33);
     if (v.skin === Skin.Pad && o.slab) return [o.slab.qx, o.slab.qz, 0];
     if (v.skin === Skin.Metal) return mixRgb(pal.metal, [0.3, 0.3, 0.3], r.range(0, 0.35));

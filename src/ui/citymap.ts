@@ -114,7 +114,7 @@ export class CityMap {
     this.list.replaceChildren(...(this.places.length ? this.places : []).map((p) => {
       const i = el('i'), b = el('button', way && far(way, p.at) < 3 ? 'on' : '', i, el('div', '', el('b', '', p.name), el('span', '', p.sub)));
       i.append(this.icon(p.kind));
-      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : this.told(p.name, p.at); this.fill(); this.on.blip(); this.stale = true; };
+      b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.anchor.x = this.mid; this.anchor.y = innerHeight / 2; this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : this.told(p.name, p.at); this.fill(); this.on.blip(); this.stale = true; };
       return el('li', '', b);
     }));
   }

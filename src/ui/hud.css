@@ -207,8 +207,9 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-strip li.on small { color: inherit; }
 .hud-strip li.no:not(.on) { opacity: 0.45; }
 /* Which train one is on, and what is next: towns/transitseat.ts. */
-.hud-line { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 8px 16px 9px 20px; background: var(--panel); border-radius: 4px; border-left: 6px solid var(--line); text-shadow: none; font-size: 18px; white-space: nowrap; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.hud-line { position: absolute; left: 50%; top: 106px; transform: translateX(-50%); padding: 8px 16px 9px 20px; background: var(--panel); border-radius: 4px; border-left: 6px solid var(--line); text-shadow: none; font-size: 18px; white-space: nowrap; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .hud-line.on { opacity: 1; }
 .hud-line b { display: block; font-weight: 600; }
 .hud-line span { color: var(--dim); font-variant-numeric: tabular-nums; }
 .hud:has(.hud-menu.on) .hud-line, .hud:has(.hud-foe.on) .hud-line { opacity: 0; }
+@media (max-width: 1240px) { .hud:has(.hud-line.on):not(:has(.hud-foe.on)) .hud-toasts { top: 184px; } }

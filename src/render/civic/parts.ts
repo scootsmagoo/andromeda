@@ -11,7 +11,7 @@ export function profile(kind: number, hw: number, h: number, n = 10): P2[] {
   for (let i = 0; i <= n; i++) {
     const t = (i / n) * 2 - 1, a = Math.abs(t), s = Math.sign(t);
     if (kind === 2) out.push([s * hw * (1 - Math.pow(1 - a, 1.75)), h * (1 - Math.pow(a, 1.55))]);
-    else { const q = kind === 3 ? 0.62 : 0.94, b = a * 1.5708; out.push([s * hw * Math.pow(Math.sin(b), q), h * Math.pow(Math.cos(b), q)]); }
+    else { const q = kind === 3 ? 0.62 : 0.94, b = a * 1.5708; out.push([s * hw * Math.pow(Math.sin(b), q), h * Math.pow(Math.max(0, Math.cos(b)), q)]); }
   }
   return out;
 }

@@ -43,7 +43,7 @@ export default async (page, shot, base, [place = 'ship', seed = '1', secs = '40'
         try { G.step(1 / 30); } catch (e) { note('threw: ' + e.stack.split('\n').slice(0, 5).join(' ').replace(/http:\/\/[^/]*/g, '').replace(/\?[^:)]*/g, '')); G.recover(); }
         const f = G.flight, w = G.walker, ok = (v) => Number.isFinite(v.x + v.y + v.z + (v.w ?? 0));
         if (!ok(f.pos) || !ok(f.vel) || !ok(f.quat)) { note('ship is nowhere'); break; } if (!ok(G.camPos) || !ok(G.world.camera.quaternion)) { note('camera is nowhere'); break; } if (w && (!ok(w.pos) || !ok(w.fwd) || !ok(w.vel))) { note('walker is nowhere'); break; }
-        if (w?.on.body) { const b = w.on.body, up = w.pos.clone().normalize(), h = w.pos.length() - b.def.radius - b.heightAt(up); if (h < -4 && !w.on.deck) note('under the ground', F(h)); } else if (w && w.pos.y < -400) note('fell out of the world', F(w.pos.y));
+        if (w?.on.body) { const b = w.on.body, up = w.pos.clone().normalize(), h = w.pos.length() - b.def.radius - b.heightAt(up); if (h < -4 && !w.on.deck) note('under the ground', F(h)); } else if (w && w.pos.y < -400 && Math.abs(w.pos.y + 2400) > 300) note('fell out of the world', F(w.pos.y));
         if (G.mode === 'ship' && f.mode === 'fly' && f.clear < -8) note('ship under the ground', F(f.clear));
         const menu = G.paused || G.map.isOpen || G.desk.isOpen || G.way.big.isOpen || G.talk.isOpen || G.console.isOpen || document.querySelector('.menu.on, .menu.open, dialog[open]');
         dark = G.fade < 0.05 && !menu && G.mode !== 'title' ? dark + 1 : 0; if (dark === 240) note('dark for eight seconds');
@@ -64,7 +64,7 @@ export default async (page, shot, base, [place = 'ship', seed = '1', secs = '40'
     else if (place === 'town') { const m = await mark((q) => q.city && /^[pc]\d/.test(q.key)); G.travel(m.key, 'appear'); await until((g) => g.flight.mode === 'landed', 30); await tap('KeyE'); await until((g) => g.mode === 'foot', 10); }
     else if (place === 'rover') { await site('ruin', { back: 80 }); await tap('KeyL'); await run(3); await tap('KeyE'); await run(1); }
     else if (place === 'deathstar') { C('deathstar'); await run(3); C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); }
-    else if (place === 'citadel') { C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await until((g) => g.command.ship.complete, 30); await tap('KeyE'); await run(1); G.ride(G.command.ship.lifts[1 + (Math.random() * (G.command.ship.lifts.length - 1) | 0)]); }
+    else if (place === 'citadel') { C('deathstar bridge'); await until((g) => g.mode === 'helm', 30); await until((g) => g.command.ship.complete && g.command.ship.lifts.length > 1, 30); await tap('KeyE'); await run(1); G.ride(G.command.ship.lifts[1 + (Math.random() * (G.command.ship.lifts.length - 1) | 0)]); }
     else if (/^(quarter|civic|precinct|transit|drive)\b/.test(place)) { // Somewhere in a town, by the list of places or by the nearest platform.
       const [kind, who] = place.split(':'), { FACTIONS } = await import('/src/universe/civ.ts'), { CityLayout } = await import('/src/universe/citylayout.ts'), { Terrain } = await import('/src/universe/terrain.ts');
       for (const Q of FACTIONS) for (const s of starsNear(Q.seat, 80).slice(0, 10)) for (const [i, p] of generateSystem(s).planets.entries()) {

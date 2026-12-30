@@ -59,6 +59,8 @@ export default async (page, shot, base, args) => {
     for (const p of g.save.places) { g.arrive(decodeAddress(p.address), -1); if (g.locals.marks.some((m) => m.city)) break; }
     await run(1); const m = g.locals.marks.find((m) => m.city); hour(m.body, new V(m.city.x, m.city.y, m.city.z), 0.45); g.travel(m.key, 'appear'); await until(() => f.mode === 'landed', 20); await tap('KeyE'); await run(1); await until(() => !g.locals.city.busy && !g.world.pool.pending, 12);
     const T = g.locals.city.traffic, r = T.ride(g.walker.pos, 400); if (!r) return 'no cars'; const u = r.up.clone(); stand(r.pos.clone().addScaledVector(u, 0.4).addScaledVector(u.cross(r.fwd), -2.6), r.fwd); await run(0.3); await tap('KeyE'); await run(0.3);
+    // This is about metal. What the law has to say about it is tools/law.mjs, and it would have the driver in a cell by the second accident.
+    g.law.report = () => {};
     hook(); window.home = [g.cars.at.pos.clone(), g.cars.at.fwd.clone()]; return [m.name, g.mode, !!g.cars.at, kinds(), F(g.cars.health)];
   });
 
@@ -96,8 +98,8 @@ export default async (page, shot, base, args) => {
   }
   if (part('parked')) {
     const r = await go('parked', async () => {
-      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(0.2); const q = slots(1).filter((q) => q.kind === 0 && q.size > 0.1 && q.pos.distanceTo(home[0]) > 8)[0]; if (!q) return 'none parked'; const d = level(q.fwd, q.pos); put(q.pos.clone().addScaledVector(d, -9), d, 24); key('KeyW', true); await run(0.5); const k = kinds(); window.hit = C.pile.cars.filter((c) => c.is === 'loose').at(-1); const lift = F(C.height(g.walker.on)); await run(0.4); key('KeyW', false);
-      const early = hit && F(hit.pos.distanceTo(q.pos)); return { k, lift, early, dents: hit && { ...hit.dents }, hp: F(C.at.hp) };
+      const g = andromeda, C = g.cars; put(home[0], home[1]); await run(0.2); const q = slots(1).filter((q) => q.kind === 0 && q.size > 0.1 && q.pos.distanceTo(home[0]) > 8)[0]; if (!q) return 'none parked'; const d = level(q.fwd, q.pos); put(q.pos.clone().addScaledVector(d, -9), d, 24); key('KeyW', true); window.track = []; await run(0.5, 1 / 30, () => track.push([F(C.at.pos.distanceTo(q.pos), 1), C.pile.near.length, C.at.body.y - C.pile.patch.to(q.pos, new V()).y])); const k = kinds(); window.hit = C.pile.cars.filter((c) => c.is === 'loose').at(-1); const lift = F(C.height(g.walker.on)); await run(0.4); key('KeyW', false);
+      const early = hit && F(hit.pos.distanceTo(q.pos)); return { k, lift, early, dents: hit && { ...hit.dents }, hp: F(C.at.hp), track: hit ? 0 : track.filter((_, i) => i % 3 === 0) };
     });
     await look('parked');
     const e = await go('parked, later', async () => { const c = window.hit; if (!c) return 'missed'; const t = await until(() => !c.body.awake, 15); return [t, c.is, F(c.pos.distanceTo(andromeda.cars.at.pos)), kinds()]; });

@@ -57,6 +57,8 @@ export default async (page, shot, base, args) => {
     };
     window.report = () => { const L = g.locals.city?.layout, l = L ? [...L.wrecks.values()].flat() : []; return { mode: g.mode, how: l.map((w) => w.how), last: l.at(-1), crash: g.crash && { how: g.crash.how, line: g.crash.line, fee: g.crash.fee }, hull: +g.deals.fitout.hull.toFixed(2), shield: Math.round(g.combat.shield), acts: g.havoc.show?.acts.size, saved: JSON.stringify(g.save.wrecks).length }; };
     g.start?.(true);
+    // This is about ships and houses. Whoever flies them would be in a cell by the second one: tools/law.mjs sees to that.
+    g.law.report = () => {};
     if (env.ship) { g.save.purse.ship = env.ship; g.refit(true); }
   }, { night: !!E.NIGHT, ship: E.SHIP });
   const go = async (name, fn, arg) => { const t = Date.now(); const r = await page.evaluate(fn, arg).catch((e) => { bad.push(`${name}: ${e.message.split('\n')[0]}`); return `FAILED ${e.message.split('\n')[0]}`; }); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
@@ -66,8 +68,8 @@ export default async (page, shot, base, args) => {
   /** Into something, and then the stills. */
   const crash = async (name, kind, pick, y, v, times) => {
     await go(`${name} over`, (k) => over(k), kind);
-    const found = await go(`${name} aim`, async ([pick, y, v, i]) => { const l = find(eval(pick)); for (const q of l.slice(i, i + 30)) { const far = aim(q, y < 1 ? q.H * y : y, 320, v); if (far) { window.goal = q; return { far, H: q.H, V: Math.round(q.V), n: q.n, kind: q.kind, speed: andromeda.flight.speed }; } } return null; }, [pick, y, v, +(E.IDX ?? 0)]);
-    if (!found) { want(`${name}: found one`, false); return null; }
+    const found = await go(`${name} aim`, async ([pick, y, v, i]) => { const l = find(eval(pick));  window.hopes = l.length; for (const q of l.slice(i, i + 30)) { const far = aim(q, y < 1 ? q.H * y : y, 320, v); if (far) { window.goal = q; return { far, H: q.H, V: Math.round(q.V), n: q.n, kind: q.kind, speed: andromeda.flight.speed }; } } return null; }, [pick, y, v, +(E.IDX ?? 0)]);
+    if (!found) { want(`${name}: found one`, false, await page.evaluate(() => window.hopes)); return null; }
     if (E.LOOK !== '0') await go('streets', async () => { const g = andromeda, f = g.flight, p = g.locals.city.body.toLocal(f.pos, new V()), u = f.vel.clone(), q = f.quat.clone(); await settle(); f.pos.copy(p).applyQuaternion(g.locals.city.body.quat).add(g.locals.city.body.pos); f.vel.copy(u); f.quat.copy(q); return [g.mode, Math.round(f.speed)]; });
     // Without help from the drive, which would rather not.
     const r = await go(`${name} hit`, async (v) => { const g = andromeda, f = g.flight, b = g.locals.city.body, inv = b.quat.clone().invert(), d = f.vel.clone().normalize().applyQuaternion(inv), q = inv.multiply(f.quat); const t = await until(() => g.mode === 'dead', 6, () => { if (g.mode === 'ship') { f.vel.copy(d).applyQuaternion(b.quat).multiplyScalar(v); f.quat.copy(b.quat).multiply(q); } }); return { t, ...report() }; }, v);
@@ -110,10 +112,10 @@ export default async (page, shot, base, args) => {
   function g_look() { return E.LOOK !== '0'; }
   if (part('safe')) for (const kind of ['city', 'world']) {
     const r = await go(`safe ${kind}`, async (kind) => {
-      const g = andromeda, f = g.flight; await over(kind); const m = g.locals.marks.find((m) => (kind === 'city' ? m.city : !m.city && !m.station && m.body.terrain?.cityWorld)), out = []; let least = 1;
+      const g = andromeda, f = g.flight; await over(kind); const ruins = report().how.length, m = g.locals.marks.find((m) => (kind === 'city' ? m.city : !m.city && !m.station && m.body.terrain?.cityWorld)), out = []; let least = 1;
       const watch = () => { least = Math.min(least, g.deals.fitout.hull); if (g.mode === 'dead') throw new Error('crashed'); };
       for (const how of ['appear', 'warp']) { g.travel(m.key, how); out.push([how, await until(() => g.mode === 'ship' && f.mode === 'landed', 140, watch), f.mode]); f.takeoff(); await run(9, 1 / 30, watch); out.push(['up', f.mode, Math.round(f.clear)]); f.toggleLanding(); out.push(['down', await until(() => f.mode === 'landed', 60, watch)]); }
-      return { out, least, ...report() };
+      const now = report(); return { out, least, ...now, how: now.how.slice(ruins) };
     }, kind);
     want(`coming and going by itself is safe, ${kind}`, r.least === 1 && r.how.length === 0 && r.mode === 'ship', r);
   }

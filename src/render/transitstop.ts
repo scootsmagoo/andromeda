@@ -1,15 +1,17 @@
 import type { Rgb } from '../core/math';
+import type { Purpose } from '../universe/character';
 import type { HullStyle } from '../universe/civ';
 import { MAKES, floorOf, type Line } from '../universe/transit';
 import { topAt, works, type Works } from '../universe/transitworks';
 import { Mat, Soup } from './streetkit';
 import { list, slabBox } from './transitcar';
+import { dress } from './transitdress';
 import type { Taste, TransitSheet } from './transitsheet';
 
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], CAUTION: Rgb = [0.62, 0.45, 0.06];
 const dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
 
-export interface StopLook { station: number; line: Line; W: Works; H: number; style: HullStyle; T: Taste; S: TransitSheet; /** What the people next door would hang up: cloth, and lamps. */ cloth: Rgb; lamp: Rgb | null }
+export interface StopLook { station: number; line: Line; W: Works; H: number; style: HullStyle; T: Taste; S: TransitSheet; /** What the people next door would hang up: cloth, and lamps. */ cloth: Rgb; lamp: Rgb | null; /** What the town is for. */ purpose: Purpose }
 
 /** One platform with all that stands on it, in its own axes, a piece at a time. Lifts move, and are made apart: `cage`. */
 export function* platform(s: Soup, q: StopLook): Generator<void, void> {
@@ -70,7 +72,8 @@ export function* platform(s: Soup, q: StopLook): Generator<void, void> {
   yield;
   const [cx, cy, cz] = W.chart; metal(); slabBox(s, cx + 0.015, cx + 0.06, cy - 1.06, cy + 1.06, cz - 0.44, cz + 0.44); list(s, S, line, cx, cy, cz, 0.4, Math.PI / 2, line.stops.indexOf(q.station));
   // A tall sign for finding it by, where one comes in off the street.
-  if (H > 3) { const [wx, wz] = W.way, x = wx + (line.mode === 'rail' ? 1.25 : 1.35), z = line.mode === 'rail' ? wz - 0.6 : 0, y = -H; metal(); s.rod(x, y - 1, z, x, y + 3.6, z, 0.06, 0.05, 6); s.use(Mat.Metal, dim(C, 0.8)); slabBox(s, x - 0.05, x + 0.05, y + 2.9, y + 3.7, z - 0.4, z + 0.4); s.use(Mat.Lamp, C, C, 2.2); for (const e of [-0.056, 0.056]) s.quad(x + e, y + 2.96, z - 0.34, x + e, y + 2.96, z + 0.34, x + e, y + 3.64, z + 0.34, x + e, y + 3.64, z - 0.34); s.use(Mat.Lamp, [1, 1, 0.95], C, 2.2); for (const e of [-0.06, 0.06]) for (const [u, v, a, b] of [[-0.18, 0.18, 0.2, 0.3], [-0.18, 0.18, 0.4, 0.5], [-0.2, -0.12, 0.12, 0.6], [0.12, 0.2, 0.12, 0.6]] as const) s.quad(x + e, y + 2.96 + a, z + u, x + e, y + 2.96 + a, z + v, x + e, y + 2.96 + b, z + v, x + e, y + 2.96 + b, z + u); }
+  if (H > 3) { const [wx, wz] = W.way, x = wx + (line.mode === 'rail' ? 1.8 : 1.35), z = line.mode === 'rail' ? wz - 0.6 : 0, y = -H; metal(); s.rod(x, y - 1, z, x, y + 3.6, z, 0.06, 0.05, 6); s.use(Mat.Metal, dim(C, 0.8)); slabBox(s, x - 0.05, x + 0.05, y + 2.9, y + 3.7, z - 0.4, z + 0.4); s.use(Mat.Lamp, C, C, 2.2); for (const e of [-0.056, 0.056]) s.quad(x + e, y + 2.96, z - 0.34, x + e, y + 2.96, z + 0.34, x + e, y + 3.64, z + 0.34, x + e, y + 3.64, z - 0.34); s.use(Mat.Lamp, [1, 1, 0.95], C, 2.2); for (const e of [-0.06, 0.06]) for (const [u, v, a, b] of [[-0.18, 0.18, 0.2, 0.3], [-0.18, 0.18, 0.4, 0.5], [-0.2, -0.12, 0.12, 0.6], [0.12, 0.2, 0.12, 0.6]] as const) s.quad(x + e, y + 2.96 + a, z + u, x + e, y + 2.96 + a, z + v, x + e, y + 2.96 + b, z + v, x + e, y + 2.96 + b, z + u); }
+  yield* dress(s, q, q.purpose);
 }
 
 /** The roof over a platform, as these people build one, with lamps on the underside. */

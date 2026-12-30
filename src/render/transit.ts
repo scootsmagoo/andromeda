@@ -39,7 +39,7 @@ interface Rig { car: (THREE.BufferGeometry | null)[]; door: THREE.BufferGeometry
 /** One network as drawn: its sheet, its tracks by the piece, the platforms near by, and every carriage on it. */
 class NetLook {
   readonly group = new THREE.Group();
-  private sheet: TransitSheet; private near: THREE.MeshStandardMaterial; private far: THREE.MeshStandardMaterial;
+  private sheet: TransitSheet; readonly near: THREE.MeshStandardMaterial; private far: THREE.MeshStandardMaterial;
   private pieces = new Map<string, Built>(); private stops = new Map<string, Built>(); private rigs = new Map<number, Rig>(); readonly poles = new Map<number, Mast[]>();
   private pool: { body: THREE.Mesh; door: THREE.Mesh }[] = []; private anchor = V().set(1e12, 0, 0);
   constructor(readonly net: Net, body: PlanetBody, private L: CityLayout, private style: HullStyle, kit: KitUniforms, small: boolean, private work: SlowWork) {
@@ -87,7 +87,7 @@ class NetLook {
   private *raise(b: Built, h: Halt): Generator<void, void> {
     const L = this.L, T = TASTE[this.style], [x, y] = besideOf(h.station, h.dir), o = L.block(h.station.face, x, y); yield; if (b.dead) return;
     const look = o ? L.look(o) : null, home = o && L.scheme(o).enclaves.some((e) => Math.abs(e.cx - x) + Math.abs(e.cy - y) < 3), s = new Soup();
-    for (const _ of platform(s, { station: h.station.id, line: h.line, W: h.W, H: h.H, style: this.style, T, S: this.sheet, cloth: look?.cloth[0] ?? h.line.colour, lamp: home && look ? look.neon[0] ?? null : null })) { if (b.dead) return; yield; }
+    for (const _ of platform(s, { station: h.station.id, line: h.line, W: h.W, H: h.H, style: this.style, T, S: this.sheet, cloth: look?.cloth[0] ?? h.line.colour, lamp: home && look ? look.neon[0] ?? null : null, purpose: o ? L.scheme(o).purpose : 'harbour' })) { if (b.dead) return; yield; }
     this.mesh(b, s, h.H + 40, this.near, true);
     h.W.shafts.forEach((_, i) => { const m = this.mesh(b, cage(h.W, i, T, h.line.colour), 8, this.near, false); if (m) b.cages.push(m); });
   }
@@ -123,6 +123,8 @@ export class TransitLook {
     this.work.run(3);
     for (const k of this.nets.values()) k.update(f, time, coaches);
   }
+  /** What a network's platforms are painted with, for things put on them. */
+  matOf(n: Net): THREE.Material | null { return this.nets.get(n)?.near ?? null; }
   /** Those worked out so far. */
   mastsOf(n: Net, l: Line): readonly Mast[] { return this.nets.get(n)?.poles.get(l.id) ?? []; }
   dispose() { for (const k of this.nets.values()) k.dispose(); this.nets.clear(); }

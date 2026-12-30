@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { City } from '../../src/render/city';
 import { CivicLives } from '../../src/game/towns/civic-live/stand';
+import { TransitLook, haltOf, type Halt } from '../../src/render/transit';
 import type { PlanetBody } from '../../src/render/planet';
 import { World } from '../../src/render/world';
 import type { Quality } from '../../src/render/pipeline';
@@ -10,14 +11,16 @@ import { starsNear } from '../../src/universe/galaxy';
 import { generateSystem } from '../../src/universe/system';
 import { CityLayout } from '../../src/universe/citylayout';
 import { Terrain } from '../../src/universe/terrain';
+import { netsNear, type Net } from '../../src/universe/transit';
 
 const V = THREE.Vector3;
 const W = new World(document.getElementById('view') as HTMLCanvasElement, (new URLSearchParams(location.search).get('q') ?? 'low') as Quality);
 W.autoScale = false;
-let body: PlanetBody, city: City, lives: CivicLives, time = 100;
+let body: PlanetBody, city: City, lives: CivicLives, time = 100, rails: { look: TransitLook; nets: Net[]; halts: Halt[] } | null = null;
 const near = new V();
 const focus = new V(), quat = new THREE.Quaternion(), eye = new V();
 const use = (star: Parameters<World['loadSystem']>[0], id: number) => {
+  rails?.look.dispose(); rails = null;
   if (city) { lives.clear(); city.dispose(); }
   W.loadSystem(star);
   W.spinPlanets(time);
@@ -61,6 +64,16 @@ const dev = {
       }
     }
     return null;
+  },
+  /** Puts the tracks and platforms in, without anything running on them, and says what there is. */
+  stops(face: number, cx: number, cy: number) {
+    const L = city.layout, nets = netsNear(L, face, cx, cy, 7).filter((n) => n.lines.length), halts = nets.flatMap((n) => n.lines.flatMap((l) => l.calls.map((_, i) => haltOf(L, n, l, i)))); rails?.look.dispose(); rails = { look: new TransitLook(body, L, L.style, city.kit, false), nets, halts };
+    return halts.map((h, i) => ({ i, mode: h.line.mode, name: h.station.name, H: h.H, p: h.pos.toArray() }));
+  },
+  /** Camera in the axes of a platform: across, up from its floor, back along it. */
+  atStop(i: number, from: readonly number[], to: readonly number[]) {
+    const h = rails!.halts[i]!, p = (v: readonly number[]) => h.pos.clone().addScaledVector(h.x, v[0]!).addScaledVector(h.y, v[1]!).addScaledVector(h.z, v[2]!), a = p(from), b = p(to), R = body.def.radius;
+    dev.between(a, a.length() - R, b, b.length() - R);
   },
   /** Camera at a spot of a block, metres along its streets and up from the ground there, looking at another. */
   inBlock(face: number, cx: number, cy: number, from: readonly number[], to: readonly number[]) {
@@ -109,9 +122,10 @@ const dev = {
     do {
       W.place(eye, quat, eye, 0);
       city.update(0.016, time, focus); lives.update(0.016, time, body.toLocal(focus, near), city);
+      if (rails) { for (const h of rails.halts) h.d = h.pos.distanceTo(near); rails.look.update(near, time, rails.nets, rails.halts, [], k === 0); }
       await new Promise((r) => setTimeout(r, 15));
       k++;
-    } while ((W.pool.pending || city.busy || lives.busy || k < 5) && performance.now() - t0 < maxWait);
+    } while ((W.pool.pending || city.busy || lives.busy || rails?.look.busy || k < 5) && performance.now() - t0 < maxWait);
     W.time = time;
     W.place(eye, quat, eye, 0);
     // Slow things, doors and shutters, are given half a minute to finish.

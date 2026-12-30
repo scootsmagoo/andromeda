@@ -26,7 +26,7 @@ const great: CivicForm = {
     for (const s of [-1, 1]) { p.lamp(s * 4.4, (z + R + D) / 2, 0.09, (D - z - R) / 2 - 1.5, 0.05, 0.11, A); for (let y = z + R + 11; y < D - 2; y += 8) { p.next(); p.c(A).box(s * 6.4, y, 0.55, 0.55, 0, 3.4, S.Slab); } }
     // The house, its roof, the stair up to it.
     p.next(); p.c(A).drum(0, z, R, 0, H - 0.6, S.Slab); p.c(c.metal).drum(0, z, R + 0.7, H - 0.6, H, S.Stone); p.lamp(0, z, R + 0.75, R + 0.75, H - 0.4, H - 0.22, A, 20); p.c(c.metal).drum(0, z, R + 0.5, 0, 0.7, S.Metal);
-    p.climb(z, 2, R + 10.4, R - 0.4, 0, H, c.pale); for (const s of [-1, 1]) p.stone(R + 4.6, z + s * 2.25, 5.6, 0.25, 0, H * 0.5 + 0.8, c.metal);
+    p.climb(z, 2, R + 11.8, R + 1.3, 0, H, c.pale); p.stone(R + 0.6, z, 0.75, 2, 0, H, c.pale); for (const s of [-1, 1]) p.stone(R + 6, z + s * 2.25, 5.6, 0.25, 0, H * 0.5 + 0.8, c.metal);
     p.c(B).drum(0, z, 9.6, H, H + 5.4, S.Slab, 0.94, 8); p.c(c.metal).drum(0, z, 9.9, H + 5.4, H + 6, S.Metal, 1, 8);
     // The mast: a black heart with the pulses climbing it, four legs, three round decks.
     const base = H + 6; p.next(); p.c(A).box(0, z, 3.2, 3.2, base, q.decks[2]!, S.Slab, 0.62); p.c(B).box(0, z, 1.66, 1.66, q.decks[2]!, 190, S.Slab, 0.5); p.c(c.metal).drum(0, z, 0.6, 190, q.top, S.Metal, 0.25, 8);

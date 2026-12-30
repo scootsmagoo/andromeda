@@ -7,11 +7,13 @@ import type { CivicForm } from './index';
 const S = Skin;
 export const EMBER: Rgb = [1, 0.55, 0.18];
 const LEAVES: readonly Rgb[] = [[0.08, 0.15, 0.035], [0.12, 0.17, 0.04], [0.06, 0.13, 0.05]];
+/** Steep, but a foot still finds the next one: any shallower and the mountain would not fit its block. */
+const STEP = 0.54;
 /** One small house on the mountain, for one people: where, which way it looks, whose. */
 export interface Chapel { x: number; z: number; y: number; a: number; who: PeopleId; half: number }
-/** The Thousand Steps (there are ninety): a mountain in tiers, stairs up its front and its back, a chapel for each of the eight peoples, and a fire on top that nobody has let go out. */
+/** The Thousand Steps (there are seventy-eight): a mountain in tiers, stairs up its front and its back, a chapel for each of the eight peoples, and a fire on top that nobody has let go out. */
 export function steps(o: Block) {
-  const { W, D } = lotOf(o), back = 8.6, up = RISE * 15, run = 6.95, B = Math.min(W - 9.4, D - run - 1), n = Math.max(3, Math.min(6, Math.floor((B - 18.5) / back) + 1)), half = Array.from({ length: n }, (_, i) => B - i * back), top = n * up, chapels: Chapel[] = [];
+  const { W, D } = lotOf(o), back = 8.6, up = STEP * 13, run = 6.95, B = Math.min(W - 9.4, D - run - 1), n = Math.max(3, Math.min(6, Math.floor((B - 18.5) / back) + 1)), half = Array.from({ length: n }, (_, i) => B - i * back), top = n * up, chapels: Chapel[] = [];
   PEOPLE_IDS.forEach((who, i) => { const t = i < 4 ? Math.min(1, n - 2) : Math.min(3, n - 2), h = half[t]! - 4.5, sx = i % 2 ? 1 : -1, sz = i % 4 < 2 ? 1 : -1, off = i >= 4 && t === Math.min(1, n - 2) ? 13 : 0; chapels.push({ x: sx * (h - off), z: sz * h, y: (t + 1) * up, a: sz > 0 ? 0 : Math.PI, who, half: 2.8 }); });
   return { W, D, B, n, half, back, up, run, top, wide: 9, rear: 5, chapels, hall: 11.4, sill: top + RISE * 2, bell: { x: 0, z: half[n - 1]! - 3.4, y: top + 4.6 } };
 }
@@ -38,7 +40,7 @@ const great: CivicForm = {
       // Light under every ledge, the whole way round, so that the mountain is drawn in lines after dark.
       for (const s of [-1, 1]) { p.lamp(0, s * (h + 0.06), h - 0.5, 0.06, t - 0.98, t - 0.84, EMBER); p.lamp(s * (h + 0.06), 0, 0.06, h - 0.5, t - 0.98, t - 0.84, EMBER); }
       // Stairs, front and back, each flight ending on its own ledge; walls to them with a bowl of fire on every landing.
-      p.next(); p.flight(0, wide, h + run, h + 0.3, y, t, c.pale, y); p.flight(0, rear, -h - run, -h - 0.3, y, t, c.pale, y);
+      p.next(); p.flight(0, wide, h + run, h + 0.6, y, t, c.pale, y, STEP); p.flight(0, rear, -h - run, -h - 0.6, y, t, c.pale, y, STEP); p.stone(0, h + 0.45, wide, 0.16, y, t, c.pale); p.stone(0, -h - 0.45, rear, 0.16, y, t, c.pale);
       for (const s of [-1, 1]) {
         p.stone(s * (wide + 0.7), h + run / 2 - 1.2, 0.7, run / 2 - 1.2, y, y + up * 0.5, tone); p.stone(s * (wide + 0.7), h + 1.8, 0.7, 1.4, y, t + 0.2, tone); p.stone(s * (rear + 0.6), -h - run / 2, 0.6, run / 2 - 0.3, y, y + up * 0.62, tone);
         p.stone(s * (wide + 0.7), h + run - 1.1, 1, 1, y, y + 2.1, c.pale); p.stone(s * (wide + 0.7), h + run - 1.1, 1.25, 1.25, y + 2.1, y + 2.4, c.pale);

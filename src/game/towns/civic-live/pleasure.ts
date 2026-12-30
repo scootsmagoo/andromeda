@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Rgb } from '../../../core/math';
 import { beams, motes, type Lamp } from '../../../render/civic/live';
-import { Mat } from '../../../render/streetkit';
+import { Mat, type Soup } from '../../../render/streetkit';
 import type { PlanetBody } from '../../../render/planet';
 import { DRESS, dim, mix } from '../../../universe/civic/lay';
 import { NEON, ROW, bowl, house, seats } from '../../../universe/civic/pleasure';
@@ -14,10 +14,10 @@ class Bowl extends Standing {
   private q;
   constructor(body: PlanetBody, c: Ctx, o: Block) {
     super(body, c, o); const q = (this.q = bowl(o)), style = this.w.city.layout.style, D = DRESS[style], [A, B, bulb] = NEON[style], cloth = this.w.city.layout.look(o).cloth, step = 6.2832 / q.gates, { r0, rows, r1, top, z, gate, head } = q, seg = 120;
-    this.soup((g) => {
+    const sector = (g: Soup, from: number, to: number) => {
       const ring = (ra: number, ya: number, rb: number, yb: number, a0: number, a1: number) => { const ca = Math.cos(a0), sa = Math.sin(a0), cb = Math.cos(a1), sb = Math.sin(a1); g.quad(ca * ra, ya, z + sa * ra, cb * ra, ya, z + sb * ra, cb * rb, yb, z + sb * rb, ca * rb, yb, z + sa * rb); };
       const seat = [cloth[0]!, cloth[1 % cloth.length]!, mix(D.dark, [0, 0, 0], 0.3)].map((t) => dim(t, 0.6));
-      for (let i = 0; i < seg; i++) {
+      for (let i = from; i < to; i++) {
         // Aisles every tenth part of a quarter; a wedge between two of them has seats of one colour.
         const a0 = (i / seg) * 6.2832, a1 = ((i + 1) / seg) * 6.2832, m = (a0 + a1) / 2, aisle = i % 5 === 0, tone = seat[Math.floor(i / 5) % 3]!, off = m - step / 2, d = off - Math.round(off / step) * step;
         for (let k = 0; k < rows; k++) {
@@ -31,12 +31,15 @@ class Bowl extends Standing {
         // Rings let into the field.
         for (const [r, w, k] of [[r0 - 1.6, 0.09, A], [r0 - 4.4, 0.05, B], [11, 0.07, A]] as const) { g.use(Mat.Lamp, k, k, 2.6); ring(r, 0.115, r + w, 0.115, a0, a1); }
       }
+    };
+    this.slow([...Array.from({ length: 20 }, (_, i) => (g: Soup) => sector(g, i * 6, i * 6 + 6)), (g) => {
       // Ways out under the seats: two walls and a lid.
       for (let i = 0; i < q.gates; i++) { const a = (i + 0.5) * step, c = Math.cos(a), s = Math.sin(a), P = (r: number, e: number, y: number) => [c * r - s * e, y, z + s * r + c * e] as const, rl = r0 + (Math.ceil(head / ROW.up) - 1) * ROW.deep; for (const e of [-1, 1]) { const w = gate + 0.02; g.use(Mat.Plain, D.dark); g.quad(...P(r0, e * w, ROW.up), ...P(rl, e * w, head + 0.5), ...P(rl, e * w, 0), ...P(r0, e * w, 0)); g.quad(...P(rl, e * w, head + 0.5), ...P(q.R + 1, e * w, head + 0.5), ...P(q.R + 1, e * w, 0), ...P(rl, e * w, 0)); g.use(Mat.Lamp, e > 0 ? A : B, bulb, 4); g.rod(...P(rl, e * (w - 0.08), 2.6), ...P(q.R + 1, e * (w - 0.08), 2.6), 0.05, undefined, 4); g.rod(...P(r0 + 2, e * (w - 0.08), 0.12), ...P(q.R + 1, e * (w - 0.08), 0.12), 0.04, undefined, 4); } g.use(Mat.Plain, D.dark); g.quad(...P(rl, -gate, head), ...P(q.R + 1, -gate, head), ...P(q.R + 1, gate, head), ...P(rl, gate, head)); g.use(Mat.Plain, D.pale); g.quad(...P(rl, -gate - 0.3, head + 0.7), ...P(rl, gate + 0.3, head + 0.7), ...P(rl, gate + 0.3, head - 0.1), ...P(rl, -gate - 0.3, head - 0.1)); }
+    }, (g) => {
       // Shades: long sails from the wall in to a ring of cable, and the wires that hold the picture up.
       const k = q.cube, H = k.t + 14; for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832, b = ((i + 0.8) / 40) * 6.2832, m = (a + b) / 2, h = top + 10.5 + 2 * Math.sin(m * 4 + 0.6), y = top + 8.5, ri = r0 + rows * ROW.deep * 0.42, ro = q.R - 1; g.use(Mat.Cloth, i % 2 ? cloth[0]! : [0.75, 0.73, 0.7], cloth[1 % cloth.length]!, 0.15); const P = (r: number, t: number, yy: number) => [Math.cos(t) * r, yy, z + Math.sin(t) * r] as const, rm = (ri + ro) / 2, ym = (y + h) / 2 - 1.1; g.quad(...P(ro, a, h), ...P(ro, b, h), ...P(rm, b, ym), ...P(rm, a, ym)); g.quad(...P(rm, a, ym), ...P(rm, b, ym), ...P(ri, b, y), ...P(ri, a, y)); g.use(Mat.Metal, D.metal); g.rod(...P(ri, a, y), ...P(ri, a + 0.157, y), 0.09, undefined, 4); g.use(Mat.Lamp, i % 2 ? A : B, bulb, 6); g.egg(...P(ri, m, y - 0.35), 0.24, 0.24, 0.24, 6, 4); }
       for (let i = 0; i < q.gates; i++) { const a = i * step + (i % 2 ? 0.09 : -0.09), x = Math.cos(a) * (q.R + 1.2), y = z + Math.sin(a) * (q.R + 1.2), s = k.h * 0.95; g.use(Mat.Metal, [0.1, 0.1, 0.11]); g.rod(x, H - 1, y, Math.max(-s, Math.min(s, x * 0.3)), k.t + 0.8, z + Math.max(-s, Math.min(s, (y - z) * 0.3)), 0.09, undefined, 4); g.rod(x, H - 3, y, Math.cos(a) * (r0 + rows * ROW.deep * 0.42), top + 8.5, z + Math.sin(a) * (r0 + rows * ROW.deep * 0.42), 0.06, undefined, 3); }
-    });
+    }]);
     // The show: some hundreds of lights that agree on a shape, keep it a while, and think of another.
     const a: number[][] = [], b: number[][] = []; for (let i = 0; i < 620; i++) { a.push([i, (i + 0.5) / 620, (i * 0.618034) % 1, 0]); b.push([0, 0, 0, 0]); }
     motes(this.group, this.w, a, b, `float n = aA.x, u = aA.y, g = aA.z * 6.2832, e = t / 11.0, m = smoothstep(0.62, 1.0, fract(e)), e0 = floor(e), sp = t * 0.35; vec3 q[2];
@@ -57,6 +60,12 @@ class Bowl extends Standing {
     beams(this.group, this.w, L);
   }
   private here(p: THREE.Vector3) { if (!this.near(p)) return null; const { x, z } = this.plot; return seats(this.q, x, z - this.q.z); }
+  /** The mass of the stands: out through the side of the way one is in, or back toward the field. */
+  collide(p: THREE.Vector3, rad: number) {
+    const s = this.here(p); if (!s || !s.h || this.plot.y > s.h - 0.7) return; const { q } = this, { x, y } = this.plot, z = this.plot.z - q.z, r = Math.hypot(x, z), step = 6.2832 / q.gates, a = Math.atan2(z, x), m = (Math.round((a - step / 2) / step) + 0.5) * step, c = Math.cos(m), e = Math.sin(m), side = z * c - x * e, along = x * c + z * e;
+    if (y > q.head - 0.6 || Math.abs(side) > q.gate + 0.7) { const to = Math.max(0, q.r0 + Math.floor((y + 0.65) / ROW.up) * ROW.deep - rad); if (to < r) this.plot.out((x / r) * to, y, (z / r) * to + q.z, p); return; }
+    const w = q.gate - rad; if (Math.abs(side) > w) { const t = Math.sign(side) * w; this.plot.out(along * c - t * e, y, along * e + t * c + q.z, p); }
+  }
   override floor(p: THREE.Vector3): number { const s = this.here(p); if (!s) return -Infinity; const y = this.plot.y, f = this.plot.floor(); return Math.max(f, s.h && y > s.h - 0.7 && !(s.way && s.h < this.q.head) ? s.h : -Infinity) + this.o.ground; }
   override ceiling(p: THREE.Vector3): number { const s = this.here(p); if (!s) return Infinity; const f = this.plot.ceiling(); return Math.min(f, s.h >= this.q.head && this.plot.y < s.h - 0.7 ? this.q.head : Infinity) + this.o.ground; }
   override blocked(p: THREE.Vector3): boolean {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { spend } from '../../../core/spare';
 import type { PlanetBody } from '../../../render/planet';
 import { Works, put, seatOf } from '../../../render/civic/live';
 import { Soup } from '../../../render/streetkit';
@@ -42,16 +43,23 @@ export abstract class Standing implements Layer {
     this.plot = new Plot(o, body.def.radius); this.w = new Works(body, c.city!, c.world.tex.detail);
     this.group.matrixAutoUpdate = false; this.group.matrix.copy(seatOf(o, body.def.radius, this.plot.lot.x, this.plot.lot.z)); body.group.add(this.group);
   }
+  private jobs: (() => void)[] = [];
+  get busy() { return this.jobs.length > 0; }
+  private work = () => { this.jobs.shift()!(); return !this.jobs.length; };
+  /** The same as `soup`, for a big one: its parts are made a few milliseconds a frame, and it is seen when the last is done. */
+  protected slow(parts: readonly ((g: Soup) => void)[], r = 200) { let s: Soup | null = new Soup(); s.block(0, 0, 0, [1, 0, 0], [0, 0, 1], [0, 1, 0]); for (const p of parts) this.jobs.push(() => p(s!)); this.jobs.push(() => { const g = s!.build(r); s = null; if (g) { const m = put(this.group, this.w.own(g), this.w.street()); m.castShadow = m.receiveShadow = true; } }); }
+  /** Something else to be done when there is time. */
+  protected later(f: () => void) { this.jobs.push(f); }
   /** Makes one mesh out of street stuff, seen from far off. `at` turns the soup's frame into the group's. */
   protected soup(fill: (g: Soup) => void, to: THREE.Object3D = this.group, r = 200): THREE.Mesh | null { const s = new Soup(); s.block(0, 0, 0, [1, 0, 0], [0, 0, 1], [0, 1, 0]); fill(s); const g = s.build(r); if (!g) return null; const m = put(to, this.w.own(g), this.w.street()); m.castShadow = m.receiveShadow = true; return m; }
   protected near(p: THREE.Vector3) { return this.plot.at(p); }
   update(dt: number, c: Ctx) {
-    this.t += dt; SUN.copy(this.body.sunDir).applyQuaternion(Q.copy(this.body.quat).invert()); const { dir } = this.o, dark = -(dir[0] * SUN.x + dir[1] * SUN.y + dir[2] * SUN.z);
+    if (this.jobs.length) spend(3, this.work); this.t += dt; SUN.copy(this.body.sunDir).applyQuaternion(Q.copy(this.body.quat).invert()); const { dir } = this.o, dark = -(dir[0] * SUN.x + dir[1] * SUN.y + dir[2] * SUN.z);
     this.w.u.uTime.value = (this.t + (this.o.key % 977)) % 3600; this.w.u.uNight.value = THREE.MathUtils.smoothstep(dark, -0.12, 0.05); this.move(dt, c);
   }
   get night() { return this.w.u.uNight.value; }
   protected move(_dt: number, _c: Ctx) {}
-  dispose() { this.group.removeFromParent(); this.group.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).geometry.dispose(); }); this.w.dispose(); }
+  dispose() { this.jobs.length = 0; this.group.removeFromParent(); this.group.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).geometry.dispose(); }); this.w.dispose(); }
   floor(p: THREE.Vector3): number { return this.near(p) ? this.plot.floor() + this.o.ground : -Infinity; }
   ceiling(p: THREE.Vector3): number { return this.near(p) ? this.plot.ceiling() + this.o.ground : Infinity; }
   blocked(p: THREE.Vector3): boolean { return this.near(p) && this.plot.blocked(); }

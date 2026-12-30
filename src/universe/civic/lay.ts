@@ -48,14 +48,14 @@ export class Lay extends Pen {
   stone(x: number, z: number, hx: number, hz: number, b: number, t: number, tone: Rgb = this.d.stone, taper = 1) { this.c(tone).box(x, z, hx, hz, b, t, Skin.Stone, taper); }
   lamp(x: number, z: number, hx: number, hz: number, b: number, t: number, tone: Rgb = this.d.glow, n = 4) { this.c(tone).add(x, z, hx, hz, b, t, n, 1, Skin.Lamp); }
   /** Steps along z from (z0, y0) to (z1, y1), whichever way that is; every one goes down to `b`. */
-  flight(x: number, hx: number, z0: number, z1: number, y0: number, y1: number, tone: Rgb = this.d.pale, b = 0) {
-    const n = Math.max(1, Math.ceil((y1 - y0) / RISE - 1e-6));
+  flight(x: number, hx: number, z0: number, z1: number, y0: number, y1: number, tone: Rgb = this.d.pale, b = 0, rise = RISE) {
+    const n = Math.max(1, Math.ceil((y1 - y0) / rise - 1e-6));
     this.c(tone);
     for (let i = 0; i < n; i++) { const a = z0 + ((z1 - z0) * i) / n, e = z0 + ((z1 - z0) * (i + 1)) / n; this.box(x, (a + e) / 2, hx, Math.abs(e - a) / 2 + 0.01, b, y0 + ((y1 - y0) * (i + 1)) / n, Skin.Stone); }
   }
   /** The same along x. */
-  climb(z: number, hz: number, x0: number, x1: number, y0: number, y1: number, tone: Rgb = this.d.pale, b = 0) {
-    const n = Math.max(1, Math.ceil((y1 - y0) / RISE - 1e-6));
+  climb(z: number, hz: number, x0: number, x1: number, y0: number, y1: number, tone: Rgb = this.d.pale, b = 0, rise = RISE) {
+    const n = Math.max(1, Math.ceil((y1 - y0) / rise - 1e-6));
     this.c(tone);
     for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * i) / n, e = x0 + ((x1 - x0) * (i + 1)) / n; this.box((a + e) / 2, z, Math.abs(e - a) / 2 + 0.01, hz, b, y0 + ((y1 - y0) * (i + 1)) / n, Skin.Stone); }
   }

@@ -7,13 +7,15 @@ import { HIGH, POSTS, bank, furniture, pave, pierKit, postKit, railKit, roadMate
 import type { PlanetBody } from '../../render/planet';
 import { Floating, Glints, Kit, hullUniforms, livery } from '../../render/stationkit';
 import { FACTIONS } from '../../universe/civ';
-import { Country, LAND_KINDS, STEP, onLeg, type LandKind, type Leg, type Lot } from '../../universe/outskirts';
-import { Sites, type Site } from '../../universe/sites';
+import { LAND_KINDS, type Country, STEP, onLeg, type LandKind, type Leg, type Lot } from '../../universe/outskirts';
 import type { Quarry } from '../munitions';
-import type { Act, Ctx, Layer, Sight } from '../field';
-import { PLACES } from '../places';
+import { spotKey, type Act, type Ctx, type Layer, type Sight } from '../field';
+import { countryOf } from '../countryside';
+import { spotOf } from '../../universe/countryfind';
+import type { Spot } from '../../universe/finder';
 import { LandPlace, LotPlace, asSite, type Host } from './outskirts-lot';
 import { Hamlet, Stray, WayStation, takerOf, troubleOf } from './outskirts-hamlet';
+import { moonful } from './outskirts-moons';
 import { wonder } from './outskirts-wonders';
 
 type V3 = THREE.Vector3;
@@ -24,7 +26,7 @@ const LAY = 2600, LIFT = 3600, BUILD = 620, DROP = 900, TALL = 1500, MARKS = 3, 
 /** Seen from a long way off, and so built from a long way off. */
 const HIGHS: ReadonlySet<string> = new Set(['wind', 'relay', 'driver', 'harvester', 'hulks']);
 /** What each is, in two words, once anybody has seen it. */
-const ONE: Record<Lot['kind'], string> = { farm: 'Farm', glass: 'Glasshouses', wind: 'Wind turbines', solar: 'Solar field', quarry: 'Quarry', hulks: 'Breakers’ yard', yard: 'Container yard', vines: 'Vineyard', villa: 'Villa', relay: 'Relay mast', wayside: 'Wayside shrine', scopes: 'Observatory', stop: 'Way station', hamlet: 'Hamlet', icerig: 'Ice rig', tubes: 'Lava tube colony', harvester: 'Helium harvester', landing: 'First landing', driver: 'Mass driver', crystals: 'Crystal forest', dunes: 'Singing dunes', waves: 'Frozen waves' };
+const ONE: Record<Lot['kind'], string> = { farm: 'Farm', glass: 'Glasshouses', wind: 'Wind turbines', solar: 'Solar field', quarry: 'Quarry', hulks: 'Breakers’ yard', yard: 'Container yard', vines: 'Vineyard', villa: 'Villa', relay: 'Relay mast', wayside: 'Wayside shrine', scopes: 'Observatory', stop: 'Way station', hamlet: 'Hamlet', icerig: 'Ice rig', tubes: 'Lava tube colony', harvester: 'Helium harvester', landing: 'First landing', driver: 'Mass driver', crystals: 'Crystal forest', dunes: 'Singing dunes', waves: 'Frozen waves', leap: 'Leaping course', jets: 'Ice jets', strike: 'Fresh crater' };
 const INK = { road: '#ffd9a0', wild: '#b9e4ff', job: '#ffe27a' };
 
 /** One stretch of road, drawn: the ribbon, its posts, and whatever carries it over a dip. */
@@ -58,7 +60,7 @@ export class Outskirts implements Layer, Host {
 
   update(dt: number, c: Ctx) {
     const b = this.body; if (!b.terrain) return; this.wait -= dt;
-    if (this.wait <= 0) { this.wait = 0.5; const u = V().copy(c.near).normalize(); this.high = c.near.length() - this.R - Math.max(0, b.heightAt(u)); if (!this.open && this.high < 14e3) { this.open = true; this.stale = true; this.country = new Country(b.terrain, new Sites(b.terrain, Object.keys(PLACES) as Site['kind'][]), true); return; } if (this.ready && this.country.live) this.look(u); }
+    if (this.wait <= 0) { this.wait = 0.5; const u = V().copy(c.near).normalize(); this.high = c.near.length() - this.R - Math.max(0, b.heightAt(u)); if (!this.open && this.high < 14e3) { this.open = true; this.stale = true; this.country = countryOf(b); return; } if (this.ready && this.country.live) this.look(u); }
     if (!this.open || !this.country.live) return; if (!this.ready) { spend(2.5, () => (this.ready = !!this.country.survey.next().done)); return; }
     if (this.scanning) spend(2.5, () => { const n = this.scanning!.next(); if (!n.done) return false; this.near2 = n.value; this.scanning = null; this.errand(); return true; });
     else if (this.laying) spend(3, () => { const n = this.laying!.it.next(); if (!n.done) return false; this.laying = null; return true; });
@@ -82,7 +84,7 @@ export class Outskirts implements Layer, Host {
   private make(l: Lot): LotPlace {
     this.kit(); const b = this.body, c = this.c, of = this.strays.get(l.id); if (of) return new Stray(l, b, c, this, of);
     if (l.kind === 'hamlet') return new Hamlet(l, b, c, this, this.country.around(l.dir, NOTICE)); if (l.kind === 'stop') return new WayStation(l, b, c, this);
-    return LAND_KINDS.includes(l.kind as LandKind) ? new LandPlace(l, b, c, this) : wonder(l, b, c, this);
+    return LAND_KINDS.includes(l.kind as LandKind) ? new LandPlace(l, b, c, this) : moonful(l, b, c, this) ?? wonder(l, b, c, this);
   }
   private kit() {
     if (this.kits) return; const w = this.c.world, b = this.body, f = b.terrain!.cities[0], whole = (k: Kit) => { const g = k.build(), n = new Float32Array(k.nv * 4); for (let i = 3; i < n.length; i += 4) n[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(n, 4)); this.bin.push(g); return g; };
@@ -152,11 +154,14 @@ export class Outskirts implements Layer, Host {
   private off(l: Lot, feet: V3) { return a.copy(l.dir).multiplyScalar(this.R + l.h).distanceTo(feet); }
   sights(feet: V3): Sight[] {
     if (!this.ready || this.high > 3000) return []; const c = this.c, out: Sight[] = [], how = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`), id = this.body.def.id, busy = new Set(this.jobs.map((j) => j.l.id));
-    const put = (l: Lot, label: string, sub: string, css: string, d: number, job = false) => out.push({ key: `o${id}:${l.id}`, pos: V().copy(l.dir).multiplyScalar(this.R + l.h + 5 + l.radius * 0.1 + d * 0.012), label, sub, css, ...(job ? { job: true } : {}), edge: job || d < 700 });
+    const put = (l: Lot, label: string, sub: string, css: string, d: number, job = false) => out.push({ key: spotOf(l) ? spotKey(id, l.id) : `o${id}:${l.id}`, pos: V().copy(l.dir).multiplyScalar(this.R + l.h + 5 + l.radius * 0.1 + d * 0.012), label, sub, css, ...(job ? { job: true } : {}), edge: job || d < 700 });
     for (const j of this.jobs) { const d = this.off(j.l, feet); if (d > j.l.radius * 0.5 + 4) put(j.l, this.strays.has(j.l.id) ? 'A small fire' : j.l.name, `${j.what}, ${how(d)}`, INK.job, d, true); }
     let n = 0; for (const l of this.near2) { if (n >= MARKS) break; if (busy.has(l.id) || this.strays.has(l.id)) continue; const d = this.off(l, feet); if (d < l.radius * 0.8 || d > NOTICE) continue; if (d < l.radius + 170 && !c.has(asSite(l), 'seen')) c.done(asSite(l), 'seen'); const seen = c.has(asSite(l), 'seen'), plain = seen || d < 1500; n++; put(l, seen ? l.name : plain ? ONE[l.kind] : l.hint, `${seen ? `${ONE[l.kind]}, ` : ''}${how(d)}`, l.town ? INK.road : INK.wild, d); }
     return out;
   }
+
+  /** For the strip along the top, and for flying to: what is worth going to on purpose. */
+  listed(): readonly Spot[] { return this.ready && this.high < 30e3 ? this.near2.filter((l) => !this.strays.has(l.id)).map(spotOf).filter((s): s is Spot => !!s) : []; }
 
   private clear() { for (const [id, l] of this.lots) { this.c.touch.loose.clear(l); l.dispose(); this.lots.delete(id); } this.laying = null; const gone = new Set<unknown>(); for (const s of this.roads.values()) { if (s.bared) for (const q of s.plots) gone.add(q); s.dispose(this.body); } if (gone.size) this.body.cleared = this.body.cleared.filter((q) => !gone.has(q)); this.roads.clear(); }
   dispose() { this.clear(); this.scanning = null; if (this.float) this.c.world.fx.remove(this.float); for (const b of this.bin) b.dispose(); this.bin = []; this.kits = null; this.glints = null; }

@@ -5,7 +5,7 @@ import { cellsAround, tangents } from '../render/life-mesh';
 import { purposeOf, type Purpose } from './character';
 import { AVENUE, CityLayout } from './citylayout';
 import { FACTIONS } from './civ';
-import { faceDir } from './cubesphere';
+import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
 import { PEOPLES, PEOPLE_IDS, type PeopleId } from './peoples';
 import { SITE_CELL, Sites, explorable, type Site } from './sites';
@@ -24,7 +24,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Beside a road, on account of the town it leads to. */
 export type LandKind = 'farm' | 'glass' | 'wind' | 'solar' | 'quarry' | 'hulks' | 'yard' | 'vines' | 'villa' | 'relay' | 'wayside' | 'scopes';
 /** Out on their own. */
-export type WonderKind = 'icerig' | 'tubes' | 'harvester' | 'landing' | 'driver' | 'crystals' | 'dunes' | 'waves';
+export type WonderKind = 'icerig' | 'tubes' | 'harvester' | 'landing' | 'driver' | 'crystals' | 'dunes' | 'waves' | 'leap' | 'jets' | 'strike';
 export type LotKind = LandKind | 'stop' | 'hamlet' | WonderKind;
 
 export interface LotRule { hint: string; /** Metres from the middle to where it stops mattering. */ radius: number; /** Steepest ground it stands for. */ slope: number; name(r: Rng): string }
@@ -52,9 +52,12 @@ export const LOT: Record<LotKind, LotRule> = {
   crystals: { hint: 'Glittering', radius: 62, slope: 0.25, name: of('Glass Forest', 'Crystals', 'Prisms') },
   dunes: { hint: 'A low note', radius: 90, slope: 0.2, name: of('Singing Sands', 'Choir', 'Dunes') },
   waves: { hint: 'Frozen sea', radius: 84, slope: 0.16, name: of('Breakers', 'Frozen Waves', 'Standing Sea') },
+  leap: { hint: 'Hoops on poles', radius: 74, slope: 0.2, name: of('Leap', 'Long Jump', 'Bounds') },
+  jets: { hint: 'Something white, very tall', radius: 60, slope: 0.2, name: of('Jets', 'Fountains', 'Plumes') },
+  strike: { hint: 'A fresh scar', radius: 78, slope: 0.16, name: of('Crater', 'Scar', 'Strike') },
 };
 export const LAND_KINDS = ['farm', 'glass', 'wind', 'solar', 'quarry', 'hulks', 'yard', 'vines', 'villa', 'relay', 'wayside', 'scopes'] as const satisfies readonly LandKind[];
-export const WONDERS = ['icerig', 'tubes', 'harvester', 'landing', 'driver', 'crystals', 'dunes', 'waves'] as const satisfies readonly WonderKind[];
+export const WONDERS = ['icerig', 'tubes', 'harvester', 'landing', 'driver', 'crystals', 'dunes', 'waves', 'leap', 'jets', 'strike'] as const satisfies readonly WonderKind[];
 
 /** What stands about outside a town of each sort. */
 export const LAND: Record<Purpose, Partial<Record<LandKind, number>>> = {
@@ -77,14 +80,14 @@ export function suits(k: LandKind, d: PlanetDef): number {
     default: return 1;
   }
 }
-/** What turns up away from everybody, by the sort of world. The rail wants somewhere without much pull or any air. */
+/** What turns up away from everybody, by the sort of world. The rail wants somewhere without much pull or any air, and so do the last three: they are what an airless moon has that nobody else does. */
 const WILD: Partial<Record<PlanetType, Partial<Record<WonderKind, number>>>> = {
-  barren: { tubes: 1.6, harvester: 1.8, landing: 1.3, driver: 1.6, crystals: 1.4 }, ice: { icerig: 2.4, waves: 2.4, landing: 0.7, driver: 0.9, crystals: 1 },
+  barren: { tubes: 1.6, harvester: 1.8, landing: 1.3, driver: 1.6, crystals: 1.4, leap: 1.7, strike: 2, jets: 2.4 }, ice: { icerig: 2.4, waves: 2.4, landing: 0.7, driver: 0.9, crystals: 1, leap: 1.2, strike: 1.2 },
   desert: { dunes: 3, landing: 1, tubes: 0.6, crystals: 0.6 }, molten: { tubes: 1.4, crystals: 1.6, landing: 0.5 }, exotic: { crystals: 2.4, landing: 0.5 },
   toxic: { crystals: 1.2, tubes: 1, landing: 0.7 }, terran: { landing: 0.8 }, ocean: { landing: 0.5 },
 };
 export function wild(d: PlanetDef): [WonderKind, number][] {
-  return Object.entries(WILD[d.type] ?? {}).map(([k, w]): [WonderKind, number] => [k as WonderKind, k === 'driver' && (d.atmosphere || d.gravity > 3.2) ? 0 : k === 'harvester' && d.atmosphere ? 0 : w!]).filter(([, w]) => w > 0);
+  return Object.entries(WILD[d.type] ?? {}).map(([k, w]): [WonderKind, number] => [k as WonderKind, (k === 'driver' || k === 'leap') && (d.atmosphere || d.gravity > 3.2) ? 0 : k === 'strike' && d.atmosphere ? 0 : /* Ice is what a small bare world has inside, if it is cold enough out there. */ k === 'jets' && (d.atmosphere || d.tempK > 230) ? 0 : k === 'harvester' && d.atmosphere ? 0 : w!]).filter(([, w]) => w > 0);
 }
 
 /** A place out here. Shaped like a `Site`, so that everything that remembers, names and finds sites works on it. */
@@ -306,10 +309,32 @@ export class Country {
     if (this.wildBag.length) for (const c of cellsAround(from, this.R, WILD_CELL, reach, hash32(this.T.def.seed, 0x0c7a))) { const old = this.cells.has(c.key), l = this.cell(c); if (l && l.dir.distanceTo(from) * this.R < reach) out.push(l); if (!old) yield; }
     return out.sort((a, b) => a.dir.distanceToSquared(from) - b.dir.distanceToSquared(from));
   }
+  /** Gets the finding-out over with now, for somebody who cannot wait. */
+  finish() { while (!this.survey.next().done); return this; }
+  /** Whether there could be any of a kind here at all. */
+  has(kind: LotKind) { return this.live && (this.wildBag.some(([k, w]) => k === kind && w > 0) || (!!this.T.cities.length && !(WONDERS as readonly LotKind[]).includes(kind))); }
+  get across() { return Math.max(1, Math.ceil((this.R * Math.PI * 0.5) / WILD_CELL)); }
+  /** Which wild square a direction is in. */
+  cellOf(d: { x: number; y: number; z: number }) { const n = this.across, c = dirToFace(d.x, d.y, d.z), at = (u: number) => clamp(Math.floor(((u + 1) / 2) * n), 0, n - 1); return `${c.face}.${at(c.u)}.${at(c.v)}`; }
+  /** A lot again from nothing but its id. `want` turns down the wrong kinds in the wild before any real work is done. */
+  byId(id: string, want?: (k: LotKind) => boolean): Lot | null {
+    if (!this.live) return null; let l: Lot | null = null;
+    if (id[0] === 'w') {
+      const key = id.slice(1), was = this.cells.get(key); if (was !== undefined) l = was;
+      else { const [face, i, j] = key.split('.').map(Number) as [number, number, number], n = this.across; if (!(face >= 0 && face < 6 && i >= 0 && i < n && j >= 0 && j < n)) return null; const dir = V(...faceDir(face, ((i + 0.5) / n) * 2 - 1, ((j + 0.5) / n) * 2 - 1, [0, 0, 0])); l = this.found(key, dir, hash32(hash32(this.T.def.seed, 0x0c7a), face, i, j), want); if (l || !want) { if (this.cells.size > 3000) this.cells.clear(); this.cells.set(key, l); } }
+    } else { const m = /^o(.+)\.(\d+)\.\d+$/.exec(id), r = m && this.roads.find((q) => q.id === m[1]); l = (r && this.along(r, Number(m![2])).find((q) => q.id === id)) || null; }
+    return l && (!want || want(l.kind)) ? l : null;
+  }
+  /** Every stretch of every road, nearest first, as the crow flies: metres. */
+  stretchesFrom(dir: V3): { road: Road; k: number; far: number }[] {
+    const out: { road: Road; k: number; far: number }[] = []; for (const road of this.roads) for (let k = 0; k < road.legs; k++) out.push({ road, k, far: this.line(road, (k + 0.5) / road.legs)[0].angleTo(dir) * this.R });
+    return out.sort((a, b) => a.far - b.far);
+  }
   private cell(c: { key: string; dir: V3; seed: number }) { let l = this.cells.get(c.key); if (l === undefined) { l = this.found(c.key, c.dir, c.seed); if (this.cells.size > 3000) this.cells.clear(); this.cells.set(c.key, l); } return l; }
-  private found(key: string, middle: V3, seed: number): Lot | null {
-    const rng = new Rng(seed); if (!rng.chance(0.8)) return null;
-    const kind = rng.weighted(this.wildBag), [e, f] = tangents(middle), p = V(); let best: V3 | null = null, cost = 1e9;
+  private found(key: string, middle: V3, seed: number, want?: (k: LotKind) => boolean): Lot | null {
+    const rng = new Rng(seed); if (!this.wildBag.length || !rng.chance(0.8)) return null;
+    const kind = rng.weighted(this.wildBag); if (want && !want(kind)) return null;
+    const [e, f] = tangents(middle), p = V(); let best: V3 | null = null, cost = 1e9;
     for (let i = 0; i < 12; i++) {
       p.copy(middle).multiplyScalar(this.R).addScaledVector(e, rng.range(-0.38, 0.38) * WILD_CELL).addScaledVector(f, rng.range(-0.38, 0.38) * WILD_CELL).normalize();
       const c = this.fits(p, kind, null, null); if (c === null || c >= cost) continue;

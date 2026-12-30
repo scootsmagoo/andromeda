@@ -13,11 +13,11 @@ import { K, Kit } from './stationkit';
 
 /** What is out on the plains where nobody lives: rigs, rails, old landings, and what the world did by itself. */
 
-type Slice = () => void | Generator<void>;
-const STEEL: Rgb = [0.3, 0.3, 0.3], WHITE: Rgb = [0.6, 0.6, 0.58], DARK: Rgb = [0.06, 0.06, 0.065];
+export type Slice = () => void | Generator<void>;
+export const STEEL: Rgb = [0.3, 0.3, 0.3], WHITE: Rgb = [0.6, 0.6, 0.58], DARK: Rgb = [0.06, 0.06, 0.065];
 
 /** Extra ground: a height over what is there already, drawn with the planet's own surface so that nobody can say where it starts. */
-export interface Relief { R: number; h(x: number, z: number): number; /** Paler or darker than the ground, by height. */ tone?(x: number, z: number, h: number): number; ice?: boolean }
+export interface Relief { R: number; h(x: number, z: number): number; /** Paler or darker than the ground, by height. */ tone?(x: number, z: number, h: number): number; ice?: boolean; /** Another colour laid over the ground's own, and how thickly. */ tint?(x: number, z: number, h: number): readonly [number, number, number, number] }
 export function* swell(seat: Seat, body: PlanetBody, ground: (x: number, z: number) => number, r: Relief, cell: number): Generator<void, THREE.BufferGeometry> {
   const n = Math.ceil((r.R * 2) / cell), w = n + 1, pos = new Float32Array(w * w * 3), nor = new Int16Array(w * w * 4), col = new Uint8Array(w * w * 4), mat = new Uint8Array(w * w * 4), tile = new Float32Array(w * w * 3), T = body.terrain!, o: SurfaceSample = { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 }, q = new THREE.Vector3(), d = new THREE.Vector3(), N = new THREE.Vector3(), H = new Float32Array(w * w), up = new Float32Array(w * w), idx: number[] = [];
   for (let j = 0; j < w; j++) { for (let i = 0; i < w; i++) { const x = -r.R + i * cell, z = -r.R + j * cell, h = Math.hypot(x, z) > r.R ? 0 : r.h(x, z); up[j * w + i] = h; H[j * w + i] = ground(x, z) + h + (h > 0.02 ? 0.02 : -0.25); } if (j % 6 === 5) yield; }
@@ -26,7 +26,7 @@ export function* swell(seat: Seat, body: PlanetBody, ground: (x: number, z: numb
       const v = j * w + i, x = -r.R + i * cell, z = -r.R + j * cell, h = H[v]!, gx = (H[j * w + Math.min(n, i + 1)]! - H[j * w + Math.max(0, i - 1)]!) / (2 * cell), gz = (H[Math.min(n, j + 1) * w + i]! - H[Math.max(0, j - 1) * w + i]!) / (2 * cell);
       seat.global(x, h, z, q); pos[v * 3] = q.x - seat.origin.x; pos[v * 3 + 1] = q.y - seat.origin.y; pos[v * 3 + 2] = q.z - seat.origin.z; tile[v * 3] = ((q.x % 4096) + 4096) % 4096; tile[v * 3 + 1] = ((q.y % 4096) + 4096) % 4096; tile[v * 3 + 2] = ((q.z % 4096) + 4096) % 4096;
       const slope = 1 / Math.sqrt(1 + gx * gx + gz * gz); seat.dirGlobal(N.set(-gx, 1, -gz).normalize(), d); nor[v * 4] = d.x * 32767; nor[v * 4 + 1] = d.y * 32767; nor[v * 4 + 2] = d.z * 32767; d.copy(q).normalize();
-      T.surface(d.x, d.y, d.z, ground(x, z) + seat.h, 0.97, o); const k = r.tone?.(x, z, up[v]!) ?? 1; for (const [a, s] of [o.r, o.g, o.b].entries()) col[v * 4 + a] = Math.round(Math.sqrt(clamp(s * k, 0, 1)) * 255); col[v * 4 + 3] = Math.round(255 * (0.75 + 0.25 * slope)); mat[v * 4] = o.rock * 255 * (r.ice ? 0.3 : 0.7); mat[v * 4 + 1] = o.snow * 255; mat[v * 4 + 2] = o.green * 255 * (up[v]! > 0.3 ? 0 : 1);
+      T.surface(d.x, d.y, d.z, ground(x, z) + seat.h, 0.97, o); const k = r.tone?.(x, z, up[v]!) ?? 1, w4 = r.tint?.(x, z, up[v]!); if (w4) { o.r = lerp(o.r, w4[0], w4[3]); o.g = lerp(o.g, w4[1], w4[3]); o.b = lerp(o.b, w4[2], w4[3]); } for (const [a, s] of [o.r, o.g, o.b].entries()) col[v * 4 + a] = Math.round(Math.sqrt(clamp(s * k, 0, 1)) * 255); col[v * 4 + 3] = Math.round(255 * (0.75 + 0.25 * slope)); mat[v * 4] = o.rock * 255 * (r.ice ? 0.3 : 0.7); mat[v * 4 + 1] = o.snow * 255; mat[v * 4 + 2] = o.green * 255 * (up[v]! > 0.3 ? 0 : 1);
       if (i < n && j < n && (up[v]! > 0.02 || up[v + 1]! > 0.02 || up[v + w]! > 0.02 || up[v + w + 1]! > 0.02)) idx.push(v, v + w, v + 1, v + 1, v + w, v + w + 1);
     }
     if (j % 4 === 3) yield;
@@ -145,4 +145,5 @@ const harvester = (y: Yard): Slice[] => [() => { y.prop('shed', 0, 0, 0.4); y.pr
 const dunes = (y: Yard): Slice[] => [() => { // A listening post, abandoned by somebody who had heard enough or could not hear enough.
   const { k } = y; for (const [i, a] of [0.6, 2.5, 4.4].entries()) { const x = Math.sin(a) * 74, z = Math.cos(a) * 74; y.at(x, z, a + Math.PI, () => { k.mat([0.2, 0.125, 0.07], K.leaf, i); for (const e of [-1, 1]) k.rod([e * 0.5, -0.5, 0], [0, 2, 0], 0.04, 5); k.mat([0.42, 0.3, 0.1], K.metal, 1).at(0, 2, 0.2, () => k.lathe([[0.08, -0.6], [0.14, 0], [0.5, 0.7], [0.85, 0.95]], 18, { crease: 0.8 }), 0, Math.PI / 2 - 0.25); }); y.solid(x, z, 0, 0.3, 0.3, 2, { top: false }); y.spot('horn', x, z, i); } }];
 
-export const BUILD_WILD: Record<WonderKind, (y: Yard, seat: Seat, body: PlanetBody) => Slice[]> = { icerig, tubes, harvester, landing, driver, crystals, dunes, waves };
+/** The ones that only an airless world has are in outskirts-moon.ts. */
+export const BUILD_WILD: Record<Exclude<WonderKind, 'leap' | 'jets' | 'strike'>, (y: Yard, seat: Seat, body: PlanetBody) => Slice[]> = { icerig, tubes, harvester, landing, driver, crystals, dunes, waves };

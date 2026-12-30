@@ -4,13 +4,14 @@ import { Rng, hash32 } from '../../core/rng';
 import { BUILD_LAND, hamlet } from '../../render/outskirts-land';
 import { trails } from '../../render/outskirts-road';
 import { Yard } from '../../render/outskirts-yard';
+import { jets, leap, strike } from '../../render/outskirts-moon';
 import { BUILD_WILD } from '../../render/outskirts-wild';
 import type { PlanetBody } from '../../render/planet';
 import { patchLit } from '../../render/lit';
 import { Kit, livery } from '../../render/stationkit';
 import { FACTIONS } from '../../universe/civ';
 import { ITEM } from '../../universe/items';
-import type { Country, LandKind, Lot, WonderKind } from '../../universe/outskirts';
+import type { Country, LandKind, Lot } from '../../universe/outskirts';
 import { PEOPLES, kinCast, type PeopleId } from '../../universe/peoples';
 import type { Site } from '../../universe/sites';
 import type { Act, Ctx, Sight } from '../field';
@@ -25,6 +26,7 @@ export interface Host { country: Country; /** Everything that has been left to d
 export interface Errands { /** What has been written against a place, by its id. */ words(id: string): readonly string[]; /** Something new to go to, or no longer. */ changed(): void }
 
 /** Kinds of place where somebody has cut down whatever was in the way. */
+const BUILD_MOON: Partial<Record<Lot['kind'], typeof leap>> = { leap, jets, strike };
 const OPEN: ReadonlySet<string> = new Set(['farm', 'glass', 'solar', 'quarry', 'hulks', 'yard', 'vines', 'stop', 'driver', 'landing']);
 /** Any lot is a `Site` as far as what remembers and names it is concerned. */
 export const asSite = (l: Lot) => l as unknown as Site;
@@ -43,7 +45,7 @@ export class LotPlace extends OpenPlace {
     super(asSite(lot), body, c, L, { paint: [L.main, L.alt, L.trim].map((q) => [q[0] * 0.8, q[1] * 0.8, q[2] * 0.8] as Rgb), trim: L.trim, light: (P?.light[0] ?? [1, 0.74, 0.45]) as Rgb, ...(P ? { cloth: P.cloth.slice(0, 3).map((q) => [q[0], q[1], q[2]] as Rgb) } : {}) });
     this.rng = new Rng(hash32(lot.seed, 0x107)); const d = body.def, S = body.terrain!.surface(lot.dir.x, lot.dir.y, lot.dir.z, lot.h, 0.97, { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 });
     this.yard = new Yard(this.S, this.ground, this.look, this.rng, this.lamps, this.sparks, { air: !!d.atmosphere, type: d.type, green: [S.r, S.g, S.b], night: false }); this.k = this.yard.k;
-    const kind = lot.kind, steps = kind === 'hamlet' ? hamlet(this.yard, lot.people, lot.radius) : BUILD_LAND[kind]?.(this.yard, lot.people) ?? BUILD_WILD[kind as WonderKind]?.(this.yard, this.seat, body) ?? [];
+    const kind = lot.kind, steps = kind === 'hamlet' ? hamlet(this.yard, lot.people, lot.radius) : BUILD_LAND[kind]?.(this.yard, lot.people) ?? BUILD_MOON[kind]?.(this.yard, this.seat, body, lot.seed) ?? BUILD_WILD[kind as keyof typeof BUILD_WILD]?.(this.yard, this.seat, body) ?? [];
     for (const s of steps) this.later(() => { const it = s(); if (it) { const on = () => { if (!it.next().done) this.soon(on); }; on(); } });
     this.later(() => { this.drawAll(this.k, this.yard.props, true); this.light(); });
   }

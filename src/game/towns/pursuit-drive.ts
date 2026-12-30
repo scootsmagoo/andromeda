@@ -57,6 +57,8 @@ const dn = V(), ray = V(), mid = V(), up = V(), to = V(), v0 = V(), v1 = V(), v2
 
 export type Part = 'tail' | 'left' | 'right' | 'front';
 export type Doing = /** going about its rounds */ 'beat' | 'hunt' | /** stood somewhere with its doors open */ 'halt' | /** across the road */ 'block' | /** on its way out of the story */ 'home';
+/** How far off the street they will go after somebody. Until it is serious, up is a way out. */
+const HIGH = [0, 10, 20, 38, 60, 60] as const;
 /** Top speed by how much the town minds. The player's own is 36, or 61 with their foot down. */
 export const TOP = [15, 37, 41, 47, 52, 55] as const;
 const ACC = 15, BRAKE = 22, OBS = 48;
@@ -150,7 +152,7 @@ export class Cop {
     let want = 0, tx = b.x + fx * 20, tz = b.z + fz * 20, up2 = 0, chase = false;
     if (this.doing === 'hunt') {
       const g = P.patch.to(h.known, v0), gx = g.x, gz = g.z, d = Math.hypot(gx - b.x, gz - b.z), foot = h.as !== 'car';
-      up2 = h.alt > 9 && h.age < 4 && d < 170 ? Math.min(60, h.alt * 0.92) : 0;
+      up2 = h.alt > 9 && h.age < 4 && d < 170 ? Math.min(HIGH[h.level]!, h.alt * 0.92) : 0;
       const sp0 = h.speed, fwdness = sp0 > 8 ? P.patch.dir(h.vel, v1) : null, ahead0 = fwdness ? ((b.x - gx) * fwdness.x + (b.z - gz) * fwdness.z) / sp0 : 0, vx0 = fwdness ? fwdness.x / sp0 : 0, vz0 = fwdness ? fwdness.z / sp0 : 0;
       if (this.sees && !foot && ahead0 > 20 && ahead0 < 125 && (fx * vx0 + fz * vz0 < 0.75 || ahead0 > 34)) {
         // In front already: turn about and let them come.
@@ -181,7 +183,7 @@ export class Cop {
       } else {
         // Out of sight: by the streets, to wherever they were going when they were last seen.
         if (h.age < 1.5) this.roam = false;
-        if (!this.roam) this.goal.copy(h.known).addScaledVector(h.heading, Math.min(h.age, 2.2));
+        if (!this.roam) this.goal.copy(h.known).addScaledVector(h.heading, Math.min(h.age, 2.2) + (h.age < 6 ? clamp((d - 60) / 55, 0, 2.4) : 0)); // Not where they are. Where they will be by then.
       }
     }
     if (this.doing === 'halt' || this.doing === 'block') { want = 0; up2 = 0; }

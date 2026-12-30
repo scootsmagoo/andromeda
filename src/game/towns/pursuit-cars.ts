@@ -115,7 +115,7 @@ export class Cruisers implements Layer {
   }
   /** Another one, somewhere nobody is looking. */
   private call(h: Hunt, lo: number, hi: number): Cop | null {
-    for (let i = 0; i < 7; i++) { const s = this.spot(h, h.pos, lo, hi, true); if (s) return this.put(h, s.pos, s.fwd); }
+    for (let i = 0; i < 3; i++) { const s = this.spot(h, h.pos, lo, hi, true); if (s) return this.put(h, s.pos, s.fwd); }
     return null;
   }
   put(h: Hunt, pos: V3, fwd: V3): Cop {
@@ -180,13 +180,13 @@ export class Cruisers implements Layer {
     if (this.beat && this.beat.pos.distanceTo(h.pos) < 320) { this.beat.set('hunt'); this.beat = null; this.wait = 1.5; return; }
     const k = this.call(h, h.as === 'car' ? 95 : 85, h.as === 'car' ? 190 : 170);
     if (!k) { this.wait = 0.12; return; }
-    this.cops.push(k); this.wait = 2.2;
+    this.cops.push(k); this.wait = n ? 2 : 0.8;
   }
 
   /** One car now and then, going nowhere in particular at a sensible speed. */
   private rounds(dt: number, h: Hunt) {
-    if (h.on) return;
     const b = this.beat;
+    if (h.on) { if (b && b.pos.distanceTo(h.pos) > 300 && h.hidden(b.pos)) this.lose(b, true); return; }
     if (!b) {
       if ((this.round -= dt) > 0 || h.alt > 60) return;
       const k = this.call(h, 100, 230);

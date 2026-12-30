@@ -30,6 +30,8 @@ const LOOK: Record<HullStyle, Look> = {
   organic: { wall: [0.56, 0.49, 0.35], wall2: [0.36, 0.33, 0.2], dado: [0.22, 0.13, 0.055], floor: [0.33, 0.25, 0.155], floor2: [0.2, 0.17, 0.085], wood: [0.28, 0.17, 0.075], lamp: [1, 0.86, 0.58], steel: [0.2, 0.18, 0.13], cloth: [0.12, 0.26, 0.07], cloth2: [0.62, 0.42, 0.14] },
 };
 export const lookOf = (style: HullStyle) => LOOK[style];
+/** The same colour with some of the wind taken out of it: what is right on a crane in the sun shouts under a lamp. */
+export const mute = (c: Rgb, s: number, k: number): Rgb => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return [(c[0] + (g - c[0]) * s) * k, (c[1] + (g - c[1]) * s) * k, (c[2] + (g - c[2]) * s) * k]; };
 
 export interface Lamp { x: number; y: number; z: number; r: number; p: number; c?: Rgb; /** Read every frame, for a fire that comes and goes. */ k?: number }
 /** Sets the lamps for whatever is drawn with `world.self`, and has it lit as after dark at any hour, so that lamps are lamps. */
@@ -70,16 +72,18 @@ export class Hall extends RoomDeck {
   get lit() { return this.world.self; } get cam() { return this.world.camera; }
   constructor(world: World, city: City, readonly of: InsideOf, radius = 60) {
     super(world, { id: `inside${of.what}`, name: of.name, seed: of.seed }, radius);
-    this.style = of.style; this.look = LOOK[of.style]; this.pal = palette(of.style); this.rng = new Rng(hash32(of.seed, 0x1451)); this.glow.setRGB(0.34, 0.33, 0.32);
+    this.style = of.style; const K = LOOK[of.style], Q = palette(of.style); this.look = { ...K, cloth: mute(K.cloth, 0.3, 0.62), cloth2: mute(K.cloth2, 0.3, 0.7), dado: mute(K.dado, 0.35, 0.85), wood: mute(K.wood, 0.28, 0.92) }; this.pal = { ...Q, paint: mute(Q.paint, 0.38, 0.62), paint2: mute(Q.paint2, 0.38, 0.62) }; this.rng = new Rng(hash32(of.seed, 0x1451)); this.glow.setRGB(0.34, 0.33, 0.32);
     const L = city.layout, street = streetMaterial(world.self, { ...city.kit, uClock: this.clock }, city.signs.tex, 400, 500); this.bin.push(street);
     // The kit draws for blocks of a town. This is one block, flat, in the middle of nowhere, with its corner at the origin.
     const block = { eu: [1, 0, 0], ev: [0, 0, 1], dir: [0, 1, 0], ground: 0, key: of.seed, zone: of.block.zone }, yard = { city: { layout: { look: () => L.look(of.block), style: of.style, R: 0 }, signs: city.signs, kit: city.kit }, body: { lit: world.self, heightAt: () => 0 }, street, clock: this.clock, reach: 400 };
-    this.s = new Stand(yard as unknown as Yard, block as unknown as Stand['o'], of.scheme, of.what); this.group.add(this.s.root); this.group.add(new Lights(this));
+    this.s = new Stand(yard as unknown as Yard, block as unknown as Stand['o'], of.scheme, of.what); (this.s as { pal: Palette }).pal = this.pal; this.group.add(this.s.root); this.group.add(new Lights(this));
     this.paneMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true }); this.bin.push(this.paneMat);
   }
-  piece(into?: THREE.Object3D) { return this.s.piece(into, 90); }
+  piece(into?: THREE.Object3D) { return this.plates(this.s.piece(into, 90)); }
+  /** Plate, seen from near by: in bigger sheets than on a building across the square, and less of a patchwork. */
+  private plates(p: Piece) { const u = p.use.bind(p); p.use = (m, a, b = a, k = 1) => (m === Mat.Plate ? u(m, a, [a[0] + (b[0] - a[0]) * 0.35, a[1] + (b[1] - a[1]) * 0.35, a[2] + (b[2] - a[2]) * 0.35], k * 2.6) : u(m, a, b, k)); return p; }
   /** A frame of its own that can be moved about, filled by `draw`. */
-  thing(x: number, y: number, z: number, draw: (p: Piece) => void, into?: THREE.Object3D) { const f = this.s.frame(x, y, z, into), p = this.s.piece(f, 40); draw(p); p.done(); return f; }
+  thing(x: number, y: number, z: number, draw: (p: Piece) => void, into?: THREE.Object3D) { const f = this.s.frame(x, y, z, into), p = this.plates(this.s.piece(f, 40)); draw(p); p.done(); return f; }
 
   // ---- The plan
 

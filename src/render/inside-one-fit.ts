@@ -10,7 +10,7 @@ export type Pave = 'check' | 'plank' | 'plate' | 'border' | 'ring';
 export function pave(d: Hall, p: Piece, x0: number, x1: number, z0: number, z1: number, kind: Pave = 'check', y = 0, size = 1.6, c1 = d.look.floor, c2 = d.look.floor2) {
   const tone = (i: number, j: number) => 0.86 + ((hash32(d.of.seed, i + 99, j + 99) & 255) / 255) * 0.28, F = (a: number, b: number, c: number, e: number) => p.face([a, y, c], [b, y, c], [b, y, e], [a, y, e]);
   if (kind === 'plate') { p.use(Mat.Plate, c1, c2, 1.9); F(x0, x1, z0, z1); return; }
-  p.use(Mat.Plain, dim(c2, 0.45)); y -= 0.012; F(x0, x1, z0, z1); y += 0.012;
+  p.use(Mat.Plain, dim(c2, 0.45)); p.face([x0, y - 0.045, z0], [x1, y - 0.045, z0], [x1, y - 0.045, z1], [x0, y - 0.045, z1]);
   const w = kind === 'plank' ? 0.55 : size, l = kind === 'plank' ? 4.6 : size, n = Math.max(1, Math.round((x1 - x0) / w)), m = Math.max(1, Math.round((z1 - z0) / l)), sx = (x1 - x0) / n, sz = (z1 - z0) / m, g = 0.018, edge = Math.min(n, m) > 6 ? 2 : 1;
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
     const rim = i < edge || j < edge || i >= n - edge || j >= m - edge, dark = kind === 'check' ? (i + j) % 2 === 1 : kind === 'border' ? (rim ? (i + j) % 2 === 0 : (i % 4 === 0 && j % 4 === 0)) : kind === 'ring' ? Math.abs(Math.hypot(i + 0.5 - n / 2, j + 0.5 - m / 2) % 5 - 2.5) < 0.6 : (hash32(i, j, d.of.seed) & 7) === 0, off = kind === 'plank' ? ((i * 0.37) % 1) * sz : 0;

@@ -12,6 +12,7 @@ import { tangents } from '../render/life-mesh';
 import type { Life } from '../render/life';
 import type { City } from '../render/city';
 import type { Cars } from './cars';
+import type { Footing } from './footing';
 import type { Law } from './law';
 import type { People } from './people';
 import { Rng } from '../core/rng';
@@ -81,6 +82,7 @@ export interface Room {
   acts?(feet: V3): Act[];
   sights?(feet: V3): Sight[];
   quarry?: Quarry;
+  /** Whoever is in there, stood on the room's own floor. Without a fight of its own, a room that has people is shot in as a street is. */ throng?(on: Footing): People;
   dispose(): void;
 }
 export type PlaceMaker = (site: Site, body: PlanetBody, c: Ctx) => Place;

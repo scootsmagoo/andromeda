@@ -3,9 +3,7 @@ import { Hall } from '../../../render/inside-one-hall';
 import type { TalkOption } from '../../../ui/talk';
 import type { Site } from '../../../universe/sites';
 import type { Act, Ctx, Room, Sight } from '../../field';
-import { GroundArena } from '../../firefight';
 import type { Footing } from '../../footing';
-import type { Quarry } from '../../munitions';
 import type { Guest } from '../../people';
 import { Folks } from './one-folk';
 import type { InsideOf } from './index';
@@ -14,17 +12,16 @@ type V3 = THREE.Vector3;
 const LOOK = new THREE.Vector3(), BACK = new THREE.Quaternion();
 /**
  * A public building from the inside: its `Hall`, the people in it, and what there is to do. Those who are shot at in here are the
- * same sort of people as in the street, so weapons go through `Bystanders`, falls through the deck's own, and the law hears of it.
+ * same sort of people as in the street: they are hit, fall and are reported as anybody is.
  */
 export abstract class Inside implements Room {
   readonly deck: Hall; readonly folk: Folks;
   /** For `c.has` and `c.done`: the building, whoever asks and whenever. */ readonly site: Site;
   /** Somebody has been hurt in here, and nobody is in a mood for trade. */ upset = false;
-  protected t = 0; private arena: GroundArena | null = null; private busy = false; private look = 0; private gone = false;
+  protected t = 0; private look = 0; private gone = false;
   constructor(protected c: Ctx, readonly of: InsideOf, radius?: number) {
     this.deck = new Hall(c.world, c.city!, of, radius); this.folk = new Folks(of, this.deck.look.cloth, this.deck.look.cloth2);
     this.site = { id: `inside${of.scheme.key}${of.what}`, seed: of.seed, tier: of.what === 'great' ? 2 : 1 } as Site;
-    (this.deck as { folk?: (on: Footing) => unknown }).folk = (on) => { this.arena = new GroundArena(on, on.pos.clone()); return this.folk.open(c.world, on); };
   }
   has(word: string) { return this.c.has(this.site, word); }
   done(word: string) { this.c.done(this.site, word); }
@@ -55,17 +52,8 @@ export abstract class Inside implements Room {
   acts(feet: V3): Act[] { return this.upset ? this.offers(feet).map((a) => ({ ...a, off: 'Everybody has taken cover' })) : this.offers(feet); }
   sights(_feet: V3): Sight[] { return []; }
 
-  /** Weapons ask the room, the room asks the crowd, and the crowd asks the room what else there is: once round is enough. */
-  readonly quarry: Quarry = {
-    line: (from, dir, max) => this.through((o) => o.line(from, dir, max)) ?? null,
-    near: (at, r, out) => { this.through((o) => o.near(at, r, out)); },
-    noise: (at, loud) => { this.through((o) => o.noise(at, loud)); },
-  };
-  private through<T>(f: (o: NonNullable<Ctx['armed']['others']>) => T): T | null {
-    const o = this.c.armed.others; if (this.busy || !o || !this.arena) return null; this.busy = true; const was = o.arena;
-    // The crowd's own way of keeping its place is for streets. In here places are the room's.
-    this.arena.stay(); o.arena = this.arena; try { return f(o); } finally { this.busy = false; o.arena = was ?? this.arena; }
-  }
-  dispose() { this.gone = true; if (this.c.armed.others?.arena === this.arena) this.c.armed.others!.arena = null; if (this.c.talk.isOpen) this.c.talk.close(); this.leave(); this.deck.dispose(); }
+  /** Without a fight of its own, a room with people in it is shot in as a street is: see `Bystanders`. */
+  throng(on: Footing) { return this.folk.open(this.c.world, on); }
+  dispose() { this.gone = true; if (this.c.talk.isOpen) this.c.talk.close(); this.leave(); this.deck.dispose(); }
   /** Puts down what is in hand. */ protected leave(): void {}
 }

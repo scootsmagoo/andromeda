@@ -22,7 +22,7 @@ export function slabBox(s: Soup, x0: number, x1: number, y0: number, y1: number,
 /** One carriage with everything in it but the doors. `end` is 0 for the first, 2 for the last, 1 between; `only` for one by itself. */
 export function carriage(line: Line, end: 0 | 1 | 2, only: boolean, style: HullStyle, T: Taste, S: TransitSheet): Soup {
   const s = new Soup(), m = MAKES[line.mode], w = m.hw, L = m.long / 2, H = m.high, C = line.colour, cab = cabin(line.mode), use = (k: MatId, c: Rgb, i: Rgb = c, n = 1) => s.use(k, c, i, n), t = 0.09, sill = 0.92, head = 2.02;
-  const nose = end === 0 || only, tail = end === 2 || only, paint = dim(C, style === 'patched' ? 0.55 : 0.8), air = line.mode === 'cable' || line.mode === 'ferry';
+  const nose = end === 0 || only, tail = end === 2 || only, paint = dim(C, style === 'patched' ? 0.55 : 0.8), air = line.mode === 'cable' || line.mode === 'ferry' || line.mode === 'express';
   s.block(0, 0, 0, X, Z, Y);
   // Floor, and what hangs under it.
   use(Mat.Plain, style === 'brass' || style === 'organic' ? [0.15, 0.09, 0.05] : [0.11, 0.115, 0.12]); s.quad(-w, 0, L, w, 0, L, w, 0, -L, -w, 0, -L);
@@ -77,7 +77,7 @@ export function carriage(line: Line, end: 0 | 1 | 2, only: boolean, style: HullS
   if (line.mode === 'cable') {
     use(Mat.Metal, T.steel); s.rod(0, H, -0.5, 0, 3, 0, 0.09, 0.07, 6); s.rod(0, H, 0.5, 0, 3, 0, 0.09, 0.07, 6); slabBox(s, -0.12, 0.12, 2.86, 3.1, -0.7, 0.7);
     for (const z of [-0.5, 0.5]) { use(Mat.Metal, DARK); s.turned(0, 3, z, [[0.001, -0.06], [0.2, -0.06], [0.2, 0.06], [0.001, 0.06]], 8); }
-  } else if (line.mode === 'ferry') {
+  } else if (line.mode === 'ferry' || line.mode === 'express') {
     // Holds itself up: a keel that glows, and a fin either side.
     use(Mat.Metal, T.metal); slabBox(s, -w * 0.5, w * 0.5, -0.62, -0.28, -L * 0.8, L * 0.8, 't'); use(Mat.Lamp, C, C, 6); s.quad(-w * 0.36, -0.63, -L * 0.7, w * 0.36, -0.63, -L * 0.7, w * 0.36, -0.63, L * 0.7, -w * 0.36, -0.63, L * 0.7);
     for (const e of [-1, 1]) { use(Mat.Metal, T.steel); s.quad(e * w, H - 0.1, -L * 0.5, e * w, H - 0.1, L * 0.7, e * (w + 0.12), H + 0.9, L, e * (w + 0.05), H + 0.75, L * 0.35); use(Mat.Lamp, e < 0 ? [0.9, 0.05, 0.03] : [0.05, 0.8, 0.2], C, 5); s.bulb(e * (w + 0.12), H + 0.92, L, 0.07); }
@@ -113,5 +113,7 @@ export function farCar(line: Line, T: Taste): Soup {
   s.use(Mat.Metal, dim(line.colour, 0.8)); slabBox(s, -w, w, -0.35, 0.92, -L, L, 't'); s.use(Mat.Metal, dim(T.body, 0.8)); slabBox(s, -w, w, 2.02, H + 0.12, -L, L, 'b');
   s.use(Mat.Lamp, T.warm, T.warm, 1.3); slabBox(s, -w + 0.05, w - 0.05, 0.92, 2.02, -L + 0.05, L - 0.05, 'tb');
   if (line.mode === 'cable') { s.use(Mat.Metal, T.steel); s.rod(0, H, 0, 0, 3, 0, 0.12, 0.12, 3); }
+  // Lit underneath, for those looking up.
+  if (line.mode === 'express') { s.use(Mat.Lamp, T.warm, T.warm, 5); s.quad(-w * 0.5, -0.4, -L, w * 0.5, -0.4, -L, w * 0.5, -0.4, L, -w * 0.5, -0.4, L); }
   return s;
 }

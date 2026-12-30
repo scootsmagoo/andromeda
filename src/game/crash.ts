@@ -323,8 +323,8 @@ export class Crash {
       b?.push(f * ux, f * uy, f * uz, px(i), y, pz(i));
     }
     if (!sum) return;
-    if (a.im) a.wake();
-    if (b?.im) b.wake();
+    // Leaning on something is not being hit by it, or nothing that came to rest against a kerb would ever sleep.
+    for (const q of [a, b]) if (q?.im) { if (fast > 0.35) q.wake(); else if (!q.awake) q.vx = q.vy = q.vz = q.wx = q.wy = q.wz = 0; }
     t.a = a; t.b = b; t.s = s; t.j = sum; t.v = fast; t.slide = slide; t.x = sx / sum; t.y = y; t.z = sz / sum; t.nx = nx; t.ny = ny; t.nz = nz; t.broke = im > 0;
     this.onTouch(t);
   }

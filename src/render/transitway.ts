@@ -57,7 +57,7 @@ export function* way(s: Soup, l: Line, s0: number, at: Vec3, T: Taste, near: rea
       s.use(Mat.Metal, [0.03, 0.03, 0.03]); s.rod(0, 3.75, -h, 0, 3.75, h, 0.014, 0.014, 3);
     } else if (l.mode === 'cable') { s.use(Mat.Metal, [0.05, 0.05, 0.055]); s.rod(0, 3, -h, 0, 3, h, 0.08, 0.08, 4); }
   };
-  if (l.mode !== 'ferry') for (let i = 0; i < n - 1; i++) { const d = p[i * 5 + 3]!; if (d >= s0 && d < s0 + PIECE) { step(i); if (++k % 6 === 0) yield; } }
+  if (l.mode !== 'ferry' && l.mode !== 'express') for (let i = 0; i < n - 1; i++) { const d = p[i * 5 + 3]!; if (d >= s0 && d < s0 + PIECE) { step(i); if (++k % 6 === 0) yield; } }
   for (const q of near) {
     const F = q.f, r = len(q.p), u = q.p.map((v) => v / r), X = [F[1] * u[2]! - F[2] * u[1]!, F[2] * u[0]! - F[0] * u[2]!, F[0] * u[1]! - F[1] * u[0]!], H = q.h;
     s.block(q.p[0] - at[0], q.p[1] - at[1], q.p[2] - at[2], X, F.map((v) => -v), u);

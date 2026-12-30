@@ -4,7 +4,7 @@ import { FACTIONS, capitalStars } from '../src/universe/civ';
 import { starsNear } from '../src/universe/galaxy';
 import { generateSystem } from '../src/universe/system';
 import { Terrain } from '../src/universe/terrain';
-import { MAKES, carOff, doing, doorsAt, netOf, nextAt, phase, pointAt, trammed, trip, tripWords, whereAt, type Net } from '../src/universe/transit';
+import { MAKES, carOff, doing, doorsAt, gridOf, netOf, nextAt, phase, pointAt, trammed, trip, tripWords, whereAt, type Net } from '../src/universe/transit';
 
 const towns = FACTIONS.flatMap((f) => starsNear(f.seat, 90).flatMap((s) => generateSystem(s).planets).filter((p) => p.cities.length).slice(0, 4).map((p) => new CityLayout(new Terrain(p), f.style)));
 const all = towns.flatMap((L) => L.terrain.cities.map((site) => { const q = L.toCell(site.x, site.y, site.z), t = performance.now(), n = netOf(L, { ...q, site }); return { L, site, s: L.scheme({ ...q, site }), n, ms: performance.now() - t }; }));
@@ -21,6 +21,11 @@ describe('transit', () => {
     let have = 0, of = 0;
     for (const { n, s } of all) { const names = new Set(n.stations.map((q) => q.name)); for (const e of s.enclaves) { of++; if (names.has(e.name)) have++; } expect(n.stations.some((q) => q.name.endsWith('Exchange')) || !s.civic.hub, n.name).toBe(true); }
     expect(have / of).toBeGreaterThan(0.95);
+  });
+  it('stops within a short walk of every great building', () => {
+    const miss: string[] = []; let of = 0;
+    for (const { n, s } of all) for (const [k, p] of Object.entries(s.civic)) { if (!p) continue; const q = (Array.isArray(p) ? p : [(p as { cx: number }).cx, (p as { cy: number }).cy]) as [number, number]; of++; const d = Math.min(...n.stations.map((t) => { const [x, y] = gridOf(t); return Math.abs(x - q[0] - 0.5) + Math.abs(y - q[1] - 0.5); })); if (!(d <= 1.6)) miss.push(`${n.name} ${k} ${d}`); }
+    expect(of).toBeGreaterThan(20); expect(miss.length / of, miss.join(', ')).toBeLessThan(0.06);
   });
   it('is a round with no jumps, at speeds a person could stand up in', () => {
     const p: [number, number, number] = [0, 0, 0], q: [number, number, number] = [0, 0, 0];

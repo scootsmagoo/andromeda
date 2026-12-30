@@ -4,6 +4,7 @@ import type { City } from '../render/city';
 import { Kind, type Beam, type CityTraffic, type Dents, type Slot } from '../render/citytraffic';
 import { CrashFx, Puff } from '../render/crashfx';
 import type { PlanetBody } from '../render/planet';
+import { PLAIN, hullOf } from '../universe/vans';
 import type { World } from '../render/world';
 import type { Audio } from './audio';
 import { Body, Crash, inside, outline, solid, type Solid, type Touch } from './crash';
@@ -13,7 +14,7 @@ import type { Footing } from './footing';
 import { Kerbside, Patch, isThing, type Thing } from './kerbside';
 
 /** A car as things that hit it know it: half sizes, how high its middle is over its foot, and kilos. The foot is where `pos` is. */
-export const CAR = { x: 1.06, y: 0.64, z: 2.62, mid: 0.84, mass: 1150 } as const;
+export const CAR = PLAIN;
 /** Everybody with an engine of their own keeps to this in town. */
 const CRUISE = 178 / 12.5;
 /** Cars that can be out of step with the clock, wrecks that are kept, bits of street lying about. */
@@ -164,17 +165,17 @@ export class Pileup {
   }
   /** Reads a car's own numbers from its body. */
   private write(c: Car) {
-    const b = c.body, m = b.m, k = CAR.mid * c.size;
+    const b = c.body, m = b.m, k = hullOf(c.seed).mid * c.size;
     this.patch.out(v0.set(b.x - m[1]! * k, b.y - m[4]! * k, b.z - m[7]! * k), c.pos);
     this.patch.way(v0.set(m[2]!, m[5]!, m[8]!), c.fwd);
   }
   /** Stands a body where its car is, level. */
   seat(c: Car) {
     const p = this.patch.to(c.pos, v0), d = this.patch.dir(c.fwd, v1);
-    c.body.place(p.x, p.y + CAR.mid * c.size, p.z); c.body.face(d.x, d.z);
+    c.body.place(p.x, p.y + hullOf(c.seed).mid * c.size, p.z); c.body.face(d.x, d.z);
   }
   make(planet: PlanetBody, pos: THREE.Vector3, fwd: THREE.Vector3, seed: number, size: number, is: Car['is']): Car {
-    const b = new Body(CAR.x * size, CAR.y * size, CAR.z * size, CAR.mass * size ** 3), c: Car = { body: b, planet, pos: pos.clone(), fwd: fwd.clone(), seed, size, dents: dents(), hp: 100, on: 0, bank: 0, nose: 0, is, lane: null, from: null, seen: true, age: 0, fuse: 0, blown: false };
+    const H = hullOf(seed), b = new Body(H.x * size, H.y * size, H.z * size, H.mass * size ** 3), c: Car = { body: b, planet, pos: pos.clone(), fwd: fwd.clone(), seed, size, dents: dents(), hp: 100, on: 0, bank: 0, nose: 0, is, lane: null, from: null, seen: true, age: 0, fuse: 0, blown: false };
     b.ref = c;
     return c;
   }
@@ -314,7 +315,7 @@ export class Pileup {
   private gap = { d: 0, v: 0, me: false };
   /** How far a car can go before it meets somebody, bumper to bumper, and how fast they are going the same way. Null when the road is clear. */
   private ahoy(x: number, y: number, z: number, fx: number, fz: number, self: Body | null, reach: number, people: boolean) {
-    const g = this.gap;
+    const g = this.gap, hx = self ? self.hx : CAR.x, hz = self ? self.hz : CAR.z;
     let best = reach;
     for (let i = 0; i < this.aheadN; i++) {
       const a = this.ahead[i]!;
@@ -323,15 +324,18 @@ export class Pileup {
       if (along < 0 || along > reach + 9 || Math.abs(a.y - y) > 2.4) continue;
       let wide = a.r, long = a.r;
       if (a.b) { const m = a.b.m; wide = Math.abs(m[0]! * fz - m[6]! * fx) * a.b.hx + Math.abs(m[2]! * fz - m[8]! * fx) * a.b.hz; long = Math.abs(m[0]! * fx + m[6]! * fz) * a.b.hx + Math.abs(m[2]! * fx + m[8]! * fz) * a.b.hz; }
-      const lat = dx * fz - dz * fx;
-      if (Math.abs(lat) > CAR.x + wide + 0.3) continue;
-      const d = along - long - CAR.z;
+      const lat = dx * fz - dz * fx, d = along - long - hz;
+      if (Math.abs(lat) > hx + wide + 0.3) {
+        // A tram about to cross is stopped for too: it will not be stopping. Somebody already on the rails had better go on.
+        if (!a.b || a.b.ref !== 'train' || d < 1.5) continue;
+        const to = lat + (a.vx * fz - a.vz * fx) * 2.4; if (Math.abs(to) > hx + wide + 0.3 && to * lat > 0) continue;
+      }
       if (d < best) { best = d; g.d = d; g.v = a.vx * fx + a.vz * fz; g.me = a.me; }
     }
     if (people) for (let i = 0; i < this.folkN; i++) {
       const a = this.folk[i]!, dx = a.x - x, dz = a.z - z, along = dx * fx + dz * fz;
-      if (along < 0 || along > reach + 3 || Math.abs(dx * fz - dz * fx) > CAR.x + 0.7 || Math.abs(a.y - y) > 2.4) continue;
-      const d = along - CAR.z - 0.3;
+      if (along < 0 || along > reach + 3 || Math.abs(dx * fz - dz * fx) > hx + 0.7 || Math.abs(a.y - y) > 2.4) continue;
+      const d = along - hz - 0.3;
       if (d < best) { best = d; g.d = d; g.v = 0; g.me = false; }
     }
     return best < reach ? g : null;
@@ -377,7 +381,7 @@ export class Pileup {
     let want = late > 0.0015 ? CRUISE * 1.24 : pace;
     if (g) want = Math.min(want, Math.sqrt(2 * 5.5 * Math.max(0, g.d - 1.7)) + Math.max(0, g.v) * (g.d > 1.7 ? 1 : 0));
     // Late ones wait at the crossing for their own street's turn, or they would meet the other one coming.
-    const t = L.run - Math.floor(L.run), stop = (1 - t) * len - 13 - CAR.z, turn = (clock / a[L.i + 7]! + (a[L.i + 3]! >= 0.5 ? 0.5 : 0)) % 1;
+    const t = L.run - Math.floor(L.run), stop = (1 - t) * len - 13 - b.hz, turn = (clock / a[L.i + 7]! + (a[L.i + 3]! >= 0.5 ? 0.5 : 0)) % 1;
     if (late > 0.02 && stop > -1 && stop < 30) { const then = (turn + (stop + 8) / Math.max(L.v, 7) / a[L.i + 7]!) % 1; if (then < 0.6 || then > 0.96) want = Math.min(want, Math.sqrt(2 * 5 * Math.max(0, stop))); }
     const pull = aside && t > 0.1 && t < 0.88;
     if (pull) want = Math.min(want, aside < 26 ? 0 : 4);
@@ -399,8 +403,9 @@ export class Pileup {
     L.run = run;
     const q = T.locate(this.slot, L.data.array as Float32Array, L.i, L.base, run), p = this.patch.to(q.pos, v0), f = this.patch.dir(q.fwd, v1);
     p.x -= f.z * L.aside; p.z += f.x * L.aside;
-    b.vx = (p.x - b.x) / dt; b.vy = (p.y + CAR.mid - b.y) / dt; b.vz = (p.z - b.z) / dt;
-    if (Math.hypot(b.vx, b.vz) > 60) { b.vx = b.vy = b.vz = 0; b.place(p.x, p.y + CAR.mid, p.z); }
+    const mid = hullOf(c.seed).mid;
+    b.vx = (p.x - b.x) / dt; b.vy = (p.y + mid - b.y) / dt; b.vz = (p.z - b.z) / dt;
+    if (Math.hypot(b.vx, b.vz) > 60) { b.vx = b.vy = b.vz = 0; b.place(p.x, p.y + mid, p.z); }
     b.face(f.x, f.z);
     c.nose += (clamp((L.v - was) / dt * 0.012, -0.09, 0.05) - c.nose) * damp(7, dt);
     b.awake = L.v > 0.01;
@@ -419,7 +424,7 @@ export class Pileup {
         if (this.near.length >= 40) return;
         c = this.pool.pop() ?? this.make(this.planet!, q.pos, q.fwd, 0, 1, 'near');
         c.is = 'near'; c.planet = this.planet!; c.seed = q.seed; c.size = q.size; c.hp = 100; c.dents = dents(); c.age = c.fuse = c.bank = c.nose = 0; c.blown = false;
-        c.body.size(CAR.x * q.size, CAR.y * q.size, CAR.z * q.size, CAR.mass * q.size ** 3);
+        const H = hullOf(q.seed); c.body.size(H.x * q.size, H.y * q.size, H.z * q.size, H.mass * q.size ** 3);
         c.from = { data: q.data, i: q.i, base: q.base, lane: q.lane, id: q.id, size: q.size, kind: q.kind };
         this.near.push(c); this.sim.add(c.body);
       }
@@ -427,7 +432,7 @@ export class Pileup {
       const b = c.body, u = this.patch.dir(q.up, v3);
       // Up along the road: those overhead climb and bank.
       m0.makeBasis(v0.copy(u).cross(f).normalize(), u, f); q0.setFromRotationMatrix(m0); b.turn(q0.x, q0.y, q0.z, q0.w);
-      this.patch.to(q.pos, v0); const k = CAR.mid * q.size; b.place(v0.x + u.x * k, v0.y + u.y * k, v0.z + u.z * k);
+      this.patch.to(q.pos, v0); const k = hullOf(q.seed).mid * q.size; b.place(v0.x + u.x * k, v0.y + u.y * k, v0.z + u.z * k);
       b.vx = f.x * q.speed; b.vy = f.y * q.speed; b.vz = f.z * q.speed; b.wx = b.wy = b.wz = 0; b.kin = q.speed > 0; b.awake = b.kin; b.upright = false; b.bounce = 0.22; b.grip = 0.5;
     });
     if (T) {
@@ -560,7 +565,7 @@ export class Pileup {
             b.vx *= 0.94; b.vz *= 0.94;
             s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
             if (c === mine) { this.kick = Math.min(1.2, this.kick + 0.25); this.onDamage('person'); }
-          } else if (free && soon > -0.05 && soon < sharp && Math.abs(lat) < CAR.x + 0.95) {
+          } else if (free && soon > -0.05 && soon < sharp && Math.abs(lat) < b.hx + 0.95) {
             const q = lat || (f.seed & 1 ? 1 : -1), side = Math.sign(q);
             // `lat` is how far to the right of the way it is going; that is the way to go on.
             this.falls.leap(f, side * uz, -side * ux, 2.6 - Math.abs(lat) * 0.55);
@@ -573,7 +578,7 @@ export class Pileup {
       const b = this.trains[k]!, v = Math.hypot(b.vx, b.vz); if (v < 2.5) continue;
       for (let i = 0; i < this.folkN; i++) {
         const a = this.folk[i]!; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 90 || b.y + b.lo > a.y + 1.7 || b.y + b.hi < a.y || !inside(b, a.x, a.z, 0.26 * a.f.scale, way) || (!this.falls.free(a.f) && a.f.hit!.stage !== 'leap')) continue;
-        this.falls.throw(a.f, b.vx * 0.8 + way.nx * 2.2, 2.4 + v * 0.17, b.vz * 0.8 + way.nz * 2.2, 3 + v * 0.2); s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
+        aside(b, a.x, a.z, v * 0.45, 2.4 + v * 0.17); this.falls.throw(a.f, v1.x, v1.y, v1.z, 3 + v * 0.2); s.audio?.crash(clamp(v / 40, 0.15, 0.8), 1, true);
       }
     }
   }
@@ -598,7 +603,8 @@ export class Pileup {
       if (v < 1.6 && all < 5) continue;
       const k = Math.min(16, all), c = carOf(b);
       this.knocked = 1.1;
-      this.onKnock(this.patch.way(v1.set(b.vx / (all || 1) * k * 0.8 + way.nx * 2.5, 1.5 + k * 0.22, b.vz / (all || 1) * k * 0.8 + way.nz * 2.5), v1), saturate(all / 16));
+      if (c) v1.set(b.vx / (all || 1) * k * 0.8 + way.nx * 2.5, 1.5 + k * 0.22, b.vz / (all || 1) * k * 0.8 + way.nz * 2.5); else aside(b, x, z, k * 0.45, 1.5 + k * 0.22);
+      this.onKnock(this.patch.way(v1, v1), saturate(all / 16));
       s.audio?.crash(clamp(all / 34, 0.12, 0.7), 1, true);
       if (c?.lane) { c.lane.v *= 0.3; }
       return;
@@ -652,7 +658,7 @@ export class Pileup {
   }
   /** Left standing, a car keeps itself off the ground and finds its level. */
   private hover(c: Car, dt: number) {
-    const b = c.body, f = this.floor(b.x, b.y, b.z) + 0.05 + CAR.mid * c.size, h = b.y;
+    const b = c.body, f = this.floor(b.x, b.y, b.z) + 0.05 + hullOf(c.seed).mid * c.size, h = b.y;
     if (!b.upright) return;
     b.y = h > f ? Math.max(f, h - dt * clamp((h - f) * 0.9, 0.6, 14)) : Math.min(f, h + dt * 4); b.vy = 0;
     const k = Math.exp(-dt * 2.2); b.vx *= k; b.vz *= k; b.wy *= k; c.bank *= Math.exp(-dt * 3); c.nose *= Math.exp(-dt * 3);
@@ -785,7 +791,7 @@ export class Pileup {
     for (const c of this.cars) {
       if (n >= ROOM) break;
       if (c.own) continue;
-      const b = c.body, m = b.m, k = CAR.mid * c.size, side = v1.set(m[0]!, m[3]!, m[6]!), u = v2.set(m[1]!, m[4]!, m[7]!), f = v3.set(m[2]!, m[5]!, m[8]!);
+      const b = c.body, m = b.m, k = hullOf(c.seed).mid * c.size, side = v1.set(m[0]!, m[3]!, m[6]!), u = v2.set(m[1]!, m[4]!, m[7]!), f = v3.set(m[2]!, m[5]!, m[8]!);
       const x = b.x - u.x * k, y = b.y - u.y * k, z = b.z - u.z * k;
       if (c.bank || c.nose) { q0.setFromAxisAngle(side, -c.nose); u.applyQuaternion(q0); f.applyQuaternion(q0); q0.setFromAxisAngle(f, c.bank); u.applyQuaternion(q0); }
       const bent = c.dents.front + c.dents.rear + c.dents.left + c.dents.right + c.dents.burnt > 0;
@@ -795,5 +801,7 @@ export class Pileup {
   }
 }
 const box = new Body(1, 1, 1, 1);
+/** Off the rails, to whichever side is nearer: it is not slowing down, and in front of it is no place to land. Into `v1`. */
+const aside = (b: Body, x: number, z: number, on: number, up: number) => { const m = b.m, e = (x - b.x) * m[0]! + (z - b.z) * m[6]! < 0 ? -6.5 : 6.5, l = Math.hypot(b.vx, b.vz) || 1; return v1.set((b.vx / l) * on + m[0]! * e, up, (b.vz / l) * on + m[6]! * e); };
 const damped = (v: number, to: number, rate: number, dt: number) => v + (to - v) * damp(rate, dt);
 const carOf = (b: Body): Car | null => (b.ref && typeof b.ref === 'object' && 'planet' in b.ref ? (b.ref as Car) : null);

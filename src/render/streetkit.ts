@@ -9,7 +9,7 @@ export const Mat = { Plain: 0, Metal: 1, Cloth: 2, Painted: 3, Lightbox: 4, Neon
   /** For great buildings, with `k` the size of a piece in metres: riveted plates, glazing with bars, melt under a crust (k is heat), courses of tile. */
   Plate: 20, Glaze: 21, Molten: 22, Tile: 23,
   /** A fan in its housing and a wisp of steam, each on one square picture (`sign` with WHOLE); cloth that stirs, held along its first edge. */
-  Fan: 24, Steam: 25, Loose: 26 } as const;
+  Fan: 24, Steam: 25, Loose: 26, /** A glass roof from below: daylight by day, and what the lamps under it make of it by night. */ Skylight: 27 } as const;
 export const WHOLE: Cell = [0, 0, 1, 1];
 export type MatId = (typeof Mat)[keyof typeof Mat];
 
@@ -272,6 +272,10 @@ void soup() {
     vec2 q = vec2((vST.x - 0.5) * (1.3 - 0.5 * vST.y) + 0.12 * sin(vST.y * 5.0 - uClock * 0.9 + k), vST.y); float n = texture2D(uDetail, vec2(q.x * 0.9 + k, q.y * 0.55 - uClock * 0.16)).r * 0.6 + texture2D(uDetail, vec2(q.x * 2.1, q.y * 1.3 - uClock * 0.3) + k).a * 0.4;
     float body = smoothstep(0.42, 0.62, n) * smoothstep(0.5, 0.12, abs(q.x)) * smoothstep(0.0, 0.12, q.y) * smoothstep(1.0, 0.3, q.y); if (body < 0.4 + 0.45 * speck) discard;
     sAlb = vec3(0.7) * a; sRo = 1.0; sEmit = a * (uSunE * max(dot(up, uSunV), 0.0) * 0.03 + street * 0.14); return;
+  }
+  else if (m == 27) {
+    vec2 g = vST * 64.0 / max(k, 0.2), c = abs(fract(g) - 0.5), w = fwidth(g) + 1e-4; float h = fract(sin(dot(floor(g), vec2(39.3, 11.13))) * 24634.6), nr = 1.0 - smoothstep(0.15, 0.6, max(w.x, w.y)), bar = mix(0.16, max(smoothstep(0.455 - w.x, 0.455 + w.x, c.x), smoothstep(0.455 - w.y, 0.455 + w.y, c.y)), nr);
+    sAlb = mix(a * 0.2, ink * grain, bar); sRo = mix(0.2, 0.5, bar); sMe = 0.3 * bar; sEmit = (1.0 - bar) * a * mix(1.0, 0.8 + 0.4 * h, nr) * mix(vec3(1.5), vec3(0.5, 0.4, 0.28), night);
   }
   if (m < 2 || m == 20 || m == 23 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);
 }`;

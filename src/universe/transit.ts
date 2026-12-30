@@ -12,7 +12,7 @@ import type { Scheme } from './zoning';
  * second of the game's clock. Pure and seeded. Every line is a closed one-way course that drives on the right, so
  * nothing ever has to reverse, doors are always on the right, and at the end of the line it goes round the block.
  */
-export type Mode = /** Over the street on beams. */ 'rail' | /** In the street. */ 'tram' | /** Cabins on a rope, over the roofs. */ 'cable' | /** The same, by peoples who do not hold with ropes. */ 'ferry';
+export type Mode = /** Over the street on beams. */ 'rail' | /** In the street. */ 'tram' | /** Cabins on a rope, over the roofs. */ 'cable' | /** The same, by peoples who do not hold with ropes. */ 'ferry' | /** From one district of a city world to the next, high up and fast. */ 'express';
 /** Which way along the grid: +x, +y, -x, -y. The right hand side of `d` is `(d + 3) % 4`. */
 export type Dir = 0 | 1 | 2 | 3;
 export const DX = [1, 0, -1, 0] as const, DY = [0, 1, 0, -1] as const;
@@ -28,9 +28,10 @@ export const MAKES: Record<Mode, Make> = {
   rail: { cars: 3, long: 11.6, gap: 0.5, hw: 1.42, high: 2.7, floor: 9.6, off: 2.1, v: 19, a: 1.35, turn: 9, headway: 75, dwell: 15, doors: [-3.2, 3.2], door: 0.8, plat: { hz: 18.5, x0: 1.5, x1: 5.1 } },
   tram: { cars: 3, long: 7.4, gap: 0.4, hw: 1.24, high: 2.75, floor: 0.45, off: 1.9, v: 15.2, a: 1.3, turn: 6, headway: 75, dwell: 12, doors: [0], door: 0.85, plat: { hz: 12.5, x0: 1.32, x1: 5.1 } },
   cable: { cars: 1, long: 4.4, gap: 0, hw: 1.3, high: 2.5, floor: 42, off: 3.3, v: 9, a: 0.9, turn: 4.5, headway: 60, dwell: 15, doors: [0], door: 0.75, plat: { hz: 5.4, x0: 1.38, x1: 4.4 } },
+  express: { cars: 2, long: 9.6, gap: 0.5, hw: 1.6, high: 2.65, floor: 104, off: 3.3, v: 44, a: 2.4, turn: 13, headway: 100, dwell: 18, doors: [0], door: 0.9, plat: { hz: 10.8, x0: 1.68, x1: 5 } },
   ferry: { cars: 1, long: 6.4, gap: 0, hw: 1.5, high: 2.5, floor: 42, off: 3.3, v: 11, a: 0.9, turn: 5.5, headway: 60, dwell: 15, doors: [0], door: 0.85, plat: { hz: 6, x0: 1.58, x1: 4.6 } },
 };
-export const MODE_WORD: Record<Mode, string> = { rail: 'Elevated train', tram: 'Street tram', cable: 'Cable car', ferry: 'Air ferry' };
+export const MODE_WORD: Record<Mode, string> = { rail: 'Elevated train', tram: 'Street tram', cable: 'Cable car', ferry: 'Air ferry', express: 'District express' };
 export const FARE = 4;
 
 /** One time a line calls somewhere: which way it is going, how far round it is, and when, from the start of the course. */
@@ -89,13 +90,40 @@ export function* plotted(L: CityLayout, o: { face: number; cx: number; cy: numbe
 /** Every network that comes within so many blocks of a place, a few milliseconds at a time. */
 export function* netsAbout(L: CityLayout, face: number, cx: number, cy: number, reach: number): Generator<void, Net[]> {
   const out: Net[] = [], ask: { face: number; cx: number; cy: number; site: CitySite | null }[] = [];
-  if (L.world) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = cx + i * reach, y = cy + j * reach, b = x >= 0 && y >= 0 && x < L.N && y < L.N ? L.brief(face, x, y) : null; if (b) ask.push({ face, cx: x, cy: y, site: b.site }); } }
+  // A city world has one to a district, and an express to each of the four next door.
+  if (L.world) { const o = L.brief(face, cx, cy); if (o) { for (const [i, j] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]] as const) { const x = cx + i * DISTRICT, y = cy + j * DISTRICT, b = x >= 0 && y >= 0 && x < L.N && y < L.N ? L.brief(face, x, y) : null; if (b) yield* plotted(L, { face, cx: x, cy: y, site: b.site }); } yield; out.push(...linksOf(L, { face, cx, cy, site: o.site })); } for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = cx + i * reach, y = cy + j * reach, b = x >= 0 && y >= 0 && x < L.N && y < L.N ? L.brief(face, x, y) : null; if (b) ask.push({ face, cx: x, cy: y, site: b.site }); } }
   else for (const c of L.terrain.cities) { const p = L.plan(c); if (p.face === face && Math.max(Math.abs(p.cx - cx), Math.abs(p.cy - cy)) < c.radius / 150 + reach) ask.push({ face, cx: p.cx, cy: p.cy, site: c }); }
   for (const o of ask) { const n = yield* plotted(L, o); if (!out.includes(n)) out.push(n); }
   return out;
 }
 export function netsNear(L: CityLayout, face: number, cx: number, cy: number, reach: number): Net[] { for (const g = netsAbout(L, face, cx, cy, reach); ;) { const q = g.next(); if (q.done) return q.value; } }
 
+// ------------------------------------------------------------------------------------------------ between districts
+
+const links = new WeakMap<CityLayout, Map<string, Net | null>>();
+/** Where the express stops besides the two exchanges: on the boulevard, as near as may be to half way. */
+const halfway = (a: readonly [number, number], b: readonly [number, number]): [number, number] => [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)];
+/** The expresses out of a district of a city world, one to each neighbour that has an exchange as well. */
+export function linksOf(L: CityLayout, o: { face: number; cx: number; cy: number; site: CitySite | null }): Net[] {
+  const out: Net[] = []; if (!L.world) return out;
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) { const n = linkOf(L, o.face, (o.cx >> 5) + Math.min(0, dx), (o.cy >> 5) + Math.min(0, dy), dx ? 0 : 1); if (n) out.push(n); }
+  return out;
+}
+/** The one between a district and the next along x or y. */
+function linkOf(L: CityLayout, face: number, x: number, y: number, axis: 0 | 1): Net | null {
+  const X = x + (axis ? 0 : 1), Y = y + axis; if (x < 0 || y < 0 || (X + 1) * DISTRICT > L.N || (Y + 1) * DISTRICT > L.N) return null;
+  let m = links.get(L); if (!m) links.set(L, (m = new Map())); const k = `${face}:${x}:${y}:${axis}`, had = m.get(k); if (had !== undefined) return had;
+  const at = (i: number, j: number) => ({ face, cx: i * DISTRICT + 3, cy: j * DISTRICT + 3, site: null }), a = L.scheme(at(x, y)), b = L.scheme(at(X, Y)), n = a.civic.hub && b.civic.hub ? new Planner(L, a).link(b, netOf(L, at(x, y)), netOf(L, at(X, Y))) : null;
+  if (m.size > 120) m.clear(); m.set(k, n); return n;
+}
+/** Whether a block is where one of them might stop, without working any of them out. */
+function nearLink(L: CityLayout, o: { face: number; cx: number; cy: number; site: CitySite | null }): boolean {
+  const s = L.scheme(o), h = s.civic.hub, by = (p: readonly [number, number], r: number) => Math.max(Math.abs(p[0] - o.cx), Math.abs(p[1] - o.cy)) <= r; if (h && by(h, 2)) return true;
+  if (h) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) { const cx = ((o.cx >> 5) + dx) * DISTRICT + 3, cy = ((o.cy >> 5) + dy) * DISTRICT + 3; if (cx < 0 || cy < 0 || cx >= L.N || cy >= L.N) continue; const t = L.scheme({ face: o.face, cx, cy, site: null }).civic.hub; if (t && by(halfway(h, t), 4)) return true; }
+  return false;
+}
+
+const drained = <T>(g: Generator<void, T>): T => { for (;;) { const q = g.next(); if (q.done) return q.value; } };
 class Planner {
   private streets: Streets; private r: Rng; private box: [number, number, number, number];
   /** What runs where already: which line, and what sort. */ private used = new Map<number, Mode>(); private halts = new Set<number>();
@@ -141,6 +169,18 @@ class Planner {
     yield* this.line('tram', [inner[0], mid], true);
     return this.done(net);
   }
+  /** The express to the next district: exchange to exchange, over whatever else there is. */
+  link(b: Scheme, na: Net, nb: Net): Net | null {
+    const { L, s } = this, h = s.civic.hub!, g = b.civic.hub!, o: Place[] = [], x = Math.min(s.cx, b.cx) >> 5, y = Math.min(s.cy, b.cy) >> 5;
+    this.box = [x * DISTRICT + 1, y * DISTRICT + 1, ((Math.max(s.cx, b.cx) >> 5) + 1) * DISTRICT - 1, ((Math.max(s.cy, b.cy) >> 5) + 1) * DISTRICT - 1]; this.r = new Rng(hash32(s.seed, b.seed, 0xe9));
+    for (const n of [na, nb]) for (const q of n.stations) this.halts.add(keyOf(q.axis ? q.at : q.street, q.axis ? q.street : q.at, q.axis ? 0 : 1));
+    // Next to the exchange, or a street away if all four sides of it are taken.
+    const find = (p: readonly [number, number], far: number, name: string, short: string) => { for (let r = 0; r <= far; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const q: Place = { cx: p[0] + i, cy: p[1] + j, name, short, outer: true }; if (L.brief(s.face, q.cx, q.cy) && this.sides(q, 'express').length) { o.push(q); return; } } };
+    find(h, 1, `${na.name} Exchange`, na.name); const [mx, my] = halfway(h, g), side = s.cx >> 5 === b.cx >> 5; find([mx, my], 3, streetName(L, s.face, side ? 1 : 0, side ? (y + 1) * DISTRICT : (x + 1) * DISTRICT, side ? mx : my), 'Boulevard'); find(g, 1, `${nb.name} Exchange`, nb.name);
+    if (o.length < 3 || !drained(this.line('express', o, false))) return null;
+    const l = this.lines[0]!; l.name = `${na.name} and ${nb.name} Express`; l.short = 'X'; l.css = '#f2ead6'; l.colour = [0.82, 0.74, 0.56];
+    return { key: hash32(na.key, nb.key, 0xe9), face: s.face, site: null, name: l.name, lines: this.lines, stations: this.stations, spare: Infinity };
+  }
   private done(n: Net) { n.spare = this.spare; return n; }
 
   private ports(): [number, number][] {
@@ -166,7 +206,7 @@ class Planner {
     const wide = roadHalf(l.d & 1 ? l.x : l.y) > 8, was = this.used.get(edgeKey(l)), own = mine.has(backKey(l));
     if (was && !own) { if (was === m || (m !== 'rail' && m !== 'tram' && was !== 'tram' && was !== 'rail')) return 400; }
     const clash = was && !own ? (m === 'tram' || was === 'tram' ? 1.2 : 3) : 0;
-    return (m === 'tram' ? (wide ? 7 : 1) : m === 'rail' ? (wide ? 0.7 : 1.1) : 1) * (own ? 0.72 : 1) + clash;
+    return (m === 'tram' ? (wide ? 7 : 1) : m === 'rail' ? (wide ? 0.7 : 1.1) : m === 'express' ? (wide ? 0.6 : 1) : 1) * (own ? 0.72 : 1) + clash;
   }
   /** Sides of a block a line of this sort could stop at. */
   private sides(p: Place, m: Mode): Leg[] {
@@ -233,7 +273,7 @@ class Planner {
     const must = legs.map((l) => at.has(edgeKey(l))), near = (i: number) => { let a = 1, b = 1; while (a < n && !must[(i - a + n) % n]) a++; while (b < n && !must[(i + b) % n]) b++; return [a, b] as const; };
     for (let i = 0; i < n; i++) {
       const l = legs[i]!, q = street(l), [a, b] = near(i), gap = mode === 'rail' ? 4 : 3;
-      if (must[i] || a < gap || b < Math.min(3, gap) || this.halts.has(edgeKey(l)) || (mode === 'tram' && roadHalf(q.line) > 8) || (this.used.get(edgeKey(l)) && mode !== 'tram')) continue;
+      if (must[i] || mode === 'express' || a < gap || b < Math.min(3, gap) || this.halts.has(edgeKey(l)) || (mode === 'tram' && roadHalf(q.line) > 8) || (this.used.get(edgeKey(l)) && mode !== 'tram')) continue;
       const cross = q.at, other = (q.axis ? 0 : 1) as 0 | 1, bl = q.axis ? [[q.at, q.line], [q.at, q.line - 1]] : [[q.line, q.at], [q.line - 1, q.at]];
       let nm = '';
       for (const [x, y] of bl) { const o = L.brief(s.face, x!, y!); if (o && (o.kind === 'park' || o.kind === 'plaza')) nm = placeName(L, o.kind, blockKey(s.face, x!, y!)) ?? ''; }
@@ -338,7 +378,7 @@ class Planner {
     return { path: new Float64Array(pts), length: len, T: new Float64Array(T), S: new Float64Array(S), V: new Float64Array(V), cycle: t, n: Math.round(t / H), headway: H, shift: -zero, calls };
   }
 }
-export const floorOf = (L: { world: boolean }, m: Mode) => (MAKES[m].floor > 20 && L.world ? 55.5 : MAKES[m].floor);
+export const floorOf = (L: { world: boolean }, m: Mode) => (m !== 'express' && MAKES[m].floor > 20 && L.world ? 55.5 : MAKES[m].floor);
 
 /** Rounds off the brows of hills for whatever hangs over them. */
 function smooth(p: number[], R: number, floor: number) {
@@ -412,12 +452,12 @@ export interface Clear { x0: number; x1: number; z0: number; z1: number }
 export const besideOf = (s: Station, d: Dir): [number, number] => (d === 1 ? [s.street, s.at] : d === 3 ? [s.street - 1, s.at] : d === 0 ? [s.at, s.street - 1] : [s.at, s.street]);
 /** Which bits of a block's edge are taken by stations. */
 export function clearings(L: CityLayout, o: Pick<Block, 'face' | 'cx' | 'cy' | 'site' | 'lu' | 'lv'>): Clear[] | undefined {
-  const n = netOf(L, o); if (n.face !== o.face) return undefined;
+  const own = netOf(L, o); if (own.face !== o.face) return undefined;
   let out: Clear[] | undefined;
-  for (const s of n.stations) for (const d of s.dirs) {
+  for (const n of L.world && nearLink(L, o) ? [own, ...linksOf(L, o)] : [own]) for (const s of n.stations) for (const d of s.dirs) {
     const [x, y] = besideOf(s, d); if (x !== o.cx || y !== o.cy) continue;
     // Edge of the block it is on: low x, high x, low z, high z.
-    const m = MAKES[s.mode], w = roadHalf(s.street), h = s.mode === 'tram' ? m.plat.hz + 1.5 : s.mode === 'rail' ? 21 : 9, deep = w + (s.mode === 'tram' ? 1.7 : Math.min(3.7, walkWidth(s.street))), hu = o.lu / 2, hv = o.lv / 2;
+    const m = MAKES[s.mode], w = roadHalf(s.street), h = s.mode === 'tram' ? m.plat.hz + 1.5 : s.mode === 'rail' ? 21 : s.mode === 'express' ? 14 : 9, deep = w + (s.mode === 'tram' ? 1.7 : Math.min(3.7, walkWidth(s.street))), hu = o.lu / 2, hv = o.lv / 2;
     (out ??= []).push(d === 1 ? { x0: -hu, x1: -hu + deep, z0: -h, z1: h } : d === 3 ? { x0: hu - deep, x1: hu, z0: -h, z1: h } : d === 0 ? { x0: -h, x1: h, z0: hv - deep, z1: hv } : { x0: -h, x1: h, z0: -hv, z1: -hv + deep });
   }
   return out;
@@ -452,9 +492,9 @@ function edgesOf(n: Net, mode: Mode): Set<number> {
 export const gridOf = (s: Station): [number, number] => (s.axis ? [s.at + 0.5, s.street] : [s.street, s.at + 0.5]);
 export interface Trip { rides: { line: number; from: number; to: number; stops: number }[]; /** Blocks on foot. */ walk: number }
 /** How to get from one spot to another: at most one change. Null if walking is as quick. */
-export function trip(n: Net, x0: number, y0: number, x1: number, y1: number): Trip | null {
+export function trip(n: Net, x0: number, y0: number, x1: number, y1: number, keen = 0.8): Trip | null {
   const far = (s: Station, x: number, y: number) => { const [a, b] = gridOf(s); return Math.abs(a - x) + Math.abs(b - y); }, direct = Math.abs(x1 - x0) + Math.abs(y1 - y0);
-  let best: Trip | null = null, cost = direct * 0.8;
+  let best: Trip | null = null, cost = direct * keen;
   /** Stops from one to another, whichever way is served. */
   const hops = (l: Line, a: number, b: number) => { let m = Infinity; const c = l.calls, N = c.length; for (let i = 0; i < N; i++) if (c[i]!.station === a) for (let j = 1; j < N; j++) if (c[(i + j) % N]!.station === b) { m = Math.min(m, j); break; } return m; };
   const near = (x: number, y: number) => n.stations.map((s) => ({ s, d: far(s, x, y) })).sort((a, b) => a.d - b.d).slice(0, 9), A = near(x0, y0), B = near(x1, y1);

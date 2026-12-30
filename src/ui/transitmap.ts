@@ -1,6 +1,7 @@
 import type { Vec3 } from '../core/math';
 import { faceDir } from '../universe/cubesphere';
-import { MODE_WORD, gridOf, phase, pointAt, trip, tripWords, whereAt, type Net, type Station } from '../universe/transit';
+import { MODE_WORD, gridOf, phase, pointAt, whereAt, type Net, type Station } from '../universe/transit';
+import { across, wayWords } from '../universe/journey';
 import type { CityLayout } from '../universe/citylayout';
 import type { Lens } from './mapink';
 
@@ -35,5 +36,5 @@ export function stopAt(L: CityLayout, n: Net, s: Station, R: number): V3 { const
 export const stopSub = (n: Net, s: Station) => `${n.lines[s.line]!.name}, ${MODE_WORD[s.mode].toLowerCase()}`;
 /** The way there by public transport, in words, or nothing if walking is as quick. Points on the grid. */
 export function advice(nets: readonly Net[], face: number, x0: number, y0: number, x1: number, y1: number): string {
-  for (const n of nets) { if (n.face !== face) continue; const t = trip(n, x0, y0, x1, y1); if (t) return tripWords(n, t); } return '';
+  const w = across(nets.filter((n) => n.face === face), x0, y0, x1, y1); return w ? wayWords(w) : '';
 }

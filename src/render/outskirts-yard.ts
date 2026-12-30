@@ -95,7 +95,7 @@ export class Yard {
   }
   rock(x: number, z: number, r: number, col: Rgb = this.L.rock, tall = 0.8) {
     const { k, rng } = this, y = this.ground(x, z), n = 7, ph = rng.range(0, 9), rings = [0, 0.35, 0.75, 1].map((t) => Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU + ph, q = r * [1, 1.08, 0.78, 0.3][Math.round(t * 3)]! * (1 + 0.2 * Math.sin(i * 2.6 + ph + t)); return [x + Math.cos(a) * q, y - 0.4 + t * (r * tall * 2 + 0.4) * (1 + 0.1 * Math.sin(i + ph)), z + Math.sin(a) * q] as P3; }));
-    k.mat(col, K.leaf, ph).loft(rings, { crease: 0.3, caps: true }); this.solid(x, z, ph, r * 0.8, r * 0.8, r * tall * 1.9);
+    k.mat(col, K.leaf, ph).loft(rings, { crease: 0.3, caps: true }); { const g = this.ground(x, z); this.round(x, z, r * 0.98, g - 3, g + r * tall * 1.35); this.solid(x, z, ph, r * 0.7, r * 0.7, r * tall * 1.9); }
   }
   /** Cloth strung between two points, with little flags on it. */
   flags(a: P3, b: P3, col: readonly Rgb[], sag = 0.7, n = 14) {

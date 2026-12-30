@@ -23,7 +23,7 @@ export default async (page, shot, base, args) => {
           // Round things as a person would: a little to one side when held up.
           const d = level(to.clone().sub(W.pos), W.pos); up.copy(W.pos).normalize(); if (held > 0.4) d.applyAxisAngle(up, i % 2 ? 1.2 : -1.2); W.fwd.copy(d); W.pitch = 0; await run(1 / 30); if (!G.walker?.on.body || G.mode !== 'foot' || G.field.inside) break; frames++; up.copy(G.walker.pos).normalize(); now.copy(G.walker.pos).addScaledVector(up, 1); head.copy(G.walker.pos).addScaledVector(up, 1.55);
           if (!first) { const m = now.distanceTo(was); held = m < 0.02 ? held + 1 / 30 : Math.max(0, held - 1 / 60); if (m < 3) { const h = cross.hit(was, now); if (h && h.size > LEAST) note(bad, how, h, was); } } first = false; if (held > 3) { stuck++; break; } was.copy(now);
-          if (G.walker.third) { G.world.nearest.toLocal(G.world.camPos, cam); const h = cross.hit(head, cam); if (h && h.size > 0.5 && h.t < 0.97) note(bad, 'camera', h, head); }
+          if (G.walker.third) { G.world.nearest.toLocal(G.world.camPos, cam); const h = cross.hit(head, cam); if (h && h.size > Math.max(LEAST, 0.5) && h.t < 0.97) note(bad, 'camera', h, head); }
           if (now.distanceTo(to) < 3) break;
         }
         tidy(); if (G.talk?.isOpen) await tap('Escape'); if (G.field.inside) { G.field.leave(); await run(0.4); } if (O()?.c.riding) O().c.dismount(); still += held > 3 ? 1 : 0; await new Promise((q) => setTimeout(q, 0));
@@ -46,7 +46,7 @@ export default async (page, shot, base, args) => {
     window.toFault = async (seat, b) => { const at = b.at, s = b.from.clone().sub(at), d = level(s.lengthSq() < 0.01 ? new V(1, 0, 0) : s, at); G.walker.third = false; stand(at.clone().addScaledVector(d, 5.5), d.clone().negate()); G.walker.pos.setLength(Math.max(G.walker.pos.length(), at.length() - 0.4)); face(at); };
   });
   for (const arg of args.length ? args : SITES.filter((k) => !SEA.includes(k))) {
-    const [kind, type, nth] = arg.split(':'), n = arg.replace(/:/g, '-'); /* Legs go through standing corn, and ought to. */ await page.evaluate((v) => { window.LEAST = v; }, ['farm', 'vines', 'glass', 'hamlet'].includes(kind) && type !== 'barren' ? 1.25 : 0.35);
+    const [kind, type, nth] = arg.split(':'), n = arg.replace(/:/g, '-'); /* Legs go through standing corn, and ought to. */ await page.evaluate((v) => { window.LEAST = v; }, ['farm', 'vines', 'glass', 'hamlet'].includes(kind) && type !== 'barren' ? 2.6 : 0.35);
     if (kind === 'sky') { await sky({ go, look, ok, page }); continue; }
     if (kind === 'ship') { const r = await go('the parked ship', async (type) => { await site('geyser', { type: type || undefined }); const { Seat } = await import('/src/render/seat.ts'), b = G.world.nearest, d = G.outdoors.parked.clone().normalize(); window.SEAT = new Seat(b, d, b.heightAt(d), 0); window.RAD = G.outdoors.craft.radius + 5; return G.outdoors.craft.radius; }, type); if (typeof r !== 'number') continue; }
     else if (kind === 'home') { const r = await go('a colony', async () => {

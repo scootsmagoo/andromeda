@@ -79,7 +79,7 @@ export function gates(p: Plan, e: Enclave, post: Kind, span: Kind, h: number, r 
   const { o } = p;
   for (let side = 0; side < 4; side++) for (const end of [0, 1]) {
     const along = side < 2, s = side & 1, x1 = along ? (s ? 1 : -1) : 0, y1 = along ? 0 : s ? 1 : -1, ex = along ? 0 : end ? 1 : -1, ey = along ? (end ? 1 : -1) : 0;
-    if (!within(e, o.cx + x1, o.cy + y1) || (within(e, o.cx + ex, o.cy + ey) && within(e, o.cx + x1 + ex, o.cy + y1 + ey))) continue;
+    if (!o.kin?.[side] || (within(e, o.cx + ex, o.cy + ey) && within(e, o.cx + x1 + ex, o.cy + y1 + ey))) continue;
     const L = along ? o.lv : o.lu, W = along ? o.lu : o.lv, rh = roadHalf(along ? o.cx + s : o.cy + s), t = (end ? 1 : -1) * (L / 2 - across((along ? o.cy : o.cx) + end)), q = (s ? 1 : -1) * (W / 2 - rh - 0.2 - r), a = along ? 0 : Math.PI / 2;
     const x = along ? q : t, z = along ? t : q;
     for (const f of p.out) if (Math.abs(f.x - x) < f.hx + r + 0.8 && Math.abs(f.z - z) < f.hz + r + 0.8) { f.k = 'x:gone'; f.solid = false; }

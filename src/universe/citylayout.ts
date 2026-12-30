@@ -322,7 +322,8 @@ export class CityLayout {
     const lot: Block['lot'] = [-lu / 2 + side(cx), lu / 2 - side(cx + 1), -lv / 2 + side(cy), lv / 2 - side(cy + 1)];
     const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site, zone: this.claimed(face, cx, cy, s) };
     if (o.zone) o.scheme = this.scheme(o);
-    if (folkOf(o)) o.kin = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([i, j]) => { const b = this.brief(face, cx + i, cy + j); return !!b && folkOf(b) === folkOf(o); });
+    const host = s.kind === 'port' || s.kind === 'quarter' ? null : this.zoning.host(face, cx, cy, s.site);
+    if (host) { o.host = host; o.kin = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([i, j]) => { const b = this.brief(face, cx + i, cy + j); return !!b && b.kind !== 'port' && b.kind !== 'quarter' && this.zoning.host(face, cx + i, cy + j, b.site) === host; }); }
     // Only asked for close by: a town's whole railway has to be planned to know.
     let kept: Block['clear'] | null = null; Object.defineProperty(o, 'clear', { configurable: true, get: () => (kept === null ? (kept = clearings(this, o)) : kept) });
     const rng = new Rng(cellHash(face + 40, cx, cy, N));

@@ -7,6 +7,7 @@ import { K, type Kit } from '../../render/stationkit';
 import type { Block, CityLayout } from '../../universe/citylayout';
 import type { Resident } from '../../universe/enclave-life';
 import type { PeopleDef } from '../../universe/peoples';
+import { ashore } from '../../universe/enclave/homeware';
 import { streetPlan, type Fit } from '../../universe/streetplan';
 
 /** Where there is room in a block that somebody else has built. Asked of the plan, not of the drawing, so it is the same every time. */
@@ -19,9 +20,9 @@ export interface Spot { x: number; z: number; /** Unit, the way they look. */ fx
 export class Ground {
   readonly fits: readonly Fit[];
   readonly taken: { x: number; z: number; r: number }[] = [];
-  private posts: Fit[];
+  private posts: Fit[]; /** Not in the water. */ private dry: (x: number, z: number) => boolean;
   constructor(readonly L: CityLayout, readonly o: Block, readonly body: PlanetBody) {
-    this.fits = streetPlan(o, L.look(o), L.style);
+    this.dry = ashore(o); this.fits = streetPlan(o, L.look(o), L.style);
     this.posts = this.fits.filter((f) => f.k.startsWith('x:') && POST.test(f.k)).sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
   }
   /** Height over the datum of whatever is underfoot at a spot. */
@@ -41,6 +42,7 @@ export class Ground {
   }
   /** Nothing within `r` that a body would mind. */
   clear(x: number, z: number, r: number, mind = true): boolean {
+    if (!this.dry(x, z)) return false;
     for (const v of this.o.vols) if (v.b < 2.4 && v.t > 0.45 && Math.abs(x - v.x) < v.hx + r && Math.abs(z - v.z) < v.hz + r) return false;
     for (const f of this.fits) {
       if (!f.solid && !WET.test(f.k) && !(f.t > 0.4 && f.k !== 'string' && f.k !== 'sail')) continue;
@@ -106,8 +108,10 @@ export class Ground {
     // Beside a bench or a shrine, looking out from it. Behind anything that things are sold over.
     const tries: [number, number][] = low ? [[f.hx + 0.6, 0], [-f.hx - 0.6, 0], [0, f.hz + 0.6]] : [[0, -f.hz - 0.5], [f.hx + 0.6, 0.1], [-f.hx - 0.6, 0.1], [0, -f.hz * 0.3]];
     for (const [u, v] of tries) {
-      const x = f.x + sx * u + fx * v, z = f.z + sz * u + fz * v, inside = !low && u === 0 && v > -f.hz;
-      if ((inside && !f.solid) || (!inside && this.clear(x, z, 0.32))) return { x, z, fx, fz, gap: u === 0 && !low ? f.hz - v + 0.7 : 1.4, fit: f };
+      const x = f.x + sx * u + fx * v, z = f.z + sz * u + fz * v, inside = !low && u === 0 && v > -f.hz, gap = u === 0 && !low ? f.hz - v + 0.7 : 1.4;
+      // No use to anybody if there is nowhere to stand and talk to them: a wall, somebody else's stall, or the water.
+      if (!this.clear(x + fx * gap, z + fz * gap, 0.4) || Math.abs(this.high(x + fx * gap, z + fz * gap) - this.high(x, z)) > 0.7) continue;
+      if ((inside && !f.solid) || (!inside && this.clear(x, z, 0.32))) return { x, z, fx, fz, gap, fit: f };
     }
     return null;
   }

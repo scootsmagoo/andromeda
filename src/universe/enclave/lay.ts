@@ -55,7 +55,10 @@ export function open(p: Plan, w: Wall, at: number, h: number, d: number, mind = 
   return !mind || !crowded(p, x, z, hx, hz);
 }
 /** Something already stands there. */
-export const crowded = (p: Plan, x: number, z: number, hx: number, hz: number, gap = 0) => p.out.some((f) => !AIR.test(f.k) && Math.abs(x - f.x) < size(f)[0] + hx + gap && Math.abs(z - f.z) < size(f)[1] + hz + gap);
+export const crowded = (p: Plan, x: number, z: number, hx: number, hz: number, gap = 0) => {
+  for (const f of p.out) { const dx = Math.abs(x - f.x), dz = Math.abs(z - f.z), far = f.hx + f.hz + gap; if (dx >= far + hx || dz >= far + hz) continue; const [a, b] = size(f); if (dx < a + hx + gap && dz < b + hz + gap && !AIR.test(f.k)) return true; }
+  return false;
+};
 /** Overhead, or underfoot. */
 const AIR = /\.(over|trim|flat|gate)\w*$|^(inlay|string)$/;
 export const size = (f: Fit): [number, number] => { const c = Math.abs(Math.cos(f.a)), s = Math.abs(Math.sin(f.a)); return [c * f.hx + s * f.hz, s * f.hx + c * f.hz]; };
@@ -75,13 +78,15 @@ export function gates(p: Plan, e: Enclave, kind: `x:${string}`, leg = 0.42) {
   for (const s of [-1, 1]) for (const q of [-1, 1]) for (const alongZ of [true, false]) {
     // The street on side `s`, and the end of it on side `q`.
     const nb: [number, number] = alongZ ? [o.cx + s, o.cy] : [o.cx, o.cy + s], past: [number, number] = alongZ ? [o.cx, o.cy + q] : [o.cx + q, o.cy];
-    // Nobody across the street to hold up the other half: a park, a square or a public building.
-    const beyond: [number, number] = alongZ ? [nb[0], past[1]] : [past[0], nb[1]], alone = !o.kin?.[(alongZ ? 0 : 2) + (s > 0 ? 1 : 0)] || inside(e, ...beyond);
-    if (!inside(e, ...nb) || inside(e, ...past)) continue;
+    // One leaves where the quarter ends on either side of the street ahead, and there has to be something across it to hold up the other half.
+    const beyond: [number, number] = alongZ ? [nb[0], past[1]] : [past[0], nb[1]];
+    if (!inside(e, ...nb) || (inside(e, ...past) && inside(e, ...beyond)) || !o.kin?.[(alongZ ? 0 : 2) + (s > 0 ? 1 : 0)]) continue;
     const line = (alongZ ? o.cx : o.cy) + (s > 0 ? 1 : 0), cross = (alongZ ? o.cy : o.cx) + (q > 0 ? 1 : 0), rh = roadHalf(line), W = alongZ ? o.lu : o.lv, D = alongZ ? o.lv : o.lu;
     const side = s * (W / 2 - rh - 0.18 - leg), end = q * (D / 2 - roadHalf(cross) - walkWidth(cross) - 2.2), x = alongZ ? side : end, z = alongZ ? end : side;
     p.out = p.out.filter((f) => f.k === 'signal' || Math.abs(f.x - x) > size(f)[0] + 1.6 || Math.abs(f.z - z) > size(f)[1] + 1.6);
-    p.put(kind, x, z, leg, leg, rh < 10 && !alone ? 1 : 0, true, alongZ ? along(s, 0) : along(0, s));
+    p.put(kind, x, z, leg, leg, rh < 10 ? 1 : 0, true, alongZ ? along(s, 0) : along(0, s));
+    // Too wide for a beam: colours and lamps on a line from one pylon to the other, hung by the block on the low side.
+    if (rh >= 10 && s > 0) p.put(`${kind}line.over`, alongZ ? W / 2 : end, alongZ ? end : W / 2, rh + 0.2 + leg, 0.3, 8.7, false, alongZ ? 0 : Math.PI / 2);
   }
 }
 /** Keeps from the usual kerb things only what will do for a quarter. */

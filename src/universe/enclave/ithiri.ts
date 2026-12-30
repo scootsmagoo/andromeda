@@ -136,7 +136,7 @@ function rounds(o: Block, least = 2.2): Wall[] {
 function fit(p: Plan, e: Enclave, main: boolean) {
   const { o, r } = p, l = o.lot, c = mid(l), vols = o.intact ?? o.vols;
   thin(p, r, { tree: 0.3, kiosk: 0.1, shelter: 0.25, cart: 0.35, planter: 0.4, bikes: 0.1, cabinet: 0.1, vent: 0.1, charger: 0.1, parklet: 0.1, bench: 0.2, bin: 0.7 }, 0.4);
-  gates(p, e, 'x:ithiri.gate', 0.45);
+  gate(p, e);
   const room = (x: number, z: number, d: number) => !low(o).some((v) => Math.abs(x - v.x) < v.hx + d && Math.abs(z - v.z) < v.hz + d);
   if (main) {
     const Q = harpAt(o); p.put('x:ithiri.greatharp.trim', c.x, c.z, Q, Q, 2.15);
@@ -181,4 +181,5 @@ function fit(p: Plan, e: Enclave, main: boolean) {
   }
   kerbs(p, 12, 1.5, 0.45, (x, z, a, i, narrow, rh) => { if (narrow && i % 3 === 1) p.put('x:ithiri.street.over', x, z, 0.16, 0.16, rh, false, a); else { const k = r.next(); if (k < 0.5) p.put('x:ithiri.banner', x, z, 0.16, 0.16, 7, true, a); else if (k < 0.85) p.put(r.pick(['x:ithiri.stall', 'x:ithiri.pots', 'x:ithiri.stall', 'x:ithiri.grill'] as const), x, z, 1.4, 0.45, 1, true, a); } });
 }
-export const ithiri: EnclaveForm = { block, heart, fit };
+const gate = (p: Plan, e: Enclave) => gates(p, e, 'x:ithiri.gate', 0.45);
+export const ithiri: EnclaveForm = { block, heart, fit, gate };

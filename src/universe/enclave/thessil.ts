@@ -10,7 +10,8 @@ import { Kin, ahead, facing, front, gates, middle, noted, pick4, spanOf, strung,
 const S = Skin, TAU = Math.PI * 2;
 /** A bough's worth of leaves. */
 function bough(p: Kin, x: number, y: number, z: number, R: number, squash = 0.72, n = 20) {
-  const k = R * squash; p.spun(x, z, [[R * 0.5, y - k * 0.6], [R, y - k * 0.08], [R * 0.78, y + k * 0.52], [R * 0.1, y + k * 0.92]], S.Crown, n);
+  const k = R * squash; if (R < 3.3) return p.spun(x, z, [[R * 0.6, y - k * 0.5], [R, y], [R * 0.12, y + k * 0.9]], S.Crown, 8);
+  p.spun(x, z, [[R * 0.5, y - k * 0.6], [R, y - k * 0.08], [R * 0.78, y + k * 0.52], [R * 0.1, y + k * 0.92]], S.Crown, n);
 }
 /** A living house: flared foot, door toward `a`, leaves above. `C` is how far its crown reaches. */
 function houseTree(p: Kin, x: number, z: number, r: number, h: number, C: number, a: number, trade = true) {
@@ -44,7 +45,9 @@ function bank(p: Kin, q: Plot, h: number) {
 function hall(p: Kin, x: number, z: number, half: number, wide: number, h: number, alongX: boolean) {
   p.next(); const n = Math.max(2, Math.round(half / 3)), at = (t: number, q: number): [number, number] => (alongX ? [x + t, z + q] : [x + q, z + t]);
   p.box(x, z, alongX ? half - 0.8 : wide - 0.6, alongX ? wide - 0.6 : half - 0.8, 0, h, S.Wood);
-  for (let i = 0; i <= n; i++) { const t = (i / n - 0.5) * 2 * half; for (const s of [-1, 1]) { const [a, b] = at(t, s * wide * 0.96); p.drum(a, b, 0.66, 0, h + 1.2, S.Bark, 0.7, 8); } if (i < n) { const [a, b] = at(t + half / n, 0); bough(p, a, h + 0.9, b, wide * 1.06, 0.7); } }
+  for (let i = 0; i <= n; i++) { const t = (i / n - 0.5) * 2 * half; for (const s of [-1, 1]) { const [a, b] = at(t, s * wide * 0.96); p.drum(a, b, 0.66, 0, h + 1.2, S.Bark, 0.7, 8); } }
+  // Their crowns have run together: fewer than there are trunks.
+  const m = Math.max(2, Math.round(half / 4.7)); for (let i = 0; i < m; i++) { const [a, b] = at(((i + 0.5) / m - 0.5) * 2 * half, 0); bough(p, a, h + 0.9, b, wide * 1.2, 0.64); }
   for (const s of [-1, 1]) { const [a, b] = at(s * (half - 0.75), 0); p.note('x:thessil-door', a, b, alongX ? facing(s, 0) : facing(0, s), 1.2, 0.4, 3); for (const e of [-1, 1]) { const [c, d] = at(e * half * 0.45, s * (wide - 0.55)); p.note('x:thessil-shop', c, d, alongX ? facing(0, s) : facing(s, 0), 1.4, 0.44, 2.7, true); } }
 }
 /** What grows where nobody has planted: bushes in knots, a sapling in some of them. Knots stand at least a lane apart. */
@@ -59,6 +62,7 @@ function brush(p: Kin, [x0, x1, z0, z1]: Rect, tries: number, clear = 1.5, lanes
 const joined = (p: Kin, l: readonly (readonly [number, number, number])[], y: number) => { for (let i = 1; i < l.length; i++) { const [ax, az, ar] = l[i - 1]!, [bx, bz, br] = l[i]!, d = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / d, uz = (bz - az) / d, from = ar, to = d - br, m = (from + to) / 2; if (to - from > 2.5 && to - from < 34) p.note('x:thessil-bridge', ax + ux * m, az + uz * m, Math.atan2(uz, ux), (to - from) / 2, 0.7, y + (i % 2) * 1.2, false, true); } };
 
 export const thessil: EnclaveForm = {
+  gate(p, e) { gates(p, e, 'x:thessil-gatepost', 'x:thessil-gate', 8, 0.5); },
   block(o, r, _T, e) {
     const p = new Kin(o, r), plan = pick4(o, e), lot = o.lot, L = middle(lot);
     if (plan === 0) {
@@ -117,7 +121,7 @@ export const thessil: EnclaveForm = {
   fit(p, e, heart) {
     const { r, o } = p, lot = o.lot, L = middle(lot);
     swap(p, { bench: 'x:thessil-seat', planter: 'x:thessil-bed', kiosk: 'x:thessil-stall', cart: 'x:thessil-stall', hydrant: 'x:gone', cabinet: 'x:thessil-fern', parklet: 'x:thessil-bed', bin: 'x:thessil-pot', post: 'x:thessil-pot', charger: 'x:thessil-pot', bikes: 'x:thessil-fern' });
-    noted(p); gates(p, e, 'x:thessil-gatepost', 'x:thessil-gate', 8, 0.5); strung(p, 'x:thessil-string', 7.6, 0.5);
+    noted(p); this.gate(p, e); strung(p, 'x:thessil-string', 7.6, 0.5);
     for (let i = 0; i < 110; i++) {
       const x = r.range(lot[0] + 1.2, lot[1] - 1.2), z = r.range(lot[2] + 1.2, lot[3] - 1.2), k = r.weighted([['x:thessil-fern', 7], ['tree', heart ? 0.3 : 1.3], ['x:thessil-seat', 0.8], ['x:thessil-pot', 1], ['x:thessil-bed', 1.4], ['rock', 0.8]] as const); if (heart && Math.min(Math.abs(x - L.x), Math.abs(z - L.z)) < 3.4) continue;
       const [hx, hz, t, solid] = ({ 'x:thessil-fern': [0.6, 0.6, 0.8, false], tree: [0.8, 0.8, 0.12, false], 'x:thessil-seat': [1, 0.35, 0.5, false], 'x:thessil-pot': [0.35, 0.35, 1, true], 'x:thessil-bed': [1.5, 0.45, 0.6, false], rock: [0.7, 0.6, 1, false] } as const)[k]; p.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5708, true);

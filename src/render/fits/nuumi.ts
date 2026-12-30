@@ -69,10 +69,10 @@ fits({
     const { g, r } = d, w = Math.min(f.hx, 2.4), c = glowing(d); d.box(0, 0, w, 0.42, -0.2, 0.42, Skin.Bark, [0.1, 0.085, 0.11]); leaf(d, [0.05, 0.075, 0.07]); for (let i = 0; i < w * 1.4; i++) g.egg(r.range(-0.85, 0.85) * w, 0.45, r.range(-0.2, 0.2), 0.4, 0.17, 0.3, 6, 3);
     const n = Math.round(w * 4.5); for (let i = 0; i < n; i++) shroom(d, ((i + 0.5) / n - 0.5) * 1.8 * w, 0.42, r.range(-0.24, 0.24), r.range(0.15, 0.75), r.range(0.09, 0.24), 0.032, i % 4 ? c : r.pick(light), 6, 2);
   },
-  'nuumi-tuft'(d) { const { r, g } = d, c = glowing(d), n = r.int(4, 8); leaf(d, [0.045, 0.07, 0.065]); g.egg(0, 0.04, 0, 0.7, 0.14, 0.6, 7, 3); for (let i = 0; i < n; i++) { const a = i * 2.4, q = 0.16 * i ** 0.75; shroom(d, Math.cos(a) * q, 0, Math.sin(a) * q, r.range(0.2, 0.95) * (1 - i * 0.07), r.range(0.1, 0.28), 0.035, c, 6, 2.1); } },
+  'nuumi-tuft'(d) { const { r, g } = d, c = glowing(d), n = r.int(4, 8); leaf(d, [0.045, 0.07, 0.065]); g.egg(0, 0.04, 0, 0.7, 0.14, 0.6, 6, 2); for (let i = 0; i < n; i++) { const a = i * 2.4, q = 0.16 * i ** 0.75; shroom(d, Math.cos(a) * q, 0, Math.sin(a) * q, r.range(0.2, 0.95) * (1 - i * 0.07), r.range(0.1, 0.28), 0.035, c, 6, 2.1); } },
   'nuumi-jar'(d) { const { g } = d, c = glowing(d); plain(d, STONE); g.turned(0, -0.1, 0, [[0.34, 0], [0.3, 0.25]], 8); lamp(d, c, 1.7); g.turned(0, 0.15, 0, [[0.24, 0], [0.31, 0.25], [0.27, 0.6]], 9); plain(d, DARK); g.turned(0, 0.74, 0, [[0.36, 0], [0.3, 0.12], [0, 0.26]], 9); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4; g.rod(Math.cos(a) * 0.3, 0.14, Math.sin(a) * 0.3, Math.cos(a) * 0.31, 0.78, Math.sin(a) * 0.31, 0.025, 0.025, 3); } g.glow(0, 0.7, 0.2, c, 6, 6); },
   'nuumi-shroom'(d) {
-    const { r, g } = d, c = glowing(d), h = r.range(2.9, 4.6), R = r.range(1.1, 1.75), l = r.range(-0.05, 0.05); shroom(d, 0, 0, 0, h, R, 0.13, c, 12, 1.5, l); if (r.chance(0.7)) shroom(d, 0.4, 0, 0.25, h * r.range(0.35, 0.55), R * 0.5, 0.07, c, 8, 1.8, 0.06);
+    const { r, g } = d, c = glowing(d), h = r.range(2.9, 4.6), R = r.range(1.1, 1.75), l = r.range(-0.05, 0.05); shroom(d, 0, 0, 0, h, R, 0.13, c, 12, 1.5, l); if (r.chance(0.7)) shroom(d, 0.4, 0, 0.25, h * r.range(0.35, 0.55), R * 0.5, 0.07, c, 7, 1.8, 0.06);
     for (let i = 0; i < 4; i++) shroom(d, Math.cos(i * 1.7) * 0.42, 0, Math.sin(i * 1.7) * 0.42, r.range(0.15, 0.5), r.range(0.1, 0.18), 0.03, c, 5, 2); g.glow(l * h, h - 0.3, 0, c, 13, 10);
   },
   'nuumi-shrine'(d) {

@@ -11,6 +11,7 @@ import type { Fall } from './falls';
 import type { Footing } from './footing';
 import { Passers } from '../universe/passers';
 import { PEOPLES, kinCast, type PeopleId } from '../universe/peoples';
+import { homely, type Doing } from '../universe/enclave/home-life';
 import { Nerves, type Nerve } from './nerves';
 import { HERE, Press } from './steer';
 
@@ -54,9 +55,11 @@ export interface Person {
   nerve?: Nerve | null;
   /** Metres a second their feet go with nowhere to be: turning round takes steps too. */
   step?: number;
+  /** What their hands are at, in a quarter of their own. */
+  does?: Doing;
 }
-interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
-interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
+interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean; does?: Doing; own?: boolean }
+interface Scene { /** Round what middle they go, and how fast. */ ring?: { at: THREE.Vector3; turn: number }; /** Belongs to the quarter: these come out first. */ home?: boolean; at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
 interface Site { o: Block; look: CityLook; corner: THREE.Vector3[]; scenes: Scene[]; yard: boolean }
 interface Party {
   who: Person[]; pet: number; lane: Lane | null; end: number;
@@ -133,6 +136,12 @@ export class StreetLife {
     return t0.distanceToSquared(p) < 0.01;
   }
 
+  /** The same on somebody's paving or decking, where that is not a wall: null if a body would not fit there, unless `sure`. */
+  private stood(o: Block, x: number, z: number, sure: boolean): THREE.Vector3 | null {
+    const p = this.spot(o, x, z), h = this.roof(o, x, z), R = this.layout.R; if (h > o.ground + 1.6) return null;
+    if (R + h > p.length()) p.setLength(R + h); if (sure) return p;
+    this.on.collide(t0.copy(p), 0.2); return t0.distanceToSquared(p) < 0.01 ? p : null;
+  }
   /** Everybody in a block who is not going anywhere. */
   private furnish(s: Site) {
     const { o, look } = s, r = new Rng(hash32(o.key, 0x50c1)), quiet = o.kind === 'port' || o.kind === 'quarter' ? 0.35 : 1, full = (0.35 + 0.65 * look.lively) * (0.55 + 0.45 * o.density) * quiet;
@@ -172,7 +181,12 @@ export class StreetLife {
       const x = r.range(x0, x1) * 0.4, z = r.range(z0, z1) * 0.4, a = r.range(0, 6.28);
       player(x, z, Math.cos(a), Math.sin(a));
     }
-    for (const f of furnished.plan?.(o, look, this.layout.style) ?? []) {
+    const plan = furnished.plan?.(o, look, this.layout.style) ?? [], folk = o.zone?.enclave;
+    if (folk && furnished.plan === streetPlan) for (const h of homely(o, plan as ReturnType<typeof streetPlan>, folk.people, o.zone!.civic === 'heart', new Rng(hash32(o.key, 0x40e5)))) {
+      const was = s.scenes.length; add(h.spots, h.room); const c = s.scenes[was]; if (!c) continue;
+      c.home = true; c.at = this.spot(o, ...h.at); if (h.turn) c.ring = { at: c.at, turn: h.turn };
+    }
+    for (const f of plan) {
       const dx = -Math.sin(f.a), dz = Math.cos(f.a);
       if (f.k === 'bench' && r.chance(0.55 * full + 0.15)) {
         const n = r.weighted([[1, 3], [2, 4]] as const);
@@ -214,15 +228,16 @@ export class StreetLife {
   private settle(c: Scene) {
     const { o } = c, look = this.layout.look(o), r = new Rng(c.seed);
     c.who = []; const team = -(c.seed % 1e6) - 2;
-    if (c.spots.some((p) => p.sit !== 3 && !this.open(o, p.x, p.z, c.room))) { c.dud = true; return; }
+    if (c.home) { c.spots = c.spots.filter((p) => this.stood(o, p.x, p.z, p.sit === 3)); if (!c.spots.length) { c.dud = true; return; } }
+    else if (c.spots.some((p) => p.sit !== 3 && !this.open(o, p.x, p.z, c.room))) { c.dud = true; return; }
     for (const s of c.spots) {
-      const seed = r.seed(), first = c.who[0], p = this.person(look, seed, !!s.small, first ? this.passers.with(first.kin, o, seed, !!s.small) : this.passers.who(o, seed));
+      const seed = r.seed(), first = c.who[0], p = this.person(look, seed, !!s.small, s.own && o.zone?.enclave ? o.zone.enclave.people : first ? this.passers.with(first.kin, o, seed, !!s.small) : this.passers.who(o, seed));
       if (!p) return;
-      p.p.copy(this.spot(o, s.x, s.z));
+      p.p.copy((c.home && this.stood(o, s.x, s.z, true)) || this.spot(o, s.x, s.z));
       up.copy(p.p).normalize();
       p.home.set(o.eu[0] * s.dx + o.ev[0] * s.dz, o.eu[1] * s.dx + o.ev[1] * s.dz, o.eu[2] * s.dx + o.ev[2] * s.dz).addScaledVector(up, -p.home.dot(up)).normalize();
       p.face.copy(p.home);
-      p.idle = s.idle; p.sit = s.sit ?? 0; p.plays = !!s.plays; p.rooted = !!s.sit || !!s.plays; p.here = this.first ? 1 : 0;
+      p.idle = s.idle; p.sit = s.sit ?? 0; p.plays = !!s.plays; p.rooted = !!s.sit || !!s.plays || !!s.does; p.does = s.does; p.here = this.first ? 1 : 0;
       c.who.push(p); this.team.set(p, team);
     }
   }
@@ -244,7 +259,7 @@ export class StreetLife {
       const s = this.site(c.face, cx + i, cy + j);
       if (!s) continue;
       this.near.push(s);
-      for (const q of s.scenes) { q.d = q.at.distanceTo(f); if (q.d < REACH && !q.dud) { if (q.d > 25 && !this.seen(q.at)) q.d = q.d * 1.8 + 30; scenes.push(q); } }
+      for (const q of s.scenes) { q.d = q.at.distanceTo(f); if (q.d < REACH && !q.dud) { if (q.d > 25 && !this.seen(q.at)) q.d = q.d * 1.8 + 30; if (q.home) q.d *= 0.7; if (!this.off(q)) scenes.push(q); } }
     }
     this.lanes = this.byways().filter((l) => l.pos.distanceToSquared(f) < 170 * 170);
     scenes.sort((p, q) => p.d - q.d);
@@ -446,6 +461,7 @@ export class StreetLife {
     const phase = (time % 3600) / BLOCK;
     this.crush(f);
     for (const g of this.parties) this.walk(g, dt, phase, f);
+    for (const s of this.near) for (const c of s.scenes) if (c.who && c.ring && c.d < 160) this.circle(c, dt);
     for (const s of this.near) for (const c of s.scenes) if (c.who) for (const p of c.who) {
       if (this.down(p) && p.hit!.t > 0.8) this.rally(c.who, p, 2);
       p.here = Math.min(1, p.here + dt * 1.2);
@@ -454,14 +470,25 @@ export class StreetLife {
       if (this.down(p) && !p.nerve && !p.sit && !p.plays) this.nerves.fallen(p, p.p);
       if (p.nerve) this.follow(p);
       if (d < REACH && this.nerves.step(p, dt, this.turn, d < 60, true)) continue;
+      if (c.ring && !p.hit) continue;
       p.speed = 0;
-      if (p.sit || p.plays || d > 40) continue;
+      if (p.sit || p.plays || p.does || d > 40) continue;
       // They look up at somebody right in front of them, or talking to them.
       const odd = this.fusses ? this.nearest(p.p, 16) : null;
       this.face(p, d < 2.3 || (p.held > 0 && d < 6) ? t0.copy(f).sub(p.p) : odd ? t0.copy(odd).sub(p.p) : p.home, dt, 4);
     }
   }
 
+  /** Ground somebody else has a use for: whoever stood there finds another place, and nobody new comes. Planet axes, metres. */
+  private claims: readonly { p: THREE.Vector3; r: number }[] = [];
+  private off(c: Scene) { return this.claims.some((q) => q.p.distanceTo(c.at) < q.r + (c.ring ? 1.5 : 0)); }
+  keepOff(claims: readonly { p: THREE.Vector3; r: number }[]) { this.claims = claims; for (const s of this.near) for (const c of s.scenes) if (c.who && this.off(c)) { c.who.forEach((p) => this.leave(p)); c.who = null; } }
+  /** Round and round, hand after hand, unless something has upset one of them. */
+  private circle(c: Scene, dt: number) {
+    const { at, turn } = c.ring!; if (dt > 0.5 || c.who!.some((p) => p.hit || p.nerve)) { for (const p of c.who!) p.speed = 0; return; }
+    up.copy(at).normalize();
+    for (const p of c.who!) { t0.copy(p.p).sub(at); const h = t0.dot(up), r = t0.addScaledVector(up, -h).length(); if (r < 0.5) continue; t0.applyAxisAngle(up, (-turn / r) * dt).setLength(r); p.p.copy(at).add(t0).addScaledVector(up, h); p.face.copy(t0).cross(up).normalize(); p.home.copy(p.face); p.speed = Math.abs(turn); }
+  }
   /** Whatever there is to stare at. */
   nearest(p: THREE.Vector3, r: number) { let b: THREE.Vector3 | null = null, bd = r * r; for (let i = 0; i < this.fusses; i++) { const d = this.fuss[i]!.distanceToSquared(p); if (d < bd) { bd = d; b = this.fuss[i]!; } } return b; }
 

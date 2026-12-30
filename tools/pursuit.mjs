@@ -53,7 +53,7 @@ export default async (page, shot, base, args) => {
   if (part('chase')) { await chase('chase', 3, false); await look(`${tag}chase`); await from(`${tag}chase-front`, 3.2, 2.2, 9); await from(`${tag}cop`, 3.2, 1.5, 4.6, 'cop'); }
   if (part('night')) { await chase('night', 4, true); await look(`${tag}night`); await from(`${tag}night-front`, 4, 2.6, 11); await from(`${tag}night-cop`, 3, 1.4, 4.6, 'cop'); }
   if (part('fast')) {
-    const r = await go('away', async () => { want(0); if (!G.cars.at) await grab(); G.cars.at.hp = 100; route(12); want(2); await watch(14, () => steer()); let up = 0; const o = await watch(25, () => { steer(true); G.input.fake('Space', (up += 1 / 30) < 7); if (G.cars.at) G.cars.at.hp = 100; }); return { ...o, age: F(layer().h.age) }; });
+    const r = await go('away', async () => { want(0); if (!G.cars.at) await grab(); G.cars.at.hp = 100; route(12); want(2); await watch(14, () => steer()); let up = 0; const o = await watch(25, () => { up += 1 / 30; if (up < 7) steer(true); else { G.input.fake('KeyS', false); G.input.fake('KeyW', true); G.input.fake('ShiftLeft', true); } G.input.fake('Space', up < 10); if (G.cars.at) G.cars.at.hp = 100; }); return { ...o, age: layer().h ? F(layer().h.age) : 99 }; });
     ok('it can be got away from', r.by < 16);
   }
   if (part('block')) {

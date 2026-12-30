@@ -3,7 +3,7 @@ export async function lots(page) {
   await page.evaluate(async () => {
     const { starsNear, decodeAddress } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { Sites, explorable } = await import('/src/universe/sites.ts'), { Country, WONDERS } = await import('/src/universe/outskirts.ts'), { Terrain } = await import('/src/universe/terrain.ts'), { PLACES } = await import('/src/game/places/index.ts'), { Seat } = await import('/src/render/seat.ts'), { troubleOf, takerOf } = await import('/src/game/towns/outskirts-hamlet.ts');
     const w = G.world, lands = new Map(), home = decodeAddress('64L-7PR-9PI-3'), stars = [home, ...starsNear(home.pos, 60).filter((s) => s.seed !== home.seed)].slice(0, 12).map((s) => ({ s, sys: generateSystem(s) }));
-    window.O = () => G.field.layers.find((l) => l.country !== undefined || l.errands);
+    window.O = () => G.field.layers.find((l) => l.constructor.name.endsWith('Outskirts'));
     const land = (d) => { let c = lands.get(d); if (!c) { const T = new Terrain(d); lands.set(d, (c = new Country(T, new Sites(T, Object.keys(PLACES))))); } return c; };
     /** Lots on a world, a handful of each road and some squares. */
     const some = function* (C) { for (const r of C.roads) for (const k of [...new Set([0, 1, 2, 3, 4, 5, 6, 9, 14, r.legs - 1, r.legs - 2, r.legs - 3])]) if (k >= 0 && k < r.legs) yield* C.along(r, k); for (let k = 0; k < 26; k++) { const a = k * 2.4, z = 0.8 - k * 0.06, q = Math.sqrt(1 - z * z); yield* C.around(new V(Math.cos(a) * q, z, Math.sin(a) * q), 9000).filter((l) => l.id[0] === 'w'); } };

@@ -249,6 +249,8 @@ export class Hud {
   setHint(t: string) {
     setText(this.hint, t);
   }
+  /** Indoors, what the street had to say no longer matters. */
+  settle() { this.toasts.replaceChildren(); }
   toast(title: string, sub = '') {
     for (const old of [...this.toasts.children]) if (old.firstChild?.textContent === title) old.remove();
     const t = el('div', 'hud-toast', el('b', '', title), sub && el('span', '', sub));

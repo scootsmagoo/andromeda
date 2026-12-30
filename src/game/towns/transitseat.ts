@@ -41,12 +41,12 @@ export class Seat implements Mount {
 
 /** A line of text while one is on a train or waiting for one: which line, what is next and when. */
 export class Board {
-  private root = document.createElement('div'); private a = document.createElement('b'); private b = document.createElement('span'); private was = '';
-  constructor() { this.root.className = 'hud-line'; this.root.append(this.a, this.b); }
-  show(css: string, a: string, b: string) {
-    const k = `${css}|${a}|${b}`; if (k === this.was) return; this.was = k;
+  private root = document.createElement('div'); private a = document.createElement('b'); private b = document.createElement('span'); private c = document.createElement('small'); private was = '';
+  constructor() { this.root.className = 'hud-line'; this.root.append(this.a, this.b, this.c); }
+  show(css: string, a: string, b: string, c = '', bad = false) {
+    const k = `${css}|${a}|${b}|${c}`; if (k === this.was) return; this.was = k;
     if (!this.root.parentElement) document.querySelector('.hud')?.append(this.root);
-    this.root.style.setProperty('--line', css); this.a.textContent = a; this.b.textContent = b; this.root.classList.add('on');
+    this.root.style.setProperty('--line', css); this.a.textContent = a; this.b.textContent = b; this.c.textContent = c; this.c.classList.toggle('bad', bad); this.root.classList.add('on');
   }
   hide() { if (this.was) { this.was = ''; this.root.classList.remove('on'); } }
   dispose() { this.root.remove(); }

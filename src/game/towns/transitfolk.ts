@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { hash32 } from '../../core/rng';
 import type { Coach, Halt } from '../../render/transit';
+import type { Block } from '../../universe/citylayout';
 import type { CityLook } from '../../universe/citylook';
 import { MAKES, carOff, type Line, type Net } from '../../universe/transit';
 import { cabin, floorIn, type Cabin, type Spot } from '../../universe/transitworks';
 import type { Person, StreetLife } from '../streetlife';
+import { EXTRA } from './transiterrands';
 
 type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3();
@@ -27,13 +29,13 @@ const taken = (n: Net, l: Line, k: number, c: number, i: number, epi: number) =>
 export class Passengers {
   private live = new Map<string, Fare>(); private street: StreetLife | null = null; private wait = 0;
   /** Seats that the player and whoever is with them have. */ mine: { train: Train; c: number; seats: Set<number> } | null = null;
-  constructor(private lookOf: (n: Net) => CityLook | null) {}
+  constructor(private lookOf: (n: Net) => CityLook | null, /** The block somebody got on beside, by station. */ private homeOf: (n: Net, station: number) => Block | null) {}
   get size() { return this.live.size; }
 
   update(dt: number, f: V3, trains: readonly Train[], halts: readonly Halt[], street: StreetLife | null) {
     if (street !== this.street) { this.live.clear(); this.street = street; }
     if (!street) return;
-    street.reserve = trains.length || halts.length ? ROOM : 0;
+    street.reserve = trains.length || halts.length ? ROOM + EXTRA : 0;
     if ((this.wait -= dt) <= 0) { this.wait = 0.3; this.sort(f, trains, halts, street); }
     for (const q of this.live.values()) this.place(q, dt, halts, street, f);
   }
@@ -46,7 +48,7 @@ export class Passengers {
     const want = (t: Train, c: number, i: number, epi: number, by: Boarder | null) => {
       const key = `${t.net.key}:${t.line.id}:${t.k}:${c}:${i}:${epi}`, had = this.live.get(key); if (had) { if (!had.keep) { had.keep = true; room--; } return; }
       if (room <= 0 || (this.mine && this.mine.train === t && this.mine.c === c && this.mine.seats.has(i))) return;
-      const look = this.lookOf(t.net), p = look && street.lend(look, hash32(t.net.key | 0, t.line.id * 64 + t.k, c * 64 + i, epi, 9)); if (!p) return;
+      const look = this.lookOf(t.net), seed = hash32(t.net.key | 0, t.line.id * 64 + t.k, c * 64 + i, epi, 9), l = t.line, from = l.calls[(((epi * stay(l, t.k, c, i) - shift(l, t.k, c, i)) % l.calls.length) + l.calls.length) % l.calls.length]!, p = look && street.lend(look, seed, this.homeOf(t.net, from.station)); if (!p) return;
       room--; p.idle = 255; this.live.set(key, { key, train: t, c, i, p, by, out: null, loose: 0, keep: true });
     };
     for (const t of [...trains].sort((p, q) => p.d - q.d)) {

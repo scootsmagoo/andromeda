@@ -197,7 +197,7 @@ export class StreetLife {
   }
   /** Places kept free for whoever waits on platforms and sits in trains, and somebody to fill one: towns/transit.ts puts them where they go. */
   reserve = 0;
-  lend(look: CityLook, seed: number) { return this.person(look, seed, false); }
+  /** `o` is where they live, for which people they are of. */ lend(look: CityLook, seed: number, o: Block | null = null) { return this.person(look, seed, false, o ? this.passers.who(o, seed) : null); }
   giveBack(p: Person) { this.leave(p); }
   /** Moves somebody walking along clear of what stands on the pavement: a way up to a platform. */
   wayside: ((p: THREE.Vector3) => void) | null = null;

@@ -121,6 +121,7 @@ export interface Ctx {
   /** Puts a site in the player's log, the first time they really get there. */
   found(site: Site, note: string): void;
   /** The city drawn here, if there is one; everybody out in it; every car; and what the law has heard. */ readonly city: City | null; readonly people: People | null; readonly cars: Cars; readonly law: Law; /** Every ship under way in the system. */ readonly ships: Traffic | null;
+  /** Where the player asked the map to take them, planet axes. */ readonly bound: { body: PlanetBody; pos: V3; name: string } | null;
   /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];

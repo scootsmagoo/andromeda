@@ -1,14 +1,14 @@
 // Rides about as a player might, and does what one should not: marked places, inspectors, parcels, roofs, and cars left on the rails.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/riders.mjs [part ...]   Parts: vans guide fare shift band parcel roof rails express gone   Env: NTH which capital
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/riders.mjs [part ...]   Parts: vans guide fare shift band parcel roof rails express gone   Env: NTH which capital, SUN sine of its height
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), part = (p) => !args.length || args.includes(p), nth = +(process.env.NTH ?? 0);
   page.on('console', (m) => { if (m.type() === 'error' || m.text().includes('THREE.')) console.log('CONSOLE', m.text().slice(0, 900)); });
-  const land = (kind) => go(`land ${kind}`, async ([kind, nth]) => {
+  const land = (kind) => go(`land ${kind}`, async ([kind, nth, sun]) => {
     const { decodeAddress } = await import('/src/universe/galaxy.ts'), g = G, f = g.flight; window.UT = await import('/src/universe/transit.ts'); window.UE = await import('/src/universe/transiterrands.ts'); window.UV = await import('/src/universe/vans.ts'); let n = 0; if (g.walker) { g.board(); await run(0.3); }
     const fits = (m) => (kind === 'city' ? m.city : !m.city && !m.station && m.body.terrain?.cityWorld);
     for (const p of g.save.places) { g.arrive(decodeAddress(p.address), -1); if (g.locals.marks.some(fits) && n++ === nth) break; }
-    await run(1); const m = g.locals.marks.filter(fits).sort((a, b) => (b.city?.radius ?? 0) - (a.city?.radius ?? 0))[0]; if (!m) return 'no such place'; hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), 0.5);
+    await run(1); const m = g.locals.marks.filter(fits).sort((a, b) => (b.city?.radius ?? 0) - (a.city?.radius ?? 0))[0]; if (!m) return 'no such place'; hour(m.body, m.city ? new V(m.city.x, m.city.y, m.city.z) : g.ashore(m.body), sun);
     g.travel(m.key, 'appear'); await until(() => f.mode === 'landed', 20); await tap('KeyE'); await run(1); await until(() => !g.locals.city.busy && !g.world.pool.pending, 15);
     window.TR = g.field.layers.find((l) => 'nets' in l && 'halts' in l); window.ER = TR.errands; window.FIRST = g.walker.pos.clone(); window.LAW = []; g.law.report = (w, p, k) => { LAW.push(w); };
     window.on = (h, x, y, z) => h.pos.clone().addScaledVector(h.x, x).addScaledVector(h.y, y).addScaledVector(h.z, z);
@@ -20,14 +20,14 @@ export default async (page, shot, base, args) => {
     window.pick = async (re) => { for (let i = 0; i < 9; i++) { const o = [...document.querySelectorAll('.talk button')].map((e) => e.textContent); const k = o.findIndex((t) => re.test(t)); if (k >= 0) { await tap(`Digit${k + 1}`); await run(0.3); return o[k]; } await run(0.2); } return ''; };
     window.talk = () => (g.talk.isOpen ? (document.querySelector('.talk')?.textContent ?? 'open').slice(0, 260) : '');
     return [m.name, g.mode, g.locals.city.faction.style, TR.nets.length, TR.halts.length, g.locals.city.traffic.town];
-  }, [kind, nth]);
+  }, [kind, nth, +(process.env.SUN ?? 0.5)]);
   if (!args.length || args.some((a) => a !== 'express')) await land('city');
 
   if (part('vans')) {
     await go('vans in the street', async () => {
-      const g = G, T = g.locals.city.traffic, o = {}; let all = 0, seen = 0, drawn = 0; for (let i = 0; i < 12; i++) { await run(1); T.each(g.walker.pos, 125, g.time, 2, (q) => { all++; const v = UV.vanOf(q.seed); if (v) { o[v] = (o[v] ?? 0) + 1; seen++; } }); drawn += T.yard.group.children.reduce((n, m) => n + (m.visible ? m.geometry.instanceCount : 0), 0); }
+      const g = G, T = g.locals.city.traffic, o = {}; let all = 0, seen = 0, drawn = 0; for (let i = 0; i < 30; i++) { await run(2); T.each(g.walker.pos, 125, g.time, 2, (q) => { all++; const v = UV.vanOf(q.seed); if (v) { o[v] = (o[v] ?? 0) + 1; seen++; } }); drawn += T.yard.group.children.reduce((n, m) => n + (m.visible ? m.geometry.instanceCount : 0), 0); }
       window.VT = { o, all, seen, drawn }; return VT;
-    }).then((r) => ok('about one car in six works for a living', r.seen / r.all > 0.08 && r.seen / r.all < 0.3 && r.drawn >= r.seen * 0.8));
+    }).then((r) => ok('about one car in six works for a living', r.seen / r.all > 0.08 && r.seen / r.all < 0.3 && r.drawn >= r.seen * 0.8) || (+(process.env.SUN ?? 1) < -0.05 && ok('sweepers are out after dark', !!r.o.sweeper)));
     await go('one of each', async () => {
       const g = G, P = g.cars.pile, T = g.locals.city.traffic; let q = null; T.each(g.walker.pos, 125, g.time, 2, (s) => { if (!q || s.pos.distanceTo(g.walker.pos) < q.pos.distanceTo(g.walker.pos)) q = { pos: s.pos.clone(), fwd: s.fwd.clone(), up: s.up.clone() }; });
       const side = q.up.clone().cross(q.fwd).normalize(), b = g.walker.on.body, at = g.walker.pos.clone(), R = b.def.radius; P.begin(g.walker.on, g.locals.city, at); /* Room for a parade. */ { const gone = []; T.each(q.pos, 40, g.time, 1, (s) => gone.push({ ...s })); for (const s of gone) T.pull(s); await run(0.2); }

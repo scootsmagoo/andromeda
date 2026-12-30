@@ -524,7 +524,7 @@ export class CityTraffic {
   /** Draws those that work and are near, where the clock has them. */
   private deliver(f: THREE.Vector3) {
     const C = this.closeBy, clock = this.clock.value, l = lv, Y = this.yard;
-    if (++this.round % 60 === 0) { this.dark = f.dot(this.body.sunDir) < 0.02 * f.length(); for (const [k, q] of this.known) if (this.round - q.at > 240) this.known.delete(k); }
+    if (this.round++ % 60 === 0) { this.dark = l.copy(f).applyQuaternion(this.body.quat).dot(this.body.sunDir) < 0.02 * f.length(); for (const [k, q] of this.known) if (this.round - q.at > 240) this.known.delete(k); }
     if (C?.mesh.visible) {
       const a = C.data.array as Float32Array, n = (C.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount, s = this.slot; l.copy(f).sub(C.at); Y.group.position.copy(C.at);
       for (let i = 0, e = n * FLOATS; i < e; i += FLOATS) {

@@ -10,7 +10,8 @@ import { Kin, ahead, facing, front, gates, middle, noted, pick4, spanOf, strung,
 const S = Skin, TAU = Math.PI * 2;
 /** A bough's worth of leaves. */
 function bough(p: Kin, x: number, y: number, z: number, R: number, squash = 0.72, n = 20) {
-  const k = R * squash; p.spun(x, z, [[R * 0.5, y - k * 0.6], [R, y - k * 0.08], [R * 0.78, y + k * 0.52], [R * 0.1, y + k * 0.92]], S.Crown, n);
+  const k = R * squash; if (R < 3.3) return p.spun(x, z, [[R * 0.6, y - k * 0.5], [R, y], [R * 0.12, y + k * 0.9]], S.Crown, 8);
+  p.spun(x, z, [[R * 0.5, y - k * 0.6], [R, y - k * 0.08], [R * 0.78, y + k * 0.52], [R * 0.1, y + k * 0.92]], S.Crown, n);
 }
 /** A living house: flared foot, door toward `a`, leaves above. `C` is how far its crown reaches. */
 function houseTree(p: Kin, x: number, z: number, r: number, h: number, C: number, a: number, trade = true) {
@@ -44,7 +45,9 @@ function bank(p: Kin, q: Plot, h: number) {
 function hall(p: Kin, x: number, z: number, half: number, wide: number, h: number, alongX: boolean) {
   p.next(); const n = Math.max(2, Math.round(half / 3)), at = (t: number, q: number): [number, number] => (alongX ? [x + t, z + q] : [x + q, z + t]);
   p.box(x, z, alongX ? half - 0.8 : wide - 0.6, alongX ? wide - 0.6 : half - 0.8, 0, h, S.Wood);
-  for (let i = 0; i <= n; i++) { const t = (i / n - 0.5) * 2 * half; for (const s of [-1, 1]) { const [a, b] = at(t, s * wide * 0.96); p.drum(a, b, 0.66, 0, h + 1.2, S.Bark, 0.7, 8); } if (i < n) { const [a, b] = at(t + half / n, 0); bough(p, a, h + 0.9, b, wide * 1.06, 0.7); } }
+  for (let i = 0; i <= n; i++) { const t = (i / n - 0.5) * 2 * half; for (const s of [-1, 1]) { const [a, b] = at(t, s * wide * 0.96); p.drum(a, b, 0.66, 0, h + 1.2, S.Bark, 0.7, 8); } }
+  // Their crowns have run together: fewer than there are trunks.
+  const m = Math.max(2, Math.round(half / 4.7)); for (let i = 0; i < m; i++) { const [a, b] = at(((i + 0.5) / m - 0.5) * 2 * half, 0); bough(p, a, h + 0.9, b, wide * 1.2, 0.64); }
   for (const s of [-1, 1]) { const [a, b] = at(s * (half - 0.75), 0); p.note('x:thessil-door', a, b, alongX ? facing(s, 0) : facing(0, s), 1.2, 0.4, 3); for (const e of [-1, 1]) { const [c, d] = at(e * half * 0.45, s * (wide - 0.55)); p.note('x:thessil-shop', c, d, alongX ? facing(0, s) : facing(s, 0), 1.4, 0.44, 2.7, true); } }
 }
 /** What grows where nobody has planted: bushes in knots, a sapling in some of them. Knots stand at least a lane apart. */

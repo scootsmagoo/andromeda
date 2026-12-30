@@ -3,6 +3,7 @@ import { Pen, RIDGE, Skin, type Block } from '../cityvol';
 import { floorAt, type Plan } from '../streetplan';
 import type { EnclaveForm } from './index';
 import type { Enclave } from '../zoning';
+import { afloat, dress } from './homeware';
 import { along, facing, gates, inset, kerbs, mid, on, open, pieces, set, thin, tint, turn, walls, type Rect } from './lay';
 
 /**
@@ -122,6 +123,8 @@ function heart(o: Block, r: Rng) {
   const top = 10.5 + q * 1.95; p.hue = DARK; p.drum(c.x, c.z, 0.55, top - 1, top + 9, S.Wood, 0.6, 8); p.hue = tint('#58e0c8', 1.8); p.drum(c.x, c.z, 1.15, top + 9, top + 11.4, S.Lamp, 0.55, 6);
   // Four ways out to it.
   for (const s of [-1, 1]) { const gx = (c.hx - rim + HX + 5) / 2, hx = (c.hx - rim - HX - 5) / 2 + 1.2, gz = (c.hz - rim + HZ + 5) / 2, hz = (c.hz - rim - HZ - 5) / 2 + 1.2; hump(p, turn(true), c.z, c.x + s * gx, 2, hx); hump(p, turn(false), c.x, c.z + s * gz, 2, hz); }
+  // Rafts moored by two of the bridges: one to dance on, one to eat on.
+  { const gz = (c.hz - rim + HZ + 5) / 2, q = Math.min(9, (c.hz - rim - HZ - 5) / 2 - 1.5); if (q > 5) for (const s of [-1, 1]) { const x = c.x + s * (q + 2.6), z = c.z + s * gz; p.next(); p.hue = tint(DECK, 1.2); p.add(x, z, q, q, 0, DECK_T + 0.1, 8, 1, S.Wood); p.hue = RED; p.add(x, z, q * 0.42, q * 0.42, 0, DECK_T + 0.16, 8, 1, S.Wood); } }
   // Fishers' huts out in the water, one in each quarter of it.
   const fx = (c.hx - rim) * 0.62, fz = (c.hz - rim) * 0.62;
   for (const [a, e] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const x = c.x + a * fx, z = c.z + e * fz; p.next(); deck(p, x - 7.5, x + 7.5, z - 6.5, z + 6.5); if (r.chance(0.5)) house(p, x, z, 4.6, 3.4, 1, r); else { drum(p, x - 2.5, z, 3, 6, r); drum(p, x + 4, z + 1.4, 1.9, 4.4, r); } const g = c.hx - rim - fx - 7.5; hump(p, turn(true), z, c.x + a * (fx + 7.5 + g / 2), 1.3, g / 2 + 1.2); }
@@ -188,6 +191,8 @@ function fit(p: Plan, _e: unknown, main: boolean) {
     for (const e of [-1, 1]) { for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const x = c.x + e * (5 + i * 3.6); if (x > c.x + hall - 1.5 || x < c.x - hall + 1.5) continue; set(p, i % 4 === 3 ? 'x:veshi.grill' : 'x:veshi.stall', x, mz + s * 3.1, 1.5, 0.85, 1.1, true, s > 0 ? Math.PI : 0, 0.1); } }
     for (let i = 0; i < 3; i++) for (const s of [-1, 1]) p.put('x:veshi.line.over', c.x + s * (i * hall * 0.3 + 6), mz, 5, 0.1, 5, false, Math.PI / 2);
   }
+  if (main) for (const v of vols) if (v.n === 8 && v.skin === S.Wood && v.t < 0.55 && v.hx > 5 && v.hx < 9.5) for (let i = 0; i < 8; i++) { const a = (i + 0.5) * 0.7854, x = v.x + Math.cos(a) * v.hx * 0.86, z = v.z + Math.sin(a) * v.hx * 0.86; set(p, i % 2 ? 'x:veshi.pole' : 'x:veshi.seat', x, z, i % 2 ? 0.14 : 0.95, i % 2 ? 0.14 : 0.36, i % 2 ? 3.4 : 0.5, i % 2 > 0, i % 2 ? facing(Math.cos(a), Math.sin(a)) : facing(-Math.cos(a), -Math.sin(a)), 0); }
+  dress(p, 'veshi', main); afloat(p, wet, main ? 26 : 10);
   // The town's pavement, taken in hand.
   kerbs(p, 11, 1.5, 0.45, (x, z, a, i, narrow, rh) => {
     if (narrow && i % 3 === 0) p.put('x:veshi.street.over', x, z, 0.12, 0.12, rh, false, a); else if (r.chance(0.6)) p.put(r.pick(['x:veshi.stall', 'x:veshi.grill', 'x:veshi.creels', 'x:veshi.tub', 'x:veshi.tub', 'x:veshi.seat'] as const), x, z, 1.4, 0.45, 1.1, true, a);

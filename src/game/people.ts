@@ -69,6 +69,8 @@ const LOCAL: readonly (readonly string[])[] = [
 ];
 
 /** The people around the player, on whatever is being walked on. */
+/** How far off somebody is to be spoken to: right in front of their counter is as near as one gets, whoever keeps the next one. */
+const near = (p: { pos: THREE.Vector3; front: THREE.Vector3 }, reach: number | undefined, f: THREE.Vector3) => { const d = p.pos.distanceTo(f); return reach && d < reach ? Math.min(d, p.front.distanceTo(f)) : d; };
 export class People {
   private group = new THREE.Group();
   private crowd: Crowd;
@@ -447,7 +449,7 @@ export class People {
   /** The same for whoever is waiting for the player, `d` metres off. */
   waiting(focusWorld: THREE.Vector3): { guest: Guest; d: number; pos: THREE.Vector3 }[] {
     const f = this.on.toLocal(focusWorld, foc);
-    return this.clerks.flatMap(({ guest, post, folk }) => (guest && !folk?.hit && !this.gone.has(guest.id) ? [{ guest, d: post.pos.distanceTo(f), pos: this.over(post.pos) }] : []));
+    return this.clerks.flatMap(({ guest, post, folk }) => (guest && !folk?.hit && !this.gone.has(guest.id) ? [{ guest, d: near(post, guest.reach, f), pos: this.over(post.pos) }] : []));
   }
 
   /** Whoever is around, nearest first, for the display. */

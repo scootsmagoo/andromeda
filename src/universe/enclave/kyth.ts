@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../../core/math';
 import { Skin, type Block } from '../cityvol';
 import type { EnclaveForm } from './index';
+import { dress } from './homeware';
 import { Kin, facing, gates, middle, noted, pick4, strung, swap, type Rect } from './weave';
 
 /**
@@ -110,7 +111,7 @@ export const kyth: EnclaveForm = {
   fit(p, e, heart) {
     const { r, o } = p, lot = o.lot, L = middle(lot);
     swap(p, { tree: 'x:kyth-tree', bench: 'x:kyth-seat', planter: 'x:kyth-bed', kiosk: 'x:kyth-stall', cart: 'x:kyth-stall', hydrant: 'x:gone', cabinet: 'x:kyth-pot', parklet: 'x:kyth-bed', bin: 'x:kyth-pot', post: 'x:kyth-pot', charger: 'x:kyth-pot' }, 0.3);
-    noted(p); this.gate(p, e); strung(p, 'x:kyth-string', 7.4, 0.55);
+    noted(p); this.gate(p, e); strung(p, 'x:kyth-string', 7.4, 0.55); dress(p, 'kyth', heart);
     for (let i = 0; i < 70; i++) {
       const x = r.range(lot[0] + 1.2, lot[1] - 1.2), z = r.range(lot[2] + 1.2, lot[3] - 1.2), k = r.weighted([['x:kyth-pot', 3], ['x:kyth-bed', 3], ['x:kyth-seat', 2], ['x:kyth-stall', 0.6], ['x:kyth-tree', 1.6]] as const); if (heart && (Math.min(Math.abs(x - L.x), Math.abs(z - L.z)) < 3.4 || Math.hypot(x - L.x, z - L.z) < 15)) continue;
       const [hx, hz, t, solid] = ({ 'x:kyth-pot': [0.45, 0.45, 1, true], 'x:kyth-bed': [1.4, 0.5, 0.6, false], 'x:kyth-seat': [1.2, 0.4, 0.5, false], 'x:kyth-stall': [1.6, 1.1, 2.6, true], 'x:kyth-tree': [0.3, 0.3, 2.5, true] } as const)[k]; p.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5708, true);

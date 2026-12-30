@@ -4,6 +4,7 @@ import { Pen, Skin, type Block } from '../cityvol';
 import type { Plan } from '../streetplan';
 import type { EnclaveForm } from './index';
 import type { Enclave } from '../zoning';
+import { dress } from './homeware';
 import { crowded, facing, gates, kerbs, low, mid, on, open, pieces, set, thin, tint, turn, walls } from './lay';
 
 /**
@@ -142,6 +143,7 @@ function fit(p: Plan, e: Enclave, main: boolean) {
     else if (k < 0.9) set(p, 'x:korrum.stack', x, z, 1.1, 0.42, 1, true, a, 1.4);
     else set(p, 'x:korrum.seat', x, z, 1.2, 0.34, 0.45, false, a, 1);
   }
+  dress(p, 'korrum', main);
   // Fire cages on chains across the narrow ways.
   const tall = (o.intact ?? o.vols).filter((v) => v.t > 6 && v.b < 0.5 && v.n === 4); let n = 0; for (let i = 0; i < 300 && n < 16; i++) {
     const x = r.range(l[0] + 3, l[1] - 3), z = r.range(l[2] + 3, l[3] - 3), sw = r.chance(0.5); if (!room(x, z, 0.6)) continue;

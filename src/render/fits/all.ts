@@ -7,6 +7,7 @@ import './nuumi';
 import './thessil';
 import './kyth';
 import './unowned';
+import './homeware';
 import './yard';
 import './harbour';
 import './bazaar';

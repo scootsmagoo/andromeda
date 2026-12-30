@@ -18,7 +18,7 @@ export function boonOption(c: Ctx, H: Host, role: string, view: View): TalkOptio
   const b = BOONS[H.P.id]; if (b.by !== role) return null;
   const P = c.deals.p, k = kinSave(P), mind = k.mind[H.P.id] ?? 0, extra = b.id === 'name' ? nameCost(c.law.fine) : 0, cost = boonCost(b, mind, extra), since = P.clock - (k.last[lastKey(H, b)] ?? -1e9);
   const off = boonOff(b, mind, since, P.credits, extra) ?? why(c, b);
-  return { label: b.label, note: `${cost ? `${cr(cost)}. ` : 'For a friend, nothing. '}${b.does}`, off, pick: () => ask(c, H, b, cost, view) };
+  return { label: b.label, note: `${cost ? `${cr(cost)}. ` : b.cost ? 'For a friend, nothing. ' : ''}${b.does}`, off, pick: () => ask(c, H, b, cost, view) };
 }
 /** Reasons of its own. */
 function why(c: Ctx, b: Boon): string | undefined {

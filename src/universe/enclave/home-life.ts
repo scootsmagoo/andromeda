@@ -2,6 +2,7 @@ import type { Rng } from '../../core/rng';
 import type { Block } from '../cityvol';
 import type { PeopleId } from '../peoples';
 import type { Fit } from '../streetplan';
+import { ashore } from './homeware';
 import { bars } from './lay';
 
 /**
@@ -55,9 +56,9 @@ export const RITE: Record<PeopleId, Rite> = {
 const TAU = Math.PI * 2;
 /** Whether somebody could stand there: no wall, nothing solid, nothing wet. */
 export function stander(o: Block, plan: readonly Fit[]) {
-  const wall = o.vols.filter((v) => v.b < 2 && (bars(v) || v.t > 0.9)), solid = plan.filter((f) => f.solid || /(pool|canal|basin|pit|blaze)/.test(f.k)), [x0, x1, z0, z1] = o.lot;
+  const wall = o.vols.filter((v) => v.b < 2 && (bars(v) || v.t > 0.9)), dry = ashore(o), solid = plan.filter((f) => f.solid || /(pool|canal|basin|pit|blaze)/.test(f.k)), [x0, x1, z0, z1] = o.lot;
   return (x: number, z: number, r: number) => {
-    if (x < x0 + r || x > x1 - r || z < z0 + r || z > z1 - r) return false;
+    if (x < x0 + r || x > x1 - r || z < z0 + r || z > z1 - r || !dry(x, z)) return false;
     for (const v of wall) if (Math.abs(x - v.x) < v.hx + r && Math.abs(z - v.z) < v.hz + r) return false;
     for (const f of solid) { const c = Math.abs(Math.cos(f.a)), s = Math.abs(Math.sin(f.a)); if (Math.abs(x - f.x) < c * f.hx + s * f.hz + r && Math.abs(z - f.z) < s * f.hx + c * f.hz + r) return false; }
     return true;
@@ -95,7 +96,7 @@ export function homely(o: Block, plan: readonly Fit[], people: PeopleId, heart: 
 function rite(people: PeopleId, mx: number, mz: number, free: (x: number, z: number, r: number) => boolean, r: Rng): HomeScene[] {
   const R = RITE[people], ground = (x: number, z: number, d: number) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; if (!free(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.4) || !free(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, 0.4)) return false; } return free(x, z, 0.5); };
   let c: [number, number] | null = null;
-  for (let i = 0; i < 700 && !c; i++) { const t = i * 2.39996, d = 7 + Math.sqrt(i / 700) * 34, x = mx + Math.cos(t) * d, z = mz + Math.sin(t) * d; if (ground(x, z, R.r + 1)) c = [x, z]; }
+  for (let i = 0; i < 700 && !c; i++) { const t = i * 2.39996, d = 7 + Math.sqrt(i / 700) * 42, x = mx + Math.cos(t) * d, z = mz + Math.sin(t) * d; if (ground(x, z, R.r + 1)) c = [x, z]; }
   if (!c) return [];
   const [x, z] = c, spots: HomeSpot[] = [], h = Math.hypot(mx - x, mz - z) || 1, ux = (mx - x) / h, uz = (mz - z) / h;
   if (R.look === 'one way') { const w = Math.ceil(Math.sqrt(R.n)); for (let i = 0; i < R.n; i++) { const u = ((i % w) - (w - 1) / 2) * 1.35, v = (Math.floor(i / w) - (w - 1) / 2) * 1.35; spots.push({ x: x + uz * u + ux * v, z: z - ux * u + uz * v, dx: ux, dz: uz, idle: 0, does: R.does, own: true }); } }

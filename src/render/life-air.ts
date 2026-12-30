@@ -175,7 +175,7 @@ export const FLYER_SUN = /* glsl */ `
   totalEmissiveRadiance += skSun * diffuseColor.rgb * sunAt(-vViewPosition) * max(0.0, -dot(normal, uSunV)) * 0.28;`;
 
 /** `rein` is somewhere to come down, in the flock's own map, and which way to stand once there. */
-export interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number; /** When it was hit, or 0. */ dead: number; rein?: { x: number; z: number; head: number | null; /** Metres a second on foot. */ walk: number } | null }
+export interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number; /** When it was hit, or 0. */ dead: number; /** Somewhere to be, fast: in the flock's own map, height over the datum, metres a second. */ stoop?: { x: number; y: number; z: number; v: number } | null; rein?: { x: number; z: number; head: number | null; /** Metres a second on foot. */ walk: number } | null }
 export interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number; /** Somebody has lain there long enough. */ gone: boolean }
 
 const tB = new THREE.Vector3();
@@ -246,7 +246,7 @@ export class Flyers extends Species {
     b.y += Math.abs(Math.sin(this.life.time.value * 6)) * 0.02 * this.spec.size;
   }
   /** A loud noise. */
-  startle(at: THREE.Vector3, r: number) { for (const k of this.flocks) if (Math.hypot(k.x(at) - k.cx, k.z(at) - k.cz) < r) this.scatter(k); }
+  startle(at: THREE.Vector3, r: number, _by?: string) { for (const k of this.flocks) if (Math.hypot(k.x(at) - k.cx, k.z(at) - k.cz) < r) this.scatter(k); }
   protected drop(key: string) {
     this.flocks = this.flocks.filter((p) => p.key !== key);
   }
@@ -339,6 +339,7 @@ export class Flyers extends Species {
               wx *= q; wz *= q;
             }
           }
+          if (b.stoop) { const q = b.stoop, dx = q.x - b.x, dy = q.y - b.y, dz = q.z - b.z, l = Math.hypot(dx, dy, dz) || 1; wx = (dx / l) * q.v; wy = (dy / l) * q.v; wz = (dz / l) * q.v; rate = 3.2; }
           const r = damp(rate, dt);
           b.u += (wx - b.u) * r; b.v += (wy - b.v) * r; b.w += (wz - b.w) * r;
           b.x += b.u * dt; b.y += b.v * dt; b.z += b.w * dt;

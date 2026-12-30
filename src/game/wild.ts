@@ -16,6 +16,8 @@ export interface Wild {
   /** Metres it likes to keep. */ readonly shy: number;
   /** Has teeth, and has thought of a use for them. */ readonly fierce: boolean;
   /** Too large to be frightened of anybody. */ readonly calm: boolean;
+  /** How many goes at the player it has in it before it listens, how soon it takes fright (1 is ordinary), whether it is past listening just now, and whether it has worn itself out. */ readonly goes: number; readonly jumpy: number; readonly busy: boolean; readonly spent: boolean;
+  /** Nothing to fight about, for so many seconds. */ soothe(secs: number): void;
   /** Still up in the air. */ readonly up: boolean;
   /** 0 to 1, how much of it is left. */ readonly hp: number;
   readonly here: boolean;
@@ -39,6 +41,9 @@ class Walker implements Wild {
   }
   get name() { return this.g.name; } get note() { return this.g.note; }
   get shy() { return Math.min(22, Math.max(7, this.g.spec.shy)); } get fierce() { return this.g.spec.hunts > 0; } get calm() { return !this.fierce && this.w.s > 2.3; }
+  private get kind() { return this.g.spec.nature?.kind; } get busy() { return this.h.hot; } get spent() { return this.h.tired > 0 && this.h.tired < 30; } soothe(secs: number) { this.h.tired = Math.max(this.h.tired, secs); this.h.wrath = 0; }
+  get goes() { const k = this.kind; return !k ? (this.fierce ? 3 : 0) : k === 'predator' || k === 'ambusher' || k === 'territorial' ? 3 : k === 'defensive' ? 2 : 0; }
+  get jumpy() { const k = this.kind; return this.calm ? 0.35 : k === 'skittish' ? 1.35 : k === 'docile' ? 0.75 : 1; }
   get hp() { return this.w.hp / (24 * Math.pow(this.w.s, 1.4)); } get here() { return this.h.list.includes(this.w) && this.w.seen && !this.w.fall; }
   get pace() { return this.g.pace; } get dash() { return this.g.pace * this.g.spec.fast; } get flesh() { return this.g.mesh; }
   at(out: V3) { return out.copy(this.w.p); }
@@ -55,9 +60,10 @@ class Walker implements Wild {
 }
 
 class Winged implements Wild {
-  readonly key: object; readonly size: number; readonly ph: number; readonly shade = 0; readonly seed: number; readonly build: Build; readonly fierce = false; readonly calm = false; readonly hp = 1; readonly pace = 1.4; readonly dash = 3; readonly long: number; readonly wide: number;
+  readonly key: object; readonly size: number; readonly ph: number; readonly shade = 0; readonly seed: number; readonly build: Build; readonly fierce = false; readonly goes = 0; readonly busy = false; readonly spent = false; readonly calm = false; readonly hp = 1; readonly pace = 1.4; readonly dash = 3; readonly long: number; readonly wide: number;
   constructor(private f: Flyers, private k: Flock, private b: Bird) { this.key = b; this.size = f.sizeOf(b); this.ph = b.ph; this.seed = hash32(k.dir.x * 1e6, Math.floor(b.ph * 1e9)); this.build = { kind: 'air', spec: f.spec }; this.long = 0.24 * this.size; this.wide = 0.12 * this.size; }
   get name() { return this.f.name; } get note() { return this.f.note; }
+  get jumpy() { return this.b.down ? 1 : 1.3; } soothe() {}
   get shy() { return Math.min(14, Math.max(8, this.f.spec.shy)); } get up() { return !this.b.down; } get here() { return this.f.has(this.k, this.b); } get flesh() { return this.f.mesh; }
   at(out: V3) { this.f.place(this.k, this.b, out); return this.b.down ? out.addScaledVector(p0.copy(out).normalize(), -0.27 * this.size) : out; }
   facing(out: V3) { return out.copy(this.k.e).multiplyScalar(Math.sin(this.b.head)).addScaledVector(this.k.n, Math.cos(this.b.head)); }

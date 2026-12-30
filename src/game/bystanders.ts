@@ -209,6 +209,7 @@ export class Bystanders implements Quarry {
       }
     }
     o.life?.within(at, hl + 2.5, (p, _gap, hurt, who, size) => {
+      if ('mass' in who) return; // Anything on legs is solid, and has been seen to: beast-knock.ts.
       const rel = c.copy(p).sub(at), x = rel.dot(R), z = rel.dot(F), r = 0.25 + Math.min(size, 3) * 0.2; if (Math.abs(x) > hw + r || Math.abs(z) > hl + r || Math.abs(rel.dot(up)) > 2.6) return;
       const m = this.mark(who, () => {}); if (v < 3 || m.dead || this.time - m.burn < 0.7) return; m.burn = this.time;
       const w = hurt(v * 2.6, go.clone(), p.clone()); if (!w) return;
@@ -218,7 +219,7 @@ export class Bystanders implements Quarry {
     });
   }
   /** Something loud: whatever lives here gives it room. */
-  scare(at: V3, r: number) { this.h.around().life?.startle(at, r); }
+  scare(at: V3, r: number) { this.h.around().life?.startle(at, r, 'horn'); }
   /** Whether something with a mark on it is one of these, and so already seen to by `way`. */
   knows(key: object) { return this.marks.has(key); }
 

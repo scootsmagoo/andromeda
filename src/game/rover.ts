@@ -16,6 +16,7 @@ import type { Act, Ctx, Layer, Sight } from './field';
 import type { Footing } from './footing';
 import type { Mount, Reins } from './ride';
 import { Knocks, HL, HW } from './rover-knock';
+import { RIG } from './beast-knock';
 import { Races } from './rover-race';
 import { DROP, GRIP, IDLE, RoverSim, WHEEL_R, type Ask, type Surface } from './rover-sim';
 import { RoofTools, type ToolAsk } from './rover-tools';
@@ -90,7 +91,7 @@ export class Rover implements Layer, Mount {
     this.races.update(dt, c, this.driven ? S.pos : feet ?? c.near, this.driven, this.save);
     if (c.free && c.input.pressed('KeyL') && !c.room) this.call();
     if (this.mode === 'in') { if (this.look) this.look.root.visible = false; }
-    else this.show(dt);
+    else { this.show(dt); if (this.mode === 'out') { RIG.at = S.pos; RIG.sim = S; RIG.time = c.time; } }
   }
   private blind = { blocked: () => false } as unknown as Footing;
 

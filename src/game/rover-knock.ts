@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/math';
 import type { PlanetBody } from '../render/planet';
 import { SMALL_ARM } from '../universe/smallarms';
+import { RIG, aftermath, plough, type Hull } from './beast-knock';
 import type { Ctx } from './field';
 import type { Footing } from './footing';
 import type { RoverSim } from './rover-sim';
@@ -29,6 +30,7 @@ export class Knocks {
   /** Before the sums of a frame: what the wheels will have to climb over. */
   gather(dt: number) {
     const S = this.sim, p = S.pos;
+    S.bumps.length = Math.min(S.bumps.length, this.fixed); this.animals();
     if ((this.asked -= dt) > 0) return;
     this.asked = 0.25; this.near = []; S.bumps = [];
     const R = 13 + S.vel.length() * 0.55, up = S.up(V());
@@ -46,7 +48,28 @@ export class Knocks {
         }
       }
     }
-    void up;
+    void up; this.fixed = S.bumps.length;
+  }
+  private fixed = 0; private hull: Hull | null = null;
+  /** Small ones under the wheels, from the last time anybody looked. They have not moved, or not far. */
+  private animals() { for (const b of this.soft) this.sim.bumps.push(b); }
+  private sorry = 0;
+  private soft: { pos: V3; r: number; h: number }[] = [];
+  /** Animals, on their feet or off them. They are as solid as they are heavy. */
+  private beasts(c: Ctx, on: Footing, up: V3) {
+    const S = this.sim, life = c.life; this.soft.length = 0;
+    // The player's own are shouldered aside, however large. They were getting out of the way already.
+    for (const q of RIG.pets) {
+      if (q.ridden || q.wing) continue; const r = q.steed.half + 0.25, d = V().copy(q.pos).sub(S.pos), y = d.dot(up); if (Math.abs(y) > 2.5) continue; const x = d.dot(S.X(0, a)), z = d.dot(S.X(2, a)), cx = clamp(x, -HW, HW), cz = clamp(z, -HL, HL), l = Math.hypot(x - cx, z - cz); if (l >= r) continue;
+      const o = l > 1e-3 ? S.X(0, V()).multiplyScalar((x - cx) / l).addScaledVector(S.X(2, a), (z - cz) / l) : S.X(0, V()).multiplyScalar(Math.sign(x) || 1), v = S.vel.dot(o); q.pos.addScaledVector(o, r - l + 0.05);
+      if (v > 1) { S.vel.addScaledVector(o, -v * clamp(q.size * 0.2, 0.15, 0.6)); this.h.bump(Math.min(4, v * 0.4), V().copy(q.pos).addScaledVector(o, -r), V().copy(o).negate(), 'soft'); if (c.time > this.sorry) { this.sorry = c.time + 2; c.audio.steed('call', 1, q.size, 1); } }
+    } if (!life?.close.length) return;
+    const H = (this.hull ??= {
+      at: S.pos, X: V(), Z: V(), hw: HW - 0.12, hl: HL - 0.05, down: 0.95, roof: 1.05, mass: 1500, vel: (p, out) => S.at(p, out),
+      knock: (p, n, heavy, v) => { const had = S.hits.length; if (S.knock(p, n, heavy, 0.12) > 1 && S.hits.length > had) S.hits[S.hits.length - 1]!.v = v * Math.sqrt(heavy); },
+      shift: (d) => S.pos.add(d), over: (pos, r, h) => { if (this.soft.length < 6) this.soft.push({ pos, r, h }); },
+    }); S.X(0, H.X); S.X(2, H.Z); void on;
+    plough(life, H, c.time, (s) => { this.h.bump(clamp(s.v * Math.sqrt(s.heavy) * 1.6, s.v > 2 ? 1 : 0, 16), s.at, s.n, 'soft'); aftermath(c, s, 1); if (s.what !== 'nudge') life.startle(s.w.p, 26, 'horn'); });
   }
 
   /** After them: gets it out of whatever it is in, and tells whatever that was. */
@@ -76,6 +99,7 @@ export class Knocks {
       p.addScaledVector(nn, Math.min(s.r - d, 0.4)); if (S.knock(at, nn, 1, s.kind === 'tree' ? 0.1 : 0.2) > 0.9) this.h.bump(v, at, nn, s.kind === 'tree' ? 'tree' : 'rock');
     }
     this.near = this.near.filter((s) => s.r > 0);
+    this.beasts(c, on, up);
     if (!live) return;
     this.others(on, c, up, X, Z);
     void dt;
@@ -100,7 +124,7 @@ export class Knocks {
       for (const g of F.near(mid, 3.4)) {
         if (g.dead || K?.knows(g.key) || 'b' in g.key || t - (this.last.get(g.key) ?? -9) < 0.8) continue;
         const rel = V().copy(g.mid).sub(mid), z = rel.dot(Fz), x = Math.sqrt(Math.max(0, rel.x * rel.x + rel.z * rel.z - z * z)); if (Math.abs(z) > HL + g.r || x > HW + g.r) continue;
-        this.last.set(g.key, t); g.blow({ damage: v * 5, dir: Fv.clone().setY(0.25).normalize(), at: g.mid.clone(), punch: Math.min(14, v * 0.55), how: 'shove', arm: SMALL_ARM.shove }); S.vel.multiplyScalar(0.93); this.h.bump(Math.min(4, v * 0.2), V().copy(p).addScaledVector(fwd, HL), Z.clone(), 'soft');
+        this.last.set(g.key, t); g.blow({ damage: v * 5, dir: Fv.clone().setY(0.25).normalize(), at: g.mid.clone(), punch: Math.min(14, v * 0.55), how: 'shove', arm: SMALL_ARM.shove }); S.vel.multiplyScalar(0.93); if ('rig' in g.key && g.r > 0.6 && z > 0) S.knock(V().copy(p).addScaledVector(fwd, HL), Z, clamp(g.r * 0.6, 0.3, 0.9), 0.15); this.h.bump(Math.min(4, v * 0.2), V().copy(p).addScaledVector(fwd, HL), Z.clone(), 'soft');
       }
     }
   }

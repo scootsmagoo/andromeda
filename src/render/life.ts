@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { hsl, mixRgb, saturate, type Rgb } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { speciesName } from '../universe/names';
+import { dangerOf, dread, natureOf, swoops, words, type Danger } from '../universe/temperament';
 import type { SurfaceSample } from '../universe/terrain';
 import { Flyers, Murmuration, wingShape, type AirSpec } from './life-air';
 import { dress } from './life-beast';
 import { genome, heritage, type Arche } from './life-body';
 import { Peepers } from './life-burrow';
 import { awake, m4, vp, vx, vy, vz, type BodyCall, type Coat, type Hours, type Species, type Swarm } from './life-core';
-import { Ground, type GroundSpec } from './life-ground';
+import { Ground, type Beastie, type GroundSpec, type Herd } from './life-ground';
 import { FxFollow, SlowWork, sdfMesh, type SdfJob } from './life-mesh';
 import { SMALL_NOTES, airNote, choose, groundNote, podNote } from './life-notes';
 import { SKIN_GLOW, SKIN_NORMAL, SKIN_PARS, SKIN_ROUGH } from './life-skin';
@@ -49,6 +50,12 @@ export class Life {
   /** Those presently after something, and everyone they might be after. */
   hunters: { h: Ground['herds'][0]; w: Ground['herds'][0]['list'][0] }[] = [];
   grazers: Ground[] = [];
+  /** Everybody on legs within sixty metres of the player, as of the last frame: what there is to walk into. */
+  readonly close: { h: Herd; w: Beastie }[] = [];
+  /** Those of them who are after the player just now: see game/fauna.ts. */
+  readonly foes: { h: Herd; w: Beastie }[] = [];
+  /** Whether anything here would eat an android. */
+  readonly danger: Danger;
   /** Which way the camera looks, in planet axes. */
   readonly gaze = new THREE.Vector3();
   foam!: Foam;
@@ -82,6 +89,7 @@ export class Life {
     const def = body.def;
     this.R = def.radius;
     this.sea = !!def.ocean;
+    this.danger = dangerOf(def.seed);
     this.lush = def.type === 'terran' || def.type === 'ocean' || def.type === 'exotic';
     this.sky = new FxFollow(body.group);
     this.sky.add(this.skyRoot);
@@ -138,14 +146,23 @@ export class Life {
       if (o.size > 2.2 && spec.dress.hide === 'fur') spec.dress.hide = 'hide';
       if (o.size > 2.2) spec.dress.strength *= 0.6;
       if (body1.leg === 'arch') spec.dress.hide = 'hide';
-      const s = new Ground(this, spec, groundNote(spec, r, used), salt);
+      // Its manners come out of its own number, so that nobody's looks depend on them. Theirs depend on their manners, a little.
+      const N = spec.nature = natureOf(spec.seed, { arche, size: spec.size, hunts: spec.hunts, first: spec.hunts ? !this.packs.length : !this.grazers.length, lush }, this.danger);
+      if (N.kind === 'docile' && spec.size < 2.2 && spec.seed % 3) spec.curious = true;
+      if (N.bold) {
+        // Fair warning, in the colours that have always meant it.
+        const D = spec.dress; D.coat = { ...D.coat, b: mixRgb(D.coat.b, [[0.62, 0.12, 0.02], [0.66, 0.36, 0.02], [0.5, 0.03, 0.03]][spec.seed % 3]! as Rgb, 0.8) }; D.strength = 1; D.show = 1; D.iris = [0.75, 0.3, 0.02];
+        if (N.kind !== 'ambusher' && arche !== 'hopper' && arche !== 'scuttler') body1.back = 'spines';
+        if (arche === 'cat' || arche === 'biped' || arche === 'heavy') body1.tusk = Math.max(body1.tusk, arche === 'heavy' ? 0.34 : 0.15);
+      }
+      const s = new Ground(this, spec, `${words(N)} ${dread(N)} ${groundNote(spec, r, used)}`.replace(/  +/g, ' '), salt);
       if (spec.hunts) this.packs.push(s); else this.grazers.push(s);
       enlist(s);
     };
     const bird = (o: Partial<AirSpec> & { size: number }) => {
       const r = new Rng(rng.seed()), kind = o.darts ? 'glass' : H.hide === 'fur' || H.hide === 'plate' ? r.pick(['skin', 'skin', 'feather'] as const) : r.pick(['feather', 'feather', 'skin'] as const);
       const spec: AirSpec = { plan: 'flock', shape: wingShape(kind, H.limbs - 2, r), coat: coat(r), pattern: r.next(), glow: 0, group: [14, 34], often: 0.45, hours: 'day', alt: [18, 60], lands: true, water: this.sea && r.chance(0.5), darts: false, shy: 20, voice: 0.7, ...o };
-      enlist(new Flyers(this, spec, airNote(spec, r, used), salt));
+      enlist(new Flyers(this, spec, `${spec.plan === 'soarer' && swoops(Math.round(spec.shape.span * 1e6), spec.size, this.danger) ? 'Dives at people on foot. ' : ''}${airNote(spec, r, used)}`, salt));
     };
     const pod = (o: Pick<PodSpec, 'plan' | 'size' | 'group' | 'often'> & Partial<PodSpec>, kind: SwimShape['kind']) => {
       const r = new Rng(rng.seed()), c = coat(r);
@@ -225,7 +242,7 @@ export class Life {
 
   dust(p: THREE.Vector3, size: number, _r = 0) { this.onDust(p, size); }
   splat(p: THREE.Vector3, size: number) { this.onSplat(p, size); }
-  private each1(cb: BodyCall) { if (this.root.visible) for (const s of this.species) s.bodies(cb); }
+  private each1(cb: BodyCall, fine = false) { if (this.root.visible) for (const s of this.species) s.bodies(cb, fine); }
   /** The first creature along a line in planet axes. */
   ray(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; hurt: Parameters<BodyCall>[4]; who: object; p: THREE.Vector3; r: number } | null {
     let best = max, got: Parameters<BodyCall>[4] | null = null, is: object = this, r1 = 0; const mid = new THREE.Vector3();
@@ -241,7 +258,7 @@ export class Life {
       if (m > r * r) return;
       const at = Math.max(0, t - Math.sqrt(r * r - m));
       if (at < best) { best = at; got = hurt; is = who; mid.copy(p); r1 = r + half * 0.5; }
-    });
+    }, true);
     return got ? { d: best, hurt: got, who: is, p: mid, r: r1 } : null;
   }
   /** Everyone whose middle is within `r` metres of a point, and how far off its hide is. */
@@ -251,7 +268,7 @@ export class Life {
     for (const g of got) cb(...g);
   }
   /** Gunfire carries. */
-  startle(at: THREE.Vector3, r: number) { if (this.root.visible) for (const s of this.species) if (s instanceof Ground || s instanceof Flyers) s.startle(at, r); }
+  startle(at: THREE.Vector3, r: number, by: 'gun' | 'horn' = 'gun') { if (this.root.visible) for (const s of this.species) if (s instanceof Ground || s instanceof Flyers) s.startle(at, r, by); }
 
   private titanCoat(c: Coat): Coat {
     const a = mixRgb(c.a, [0.06, 0.068, 0.08], 0.75);
@@ -286,6 +303,8 @@ export class Life {
   nearCity(d: THREE.Vector3): boolean {
     return this.settled(d, 400) || !!this.body.terrain?.cityAt(d.x, d.y, d.z, 1.4);
   }
+  /** Too near a city or a colony for anything with an appetite. */
+  tame(d: THREE.Vector3): boolean { return this.settled(d, 1100) || !!this.body.terrain?.cityAt(d.x, d.y, d.z, 2.2); }
   site(d: THREE.Vector3): { h: number; slope: number; green: number; urban: number; lava: number } {
     const h = this.height(d), e = 4, up = vp.copy(d);
     vx.set(0, 1, 0); if (Math.abs(up.y) > 0.9) vx.set(1, 0, 0);
@@ -468,6 +487,8 @@ export class Life {
     }
     for (let i = 0; i < this.species.length; i++) this.species[(this.frame + i) % this.species.length]!.update(dt, time, f);
     this.foam.end();
+    this.close.length = 0;
+    if (clear < 120) for (const s of this.species) if (s instanceof Ground && s.closest < 60) s.closeTo(this.close, 60);
     if (this.frame % 20 === 0) this.listen();
   }
   private back = new THREE.Quaternion();
@@ -510,6 +531,6 @@ export class Life {
     this.world.fx.remove(this.sky);
     if (this.shade) this.world.fx.remove(this.shade);
     for (const t of this.trash) t.dispose();
-    this.species.length = this.packs.length = this.grazers.length = this.hunters.length = 0;
+    this.species.length = this.packs.length = this.grazers.length = this.hunters.length = this.close.length = this.foes.length = 0;
   }
 }

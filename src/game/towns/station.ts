@@ -65,7 +65,7 @@ export class Station implements Room {
   }
   private rouse() { this.free = true; this.crew.sour(); if (!this.o.jailed) this.o.riot(); }
 
-  private grip = 0; private paths = 0;
+  private grip = 0; private after = new Map<Guard, V3>();
   /** Somebody loose without a gun is not shot at: they are walked back. Whoever has one gets the other thing. */
   private round(g: Guard, dt: number): boolean {
     const f = this.crew.fight!, c = this.c, me = f.standsAt as V3, d = g.pos.distanceTo(me);
@@ -73,7 +73,8 @@ export class Station implements Room {
     g.look.drawn *= Math.exp(-dt * 5); g.look.aim *= Math.exp(-dt * 5);
     if (d < 1.5 && f.sees(g)) { f.halt(g); f.face(g, me, dt, 9); this.grip += dt; if (this.grip > 1.1) { this.grip = 0; c.shout(g.name, 'Right. Back in you go.'); this.o.caught(); } return true; }
     this.grip = Math.max(0, this.grip - dt * 0.4);
-    if ((this.paths -= dt) <= 0 || !f.going(g)) { this.paths = 0.35; f.send(g, me.clone(), g.id ? 4.3 : 3.2); }
+    // Only when they have moved: a new way round starts at the nearest corner, which may be the one just passed.
+    const last = this.after.get(g); if (!f.going(g) || !last || last.distanceTo(me) > 0.8) { this.after.set(g, me.clone()); f.send(g, me.clone(), g.id ? 4.3 : 3.2); }
     return true;
   }
   private shot = 0;

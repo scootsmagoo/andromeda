@@ -20,6 +20,7 @@ import type { Footing } from '../footing';
 import { freshLaw, words, type Report, type TownLaw, type Witness } from '../law';
 import type { TalkOption } from '../../ui/talk';
 import { Beats, inBlock } from './beats';
+import { Station } from './station';
 import { Custody } from './custody';
 
 type V3 = THREE.Vector3;
@@ -64,7 +65,7 @@ const VOICE = {
 interface Officer {
   g: Guard; post: Post; seed: number; mate: Officer | null; /** The one who decides where the pair goes. */ first: boolean;
   t: number; /** Node they are bound for, and the one before. */ node: number; was: number; eye: number; sees: boolean; /** Seconds of looking at a face from the file. */ know: number;
-  zap: number; wind: number; path: number; /** Where on the ring round somebody. */ slot: number; home: V3 | null; look: V3 | null; dead: number; dodge: number;
+  zap: number; wind: number; path: number; /** Where on the ring round somebody. */ slot: number; home: V3 | null; look: V3 | null; dead: number; dodge: number; /** Where they were last told to go. */ sent: V3 | null;
 }
 
 /** The law on foot: who walks which street in what, what they see, and what they do about it. Rules in law.ts; what comes after in custody.ts. */
@@ -115,7 +116,9 @@ export class Watch implements Layer {
     const high = this.me.length() - this.body.def.radius - this.body.heightAt(a.copy(this.me).normalize()), out = !!this.on && !inside && (!!c.walker || !!car);
     if (!L || !this.town || !out || high > 90) {
       if (inside && this.fight && law.state === 'chase' && !this.door && [...this.crew.keys()].some((g) => g.state !== 'down' && g.pos.distanceTo(this.at) < 30)) this.door = { at: this.me.clone(), t: 22 };
-      if (!inside || (this.fight && c.armed.fight !== this.fight)) this.close();
+      // Whoever is in the street has no say indoors, if there is somebody in there who has.
+      if (inside && this.fight) this.fight.spare = true;
+      if (!inside || c.room instanceof Station || (this.fight && c.armed.fight !== this.fight)) this.close();
       return;
     }
     if (this.L !== L) { this.close(); this.L = L; this.beats = new Beats(L); }
@@ -221,8 +224,8 @@ export class Watch implements Layer {
     }
     if (l ? n >= MANY[l]! : [...this.crew.values()].filter((o) => !o.home && o.g.state !== 'down').length >= 2 * (order < 0.3 ? 1 : order > 0.8 ? 3 : 2) || c.deals.p.law?.held && this.custody.busy) return;
     const out = this.beats!.out, focus = l && law.seen ? A.inTo(law.seen.at, V()) : this.at, ahead = l ? 0 : 0.2;
-    for (let i = 0; i < 7; i++) {
-      const k = this.rng.int(0, out.length - 1), p = A.nodes[k]!.pos, d = p.distanceTo(this.at);
+    for (let i = 0, k = this.rng.int(0, out.length - 1); i < out.length; i++, k = (k + 131) % out.length) {
+      const p = A.nodes[k]!.pos, d = p.distanceTo(this.at);
       if (d < FROM || d > (l ? TO : TO + 25) || (l && p.distanceTo(focus) > TO + 20) || this.plain(p, c) || [...this.crew.keys()].some((g) => g.state !== 'down' && g.pos.distanceTo(p) < 25)) continue;
       const pair: Officer[] = [], two = l >= 4 && this.rng.chance(l === 4 ? 0.6 : 0.35) ? (['shield', l > 4 ? 'elite' : 'call'] as const) : l >= 5 ? (['elite', 'elite'] as const) : l >= 3 ? (['call', 'call'] as const) : (['beat', 'beat'] as const);
       for (const [j, post] of two.entries()) { const o = this.enlist(f, post, a.copy(p).add(b.set(j * 0.9, 0, j * 0.4)).clone(), b.copy(this.at).sub(p).clone()); if (o) { o.node = k; pair.push(o); } }
@@ -236,7 +239,7 @@ export class Watch implements Layer {
     if (f.guards.filter((g) => !g.gone).length >= BEDS - 1) { const old = [...this.crew.values()].filter((o) => o.dead).sort((x, y) => y.dead - x.dead)[0]; if (!old) return null; this.drop(f, old.g); }
     pos.y = (this.arena!.floor(pos.x, pos.y + 1, pos.z) ?? pos.y);
     // Known to the crew before the scene asks what they wear.
-    const o: Officer = { g: null as never, post, seed, mate: null, first: true, t: this.rng.range(0, 2), node: -1, was: -1, eye: this.rng.range(0, 0.3), sees: false, know: 0, zap: 1.5, wind: 0, path: 0, slot: this.crew.size * 2.4, home: null, look: null, dead: 0, dodge: 0 };
+    const o: Officer = { g: null as never, post, seed, mate: null, first: true, t: this.rng.range(0, 2), node: -1, was: -1, eye: this.rng.range(0, 0.3), sees: false, know: 0, zap: 1.5, wind: 0, path: 0, slot: this.crew.size * 2.4, home: null, look: null, dead: 0, dodge: 0, sent: null };
     const g = f.reinforce({ pos, face, room: 0, rank: K.rank, as: { kind: K, name: `${live.one} ${properName(new Rng(seed))}`, seed } });
     o.g = g; this.crew.set(g, o); g.arm = K.arm;
     return o;
@@ -362,7 +365,8 @@ export class Watch implements Layer {
       // From all round, and a little ahead of somebody who is running.
       o.path = d < 14 ? 0.3 : 0.8;
       const p = V().copy(goal); if (o.sees) p.addScaledVector(this.vel, Math.min(1.1, d / 9)); p.x += Math.cos(o.slot) * k; p.z += Math.sin(o.slot) * k;
-      f.send(g, p, quick);
+      // A new way round starts at the nearest corner, which may be the one just passed: not for the sake of a step or two.
+      if (!f.going(g) || !o.sent || o.sent.distanceTo(p) > Math.max(0.6, d * 0.12)) { (o.sent ??= V()).copy(p); f.send(g, p, quick); }
     }
     if (!f.going(g)) f.face(g, this.at, dt, 6);
   }

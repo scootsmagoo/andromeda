@@ -35,6 +35,7 @@ export interface KinSave {
   /** How many of whoever stood here have been killed, by quarter and role. */ lost: Record<string, number>;
   /** What was decided, and what has been given: 'ask:flag', 'gift'. */ said: Partial<Record<PeopleId, string[]>>;
   /** Clock time a custom was last done well, or a quarter last named, by its key. */ last: Record<string, number>;
+  /** Holy cities where a light was carried to the water: each leaves something for good. See towns/inside/two-play.ts. */ blest?: string[];
 }
 export const freshKin = (): KinSave => ({ mind: {}, boosts: {}, plots: {}, lost: {}, said: {}, last: {} });
 /** The one in a purse, made the first time anybody asks. */

@@ -28,6 +28,7 @@ import { Weather, inTown } from '../render/weather';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars } from '../universe/civ';
+import { knownFor } from '../universe/civic/known';
 import { alarmed, souls } from '../universe/deathstar';
 import type { FleetShip } from '../render/deep';
 import { Legion } from './legion';
@@ -955,7 +956,7 @@ export class Game {
     return this.locals.marks.map((m) => {
       const port = this.locals.portOf(m);
       const e = this.atlas.of(m);
-      return { key: m.key, name: m.name, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, trouble: !!m.spot, own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+      return { key: m.key, name: m.name, about: m.city && knownFor(m.city).about, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, trouble: !!m.spot, own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
     });
   }
   /**
@@ -2979,7 +2980,7 @@ export class Game {
     if (town && !this.saidHello.has(town.name)) {
       this.saidHello.add(town.name);
       this.lastRise = this.time;
-      h.announce(town.name, `${FACTIONS[town.faction]!.short} city`);
+      h.announce(town.name, knownFor(town).line);
     }
     const yours = close ? this.homes.at(this.focus()) : null;
     if (this.cabin.inside) h.setPlace(`Aboard the ${this.deals.model.name}`, f.auto ? `Flying to ${f.target?.name ?? 'somewhere'}` : f.mode === 'landed' ? `${f.berth ? 'Docked at' : f.wet ? 'Afloat on' : 'Parked on'} ${f.berth?.station.def.name ?? d.name}` : 'In open space');

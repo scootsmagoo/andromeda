@@ -126,7 +126,7 @@ export class Cruisers implements Layer {
   /** Another one, somewhere nobody is looking. */
   private call(h: Hunt, lo: number, hi: number): Cop | null {
     // They come to where they were told to look. Nobody can tell them any better than that.
-    const lost = h.on && h.age > 3;
+    const lost = h.on && h.age > (h.as === 'car' ? 8 : 3);
     for (let i = 0; i < 3; i++) { const s = this.spot(h, lost ? h.known : h.pos, lo, hi, true); if (s && (!lost || s.pos.distanceTo(h.pos) > lo * 0.8)) return this.put(h, s.pos, s.fwd); }
     return null;
   }

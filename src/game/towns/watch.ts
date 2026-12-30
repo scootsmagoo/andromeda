@@ -481,7 +481,7 @@ export class Watch implements Layer {
     for (const g of this.crew.keys()) {
       if (g.state === 'down' || this.fight!.rags.has(g) || n >= 16) continue;
       const v = Math.hypot(g.vel.x, g.vel.z), q = (all[n++] ??= { id: 0, p: V(), face: V(), speed: 0 }), id = -2 - g.id;
-      if (dt > 0 && S.press.part(id, A.outTo(g.pos, q.p), 1.8 * dt)) { A.inTo(q.p, a).setY(g.pos.y); A.collide(a, 0.33); g.pos.x = a.x; g.pos.z = a.z; }
+      if (dt > 0 && S.press.part(id, A.outTo(g.pos, q.p), (1.8 + v * 0.7) * dt)) { A.inTo(q.p, a).setY(g.pos.y); A.collide(a, 0.33); g.pos.x = a.x; g.pos.z = a.z; }
       q.id = id; A.outTo(g.pos, q.p); q.speed = v; A.outDir(v > 0.3 ? b.copy(g.vel).setY(0).divideScalar(v) : g.face, q.face);
     }
     all.length = n;

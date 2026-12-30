@@ -39,6 +39,8 @@ export interface Person {
   home: THREE.Vector3;
   /** Where a car has put them, for as long as that lasts: see falls.ts. */
   hit?: Fall | null;
+  /** Sitting, or busy with both hands: not to be pushed about. */
+  rooted?: boolean;
 }
 interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
 interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
@@ -197,7 +199,7 @@ export class StreetLife {
       up.copy(p.p).normalize();
       p.home.set(o.eu[0] * s.dx + o.ev[0] * s.dz, o.eu[1] * s.dx + o.ev[1] * s.dz, o.eu[2] * s.dx + o.ev[2] * s.dz).addScaledVector(up, -p.home.dot(up)).normalize();
       p.face.copy(p.home);
-      p.idle = s.idle; p.sit = s.sit ?? 0; p.plays = !!s.plays; p.here = this.first ? 1 : 0;
+      p.idle = s.idle; p.sit = s.sit ?? 0; p.plays = !!s.plays; p.rooted = !!s.sit || !!s.plays; p.here = this.first ? 1 : 0;
       c.who.push(p);
     }
   }

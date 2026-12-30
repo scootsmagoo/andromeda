@@ -4,6 +4,7 @@ import type { Life } from '../render/life';
 import type { Gore } from '../render/gore';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
+import type { Elbows } from './elbows';
 import { FATAL, GROWN, type Folk } from './falls';
 import { GroundArena } from './firefight';
 import type { Footing } from './footing';
@@ -21,7 +22,7 @@ import { RAG } from './ragdoll';
  */
 export interface Outdoors { life: Life | null; people: People | null; pile: Pile; /** Soldiers by the thousand, footing axes. */ ranks?: Quarry | null }
 /** Whatever keeps the fallen, and the cars where there are any: a street, or a deck. */
-export interface Pile { readonly patch: Patch; readonly falls: Falls; readonly cars: readonly Car[]; aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null; shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number): void }
+export interface Pile { readonly elbows?: Elbows; readonly patch: Patch; readonly falls: Falls; readonly cars: readonly Car[]; aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null; shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number): void }
 interface Hooks {
   /** What is about just now. */
   around(): Outdoors;
@@ -200,7 +201,12 @@ export class Bystanders implements Quarry {
       const rel = c.copy(f.hit?.pos ?? f.p).sub(at), y = rel.dot(up); if (rel.lengthSq() > (8 + v * 1.4) ** 2 || Math.abs(y) > 2.4) continue;
       const x = rel.dot(R), z = rel.dot(F), r = 0.3 * f.scale, free = P.falls.free(f), dx = hw + r - Math.abs(x), dz = hl + r - Math.abs(z), child = f.scale < GROWN;
       if (dx > 0 && dz > 0) {
-        if (!free && f.hit!.stage !== 'leap') continue;
+        if (!free && f.hit!.stage !== 'leap') {
+          // Under the wheels: whatever is lying there goes along with them.
+          const at2 = P.patch.to(at, V()), u = P.patch.dir(R, V()), w = P.patch.dir(F, V()), g = P.patch.dir(vel, V());
+          P.elbows?.shunt(f, g.x, g.z, (px, pz, pr, out) => { const ex = (px - at2.x) * u.x + (pz - at2.z) * u.z, ez = (px - at2.x) * w.x + (pz - at2.z) * w.z, gx = hw + pr - Math.abs(ex), gz = hl + pr - Math.abs(ez); if (gx <= 0 || gz <= 0) return false; const s = gx < gz ? Math.sign(ex) : Math.sign(ez), k = gx < gz ? u : w; out.nx = k.x * s; out.nz = k.z * s; out.d = Math.min(gx, gz); return true; }, at2.y - 0.6, at2.y + 1);
+          continue;
+        }
         if (v > 3.2 && !child) { const k = Math.min(v, 14), w = P.patch.dir(d.copy(go).multiplyScalar(k * 0.75).addScaledVector(R, Math.sign(x) * 2).addScaledVector(up, 2.2 + k * 0.16), d); P.falls.throw(f, w.x, w.y, w.z, 3 + k * 0.15); met('person', v, 1, f.p); }
         else if (free) { const w = P.patch.dir(dx < dz ? d.copy(R).multiplyScalar(Math.sign(x) * dx) : d.copy(F).multiplyScalar(Math.sign(z) * dz), d); if (child && v > 1) P.falls.leap(f, w.x, w.z, 3.2); else P.falls.nudge(f, w.x, w.z); }
       } else if (free && v > 2.5) {
@@ -236,7 +242,7 @@ export class Bystanders implements Quarry {
       const near = d.copy(f.hit && o.pile.falls.down.has(f) ? f.hit.pos : f.p).sub(p), t = near.dot(v);
       if (t < -2 || t > best + 2 || near.addScaledVector(v, -t).lengthSq() > 9) continue;
       let hit: number | null = null, top = false;
-      if (f.hit?.rag && o.pile.falls.down.has(f)) hit = f.hit.rag.ray(o.pile.patch.to(p, a), o.pile.patch.dir(v, b), best);
+      if (f.hit?.rag && o.pile.falls.down.has(f)) { hit = f.hit.rag.ray(o.pile.patch.to(p, a), o.pile.patch.dir(v, b), best); top = hit !== null && f.hit.rag.struck === 2; }
       else {
         // Body, then head.
         const feet = f.hit ? f.hit.pos : f.p, up = this.upAt(feet, c);

@@ -108,7 +108,7 @@ export class People {
   get folk(): readonly Folk[] {
     all.length = 0;
     if (this.street) for (const s of this.street.people) all.push(s); else for (const s of this.souls) all.push(s);
-    this.clerks.forEach((c, i) => { const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: c.guest?.look.scale ?? 1, here: 0, seed: this.data.seed[i]! }); f.here = (this.data.scale![i]! > 0 || f.hit?.gone) && !(f.hit?.dead && c.far) ? 1 : 0; all.push(f); });
+    this.clerks.forEach((c, i) => { const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: c.guest?.look.scale ?? 1, here: 0, seed: this.data.seed[i]!, rooted: !!c.who }); f.here = (this.data.scale![i]! > 0 || f.hit?.gone) && !(f.hit?.dead && c.far) ? 1 : 0; all.push(f); });
     return all;
   }
   private slotOf(f: Folk): number { const s = (f as { slot?: number }).slot; return s !== undefined ? s : this.clerks.findIndex((c) => c.folk === f); }

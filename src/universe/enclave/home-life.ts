@@ -92,11 +92,17 @@ export function homely(o: Block, plan: readonly Fit[], people: PeopleId, heart: 
   return out;
 }
 
-/** The thing they do together, on the open ground nearest the middle, with some room left round it. */
-function rite(people: PeopleId, mx: number, mz: number, free: (x: number, z: number, r: number) => boolean, r: Rng): HomeScene[] {
-  const R = RITE[people], ground = (x: number, z: number, d: number) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; if (!free(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.4) || !free(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, 0.4)) return false; } return free(x, z, 0.5); };
-  let c: [number, number] | null = null;
-  for (let i = 0; i < 700 && !c; i++) { const t = i * 2.39996, d = 7 + Math.sqrt(i / 700) * 42, x = mx + Math.cos(t) * d, z = mz + Math.sin(t) * d; if (ground(x, z, R.r + 1)) c = [x, z]; }
+/** Where on a heart they do it: the open ground nearest the middle, with some room left round it. Metres out from there that are theirs. */
+export function gathering(o: Block, plan: readonly Fit[], people: PeopleId) { const at = ground(RITE[people].r + 1, (o.lot[0] + o.lot[1]) / 2, (o.lot[2] + o.lot[3]) / 2, stander(o, plan)); return at && { x: at[0], z: at[1], r: RITE[people].r + 0.8 }; }
+type Free = (x: number, z: number, r: number) => boolean;
+function ground(d: number, mx: number, mz: number, free: Free): [number, number] | null {
+  const fits = (x: number, z: number) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; if (!free(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.4) || !free(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, 0.4)) return false; } return free(x, z, 0.5); };
+  for (let i = 0; i < 700; i++) { const t = i * 2.39996, q = 7 + Math.sqrt(i / 700) * 42, x = mx + Math.cos(t) * q, z = mz + Math.sin(t) * q; if (fits(x, z)) return [x, z]; }
+  return null;
+}
+/** The thing they do together. */
+function rite(people: PeopleId, mx: number, mz: number, free: Free, r: Rng): HomeScene[] {
+  const R = RITE[people], c = ground(R.r + 1, mx, mz, free);
   if (!c) return [];
   const [x, z] = c, spots: HomeSpot[] = [], h = Math.hypot(mx - x, mz - z) || 1, ux = (mx - x) / h, uz = (mz - z) / h;
   if (R.look === 'one way') { const w = Math.ceil(Math.sqrt(R.n)); for (let i = 0; i < R.n; i++) { const u = ((i % w) - (w - 1) / 2) * 1.35, v = (Math.floor(i / w) - (w - 1) / 2) * 1.35; spots.push({ x: x + uz * u + ux * v, z: z - ux * u + uz * v, dx: ux, dz: uz, idle: 0, does: R.does, own: true }); } }

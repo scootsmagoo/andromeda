@@ -7,6 +7,7 @@ import { K, type Kit } from '../../render/stationkit';
 import type { Block, CityLayout } from '../../universe/citylayout';
 import type { Resident } from '../../universe/enclave-life';
 import type { PeopleDef } from '../../universe/peoples';
+import { ashore } from '../../universe/enclave/homeware';
 import { streetPlan, type Fit } from '../../universe/streetplan';
 
 /** Where there is room in a block that somebody else has built. Asked of the plan, not of the drawing, so it is the same every time. */
@@ -19,9 +20,9 @@ export interface Spot { x: number; z: number; /** Unit, the way they look. */ fx
 export class Ground {
   readonly fits: readonly Fit[];
   readonly taken: { x: number; z: number; r: number }[] = [];
-  private posts: Fit[];
+  private posts: Fit[]; /** Not in the water. */ private dry: (x: number, z: number) => boolean;
   constructor(readonly L: CityLayout, readonly o: Block, readonly body: PlanetBody) {
-    this.fits = streetPlan(o, L.look(o), L.style);
+    this.dry = ashore(o); this.fits = streetPlan(o, L.look(o), L.style);
     this.posts = this.fits.filter((f) => f.k.startsWith('x:') && POST.test(f.k)).sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
   }
   /** Height over the datum of whatever is underfoot at a spot. */
@@ -41,6 +42,7 @@ export class Ground {
   }
   /** Nothing within `r` that a body would mind. */
   clear(x: number, z: number, r: number, mind = true): boolean {
+    if (!this.dry(x, z)) return false;
     for (const v of this.o.vols) if (v.b < 2.4 && v.t > 0.45 && Math.abs(x - v.x) < v.hx + r && Math.abs(z - v.z) < v.hz + r) return false;
     for (const f of this.fits) {
       if (!f.solid && !WET.test(f.k) && !(f.t > 0.4 && f.k !== 'string' && f.k !== 'sail')) continue;

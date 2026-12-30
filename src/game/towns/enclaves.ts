@@ -9,6 +9,7 @@ import { thingMat } from '../../render/things';
 import { Dial } from '../../ui/dial';
 import type { CityLayout } from '../../universe/citylayout';
 import { HARM, LIFE, called, kinSave, minded, namesOf, quarterKey, regardOf, type CustomId, type Resident, type TownPlace } from '../../universe/enclave-life';
+import { gathering } from '../../universe/enclave/home-life';
 import { ITEM } from '../../universe/items';
 import { PEOPLES, kinCast, kinOf } from '../../universe/peoples';
 import { placesAt } from '../../universe/townplaces';
@@ -54,7 +55,8 @@ class Quarter {
     const near: [number, number][] = [[0, 0]]; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i || j) near.push([i, j]); near.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
     const grounds: Ground[] = []; const ground = (n: number) => { const [i, j] = near[n]!, o = L.fetch(face, cx + i, cy + j); return o && o.zone?.enclave?.cx === cx && o.zone.enclave.cy === cy ? (grounds[n] ??= new Ground(L, o, body)) : null; };
     yield;
-    // The custom has first pick of the open ground, the heart before anywhere else.
+    // They have a place where they get together, which is kept for that. After it the custom has first pick of the open ground, the heart before anywhere else.
+    const H0 = ground(0), g0 = H0 && gathering(H0.o, H0.fits, P.id); if (g0) H0!.take(g0.x, g0.z, g0.r); yield;
     let S: Seat | null = null, G0: Ground | null = null; const at0 = V();
     find: for (const r of [4.4, 3.4]) for (let n = 0; n < Math.min(9, near.length); n++) {
       const G = ground(n); yield; if (!G) continue;
@@ -93,7 +95,7 @@ class Quarter {
     });
   }
   /** Ground that is spoken for: whoever else is out keeps clear of it. */
-  claims() { return [...this.stands.flatMap(({ pos, face, s }) => [{ p: pos, r: 1.3 }, { p: pos.clone().addScaledVector(face, s.gap), r: 1.1 }]), ...(this.custom ? [{ p: this.custom.S.origin.clone(), r: 6 }] : [])]; }
+  claims() { return [...this.stands.flatMap(({ pos, face, s }) => [{ p: pos, r: 1.3 }, { p: pos.clone().addScaledVector(face, s.gap), r: 1.1 }]), ...(this.custom ? [{ p: this.custom.S.origin.clone(), r: 5.2 }] : [])]; }
   private play() {
     const q = this, c = this.c, elder = LIFE[this.P.id].residents.find((r) => r.elder)!;
     return {

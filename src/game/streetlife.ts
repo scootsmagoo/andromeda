@@ -184,7 +184,7 @@ export class StreetLife {
     const plan = furnished.plan?.(o, look, this.layout.style) ?? [], folk = o.zone?.enclave;
     if (folk && furnished.plan === streetPlan) for (const h of homely(o, plan as ReturnType<typeof streetPlan>, folk.people, o.zone!.civic === 'heart', new Rng(hash32(o.key, 0x40e5)))) {
       const was = s.scenes.length; add(h.spots, h.room); const c = s.scenes[was]; if (!c) continue;
-      c.home = true; if (h.turn) c.ring = { at: this.spot(o, ...h.at), turn: h.turn };
+      c.home = true; c.at = this.spot(o, ...h.at); if (h.turn) c.ring = { at: c.at, turn: h.turn };
     }
     for (const f of plan) {
       const dx = -Math.sin(f.a), dz = Math.cos(f.a);
@@ -481,7 +481,7 @@ export class StreetLife {
 
   /** Ground somebody else has a use for: whoever stood there finds another place, and nobody new comes. Planet axes, metres. */
   private claims: readonly { p: THREE.Vector3; r: number }[] = [];
-  private off(c: Scene) { return this.claims.some((q) => q.p.distanceTo(c.at) < q.r + (c.ring ? 4 : 0)); }
+  private off(c: Scene) { return this.claims.some((q) => q.p.distanceTo(c.at) < q.r + (c.ring ? 1.5 : 0)); }
   keepOff(claims: readonly { p: THREE.Vector3; r: number }[]) { this.claims = claims; for (const s of this.near) for (const c of s.scenes) if (c.who && this.off(c)) { c.who.forEach((p) => this.leave(p)); c.who = null; } }
   /** Round and round, hand after hand, unless something has upset one of them. */
   private circle(c: Scene, dt: number) {

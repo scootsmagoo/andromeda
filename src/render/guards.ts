@@ -17,7 +17,7 @@ import type { World } from './world';
 /** A crew under arms, and everything that is fired at them: what a `Firefight` looks like. */
 
 const PIRATES = 100;
-interface Dress { cast: number; scale: number; cloth: Rgb; trim: Rgb }
+export interface Dress { cast: number; scale: number; cloth: Rgb; trim: Rgb; /** See hats.ts, from 1. */ hat?: number }
 const mul = (c: Rgb, k: number, add = 0): Rgb => [c[0] * k + add, c[1] * k + add, c[2] * k + add];
 /** Uniforms: the hand in overalls, the marine in dark cloth with a painted helmet, the breaker built like a door, the captain in the good coat. */
 export function dress(faction: number, rank: GuardRank, seed: number): Dress {
@@ -53,7 +53,7 @@ export const BLOOD: Rgb[] = [[0.12, 0.004, 0.004], [0.12, 0.004, 0.004], [0.12, 
 const RIME: Rgb = [0.62, 0.8, 0.92], SOOT: Rgb = [0.018, 0.015, 0.013];
 const TWO = (id: ArmId) => SMALL_ARM[id].hands === 2;
 
-export interface FightSceneOptions { /** Colours; 100 or anything unknown is pirates. */ faction?: number; /** Light the bodies stand in: the arena's own, or `world.self`. */ lit?: LitUniforms; max?: number }
+export interface FightSceneOptions { /** Colours; 100 or anything unknown is pirates. */ faction?: number; /** Light the bodies stand in: the arena's own, or `world.self`. */ lit?: LitUniforms; max?: number; /** Clothes of their own. */ dress?(g: Guard): Dress }
 
 export class FightScene implements FightView {
   readonly tracers: Tracers;
@@ -68,7 +68,9 @@ export class FightScene implements FightView {
   private shields: Rgb;
   private faction: number;
 
+  private own: FightSceneOptions['dress'];
   constructor(private world: World, o: FightSceneOptions = {}) {
+    this.own = o.dress;
     const max = (o.max ?? 14) + FRIENDS, lit = o.lit ?? world.self;
     this.faction = o.faction ?? PIRATES;
     const light = FACTIONS[this.faction]?.light ?? [1, 0.25, 0.12];
@@ -83,6 +85,7 @@ export class FightScene implements FightView {
       count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max),
       rag: new Float32Array(max * 46), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), act: new Float32Array(max * ACT),
     };
+    if (o.dress) this.walkers.hat = new Uint8Array(max);
   }
 
   // ---- things that happen
@@ -149,7 +152,7 @@ export class FightScene implements FightView {
     return b;
   }
   private meet(g: Guard | Comrade): Body {
-    const d = 'skill' in g ? g.wear ?? casual(g.seed) : dress(this.faction, g.rank, g.seed);
+    const d = 'skill' in g ? g.wear ?? casual(g.seed) : this.own?.(g) ?? dress(this.faction, g.rank, g.seed);
     // Hands with a pistol tucked in, marines with theirs out: see Firefight for when they are drawn.
     return { d, size: d.scale, hit: 9, struck: new THREE.Vector3(0, 0, 1), force: 0, act: new Float32Array(ACT), slot: -1, sx: 0, sz: 0, vx: 0, vz: 0, lastFlinch: 0, drip: 0, leak: 0, pooled: false };
   }
@@ -195,7 +198,7 @@ export class FightScene implements FightView {
 
   private pose(f: Firefight, g: Guard | Comrade, B: Body, i: number, dt: number, time: number) {
     const D = this.walkers, L = g.look, S = STATURE[B.d.cast]!, k = B.size * this.crowd.sizeOf(i, g.seed, B.d.cast), A = B.act, two = TWO(g.arm);
-    B.slot = i;
+    B.slot = i; if (D.hat) D.hat[i] = B.d.hat ?? 0;
     const W = g.woe, rag = 'rank' in g ? f.rags.get(g) : undefined;
     this.suffer(f, g, B, rag, dt);
     if (W?.shards) { D.scale![i] = 0; D.seed[i] = g.seed; D.cast![i] = B.d.cast; return; }

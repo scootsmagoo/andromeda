@@ -27,6 +27,7 @@ import type { Blow, Quarry, Target } from './munitions';
 import type { Pack } from './pack';
 import type { Touch } from './touch';
 import { litter } from './loose';
+import { standing } from './solids';
 import { LAYERS, PLACES } from './places';
 import type { Mates } from './mates';
 import type { Mount } from './ride';
@@ -108,7 +109,7 @@ export interface Ctx {
   enter(room: Room, site: Site): void; leave(): void;
   readonly room: Room | null;
   /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
-  /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean };
+  /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean; /** As drawn. */ group?: THREE.Object3D };
   /** Whoever of the crew is walking about with the player, as drawn. */ readonly mates: Mates | null;
   /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void;
   /** Companions who will join a fight, for `FightOptions.allies`. */
@@ -182,6 +183,7 @@ export class Field {
     this.body = body;
     this.sites = new Sites(body.terrain, Object.keys(PLACES) as Site['kind'][]);
     this.layers = LAYERS.map((make) => make(body, this.c));
+    standing(body).field = this;
   }
   far() {
     if (this.inside) { this.inside.dispose(); this.inside = null; this.from = null; }
@@ -284,10 +286,14 @@ export class Field {
   floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }
+  /** How far a straight line goes before a stone or a tree stops it. */ cast(from: V3, dir: V3, max: number) { return this.body && !this.inside ? standing(this.body).cast(from, dir, max) : max; }
   /** Sites within so many metres of the player, nearest first. */
   around(reach: number): Site[] { const b = this.body, n = this.c.near; return b && this.sites ? this.sites.around(V().copy(n).normalize(), reach) : []; }
   /** Whether somebody would be building on top of a site. */
   taken(p: V3, r: number) { return this.near.some((s) => V().copy(s.dir).multiplyScalar(p.length()).distanceTo(p) < s.radius + r); }
+
+  /** Whether there are stones too big to set a ship of this size down on. */
+  bouldery(p: V3, r: number) { const b = this.body; return !!b && standing(b).list(V().copy(p).setLength(b.def.radius + b.heightAt(V().copy(p).normalize())), r * 0.7).some((s) => s.kind === 'rock' && s.h > 1.3); }
 
   /** Names in the air: system space. */
   sights(): Sight[] {

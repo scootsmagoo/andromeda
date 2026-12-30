@@ -106,7 +106,12 @@ export class Geysers implements Place {
     const a = clamp((x + W) / STEP, 0, N - 0.001), b = clamp((z + W) / STEP, 0, N - 0.001), i = Math.floor(a), j = Math.floor(b), u = a - i, w = b - j, h = this.h, o = j * (N + 1) + i;
     return (h[o]! * (1 - u) + h[o + 1]! * u) * (1 - w) + (h[o + N + 1]! * (1 - u) + h[o + N + 2]! * u) * w;
   }
-  floor(p: V3) { const q = this.seat.local(p, D); return Math.abs(q.x) < W && Math.abs(q.z) < W ? this.level(q.x, q.z) + this.site.h : -Infinity; }
+  floor(p: V3) {
+    const q = this.seat.local(p, D); if (Math.abs(q.x) > W || Math.abs(q.z) > W) return -Infinity;
+    // Up the collar of a mouth, and down inside it.
+    let up = 0; for (const m of this.mouths) { const R = m.main ? 1.35 : 0.62, d = Math.hypot(q.x - m.x, q.z - m.z); if (d < R * 1.8) up = (m.main ? 0.8 : 0.38) * (d > R * 1.1 ? 1 - (d / R - 1.1) / 0.7 : clamp(1 - (1.1 - d / R) / 0.4, 0, 1)); }
+    return this.level(q.x, q.z) + up + this.site.h;
+  }
   collide(p: V3, r: number) { const l = this.seat.local(p, V()), y = l.y; if (l.lengthSq() > 2500) return; const x = l.x, z = l.z; this.box.collide(l, r); if (l.x !== x || l.z !== z) this.seat.global(l.x, y, l.z, p); }
   update(dt: number, c: Ctx) {
     const t = this.u.uTime.value = c.time, s = this.seat, me = s.local(c.near, V()), near = 1 / (1 + Math.max(0, me.length() - 10) / 40);

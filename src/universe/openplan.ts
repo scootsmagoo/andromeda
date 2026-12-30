@@ -22,11 +22,18 @@ export type Ground = (x: number, z: number) => number;
 export function solidify(S: Solids, p: Prop, ground: Ground) {
   const [hx, hz, h] = SIZE[p.k], g = ground(p.x, p.z), lo = g - 2, put = (u: number, v: number, a: number, b: number, y0: number, y1: number, o: { top?: boolean; id?: string } = {}) => { const [x, z] = outOf(p, u, v); S.box({ x, z, r: p.r, hx: a, hz: b, y0, y1, ...o }); };
   switch (p.k) {
-    case 'line': case 'bedroll': return;
+    case 'bedroll': return;
+    case 'line': for (const s of [-1, 1]) put(s * hx, 0, 0.05, 0.05, lo, g + 1.95); return;
+    case 'dome': for (const a of [0, Math.PI / 4]) S.box({ x: p.x, z: p.z, r: p.r + a, hx: 1.28, hz: 1.28, y0: lo, y1: g + h }); return;
+    case 'mast': put(0, 0.12, 0.27, 0.34, lo, g + h); return;
+    case 'tank': put(0, 0, 1.05, 2.1, lo, g + h); return;
+    case 'sacks': put(0, 0, 0.7, 0.32, lo, g + 0.46, { top: true }); return;
+    case 'barrels': put(-0.4, 0.1, 0.29, 0.29, lo, g + 0.92, { top: true }); put(0.28, 0.3, 0.29, 0.29, lo, g + 0.92, { top: true }); put(0.06, -0.12, 0.28, 0.2, lo, g + 0.92, { top: true }); return;
     case 'fire': put(0, 0, 0.55, 0.55, lo, g + 0.4); return;
     case 'marquee':
       for (const s of [-1, 1]) put(s * (hx - 0.12), 0, 0.14, hz, lo, g + 1.9);
       put(0, -hz + 0.12, hx, 0.14, lo, g + 2.4);
+      put(0, -1.76, 0.5, 0.3, lo, g + 0.52, { top: true });
       S.lid({ x: p.x, z: p.z, r: p.r, hx, hz, y: g + 2.75 });
       return;
     case 'lean': put(0, -hz + 0.15, hx, 0.18, lo, g + 1.75); return;
@@ -41,6 +48,7 @@ export function solidify(S: Solids, p: Prop, ground: Ground) {
       for (const s of [-1, 1]) { put(s * (hx - t), 0, t, hz, lo, y + h); put(s * (door + (hx - door) / 2), hz - t, (hx - door) / 2, t, lo, y + h); }
       put(0, -hz + t, hx, t, lo, y + h);
       put(0, hz - t, door, t, y + 2.25, y + h);
+      if (p.k === 'hut') { put(-1.35, -hz + 0.42, 1.15, 0.24, lo, y + 1.9); put(-2.6, 2.6, 0.3, 0.3, lo, y + 1); }
       S.slab({ x: p.x, z: p.z, r: p.r, hx, hz, y });
       const [sx, sz] = outOf(p, 0, hz + 0.55), front = ground(...outOf(p, 0, hz + 1.1));
       S.slab({ x: sx, z: sz, r: p.r, hx: door + 0.25, hz: 0.6, y: (y + front) / 2, sz: -(y - front) / 1.2 });

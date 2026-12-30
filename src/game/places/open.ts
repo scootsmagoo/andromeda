@@ -12,6 +12,7 @@ import { Floating, Glints, Kit, hullUniforms, type Livery } from '../../render/s
 import type { Site } from '../../universe/sites';
 import { SIZE, floorOf, type Prop } from '../../universe/openplan';
 import { Solids } from '../../universe/solids';
+import type { Spans } from '../spans';
 import { storyFor, type Shelf } from '../../universe/stories';
 import type { Act, Ctx, Place } from '../field';
 import type { Blow, Quarry, Target } from '../munitions';
@@ -263,15 +264,17 @@ export abstract class OpenPlace implements Place {
 
   // ---- For the walker
 
+  /** Whatever has too awkward an outline for boxes. */
+  protected bulk: Spans | null = null;
   collide(p: V3, r: number) {
     this.seat.local(p, a);
-    if (Math.hypot(a.x, a.z) > this.S.reach + 2) return;
-    const to = this.S.shove(a.x, a.y, a.z, r);
+    if (Math.hypot(a.x, a.z) > this.S.reach + 2 && !this.bulk) return;
+    let to = this.S.shove(a.x, a.y, a.z, r); if (this.bulk) to = this.bulk.shove(to ? to[0] : a.x, a.y, to ? to[1] : a.z, r) ?? to;
     if (to) this.seat.global(to[0], a.y, to[1], p);
   }
-  floor(p: V3) { this.seat.local(p, a); return this.S.floor(a.x, a.y, a.z) + this.site.h; }
-  ceiling(p: V3) { this.seat.local(p, a); return this.S.ceiling(a.x, a.y, a.z) + this.site.h; }
-  blocked(p: V3) { this.seat.local(p, a); return this.S.inside(a.x, a.y, a.z); }
+  floor(p: V3) { this.seat.local(p, a); const f = this.S.floor(a.x, a.y, a.z); return (this.bulk ? Math.max(f, this.bulk.floor(a.x, a.y, a.z)) : f) + this.site.h; }
+  ceiling(p: V3) { this.seat.local(p, a); const f = this.S.ceiling(a.x, a.y, a.z); return (this.bulk ? Math.min(f, this.bulk.ceiling(a.x, a.y, a.z)) : f) + this.site.h; }
+  blocked(p: V3) { this.seat.local(p, a); return this.S.inside(a.x, a.y, a.z) || !!this.bulk?.inside(a.x, a.y, a.z, 0.05); }
 
   /** Something E does, at a spot in patch metres. */
   protected act(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null } = {}): Act { return { key: `${this.site.id}/${key}`, pos: this.seat.global(x, y, z, V()), reach, label, do: fn, ...o }; }

@@ -9,10 +9,12 @@ import { Torn, heap, carve, drawDebris, inside, shapeOf, type Fate } from '../..
 import { FACTIONS, holdAt } from '../../universe/civ';
 import { properName } from '../../universe/names';
 import type { Site } from '../../universe/sites';
-import { outP, planWreck, type WreckPlan } from '../../universe/wreckplan';
+import { inTo } from '../../universe/solids';
+import { half, outP, planWreck, type Shape, type WreckPlan } from '../../universe/wreckplan';
 import type { Act, Ctx, Sight } from '../field';
 import type { Guard } from '../firefight';
 import { Skirmish } from '../skirmish';
+import { spansOf } from '../spans';
 import { passage } from './favours';
 import { OpenPlace, V, type Soul } from './open';
 import { Swarm } from './swarm';
@@ -49,11 +51,14 @@ export class WreckPlace extends OpenPlace {
     this.clear([...[P.nose - 2, (P.nose + P.cut) / 2, P.cut - 1, P.cut + 1, (P.cut + P.end) / 2, P.end + 1].map((z) => ({ ...at(z), r: 10 })), ...P.furrow.slice(0, 9).map((q) => ({ x: q.x, z: q.z, r: q.w * 1.3 }))]);
     const k = new Kit();
     this.drawAll(k, P.props, true);
+    let hull0 = 0; this.later(() => { hull0 = k.ni; });
     for (const p of [P.front, P.rear]) {
       const g = carve(k, this.torn, hull.geo, f, p), more = () => { if (!g.next().done) this.soon(more); };
       this.later(more);
       this.later(() => inside(k, this.torn, f, p, this.look, this.lamps, this.sparks, this.ground));
     }
+    // The boxes are for the rooms. All the rest of it is as solid as it looks: engines, wings, tail.
+    this.later(() => { const g = spansOf(k.pos, k.idx, hull0, k.ni, [-26, -4, -34], [26, 16, 40], 0.3, (x, y, z) => this.outer(shape, x, y, z)), more = () => { const r = g.next(); if (!r.done) this.soon(more); else { this.bulk = r.value; if (this.has('blown')) this.blown(); } }; more(); });
     this.later(() => { for (const q of P.debris) drawDebris(k, q, this.ground(q.x, q.z), L.main, this.look); });
     if (P.live && !this.has('coil')) this.later(() => { const q = P.spot.coil, m = new Kit(); m.mat([0.5, 0.33, 0.12], K.metal, 1); for (let i = 0; i < 3; i++) m.at(0, 0.98 + i * 0.17, 0, () => m.lathe([[0.42, -0.05], [0.5, 0], [0.42, 0.05], [0.36, 0], [0.42, -0.05]], 20)); m.glow([0.3, 0.85, 1], 2).lathe([[0.37, 0.92], [0.37, 1.4]], 18); const o = this.mesh(m); o.position.set(q.x, q.y, q.z); this.ring = o; });
     if (!this.has('door')) this.later(() => { const q = P.spot.door, m = new Kit(); m.mat(this.look.trim, K.metal, 4).box(0, 0.02, 0, 1.2, 2.08, 0.12, 0.03); m.mat([0.09, 0.09, 0.1]).box(0.36, 0.95, 0.07, 0.08, 0.3, 0.06, 0.02); m.mat([0.5, 0.3, 0.03], K.hazard).box(0, 1.5, 0.065, 1.1, 0.2, 0.01); const o = this.mesh(m); o.position.set(q.x, q.y, q.z); o.rotation.set(P.rear.pitch, q.r, P.rear.roll + 0.03, 'YXZ'); this.door = o; });
@@ -150,9 +155,18 @@ export class WreckPlace extends OpenPlace {
     this.blown(); this.fight?.alarm();
     for (const s of this.souls) if (!s.gone && s.pos.distanceTo(V(q.x, q.y, q.z)) < 11) s.pose = 'kneel';
   }
+  /** Whether a bit of hull is no part of the walls and roof of the rooms, and of the ways in. Patch metres. */
+  private outer(shape: Shape, x: number, y: number, z: number) {
+    const P = this.plan; for (const p of [P.front, P.rear]) {
+      const [u, v] = inTo(p, x, z), w = v + p.zm, h = y - p.y - p.sx * u - p.sz * v; if (w < p.z0 - 0.3 || w > p.z1 + 0.3) continue;
+      const s = u > 0 ? 1 : -1; if (h > 2 || Math.abs(u) > half(shape, w, P.deck + 0.6, s) + 0.12 + (p === P.rear && s === P.holeSide && Math.abs(w - P.hole) < 1.7 ? 1 : 0)) continue;
+      return false;
+    }
+    return true;
+  }
   /** What is left of the back of it afterwards. */
   private blown() {
-    const q = this.plan.spot.coil, R = 3.6;
+    const q = this.plan.spot.coil, R = 3.6; this.bulk?.hollow(q.x, q.y + 1.4, q.z, R);
     this.rip.value.set(q.x, q.y + 1.4, q.z, R); this.heat.value = 1;
     this.S.boxes = this.S.boxes.filter((b) => Math.hypot(b.x - q.x, b.z - q.z) > R + 0.4); this.S.lids = this.S.lids.filter((b) => Math.hypot(b.x - q.x, b.z - q.z) > R); this.S.slabs = this.S.slabs.filter((b) => Math.hypot(b.x - q.x, b.z - q.z) > R - 1);
     this.S.drop('door'); if (this.door) this.door.visible = false; if (this.ring) this.ring.visible = false;

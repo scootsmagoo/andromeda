@@ -5,17 +5,16 @@ import { SMALL_ARM } from '../universe/smallarms';
 import type { Ctx } from './field';
 import type { Footing } from './footing';
 import type { RoverSim } from './rover-sim';
+import { standing, type Thing } from './solids';
 
 /** Everything a rover can run into that is not the ground: walls, stones, trees, ships, crates, animals and the public. Planet axes. */
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const a = V(), b = V(), n = V(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), s3 = V();
+const a = V(), b = V(), n = V(), q = new THREE.Quaternion();
 
 /** Half its width and length, and the circles that stand in for it against walls: where along it, and how wide. */
 export const HW = 1.3, HL = 2.35;
 const DISCS = [[-1.35, 1.12], [0, 1.2], [1.35, 1.12]] as const;
-interface Solid { at: V3; r: number; h: number; kind: 'rock' | 'tree' | 'crystal'; mesh: THREE.InstancedMesh; i: number; /** Small enough to go over, or down. */ small: boolean }
-interface Felled { mesh: THREE.InstancedMesh; i: number; from: THREE.Matrix4; axis: V3; t: number; w: number }
 
 export interface KnockHooks {
   /** Hit something, metres a second and where. `what` is for the noise it makes. */
@@ -23,7 +22,7 @@ export interface KnockHooks {
 }
 
 export class Knocks {
-  private near: Solid[] = []; private asked = 0; private down: Felled[] = []; private last = new WeakMap<object, number>(); private gone = new Set<string>();
+  private near: Thing[] = []; private asked = 0; private last = new WeakMap<object, number>();
   constructor(private body: PlanetBody, private sim: RoverSim, private h: KnockHooks) {}
 
   /** Before the sums of a frame: what the wheels will have to climb over. */
@@ -31,22 +30,8 @@ export class Knocks {
     const S = this.sim, p = S.pos;
     if ((this.asked -= dt) > 0) return;
     this.asked = 0.25; this.near = []; S.bumps = [];
-    const R = 13 + S.vel.length() * 0.55, up = S.up(V());
-    for (const g of this.body.group.children) {
-      if (!g.userData.scatter || g.position.distanceToSquared(p) > 420 * 420) continue;
-      for (const k of g.children) {
-        const m = k as THREE.InstancedMesh, kit = m.userData.kit as { shadow: boolean; height: number } | undefined; if (!kit?.shadow) continue;
-        const A = m.instanceMatrix.array, ox = g.position.x - p.x, oy = g.position.y - p.y, oz = g.position.z - p.z;
-        for (let i = 0, j = 0; i < m.count; i++, j += 16) {
-          const x = A[j + 12]! + ox, y = A[j + 13]! + oy, z = A[j + 14]! + oz; if (x * x + y * y + z * z > R * R) continue;
-          const scale = Math.hypot(A[j]!, A[j + 1]!, A[j + 2]!); if (scale < 0.02 || this.gone.has(`${g.id}/${k.id}/${i}`)) continue;
-          const at = V(x + p.x, y + p.y, z + p.z), kind = kit.height === 6 ? 'rock' : kit.height === 8 ? 'crystal' : 'tree';
-          if (kind === 'rock') { const r = scale * 0.92, h = scale * 0.72; if (r < 0.12) continue; const small = h < 0.42; if (small) S.bumps.push({ pos: at, r: r * 0.95, h }); this.near.push({ at, r: r * 0.86, h, kind, mesh: m, i, small }); }
-          else { const tall = kit.height * scale / (kind === 'tree' ? 1.4 : 1); this.near.push({ at, r: kind === 'tree' ? clamp(tall * 0.03, 0.1, 0.55) : scale * 0.5, h: tall, kind, mesh: m, i, small: kind === 'tree' ? tall < 5.5 : scale < 0.5 }); }
-        }
-      }
-    }
-    void up;
+    this.near = standing(this.body).list(p, 13 + S.vel.length() * 0.55);
+    for (const s of this.near) if (s.kind === 'rock' && s.small) S.bumps.push({ pos: s.at, r: s.r * 1.1, h: s.h });
   }
 
   /** After them: gets it out of whatever it is in, and tells whatever that was. */
@@ -60,7 +45,8 @@ export class Knocks {
     }
     // The ship: a long box on legs.
     const ship = c.craft;
-    if (ship.parked) {
+    // Its own outline does for walls as soon as there is one; this is for until then.
+    if (ship.parked && !standing(this.body).ship) {
       q.copy(on.quat).invert(); const sp = on.toLocal(ship.pos, V()), sx = V(1, 0, 0).applyQuaternion(ship.quat).applyQuaternion(q), sz = V(0, 0, 1).applyQuaternion(ship.quat).applyQuaternion(q), hx = ship.radius * 0.4, hz = ship.radius * 0.8;
       for (const [z, r] of DISCS) { const at = V().copy(p).addScaledVector(Z, z), rel = a.copy(at).sub(sp), x = rel.dot(sx), w = rel.dot(sz), dx = hx + r - Math.abs(x), dz = hz + r - Math.abs(w); if (dx <= 0 || dz <= 0 || Math.abs(rel.dot(up)) > ship.radius) continue; push(at, dx < dz ? sx.clone().multiplyScalar(Math.sign(x) || 1) : sz.clone().multiplyScalar(Math.sign(w) || 1), Math.min(0.5, dx < dz ? dx : dz), r, 'wall'); }
     }
@@ -72,7 +58,7 @@ export class Knocks {
       const x = rel.dot(X), z = rel.dot(Z), cx = clamp(x, -1.12, 1.12), cz = clamp(z, -HL + 0.1, HL - 0.1), ex = x - cx, ez = z - cz, d = Math.hypot(ex, ez); if (d > s.r) continue;
       const nn = d > 1e-3 ? V().copy(X).multiplyScalar(-ex / d).addScaledVector(Z, -ez / d) : V().copy(rel).negate().normalize(); nn.addScaledVector(up, -nn.dot(up)).normalize();
       const at = V().copy(p).addScaledVector(X, cx).addScaledVector(Z, cz), v = -S.at(at, V()).dot(nn);
-      if (s.kind !== 'rock' && (s.small || s.kind === 'tree')) { if (v > (s.small ? 2.4 : s.h * s.h * 0.145)) { this.fell(s, S.vel); S.vel.multiplyScalar(1 - clamp(0.015 * s.h + (s.small ? 0 : 0.14), 0, 0.4)); this.h.bump(s.small ? Math.min(v, 3) * 0.8 : 6, at, nn, 'tree'); s.r = -1; continue; } }
+      if (s.kind !== 'rock' && (s.small || s.kind === 'tree')) { if (v > (s.small ? 2.4 : s.h * s.h * 0.145)) { standing(this.body).fell(s, S.vel); S.vel.multiplyScalar(1 - clamp(0.015 * s.h + (s.small ? 0 : 0.14), 0, 0.4)); this.h.bump(s.small ? Math.min(v, 3) * 0.8 : 6, at, nn, 'tree'); s.r = -1; continue; } }
       p.addScaledVector(nn, Math.min(s.r - d, 0.4)); if (S.knock(at, nn, 1, s.kind === 'tree' ? 0.1 : 0.2) > 0.9) this.h.bump(v, at, nn, s.kind === 'tree' ? 'tree' : 'rock');
     }
     this.near = this.near.filter((s) => s.r > 0);
@@ -105,19 +91,6 @@ export class Knocks {
     }
   }
 
-  private fell(s: Solid, way: V3) {
-    s.mesh.getMatrixAt(s.i, m4); const up = V().copy(s.at).normalize(); this.gone.add(`${s.mesh.parent?.id}/${s.mesh.id}/${s.i}`);
-    this.down.push({ mesh: s.mesh, i: s.i, from: m4.clone(), axis: V().crossVectors(up, way).normalize(), t: 0, w: 1.4 });
-  }
-  /** Trees on their way down. */
-  settle(dt: number) {
-    if (!this.down.length) return;
-    this.down = this.down.filter((f) => {
-      if (!f.mesh.parent?.parent) return false;
-      f.w += dt * (2 + 7 * Math.sin(f.t)); f.t = Math.min(1.5, f.t + f.w * dt); f.from.decompose(a, q, s3); q.premultiply(new THREE.Quaternion().setFromAxisAngle(f.axis, f.t));
-      f.mesh.setMatrixAt(f.i, m4.compose(a, q, s3)); f.mesh.instanceMatrix.needsUpdate = true; return f.t < 1.5;
-    });
-  }
   /** Whether a circle on foot is up against something of this list: nothing here is. */
   forget() { this.near = []; this.asked = 0; this.sim.bumps = []; }
 }

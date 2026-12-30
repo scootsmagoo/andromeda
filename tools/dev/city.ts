@@ -1,6 +1,7 @@
 // Test page for cities. Driven from scripts through window.dev.
 import * as THREE from 'three';
 import { City } from '../../src/render/city';
+import { CivicLives } from '../../src/game/towns/civic-live/stand';
 import type { PlanetBody } from '../../src/render/planet';
 import { World } from '../../src/render/world';
 import type { Quality } from '../../src/render/pipeline';
@@ -13,18 +14,22 @@ import { Terrain } from '../../src/universe/terrain';
 const V = THREE.Vector3;
 const W = new World(document.getElementById('view') as HTMLCanvasElement, (new URLSearchParams(location.search).get('q') ?? 'low') as Quality);
 W.autoScale = false;
-let body: PlanetBody, city: City, time = 100;
+let body: PlanetBody, city: City, lives: CivicLives, time = 100;
+const near = new V();
 const focus = new V(), quat = new THREE.Quaternion(), eye = new V();
 const use = (star: Parameters<World['loadSystem']>[0], id: number) => {
-  if (city) city.dispose();
+  if (city) { lives.clear(); city.dispose(); }
   W.loadSystem(star);
   W.spinPlanets(time);
   body = W.planets[id]!;
   W.nearest = body;
-  city = new City(W, body);
+  city = new City(W, body); lives = new CivicLives(W, body);
   return { name: body.def.name, R: body.def.radius, day: body.def.day, cities: body.terrain!.cities.map((c) => [c.name, Math.round(c.radius), Math.round(c.h), c.dome]), axis: body.def.axis };
 };
 const dev = {
+  get lives() { return lives; },
+  /** Lets the clock run, so that what moves is somewhere else. */
+  wait(s: number) { time += s; },
   W, THREE,
   get city() { return city; }, get body() { return body; }, get time() { return time; },
   /** The city world of a faction's capital. */
@@ -42,9 +47,9 @@ const dev = {
     return null;
   },
   /** The nth town with a people's quarter ('veshi'), or a public building ('forge.great', 'hub', 'precinct'). Returns its middle block and size. */
-  claim(what: string, nth = 0) {
+  claim(what: string, nth = 0, style = '') {
     const [a, b] = what.split('.') as [string, 'great' | 'lesser' | undefined];
-    for (let near = 0; near < 5; near++) for (const F of FACTIONS) for (const s of starsNear(F.seat, 90).slice(near * 6, near * 6 + 6)) for (const p of generateSystem(s).planets) {
+    for (let near = 0; near < 5; near++) for (const F of FACTIONS) if (!style || F.style === style) for (const s of starsNear(F.seat, 90).slice(near * 6, near * 6 + 6)) for (const p of generateSystem(s).planets) {
       if (!p.cities.length || p.type === 'city') continue;
       const L = new CityLayout(new Terrain(p), F.style);
       for (const site of L.terrain.cities) {
@@ -103,13 +108,15 @@ const dev = {
     let k = 0;
     do {
       W.place(eye, quat, eye, 0);
-      city.update(0.016, time, focus);
+      city.update(0.016, time, focus); lives.update(0.016, time, body.toLocal(focus, near), city);
       await new Promise((r) => setTimeout(r, 15));
       k++;
-    } while ((W.pool.pending || city.busy || k < 5) && performance.now() - t0 < maxWait);
+    } while ((W.pool.pending || city.busy || lives.busy || k < 5) && performance.now() - t0 < maxWait);
     W.time = time;
     W.place(eye, quat, eye, 0);
-    city.update(0, time, focus);
+    // Slow things, doors and shutters, are given half a minute to finish.
+    for (let i = 0; i < 30; i++) lives.update(1, time, near, city);
+    city.update(0, time, focus); lives.update(0, time, near, city);
     W.draw();
     const px = new Uint8Array(4), gl = W.renderer.getContext();
     gl.readPixels(0, 0, 1, 1, 6408, 5121, px);

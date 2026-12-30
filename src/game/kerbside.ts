@@ -3,6 +3,7 @@ import type { Vec3 } from '../core/math';
 import { LAMPS, RIDGE, Skin, roadHalf, type Block, type CityLayout } from '../universe/citylayout';
 import { floorAt, streetPlan, type Fit, type FitKind } from '../universe/streetplan';
 import { lampId, thingId } from '../universe/kerbs';
+import { lampScale } from '../render/fits/lamps';
 import { outline, solid, type Solid } from './crash';
 
 /** A flat patch of a planet: a corner to measure from, and east, up and the other one. Good for a few hundred metres. */
@@ -37,12 +38,13 @@ export const lampHeight = (line: number) => (roadHalf(line) > 8 ? 9 : 6.4);
 export function things(L: CityLayout, o: Block): Thing[] {
   const out: Thing[] = [], rise = (x: number, z: number) => { L.at(o, x, z, d3); return Math.max(L.terrain.height(d3[0], d3[1], d3[2]) - o.ground, floorAt(o, x, z)); };
   streetPlan(o, L.look(o), L.style).forEach((f, i) => { if (!FLAT.has(f.k)) out.push({ id: thingId(o, i), o, f, base: rise(f.x, f.z) }); });
+  const low = lampScale(L.look(o));
   for (let side = 0; side < 4; side++) {
     const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, len = along ? o.lv : o.lu, off = s * ((along ? o.lu : o.lv) / 2 - roadHalf(line) - 0.8);
     LAMPS.forEach((f, i) => {
       if (f * len < roadHalf(crossA) + 1 || (1 - f) * len < roadHalf(crossA + 1) + 1) return;
       const p = (f - 0.5) * len, x = along ? off : p, z = along ? p : off;
-      out.push({ id: lampId(o, side, i), o, f: { k: 'lamp', x, z, a: along ? Math.atan2(-s, 0) : Math.atan2(0, s), hx: 0.12, hz: 0.12, t: lampHeight(line), s: -1, solid: false }, base: rise(x, z) });
+      out.push({ id: lampId(o, side, i), o, f: { k: 'lamp', x, z, a: along ? Math.atan2(-s, 0) : Math.atan2(0, s), hx: 0.12, hz: 0.12, t: lampHeight(line) * low, s: -1, solid: false }, base: rise(x, z) });
     });
   }
   return out;

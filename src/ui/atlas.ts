@@ -142,7 +142,7 @@ export class AtlasPage {
         const city = p.key[0] === 'c', yours = p.key[0] === 'y', st = !city && !yours && !!p.port;
         if (yours) continue;
         out.push({ ...base, groups: [city ? 'cities' : st ? 'stations' : 'mine', ...mine], icon: city ? 'city' : st ? 'station' : 'story', css: own ? css(p.port!.faction) : '#ffd07a', sub: `${p.kind.split(', ')[0]!}${p.port ? `, ${folk(p.port.souls)}` : ''}`, under: city ? p.on : 'space', tag: late, kind: p.kind.split(', ')[0]!, where: city ? where(p) : st ? `In space, by ${worlds.get(p.on)?.name ?? 'the star'}` : 'In space',
-          what: city ? 'Land at the port and walk in. Shops and people with jobs are close by.' : st ? 'Dock here to trade, repair and find work.' : 'Part of the story.',
+          what: city ? `${p.about ? `${p.about} ` : ''}Land at the port and walk in. Shops and people with jobs are close by.` : st ? 'Dock here to trade, repair and find work.' : 'Part of the story.',
           facts: p.port ? [['People', folk(p.port.souls)], ['Belongs to', own!.name], ['Find here', city ? 'Market, freight, bounties, shipyard, armourer, and a quarter full of shops' : 'Market, freight, bounties, shipyard, armourer'], ...base.facts] : [] });
       }
     }

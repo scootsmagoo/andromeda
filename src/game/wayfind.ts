@@ -6,7 +6,7 @@ import { FACTIONS } from '../universe/civ';
 import { AVENUE, DISTRICT, roadHalf, walkWidth, type CityLayout } from '../universe/citylayout';
 import { Streets, along, districtName, faceOf, gridAt, placeName, streetName, wardName } from '../universe/citymap';
 import { faceDir } from '../universe/cubesphere';
-import type { Temper } from '../universe/citylook';
+import { PURPOSES } from '../universe/character';
 import { tierName } from '../universe/colony';
 import { encodeAddress } from '../universe/galaxy';
 import { KEEPER_LABEL } from '../universe/keepers';
@@ -23,7 +23,6 @@ const V = () => new THREE.Vector3();
 const HIGH = 1700, LOW = 1300;
 /** Redraws a second, and seconds between looking round for things to show. */
 const RATE = 1 / 30, LOOK = 0.3;
-const TEMPER: Record<Temper, string> = { market: 'A market town', garden: 'A garden town', works: 'A working town', neon: 'A nightlife town', old: 'An old town', grand: 'A town of grand buildings' };
 const INK = '#ff7fae';
 
 /** Knows where in town the player is, what is worth pointing at, and the way there. Feeds the round map and the large one. */
@@ -321,8 +320,10 @@ export class Wayfinder {
     const pad = this.berth(L), great = site ? L.plan(site) : this.great(L, f, cx, cy);
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
     if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'The biggest landmark', { x: s.x * R, y: s.y * R, z: s.z * R }); }
-    const look = L.look({ face: f, cx, cy, site }), who = FACTIONS[site?.faction ?? G.locals.city!.faction.id]!;
-    this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: site ? `${TEMPER[look.temper]}. ${who.name}, ${b.def.name}` : `One district of ${b.def.name}, a planet that is one big city`, limit: site ? { at: site, r: site.radius } : null });
+    const plan = L.scheme({ face: f, cx, cy, site }), town = PURPOSES[plan.purpose];
+    for (const k of ['great', 'lesser'] as const) { const q = plan.civic[k]; if (q) { const s = A.spot(plan.face, q[0] + 0.5, q[1] + 0.5); add('landmark', town[k], town.label, { x: s.x * R, y: s.y * R, z: s.z * R }); } }
+    const who = FACTIONS[site?.faction ?? G.locals.city!.faction.id]!;
+    this.big.open({ chart: this.chart, streets: this.streets!, places: out, title: site?.name ?? districtName(L, f, cx, cy), sub: `${town.label}. ${town.about} ${site ? `${who.name}, ${b.def.name}` : `One district of ${b.def.name}, a planet that is one big city`}`, limit: site ? { at: site, r: site.radius } : null });
     return null;
   }
   private great(L: CityLayout, face: number, cx: number, cy: number) {

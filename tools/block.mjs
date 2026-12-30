@@ -1,11 +1,12 @@
 // Looks at one people's quarter or one public building, fast: node tools/shot.mjs tools/block.mjs <what> [what ...]   veshi korrum ... | forge.great forge.lesser ... | hub | precinct
-// VIEW (comma separated): air over corner street yard far. lane roof, gate (the way into a quarter) hood row (over and inside the block next to it). SUN: sine of its height (0.5 day, -0.3 night), or several with commas. A view called :stall looks at the first thing of the people's own by that name. NTH: another town. Q: low medium high. Camera and sizes in block metres; or VIEW="x,y,z>x,y,z" alone.
+// VIEW (comma separated): front door (public buildings) air over corner street yard far. lane roof, gate (the way into a quarter) hood row (over and inside the block next to it). SUN: sine of its height (0.5 day, -0.3 night), or several with commas. A view called :stall looks at the first thing of the people's own by that name. NTH: another town. Q: low medium high. Camera and sizes in block metres; or VIEW="x,y,z>x,y,z" alone.
 export default async (page, shot, base, args) => {
   await page.routeWebSocket(/.*/, () => {});
   await page.goto(`${base}/tools/dev/city.html?q=${process.env.Q ?? 'medium'}`);
   await page.waitForFunction(() => window.dev, null, { timeout: 120000 });
   const VIEWS = {
     air: [[170, 150, 190], [0, 5, 0]], over: [[60, 70, 85], [0, 4, 0]], corner: [[88, 1.8, 92], [30, 9, 20]], street: [[91, 1.8, 60], [84, 5, -60]], yard: [[8, 1.8, 40], [-6, 5, -30]], far: [[420, 90, 480], [0, 20, 0]], lane: [[62, 1.8, 6], [10, 6, 2]], roof: [[26, 36, 70], [-60, 6, -70]],
+    front: [[-30, 14, 150], [0, 18, 0]], door: [[14, 1.7, 84], [0, 9, 40]],
   }, want = process.env.VIEW ?? 'air,corner,street', views = want.includes('>') ? [['own', want.split('>').map((v) => v.split(',').map(Number))]] : want.split(',').map((v) => [v, VIEWS[v]]);
   for (const what of args) {
     const at = await page.evaluate(([w, n]) => { const r = (window.at = window.dev.claim(w, n)); return r; }, [what, +(process.env.NTH ?? 0)]);

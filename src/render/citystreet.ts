@@ -13,6 +13,8 @@ import type { LitUniforms } from './lit';
 import { Mat, Soup, streetMaterial } from './streetkit';
 import { lampId, thingId } from '../universe/kerbs';
 import { FITS } from './fits';
+import { LAMP_DRESS, lampScale } from './fits/lamps';
+import { dressed, purposeBy } from '../universe/civic/streets';
 import './fits/all';
 
 /** Draws one thing by the name of its kind: a method of Draw, or an entry of fits/ for the `x:` ones. */
@@ -71,7 +73,7 @@ export class CityStreet {
     const folk = folkOf(o), poorly = !folk && (style === 'patched' || look.temper === 'works'), strung = look.temper === 'neon' || look.temper === 'market' || look.temper === 'old' ? 0.5 : 0.2;
     for (let side = 0; side < 4; side++) {
       const along = side < 2, line = along ? o.cx + side : o.cy + side - 2, s = side & 1 ? 1 : -1, crossA = along ? o.cy : o.cx, len = along ? lv : lu, W = along ? lu : lv, w = roadHalf(line), off = s * (W / 2 - w - 0.8);
-      const a = along ? Math.atan2(-s, 0) : Math.atan2(0, s), h = w > 8 ? 9 : 6.4;
+      const a = along ? Math.atan2(-s, 0) : Math.atan2(0, s), h = (w > 8 ? 9 : 6.4) * lampScale(look);
       // A whole stretch of street is hung with the same thing, and only once: by the block on its low side.
       const hr = new Rng(hash32(line, crossA >> 1, along ? 1 : 2, o.face)), far = along ? [o.cx + 1, o.cy] as const : [o.cx, o.cy + 1] as const;
       const hung = !folk && w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = !folk && w > 8 && hr.chance(0.75) && look.temper !== 'works', cloth = hr.pick(look.cloth);
@@ -83,6 +85,7 @@ export class CityStreet {
         at(px, pz, a);
         const v0 = soup.points, b0 = bag.mark();
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
+        if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
         soup.glow(0, h - 0.9, 1.05, folk ? mixRgb(warm, look.neon[0]!, 0.75) : warm, 11, 17, 0);
         if (banner) { soup.use(Mat.Cloth, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
         cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
@@ -147,7 +150,7 @@ export class CityStreet {
     // ---- Buildings: shop fronts, doors, balconies, roofs
     const pal = tint;
     for (const v of o.vols) {
-      if (v.whole || v.site || v.skin >= Skin.Scales) continue;
+      if (v.whole || v.site || v.skin >= Skin.Scales || (v.skin !== Skin.Shop && dressed(o))) continue;
       if (v.skin === Skin.Metal || v.skin === Skin.Solid || v.skin === Skin.Crystal || v.skin === Skin.Green || v.skin === Skin.Water || v.skin === Skin.Hedge || v.skin === Skin.Wood || v.skin === Skin.Cloth || v.skin === Skin.Board || v.skin === Skin.Lamp) {
         // Spires have plinths: people still trade at their feet.
         if (!(v.skin === Skin.Solid && v.b <= 0 && v.t < 2 && v.hx > 9 && o.kind === 'built')) continue;

@@ -5,7 +5,9 @@ import type { KitUniforms } from './citykit';
 import { patchLit, type LitUniforms } from './lit';
 
 /** What a triangle of street furniture is made of. */
-export const Mat = { Plain: 0, Metal: 1, Cloth: 2, Painted: 3, Lightbox: 4, Neon: 5, Lamp: 6, Rail: 7, Leaf: 8, Poster: 9, Jet: 10, Flower: 11, Signal: 12 } as const;
+export const Mat = { Plain: 0, Metal: 1, Cloth: 2, Painted: 3, Lightbox: 4, Neon: 5, Lamp: 6, Rail: 7, Leaf: 8, Poster: 9, Jet: 10, Flower: 11, Signal: 12,
+  /** For great buildings, with `k` the size of a piece in metres: riveted plates, glazing with bars, melt under a crust (k is heat), courses of tile. */
+  Plate: 20, Glaze: 21, Molten: 22, Tile: 23 } as const;
 export type MatId = (typeof Mat)[keyof typeof Mat];
 
 /** Growing arrays, so that a tile's worth of awnings does not become a million boxed numbers. */
@@ -202,7 +204,29 @@ void soup() {
     if (n > 0.52 - 0.22 * vST.y) discard; sAlb = vec3(0.75, 0.85, 0.9); sRo = 0.15; sEmit = sAlb * street * 0.5;
   }
   else if (m == 12) { float t = fract(uClock / 24.0 + k * 0.0625 * 3.0), on = step(vST.x, t) * step(t, vST.y); sEmit = a * mix(0.06, 9.0, on); sAlb = a * 0.15; sRo = 0.3; }
-  if (m < 2 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);
+  else if (m == 20) {
+    vec2 g = vST * 64.0 / max(k, 0.2), id = floor(g), c = abs(fract(g) - 0.5), w = fwidth(g) + 1e-4; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5), px = max(w.x, w.y), nr = 1.0 - smoothstep(0.08, 0.35, px);
+    float seam = max(smoothstep(0.5 - 0.018 - w.x, 0.5 - 0.006, c.x), smoothstep(0.5 - 0.018 - w.y, 0.5 - 0.006, c.y)) * nr;
+    vec2 rv = (fract(g * vec2(8.0)) - 0.5) / 8.0; float rivet = (1.0 - smoothstep(0.012, 0.02, length(rv))) * step(0.42, max(c.x, c.y)) * (1.0 - smoothstep(0.01, 0.04, px));
+    float streak = texture2D(uDetail, vec2(vL.x + vL.z, vL.y * 0.07) * 0.21).r;
+    sAlb = mix(a, ink, step(0.86, h) * nr) * grain * mix(1.0, 0.72 + 0.56 * h, nr) * (0.72 + 0.5 * streak) * (1.0 - 0.72 * seam) * (1.0 + 0.5 * rivet); sRo = 0.42 + 0.3 * d.r; sMe = 0.45;
+  }
+  else if (m == 21) {
+    vec2 g = vST * 64.0 / max(k, 0.2), id = floor(g), c = abs(fract(g) - 0.5), w = fwidth(g) + 1e-4; float h = fract(sin(dot(id, vec2(39.3, 11.13))) * 24634.6), px = max(w.x, w.y), nr = 1.0 - smoothstep(0.15, 0.6, px);
+    float bar = mix(0.16, max(smoothstep(0.455 - w.x, 0.455 + w.x, c.x), smoothstep(0.455 - w.y, 0.455 + w.y, c.y)), nr);
+    sAlb = mix(a * 0.12, ink * grain, bar); sRo = mix(0.08, 0.5, bar); sMe = mix(0.0, 0.5, bar);
+    sEmit = (1.0 - bar) * a * mix(vec3(0.02), mix(vec3(1.0, 0.72, 0.42), a, 0.35) * mix(1.0, 0.45 + 1.0 * h, nr) * 1.5, night);
+  }
+  else if (m == 22) {
+    vec2 q = vec2(st.x * 0.22, st.y * 0.22 - uClock * 0.12); float n = texture2D(uDetail, q).a * 0.6 + texture2D(uDetail, q * 2.7 + vec2(uClock * 0.03, 0.0)).r * 0.4, hot = smoothstep(0.36, 0.62, n);
+    sAlb = mix(ink, a * 0.3, hot); sRo = 0.6; sEmit = mix(a * a * 0.12, a, hot) * k * mix(0.75, 1.0, night);
+  }
+  else if (m == 23) {
+    vec2 g = vST * 64.0 / max(k, 0.1); float row = floor(g.y); g.x += 0.5 * mod(row, 2.0); vec2 f = fract(g), w = fwidth(g) + 1e-4; float h = fract(sin(dot(vec2(floor(g.x), row), vec2(17.1, 61.7))) * 43758.5), nr = 1.0 - smoothstep(0.2, 0.7, max(w.x, w.y));
+    float lip = smoothstep(0.62, 1.0, f.y + 0.35 * abs(f.x - 0.5)) * nr;
+    sAlb = mix(a, ink, step(0.8, h) * nr) * grain * mix(1.0, 0.75 + 0.5 * h, nr) * (1.0 - 0.6 * lip); sRo = 0.55 + 0.25 * d.r;
+  }
+  if (m < 2 || m == 20 || m == 23 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);
 }`;
 
 /** One material for all of it. `near` and `far` are where it starts and finishes fading out. */

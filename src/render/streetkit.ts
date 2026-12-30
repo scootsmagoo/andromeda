@@ -7,7 +7,10 @@ import { patchLit, type LitUniforms } from './lit';
 /** What a triangle of street furniture is made of. */
 export const Mat = { Plain: 0, Metal: 1, Cloth: 2, Painted: 3, Lightbox: 4, Neon: 5, Lamp: 6, Rail: 7, Leaf: 8, Poster: 9, Jet: 10, Flower: 11, Signal: 12,
   /** For great buildings, with `k` the size of a piece in metres: riveted plates, glazing with bars, melt under a crust (k is heat), courses of tile. */
-  Plate: 20, Glaze: 21, Molten: 22, Tile: 23 } as const;
+  Plate: 20, Glaze: 21, Molten: 22, Tile: 23,
+  /** A fan in its housing and a wisp of steam, each on one square picture (`sign` with WHOLE); cloth that stirs, held along its first edge. */
+  Fan: 24, Steam: 25, Loose: 26 } as const;
+export const WHOLE: Cell = [0, 0, 1, 1];
 export type MatId = (typeof Mat)[keyof typeof Mat];
 
 /** Growing arrays, so that a tile's worth of awnings does not become a million boxed numbers. */
@@ -46,6 +49,19 @@ export class Soup {
   glow(x: number, y: number, z: number, c: Rgb, p: number, r: number, h = y) {
     const X = this.cx + x * this.ca - z * this.sa, Z = this.cz + x * this.sa + z * this.ca, Y = this.by + y, [a, b, d] = [0, 1, 2].map((k) => this.o[k]! + this.e[k]! * X + this.f[k]! * Z + this.u[k]! * Y);
     this.glows.push({ x: a!, y: b!, z: d!, c, p, r, h });
+  }
+  /** Light lying on the paving before a lit front: half as wide as `hw`, reaching `out` from the wall. */
+  readonly spills: { x: number; y: number; z: number; ax: Rgb; az: Rgb; c: Rgb; p: number }[] = [];
+  spill(x: number, z: number, hw: number, out: number, c: Rgb, p: number, y = 0.08) {
+    const O = this.where(x, y, z), A = this.where(x + hw, y, z), B = this.where(x, y, z + out);
+    this.spills.push({ x: O[0], y: O[1], z: O[2], ax: [A[0] - O[0], A[1] - O[1], A[2] - O[2]], az: [B[0] - O[0], B[1] - O[1], B[2] - O[2]], c, p });
+  }
+  /** Places somebody small might sit, and which way is out, in tile metres. */
+  readonly perches: { at: Rgb; out: Rgb; h: number }[] = [];
+  perch(x: number, y: number, z: number) { const a = this.where(x, y, z), b = this.where(x, y, z + 1); this.perches.push({ at: a, out: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], h: y }); }
+  private where(x: number, y: number, z: number): [number, number, number] {
+    const X = this.cx + x * this.ca - z * this.sa, Z = this.cz + x * this.sa + z * this.ca, Y = this.by + y;
+    return [0, 1, 2].map((k) => this.o[k]! + this.e[k]! * X + this.f[k]! * Z + this.u[k]! * Y) as [number, number, number];
   }
   /** The block everything that follows stands in: its place in the tile and its axes. */
   block(x: number, y: number, z: number, eu: ArrayLike<number>, ev: ArrayLike<number>, up: ArrayLike<number>) {
@@ -193,7 +209,7 @@ void soup() {
   float grain = (0.72 + 0.56 * d.r) * (0.85 + 0.3 * e.g); sRo = 0.82; sMe = 0.0; sEmit = vec3(0.0); sAlb = a * grain; sUp = 0.0;
   vec3 street = mix(vec3(1.0, 0.62, 0.3), uCLight, 0.4) * night;
   if (m == 1) { sRo = 0.3 + 0.35 * d.r; sMe = 0.75; }
-  else if (m == 2) {
+  else if (m == 2 || m == 26) {
     sAlb = mix(a, ink, step(0.5, fract(st.x / max(k, 0.05) * 0.5))) * (0.8 + 0.4 * d.r) * (0.93 + 0.07 * step(0.5, fract(dot(vL, vec3(9.0))))); sRo = 0.95;
     // Sun and lamps come through cloth.
     sEmit = sAlb * (uSunE * max(dot(up, uSunV), 0.0) * 0.022 + street * 0.3);
@@ -246,6 +262,17 @@ void soup() {
     float lip = smoothstep(0.62, 1.0, f.y + 0.35 * abs(f.x - 0.5)) * nr;
     sAlb = mix(a, ink, step(0.8, h) * nr) * grain * mix(1.0, 0.75 + 0.5 * h, nr) * (1.0 - 0.6 * lip); sRo = 0.55 + 0.25 * d.r;
   }
+  else if (m == 24) {
+    vec2 p = vST * 2.0 - 1.0; float l = length(p), w = fwidth(l) + 0.01, an = atan(p.y, p.x), hole = smoothstep(0.84 + w, 0.84 - w, l), turn = uClock * (1.5 + 4.0 * fract(k * 7.3)) + k * 9.0;
+    float blade = smoothstep(-0.1, 0.1, sin(an * 4.0 + turn * 4.0 + l * 1.3)), far = smoothstep(0.05, 0.3, w), ring = step(0.86, fract(l * 6.0)) * (1.0 - far);
+    sAlb = mix(a * grain, mix(vec3(0.012), a * 0.55, mix(blade, 0.4, far) * smoothstep(0.1, 0.2, l)), hole); sAlb = mix(sAlb, a * 0.8, max(ring * hole, smoothstep(0.17 + w, 0.17 - w, l))); sRo = 0.5; sMe = 0.4; sEmit = sAlb * street * 0.2;
+  }
+  else if (m == 25) {
+    // Rises, spreads and is gone.
+    vec2 q = vec2((vST.x - 0.5) * (1.3 - 0.5 * vST.y) + 0.12 * sin(vST.y * 5.0 - uClock * 0.9 + k), vST.y); float n = texture2D(uDetail, vec2(q.x * 0.9 + k, q.y * 0.55 - uClock * 0.16)).r * 0.6 + texture2D(uDetail, vec2(q.x * 2.1, q.y * 1.3 - uClock * 0.3) + k).a * 0.4;
+    float body = smoothstep(0.42, 0.62, n) * smoothstep(0.5, 0.12, abs(q.x)) * smoothstep(0.0, 0.12, q.y) * smoothstep(1.0, 0.3, q.y); if (body < 0.4 + 0.45 * speck) discard;
+    sAlb = vec3(0.7) * a; sRo = 1.0; sEmit = a * (uSunE * max(dot(up, uSunV), 0.0) * 0.03 + street * 0.14); return;
+  }
   if (m < 2 || m == 20 || m == 23 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);
 }`;
 
@@ -253,8 +280,8 @@ void soup() {
 export function streetMaterial(lit: LitUniforms, kit: KitUniforms, sheet: THREE.Texture, near: number, far: number): THREE.MeshStandardMaterial {
   const mat = patchLit(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), lit, {
     key: 'street', uniforms: { ...kit, uSheet: { value: sheet }, uReach: { value: new THREE.Vector2(near, far) } },
-    vertPars: 'attribute vec4 aCol; attribute vec4 aInk; attribute vec2 aUv; varying vec2 vST; varying vec4 vC; varying vec4 vK; varying vec3 vL; varying vec3 vFace;',
-    vertBegin: 'vST = aUv; vC = vec4(aCol.rgb * aCol.rgb / 65025.0, aCol.w); vK = vec4(aInk.rgb * aInk.rgb / 65025.0, aInk.w); vL = position; vFace = normalMatrix * normal;',
+    vertPars: 'attribute vec4 aCol; attribute vec4 aInk; attribute vec2 aUv; uniform float uClock; varying vec2 vST; varying vec4 vC; varying vec4 vK; varying vec3 vL; varying vec3 vFace;',
+    vertBegin: 'vST = aUv; vC = vec4(aCol.rgb * aCol.rgb / 65025.0, aCol.w); vK = vec4(aInk.rgb * aInk.rgb / 65025.0, aInk.w); vL = position; vFace = normalMatrix * normal; if (aCol.w > 25.5 && aCol.w < 26.5) { float w = min(aUv.y * 64.0, 1.6), t = uClock * 1.7 + dot(position, vec3(0.5, 0.7, 0.6)); transformed += normal * w * w * (0.05 * sin(t) + 0.03 * sin(t * 2.3 + 1.0) + 0.02); }',
     fragPars: FRAG, color: 'soup(); diffuseColor.rgb = sAlb;', rough: 'roughnessFactor = sRo;', normal: 'normal = normalize(vNormal); if (dot(normal, vViewPosition) < 0.0) normal = -normal;', emissive: 'totalEmissiveRadiance += sEmit;',
   });
   const base = mat.onBeforeCompile;

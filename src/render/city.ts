@@ -5,6 +5,7 @@ import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
 import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../universe/citylayout';
 import { dirToFace } from '../universe/cubesphere';
 import { folkOf } from '../universe/zoning';
+import { districtCode, lateness } from '../universe/districts';
 import { cityPaint } from './citypaint';
 import { PrismBag, cityMaterial, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
@@ -15,6 +16,7 @@ import { CityTraffic } from './citytraffic';
 import { SlowWork } from './life';
 import { pale } from '../universe/civic/streets';
 import { Soup, poolMaterial, wipe } from './streetkit';
+import { Prowlers, perches, type Perch } from './prowlers';
 import type { PlanetBody } from './planet';
 import type { World } from './world';
 
@@ -39,7 +41,7 @@ interface Ring {
 }
 /** Blocks of quarters, two by two, with a mesh of their own: they are ten times as much to draw as others, and mostly behind somebody's back. */
 interface Part { at: THREE.Vector3; full: THREE.Mesh[]; plain: THREE.Mesh[] }
-interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; parts?: Part[]; /** Where each thing on the pavement went, and which have been knocked down. */ cuts?: Map<number, Cut>; bag?: PrismBag; gone?: number[]; /** Shown until this one is ready. */ old?: Tile; /** Smallest triangle worth drawing on its pavements, metres. */ fine?: number }
+interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; parts?: Part[]; /** Where small beasts sit. */ perches?: Perch[]; /** Where each thing on the pavement went, and which have been knocked down. */ cuts?: Map<number, Cut>; bag?: PrismBag; gone?: number[]; /** Shown until this one is ready. */ old?: Tile; /** Smallest triangle worth drawing on its pavements, metres. */ fine?: number }
 
 /**
  * Buildings, streets' furniture and traffic around the player. Prisms are sorted by height into rings:
@@ -80,8 +82,11 @@ export class City {
   private trees: CityTrees | null = null;
   private street: CityStreet | null = null;
   traffic: CityTraffic | null = null;
+  private prowl: Prowlers | null = null;
+  private prowlAt = 0;
   readonly kit: KitUniforms;
   private focus = new THREE.Vector3();
+  private up = new THREE.Vector3();
   private last = new THREE.Vector3(1e12, 0, 0);
   private thinned = new THREE.Vector3(1e12, 0, 0);
   private live: boolean;
@@ -96,7 +101,7 @@ export class City {
     this.fine = { low: 190, medium: 260, high: 360 }[world.quality];
     // Streets are lit for eyes: strong house colours are calmed toward white.
     const glow = streetGlow(this.faction);
-    this.kit = { uClock: { value: 0 }, uCLight: { value: new THREE.Color(...glow) }, uDetail: { value: world.tex.detail } };
+    this.kit = { uClock: { value: 0 }, uLate: { value: 0 }, uCLight: { value: new THREE.Color(...glow) }, uDetail: { value: world.tex.detail } };
     if (!this.live) return;
     const wide = t!.cityWorld;
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: cityMaterial(body.lit, this.kit, range * 0.72, range * 0.97, !trim, trim ? 0 : this.fine) });
@@ -106,6 +111,8 @@ export class City {
     body.group.add(this.root);
     this.trees = new CityTrees(body, this.faction.style, world.tex.detail);
     this.root.add(this.trees.group);
+    this.prowl = new Prowlers(body.lit, body.def.seed);
+    this.root.add(this.prowl.mesh);
     this.street = new CityStreet(this.layout, this.faction, this.kit, body.lit, body.def.seed, trim, world.quality === 'low');
     this.work.add(this.street.signs.draw());
     this.street.signs.refine((g) => this.work.add(g));
@@ -123,6 +130,7 @@ export class City {
   update(dt: number, time: number, focusWorld: THREE.Vector3) {
     if (!this.live) return;
     this.kit.uClock.value = time % 3600;
+    this.kit.uLate!.value = lateness(this.up.copy(focusWorld).sub(this.body.pos).normalize(), this.body.sunDir, this.body.axis);
     const f = this.body.toLocal(focusWorld, this.focus), alt = f.length() - this.body.def.radius;
     const near = alt < 70_000 && alt > -20_000;
     this.root.visible = near;
@@ -135,15 +143,21 @@ export class City {
     if (this.thinned.distanceToSquared(f) > 8 * 8) { this.thinned.copy(f); for (const t of this.rings[0]!.tiles.values()) if (t.soup) this.thin(t); }
     this.work.run(5);
     this.light(f, focusWorld);
+    if (alt < 9000 && this.prowl) { if (time > this.prowlAt || time < this.prowlAt - 5) { this.prowlAt = time + 2; this.prowl.settle(this.perched(), f, time); } this.prowl.update(dt, time, f); }
   }
+
+  private *perched() { for (const t of this.rings[0]!.tiles.values()) if (t.perches && t.dist < 200) yield* t.perches; }
 
   private night = poolMaterial();
   private disc = new THREE.PlaneGeometry(2, 2);
   private shine(t: Tile, soup: Soup, anchor: THREE.Vector3, span: number) {
     const lit = soup.glows.filter((l) => l.h > 0), up = anchor.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), up), M = new THREE.Matrix4(), c = new THREE.Color();
-    if (!lit.length) return;
-    const m = (t.pools = new THREE.InstancedMesh(this.disc, this.night, lit.length));
+    if (!lit.length && !soup.spills.length) return;
+    const m = (t.pools = new THREE.InstancedMesh(this.disc, this.night, lit.length + soup.spills.length));
     lit.forEach((l, i) => { M.compose(new THREE.Vector3(l.x, l.y, l.z).addScaledVector(up, 0.09 - l.h), q, new THREE.Vector3(l.r * 0.72, l.r * 0.72, 1)); m.setMatrixAt(i, M); m.setColorAt(i, c.setRGB(...l.c).multiplyScalar(0.0042 * l.p)); });
+    // Before a lit window it lies long, brightest at the sill.
+    const X = new THREE.Vector3(), Z = new THREE.Vector3(), O = new THREE.Vector3();
+    soup.spills.forEach((l, i) => { X.set(...l.ax); Z.set(...l.az); M.makeBasis(X, Z, up).setPosition(O.set(l.x, l.y, l.z)); m.setMatrixAt(lit.length + i, M); m.setColorAt(lit.length + i, c.setRGB(...l.c).multiplyScalar(l.p)); });
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), span);
     m.visible = false;
     m.matrixAutoUpdate = false;
@@ -243,7 +257,7 @@ export class City {
       for (const q of [...m.full, ...m.plain]) { q.geometry.boundingSphere!.center.copy(at); q.onBeforeShadow = () => PrismBag.fine(q, Math.max(1.2, q.userData.least ?? 0)); q.onAfterShadow = () => PrismBag.fine(q, q.userData.least ?? 0); }
       (t.parts ??= []).push({ at: at.clone().add(anchor), ...m });
     }
-    if (soup) this.shine(t, soup, anchor, span);
+    if (soup) { this.shine(t, soup, anchor, span); t.perches = perches(soup, anchor, t.key); }
     if (soup) t.lamps = soup.glows.map((l) => ({ pos: new THREE.Vector3(l.x, l.y, l.z).add(anchor), rgb: [l.c[0] * l.p, l.c[1] * l.p, l.c[2] * l.p] as const, reach: l.r }));
     this.lit.set(1e12, 0, 0);
     t.soup = soup?.build(span * 0.72 + 60) ?? null;
@@ -349,7 +363,7 @@ export class City {
 
   /** The solid parts of a block that fall in this ring. */
   private raise(o: Block, x: number, y: number, z: number, bag: PrismBag, ring: Ring) {
-    const { eu, ev } = o, canyon = this.layout.world ? 20 + 90 * o.density : 6 + 45 * o.density;
+    const { eu, ev } = o, canyon = this.canyon(o);
     if (o.slab && ring.low === 0) {
       const s = o.slab;
       bag.add(x, y, z, eu, s.hx, ev, s.hz, s.t - 9, s.t, 4, 1, Skin.Pad, o.key, s.qx, s.qz, 0, canyon);
@@ -365,8 +379,11 @@ export class City {
     }
   }
 
+  /** How deep the street before a block is, in whole metres; behind the point, what sort of street. */
+  private canyon(o: Block) { return Math.round(this.layout.world ? 20 + 90 * o.density : 6 + 45 * o.density) + districtCode(o, this.layout.look(o)); }
+
   /** Colour of a prism and how deep the street before it is, for whoever draws it instead. */
-  paint(o: Block, v: Vol): [number, number, number, number] { const c = this.tint(o, v); return [c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : this.layout.world ? 20 + 90 * o.density : 6 + 45 * o.density]; }
+  paint(o: Block, v: Vol): [number, number, number, number] { const c = this.tint(o, v); return [c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : this.canyon(o)]; }
   get reach() { return this.rings[1]?.range ?? 0; }
   /** Takes prisms out of whatever tiles hold them, at once: somebody else draws them from now on. */
   conceal(o: Block, vols: readonly Vol[]) {
@@ -422,6 +439,7 @@ export class City {
       r.kit.depth.dispose();
     }
     this.trees?.dispose();
+    this.prowl?.dispose();
     this.street?.dispose();
     this.night.dispose();
     this.disc.dispose();

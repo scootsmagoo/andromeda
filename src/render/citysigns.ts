@@ -12,20 +12,21 @@ export type Cell = readonly [u0: number, v0: number, u1: number, v1: number];
 export type Trade = 'cup' | 'boot' | 'blades' | 'fish' | 'book' | 'cog' | 'key' | 'loaf' | 'bowl' | 'leaf' | 'eye' | 'moon' | 'flask' | 'hat' | 'lamp' | 'star';
 
 const SHOPS: readonly (readonly [string, Trade])[] = [
-  ['The Patient Kettle', 'cup'], ['Tea, Eventually', 'cup'], ['Second Helpings', 'bowl'], ['Mostly Noodles', 'bowl'], ['Half Past Soup', 'bowl'], ['Warm Pies', 'loaf'], ['Yesterday\'s Bread', 'loaf'], ['Bread & Remarks', 'loaf'],
-  ['Fish, Allegedly', 'fish'], ['The Honest Eel', 'fish'], ['Nearly New Boots', 'boot'], ['Odd Socks & Sons', 'boot'], ['Same Feet Shoes', 'boot'], ['Haircuts While You Wait', 'blades'], ['A Little Off', 'blades'], ['Bolts, Loose', 'cog'],
-  ['Small Engines', 'cog'], ['Gravity Repairs', 'cog'], ['It Was Like That', 'cog'], ['Keys Cut, Excuses Made', 'key'], ['Lost Property', 'key'], ['Left Luggage', 'key'], ['Books by Weight', 'book'], ['Maps, Mostly Right', 'book'], ['Stamps & Regrets', 'book'],
-  ['Fern & Nephew', 'leaf'], ['Plants That Listen', 'leaf'], ['Air, Fresh', 'leaf'], ['The Quiet Optician', 'eye'], ['Second Sight', 'eye'], ['Moon Cheese (Local)', 'moon'], ['Beds & Lullabies', 'moon'], ['The Late Shop', 'moon'],
-  ['Mild Remedies', 'flask'], ['Tonics', 'flask'], ['Soap', 'flask'], ['Sensible Hats', 'hat'], ['Hats, Reconsidered', 'hat'], ['Umbrellas (Hopeful)', 'hat'], ['Lamp Doctor', 'lamp'], ['Bright Ideas', 'lamp'], ['Wicks & Wires', 'lamp'],
-  ['Nothing Over Nine', 'star'], ['Curios', 'star'], ['Gifts for Aunts', 'star'], ['Tailor of Two Towns', 'blades'], ['Hull Paint, Any Grey', 'cog'], ['The Understudy', 'star'],
+  ['The Copper Kettle', 'cup'], ['Harl\'s Tea Room', 'cup'], ['Corner Kitchen', 'bowl'], ['Noodles', 'bowl'], ['Soup & Rice', 'bowl'], ['Pies', 'loaf'], ['Early Bakery', 'loaf'], ['Bread', 'loaf'],
+  ['Quay Fish', 'fish'], ['Smoked Eel', 'fish'], ['Boots Mended', 'boot'], ['Wool & Linen', 'boot'], ['Ostrey Shoes', 'boot'], ['Barber', 'blades'], ['Knives Ground', 'blades'], ['Bolts & Bearings', 'cog'],
+  ['Small Engines', 'cog'], ['Lift Repairs', 'cog'], ['Pump Works', 'cog'], ['Keys Cut', 'key'], ['Lock & Hinge', 'key'], ['Left Luggage', 'key'], ['Second Hand Books', 'book'], ['Charts & Maps', 'book'], ['Stamps & Paper', 'book'],
+  ['Fern House', 'leaf'], ['Seeds & Bulbs', 'leaf'], ['Greengrocer', 'leaf'], ['Optician', 'eye'], ['Lenses', 'eye'], ['Cheese', 'moon'], ['Beds & Blankets', 'moon'], ['The Late Shop', 'moon'],
+  ['Apothecary', 'flask'], ['Tonics', 'flask'], ['Soap & Oils', 'flask'], ['Hats', 'hat'], ['Fell & Marrow Hats', 'hat'], ['Umbrellas', 'hat'], ['Lamp Repairs', 'lamp'], ['Lanterns', 'lamp'], ['Wicks & Wires', 'lamp'],
+  ['Hardware', 'star'], ['Curios', 'star'], ['Gifts', 'star'], ['Tailor', 'blades'], ['Hull Paint', 'cog'], ['Instruments', 'star'],
 ];
 const OWN: Record<HullStyle, readonly (readonly [string, Trade])[]> = {
-  brass: [['Guild of Clerks', 'book'], ['Spice, By the Sack', 'flask'], ['Weights & Measures', 'cog'], ['The Brass Neck', 'hat'], ['Caravan Outfitters', 'boot'], ['Coin & Counsel', 'key']],
-  clean: [['Studio Nine', 'star'], ['Plain Goods', 'star'], ['Desk Lunch', 'bowl'], ['Form Eleven', 'book'], ['The Window Seat', 'cup'], ['Repair Clinic', 'cog']],
-  patched: [['Parts & Other Parts', 'cog'], ['Welds, Cheap', 'lamp'], ['No Questions Pawn', 'key'], ['Scrap to You', 'cog'], ['Hot Things on Sticks', 'fish'], ['Fuel & Biscuits', 'loaf']],
-  crystal: [['Tuning Fork & Knife', 'bowl'], ['Resonance Repairs', 'cog'], ['The Still Note', 'cup'], ['Prisms, Polished', 'eye'], ['House of Hum', 'star'], ['Facets', 'star']],
-  organic: [['Moss & Daughters', 'leaf'], ['The Slow Seed', 'leaf'], ['Broth of the Day', 'bowl'], ['Honey, Mostly', 'flask'], ['Root Cellar', 'loaf'], ['The Compost Heap', 'cup']],
+  brass: [['Guild of Clerks', 'book'], ['Spice by the Sack', 'flask'], ['Weights & Measures', 'cog'], ['The Brass Hat', 'hat'], ['Caravan Outfitters', 'boot'], ['Coin & Counsel', 'key']],
+  clean: [['Studio Nine', 'star'], ['Plain Goods', 'star'], ['Lunch', 'bowl'], ['Form Eleven', 'book'], ['The Window Seat', 'cup'], ['Repair Clinic', 'cog']],
+  patched: [['Parts', 'cog'], ['Welding', 'lamp'], ['Pawnbroker', 'key'], ['Scrap Bought', 'cog'], ['Grill', 'fish'], ['Fuel & Biscuits', 'loaf']],
+  crystal: [['The Tuning Fork', 'bowl'], ['Resonance Repairs', 'cog'], ['The Still Note', 'cup'], ['Prisms Polished', 'eye'], ['House of Hum', 'star'], ['Facets', 'star']],
+  organic: [['Moss & Daughters', 'leaf'], ['The Slow Seed', 'leaf'], ['Broth', 'bowl'], ['Honey', 'flask'], ['Root Cellar', 'loaf'], ['The Hollow Log', 'cup']],
 };
+const ICONS: readonly Trade[] = ['cup', 'boot', 'blades', 'fish', 'book', 'cog', 'key', 'loaf', 'bowl', 'leaf', 'eye', 'moon', 'flask', 'hat', 'lamp', 'star'];
 const WAYS = ['PORT', 'TRAMS'] as const;
 const SANS = '"Barlow Semi Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif', SERIF = 'Georgia, "DejaVu Serif", "Liberation Serif", serif', MONO = '"Courier New", "DejaVu Sans Mono", monospace';
 const FACE: Record<HullStyle, readonly string[]> = {
@@ -35,6 +36,7 @@ const FACE: Record<HullStyle, readonly string[]> = {
 /** Board, letters, ornament. */
 const BG = '#000080', INK = '#ff0080', ORN = '#00ff80';
 const S = 2048;
+const cell = (x: number, y: number, w: number, h: number): Cell => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
 
 export class CitySigns {
   readonly tex: THREE.CanvasTexture;
@@ -43,6 +45,8 @@ export class CitySigns {
   readonly arrow: Cell;
   readonly emblem: Cell;
   readonly plain: Cell;
+  /** What each trade hangs out for people who cannot read. */
+  readonly icons = Object.fromEntries(ICONS.map((t, i) => [t, cell(256 + i * 108, 840, 108, 108)])) as Record<Trade, Cell>;
   private c = document.createElement('canvas');
   private dead = false;
 
@@ -101,6 +105,7 @@ export class CitySigns {
     g.beginPath(); g.arc(0, 0, rim, 0, 6.3); g.stroke();
     for (let i = 0; i < n; i++) { g.rotate(6.2832 / n); g.beginPath(); if (n % 2) { g.moveTo(0, -10); g.lineTo(9, -rim + 2); g.lineTo(-9, -rim + 2); } else g.arc(0, -rim - 8, 7, 0, 6.3); g.fill(); }
     g.restore();
+    ICONS.forEach((t, i) => icon(g, t, 256 + i * 108 + 54, 894, 38));
     for (const [k, p] of PEOPLE_IDS.entries()) {
       const own = script(HAND[p], new Rng(0x51 + k * 977)), q = new Rng(this.seed ^ (k * 7919 + 5)), soft = HAND[p] === 'organic' || HAND[p] === 'clean';
       for (let i = 0; i < 6; i++) {
@@ -126,7 +131,6 @@ const TRADES: readonly Trade[] = ['fish', 'cog', 'bowl', 'lamp', 'leaf', 'cup', 
 /** Whose letters look like whose. */
 const HAND: Record<PeopleId, HullStyle> = { veshi: 'organic', korrum: 'patched', ithiri: 'crystal', tessar: 'brass', nuumi: 'clean', thessil: 'organic', kyth: 'patched', unowned: 'clean' };
 const folkCell = (i: number): [number, number] => [(i % 4) * 512, 1024 + Math.floor(i / 4) * 64];
-const cell = (x: number, y: number, w: number, h: number): Cell => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
 
 type Ctx = CanvasRenderingContext2D;
 /** Letters nobody here can read: a dozen shapes in a people's own hand, each drawn in a square of height h. */

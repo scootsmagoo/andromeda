@@ -1983,7 +1983,7 @@ export class Game {
       this.armed.join(this.hole);
     }
     if (armed) this.armed.draw(true, w);
-    if (!d) this.locals.meet(w.on);
+    this.locals.meet(w.on);
     this.muster();
   }
   private hole: Firefight | null = null;

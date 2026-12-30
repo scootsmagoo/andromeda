@@ -122,7 +122,8 @@ export class Locals {
   meet(on: Footing) {
     this.part();
     if (on.station) {
-      if (on.station === this.room) return;
+      // A room brings its own people, if it has any: `folk` on its deck.
+      if (on.station === this.room) { this.people = (this.room as { folk?: (on: Footing) => People | null }).folk?.(on) ?? null; return; }
       const own = on.station === this.flag?.deck, prize = on.station === this.prize?.deck;
       if (prize && !this.prize!.crew) return;
       const paths: Path[] = on.station.walks.map((w) => ({ pos: w.pos, dir: w.dir, length: w.length, post: w.post, sit: w.sit }));

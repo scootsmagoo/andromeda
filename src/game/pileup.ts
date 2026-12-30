@@ -257,7 +257,7 @@ export class Pileup {
     this.aheadN = n;
     n = 0;
     for (const f of s.folk) {
-      if (f.here < 0.5) continue;
+      if (f.here < 0.5 || f.aboard) continue;
       const p = this.patch.to(f.hit && this.falls.down.has(f) ? f.hit.pos : f.p, v0);
       if ((p.x - here.x) ** 2 + (p.z - here.z) ** 2 > 90 * 90) continue;
       const a = (this.folk[n] ??= { f, x: 0, y: 0, z: 0 }); n++;

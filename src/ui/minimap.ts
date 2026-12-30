@@ -3,6 +3,8 @@ import { glyph, glyphSize, type BlipKind } from './glyphs';
 import { el } from './dom';
 import { Lens, houses, type Atlas } from './mapink';
 import type { House } from '../universe/quarter';
+import type { Net } from '../universe/transit';
+import { drawLines, drawStops } from './transitmap';
 
 type V3 = { x: number; y: number; z: number };
 /** Something on the map. Planet axes. Those with an `edge` wait on the rim when they are out of range. */
@@ -14,6 +16,9 @@ export interface Hamlet { at: V3; x: V3; z: V3; size: number; built: readonly Ho
 export class Chart {
   atlas: Atlas | null = null;
   hamlet: Hamlet | null = null;
+  /** Public transport round here, and the time it runs to. */
+  nets: readonly Net[] = [];
+  time = 0;
   readonly me: V3 = { x: 0, y: 1, z: 0 };
   /** Which way the view and the player look. */
   readonly view: V3 = { x: 1, y: 0, z: 0 };
@@ -127,6 +132,7 @@ export class MiniMap {
     if (q.atlas) q.atlas.draw(c, lens, W, W);
     else { c.fillStyle = '#262c2a'; c.fillRect(0, 0, W, W); }
     if (q.hamlet) this.village(q.hamlet);
+    if (q.atlas) { const r = Math.hypot(q.me.x, q.me.y, q.me.z); drawLines(c, lens, q.atlas.L, q.nets, r, k, 2.4, q.time); drawStops(c, lens, q.atlas.L, q.nets, r, k, q.span > 500 ? 2.6 : 3.6); }
     // Whatever is on the move, faintly.
     const r2 = R * R;
     for (let i = 0; i < q.dotCount; i++) {

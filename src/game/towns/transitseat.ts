@@ -11,11 +11,11 @@ import type { Mount, Reins } from '../ride';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), f = V(), u = V();
 
-/** A seat by the window. The carriage does the moving; the head turns, and V looks at it all from over the roofs. */
+/** A seat by the window, eyes on the street at your own side. The carriage does the moving; the head turns, and V looks at it all from over the roofs. */
 export class Seat implements Mount {
   readonly id = 'transit'; readonly pos = V();
   private yaw: number; private pitch = -0.05; private out = false; private far = V();
-  constructor(readonly car: Coach, readonly spot: Spot, readonly i: number, private gone: () => void) { this.yaw = Math.atan2(-spot.dx, 0.0001) * 0.55; this.follow(); }
+  constructor(readonly car: Coach, readonly spot: Spot, readonly i: number, private gone: () => void) { this.yaw = Math.sign(spot.dx) * 0.95; this.follow(); }
   get name() { return MODE_WORD[this.car.line.mode]; }
   get speed() { return this.car.v; }
   /** Call when the carriage has moved. */

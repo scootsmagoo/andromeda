@@ -27,7 +27,7 @@ export default async (page, shot, base, args) => {
     }, mode);
     const view = (name, from, to) => go(name, async ([from, to]) => { const w = G.walker, keep = w.pos.clone(); G.save.third = w.third = false; window.HOLD = keep; w.pos.copy(on(H, ...from)); face(on(H, ...to)); const step = w.update; w.update = () => {}; await see(); w.update = step; return rel(H); }, [from, to]).then(() => shot(name)).then(() => page.evaluate(() => { G.walker.pos.copy(HOLD); }));
     const up = mode === 'tram' ? 0 : mode === 'rail' ? -9.6 : -await page.evaluate(() => H.H);
-    await view(`${tag}-${mode}-street`, mode === 'tram' ? [9, 0.8, 17] : mode === 'rail' ? [13, up + 1.6, 30] : [9, up + 0.6, 26], mode === 'tram' ? [1, 1, -4] : mode === 'rail' ? [1, 0, -4] : [2, up / 2, 0]);
+    await view(`${tag}-${mode}-street`, mode === 'tram' ? [5.4, 1.6, 22] : mode === 'rail' ? [-7, up + 2.4, 38] : [9, up + 0.6, 26], mode === 'tram' ? [1, 1, -4] : mode === 'rail' ? [1, 0, -4] : [2, up / 2, 0]);
     await view(`${tag}-${mode}-platform`, mode === 'tram' ? [3.6, 0, 11] : mode === 'rail' ? [3.4, 0, 16] : [3.6, 0, 4.6], [mode === 'tram' ? 2 : 1.6, 1.2, -6]);
     if (process.env.LOOK) { const t = await go('train in', async () => { const { nextAt } = await import('/src/universe/transit.ts'); await until(() => nextAt(H.line, H.call, G.time).wait < 1, 100); await run(4.5); return [TR.folk.size]; }); await view(`${tag}-${mode}-train`, mode === 'tram' ? [4.4, 0, 12] : mode === 'rail' ? [3.4, 0, 16] : [3.6, 0, 4.6], [0.8, 1.2, -5]); await view(`${tag}-${mode}-inside`, [0, 0, mode === 'rail' ? 4.8 : mode === 'tram' ? 2.8 : 1.6], [0.3, 1.3, -20]); void t; continue; }
     ok(`${mode}: got up to the platform`, await go('climb', async () => {
@@ -49,7 +49,7 @@ export default async (page, shot, base, args) => {
     ok(`${mode}: carried along on the floor`, ride.low > -0.12 && ride.high < 0.4 && !ride.lost);
     await go('look out', () => { const w = G.walker; w.fwd.copy(level(CAR.fwd.clone().multiplyScalar(0.8).addScaledVector(CAR.side, -0.5), w.pos)); w.pitch = 0; }); await look(`${tag}-${mode}-riding`);
     ok(`${mode}: sat down`, await go('sit', async () => { const g = G; let p = prompts(), n = 0; while (!/Sit down/.test(p) && n++ < 6) { const s = TR.acts(g.walker.pos)[0]; await pace(CAR.pos.clone().addScaledVector(CAR.fwd, 2 - n).addScaledVector(CAR.side, -0.5), 0.4, 1.2); p = prompts(); } await tap('KeyE'); await run(1); return [g.riding?.id ?? g.mount?.id, p, prompts()]; }).then((r) => r[0] === 'transit'));
-    await go('window', async () => { await until(() => TRAIN.v > 8, 60); G.mount.yaw = 1.3; G.mount.pitch = -0.12; }); await look(`${tag}-${mode}-window`);
+    await go('window', async () => { await until(() => TRAIN.v > 8, 60); G.mount.yaw = 1.3 * Math.sign(G.mount.spot.dx); G.mount.pitch = -0.12; }); await look(`${tag}-${mode}-window`);
     await go('outside', async () => { await tap('KeyV'); G.mount.yaw = 0.7; G.mount.pitch = 0; await run(0.2); }); await look(`${tag}-${mode}-outside`); await page.evaluate(() => tap('KeyV'));
     ok(`${mode}: off again two stops on`, await go('get off', async () => {
       await until(() => TRAIN.standing && TRAIN.turn >= WAS + 2, 200); await tap('KeyE'); const h = TR.halts.find((h) => h.line === TRAIN.line && h.net === TRAIN.net && h.call === TRAIN.call); window.H = h; await until(() => TRAIN.door > 0.95, 8);
@@ -62,7 +62,7 @@ export default async (page, shot, base, args) => {
     }).then((r) => r[0]));
   }
   if (!process.env.LOOK || process.env.MAP) {
-    await go('map', async () => { await put(on(H, H.line.mode === 'tram' ? 6.5 : H.W.way[0], -H.H + 0.3, H.W.way[1] + 1)); await run(0.5); await tap('KeyM'); await run(1); const b = [...document.querySelectorAll('.cm-list button')], far = b.filter((e) => /Line|Cable|Ferry|Loop/.test(e.textContent)).at(-1); far?.click(); await run(1); return [b.length, far?.textContent, document.querySelector('.cm-foot')?.textContent]; }); await run_(page); await shot(`${tag}-map`); await page.evaluate(() => tap('KeyM'));
+    await go('map', async () => { await put(on(H, H.line.mode === 'tram' ? 6.5 : H.W.way[0], -H.H + 0.3, H.W.way[1] + 1)); await run(0.5); await tap('KeyM'); await run(1); const b = [...document.querySelectorAll('.cm-list button')], far = b.filter((e) => /Line|Cable|Ferry|Loop/.test(e.textContent)).at(-1); far?.click(); await run(1); return [b.length, far?.textContent, document.querySelector('.cm-foot')?.textContent]; }); await run_(page); await shot(`${tag}-map`); await page.keyboard.press('KeyM'); await go('map shut', async () => { await run(0.5); return [G.mode, !!document.querySelector('.cm-list')?.offsetParent]; });
   }
   if (process.env.NIGHT) {
     await go('night', async () => { hour(B, G.walker.pos, -0.3); await run(1); });

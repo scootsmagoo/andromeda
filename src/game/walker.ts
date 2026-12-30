@@ -9,6 +9,9 @@ const V = () => new THREE.Vector3();
 const EYE = 1.68;
 /** Headroom, and the least height between floor and ceiling worth lighting a jetpack in. */
 const HEAD = 1.9, LOFT = 4.6;
+/** Metres moved between one look at the walls and the next, and the most that feet go up in one of those. */
+const STRIDE = 0.24, LEDGE = 0.75;
+const c0 = V(), c1 = V(), c2 = V(), c3 = V(), g0 = V();
 
 /** On foot: everything is kept in the footing's own axes, so the ground never slides underneath. */
 export class Walker {
@@ -29,6 +32,8 @@ export class Walker {
   third = true;
   /** How gently they go about it: 1 is ordinary, less is for getting near something that would rather they did not. And how far down they keep. */
   soft = 1; low = 0;
+  /** How many times their usual pace they go on foot, after something good to eat. */
+  brisk = 1;
   /** 0 hands free to 1 gun up: the body squares to the view and the camera moves in. */
   ready = 0;
   aiming = 0;
@@ -135,16 +140,23 @@ export class Walker {
 
     const wish = V().addScaledVector(this.fwd, inp.z).addScaledVector(right, inp.x);
     if (wish.lengthSq() > 1) wish.normalize();
-    const pace = inp.sprint ? 9.5 : 4.8 * this.soft;
+    const pace = (inp.sprint ? 9.5 : 4.8 * this.soft) * this.brisk;
     wish.multiplyScalar(pace);
     const vy = this.vel.dot(up);
     const flat = this.vel.clone().addScaledVector(up, -vy);
+    // Too steep for feet: no going up it, and a slow slide down until it is not. A jetpack is for this.
+    const steep = this.grounded && on.tilt && ((this.bank -= dt) < 0 || flat.lengthSq() > 0.01) ? on.tilt(this.pos, g0).length() : 0, slip = smoothstep(1.12, 1.4, steep);
+    if (this.grounded && this.bank < 0) this.bank = 0.25;
+    if (steep > 0.55) { g0.divideScalar(steep); const rise = wish.dot(g0); if (rise > 0) wish.addScaledVector(g0, -rise * Math.max(slip, 0.4 * smoothstep(0.55, 1.12, steep))); const climb = flat.dot(g0); if (climb > 0) flat.addScaledVector(g0, -climb * slip); wish.addScaledVector(g0, -2.6 * slip); }
+    if (slip > 0.02) this.bank = 0;
     flat.lerp(wish, damp(this.grounded ? (this.daze > 0 ? 3 : 11) : this.jetting ? 2.4 : 1.1, dt));
     let v = vy;
 
     if (this.grounded && inp.jump) {
       v = Math.min(5.2, Math.sqrt(2 * g * 1.5) + 0.6);
       this.grounded = false;
+      // Off a cliff face, not up it.
+      if (slip > 0.3) flat.addScaledVector(g0, -2.5 * slip);
       this.onJump();
     }
     this.jetting = !this.grounded && inp.jet && this.fuel > 0 && !inp.jump && on.ceiling(this.pos) - on.floor(this.pos) > LOFT;
@@ -156,56 +168,10 @@ export class Walker {
     if (on.station && on.height(this.pos) > on.floor(this.pos) + 9 && v > 0) v = 0; // Nobody needs to go higher than that indoors.
 
     this.vel.copy(flat).addScaledVector(up, v);
-    const was = V().copy(this.pos);
-    this.pos.addScaledVector(this.vel, dt);
-    on.collide(this.pos, 0.4);
-    // Squeezed out of the far side of a wall: walls do not work like that.
-    if (on.station && Math.hypot(this.pos.x - was.x, this.pos.z - was.z) > flat.length() * dt + 0.5 && !on.blocked(was)) {
-      this.pos.x = was.x;
-      this.pos.z = was.z;
-    }
-    // Mind your head, whether it went up or the ceiling came down. Nobody is ever pressed into the floor.
-    const lid = on.ceiling(this.pos) - HEAD;
-    if (on.height(this.pos) > lid) {
-      const low = Math.max(lid, on.floor(this.pos));
-      if (low < on.height(this.pos)) on.setHeight(this.pos, low);
-      if (v > 0) { this.vel.addScaledVector(up, -v); v = 0; }
-    }
-    let ground = on.floor(this.pos);
-    if (ground > -Infinity && on.ceiling(this.pos) - ground < HEAD - 0.1 && (ground > on.floor(was) + 0.05 || on.ceiling(was) - on.floor(was) >= HEAD - 0.1)) {
-      // Room for a crate up there, not for somebody standing on it.
-      const h = Math.min(on.height(this.pos), on.height(was));
-      this.pos.copy(was);
-      ground = on.floor(was);
-      on.setHeight(this.pos, Math.max(h, ground));
-      if (v > 0) { this.vel.addScaledVector(up, -v); v = 0; }
-    }
-    // A step up is fine, a wall is not. Off the edge of everything, back you go.
-    if (ground === -Infinity) {
-      this.pos.copy(was);
-      this.vel.set(0, Math.min(v, 0), 0);
-      // Out where there is nothing to stand on, by whatever means: back to the last place there was.
-      if ((this.lost += dt) > 0.8) {
-        this.pos.copy(this.safe);
-        this.vel.set(0, 0, 0);
-        this.lost = 0;
-      }
-    } else this.lost = 0;
-    const floor = ground === -Infinity ? on.height(this.pos) : ground;
-    let alt = on.height(this.pos);
-    if (alt <= floor || (this.grounded && alt - floor < 0.55 && v <= 0.1)) {
-      if (!this.grounded) {
-        if (v < -2.5) this.onLand(saturate(-v / 16));
-        this.eye = Math.max(1.15, EYE + v * 0.045);
-        this.squash = saturate(-v / 11);
-      }
-      alt = floor;
-      this.grounded = true;
-      const n = on.up(this.pos, V());
-      this.vel.addScaledVector(n, -this.vel.dot(n));
-      on.setHeight(this.pos, alt);
-      if (ground > -Infinity) this.safe.copy(this.pos);
-    } else this.grounded = false;
+    // Little steps, so that there is never one long enough to be on the far side of something.
+    const n = clamp(Math.ceil((this.vel.length() * dt) / STRIDE), 1, 24), from = c0.copy(this.pos);
+    for (let k = 0; k < n; k++) v = this.go(dt / n, v, up);
+    if (on.body) { flat.copy(this.vel).addScaledVector(up, -this.vel.dot(up)); this.wriggle(dt, from, wish.lengthSq() > 1 || inp.jet || inp.jump); }
 
     this.eye += (EYE - this.eye) * damp(7, dt);
     this.squash *= Math.exp(-dt * 6);
@@ -237,6 +203,98 @@ export class Walker {
     p.lookYaw = Math.abs(yaw) > 2 ? 0 : clamp(yaw, -1.2, 1.2);
     p.lookPitch = clamp(this.pitch, -0.7, 0.7);
     p.crouch = Math.max(this.squash, this.low);
+  }
+
+  /** One little step, falling at `v`. Returns how fast it is falling after. */
+  private go(dt: number, v: number, up: THREE.Vector3): number {
+    const on = this.on, was = V().copy(this.pos), want = c1.copy(this.pos).addScaledVector(this.vel, dt), out = !!on.body;
+    this.pos.copy(want);
+    on.collide(this.pos, 0.4);
+    const px = this.pos.x - want.x, py = this.pos.y - want.y, pz = this.pos.z - want.z, far = Math.hypot(px, py, pz), pace = this.vel.length() * dt;
+    // Squeezed out of the far side of a wall: walls do not work like that.
+    if (on.station ? Math.hypot(this.pos.x - was.x, this.pos.z - was.z) > Math.hypot(this.vel.x, this.vel.z) * dt + 0.5 && !on.blocked(was) : far > pace + 0.45 && this.roomy(was)) {
+      if (on.station) { this.pos.x = was.x; this.pos.z = was.z; } else { const h = on.height(this.pos); this.pos.copy(was); on.setHeight(this.pos, Math.min(h, on.height(was))); }
+    } else if (out && far > 1e-4 && far < 1) {
+      // Along the wall is all that is left of it.
+      const into = -(this.vel.x * px + this.vel.y * py + this.vel.z * pz) / far;
+      if (into > 0) this.vel.addScaledVector(c2.set(px, py, pz).divideScalar(far), into);
+      v = this.vel.dot(up);
+    }
+    // Mind your head, whether it went up or the ceiling came down. Nobody is ever pressed into the floor.
+    const lid = on.ceiling(this.pos) - HEAD;
+    if (on.height(this.pos) > lid) {
+      const low = Math.max(lid, on.floor(this.pos));
+      if (low < on.height(this.pos)) on.setHeight(this.pos, low);
+      if (v > 0) { this.vel.addScaledVector(up, -v); v = 0; }
+    }
+    let ground = on.floor(this.pos);
+    if (ground > -Infinity && on.ceiling(this.pos) - ground < HEAD - 0.1 && (ground > on.floor(was) + 0.05 || on.ceiling(was) - on.floor(was) >= HEAD - 0.1)) {
+      // Room for a crate up there, not for somebody standing on it.
+      const h = Math.min(on.height(this.pos), on.height(was));
+      this.pos.copy(was);
+      ground = on.floor(was);
+      on.setHeight(this.pos, Math.max(h, ground));
+      if (v > 0) { this.vel.addScaledVector(up, -v); v = 0; }
+    } else if (out && ground - on.height(this.pos) > LEDGE && on.floor(was) - on.height(was) < 0.3) {
+      // A face of rock, met in the air or on foot. It is not a step.
+      const h = on.height(this.pos), low = on.floor(was);
+      this.pos.copy(was); on.setHeight(this.pos, Math.max(h, low)); ground = low;
+      const t = on.tilt?.(want, c2), l = t?.length() ?? 0;
+      if (t && l > 0.1) { const into = this.vel.dot(t.divideScalar(l)); if (into > 0) this.vel.addScaledVector(t, -into * 1.02); } else this.vel.copy(up).multiplyScalar(v);
+    }
+    // A step up is fine, a wall is not. Off the edge of everything, back you go.
+    if (ground === -Infinity) {
+      this.pos.copy(was);
+      this.vel.set(0, Math.min(v, 0), 0);
+      // Out where there is nothing to stand on, by whatever means: back to the last place there was.
+      if ((this.lost += dt) > 0.8) {
+        this.pos.copy(this.safe);
+        this.vel.set(0, 0, 0);
+        this.lost = 0;
+      }
+    } else this.lost = 0;
+    const floor = ground === -Infinity ? on.height(this.pos) : ground;
+    let alt = on.height(this.pos);
+    if (alt <= floor || (this.grounded && alt - floor < 0.55 && v <= 0.1)) {
+      if (!this.grounded) {
+        if (v < -2.5) this.onLand(saturate(-v / 16));
+        this.eye = Math.max(1.15, EYE + v * 0.045);
+        this.squash = saturate(-v / 11);
+      }
+      alt = floor;
+      this.grounded = true;
+      const n = on.up(this.pos, V());
+      this.vel.addScaledVector(n, -this.vel.dot(n)); v = 0;
+      on.setHeight(this.pos, alt);
+      if (ground > -Infinity && !this.wedged) this.safe.copy(this.pos);
+    } else this.grounded = false;
+    return v;
+  }
+  /** Whether a body has room at a spot. */
+  private roomy(p: THREE.Vector3) { const q = c3.copy(p); this.on.collide(q, 0.36); return q.distanceToSquared(p) < 6e-4; }
+  /** Seconds inside something, and seconds of trying to get somewhere and getting nowhere. */
+  private wedged = 0; private vain = 0; private bank = 0; private mark = V(); private way: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+  /** Nobody stays stuck: somewhere close by there is room, and that is where they find themselves. */
+  private wriggle(dt: number, from: THREE.Vector3, trying: boolean) {
+    const w = this.way;
+    if (w) { w.t += dt / 0.35; this.pos.lerpVectors(w.from, w.to, smoothstep(0, 1, w.t)); this.vel.set(0, 0, 0); if (w.t >= 1) { this.pos.copy(w.to); this.way = null; this.safe.copy(this.pos); } return; }
+    if (this.pos.distanceToSquared(this.mark) > 0.16) { this.mark.copy(this.pos); this.vain = 0; } else if (trying) this.vain += dt;
+    this.wedged = this.pos.distanceToSquared(from) < (dt * 1.2) ** 2 + 1e-6 && !this.roomy(this.pos) ? this.wedged + dt : 0;
+    if (this.wedged < 1 && this.vain < 1.6) return;
+    // Leaning on a wall is not being stuck: one step any other way settles it.
+    if (this.wedged < 1) { this.vain = 0; if (this.room(this.pos, 0.6, 8, 0.7)) return; }
+    this.wedged = 0; const to = this.room(this.pos, 0.8, 12, 9) ?? (this.roomy(this.safe) ? this.safe.clone() : null);
+    if (to) this.way = { from: this.pos.clone(), to, t: 0 };
+  }
+  /** The nearest spot round a point where somebody could stand, from `r` metres off to `far`. */
+  private room(p: THREE.Vector3, r: number, ways: number, far: number): THREE.Vector3 | null {
+    const on = this.on, up = on.up(p, V()), x = V().copy(this.fwd).addScaledVector(up, -this.fwd.dot(up)).normalize(), z = V().crossVectors(up, x), h = on.height(p);
+    for (; r <= far; r *= 1.35) for (const lift of [0.3, 1.6]) for (let i = 0; i < ways; i++) {
+      const a = (i / ways) * Math.PI * 2, q = V().copy(p).addScaledVector(x, Math.cos(a) * r).addScaledVector(z, Math.sin(a) * r); on.setHeight(q, h + lift);
+      const f = on.floor(q); if (f === -Infinity || Math.abs(f - h) > 1 + r) continue; on.setHeight(q, f);
+      if (this.roomy(q) && on.ceiling(q) - f >= HEAD) return q;
+    }
+    return null;
   }
 
   /** In deep enough to swim. False if they have just jumped out of it. */
@@ -316,16 +374,23 @@ export class Walker {
       // Swing the camera out behind until something is in the way.
       const reach = 3.5 + Math.min(this.speed, 14) * 0.06 - this.ready * 1.1 - this.aiming * 0.9, out = V().copy(f).multiplyScalar(-1).addScaledVector(right, 0.17 + this.ready * 0.1 + this.aiming * 0.18).addScaledVector(up, 0.06).normalize(), q = V();
       let free = reach;
-      for (let i = 1; i <= 8; i++) {
-        const r = (reach * i) / 8;
-        if (this.on.blocked(q.copy(eye).addScaledVector(out, r))) {
-          free = (reach * (i - 1)) / 8;
-          break;
-        }
+      const n = Math.ceil(reach / 0.3);
+      for (let i = 1; i <= n; i++) {
+        const r = (reach * i) / n;
+        if (!this.on.blocked(q.copy(eye).addScaledVector(out, r))) continue;
+        // Somewhere between that and the last one, and a hand's breadth short of it.
+        let lo = (reach * (i - 1)) / n, hi = r;
+        for (let k = 0; k < 3; k++) { const m = (lo + hi) / 2; if (this.on.blocked(q.copy(eye).addScaledVector(out, m))) hi = m; else lo = m; }
+        free = Math.max(0, lo - 0.14);
+        break;
       }
       this.boom = free < this.boom ? free : this.boom + (free - this.boom) * (dt > 0 ? damp(4, dt) : 1);
       this.squeezed = this.boom < (this.squeezed ? 1.25 : 0.9);
-      if (!this.squeezed) eye.addScaledVector(out, this.boom);
+      if (!this.squeezed) {
+        eye.addScaledVector(out, this.boom);
+        // Round a stem or a post rather than through it. Walls ask at the feet, so it lends them a pair.
+        if (this.on.body) { const h = this.on.height(eye); this.on.setHeight(q.copy(eye), h - 1); c0.copy(q); this.on.collide(q, 0.24); q.sub(c0); const l = q.length(); if (l > 1e-3 && l < 0.5 && !this.on.blocked(c0.copy(eye).add(q))) eye.add(q); }
+      }
     }
     if (this.on.sea > -Infinity && (this.swimming || this.dip > 0.01)) {
       // The camera keeps to the side of the surface that the head is on.

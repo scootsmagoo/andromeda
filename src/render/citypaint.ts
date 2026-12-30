@@ -1,3 +1,4 @@
+import { WEAR_GLSL } from './wear';
 import * as THREE from 'three';
 import { dirToFace } from '../universe/cubesphere';
 import { STYLE, gridSize } from '../universe/citylayout';
@@ -177,6 +178,7 @@ vec3 cvoro(vec3 p) {
   return vec3(sqrt(d), id);
 }
 
+${WEAR_GLSL}
 void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   gPave = 0.0; gGloss = 0.9; gCityE = vec3(0.0);
   vec2 P = vCell.xy, M = vCellM, fa = max((abs(dFdx(P)) + abs(dFdy(P))) * M, vec2(0.004));
@@ -246,6 +248,7 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
     vec2 j = abs(fract(g / 1.25) - 0.5) * 1.25; float joint = max(cstripe(0.625 - j.x, 0.012, fa.x), cstripe(0.625 - j.y, 0.012, fa.y));
     slab *= 1.0 - 0.45 * joint * close; if (roof.y != 1.0) plot *= 1.0 - 0.3 * joint * close;
     slab *= 0.93 + 0.14 * cbyte(chash(int(floor(g.x / 1.25)), int(floor(g.y / 1.25)), id.x, id.y), 0) * close;
+    if (fp < 0.35) { vec3 s0 = slab, p0 = plot, a0 = asphalt; cityWear(g, dl, rw, ww, h, dt, fa, fp, roof.y < 0.5 && !cityLawn(id, dens, roof.x), slab, plot, asphalt); float k = 1.0 - smoothstep(0.2, 0.35, fp); slab = mix(s0, slab, k); plot = mix(p0, plot, k); asphalt = mix(a0, asphalt, k); }
     // Kerbs and gutters.
     vec2 kb = vec2(cstripe(dl.x - rw.x - 0.14, 0.14, fa.x) * step(rw.y, dl.y), cstripe(dl.y - rw.y - 0.14, 0.14, fa.y) * step(rw.x, dl.x));
     slab = mix(slab, vec3(0.36, 0.35, 0.335), max(kb.x, kb.y) * close * 0.8);
@@ -313,6 +316,8 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   vec2 lat = dl - rw + 1.2;
   vec2 pool = exp(-(vec2(lat.x * lat.x, lat.y * lat.y) + vec2(al.y * al.y, al.x * al.x)) / 62.0);
   float pools = mix(max(pool.x, pool.y), 0.42 * pave, smoothstep(5.0, 18.0, fp));
+  // Courts and back lanes get what comes over the roofs.
+  pools = max(pools, 0.1 * lot * (1.0 - far.x));
   float bright = world ? 0.35 + 1.1 * m : 0.8;
   vec3 e = col * lamp * pools * 2.6 * smoothstep(0.1, 0.4, urb);
 

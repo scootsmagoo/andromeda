@@ -106,7 +106,14 @@ export class Geysers implements Place {
     const a = clamp((x + W) / STEP, 0, N - 0.001), b = clamp((z + W) / STEP, 0, N - 0.001), i = Math.floor(a), j = Math.floor(b), u = a - i, w = b - j, h = this.h, o = j * (N + 1) + i;
     return (h[o]! * (1 - u) + h[o + 1]! * u) * (1 - w) + (h[o + N + 1]! * (1 - u) + h[o + N + 2]! * u) * w;
   }
-  floor(p: V3) { const q = this.seat.local(p, D); return Math.abs(q.x) < W && Math.abs(q.z) < W ? this.level(q.x, q.z) + this.site.h : -Infinity; }
+  floor(p: V3) {
+    const q = this.seat.local(p, D); if (Math.abs(q.x) > W || Math.abs(q.z) > W) return -Infinity;
+    // Up the collar of a mouth, and down inside it.
+    let f = this.level(q.x, q.z); for (const m of this.mouths) { const R = m.main ? 1.35 : 0.62, d = Math.hypot(q.x - m.x, q.z - m.z) / R, tall = m.main ? 0.8 : 0.38; if (d < 2) { const k = (1.98 - d) / 1.5 / 0.55, top = m.y + this.sag(q.x, q.z) - tall * 0.4 - 0.08; f = Math.max(f, top + (d > 1.12 ? tall * Math.sin(clamp(k, 0, 1) * Math.PI * 0.5) - 0.35 * (1 - k) : tall * clamp(1 - (1.12 - d) / 0.35, 0, 1))); } }
+    return f + this.site.h;
+  }
+  /** The crust is as solid from the side as from above: a camera behind somebody on the rim stays out of it. */
+  blocked(p: V3) { return p.length() - this.body.def.radius < this.floor(p) - 0.04; }
   collide(p: V3, r: number) { const l = this.seat.local(p, V()), y = l.y; if (l.lengthSq() > 2500) return; const x = l.x, z = l.z; this.box.collide(l, r); if (l.x !== x || l.z !== z) this.seat.global(l.x, y, l.z, p); }
   update(dt: number, c: Ctx) {
     const t = this.u.uTime.value = c.time, s = this.seat, me = s.local(c.near, V()), near = 1 / (1 + Math.max(0, me.length() - 10) / 40);

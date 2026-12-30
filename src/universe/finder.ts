@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
-import { SITE_CELL, explorable, type Site, type SiteKind, type Sites } from './sites';
+import type { WonderKind } from './outskirts';
+import { SITE_CELL, SITE_KINDS, explorable, type Site, type SiteKind, type Sites } from './sites';
 
 /**
  * Looking for places on a whole world without having been there. Everything here is a generator that stops for breath after
  * every little bit of ground it has looked at, so that whoever runs it can stop whenever the frame is full.
  */
 
+/** Everything one can look for: sites, and those of the places out in the country (outskirts.ts) that are worth going to on purpose. */
+export type SpotKind = SiteKind | WonderKind | 'stop' | 'hamlet';
+export interface Spot extends Omit<Site, 'kind'> { kind: SpotKind }
 /** Sorts of place, in words nobody has to have explained to them. */
-export type SiteGroup = 'dungeons' | 'fights' | 'salvage' | 'sights' | 'sea';
+export type SiteGroup = 'dungeons' | 'fights' | 'salvage' | 'sights' | 'country' | 'wonders' | 'sea';
 export interface SiteWord {
   group: SiteGroup;
   /** One of them, and several. */
@@ -29,10 +33,12 @@ export const GROUP: Record<SiteGroup, { name: string; note: string; css: string 
   fights: { name: 'Fights', note: 'Nests of creatures and raider camps', css: '#ff8d68' },
   salvage: { name: 'Wrecks and outposts', note: 'Crashed ships, escape pods, stations nobody answers from', css: '#ffd98a' },
   sights: { name: 'Sights', note: 'Springs, giant bones, groves and old shrines', css: '#9fe59a' },
+  country: { name: 'Out in the country', note: 'Hamlets and way stations along the roads between towns', css: '#ffcf9a' },
+  wonders: { name: 'Wonders', note: 'Rigs, rails, old landings and stranger things, mostly where nobody lives', css: '#b9e4ff' },
   sea: { name: 'Under the sea', note: 'Reefs, sunken ships, trenches and domes. You can swim, and dive', css: '#6fd0ff' },
 };
 export const SITE_GROUPS = Object.keys(GROUP) as SiteGroup[];
-export const WORD: Record<SiteKind, SiteWord> = {
+export const WORD: Record<SpotKind, SiteWord> = {
   cave: { group: 'dungeons', one: 'Cave', many: 'Caves', what: 'A way down into the rock, with rooms and tunnels below. Something usually lives there.', todo: 'Take a lamp (H), fight what is inside, mine the seams, and find the hoard at the far end.', gain: 'Ore, strongboxes and a hoard', risk: 1, over: ['hoard'], then: 'You have had the hoard out of it' },
   ruin: { group: 'dungeons', one: 'Ruin', many: 'Ruins', what: 'Old stone halls from before anybody wrote things down, with a vault underneath.', todo: 'Work out the lock, go down, and get past whatever was left on guard.', gain: 'Relics and good weapons', risk: 1, over: ['opened'], then: 'You have opened the vault' },
   nest: { group: 'fights', one: 'Nest', many: 'Nests', what: 'A warren full of creatures that attack on sight.', todo: 'Close every burrow. The big one comes out last.', gain: 'A larder full of loot', risk: 2, over: ['clear'], then: 'You have cleared it' },
@@ -48,14 +54,28 @@ export const WORD: Record<SiteKind, SiteWord> = {
   sunken: { group: 'sea', one: 'Sunken ship', many: 'Sunken ships', what: 'A ship on the sea bed with its cargo still aboard.', todo: 'Cut your way in, float the crates up, and open the safe.', gain: 'Cargo and a safe', risk: 1, over: ['safe'], then: 'You have opened the safe' },
   deep: { group: 'sea', one: 'Sea trench', many: 'Sea trenches', what: 'A hole in the sea floor that goes a long way down.', todo: 'Take the sled and a light. Move slowly so you do not wake it.', gain: 'A large hoard', risk: 2, over: ['hoard'], then: 'You have taken the hoard' },
   dome: { group: 'sea', one: 'Sea dome', many: 'Sea domes', what: 'Rooms with air in them, on the sea bed. Some still have people.', todo: 'Come up through the pool inside, and get the place working again.', gain: 'Work, supplies and somewhere dry', risk: 0, over: ['open', 'dry'], then: 'You have been inside' },
+  hamlet: { group: 'country', one: 'Hamlet', many: 'Hamlets', what: 'A few houses round a green, with a shop and somebody who needs a hand.', todo: 'Ask what is wrong, put it right, and come back for the thanks.', gain: 'Pay, a shop, and better standing with the town', risk: 0, over: ['paid'], then: 'You have helped them' },
+  stop: { group: 'country', one: 'Way station', many: 'Way stations', what: 'Somewhere to stop on a long road: bunks, chargers, a counter, and people passing through.', todo: 'Charge up, sleep until morning or until dark, and ask what is worth seeing.', gain: 'Repairs, supplies and directions', risk: 0, over: [], then: '' },
+  icerig: { group: 'wonders', one: 'Ice rig', many: 'Ice rigs', what: 'A drill two kilometres down in old ice, and the crew who mind it.', todo: 'Work the drill by hand. Keep it hot and not too hot.', gain: 'Deep ice, credits, and sometimes a crystal', risk: 0, over: ['core'], then: 'You have pulled a clean core' },
+  tubes: { group: 'wonders', one: 'Lava tube colony', many: 'Lava tube colonies', what: 'A street under the rock, in a tunnel that lava left behind.', todo: 'Go in through the airlock, trade, and pick what is ripe.', gain: 'Supplies, and a place marked on your map', risk: 0, over: ['tip'], then: 'They have told you what they know' },
+  harvester: { group: 'wonders', one: 'Helium harvester', many: 'Helium harvesters', what: 'A machine the size of a street that never stops going round.', todo: 'Climb aboard while it moves, and clear the drum.', gain: 'Credits and titanium', risk: 0, over: ['drum'], then: 'You have cleared the drum' },
+  landing: { group: 'wonders', one: 'First landing', many: 'First landings', what: 'Where somebody stood on this world before anybody else did. The lander is still there.', todo: 'Look inside the lander, straighten the flag, and read the stones.', gain: 'Old things worth money, and a keystone', risk: 0, over: ['hatch'], then: 'You have been through the lander' },
+  driver: { group: 'wonders', one: 'Mass driver', many: 'Mass drivers', what: 'A long rail that throws freight into the sky. It still works.', todo: 'Launch a crate at the right moment, and then yourself.', gain: 'Credits, and quite a view', risk: 1, over: ['flown'], then: 'You have been fired out of it' },
+  crystals: { group: 'wonders', one: 'Crystal forest', many: 'Crystal forests', what: 'Glowing crystals as tall as houses. Five of them each hold a note.', todo: 'Ask the tall one for its tune and play it back.', gain: 'Lumen crystals', risk: 0, over: ['sung'], then: 'You have played it the tune' },
+  dunes: { group: 'wonders', one: 'Singing dunes', many: 'Singing dunes', what: 'Sand that hums when enough of it moves at once.', todo: 'Run down the steep side until the whole field sings.', gain: 'A buried chest', risk: 0, over: ['sang'], then: 'You have made them sing' },
+  waves: { group: 'wonders', one: 'Frozen waves', many: 'Frozen waves', what: 'A sea that froze as it broke, with a small ship caught in it.', todo: 'Chip the ship out of the ice.', gain: 'Whatever is in its hold', risk: 0, over: ['chip2'], then: 'You have opened the ship' },
+  leap: { group: 'wonders', one: 'Leaping course', many: 'Leaping courses', what: 'Pillars and hoops put up by a mining crew on a moon with hardly any pull.', todo: 'Jump from pillar to pillar through the hoops, in order, before the clock beats you.', gain: 'Credits, more for beating the crew’s time', risk: 0, over: ['record'], then: 'You hold the record' },
+  jets: { group: 'wonders', one: 'Ice jets', many: 'Ice jets', what: 'Cracks in the ice that throw a sea a hundred metres up into black sky.', todo: 'Stand on the big one when it rumbles, and catch the stars of ice at the top.', gain: 'Old ice and lumen crystals', risk: 1, over: ['caught'], then: 'You have caught every star' },
+  strike: { group: 'wonders', one: 'Fresh crater', many: 'Fresh craters', what: 'Something came down here not long ago, and is still in the hole it made.', todo: 'Climb over the rim and find out what it is.', gain: 'Star metal, or something stranger', risk: 0, over: ['core'], then: 'You have been to the bottom of it' },
 };
 export const DANGER = ['Safe', 'Some danger', 'Dangerous', 'Very dangerous'] as const;
-export const danger = (s: { kind: SiteKind; tier: number }) => Math.min(3, WORD[s.kind].risk + (WORD[s.kind].risk ? s.tier - 1 : s.tier > 2 ? 1 : 0)) as 0 | 1 | 2 | 3;
+export const danger = (s: { kind: SpotKind; tier: number }) => Math.min(3, WORD[s.kind].risk + (WORD[s.kind].risk ? s.tier - 1 : s.tier > 2 ? 1 : 0)) as 0 | 1 | 2 | 3;
 export const riches = (tier: number) => ['A little of it', 'A good deal of it', 'The best there is'][tier - 1]!;
 /** How far somebody has got with a place, from what they left in the save. */
 export type Progress = 'new' | 'been' | 'over';
-export const progress = (kind: SiteKind, words: readonly string[] | undefined): Progress => (!words ? 'new' : words.some((w) => WORD[kind].over.includes(w.replace(/\d+$/, ''))) ? 'over' : words.includes('been') ? 'been' : 'new');
-export const kindsIn = (g: SiteGroup) => (Object.keys(WORD) as SiteKind[]).filter((k) => WORD[k].group === g);
+export const progress = (kind: SpotKind, words: readonly string[] | undefined): Progress => (!words ? 'new' : words.some((w) => WORD[kind].over.includes(w) || WORD[kind].over.includes(w.replace(/(~\d+|\d+)$/, ''))) ? 'over' : words.includes('been') ? 'been' : 'new');
+export const SPOT_KINDS = Object.keys(WORD) as SpotKind[];
+export const kindsIn = (g: SiteGroup) => SPOT_KINDS.filter((k) => WORD[k].group === g);
 
 /** `n` directions spread evenly over a ball, the same ones for the same seed. */
 export function* spread(n: number, seed: number): Generator<THREE.Vector3> {
@@ -84,7 +104,7 @@ export function* notable(sites: Sites): Generator<void, Site[]> {
 
 /** The nearest place of some kind to a direction, wherever on the world it is. `skip` passes over those that will not do. */
 export function* nearest(sites: Sites, from: THREE.Vector3, want: (k: SiteKind) => boolean, skip: (s: Site) => boolean = () => false): Generator<void, Site | null> {
-  if (!explorable(sites.terrain.def) || !(Object.keys(WORD) as SiteKind[]).some((k) => want(k) && sites.has(k))) return null;
+  if (!explorable(sites.terrain.def) || !SITE_KINDS.some((k) => want(k) && sites.has(k))) return null;
   const R = sites.terrain.R, up = from.clone().normalize(), e = new THREE.Vector3(0, 1, 0), step = SITE_CELL * 0.62, seen = new Set<string>(), p = new THREE.Vector3();
   if (Math.abs(up.y) > 0.9) e.set(1, 0, 0);
   e.cross(up).normalize();
@@ -115,7 +135,7 @@ export function work<T>(job: { gen: Generator<void, T>; out?: T; done?: boolean 
 }
 
 /** "Two caves, a nest and a crashed ship", for somebody coming in from above. */
-export function sum(sites: readonly { kind: SiteKind }[], cities = 0): string {
+export function sum(sites: readonly { kind: SpotKind }[], cities = 0): string {
   const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], parts: string[] = cities ? [cities === 1 ? 'one city' : `${NUM[cities] ?? cities} cities`] : [], kinds = [...new Set(sites.map((s) => s.kind))];
   for (const k of kinds) { const n = sites.filter((s) => s.kind === k).length, w = n > 1 ? WORD[k].many : WORD[k].one; parts.push(`${n > 1 ? NUM[n] ?? n : /s$/.test(WORD[k].one) ? 'some' : /^[AEIOU]/.test(w) ? 'an' : 'a'} ${w.toLowerCase()}`); }
   const t = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '';

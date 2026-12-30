@@ -14,6 +14,7 @@ import type { Combat } from './combat';
 import type { Dealings } from './dealings';
 import type { Flight } from './flight';
 import type { StreetLife } from './streetlife';
+import { Treetops } from './treetops';
 import type { Body, Shot } from '../render/ordnance';
 
 /**
@@ -34,6 +35,7 @@ interface Deps {
   tell(title: string, sub: string): void;
   /** The ship is lost. */
   lost(crash: Crash): void; store(): void;
+  /** So much of a town has come down, cubic metres. */ crime?(V: number): void;
 }
 
 const OUT = {
@@ -68,7 +70,15 @@ export class Havoc {
     const o = d.combat.ord;
     o.wall = (p, dir, range) => this.wallAt(p, dir, range);
     o.onWall = (p, dir, s) => this.shot(p, dir, s);
+    const C = d.combat, at = (p: THREE.Vector3) => { const B = d.flight.attached!; return p.clone().applyQuaternion(B.quat).add(B.pos); };
+    this.wild = new Treetops({
+      world: d.world, flight: d.flight, audio: d.audio, hull: HULL, touch: TOUCH, fatal: FATAL, whole: () => this.whole(), left: () => C.shield + C.hull, untouchable: () => C.untouchable,
+      hurt: (n, p) => { const s = Math.min(n, C.shield); if (s > 0) C.take(s, at(p), d.me()); if (n - s > 0.5) C.take(n - s, at(p), d.me()); },
+      lost: (what, p) => { o.explode(at(p), V(), Math.max(20, Math.min(d.flight.perf.radius * 1.2, 110))); d.lost({ how: -1, title: 'Your ship was destroyed', line: what === 'rock' ? 'You crashed into a rock.' : what === 'beast' ? 'You crashed into an animal much larger than your ship.' : 'You crashed into a building.', fee: 0, secs: 5 }); },
+    });
   }
+  /** Trees, stones and lone walls, wherever there is no city. */
+  private wild: Treetops;
   private get key() { return `${this.d.star()}/${this.body!.def.id}`; }
 
   /** A world has come close. Has to run before its first streets are laid. */
@@ -108,6 +118,7 @@ export class Havoc {
     this.since += dt;
     if (this.cam) this.cam.t += dt;
     if (this.siren > 0 && (this.siren -= dt) <= 0) this.d.audio.siren(0.8);
+    if (dt > 0) this.wild.settle(dt);
     const W = this.show;
     if (!W || !this.city) return;
     this.city.layout.now = this.d.deals.p.clock;
@@ -131,6 +142,7 @@ export class Havoc {
 
   /** After the ship has moved through `dt` from `from`, under its pilot's own hand. True if that was the end of it. */
   walls(from: THREE.Vector3, dt: number, firm: boolean): boolean {
+    if (this.wild.fly(from, dt)) return true;
     const f = this.d.flight, B = this.body;
     if (!B || !this.city || f.attached !== B || dt <= 0) return false;
     const L = this.city.layout, start = B.toLocal(from, l0), end = B.toLocal(f.pos, l1), alt = end.length() - L.R;
@@ -267,7 +279,7 @@ export class Havoc {
     const f = this.d.flight, R = f.perf.radius, P = power(R * 2, closing * 0.7 + vel.length() * 0.3), hit = this.entry(o, at, n, R * 0.25);
     const did = this.break(o, v, hit, vel, (vs, y) => grade(vs, y, P, o.kind));
     this.boom(spot, vel);
-    const how = did?.w.how ?? How.mark, H = did?.H ?? v.t, fee = this.charge(did?.V ?? 0, how), kind = how === How.flat ? 'flat' : how === How.fall ? 'fall' : how === How.top ? 'top' : how === How.hole ? 'hole' : 'mark';
+    const how = did?.w.how ?? How.mark, H = did?.H ?? v.t, fee = this.charge(did?.V ?? 0, how, true), kind = how === How.flat ? 'flat' : how === How.fall ? 'fall' : how === How.top ? 'top' : how === How.hole ? 'hole' : 'mark';
     outOfBlock(o, this.city!.layout.R, hit[0], hit[1], hit[2], p0);
     this.stage(o, v.seed, new THREE.Vector3(...p0), vel, H, how, hit[1]);
     this.d.deals.regard(o.site?.faction ?? this.city!.faction.id, [-1, -4, -8, -12, -6][how]!);
@@ -287,8 +299,10 @@ export class Havoc {
     if (how >= How.hole && this.siren <= 0) this.siren = 2.6;
     if (fee) this.d.tell(`The city fined you ${fee.toLocaleString('en-US')} cr`, 'You flew through a building.');
   }
-  private charge(V: number, how: HowId) {
+  /** `lost`: it cost them the ship as well, which is enough for one day. */
+  private charge(V: number, how: HowId, lost = false) {
     if (!V) return 0;
+    if (!lost) this.d.crime?.(V);
     const fee = bill(V, how, this.d.deals.p.credits);
     this.d.deals.p.credits -= fee;
     return fee;

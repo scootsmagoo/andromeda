@@ -62,7 +62,7 @@ describe('what stands beside the road', () => {
         const c = p.out(new THREE.Vector3(b.x, b.y, b.z), new THREE.Vector3()), was = c.clone();
         L.collide(c, 0.05, c.length() - L.R - 0.3);
         // Its middle is never inside anything that a person could not be inside, unless it has just knocked that down.
-        if (c.distanceTo(was) > 0.15) expect(K.of(o).some((s) => s.gone && Math.hypot(s.x - b.x, s.z - b.z) < s.r + 0.3)).toBe(true);
+        if (c.distanceTo(was) > 0.15) expect([o, L.block(o.face, o.cx - 1, o.cy)!].flatMap((q) => K.of(q)).some((s) => s.gone && Math.hypot(s.x - b.x, s.z - b.z) < s.r + 0.3)).toBe(true);
       }
     }
   });

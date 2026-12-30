@@ -23,13 +23,13 @@ export class PrismSheet {
    * `state` as in cityruin.ts.
    */
   put(v: Vol, px: number, py: number, pz: number, X: V3, Z: V3, tone: V3, lo: number, hi: number, burn: number, state: number, y0 = v.b, y1 = v.t) {
-    const s = v.n === 4 ? 0 : v.n === 6 ? 1 : v.n === 8 ? 2 : 3, i = this.n[s]!++ * N;
+    const s = v.n === 4 || v.n === 5 ? 0 : v.n === 6 ? 1 : v.n === 8 ? 2 : 3, i = this.n[s]!++ * N;
     let a = this.data[s]!;
     if (i + N > a.length) { const b = new Float32Array(a.length * 2); b.set(a); this.data[s] = a = b; }
     a[i] = px; a[i + 1] = py; a[i + 2] = pz; a[i + 3] = y0;
     a[i + 4] = X[0]!; a[i + 5] = X[1]!; a[i + 6] = X[2]!; a[i + 7] = v.hx;
     a[i + 8] = Z[0]!; a[i + 9] = Z[1]!; a[i + 10] = Z[2]!; a[i + 11] = v.hz;
-    a[i + 12] = y1; a[i + 13] = v.taper; a[i + 14] = v.skin + 32 * (s === 3 ? SEG : v.n); a[i + 15] = (v.seed >>> 0) / 4294967296;
+    a[i + 12] = y1; a[i + 13] = v.taper; a[i + 14] = v.skin + 64 * (s === 3 ? SEG : v.n); a[i + 15] = (v.seed >>> 0) / 4294967296;
     a[i + 16] = tone[0]!; a[i + 17] = tone[1]!; a[i + 18] = tone[2]!; a[i + 19] = tone[3]!;
     a[i + 20] = lo; a[i + 21] = hi; a[i + 22] = burn; a[i + 23] = state;
     for (let k = 24; k < N; k++) a[i + k] = 0;

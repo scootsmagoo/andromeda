@@ -1,10 +1,10 @@
 import type { Trade } from '../universe/quarter';
 import type { KeeperRole } from '../universe/keepers';
 import { GROUP, WORD } from '../universe/finder';
-import type { SiteKind } from '../universe/sites';
+import type { SpotKind } from '../universe/finder';
 
 /** Every sort of thing a map of a town points at, and everything on the list of places. */
-export type BlipKind = Trade | KeeperRole | SiteKind | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
+export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
 
 /** Drawn in a box of 24. `f` is filled, `s` is stroked. */
 const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
@@ -30,6 +30,8 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   car: { f: 'M6.5 6h11l2 5.5c1 .4 1.5 1.2 1.5 2.3V18h-2.5v2h-3v-2h-7v2h-3v-2H3v-4.2c0-1.1.5-1.9 1.5-2.3zM8 8l-1.2 3.3h10.4L16 8z' },
   port: { s: 'M12 3a9 9 0 1 0 .01 0zM9 8v8M15 8v8M9 12h6', w: 2.4 },
   quarter: { f: 'M12 3 2.5 11H5v9.5h5V15h4v5.5h5V11h2.5z' },
+  enclave: { f: 'M12 2.5 21 9v3H3V9zM4.5 13.500h4V21h-4zM10 13.500h4V21h-4zM15.500 13.500h4V21h-4z', s: 'M12 3V.8', w: 2 },
+  civic: { f: 'M12 2 21.500 7.500V10h-19V7.500zM4.500 11.500h2.600V18H4.500zM10.700 11.500h2.600V18h-2.600zM16.900 11.500h2.600V18h-2.600zM2.500 19.500h19V22h-19z' },
   landmark: { f: 'M12 1.5 13.6 8l2 13.5H21V23H3v-1.5h5.4L10.4 8z' },
   favour: { f: 'M12 2.5 21.5 12 12 21.5 2.5 12z' },
   story: { f: 'M12 2l2.9 6.7 7.1.7-5.4 4.8 1.6 7.1L12 17.5l-6.2 3.8 1.6-7.1L2 9.4l7.1-.7z' },
@@ -50,6 +52,20 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   sunken: { f: 'M2.500 9.500 20 14l-4 4.500H7.500zM11 2l3.500 8.800-6-1.600z', s: 'M2 21.500c2-1.500 4.500-1.500 6.500 0s4.500 1.500 6.500 0 4.500-1.500 6.500 0', w: 1.8 },
   deep: { s: 'M2.500 5H7l5 15.500L17 5h4.500M9.800 11h4.400', w: 2.4 },
   dome: { f: 'M3 16.500a9 9.500 0 0 1 18 0zM2 18h20v3H2z' },
+  hamlet: { f: 'M7 6 1.500 11v9.500h11V11zM16.500 3l-4.200 4.200 2.200 2.200v11.100H22.500V9zM5.500 14h3v6.500h-3z' },
+  works: { f: 'M3 20.500V10l5 3.500V10l5 3.500V10l5 3.500V4h3v16.500z' },
+  stop: { f: 'M3 20.500V11L12 5l9 6v9.500h-3.500V13h-11v7.500zM9.500 15h5v5.500h-5z' },
+  icerig: { s: 'M6 21 11 4h2l5 17M7.700 15.500h8.600M9.300 10h5.400M12 4v17M12 1.500V4', w: 2.1 },
+  tubes: { f: 'M1.500 20.500C1.500 10 6 5 12 5s10.500 5 10.500 15.500zM8 20.500h8c0-6-1.300-9-4-9s-4 3-4 9z' },
+  harvester: { f: 'M4 5.500h9V9h6l2 5H4zM3 15.500h18a3 3 0 0 1 0 6H3a3 3 0 0 1 0-6zM5.500 17.300a1.300 1.300 0 1 0 .01 0zM12 17.300a1.300 1.300 0 1 0 .01 0zM18.500 17.300a1.300 1.300 0 1 0 .01 0z' },
+  landing: { f: 'M8.500 3h7l2 4-2 6h-7l-2-6z', s: 'M8 13 4 21M16 13l4 8M12 13v4M2.500 21h4M17.500 21h4', w: 2.2 },
+  driver: { s: 'M2 20.500h9c5 0 7.500-4 9-9.500M5.500 20.500V17M10.500 20.500V17M15.500 19v-4.500', f: 'M21.800 2.500 23 11l-6.500-2.200z', w: 2.3 },
+  crystals: { f: 'M12 1.500 15.500 8 14 21.500h-4L8.500 8zM4.500 9 7.300 13l1 8.500H4L2.300 14zM19.500 9l2.200 5L20 21.500h-4.300l1-8.500z' },
+  dunes: { f: 'M1.500 19c5-1 7-8.500 11-8.500 1.500 3 4.500 7.500 10 8.500zM15.500 7.500c1.500-1 2.500-2.500 4-2.500 .6 2 1.500 4.500 3 6.500-3 0-5.500-1.500-7-4z' },
+  waves: { f: 'M2 20.500C3 11 8 5 14 5c4 0 7 2.500 7.500 6-2-2-6-2-7 1s2 7 7.500 8.500z' },
+  leap: { s: 'M3 21V15M12 21V10M21 21V15M3 12C5 5 9.500 4.500 12 7M12 7c3-3.500 7.500-2.500 9 5', w: 2.3 },
+  jets: { f: 'M4.500 21.500C6 18.500 18 18.500 19.500 21.500z', s: 'M12 18V3M12 7 8.500 3.500M12 7l3.500-3.500M9 18 6.500 9M15 18l2.500-9', w: 2.1 },
+  strike: { f: 'M1.500 14.500c4-1 6 4 10.500 4s6.500-5 10.500-4c-.5 4-5 6.500-10.500 6.500S2 18.500 1.500 14.500zM12 11.500a2.700 2.700 0 1 0 .01 0z', s: 'M13.500 9 20 2.500M10.500 8.500 13.500 3', w: 2 },
   all: { f: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   city: { f: 'M3 21V10.500h5V21zM9.300 21V3h5.500v18zM16.200 21V7.500H21V21z' },
   station: { s: 'M12 4a8 8 0 1 0 .01 0zM4 12h16', f: 'M12 8.800a3.200 3.200 0 1 0 .01 0z', w: 2.3 },
@@ -63,7 +79,7 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
 interface Style { /** Behind the glyph, or none for a bare shape. */ disc: string | null; ink: string; size: number; bare?: boolean }
 const VENUE = '#e8c79a', PORT = '#a9d2f0', GOLD = '#ffd07a';
 const STYLE = (k: BlipKind): Style => {
-  if (k in WORD) return { disc: '#15171d', ink: GROUP[WORD[k as SiteKind].group].css, size: 21 };
+  if (k in WORD) return { disc: '#15171d', ink: GROUP[WORD[k as SpotKind].group].css, size: 21 };
   switch (k) {
     case 'ship': return { disc: '#f3eee6', ink: '#1a1c22', size: 20 };
     case 'car': return { disc: '#2a4a6a', ink: '#f3eee6', size: 17 };
@@ -75,7 +91,10 @@ const STYLE = (k: BlipKind): Style => {
     case 'foe': return { disc: null, ink: '#ff6a50', size: 13 };
     case 'landmark': return { disc: '#5a4526', ink: '#ffe0a0', size: 18 };
     case 'quarter': return { disc: '#5a4028', ink: '#ffdca6', size: 18 };
+    case 'enclave': return { disc: '#5a2438', ink: '#ffc9d6', size: 20 };
+    case 'civic': return { disc: '#34405a', ink: '#dbe6ff', size: 18 };
     case 'port': return { disc: null, ink: PORT, size: 18 };
+    case 'works': return { disc: '#2c2a24', ink: '#c9bd9c', size: 14 };
     case 'market': case 'work': case 'hunt': case 'yard': case 'arms': case 'groups': return { disc: '#1d3448', ink: PORT, size: 17 };
     default: return { disc: '#38291c', ink: VENUE, size: 17 };
   }

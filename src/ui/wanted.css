@@ -1,0 +1,19 @@
+.wanted { position: absolute; left: 36px; bottom: calc(122px + clamp(150px, 27.2vh, 212px) + 62px); width: clamp(150px, 27.2vh, 212px); text-align: center; transition: opacity 0.3s; pointer-events: none; }
+.wanted[hidden] { display: none; }
+.wanted-row { display: flex; justify-content: center; gap: 7px; margin-bottom: 5px; }
+.wanted-row i { width: 21px; height: 24px; clip-path: polygon(50% 0, 100% 16%, 100% 58%, 50% 100%, 0 58%, 0 16%); background: rgb(14 13 18 / 0.62); }
+.wanted-row i.on { background: linear-gradient(#cfe2ff, #5f97ff); }
+.wanted[data-state='chase'] .wanted-row i.on { background: linear-gradient(#ffd9c9, #ff5a3c); }
+.wanted[data-state='search'] .wanted-row i.on, .wanted[data-state='looking'] .wanted-row i.on { animation: wanted-blink 1s steps(2, jump-none) infinite; }
+.wanted[data-state='calls'] .wanted-row { display: none; }
+.wanted span { display: inline-block; font-size: 15px; line-height: 1.2; padding: 2px 9px 3px; border-radius: 4px; background: rgb(14 13 18 / 0.72); }
+.hud.building .wanted, .hud.talking .wanted { opacity: 0; }
+@keyframes wanted-blink { from { opacity: 0.25; } to { opacity: 1; } }
+/* Runs down while nobody can see the player. */
+.wanted u { display: block; width: 74%; height: 5px; margin: 6px auto 0; border-radius: 3px; background: rgb(14 13 18 / 0.72); overflow: hidden; text-decoration: none; }
+.wanted u[hidden] { display: none; }
+.wanted u::after { content: ''; display: block; height: 100%; width: 100%; background: #8fb8ff; transform-origin: left; transform: scaleX(var(--left, 1)); transition: transform 0.2s linear; }
+.wanted-dark { position: fixed; inset: 0; background: #050507; pointer-events: none; z-index: 2; }
+.wanted-dark[hidden] { display: none; }
+@media (max-width: 1000px) { .wanted { bottom: calc(222px + clamp(150px, 27.2vh, 212px) + 62px); } }
+@media (prefers-reduced-motion: reduce) { .wanted-row i.on { animation-duration: 2.4s !important; } }

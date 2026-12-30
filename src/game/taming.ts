@@ -10,7 +10,7 @@ const V = () => new THREE.Vector3();
 const up = V(), me = V(), at = V(), to = V(), fc = V(), t1 = V();
 
 /** How well one of them and the player know each other, for as long as it is about. */
-interface Meeting { nerve: number; bond: number; /** Bluffs left before a fierce one is out of ideas. */ bluffs: number; rush: number; rest: number; fed: number; touched: number; kick: number; gone: number; eat: number; tries: number; tastes: Tastes; stamp: number; said: number; asked: number }
+interface Meeting { nerve: number; bond: number; /** Bluffs left before a fierce one is out of ideas. */ bluffs: number; rush: number; rest: number; fed: number; touched: number; kick: number; /** Seconds since it noticed somebody behind it and lifted a foot, or nought. */ cock: number; gone: number; eat: number; tries: number; tastes: Tastes; stamp: number; said: number; asked: number }
 
 /**
  * Getting near something that has not been asked. It is a game of grandmother's footsteps: go when it eats, stop when it looks, and
@@ -24,7 +24,7 @@ export class Taming {
   constructor(private body: PlanetBody, private world: string, private stable: () => Stable, private on: { mount(w: Wild, bond: number): void; ready(w: Wild): boolean; full(): boolean }) {}
   meeting(w: Wild): Meeting {
     let m = this.book.get(w.key);
-    if (!m) this.book.set(w.key, (m = { nerve: 0, bond: 0, bluffs: w.fierce ? 3 : 0, rush: 0, rest: 2, fed: 0, touched: 0, kick: 0, gone: 0, eat: 0, tries: 0, tastes: tastesOf(specSeed(w), { hunts: w.fierce, world: this.world }), stamp: 0, said: 0, asked: 0 }));
+    if (!m) this.book.set(w.key, (m = { nerve: 0, bond: 0, bluffs: w.goes, rush: 0, rest: 2, fed: 0, touched: 0, kick: 0, cock: 0, gone: 0, eat: 0, tries: 0, tastes: tastesOf(specSeed(w), { hunts: w.fierce, world: this.world }), stamp: 0, said: 0, asked: 0 }));
     return m;
   }
   get bond() { return this.who ? this.meeting(this.who).bond : 0; }
@@ -56,11 +56,20 @@ export class Taming {
     this.soften(c, near && !running && m.bond < 0.9 ? 0.34 : 1, near && this.speed < 0.4 && gap < shy ? 0.5 : 0, dt);
     if (!near) { if (m.nerve > 0) { m.nerve = Math.max(0, m.nerve - dt * 0.2); if (m.nerve === 0) w.hold(null); } if (gap > shy * 2.2) w.hold(null); return; }
     const side = t1.crossVectors(up, fc).dot(to), turn = Math.atan2(side, front), look = clamp(turn, -1.1, 1.1);
+    // Past listening. It will have to wear itself out first, or be thrown something.
+    if (w.busy) { this.soften(c, 1, 0, dt); m.rush = 0; w.hold(null); return; }
+    if (m.bluffs > 0 && w.spent) this.tired(c, w, m);
+    if (m.bluffs <= 0 && w.goes) w.soothe(m.bond > 0.1 ? 9 : 3);
+    if (m.bluffs > 0 && !w.fierce) { w.hold(null); return; }
     if (m.bluffs > 0 && w.hp > 0.5) { this.bluff(dt, c, w, m, gap, look, shy); return; }
-    m.nerve = nerveAfter(m.nerve, dt, { d: gap, shy, speed: this.speed, front, armed, bond: m.bond, jumpy: w.calm ? 0.35 : w.up ? 1.3 : 1 });
+    m.nerve = nerveAfter(m.nerve, dt, { d: gap, shy, speed: this.speed, front, armed, bond: m.bond, jumpy: w.jumpy * scent.k });
     if (w.calm) m.nerve = Math.min(m.nerve, 0.94);
-    // Behind it, and close, and it did not know.
-    if (front < -0.55 && gap < 1.7 && m.kick < 0 && m.bond < 0.75 && m.nerve > 0.22) { m.kick = 5; m.nerve = Math.min(0.9, m.nerve + 0.2); c.shove(V().copy(to).multiplyScalar(6.5).addScaledVector(up, 4.4), 0.7); c.hurt(3); c.audio.steed('stamp', 1, w.size, w.seed); c.audio.steed('snort', 1, w.size, w.seed); c.say('It kicked you', 'Come up from the front, not from behind.'); return; }
+    // Behind it, and close. It says so first: ears back, a stamp, a foot in the air. Whoever is still there a second later has been told.
+    if (m.cock || (front < -0.55 && gap < 1.7 && m.kick < 0 && m.bond < 0.75 && m.nerve > 0.22)) {
+      if (!m.cock) { m.nerve = Math.min(0.9, m.nerve + 0.1); c.audio.steed('stamp', 1, w.size, w.seed); c.audio.steed('snort', 1, w.size, w.seed); if (m.said < 0) { m.said = 6; c.say('It is about to kick', 'Step away from behind it.', true); } }
+      m.cock += dt; const there = front < -0.4 && gap < 1.9; w.hold({ to: fc, speed: 0, look: Math.sign(side || 1) * 1.1, head: 1, crouch: 0.3 });
+      if (m.cock > 1.1 || (!there && m.cock > 0.5)) { m.cock = 0; m.kick = 5; if (there) { m.nerve = Math.min(0.9, m.nerve + 0.1); c.shove(V().copy(to).multiplyScalar(6.5).addScaledVector(up, 4.4), 0.7); c.hurt(3); c.audio.steed('stamp', 1, w.size, w.seed); c.say('It kicked you', 'Come up from the front, not from behind.'); } } return;
+    }
     const mind = mindOf(m.nerve);
     if (mind === 'going') {
       m.gone = this.t + 9; m.nerve = 0.4; m.bond = Math.max(0, m.bond - 0.08); w.bolt(me); c.audio.steed('call', saturate(1.4 - gap / 30), w.size, w.seed);
@@ -87,7 +96,7 @@ export class Taming {
     if (m.rest < 0.8 && m.stamp < 0) { m.stamp = 1.6; c.audio.beast('roar', saturate(1.4 - gap / 30), w.size); }
     if (m.rest < 0 && gap < shy * 1.4) { m.rush = 1.35 + gap / 14; }
   }
-  private tired(c: Ctx, w: Wild, m: Meeting) { m.bluffs = 0; m.nerve = 0.35; m.bond = Math.max(m.bond, 0.12); c.audio.steed('grumble', 1, w.size, w.seed); c.say(`The ${w.name} is out of breath`, 'Now offer it food.'); }
+  private tired(c: Ctx, w: Wild, m: Meeting) { m.bluffs = 0; w.soothe(20); m.nerve = 0.35; m.bond = Math.max(m.bond, 0.12); c.audio.steed('grumble', 1, w.size, w.seed); c.say(`The ${w.name} is out of breath`, 'Now offer it food.'); }
   private soften(c: Ctx, soft: number, low: number, dt: number) { const W = c.walker; if (W) { W.soft += (soft - W.soft) * damp(5, dt); W.low += (low - W.low) * damp(4, dt); if (soft === 1 && W.soft > 0.99) W.soft = 1; if (!low && W.low < 0.01) W.low = 0; } }
 
   // ---- What it eats
@@ -162,10 +171,10 @@ export class Taming {
   /** Where the food was put. */ get bait() { return this.lure?.at ?? null; }
 
   sights(): Sight[] {
-    const w = this.who; if (!w || !w.here || w.up) return [];
+    const w = this.who; if (!w || !w.here || w.up || w.busy) return []; // Those have a mark of their own.
     const m = this.meeting(w); if (m.gone > this.t || this.d > w.shy * 1.7) return [];
     w.at(at); up.copy(at).normalize();
-    const mind = mindOf(m.nerve), sub = m.rush > 0 ? 'Charging. Step aside' : m.bluffs > 0 ? 'Angry. Will charge' : m.eat > 0 ? 'Eating' : mind === 'uneasy' ? 'Nervous. Stand still' : mind === 'watching' ? 'Watching you' : m.bond >= 0.55 ? 'You can climb on' : m.bond >= 0.3 ? 'Used to you' : 'Calm';
+    const mind = mindOf(m.nerve), sub = m.rush > 0 ? 'Charging. Step aside' : m.bluffs > 0 ? (w.fierce ? 'Angry. Will charge' : 'Wary of you. Throw it food') : m.eat > 0 ? 'Eating' : mind === 'uneasy' ? 'Nervous. Stand still' : mind === 'watching' ? 'Watching you' : m.bond >= 0.55 ? 'You can climb on' : m.bond >= 0.3 ? 'Used to you' : 'Calm';
     return [{ key: 'wild', pos: V().copy(at).addScaledVector(up, w.size * (w.build.kind === 'air' ? 0.6 : 1.65) + 0.5), label: w.name, sub }];
   }
   /** F, with one in reach: what it eats is written on it, for those with the right eyes. */
@@ -173,10 +182,13 @@ export class Taming {
     const w = this.who; if (!w || w.up || this.d > 40) return null;
     const T = this.meeting(w).tastes; for (const f of FOODS) if (T[f] >= 1) this.learn(w.name, f, T[f]);
     const love = FOODS.filter((f) => T[f] === 2).map(foodName), like = FOODS.filter((f) => T[f] === 1).map(foodName);
-    return `The ${w.name} ${w.fierce ? 'bites' : 'does not bite'}. Loves ${love.join(' and ')}, likes ${like.join(' and ')}`;
+    return `The ${w.name} loves ${love.join(' and ')}, likes ${like.join(' and ')}`;
   }
   /** It came off second best, or the player did. */
   parted(w: Wild) { const m = this.meeting(w); m.bond = Math.max(0.45, m.bond - 0.06); m.nerve = 0.45; m.gone = this.t + 1.5; }
   dispose() { this.drop(); }
 }
 const specSeed = (w: Wild) => (w.build.kind === 'ground' ? w.build.spec.seed : w.build.spec.shape.span * 1e6) | 0;
+
+/** How much animals mind the player, against how much they usually do. A meal in the right part of town sees to it: towns/enclave-boosts.ts. */
+export const scent = { k: 1 };

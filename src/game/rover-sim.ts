@@ -228,7 +228,7 @@ export class RoverSim {
       const f = v3.copy(Z).negate().applyAxisAngle(Y, w.steer); f.addScaledVector(n, -f.dot(n)).normalize();
       const s = v4.crossVectors(n, f), vl = vp.dot(f), vs = vp.dot(s), hold = this.grip.hold * tune.tyre * N * (rear ? 1 : 1.04), stopF = (m / 6 / h) * 0.55;
       let fl = 0, spinning = 0, locked = false;
-      const brake = this.parked || ask.go < 0 && vl > 1.2 || ask.go > 0 && vl < -1.2;
+      const brake = this.parked || (!ask.go && !ask.hand && Math.abs(vl) < 2.2) /* holds itself on a hill */ || ask.go < 0 && vl > 1.2 || ask.go > 0 && vl < -1.2;
       if (ask.hand && !front) { fl = clamp(-vl * stopF, -hold * 0.7, hold * 0.7); locked = Math.abs(vl) > 1; }
       else if (brake) fl = clamp(-vl * stopF, -hold * 0.92, hold * 0.92);
       else if (ask.go > 0) { fl = (m / 6) * pull * ask.go * Math.max(0, 1 - Math.max(0, vl / (top * 1.16)) ** 3.2); spinning = fl > hold ? 1 - hold / fl : 0; }

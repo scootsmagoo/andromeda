@@ -4,6 +4,7 @@ import type { Life } from '../render/life';
 import type { Gore } from '../render/gore';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
+import type { Elbows } from './elbows';
 import { FATAL, GROWN, type Folk } from './falls';
 import { GroundArena } from './firefight';
 import type { Footing } from './footing';
@@ -13,7 +14,9 @@ import type { People } from './people';
 import type { Car } from './pileup';
 import type { Patch } from './kerbside';
 import type { Falls } from './falls';
+import { Haul } from './haul';
 import { RAG } from './ragdoll';
+import type { Walker } from './walker';
 
 /**
  * Everybody and everything that did not come for a fight: wildlife, people in the street or on a deck, parked cars.
@@ -21,7 +24,7 @@ import { RAG } from './ragdoll';
  */
 export interface Outdoors { life: Life | null; people: People | null; pile: Pile; /** Soldiers by the thousand, footing axes. */ ranks?: Quarry | null }
 /** Whatever keeps the fallen, and the cars where there are any: a street, or a deck. */
-export interface Pile { readonly patch: Patch; readonly falls: Falls; readonly cars: readonly Car[]; aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null; shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number): void }
+export interface Pile { readonly elbows?: Elbows; readonly patch: Patch; readonly falls: Falls; readonly cars: readonly Car[]; aim(from: THREE.Vector3, dir: THREE.Vector3, max: number): { d: number; c: Car } | null; shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number): void }
 interface Hooks {
   /** What is about just now. */
   around(): Outdoors;
@@ -92,11 +95,29 @@ export class Bystanders implements Quarry {
     }
   }
 
+  /** What the player is pointing a gun at, system space, or null for a gun that is put away. Nobody aboard their own ship minds the captain's. */
+  point(p: V3 | null, dir: V3) {
+    const o = this.h.around(), P = o.people;
+    if (!P) return;
+    const S = P.street;
+    // Running people fall over things.
+    if (S) S.nerves.onTrip = (f, w) => { const { falls, patch } = o.pile; patch.dir(b.copy(w).multiplyScalar(5.2), b); falls.topple(f, b.x, b.z); };
+    if (!p || !this.on || o.ranks) { P.menace = null; return; }
+    this.on.toLocal(p, this.aimed.p); this.on.toLocal(a.copy(p).add(dir), this.aimed.d).sub(this.aimed.p).normalize(); P.menace = this.aimed;
+  }
+  /** Somebody being dragged about by the player. */
+  readonly haul = new Haul();
+  /** Who could be, from here. */
+  heavy(w: Walker) { return this.haul.reach(w, this.h.around().pile); }
+  seize(w: Walker) { const g = this.heavy(w); if (g) this.haul.grab(g, this.h.around().pile); return !!g; }
+  /** False if they have just slipped out of the player's hands. */
+  lug(dt: number, w: Walker | null) { const P = this.h.around().pile, ok = this.haul.update(dt, w, P); if (P.elbows) P.elbows.hauled = this.haul.who; return ok; }
+  private aimed = { p: V(), d: V() };
   /** Once a frame, on foot and after the camera has settled. `feet` and `cam` in system space. */
   update(dt: number, time: number, on: Footing | null, feet: V3, cam: V3) {
     this.time = time;
     this.on = on;
-    if (!on) { this.clear(); return; }
+    if (!on) { this.clear(); const P = this.h.around().people; if (P) P.menace = null; return; }
     let M = this.mess;
     if (M && (M.on !== on || (on.body && M.axes.pos.distanceToSquared(feet) > 700 * 700))) { this.clear(); M = null; }
     if (!M) {
@@ -200,7 +221,12 @@ export class Bystanders implements Quarry {
       const rel = c.copy(f.hit?.pos ?? f.p).sub(at), y = rel.dot(up); if (rel.lengthSq() > (8 + v * 1.4) ** 2 || Math.abs(y) > 2.4) continue;
       const x = rel.dot(R), z = rel.dot(F), r = 0.3 * f.scale, free = P.falls.free(f), dx = hw + r - Math.abs(x), dz = hl + r - Math.abs(z), child = f.scale < GROWN;
       if (dx > 0 && dz > 0) {
-        if (!free && f.hit!.stage !== 'leap') continue;
+        if (!free && f.hit!.stage !== 'leap') {
+          // Under the wheels: whatever is lying there goes along with them.
+          const at2 = P.patch.to(at, V()), u = P.patch.dir(R, V()), w = P.patch.dir(F, V()), g = P.patch.dir(vel, V());
+          P.elbows?.shunt(f, g.x, g.z, (px, pz, pr, out) => { const ex = (px - at2.x) * u.x + (pz - at2.z) * u.z, ez = (px - at2.x) * w.x + (pz - at2.z) * w.z, gx = hw + pr - Math.abs(ex), gz = hl + pr - Math.abs(ez); if (gx <= 0 || gz <= 0) return false; const s = gx < gz ? Math.sign(ex) : Math.sign(ez), k = gx < gz ? u : w; out.nx = k.x * s; out.nz = k.z * s; out.d = Math.min(gx, gz); return true; }, at2.y - 0.6, at2.y + 1);
+          continue;
+        }
         if (v > 3.2 && !child) { const k = Math.min(v, 14), w = P.patch.dir(d.copy(go).multiplyScalar(k * 0.75).addScaledVector(R, Math.sign(x) * 2).addScaledVector(up, 2.2 + k * 0.16), d); P.falls.throw(f, w.x, w.y, w.z, 3 + k * 0.15); met('person', v, 1, f.p); }
         else if (free) { const w = P.patch.dir(dx < dz ? d.copy(R).multiplyScalar(Math.sign(x) * dx) : d.copy(F).multiplyScalar(Math.sign(z) * dz), d); if (child && v > 1) P.falls.leap(f, w.x, w.z, 3.2); else P.falls.nudge(f, w.x, w.z); }
       } else if (free && v > 2.5) {
@@ -209,6 +235,7 @@ export class Bystanders implements Quarry {
       }
     }
     o.life?.within(at, hl + 2.5, (p, _gap, hurt, who, size) => {
+      if ('mass' in who) return; // Anything on legs is solid, and has been seen to: beast-knock.ts.
       const rel = c.copy(p).sub(at), x = rel.dot(R), z = rel.dot(F), r = 0.25 + Math.min(size, 3) * 0.2; if (Math.abs(x) > hw + r || Math.abs(z) > hl + r || Math.abs(rel.dot(up)) > 2.6) return;
       const m = this.mark(who, () => {}); if (v < 3 || m.dead || this.time - m.burn < 0.7) return; m.burn = this.time;
       const w = hurt(v * 2.6, go.clone(), p.clone()); if (!w) return;
@@ -218,7 +245,7 @@ export class Bystanders implements Quarry {
     });
   }
   /** Something loud: whatever lives here gives it room. */
-  scare(at: V3, r: number) { this.h.around().life?.startle(at, r); }
+  scare(at: V3, r: number) { this.h.around().life?.startle(at, r, 'horn'); }
   /** Whether something with a mark on it is one of these, and so already seen to by `way`. */
   knows(key: object) { return this.marks.has(key); }
 
@@ -236,12 +263,12 @@ export class Bystanders implements Quarry {
       const near = d.copy(f.hit && o.pile.falls.down.has(f) ? f.hit.pos : f.p).sub(p), t = near.dot(v);
       if (t < -2 || t > best + 2 || near.addScaledVector(v, -t).lengthSq() > 9) continue;
       let hit: number | null = null, top = false;
-      if (f.hit?.rag && o.pile.falls.down.has(f)) hit = f.hit.rag.ray(o.pile.patch.to(p, a), o.pile.patch.dir(v, b), best);
+      if (f.hit?.rag && o.pile.falls.down.has(f)) { hit = f.hit.rag.ray(o.pile.patch.to(p, a), o.pile.patch.dir(v, b), best); top = hit !== null && f.hit.rag.struck === 2; }
       else {
         // Body, then head.
         const feet = f.hit ? f.hit.pos : f.p, up = this.upAt(feet, c);
-        hit = pill(p, v, a.copy(feet).addScaledVector(up, 0.25 * f.scale), up, 1.15 * f.scale, 0.27 * f.scale, best);
-        const h = pill(p, v, a.copy(feet).addScaledVector(up, 1.58 * f.scale), up, 0.08, 0.15 * f.scale, best);
+        hit = pill(p, v, a.copy(feet).addScaledVector(up, 0.25 * f.scale), up, 1.15 * f.scale * (f.tall ?? 1), 0.27 * f.scale, best);
+        const h = pill(p, v, a.copy(feet).addScaledVector(up, 1.58 * f.scale * (f.tall ?? 1)), up, 0.08, 0.15 * f.scale, best);
         if (h !== null && (hit === null || h <= hit + 0.12)) { hit = h; top = true; }
       }
       if (hit !== null && hit < best) { best = hit; head = top; got = () => this.person(f); }

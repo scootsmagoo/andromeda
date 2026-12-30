@@ -16,6 +16,8 @@ import type { Act, Ctx, Layer, Sight } from './field';
 import type { Footing } from './footing';
 import type { Mount, Reins } from './ride';
 import { Knocks, HL, HW } from './rover-knock';
+import { standing } from './solids';
+import { RIG } from './beast-knock';
 import { Races } from './rover-race';
 import { DROP, GRIP, IDLE, RoverSim, WHEEL_R, type Ask, type Surface } from './rover-sim';
 import { RoofTools, type ToolAsk } from './rover-tools';
@@ -37,7 +39,7 @@ const STAND = WHEEL_R + DROP * 0.72;
 type Mode = 'in' | 'ramp' | 'carried' | 'out';
 
 export class Rover implements Layer, Mount {
-  readonly id = 'rover'; readonly name = 'Rover'; readonly armed = true;
+  readonly id = 'rover'; readonly parting = 'Get out'; readonly name = 'Rover'; readonly armed = true;
   readonly pos = V();
   readonly sim: RoverSim;
   mode: Mode = 'in';
@@ -86,11 +88,11 @@ export class Rover implements Layer, Mount {
     }
     if (this.bring && this.bring.gone > 0) this.leave(dt);
     if (this.ramp && this.mode !== 'ramp') this.fold(dt);
-    this.knocks.settle(dt); this.puffs.update(dt);
+    this.puffs.update(dt);
     this.races.update(dt, c, this.driven ? S.pos : feet ?? c.near, this.driven, this.save);
     if (c.free && c.input.pressed('KeyL') && !c.room) this.call();
     if (this.mode === 'in') { if (this.look) this.look.root.visible = false; }
-    else this.show(dt);
+    else { this.show(dt); if (this.mode === 'out') { RIG.at = S.pos; RIG.sim = S; RIG.time = c.time; } }
   }
   private blind = { blocked: () => false } as unknown as Footing;
 
@@ -99,11 +101,12 @@ export class Rover implements Layer, Mount {
     const S = this.sim; S.parked = !this.driven || !this.alive;
     if (S.asleep && !this.driven) { this.pos.copy(S.pos).setLength(S.pos.length() - STAND); return; }
     this.feel(dt); this.knocks.gather(dt);
-    this.self = true;
+    // Stones and trees are for the bumper: some go over, and some go under.
+    const W = standing(this.body); this.self = W.mute = true;
     S.deck = on ? (p) => on.floor(p) : null;
     S.step(dt, ask);
     if (on) this.knocks.after(dt, on, this.c, this.driven);
-    this.self = false;
+    this.self = W.mute = false;
     for (const h of S.hits) this.hurtBy(h.v, h.at, h.n); S.hits.length = 0;
     this.pos.copy(S.pos).addScaledVector(S.X(1, a), -STAND);
     this.wear(dt);
@@ -258,7 +261,7 @@ export class Rover implements Layer, Mount {
   private nextPaint() { const g = golds(this.save); for (let i = 1; i <= PAINTS.length; i++) { const p = PAINTS[(this.save.paint + i) % PAINTS.length]!; if ((p.golds ?? 0) <= g) return p; } return PAINTS[0]!; }
   private paint() { const p = this.nextPaint(); this.save.paint = PAINTS.indexOf(p); this.c.audio.whoosh(0.3); this.c.say(`Painted ${p.name.toLowerCase()}`, ''); this.c.deals.earn(0); }
   private unload() { const s = this.save, x = s.rack.pop(), S = this.sim; if (!x) return; const p = V().copy(RACK).setZ(2.75).applyQuaternion(S.quat).add(S.pos); this.c.touch.loose.toss(x.kind, p, S.X(2, V()).multiplyScalar(1.4).addScaledVector(S.up(a), 0.8), { seed: x.seed, tier: x.tier, table: x.table as Table | undefined }); this.c.audio.rap('metal', 1, 4); this.c.deals.earn(0); }
-  prompts(): [string, string][] { if (this.driven) return this.seated(); const c = this.c, w = c.walker; if (!w || w.swimming || w.on.body !== this.body || !c.free) return []; const d = this.mode === 'out' ? this.sim.pos.distanceTo(w.pos) : Infinity; return this.mode === 'in' || (this.mode === 'out' && d > 60) ? [['L', this.mode === 'in' ? 'Call the rover' : 'Fetch the rover']] : []; }
+  prompts(): [string, string][] { if (this.driven) return this.seated(); const c = this.c, w = c.walker; if (!w || w.swimming || w.on.body !== this.body || !c.free) return []; const d = this.mode === 'out' ? this.sim.pos.distanceTo(w.pos) : Infinity; return (this.mode === 'in' && this.fromShip() > c.craft.radius + 9) || (this.mode === 'out' && d > 60) ? [['L', this.mode === 'in' ? 'Call the rover' : 'Fetch the rover']] : []; }
   sights(feet: V3): Sight[] {
     const list = this.races.sights(this.driven ? this.sim.pos : feet); if (this.mode !== 'out' || this.driven) return list;
     const d = this.sim.pos.distanceTo(feet); if (d > 14) list.push({ key: 'rover', pos: V().copy(this.sim.pos).addScaledVector(this.sim.up(a), 2.4), label: this.save.hull <= 0 ? 'Rover wreck' : 'Rover', sub: d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, edge: d < 400 });
@@ -343,8 +346,8 @@ export class Rover implements Layer, Mount {
       const T = this.trail; T.addScaledVector(up, -T.dot(up)).normalize(); if (T.dot(flat) < -0.995) T.addScaledVector(S.X(0, a), 0.05); T.lerp(flat, damp(S.grounded ? 3.6 : 1.4, dt)).normalize();
       this.back += ((this.aimed ? 4.4 : 6.5 + 2.2 * fast + 1.2 * rush) - this.back) * damp(3, dt); const rise = S.vel.dot(up); this.bob += (clamp(-rise * 0.05, -0.8, 0.8) - this.bob) * damp(4, dt);
       const X = V().crossVectors(T, up), dir = V().copy(T).applyAxisAngle(up, this.ly); X.crossVectors(dir, up); this.tilt += (clamp(fwd.dot(up), -0.6, 0.6) * 0.75 * (S.grounded ? 1 : 0.3) - this.tilt) * damp(2.4, dt); const pitch = this.lp - 0.17 + this.tilt; dir.applyAxisAngle(X, pitch); const pivot = V().copy(S.pos).addScaledVector(up, 1.35 + this.bob).addScaledVector(X, this.aimed ? 1.1 : 0);
-      this.self = true; let d = this.back; for (let t = 1.6; t <= this.back + 0.3; t += 0.4) if (on.blocked(a.copy(pivot).addScaledVector(dir, -t)) || this.hullOf(on, a)) { d = Math.max(1.4, t - 0.5); break; } this.self = false;
-      const p = V().copy(pivot).addScaledVector(dir, -d).addScaledVector(up, 0.25); const f = this.sim.lay.ask(p) + 0.7, h = p.length() - this.body.def.radius, need = Math.max(0, f - h, this.body.def.ocean ? 0.5 - h : 0); this.lift += (need - this.lift) * damp(need > this.lift ? 25 : 4, dt); p.addScaledVector(up, Math.max(need, this.lift));
+      this.self = true; let d = this.back; for (let t = 1.6; t <= this.back + 0.3; t += 0.3) if (on.blocked(a.copy(pivot).addScaledVector(dir, -t)) || this.hullOf(on, a) || this.inShop(on, a)) { d = Math.max(1.4, t - 0.5); break; } this.self = false;
+      const p = V(), high = (at: number) => { p.copy(pivot).addScaledVector(dir, -at).addScaledVector(up, 0.25); const h = p.length() - this.body.def.radius; return Math.max(0, this.sim.lay.ask(p) + 0.7 - h, this.body.def.ocean ? 0.5 - h : 0); }; let need = high(d); /* Closer in, rather than up on somebody's roof looking down through it. */ if (need > 0.9 && d > 2.4) need = high(d * 0.55); this.lift += (need - this.lift) * damp(need > this.lift ? 25 : 4, dt); p.addScaledVector(up, Math.max(need, this.lift));
       const to = V().copy(pivot).addScaledVector(dir, 5.5).addScaledVector(up, 0.1).sub(p).normalize(); this.camP.copy(p); this.camD.copy(to);
       m4.lookAt(a.set(0, 0, 0), to, up); quat.copy(on.quat).multiply(q.setFromRotationMatrix(m4));
     }
@@ -352,6 +355,8 @@ export class Rover implements Layer, Mount {
     const j = this.jolt * 0.05 + fast * 0.004 * (S.grounded ? 1 : 0) * (this.ground === 'rock' ? 2 : 1); if (j > 0.001) pos.addScaledVector(up.applyQuaternion(on.quat), Math.sin(this.clock * 61) * j);
   }
   /** Whether a place is inside the parked ship, near enough. */
+  /** Deep in a kiosk or the like, which has walls for whoever walks and none for `blocked`. Posts do not count: the view would jump at every lamp. */
+  private inShop(on: Footing, p: V3) { if (!this.c.city || on.height(p) - on.floor(p) > 3.4) return false; b.copy(p); on.collide(b, 0.2); return b.distanceTo(p) > 0.5; }
   private hullOf(on: Footing, p: V3) { const s = this.c.craft; if (!s.parked || this.sim.pos.distanceTo(on.toLocal(s.pos, b)) > s.radius + 14) return false; b.sub(p).applyQuaternion(on.quat).applyQuaternion(q.copy(s.quat).invert()); return Math.abs(b.x) < s.radius * 0.55 && Math.abs(b.z) < s.radius * 0.85 && b.y < s.clear * 0.55 && b.y > -s.radius * 0.3; }
   private get steer() { return this.sim.wheels[0]!.steer / 0.5; }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {
@@ -383,7 +388,7 @@ export class Rover implements Layer, Mount {
     if (this.tools.hook) return [['X', 'Let go of the cable']];
     // Once somebody has got the hang of it, it stops telling them.
     if (this.held > 40 && this.speed > 3) return [];
-    const list: [string, string][] = [['Shift', 'Rush'], ['Space', 'Jump'], ['C', 'Handbrake'], ['Click', s.tool === 'cutter' ? 'Cut' : s.tool === 'gun' ? 'Shoot' : 'Harpoon'], ['Q', 'Roof tool']]; if (s.tool !== 'winch') list.push(['X', 'Winch']); list.push(['V', 'View']); return list;
+    const list: [string, string][] = [['Shift', 'Rush'], ['Space', 'Jump'], ['C', 'Handbrake'], ['Click', s.tool === 'cutter' ? 'Cut' : s.tool === 'gun' ? 'Shoot' : 'Harpoon'], ['Q', 'Roof tool']]; list.push(['V', 'View']); return list;
   }
 
   // ---- Being looked at

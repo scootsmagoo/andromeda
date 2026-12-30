@@ -72,7 +72,7 @@ export abstract class Species {
   /** Calls back with each visible creature's position in planet axes. */
   abstract each(cb: (p: THREE.Vector3) => void): void;
   /** Calls back with everybody who can be hit. The very small and the very wispy cannot. */
-  bodies(_cb: BodyCall): void {}
+  bodies(_cb: BodyCall, _fine?: boolean): void {}
 }
 
 /** A patch of flat map around a group: x east, z north, metres from `o`. */

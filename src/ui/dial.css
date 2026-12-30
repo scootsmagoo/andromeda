@@ -1,0 +1,11 @@
+.dial { position: fixed; left: 50%; bottom: 53%; translate: -50% 0; width: 340px; pointer-events: none; opacity: 0; transition: opacity 0.18s; text-align: center; text-shadow: 0 1px 6px #000; z-index: 6; }
+.dial.on { opacity: 1; }
+.dial b { display: block; font-weight: 600; font-size: 19px; }
+.dial span { display: block; font-size: 16px; color: var(--dim); min-height: 22px; }
+.dial div { position: relative; height: 12px; margin: 7px 0; background: rgb(14 13 18 / 0.62); border-radius: 2px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.dial i { position: absolute; top: 0; bottom: 0; background: rgb(242 196 133 / 0.62); }
+.dial u { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 8px #fff; }
+.dial p { display: flex; justify-content: center; gap: 7px; margin: 0; height: 12px; }
+.dial p em { width: 9px; height: 9px; border-radius: 50%; background: rgb(243 238 230 / 0.22); }
+.dial p em.yes { background: #8fe0a4; }
+.dial p em.no { background: var(--red); }

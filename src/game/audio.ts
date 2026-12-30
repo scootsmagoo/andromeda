@@ -93,6 +93,9 @@ export class Audio {
     }
   }
 
+  /** For sounds that go on for as long as something does: where to plug them in. Null until there is sound at all. siren.ts */
+  get desk() { const c = this.ctx, r = this.rig; return c && r && (!(c instanceof AudioContext) || c.state === 'running') ? { ctx: c, out: r.sfx, hall: r.hall } : null; }
+
   setMuted(b: boolean) {
     this.muted = b;
     this.applyLevel();

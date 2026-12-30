@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { standing } from './solids';
 import type { PlanetBody } from '../render/planet';
 import type { Deck } from '../render/flagship';
 import type { CityLayout } from '../universe/citylayout';
@@ -25,16 +26,20 @@ export interface Footing {
   /** Whether a shot stops at `p`, where that is known better than `blocked` does. */
   stops?(p: THREE.Vector3): boolean;
   toLocal(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
+  /** Which way is up the slope underfoot and how steep it is, metres a metre along the ground, where feet are on earth or stone. Nothing at all on floors and steps. */
+  tilt?(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
+  /** How far a straight line goes before a stone or a tree stops it, up to `max`: things too thin for `blocked`. */
+  cast?(from: THREE.Vector3, dir: THREE.Vector3, max: number): number;
   /** As `collide`, for what the city's own plan does not know of: whatever has been built there since. */
   yard?(p: THREE.Vector3, radius: number): void;
 }
 
-const d = new THREE.Vector3(), t = new THREE.Vector3();
+const d = new THREE.Vector3(), t = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3();
 
 export class GroundFooting implements Footing {
   readonly station = null;
   readonly sea: number;
-  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null, private stalls: (p: THREE.Vector3, r: number) => void = () => {}, /** Whatever the player has built, if it is near. */ private built: () => { floor(p: THREE.Vector3): number; ceiling(p: THREE.Vector3): number; collide(p: THREE.Vector3, r: number): void; blocked(p: THREE.Vector3): boolean } | null = () => null, /** Ruins and the like. */ private wild: { floor(p: THREE.Vector3): number; ceiling(p: THREE.Vector3): number; blocked(p: THREE.Vector3): boolean } | null = null) {
+  constructor(readonly body: PlanetBody, private layout: () => CityLayout | null, private stalls: (p: THREE.Vector3, r: number) => void = () => {}, /** Whatever the player has built, if it is near. */ private built: () => { floor(p: THREE.Vector3): number; ceiling(p: THREE.Vector3): number; collide(p: THREE.Vector3, r: number): void; blocked(p: THREE.Vector3): boolean } | null = () => null, /** Ruins and the like. */ private wild: { floor(p: THREE.Vector3): number; ceiling(p: THREE.Vector3): number; blocked(p: THREE.Vector3): boolean; cast?(from: THREE.Vector3, dir: THREE.Vector3, max: number): number } | null = null) {
     this.sea = body.def.ocean ? -1.35 : -Infinity;
   }
   get pos() { return this.body.pos; }
@@ -43,12 +48,18 @@ export class GroundFooting implements Footing {
   up(p: THREE.Vector3, out: THREE.Vector3) { return out.copy(p).normalize(); }
   height(p: THREE.Vector3) { return p.length() - this.body.def.radius; }
   setHeight(p: THREE.Vector3, h: number) { p.setLength(this.body.def.radius + h); }
+  /** The last few spots asked about: a step asks after the same one half a dozen times, and the ground takes some working out. */
+  private spots = new Float64Array(16).fill(NaN); private turn = 0;
+  private bare(p: THREE.Vector3) {
+    const S = this.spots; for (let i = 0; i < 16; i += 4) if (S[i] === p.x && S[i + 1] === p.y && S[i + 2] === p.z) return S[i + 3]!;
+    const h = this.body.heightAt(d.copy(p).normalize()), i = (this.turn = (this.turn + 4) & 15); S[i] = p.x; S[i + 1] = p.y; S[i + 2] = p.z; S[i + 3] = h; return h;
+  }
   private roof(p: THREE.Vector3) {
     d.copy(p).normalize();
     return this.layout()?.roof(d.x, d.y, d.z) ?? -Infinity;
   }
   floor(p: THREE.Vector3) {
-    const ground = this.body.heightAt(d.copy(p).normalize()), roof = this.roof(p), own = Math.max(ground, this.built()?.floor(p) ?? -Infinity, this.wild?.floor(p) ?? -Infinity);
+    const ground = this.bare(p), roof = this.roof(p), own = Math.max(ground, this.built()?.floor(p) ?? -Infinity, this.wild?.floor(p) ?? -Infinity);
     // A roof counts once you are on it. From the street it is a wall.
     return roof > own && this.height(p) > roof - 0.7 ? roof : own;
   }
@@ -60,6 +71,15 @@ export class GroundFooting implements Footing {
   }
   yard(p: THREE.Vector3, radius: number) { this.built()?.collide(p, radius); }
   blocked(p: THREE.Vector3) { return this.height(p) < Math.max(this.body.heightAt(d.copy(p).normalize()), this.roof(p)) + 0.25 || !!this.built()?.blocked(p) || !!this.wild?.blocked(p); }
+  tilt(p: THREE.Vector3, out: THREE.Vector3) {
+    out.set(0, 0, 0); const h = this.height(p), g = this.bare(p);
+    if (h > g + 0.12) { standing(this.body).tilt(p, out); return out; }
+    if (this.floor(p) > g + 0.02) return out;
+    e.set(0, 1, 0).cross(d.copy(p).normalize()); if (e.lengthSq() < 0.01) e.set(1, 0, 0).cross(d); e.normalize(); f.crossVectors(d, e);
+    const at = (v: THREE.Vector3, k: number) => this.body.heightAt(t.copy(p).addScaledVector(v, k).normalize()), w = 0.6;
+    return out.addScaledVector(e, (at(e, w) - at(e, -w)) / (2 * w)).addScaledVector(f, (at(f, w) - at(f, -w)) / (2 * w));
+  }
+  cast(from: THREE.Vector3, dir: THREE.Vector3, max: number) { return this.wild?.cast?.(from, dir, max) ?? max; }
   toLocal(world: THREE.Vector3, out: THREE.Vector3) { return this.body.toLocal(world, out); }
 }
 

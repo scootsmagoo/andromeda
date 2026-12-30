@@ -5,6 +5,7 @@ import { freshStable, type Stable } from '../universe/beasts';
 import type { Mined } from '../universe/lodes';
 import type { Colony } from '../universe/colony';
 import type { Errand } from '../universe/favours';
+import type { KinSave } from '../universe/enclave-life';
 import type { Contact, Traffic } from '../render/traffic';
 import type { RoverSave } from '../universe/rover';
 import { Rng } from '../core/rng';
@@ -20,6 +21,7 @@ import type { Losses } from '../universe/lost';
 import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
+import type { LawSave } from './law';
 
 /** What is bolted to one ship. */
 export interface Fitout {
@@ -80,6 +82,8 @@ export interface Purse {
   colonies: Colony[];
   /** Life in cities: favours under way and done, back doors that have been pointed out, and what the player has on. */
   town: { open: Errand[]; done: string[]; dens: string[]; scarf: Tint | null; coat: Tint | null };
+  /** What the peoples of the cities think of the player, and what has gone on with them: see universe/enclave-life.ts. Older games have none. */
+  kin?: KinSave;
   /** Small things picked up on foot, by id: see universe/items.ts. */
   pack: Record<string, number>;
   /** Ore taken lately, so that it stays taken: see lodes.ts. And what has been done to the suit: see bench.ts. */
@@ -90,6 +94,8 @@ export interface Purse {
   field: FieldSave;
   /** The rover, and where it was left: see universe/rover.ts. Older games have none until it is asked for. */
   rover?: RoverSave;
+  /** Warrants out for the player, by town, and what an evidence locker has of theirs. Older games have none. */
+  law?: LawSave;
   /** What has been typed into the console and left on. */
   cheats: CheatState;
 }

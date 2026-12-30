@@ -3,6 +3,8 @@ import { glyph, glyphSize, type BlipKind } from './glyphs';
 import { el } from './dom';
 import { Lens, houses, type Atlas } from './mapink';
 import type { House } from '../universe/quarter';
+import type { Net } from '../universe/transit';
+import { drawLines, drawStops } from './transitmap';
 
 type V3 = { x: number; y: number; z: number };
 /** Something on the map. Planet axes. Those with an `edge` wait on the rim when they are out of range. */
@@ -10,10 +12,17 @@ export interface Blip { kind: BlipKind; x: number; y: number; z: number; edge: b
 /** A settlement without streets: where it stands and what is in it. */
 export interface Hamlet { at: V3; x: V3; z: V3; size: number; built: readonly House[]; ready(h: House): boolean; stamp: string }
 
+/** Open country, where there is neither town nor colony: see game/countrymap.ts. */
+export interface Land { draw(c: CanvasRenderingContext2D, lens: Lens, W: number, k: number): void }
+
 /** Everything the round map shows, filled in by game/wayfind.ts and read here. Nothing in it is made anew from frame to frame. */
 export class Chart {
   atlas: Atlas | null = null;
   hamlet: Hamlet | null = null;
+  land: Land | null = null;
+  /** Public transport round here, and the time it runs to. */
+  nets: readonly Net[] = [];
+  time = 0;
   readonly me: V3 = { x: 0, y: 1, z: 0 };
   /** Which way the view and the player look. */
   readonly view: V3 = { x: 1, y: 0, z: 0 };
@@ -31,6 +40,10 @@ export class Chart {
   /** Corners of the way to go, from the player's end: x, y, z each. */
   route = new Float64Array(0);
   legs = 0;
+  /** Where officers are looking for the player: a place and metres round it, or 0. */
+  readonly hunt: V3 & { r: number } = { x: 0, y: 0, z: 0, r: 0 };
+  /** Officers, their cars and whatever they fly, while they are after the player: the first `n`. */
+  readonly police: { list: readonly { x: number; y: number; z: number; fx: number; fy: number; fz: number; kind: string; sees: boolean }[]; n: number } = { list: [], n: 0 };
   /** The way to a place the player picked, or to somewhere the game wants them. */
   own = false;
   /** Offsets of things on the move, as CityTraffic.dots gives them. */
@@ -71,7 +84,7 @@ export const stamp = (c: CanvasRenderingContext2D, kind: BlipKind, x: number, y:
 const across = () => Math.round(Math.min(212, Math.max(150, innerHeight * 0.272)));
 const BOX = { r: 0, t: 0, b: 0 };
 /** The corner of the window that the map takes up, with room for the words of a marker. */
-export const mapBox = () => { BOX.r = 36 + across() + 66; BOX.b = innerHeight - (innerWidth > 1000 ? 112 : 212); BOX.t = BOX.b - across() - 118; return BOX; };
+export const mapBox = () => { BOX.r = 36 + across() + 66; BOX.b = innerHeight - (innerWidth > 1000 ? 112 : 212); BOX.t = BOX.b - across() - 118 - (document.querySelector('.wanted:not([hidden])') ? 62 : 0); return BOX; };
 
 /** Spare canvas round the disc, for things that sit on its rim. */
 const ROOM = 16;
@@ -125,8 +138,10 @@ export class MiniMap {
     c.save();
     c.beginPath(); c.arc(m, m, R, 0, 6.2832); c.clip();
     if (q.atlas) q.atlas.draw(c, lens, W, W);
+    else if (q.land) q.land.draw(c, lens, W, k);
     else { c.fillStyle = '#262c2a'; c.fillRect(0, 0, W, W); }
     if (q.hamlet) this.village(q.hamlet);
+    if (q.atlas) { const r = Math.hypot(q.me.x, q.me.y, q.me.z); drawLines(c, lens, q.atlas.L, q.nets, r, k, 2.4, q.time); drawStops(c, lens, q.atlas.L, q.nets, r, k, q.span > 500 ? 2.6 : 3.6); }
     // Whatever is on the move, faintly.
     const r2 = R * R;
     for (let i = 0; i < q.dotCount; i++) {
@@ -135,7 +150,12 @@ export class MiniMap {
       c.fillStyle = train ? '#8fe0d0' : 'rgba(255,246,226,0.72)';
       c.fillRect(lens.px - w, lens.py - w, w * 2, w * 2);
     }
+    if (q.hunt.r > 0) {
+      lens.to(q.hunt.x, q.hunt.y, q.hunt.z);
+      c.beginPath(); c.arc(lens.px, lens.py, q.hunt.r * s, 0, 6.2832); c.fillStyle = 'rgba(95,151,255,0.2)'; c.fill(); c.lineWidth = 2.2 * k; c.strokeStyle = 'rgba(150,190,255,0.9)'; c.stroke();
+    }
     drawRoute(c, lens, q, k);
+    this.police(q, s);
     c.restore();
     c.drawImage(this.rim ??= this.frame(), 0, 0);
     // The planet's north, on the rim.
@@ -181,6 +201,17 @@ export class MiniMap {
     drawMe(c, L.x, L.y, Math.atan2(f.x * L.r.x + f.y * L.r.y + f.z * L.r.z, -(f.x * L.d.x + f.y * L.d.y + f.z * L.d.z)), k);
   }
 
+  /** Where each of them is, and how far in front of them they would see somebody. */
+  private police(q: Chart, s: number) {
+    const { c, k, lens } = this, blink = q.time % 0.7 < 0.35;
+    for (let i = 0; i < q.police.n; i++) {
+      const u = q.police.list[i]!, foot = u.kind === 'foot', w = (foot ? 3.6 : u.kind === 'car' ? 5 : 4.4) * k;
+      lens.to(u.x, u.y, u.z); const x = lens.px, y = lens.py, a = Math.atan2(u.fx * lens.d.x + u.fy * lens.d.y + u.fz * lens.d.z, u.fx * lens.r.x + u.fy * lens.r.y + u.fz * lens.r.z), red = u.sees ? '255,106,78' : '110,168,255';
+      if (u.kind !== 'air') { const far = (foot ? 42 : 70) * s, wide = foot ? 0.95 : 0.6; c.beginPath(); c.moveTo(x, y); c.arc(x, y, far, a - wide, a + wide); c.closePath(); c.fillStyle = `rgba(${red},0.16)`; c.fill(); }
+      c.beginPath(); if (foot) c.arc(x, y, w, 0, 6.2832); else if (u.kind === 'car') c.roundRect(x - w, y - w, w * 2, w * 2, 2 * k); else { c.moveTo(x, y - w * 1.2); c.lineTo(x + w * 1.1, y + w * 0.8); c.lineTo(x - w * 1.1, y + w * 0.8); c.closePath(); }
+      c.fillStyle = foot || blink ? `rgb(${red})` : '#f3eee6'; c.fill(); c.lineWidth = 1.6 * k; c.strokeStyle = 'rgba(10,9,12,0.9)'; c.stroke();
+    }
+  }
   /** A place with buildings and no streets. */
   private village(h: Hamlet) {
     const px = 640, t = this.town ??= { can: document.createElement('canvas'), stamp: '' }, { c, lens } = this, e = px / (h.size * 2);

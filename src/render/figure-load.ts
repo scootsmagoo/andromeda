@@ -25,7 +25,7 @@ export function column<T extends Uint8Array | Int8Array | Uint16Array | Int16Arr
   for (let c = 0, q = at; c < k; c++, q += wide ? n * 2 : n) for (let i = 0, v = 0, j = c; i < n; i++, j += k) { v += wide ? raw[q + i]! | (raw[q + n + i]! << 8) : raw[q + i]!; out[j] = v; }
   return out;
 }
-function shape(raw: Uint8Array, m: Raw, l: Lod): THREE.BufferGeometry {
+export function shape(raw: Uint8Array, m: Raw, l: Lod): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(), p = column(raw, l.pos, l.n, 4, new Uint16Array(l.n * 4)), pos = new Float32Array(l.n * 4);
   for (let i = 0; i < l.n; i++) { for (let c = 0; c < 3; c++) pos[i * 4 + c] = m.lo[c]! + (p[i * 4 + c]! / 4095) * (m.hi[c]! - m.lo[c]!); pos[i * 4 + 3] = p[i * 4 + 3]!; }
   const uv = column(raw, l.uv, l.n, 2, new Uint16Array(l.n * 2)); for (let i = 0; i < uv.length; i++) uv[i]! *= 16;

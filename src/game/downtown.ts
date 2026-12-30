@@ -61,6 +61,8 @@ export class Downtown {
   private shelf = new Map<string, { n: number; t: number }>();
   private feet = V();
   private driving = false;
+  /** The ground has still to be laid: a frame after the houses, or it is all one stutter. */
+  private bare = false;
 
   constructor(private world: World, private deals: Dealings, private locals: Locals, private talk: Talk, private on: TownHooks) {}
 
@@ -80,6 +82,7 @@ export class Downtown {
   }
   update(dt: number, p: { focus: THREE.Vector3; cam: THREE.Vector3; time: number; body: PlanetBody | null; /** On foot or in a car, planet axes. */ feet: THREE.Vector3 | null; driving: boolean }) {
     const city = this.locals.city, body = p.body;
+    if (this.bare) { this.bare = false; if (this.here) this.grounds(); }
     if ((this.tick += dt) > 0.7) {
       this.tick = 0;
       if (!city || !body || city.layout.empty || city.body !== body) { if (this.here) this.far(); }
@@ -131,7 +134,7 @@ export class Downtown {
     for (const b of this.plan.built) if (b.k === 'statue') b.sign = 'Whoever you like';
     // A colony nobody owns: the same walls, lamps and doors, and none of the accounts.
     this.here = new Settlement(this.world, body, { name: this.name, dir, h: body.heightAt(up), turn, seed: this.seed, clock: 1, built: this.plan.built, folk: [], yields: { mine: 'ore', lab: 'glass', sun: 1 } } as unknown as Colony, true);
-    this.grounds();
+    this.bare = true;
     this.locals.byways = () => {
       const kept = this.locals.regulars.map((g) => g.post!.pos);
       return this.here?.walks().filter((w) => w.length > 1 || kept.every((k) => k.distanceTo(w.pos) > 1.2)) ?? [];

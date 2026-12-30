@@ -1,12 +1,16 @@
 import type { SiteKind } from '../../universe/sites';
 import type { LayerMaker, PlaceMaker } from '../field';
+import { Fauna } from '../fauna';
 import { Finds } from '../finds';
 import { Forage } from '../forage';
+import { Moonfall } from '../moonfall';
 import { Ranch } from '../ranch';
 import { Rover } from '../rover';
+import { Outdoors } from '../solids';
 import { Streetwise } from '../streetwise';
 import { Diving } from '../diving';
 import { Sled } from '../sled';
+import { TOWN_LAYERS } from '../towns';
 import { Reef } from './reef';
 import { Bones } from './bones';
 import { boons } from './boons';
@@ -35,4 +39,4 @@ export const PLACES: Partial<Record<SiteKind, PlaceMaker>> = {
   reef: (s, b, c) => new ReefPlace(s, b, c), sunken: (s, b, c) => new SunkenPlace(s, b, c), deep: (s, b, c) => new DeepPlace(s, b, c), dome: (s, b, c) => new DomePlace(s, b, c),
 };
 /** Things that are everywhere. */
-export const LAYERS: readonly LayerMaker[] = [mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c), (b, c) => new Rover(b, c), (b, c) => new Ranch(b, c), (b, c) => new Diving(b, c), (b, c) => new Reef(b, c), (b, c) => new Sled(b, c)];
+export const LAYERS: readonly LayerMaker[] = [(b, c) => new Outdoors(b, c), mining, boons, (b, c) => new Leads(b, c), (b, c) => new Finds(b, c), (b, c) => new Forage(b, c), (b, c) => new Streetwise(b, c), (b, c) => new Rover(b, c), (b, c) => new Ranch(b, c), (b, c) => new Fauna(b, c), (b, c) => new Diving(b, c), (b, c) => new Reef(b, c), (b, c) => new Sled(b, c), (b, c) => new Moonfall(b, c), ...TOWN_LAYERS];

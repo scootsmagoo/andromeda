@@ -9,6 +9,7 @@ import { Traffic, type Contact } from '../render/traffic';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars, type StationKind } from '../universe/civ';
 import { distLy } from '../universe/galaxy';
+import { knownFor } from '../universe/civic/known';
 import { cityPort, stationPorts, type Port } from '../universe/trade';
 import { typeLabel } from '../universe/system';
 import type { Mark } from './flight';
@@ -66,7 +67,7 @@ export class Locals {
     this.traffic = new Traffic(w, this.stations);
     this.fixed = w.planets.map((b) => ({ key: `p${b.def.id}`, name: b.def.name, kind: typeLabel(b.def), pos: b.pos, radius: b.def.radius, body: b }));
     for (const s of this.stations) this.fixed.push({ key: s.def.id, name: s.def.name, kind: `${FACTIONS[s.def.faction]!.short} ${STATION_LABEL[s.def.kind].toLowerCase()}`, pos: s.pos, radius: s.radius, body: w.planets[s.def.planet]!, station: s });
-    this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} city`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
+    this.cityMarks = w.planets.flatMap((b) => (b.terrain?.cities ?? []).map((c) => ({ key: `c${b.def.id}-${c.index}`, name: c.name, kind: `${FACTIONS[c.faction]!.short} ${knownFor(c).label.toLowerCase()}`, pos: new THREE.Vector3(), radius: 0, body: b, city: c })));
     this.fixed.push(...this.cityMarks);
     this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
   }

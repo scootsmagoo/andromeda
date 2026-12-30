@@ -14,6 +14,8 @@ export class Sprig {
   private p: number[] = []; private n: number[] = []; private c: number[] = []; private g: number[] = []; private i: number[] = [];
   /** Where the next things go. */ m = new THREE.Matrix4(); private nm = new THREE.Matrix3();
   get count() { return this.p.length / 3; }
+  /** What there is so far, for whoever has to walk into it. */
+  solid<T>(fn: (pos: number[], idx: number[]) => T): T { return fn(this.p, this.i); }
   at(x: number, y: number, z: number, fn: () => void, yaw = 0, s = 1, lean = 0) { const was = this.m; this.m = was.clone().multiply(new THREE.Matrix4().compose(v(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, yaw, 0, 'YXZ')), v(s, s, s))); fn(); this.m = was; return this; }
   private put(q: THREE.Vector3, n: THREE.Vector3, c: Rgb, glow: number, sway: number) {
     this.nm.getNormalMatrix(this.m); const a = q.clone().applyMatrix4(this.m), b = n.clone().applyMatrix3(this.nm).normalize();

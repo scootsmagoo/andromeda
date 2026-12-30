@@ -17,7 +17,7 @@ import { Bystanders } from './bystanders';
 import type { Purse } from './dealings';
 import type { Walker } from './walker';
 
-const V = () => new THREE.Vector3();
+const V = () => new THREE.Vector3(), AIM = V();
 
 /** Whatever is in Claude's hands, and whichever fight it is being used in. */
 export class Armed {
@@ -132,7 +132,7 @@ export class Armed {
   }
 
   draw(on: boolean, w: Walker | null) {
-    if (on === this.drawn || (on && !w)) return;
+    if (on === this.drawn || (on && (!w || !this.kit.owned.length))) return;
     this.drawn = on;
     if (!on) return this.audio.blip();
     if (!this.kit.current) this.kit.current = this.kit.owned[0]!;
@@ -153,6 +153,10 @@ export class Armed {
     }
     return this.fight;
   }
+  /** Shield on top of what the suit gives, for a while. */
+  padding = 0;
+  /** What the android has on. */
+  dress(scarf: readonly [number, number, number] | null, coat: readonly [number, number, number] | null) { this.android.dress(scarf, coat); }
   /** Puts it away and forgets the fight. */
   drop() {
     this.drawn = false;
@@ -187,7 +191,7 @@ export class Armed {
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     this.walker = w;
     const suit = this.purse().suit;
-    this.kit.plates = shieldRoom(suit); w.tank = jetTank(suit);
+    this.kit.plates = shieldRoom(suit) + this.padding; w.tank = jetTank(suit);
     this.shake *= Math.exp(-dt * 7);
     w.ready += ((this.drawn || p.cut ? 1 : 0) - w.ready) * Math.min(1, dt * 9);
     if (f) {
@@ -222,6 +226,7 @@ export class Armed {
       F.hold(this.drawn ? this.kit.current : null);
       F.update(dt, p, camQuat);
     }
+    this.others?.point(this.drawn && free ? w.world(V()) : null, AIM.set(0, 0, -1).applyQuaternion(camQuat));
     if (!f) {
       // Nobody is shooting: the shield sees to itself.
       const k = this.kit;

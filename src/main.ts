@@ -3,6 +3,8 @@ import { Game } from './game/game';
 import { loadSave } from './game/save';
 import type { Quality } from './render/pipeline';
 import { loadPeople } from './render/figure-load';
+import { kinEarly } from './render/kin';
+import { prepareArms } from './render/sidearms';
 import { World } from './render/world';
 import { el } from './ui/dom';
 
@@ -24,7 +26,7 @@ function boot() {
     const world = new World(canvas, quality);
     game = new Game(world, document.body, canvas);
     // Fetched early, so that people have their faces on by the time anybody meets them.
-    setTimeout(() => void loadPeople(world.quality !== 'low').catch(() => {}), 2500);
+    setTimeout(() => void loadPeople(world.quality !== 'low').then(kinEarly).then(prepareArms).catch(() => {}), 2500);
   } catch (e) {
     console.error(e);
     fail('Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');

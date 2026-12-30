@@ -109,6 +109,8 @@ export class Bones implements Place {
     if (q.lengthSq() > 2700) return;
     const x0 = q.x, z0 = q.z, y = q.y, sag = this.sag(q.x, q.z);
     this.box.collide(q, r);
+    // The backbone, where it is too high to step on and too low to walk under.
+    if (q.x > X0 && q.x < X1 + 1) { const c = Math.min(q.x, X1), th = curve(c, 2), top = this.spine(c) + sag + th * 0.9, w = q.z - this.side(c), wide = th * 0.85 + r; if (top > y + 0.75 && top - th * 1.8 < y + 1.7 && Math.abs(w) < wide) q.z += (w < 0 ? -1 : 1) * (wide - Math.abs(w)); }
     // Shins, waist and shoulders.
     for (const up of [0.45, 1.35]) {
       const h = y + up - sag;

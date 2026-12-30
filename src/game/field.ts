@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import type { PlanetBody } from '../render/planet';
 import type { RoomDeck } from '../render/roomdeck';
+import type { Traffic } from '../render/traffic';
 import type { World } from '../render/world';
 import { scanReach } from '../universe/bench';
 import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
-import { GROUP, WORD, progress } from '../universe/finder';
-import { Sites, type Site, type SiteKind } from '../universe/sites';
+import { GROUP, WORD, progress, type Spot, type SpotKind } from '../universe/finder';
+import { Sites, type Site } from '../universe/sites';
 import type { CitySite } from '../universe/terrain';
 import { tangents } from '../render/life-mesh';
 import type { Life } from '../render/life';
+import type { City } from '../render/city';
+import type { Cars } from './cars';
+import type { Footing } from './footing';
+import type { Law } from './law';
+import type { People } from './people';
 import { Rng } from '../core/rng';
 import type { Armed } from './armed';
 import type { Audio } from './audio';
@@ -23,6 +29,8 @@ import type { Blow, Quarry, Target } from './munitions';
 import type { Pack } from './pack';
 import type { Touch } from './touch';
 import { litter } from './loose';
+import { ahead, claim } from './nearest';
+import { standing } from './solids';
 import { LAYERS, PLACES } from './places';
 import type { Mates } from './mates';
 import type { Mount } from './ride';
@@ -39,7 +47,7 @@ export interface Act {
   do(): void;
 }
 /** A name in the air over something. */
-export interface Sight { key: string; pos: V3; label: string; sub?: string; css?: string; /** What to draw it as. */ icon?: SiteKind; job?: boolean; /** Stays at the edge of the screen when behind you. */ edge?: boolean }
+export interface Sight { key: string; pos: V3; label: string; sub?: string; css?: string; /** What to draw it as. */ icon?: SpotKind; job?: boolean; /** Stays at the edge of the screen when behind you. */ edge?: boolean }
 
 /**
  * Part of the outdoors, in planet axes: everything of one sort for as far as matters round the player (rocks to mine, things to
@@ -62,6 +70,7 @@ export interface Layer {
   /** The player pressed F. Returns a few words if there was something to say. */
   scan?(feet: V3): string | null;
   /** Keys of its own to mention while on foot. */ prompts?(): [string, string][];
+  /** Places of its own that belong on the strip along the top, and those of them that are known well enough to be flown to. */ listed?(): readonly Spot[]; /** What to do next, if this has the player in the middle of something. */ goal?(): { title: string; step: string } | null;
 }
 /** One site, built. It exists while the player is within reach of it and is thrown away after, so what matters goes in `c.done`. */
 export interface Place extends Layer { readonly site: Site }
@@ -74,6 +83,7 @@ export interface Room {
   acts?(feet: V3): Act[];
   sights?(feet: V3): Sight[];
   quarry?: Quarry;
+  /** Whoever is in there, stood on the room's own floor. Without a fight of its own, a room that has people is shot in as a street is. */ throng?(on: Footing): People;
   dispose(): void;
 }
 export type PlaceMaker = (site: Site, body: PlanetBody, c: Ctx) => Place;
@@ -98,12 +108,13 @@ export interface Ctx {
   hurt(n: number): void; shove(v: V3, hard: number): void;
   shake(k: number): void;
   /** Out of hull: carried back to the ship. */ fall(): void;
+  /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. */ rest(secs: number): void;
   /** Everything out here that weapons can hit, for a fight that has its own arena. */ readonly quarry: Quarry;
   /** Into a room that is reached from `site`, and back out to where they came in. */
   enter(room: Room, site: Site): void; leave(): void;
   readonly room: Room | null;
   /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
-  /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean };
+  /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean; /** As drawn. */ group?: THREE.Object3D };
   /** Whoever of the crew is walking about with the player, as drawn. */ readonly mates: Mates | null;
   /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void;
   /** Companions who will join a fight, for `FightOptions.allies`. */
@@ -112,6 +123,8 @@ export interface Ctx {
   has(site: Site, what: string): boolean; done(site: Site, what: string): void;
   /** Puts a site in the player's log, the first time they really get there. */
   found(site: Site, note: string): void;
+  /** The city drawn here, if there is one; everybody out in it; every car; and what the law has heard. */ readonly city: City | null; readonly people: People | null; readonly cars: Cars; readonly law: Law; /** Every ship under way in the system. */ readonly ships: Traffic | null;
+  /** Where the player asked the map to take them, planet axes. */ readonly bound: { body: PlanetBody; pos: V3; name: string } | null;
   /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
@@ -144,13 +157,13 @@ export class Field {
   constructor(readonly c: Ctx, private save: () => FieldSave, private where: () => string, private on: {
     /** Puts the player's feet on a room's floor, or back on the ground. */ indoors(room: Room | null, at: V3, face: V3): void;
     force(t: number | null, label: string): void; log(site: Site, note: string): void; changed(): void;
-    /** The one mark there is for a site: see atlas.ts. */ mark(b: PlanetBody, s: Site): Mark;
+    /** The one mark there is for a site: see atlas.ts. */ mark(b: PlanetBody, s: Spot): Mark;
   }) {}
 
-  key(s: Site, b = this.body) { return `${this.where()}/${b?.def.id ?? 0}/${s.id}`; }
+  key(s: Pick<Site, 'id'>, b = this.body) { return `${this.where()}/${b?.def.id ?? 0}/${s.id}`; }
   /** Everything that has been done at a site, on this world or another in the system. */
-  words(s: Site, b = this.body): readonly string[] | undefined { return this.save().sites[this.key(s, b)]; }
-  has(s: Site, what: string) { return !!this.save().sites[this.key(s)]?.includes(what); }
+  words(s: Pick<Site, 'id'>, b = this.body): readonly string[] | undefined { return this.save().sites[this.key(s, b)]; }
+  has(s: Pick<Site, 'id'>, what: string) { return !!this.save().sites[this.key(s)]?.includes(what); }
   done(s: Site, what: string) {
     const all = this.save().sites, k = this.key(s), l = all[k] ?? [];
     if (l.includes(what)) return;
@@ -176,6 +189,7 @@ export class Field {
     this.body = body;
     this.sites = new Sites(body.terrain, Object.keys(PLACES) as Site['kind'][]);
     this.layers = LAYERS.map((make) => make(body, this.c));
+    standing(body).field = this;
   }
   far() {
     if (this.inside) { this.inside.dispose(); this.inside = null; this.from = null; }
@@ -241,7 +255,7 @@ export class Field {
     if (feet && c.free) {
       const list = this.inside ? this.inside.acts?.(feet) ?? [] : [...this.all()].flatMap((l) => l.acts?.(feet) ?? []);
       if (this.inside && feet.distanceTo(this.inside.deck.door.pos) < 2.4) list.push({ key: 'out', pos: this.inside.deck.door.pos, reach: 2.4, label: 'Go back outside', do: () => c.leave() });
-      for (const a of list) { const d = a.pos.distanceTo(feet); if (d < a.reach && d < bd) { bd = d; best = a; } }
+      for (const a of list) { const d = a.pos.distanceTo(feet); if (d >= a.reach) continue; const k = c.walker ? claim(d, ahead(c.walker, a.pos)) : d; if (k < bd) { bd = k; best = a; } }
     }
     this.act = best;
     const h = this.hold, down = !!best && !best.off && c.input.held('KeyE');
@@ -274,13 +288,18 @@ export class Field {
 
   collide(p: V3, r: number) { for (const l of this.all()) l.collide?.(p, r); }
   prompts(): [string, string][] { return this.inside ? [] : this.layers.flatMap((l) => l.prompts?.() ?? []); }
+  goal() { for (const l of this.layers) { const g = l.goal?.(); if (g) return g; } return null; }
   floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }
+  /** How far a straight line goes before a stone or a tree stops it. */ cast(from: V3, dir: V3, max: number) { return this.body && !this.inside ? standing(this.body).cast(from, dir, max) : max; }
   /** Sites within so many metres of the player, nearest first. */
   around(reach: number): Site[] { const b = this.body, n = this.c.near; return b && this.sites ? this.sites.around(V().copy(n).normalize(), reach) : []; }
   /** Whether somebody would be building on top of a site. */
   taken(p: V3, r: number) { return this.near.some((s) => V().copy(s.dir).multiplyScalar(p.length()).distanceTo(p) < s.radius + r); }
+
+  /** Whether there are stones too big to set a ship of this size down on. */
+  bouldery(p: V3, r: number) { const b = this.body; return !!b && standing(b).list(V().copy(p).setLength(b.def.radius + b.heightAt(V().copy(p).normalize())), r * 0.7).some((s) => s.kind === 'rock' && s.h > 1.3); }
 
   /** Names in the air: system space. */
   sights(): Sight[] {
@@ -290,7 +309,10 @@ export class Field {
     const out = (s: Sight): Sight => ({ ...s, pos: V().copy(s.pos).applyQuaternion(b.quat).add(b.pos) }), R = b.def.radius, list: Sight[] = [];
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
+    // In town there is enough to look at. What is kilometres off is on the list of places.
+    const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
     for (const { s, d } of near.slice(0, MARKS)) {
+      if (town && d > 900) break;
       // From close by anybody can see what it is. What it is called takes a scan, or walking up to it.
       if (feet && d < s.radius + 150 && !this.has(s, 'seen')) this.done(s, 'seen');
       const known = this.has(s, 'seen'), plain = known || d < TELL, one = WORD[s.kind].one, state = progress(s.kind, this.words(s));
@@ -329,16 +351,17 @@ export class Field {
     return { key: t.key, r: t.r, get dead() { return t.dead; }, meek: t.meek, get mid() { return A.inTo(t.mid, at); }, blow: (b: Blow) => t.blow({ ...b, dir: A.outDir(b.dir, V()), at: A.outTo(b.at, V()) }) };
   }
   /** Anywhere on this list can be flown to. System space. */
-  spots(): Mark[] { const b = this.body; return b ? this.near.slice(0, 8).filter((s) => this.has(s, 'seen')).map((s) => this.on.mark(b, s)) : []; }
+  spots(): Mark[] { const b = this.body; return b ? [...this.near.slice(0, 8), ...this.others()].filter((s) => this.has(s, 'seen')).map((s) => this.on.mark(b, s)) : []; }
+  private *others(): Iterable<Spot> { for (const l of this.layers) yield* l.listed?.() ?? []; }
   /** Those within sight of somebody out walking, nearest first, for the strip along the top. */
-  get about(): readonly Site[] { return this.inside ? [] : this.near; }
+  get about(): readonly Spot[] { if (this.inside) return []; const more = [...this.others()]; if (!more.length) return this.near; const p = V().copy(this.c.near).normalize(); return [...this.near, ...more].sort((a, b) => a.dir.distanceToSquared(p) - b.dir.distanceToSquared(p)); }
 }
 /** What a site's mark is called. The world is part of it, since two worlds can have the same square. */
 export const spotKey = (body: number, id: string) => `f${body}:${id}`;
 /** Whether a mark is one of these. */
 export const isSpot = (m: { key: string }) => /^f\d+:/.test(m.key);
 /** Level ground a little way off, for a ship to come down on. */
-export function landing(s: Site, b: PlanetBody): CitySite {
+export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'>, b: PlanetBody): CitySite {
   const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);
   let dir = s.dir.clone(), cost = Infinity;
   for (let i = 0; i < 32; i++) {

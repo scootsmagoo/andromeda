@@ -427,6 +427,7 @@ export class Jellies extends Species {
     this.life.flush(this.swarm, i);
     this.life.flush(this.far, m);
   }
+  bodies(cb: BodyCall) { for (const j of this.list) if (j.p.lengthSq() > 1) cb(j.p, null, 0, Math.min(2.4, j.s * 0.42), (damage) => { const down = damage > j.s * 12; if (down) this.list = this.list.filter((q) => q !== j); return { name: this.name, size: j.s * 0.3, down }; }, j); }
   each(cb: (p: THREE.Vector3) => void) {
     for (const j of this.list) cb(j.p);
   }

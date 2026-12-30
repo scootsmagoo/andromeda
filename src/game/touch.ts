@@ -160,6 +160,7 @@ export class Touch {
   town(): Town | null { const layout = this.w?.on.body ? this.h.layout() : null; return layout && { layout, purse: () => this.purse(), pay: (n) => this.pay(n), witness: (r) => this.witness(r) }; }
   /** Helped themselves, and were seen. Nothing changes hands but money. */
   caught(who: { line(said: string): void }, said: string) {
+    if (this.w?.on.body && this.c.law.town) { who.line(said); this.c.audio.deny(); this.c.law.report('theft', this.w.pos); return; }
     const fine = Math.min(this.purse(), 45 + 30 * Math.min(4, this.nicked++)); who.line(said); this.c.audio.deny();
     if (fine > 0) this.pay(fine);
     this.c.say(fine > 0 ? `Fined ${fine} credits` : 'No fine: you have no credits', 'Somebody saw you stealing.', true);
@@ -222,9 +223,12 @@ export class Touch {
       if (drop || w.dazed || w.swimming) { L.release(V().copy(w.vel).multiplyScalar(0.6)); this.wind = -1; this.h.force(null, ''); if (i.pressed('KeyX')) return true; }
       else if (i.held('Mouse0')) { if (this.wind < 0 && i.pressed('Mouse0')) this.wind = 0; if (this.wind >= 0) { this.wind = Math.min(1, this.wind + dt / 0.85); this.h.force(this.wind, 'Throw'); } }
       else if (this.wind >= 0) { this.hurl(w, t, this.wind); this.wind = -1; this.h.force(null, ''); }
+    } else if (c.armed.others?.haul.who) {
+      if (i.pressed('KeyX', 'KeyQ')) { c.armed.others.haul.drop(w); return true; }
     } else if (i.pressed('KeyX')) {
       const g = L.reach(w);
       if (g) { if (c.armed.drawn) c.armed.draw(false, w); L.grab(g); c.audio.rap(g.make.rap, 0.5, 1.2); return true; }
+      if (c.armed.others?.seize(w)) { if (c.armed.drawn) c.armed.draw(false, w); return true; }
     }
     return false;
   }
@@ -247,10 +251,11 @@ export class Touch {
     if (!w && L.held) L.release(V());
     if (!w && (this.ring || this.wind >= 0)) this.stop();
     L.update(dt, w, w?.pos ?? this.c.riding?.pos);
+    this.c.armed.others?.lug(dt, w);
     this.fly(dt, w); this.glow(dt, w);
     this.act = null;
     if (!w) return;
-    w.pose.carry = (w.pose.carry ?? 0) + ((L.held ? 1 : 0) - (w.pose.carry ?? 0)) * damp(11, dt);
+    w.pose.carry = (w.pose.carry ?? 0) + ((L.held || this.c.armed.others?.haul.who ? 1 : 0) - (w.pose.carry ?? 0)) * damp(11, dt);
     if (this.seat) { const s = this.seat; w.pos.copy(s.pos); w.vel.set(0, 0, 0); w.grounded = true; w.facing.copy(s.face); w.pose.sit = 1; w.pose.speed = 0; w.pose.crouch = 0; w.pose.grounded = true; } else if (w.pose.sit) w.pose.sit = 0;
     if (L.held) {
       const t = L.held, up = w.on.up(w.pos, U), big = t.b.shape.r, f = w.outside ? w.facing : w.look, low = w.outside ? 1.0 : 1.12 - big * 0.5, fwd = V().copy(f);
@@ -272,7 +277,10 @@ export class Touch {
     if (this.seat) { out.splice(0, 9, ['W', 'Get up']); return; }
     const t = this.loose.held;
     if (t) { out.splice(0, 9, ['Hold click', 'Throw'], ['X', 'Put it down']); return; }
+    const O = this.c.armed.others;
+    if (O?.haul.who) { out.splice(0, 9, ['X', 'Let go']); return; }
     const g = !this.c.armed.drawn && out.length < 3 ? this.loose.reach(w) : null;
     if (g) out.push(['X', `Pick up the ${g.make.name.toLowerCase()}`]);
+    else if (out.length < 3) { const q = O?.heavy(w); if (q) out.push(['X', q.f.hit!.dead ? 'Drag the body' : 'Drag them']); }
   }
 }

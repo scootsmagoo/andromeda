@@ -13,6 +13,8 @@ import type { Footing } from '../../footing';
 import { People, type Company, type Guest, type Path } from '../../people';
 import type { InsideOf } from './index';
 
+const EYE = 0.68;
+
 /**
  * What every one of these rooms needs and none should have to write twice: a deck, people in it, things to press E at, a memory, and a clock.
  * A room is a function that puts down its walls, its furniture, its people and its business, in that order.
@@ -107,8 +109,9 @@ export class Host implements Room {
   /** Whether something has happened that a show does not go on after. */
   get upset() { return !!this.crowd && this.guests.some((g) => this.crowd!.felt(g.id)); }
 
-  update(dt: number, c: Ctx) { if (c.feet) this.feet.copy(c.feet); if (!this.deck.ready) return; if (!this.moved && this.crowd) { this.moved = true; this.crowd.host(this, this.guests.slice(0, 38)); this.crowd.refresh(this.paths.length ? this.folks.max : 0); } this.hush(); for (const f of this.frames) f(dt, c, c.time); }
-  dispose() { for (const f of this.last) f(); this.crowd = null; this.deck.dispose(); }
+  /** The eye settles on what is lit in here. Left to itself it would go by the hour outside, and a room at midnight would be three times as bright as at noon. */
+  update(dt: number, c: Ctx) { c.world.eye = EYE; if (c.feet) this.feet.copy(c.feet); if (!this.deck.ready) return; if (!this.moved && this.crowd) { this.moved = true; this.crowd.host(this, this.guests.slice(0, 38)); this.crowd.refresh(this.paths.length ? this.folks.max : 0); } this.hush(); for (const f of this.frames) f(dt, c, c.time); }
+  dispose() { this.c.world.eye = null; for (const f of this.last) f(); this.crowd = null; this.deck.dispose(); }
 }
 /** Puts one up. `make` stops for breath whenever it likes, and must have put down its areas and its door before the first time. */
 export function raise(c: Ctx, of: InsideOf, make: (d: HallDeck, h: Host) => Generator<void, void>): Host {

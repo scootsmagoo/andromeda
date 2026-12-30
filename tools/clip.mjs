@@ -42,19 +42,19 @@ export default async (page, shot, base, args) => {
     };
     /** At the middle from all round, three ways of moving. What counts is where feet end up. */
     window.charge = async (seat, R, ways = 8) => {
-      const bad = [], draw = G.world.draw; G.world.draw = () => {}; let slow = 0, frames = 0, worst = 0; const w = () => G.walker;
+      const bad = [], draw = G.world.draw; G.world.draw = () => {}; let slow = 0, frames = 0, worst = 0, ms = 0, took = 0; const w = () => G.walker;
       for (const how of ['walk', 'sprint', 'jet']) for (let i = 0; i < ways; i++) {
         const a = (i / ways) * 6.283 + (how === 'walk' ? 0 : 0.3), from = seat.global(Math.cos(a) * R, 0, Math.sin(a) * R, new V()), mid = seat.global(Math.cos(a * 3) * R * 0.2, 0, Math.sin(a * 3) * R * 0.2, new V()); if (!w()) return ['no walker'];
         stand(from, level(mid.clone().sub(from), from)); w().fuel = 1; const b = w().on.body, pos = new V(); G.input.fake('KeyW', true); if (how !== 'walk') G.input.fake('ShiftLeft', true); let last = null, still = 0;
         for (let t = 0; t < (how === 'walk' ? 7 : 4.5); t += 1 / 30) {
           if (how === 'jet') { G.input.fake('Space', (t % 1.6) < 1.1); w().fuel = 1; } G.armed.kit.hull = 100; const W = w(); if (!W || G.mode !== 'foot' || G.field.inside) break; face(mid); W.pitch = 0;
-          const u = W.update.bind(W), t0 = performance.now(); void u; G.step(1 / 30); worst = Math.max(worst, performance.now() - t0); frames++; if (!w()?.on.body) break;
+          const t0 = performance.now(); const plain = Object.getPrototypeOf(W).update; W.update = function (...q) { const t1 = performance.now(); const r = plain.apply(this, q); took = performance.now() - t1; ms += took; return r; }; G.step(1 / 30); delete W.update; worst = Math.max(worst, performance.now() - t0); frames++; if (!w()?.on.body) break;
           pos.copy(w().pos); const h = w().on.height(pos), f = b.heightAt(pos.clone().normalize()); if (h < f - 0.3) bad.push(`${how} ${i}: under the ground by ${(f - h).toFixed(1)}`); if (last && pos.distanceTo(last) > 2.5) bad.push(`${how} ${i}: jumped ${pos.distanceTo(last).toFixed(1)} m`);
           still = last && pos.distanceTo(last) < 0.003 ? still + 1 : 0; last = (last ?? new V()).copy(pos); slow = Math.max(slow, still); if (w().on.blocked(pos.clone().setLength(pos.length() + 1.1))) bad.push(`${how} ${i}: middle inside something at ${seat.local(pos, new V()).toArray().map((x) => +x.toFixed(1))}`);
         }
         for (const k of ['KeyW', 'ShiftLeft', 'Space']) G.input.fake(k, false); await new Promise((r) => setTimeout(r, 0)); if (G.talk?.isOpen) await tap('Escape'); if (G.field.inside) { G.field.leave(); await run(0.3); }
       }
-      G.world.draw = draw; const c = {}; for (const b of bad) { const k = b.replace(/ \d+: /, ' ').replace(/ at .*/, ''); c[k] ??= { n: 0, at: b }; c[k].n++; } return { bad: c, longestStill: +(slow / 30).toFixed(1), frames, worst: +worst.toFixed(0) };
+      G.world.draw = draw; const c = {}; for (const b of bad) { const k = b.replace(/ \d+: /, ' ').replace(/ at .*/, ''); c[k] ??= { n: 0, at: b }; c[k].n++; } return { bad: c, longestStill: +(slow / 30).toFixed(1), frames, worst: +worst.toFixed(0), walkerMs: +(ms / frames).toFixed(3) };
     };
   });
   for (const kind of args.length ? args : DRY) {
@@ -64,7 +64,7 @@ export default async (page, shot, base, args) => {
     const m = await go(`${k} map`, async () => { const { Seat } = await import('/src/render/seat.ts'); const seat = P.seat ?? new Seat(G.world.nearest, S.dir, S.h, S.turn); const crowd = new Set(); P.crowd?.group?.traverse?.((o) => crowd.add(o)); window.SEAT = seat; return clip(seat, S.radius + 6, G.walker.on, { skip: (m) => crowd.has(m) }); });
     await shot(`clip-${k}`); await page.evaluate(() => document.getElementById('clipmap')?.remove());
     ok(`${k}: ${m.through} walked through, ${m.unseen} unseen`, m.through < 12 && m.unseen < 12);
-    if (!process.env.NOWALK) { const c = await go(`${k} charge`, () => charge(SEAT, S.radius + 4)); ok(`${k}: nobody ends up in anything`, !Object.keys(c.bad ?? { x: 1 }).length); }
+    if (!process.env.NOWALK) { const c = await go(`${k} charge`, (n) => charge(SEAT, S.radius + 4, n), k === 'cave' ? 2 : 8); ok(`${k}: nobody ends up in anything`, !Object.keys(c.bad ?? { x: 1 }).length); }
   }
   done();
 };

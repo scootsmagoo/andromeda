@@ -73,5 +73,22 @@ export class Spans {
     }
     return moved ? [x, z] : null;
   }
+  /** Nothing is left within so far of a point. */
+  hollow(x: number, y: number, z: number, r: number) {
+    for (let m = 0; m < this.nz; m++) for (let k = 0; k < this.nx; k++) {
+      const d2 = (this.lo[0] + k * this.cell - x) ** 2 + (this.lo[2] + m * this.cell - z) ** 2; if (d2 >= r * r) continue;
+      const h = Math.sqrt(r * r - d2), a = Math.max(0, this.level(y - h)), b = Math.min(this.words * 32 - 1, this.level(y + h)); for (let w = a >> 5; w <= b >> 5; w++) this.bits[(m * this.nx + k) * this.words + w]! &= ~mask(w, a, b);
+    }
+  }
 }
 const mask = (w: number, a: number, b: number) => { const lo = Math.max(0, a - w * 32), hi = Math.min(31, b - w * 32); return (0xffffffff >>> (31 - hi)) & (0xffffffff << lo); };
+
+/** Some of the triangles of something drawn, a few at a time: `keep` says which, by their middles. */
+export function* spansOf(pos: ArrayLike<number>, idx: ArrayLike<number>, from: number, to: number, lo: readonly [number, number, number], hi: readonly [number, number, number], cell: number, keep: (x: number, y: number, z: number) => boolean): Generator<void, Spans> {
+  const S = new Spans(lo, hi, cell);
+  for (let t = from, n = 0; t < to; t += 3) {
+    const a = idx[t]! * 3, b = idx[t + 1]! * 3, c = idx[t + 2]! * 3; if (++n % 3000 === 0) yield;
+    if (keep((pos[a]! + pos[b]! + pos[c]!) / 3, (pos[a + 1]! + pos[b + 1]! + pos[c + 1]!) / 3, (pos[a + 2]! + pos[b + 2]! + pos[c + 2]!) / 3)) S.tri(pos[a]!, pos[a + 1]!, pos[a + 2]!, pos[b]!, pos[b + 1]!, pos[b + 2]!, pos[c]!, pos[c + 1]!, pos[c + 2]!);
+  }
+  return S;
+}

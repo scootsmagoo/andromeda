@@ -100,7 +100,7 @@ export function planWreck(o: { seed: number; tier: 1 | 2 | 3; air: boolean; radi
     if (Math.hypot(x, z) > R || busy(x, z, s)) continue;
     const q = { x, z, r: rng.range(0, 6.28), tilt: rng.range(-0.5, 0.5), s, k: rng.int(0, 4), seed: rng.seed() };
     debris.push(q);
-    if (s > 1.15) S.box({ x, z, r: q.r, hx: s * 0.95, hz: s * 0.4, y0: ground(x, z) - 1, y1: ground(x, z) + 0.55 + s * 0.35 });
+    if (s > 1.15) S.box({ x, z, r: q.r, hx: s * [0.76, 0.76, 1.15, 0.36, 0.74][q.k]!, hz: s * [0.76, 0.76, 0.12, 0.66, 0.44][q.k]!, y0: ground(x, z) - 1, y1: ground(x, z) + 0.55 + s * 0.35 });
   }
   if (who === 'scavengers') for (const [k, a, d] of [['lamp', 0.5, 13], ['stack', 1.2, 12], ['rover', 2, 17], ['bench', 0.9, 10.5], ['barrels', -1.1, 13], ['sacks', 0.75, 14.5]] as const) { const t = a + rng.range(-0.2, 0.2), x = holeSide * Math.cos(t) * d * 0.95, z = zr - 5 + Math.sin(t) * d * 0.5; if (busy(x, z, Math.hypot(SIZE[k][0], SIZE[k][1]) - 2.4)) continue; const p: Prop = { k, x, z, r: rng.range(0, 6.28), n: 0, seed: rng.seed() }; props.push(p); solidify(S, p, ground); }
   if (who === 'survivors') { const x = -holeSide * 9.5, z = zr - 9; if (!busy(x, z, 0)) for (const [k, u, v] of [[o.air ? 'fire' : 'heater', 0, 0], ['bedroll', 1.7, 0.6], ['bedroll', -1.6, 0.9], ['lean', 0, -3.4]] as const) { const p: Prop = { k, x: x + u, z: z + v, r: k === 'lean' ? 0 : rng.range(-0.4, 0.4), n: 0, seed: rng.seed() }; props.push(p); solidify(S, p, ground); } }

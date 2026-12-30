@@ -8,6 +8,7 @@ import { RIPPLES, Sprig, sprigMat, sprigUniforms } from '../../render/sprig';
 import { Glints } from '../../render/stationkit';
 import type { Site } from '../../universe/sites';
 import type { Act, Ctx, Place } from '../field';
+import { spansOf, type Spans } from '../spans';
 
 /**
  * Trees that have learned to light up when something walks past, for reasons of their own. Every footstep goes out through the
@@ -61,11 +62,13 @@ export class Grove implements Place {
     const Y = (x: number, z: number) => s.ground(x, z) - this.sag(x, z), parts = [new Sprig(), new Sprig(), new Sprig(), new Sprig()];
     this.heartY = Y(0, 0);
     parts[0]!.at(0, this.heartY, 0, () => tree(parts[0]!, r, 14.5, h, true)); this.trunks.push({ x: 0, z: 0, r: 2.1 });
+    // The roots of the big one are things to climb over and not through.
+    { const y = this.heartY, g = parts[0]!.solid((q, i) => spansOf(q, i, 0, i.length, [-7, y - 1, -7], [7, y + 4, 7], 0.2, (_x, h) => h < y + 2.6)); for (let q = g.next(); ; q = g.next()) if (q.done) { this.roots = q.value; break; } }
     for (let i = 0, t = 0; i < 19 && t < 300; t++) {
       const a = r.range(0, TAU), d = 8.5 + 24 * Math.sqrt(r.next()), x = Math.cos(a) * d, z = Math.sin(a) * d;
       // One way in is left open: it is nicer to arrive than to push through.
       if (this.trunks.some((q) => Math.hypot(q.x - x, q.z - z) < 5.4) || (Math.abs(z) < 3 && x > 0)) continue;
-      const H = r.range(6.2, 10.5) * (1 - d / 110), k = parts[Math.floor(((a + TAU) % TAU) / TAU * 4) % 4]!; k.at(x, Y(x, z), z, () => tree(k, r, H, { ...h, tip: mix(h.tip, h.cap, i % 4 === 0 ? 0.75 : r.range(0, 0.25)), leaf: mix(h.leaf, h.cap, i % 4 === 0 ? 0.35 : 0) }, false)); this.trunks.push({ x, z, r: H * 0.06 }); i++;
+      const H = r.range(6.2, 10.5) * (1 - d / 110), k = parts[Math.floor(((a + TAU) % TAU) / TAU * 4) % 4]!; k.at(x, Y(x, z), z, () => tree(k, r, H, { ...h, tip: mix(h.tip, h.cap, i % 4 === 0 ? 0.75 : r.range(0, 0.25)), leaf: mix(h.leaf, h.cap, i % 4 === 0 ? 0.35 : 0) }, false)); this.trunks.push({ x, z, r: H * 0.075 }); i++;
     }
     // Underfoot: soft blades, and caps in rings round the trees.
     const low = new Sprig();
@@ -120,8 +123,11 @@ export class Grove implements Place {
   collide(p: V3, r: number) {
     const q = this.seat.local(p, V()); if (q.lengthSq() > 2000) return; let hit = false;
     for (const t of this.trunks) { const dx = q.x - t.x, dz = q.z - t.z, d = Math.hypot(dx, dz), w = t.r + r * 0.8; if (d < w && d > 1e-3 && q.y < this.seat.ground(t.x, t.z) + 5) { q.x = t.x + (dx / d) * w; q.z = t.z + (dz / d) * w; hit = true; } }
+    const to = this.roots.shove(q.x, q.y, q.z, r); if (to) { q.x = to[0]; q.z = to[1]; hit = true; }
     if (hit) this.seat.global(q.x, q.y, q.z, p);
   }
+  private roots!: Spans;
+  floor(p: V3) { const q = this.seat.local(p, D); return this.roots.floor(q.x, q.y, q.z) + this.site.h; }
   blocked(p: V3) { const q = this.seat.local(p, D); return q.y < 9 && this.trunks.some((t) => Math.hypot(q.x - t.x, q.z - t.z) < t.r * 0.9); }
   dispose() {
     this.group.removeFromParent(); this.fx.removeFromParent(); this.motes.dispose(); this.mat.dispose(); for (const g of this.trash) g.dispose();

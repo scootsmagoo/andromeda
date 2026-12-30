@@ -153,3 +153,19 @@ export function flames(g: THREE.Object3D, w: Works, list: readonly { x: number; 
     }`, { u: { uC: { value: new THREE.Color(...c) } } });
   return put(g, q, m, 4);
 }
+
+// ---- Lit water
+
+/** Light moving in pools after dark: round ones, just over their water. */
+export function shine(g: THREE.Object3D, w: Works, pools: readonly { x: number; y: number; z: number; r: number }[], c: Rgb, day = 0) {
+  const p: number[] = [], k: number[] = [], ix: number[] = []; for (const b of pools) { const at = p.length / 3, n = 40; p.push(b.x, b.y, b.z); k.push(b.x, b.z, 0); for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, x = b.x + Math.cos(a) * b.r, z = b.z + Math.sin(a) * b.r; p.push(x, b.y, z); k.push(x, z, 1); ix.push(at, at + 1 + i, at + 1 + ((i + 1) % n)); } }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('aK', new THREE.Float32BufferAttribute(k, 3)); q.setIndex(ix);
+  return put(g, q, w.shader(`attribute vec3 aK; varying vec3 vK; varying float vD; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); vK = aK; vD = -v.z; gl_Position = projectionMatrix * v;
+    #include <logdepthbuf_vertex>
+    }`, `varying vec3 vK; varying float vD; uniform vec3 uC; uniform float uDay;
+    float net(vec2 p, float t) { float m = 1.0; for (int i = 0; i < 3; i++) { p = mat2(0.8, 0.6, -0.6, 0.8) * p * 1.31 + vec2(sin(p.y * 1.1 + t), cos(p.x * 1.2 - t * 0.8)) * 0.42; m = min(m, abs(sin(p.x) * cos(p.y))); } return m; }
+    void main() {
+      #include <logdepthbuf_fragment>
+      float near = smoothstep(130.0, 25.0, vD), n = pow(1.0 - net(vK.xy * 0.95, uTime * 0.7), 9.0) * near, m = texture2D(uDetail, vK.xy / 23.0 + uTime * 0.004).r, rim = pow(vK.z, 7.0); gl_FragColor = vec4(uC * (0.09 + 0.2 * m + 0.55 * n + 0.55 * rim) * mix(uDay, 1.0, uNight), 0.0);
+    }`, { add: true, u: { uC: { value: new THREE.Color(...c) }, uDay: { value: day } } }), 2);
+}

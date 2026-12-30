@@ -32,6 +32,7 @@ const great: CivicForm = {
       p.c(mix(chalk, rock, 0.5)); if (b.y > 1) for (let i = 0; i < 6; i++) { const a = i * 1.05 + b.z, h = b.y * r.range(0.35, 0.85); p.drum(b.x + Math.cos(a) * (b.r - 0.6), b.z + Math.sin(a) * (b.r - 0.6), b.r * r.range(0.2, 0.34), 0, h, S.Stone, 0.92); }
       p.c([0.05, 0.16, 0.17]).drum(b.x, b.z, b.r, b.y + 0.05, b.y + q.water, S.Water);
     }
+    p.next(); p.stone(0, (F + zh) / 2 - 1, 8.4 + wide, (F - zh) / 2 - 1, 0, 0.06, chalk); p.stone(0, (F + zh) / 2 - 1, 2.6, (F - zh) / 2 - 1.2, 0, 0.09, rock);
     // The causeway's own spring, in the middle, with room to pass on both sides.
     const zm = (F + zh) / 2; p.next(); p.c(chalk).drum(0, zm, 3.6, 0, 0.5, S.Stone); p.c().drum(0, zm, 3.2, 0.5, 0.56, S.Water); p.c(chalk).drum(0, zm, 1.2, 0.5, 1.7, S.Stone, 0.7); p.drum(0, zm, 1.9, 1.7, 2.05, S.Stone, 1.1);
     // The halls: a long one with three vaults across it, wings, and a colonnade along the whole front.
@@ -81,7 +82,9 @@ const lesser: CivicForm = {
     for (const s of [-1, 1]) { p.next(); const x = s * (W - 9), z = -D + 9; p.c(mix(glass, chalk, 0.4)).drum(x, z, 7.4, 0, H + 7, S.Curtain); p.c(chalk).drum(x, z, 8, H + 7, H + 7.6, S.Stone); p.c(c.roof).dome(x, z, 7.4, H + 7.6, c.dome, T.style === 'crystal' ? 1.4 : 0.6, 3); p.lamp(x, z, 7.5, 7.5, H + 6.4, H + 6.7, UNDER, 20); }
     p.next(); p.c(c.wall === S.Terrace ? chalk : c.stone).box(0, -D + 6.4, 17, 5, H, H + 4.4, S.Curtain); p.stone(0, -D + 6.4, 18.4, 6.2, H + 4.4, H + 4.9, chalk); p.c([0.09, 0.15, 0.04]).box(0, -D + 6.4, 17.6, 5.4, H + 4.9, H + 5.3, S.Green);
     // Garden, still water, a round temple to nothing but quiet.
-    const zg = q.zp, R = q.pond; p.next(); p.c([0.075, 0.13, 0.035]).box(0, zg - 1, W - deep - floors * back - 3.5, D - 18, 0, 0.12, S.Green);
+    const zg = q.zp, R = q.pond; p.next(); p.stone(0, 0, W + 1, D + 1, 0, 0.05, chalk); p.c([0.075, 0.13, 0.035]).box(0, zg - 1, W - deep - floors * back - 3.5, D - 18, 0, 0.12, S.Green);
+    // Beds in long curves, cut as low hedges, and what flowers between them.
+    const gx = W - deep - floors * back - 5; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const z = zg - D + 24 + i * 19, w = r.range(4, 7); if (z > D - 9) break; p.next(); p.c([0.06, 0.12, 0.03]).drum(s * (gx - w), z, w, 0.1, 0.75, S.Hedge); p.c(r.pick([[0.45, 0.22, 0.3], [0.5, 0.42, 0.16], [0.3, 0.24, 0.45]] as Rgb[])).drum(s * (gx - w), z, w - 1.1, 0.1, 0.95, S.Hedge); p.c([0.09, 0.16, 0.04]).drum(s * (gx - w), z, w - 2.4, 0.1, 1.3, S.Hedge); }
     p.c(chalk).drum(0, zg, R + 1.4, 0, 0.2, S.Stone); p.c(POOL).drum(0, zg, R, 0.2, 0.24, S.Stone); p.c([0.03, 0.1, 0.11]).drum(0, zg, R - 0.02, 0.24, 0.66, S.Water);
     p.c(chalk).drum(0, zg, 6.2, 0, 0.72, S.Stone); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832 + 0.39; p.drum(Math.cos(a) * 4.7, zg + Math.sin(a) * 4.7, 0.42, 0.72, 5.6, S.Stone, 0.9); } p.drum(0, zg, 5.8, 5.6, 6.4, S.Stone); p.c(c.roof).dome(0, zg, 5.3, 6.4, c.dome, 0.8, 4);
     p.stone(0, zg + 3 + R / 2, 1.5, R / 2 - 1.2, 0, 0.7, chalk); p.stone(0, zg - 3 - R / 2, 1.5, R / 2 - 1.2, 0, 0.7, chalk);
@@ -98,6 +101,7 @@ const lesser: CivicForm = {
       for (const s of [-1, 1]) { const z0 = z, z1 = D - 12 - e * 1.6; trim(p, 'spa.balcony', s * (x1 - 1.4), (z0 + z1) / 2, y, (z1 - z0) / 2, 0.1, 1, s > 0 ? Math.PI / 2 : -Math.PI / 2, [i, back]); }
     }
     for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.2832 + 0.17, R = q.pond + 3 + (i % 3) * 1.6; if (Math.abs(Math.cos(a) * R) > 4) trim(p, i % 3 === 0 ? 'spa.willow' : i % 3 === 1 ? 'spa.lounger' : 'spa.plant', Math.cos(a) * R, q.zp + Math.sin(a) * R, 0.12, 0.8, 0.5, 1, a + Math.PI / 2); }
+    for (const s of [-1, 1]) for (let z = q.zp + q.pond + 6; z < D - 4; z += 7) trim(p, 'spa.lantern', s * 3.4, z, 0.12, 0.3, 0.3, 1.2);
     for (const s of [-1, 1]) for (const e of [-1, 1]) trim(p, 'spa.lantern', s * 3.4, q.zp + e * (q.pond + 3.4), 0.12, 0.3, 0.3, 1.4);
     for (let i = 0; i < 9; i++) { const a = i * 2.4, R = q.pond * (0.5 + 0.4 * ((i * 0.37) % 1)); trim(p, 'spa.lily', Math.cos(a) * R, q.zp + Math.sin(a) * R, 0.67, 0.8, 0.8, 0.1); }
   },

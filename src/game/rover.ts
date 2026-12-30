@@ -388,7 +388,7 @@ export class Rover implements Layer, Mount {
     if (this.tools.hook) return [['X', 'Let go of the cable']];
     // Once somebody has got the hang of it, it stops telling them.
     if (this.held > 40 && this.speed > 3) return [];
-    const list: [string, string][] = [['Shift', 'Rush'], ['Space', 'Jump'], ['C', 'Handbrake'], ['Click', s.tool === 'cutter' ? 'Cut' : s.tool === 'gun' ? 'Shoot' : 'Harpoon'], ['Q', 'Roof tool']]; if (s.tool !== 'winch') list.push(['X', 'Winch']); list.push(['V', 'View']); return list;
+    const list: [string, string][] = [['Shift', 'Rush'], ['Space', 'Jump'], ['C', 'Handbrake'], ['Click', s.tool === 'cutter' ? 'Cut' : s.tool === 'gun' ? 'Shoot' : 'Harpoon'], ['Q', 'Roof tool']]; list.push(['V', 'View']); return list;
   }
 
   // ---- Being looked at

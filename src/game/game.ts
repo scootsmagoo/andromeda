@@ -2873,7 +2873,9 @@ export class Game {
         const door = on.toWorld(V().set(86 * on.side, 2, -4).add(on.offset), V());
         if (Math.abs(on.toLocal(feet, V()).sub(on.offset).x) < 66) marks.push({ key: 'hall', pos: door, label: 'Concourse', sub: 'Shops', kind: 'poi', edge: true });
       }
-      (this.locals.people?.around(feet, 70, 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
+      // In a full street only those within a few steps are pointed at, or the pointers are all one sees.
+      const full = !!this.walker.on.body && !!this.locals.city;
+      (this.locals.people?.around(feet, full ? 8 : 70, full ? 2 : 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
       const passer = this.locals.people?.nearest(feet, 2.8) ?? null;
       const gun = B?.fight?.dropNear(me) ?? -1, box = B?.crateNear(me) ?? -1;
       const own0 = home?.berthed(feet);

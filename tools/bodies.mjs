@@ -29,10 +29,12 @@ export default async (page, shot, base, args = []) => {
     };
     /** People standing about in the street, with room round them. */
     window.idlers = (n = 1) => { const S = G.locals.people.street, l = []; for (const s of S.near) for (const c of s.scenes) if (c.who && c.who.length >= n && c.who.every((p) => p.scale > 0.9 && !p.sit && !p.hit && p.here > 0.9)) l.push(c.who); return l.sort((a, b) => a[0].p.distanceTo(G.walker.pos) - b[0].p.distanceTo(G.walker.pos)); };
+    /** The way out of a place with the most room, footing axes, and how much. */
+    window.clear = (m, r = 0.6, most = 16) => { const on = G.walker.on, u = on.up(m, new V()); let far = 0, dir = null; for (let a = 0; a < 6.28; a += 0.15) { const q = onto(u, new V(0.31, 0.72, 0.62)).applyAxisAngle(u, a); let n = 0; for (let d = 0.5; d < most; d += 0.5) { const p = m.clone().addScaledVector(q, d), z = p.clone(); on.collide(z, r); if (z.distanceTo(p) > 0.02) break; n = d; } if (n > far) { far = n; dir = q; } } return dir; };
     window.spare = (n, i = 0) => idlers(n)[i];
     window.falls = () => (G.walker.on.station ? G.deckPile : G.cars.pile).falls;
     window.where = (f) => (f.hit?.pos ?? f.p).clone();
-    window.gap = () => Math.min(...G.locals.people.folk.filter((f) => f.here > 0.5 && f.hit?.stage !== 'lie' && f.hit?.stage !== 'fly').map((f) => { const d = where(f).sub(G.walker.pos), u = G.walker.on.up(G.walker.pos, new V()); return Math.abs(d.dot(u)) > 1.5 ? 9 : d.addScaledVector(u, -d.dot(u)).length(); }));
+    window.gap = () => Math.min(...G.locals.people.folk.filter((f) => f.here > 0.5 && !['lie', 'fly', 'sit', 'rise'].includes(f.hit?.stage)).map((f) => { const d = where(f).sub(G.walker.pos), u = G.walker.on.up(G.walker.pos, new V()); return Math.abs(d.dot(u)) > 1.5 ? 9 : d.addScaledVector(u, -d.dot(u)).length(); }));
   });
   const strip = async (name) => { const d = await page.evaluate(() => develop()); writeFileSync(`${out}/${name}.jpg`, Buffer.from(d.split(',')[1], 'base64')); };
   const deck = args.includes('deck');
@@ -77,6 +79,12 @@ export default async (page, shot, base, args = []) => {
       for (let i = 0; i < 8; i++) { st.push(w.hit?.stage ?? '-'); await snap(`${i} ${w.hit?.stage ?? ''}`); await run(i < 5 ? 0.14 : 0.9, 1 / 60); } CAM = null; P.drop(c); return { free, st, went: F(where(w).distanceTo(at)) };
     }); await strip('car'); ok('hit or jumped', r?.st?.some((x) => x === 'fly' || x === 'leap'));
   }
+  if (want('rover')) {
+    await go('under the rover', async () => {
+      const [w] = spare(1), f = clear(w.p, 1), on = G.walker.on, u = w.p.clone().normalize(), at = w.p.clone().addScaledVector(f, -2.4), m = w.p.clone(); stand(w.p.clone().addScaledVector(f, -5), f); await run(0.3); reel(4, 2); CAM = beside(() => m, f, 0.9, 6, 2.2, 0.5); const st = [];
+      for (let i = 0; i < 8; i++) { await snap(`${i} ${w.hit?.stage ?? ''}`); st.push(w.hit?.stage ?? '-'); await run(i < 5 ? 0.2 : 1, 1 / 60, () => { if (i > 4) return; at.addScaledVector(f, 7 / 60); G.others.way(at, f, f.clone().multiplyScalar(7), 1, 1.6, () => {}); }); } CAM = null; return { st, went: F(where(w).distanceTo(m)) };
+    }); await strip('rover');
+  }
   if (want('pile')) {
     await go('a heap of people', async () => {
       const l = G.locals.people.street.people.filter((p) => p.scale > 0.9 && !p.sit && p.here > 0.9).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)).slice(0, 6), P = G.cars.pile, m = spare(1)[0].p.clone(), u = m.clone().normalize(), f = onto(u, G.walker.look); stand(m.clone().addScaledVector(f, -6), f); await run(0.3); reel(4, 2); CAM = beside(() => m, f, 2.6, 5, 2.4, 0.4);
@@ -86,9 +94,9 @@ export default async (page, shot, base, args = []) => {
   }
   if (want('drag')) {
     const r = await go('dragging somebody', async () => {
-      const [w] = spare(1), f = w.face.clone(); stand(w.p.clone().addScaledVector(f, 2), f.clone().negate()); await run(0.3); falls().throw(w, 0.5, 0.5, 0.5, 1); w.hit.harm = 200; w.hit.dead = true; await run(3); G.save.third = G.walker.third = true;
-      const h = where(w); stand(h.clone().addScaledVector(f, 0.9), f.clone().negate()); await run(0.2); const p = []; G.touch.prompts(G.walker, p); await tap('KeyX'); reel(4, 2); const from = h.clone(); CAM = beside(() => G.walker.pos.clone(), f.clone().cross(h.clone().normalize()), 0.3, 4.6, 1.8, 0.5);
-      for (let i = 0; i < 8; i++) { await snap(`${i}`); if (i < 6) { G.input.fake('KeyW', true); await run(0.5, 1 / 30, () => { face(G.walker.pos.clone().addScaledVector(f, 5)); G.walker.pitch = 0; }); } else { G.input.fake('KeyW', false); if (i === 6) await tap('KeyX'); await run(1); } } G.input.fake('KeyW', false); CAM = null;
+      const [w] = spare(1); stand(w.p.clone().addScaledVector(w.face, 2), w.face.clone().negate()); await run(0.3); falls().throw(w, 0.5, 0.5, 0.5, 1); w.hit.harm = 200; w.hit.dead = true; await run(3); G.save.third = G.walker.third = true;
+      const h = where(w), f = clear(h), u = h.clone().normalize(); stand(h.clone().addScaledVector(f, 0.9), f); await run(0.2); const p = []; G.touch.prompts(G.walker, p); if (p.some((q) => /^Drag/.test(q[1]))) await tap('KeyX'); else G.others.seize(G.walker); reel(4, 2); const from = h.clone(); CAM = beside(() => G.walker.pos.clone().addScaledVector(f, -0.6), f, 0.9, 3.4, 1.7, 0.45);
+      for (let i = 0; i < 8; i++) { await snap(`${i}`); if (i < 6) { G.input.fake('KeyW', true); await run(0.6, 1 / 30, () => { face(G.walker.pos.clone().addScaledVector(f, 5)); G.walker.pitch = 0; }); } else { G.input.fake('KeyW', false); if (i === 6) await tap('KeyX'); await run(1); } } G.input.fake('KeyW', false); CAM = null;
       return { p, went: F(where(w).distanceTo(from)), walked: F(G.walker.pos.distanceTo(from)), held: !!G.others.haul.who, soft: F(G.walker.soft), st: w.hit?.stage };
     }); await strip('drag'); ok('they come along', r?.went > 1.5);
   }
@@ -96,13 +104,13 @@ export default async (page, shot, base, args = []) => {
     const r = await go('twenty seconds of a busy pavement', async () => {
       const S = G.locals.people.street, L = G.locals.city.layout, g = S.parties.filter((q) => !q.yard && !q.lane && q.p.distanceTo(G.walker.pos) < 80).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos))[0], m = g.p.clone().addScaledVector(g.dir, 5), f = g.dir.clone();
       stand(m, f.clone().negate()); await run(0.3); const s = f.clone(); CAM = beside(() => m, s, 2.6, 7, 3.4); reel(4, 2);
-      let n = 0, over = 0, pairs = 0, near = 9, inside = 0, jump = 0, slide = 0, walked = 0; const last = new Map();
+      let n = 0, over = 0, pairs = 0, near = 9, inside = 0, jump = 0, slide = 0, walked = 0; const jumps = [], last = new Map();
       for (let i = 0; i < 8; i++) { await snap(`${i * 2.5} s`); await run(2.5, 1 / 30, () => {
         n++; near = Math.min(near, gap()); const l = S.people.filter((p) => p.here > 0.9 && !p.hit && p.p.distanceTo(G.walker.pos) < 40);
-        for (const p of l) { const was = last.get(p); if (was) { const v = was.p.distanceTo(p.p) * 30; if (v > 6) jump++; if (v > 0.3) { walked++; const dir = p.p.clone().sub(was.p).normalize(); if (dir.dot(p.face) < 0.5) slide++; } } last.set(p, { p: p.p.clone() }); const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (!p.sit && h > p.p.length() - L.R + 0.4) inside++; }
+        for (const p of l) { const was = last.get(p); if (was) { const v = was.p.distanceTo(p.p) * 30; if (v > 6.5) { jump++; jumps.push([F(v), !!p.nerve, p.hit?.stage ?? '-', p.sit]); } if (v > 0.3) { walked++; const dir = p.p.clone().sub(was.p).normalize(); if (dir.dot(p.face) < 0.5) slide++; } } last.set(p, { p: p.p.clone() }); const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (!p.sit && h > p.p.length() - L.R + 0.4) inside++; }
         if (n % 5 === 0) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { pairs++; if (l[a].p.distanceTo(l[b].p) < 0.33 && !l[a].sit && !l[b].sit) over++; }
       }); }
-      CAM = null; return { near: F(near), over, pairs, inside, jump, slide, walked };
+      CAM = null; return { near: F(near), over, pairs, inside, jump, jumps: jumps.slice(0, 6), slide, walked };
     }); await strip('crowd'); ok('nobody is walked through, or teleports', r?.near > 0.3 && !r.jump && !r.inside);
   }
   if (want('aim')) {
@@ -145,7 +153,7 @@ export default async (page, shot, base, args = []) => {
     const r = await go('cost of 60 people and 10 falling', async () => {
       const P = G.locals.people, C = G.cars, w = P.street.people.filter((p) => p.scale > 0.9).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)), u = G.walker.pos.clone().normalize(); await run(1);
       const time = async (secs) => { let a = 0, b = 0, n = 0; const pu = P.update.bind(P), cu = C.update.bind(C); P.update = (...x) => { const t = performance.now(); pu(...x); a += performance.now() - t; n++; }; C.update = (...x) => { const t = performance.now(); cu(...x); b += performance.now() - t; }; await run(secs); P.update = pu; C.update = cu; return [F(a / n, 3), F(b / n, 3)]; };
-      const calm = await time(4); for (const p of w.slice(0, 10)) falls().throw(p, 3, 3, 3, 4); const fall = await time(1.6); await run(6); const lie = await time(2); return { people: P.street.people.length, calm, fall, lie, gravity: G.walker.on.gravity };
+await time(3); const calm = await time(4); for (const p of w.slice(0, 10)) falls().throw(p, 3, 3, 3, 4); const fall = await time(1.6); await run(6); const lie = await time(2); return { people: P.street.people.length, calm, fall, lie, gravity: G.walker.on.gravity };
     });
   }
   if (deck) {

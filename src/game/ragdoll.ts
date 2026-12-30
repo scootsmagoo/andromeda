@@ -33,6 +33,7 @@ const TALL: [number, number][] = [[R.pelvis, R.neck], [R.hiR, R.knR], [R.knR, R.
 const MIDS: [number, number, number][] = [[R.pelvis, R.neck, 0.085], [R.hiR, R.knR, 0.06], [R.hiL, R.knL, 0.06], [R.knR, R.ftR, 0.045], [R.knL, R.ftL, 0.045]];
 const SAMPLES = RAG + MIDS.length;
 export const STEP = 1 / 90;
+const NONE: readonly number[] = [];
 const HARD = 5;
 
 export interface RagWorld {
@@ -219,6 +220,8 @@ export class Ragdoll {
     p[j]! += d.x * s; p[j + 1]! += d.y * s; p[j + 2]! += d.z * s; p[i]! -= d.x * u; p[i + 1]! -= d.y * u; p[i + 2]! -= d.z * u;
   }
 
+  /** Joints somebody else has hold of, and where they are holding them. */
+  gripped: readonly number[] = NONE; readonly grip = new Float64Array(RAG * 3);
   update(dt: number, world: RagWorld) {
     this.age += dt; this.bump = 0;
     if (this.asleep) return;
@@ -256,6 +259,8 @@ export class Ragdoll {
       p[j]! += x; p[j + 1]! += y - (this.lost[i] ? 0 : fall * (1 - Math.min(1, t * 14))); p[j + 2]! += z;
     }
     for (let it = 0; it < HARD; it++) {
+      // Somebody has hold of them, with two hands and not very well.
+      for (const i of this.gripped) { const j = i * 3, g = this.grip, x = g[j]! - p[j]!, y = g[j + 1]! - p[j + 1]!, z = g[j + 2]! - p[j + 2]!, l = Math.sqrt(x * x + y * y + z * z), m = l > 1e-5 ? Math.min(l * 0.5, 0.012) / l : 0; p[j]! += x * m; p[j + 1]! += y * m; p[j + 2]! += z * m; }
       if (this.hold) for (let a = 0; a < RAG; a++) for (let b = a + 1; b < RAG; b++) this.tie(a, b, this.hold[a * RAG + b]!, 0.6);
       else if (it % 2 === 0) {
         for (let c = 0; c < GRISTLE.length; c++) { const g = GRISTLE[c]!; this.tie(g[0], g[1], this.soft[c]!, g[2] * 1.3); }

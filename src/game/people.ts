@@ -17,6 +17,7 @@ import type { Limb } from './gore';
 import type { Footing } from './footing';
 import { covered, gesture } from './nerves';
 import { keeperAt, type Keeper } from './keepers';
+import { Press } from './steer';
 import { StreetLife } from './streetlife';
 
 /** A free stretch to walk: footing axes. */
@@ -34,7 +35,7 @@ export interface Company {
   /** How likely somebody is to be standing at their post here, 0 to 1. */
   posted(p: THREE.Vector3): number;
 }
-interface Soul extends Folk { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; h: number; look: number; live: boolean; /** Place in the crowd. */ slot: number; /** Drawn by somebody else, in armour. */ plated: boolean; /** Seconds of fright left, and what of. */ fear: number; from: THREE.Vector3 }
+interface Soul extends Folk { /** Number on the roster, or -1. */ who: number; path: Path; at: number; way: number; pace: number; want: number; /** Chance of standing still. */ idle: number; till: number; h: number; look: number; live: boolean; /** Place in the crowd. */ slot: number; /** Drawn by somebody else, in armour. */ plated: boolean; /** Seconds of fright left, and what of. */ fear: number; from: THREE.Vector3; /** Metres to the right of their path, to let somebody by. */ side?: number }
 /** Somebody behind a counter. They keep the first slots in the crowd. */
 interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number; folk?: Folk; /** Nobody is near enough to see what becomes of them. */ far?: boolean; /** Seconds of fright left. */ fear?: number }
 /** Somebody waiting about by the counters for the player in particular. */
@@ -148,6 +149,7 @@ export class People {
     if (h.gone) D.scale![i] = 0;
   }
   private props: Props | null = null;
+  private press = new Press();
   private lie: Ground = { up: new THREE.Vector3(0, 1, 0), gravity: 9.8, alt: (p) => { lo.copy(p).add(this.anchor); return this.on.height(lo) - this.on.floor(lo); } };
 
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
@@ -294,6 +296,10 @@ export class People {
     let n = this.clerks.length;
     this.turn++;
     this.serve(dt, f);
+    if (!this.street && this.souls.length) {
+      const P = this.press; P.begin(f, this.on.up(f, up)); P.add(-1, -1, f, up, 0, 0.32);
+      for (const s of this.souls) if (s.here && Math.abs(this.on.height(s.p) - this.on.height(f)) < 2) P.add(s.slot, s.slot, s.hit ? s.hit.pos : s.p, s.face, s.hit ? 0 : s.pace, 0.27);
+    }
     this.souls.forEach((s, j) => {
       const i = j + this.kept;
       s.here = s.live && s.h > -Infinity ? 1 : 0;
@@ -330,8 +336,13 @@ export class People {
       if (!s.live || s.h === -Infinity) return;
       this.on.setHeight(tmp, s.h);
       this.on.up(tmp, up);
-      s.p.copy(tmp);
       dir.copy(s.path.dir).multiplyScalar(s.way);
+      if (near < 40 && !s.path.post) {
+        // To one side for whoever is coming, and back again. The side stays the same side of the path when they turn round.
+        side.copy(s.path.dir).cross(up).normalize(); s.side = (s.side ?? 0) + ((s.pace > 0.1 ? this.press.dodge(s.slot, dir, side, s.pace) * 0.75 : s.side ?? 0) - (s.side ?? 0)) * damp(3, dt);
+        if (Math.abs(s.side) > 0.01) { tmp.addScaledVector(side, s.side); this.on.collide(tmp, 0.3); }
+      }
+      s.p.copy(tmp);
       if (s.look > 0.01 && cower === null) dir.lerp(aim.copy(f).sub(tmp).normalize(), s.look);
       dir.addScaledVector(up, -dir.dot(up));
       if (dir.lengthSq() > 1e-6) {

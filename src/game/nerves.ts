@@ -34,7 +34,7 @@ export function covered(gun: { p: THREE.Vector3; d: THREE.Vector3 } | null, at: 
 }
 
 export class Nerves {
-  private bang = 0; private at = V(); private r = 0; private t = 1e9;
+  private turns = 0; private bang = 0; private at = V(); private r = 0; private t = 1e9;
   /** What the player is pointing, if anything, planet axes. */
   gun: { p: THREE.Vector3; d: THREE.Vector3 } | null = null;
   /** Running people fall over things. */
@@ -72,6 +72,7 @@ export class Nerves {
     if (near) { const k = this.press.dodge(p.slot, dir, d.copy(dir).cross(up), p.speed); if (k) dir.addScaledVector(d, k * 0.6).normalize(); }
     p.p.addScaledVector(dir, p.speed * dt);
     if (near) { this.press.part(p.slot, p.p, 1.5 * dt); this.on.collide(p.p, 0.32); if (was.distanceToSquared(p.p) < (p.speed * dt * 0.45) ** 2) { if ((n.stuck += dt) > 0.35) n.stuck = -0.9; } else if (n.stuck > 0) n.stuck = 0; }
+    else if ((this.turns++ & 3) === 0) this.on.collide(p.p, 0.32);
     const l = n.trail[n.trail.length - 1];
     if (n.mood !== 'back' && n.trail.length < 60 && (!l || l.distanceToSquared(p.p) > 4)) n.trail.push(p.p.clone());
     this.face(p, dir, dt, 9);
@@ -94,6 +95,8 @@ export class Nerves {
   /** `near` is whether anybody could see. True if their nerves have them, and nothing else should. `home`: they go back to where they were, and are done when they are there. */
   step(p: Nervous, dt: number, turn: number, near: boolean, home: boolean): boolean {
     let n = p.nerve ?? null;
+    // Most of the time, most people are fine.
+    if (!n && this.t > 0.5 && !(near && this.gun)) return false;
     if (p.hit && p.hit.stage !== 'back') { if (n && n.mood === 'help') p.nerve = null; return !!n; }
     this.on.up(p.p, up);
     const small = p.scale < 0.8, still = !!p.sit || !!p.plays;

@@ -1403,7 +1403,7 @@ export class Game {
     if (!m) return;
     if (m.station) this.hud.announce(m.name, this.mode === 'helm' ? m.kind : `${m.kind}. Press L to dock.`);
     else if (m.spot) this.hud.announce(m.name, m.kind);
-    else if (m.city) this.hud.announce(m.name, `${m.kind}, ${m.body.def.name}`);
+    else if (m.city) this.hud.announce(m.name, this.locals.portOf(m) ? knownFor(m.city).line : `${m.kind}, ${m.body.def.name}`);
     else this.hud.announce(m.name, m.kind);
     this.audio.discover();
     this.persist();

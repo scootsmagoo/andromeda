@@ -31,7 +31,7 @@ function great(o: Block, rng: Rng, T: Taste) {
   along(h.x0, w.x - 5, zb, 0, h.t); along(w.x + 5, h.x1, zb, 0, h.t); along(w.x - 5, w.x + 5, zb, 8, h.t);
   for (const e of [h.x0 + 1, h.x1 - 1]) p.box(e, h.z, 1, h.hz - 2, 0, h.t, wall);
   // Buttresses, and columns for the crane inside.
-  for (let x = h.x0 + 1.4; x <= h.x1 - 1; x += (hx * 2 - 2.8) / 12) { if (Math.abs(x - q.x) > q.half + 0.5) p.box(x, zf + 1.4, 0.9, 0.7, 0, h.t, S.Solid); if (Math.abs(x - w.x) > 6) p.box(x, zb + 2, 0.55, 0.7, 0, 14.4, S.Metal); if (Math.abs(x - q.x) > q.half) p.box(x, zf - 2, 0.55, 0.7, 0, 14.4, S.Metal); }
+  for (let x = h.x0 + 1.4; x <= h.x1 - 1; x += (hx * 2 - 2.8) / 12) { if (Math.abs(x - q.x) > q.half + 0.5 && Math.abs(x - w.x + w.W * 0.45) > 4.6) p.box(x, zf + 1.4, 0.9, 0.7, 0, h.t, S.Solid); if (Math.abs(x - w.x) > 6) p.box(x, zb + 2, 0.55, 0.7, 0, 14.4, S.Metal); if (Math.abs(x - q.x) > q.half) p.box(x, zf - 2, 0.55, 0.7, 0, 14.4, S.Metal); }
   for (const e of [-1, 1]) p.box(q.x + e * (q.half + 1.6), zf + 0.6, 2, 2, 0, h.t + 4, S.Solid); p.box(q.x, zf + 0.6, q.half + 3.6, 1.6, q.h, q.h + 1.8, S.Solid);
   p.box(cx, h.z, hx + 0.6, h.hz + 0.6, h.t, h.t + 0.9, S.Metal);
   p.next(); for (const m of w.moulds) p.box(m.x, m.z, MOULD.hx, MOULD.hz, 0, MOULD.t, S.Solid);

@@ -72,7 +72,7 @@ export class Station implements Room {
     if (c.armed.drawn || this.shot > 0) { this.shot -= dt; if (c.armed.drawn) this.shot = 5; return false; }
     g.look.drawn *= Math.exp(-dt * 5); g.look.aim *= Math.exp(-dt * 5);
     if (d < 1.5 && f.sees(g)) { f.halt(g); f.face(g, me, dt, 9); this.grip += dt; if (this.grip > 1.1) { this.grip = 0; c.shout(g.name, 'Right. Back in you go.'); this.o.caught(); } return true; }
-    this.grip = Math.max(0, this.grip - dt * 0.4);
+    this.grip = Math.max(0, this.grip - dt * 0.12);
     // Only when they have moved: a new way round starts at the nearest corner, which may be the one just passed.
     const last = this.after.get(g); if (!f.going(g) || !last || last.distanceTo(me) > 0.8) { this.after.set(g, me.clone()); f.send(g, me.clone(), g.id ? 4.3 : 3.2); }
     return true;

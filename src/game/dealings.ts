@@ -20,6 +20,7 @@ import type { Losses } from '../universe/lost';
 import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
+import type { LawSave } from './law';
 
 /** What is bolted to one ship. */
 export interface Fitout {
@@ -90,6 +91,8 @@ export interface Purse {
   field: FieldSave;
   /** The rover, and where it was left: see universe/rover.ts. Older games have none until it is asked for. */
   rover?: RoverSave;
+  /** Warrants out for the player, by town, and what an evidence locker has of theirs. Older games have none. */
+  law?: LawSave;
   /** What has been typed into the console and left on. */
   cheats: CheatState;
 }

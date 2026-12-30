@@ -66,6 +66,7 @@ export interface Layer {
   /** The player pressed F. Returns a few words if there was something to say. */
   scan?(feet: V3): string | null;
   /** Keys of its own to mention while on foot. */ prompts?(): [string, string][];
+  /** What to do next, if this has the player in the middle of something. */ goal?(): { title: string; step: string } | null;
 }
 /** One site, built. It exists while the player is within reach of it and is thrown away after, so what matters goes in `c.done`. */
 export interface Place extends Layer { readonly site: Site }
@@ -279,6 +280,7 @@ export class Field {
 
   collide(p: V3, r: number) { for (const l of this.all()) l.collide?.(p, r); }
   prompts(): [string, string][] { return this.inside ? [] : this.layers.flatMap((l) => l.prompts?.() ?? []); }
+  goal() { for (const l of this.layers) { const g = l.goal?.(); if (g) return g; } return null; }
   floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }

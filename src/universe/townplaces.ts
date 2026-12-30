@@ -1,0 +1,28 @@
+import type { Vec3 } from '../core/math';
+import { PURPOSES } from './character';
+import { roadHalf, type CityLayout } from './citylayout';
+import type { TownPlace } from './enclave-life';
+import { PEOPLES } from './peoples';
+import type { Scheme } from './zoning';
+
+/** What each public building is, for a list. */
+export const civicName = (s: Scheme, k: keyof Scheme['civic']): readonly [string, string] => k === 'great' ? [PURPOSES[s.purpose].great, PURPOSES[s.purpose].label] : k === 'lesser' ? [PURPOSES[s.purpose].lesser, PURPOSES[s.purpose].label] : k === 'hub' ? ['Central station', 'All lines'] : ['Police station', 'The law'];
+const kept = new WeakMap<Scheme, TownPlace[]>();
+
+/** The peoples' quarters and public buildings of the town, or of the district of a city world, at an address. */
+export function placesAt(L: CityLayout, dir: { x: number; y: number; z: number }): TownPlace[] {
+  if (L.empty) return [];
+  const l = Math.hypot(dir.x, dir.y, dir.z), q = L.toCell(dir.x / l, dir.y / l, dir.z / l), b = L.world ? null : L.terrain.cityAt(dir.x / l, dir.y / l, dir.z / l, 1.15);
+  if (!L.world && !b) return [];
+  const s = L.scheme({ face: b ? L.plan(b).face : q.face, cx: q.cx, cy: q.cy, site: b }), had = kept.get(s);
+  if (had) return had;
+  const out: TownPlace[] = [], add = (kind: TownPlace['kind'], name: string, sub: string, face: number, cx: number, cy: number, more: Partial<TownPlace> = {}) => {
+    const o = L.fetch(face, cx, cy); if (!o) return;
+    // Out on the pavement at the middle of one side, clear of the road.
+    out.push({ key: `${face}-${cx}-${cy}`, kind, name, sub, dir: L.at(o, 0, 0, [0, 0, 0]) as Vec3, step: L.at(o, 0, kind === 'civic' ? o.lv / 2 - roadHalf(o.cy + 1) - 1.6 : -o.lv / 2 + roadHalf(o.cy) + 1.6, [0, 0, 0]) as Vec3, site: b, ...more });
+  };
+  for (const e of s.enclaves) add('enclave', e.name, `${PEOPLES[e.people].of} quarter`, e.face, e.cx, e.cy, { people: e.people, r: e.r });
+  for (const k of ['great', 'lesser', 'hub', 'precinct'] as const) { const p = s.civic[k]; if (p) add('civic', ...civicName(s, k), s.face, p[0], p[1]); }
+  kept.set(s, out);
+  return out;
+}

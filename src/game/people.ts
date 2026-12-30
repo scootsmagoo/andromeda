@@ -43,9 +43,9 @@ interface Soul extends Folk { /** Number on the roster, or -1. */ who: number; p
 /** Somebody behind a counter. They keep the first slots in the crowd. */
 interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; face: THREE.Vector3; look: number; folk?: Folk; /** Nobody is near enough to see what becomes of them. */ far?: boolean; /** Seconds of fright left. */ fear?: number }
 /** Somebody waiting about by the counters for the player in particular. */
-export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number }
+export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number; /** For those who were put there by a layer of the outdoors: what talking to them does. */ meet?(): void }
 /** Slots kept for them, and how close a customer has to be before they look up. */
-const CLERKS = 10, REGULARS = 22, NOTICE = 6.5;
+const CLERKS = 10, REGULARS = 22, HOSTED = 16, NOTICE = 6.5;
 /** What they wear to work: linear cloth, and which body it goes on. Bodies are the crowd's: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot. */
 const DRESS: Record<KeeperRole, { cloth: readonly [number, number, number]; cast: readonly number[] }> = {
   market: { cloth: [0.25, 0.1, 0.04], cast: [0, 3, 4] }, work: { cloth: [0.07, 0.13, 0.2], cast: [0, 5, 3] }, hunt: { cloth: [0.13, 0.035, 0.035], cast: [0, 2, 4] },
@@ -92,7 +92,7 @@ export class People {
    * `posts` are counters with a keeper each, who are the same people for the same `house`.
    */
   constructor(world: World, private on: Footing, private faction: number, private find: (p: THREE.Vector3) => Path[], private max: number, seed: number, private company: Company | null = null, private posts: readonly Post<THREE.Vector3>[] | null = null, private house = seed, private guests: readonly Guest[] = [], /** People with a place of their own in town. The list may change as the player goes about. */ private regulars: Guest[] | null = null, /** Streets with a life of their own, in place of strolling to and fro. */ town: CityLayout | null = null) {
-    const slots = max + (this.kept = (posts ? CLERKS : 0) + (regulars ? REGULARS : 0));
+    const slots = max + (this.kept = (posts ? CLERKS : 0) + (regulars ? REGULARS + HOSTED : 0));
     this.rng = new Rng(seed);
     this.parent = on.body ? on.body.group : world.scene;
     this.parent.add(this.group);
@@ -156,9 +156,14 @@ export class People {
   private press = new Press();
   private lie: Ground = { up: new THREE.Vector3(0, 1, 0), gravity: 9.8, alt: (p) => { lo.copy(p).add(this.anchor); return this.on.height(lo) - this.on.floor(lo); } };
 
+  private hosted = new Map<unknown, readonly Guest[]>(); private stale = false;
+  /** People a layer of the outdoors has standing about somewhere, or none any more. Each needs a `post`. */
+  host(who: unknown, list: readonly Guest[] | null) { if (list) this.hosted.set(who, list); else if (!this.hosted.delete(who)) return; this.stale = true; }
+  /** What has been done to one of the guests, if anything. */
+  felt(id: string): Fall | null { return this.clerks.find((c) => c.guest?.id === id)?.folk?.hit ?? null; }
   /** Puts a keeper at every post. A deck still being built has none yet, so this is asked again later. */
   private open() {
-    const D = this.data;
+    const D = this.data, was = this.clerks;
     this.clerks = (this.posts ?? []).slice(0, CLERKS).map((post, i): Clerk => {
       const who = keeperAt(hash32(this.house, 0x5e11, 'market work hunt yard arms groups'.indexOf(post.role)), post.role, this.faction), d = DRESS[post.role], cast = d.cast[hash32(who.seed, 3) % d.cast.length]!;
       D.seed[i] = who.seed;
@@ -180,7 +185,7 @@ export class People {
       D.trim!.set(g.look.trim, i * 3);
       this.clerks.push({ who: null, guest: g, post: { pos: at, face: p.face.clone(), front: at }, face: p.face.clone(), look: 0 });
     });
-    for (const g of (this.regulars ?? []).slice(0, this.kept - this.clerks.length)) {
+    for (const g of [...(this.regulars ?? []).slice(0, REGULARS), ...[...this.hosted.values()].flat()].slice(0, this.kept - this.clerks.length)) {
       const i = this.clerks.length;
       D.seed[i] = g.look.seed;
       D.cast![i] = g.look.cast;
@@ -188,12 +193,14 @@ export class People {
       D.trim!.set(g.look.trim, i * 3);
       this.clerks.push({ who: null, guest: g, post: g.post!, face: g.post!.face.clone(), look: 0 });
     }
+    // Whoever was here already is the same person, fallen over or not.
+    this.clerks.forEach((c, i) => { const w = c.guest && was.find((q) => q.guest?.id === c.guest!.id); if (w) { c.folk = w.folk; c.face = w.face; c.look = w.look; c.fear = w.fear; } if (was[i]?.guest && was[i]!.guest!.id !== c.guest?.id) this.crowd.clean(i); });
     // Empty slots are nobody at all.
     for (let i = this.clerks.length; i < this.kept; i++) D.scale![i] = 0;
   }
   private serve(dt: number, f: THREE.Vector3) {
     const here = (this.posts?.length ?? 0) + (this.regulars?.length ?? 0) * 100;
-    if (this.kept && this.opened !== here) { this.opened = here; this.open(); }
+    if (this.kept && (this.opened !== here || this.stale)) { this.opened = here; this.stale = false; this.open(); }
     const D = this.data;
     this.clerks.forEach((c, i) => {
       const { pos, face } = c.post, d = pos.distanceTo(f), up = this.on.up(pos, upv);

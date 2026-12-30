@@ -57,7 +57,7 @@ export class Taming {
     if (!near) { if (m.nerve > 0) { m.nerve = Math.max(0, m.nerve - dt * 0.2); if (m.nerve === 0) w.hold(null); } if (gap > shy * 2.2) w.hold(null); return; }
     const side = t1.crossVectors(up, fc).dot(to), turn = Math.atan2(side, front), look = clamp(turn, -1.1, 1.1);
     if (m.bluffs > 0 && w.hp > 0.5) { this.bluff(dt, c, w, m, gap, look, shy); return; }
-    m.nerve = nerveAfter(m.nerve, dt, { d: gap, shy, speed: this.speed, front, armed, bond: m.bond, jumpy: w.calm ? 0.35 : w.up ? 1.3 : 1 });
+    m.nerve = nerveAfter(m.nerve, dt, { d: gap, shy, speed: this.speed, front, armed, bond: m.bond, jumpy: (w.calm ? 0.35 : w.up ? 1.3 : 1) * scent.k });
     if (w.calm) m.nerve = Math.min(m.nerve, 0.94);
     // Behind it, and close, and it did not know.
     if (front < -0.55 && gap < 1.7 && m.kick < 0 && m.bond < 0.75 && m.nerve > 0.22) { m.kick = 5; m.nerve = Math.min(0.9, m.nerve + 0.2); c.shove(V().copy(to).multiplyScalar(6.5).addScaledVector(up, 4.4), 0.7); c.hurt(3); c.audio.steed('stamp', 1, w.size, w.seed); c.audio.steed('snort', 1, w.size, w.seed); c.say('It kicked you', 'Come up from the front, not from behind.'); return; }
@@ -180,3 +180,6 @@ export class Taming {
   dispose() { this.drop(); }
 }
 const specSeed = (w: Wild) => (w.build.kind === 'ground' ? w.build.spec.seed : w.build.spec.shape.span * 1e6) | 0;
+
+/** How much animals mind the player, against how much they usually do. A meal in the right part of town sees to it: towns/enclave-boosts.ts. */
+export const scent = { k: 1 };

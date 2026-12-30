@@ -12,7 +12,7 @@ import { CitySigns } from './citysigns';
 import type { TreeSpot } from './citytrees';
 import type { LitUniforms } from './lit';
 import { Mat, Soup, streetMaterial } from './streetkit';
-import { across, bustle, fireEscape, hangingSign, lane, let_, quiet, tallSign } from './fronts';
+import { across, bustle, fireEscape, hangingSign, lane, let_, quiet, tallSign, tankside } from './fronts';
 import { rooftop } from './rooftops';
 import { lampId, thingId } from '../universe/kerbs';
 import { FITS } from './fits';
@@ -156,6 +156,7 @@ export class CityStreet {
     for (const v of o.vols) {
       if (v.whole || v.site || v.bare || v.skin >= Skin.Scales || (v.skin !== Skin.Shop && dressed(o))) continue;
       if (v.skin === Skin.Metal || v.skin === Skin.Solid || v.skin === Skin.Crystal || v.skin === Skin.Green || v.skin === Skin.Water || v.skin === Skin.Hedge || v.skin === Skin.Wood || v.skin === Skin.Cloth || v.skin === Skin.Board || v.skin === Skin.Lamp) {
+        if (v.skin === Skin.Metal && v.b <= 0 && v.n > 6 && v.hx > 3 && v.t > 5 && v.taper > 0.9) { d.r = new Rng(v.seed ^ 0x7a); tankside(d, v, (t) => { const X = v.x + Math.cos(t) * v.hx, Z = v.z + Math.sin(t) * v.hz; at(X, Z, Math.atan2(-Math.cos(t), Math.sin(t)), ground(X, Z)); }); yield; }
         // Spires have plinths: people still trade at their feet.
         if (!(v.skin === Skin.Solid && v.b <= 0 && v.t < 2 && v.hx > 9 && o.kind === 'built')) continue;
         yield* this.plinth(o, v, d, at, ground);

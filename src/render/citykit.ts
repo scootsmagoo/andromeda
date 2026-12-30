@@ -244,7 +244,7 @@ void skinBody(vec3 vp, vec3 N) {
     float deep = pow(0.5 + 0.5 * sin(y * 0.021 + seed * 40.0 + d0.r * 3.0 - uClock * 0.05), 3.0), rim = pow(1.0 - abs(dot(V, N)), 3.0);
     gAlb = mix(vT.rgb, vec3(0.5, 0.52, 0.6), 0.35) * 0.5 * grain * ao; gMe = 0.5; gRo = mix(0.27 + 0.12 * a, 0.36, lod);
     gN = normalize(N + (T * (a - 0.5) + up * (h1(id + 9.0, seed) - 0.5)) * 0.09 * (1.0 - lod));
-    vec2 sg = vec2(u / 1.7, y / 3.6); float seeds = rooms(floor(sg), seed, 0.16, max(0.0, log2(fp / 0.9))) * mix(cbox(fract(sg) - 0.5, vec2(0.27, 0.32), fw / vec2(1.7, 3.6)), 0.35, smoothstep(0.5, 1.5, fp));
+    vec2 sg = vec2(u / 1.7, y / 3.6); float seeds = rooms(floor(sg), seed, mix(0.16, 0.04 + 0.36 * awake(false), night), max(0.0, log2(fp / 0.9))) * mix(cbox(fract(sg) - 0.5, vec2(0.27, 0.32), fw / vec2(1.7, 3.6)), 0.35, smoothstep(0.5, 1.5, fp));
     float face = max(-dot(V, N), 0.1); vec2 ray = vec2(dot(V, T), dot(V, up)) / face; float close_ = 1.0 - smoothstep(0.06, 0.25, fp);
     if (vG.z < 3.0 && y - vG.z < 4.6 && vF.z > 1.9 && H > 12.0) {
       // Its foot is hollowed out for trade.
@@ -255,10 +255,10 @@ void skinBody(vec3 vp, vec3 N) {
     vec2 uv = vec2(u, y); float v1 = texture2D(uDetail, (uv + ray * 0.7) / vec2(7.0, 15.0) + a).r, v2 = texture2D(uDetail, (uv + ray * 2.4) / vec2(12.0, 23.0) + a * 3.0).r, vein = 0.55 * smoothstep(0.05, 0.0, abs(v1 - 0.5)) * smoothstep(0.35, 0.6, v2) + 0.4 * smoothstep(0.1, 0.0, abs(v2 - 0.52)), cloud_ = smoothstep(0.45, 0.75, v2);
     gAlb *= 1.0 + close_ * (0.9 * vein + 0.7 * cloud_ - 0.35); gMe = 0.25;
     // Rooms are bubbles in it: round headed, set deep, a lamp in each.
-    vec2 cp = (fract(sg) - 0.5) * vec2(1.7, 3.6), ch = vec2(0.5, 1.15); float inh = hole(cp, ch, 1.0, fw) * step(0.45, h1(floor(sg) + 70.0, seed)) * close_, deepIn = hole(cp + ray * 0.45, ch, 1.0, fw), home = rooms(floor(sg), seed, 0.35, 0.0); vec2 lp = cp + ray * 1.3 - vec2(0.0, 0.45); float ld = length(lp);
-    vec3 warm = mix(uCLight, vec3(1.0, 0.66, 0.36), 0.55 + 0.4 * a), in_ = warm * ((0.16 + 0.4 * exp(-ld * ld * 1.6)) * deepIn + 1.8 * disc(lp, 0.11, fp + 0.01)) + vec3(0.03, 0.025, 0.04); gAlb = mix(gAlb, mix(vT.rgb * 0.4 * ao, vec3(0.02), deepIn), inh); gMe = mix(gMe, 0.0, inh); seeds *= 1.0 - close_;
+    vec2 cp = (fract(sg) - 0.5) * vec2(1.7, 3.6), ch = vec2(0.5, 1.15); float inh = hole(cp, ch, 1.0, fw) * step(0.45, h1(floor(sg) + 70.0, seed)) * close_, deepIn = hole(cp + ray * 0.45, ch, 1.0, fw), home = rooms(floor(sg), seed, mix(0.35, awake(true), night), 0.0); vec2 lp = cp + ray * 1.3 - vec2(0.0, 0.45); float ld = length(lp);
+    vec3 hd = hood(); hd *= hd; vec3 warm = mix(mix(uCLight, vec3(1.0, 0.66, 0.36), 0.55 + 0.4 * a), hd, 0.35 * night), in_ = warm * ((0.16 + 0.4 * exp(-ld * ld * 1.6)) * deepIn + 1.8 * disc(lp, 0.11, fp + 0.01)) + vec3(0.03, 0.025, 0.04); gAlb = mix(gAlb, mix(vT.rgb * 0.4 * ao, vec3(0.02), deepIn), inh); gMe = mix(gMe, 0.0, inh); seeds *= 1.0 - close_;
     float F = 0.1 + 0.9 * pow(1.0 - clamp(-dot(V, gN), 0.0, 1.0), 5.0);
-    gEmit = uCLight * (crack * (0.04 + 0.3 * deep) + 0.07 * deep * grain + rim * 0.05 + seeds * 0.9 + close_ * vein * (0.02 + 0.16 * deep) * (1.0 - inh)) * mix(0.1, 1.0, night) + inh * in_ * (0.25 + 0.75 * home) * mix(0.5, 1.0, night);
+    gEmit = hd * seeds * mix(0.1, 1.1, night) + uCLight * (crack * (0.04 + 0.3 * deep) + 0.07 * deep * grain + rim * 0.05 + close_ * vein * (0.02 + 0.16 * deep) * (1.0 - inh)) * mix(0.1, 1.0, night) + inh * in_ * (0.25 + 0.75 * home) * mix(0.5, 1.0, night);
     gEmit += F * mix(vec3(1.0), vT.rgb * 1.5 + 0.2, 0.5) * mirror(reflect(V, gN), vp, u, y, seed, fp, dist, T, up, N, gDay); gRef = 0.15; return;
   }
 

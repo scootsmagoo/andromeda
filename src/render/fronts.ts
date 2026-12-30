@@ -114,3 +114,14 @@ export function quiet(d: Draw, w: number, style: string) {
   const k = d.r.next(), hard = d.look.temper === 'works' || d.look.temper === 'neon' || style === 'clean';
   if (k < (hard ? 0.3 : 0.5)) stoop(d, w); else if (k < (hard ? 0.4 : 0.72)) forecourt(d, w); else if (k < 0.86) { plant(d, 0, 2.3); pipe(d, 0.9, 4.2); } else d.wallThings(w);
 }
+
+/** Round a tank or a silo: a caged ladder, a pipe that comes down and goes off somewhere, and lamps low enough to walk by. `to` stands the frame against its side at an angle. */
+export function tankside(d: Draw, v: Vol, to: (a: number) => void) {
+  const { g, r, box, warm } = d, n = Math.max(3, Math.min(8, Math.round(v.hx / 2.2))), top = Math.min(v.t, 26);
+  for (let i = 0; i < n; i++) {
+    to((i / n) * 6.2832); d.metal(); g.rod(0, 3.6, -0.1, 0, 3.7, 0.55, 0.03, 0.03, 3); g.use(Mat.Lamp, warm, warm, 7); g.bulb(0, 3.6, 0.55, 0.1); g.glow(0, 3.5, 0.9, warm, 10, 10);
+    if (i === 0) { d.metal(); for (const s of [-0.22, 0.22]) g.rod(s, 0.3, 0.16, s, top, 0.16, 0.025, 0.025, 3); g.use(Mat.Rail, d.steel, d.steel, 5); g.quad(0.3, 2.4, 0.16, 0.3, top, 0.16, 0.3, top, 0.75, 0.3, 2.4, 0.75); g.quad(-0.3, 2.4, 0.16, -0.3, top, 0.16, -0.3, top, 0.75, -0.3, 2.4, 0.75); }
+    else if (i % 3 === 1) { d.metal(d.brass); g.bend([[0.8, Math.min(top, 9), -0.2], [0.8, Math.min(top, 9), 0.35], [0.8, 0.45, 0.35], [2.2, 0.45, 0.5]], 0.13, 0.13, 6); box(0.8, 0.35, 0.24, 0.24, 1.1, 1.5, Skin.Metal, k3(d.cloth(), 0.6), 8); if (r.chance(0.5)) breath(d, -0.8, 2.6); }
+    else if (i % 3 === 2) { plant(d, 0.9, 0.2); }
+  }
+}

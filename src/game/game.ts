@@ -92,6 +92,7 @@ import { MOON } from '../render/battlemoon';
 import { reckon, restoreAll } from '../universe/lost';
 import { Trouble } from './trouble';
 import { sea } from './swimming';
+import { ahead, turnedTo } from './nearest';
 import { Walker } from './walker';
 import { Wayfinder } from './wayfind';
 
@@ -2105,6 +2106,8 @@ export class Game {
     if (this.cars.at) return this.stepDrive(dt, talking);
     if (this.mount) return this.stepRide(dt, talking, this.mount);
     this.lift = w.on.body ? this.cars.near(w.pos, this.locals.city) : null;
+    // Traffic going by behind one's back is no offer of a lift.
+    if (this.lift?.moving && ahead(w, (this.lift.car ?? this.lift.ride!).pos) < 0.4) this.lift = null;
     this.cars.update(dt, this.time, null, w.on, this.locals.city, w.pos);
     this.road.update(dt);
     const k = 0.0021 * this.save.look * (A.drawn && A.fight ? A.fight.steady : 1), aiming = A.drawn && (A.fight?.ads ?? 0) > 0.4;
@@ -2197,7 +2200,8 @@ export class Game {
         if (lift.to) return this.ride(lift.to);
         this.liftOpen = !this.liftOpen;
         this.audio.blip();
-      } else if (this.field.act) this.field.use();
+      } else if (who && door > 5 && this.addressed(w, who.pos)) this.chat(who.id);
+      else if (this.field.act) this.field.use();
       else if (this.touch.act) this.touch.use();
       else if (stone && stone.dist < 32 && door > 8) this.readStone(stone.id);
       else if (this.lift && (!who || this.lift.moving || door < 5)) this.getIn();
@@ -2346,6 +2350,8 @@ export class Game {
   /** On foot somewhere in the command ship. */
   private get aboard() { return !!this.command.ship && this.walker?.on.station === this.command.ship; }
   /** Metres to the foot of the ship's stair, or to its side, so nobody has to go looking for the stair. */
+  /** Whether the passer-by in front is who E is about, and not what else is near. */
+  private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; return (!!a || !!this.lift) && turnedTo(w, who, a?.pos ?? null); }
   private doorway(feet: THREE.Vector3) {
     // Corridors are tight: a couple of metres from the lock, not from the ship.
     if (this.gate && this.walker) return this.walker.pos.distanceTo(this.gate) * (this.walker.on.station === this.boarding.deck || this.saga.vault?.inside ? 4.5 : 1.8);
@@ -2868,7 +2874,10 @@ export class Game {
         const door = on.toWorld(V().set(86 * on.side, 2, -4).add(on.offset), V());
         if (Math.abs(on.toLocal(feet, V()).sub(on.offset).x) < 66) marks.push({ key: 'hall', pos: door, label: 'Concourse', sub: 'Shops', kind: 'poi', edge: true });
       }
-      (this.locals.people?.around(feet, 70, 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
+      // In a full street only those within a few steps are pointed at, or the pointers are all one sees.
+      const full = !!this.walker.on.body && !!this.locals.city;
+      (this.locals.people?.around(feet, full ? 8 : 70, full ? 2 : 6) ?? []).forEach((pos, k) => marks.push({ key: `who${k}`, pos, label: '', sub: '', kind: 'person' }));
+      const passer = this.locals.people?.nearest(feet, 2.8) ?? null;
       const gun = B?.fight?.dropNear(me) ?? -1, box = B?.crateNear(me) ?? -1;
       const own0 = home?.berthed(feet);
       if (home?.atChair(feet) || home?.atThrone(feet)) prompts.push(['E', home.atChair(feet) ? 'Take the helm' : 'Sit on the throne'], ...(this.save.purse.flag?.moon ? [['C', 'Give orders'] as [string, string]] : []));
@@ -2879,6 +2888,7 @@ export class Game {
       else if (guest && (!keeper || guest.d < 1.7)) prompts.push(['E', `Talk to ${guest.guest.name}`]);
       else if (keeper) prompts.push(['E', `Talk to ${keeper.name}`]);
       else if (lift) prompts.push(['E', lift.to ? `Lift to ${lift.to.name}` : this.liftOpen ? 'Close' : 'Call the lift']);
+      else if (door > 5 && passer && this.addressed(this.walker, passer.pos)) prompts.push(['E', 'Talk']);
       else if (this.field.act) prompts.push([this.field.act.hold ? 'Hold E' : 'E', this.field.act.off ? `${this.field.act.label} (${this.field.act.off})` : this.field.act.label]);
       else if (this.touch.act) prompts.push(['E', this.touch.act.label]);
       else if (stone && stone.dist < 32 && door > 8) prompts.push(['E', 'Read the monolith']);
@@ -2898,7 +2908,7 @@ export class Game {
       if (!car && !H.building) this.touch.prompts(this.walker, prompts);
       if (!car && !this.mount && !H.building && !this.armed.drawn && prompts.length < 4) prompts.push(...this.field.prompts());
       if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ...(car.keys ?? []), ['E', 'Get out']);
-      if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', 'Get off']);
+      if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', this.mount.parting ?? 'Get off']);
       h.setStrip(this.talk.isOpen ? null : H.strip());
       h.setPrompts(this.talk.isOpen ? [] : prompts);
       h.setStick(0, 0, 'foot');
@@ -2998,7 +3008,7 @@ export class Game {
     if (this.cabin.inside) h.setPlace(`Aboard the ${this.deals.model.name}`, f.auto ? `Flying to ${f.target?.name ?? 'somewhere'}` : f.mode === 'landed' ? `${f.berth ? 'Docked at' : f.wet ? 'Afloat on' : 'Parked on'} ${f.berth?.station.def.name ?? d.name}` : 'In open space');
     else if (deck && !this.walker && deck === this.saga.vault?.deck.def) h.setPlace(deck.name, 'Docked');
     else if (this.saga.vault?.inside) h.setPlace(this.saga.vault.deck.def.name, 'Inside the Engine');
-    else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, this.field.inside.throng ? d.name : `Under ${d.name}`);
+    else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, town ? `${town.name}, ${d.name}` : `Under ${d.name}`);
     else if (deck && deck === this.boarding.deck?.def) h.setPlace(deck.name, `${this.boarding.ship!.kind}. ${this.boarding.guest ? 'You are a guest' : this.boarding.won ? 'Crew defeated' : 'Hostile crew'}`);
     else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? c.ship?.citadel ? 'Your death star' : `Your command ship. Crew morale: ${c.morale.label.toLowerCase()}` : this.whoseDeck(deck));
     else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);
@@ -3159,9 +3169,9 @@ export class Game {
   private nags = new Map<string, number>();
   private nagAt = 0;
   private nudge(): string {
-    const t = this.hint(), dt = clamp(this.time - this.nagAt, 0, 1), n = (this.nags.get(t) ?? 0) + dt;
+    const t = this.hint(), dt = clamp(this.time - this.nagAt, 0, 1), k = t.slice(0, 24), n = (this.nags.get(k) ?? 0) + dt; // The same advice about another part of town is the same advice.
     this.nagAt = this.time;
-    if (t) this.nags.set(t, n);
+    if (t) this.nags.set(k, n);
     return n < 40 ? t : '';
   }
   /** One thing to press at a time, only until you have done it once. */

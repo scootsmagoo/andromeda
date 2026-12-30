@@ -106,4 +106,4 @@ export function fromKey(key: string, star: string, body: number): { face: number
   return [face, cx, cy].every((n) => Number.isInteger(n)) ? { face: face!, cx: cx!, cy: cy! } : null;
 }
 /** Anything on the plan of a town that can be gone to by name. */
-export interface TownPlace { key: string; kind: 'enclave' | 'civic'; name: string; sub: string; dir: Vec3; /** A place on the pavement to be put down at, and which way to look from there. */ step: Vec3; site: CitySite | null; /** Whose, and how many blocks out from the heart it goes. */ people?: PeopleId; r?: number }
+export interface TownPlace { key: string; kind: 'enclave' | 'civic'; name: string; sub: string; /** What anybody should know, in a sentence or two. */ about?: string; dir: Vec3; /** A place on the pavement to be put down at, and which way to look from there. */ step: Vec3; site: CitySite | null; /** Whose, and how many blocks out from the heart it goes. */ people?: PeopleId; r?: number }

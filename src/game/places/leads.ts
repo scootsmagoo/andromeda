@@ -67,6 +67,8 @@ export class Leads implements Layer {
     const R = this.body.def.radius, high = c.near.length() - R - Math.max(0, this.body.heightAt(V().copy(c.near).normalize()));
     if (this.lead) { this.since += dt; const d = this.dist(this.lead); if (d < this.lead.radius + 30 || c.has(this.lead, 'been')) { this.lead = null; this.next = Math.max(this.next, GAP * 0.6); } else if (this.since > STALE || d > 9000) this.lead = null; }
     if (high > 900 || c.room || !(c.free || !c.feet)) return;
+    // The wilds can wait while there is a town to look at.
+    if (this.inTown()) return;
     if ((this.next -= dt) > 0 || this.lead) return;
     this.next = 6;
     // A walk, for somebody walking. A hop, for somebody in a ship.
@@ -95,9 +97,11 @@ export class Leads implements Layer {
     const pos = feet.clone().addScaledVector(V().copy(feet).normalize(), 2.9);
     return [{ key: 'data', pos, reach: 3, label: o.id === 'log' ? 'Read the data log' : 'Open the survey chart', hold: 0.4, do: () => { this.offer = null; openData(this.c, o.id); this.had[o.id] = this.c.pack.count(o.id); } }];
   }
+  /** Out of the ship, with streets round them. */
+  private inTown() { const c = this.c, T = this.body.terrain; if (!c.feet || !T) return false; const u = V().copy(c.near).normalize(); return !!T.cityWorld || !!T.cityAt(u.x, u.y, u.z); }
   sights(): Sight[] {
     const s = this.lead;
-    if (!s || this.since > 75) return [];
+    if (!s || this.since > 75 || this.inTown()) return [];
     return [{ key: `lead${s.id}`, pos: V().copy(s.dir).multiplyScalar(this.body.def.radius + s.h + 14 + this.dist(s) * 0.016), label: 'Signal', sub: `${SITE[s.kind].hint}, ${howFar(this.dist(s))}`, edge: true }];
   }
   dispose() { /* Nothing of it is anywhere. */ }

@@ -28,6 +28,7 @@ export class RoadSense {
   constructor(private C: Cars, private g: RoadHooks) {
     const P = C.pile;
     P.scene = g.scene;
+    // Knocked over by a boot or by somebody else's car, they have words, but not for this driver.
     P.onSay = (f, hit) => { if (this.spoke > 0 || !C.at) return; this.spoke = 5; g.toast(hit ? 'You hit someone' : 'You nearly hit someone', `“${shout(f.seed, hit)}”`); };
     P.onDamage = (what) => { if (g.crime?.(what)) return; const n = what === 'person' ? 4 : what === 'car' ? 2 : 1; this.score += n; this.quiet = 0; };
     P.onKnock = (v, hard) => { g.shove(v, hard); if (hard > 0.4) g.hurt(6 + hard * 16); this.bump = 1; };

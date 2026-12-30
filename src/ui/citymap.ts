@@ -16,7 +16,7 @@ export interface MapHooks {
   way(): V3 | null;
   blip(): void;
 }
-const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Has a job for you'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['landmark', 'Landmark'], ['target', 'Next town']];
+const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Offers a job'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['landmark', 'Landmark'], ['target', 'Next town']];
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 /** Most and least pixels to a metre. */
 const MOST = 2.4;
@@ -31,6 +31,8 @@ export class CityMap {
   private list = el('ul', 'cm-list');
   private tipB = el('b');
   private tipS = el('span');
+  /** What the marks mean. Only those that are on this map: a key to what is not there is no help. */
+  private key = new Map<BlipKind | 'me', HTMLElement>();
   private tip = el('div', 'cm-tip', this.tipB, this.tipS);
   private foot = el('span', '', 'Click where you want to go. Click again to clear it');
   private root = el('div', 'cmap');
@@ -51,7 +53,7 @@ export class CityMap {
   constructor(parent: HTMLElement, private on: MapHooks) {
     const shut = el('button', 'cm-close', 'Close');
     shut.onclick = () => on.close();
-    const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); return el('li', '', i, t); }));
+    const key = el('ul', 'cm-key', ...KEY.map(([k, t]) => { const i = el('i'); i.append(k === 'me' ? this.me() : this.icon(k)); const e = el('li', '', i, t); this.key.set(k, e); return e; }));
     this.root.append(this.can, el('div', 'cm-side', this.name, this.sub, el('h3', '', 'Places'), this.list, el('h3', '', 'Key'), key), shut, el('div', 'cm-foot', this.foot), this.tip);
     this.root.hidden = this.tip.hidden = true;
     parent.append(this.root);
@@ -117,6 +119,10 @@ export class CityMap {
       b.onclick = () => { const w = this.on.way(), had = w && far(w, p.at) < 3; this.on.mark(had ? null : p.at, p.name); if (!had) { this.move(p.at); this.anchor.x = this.mid; this.anchor.y = innerHeight / 2; this.want = Math.max(this.want, 0.7); } this.foot.textContent = had ? 'Marker cleared' : this.told(p.name, p.at); this.fill(); this.on.blip(); this.stale = true; };
       return el('li', '', b);
     }));
+    const on = new Set<string>(['me', ...this.places.map((p) => p.kind)]);
+    for (let i = 0; i < this.q.count; i++) on.add(this.q.blips[i]!.kind);
+    if (way) on.add('way');
+    for (const [k, e] of this.key) e.style.display = on.has(k) ? '' : 'none';
   }
 
   // ---- Looking about
@@ -231,7 +237,9 @@ export class CityMap {
     this.letters(L, W, H, k);
     drawRoute(c, lens, q, k * 1.15);
     for (const f of A.fixtures.values()) if (f.kind !== 'quarter') { const p = this.world(f.face, f.x, f.y); lens.to(p.x, p.y, p.z); if (seen(lens, W, H)) stamp(c, f.kind, lens.px, lens.py, k, s < 0.15 ? 0.8 : 1.1); }
-    drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && x > 0 && y > 0 && x < W && y < H) this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
+    // A stop called after the quarter it is in, or after the other platform across the road, has its name up already.
+    const up = new Set(this.places.filter((p) => p.kind === 'enclave').map((p) => p.name));
+    drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && !up.has(t.name) && x > 0 && y > 0 && x < W && y < H) up.add(t.name), this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
     // Shops are on top of one another from far off.
     if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'station' && p.kind !== 'landmark' && p.kind !== 'quarter' && p.kind !== 'enclave' && p.kind !== 'civic') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
     for (const p of this.places) if (p.kind === 'quarter' && s <= 0.42) { lens.to(p.at.x, p.at.y, p.at.z); stamp(c, 'quarter', lens.px, lens.py, k); }

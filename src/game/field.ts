@@ -29,6 +29,7 @@ import type { Blow, Quarry, Target } from './munitions';
 import type { Pack } from './pack';
 import type { Touch } from './touch';
 import { litter } from './loose';
+import { ahead, claim } from './nearest';
 import { standing } from './solids';
 import { LAYERS, PLACES } from './places';
 import type { Mates } from './mates';
@@ -254,7 +255,7 @@ export class Field {
     if (feet && c.free) {
       const list = this.inside ? this.inside.acts?.(feet) ?? [] : [...this.all()].flatMap((l) => l.acts?.(feet) ?? []);
       if (this.inside && feet.distanceTo(this.inside.deck.door.pos) < 2.4) list.push({ key: 'out', pos: this.inside.deck.door.pos, reach: 2.4, label: 'Go back outside', do: () => c.leave() });
-      for (const a of list) { const d = a.pos.distanceTo(feet); if (d < a.reach && d < bd) { bd = d; best = a; } }
+      for (const a of list) { const d = a.pos.distanceTo(feet); if (d >= a.reach) continue; const k = c.walker ? claim(d, ahead(c.walker, a.pos)) : d; if (k < bd) { bd = k; best = a; } }
     }
     this.act = best;
     const h = this.hold, down = !!best && !best.off && c.input.held('KeyE');
@@ -308,7 +309,10 @@ export class Field {
     const out = (s: Sight): Sight => ({ ...s, pos: V().copy(s.pos).applyQuaternion(b.quat).add(b.pos) }), R = b.def.radius, list: Sight[] = [];
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
+    // In town there is enough to look at. What is kilometres off is on the list of places.
+    const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
     for (const { s, d } of near.slice(0, MARKS)) {
+      if (town && d > 900) break;
       // From close by anybody can see what it is. What it is called takes a scan, or walking up to it.
       if (feet && d < s.radius + 150 && !this.has(s, 'seen')) this.done(s, 'seen');
       const known = this.has(s, 'seen'), plain = known || d < TELL, one = WORD[s.kind].one, state = progress(s.kind, this.words(s));

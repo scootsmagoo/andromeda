@@ -24,6 +24,8 @@ export interface Deed { key: string; at: { x: number; y: number; z: number }; re
 export interface Host { country: Country; /** Everything that has been left to do somewhere else: see outskirts.ts. */ readonly errands: Errands; near(l: Lot, reach: number): Lot[]; /** What tracks are drawn with. */ readonly dirt: THREE.Material | null }
 export interface Errands { /** What has been written against a place, by its id. */ words(id: string): readonly string[]; /** Something new to go to, or no longer. */ changed(): void }
 
+/** Kinds of place where somebody has cut down whatever was in the way. */
+const OPEN: ReadonlySet<string> = new Set(['farm', 'glass', 'solar', 'quarry', 'hulks', 'yard', 'vines', 'stop', 'driver', 'landing']);
 /** Any lot is a `Site` as far as what remembers and names it is concerned. */
 export const asSite = (l: Lot) => l as unknown as Site;
 const Y = V(0, 1, 0);
@@ -53,7 +55,7 @@ export class LotPlace extends OpenPlace {
     this.later(() => { const g = k.build(), w = new Float32Array(k.nv * 4); for (let i = 3; i < w.length; i += 4) w[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(w, 4)); this.mesh(g); this.lights(); });
     this.later(() => { if (!this.yard.glass.nv) return; const m = patchLit(new THREE.MeshStandardMaterial({ color: 0x9fc4bd, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; });
     this.later(() => { for (const s of this.yard.spins) { const m = this.mesh(this.whole(s.kit)); m.position.set(...s.at); const base = new THREE.Quaternion().setFromAxisAngle(Y, s.r); m.quaternion.copy(base); this.turning.push({ m, axis: s.axis === 'x' ? V(1, 0, 0) : s.axis === 'y' ? Y : V(0, 0, 1), speed: s.speed, now: s.speed, at: 0, tag: s.tag, base }); } });
-    this.later(() => { this.clear(this.yard.bare); this.ready2(); this.up = true; this.tread(); });
+    this.later(() => { if (OPEN.has(this.lot.kind)) this.yard.bare.push({ x: 0, z: 0, r: this.lot.radius * 0.86 }); this.clear(this.yard.bare); this.ready2(); this.up = true; this.tread(); });
   }
   /** The way in from the road, and between doors. */
   private tread() {

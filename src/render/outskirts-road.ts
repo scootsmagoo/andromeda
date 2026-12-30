@@ -118,7 +118,7 @@ export function* trails(seat: Seat, body: PlanetBody, ground: (x: number, z: num
     for (let i = 0; i <= last; i++) {
       if (i % 10 === 9) yield; const [x, z] = pts[i]!, a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(last, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, sx = (b[1] - a[1]) / l, sz = -(b[0] - a[0]) / l, hw = half * (0.88 + 0.16 * Math.sin(i * 0.9) + 0.1 * Math.sin(i * 0.37 + 1)), first = pos.length / 3; seat.global(x, ground(x, z), z, p).normalize(); T.surface(p.x, p.y, p.z, seat.h + ground(x, z), 0.97, o);
       for (let j = 0; j < 5; j++) { const t = (j / 2 - 1) * (hw + 0.8), gx = x + sx * t, gz = z + sz * t; seat.global(gx, ground(gx, gz) + (j === 0 || j === 4 ? 0.01 : 0.035), gz, p); N.set((ground(gx - 0.6, gz) - ground(gx + 0.6, gz)) / 1.2, 1, (ground(gx, gz - 0.6) - ground(gx, gz + 0.6)) / 1.2).normalize(); seat.dirGlobal(N, q); pos.push(p.x - seat.origin.x, p.y - seat.origin.y, p.z - seat.origin.z); tile.push(p.x - base.x, p.y - base.y, p.z - base.z); nor.push(q.x, q.y, q.z); col.push(Math.sqrt(clamp(o.r, 0, 1)), Math.sqrt(clamp(o.g, 0, 1)), Math.sqrt(clamp(o.b, 0, 1)), j === 0 || j === 4 ? 0 : 0.8); road.push(t, i * 0.03, hw, -1); }
-      if (was >= 0) for (let j = 0; j < 4; j++) idx.push(was + j, was + j + 1, first + j + 1, was + j, first + j + 1, first + j); was = first;
+      if (was >= 0) for (let j = 0; j < 4; j++) idx.push(was + j, first + j + 1, was + j + 1, was + j, first + j, first + j + 1); was = first;
     }
   }
   const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', pos, 3], ['normal', nor, 3], ['aCol', col, 4], ['aRoad', road, 4], ['aTile', tile, 3]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(idx); g.computeBoundingSphere(); return g;

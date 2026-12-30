@@ -114,7 +114,7 @@ const tubes = (y: Yard, seat: Seat): Slice[] => {
 };
 
 /** The rail: how long, how high its breech, and how it tips up at the end. Along z, muzzle towards +z. */
-export const RAIL = { from: -96, to: 92, height: (z: number) => 2.4 + smoothstep(20, 92, z) * 9 };
+export const RAIL = { from: -96, to: 92, height: (z: number) => 2.4 + clamp((z - 6) / 86, 0, 1) ** 2.2 * 23 };
 const driver = (y: Yard): Slice[] => {
   const { L, rng } = y, out: Slice[] = [], n = 24, at = (i: number) => lerp(RAIL.from, RAIL.to, i / n), base = y.ground(0, RAIL.from);
   const H = (z: number) => { let t = 0; for (let i = -2; i <= 2; i++) t += y.ground(0, clamp(z + i * 14, RAIL.from, RAIL.to)); return Math.max(t / 5, y.ground(0, z) - 0.8) + RAIL.height(z); };

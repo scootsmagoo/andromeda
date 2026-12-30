@@ -97,9 +97,9 @@ export class Outskirts implements Layer, Host {
   // ---- After dark
 
   private shine() {
-    const G = this.glints; if (!G || !this.u) return; const c = this.c, k = clamp(1.5 * (0.6 / c.world.pipe.exposure) ** 1.45, 0.16, 1.6), b = this.body; this.dim.value = k; (this.u.uDim!.value as THREE.Color).setScalar(k); this.u.uTime!.value = c.time % 3600; G.reset();
+    const G = this.glints; if (!G || !this.u) return; const c = this.c, k = clamp(1.5 * (0.6 / c.world.pipe.exposure) ** 1.45, 0.16, 1.6), b = this.body, g = Math.max(0.05, k - 0.22); this.dim.value = k; (this.u.uDim!.value as THREE.Color).setScalar(k); this.u.uTime!.value = c.time % 3600; G.reset();
     let best: Stretch | null = null, d0 = 1e12; for (const s of this.roads.values()) { s.show(!c.room); const d = s.leg.mid.distanceToSquared(c.near); if (d < d0) { d0 = d; best = s; } }
-    if (best && !c.room && this.high < 3000) { this.mid.copy(best.leg.mid); this.anchor.copy(this.mid).applyQuaternion(b.quat).add(b.pos); this.float!.quaternion.copy(b.quat); for (const s of this.roads.values()) if (s.leg.mid.distanceTo(c.near) < s.leg.reach + 900) for (const p of s.posts) if (G.n < G.cap && p.top.distanceToSquared(c.near) < 8.1e5) G.add(p.top.x - this.mid.x, p.top.y - this.mid.y, p.top.z - this.mid.z, 2.6, 3.4 * k, 2.1 * k, 0.9 * k, 0); }
+    if (best && !c.room && this.high < 3000) { this.mid.copy(best.leg.mid); this.anchor.copy(this.mid).applyQuaternion(b.quat).add(b.pos); this.float!.quaternion.copy(b.quat); for (const s of this.roads.values()) if (s.leg.mid.distanceTo(c.near) < s.leg.reach + 900) for (const p of s.posts) if (G.n < G.cap && p.top.distanceToSquared(c.near) < 8.1e5) G.add(p.top.x - this.mid.x, p.top.y - this.mid.y, p.top.z - this.mid.z, 1.7, 2.6 * g, 1.6 * g, 0.7 * g, 0); }
     G.flush();
   }
 

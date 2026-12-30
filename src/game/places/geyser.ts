@@ -112,6 +112,8 @@ export class Geysers implements Place {
     let up = 0; for (const m of this.mouths) { const R = m.main ? 1.35 : 0.62, d = Math.hypot(q.x - m.x, q.z - m.z); if (d < R * 1.8) up = (m.main ? 0.8 : 0.38) * (d > R * 1.1 ? 1 - (d / R - 1.1) / 0.7 : clamp(1 - (1.1 - d / R) / 0.4, 0, 1)); }
     return this.level(q.x, q.z) + up + this.site.h;
   }
+  /** The crust is as solid from the side as from above: a camera behind somebody on the rim stays out of it. */
+  blocked(p: V3) { return p.length() - this.body.def.radius < this.floor(p) - 0.04; }
   collide(p: V3, r: number) { const l = this.seat.local(p, V()), y = l.y; if (l.lengthSq() > 2500) return; const x = l.x, z = l.z; this.box.collide(l, r); if (l.x !== x || l.z !== z) this.seat.global(l.x, y, l.z, p); }
   update(dt: number, c: Ctx) {
     const t = this.u.uTime.value = c.time, s = this.seat, me = s.local(c.near, V()), near = 1 / (1 + Math.max(0, me.length() - 10) / 40);

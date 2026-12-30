@@ -32,8 +32,8 @@ export class Moonfall implements Layer {
   private kit() {
     if (this.glints) return; const { c, body } = this, w = c.world, T = body.terrain!, d = P.copy(c.near).normalize(), s = T.surface(d.x, d.y, d.z, body.heightAt(d), 1, { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0 } as never);
     this.glints = new Glints(240, w.pipe.depthUniforms, this.time); this.fx = new FxFollow(body.group); this.fx.add(this.glints.mesh); w.fx.add(this.fx); this.puffs = new CrashFx(w, body); this.puffs.dust.setRGB(s.r, s.g, s.b); this.bin.push(this.glints, this.puffs);
-    const ring = thingGeo('moondent', (k) => { k.mat([0.7, 0.7, 0.7], 0); k.lathe([[0.02, -0.02], [0.45, 0.03], [0.8, 0.16], [1, 0.24], [1.25, 0.15], [1.7, 0.03], [2.1, -0.12]].reverse() as [number, number][], 22, { crease: 1 }); k.mat([0.5, 0.5, 0.5], 0); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 1.3 + (i % 4) * 0.36; k.at(Math.cos(a) * q, 0.06, Math.sin(a) * q, () => lump(k, 0.07 + (i % 3) * 0.05, 90 + i, { rough: 0.25 })); } });
-    this.holes = new THREE.InstancedMesh(ring, tintMat(w, body.lit, [s.r, s.g, s.b]), DENTS); this.bits = new THREE.InstancedMesh(thingGeo('moonstone', (k) => { k.mat([0.09, 0.075, 0.07], 0); lump(k, 0.24, 77, { rough: 0.3, sq: [1.1, 0.8, 0.95] }); }), thingMat(w, body.lit).mat, DENTS);
+    const ring = thingGeo('moondent', (k) => { k.mat([0.7, 0.7, 0.7], 0); k.lathe([[0.02, -0.02], [0.45, 0.03], [0.8, 0.16], [1, 0.24], [1.25, 0.15], [1.7, 0.03], [2.1, -0.12]].reverse() as [number, number][], 22, { crease: 1 }); k.mat([0.5, 0.5, 0.5], 0); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 1.3 + (i % 4) * 0.36; k.at(Math.cos(a) * q, 0.06, Math.sin(a) * q, () => lump(k, 0.07 + (i % 3) * 0.05, 90 + i, { rough: 0.08, sharp: 0.7, n: 2 })); } });
+    this.holes = new THREE.InstancedMesh(ring, tintMat(w, body.lit, [s.r, s.g, s.b]), DENTS); this.bits = new THREE.InstancedMesh(thingGeo('moonstone', (k) => { k.mat([0.09, 0.075, 0.07], 0); lump(k, 0.24, 77, { rough: 0.09, sharp: 0.6, sq: [1.1, 0.8, 0.95] }); }), thingMat(w, body.lit).mat, DENTS);
     for (const m of [this.holes, this.bits]) { m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; body.group.add(m); }
   }
   update(dt: number, c: Ctx) {
@@ -62,7 +62,7 @@ export class Moonfall implements Layer {
     this.settle(); const l = P.copy(q.at).sub(this.at).applyQuaternion(this.back); p.floor = l.y; for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, v = 2 + 1.6 * q.size; p.burst(Puff.Dust, 1, l.x, l.y + 0.1, l.z, Math.cos(a) * v, v * 1.3, Math.sin(a) * v, 0.6, 1.3 * q.size, 1.4); } p.burst(Puff.Spark, 12, l.x, l.y, l.z, 0, 5, 0, 7);
     if (!c.room) { c.audio.crash(q.size * 0.7, near, true); if (d < 45) c.shake(0.5 * near); }
     // A roof is what a roof is for.
-    const w = c.walker, roof = w && c.feet ? w.on.ceiling(c.feet) : Infinity, under = roof < 1e6; if (!under && c.feet) { const n = struck(d); if (n > 0) { c.hurt(n); D.copy(c.near).sub(q.at).addScaledVector(q.up, 0.6).normalize(); c.shove(D.clone(), 3 + n * 0.12); if (n > 20) c.say('A stone hit the ground beside you', 'Move out of a ring as soon as you see one.', true); } }
+    const w = c.walker, roof = w && c.feet ? w.on.ceiling(c.feet) : Infinity, under = roof < 1e6; if (!under && c.feet) { const n = struck(d); if (n > 0) { c.hurt(n); D.copy(c.near).sub(q.at).addScaledVector(q.up, 0.6).normalize(); c.shove(D.clone().multiplyScalar(2.5 + n * 0.09), n > 20 ? 0.6 : 0.1); if (n > 20) c.say('A stone hit the ground beside you', 'Move out of a ring as soon as you see one.', true); } }
     const hit: Target[] = []; c.quarry.near(q.at, WIDE * 0.7, hit); for (const t of hit) if (!t.dead) t.blow({ damage: struck(t.mid.distanceTo(q.at)) * 1.6, dir: V().copy(t.mid).sub(q.at).normalize(), at: t.mid.clone(), punch: 4, how: 'blast', arm: SMALL_ARM.shove });
     const ground = q.at.length() - this.body.def.radius - this.body.heightAt(q.up) < 0.3; if (!ground) return;
     this.dents.push({ at: q.at, t: 0, kind: q.kind, size: q.size, id: this.ids++ }); if (this.dents.length > DENTS) this.dents.splice(Math.max(0, this.dents.findIndex((x) => !x.kind)), 1); this.dirty = true;
@@ -80,7 +80,7 @@ export class Moonfall implements Layer {
       const k = 1 - q.t / NOTICE, { e, f } = q, rad = WIDE * 0.62 * (1.25 - 0.62 * k), hot = 0.6 + 2 * k * k; if (G.n + 16 < G.cap) for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + t * 0.4; add(P.copy(q.at).addScaledVector(q.up, 0.14).addScaledVector(e, Math.cos(a) * rad).addScaledVector(f, Math.sin(a) * rad), 0.55, 2.2 * hot, 0.75 * hot * (1 - k * 0.6), 0.16); }
       if (q.t < 0.55) for (let i = 0; i < 5; i++) add(P.copy(q.at).addScaledVector(q.lean, q.t * 420 + i * 5), 1.6 - i * 0.24, 3, 2.7, 2.2);
     }
-    for (const d of this.dents) { if (d.t < 0.25) add(P.copy(d.at).addScaledVector(d.at, 0.4 / d.at.length()), 14 * (1 - d.t * 4) + 1, 5, 3.4, 1.6); if (!d.kind) continue; const c = ITEM[d.kind]!.tint, w = Math.max(0, 1 - d.t / WARM), p = 0.75 + 0.25 * Math.sin(t * 2.6 + d.id); add(P.copy(d.at).addScaledVector(d.at, 0.4 / d.at.length()), 0.9, (1.6 * w + c[0] * 1.2) * p, (0.5 * w + c[1] * 1.2) * p, (0.1 * w + c[2] * 1.2) * p); }
+    for (const d of this.dents) { if (d.t < 0.25) add(P.copy(d.at).addScaledVector(d.at, 0.4 / d.at.length()), 14 * (1 - d.t * 4) + 1, 5, 3.4, 1.6); if (!d.kind) continue; const c = ITEM[d.kind]!.tint, w = Math.max(0, 1 - d.t / WARM), p = 0.75 + 0.25 * Math.sin(t * 2.6 + d.id); add(P.copy(d.at).addScaledVector(d.at, 0.3 / d.at.length()), 0.55 + 0.35 * w, (1.6 * w + c[0] * 1.2) * p, (0.5 * w + c[1] * 1.2) * p, (0.1 * w + c[2] * 1.2) * p); }
     G.flush();
   }
   acts(feet: V3): Act[] {

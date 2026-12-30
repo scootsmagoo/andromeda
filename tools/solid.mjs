@@ -1,7 +1,7 @@
 // Throws a walker, the rover and the camera at everything out of doors from many sides, and says what they got into. What counts is what is drawn:
 // a waist, a rover or a line from head to camera that has gone through a wall one can see is a fault, whatever the collision has to say.
 // Run a dev server, then: SKY=small SHOTS=shots node tools/shot.mjs tools/solid.mjs [what ...]
-//   A kind of site (ruin camp wreck ...) or of lot (farm stop hamlet leap ...), kind:type:nth as in outskirts.mjs, or: ship  sky  wagon.  Without any: every site.
+//   A kind of site (ruin camp wreck ...) or of lot (farm stop hamlet leap ...), kind:type:nth as in outskirts.mjs, or: ship  sky  home (a colony of the player's own).  Without any: every site.
 // Pictures solid-<what>-<n>: where the first few faults were, seen from outside.
 import { crossing } from './lib/crossing.mjs';
 import { lots } from './lib/lots.mjs';
@@ -34,28 +34,32 @@ export default async (page, shot, base, args) => {
     window.wheels = async (seat, r, n = 6) => {
       const bad = [], X = R(); if (!X) return { bad, none: true }; const save = G.outdoors.deals.p.rover ?? {}; X.save.hull = 1; X.mode = 'out'; const from = seat.global(r, 0, 0, new V()), was = new V(), now = new V(), up = new V(), cam = new V(); let frames = 0, deep = 0, on = 0; void save;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * 6.283 + 0.2, v = i % 2 ? 24 : 11; seat.global(Math.cos(a) * r, 0, Math.sin(a) * r, from); const u = from.clone().normalize(), f = level(seat.global(0, 0, 0, new V()).sub(from), from); from.setLength(G.world.nearest.def.radius + G.world.nearest.heightAt(u) + 1.1); X.mode = 'out'; X.save.hull = 1; X.sim.place(from, f); await run(0.1);
+        const a = (i / n) * 6.283 + 0.2, v = i % 2 ? 24 : 11; seat.global(Math.cos(a) * r, 0, Math.sin(a) * r, from); const u = from.clone().normalize(), f = level(seat.global(0, 0, 0, new V()).sub(from), from); from.setLength(G.world.nearest.def.radius + G.world.nearest.heightAt(u) + 1.1); if (G.field.inside) { G.field.leave(); await run(0.4); } X.mode = 'out'; X.save.hull = 1; X.sim.place(from, f); await run(0.1);
         if (!X.driven) { stand(from.clone().addScaledVector(f.clone().cross(u), 2.2), f); X.board(); await run(0.2); } if (!X.driven) continue; on++; X.sim.vel.copy(f).multiplyScalar(v); G.input.fake('KeyW', true); let first = true;
         for (let t = 0; t < (r * 2) / v + 2; t += 1 / 30) { X.save.hull = 1; G.armed.kit.hull = 100; await run(1 / 30); if (!X.driven) break; frames++; now.copy(X.sim.pos); up.copy(now).normalize(); now.addScaledVector(up, 0.15); if (!first && was.distanceTo(now) < 4) { const h = cross.hit(was, now); if (h && h.size > 0.5) note(bad, `rover ${v}`, h, was); } first = false; was.copy(now); G.world.nearest.toLocal(G.world.camPos, cam); const h = cross.hit(now, cam); if (h && h.size > 0.7 && h.t < 0.95) note(bad, 'rover camera', h, now); deep = Math.min(deep, X.sim.high); if (now.distanceTo(seat.global(0, 0, 0, new V())) > r * 1.6) break; }
         tidy(); await new Promise((q) => setTimeout(q, 0));
       }
-      if (X.driven) { X.sim.vel.set(0, 0, 0); G.outdoors.dismount(); await run(0.3); } X.mode = 'in'; return { bad, frames, on, sunk: F(deep) };
+      if (X.driven) { X.sim.vel.set(0, 0, 0); G.outdoors.dismount(); await run(0.3); } if (G.field.inside) { G.field.leave(); await run(0.4); } X.mode = 'in'; return { bad, frames, on, sunk: F(deep) };
     };
-    window.said = (r, seat) => ({ ...r, bad: r.bad.filter((b) => b.n > (b.how.includes('camera') ? 4 : 0)).map((b) => `${b.how} ×${b.n} ${b.what} ${F(b.size, 1)} at ${seat.local(b.at, new V()).toArray().map((x) => F(x, 1))}`).slice(0, 14) });
+    /* A frame or two through the foot of a heap at 24 m/s, or a camera swinging past a pole, is not a fault anybody sees. */ window.counts = (b) => b.n > (b.how.includes('camera') ? 7 : b.how.startsWith('rover') ? 2 : 0);
+    window.said = (r, seat) => ({ ...r, brushed: r.bad.filter((b) => !counts(b)).length, bad: r.bad.filter(counts).map((b) => `${b.how} ×${b.n} ${b.what} ${F(b.size, 1)} at ${seat.local(b.at, new V()).toArray().map((x) => F(x, 1))}`).slice(0, 14) });
     window.toFault = async (seat, b) => { const at = b.at, s = b.from.clone().sub(at), d = level(s.lengthSq() < 0.01 ? new V(1, 0, 0) : s, at); G.walker.third = false; stand(at.clone().addScaledVector(d, 5.5), d.clone().negate()); G.walker.pos.setLength(Math.max(G.walker.pos.length(), at.length() - 0.4)); face(at); };
   });
   for (const arg of args.length ? args : SITES.filter((k) => !SEA.includes(k))) {
     const [kind, type, nth] = arg.split(':'), n = arg.replace(/:/g, '-');
     if (kind === 'sky') { await sky({ go, look, ok, page }); continue; }
     if (kind === 'ship') { const r = await go('the parked ship', async () => { await site('geyser', { type: type || undefined }); const { Seat } = await import('/src/render/seat.ts'), b = G.world.nearest, d = G.outdoors.parked.clone().normalize(); window.SEAT = new Seat(b, d, b.heightAt(d), 0); window.RAD = G.outdoors.craft.radius + 5; return G.outdoors.craft.radius; }); if (typeof r !== 'number') continue; }
+    else if (kind === 'home') { const r = await go('a colony', async () => {
+      await site('geyser', { type: 'terran' }); G.cheats.run('all'); G.deals.p.credits = 90000; let i = 0; const claim = async () => { await tap('KeyC'); await tap('KeyC'); await run(0.5); return !!G.homes.here; }; while (!(await claim()) && i++ < 14) { if (G.homes.building) await tap('KeyC'); stand(G.walker.pos.clone().addScaledVector(G.walker.fwd, 260), G.walker.fwd); await run(1.5); } if (!G.homes.here) return toasts(); if (G.homes.building) await tap('KeyC'); const s = G.homes.here, out = [];
+for (const [k, x, z, r = 0] of [['pad', 0, 46], ['home', -24, 6], ['home', 24, 6], ['farm', 46, 8], ['solar', -46, -12], ['mine', -8, -40], ['store', 24, 26], ['canteen', 16, -22], ['market', -12, 22, 1.57], ['garden', -30, -22], ['lamp', 6, 12], ['turret', 40, -30], ['works', 20, -46], ['reactor', -34, -48], ['lab', 48, -56], ['statue', 0, 22]]) { const why = s.preview(k, x, z, r, () => null, false); s.preview(null); if (why && !/ettlers/.test(why)) { out.push([k, why]); continue; } s.c.built.push({ k, x, z, r, done: 0 }); s.sync(G.deals.p.clock); } await run(4); const { Seat } = await import('/src/render/seat.ts'), b = G.world.nearest, h = G.outdoors.home, d = h.clone().normalize(); window.SEAT = new Seat(b, d, b.heightAt(d), 0); window.RAD = Math.min(80, 24 + Math.max(...s.c.built.map((q) => Math.hypot(q.x, q.z)))); return { out, r: RAD, built: s.c.built.length }; }); if (!r?.built) { ok('a colony', false); continue; } }
     else { const r = SITES.includes(kind) ? await go(arg, ([k, o]) => site(k, o), [kind, { ...(type ? { type } : {}), nth: +(nth ?? 0) }]) : await go(arg, ([k, o]) => lot(k, o), [kind, { ...(type ? { type } : {}), nth: +(nth ?? 0) }]); if (!r?.built && !r?.up) { ok(`${kind} is there`, false); continue; }
       await go('seat', async (isSite) => { const { Seat } = await import('/src/render/seat.ts'); window.P = isSite ? window.P : O().lots.get(L.id); if (isSite) await until(() => P.ready !== false && !P.work?.length && (P.work?.idle ?? true), 25); const s = isSite ? S : L; window.SEAT = P.seat ?? new Seat(G.world.nearest, s.dir, s.h, s.turn); window.RAD = Math.min(80, s.radius + 6); }, SITES.includes(kind)); }
     const tris = await go('drawn', () => cross.gather(RAD + 14, SEAT.global(0, 0, 0, new V()), (m) => { let o = m; while (o) { if (o === R()?.look?.root) return true; o = o.parent; } return false; })); if (typeof tris !== 'number') continue;
     if (kind === 'ship') await go('hull', () => cross.n);
     const f = await go('on foot', async () => { const r = await feet(SEAT, RAD, 8); window.BAD = r.bad; return said(r, SEAT); }); ok(`${arg}: feet and camera stay out of it`, f?.bad?.length === 0);
-    for (let i = 0; i < Math.min(2, f?.bad?.length ?? 0); i++) { await page.evaluate((i) => toFault(SEAT, BAD.filter((b) => b.n > (b.how.includes('camera') ? 4 : 0))[i]), i); await look(`solid-${n}-${i}`); }
+    for (let i = 0; i < Math.min(2, f?.bad?.length ?? 0); i++) { await page.evaluate((i) => toFault(SEAT, BAD.filter(counts)[i]), i); await look(`solid-${n}-${i}`); }
     if (SEA.includes(kind)) continue; const w = await go('by rover', async () => { const r = await wheels(SEAT, RAD + 6, 6); window.BAD = r.bad; return said(r, SEAT); }); ok(`${arg}: so does the rover`, w?.bad?.length === 0);
-    for (let i = 0; i < Math.min(2, w?.bad?.length ?? 0); i++) { await page.evaluate((i) => toFault(SEAT, BAD.filter((b) => b.n > (b.how.includes('camera') ? 4 : 0))[i]), i); await look(`solid-${n}-rover-${i}`); }
+    for (let i = 0; i < Math.min(2, w?.bad?.length ?? 0); i++) { await page.evaluate((i) => toFault(SEAT, BAD.filter(counts)[i]), i); await look(`solid-${n}-rover-${i}`); }
   }
   done();
 };

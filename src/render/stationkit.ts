@@ -62,6 +62,8 @@ export class Kit {
     this.p = { col: [0.02, 0.02, 0.02], kind, seed: 0, light: [col[0] * power, col[1] * power, col[2] * power] };
     return this;
   }
+  /** Where a point of the piece being drawn comes out. */
+  place(x: number, y: number, z: number): [number, number, number] { const e = this.e; return [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!]; }
   in(m: THREE.Matrix4, fn: () => void): this {
     const flip = this.flip;
     this.stack.push({ e: this.e, flip });

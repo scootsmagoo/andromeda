@@ -106,7 +106,7 @@ export class Traffic {
     if (room < 46) want = Math.min(want, Math.sqrt(Math.max(0, room - 2.6) * 2 * 4.2)); if (ends < 40) want = Math.min(want, Math.sqrt(ends * 5));
     w.v += clamp(want - w.v, -7.5 * dt, 2.6 * dt); if (w.v < 0.05 && want < 0.1) w.v = 0;
     // Held up: a word on the horn, and then round it, if it is a thing and not a person.
-    if (room < 9 && w.v < 1.5) { w.held += dt; if (who === 'thing' && w.held > 1.6 && w.past <= 0 && w.called < c.time) { w.called = c.time + 9; c.audio.horn(w.seed, clamp(1 - w.pos.distanceTo(c.near) / 90, 0, 1), true); } if (who === 'thing' && w.held > 4) w.past = 5; } else w.held = Math.max(0, w.held - dt); w.past -= dt;
+    if (room < 9 && w.v < 1.5) { w.held += dt; if (who === 'thing' && w.held > 1.6 && w.past <= 0 && w.called < c.time) { w.called = c.time + 9; c.audio.horn((w.seed % 97) / 97, clamp(1 - w.pos.distanceTo(c.near) / 90, 0, 1), true); } if (who === 'thing' && w.held > 4) w.past = 5; } else w.held = Math.max(0, w.held - dt); w.past -= dt;
     const shift = w.past > 0 ? -w.way * (l.road.half + 0.6) : 0; w.off1 += clamp(shift - w.off1, -1.7 * dt, 1.7 * dt); if (w.past > 0 && Math.abs(w.off1) > 1.6) w.v = Math.max(w.v, 3.4);
     w.stopped = w.v < 0.4 ? w.stopped + dt : 0; w.spin += (w.v * dt) / WHEEL; const step = w.v * dt; w.i += (w.way * step) / STEP;
     if (w.i < 0 || w.i > n) { const k = l.k + w.way, on = this.country.leg(l.road, k); if (on) { const over = w.i < 0 ? -w.i : w.i - n; w.leg = on; w.i = w.way > 0 ? over : on.dir.length - 1 - over; } else { // End of the road: into town, or round and back again.
@@ -148,8 +148,22 @@ export class Traffic {
       { label: 'Safe journey', pick: () => { c.talk.close(); this.talking = null; } }] });
   }
   /** Lamps after dark, seen from a long way off, and what they throw on the road in front. */
-  lamps(put: (p: V3, s: number, r: number, g: number, b: number) => void, k: number) { for (const w of this.list) { const { hw, hl } = w.F; X.crossVectors(w.up, w.fwd); for (const e of [-1, 1]) { a.copy(w.pos).addScaledVector(w.fwd, hl + 0.1).addScaledVector(X, e * (hw - 0.3)).addScaledVector(w.up, 0.98); put(a, 2.3, 2.6 * k, 2.3 * k, 1.8 * k); a.copy(w.pos).addScaledVector(w.fwd, -hl - 0.1).addScaledVector(X, e * (hw - 0.22)).addScaledVector(w.up, 0.98); const on = w.v < 1 || w.held > 0 ? 2 : 1; put(a, 1.1 * on, 1.5 * k, 0.1 * k, 0.05 * k); } for (const [d, s, g] of [[4, 3, 0.16], [8, 5, 0.1], [13, 7, 0.055]] as const) { a.copy(w.pos).addScaledVector(w.fwd, hl + d).addScaledVector(w.up, 0.35); put(a, s, 2 * g * k, 1.7 * g * k, 1.2 * g * k); } } }
+  lamps(put: (p: V3, s: number, r: number, g: number, b: number) => void, k: number) {
+    const dark = b.copy(this.c.near).normalize().applyQuaternion(this.body.quat).dot(this.body.sunDir) < 0.04; if (!dark) k *= 0.3; let n = 0;
+    for (const w of this.list) {
+      const { hw, hl } = w.F; X.crossVectors(w.up, w.fwd); for (const e of [-1, 1]) { a.copy(w.pos).addScaledVector(w.fwd, hl + 0.1).addScaledVector(X, e * (hw - 0.3)).addScaledVector(w.up, 0.98); put(a, dark ? 1.9 : 0.9, 2.6 * k, 2.3 * k, 1.8 * k); a.copy(w.pos).addScaledVector(w.fwd, -hl - 0.1).addScaledVector(X, e * (hw - 0.22)).addScaledVector(w.up, 0.98); const on = w.v < 1 || w.held > 0 ? 1.7 : 1; put(a, (dark ? 0.9 : 0.6) * on, 1.5 * k, 0.1 * k, 0.05 * k); }
+      if (dark && n < MOST && w.pos.distanceToSquared(this.c.near) < 1.6e5 && !this.c.room) { const P = (this.pool ??= this.beam()); a.copy(w.pos).addScaledVector(w.fwd, hl + 6.4).addScaledVector(w.up, 0.1).sub(P.position); P.setMatrixAt(n++, m4.compose(a, w.q, this.s1)); }
+    }
+    if (this.pool) { this.pool.count = n; this.pool.visible = n > 0; this.pool.instanceMatrix.needsUpdate = true; this.pool.material.opacity = clamp(k * 0.16, 0, 0.3); }
+  }
+  /** What the headlamps do to the road: a long patch of light that goes along in front. */
+  private pool: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
+  private beam() {
+    const n = 64, d = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, z = j / (n - 1), wide = 0.32 + 0.62 * z, one = (o: number) => Math.exp(-(((x - o * (0.22 + 0.12 * z)) / (wide * 0.42)) ** 2)), v = Math.min(1, z * 7) * (1 - z) ** 1.3 * (one(-1) + one(1)) * 0.8 * Math.max(0, 1 - x ** 6), k = (j * n + i) * 4; d[k] = d[k + 1] = d[k + 2] = 255 * Math.min(1, v); d[k + 3] = 255; }
+    const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-3.6, 0, -6, 3.6, 0, -6, 3.6, 0, 8, -3.6, 0, 8], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
+    const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffe2b0, map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), MOST); m.frustumCulled = false; m.position.copy(this.c.near); this.body.group.add(m); return m;
+  }
   /** Nobody on the road any more, for now. */
-  rest() { for (const w of [...this.list]) this.drop(w); if (this.wheels) this.wheels.count = 0; }
+  rest() { for (const w of [...this.list]) this.drop(w); if (this.wheels) this.wheels.count = 0; if (this.pool) { this.pool.removeFromParent(); this.pool.geometry.dispose(); this.pool.material.map!.dispose(); this.pool.material.dispose(); this.pool.dispose(); this.pool = null; } }
   dispose() { this.rest(); if (this.wheels) { this.body.group.remove(this.wheels); this.wheels.dispose(); this.wheels = null; } if (WHEELS.body === this.body) { WHEELS.body = null; WHEELS.list = []; } }
 }

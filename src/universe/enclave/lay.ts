@@ -85,6 +85,8 @@ export function gates(p: Plan, e: Enclave, kind: `x:${string}`, leg = 0.42) {
     const side = s * (W / 2 - rh - 0.18 - leg), end = q * (D / 2 - roadHalf(cross) - walkWidth(cross) - 2.2), x = alongZ ? side : end, z = alongZ ? end : side;
     p.out = p.out.filter((f) => f.k === 'signal' || Math.abs(f.x - x) > size(f)[0] + 1.6 || Math.abs(f.z - z) > size(f)[1] + 1.6);
     p.put(kind, x, z, leg, leg, rh < 10 ? 1 : 0, true, alongZ ? along(s, 0) : along(0, s));
+    // Too wide for a beam: colours and lamps on a line from one pylon to the other, hung by the block on the low side.
+    if (rh >= 10 && s > 0) p.put(`${kind}line.over`, alongZ ? W / 2 : end, alongZ ? end : W / 2, rh + 0.2 + leg, 0.3, 8.7, false, alongZ ? 0 : Math.PI / 2);
   }
 }
 /** Keeps from the usual kerb things only what will do for a quarter. */

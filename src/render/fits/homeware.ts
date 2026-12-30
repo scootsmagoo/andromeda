@@ -14,7 +14,15 @@ const HONEY = PEOPLES.kyth.light[0]!, SIGNAL = PEOPLES.unowned.light;
 /** Bowls and what is in them, with a light among them. */
 function supper(d: Draw, w: number, y: number, deep: number, c: Rgb, n = 5) { const { g, r } = d; for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * 2 * w, z = (i % 2 ? 1 : -1) * deep * 0.45; plain(d, i % 3 ? CREAM : c); g.turned(x, y, z, [[0.05, 0], [0.13, 0.07]], 6); plain(d, r.pick([[0.35, 0.16, 0.05], [0.14, 0.22, 0.06], [0.4, 0.28, 0.1]] as Rgb[])); g.turned(x, y + 0.055, z, [[0.115, 0], [0, 0.03]], 6); } }
 
+/** What hangs over a wide way in: their colours, their lamps, and the biggest lamp in the middle. */
+function line(d: Draw, f: { hx: number; t: number }, who: 'veshi' | 'korrum' | 'ithiri' | 'tessar') {
+  const { g } = d, P = PEOPLES[who], w = f.hx, n = Math.max(6, Math.round(w * 0.75)), at: [number, number, number][] = []; d.metal(INKY); for (const q of [0, 0.5]) g.sag(-w, f.t + q, 0, w, f.t + q, 0, 1.15, 0.045, n, q ? undefined : (x, y, z) => at.push([x, y, z]));
+  const m = at.length >> 1; at.forEach(([x, y, z], i) => { if (i === m) { lan(d, x, y - 1.35, z, 0.8, P.light[0]!, 1.15, 2.8, 0.5); lan(d, x, y - 2.75, z, 0.4, P.light[1]!, 1.1, 2.8, 0); } else if (i % 2) lan(d, x, y - 0.6, z, 0.3, P.light[i % P.light.length]!, 1.3, 2.8, 0.3); else drape(d, x, y + 0.1, z, 0.48, 1.9 + ((i * 5) % 3) * 0.35, P.cloth[(i >> 1) % P.cloth.length]!, CREAM, i % 4 ? 30 : 4, 0.14, 0, 3); });
+  g.glow(0, f.t - 1, 0, P.light[0]!, 26, 16, 0);
+}
+
 fits({
+  'veshi.gateline.over': (d, f) => line(d, f, 'veshi'), 'korrum.gateline.over': (d, f) => line(d, f, 'korrum'), 'ithiri.gateline.over': (d, f) => line(d, f, 'ithiri'), 'tessar.gateline.over': (d, f) => line(d, f, 'tessar'),
   /** The week's dyeing, hung out over the walk. */
   'veshi.dyeline': (d, f) => {
     const { g, r } = d, w = f.hx, h = f.t; plain(d, WOOD); for (const s of [-1, 1]) { g.rod(s * w, 0, -0.25, s * w * 0.98, h, 0, 0.07, 0.05, 4); g.rod(s * w, 0, 0.25, s * w * 0.98, h, 0, 0.05, 0.04, 4); } g.rod(-w * 1.08, h - 0.05, 0, w * 1.08, h - 0.05, 0, 0.05, 0.05, 4);

@@ -23,6 +23,7 @@ export interface StationOptions {
   /** Out of the front door the other way. */ fled(): void;
   /** What else can be done at the counter. */ counter(): TalkOption[];
   /** Somebody has started shooting in here. */ riot(): void;
+  /** Hands on them again. */ caught(): void;
 }
 
 /** Inside a precinct: `PrecinctDeck` and whoever is on duty. Visitors stay their side of the counter. */
@@ -62,11 +63,23 @@ export class Station implements Room {
     // Leaving with the door still officially shut is a crime of its own.
     if (this.o.jailed && this.out && !this.gone && c.feet && c.feet.z > 5 && !this.free) this.rouse();
   }
-  private rouse() { this.free = true; const f = this.crew.fight; this.crew.sour(); if (f) f.lead = null; if (!this.o.jailed) this.o.riot(); }
+  private rouse() { this.free = true; this.crew.sour(); if (!this.o.jailed) this.o.riot(); }
 
+  private grip = 0; private paths = 0;
+  /** Somebody loose without a gun is not shot at: they are walked back. Whoever has one gets the other thing. */
+  private round(g: Guard, dt: number): boolean {
+    const f = this.crew.fight!, c = this.c, me = f.standsAt as V3, d = g.pos.distanceTo(me);
+    if (c.armed.drawn || this.shot > 0) { this.shot -= dt; if (c.armed.drawn) this.shot = 5; return false; }
+    g.look.drawn *= Math.exp(-dt * 5); g.look.aim *= Math.exp(-dt * 5);
+    if (d < 1.5 && f.sees(g)) { f.halt(g); f.face(g, me, dt, 9); this.grip += dt; if (this.grip > 1.1) { this.grip = 0; c.shout(g.name, 'Right. Back in you go.'); this.o.caught(); } return true; }
+    this.grip = Math.max(0, this.grip - dt * 0.4);
+    if ((this.paths -= dt) <= 0 || !f.going(g)) { this.paths = 0.35; f.send(g, me.clone(), g.id ? 4.3 : 3.2); }
+    return true;
+  }
+  private shot = 0;
   /** What each of them does until something happens. */
   private lead(g: Guard, dt: number): boolean {
-    const f = this.crew.fight!, c = this.c; if (this.free) return false;
+    const f = this.crew.fight!, c = this.c; if (this.free) return this.round(g, dt);
     let m = this.wits.get(g); if (!m) this.wits.set(g, (m = { i: g.id * 2, t: 2, know: 0 }));
     const me = f.standsAt as V3, d = g.pos.distanceTo(me); g.look.drawn *= Math.exp(-dt * 5); g.look.aim *= Math.exp(-dt * 5); m.t -= dt;
     if (this.o.jailed && this.out) {

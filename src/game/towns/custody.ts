@@ -65,8 +65,9 @@ export class Custody {
   arrest(c: Ctx, down = false) {
     if (this.dark > 0) return;
     const T = this.town(); if (!T) return;
-    if (!c.law.level && !this.jailed) return;
-    this.sentence = { what: { ...c.law.charges() }, fine: Math.max(40, c.law.fine) };
+    if (!c.law.level && !(c.room instanceof Station)) return;
+    const what = { ...c.law.charges() }; if (!Object.keys(what).length) what.officer = 1;
+    this.sentence = { what, fine: Math.max(40, c.law.fine || FINE.officer) };
     if (this.jailed && this.was) this.sentence = { what: { ...this.was.what, officer: (this.was.what.officer ?? 0) + 1 }, fine: this.was.fine + FINE.officer };
     this.was = this.sentence;
     c.law.arrest(); if (c.armed.drawn && c.walker) c.armed.draw(false, c.walker); c.talk.close();
@@ -101,7 +102,7 @@ export class Custody {
       held: () => (this.book.held?.town === key ? this.book.held.arms : []), reclaim: () => this.reclaim(c),
       release: (how) => { if (jailed) this.release(how, room); else law.clear(); },
       fled: () => { if (law.state === 'arrest') { law.escape(foot); c.say('You have broken out', 'Officers are on their way. Get out of sight.', true); } },
-      counter: () => this.counter(room), riot: () => { law.report('officer', foot, 2); },
+      counter: () => this.counter(room), riot: () => { law.report('officer', foot, 2); }, caught: () => this.arrest(c),
     });
     this.room = room; c.enter(room, site);
     if (jailed) c.say('You are in a cell', `${T.name} precinct. Your weapons are in the evidence locker.`);

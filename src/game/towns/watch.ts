@@ -78,6 +78,7 @@ export class Watch implements Layer {
   private asked = 0; private next = 2; private rng = new Rng(1);
   /** Feet, planet axes and the arena's, and how fast. */
   private me = V(); private at = V(); private was = V(); private vel = V(); private pace = 0;
+  /** Until the street is told again to get out of the way. */ private run = 0;
   private hot = false; private meek = 0; private still = 0; private grab = 0; private jolt = 0; private chat = 0; private ran = 0; private spoke = 0; private warned = 0; private argued = -1;
   private door: { at: V3; t: number } | null = null; private state = 'calm';
   private guards: { spots: V3[]; face: V3 } | null = null;
@@ -173,8 +174,8 @@ export class Watch implements Layer {
     if (A.others) { A.others.arena = this.arena; f.quarry = A.others; } else f.quarry = c.quarry;
     f.onLine = (g, t) => { if (t) c.shout(g.name, t); }; f.onFall = () => c.fall();
     const down = f.onDown, hit = f.onHit;
-    f.onDown = (g) => { down(g); const o = this.crew.get(g); if (o) { o.dead = 0.01; if (o.mate) o.mate.mate = null; } c.law.hush(g); c.law.report('officer', this.arena!.outTo(g.pos, V()), 3); };
-    f.onHit = (kind, killed, g) => { hit(kind, killed, g); if (g && !killed && kind !== 'wall') c.law.report('officer', this.arena!.outTo(g.pos, V())); };
+    f.onDown = (g) => { down(g); const o = this.crew.get(g); if (o) { o.dead = 0.01; if (o.mate) o.mate.mate = null; } c.law.hush(g); c.law.report('officer', this.arena!.outTo(g.pos, V()), 1.9); };
+    f.onHit = (kind, killed, g) => { hit(kind, killed, g); if (g && !killed && kind !== 'wall') c.law.report('officer', this.arena!.outTo(g.pos, V()), 0.5); };
     A.onFire = () => { if (!this.fight || A.fight !== this.fight) return; this.gun = 2; this.meek = 0; if (this.town && c.law.level < 3) c.law.report('reckless', this.me); };
     if (was && w) A.draw(true, w);
   }
@@ -272,6 +273,7 @@ export class Watch implements Layer {
     const quiet = chase && !drawn && slow && this.gun <= 0;
     this.meek = quiet && eyes ? this.meek + dt : Math.max(0, this.meek - dt * 3);
     const hot = l >= 3 && chase && this.meek < 1.1 && !this.custody.busy;
+    if (hot && (this.run -= dt) <= 0) { this.run = 7; c.people?.scare(this.me.clone(), 46); }
     if (hot !== this.hot) { this.hot = hot; if (hot) f.alarm(this.at); else if (f.alarmed) f.callOff(); } else if (!hot && f.alarmed) f.callOff();
     if (hot && eyes) f.alarm(this.at);
     if (!chase) { this.still = this.grab = 0; return; }

@@ -30,7 +30,7 @@ export class Transit implements Layer {
   private asked = V().set(1e12, 0, 0); private polled = V().set(1e12, 0, 0);
   /** What the player is in or on. */ private aboard: { train: Train; car: Coach } | null = null; private seat: Seat | null = null;
   private folk = new Passengers((n) => this.lookOf(n), (n, i) => this.homeOf(n, i)); private guide = new Guide(); /** The platform the player stands on. */ private there: Halt | null = null;
-  /** Somebody who has come off something moving and is still in the air: how long for. And what they came off, which is not going to run them over in the same moment. */ private flung = -1; private left: { train: Train; t: number } | null = null; private roof = -1; private warned = false; private board = new Board(); private street: StreetLife | null = null;
+  /** Somebody who has come off something moving and is still in the air: how long for. And what they came off, which is not going to run them over in the same moment. */ private flung = -1; private falling = V(); private left: { train: Train; t: number } | null = null; private roof = -1; private warned = false; private board = new Board(); private street: StreetLife | null = null;
   private paid = -1e9; private rung = new Map<Train, number>(); private hum = 0; private looks = new Map<Net, CityLook | null>(); private busy = false; private now = 0;
   private errands: Errands;
   constructor(private body: PlanetBody, private c: Ctx) {
@@ -125,13 +125,14 @@ export class Transit implements Layer {
 
   private over(k: Coach, p: V3) { this.inCar(k, p, loc); return loc.y > MAKES[k.line.mode].high - 0.3; }
   /** Nobody stops dead in the air for having stepped off something: they go on as fast as it did. */
-  private fling(w: Walker, t: Train, k: Coach) { w.vel.addScaledVector(k.fwd, k.v); w.grounded = false; this.left = { train: t, t: 1.5 }; this.flung = 0; }
+  private fling(w: Walker, t: Train, k: Coach) { w.vel.addScaledVector(k.fwd, k.v); w.grounded = false; this.left = { train: t, t: 1.5 }; this.flung = 0; this.falling.copy(w.vel); }
   /** Down onto a roof that is going somewhere else. */
   private catch_(c: Ctx, w: Walker, k: Coach) { w.vel.addScaledVector(k.fwd, -k.v); this.flung = -1; const s = w.vel.length(); if (s > 8) c.shove(V().copy(w.vel).multiplyScalar(0.35), saturate(s / 24)); }
   /** What happens when their feet touch the street again. */
   private tumble(dt: number, c: Ctx, w: Walker | null) {
-    if (!w || this.aboard || w.swimming || (this.flung += dt) > 14) { this.flung = -1; return; } if (!w.grounded) return;
-    b.copy(w.pos).normalize(); const v = V().copy(w.vel); v.addScaledVector(b, -v.dot(b)); const s = v.length(); this.flung = -1; if (s < 5.5) return;
+    if (!w || this.aboard || w.swimming || (this.flung += dt) > 14) { this.flung = -1; return; } if (!w.grounded) { this.falling.copy(w.vel); return; }
+    // Feet stop dead the moment they touch, so what counts is how fast they were going just before.
+    b.copy(w.pos).normalize(); const v = V().copy(this.falling); v.addScaledVector(b, -v.dot(b)); const s = v.length(); this.flung = -1; if (s < 5.5) return;
     c.shove(v.multiplyScalar(0.6).addScaledVector(b, 1.6 + s * 0.08), saturate(s / 15)); c.hurt(Math.round((s - 5) * 1.7)); c.audio.thump(0.8, 0);
   }
   private outside(c: Ctx, t: Train) {

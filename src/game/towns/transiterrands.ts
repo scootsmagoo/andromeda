@@ -135,14 +135,14 @@ export class Errands {
 
   // ---- Tickets, please
 
-  private leaveCheck() { const k = this.check; this.check = null; if (k && !k.p.hit) this.back(k.p); }
+  private leaveCheck() { const k = this.check; this.check = null; if (k?.asked && !k.done) { this.c.talk.close(); this.refuse(k); } if (k && !k.p.hit) this.back(k.p); }
   private leavePost() { if (this.post && !this.post.p.hit) this.back(this.post.p); this.post = null; }
   /** An inspector gets on where the player is, comes down the carriage, and gets off again at the next stop. */
   private rounds(dt: number, c: Ctx, A: { train: Train; car: Coach } | null, roof: boolean, feet: V3 | null) {
     const k = this.check;
     if (!k) {
       if (!A || roof || !feet || this.shift || !A.train.standing || A.train.turn === this.seenTurn || A.train.since < 1.6 || A.train.left < 4) return; const t = A.train; this.seenTurn = t.turn;
-      if (c.time - this.last < 90 || !inspected(t.net, t.line.id, t.k, t.turn)) return;
+      if (c.time - this.last < 240 || !inspected(t.net, t.line.id, t.k, t.turn)) return;
       const p = this.lend(t.net, t.line.calls[t.call]!.station, hash32(t.turn, t.k, 0x15b)); if (!p) return; this.uniform(p, t.line.colour); p.aboard = true; p.rooted = true; p.idle = 0; p.here = 0; this.last = c.time;
       const m = MAKES[t.line.mode], door = m.doors[0]!; this.check = { p, train: t, c: A.car.c, x: m.hw - 0.45, z: door, turn: t.turn, said: 0, asked: false, done: false };
       c.say('An inspector has got on', this.h.ticket() ? '' : `You have no ticket. Buy one by the doors before they reach you, or get off.`, !this.h.ticket()); return;
@@ -156,7 +156,7 @@ export class Errands {
     const L = m.long / 2 - 0.5; if (!off) k.z = Math.max(-L, Math.min(L, k.z)); p.speed = pace;
     p.p.copy(car.pos).addScaledVector(car.side, k.x).addScaledVector(car.fwd, -k.z); up.copy(car.up);
     a.set(0, 0, 0); if (pace > 0.2) a.addScaledVector(car.side, dx).addScaledVector(car.fwd, -dz); else if (with_ && feet) a.copy(feet).sub(p.p); else a.copy(car.side); a.addScaledVector(up, -a.dot(up)); if (a.lengthSq() > 1e-4) p.face.lerp(a.normalize(), Math.min(1, dt * 8)).normalize(); p.home.copy(p.face);
-    if (k.x > m.hw + 1.2 || t.d > 95 || (!with_ && t.d > 60)) { if (k.asked && !k.done && with_) this.refuse(k); this.leaveCheck(); return; }
+    if (k.x > m.hw + 1.2 || t.d > 95 || (!with_ && t.d > 60)) { this.leaveCheck(); return; }
     if (!with_ || !feet || k.done) return;
     if (!k.asked && !off && p.p.distanceTo(feet) < 1.7) {
       if (this.h.ticket()) { k.done = true; c.shout('Inspector', pick(FINE_BY, t.turn)); return; }

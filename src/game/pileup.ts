@@ -324,9 +324,12 @@ export class Pileup {
       if (along < 0 || along > reach + 9 || Math.abs(a.y - y) > 2.4) continue;
       let wide = a.r, long = a.r;
       if (a.b) { const m = a.b.m; wide = Math.abs(m[0]! * fz - m[6]! * fx) * a.b.hx + Math.abs(m[2]! * fz - m[8]! * fx) * a.b.hz; long = Math.abs(m[0]! * fx + m[6]! * fz) * a.b.hx + Math.abs(m[2]! * fx + m[8]! * fz) * a.b.hz; }
-      const lat = dx * fz - dz * fx;
-      if (Math.abs(lat) > hx + wide + 0.3) continue;
-      const d = along - long - hz;
+      const lat = dx * fz - dz * fx, d = along - long - hz;
+      if (Math.abs(lat) > hx + wide + 0.3) {
+        // A tram about to cross is stopped for too: it will not be stopping. Somebody already on the rails had better go on.
+        if (!a.b || a.b.ref !== 'train' || d < 1.5) continue;
+        const to = lat + (a.vx * fz - a.vz * fx) * 2.4; if (Math.abs(to) > hx + wide + 0.3 && to * lat > 0) continue;
+      }
       if (d < best) { best = d; g.d = d; g.v = a.vx * fx + a.vz * fz; g.me = a.me; }
     }
     if (people) for (let i = 0; i < this.folkN; i++) {

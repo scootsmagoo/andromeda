@@ -214,4 +214,5 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-line small { display: block; margin-top: 2px; font-size: 15px; color: var(--dim); }
 .hud-line small.bad { color: #ffb35c; }
 .hud:has(.hud-menu.on) .hud-line, .hud:has(.hud-foe.on) .hud-line { opacity: 0; }
-@media (max-width: 1240px) { .hud:has(.hud-line.on):not(:has(.hud-foe.on)) .hud-toasts { top: 206px; } }
+.hud-line { max-width: calc(100vw - 560px); min-width: 300px; box-sizing: border-box; white-space: normal; text-wrap: balance; }
+@media (max-width: 1240px) { .hud:has(.hud-line.on):not(:has(.hud-foe.on)) .hud-toasts { top: 226px; } }

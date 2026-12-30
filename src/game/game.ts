@@ -2641,6 +2641,7 @@ export class Game {
     sea.t = this.time;
     f.carry();
     w.camera.userData.focus = this.focus();
+    if (cmd.ship) cmd.ship.manned = this.mode === 'helm';
     this.locals.update(dt, this.time, this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
     if ((this.boarding.deck || this.saga.vault) && f.berth) f.carry();
     this.cabin.follow(f);
@@ -2739,7 +2740,7 @@ export class Game {
       if (f.snap || w.pool.pending > 0 || this.locals.city?.busy) this.fade = 0;
       else this.patience = 0;
     }
-    if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false) this.fade = 0;
+    if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false || (this.mode === 'foot' && this.aboard && !this.command.ship!.built(this.walker!.pos))) this.fade = 0;
     this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;
     this.showBeacons();

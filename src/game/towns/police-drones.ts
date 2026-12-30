@@ -188,7 +188,7 @@ export class Flyers implements Quarry {
     f.hit.copy(muzzle).addScaledVector(a, hits ? t : far); f.hitT = 0.07; c.audio.shot('gatling', Math.max(0.2, near), false);
     this.lay(f.hit); const p = this.patch.to(f.hit, c0); this.fx.burst(hits ? Puff.Spark : Puff.Dust, 3, p.x, p.y, p.z, 0, 2, 0, 2, hits ? 1 : 0.6); this.fx.burst(Puff.Spark, 2, p.x, p.y, p.z, 0, 3, 0, 3); this.live = 3;
     if (!hits) return;
-    if (h.as === 'car' && c.cars.at) c.cars.pile.wound(c.cars.at, 3.2, a); else c.hurt(3.4);
+    if (h.as === 'car' && c.cars.at) c.cars.pile.wound(c.cars.at, 3.2, a); else c.hurt(2.6);
   }
   private muzzle(f: Flyer, out: V3) { return out.set(0, -1.02, 3.35).applyQuaternion(f.quat).add(f.mid); }
 

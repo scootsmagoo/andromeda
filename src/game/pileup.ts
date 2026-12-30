@@ -192,7 +192,7 @@ export class Pileup {
     for (const c of [...this.cars]) this.drop(c);
     this.falls.clear();
     for (const b of this.bits.splice(0)) (b.group.userData.free as () => void)();
-    this.sim.clear(); this.near.length = 0; this.trains.length = 0; this.extra.length = 0; this.spouts.length = 0; this.extraAge = 9;
+    this.sim.clear(); this.near.length = 0; this.trains.length = this.running = 0; this.extra.length = 0; this.spouts.length = 0; this.extraAge = 9;
     this.fleet?.dispose(); this.fleet = null; this.fx?.dispose(); this.fx = null;
     this.kerb = null; this.city = null; this.planet = null; this.on = null; this.patch.o.set(1e12, 0, 0);
     this.s.audio?.rub(0, 0); this.kick = this.rub = this.squeal = 0;

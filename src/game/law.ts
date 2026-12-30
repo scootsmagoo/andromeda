@@ -138,6 +138,8 @@ export class Law {
     const { crime, at, time, n } = r, was = this.level;
     this.book.push({ crime, at, time, n }); if (this.book.length > 60) this.book.shift();
     const top = MOST[crime] >= 5 ? 20 : STEPS[MOST[crime] + 1]! - 0.05; this.score = Math.max(this.score, Math.min(top, this.score + WEIGHT[crime] * n * opinion(this.order) * (this.ways?.minds[crime] ?? 1)));
+    // Nobody asks for a word with somebody who has just shot at them.
+    if (crime === 'officer') this.score = Math.max(this.score, STEPS[2]!);
     const w = this.warrant; if (w) w.alias = false;
     this.level = Math.max(this.level, levelOf(this.score));
     this.onBook(r);

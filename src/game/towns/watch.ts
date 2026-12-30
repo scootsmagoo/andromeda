@@ -30,6 +30,8 @@ const V = () => new THREE.Vector3(), a = V(), b = V(), e = V(), m4 = new THREE.M
 
 /** Seconds between one pair turning up and the next, by level. */
 const EVERY = [9, 6, 5, 4.5, 3.6, 2.6];
+/** Fired in a street, these are rude and no more: whoever is hit by one can say so. */
+const SOFT = new Set<string>(['shove', 'lift']);
 /** Beds in the scene, the ones on the floor included. */
 const BEDS = 18;
 /** How far off they come from, and when they are let go. */
@@ -69,7 +71,7 @@ const VOICE = {
 interface Officer {
   g: Guard; post: Post; seed: number; mate: Officer | null; /** The one who decides where the pair goes. */ first: boolean;
   t: number; /** Node they are bound for, and the one before. */ node: number; was: number; eye: number; sees: boolean; /** Seconds of looking at a face from the file. */ know: number;
-  zap: number; wind: number; path: number; /** Where on the ring round somebody. */ slot: number; home: V3 | null; look: V3 | null; dead: number; dodge: number; /** Where they were last told to go. */ sent: V3 | null; /** On the way in, under fire. */ press: boolean; /** Came in a car, and seconds left of being called back to it. */ ride: boolean; recall: number;
+  zap: number; wind: number; path: number; /** Where on the ring round somebody. */ slot: number; home: V3 | null; look: V3 | null; dead: number; dodge: number; /** Where they were last told to go. */ sent: V3 | null; /** On the way in, under fire. */ press: boolean; /** Came in a car, and seconds left of being called back to it. */ ride: boolean; recall: number; /** One more than are wanted: stands off and watches. */ spare: boolean;
 }
 
 /** The law on foot: who walks which street in what, what they see, and what they do about it. Rules in law.ts; what comes after in custody.ts. */
@@ -187,7 +189,7 @@ export class Watch implements Layer {
     const down = f.onDown, hit = f.onHit;
     f.onDown = (g) => { down(g); const o = this.crew.get(g); if (o) { o.dead = 0.01; if (o.mate) o.mate.mate = null; } c.law.hush(g); c.law.report('officer', this.arena!.outTo(g.pos, V()), 1.9); };
     f.onHit = (kind, killed, g) => { hit(kind, killed, g); if (g && !killed && kind !== 'wall') c.law.report('officer', this.arena!.outTo(g.pos, V()), 0.5); };
-    A.onFire = () => { if (!this.fight || A.fight !== this.fight) return; this.gun = 2; this.meek = 0; if (this.town && c.law.level < 3) c.law.report('reckless', this.me); };
+    A.onFire = () => { if (!this.fight || A.fight !== this.fight) return; this.gun = 2; this.meek = 0; if (this.town && c.law.level < 3 && !SOFT.has(this.fight.arm?.id ?? '')) c.law.report('reckless', this.me); };
     if (was && w) A.draw(true, w);
   }
   private close() {
@@ -214,6 +216,12 @@ export class Watch implements Layer {
   private count(alive = true) { let n = 0; for (const g of this.crew.keys()) if ((g.state !== 'down') === alive) n++; return n; }
   /** Those on their feet who are any use: not the two on the door, and not somebody three streets away. */
   private active() { let n = 0; for (const [g, o] of this.crew) if (g.state !== 'down' && !o.home && g.pos.distanceTo(this.at) < 70) n++; return n; }
+  /** Who runs after somebody and who keeps the street: as many as the level allows, those out of cars and those nearest first. */
+  private ranks(l: number) {
+    const far = (o: Officer) => o.g.pos.distanceTo(this.at) - (o.ride ? 14 : 0) - (o.spare ? 0 : 4), Q = [...this.crew.values()].filter((o) => o.g.state !== 'down' && !o.home).sort((x, y) => far(x) - far(y)), most = l ? this.many(l) : 99;
+    Q.forEach((o, i) => { const was = o.spare; o.spare = i >= most; if (was !== o.spare) { o.path = 0; o.sent = null; if (o.spare) { o.wind = 0; this.fight!.halt(o.g); } } });
+  }
+  private ranked = 0;
   /** Whether the player could see somebody appear at a place, arena axes. */
   private plain(p: V3, c: Ctx) {
     const A = this.arena!; A.inDir(a.copy(c.look).applyQuaternion(q0.copy(this.body.quat).invert()), a); e.copy(p).sub(this.at); const d = e.length();
@@ -250,7 +258,7 @@ export class Watch implements Layer {
     if (f.guards.filter((g) => !g.gone).length >= BEDS - 1) { const old = [...this.crew.values()].filter((o) => o.dead).sort((x, y) => y.dead - x.dead)[0]; if (!old) return null; this.drop(f, old.g); }
     pos.y = (this.arena!.floor(pos.x, pos.y + 1, pos.z) ?? pos.y);
     // Known to the crew before the scene asks what they wear.
-    const o: Officer = { g: null as never, post, seed, mate: null, first: true, t: this.rng.range(0, 2), node: -1, was: -1, eye: this.rng.range(0, 0.3), sees: false, know: 0, zap: 1.5, wind: 0, path: 0, slot: this.crew.size * 2.4, home: null, look: null, dead: 0, dodge: 0, sent: null, press: false, ride: false, recall: 0 };
+    const o: Officer = { g: null as never, post, seed, mate: null, first: true, t: this.rng.range(0, 2), node: -1, was: -1, eye: this.rng.range(0, 0.3), sees: false, know: 0, zap: 1.5, wind: 0, path: 0, slot: this.crew.size * 2.4, home: null, look: null, dead: 0, dodge: 0, sent: null, press: false, ride: false, recall: 0, spare: false };
     const g = f.reinforce({ pos, face, room: 0, rank: K.rank, as: { kind: K, name: `${live.one} ${properName(new Rng(seed))}`, seed } });
     o.g = g; this.crew.set(g, o); g.arm = K.arm;
     return o;
@@ -259,11 +267,10 @@ export class Watch implements Layer {
   private alight = (at: V3, face: V3, n: number): number => {
     const f = this.fight, A = this.arena, l = this.c.law.level; if (!f || !A || !this.town || this.c.armed.fight !== f) return 0;
     const p = A.inTo(at, V()), to = A.inDir(face, V()).setY(0).normalize(), pair: Officer[] = [], post: Post = l >= 5 ? 'elite' : l >= 3 ? 'call' : 'beat', most = Math.max(2, this.town.ways.many[l] ?? 0);
-    // Those on the beat who are nowhere near it, and in nobody's sight, leave it to them.
-    if (this.active() + n > most) for (const o of [...this.crew.values()].filter((o) => !o.ride && !o.home && o.g.state !== 'down').sort((x, y) => y.g.pos.distanceToSquared(this.at) - x.g.pos.distanceToSquared(this.at))) { if (this.active() + n <= most) break; if (o.g.pos.distanceTo(this.at) > 24 && !this.plain(o.g.pos, this.c)) this.drop(f, o.g); }
-    for (let i = 0; i < n && this.active() < most; i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
+    let rode = 0; for (const [g, o] of this.crew) if (o.ride && g.state !== 'down') rode++;
+    for (let i = 0; i < n && rode + i < most && (rode + i < 2 || this.count() < most); i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
     if (pair.length === 2) { pair[0]!.mate = pair[1]!; pair[1]!.mate = pair[0]!; pair[1]!.first = false; }
-    return pair.length;
+    this.ranked = 0; return pair.length;
   }
   /** Back into one: those beside it get in, those further off are called back, and it is left if there are none. */
   private board = (at: V3, n: number): number => {
@@ -277,12 +284,13 @@ export class Watch implements Layer {
   /** Those who are a long way off, or nobody is looking at, are not needed. */
   private retire(dt: number, c: Ctx, f: Firefight, _A: GroundArena) {
     const l = c.law.state === 'calm' ? 0 : c.law.level;
-    this.spoke += dt;
+    this.spoke += dt; if ((this.ranked -= dt) <= 0) { this.ranked = 0.5; this.ranks(l); }
     for (const [g, o] of this.crew) {
       const d = g.pos.distanceTo(this.at);
       if (o.dead) { o.dead += dt; if ((o.dead > 45 && d > 40 && !this.plain(g.pos, c)) || d > GONE + 60) this.drop(f, g); continue; }
       if (d > GONE + (o.home ? 20 : 0)) { this.drop(f, g); continue; }
       // More than are wanted: the far ones go round a corner and are not seen again.
+      if (l > 1 && o.spare && d > 30 && !this.plain(g.pos, c)) { this.drop(f, g); continue; }
       if (!l && o.post !== 'beat' && !o.home && d > 42 && !this.plain(g.pos, c)) this.drop(f, g);
     }
   }
@@ -293,7 +301,7 @@ export class Watch implements Layer {
     const law = c.law, l = law.level, drawn = c.armed.drawn, chase = law.state === 'chase', slow = this.pace < 0.7 && !c.walker?.dazed;
     this.gun -= dt; this.jolt -= dt; this.chat -= dt; this.warned -= dt;
     f.spare = law.state === 'calm';
-    f.together = [0, 0, 0, 3, 4, 6][l]!;
+    f.together = [0, 0, 0, 2, 3, 4][l]!;
     if (law.state !== this.state) {
       const near = this.nearest(60);
       if (law.state === 'search' && near) this.tell(near, 'lost'); else if (law.state === 'chase' && near) this.tell(near, this.state === 'search' ? 'seen' : l < 2 ? 'word' : l < 3 ? 'stop' : 'hands'); else if (law.state === 'calm' && this.state === 'search' && near) this.tell(near, 'over');
@@ -370,7 +378,7 @@ export class Watch implements Layer {
   }
   /** Shots are being exchanged. They close in by turns, one of a pair running while the other keeps heads down, as near as their sort goes; from there the fight is `Firefight`'s own. */
   private press(o: Officer, dt: number, d: number, f: Firefight): boolean {
-    const g = o.g, near = RING[o.post], m = o.mate; o.path -= dt;
+    const g = o.g, near = o.spare ? 34 : RING[o.post], m = o.mate; o.path -= dt;
     if (o.home || g.state === 'down') return false;
     if (o.press ? d < near : d < near * 1.35 + 4 && (o.sees || d < near)) { o.press = false; return false; }
     if (!o.press && m && m.press && m.g.state !== 'down' && d < 40) return false;
@@ -412,6 +420,8 @@ export class Watch implements Layer {
     const g = o.g, law = c.law, l = law.level, k = l === 1 ? 2.1 : this.meek > 0.6 ? 1.5 : 0.7, quick = (l === 1 && this.pace < 1.6 ? 2.6 : HASTE[l]!) * this.town!.ways.haste;
     const goal = o.sees || !law.seen ? this.at : this.arena!.inTo(law.seen.at, e);
     if (o.wind > 0) { f.halt(g); f.face(g, this.at, dt, 12); if ((o.wind -= dt) <= 0) this.stun(o, d, f, c); return; }
+    // Enough of them are at it already. The rest keep people back, and an eye open.
+    if (o.spare) { if (d < 12 && f.going(g) && o.path < 0) f.halt(g); if (d > 22 || !o.sees) { if (o.path <= 0) { o.path = 1.2; f.send(g, V().copy(g.pos).sub(goal).setY(0).setLength(13).add(goal), quick * 0.7); } } else if (d < 7) { if (o.path <= 0) { o.path = 1.2; f.send(g, V().copy(g.pos).sub(this.at).setY(0).setLength(6).add(g.pos), 2.2); } } else if (d < 16) f.halt(g); if (!f.going(g)) f.face(g, this.at, dt, 5); return; }
     if (d < k + 0.5 && o.sees) { f.halt(g); f.face(g, this.at, dt, 9); if (l === 1) this.tell1(o); return; }
     if (l === 2 && o.sees && d < 9.5 && d > 1.3 && (o.zap -= dt) <= 0 && this.jolt <= 0 && this.meek < 0.5) { o.zap = 3.6; o.wind = 0.55; this.jolt = 1.9; return; }
     if (o.path <= 0) {

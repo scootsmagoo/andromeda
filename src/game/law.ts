@@ -106,6 +106,8 @@ export class Law {
 
   /** How far round `seen` they are looking, metres, or 0. */
   get circle() { return this.state === 'search' || this.state === 'looking' ? CIRCLE[this.level]! * (0.55 + 0.45 * Math.min(1, (1 - this.heat) * 2.5)) : 0; }
+  /** How far anybody on the lookout sees, against usual: not far into a car they do not know, and less where nobody has told them to look. */
+  get keen() { return (this.other ? 0.3 : 1) * (this.away && this.state === 'search' ? 0.55 : 1); }
   /** What this town has on file about the player, if it would know them. */
   get warrant(): Warrant | null { return (this.town && this.store().warrants[this.town]) || null; }
   /** Somebody is about to call it in. */

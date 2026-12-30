@@ -104,7 +104,7 @@ export class Cop {
     if ((this.look -= h.dt) > 0) return;
     this.look = 0.28;
     const eye = v0.copy(this.pos).addScaledVector(up.copy(this.pos).normalize(), 1.3).clone();
-    this.sees = h.as !== 'ship' && h.eyes(eye, (h.level < 3 ? 95 : 125) * (h.c.law.other ? 0.3 : 1));
+    this.sees = h.as !== 'ship' && h.eyes(eye, (h.level < 3 ? 95 : 125) * h.c.law.keen);
     if (this.sees && this.doing !== 'beat') h.spot();
     // Room beside them for one more, or not.
     if (this.sees && (this.part === 'left' || this.part === 'right')) { const s = this.slot(h, v1).clone(); this.slotOk = h.clear(v2.copy(h.pos).addScaledVector(up, 1), s.addScaledVector(up, 1), 1.2); } else this.slotOk = true;

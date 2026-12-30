@@ -1,5 +1,5 @@
 import type { Rgb } from '../../core/math';
-import { PURPOSES, type Purpose } from '../../universe/character';
+import type { Purpose } from '../../universe/character';
 import type { Crime } from '../law';
 
 /** What a drawn weapon is in this town: nobody's business, a matter for a polite word, a fine if it stays out, or something to come running for. */
@@ -60,4 +60,3 @@ export const MANNERS: Record<Purpose, Manner> = {
 /** How long somebody has to put a weapon away after being asked, seconds. */
 export const GRACE: Record<GunRule, number> = { shrug: Infinity, ask: Infinity, fine: 6, alarm: 3 };
 export const mannerOf = (p: Purpose): Manner => MANNERS[p];
-export const orderOf = (p: Purpose) => PURPOSES[p].order;

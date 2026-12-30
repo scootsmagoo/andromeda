@@ -65,6 +65,11 @@ describe('how towns differ', () => {
   it('sends no gunship for lamp posts or fists, however many', () => {
     for (const k of ['reckless', 'fare', 'theft', 'assault'] as const) { const { l } = make(1); for (let i = 0; i < 80; i++) { l.report(k, at(i * 30)); l.update(5, 100 + i * 5, at(), 100 + i * 5); l.spot(at()); } expect(l.level).toBeLessThanOrEqual(MOST[k]); }
   });
+  it('is not looked for so hard outside the circle, nor in a car nobody knows', () => {
+    const { l } = make(); l.report('assault', at()); l.report('assault', at(20)); l.spot(at(), 101); expect(l.keen).toBe(1);
+    for (let t = 101; t < 106; t += 0.5) l.update(0.5, t, at(400), t); expect(l.state).toBe('search'); expect(l.keen).toBeCloseTo(0.55);
+    l.other = true; expect(l.keen).toBeLessThan(0.2); l.spot(at(400), 107); l.other = false; expect(l.keen).toBe(1);
+  });
   it('counts one burst of bad driving, and one falling house, once', () => {
     const { l } = make(); for (let i = 0; i < 6; i++) l.report('reckless', at(i * 30)); expect(l.book.length).toBe(1);
     const { l: w } = make(); w.report('wreckage', at(), 1); w.report('wreckage', at(), 3); w.report('wreckage', at(), 3); expect(w.book.reduce((n, b) => n + b.n, 0)).toBe(3);

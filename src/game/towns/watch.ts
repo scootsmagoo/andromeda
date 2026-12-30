@@ -212,6 +212,8 @@ export class Watch implements Layer {
   // ---- Who is about
 
   private count(alive = true) { let n = 0; for (const g of this.crew.keys()) if ((g.state !== 'down') === alive) n++; return n; }
+  /** Those on their feet who are any use: not the two on the door, and not somebody three streets away. */
+  private active() { let n = 0; for (const [g, o] of this.crew) if (g.state !== 'down' && !o.home && g.pos.distanceTo(this.at) < 70) n++; return n; }
   /** Whether the player could see somebody appear at a place, arena axes. */
   private plain(p: V3, c: Ctx) {
     const A = this.arena!; A.inDir(a.copy(c.look).applyQuaternion(q0.copy(this.body.quat).invert()), a); e.copy(p).sub(this.at); const d = e.length();
@@ -231,7 +233,7 @@ export class Watch implements Layer {
       const o = this.enlist(f, 'desk', p, A.inTo(G.face, V()).sub(p)); if (o) o.home = s;
     }
     // Whoever is on the way in a car is one of the number too.
-    if (l ? n + Cruisers.coming() + 1 >= this.many(l) : [...this.crew.values()].filter((o) => !o.home && o.g.state !== 'down').length >= 2 * ways.pairs || c.deals.p.law?.held && this.custody.busy) return;
+    if (l ? this.active() + Cruisers.coming() + 1 >= this.many(l) : [...this.crew.values()].filter((o) => !o.home && o.g.state !== 'down').length >= 2 * ways.pairs || c.deals.p.law?.held && this.custody.busy) return;
     const out = this.beats!.out, focus = l && law.seen ? A.inTo(law.seen.at, V()) : this.at, ahead = l ? 0 : 0.2;
     for (let i = 0, k = this.rng.int(0, out.length - 1); i < out.length; i++, k = (k + 131) % out.length) {
       const p = A.nodes[k]!.pos, d = p.distanceTo(this.at);
@@ -256,8 +258,10 @@ export class Watch implements Layer {
   /** Out of a car, planet axes. If there is no room for more of them in the street they stay in it. Returns how many got out. */
   private alight = (at: V3, face: V3, n: number): number => {
     const f = this.fight, A = this.arena, l = this.c.law.level; if (!f || !A || !this.town || this.c.armed.fight !== f) return 0;
-    const p = A.inTo(at, V()), to = A.inDir(face, V()).setY(0).normalize(), pair: Officer[] = [], post: Post = l >= 5 ? 'elite' : l >= 3 ? 'call' : 'beat';
-    for (let i = 0; i < n && this.count() < Math.max(2, this.town.ways.many[l] ?? 0); i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
+    const p = A.inTo(at, V()), to = A.inDir(face, V()).setY(0).normalize(), pair: Officer[] = [], post: Post = l >= 5 ? 'elite' : l >= 3 ? 'call' : 'beat', most = Math.max(2, this.town.ways.many[l] ?? 0);
+    // Those on the beat who are nowhere near it, and in nobody's sight, leave it to them.
+    if (this.active() + n > most) for (const o of [...this.crew.values()].filter((o) => !o.ride && !o.home && o.g.state !== 'down').sort((x, y) => y.g.pos.distanceToSquared(this.at) - x.g.pos.distanceToSquared(this.at))) { if (this.active() + n <= most) break; if (o.g.pos.distanceTo(this.at) > 24 && !this.plain(o.g.pos, this.c)) this.drop(f, o.g); }
+    for (let i = 0; i < n && this.active() < most; i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
     if (pair.length === 2) { pair[0]!.mate = pair[1]!; pair[1]!.mate = pair[0]!; pair[1]!.first = false; }
     return pair.length;
   }
@@ -336,7 +340,7 @@ export class Watch implements Layer {
     const o = this.crew.get(g), c = this.c, f = this.fight!; if (!o) return false;
     const law = c.law, l = law.state === 'calm' ? 0 : law.level, k = g.look, d = g.pos.distanceTo(this.at);
     if ((o.eye -= dt) <= 0) {
-      o.eye = 0.22 + (d > 50 ? 0.25 : 0); const range = (l ? 42 + l * 7 : 26) * (law.other ? 0.3 : 1);
+      o.eye = 0.22 + (d > 50 ? 0.25 : 0); const range = (l ? 42 + l * 7 : 26) * law.keen;
       const cone = b.copy(this.at).sub(g.pos).setY(0).normalize().dot(g.face);
       o.sees = d < range && (cone > (l ? -0.1 : 0.2) || d < 5) && f.sees(g);
       if (o.sees && l) { law.ride = c.cars.at; law.spot(this.me, c.time); }

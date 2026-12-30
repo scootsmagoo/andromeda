@@ -459,7 +459,7 @@ export class PrismBag {
   /** Centre at ground level, side directions with half widths, foot and roof heights, sides, taper, skin, seed, tint, extra. */
   add(x: number, y: number, z: number, ex: ArrayLike<number>, hx: number, ez: ArrayLike<number>, hz: number, y0: number, y1: number, n: number, taper: number, skin: SkinId, seed: number, r: number, g: number, b: number, w: number) {
     // Bark, caps and leaves with eight sides are only round things that are small.
-    const kin = skin >= Skin.Cap, round = n > 8 || (n === 8 && kin && skin !== Skin.Cabin && skin !== Skin.Glow && skin !== Skin.Comb), seg: Seg = kin ? (round ? (n === 8 || hx < 3.2 ? BUD : BARE) : n === 4 ? BOX : n === 6 ? HEX : 8) : n === 4 || n === 6 || n === 8 ? n : 24;
+    const kin = skin >= Skin.Cap, round = n > 8 || (n === 8 && kin && skin !== Skin.Cabin && skin !== Skin.Glow && skin !== Skin.Comb), seg: Seg = kin ? (round ? (n === 8 || hx < (skin === Skin.Crown ? 7 : 3.2) ? BUD : BARE) : n === 4 ? BOX : n === 6 ? HEX : 8) : n === 4 || n === 6 || n === 8 ? n : 24;
     this.lists[seg].push(x, y, z, y0, ex[0]!, ex[1]!, ex[2]!, hx, ez[0]!, ez[1]!, ez[2]!, hz, y1, taper, skin + 64 * (round ? (kin ? BARE : SEG) : n), (seed >>> 0) / 4294967296, r, g, b, w);
   }
   /** Full meshes, then plain ones without parapets for a distance, sharing the same buffers. */

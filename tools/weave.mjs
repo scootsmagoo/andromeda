@@ -8,7 +8,7 @@ export default async (page, shot, base, args) => {
   for (const what of args) {
     const at = await page.evaluate(([w, n]) => (window.at = window.dev.claim(w, n)), [what, +(process.env.NTH ?? 0)]); console.log(what, at && [at.name, at.town, at.style, at.r].join(' ')); if (!at) continue;
     // Prisms and what they cost, for each block of the quarter against the ones outside it.
-    console.log(await page.evaluate(() => { const L = window.dev.city.layout, cost = (o) => o.vols.reduce((s, v) => s + (v.skin > 39 ? (v.n === 20 && v.hx >= 3.2 ? 20 : v.n > 6 ? 10 : v.n) * 4 : (v.n === 20 ? 24 : v.n) * 8), 0), out = [], say = (o) => `${o.vols.length}/${Math.round(cost(o) / 1000)}k`; let own = '', other = ''; const q = at.r + 1;
+    console.log(await page.evaluate(() => { const L = window.dev.city.layout, cost = (o) => o.vols.reduce((s, v) => s + (v.skin > 39 ? (v.n === 20 && v.hx >= (v.skin === 46 ? 7 : 3.2) ? 20 : v.n > 6 ? 10 : v.n) * 4 : (v.n === 20 ? 24 : v.n) * 8), 0), out = [], say = (o) => `${o.vols.length}/${Math.round(cost(o) / 1000)}k`; let own = '', other = ''; const q = at.r + 1;
       for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) { const o = L.block(at.face, at.cx + i, at.cy + j); if (!o) continue; if (o.zone?.enclave) own += say(o) + ' '; else if (o.kind === 'built') other += say(o) + ' '; } return `prisms/triangles  own: ${own}\n   others: ${other}`; }));
     if (process.env.COST) console.log(await page.evaluate(async () => {
       // What each kind of street thing costs in points, and how many there are, in the tile the heart is in.
@@ -21,7 +21,7 @@ export default async (page, shot, base, args) => {
       for (const [i, s] of (process.env.SHOW ?? 'air,heart,street').split(/,(?=[a-z])|;/).entries()) {
         const view = SHOW[s] ?? s, st = await page.evaluate(async (v) => {
           const D = window.dev, L = D.city.layout; let a, b;
-          if (v === 'gate') { const o = L.block(at.face, at.cx, at.cy), n = at.r > 1 ? 2 : 0, q = L.block(at.face, at.cx, at.cy + n), z = n * o.lv + q.lv / 2; a = [o.lu / 2 + 4, 1.8, z + 22]; b = [o.lu / 2, 6.5, z - 20]; } else [a, b] = v.split('>').map((p) => p.split(',').map(Number));
+          if (v === 'gate') { const o = L.block(at.face, at.cx, at.cy), n = [2, 1, 0].find((k) => k <= at.r && L.block(at.face, at.cx, at.cy + k)?.zone?.enclave?.people === o.zone.enclave.people), q = L.block(at.face, at.cx, at.cy + n), z = n * o.lv + q.lv / 2; a = [o.lu / 2 + 4, 1.8, z + 22]; b = [o.lu / 2, 6.5, z - 20]; } else [a, b] = v.split('>').map((p) => p.split(',').map(Number));
           D.inBlock(at.face, at.cx, at.cy, a, b); const st = await D.draw(25000); st.soup = [...D.city.rings[0].tiles.values()].map((t) => Math.round((t.soup?.index.count ?? 0) / 3000)).join(' '); return st;
         }, view); console.log(' ', sun, s, JSON.stringify(st)); await shot(`${what}-${SHOW[s] ? s : 'own' + i}-${sun > 0 ? 'day' : 'night'}`);
       }

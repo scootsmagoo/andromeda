@@ -65,7 +65,7 @@ void kinSkin(int sk, float seed, float y, float u, vec2 fw, float fp, float dist
     vec3 c = vT.rgb * mix(0.72, 0.3 + 1.1 * smoothstep(0.3, 0.68, fur), max(near, 0.35)); float moss = smoothstep(0.42, 0.62, d0.r + 0.32 * smoothstep(5.0, 0.0, ab) + (top ? 0.3 : 0.0) + 0.12 * dot(N, up)); c = mix(c, mix(vec3(0.035, 0.06, 0.012), vec3(0.1, 0.14, 0.03), d2.r), moss * 0.8);
     gAlb = c * ao; gRo = 0.92; gN = normalize(N + T * (f2 - 0.5) * 1.7 * near + up * (d2.b - 0.5) * 0.4 * near);
     if (top) { float r = length(g) + 0.25 * d2.r, ring = 0.5 + 0.5 * sin(r * 16.0); gAlb = mix(vec3(0.24, 0.15, 0.075), vec3(0.34, 0.23, 0.12), mix(ring, 0.5, smoothstep(0.05, 0.2, fp))) * (0.7 + 0.6 * d0.r); return; }
-    if (under) { gEmit = vec3(1.0, 0.72, 0.3) * 0.07 * night; return; }
+    if (under) { gAlb *= 0.7; gEmit = vec3(1.0, 0.6, 0.2) * 0.008 * night; return; }
     if (tall > 3.2 && min(R.x, R.y) > 1.7 && tall < R.x * 6.0) {
       float bw = vF.z > 900.0 ? 6.2831853 * min(R.x, R.y) / max(3.0, floor(6.2831853 * min(R.x, R.y) / 3.1)) : 2.0 * vF.z / max(1.0, floor(2.0 * vF.z / 3.1)); vec2 q = vec2((vF.z > 900.0 ? u : u + vF.z) / bw, (y - max(B, 0.0) - 0.6) / 3.3); float ro = floor(q.y); q.x += vF.z > 900.0 ? 0.5 * mod(ro, 2.0) : 0.0; vec2 id = floor(q), p = (fract(q) - 0.5) * vec2(bw, 3.3);
       float a = h1(id + 9.0, seed), b = h1(id + 31.0, seed); p += (vec2(b, a) - 0.5) * vec2(0.7, 0.5); vec2 h = vec2(0.42 + 0.2 * b, 0.66 + 0.25 * a); float l = length(p / h), w = fp / 0.5 + 0.01, on = step(0.36, a) * step(0.0, q.y) * step(max(B, 0.0) + 0.6 + (ro + 1.0) * 3.3, H + 0.6), pane = clamp((1.0 - l) / w + 0.5, 0.0, 1.0) * on, rim = clamp((1.36 - l) / w + 0.5, 0.0, 1.0) * on - pane;

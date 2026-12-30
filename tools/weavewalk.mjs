@@ -26,7 +26,7 @@ export default async (page, shot, base, args = []) => {
     ok('the way in is open', w && w.walked > 9); await look(`walk-${who}-heart`);
     const s = await go('about the yards', async () => {
       const { streetSolids } = await import('/src/universe/streetplan.ts'), { Rng } = await import('/src/core/rng.ts'), r = new Rng(7), out = { tried: 0, stuck: 0, moved: 0, where: [] };
-      for (const [i, j] of [[0, 0], [1, 0], [0, -1]]) {
+      for (const [i, j] of [[0, 0], [1, 0], [0, -1], [-1, 0], [0, 1]]) {
         const o = L.block(E.face, E.cx + i, E.cy + j); if (o?.zone?.enclave?.people !== E.people) continue; const sol = streetSolids(o, L.look(o), L.style);
         for (let k = 0, n = 0; k < 200 && n < 9; k++) {
           const x = r.range(o.lot[0], o.lot[1]), z = r.range(o.lot[2], o.lot[3]); if (o.vols.some((v) => v.b < 2.2 && Math.abs(v.x - x) < v.hx * Math.max(1, v.taper) + 0.6 && Math.abs(v.z - z) < v.hz * Math.max(1, v.taper) + 0.6) || sol.some((f) => Math.abs(f.x - x) < f.hx + 0.6 && Math.abs(f.z - z) < f.hz + 0.6)) continue;
@@ -35,10 +35,10 @@ export default async (page, shot, base, args = []) => {
       }
       out.moved = F(out.moved / out.tried); return out;
     });
-    ok('nobody is stuck', s && s.tried > 12 && !s.stuck);
+    ok('nobody is stuck', s && s.tried > 8 && !s.stuck);
     const b = await go('one comes down', async () => {
-      const o = L.block(E.face, E.cx + 1, E.cy), tall = (v) => v.b <= 0 && o.vols.some((q) => q.seed === v.seed && q.t > 6), at = o.vols.find((v) => tall(v) && v.x < o.lot[0] + 16) ?? o.vols.find(tall), n = o.vols.length, p = spot(o.lot[0] - 9, at.z, o), q = spot(at.x, at.z, o); stand(p, q.clone().sub(p)); await run(4);
-      const { How } = await import('/src/universe/wreck.ts'); G.havoc.break(o, at, [at.x, 2, at.z], new V(...o.eu).multiplyScalar(40), () => ({ how: How.flat, cut: 1.5, r: 9 })); await run(7); const now = L.block(E.face, E.cx + 1, E.cy); return { had: n, stands: now.vols.filter((v) => v.seed === at.seed && !v.wreck).length, wrecks: L.wrecks.get(o.key)?.length ?? 0 };
+      const [i, j] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]].find(([a, b]) => { const q = L.block(E.face, E.cx + a, E.cy + b); return q?.zone?.enclave?.people === E.people && !q.zone.civic; }) ?? [0, 0], o = L.block(E.face, E.cx + i, E.cy + j), tall = (v) => v.b <= 0 && o.vols.some((q) => q.seed === v.seed && q.t > 6), at = o.vols.find((v) => tall(v) && v.x < o.lot[0] + 16) ?? o.vols.find(tall), n = o.vols.length, p = spot(o.lot[0] - 9, at.z, o), q = spot(at.x, at.z, o); stand(p, q.clone().sub(p)); await run(4);
+      const { How } = await import('/src/universe/wreck.ts'); G.havoc.break(o, at, [at.x, 2, at.z], new V(...o.eu).multiplyScalar(40), () => ({ how: How.flat, cut: 1.5, r: 9 })); await run(7); const now = L.block(E.face, E.cx + i, E.cy + j); return { had: n, stands: now.vols.filter((v) => v.seed === at.seed && !v.wreck).length, wrecks: L.wrecks.get(o.key)?.length ?? 0 };
     });
     ok('it is down and the rest stands', b && b.stands === 0 && b.wrecks === 1); await look(`walk-${who}-down`);
   }

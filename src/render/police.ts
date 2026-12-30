@@ -37,10 +37,10 @@ export class PoliceFleet {
         vec3 crumple(vec3 p, inout vec3 n) {
           float f = aDent.x, b = aDent.y, l = aDent.z, r = aDent.w, s = aFx.z * 40.0;
           if (f + b + r + l < 0.01) return p;
-          vec3 w = vec3(sin(p.y * 9.0 + p.z * 4.1 + s), sin(p.x * 6.3 + p.z * 5.2 + s * 1.7), sin(p.x * 7.7 + p.y * 8.3 + s * 2.3)), q = p;
+          vec3 w = vec3(sin(p.y * 3.7 + p.z * 2.1 + s), sin(p.x * 3.1 + p.z * 2.9 + s * 1.7), sin(p.x * 3.9 + p.y * 3.3 + s * 2.3)), q = p;
           float kf = f * smoothstep(0.7, 2.5, p.z), kb = b * smoothstep(-0.9, -2.5, p.z), kr = r * smoothstep(0.25, 1.0, p.x) * (0.75 + 0.35 * w.y), kl = l * smoothstep(0.25, 1.0, -p.x) * (0.75 + 0.35 * w.y);
-          q.z += -kf * (0.62 + 0.34 * w.x) + kb * (0.55 + 0.3 * w.x); q.x += -kr * 0.34 + kl * 0.34 + (kf + kb) * 0.13 * w.z; q.y += (kf + kb) * 0.13 * w.y - (kr + kl) * 0.05 * w.x;
-          n = normalize(n + w * min(1.0, kf + kb + kr + kl) * 0.55); return q;
+          q.z += -kf * (0.5 + 0.2 * w.x) + kb * (0.46 + 0.18 * w.x); q.x += -kr * 0.34 + kl * 0.34 + (kf + kb) * 0.13 * w.z; q.y += (kf + kb) * 0.13 * w.y - (kr + kl) * 0.05 * w.x;
+          n = normalize(n + w * min(1.0, kf + kb + kr + kl) * 0.32); return q;
         }`,
       vertNormal: 'vec3 pq = ajar(position, objectNormal); pq = crumple(pq, objectNormal); vL = position; vCol = aCol; vBit = aBit.x; vDent = aDent; vFx = aFx;',
       vertBegin: 'transformed = pq; vFar = length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);',

@@ -84,10 +84,10 @@ export class Cruisers implements Layer {
     else if (car) c.cars.pile.patch.way(v0.set(car.body.vx, car.body.vy, car.body.vz), h.vel);
     else h.vel.lerp(v0.copy(h.pos).sub(this.was).divideScalar(dt), Math.min(1, dt * 8));
     this.wasAs = as; this.was.copy(h.pos); h.speed = h.vel.length();
-    h.alt = as === 'ship' ? h.pos.length() - this.body.def.radius - Math.max(0, this.body.heightAt(v0.copy(h.pos).normalize())) : (() => { const P = c.cars.pile, p = P.patch.to(h.pos, v0); return p.y - P.floor(p.x, p.y, p.z); })();
+    h.alt = as === 'ship' ? h.pos.length() - this.body.def.radius - h.land(h.pos) : (() => { const P = c.cars.pile, p = P.patch.to(h.pos, v0); return p.y - P.floor(p.x, p.y, p.z); })();
     this.body.toLocal(c.cam, h.cam); h.look.copy(c.look).applyQuaternion(q0.copy(this.body.quat).invert());
     h.sure = false; h.age += dt;
-    if (h.on && !this.wasOn) { h.known.copy(L.seen?.at ?? h.pos); h.heading.set(0, 0, 0); h.age = L.seen ? Math.max(0, c.time - L.seen.time) : 0; this.wait = Math.min(this.wait, 2); }
+    if (h.on && !this.wasOn) { h.known.copy(L.seen?.at ?? h.pos); h.heading.set(0, 0, 0); h.age = L.seen ? Math.max(0, c.time - L.seen.time) : 0; this.wait = Math.min(this.wait, 1); }
     this.wasOn = h.on;
     // Somebody else has seen them: an officer, or a shopkeeper with a telephone.
     if (L.seen && L.seen.time > this.heard) { this.heard = L.seen.time; const old = Math.max(0, c.time - L.seen.time); if (old < h.age - 0.4) { h.known.copy(L.seen.at); h.heading.set(0, 0, 0); h.age = old; } }
@@ -105,6 +105,8 @@ export class Cruisers implements Layer {
     p.addScaledVector(V().copy(f).cross(n), half > 8 ? 5 : 1.9);
     p.setLength(L.R + this.body.heightAt(n) + 0.1);
     const d = p.distanceTo(from);
+    // Nobody ever caught a car by starting behind it.
+    if (unseen && h.as === 'car' && h.speed > 14 && v0.copy(p).sub(from).dot(h.vel) < -0.1 * d * h.speed) return null;
     if (d < lo * 0.8 || (unseen && !h.hidden(p))) return null;
     let free = true;
     h.city.traffic?.each(p, 9, h.time, 3, (q) => { if (q.size > 0.1) free = false; });
@@ -113,7 +115,7 @@ export class Cruisers implements Layer {
   }
   /** Another one, somewhere nobody is looking. */
   private call(h: Hunt, lo: number, hi: number): Cop | null {
-    for (let i = 0; i < 4; i++) { const s = this.spot(h, h.pos, lo, hi, true); if (s) return this.put(h, s.pos, s.fwd); }
+    for (let i = 0; i < 7; i++) { const s = this.spot(h, h.pos, lo, hi, true); if (s) return this.put(h, s.pos, s.fwd); }
     return null;
   }
   put(h: Hunt, pos: V3, fwd: V3): Cop {
@@ -123,7 +125,9 @@ export class Cruisers implements Layer {
     k.onHurt = (dv, by) => {
       const now = this.c.time;
       if (by) mine = now;
-      if (by !== 'shot') { cop.stun = Math.min(1, cop.stun + dv * 0.07); if (dv > 13 && k.is === 'law') { k.body.upright = false; k.is = 'loose'; k.age = 0; } }
+      // What nobody sees them drive into does them no harm to speak of, or half of them would never arrive.
+      if (!by && k.is === 'law' && k.pos.distanceToSquared(h.pos) > 75 * 75) { k.hp = Math.max(k.hp, 45); if (dv < 24) { cop.stun = Math.min(0.5, cop.stun + dv * 0.03); return; } }
+      if (by !== 'shot') { cop.stun = Math.min(1, cop.stun + dv * 0.07); if (dv > 16 && k.is === 'law') { k.body.upright = false; k.is = 'loose'; k.age = 0; } }
       if (by === 'shot' && now - told > 3) { told = now; this.c.law.report('officer', k.pos.clone(), 1); }
       if (k.hp <= 0 && now - mine < 4) { mine = -9; this.c.law.report('wreckage', k.pos.clone(), 1); }
     };
@@ -174,7 +178,7 @@ export class Cruisers implements Layer {
     if (n >= MANY[h.level]! || this.wait > 0) return;
     // Whoever was only passing is first on the scene.
     if (this.beat && this.beat.pos.distanceTo(h.pos) < 320) { this.beat.set('hunt'); this.beat = null; this.wait = 1.5; return; }
-    const k = this.call(h, h.as === 'car' ? 110 : 90, h.as === 'car' ? 250 : 190);
+    const k = this.call(h, h.as === 'car' ? 95 : 85, h.as === 'car' ? 190 : 170);
     if (!k) { this.wait = 0.12; return; }
     this.cops.push(k); this.wait = 2.2;
   }
@@ -262,7 +266,7 @@ export class Cruisers implements Layer {
       } else if (k.doing === 'hunt') {
         k.siren = h.age < 9;
         // Left behind, or facing a wall. There are others.
-        if ((d > 250 && h.hidden(k.pos)) || d > 420 || (k.fails > 3 && d > 60 && h.hidden(k.pos))) { this.lose(k, true); this.wait = Math.min(this.wait, 1); continue; }
+        if ((d > 270 && k.age > 7 && h.hidden(k.pos)) || d > 420 || (k.fails > 1.5 && d > 60 && h.hidden(k.pos))) { this.lose(k, true); this.wait = Math.min(this.wait, 1); continue; }
         if (h.age > 2.4 && k.togo < 14) { k.roam = true; this.wander(h, k, 1, 2, h.known); }
         const close = h.as === 'foot' ? d < 17 : this.still > 1.4 && d < 11;
         if (close && k.sees && Math.abs(k.v) < 2.2 && h.alt < 4) k.set('halt');
@@ -319,9 +323,9 @@ export class Cruisers implements Layer {
       F.put('car', k.pos, q0, k.seed, lit, k.dents, cop ? cop.door : 0);
       if (lit === 2 && far < 400) {
         const beat = PoliceFleet.beat(clock, k.seed);
-        if (beat) { const col = beat === 1 ? ca : cb, p = v0.set(beat === 1 ? -0.38 : 0.38, 1.62, -0.25).applyQuaternion(q0).add(k.pos); X.halo(p, 1.5, col, night ? 1.5 : 1); if (far < 170) X.wash(p, 17, col, night ? 9 : 1.6); }
+        if (beat) { const col = beat === 1 ? ca : cb, p = v0.set(beat === 1 ? -0.38 : 0.38, 1.62, -0.25).applyQuaternion(q0).add(k.pos); X.halo(p, 1.5, col, night ? 1.5 : 1); if (far < 170) X.wash(p, 17, col, night ? 3.6 : 1.3); }
       }
-      if (lit && night && far < 130) X.search(v0.set(0, 0.72, 2.5).applyQuaternion(q0).add(k.pos), v1.set(0, -0.12, 1).normalize().applyQuaternion(q0), 42, 9, 0.42, LAMP, 5, 0);
+      if (lit && night && far < 130) X.search(v0.set(0, 0.72, 2.5).applyQuaternion(q0).add(k.pos), v1.set(0, -0.12, 1).normalize().applyQuaternion(q0), 42, 9, 0.42, LAMP, 3, 0);
       if (loud) {
         const s = (this.pool[w] ??= { at: V(), vel: V(), seed: 0, hurry: false }); w++;
         s.at.copy(k.pos); P.patch.way(v0.set(b.vx, b.vy, b.vz), s.vel); s.seed = k.seed % 1; s.hurry = cop ? cop.sees && cop.doing === 'hunt' : Math.abs(c.cars.speed) > 24; this.list.push(s);

@@ -16,7 +16,7 @@ type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3();
 const DRONES = [0, 0, 1, 2, 3, 3] as const;
 /** Colour of the lamp under them: looking, and looking at you. */
-const PALE: Rgb = [0.8, 0.9, 1], SEEN: Rgb = [1, 0.5, 0.36], HOT: Rgb = [1, 0.32, 0.1];
+const PALE: Rgb = [0.8, 0.9, 1], SEEN: Rgb = [1, 0.66, 0.52], HOT: Rgb = [1, 0.32, 0.1];
 const WIDE = 0.17;
 const lead: Lead = { x: 0, z: 0, leg: 0, off: 0, left: 0, all: 0, turn: 0, tight: 7, fx: 0, fz: 1 };
 
@@ -102,7 +102,7 @@ export class Flyers implements Quarry {
   private bring(big: boolean): boolean {
     const h = this.h, { L } = h, N = L.N, face = faceOf(N, h.pos.x, h.pos.y, h.pos.z, at), m = (L.R * Math.PI) / 2 / N, r = Math.random, axis = r() < 0.5, far = ((big ? 210 : 120) + r() * 130) / m, x = axis ? at.x + (r() < 0.5 ? -far : far) : Math.round(at.x + r() * 2 - 1), y = axis ? Math.round(at.y + r() * 2 - 1) : at.y + (r() < 0.5 ? -far : far);
     if (x < 0 || y < 0 || x > N || y > N) return false;
-    const d = cornerDir(N, face, x, y), p = V().set(d[0], d[1], d[2]); p.multiplyScalar(L.R + Math.max(0, this.body.heightAt(p)) + (big ? 34 : 24));
+    const d = cornerDir(N, face, x, y), p = V().set(d[0], d[1], d[2]); p.multiplyScalar(L.R + h.land(p) + (big ? 34 : 24));
     if (!h.hidden(p, 100)) return false;
     const f = new Flyer(big, p, this); f.face.copy(h.pos).sub(p); f.up.copy(p).normalize(); f.face.addScaledVector(f.up, -f.face.dot(f.up)).normalize(); f.beam.copy(f.up).negate().addScaledVector(f.face, 0.6).normalize(); f.goal.copy(h.known); this.all.push(f);
     return true;
@@ -110,7 +110,7 @@ export class Flyers implements Quarry {
 
   /** False once it has gone home. */
   private fly(f: Flyer, dt: number, i: number, wanted: boolean): boolean {
-    const h = this.h, up = f.up.copy(f.mid).normalize(), R = this.body.def.radius, ground = Math.max(0, this.body.heightAt(up)), high = f.mid.length() - R - ground, d = f.mid.distanceTo(h.pos);
+    const h = this.h, up = f.up.copy(f.mid).normalize(), R = this.body.def.radius, ground = h.land(up), high = f.mid.length() - R - ground, d = f.mid.distanceTo(h.pos);
     if (!wanted || h.as === 'ship') { f.lost += dt; if ((d > 90 && h.hidden(f.mid)) || d > 330 || f.lost > 25) return false; } else f.lost = 0;
     if (d > 460) return false;
     // Eyes: it has to have its light on them, or be very close, or be told where to point it.
@@ -200,11 +200,11 @@ export class Flyers implements Quarry {
     q0.setFromAxisAngle(up, f.spin * dt); f.quat.premultiply(q0); q0.setFromAxisAngle(f.tilt, dt * (f.big ? 0.32 : 3)); f.quat.premultiply(q0);
     this.lay(f.mid); const p = P.to(f.mid, a), big = f.big ? 1 : 0;
     if (Math.random() < dt * 60) this.fx.put(Math.random() < 0.5 ? Puff.Fire : Puff.Smoke, p.x, p.y, p.z, 0, 1, 0, big ? 1.5 : 0.5); this.live = 5;
-    const v = f.vel.length(); if (v > 1) { b.copy(f.vel).divideScalar(v); const w = castCity(h.L, [c0.x, c0.y, c0.z], [b.x, b.y, b.z], v * dt + (big ? 3 : 0.5)); if (w) { if (big) { h.pile.onWall(f.mid.clone().addScaledVector(b, 2.5), b.clone(), v * 3); this.fx.burst(Puff.Dust, 14, p.x, p.y, p.z, 0, 1, 0, 6, 1.6); h.c.audio.crash(1, saturate(1 - f.mid.distanceTo(h.cam) / 200)); } b.addScaledVector(up, -b.dot(up)).normalize(); f.vel.addScaledVector(b, -Math.max(0, f.vel.dot(b)) * 1.3); f.mid.copy(c0); } }
-    const floor = this.body.def.radius + Math.max(0, this.body.heightAt(up)) + (big ? 0.95 : 0.12);
-    if (f.mid.length() > floor) return true;
-    f.mid.setLength(floor); f.down = true; const near = saturate(1.1 - f.mid.distanceTo(h.cam) / 260), q = P.to(f.mid, a);
-    h.c.audio.boom(big ? 46 : 9, near); this.fx.burst(Puff.Fire, big ? 40 : 6, q.x, q.y + 0.5, q.z, 0, 5, 0, big ? 11 : 3, big ? 2 : 0.7); this.fx.burst(Puff.Smoke, big ? 22 : 4, q.x, q.y + 1, q.z, 0, 4, 0, big ? 6 : 2, big ? 2 : 0.7, 1.4); this.fx.burst(Puff.Spark, big ? 50 : 14, q.x, q.y + 0.3, q.z, 0, 8, 0, big ? 16 : 6); this.fx.burst(Puff.Glass, big ? 26 : 5, q.x, q.y + 0.4, q.z, 0, 5, 0, 8);
+    let roof = false; const v = f.vel.length(); if (v > 1) { b.copy(f.vel).divideScalar(v); const w = castCity(h.L, [c0.x, c0.y, c0.z], [b.x, b.y, b.z], v * dt + (big ? 3 : 0.5)); if (w) { if (big) { h.pile.onWall(f.mid.clone().addScaledVector(b, 2.5), b.clone(), v * 3); this.fx.burst(Puff.Dust, 14, p.x, p.y, p.z, 0, 1, 0, 6, 1.6); h.c.audio.crash(1, saturate(1 - f.mid.distanceTo(h.cam) / 200)); } roof = b.dot(up) < -0.55; b.addScaledVector(up, -b.dot(up)).normalize(); f.vel.addScaledVector(b, -Math.max(0, f.vel.dot(b)) * 1.3); f.mid.copy(c0); } }
+    const floor = this.body.def.radius + h.land(up) + (big ? 0.95 : 0.12);
+    if (f.mid.length() > floor && !roof) return true;
+    if (!roof) f.mid.setLength(floor); f.down = true; const near = saturate(1.1 - f.mid.distanceTo(h.cam) / 260), q = P.to(f.mid, a);
+    h.c.audio.boom(big ? 46 : 9, near); this.fx.burst(Puff.Fire, big ? 34 : 6, q.x, q.y + 0.5, q.z, 0, 6, 0, big ? 17 : 3, big ? 1.35 : 0.7); this.fx.burst(Puff.Smoke, big ? 22 : 4, q.x, q.y + 1, q.z, 0, 4, 0, big ? 6 : 2, big ? 2 : 0.7, 1.4); this.fx.burst(Puff.Spark, big ? 50 : 14, q.x, q.y + 0.3, q.z, 0, 8, 0, big ? 16 : 6); this.fx.burst(Puff.Glass, big ? 26 : 5, q.x, q.y + 0.4, q.z, 0, 5, 0, 8);
     // Flat on the ground, more or less, whichever way up.
     a.copy(up).addScaledVector(f.tilt, 0.2).normalize(); f.face.set(0, 0, 1).applyQuaternion(f.quat); f.face.addScaledVector(up, -f.face.dot(up)).normalize(); this.stand(f, a);
     if (big) { h.c.shake(near); if (h.as !== 'ship') { const L = h.pile; L.shock(f.mid, 12, 11); const k = L.patch.to(f.mid, a), e = L.patch.dir(f.face, b), o = (f.body = new Body(1.3, 0.9, 3.5, 4200)); o.place(k.x, k.y, k.z); o.face(e.x, e.z); o.ref = 'hulk'; o.awake = false; L.sim.add(o); } }
@@ -219,13 +219,13 @@ export class Flyers implements Quarry {
       F.put(f.big ? 'ship' : 'drone', f.mid, f.quat, f.seed, f.dead ? 0 : 2, BURNT);
       if (f.dead || far > 700) continue;
       const beat = PoliceFleet.beat(clock, f.seed), s = f.big ? 2.45 : 0.2;
-      if (beat) { const col = F.flash[beat - 1]!; X.halo(a.set(beat === 1 ? -s : s, f.big ? -0.14 : 0.16, f.big ? 1.12 : -0.16).applyQuaternion(f.quat).add(f.mid), f.big ? 1.5 : 0.8, col, 1); if (far < 170) X.wash(f.mid, f.big ? 26 : 15, col, night ? 7 : 1.2); }
+      if (beat) { const col = F.flash[beat - 1]!; X.halo(a.set(beat === 1 ? -s : s, f.big ? -0.14 : 0.16, f.big ? 1.12 : -0.16).applyQuaternion(f.quat).add(f.mid), f.big ? 1.5 : 0.8, col, 1); if (far < 170) X.wash(f.mid, f.big ? 26 : 15, col, night ? 2.8 : 1); }
       const lamp = f.big ? a.set(0, -0.72, 2.9).applyQuaternion(f.quat).add(f.mid) : a.copy(f.mid).addScaledVector(f.up, -0.25), col = f.sees ? SEEN : PALE;
-      X.search(lamp, f.beam, f.big ? 170 : 105, f.big ? 60 : 32, WIDE, col, night ? 14 : 2.2, night ? 0.014 : 0.01); X.halo(lamp, f.big ? 1.6 : 0.8, col, night ? 1 : 0.6);
+      X.search(lamp, f.beam, f.big ? 170 : 105, f.big ? 60 : 32, WIDE, col, night ? 2.2 : 1.1, night ? 0.017 : 0.01); X.halo(lamp, f.big ? 1.6 : 0.8, col, night ? 1 : 0.6);
       if (!f.big || f.state === 'wait') continue;
       const mz = this.muzzle(f, gun), k = f.state === 'aim' ? 1 - f.t / 0.95 : 1;
       X.halo(mz, 0.5 + 1.6 * k, HOT, 1.2 * k + f.flash * 2);
-      if (f.state === 'aim') X.bolt(mz, f.aim, 0.03, HOT, 1.5 * k + 0.2, 0); else if (f.hitT > 0) { X.bolt(mz, f.hit, 0.07, HOT, 9); X.wash(mz, 12, HOT, 6); X.halo(f.hit, 0.8, HOT, 1.5); }
+      if (f.state === 'aim') X.bolt(mz, f.aim, 0.03, HOT, 1.5 * k + 0.2, 0); else if (f.hitT > 0) { X.bolt(mz, f.hit, 0.07, HOT, 9); X.wash(mz, 12, HOT, 4); X.halo(f.hit, 0.8, HOT, 1.5); }
     }
   }
 }

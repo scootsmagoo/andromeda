@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Rgb } from '../../core/math';
 import { PoliceFleet } from '../../render/police';
 import { faceOf, railed } from '../../universe/citymap';
 import { roadHalf } from '../../universe/citylayout';
@@ -55,7 +56,7 @@ export class Roadblock {
       const k = this.cops.at(-1)!, n = squad.filter((q) => q.doing === 'hunt' || q.doing === 'halt').length;
       if (n < 3 && k.car.body.upright) { this.cops.pop(); k.crew = Cruisers.onAboard(k.pos, 2); if (k.crew > 0) { k.set('hunt'); k.open = false; squad.push(k); } else { k.car.is = 'left'; } }
     }
-    if ((d > 170 && this.t > 8 && h.hidden(this.mid, 120)) || d > 520 || (!h.on && h.hidden(this.mid))) { this.clear(); this.wait = 22; }
+    if ((d > 170 && (past > 25 || this.t > 17) && h.hidden(this.mid, 120)) || d > 520 || (!h.on && h.hidden(this.mid))) { this.clear(); this.wait = 22; }
   }
 
   /** Works out where they are bound for and gets there first. */
@@ -97,6 +98,8 @@ export class Roadblock {
     const s = this.spikes, h = this.h, P = h.pile;
     if (!s) return;
     h.fleet.put('spikes', s.pos, s.q, 0.3, 2);
+    // Nobody is meant to miss it by not seeing it.
+    if (clock * 1.7 % 1 < 0.5) for (const x of [-3, 3]) h.fx.halo(v0.copy(s.pos).addScaledVector(s.right, x).addScaledVector(v1.copy(s.pos).normalize(), 0.16), 0.75, WARN, night ? 1.2 : 0.9);
     for (const b of this.bars) {
       q0.set(b.qx, b.qy, b.qz, b.qw).premultiply(P.patch.inv);
       P.patch.out(v0.set(b.x - b.m[1]! * 0.5, b.y - b.m[4]! * 0.5, b.z - b.m[7]! * 0.5), v0);
@@ -105,4 +108,4 @@ export class Roadblock {
     }
   }
 }
-const v0 = V(), v1 = V(), q0 = new THREE.Quaternion();
+const v0 = V(), v1 = V(), q0 = new THREE.Quaternion(), WARN: Rgb = [1, 0.35, 0.04];

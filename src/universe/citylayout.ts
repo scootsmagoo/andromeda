@@ -2,6 +2,9 @@ import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
 import { build, mega, plaza } from './cityforms';
+import { civicBlock } from './civicforms';
+import { enclaveBlock } from './enclaveforms';
+import { Zoning, type Scheme, type Zone } from './zoning';
 import { cityLook, type CityLook, type Temper } from './citylook';
 import { Skin, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
 import { heapsAt, merge, ruin, type Wreck } from './wreck';
@@ -136,6 +139,16 @@ export class CityLayout {
     return p;
   }
 
+  /** Peoples' quarters and public buildings. */
+  readonly zoning = new Zoning(this, (face, cx, cy, site) => {
+    if (site) return this.plan(site);
+    const h = cellHash(face + 8, cx >> 5, cy >> 5, this.N);
+    return { cx: (cx >> 5) * DISTRICT + 8 + (h & 15), cy: (cy >> 5) * DISTRICT + 8 + ((h >>> 4) & 15) };
+  }, (face, cx, cy) => this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0])));
+  /** The town, or the district of a city world, that a block belongs to: what it is for, its quarters and public buildings. */
+  scheme(o: { face: number; cx: number; cy: number; site: CitySite | null }): Scheme { return this.zoning.scheme(o.face, o.cx, o.cy, o.site); }
+  private claimed(face: number, cx: number, cy: number, s: { kind: BlockKind; site: CitySite | null }): Zone | null { return s.kind === 'built' ? this.zoning.zone(face, cx, cy, s.site) : null; }
+
   private looks = new Map<number, CityLook>();
   /** The taste of the town a block belongs to, or of its district on a city world. */
   look(o: { face: number; cx: number; cy: number; site: CitySite | null }): CityLook {
@@ -179,7 +192,7 @@ export class CityLayout {
   /** Nothing in a block stands higher than this, give or take a mast. Cheap. */
   skyline(face: number, cx: number, cy: number): number {
     const s = this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0]));
-    return !s ? 0 : s.kind === 'mega' || s.kind === 'landmark' ? 1e4 : s.kind === 'quarter' ? 8 : s.kind === 'built' ? s.H * 1.85 + 12 : 45;
+    return !s ? 0 : this.claimed(face, cx, cy, s)?.civic || s.kind === 'mega' || s.kind === 'landmark' ? 1e4 : s.kind === 'quarter' ? 8 : s.kind === 'built' ? s.H * 1.85 + 12 : 45;
   }
 
   /** Neighbourhoods run a few blocks each way, in staggered rows. 0 low to 1 high. Mirrored in the ground shader. */
@@ -188,10 +201,10 @@ export class CityLayout {
   }
 
   /** What sort of block stands at an address, without building it. Cheap: for maps and street names. */
-  brief(face: number, cx: number, cy: number): { kind: BlockKind; ward: Ward; lawn: boolean; site: CitySite | null } | null {
+  brief(face: number, cx: number, cy: number): { kind: BlockKind; ward: Ward; lawn: boolean; site: CitySite | null; zone: Zone | null } | null {
     if (cx < 0 || cy < 0 || cx >= this.N || cy >= this.N) return null;
     const s = this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0]));
-    return s && { kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), site: s.site };
+    return s && { kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), site: s.site, zone: this.claimed(face, cx, cy, s) };
   }
 
   /** The landmark of a district stands at the foot of its giants. Mirrored in the ground shader. */
@@ -290,12 +303,14 @@ export class CityLayout {
     for (let i = 0; i < 3; i++) { eu[i]! /= l1; ev[i]! /= l2; }
     const side = (i: number) => roadHalf(i) + walkWidth(i);
     const lot: Block['lot'] = [-lu / 2 + side(cx), lu / 2 - side(cx + 1), -lv / 2 + side(cy), lv / 2 - side(cy + 1)];
-    const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site };
+    const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site, zone: this.claimed(face, cx, cy, s) };
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
       const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
-      ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
+      if (o.zone?.civic) civicBlock(o, rng, T, o.zone, this.scheme(o));
+      else if (o.zone?.enclave) enclaveBlock(o, rng, T, o.zone.enclave);
+      else ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
     }
     const hit = this.wrecks.size ? this.wrecks.get(o.key) : undefined;
     if (hit) ruin(o, hit, this.now);

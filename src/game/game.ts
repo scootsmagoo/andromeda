@@ -64,6 +64,7 @@ import { Audio } from './audio';
 import { Cabin } from './cabin';
 import { DeckPile, Ranks } from './deckfolk';
 import { Bystanders } from './bystanders';
+import { Law } from './law';
 import { Boarding } from './boarding';
 import { BITE, Breach, grip } from './breach';
 import { Cheats } from './cheats';
@@ -361,6 +362,7 @@ export class Game {
       say, read: (t, x) => this.hud.read(t, x), announce: (t, s = '', secs) => this.hud.announce(t, s, secs), shout: (n, l) => this.hud.shout(n, l),
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),
       enter: (r, s) => this.field.enter(r, s), leave: () => this.field.leave(), get room() { return g.field.inside; }, get quarry() { return g.field.quarry; }, get touch() { return g.touch; }, get riding() { return g.mount; }, get mates() { return g.cabin.mates; }, craft: { pos: this.flight.pos, quat: this.flight.quat, get radius() { return g.ship.radius; }, get clear() { return g.ship.clearance; }, get door() { return g.ship.ramp; }, get parked() { return g.flight.mode === 'landed' && !g.flight.berth; } }, ride: (m) => this.getOn(m), dismount: () => this.dismount(),
+      get city() { const C = g.locals.city; return C && g.near?.body === C.body && !C.layout.empty ? C : null; }, get people() { return g.walker?.on.body ? g.locals.people : null; }, get cars() { return g.cars; }, law: this.law,
       get life() { return g.near?.life ?? null; }, get parked() { const b = g.near?.body; return b && g.flight.mode === 'landed' ? b.toLocal(g.flight.pos, V()) : null; }, get home() { const b = g.near?.body, h = b && g.homes.upon(b); return h ? V().set(...h.dir).multiplyScalar(b.def.radius + h.h) : null; }, get star() { return encodeAddress(world.sys.star); },
       party: (at) => this.cabin.allies(at), has: (s, w) => this.field.has(s, w), done: (s, w) => this.field.done(s, w),
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
@@ -693,6 +695,7 @@ export class Game {
     storeSave(this.save);
   }
   private crash: Crash | null = null;
+  readonly law = new Law();
   private havoc!: Havoc;
   private wallMark!: Proximity;
   private die(crash: Crash | null = null) {

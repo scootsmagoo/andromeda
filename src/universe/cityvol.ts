@@ -1,6 +1,7 @@
 import type { Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { CitySite } from './terrain';
+import type { Zone } from './zoning';
 import type { Heap, Wreck } from './wreck';
 
 /** What a surface is made of. The city material draws each its own way. */
@@ -49,6 +50,8 @@ export interface Block {
   /** Raised deck with sloping sides, for ports. */
   slab: { hx: number; hz: number; t: number; qx: number; qz: number } | null;
   site: CitySite | null;
+  /** What the block has been claimed for, if anything: zoning.ts. */
+  zone: Zone | null;
   /** Prisms as they were before anything happened to them, and what did. */
   intact?: Vol[];
   ruins?: Ruin[];

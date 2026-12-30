@@ -2,6 +2,7 @@ import type { Rng } from '../../core/rng';
 import { Pen, RIDGE, Skin, type Block } from '../cityvol';
 import { floorAt, type Plan } from '../streetplan';
 import type { EnclaveForm } from './index';
+import type { Enclave } from '../zoning';
 import { along, facing, gates, inset, kerbs, mid, on, open, pieces, set, thin, tint, turn, walls, type Rect } from './lay';
 
 /**
@@ -135,7 +136,7 @@ function waters(o: Block) {
 function fit(p: Plan, _e: unknown, main: boolean) {
   const { o, r } = p, l = o.lot, vols = o.intact ?? o.vols, wet = waters(o);
   thin(p, r, { tree: 0.35, kiosk: 0.15, shelter: 0.3, cart: 0.35, planter: 0.6, bikes: 0.3, cabinet: 0.15, vent: 0.1, charger: 0.2, parklet: 0.3 }, 0.5);
-  gates(p, _e as never, 'x:veshi.gate');
+  gate(p, _e as Enclave);
   // Trim on every roof: prows, ridge, lanterns under the eaves.
   for (const v of vols) if (v.n === RIDGE && v.skin === S.Thatch) { const longX = v.hx > v.hz, h = longX ? v.hx : v.hz, w = longX ? v.hz : v.hx; p.put('x:veshi.trim', v.x, v.z, h, w, v.b - floorAt(o, v.x, v.z), false, longX ? 0 : Math.PI / 2); }
   for (const w of walls(o, [S.Lattice], 1.5)) {
@@ -193,4 +194,5 @@ function fit(p: Plan, _e: unknown, main: boolean) {
   });
   void along; void inset;
 }
-export const veshi: EnclaveForm = { block, heart, fit };
+const gate = (p: Plan, e: Enclave) => gates(p, e, 'x:veshi.gate');
+export const veshi: EnclaveForm = { block, heart, fit, gate };

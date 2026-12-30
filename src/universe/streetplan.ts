@@ -6,6 +6,7 @@ import { habit } from './civic/streets';
 import { FORMS } from './enclave';
 import { inClear } from './transit';
 import { LAMPS, roadHalf, walkWidth, type Block } from './citylayout';
+import { folkOf } from './zoning';
 import type { Vol } from './cityvol';
 
 /**
@@ -389,16 +390,21 @@ export function streetPlan(o: Block, look: CityLook, style: HullStyle): Fit[] {
 function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
   const p = new Plan(o, look, style, new Rng(hash32(o.key, 0x57ee)));
   p.pavements();
-  const z = o.zone;
-  if (z?.civic && z.civic !== 'heart') { civicForm(z.civic, o.scheme!).fit?.(p, o.scheme!); return p.out; }
-  if (z?.enclave) { FORMS[z.enclave.people].fit?.(p, z.enclave, z.civic === 'heart'); return p.out; }
+  furnish(p);
+  // A park or a public building inside a quarter still has the other leg of its gates to stand on.
+  if (o.host && !folkOf(o)) FORMS[o.host.people].gate(p, o.host);
+  return p.out;
+}
+function furnish(p: Plan) {
+  const { o } = p, z = o.zone;
+  if (z?.civic && z.civic !== 'heart') { civicForm(z.civic, o.scheme!).fit?.(p, o.scheme!); return; }
+  if (z?.enclave) { FORMS[z.enclave.people].fit?.(p, z.enclave, z.civic === 'heart'); return; }
   if (o.kind === 'plaza') p.square();
   else if (o.kind === 'park') p.park();
   else if (o.kind === 'built' || o.kind === 'landmark') {
     if (o.lawn || o.kind === 'landmark') p.grove(o.kind === 'landmark' ? 26 : 34);
     p.yards();
   }
-  return p.out;
 }
 
 /** What of that a walker cannot pass through, as upright boxes in block metres, tops above the block's own ground. */

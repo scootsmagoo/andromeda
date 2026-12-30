@@ -110,7 +110,7 @@ function heart(o: Block, r: Rng) {
 function fit(p: Plan, e: Enclave, main: boolean) {
   const { o, r } = p, l = o.lot, c = mid(l);
   thin(p, r, { tree: 0.12, kiosk: 0.1, shelter: 0.25, cart: 0.4, planter: 0.1, bikes: 0.1, cabinet: 0.3, vent: 0.5, charger: 0.2, parklet: 0, bench: 0.3, bin: 0.7 }, 0.4);
-  gates(p, e, 'x:korrum.gate', 0.5);
+  gate(p, e);
   // Fires in the pits: whatever hot cone stands on the ground has flames about it.
   for (const v of o.intact ?? o.vols) if (v.skin === S.Lamp && v.n === 6 && v.t - v.b > 2 && v.taper < 0.2) p.put('x:korrum.blaze.trim', v.x, v.z, v.hx * 2, v.hx * 2, v.b, false, r.range(0, 1));
   if (main) for (let i = 0; i < 8; i++) { const a = (i + 0.5) * 0.7854; set(p, 'x:korrum.long.seat', c.x + Math.cos(a) * 9.4, c.z + Math.sin(a) * 9.4, 1.2, 0.4, 0.5, false, facing(-Math.cos(a), -Math.sin(a)), 0); }
@@ -150,4 +150,5 @@ function fit(p: Plan, e: Enclave, main: boolean) {
   }
   kerbs(p, 13, 1.5, 0.45, (x, z, a, i, narrow, rh) => { if (narrow && i % 3 === 1) p.put('x:korrum.street.over', x, z, 0.2, 0.2, rh, false, a); else { const k = r.next(); if (k < 0.45) p.put('x:korrum.brazier', x, z, 0.45, 0.45, 1.5, true, a); else if (k < 0.8) p.put(r.pick(['x:korrum.stack', 'x:korrum.coal', 'x:korrum.stall', 'x:korrum.grill'] as const), x, z, 1.4, 0.45, 1, true, a); } });
 }
-export const korrum: EnclaveForm = { block, heart, fit };
+const gate = (p: Plan, e: Enclave) => gates(p, e, 'x:korrum.gate', 0.5);
+export const korrum: EnclaveForm = { block, heart, fit, gate };

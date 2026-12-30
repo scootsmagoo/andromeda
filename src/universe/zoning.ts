@@ -73,6 +73,9 @@ export class Zoning {
     return s;
   }
 
+  /** The quarter whose outline a block lies in, park or square or not. */
+  host(face: number, cx: number, cy: number, site: CitySite | null): Enclave | null { const s = this.scheme(face, cx, cy, site); return face === s.face ? s.enclaves.find((e) => inside(e, cx, cy)) ?? null : null; }
+
   /** What an ordinary building block has been claimed for. */
   zone(face: number, cx: number, cy: number, site: CitySite | null): Zone | null {
     const s = this.scheme(face, cx, cy, site);

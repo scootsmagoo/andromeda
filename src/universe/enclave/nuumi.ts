@@ -72,6 +72,7 @@ function scatter(o: Block, g: Rng, [x0, x1, z0, z1]: Rect, n: number, gap: numbe
 }
 
 export const nuumi: EnclaveForm = {
+  gate(p, e) { gates(p, e, 'x:nuumi-gatepost', 'x:nuumi-gate', 8.4, 0.5); },
   block(o, r, _T, e) {
     const p = new Kin(o, r), plan = pick4(o, e), lot = o.lot, L = middle(lot), low = o.density < 0.3 ? 0.85 : 1;
     if (plan === 0) {
@@ -139,7 +140,7 @@ export const nuumi: EnclaveForm = {
   fit(p, e, heart) {
     const { o, r } = p, lot = o.lot;
     swap(p, { tree: 'x:nuumi-shroom', bench: 'x:nuumi-seat', planter: 'x:nuumi-bed', kiosk: 'x:nuumi-stall', cart: 'x:nuumi-stall', hydrant: 'x:gone', cabinet: 'x:gone', parklet: 'x:nuumi-bed', bin: 'x:nuumi-jar', post: 'x:nuumi-jar' });
-    noted(p); gates(p, e, 'x:nuumi-gatepost', 'x:nuumi-gate', 8.4, 0.5); strung(p, 'x:nuumi-string', 7.4, 0.55);
+    noted(p); this.gate(p, e); strung(p, 'x:nuumi-string', 7.4, 0.55);
     // What is left of the ground grows by itself.
     const n = heart ? 90 : 70;
     for (let i = 0; i < n; i++) {

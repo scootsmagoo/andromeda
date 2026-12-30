@@ -17,6 +17,7 @@ import { veshi } from './veshi';
 export interface EnclaveForm {
   /** An ordinary block: buildings, as prisms. */ block(o: Block, rng: Rng, T: Taste, e: Enclave): void;
   /** The middle of the quarter: market, shrine, hearth, pool. */ heart(o: Block, rng: Rng, T: Taste, e: Enclave): void;
+  /** Their half of the gates over the streets that leave the quarter. Asked of parks and public buildings inside it too, so that no gate has one leg. */ gate(p: Plan, e: Enclave): void;
   /** What stands about in the streets and yards of either, after the usual kerb things: `p.try('x:...')`, drawn by render/fits/. */ fit?(p: Plan, e: Enclave, heart: boolean): void;
 }
 export const FORMS: Record<PeopleId, EnclaveForm> = { veshi, korrum, ithiri, tessar, nuumi, thessil, kyth, unowned };

@@ -59,6 +59,7 @@ function brush(p: Kin, [x0, x1, z0, z1]: Rect, tries: number, clear = 1.5, lanes
 const joined = (p: Kin, l: readonly (readonly [number, number, number])[], y: number) => { for (let i = 1; i < l.length; i++) { const [ax, az, ar] = l[i - 1]!, [bx, bz, br] = l[i]!, d = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / d, uz = (bz - az) / d, from = ar, to = d - br, m = (from + to) / 2; if (to - from > 2.5 && to - from < 34) p.note('x:thessil-bridge', ax + ux * m, az + uz * m, Math.atan2(uz, ux), (to - from) / 2, 0.7, y + (i % 2) * 1.2, false, true); } };
 
 export const thessil: EnclaveForm = {
+  gate(p, e) { gates(p, e, 'x:thessil-gatepost', 'x:thessil-gate', 8, 0.5); },
   block(o, r, _T, e) {
     const p = new Kin(o, r), plan = pick4(o, e), lot = o.lot, L = middle(lot);
     if (plan === 0) {
@@ -117,7 +118,7 @@ export const thessil: EnclaveForm = {
   fit(p, e, heart) {
     const { r, o } = p, lot = o.lot, L = middle(lot);
     swap(p, { bench: 'x:thessil-seat', planter: 'x:thessil-bed', kiosk: 'x:thessil-stall', cart: 'x:thessil-stall', hydrant: 'x:gone', cabinet: 'x:thessil-fern', parklet: 'x:thessil-bed', bin: 'x:thessil-pot', post: 'x:thessil-pot', charger: 'x:thessil-pot', bikes: 'x:thessil-fern' });
-    noted(p); gates(p, e, 'x:thessil-gatepost', 'x:thessil-gate', 8, 0.5); strung(p, 'x:thessil-string', 7.6, 0.5);
+    noted(p); this.gate(p, e); strung(p, 'x:thessil-string', 7.6, 0.5);
     for (let i = 0; i < 110; i++) {
       const x = r.range(lot[0] + 1.2, lot[1] - 1.2), z = r.range(lot[2] + 1.2, lot[3] - 1.2), k = r.weighted([['x:thessil-fern', 7], ['tree', heart ? 0.3 : 1.3], ['x:thessil-seat', 0.8], ['x:thessil-pot', 1], ['x:thessil-bed', 1.4], ['rock', 0.8]] as const); if (heart && Math.min(Math.abs(x - L.x), Math.abs(z - L.z)) < 3.4) continue;
       const [hx, hz, t, solid] = ({ 'x:thessil-fern': [0.6, 0.6, 0.8, false], tree: [0.8, 0.8, 0.12, false], 'x:thessil-seat': [1, 0.35, 0.5, false], 'x:thessil-pot': [0.35, 0.35, 1, true], 'x:thessil-bed': [1.5, 0.45, 0.6, false], rock: [0.7, 0.6, 1, false] } as const)[k]; p.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5708, true);

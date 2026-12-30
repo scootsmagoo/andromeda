@@ -124,7 +124,7 @@ function sides(o: Block): Wall[] {
 function fit(p: Plan, e: Enclave, main: boolean) {
   const { o, r } = p, l = o.lot, c = mid(l), vols = o.intact ?? o.vols;
   thin(p, r, { tree: 0.35, kiosk: 0.15, shelter: 0.25, cart: 0.5, planter: 0.3, bikes: 0.1, cabinet: 0.1, vent: 0.1, charger: 0.1, parklet: 0.1, bench: 0.2, bin: 0.7 }, 0.4);
-  gates(p, e, 'x:tessar.gate', 0.5);
+  gate(p, e);
   const homes = vols.filter((v) => v.t > 4.5 && v.b < 0.5 && v.skin === S.Tiled), water = vols.filter((v) => v.skin === S.Water && v.n === 4), room = (x: number, z: number, d: number) => !low(o).some((v) => Math.abs(x - v.x) < v.hx + d && Math.abs(z - v.z) < v.hz + d), wet = (x: number, z: number, d: number) => water.some((v) => Math.abs(x - v.x) < v.hx + d && Math.abs(z - v.z) < v.hz + d);
   // Arches between the posts of a walk, with a lantern in every other one.
   const posts = vols.filter((v) => v.n === 6 && v.b <= 0 && v.skin === S.Glaze && v.t > 3 && v.t < 4 && v.hx < 0.5); posts.forEach((v, i) => { const w = posts[i + 1]; if (!w) return; const dx = w.x - v.x, dz = w.z - v.z, d = Math.hypot(dx, dz); if (d < 9 && (Math.abs(dx) < 0.01 || Math.abs(dz) < 0.01)) p.put('x:tessar.arch.trim', (v.x + w.x) / 2, (v.z + w.z) / 2, d / 2, 0.2, v.t, i % 2 === 0, along(dx, dz)); }); for (const f of p.out) if (f.k === 'x:tessar.arch.trim') { f.hz = f.solid ? 0.3 : 0.2; f.solid = false; }
@@ -166,4 +166,5 @@ function fit(p: Plan, e: Enclave, main: boolean) {
   }
   kerbs(p, 12, 1.5, 0.45, (x, z, a, i, narrow, rh) => { if (narrow && i % 2 === 0) p.put('x:tessar.street.over', x, z, 0.16, 0.16, rh, false, a); else { const k = r.next(); if (k < 0.75) p.put(r.pick(['x:tessar.stall', 'x:tessar.planter', 'x:tessar.stall', 'x:tessar.grill', 'x:tessar.jars'] as const), x, z, 1.4, 0.45, 1, true, a); } });
 }
-export const tessar: EnclaveForm = { block, heart, fit };
+const gate = (p: Plan, e: Enclave) => gates(p, e, 'x:tessar.gate', 0.5);
+export const tessar: EnclaveForm = { block, heart, fit, gate };

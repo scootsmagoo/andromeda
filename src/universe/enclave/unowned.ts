@@ -67,6 +67,7 @@ function within(_p: Kin, y: readonly [number, number, number, number], r: Rng, m
 }
 
 export const unowned: EnclaveForm = {
+  gate(p, e) { gates(p, e, 'x:unowned-gatepost', 'x:unowned-gate', 8, 0.5); },
   block(o, r, _T, e) {
     const p = new Kin(o, r), plan = pick4(o, e), lot = o.lot, L = middle(lot), up = clamp(1 + Math.round(o.density * 3), 1, 3);
     if (plan === 0) {
@@ -110,7 +111,7 @@ export const unowned: EnclaveForm = {
   fit(p, e, heart) {
     const { r, o } = p, lot = o.lot, L = middle(lot);
     swap(p, { tree: 'x:unowned-tree', bench: 'x:unowned-seat', planter: 'x:unowned-bed', kiosk: 'x:unowned-stall', cart: 'x:unowned-stall', hydrant: 'x:gone', parklet: 'x:unowned-bed', bin: 'x:unowned-crate', post: 'x:unowned-crate', charger: 'x:unowned-dock' }, 0.22);
-    noted(p); gates(p, e, 'x:unowned-gatepost', 'x:unowned-gate', 8, 0.5); strung(p, 'x:unowned-string', 7.6, 0.5);
+    noted(p); this.gate(p, e); strung(p, 'x:unowned-string', 7.6, 0.5);
     for (let i = 0; i < 130; i++) {
       const x = r.range(lot[0] + 1.2, lot[1] - 1.2), z = r.range(lot[2] + 1.2, lot[3] - 1.2), k = r.weighted([['x:unowned-crate', 4], ['x:unowned-bed', 3.4], ['x:unowned-seat', 1.4], ['x:unowned-dock', 1.6], ['x:unowned-tree', 2.6], ['tank', 0.7], ['x:unowned-lift', 0.5]] as const); if (heart && (Math.min(Math.abs(x - L.x), Math.abs(z - L.z)) < 3.6 || Math.hypot(x - L.x, z - L.z) < 11)) continue;
       const [hx, hz, t, solid] = ({ 'x:unowned-crate': [0.6, 0.6, 1, true], 'x:unowned-bed': [1.4, 0.45, 0.6, false], 'x:unowned-seat': [1.2, 0.4, 0.5, false], 'x:unowned-dock': [0.9, 0.5, 2.4, true], 'x:unowned-tree': [0.22, 0.22, 2.5, true], tank: [1.2, 1.2, 2.6, true], 'x:unowned-lift': [1.6, 1.4, 2.2, true] } as const)[k]; p.try(k, x, z, hx, hz, t, solid, r.int(0, 3) * 1.5708, true);

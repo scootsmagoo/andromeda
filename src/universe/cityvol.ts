@@ -2,7 +2,7 @@ import type { Clear } from './transit';
 import type { Rgb, Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { CitySite } from './terrain';
-import type { Scheme, Zone } from './zoning';
+import type { Enclave, Scheme, Zone } from './zoning';
 import type { Heap, Wreck } from './wreck';
 
 /** What a surface is made of. The city material draws each its own way. */
@@ -69,7 +69,7 @@ export interface Block {
   zone: Zone | null;
   /** The town it belongs to, if it was claimed. */
   scheme?: Scheme;
-  /** In a quarter: whether the same people live across the street to -x, +x, -z and +z, rather than a park or a public building. */ kin?: boolean[];
+  /** The quarter whose outline it lies in, whoever built it, and whether what is across the street to -x, +x, -z and +z does too: gates are held up from both sides. */ host?: Enclave; kin?: boolean[];
   /** Prisms as they were before anything happened to them, and what did. */
   intact?: Vol[];
   ruins?: Ruin[];

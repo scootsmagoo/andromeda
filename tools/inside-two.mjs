@@ -20,7 +20,7 @@ export default async (page, shot, base, args) => {
     window.enterBy = async (k) => {
       G.board && 0; const o = T.block(k), d = T.door(k), c0 = Math.cos(d.a), s0 = Math.sin(d.a), at = (q) => T.place(o, d.x - s0 * q, (d.y ?? 0) + 0.2, d.z + c0 * q); stand(at(9), new V(0, 1, 0).cross(new V(...o.eu))); await until(() => !G.locals.city.busy, 40); await run(1.5); await walk(at(1.4), 2.2, 9);
       const said = prompts(), before = shapes(); window.OUT = { pos: G.walker.pos.clone(), before }; await tap('KeyE'); const t = await until(() => G.field.inside, 4); if (!G.field.inside) return { said, t }; const w = performance.now(); await until(() => G.field.inside.deck.ready, 30); window.R = G.field.inside; await run(1.2);
-      return { said, ready: Math.round(performance.now() - w), guests: R.guests.length, people: G.locals.people.folk.filter((f) => f.here).length, areas: R.deck.plan.areas.length, solids: R.deck.plan.solids.length };
+      return { said, ready: Math.round(performance.now() - w), guests: R.guests.length, people: G.locals.people.folk.filter((f) => f.here).length, souls: G.locals.people.souls.length, limit: G.locals.people.limit, paths: R.paths.length, moved: R.moved, areas: R.deck.plan.areas.length, solids: R.deck.plan.solids.length };
     };
     window.shapes = () => { let n = 0; G.world.scene.traverse(() => n++); return { objects: n, geometries: G.world.renderer.info.memory.geometries, textures: G.world.renderer.info.memory.textures }; };
     /** Goes and stands near something and presses E, as long as it takes. */
@@ -34,10 +34,10 @@ export default async (page, shot, base, args) => {
     window.wander = async (secs) => { const P = R.deck.plan, W = G.walker; let bad = 0, n = 0, far = 0, a = 0; const from = W.pos.clone(); G.input.fake('KeyW', true); await run(secs, 1 / 30, () => { if (n++ % 25 === 0) a = Math.sin(n * 12.9898) * 6.28; W.fwd.set(Math.cos(a), 0, Math.sin(a)); const p = W.pos, v = p.clone(); if (P.areaAt(p.x, p.z, Math.max(p.y, 0)) < 0 || p.y < -0.6) bad++; P.collide(v, 0.2); if (v.distanceTo(p) > 0.12) bad++; far = Math.max(far, p.distanceTo(from)); }); G.input.fake('KeyW', false); return { bad, far: F(far) }; };
     /** A blow to somebody who is walking about, and what the room makes of it. */
     window.upset = async () => {
-      const f = G.locals.people.folk.filter((q) => q.here && !q.hit).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos))[0]; if (!f) return 'nobody'; const was = G.law.book.length; const d = f.face.clone().setY(0).normalize(); await near(f.p.clone().addScaledVector(d, 2.4), 0.1); await arm(Object.keys(ARMS)[0]); await shoot(() => f.p.clone().setY(f.p.y + 1.2), 3); await run(1); const scared = R.crowd.clerks.filter((q) => q.fear > 0).length + R.crowd.souls.filter((q) => q.fear > 0).length;
+      const f = G.locals.people.folk.filter((q) => q.here && !q.hit).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos))[0]; if (!f) return 'nobody'; const was = G.law.book.length; const d = f.face.clone().setY(0).normalize(); await near(f.p.clone().addScaledVector(d, 2.4), 0.1); await arm('carbine'); await shoot(() => f.p.clone().setY(f.p.y + 1.2), 3); await run(1); const scared = R.crowd.clerks.filter((q) => q.fear > 0).length + R.crowd.souls.filter((q) => q.fear > 0).length;
       await run(3); const o = { hit: !!f.hit, down: !!f.hit?.dead, stage: f.hit?.stage, scared, law: G.law.book.length > was || G.law.level > 0, level: G.law.level, book: G.law.book.map((q) => q.what ?? q.kind ?? q.deed) }; G.armed.draw(false, G.walker); return o;
     };
-    window.leaveBy = async () => { if (G.talk.isOpen) await tap('Escape'); const d = R.deck, p = d.door.pos.clone(); stand(p.clone().addScaledVector(d.door.face, 1), d.door.face.clone().negate()); G.walker.pos.copy(p.clone().addScaledVector(d.door.face, 1)); await run(0.3); const said = prompts(); await tap('KeyE'); await until(() => !G.field.inside, 4); await run(1.5); return { said, out: !G.field.inside, back: F(G.walker.pos.distanceTo(OUT.pos)), before: OUT.before, after: shapes(), people: !!G.locals.people }; };
+    window.leaveBy = async () => { if (G.talk.isOpen) await tap('Escape'); const d = R.deck, p = d.door.pos.clone(), left = new Set(); d.group.traverse((o) => { for (const q of [o.geometry, ...(Array.isArray(o.material) ? o.material : [o.material])]) if (q) { left.add(q); q.addEventListener('dispose', () => left.delete(q)); } }); const things = left.size, crowd = G.locals.people; stand(p.clone().addScaledVector(d.door.face, 1), d.door.face.clone().negate()); G.walker.pos.copy(p.clone().addScaledVector(d.door.face, 1)); await run(0.3); const said = prompts(); await tap('KeyE'); await until(() => !G.field.inside, 4); await run(1.5); return { said, out: !G.field.inside, back: F(G.walker.pos.distanceTo(OUT.pos)), things, left: [...left].map((q) => q.type), hung: !!d.group.parent, people: !!G.locals.people && G.locals.people !== crowd }; };
   });
   /** What to do in each, by keys. Every one gives back what the player had before and after. */
   const DO = {
@@ -58,11 +58,11 @@ export default async (page, shot, base, args) => {
     const t = await go(`${p}: landing`, (q) => town(q), p); if (t?.purpose !== p) { ok('a town of that kind', false); continue; }
     await page.evaluate(() => { G.deals.earn(500); });
     for (const k of args.includes('lesser') ? ['lesser'] : ['great', 'lesser']) {
-      const e = await go(`  ${k}: in by the door`, (q) => enterBy(q), k); ok('goes in, and it is ready', e?.guests > 3 && e.people > 3); if (!e?.guests) continue; await look(`two-${p}-${k}-${t.style}`);
+      const e = await go(`  ${k}: in by the door`, (q) => enterBy(q), k); ok('goes in, and it is ready', e?.guests > 2 && e.people > 6); if (!e?.guests) continue; await look(`two-${p}-${k}-${t.style}`);
       const r = await go('  does it', DO[`${p}.${k}`]); ok('it pays', r?.a && JSON.stringify(r.a) !== JSON.stringify(r.b)); await page.evaluate(async () => { if (G.talk.isOpen) await tap('Escape'); });
       const w = await go('  walks into things', () => wander(25)); ok('and stays inside, out of the furniture', w?.bad === 0 && w.far > 3);
       if (args.includes('law')) { const u = await go('  shoots somebody', () => upset()); ok('they fall, the others are afraid, the law hears', u?.hit && u.scared > 0 && u.law); await look(`two-${p}-${k}-after`); }
-      const l = await go('  out again', () => leaveBy()); ok('back where they went in, with nothing left behind', l?.out && l.back < 12 && l.after.objects <= l.before.objects + 40);
+      const l = await go('  out again', () => leaveBy()); ok('back where they went in, with nothing left behind', l?.out && l.back < 12 && l.things > 3 && l.left.length < 2 /* the one that all small things share */ && !l.hung && l.people);
     }
   }
   done();

@@ -94,7 +94,7 @@ export class Host implements Room {
       look: (id) => { const F = host.folks, kin = F.kin, r = new Rng(id), k = r.chance(0.5) ? kin[0]! : r.pick(kin), P = typeof k === 'string' ? PEOPLES[k] : null; return { seed: hash32(id, 1) >>> 0, scale: 1, cast: P ? kinCast(P.id) : (k as number), uniform: P ? r.pick(P.cloth) : r.pick(F.cloth), trim: P ? r.pick(P.cloth) : r.pick(F.cloth) }; },
       talk: (id) => { const F = host.folks, kin = F.kin, r = new Rng(id), k = r.chance(0.5) ? kin[0]! : r.pick(kin), P = typeof k === 'string' ? PEOPLES[k] : null; if (P && r.chance(0.35)) return kinTalk(P.id, id, 0); return { name: `${properName(new Rng(hash32(id, 5)))}, ${P ? P.name : r.pick(F.trades)}`, line: F.lines[Math.floor(r.next() * F.lines.length + this.c.time * 0.05) % F.lines.length]! }; },
     };
-    this.moved = false; return (this.crowd = new People(this.c.world, on, -1, () => this.paths, 16, this.of.seed, company, null, undefined, [], []));
+    this.moved = false; return (this.crowd = new People(this.c.world, on, -1, () => [...this.paths], 16, this.of.seed, company, null, undefined, [], []));
   }
   /** Whether somebody of ours is still in a state to do their work. */
   well(id: string) { return !this.crowd?.felt(`in2${id}`); }

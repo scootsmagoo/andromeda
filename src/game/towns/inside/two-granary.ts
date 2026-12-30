@@ -28,8 +28,8 @@ const sunlamp = (d: HallDeck, x: number, y: number, z: number, l: number, c: Rgb
 export const granaryGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h) {
   const T = h.T, r = h.rng, k = d.k, day = h.day, iron = T.dark, H = 5, RISE = T.style === 'clean' ? 4.6 : 7, WARM: Rgb = mix([1, 0.78, 0.5], T.glow, 0.3), PINK: Rgb = mix([1, 0.72, 0.6], GROW, 0.15), flip = r.chance(0.5) ? 1 : -1;
   const C = coat(T, { wall: mix(T.pale, T.stone, 0.4), dado: mix(T.stone, T.dark, 0.35), dh: 1.4, floor: mix(T.stone, [0.35, 0.33, 0.28], 0.5), fk: K.tile });
-  d.area({ x: 0, z: 2, hx: 12, hz: 20, h: H, roof: 'barrel', rise: RISE, along: 'z', coat: C, amb: [0.24 + 0.3 * day, 0.26 + 0.36 * day, 0.28 + 0.34 * day], bare: { roof: true } });
-  d.area({ x: 0, z: -27, hx: 11.5, hz: 11.5, r: 11.5, h: 7, roof: 'dome', rise: 8, coat: { ...C, dado: undefined, floor: mix(T.stone, T.pale, 0.5) }, amb: [0.3 + 0.26 * day, 0.33 + 0.32 * day, 0.35 + 0.3 * day], bare: { roof: true } });
+  d.area({ x: 0, z: 2, hx: 12, hz: 20, h: H, roof: 'barrel', rise: RISE, along: 'z', dim: 0.62, coat: C, amb: [0.24 + 0.3 * day, 0.26 + 0.36 * day, 0.28 + 0.34 * day], bare: { roof: true } });
+  d.area({ x: 0, z: -27, hx: 11.5, hz: 11.5, r: 11.5, h: 7, roof: 'dome', rise: 8, dim: 0.72, coat: { ...C, dado: undefined, floor: mix(T.stone, T.pale, 0.5) }, amb: [0.3 + 0.26 * day, 0.33 + 0.32 * day, 0.35 + 0.3 * day], bare: { roof: true } });
   const cold = coat(T, { wall: mix([0.55, 0.62, 0.68], T.pale, 0.3), dado: [0.16, 0.2, 0.25], floor: [0.3, 0.33, 0.36], roof: [0.4, 0.46, 0.52] }), store = coat(T, { wall: mix(T.wood, T.pale, 0.35), dado: T.wood, floor: mix(T.wood, T.stone, 0.4), fk: K.deck, roof: mix(T.wood, T.stone, 0.3) });
   d.area({ x: flip * 13, z: 3, hx: 2, hz: 1.4, h: 3, along: 'x', link: true, coat: cold }); d.area({ x: flip * 21.5, z: 3, hx: 7.5, hz: 8, h: 4.6, coat: cold, amb: [0.32, 0.42, 0.52] });
   d.area({ x: -flip * 13, z: 3, hx: 2, hz: 1.4, h: 3, along: 'x', link: true, coat: store }); d.area({ x: -flip * 21, z: 3, hx: 7, hz: 7, h: 4.4, roof: 'gable', rise: 1.6, along: 'z', coat: store, amb: [0.4, 0.34, 0.26] });

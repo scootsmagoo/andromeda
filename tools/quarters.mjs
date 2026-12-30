@@ -80,13 +80,12 @@ export default async (page, shot, base, args) => {
           await placed(0, 1.35); log.push(prompts()); await tap(E);
           for (let i = 0; i < 700 && C.playing; i++) { await run(1 / 30); if (C.at > 0.47 && C.at < 0.56 && !C.struck) { await tap(E); if (C.beat === 4) await snap(); } }
         } else if (id === 'veshi') {
-          await run(1.5); await placed(2.9, 2.6, 2.7, 1.5);
-          for (let t = 0; t < 14 && !won(); t++) {
+          await run(1.5); await placed(2.9, 2.6, 2.7, 1.5); const sink = C.sink.bind(C); let mark = null, dx = 0, dz = 0; /* Corrects the aim by where the last one fell, as anybody would. */ C.sink = (i, x, z) => { if (mark) { dx += (mark.x - x) * 0.7; dz += (mark.z - z) * 0.7; } sink(i, x, z); };
+          for (let t = 0; t < 20 && !won(); t++) {
             await placed(2.95, 2.5, 2.8, 1.5); await until(() => C.stones.some((s) => s.t), 4); const s = C.stones.find((s) => s.t && !s.t.gone); if (!s) { log.push('no stone'); continue; } const p = s.t.b.pos.clone(); face(p); await run(0.15); if (!t) log.push(prompts()); await tap('KeyX'); await run(0.3);
             if (!C.mine) { log.push(['not picked up', prompts()]); continue; }
-            await placed(1.2, 3.5, 0, 0); const b = C.bowls.find((q) => q.lit <= 0) ?? C.bowls[0];
-            for (let i = 0; i < 400; i++) { const m = b.m.position; if (Math.hypot(m.x - 0.4, m.z - 1.2) < 1) break; await run(0.05); }
-            const aim = (k) => { const m = b.m.position; return spot(m.x, m.z).setLength(G.walker.pos.length() + k); }; face(aim(1.1 + (t % 4) * 0.35)); await run(0.05); await tap('KeyX'); await run(1.6); if (t === 1) await snap(); log.push(C.bowls.filter((q) => q.lit > 0).length);
+            await placed(1.1, 3.1, 0, 0); const b = C.bowls.find((q) => q.lit <= 0) ?? C.bowls[0], aim = () => { const m = b.m.position; mark = m; face(spot(m.x + dx, m.z + dz).setLength(C.S.level + 0.5)); };
+            aim(); await run(0.1); if (t === 1) await snap(); await keep('Mouse0', 0.35, aim); await run(1.2); log.push(C.bowls.filter((q) => q.lit > 0).length);
           }
         } else if (id === 'ithiri') {
           await placed(0, 0.8); log.push(prompts()); await tap(E); let n = 0;
@@ -95,9 +94,9 @@ export default async (page, shot, base, args) => {
           await placed(0, 1.75); log.push(prompts()); hold(true); await run(0.2); log.push(dial()); for (let i = 0; i < 300 && C.playing && C.q.tap(C.s) > 0.3; i++) { await run(0.05); if (i === 30) await snap(); } hold(false); await run(0.2); log.push(lines()); await pick('Shake');
         } else if (id === 'nuumi') {
           const b = G.near.body; hour(b, Q().heart, -0.35); await run(0.5); await placed(0, 1.75); log.push(prompts()); await tap(E); const posts = [...C.posts]; log.push([dial(), posts.length]);
-          for (const [i, p] of posts.entries()) { const S = p.S.origin, e = level(G.walker.pos.clone().sub(S), S); stand(S.clone().addScaledVector(e, 5), e.negate()); if (!(await walk(S, 1.4, 12))) log.push('could not get there'); await run(0.2); if (i === 2) await snap(); await tap(E); log.push(dial()); }
+          for (const [i, p] of posts.entries()) { const S = p.S.origin, e = level(G.walker.pos.clone().sub(S), S); stand(S.clone().addScaledVector(e, 5), e.negate()); if (!(await walk(S, 1.4, 14))) log.push('could not get there'); if (i === 2) await snap(); await run(0.2); log.push(dial()); }
         } else if (id === 'thessil') {
-          await placed(-2.4, 2, -2.4, 0.3); log.push(prompts()); await tap(E); log.push(lines()); await pick('Amber'); await run(70); log.push(prompts()); await keep(E, 1.6); log.push(toasts()); G.save.purse.clock += 400; await run(1); await snap(); G.save.purse.clock += 400; await run(1); log.push(prompts()); await tap(E); await run(0.3);
+          await placed(-2.4, 2, -2.4, 0.3); log.push(prompts()); await tap(E); log.push(lines()); await pick('Amber'); await run(76); log.push(prompts()); await keep(E, 1.6); log.push(toasts()); G.save.purse.clock += 400; await run(1); await snap(); G.save.purse.clock += 400; await run(1); log.push(prompts()); await tap(E); await run(0.3);
         } else if (id === 'kyth') {
           await placed(0, 1.5); log.push(prompts()); await tap(E); let n = 0;
           for (let i = 0; i < 900 && C.playing; i++) { await run(0.03); if (!C.going) { hold(true); } else if (C.at > C.zone - 0.01) { if (++n === 3) await snap(); hold(false); } } hold(false);
@@ -122,7 +121,7 @@ export default async (page, shot, base, args) => {
             await ask(s.to === 'giver' ? f.from : s.to); if (!(await pick(s.do === 'bring' ? 'Hand over' : 'I am here about'))) return ['no such talk', s, lines(), log]; log.push(lines()[2]); if (s.pick) { await pick(s.pick[0].label.slice(0, 14).replace(/[?.]/g, '.')); log.push(lines()[2]); } await pick('Go on'); if (!P.town.open.some((e) => e.id === f.id)) log.push(lines()[2]); await bye();
           } else {
             if (l.spots.length < (s.n ?? 1)) log.push(`only ${l.spots.length} of ${s.n} places`);
-            for (const [i, p] of [...l.spots].entries()) { if (l.e.got.includes(i)) continue; const e = level(new V(0.3, 0.2, 0.9), p), q = p.clone().addScaledVector(e, 4); stand(q, e.clone().negate()); await run(0.3); await walk(p, 1.6, 8); if (s.do === 'act') { face(p); await run(0.1); if (!i) log.push(prompts()); await keep('KeyE', s.hold + 0.4); } await run(0.2); }
+            for (const [i, p] of [...l.spots].entries()) { if (l.e.got.includes(i)) continue; for (const way of [[0.3, 0.2, 0.9], [-0.9, 0.1, -0.3], [0.8, -0.5, -0.4], [-0.2, 0.7, 0.5]]) { const e = level(new V(...way), p), q = p.clone().addScaledVector(e, 4); stand(q, e.clone().negate()); await run(0.3); if (await walk(p, 1.6, 4)) break; } if (s.do === 'act') { face(p); await run(0.1); if (!i) log.push(prompts()); await keep('KeyE', s.hold + 0.4); } await run(0.2); }
             const now = X.live.find((q) => q.f.id === f.id); if (now && now.step === l.step) return ['stuck', s.do, l.e.got, log, where(l.spots.at(-1))]; log.push(document.querySelector('.hud-read')?.innerText?.slice(0, 90)); await bye();
           }
           await run(0.2);
@@ -133,7 +132,7 @@ export default async (page, shot, base, args) => {
     }
     if (part('harm')) {
       const r = await go('harm', async (id) => {
-        await bye(); const s = Q().stands.find((x) => x.q.shop && !x.q.elder), key = `${Q().key}/${s.q.id}`; kin(); await before(s.q.id); await arm('sidearm'); const m0 = kin()?.mind[id] ?? 0; await shoot(() => { const h = G.locals.people.felt(s.id), p = h ? h.pos : s.pos; return h?.dead ? null : p.clone().setLength(p.length() + (h ? 0.25 : 1.2)); }, 14); await run(1); if (G.armed.drawn) await tap('KeyQ');
+        await bye(); const s = Q().stands.find((x) => x.q.shop && !x.q.elder), key = `${Q().key}/${s.q.id}`; kin(); await before(s.q.id); await arm('sidearm'); const m0 = kin()?.mind[id] ?? 0; for (let n = 0; n < 40 && !G.locals.people.felt(s.id)?.dead; n++) { const h = G.locals.people.felt(s.id), p = h ? h.pos : s.pos; ; face(p.clone().setLength(p.length() + (h ? 0.2 + (n % 3) * 0.25 : 1.2))); await run(0.12); await tap('Mouse0'); await run(0.25); if (n % 7 === 6) { await tap('KeyR'); await run(2); } } await run(1); if (G.armed.drawn) await tap('KeyQ');
         const m1 = kin().mind[id], t = toasts(), other = Q().stands.find((x) => x.q !== s.q && !x.q.elder); const refused = await ask(other.q.id); await bye(); const el = Q().stands.find((x) => x.q.elder); G.save.purse.credits = 9000; const a = await ask(el.q.id); await pick('amends'); const pardon = lines(); await bye();
         return { at: where(el.pos), hit: G.locals.people.felt(s.id) && [G.locals.people.felt(s.id).harm, G.locals.people.felt(s.id).dead], mind: [m0, m1, kin().mind[id]], lost: kin().lost[key], t, refused, a, pardon };
       }, id);

@@ -326,12 +326,14 @@ export class Wayfinder {
     const L = this.atlas!.L, A = this.atlas!, site = L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15), f = faceOf(L.N, dir.x, dir.y, dir.z, here), cx = clamp(Math.floor(here.x), 0, L.N - 1), cy = clamp(Math.floor(here.y), 0, L.N - 1), R = me.length(), D = G.downtown, out: MapPlace[] = [];
     const add = (kind: BlipKind, name: string, sub: string, p: { x: number; y: number; z: number }) => out.push({ kind, name, sub, at: { x: p.x, y: p.y, z: p.z } });
     if (this.by !== 'ship') add('ship', 'Your ship', G.deals.model.name[0]!.toUpperCase() + G.deals.model.name.slice(1), b.toLocal(G.flight.pos, f2));
+    const kin = placesAt(L, dir), list = (k: string) => { for (const p of kin) if (p.kind === k) add(p.kind, p.name, p.sub, f2.set(...p.step).multiplyScalar(R)); };
+    list('enclave');
     if (D.here?.body === b) {
       add('quarter', D.name, 'Shops and side jobs', D.here.origin);
       for (const { trade, name, label } of D.list()) { const p = this.shop(trade); if (p) add(trade, name, label, p); }
     }
-    for (const p of placesAt(L, dir)) add(p.kind, p.name, p.sub, f2.set(...p.step).multiplyScalar(R));
     for (const k of G.locals.people?.keepers() ?? []) add(k.role, KEEPER_LABEL[k.role].shop, `${k.name}, by the pads`, b.toLocal(k.pos, f2));
+    list('civic');
     const pad = this.berth(L), great = site ? L.plan(site) : this.great(L, f, cx, cy);
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
     if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'The biggest landmark', { x: s.x * R, y: s.y * R, z: s.z * R }); }

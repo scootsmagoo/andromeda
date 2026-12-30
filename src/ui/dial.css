@@ -1,4 +1,4 @@
-.dial { position: fixed; left: 50%; bottom: 25%; translate: -50% 0; width: 340px; pointer-events: none; opacity: 0; transition: opacity 0.18s; text-align: center; text-shadow: 0 1px 6px #000; z-index: 6; }
+.dial { position: fixed; left: 50%; bottom: 9%; translate: -50% 0; width: 340px; pointer-events: none; opacity: 0; transition: opacity 0.18s; text-align: center; text-shadow: 0 1px 6px #000; z-index: 6; }
 .dial.on { opacity: 1; }
 .dial b { display: block; font-weight: 600; font-size: 19px; }
 .dial span { display: block; font-size: 16px; color: var(--dim); min-height: 22px; }

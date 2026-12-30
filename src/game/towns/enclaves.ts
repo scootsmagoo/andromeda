@@ -197,13 +197,14 @@ export class Enclaves implements Layer {
   /** Passers-by of the same people, hurt within sight of their own doors. */
   private crowd(q: Quarter, P: People) {
     for (const s of P.street?.people ?? []) {
-      if (!s.hit || this.seen.has(s)) continue;
+      if (!s.hit || !(s.hit.harm > 0 || s.hit.dead) || this.seen.has(s)) continue;
       this.seen.add(s); const of = kinOf(s.cast);
       if ((!of || of === q.P.id) && s.p.distanceTo(q.heart) < q.rim * 1.2) this.harm(q, HARM.crowd);
     }
   }
+  /** Killing one of them shuts the quarter, whatever the player was to them before. */
   private harm(q: Quarter, by: number) {
-    const k = kinSave(this.P), was = regardOf(k.mind[q.P.id] ?? 0), now = regardOf(minded(k, q.P.id, by)), t = this.c.time;
+    const k = kinSave(this.P), was = regardOf(k.mind[q.P.id] ?? 0), now = regardOf(minded(k, q.P.id, by <= HARM.killed - HARM.struck ? Math.min(by, -31 - (k.mind[q.P.id] ?? 0)) : by)), t = this.c.time;
     if (now === 'shut' && was !== 'shut') this.c.say(`The ${q.P.name} will not deal with you`, 'You hurt somebody in their quarter. Pay their elder to make amends', true);
     else if (t - this.told > 6) { this.told = t; this.c.say(`The ${q.P.name} saw that`, 'They think less of you for it', true); }
     q.custom?.stop(); this.c.deals.earn(0);

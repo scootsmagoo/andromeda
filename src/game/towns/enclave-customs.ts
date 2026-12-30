@@ -65,7 +65,9 @@ class Basin extends Custom {
     for (let i = 0; i < 2; i++) for (let j = 0; j < 8; j++) { const p = (u: number): [number, number, number] => [post[i]![0] + (post[i + 1]![0] - post[i]![0]) * u, 2.5 - Math.sin(u * Math.PI) * 0.45, post[i]![1] + (post[i + 1]![1] - post[i]![1]) * u]; k.mat([0.04, 0.04, 0.04]).rod(p(j / 8), p((j + 1) / 8), 0.008, 3); if (j) { const [x, y, z] = p(j / 8); k.glow(this.light(j), 5).ball(x, y - 0.1, z, 0.07, 7, 0.1); } }
     // The tray of river stones.
     k.mat([0.2, 0.12, 0.06], K.wall).box(2.95, 0, 1.6, 0.9, 0.16, 0.7, 0.03); yield;
-    this.mesh(k); this.solids.push({ x: 0, z: 0, r: 2.42, h: 0.64 });
+    this.mesh(k);
+    // Only the rim is hard, so that a stone goes into the water and not onto a lid.
+    for (let i = 0; i < 30; i++) this.solids.push({ x: Math.sin(i * 0.20944) * 2.22, z: Math.cos(i * 0.20944) * 2.22, r: 0.2, h: 0.64 });
     for (let i = 0; i < 3; i++) {
       const g = new THREE.Group(), q = new Kit(), lamp = new Kit(), c = this.h.P.cloth[i]!;
       q.mat(c, K.paint).lathe([[0.06, 0], [0.26, 0.05], [0.37, 0.17], [0.35, 0.17], [0.24, 0.075], [0, 0.05]], 22); lamp.glow(this.light(i), 7).at(0, 0.06, 0, () => lamp.lathe([[0.09, 0], [0.1, 0.1], [0.05, 0.16], [0, 0.17]], 12));
@@ -87,7 +89,7 @@ class Basin extends Custom {
       if (!s.t) { if (near && (s.wait -= dt) < 0 && L.roomKey === null) this.lay(i); return; }
       if (L.held === s.t) return;
       const p = this.S.local(s.t.b.pos, a), d = Math.hypot(p.x, p.z);
-      if (d < 2.05 && p.y < 0.95 && p.y > -0.5) this.sink(i, p.x, p.z);
+      if (d < 2.05 && p.y < 0.52 && p.y > -0.5) this.sink(i, p.x, p.z);
       else if (d > 5 && s.t.b.still && (s.wait += dt) > 5) { L.remove(s.t); s.t = null; s.wait = 0; }
     });
     const lit = this.bowls.filter((q) => q.lit > 0).length;
@@ -205,7 +207,7 @@ class Harp extends Custom {
     if (this.turn === 'harp' && !this.later && (this.wait -= dt) < 0) { if (this.i < this.phrase.length) { this.sound(this.phrase[this.i++]!, 1); this.wait = 0.62 - this.round * 0.05; } else { this.i = 0; this.turn = 'mine'; } }
     if (!this.playing && (this.breeze -= dt) < 0) { this.breeze = 1.5 + Math.random() * 5; const i = Math.floor(Math.random() * 5); this.strings[i]!.t = 0; this.h.c.audio.chime(NOTES[i]! - 12, this.near * 0.3, 1.2); }
     const pick = this.turn === 'mine' && me ? this.near5(me) : -1;
-    this.strings.forEach((s, i) => { s.t += dt; const k = Math.exp(-s.t * 2.2), w = 1 + 3.2 * k + (i === pick ? 1.6 : 0); s.m.scale.set(w, 1, w); s.m.position.x = s.x + Math.sin(this.t * 60 + i) * 0.02 * k; });
+    this.strings.forEach((s, i) => { s.t += dt; const k = Math.exp(-s.t * 2.2), w = 1 + 1.5 * k + (i === pick ? 0.8 : 0); s.m.scale.set(w, 1, w); s.m.position.x = s.x + Math.sin(this.t * 60 + i) * 0.02 * k; });
     if (this.playing) this.h.dial.show({ name: this.turn === 'mine' ? 'Play it back' : 'Listen', sub: this.turn === 'mine' ? 'Stand by a string and press E' : '', marks: this.marks });
   }
 }
@@ -288,8 +290,7 @@ class Lanterns extends Custom {
   /** The ones still to be lit, for the display. */
   get left() { return this.playing ? this.posts.filter((p) => p.lit <= 0).map((p) => p.S.origin) : []; }
   acts(): Act[] {
-    if (this.playing) return this.posts.flatMap((p, i) => (p.lit > 0 ? [] : [{ key: `kin:post${i}`, pos: p.S.origin, reach: 2.2, label: 'Light the lamp', do: () => this.kindle(i) }]));
-    return this.posts.length < 3 ? [] : [this.act('walk', 0, 0.2, 1.1, 2, 'Take the flame round the lamps', () => { this.playing = true; for (const p of this.posts) { p.lit = 0; p.lamp.visible = false; } this.h.c.audio.tinkle(4); this.h.says('Walk. Do not run. They have waited this long.'); }, this.dark ? null : 'The lantern walk is after dark. Come back at night')];
+    return this.playing || this.posts.length < 3 ? [] : [this.act('walk', 0, 0.2, 1.1, 2, 'Take the flame round the lamps', () => { this.playing = true; for (const p of this.posts) { p.lit = 0; p.lamp.visible = false; } this.h.c.audio.tinkle(4); this.h.says('Walk. Do not run. They have waited this long.'); }, this.dark ? null : 'The lantern walk is after dark. Come back at night')];
   }
   private kindle(i: number) {
     const p = this.posts[i]!; p.lit = 240; p.lamp.visible = true; this.h.c.audio.tinkle(this.posts.filter((q) => q.lit > 0).length + 3);
@@ -309,6 +310,8 @@ class Lanterns extends Custom {
     f.visible = true; f.position.copy(w.pos).addScaledVector(up, 1.12 + 0.02 * Math.sin(this.t * 5)).addScaledVector(side, 0.3).addScaledVector(w.look, 0.42); f.quaternion.setFromUnitVectors(V(0, 1, 0), up);
     if (!this.on) { this.on = { pos: V(), rgb: [0.5, 2.6, 2.3], reach: 11 } as unknown as PlanetBody['lamps'][number]; this.h.body.lamps.push(this.on); }
     this.on.pos.copy(f.position);
+    // Coming up to a lamp is enough: a key for it would be taken by whoever happens to walk past.
+    this.posts.forEach((p, i) => { if (p.lit <= 0 && p.S.origin.distanceToSquared(w.pos) < 3.6) this.kindle(i); }); if (!this.playing) return;
     const n = this.posts.filter((p) => p.lit > 0).length; this.h.dial.show({ name: `${n} of ${this.posts.length} lamps`, sub: w.speed > 5.6 ? 'Slower' : 'Walk, do not run', marks: this.posts.map((p) => (p.lit > 0 ? 'y' : '-')).join('') });
   }
   step() {}

@@ -7,7 +7,7 @@ import { patchLit, type LitUniforms } from './lit';
 /** What a triangle of street furniture is made of. */
 export const Mat = { Plain: 0, Metal: 1, Cloth: 2, Painted: 3, Lightbox: 4, Neon: 5, Lamp: 6, Rail: 7, Leaf: 8, Poster: 9, Jet: 10, Flower: 11, Signal: 12,
   /** For great buildings, with `k` the size of a piece in metres: riveted plates, glazing with bars, melt under a crust (k is heat), courses of tile. */
-  Plate: 20, Glaze: 21, Molten: 22, Tile: 23 } as const;
+  Plate: 20, Glaze: 21, Molten: 22, Tile: 23, /** A glass roof from below: daylight by day, and what the lamps under it make of it by night. */ Skylight: 24 } as const;
 export type MatId = (typeof Mat)[keyof typeof Mat];
 
 /** Growing arrays, so that a tile's worth of awnings does not become a million boxed numbers. */
@@ -225,6 +225,10 @@ void soup() {
     vec2 g = vST * 64.0 / max(k, 0.1); float row = floor(g.y); g.x += 0.5 * mod(row, 2.0); vec2 f = fract(g), w = fwidth(g) + 1e-4; float h = fract(sin(dot(vec2(floor(g.x), row), vec2(17.1, 61.7))) * 43758.5), nr = 1.0 - smoothstep(0.2, 0.7, max(w.x, w.y));
     float lip = smoothstep(0.62, 1.0, f.y + 0.35 * abs(f.x - 0.5)) * nr;
     sAlb = mix(a, ink, step(0.8, h) * nr) * grain * mix(1.0, 0.75 + 0.5 * h, nr) * (1.0 - 0.6 * lip); sRo = 0.55 + 0.25 * d.r;
+  }
+  else if (m == 24) {
+    vec2 g = vST * 64.0 / max(k, 0.2), c = abs(fract(g) - 0.5), w = fwidth(g) + 1e-4; float h = fract(sin(dot(floor(g), vec2(39.3, 11.13))) * 24634.6), nr = 1.0 - smoothstep(0.15, 0.6, max(w.x, w.y)), bar = mix(0.16, max(smoothstep(0.455 - w.x, 0.455 + w.x, c.x), smoothstep(0.455 - w.y, 0.455 + w.y, c.y)), nr);
+    sAlb = mix(a * 0.2, ink * grain, bar); sRo = mix(0.2, 0.5, bar); sMe = 0.3 * bar; sEmit = (1.0 - bar) * a * mix(1.0, 0.8 + 0.4 * h, nr) * mix(vec3(1.5), vec3(0.5, 0.4, 0.28), night);
   }
   if (m < 2 || m == 20 || m == 23 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);
 }`;

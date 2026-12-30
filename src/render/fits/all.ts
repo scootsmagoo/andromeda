@@ -22,4 +22,5 @@ import './spa';
 import './university';
 
 import './transit';
+import './hubhall';
 import './precinct';

@@ -7,7 +7,7 @@ import { fits } from './index';
 const DARK: Rgb = [0.03, 0.03, 0.032], LEAF: Rgb = [0.05, 0.13, 0.035];
 fits({
   'chandelier': (d, f) => {
-    const { g, warm } = d, y = f.t - 4.6, n = 16, r = f.hx * 0.8;
+    const { g, warm } = d, y = Math.min(f.t - 4.6, 13.5), n = 16, r = f.hx * 0.8;
     d.metal(); g.rod(0, f.t, 0, 0, y, 0, 0.09, 0.09, 6);
     for (const [q, h] of [[r, y], [r * 0.6, y - 1.1]] as const) {
       for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832; d.metal(d.brass); g.rod(Math.cos(a) * q, h, Math.sin(a) * q, Math.cos(b) * q, h, Math.sin(b) * q, 0.09, 0.09, 4); g.use(Mat.Lamp, warm, warm, 6); g.egg(Math.cos(a) * q, h - 0.28, Math.sin(a) * q, 0.19, 0.24, 0.19, 6, 4); }

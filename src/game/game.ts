@@ -3005,7 +3005,7 @@ export class Game {
     if (this.cabin.inside) h.setPlace(`Aboard the ${this.deals.model.name}`, f.auto ? `Flying to ${f.target?.name ?? 'somewhere'}` : f.mode === 'landed' ? `${f.berth ? 'Docked at' : f.wet ? 'Afloat on' : 'Parked on'} ${f.berth?.station.def.name ?? d.name}` : 'In open space');
     else if (deck && !this.walker && deck === this.saga.vault?.deck.def) h.setPlace(deck.name, 'Docked');
     else if (this.saga.vault?.inside) h.setPlace(this.saga.vault.deck.def.name, 'Inside the Engine');
-    else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, `Under ${d.name}`);
+    else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, town ? `${town.name}, ${d.name}` : `Under ${d.name}`);
     else if (deck && deck === this.boarding.deck?.def) h.setPlace(deck.name, `${this.boarding.ship!.kind}. ${this.boarding.guest ? 'You are a guest' : this.boarding.won ? 'Crew defeated' : 'Hostile crew'}`);
     else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? c.ship?.citadel ? 'Your death star' : `Your command ship. Crew morale: ${c.morale.label.toLowerCase()}` : this.whoseDeck(deck));
     else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);

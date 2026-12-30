@@ -22,8 +22,8 @@ interface Pending extends Report { by: Witness[] }
 /** How much one of each is worth, before a town's own opinion, and what it costs in credits. */
 export const WEIGHT: Record<Crime, number> = { fare: 0.3, trespass: 0.5, reckless: 0.45, theft: 0.8, vehicle: 0.9, assault: 1, wreckage: 1.6, murder: 2.4, officer: 1.2 };
 export const FINE: Record<Crime, number> = { fare: 20, trespass: 40, reckless: 45, theft: 70, vehicle: 110, assault: 120, wreckage: 240, murder: 480, officer: 260 };
-export const CHARGE: Record<Crime, string> = { fare: 'travelling without paying', trespass: 'trespass', reckless: 'dangerous driving', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
-/** "theft, assault and dangerous driving". */
+export const CHARGE: Record<Crime, string> = { fare: 'travelling without paying', trespass: 'trespass', reckless: 'endangering the public', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
+/** "theft, assault and endangering the public". */
 export function words(what: Partial<Record<Crime, number>>): string { const l = (Object.keys(what) as Crime[]).sort((x, y) => FINE[y] * what[y]! - FINE[x] * what[x]!).slice(0, 3).map((k) => CHARGE[k]); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? 'nothing much'; }
 const MINE = ['That is my car! Somebody! That android has my car!', 'I have only just paid for that! Officer! Officer!', 'You cannot simply take it! I am calling somebody!', 'My shopping is in there! Stop! Thief!'];
 /** Score at which each level starts. */

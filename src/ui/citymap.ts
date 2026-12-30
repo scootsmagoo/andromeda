@@ -16,7 +16,7 @@ export interface MapHooks {
   way(): V3 | null;
   blip(): void;
 }
-const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Has a job for you'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['landmark', 'Landmark'], ['target', 'Next town']];
+const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Offers a job'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['landmark', 'Landmark'], ['target', 'Next town']];
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 /** Most and least pixels to a metre. */
 const MOST = 2.4;

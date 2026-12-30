@@ -25,6 +25,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tmp = V(), tmb = 
 const BUILD = 150, DROP = 300, HIGH = 260, AGAIN = 600, REST = 900;
 interface Stand { q: Resident; s: Spot; pos: THREE.Vector3; face: THREE.Vector3; id: string }
 
+const rimOf = (L: CityLayout, p: TownPlace) => { const [f, x, y] = p.key.split('-').map(Number) as [number, number, number]; return ((p.r ?? 1) + 0.5) * (L.fetch(f, x, y)?.lu ?? 150); };
+
 /** One quarter, with everybody at their places. */
 class Quarter {
   readonly key: string; readonly seed: number; readonly rim: number; readonly heart = V(); readonly host: Host;
@@ -36,7 +38,7 @@ class Quarter {
   /** Hurts already held against the player. */ private held = new Set<string>();
   constructor(readonly at: TownPlace, readonly L: CityLayout, private body: PlanetBody, private c: Ctx, private on: { round(q: Quarter, n: number): Seat[]; dial(): Dial; talk: KinTalk; harm(q: Quarter, by: number): void }) {
     const [face, cx, cy] = at.key.split('-').map(Number) as [number, number, number], o = L.fetch(face, cx, cy)!;
-    this.key = quarterKey(c.star, body.def.id, { face, cx, cy }); this.seed = hash32(body.def.seed, o.key, 0x6b17); this.rim = ((at.r ?? 1) + 0.5) * o.lu;
+    this.key = quarterKey(c.star, body.def.id, { face, cx, cy }); this.seed = hash32(body.def.seed, o.key, 0x6b17); this.rim = rimOf(L, at);
     this.heart.set(...at.dir).multiplyScalar(body.def.radius + o.ground);
     const T = at.site; this.host = { P: PEOPLES[at.people!], key: this.key, seed: this.seed, names: {}, L, town: { name: T?.name ?? body.def.name, key: T ? `c${body.def.id}-${T.index}` : `p${body.def.id}` }, heart: this.heart };
     this.name();
@@ -171,7 +173,7 @@ export class Enclaves implements Layer {
     if (q && (gap(q.at) > q.rim + DROP || high > HIGH * 1.4)) this.drop();
     if (!this.q && high < HIGH) {
       const p = this.places.map((p) => ({ p, d: gap(p) })).sort((a, b) => a.d - b.d)[0];
-      if (p && p.p.people) { const n = new Quarter(p.p, L, this.body, c, { round: (h, k) => this.round(h, k), dial: () => (this._dial ??= new Dial()), talk: this.talk, harm: (h, by) => this.harm(h, by) }); if (p.d < n.rim + BUILD) { this.q = n; this.work.add(n.build()); } }
+      if (p && p.p.people && p.d < rimOf(L, p.p) + BUILD) { const n = (this.q = new Quarter(p.p, L, this.body, c, { round: (h, k) => this.round(h, k), dial: () => (this._dial ??= new Dial()), talk: this.talk, harm: (h, by) => this.harm(h, by) })); this.work.add(n.build()); }
     }
     const s = L.toCell(d.x, d.y, d.z), z = high < 60 ? L.brief(s.face, s.cx, s.cy)?.zone?.enclave : null, key = z ? `${z.face}-${z.cx}-${z.cy}` : '';
     if (key === this.inside) return;

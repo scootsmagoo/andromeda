@@ -5,10 +5,11 @@ const ALL = ['veshi', 'korrum', 'ithiri', 'tessar', 'nuumi', 'thessil', 'kyth', 
 export default async (page, shot, base, args) => {
   const who = args.filter((a) => ALL.includes(a)), parts = args.filter((a) => PARTS.includes(a)), part = (p) => !parts.length || parts.includes(p);
   const { go, look, ok, done } = await play(page, shot, base);
+  await page.exposeFunction('midshot', (n) => shot(n));
   await page.evaluate(async () => {
     const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { FACTIONS } = await import('/src/universe/civ.ts'), { CityLayout } = await import('/src/universe/citylayout.ts'), { Terrain } = await import('/src/universe/terrain.ts');
-    const { LIFE } = await import('/src/universe/enclave-life.ts'), { Enclaves } = await import('/src/game/towns/enclaves.ts'), { ASKS } = await import('/src/universe/enclave-asks.ts'), plays = await import('/src/game/towns/enclave-play.ts');
-    Object.assign(window, { LIFE, ASKS, plays, E: () => G.field.layers.find((l) => l instanceof Enclaves), Q: () => E().q, kin: () => G.save.purse.kin });
+    const { LIFE } = await import('/src/universe/enclave-life.ts'), { ASKS } = await import('/src/universe/enclave-asks.ts');
+    Object.assign(window, { LIFE, ASKS, E: () => G.field.layers.find((l) => l.constructor.name.endsWith('Enclaves')), Q: () => E().q, kin: () => G.save.purse.kin });
     window.lines = () => (G.talk.isOpen ? [document.querySelector('.talk b')?.textContent, document.querySelector('.talk > header span')?.textContent, document.querySelector('.talk-line')?.textContent, ...[...document.querySelectorAll('.talk button')].map((b) => b.innerText.replace(/\n/g, ' '))] : []);
     window.dial = () => document.querySelector('.dial.on')?.innerText.replace(/\n+/g, ' | ') ?? '';
     window.said = () => [...document.querySelectorAll('.hud-shout, .hud-radio, .hud-line')].map((e) => e.innerText.replace(/\n/g, ' ')).filter(Boolean);
@@ -16,7 +17,8 @@ export default async (page, shot, base, args) => {
     window.banner = () => document.querySelector('.hud-banner')?.innerText.replace(/\n/g, ' | ');
     /** Answers with the number key of the first option that reads like this. */
     window.pick = async (re) => { const b = [...document.querySelectorAll('.talk button')], i = b.findIndex((e) => new RegExp(re).test(e.innerText) && !e.disabled); if (i < 0) return false; await tap(`Digit${i + 1}`); await run(0.15); return true; };
-    window.bye = async () => { if (G.talk.isOpen) { const n = document.querySelectorAll('.talk button').length; await tap(`Digit${n}`); await run(0.1); } if (G.talk.isOpen) G.talk.close(); if (document.querySelector('.hud-read.on')) await tap('Escape'); };
+    window.where = (p) => ({ mode: G.mode, free: G.field.c.free, room: !!G.field.inside, talk: G.talk.isOpen, d: p && F(G.walker?.pos.distanceTo(p)), up: p && F(G.walker?.pos.length() - p.length()), act: G.field.act?.label, car: !!G.cars.at, drawn: G.armed.drawn, page: document.querySelector('.hud-read')?.className, prompts: prompts() });
+    window.bye = async () => { if (G.talk.isOpen) { const n = document.querySelectorAll('.talk button').length; await tap(`Digit${n}`); await run(0.1); } if (G.talk.isOpen) G.talk.close(); };
     /** On foot at the heart of a quarter of these people, taken there by the list of places. */
     window.visit = async (people, sun) => {
       for (let near = 0; near < 4; near++) for (const F of FACTIONS) for (const s of starsNear(F.seat, 90).slice(near * 6, near * 6 + 6)) for (const [i, p] of generateSystem(s).planets.entries()) {
@@ -44,6 +46,12 @@ export default async (page, shot, base, args) => {
     if (!at.folk) { ok(`${id} is there`, false); continue; }
     ok(`${id}: five or more at their places`, at.folk >= 5); ok(`${id}: its custom is there`, !!at.custom);
     if (part('look')) {
+      const c = await go('cost', async () => {
+        // Built again from nothing, timing what it takes out of a frame; and then what it takes when all is still.
+        const e = E(), was = e.update.bind(e), t = []; e.drop(); e.update = (dt, c) => { const a = performance.now(); was(dt, c); t.push(performance.now() - a); };
+        await until(() => Q()?.ready, 20); const up = t.splice(0).sort((a, b) => b - a); await run(4); const still = t.sort((a, b) => a - b); delete e.update; let tris = 0, meshes = 0; for (const g of [Q().group, Q().custom?.group]) g?.traverse((m) => { if (m.isMesh) { meshes++; tris += m.geometry.index.count / 3; } });
+        return { worst: up.slice(0, 4).map((x) => F(x)), frames: up.length, still: F(still[still.length >> 1], 3), tris, meshes };
+      }); ok(`${id}: no step of putting it up takes long`, c.worst?.[0] < 25);
       await go('tags', () => [tags(), prompts(), G.world.nearest.lamps.length]); await look(`${id}-street`);
       await go('custom view', async () => { await placed(3.2, 7.5, 0, 0); return tags(); }); await look(`${id}-custom`);
       await go('keeper view', async () => { const s = Q().stands.find((x) => x.q.shop) ?? Q().stands[0], p = s.pos.clone().addScaledVector(s.face, 5).addScaledVector(s.face.clone().cross(s.pos.clone().normalize()), 1.8); stand(p, s.pos.clone().sub(p).normalize()); face(s.pos.clone().setLength(s.pos.length() + 1.4)); await run(0.6); return [s.q.id, s.s.fit?.k ?? 'own pitch']; }); await look(`${id}-keeper`);
@@ -67,7 +75,7 @@ export default async (page, shot, base, args) => {
     if (part('custom')) {
       const r = await go('custom', async (id) => {
         const C = Q().custom, won = () => Object.keys(kin()?.last ?? {}).some((k) => k.startsWith('won:') && k.endsWith(Q().key)), a0 = kin()?.mind[id] ?? 0, log = [], E = 'KeyE', hold = (on) => G.input.fake(E, on); await bye();
-        window.mid = null; const snap = async (n = 1) => { if (window.midshot) { await window.midshot(n); } };
+        const snap = async () => { await see(); await midshot(`${id}-playing`); };
         if (id === 'korrum') {
           await placed(0, 1.35); log.push(prompts()); await tap(E);
           for (let i = 0; i < 700 && C.playing; i++) { await run(1 / 30); if (C.at > 0.47 && C.at < 0.56 && !C.struck) { await tap(E); if (C.beat === 4) await snap(); } }
@@ -115,7 +123,7 @@ export default async (page, shot, base, args) => {
           } else {
             if (l.spots.length < (s.n ?? 1)) log.push(`only ${l.spots.length} of ${s.n} places`);
             for (const [i, p] of [...l.spots].entries()) { if (l.e.got.includes(i)) continue; const e = level(new V(0.3, 0.2, 0.9), p), q = p.clone().addScaledVector(e, 4); stand(q, e.clone().negate()); await run(0.3); await walk(p, 1.6, 8); if (s.do === 'act') { face(p); await run(0.1); if (!i) log.push(prompts()); await keep('KeyE', s.hold + 0.4); } await run(0.2); }
-            const now = X.live.find((q) => q.f.id === f.id); if (now && now.step === l.step) return ['stuck', s.do, l.e.got, log]; log.push(document.querySelector('.hud-read')?.innerText?.slice(0, 90)); await bye();
+            const now = X.live.find((q) => q.f.id === f.id); if (now && now.step === l.step) return ['stuck', s.do, l.e.got, log, where(l.spots.at(-1))]; log.push(document.querySelector('.hud-read')?.innerText?.slice(0, 90)); await bye();
           }
           await run(0.2);
         }
@@ -125,9 +133,9 @@ export default async (page, shot, base, args) => {
     }
     if (part('harm')) {
       const r = await go('harm', async (id) => {
-        await bye(); const s = Q().stands.find((x) => x.q.shop && !x.q.elder), key = `${Q().key}/${s.q.id}`; kin(); await before(s.q.id); await arm('sidearm'); const m0 = kin()?.mind[id] ?? 0; await shoot(() => s.pos.clone().setLength(s.pos.length() + 1.2), 6); await run(1); if (G.armed.drawn) await tap('KeyQ');
+        await bye(); const s = Q().stands.find((x) => x.q.shop && !x.q.elder), key = `${Q().key}/${s.q.id}`; kin(); await before(s.q.id); await arm('sidearm'); const m0 = kin()?.mind[id] ?? 0; await shoot(() => { const h = G.locals.people.felt(s.id), p = h ? h.pos : s.pos; return h?.dead ? null : p.clone().setLength(p.length() + (h ? 0.25 : 1.2)); }, 14); await run(1); if (G.armed.drawn) await tap('KeyQ');
         const m1 = kin().mind[id], t = toasts(), other = Q().stands.find((x) => x.q !== s.q && !x.q.elder); const refused = await ask(other.q.id); await bye(); const el = Q().stands.find((x) => x.q.elder); G.save.purse.credits = 9000; const a = await ask(el.q.id); await pick('amends'); const pardon = lines(); await bye();
-        return { mind: [m0, m1, kin().mind[id]], lost: kin().lost[key], t, refused, a, pardon };
+        return { at: where(el.pos), hit: G.locals.people.felt(s.id) && [G.locals.people.felt(s.id).harm, G.locals.people.felt(s.id).dead], mind: [m0, m1, kin().mind[id]], lost: kin().lost[key], t, refused, a, pardon };
       }, id);
       ok(`${id}: they mind, refuse to trade, and can be paid to let it go`, r?.mind[1] < -30 && r.refused.length < 6 && r.mind[2] === -6);
       await look(`${id}-harm`);

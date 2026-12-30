@@ -40,7 +40,7 @@ const HALF = 1500, STALE = 0.5;
 /**
  * What a town knows about the player, and how much it minds. Anything that does something against the law calls `report`;
  * whoever is out looking for them reads `level`, `state` and `seen`, and calls `spot` for as long as they can see the player.
- * One of these for the game, handed round as `c.law`. Who turns up is towns/patrol.ts; this only keeps the book.
+ * One of these for the game, handed round as `c.law`. Who turns up is towns/watch.ts; this only keeps the book.
  */
 export class Law {
   /** 0 nobody is looking, to 5 everybody is. */

@@ -411,15 +411,20 @@ export function clearings(L: CityLayout, o: Pick<Block, 'face' | 'cx' | 'cy' | '
 export const inClear = (c: readonly Clear[] | undefined, x: number, z: number, pad = 0) => !!c && c.some((r) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad);
 /** Whether trams have a piece of street to themselves. */
 export function trammed(L: CityLayout, face: number, axis: 0 | 1, line: number, at: number): boolean {
-  if (roadHalf(line) > 8) return false;
-  const b = axis ? L.brief(face, at, line) ?? L.brief(face, at, line - 1) : L.brief(face, line, at) ?? L.brief(face, line - 1, at); if (!b) return false;
-  const n = netOf(L, axis ? { face, cx: at, cy: line, site: b.site } : { face, cx: line, cy: at, site: b.site }); return n.face === face && tramEdges(n).has((line * 8192 + at) * 2 + axis);
+  return roadHalf(line) < 8 && along(L, face, axis, line, at, 'tram');
 }
-const edges = new WeakMap<Net, Set<number>>();
-function tramEdges(n: Net): Set<number> {
-  let s = edges.get(n); if (s) return s;
-  edges.set(n, (s = new Set()));
-  for (const l of n.lines) if (l.mode === 'tram') for (let i = 0; i < l.grid.length; i += 2) {
+/** Whether trains go by on their beams over a piece of street: there are legs in the middle of it. */
+export const overhead = (L: CityLayout, face: number, axis: 0 | 1, line: number, at: number) => roadHalf(line) > 8 && along(L, face, axis, line, at, 'rail');
+function along(L: CityLayout, face: number, axis: 0 | 1, line: number, at: number, mode: Mode): boolean {
+  const b = axis ? L.brief(face, at, line) ?? L.brief(face, at, line - 1) : L.brief(face, line, at) ?? L.brief(face, line - 1, at); if (!b) return false;
+  const n = netOf(L, axis ? { face, cx: at, cy: line, site: b.site } : { face, cx: line, cy: at, site: b.site }); return n.face === face && edgesOf(n, mode).has((line * 8192 + at) * 2 + axis);
+}
+const edges = new WeakMap<Net, Partial<Record<Mode, Set<number>>>>();
+function edgesOf(n: Net, mode: Mode): Set<number> {
+  let e = edges.get(n); if (!e) edges.set(n, (e = {}));
+  let s = e[mode]; if (s) return s;
+  e[mode] = s = new Set();
+  for (const l of n.lines) if (l.mode === mode) for (let i = 0; i < l.grid.length; i += 2) {
     const x0 = l.grid[i]!, y0 = l.grid[i + 1]!, x1 = l.grid[(i + 2) % l.grid.length]!, y1 = l.grid[(i + 3) % l.grid.length]!;
     for (let a = Math.min(x0, x1); a < Math.max(x0, x1); a++) s.add((y0 * 8192 + a) * 2 + 1);
     for (let a = Math.min(y0, y1); a < Math.max(y0, y1); a++) s.add((x0 * 8192 + a) * 2);

@@ -8,6 +8,7 @@ import { clamp, damp } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
 import type { CityLayout } from '../../universe/citylayout';
 import { districtName } from '../../universe/citymap';
+import { Cruisers } from './pursuit-cars';
 import { precinctPlan } from '../../universe/civic/precinct';
 import { properName } from '../../universe/names';
 import { PURPOSES } from '../../universe/character';
@@ -68,7 +69,7 @@ const VOICE = {
 interface Officer {
   g: Guard; post: Post; seed: number; mate: Officer | null; /** The one who decides where the pair goes. */ first: boolean;
   t: number; /** Node they are bound for, and the one before. */ node: number; was: number; eye: number; sees: boolean; /** Seconds of looking at a face from the file. */ know: number;
-  zap: number; wind: number; path: number; /** Where on the ring round somebody. */ slot: number; home: V3 | null; look: V3 | null; dead: number; dodge: number; /** Where they were last told to go. */ sent: V3 | null; /** On the way in, under fire. */ press: boolean;
+  zap: number; wind: number; path: number; /** Where on the ring round somebody. */ slot: number; home: V3 | null; look: V3 | null; dead: number; dodge: number; /** Where they were last told to go. */ sent: V3 | null; /** On the way in, under fire. */ press: boolean; /** Came in a car, and seconds left of being called back to it. */ ride: boolean; recall: number;
 }
 
 /** The law on foot: who walks which street in what, what they see, and what they do about it. Rules in law.ts; what comes after in custody.ts. */
@@ -96,8 +97,10 @@ export class Watch implements Layer {
     law.store = () => (d.p.law ??= freshLaw());
     law.onWord = (t, s) => c.say(t, s, true);
     law.eyes.push(this.saw);
+    Cruisers.onOfficers = this.alight; Cruisers.onAboard = this.board;
   }
   dispose() {
+    if (Cruisers.onOfficers === this.alight) { Cruisers.onOfficers = () => {}; Cruisers.onAboard = (_at, n) => n; }
     this.close(); this.custody.dispose();
     const i = this.c.law.eyes.indexOf(this.saw); if (i >= 0) this.c.law.eyes.splice(i, 1);
     if (this.c.law.state === 'arrest') this.c.law.leave();
@@ -242,10 +245,26 @@ export class Watch implements Layer {
     if (f.guards.filter((g) => !g.gone).length >= BEDS - 1) { const old = [...this.crew.values()].filter((o) => o.dead).sort((x, y) => y.dead - x.dead)[0]; if (!old) return null; this.drop(f, old.g); }
     pos.y = (this.arena!.floor(pos.x, pos.y + 1, pos.z) ?? pos.y);
     // Known to the crew before the scene asks what they wear.
-    const o: Officer = { g: null as never, post, seed, mate: null, first: true, t: this.rng.range(0, 2), node: -1, was: -1, eye: this.rng.range(0, 0.3), sees: false, know: 0, zap: 1.5, wind: 0, path: 0, slot: this.crew.size * 2.4, home: null, look: null, dead: 0, dodge: 0, sent: null, press: false };
+    const o: Officer = { g: null as never, post, seed, mate: null, first: true, t: this.rng.range(0, 2), node: -1, was: -1, eye: this.rng.range(0, 0.3), sees: false, know: 0, zap: 1.5, wind: 0, path: 0, slot: this.crew.size * 2.4, home: null, look: null, dead: 0, dodge: 0, sent: null, press: false, ride: false, recall: 0 };
     const g = f.reinforce({ pos, face, room: 0, rank: K.rank, as: { kind: K, name: `${live.one} ${properName(new Rng(seed))}`, seed } });
     o.g = g; this.crew.set(g, o); g.arm = K.arm;
     return o;
+  }
+  /** Out of a car, planet axes. If there is no room for more of them in the street they stay in it. */
+  private alight = (at: V3, face: V3, n: number) => {
+    const f = this.fight, A = this.arena, l = this.c.law.level; if (!f || !A || this.c.armed.fight !== f) return;
+    const p = A.inTo(at, V()), to = A.inDir(face, V()).setY(0).normalize(), pair: Officer[] = [], post: Post = l >= 5 ? 'elite' : l >= 3 ? 'call' : 'beat';
+    for (let i = 0; i < n && this.count() < Math.max(4, MANY[l]! + 2); i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
+    if (pair.length === 2) { pair[0]!.mate = pair[1]!; pair[1]!.mate = pair[0]!; pair[1]!.first = false; }
+  }
+  /** Back into one: those beside it get in, those further off are called back, and it is left if there are none. */
+  private board = (at: V3, n: number): number => {
+    const f = this.fight, A = this.arena; if (!f || !A) return n;
+    const p = A.inTo(at, V()), near = [...this.crew].filter(([g, o]) => o.ride && g.state !== 'down' && !f.rags.has(g) && g.pos.distanceTo(p) < 70).sort((x, y) => x[0].pos.distanceToSquared(p) - y[0].pos.distanceToSquared(p)).slice(0, n);
+    if (!near.length) return 0;
+    const [g0] = near[0]!; if (g0.pos.distanceTo(p) < 3.2) { let k = 0; for (const [g] of near) if (g.pos.distanceTo(p) < 14) { this.drop(f, g); k++; } return k; }
+    for (const [g, o] of near) { o.recall = 1; if (!f.going(g) || !o.sent || o.sent.distanceTo(p) > 1.5) { (o.sent ??= V()).copy(p); f.send(g, p.clone(), 4.6); } }
+    return -1;
   }
   /** Those who are a long way off, or nobody is looking at, are not needed. */
   private retire(dt: number, c: Ctx, f: Firefight, _A: GroundArena) {
@@ -322,6 +341,7 @@ export class Watch implements Layer {
       if (o.sees && !l && c.armed.drawn && this.town!.order > 0.7 && this.gunned && c.time - this.gunned > 9 && c.time - this.gunned < 14) { this.gunned = 0; law.report('reckless', this.me, 2); }
     }
     if (o.dodge > 0) { o.dodge -= dt; return true; }
+    if (o.recall > 0) { o.recall -= dt; return true; }
     if (this.hot) return this.press(o, dt, d, f);
     const up = l >= 3 || (l === 2 && law.state === 'chase') ? 1 : 0, aim = law.state === 'chase' && l >= 2 && o.sees && d < 22 ? 1 : 0;
     k.drawn += (up - k.drawn) * damp(6, dt); k.crouch *= Math.exp(-dt * 5); k.reload = 0;

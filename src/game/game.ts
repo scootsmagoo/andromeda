@@ -365,7 +365,7 @@ export class Game {
       say, read: (t, x) => this.hud.read(t, x), announce: (t, s = '', secs) => this.hud.announce(t, s, secs), shout: (n, l) => this.hud.shout(n, l),
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),
       enter: (r, s) => this.field.enter(r, s), leave: () => this.field.leave(), get room() { return g.field.inside; }, get quarry() { return g.field.quarry; }, get touch() { return g.touch; }, get riding() { return g.mount; }, get mates() { return g.cabin.mates; }, craft: { get group() { return g.ship.group; }, pos: this.flight.pos, quat: this.flight.quat, get radius() { return g.ship.radius; }, get clear() { return g.ship.clearance; }, get door() { return g.ship.ramp; }, get parked() { return g.flight.mode === 'landed' && !g.flight.berth; } }, ride: (m) => this.getOn(m), dismount: () => this.dismount(),
-      get city() { const C = g.locals.city; return C && g.near?.body === C.body && !C.layout.empty ? C : null; }, get people() { return g.walker?.on.body ? g.locals.people : null; }, get cars() { return g.cars; }, law: this.law,
+      get city() { const C = g.locals.city; return C && g.near?.body === C.body && !C.layout.empty ? C : null; }, get people() { return g.walker?.on.body ? g.locals.people : null; }, get cars() { return g.cars; }, law: this.law, get ships() { return g.locals.traffic; },
       get life() { return g.near?.life ?? null; }, get parked() { const b = g.near?.body; return b && g.flight.mode === 'landed' ? b.toLocal(g.flight.pos, V()) : null; }, get home() { const b = g.near?.body, h = b && g.homes.upon(b); return h ? V().set(...h.dir).multiplyScalar(b.def.radius + h.h) : null; }, get star() { return encodeAddress(world.sys.star); },
       party: (at) => this.cabin.allies(at), has: (s, w) => this.field.has(s, w), done: (s, w) => this.field.done(s, w),
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
@@ -2895,7 +2895,7 @@ export class Game {
       if (mate && !H.building) prompts.push([prompts.some(([k]) => k === 'E') ? 'T' : 'E', `Talk to ${HAND[mate.id]!.name}`]);
       if (!car && !H.building) this.touch.prompts(this.walker, prompts);
       if (!car && !this.mount && !H.building && !this.armed.drawn && prompts.length < 4) prompts.push(...this.field.prompts());
-      if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ['E', 'Get out']);
+      if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ...(car.keys ?? []), ['E', 'Get out']);
       if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', 'Get off']);
       h.setStrip(this.talk.isOpen ? null : H.strip());
       h.setPrompts(this.talk.isOpen ? [] : prompts);

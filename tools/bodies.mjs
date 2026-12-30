@@ -70,9 +70,9 @@ export default async (page, shot, base, args = []) => {
     const r = await go('car', async () => {
       const on = G.walker.on, P = G.cars.pile; let best = null;
       // Somebody with a clear run at them.
-      for (const l of idlers(1)) for (const w of l) for (let a = 0; a < 6.28; a += 0.2) { const u = w.p.clone().normalize(), s = onto(u, w.face).applyAxisAngle(u, a); let free = 0; for (let d = 1; d < 13; d++) { const p = w.p.clone().addScaledVector(s, -d), q = p.clone(); on.collide(q, 1.05); if (q.distanceTo(p) > 0.02) break; free = d; } if (free > (best?.free ?? 6)) best = { w, s, free }; }
+      for (const l of idlers(1)) for (const w of l) for (let a = 0; a < 6.28; a += 0.2) { const u = w.p.clone().normalize(), s = onto(u, w.face).applyAxisAngle(u, a); let free = 0; for (let d = 1; d < 6; d++) { const p = w.p.clone().addScaledVector(s, -d), q = p.clone(); on.collide(q, 1.05); if (q.distanceTo(p) > 0.02) break; free = d; } if (free > (best?.free ?? 3)) best = { w, s, free }; }
       const { w, s, free } = best, u = w.p.clone().normalize(), f = s.clone().cross(u); stand(w.p.clone().addScaledVector(s, -free - 3), s.clone()); await run(0.4); reel(4, 2);
-      const c = P.make(on.body, w.p.clone().addScaledVector(s, -free), s.clone(), 0.3, 1, 'loose'), d = P.patch.dir(s, new V()); P.add(c); c.body.vx = d.x * 16; c.body.vz = d.z * 16; c.body.wake(); const at = w.p.clone(); CAM = beside(() => at.clone().lerp(where(w), 0.6), f, 0.7, 7, 2.6, 0.8);
+      const c = P.make(on.body, w.p.clone().addScaledVector(s, -free), s.clone(), 0.3, 1, 'loose'), d = P.patch.dir(s, new V()); P.add(c); c.body.vx = d.x * 15; c.body.vz = d.z * 15; c.body.wake(); const at = w.p.clone(); CAM = beside(() => at.clone().lerp(where(w), 0.6), f, 0.7, 7, 2.6, 0.8);
       for (let i = 0; i < 40 && (!w.hit || w.hit.stage === 'back'); i++) await run(1 / 30, 1 / 60); const st = [];
       for (let i = 0; i < 8; i++) { st.push(w.hit?.stage ?? '-'); await snap(`${i} ${w.hit?.stage ?? ''}`); await run(i < 5 ? 0.14 : 0.9, 1 / 60); } CAM = null; P.drop(c); return { free, st, went: F(where(w).distanceTo(at)) };
     }); await strip('car'); ok('hit or jumped', r?.st?.some((x) => x === 'fly' || x === 'leap'));
@@ -137,7 +137,7 @@ export default async (page, shot, base, args = []) => {
   }
   if (want('panic')) {
     await go('panic', async () => {
-      const w = spare(3) ?? spare(2), m = w[0].p.clone(), f = w[0].face; stand(m.clone().addScaledVector(f, 9), f.clone().negate()); await run(0.5); reel(4, 2); const s = f.clone(); CAM = beside(() => m.clone().addScaledVector(f, -6), s, 0.1, 17, 5, 0.5); await snap('0'); G.locals.people.scare(G.walker.pos.clone(), 60); let inside = 0, n = 0; const L = G.locals.city.layout, D = [0.4, 0.6, 0.9, 1.2, 3, 8, 26];
+      const w = spare(3) ?? spare(2), m = w[0].p.clone(), f = w[0].face; stand(m.clone().addScaledVector(f, 9), f.clone().negate()); await run(0.5); reel(4, 2); const s = f.clone(); const on = G.walker.on, u = m.clone().normalize(); let far = 0, dir = s; for (let a = 0; a < 6.28; a += 0.15) { const q = s.clone().applyAxisAngle(u, a); let n = 0; for (let d = 1; d < 24; d++) { const p = m.clone().addScaledVector(q, d), z = p.clone(); on.collide(z, 0.8); if (z.distanceTo(p) > 0.02) break; n = d; } if (n > far) { far = n; dir = q; } } const look = m.clone().addScaledVector(dir, -5); CAM = beside(() => look, dir, 0, 18, 5.5, 0.5); await snap('0'); G.locals.people.scare(G.walker.pos.clone(), 60); let inside = 0, n = 0; const L = G.locals.city.layout, D = [0.4, 0.6, 0.9, 1.2, 3, 8, 26];
       for (const d of D) { await run(d, 1 / 30, () => { if (++n % 6) return; for (const p of G.locals.people.street.people) { if (p.sit) continue; const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (h > p.p.length() - L.R + 0.4) inside++; } }); await snap(`+${d}`); } CAM = null; return { inside };
     }); await strip('panic');
   }

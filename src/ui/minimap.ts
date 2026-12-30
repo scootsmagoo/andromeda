@@ -31,6 +31,8 @@ export class Chart {
   /** Corners of the way to go, from the player's end: x, y, z each. */
   route = new Float64Array(0);
   legs = 0;
+  /** Where officers are looking for the player: a place and metres round it, or 0. */
+  readonly hunt: V3 & { r: number } = { x: 0, y: 0, z: 0, r: 0 };
   /** The way to a place the player picked, or to somewhere the game wants them. */
   own = false;
   /** Offsets of things on the move, as CityTraffic.dots gives them. */
@@ -134,6 +136,10 @@ export class MiniMap {
       lens.by(q.dots[i * 4]!, q.dots[i * 4 + 1]!, q.dots[i * 4 + 2]!);
       c.fillStyle = train ? '#8fe0d0' : 'rgba(255,246,226,0.72)';
       c.fillRect(lens.px - w, lens.py - w, w * 2, w * 2);
+    }
+    if (q.hunt.r > 0) {
+      lens.to(q.hunt.x, q.hunt.y, q.hunt.z);
+      c.beginPath(); c.arc(lens.px, lens.py, q.hunt.r * s, 0, 6.2832); c.fillStyle = 'rgba(95,151,255,0.2)'; c.fill(); c.lineWidth = 2.2 * k; c.strokeStyle = 'rgba(150,190,255,0.9)'; c.stroke();
     }
     drawRoute(c, lens, q, k);
     c.restore();

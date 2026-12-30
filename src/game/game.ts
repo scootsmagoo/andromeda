@@ -58,6 +58,7 @@ import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
 import { Armed } from './armed';
 import { fittings } from './fittings';
+import { WantedView } from '../ui/wanted';
 import { Touch } from './touch';
 import { Touched } from './touched';
 import { Audio } from './audio';
@@ -340,13 +341,13 @@ export class Game {
       toast: (t, s) => this.hud.toast(t, s), tell: (t) => this.tell(t),
       hurt: (n) => this.bruise(n),
       shove: (v, hard) => this.walker?.shove(v, hard), eject: () => { if (this.cars.at) this.getOut(); },
-      purse: () => this.save.purse.credits, pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
+      purse: () => this.save.purse.credits, pay: (n) => { this.deals.earn(-n); storeSave(this.save); }, crime: (what) => this.law.street(what, this.outdoors.near),
     });
     this.downtown = new Downtown(world, this.deals, this.locals, this.talk, {
       say, read: (name, text) => this.hud.read(name, text), announce: (title, sub, secs) => this.hud.announce(title, sub, secs),
       chime: () => this.audio.discover(), blip: () => this.audio.blip(), save: () => storeSave(this.save),
       mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
-      dress: () => this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat),
+      dress: () => { this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat); if (this.law.warrant && this.law.dressed()) say('Nobody here will know you in that', 'Until you are caught at something else.'); },
       bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
       gossip: (seed) => this.road.gossip(seed),
       town: () => {
@@ -384,6 +385,9 @@ export class Game {
     this.homes.taken = (p) => this.field.taken(p, 90);
     this.flight.shun = (n, dir) => this.near?.body === n && this.field.taken(V().copy(dir).multiplyScalar(n.def.radius), this.ship.radius + 4);
     this.way = new Wayfinder(this, root);
+    this.wanted = new WantedView(this.hud.root, this.law);
+    this.law.feet = () => this.walker;
+    this.law.seize = () => { if (this.cars.at) this.getOut(); this.outdoors.dismount(); if (this.mode === 'dead') { this.mode = 'foot'; this.fade = 0; this.hud.show(!this.hidden); } };
     this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat);
     this.locals.guests = () => [...this.saga.guests(), ...this.hands.seekers()];
     this.boarding.onFind = (c) => this.saga.found(c);
@@ -395,7 +399,7 @@ export class Game {
     this.havoc = new Havoc({
       world, flight: this.flight, combat: this.combat, deals: this.deals, audio: this.audio, me: () => this.me, ledger: this.save.wrecks, star: () => encodeAddress(this.world.sys.star),
       town: () => this.downtown.here, home: () => this.homes.here, street: () => this.locals.people?.street ?? null,
-      tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save),
+      tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save), crime: (V) => this.law.report('wreckage', this.outdoors.near, Math.min(5, 1 + V / 9000)),
     });
     this.flight.hard = this.havoc;
     this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
@@ -696,6 +700,7 @@ export class Game {
   }
   private crash: Crash | null = null;
   readonly law = new Law();
+  private wanted!: WantedView;
   private havoc!: Havoc;
   private wallMark!: Proximity;
   private die(crash: Crash | null = null) {
@@ -719,6 +724,7 @@ export class Game {
   /** An android is hard to finish off. Somebody always fishes the core out and builds a new body round it. */
   private revive() {
     if (this.walker && this.boarding.deck) return this.thrownOut();
+    if (this.walker && this.law.taken()) return;
     if (this.walker) return this.carried();
     const c = this.command.ship, near = [...this.locals.stations].sort((x, y) => x.pos.distanceTo(this.flight.pos) - y.pos.distanceTo(this.flight.pos))[0], deck = c ?? near;
     const fee = this.deals.lose();
@@ -2226,7 +2232,8 @@ export class Game {
     this.audio.gear();
     this.done('drive');
     this.hud.toast(`The ${name} is yours`, 'Press E to get out.');
-    if (line) this.hud.read('Whoever was driving', line);
+    const mine = line && this.law.robbed(this.cars.at!.seed, w.pos);
+    if (line) this.hud.read('Whoever was driving', mine || line);
   }
   private getOut() {
     const w = this.walker!;
@@ -2502,6 +2509,7 @@ export class Game {
     b.toLocal(this.focus(), o.near); o.look.set(0, 0, -1).applyQuaternion(this.camQuat);
     o.free = out && !this.mount && !this.talk.isOpen && !this.homes.building;
     F.update(dt);
+    this.wanted.update();
   }
 
   private placeCamera(dt: number) {

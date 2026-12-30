@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FightScene } from '../render/guards';
+import { FightScene, type FightSceneOptions } from '../render/guards';
 import type { RoomDeck } from '../render/roomdeck';
 import type { Seat } from '../render/seat';
 import { SMALL_ARM, slotHint } from '../universe/smallarms';
@@ -15,7 +15,7 @@ export interface SkirmishOptions {
   /** Where: a patch of planet, or a room. Everything below is in its metres. */
   seat?: Seat; room?: RoomDeck;
   guards: readonly GuardSpawn[]; cover?: readonly CoverSpot[]; nodes?: Arena['nodes'];
-  difficulty?: number; seed: number; faction?: number;
+  difficulty?: number; seed: number; faction?: number; /** Clothes of their own. */ dress?: FightSceneOptions['dress'];
   /** How many more might turn up later, by `reinforce`. */ reserve?: number;
   /** They do not mind the player being there, until there is shooting. */ truce?: boolean;
   /** Let the player's companions join in. On unless said. */ friends?: boolean;
@@ -53,7 +53,7 @@ export class Skirmish {
     const far = o.room ? (c.room?.deck === o.room ? 0 : 1e9) : w?.on.body && c.feet && !c.room ? c.feet.distanceTo(o.seat!.origin) : 1e9;
     if (this.in && far > PART) { A.join(null); this.in = false; }
     // Somewhere else has the player's attention: one fight at a time.
-    if (!this.in && far < JOIN && w && (!A.fight || !A.fight.guards.length)) this.join();
+    if (!this.in && far < JOIN && w && (!A.fight || !A.fight.guards.length || A.fight.spare)) this.join();
     if (this.scene) this.scene.group.visible = this.scene.tracers.fx.visible = this.scene.tracers.solid.visible = this.in;
   }
   private join() {
@@ -69,7 +69,7 @@ export class Skirmish {
       }
       const arena: Arena = this.arena ?? Object.assign(Object.create(o.room!) as RoomDeck, { nodes: [...(o.nodes ?? [])], cover: [...(o.cover ?? [])], spawns: [] });
       const at = this.arena ? this.arena.inTo(c.feet!, V()) : c.feet!.clone(), face = this.arena ? this.arena.inDir(w.look, V()) : w.look.clone();
-      this.scene = new FightScene(c.world, { faction: o.faction, lit: S?.body.lit ?? c.world.self, max: Math.max(2, o.guards.length + (o.reserve ?? 0) + 2) });
+      this.scene = new FightScene(c.world, { faction: o.faction, dress: o.dress, lit: S?.body.lit ?? c.world.self, max: Math.max(2, o.guards.length + (o.reserve ?? 0) + 2) });
       const allies = o.friends === false || !o.guards.length ? [] : friends(c, this.arena, at, face);
       this.fight = new Firefight(arena, { kit: c.armed.kit, frame: this.arena ?? o.room!, seed: o.seed, difficulty: (o.difficulty ?? 1) + allies.length * 0.1, allies, view: this.scene, guards: o.guards.map((g) => ({ ...g, pos: put(g.pos), face: turn(g.face) })) });
     }

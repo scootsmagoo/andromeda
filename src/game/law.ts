@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three';
+import type { Walker } from './walker';
 
 /** What a town takes seriously, least first. */
 export type Crime = 'fare' | 'trespass' | 'reckless' | 'theft' | 'vehicle' | 'assault' | 'wreckage' | 'murder' | 'officer';
@@ -11,7 +12,7 @@ export type LawState = 'calm' | 'looking' | 'chase' | 'search' | 'arrest';
 /** What a town has on file about somebody it did not catch. */
 export interface Warrant { /** The town, in words. */ name: string; /** As `score`, below. */ owed: number; fine: number; what: Partial<Record<Crime, number>>; /** Seconds of play when last added to. */ at: number; /** In other clothes since: nobody will know the face. */ alias?: boolean }
 /** Saved with the purse. */
-export interface LawSave { warrants: Record<string, Warrant>; /** Weapons in an evidence locker, and whose. */ held: { town: string; name: string; arms: string[] } | null; /** Times inside. */ served: number }
+export interface LawSave { warrants: Record<string, Warrant>; /** Weapons in an evidence locker, and whose. */ held: { town: string; name: string; arms: string[] } | null; /** Times inside. */ served: number; /** Credits in a purse somebody dropped, on its way to the counter. */ purse?: number }
 export const freshLaw = (): LawSave => ({ warrants: {}, held: null, served: 0 });
 /** Somebody who saw it: `who` can still be talked out of it, or stopped, for so many seconds. An officer or a camera needs none. */
 export interface Witness { who: object | null; secs: number }
@@ -22,6 +23,9 @@ interface Pending extends Report { by: Witness[] }
 export const WEIGHT: Record<Crime, number> = { fare: 0.3, trespass: 0.5, reckless: 0.45, theft: 0.8, vehicle: 0.9, assault: 1, wreckage: 1.6, murder: 2.4, officer: 1.2 };
 export const FINE: Record<Crime, number> = { fare: 20, trespass: 40, reckless: 45, theft: 70, vehicle: 110, assault: 120, wreckage: 240, murder: 480, officer: 260 };
 export const CHARGE: Record<Crime, string> = { fare: 'travelling without paying', trespass: 'trespass', reckless: 'dangerous driving', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
+/** "theft, assault and dangerous driving". */
+export function words(what: Partial<Record<Crime, number>>): string { const l = (Object.keys(what) as Crime[]).sort((x, y) => FINE[y] * what[y]! - FINE[x] * what[x]!).slice(0, 3).map((k) => CHARGE[k]); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? 'nothing much'; }
+const MINE = ['That is my car! Somebody! That android has my car!', 'I have only just paid for that! Officer! Officer!', 'You cannot simply take it! I am calling somebody!', 'My shopping is in there! Stop! Thief!'];
 /** Score at which each level starts. */
 export const STEPS = [0, 0.7, 1.8, 4, 8, 14];
 /** Seconds unseen before they go home, and how wide they look, by level. */
@@ -63,13 +67,21 @@ export class Law {
   /** Whoever has seen something and not told anybody yet. */
   private pending: Pending[] = [];
   private said = 0;
-  /** Set by whoever knows who is about: who saw that. Left alone, everything is seen by an officer. Return nothing for a thing nobody saw. */
-  witnesses: (r: Report) => Witness[] = () => [{ who: null, secs: 0 }];
+  /** Whoever knows who is about, or minds a camera, adds one of these: who saw that. Return nothing for a thing nobody saw. */
+  readonly eyes: ((r: Report) => Witness[])[] = [];
+  /** All of them together. With nobody to ask, everything is seen by an officer. */
+  witnesses: (r: Report) => Witness[] = (r) => (this.eyes.length ? this.eyes.flatMap((e) => e(r)) : [{ who: null, secs: 0 }]);
   /** Told of every change worth putting in words. */
   onWord: (title: string, sub: string) => void = () => {};
   /** Something has gone in the book. */
   onBook: (r: Report) => void = () => {};
   store: () => LawSave = ((s) => () => s)(freshLaw());
+  /** How dark it has gone, 0 to 1, while somebody is taken in or let out. */
+  dark = 0;
+  /** Set by towns/custody.ts: the player is out cold. True if that is a matter for the precinct. */
+  taken: () => boolean = () => false;
+  /** Set by the game: out of whatever they are in and on their feet; and those feet. */
+  seize: () => void = () => {}; feet: () => Walker | null = () => null;
 
   /** How far round `seen` they are looking, metres, or 0. */
   get circle() { return this.state === 'search' || this.state === 'looking' ? CIRCLE[this.level]! * (0.55 + 0.45 * Math.min(1, (1 - this.heat) * 2.5)) : 0; }
@@ -123,6 +135,8 @@ export class Law {
     this.state = 'chase';
     this.word(again ? 'They have seen you again' : 'An officer has seen you', this.level < 3 ? 'Stand still to give yourself up.' : 'They are armed.');
   }
+  /** Would not stop when asked, for long enough. */
+  resist() { if (this.level !== 1 || this.state === 'arrest') return; this.score = Math.max(this.score, STEPS[2]!); this.level = 2; this.said = 0; this.word('Officers are coming to arrest you', 'You did not stop when you were told to.'); }
   /** An officer knows the face from the file. */
   recognise(at: Vector3) {
     const w = this.warrant; if (this.level || !w || w.alias) return;
@@ -177,6 +191,19 @@ export class Law {
     this.rest();
   }
   private rest() { this.level = 0; this.score = 0; this.heat = 0; this.state = 'calm'; this.book.length = 0; this.pending.length = 0; this.seen = null; this.unseen = 1e9; this.wait = 0; }
+
+  // ---- What the rest of the game has to tell. True if it is a matter for this town.
+
+  /** Something done with a car or a gun. */
+  street(what: 'person' | 'car' | 'thing' | 'shot' | 'kill', at: Vector3): boolean {
+    if (!this.town || this.out) return false;
+    this.report(what === 'kill' ? 'murder' : what === 'person' || what === 'shot' ? 'assault' : 'reckless', at, what === 'person' ? 1.2 : 1); return true;
+  }
+  /** Turned somebody out of their car. Half of them mind, and say so. */
+  robbed(seed: number, at: Vector3): string | null {
+    if (!this.town || this.out || (Math.floor(seed * 7919) & 1) === 0) return null;
+    this.report('vehicle', at); return MINE[Math.floor(seed * 1013) % MINE.length]!;
+  }
 
   // ---- Settling up
 

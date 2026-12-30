@@ -78,6 +78,7 @@ export class Wayfinder {
     q.drop += ((this.by === 'foot' ? 0 : 0.38 * smoothstep(3, 16, this.speed)) - q.drop) * k;
     if ((this.look -= dt) <= 0) { this.look = LOOK; this.gather(); this.steer(false); }
     if ((this.read -= dt) <= 0) { this.read = 0.35; this.name(); }
+    const hunted = G.law.seen, hunt = q.hunt; hunt.r = hunted && this.inTown ? G.law.circle : 0; if (hunted) { hunt.x = hunted.at.x; hunt.y = hunted.at.y; hunt.z = hunted.at.z; }
     if ((this.wait -= dt) > 0) return;
     this.wait = Math.max(0, this.wait + RATE);
     const t0 = performance.now();

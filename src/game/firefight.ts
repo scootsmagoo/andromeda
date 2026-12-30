@@ -420,6 +420,13 @@ export class Firefight {
   /** Nobody gives up for being the last one. */ stern = false;
   /** How many may shoot at once, if not the usual. */ together = 0;
   /** What share of a hit gets past whatever somebody is holding in front of them. */ ward: ((g: Guard, dir: V3) => number) | null = null;
+  /** Nobody in it is after anything: any other fight may have the player instead. */ spare = false;
+  /** The arena has new axes: puts everybody where they were. Whatever is in the air is let go. */
+  shift(p: (v: V3) => void, d: (v: V3) => void) {
+    this.guards.forEach((g, i) => { const m = this.minds[i]!; p(g.pos); d(g.face); d(g.vel); p(m.home); p(m.mark); m.goal = null; m.path = []; m.spot = null; m.plan = this.alarmed ? 'stand' : 'idle'; this.release(m); });
+    for (const x of this.drops) { p(x.pos); p(x.from); }
+    p(this.known); p(this.feet); p(this.feetWas); this.bolts.length = 0;
+  }
   private placed = false;
 
   constructor(readonly arena: Arena, o: FightOptions = {}) {

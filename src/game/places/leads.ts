@@ -67,6 +67,8 @@ export class Leads implements Layer {
     const R = this.body.def.radius, high = c.near.length() - R - Math.max(0, this.body.heightAt(V().copy(c.near).normalize()));
     if (this.lead) { this.since += dt; const d = this.dist(this.lead); if (d < this.lead.radius + 30 || c.has(this.lead, 'been')) { this.lead = null; this.next = Math.max(this.next, GAP * 0.6); } else if (this.since > STALE || d > 9000) this.lead = null; }
     if (high > 900 || c.room || !(c.free || !c.feet)) return;
+    // The wilds can wait while there is a town to look at.
+    if (c.feet && this.body.terrain) { const u = V().copy(c.near).normalize(); if (this.body.terrain.cityWorld || this.body.terrain.cityAt(u.x, u.y, u.z)) return; }
     if ((this.next -= dt) > 0 || this.lead) return;
     this.next = 6;
     // A walk, for somebody walking. A hop, for somebody in a ship.

@@ -75,7 +75,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-jet i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
 
 .hud-gauges { position: absolute; left: 256px; bottom: 30px; width: 200px; transition: opacity 0.6s; }
-.hud-gauges.idle { opacity: 0.45; }
+.hud-gauges.idle { opacity: 0.65; }
 .hud-gauge { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; font-size: 15px; line-height: 1.35; }
 .hud-gauge span { color: var(--dim); }
 .hud-gauge div, .hud-foe div div { height: 5px; background: var(--faint); border-radius: 2px; overflow: hidden; }

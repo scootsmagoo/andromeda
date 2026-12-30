@@ -63,6 +63,7 @@ export interface Block {
   zone: Zone | null;
   /** The town it belongs to, if it was claimed. */
   scheme?: Scheme;
+  /** In a quarter: whether the same people live across the street to -x, +x, -z and +z, rather than a park or a public building. */ kin?: boolean[];
   /** Prisms as they were before anything happened to them, and what did. */
   intact?: Vol[];
   ruins?: Ruin[];

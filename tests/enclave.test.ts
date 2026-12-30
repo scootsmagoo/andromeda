@@ -54,6 +54,15 @@ describe('the peoples’ quarters', { timeout: 60000 }, () => {
       if (ax < rx || az < rz || (ax < rx + 4 && az < rz + 4)) throw say(o, 'on the crossing', s);
     }
   }));
+  it('span a street with a gate only where both halves of it stand', () => { let met = 0; const rim = (f: (o: Block, L: CityLayout, plan: Fit[]) => void) => {
+    for (const l of some.values()) for (const { L, o: h } of l.filter((q) => q.heart).slice(0, 2)) { const e = h.zone!.enclave!; for (let i = -e.r; i <= e.r; i++) for (let j = -e.r; j <= e.r; j++) if (Math.abs(i) + Math.abs(j) >= e.r) { const o = L.block(e.face, e.cx + i, e.cy + j); if (o?.zone?.enclave === e || o?.zone?.enclave?.people === e.people) f(o!, L, planOf(L, o!)); } }
+  }; rim((o, L, plan) => {
+    for (const f of plan) if (/^x:(veshi|korrum|ithiri|tessar)\.gate$/.test(f.k) && f.t === 1) {
+      const wx = o.lu / 2 - Math.abs(f.x), wz = o.lv / 2 - Math.abs(f.z), i = wx < wz ? Math.sign(f.x) : 0, j = i ? 0 : Math.sign(f.z), b = L.block(o.face, o.cx + i, o.cy + j);
+      if (!b || !streetPlan(b, L.look(b), L.style).some((g) => g.k === f.k && g.t === 1 && (i ? Math.sign(g.x) === -i && Math.abs(g.z - f.z) < 3 : Math.sign(g.z) === -j && Math.abs(g.x - f.x) < 3))) throw say(o, 'half a gate', f);
+      met++;
+    }
+  }); if (process.env.SHOW) console.log("GATES", met); expect(met).toBeGreaterThan(0); });
   it('can be walked: most open ground is reached from the pavement, and no lane is a dead squeeze', () => each((o, L) => {
     const [x0, x1, z0, z1] = o.lot, q = 0.8, W = Math.floor((x1 - x0) / q) + 5, D = Math.floor((z1 - z0) / q) + 5, sol = streetSolids(o, L.look(o), L.style), shut = new Uint8Array(W * D), r = 0.34;
     const mark = (x: number, z: number, hx: number, hz: number, n = 4) => { for (let i = Math.max(0, Math.ceil((x - hx - x0) / q + 2)); i <= Math.min(W - 1, (x + hx - x0) / q + 2); i++) for (let j = Math.max(0, Math.ceil((z - hz - z0) / q + 2)); j <= Math.min(D - 1, (z + hz - z0) / q + 2); j++) { const a = Math.abs(x0 + (i - 2) * q - x) / hx, b = Math.abs(z0 + (j - 2) * q - z) / hz; if (n > 5 ? Math.hypot(a, b) < 1 : true) shut[i * D + j] = 1; } };

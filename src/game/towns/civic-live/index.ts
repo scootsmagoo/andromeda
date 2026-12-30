@@ -1,6 +1,9 @@
+import { bazaar } from '../../../render/civic/bazaar';
+import { harbour } from '../../../render/civic/harbour';
 import type { Purpose } from '../../../universe/character';
 import type { LiveMaker } from './stand';
 
-/** Which towns' great and lesser buildings have parts that move, or that prisms cannot say. One file each beside this one. */
+/** Which towns' great and lesser buildings have parts that move, or that prisms cannot say. */
 export const CIVIC_LIVE: Partial<Record<Purpose, LiveMaker>> = {
+  harbour, bazaar,
 };

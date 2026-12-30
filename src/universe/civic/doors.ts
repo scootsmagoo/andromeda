@@ -13,10 +13,12 @@ export const ground = (o: Block) => { const [x0, x1, z0, z1] = o.lot; return { x
 const front = (inset: number, along = 0): At => (o) => { const g = ground(o); return { x: g.x + along, z: o.lot[3] - inset, a: 0 }; };
 export const DOORS: Partial<Record<Purpose, { great: At; lesser: At }>> = {
   harbour: { great: front(17), lesser: front(14) },
-  bazaar: { great: front(12), lesser: front(12) },
-  forge: { great: front(16), lesser: front(14) },
-  breakers: { great: front(14), lesser: front(14) },
-  court: { great: front(34), lesser: front(12) },
+  // At the far end of the nave, and of the court: one walks in under the roof first.
+  bazaar: { great: (o) => ({ x: ground(o).x, z: o.lot[2] + 17, a: 0 }), lesser: (o) => ({ x: ground(o).x, z: o.lot[2] + 17, a: 0 }) },
+  forge: { great: (o) => { const g = ground(o); return { x: g.x - g.W * 0.45, z: o.lot[3] - 16, a: 0 }; }, lesser: front(14) },
+  breakers: { great: (o) => { const g = ground(o); return { x: g.x - g.W * 0.5, z: o.lot[3] - 14, a: 0 }; }, lesser: front(16) },
+  // Up the steps; and at the end of the mall.
+  court: { great: front(34), lesser: (o) => ({ x: ground(o).x, z: o.lot[2] + 27, a: 0 }) },
   observatory: { great: front(30), lesser: front(16) },
 };
 /** The main door of the great or lesser building on a block, or null if that is not what stands there. */

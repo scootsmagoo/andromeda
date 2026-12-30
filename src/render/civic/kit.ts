@@ -9,6 +9,7 @@ import type { Scheme } from '../../universe/zoning';
 import type { City } from '../city';
 import { PrismBag, cityMaterial, freeTile } from '../citykit';
 import type { PlanetBody } from '../planet';
+import { cube } from '../fits/shapes';
 import { Mat, Soup, streetMaterial } from '../streetkit';
 import type { MatId } from '../streetkit';
 import { NOISE_GLSL } from '../shaders/common';
@@ -96,12 +97,7 @@ export class Piece {
 
   // ---- Boxes, beams and lattices
   /** A box by its middle and half sizes, turned by `a` about the upright. */
-  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, a = 0) {
-    const c = Math.cos(a), s = Math.sin(a), p = (i: number, j: number, k: number): [number, number, number] => [x + i * hx * c - k * hz * s, y + j * hy, z + i * hx * s + k * hz * c];
-    this.face(p(-1, 1, 1), p(1, 1, 1), p(1, -1, 1), p(-1, -1, 1)); this.face(p(1, 1, -1), p(-1, 1, -1), p(-1, -1, -1), p(1, -1, -1));
-    this.face(p(1, 1, 1), p(1, 1, -1), p(1, -1, -1), p(1, -1, 1)); this.face(p(-1, 1, -1), p(-1, 1, 1), p(-1, -1, 1), p(-1, -1, -1));
-    this.face(p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1)); this.face(p(-1, -1, 1), p(1, -1, 1), p(1, -1, -1), p(-1, -1, -1));
-  }
+  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, a = 0) { cube(this.g, x, y, z, hx, hy, hz, a, true); }
   /** Four corners, with metres that start over every so often so that they never run out. */
   face(a: P3, b: P3, c: P3, d: P3, u = 0, v = 0) { this.g.quad(...a, ...b, ...c, ...d, u, v); }
   /** A squared beam from one place to another, w wide and h deep. */

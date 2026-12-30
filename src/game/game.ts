@@ -2232,7 +2232,7 @@ export class Game {
     this.audio.gear();
     this.done('drive');
     this.hud.toast(`The ${name} is yours`, 'Press E to get out.');
-    const mine = line && this.law.robbed(this.cars.at!.seed, w.pos);
+    const mine = it.ride && this.law.robbed(this.cars.at!.seed, w.pos, !line);
     if (line) this.hud.read('Whoever was driving', mine || line);
   }
   private getOut() {

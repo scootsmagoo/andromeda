@@ -35,10 +35,10 @@ export class Station implements Room {
   constructor(private c: Ctx, readonly o: StationOptions) {
     this.deck = new PrecinctDeck(c.world, o.style, 'precinct', `${o.town} precinct`, o.seed);
     this.out = !o.jailed;
-    const L = LIVERY[o.style], kind = (arm: ArmId, hull: number) => ({ name: '', hull, shield: 10, arm, aim: 0.32, nerve: 0 }), who = (i: number, title: string) => ({ name: `${title} ${properName(new Rng(hash32(o.seed, i)))}`, seed: hash32(o.seed, i) });
+    const L = LIVERY[o.style], kind = (arm: ArmId, hull: number) => ({ name: '', hull, shield: 0, arm, aim: 0.2, nerve: 0 }), who = (i: number, title: string) => ({ name: `${title} ${properName(new Rng(hash32(o.seed, i)))}`, seed: hash32(o.seed, i) });
     this.crew = new Skirmish(c, {
       room: this.deck, seed: o.seed, truce: true, friends: false, nodes: NODES, cover: COVER, dress: (g) => dressed(o.style, 'desk', g.seed, g.id ? o.peoples : []),
-      guards: [{ pos: SPOT.clerk.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', as: { kind: kind('sidearm', 60), ...who(1, 'Sergeant') } }, { pos: SPOT.beat[1]!.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 50), ...who(2, L.one) } }, { pos: SPOT.beat[2]!.clone(), face: V(1, 0, 0), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 50), ...who(3, L.one) } }].slice(0, o.order > 0.35 ? 3 : 2) as never,
+      guards: [{ pos: SPOT.clerk.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', as: { kind: kind('sidearm', 45), ...who(1, 'Sergeant') } }, { pos: SPOT.beat[1]!.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 40), ...who(2, L.one) } }, { pos: SPOT.beat[2]!.clone(), face: V(1, 0, 0), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 40), ...who(3, L.one) } }].slice(0, o.order > 0.35 ? 3 : 2) as never,
       onAlarm: () => { if (!this.free) this.rouse(); },
     });
   }
@@ -54,7 +54,7 @@ export class Station implements Room {
     this.crew.update();
     const f = this.crew.fight;
     if (f && !this.wired) {
-      this.wired = true; f.stern = true; f.together = 2;
+      this.wired = true; f.stern = true; f.together = 1;
       f.lines = { alarm: ['They are out of the cell!', 'Shut the front door!'], fight: ['Mind the filing!', 'Stay down!'], cover: ['Behind the counter!'], flank: ['Going round the desks!'], hit: ['I am hit!'], shield: ['Shield is gone!'], hunt: ['They cannot have gone far.', 'Check the cells.'], friend: ['Officer down!'], reload: ['Reloading!'], win: ['Right. Back in you go.'], off: ['As you were.'], retreat: ['Back!'] };
       f.lead = (g, d) => this.lead(g, d);
       for (const g of f.guards) g.arm = 'sidearm';
@@ -65,13 +65,13 @@ export class Station implements Room {
   }
   private rouse() { this.free = true; this.crew.sour(); if (!this.o.jailed) this.o.riot(); }
 
-  private grip = 0; private after = new Map<Guard, V3>();
+  private grip = 0; /** Three pairs of hands are no quicker than one. */ private held = -1; private after = new Map<Guard, V3>();
   /** Somebody loose without a gun is not shot at: they are walked back. Whoever has one gets the other thing. */
   private round(g: Guard, dt: number): boolean {
     const f = this.crew.fight!, c = this.c, me = f.standsAt as V3, d = g.pos.distanceTo(me);
     if (c.armed.drawn || this.shot > 0) { this.shot -= dt; if (c.armed.drawn) this.shot = 5; return false; }
     g.look.drawn *= Math.exp(-dt * 5); g.look.aim *= Math.exp(-dt * 5);
-    if (d < 1.5 && f.sees(g)) { f.halt(g); f.face(g, me, dt, 9); this.grip += dt; if (this.grip > 1.1) { this.grip = 0; c.shout(g.name, 'Right. Back in you go.'); this.o.caught(); } return true; }
+    if (d < 1.5 && f.sees(g)) { f.halt(g); f.face(g, me, dt, 9); if ((c.walker?.vel.length() ?? 0) < 2.5 && this.held !== c.time) { this.held = c.time; this.grip += dt; } if (this.grip > 1.6) { this.grip = 0; c.shout(g.name, 'Right. Back in you go.'); this.o.caught(); } return true; }
     this.grip = Math.max(0, this.grip - dt * 0.12);
     // Only when they have moved: a new way round starts at the nearest corner, which may be the one just passed.
     const last = this.after.get(g); if (!f.going(g) || !last || last.distanceTo(me) > 0.8) { this.after.set(g, me.clone()); f.send(g, me.clone(), g.id ? 4.3 : 3.2); }
@@ -113,7 +113,7 @@ export class Station implements Room {
       return out;
     }
     if (calm && !o.jailed) out.push({ key: 'desk', pos: SPOT.desk, reach: 2.6, label: 'Talk to the sergeant', off: this.sergeant?.state === 'down' ? 'Nobody is on duty' : null, do: () => this.talk() });
-    const held = o.held(); if (held.length) out.push({ key: 'locker', pos: SPOT.locker, reach: 1.8, label: 'Take your weapons back', hold: 1.5, do: () => { this.deck.lidOpen = 1; o.reclaim(); if (calm) this.rouse(); } });
+    const held = o.held(); if (held.length) out.push({ key: 'locker', pos: SPOT.locker, reach: 1.8, label: 'Take your weapons back', hold: 1.5, do: () => { this.deck.lidOpen = 1; o.reclaim(); this.grip = 0; if (this.free && c.walker && c.armed.kit.current) c.armed.draw(true, c.walker); } });
     CELLS.forEach((q, i) => { if (i && this.free && this.deck.want[i]! < 0.5) out.push({ key: `cell${i}`, pos: V(q.s * PASS, 0, q.z + 1.1), reach: 1.4, label: 'Open the cell', hold: 0.8, do: () => { this.deck.want[i] = 1; c.audio.gear(); } }); });
     return out;
   }

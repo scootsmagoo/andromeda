@@ -199,9 +199,10 @@ export class Law {
     if (!this.town || this.out) return false;
     this.report(what === 'kill' ? 'murder' : what === 'person' || what === 'shot' ? 'assault' : 'reckless', at, what === 'person' ? 1.2 : 1); return true;
   }
-  /** Turned somebody out of their car. Half of them mind, and say so. */
-  robbed(seed: number, at: Vector3): string | null {
-    if (!this.town || this.out || (Math.floor(seed * 7919) & 1) === 0) return null;
+  /** Turned somebody out of their car: half of them mind, and say so. One standing empty matters only if an officer is looking. */
+  robbed(seed: number, at: Vector3, parked = false): string | null {
+    if (!this.town || this.out) return null;
+    if (parked ? !this.witnesses({ crime: 'vehicle', at, time: this.time, n: 1 }).some((w) => w.secs < 2) : (Math.floor(seed * 7919) & 1) === 0) return null;
     this.report('vehicle', at); return MINE[Math.floor(seed * 1013) % MINE.length]!;
   }
 

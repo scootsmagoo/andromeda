@@ -39,6 +39,7 @@ function frame(d: Hall, p: Piece, turned: boolean, at: number, w: Way, th: numbe
   const T = d.style === 'patched' ? d.look.steel : blend(d.pal.trim, d.look.wall, 0.2), P = (u: number, v: number, t: number): P3 => (turned ? [at + t, v + y, u] : [u, v + y, at + t]); p.use(d.style === 'patched' || d.style === 'crystal' ? Mat.Metal : Mat.Plain, T);
   for (const e of [-1, 1]) { const u = w.c + e * (w.w / 2 + 0.12), k = P(u, w.h / 2, 0); p.box(k[0], k[1], k[2], turned ? th / 2 + 0.1 : 0.14, w.h / 2, turned ? 0.14 : th / 2 + 0.1); }
   if (w.round) { const a = arch(w.w / 2 + 0.1, w.w * 0.2, 10); for (const t of [-th / 2 - 0.05, th / 2 + 0.05]) for (let i = 1; i < a.length; i++) p.beam(P(w.c + a[i - 1]![0], w.h + a[i - 1]![1] - 0.02, t), P(w.c + a[i]![0], w.h + a[i]![1] - 0.02, t), 0.14, 0.26); }
+  if (w.h < 5) { const f = P(w.c, 0.002, 0); p.box(f[0], f[1], f[2], turned ? th / 2 + 0.16 : w.w / 2, 0.01, turned ? w.w / 2 : th / 2 + 0.16); }
   const k = P(w.c, w.h + 0.14, 0); p.box(k[0], k[1], k[2], turned ? th / 2 + 0.12 : w.w / 2 + 0.3, 0.14, turned ? w.w / 2 + 0.3 : th / 2 + 0.12);
 }
 /** A window on a wall that faces `out` (its sign): daylight behind bars, in a frame, as the town makes them. */

@@ -85,6 +85,8 @@ export class Cop {
   readonly goal = V();
   /** Metres still to go. */
   togo = 1e9;
+  /** Places to go through first, one after another: out of a yard and round the gate post. Planet axes. */
+  exit: V3[] = [];
   /** Looking in the streets round about, and not where they were last seen. */
   roam = false;
   private pts = new Float64Array(96); private leg = 0; private asked = 0;
@@ -115,7 +117,7 @@ export class Cop {
     const put = (x: number, z: number, r: number, vx: number, vz: number, who: number, long = r) => { if (n >= OBS || (x - mx) ** 2 + (z - mz) ** 2 > (reach + r) ** 2) return; const i = n++ * 7; o[i] = x; o[i + 6] = long; o[i + 1] = z; o[i + 2] = r; o[i + 3] = vx; o[i + 4] = vz; o[i + 5] = who; };
     // Alongside, a car is narrow. Across the road it is not.
     const wide = (fx: number, fz: number) => 1.1 + 1.5 * Math.abs(fx * b.m[8]! - fz * b.m[2]!);
-    for (const q of P.sim.bodies) { if (q === b || q === mine?.body || q.mass < 60 || Math.abs(q.y - b.y) > 2.6) continue; const car = q.hz > 2 && q.hz < 3, r = car ? wide(q.m[2]!, q.m[8]!) : Math.min(2.1, q.r * 0.72); put(q.x, q.z, r, q.awake ? q.vx : 0, q.awake ? q.vz : 0, 0, car ? 2.6 : r); }
+    for (const q of P.sim.bodies) { if (q === b || q === mine?.body || q.mass < 60 || Math.abs(q.y - b.y) > 2.6) continue; if (q.ref === 'train') { for (let i = Math.ceil(q.hz / 3), k = -i; k <= i; k++) put(q.x + q.m[2]! * q.hz * (k / i), q.z + q.m[8]! * q.hz * (k / i), q.hx + 0.4, q.vx, q.vz, 0, 2.4); continue; } const car = q.hz > 2 && q.hz < 3, r = car ? wide(q.m[2]!, q.m[8]!) : Math.min(2.1, q.r * 0.72); put(q.x, q.z, r, q.awake ? q.vx : 0, q.awake ? q.vz : 0, 0, car ? 2.6 : r); }
     if (h.as === 'foot') { const p = P.patch.to(h.pos, v1); if (Math.abs(p.y - b.y) < 3) put(p.x, p.z, 0.8, 0, 0, 1); }
     for (const f of h.c.people?.folk ?? []) { if (f.here < 0.5) continue; const p = P.patch.to(f.p, v1); if (Math.abs(p.y - b.y) < 3) put(p.x, p.z, 0.7, 0, 0, 1); }
     h.city.traffic?.each(P.patch.out(v1.set(mx, b.y, mz), v1).clone(), reach, h.time, 3, (q) => { if (q.size < 0.1) return; const p = P.patch.to(q.pos, v1); if (Math.abs(p.y - b.y) > 3) return; const x = p.x, z = p.z, f = P.patch.dir(q.fwd, v1); put(x, z, wide(f.x, f.z), f.x * q.speed, f.z * q.speed, 0, 2.6); });
@@ -150,7 +152,11 @@ export class Cop {
     this.stun = Math.max(0, this.stun - dt);
     const hold = 1 - 0.9 * saturate(this.stun / 0.4), floor = P.floor(b.x, b.y, b.z);
     let want = 0, tx = b.x + fx * 20, tz = b.z + fz * 20, up2 = 0, chase = false;
-    if (this.doing === 'hunt') {
+    if (this.exit.length && this.doing === 'hunt') {
+      const g = P.patch.to(this.exit[0]!, v0), d = Math.hypot(g.x - b.x, g.z - b.z); chase = true; tx = g.x; tz = g.z;
+      want = this.exit.length > 1 ? Math.min(11, braking(4, d - 2, 8)) : 13; if (d < 3.4) this.exit.shift();
+      if (this.fails > 2 || this.t > 14) this.exit.length = 0;
+    } else if (this.doing === 'hunt') {
       const g = P.patch.to(h.known, v0), gx = g.x, gz = g.z, d = Math.hypot(gx - b.x, gz - b.z), foot = h.as !== 'car';
       up2 = h.alt > 9 && h.age < 4 && d < 170 ? Math.min(HIGH[h.level]!, h.alt * 0.92) : 0;
       const sp0 = h.speed, fwdness = sp0 > 8 ? P.patch.dir(h.vel, v1) : null, ahead0 = fwdness ? ((b.x - gx) * fwdness.x + (b.z - gz) * fwdness.z) / sp0 : 0, vx0 = fwdness ? fwdness.x / sp0 : 0, vz0 = fwdness ? fwdness.z / sp0 : 0;

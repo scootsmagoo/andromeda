@@ -608,8 +608,11 @@ export class Firefight {
     this.onReload(a.id);
   }
 
+  /** Whatever Claude is sitting in takes its share first. Returns what is left. */
+  shell: ((damage: number, from: V3) => number) | null = null;
   hurt(damage: number, from: V3) {
     const k = this.kit;
+    if (this.shell && damage > 0) damage = this.shell(damage, from);
     if (this.lost || this.grace > 0 || damage <= 0) return;
     if (k.safe) { this.view?.ripple(null, V().copy(from).sub(this.feet).setY(0).normalize(), false); return; }
     k.quiet = 0;

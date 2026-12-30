@@ -38,6 +38,8 @@ export class Chart {
   legs = 0;
   /** Where officers are looking for the player: a place and metres round it, or 0. */
   readonly hunt: V3 & { r: number } = { x: 0, y: 0, z: 0, r: 0 };
+  /** Officers, their cars and whatever they fly, while they are after the player: the first `n`. */
+  readonly police: { list: readonly { x: number; y: number; z: number; fx: number; fy: number; fz: number; kind: string; sees: boolean }[]; n: number } = { list: [], n: 0 };
   /** The way to a place the player picked, or to somewhere the game wants them. */
   own = false;
   /** Offsets of things on the move, as CityTraffic.dots gives them. */
@@ -148,6 +150,7 @@ export class MiniMap {
       c.beginPath(); c.arc(lens.px, lens.py, q.hunt.r * s, 0, 6.2832); c.fillStyle = 'rgba(95,151,255,0.2)'; c.fill(); c.lineWidth = 2.2 * k; c.strokeStyle = 'rgba(150,190,255,0.9)'; c.stroke();
     }
     drawRoute(c, lens, q, k);
+    this.police(q, s);
     c.restore();
     c.drawImage(this.rim ??= this.frame(), 0, 0);
     // The planet's north, on the rim.
@@ -193,6 +196,17 @@ export class MiniMap {
     drawMe(c, L.x, L.y, Math.atan2(f.x * L.r.x + f.y * L.r.y + f.z * L.r.z, -(f.x * L.d.x + f.y * L.d.y + f.z * L.d.z)), k);
   }
 
+  /** Where each of them is, and how far in front of them they would see somebody. */
+  private police(q: Chart, s: number) {
+    const { c, k, lens } = this, blink = q.time % 0.7 < 0.35;
+    for (let i = 0; i < q.police.n; i++) {
+      const u = q.police.list[i]!, foot = u.kind === 'foot', w = (foot ? 3.6 : u.kind === 'car' ? 5 : 4.4) * k;
+      lens.to(u.x, u.y, u.z); const x = lens.px, y = lens.py, a = Math.atan2(u.fx * lens.d.x + u.fy * lens.d.y + u.fz * lens.d.z, u.fx * lens.r.x + u.fy * lens.r.y + u.fz * lens.r.z), red = u.sees ? '255,106,78' : '110,168,255';
+      if (u.kind !== 'air') { const far = (foot ? 42 : 70) * s, wide = foot ? 0.95 : 0.6; c.beginPath(); c.moveTo(x, y); c.arc(x, y, far, a - wide, a + wide); c.closePath(); c.fillStyle = `rgba(${red},0.16)`; c.fill(); }
+      c.beginPath(); if (foot) c.arc(x, y, w, 0, 6.2832); else if (u.kind === 'car') c.roundRect(x - w, y - w, w * 2, w * 2, 2 * k); else { c.moveTo(x, y - w * 1.2); c.lineTo(x + w * 1.1, y + w * 0.8); c.lineTo(x - w * 1.1, y + w * 0.8); c.closePath(); }
+      c.fillStyle = foot || blink ? `rgb(${red})` : '#f3eee6'; c.fill(); c.lineWidth = 1.6 * k; c.strokeStyle = 'rgba(10,9,12,0.9)'; c.stroke();
+    }
+  }
   /** A place with buildings and no streets. */
   private village(h: Hamlet) {
     const px = 640, t = this.town ??= { can: document.createElement('canvas'), stamp: '' }, { c, lens } = this, e = px / (h.size * 2);

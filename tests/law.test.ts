@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { PATIENCE, STEPS, Law, fineOf, freshLaw, levelOf, words } from '../src/game/law';
+import { MANNERS } from '../src/game/towns/policing';
+import { MOST, PATIENCE, STEPS, Law, fineOf, freshLaw, levelOf, words } from '../src/game/law';
 import { NODES } from '../src/render/precinct-deck';
 
 const at = (x = 0) => new Vector3(x, 0, 0);
@@ -53,6 +54,21 @@ describe('law', () => {
     l.visit(null); l.clear(); expect(l.street('kill', at())).toBe(false); expect(l.robbed(0.5, at())).toBe(null);
   });
   it('says what somebody is wanted for in plain words', () => { expect(words({ theft: 1 })).toBe('theft'); expect(words({ theft: 1, murder: 2, assault: 1 })).toBe('killing, assault and theft'); expect(words({})).toBe('nothing much'); });
+});
+
+describe('how towns differ', () => {
+  const town = (id: keyof typeof MANNERS, order: number) => { const l = new Law(), s = freshLaw(); l.store = () => s; l.visit({ key: id, name: id, order, ways: MANNERS[id] }); l.update(0.01, 1, at(), 1); return l; };
+  it('shrugs at theft in a pleasure city and comes running for a gun', () => { const l = town('pleasure', 0.45); l.report('theft', at()); expect(l.level).toBe(0); l.report('weapon', at(50), 1.8); expect(l.level).toBe(2); });
+  it('fines a drawn weapon in the capital, and in a breakers yard nobody looks up', () => { const l = town('court', 1); l.report('weapon', at()); expect(l.level).toBe(1); const b = town('breakers', 0.15); for (let i = 0; i < 4; i++) b.report('theft', at(i * 30)); expect(b.level).toBe(0); });
+  it('gives up sooner where there are two of them', () => { const secs = (l: Law) => { l.report('murder', at()); l.report('murder', at(40)); let t = 0; while (l.level && t < 300) l.update(0.5, 100 + (t += 0.5), at(), 100 + t); return t; }; expect(secs(town('breakers', 0.5))).toBeLessThan(secs(town('court', 0.5)) * 0.5); });
+  it('has enough officers for every level and never fewer for a worse one', () => { for (const m of Object.values(MANNERS)) for (const q of [m.many, m.cars, m.drones]) { expect(q.length).toBe(6); for (let i = 1; i < 6; i++) expect(q[i]!).toBeGreaterThanOrEqual(q[i - 1]!); } });
+  it('sends no gunship for lamp posts or fists, however many', () => {
+    for (const k of ['reckless', 'fare', 'theft', 'assault'] as const) { const { l } = make(1); for (let i = 0; i < 80; i++) { l.report(k, at(i * 30)); l.update(5, 100 + i * 5, at(), 100 + i * 5); l.spot(at()); } expect(l.level).toBeLessThanOrEqual(MOST[k]); }
+  });
+  it('counts one burst of bad driving, and one falling house, once', () => {
+    const { l } = make(); for (let i = 0; i < 6; i++) l.report('reckless', at(i * 30)); expect(l.book.length).toBe(1);
+    const { l: w } = make(); w.report('wreckage', at(), 1); w.report('wreckage', at(), 3); w.report('wreckage', at(), 3); expect(w.book.reduce((n, b) => n + b.n, 0)).toBe(3);
+  });
 });
 
 describe('inside a precinct', () => {

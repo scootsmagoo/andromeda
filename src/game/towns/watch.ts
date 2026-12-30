@@ -21,14 +21,15 @@ import type { Footing } from '../footing';
 import { freshLaw, words, type Report, type TownLaw, type Witness } from '../law';
 import type { TalkOption } from '../../ui/talk';
 import { Beats, inBlock } from './beats';
+import { GRACE, mannerOf, type Manner } from './policing';
 import { Station } from './station';
 import { Custody } from './custody';
 
 type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3(), a = V(), b = V(), e = V(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 
-/** On their feet at once, by level, and seconds between one pair turning up and the next. */
-const MANY = [0, 2, 4, 6, 8, 10], EVERY = [9, 6, 5, 4.5, 3.6, 2.6];
+/** Seconds between one pair turning up and the next, by level. */
+const EVERY = [9, 6, 5, 4.5, 3.6, 2.6];
 /** Beds in the scene, the ones on the floor included. */
 const BEDS = 18;
 /** How far off they come from, and when they are let go. */
@@ -55,7 +56,6 @@ const SAY = {
   lost: ['Where did they go?', 'Lost them. Spread out.', 'They were just here.', 'Check the doorways.'],
   over: ['Nothing. Back to it.', 'They are long gone. Write it up.', 'Call it off. My feet hurt.'],
   met: ['Got you. Easy now.', 'That will do. Come along.'],
-  gun: ['Put that away in town, please.', 'Is that loaded? Put it away before I have to ask.'],
   paid: ['Thank you. Mind how you go.', 'There. That was not so bad. Good day.', 'Settled. Try not to make me write another.'],
   poor: ['No money? Then have a talking to. Consider yourself talked to.', 'Nothing in your pockets at all? Off you go, before I feel sorry for you.'],
 } as const;
@@ -79,7 +79,9 @@ export class Watch implements Layer {
   private arena: GroundArena | null = null;
   private fight: Firefight | null = null; private scene: FightScene | null = null;
   private crew = new Map<Guard, Officer>();
-  private town: (TownLaw & { scheme: Scheme }) | null = null;
+  private town: (TownLaw & { scheme: Scheme; ways: Manner }) | null = null;
+  /** On their feet at once. From a car only a couple are any use; the rest are in cars of their own. */
+  private many(l: number) { const n = this.town!.ways.many[l] ?? 0; return this.c.cars.at && this.pace > 9 ? Math.min(n, 4) : n; }
   private asked = 0; private next = 2; private rng = new Rng(1);
   /** Feet, planet axes and the arena's, and how fast. */
   private me = V(); private at = V(); private was = V(); private vel = V(); private pace = 0;
@@ -100,7 +102,7 @@ export class Watch implements Layer {
     Cruisers.onOfficers = this.alight; Cruisers.onAboard = this.board;
   }
   dispose() {
-    if (Cruisers.onOfficers === this.alight) { Cruisers.onOfficers = () => {}; Cruisers.onAboard = (_at, n) => n; }
+    if (Cruisers.onOfficers === this.alight) { Cruisers.onOfficers = (_at, _face, n) => n; Cruisers.onAboard = (_at, n) => n; }
     this.close(); this.custody.dispose();
     const i = this.c.law.eyes.indexOf(this.saw); if (i >= 0) this.c.law.eyes.splice(i, 1);
     if (this.c.law.state === 'arrest') this.c.law.leave();
@@ -137,7 +139,7 @@ export class Watch implements Layer {
     if (this.at.lengthSq() > 260 * 260) { this.shift(A); moved = true; }
     this.beats!.update(this.me, A, moved);
     if (dt > 0 && !moved && this.was.lengthSq()) this.vel.lerp(e.copy(this.at).sub(this.was).divideScalar(dt).clampLength(0, 40), damp(9, dt)); this.pace = this.vel.length(); this.was.copy(this.at);
-    this.lawful(dt, c, f);
+    this.lawful(dt, c, f); this.elbows(dt, c, A); this.mark(A);
     if (this.beats!.ready) { this.call(dt, c, f, A); this.retire(dt, c, f, A); }
     if (car && c.cars.speed ? Math.abs(c.cars.speed) > 2.5 : c.riding && c.riding.speed > 2.5) this.wheels(car ? car.fwd : c.look, Math.abs(car ? c.cars.speed : c.riding!.speed), !!car, f, A);
     this.hold(A);
@@ -153,7 +155,7 @@ export class Watch implements Layer {
     const s = L.scheme({ face: cell.face, cx: cell.cx, cy: cell.cy, site }), key = `${c.star}/${this.body.def.id}/${s.key}`;
     // On a world that is all one city, whoever is after somebody does not stop at the end of the district.
     if (this.town?.key === key || (this.town && L.world && law.level)) return;
-    this.town = { key, scheme: s, order: PURPOSES[s.purpose].order, name: site?.name ?? districtName(L, cell.face, cell.cx, cell.cy) };
+    this.town = { key, scheme: s, ways: mannerOf(s.purpose), order: PURPOSES[s.purpose].order, name: site?.name ?? districtName(L, cell.face, cell.cx, cell.cy) };
     this.guards = null;
     const o = s.civic.precinct && L.block(s.face, ...s.civic.precinct);
     if (o) { const p = precinctPlan(o); this.guards = { spots: p.guard.map(([x, z]) => inBlock(L, o, x, z, V())), face: inBlock(L, o, p.foot[0] + p.out[0] * 20, p.foot[1] + p.out[1] * 20, V()) }; this.custody.front = { o, plan: p }; }
@@ -170,10 +172,10 @@ export class Watch implements Layer {
     const on = this.on!, w = c.walker, was = A.drawn, world = a.copy(this.me).applyQuaternion(on.quat).add(on.pos);
     if (!this.fight) {
       this.arena = new GroundArena(on, world);
-      const style = L.style, scheme = this.town!.scheme, peoples = scheme.enclaves.map((x) => x.people);
-      this.scene = new FightScene(c.world, { lit: this.body.lit, max: BEDS, dress: (g) => { const o = this.crew.get(g); return dressed(style, o?.post ?? 'beat', g.seed, peoples); } });
+      const style = L.style, scheme = this.town!.scheme, dye = this.town!.ways.dye, peoples = scheme.enclaves.map((x) => x.people);
+      this.scene = new FightScene(c.world, { lit: this.body.lit, max: BEDS, dress: (g) => { const o = this.crew.get(g); return dressed(style, o?.post ?? 'beat', g.seed, peoples, dye); } });
       const f = (this.fight = new Firefight(this.arena, { kit: A.kit, frame: this.arena, seed: hash32(scheme.seed, 0x1a3), guards: [], view: this.scene, difficulty: 1 }));
-      f.stern = true; f.lines = VOICE; f.lead = (g, dt) => this.lead(g, dt);
+      f.shell = this.shell; f.stern = true; f.lines = VOICE; f.lead = (g, dt) => this.lead(g, dt);
       f.ward = (g, dir) => (this.crew.get(g)?.post === 'shield' && dir.dot(g.face) < -0.25 ? 0.12 : 1);
       this.rng = new Rng(hash32(scheme.seed, 0xbea7)); this.beats = new Beats(L); this.was.set(0, 0, 0); this.pace = 0; this.hot = false; this.spoke = 0; this.next = 0.4;
       const mesh = (this.shields = new THREE.InstancedMesh(shieldGeo(), thingMat(c.world, this.body.lit).mat, 6)); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; this.scene.group.add(mesh);
@@ -189,7 +191,7 @@ export class Watch implements Layer {
     if (was && w) A.draw(true, w);
   }
   private close() {
-    const c = this.c; if (!this.fight) return;
+    const c = this.c; if (!this.fight) return; if (c.people?.street) c.people.street.also.length = 0;
     if (c.armed.fight === this.fight) { const was = c.armed.drawn, w = c.walker; c.armed.join(null); if (was && w && c.free) c.armed.draw(true, w); }
     this.shields?.dispose(); this.shields = null;
     this.fight.dispose(); this.fight = null; this.scene = null; this.arena = null; this.crew.clear(); this.hot = false; this.grab = this.still = 0;
@@ -219,7 +221,7 @@ export class Watch implements Layer {
   /** Sends for more, and has them come round a corner. */
   private call(dt: number, c: Ctx, f: Firefight, A: GroundArena) {
     if ((this.next -= dt) > 0) return;
-    const law = c.law, l = law.state === 'calm' ? 0 : law.level, order = this.town!.order, n = this.count();
+    const law = c.law, l = law.state === 'calm' ? 0 : law.level, ways = this.town!.ways, n = this.count();
     this.next = l ? EVERY[l]! * (law.state === 'search' ? 1.8 : 1) : 1.4;
     if (law.state === 'arrest' || this.custody.busy) return;
     // The two on the door.
@@ -228,7 +230,8 @@ export class Watch implements Layer {
       if (d < 28 || this.plain(p, c)) if (d < 90 && this.spoke > 6) continue;
       const o = this.enlist(f, 'desk', p, A.inTo(G.face, V()).sub(p)); if (o) o.home = s;
     }
-    if (l ? n + 1 >= MANY[l]! : [...this.crew.values()].filter((o) => !o.home && o.g.state !== 'down').length >= 2 * (order < 0.3 ? 1 : order > 0.8 ? 3 : 2) || c.deals.p.law?.held && this.custody.busy) return;
+    // Whoever is on the way in a car is one of the number too.
+    if (l ? n + Cruisers.coming() + 1 >= this.many(l) : [...this.crew.values()].filter((o) => !o.home && o.g.state !== 'down').length >= 2 * ways.pairs || c.deals.p.law?.held && this.custody.busy) return;
     const out = this.beats!.out, focus = l && law.seen ? A.inTo(law.seen.at, V()) : this.at, ahead = l ? 0 : 0.2;
     for (let i = 0, k = this.rng.int(0, out.length - 1); i < out.length; i++, k = (k + 131) % out.length) {
       const p = A.nodes[k]!.pos, d = p.distanceTo(this.at);
@@ -250,12 +253,13 @@ export class Watch implements Layer {
     o.g = g; this.crew.set(g, o); g.arm = K.arm;
     return o;
   }
-  /** Out of a car, planet axes. If there is no room for more of them in the street they stay in it. */
-  private alight = (at: V3, face: V3, n: number) => {
-    const f = this.fight, A = this.arena, l = this.c.law.level; if (!f || !A || this.c.armed.fight !== f) return;
+  /** Out of a car, planet axes. If there is no room for more of them in the street they stay in it. Returns how many got out. */
+  private alight = (at: V3, face: V3, n: number): number => {
+    const f = this.fight, A = this.arena, l = this.c.law.level; if (!f || !A || !this.town || this.c.armed.fight !== f) return 0;
     const p = A.inTo(at, V()), to = A.inDir(face, V()).setY(0).normalize(), pair: Officer[] = [], post: Post = l >= 5 ? 'elite' : l >= 3 ? 'call' : 'beat';
-    for (let i = 0; i < n && this.count() < Math.max(4, MANY[l]! + 2); i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
+    for (let i = 0; i < n && this.count() < Math.max(2, this.town.ways.many[l] ?? 0); i++) { const o = this.enlist(f, post, V().copy(p).addScaledVector(to, i * 1.1), to.clone()); if (o) { o.ride = true; o.t = 0; pair.push(o); } }
     if (pair.length === 2) { pair[0]!.mate = pair[1]!; pair[1]!.mate = pair[0]!; pair[1]!.first = false; }
+    return pair.length;
   }
   /** Back into one: those beside it get in, those further off are called back, and it is left if there are none. */
   private board = (at: V3, n: number): number => {
@@ -337,8 +341,7 @@ export class Watch implements Layer {
       o.sees = d < range && (cone > (l ? -0.1 : 0.2) || d < 5) && f.sees(g);
       if (o.sees && l) law.spot(this.me, c.time);
       else if (o.sees && !l && law.warrant && !law.warrant.alias && d < 10) { if ((o.know += 0.25) > 2) { o.know = 0; law.recognise(this.me); } } else o.know = Math.max(0, o.know - 0.1);
-      if (o.sees && !l && c.armed.drawn && d < 14 && this.warned <= 0 && this.town!.order > 0.35) { this.warned = 14; this.tell(o, 'gun'); o.look = this.at.clone(); o.t = 3; f.halt(g); this.gunned = c.time; }
-      if (o.sees && !l && c.armed.drawn && this.town!.order > 0.7 && this.gunned && c.time - this.gunned > 9 && c.time - this.gunned < 14) { this.gunned = 0; law.report('reckless', this.me, 2); }
+      if (o.sees && !l && c.armed.drawn && d < 18) this.weapon(o, g, c, f);
     }
     if (o.dodge > 0) { o.dodge -= dt; return true; }
     if (o.recall > 0) { o.recall -= dt; return true; }
@@ -351,7 +354,16 @@ export class Watch implements Layer {
     if (!l) this.stroll(o, dt, f); else if (law.state === 'chase') this.close2(o, dt, d, f, c); else this.comb(o, dt, f);
     return true;
   }
-  private gunned = 0;
+  private gunned = -1e9;
+  /** Somebody is walking about with a gun in their hand. What that is depends on the town. */
+  private weapon(o: Officer, g: Guard, c: Ctx, f: Firefight) {
+    const { gun, put } = this.town!.ways, grace = GRACE[gun], since = c.time - this.gunned;
+    if (this.warned <= 0 && since > 20) {
+      this.warned = 14; this.gunned = c.time; this.chat = 1.4; c.shout(o.g.name, put[hash32(o.seed, c.time | 0) % put.length]!); if (gun === 'shrug') return;
+      o.look = this.at.clone(); o.t = 3; f.halt(g);
+      if (grace < 1e9) c.say('Put your weapon away', gun === 'fine' ? 'It is an offence to carry one drawn in this town.' : 'A drawn weapon is a serious matter in this town.', true);
+    } else if (grace < 1e9 && since > grace && since < grace + 12) { this.gunned = -1e9; this.warned = 14; c.law.report('weapon', this.me, gun === 'alarm' ? 1.8 : 1); }
+  }
   /** Shots are being exchanged. They close in by turns, one of a pair running while the other keeps heads down, as near as their sort goes; from there the fight is `Firefight`'s own. */
   private press(o: Officer, dt: number, d: number, f: Firefight): boolean {
     const g = o.g, near = RING[o.post], m = o.mate; o.path -= dt;
@@ -393,7 +405,7 @@ export class Watch implements Layer {
   }
   /** Somebody can see the player. */
   private close2(o: Officer, dt: number, d: number, f: Firefight, c: Ctx) {
-    const g = o.g, law = c.law, l = law.level, k = l === 1 ? 2.1 : this.meek > 0.6 ? 1.5 : 0.7, quick = l === 1 && this.pace < 1.6 ? 2.6 : HASTE[l]!;
+    const g = o.g, law = c.law, l = law.level, k = l === 1 ? 2.1 : this.meek > 0.6 ? 1.5 : 0.7, quick = (l === 1 && this.pace < 1.6 ? 2.6 : HASTE[l]!) * this.town!.ways.haste;
     const goal = o.sees || !law.seen ? this.at : this.arena!.inTo(law.seen.at, e);
     if (o.wind > 0) { f.halt(g); f.face(g, this.at, dt, 12); if ((o.wind -= dt) <= 0) this.stun(o, d, f, c); return; }
     if (d < k + 0.5 && o.sees) { f.halt(g); f.face(g, this.at, dt, 9); if (l === 1) this.tell1(o); return; }
@@ -445,6 +457,24 @@ export class Watch implements Layer {
       if (o.dodge <= 0 && z > 0 && z < hl + v * 0.85 && Math.abs(x) < hw + 1 && (hash32(o.seed, (this.c.time * 1.3) | 0) & 7) > 0) { o.dodge = 0.7; o.path = 0; f.send(g, V().copy(g.pos).addScaledVector(side, (Math.sign(x) || 1) * 3), 7.5); }
     }
   }
+  /** People out in the street go round them, and they round people. */
+  private elbows(dt: number, c: Ctx, A: GroundArena) {
+    const S = c.people?.street; if (!S) return;
+    const all = S.also; let n = 0;
+    for (const g of this.crew.keys()) {
+      if (g.state === 'down' || this.fight!.rags.has(g) || n >= 16) continue;
+      const v = Math.hypot(g.vel.x, g.vel.z), q = (all[n++] ??= { id: 0, p: V(), face: V(), speed: 0 }), id = -2 - g.id;
+      if (dt > 0 && S.press.part(id, A.outTo(g.pos, q.p), 1.8 * dt)) { A.inTo(q.p, a).setY(g.pos.y); A.collide(a, 0.33); g.pos.x = a.x; g.pos.z = a.z; }
+      q.id = id; A.outTo(g.pos, q.p); q.speed = v; A.outDir(v > 0.3 ? b.copy(g.vel).setY(0).divideScalar(v) : g.face, q.face);
+    }
+    all.length = n;
+  }
+  private mark(A: GroundArena) { const l = this.c.law; if (l.hot || (l.warrant && !l.warrant.alias)) for (const [g, o] of this.crew) if (g.state !== 'down') l.unit('foot', A.outTo(g.pos, a), A.outDir(g.face, b), o.sees); }
+  /** In a car, it is the car that is shot at. What comes through the glass is not nothing. */
+  private shell = (damage: number, from: V3): number => {
+    const k = this.c.cars.at; if (!k || !this.arena) return damage;
+    this.c.cars.pile.wound(k, damage * 0.45, this.arena.outDir(b.copy(this.at).sub(from).setY(0).normalize(), V())); return damage * 0.2;
+  };
   /** Shields, on the arm of whoever carries one. */
   private hold(_A: GroundArena) {
     const M = this.shields; if (!M) return; let n = 0;
@@ -460,6 +490,8 @@ export class Watch implements Layer {
   private saw = (r: Report): Witness[] => {
     const out: Witness[] = [], A = this.arena, law = this.c.law, loud = r.crime === 'wreckage' || r.crime === 'murder' || r.crime === 'officer';
     // From the air everybody has seen it, and the ground shook.
+    // Indoors somebody has to get to a telephone.
+    if (this.c.room) return [{ who: null, secs: 5 }];
     if (!A || !this.fight || r.crime === 'fare') return [{ who: null, secs: r.crime === 'wreckage' ? 2 : 1 }];
     const p = A.inTo(r.at, V()), head = V();
     for (const [g] of this.crew) if (g.state !== 'down') { const d = g.pos.distanceTo(p); if (d < 12 || (d < 48 && A.sight(head.copy(g.pos).setY(g.pos.y + 1.6), a.copy(p).setY(p.y + 1.3).clone()))) out.push({ who: g, secs: law.level ? 0 : 1.1 }); }
@@ -503,12 +535,13 @@ export class Watch implements Layer {
 
   /** A word on the pavement. */
   private speak(o: Officer, c: Ctx) {
-    const law = c.law, T = c.talk, name = o.g.name, title = `${LIVERY[this.L!.style].one}, ${this.town!.name}`, order = this.town!.order, bye: TalkOption = { label: 'Goodbye', pick: () => T.close() };
+    const law = c.law, T = c.talk, name = o.g.name, title = `${LIVERY[this.L!.style].one}, ${this.town!.name}`, { order, ways } = this.town!, bye: TalkOption = { label: 'Goodbye', pick: () => T.close() };
     this.fight!.halt(o.g); o.t = 6; o.look = this.at.clone(); const css = '#8fb8ff';
     if (!law.level) {
-      const w = law.warrant, about = order > 0.8 ? 'A strict town, this. Weapons away, wheels on the road, and we will get on.' : order < 0.3 ? 'Quiet, mostly. If nobody is bleeding, we call it a good day.' : 'Nothing to report, which is how I like it.';
+      const w = law.warrant, { about, rules } = this.town!.ways;
       const say = (line: string) => T.open({ name, title, css, line, options: [bye] });
       T.open({ name, title, css, line: about, options: [
+        { label: 'What do you mind most here?', pick: () => say(rules) },
         { label: 'What happens to people who break the law here?', pick: () => say(order > 0.8 ? 'We come at once, and we come in numbers. Stand still and it goes easily. Pay what you owe at the precinct and nobody will mention it again.' : 'Small things are a fine on the spot. Bigger ones are a cell. If you run, we look for a while, and then we remember.') },
         { label: 'Where is the precinct?', pick: () => { const F = this.custody.front; if (F) { this.custody.point(); say('I have marked it for you. Look for the blue lamps.'); } else say('We have no house of our own in this town. We borrow a room.'); } },
         ...(w ? [{ label: 'Am I in any trouble?', pick: () => (w.alias ? say('Not that I know of. Should you be? You look like somebody. New coat?') : (T.close(), law.recognise(this.me))) }] : []), bye] });
@@ -519,11 +552,11 @@ export class Watch implements Layer {
     T.open({ name, title, css, line: stand ? `That was ${what}, in front of half the street. It will be ${fine} credits, and then we both get on with our day.` : `You are wanted for ${what}. You can walk to the precinct with me, or you can be carried.`, options: [
       ...(stand ? [{ label: `Pay ${fine} credits`, off: have < fine ? 'You cannot afford it' : undefined, pick: () => { T.close(); this.settle(c); } }] : [{ label: 'Go quietly', pick: () => { T.close(); this.take(c); } }]),
       { label: 'Argue', off: this.argued >= 0 ? 'You have tried that' : undefined, pick: () => {
-        this.argued = 1; const won = seed < (stand ? 45 - order * 25 : 8);
+        this.argued = 1; const won = seed < ways.argue * (stand ? 75 : 18);
         if (won) { T.open({ name, title, css, line: 'You know, it was a long shift and I may have been looking the other way. Go on. Before I remember.', options: [bye] }); law.clear(); } else this.speak2(o, c, 'I have heard that one. I have heard it better.');
       } },
       { label: `Offer ${bribe} credits to forget it`, off: have < bribe ? 'You cannot afford it' : undefined, pick: () => {
-        T.close(); if (seed % 50 < (1 - order) * 48) { c.deals.earn(-bribe); law.clear(); c.shout(name, 'Forget what? Good day to you.'); c.say(`You paid ${bribe} credits`, 'The officer has forgotten all about it.'); } else { c.shout(name, 'And now it is bribery as well.'); law.report('officer', this.me, 1.4); }
+        T.close(); if (seed % 50 < ways.bribe * 50) { c.deals.earn(-bribe); law.clear(); c.shout(name, 'Forget what? Good day to you.'); c.say(`You paid ${bribe} credits`, 'The officer has forgotten all about it.'); } else { c.shout(name, 'And now it is bribery as well.'); law.report('officer', this.me, 1.4); }
       } },
       { label: 'Run', pick: () => { T.close(); law.resist(); } },
     ] });

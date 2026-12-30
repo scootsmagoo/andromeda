@@ -1,8 +1,9 @@
 import type { Vector3 } from 'three';
+import type { Manner } from './towns/policing';
 import type { Walker } from './walker';
 
 /** What a town takes seriously, least first. */
-export type Crime = 'fare' | 'trespass' | 'reckless' | 'theft' | 'vehicle' | 'assault' | 'wreckage' | 'murder' | 'officer';
+export type Crime = 'fare' | 'trespass' | 'reckless' | 'weapon' | 'theft' | 'vehicle' | 'assault' | 'wreckage' | 'murder' | 'officer';
 export interface Report { crime: Crime; /** Planet axes. */ at: Vector3; time: number; /** How many of them, or how much of it. */ n: number }
 /**
  * `calm`: nobody minds. `looking`: they have been told, and are on the way to where it happened. `chase`: somebody is looking
@@ -16,14 +17,20 @@ export interface LawSave { warrants: Record<string, Warrant>; /** Weapons in an 
 export const freshLaw = (): LawSave => ({ warrants: {}, held: null, served: 0 });
 /** Somebody who saw it: `who` can still be talked out of it, or stopped, for so many seconds. An officer or a camera needs none. */
 export interface Witness { who: object | null; secs: number }
-export interface TownLaw { key: string; name: string; /** PURPOSES[...].order. */ order: number }
+export interface TownLaw { key: string; name: string; /** PURPOSES[...].order. */ order: number; /** How this sort of town goes about it: towns/policing.ts. */ ways?: Pick<Manner, 'minds' | 'patience'> & Partial<Manner> }
+/** Somebody of theirs, as the map knows them. Planet axes; `f` is the way they look. */
+export interface Unit { x: number; y: number; z: number; fx: number; fy: number; fz: number; kind: 'foot' | 'car' | 'air'; sees: boolean }
 interface Pending extends Report { by: Witness[] }
 
 /** How much one of each is worth, before a town's own opinion, and what it costs in credits. */
-export const WEIGHT: Record<Crime, number> = { fare: 0.3, trespass: 0.5, reckless: 0.45, theft: 0.8, vehicle: 0.9, assault: 1, wreckage: 1.6, murder: 2.4, officer: 1.2 };
-export const FINE: Record<Crime, number> = { fare: 20, trespass: 40, reckless: 45, theft: 70, vehicle: 110, assault: 120, wreckage: 240, murder: 480, officer: 260 };
-export const CHARGE: Record<Crime, string> = { fare: 'travelling without paying', trespass: 'trespass', reckless: 'dangerous driving', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
-/** "theft, assault and dangerous driving". */
+export const WEIGHT: Record<Crime, number> = { fare: 0.3, trespass: 0.5, reckless: 0.45, weapon: 0.8, theft: 0.8, vehicle: 0.9, assault: 1, wreckage: 1.6, murder: 2.4, officer: 1.2 };
+export const FINE: Record<Crime, number> = { fare: 20, trespass: 40, reckless: 45, weapon: 90, theft: 70, vehicle: 110, assault: 120, wreckage: 240, murder: 480, officer: 260 };
+export const CHARGE: Record<Crime, string> = { fare: 'travelling without paying', trespass: 'trespass', reckless: 'dangerous behaviour', weapon: 'carrying a drawn weapon', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
+/** However often somebody does it, nobody sends for more than this on account of it alone. Lamp posts are not worth a gunship. */
+export const MOST: Record<Crime, number> = { fare: 1, trespass: 1, reckless: 2, weapon: 2, theft: 2, vehicle: 3, assault: 3, wreckage: 4, murder: 5, officer: 5 };
+/** Said when a level is reached: what they are going to do about it, and what can be done about that. */
+export const LEVELS: readonly (readonly [string, string])[] = [['', ''], ['Officers want a word with you', 'Stand still and pay the fine, or get out of sight.'], ['Officers are coming to arrest you', 'They use stunners. Give yourself up, or run and hide.'], ['Officers are now allowed to shoot', 'Get behind something, or get away in a car.'], ['They are sending everything they have', 'Officers with shields and a gunship. Get out of the area.'], ['Every officer in town is after you', 'They will not stop shooting. Lose them, or leave.']];
+/** "theft, assault and dangerous behaviour". */
 export function words(what: Partial<Record<Crime, number>>): string { const l = (Object.keys(what) as Crime[]).sort((x, y) => FINE[y] * what[y]! - FINE[x] * what[x]!).slice(0, 3).map((k) => CHARGE[k]); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? 'nothing much'; }
 const MINE = ['That is my car! Somebody! That android has my car!', 'I have only just paid for that! Officer! Officer!', 'You cannot simply take it! I am calling somebody!', 'My shopping is in there! Stop! Thief!'];
 /** Score at which each level starts. */
@@ -51,7 +58,11 @@ export class Law {
   /** The town that minds, or minded last. Null outside, once it has all blown over. */
   town: string | null = null;
   /** That town's name, and how strict it is, 0 to 1. */
-  name = ''; order = 0.5;
+  name = ''; order = 0.5; ways: TownLaw['ways'];
+  /** Seconds they go on looking at this level, here. */
+  private get long() { return PATIENCE[this.level]! * (this.ways?.patience ?? 1); }
+  /** The player is outside the ground they are going over, or was when last asked. */
+  away = false;
   /** What has been put down so far, newest last. Only what somebody saw. */
   readonly book: Report[] = [];
   /** Where they last saw the player, planet axes, or where they were told to look. */
@@ -64,6 +75,14 @@ export class Law {
   private clock = 0;
   private time = 0;
   score = 0;
+  /** Everybody who is after the player, for the map: the first `count` of these. Told again every frame. */
+  readonly units: Unit[] = []; count = 0;
+  unit(kind: Unit['kind'], p: Vector3, f: Vector3, sees: boolean) {
+    const u = (this.units[this.count++] ??= { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, kind, sees });
+    u.x = p.x; u.y = p.y; u.z = p.z; u.fx = f.x; u.fy = f.y; u.fz = f.z; u.kind = kind; u.sees = sees;
+  }
+  /** Whether it is anybody's business where the officers are. */
+  get hot() { return this.level > 0 && this.state !== 'arrest'; }
   /** Whoever has seen something and not told anybody yet. */
   private pending: Pending[] = [];
   private said = 0;
@@ -96,6 +115,9 @@ export class Law {
     // The same scuffle is one scuffle, however many blows.
     const now = this.time, same = (r: Report) => r.crime === crime && crime !== 'murder' && now - r.time < 1.5 && r.at.distanceToSquared(at) < 64;
     if (n <= 1 && (this.book.slice(-4).some(same) || this.pending.some(same))) return;
+    // Driving badly is one piece of bad driving, all the way down the street; and a house that is falling down is one house.
+    const long = crime === 'reckless' ? 3 : crime === 'wreckage' ? 4 : crime === 'weapon' ? 8 : 0, like = (r: Report) => r.crime === crime && now - r.time < long;
+    if (long) { for (const q of this.book) if (like(q)) n -= q.n; for (const q of this.pending) if (like(q)) n -= q.n; if (n <= 0.05) return; }
     const r: Pending = { crime, at: at.clone(), time: now, n, by: [] };
     r.by = this.witnesses(r);
     if (!r.by.length) return;
@@ -111,14 +133,14 @@ export class Law {
   private enter(r: Pending) {
     const { crime, at, time, n } = r, was = this.level;
     this.book.push({ crime, at, time, n }); if (this.book.length > 60) this.book.shift();
-    this.score = Math.min(20, this.score + WEIGHT[crime] * n * opinion(this.order));
+    const top = MOST[crime] >= 5 ? 20 : STEPS[MOST[crime] + 1]! - 0.05; this.score = Math.max(this.score, Math.min(top, this.score + WEIGHT[crime] * n * opinion(this.order) * (this.ways?.minds[crime] ?? 1)));
     const w = this.warrant; if (w) w.alias = false;
     this.level = Math.max(this.level, levelOf(this.score));
     this.onBook(r);
     if (!this.level) return;
     if (this.state === 'calm') { this.state = 'looking'; this.unseen = 1e9; this.wait = 0; }
     if (this.state !== 'chase') { this.mark(at); this.wait = 0; }
-    if (was !== this.level) this.word(was ? 'More officers are on their way' : 'Officers are looking for you', was ? `Now also for ${CHARGE[crime]}.` : `For ${CHARGE[crime]}.`);
+    if (was !== this.level) { this.said = 0; const [t, s] = LEVELS[this.level]!; this.word(t, `For ${words({ [crime]: 1 })}. ${s}`); }
   }
   private word(t: string, s: string) { if (this.time - this.said < 1.2 && this.said) return; this.said = this.time; this.onWord(t, s); }
   private mark(at: Vector3) { if (this.seen) { this.seen.at.copy(at); this.seen.time = this.time; } else this.seen = { at: at.clone(), time: this.time }; }
@@ -133,7 +155,7 @@ export class Law {
     if (this.state === 'chase') return;
     const again = this.state === 'search';
     this.state = 'chase';
-    this.word(again ? 'They have seen you again' : 'An officer has seen you', this.level < 3 ? 'Stand still to give yourself up.' : 'They are armed.');
+    this.word(again ? 'They have seen you again' : 'An officer has seen you', this.level < 2 ? 'Stand still to pay the fine.' : this.level < 3 ? 'Stand still to give yourself up.' : 'Put your weapon away and stand still to give yourself up.');
   }
   /** Would not stop when asked, for long enough. */
   resist() { if (this.level !== 1 || this.state === 'arrest') return; this.score = Math.max(this.score, STEPS[2]!); this.level = 2; this.said = 0; this.word('Officers are coming to arrest you', 'You did not stop when you were told to.'); }
@@ -149,7 +171,7 @@ export class Law {
     this.out = !t;
     if (!t || t.key === this.town) return;
     if (this.level && this.state !== 'arrest') this.file();
-    this.town = t.key; this.name = t.name; this.order = t.order; this.score = 0; this.book.length = 0; this.pending.length = 0; this.fade();
+    this.town = t.key; this.name = t.name; this.order = t.order; this.ways = t.ways; this.score = 0; this.book.length = 0; this.pending.length = 0; this.fade();
   }
   private fade() {
     const all = this.store().warrants;
@@ -158,7 +180,7 @@ export class Law {
 
   /** `where` is the player in planet axes, or null if they are not on the ground here; `clock` the seconds of play so far. */
   update(dt: number, time: number, where: Vector3 | null, clock = this.clock + dt) {
-    this.time = time; this.clock = clock;
+    this.time = time; this.clock = clock; this.count = 0;
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const p = this.pending[i]!; let told = false;
       for (const w of p.by) if ((w.secs -= dt) <= 0) told = true;
@@ -172,10 +194,10 @@ export class Law {
       if (this.unseen > 3) { this.state = 'search'; this.wait = 0; this.word('They have lost sight of you', 'Stay out of sight, or get out of the area.'); }
       return;
     }
-    const far = !where || !this.seen || where.distanceTo(this.seen.at) > this.circle;
+    const far = (this.away = !where || !this.seen || where.distanceTo(this.seen.at) > this.circle);
     this.wait += dt * (far ? 1.7 : 1) * (this.out ? 1.5 : 1);
-    this.heat = Math.max(0, 1 - this.wait / PATIENCE[this.level]!);
-    if (this.wait >= PATIENCE[this.level]!) this.lose();
+    this.heat = Math.max(0, 1 - this.wait / this.long);
+    if (this.wait >= this.long) this.lose();
   }
   /** Given up on, but not forgotten. */
   private lose() {

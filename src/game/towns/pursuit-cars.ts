@@ -7,12 +7,14 @@ import type { PlanetBody } from '../../render/planet';
 import { PoliceFleet, type Lamps } from '../../render/police';
 import { PoliceFx } from '../../render/police-fx';
 import { Streets, faceOf } from '../../universe/citymap';
-import { roadHalf } from '../../universe/citylayout';
+import { roadHalf, type Block } from '../../universe/citylayout';
 import type { Ctx, Layer, Sight } from '../field';
 import { GroundFooting } from '../footing';
 import type { Quarry } from '../munitions';
 import type { Car } from '../pileup';
 import { Sirens, type Wail } from '../siren';
+import { inBlock } from './beats';
+import { precinctPlan } from '../../universe/civic/precinct';
 import { Interceptors } from './interceptors';
 import { Flyers } from './police-drones';
 import { Cop, Hunt, type Part } from './pursuit-drive';
@@ -30,8 +32,10 @@ const at2 = { x: 0, y: 0 };
 
 /** The law's vehicles: cars that patrol, chase and block the road, drones, a gunship, and ships if it comes to that. How much they mind is law.ts; who gets out of the cars is watch.ts. */
 export class Cruisers implements Layer {
-  /** `n` officers get out of a car at `at`, facing `face` (planet axes). Whoever draws officers sets this. */
-  static onOfficers: (at: V3, face: V3, n: number) => void = () => {};
+  /** `n` officers get out of a car at `at`, facing `face` (planet axes). Returns how many did; the rest stay in it. Whoever draws officers sets this. */
+  static onOfficers: (at: V3, face: V3, n: number) => number = (_at, _face, n) => n;
+  /** How many are on their way in cars, and near enough to count on. */
+  static coming: () => number = () => 0;
   /** A car at `at` is about to leave with room for `n`. Returns how many got back in; a car nobody gets into is left where it is. Less than 0: they are on their way. */
   static onAboard: (at: V3, n: number) => number = (_at, n) => n;
 
@@ -50,7 +54,10 @@ export class Cruisers implements Layer {
   private was = V(); private wasAs = ''; private wasOn = false; private heard = -1;
   private footing: GroundFooting | null = null;
 
-  constructor(private body: PlanetBody, private c: Ctx) { this.rng = new Rng(body.def.seed ^ 0x90a1); }
+  constructor(private body: PlanetBody, private c: Ctx) { this.rng = new Rng(body.def.seed ^ 0x90a1); Cruisers.coming = this.coming; }
+  private coming = () => { let n = 0; for (const k of this.cops) if (k.doing === 'hunt' && k.crew > 0 && k.age < 26 && this.h && k.pos.distanceTo(this.h.pos) < 230) n += k.crew; return n; };
+  /** Cars after somebody at once, in a town like this one. */
+  private many(l: number) { return (this.c.law.ways?.cars ?? MANY)[l] ?? 0; }
 
   get quarry(): Quarry | undefined { return this.flyers ?? undefined; }
 
@@ -71,9 +78,10 @@ export class Cruisers implements Layer {
     for (const k of [...P.cars]) if (k.own && k.is !== 'mine') { const i = this.c.cars.left.indexOf(k); if (i >= 0) this.c.cars.left.splice(i, 1); P.drop(k); }
     this.cops.length = this.idle.length = 0; this.beat = this.taken = null; this.wail = false; P.sirens.length = 0;
     this.block!.clear(); this.flyers!.dispose(); this.sirens!.hush(); this.fleet!.dispose(); this.fx!.dispose(); this.work.clear();
+    this.yard = { key: -1, bays: [] }; this.yardOf = -1; this.home = { key: -1, at: null, block: null };
     this.h = this.fleet = this.fx = this.sirens = this.flyers = this.block = this.footing = null; this.near = false;
   }
-  dispose() { this.shut(); this.ships.clear(this.c); }
+  dispose() { if (Cruisers.coming === this.coming) Cruisers.coming = () => 0; this.shut(); this.ships.clear(this.c); }
 
   /** Whoever is on their way somewhere: the same few answers for everybody, once a frame. */
   private look(dt: number, h: Hunt) {
@@ -119,7 +127,12 @@ export class Cruisers implements Layer {
     return null;
   }
   put(h: Hunt, pos: V3, fwd: V3): Cop {
-    const P = h.pile, k = P.make(this.body, pos, fwd, 1 + this.rng.range(0.001, 0.999), 1, 'law'), cop = new Cop(k);
+    const P = h.pile, k = P.make(this.body, pos, fwd, 1 + this.rng.range(0.001, 0.999), 1, 'law'); P.add(k);
+    return this.man(h, k);
+  }
+  /** Somebody gets in and starts it. */
+  private man(h: Hunt, k: Car): Cop {
+    const cop = new Cop(k); k.is = 'law';
     k.own = true; k.hp = HP; k.on = 1; k.body.bounce = 0.25; k.body.grip = 0.35;
     let mine = -9, told = -9;
     k.onHurt = (dv, by) => {
@@ -131,7 +144,7 @@ export class Cruisers implements Layer {
       if (by === 'shot' && now - told > 3) { told = now; this.c.law.report('officer', k.pos.clone(), 1); }
       if (k.hp <= 0 && now - mine < 4) { mine = -9; this.c.law.report('wreckage', k.pos.clone(), 1); }
     };
-    P.add(k); k.body.upright = true;
+    k.body.upright = true; k.body.wake();
     return cop;
   }
   private lose(cop: Cop, drop: boolean) {
@@ -165,7 +178,7 @@ export class Cruisers implements Layer {
     this.steal();
     if (h.as !== 'ship' && P.patch.o.lengthSq() < 1e20) { this.recruit(dt, h); this.rounds(dt, h); this.parked(dt, h); }
     this.command(dt, h);
-    this.block!.update(this.cops, (pos, fwd) => this.put(h, pos, fwd));
+    this.block!.update(this.cops, this.many(h.level), (pos, fwd) => this.put(h, pos, fwd));
     this.flyers!.update();
     if (h.as === 'ship') this.ships.update(dt, h); else this.ships.calm(c, h.on);
     this.draw(dt, h);
@@ -175,10 +188,10 @@ export class Cruisers implements Layer {
     this.wait -= dt;
     if (!h.on || h.alt > 220 || h.age > 40) return;
     let n = 0; for (const k of this.cops) if (k.doing === 'hunt' || k.doing === 'halt') n++;
-    if (n >= MANY[h.level]! || this.wait > 0) return;
+    if (n >= this.many(h.level) || this.wait > 0) return;
     // Whoever was only passing is first on the scene.
     if (this.beat && this.beat.pos.distanceTo(h.pos) < 320) { this.beat.set('hunt'); this.beat = null; this.wait = 1.5; return; }
-    const k = this.call(h, h.as === 'car' ? 95 : 85, h.as === 'car' ? 190 : 170);
+    const k = this.turnout(h) ?? this.call(h, h.as === 'car' ? 95 : 85, h.as === 'car' ? 190 : 170);
     if (!k) { this.wait = 0.12; return; }
     this.cops.push(k); this.wait = n ? 2 : 0.8;
   }
@@ -205,25 +218,50 @@ export class Cruisers implements Layer {
       const d = cornerDir(L.N, face, gx, gy); k.goal.set(d[0], d[1], d[2]).multiplyScalar(L.R); k.way = null; k.togo = 1e9; return;
     }
   }
-  private home: { key: number; at: V3 | null } = { key: -1, at: null };
+  private home: { key: number; at: V3 | null; block: Block | null } = { key: -1, at: null, block: null };
   /** The front of the nearest police station, or null. */
   private station(h: Hunt): V3 | null {
     const { L } = h, face = faceOf(L.N, h.pos.x, h.pos.y, h.pos.z, at2), cx = Math.floor(at2.x), cy = Math.floor(at2.y), key = (face * 8192 + cx) * 8192 + cy;
     if (key === this.home.key) return this.home.at;
-    this.home.key = key; this.home.at = null;
+    this.home.key = key; this.home.at = this.home.block = null;
     const o = L.fetch(face, clamp(cx, 0, L.N - 1), clamp(cy, 0, L.N - 1));
     if (!o) return null;
     const s = L.scheme(o), p = s.civic.precinct;
-    if (p) { const d = cornerDir(L.N, s.face, p[0] + 0.5, p[1]); this.home.at = V().set(d[0], d[1], d[2]).multiplyScalar(L.R); }
+    if (p) { this.home.block = L.block(s.face, ...p); const d = cornerDir(L.N, s.face, p[0] + 0.5, p[1]); this.home.at = V().set(d[0], d[1], d[2]).multiplyScalar(L.R); }
     return this.home.at;
   }
-  /** Two stand at the kerb outside the station, for whoever needs one. */
+  /** The yard behind the station: where each car stands, and how to get from there to the street. */
+  private yard: { key: number; bays: { pos: V3; fwd: V3; out: V3[]; car: Car | null }[] } = { key: -1, bays: [] };
+  private stable(h: Hunt) {
+    const { L } = h, Y = this.yard; if (this.home.key === Y.key) return; const was = this.home.block; Y.key = this.home.key; if (was && this.yardOf === was.key) return;
+    Y.bays = []; this.yardOf = was?.key ?? -1; if (!was) return;
+    const p = precinctPlan(was), n = this.c.law.ways?.yard ?? 4, at = (x: number, z: number) => inBlock(L, was, x, z, V()), gz = p.gate[1];
+    // Those nearest the gate are taken first, so those are the ones kept full.
+    for (const b of [...p.bays].reverse().slice(0, n)) { const pos = at(b.x, b.z); Y.bays.push({ pos, fwd: at(b.x, b.z + 1).sub(pos).normalize(), out: [at(b.x + 1.5, gz - 2.5), at(p.yard[0] - 3, gz), at(p.gate[0], gz), at(p.gate[0] + 7, gz)], car: null }); }
+  }
+  private yardOf = -1;
+  /** One out of the yard, with everything on, if there is one there and it is near enough to be worth it. */
+  private turnout(h: Hunt): Cop | null {
+    let best: (typeof this.yard.bays)[number] | null = null, bd = 420;
+    for (const b of this.yard.bays) { const k = b.car; if (!k || k.is !== 'left' || k.hp < 40 || k === this.taken || k.pos.distanceToSquared(b.pos) > 4) continue; const d = b.out[2]!.distanceTo(h.pos); if (d < bd) { bd = d; best = b; } }
+    if (!best) return null;
+    const k = best.car!, i = this.idle.indexOf(k); if (i >= 0) this.idle.splice(i, 1); best.car = null;
+    const cop = this.man(h, k); cop.exit = best.out.map((p) => p.clone()); return cop;
+  }
+  /** One stands at the kerb outside the station and the rest in the yard behind, for whoever needs one. */
   private parked(dt: number, h: Hunt) {
     for (let i = this.idle.length - 1; i >= 0; i--) { const k = this.idle[i]!; if (!h.pile.cars.includes(k)) this.idle.splice(i, 1); else if (k.is === 'left' && k.pos.distanceTo(h.pos) > 330 && h.hidden(k.pos)) { h.pile.drop(k); this.idle.splice(i, 1); } }
     if ((this.parkT -= dt) > 0) return;
     this.parkT = 1.5;
     const s = this.station(h), d = s ? s.distanceTo(h.pos) : 1e9;
-    if (!s || d > 260 || this.idle.length >= 2 || h.on) return;
+    this.stable(h);
+    if (!s || d > 250 || h.on) return;
+    for (const b of this.yard.bays) {
+      if (b.car && (!h.pile.cars.includes(b.car) || b.car.pos.distanceTo(b.pos) > 6)) b.car = null;
+      if (b.car || (b.pos.distanceTo(h.pos) < 240 && !h.hidden(b.pos, 45)) || h.pile.cars.some((k) => k.pos.distanceTo(b.pos) < 4)) continue;
+      const k = h.pile.make(this.body, b.pos, b.fwd, 1 + this.rng.range(0.001, 0.999), 1, 'left'); k.own = true; k.keys = undefined; h.pile.add(k); this.idle.push(k); b.car = k; return;
+    }
+    if (this.idle.some((k) => k.pos.distanceTo(s) < 80 && !this.yard.bays.some((b) => b.car === k))) return;
     const { L } = h, face = faceOf(L.N, s.x, s.y, s.z, at2), line = Math.round(at2.y);
     for (let i = 0; i < 8; i++) {
       const a = Math.floor(at2.x) + 0.2 + 0.08 * i, q = cornerDir(L.N, face, a, line), e = cornerDir(L.N, face, a + 0.05, line), p = V().set(q[0], q[1], q[2]).multiplyScalar(L.R), n = p.clone().normalize(), f = V().set(e[0], e[1], e[2]).multiplyScalar(L.R).sub(p), side = V(); f.addScaledVector(n, -f.dot(n)).normalize();
@@ -245,7 +283,7 @@ export class Cruisers implements Layer {
       this.roll = 0.6;
       const near = this.cops.filter((k) => k.doing === 'hunt').sort((a, b) => a.pos.distanceToSquared(h.pos) - b.pos.distanceToSquared(h.pos));
       near.forEach((k, i) => { k.part = PARTS[i]!; });
-      if (near.length > MANY[h.level]! && h.on) near.at(-1)!.set('home');
+      if (near.length > this.many(h.level) && h.on) near.at(-1)!.set('home');
     }
     for (let i = this.cops.length - 1; i >= 0; i--) {
       const k = this.cops[i]!, car = k.car, d = k.pos.distanceTo(h.pos);
@@ -260,7 +298,7 @@ export class Cruisers implements Layer {
       if (h.as === 'ship') { k.siren = h.on && d < 600; k.set(k.doing === 'home' ? 'home' : 'halt'); k.open = false; k.drive(h, true); if ((d > 260 && h.hidden(k.pos, 140)) || d > 900 || k.t > 60) this.lose(k, true); continue; }
       if (!h.on && k.doing !== 'beat' && k.doing !== 'home') { if (k.crew <= 0) k.crew = this.board(k, dt); if (k.crew < 0) { k.crew = 0; k.set('halt'); k.siren = false; k.open = true; k.drive(h, true); continue; } if (!k.crew) { this.leaveIt(k); continue; } k.open = false; k.siren = false; k.set('home'); this.wander(h, k, 4, 7); }
       if (k.doing === 'home') {
-        if (h.on && k.t > 1 && this.cops.filter((q) => q.doing === 'hunt' || q.doing === 'halt').length < MANY[h.level]!) { k.set('hunt'); k.siren = true; }
+        if (h.on && k.t > 1 && this.cops.filter((q) => q.doing === 'hunt' || q.doing === 'halt').length < this.many(h.level)) { k.set('hunt'); k.siren = true; }
         else if ((d > 90 && h.hidden(k.pos)) || d > 360) { this.lose(k, true); continue; }
         else if (k.togo < 16) this.wander(h, k, 3, 6);
       } else if (k.doing === 'hunt') {
@@ -279,7 +317,7 @@ export class Cruisers implements Layer {
     const gone = (h.as === 'car' && h.speed > 7 && d > 9) || d > 36 || h.alt > 9;
     if (!gone) {
       if (k.t > 0.3) k.open = true;
-      if (k.t > 0.8 && k.crew > 0) { const n = k.crew; k.crew = 0; Cruisers.onOfficers(this.door(k.car, 1.9), v1.copy(h.pos).sub(k.pos).normalize().clone(), n); }
+      if (k.t > 0.8 && k.crew > 0) { k.crew -= Cruisers.onOfficers(this.door(k.car, 1.9), v1.copy(h.pos).sub(k.pos).normalize().clone(), k.crew); }
       k.siren = h.level > 2 || k.t < 2;
       return;
     }
@@ -324,6 +362,7 @@ export class Cruisers implements Layer {
       if (k.bank || k.nose) q0.multiply(q1.setFromAxisAngle(X1, -k.nose)).multiply(q1.setFromAxisAngle(Z1, k.bank));
       q0.premultiply(P.patch.inv);
       F.put('car', k.pos, q0, k.seed, lit, k.dents, cop ? cop.door : 0);
+      if (cop && ok && c.law.hot && cop.doing !== 'home') c.law.unit('car', k.pos, k.fwd, cop.sees);
       if (lit === 2 && far < 400) {
         const beat = PoliceFleet.beat(clock, k.seed);
         if (beat) { const col = beat === 1 ? ca : cb, p = v0.set(beat === 1 ? -0.38 : 0.38, 1.62, -0.25).applyQuaternion(q0).add(k.pos); X.halo(p, 1.5, col, night ? 1.5 : 1); if (far < 170) X.wash(p, 17, col, night ? 3.6 : 1.3); }
@@ -335,6 +374,7 @@ export class Cruisers implements Layer {
         if (P.sirens.length < 6) P.sirens.push(k.pos);
       }
     }
+    if (c.law.hot) for (const f of this.flyers!.all) if (!f.dead) c.law.unit('air', f.mid, f.face, f.sees);
     this.block!.draw(clock, night); this.flyers!.draw(clock, night);
     F.end(); X.end();
     this.list.sort((p, q) => p.at.distanceToSquared(h.cam) - q.at.distanceToSquared(h.cam));

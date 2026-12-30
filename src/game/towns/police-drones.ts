@@ -80,7 +80,7 @@ export class Flyers implements Quarry {
     const h = this.h, { dt } = h, c = h.c;
     if (this.live > 0) { this.live -= dt; const p = this.patch.to(h.pos, a); this.fx.floor = p.y - Math.max(0, h.alt) + 0.05; this.fx.update(dt, clamp(this.body.def.gravity, 3, 14)); }
     if (dt <= 0) return;
-    const want = h.as !== 'ship' && h.on && h.age < 45 && h.alt < 260, drones = want ? DRONES[h.level]! : 0, heavy = want && h.level >= 4 ? 1 : 0;
+    const want = h.as !== 'ship' && h.on && h.age < 45 && h.alt < 260, ways = c.law.ways, drones = want ? (ways?.drones ?? DRONES)[h.level]! : 0, heavy = want && h.level >= (ways?.heavy ?? 4) ? 1 : 0;
     let n = 0, m = 0; for (const f of this.all) if (!f.dead) { if (f.big) m++; else n++; }
     this.wait -= dt; this.heavy -= dt;
     if (n < drones && this.wait < 0) this.wait = this.bring(false) ? 3 : 0.2;

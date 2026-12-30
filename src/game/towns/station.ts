@@ -15,7 +15,7 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V();
 
 export interface StationOptions {
-  style: HullStyle; town: string; seed: number; order: number; peoples: readonly PeopleId[];
+  style: HullStyle; town: string; seed: number; order: number; peoples: readonly PeopleId[]; /** What this town makes of the uniform. */ dye?: Parameters<typeof dressed>[4];
   /** Brought in, rather than walked in. */ jailed: boolean;
   /** What it says on the sheet, what it costs, and how long it would take instead. */ what(): string; fine(): number;
   /** Weapons of the player's that are in this building. */ held(): string[]; reclaim(): void;
@@ -37,7 +37,7 @@ export class Station implements Room {
     this.out = !o.jailed;
     const L = LIVERY[o.style], kind = (arm: ArmId, hull: number) => ({ name: '', hull, shield: 0, arm, aim: 0.2, nerve: 0 }), who = (i: number, title: string) => ({ name: `${title} ${properName(new Rng(hash32(o.seed, i)))}`, seed: hash32(o.seed, i) });
     this.crew = new Skirmish(c, {
-      room: this.deck, seed: o.seed, truce: true, friends: false, nodes: NODES, cover: COVER, dress: (g) => dressed(o.style, 'desk', g.seed, g.id ? o.peoples : []),
+      room: this.deck, seed: o.seed, truce: true, friends: false, nodes: NODES, cover: COVER, dress: (g) => dressed(o.style, 'desk', g.seed, g.id ? o.peoples : [], o.dye),
       guards: [{ pos: SPOT.clerk.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', as: { kind: kind('sidearm', 45), ...who(1, 'Sergeant') } }, { pos: SPOT.beat[1]!.clone(), face: V(0, 0, 1), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 40), ...who(2, L.one) } }, { pos: SPOT.beat[2]!.clone(), face: V(1, 0, 0), room: 0, rank: 'hand', beat: 12, as: { kind: kind('sidearm', 40), ...who(3, L.one) } }].slice(0, o.order > 0.35 ? 3 : 2) as never,
       onAlarm: () => { if (!this.free) this.rouse(); },
     });

@@ -377,11 +377,14 @@ export class StreetLife {
   /** Somebody down, or something else to stand round at a decent distance. */
   private fuss: THREE.Vector3[] = [V(), V(), V(), V()]; private fusses = 0;
   private pace = V();
+  /** Others who take up room out here and are drawn by somebody else. `id` less than -1. Planet axes. */
+  also: { id: number; p: THREE.Vector3; face: THREE.Vector3; speed: number }[] = [];
   /** Who is where, just now. */
   private crush(f: THREE.Vector3) {
     const P = this.press;
     up.copy(f).normalize(); P.begin(f, up); this.fusses = 0;
     const v = this.pace.length(); P.add(-1, -1, f, t1.copy(this.pace).divideScalar(v || 1), v, 0.34);
+    for (const o of this.also) P.add(o.id, o.id, o.p, o.face, o.speed, 0.34);
     for (const p of this.people) {
       const h = p.hit, at = h ? h.pos : p.p;
       if (p.here < 0.3 || h?.gone || at.distanceToSquared(f) > HERE * HERE) continue;

@@ -279,7 +279,7 @@ export class Havoc {
     const f = this.d.flight, R = f.perf.radius, P = power(R * 2, closing * 0.7 + vel.length() * 0.3), hit = this.entry(o, at, n, R * 0.25);
     const did = this.break(o, v, hit, vel, (vs, y) => grade(vs, y, P, o.kind));
     this.boom(spot, vel);
-    const how = did?.w.how ?? How.mark, H = did?.H ?? v.t, fee = this.charge(did?.V ?? 0, how), kind = how === How.flat ? 'flat' : how === How.fall ? 'fall' : how === How.top ? 'top' : how === How.hole ? 'hole' : 'mark';
+    const how = did?.w.how ?? How.mark, H = did?.H ?? v.t, fee = this.charge(did?.V ?? 0, how, true), kind = how === How.flat ? 'flat' : how === How.fall ? 'fall' : how === How.top ? 'top' : how === How.hole ? 'hole' : 'mark';
     outOfBlock(o, this.city!.layout.R, hit[0], hit[1], hit[2], p0);
     this.stage(o, v.seed, new THREE.Vector3(...p0), vel, H, how, hit[1]);
     this.d.deals.regard(o.site?.faction ?? this.city!.faction.id, [-1, -4, -8, -12, -6][how]!);
@@ -299,9 +299,10 @@ export class Havoc {
     if (how >= How.hole && this.siren <= 0) this.siren = 2.6;
     if (fee) this.d.tell(`The city fined you ${fee.toLocaleString('en-US')} cr`, 'You flew through a building.');
   }
-  private charge(V: number, how: HowId) {
+  /** `lost`: it cost them the ship as well, which is enough for one day. */
+  private charge(V: number, how: HowId, lost = false) {
     if (!V) return 0;
-    this.d.crime?.(V);
+    if (!lost) this.d.crime?.(V);
     const fee = bill(V, how, this.d.deals.p.credits);
     this.d.deals.p.credits -= fee;
     return fee;

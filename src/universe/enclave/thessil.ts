@@ -31,14 +31,14 @@ function stump(p: Kin, x: number, z: number, rx: number, rz: number, h: number, 
   layer(1, 0.95, 0, 1.3, S.Bark); layer(0.95, 0.9, 1.3, h, S.Bark); layer(0.94, 0.9, h - 0.5, h + 0.35, S.Bark); layer(0.72, 0.62, h + 0.35, h + 1, S.Green);
   if (g.chance(0.75)) { const q = r * 0.3; p.drum(x + g.range(-1, 1) * q, z + g.range(-1, 1) * q, 0.32, h, h + 4, S.Bark, 0.6, 8); bough(p, x, h + 4.4, z, r * g.range(0.62, 0.85)); } else for (let i = 0; i < 4; i++) bough(p, x + Math.cos(i * 1.6) * rx * 0.55, h + 0.7, z + Math.sin(i * 1.6) * rz * 0.55, r * 0.3, 0.8, 8);
   const out = Math.abs(Math.sin(a)) > 0.7 ? rx : rz, side = Math.abs(Math.sin(a)) > 0.7 ? rz : rx, tx = Math.cos(a), tz = Math.sin(a), [dx, dz] = ahead(a);
-  const n = Math.max(1, Math.floor((half * 1.5) / 4.4)); for (let i = 0; i <= n; i++) { const t = (i / n - 0.5) * 2 * side * 0.62, k = out * Math.sqrt(1 - (t / side) ** 2) * 0.98, b = a - Math.asin(clamp(t / side, -1, 1)) * 0.7; if (i === n >> 1) p.note('x:thessil-door', x + dx * k + tx * t, z + dz * k + tz * t, b, 1.2, 0.4, 3); else p.note('x:thessil-shop', x + dx * k + tx * t, z + dz * k + tz * t, b, 1.4, 0.44, 2.7, true); }
+  const n = Math.max(1, Math.floor((half * 1.5) / 5)); for (let i = 0; i <= n; i++) { const t = (i / n - 0.5) * 2 * side * 0.62, k = out * Math.sqrt(1 - (t / side) ** 2) * 0.98, b = a - Math.asin(clamp(t / side, -1, 1)) * 0.7; if (i === n >> 1) p.note('x:thessil-door', x + dx * k + tx * t, z + dz * k + tz * t, b, 1.2, 0.4, 3); else p.note('x:thessil-shop', x + dx * k + tx * t, z + dz * k + tz * t, b, 1.4, 0.44, 2.7, true); }
 }
 /** Cellars under a bank: a wall of roots with doors in it, turf and saplings over. */
 function bank(p: Kin, q: Plot, h: number) {
   const g = p.r, [hx, hz] = spanOf(q), [dx, dz] = ahead(q.a), tx = Math.cos(q.a), tz = Math.sin(q.a); p.next();
   p.box(q.x, q.z, hx, hz, 0, h, S.Bark, 0.95); p.box(q.x, q.z, hx * 0.98, hz * 0.98, h, h + 1.5, S.Green, 0.78); p.box(q.x, q.z, hx * 0.76, hz * 0.76, h + 1.5, h + 2.6, S.Green, 0.5);
   const n = Math.max(2, Math.round(q.w / 4)); for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n - 0.5) * 1.8 * q.w, back = g.range(-0.5, 0.3) * q.d, C = g.range(1.8, 3.2), y = h + g.range(3.5, 6); p.drum(q.x + tx * t + dx * back, q.z + tz * t + dz * back, 0.26, h, y, S.Bark, 0.6, 8); bough(p, q.x + tx * t + dx * back, y + C * 0.3, q.z + tz * t + dz * back, C, 0.85, 8); }
-  const m = Math.max(1, Math.round(q.w / 2.9)), door = g.int(0, m - 1); for (let i = 0; i < m; i++) { const t = ((i + 0.5) / m - 0.5) * 2 * q.w; p.note(i === door ? 'x:thessil-door' : 'x:thessil-shop', q.x + dx * (q.d * 0.985 + 0.1) + tx * t, q.z + dz * (q.d * 0.985 + 0.1) + tz * t, q.a, 1.3, 0.44, 2.9, i !== door); }
+  const m = Math.max(1, Math.round(q.w / 3.5)), door = g.int(0, m - 1); for (let i = 0; i < m; i++) { const t = ((i + 0.5) / m - 0.5) * 2 * q.w; p.note(i === door ? 'x:thessil-door' : 'x:thessil-shop', q.x + dx * (q.d * 0.985 + 0.1) + tx * t, q.z + dz * (q.d * 0.985 + 0.1) + tz * t, q.a, 1.3, 0.44, 2.9, i !== door); }
 }
 /** A hall: two rows of trees planted to lean together. `long` along x or z. */
 function hall(p: Kin, x: number, z: number, half: number, wide: number, h: number, alongX: boolean) {
@@ -105,13 +105,13 @@ export const thessil: EnclaveForm = {
     l.push(l[0]!); joined(p, l, 5.6);
     for (let i = 0; i < 8; i++) { const b = (i / 8) * TAU + 0.3927, a = Math.atan2(Math.sin(b), Math.cos(b)), from = w * 1.6, to = m * 0.7 - 3.2; p.note('x:thessil-bridge', x + Math.cos(b) * (from + to) / 2, z + Math.sin(b) * (from + to) / 2, a, (to - from) / 2, 0.7, 13.2 - (i % 2) * 0.01, false, true); }
     // Behind the ring, groves of younger houses; under everything, whatever will grow there.
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const [u, v] of [[0.86, 0.5], [0.5, 0.86], [0.68, 0.72]] as const) { const cx = x + sx * L.hx * u, cz = z + sz * L.hz * v; if (p.free(cx, cz, 4)) houseTree(p, cx, cz, r.range(2, 2.8), r.range(9, 15), r.range(5, 7), facing(-sx, 0), u > 0.6); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const [u, v] of [[0.86, 0.5], [0.5, 0.86], [0.68, 0.72]] as const) { const cx = x + sx * L.hx * u, cz = z + sz * L.hz * v; if (p.free(cx, cz, 4)) houseTree(p, cx, cz, r.range(2, 2.8), r.range(9, 15), r.range(5, 7), facing(-sx, 0), u > 0.8); }
     // Corners of the block belong to the banks.
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { stump(p, x + sx * (L.hx - 6), z + sz * (L.hz - 6), 5.8, 5.8, r.range(5, 8), sx * sz > 0 ? facing(0, sz) : facing(sx, 0), 4.5); }
     for (let i = 0; i < 20; i++) { const b = (i / 20) * TAU, c = Math.cos(b), s = Math.sin(b), k = m * 0.44; if (i % 5 === 0) { p.note('x:thessil-shrine', x + c * (w * 1.6 + 2), z + s * (w * 1.6 + 2), facing(c, s), 0.8, 0.8, 2, true, true); continue; } const f = i % 2 ? 'x:thessil-stall' : 'x:thessil-seat'; if (o.vols.some((v) => v.b < 3 && Math.hypot(v.x - x - c * k, v.z - z - s * k) < v.hx + 2.2)) continue; p.note(f, x + c * k, z + s * k, facing(-c, -s), i % 2 ? 1.7 : 1, i % 2 ? 1.1 : 0.35, i % 2 ? 2.6 : 0.5, i % 2 === 1, true); }
     for (let i = 0; i < 26; i++) { const b = i * 2.4, k = m * (0.24 + 0.024 * i); p.note('x:thessil-drop', x + Math.cos(b) * k, z + Math.sin(b) * k, b, 0.3, 0.3, i % 2 ? 24 : 16, false, true); }
     for (const [ux, uz, len] of [[1, 0, L.hx], [-1, 0, L.hx], [0, 1, L.hz], [0, -1, L.hz]] as const) { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const t = len - 4 - i * 4.6; p.note(i === 1 ? 'x:thessil-counter' : 'x:thessil-stall', x + ux * t - uz * s * 4.3, z + uz * t + ux * s * 4.3, facing(uz * s, -ux * s), 1.7, 1.1, 2.6, true, true); } p.note('x:thessil-arch', x + ux * (len - 0.8), z + uz * (len - 0.8), ux ? Math.PI / 2 : 0, 4.4, 0.6, 7, false, true); for (const s of [-1, 1]) p.note('x:thessil-post', x + ux * (len - 0.8) - uz * s * 4.4, z + uz * (len - 0.8) + ux * s * 4.4, 0, 0.5, 0.5, 5, true, true); }
-    brush(p, o.lot, 90, 1.5, 6);
+    brush(p, o.lot, 150, 1.5, 6);
   },
 
   fit(p, e, heart) {

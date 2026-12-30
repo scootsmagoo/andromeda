@@ -22,7 +22,7 @@ fits({
   'kyth-lamp'(d, f) { const { g } = d, h = f.t; plain(d, DEEP); g.turned(0, -0.2, 0, [[0.36, 0], [0.3, 0.4], [0.13, 0.7], [0.1, h * 0.9]], 6); for (const s of h > 8 ? [1, -0.65] : [1]) { const q = h * (s > 0 ? 1 : 0.7); plain(d, DEEP); g.bend([[0, q * 0.8, 0], [0, q * 0.95, 0.35 * s], [0, q * 0.95, 1.1 * s]], 0.07, 0.05, 6); for (const [x, y, k] of [[0, 0, 0.3], [0.33, 0.2, 0.2], [-0.33, 0.2, 0.2]] as const) bead(d, x, q * 0.95 - 0.32 + y, 1.1 * s, k, k > 0.25 ? HONEY : PALE, 4); } plain(d, WAX); g.turned(0, h * 0.9, 0, [[0.1, 0], [0.24, 0.12], [0, 0.4]], 6); },
   'kyth-door'(d) {
     // Kyth doors have no leaf: they are for finding, not for shutting.
-    const { g, r } = d, h = 2.5, y = 1.27; d.box(0, 0.16, 1.05, 0.42, -0.2, 0.08, Skin.Comb, WAX); lamp(d, HONEY, 0.42); plate(g, 0, y, 0.07, 1.2, 6, P6); plain(d, DARK); for (const [x, k] of [[-0.35, 0.62], [0.4, 0.55]] as const) { g.quad(x - 0.2, k * 2.2, 0.075, x + 0.2, k * 2.2, 0.075, x + 0.24, 0.1, 0.075, x - 0.24, 0.1, 0.075); } plain(d, WAX); ring(d, 0, y, 0, 1.12, 0.2, 0.3);
+    const { g, r } = d, h = 2.5, y = 1.27; d.box(0, 0.16, 1.05, 0.42, -0.2, 0.08, Skin.Comb, WAX); lamp(d, HONEY, 0.42); plate(g, 0, y, 0.07, 1.2, 6, P6); plain(d, DEEP); plate(g, 0, y - 0.08, 0.075, 0.95, 6, P6); plain(d, DARK); plate(g, 0, y - 0.14, 0.08, 0.72, 6, P6); plain(d, WAX); ring(d, 0, y, 0, 1.12, 0.2, 0.3);
     if (r.chance(0.3)) comb(d, 0, h + 0.62, 0.02, 0.27, [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1]], 0.6); for (const s of r.chance(0.5) ? [-1] : [1]) bead(d, s * 1.3, 2.05, 0.3, 0.15, r.chance(0.6) ? HONEY : PALE); g.glow(0, 1.7, 0.9, HONEY, 12, 8);
   },
   'kyth-shop'(d, _f, S) {

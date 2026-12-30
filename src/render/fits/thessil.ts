@@ -22,19 +22,19 @@ function fern(d: Draw, x: number, z: number, h: number, n = 7) { const { g, r } 
 fits({
   'thessil-lamp'(d, f) {
     const { g, r } = d, h = f.t; plain(d, BARK); g.turned(0, -0.2, 0, [[0.34, 0], [0.17, 0.5], [0.1, 1.4]], 7); for (const s of h > 8 ? [1, -0.65] : [1]) { const q = h * (s > 0 ? 1 : 0.7); plain(d, BARK); g.bend([[0, 0.8, 0], [0.12, q * 0.45, -0.12 * s], [0, q * 0.8, 0], [0, q * 0.96, 0.5 * s], [0, q * 0.9, 1.12 * s]], 0.1, 0.035, 5); gourd(d, 0, q * 0.9, 1.12 * s, 0.32, HONEY); gourd(d, 0.02, q * 0.93, 0.6 * s, 0.17, light[0]!); leaf(d, FRESH); g.egg(0, q * 0.95, 0.4 * s, 0.4, 0.22, 0.5, 6, 3); }
-    leaf(d, LEAF); for (let i = 0; i < 3; i++) g.egg(0, 1.2 + i * 1.3, 0, 0.26, 0.42, 0.26, 6, 3); void r;
+    leaf(d, LEAF); for (let i = 0; i < 2; i++) g.egg(0, 1.3 + i * 1.6, 0, 0.26, 0.5, 0.26, 5, 3); void r;
   },
   'thessil-door'(d) {
     const { g, r } = d, w = 0.68, h = 2.35, c = glowing(d); d.box(0, 0.1, w + 0.3, 0.4, -0.2, 0.1, Skin.Wood, PALE); plain(d, DARK); arch(g, 0, 0, 0.2, w + 0.06, h + 0.06, 8); lamp(d, c, 0.55); arch(g, 0, 0.1, 0.215, w * 0.92, h * 0.94, 8);
     // Two roots for a frame; for a door, a curtain of hanging moss, parted.
     plain(d, PALE); g.bend([[-w - 0.3, 0, 0.3], [-w - 0.08, 1.2, 0.26], [-w * 0.75, h * 0.9, 0.26], [0, h + 0.18, 0.3], [w * 0.75, h * 0.9, 0.26], [w + 0.08, 1.2, 0.26], [w + 0.34, 0, 0.34]], 0.16, 0.12, 6);
     for (let i = 0; i < 6; i++) { const x = ((i + 0.5) / 6 - 0.5) * 1.75 * w, l = (Math.abs(x) < 0.25 ? 0.75 : 1.75) * r.range(0.85, 1.1); plain(d, dim(i % 2 ? LEAF : FRESH, r.range(0.7, 1.1))); g.quad(x - 0.11, h - 0.15, 0.24, x + 0.11, h - 0.15, 0.24, x + 0.07, h - l, 0.26, x - 0.07, h - l, 0.26); }
-    gourd(d, w + 0.5, 2.3, 0.5, 0.17, c); plain(d, BARK); g.rod(w + 0.2, 2.4, 0.2, w + 0.52, 2.32, 0.5, 0.03, 0.02, 3); for (const s of [-1, 1]) fern(d, s * (w + 0.6), 0.35, r.range(0.4, 0.9), 5); leaf(d, LEAF); g.egg(0, h + 0.42, 0.2, 1.1, 0.3, 0.45, 7, 3); g.glow(0, 1.9, 0.8, c, 10, 8);
+    gourd(d, w + 0.5, 2.3, 0.5, 0.17, c); plain(d, BARK); g.rod(w + 0.2, 2.4, 0.2, w + 0.52, 2.32, 0.5, 0.03, 0.02, 3); fern(d, -(w + 0.6), 0.35, r.range(0.4, 0.9), 5); leaf(d, LEAF); g.egg(0, h + 0.42, 0.2, 1.1, 0.3, 0.45, 7, 3); g.glow(0, 1.9, 0.8, c, 10, 8);
   },
   'thessil-shop'(d, _f, S) {
     const { g, r } = d, w = 1.35, c = glowing(d); d.box(0, 0.12, w, 0.46, -0.2, 0.9, Skin.Bark, PALE); d.box(0, 0.24, w + 0.1, 0.56, 0.9, 0.98, Skin.Wood, PALE); lamp(d, c, 0.55); arch(g, 0, 0.98, 0.17, w * 0.96, 1.5, 6); plain(d, DARK); for (const y of [1.42, 1.85]) { g.quad(-w * 0.9, y, 0.3, w * 0.9, y, 0.3, w * 0.9, y - 0.05, 0.3, -w * 0.9, y - 0.05, 0.3); wares(d, 0, y + 0.11, 0.24, w * 0.78, 0.02, 4, GOODS, 0.12); }
     plain(d, PALE); g.bend([[-w, 0.9, 0.2], [-w * 1.02, 1.7, 0.24], [-w * 0.6, 2.5, 0.26], [0, 2.72, 0.28], [w * 0.6, 2.5, 0.26], [w * 1.02, 1.7, 0.24], [w, 0.9, 0.2]], 0.11, 0.11, 5); wares(d, 0, 1.1, 0.45, w * 0.86, 0.22, 8, GOODS, 0.14);
-    const k = r.pick(CLOTH); cloth(d, k, r.chance(0.5) ? k : [0.62, 0.56, 0.4], 0.34); g.quad(-w - 0.25, 2.72, 0.22, w + 0.25, 2.72, 0.22, w * 0.86, 2.18, 1.45, -w * 0.86, 2.18, 1.45); for (let i = 0; i < 3; i++) { leaf(d, i % 2 ? LEAF : FRESH); g.egg(-w + i * w, 2.85, 0.3, 0.62, 0.24, 0.36, 5, 3); } gourd(d, -w * 0.7, 2.25, 1.2, 0.15, c); gourd(d, w * 0.7, 2.25, 1.2, 0.15, light[0]!);
+    const k = r.pick(CLOTH); cloth(d, k, r.chance(0.5) ? k : [0.62, 0.56, 0.4], 0.34); g.quad(-w - 0.25, 2.72, 0.22, w + 0.25, 2.72, 0.22, w * 0.86, 2.18, 1.45, -w * 0.86, 2.18, 1.45); for (const s of [-1, 1]) { leaf(d, s > 0 ? LEAF : FRESH); g.egg(s * w * 0.55, 2.85, 0.3, 0.9, 0.26, 0.36, 5, 3); } gourd(d, w * 0.7, 2.25, 1.2, 0.15, light[0]!);
     if (r.chance(0.45)) { g.use(Mat.Painted, dim(BARK, 1.2), [0.75, 0.68, 0.45], 1.6); g.sign(0, 3.3, 0.5, 1.25, 0.16, r.pick(S.shops).cell); } g.glow(0, 1.9, 1, c, 14, 9);
   },
   'thessil-stall'(d) {

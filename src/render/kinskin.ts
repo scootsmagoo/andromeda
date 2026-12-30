@@ -57,7 +57,7 @@ void kinSkin(int sk, float seed, float y, float u, vec2 fw, float fp, float dist
     gN = normalize(N + (T * c.x + up * c.y) * (kind < 0.5 ? 1.3 : -0.9) * inside * show * (1.0 - smoothstep(0.1, 0.3, k)) + (T * (d2.g - 0.5) + up * (d2.b - 0.5)) * 0.2 * near); gRo = mix(0.55, kind > 0.5 && kind < 1.5 ? 0.12 : 0.6, inside);
     // Honey light: behind the amber all night, and the sun through it by day.
     float glow = kind < 0.5 ? 0.05 : kind < 1.5 ? 0.45 + 0.75 * dome : 0.12, lit = kind < 1.5 ? 1.0 : step(0.5, b); float hum = 0.9 + 0.1 * sin(uClock * 0.8 + b * 40.0); if (kind > 0.5 && kind < 1.5) glow *= 0.1 + 1.1 * step(0.56, b);
-    gEmit = amber * mix(0.17, glow * lit * hum, show) * mix(0.0, 1.0, max(inside, 1.0 - show)) * night * (under ? 1.2 : top ? 0.22 : 0.95) * mix(1.0, 0.5, smoothstep(300.0, 2500.0, dist)); gEmit += wax * vec3(1.0, 0.5, 0.15) * 0.04 * night + amber * gDay * (0.012 + 0.03 * pow(1.0 - facing, 2.0)) * inside * step(0.5, kind); return;
+    gEmit = amber * mix(0.12, glow * lit * hum, show) * mix(0.0, 1.0, max(inside, 1.0 - show)) * night * (under ? 1.2 : top ? 0.22 : 0.95) * mix(1.0, 0.5, smoothstep(300.0, 2500.0, dist)); gEmit += wax * vec3(1.0, 0.5, 0.15) * 0.04 * night + amber * gDay * (0.012 + 0.03 * pow(1.0 - facing, 2.0)) * inside * step(0.5, kind); return;
   }
   if (sk == 42) {
     // Living wood: deep furrows, moss toward the foot, windows where branches used to be.

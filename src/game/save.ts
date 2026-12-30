@@ -1,8 +1,8 @@
 import { mendStable } from '../universe/beasts';
 import { freshPurse, type Purse } from './dealings';
-import { freshLaw } from './law';
+import type { LawSave } from './law';
 import type { Ledger } from '../universe/wreck';
-import { freshKin } from '../universe/enclave-life';
+import { BOOSTS, type KinSave } from '../universe/enclave-life';
 import type { Ending } from '../universe/saga';
 import type { Quality } from '../render/pipeline';
 
@@ -52,13 +52,28 @@ const KEY = 'andromeda.save';
 
 const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], pins: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
 
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x), thing = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+/** The entries of a saved table that are still what they should be. */
+const sound = <T extends object>(t: unknown, ok: (v: unknown, k: string) => boolean): T => Object.fromEntries(Object.entries(thing(t) ? t : {}).filter(([k, v]) => ok(v, k))) as T;
+/** Warrants, from a save of any age or in any state. What cannot be read is forgiven. */
+export function mendLaw(raw: unknown): LawSave {
+  const r = thing(raw) ? raw : {}, w = sound<LawSave['warrants']>(r.warrants, (v) => thing(v) && num(v.owed)), h = r.held;
+  for (const k in w) { const v = w[k]!; w[k] = { ...v, name: typeof v.name === 'string' ? v.name : 'this town', fine: num(v.fine) ? v.fine : 0, what: sound(v.what, num), at: num(v.at) ? v.at : 0 }; }
+  return { warrants: w, held: thing(h) && typeof h.town === 'string' && Array.isArray(h.arms) ? { town: h.town, name: typeof h.name === 'string' ? h.name : 'this town', arms: h.arms.filter((a) => typeof a === 'string') } : null, served: num(r.served) ? r.served : 0, ...(num(r.purse) && { purse: r.purse }) };
+}
+/** The same for what the peoples remember. */
+export function mendKin(raw: unknown): KinSave {
+  const r = thing(raw) ? raw : {};
+  return { mind: sound(r.mind, num), boosts: sound(r.boosts, (v, k) => num(v) && k in BOOSTS), plots: sound(r.plots, (v) => thing(v) && typeof v.k === 'string' && num(v.t)), lost: sound(r.lost, num), said: sound(r.said, Array.isArray), last: sound(r.last, num) };
+}
+
 /** Progress lives in this browser. Storage can be missing or blocked, so every access is guarded. */
 export function loadSave(): SaveData {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: { ...freshLaw(), ...raw.purse?.law }, ...(raw.purse?.kin && { kin: { ...freshKin(), ...raw.purse.kin } }) } };
+      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: mendLaw(raw.purse?.law), ...(raw.purse?.kin && { kin: mendKin(raw.purse.kin) }) } };
     }
   } catch {
     // Fall through to a new game.

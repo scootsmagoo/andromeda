@@ -250,7 +250,7 @@ void soup() {
   else if (m == 25) {
     // Rises, spreads and is gone.
     vec2 q = vec2((vST.x - 0.5) * (1.3 - 0.5 * vST.y) + 0.12 * sin(vST.y * 5.0 - uClock * 0.9 + k), vST.y); float n = texture2D(uDetail, vec2(q.x * 0.9 + k, q.y * 0.55 - uClock * 0.16)).r * 0.6 + texture2D(uDetail, vec2(q.x * 2.1, q.y * 1.3 - uClock * 0.3) + k).a * 0.4;
-    float body = smoothstep(0.42, 0.62, n) * smoothstep(0.5, 0.12, abs(q.x)) * smoothstep(0.0, 0.12, q.y) * smoothstep(1.0, 0.3, q.y); if (speck > body * 0.6) discard;
+    float body = smoothstep(0.42, 0.62, n) * smoothstep(0.5, 0.12, abs(q.x)) * smoothstep(0.0, 0.12, q.y) * smoothstep(1.0, 0.3, q.y); if (body < 0.4 + 0.45 * speck) discard;
     sAlb = vec3(0.7) * a; sRo = 1.0; sEmit = a * (uSunE * max(dot(up, uSunV), 0.0) * 0.03 + street * 0.14); return;
   }
   if (m < 2 || m == 20 || m == 23 || m == 7 || m == 8 || m == 11) sEmit += sAlb * street * (m > 7 ? 0.1 : 0.2);

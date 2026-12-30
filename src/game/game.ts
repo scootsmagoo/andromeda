@@ -954,7 +954,7 @@ export class Game {
     return out;
   }
   private steerBy(dt: number) {
-    const w = this.walker, b = this.mode === 'foot' && !this.cabin.inside && !this.field.inside && w?.on.body && !this.hidden && !this.way.mini.on && !this.homes.building ? w.on.body : null;
+    const w = this.walker, b = this.mode === 'foot' && !this.cabin.inside && !this.field.inside && w?.on.body && !this.hidden && (!this.way.mini.on || this.way.wild) && !this.homes.building ? w.on.body : null;
     if (!b) return this.compass.update(dt, 0, null);
     const up = b.toLocal(this.focus(), V()).normalize(), north = V().set(0, 1, 0).addScaledVector(up, -up.y).normalize(), east = north.clone().cross(up), look = V().set(0, 0, -1).applyQuaternion(this.camQuat).applyQuaternion(b.quat.clone().invert());
     this.compass.update(dt, Math.atan2(look.dot(east), look.dot(north)), () => this.bearings());
@@ -1423,7 +1423,7 @@ export class Game {
     const i = this.input;
     if (i.pressed('KeyI')) return this.openTown();
     // On foot in town, this is the only map there is.
-    if (i.pressed('KeyM')) { if (this.mode === 'foot' && this.way.mini.on) return this.openTown(); this.openMap(); }
+    if (i.pressed('KeyM')) { if (this.mode === 'foot' && this.way.mini.on && !this.way.wild) return this.openTown(); this.openMap(); }
     if (i.pressed('KeyN')) this.openDesk('places');
     if (i.pressed('KeyB')) this.openDesk('work');
     if (i.pressed('KeyO')) this.openDesk('journal');

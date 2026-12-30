@@ -30,6 +30,8 @@ export class Yard {
   solid(x: number, z: number, r: number, hx: number, hz: number, h: number, o: { top?: boolean; y?: number; id?: string } = {}) { const g = o.y ?? this.ground(x, z); this.S.box({ x, z, r, hx, hz, y0: o.y === undefined ? g - 3 : g, y1: g + h, top: o.top ?? true, id: o.id }); }
   /** In the axes of a thing that stands at `p`. */
   part(p: { x: number; z: number; r: number }, u: number, v: number, turn: number, hx: number, hz: number, y0: number, y1: number, top = false) { const [x, z] = outOf(p, u, v); this.S.box({ x, z, r: p.r + turn, hx, hz, y0, y1, top }); }
+  /** Something round, near enough: three boxes across one another. */
+  round(x: number, z: number, R: number, y0: number, y1: number, top = true) { for (const [a, b] of [[0.95, 0.5], [0.5, 0.95], [0.77, 0.77]] as const) this.S.box({ x, z, r: 0, hx: R * a, hz: R * b, y0, y1, top }); }
   lamp(x: number, y: number, z: number, o: { c?: Rgb; p?: number; r?: number; far?: boolean; s?: number; k?: number } = {}) { const c = o.c ?? this.L.light; this.lamps.push({ x, y, z, c, p: o.p ?? 5, r: o.r ?? 11, far: o.far ?? true }); this.sparks.push({ x, y, z, s: o.s ?? 0.9, c: [c[0] * 1.5, c[1] * 1.5, c[2] * 1.5], k: o.k ?? 0 }); }
   prop(k: PropKind, x: number, z: number, r: number, n = 0) { const p: Prop = { k, x, z, r, n, seed: this.rng.seed() }; this.props.push(p); solidify(this.S, p, this.ground); return p; }
   spot(name: string, x: number, z: number, r = 0, y = this.ground(x, z)) { (this.spots[name] ??= []).push({ x, y, z, r }); }
@@ -93,7 +95,7 @@ export class Yard {
   }
   rock(x: number, z: number, r: number, col: Rgb = this.L.rock, tall = 0.8) {
     const { k, rng } = this, y = this.ground(x, z), n = 7, ph = rng.range(0, 9), rings = [0, 0.35, 0.75, 1].map((t) => Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU + ph, q = r * [1, 1.08, 0.78, 0.3][Math.round(t * 3)]! * (1 + 0.2 * Math.sin(i * 2.6 + ph + t)); return [x + Math.cos(a) * q, y - 0.4 + t * (r * tall * 2 + 0.4) * (1 + 0.1 * Math.sin(i + ph)), z + Math.sin(a) * q] as P3; }));
-    k.mat(col, K.leaf, ph).loft(rings, { crease: 0.3, caps: true }); this.solid(x, z, ph, r * 0.8, r * 0.8, r * tall * 1.9);
+    k.mat(col, K.leaf, ph).loft(rings, { crease: 0.3, caps: true }); { const g = this.ground(x, z); this.round(x, z, r * 0.98, g - 3, g + r * tall * 1.35); this.solid(x, z, ph, r * 0.7, r * 0.7, r * tall * 1.9); }
   }
   /** Cloth strung between two points, with little flags on it. */
   flags(a: P3, b: P3, col: readonly Rgb[], sag = 0.7, n = 14) {
@@ -101,7 +103,7 @@ export class Yard {
     for (let i = 0; i < n; i++) { const u = p(i / n), v = p((i + 1) / n), m = p((i + 0.5) / n); k.mat([0.3, 0.27, 0.22]).rod(u, v, 0.012, 3); k.mat(col[i % col.length]!, K.leaf, i); k.quad([m[0] - dx * 0.16, m[1] - 0.42, m[2] - dz * 0.16], [m[0] + dx * 0.16, m[1] - 0.4, m[2] + dz * 0.16], [m[0] + dx * 0.16, m[1], m[2] + dz * 0.16], [m[0] - dx * 0.16, m[1], m[2] - dz * 0.16]); }
   }
   /** A lit pane in its frame, on whatever wall faces +z here. */
-  window(x: number, y: number, z: number, w: number, h: number, c: Rgb = this.L.light, frame: Rgb = this.L.dark, power = 1.5) { const { k } = this; k.mat(frame, K.metal, 1).box(x, y - 0.07, z, w + 0.16, h + 0.14, 0.09, 0.015); k.glow(c, power).box(x, y, z + 0.03, w, h, 0.05); k.mat(frame).box(x, y, z + 0.07, 0.05, h, 0.03); k.box(x, y + h * 0.5, z + 0.07, w, 0.05, 0.03); }
+  window(x: number, y: number, z: number, w: number, h: number, c: Rgb = this.L.light, frame: Rgb = this.L.dark, power = 1.5) { const { k } = this; k.mat(frame, K.metal, 1).box(x, y - 0.07, z, w + 0.16, h + 0.14, 0.09, 0.015); k.glow(c, power).box(x, y, z + 0.03, w, h, 0.05); k.mat(frame).box(x, y, z + 0.07, 0.05, h, 0.03); k.box(x, y + h * 0.5, z + 0.07, w, 0.05, 0.03); if (power >= 1.5 && this.sparks.length < 70) { const [px, py, pz] = k.place(x, y + h * 0.5, z + 0.2); this.sparks.push({ x: px, y: py, z: pz, s: 1 + w * 0.7, c: [c[0] * 0.32, c[1] * 0.32, c[2] * 0.32], k: 0 }); } }
   door(x: number, y: number, z: number, col: Rgb, w = 0.95, h = 2.05) { const { k, L } = this; k.mat(L.dark, K.metal, 1).box(x, y, z, w + 0.2, h + 0.1, 0.1, 0.02); k.mat(col, K.leaf, 4).box(x, y + 0.03, z + 0.03, w, h, 0.09, 0.02); k.mat(L.steel).ball(x + w * 0.36, y + h * 0.48, z + 0.12, 0.04, 6); }
   /** Glass hoops on a low wall, with things growing inside and a way through from end to end. Sealed at the ends where there is no air. */
   hoops(x: number, z: number, r: number, hx: number, hz: number, plant: 'greens' | 'lamps' | 'tall' = 'greens') {
@@ -181,7 +183,10 @@ export function cottage(y: Yard, x: number, z: number, r: number, who: PeopleId 
     }
     step();
   }, top);
-  const box = who === 'ithiri' ? 0.7 : who === 'nuumi' || (who && !y.sky.air) ? 0.9 : who === 'veshi' ? 0.88 : 1; y.S.box({ x, z, r, hx: W * box, hz: D * box, y0: lo - 2, y1: top + hard, top: true });
+  const box = who === 'ithiri' ? 0.7 : who === 'nuumi' || (who && !y.sky.air) ? 0.9 : who === 'veshi' ? 0.88 : 1; if (y.sky.air) y.S.box({ x, z, r, hx: W * box, hz: D * box, y0: lo - 2, y1: top + (who ? hard : 2.6), top: true });
+  else { y.round(x, z, W * 1.03, lo - 2, top + 1.3); for (const [a, q] of [[0.3, 0.98], [0.55, 0.9], [0.8, 0.76], [1, 0.45]] as const) y.round(x, z, W * q, top + 1, top + 1.15 + W * 0.72 * a); y.part({ x, z, r }, -W * 0.95 - 0.5, -0.75, 0, 0.32, 0.7, lo - 2, top + 1.45); }
+  // Eaves reach out over whoever stands at the wall: heads and jetpacks find them, and so does an eye that hangs back. Half width, half depth, underside, top.
+  const eaves: (readonly [number, number, number, number])[] = !y.sky.air ? [] : !who ? [[1.16, 1.12, 2.2, 2.75], [0.85, 1.12, 2.7, 3.3], [0.5, 1.12, 3.1, 3.9], [0.2, 1.12, 3.6, 4.3]] : who === 'veshi' ? [[1.22, 1.24, 2.75, 3.25], [0.8, 1.24, 3, 3.7], [0.35, 1.24, 3.4, 4.3]] : who === 'nuumi' ? [[1.4, 1.4, 2.2, 3], [1, 1, 2.9, 3.7]] : who === 'korrum' ? [[1.02, 1.02, 2.2, 2.6]] : []; for (const [u, v, a, b] of eaves) y.S.box({ x, z, r, hx: W * u, hz: (who === 'nuumi' ? W : D) * v, y0: top + a, y1: top + b, top: true });
   if (y.sky.air && who === 'veshi') y.S.slab({ x, z, r, hx: W, hz: D * 1.3, y: top + 0.7 }); if (!y.sky.air) y.part({ x, z, r }, 0, D + 0.6, 0, 0.9, 0.8, lo - 2, top + 2.3);
   eave(2.5); y.plot(x, z, W + 2); return Math.max(W, D);
 }

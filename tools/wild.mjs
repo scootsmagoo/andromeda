@@ -5,6 +5,7 @@
 //   moves              every way of attacking: how long the warning is, what it does to somebody standing still, and to somebody who steps aside
 //   solid              the player, by the keys, into every body plan; the ship on top of one; a burrower and the rover
 //   death              a pack against somebody who does nothing about it; and somebody who shoots back
+//   young              coming at gentle ones that have a small one with them, slowly, quickly, and without stopping
 //   cost               milliseconds a frame with nobody about, and with sixty angry ones
 //   pics [name ...]    pictures: ram, warn, charge, stalk, pin, den, tumble
 import { play } from './lib/play.mjs';
@@ -62,7 +63,7 @@ export default async (page, shot, base, args) => {
       const out = { hull: F(R().save.hull), slow: F(s.vel.length()), high: F(high), drops }; R().save.hull = 1; return out; }, [ghost, v]);
       ok(`a hopper at ${v} costs next to nothing`, got.nothing.hull - got.hopper.hull < 0.08); }
   }
-  const setup = async () => { if (!(await go('site', () => !!window.S))) await go('outside', () => outside()); await go('home', () => { if (G.mount) G.dismount(); clear(); if (!window.LANE) { const keep = R().sim.pos.clone(); R().sim.pos.copy(G.walker.pos); window.LANE = lane(); R().sim.pos.copy(keep); } return F(LANE.bump); }); };
+  const setup = async () => { if (!(await go('site', () => !!window.S))) await go('outside', () => outside()); await go('home', async () => { if (G.mount) G.dismount(); if (G.mode !== 'foot') { /* carried back to the ship */ await until(() => G.flight.mode === 'landed' && G.mode === 'ship', 20); await tap('KeyE'); await until(() => G.mode === 'foot', 12); } clear(); if (!window.LANE) { const keep = R().sim.pos.clone(); R().sim.pos.copy(G.walker.pos); window.LANE = lane(); R().sim.pos.copy(keep); } return F(LANE.bump); }); };
   await page.evaluate(() => {
     /** A nature of our own, near enough what the game would deal. */
     window.manner = async (kind, o = {}) => { const T = await import('/src/universe/temperament.ts'); const arche = o.arche ?? 'cat', size = o.size ?? SIZES[arche]; let n = null; for (let s = 1; s < 4000 && !(n?.kind === kind); s++) n = T.natureOf(s, { arche, size, hunts: o.hunts ?? 0, lush: true }, o.danger ?? 'wild'); n = { ...n, kind, ...(o.nature ?? {}) }; return n; };
@@ -101,6 +102,14 @@ export default async (page, shot, base, args) => {
       ok(`${move}: gives warning and hurts`, !!r && r.standing?.hurt > 0 && r.standing.warn >= 0.4); ok(`${move}: can be stepped round`, !!r && r.dodging?.hurt / Math.max(1, r.dodging?.winds) < 0.75 * r.standing?.hurt / Math.max(1, r.standing?.winds));
     }
   }
+  // Gentle ones with a small one among them: nothing for whoever is slow, a warning for whoever is not, and only then a charge.
+  if (want('young')) {
+    await setup(); const r = await go('young', async () => {
+      const out = {}; for (const how of ['slow', 'stop', 'on']) { const h = await meet('docile', 26, { arche: 'heavy', n: 3 }); if (!h) return null; const y = h.list[1]; y.s = h.owner.spec.size * 0.45; y.grown = undefined; const minds = []; let hurt = 0, was = 160; const look = () => { const m = brain(h)?.mind ?? 'calm'; if (minds.at(-1) !== m) minds.push(m); const k = G.armed.kit, now = k.hull + k.shield; if (now < was - 0.5) hurt += was - now; was = now; if (now < 70) { k.hull = 100; k.shield = 60; was = 160; } }; let said = '';
+        for (let t = 0; t < 16 && h.list.length; t += 0.1) { if (!G.walker.dazed) { face(y.p); G.walker.pitch = 0; } const m = brain(h)?.mind; if (m === 'warn' && !said) { said = toasts().at(-1); window.SEEN = true; } const go1 = y.p.distanceTo(G.walker.pos) > 2 && !(how === 'stop' && said) && brain(h)?.mind !== 'fight'; G.input.fake('ShiftLeft', how !== 'slow'); G.walker.brisk = how === 'slow' ? 0.25 : 1; G.input.fake('KeyW', go1); await run(0.1, 1 / 30, look); } G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); G.walker.brisk = 1; out[how] = { minds: minds.join('>'), hurt: F(hurt, 0), said }; }
+      return out; });
+    ok('slowly is all right', r?.slow?.hurt === 0); ok('quickly gets a warning', !!r?.stop?.said && r.stop.hurt === 0); ok('and going on gets more than that', r?.on?.hurt > 0 && /warn>fight/.test(r.on.minds));
+  }
   if (want('solid')) {
     await setup();
     for (const a of ['dainty', 'heavy', 'colossus', 'stilt', 'cat', 'biped', 'ostrich', 'sprawler', 'dome']) {
@@ -119,11 +128,13 @@ export default async (page, shot, base, args) => {
     const r = await go('cost', async () => { const time = async (n) => { let t = 0; for (let i = 0; i < n; i++) { const a = performance.now(); G.field.update(1 / 60); life().update(1 / 60, G.time, G.focus()); t += performance.now() - a; } return F(t / n, 3); }; clear(); await run(0.5); await time(100); const none = await time(300); await meet('predator', 25, { arche: 'cat', n: 60, hunts: 2.6 }); G.armed.kit.safe = true; await time(100); const many = await time(300); G.armed.kit.safe = false; return { none, many }; }); ok('sixty angry ones cost under 2 ms', r.many - r.none < 2);
   }
   if (part.split(',').includes('pics')) {
-    await setup(); const names = more.length ? more : ['warn', 'charge', 'stalk', 'pin', 'den', 'ram', 'tumble'];
+    await setup(); const names = more.length ? more : ['guard', 'warn', 'charge', 'stalk', 'pin', 'den', 'ram', 'tumble'];
     const cam = (d, side, h, at) => page.evaluate(([d, side, h, at]) => { void [d, side, h, at]; }, [d, side, h, at]); void cam;
     await page.evaluate(() => { window.GROW = true; });
     for (const n of names) { const r = await go(n, async (n) => {
+      const b = G.near.body; hour(b, LANE.p, 0.6); await run(0.5);
       if (n === 'warn') { await meet('territorial', 13, { arche: 'sprawler', n: 2, size: 1.7 }); await run(2.4); const w = life().close[0]?.w; if (w) face(w.p); }
+      if (n === 'guard') { const h = await meet('docile', 14, { arche: 'heavy', n: 3 }); h.list[1].s = h.owner.spec.size * 0.45; G.input.fake('ShiftLeft', true); G.input.fake('KeyW', true); await until(() => { face(h.list[1].p); G.walker.pitch = 0; return brain(h)?.mind === 'warn'; }, 8); G.input.fake('ShiftLeft', false); G.input.fake('KeyW', false); await run(1.6); face(h.list[1].p); }
       if (n === 'charge') { const h = await meet('defensive', 15, { arche: 'heavy', nature: { moves: ['charge'] } }); h.wrath = 12; await until(() => { h.wrath = 12; return brain(h)?.acts.get(h.list[0])?.ph === 'go'; }, 14); await run(0.3); await run(0.1); face(h.list[0].p); }
       if (n === 'stalk') { const h = await meet('predator', 24, { arche: 'cat', n: 4, hunts: 2.6 }); await run(5); face(h.list[0].p); }
       if (n === 'pin') { const h = await meet('predator', 8, { arche: 'cat', hunts: 2.6, third: true, nature: { moves: ['pounce'] } }); G.save.third = true; for (let i = 0; i < 400 && !layer().pin; i++) await run(1 / 30); await run(0.5); void h; }

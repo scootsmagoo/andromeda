@@ -12,10 +12,14 @@ export interface Blip { kind: BlipKind; x: number; y: number; z: number; edge: b
 /** A settlement without streets: where it stands and what is in it. */
 export interface Hamlet { at: V3; x: V3; z: V3; size: number; built: readonly House[]; ready(h: House): boolean; stamp: string }
 
+/** Open country, where there is neither town nor colony: see game/countrymap.ts. */
+export interface Land { draw(c: CanvasRenderingContext2D, lens: Lens, W: number, k: number): void }
+
 /** Everything the round map shows, filled in by game/wayfind.ts and read here. Nothing in it is made anew from frame to frame. */
 export class Chart {
   atlas: Atlas | null = null;
   hamlet: Hamlet | null = null;
+  land: Land | null = null;
   /** Public transport round here, and the time it runs to. */
   nets: readonly Net[] = [];
   time = 0;
@@ -132,6 +136,7 @@ export class MiniMap {
     c.save();
     c.beginPath(); c.arc(m, m, R, 0, 6.2832); c.clip();
     if (q.atlas) q.atlas.draw(c, lens, W, W);
+    else if (q.land) q.land.draw(c, lens, W, k);
     else { c.fillStyle = '#262c2a'; c.fillRect(0, 0, W, W); }
     if (q.hamlet) this.village(q.hamlet);
     if (q.atlas) { const r = Math.hypot(q.me.x, q.me.y, q.me.z); drawLines(c, lens, q.atlas.L, q.nets, r, k, 2.4, q.time); drawStops(c, lens, q.atlas.L, q.nets, r, k, q.span > 500 ? 2.6 : 3.6); }

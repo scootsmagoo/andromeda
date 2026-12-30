@@ -27,7 +27,7 @@ export const MOVES: Record<MoveName, Move> = {
   pounce: { wind: 0.7, go: 0.75, spent: 1.3, from: 8.5, reach: 0.6, hurt: 16, shove: 2, pace: 0, say: 'About to leap' },
   sweep: { wind: 0.7, go: 0.42, spent: 1, from: 3.2, reach: 1.1, hurt: 22, shove: 8.5, pace: 0, say: 'Swinging its tail' },
   stomp: { wind: 0.95, go: 0.3, spent: 1.4, from: 3.4, reach: 1.3, hurt: 36, shove: 7, pace: 0, say: 'Rearing up' },
-  kick: { wind: 0.45, go: 0.25, spent: 0.9, from: 2.1, reach: 0.6, hurt: 15, shove: 8, pace: 3, say: 'Kicking' },
+  kick: { wind: 0.6, go: 0.3, spent: 0.9, from: 2.1, reach: 0.6, hurt: 15, shove: 8, pace: 3, say: 'Kicking' },
   spit: { wind: 0.75, go: 0.25, spent: 1.2, from: 17, reach: 1.1, hurt: 11, shove: 0.6, pace: 0, say: 'Spitting' },
   dive: { wind: 1.1, go: 2.2, spent: 5, from: 60, reach: 1.2, hurt: 16, shove: 7, pace: 0, say: 'Diving' },
 };
@@ -77,7 +77,7 @@ export const swoops = (seed: number, size: number, danger: Danger) => danger !==
 export function words(n: Nature): string {
   const dark = n.night ? ' at night' : '';
   switch (n.kind) {
-    case 'docile': return 'Docile. Does not attack unless you hurt it.';
+    case 'docile': return 'Docile. Does not attack unless you hurt it or rush at its young.';
     case 'skittish': return 'Skittish. Runs away if you come close.';
     case 'defensive': return `Defensive. Warns you first, and attacks if you come within ${n.strike} m.`;
     case 'territorial': return `Territorial. Attacks${dark} if you come within ${n.strike} m.`;
@@ -119,6 +119,15 @@ export function decide(n: Nature, s: Sense, was: Mind): Mind {
     case 'predator': return !on ? 'calm' : s.d < (go ? 60 : n.strike) ? 'fight' : s.d < (was === 'stalk' ? 95 : 70) ? 'stalk' : 'calm';
     case 'ambusher': return !on ? 'calm' : s.d < (go ? 26 : n.strike) ? 'fight' : s.d < 60 ? 'lurk' : 'calm';
   }
+}
+
+/** How close to a young one a gentle animal lets somebody come at a run, and at what distance it stops asking. Whoever goes slowly is let through. */
+export const guardAt = (size: number) => 3.2 + size * 1.8;
+/** What a gentle one makes of somebody that near to its young: `v` metres a second, `d` metres off, `t` seconds since it first said so. */
+export function guards(size: number, d: number, v: number, was: Mind, t: number): Mind | null {
+  const r = guardAt(size); if (was === 'fight') return d < r * 2.6 && t < 7 ? 'fight' : null;
+  if (was === 'warn') return d > r * 1.8 || (v < 1.4 && t > 5) ? null : d < r * 0.55 && t > 2.2 && v > 1.4 ? 'fight' : 'warn';
+  return d < r && v > 2.4 ? 'warn' : null;
 }
 
 // ---- Weight

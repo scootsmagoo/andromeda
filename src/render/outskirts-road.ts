@@ -37,7 +37,7 @@ export function roadMaterial(body: PlanetBody, detail: THREE.Texture, dim: { val
         else {
           // Dirt: the ground it runs over, packed, dusty in the middle and pressed smooth where the wheels go.
           float wheel = exp(-pow((ax - hw * 0.44) / 0.42, 2.0)) * (0.65 + 0.35 * n2);
-          vec3 dirt = mix(soil, vec3(lum) * vec3(1.06, 1.0, 0.9), 0.35) * (0.86 + 0.5 * (n1 - 0.5) + 0.3 * (n0 - 0.5) * fine); dirt = mix(dirt * 1.12, dirt * 0.68, wheel);
+          vec3 dirt = mix(soil, vec3(lum) * vec3(1.06, 1.0, 0.9), 0.4) * (0.76 + 0.5 * (n1 - 0.5) + 0.3 * (n0 - 0.5) * fine); dirt = mix(dirt * 1.08, dirt * 0.52, wheel);
           vec3 tar = vec3(0.075, 0.077, 0.082) * (0.8 + 0.5 * n1 + 0.35 * (n0 - 0.5) * fine); tar = mix(tar, soil * 0.75, clamp(smoothstep(hw - 1.1, hw + 0.1, ax + (n1 - 0.5) * 1.5) + smoothstep(0.66, 0.8, n2 * 0.6 + n1 * 0.4) * 0.6 * (1.0 - wheel), 0.0, 1.0)); tar *= 1.0 - 0.22 * wheel;
           float dash = step(fract(s / 12.0), 0.42) * (1.0 - smoothstep(0.07, 0.1, ax)), edge = 1.0 - smoothstep(0.06, 0.09, abs(ax - hw + 0.55)), paint = max(dash, edge) * smoothstep(0.34, 0.52, n0 * 0.5 + n1 * 0.5 + 0.08) * (1.0 - smoothstep(140.0, 420.0, vd));
           tar = mix(tar, vec3(0.55, 0.5, 0.38), paint * 0.8);

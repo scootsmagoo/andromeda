@@ -18,8 +18,8 @@ import { LotPlace, nameOf, type Host } from './outskirts-lot';
 
 type V3 = THREE.Vector3;
 const a = V(), b = V(), q1 = new THREE.Quaternion();
-const NOTE: Partial<Record<Lot['kind'], string>> = { icerig: 'A rig drilling for old ice', tubes: 'A town in a lava tube', harvester: 'A helium harvester at work', landing: 'Where somebody stood first', driver: 'A mass driver, abandoned but willing', crystals: 'A crystal forest', dunes: 'Dunes that sing', waves: 'A sea that stopped' };
-abstract class Wonder extends LotPlace {
+const NOTE: Partial<Record<Lot['kind'], string>> = { icerig: 'A rig drilling for old ice', tubes: 'A town in a lava tube', harvester: 'A helium harvester at work', landing: 'Where somebody stood first', driver: 'A mass driver, abandoned but willing', crystals: 'A crystal forest', dunes: 'Dunes that sing', waves: 'A sea that stopped', leap: 'A course for people who weigh next to nothing', jets: 'A sea coming out through the ice', strike: 'A crater nobody has mapped yet' };
+export abstract class Wonder extends LotPlace {
   protected override get note() { return NOTE[this.lot.kind] ?? this.lot.hint; }
   /** Somebody to talk to: a few lines, and whatever else is offered. */
   protected person(s: Soul | null, key: string, title: string, hello: readonly string[], ask: readonly (readonly [string, string])[], more: () => { label: string; note?: string; off?: string; pick(): void }[] = () => []) {
@@ -95,7 +95,7 @@ export class Crystals extends Wonder {
 type OpenTwinkle = (g: import('../../render/stationkit').Glints, k: number) => void;
 
 /** Whatever has its own shape of ground: feet and wheels go by it, and so does the eye. */
-abstract class Raised extends Wonder {
+export abstract class Raised extends Wonder {
   protected relief: Relief | null = null;
   protected raise(r: Relief, cell: number) { this.relief = r; const it = swell(this.seat, this.body, this.ground, r, cell), on = () => { const n = it.next(); if (!n.done) { this.soon(on); return; } const m = new THREE.Mesh(n.value, this.body.earth!); m.position.copy(this.seat.origin); m.receiveShadow = m.castShadow = true; this.body.group.add(m); this.bin.push(n.value, { dispose: () => this.body.group.remove(m) }); }; this.later(on); }
   private rise(p: V3) { if (!this.relief) return 0; this.seat.local(p, a); return Math.hypot(a.x, a.z) > this.relief.R ? 0 : this.relief.h(a.x, a.z); }

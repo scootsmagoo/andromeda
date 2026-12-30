@@ -57,9 +57,10 @@ export class Solids {
     }
     return moved ? [x, z] : null;
   }
+  /** A board counts as a hand thick: whoever asks does it in strides of a foot, and an eye would be through it. */
   inside(x: number, y: number, z: number): boolean {
     if (Math.hypot(x, z) > this.reach) return false;
-    for (const b of this.boxes) if (y > b.y0 && y < b.y1) { const [u, v] = inTo(b, x, z); if (Math.abs(u) < b.hx && Math.abs(v) < b.hz) return true; }
+    for (const b of this.boxes) if (y > b.y0 && y < b.y1) { const [u, v] = inTo(b, x, z); if (Math.abs(u) < Math.max(b.hx, 0.16) && Math.abs(v) < Math.max(b.hz, 0.16)) return true; }
     for (const s of this.slabs) { const h = over(s, x, z); if (h !== null && y < h && y > h - 0.3) return true; }
     for (const s of this.lids) { const h = over(s, x, z); if (h !== null && y > h && y < h + 0.3) return true; }
     return false;

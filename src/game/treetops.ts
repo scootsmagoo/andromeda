@@ -4,6 +4,7 @@ import type { PlanetBody } from '../render/planet';
 import type { World } from '../render/world';
 import type { Audio } from './audio';
 import type { Flight } from './flight';
+import { SKY, SkyKnock } from './skyknock';
 import { standing, type Standing, type Thing } from './solids';
 
 /**
@@ -25,7 +26,7 @@ export interface TreetopHooks {
   whole(): number; left(): number; untouchable(): boolean;
   hurt(n: number, at: V3): void;
   /** That was the end of it: `at` and `vel` in planet axes. */
-  lost(what: 'rock' | 'wall', at: V3, vel: V3): void;
+  lost(what: 'rock' | 'wall' | 'beast', at: V3, vel: V3): void;
   touch: number; fatal: number;
 }
 
@@ -40,7 +41,9 @@ export class Treetops {
   /** After the ship has moved from `from`, under its pilot's own hand: world axes in, and the ship put right. True if that was the end of it. */
   fly(from: V3, dt: number): boolean {
     const f = this.h.flight, B = f.attached; this.since += dt;
-    if (!B?.terrain || dt <= 0 || f.clear > 400) return false;
+    if (!B?.terrain || dt <= 0) return false;
+    if (this.beasts(B, dt)) return true;
+    if (f.clear > 400) return false;
     const R = f.perf.radius, end = B.toLocal(f.pos, V()); if (this.high(B, end) > R + 34) return false;
     const S = standing(B), start = B.toLocal(from, V()), vel = V().copy(f.vel).applyQuaternion(q0.copy(B.quat).invert()), way = end.distanceTo(start), N = clamp(Math.ceil(way / Math.max(2, R * 0.3)), 1, 14);
     const list = S.list(b.copy(start).lerp(end, 0.5), R + way / 2 + 3), step = V().copy(end).sub(start).divideScalar(N), p = start; let moved = false;
@@ -71,6 +74,15 @@ export class Treetops {
     if (moved) { f.pos.copy(p).applyQuaternion(B.quat).add(B.pos); f.vel.copy(vel).applyQuaternion(B.quat); }
     return this.h.left() <= 0;
   }
+  /** What was in the air already, and giants with their heads up there. True if that was the end of the ship. */
+  private beasts(B: PlanetBody, dt: number): boolean {
+    if (SKY.body !== B) return false; const f = this.h.flight, p = B.toLocal(f.pos, V()), vel = V().copy(f.vel).applyQuaternion(q0.copy(B.quat).invert()); this.lay(B, p); let moved = false, over = false;
+    const hit = (m: { n: V3; at: V3; deep: number }, mass: number) => { moved = true; n.copy(m.n); const o = b.copy(m.at).addScaledVector(m.n, 1).clone(); if (this.bounce('beast', vel, o, 1, m.deep * mass, p, dt, 0.25 + 0.75 * mass)) over = true; };
+    this.air.touch(B, this.balls, vel, f.perf.radius, dt, (m) => { if (over) return; if (m.mass > 0) { hit(m, m.mass); return; } const v = vel.length(); if (v < 4) return; f.shake = Math.max(f.shake, 0.16 + 0.2 * saturate(v / 90)); this.h.audio.rumble(3, 0.7, 'thud'); this.h.audio.beast('shriek', 0.6, 0.8); this.h.hurt(this.h.whole() * 0.008 * saturate(v / 60), m.at); });
+    for (const w of SKY.blows.splice(0)) { if (over || w.v < 1.5) continue; const o = V().copy(w.n).multiplyScalar(w.v * w.heavy * 1.1); vel.add(o); moved = true; f.shake = Math.max(f.shake, saturate(0.15 + (w.v * w.heavy) / 22)); const cost = this.h.whole() * 0.35 * ((w.v * Math.sqrt(w.heavy)) / this.h.fatal) ** 2; if (cost > 0.5) this.h.hurt(cost, w.at); this.h.audio.rumble(4 + w.v * w.heavy * 0.4, 0.8, 'thud'); }
+    if (moved) { f.pos.copy(p).applyQuaternion(B.quat).add(B.pos); f.vel.copy(vel).applyQuaternion(B.quat); } return over;
+  }
+  private air = new SkyKnock();
   private end(S: Standing) { S.mute = false; return true; }
 
   /** A tree. It loses, and the paint suffers. */
@@ -80,9 +92,9 @@ export class Treetops {
     if (this.since > 0.12) { this.since = 0; this.h.audio.crack(1, t.kind === 'crystal', clamp(t.h / 8, 0.3, 1.6)); }
     if (v > 12) this.h.hurt(this.h.whole() * (0.004 + 0.05 * big) * saturate(v / 90), at);
   }
-  /** Off something that stays where it is, along `n`. True if there is no more ship. */
-  private bounce(what: 'rock' | 'wall', vel: V3, at: V3, r: number, deep: number, p: V3, dt: number): boolean {
-    const f = this.h.flight, closing = Math.max(0, -vel.dot(n)), whole = this.h.whole(), slide = vel.length(), spot = b.copy(at).addScaledVector(n, -r), cost = closing > 6 ? whole * 0.5 * (closing / this.h.fatal) ** 2 : whole * dt * 0.03 * saturate(slide / 40);
+  /** Off something that stays where it is, along `n`; or gives a little, if it is not quite `firm`. True if there is no more ship. */
+  private bounce(what: 'rock' | 'wall' | 'beast', vel: V3, at: V3, r: number, deep: number, p: V3, dt: number, firm = 1): boolean {
+    const f = this.h.flight, closing = Math.max(0, -vel.dot(n)) * firm, whole = this.h.whole(), slide = vel.length(), spot = b.copy(at).addScaledVector(n, -r), cost = closing > 6 ? whole * 0.5 * (closing / this.h.fatal) ** 2 : whole * dt * 0.03 * saturate(slide / 40);
     if (!this.h.untouchable() && (closing >= this.h.fatal || (closing > 6 && this.owed + cost >= this.h.left()))) { this.h.lost(what, spot.clone(), vel); return true; }
     p.addScaledVector(n, Math.min(deep, 1.2)); vel.addScaledVector(n, closing * (closing > this.h.touch ? 1.45 : 1.05) + (closing < 4 ? 0.8 : 0)); vel.multiplyScalar(Math.exp(-dt * 0.9));
     f.shake = Math.max(f.shake, clamp(0.16 + closing / 60, 0, 1)); this.owed += cost;

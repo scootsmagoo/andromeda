@@ -10,7 +10,7 @@ const V = () => new THREE.Vector3();
 const up = V(), me = V(), at = V(), to = V(), fc = V(), t1 = V();
 
 /** How well one of them and the player know each other, for as long as it is about. */
-interface Meeting { nerve: number; bond: number; /** Bluffs left before a fierce one is out of ideas. */ bluffs: number; rush: number; rest: number; fed: number; touched: number; kick: number; gone: number; eat: number; tries: number; tastes: Tastes; stamp: number; said: number; asked: number }
+interface Meeting { nerve: number; bond: number; /** Bluffs left before a fierce one is out of ideas. */ bluffs: number; rush: number; rest: number; fed: number; touched: number; kick: number; /** Seconds since it noticed somebody behind it and lifted a foot, or nought. */ cock: number; gone: number; eat: number; tries: number; tastes: Tastes; stamp: number; said: number; asked: number }
 
 /**
  * Getting near something that has not been asked. It is a game of grandmother's footsteps: go when it eats, stop when it looks, and
@@ -24,7 +24,7 @@ export class Taming {
   constructor(private body: PlanetBody, private world: string, private stable: () => Stable, private on: { mount(w: Wild, bond: number): void; ready(w: Wild): boolean; full(): boolean }) {}
   meeting(w: Wild): Meeting {
     let m = this.book.get(w.key);
-    if (!m) this.book.set(w.key, (m = { nerve: 0, bond: 0, bluffs: w.goes, rush: 0, rest: 2, fed: 0, touched: 0, kick: 0, gone: 0, eat: 0, tries: 0, tastes: tastesOf(specSeed(w), { hunts: w.fierce, world: this.world }), stamp: 0, said: 0, asked: 0 }));
+    if (!m) this.book.set(w.key, (m = { nerve: 0, bond: 0, bluffs: w.goes, rush: 0, rest: 2, fed: 0, touched: 0, kick: 0, cock: 0, gone: 0, eat: 0, tries: 0, tastes: tastesOf(specSeed(w), { hunts: w.fierce, world: this.world }), stamp: 0, said: 0, asked: 0 }));
     return m;
   }
   get bond() { return this.who ? this.meeting(this.who).bond : 0; }
@@ -64,8 +64,12 @@ export class Taming {
     if (m.bluffs > 0 && w.hp > 0.5) { this.bluff(dt, c, w, m, gap, look, shy); return; }
     m.nerve = nerveAfter(m.nerve, dt, { d: gap, shy, speed: this.speed, front, armed, bond: m.bond, jumpy: w.jumpy * scent.k });
     if (w.calm) m.nerve = Math.min(m.nerve, 0.94);
-    // Behind it, and close, and it did not know.
-    if (front < -0.55 && gap < 1.7 && m.kick < 0 && m.bond < 0.75 && m.nerve > 0.22) { m.kick = 5; m.nerve = Math.min(0.9, m.nerve + 0.2); c.shove(V().copy(to).multiplyScalar(6.5).addScaledVector(up, 4.4), 0.7); c.hurt(3); c.audio.steed('stamp', 1, w.size, w.seed); c.audio.steed('snort', 1, w.size, w.seed); c.say('It kicked you', 'Come up from the front, not from behind.'); return; }
+    // Behind it, and close. It says so first: ears back, a stamp, a foot in the air. Whoever is still there a second later has been told.
+    if (m.cock || (front < -0.55 && gap < 1.7 && m.kick < 0 && m.bond < 0.75 && m.nerve > 0.22)) {
+      if (!m.cock) { m.nerve = Math.min(0.9, m.nerve + 0.1); c.audio.steed('stamp', 1, w.size, w.seed); c.audio.steed('snort', 1, w.size, w.seed); if (m.said < 0) { m.said = 6; c.say('It is about to kick', 'Step away from behind it.', true); } }
+      m.cock += dt; const there = front < -0.4 && gap < 1.9; w.hold({ to: fc, speed: 0, look: Math.sign(side || 1) * 1.1, head: 1, crouch: 0.3 });
+      if (m.cock > 1.1 || (!there && m.cock > 0.5)) { m.cock = 0; m.kick = 5; if (there) { m.nerve = Math.min(0.9, m.nerve + 0.1); c.shove(V().copy(to).multiplyScalar(6.5).addScaledVector(up, 4.4), 0.7); c.hurt(3); c.audio.steed('stamp', 1, w.size, w.seed); c.say('It kicked you', 'Come up from the front, not from behind.'); } } return;
+    }
     const mind = mindOf(m.nerve);
     if (mind === 'going') {
       m.gone = this.t + 9; m.nerve = 0.4; m.bond = Math.max(0, m.bond - 0.08); w.bolt(me); c.audio.steed('call', saturate(1.4 - gap / 30), w.size, w.seed);

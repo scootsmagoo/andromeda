@@ -19,6 +19,9 @@ import { CityMap, type MapPlace } from '../ui/citymap';
 import { Atlas } from '../ui/mapink';
 import { Chart, MiniMap } from '../ui/minimap';
 import type { BlipKind } from '../ui/glyphs';
+import { WHEELS } from './countryside';
+import { CountryMap, mapped } from './countrymap';
+import { WORD, type SpotKind } from '../universe/finder';
 import type { Game } from './game';
 
 const V = () => new THREE.Vector3();
@@ -36,6 +39,7 @@ export class Wayfinder {
   /** Where the player asked to be taken, planet axes. */
   way: { body: PlanetBody; pos: THREE.Vector3; name: string } | null = null;
   private atlas: Atlas | null = null;
+  /** Neither in a town nor in a colony of one's own: out in the open, on foot or on wheels. */ wild = false; private country = new CountryMap();
   private streets: Streets | null = null;
   private by: 'foot' | 'car' | 'ship' = 'foot';
   private body: PlanetBody | null = null;
@@ -141,7 +145,9 @@ export class Wayfinder {
     if (Math.abs(f1.dot(dir)) > 0.94) f1.set(0, 1, 0).applyQuaternion(cam).applyQuaternion(turn);
     q.view.x = f1.x; q.view.y = f1.y; q.view.z = f1.z;
     q.storeys = this.by !== 'ship';
-    return this.inTown || !!q.hamlet;
+    this.wild = !this.inTown && !q.hamlet && this.by !== 'ship' && !!b.terrain && !G.field.inside && !G.homes.building && this.high < 400;
+    q.land = this.inTown ? null : this.country; if (this.wild) this.country.update(b, me, q.span);
+    return this.inTown || !!q.hamlet || this.wild;
   }
   private chartOf(L: CityLayout, b: PlanetBody) {
     this.atlas?.dispose();
@@ -153,6 +159,7 @@ export class Wayfinder {
   }
   /** Metres from the middle of the map to its rim: more of them the faster and the higher. */
   private scope() {
+    if (this.wild) return this.by === 'foot' ? 210 + this.speed * 6 : clamp(300 + this.speed * 7, 300, 620);
     if (this.by === 'foot') return this.chart.hamlet ? 95 : this.g.downtown.inside(me, 12) ? 84 : 128 + this.speed * 4;
     if (this.by === 'car') return clamp(150 + this.speed * 3 + this.high * 0.8, 150, 900);
     return this.high ? clamp(330 + this.speed * 0.9 + this.high * 0.75, 330, 2200) : 190;
@@ -169,6 +176,7 @@ export class Wayfinder {
     const home = (p: THREE.Vector3) => b.toLocal(p, f2), near = (p: THREE.Vector3, r: number) => p.distanceTo(me) < r;
     if (!this.inTown) {
       for (const k of G.locals.people?.keepers() ?? []) q.put(k.role, home(k.pos), false, KEEPER_LABEL[k.role].shop);
+      if (this.wild) this.outside(b);
       if (G.flight.mode !== 'fly') q.put('ship', home(G.flight.pos), true, 'Your ship');
       this.party(b);
       return;
@@ -204,6 +212,14 @@ export class Wayfinder {
     }
     for (const c of G.locals.traffic?.contacts ?? []) if (c.hostile && near(home(c.pos), 4000)) q.put('foe', f2, true, c.name, 'Hostile');
     if (this.way) { q.put('way', this.way.pos, true, this.way.name); this.aim(this.way.pos, 1, true); }
+  }
+  /** Farms, hamlets, ruins and whatever else has been noticed out here, and any town within a drive. */
+  private outside(b: PlanetBody) {
+    const G = this.g, q = this.chart, R = b.def.radius, put = (s: { id: string; kind: string; name: string; dir: THREE.Vector3; h: number }) => { f1.copy(s.dir).multiplyScalar(R + s.h); const d = f1.distanceTo(me), seen = G.field.has(s as never, 'seen'); if (d > q.span * 1.3 || (!seen && d > 1500)) return; q.put(s.kind in WORD ? (s.kind as SpotKind) : 'works', f1, false, s.name, WORD[s.kind as SpotKind]?.one ?? ''); };
+    for (let i = this.country.lots.length - 1; i >= 0; i--) { const l = this.country.lots[i]!; if (mapped(l)) put(l); }
+    for (const s of G.field.about) if (!('road' in s)) put(s);
+    const C = G.cars.left; for (let i = 0; i < C.length; i++) if (C[i]!.planet === b) q.put('car', C[i]!.pos, this.by === 'foot' && i === C.length - 1 && C[i]!.pos.distanceTo(me) < 900, 'Your car', 'Where you left it');
+    const T = G.flight.target; if (T?.city && T.body === b) q.put('target', b.toLocal(T.pos, f2), true, T.name);
   }
   /** Contracts and the story, when they lead somewhere on this world. */
   private errands(b: PlanetBody) {
@@ -251,6 +267,7 @@ export class Wayfinder {
     if ((this.beat = (this.beat + 1) % 3) === 0) this.party(b);
     q.time = this.g.time;
     q.dotCount = T && q.span < 440 ? T.dots(me, q.span * (1 + q.drop), q.dots) : 0;
+    if (this.wild && WHEELS.body === b) for (const w of WHEELS.list) { const o = q.dotCount * 4; if (o + 4 > q.dots.length) break; q.dots[o] = w.pos.x - me.x; q.dots[o + 1] = w.pos.y - me.y; q.dots[o + 2] = w.pos.z - me.z; q.dots[o + 3] = 0; q.dotCount++; }
   }
   private beat = 0;
 
@@ -297,6 +314,7 @@ export class Wayfinder {
 
   private name() {
     const G = this.g, M = this.mini, h = this.chart.hamlet;
+    if (this.wild) { const r = this.country.road(me); return M.say(r?.name ?? 'Open country', r?.ends ?? this.body!.def.name); }
     if (!this.inTown) { const c = h && G.homes.here?.c; if (c) M.say(c.name, `Your ${tierName(c.folk.length).toLowerCase()}`); return; }
     const L = this.atlas!.L, N = L.N, f = faceOf(N, dir.x, dir.y, dir.z, here), cx = Math.floor(here.x), cy = Math.floor(here.y), b = L.brief(f, cx, cy), S = this.streets!, m = this.atlas!.S;
     const ward = b ? wardName(b.ward) : 'The edge of town', district = L.world ? districtName(L, f, cx, cy) : '';
@@ -369,7 +387,7 @@ export class Wayfinder {
     this.mini.show(false);
     this.atlas?.dispose();
     this.atlas = this.chart.atlas = null;
-    this.chart.hamlet = null;
+    this.chart.hamlet = null; this.chart.land = null; this.country.leave(); this.wild = false;
     this.streets = null; this.path = null; this.way = null;
     this.chart.count = this.chart.legs = this.chart.mateCount = this.chart.dotCount = 0;
   }

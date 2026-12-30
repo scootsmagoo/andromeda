@@ -4,17 +4,19 @@ import { Rng, hash32 } from '../../core/rng';
 import { BUILD_LAND, hamlet } from '../../render/outskirts-land';
 import { trails } from '../../render/outskirts-road';
 import { Yard } from '../../render/outskirts-yard';
+import { jets, leap, strike } from '../../render/outskirts-moon';
 import { BUILD_WILD } from '../../render/outskirts-wild';
 import type { PlanetBody } from '../../render/planet';
 import { patchLit } from '../../render/lit';
 import { Kit, livery } from '../../render/stationkit';
 import { FACTIONS } from '../../universe/civ';
 import { ITEM } from '../../universe/items';
-import type { Country, LandKind, Lot, WonderKind } from '../../universe/outskirts';
+import type { Country, LandKind, Lot } from '../../universe/outskirts';
 import { PEOPLES, kinCast, type PeopleId } from '../../universe/peoples';
 import type { Site } from '../../universe/sites';
 import type { Act, Ctx, Sight } from '../field';
 import { OpenPlace, V, type Soul } from '../places/open';
+import { FIRM, firm } from './outskirts-firm';
 
 type V3 = THREE.Vector3;
 export interface Spot { x: number; y: number; z: number; r: number }
@@ -25,6 +27,7 @@ export interface Host { country: Country; /** Everything that has been left to d
 export interface Errands { /** What has been written against a place, by its id. */ words(id: string): readonly string[]; /** Something new to go to, or no longer. */ changed(): void }
 
 /** Kinds of place where somebody has cut down whatever was in the way. */
+const BUILD_MOON: Partial<Record<Lot['kind'], typeof leap>> = { leap, jets, strike };
 const OPEN: ReadonlySet<string> = new Set(['farm', 'glass', 'solar', 'quarry', 'hulks', 'yard', 'vines', 'stop', 'driver', 'landing']);
 /** Any lot is a `Site` as far as what remembers and names it is concerned. */
 export const asSite = (l: Lot) => l as unknown as Site;
@@ -43,7 +46,7 @@ export class LotPlace extends OpenPlace {
     super(asSite(lot), body, c, L, { paint: [L.main, L.alt, L.trim].map((q) => [q[0] * 0.8, q[1] * 0.8, q[2] * 0.8] as Rgb), trim: L.trim, light: (P?.light[0] ?? [1, 0.74, 0.45]) as Rgb, ...(P ? { cloth: P.cloth.slice(0, 3).map((q) => [q[0], q[1], q[2]] as Rgb) } : {}) });
     this.rng = new Rng(hash32(lot.seed, 0x107)); const d = body.def, S = body.terrain!.surface(lot.dir.x, lot.dir.y, lot.dir.z, lot.h, 0.97, { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 });
     this.yard = new Yard(this.S, this.ground, this.look, this.rng, this.lamps, this.sparks, { air: !!d.atmosphere, type: d.type, green: [S.r, S.g, S.b], night: false }); this.k = this.yard.k;
-    const kind = lot.kind, steps = kind === 'hamlet' ? hamlet(this.yard, lot.people, lot.radius) : BUILD_LAND[kind]?.(this.yard, lot.people) ?? BUILD_WILD[kind as WonderKind]?.(this.yard, this.seat, body) ?? [];
+    const kind = lot.kind, steps = kind === 'hamlet' ? hamlet(this.yard, lot.people, lot.radius) : BUILD_LAND[kind]?.(this.yard, lot.people) ?? BUILD_MOON[kind]?.(this.yard, this.seat, body, lot.seed) ?? BUILD_WILD[kind as keyof typeof BUILD_WILD]?.(this.yard, this.seat, body) ?? [];
     for (const s of steps) this.later(() => { const it = s(); if (it) { const on = () => { if (!it.next().done) this.soon(on); }; on(); } });
     this.later(() => { this.drawAll(this.k, this.yard.props, true); this.light(); });
   }
@@ -52,6 +55,7 @@ export class LotPlace extends OpenPlace {
   /** Baked and handed over a slice at a time: lamplight on a hundred thousand corners is not a thing to do in one frame. */
   private light() {
     const k = this.k; this.later(() => { const near = this.lamps.map((l) => ({ ...l, q: l.r * l.r })); let i = 0; const some = () => { const to = Math.min(k.nv, i + 5000); k.bake((x, y, z, nx, ny, nz, o) => { let r = 0.012, g = 0.0108, b = 0.0102; for (const l of near) { const dx = l.x - x, dz = l.z - z, dy = l.y - y, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.q) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, e = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.85 + 0.15) * l.p * f * f) / (1 + d2 * 0.2); r += l.c[0] * e; g += l.c[1] * e; b += l.c[2] * e; } o[0] = r; o[1] = g; o[2] = b; }, i, to); i = to; if (i < k.nv) this.soon(some); }; some(); });
+    if (FIRM.has(this.lot.kind)) this.later(() => { const g = firm(k, this.lot.radius, this.lot.kind === 'waves' ? [] : this.S.slabs), more = () => { const r = g.next(); if (r.done) this.bulk = r.value; else this.soon(more); }; more(); });
     this.later(() => { const g = k.build(), w = new Float32Array(k.nv * 4); for (let i = 3; i < w.length; i += 4) w[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(w, 4)); this.mesh(g); this.lights(); });
     this.later(() => { if (!this.yard.glass.nv) return; const m = patchLit(new THREE.MeshStandardMaterial({ color: 0x9fc4bd, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; });
     this.later(() => { for (const s of this.yard.spins) { const m = this.mesh(this.whole(s.kit)); m.position.set(...s.at); const base = new THREE.Quaternion().setFromAxisAngle(Y, s.r); m.quaternion.copy(base); this.turning.push({ m, axis: s.axis === 'x' ? V(1, 0, 0) : s.axis === 'y' ? Y : V(0, 0, 1), speed: s.speed, now: s.speed, at: 0, tag: s.tag, base }); } });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SKY } from './skyknock';
 import { clamp, saturate } from '../core/math';
 import { hash32 } from '../core/rng';
 import { Dens } from '../render/life-den';
@@ -7,7 +8,7 @@ import { turnTo } from '../render/life-core';
 import type { Beastie, Ground, Herd, Rein } from '../render/life-ground';
 import type { Life } from '../render/life';
 import type { PlanetBody } from '../render/planet';
-import { MOVES, decide, dread, lifeOf, might, swoops, words, type Mind, type Move, type MoveName, type Nature } from '../universe/temperament';
+import { guards, MOVES, decide, dread, lifeOf, might, swoops, words, type Mind, type Move, type MoveName, type Nature } from '../universe/temperament';
 import { RIG, aftermath, facing, girth, plough, shoulder, tall, type Hull } from './beast-knock';
 import type { Ctx, Layer, Sight } from './field';
 import { Obstacles } from './obstacles';
@@ -23,7 +24,7 @@ const up = V(), a = V(), b = V(), d = V(), f = V();
 const EARSHOT = 90;
 /** What one of them is in the middle of. */
 interface Bout { rein: Rein; move: MoveName | null; ph: 'free' | 'wind' | 'go' | 'spent'; t: number; dx: number; dz: number; hit: boolean; cool: number; hp: number; side: number; far: number; x: number; z: number }
-interface Brain { h: Herd; mind: Mind; next: number; since: number; n: number; missed: number; acts: Map<Beastie, Bout>; stamp: number; say: number; frame: number; scan: number }
+interface Brain { h: Herd; mind: Mind; next: number; since: number; n: number; missed: number; acts: Map<Beastie, Bout>; stamp: number; say: number; frame: number; scan: number; /** The young one all this is about, if it is. */ calf: Beastie | null }
 /** Somebody to go for. */
 interface Foe { at: V3; vel: V3; r: number; kind: 'foot' | 'rover' | 'pet'; pet: Tame | null }
 export interface Tame { pos: V3; face: V3; size: number; steed: { half: number; back: number; nose: number }; wound(n: number): void; ridden: boolean; wing: V3 | null }
@@ -40,11 +41,11 @@ export class Fauna implements Layer {
     this.c = c; this.obst = new Obstacles(body); this.dens = new Dens(body, c.world);
     this.globs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.3, 0.02) }), 8); this.globs.count = 0; this.globs.frustumCulled = false; body.group.add(this.globs);
     const big = (mass: number, v: V3): Hull => ({ at: V(), X: V(), Z: V(), hw: 1, hl: 1, down: 1, roof: 1, mass, vel: (_p, out) => out.copy(v), knock: () => {}, shift: () => {} });
-    this.ship = big(40e3, this.shipV); this.car = big(1300, this.carV);
+    this.ship = big(40e3, this.shipV); this.ship.knock = (at, n, heavy, v) => { if (heavy > 0.02 && !this.c.craft.parked && SKY.blows.length < 4) SKY.blows.push({ n: n.clone(), at: at.clone(), v, heavy }); }; this.car = big(1300, this.carV);
   }
 
   update(dt: number, c: Ctx) {
-    this.c = c; const life = c.life; this.frame++; this.slow = Math.max(0, this.slow - dt); if (life && this.frame % 60 === 1) life.colony = c.home;
+    this.c = c; const life = c.life; this.frame++; SKY.life = life; SKY.body = this.body; if (SKY.news) { const q = SKY.news; SKY.news = null; if (q.big) this.tell(`sky${q.name}`, `You flew into a ${q.name}`, 'It is climbing out of your way.'); else if (q.dead) this.tell(`bird${q.name}`, `You hit a ${q.name}`, ''); } this.slow = Math.max(0, this.slow - dt); if (life && this.frame % 60 === 1) life.colony = c.home;
     if (!life || c.room || !life.close.length && !this.brains.size && !this.dive && !this.spits.length && life.danger === 'calm') { if (this.brains.size) this.drop(); this.pin = null; return; }
     dt = Math.min(dt, 0.1); this.engines(dt, c, life);
     const out = !!c.walker?.on.body && !!c.feet && !c.cars.at, car = c.riding?.id === 'rover';
@@ -73,7 +74,7 @@ export class Fauna implements Layer {
   // ---- One group
 
   private herd(dt: number, h: Herd, N: Nature, life: Life, c: Ctx, out: boolean, car: boolean) {
-    let B = this.brains.get(h); if (!B) this.brains.set(h, (B = { h, mind: 'calm', next: 0, since: 0, n: h.list.length, missed: 0, acts: new Map(), stamp: 0, say: -99, frame: 0, scan: -99 }));
+    let B = this.brains.get(h); if (!B) this.brains.set(h, (B = { h, mind: 'calm', next: 0, since: 0, n: h.list.length, missed: 0, acts: new Map(), stamp: 0, say: -99, frame: 0, scan: -99, calf: null }));
     B.frame = this.frame; B.since += dt; B.stamp -= dt;
     if ((B.next -= dt) <= 0) { B.next = 0.18; this.ponder(B, N, life, c, out, car); }
     if (h.hot) { h.calm = 0.5; h.mood = 'graze'; h.until = Math.max(h.until, 3); h.gx = h.cx; h.gz = h.cz; for (const w of h.list) this.one(dt, B, N, w, life, c); }
@@ -85,6 +86,11 @@ export class Fauna implements Layer {
     // Whoever shot it from further off than this is somebody else's problem.
     if (!h.list.length) return;
     const dark = life.mu < 0.02; let m = decide(N, { d: N.kind === 'skittish' && !car && this.me.vel.length() < 3 ? 99 : Math.max(0, near), hurt: h.wrath > 0, hp, left: h.list.length / B.n, dark, awake: N.night || life.mu > -0.1 || h.owner.hours !== 'day', car, high: !out || near > EARSHOT || !h.owner.drawn, fright: h.fright, sated: h.tired > 0 }, was);
+    // The gentlest of them will put itself between a runner and its young.
+    if (N.kind === 'docile' && out && !car && (m === 'calm' || m === 'watch') && h.tired <= 0) {
+      const S = h.owner.spec.size; let calf: Beastie | null = null, d0 = 1e9; if (h.list.some((w) => w.s > S * 0.8 && !w.fall)) for (const w of h.list) if (w.s < S * 0.7 && !w.fall) { const q = w.p.distanceTo(this.me.at); if (q < d0) { d0 = q; calf = w; } }
+      const g = calf && guards(S, d0 - this.me.r, this.me.vel.length(), was, B.since); if (g) { m = g; B.calf = calf; } else if (B.calf) { B.calf = null; if (was === 'fight') h.tired = 14; }
+    } else B.calf = null;
     if (m === 'fight' && this.town(life, h.dirAt(h.x(this.me.at), h.z(this.me.at), a))) { m = 'calm'; h.tired = 25; }
     // A bright enough light is as good as a fence, to those who mind it.
     if (m === 'fight' && dark && N.lamp > 0.45 && h.wrath <= 0 && this.lit(this.me.at)) m = 'stalk';
@@ -96,7 +102,7 @@ export class Fauna implements Layer {
   /** Changes its mind, out loud. */
   private turn(B: Brain, N: Nature, was: Mind, m: Mind, c: Ctx, near: number) {
     const h = B.h, g = h.owner, w = h.list[0]!, k = saturate(1.35 - near / 55); B.mind = m; B.since = 0;
-    if (m === 'warn') { c.audio.beast(w.s > 1.5 ? 'roar' : 'hiss', k, w.s); this.tell(`w${g.name}`, `The ${g.name} is warning you`, 'Back away slowly, or it will attack.'); }
+    if (m === 'warn') { c.audio.beast(w.s > 1.5 ? 'roar' : 'hiss', k, w.s); if (B.calf) this.tell(`y${g.name}`, `The ${g.name} is guarding its young`, 'Step back, or go slowly.'); else this.tell(`w${g.name}`, `The ${g.name} is warning you`, 'Back away slowly, or it will attack.'); }
     else if (m === 'fight') { c.audio.beast('roar', k, Math.max(0.6, w.s)); if (N.kind === 'ambusher') { h.fright = 0; this.tell(`a${g.name}`, `A ${g.name} was lying in wait`, 'Step aside when it jumps.'); } else this.tell(`f${g.name}`, `The ${g.name} is attacking`, ADVICE[N.moves[0] ?? 'bite']); }
     else if (m === 'stalk' && was === 'calm') this.tell(`s${g.name}`, `A ${g.name} is hunting you`, `${dread(N) || 'It will keep its distance until it is ready.'}`);
     else if (m === 'rout') { this.free(B); B.mind = 'rout'; g.bolt(h, this.me.at, 9); if (N.bold || was === 'fight') { h.tired = 45; if (was === 'fight' || was === 'stalk') this.tell(`r${g.name}`, `The ${g.name} ${h.list.length > 1 ? 'are' : 'is'} running away`, ''); } c.audio.beast('shriek', k, w.s); }
@@ -128,6 +134,12 @@ export class Fauna implements Layer {
     const face = (rate: number) => { if (g.spec.g.leg !== 'arch') w.head += clamp(turnTo(w.head, aim), -rate * dt, rate * dt); };
     if (q.ph !== 'free') return this.act(dt, B, w, q, F, gap, l, ux, uz, aim, face, run, life, c);
     w.tip *= 1 - Math.min(1, dt * 6);
+    if (B.calf && w.s < g.spec.size * 0.7) { r.dx = -ux; r.dz = -uz; r.want = l < 14 ? run * 0.55 : 0; r.up = 0.2; r.crouch = 0; return; }
+    if (B.calf && B.mind === 'warn') {
+      // Between the two of them, side on to nobody, and as tall as it goes.
+      const k = B.calf, kx = h.x(F.at) - k.x, kz = h.z(F.at) - k.z, kl = Math.hypot(kx, kz) || 1, off = Math.min(kl * 0.6, 1.4 + w.s * 1.3), side = (w.ph - 0.5) * 3 * w.s, tx = k.x + (kx / kl) * off + (kz / kl) * side - w.x, tz = k.z + (kz / kl) * off - (kx / kl) * side - w.z, tl = Math.hypot(tx, tz);
+      if (tl > 1 + w.s * 0.6) { r.dx = tx / tl; r.dz = tz / tl; r.want = run * 0.6; r.up = 0.4; r.crouch = 0; } else { face(2.6); r.dx = ux; r.dz = uz; r.want = 0; r.up = (c.time * 0.7 + w.ph) % 1 > 0.6 ? -0.8 : 1; r.crouch = 0.05; if (r.up < 0 && B.stamp < 0) { B.stamp = 1.2; c.audio.steed('stamp', saturate(1.3 - gap / 30), w.s, g.spec.seed); c.audio.steed('snort', saturate(1.2 - gap / 30), w.s, g.spec.seed); life.dust(w.p, w.s * 0.3); } } return;
+    }
     if (B.mind === 'lurk') { r.dx = ux; r.dz = uz; r.want = 0; r.crouch = 1; r.up = -0.9; r.look = 0; r.hide = 0.24; return; }
     if (B.mind === 'warn') {
       // Side on and up tall, then head down and a stamp, so that nobody can say they were not told.
@@ -197,7 +209,7 @@ export class Fauna implements Layer {
       }
       if (m === 'sweep') { w.head += (dt / M.go) * Math.PI * q.side * 1.05; r.look = 0; if (!q.hit && e > 0.3 && l < (g.spec.g.T * 0.5 + g.spec.g.tail.len * 0.9) * w.s + M.reach + F.r) this.land(w, q, F, M, k, c, q.side); }
       else if (m === 'stomp') { w.tip = lerp(0.55, -0.06, saturate(e * 1.3)); if (e > 0.75 && !q.far) { q.far = 1; const n = this.near(w); c.audio.thump(n, 6 + 3 * w.s); c.audio.crash(0.25 * n * k, n, true); if (n > 0.3) c.shake(0.16 * k * n); life.dust(d.copy(w.p).addScaledVector(facing(h, w, f), w.s * g.spec.g.T * 0.5), w.s * 0.9); if (gap < M.reach + 0.45 * w.s) this.land(w, q, F, M, k, c); } }
-      else if (m !== 'spit') { r.want = Math.min(g.pace * M.pace, run); w.v = Math.max(w.v, Math.min(5, gap / 0.12)); r.up = -0.5; w.tip = -0.05; if (!q.hit && gap < M.reach && inFront) this.land(w, q, F, M, k, c); }
+      else if (m !== 'spit') { r.want = Math.min(g.pace * M.pace, run); w.v = Math.max(w.v, Math.min(5, gap / 0.12)); r.up = -0.5; w.tip = -0.05; if (!q.hit && (m !== 'kick' || e > 0.35) && gap < M.reach && inFront) this.land(w, q, F, M, k, c); }
       if (e < 1) return;
       q.ph = 'spent'; q.t = 0; return;
     }
@@ -342,7 +354,7 @@ export class Fauna implements Layer {
     for (const B of this.brains.values()) {
       if (out.length > 3 || !B.h.hot || !B.h.list.length || (B.mind === 'lurk' && this.c.time - B.scan > 25)) continue;
       let w = B.h.list[0]!, best = 1e9; for (const q of B.h.list) { const bt = B.acts.get(q), r = q.p.distanceTo(feet) - (bt?.ph === 'wind' ? 30 : bt?.ph === 'go' ? 25 : 0); if (r < best && !q.fall) { best = r; w = q; } }
-      const q = B.acts.get(w), sub = B.mind === 'lurk' ? 'Lying in wait' : B.mind === 'warn' ? 'Warning you. Back away' : B.mind === 'stalk' ? 'Hunting you' : q?.move && q.ph !== 'spent' ? MOVES[q.move].say : q?.ph === 'spent' ? 'Off balance' : 'Attacking you';
+      const q = B.acts.get(w), sub = B.mind === 'lurk' ? 'Lying in wait' : B.mind === 'warn' ? (B.calf ? 'Guarding its young' : 'Warning you. Back away') : B.mind === 'stalk' ? 'Hunting you' : q?.move && q.ph !== 'spent' ? MOVES[q.move].say : q?.ph === 'spent' ? 'Off balance' : 'Attacking you';
       out.push({ key: `beast${B.h.key}`, pos: V().copy(w.p).addScaledVector(up.copy(w.p).normalize(), tall(B.h.owner, w) + 0.6 + w.lift), label: B.h.owner.name, sub, css: B.mind === 'warn' || B.mind === 'lurk' ? '#ffc04a' : '#ff6a4a', edge: B.mind !== 'warn' });
     }
     const D = this.dive; if (D?.ph === 'down') out.push({ key: 'dive', pos: D.f.place(D.k, D.b, V()), label: D.f.name, sub: MOVES.dive.say, css: '#ff6a4a', edge: true });
@@ -354,7 +366,7 @@ export class Fauna implements Layer {
     for (const x of life.close) { const g = x.h.owner; if (!g.spec.nature || (x.w.fall && !x.w.fall.wake)) continue; said.set(g, Math.min(said.get(g) ?? 1e9, x.w.d)); const B = this.brains.get(x.h); if (B) B.scan = this.c.time; }
     return [...said].sort((p, q) => p[1] - q[1]).slice(0, 2).map(([g]) => `${g.name}: ${words(g.spec.nature!)} ${dread(g.spec.nature!)}`.trim().replace(/\.$/, '')).join('. ') || null;
   }
-  dispose() { this.drop(); if (this.dive) this.dive.b.stoop = null; this.pin = null; this.dens.dispose(); this.body.group.remove(this.globs); this.globs.geometry.dispose(); (this.globs.material as THREE.Material).dispose(); this.globs.dispose(); }
+  dispose() { if (SKY.body === this.body) { SKY.life = null; SKY.body = null; SKY.blows.length = 0; } this.drop(); if (this.dive) this.dive.b.stoop = null; this.pin = null; this.dens.dispose(); this.body.group.remove(this.globs); this.globs.geometry.dispose(); (this.globs.material as THREE.Material).dispose(); this.globs.dispose(); }
 }
 const ADVICE: Record<MoveName, string> = { charge: 'Step aside when it charges, or shoot it in the head.', pounce: 'Step aside when it leaps, or shoot it in the head.', sweep: 'Keep away from its tail, or shoot it in the head.', stomp: 'Keep away from its feet, or shoot it in the head.', kick: 'Step back when it kicks, or shoot it in the head.', bite: 'Step back when it lunges, or shoot it in the head.', pinch: 'Step back when it lunges, or shoot it.', spit: 'Step aside when it spits, or shoot it in the head.', dive: 'Step aside at the last moment.' };
 const lerp = (x: number, y: number, k: number) => x + (y - x) * k, M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion();

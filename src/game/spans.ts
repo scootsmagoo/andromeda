@@ -30,9 +30,9 @@ export class Spans {
     }
   }
   /** Closes gaps nobody could be in anyway, so that there is less of an inside to get lost in. */
-  close(gap = 1.2) {
+  close(gap = 1.2, m0 = 0, m1 = this.nz) {
     const most = Math.ceil(gap / this.dy), N = this.words * 32;
-    for (let o = 0; o < this.bits.length; o += this.words) { let last = -1; for (let i = 0; i < N; i++) if (this.bits[o + (i >> 5)]! >>> (i & 31) & 1) { if (last >= 0 && i - last > 1 && i - last <= most) this.fill(o, last, i); last = i; } }
+    for (let o = m0 * this.nx * this.words, end = Math.min(this.nz, m1) * this.nx * this.words; o < end; o += this.words) { let last = -1; for (let i = 0; i < N; i++) if (this.bits[o + (i >> 5)]! >>> (i & 31) & 1) { if (last >= 0 && i - last > 1 && i - last <= most) this.fill(o, last, i); last = i; } }
   }
   private at(x: number, z: number) { const k = Math.round((x - this.lo[0]) / this.cell), m = Math.round((z - this.lo[2]) / this.cell); return k < 0 || m < 0 || k >= this.nx || m >= this.nz ? -1 : (m * this.nx + k) * this.words; }
   /** Highest thing to stand on at or a step over `y`, or -Infinity. */
@@ -73,6 +73,8 @@ export class Spans {
     }
     return moved ? [x, z] : null;
   }
+  /** Nothing is left in one column between two heights. */
+  sweep(k: number, m: number, y0: number, y1: number) { const a = Math.max(0, this.level(y0)), b = Math.min(this.words * 32 - 1, this.level(y1)), o = (m * this.nx + k) * this.words; if (b >= a) for (let w = a >> 5; w <= b >> 5; w++) this.bits[o + w]! &= ~mask(w, a, b); }
   /** Nothing is left within so far of a point. */
   hollow(x: number, y: number, z: number, r: number) {
     for (let m = 0; m < this.nz; m++) for (let k = 0; k < this.nx; k++) {

@@ -57,7 +57,7 @@ export function solidify(S: Solids, p: Prop, ground: Ground) {
       return;
     }
     case 'skiff': put(0, 0.5, 2, 6.6, lo, g + 4.4); put(0, 2.5, 5.2, 2, g + 0.9, g + 2.6); return;
-    case 'panel': put(0, 0, hx, 0.25, lo, g + 1.3); return;
+    case 'panel': put(0, 0, hx, 0.85, lo, g + 1.9); return;
     case 'dish': put(0, 0, 0.75, 0.75, lo, g + 3); return;
     case 'antenna': put(0, 0, 0.45, 0.45, lo, g + 15); return;
     default: put(0, 0, hx, hz, lo, g + h, { top: h < 1.4 && hx > 0.4 && p.k !== 'heater' });

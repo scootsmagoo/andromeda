@@ -1076,7 +1076,7 @@ export class Game {
     this.cast();
     f.target = m;
     this.leaveBody();
-    if (now) { this.fade = 0; this.patience = 6; }
+    if (now) { this.fade = 0; this.patience = 6; this.settled = 0; this.waited = 0.3; }
     if (m.station) {
       const s = m.station;
       f.place(s.toWorld(V().copy(s.approach).multiplyScalar(1.6), V()), s.pos);
@@ -1107,7 +1107,7 @@ export class Game {
   }
   private greeting: Mark | null = null;
   /** Seconds the screen may still be kept dark for a place to finish being built. */
-  private patience = 0;
+  private patience = 0; private settled = 0; private waited = 0;
   /** Dry, flat enough and in daylight: somewhere to be put on a world that has no address on it. Planet axes. */
   private ashore(b: PlanetBody) {
     const sun = V().copy(b.sunDir).applyQuaternion(b.quat.clone().invert()), side = V().set(0, 1, 0).cross(sun).normalize(), up = sun.clone().cross(side), d = V();
@@ -1941,6 +1941,8 @@ export class Game {
       this.hud.toast('A shuttle brought you across', 'Your ship is too big for the hall. Go back to the shuttle to leave.');
     } else w.enter(at, look);
     this.locals.meet(on);
+    // Through the door in the dark: a street full of people is a lot to meet in one frame, and this way nobody sees them arrive.
+    if (on.body && this.locals.city) { this.fade = 0; this.patience = 1.5; this.settled = 0; }
     w.onStep = () => {
       const g = berth ? 'rock' : this.underfoot(b, w.pos);
       this.audio.step(g);
@@ -2630,7 +2632,7 @@ export class Game {
       return;
     }
     if (this.mode === 'foot') i.look(dt);
-    newFrame(dt, this.fade < 0.15 || this.mode === 'warp');
+    newFrame(dt, this.fade < 0.15 || this.mode === 'warp', this.fade < 0.15 && this.mode !== 'warp' && this.mode !== 'title');
     this.time += dt;
     const w = this.world, f = this.flight;
     w.spinPlanets(this.time);
@@ -2737,11 +2739,16 @@ export class Game {
     // Black until there is a place to see.
     if (this.patience > 0) {
       this.patience -= dt;
-      if (f.snap || w.pool.pending > 0 || this.locals.city?.busy) this.fade = 0;
+      // The far streets and the finer ground can go on arriving after that. A few quiet frames, because each piece of ground asks for the next.
+      this.settled = f.snap || w.pool.urgent || this.locals.city?.raw || w.pipe.warm.blank ? 0 : this.settled + 1;
+      if (this.settled < 5) this.fade = 0;
       else this.patience = 0;
+      this.hud.waiting((this.waited += dt) > 0.5 && this.patience > 0 ? (this.locals.city ? 'Loading the city' : 'Loading') : '');
+    } else if (this.waited) { this.waited = 0; this.hud.waiting('');
     }
     if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false || (this.mode === 'foot' && this.aboard && !this.command.ship!.built(this.walker!.pos))) this.fade = 0;
-    this.fade += (1 - this.fade) * damp(1.4, dt);
+    // Quite black for as long as it is held, or a slow machine shows a dim view of a town half built.
+    if (this.patience <= 0 || this.fade > 0) this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;
     this.showBeacons();
     this.display();

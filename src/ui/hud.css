@@ -224,3 +224,9 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud:has(.hud-menu.on) .hud-line, .hud:has(.hud-foe.on) .hud-line { opacity: 0; }
 .hud-line { max-width: calc(100vw - 560px); min-width: 300px; box-sizing: border-box; white-space: normal; text-wrap: balance; }
 @media (max-width: 1240px) { .hud:has(.hud-line.on):not(:has(.hud-foe.on)) .hud-toasts { top: 226px; } }
+/* Nothing to see yet: only where one is and that it is coming. */
+.hud-wait { position: absolute; left: 50%; top: 54%; width: 220px; transform: translateX(-50%); text-align: center; font-size: 18px; display: none; }
+.hud-wait::after { content: ''; display: block; height: 3px; margin-top: 12px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent) no-repeat 0 0 / 40% 100%, var(--faint); animation: wait 1.2s linear infinite; }
+@keyframes wait { from { background-position: -70% 0, 0 0; } to { background-position: 170% 0, 0 0; } }
+.hud.dark .hud-wait { display: block; }
+.hud.dark :is(.mark, .hud-prompt, .hud-hint, .hud-flight, .hud-stick, .hud-cross, .hud-gauges, .hud-strip, .mini, .compass) { visibility: hidden; }

@@ -12,7 +12,10 @@ import type { World } from '../render/world';
 import { FACTIONS } from '../universe/civ';
 import type { CityLayout } from '../universe/citylayout';
 import type { KeeperRole, Post } from '../universe/keepers';
+import { kinTalk } from '../universe/kinlines';
 import { properName } from '../universe/names';
+import { deckKin } from '../universe/passers';
+import { kinCast, kinOf } from '../universe/peoples';
 import { GROWN, type Fall, type Folk } from './falls';
 import type { Limb } from './gore';
 import type { Footing } from './footing';
@@ -228,6 +231,8 @@ export class People {
     s.face.copy(s.path.dir).multiplyScalar(s.way);
     s.who = this.company?.pick(this.where(s, tmp), rng, s.path.post) ?? -1;
     s.seed = s.who >= 0 ? this.company!.look(s.who).seed : rng.seed();
+    // A few of everybody pass through a station.
+    if (this.on.station && !this.company) { const kin = deckKin(FACTIONS[this.faction]?.style ?? 'clean', s.seed); this.data.cast![s.slot] = kin ? kinCast(kin) : 255; }
     s.h = this.on.floor(this.where(s, tmp));
     s.live = s.h > -Infinity;
   }
@@ -443,6 +448,8 @@ export class People {
     this.street?.hold(id);
     const known = this.souls.find((s) => s.seed === id && s.who >= 0);
     if (known) return this.company!.talk(known.who);
+    const at = this.street ? this.street.people.find((s) => s.seed === id)?.slot : this.souls.find((s) => s.seed === id)?.slot, kin = at === undefined ? null : kinOf(this.data.cast![at]!);
+    if (kin) return kinTalk(kin, id, times);
     const rng = new Rng(hash32(id, 5)), name = properName(rng);
     const lines = [...ANY, ...(LOCAL[this.faction] ?? []), ...(LOCAL[this.faction] ?? [])];
     return { name: `${name}, ${FACTIONS[this.faction]?.short ?? 'free'} ${rng.pick(['trader', 'pilot', 'cook', 'surveyor', 'mechanic', 'clerk', 'gardener', 'student', 'courier', 'nobody in particular'])}`, line: lines[(rng.int(0, 999) + times * 7) % lines.length]! };

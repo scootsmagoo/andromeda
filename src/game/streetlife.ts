@@ -8,6 +8,8 @@ import { streetPlan } from '../universe/streetplan';
 import { dirToFace } from '../universe/cubesphere';
 import type { Fall } from './falls';
 import type { Footing } from './footing';
+import { Passers } from '../universe/passers';
+import { PEOPLES, kinCast, type PeopleId } from '../universe/peoples';
 
 /**
  * Who is out in a town: couples and families on their way somewhere, corners where people wait to cross,
@@ -39,6 +41,8 @@ export interface Person {
   home: THREE.Vector3;
   /** Where a car has put them, for as long as that lasts: see falls.ts. */
   hit?: Fall | null;
+  /** Which of the peoples they are, if any, and how that makes them for height. */
+  kin: PeopleId | null; tall: number;
 }
 interface Spot { x: number; z: number; dx: number; dz: number; idle: number; sit?: number; small?: boolean; plays?: boolean }
 interface Scene { at: THREE.Vector3; spots: Spot[]; /** Clear ground they need round them. */ room: number; /** Something turned out to be in the way. */ dud: boolean; seed: number; o: Block; who: Person[] | null; d: number }
@@ -79,7 +83,7 @@ export class StreetLife {
 
   /** `slots` are the places in the crowd it may use, from `base` on. */
   constructor(private on: Footing, private layout: CityLayout, private slots: number, base: number, seed: number, private props: Props | null, /** Lanes that are not on the street grid: the old quarter has some. Very short ones are places to sit or stand. */ private byways: () => readonly Lane[] = () => []) {
-    this.rng = new Rng(seed);
+    this.rng = new Rng(seed); this.passers = new Passers(layout);
     for (let i = slots - 1; i >= 0; i--) this.free.push(base + i);
   }
 
@@ -170,11 +174,12 @@ export class StreetLife {
 
   // -------------------------------------------------------------- the people
 
-  private person(look: CityLook, seed: number, small: boolean): Person | null {
+  private passers: Passers;
+  private person(look: CityLook, seed: number, small: boolean, kin: PeopleId | null = null): Person | null {
     const slot = this.free.pop();
     if (slot === undefined) return null;
     const r = new Rng(seed), own = r.chance(0.4), dye = (k: number): Rgb => { const c = r.pick(r.chance(0.72) ? look.cloth : look.walls), m = r.range(0.3, 0.75) * k, g = (c[0] + c[1] + c[2]) / 3 + 0.03, w = r.range(0.3, 0.6); return [(c[0] * (1 - w) + g * w) * m, (c[1] * (1 - w) + g * w) * m, (c[2] * (1 - w) + g * w) * m]; };
-    const p: Person = { slot, seed, scale: small ? r.range(0.52, 0.76) : 1, cast: small ? r.pick([0, 1, 0]) : 255, coat: own ? null : dye(1), trim: dye(1.25), p: V(), face: V(), home: V(), speed: 0, idle: 255, sit: 0, plays: false, here: 0, held: 0 };
+    const p: Person = { slot, seed, scale: small ? r.range(0.52, 0.76) : 1, cast: kin ? kinCast(kin) : small ? r.pick([0, 1, 0]) : 255, kin, tall: kin ? PEOPLES[kin].tall : 1, coat: own || kin ? null : dye(1), trim: dye(1.25), p: V(), face: V(), home: V(), speed: 0, idle: 255, sit: 0, plays: false, here: 0, held: 0 };
     this.people.push(p);
     return p;
   }
@@ -191,7 +196,7 @@ export class StreetLife {
     c.who = [];
     if (c.spots.some((p) => p.sit !== 3 && !this.open(o, p.x, p.z, c.room))) { c.dud = true; return; }
     for (const s of c.spots) {
-      const p = this.person(look, r.seed(), !!s.small);
+      const seed = r.seed(), first = c.who[0], p = this.person(look, seed, !!s.small, first ? this.passers.with(first.kin, o, seed, !!s.small) : this.passers.who(o, seed));
       if (!p) return;
       p.p.copy(this.spot(o, s.x, s.z));
       up.copy(p.p).normalize();
@@ -378,9 +383,9 @@ export class StreetLife {
     if (f.distanceToSquared(this.at) > 22 * 22 || (next && !this.todo.length)) {
       if (f.distanceToSquared(this.at) > 400 * 400) this.first = true;
       this.at.copy(f);
-      const here = this.near.reduce<Site | null>((b, s) => (!b || s.corner[0]!.distanceToSquared(f) < b.corner[0]!.distanceToSquared(f) ? s : b), null)?.look.lively ?? 0.7;
+      const here = this.near.reduce<Site | null>((b, s) => (!b || s.corner[0]!.distanceToSquared(f) < b.corner[0]!.distanceToSquared(f) ? s : b), null)?.look.lively ?? 0.7, at = dirToFace(f.x, f.y, f.z), N2 = this.layout.N / 2, home = this.sites.get((at.face * 8192 + Math.floor((at.u + 1) * N2)) * 8192 + Math.floor((at.v + 1) * N2))?.o;
       this.lively = here;
-      this.busy = 1 - night * (0.62 - 0.5 * here);
+      this.busy = (home && this.passers.bustle(home, night)) ?? 1 - night * (0.62 - 0.5 * here);
       this.gather(f);
       if (this.near.length) {
         const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
@@ -388,7 +393,7 @@ export class StreetLife {
           const g: Party = { who: [], lane: null, end: 0, pet: r.chance(0.13) ? r.range(0.1, 1) : 0, site: this.near[0]!, from: 0, to: 1, over: -1, goal: V(), lat: 0, pace: r.range(0.95, 1.55), waiting: false, yard: false, p: V(), dir: V(), dodge: 0, h: 0, tick: r.int(0, 30) };
           this.send(g, f);
           const kids = r.chance(0.16), n = kids ? r.int(2, 4) : r.weighted([[1, 5], [2, 3.6], [3, 0.8]] as const);
-          for (let i = 0; i < n; i++) { const p = this.person(g.site.look, r.seed(), kids && i >= (n > 2 ? 2 : 1)); if (p) { p.here = this.first ? 1 : 0; g.who.push(p); } }
+          for (let i = 0; i < n; i++) { const seed = r.seed(), small = kids && i >= (n > 2 ? 2 : 1), p = this.person(g.site.look, seed, small, i && g.who[0] ? this.passers.with(g.who[0].kin, g.site.o, seed, small) : this.passers.who(g.site.o, seed)); if (p) { p.here = this.first ? 1 : 0; g.who.push(p); } }
           if (kids) g.pace = r.range(0.85, 1.1);
           g.who.forEach((p, i) => { p.p.copy(this.beside(g, i, t0)); p.face.copy(g.dir); });
           this.parties.push(g);

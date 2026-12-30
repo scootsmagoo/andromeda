@@ -250,6 +250,8 @@ function folk(kind: number): Folk {
 const KINDS = 6, ROBOT = 5;
 /** Measurements of each body, for whoever puts things in its hands. */
 export const STATURE = Array.from({ length: KINDS }, (_, i) => { const r = folk(i).rig; return { shX: r.shX, shY: r.shY, upper: r.upper, fore: r.fore, hipY: r.hipY, legL: r.hipY - r.ankle, headY: r.headY, tall: r.top - 0.12 }; });
+// The peoples are measured by their own size, so an ordinary pair of arms is near enough.
+PEOPLE_IDS.forEach((_, i) => (STATURE[16 + i] = STATURE[0]!));
 /** Finished bodies, kept for the next city: they are the same people everywhere. */
 const wardrobe = new Map<string, THREE.BufferGeometry>();
 /** Same numbers, own buffers, so one crowd can be thrown away without undressing another. */
@@ -591,7 +593,7 @@ export class Crowd {
     this.shade.renderOrder = -3;
     this.fx.add(this.shade);
     this.trash.push(g, m, cube);
-    this.figures = new Figures(this.root, lit, this.u, max, Math.min(fine, 26), world.quality !== 'low', STATURE.map((s) => s.shY));
+    this.figures = new Figures(this.root, lit, this.u, max, Math.min(fine, 26), world.quality !== 'low', STATURE.slice(0, KINDS).map((s) => s.shY));
     // Everyone turns up as a rough figure first, and then as themselves. Robots stay as they were made.
     const people = Array.from({ length: KINDS }, (_, i) => folk(i)), mats = people.map((f, i) => this.dress(f, i));
     people.forEach((f, i) => this.grow(`far${i}`, () => meshFolk(f, 0.047, 0, 0.006), (geo) => (this.far[i] = this.swarm(geo, mats[i]!.skin, null, max))));

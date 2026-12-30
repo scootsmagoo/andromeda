@@ -11,6 +11,7 @@ import { BalanceView } from '../ui/balance';
 import { Pet, type PetHooks } from './beast';
 import type { Act, Ctx, Layer, Sight } from './field';
 import type { Quarry, Target } from './munitions';
+import { RIG } from './beast-knock';
 import { Taming } from './taming';
 import type { Wild } from './wild';
 
@@ -25,6 +26,7 @@ export const ranchHere = (): Ranch | null => [...HERE][0] ?? null;
 /** Every animal the player has on this world: getting them, riding them, and everything they get up to in between. */
 export class Ranch implements Layer {
   readonly pets = new Map<number, Pet>();
+  private about: Pet[] = [];
   private work = new SlowWork(); private scuff: Scuff; private time = { value: 0 }; private balance = new BalanceView();
   readonly taming: Taming; private trial: { w: Wild; pet: Pet; bond: number } | null = null; private leaving: Pet | null = null;
   private wasParked = false; private c: Ctx; private lamp = { pos: V(), rgb: [1, 0.62, 0.28] as const, reach: 16 }; private slow = 0; private salt = 0; private called = 0; private warned = 0; private far = 0; private hints = 0; private last: Pet | null = null;
@@ -56,8 +58,8 @@ export class Ranch implements Layer {
     // The ship has gone up: whoever was near it is in it.
     if (this.wasParked && !parked && !c.feet) this.aboard();
     this.wasParked = !!parked;
-    if ((this.slow -= dt) < 0) { this.slow = 0.5; this.keep(c); }
-    this.taming.update(dt, c);
+    if ((this.slow -= dt) < 0) { this.slow = 0.5; this.keep(c); this.about = [...this.pets.values()]; }
+    this.taming.update(dt, c); RIG.pets = this.about;
     const enemy = this.enemies(c);
     for (const p of this.pets.values()) if (p !== ridden) { this.mood(dt, p, me, c, enemy); p.live(dt, me, c, { yard: this.home(p) && this.yardAt ? { at: this.yardAt, r: Paddock.R - 3 } : null, enemy: enemy(p.pos, 60)?.at ?? null }); }
     if (this.trial && !this.trial.pet.ridden) this.trial.pet.steed.group.visible = false;
@@ -136,7 +138,8 @@ export class Ranch implements Layer {
   }
   /** The nearest person on this world who is shooting at the player, in planet axes. */
   private enemies(c: Ctx) {
-    const f = c.armed.fight, q = this.body.quat, o = this.body.pos;
+    const f = c.armed.fight, q = this.body.quat, o = this.body.pos, wild = c.life?.foes;
+    if (wild?.length) return (at: V3, r: number) => { let best: { at: V3; t: Target } | null = null, bd = r; for (const { h, w } of wild) { const d = w.p.distanceTo(at); if (d < bd && !w.fall) { bd = d; best = { at: w.p, t: { key: w, mid: V(), r: w.s, dead: false, blow: (x) => { h.owner.ram(h, w, x.dir.clone().multiplyScalar(x.punch * 0.25), x.damage, false); } } }; } } return best; };
     if (!f || !c.feet || c.room || !f.guards.length || !this.pets.size) return () => null;
     const turn = new THREE.Matrix4().makeBasis(f.dirToLocal(V(1, 0, 0).applyQuaternion(q), V()), f.dirToLocal(V(0, 1, 0).applyQuaternion(q), V()), f.dirToLocal(V(0, 0, 1).applyQuaternion(q), V())).transpose(), zero = f.toLocal(V().copy(c.feet).applyQuaternion(q).add(o), V()), feet = c.feet;
     const live = f.guards.filter((g) => g.state !== 'down' && g.state !== 'surrender' && g.state !== 'calm').map((g) => ({ g, at: V().copy(g.pos).sub(zero).applyMatrix4(turn).add(feet) }));
@@ -146,7 +149,7 @@ export class Ranch implements Layer {
       return best;
     };
   }
-  private inArena(c: Ctx, dir: V3) { return c.armed.fight!.dirToLocal(dir.applyQuaternion(this.body.quat), V()); }
+  private inArena(c: Ctx, dir: V3) { const f = c.armed.fight; return f && !c.life?.foes.length ? f.dirToLocal(dir.applyQuaternion(this.body.quat), V()) : dir; }
 
   // ---- Calling them
 

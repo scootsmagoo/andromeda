@@ -15,7 +15,7 @@ export function* firm(k: Kit, R: number): Generator<void, Spans | null> {
     const a = I[t]! * 3, b = I[t + 1]! * 3, c = I[t + 2]! * 3, ax = P[a]!, ay = P[a + 1]!, az = P[a + 2]!, bx = P[b]!, by = P[b + 1]!, bz = P[b + 2]!, cx = P[c]!, cy = P[c + 1]!, cz = P[c + 2]!;
     if (Math.min(ay, by, cy) > top || Math.hypot(ax, az) > R + 8) continue;
     const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az, twice = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(vx - ux, vy - uy, vz - uz));
-    if (twice < 0.05 || twice / long < 0.12) { if ((work += 1) > 2500) { work = 0; yield; } continue; }
+    if (twice < 0.05 || twice / long < 0.085) { if ((work += 1) > 2500) { work = 0; yield; } continue; }
     S.tri(ax, ay, az, bx, by, bz, cx, cy, cz); if ((work += 4 + (long / S.cell) ** 2 * 2) > 2500) { work = 0; yield; }
   }
   for (let m = 0; m < S.nz; m += 14) { S.close(1.2, m, m + 14); yield; } return S;

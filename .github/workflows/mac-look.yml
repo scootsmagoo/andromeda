@@ -7,26 +7,27 @@ permissions:
   contents: read
 jobs:
   look:
+    strategy:
+      fail-fast: false
+      matrix: { engine: [chromium, webkit] }
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci && npm i --no-save playwright && npx playwright install chromium webkit
+      - run: npm ci && npm i --no-save playwright sharp && npx playwright install ${{ matrix.engine }}
       - run: |
           (npx vite --port 5100 --strictPort > vite.log 2>&1 &) ; sleep 5
-          BASE=http://localhost:5100/ SKY=small ANGLE=metal SHOTS=out/chrome node tools/shot.mjs tools/looks-same.mjs 2>&1 | tee out-chrome.log || true
-        timeout-minutes: 7
+          export BASE=http://localhost:5100/ SKY=small SHOTS=out
+          [ ${{ matrix.engine }} = webkit ] && export ENGINE=webkit || export ANGLE=metal
+          node tools/shot.mjs $(cat tools/dev/mac-run.txt) 2>&1 | tee out.log || true
+        timeout-minutes: 9
         continue-on-error: true
-      - run: BASE=http://localhost:5100/ SKY=small ENGINE=webkit SHOTS=out/safari node tools/shot.mjs tools/looks-same.mjs 2>&1 | tee out-safari.log || true
-        timeout-minutes: 7
-        continue-on-error: true
-      # Small copies go with the run as notes, which can be read without downloading anything.
-      - if: always()
-        run: |
-          for e in chrome safari; do echo "::notice title=$e.log::$(head -c 9000 out-$e.log | base64 | tr -d '\n')"; done
-          for e in chrome; do for f in out/$e/*.png; do sips -Z 720 -s format jpeg -s formatOptions 50 $f --out s.jpg > /dev/null; echo "::notice title=$e-$(basename $f .png).jpg::$(base64 -i s.jpg | tr -d '\n')"; done; done
-      - if: always()
-        run: for e in safari; do for f in out/$e/*.png; do sips -Z 720 -s format jpeg -s formatOptions 50 $f --out s.jpg > /dev/null; echo "::notice title=$e-$(basename $f .png).jpg::$(base64 -i s.jpg | tr -d '\n')"; done; done
+      # A small copy of each goes with the run as notes, ten to a step, which can be read without downloading anything.
+      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 0 }
+      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 1 }
+      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 2 }
+      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 3 }
+      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 4 }

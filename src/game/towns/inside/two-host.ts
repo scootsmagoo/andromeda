@@ -47,7 +47,7 @@ export interface Folks { /** At most, walking about. */ max: number; /** Bodies 
 export class Host implements Room {
   deck!: HallDeck;
   readonly rng: Rng; readonly T: Taste; readonly site: Site; /** 0 at night to 1 by day, as it was when the door opened. */ readonly day: number;
-  readonly guests: Guest[] = []; private paths: Path[] = []; private spots: Spot[] = []; private marks: Sight[] = []; private frames: ((dt: number, c: Ctx, t: number) => void)[] = []; private last: (() => void)[] = [];
+  readonly guests: Guest[] = []; private paths: Path[] = []; private spots: Spot[] = []; private marks: (Sight & { far: number })[] = []; private frames: ((dt: number, c: Ctx, t: number) => void)[] = []; private last: (() => void)[] = [];
   folks: Folks = { max: 0, kin: [0], lines: [''], cloth: [[0.2, 0.2, 0.2]], trades: ['visitor'] }; private crowd: People | null = null; private moved = false; private feet = V();
   constructor(readonly c: Ctx, readonly of: InsideOf) {
     this.rng = new Rng(hash32(of.seed, 0x1a5)); this.T = taste(of.style); this.site = { id: `inside${of.scheme.key}${of.what}`, seed: of.seed, name: of.name, tier: 1, kind: 'outpost' } as unknown as Site;
@@ -64,9 +64,9 @@ export class Host implements Room {
   }
   private ears: number[] = [];
   /** A name in the air, for those who have just come in. */
-  mark(key: string, at: readonly [number, number, number], label: string, sub?: string) { this.marks.push({ key, pos: V(...at), label, sub }); }
+  mark(key: string, at: readonly [number, number, number], label: string, sub?: string, far = 34) { this.marks.push({ key, pos: V(...at), label, sub, far }); }
   acts(feet: THREE.Vector3): Act[] { this.feet.copy(feet); return this.spots.filter((s) => Math.abs(s.pos.y - feet.y) < 1.6 && s.pos.distanceToSquared(feet) < 40 && (!s.when || s.when())).map((s) => ({ key: s.key, pos: s.pos, reach: s.reach, label: typeof s.label === 'string' ? s.label : s.label(), hold: s.hold, off: s.off?.() ?? null, do: s.do })); }
-  sights(feet: THREE.Vector3): Sight[] { return this.marks.filter((m) => { const d = m.pos.distanceTo(feet); return d > 3.5 && d < 34; }); }
+  sights(feet: THREE.Vector3): Sight[] { return this.marks.filter((m) => { const d = m.pos.distanceTo(feet); return d > 3.5 && d < m.far; }); }
   each(fn: (dt: number, c: Ctx, t: number) => void) { this.frames.push(fn); }
   after(fn: () => void) { this.last.push(fn); }
   has(what: string) { return this.c.has(this.site, what); }

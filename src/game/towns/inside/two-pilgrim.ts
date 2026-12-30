@@ -55,7 +55,7 @@ function chapel(d: HallDeck, h: Host, who: PeopleId, x: number, z: number, a: nu
     const i = best(); if (!i || !c.pack.take(i)) return; h.done(`gift${who}`); minded(kinSave(c.deals.p), who, 6); c.audio.chime(60 + PEOPLE_IDS.indexOf(who) * 2, 0.8, 2); c.read(`The ${P.name} chapel`, G.line); const n = PEOPLE_IDS.filter((q) => h.has(`gift${q}`)).length;
     if (n < 8) c.say(`The ${P.name} think better of you`, `${n} of eight chapels`); else { c.audio.discover(); c.announce('All eight', 'Something has been left for you by the fire', 5); }
   }, { reach: 1.5, hold: 0.8, off: () => (best() ? null : `They take ${G.take.map((i) => ITEM[i]!.name.toLowerCase()).join(', ')}. You have none`), when: () => !h.has(`gift${who}`) });
-  h.mark(`c${who}`, [x - cs * 1.4, 2.6, z - sn * 1.4], P.name, undefined);
+  h.mark(`c${who}`, [x - cs * 1.4, 2.6, z - sn * 1.4], P.name, undefined, 9);
 }
 
 const WHOM = [

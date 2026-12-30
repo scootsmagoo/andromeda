@@ -51,7 +51,7 @@ export const granaryGreat: InsideMaker = (c, of) => raise(c, of, function* (d, h
   const BLOOM: Rgb[] = [[0.85, 0.15, 0.1], [0.95, 0.6, 0.08], [0.75, 0.2, 0.6], [0.9, 0.85, 0.7], [0.45, 0.2, 0.75]], rows = [17.4, 12.4, 7.4, -2, -7, -12];
   let bed = 0; const ripe: { mesh: THREE.Mesh; at: THREE.Vector3; key: string }[] = [];
   for (const s of [-1, 1]) for (const z of rows) {
-    const kind = (bed + (of.seed % 4)) % 4, bloom = BLOOM[(bed * 2 + (of.seed >> 3)) % 5]!, x = s * 4.6; planter(d, x, z, 2.4, 3.9, 0.62, mix(T.stone, T.pale, 0.4), 0, SOIL);
+    const kind = (bed + (of.seed % 4)) % 4, bloom = BLOOM[(bed * 2 + (of.seed >>> 3)) % 5]!, x = s * 4.6; planter(d, x, z, 2.4, 3.9, 0.62, mix(T.stone, T.pale, 0.4), 0, SOIL);
     for (let i = 0; i < 5; i++) for (const e of [-0.72, 0, 0.72]) crop(k, r, x + e, 0.54, z + (i - 2) * 0.72, kind, dim(LEAF, r.range(0.9, 1.5)), bloom, kind === 1 ? 1.1 : 1.25);
     // What is ready: it goes when it is picked, and grows again.
     const f = new Kit(); for (let i = 0; i < 5; i++) for (const e of [-0.72, 0.72]) { const b = r.range(-0.12, 0.12); f.mat(bloom).ball(e + b, (kind === 1 ? 1.35 : kind === 3 ? 1.1 : 0.86) + r.range(-0.1, 0.1), (i - 2) * 0.72 + b, 0.105, 8); f.mat(dim(LEAF, 1.8), K.leaf).ball(e + b, (kind === 1 ? 1.46 : kind === 3 ? 1.21 : 0.97), (i - 2) * 0.72 + b, 0.05, 5, 0.03); }

@@ -79,11 +79,11 @@ fits({
     const at = (i: number, k: number): P => [line[i]![0] * k, h + (line[i]![1] - h) * k], rows = style === 'clean' ? [0.02, 0.98] : [0.22, 0.52, 0.76, 0.97];
     for (let r = 1; r < rows.length; r++) for (let i = 1; i <= n; i++) {
       const [a, b] = [rows[r - 1]!, rows[r]!], p = at(i - 1, a), q = at(i, a), u = at(i, b), v = at(i - 1, b), c = own[(i * 3 + r * 2) % own.length] ?? warm, tint = style === 'clean' ? sky(d) : mixRgb(c, style === 'crystal' ? neon : [0.9, 0.7, 0.35], r === 2 ? 0.35 : 0.6);
-      g.use(Mat.Skylight, tint, d.steel, style === 'patched' ? 0.9 : 1.6); g.quad(p[0], p[1], 0, q[0], q[1], 0, u[0], u[1], 0, v[0], v[1], 0);
+      g.use(Mat.Skylight, tint, d.steel, style === 'patched' ? 0.9 : 1.6); g.quad(v[0], v[1], 0, u[0], u[1], 0, q[0], q[1], 0, p[0], p[1], 0);
     }
     d.metal(d.steel); for (let i = 1; i < n; i++) { const p = at(i, rows[0]!), q = at(i, 1); g.rod(p[0], p[1], 0, q[0], q[1], 0, 0.1, 0.1, 4); }
     for (const k of rows.slice(0, -1)) for (let i = 1; i <= n; i++) { const p = at(i - 1, k), q = at(i, k); g.rod(p[0], p[1], 0, q[0], q[1], 0, 0.09, 0.09, 4); }
-    if (style !== 'clean') { g.use(Mat.Lamp, style === 'crystal' ? neon : warm, warm, 2.4); const l: P[] = line.map((_, i) => at(i, rows[0]! * 0.92)); for (let i = 1; i < l.length; i++) for (const e of [0.03, -0.03]) g.quad(0, h, e, l[i - 1]![0], l[i - 1]![1], e, l[i]![0], l[i]![1], e, 0, h, e); }
+    if (style !== 'clean') { g.use(Mat.Lamp, style === 'crystal' ? neon : warm, warm, 2.4); const l: P[] = line.map((_, i) => at(i, rows[0]! * 0.92)); for (let i = 1; i < l.length; i++) for (const e of [0.03, -0.03]) g.quad(l[i - 1]![0], l[i - 1]![1], e, l[i]![0], l[i]![1], e, 0.02, h, e, -0.02, h, e); }
     // Cloth down either side of the way in, long enough to move.
     if (style === 'brass' || style === 'patched' || style === 'organic') for (const e of [-1, 1]) { const c = own[e < 0 ? 0 : own.length - 1] ?? warm; g.use(Mat.Cloth, c, mixRgb(c, [1, 0.9, 0.7], 0.5), 0.7); g.quad(e * (N - 2.6) - 0.9, h - 0.6, 0.5, e * (N - 2.6) + 0.9, h - 0.6, 0.5, e * (N - 2.6) + 0.9, h - 7, 0.5, e * (N - 2.6) - 0.9, h - 7, 0.5); }
     g.glow(0, h - 1, 0, warm, 26, 24);

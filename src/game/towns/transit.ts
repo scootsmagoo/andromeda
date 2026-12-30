@@ -164,7 +164,7 @@ export class Transit implements Layer {
   /** Now and then somebody comes round and asks to see the tickets. */
   private inspect(c: Ctx, t: Train) {
     if (t.standing || t.turn === this.seen) return; const first = this.seen < 0 || Math.abs(t.turn - this.seen) > 1; this.seen = t.turn;
-    if (first || this.ticket || !c.feet || hash32(t.net.key | 0, t.line.id * 64 + t.k, t.turn, 0xfa) % 100 >= 14) return;
+    if (first || this.ticket || !c.feet || c.law.state !== 'calm' || hash32(t.net.key | 0, t.line.id * 64 + t.k, t.turn, 0xfa) % 100 >= 14) return;
     c.law.report('fare', c.feet.clone()); c.audio.deny(); c.say('Travelling without a ticket', 'An inspector has written it down. Tickets are sold on board and on every platform.', true);
   }
 

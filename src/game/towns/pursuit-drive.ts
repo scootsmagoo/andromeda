@@ -42,7 +42,7 @@ export class Hunt {
   eyes(eye: V3, reach: number) { return eye.distanceToSquared(this.pos) < reach * reach && this.clear(eye, mid.copy(this.pos).addScaledVector(up.copy(this.pos).normalize(), 1.1)); }
   /** One of them has the player in sight. */
   spot() {
-    this.sure = true; this.age = 0; this.known.copy(this.pos); this.heading.copy(this.vel);
+    this.sure = true; this.age = 0; this.known.copy(this.pos); this.heading.copy(this.vel); this.c.law.ride = this.c.cars.at;
     if (this.time - this.spotted > 0.25 || this.time < this.spotted) { this.spotted = this.time; this.c.law.spot(this.pos, this.time); }
   }
   /** Whether something could turn up at `p`, or be gone from it, with nobody the wiser. */
@@ -104,7 +104,7 @@ export class Cop {
     if ((this.look -= h.dt) > 0) return;
     this.look = 0.28;
     const eye = v0.copy(this.pos).addScaledVector(up.copy(this.pos).normalize(), 1.3).clone();
-    this.sees = h.as !== 'ship' && h.eyes(eye, h.level < 3 ? 95 : 125);
+    this.sees = h.as !== 'ship' && h.eyes(eye, (h.level < 3 ? 95 : 125) * (h.c.law.other ? 0.3 : 1));
     if (this.sees && this.doing !== 'beat') h.spot();
     // Room beside them for one more, or not.
     if (this.sees && (this.part === 'left' || this.part === 'right')) { const s = this.slot(h, v1).clone(); this.slotOk = h.clear(v2.copy(h.pos).addScaledVector(up, 1), s.addScaledVector(up, 1), 1.2); } else this.slotOk = true;

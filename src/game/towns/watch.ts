@@ -336,10 +336,10 @@ export class Watch implements Layer {
     const o = this.crew.get(g), c = this.c, f = this.fight!; if (!o) return false;
     const law = c.law, l = law.state === 'calm' ? 0 : law.level, k = g.look, d = g.pos.distanceTo(this.at);
     if ((o.eye -= dt) <= 0) {
-      o.eye = 0.22 + (d > 50 ? 0.25 : 0); const range = l ? 42 + l * 7 : 26;
+      o.eye = 0.22 + (d > 50 ? 0.25 : 0); const range = (l ? 42 + l * 7 : 26) * (law.other ? 0.3 : 1);
       const cone = b.copy(this.at).sub(g.pos).setY(0).normalize().dot(g.face);
       o.sees = d < range && (cone > (l ? -0.1 : 0.2) || d < 5) && f.sees(g);
-      if (o.sees && l) law.spot(this.me, c.time);
+      if (o.sees && l) { law.ride = c.cars.at; law.spot(this.me, c.time); }
       else if (o.sees && !l && law.warrant && !law.warrant.alias && d < 10) { if ((o.know += 0.25) > 2) { o.know = 0; law.recognise(this.me); } } else o.know = Math.max(0, o.know - 0.1);
       if (o.sees && !l && c.armed.drawn && d < 18) this.weapon(o, g, c, f);
     }

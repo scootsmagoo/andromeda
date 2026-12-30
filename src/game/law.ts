@@ -81,6 +81,8 @@ export class Law {
     const u = (this.units[this.count++] ??= { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, kind, sees });
     u.x = p.x; u.y = p.y; u.z = p.z; u.fx = f.x; u.fy = f.y; u.fz = f.z; u.kind = kind; u.sees = sees;
   }
+  /** What they last saw the player in, if anything; and whether that is something else by now, in which case they have to come a good deal closer to be sure. */
+  ride: object | null = null; other = false;
   /** Whether it is anybody's business where the officers are. */
   get hot() { return this.level > 0 && this.state !== 'arrest'; }
   /** Whoever has seen something and not told anybody yet. */
@@ -212,7 +214,7 @@ export class Law {
     }
     this.rest();
   }
-  private rest() { this.level = 0; this.score = 0; this.heat = 0; this.state = 'calm'; this.book.length = 0; this.pending.length = 0; this.seen = null; this.unseen = 1e9; this.wait = 0; }
+  private rest() { this.level = 0; this.score = 0; this.heat = 0; this.state = 'calm'; this.book.length = 0; this.pending.length = 0; this.seen = null; this.unseen = 1e9; this.wait = 0; this.ride = null; this.other = false; }
 
   // ---- What the rest of the game has to tell. True if it is a matter for this town.
 

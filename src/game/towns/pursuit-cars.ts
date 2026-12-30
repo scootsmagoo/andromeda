@@ -91,6 +91,8 @@ export class Cruisers implements Layer {
     if (as !== this.wasAs || h.pos.distanceToSquared(this.was) > 900 || dt <= 0) h.vel.set(0, 0, 0);
     else if (car) c.cars.pile.patch.way(v0.set(car.body.vx, car.body.vy, car.body.vz), h.vel);
     else h.vel.lerp(v0.copy(h.pos).sub(this.was).divideScalar(dt), Math.min(1, dt * 8));
+    // Out of sight and into another car is the oldest trick there is. It still works.
+    L.other = !!car && L.state === 'search' && L.ride !== car;
     this.wasAs = as; this.was.copy(h.pos); h.speed = h.vel.length();
     h.alt = as === 'ship' ? h.pos.length() - this.body.def.radius - h.land(h.pos) : (() => { const P = c.cars.pile, p = P.patch.to(h.pos, v0); return p.y - P.floor(p.x, p.y, p.z); })();
     this.body.toLocal(c.cam, h.cam); h.look.copy(c.look).applyQuaternion(q0.copy(this.body.quat).invert());

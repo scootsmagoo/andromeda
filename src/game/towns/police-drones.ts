@@ -117,7 +117,7 @@ export class Flyers implements Quarry {
     if ((f.look -= dt) < 0) {
       f.look = 0.22; const reach = f.big ? 150 : 95;
       a.copy(h.pos).addScaledVector(up, 1).sub(f.mid); const far = a.length(), on = a.divideScalar(far || 1).dot(f.beam) > Math.cos(WIDE + 0.07);
-      f.sees = wanted && far < reach && (on || far < 14 || h.age < 0.6) && h.clear(f.mid, b.copy(h.pos).addScaledVector(up, 1));
+      f.sees = wanted && far < reach * (h.c.law.other ? 0.3 : 1) && (on || far < 14 || h.age < 0.6) && h.clear(f.mid, b.copy(h.pos).addScaledVector(up, 1));
       if (f.sees && h.as !== 'ship') h.spot();
     }
     // Where to be: off to one side and well up, going round slowly; or along the streets toward it.

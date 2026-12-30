@@ -298,8 +298,10 @@ export class Life {
   urban(d: THREE.Vector3): number {
     return this.settled(d, 90) ? 1 : this.body.terrain?.urban(d.x, d.y, d.z) ?? 0;
   }
-  /** Within `m` metres of somebody's colony. The first plot is the middle of it. */
-  private settled(d: THREE.Vector3, m: number) { const p = this.body.cleared[0]?.pos; return !!p && d.dot(p) / p.length() > Math.cos((m + 60) / this.R); }
+  /** The middle of the player's colony, if it is on this world. Not the first of `body.cleared`, which may as well be a geyser. */
+  colony: THREE.Vector3 | null = null;
+  /** Within `m` metres of it. */
+  private settled(d: THREE.Vector3, m: number) { const p = this.colony; return !!p && d.dot(p) / p.length() > Math.cos((m + 60) / this.R); }
   nearCity(d: THREE.Vector3): boolean {
     return this.settled(d, 400) || !!this.body.terrain?.cityAt(d.x, d.y, d.z, 1.4);
   }

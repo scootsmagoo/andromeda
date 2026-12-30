@@ -57,7 +57,7 @@ export class Taming {
     if (!near) { if (m.nerve > 0) { m.nerve = Math.max(0, m.nerve - dt * 0.2); if (m.nerve === 0) w.hold(null); } if (gap > shy * 2.2) w.hold(null); return; }
     const side = t1.crossVectors(up, fc).dot(to), turn = Math.atan2(side, front), look = clamp(turn, -1.1, 1.1);
     // Past listening. It will have to wear itself out first, or be thrown something.
-    if (w.busy) { this.soften(c, 1, 0, dt); m.rush = 0; return; }
+    if (w.busy) { this.soften(c, 1, 0, dt); m.rush = 0; w.hold(null); return; }
     if (m.bluffs > 0 && w.spent) this.tired(c, w, m);
     if (m.bluffs <= 0 && w.goes) w.soothe(m.bond > 0.1 ? 9 : 3);
     if (m.bluffs > 0 && !w.fierce) { w.hold(null); return; }

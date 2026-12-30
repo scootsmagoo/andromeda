@@ -44,7 +44,7 @@ export class Fauna implements Layer {
   }
 
   update(dt: number, c: Ctx) {
-    this.c = c; const life = c.life; this.frame++; this.slow = Math.max(0, this.slow - dt);
+    this.c = c; const life = c.life; this.frame++; this.slow = Math.max(0, this.slow - dt); if (life && this.frame % 60 === 1) life.colony = c.home;
     if (!life || c.room || !life.close.length && !this.brains.size && !this.dive && !this.spits.length && life.danger === 'calm') { if (this.brains.size) this.drop(); this.pin = null; return; }
     dt = Math.min(dt, 0.1); this.engines(dt, c, life);
     const out = !!c.walker?.on.body && !!c.feet && !c.cars.at, car = c.riding?.id === 'rover';
@@ -84,7 +84,7 @@ export class Fauna implements Layer {
     for (const w of h.list) { hp = Math.min(hp, w.hp / lifeOf(w.s)); if (out) near = Math.min(near, w.p.distanceTo(this.me.at) - this.me.r - girth(h.owner, w)); }
     // Whoever shot it from further off than this is somebody else's problem.
     if (!h.list.length) return;
-    const dark = life.mu < 0.02; let m = decide(N, { d: Math.max(0, near), hurt: h.wrath > 0, hp, left: h.list.length / B.n, dark, awake: N.night || life.mu > -0.1 || h.owner.hours !== 'day', car, high: !out || near > EARSHOT, fright: h.fright, sated: h.tired > 0 }, was);
+    const dark = life.mu < 0.02; let m = decide(N, { d: N.kind === 'skittish' && !car && this.me.vel.length() < 3 ? 99 : Math.max(0, near), hurt: h.wrath > 0, hp, left: h.list.length / B.n, dark, awake: N.night || life.mu > -0.1 || h.owner.hours !== 'day', car, high: !out || near > EARSHOT, fright: h.fright, sated: h.tired > 0 }, was);
     if (m === 'fight' && this.town(life, h.dirAt(h.x(this.me.at), h.z(this.me.at), a))) { m = 'calm'; h.tired = 25; }
     // A bright enough light is as good as a fence, to those who mind it.
     if (m === 'fight' && dark && N.lamp > 0.45 && h.wrath <= 0 && this.lit(this.me.at)) m = 'stalk';

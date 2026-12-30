@@ -24,7 +24,7 @@ export default async (page, shot, base, args) => {
       const L = life(), Ground = L.species.find((s) => s.herds).constructor, size = o.size ?? SIZES[arche], key = `${arche}${size}${JSON.stringify(o.spec ?? {})}${L.body.def.id}`, r = new Rng(o.seed ?? 7), H = B.heritage(r), like = L.species.find((s) => s.spec?.g && s.spec.dress).spec;
       let s = made.get(key);
       if (!s || !L.species.includes(s)) { s = new Ground(L, { ...like, plan: 'herd', g: B.genome(arche, H, r), seed: o.seed ?? 7, size, group: [o.n ?? 1, o.n ?? 1], often: 1, hours: 'any', habitat: 'any', shy: 12, fast: 5, curious: false, burrows: false, hops: false, hunts: 0, nature: undefined, ...o.spec }, 'made to order', 900 + made.size); s.name = `Test ${arche}`; s.roam = () => {}; L.species.push(s); made.set(key, s); if (s.spec.hunts) L.packs.push(s); else L.grazers.push(s); }
-      s.spec.group = [o.n ?? 1, o.n ?? 1]; s.size = 0.01; s.herds = []; L.site = (d) => ({ h: L.height(d), slope: 0, green: 1, urban: 0, lava: 0 }); L.stand = () => 0; L.urban = () => 0; for (let i = 0; i < 30 && !s.herds.length; i++) { L.budget = 100; s.spawn({ key: `t${i}`, face: 0, i: 0, j: 0, dir: at.clone().normalize(), seed: i + 3 }, new Rng(i + 3)); } s.size = s.range / 3.5; delete L.site; delete L.stand; delete L.urban;
+      s.spec.group = [o.n ?? 1, o.n ?? 1]; s.size = 0.01; s.herds = []; L.site = (d) => ({ h: L.height(d), slope: 0, green: 1, urban: 0, lava: 0 }); L.stand = () => 0; L.urban = () => 0; L.tame = () => false; for (let i = 0; i < 30 && !s.herds.length; i++) { L.budget = 100; s.spawn({ key: `t${i}`, face: 0, i: 0, j: 0, dir: at.clone().normalize(), seed: i + 3 }, new Rng(i + 3)); } s.size = s.range / 3.5; delete L.site; delete L.stand; delete L.urban; delete L.tame;
       const h = s.herds[0]; if (!h) return null; if (o.still) for (const w of h.list) w.rein = { dx: 0, dz: 1, want: 0, down: 0, crouch: 0, look: 0, up: 0 }; h.nearCity = false; await run(0.1); return h;
     };
     window.off = (d, fwd = G.walker.fwd, side = 0) => { const p = G.walker.pos, u = p.clone().normalize(), q = p.clone().addScaledVector(fwd, d).addScaledVector(fwd.clone().cross(u), side); return q.setLength(G.near.body.def.radius + G.near.body.heightAt(q.clone().normalize())); };
@@ -67,12 +67,13 @@ export default async (page, shot, base, args) => {
       const r = await go(kind, async ([kind, arche, n, hunts]) => {
         const h = await meet(kind, 34, { arche, n, hunts }); if (!h) return null; const N = h.owner.spec.nature, minds = []; let first = null, hurt = 0, near = 99, was = 160, warnAt = null;
         const look = () => { const m = brain(h)?.mind ?? 'calm', d = Math.min(...h.list.map((w) => w.p.distanceTo(G.walker.pos))); near = Math.min(near, d); if (minds[minds.length - 1] !== m) { minds.push(m); if (m === 'warn') warnAt = F(d); } const k = G.armed.kit, now = k.hull + k.shield; if (now < was - 0.5) { hurt += was - now; first ??= F(d); } was = now; if (now < 60) { k.hull = 100; k.shield = 60; was = 160; } };
-        for (let t = 0; t < 26 && h.list.length; t += 0.1) { const w = h.list[0], d = w.p.distanceTo(G.walker.pos); if (!G.walker.dazed) { face(w.p); G.walker.pitch = 0; } G.input.fake('KeyW', d > 2.2 && t < 22); await run(0.1, 1 / 30, look); } G.input.fake('KeyW', false);
+        for (let t = 0; t < 26 && h.list.length; t += 0.1) { const w = h.list[0], d = w.p.distanceTo(G.walker.pos); if (!G.walker.dazed) { face(w.p); G.walker.pitch = 0; } G.input.fake('KeyW', d > 2.2 && t < 22); G.input.fake('ShiftLeft', kind === 'skittish'); await run(0.1, 1 / 30, look); } G.input.fake('ShiftLeft', false); G.input.fake('KeyW', false);
         const calmly = F(hurt, 0); let after = null; if (h.list.length) { hurt = 0; const w = h.list[0]; h.owner.hurt(h, w, 3, LANE.f.clone()); await run(8, 1 / 30, look); after = [brain(h)?.mind, F(Math.min(...h.list.map((w) => w.p.distanceTo(G.walker.pos))), 0), F(hurt, 0)]; }
         return { warn: N.warn, strike: N.strike, minds: minds.join('>'), near: F(near), warnAt, hurt: calmly, first, after, says: layer().scan() };
       }, [kind, arche, n, hunts]);
       if (!r) { ok(`${kind}: herd`, false); continue; }
       const peaceful = ['docile', 'skittish', 'scavenger'].includes(kind); ok(`${kind}: ${peaceful ? 'never attacks unprovoked, nor after being hurt' : 'attacks'}`, peaceful ? r.hurt === 0 && r.after?.[2] === 0 : r.hurt > 0);
+      if (peaceful) ok(`${kind}: runs when hurt`, r.after?.[1] > 12);
       if (kind === 'defensive' || kind === 'territorial') ok(`${kind}: warns first`, r.minds.includes('warn>fight'));
     }
   }

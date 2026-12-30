@@ -41,7 +41,7 @@ class Walker implements Wild {
   }
   get name() { return this.g.name; } get note() { return this.g.note; }
   get shy() { return Math.min(22, Math.max(7, this.g.spec.shy)); } get fierce() { return this.g.spec.hunts > 0; } get calm() { return !this.fierce && this.w.s > 2.3; }
-  private get kind() { return this.g.spec.nature?.kind; } get busy() { return this.h.hot; } get spent() { return this.h.tired > 0 && this.h.tired < 30; } soothe(secs: number) { this.h.tired = Math.max(this.h.tired, secs); this.h.wrath = 0; }
+  private get kind() { return this.g.spec.nature?.kind; } get busy() { return this.h.hot || this.h.wrath > 0; } get spent() { return this.h.tired > 0 && this.h.tired < 30; } soothe(secs: number) { this.h.tired = Math.max(this.h.tired, secs); this.h.wrath = 0; }
   get goes() { const k = this.kind; return !k ? (this.fierce ? 3 : 0) : k === 'predator' || k === 'ambusher' || k === 'territorial' ? 3 : k === 'defensive' ? 2 : 0; }
   get jumpy() { const k = this.kind; return this.calm ? 0.35 : k === 'skittish' ? 1.35 : k === 'docile' ? 0.75 : 1; }
   get hp() { return this.w.hp / (24 * Math.pow(this.w.s, 1.4)); } get here() { return this.h.list.includes(this.w) && this.w.seen && !this.w.fall; }

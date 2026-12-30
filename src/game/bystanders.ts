@@ -14,7 +14,9 @@ import type { People } from './people';
 import type { Car } from './pileup';
 import type { Patch } from './kerbside';
 import type { Falls } from './falls';
+import { Haul } from './haul';
 import { RAG } from './ragdoll';
+import type { Walker } from './walker';
 
 /**
  * Everybody and everything that did not come for a fight: wildlife, people in the street or on a deck, parked cars.
@@ -93,11 +95,29 @@ export class Bystanders implements Quarry {
     }
   }
 
+  /** What the player is pointing a gun at, system space, or null for a gun that is put away. Nobody aboard their own ship minds the captain's. */
+  point(p: V3 | null, dir: V3) {
+    const o = this.h.around(), P = o.people;
+    if (!P) return;
+    const S = P.street;
+    // Running people fall over things.
+    if (S) S.nerves.onTrip = (f, w) => { const { falls, patch } = o.pile; patch.dir(b.copy(w).multiplyScalar(5.2), b); falls.topple(f, b.x, b.z); };
+    if (!p || !this.on || o.ranks) { P.menace = null; return; }
+    this.on.toLocal(p, this.aimed.p); this.on.toLocal(a.copy(p).add(dir), this.aimed.d).sub(this.aimed.p).normalize(); P.menace = this.aimed;
+  }
+  /** Somebody being dragged about by the player. */
+  readonly haul = new Haul();
+  /** Who could be, from here. */
+  heavy(w: Walker) { return this.haul.reach(w, this.h.around().pile); }
+  seize(w: Walker) { const g = this.heavy(w); if (g) this.haul.grab(g, this.h.around().pile); return !!g; }
+  /** False if they have just slipped out of the player's hands. */
+  lug(dt: number, w: Walker | null) { const P = this.h.around().pile, ok = this.haul.update(dt, w, P); if (P.elbows) P.elbows.hauled = this.haul.who; return ok; }
+  private aimed = { p: V(), d: V() };
   /** Once a frame, on foot and after the camera has settled. `feet` and `cam` in system space. */
   update(dt: number, time: number, on: Footing | null, feet: V3, cam: V3) {
     this.time = time;
     this.on = on;
-    if (!on) { this.clear(); return; }
+    if (!on) { this.clear(); const P = this.h.around().people; if (P) P.menace = null; return; }
     let M = this.mess;
     if (M && (M.on !== on || (on.body && M.axes.pos.distanceToSquared(feet) > 700 * 700))) { this.clear(); M = null; }
     if (!M) {

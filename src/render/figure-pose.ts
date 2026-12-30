@@ -80,6 +80,8 @@ export interface Doing {
   /** A child: head this much larger. */ head: number;
   /** Fifteen joints as `Rag` in `ragdoll.ts` has them, from `ro`, and how much of the body goes by them: 0 none, 1 all. */
   rag?: Float32Array | null; ro?: number; rw?: number;
+  /** Where they are looking, radians left of ahead, and how much they mean it. */
+  gaze?: number; keen?: number;
 }
 
 const rot: Q = new Float64Array(BONES * 4), rec: Q = new Float64Array(BONES * 4), pos = new Float64Array(BONES * 3), hip = new Float64Array(3), t3 = new Float64Array(4), qa = new Float64Array(4), qb = new Float64Array(4), qc = new Float64Array(4), body: Q = new Float64Array(4);
@@ -247,7 +249,7 @@ export function pose(F: Frame, M: Moves, d: Doing, out: Float32Array, at: number
   const busy = A ? Math.max(A[o + 3]!, A[o + 7]!) : 0;
   let yaw = still * (kind === 1 ? 0.32 * Math.sin(t * 0.6) : 0.6 * smoothstep(0.3, 0.8, Math.abs(Math.sin(t * 0.19))) * Math.sin(t * 0.31)) + go * 0.35 * smoothstep(0.6, 0.95, Math.sin(t * 0.37));
   let nod = kind === 3 ? -0.42 * still : kind === 1 ? 0.09 * Math.sin(t * 2.3) * still : 0.03 * Math.sin(t * 0.5);
-  yaw *= 1 - busy; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
+  yaw *= 1 - busy; if (d.keen) yaw += (d.gaze! - yaw) * d.keen; nod = (nod * (1 - busy) - lean * 0.6) * (1 - limp) - 0.5 * limp;
   for (const [b, k] of NECK) { const i = b * 4; if (go < 1) { qc.set(rot.subarray(Bone.chest * 4, Bone.chest * 4 + 4)); mixQ(qc, 0, rec, i, go); } else qc.set(rot.subarray(i, i + 4)); about(qa, 0, 1, yaw * k); about(qb, 0, 0, nod * k); mulQ(t3, 0, qa, 0, qb, 0); mulQ(rot, i, qc, 0, t3, 0); }
   // Fingers at rest are never straight.
   for (const s of [1, -1]) { const H = s > 0 ? Bone.handR : Bone.handL, w = A ? A[o + (s > 0 ? 3 : 7)]! : 0; about(qa, 0, 2, -s * (0.42 + 0.75 * w + 0.35 * run)); mulQ(rot, (H + 1) * 4, rot, H * 4, qa, 0); }

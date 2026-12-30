@@ -1,5 +1,5 @@
 // How people move, fall, make way and run: strips of pictures, and numbers. Run a dev server, then:
-//   SHOTS=shots node tools/shot.mjs tools/bodies.mjs [walk sprint light heavy head car rover blast roof kerb pile drag panic aim cost deck]
+//   SHOTS=shots node tools/shot.mjs tools/bodies.mjs [walk sprint light heavy head car rover blast roof kerb pile drag crowd panic aim help cost deck]
 import { writeFileSync } from 'node:fs';
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args = []) => {
@@ -67,11 +67,56 @@ export default async (page, shot, base, args = []) => {
   if (want('heavy')) await hit('heavy', 60, 9, 1.2);
   if (want('head')) await hit('head', 130, 7, 1.6);
   if (want('car')) {
-    await go('car', async () => {
-      const [w] = spare(1), P = G.cars.pile, u = w.p.clone().normalize(), f = w.face.clone(), s = f.clone().cross(u); stand(w.p.clone().addScaledVector(f, 9), f.clone().negate()); await run(0.4); reel(4, 2);
-      const c = P.make(G.walker.on.body, w.p.clone().addScaledVector(s, -9), s.clone(), 0.3, 1, 'loose'), d = P.patch.dir(s, new V()); P.add(c); c.body.vx = d.x * 17; c.body.vz = d.z * 17; c.body.wake(); const at = w.p.clone(); CAM = beside(() => at.clone().lerp(where(w), 0.6), f, 0.5, 6.5, 2.2, 0.8);
-      await run(0.2, 1 / 30); for (let i = 0; i < 8; i++) { await run(i < 6 ? 0.13 : 0.8); await snap(`${i} ${w.hit?.stage ?? ''}`); } CAM = null; P.drop(c); return [w.hit?.stage, F(where(w).distanceTo(at))];
-    }); await strip('car');
+    const r = await go('car', async () => {
+      const on = G.walker.on, P = G.cars.pile; let best = null;
+      // Somebody with a clear run at them.
+      for (const l of idlers(1)) for (const w of l) for (let a = 0; a < 6.28; a += 0.2) { const u = w.p.clone().normalize(), s = onto(u, w.face).applyAxisAngle(u, a); let free = 0; for (let d = 1; d < 13; d++) { const p = w.p.clone().addScaledVector(s, -d), q = p.clone(); on.collide(q, 1.05); if (q.distanceTo(p) > 0.02) break; free = d; } if (free > (best?.free ?? 6)) best = { w, s, free }; }
+      const { w, s, free } = best, u = w.p.clone().normalize(), f = s.clone().cross(u); stand(w.p.clone().addScaledVector(s, -free - 3), s.clone()); await run(0.4); reel(4, 2);
+      const c = P.make(on.body, w.p.clone().addScaledVector(s, -free), s.clone(), 0.3, 1, 'loose'), d = P.patch.dir(s, new V()); P.add(c); c.body.vx = d.x * 16; c.body.vz = d.z * 16; c.body.wake(); const at = w.p.clone(); CAM = beside(() => at.clone().lerp(where(w), 0.6), f, 0.7, 7, 2.6, 0.8);
+      for (let i = 0; i < 40 && (!w.hit || w.hit.stage === 'back'); i++) await run(1 / 30, 1 / 60); const st = [];
+      for (let i = 0; i < 8; i++) { st.push(w.hit?.stage ?? '-'); await snap(`${i} ${w.hit?.stage ?? ''}`); await run(i < 5 ? 0.14 : 0.9, 1 / 60); } CAM = null; P.drop(c); return { free, st, went: F(where(w).distanceTo(at)) };
+    }); await strip('car'); ok('hit or jumped', r?.st?.some((x) => x === 'fly' || x === 'leap'));
+  }
+  if (want('pile')) {
+    await go('a heap of people', async () => {
+      const l = G.locals.people.street.people.filter((p) => p.scale > 0.9 && !p.sit && p.here > 0.9).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)).slice(0, 6), P = G.cars.pile, m = spare(1)[0].p.clone(), u = m.clone().normalize(), f = onto(u, G.walker.look); stand(m.clone().addScaledVector(f, -6), f); await run(0.3); reel(4, 2); CAM = beside(() => m, f, 2.6, 5, 2.4, 0.4);
+      for (const [i, p] of l.entries()) { falls().throw(p, 0.1, 1, 0.1, 3); const R = p.hit.rag, a = R.at(0, new V()), b = P.patch.to(m, new V()), dv = b.sub(a).add(new V((i % 2) * 0.3, 1.2 + i * 0.6, (i % 3) * 0.25)); R.move((q) => q.add(dv)); }
+      for (let i = 0; i < 8; i++) { await snap(`${i}`); await run(i < 5 ? 0.3 : 1); } CAM = null; return l.map((p) => [p.hit?.stage, p.hit?.rag?.asleep]);
+    }); await strip('pile');
+  }
+  if (want('drag')) {
+    const r = await go('dragging somebody', async () => {
+      const [w] = spare(1), f = w.face.clone(); stand(w.p.clone().addScaledVector(f, 2), f.clone().negate()); await run(0.3); falls().throw(w, 0.5, 0.5, 0.5, 1); w.hit.harm = 200; w.hit.dead = true; await run(3); G.save.third = G.walker.third = true;
+      const h = where(w); stand(h.clone().addScaledVector(f, 0.9), f.clone().negate()); await run(0.2); const p = []; G.touch.prompts(G.walker, p); await tap('KeyX'); reel(4, 2); const from = h.clone(); CAM = beside(() => G.walker.pos.clone(), f.clone().cross(h.clone().normalize()), 0.3, 4.6, 1.8, 0.5);
+      for (let i = 0; i < 8; i++) { await snap(`${i}`); if (i < 6) { G.input.fake('KeyW', true); await run(0.5, 1 / 30, () => { face(G.walker.pos.clone().addScaledVector(f, 5)); G.walker.pitch = 0; }); } else { G.input.fake('KeyW', false); if (i === 6) await tap('KeyX'); await run(1); } } G.input.fake('KeyW', false); CAM = null;
+      return { p, went: F(where(w).distanceTo(from)), walked: F(G.walker.pos.distanceTo(from)), held: !!G.others.haul.who, soft: F(G.walker.soft), st: w.hit?.stage };
+    }); await strip('drag'); ok('they come along', r?.went > 1.5);
+  }
+  if (want('crowd')) {
+    const r = await go('twenty seconds of a busy pavement', async () => {
+      const S = G.locals.people.street, L = G.locals.city.layout, g = S.parties.filter((q) => !q.yard && !q.lane && q.p.distanceTo(G.walker.pos) < 80).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos))[0], m = g.p.clone().addScaledVector(g.dir, 5), f = g.dir.clone();
+      stand(m, f.clone().negate()); await run(0.3); const s = f.clone(); CAM = beside(() => m, s, 2.6, 7, 3.4); reel(4, 2);
+      let n = 0, over = 0, pairs = 0, near = 9, inside = 0, jump = 0, slide = 0, walked = 0; const last = new Map();
+      for (let i = 0; i < 8; i++) { await snap(`${i * 2.5} s`); await run(2.5, 1 / 30, () => {
+        n++; near = Math.min(near, gap()); const l = S.people.filter((p) => p.here > 0.9 && !p.hit && p.p.distanceTo(G.walker.pos) < 40);
+        for (const p of l) { const was = last.get(p); if (was) { const v = was.p.distanceTo(p.p) * 30; if (v > 6) jump++; if (v > 0.3) { walked++; const dir = p.p.clone().sub(was.p).normalize(); if (dir.dot(p.face) < 0.5) slide++; } } last.set(p, { p: p.p.clone() }); const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (!p.sit && h > p.p.length() - L.R + 0.4) inside++; }
+        if (n % 5 === 0) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { pairs++; if (l[a].p.distanceTo(l[b].p) < 0.33 && !l[a].sit && !l[b].sit) over++; }
+      }); }
+      CAM = null; return { near: F(near), over, pairs, inside, jump, slide, walked };
+    }); await strip('crowd'); ok('nobody is walked through, or teleports', r?.near > 0.3 && !r.jump && !r.inside);
+  }
+  if (want('aim')) {
+    await go('a gun in the face', async () => {
+      const w = spare(2), p = w[0], f = p.face.clone(), u = p.p.clone().normalize(); stand(p.p.clone().addScaledVector(f, 3.4), f.clone().negate()); await run(0.3); await arm('sidearm'); reel(4, 1); G.save.third = G.walker.third = true; CAM = beside(() => p.p.clone().lerp(G.walker.pos, 0.35), f, 1.1, 4.4, 1.9); const st = [];
+      for (let i = 0; i < 4; i++) { await snap(`${i} ${p.nerve?.mood ?? ''}`); await run(i < 2 ? 0.4 : 1.5, 1 / 30, () => { if (i < 2) face(p.p); else face(G.walker.pos.clone().addScaledVector(f, 5)); G.walker.pitch = 0; }); st.push(p.nerve?.mood ?? '-'); }
+      G.armed.toggle?.(false); G.armed.drawn = false; CAM = null; return st;
+    }); await strip('aim');
+  }
+  if (want('help')) {
+    await go('a friend goes down', async () => {
+      const w = spare(3) ?? spare(2), p = w[0]; stand(p.p.clone().addScaledVector(p.face, 7), p.face.clone().negate()); await run(0.3); falls().throw(p, 3, 2.5, 2, 3); reel(4, 2); CAM = beside(() => where(p), p.face, 0.9, 6, 2.4); const st = [];
+      for (const d of [0.6, 1, 1, 1.5, 3, 4, 6, 8]) { await run(d); await snap(`${p.hit?.stage ?? 'up'} | ${w.slice(1).map((q) => q.nerve?.mood ?? '-')}`); st.push(w.map((q) => q.nerve?.mood ?? q.hit?.stage ?? '-').join(' ')); } CAM = null; return st;
+    }); await strip('help');
   }
   if (want('blast')) {
     await go('blast', async () => {
@@ -92,7 +137,7 @@ export default async (page, shot, base, args = []) => {
   }
   if (want('panic')) {
     await go('panic', async () => {
-      const w = spare(3) ?? spare(2), m = w[0].p.clone(), f = w[0].face; stand(m.clone().addScaledVector(f, 9), f.clone().negate()); await run(0.5); reel(4, 2); const s = f.clone(); CAM = beside(() => m, s, 0.2, 13, 7, 0.5); await snap('0'); G.locals.people.scare(G.walker.pos.clone(), 60); let inside = 0, n = 0; const L = G.locals.city.layout, D = [0.4, 0.6, 0.9, 1.2, 3, 8, 26];
+      const w = spare(3) ?? spare(2), m = w[0].p.clone(), f = w[0].face; stand(m.clone().addScaledVector(f, 9), f.clone().negate()); await run(0.5); reel(4, 2); const s = f.clone(); CAM = beside(() => m.clone().addScaledVector(f, -6), s, 0.1, 17, 5, 0.5); await snap('0'); G.locals.people.scare(G.walker.pos.clone(), 60); let inside = 0, n = 0; const L = G.locals.city.layout, D = [0.4, 0.6, 0.9, 1.2, 3, 8, 26];
       for (const d of D) { await run(d, 1 / 30, () => { if (++n % 6) return; for (const p of G.locals.people.street.people) { if (p.sit) continue; const q = p.p.clone().normalize(), h = L.roof(q.x, q.y, q.z); if (h > p.p.length() - L.R + 0.4) inside++; } }); await snap(`+${d}`); } CAM = null; return { inside };
     }); await strip('panic');
   }

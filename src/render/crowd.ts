@@ -44,6 +44,8 @@ export interface Walkers {
   tumble?: Float32Array;
   /** Forty-six numbers each: how much of them goes by their joints, 0 to 1, and fifteen joints as `Rag` in `ragdoll.ts` has them, metres from `pos` with `dir` for -z and `up` for y. */
   rag?: Float32Array;
+  /** Two numbers each: where they look, radians left of ahead, and how much, 0 to 1. */
+  gaze?: Float32Array;
 }
 export const ACT = 12;
 
@@ -767,6 +769,7 @@ export class Crowd {
       if (real) {
         doing.phase = this.phase[i]!; doing.speed = v / size; doing.idle = own; doing.luck = this.luck[i]!; doing.time = time % 3600; doing.act = A ?? null; doing.o = o; doing.rw = rw; doing.rag = null;
         if (rw > 0) { for (let c = 0; c < 45; c++) bones[c] = G![e46 + 1 + c]! / size; doing.rag = bones; doing.ro = 0; }
+        doing.gaze = w.gaze?.[i * 2]; doing.keen = w.gaze?.[i * 2 + 1];
         doing.head = grown < 0.8 ? 1.9 - grown * 0.9 : 1;
         real.add(i, k, seed, d, m4, doing, dye, !!U && U[j]! >= 0, w.hat?.[i]);
       }

@@ -375,7 +375,7 @@ export class Figures {
       this.age[i] = 1;
       const A = d.act, s = 1 / k;
       if (A) { for (let c = 0; c < 12; c++) act[c] = A[d.o + c]!; for (const c of [0, 1, 2, 4, 5, 6]) act[c]! *= s; doing.act = act; } else doing.act = null;
-      doing.phase = d.phase; doing.speed = d.speed * s; doing.idle = d.idle; doing.luck = d.luck; doing.time = d.time; doing.head = d.head; doing.o = 0;
+      doing.phase = d.phase; doing.speed = d.speed * s; doing.idle = d.idle; doing.luck = d.luck; doing.time = d.time; doing.head = d.head; doing.o = 0; doing.gaze = d.gaze; doing.keen = d.keen;
       if (d.rag && d.rw! > 0) { for (let c = 0; c < 45; c++) rag[c] = d.rag[d.ro! + c]! * s; doing.rag = rag; doing.ro = 0; doing.rw = d.rw!; } else { doing.rag = null; doing.rw = 0; }
       pose(B.frame, this.P.moves, doing, R, o);
     }

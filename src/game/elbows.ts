@@ -46,6 +46,8 @@ export class Elbows {
   onWord: (f: Folk, line: string) => void = () => {};
   /** The player ran somebody over with their own two feet, metres a second. */
   onRam: (f: Folk, v: number) => void = () => {};
+  /** Whoever the player has hold of: not to be tripped over. */
+  hauled: Folk | null = null;
   private last = V(); private lastT = 0; private quiet = 0; private vel = V();
   constructor(private falls: Falls) {}
   /** The patch has been laid again. */
@@ -64,12 +66,12 @@ export class Elbows {
       const q = near[i]!, f = q.f, dx = q.x - feet.x, dz = q.z - feet.z, d2 = dx * dx + dz * dz;
       if (d2 > 9 || Math.abs(q.y - feet.y) > 1.3) continue;
       const h = f.hit;
-      if (h?.rag && (h.stage === 'fly' || h.stage === 'lie')) { if (d2 < 2.2) this.kick(h.rag, feet, v); continue; }
+      if (h?.rag && (h.stage === 'fly' || h.stage === 'lie')) { if (d2 < 2.2 && f !== this.hauled) this.kick(h.rag, feet, v); continue; }
       const r = TOUCH * (0.75 + 0.25 * f.scale), d = Math.sqrt(d2) || 1e-3, nx = d > 0.01 ? dx / d : Math.sin(f.seed), nz = d > 0.01 ? dz / d : Math.cos(f.seed);
       if (d >= r) continue;
       const into = v.x * nx + v.z * nz, deep = r - d, busy = h?.stage === 'sit' || h?.stage === 'rise' || h?.stage === 'leap', fixed = busy || !!f.rooted;
       if (into > STUMBLE && !busy && !f.rooted) {
-        const k = into > FLOOR ? 0.72 : 0.42, fell = into > FLOOR;
+        const k = into > FLOOR ? 0.72 : 0.32, fell = into > FLOOR;
         // A little round to the side, so that they are not carried along in front.
         const s = (dx * v.z - dz * v.x > 0 ? 1 : -1) * into * 0.22, went = h?.stage !== 'reel' && this.falls.topple(f, nx * into * k + nz * s, nz * into * k - nx * s);
         if (went && fell) this.onRam(f, into);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inTheDark, spare } from '../core/spare';
 
 /**
  * A new kind of surface needs a new program on the graphics card, and drawing it before the driver has finished writing one stops the whole browser
@@ -30,6 +31,9 @@ export class Warmup {
   /** Programs still being got ready. */
   get waiting() { let n = 0; for (const L of this.waits.values()) n += L.size; return n; }
 
+  /** Whether something is out of sight altogether, and not just plain, for want of a program that has been asked for. */
+  get blank() { if (this.able) for (const L of this.waits.values()) for (const w of L.values()) if (w.hid.size) return true; return false; }
+
   /** Call just before drawing `scene` for real, with the target it will be drawn to already set. */
   look(scene: THREE.Scene, camera: THREE.Camera) {
     this.keep();
@@ -45,16 +49,25 @@ export class Warmup {
       const kind = 1 << ((o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0) + (o.isSkinnedMesh ? 3 : 0));
       if (Array.isArray(m)) for (const x of m) this.meet(mine, o, x, kind, false); else this.meet(mine, o, m, kind, true);
     });
-    if (!mine.size) return;
-    const until = performance.now() + BUDGET;
+    if (!mine.size) { this.practise(scene, camera); return; }
+    let late = false; const until = performance.now() + BUDGET;
     // One at a time where the browser can't say when it is done: a stutter each, and not all of them in one go.
     const most = this.able ? ABREAST : 1;
     // The quick ones first: what has something to wear meanwhile can wait longest.
     for (const later of [false, true]) for (const [k, w] of mine) {
-      if (busy >= most || w.prog || !!w.m.userData.standIn !== later) continue;
-      const p = this.ask(w, w.m, scene, camera); w.prog = p; if (performance.now() > until) busy = most;
+      // What has nothing to wear meanwhile never queues behind what has.
+      if (late || (busy >= most && (later || !this.able)) || w.prog || !!w.m.userData.standIn !== later) continue;
+      const p = this.ask(w, w.m, scene, camera); w.prog = p; if (performance.now() > until) late = true;
       if (!p || p.isReady()) { this.show(mine, w); mine.delete(k); if (!this.able) busy++; } else if (later) busy++;
     }
+  }
+  /** Things nobody has to see yet, whose programs will be wanted: got ready two at a time, in frames with nothing else to ask for. Not where asking makes the browser wait. */
+  rehearse(L: readonly THREE.Mesh[]) { if (this.able) this.parts.push(...L); }
+  private parts: THREE.Mesh[] = []; private learning: Prog[] = [];
+  private practise(scene: THREE.Scene, camera: THREE.Camera) {
+    if (!this.parts.length) return;
+    this.learning = this.learning.filter((p) => !p.isReady()); if (this.learning.length > 1 || inTheDark() || spare(9) < 2) return;
+    const first = this.parts.shift()! as Drawn, p = this.ask({ m: first.material as THREE.Material, kind: 1, first, hid: new Set(), worn: new Set() }, first.material as THREE.Material, scene, camera); if (p) this.learning.push(p);
   }
   private meet(mine: Map<number, Wait>, o: Drawn, m: THREE.Material, kind: number, alone: boolean) {
     const k = this.known.get(m) ?? 0, key = m.id * 64 + kind; let w = mine.get(key);

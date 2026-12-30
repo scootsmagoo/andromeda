@@ -480,7 +480,7 @@ export interface KitUniforms { uClock: { value: number }; /** 0 at dusk, 1 at da
  * What a prism is made of, as far as its shader goes. One shader for every wall in the galaxy took Windows a minute and a half to put together, and the
  * browser gave the graphics card up for dead before that. So there is a small one for each family of skins, and shops only for walls with a foot in the street.
  */
-const enum Made { Plain, Stone, Modern, Glass, Folk, Civic, Kin, Bare, ShopStone, ShopModern, ShopGlass }
+export const enum Made { Plain, Stone, Modern, Glass, Folk, Civic, Kin, Bare, ShopStone, ShopModern, ShopGlass }
 export const MADES = 11;
 export const madeOf = (skin: number, foot: number): number => {
   if (skin >= 40) return Made.Kin; if (skin >= 30) return Made.Civic; if (skin >= 20) return Made.Folk;

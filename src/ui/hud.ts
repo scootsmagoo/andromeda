@@ -85,7 +85,7 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     this.root.append(this.flash, this.wet, this.layer, this.sight.root, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
-    parent.append(this.root);
+    this.root.append(this.waitBox); parent.append(this.root);
   }
 
   show(on: boolean) {
@@ -260,6 +260,9 @@ export class Hud {
     while (this.toasts.children.length > 4 || (this.toasts.children.length > 2 && innerWidth > 1000 && this.root.querySelector('.mini.on') && this.toasts.offsetHeight > room)) this.toasts.firstChild!.remove();
     setTimeout(() => t.remove(), 6100);
   }
+  /** Says what is being waited for, in place of everything about a view that isn't there yet. */
+  waiting(what: string) { if (this.waitBox.textContent !== what) { this.waitBox.textContent = what; this.root.classList.toggle('dark', !!what); } }
+  private waitBox = el('div', 'hud-wait');
   announce(title: string, sub: string, secs = 5) {
     setText(this.bannerT, title);
     setText(this.bannerS, sub);

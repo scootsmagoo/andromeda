@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, hex, lerp, mixRgb, type Rgb } from '../core/math';
+import { inTheDark } from '../core/spare';
 import { Rng } from '../core/rng';
 import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
 import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../universe/citylayout';
@@ -41,7 +42,7 @@ interface Ring {
 }
 /** Blocks of quarters, two by two, with a mesh of their own: they are ten times as much to draw as others, and mostly behind somebody's back. */
 interface Part { at: THREE.Vector3; full: THREE.Mesh[]; plain: THREE.Mesh[] }
-interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; parts?: Part[]; /** Where small beasts sit. */ perches?: Perch[]; /** Where each thing on the pavement went, and which have been knocked down. */ cuts?: Map<number, Cut>; bag?: PrismBag; gone?: number[]; /** Shown until this one is ready. */ old?: Tile; /** Smallest triangle worth drawing on its pavements, metres. */ fine?: number }
+interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; full: THREE.Mesh[]; plain: THREE.Mesh[]; dist: number; /** Built. */ up?: boolean; dead: boolean; soup: THREE.BufferGeometry | null; lamps: PlanetBody['lamps']; pools: THREE.InstancedMesh | null; parts?: Part[]; /** Where small beasts sit. */ perches?: Perch[]; /** Where each thing on the pavement went, and which have been knocked down. */ cuts?: Map<number, Cut>; bag?: PrismBag; gone?: number[]; /** Shown until this one is ready. */ old?: Tile; /** Smallest triangle worth drawing on its pavements, metres. */ fine?: number }
 
 /**
  * Buildings, streets' furniture and traffic around the player. Prisms are sorted by height into rings:
@@ -122,6 +123,11 @@ export class City {
   /** The town's written things, for whoever hangs signs of their own. */
   get signs() { return this.street!.signs; }
 
+  /** True while there is a hole where one would look first: houses within a few streets, and what is on the pavement outside the door. */
+  get raw() { const [r0, r1] = this.rings; if (this.busy && r0 && r1) { for (const t of r1.tiles.values()) if (!t.up && t.dist < 900) return true; for (const t of r0.tiles.values()) if (!t.up && t.dist < 140) return true; } return false; }
+  /** Houses in the next few streets, then the pavement here, then outwards. */
+  private rank(ring: Ring, t: Tile) { const i = this.rings.indexOf(ring); return i === 1 && t.dist < 900 ? t.dist / 1e4 : i === 0 ? 1 + t.dist / 1e4 : 1 + i + t.dist / 1e6; }
+  private *lay(ring: Ring, t: Tile): Generator<void, void> { yield* this.fill(ring, t); t.up = true; }
   /** True while blocks near the player are still being built. */
   get busy() {
     return !this.work.idle;
@@ -141,7 +147,7 @@ export class City {
       this.sweep(f);
     }
     if (this.thinned.distanceToSquared(f) > 8 * 8) { this.thinned.copy(f); for (const t of this.rings[0]!.tiles.values()) if (t.soup) this.thin(t); }
-    this.work.run(5);
+    this.work.run(inTheDark() ? 26 : 5);
     this.light(f, focusWorld);
     if (alt < 9000 && this.prowl) { if (time > this.prowlAt || time < this.prowlAt - 5) { this.prowlAt = time + 2; this.prowl.settle(this.perched(), f, time); } this.prowl.update(dt, time, f); }
   }
@@ -208,7 +214,7 @@ export class City {
       for (const [k] of [...want].filter(([k]) => !ring.tiles.has(k)).sort((a, b) => a[1] - b[1])) {
         const t: Tile = { key: k, group: new THREE.Group(), geos: [], full: [], plain: [], dist: want.get(k)!, dead: false, soup: null, lamps: [], pools: null };
         ring.tiles.set(k, t);
-        this.work.add(this.fill(ring, t));
+        this.work.add(this.lay(ring, t), () => this.rank(ring, t));
       }
       for (const [k, t] of ring.tiles) {
         t.dist = want.get(k)! + h;

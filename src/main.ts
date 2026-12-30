@@ -2,7 +2,9 @@ import './ui/theme.css';
 import { Game } from './game/game';
 import { loadSave } from './game/save';
 import type { Quality } from './render/pipeline';
+import { inTheDark } from './core/spare';
 import { loadPeople } from './render/figure-load';
+import { rehearsal } from './render/rehearse';
 import { kinEarly } from './render/kin';
 import { prepareArms } from './render/sidearms';
 import { World } from './render/world';
@@ -28,7 +30,7 @@ function boot() {
     game = new Game(world, document.body, canvas);
     card = watchCard(canvas, quality, () => game.saveNow(), fail);
     // Fetched early and put on the card one at a time, so that people have their faces on by the time anybody meets them.
-    setTimeout(() => void loadPeople(world.quality !== 'low').then((p) => { [p.faces, p.cloth, p.bump].forEach((t, i) => setTimeout(() => { if (t && !card.gone) world.renderer.initTexture(t); }, 400 * (i + 1))); return p; }).then(kinEarly).then(prepareArms).catch(() => {}), 2500);
+    setTimeout(() => void loadPeople(world.quality !== 'low').then((p) => { [p.faces, p.cloth, p.bump].forEach((t, i) => setTimeout(() => { if (t && !card.gone) world.renderer.initTexture(t); }, 400 * (i + 1))); return p; }).then(kinEarly).then(prepareArms).then(() => rehearsal(world)).then((l) => world.pipe.warm.rehearse(l)).catch(() => {}), 2500);
   } catch (e) {
     console.error(e);
     fail(lighter() ? 'The browser will not give the game the graphics card back after the driver stopped responding. Close this tab, or the whole browser, and open the game again. Your game is saved.' : 'Andromeda needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.');
@@ -64,7 +66,7 @@ function boot() {
       if (bad === 240) fail('The game has stopped working. Reload the page to go on from your last save.');
       return;
     }
-    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen) game.world.adapt(ms);
+    if (!game.paused && !game.map.isOpen && !game.desk.isOpen && !game.way.big.isOpen && !inTheDark()) game.world.adapt(ms);
   };
   wait();
 }

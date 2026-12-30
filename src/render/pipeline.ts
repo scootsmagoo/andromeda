@@ -161,7 +161,7 @@ export class Pipeline {
   private camRot = new THREE.Matrix3();
   spec: QualitySpec;
 
-  private warm: Warmup;
+  readonly warm: Warmup;
 
   constructor(readonly renderer: THREE.WebGLRenderer, tex: SharedTextures, quality: Quality) {
     this.warm = new Warmup(renderer);

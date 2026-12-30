@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep, type Rgb } from '../core/math';
 import { KNOWN } from '../universe/faces';
+import { PEOPLE_IDS } from '../universe/peoples';
 import { BONES, gait, pose, type Doing } from './figure-pose';
 import type { Limb } from '../game/gore';
 import { loadPeople, peopleNow, type BodyPart, type HeadPart, type Part, type People } from './figure-load';
@@ -185,6 +186,11 @@ export class Figures {
     this.who = new Array<Who | null>(max).fill(null); this.smart = new Uint8Array(max); this.age = new Uint8Array(max); this.luck = new Float32Array(max);
     const now = peopleNow();
     if (now) this.dress(now); else loadPeople(rich).then((p) => { if (!this.dead) this.dress(p); }, (e: unknown) => console.warn('no people', e));
+  }
+  /** One of each material people are drawn with, for getting their programs ready before there is anybody to draw. */
+  static async rehearsal(lit: LitUniforms, rich: boolean): Promise<THREE.Material[]> {
+    await loadPeople(rich); const f = new Figures(new THREE.Group(), lit, { uTime: { value: 0 } }, 1, 1, rich, [1.4]);
+    return [...f.mats, ...PEOPLE_IDS.map((_, k) => f.material(false, false, { uKin: { value: k } }))];
   }
   private material(head: boolean, face: boolean, kin?: Record<string, THREE.IUniform>) {
     const u = { ...kin, ...(kin && { uTimeK: this.shared.uTime }), ...this.shared, uRows: { value: this.tex }, uHead: { value: head ? 1 : 0 }, uMap: { value: head ? this.P.faces : this.P.cloth }, uBump: { value: this.P.bump }, uBumpy: head ? { value: 0 } : this.uBumpy };

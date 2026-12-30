@@ -23,7 +23,7 @@
 .atlas-find[hidden] { display: none; }
 .atlas-find .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; white-space: nowrap; }
 .atlas-find .chip .pict { width: 17px; height: 17px; color: var(--c); }
-.atlas-find select { font: inherit; color: inherit; background: #24222a; border: 1px solid var(--line); border-radius: 3px; padding: 4px 7px; max-width: 190px; }
+.atlas-find select { font: inherit; color: inherit; background: #24222a; color-scheme: dark; border: 1px solid var(--line); border-radius: 3px; padding: 4px 7px; max-width: 210px; }
 .desk .atlas-find em { margin: 0; font-size: 15px; }
 .atlas-list { flex: 1; padding: 0 10px 14px; }
 .atlas-list h4 { display: flex; align-items: baseline; gap: 9px; margin: 12px 0 2px; padding: 4px 10px; }

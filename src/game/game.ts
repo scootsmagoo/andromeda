@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CLAIM, tierName, unfit } from '../universe/colony';
 import { Homestead } from './homestead';
 import { Gazetteer } from './atlas';
+import { Starbook } from './starbook';
 import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
@@ -35,7 +36,7 @@ import { Legion } from './legion';
 import { Pursuit } from './pursuit';
 import { GALAXY_RADIUS, decodeAddress, distLy, encodeAddress, regionName, starsNear } from '../universe/galaxy';
 import { speciesName } from '../universe/names';
-import { GROUP, WORD, sum } from '../universe/finder';
+import { GROUP, WORD, progress, sum } from '../universe/finder';
 import { explorable } from '../universe/sites';
 import { FRAME, SMALL_ARM, slotHint } from '../universe/smallarms';
 import { WEAPONS, modelOf, tooBig } from '../universe/arms';
@@ -163,6 +164,7 @@ export class Game {
   readonly field: Field;
   /** What there is to find in this system, and the strip that points at it. */
   readonly atlas: Gazetteer;
+  readonly book: Starbook;
   readonly compass: Compass;
   /** Everything done with bare hands. */ readonly touch: Touch;
   private outdoors: Ctx;
@@ -382,6 +384,7 @@ export class Game {
     this.field = new Field(this.outdoors, () => this.save.purse.field, () => encodeAddress(world.sys.star), {
       indoors: (r, at, face) => this.indoors(r, at, face), force: (t, l) => this.hud.setForce(t, l), log: () => {}, changed: () => storeSave(this.save), mark: (b, s) => this.atlas.mark(b, s),
     });
+    this.book = new Starbook((address, planet, s) => progress(s.kind, this.save.purse.field.sites[`${address}/${planet}/${s.id}`]) === 'over');
     this.atlas = new Gazetteer(world, this.field, () => this.focus());
     this.compass = new Compass(this.hud.root);
     this.field.arena = () => this.others.arena;
@@ -920,6 +923,8 @@ export class Game {
     return {
       worlds: () => this.world.planets.map((b) => ({ id: b.def.id, name: b.def.name, kind: typeLabel(b.def), parent: b.def.parent, far: Math.max(0, this.focus().distanceTo(b.pos) - b.def.radius), open: !!b.terrain && explorable(b.def), wet: !!b.def.ocean, here: this.near?.body === b })),
       left: () => A.left,
+      beyond: () => { this.book.open(); return { home: this.book.home, near: this.book.near, settled: this.book.settled, reading: this.book.reading }; },
+      seek: (q, skip, then) => this.book.find(q, skip, then),
       find: (kind, on, skip, then) => A.find(kind, on, (f) => skip.includes(f.key) || A.progress(f) === 'over', (f) => { this.locals.extra = this.sights(); then(f && { key: f.key }); }),
       pins: () => S.pins.map((p) => ({ ...p, here: p.star === star() })),
       pin: (key) => {
@@ -928,7 +933,7 @@ export class Game {
         else if (m) S.pins = [{ star: star(), system: this.world.sys.star.name, key, name: m.name, what: e ? WORD[e.site.kind].one : m.kind, world: m.body.def.name }, ...S.pins].slice(0, 30);
         storeSave(S);
       },
-      news: (f) => { A.onNews = () => { this.locals.extra = this.sights(); f(); }; },
+      news: (f) => { A.onNews = () => { this.locals.extra = this.sights(); f(); }; this.book.onNews = f; },
     };
   }
   /** A place by its key. One out in the open that nobody has been near is worked out from the key itself. */
@@ -1338,7 +1343,7 @@ export class Game {
     this.doom.settle();
     this.saga.settle();
     this.homes.settle();
-    this.atlas.settle();
+    this.atlas.settle(); this.book.settle(this.world.sys.star);
     this.locals.extra = this.sights();
     this.scanned = [];
     this.command.regroup();
@@ -2607,7 +2612,7 @@ export class Game {
     }
     if (this.desk.isOpen || this.way.big.isOpen) {
       if (this.way.big.isOpen) this.way.big.update(dt);
-      else this.atlas.work(7);
+      else { this.atlas.work(7); this.book.work(5); }
       this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
       i.endFrame();
       return;

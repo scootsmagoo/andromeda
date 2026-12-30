@@ -47,6 +47,9 @@ const LEAN: Record<HullStyle, readonly (readonly [Temper, number])[]> = {
   organic: [['garden', 5], ['old', 2], ['market', 2]],
 };
 
+/** Whether a people ever builds towns of this temper. */
+export const leans = (style: HullStyle, t: Temper) => LEAN[style].some(([k]) => k === t);
+
 /** The look of a town. A city world has one per district, so it changes as you cross it. */
 export function cityLook(seed: number, style: HullStyle): CityLook {
   const r = new Rng(seed ^ 0x10ac), temper = r.weighted(LEAN[style]), t = TEMPERS[temper];

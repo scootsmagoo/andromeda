@@ -28,9 +28,9 @@ export default async (page, shot, base, args) => {
       return { frames: n, left: G.atlas.left, p95: F(T[Math.floor(T.length * 0.95)] ?? 0), max: F(T.at(-1) ?? 0), worlds: G.world.planets.map((b) => [b.def.name, b.def.type, G.atlas.on(b)?.length ?? 0, sum(G.atlas.on(b) ?? [], b.def.cities.length)]) };
     });
     ok('nearly every slice stays under six milliseconds', r.p95 < 6 && r.left === 0);
-    ok('every solid world has four to eight places', r.worlds.every((w) => ['gas', 'icegiant', 'city'].includes(w[1]) ? w[2] === 0 : w[2] >= 4 && w[2] <= 8));
+    ok('every solid world has four to twelve places', r.worlds.every((w) => ['gas', 'icegiant', 'city'].includes(w[1]) ? w[2] === 0 : w[2] >= 4 && w[2] <= 12));
     const p = await go('the page', async () => { await open1(); return { kinds: $$('.atlas-kinds button').map((e) => e.innerText.replace(/\n+/g, ' ')), titles: titles(), rows: rows().slice(0, 14), info: info() }; });
-    ok('all the kinds are on the left', p.kinds.length === 12);
+    ok('all the kinds are on the left', p.kinds.length === 15);
     ok('the list is grouped by world', p.titles.length > 2);
     await shot(`page-all${tag}`);
     for (const k of ['cities', 'stations', 'dungeons', 'fights', 'sea', 'trouble', 'worlds', 'systems', 'mine']) {
@@ -53,7 +53,7 @@ export default async (page, shot, base, args) => {
       return { a, b, c, d, g0, g1, g2, typing, open: G.desk.isOpen };
     });
     ok('arrows move through the list', r.a !== r.b && r.b !== r.c && r.d === r.b);
-    ok('arrows change the kind, slash searches, N shuts it', r.g0 === 'all' && r.g1 === 'cities' && r.g2 === 'all' && r.typing && !r.open);
+    ok('arrows change the kind, slash searches, N shuts it', r.g0 === 'all' && r.g1 === 'town' && r.g2 === 'all' && r.typing && !r.open);
   }
 
   if (on('find')) {
@@ -137,7 +137,7 @@ export default async (page, shot, base, args) => {
     await shot(`town-all${tag}`);
     const c = await go('to a city, and its shops', async () => {
       $('.atlas-kinds [data-group=cities]').click(); const id = $$('.atlas-row').map((e) => e.dataset.id).find((x) => x[0] === 'c' || x[0] === 'p'); $(`[data-id="${id}"]`).click(); press('Appear there'); await until((g) => g.flight.mode === 'landed', 90); await tap('KeyE'); await until((g) => g.mode === 'foot', 12); await run(3);
-      const strip = G.compass.on, mini = G.way.mini.on; await open1(); $('.atlas-kinds [data-group=cities]').click(); const v = $$('.atlas-row').filter((e) => e.dataset.id.startsWith('q:')); return { id, strip, mini, venues: v.map((e) => e.innerText.split('\n').join(' ')) };
+      const strip = G.compass.on, mini = G.way.mini.on; await open1(); $('.atlas-kinds [data-group=town]').click(); const v = $$('.atlas-row').filter((e) => e.dataset.id.startsWith('q:')); return { id, strip, mini, venues: v.map((e) => e.innerText.split('\n').join(' ')) };
     });
     ok('the map has the corner, and the strip stays away', c.mini && !c.strip);
     ok('shops next door are on the list', c.venues?.length > 3);

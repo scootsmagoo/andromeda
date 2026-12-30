@@ -21,7 +21,7 @@ const LIVE = 40, WRECKS = 18, BITS = 24, ROOM = 96;
 const FUSE = 3.4;
 
 /** Where a car is in the flow it belongs to, though it is late. */
-interface Lane { data: Slot['data']; i: number; base: THREE.Vector3; lane: number; id: number; trip: number; n: number; run: number; v: number; stuck: number; honk: number }
+interface Lane { data: Slot['data']; i: number; base: THREE.Vector3; lane: number; id: number; trip: number; n: number; run: number; v: number; stuck: number; honk: number; aside?: number }
 export interface Car {
   body: Body; planet: PlanetBody;
   /** The foot of the car over the ground, and the way it points: planet axes. */
@@ -30,12 +30,20 @@ export interface Car {
   /** 100 as good as new, 0 done for. */
   hp: number;
   on: number; bank: number; nose: number;
-  /** mine: somebody is driving it. left: they got out. live: in the traffic, but late. loose: it has been hit. near: one of the many, not touched yet. */
-  is: 'mine' | 'left' | 'live' | 'loose' | 'near';
+  /** mine: somebody is driving it. left: they got out. live: in the traffic, but late. loose: it has been hit. near: one of the many, not touched yet. law: driven by towns/pursuit-cars.ts. */
+  is: 'mine' | 'left' | 'live' | 'loose' | 'near' | 'law';
   lane: Lane | null; from: { data: Slot['data']; i: number; base: THREE.Vector3; lane: number; id: number; size: number; kind: number } | null; seen: boolean;
   age: number; fuse: number; blown: boolean;
   /** Parked, and only given a body because somebody took aim at it. */
   lent?: boolean;
+  /** Drawn by whoever put it here. */
+  own?: boolean;
+  /** Keys it has that others have not, for whoever is driving. */
+  keys?: [string, string][];
+  /** How far gone its tyres are, or what these have for tyres: 0 to 1. */
+  flat?: number;
+  /** A blow, metres a second; `by` says who it was the doing of, if it was the player's. */
+  onHurt?(dv: number, by: 'car' | 'shot' | null): void;
 }
 interface Bit { body: Body; group: THREE.Group; thing: Thing; h: number; age: number }
 interface Spout { x: number; y: number; z: number; t: number }
@@ -100,6 +108,8 @@ export class Pileup {
   /** People near enough to matter, on the patch. */
   private folk: { f: Folk; x: number; y: number; z: number }[] = [];
   private folkN = 0;
+  /** Who is to be let through, planet axes. The traffic pulls over for these. */
+  readonly sirens: THREE.Vector3[] = [];
   /** Shake left over from the last blow, for the camera. */
   kick = 0;
 
@@ -295,19 +305,24 @@ export class Pileup {
     const T = this.city?.traffic, clock = time % 3600;
     if (!T) return;
     let live = 0;
+    const take = (q: Slot) => { const c = this.adopt(q, 'live'); c.lane = { data: q.data, i: q.i, base: q.base, lane: q.lane, id: q.id, trip: q.trip, n: q.n, run: q.run, v: q.speed, stuck: 0, honk: 0.3 + Math.random() }; c.body.kin = true; live++; };
     for (const c of this.cars) if (c.is === 'live') live++;
     if (this.turn % 2 === 0 && this.aheadN && here.y < 1e4) T.each(at, 115, time - dt, 2, (q) => {
       if (live >= LIVE || q.size < 0.1) return;
       const p = this.patch.to(q.pos, v0), x = p.x, y = p.y, z = p.z, f = this.patch.dir(q.fwd, v1), g = this.ahoy(x, y + 0.8, z, f.x, f.z, null, 42, false);
-      if (!g) return;
+      if (!g) { if (this.sirens.length) { const s = this.yielding(x, y, z, f.x, f.z), t = q.run - Math.floor(q.run); if (s && s < 36 && t > 0.1 && t < 0.8) take(q); } return; }
       const over = q.speed - Math.max(0, g.v);
       if (over <= 0.5 || g.d > 5 + q.speed * 0.45 + (over * over) / 11) return;
-      const c = this.adopt(q, 'live');
-      c.lane = { data: q.data, i: q.i, base: q.base, lane: q.lane, id: q.id, trip: q.trip, n: q.n, run: q.run, v: q.speed, stuck: 0, honk: 0.3 + Math.random() };
-      c.body.kin = true; live++;
+      take(q);
       if (g.d < 14) { const n = 1 - Math.hypot(x - here.x, z - here.z) / 60; this.squeal = Math.max(this.squeal, n); }
     });
     for (let k = this.cars.length - 1; k >= 0; k--) { const c = this.cars[k]!; if (c.is === 'live') this.follow(c, dt, clock, here, s, T); }
+  }
+  /** How far off the nearest siren is to somebody going that way, if it is one to pull over for; else 0. Once it is past, it is past. */
+  private yielding(x: number, y: number, z: number, fx: number, fz: number) {
+    let best = 0;
+    for (const s of this.sirens) { const p = this.patch.to(s, v3), dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), along = dx * fx + dz * fz; if (d < 46 && Math.abs(p.y - y) < 6 && Math.abs(dx * fz - dz * fx) < 12 && Math.abs(along) > -1 && (!best || d < best)) best = Math.max(0.1, d); }
+    return best;
   }
   /** Takes somebody out of the flow and gives them a body. */
   private adopt(q: Slot, is: Car['is']): Car {
@@ -319,15 +334,18 @@ export class Pileup {
   }
   private slot: Slot = { kind: 0, data: null as unknown as Slot['data'], i: 0, base: null as unknown as THREE.Vector3, lane: 0, id: 0, trip: 0, n: 1, run: 0, pos: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), speed: 0, seed: 0, size: 1 };
   private follow(c: Car, dt: number, clock: number, here: THREE.Vector3, s: Scene, T: CityTraffic) {
-    const L = c.lane!, b = c.body, a = L.data.array as Float32Array, len = Math.hypot(a[L.i + 4]!, a[L.i + 5]!, a[L.i + 6]!), due = a[L.i + 3]! + clock / a[L.i + 7]!, late = due - dt / a[L.i + 7]! - L.run, far = Math.hypot(b.x - here.x, b.z - here.z);
+    const L = c.lane!, b = c.body, a = L.data.array as Float32Array, aside = this.yielding(b.x, b.y, b.z, b.m[2]!, b.m[8]!), len = Math.hypot(a[L.i + 4]!, a[L.i + 5]!, a[L.i + 6]!), due = a[L.i + 3]! + clock / a[L.i + 7]!, late = due - dt / a[L.i + 7]! - L.run, far = Math.hypot(b.x - here.x, b.z - here.z);
     const m = b.m, g = this.ahoy(b.x, b.y, b.z, m[2]!, m[8]!, b, 40, true), pace = len / a[L.i + 7]!;
     // On time again with nothing in the way, or out of sight, or the clock has struck: the flow takes them back.
-    if ((late < 0.0015 && !g && L.v > pace * 0.97) || far > 170 || late < -1) { this.drop(c); return; }
+    if ((late < 0.0015 && !g && !aside && !(L.aside! > 0.05) && L.v > pace * 0.97) || far > 170 || late < -1) { this.drop(c); return; }
     let want = late > 0.0015 ? CRUISE * 1.24 : pace;
     if (g) want = Math.min(want, Math.sqrt(2 * 5.5 * Math.max(0, g.d - 1.7)) + Math.max(0, g.v) * (g.d > 1.7 ? 1 : 0));
     // Late ones wait at the crossing for their own street's turn, or they would meet the other one coming.
     const t = L.run - Math.floor(L.run), stop = (1 - t) * len - 13 - CAR.z, turn = (clock / a[L.i + 7]! + (a[L.i + 3]! >= 0.5 ? 0.5 : 0)) % 1;
     if (late > 0.02 && stop > -1 && stop < 30) { const then = (turn + (stop + 8) / Math.max(L.v, 7) / a[L.i + 7]!) % 1; if (then < 0.6 || then > 0.96) want = Math.min(want, Math.sqrt(2 * 5 * Math.max(0, stop))); }
+    const pull = aside && t > 0.1 && t < 0.88;
+    if (pull) want = Math.min(want, aside < 26 ? 0 : 4);
+    L.aside = damped(L.aside ?? 0, pull ? 1.4 : L.v < 0.5 && aside ? L.aside ?? 0 : 0, L.v > 0.5 ? 2.2 : 0, dt);
     const was = L.v;
     L.v = clamp(L.v + clamp(want - L.v, -12.5 * dt, 3.6 * dt), 0, 24);
     if (was - L.v > 8 * dt && far < 60) this.squeal = Math.max(this.squeal, 0.8 * (1 - far / 60) * saturate(was / 8));
@@ -344,6 +362,7 @@ export class Pileup {
     }
     L.run = run;
     const q = T.locate(this.slot, L.data.array as Float32Array, L.i, L.base, run), p = this.patch.to(q.pos, v0), f = this.patch.dir(q.fwd, v1);
+    p.x -= f.z * L.aside; p.z += f.x * L.aside;
     b.vx = (p.x - b.x) / dt; b.vy = (p.y + CAR.mid - b.y) / dt; b.vz = (p.z - b.z) / dt;
     if (Math.hypot(b.vx, b.vz) > 60) { b.vx = b.vy = b.vz = 0; b.place(p.x, p.y + CAR.mid, p.z); }
     b.face(f.x, f.z);
@@ -384,7 +403,7 @@ export class Pileup {
       b.vx = f.x * q.speed; b.vy = f.y * q.speed; b.vz = f.z * q.speed; b.wx = b.wy = b.wz = 0; b.kin = q.speed > 0; b.awake = b.kin; b.upright = false; b.bounce = 0.22; b.grip = 0.5;
     });
     if (T) {
-      for (const c of this.cars) if (c === mine || (c.is === 'loose' && c.body.awake)) { const b = c.body, v = Math.hypot(b.vx, b.vy, b.vz); look(b.x, b.y, b.z, 8 + v * dt * 1.5, true); }
+      for (const c of this.cars) if (c === mine || ((c.is === 'loose' || c.is === 'law') && c.body.awake)) { const b = c.body, v = Math.hypot(b.vx, b.vy, b.vz); look(b.x, b.y, b.z, 8 + v * dt * 1.5, true); }
       if (s.feet) look(here.x, here.y, here.z, 7, false);
     }
     for (let i = this.near.length - 1; i >= 0; i--) { const c = this.near[i]!; if (!c.seen) { this.near.splice(i, 1); this.sim.remove(c.body); this.pool.push(c); } }
@@ -399,6 +418,7 @@ export class Pileup {
     for (const [c, dv, k] of [[A, da, -1], [B, db, 1]] as const) if (c) {
       if (dv > 0.35 && (c.is === 'near' || c.is === 'live')) { c.body.kin = false; c.body.upright = false; if (!this.freed.includes(c)) this.freed.push(c); if ((A?.is === 'mine' || B?.is === 'mine')) this.onDamage('car'); }
       if (dv > 1.2 && !t.broke || dv > 3) this.hurt(c, dv, k * t.nx, k * t.ny, k * t.nz);
+      if (dv > 1.2) c.onHurt?.(dv, (c === A ? B : A)?.is === 'mine' ? 'car' : null);
     }
     const force = t.v * (t.broke ? 0.35 : 1);
     if ((A || B || (t.a.mass > 30 && t.v > 4)) && force > 1.6) {
@@ -648,16 +668,41 @@ export class Pileup {
   }
   /** Something other than a road accident. `dv` is what it would do to a person, metres a second; `damage` as people count it. */
   shot(c: Car, at: THREE.Vector3, dv: THREE.Vector3, damage: number) {
-    const b = c.body, k = 0.11 * b.mass, l = dv.length() || 1;
-    c.lent = false;
+    const b = c.body, held = c.is === 'law', k = (held ? 0.03 : 0.11) * b.mass, l = dv.length() || 1;
+    c.lent = false; c.onHurt?.(damage, 'shot');
     if (c.is === 'near') { if (!this.freed.includes(c)) this.freed.push(c); }
     else if (c.is === 'live' || c.is === 'left') { c.is = 'loose'; c.lane = null; c.age = 0; }
-    b.kin = false; b.upright = false; b.push(dv.x * k, dv.y * k, dv.z * k, at.x, at.y, at.z); b.wake();
+    b.kin = false; b.upright = held; b.push(dv.x * k, dv.y * k, dv.z * k, at.x, at.y, at.z); b.wake();
     if (damage > 0.5) {
       this.hurt(c, 1.5 + damage * 0.09, -dv.x / l, 0, -dv.z / l); c.hp -= damage * 0.42;
       this.fx?.burst(Puff.Spark, Math.min(14, 3 + Math.round(damage / 8)), at.x, at.y, at.z, 0, 2, 0, 4);
       if (c.hp <= 0 && !c.blown && (!c.fuse || c.fuse > 1e8)) { this.doom(c); c.fuse = 0.5 + Math.random() * 1.5; }
     }
+  }
+
+  /** A bullet or a burst of them into somebody's car; `n` the way it was going, planet axes. */
+  wound(c: Car, damage: number, n: THREE.Vector3) {
+    const d = this.patch.dir(n, v0), b = c.body;
+    c.hp -= damage; if (c.is === 'mine') this.kick = Math.min(1.6, this.kick + 0.1);
+    this.fx?.burst(Puff.Spark, 6, b.x - d.x * 1.4, b.y + 0.2, b.z - d.z * 1.4, 0, 2, 0, 4);
+    if (c.hp <= 0 && !c.fuse && !c.blown) this.doom(c);
+  }
+  /** Something large has come down on the street. Bodywork and people are thrown about; planet axes, metres, metres a second. */
+  shock(at: THREE.Vector3, reach: number, hard: number) {
+    const p = this.patch.to(at, v0), x = p.x, y = p.y, z = p.z;
+    for (const o of this.sim.bodies) {
+      const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1, v = (1 - d / reach) * hard, q = carOf(o);
+      if (v <= 0 || o.kin || !o.im || o.ghost || Math.abs(o.y - y) > reach) continue;
+      o.push((dx / d) * v * o.mass, v * 0.5 * o.mass, (dz / d) * v * o.mass, o.x, o.y - 0.3, o.z); o.wake();
+      if (q) this.hurt(q, v * 1.4 + 2, -dx / d, 0, -dz / d);
+    }
+    for (let i = 0; i < this.folkN; i++) {
+      const a = this.folk[i]!, dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz) || 1;
+      if (d > reach * 1.8 || Math.abs(a.y - y) > 8 || !this.falls.free(a.f)) continue;
+      if (d < reach * 0.6) this.falls.throw(a.f, (dx / d) * (11 - d), 5, (dz / d) * (11 - d), 5); else this.falls.leap(a.f, dx, dz, 2.5);
+    }
+    if (this.s.feet) { const f = this.patch.to(this.s.feet, v0), dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz) || 1, v = (1 - d / reach) * hard; if (v > 0 && Math.abs(f.y - y) < 6) { this.knocked = 1; this.onKnock(this.patch.way(v1.set((dx / d) * v, v * 0.5, (dz / d) * v), v1), saturate(v / 13)); } }
+    this.kick = Math.max(this.kick, 1.2 * saturate(1 - (this.s.feet ? 0 : 0.2)));
   }
 
   /** Bits of street, and water where a hydrant was. */
@@ -688,6 +733,7 @@ export class Pileup {
     let n = 0;
     for (const c of this.cars) {
       if (n >= ROOM) break;
+      if (c.own) continue;
       const b = c.body, m = b.m, k = CAR.mid * c.size, side = v1.set(m[0]!, m[3]!, m[6]!), u = v2.set(m[1]!, m[4]!, m[7]!), f = v3.set(m[2]!, m[5]!, m[8]!);
       const x = b.x - u.x * k, y = b.y - u.y * k, z = b.z - u.z * k;
       if (c.bank || c.nose) { q0.setFromAxisAngle(side, -c.nose); u.applyQuaternion(q0); f.applyQuaternion(q0); q0.setFromAxisAngle(f, c.bank); u.applyQuaternion(q0); }
@@ -698,4 +744,5 @@ export class Pileup {
   }
 }
 const box = new Body(1, 1, 1, 1);
+const damped = (v: number, to: number, rate: number, dt: number) => v + (to - v) * damp(rate, dt);
 const carOf = (b: Body): Car | null => (b.ref && typeof b.ref === 'object' && 'planet' in b.ref ? (b.ref as Car) : null);

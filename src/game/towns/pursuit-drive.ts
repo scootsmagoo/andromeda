@@ -61,7 +61,7 @@ export type Doing = /** going about its rounds */ 'beat' | 'hunt' | /** stood so
 const HIGH = [0, 10, 20, 38, 60, 60] as const;
 /** Top speed by how much the town minds. The player's own is 36, or 61 with their foot down. */
 export const TOP = [15, 37, 41, 47, 52, 55] as const;
-const ACC = 15, BRAKE = 22, OBS = 48;
+const ACC = 15, BRAKE = 22, OBS = 96;
 const lead: Lead = { x: 0, z: 0, leg: 0, off: 0, left: 0, all: 0, turn: 0, tight: 7, fx: 0, fz: 1 };
 const LOOKS = [0, 0.11, -0.11, 0.24, -0.24, 0.4, -0.4, 0.62, -0.62, 0.9, -0.9];
 
@@ -117,13 +117,14 @@ export class Cop {
     const put = (x: number, z: number, r: number, vx: number, vz: number, who: number, long = r) => { if (n >= OBS || (x - mx) ** 2 + (z - mz) ** 2 > (reach + r) ** 2) return; const i = n++ * 7; o[i] = x; o[i + 6] = long; o[i + 1] = z; o[i + 2] = r; o[i + 3] = vx; o[i + 4] = vz; o[i + 5] = who; };
     // Alongside, a car is narrow. Across the road it is not.
     const wide = (fx: number, fz: number) => 1.1 + 1.5 * Math.abs(fx * b.m[8]! - fz * b.m[2]!);
+    // What does not move goes down first: in a crowd the list is soon full, and a gate post gives way to nobody.
+    this.solids.length = 0;
+    if (h.c.cars.pile.patch.o.lengthSq() < 1e20) P.sim.near(b, reach, this.solids);
+    for (const s of this.solids) if (!s.gone && s.r < 3.2 && s.snap > (this.doing === 'beat' ? 1 : 4) && s.y1 > b.y - 0.3 && s.y0 < b.y + 1) put(s.x, s.z, Math.max(0.3, s.r * 0.85), 0, 0, 0);
     for (const q of P.sim.bodies) { if (q === b || q === mine?.body || q.mass < 60 || Math.abs(q.y - b.y) > 2.6) continue; if (q.ref === 'train') { for (let i = Math.ceil(q.hz / 3), k = -i; k <= i; k++) put(q.x + q.m[2]! * q.hz * (k / i), q.z + q.m[8]! * q.hz * (k / i), q.hx + 0.4, q.vx, q.vz, 0, 2.4); continue; } const car = q.hz > 2 && q.hz < 3, r = car ? wide(q.m[2]!, q.m[8]!) : Math.min(2.1, q.r * 0.72); put(q.x, q.z, r, q.awake ? q.vx : 0, q.awake ? q.vz : 0, 0, car ? 2.6 : r); }
     if (h.as === 'foot') { const p = P.patch.to(h.pos, v1); if (Math.abs(p.y - b.y) < 3) put(p.x, p.z, 0.8, 0, 0, 1); }
     for (const f of h.c.people?.folk ?? []) { if (f.here < 0.5) continue; const p = P.patch.to(f.p, v1); if (Math.abs(p.y - b.y) < 3) put(p.x, p.z, 0.7, 0, 0, 1); }
     h.city.traffic?.each(P.patch.out(v1.set(mx, b.y, mz), v1).clone(), reach, h.time, 3, (q) => { if (q.size < 0.1) return; const p = P.patch.to(q.pos, v1); if (Math.abs(p.y - b.y) > 3) return; const x = p.x, z = p.z, f = P.patch.dir(q.fwd, v1); put(x, z, wide(f.x, f.z), f.x * q.speed, f.z * q.speed, 0, 2.6); });
-    this.solids.length = 0;
-    if (h.c.cars.pile.patch.o.lengthSq() < 1e20) P.sim.near(b, reach, this.solids);
-    for (const s of this.solids) if (!s.gone && s.r < 3.2 && s.snap > (this.doing === 'beat' ? 1 : 4) && s.y1 > b.y - 0.3 && s.y0 < b.y + 1) put(s.x, s.z, Math.max(0.3, s.r * 0.85), 0, 0, 0);
     this.nObs = n; this.since = 0;
   }
 

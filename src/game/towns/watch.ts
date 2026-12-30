@@ -26,7 +26,7 @@ import { Station } from './station';
 import { Custody } from './custody';
 
 type V3 = THREE.Vector3;
-const V = () => new THREE.Vector3(), a = V(), b = V(), e = V(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
+const V = () => new THREE.Vector3(), fwd3 = V(), right3 = V(), up3 = V(), a = V(), b = V(), e = V(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 
 /** Seconds between one pair turning up and the next, by level. */
 const EVERY = [9, 6, 5, 4.5, 3.6, 2.6];
@@ -482,6 +482,11 @@ export class Watch implements Layer {
       if (g.state === 'down' || this.fight!.rags.has(g) || n >= 16) continue;
       const v = Math.hypot(g.vel.x, g.vel.z), q = (all[n++] ??= { id: 0, p: V(), face: V(), speed: 0 }), id = -2 - g.id;
       if (dt > 0 && S.press.part(id, A.outTo(g.pos, q.p), (1.8 + v * 0.7) * dt)) { A.inTo(q.p, a).setY(g.pos.y); A.collide(a, 0.33); g.pos.x = a.x; g.pos.z = a.z; }
+      // Running, they swerve for whoever is standing there, and do not count on being made way for.
+      if (dt > 0 && v > 1.6 && S.press.has(id)) {
+        const d = b.copy(g.vel).setY(0).divideScalar(v), out = A.outDir(d, fwd3), r = right3.copy(out).cross(up3.copy(q.p).normalize()), w = S.press.dodge(id, out, r, Math.min(v, 5));
+        if (w) { A.inDir(r.multiplyScalar(w * Math.min(4.5, 1.4 + v * 0.45) * dt), a).setY(0).add(g.pos); A.collide(a, 0.33); g.pos.x = a.x; g.pos.z = a.z; }
+      }
       q.id = id; A.outTo(g.pos, q.p); q.speed = v; A.outDir(v > 0.3 ? b.copy(g.vel).setY(0).divideScalar(v) : g.face, q.face);
     }
     all.length = n;

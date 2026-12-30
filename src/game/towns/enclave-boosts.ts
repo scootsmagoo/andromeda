@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlanetBody } from '../../render/planet';
 import { FRAME } from '../../universe/smallarms';
-import { BOOSTS, BRISK, HUSH, PLATED, type BoostId, type KinSave } from '../../universe/enclave-life';
+import { BOOSTS, BRISK, HONED, HUSH, PLATED, type BoostId, type KinSave } from '../../universe/enclave-life';
 import type { Ctx } from '../field';
 import { scent } from '../taming';
 
@@ -16,9 +16,10 @@ export class Boosts {
     if (k) for (const b in k.boosts) if (k.boosts[b as BoostId]! <= now) { delete k.boosts[b as BoostId]; c.say(BOOSTS[b as BoostId].over); }
     c.armed.padding = on('plated') ? PLATED : 0;
     scent.k = on('hush') ? HUSH : 1;
+    c.armed.kit.edge = on('honed') ? HONED : 1; c.law.mum = on('mum');
     if (w) {
       w.brisk = on('brisk') ? BRISK : 1;
-      if (on('float') && w.jetting && w.fuel < this.fuel) w.fuel = (w.fuel + this.fuel) / 2;
+      if (w.jetting && w.fuel < this.fuel) { if (on('glide')) w.fuel = this.fuel; else if (on('float')) w.fuel = (w.fuel + this.fuel) / 2; }
       this.fuel = w.fuel;
     }
     const kit = c.armed.kit;

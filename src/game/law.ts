@@ -98,6 +98,7 @@ export class Law {
     if (n <= 1 && (this.book.slice(-4).some(same) || this.pending.some(same))) return;
     const r: Pending = { crime, at: at.clone(), time: now, n, by: [] };
     r.by = this.witnesses(r);
+    if (this.mum) r.by = r.by.filter((w) => w.secs <= 0);
     if (!r.by.length) return;
     if (r.by.some((w) => w.secs <= 0)) this.enter(r); else if (this.pending.length < 24) this.pending.push(r);
   }
@@ -177,6 +178,9 @@ export class Law {
     this.heat = Math.max(0, 1 - this.wait / PATIENCE[this.level]!);
     if (this.wait >= PATIENCE[this.level]!) this.lose();
   }
+  /** Nobody who saw anything will say so. Officers do not count as nobody. */ mum = false;
+  /** Out of their sight for good, by somebody else’s doing. What is owed stays on file. */
+  hide(): boolean { if (!this.level || this.state === 'arrest') return false; this.lose(); return true; }
   /** Given up on, but not forgotten. */
   private lose() {
     const big = this.level > 1; this.file(); this.said = 0;

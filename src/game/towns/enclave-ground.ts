@@ -106,8 +106,10 @@ export class Ground {
     // Beside a bench or a shrine, looking out from it. Behind anything that things are sold over.
     const tries: [number, number][] = low ? [[f.hx + 0.6, 0], [-f.hx - 0.6, 0], [0, f.hz + 0.6]] : [[0, -f.hz - 0.5], [f.hx + 0.6, 0.1], [-f.hx - 0.6, 0.1], [0, -f.hz * 0.3]];
     for (const [u, v] of tries) {
-      const x = f.x + sx * u + fx * v, z = f.z + sz * u + fz * v, inside = !low && u === 0 && v > -f.hz;
-      if ((inside && !f.solid) || (!inside && this.clear(x, z, 0.32))) return { x, z, fx, fz, gap: u === 0 && !low ? f.hz - v + 0.7 : 1.4, fit: f };
+      const x = f.x + sx * u + fx * v, z = f.z + sz * u + fz * v, inside = !low && u === 0 && v > -f.hz, gap = u === 0 && !low ? f.hz - v + 0.7 : 1.4;
+      // No use to anybody if there is nowhere to stand and talk to them: a wall, somebody else's stall, or the water.
+      if (!this.clear(x + fx * gap, z + fz * gap, 0.4) || Math.abs(this.high(x + fx * gap, z + fz * gap) - this.high(x, z)) > 0.7) continue;
+      if ((inside && !f.solid) || (!inside && this.clear(x, z, 0.32))) return { x, z, fx, fz, gap, fit: f };
     }
     return null;
   }

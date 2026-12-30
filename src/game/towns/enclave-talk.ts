@@ -10,6 +10,7 @@ import { GOOD } from '../../universe/trade';
 import type { TalkOption } from '../../ui/talk';
 import { cr } from '../dealings';
 import type { Ctx } from '../field';
+import { boonAsk, boonOption } from './enclave-boons';
 import type { KinErrands, Live } from './enclave-errands';
 
 export interface Host { P: PeopleDef; /** quarterKey. */ key: string; seed: number; names: Record<string, string>; L: CityLayout; town: { name: string; key: string }; heart: THREE.Vector3 }
@@ -68,11 +69,12 @@ export class KinTalk {
     }
     const f = this.asking(H, q.id);
     if (f) o.push({ label: 'Is there anything I can do for you?', note: 'Favour', pick: () => this.view(H, q, f.ask, [{ label: 'I will do it', note: cr(f.pay), pick: () => { this.E.accept(H.L, f, H.key, H.seed, H.town); this.view(H, q, f.yes, [], 'On my way'); } }], 'Not today') });
+    const boon = boonOption(this.c, H, q.id, (l, opts, bye) => this.view(H, q, l, opts, bye)); if (boon) o.push(boon);
     if (W.length > 2) o.push({ label: 'Show me what you have', pick: () => this.shop(H, q, 'Take your time.') });
     else for (const w of W) o.push(this.ware(H, w, (l) => this.counter(H, q, l)));
     if (q.wants) o.push(...this.wants(H, q));
     for (const [a, b] of q.asks) o.push({ label: a, pick: () => this.counter(H, q, b) });
-    if (q.elder) { const u = LIFE[H.P.id].custom; o.push({ label: `Tell me about ${u.name[0]!.toLowerCase()}${u.name.slice(1)}`, pick: () => this.counter(H, q, `${u.line}. It is just over there. Anybody may, and nobody minds how it comes out.`) }); }
+    if (q.elder) { const [a, b] = boonAsk(H, this.mind(H)); o.push({ label: a, pick: () => this.counter(H, q, b) }); const u = LIFE[H.P.id].custom; o.push({ label: `Tell me about ${u.name[0]!.toLowerCase()}${u.name.slice(1)}`, pick: () => this.counter(H, q, `${u.line}. It is just over there. Anybody may, and nobody minds how it comes out.`) }); }
     this.view(H, q, line, o);
   }
   private step(H: Host, q: Resident, l: Live, back: () => void) {

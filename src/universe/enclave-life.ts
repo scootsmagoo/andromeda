@@ -43,7 +43,7 @@ export function minded(k: KinSave, p: PeopleId, by: number): number { return (k.
 
 // ---- What there is to eat
 
-export type BoostId = 'brisk' | 'float' | 'plated' | 'quick' | 'hush' | 'glow';
+export type BoostId = 'brisk' | 'float' | 'plated' | 'quick' | 'hush' | 'glow' | 'honed' | 'mum' | 'glide';
 export const BOOSTS: Record<BoostId, { secs: number; does: string; over: string }> = {
   brisk: { secs: 300, does: 'You walk and run faster for 5 minutes.', over: 'You are back to your usual pace' },
   float: { secs: 300, does: 'The jetpack burns half as much fuel for 5 minutes.', over: 'The jetpack burns fuel as usual again' },
@@ -51,8 +51,11 @@ export const BOOSTS: Record<BoostId, { secs: number; does: string; over: string 
   quick: { secs: 300, does: 'Your shield refills much faster for 5 minutes.', over: 'Your shield refills at its usual speed again' },
   hush: { secs: 600, does: 'Animals mind you much less for 10 minutes.', over: 'Animals notice you as usual again' },
   glow: { secs: 420, does: 'You light up the dark around you for 7 minutes.', over: 'The glow has faded' },
+  honed: { secs: 600, does: 'Everything you fire hits a third harder for 10 minutes.', over: 'Your weapons have cooled' },
+  mum: { secs: 480, does: 'Nobody in town tells the police what they saw for 8 minutes.', over: 'People tell the police what they see again' },
+  glide: { secs: 180, does: 'The jetpack burns no fuel for 3 minutes.', over: 'The jetpack burns fuel again' },
 };
-export const HUSH = 0.35, BRISK = 1.3, PLATED = 40;
+export const HUSH = 0.35, BRISK = 1.3, PLATED = 40, HONED = 1.33;
 
 // ---- Who keeps what
 

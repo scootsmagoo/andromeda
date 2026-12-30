@@ -14,6 +14,7 @@ import { PEOPLES, kinCast, kinOf } from '../../universe/peoples';
 import { placesAt } from '../../universe/townplaces';
 import type { Act, Ctx, Layer, Sight } from '../field';
 import type { Guest, People } from '../people';
+import { risen } from './enclave-boons';
 import { Boosts } from './enclave-boosts';
 import { customFor, Lanterns, type Custom } from './enclave-customs';
 import { KinErrands, far } from './enclave-errands';
@@ -91,6 +92,8 @@ class Quarter {
       return { id, name: this.host.names[q.id]!, note: q.job, look: { cast: kinCast(P.id), scale: r.range(0.95, 1.05), cloth: P.cloth[q.cloth % P.cloth.length]!, trim: P.cloth[(q.cloth + 1) % P.cloth.length]!, seed: r.seed() }, post: { pos, face, front: pos.clone().addScaledVector(face, s.gap) }, reach: Math.max(2.9, s.gap + 1.5), meet: () => this.on.talk.meet(this.host, q.id) };
     });
   }
+  /** Ground that is spoken for: whoever else is out keeps clear of it. */
+  claims() { return [...this.stands.flatMap(({ pos, face, s }) => [{ p: pos, r: 1.3 }, { p: pos.clone().addScaledVector(face, s.gap), r: 1.1 }]), ...(this.custom ? [{ p: this.custom.S.origin.clone(), r: 6 }] : [])]; }
   private play() {
     const q = this, c = this.c, elder = LIFE[this.P.id].residents.find((r) => r.elder)!;
     return {
@@ -142,6 +145,7 @@ class Quarter {
 export class Enclaves implements Layer {
   private L: CityLayout | null = null; private places: readonly TownPlace[] = []; private q: Quarter | null = null; private work = new SlowWork();
   private wait = 0; private open = -1; private streets: People | null = null; private inside = ''; private _dial: Dial | null = null; private minding = 0; private told = 0; private seen = new WeakSet<object>();
+  /** How each thought of the player when last looked at. */ private stood: Partial<Record<string, number>> = {};
   private boosts: Boosts; private asks: KinErrands; private talk: KinTalk;
   constructor(private body: PlanetBody, private c: Ctx) {
     this.boosts = new Boosts(body);
@@ -161,7 +165,9 @@ export class Enclaves implements Layer {
     const walking = !!c.feet && !c.room;
     if (this.asks.live.length && !c.room) this.asks.update(L, c.people ? c.near : null, walking);
     const q = this.q; if (!q?.ready) return;
-    if (c.people !== this.streets) { this.streets?.host(this, null); this.streets = c.people; c.people?.host(this, q.guests()); }
+    // Getting to be known somewhere is worth a word, once whatever did it has been said.
+    const m = this.P.kin?.mind[q.P.id] ?? 0; if (m !== this.stood[q.P.id] && !c.talk.isOpen) { if (this.stood[q.P.id] !== undefined) risen(c, q.P.id, this.stood[q.P.id]!, m); this.stood[q.P.id] = m; }
+    if (c.people !== this.streets) { this.streets?.host(this, null); this.streets = c.people; c.people?.host(this, q.guests()); c.people?.street?.keepOff(q.claims()); }
     q.custom?.update(dt, walking && c.free ? q.custom.S.local(c.feet!, tmb) : null);
     if (c.people && (this.minding -= dt) < 0) { this.minding = 0.4; q.watch(c.people); this.crowd(q, c.people); }
     if (walking && !q.greeted) this.greet(q);
@@ -252,7 +258,7 @@ export class Enclaves implements Layer {
   goal() { return this.L && this.asks.live.length ? this.asks.goal(this.c.near) : null; }
   collide(p: THREE.Vector3, r: number) { if (this.q?.ready) this.q.collide(p, r); }
 
-  private drop() { this.work.clear(); this.streets?.host(this, null); this.streets = null; this.q?.dispose(); this.q = null; }
+  private drop() { this.work.clear(); this.streets?.host(this, null); this.streets?.street?.keepOff([]); this.streets = null; this.q?.dispose(); this.q = null; }
   private leave() { this.drop(); this.asks.clear(); this.places = []; this.inside = ''; this.open = -1; this.L = null; }
   dispose() { this.leave(); this.boosts.dispose(); this._dial?.dispose(); this._dial = null; }
 }

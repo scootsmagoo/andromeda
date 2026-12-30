@@ -22,6 +22,7 @@ import type { Footing } from './footing';
 import { covered, gesture } from './nerves';
 import { keeperAt, type Keeper } from './keepers';
 import { Press } from './steer';
+import { work } from './homework';
 import { StreetLife } from './streetlife';
 
 /** A free stretch to walk: footing axes. */
@@ -404,7 +405,7 @@ export class People {
           const k = this.crowd.sizeOf(i, s.seed, s.cast), t = time * 5.2 + s.slot;
           A.set([0.1 + 0.03 * Math.sin(t), (0.98 + 0.05 * Math.sin(t)), -0.27, 1, -0.4 - 0.05 * Math.sin(time * 0.9), 1.2 + 0.03 * Math.sin(time * 0.9), -0.24, 1, 0, 0.06 + 0.04 * Math.sin(time * 2.6), 0.08 * Math.sin(time * 1.3), 0], o);
           if (s.here > 0.5) P.lute(s.p, s.face, up, k);
-        }
+        } else if (s.does && dist < 8100) work(s.does, s.seed, !!s.sit, time, A, o);
       }
       P.end();
       n = D.scale!.length;

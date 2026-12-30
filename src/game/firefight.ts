@@ -142,6 +142,8 @@ export class Kit {
   shield: number = FRAME.shield;
   /** Shield on top of what everybody has: plates in the suit. */
   plates = 0;
+  /** What everything fired is multiplied by: see enclave-boons.ts. */
+  edge = 1;
   get room() { return FRAME.shield + this.plates; }
   /** Seconds since anything hurt. */
   quiet = 99;
@@ -754,6 +756,7 @@ export class Firefight {
 
   private discharge(a: SmallArm, from: V3, look: V3, mark: { g: Guard; at: V3 } | null) {
     const kit = this.kit, r = this.rng, dir = V().copy(look);
+    if (kit.edge !== 1) a = { ...a, damage: a.damage * kit.edge };
     if (!kit.endless) kit.mags[a.id] = kit.rounds() - 1;
     // Bend towards the mark, not all the way: aiming still matters.
     if (mark) dir.lerp(tw.copy(mark.at).sub(from).normalize(), a.look === 'arc' ? 1 : 0.72).normalize();

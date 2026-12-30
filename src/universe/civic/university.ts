@@ -9,7 +9,7 @@ export const SHADE: Rgb = [0.12, 0.8, 0.4], PAGE: Rgb = [1, 0.74, 0.4];
 const LAWN: Rgb = [0.075, 0.135, 0.035], BOX: Rgb = [0.055, 0.115, 0.03];
 /** The Library: a drum of books under a dome, four arms, a porch, four glass stacks in the corners between, and gardens to read in. */
 export function library(o: Block) {
-  const { W, D } = lotOf(o), base = RISE * 4, porch = D - 3.4, door = porch - 9.6, z = (door - D + 4) / 2 - 1, R = Math.min(27, W * 0.38), arm = 13, H = base + 17, cx = W - 3, back = -D + 4;
+  const { W, D } = lotOf(o), base = RISE * 4, porch = D - 3.4, door = porch - 10.9, z = (door - D + 4) / 2 - 1, R = Math.min(27, W * 0.38), arm = 13, H = base + 17, cx = W - 3, back = -D + 4;
   const s = R * 0.72 + 8.6, stacks = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: a * s, z: z + b * s, h: 30, w: 6.2 })));
   return { W, D, base, porch, door, z, R, arm, H, ends: cx, back, stacks, drum: base + 29 };
 }

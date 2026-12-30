@@ -15,12 +15,12 @@ const leaf = (r: Rng): Rgb => r.pick([LEAF, [0.13, 0.2, 0.04], [0.05, 0.17, 0.08
 export interface House { x: number; z: number; hl: number; hw: number; y: number }
 /** The numbers of the Terraces: three steps of glasshouses up a hill, a great dome at the back, and stairs up either side of a cascade. */
 export function terraces(o: Block) {
-  const l = lotOf(o), W = l.W - 1.3, D = l.D - 0.6, lift = 4.32, F = D - 11.5, back = 40, n = F + D - back > 98 ? 4 : 3, d = (F + D - back) / n, run = 6.4, houses: House[] = [];
+  const l = lotOf(o), W = l.W - 1.3, D = l.D - 0.6, lift = 4.32, F = D - 11.5, back = 44, n = F + D - back > 98 ? 4 : 3, d = (F + D - back) / n, run = 6.4, houses: House[] = [];
   for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
     const a = 16.2, b = W - 1.4, hw = Math.min(8, (d - 8) / 2), z = F - i * d - 3.6 - hw, hl = (b - a - 4.4) / 4;
     for (const e of [0, 1]) houses.push({ x: s * (a + hl + e * (hl * 2 + 4.4)), z, hl, hw, y: lift * (i + 1) });
   }
-  return { W, D, F, lift, n, d, run, houses, top: lift * (n + 1), zTop: F - n * d, dome: { x: 0, z: -D + 20.5, r: 17.5 }, wings: [-1, 1].map((s) => ({ x: s * (W - 21), z: -D + 17, r: 11 })), farms: [-1, 1].map((s) => ({ x: s * (W - 6.4), z: -D + 33, r: 4.4 })) };
+  return { W, D, F, lift, n, d, run, houses, top: lift * (n + 1), zTop: F - n * d, dome: { x: 0, z: -D + 20.5, r: 16.5 }, wings: [-1, 1].map((s) => ({ x: s * (W - 21), z: -D + 17, r: 11 })), farms: [-1, 1].map((s) => ({ x: s * (W - 6.4), z: -D + 33, r: 4.4 })) };
 }
 
 const great: CivicForm = {
@@ -102,7 +102,7 @@ const great: CivicForm = {
 };
 
 /** The Vault: a planted mound with a wedge of stone run into it, and one very large round door. */
-export function vault(o: Block) { const { W, D } = lotOf(o), R = Math.min(W, D - 6) - 1.5; return { W, D, R, zc: D - 17 - R + 0.5, face: D - 13.5, w: 11.5, h: 17, n: 21, up: 0.5 }; }
+export function vault(o: Block) { const { W, D } = lotOf(o), R = Math.min(W - 1.5, D - 8.6); return { W, D, R, zc: D - 17 - R + 0.5, face: D - 13.5, w: 11.5, h: 17, n: 21, up: 0.5 }; }
 const lesser: CivicForm = {
   build(o, r, T) {
     const p = new Lay(o, r, T), q = vault(o), c = p.d, { zc, R } = q, green: Rgb[] = [[0.1, 0.19, 0.045], [0.14, 0.2, 0.05], [0.07, 0.16, 0.05]];

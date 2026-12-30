@@ -11,8 +11,8 @@ export interface Dish { x: number; y: number; z: number; r: number }
 type P3 = readonly [number, number, number];
 /** The Relay: one great mast on the roof of a round black house, three lesser ones about it, wires between, and dishes on everything that will hold one. */
 export function relay(o: Block) {
-  const { W, D } = lotOf(o), z = -4, R = 21, H = RISE * 20, k = Math.min(1, W / 73), decks = [48, 82, 114], top = 176;
-  const masts = [{ x: -W + 13, z: D * 0.38, h: 84 }, { x: W - 12, z: D * 0.12, h: 104 }, { x: -W * 0.52, z: -D + 13, h: 95 }] as const;
+  const { W, D } = lotOf(o), z = -4, R = 21, H = RISE * 20, k = Math.min(1, W / 73), decks = [58, 104, 148], top = 232;
+  const masts = [{ x: -W + 13, z: D * 0.38, h: 104 }, { x: W - 12, z: D * 0.12, h: 128 }, { x: -W * 0.52, z: -D + 13, h: 116 }] as const;
   const dishes: Dish[] = [{ x: W - 17 * k, y: 9.5, z: D - 19, r: 9.5 * k }, { x: W - 21 * k, y: 12, z: -D + 20, r: 12 * k }, { x: -W + 16 * k, y: 7.5, z: -D * 0.28, r: 7.5 * k }, { x: 12, y: H + 5, z: z - 11, r: 4.4 }, { x: -13, y: H + 4.4, z: z - 9, r: 3.8 }, ...decks.flatMap((y, i): Dish[] => [0, 1, 2].map((j) => { const a = j * 2.094 + i * 0.9, q = 9.4 - i * 1.7; return { x: Math.cos(a) * q, y: y + 4.4 - i * 0.5, z: z + Math.sin(a) * q, r: 3.4 - i * 0.6 }; }))];
   const wires: [P3, P3][] = []; masts.forEach((m, i) => { for (let j = 0; j < 3; j++) wires.push([[0, decks[j]! + 1, z], [m.x, m.h * (0.55 + 0.21 * j), m.z]]); const n = masts[(i + 1) % 3]!; wires.push([[m.x, m.h * 0.97, m.z], [n.x, n.h * 0.97, n.z]]); });
   return { W, D, z, R, H, k, decks, top, masts, dishes, wires };
@@ -29,9 +29,9 @@ const great: CivicForm = {
     p.climb(z, 2, R + 10.4, R - 0.4, 0, H, c.pale); for (const s of [-1, 1]) p.stone(R + 4.6, z + s * 2.25, 5.6, 0.25, 0, H * 0.5 + 0.8, c.metal);
     p.c(B).drum(0, z, 9.6, H, H + 5.4, S.Slab, 0.94, 8); p.c(c.metal).drum(0, z, 9.9, H + 5.4, H + 6, S.Metal, 1, 8);
     // The mast: a black heart with the pulses climbing it, four legs, three round decks.
-    const base = H + 6; p.next(); p.c(A).box(0, z, 2.7, 2.7, base, q.decks[2]!, S.Slab, 0.62); p.c(B).box(0, z, 1.66, 1.66, q.decks[2]!, 146, S.Slab, 0.5); p.c(c.metal).drum(0, z, 0.6, 146, q.top, S.Metal, 0.25, 8);
+    const base = H + 6; p.next(); p.c(A).box(0, z, 3.2, 3.2, base, q.decks[2]!, S.Slab, 0.62); p.c(B).box(0, z, 1.66, 1.66, q.decks[2]!, 190, S.Slab, 0.5); p.c(c.metal).drum(0, z, 0.6, 190, q.top, S.Metal, 0.25, 8);
     q.decks.forEach((y, i) => { const d = 7.4 - i * 1.7; p.next(); p.c(c.metal).drum(0, z, d, y - 1.4, y, S.Metal, 1.25); p.c(mix(c.pale, c.metal, 0.4)).drum(0, z, d * 1.02, y, y + 3.4, S.Curtain); p.c(c.metal).drum(0, z, d * 1.24, y + 3.4, y + 4, S.Metal); p.lamp(0, z, d * 1.26, d * 1.26, y - 0.2, y + 0.15, A, 20); p.c(c.metal).drum(0, z, d * 1.1, y + 4, y + 5, S.Metal, 0.5); });
-    for (const [y, w] of [[130, 1.9], [146, 1.5], [160, 1]] as const) p.lamp(0, z, w, w, y, y + 0.6, y > 140 ? [1, 0.1, 0.06] : B, 8);
+    for (const [y, w] of [[168, 1.9], [190, 1.5], [212, 1]] as const) p.lamp(0, z, w, w, y, y + 0.6, y > 180 ? [1, 0.1, 0.06] : B, 8);
     for (const m of q.masts) { p.next(); p.c(c.dark).drum(m.x, m.z, 3.4, 0, 1.6, S.Stone, 0.8, 8); p.c(A).box(m.x, m.z, 1.15, 1.15, 1.6, m.h, S.Slab, 0.45); for (const e of [0.34, 0.55, 0.76]) { p.c(c.metal).drum(m.x, m.z, 1.8 - e * 0.9, m.h * e, m.h * e + 0.5, S.Metal, 1, 8); } p.lamp(m.x, m.z, 0.5, 0.5, m.h, m.h + 1.1, [1, 0.1, 0.06], 8); p.mast(m.x, m.z, 0.3, m.h + 1, m.h + 8); }
     // Feet for the dishes, and the stores along the back.
     for (const d of q.dishes.slice(0, 3)) { p.next(); p.c(A).drum(d.x, d.z, d.r * 0.5, 0, 2.2, S.Slab, 0.9, 8); p.c(c.pale).drum(d.x, d.z, d.r * 0.2, 2.2, d.y, S.Metal, 0.75, 8); } for (const d of q.dishes.slice(3, 5)) p.c(c.pale).drum(d.x, d.z, 0.7, H, d.y, S.Metal, 0.8, 8);

@@ -10,7 +10,7 @@ void civicSkin(int sk, vec3 vp, vec3 V, vec3 N, vec3 T, vec3 up, float u, float 
       vec2 g = vG.xy, s = vec2(1.5, 0.75), q = g / s; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = (fract(q) - 0.5) * s; float a = h1(floor(q) + 64.0, seed);
       vec4 e0 = texture2D(uDetail, g / 11.0 + seed), e1 = texture2D(uDetail, g / 2.1); float seam = 1.0 - cbox(f, s * 0.5 - 0.012, fw + 0.002), rim = square ? min(vI.z - abs(g.x), vI.w - abs(g.y)) : 9.0;
       gAlb = vT.rgb * (0.88 + 0.16 * a * near) * (0.7 + 0.34 * e0.r + 0.24 * e1.r) * (1.0 - 0.35 * seam * near); gAlb *= mix(1.14, 1.0, smoothstep(0.1, 0.14, rim)) * mix(1.0, 0.82, band(rim, 0.13, 0.17, 0.02) * near);
-      gRo = 0.72; gEmit = gAlb * lampC * night * 0.12; return;
+      gRo = 0.72; gEmit = gAlb * lampC * night * 0.06; return;
     }
     vec3 wall = vT.rgb * (0.84 + 0.32 * d0.r); if (H - foot > 0.8) {
       // Big smooth blocks, close joints: what one builds with to be looked at.
@@ -20,7 +20,7 @@ void civicSkin(int sk, vec3 vp, vec3 V, vec3 N, vec3 T, vec3 up, float u, float 
     float streak = texture2D(uDetail, vec2(u / 5.3, y / 41.0) + seed * 5.0).r; wall *= 1.0 - 0.2 * smoothstep(0.52, 0.68, streak) * near;
     // Lamps at its feet, every few metres, throwing light up the wall in tongues.
     float up_ = exp(-ys / 6.5), tongue = 0.55 + 0.45 * cos(u * 1.0472), over = H - foot > 2.4 ? 1.0 : 0.35; gRo = 0.8; gAlb = wall * mix(ao, 1.0, 0.5);
-    gEmit = wall * lampC * night * (0.07 + over * 0.5 * up_ * mix(1.0, tongue, smoothstep(0.0, 4.0, ys) * 0.7)); return;
+    gEmit = wall * lampC * night * (0.035 + over * 0.5 * up_ * mix(1.0, tongue, smoothstep(0.0, 4.0, ys) * 0.7)); return;
   }
   if (sk == 20) {
     // Seams run level and upright; packets of light travel along both, slowly along and quickly up.
@@ -31,7 +31,7 @@ void civicSkin(int sk, vec3 vp, vec3 V, vec3 N, vec3 T, vec3 up, float u, float 
     float hx = h1(vec2(ix + 40.0, 5.0), seed), climb = fract(g.y / 46.0 - t * (0.16 + 0.12 * hx) + hx), pulse = 0.12 + 2.6 * pow(climb, 14.0);
     float mean = smoothstep(0.35, 1.2, fp); vec3 tone = vT.rgb, hot = mix(tone, vec3(1.0), 0.35);
     vec3 e = tone * ly * seg * step(0.3, hy) * 2.2 + hot * lx * pulse * 3.0;
-    e += tone * mean * (0.05 + 0.10 * pow(climb, 10.0) * 2.0); if (top) e *= 0.35;
+    e += tone * mean * (0.09 + 0.5 * pow(climb, 10.0)); if (top) e *= 0.35;
     float haze = texture2D(uDetail, g / 9.0 + vec2(0.0, -t * 0.012) + seed).r; e += tone * 0.02 * smoothstep(0.45, 0.7, haze);
     float F = 0.05 + 0.95 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 5.0); vec3 r = reflect(V, N);
     gAlb = vec3(0.012, 0.014, 0.017); gRo = 0.12; gMe = 0.0; gRef = 0.25; gSoft = 0.3;

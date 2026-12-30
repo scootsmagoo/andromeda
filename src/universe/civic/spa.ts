@@ -29,7 +29,7 @@ const great: CivicForm = {
     }
     for (const b of q.pools) {
       p.next(); p.c(chalk).drum(b.x, b.z, b.r + 0.5, 0, b.y, S.Stone); p.c(POOL).drum(b.x, b.z, b.r - 0.05, b.y, b.y + 0.05, S.Stone);
-      p.c(mix(chalk, rock, 0.5)); if (b.y > 1) for (let i = 0; i < 6; i++) { const a = i * 1.05 + b.z, h = b.y * r.range(0.35, 0.85); p.drum(b.x + Math.cos(a) * (b.r - 0.6), b.z + Math.sin(a) * (b.r - 0.6), b.r * r.range(0.2, 0.34), 0, h, S.Stone, 0.92); }
+      p.c(mix(chalk, rock, 0.5)); if (b.y > 1) for (let i = 0; i < 6; i++) { const a = i * 1.05 + b.z, h = b.y * r.range(0.35, 0.85), k = b.r * r.range(0.2, 0.34); p.drum(Math.max(k - W, Math.min(W - k, b.x + Math.cos(a) * (b.r - 0.6))), Math.min(D - k, b.z + Math.sin(a) * (b.r - 0.6)), k, 0, h, S.Stone, 0.92); }
       p.c([0.05, 0.16, 0.17]).drum(b.x, b.z, b.r, b.y + 0.05, b.y + q.water, S.Water);
     }
     p.next(); p.stone(0, (F + zh) / 2 - 1, 8.4 + wide, (F - zh) / 2 - 1, 0, 0.06, chalk); p.stone(0, (F + zh) / 2 - 1, 2.6, (F - zh) / 2 - 1.2, 0, 0.09, rock);

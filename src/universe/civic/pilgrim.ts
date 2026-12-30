@@ -111,7 +111,7 @@ const lesser: CivicForm = {
         const a = zi0 + w, e = zi1 - w; if (!hole) p.box(s * (xi - w / 2), gz, w / 2, L - w, b, t, sk); else { p.box(s * (xi - w / 2), (a + 6 + e) / 2, w / 2, (e - a - 6) / 2, b, t, sk); p.box(s * (xi - w + (w - 2.2) / 2), a + 3, (w - 2.2) / 2, 3, b, t, sk); } }
     };
     deck(up - 0.45, up, walk, c.pale, S.Stone, true); deck(up + 4, up + 4.35, walk + 0.4, c.roof, T.style === 'organic' ? S.Wood : S.Metal, false); deck(up + 4.35, up + 4.8, walk - 1.4, c.roof, T.style === 'organic' ? S.Wood : S.Metal, false);
-    for (const s of [-1, 1]) p.flight(s * (xi - 1.1), 1.05, zi0 + walk + 0.2, zi0 + walk + 5.9, 0, up, c.stone);
+    for (const s of [-1, 1]) p.flight(s * (xi - 1.1), 1.05, zi0 + walk + 0.2, zi0 + walk + 6.05, 0, up, c.stone);
     const ax = q.gx + 0.3, az = q.gz + 0.3, nx = Math.max(3, Math.round((ax * 2) / 4.6)), nz = Math.max(3, Math.round((az * 2) / 4.6));
     for (const s of [-1, 1]) { for (let i = 0; i <= nx; i++) p.c(c.pale).drum(-ax + (2 * ax * i) / nx, zc + s * az, 0.33, 0, 2.6, S.Stone, 0.9, 8); for (let i = 1; i < nz; i++) p.c(c.pale).drum(s * ax, zc - az + (2 * az * i) / nz, 0.33, 0, 2.6, S.Stone, 0.9, 8); }
     // The garden: paths in a cross, a round one inside it, four beds, and an old tree that was here first.
@@ -133,7 +133,7 @@ const lesser: CivicForm = {
     const ax = q.gx + 0.3, az = q.gz + 0.3, nx = Math.max(3, Math.round((ax * 2) / 4.6)), nz = Math.max(3, Math.round((az * 2) / 4.6));
     for (const s of [-1, 1]) { trim(p, 'pilgrim.cloister', 0, zc + s * az, 0, ax, 0.4, up, s > 0 ? P : 0, [nx]); trim(p, 'pilgrim.cloister', s * ax, zc, 0, az, 0.4, up, s > 0 ? P / 2 : -P / 2, [nz]); }
     trim(p, 'pilgrim.oldtree', 0, zc, 0.7, 3, 3, 9);
-    for (const s of [-1, 1]) for (const e of [-1, 1]) { const x = s * (q.gx / 2 + 3), z = zc + e * (q.gz / 2 + 2.5), w = q.gx / 2 - 6, d = q.gz / 2 - 5; if (w < 3 || d < 2) continue; if (s !== e) for (let i = 0; i < 3; i++) trim(p, 'pilgrim.herbs', x, z + (i - 1) * d * 0.55, 0.12, w * 0.85, 0.7, 0.8, 0, [i]); else trim(p, 'pilgrim.lilies', x, z, 0.56, w * 0.4, d * 0.4, 0.2); }
+    for (const s of [-1, 1]) for (const e of [-1, 1]) { const x = s * (q.gx / 2 + 3), z = zc + e * (q.gz / 2 + 2.5), w = q.gx / 2 - 6, d = q.gz / 2 - 5; if (w < 3 || d < 2) continue; if (s !== e) for (let i = 0; i < 5; i++) trim(p, 'pilgrim.herbs', x, z + (i - 2) * d * 0.36, 0.12, w * 0.85, 1, 0.8, 0, [i % 3]); else for (const u of [-1, 1]) for (const v of [-1, 0, 1]) trim(p, 'pilgrim.blossom', x + u * w * 0.75, z + v * d * 0.72, 0.12, 1, 1, 4.5); if (s === e) trim(p, 'pilgrim.lilies', x, z, 0.56, w * 0.4, d * 0.4, 0.2); }
     for (const s of [-1, 1]) for (const x of [24, 38, 52]) if (x + 5 < X) trim(p, 'pilgrim.herbs', s * x, z1 + 1.6, 0.55, 4.7, 0.7, 0.8, 0, [Math.round(x / 14) % 3]);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832 + 0.39; trim(p, i % 2 ? 'pilgrim.bench' : 'pilgrim.lantern', Math.cos(a) * 7.7, zc + Math.sin(a) * 7.7, 0.18, 1, 0.4, 0.5, a + (i % 2 ? P / 2 : 0)); }
     for (const s of [-1, 1]) for (const x of [18, 31, 45, 59]) if (x < X - 2) p.try('tree', l.x + s * x, l.z + q.D - 3, 0.8, 0.8, 0.1, false, 0, true);

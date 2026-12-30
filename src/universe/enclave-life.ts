@@ -21,7 +21,7 @@ export const REGARD_LABEL = Object.fromEntries(STEPS.map((s) => [s[0], s[2]])) a
 /** What everything costs, against the price on the slate. */
 export const askFor = (mind: number) => ({ shut: 1.3, cold: 1.15, new: 1, known: 0.94, friend: 0.88, kin: 0.8 })[regardOf(mind)];
 /** What a purchase is worth in goodwill. Nobody buys their way past being known. */
-export const goodwill = (mind: number, cost: number) => (mind >= 34 ? 0 : Math.min(1.6, 0.25 + cost / 350));
+export const goodwill = (mind: number, cost: number) => (mind >= 33 ? 0 : Math.min(1.6, 0.25 + cost / 350));
 /** What it takes to be let back in, credits, and where that leaves matters. */
 export const amends = (mind: number) => Math.round((250 + 14 * Math.max(0, -mind)) / 10) * 10;
 export const AMENDED = -6;
@@ -102,4 +102,4 @@ export function fromKey(key: string, star: string, body: number): { face: number
   return [face, cx, cy].every((n) => Number.isInteger(n)) ? { face: face!, cx: cx!, cy: cy! } : null;
 }
 /** Anything on the plan of a town that can be gone to by name. */
-export interface TownPlace { key: string; kind: 'enclave' | 'civic'; name: string; sub: string; dir: Vec3; /** A place on the pavement to be put down at, and which way to look from there. */ step: Vec3; site: CitySite | null }
+export interface TownPlace { key: string; kind: 'enclave' | 'civic'; name: string; sub: string; dir: Vec3; /** A place on the pavement to be put down at, and which way to look from there. */ step: Vec3; site: CitySite | null; /** Whose, and how many blocks out from the heart it goes. */ people?: PeopleId; r?: number }

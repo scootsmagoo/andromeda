@@ -25,7 +25,7 @@ export interface Scheme {
   enclaves: Enclave[]; /** Where each public building is; `heart`s are in their enclaves. */ civic: Partial<Record<Exclude<Civic, 'heart'>, [number, number]>>;
 }
 
-const inside = (e: Enclave, cx: number, cy: number) => { const a = Math.abs(cx - e.cx), b = Math.abs(cy - e.cy); return Math.max(a, b) <= e.r && a + b <= e.r * 1.6; };
+export const inside = (e: Enclave, cx: number, cy: number) => { const a = Math.abs(cx - e.cx), b = Math.abs(cy - e.cy); return Math.max(a, b) <= e.r && a + b <= e.r * 1.6; };
 
 export class Zoning {
   private schemes = new Map<number, Scheme>();

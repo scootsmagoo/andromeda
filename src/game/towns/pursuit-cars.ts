@@ -125,7 +125,9 @@ export class Cruisers implements Layer {
   }
   /** Another one, somewhere nobody is looking. */
   private call(h: Hunt, lo: number, hi: number): Cop | null {
-    for (let i = 0; i < 3; i++) { const s = this.spot(h, h.pos, lo, hi, true); if (s) return this.put(h, s.pos, s.fwd); }
+    // They come to where they were told to look. Nobody can tell them any better than that.
+    const lost = h.on && h.age > 3;
+    for (let i = 0; i < 3; i++) { const s = this.spot(h, lost ? h.known : h.pos, lo, hi, true); if (s && (!lost || s.pos.distanceTo(h.pos) > lo * 0.8)) return this.put(h, s.pos, s.fwd); }
     return null;
   }
   put(h: Hunt, pos: V3, fwd: V3): Cop {
@@ -307,7 +309,7 @@ export class Cruisers implements Layer {
         k.siren = h.age < 9;
         // Left behind, or facing a wall. There are others.
         if ((d > 270 && k.age > 7 && h.hidden(k.pos)) || d > 420 || (k.fails > 1.5 && d > 60 && h.hidden(k.pos))) { this.lose(k, true); this.wait = Math.min(this.wait, 1); continue; }
-        if (h.age > 2.4 && k.togo < 14) { k.roam = true; this.wander(h, k, 1, 2, h.known); }
+        if (h.age > 2.4 && k.togo < 14) { k.roam = true; this.wander(h, k, 1, 1, h.known); }
         const close = h.as === 'foot' ? d < 17 : this.still > 1.4 && d < 11;
         if (close && k.sees && Math.abs(k.v) < 2.2 && h.alt < 4) k.set('halt');
       } else if (k.doing === 'halt') this.halt(k, h, d);

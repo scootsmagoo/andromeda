@@ -39,6 +39,9 @@ const FROM = 48, TO = 105, GONE = 165;
 /** How fast they come: they can be outrun, but not at a walk. */
 const HASTE = [1.3, 4.4, 6.9, 6, 5.6, 6.2];
 
+/** What one of their hits is worth, by level: there are more of them each time, and it should be a fight for a minute and not a firing squad. */
+const FELT = [1, 1, 0.8, 0.55, 0.44, 0.36];
+
 /** How near each sort comes when there is shooting, metres. */
 const RING: Record<Post, number> = { beat: 20, desk: 20, call: 16, shield: 7, elite: 12 };
 
@@ -486,8 +489,8 @@ export class Watch implements Layer {
   private mark(A: GroundArena) { const l = this.c.law; if (l.hot || (l.warrant && !l.warrant.alias)) for (const [g, o] of this.crew) if (g.state !== 'down') l.unit('foot', A.outTo(g.pos, a), A.outDir(g.face, b), o.sees); }
   /** In a car, it is the car that is shot at. What comes through the glass is not nothing. */
   private shell = (damage: number, from: V3): number => {
-    const k = this.c.cars.at; if (!k || !this.arena) return damage;
-    this.c.cars.pile.wound(k, damage * 0.45, this.arena.outDir(b.copy(this.at).sub(from).setY(0).normalize(), V())); return damage * 0.2;
+    const k = this.c.cars.at; if (!k || !this.arena) return damage * FELT[this.c.law.level]!;
+    this.c.cars.pile.wound(k, damage * 0.16, this.arena.outDir(b.copy(this.at).sub(from).setY(0).normalize(), V())); return damage * 0.1;
   };
   /** Shields, on the arm of whoever carries one. */
   private hold(_A: GroundArena) {

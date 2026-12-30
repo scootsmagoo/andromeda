@@ -16,6 +16,7 @@ import { PEOPLES, kinCast, type PeopleId } from '../../universe/peoples';
 import type { Site } from '../../universe/sites';
 import type { Act, Ctx, Sight } from '../field';
 import { OpenPlace, V, type Soul } from '../places/open';
+import { FIRM, firm } from './outskirts-firm';
 
 type V3 = THREE.Vector3;
 export interface Spot { x: number; y: number; z: number; r: number }
@@ -54,6 +55,7 @@ export class LotPlace extends OpenPlace {
   /** Baked and handed over a slice at a time: lamplight on a hundred thousand corners is not a thing to do in one frame. */
   private light() {
     const k = this.k; this.later(() => { const near = this.lamps.map((l) => ({ ...l, q: l.r * l.r })); let i = 0; const some = () => { const to = Math.min(k.nv, i + 5000); k.bake((x, y, z, nx, ny, nz, o) => { let r = 0.012, g = 0.0108, b = 0.0102; for (const l of near) { const dx = l.x - x, dz = l.z - z, dy = l.y - y, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.q) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, e = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.85 + 0.15) * l.p * f * f) / (1 + d2 * 0.2); r += l.c[0] * e; g += l.c[1] * e; b += l.c[2] * e; } o[0] = r; o[1] = g; o[2] = b; }, i, to); i = to; if (i < k.nv) this.soon(some); }; some(); });
+    if (FIRM.has(this.lot.kind)) this.later(() => { const g = firm(k, this.lot.radius), more = () => { const r = g.next(); if (r.done) this.bulk = r.value; else this.soon(more); }; more(); });
     this.later(() => { const g = k.build(), w = new Float32Array(k.nv * 4); for (let i = 3; i < w.length; i += 4) w[i] = 1; g.setAttribute('aTorn', new THREE.BufferAttribute(w, 4)); this.mesh(g); this.lights(); });
     this.later(() => { if (!this.yard.glass.nv) return; const m = patchLit(new THREE.MeshStandardMaterial({ color: 0x9fc4bd, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; });
     this.later(() => { for (const s of this.yard.spins) { const m = this.mesh(this.whole(s.kit)); m.position.set(...s.at); const base = new THREE.Quaternion().setFromAxisAngle(Y, s.r); m.quaternion.copy(base); this.turning.push({ m, axis: s.axis === 'x' ? V(1, 0, 0) : s.axis === 'y' ? Y : V(0, 0, 1), speed: s.speed, now: s.speed, at: 0, tag: s.tag, base }); } });

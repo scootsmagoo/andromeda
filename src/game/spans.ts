@@ -30,9 +30,9 @@ export class Spans {
     }
   }
   /** Closes gaps nobody could be in anyway, so that there is less of an inside to get lost in. */
-  close(gap = 1.2) {
+  close(gap = 1.2, m0 = 0, m1 = this.nz) {
     const most = Math.ceil(gap / this.dy), N = this.words * 32;
-    for (let o = 0; o < this.bits.length; o += this.words) { let last = -1; for (let i = 0; i < N; i++) if (this.bits[o + (i >> 5)]! >>> (i & 31) & 1) { if (last >= 0 && i - last > 1 && i - last <= most) this.fill(o, last, i); last = i; } }
+    for (let o = m0 * this.nx * this.words, end = Math.min(this.nz, m1) * this.nx * this.words; o < end; o += this.words) { let last = -1; for (let i = 0; i < N; i++) if (this.bits[o + (i >> 5)]! >>> (i & 31) & 1) { if (last >= 0 && i - last > 1 && i - last <= most) this.fill(o, last, i); last = i; } }
   }
   private at(x: number, z: number) { const k = Math.round((x - this.lo[0]) / this.cell), m = Math.round((z - this.lo[2]) / this.cell); return k < 0 || m < 0 || k >= this.nx || m >= this.nz ? -1 : (m * this.nx + k) * this.words; }
   /** Highest thing to stand on at or a step over `y`, or -Infinity. */

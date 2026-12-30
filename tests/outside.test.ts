@@ -50,3 +50,17 @@ describe('stones out of a sky with nothing in it', () => {
     expect(HARD / NOTICE).toBeLessThan(1.5); expect(struck(0)).toBeGreaterThan(30); expect(struck(HARD + 0.1)).toBeLessThan(15); expect(struck(WIDE)).toBe(0);
   });
 });
+
+describe('lots as solid as they are drawn', () => {
+  it('are made so in short steps, and a walk into each of them stops', async () => {
+    const [{ FIRM, firm }, { Yard }, { BUILD_LAND }, { BUILD_WILD }, { Solids }, { livery }, { Rng }] = await Promise.all([import('../src/game/towns/outskirts-firm'), import('../src/render/outskirts-yard'), import('../src/render/outskirts-land'), import('../src/render/outskirts-wild'), import('../src/universe/solids'), import('../src/render/stationkit'), import('../src/core/rng')]);
+    const L = livery(null), look = { ...L, paint: [L.main, L.alt, L.trim], trim: L.trim, light: [1, 0.74, 0.45], cloth: [L.main, L.alt, L.trim], rock: [0.4, 0.4, 0.4], earth: [0.3, 0.25, 0.2] } as never;
+    for (const kind of FIRM) {
+      const y = new Yard(new Solids(), () => 0, look, new Rng(7), [], [], { air: true, type: 'terran', green: [0.2, 0.4, 0.1], night: false }), body = { def: { type: 'barren', gravity: 3, seed: 1 } } as never;
+      for (const s of (BUILD_LAND as Record<string, typeof BUILD_LAND.farm>)[kind]?.(y, null) ?? (BUILD_WILD as Record<string, any>)[kind](y, null, body)) { const it = s(); if (it) while (!it.next().done); }
+      const g = firm(y.k, 60), took: number[] = []; let S = null; for (;;) { const t = performance.now(), r = g.next(); took.push(performance.now() - t); if (r.done) { S = r.value; break; } }
+      took.sort((a, b) => b - a); expect(S, kind).not.toBeNull(); expect(took[2]!, kind).toBeLessThan(25);
+      let stops = 0; for (let i = 0; i < 24; i++) { const a = i * 0.2618; for (let d = 58; d > 0; d -= 0.4) if (S!.shove(Math.cos(a) * d, 0, Math.sin(a) * d, 0.35)) { stops++; break; } } expect(stops, kind).toBeGreaterThan(3);
+    }
+  }, 60_000);
+});

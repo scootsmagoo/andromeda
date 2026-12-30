@@ -26,8 +26,13 @@ jobs:
         timeout-minutes: 9
         continue-on-error: true
       # A small copy of each goes with the run as notes, ten to a step, which can be read without downloading anything.
-      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 0 }
-      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 1 }
-      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 2 }
-      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 3 }
-      - { if: always(), run: node tools/dev/notes.mjs ${{ matrix.engine }} 4 }
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 0
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 1
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 2
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 3
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 4

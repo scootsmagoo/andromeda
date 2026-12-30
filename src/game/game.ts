@@ -1976,7 +1976,8 @@ export class Game {
     if (r?.lamp) { this.lampWas = this.lamp; this.lamp = true; } else if (!r && this.lampWas !== null) { this.lamp = this.lampWas; this.lampWas = null; }
     this.gate = null;
     this.fade = 0;
-    if (d) {
+    if (r?.throng) this.locals.people = r.throng(w.on);
+    else if (d) {
       // Somewhere to fire a gun in, until the room has a fight of its own.
       this.hole = new Firefight(d as never, { kit: this.armed.kit, frame: d, guards: [], view: new FightScene(this.world, { max: 1 }) });
       this.hole.quarry = this.field.quarry;
@@ -2720,7 +2721,7 @@ export class Game {
       if (f.snap || w.pool.pending > 0 || this.locals.city?.busy) this.fade = 0;
       else this.patience = 0;
     }
-    if (this.cabin.inside && !this.cabin.home!.ready) this.fade = 0;
+    if ((this.cabin.inside && !this.cabin.home!.ready) || this.field.inside?.deck.ready === false) this.fade = 0;
     this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;
     this.showBeacons();

@@ -116,7 +116,7 @@ export class House extends RealmBase {
 
   // ---- What there is to do
   acts = (feet: V3): Act[] => {
-    const o: Act[] = [], { c } = this; if (!this.built || this.ground.turning) return o; this.doors.acts(feet, o);
+    const o: Act[] = [], { c } = this; if (!this.built || this.ground.turning || this.dinner.busy) return o; this.doors.acts(feet, o);
     if (this.where === 'hall') { this.works.acts(feet, o); this.dinner.acts(feet, o); }
     this.folk.at.forEach((p, i) => { if (p.distanceTo(feet) > 3.4 || !this.folk.here(i) || (this.where === 'hall' && this.folk.floor(i) !== this.ground.down)) return; o.push(i < 6 ? { key: `talk${i}`, pos: p, reach: 2.7, label: `Talk to ${FLOORS[i]!.who}`, do: () => this.talk(i) } : { key: 'man', pos: p, reach: 2.7, label: 'Talk to the man with the parcel', do: () => this.talk(6) }); }); void c; return o;
   };

@@ -18,6 +18,8 @@ export class Dinner {
   constructor(readonly h: House) { this.turn = h.ground.bends.map((b, k) => (V().setFromMatrixPosition(frame(k * LEG + ARC + 3, 1)).sub(V().setFromMatrixPosition(frame(k * LEG + ARC + 3))).dot(b.side) > 0 ? 1 : -1)); }
   private get over() { return this.h.c.has('table') || this.h.c.has('over'); }
   get held() { return this.t >= 0 || !!this.seat; }
+  /** Still getting up: the key that did it is not for anything else. */
+  get busy() { return this.back < 1; }
   get playing() { return this.t >= 0; }
   *make(): Generator<void, void> {
     const h = this.h, f = yield* feast(); this.upto = f.upto; this.mesh = new THREE.Mesh(f.geo, h.whole); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; h.keep(f.geo); h.bakes.push(f.geo); h.hall.add(this.mesh); yield;
@@ -64,7 +66,7 @@ export class Dinner {
   }
   sit() { this.seat = { yaw: 0, pitch: 0.12, t: 0, line: 0, next: 1.6 }; }
   acts(feet: V3, o: Act[]) {
-    const h = this.h, has = h.c.has; if (h.where !== 'hall' || h.ground.down !== 0 || this.back < 1) return; const w = this.winder(); if (this.over) { const p = this.chair(); if (p.distanceTo(feet) < 4) o.push({ key: 'chair', pos: p, reach: 2, label: 'Sit down to dinner', do: () => this.sit() }); return; }
+    const h = this.h, has = h.c.has; if (h.where !== 'hall' || h.ground.down !== 0) return; const w = this.winder(); if (this.over) { const p = this.chair(); if (p.distanceTo(feet) < 4) o.push({ key: 'chair', pos: p, reach: 2, label: 'Sit down to dinner', do: () => this.sit() }); return; }
     if (w.distanceTo(feet) > 4) return; const lack = table(has).map((q) => ({ parcel: 'the crank', cloth: 'the cloth', lamp: 'the lamp' })[q]!), off = !has('c5') ? 'The carpet has to go all the way round first' : lack.length ? `It still needs ${lack.join(' and ')}` : null; o.push({ key: 'wind', pos: w, reach: 2.4, label: 'Wind out the table', hold: 1, off, do: () => this.start() });
   }
   /** Keeps people from walking through it. `p` is feet, by the floor they stand on. */

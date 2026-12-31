@@ -7,7 +7,7 @@ import { Floating, Glints, type Kit } from '../stationkit';
 import type { World } from '../world';
 import { Form, P } from './ghost-form';
 import { Rays, dustMesh, mistMesh, shieldMesh } from './ghost-fx';
-import { BORE, BREACH, BREAK, DOORS, GATES, HEART, Moving, PYLONS, SPIRE, STERN, TRENCH, TURRETS, halves, solid } from './ghost-plan';
+import { BORE, BREACH, BREAK, DOORS, GATES, HEART, Moving, PYLONS, SPIRE, STERN, TRENCH, TURRETS, halves, solid, outline } from './ghost-plan';
 import { hullSkin, phantomSkin, shadeSkin, skinUniforms } from './ghost-skin';
 import { Yard, yardGap } from './ghost-yard';
 
@@ -126,5 +126,4 @@ export class GhostShip {
 }
 const b0 = Q();
 /** How far under the skin a point is: metres, less than nothing outside. */
-import { outline } from './ghost-plan';
 const solidAbove = (p: V3) => { const o = -outline(p.x, p.y, clamp(p.z, -4500, 4500)); return Math.abs(p.x) < TRENCH.x + 4 && p.y > TRENCH.floor - 4 && p.z > TRENCH.z0 && p.z < TRENCH.z1 ? 0 : o; };

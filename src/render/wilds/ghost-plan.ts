@@ -155,3 +155,11 @@ export function stops(from: THREE.Vector3, dir: THREE.Vector3, range: number, m:
   return Infinity;
 }
 const pr = V();
+
+/** Something lies across the way ahead: which way round it is, and how badly wanted, 0 to 1. Nobody should be stopped dead by a beam they were nearly past. */
+export function aside(x: number, y: number, z: number, vz: number, size: number, out: [number, number]): number {
+  const way = Math.sign(vz); if (!way) return 0;
+  const near = (b: Box, up: number, side: number) => { const d = (b.z - z) * way - b.hz; if (d < -b.hz || d > 170) return 0; const cx = side ? (b.hx + size - Math.abs(x - b.x)) : b.hx + size - Math.abs(x - b.x), cy = b.hy + size - Math.abs(y - b.y); if (cx <= 0 || cy <= 0) return 0; out[0] = side; out[1] = up; return Math.min(1, 1.25 - d / 170); };
+  if (y > 170) { for (const b of BRIDGES) { const k = near(b, y >= b.y ? 1 : -1, 0); if (k) return k; } return 0; }
+  const [cx, cy] = Math.hypot(x, y - BORE.y) < BORE.r + 10 ? [0, BORE.y] : wayAt(z); for (const b of cy === BORE.y ? GATES : z < 700 ? FALLEN : []) { const wide = b.hx > b.hy, k = near(b, wide ? Math.sign(cy - b.y) : 0, wide ? 0 : Math.sign(cx - b.x)); if (k) return k; } return 0;
+}

@@ -14,7 +14,7 @@ export const skinUniforms = (detail: THREE.Texture): Skin => ({
   /** The green light: where along her it is, how bright, how far it is remembered. */ uSweep: { value: new THREE.Vector3(-9e3, 0, 3700) },
   /** The heart and the fire: place in view space with reach, and strength. */ uCoreV: { value: new THREE.Vector4(0, 0, 0, 1) }, uCoreE: { value: new THREE.Color(0, 0, 0) }, uFireV: { value: new THREE.Vector4(0, 0, 0, 1) }, uFireE: { value: new THREE.Color(0, 0, 0) },
   /** The player's own lamp, inside. */ uHead: { value: 0 },
-  uHaze: { value: new THREE.Color(0.012, 0.022, 0.021) }, uHazeK: { value: 1 / 15000 },
+  uHaze: { value: new THREE.Color(0.016, 0.038, 0.034) }, uHazeK: { value: 1 / 9000 },
   uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowPx: { value: new THREE.Vector2(1, 1) },
 });
 const PIECE = /* glsl */ `
@@ -31,13 +31,12 @@ ${MAP_Z}
   #define sunAt sunX
   #define skyAt skyX
   ${H21}
-  /** Plates in courses. x: joint, y: random per plate, zw: random tilt. */
+  /** Plates between frames: whole, or cut in two or three one way or the other. Not laid like bricks. x: joint, y: random per plate, zw: random tilt. */
   vec4 courses(vec2 p, vec2 size, float joint, float sd, float px) {
-    float row = floor(p.y / size.y), x = p.x / size.x + h21(vec2(row, sd * 91.0)) * 7.0, c = floor(x), h = h21(vec2(c, row + sd * 57.0));
-    vec2 f = vec2(fract(x), fract(p.y / size.y)), s = size;
-    if (h > 0.6) { float q = floor(f.x * 2.0); f.x = fract(f.x * 2.0); s.x *= 0.5; h = h21(vec2(c * 3.1 + q, row + sd * 57.0)); }
+    vec2 c = floor(p / size), f = fract(p / size), s = size; float h = h21(c + sd * 91.0), g = fract(h * 13.7);
+    if (h > 0.82) { float q = floor(f.x * 3.0); f.x = fract(f.x * 3.0); s.x /= 3.0; g = fract(g + q * 0.37); } else if (h > 0.6) { float k = 0.3 + 0.4 * g, q = step(k, f.x); s.x *= q > 0.5 ? 1.0 - k : k; f.x = q > 0.5 ? (f.x - k) / (1.0 - k) : f.x / k; g = fract(g + q * 0.41); } else if (h > 0.34) { float q = step(0.5, f.y); f.y = fract(f.y * 2.0); s.y *= 0.5; g = fract(g + q * 0.53); }
     vec2 d2 = min(f, 1.0 - f) * s; float d = min(d2.x, d2.y), k = (1.0 - smoothstep(joint, joint + px * 1.3, d)) * clamp(joint * 2.5 / px, 0.0, 1.0);
-    return vec4(k, h, h21(vec2(h * 71.0, c)) - 0.5, h21(vec2(row, h * 93.0)) - 0.5);
+    return vec4(k, g, fract(g * 71.0) - 0.5, fract(g * 193.0) - 0.5);
   }
   /** Rows of windows. Each step out makes four into one, so there are always as many lights as the eye can hold. x: how lit, y: which. */
   vec2 panes(vec2 p, float lv, float sd, float px, float busy) {
@@ -48,7 +47,7 @@ ${MAP_Z}
   }
   vec3 windows(vec2 p, float sd, float px, float busy) {
     float lv = max(0.0, log2(px / 1.5)), l0 = floor(lv); vec2 a = panes(p, l0, sd, px, busy), b = panes(p, l0 + 1.0, sd, px, busy); float t = smoothstep(0.25, 1.0, lv - l0);
-    return mix(vec3(0.34, 1.0, 0.62), vec3(1.0, 0.72, 0.4), step(0.72, mix(a.y, b.y, step(0.5, t)))) * mix(a.x, b.x, t);
+    return mix(vec3(0.34, 1.0, 0.62), vec3(1.0, 0.72, 0.4), step(0.72, mix(a.y, b.y, step(0.5, t)))) * mix(a.x, b.x, t) * (1.0 + 0.55 * lv);
   }
   float shade(vec3 q) { float v = 0.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) v += step(q.z - 0.0022, mapZ(texture2D(uShadow, q.xy + vec2(float(i), float(j)) * uShadowPx * 0.8).r)); return v / 9.0; }
   vec3 bulb(vec4 at, vec3 e, vec3 vp, vec3 n) { vec3 l = at.xyz - vp; float r2 = max(dot(l, l), 1.0); l *= inversesqrt(r2); return e * (0.15 + 0.85 * max(dot(n, l), 0.0)) * at.w * at.w / (at.w * at.w * 0.1 + r2); }
@@ -66,14 +65,14 @@ const COLOR = /* glsl */ `
     float grime = d1.r * 0.45 + d2.r * 0.35 + texture2D(uDetail, vec2(p.x / 31.0, p.y / 420.0) + sd).r * 0.3; vec2 A = vec2(58.0, 34.0), B = vec2(15.0, 8.6), C = vec2(3.3, 2.1);
     if (kind == 3.0) { A = vec2(26.0, 17.0); B = vec2(7.0, 4.4); C = vec2(1.7, 1.1); }
     vec4 a = courses(p, A, 0.8, sd, px), b = courses(p + 3.7, B, 0.17, sd + 0.3, px), c = courses(p + 1.3, C, 0.035, sd + 0.6, px);
-    base *= (1.0 + (a.y - 0.5) * 0.36 + (b.y - 0.5) * 0.26 * midd + (c.y - 0.5) * 0.18 * near) * (0.4 + 1.15 * grime) * (1.0 - 0.72 * a.x) * (1.0 - 0.6 * b.x) * (1.0 - 0.5 * c.x);
+    base *= (1.0 + (a.y - 0.5) * 0.36 + (b.y - 0.5) * 0.26 * midd + (c.y - 0.5) * 0.18 * near) * (0.4 + 1.15 * grime) * (1.0 - 0.7 * a.x) * (1.0 - 0.45 * b.x) * (1.0 - 0.35 * c.x);
     // Rust runs down from the joints, and two hundred years of being hit.
     float run = smoothstep(0.56, 0.8, texture2D(uDetail, vec2(p.x / 17.0, p.y / 260.0) + sd * 3.0).r) * midd; base = mix(base, vec3(0.13, 0.055, 0.025) * (0.5 + grime), run * 0.55);
     float hit = smoothstep(0.3, 0.12, d2.a) * step(0.52, d1.r); base *= 1.0 - 0.6 * hit * midd;
     gTilt = a.zw * 0.07 + b.zw * 0.06 * midd + c.zw * 0.06 * near + (d2.gb - 0.5) * 0.35 * midd + (d3.gb - 0.5) * 0.28 * near; gRough = 0.4 + 0.3 * grime + 0.15 * b.y;
     if (kind == 0.0) {
       // One plate in four has a row or two of ports in it.
-      float rows = step(0.72, fract(sd * 7.31)) * step(abs(fract(p.y / 25.2) - 0.5), 0.17); if (rows > 0.0 || px > 9.0) gEmit = windows(p, sd, px, -0.05) * (px > 9.0 ? 0.16 : rows) * 3.4 * life;
+      float rows = step(0.72, fract(sd * 7.31)) * step(abs(fract(p.y / 25.2) - 0.5), 0.17); if (rows > 0.0 || px > 6.0) gEmit = windows(p, sd, px, -0.05) * mix(rows, 0.3, smoothstep(6.0, 11.0, px)) * 3.4 * life;
     } else if (kind == 1.0) { float deck = fract(vLP.y / 34.0); base *= 0.25 + 1.5 * step(0.86, deck) * (1.0 - smoothstep(6.0, 20.0, px)); gEmit = windows(p, sd, px, -0.32) * 1.6 * life; }
     else if (kind == 2.0) gEmit = windows(p, sd, px, 0.1) * 4.6 * life;
     else if (kind == 7.0) gEmit = windows(p, sd, px, 0.26) * 5.0 * life;
@@ -96,6 +95,12 @@ const EMIT = /* glsl */ `
   E += vec3(1.0, 0.94, 0.84) * uHead * (0.1 + 0.9 * max(dot(normal, -normalize(vp)), 0.0)) / (1.0 + d2 / 6400.0) * (0.35 + 0.65 * smoothstep(0.72, 0.94, -normalize(vp).z));
   #ifndef SMALL
   float s = uSweep.x - vLP.z, edge = exp(-s * s / 9000.0), wash = exp(-s * s / 150000.0); E += vec3(0.2, 1.0, 0.5) * (wash * 2.6 + edge * 5.0) * uSweep.y * (1.0 - vIn) * (0.35 + 0.65 * abs(dot(normal, normalize(vp))));
+  // Floodlights along her sides, shining up and down the plates from the gun deck, and what comes off the galleries. Not all of them still work.
+  if (vIn < 0.5 && uLife > 0.0) {
+    float c = floor(vLP.z / 330.0), z = (fract(vLP.z / 330.0) - 0.5) * 330.0 + (h21(vec2(c, 3.0)) - 0.5) * 120.0, h = abs(vLP.y - 5.0), wide = 26.0 + h * 0.42, up = step(0.3, h21(vec2(c, vLP.y > 5.0 ? 1.0 : 2.0))), lit = step(0.0, uLit - vLP.z - 4500.0) * uLife * step(150.0, abs(vLP.x));
+    float pool = exp(-z * z / (2.0 * wide * wide)) * smoothstep(14.0, 46.0, h) * exp(-h / 120.0) * 26.0 / wide; vec3 col = h21(vec2(c, 9.0)) > 0.75 ? vec3(1.0, 0.62, 0.3) : vec3(0.5, 1.0, 0.78);
+    E += (col * pool * up * 16.0 + vec3(0.25, 1.0, 0.6) * exp(-h * h / 5200.0) * 0.9) * lit;
+  }
   #endif
   totalEmissiveRadiance += diffuseColor.rgb * E * 0.3183 + gEmit * (1.0 - gFog) + uHaze * gFog;
 }`;

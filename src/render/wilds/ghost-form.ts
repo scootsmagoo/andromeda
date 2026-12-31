@@ -224,10 +224,11 @@ export class Form {
     }
   }
   private *way() {
-    const k = this.inner, r = this.r; yield* this.tube(WAY, 34, 12, { rough: 0.16, rib: 2, col: IRON2, kind: S.wall });
+    const k = this.inner, r = this.r; yield* this.tube([[392, -80, -866, 116], ...WAY.slice(1)], 34, 12, { rough: 0.16, rib: 2, col: IRON2, kind: S.wall });
     let from = k.nv; const seal = (z: number) => { this.split(k, from, z, true); from = k.nv; };
     for (const b of FALLEN) { k.mat(IRON2, S.floor, b.z); const wide = b.hx > b.hy; k.at(b.x, b.y, b.z, () => k.box(0, -b.hy, 0, b.hx * 2, b.hy * 2, b.hz * 2, 2), 0, wide ? 0.04 : 0, wide ? 0.03 : 0); k.mat([0.02, 0.02, 0.02], S.hazard, 1); const [cx, cy] = wayAt(b.z), dx = Math.sign(Math.round((cx - b.x) / 8)), dy = Math.sign(Math.round((cy - b.y) / 8)); if (wide) k.box(b.x, b.y + dy * (b.hy - 2) - 2, b.z - b.hz - 0.8, b.hx * 1.8, 4, 1.2); else k.box(b.x + dx * (b.hx - 2), b.y - b.hy * 0.9, b.z - b.hz - 0.8, 4, b.hy * 1.8, 1.2);
       for (let i = 0; i < 7; i++) { k.mat(r.chance(0.4) ? RUST : DARK, S.works, i); const p: V3 = [b.x + r.range(-0.9, 0.9) * b.hx, b.y + r.range(-0.9, 0.9) * b.hy, b.z + r.range(-1, 1) * b.hz]; k.bar(p, add(p, [r.range(-20, 20), r.range(-20, 20), r.range(-34, 34)]), 2, 3); } seal(b.z); }
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.3; this.lamp([372, BREACH.y + Math.sin(a) * 104, BREACH.z + 16 + Math.cos(a) * 120], i % 3 ? GREEN : WARM, 120, [3, 3, 14], 10); }
     // Loose ends hanging into the way: too thin to matter, thick enough to duck.
     for (let z = -760; z < 1700; z += 30) { const [x, y] = wayAt(z), a = r.range(0, TAU), c = Math.cos(a), s = Math.sin(a), R = 84; k.mat(r.pick([RUST, DARK, IRON2, BRASS]), S.works, z); k.bar([x + c * R, y + s * R, z], [x + c * (R - r.range(6, 26)) + r.range(-12, 12), y + s * (R - r.range(6, 26)), z + r.range(-24, 24)], r.range(1.2, 5), 3);
       if (Math.round(z / 30) % 4 === 0) this.lamp([x + c * -78, y + s * -78, z], r.chance(0.2) ? WARM : GREEN, 120, [5, 5, 12]); seal(z); }

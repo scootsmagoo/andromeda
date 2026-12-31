@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { damp, smoothstep, type Rgb } from '../../../core/math';
 import { LAMPS } from '../../../render/lit';
-import { halos, makeAir, officeMat, still, type Lamp, type Works } from '../../../render/strange/office-kit';
+import { halos, makeAir, officeMat, sees, still, type Lamp, type Works } from '../../../render/strange/office-kit';
 import type { Act, Sight } from '../../field';
 import type { Quarry } from '../../munitions';
 import { RealmBase, type StrangeCtx } from '../kit';
@@ -44,7 +44,7 @@ export class Office extends RealmBase {
   private job: Generator<void> | null; private hum: Hum | null = null; private left: Where = 'hall'; time = 0; busy = 0;
   readonly book: Book;
   constructor(readonly c: StrangeCtx) {
-    super(c.world, c.def.name); this.book = { has: (w) => c.has(w), right: (id) => c.knows(id, 'over') };
+    super(c.world, c.def.name); sees(c.world.pipe.depthUniforms); this.book = { has: (w) => c.has(w), right: (id) => c.knows(id, 'over') };
     this.live = this.keep(officeMat(c.world.self, c.world.tex.detail, this.air)); this.fixed = this.keep(officeMat(still(c.world.self), c.world.tex.detail, this.air, { shelves: true }));
     this.skylight = new Skylight(this); this.setMood(INDOORS); this.job = this.build();
     const lamp = new THREE.Object3D(); lamp.updateMatrixWorld = () => this.lampsUp(); this.group.add(lamp);
@@ -95,6 +95,9 @@ export class Office extends RealmBase {
     if (f.y > 2000) return f.x < 500 ? 'garden' : f.x < 1500 ? 'beach' : 'snow'; for (const id of ISLE_IDS) { const q = ISLES[id]; if (Math.abs(f.x - q.at.x) < q.hx + 8 && Math.abs(f.z - q.at.z) < q.hz + 8 && f.y > q.at.y - 9) return id; }
     if (f.x > 15.6 && f.z < -36 && f.z > -53 && f.y < 6 && f.y > -2) return 'last'; if (f.y > HALL.gallery - 1.4 && f.x < 14 && f.z > -34 && f.z < 44 && f.y < 24) return 'names'; return Math.abs(f.x) < 40 && f.z > -64 ? 'hall' : this.left;
   }
+  private due: { t: number; fn: () => void }[] = [];
+  /** In a while, if they are still here. */
+  later(secs: number, fn: () => void) { this.due.push({ t: secs, fn }); }
   go(p: V3, face: V3, dark = false) { this.c.put(p, face, dark); }
 
   override floor(p: V3) {
@@ -111,7 +114,7 @@ export class Office extends RealmBase {
     this.time = c.time; this.air.uT.value = c.time % 3600; if (this.job) { const t = performance.now(); while (this.job && performance.now() - t < 14) if (this.job.next().done) this.job = null; if (this.job) return; this.hall.begin(); }
     const f = c.feet, w = c.walker; if (!f || !w) return; this.skylight.follow(this, c.cam, c.time); this.busy = c.talk.isOpen ? 0.4 : Math.max(0, this.busy - dt);
     const R = this.ride; if (R) { R.t += dt; if (R.step(dt, f)) { w.vel.set(0, R.floor === 'fly' ? -6 : 0, 0); } else { this.ride = null; w.vel.set(0, 0, 0); R.over(); } }
-    this.held = !!this.ride || this.finale.playing;
+    this.held = !!this.ride || this.finale.playing; for (const q of this.due) q.t -= dt; const now = this.due.filter((q) => q.t <= 0); if (now.length) { this.due = this.due.filter((q) => q.t > 0); for (const q of now) q.fn(); }
     if (f.y < -120 && !this.ride) this.handedIn();
     const at = this.zone(f); if (at !== this.left) { this.left = at; if (!this.ride && at !== 'hall') c.announce(DEPARTMENT[at], '', 3); }
     for (const p of this.parts) p.update?.(dt, f);
@@ -124,7 +127,7 @@ export class Office extends RealmBase {
 
   acts(f: V3): Act[] { if (this.job || this.ride || this.finale.playing || this.busy > 0) return []; return this.parts.flatMap((p) => p.acts?.(f) ?? []); }
   sights(f: V3): Sight[] {
-    if (this.job || this.ride || this.finale.playing) return []; const out = this.parts.flatMap((p) => p.sights?.(f) ?? []), n = this.next(), p = this.spot(n);
+    if (this.job || this.ride || this.finale.playing) return []; let out = this.parts.flatMap((p) => p.sights?.(f) ?? []); const n = this.next(), p = this.spot(n); if (p) out = out.filter((s) => s.pos.distanceTo(p) > 1.3);
     if (p && p.distanceTo(f) > 3) out.push({ key: 'job', pos: p, label: n.at === this.left || n.at === 'hall' ? n.title : DEPARTMENT[n.at], sub: '', job: true, edge: true }); return out;
   }
   /** Where to send them for a thing: straight to it in here, or to the tubes if it is somewhere else. */

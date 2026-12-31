@@ -17,7 +17,7 @@ export const LADDER = { x: -11.7, z0: -31, z1: 33 } as const;
 export interface Isle { at: THREE.Vector3; /** Half its size, along x and z, and whether it is round. */ hx: number; hz: number; round: boolean; /** Where the tube comes out, which way they face, and where the train stops. */ tube: THREE.Vector3; face: THREE.Vector3; stop: THREE.Vector3; label: string }
 export type IsleId = Extract<Where, 'gloves' | 'tempers' | 'words' | 'lake' | 'causes'>;
 export const ISLES: Record<IsleId, Isle> = {
-  gloves: { at: V(-170, 0, -210), hx: 34, hz: 52, round: false, tube: V(-143, 0, -172), face: V(-0.8, 0, -0.6), stop: V(-139, 0, -186), label: 'Gloves' },
+  gloves: { at: V(-170, 0, -210), hx: 34, hz: 52, round: false, tube: V(-151, 0, -163.5), face: V(-0.9, 0, -0.35), stop: V(-139, 0, -166), label: 'Gloves' },
   tempers: { at: V(-192, -12, -430), hx: 28, hz: 28, round: true, tube: V(-170, -12, -416), face: V(-1, 0, -0.5), stop: V(-166.5, -12, -430), label: 'Tempers' },
   lake: { at: V(10, -30, -430), hx: 62, hz: 62, round: true, tube: V(16, -30, -374), face: V(0, 0, -1), stop: V(10, -30, -489), label: 'Afternoons' },
   causes: { at: V(205, 6, -400), hx: 16, hz: 34, round: false, tube: V(196, 6, -371), face: V(0.5, 0, -1), stop: V(191.5, 6, -384), label: 'Lost Causes' },

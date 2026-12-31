@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU, damp, lerp, smoothstep, type Rgb } from '../../../core/math';
 import { Rng } from '../../../core/rng';
-import { glowMat, makeAir, officeMat, Works } from '../../../render/strange/office-kit';
+import { glowMat, makeAir, officeMat, sees, Works } from '../../../render/strange/office-kit';
 import { PROPS, REACH, type Prop } from '../../../render/strange/office-props';
 import { Floating } from '../../../render/stationkit';
 import type { Outside, StrangeCtx } from '../kit';
@@ -26,6 +26,7 @@ export class Whirl implements Outside {
   private packs: { mesh: THREE.InstancedMesh; list: Lost[] }[] = []; private train: { mesh: THREE.InstancedMesh; first: number }[] = [];
   private streak: THREE.ShaderMaterial; private job: Generator<void> | null; private t = 0; private hum: Hum | null = null; private frame = new THREE.Quaternion(); private home: boolean; private uP = { value: 0 }; private way = 1;
   constructor(private c: StrangeCtx, at: V3) {
+    sees(c.world.pipe.depthUniforms);
     this.home = c.has('over'); const W = c.world, out = at.clone().normalize(), side = V().crossVectors(Y, out).normalize(), axis = out.multiplyScalar(0.62).addScaledVector(Y, 0.86).addScaledVector(side, 0.22).normalize();
     this.frame.setFromUnitVectors(Y, axis); this.root = new Floating(W, at); this.fx = new Floating(W, at); for (const g of [this.root, this.fx]) g.quaternion.copy(this.frame);
     W.scene.add(this.root); W.fx.add(this.fx); this.door = { pos: at.clone().addScaledVector(axis, -DEEP * 0.5 + 90), reach: 1100 }; this.air.uThick.value = 0; this.air.uWake.value = 1;

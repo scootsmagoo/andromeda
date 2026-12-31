@@ -132,13 +132,13 @@ export class Hall implements Part {
     o.say('clerk', CLERK_HANDED[what], [{ label: again ? 'And there is this' : 'You are welcome', pick: () => { this.show(null); if (again) this.speak(); else c.talk.close(); } }], null); c.done(`gave-${what}`); if (what === 'word') { this.word.visible = true; ping(o.d, 523, 0.12, 2, 'triangle'); ping(o.d, 784, 0.1, 2.4, 'triangle', 0.15); }
   }
   private open() {
-    const o = this.o, c = this.c; ding(o.d); this.rung = 0; let n = 0; const flip = () => { if (o.air.uT.value < 0 || n > 6) return; n++; puff(o.d, 2400, 0.2, 0.05); if (n === 2) { this.shown = 3; this.board.redraw(); } if (n === 6) { this.shown = 4; this.board.redraw(); ding(o.d); } else setTimeout(flip, n === 2 ? 900 : 220); }; setTimeout(flip, 500);
+    const o = this.o, c = this.c; ding(o.d); this.rung = 0; let n = 0; const flip = () => { if (n > 6) return; n++; puff(o.d, 2400, 0.2, 0.05); if (n === 2) { this.shown = 3; this.board.redraw(); } if (n === 6) { this.shown = 4; this.board.redraw(); ding(o.d); } else o.later(n === 2 ? 0.9 : 0.22, flip); }; o.later(0.5, flip);
     c.done('open'); c.audio.discover(); c.announce('The office is open', 'Now serving: you', 6); o.say('clerk', OPEN_AFTER, [{ label: 'Show me the ledger', pick: () => this.ledger() }], 'In a moment');
   }
   /** Something has come back. It goes on the counter, is looked at, and is stamped. */
   private receive(id: Away) {
     const o = this.o, c = this.c, R = RETURNS[id]; this.show(id); rustle(o.d);
-    o.play('clerk', R.scene, (w) => { if (w !== 'stamp') return; o.busy = 1.6; this.clerk.stamp(() => { stamp(o.d); c.shake(0.25); c.done(`in-${id}`); this.show(null); this.bays.light(id); setTimeout(() => { if (o.ready && this.o.c.walker) thud(o.d, 0.4); }, 700); c.audio.discover(); c.announce(STRANGE_BY[id].name, `${R.item}. Received, and stamped`, 5); const more = waiting(o.book).length; if (more) c.say('More has come in', 'Speak to the clerk again.'); else if (!ripe(o.book)) c.say(`A light has come on in the bay for ${STRANGE_BY[id].name}`, missing(o.book).length ? 'Ask the clerk where the others are.' : 'The clerk still needs the office’s own things.'); }); });
+    o.play('clerk', R.scene, (w) => { if (w !== 'stamp') return; o.busy = 1.6; this.clerk.stamp(() => { stamp(o.d); c.shake(0.25); c.done(`in-${id}`); this.show(null); this.bays.light(id); o.later(0.7, () => thud(o.d, 0.4)); c.audio.discover(); c.announce(STRANGE_BY[id].name, `${R.item}. Received, and stamped`, 5); const more = waiting(o.book).length; if (more) c.say('More has come in', 'Speak to the clerk again.'); else if (!ripe(o.book)) c.say(`A light has come on in the bay for ${STRANGE_BY[id].name}`, missing(o.book).length ? 'Ask the clerk where the others are.' : 'The clerk still needs the office’s own things.'); }); });
   }
   private show(what: Own | Away | null) {
     if (this.item) { this.o.group.remove(this.item); this.item = null; } if (!what) return; const w = new Stage(this.o.ground); SMALL[what]?.(w); if (w.empty) return; const m = (this.item = this.o.mesh(w, { move: true })); m.position.set(0, 1.17, HALL.counter + 0.35);

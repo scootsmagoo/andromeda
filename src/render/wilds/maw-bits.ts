@@ -113,9 +113,9 @@ function tower(k: Kit, h: number) {
 /** The Lamp. To begin with a light, a house and somebody minding it; later on, a town. */
 export class Lamp {
   readonly at = new THREE.Vector3(); readonly body = new THREE.Group(); private small: THREE.Mesh; private town: THREE.Mesh | null = null; private glints: Glints; private beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private mat; private made: { dispose(): void }[] = []; private lights: [number, number, number, number, number, number, number, number][] = []; private more: Lamp['lights'] = []; private far = new THREE.Group();
-  readonly supper: THREE.Mesh; readonly half: THREE.Vector3; grown = 0;
+  readonly supper: THREE.Mesh; readonly half: THREE.Vector3; grown = 0; private u: ReturnType<typeof hullUniforms>;
   constructor(world: World, scene: THREE.Object3D, fx: THREE.Object3D, private seed: number) {
-    const L = livery(null), u = hullUniforms(world.tex.detail, L, null); u.uTime = { value: 0 }; this.mat = hullMaterial(world.lit, u, 'station'); this.made.push(this.mat);
+    const L = livery(null), u = hullUniforms(world.tex.detail, L, null); u.uTime = { value: 0 }; this.u = u; this.mat = hullMaterial(world.lit, u, 'station'); this.made.push(this.mat);
     const k = new Kit(), r = new Rng(seed); k.mat([0.16, 0.14, 0.13], K.metal, 4).lathe([[0, -46], [26, -40], [54, -17], [64, -3], [64, 0], [0, 0]], 40, { crease: 0.4 }); k.mat([0.1, 0.16, 0.06], K.leaf).lathe([[58, 0.2], [0, 0.4]], 30);
     k.at(0, 0, -14, () => tower(k, 118)); k.at(26, 0, 22, () => house(k, r, 24, 12, 13), 0.5); k.at(-28, 0, 24, () => { k.mat([0.3, 0.4, 0.4], K.glass).lathe([[12, 0], [12, 3], [9, 9], [0, 12]], 20); }); k.mat([0.2, 0.2, 0.21], K.metal).truss([50, -4, 0], [128, -4, 0], 7, 0.7); k.box(132, -8, 0, 16, 5, 26, 1); k.rod([-40, 0, -20], [-44, 40, -22], 0.6, 5); k.at(-44, 40, -22, () => k.mat([0.4, 0.4, 0.4], K.metal).lathe([[0, 0], [9, 3], [13, 8]], 20), 0, 0.8);
     this.small = new THREE.Mesh(k.build(), this.mat); this.body.add(this.small); this.made.push(this.small.geometry);
@@ -130,6 +130,8 @@ export class Lamp {
     })), this.far); this.made.push(this.beam.material);
     scene.add(this.body); fx.add(this.far);
   }
+  /** `d` towards what is lighting it, as the camera sees it. */
+  shine(d: THREE.Vector3, k: number) { const u = this.u; (u.uShineV.value as THREE.Vector3).copy(d); (u.uShineE.value as THREE.Color).setRGB(5 * k, 2.6 * k, 1.3 * k); }
   private time: THREE.IUniform; private steps: (() => void)[] | null = null;
   place(at: THREE.Vector3, q: THREE.Quaternion) { this.at.copy(at); for (const o of [this.body, this.far]) { o.position.copy(at); o.quaternion.copy(q); } }
   /** Puts up the town, a few houses a frame. True once it stands. */
@@ -175,7 +177,7 @@ export class Line {
 
 /** Inside. The whole sky is a coin overhead, getting smaller, and everything it ever ate is on its way down with you. */
 export class Below {
-  readonly group = new THREE.Group(); readonly glow = new THREE.Group(); private shell: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private things: { o: THREE.Mesh; y: number; v: number; ax: THREE.Vector3; w: number }[] = []; private made: { dispose(): void }[] = []; private glints: Glints; readonly motes: { at: THREE.Vector3; got: boolean }[] = [];
+  readonly group = new THREE.Group(); readonly glow = new THREE.Group(); private shell: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private things: { o: THREE.Mesh; y: number; v: number; ax: THREE.Vector3; w: number }[] = []; private made: { dispose(): void }[] = []; private glints: Glints; readonly motes: { at: THREE.Vector3; got: boolean }[] = []; private home: THREE.Vector3[] = [];
   constructor(world: World, scene: THREE.Object3D, fx: THREE.Object3D, cube: THREE.Texture, time: THREE.IUniform) {
     const g = new THREE.SphereGeometry(5200, 40, 28); this.made.push(g);
     this.shell = new THREE.Mesh(g, new THREE.ShaderMaterial({
@@ -183,24 +185,33 @@ export class Below {
       vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
       fragmentShader: /* glsl */ `#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec3 vD; uniform samplerCube uCube; uniform float uT, uTime; uniform mat3 uTurn; ${NOISE_GLSL}
         void main() {
-          vec3 d = normalize(vD); float a = acos(clamp(d.y, -1.0, 1.0)), A = mix(1.25, 0.1, sqrt(clamp(uT, 0.0, 1.0))); vec3 col = vec3(0.0); vec2 h = length(d.xz) > 1e-4 ? normalize(d.xz) : vec2(1.0, 0.0);
-          if (a < A) { float b = a / A * 3.0; vec3 s = uTurn * vec3(h.x * sin(b), cos(b), h.y * sin(b)); col = textureGrad(uCube, s, vec3(0.004), vec3(0.004)).rgb * vec3(1.1, 1.5, 2.6) * 2.4; }
-          float e = (a - A) / (0.02 + 0.05 * A); col += vec3(0.7, 0.9, 1.5) * exp(-e * e) * 2.2 + vec3(0.12, 0.2, 0.5) * exp(-max(a - A, 0.0) * 5.0) * 0.5 * step(A, a);
-          // Threads of old light going down the sides, and what is at the bottom.
-          float t = atan(d.z, d.x), n = vfbm(vec3(cos(t) * 5.0, sin(t) * 5.0, a * 1.1 + uTime * 0.7 + 1.5 / max(3.2 - a, 0.05)), 4); col += vec3(0.32, 0.16, 0.5) * pow(max(n - 0.42, 0.0) * 3.0, 3.0) * smoothstep(A, A + 0.8, a) * 0.8;
-          float f = 3.14159 - a, w = 0.02 + 0.9 * uT * uT * uT; col += vec3(1.0, 0.92, 0.8) * (exp(-f * f / (w * w)) * 5.0 + 0.03 / (f + 0.06)) * smoothstep(0.0, 0.2, uT); gl_FragColor = vec4(col, 1.0);\n#include <logdepthbuf_fragment>\n
+          vec3 d = normalize(vD); float a = acos(clamp(d.y, -1.0, 1.0)), f = 3.14159 - a, A = mix(1.25, 0.1, sqrt(clamp(uT, 0.0, 1.0))); vec3 col = vec3(0.0); vec2 h = length(d.xz) > 1e-4 ? normalize(d.xz) : vec2(1.0, 0.0);
+          // The walls are every sky there has been, one below another, wound round and round. z is how far down the wall a dot is.
+          float z = clamp(cos(f) / max(sin(f), 0.02), -8.0, 40.0), y = z + uTime * 1.15, th = atan(h.y, h.x) + 0.16 * y, id = floor(y * 0.42), k = fract(y * 0.42), far = smoothstep(0.03, 0.3, f) * exp(-max(z, 0.0) * 0.07);
+          vec3 hue = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.62) + fract(id * 0.381)) + vec3(0.4, 0.0, -0.3)); hue = mix(vec3(dot(hue, vec3(0.33))), hue, 0.85);
+          float n = vfbm(vec3(cos(th) * 3.2, sin(th) * 3.2, y * 0.35 + id), 4), t2 = vfbm(vec3(cos(th) * 13.0, sin(th) * 13.0, y * 0.22 + id * 3.0), 3);
+          float el = (k - 0.5) * 2.2, az = th * 1.0 + id * 2.1; vec3 s = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el)); vec3 old = textureGrad(uCube, s, vec3(0.003), vec3(0.003)).rgb;
+          col = (hue * (0.05 + 1.5 * pow(max(n - 0.3, 0.0) * 2.0, 2.0)) * (0.35 + 1.5 * smoothstep(0.42, 0.75, t2)) + (old * 7.0) * (hue + 0.35)) * far * 0.8;
+          // Where one ends and the next begins is a ring of light, and they go by.
+          float e2 = min(k, 1.0 - k) / (0.012 + 0.02 * smoothstep(0.0, 3.0, abs(z))); col += (hue * 1.3 + 0.5) * exp(-e2 * e2) * far * 1.2;
+          // The sky there is now: a coin, overhead.
+          if (a < A) { float b = a / A * 3.0; s = uTurn * vec3(h.x * sin(b), cos(b), h.y * sin(b)); col = textureGrad(uCube, s, vec3(0.004), vec3(0.004)).rgb * vec3(1.1, 1.5, 2.6) * 2.4; }
+          float e = (a - A) / (0.02 + 0.05 * A); col += vec3(0.7, 0.9, 1.5) * exp(-e * e) * 2.2;
+          float w = 0.03 + 0.05 * uT + 0.7 * pow(max(uT - 0.55, 0.0) * 2.2, 3.0); col += vec3(1.0, 0.86, 0.62) * (exp(-f * f / (w * w)) * 4.0 + 0.012 / (f + 0.05)); gl_FragColor = vec4(col, 1.0);\n#include <logdepthbuf_fragment>\n
         }`,
     })); this.shell.frustumCulled = false; this.made.push(this.shell.material); this.group.add(this.shell);
-    const u = hullUniforms(world.tex.detail, livery(null), null), mat = hullMaterial(world.lit, u, 'station'), r = new Rng(4242); this.made.push(mat); const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, v: number, s = 1) => { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.scale.setScalar(s); this.group.add(o); this.things.push({ o, y, v, ax: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), w: r.range(-0.4, 0.4) }); if (!this.made.includes(g)) this.made.push(g); };
+    const u = hullUniforms(world.tex.detail, livery(null), null), mat = hullMaterial(world.lit, u, 'station'), r = new Rng(4242); this.made.push(mat); this.shine = (d) => { (u.uShineV.value as THREE.Vector3).copy(d); (u.uShineE.value as THREE.Color).setRGB(7, 6, 4.6); }; const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, v: number, s = 1) => { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.scale.setScalar(s); this.group.add(o); this.things.push({ o, y, v, ax: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), w: r.range(-0.4, 0.4) }); if (!this.made.includes(g)) this.made.push(g); };
     const A = new Kit(); A.mat([0.1, 0.16, 0.06], K.leaf).lathe([[0, -22], [17, -12], [26, 0], [0, 0.4]], 18); house(A, r, 24, 12, 13); const home = A.build();
     const B = new Kit(); tower(B, 90); const light = B.build(); const C = new Kit(); C.mat([0.3, 0.2, 0.11], K.box).box(0, 0, 0, 9, 9, 9, 0.4); const crate = C.build(); const D = new Kit(); D.mat([0.55, 0.52, 0.47], K.paint).lathe([[0, 0], [9, 0], [13, 6], [14, 14], [11, 20], [5, 22], [0, 23]], 26); D.rod([13, 8, 0], [22, 16, 0], 2, 10, 1.2); D.lathe([[1.6, 22.5], [2.4, 25], [0, 27]], 12); const pot = D.build();
     const ship = buildHull('freighter', 1, 2).geo.build(), boat = buildHull('courier', 2, 1).geo.build();
     put(home, 95, -620, -60, 26, 1.6); put(light, -120, -1180, 40, 34, 1.2); put(ship, 210, -1750, 190, 20); put(pot, -58, -1950, -70, 40, 1.7); put(boat, -190, -2550, -160, 30, 1.6); put(home, -90, -3050, 90, 30, 1.2); put(light, 130, -3420, -30, 26, 0.8);
     for (let i = 0; i < 22; i++) { const a = r.range(0, 6.2832), q = r.range(80, 260); put(i % 7 === 0 ? pot : crate, Math.cos(a) * q, -200 - i * 170, Math.sin(a) * q, r.range(5, 50), r.range(0.4, 1.3)); }
-    for (let i = 0; i < 16; i++) { const a = 0.6 * i + 0.4 * Math.sin(i * 1.7), q = 40 + 46 * Math.sin(i * 0.9) ** 2; this.motes.push({ at: new THREE.Vector3(Math.cos(a) * q, -480 - i * 205, Math.sin(a) * q), got: false }); }
+    for (let i = 0; i < 16; i++) { const a = 0.6 * i + 0.4 * Math.sin(i * 1.7), q = 40 + 46 * Math.sin(i * 0.9) ** 2; this.home.push(new THREE.Vector3(Math.cos(a) * q, -480 - i * 205, Math.sin(a) * q)); this.motes.push({ at: this.home[i]!.clone(), got: false }); }
     this.glints = new Glints(40, world.pipe.depthUniforms, time); this.glow.add(this.glints.mesh); scene.add(this.group); fx.add(this.glow); this.show(false);
   }
-  show(on: boolean) { this.group.visible = this.glow.visible = on; if (on) { for (const m of this.motes) m.got = false; for (const t of this.things) t.o.position.y = t.y; } }
+  /** `d` is down, as the camera sees it. */
+  readonly shine: (d: THREE.Vector3) => void;
+  show(on: boolean) { this.group.visible = this.glow.visible = on; if (on) { this.motes.forEach((m, i) => { m.got = false; m.at.copy(this.home[i]!); }); for (const t of this.things) t.o.position.y = t.y; } }
   /** `eye` in the Maw's own axes, `k` how far down, 0 to 1. */
   update(dt: number, time: number, eye: THREE.Vector3, k: number, turn: THREE.Quaternion) {
     this.shell.position.copy(eye); const u = this.shell.material.uniforms; u.uT!.value = k; u.uTime!.value = time; u.uTurn!.value.setFromMatrix4(M4.makeRotationFromQuaternion(turn));

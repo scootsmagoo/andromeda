@@ -41,9 +41,9 @@ export const CLIMB: readonly Said[] = [
 ];
 export const AGAIN = 'He’s sinking back. It’s all right: he hasn’t noticed.';
 export const home = (gone: number, spent: number): Said[] => {
-  const m = minder(gone), y = Math.max(1, Math.round(spent / YEAR)), old = y > 1 ? `${y} years` : 'a year';
+  const m = minder(gone), y = Math.max(1, Math.round(spent / YEAR)), old = y > 1 ? `${y} years` : 'a year', Old = y > 1 ? old : 'A year';
   return [
-    m.own ? ['lamp', m.age < 30 ? `There you are! ${old}, that took. I’ve been practising what to say, and I’ve forgotten it.` : `There you are. I was nine when you left. I’m ${m.age}. Don’t you dare say sorry.`, 6.5] : ['lamp', `Is that you? Granny Nell said you’d be along. She said it for ${old}. She was right about most things.`, 6.5],
+    m.own ? ['lamp', m.age < 30 ? `There you are! ${Old}, that took. I’ve been practising what to say, and I’ve forgotten it.` : `There you are. I was nine when you left. I’m ${m.age}. Don’t you dare say sorry.`, 6.5] : ['lamp', `Is that you? Granny Nell said you’d be along. She said it for ${old}. She was right about most things.`, 6.5],
     ['him', 'That’s a great many lights. It was one lamp and a goat when I left this morning.', 6],
     ['lamp', 'Captain Tull? Your girl lit that lamp, so you could find your way home. She kept it all her life. Then her girl did, and so on, down to me.', 8],
     ['him', '...How long was I?', 4.5],

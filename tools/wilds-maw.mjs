@@ -49,7 +49,7 @@ export default async (page, shot, base, [part = 'look', ...rest]) => {
     await go('set', async () => { for (const k of ['hello', 'thrown', 'tip', 'iron']) WC.done(k); await wild('maw', 45e3, [0.6, 0.5, 0.5]); });
     await go('in', async () => { const r = await until(() => W.mode === 'inside', 60, () => { key('KeyW', true); turn(WC.at); }); return [r, Math.round(G.flight.speed)]; });
     await go('a', async () => run(1.5)); await look('w-in1');
-    const fall = (s) => go('fall', async (s) => { const r = await until(() => W.mode !== 'inside', s, () => { key('KeyW', false); }); return [r, W.caught, F(W.at.y), Math.round(G.flight.speed), W.held()]; }, s);
+    const fall = (s) => go('fall', async (s) => { const r = await until(() => W.mode !== 'inside', s, () => { key('KeyW', false); const m = W.below.motes.filter((o) => !o.got && o.at.y < W.at.y - 10).sort((x, y) => y.at.y - x.at.y)[0], dx = m ? m.at.x - W.at.x : 0, dz = m ? m.at.z - W.at.z : 0; key('ArrowRight', dx > 12); key('ArrowLeft', dx < -12); key('ArrowDown', dz > 12); key('ArrowUp', dz < -12); }); return [r, W.caught, F(W.at.y), Math.round(G.flight.speed), W.held()]; }, s);
     await fall(4); await look('w-in2'); await fall(4); await look('w-in3'); await fall(9); await go('b', async () => run(0.8)); await look('w-out1'); await go('c', async () => run(1.6)); await look('w-out2'); await go('d', async () => run(4)); await look('w-out3'); console.log(JSON.stringify(await sum()));
   }
   done();

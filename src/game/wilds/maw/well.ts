@@ -20,8 +20,8 @@ export const coast = (v: number, from: number, to: number) => Math.sqrt(Math.max
 /** Radians a second of what goes round of its own accord. */
 export const swing = (h: number) => ROUND / RS / h ** 1.5;
 
-/** How many seconds go by outside for one in here. Two hundred years to eleven minutes, and worse below. */
-export const DEEPEST = 1.16, RATE = 2.2e7;
+/** How many seconds go by outside for one in here: where he hangs now, about two and a half years. He has had eleven minutes of it, most of them higher up. */
+export const DEEPEST = 1.25, RATE = 8e7;
 export const rate = (h: number) => { const k = Math.max(0, Math.min(1, (5 - h) / (5 - DEEPEST))); return Math.exp(Math.log(RATE) * k ** 2.6); };
 
 // ------------------------------------------------------------------ waves in the fire

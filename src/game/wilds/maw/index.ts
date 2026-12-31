@@ -19,7 +19,7 @@ const a = V(), b = V(), c3 = V(), d3 = V(), q0 = new THREE.Quaternion();
 const CRUISE = 1500, TANK = 4.2, BURN = 1250;
 /** Heights at which a throw is measured, `h`. */
 const MARKS = [8.2, 10.6, 13.2, 16, 19.4] as const;
-const HOOPS = 11, CLIMB = 30;
+const HOOPS = 11, CLIMB = 27;
 const NEED = { throw: 4000, iron: 5, ride: 10 } as const;
 const IRONS = [0.13, 0.3, 0.46, 0.63, 0.8] as const;
 type Job = 'throw' | 'iron' | 'surf' | 'fetch' | 'done';
@@ -45,7 +45,7 @@ class Maw implements Wonder {
   private big: Big = { at: 0, high: 0 }; private gone: number;
   private dive = { low: 99, on: false }; private throwing: { next: number; score: number; hit: number } | null = null; private guide = V(); private aimed = false;
   private ride = 0; private rode = 0; private riding = 0;
-  private him = { at: V(), vel: V(), hold: 0, line: 0, heard: 0, tow: false, quat: new THREE.Quaternion() }; private hop = 0; private trial = false; private spurt = 0;
+  private him = { at: V(), vel: V(), hold: 0, line: 0, heard: 0, tow: false, quat: new THREE.Quaternion() }; private hop = 0; private trial = false; private spurt = 0; private top = 0; private look = 0;
   private lines: { s: say.Said; at: number }[] = []; private clock = 0; private hint = '';
   private track: { p: V3; q: THREE.Quaternion }[] = []; private trackT = 0; private ghost: THREE.Object3D | null = null; private caught = 0; private skip = false; private shot = 0;
   private iron: number; private stretch = 0; private wore = 0; private near = 1e9; private wave = V(); private lamps = false;
@@ -89,6 +89,8 @@ class Maw implements Wonder {
     const deep = smoothstep(9, 1.1, this.h), fire = this.inFire() * (1 - smoothstep(0, 1500, Math.abs(this.alt)));
     this.sound.update(this.clock, inside ? 0.9 : c.far < 90e3 ? deep : 0, Math.max(fire, this.big.high * 0.9), saturate(this.speed / 9000), this.rate);
     this.dials.set(c.flying && this.h < 13 && !inside && this.mode !== 'home', this.own, this.out, this.burn, this.heat);
+    // What the fire, or whatever is at the bottom, does for things that are not the ship.
+    const lit = b.copy(this.him.at).multiplyScalar(-1).normalize(); this.lamp.shine(lit.applyQuaternion(this.quat).transformDirection(c.world.camera.matrixWorldInverse), 0.35 + 1.3 * smoothstep(9, 3, this.him.at.length() / RS)); if (inside) this.below.shine(c3.set(0, -1, 0).applyQuaternion(this.quat).transformDirection(c.world.camera.matrixWorldInverse));
     this.tides(dt); this.glow();
   }
   /** Metres above the fire. */
@@ -182,13 +184,13 @@ class Maw implements Wonder {
   }
   /** Up and out, on the biggest wave there is. */
   private lift(tow: boolean) {
-    const m = this.him; m.tow = tow; m.hold = 0; this.trial = !tow; this.mode = 'climb'; this.t = 0; this.hop = 0; this.spurt = 0; this.burn = 3; this.heat = 0; this.throwing = null; this.big.at = 0.6; this.big.high = 0; this.lines.length = 0; if (tow) this.queue(say.CLIMB, 0.8);
+    const m = this.him; m.tow = tow; m.hold = 0; this.trial = !tow; this.mode = 'climb'; this.t = 0; this.hop = 0; this.spurt = 0; this.top = 0; this.look = 0.001; this.burn = 3; this.heat = 0; this.throwing = null; this.big.at = 0.6; this.big.high = 0; this.lines.length = 0; if (tow) this.queue(say.CLIMB, 0.8);
     const H = this.hoops.all; this.hoops.clear(); for (let i = 0; i < HOOPS; i++) { const o = H[i]!; climb(i, HOOPS, A0, Y0, o.at).multiplyScalar(RS); climb(Math.min(HOOPS - 1, i + 0.2), HOOPS, A0, Y0, o.n).multiplyScalar(RS); climb(Math.max(0, i - 0.2), HOOPS, A0, Y0, b).multiplyScalar(RS); o.n.sub(b).normalize(); o.on = true; o.r = 520 + 30 * i; o.lit = i ? 0 : 1; o.t = 0; o.css.setRGB(1, 0.75, 0.36); }
     this.c.announce('Hold W and go', 'Through the hoops, and stay ahead of the wave', 4); this.sound.s.tone(60, 34, 3.5, 0.5, { soft: 1.5 }); this.sound.s.air(90, 500, 4, 0.4, { soft: 2.5 });
   }
   private get lead() { return this.h - this.big.at; }
   private climbing(dt: number) {
-    const c = this.c, H = this.hoops.all, o = H[this.hop]; this.own += 0; this.big.at = 0.55 + (climbR(clamp((this.t - 2.2) / CLIMB, 0, 1.2)) - 0.55) * smoothstep(0, 3, this.t); this.spurt = Math.max(0, this.spurt - dt); this.heat = saturate(this.heat + (this.lead < -0.15 ? 0.3 : -0.25) * dt); c.flight.shake = Math.max(c.flight.shake, 0.2 * this.pocket());
+    const c = this.c, H = this.hoops.all, o = H[this.hop]; this.own += 0; this.big.at = 0.55 + (climbR(clamp((this.t - 2.2) / CLIMB, 0, 1.2)) - 0.55) * smoothstep(0, 3, this.t); if (this.t > 3) this.big.at = Math.max(this.big.at, Math.min(this.h - 1.25, this.top)); this.top = Math.max(this.top, this.big.at + dt * 0.12); this.spurt = Math.max(0, this.spurt - dt); this.heat = saturate(this.heat + (this.lead < -0.15 ? 0.3 : -0.25) * dt); c.flight.shake = Math.max(c.flight.shake, 0.2 * this.pocket());
     if (this.heat >= 1) { this.burnt += dt; if (this.burnt > 0.6) { this.burnt = 0; c.hurt(6, this.world(b.copy(this.at).multiplyScalar(0.99), V())); } }
     if (this.him.tow) { const m = this.him, want = a.copy(this.at).addScaledVector(b.copy(this.vel).normalize(), -250); m.at.lerp(want, damp(4, dt)); }
     if (o) {
@@ -218,7 +220,8 @@ class Maw implements Wonder {
     c.put(this.world(V(0, -40, 0)), this.world(V(0, -900, 0)), 300, true); c.announce('Inside the Maw', 'Fly through the lights on your way down', 5); this.sound.s.tone(400, 28, 3, 0.4, { soft: 0.1 }); this.sound.s.air(3000, 120, 2.6, 0.3);
   }
   private fall(dt: number) {
-    for (const m of this.below.motes) if (!m.got && m.at.distanceTo(this.at) < 46) { m.got = true; this.caught++; const f = 262 * 2 ** (PENTA[this.caught % 5]! / 12 + Math.floor(this.caught / 5)); this.sound.s.tone(f, f * 1.005, 1.1, 0.14, { wet: 1 }); this.sound.s.tone(f * 2, f * 2, 0.6, 0.05, { wet: 1 }); }
+    for (const m of this.below.motes) { const d = m.at.distanceTo(this.at); if (!m.got && d < 150) m.at.lerp(this.at, damp(150 / (30 + d), dt)); }
+    for (const m of this.below.motes) if (!m.got && m.at.distanceTo(this.at) < 58) { m.got = true; this.caught++; const f = 262 * 2 ** (PENTA[this.caught % 5]! / 12 + Math.floor(this.caught / 5)); this.sound.s.tone(f, f * 1.005, 1.1, 0.14, { wet: 1 }); this.sound.s.tone(f * 2, f * 2, 0.6, 0.05, { wet: 1 }); }
     this.c.world.pipe.flash = Math.max(0, (this.t - FALLS + 0.7) / 0.7) * 2.2; if (this.t < FALLS) return; void dt;
     // It comes out a little before it went in.
     this.c.world.pipe.flash = 0; this.below.show(false); this.mode = 'spat'; this.t = 0; this.shot = 0.001; this.skip = false; const v = 6500 + 260 * this.caught, up = V(0.04, 1, 0.02).normalize();
@@ -277,7 +280,7 @@ class Maw implements Wonder {
   private solid(p: V3) { return Math.min(this.rubble.gap(p), this.lamp.gap(p)); }
   gap(p: V3) { if (!this.ready || this.mode !== 'free') return Infinity; return this.solid(this.local(p, G)); }
   limit(p: V3) { const d = p.distanceTo(this.c.at); if (!this.ready) return Infinity; const L = this.world(this.lamp.at, a).distanceTo(p); return Math.min(CRUISE + Math.max(0, d - 66e3) * 0.3, Math.max(160, (L - 700) * 0.35)); }
-  held() { return this.mode === 'inside' ? 'Not in here. You will be out in a few seconds' : this.mode === 'climb' && this.him.tow ? 'Not with a ship in tow. Get above the fire first' : this.mode === 'home' ? 'In a moment' : null; }
+  held() { return this.him.hold ? 'Not while the line is being fixed' : this.mode === 'inside' ? 'Not in here. You will be out in a few seconds' : this.mode === 'climb' && this.him.tow ? 'Not with a ship in tow. Get above the fire first' : this.mode === 'home' ? 'In a moment' : null; }
 
   // ------------------------------------------------------------------ what is seen
   camera(pos: V3, quat: THREE.Quaternion, dt: number) {
@@ -289,6 +292,12 @@ class Maw implements Wonder {
     if (this.mode === 'home') {
       this.shot += dt; if (this.shot > 1.2 && this.wants()) this.skip = true; if (this.skip) return null; const k = smoothstep(0, 9.5, this.shot), L = this.lamp.at, out = V().copy(L).normalize(), side = V(0, 1, 0).cross(out).normalize();
       pos.copy(this.world(a.copy(L).addScaledVector(out, 1750 - 500 * k).addScaledVector(side, 420 + 900 * k).add(b.set(0, 470 - 120 * k, 0)), V())); lookQuat(this.world(a.copy(L).add(b.set(0, 120 - 40 * k, 0)), V()).sub(pos), V(0, 1, 0).applyQuaternion(this.quat), quat); return 52;
+    }
+    if (this.mode === 'climb' && this.look > 0) {
+      // From in front, looking back: both of us, and what is getting up out of the black behind.
+      this.look += dt; const k = this.look / 2.7; if (k > 1 || (this.look > 0.3 && this.wants())) this.look = 0; else {
+        const go = b.copy(this.vel).normalize(), out = c3.copy(this.at).normalize(); this.world(a.copy(this.at).addScaledVector(go, 210 + 90 * k).addScaledVector(out, 40 + 60 * k).addScaledVector(d3.crossVectors(go, out).normalize(), 70 - 50 * k), pos); lookQuat(this.world(a.copy(this.at).lerp(this.him.at, this.him.tow ? 0.35 : 0), V()).sub(pos), out.applyQuaternion(this.quat), quat); return 78;
+      }
     }
     if (this.ghost) this.haunting(); if (this.stretch < 0.02 && this.mode !== 'climb') return null; return 62 + 30 * this.stretch + this.c.flight.boost * 10 + (this.mode === 'climb' ? 10 : 0);
   }
@@ -325,7 +334,7 @@ class Maw implements Wonder {
       case 'throw': return { title: 'A throw off the Maw', step: this.throwing ? 'Keep climbing. Go out through the rings' : this.h < 4.5 ? 'Hold Shift now, then climb away' : `Dive to the orange ring and burn there with Shift. Come out at ${tell(NEED.throw)} or more` };
       case 'iron': return { title: 'Iron for a line', step: `Fly down the river of rubble and pick up iron. ${this.iron} of ${NEED.iron}` };
       case 'surf': return { title: 'Fill the tank', step: this.riding > 0.5 ? `Stay on it: ${Math.round(100 * Math.min(1, this.rode / NEED.ride))}%` : `Skim low over a wave in the fire until the tank is full. ${Math.round(100 * Math.min(1, this.rode / NEED.ride))}%` };
-      case 'fetch': return { title: 'The Home by Supper', step: this.him.hold ? `Hold beside him: ${Math.round(this.him.line * 100)}%` : this.near < 480 ? 'Press L to fix the line' : this.near < 9000 ? 'Come up beside him. Years go by up there while you do' : 'Go down to the ship just above the black. Every second there is most of a year outside' };
+      case 'fetch': return { title: 'The Home by Supper', step: this.him.hold ? `Hold beside him: ${Math.round(this.him.line * 100)}%` : this.near < 480 ? 'Press L to fix the line' : this.near < 9000 ? 'Come up beside him. Years go by up there while you do' : 'Go down to the ship just above the black. Every second there is a year or two outside' };
       default: return null;
     }
   }

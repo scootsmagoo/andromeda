@@ -113,7 +113,7 @@ export class Kitchen extends RealmBase {
 
   // ---- Every frame
   override update(dt: number, c: StrangeCtx) {
-    const t0 = performance.now(), most = this.built ? 2 : 7; if (this.work) for (;;) { if (performance.now() - t0 > most) break; if (this.work.next().done) { this.work = null!; break; } } this.look.u.uTime.value = c.time % 3600; this.light.update(this, dt, this.built ? c.feet : null); if (!this.built) return;
+    const t0 = performance.now(), most = this.built ? 1.2 : 7; if (this.work) for (;;) { if (performance.now() - t0 > most) break; if (this.work.next().done) { this.work = null!; break; } } this.look.u.uTime.value = c.time % 3600; this.light.update(this, dt, this.built ? c.feet : null); if (!this.built) return;
     this.t += dt; const w = c.walker, f = w?.pos ?? null, P = this.props, over = this.has('over'), B = this.cat.body;
     if (w && f) this.feet(dt, w, f);
     // The cat, and whoever is stood on it.

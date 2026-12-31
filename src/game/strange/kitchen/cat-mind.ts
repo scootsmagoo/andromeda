@@ -52,9 +52,10 @@ export class CatMind {
     else if (m === 'loaf') { if (best) void best; }
   }
   private notice(dt: number, l: readonly Stir[]) {
+    // Asleep it goes by its ears, and it hears feet through a table.
     const eye = this.body.head, q = this.body.yaw, ahead = V(-Math.sin(q), 0, -Math.cos(q)); if ((this.looked -= dt) < 0) { this.looked = 0.18; for (const s of l) this.seen.set(s.id, this.see(eye, s.pos)); }
     for (const s of l) {
-      const d = V().subVectors(s.pos, eye), far = d.length(), front = d.divideScalar(Math.max(far, 1)).dot(ahead), drowsy = this.mood === 'sleep' ? 0.45 : 1, vis = this.seen.get(s.id) && far < 210 && (front > -0.25 || far < 24), fast = clamp((s.speed - 5.4) / 6, 0, 1.4);
+      const d = V().subVectors(s.pos, eye), far = d.length(), front = d.divideScalar(Math.max(far, 1)).dot(ahead), drowsy = this.mood === 'sleep' ? 0.45 : 1, dozing = this.mood === 'sleep', vis = dozing ? far < 120 : (this.seen.get(s.id) || this.on === 'chair') && far < 210 && (front > -0.25 || far < 24 || this.on === 'chair'), fast = clamp((s.speed - 5.4) / 6, 0, 1.4);
       let k = this.keen.get(s.id) ?? 0; if (vis && fast > 0) k += dt * fast * s.k * drowsy * lerp(0.95, 0.4, clamp(far / 190, 0, 1)) * (this.bored > 0 ? 0.3 : 1); else k -= dt * (vis ? 0.13 : 0.2) * (s.speed < 1 ? 1.7 : 1); this.keen.set(s.id, clamp(k, 0, 1.25));
     }
     for (const id of [...this.keen.keys()]) if (!l.some((s) => s.id === id)) this.keen.delete(id);

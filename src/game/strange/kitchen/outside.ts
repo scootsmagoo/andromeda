@@ -43,7 +43,7 @@ export class Adrift implements Outside {
   get ready() { return this.built; }
   private here(p: V3, out: V3) { return out.copy(p).sub(this.at).applyQuaternion(this.back).divideScalar(this.S).add(MID); }
   update(dt: number, c: StrangeCtx) {
-    const t0 = performance.now(); if (this.work) while (performance.now() - t0 < 5) if (this.work.next().done) { this.work = null; break; }
+    const t0 = performance.now(); if (this.work) while (performance.now() - t0 < (this.c.craft.pos.distanceTo(this.at) < 3e4 ? 12 : 4)) if (this.work.next().done) { this.work = null; break; }
     if (!this.built) return; this.t += dt; this.root.visible = this.air.visible = true; const o = V().copy(MID).multiplyScalar(-this.S).applyQuaternion(this.turn).add(this.at).sub(c.world.camPos); this.root.position.copy(o); this.air.position.copy(o); this.look.u.uTime.value = c.time % 3600;
     const s = this.look.star.value.copy(c.world.nearest.sunDir).applyQuaternion(this.back); for (const a of ['x', 'y', 'z'] as const) if (Math.abs(s[a]) < 1e-3) s[a] = 1e-3;
     this.rubble.forEach((m, i) => m.group.rotation.set(0.05 * Math.sin(this.t * 0.05 + i * 2), 0.09 * Math.sin(this.t * 0.04 + i), 0.04 * Math.cos(this.t * 0.045 + i))); for (const [m, p, ax, v] of this.spare) { m.group.quaternion.setFromAxisAngle(ax, this.t * v); m.group.position.copy(p).addScaledVector(ax, 5 * Math.sin(this.t * 0.2 + p.x)); }

@@ -53,7 +53,12 @@ export function strangeAt(star: StarRef, home: StarRef): { def: StrangeDef; pos:
   const out: { def: StrangeDef; pos: Vec3; planet: number }[] = [], me = encodeAddress(star);
   for (const def of STRANGE) {
     if (encodeAddress(strangeStars(home).get(def.id)!) !== me) continue;
-    const sys = generateSystem(star), at = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(star.seed, 0x0dd));
+    const sys = generateSystem(star);
+    if (def.id === 'office') {
+      // Between the hole and the largest world that goes round it, just far enough out to come back from: the hole fills the sky behind it, and the light is the right way round.
+      const big = sys.planets.filter((p) => p.parent < 0).sort((a, b) => b.radius - a.radius)[0]!, k = (sys.starRadius * 22) / Math.hypot(...big.pos); out.push({ def, pos: [big.pos[0] * k, big.pos[1] * k, big.pos[2] * k], planet: big.id }); continue;
+    }
+    const at = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(star.seed, 0x0dd));
     out.push({ def, pos: at.pos, planet: at.planet });
   }
   return out;

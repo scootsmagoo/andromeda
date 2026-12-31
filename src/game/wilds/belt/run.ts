@@ -39,7 +39,7 @@ export class Run {
     const dark = !W.deep ? 0 : W.core ? (H.split ? 0.75 : 1) : smoothstep(FROM + 20, FROM + 620, W.s); f.dark += (dark - f.dark) * damp(3.5, dt); if (f.dark < 0.004) f.dark = 0; f.head += ((0.35 + 1.1 * f.dark) - f.head) * damp(2, dt);
     if (this.state === 'out' && f.fire.c.r < 0.5) { f.fire.at.copy(H.mouth).addScaledVector(H.inWay, -70).add(H.at); f.fire.size = 330; f.fire.c.setRGB(0.9, 0.5, 0.2); }
     if (dt <= 0) return; this.t += dt;
-    if (this.state === 'out') { if (W.deep && !W.core && !W.back && W.s > FROM + 60 && W.s < 2500) this.begin(); else if (W.deep && c.flying) { this.state = W.core ? 'core' : 'way'; this.lap = -1; } }
+    if (this.state === 'out') { if (W.deep && !W.core && !W.back && W.s > FROM + 60 && W.s < 2500) this.begin(); else if (W.deep && c.flying && (W.core || W.back || W.s >= 2500)) { this.state = W.core ? 'core' : 'way'; this.lap = -1; if (!this.won) H.prepare(); } }
     else if (this.state !== 'cut' && !W.deep && p.length() > CORE + 500) this.leave(p);
     if (this.state === 'out') { this.shown.length = 0; H.alarm = 0; return; }
     if (this.lap >= 0) this.lap += dt; if (this.state === 'way' && W.core) this.arrive(); this.shoot(dt); this.brush();
@@ -91,7 +91,7 @@ export class Run {
   private get outS() { return this.where.back && !this.where.core ? this.where.s : this.H!.back.length; }
   private dash(dt: number) {
     const H = this.H!, c = this.g.c, me = this.outS, L = H.back.length, t = this.t - GRACE; if (Math.floor(this.siren) !== Math.floor((this.siren += dt / 1.1))) this.g.sound.siren();
-    if (t > 0) { const v = lerp(300, 640, smoothstep(0, 7, t)); this.fire -= v * dt; }
+    if (t > 0) { const v = lerp(300, 640, smoothstep(0, 7, t)); this.fire -= (v + clamp((this.fire - me - 430) * 0.8, 0, 760)) * dt; }
     const p = H.back.at(clamp(this.fire, 0, L), this.l) as V3, gap = this.fire - me; H.burn(this.fire < L + 150 ? this.fire : null); this.flash(p, 420, 1.3 + 0.4 * Math.sin(this.t * 23)); c.shake(clamp(0.04 + 0.12 * (1 - gap / 1800), 0, 0.2) * dt * 30 * 0.25);
     if ((this.booms -= dt) < 0) { this.booms = 0.16; const s = this.fire - rnd(20, 260), q = H.back.side(clamp(s, 0, L), Math.random() * 6.28, H.back.wide(s) * 0.8, V()) as V3; c.ord.blast(q.add(H.at).add(c.at), STILL, rnd(16, 34), 0.35); if (Math.random() < 0.35) this.g.sound.rumble(clamp(1 - gap / 1600, 0.2, 1)); }
     // It comes down in front as well.
@@ -116,7 +116,7 @@ export class Run {
     const H = this.H!, c = this.g.c; this.state = 'cut'; this.t = 0; this.booms = 0; H.burn(null); H.alarm = 0; H.rend(); this.g.f.touch(); c.doneHere('burst'); const o = H.outWay, u = V(0, 1, 0).cross(o).normalize();
     this.cutAt.copy(H.door).addScaledVector(o, 3300).addScaledVector(u, 1500).addScaledVector(V().crossVectors(o, u), 700).add(H.at).add(c.at); this.cutTo.copy(H.door).multiplyScalar(0.75).add(H.at).add(c.at);
     c.audio.boom(9, 1); c.audio.doom(); c.shake(1.5); this.flash(H.door, 5200, 1.6); const at = V().copy(H.door).add(H.at).add(c.at); c.ord.reactor(at, STILL, 420); c.flight.throttle = 1;
-    for (let i = 0; i < 40; i++) { const d = V().randomDirection(); if (d.dot(o) < 0) d.negate(); d.addScaledVector(o, 0.5).normalize(); const q = d.clone().multiplyScalar(i < 24 ? rnd(3600, 5200) : 5000), v = d.multiplyScalar(rnd(70, 300)); q.add(H.at); this.g.f.throw(q.x, q.y, q.z, v.x, v.y, v.z, i < 9 ? rnd(160, 330) : rnd(26, 120), rnd(26, 50), { crack: 1, rich: i % 4 ? 0 : 1 }); }
+    for (let i = 0; i < 40; i++) { const d = V().randomDirection(); if (d.dot(o) < 0) d.negate(); d.addScaledVector(o, 0.5).normalize(); const q = d.clone().multiplyScalar(i < 24 ? rnd(3600, 5200) : 5000), v = d.multiplyScalar(rnd(70, 300)); q.add(H.at); this.g.f.throw(q.x, q.y, q.z, v.x, v.y, v.z, i < 9 ? rnd(160, 330) : rnd(26, 120), rnd(26, 50), { crack: i % 3 ? 0.35 : 1, rich: i % 4 ? 0 : 1 }); }
   }
   private cut(dt: number) {
     const H = this.H!, c = this.g.c; if ((this.booms -= dt) < 0 && this.t < 3.6) { this.booms = 0.22; const q = V().randomDirection(); if (q.dot(H.outWay) < 0) q.negate(); c.ord.blast(q.multiplyScalar(HOLLOW * rnd(0.85, 1)).add(H.at).add(c.at), STILL, rnd(120, 300), 0.8); } this.flash(H.door, 5200, 1.4 * Math.exp(-this.t * 0.6));

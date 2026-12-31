@@ -172,6 +172,8 @@ export class BeltField {
     const m = 520, seen = this.hills; for (let i = 0; i < seen.length; i++) { const q = seen[i]!; if (q.dead) continue; const dx = q.x - o.x, dy = q.y - o.y, dz = q.z - o.z; if (Math.abs(dx) > range + m || Math.abs(dy) > range + m || Math.abs(dz) > range + m) continue; this.strike(q, o, d, range); }
     return H;
   }
+  /** Everything small enough to be picked up, within so far. */
+  nearby(x: number, y: number, z: number, far: number, f: (q: Rock) => void) { const f2 = far * far; for (const l of [this.near.slots, this.wide.slots, this.loose]) for (const q of l) if (!q.dead && (q.x - x) ** 2 + (q.y - y) ** 2 + (q.z - z) ** 2 < f2) f(q); }
   /** Rich ones about, nearest first, for somebody looking for one. */
   lode(p: THREE.Vector3): Rock | null { let b: Rock | null = null, bd = Infinity; for (const q of this.hills) if (q.rich && !q.dead) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; b = q; } } return b; }
   touch() { this.dirty = true; }

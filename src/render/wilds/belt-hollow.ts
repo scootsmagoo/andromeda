@@ -95,7 +95,7 @@ export class Hollow {
     const h = g.toNonIndexed(), P = h.getAttribute('position') as THREE.BufferAttribute, Q = h.getAttribute('normal') as THREE.BufferAttribute, lamp = new Float32Array(P.count * 3), fa = V(), fb = V(), pc = V(); g.dispose(); yield; let by: typeof lights = [], was = -1;
     for (let v = 0; v < P.count; v += 3) {
       p.fromBufferAttribute(P, v); fa.fromBufferAttribute(P, v + 1).sub(p); fb.fromBufferAttribute(P, v + 2).sub(p); fa.cross(fb).normalize(); const row = Math.floor(v / 6 / A); if (row !== was) { was = row; const s = (row + from) * step; by = lights.filter((l) => Math.abs(l.s - s) < 480); if (row % 8 === 0) yield; }
-      for (let i = 0; i < 3; i++) { fb.fromBufferAttribute(Q, v + i).lerp(fa, 0.72).normalize(); Q.setXYZ(v + i, fb.x, fb.y, fb.z); pc.fromBufferAttribute(P, v + i); let x = 0.004, y = 0.003, z = 0.0025; for (const l of by) { const dx = l.p.x - pc.x, dy = l.p.y - pc.y, dz = l.p.z - pc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), f = Math.max(0, (dx * fb.x + dy * fb.y + dz * fb.z) / (d + 1)), e = (3.8 * (0.1 + 0.9 * f)) / (1 + (d / 58) ** 2); x += l.c[0] * e; y += l.c[1] * e; z += l.c[2] * e; } lamp[(v + i) * 3] = x; lamp[(v + i) * 3 + 1] = y; lamp[(v + i) * 3 + 2] = z; }
+      for (let i = 0; i < 3; i++) { fb.fromBufferAttribute(Q, v + i).lerp(fa, 0.72).normalize(); Q.setXYZ(v + i, fb.x, fb.y, fb.z); pc.fromBufferAttribute(P, v + i); let x = 0.004, y = 0.003, z = 0.0025; for (const l of by) { const dx = l.p.x - pc.x, dy = l.p.y - pc.y, dz = l.p.z - pc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), f = Math.max(0, (dx * fb.x + dy * fb.y + dz * fb.z) / (d + 1)), e = (5 * (0.1 + 0.9 * f)) / (1 + (d / 58) ** 2); x += l.c[0] * e; y += l.c[1] * e; z += l.c[2] * e; } lamp[(v + i) * 3] = x; lamp[(v + i) * 3 + 1] = y; lamp[(v + i) * 3 + 2] = z; }
     }
     h.setAttribute('aLamp', new THREE.BufferAttribute(lamp, 3)); yield; return h;
   }
@@ -149,7 +149,7 @@ export class Hollow {
   /** Starts on the broken one, out of sight, so that it is there when it is wanted. */
   prepare() { this.crack ??= this.split ? null : this.cleave(); }
   /** Opens it up. */
-  rend() { if (this.crack) while (!this.crack.next().done); this.crack = null; this.split = true; if (this.outer) this.outer.visible = false; if (this.outer2) this.outer2.visible = true; }
+  rend() { if (!this.broken) this.prepare(); if (this.crack) while (!this.crack.next().done); this.crack = null; this.split = true; if (this.outer) this.outer.visible = false; if (this.outer2) this.outer2.visible = true; }
 
   // ------------------------------------------------------------ what is solid
 
@@ -194,7 +194,7 @@ export class Hollow {
   /** Which lamps light the metal: the nearest few, each fading before the next takes its place. */
   private shine(eye: V3, inside: number) {
     const C = this.close, cam = this.f.w.camera.matrixWorldInverse; for (let i = 0; i < BULBS; i++) (C[i] ??= { p: V(), c: [0, 0, 0], d: 0 }).d = 1e9; for (const b of this.bulbs) { if (b.r > 40) continue; const d = b.p.distanceToSquared(eye); let k = BULBS - 1; if (d >= C[k]!.d) continue; const e = C[k]!; while (k > 0 && C[k - 1]!.d > d) { C[k] = C[k - 1]!; k--; } C[k] = e; e.d = d; e.p.copy(b.p); e.c = b.c; }
-    const last = Math.sqrt(C[BULBS - 1]!.d), core = eye.lengthSq() < (CORE * 1.2) ** 2; for (let i = 0; i < BULBS; i++) { const o = C[i]!, fire = i === BULBS - 1, k = fire ? (core ? (this.cold ? 0.35 : 1) : 0) : 2.2 * smoothstep(0, 0.25, 1 - Math.sqrt(o.d) / last) * inside, v = this.e; if (fire) v.set(0, 0, 0); else v.copy(o.p); v.sub(eye); { const l = v.length(); v.transformDirection(cam).multiplyScalar(l); } this.bulb.value[i]!.set(v.x, v.y, v.z, fire ? 520 : 95); if (fire) this.bulbC.value[i]!.set(4 * k, 1.75 * k, 0.6 * k); else this.bulbC.value[i]!.set(o.c[0] * k, o.c[1] * k, o.c[2] * k); const S = this.f.w.self; S.uLamp.value[i]!.set(v.x, v.y, v.z, fire ? 1100 : 340); S.uLampC.value[i]!.copy(this.bulbC.value[i]!).multiplyScalar(fire ? 30e3 : 2600); }
+    const last = Math.sqrt(C[BULBS - 1]!.d), core = 1 - smoothstep(CORE * 1.8, CORE * 2.8, eye.length()); for (let i = 0; i < BULBS; i++) { const o = C[i]!, fire = i === BULBS - 1, k = fire ? core * (this.cold ? 0.35 : 1) : 3 * smoothstep(0, 0.25, 1 - Math.sqrt(o.d) / last) * inside, v = this.e; if (fire) v.set(0, 0, 0); else v.copy(o.p); v.sub(eye); { const l = v.length(); v.transformDirection(cam).multiplyScalar(l); } this.bulb.value[i]!.set(v.x, v.y, v.z, fire ? 520 : 95); if (fire) this.bulbC.value[i]!.set(4 * k, 1.75 * k, 0.6 * k); else this.bulbC.value[i]!.set(o.c[0] * k, o.c[1] * k, o.c[2] * k); const S = this.f.w.self; S.uLamp.value[i]!.set(v.x, v.y, v.z, fire ? 1100 : 340); S.uLampC.value[i]!.copy(this.bulbC.value[i]!).multiplyScalar(fire ? 30e3 : 5200); }
     this.f.w.self.uLampN.value = inside > 0.02 ? BULBS : 0;
   }
   /** Turns a gun to look along `d`, or takes it away. */

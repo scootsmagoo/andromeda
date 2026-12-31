@@ -14,6 +14,7 @@ import { GOOD } from '../../../universe/trade';
 import type { Foe } from '../../combat';
 import type { Flight, FlightInput } from '../../flight';
 import type { WildCtx, Wonder, WonderMaker } from '../kit';
+import { LIVE } from './live';
 import { Run } from './run';
 import { BeltSound } from './sound';
 import { AFTER, BURST, FOLK, HELLO, JUMPED, JUMPERS, ORE, WELCOME } from './words';
@@ -31,7 +32,7 @@ export class Shoals implements Wonder {
   private met = 0; private wake = -1; private gang: Contact[] = []; private lode: Rock | null = null; private look = 0; private storm = { t: -1, next: rnd(120, 190), dir: V(), owed: 0 }; private talked = false; private said = 0; private who: string;
   constructor(readonly c: WildCtx) {
     const k = import.meta.env.DEV && /[?&]belt=(\w+)/.exec(location.search)?.[1]; this.kind = KINDS.find((q) => q === k) ?? kindOf(c.spot.seed, false); this.sound = new BeltSound(c.audio);
-    this.f = new BeltField(c.world, c.at, this.kind, c.spot.seed); this.cans = new Salvage<Load>(c.world); this.who = c.has('over') ? FOLK[1 + (c.spot.seed % (FOLK.length - 1))]! : FOLK[0]; this.run = new Run(this);
+    this.f = new BeltField(c.world, c.at, this.kind, c.spot.seed); this.cans = new Salvage<Load>(c.world); this.who = c.has('over') ? FOLK[1 + (c.spot.seed % (FOLK.length - 1))]! : FOLK[0]; this.run = new Run(this); LIVE.belt = this;
   }
   get ready() { return this.f.ready; }
   get told() { return this.c.hasHere('told') || this.c.has('over'); }
@@ -52,7 +53,7 @@ export class Shoals implements Wonder {
     if (d < 5000) c.ord.blast(at, STILL, 14, 0.4);
   }
   /** Dust, the colour of the place. */
-  puff(at: V3, v: V3, size: number, secs: number, heat = 0) { this.c.ord.puff(at, STILL, v, heat, size * 0.4, size * 1.6, secs, 0.55, 0.35); }
+  puff(at: V3, v: V3, size: number, secs: number, heat = 0) { const k = 1 - this.f.dark; this.c.ord.puff(at, STILL, v, heat, size * 0.4, size * 1.6, secs, 0.2 + 0.35 * k, 0.35 * k); }
 
   // ------------------------------------------------------------ breaking things
 
@@ -188,6 +189,6 @@ export class Shoals implements Wonder {
     if (this.lode && (!c.hasHere('ore') || this.lode && this.p.distanceToSquared(this.l.set(this.lode.x, this.lode.y, this.lode.z)) < 6e3 ** 2)) { K.lode.pos.set(this.lode.x, this.lode.y, this.lode.z).add(c.at); K.lode.edge = !c.hasHere('ore'); M.push(K.lode); }
     if (H?.dug && (this.told || H.at.distanceToSquared(this.p) < 13e3 ** 2)) { K.mouth.pos.copy(H.mouth).add(H.at).add(c.at); const b = c.best(this.lap); K.mouth.label = c.hasHere('burst') ? 'The run' : 'The way in'; K.mouth.sub = b ? `Best ${clock(b)}` : undefined; K.mouth.edge = !c.hasHere('burst'); M.push(K.mouth); } return M;
   }
-  dispose() { for (const s of this.gang) this.c.traffic?.remove(s.id); this.run.dispose(); this.cans.dispose(); this.shacks?.dispose(); this.hollow?.dispose(); this.f.dispose(); this.sound.dispose(); }
+  dispose() { if (LIVE.belt === this) LIVE.belt = null; for (const s of this.gang) this.c.traffic?.remove(s.id); this.run.dispose(); this.cans.dispose(); this.shacks?.dispose(); this.hollow?.dispose(); this.f.dispose(); this.sound.dispose(); }
 }
 export default ((c) => new Shoals(c)) satisfies WonderMaker;

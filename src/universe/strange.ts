@@ -1,0 +1,61 @@
+import { hash32 } from '../core/rng';
+import { encodeAddress, starsNear } from './galaxy';
+import { generateSystem } from './system';
+import { lonelySpot } from './trouble';
+import type { Vec3 } from '../core/math';
+import type { StarRef } from './types';
+
+/**
+ * Lost property: things the universe has mislaid. Each is a place that breaks one rule everywhere else keeps, hanging in the empty
+ * part of some system near home, the same for everyone. No drawing here: src/game/strange/ has the places themselves.
+ */
+export type StrangeId = 'animal' | 'house' | 'orchard' | 'tuesday' | 'sleeper' | 'kitchen' | 'song' | 'mirror' | 'office';
+export interface StrangeDef {
+  id: StrangeId; name: string;
+  /** What it is, in the plainest words, for lists; what there is to do; and what somebody at a bar would say about it. */
+  what: string; todo: string; rumour: string;
+  css: string;
+  /** About how far from home it is, light years. */ ly: number;
+  /** Metres from its middle to the edge of it as seen from space. */ size: number;
+  /** What it is written down as at the Office of Lost Property. */ ticket: string;
+}
+export const STRANGE: readonly StrangeDef[] = [
+  { id: 'kitchen', name: 'The Kitchen Table', what: 'A kitchen hanging in space, for people far bigger than you.', todo: 'Go in, get about on the table top and the shelves, and stay away from the cat.', rumour: 'Somebody left a light on out there. A kitchen light. You could park a fleet in the sink.', css: '#ffd27a', ly: 0, size: 2600, ticket: 'One kitchen, with contents. Tap drips.' },
+  { id: 'orchard', name: 'The Orchard of Small Worlds', what: 'A tree that grows planets, each a few steps round.', todo: 'Jump from world to world, look after them, and help the gardener.', rumour: 'You know how planets start? No. Nobody does. There is a woman with a ladder who does.', css: '#a8f08a', ly: 9, size: 3000, ticket: 'One fruit tree. Fruit has weather.' },
+  { id: 'animal', name: 'The Long Animal', what: 'A living creature the length of a country, swimming between the planets.', todo: 'Go in at the mouth, meet the people who live inside, and find out what hurts.', rumour: 'It is not a comet. Comets do not turn round to look at you.', css: '#8fd8ff', ly: 14, size: 9000, ticket: 'One pet. Answers to a whistle. Whistle also missing.' },
+  { id: 'house', name: 'The House of Six Downs', what: 'A house where every wall is somebody’s floor.', todo: 'Walk on the walls, open the six doors, and get everybody down to the same dinner.', rumour: 'My cousin delivered a parcel there. He says he is still on the stairs.', css: '#d9b8ff', ly: 18, size: 1800, ticket: 'One staircase. House attached. Owner unsure which way up.' },
+  { id: 'tuesday', name: 'The Same Tuesday', what: 'A station that blows up, and then has not.', todo: 'Go aboard, find out why, and stop it before the bang. You keep what you learn.', rumour: 'I waved at a station that blew up. It waved back. The next day too.', css: '#ff9d6e', ly: 24, size: 1500, ticket: 'One Tuesday. Slightly used.' },
+  { id: 'song', name: 'The Unfinished Song', what: 'A dark place where sound is solid and silence is a long way down.', todo: 'Play notes to make the ground, cross on them, and find the missing bars.', rumour: 'Switch your radio off and you can still hear it. It stops in the middle. Every time.', css: '#ff8fc8', ly: 30, size: 2200, ticket: 'One song, all but the ending.' },
+  { id: 'sleeper', name: 'The Sleeper', what: 'A person as long as a mountain range, asleep in the dark.', todo: 'Walk in at the ear. In the dream, whatever you are not looking at may change.', rumour: 'Fly past quietly. No, I mean it. Turn your engine down.', css: '#9fb4ff', ly: 38, size: 12000, ticket: 'One sleeper. Do not ring for attention.' },
+  { id: 'mirror', name: 'The Other Side', what: 'A mirror with no frame and no back. Everything in it is nearly right.', todo: 'Step through, and deal with whoever has been doing what you do.', rumour: 'I looked in it. I had a hat on. I have never owned a hat.', css: '#c9f5ee', ly: 46, size: 1600, ticket: 'One reflection. Left without its owner.' },
+  { id: 'office', name: 'The Office of Lost Property', what: 'Where everything goes that nobody can find. It is at the bottom of a black hole.', todo: 'Fly in, take a number, and speak to the clerk.', rumour: 'Where do you think it all goes? Down, my dear. It all goes down.', css: '#ffe9b8', ly: 60, size: 2400, ticket: 'This office. We know where it is. Nobody else does.' },
+];
+export const STRANGE_BY = Object.fromEntries(STRANGE.map((s) => [s.id, s])) as Record<StrangeId, StrangeDef>;
+export const strangeKey = (id: StrangeId) => `odd-${id}`;
+
+const HOME: Vec3 = [-20_500, 0, 25_800];
+let where: Map<StrangeId, StarRef> | null = null;
+/** Which star each is at. `home` is where a new game begins. */
+export function strangeStars(home: StarRef): Map<StrangeId, StarRef> {
+  if (where) return where;
+  const near = [...starsNear(HOME, 110)].map((s) => ({ s, d: Math.hypot(s.pos[0] - home.pos[0], s.pos[1] - home.pos[1], s.pos[2] - home.pos[2]) })).sort((a, b) => a.d - b.d || a.s.seed - b.s.seed), used = new Set([home.seed]);
+  where = new Map();
+  for (const w of STRANGE) {
+    if (!w.ly) { where.set(w.id, home); continue; }
+    const ok = near.filter(({ s, d }) => !used.has(s.seed) && d > w.ly * 0.7 && (w.id === 'office' ? s.kind === 'blackhole' : s.kind !== 'blackhole' && s.kind !== 'neutron')), to = (ok.length ? ok : near.filter((q) => !used.has(q.s.seed)))[0]!;
+    used.add(to.s.seed); where.set(w.id, to.s);
+  }
+  return where;
+}
+/** Those at one star, and where: system space. */
+export function strangeAt(star: StarRef, home: StarRef): { def: StrangeDef; pos: Vec3; planet: number }[] {
+  const out: { def: StrangeDef; pos: Vec3; planet: number }[] = [], me = encodeAddress(star);
+  for (const def of STRANGE) {
+    if (encodeAddress(strangeStars(home).get(def.id)!) !== me) continue;
+    const sys = generateSystem(star), at = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(star.seed, 0x0dd));
+    out.push({ def, pos: at.pos, planet: at.planet });
+  }
+  return out;
+}
+/** What the save says of one: words left by whoever plays it, and `been`, `over` (dealt with) and `gift` (its power is the player's). */
+export type StrangeSave = Partial<Record<StrangeId, string[]>>;

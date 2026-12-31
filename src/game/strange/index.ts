@@ -1,0 +1,126 @@
+import * as THREE from 'three';
+import { ahead, claim } from '../nearest';
+import type { World } from '../../render/world';
+import { STRANGE_BY, strangeAt, strangeKey, type StrangeDef, type StrangeId, type StrangeSave } from '../../universe/strange';
+import type { StarRef } from '../../universe/types';
+import type { Act, Ctx, Sight } from '../field';
+import type { Mark } from '../flight';
+import type { Quarry } from '../munitions';
+import type { Outside, Realm, Strange, StrangeCtx } from './kit';
+
+type V3 = THREE.Vector3;
+const V = () => new THREE.Vector3();
+/** Metres: how near the ship is when the thing itself is made, and how far it goes before it is thrown away again. */
+const NEAR = 400e3, FAR = 600e3;
+
+/** Each is fetched the first time somebody comes near it, so nobody waits for a cat they have not met. */
+const MAKERS: Record<StrangeId, () => Promise<{ default: Strange }>> = {
+  kitchen: () => import('./kitchen'), orchard: () => import('./orchard'), animal: () => import('./animal'), house: () => import('./house'), tuesday: () => import('./tuesday'),
+  song: () => import('./song'), sleeper: () => import('./sleeper'), mirror: () => import('./mirror'), office: () => import('./office'),
+};
+
+export interface StrangeHooks {
+  home(): StarRef;
+  save(): StrangeSave; stored(): void;
+  /** The player crosses over: the game swaps the walker about. */
+  into(r: Realm): void; out(): void;
+  put(pos: V3, face: V3): void; dark(): void;
+  /** Its power is theirs now. */ gift(d: StrangeDef): void;
+  /** Been there for the first time. */ found(d: StrangeDef): void;
+}
+
+/** Everything mislaid in this system, and whichever of it the player is inside. */
+export class Strangeness {
+  /** Those in this system. */
+  spots: { def: StrangeDef; mark: Mark }[] = [];
+  /** The one the ship is near. */
+  near: { def: StrangeDef; mark: Mark; made: Strange | null; outside: Outside | null; c: StrangeCtx } | null = null;
+  inside: Realm | null = null;
+  act: Act | null = null;
+  private first: StarRef | null = null;
+  private held = 0; private waits = false;
+  constructor(private world: World, private base: Ctx, private on: StrangeHooks) {}
+
+  /** Call after a system has loaded. */
+  settle(star: StarRef) {
+    this.far();
+    this.spots = strangeAt(star, (this.first ??= this.on.home())).map(({ def, pos, planet }) => ({ def, mark: { key: strangeKey(def.id), name: def.name, kind: 'Lost property', pos: new THREE.Vector3(...pos), radius: 0, body: this.world.planets.find((b) => b.def.id === planet) ?? this.world.planets[0]!, spot: Math.max(6000, def.size * 3.2) } }));
+  }
+  get marks(): Mark[] { return this.spots.map((s) => s.mark); }
+  has(id: StrangeId, what: string) { return !!this.on.save()[id]?.includes(what); }
+  done(id: StrangeId, what: string) { const s = this.on.save(); if (this.has(id, what)) return; (s[id] ??= []).push(what); this.on.stored(); }
+
+  private ctx(def: StrangeDef): StrangeCtx {
+    const b = this.base, me = this, id = def.id, g = <K extends keyof Ctx>(k: K) => ({ get: () => b[k], enumerable: true });
+    const own = {
+      def, time: 0, dt: 0, feet: null as V3 | null, free: false, walker: null as Ctx['walker'],
+      has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w),
+      undo: (w: string) => { const l = me.on.save()[id], i = l?.indexOf(w) ?? -1; if (i >= 0) { l!.splice(i, 1); me.on.stored(); } },
+      finish: () => { if (me.has(id, 'over')) return; me.done(id, 'over'); me.done(id, 'gift'); me.on.gift(def); },
+      put: (p: V3, f: V3, dark?: boolean) => { me.on.put(p, f); if (dark) me.on.dark(); }, dark: () => me.on.dark(), leave: () => me.on.out(),
+    };
+    return Object.defineProperties(own, Object.fromEntries((['cam', 'look', 'input', 'world', 'audio', 'armed', 'deals', 'pack', 'talk', 'crew', 'say', 'read', 'announce', 'shout', 'hurt', 'shove', 'shake', 'craft'] as const).map((k) => [k, g(k)]))) as unknown as StrangeCtx;
+  }
+
+  /** Every frame, with where the ship is. `feet` in the realm's axes. */
+  update(dt: number, o: { ship: V3; walker: Ctx['walker']; free: boolean; time: number }) {
+    const spot = this.spots.find((s) => s.mark.pos.distanceTo(o.ship) < (this.near?.def === s.def ? FAR : NEAR));
+    if (this.near && this.near.def !== spot?.def && !this.inside) this.far();
+    if (spot && !this.near) {
+      const n = this.near = { def: spot.def, mark: spot.mark, made: null as Strange | null, outside: null as Outside | null, c: this.ctx(spot.def) };
+      void MAKERS[spot.def.id]().then((m) => { if (this.near === n) { n.made = m.default; n.outside = m.default.outside(n.c, spot.mark.pos); } });
+    }
+    const n = this.near; if (!n) return;
+    const c = n.c as { -readonly [K in keyof StrangeCtx]: StrangeCtx[K] };
+    c.time = o.time; c.dt = dt; c.walker = this.inside ? o.walker : null; c.feet = this.inside && o.walker ? o.walker.pos : null; c.free = !!this.inside && o.free;
+    if (!this.inside) { n.outside?.update(dt, n.c); return; }
+    this.inside.update(dt, n.c);
+    const r = this.inside; if (!r || !o.walker) return;
+    const w = o.walker; let best = Infinity; this.act = null;
+    if (o.free && !r.held) for (const a of this.acts(r, w.pos)) { const d = a.pos.distanceTo(w.pos); if (d >= a.reach) continue; const k = claim(d, ahead(w, a.pos)); if (k < best) { best = k; this.act = a; } }
+    if (!this.act || !this.base.input.held('KeyE')) { this.held = 0; this.waits = false; }
+  }
+  private acts(r: Realm, feet: V3): Act[] {
+    const out = r.acts?.(feet) ?? [], d = r.door;
+    if (d.reach > 0) out.push({ key: 'way-out', pos: d.pos, reach: d.reach, label: d.label ?? 'Go back to your ship', do: () => this.on.out() });
+    return out;
+  }
+  sights(): Sight[] { const f = this.near?.c.feet; return this.inside && f ? this.inside.sights?.(f) ?? [] : []; }
+  /** E, on foot in there. How far along something that takes a while is, 0 to 1, or null. */
+  use(dt: number): number | null {
+    const a = this.act, i = this.base.input;
+    if (!a) return null;
+    if (a.off) { if (i.pressed('KeyE')) this.base.say(a.off); return null; }
+    if (!a.hold) { if (i.pressed('KeyE')) a.do(); return null; }
+    if (!i.held('KeyE') || this.waits) return null;
+    if ((this.held += dt) >= a.hold) { this.held = 0; this.waits = true; a.do(); return null; }
+    return this.held / a.hold;
+  }
+
+  /** The way in, if the ship is at it. */
+  atDoor(ship: V3): Outside | null { const o = this.near?.outside; return o?.ready && o.door.pos.distanceTo(ship) < o.door.reach ? o : null; }
+  enter(): boolean {
+    const n = this.near; if (!n?.made || this.inside) return false;
+    const first = !this.has(n.def.id, 'been');
+    n.outside?.dispose(); n.outside = null;
+    const r = this.inside = n.made.realm(n.c);
+    // Well away from anything that might fly past.
+    r.pos.copy(n.mark.pos).add(V().set(0, 3e7, 0));
+    this.on.into(r);
+    this.done(n.def.id, 'been'); if (first) this.on.found(n.def);
+    return true;
+  }
+  /** Puts away the inside and has the outside made again. The game calls this once the walker has gone. */
+  shut() { const r = this.inside, n = this.near; if (!r) return; this.inside = null; this.act = null; r.dispose(); if (n?.made) n.outside = n.made.outside(n.c, n.mark.pos); }
+  /** Keeps the ship out of whatever is solid: how far it is from it, or null. */
+  gap(p: V3) { return this.near?.outside?.gap?.(p) ?? null; }
+  far() { if (this.inside) this.shut(); this.near?.outside?.dispose(); this.near = null; }
+
+  /** Shots in there find whatever the realm says can be hit. */
+  readonly quarry: Quarry = {
+    line: (from, dir, max) => this.inside?.quarry?.line(from, dir, max) ?? null,
+    near: (at, r, out) => this.inside?.quarry?.near(at, r, out),
+    noise: (at, loud) => this.inside?.quarry?.noise?.(at, loud),
+  };
+}
+export { STRANGE_BY };

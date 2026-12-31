@@ -11,6 +11,8 @@ export interface Footing {
   readonly gravity: number;
   readonly body: PlanetBody | null;
   readonly station: Deck | null;
+  /** Neither a world nor a deck: up can be any way at all, and different a step further on. See strange/kit.ts. */
+  readonly round?: boolean;
   up(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
   /** How high a point is, on the same scale as `floor`. */
   height(p: THREE.Vector3): number;

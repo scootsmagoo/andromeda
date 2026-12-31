@@ -51,6 +51,8 @@ export class World {
   indoors = 0;
   /** Under the ground, or as good as: nothing outside is drawn, and `glow` is all the light there is. */
   sealed: THREE.Color | null = null;
+  /** A sun of its own in there, if it has one: `dir` towards it, system space. */
+  sealedSun: { dir: THREE.Vector3; color: THREE.Color } | null = null;
   private hid = new Set<THREE.Object3D>();
   /** What the eye settles on in there, if the room knows better than the hour of the day does. */
   eye: number | null = null;
@@ -181,6 +183,7 @@ export class World {
       // Whatever glows and drifts about out there is not in here either.
       for (const q of this.fx.children) if (q instanceof FxFollow && q.visible) { q.visible = false; this.hid.add(q); }
       this.self.uSunE.value.set(0, 0, 0); this.self.uSkyAmb.value.set(0, 0, 0); this.self.uStarAmb.value.set(this.sealed.r, this.sealed.g, this.sealed.b);
+      const L = this.sealedSun; if (L) { this.self.uSunE.value.copy(L.color); this.self.uSunV.value.copy(L.dir).transformDirection(this.viewRot); this.self.uTau.value.set(0, 0, 0); this.self.uPC.value.set(0, -1e9, 0); this.self.uPR.value = 1; }
     }
     else if (this.deep > 0.12) { for (const q of this.fx.children) if (q instanceof FxFollow && !q.wet && q.visible) { q.visible = false; this.hid.add(q); } }
     else if (this.hid.size) { for (const q of this.hid) q.visible = true; this.hid.clear(); }
@@ -197,7 +200,7 @@ export class World {
   girth = 10;
   private anchor = new THREE.Vector3();
   private placeSun(cam: THREE.Vector3, focus: THREE.Vector3) {
-    const n = this.nearest, S = n.sunDir;
+    const n = this.nearest, S = this.sealed && this.sealedSun ? this.sealedSun.dir : n.sunDir;
     const alt = focus.distanceTo(n.pos) - n.def.radius;
     const span = this.onFoot ? 30 : Math.max(alt < 12_000 ? 70 : 26, this.girth);
     const c = this.sun.shadow.camera;

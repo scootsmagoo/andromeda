@@ -63,6 +63,7 @@ export function openArena(o: Partial<Arena> = {}): Arena {
   };
 }
 
+const qv = V();
 /** Any footing at all as an open arena, in level axes of its own round a point. Works on planets that turn. */
 export class GroundArena implements Arena, Frame {
   readonly nodes: Arena['nodes'] = [];
@@ -82,14 +83,16 @@ export class GroundArena implements Arena, Frame {
   }
   private rebase(world: V3) {
     this.on.toLocal(world, this.p0);
-    if (this.on.body) this.q0.setFromUnitVectors(this.a.set(0, 1, 0), this.on.up(this.p0, this.b));
+    if (this.on.body || this.on.round) this.q0.setFromUnitVectors(this.a.set(0, 1, 0), this.on.up(this.p0, this.b));
     else this.p0.set(0, 0, 0);
     this.place();
   }
   /** Call once a frame, before anything asks. True if the axes had to move because the player has wandered off. */
   follow(feetWorld: V3): boolean {
     this.place();
-    if (!this.on.body || this.pos.distanceToSquared(feetWorld) < 250 * 250) return false;
+    // Where up is another way a few steps on, the level goes along.
+    if (this.on.round) { this.on.toLocal(feetWorld, qv); if (this.on.up(qv, this.b).dot(this.a.set(0, 1, 0).applyQuaternion(this.q0)) > 0.93 && this.pos.distanceToSquared(feetWorld) < 60 * 60) return false; }
+    else if (!this.on.body || this.pos.distanceToSquared(feetWorld) < 250 * 250) return false;
     this.rebase(feetWorld);
     return true;
   }

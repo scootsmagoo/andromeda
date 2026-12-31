@@ -15,6 +15,9 @@ import { decodeAddress } from '../universe/galaxy';
 import type { StarRef } from '../universe/types';
 import type { Outfitting } from '../game/outfit';
 import { el } from './dom';
+import { POWER } from '../game/strange/powers';
+import type { Odd } from '../game/strange/word';
+import type { StrangeId } from '../universe/strange';
 import type { Stall } from '../game/stall';
 import { warPage, type WarHooks } from './warpage';
 import { beastPage } from './beastpage';
@@ -70,6 +73,8 @@ export interface DeskHooks {
   bring(id: string, on: boolean): void;
   /** The player's own colonies, and what can be done with them from here. */
   homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony, how: Way): void; local(c: Colony): boolean };
+  /** The nine lost places and how things stand with each. */
+  strange(): Odd[]; /** Puts one of their powers in the hand. */ hold(id: StrangeId): void;
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
   /** The command ship the player is steering, or null. */
@@ -192,6 +197,7 @@ export class Desk {
       ...now.map((p) => el('div', 'desk-now', page(p), s.step && el('footer', '', el('span', '', s.step.text), s.step.go ? this.pair((how) => this.on.pursue(how)) : ''))),
       now.length || past.length ? '' : this.empty('Nothing yet. Visit stations and cities to find work.'),
       ...(favours.length ? [el('h3', '', 'Favours'), el('ul', 'desk-list', ...favours.map((f) => el('li', f.here ? 'on' : '', el('div', 'grow', el('b', '', f.title), el('span', '', `${f.note}. ${f.city}`)), f.here ? el('span', 'num', 'Here') : this.pair((how) => f.go(how)))))] : []),
+      ...this.lost(),
       el('h3', '', `Crew (${s.crew.length} of ${s.bunks} bunks)`),
       s.crew.length ? el('ul', 'desk-list', ...s.crew.map((c) => el('li', c.party ? 'on' : '', el('div', 'grow', el('b', '', c.name), el('em', '', c.trade), el('span', '', c.aboard ? c.does : 'Waiting at port. This ship has no free bunk for them.')),
         c.aboard ? this.act(c.party ? 'Stay with the ship' : 'Come with me', () => this.on.bring(c.id, !c.party), !c.party && c.full ? 'You can take two people at a time' : null) : ''))) : this.empty('You have no crew yet. People looking for a ship stand near the counters at stations and in cities.'),
@@ -200,6 +206,15 @@ export class Desk {
     ].filter((x) => x !== '') as HTMLElement[];
   }
 
+  /** Lost property: the ones they have been to, and what each still wants. */
+  private lost(): HTMLElement[] {
+    const all = this.on.strange(), l = all.filter((o) => o.been || o.over); if (!l.length) return [];
+    const n = all.filter((o) => o.over).length;
+    return [el('h3', '', `Lost property (${n} of ${all.length} put right)`), el('ul', 'desk-list', ...l.sort((a, b) => +a.over - +b.over || a.ly - b.ly).map((o) => {
+      const p = POWER[o.def.id], li = el('li', '', el('div', 'grow', el('b', '', o.def.name), o.over ? el('em', '', 'Put right') : '', el('span', '', o.over ? `${p.name}: ${p.does}` : `${o.def.todo} You win ${p.name.toLowerCase()}.`)));
+      li.append(o.over ? (o.gift ? this.act('Hold this one', () => { this.on.hold(o.def.id); this.tell(`You are holding ${p.name.toLowerCase()}`, 'Press Enter to use it.'); }) : '') : this.pair((how) => this.on.go(o.key, how, o.ly ? o.star : undefined))); return li;
+    }))];
+  }
   /** The two ways of being taken somewhere, side by side. */
   private pair(go: (how: Way) => void) {
     const stuck = this.on.grounded();

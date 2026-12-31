@@ -2,12 +2,24 @@ import type { Trade } from '../universe/quarter';
 import type { KeeperRole } from '../universe/keepers';
 import { GROUP, WORD } from '../universe/finder';
 import type { SpotKind } from '../universe/finder';
+import type { StrangeId } from '../universe/strange';
 
 /** Every sort of thing a map of a town points at, and everything on the list of places. */
-export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe';
+export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe' | 'lost' | StrangeId;
 
 /** Drawn in a box of 24. `f` is filled, `s` is stroked. */
 const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
+  // Lost property: a luggage label, and what each of the nine gives.
+  lost: { s: 'M4 4h8l8.5 8.5-8 8L4 12z', f: 'M8.4 6.5a1.7 1.7 0 1 0 .01 0z', w: 2 },
+  kitchen: { s: 'M2.5 5c5.5 0 8 1.8 8.6 5M2.5 19c5.5 0 8-1.8 8.6-5M21.5 6.5c-3 .3-4.6 1.4-5.2 3.2', f: 'M14.6 10.3a1.9 1.9 0 1 0 .01 0z', w: 2.3 },
+  orchard: { s: 'M12 10V5M12 6.5c0-2.6 2-4 5-4M12 8c0-2.2-1.8-3.4-4.4-3.4', f: 'M12 9.5a6.2 6.2 0 1 0 .01 0z', w: 2 },
+  animal: { s: 'M13.5 5.5V3M17.5 6.5l1.8-2.2M20 10l2.4-.8', f: 'M2 9.5h12.5a5.7 5.7 0 1 1-5.6 7V13H2zM14.4 13.2a2 2 0 1 0 .01 0z', w: 2 },
+  house: { s: 'M12 1.5V9', f: 'M8 9.2h8c1 3.2-1.2 7.6-4 13.3-2.800-5.700-5-10.100-4-13.300z', w: 1.800 },
+  tuesday: { s: 'M12 6.8a7.3 7.3 0 1 0 .01 0zM12 10.300v4l-3 1.700M9.800 3h4.400M12 3v3.500', w: 2 },
+  song: { s: 'M7.800 2.500v7.200a4.200 4.200 0 0 0 8.400 0V2.500M12 14v8', w: 2.500 },
+  sleeper: { s: 'M3.500 4.500h7.500l-7.500 9h7.500M14 12h6l-6 7.500h6', w: 2.300 },
+  mirror: { s: 'M17.200 4.500a2.200 2.200 0 1 0 .01 0zM14 11h6.500v5.200h-1.500V21h-3.500v-4.800H14z', f: 'M6.800 4a2.600 2.600 0 1 0 .01 0zM3 10.500h7.600v6H9.200V22H4.400v-5.500H3z', w: 1.400 },
+  office: { s: 'M7.500 7.800a4.200 4.200 0 1 0 .01 0zM11.700 12h10.300M18 12v4M21.500 12v3', w: 2.500 },
   grocer: { f: 'M12 8c-2-2-7-1.5-7 4 0 5 3.5 8.5 5.5 8.5 .7 0 1-.5 1.5-.5s.8.5 1.5.5c2 0 5.5-3.5 5.5-8.5 0-5.5-5-6-7-4z', s: 'M12 8c0-2.5 1-4 3.5-5', w: 2 },
   clinic: { f: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z' },
   tailor: { f: 'M8.5 4 3 8l2.5 4L7 11v9h10v-9l1.5 1L21 8l-5.5-4a3.6 3.6 0 0 1-7 0z' },

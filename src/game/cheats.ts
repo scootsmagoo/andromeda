@@ -2,6 +2,9 @@ import { HANDS } from '../universe/hands';
 import { FITS, MODELS, WEAPONS, type ModelId } from '../universe/arms';
 import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { RANKS, atWar } from '../universe/war';
+import { STRANGE, STRANGE_BY, type StrangeId } from '../universe/strange';
+import { POWER } from './strange/powers';
+import { whichOdd } from './strange/word';
 import { cr, rackOf, type Dealings, type Fitout } from './dealings';
 
 /**
@@ -45,6 +48,8 @@ export interface CheatHooks {
   battle(): string | null;
   /** Calls off whoever is angry. */
   calm(): void;
+  /** Puts one of the nine lost places right and hands over its power, or takes that back. */
+  strange(id: StrangeId, on: boolean): void; done(id: StrangeId): boolean;
   save(): void;
 }
 
@@ -81,6 +86,7 @@ export class Cheats {
       { name: 'heal', also: ['repair', 'mend'], note: 'Repairs and reloads you and your ships', run: () => { this.on.mend(); return 'You and your ships are repaired and reloaded.'; } },
       { name: 'kill', also: ['killall', 'smite'], note: 'Kills every enemy nearby', run: () => this.kill() },
       { name: 'war', also: ['battle', 'siege'], note: 'Starts a battle for a city in the system you are in', run: () => { const n = this.on.battle(); return n ? `${n} is under attack. Land there, or press N to find it.` : 'No city here can change hands. Try a system with a city that is not a capital.'; } },
+      { name: 'strange', also: ['powers', 'gifts'], args: '[name]', note: 'Gives you all nine powers from the lost places. With a name, marks that place done or not done: strange kitchen', run: (a) => this.strange(a) },
       { name: 'rank', args: '[name]', note: 'Gives you a rank with whoever you have enlisted with: rank marshal', run: (a) => this.rank(a) },
       { name: 'all', also: ['everything'], note: 'Runs god, ammo, money, ship, weapons, crew and friends', run: () => this.all() },
       { name: 'off', also: ['nocheat', 'honest'], note: 'Turns off god, ammo and money. You keep what you were given', run: () => this.off() },
@@ -110,6 +116,7 @@ export class Cheats {
   complete(start: string): string[] {
     const s = start.trimStart().toLowerCase();
     if (/^ship\s/.test(s)) return MODELS.map((m) => `ship ${m.id}`).filter((n) => n.startsWith(s));
+    if (/^strange\s/.test(s)) return STRANGE.map((d) => `strange ${d.id}`).filter((n) => n.startsWith(s));
     return s ? this.commands.map((c) => c.name).filter((n) => n.startsWith(s)) : [];
   }
   /** Called every frame: keeps the purse full. */
@@ -226,6 +233,14 @@ export class Cheats {
     if (C.money) this.money('off');
     C.god = C.ammo = false;
     return any ? 'God mode, unlimited ammo and unlimited credits are off.' : 'No cheats were on.';
+  }
+  private strange(a: string): Say {
+    const keys = 'Enter uses the one you hold. Backspace shows them all.';
+    if (!a) { for (const d of STRANGE) this.on.strange(d.id, true); return ['You have all nine powers.', keys]; }
+    const id = whichOdd(a, Object.fromEntries(STRANGE.map((d) => [d.id, POWER[d.id].name])) as Record<StrangeId, string>);
+    if (!id) return `There is no lost place by that name. Choose from: ${STRANGE.map((d) => d.id).join(', ')}.`;
+    const on = !this.on.done(id), p = POWER[id].name; this.on.strange(id, on);
+    return on ? [`${STRANGE_BY[id].name} is marked as done. You have ${p.toLowerCase()}.`, keys] : `${STRANGE_BY[id].name} is marked as not done. ${p} is gone until you put it right.`;
   }
   private rank(a: string): Say {
     const w = atWar(); if (!w || w.side === null) return 'You have not enlisted with anybody. Press B and choose War.';

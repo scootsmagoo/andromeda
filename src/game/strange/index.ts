@@ -114,11 +114,14 @@ export class Strangeness {
     this.done(n.def.id, 'been'); if (first) this.on.found(n.def);
     return true;
   }
+  /** Has one of them ready to go into, before anybody is at the door. */
+  fetch(id: StrangeId) { void MAKERS[id]().then((m) => this.got.set(id, m.default)).catch(() => {}); }
+  private got = new Map<StrangeId, Strange>();
   /** Straight in from anywhere at all. `at` is somewhere near the player, system space. False if there is no way in, or something else was asked for since. */
   async visit(id: StrangeId, at: V3, ready: () => boolean): Promise<boolean> {
-    const m = await MAKERS[id]().catch((e) => { console.error(e); return null; }); if (!m || !ready()) return false;
+    const made = this.got.get(id) ?? (await MAKERS[id]().catch((e) => { console.error(e); return null; }))?.default; if (!made || !ready()) return false;
     this.far(); this.called = true;
-    const def = STRANGE_BY[id]; this.near = { def, mark: { key: strangeKey(id), name: def.name, kind: 'Lost property', pos: at.clone(), radius: 0, body: this.world.nearest }, made: m.default, outside: null, c: this.ctx(def) };
+    const def = STRANGE_BY[id]; this.near = { def, mark: { key: strangeKey(id), name: def.name, kind: 'Lost property', pos: at.clone(), radius: 0, body: this.world.nearest }, made, outside: null, c: this.ctx(def) };
     if (this.enter()) return true;
     this.far(); return false;
   }

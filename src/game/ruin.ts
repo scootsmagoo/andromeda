@@ -83,7 +83,7 @@ export class Ruin {
   static read(foe: Foe | null, m: Mark | null, engine: Doom['here']): Aim | null {
     if (foe?.id.startsWith('quiet:') || (!foe && m?.key === 'quiet')) return engine ? { kind: 'engine', key: 'quiet', name: engine.engine.name, radius: engine.body.radius * 0.6, pos: engine.body.pos } : null;
     if (foe) return { kind: 'ship', key: foe.id, id: foe.id, name: foe.title || foe.name, radius: foe.radius, pos: foe.pos };
-    if (!m || m.key === 'flag') return null;
+    if (!m || m.key === 'flag' || m.key.startsWith('odd-')) return null;
     if (m.station) return { kind: 'station', key: m.key, name: m.name, radius: m.radius, pos: m.pos, mark: m };
     // A battle, a wreck, somebody in trouble: whoever is there.
     if (m.spot && !m.city && m.pos.distanceTo(m.body.pos) > m.body.def.radius * 1.02) return { kind: 'ship', key: m.key, name: m.name, radius: 4000, pos: m.pos, mark: m };

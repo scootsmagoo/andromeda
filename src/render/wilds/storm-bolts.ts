@@ -58,7 +58,7 @@ export class Bolts {
         void main() {
           int s = int(aT.z + 0.5); vec4 B = uB[s], C = uC[s]; float thread = B.w, arm = aT.w, t = mix(aT.x, aT.y, position.y);
           float lit = aT.x > B.x ? 0.0 : (arm < 0.5 ? B.y : B.z / (0.6 + arm)); if (B.x < 1.0) lit *= 0.35 + 2.2 * exp(-(B.x - t) * 22.0);
-          if (thread > 0.5) { float run = fract(t * 2.0 - uTime * (0.6 + B.z) + 0.13); lit = B.y * (0.12 + 1.5 * pow(run, 9.0) + 0.45 * step(0.93, fract(sin(floor(t * 90.0) + floor(uTime * 17.0) * 7.1) * 43758.5))); }
+          if (thread > 0.5) { float run = fract(t * 2.0 - uTime * (0.6 + B.z) + 0.13); lit = B.y * (0.5 + 2.4 * pow(run, 7.0) + 0.9 * step(0.93, fract(sin(floor(t * 90.0) + floor(uTime * 17.0) * 7.1) * 43758.5))); }
           vec3 a = (modelViewMatrix * vec4(aP.xyz, 1.0)).xyz, b = (modelViewMatrix * vec4(aQ.xyz, 1.0)).xyz; float near = -1.0;
           if (lit < 0.004 || (a.z > near && b.z > near)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           if (a.z > near) a = mix(b, a, (b.z - near) / (b.z - a.z)); if (b.z > near) b = mix(a, b, (a.z - near) / (a.z - b.z));

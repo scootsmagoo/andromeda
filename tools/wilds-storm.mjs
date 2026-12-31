@@ -4,12 +4,12 @@ export default async (page, shot, base, [part = 'far']) => {
   const { go, ok, done } = await play(page, shot, base);
   await page.evaluate(() => {
     /** Several frames, drawn: the cloud settles over a few. */
-    window.settle = async (n = 10) => { document.querySelectorAll('.hud-banner.on,.hud-toast').forEach((e) => e.classList.remove('on')); G.fade = 1; for (let i = 0; i < n; i++) { G.step(1 / 60); await new Promise((r) => setTimeout(r, 1)); } G.world.renderer.getContext().finish(); };
+    window.settle = async (n = 10, dt = 1 / 60) => { document.querySelectorAll('.hud-banner.on,.hud-toast').forEach((e) => e.classList.remove('on')); G.fade = 1; for (let i = 0; i < n; i++) { G.step(dt); await new Promise((r) => setTimeout(r, 1)); } G.world.renderer.getContext().finish(); };
     /** Local kilometres to system space. */ window.loc = (x, y, z) => new V(x, y, z).multiplyScalar(1000).applyQuaternion(W.turn).add(WC.at);
     window.stand = (a, b) => { const f = G.flight; f.place(loc(...a), loc(...b)); f.vel.set(0, 0, 0); f.throttle = 0; G.chase.quat.copy(f.quat); };
   });
   if (process.env.BARE) await page.addStyleTag({ content: '.hud,.hud-prompt,.hud-toasts,#hud{opacity:0!important}' });
-  const look = async (name, n) => { await page.evaluate((k) => settle(k), n); await shot(name); };
+  /** `n` frames; with `still`, all of the same moment. */ const look = async (name, n, still) => { await page.evaluate(([k, q]) => settle(Math.min(k, 6), q ? 1e-5 : 1 / 60), [n, !!still || n < 4]); await shot(name); };
   if (part === 'far') {
     await go('go', () => wild('storm', 200e3)); await look('far200');
     await go('side', () => { stand([120, 25, 60], [0, 5, 0]); return [W.shape.form, W.shape.hand]; }); await look('far-side');

@@ -62,7 +62,7 @@ export function* drawLungs(solid: Blocks, biters: readonly { s: number; a: numbe
     solid.add({ s: t.s, a: t.a, w: t.r, l: t.r, lo: 0, hi: crown, yaw: 0, r: t.r });
     const arms = r.int(5, 7); for (let i = 0; i < arms; i++) {
       const th = (i / arms) * TAU + r.range(-0.3, 0.3), out = t.h * r.range(0.2, 0.34), hi = t.h * r.range(0.68, 0.98), h0 = crown * r.range(0.78, 1), e = at(hi, Math.cos(th) * out, Math.sin(th) * out), sway = (k: number) => 0.55 * k * k; g.as('bark', bark, 0, g.phase); g.tube(bow(at(h0, 0, 0), at(h0 + 1.5, Math.cos(th) * out * 0.5, Math.sin(th) * out * 0.5), at(hi - 2, Math.cos(th) * out * 0.95, Math.sin(th) * out * 0.95), e, 7), (k) => t.r * 0.5 * (1 - k * 0.72), 6, sway);
-      const bags = r.int(3, 5); for (let b = 0; b < bags; b++) { const q = e.clone().add(V(r.range(-1.6, 1.6), r.range(-1.6, 1.6), r.range(-1.6, 1.6))), hue = r.next(); g.as('sac', ill ? [0.36, 0.33, 0.27] : hue < 0.62 ? [0.95, 0.42 + 0.14 * hue, 0.44] : hue < 0.85 ? [0.98, 0.68, 0.5] : [0.45, 0.85, 0.8], ill ? 0 : r.range(0.15, 0.9), r.next()).ball(q, r.range(0.95, 1.9), 0.55, 9, 7); }
+      const bags = r.int(3, 5); for (let b = 0; b < bags; b++) { const q = e.clone().add(V(r.range(-1.6, 1.6), r.range(-1.6, 1.6), r.range(-1.6, 1.6))), hue = r.next(); const low = Math.cos(Math.atan2(q.y - midY(q.z), q.x - midX(q.z)) - FOOT) < 0.25; g.as('sac', ill ? [0.36, 0.33, 0.27] : hue < 0.62 ? [0.95, 0.42 + 0.14 * hue, 0.44] : hue < 0.85 ? [0.98, 0.68, 0.5] : [0.45, 0.85, 0.8], ill ? 0 : r.range(0.15, 0.9), r.next()).ball(q, r.range(0.95, 1.9), 0.55, low ? 7 : 9, low ? 5 : 7); }
     }
     if (++n % 5 === 0) yield;
   }

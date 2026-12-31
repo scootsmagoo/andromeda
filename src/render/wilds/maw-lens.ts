@@ -24,7 +24,7 @@ layout(location = 0) out vec4 oFire; layout(location = 1) out vec4 oWay;
 varying vec2 vUv;
 ${DEPTH_GLSL}
 ${NOISE_GLSL}
-uniform vec2 uTan; uniform mat3 uRot; uniform vec3 uRo; uniform highp sampler3D uVol; uniform int uSteps; uniform float uStride, uFade, uJet; uniform vec4 uTorn;
+uniform vec2 uTan; uniform mat3 uRot; uniform vec3 uRo; uniform highp sampler3D uVol; uniform int uSteps; uniform float uStride, uFade, uJet;
 ${FIRE}
 #define EDGE 24.0
 vec3 heat(float t) {
@@ -94,6 +94,7 @@ void main() {
         glow *= mix(1.0, 0.13 + 1.9 * smoothstep(0.4, 0.74, n), fine) * (1.0 + 2.6 * sw * sin(${F(WAVE.arms)} * (th - ${F(WAVE.turn)} * uTime) + ${F(WAVE.wind)} * log(rr)) * -1.0);
         // The lip of a wave, lit through.
         glow += vec3(1.0, 0.62, 0.3) * (pow(cr, 3.0) * sw * 5.0 + bg * bg * 0.8) * f * mix(1.0, 0.2 + 1.6 * smoothstep(0.42, 0.7, n), fine) * exp(-x0 * x0 * 0.1);
+        glow /= 1.0 + 3.2 * bg;
         col += T * al * glow; T *= 1.0 - al * 0.985;
       }
     }
@@ -159,7 +160,7 @@ export class Lens {
   constructor(private world: World, private at: THREE.Vector3) {
     const S = STEPS[world.tier], u = <T>(value: T) => ({ value }), tan = u(new THREE.Vector2(1, 1)), rot = u(new THREE.Matrix3()), ro = u(new THREE.Vector3(0, 0, 50)), depth = world.pipe.depthUniforms;
     this.size = S[2];
-    this.march = overlay(MARCH, { uDepth: depth.uDepth, uLogFar: depth.uLogFar, uNil: u(0), uTan: tan, uRot: rot, uRo: ro, uVol: u(world.tex.volume), uSteps: u(S[0]), uStride: u(S[1]), uFade: u(1), uJet: u(0.16), uTorn: u(new THREE.Vector4()), uTime: u(0), uBig: u(new THREE.Vector2()) });
+    this.march = overlay(MARCH, { uDepth: depth.uDepth, uLogFar: depth.uLogFar, uNil: u(0), uTan: tan, uRot: rot, uRo: ro, uVol: u(world.tex.volume), uSteps: u(S[0]), uStride: u(S[1]), uFade: u(1), uJet: u(0.16), uTime: u(0), uBig: u(new THREE.Vector2()) });
     this.look = overlay(LOOK, { uDepth: depth.uDepth, uLogFar: depth.uLogFar, uColor: u(null), uFire: u(null), uWay: u(null), uTan: tan, uSmall: u(new THREE.Vector2(1, 1)), uRot: rot, uToSky: u(new THREE.Matrix3()), uToView: u(new THREE.Matrix3()), uRo: ro, uCube: u(world.sky.cube.texture), uSky: world.sky.brightness, uWheel: u(0), uSpin: u(0), uBlue: u(0), uPole: u(new THREE.Vector3(0.3, 0.9, 0.31).normalize()) });
     (this.march as THREE.ShaderMaterial).glslVersion = THREE.GLSL3;
     world.pipe.over.add(this.draw);

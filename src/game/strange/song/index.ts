@@ -1,31 +1,26 @@
 import * as THREE from 'three';
-import { patchLit } from '../../../render/lit';
-import { Heaven, RealmBase, type Outside, type Strange, type StrangeCtx } from '../kit';
+import { mixRgb, smoothstep } from '../../../core/math';
+import { TINT, Wave, follow } from '../../../render/strange/song-out';
+import type { Outside, Strange, StrangeCtx } from '../kit';
+import { Band } from './band';
+import { DAWN, ended } from './endings';
+import { Hall } from './realm';
+import { PARTS, type Move } from './score';
 
-type V3 = THREE.Vector3;
-/** Stands in until the place itself is built. */
-class Blob implements Outside {
-  readonly ready = true; readonly enter = 'Go in'; readonly door: { pos: V3; reach: number };
-  private mesh: THREE.Mesh;
-  constructor(private c: StrangeCtx, private at: V3) {
-    const r = c.def.size * 0.3; this.door = { pos: at.clone(), reach: r + 900 };
-    this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 4), patchLit(new THREE.MeshStandardMaterial({ color: c.def.css }), c.world.lit)); c.world.scene.add(this.mesh);
+const BILL: readonly Move[] = ['coming', 'long', 'breath', 'feet', 'low'];
+
+/** As it hangs in space: louder and clearer the nearer the ship is, and it stops in the same place every time. */
+class Hanging implements Outside {
+  readonly ready = true; readonly door: { pos: THREE.Vector3; reach: number }; readonly enter = 'Fly in among the strings'; private wave: Wave; private band: Band; private n = 0;
+  constructor(private c: StrangeCtx, at: THREE.Vector3) {
+    const e = c.has('over') ? ended(c) ?? 'home' : null; this.wave = new Wave(c.world, at.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0.35, 0.34)), e ? TINT.map((t) => mixRgb(t, DAWN[e], 0.45)) : TINT);
+    this.door = { pos: at.clone(), reach: 1100 }; this.band = new Band(new Set(PARTS), () => c.audio); this.band.whole = !!e; this.band.onStart = () => this.band.go(BILL[this.n++ % BILL.length]!); this.band.begin(0);
   }
-  update() { this.mesh.position.copy(this.at).sub(this.c.world.camPos); }
-  gap(p: V3) { return p.distanceTo(this.at) - this.c.def.size * 0.3; }
-  dispose() { this.c.world.scene.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
-}
-class Plain extends RealmBase {
-  readonly door = { pos: new THREE.Vector3(0, 0, 0), face: new THREE.Vector3(0, 0, -1), reach: 3 };
-  override sun = { dir: new THREE.Vector3(0.4, 1, 0.3), color: new THREE.Color(6, 5.6, 5) };
-  private sky: Heaven;
-  constructor(c: StrangeCtx) {
-    super(c.world, c.def.name); this.sky = new Heaven(this, 'return mix(vec3(0.5, 0.45, 0.6), vec3(0.08, 0.12, 0.3), smoothstep(-0.1, 0.7, d.y));'); this.glow.setRGB(0.3, 0.32, 0.4);
-    const m = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(60, 50, 4, 64).translate(0, -2, 0)), this.keep(patchLit(new THREE.MeshStandardMaterial({ color: c.def.css, roughness: 0.8 }), c.world.self)));
-    m.receiveShadow = m.castShadow = true; this.group.add(m);
+  update(dt: number, c: StrangeCtx) {
+    const d = c.craft.pos.distanceTo(this.door.pos), near = 1 - smoothstep(2500, 90e3, d), B = this.band; B.mute = near <= 0; if (near > 0) B.far(near * near * 0.9, 0.04 + 0.96 * (1 - smoothstep(1500, 45e3, d)) ** 2); c.audio.aside = Math.max(0, near * 1.2 - 0.2); B.update(dt);
+    follow(this.wave.beat, { dt, time: c.time, at: B.at, level: PARTS.map((p) => B.level[p]), on: B.sounding, ever: B.whole });
   }
-  override update(_dt: number, c: StrangeCtx) { this.sky.follow(this, c.cam, c.time); }
-  override floor(p: V3) { return Math.hypot(p.x, p.z) < 60 ? 0 : -80; }
+  dispose() { this.c.audio.aside = 0; this.band.dispose(); this.wave.dispose(); }
 }
-const place: Strange = { outside: (c, at) => new Blob(c, at), realm: (c) => new Plain(c) };
+const place: Strange = { outside: (c, at) => new Hanging(c, at), realm: (c) => new Hall(c) };
 export default place;

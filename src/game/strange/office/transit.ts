@@ -18,9 +18,10 @@ const TAIL = 46.5, COACH = 13.2, FAST = 25, COACHES = 3;
 /** How people get about: brass tubes, a lost train, and the shelves that both of them go between. */
 export class Transit implements Part {
   private cars: THREE.Mesh[] = []; private at = 0; private speed = 0; private aim: number | null = null; private wait = 0; private aboard = false; private hum: Hum | null = null; private chuff = 0; private steam: { mesh: THREE.Points; at: Float32Array; age: Float32Array; next: number } | null = null; private mini: THREE.Mesh | null = null; private stopsAt = new Map<string, number>(); private last: IsleId | 'hall' = 'hall'; private tick = 0;
+  /** One lantern, in whichever coach they are. */ private lantern = { x: 0, y: -999, z: 0, r: 7, rgb: [15, 10, 4.6] as Rgb, dark: true, first: 30 };
   constructor(private o: Office) {}
   *build(): Generator<void> {
-    const o = this.o; for (const h of HALT) this.stopsAt.set(h.id, LINE.near(h.at) + TAIL); this.at = this.stopsAt.get('hall')! - 260;
+    const o = this.o; o.lamps.push(this.lantern); for (const h of HALT) this.stopsAt.set(h.id, LINE.near(h.at) + TAIL); this.at = this.stopsAt.get('hall')! - 260;
     // Shelves, without end. Four walls each, and the shader fills them.
     let s = o.stage(); for (const t of towers()) { const a = t.x - t.w / 2, b = t.x + t.w / 2, c = t.z - t.d / 2, d = t.z + t.d / 2; s.dye('shelf', CREAM); s.quad([a, t.low, d], [b, t.low, d], [b, t.top, d], [a, t.top, d], 900); s.quad([b, t.low, d], [b, t.low, c], [b, t.top, c], [b, t.top, d], 900); s.quad([a, t.low, c], [a, t.low, d], [a, t.top, d], [a, t.top, c], 900); s.quad([b, t.low, c], [a, t.low, c], [a, t.top, c], [b, t.top, c], 900); s.dye('wood', DARKWOOD, 0.8).quad([a, t.top, d], [b, t.top, d], [b, t.top, c], [a, t.top, c], 900); } o.mesh(s, { shade: false }); yield;
     s = o.stage(); for (const id of ISLE_IDS) this.isle(s, id); this.ring(s); o.mesh(s); yield;
@@ -95,7 +96,7 @@ export class Transit implements Part {
   private p = V(); private q = V(); private r = V(); private m = new THREE.Matrix4();
   private seat(out: V3) { const k = this.at - TAIL; LINE.pos(k, out); out.y += RAIL + 0.04; return out; }
   update(dt: number, f: V3 | null) {
-    const L = LINE.len; this.tick += dt;
+    const L = LINE.len; this.tick += dt; if (this.aboard) { this.seat(this.p); this.lantern.x = this.p.x; this.lantern.y = this.p.y + 2.3; this.lantern.z = this.p.z; } else this.lantern.y = -999;
     if (this.aim !== null) { const gap = (((this.aim - this.at) % L) + L) % L, stop = gap > L - 3 ? 0 : gap, top = Math.min(FAST, Math.sqrt(Math.max(0, stop) * 2 * 4.2) + 0.25); this.speed = Math.min(top, this.speed + dt * 5); if (stop < 0.12) { this.at = this.aim; this.speed = 0; this.aim = null; this.wait = this.aboard ? 6 : 3; puff(this.o.d, 1500, 0.5, 1.1, 0, 'bandpass', 500); if (this.aboard) { const n = HALT.find((h) => this.stopsAt.get(h.id) === this.at || Math.abs(((this.stopsAt.get(h.id)! - this.at) % L + L) % L) < 0.5); if (n) { this.last = n.id; this.o.c.say(n.id === 'hall' ? 'The hall' : ISLES[n.id].label, 'The train will wait a moment.'); } } } }
     else if ((this.wait -= dt) <= 0) { const i = HALT.findIndex((h) => h.id === this.last), order = ['hall', 'gloves', 'tempers', 'lake', 'causes', 'words'] as const, n = order[(order.indexOf(HALT[i]!.id) + 1) % order.length]!; this.aim = this.stopsAt.get(n)!; if (!this.aboard) this.last = n; if (f && this.near(f) < 90) whistle(this.o.d, 0.03); }
     this.at = (this.at + this.speed * dt) % L; if (this.aim !== null && !this.aboard && this.speed === 0) this.speed = 0.1;

@@ -39,6 +39,7 @@ export const HELLO: Scene = {
 };
 /** The same, for whoever walked past the machine. */
 export const EMPTY: Scene = { ...HELLO, start: { ...HELLO.start!, say: [HELLO.start!.say[0]!, { label: 'I did not take one', to: 'ticket' }, HELLO.start!.say[2]!] }, ticket: { line: 'Nobody does. You would have been four billion, one hundred and seven, and we are now serving two. Let us say that you were next.', say: HELLO.ticket!.say } };
+export const CLERK_SHOT: readonly string[] = ['I shall put that down as found.', 'People do hand things in at some speed. There is a tray.', 'Please do not. I have only just got these feathers sorted.', 'If that was yours, I will need a description.'];
 export const CLERK_IDLE: readonly string[] = [
   'Umbrellas are aisle one to aisle nine thousand. After that it is mostly Tuesdays.',
   'People think we sort by date, or by colour. We sort by how sorry they were. It is not a perfect system.',

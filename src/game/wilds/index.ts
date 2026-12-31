@@ -122,6 +122,8 @@ export class Wilds {
   sights() { return [...this.things()].flatMap((t) => t.sights?.() ?? []); }
   /** Some piece of gear has made the player's ship impossible to find. */
   get hidden() { return this.rack.works.some((w) => w.hides?.()); }
+  /** The one the player is in the middle of may have its own way of being beaten. */
+  spare() { return !!this.in?.thing?.spare?.(); }
   /** How much of a blow gets through. */
   ward(damage: number, from: V3) { let k = 1; for (const w of this.rack.works) if (w.ward) k *= w.ward(damage, from); return damage * k; }
 }

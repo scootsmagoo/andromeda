@@ -50,7 +50,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = (uTable * w).xyz;
 #include <logdepthbuf_vertex>
 }`;
 /** What pieces are made of. The numbers go where a `Kit` keeps its kinds. */
-export const M = { paint: 0, chrome: 1, rubber: 2, lamp: 3, tube: 4, tower: 5, cap: 6, chase: 7, skirt: 8 } as const;
+export const M = { paint: 0, chrome: 1, rubber: 2, lamp: 3, tube: 4, tower: 5, cap: 6, chase: 7, skirt: 8, side: 9 } as const;
 const SOLID = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -73,6 +73,13 @@ void main() {
   else if (k == 6.0) c = base * (E + g * 1.5) + base * base * 0.05 + around(vP, r) * f * 0.7;
   else if (k == 7.0) c = vLit * (0.12 + step(fract(vM.x * 0.25 - uTime * 1.7), 0.3)) * uPower;
   else if (k == 8.0) { float a = fract(vM.x / 105.0), s = step(abs(a - 0.5), 0.24) * step(abs(fract(vM.y / 150.0) - 0.5), 0.3); c = base * E * (0.55 + 0.45 * smoothstep(0.5, 0.42, abs(a - 0.5))) + (g * 0.55 + vec3(0.05, 0.035, 0.02)) * s; }
+  else if (k == 9.0) { // The outside of the cabinet: lacquer, a painted comet with its tail going all the way down the side, and rows of rooms.
+    bool flat_ = abs(n.x) > 0.5; float s = flat_ ? vP.z : (vP.x - 275.0) * (n.z < 0.0 ? -1.0 : 1.0), t = vP.y + 1000.0, big = vP.z < -6450.0 ? 1.0 : 0.0; vec2 o = big > 0.5 ? vec2(s + (flat_ ? 7100.0 : 0.0), vP.y - 3400.0) : vec2(s - (flat_ ? 2600.0 : 0.0), t); float a = atan(o.y, o.x), l = length(o), w = fwidth(a * 6.3662) + 0.02;
+    c = mix(vec3(0.30, 0.012, 0.022), vec3(0.13, 0.006, 0.03), smoothstep(-w, w, abs(fract(a * 3.1831) - 0.5) - 0.25)); float e = fwidth(l) + 2.0;
+    float tail = o.y + o.x * 0.05 + sin(o.x * 0.0011) * 170.0; if (o.x < 0.0 || big > 0.5) { float h = 330.0 * (big > 0.5 ? 0.0 : 1.0) * smoothstep(-9000.0, 0.0, o.x); for (int i = 0; i < 3; i++) { float d = abs(tail) - h * (1.0 - float(i) * 0.3); c = mix(i == 0 ? vec3(0.62, 0.28, 0.02) : i == 1 ? vec3(0.02, 0.22, 0.32) : vec3(0.02, 0.03, 0.12), c, smoothstep(-e, e, d)); } }
+    float R0 = big > 0.5 ? 620.0 : 430.0; vec3 disc = l < R0 * 0.8 ? mix(vec3(0.75, 0.72, 0.66), vec3(0.16, 0.2, 0.34), smoothstep(-R0 * 0.5, R0 * 0.7, o.x * 0.6 - o.y)) : vec3(0.62, 0.28, 0.02); if (flat_ || big > 0.5) c = mix(disc, c, smoothstep(R0 - e, R0 + e, l));
+    c *= E * 0.85 + vec3(1.0, 0.62, 0.3) * 0.75 * exp(-abs(vP.y - 330.0) / 620.0) + vec3(0.16, 0.13, 0.15);
+    vec2 q = vec2(s, vP.y) / vec2(46.0, 62.0), id = floor(q), m = abs(fract(q) - 0.5); float px2 = length(fwidth(q)), row = step(0.7, fract(id.y / 7.0 + 0.01)), on = step(0.55, hh(id)) * step(0.3, hh(floor(id / vec2(9.0, 7.0)) + 3.0)); c += mix(vec3(1.0, 0.66, 0.3), vec3(0.6, 0.85, 1.0), step(0.85, hh(id.yx))) * row * mix(on * step(m.x, 0.28) * step(m.y, 0.3), 0.07, smoothstep(0.4, 1.3, px2)) * 1.1; }
   else c = base * E + around(vP, r) * f * 0.6;
   gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
 }`;
@@ -92,9 +99,9 @@ void main() {
   for (int i = 0; i < ${BALLS}; i++) { vec4 b = uBall[i]; if (b.w < 0.5) continue; vec2 d = vP.xz - b.xz; float l = length(d), h = max(b.y, 0.0); shade *= 1.0 - 0.82 * exp(-l * l / (26000.0 + h * h * 0.4)) * exp(-h / 900.0);
     // The ball stands on its own reflection.
     vec3 r = reflect(v, vec3(0.0, 1.0, 0.0)), o = vP - vec3(b.x, h + 200.0, b.z); float m = dot(o, r), k = m * m - dot(o, o) + 40000.0; if (k > 0.0 && m < 0.0) { vec3 n = normalize(o + r * (-m - sqrt(k))); c += (uBallC[i] * (0.25 + 0.5 * max(n.y, 0.0)) * (glowAt(b.xz) + 0.1)) * 0.3; }
-    c += uBallC[i] * 0.05 * exp(-l * l / 260000.0) * (0.5 + 0.5 * base); }
+    c += uBallC[i] * (0.10 * exp(-l * l / 260000.0) + 0.3 * smoothstep(60.0, 0.0, abs(l - 285.0)) * exp(-h / 300.0)) * (0.4 + 0.6 * base); }
   vec3 r = reflect(v, vec3(0.0, 1.0, 0.0)); float f = 0.05 + 0.75 * pow(1.0 - max(-v.y, 0.0), 5.0), sun = max(uSunL.y, 0.0) * 0.3183 * smoothstep(-2800.0, -2300.0, vP.x) * 0.45;
-  c += base * (g * 0.95 + uSunE * sun + vec3(0.05, 0.055, 0.08)) * shade + vec3(1.0, 0.75, 0.4) * stud * 1.6 * shade;
+  c += base * (g * 1.7 + uSunE * sun + vec3(0.11, 0.115, 0.15)) * shade + vec3(1.0, 0.75, 0.4) * stud * 1.6 * shade;
   if (r.z < -0.001) { float t = (${PANEL.z.toFixed(1)} - vP.z) / r.z; vec3 h = vP + r * t; c += panel(h.xy, 40.0) * f; }
   c += uSunE * pow(max(dot(r, uSunL), 0.0), 500.0) * 0.4;
   if (uOwner > 0.0) { // Somebody is leaning over the glass. Two eyes, a long way up, in the shine.
@@ -212,8 +219,8 @@ export class Spheres {
           vec3 n = normalize(vN), v = normalize(vE), o = normalize(vO); float mu = max(-dot(n, v), 0.0), f = 0.6 + 0.4 * pow(1.0 - mu, 5.0);
           // Engraved seams and a row of ports, so that one can see it roll.
           float seam = min(abs(o.y), min(abs(o.x), abs(o.z))), w = fwidth(seam) + 0.004, line = smoothstep(0.012 + w, 0.008, seam), a = atan(o.z, o.x), port = smoothstep(0.05, 0.03, length(vec2(abs(o.y) - 0.42, (fract(a * 1.9099) - 0.5) * 0.45)));
-          vec3 r = reflect(v, n), c = around(vP + n * 2.0, r) * f * mix(vec3(1.0), vT.rgb, 0.65) * 1.25; c += vT.rgb * (glowAt(vP.xz) * 0.12 + 0.018); c *= 1.0 - 0.6 * line; c += mix(vT.rgb, vec3(1.0), 0.4) * port * 1.5;
-          float sun = max(dot(n, uSunL), 0.0); c += uSunE * sun * 0.035 * vT.rgb; c += vT.rgb * pow(1.0 - mu, 3.0) * 0.35;
+          vec3 r = reflect(v, n), c = around(vP + n * 2.0, r) * f * mix(vec3(1.0), vT.rgb, 0.65) * 1.25; c += vT.rgb * (glowAt(vP.xz) * 0.25 + 0.10 + 0.22 * max(n.y, 0.0)); c *= 1.0 - 0.6 * line; c += mix(vT.rgb, vec3(1.0), 0.4) * port * 1.5;
+          float sun = max(dot(n, uSunL), 0.0); c += uSunE * sun * 0.035 * vT.rgb; c += vT.rgb * pow(1.0 - mu, 2.5) * 0.9;
           gl_FragColor = vec4(max(c, vec3(0.0)), clamp(vT.a + (1.0 - mu) * 0.5 * step(vT.a, 0.99) * step(0.01, vT.a), 0.0, 1.0));
         }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; s.dispose();
   }

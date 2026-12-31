@@ -3263,6 +3263,7 @@ export class Game {
     for (const s of this.gifts.marks()) if (!marks.some((m) => m.pos.distanceToSquared(s.pos) < 1)) marks.push({ key: `ring${s.label}${Math.round(s.pos.x)}`, pos: s.pos, label: s.label, kind: 'poi', css: '#ff8fc8' });
     this.way.marks(marks);
     this.gunnery.quiet(marks, f1.copy(f.pos), f2.set(0, 0, -1).applyQuaternion(f.quat), this.mode === 'ship' && f.mode === 'fly');
+    h.root.classList.toggle('bare', this.wild.bare && this.mode === 'ship');
     if (this.wild.bare && this.mode === 'ship') { const s = new Set(this.wild.sights().map((q) => q.key)); marks.splice(0, marks.length, ...marks.filter((m) => s.has(m.key))); }
     h.setMarkers(marks, this.world.camera, this.camPos);
 

@@ -7,7 +7,7 @@ import type { Ball, Sim } from '../../game/wilds/pinball/sim';
 import { Floating, Glints, Signs, hullMaterial, hullUniforms, livery, type Kit } from '../stationkit';
 import type { World } from '../world';
 import { paintBack, paintField } from './pinball-art';
-import { DROP_AT, GEM_AT, GOLD_AT, bulbs, cabinet, clear, fixtures, floorGeo, movers } from './pinball-build';
+import { DROP_AT, GEM_AT, GOLD_AT, bulbs, cabinet, clear, fixtures, floorGeo, movers, sides } from './pinball-build';
 import { Glow, Inserts, PANEL, Spheres, clearMat, floorMat, holeMat, panelMat, pinUniforms, solidMat } from './pinball-look';
 import { Owner } from './pinball-owner';
 
@@ -32,7 +32,7 @@ export class TableView {
   private keep<T extends { dispose(): void }>(x: T): T { this.bin.push(x); return x; }
   private *build(): Generator<void> {
     const u = this.u, solid = this.keep(solidMat(u)), see = this.keep(clearMat(u)), add = (k: Kit, m: THREE.Material, order = 0) => { const q = new THREE.Mesh(this.keep(k.build()), m); q.renderOrder = order; this.group.add(q); return q; };
-    const signs = this.keep(new Signs(1024, 256)); this.hull.uSign!.value = signs.tex; const cab = yield* cabinet(signs); add(cab, this.keep(hullMaterial(this.world.lit, this.hull, 'station'))); yield; add(yield* fixtures(), solid); yield; add(bulbs(), solid); add(clear(), see, 3); yield;
+    const signs = this.keep(new Signs(1024, 256)); this.hull.uSign!.value = signs.tex; const cab = yield* cabinet(signs); add(cab, this.keep(hullMaterial(this.world.lit, this.hull, 'station'))); yield; add(yield* fixtures(), solid); yield; add(bulbs(), solid); add(sides(), solid); add(clear(), see, 3); yield;
     this.group.add(new THREE.Mesh(this.keep(floorGeo()), this.keep(floorMat(u)))); const pane = this.keep(new THREE.PlaneGeometry(PANEL.x1 - PANEL.x0, PANEL.y1 - PANEL.d0)); pane.translate((PANEL.x0 + PANEL.x1) / 2, (PANEL.y1 + PANEL.d0) / 2, PANEL.z); for (const n of ['aCol', 'aL']) pane.setAttribute(n, new THREE.BufferAttribute(new Uint8Array(16), 4, true)); this.group.add(new THREE.Mesh(pane, this.keep(panelMat(u))));
     { const g = this.keep(new THREE.CylinderGeometry(HOLE, HOLE, 24000, 36, 1, true)); g.translate(SCOOP[0], -12000, SCOOP[1]); const n = g.getAttribute('position').count; for (const s of ['aCol', 'aL']) g.setAttribute(s, new THREE.BufferAttribute(new Uint8Array(n * 4), 4, true)); this.hole = new THREE.Mesh(g, this.keep(holeMat(u))); this.group.add(this.hole); } yield;
     this.flippers = FLIPPERS.map((f, i) => { const m = add(movers.flipper(i), solid); m.position.set(f.at[0], f.lvl * DECK, f.at[1]); return m; }); const put = (l: readonly [P2, P2][], col: Rgb, face: Rgb, y = 0) => l.map(([p, q]) => { const m = add(movers.target(p, q, col, face), solid); m.position.set((p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2); m.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); return m; });
@@ -65,7 +65,7 @@ export class TableView {
   private shine(dt: number, sim: Sim, lamps: Lamps, css: (who: number) => Rgb) {
     const G = this.glints, on = lamps.on; G.reset();
     for (let i = 0; i < LAMPS.length; i++) { const l = LAMPS[i]!, v = on[i * 4]!; if (v < 0.25 || l.id.startsWith('rail') || l.id === 'apron') continue; const big = l.id.startsWith('bump'), k = big ? 0.35 * v : 0.16 * v; G.add(l.x, l.y + (big ? 660 : 40), l.z, big ? 1300 : 260 + l.l * 2.2, on[i * 4 + 1]! * k, on[i * 4 + 2]! * k, on[i * 4 + 3]! * k); }
-    for (const o of sim.balls) { if (o.held || o === this.inside) continue; const c = css(o.who), v = Math.hypot(o.vx, o.vz); if (v > 1500) { const k = Math.min(1, (v - 1500) / 7000); G.add(o.x, o.y + R, o.z, R * 0.9, c[0] * k * 0.9, c[1] * k * 0.9, c[2] * k * 0.9, 0, -o.vx, 0, -o.vz, v * 0.13 + 200); } }
+    for (const o of sim.balls) { if (o.held || o === this.inside) continue; const c = css(o.who), v = Math.hypot(o.vx, o.vz); G.add(o.x, o.y + R, o.z, 700, c[0] * 0.10, c[1] * 0.10, c[2] * 0.10); if (v > 1500) { const k = Math.min(1, (v - 1500) / 7000); G.add(o.x, o.y + R, o.z, R * 0.9, c[0] * k * 1.1, c[1] * k * 1.1, c[2] * k * 1.1, 0, -o.vx, 0, -o.vz, v * 0.17 + 250); } }
     for (const s of this.sparks) { s.t += dt; s.vy -= 5200 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; if (s.y < 10) { s.y = 10; s.vy = Math.abs(s.vy) * 0.4; } const k = Math.max(0, 1 - s.t / s.dur); G.add(s.x, s.y, s.z, s.s * 3, s.c[0] * k * 1.6, s.c[1] * k * 1.6, s.c[2] * k * 1.6); } if (this.sparks.some((s) => s.t > s.dur)) this.sparks = this.sparks.filter((s) => s.t <= s.dur);
     // People along the rails, taking pictures.
     if (Math.random() < dt * (3 + 60 * this.crowd)) { const s = Math.random() < 0.5; this.flashes.push({ x: s ? -2890 : 3440, y: 340, z: -5800 + Math.random() * 11400, t: 0 }); } this.crowd = Math.max(0.05, this.crowd - dt * 0.25); for (const f of this.flashes) { f.t += dt; const k = Math.max(0, 1 - f.t / 0.16); G.add(f.x, f.y, f.z, 320, 2.2 * k, 2.4 * k, 2.8 * k); } if (this.flashes[0] && this.flashes[0].t > 0.16) this.flashes.shift(); G.flush();

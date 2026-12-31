@@ -15,7 +15,7 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), c0 = V(), m4 = new THREE.Matrix4(), UP = V(0, 1, 0);
 const TINT: Record<number, Rgb> = { 0: [1, 1, 1], 1: [1, 0.6, 0.18], 2: [0.35, 1, 0.55], 3: [1, 0.35, 0.5], 9: [0.16, 0.1, 0.3] }, css = (who: number) => TINT[who] ?? TINT[0]!;
 /** Where whoever is playing looks from, table axes, and at what. */
-const EYE = V(275, 9600, 10900), AIM = V(275, 300, 250), FOV = 50;
+const EYE = V(275, 7900, 11000), AIM = V(275, 200, 700), FOV = 51;
 /** Where the plunger is, for those who want to be put on it, and where the lost ones come out. */
 const KNOB = V(3075, -60, 6900), OUT = V(-1700, -830, 6500);
 interface Shot { kind: Cut | 'board'; t: number; dur: number }

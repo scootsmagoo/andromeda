@@ -245,3 +245,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 @keyframes wait { from { background-position: -70% 0, 0 0; } to { background-position: 170% 0, 0 0; } }
 .hud.dark .hud-wait { display: block; }
 .hud.dark :is(.mark, .hud-prompt, .hud-hint, .hud-flight, .hud-stick, .hud-cross, .hud-blow, .hud-gauges, .hud-strip, .mini, .compass) { visibility: hidden; }
+/* The middle of the screen is wanted (`Wonder.bare`): what people say goes to the left, and hints wait. */
+.hud.bare > :is(.hud-hint, .hud-flight) { visibility: hidden; }
+@media (min-width: 1100px) { .hud.bare .hud-bark { left: 28px; bottom: 132px; transform: none; max-width: min(340px, 24vw); } .hud.bare .hud-bark b { display: block; }
+  .hud.bare .hud-prompt { left: 28px; bottom: 34px; transform: none; justify-content: flex-start; max-width: min(360px, 25vw); } }

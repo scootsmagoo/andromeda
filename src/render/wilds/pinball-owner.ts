@@ -4,7 +4,7 @@ import { DEPTH_GLSL } from '../shaders/common';
 
 type P = [number, number, number];
 /** Joints, table axes. The head is where the player has been looking from all along. */
-const J: Record<string, P> = { head: [275, 9300, 10400], neck: [275, 7600, 10900], chest: [275, 5200, 11300], belly: [275, 1800, 11500], hips: [275, -1900, 11600], sl: [-2100, 6500, 11200], sr: [2650, 6500, 11200], el: [-4700, 3400, 9900], er: [5250, 3400, 9900], hl: [-3500, 420, 5700], hr: [4050, 420, 5700], kl: [-1300, -7200, 11300], kr: [1850, -7200, 11300], fl: [-1700, -13500, 12200], fr: [2250, -13500, 12200] };
+const J: Record<string, P> = { head: [275, 7900, 11000], neck: [275, 6500, 11300], chest: [275, 4400, 11600], belly: [275, 1400, 11700], hips: [275, -1900, 11600], sl: [-2100, 5700, 11400], sr: [2650, 5700, 11400], el: [-4700, 3400, 9900], er: [5250, 3400, 9900], hl: [-3500, 420, 5700], hr: [4050, 420, 5700], kl: [-1300, -7200, 11300], kr: [1850, -7200, 11300], fl: [-1700, -13500, 12200], fr: [2250, -13500, 12200] };
 const BONES: [string, string, number, number][] = [['neck', 'sl', 700, 26], ['neck', 'sr', 700, 26], ['sl', 'el', 620, 40], ['sr', 'er', 620, 40], ['el', 'hl', 430, 44], ['er', 'hr', 430, 44], ['neck', 'chest', 1700, 60], ['chest', 'belly', 1900, 80], ['belly', 'hips', 1500, 60], ['hips', 'kl', 900, 44], ['hips', 'kr', 900, 44], ['kl', 'fl', 620, 34], ['kr', 'fr', 620, 34]];
 interface Star { a: string; b: string; t: number; o: P; s: number; tw: number }
 

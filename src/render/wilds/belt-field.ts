@@ -71,7 +71,7 @@ export class BeltField {
   /** Kept clear of rock: the hollow one and its doorsteps. */ readonly keep: { p: THREE.Vector3; r: number }[] = [];
   private much = 0; private shades: { p: THREE.Vector3; r: number; k: number }[] = Array.from({ length: SHADES }, () => ({ p: V(), r: 0, k: 0 })); readonly loom: { p: THREE.Vector3; r: number }[] = [];
 
-  constructor(readonly w: World, readonly at: THREE.Vector3, readonly kind: BeltKind, readonly seed: number, home: THREE.Vector3) {
+  constructor(readonly w: World, readonly at: THREE.Vector3, readonly kind: BeltKind, readonly seed: number) {
     const L = LOOKS[kind], r = new Rng(seed), me = this; this.lanes = new Noise(seed ^ 0x77); this.plain = w.lean < 1 || w.quality === 'low';
     this.own.setFromEuler(new THREE.Euler(r.range(-0.5, 0.5), r.range(0, TAU), r.range(-0.6, 0.6))); this.out.copy(this.own).invert();
     this.u = rockUniforms(w, L); this.mat = rockMaterial(w.lit, this.u, this.plain); this.trash.push(this.mat);
@@ -80,13 +80,13 @@ export class BeltField {
     this.gu = { uAt: { value: V() }, uMuch: { value: 0 }, uShip: { value: new THREE.Vector4(0, 0, 0, 10) }, uClock: this.u.uClock, uShade: this.u.uShade };
     this.su = { uAt: this.gu.uAt, uShip: this.gu.uShip, uMuch: this.gu.uMuch, uRun: { value: V() }, uTint: { value: new THREE.Color(...L.dust) } };
     this.hu = { uBack: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2() }, uEye: { value: V() }, uSunL: { value: V(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uDust: { value: new THREE.Color(...L.dust) }, uWarm: { value: new THREE.Color(0.02, 0.008, 0.004) }, uCast: { value: Array.from({ length: SHADES }, () => new THREE.Vector4()) }, uMuch: { value: 1 }, uIn: { value: 0 }, uFlow: { value: (seed % 97) / 97 }, uPow: { value: 1 } };
-    const lean = this.plain ? (w.lean < 1 ? 0.45 : 0.7) : 1, still = new THREE.Group(); still.matrixAutoUpdate = false;
+    const lean = this.plain ? (w.lean < 1 ? 0.45 : 0.7) : 1;
     // These three go with the eye and not with the belt.
     class Here extends THREE.Group { override updateMatrixWorld() { this.matrixWorld.identity(); for (const c of this.children) { c.matrixWorld.identity(); } } }
     const grit = new Here(), glow = new Here(), g = gritMesh(w, L, Math.round(2000 * lean), this.gu), s = streakMesh(w, Math.round(620 * lean), this.su), h = hazeMesh(w, this.plain ? (w.lean < 1 ? 7 : 10) : w.quality === 'high' ? 20 : 15, this.hu);
     grit.add(g); glow.add(h, s); this.scene.add(grit); this.fx.add(glow); for (const m of [g, s, h]) this.trash.push(m.geometry, m.material as THREE.Material);
     this.sparkle = new Glints(420, w.pipe.depthUniforms, this.u.uClock); this.fx.add(this.sparkle.mesh); this.trash.push(this.sparkle);
-    void home; this.lay(r); this.work = this.build();
+    this.lay(r); this.work = this.build();
   }
   /** Where the big things are. */
   private lay(r: Rng) {
@@ -102,18 +102,18 @@ export class BeltField {
     for (let n = 0, i = 0; n < 820 && i < 5000; i++) {
       const s = r.range(-64e3, 64e3), u = r.gauss() * 9500, h = r.gauss() * 2700; along(s, u, h, p); if (r.next() > river(p.x / 1e3, p.y / 1e3, p.z / 1e3) * 1.6) continue; if (r.next() > 0.45 + 0.9 * this.lanes.get(p.x * 1.4e-4, p.y * 3e-4, p.z * 1.4e-4)) continue; p.applyQuaternion(this.out);
       const q = blank(), rich = r.chance(0.3); q.r = rich ? r.range(70, 165) : 75 + 360 * r.next() ** 2.4; if (this.keep.some((z) => z.p.distanceTo(p) < z.r + q.r + 300) || this.big.some((z) => Math.hypot(z.x - p.x, z.y - p.y, z.z - p.z) < z.r * 1.15 + q.r)) continue;
-      put(q, p); q.shape = q.r > 210 ? r.int(4, 7) : r.int(0, 3); turn(q, r.range(0.006, 0.05) * (120 / (q.r + 60))); q.rich = rich ? 1 : 0; q.hp = rich ? 200 + q.r * 2.2 : 1e9; q.key = 1e6 + n; this.hills.push(q); n++;
+      put(q, p); q.shape = q.r > 210 ? r.int(4, 7) : r.int(0, 3); turn(q, r.range(0.006, 0.05) * (120 / (q.r + 60))); q.rich = rich ? 1 : 0; q.hp = rich ? 110 + q.r * 1.7 : 1e9; q.key = 1e6 + n; this.hills.push(q); n++;
       const k = this.hkey(Math.floor(q.x / 3000), Math.floor(q.y / 3000), Math.floor(q.z / 3000)); const l = this.hash.get(k); if (l) l.push(q); else this.hash.set(k, [q]);
     }
   }
   private hkey(i: number, j: number, k: number) { return i + 64 + (j + 64) * 128 + (k + 64) * 16384; }
   private *build(): Generator<void> {
     const base = hash32(this.seed & 3, this.kind.charCodeAt(0), this.kind.length), c = chip(); this.trash.push(c); this.chips = new Batch(c, this.mat, 5200, 'chips'); this.scene.add(this.chips.mesh);
-    const caps = [[60, 420, 1500], [20, 90, 500]] as const, big: Generator<void, Shape>[] = [];
+    const caps = [[60, 420, 1500], [20, 90, 500]] as const;
     const add = (i: number, s: Shape, from: number) => { this.shapes[i] = s; this.trash.push(...s.lods.map((g) => ({ dispose: () => g.dispose() }))); this.batches[i] = s.lods.map((g, k) => { const b = new Batch(g, this.mat, caps[i < 4 ? 0 : 1][from + k]!, `rock${i}.${from + k}`); this.scene.add(b.mesh); return b; }); };
     for (let i = 0; i < 4; i++) add(i, yield* grow(plan(this.kind, hash32(base, i), 0), false, [0.085, 0.17, 0.4]), 0);
     for (let i = 0; i < 4; i++) { this.live[i] = new Batch(this.shapes[i]!.lods[1]!, this.mat, 90, `loose${i}`); this.scene.add(this.live[i]!.mesh); }
-    void big; const fine = this.plain ? 0.055 : 0.038;
+    const fine = this.plain ? 0.055 : 0.038;
     for (let i = 4; i < 8; i++) add(i, yield* grow(plan(this.kind, hash32(base, i), i - 3), true, [fine, 0.1, 0.26]), 0);
     this.scene.visible = this.fx.visible = true; this.ready = true;
   }
@@ -153,6 +153,11 @@ export class BeltField {
   }
   /** What will stop a ship: pebbles and small boulders do not. */
   gap(x: number, y: number, z: number, least = 20) { let g = 1e5; this.each(x, y, z, least, (q) => { const l = Math.sqrt((x - q.x) ** 2 + (y - q.y) ** 2 + (z - q.z) ** 2) - q.r * 1.5; if (l < g) g = Math.min(g, this.to(q, x, y, z)); }); return g; }
+  /** The same, but only things flying loose. */
+  looseGap(x: number, y: number, z: number) { let g = 1e5; for (const q of this.loose) if (q.solid && q.r >= 20) { const l = Math.sqrt((x - q.x) ** 2 + (y - q.y) ** 2 + (z - q.z) ** 2) - q.r * 1.5; if (l < g) g = Math.min(g, this.to(q, x, y, z)); } return g; }
+  private few: Rock[] = [];
+  /** The little ones in the cells round a point. The same list every time. */
+  solids(x: number, y: number, z: number): readonly Rock[] { const o = this.few, L = this.near, c = L.cell, i = Math.floor(x / c), j = Math.floor(y / c), k = Math.floor(z / c); o.length = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let d = -1; d < 2; d++) { const q = L.get(i + a, j + b, k + d); if (q) o.push(q); } return o; }
   private hitT = { t: Infinity, rock: null as Rock | null };
   private strike(q: Rock, o: THREE.Vector3, d: THREE.Vector3, range: number) {
     const H = this.hitT, dx = q.x - o.x, dy = q.y - o.y, dz = q.z - o.z, b = dx * d.x + dy * d.y + dz * d.z, R = q.r * (this.shapes[q.shape]?.reach ?? 1.2), c = dx * dx + dy * dy + dz * dz - R * R, e = b * b - c; if (e < 0 || (b < 0 && c > 0)) return;

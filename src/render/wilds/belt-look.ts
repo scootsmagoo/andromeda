@@ -16,7 +16,7 @@ export function rockUniforms(w: World, L: BeltLook) {
     /** What stands between here and the sun: view space, and how big. */ uShade: { value: Array.from({ length: SHADES }, () => new THREE.Vector4(0, 0, 0, 0)) },
     /** The ship's own light: where, which way, how strong; and one big fire. View space. */ uHead: { value: new THREE.Vector4() }, uHeadD: { value: new THREE.Vector3(0, 0, -1) }, uFire: { value: new THREE.Vector4(0, 0, 0, 1) }, uFireC: { value: new THREE.Color(0, 0, 0) },
     /** Holes cut in the hollow one: place and size, own axes. */ uHole: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uHoleD: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)] },
-    uHurt: { value: 0 },
+    /** How bright the lamps baked into the walls burn. */ uLampK: { value: new THREE.Color(1, 1, 1) },
   } satisfies U;
 }
 export type RockUniforms = ReturnType<typeof rockUniforms>;
@@ -26,7 +26,7 @@ uniform vec4 uShade[${SHADES}];
 float inShade(vec3 p, vec3 s) { float k = 1.0; for (int i = 0; i < ${SHADES}; i++) { vec4 o = uShade[i]; if (o.w <= 0.0) break; vec3 d = o.xyz - p; float t = dot(d, s); if (t < o.w) continue; float q = length(d - s * t); k *= 1.0 - smoothstep(1.0, 1.5, t / o.w) * (1.0 - smoothstep(o.w * 0.72, o.w * 0.98 + t * 0.012, q)); } return k; }`;
 
 /** Rock at any size, many at a time: where each is, how it tumbles and how it is doing come in per rock. `holes`: the hollow one, cut open where its tunnels come out. */
-export function rockMaterial(lit: LitUniforms, u: RockUniforms, plain: boolean, holes = false): THREE.MeshStandardMaterial {
+export function rockMaterial(lit: LitUniforms, u: { [k in keyof RockUniforms]: THREE.IUniform }, plain: boolean, holes = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: holes ? THREE.DoubleSide : THREE.FrontSide }); m.defines = { ...m.defines, PLAIN: plain ? 1 : 0, HOLES: holes ? 1 : 0 };
   patchLit(m, lit, {
     key: `belt-rock-${plain ? 1 : 0}${holes ? 1 : 0}`, uniforms: u,
@@ -37,7 +37,7 @@ export function rockMaterial(lit: LitUniforms, u: RockUniforms, plain: boolean, 
     vertBegin: `vec4 own = dot(aS.xyz, aS.xyz) > 0.5 ? tumble() : vec4(0.0, 0.0, 0.0, 1.0); float away = length((modelViewMatrix * vec4(aP.xyz, 1.0)).xyz), grown = aM.w > 0.0 ? 1.0 - smoothstep(aM.w * 0.84, aM.w, away) : 1.0;
       vP = position * aP.w; vN = normal; vI = aInfo; vLamp = aLamp; vM = aM; vR = aP.w; transformed = aP.xyz + turn(own, position) * aP.w * grown;`,
     fragPars: /* glsl */ `
-      uniform sampler2D uDetail; uniform vec3 uA, uB, uGem, uOre, uHeadD, uFireC; uniform vec4 uHead, uFire; uniform float uGloss, uClock, uHurt; varying vec3 vP, vN, vLamp; varying vec2 vI; flat varying vec4 vM, vQ; flat varying float vR;
+      uniform sampler2D uDetail; uniform vec3 uA, uB, uGem, uOre, uHeadD, uFireC; uniform vec4 uHead, uFire; uniform vec3 uLampK; uniform float uGloss, uClock; varying vec3 vP, vN, vLamp; varying vec2 vI; flat varying vec4 vM, vQ; flat varying float vR;
       ${SHADE_GLSL}
       #if HOLES
       uniform vec4 uHole[2]; uniform vec3 uHoleD[2];
@@ -66,13 +66,13 @@ export function rockMaterial(lit: LitUniforms, u: RockUniforms, plain: boolean, 
         vec3 c = mix(uA, uB, smoothstep(0.36, 0.62, big + (h - 0.5) * 0.45)); c *= 0.45 + 1.1 * h; c *= 0.78 + 0.44 * fract(vM.x * 7.31);
         c = mix(c * 0.75, c * 1.18 + uA * 0.05, ao); c = mix(c, uGem * (0.5 + 0.7 * h), gGem);
         // Seams run where the big grain is neither high nor low; cracks, along finer ones.
-        float seam = 1.0 - smoothstep(0.0, 0.03 + 0.05 * vM.z, abs(big - 0.5 + (h - 0.5) * 0.06)), split = 1.0 - smoothstep(0.0, 0.012 + 0.1 * vM.z, abs(n1.w - 0.5)); gLine = seam;
+        float thin = abs(big - 0.5 + (h - 0.5) * 0.05) / (0.05 + 1.6 * length(n2.xyz)), seam = 1.0 - smoothstep(0.0, 0.055 + 0.1 * vM.z, thin), split = 1.0 - smoothstep(0.0, 0.03 + 0.16 * vM.z, abs(n1.w - 0.5) / (0.06 + 1.6 * length(n1.xyz))); gLine = seam;
         float beat = 0.72 + 0.28 * sin(uClock * 1.7 + vM.x * 40.0), on = vM.y * (0.35 + 0.65 * beat);
         gGlow = uOre * (seam * on * 1.5 + (seam * 5.0 + split * 2.5) * vM.z * vM.z + vM.y * 0.035) + uGem * gGem * 0.5 * (0.4 + h);
         c *= 1.0 - 0.75 * seam * min(1.0, vM.y + vM.z);
         diffuseColor.rgb = c * mix(0.55, 1.0, ao);
         vec3 away = -vViewPosition - uHead.xyz; float r = length(away), cone = smoothstep(0.86, 0.985, dot(away / max(r, 0.1), uHeadD)), facing = 0.35 + 0.65 * max(0.0, dot(normalize(vNormal), -away / max(r, 0.1)));
-        gGlow += diffuseColor.rgb * (vLamp + vec3(1.0, 0.95, 0.85) * uHead.w * cone * facing / (1.0 + r * r * 0.00006));
+        gGlow += diffuseColor.rgb * (vLamp * uLampK + vec3(1.0, 0.95, 0.85) * uHead.w * cone * facing / (1.0 + r * r * 0.00006));
         vec3 to = uFire.xyz + vViewPosition; float d = length(to); gGlow += diffuseColor.rgb * uFireC * (0.3 + 0.7 * max(0.0, dot(normalize(vNormal), to / max(d, 0.1)))) / (1.0 + (d * d) / (uFire.w * uFire.w));
       }`,
     normal: '{ vec3 ln = normalize(normalize(vN) - gBump * mix(1.15, 0.12, gGem)); normal = normalize(mat3(viewMatrix) * turn(vQ, ln)); }',
@@ -142,7 +142,7 @@ export function hazeMesh(w: World, steps: number, u: Record<string, THREE.IUnifo
             if (t1 > t0) {
               float mu = dot(dir, uSunL), hg = 0.34 + 0.24 / pow(max(1.42 - 1.3 * mu, 0.05), 1.25), j = ign(gl_FragCoord.xy), k = uPow, was = t0, gone = 0.0; vec3 sum = vec3(0.0);
               for (int i = 0; i < STEPS + int(uNil); i++) {
-                float f = (float(i) + 1.0) / float(STEPS), t = t0 + (t1 - t0) * pow(f, k), at = mix(was, t, j), dt = t - was; was = t;
+                float f = (float(i) + 1.0) / float(STEPS), t = t0 + (t1 - t0) * pow(f, k), at = mix(was, t, 0.2 + 0.6 * j), dt = t - was; was = t;
                 vec3 p = uEye + dir * at, q; float m = river(p, q); if (m < 0.004) continue;
                 vec4 n = textureLod(uVol, vec3(q.x * 0.045, q.y * 0.12, q.z * 0.016 + uFlow), 0.0), n2 = textureLod(uVol, q * vec3(0.21, 0.4, 0.13), 0.0); m *= 0.12 + 1.9 * smoothstep(0.34, 0.78, n.r * 0.72 + n2.r * 0.28);
                 float lit = 1.0; for (int s = 0; s < ${SHADES}; s++) { vec4 c = uCast[s]; if (c.w <= 0.0) break; vec3 e = c.xyz - p; float a = dot(e, uSunL); if (a < 0.0) continue; lit *= 1.0 - smoothstep(0.0, 0.6, a / c.w) * (1.0 - smoothstep(c.w * 0.78, c.w * 1.06 + a * 0.012, length(e - uSunL * a))); }
@@ -158,4 +158,16 @@ export function hazeMesh(w: World, steps: number, u: Record<string, THREE.IUnifo
       }`,
   });
   const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = -2; return q;
+}
+
+/** What is coming up behind: a plug of fire as wide as the tunnel. Drawn over the picture. */
+export function blazeMesh(w: World, u: { uClock: THREE.IUniform; uHot: THREE.IUniform }): THREE.Mesh {
+  const m = new THREE.ShaderMaterial({
+    ...OVER, side: THREE.DoubleSide, uniforms: { ...w.pipe.depthUniforms, uVol: { value: w.tex.volume }, ...u },
+    vertexShader: 'varying vec3 vP, vV; void main() { vP = position; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; gl_Position = projectionMatrix * v; }',
+    fragmentShader: /* glsl */ `varying vec3 vP, vV; uniform highp sampler3D uVol; uniform float uClock, uHot; uniform vec2 uRes; ${DEPTH_GLSL}
+      void main() { float room = viewDepth(gl_FragCoord.xy / uRes) + vV.z; if (room < 0.0) discard; vec3 q = vP * 0.55 + vec3(0.0, 0.0, uClock * 0.35); float n = textureLod(uVol, q, 0.0).r * 0.6 + textureLod(uVol, q * 2.7 + uClock * 0.1, 0.0).g * 0.4, h = smoothstep(0.25, 0.85, n + 0.12);
+        vec3 c = vec3(1.0, 0.16, 0.02) * smoothstep(0.1, 0.5, h) * 1.6 + vec3(1.0, 0.45, 0.08) * smoothstep(0.35, 0.8, h) * 3.0 + vec3(1.0, 0.8, 0.45) * smoothstep(0.75, 1.1, h) * 5.0; float a = smoothstep(0.0, 60.0, room) * uHot; gl_FragColor = vec4(c * a, a * 0.85); }`,
+  });
+  const q = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), m); q.frustumCulled = false; q.visible = false; q.renderOrder = 2; return q;
 }

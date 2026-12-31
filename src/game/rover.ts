@@ -235,9 +235,8 @@ export class Rover implements Layer, Mount {
   acts(feet: V3): Act[] {
     const c = this.c, s = this.save, list: Act[] = this.races.acts(c, s), S = this.sim, near = this.fromShip() < c.craft.radius + 9;
     if (this.mode === 'in' && near && c.walker && !c.walker.swimming) {
-      const door = c.walker.on.toLocal(V().copy(c.craft.door).applyQuaternion(c.craft.quat).add(c.craft.pos), V()), d = door.distanceTo(feet);
-      // Beside the ship, but not in the way of getting into it.
-      if (d > 7) list.push(s.hull <= 0 ? this.rebuild(feet) : { key: 'rover-out', pos: feet.clone(), reach: 3, label: 'Roll out the rover', do: () => this.call() });
+      // E is for getting into the ship, from anywhere beside it. The rover comes out with L, and is rebuilt where it rolls out: on the side away from the door.
+      if (s.hull <= 0) { const k = c.craft, at = c.walker.on.toLocal(V((k.door.x > 0 ? -1 : 1) * (k.radius * 0.4 + 4.2), -k.clear, 0).applyQuaternion(k.quat).add(k.pos), V()); list.push({ ...this.rebuild(at), reach: 3.5 }); }
     }
     if (this.mode !== 'out' || S.pos.distanceTo(feet) > 6 || S.vel.length() > 2) return list;
     const at = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(S.quat).add(S.pos), door = [at(-1.2, -0.5, -0.5), at(1.2, -0.5, -0.5)].sort((p, r) => p.distanceTo(feet) - r.distanceTo(feet))[0]!, rear = at(0, -0.5, 2.7), nose = at(0, -0.5, -2.6);
@@ -261,7 +260,7 @@ export class Rover implements Layer, Mount {
   private nextPaint() { const g = golds(this.save); for (let i = 1; i <= PAINTS.length; i++) { const p = PAINTS[(this.save.paint + i) % PAINTS.length]!; if ((p.golds ?? 0) <= g) return p; } return PAINTS[0]!; }
   private paint() { const p = this.nextPaint(); this.save.paint = PAINTS.indexOf(p); this.c.audio.whoosh(0.3); this.c.say(`Painted ${p.name.toLowerCase()}`, ''); this.c.deals.earn(0); }
   private unload() { const s = this.save, x = s.rack.pop(), S = this.sim; if (!x) return; const p = V().copy(RACK).setZ(2.75).applyQuaternion(S.quat).add(S.pos); this.c.touch.loose.toss(x.kind, p, S.X(2, V()).multiplyScalar(1.4).addScaledVector(S.up(a), 0.8), { seed: x.seed, tier: x.tier, table: x.table as Table | undefined }); this.c.audio.rap('metal', 1, 4); this.c.deals.earn(0); }
-  prompts(): [string, string][] { if (this.driven) return this.seated(); const c = this.c, w = c.walker; if (!w || w.swimming || w.on.body !== this.body || !c.free) return []; const d = this.mode === 'out' ? this.sim.pos.distanceTo(w.pos) : Infinity; return (this.mode === 'in' && this.fromShip() > c.craft.radius + 9) || (this.mode === 'out' && d > 60) ? [['L', this.mode === 'in' ? 'Call the rover' : 'Fetch the rover']] : []; }
+  prompts(): [string, string][] { if (this.driven) return this.seated(); const c = this.c, w = c.walker; if (!w || w.swimming || w.on.body !== this.body || !c.free) return []; const d = this.mode === 'out' ? this.sim.pos.distanceTo(w.pos) : Infinity; return this.mode === 'in' ? (this.save.hull > 0 || this.fromShip() > c.craft.radius + 9 ? [['L', this.fromShip() > c.craft.radius + 22 ? 'Call the rover' : 'Roll out the rover']] : []) : this.mode === 'out' && d > 60 ? [['L', 'Fetch the rover']] : []; }
   sights(feet: V3): Sight[] {
     const list = this.races.sights(this.driven ? this.sim.pos : feet); if (this.mode !== 'out' || this.driven) return list;
     const d = this.sim.pos.distanceTo(feet); if (d > 14) list.push({ key: 'rover', pos: V().copy(this.sim.pos).addScaledVector(this.sim.up(a), 2.4), label: this.save.hull <= 0 ? 'Rover wreck' : 'Rover', sub: d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, edge: d < 400 });

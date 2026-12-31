@@ -55,7 +55,7 @@ export interface Scene {
   feet: THREE.Vector3 | null;
   folk: readonly Folk[];
   /** Ships on the ground and other big things: a box by its middle, side, up, front and half sizes, planet axes. */
-  blocks: (add: (pos: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3, hx: number, y0: number, y1: number, hz: number) => void) => void;
+  blocks: (add: (pos: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3, hx: number, y0: number, y1: number, hz: number, /** Only a wall to things on the road. Feet have a better outline of it to go by. */ wheels?: boolean) => void) => void;
   audio: Audio | null;
 }
 const EMPTY: Scene = { feet: null, folk: [], blocks: () => {}, audio: null };
@@ -269,17 +269,19 @@ export class Pileup {
 
   /** How many of them are not part of a station. */
   private lent = 0;
+  /** Those that only stop cars: a parked ship is a plain box to a car, and to somebody on foot it has legs, a ramp and room underneath (solids.ts). */
+  private readonly wheels = new Set<Solid>();
   /** Ships, stalls and the elevated line, once in a while. */
   private surround(at: THREE.Vector3, here: THREE.Vector3, dt: number, s: Scene) {
     this.extraAge += dt;
     if (this.extraAge < 0.7 && this.extraAt.distanceToSquared(at) < 18 * 18) return;
-    this.extraAge = 0; this.extraAt.copy(at); this.extra.length = 0;
-    const add = (pos: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3, hx: number, y0: number, y1: number, hz: number) => {
+    this.extraAge = 0; this.extraAt.copy(at); this.extra.length = 0; this.wheels.clear();
+    const add = (pos: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3, hx: number, y0: number, y1: number, hz: number, wheels = false) => {
       const p = this.patch.to(pos, v0);
       if (Math.hypot(p.x - here.x, p.z - here.z) > 80 + hx + hz) return;
       const e = this.patch.dir(side, new THREE.Vector3()), f = this.patch.dir(fwd, new THREE.Vector3()), l = Math.hypot(e.x, e.z) || 1, k = Math.hypot(f.x, f.z) || 1, o = outline(4, hx, hz), pts = new Float64Array(8), flip = e.x * f.z - e.z * f.x < 0;
       for (let i = 0; i < 4; i++) { const j = flip ? 3 - i : i; pts[i * 2] = (e.x / l) * o[j * 2]! + (f.x / k) * o[j * 2 + 1]!; pts[i * 2 + 1] = (e.z / l) * o[j * 2]! + (f.z / k) * o[j * 2 + 1]!; }
-      this.extra.push(solid(p.x, p.z, p.y + y0, p.y + y1, pts));
+      const it = solid(p.x, p.z, p.y + y0, p.y + y1, pts); this.extra.push(it); if (wheels) this.wheels.add(it);
     };
     s.blocks(add);
     this.lent = this.extra.length;
@@ -623,7 +625,7 @@ export class Pileup {
     }
     // Nor are steps a wall to somebody on foot.
     for (let i = 0; i < this.lent; i++) {
-      const s = this.extra[i]!;
+      const s = this.extra[i]!; if (this.wheels.has(s)) continue;
       if (s.y1 < y + 0.5 || s.y0 > y + 1.8 || (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + r) ** 2) continue;
       box.x = s.x; box.z = s.z; box.n = 4; box.hull.set(s.pts);
       if (inside(box, x, z, r, way)) { x += way.nx * way.d; z += way.nz * way.d; }

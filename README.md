@@ -71,7 +71,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | Fly near | Take aboard a canister from a wreck | Hold left mouse | No weapon out: cut ore |
 | | | Tab | Your pack: use, make, improve |
 | | | J | Patch yourself up |
-| | | L | Call the rover. In it: W, S, A, D drive, Shift rushes, Space jumps, C is the handbrake, left mouse uses the roof tool and Q changes it, X winches, G sounds the horn, R rights it, V changes the view, H does the lights, E gets out |
+| | | L | Call the rover, or roll it out of the ship you are standing by. In it: W, S, A, D drive, Shift rushes, Space jumps, C is the handbrake, left mouse uses the roof tool and Q changes it, X winches, G sounds the horn, R rights it, V changes the view, H does the lights, E gets out |
 | | | Y, in a battle | Pick a side, then radio for help |
 | | | Y | Whistle for your beasts. Beside one, tell it to wait or to come along |
 | | | E at a beast | Get on, if it lets you. A and D lean while it makes up its mind. Then W and S, the mouse to turn, Shift to gallop, Space to jump. With wings, Space climbs and C dives |

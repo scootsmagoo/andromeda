@@ -42,7 +42,7 @@ export function belong<T extends THREE.MeshStandardMaterial>(m: T, g: Gloom, ins
         c = uDim * uWound * smoothstep(25000.0, 15000.0, r) * (0.75 + 0.35 * w.y) + uWarm * (0.42 + 0.58 * dot(w, -p / r)) * smoothstep(300.0, 700.0, r + 200.0) / (1.0 + r * r / 9.0e6);
         vec3 d = p - uBeamP; float l = max(length(d), 1.0); d /= l; c += vec3(1.0, 0.95, 0.86) * uBeamK * smoothstep(0.86, 0.985, dot(d, uBeamD)) * max(-dot(d, w), 0.0) / (1.0 + l * l / 2.6e5) * smoothstep(20.0, 90.0, l);
         d = p - uFlashP.xyz; l = max(length(d), 1.0); c += uFlashC * (0.35 + 0.65 * max(-dot(d / l, w), 0.0)) / (1.0 + l * l / (uFlashP.w * uFlashP.w));
-        float g = (r - uWave.x) / 1300.0; c += glad(r / 9000.0) * uWave.y * exp(-g * g) * 9.0;
+        float g = (r - uWave.x) / 1300.0; c += glad(r / 9000.0) * uWave.y * exp(-g * g) * 4.0;
         return skyOut(vp, n) + c;
       }
       vec3 skyOut(vec3 vp, vec3 n) {`);
@@ -65,13 +65,13 @@ export const CUTTLE = /* glsl */ `
     vec3 rage = mix(vec3(0.03, 0.004, 0.012), vec3(0.72, 0.035, 0.022), band * (0.5 + 0.5 * n1.r) + 0.12); c = mix(c, rage, mood.x);
     c = mix(c, vec3(0.5, 0.27, 0.28) * (0.8 + 0.4 * n1.r), belly * 0.7 * (1.0 - 0.4 * mood.x));
     c = mix(c, vec3(0.62, 0.58, 0.63) * (0.75 + 0.35 * n1.r) * (1.0 - 0.35 * spot), mood.y);
-    vec3 g = glad(s / (15000.0 * big) - uT * 0.05 + n0.r * 0.3 + seed * 0.2); c = mix(c, g * vec3(0.6, 0.5, 0.5) * (0.35 + 0.65 * patchy), mood.z * 0.8);
+    vec3 g = glad(length(vNP) / 22000.0 + s / (90000.0 * big) - uT * 0.05 + n0.r * 0.22 + seed * 0.08); c = mix(c, g * vec3(0.6, 0.5, 0.5) * (0.35 + 0.65 * patchy), mood.z * 0.8);
     c = mix(c, vec3(0.95, 0.9, 0.85), clamp(mood.w, 0.0, 1.0) * 0.75 * band);
     // Nerves under it, with light going down them.
     float vein = 1.0 - smoothstep(0.0, 0.022, abs(n0.b * 0.62 + n1.b * 0.38 - 0.5)), fine = 1.0 - smoothstep(0.0, 0.02, abs(n1.g * 0.6 + n2.b * 0.4 - 0.5)), k = fract(s / (7000.0 * big) + uT * 0.11 * uInward + seed), run = exp(-9.0 * k) + exp(-60.0 * (1.0 - k));
     vec3 hot = mix(uNerve, vec3(1.0, 0.09, 0.04), mood.x); hot = mix(hot, g * 1.4, mood.z); hot = mix(hot, vec3(0.5, 0.6, 0.8), mood.y * 0.8);
     sGlow = hot * (vein * (0.05 + 2.1 * run) + fine * (0.02 + 0.3 * run)) * uNerveK * (1.0 - 0.75 * mood.y) * (1.0 + 1.5 * mood.x);
-    sGlow += vec3(1.0, 0.05, 0.02) * mood.x * band * 0.5 * (1.0 - spot) + g * mood.z * (0.22 + 0.7 * band) * (1.0 - 0.6 * spot);
+    sGlow += vec3(1.0, 0.05, 0.02) * mood.x * band * 0.5 * (1.0 - spot) + g * mood.z * (0.4 + 0.45 * band) * (1.0 - 0.5 * spot);
     // Just before a blow the light runs out to the end of it, and goes white.
     float rush = smoothstep(0.35, 1.0, sin(s / (210.0 * big) - uT * 21.0)); sGlow += mix(vec3(1.0, 0.24, 0.08), vec3(1.0, 0.8, 0.6), lit) * lit * (0.1 + 1.7 * rush) * (0.4 + 0.6 * patchy);
     sGlow += vec3(1.0, 0.75, 0.6) * mood.w * (0.06 + 0.8 * band * (1.0 - spot) * patchy);

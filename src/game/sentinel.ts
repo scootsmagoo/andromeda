@@ -65,6 +65,7 @@ export class Sentinel implements Quarry, Target {
   }
   get dead() { return this.state === 'dead'; }
   get awake() { return this.state !== 'sleep' && this.state !== 'dead' && this.state !== 'dying'; }
+  get foe() { return this.awake; }
   /** Winding up or worn out: the moment for the eye. */
   get open() { return this.state === 'tell' || this.state === 'rest' || this.state === 'stun'; }
   private get scale() { return this.B.scale; }

@@ -64,7 +64,7 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | N | Places: everything there is to visit, the nearest of any kind, and two ways to be taken there. Arrows move, Enter goes, / searches | B | Your contracts, bounties and cargo (works in the ship too) |
 | X | Throw illegal cargo overboard | 0 to 9, wheel | Change weapon, on foot or in the ship; numbers answer somebody |
 | L | Land, dock with a station or a stopped ship, take off. Hold it beside any ship that refuses you, fighters and ships in dock included, to force the airlock | V | First or third person |
-| V | Cockpit or chase view | G | Wave |
+| V | First or third person: on foot, in the ship, at a helm and in vehicles. Remembered | G | Wave |
 | G | Hail a station or ship | U | Hide the display |
 | K | Get up and walk about the ship | K | Into the ship by its airlock |
 | Y, middle mouse | Flares, for a missile that is after you | X | Pick up something loose, or put it down. Hold left mouse to throw it |

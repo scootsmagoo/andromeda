@@ -46,7 +46,8 @@ export default async (page, shot, base, args) => {
   }
   if (want('fight')) {
     const f = await go('fight', async () => { await arm('carbine'); const log = []; for (let i = 0; i < 9; i++) { G.armed.kit.hull = 100; const foe = () => { const A = BF().arena, o = [...BF().foes].filter(([, t]) => !t.dead).map(([g]) => g).sort((a, b) => a.pos.distanceTo(BF().at) - b.pos.distanceTo(BF().at))[0]; return o && A.outTo(o.pos.clone().setY(o.pos.y + 1.1), new V()); }; await shoot(foe, 5); G.armed.kit.mags.carbine = 40; log.push(tally()); } return log.map((t) => JSON.stringify([t.left, t.hold, t.n, t.foes, t.pals, t.merit, t.hull])); });
-    ok('some of them go down', f?.length === 9); await look('fighting'); await go('state', () => ({ ...tally(), toasts: toasts() }));
+    ok('some of them go down', f?.length === 9); await look('fighting');
+    await go('over the shoulder', async () => { G.save.third = G.walker.third = true; await run(0.8); const A = BF().arena, near = () => [...BF().foes].filter(([g]) => g.state !== 'down').map(([g]) => A.outTo(g.pos.clone().setY(g.pos.y + 1.1), new V())).sort((p, q) => p.distanceTo(G.walker.pos) - q.distanceTo(G.walker.pos))[0] ?? null; await until(near, 20); await shoot(() => { G.armed.kit.hull = 100; return near(); }, 1.4); return [G.walker.outside, !!near()]; }); await look('fighting-third'); await go('state', () => ({ ...tally(), toasts: toasts() }));
   }
   if (want('support')) {
     const e = await go('enlist', async () => { await tap('KeyY'); const l = lines(); await choose(/Enlist/); G.war.w.merit[G.war.w.side] = 8000; await tap('KeyY'); const m = lines(); await tap('Escape'); return { l, m, side: G.war.w.side, rank: G.war.rank }; }); ok('enlisted', e?.rank === 7);

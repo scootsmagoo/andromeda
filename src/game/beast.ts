@@ -379,7 +379,7 @@ export class Pet implements Mount {
     if (!this.wing || this.high < 5 || this.sure > 0) return null;
     this.sure = 2.5; return `You are ${Math.round(this.high)} m up. Press E again to jump off`;
   }
-  view() { this.third = !this.third; }
+  view(out = !this.third) { return (this.third = out); }
   fov() { return 64 + 13 * smoothstep(0.45, 1, this.wing ? this.speed / 48 : this.v / this.paces.gallop * 0.9); }
   camera(pos: V3, quat: THREE.Quaternion, on: Footing, dt: number) {
     up.copy(this.pos).normalize(); side.crossVectors(up, this.look).normalize();

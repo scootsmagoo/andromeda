@@ -174,7 +174,7 @@ export class Bystanders implements Quarry {
   private person(f: Folk): Mark {
     const m = this.mark(f, (x) => this.hurt(f, m, x));
     this.arena!.inTo(this.part(f, 0.4, a), m.mid);
-    m.dead = !!f.hit && f.hit.harm >= 60;
+    m.dead = !!f.hit && f.hit.harm >= 60; m.soul = true;
     return m;
   }
   private car(k: Car): Mark {
@@ -207,6 +207,7 @@ export class Bystanders implements Quarry {
       if (w.down && !m.dead && this.mess && x.how !== 'cold' && x.how !== 'fire') { const M = this.mess, s = Math.min(w.size, 4); M.T.chunks(M.axes.inTo(at, a).clone(), M.axes.inDir(dir, b).clone(), Math.round(6 + 7 * s), 0.8 + 0.2 * s, life.blood, 0.9 + 0.35 * s); }
       if (w.down && !m.dead) { m.dead = true; this.h.onGame(w.name, w.size); }
     };
+    m.foe = life.hunters.some((q) => q.w === who); m.soul = true;
     this.arena!.inTo(p, m.mid); m.r = r;
     return m;
   }
@@ -285,7 +286,7 @@ export class Bystanders implements Quarry {
   /** One of the ranks, turned from the footing's axes into the fight's. */
   private soldier(t: Target): Target {
     const A = this.arena!;
-    return { key: t.key, mid: A.inTo(t.mid, V()), r: t.r, dead: t.dead, blow: (x) => t.blow({ ...x, at: A.outTo(x.at, V()), dir: A.outDir(x.dir, V()) }) };
+    return { key: t.key, mid: A.inTo(t.mid, V()), r: t.r, dead: t.dead, foe: t.foe, soul: t.soul, blow: (x) => t.blow({ ...x, at: A.outTo(x.at, V()), dir: A.outDir(x.dir, V()) }) };
   }
   near(at: V3, r: number, out: Target[]) {
     const A = this.arena;

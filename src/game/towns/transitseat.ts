@@ -29,7 +29,7 @@ export class Seat implements Mount {
     else { this.at(0, 2.2, 0, a); let r = 17; for (; r > 4; r -= 1.5) if (!on.blocked(this.far.copy(a).addScaledVector(f, -r).addScaledVector(u, r * 0.2))) break; pos.copy(a).addScaledVector(f, -r).addScaledVector(u, r * 0.2); f.copy(a).sub(pos).normalize(); }
     lookQuat(f, u, quat); pos.applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat);
   }
-  view() { this.out = !this.out; }
+  view(out?: boolean) { if (out === undefined) this.out = !this.out; }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {
     this.at(this.spot.x, 0, this.spot.z, pos).applyQuaternion(on.quat).add(on.pos); lookQuat(f.copy(this.car.side).multiplyScalar(this.spot.dx), this.car.up, quat); quat.premultiply(on.quat);
     pose.sit = 1; pose.speed = 0; pose.grounded = true; pose.strafe = 0; pose.armed = false; pose.lookYaw = 0; pose.lookPitch = 0; return this.out;

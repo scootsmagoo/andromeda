@@ -23,7 +23,7 @@ export interface Mount {
   /** From where to look, system space. Never from under the ground. */
   camera(pos: V3, quat: THREE.Quaternion, on: Footing, dt: number): void;
   fov?(): number;
-  /** V. */ view?(): void;
+  /** V: from outside or from the seat. Told which, it does that. Says whether it is now from outside. */ view?(out?: boolean): boolean | void;
   /** Puts the rider in the seat, system space, and sets how they sit. False if they cannot be seen in there. */
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing): boolean;
   /** Where the feet go on getting off, planet axes. */

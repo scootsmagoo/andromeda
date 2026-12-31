@@ -28,6 +28,14 @@ export class Armed {
   /** Fades: a hit on somebody, and one taken. */
   hit = 0;
   hitKind: HitKind = 'body';
+  /** That was the last of them. */
+  hitDown = false;
+  /** Where the last few blows came from, footing axes, fading. */
+  private blows: { dir: THREE.Vector3; k: number; shield: boolean }[] = [];
+  /** Who was last hit, so that how they are doing stays up a moment after the sights have left them. */
+  private lately: { g: Guard; t: number } | null = null;
+  /** View thrown up by recoil and not yet come down again, radians. */
+  private owed = 0;
   hurt = 0;
   onFire: () => void = () => {};
   /** It has got on the player: 0 to 1, and what colour. */
@@ -38,7 +46,7 @@ export class Armed {
   others: Bystanders | null = null;
   /** Seconds left of the world holding its breath, and of it moving slowly. */
   private stop = 0; private slow = 0;
-  private drum = 0;
+  private drum = 0; private hitFor = 9;
   private walker: Walker | null = null;
   private first: FirstArms | null = null;
   private ground: GroundArena | null = null;
@@ -92,8 +100,10 @@ export class Armed {
     f.onHit = (kind, killed, who) => {
       if (kind === 'wall') return;
       this.hit = 1;
-      this.hitKind = kind;
-      this.audio.strike(killed);
+      // In a burst of pellets or a string of shots the best news stays up.
+      this.hitDown = killed || (this.hitDown && this.hitFor < 0.12); this.hitKind = kind; this.hitFor = 0;
+      if (who) this.lately = { g: who, t: 1.4 };
+      this.audio.strike(killed, kind);
       if (kind !== 'shield') this.audio.splat(killed ? 0.9 : 0.4);
       if (who && kind !== 'shield' && Tracers.gore) {
         const d = who.pos.distanceTo(this.saw.feet);
@@ -111,7 +121,8 @@ export class Armed {
     f.onShatter = (pos) => { this.audio.glass(near(pos)); this.stop = Math.max(this.stop, 0.05); };
     f.onBoom = (pos, size) => { this.audio.boom(9 + 16 * size, near(pos)); this.shake = Math.min(1.6, this.shake + size * 0.9 * near(pos) ** 2); };
     f.onFling = (v, hard) => this.throwMe(v, hard);
-    f.onHurt = () => {
+    f.onHurt = (damage, dir) => {
+      this.struck(V().copy(dir).applyQuaternion(f.frame.quat).applyQuaternion(this.walker?.on.quat.clone().invert() ?? new THREE.Quaternion()), damage);
       this.hurt = Math.min(1, this.hurt + 0.5);
       this.audio.hit(this.kit.shield > 0);
     };
@@ -165,19 +176,23 @@ export class Armed {
     if (this.others) this.others.arena = null;
     this.stop = this.slow = this.shake = 0;
     this.audio.whirr(0, 0, 0);
-    this.hurt = this.hit = 0;
+    this.hurt = this.hit = this.owed = 0; this.lately = null; this.blows.length = 0;
     this.android.hold(null);
     if (this.first) this.first.visible = false;
   }
 
   /** Keys. `free` is false while something else has the player's attention. Returns true if R was meant for the magazine. */
-  keys(i: Input, w: Walker, free: boolean): boolean {
+  keys(i: Input, w: Walker, free: boolean, dt = 1 / 60): boolean {
     const f = this.fight;
     if (!this.drawn || !f || !free) return false;
     this.kit.owned.forEach((id, n) => { if (n < 10 && i.pressed(`Digit${(n + 1) % 10}`, `Numpad${(n + 1) % 10}`)) this.hold(id); });
     if (i.wheel) { f.cycle(Math.sign(i.wheel)); this.store(); }
     const j = f.takeRecoil();
-    w.jolt(j.pitch, j.yaw);
+    // The muzzle climbs and comes most of the way back by itself. Pulling it down by hand counts towards that.
+    if (j.pitch) this.owed = Math.min(0.16, this.owed + j.pitch * 0.72);
+    const back = this.owed * (1 - Math.exp(-dt * 9));
+    this.owed = Math.max(0, this.owed - back - Math.max(0, i.dy) * 0.0021);
+    w.jolt(j.pitch - back, j.yaw);
     this.pressed ||= i.pressed('Mouse0', 'KeyZ');
     if (i.pressed('KeyR')) f.startReload();
     return true;
@@ -187,7 +202,11 @@ export class Armed {
   update(dt: number, time: number, i: Input, w: Walker, cam: THREE.Vector3, camQuat: THREE.Quaternion, free: boolean) {
     if (w.pose.cut) this.first ??= new FirstArms(this.world);
     const f = this.fight, a = this.android, F = this.first, p: AndroidPose = w.pose;
-    this.hit = Math.max(0, this.hit - dt * 5);
+    this.hit = Math.max(0, this.hit - dt * (this.hitDown ? 2.6 : 5)); this.hitFor += dt;
+    if (this.hit === 0) this.hitDown = false;
+    if (this.lately && (this.lately.t -= dt) < 0) this.lately = null;
+    for (const b of this.blows) b.k -= dt * 0.9;
+    this.blows = this.blows.filter((b) => b.k > 0);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     this.walker = w;
     const suit = this.purse().suit;
@@ -255,4 +274,22 @@ export class Armed {
     return { name: a.name, rounds: k.rounds(), mag: a.mag };
   }
   mark(): Guard | null { return this.fight?.marked ?? null; }
+  /** Shield and hull of whoever is in the sights, or was until a moment ago: 0 to 1. Null for nobody, and for those with nothing left to lose. */
+  sized(): { shield: number; hull: number } | null {
+    const g = this.mark() ?? this.lately?.g;
+    return g && g.state !== 'down' && g.state !== 'surrender' && g.state !== 'calm' ? { shield: g.shieldMax ? g.shield / g.shieldMax : 0, hull: Math.max(0, g.hull / g.hullMax) } : null;
+  }
+  /** Something hurt, and it came from `dir`, footing axes. */
+  struck(dir: THREE.Vector3, damage: number) {
+    if (dir.lengthSq() < 1e-6 || damage <= 0) return;
+    const d = dir.clone().normalize(), old = this.blows.find((b) => b.dir.dot(d) > 0.9), shield = this.kit.shield > 0;
+    if (old) { old.dir.copy(d); old.k = 1; old.shield = shield; } else { this.blows.unshift({ dir: d, k: 1, shield }); this.blows.length = Math.min(4, this.blows.length); }
+  }
+  /** The same, as degrees round the crosshair: 0 is in front, 90 on the right. */
+  from(cam: THREE.Quaternion, on: THREE.Quaternion): { deg: number; k: number; shield: boolean }[] {
+    if (!this.blows.length) return [];
+    const q = on.clone().invert().multiply(cam), f = V().set(0, 0, -1).applyQuaternion(q), r = V().set(1, 0, 0).applyQuaternion(q), u = V().copy(r).cross(f);
+    // Looking down, what is in front is at the top of the picture.
+    return this.blows.map((b) => ({ deg: (Math.atan2(b.dir.dot(r), b.dir.dot(f) + b.dir.dot(u)) * 180) / Math.PI, k: b.k, shield: b.shield }));
+  }
 }

@@ -247,6 +247,10 @@ export interface FightInput {
   /** Something else has the player's hands: no shooting. */
   busy?: boolean;
 }
+/** Where a shot would land: `g` if it is one of the guards, and how far along the look. */
+interface Aim { g: Guard | null; at: V3; l: number }
+/** Metres a second of the breacher's shells. */
+const SHELL = 48;
 export interface FightOptions {
   /** 0.5 gentle to 2 unreasonable. */
   difficulty?: number; seed?: number; kit?: Kit; view?: FightView | null; frame?: Frame;
@@ -293,7 +297,7 @@ type PalCue = keyof typeof PALS;
 const LEASH = 8.5;
 
 /** What a crew’s shots are worth beside the same gun in Claude’s hands, at even odds. The difficulty bends it. */
-const SOFT = 1.12;
+const SOFT = 1.34;
 const TALL = 1.72, LOW = 1.02, THICK = 0.33;
 const RUN = 4.3, STROLL = 1.25;
 
@@ -608,7 +612,7 @@ export class Firefight {
     this.reload = 0;
     this.bloom = 0;
     this.charge = this.spin = 0;
-    this.swapT = 0.5;
+    this.swapT = 0.36;
   }
   /** Next or previous of what is owned. */
   cycle(step: number) {
@@ -704,22 +708,27 @@ export class Firefight {
     this.swapT -= dt;
     this.bloom *= Math.exp(-dt * 5);
     if (inp.swap !== undefined) this.swap(inp.swap);
-    if (!a) { this.ads = 0; this.marked = null; this.spread = 0; return; }
+    if (!a) { this.ads = 0; this.marked = null; this.over = null; this.spread = 0; return; }
     if (inp.reload) this.startReload();
     if (this.reload > 0) {
       this.reload += dt / a.reload;
       if (this.reload >= 0.8) this.kit.mags[a.id] = a.mag;
       if (this.reload >= 1) this.reload = 0;
     }
+    // Somebody who pulls the trigger half way through a reload has changed their mind about the reload.
+    if (inp.pressed && this.reload > 0 && this.reload < 0.8 && this.kit.rounds() > 0 && !inp.busy) this.reload = 0;
     const steady = inp.aim && !inp.busy && this.reload === 0 && this.swapT < 0.2;
     this.ads = clamp(this.ads + ((steady ? 1 : 0) - this.ads) * damp(a.zoom < 30 ? 9 : 14, dt) + (steady ? 0.2 : -0.2) * dt, 0, 1);
-    this.spread = (lerp(a.spread, a.aimed, smoothstep(0, 0.9, this.ads)) * (inp.sprint ? 1.7 : inp.moving ? 1.25 : 1)) + this.bloom;
+    this.spread = (lerp(a.spread, a.aimed, smoothstep(0, 0.9, this.ads)) * (inp.sprint ? 1.7 : inp.moving ? 1.25 : 1)) * lerp(a.pellets > 1 ? 0.85 : 0.4, 1, this.heat) + this.bloom;
+    this.heat = Math.max(0, this.heat - dt * 2.6);
     // Assistance: what the crosshair is as good as on.
     const from = V().copy(inp.eye), skip = Math.max(0, tw.copy(this.eye).sub(inp.eye).dot(inp.look));
     from.addScaledVector(inp.look, skip * 0.9);
     const mark = this.sense(from, inp.look, a);
     this.marked = mark?.g ?? null;
-    if (inp.pressed) this.eager = 0.18;
+    this.over = mark ? 'foe' : this.overOther;
+    // A click a little too early is a click all the same.
+    if (inp.pressed) this.eager = Math.max(0.24, this.swapT + 0.08, this.reload > 0 ? Math.min(0.5, Math.max(0, 0.8 - this.reload) * a.reload + 0.05) : 0);
     this.eager -= dt;
     if (inp.busy || this.swapT > 0) return;
     if (a.wind && a.way === 'rail') {
@@ -752,31 +761,59 @@ export class Firefight {
     }
   }
 
-  /** The guard nearest the line of fire, and where on them it would land. Generous. */
-  private sense(from: V3, look: V3, a: SmallArm): { g: Guard; at: V3 } | null {
-    let best: { g: Guard; at: V3 } | null = null, bs = 1;
-    const left = this.standing, cone = (a.look === 'arc' ? 0.12 : lerp(0.042, 0.026, this.ads)) * (a.zoom < 30 ? lerp(1, 0.35, this.ads) : 1);
+  /** What the crosshair is over: somebody who means harm, or anybody and anything else that would mind. */
+  over: 'foe' | 'other' | null = null;
+  private overOther: 'other' | null = null;
+  /** Whether anything in front means harm, and when that was last looked into. */
+  private wild = false; private asked = -9;
+  /** 0 for a gun that has been held still, 1 for one that has been going for a while. The first shot is the good one. */
+  private heat = 0;
+  /** Who a shot would go to, and which way it has to leave to get there. The crosshair goes by this and so does the shot, so that one never promises what the other does not do. Generous. */
+  private sense(from: V3, look: V3, a: SmallArm): Aim | null {
+    let best: Aim | null = null, bs = 1;
+    const left = this.standing, cone = (a.look === 'arc' ? 0.12 : lerp(0.042, 0.026, this.ads)) * (a.zoom < 30 ? lerp(1, 0.35, this.ads) : 1), most = a.pellets > 1 && !a.way ? a.range * 0.85 : a.range;
+    const other = this.quarry?.line(from, look, most) ?? null, wall = other ? this.arena.ray(from, look, most)?.d ?? Infinity : 0;
+    this.overOther = other?.t.soul && !other.t.dead && other.d < wall ? 'other' : null;
     for (const g of this.guards) {
       if (g.state === 'down') continue;
       // Those who have given up come after those who have not.
       const h = this.height(g), last = g.state === 'surrender' && left > 0 ? 2.2 : 1, dx = tw.copy(g.pos).sub(from), d = dx.dot(look);
-      if (d < 0.2 || d > a.range * 1.3) continue;
+      if (d < 0.2 || d > most) continue;
       // Closest approach of the line to the upright through them.
       const y = clamp(from.y + look.y * d - g.pos.y, 0.35, h - 0.12), at = V().copy(g.pos).setY(g.pos.y + y);
-      const off = tw.copy(at).sub(from), l = off.dot(look), miss = off.addScaledVector(look, -l).length() * last, s = miss / (THICK * 0.8 + Math.min(0.55, l * cone));
-      if (s >= bs || !this.arena.sight(from, at)) continue;
+      const off = tw.copy(at).sub(from), l = off.dot(look), miss = off.addScaledVector(look, -l).length(), s = (miss * last) / (THICK * 0.8 + Math.min(0.55, l * cone));
+      if (s >= bs) continue;
+      // Already going to land: let it, wherever that is. If not, just far enough over that it does; and if there is something in the way of that, the middle of them.
+      const mid = V().copy(at);
+      if (miss > THICK * 0.62) at.addScaledVector(off, (-THICK * 0.55) / miss);
+      else at.copy(from).addScaledVector(look, l);
+      if (!this.open(from, at)) { if (!this.open(from, mid)) continue; at.copy(mid); }
       bs = s;
-      best = { g, at };
+      best = { g, at, l };
     }
-    return best;
+    if (best || !this.quarry) return best;
+    // Things that are not guards but would have your leg off: the line itself, then a ring round it.
+    if (other?.t.foe && !other.t.dead && other.d < wall) return { g: null, at: V().copy(from).addScaledVector(look, other.d), l: other.d };
+    if (this.time - this.asked > 0.2) { this.asked = this.time; const l: Target[] = [], R = Math.min(most, 60) / 2; this.quarry.near(tw.copy(from).addScaledVector(look, R), R, l); this.wild = l.some((t) => t.foe && !t.dead); }
+    if (!this.wild) return null;
+    const side = perp(look, V()), up = V().copy(side).cross(look);
+    for (const k of [0.5, 1]) for (let i = 0; i < 6; i++) {
+      const w = (i / 6) * TAU + k, d = V().copy(look).addScaledVector(side, Math.cos(w) * cone * k).addScaledVector(up, Math.sin(w) * cone * k).normalize(), q = this.quarry.line(from, d, most);
+      if (!q?.t.foe || q.t.dead || (this.arena.ray(from, d, q.d)?.d ?? Infinity) < q.d - 0.3) continue;
+      return { g: null, at: V().copy(from).addScaledVector(d, q.d), l: q.d };
+    }
+    return null;
   }
 
-  private discharge(a: SmallArm, from: V3, look: V3, mark: { g: Guard; at: V3 } | null) {
+  private discharge(a: SmallArm, from: V3, look: V3, mark: Aim | null) {
     const kit = this.kit, r = this.rng, dir = V().copy(look);
     if (kit.edge !== 1) a = { ...a, damage: a.damage * kit.edge };
     if (!kit.endless) kit.mags[a.id] = kit.rounds() - 1;
-    // Bend towards the mark, not all the way: aiming still matters.
-    if (mark) dir.lerp(tw.copy(mark.at).sub(from).normalize(), a.look === 'arc' ? 1 : 0.72).normalize();
+    // To the mark, which is only ever a little to one side of where it was pointed. Slow rounds go to where they will be.
+    if (mark) { tw.copy(mark.at); if (a.way === 'shell' && mark.g) tw.addScaledVector(mark.g.vel, mark.l / SHELL); dir.copy(tw).sub(from).normalize(); }
+    // The first shot stays on whoever is marked. After that it is up to the gun.
+    const wide = mark && a.pellets === 1 ? Math.min(this.spread, (THICK * 0.4 * (1 + 7 * this.heat ** 2)) / Math.max(1, mark.l)) : this.spread;
+    this.heat = Math.min(1, this.heat + (a.auto ? 1.6 : 1.1) / a.rate);
     const gun = this.hasMuzzle ? V().copy(this.muzzle) : V().copy(this.eye).addScaledVector(look, 0.6).add(tw.copy(look).cross(UP).multiplyScalar(0.16)).setY(this.eye.y - 0.14 + look.y * 0.6);
     // Nobody shoots through the wall their barrel is poking into.
     if (!this.arena.sight(this.eye, gun)) gun.copy(this.eye);
@@ -790,18 +827,18 @@ export class Firefight {
     if (a.look === 'slug' && (!a.way || a.way === 'shot') && !this.scoped) this.view?.casing(a.id, gun, side);
     if (a.way && a.way !== 'shell') {
       // Aimed from the eye, thrown from the hand.
-      const end = Math.max(4, Math.min(this.arena.ray(from, dir, a.range)?.d ?? a.range, a.range)), d = V().copy(from).addScaledVector(dir, end).sub(gun).normalize();
+      const end = Math.max(2.5, this.reach(from, dir, a.range)), d = V().copy(from).addScaledVector(dir, end).sub(gun).normalize();
       this.gazeAt = V().copy(from).addScaledVector(dir, end);
       this.munitions.fire(a, a.way === 'rail' ? from : gun, a.way === 'rail' ? dir : d, this.charge, this.spread, gun);
     } else if (a.way === 'shell') {
-      const end = this.arena.ray(from, dir, a.range)?.d ?? a.range, to = V().copy(from).addScaledVector(dir, end);
+      const end = Math.max(2, this.reach(from, dir, a.range)), to = V().copy(from).addScaledVector(dir, end);
       const d = to.sub(gun).normalize();
-      this.bolts.push({ arm: a.id, look: 'slug', pos: gun.clone(), was: gun.clone(), dir: d, speed: 48, left: a.range, damage: a.damage, by: null, warned: true });
+      this.bolts.push({ arm: a.id, look: 'slug', pos: gun.clone(), was: gun.clone(), dir: d, speed: SHELL, left: a.range, damage: a.damage, by: null, warned: true });
     } else {
       let struck: Guard | null = null, killed = false, kind: HitKind = 'wall';
       const marks = new Map<Guard, number>();
       for (let i = 0; i < a.pellets; i++) {
-        const w = Math.sqrt(r.next()) * this.spread, t = r.next() * TAU, d = V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize();
+        const w = Math.sqrt(r.next()) * wide, t = r.next() * TAU, d = V().copy(dir).addScaledVector(side, Math.cos(t) * w).addScaledVector(up, Math.sin(t) * w).normalize();
         const wall = this.arena.ray(from, d, a.range), reach = wall?.d ?? a.range, hit = this.trace(from, d, reach), other = this.beyond(from, d, hit?.d ?? reach), end = V().copy(from).addScaledVector(d, other?.d ?? hit?.d ?? reach);
         if (a.look === 'arc') this.view?.arc(gun, end, !!hit || !!wall || !!other);
         else this.view?.streak(a.id, gun, end, true);
@@ -828,6 +865,12 @@ export class Firefight {
     if (kit.rounds() <= 0) this.cool += 0.12;
   }
 
+  /** How far the crosshair can see: the wall, or whoever is in front of it. What leaves the hand has to meet the line there and not behind. */
+  private open(from: V3, to: V3) { const d = to.distanceTo(from); return (this.arena.ray(from, V().copy(to).sub(from).divideScalar(d || 1), d)?.d ?? Infinity) > d - THICK * 0.9; }
+  private reach(from: V3, dir: V3, max: number) {
+    const w = Math.min(max, this.arena.ray(from, dir, max)?.d ?? max), g = this.trace(from, dir, w)?.d ?? w;
+    return Math.min(g, this.beyond(from, dir, g)?.d ?? g);
+  }
   /** Everybody in earshot. */
   private noise(at: V3) {
     if (this.alarmed || this.lost) { if (this.alarmed && this.guards.some((g) => g.state !== 'calm' && g.pos.distanceTo(at) < 26)) { this.known.copy(this.feet); this.knownAt = this.time; } return; }

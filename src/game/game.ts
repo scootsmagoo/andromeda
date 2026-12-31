@@ -10,6 +10,7 @@ import { isStrange, type StrangeId } from '../universe/strange';
 import { Gifts } from './strange/gifts';
 import { hearsay, odds, rally } from './strange/word';
 import { GiftHud } from '../ui/strange';
+import { Wilds, isWild, type WildBase, type WildId } from './wilds';
 import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
@@ -178,7 +179,7 @@ export class Game {
   /** What there is to find in this system, and the strip that points at it. */
   readonly atlas: Gazetteer;
   /** What the universe has mislaid. */
-  readonly empire: Empire; readonly strange: Strangeness; readonly gifts: Gifts;
+  readonly empire: Empire; readonly strange: Strangeness; readonly wild: Wilds; readonly gifts: Gifts;
   readonly book: Starbook;
   readonly compass: Compass;
   /** Everything done with bare hands. */ readonly touch: Touch;
@@ -412,6 +413,22 @@ export class Game {
       gift: (d) => { this.hud.announce('Put right', d.name, 5); this.gifts.won(d.id); },
       found: (d) => this.discover({ kind: 'site', name: d.name, where: `${d.what} ${this.world.sys.star.name}` }),
     });
+    this.wild = new Wilds(world, Object.defineProperties({
+      input: this.input, world, audio: this.audio, deals: this.deals, pack: this.pack, talk: this.talk, crew: this.hands, cam: this.camPos, look: this.outdoors.look, flight: this.flight, combat: this.combat, ord: this.combat.ord,
+      say, read: this.outdoors.read, announce: this.outdoors.announce, shout: this.outdoors.shout, shake: (k: number) => { this.combat.shake = Math.min(1.5, this.combat.shake + k); },
+      hurt: (n: number, from: THREE.Vector3) => { if (this.mode === 'ship' || this.cabin.inside) this.strikeMe(n, V().copy(this.flight.pos).add(V().copy(from).sub(this.flight.pos).setLength(this.ship.radius * 0.8))); },
+      pay: (n: number, why: string) => { this.deals.earn(n); this.hud.toast(cr(n), why); storeSave(this.save); },
+      put: (pos: THREE.Vector3, look: THREE.Vector3, speed = 0, dark = false) => { const f = this.flight; f.place(pos.clone(), look.clone()); f.vel.set(0, 0, -speed).applyQuaternion(f.quat); f.throttle = speed ? Math.min(1, speed / 600) : 0; f.auto = false; f.tail = null; this.chase.quat.copy(f.quat); if (dark) this.fade = 0; },
+      jump: (star: StarRef, id?: WildId) => this.elsewhere(star, id), point: (m: Mark | null) => { this.flight.target = m; },
+    }, {
+      me: { get: () => this.me }, time: { get: () => this.time }, dt: { get: () => this.tick }, here: { get: () => (this.riding ? this.command.ship!.pos : this.flight.pos) }, flying: { get: () => this.mode === 'ship' && this.flight.mode === 'fly' && !this.talk.isOpen && !this.cabin.inside },
+      traffic: { get: () => this.locals.traffic }, group: { get: () => this.ship.group }, foes: { get: () => this.foes.filter((o) => o.hostile && o.hull > 0) },
+    }) as unknown as WildBase, {
+      home: findHome, save: () => this.save.wild, stored: () => storeSave(this.save),
+      won: (d) => { this.hud.announce(d.gear.name, `${d.gear.does}`, 8); this.audio.discover(); },
+      found: (d, name) => { this.hud.announce(name, d.what, 7); this.discover({ kind: 'site', name, where: `${d.what} ${this.world.sys.star.name}` }); },
+      lend: (name, make, has, done) => { if (this.mode === 'ship' && !this.cabin.inside) this.strange.lend(name, make, has, done, this.flight.pos); },
+    });
     this.touch.fit = (d, parent) => fittings(this.outdoors, d, parent);
     this.field = new Field(this.outdoors, () => this.save.purse.field, () => encodeAddress(world.sys.star), {
       indoors: (r, at, face) => this.indoors(r, at, face), force: (t, l) => this.hud.setForce(t, l), log: () => {}, changed: () => storeSave(this.save), mark: (b, s) => this.atlas.mark(b, s),
@@ -440,11 +457,17 @@ export class Game {
       town: () => this.downtown.here, home: () => this.homes.here, street: () => this.locals.people?.street ?? null,
       tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save), war: () => this.law.martial, crime: (V) => this.law.report('wreckage', this.outdoors.near, Math.min(5, 1 + V / 9000)),
     });
+    { const o = this.combat.ord, wall = o.wall, stop = o.onWall; o.wall = (p, d, r) => Math.min(wall(p, d, r), this.wild.wall(p, d, r)); o.onWall = (p, d, s) => { if (!this.wild.chipped(p, d, s)) stop(p, d, s); else this.combat.ord.hullHit(p, STILL, Math.min(6, 1 + s.damage / 40)); }; }
     this.flight.hard = this.havoc;
     this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
     this.wallMark = new Proximity(this.hud.root);
     this.combat.ord.onHit = (t, damage, point, shot) => {
-      if (t.id === 'player') this.combat.take(damage, point, this.me);
+      if (t.id === 'player') this.strikeMe(damage, point);
+      else if (t.id.startsWith('wild:')) {
+        const o = this.foes.find((q) => q.id === t.id), mine = shot.by === 'player' || shot.by === 'flag', up = !!o && o.shield > 0; if (!o) return;
+        if (up) this.combat.ord.shieldHit(t, point, Math.min(1.4, 0.4 + damage / 60)); else this.combat.ord.hullHit(point, STILL, Math.min(8, 1 + damage / 30));
+        this.wild.struck(t.id, damage, point, shot, mine); if (mine) this.combat.landed(o, damage, up, o.hull <= 0);
+      }
       else if (t.id === 'flag') this.command.take(damage, point);
       else if (t.id.startsWith('quiet:')) {
         this.combat.ord.hullHit(point, STILL, Math.min(8, 1 + damage / 30));
@@ -620,7 +643,7 @@ export class Game {
     const o = this.odds()[0]!; this.done('strange'); this.audio.blip(); this.hud.read('Harbour control', `Courier, a favour. There is a kitchen on ${o.ly ? 'the long range screen' : 'my screen'}, out where there should be nothing. The light is on. Nobody will go and look, because nobody wants to write the report.`);
     this.hud.toast(o.ly ? `${o.def.name} is near ${o.star.name}` : `${o.def.name} is in this system`, 'Press N and pick Lost property to go there.');
   }
-  private heard = 0; private drinks = 0;
+  private heard = 0; private drinks = 0; private tick = 0;
 
   private wireFlight() {
     this.flight.onEvent = (e) => {
@@ -1048,7 +1071,7 @@ export class Game {
     return this.locals.marks.map((m) => {
       const port = this.locals.portOf(m);
       const e = this.atlas.of(m);
-      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, trouble: !!m.spot && !isStrange(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
     });
   }
   /**
@@ -1167,7 +1190,7 @@ export class Game {
         if (s.def.kind !== 'flagship') this.greet(m);
       } else f.auto = true;
     } else if (m.spot || (b.giant && !m.city)) {
-      const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, out = V().copy(m.pos).sub(m.spot ? b.pos : V()).normalize().multiplyScalar(m.spot ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
+      const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, apart = !!m.spot && m.pos.distanceTo(b.pos) > 1, out = V().copy(m.pos).sub(apart ? b.pos : V()).normalize().multiplyScalar(apart ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
       f.place(V().copy(m.pos).addScaledVector(out, reach), m.pos);
       f.vel.set(0, 0, 0);
       f.throttle = 0;
@@ -1432,7 +1455,7 @@ export class Game {
     this.doom.settle();
     this.saga.settle();
     this.homes.settle();
-    this.strange.settle(this.world.sys.star);
+    this.strange.settle(this.world.sys.star); this.wild.settle(this.world.sys.star);
     this.atlas.settle(); this.book.settle(this.world.sys.star);
     this.locals.extra = this.sights();
     this.scanned = [];
@@ -1547,11 +1570,11 @@ export class Game {
   /** How fast it is wise to go. */
   private govern() {
     const f = this.flight, brawl = this.trouble.battle ? this.trouble.frontMark!.pos.distanceTo(f.pos) : Infinity;
-    f.limit = Math.min(this.combat.limit(this.deals.stats.speed), Math.max(400, (brawl - 6000) * 0.3), Math.max(180, this.doom.gap(f.pos) * 0.3), Math.max(180, this.ruin.gap(f.pos) * 0.35), this.command.moon ? Math.max(180, this.command.moon.gap(f.pos) * 0.3) : Infinity, Math.max(140, (this.strange.gap(f.pos) ?? Infinity) * 0.35));
+    f.limit = Math.min(this.combat.limit(this.deals.stats.speed), Math.max(400, (brawl - 6000) * 0.3), Math.max(180, this.doom.gap(f.pos) * 0.3), Math.max(180, this.ruin.gap(f.pos) * 0.35), this.command.moon ? Math.max(180, this.command.moon.gap(f.pos) * 0.3) : Infinity, Math.max(140, (this.strange.gap(f.pos) ?? Infinity) * 0.35), this.wild.limit(f.pos));
     // Canisters are easy to miss at nine kilometres a second. Holding boost means they do not want them.
     const can = this.input.held('ShiftLeft', 'ShiftRight') ? Infinity : this.gunnery.pull(f.pos, f1.set(0, 0, -1).applyQuaternion(f.quat));
     f.limit = Math.min(f.limit, can);
-    f.free = this.doom.gap(f.pos) < 150e3;
+    f.free = this.doom.gap(f.pos) < 150e3 || !!this.wild.in;
     const around = this.locals.traffic?.contacts ?? [], mine = this.chosen;
     if (f.tail && !around.includes(f.tail as Contact)) {
       f.tail = null;
@@ -1593,13 +1616,14 @@ export class Game {
     const i = this.input, f = this.flight;
     i.steer(dt, this.save.look);
     if (i.pressed('KeyX') && !this.deals.jettison()) this.tell('No illegal cargo to throw overboard');
-    if (i.pressed('KeyJ')) this.tell(f.togglePulse());
+    const fast = this.wild.held(); if (i.pressed('KeyJ')) this.tell(fast ?? f.togglePulse());
     this.govern();
     const talking = this.speakUp();
     const prey = f.mode === 'fly' && !this.breach.contact ? this.boarding.near(f.pos) : null;
     const vault = this.saga.vault;
     const odd = f.mode === 'fly' ? this.strange.atDoor(f.pos) : null;
     if (odd && i.pressed('KeyL')) { this.hush(); this.radio.bye(); if (this.strange.enter()) return; }
+    else if (i.pressed('KeyL') && f.mode === 'fly' && !talking && this.wild.act()) { this.wild.act()!.do(); if (this.mode !== 'ship') return; }
     else if (this.stepBreach(dt)) { /* L is busy. */ }
     else if (i.pressed('KeyL') && !prey && vault && f.mode === 'fly' && vault.near(f.pos)) {
       this.hush();
@@ -1641,14 +1665,14 @@ export class Game {
       }
       if (!talking) return this.goAft();
     }
-    const steering = f.mode !== 'landed';
-    f.update(dt, {
+    const steering = f.mode !== 'landed', inp = {
       x: steering ? i.stick.x : 0, y: steering ? i.stick.y * (this.save.invertY ? -1 : 1) : 0,
       roll: (i.held('KeyA') ? 1 : 0) - (i.held('KeyD') ? 1 : 0),
       lift: (i.held('Space') ? 1 : 0) - (i.held('KeyC', 'ControlLeft') ? 1 : 0),
       throttleUp: i.held('KeyW'), throttleDown: i.held('KeyS'), boost: i.held('ShiftLeft', 'ShiftRight'),
-    });
-    this.shun();
+    };
+    if (f.mode === 'fly') this.wild.push(f.pos, f.vel, dt);
+    if (f.mode !== 'fly' || !this.wild.steer(dt, inp, f)) { f.update(dt, inp); this.shun(); this.shy(); }
     if (!talking) this.keysShared();
   }
   /** Keeps the ship out of whatever hangs there. */
@@ -1658,6 +1682,22 @@ export class Game {
     // Eased out, not snapped, or two walls that meet pass the ship back and forth. A blow stops it; a scrape slides along.
     if (n.lengthSq() < 1e-9) n.copy(f.pos).sub(S.near!.mark.pos); if (n.lengthSq() < 1e-9) return; n.normalize(); f.pos.addScaledVector(n, Math.min((r - g) * 0.5 + 0.02, 40)); const into = -f.vel.dot(n);
     if (into > 0) { f.vel.addScaledVector(n, into * (into > 25 ? 1.15 : 1)); if (into > 25) { f.shake = Math.min(1, f.shake + 0.4); this.audio.land(0.6); f.throttle *= 0.4; } }
+  }
+
+  /** The same for what is out in wild space. */
+  private shy() {
+    const f = this.flight, S = this.wild; if (f.mode !== 'fly') return;
+    const g = S.gap(f.pos), r = this.ship.radius + 2; if (!(g < r)) return;
+    const n = V(), q = V(); for (const k of ['x', 'y', 'z'] as const) { q.copy(f.pos); q[k] += 1; n[k] = S.gap(q) - g; }
+    if (n.lengthSq() < 1e-9) return; n.normalize(); f.pos.addScaledVector(n, Math.min((r - g) * 0.5 + 0.02, 60)); const into = -f.vel.dot(n);
+    if (into > 0) { f.vel.addScaledVector(n, into * (into > 25 ? 1.15 : 1)); if (into > 25 && !S.knock(into, n)) { f.shake = Math.min(1, f.shake + 0.4); this.audio.land(0.6); f.throttle *= 0.4; } }
+  }
+  /** The player's ship is hit, by anything at all. */
+  private strikeMe(damage: number, at: THREE.Vector3) { const n = this.wild.ward(damage, at); if (n > 0) this.combat.take(n, at, this.me); }
+  /** Out at another star, by some way that is not a warp. */
+  private elsewhere(star: StarRef, id?: WildId) {
+    this.cast(); this.flight.mode = 'fly'; this.flight.berth = null; if (star.seed !== this.world.sys.star.seed) { this.arrive(star, -1); this.done('warp'); this.remember(star); }
+    this.fade = 0; const m = id && this.wild.spots.find((s) => s.spot.def.id === id)?.mark; if (m) this.put(m, true); else this.hud.announce(star.name, this.whose(), 6); this.persist();
   }
 
   /** The ship alongside that has not agreed to anything, if the grapples would reach it. */
@@ -1804,6 +1844,7 @@ export class Game {
       ['Worlds', worlds.map((m) => { const n = souls(m.body.def); return mark(m, n ? 'Inhabited, ' : `${typeLabel(m.body.def)}, `); })],
       ['Stations', marks.filter((m) => m.station).sort(by).map((m) => mark(m, ''))],
       ['Trouble', [...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : [])].sort(by).map((m) => mark(m, `${m.kind}, `))],
+      ['Wild space', [...this.wild.marks].sort(by).map((m) => mark(m, ''))],
       ['Lost property', [...this.strange.marks].sort(by).map((m) => mark(m, ''))],
       ['Other ships', rest.map(ship)],
     ];
@@ -1866,14 +1907,14 @@ export class Game {
   }
 
   /** Places that come and go. */
-  private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks]; }
+  private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks, ...this.wild.marks]; }
 
   /** Everything about fighting that happens whether or not the player is looking. */
   private stepWar(dt: number) {
     const f = this.flight, t = this.locals.traffic, c = this.command, i = this.input, C = this.combat;
     if (!t) return;
     if (C.orbs.length !== this.world.planets.length || C.orbs[0]?.pos !== this.world.planets[0]?.pos) C.orbs = this.world.planets.map((p) => ({ pos: p.pos, radius: p.def.radius }));
-    this.foes = [...t.contacts, ...this.doom.foes()];
+    this.foes = [...t.contacts, ...this.doom.foes(), ...this.wild.foes()];
     const own = this.mode === 'ship' && !f.berth && f.mode !== 'landed', big = this.riding && c.body;
     this.me.alive = own;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
@@ -1897,12 +1938,12 @@ export class Game {
     if (free) { if (c.moon && this.fend(c.moon)) this.flight.onEvent('bump'); if (this.ruin.keepOut(f.pos, f.vel, this.ship.radius)) this.flight.onEvent('bump'); }
     if ((free || (this.cabin.inside && f.mode === 'fly')) && this.doom.keepOut(f.pos, f.vel, this.ship.radius * 0.6)) this.flight.onEvent('bump');
     const body = big ? c.body! : own ? this.me : null;
-    this.doom.update(dt, this.time, this.camPos, body, (damage, at) => (big ? c.take(damage, at) : C.take(damage, at, this.me)));
+    this.doom.update(dt, this.time, this.camPos, body, (damage, at) => (big ? c.take(damage, at) : this.strikeMe(damage, at)));
     this.gunnery.update(dt, this.time, big ? c.body! : own && f.mode === 'fly' ? this.me : null, big ? 420 : this.ship.radius);
-    this.trouble.update(dt, { pos: this.focus(), look: V().set(0, 0, -1).applyQuaternion(f.quat), loose: free && f.clear > 6000 && f.stationGap() > 8000, pulsing: f.mode === 'pulse', settled: this.world.sys.civ.faction?.id ?? -1, snare: () => { f.vel.clampLength(0, 500); f.shake = 1; f.auto = false; } });
+    this.trouble.update(dt, { pos: this.focus(), look: V().set(0, 0, -1).applyQuaternion(f.quat), loose: free && !this.wild.calm && f.clear > 6000 && f.stationGap() > 8000, pulsing: f.mode === 'pulse', settled: this.world.sys.civ.faction?.id ?? -1, snare: () => { f.vel.clampLength(0, 500); f.shake = 1; f.auto = false; } });
     this.war.update(dt); this.empire.update(dt); if (this.rounds && this.mode !== 'warp' && work(this.rounds as never, 0.6)) this.rounds = null;
     this.locals.extra = this.sights();
-    const bodies: Body[] = [...t.bodies(), ...this.doom.foes()];
+    const bodies: Body[] = [...t.bodies(), ...this.doom.foes(), ...this.wild.foes()];
     if (own) bodies.push(this.me);
     if (c.body && c.ship!.pos.distanceTo(this.camPos) < 60e3) bodies.push(...c.bodies);
     C.ear.copy(this.camPos);
@@ -2775,6 +2816,7 @@ export class Game {
       }
       fov = 60 + f.boost * 12 + f.pulse * 14;
     }
+    if (this.mode === 'ship' && !this.walker && f.mode === 'fly') { const own = this.wild.camera(this.camPos, this.camQuat, dt); if (own !== null) fov = own; }
     const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.armed.shake * 0.9 + this.havoc.shake + (this.doom.shake + this.ruin.shake) * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
     if (sh > 0.002) {
       const n = (s: number) => Math.sin(this.time * 47 * s) * Math.sin(this.time * 31.7 * s + s * 9);
@@ -2844,6 +2886,7 @@ export class Game {
     this.boarding.update(dt, f, this.boarding.inside ? this.walker?.pos ?? null : null, this.cabin.feet());
     this.stepSaga(dt);
     if (this.mode !== 'title' && this.mode !== 'warp') this.strange.update(dt, { ship: f.pos, walker: this.walker, free: this.mode === 'foot' && !this.talk.isOpen, time: this.time });
+    if (this.mode !== 'title' && this.mode !== 'warp' && this.mode !== 'dead') { this.tick = dt; this.wild.update(dt, !!this.strange.inside); }
     if (this.summoned) this.stepSummons();
     this.stepOdd(dt);
     // Held by one of their own powers: nothing else moves them.
@@ -3059,7 +3102,7 @@ export class Game {
     const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
     this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
-    h.setGoal((this.strange.inside?.goal?.()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || goal, !!this.strange.inside);
+    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || goal, !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
     if (this.walker && this.strange.inside) this.showStrange(marks);
     else if (this.walker && this.cabin.inside) this.showHome(marks);
     else if (this.walker && this.saga.vault?.inside) this.showVault(marks);
@@ -3163,6 +3206,7 @@ export class Game {
       else if (prey) p.push(['L', `Dock with the ${prey.name}`]);
       else if (wall) p.push(['L', `Hold to force your way into the ${wall.name}`]);
       else if (f.mode === 'fly' && this.strange.atDoor(f.pos)) p.push(['L', this.strange.atDoor(f.pos)!.enter]);
+      else if (f.mode === 'fly' && this.wild.act()) p.push(['L', this.wild.act()!.label]);
       else if (this.saga.vault?.near(f.pos) && f.mode === 'fly') p.push(['L', 'Go to the door']);
       else if (dock) p.push(['L', `Dock at ${dock.def.name}`]);
       else if (!b.giant && f.attached && f.target?.city && f.target.body === b) p.push(['L', `Land at ${f.target.name}`]);
@@ -3174,6 +3218,7 @@ export class Game {
         if (g && !holding && !c?.hostile) p.push(['G', `Hail ${g.contact ? 'the ' : ''}${g.name}`]);
       }
       if (f.mode === 'fly' && !f.auto) p.push(['N', 'Places']);
+      if (f.mode === 'fly' && !helm) { p.unshift(...this.wild.prompts()); for (const s of this.wild.sights()) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, css: s.css, kind: 'poi', edge: s.edge }); }
       const h0 = this.doom.here;
       if (h0 && f.mode === 'fly' && !this.saga.vault && !helm && h0.body.gap(f.pos) < 60e3) {
         if (this.saga.s.ch === 4) p.unshift(['F', 'Listen']);

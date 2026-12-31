@@ -26,6 +26,16 @@ export async function play(page, shot, base) {
     window.tap = async (c) => { g.input.fake(c, true); await run(0.04); g.input.fake(c, false); await run(0.04); };
     /** Holds a key or mouse button (KeyE, Mouse0) down for a while. */
     window.keep = async (c, secs, each) => { g.input.fake(c, true); await run(secs, 1 / 30, each); g.input.fake(c, false); await run(0.04); };
+    /** Goes to something in wild space (see src/universe/wilds.ts), the nearest there is, and waits for it to be made. `off` metres from its middle, along `dir` if given, looking at it. `window.W` is it, `window.WC` its context. */
+    window.wild = async (id, off, dir) => {
+      const at = g.wild.where(id); if (!at) return 'none anywhere near'; if (g.walker) { g.board?.(); await run(0.2); }
+      g.travel(at.key, 'appear', at.star); await run(0.3); const l = () => g.wild.live.find((q) => q.spot.def.id === id);
+      for (let i = 0; i < 200 && !l()?.thing?.ready; i++) { await run(0.1); await new Promise((r) => setTimeout(r, 100)); } const q = l(); if (!q?.thing) return 'it was not made';
+      if (off !== undefined) { const d = dir ? new V(...dir).normalize() : g.flight.pos.clone().sub(q.at).normalize(); g.flight.place(q.at.clone().addScaledVector(d, off), q.at.clone()); g.flight.vel.set(0, 0, 0); g.flight.throttle = 0; g.chase.quat.copy(g.flight.quat); await run(0.2); }
+      window.W = q.thing; window.WC = q.c; return { name: q.spot.name, star: w.sys.star.name, far: F(g.flight.pos.distanceTo(q.at) / 1e3), mode: g.mode, fly: g.flight.mode };
+    };
+    /** Turns the ship to look at a point, system space. */
+    window.aim = (p) => { const f = g.flight, v = f.vel.clone(), t = f.throttle; f.place(f.pos.clone(), p.clone()); f.vel.copy(v); f.throttle = t; g.chase.quat.copy(f.quat); };
     window.toasts = () => [...document.querySelectorAll('.hud-toast')].map((e) => e.textContent);
     window.prompts = () => document.querySelector('.hud-prompt')?.textContent ?? '';
     /** Turns the planet until the sun stands `want` high (sine) over a direction. */

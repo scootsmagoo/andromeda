@@ -39,7 +39,7 @@ class Tangle implements Wonder {
   private babyV = V(); private play = 0; private greet = 0; private round = 0; private race: { on: boolean; i: number; t: number; gates: { p: V3; n: V3; from: V3 }[]; miss: number } | null = null; private spat = 0;
   constructor(readonly c: WildCtx) {
     const kind = c.has('hatched'), over = c.has('over'); this.n = new Nest(c, kind ? 'flower' : over ? 'loose' : 'tangle'); this.voice = new Voice(c.audio);
-    this.stage = kind || over ? 'calm' : 'cut'; for (let i = 0; i < CREWS.length; i++) if (c.has(`cut${i}`)) this.saved++; if (this.stage === 'cut' && this.saved >= CREWS.length) this.stage = 'arms'; this.given = clamp(c.best('warm') ?? 0, 0, NEED); if (kind) this.given = NEED;
+    this.stage = kind || over ? 'calm' : 'cut'; for (let i = 0; i < CREWS.length; i++) if (c.has(`cut${i}`)) this.saved++; if (this.stage === 'cut' && this.saved >= CREWS.length) this.stage = c.has('met') ? 'head' : 'arms'; this.given = clamp(c.best('warm') ?? 0, 0, NEED); if (kind) this.given = NEED;
   }
   get sub() { return this.stage === 'calm' ? (this.c.has('hatched') ? 'Open, and full of light' : 'Come apart') : 'Something lives here'; }
 
@@ -66,7 +66,7 @@ class Tangle implements Wonder {
     this.where(c); this.clock += dt; const n = this.n; this.far = this.ship.length();
     if (this.stage !== 'calm' && this.stage !== 'end') { if (this.stage === 'cut') this.rescue(dt); this.wake(); if (this.stage === 'arms') this.hunted(); }
     if (this.stage === 'calm') this.quiet(dt);
-    this.tempers(dt); this.perch(dt, c.time); for (const m of this.minds) this.think(m, dt); this.towing(dt); this.thrown(); if (this.film) this.roll(dt); if (this.stolen) this.steal(dt); if (n.baby) this.infant(dt); if (this.race) this.racing(dt);
+    this.tempers(dt); this.perch(dt, c.time); for (const m of this.minds) this.think(m, dt); this.towing(dt); this.thrown(); if (this.grip && (this.grip.m.doing !== 'grip' || this.soothe > 0.6)) { const m = this.grip.m, was = m.doing; this.letGo(false); if (was !== 'grip') m.doing = was; } if (this.film) this.roll(dt); if (this.stolen) this.steal(dt); if (n.baby) this.infant(dt); if (this.race) this.racing(dt);
     const W = n.gloom.uWave.value; if (W.y > 0) { W.x += dt * 3600; W.y = W.x > 30e3 ? 0 : W.y * Math.exp(-0.06 * dt); }
     this.noises(dt); n.update(dt, c.time); this.marks(); this.spat = Math.max(0, this.spat - dt);
   }

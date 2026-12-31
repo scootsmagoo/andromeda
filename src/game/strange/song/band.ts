@@ -1,6 +1,8 @@
 import { clamp, damp } from '../../../core/math';
 import type { Audio } from '../../audio';
 import { BAR, FINALE, PARTS, ROUND, SPB, STOP, beatOf, finale, round, type End, type Ev, type Move, type Part, type Voice } from './score';
+/** How hard the whole band is driven, at its nearest. */
+const LOUD = 1.2;
 
 type Desk = NonNullable<Audio['desk']>;
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -15,7 +17,7 @@ class Rack {
   constructor(readonly desk: Desk) {
     const x = desk.ctx, gain = (v: number, to?: AudioNode) => { const g = x.createGain(); g.gain.value = v; if (to) g.connect(to); this.all.push(g); return g; };
     this.lp = x.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000; this.lp.Q.value = 0.4; const out = gain(0.9, desk.out); this.lp.connect(out);
-    const squash = x.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 3.5; squash.attack.value = 0.01; squash.release.value = 0.25; squash.connect(this.lp); this.bus = gain(0.55, squash);
+    const squash = x.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 3.5; squash.attack.value = 0.01; squash.release.value = 0.25; squash.connect(this.lp); this.bus = gain(LOUD, squash);
     // A room that nobody has ever built, nearly five seconds long, darker towards the back.
     this.room = x.createConvolver(); const n = Math.floor(x.sampleRate * 4.6), ir = x.createBuffer(2, n, x.sampleRate); let s = 0x2f6e2b1;
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const k = i / n, w = s / 2147483648; lp += (w - lp) * (0.75 - 0.66 * k); d[i] = lp * (1 - k) ** 3.2 * Math.min(1, i / 900); } }
@@ -27,7 +29,7 @@ class Rack {
     this.all.push(this.lp, squash, this.room, body);
   }
   /** How loud, and how much of the top gets through: 1 is being in the middle of it. */
-  far(level: number, clear: number) { const t = this.desk.ctx.currentTime; this.bus.gain.setTargetAtTime(0.55 * level, t, 0.15); this.lp.frequency.setTargetAtTime(220 + 17000 * clear * clear, t, 0.2); }
+  far(level: number, clear: number) { const t = this.desk.ctx.currentTime; this.bus.gain.setTargetAtTime(LOUD * level, t, 0.15); this.lp.frequency.setTargetAtTime(220 + 17000 * clear * clear, t, 0.2); }
   /** The room itself holds its breath. */
   hold(at: number, on: boolean) { this.wet.gain.setTargetAtTime(on ? 0.12 : 0.55, at, on ? 0.12 : 0.05); }
   private osc(type: OscillatorType, f: number, at: number, end: number, to: AudioNode, cents = 0) { const o = this.desk.ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = cents; o.connect(to); o.start(at); o.stop(end); this.live.add(o); o.onended = () => { o.disconnect(); this.live.delete(o); }; return o; }
@@ -42,8 +44,8 @@ class Rack {
       const soft = v === 'box', L = soft ? 1.8 : 3.4; for (const [k, a, d] of soft ? [[1, 0.13, 1], [3.01, 0.028, 0.4]] as const : [[1, 0.15, 1], [2.003, 0.05, 0.8], [2.76, 0.035, 0.5], [5.4, 0.018, 0.25]] as const) this.osc('sine', f * k, at, at + L * d, this.ring(B, at, a * vel, L * d, pan));
     } else if (v === 'gong') {
       for (const [k, a, d] of [[1, 0.24, 7], [1.48, 0.15, 6], [2.09, 0.12, 5], [2.56, 0.09, 4], [3.39, 0.07, 3], [4.08, 0.05, 2.2], [5.3, 0.03, 1.4]] as const) this.osc('sine', f * k, at, at + d, this.ring(B, at, a * vel, d, pan, 0.02), k * 3);
-    } else if (v === 'thud') { const g = this.ring(B, at, 0.62 * vel, 0.9, pan, 0.003), o = this.osc('sine', f * 2.4, at, at + 0.9, g); o.frequency.setTargetAtTime(f * 0.86, at, 0.035); }
-    else if (v === 'skin') { const g = this.ring(B, at, 0.26 * vel, 0.5, pan, 0.003), o = this.osc('sine', f * 1.7, at, at + 0.5, g); o.frequency.setTargetAtTime(f, at, 0.02); this.noise(at, 0.09, 900, 1, 0.12 * vel, pan); }
+    } else if (v === 'thud') { const g = this.ring(B, at, 0.85 * vel, 0.9, pan, 0.003), o = this.osc('sine', f * 2.4, at, at + 0.9, g); o.frequency.setTargetAtTime(f * 0.86, at, 0.035); }
+    else if (v === 'skin') { const g = this.ring(B, at, 0.5 * vel, 0.5, pan, 0.003), o = this.osc('sine', f * 1.7, at, at + 0.5, g); o.frequency.setTargetAtTime(f, at, 0.02); this.noise(at, 0.09, 900, 1, 0.12 * vel, pan); }
     else if (v === 'wood') { this.osc('sine', f * 2, at, at + 0.14, this.ring(B, at, 0.12 * vel, 0.13, pan, 0.002)); this.osc('triangle', f * 5.3, at, at + 0.05, this.ring(B, at, 0.03 * vel, 0.05, pan, 0.001)); }
     else if (v === 'pipe') { const g = this.amp(B, at, [[0.12, 0.3 * vel], [Math.max(0.2, secs - 0.08), 0.24 * vel], [secs + 0.16, 0]], pan * 0.5), e = at + secs + 0.2; this.osc('sine', f, at, e, g); this.osc('triangle', f * 2, at, e, this.quiet(g, 0.32)); this.osc('sine', f * 3, at, e, this.quiet(g, 0.13)); this.osc('triangle', f, at, e, this.quiet(g, 0.4), 5); this.noise(at, 0.12, f * 6, 3, 0.03 * vel, pan); }
     else if (v === 'pluck') { const lp = x.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 7, at); lp.frequency.setTargetAtTime(f * 1.4, at, 0.12); lp.connect(B); this.osc('triangle', f, at, at + 1.7, this.ring(lp, at, 0.2 * vel, 1.6, pan)); this.osc('sawtooth', f, at, at + 0.6, this.ring(lp, at, 0.05 * vel, 0.5, pan), 4); }

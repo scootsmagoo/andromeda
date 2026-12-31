@@ -22,12 +22,12 @@ export class Wave {
     this.group = new Floating(world, at); this.fx = new Floating(world, at); this.group.quaternion.copy(quat); this.fx.quaternion.copy(quat); world.scene.add(this.group); world.fx.add(this.fx);
     const r = new Rng(0x5049), cords: Cord[] = [], specks: ConstructorParameters<typeof Specks>[2][number][] = [], waist = (i: number) => 70 + 26 * (i % 3);
     // Each part has its own way of dividing the string. The strings themselves have the five lobes that can be seen from the next world along.
-    const sorts: [part: number, n: number, count: number, amp: number][] = [[4, LOBES, 520, 0.52], [3, LOBES, 640, 0.92], [2, LOBES, 420, 1.2], [1, LOBES * 2, 360, 0.5], [0, LOBES * 3, 300, 0.34], [4, LOBES * 4, 160, 0.2]];
+    const sorts: [part: number, n: number, count: number, amp: number][] = [[4, LOBES, 300, 0.52], [3, LOBES, 640, 0.92], [2, LOBES, 420, 1.2], [1, LOBES * 2, 360, 0.5], [0, LOBES * 3, 300, 0.34], [4, LOBES * 4, 160, 0.2]];
     for (const [part, n, count, amp] of sorts) for (let i = 0; i < count; i++) {
       const a = r.next() * TAU, w = waist(i) * (0.4 + 0.6 * r.next()), c = Math.cos(a), s = Math.sin(a), tw = a + r.range(-0.5, 0.5), k = Math.sqrt(r.range(0.5, 1));
       cords.push({ a: [-HALF, c * w * 0.8, s * w * 0.8], b: [HALF, Math.cos(tw) * w * 0.8, Math.sin(tw) * w * 0.8], way: [0, c, s], amp: 560 * amp * k, n, rate: r.range(0.75, 1.35) * (part === 2 ? 0.6 : 1), phase: r.next() * TAU, tint: mixRgb(tints[part]!, [1, 0.95, 0.9], r.next() * 0.16), part });
     }
-    const C = new Cords(world, this.beat, cords, { seg: 110, wide: 1.1, gain: 0.27 }); this.fx.add(C.mesh); this.bin.push(C);
+    const C = new Cords(world, this.beat, cords, { seg: 110, wide: 1.1, gain: 0.25 }); this.fx.add(C.mesh); this.bin.push(C);
     const face = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), plates = Array.from({ length: LOBES + 1 }, (_, i) => ({ p: [-HALF + (2 * HALF * i) / LOBES, 0, 0] as [number, number, number], r: i === 0 || i === LOBES ? 250 : 470 - 60 * Math.abs(i - 2.5), quat: face, tint: tints[[0, 3, 4, 4, 3, 0][i]!]!, part: [0, 3, 4, 2, 1, 0][i]!, seed: 0.13 + i * 0.171 }));
     const P = new Plates(world, this.beat, plates, 0.85); this.fx.add(P.mesh); this.bin.push(P);
     for (let i = 0; i < 9000; i++) { const x = r.range(-1, 1), a = r.next() * TAU, env = Math.abs(Math.sin((x + 1) * 0.5 * Math.PI * LOBES)), d = 40 + env * 620 * r.range(0.8, 1.25) + 260 * r.next() ** 6; specks.push({ p: [x * HALF, Math.cos(a) * d, Math.sin(a) * d], s: r.range(1.2, 4.2), c: mixRgb(tints[r.int(0, 4)]!, [1, 1, 1], 0.4), part: r.int(0, 4) }); }

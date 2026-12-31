@@ -112,7 +112,7 @@ import { Wayfinder } from './wayfind';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp' | 'helm' | 'dead';
 const V = () => new THREE.Vector3();
-const STILL = new THREE.Vector3(), me0 = V(), f1 = V(), f2 = V();
+const STILL = new THREE.Vector3(), me0 = V(), f1 = V(), f2 = V(), fq = new THREE.Quaternion();
 
 const pickOne = (l: readonly string[]) => l[Math.floor(Math.random() * l.length)]!;
 /** What is said by a ship with grapples in it, and by one with a visitor in it. */
@@ -364,7 +364,7 @@ export class Game {
         blocks: (add) => {
           const f = this.flight, b = this.walker?.on.body, r = this.ship.radius;
           if (!b) return;
-          if (f.mode === 'landed' && !f.berth) { const q = b.quat.clone().invert(); add(b.toLocal(f.pos, V()), V().set(1, 0, 0).applyQuaternion(f.quat).applyQuaternion(q), V().set(0, 0, 1).applyQuaternion(f.quat).applyQuaternion(q), r * 0.42, -this.ship.clearance, r * 0.3, r * 0.86); }
+          if (f.mode === 'landed' && !f.berth) { const q = b.quat.clone().invert(); add(b.toLocal(f.pos, V()), V().set(1, 0, 0).applyQuaternion(f.quat).applyQuaternion(q), V().set(0, 0, 1).applyQuaternion(f.quat).applyQuaternion(q), r * 0.42, -this.ship.clearance, r * 0.3, r * 0.86, true); }
           if (this.locals.bazaar?.body === b) this.locals.bazaar.boxes(add);
         },
       }),
@@ -2553,13 +2553,15 @@ export class Game {
 
   /** On foot somewhere in the command ship. */
   private get aboard() { return !!this.command.ship && this.walker?.on.station === this.command.ship; }
-  /** Metres to the foot of the ship's stair, or to its side, so nobody has to go looking for the stair. */
   /** Whether the passer-by in front is who E is about, and not what else is near. */
   private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; return (!!a || !!this.lift) && turnedTo(w, who, a?.pos ?? null); }
+  /** Metres to the foot of the ship's stair, or to its side and a bit, so nobody has to go looking for the stair. From any side of any ship. */
   private doorway(feet: THREE.Vector3) {
     // Corridors are tight: a couple of metres from the lock, not from the ship.
     if (this.gate && this.walker) return this.walker.pos.distanceTo(this.gate) * (this.walker.on.station === this.boarding.deck || this.saga.vault?.inside ? 4.5 : 1.8);
-    return Math.min(Math.max(feet.distanceTo(this.flight.pos) - 6, 0), f2.copy(this.ship.ramp).applyQuaternion(this.flight.quat).add(this.flight.pos).distanceTo(feet));
+    const f = this.flight, r = this.ship.radius, at = f2.copy(feet).sub(f.pos).applyQuaternion(fq.copy(f.quat).invert());
+    const side = 3 + Math.hypot(Math.max(0, Math.abs(at.x) - r * 0.42), Math.max(0, at.y - r * 0.3, -this.ship.clearance - 1 - at.y), Math.max(0, Math.abs(at.z) - r * 0.86));
+    return Math.min(side, f2.copy(this.ship.ramp).applyQuaternion(this.flight.quat).add(this.flight.pos).distanceTo(feet));
   }
 
   private chat(id: number) {

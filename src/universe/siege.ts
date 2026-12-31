@@ -49,7 +49,7 @@ export class Siege {
       if (p.owner !== to && !this.open(i, to)) return;
       this.turn(i, (clamp(d, -4, 4) / TURN) * dt);
     });
-    if ((this.next -= dt) <= 0) { this.next = this.rng.range(20, 34); this.elsewhere(near?.i ?? -1); }
+    if ((this.next -= dt) <= 0) { this.next = this.rng.range(20, 34); if (!near) this.elsewhere(); }
     const h = [this.held(0), this.held(1)] as const;
     for (const s of [0, 1] as const) { const e = s ? 0 : 1; this.lose(s, dt * (WEAR + UPPER * Math.max(0, h[e] - h[s]) + (h[s] === 0 ? ROUT : 0))); }
   }
@@ -60,9 +60,9 @@ export class Siege {
     if (p.owner !== to && Math.abs(p.hold) >= 0.6) { p.owner = to; this.onTurn(i, to); }
   }
   /** Round the corner somebody has made up their mind. */
-  private elsewhere(but: number) {
+  private elsewhere() {
     const s: Side = this.rng.chance(0.5 + (this.left[1] - this.left[0]) / 260) ? 1 : 0, i = this.goal(s);
-    if (i < 0 || i === but || this.rng.chance(0.45)) return;
+    if (i < 0 || this.rng.chance(0.45)) return;
     // The last one is not lost behind anybody's back.
     if (this.held(s ? 0 : 1) <= 1) return;
     const p = this.points[i]!; p.owner = s; p.hold = s ? 0.7 : -0.7; this.onTurn(i, s);

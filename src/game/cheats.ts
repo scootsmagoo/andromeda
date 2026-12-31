@@ -1,6 +1,7 @@
 import { HANDS } from '../universe/hands';
 import { FITS, MODELS, WEAPONS, type ModelId } from '../universe/arms';
 import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
+import { RANKS, atWar } from '../universe/war';
 import { cr, rackOf, type Dealings, type Fitout } from './dealings';
 
 /**
@@ -40,6 +41,8 @@ export interface CheatHooks {
   mend(): void;
   /** Whoever is hostile stops being anything. How many that was. */
   smite(): number;
+  /** Starts a battle for a town in this system. Its name, or null if there is none that could change hands. */
+  battle(): string | null;
   /** Calls off whoever is angry. */
   calm(): void;
   save(): void;
@@ -77,6 +80,8 @@ export class Cheats {
       { name: 'friends', also: ['rep', 'standing'], note: 'Every faction likes you, and nobody nearby is hostile', run: () => this.friends() },
       { name: 'heal', also: ['repair', 'mend'], note: 'Repairs and reloads you and your ships', run: () => { this.on.mend(); return 'You and your ships are repaired and reloaded.'; } },
       { name: 'kill', also: ['killall', 'smite'], note: 'Kills every enemy nearby', run: () => this.kill() },
+      { name: 'war', also: ['battle', 'siege'], note: 'Starts a battle for a city in the system you are in', run: () => { const n = this.on.battle(); return n ? `${n} is under attack. Land there, or press N to find it.` : 'No city here can change hands. Try a system with a city that is not a capital.'; } },
+      { name: 'rank', args: '[name]', note: 'Gives you a rank with whoever you have enlisted with: rank marshal', run: (a) => this.rank(a) },
       { name: 'all', also: ['everything'], note: 'Runs god, ammo, money, ship, weapons, crew and friends', run: () => this.all() },
       { name: 'off', also: ['nocheat', 'honest'], note: 'Turns off god, ammo and money. You keep what you were given', run: () => this.off() },
       { name: 'status', note: 'Shows which cheats are on', run: () => this.status() },
@@ -221,6 +226,11 @@ export class Cheats {
     if (C.money) this.money('off');
     C.god = C.ammo = false;
     return any ? 'God mode, unlimited ammo and unlimited credits are off.' : 'No cheats were on.';
+  }
+  private rank(a: string): Say {
+    const w = atWar(); if (!w || w.side === null) return 'You have not enlisted with anybody. Press B and choose War.';
+    const r = a ? RANKS.find((q) => q.name.toLowerCase().startsWith(a.trim().toLowerCase())) : RANKS[RANKS.length - 1]; if (!r) return `Ranks are ${RANKS.map((q) => q.name).join(', ')}.`;
+    w.merit[w.side] = r.at; this.on.save(); return `You are a ${r.name}.`;
   }
   private status(): Say {
     const C = this.lit, on = [C.god && 'god', C.ammo && 'ammo', C.money && 'money'].filter(Boolean);

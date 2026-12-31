@@ -13,7 +13,8 @@ export const faceSpan = (L: CityLayout) => (L.R * Math.PI) / 2 / L.N;
 
 /** `n` crossings in a row, the attackers' first, or null if the town is too small to have a battle in. */
 export function warStreet(L: CityLayout, site: CitySite, n: number, seed: number): Corner[] | null {
-  const dock = L.docks(site)[0]; if (!dock) return null;
+  // Of several ports, the one ships are sent to.
+  const pad = L.pad(site.x, site.y, site.z, 14_000), all = L.docks(site), port = pad && L.toCell(...pad.dir), dock = all.find(([f, x, y]) => !!port && f === port.face && x === port.cx && y === port.cy) ?? all[0]; if (!dock) return null;
   const [face, px, py] = dock, N = L.N, r = new Rng(hash32(seed, 0x57ee7)), heart = L.toCell(site.x, site.y, site.z);
   const built = (x: number, y: number) => { if (x < 0 || y < 0 || x >= N || y >= N) return 0; const o = L.fetch(face, x, y); return !o || (o.site && o.site !== site) ? 0 : o.kind === 'built' || o.kind === 'port' || o.kind === 'quarter' ? 1 : 0.3; };
   let best: Corner[] | null = null, top = -Infinity;

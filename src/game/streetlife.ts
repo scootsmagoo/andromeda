@@ -93,7 +93,7 @@ export class StreetLife {
   private lanes: readonly Lane[] = [];
   private turn = 0;
   /** How many of those there is room for are out: fewer at night. */
-  private busy = 1;
+  private busy = 1; /** Everybody is indoors, and staying there. */ hushed = false; private wasHushed = false;
 
   /** `slots` are the places in the crowd it may use, from `base` on. */
   constructor(private on: Footing, private layout: CityLayout, private slots: number, base: number, seed: number, private props: Props | null, /** Lanes that are not on the street grid: the old quarter has some. Very short ones are places to sit or stand. */ private byways: () => readonly Lane[] = () => []) {
@@ -437,12 +437,13 @@ export class StreetLife {
     const next = this.todo.pop();
     if (next) this.site(...next, true);
     // Whoever lives on a street that has just been worked out can come out now.
-    if (f.distanceToSquared(this.at) > 22 * 22 || (next && !this.todo.length)) {
+    if (f.distanceToSquared(this.at) > 22 * 22 || (next && !this.todo.length) || this.hushed !== this.wasHushed) {
+      this.wasHushed = this.hushed;
       if (f.distanceToSquared(this.at) > 400 * 400) this.first = true;
       this.at.copy(f);
       const here = this.near.reduce<Site | null>((b, s) => (!b || s.corner[0]!.distanceToSquared(f) < b.corner[0]!.distanceToSquared(f) ? s : b), null)?.look.lively ?? 0.7, at = dirToFace(f.x, f.y, f.z), N2 = this.layout.N / 2, home = this.sites.get((at.face * 8192 + Math.floor((at.u + 1) * N2)) * 8192 + Math.floor((at.v + 1) * N2))?.o;
       this.lively = here;
-      this.busy = (home && this.passers.bustle(home, night)) ?? 1 - night * (0.62 - 0.5 * here);
+      this.busy = this.hushed ? 0 : (home && this.passers.bustle(home, night)) ?? 1 - night * (0.62 - 0.5 * here);
       this.gather(f);
       if (this.near.length) {
         const r = this.rng, most = this.slots * (1 - STILL) * this.busy - 4 - this.reserve, out = () => this.parties.reduce((n, g) => n + g.who.length, 0);
@@ -456,7 +457,7 @@ export class StreetLife {
           this.parties.push(g);
         }
         // The town goes to bed.
-        while (out() > most + 12) this.parties.pop()!.who.forEach((p) => this.leave(p));
+        while (this.parties.length && out() > (this.hushed ? 0 : most + 12)) this.parties.pop()!.who.forEach((p) => this.leave(p));
       }
       this.first = false;
     }

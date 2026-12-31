@@ -72,6 +72,16 @@ export class Locals {
     this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
   }
 
+  /** The same places under new owners. */
+  rename() {
+    const w = this.world;
+    for (const m of this.fixed) {
+      if (m.station) m.kind = `${FACTIONS[m.station.def.faction]!.short} ${STATION_LABEL[m.station.def.kind].toLowerCase()}`;
+      if (m.city) { m.city.owner = w.sys.civ.faction?.id ?? m.city.faction; m.kind = `${FACTIONS[m.city.owner]!.short} ${knownFor(m.city).label.toLowerCase()}`; }
+    }
+    this.ports = [...stationPorts(w.sys), ...this.cityMarks.map((m) => cityPort(w.sys.star, m.key, m.city!))];
+  }
+
   portOf(m: Mark) {
     return this.ports.find((p) => p.key === m.key) ?? null;
   }

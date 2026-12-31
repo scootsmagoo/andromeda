@@ -68,7 +68,7 @@ export class Ranch implements Layer {
     else if (this.last?.rec && this.pets.has(this.last.rec.id) && this.yardAt && this.last.pos.distanceTo(this.yardAt) < Paddock.R && !this.home(this.last)) { this.place(this.last.rec, this.last.pos, true); this.last.mind = 'wait'; c.say(`${this.last.name} lives in this paddock now`, 'To take it out, ride it through the gate or use its page in the pack.'); }
     this.last = ridden;
     this.balance.show(!!ridden?.buck); if (ridden?.buck) this.balance.draw(ridden.buck, dt, 'Stay on');
-    if (me && c.free && c.input.pressed('KeyY')) this.whistle(c, me);
+    if (me && c.free && c.input.pressed('KeyY') && !c.war.near) this.whistle(c, me);
     this.lamps(ridden);
     for (const b of this.list) { const mend = b.at.in === 'ship' ? 1.6 : 1; b.hp = Math.min(1, b.hp + dt * MEND * mend * (0.4 + b.full)); b.full = Math.max(0, b.full - dt * HUNGRY * (b.at.in === 'ship' ? 0.3 : 1)); b.sleek = Math.max(0, b.sleek - dt / 2400); }
   }

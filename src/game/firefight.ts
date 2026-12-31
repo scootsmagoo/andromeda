@@ -487,6 +487,8 @@ export class Firefight {
   going(g: Guard) { return !!this.minds[g.id]!.goal; }
   face(g: Guard, at: V3, dt: number, rate = 6) { this.turn(g, tv.copy(at).sub(g.pos), rate, dt); }
   sees(g: Guard) { return this.arena.sight(this.headOf(g, tw), this.eye) || this.arena.sight(tw, tx.copy(this.feet).setY(this.feet.y + 0.95)); }
+  /** For whoever leads them: has a look round, and says whether there is anybody to shoot at. */
+  scout(g: Guard, dt: number): boolean { const m = this.minds[g.id]!; this.watch(g, m, dt); return m.sees; }
   /** What somebody in the fight knows of where the player is, seconds old. */
   get news() { return this.time - this.knownAt; }
 

@@ -36,7 +36,7 @@ import { Legion } from './legion';
 import { Pursuit } from './pursuit';
 import { GALAXY_RADIUS, decodeAddress, distLy, encodeAddress, regionName, starsNear } from '../universe/galaxy';
 import { speciesName } from '../universe/names';
-import { GROUP, WORD, progress, sum } from '../universe/finder';
+import { GROUP, WORD, progress, sum, work } from '../universe/finder';
 import { explorable } from '../universe/sites';
 import { FRAME, SMALL_ARM, slotHint } from '../universe/smallarms';
 import { WEAPONS, modelOf, tooBig } from '../universe/arms';
@@ -92,6 +92,9 @@ import { loadSave, storeSave, type Discovery } from './save';
 import { Ruin } from './ruin';
 import { MOON } from '../render/battlemoon';
 import { reckon, restoreAll } from '../universe/lost';
+import { annex, callBattle, freshWar, wage } from '../universe/war';
+import { War } from './war';
+import { FrontView } from '../ui/front';
 import { Trouble } from './trouble';
 import { sea } from './swimming';
 import { ahead, turnedTo } from './nearest';
@@ -147,7 +150,7 @@ export class Game {
   readonly combat: Combat;
   readonly gunnery: Gunnery;
   readonly command: Command;
-  readonly trouble: Trouble;
+  readonly trouble: Trouble; readonly war: War;
   readonly doom: Doom;
   readonly talk: Talk;
   readonly counter: Counter;
@@ -254,9 +257,13 @@ export class Game {
       else this.audio.confirm();
     };
     this.combat = new Combat(world, this.deals, this.audio);
-    reckon(this.save.purse.lost ??= {});
+    reckon(this.save.purse.lost ??= {}); wage(this.save.purse.war ??= freshWar(), () => this.save.purse.clock);
     this.command = new Command(world, this.deals, this.combat, this.audio, say);
     this.trouble = new Trouble(world, this.deals, say);
+    this.war = new War(this.deals, {
+      star: () => world.sys.star, sys: () => world.sys, say, announce: (t, s = '', secs) => this.hud.announce(t, s, secs), store: () => storeSave(this.save), changed: () => this.owned(), cheer: (won) => (won ? this.audio.discover() : this.audio.alarm()),
+    });
+    this.trouble.onTaken = (by) => { annex(world.sys, by); this.owned(); }; this.trouble.onServed = (to, size) => this.war.served(to, size);
     this.doom = new Doom(world, this.deals, this.audio, say);
     this.ruin = new Ruin(world, this.deals, this.doom, this.audio, say, {
       resettle: () => this.resettle(),
@@ -370,7 +377,7 @@ export class Game {
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),
       rest: (secs) => { this.time += secs; this.fade = 0; },
       enter: (r, s) => { this.hud.settle(); this.field.enter(r, s); }, leave: () => this.field.leave(), get room() { return g.field.inside; }, get quarry() { return g.field.quarry; }, get touch() { return g.touch; }, get riding() { return g.mount; }, get mates() { return g.cabin.mates; }, craft: { get group() { return g.ship.group; }, pos: this.flight.pos, quat: this.flight.quat, get radius() { return g.ship.radius; }, get clear() { return g.ship.clearance; }, get door() { return g.ship.ramp; }, get parked() { return g.flight.mode === 'landed' && !g.flight.berth; } }, ride: (m) => this.getOn(m), dismount: () => this.dismount(),
-      get city() { const C = g.locals.city; return C && g.near?.body === C.body && !C.layout.empty ? C : null; }, get people() { return g.walker?.on.body ? g.locals.people : null; }, get cars() { return g.cars; }, law: this.law, get ships() { return g.locals.traffic; },
+      get city() { const C = g.locals.city; return C && g.near?.body === C.body && !C.layout.empty ? C : null; }, get people() { return g.walker?.on.body ? g.locals.people : null; }, get cars() { return g.cars; }, law: this.law, war: this.war, get ships() { return g.locals.traffic; },
       get bound() { return g.way.way; }, get life() { return g.near?.life ?? null; }, get parked() { const b = g.near?.body; return b && g.flight.mode === 'landed' ? b.toLocal(g.flight.pos, V()) : null; }, get home() { const b = g.near?.body, h = b && g.homes.upon(b); return h ? V().set(...h.dir).multiplyScalar(b.def.radius + h.h) : null; }, get star() { return encodeAddress(world.sys.star); },
       party: (at) => this.cabin.allies(at), has: (s, w) => this.field.has(s, w), done: (s, w) => this.field.done(s, w),
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
@@ -393,7 +400,7 @@ export class Game {
     this.homes.taken = (p) => this.field.taken(p, 90);
     this.flight.shun = (n, dir) => this.near?.body === n && (this.field.taken(V().copy(dir).multiplyScalar(n.def.radius), this.ship.radius + 4) || this.field.bouldery(dir, this.ship.radius));
     this.way = new Wayfinder(this, root);
-    this.wanted = new WantedView(this.hud.root, this.law);
+    this.wanted = new WantedView(this.hud.root, this.law); this.frontView = new FrontView(this.hud.root, this.war);
     this.law.feet = () => this.walker;
     this.law.seize = () => { if (this.cars.at) this.getOut(); this.outdoors.dismount(); if (this.mode === 'dead') { this.mode = 'foot'; this.fade = 0; this.hud.show(!this.hidden); } };
     this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat);
@@ -485,6 +492,7 @@ export class Game {
       crewed: () => { this.deals.onShip(false); this.muster(); },
       flagged: () => { if (this.mode !== 'warp' && this.mode !== 'dead') { if (this.riding) this.refloat(); else this.bringFlag(true); this.hoist(); } },
       bridge: () => this.takeBridge(),
+      battle: () => { const S = this.world.sys; if (!S.planets.some((p) => p.cities.length) || S.civ.capital || !S.civ.faction) return null; this.war.leave(); const f = callBattle(S.star, S.civ), at = f && this.war.here(); if (!at) return null; this.trouble.sync(); return at.city.name; },
       aboard: () => this.riding,
       rebuild: () => {
         const here = this.world.planets.some((b) => b.def.rubble) || this.world.sys.civ.stations.length, n = restoreAll();
@@ -708,7 +716,7 @@ export class Game {
   }
   private crash: Crash | null = null;
   readonly law = new Law();
-  private wanted!: WantedView;
+  private wanted!: WantedView; private frontView!: FrontView;
   private havoc!: Havoc;
   private wallMark!: Proximity;
   private die(crash: Crash | null = null) {
@@ -1280,6 +1288,7 @@ export class Game {
   /** Load a system and hang the ship over one of its worlds. */
   arrive(star: StarRef, planet: number) {
     const aboard = this.riding;
+    this.war.leave();
     this.leaveBody();
     if (!aboard) {
       this.walker = null;
@@ -1336,11 +1345,19 @@ export class Game {
     this.world.place(this.camPos, this.camQuat, this.focus(), 0);
   }
 
+  /** Word of who has taken what, being gone through. */
+  private rounds: { gen: Generator<unknown, void>; done?: boolean } | null = null;
+  /** The system has changed hands under everybody's feet: new names over the same doors. */
+  private owned() {
+    const star = this.world.sys.star, port = this.deals.port?.key; this.locals.rename();
+    this.deals.arrive(star, encodeAddress(star), this.locals.ports); if (port) this.deals.port = this.locals.ports.find((p) => p.key === port) ?? null;
+    storeSave(this.save);
+  }
   /** Everything that lives in a system, once its places are known. */
   private people() {
     const traffic = this.locals.traffic!;
     traffic.ordnance = this.combat.ord;
-    this.trouble.settle(traffic);
+    this.trouble.settle(traffic); this.rounds = { gen: this.war.rounds() };
     this.doom.settle();
     this.saga.settle();
     this.homes.settle();
@@ -1784,6 +1801,7 @@ export class Game {
     this.doom.update(dt, this.time, this.camPos, body, (damage, at) => (big ? c.take(damage, at) : C.take(damage, at, this.me)));
     this.gunnery.update(dt, this.time, big ? c.body! : own && f.mode === 'fly' ? this.me : null, big ? 420 : this.ship.radius);
     this.trouble.update(dt, { pos: this.focus(), look: V().set(0, 0, -1).applyQuaternion(f.quat), loose: free && f.clear > 6000 && f.stationGap() > 8000, pulsing: f.mode === 'pulse', settled: this.world.sys.civ.faction?.id ?? -1, snare: () => { f.vel.clampLength(0, 500); f.shake = 1; f.auto = false; } });
+    this.war.update(dt); if (this.rounds && this.mode !== 'warp' && work(this.rounds as never, 0.6)) this.rounds = null;
     this.locals.extra = this.sights();
     const bodies: Body[] = [...t.bodies(), ...this.doom.foes()];
     if (own) bodies.push(this.me);
@@ -2532,7 +2550,7 @@ export class Game {
     b.toLocal(this.focus(), o.near); o.look.set(0, 0, -1).applyQuaternion(this.camQuat);
     o.free = out && !this.mount && !this.talk.isOpen && !this.homes.building;
     F.update(dt);
-    this.wanted.update();
+    this.wanted.update(); this.frontView.update(this.mode === 'foot');
   }
 
   private placeCamera(dt: number) {
@@ -3212,7 +3230,7 @@ export class Game {
       if (this.field.inside) return '';
       if (this.walker.on.station) return !had('counter') ? 'Follow the markers to a shop and press E at the counter' : had('talk') ? '' : 'Press E near someone to talk';
       if (this.cars.at) return '';
-      if (this.downtown.here && !had('quarter')) { if (this.downtown.inside(this.walker.pos)) this.done('quarter'); else return `Shops and side jobs are in the ${this.downtown.name}. Follow the marker, or press N`; }
+      if (!this.war.near && this.downtown.here && !had('quarter')) { if (this.downtown.inside(this.walker.pos)) this.done('quarter'); else return `Shops and side jobs are in the ${this.downtown.name}. Follow the marker, or press N`; }
       if (this.lift && !had('drive')) return 'Press E beside a car to take it, then hold Space to fly it';
       if (this.locals.people && !had('talk') && this.locals.people.nearest(this.focus(), 25)) return 'Walk up to someone and press E to talk';
       if (this.homes.here && !had('build') && this.homes.at(this.focus(), 0)) return 'Press C to build. Start with a landing pad so settlers can arrive';

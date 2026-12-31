@@ -58,7 +58,7 @@ export class Gut extends RealmBase {
     this.moor(); this.hang(); yield;
     const sm = this.keep(belong(patchLit(new THREE.MeshStandardMaterial({ color: 0x0a2a30, roughness: 0.09, side: THREE.DoubleSide }), w.self, { key: 'gut-sea', uniforms: { ...this.seaU, uTime: this.time, uDetail: { value: w.tex.detail } }, vertPars: 'uniform float uR, uTime; varying vec3 vW;', vertBegin: 'vW = position; { float s0 = position.z, wv = 0.16 * sin(s0 * 0.35 - uTime * 1.1) + 0.1 * sin(atan(position.y, position.x) * 14.0 + uTime * 0.8 + s0 * 0.2); transformed.xy = position.xy * (uR + wv) + midOf(s0); }', fragPars: 'varying vec3 vW; uniform sampler2D uDetail; uniform float uTime; vec3 sG = vec3(0.0); vec2 sN = vec2(0.0);', color: '{ float an = atan(vW.y, vW.x) / 6.28318; vec4 d0 = texture2D(uDetail, vec2(vW.z / 19.0 + uTime * 0.012, an * 18.0)), d1 = texture2D(uDetail, vec2(vW.z / 6.3 - uTime * 0.03, an * 54.0 + uTime * 0.011)); sN = (d0.gb - 0.5) * 0.7 + (d1.gb - 0.5) * 0.6; float spark = smoothstep(0.68, 0.78, d0.r * 0.55 + d1.r * 0.5); sG = vec3(0.05, 0.4, 0.5) * spark * (0.35 + 0.3 * sin(uTime * 0.7 + vW.z * 0.1)); diffuseColor.rgb *= 0.7 + 0.7 * d0.r; }', normal: 'normal = normalize(normal + vec3(sN * 0.55, 0.0));', emissive: 'totalEmissiveRadiance += sG;' }), this.air, { still: true }));
     this.water = this.add(drawSea(-70, 132), sm, -80, 150); yield;
-    const inst = this.keep(organMat(w.self, this.air, this.time, { inst: true })); this.pests = new Pests(this.c, { voice: this.voice, solid: S, tick: () => this.tick, pulled: (i) => this.freed(i), friend: () => this.c.has('over') }, this.group, inst);
+    const inst = this.keep(organMat(w.self, this.air, this.time, { inst: true })); this.pests = new Pests(this.c, { voice: this.voice, solid: S, tick: () => this.tick, pulled: (i) => this.freed(i), friend: () => this.c.has('over'), beaten: () => { this.c.armed.kit.heal(); this.fell(); } }, this.group, inst);
     this.folk = new Folk(w, w.self, this.group, T, W.tam, w.quality === 'low' ? 16 : 26); yield;
     this.out = new Outdoors(this); this.motes = new Motes(w, this.fx); this.spray = new Spray(w, this.fx, V(midX(1330), midY(1330), 1331)); const form = yield* bodyForm(); this.memory = new Memory(w, this.fx, form.body, TOUCH.s); yield;
     this.calf = new Beast(w, this.calfLit, form, 0.036, 1.22); this.calf.group.visible = false; this.group.add(this.calf.group); this.calf.group.traverse((o) => { o.onBeforeRender = () => this.shineCalf(); });
@@ -108,7 +108,7 @@ export class Gut extends RealmBase {
   get sea() { return wet(this.s) ? this.tideNow : -Infinity; }
   get step() { const p = partAt(this.s).id; return p === 'town' && Math.abs(wrap(angle(this.c.walker?.pos ?? a0) - FOOT)) * 38 < 2.4 ? 'rock' as const : 'soft' as const; }
   get sub() { return partAt(this.s).name; }
-  get held() { return this.intro > 0; }
+  get held() { return this.intro > 0 || this.gaze > 0.02 || !!this.show || this.remember >= 0; }
   fell() { const p = spot(332, FOOT + 0.12, 0.1, V()); this.c.put(p, V(0, 0, -1), true); this.c.say('You were knocked out', 'Somebody carried you back to the town.'); return true; }
 
   // ---- Everything it does
@@ -212,12 +212,22 @@ export class Gut extends RealmBase {
     const on = c.has('over') && ((this.s > 340 && this.s < 680) || this.s > 1240 || this.s < 150); B.group.visible = on; this.out.planet.set(1.4, -1.5, c.has('over') ? 3.4 : 6.5); if (!on) return;
     const far = this.s > 1240, z0 = far ? 1470 : 510, t = c.time; B.at.forEach((p, i) => { const u = i / (B.at.length - 1), l = t * 26 - u * B.long, f = l / 330; p.set(Math.sin(f) * (far ? 210 : 190), Math.cos(f * 0.5) * 70 - 30 + Math.sin(t * 1.5 - u * 9) * (2 + 26 * u * Math.sqrt(u)), z0 + Math.sin(f * 2) * (far ? 90 : 230)); if (!far) { const r = Math.hypot(p.x, p.y) || 1, k = Math.max(1, 125 / r); p.x *= k; p.y *= k; } }); B.flap = t * 1.5; B.settle(t, (u) => 0.4 * Math.sin(t * 0.4 - u * 3)); B.mood.glow = 1; B.mood.joy = 0.6; B.mood.wide = 0.8; B.mood.jaw = 0.15 + 0.1 * Math.sin(t * 0.7);
   }
-  camera(pos: V3, quat: THREE.Quaternion, _dt: number) {
-    if (this.intro <= 0 || !this.built) return null; const t = 7 - this.intro, k = smoothstep(0, 5.6, t), at = spot(lerp(-52, -20, k), FOOT, lerp(40, 7, smoothstep(0, 5.8, t)), V()), to = spot(lerp(40, 60, k), FOOT, lerp(2, 5, k), V()); at.x += 12 * Math.sin(k * Math.PI); m4.lookAt(at, to, V(Math.sin(0.35 * (1 - k)), 1, 0)); q4.setFromRotationMatrix(m4); const b = smoothstep(5.2, 7, t); this.toWorld(at, at); pos.lerpVectors(at, pos.clone(), b); quat.copy(q4.slerp(quat.clone(), b)); return lerp(74, 64, b);
+  /** How far the view has gone over to what there is to see, 0 to 1. */
+  private gaze = 0; private from = { at: V(), to: V() };
+  camera(pos: V3, quat: THREE.Quaternion, dt: number) {
+    if (!this.built) return null;
+    if (this.intro > 0) { const t = 7 - this.intro, k = smoothstep(0, 5.6, t), at = spot(lerp(-52, -20, k), FOOT, lerp(40, 7, smoothstep(0, 5.8, t)), V()), to = spot(lerp(40, 60, k), FOOT, lerp(2, 5, k), V()); at.x += 12 * Math.sin(k * Math.PI); return this.view(pos, quat, at, to, 1 - smoothstep(5.2, 7, t), 74, 0.35 * (1 - k)); }
+    // Its eye and its memory are both a good deal taller than anybody is.
+    const S = this.show, on = !!S || (this.remember >= 0 && this.remember < Memory.LASTS - 2.5); this.gaze = clamp(this.gaze + (on ? dt / 2.6 : -dt / 1.8), 0, 1); if (this.gaze <= 0) return null; const F = this.from;
+    if (S) { const t = S.t, c = V(midX(1330), midY(1330), 1330), near = smoothstep(30, 44, t) * smoothstep(66, 58, t), p = this.out.planet, y = 0.5 * Math.sin(t * 0.21); F.at.set(c.x + 3 * Math.sin(t * 0.17), c.y - 5 + 2 * Math.sin(t * 0.13) + 5 * near, c.z - lerp(33, 15, near)); F.to.set(c.x + clamp(p.x, -1.4, 1.4) * 9 + this.calf.at[0]!.x * 0.02, c.y - 9 + y - 5 * near, c.z + 60); return this.view(pos, quat, F.at, F.to, smoothstep(0, 1, this.gaze) * smoothstep(FINALE + 0.1, FINALE - 2.5, t), lerp(66, 84, near), 0.09 * Math.sin(t * 0.4) + 0.3 * near * Math.sin((t - 38) * 0.35)); }
+    if (this.remember >= 0) { const t = this.remember; spot(TOUCH.s - 40 + 6 * Math.sin(t * 0.05), FOOT + 0.42 - t * 0.012, 13, F.at); F.to.set(midX(TOUCH.s), midY(TOUCH.s) + 1, TOUCH.s); }
+    return this.view(pos, quat, F.at, F.to, smoothstep(0, 1, this.gaze), 64, 0);
   }
+  /** Part of the way from the player's own view to one from `at` towards `to`, in the realm's axes. */
+  private view(pos: V3, quat: THREE.Quaternion, at: V3, to: V3, k: number, fov: number, roll: number) { m4.lookAt(at, to, b0.set(Math.sin(roll), Math.cos(roll), 0)); q4.setFromRotationMatrix(m4); this.toWorld(at, a0); pos.lerp(a0, k); quat.slerp(q4, k); return lerp(64, fov, k); }
 
   acts(feet: V3): Act[] {
-    const c = this.c, out: Act[] = [], s = feet.z, T = this.tick, on = (at: { s: number; a: number }, h = 0) => spot(at.s, at.a, h, V(), T), A = (key: string, pos: V3, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null } = {}) => { if (pos.distanceTo(feet) < reach + 2) out.push({ key, pos, reach, label, do: fn, ...o }); };
+    if (!this.built) return []; const c = this.c, out: Act[] = [], s = feet.z, T = this.tick, on = (at: { s: number; a: number }, h = 0) => spot(at.s, at.a, h, V(), T), A = (key: string, pos: V3, reach: number, label: string, fn: () => void, o: { hold?: number; off?: string | null } = {}) => { if (pos.distanceTo(feet) < reach + 2) out.push({ key, pos, reach, label, do: fn, ...o }); };
     if (c.talk.isOpen || this.show || this.remember >= 0) return out;
     for (const b of this.folk.all) if (Math.abs(b.s - s) < 5) A(`who-${b.seed}`, b.at, 2.4, `Talk to ${b.name}`, () => speak({ c, folk: this.folk, ticks: () => this.ticks(), stage: () => this.stage, went: (k) => this.went(k), school: () => {} }, b));
     for (const v of VEINS) if (Math.abs(v.s - s) < 6 && (v.need === null || c.has(v.need) || true)) { const to = VEINS.filter((q) => q !== v && (q.need === null || c.has(q.need))); A(`vein-${v.id}`, on(v), 2.6, 'Step into the vein', () => this.ride(to), { off: to.length ? null : 'You do not know where it goes yet. Find another one further in' }); }
@@ -229,9 +239,9 @@ export class Gut extends RealmBase {
   }
   private ride(to: readonly (typeof VEINS)[number][]) { const c = this.c; c.talk.open({ name: 'The vein', title: 'wide enough, and going both ways', line: 'It is warm, and it pulls. Where to?', options: [...to.map((v) => ({ label: v.name, pick: () => { c.talk.close(); this.voice.squelch(1); this.voice.beat(1, 1); c.put(spot(v.s + (v.id === 'mouth' ? -4 : 4), v.a, 0.3, V(), this.tick), V(0, 0, v.id === 'mouth' ? -1 : 1), true); this.phi = v.a; c.audio.splash(0.6); } })), { label: 'Stay here', pick: () => c.talk.close() }] }); }
   sights(feet: V3): Sight[] {
-    const c = this.c, out: Sight[] = [], s = feet.z, on = (at: { s: number; a: number }, h: number) => spot(at.s, at.a, h, V(), this.tick), S = (key: string, pos: V3, label: string, far: number, job = false, sub?: string) => { const d = pos.distanceTo(feet); if (d < far && d > 2.5) out.push({ key, pos, label, sub, job, edge: job }); }; if (this.show || this.remember >= 0 || this.held) return out;
+    if (!this.built) return []; const c = this.c, out: Sight[] = [], s = feet.z, on = (at: { s: number; a: number }, h: number) => spot(at.s, at.a, h, V(), this.tick), S = (key: string, pos: V3, label: string, far: number, job = false, sub?: string) => { const d = pos.distanceTo(feet); if (d < far && d > 2.5) out.push({ key, pos, label, sub, job, edge: job }); }; if (this.show || this.remember >= 0 || this.held) return out;
     const j = this.job(); for (const b of this.folk.all) if (b.who && Math.abs(b.s - s) < 60) S(`n-${b.who}`, b.at.clone().add(this.up0(b.a, 2.3 * b.size)), b.name, b.sort === 'child' ? 9 : 40, j?.who === b.who); if (j?.at) S('job', on(j.at, 2.6), j.label ?? '', 1500, true);
-    if (c.has('horn') && !c.has('lungs')) BITERS.forEach((q, i) => { if (!c.has(`bite${i}`)) S(`t${i}`, on(q, 3.4), 'Tick', 150, true); }); if (this.stage === 'choose') PINS.forEach((p, i) => { if (!c.has(`pin${i}`)) S(`p${i}`, on(p, 3.2), 'Pin', 150, true); }); for (const v of VEINS) S(`v-${v.id}`, on(v, 1.6), 'Vein', 30); return out;
+    if (c.has('horn') && !c.has('lungs') && s > 640 && s < 915) BITERS.forEach((q, i) => { if (!c.has(`bite${i}`)) S(`t${i}`, on(q, 3.4), 'Tick', 150, true); }); if (this.stage === 'choose') PINS.forEach((p, i) => { if (!c.has(`pin${i}`)) S(`p${i}`, on(p, 3.2), 'Pin', 150, true); }); for (const v of VEINS) S(`v-${v.id}`, on(v, 1.6), 'Vein', 30); return out;
   }
   private up0(a: number, h: number) { return V(-Math.cos(a) * h, -Math.sin(a) * h, 0); }
   private job(): { title: string; step: string; who?: string; at?: { s: number; a: number }; label?: string } | null {
@@ -247,7 +257,7 @@ export class Gut extends RealmBase {
     if (has('town')) return { title: 'Talk to the mayor', step: 'Hesper Quill, at the town hall on the right hand side of the street.', who: 'quill' };
     return { title: 'Go in and find the town', step: 'Walk along the tongue towards the lights. The water on both sides is safe to swim.', at: { s: 175, a: FOOT }, label: 'Lights' };
   }
-  goal() { if (this.show) return { title: 'Watch', step: 'Through the window.' }; if (this.remember >= 0) return { title: 'Watch', step: 'What it remembers.' }; return this.job(); }
+  goal() { if (!this.built) return null; if (this.show) return { title: 'Watch', step: 'Through the window.' }; if (this.remember >= 0) return { title: 'Watch', step: 'What it remembers.' }; return this.job(); }
   readonly quarry: Quarry = { line: (f, d, m) => (this.built ? this.pests.line(f, d, m) : null), near: (a, r, o) => { if (this.built) this.pests.near(a, r, o); }, noise: () => this.loud() };
   /** Guns. It feels that. */
   private loud() { if (!this.built) return; this.pests.noise(); if (this.s > 150 && this.s < 350 && !this.folk.scared) { this.dim = Math.max(this.dim, 0.7); this.c.shake(0.3); this.voice.call(0.4); this.c.shout(new Rng(Math.floor(this.time.value)).pick(['Hesper Quill', 'Oona Tallis', 'Somebody overhead']), 'Not in here! It feels that!'); this.folk.scare(4); } else if (this.s > 150 && this.s < 350) this.folk.scare(4); }

@@ -14,7 +14,7 @@ const COLS = 128, S0 = -80, S1 = 1400;
 export interface Mood { at: number; light: Rgb; haze: Rgb; thick: number; lume: number }
 export const MOODS: readonly Mood[] = [
   { at: -80, light: [2.6, 3.4, 4.2], haze: [0.1, 0.19, 0.26], thick: 0.006, lume: 0.3 }, { at: 30, light: [2.7, 3.1, 3.4], haze: [0.1, 0.15, 0.19], thick: 0.007, lume: 0.4 }, { at: 125, light: [4.2, 2.9, 1.7], haze: [0.2, 0.1, 0.06], thick: 0.007, lume: 0.6 },
-  { at: 190, light: [6, 4.7, 3.2], haze: [0.17, 0.095, 0.085], thick: 0.0062, lume: 0.6 }, { at: 315, light: [5.6, 4.3, 3.1], haze: [0.15, 0.085, 0.095], thick: 0.0065, lume: 0.6 }, { at: 372, light: [1.6, 1.9, 3.1], haze: [0.045, 0.07, 0.15], thick: 0.007, lume: 0.8 },
+  { at: 190, light: [4.3, 3.3, 2.25], haze: [0.12, 0.062, 0.062], thick: 0.0062, lume: 0.6 }, { at: 315, light: [4, 3, 2.2], haze: [0.1, 0.056, 0.075], thick: 0.0065, lume: 0.6 }, { at: 372, light: [1.6, 1.9, 3.1], haze: [0.045, 0.07, 0.15], thick: 0.007, lume: 0.8 },
   { at: 630, light: [1.7, 2.1, 3.4], haze: [0.05, 0.085, 0.17], thick: 0.007, lume: 0.8 }, { at: 700, light: [5.4, 4.2, 3.7], haze: [0.27, 0.15, 0.19], thick: 0.0088, lume: 1 }, { at: 860, light: [5.2, 3.9, 3.5], haze: [0.27, 0.13, 0.17], thick: 0.0088, lume: 1 },
   { at: 930, light: [5, 2.5, 1.35], haze: [0.085, 0.014, 0.016], thick: 0.0075, lume: 1 }, { at: 1090, light: [4.8, 2.3, 1.3], haze: [0.08, 0.013, 0.022], thick: 0.0075, lume: 1 }, { at: 1135, light: [1.1, 0.95, 2.1], haze: [0.022, 0.016, 0.06], thick: 0.01, lume: 1 },
   { at: 1240, light: [1, 0.9, 2], haze: [0.02, 0.018, 0.06], thick: 0.01, lume: 1 }, { at: 1290, light: [1.1, 1.4, 1.7], haze: [0.012, 0.025, 0.036], thick: 0.006, lume: 0.5 }, { at: 1400, light: [1, 1.4, 1.9], haze: [0.01, 0.024, 0.036], thick: 0.005, lume: 0.4 },

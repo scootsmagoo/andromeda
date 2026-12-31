@@ -3,7 +3,7 @@ import { TAU, smoothstep } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { makeLit, patchLit, type LitUniforms } from '../lit';
 import { DEPTH_GLSL } from '../shaders/common';
-import { LIE, MOON, SPAN, lay, type Shape } from './sleeper-shape';
+import { BROWS, LASHES, LIE, MOON, SPAN, lay, type Shape } from './sleeper-shape';
 
 /**
  * The Sleeper as drawn: skin that is a face from ten kilometres and a country from five hundred metres, hair like a delta at night,
@@ -109,13 +109,13 @@ export class Giant {
         vec2 g = vec2(floor(vH.y * 7.0) + vH.z * 311.0, floor(vH.x * 90.0 - uT * 0.35)); float h = h21(g), px = 1.0; vec2 o = vec2(fract(vH.y * 7.0), fract(vH.x * 90.0 - uT * 0.35)) - 0.5; gGlow += vec3(0.5, 0.75, 1.0) * step(0.93, h) * smoothstep(0.45, 0.0, length(o)) * smoothstep(0.12, 0.4, vH.x) * (1.0 - vH.w * vH.w) * 1.1;`,
     }, THREE.DoubleSide));
     const lash = patchLit(new THREE.MeshStandardMaterial({ color: 0x0b0a10, roughness: 0.6, side: THREE.DoubleSide }), h.lit); this.bin.push(lash);
-    // Lashes ride on the lids, so they are drawn twice: shut, and faded into the crease when they open.
-    this.lash = add(S.lash.geo, lash);
+    // Lashes ride on the lids, so they go when those open. Brows stay.
+    add(S.lash.geo, lash);
     this.balls(un); if (small === 1) this.air(); this.moon();
     // The camp, and the light in the ear.
     if (small === 1) this.fx.add(this.lamps());
   }
-  private lash: THREE.Mesh; private balls2: THREE.Mesh[] = [];
+  private balls2: THREE.Mesh[] = [];
   private balls(un: Record<string, THREE.IUniform>) {
     const g = new THREE.SphereGeometry(1, 72, 48); this.bin.push(g);
     this.S.eyes.forEach((e, i) => {
@@ -180,7 +180,7 @@ export class Giant {
     const e = this.S.eyes[0]!, d = v(this.roam.x, this.roam.y - 0.15, -1).normalize().multiplyScalar(e.r * 1.02).applyQuaternion(LIE); u.uRoll.value.set(d.x, d.y, d.z, 1 - 0.75 * this.ease);
     if (a > 0.5 && (this.nextBlink -= dt) < 0) { this.nextBlink = 5 + Math.random() * 9; this.blink = 1; } this.blink = Math.max(0, this.blink - dt / 1.6);
     const shut = Math.sin(Math.min(1, this.blink) * Math.PI); u.uOpen.value = Math.max(0, a * 0.92 * (1 - shut)); u.uJaw.value = this.jaw + 0.05 * b.full;
-    this.lash.visible = u.uOpen.value < 0.25; for (const o of this.balls2) o.visible = u.uOpen.value > 0.001;
+    { const i = this.S.lash.geo.index!.count; this.S.lash.geo.setDrawRange(u.uOpen.value < 0.25 ? 0 : Math.round((i * LASHES) / (LASHES + BROWS)), Infinity); } for (const o of this.balls2) o.visible = u.uOpen.value > 0.001;
     if (a > 0) this.S.eyes.forEach((q, i) => { const g = v().copy(eye).multiplyScalar(1 / SPAN).sub(lay(q.at.clone())).normalize(), ahead = v(0, 0, -1).applyQuaternion(LIE); const c = g.dot(ahead); if (c < 0.8) { g.addScaledVector(ahead, -c).normalize().multiplyScalar(0.6).addScaledVector(ahead, 0.8).normalize(); } const L = i ? u.uLook1.value : u.uLook0.value; L.lerp(g, 1 - Math.exp(-dt * 1.2)).normalize(); });
   }
   /** Turns its light with the picture: `q` is how it is laid in the world, `view` the camera's. */

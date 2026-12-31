@@ -198,6 +198,8 @@ function* hair(F: { net: Net; upright: Float32Array }): Generator<void, Piece> {
   }
   const o = piece(pos, nrm, Uint32Array.from(idx), { aT: [aT, 3], aH: [aH, 4] }); o.rough = few; return o;
 }
+/** How many there are of each, both sides. */
+export const LASHES = 220, BROWS = 600;
 /** Lashes and brows: a wood of them. */
 function lashes(lids: V3[][], F: { upright: Float32Array }, eyes: Eye[]): Piece {
   const pos: number[] = [], idx: number[] = [], aH: number[] = [], r = new Rng(0x1a5), U = F.upright;

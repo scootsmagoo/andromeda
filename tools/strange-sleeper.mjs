@@ -5,7 +5,6 @@ export default async (page, shot, base, args) => {
   page.on('pageerror', (e) => console.log('ERR', e.message, (e.stack ?? '').split('\n').slice(0, 4).join(' | '))); page.on('console', (m) => { if (m.type() === 'error') console.log('CON', m.text().slice(0, 900)); });
   const kit = await play(page, shot, base), { go, look, ok, done } = kit, want = (p) => args.includes(p);
   const s = await strange(kit, 'sleeper'), pic = (n) => look(`sl-${n}`);
-  const saved = (...w) => go('saved', async (w) => { for (const k of w) { const c = N().ctx ?? null; if (c) c.done(k); } return w.length; }, w);
   await go('tools', async () => {
     const t = performance.now(); while (!N().outside.ready && performance.now() - t < 60000) { await run(0.02); await new Promise((r) => setTimeout(r, 200)); }
     // The ship put somewhere round it: in the sleeper's own metres (head at 0), looking at another such place.
@@ -15,8 +14,9 @@ export default async (page, shot, base, args) => {
     window.stage = (id, at) => R().go(id, at); window.info = () => { const i = G.world.renderer?.info ?? G.world.pipe?.renderer?.info; return i ? { calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures } : null; };
     window.at = () => ({ stage: R()?.here?.id, feet: G.walker?.pos.toArray().map((x) => F(x, 1)), goal: R()?.goal?.()?.step, say: prompts() }); return { made: F(performance.now() - t, 0), ready: N().outside.ready };
   });
+  if (want('hero')) { await go('awake', async () => { N().c.done('wake'); await run(24); }); for (const [k, p, q] of [['h-eye', [0.0, 0.11, -0.3], [0.01, 0.01, 0]], ['h-face', [-0.02, 0.2, -0.62], [0.05, 0.02, 0]]]) { await go(k, ([p, q]) => from(p, q), [p, q]); await pic(k); } await go('asleep', () => N().c.undo('wake')); }
   if (want('out')) { await pic('arrive'); for (const [k, p, q] of [['face', [-0.02, 0.22, -0.75], [0.03, 0, 0]], ['whole', [0.4, 0.75, -1.7], [0.42, -0.1, 0]], ['near', [0.02, 0.16, -0.22], [0, 0.0, -0.05]], ['ear', [0.1, 0.19, -0.03], [0.02, 0.06, 0.03]]]) { await go(k, ([p, q]) => from(p, q), [p, q]); await pic(k); } console.log(await page.evaluate(() => info())); }
-  if (args.some((a) => !['out'].includes(a))) { const r = await s.enter(); ok('inside', r?.mode === 'foot' && !!r.name, JSON.stringify(r)); }
+  if (args.some((a) => !['out', 'hero'].includes(a))) { const r = await s.enter(); ok('inside', r?.mode === 'foot' && !!r.name, JSON.stringify(r)); }
   const stage = async (id, at) => { await go(`to ${id}`, async ([id, at]) => { stage(id, at); await until(() => R().here.id === id && R().ready, 60); await run(1.2); return at_(); function at_() { return window.at(); } }, [id, at]); };
   if (want('camp')) { await pic('camp'); await go('look', async () => { put(G.walker.pos.clone().set(12, R().floor(G.walker.pos.clone().set(12, 0, 9)), 9), G.walker.pos.clone().set(-1, -0.12, -0.5).normalize()); await run(1); return info(); }); await pic('camp2'); await go('look', async () => { put(G.walker.pos.clone().set(-39, R().floor(G.walker.pos.clone().set(-39, 0, 9)), 9), G.walker.pos.clone().set(-1, -0.25, -0.35).normalize()); await run(1); return at(); }); await pic('camp3'); await go('fire', async () => { put(new V(8.5, R().floor(new V(8.5, 0, 2.2)), 2.2), new V(-1, 0.05, -0.12).normalize()); await run(1); return at(); }); await pic('camp4'); }
   if (want('school')) { await stage('school'); await pic('school'); await go('forward', async () => { await keep('KeyW', 3.2); return at(); }); await pic('school2'); }
@@ -35,7 +35,6 @@ export default async (page, shot, base, args) => {
       window.on = async (id) => { await until(() => R()?.here.id === id && R().ready, 60); await run(0.6); return at(); };
     });
     console.log(await step('camp', async () => { const r = [await to(-41.5, 5.2), await act()]; r.push(G.talk.view?.line); r.push(await say('So I should keep', 'And if I see', 'Go down')); return r; })); is('school', await step('school', () => on('school')));
-    if (want('half')) { await step('leaving half way', async () => { await tap('KeyB'); await run(1); return { mode: G.mode, inside: !!R() }; }); await pic('half-out'); }
     await step('wall', async () => { const r = [await to(0, -14)]; await eye(0, 1.6, 20, 1); await eye(0, 1.6, -43, 0.5); return [...r, R().here.show]; }); await pic('p-end');
     await step('drawing', async () => { const r = [await to(1.7, -19.3), await act()]; r.push(document.querySelector('.reader, .read, [role=dialog]:not([hidden])')?.textContent?.slice(0, 80)); await shut(); return r; });
     await step('door', async () => { const o = []; for (let i = 0; i < 6 && R().here.show !== 3; i++) { await eye(0, 1.6, 20, 1); await eye(0, 1.6, -43, 0.6); o.push(R().here.show); } return o; });
@@ -57,7 +56,7 @@ export default async (page, shot, base, args) => {
     if (end === 'wake') await step('end', () => say('Wake up', 'Now')); if (end === 'leave') await step('end', () => say('I will leave', 'Good night'));
     if (end === 'better') { await step('fetch', async () => { const r = await say('Stay asleep'), z = R().here.z; await eye(-3, 7, z - 20, 0.2); let t = 0; for (; t < 60 && R().here.bringing < 2; t++) await run(1); return [r, t, R().here.bringing, R().coat.pos.toArray().map((x) => F(x, 1))]; }); await step('look round', async () => { const p = R().coat.pos; await eye(p.x, 7.6, p.z, 0.4); }); await pic('p-goodnight'); await step('end', () => say('Listen', 'Listen', 'Listen', 'Listen', 'Leave them')); }
     is('shoulder', await step('back', () => on('shoulder'))); await step('watch', async () => { await run(21); return [toasts(), at()]; }); await pic(`p-${end}-camp`);
-    await step('out', async () => { put(R().door.pos.clone(), new V(-1, 0, 0)); await run(0.4); const p = prompts(); await tap('KeyE'); await run(0.5); return [p, G.mode, !!R()]; }); await step('face', async () => { while (!N().outside.ready) { await run(0.1); await new Promise((r) => setTimeout(r, 50)); } await from([-0.03, 0.18, -0.55], [0.04, 0.0, 0]); await run(24); return toasts(); }); await pic(`p-${end}-out`);
+    await step('out', async () => { put(R().door.pos.clone(), new V(-1, 0, 0)); await run(0.4); const p = prompts(); await tap('KeyE'); await run(0.5); return [p, G.mode, !!R()]; }); await step('face', async () => { while (!N().outside.ready) { await run(0.1); await new Promise((r) => setTimeout(r, 50)); } await from([-0.03, 0.18, -0.55], [0.04, 0.0, 0]); await run(26); const t = toasts(); if (G.talk.isOpen) await tap(`Digit${G.talk.view.options.length}`); await run(1); if (G.talk.isOpen) await tap('Digit1'); G.talk.close(); return t; }); await pic(`p-${end}-out`); await go('eye', () => from([0.0, 0.1, -0.24], [0.01, 0.02, 0])); await pic(`p-${end}-eye`); await go('whole', () => from([0.42, 0.6, -1.5], [0.42, -0.08, 0])); await pic(`p-${end}-whole`);
     const r = await s.enter(); ok('in again', !!r?.name); await pic('p-again');
   }
   // Everything else a person might try.

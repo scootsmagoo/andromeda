@@ -45,8 +45,8 @@ const PLAIN: Record<Exclude<Who, 'dobbs'>, Beat[]> = {
 /** The one that ends it: everybody is there, and somebody comes in who has not been to one of these for a long while. */
 export const LAST = 200, OVER = 296;
 const FINAL: Record<Exclude<Who, 'dobbs'>, Beat[]> = {
-  ada: [{ t: LAST, at: 'door', pose: 'hands', say: [[27, 'I know you are. So was I.'], [52, 'I am thirty years late.'], [68, 'It was all Tuesday.']] }],
-  tobias: [{ t: LAST, at: 'p2', pose: 'stand', say: [[3, 'Is that her? Quiet, everybody. Quiet!'], [33, 'You tapped it. The clock on the wall, as you came in. Twice.'], [46, 'You are late.'], [59, 'Then the cake will be dry. Sit down. You will have to tell me all of it.'], [73, 'Then we will start with Wednesday.']] }],
+  ada: [{ t: LAST, at: 'door', pose: 'hands', say: [[27, 'I know you are. So was I.'], [52, 'I am thirty years late.']] }, { t: LAST + 54, at: 'meet', pose: 'hands', pace: 0.8, say: [[14, 'It was all Tuesday.']] }],
+  tobias: [{ t: LAST, at: 'host', pose: 'stand', say: [[3, 'Is that her? Quiet, everybody. Quiet!'], [33, 'You tapped it. The clock on the wall, as you came in. Twice.'], [46, 'You are late.'], [59, 'Then the cake will be dry. Sit down. You will have to tell me all of it.'], [73, 'Then we will start with Wednesday.']] }],
   fen: [{ t: LAST, at: 'p6', pose: 'clap', say: [[12, 'Surprise!'], [16, 'Oh. It is only the lady from the clock.']] }],
   holt: [{ t: LAST, at: 'p3', pose: 'hands', say: [[21, 'Come in, come in. There is plenty. We are waiting for Ada.']] }],
   bram: [{ t: LAST, at: 'p5', pose: 'stand' }], silas: [{ t: LAST, at: 'p7', pose: 'stand', say: [[80, 'I do not mind saying it. I have something in both my eyes.']] }], juno: [{ t: LAST, at: 'phono', pose: 'stand' }], linnet: [{ t: LAST, at: 'p1', pose: 'stand' }], pym: [{ t: LAST, at: 'p8', pose: 'stand' }], odile: [{ t: LAST, at: 'p9', pose: 'stand' }],

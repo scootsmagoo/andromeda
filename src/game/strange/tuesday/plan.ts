@@ -37,7 +37,7 @@ export const SPOTS = {
   desk: { room: 'engine', u: -5.0, z: 4.2, f: -Q }, alarm: { room: 'engine', u: 5.2, z: 1.5, f: -Q, via: [[2.2, 2.4]] }, pump: { room: 'engine', u: -3.9, z: 7.6, f: Q, via: [[-3.4, 3.2]] }, engineDoor: { room: 'engine', u: 0, z: -1.2, f: Q },
   set: { room: 'radio', u: -2.6, z: 7.6, f: Q, via: [[-0.4, 4.4]] }, askJuno: { room: 'radio', u: -0.6, z: 5.2, f: 2.3 }, drawer: { room: 'radio', u: 2.8, z: 7.6, f: Q, via: [[0.4, 5.0]] },
   ladder: { room: 'cabin', u: 4.4, z: 8.4, f: Q, via: [[3.4, 4.6]] }, p1: { room: 'cabin', u: -2.7, z: 5.0, f: 0.4 }, p2: { room: 'cabin', u: -2.9, z: 6.9, f: 0 }, p3: { room: 'cabin', u: -1.6, z: 8.6, f: -0.7, via: [[-3.0, 6.0]] }, p4: { room: 'cabin', u: 1.1, z: 8.9, f: -Q, via: [[3.2, 6.0]] }, p5: { room: 'cabin', u: 2.7, z: 7.2, f: Math.PI, via: [[3.2, 5.0]] }, p6: { room: 'cabin', u: 3.6, z: 5.2, f: 2.8 }, p7: { room: 'cabin', u: 4.9, z: 3.2, f: 2.6 }, p8: { room: 'cabin', u: -4.9, z: 3.4, f: 0.5 }, p9: { room: 'cabin', u: -4.9, z: 6.2, f: 0.1, via: [[-3.2, 4.4]] },
-  door: { room: 'cabin', u: 0, z: 1.9, f: Q }, phono: { room: 'cabin', u: -5.3, z: 8.2, f: Math.PI, via: [[-3.4, 5.4]] },
+  door: { room: 'cabin', u: 0, z: 1.9, f: Q }, meet: { room: 'cabin', u: -1.9, z: 5.75, f: 2.35 }, host: { room: 'cabin', u: -2.9, z: 6.9, f: -0.8 }, phono: { room: 'cabin', u: -5.3, z: 8.2, f: Math.PI, via: [[-3.4, 5.4]] },
   foot: { room: 'steps', u: -8.2, z: -5.6, f: -0.7 }, garden: { room: 'steps', u: 1.5, z: 3.2, f: -Q }, seat: { room: 'steps', u: -2.0, z: 4.5, f: -Q },
   clock: { room: 'steps', u: 9.2, z: -7.2, f: -Q, y: LOFT.h }, glass: { room: 'steps', u: 7.2, z: -7.6, f: -Q, y: LOFT.h }, rail: { room: 'steps', u: 8.6, z: -4.6, f: Q, y: LOFT.h },
 } as const satisfies Record<string, Spot>;

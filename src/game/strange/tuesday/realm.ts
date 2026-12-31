@@ -64,7 +64,7 @@ export class Merriweather extends RealmBase implements Host {
   chime() { this.c.audio.confirm(); }
   /** She lets go of it. From here there is only one way for the morning to go. */
   down() {
-    const c = this.c; speakLine(c, 'Ada', 'Keeps the clock', 'He said that. Those words? Then I had better come down, before it boils dry. Do it now. Take my arm. If I look at the clock I shall start to tidy it.', [{ label: 'Take her arm', pick: () => { c.talk.close(); this.day = new Day('final'); this.phase = 'last'; this.last.tick = this.last.beat = -1; const p = toRound(roomS('cabin') + 2.2, 0, -3.4, V()) as V3; c.put(p, this.dirAt(roomS('cabin'), -0.6, 0.8), true); } }]);
+    const c = this.c; speakLine(c, 'Ada', 'Keeps the clock', 'He said that. Those words? Then I had better come down, before it boils dry. Do it now. Take my arm. If I look at the clock I shall start to tidy it.', [{ label: 'Take her arm', pick: () => { c.talk.close(); this.day = new Day('final'); this.phase = 'last'; this.last.tick = this.last.beat = -1; const p = toRound(roomS('cabin') + 0.9, 0, 3.6, V()) as V3; c.put(p, this.dirAt(roomS('cabin'), -0.76, 0.65), true); } }]);
   }
 
   // ---- The shape of it

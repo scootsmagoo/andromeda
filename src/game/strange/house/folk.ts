@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v3 = (p: readonly
 /** Where each of them stands, in their own floor's axes, and which way they face when nobody is there. */
 const POSTS: readonly (readonly [x: number, z: number, fx: number, fz: number])[] = [[11.2, 8.4, -1, -0.5], [11.4, 10.2, 0, 1], [8.6, 10.9, 0.4, -1], [9.7, 10.3, -0.8, -0.8], [10.3, 8.9, 0.5, 1], [8.9, 11.2, -1, -0.3]];
 const COPIES = 5, MAN = 6;
-const LOOKS: readonly { cast: number; tall: number; coat: string; trim: string; seed: number }[] = [{ cast: 0, tall: 0.94, coat: '#4f7d58', trim: '#e2d6b0', seed: 11 }, { cast: 3, tall: 0.98, coat: '#c96a78', trim: '#f4e4d8', seed: 5 }, { cast: 1, tall: 1.02, coat: '#d9a02a', trim: '#4f8fa0', seed: 23 }, { cast: 4, tall: 1.05, coat: '#2c3f86', trim: '#c8b060', seed: 31 }, { cast: 6, tall: 1.03, coat: '#8a3410', trim: '#e8a850', seed: 47 }, { cast: 2, tall: 0.7, coat: '#7a4bb8', trim: '#f0d040', seed: 53 }, { cast: 1, tall: 1, coat: '#77705c', trim: '#3a3830', seed: 61 }];
+const LOOKS: readonly { cast: number; tall: number; coat: string; trim: string; seed: number }[] = [{ cast: 0, tall: 0.94, coat: '#6a7f62', trim: '#e2d6b0', seed: 11 }, { cast: 3, tall: 0.98, coat: '#c96a78', trim: '#f4e4d8', seed: 5 }, { cast: 1, tall: 1.02, coat: '#d9a02a', trim: '#4f8fa0', seed: 23 }, { cast: 4, tall: 1.05, coat: '#3a4870', trim: '#d8c47a', seed: 31 }, { cast: 6, tall: 1.03, coat: '#8a3410', trim: '#e8a850', seed: 47 }, { cast: 2, tall: 0.7, coat: '#7a4bb8', trim: '#f0d040', seed: 53 }, { cast: 1, tall: 1, coat: '#77705c', trim: '#3a3830', seed: 61 }];
 
 /** The family, each stood on their own floor, and the man on the stairs, of whom there are several. */
 export class Folk {

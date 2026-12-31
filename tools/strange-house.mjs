@@ -20,8 +20,8 @@ export default async (page, shot, base, args) => {
   const r = await s.enter(); ok('inside', r?.mode === 'foot' && !!r.name);
   await go('bake', async () => { let n = 0; const t = performance.now(); while (R().faces.some((f) => f.uBaked.value < 1) && n++ < 4000) { await run(0.1); await new Promise((q) => setTimeout(q, 1)); } return [n, F(performance.now() - t, 0)]; });
   if (has('look')) {
-    const views = (process.env.V ?? 'a b c d e f').split(' '), all = { a: [0, 0, -19.5, 0, 0, 0.12], b: [0, 9, 5, 14, 12, 0.05], c: [0, -20, 20, 0, 0, 0.35], d: [3, 0, -19.5, 0, 0, 0.3], e: [1, 6, -16, 0, 0, 0.25], f: [0, 14.8, -8, 12, 10, 0.0, 9], g: [0, -4, -4, -18, -18, 0.1], h: [4, 0, 18, 0, 0, 0.3], i: [5, 0, 18, -10, 0, 0.4], j: [2, 16, 18, 0, 0, 0.2], k: [0, -14, 0, -22, 0, 0.1] };
-    for (const v of views) { await go(v, (a) => spot(...a), all[v]); await look(`in-${v}`); } await go('cost', () => info());
+    const views = (process.env.V ?? 'a b c d e f').split(' '), all = { a: [0, 0, -19.5, 0, 0, 0.12], b: [0, 9, 5, 14, 12, 0.05], c: [0, -20, 20, 0, 0, 0.35], d: [3, 0, -19.5, 0, 0, 0.3], e: [1, 6, -16, 0, 0, 0.25], f: [0, 14.8, -8, 12, 10, 0.0, 9], g: [0, -4, -4, -18, -18, 0.1], h: [4, 0, 18, 0, 0, 0.3], i: [5, 0, 18, -10, 0, 0.4], j: [2, 16, 18, 0, 0, 0.2], k: [0, -14, 0, -22, 0, 0.1], l: [5, 9, 6, 12, 12, 0.12], m: [3, 12.5, 9.2, 9.7, 10.6, -0.05], n: [1, 13, 7.6, 11.4, 10.6, -0.05], o: [2, 5.5, 9.5, 8.6, 11.2, -0.05], p: [4, 8, 6.4, 10.3, 9.2, -0.05], q: [5, 6.5, 9, 9, 11.4, -0.1] };
+    if (process.env.LIT) await go('lit', () => until(() => R().wide.uBaked.value === 1, 60)); for (const v of views) { await go(v, (a) => spot(...a), all[v]); await look(`in-${v}`); } await go('cost', () => info());
   }
   // ---- Playing it. Everything is done with keys: W to walk, E for whatever is offered, number keys to talk.
   await page.evaluate(async () => {

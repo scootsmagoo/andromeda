@@ -16,6 +16,7 @@ export function rockUniforms(w: World, L: BeltLook) {
     /** What stands between here and the sun: view space, and how big. */ uShade: { value: Array.from({ length: SHADES }, () => new THREE.Vector4(0, 0, 0, 0)) },
     /** The ship's own light: where, which way, how strong; and one big fire. View space. */ uHead: { value: new THREE.Vector4() }, uHeadD: { value: new THREE.Vector3(0, 0, -1) }, uFire: { value: new THREE.Vector4(0, 0, 0, 1) }, uFireC: { value: new THREE.Color(0, 0, 0) },
     /** Holes cut in the hollow one: place and size, own axes. */ uHole: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uHoleD: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)] },
+    /** What the dust all round throws back into the shade. */ uFill: { value: new THREE.Color(0, 0, 0) },
     /** How bright the lamps baked into the walls burn. */ uLampK: { value: new THREE.Color(1, 1, 1) },
   } satisfies U;
 }
@@ -37,7 +38,7 @@ export function rockMaterial(lit: LitUniforms, u: { [k in keyof RockUniforms]: T
     vertBegin: `vec4 own = dot(aS.xyz, aS.xyz) > 0.5 ? tumble() : vec4(0.0, 0.0, 0.0, 1.0); float away = length((modelViewMatrix * vec4(aP.xyz, 1.0)).xyz), grown = aM.w > 0.0 ? 1.0 - smoothstep(aM.w * 0.84, aM.w, away) : 1.0;
       vP = position * aP.w; vN = normal; vI = aInfo; vLamp = aLamp; vM = aM; vR = aP.w; transformed = aP.xyz + turn(own, position) * aP.w * grown;`,
     fragPars: /* glsl */ `
-      uniform sampler2D uDetail; uniform vec3 uA, uB, uGem, uOre, uHeadD, uFireC; uniform vec4 uHead, uFire; uniform vec3 uLampK; uniform float uGloss, uClock; varying vec3 vP, vN, vLamp; varying vec2 vI; flat varying vec4 vM, vQ; flat varying float vR;
+      uniform sampler2D uDetail; uniform vec3 uA, uB, uGem, uOre, uHeadD, uFireC; uniform vec4 uHead, uFire; uniform vec3 uLampK, uFill; uniform float uGloss, uClock; varying vec3 vP, vN, vLamp; varying vec2 vI; flat varying vec4 vM, vQ; flat varying float vR;
       ${SHADE_GLSL}
       #if HOLES
       uniform vec4 uHole[2]; uniform vec3 uHoleD[2];
@@ -77,7 +78,7 @@ export function rockMaterial(lit: LitUniforms, u: { [k in keyof RockUniforms]: T
         diffuseColor.rgb = c * mix(0.55, 1.0, ao);
         vec3 bn = normalize(mat3(viewMatrix) * turn(vQ, normalize(ln - gBump * 1.3))); float turned = clamp(0.5 + 1.3 * dot(bn - normalize(vNormal), normalize(vViewPosition)), 0.0, 2.0);
         vec3 away = -vViewPosition - uHead.xyz; float r = length(away), cone = smoothstep(0.86, 0.985, dot(away / max(r, 0.1), uHeadD)), facing = 0.35 + 0.65 * max(0.0, dot(bn, -away / max(r, 0.1)));
-        gGlow += diffuseColor.rgb * (vLamp * uLampK * (0.35 + turned) * (0.5 + h) + vec3(1.0, 0.95, 0.85) * uHead.w * cone * facing / (1.0 + r * r * 0.00006));
+        gGlow += diffuseColor.rgb * (uFill * (0.5 + 0.5 * turned) + vLamp * uLampK * (0.35 + turned) * (0.5 + h) + vec3(1.0, 0.95, 0.85) * uHead.w * cone * facing / (1.0 + r * r * 0.00006));
         vec3 to = uFire.xyz + vViewPosition; float d = length(to); gGlow += diffuseColor.rgb * uFireC * (0.3 + 0.7 * max(0.0, dot(bn, to / max(d, 0.1)))) / (1.0 + (d * d) / (uFire.w * uFire.w));
       }`,
     normal: '{ vec3 ln = normalize(normalize(vN) - gBump * mix(1.15, 0.12, gGem)); normal = normalize(mat3(viewMatrix) * turn(vQ, ln)); }',

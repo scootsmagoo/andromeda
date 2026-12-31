@@ -66,7 +66,7 @@ export class BeltField {
   private near = new Layer(250, 17, 1); private wide = new Layer(760, 15, 2); private lanes: Noise; private gone = new Set<number>(); private beat = 0; private dirty = true;
   /** For the shaders: where the eye is among the grit, how fast it all goes by. */
   private gu; private hu; private su; private sparkle: Glints; /** 0 in the open to 1 deep in the hollow one: no sun, no dust. */ dark = 0; ready = false;
-  /** Drawn from here, metres from the middle, and what the ship is doing. */ readonly eye = V(); readonly ship = V(); readonly shipV = V(); readonly nose = V(0, 0, -1); shipR = 10; head = 0;
+  /** Drawn from here, metres from the middle, and what the ship is doing. */ readonly eye = V(); readonly ship = V(); readonly shipV = V(); readonly nose = V(0, 0, -1); shipR = 10; head = 1.1;
   readonly fire = { at: V(), size: 300, c: new THREE.Color(0, 0, 0) };
   /** Kept clear of rock: the hollow one and its doorsteps. */ readonly keep: { p: THREE.Vector3; r: number }[] = [];
   private much = 0; private shades: { p: THREE.Vector3; r: number; k: number }[] = Array.from({ length: SHADES }, () => ({ p: V(), r: 0, k: 0 })); readonly loom: { p: THREE.Vector3; r: number }[] = [];
@@ -224,6 +224,7 @@ export class BeltField {
     const w = this.w, cam = w.camera, eye = this.eye.copy(w.camPos).sub(this.at), rot = cam.matrixWorldInverse, H = this.hu, own = this.own, G = this.gu;
     this.u.uShade.value.forEach((v, i) => { const s = this.shades[i]!; const p = this.tmp.copy(s.p).sub(eye).applyMatrix4(rot); v.set(p.x, p.y, p.z, s.r); this.tmp.copy(s.p).applyQuaternion(own).multiplyScalar(0.001); H.uCast.value[i]!.set(this.tmp.x, this.tmp.y, this.tmp.z, s.r * 0.001); });
     { const p = this.tmp.copy(this.ship).sub(eye); G.uShip.value.set(p.x, p.y, p.z, this.shipR); p.applyMatrix4(rot); this.u.uHead.value.set(p.x, p.y, p.z, this.head); this.u.uHeadD.value.copy(this.nose).transformDirection(rot); }
+    this.u.uFill.value.copy(this.su.uTint.value).multiply(w.lit.uSunE.value).multiplyScalar(0.036 * (0.35 + 0.65 * this.much) * (1 - this.dark));
     { const p = this.tmp.copy(this.fire.at).sub(eye).applyMatrix4(rot); this.u.uFire.value.set(p.x, p.y, p.z, this.fire.size); this.u.uFireC.value.copy(this.fire.c); }
     const m = (v: number) => ((v / 620) % 1 + 1) % 1; G.uAt.value.set(m(eye.x), m(eye.y), m(eye.z)); G.uMuch.value = this.much; this.su.uRun.value.copy(this.shipV).multiplyScalar(0.03).clampLength(0, 60);
     const t = Math.tan((cam.fov * Math.PI) / 360); H.uTan.value.set(t * cam.aspect, t); this.m3.makeRotationFromQuaternion(this.q.copy(own).multiply(cam.quaternion)); H.uBack.value.setFromMatrix4(this.m3); H.uEye.value.copy(eye).multiplyScalar(0.001).applyQuaternion(own);

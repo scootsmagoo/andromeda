@@ -1,4 +1,4 @@
-// The Shoals, looked at and played. Parts: gear (the tether), play (all of it, start to finish), run (the hollow one), dash (only the way out), look, hollow, sorts (one picture of a kind given by EXTRA=\&belt=ice)
+// The Shoals, looked at and played. Parts: cost (time, triangles, and what is left behind), shack, sorts, gear (the tether), play (all of it, start to finish), run (the hollow one), dash (only the way out), look, hollow, sorts (one picture of a kind given by EXTRA=\&belt=ice)
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), part = args[0] ?? 'look', tag = args[1] ?? '';
@@ -15,8 +15,8 @@ export default async (page, shot, base, args) => {
     await go('b', () => by(W.f.big[1], 4.2, 0.85)); await look(`${tag}tosun`);
     await go('c', () => by(W.f.lode(G.flight.pos.clone().sub(WC.at)), 4, 0.3)); await look(`${tag}close`);
   }
-  if (part === 'shack') { await go('light', () => bare()); await go('a', async () => { await by(W.f.big[0], 2.6, 0.6); const h = W.shacks.all[0], p = h.at.clone().add(WC.at), u = h.up, s = new V(0, 1, 0).cross(u).normalize(); G.flight.place(p.clone().addScaledVector(u, 150).addScaledVector(s, 230), p.clone().addScaledVector(u, -50)); G.chase.quat.copy(G.flight.quat); await run(0.5); return W.shacks.all.length; }); await look(`${tag}s-near`); await go('b', () => by(W.f.big[0], 2.6, 0.6)); await look(`${tag}s-far`); }
-  if (part === 'sorts') { await go('light', () => bare()); await go('a', () => by(W.f.big[1], 3.4, 0.4)); await look(`${tag}a`); await go('b', () => by(W.f.big[2], 5, 0.8)); await look(`${tag}b`); }
+  if (part === 'shack') { await go('light', () => bare()); await go('a', async () => { await by(W.f.big[0], 2.6, 0.6); const h = W.shacks.all[0], p = h.at.clone().add(WC.at), u = h.up, s = new V(0, 1, 0).cross(u).normalize(); G.flight.place(p.clone().addScaledVector(u, 210).addScaledVector(s, 190), p.clone().addScaledVector(s, -80)); G.chase.quat.copy(G.flight.quat); await run(0.1); const q = W.shacks.all[0].at.clone().add(WC.at); return [W.shacks.all.length, W.gap(q), W.gap(G.flight.pos), q.distanceTo(G.flight.pos), G.flight.pos.clone().sub(q).normalize().dot(W.shacks.all[0].up)]; }); await look(`${tag}s-near`); await go('b', () => by(W.f.big[0], 2.6, 0.6)); await look(`${tag}s-far`); }
+  if (part === 'sorts') { await go('light', () => bare()); await go('a', () => by(W.f.big[1], 3.4, 0.4)); await look(`${tag}a`); await go('b', () => by(W.f.big[2], 5, 0.8)); await look(`${tag}b`); await go('hulk', () => { const h = W.hulks?.all[2]; return h ? by(h.on, 5, 0.25) : 0; }); await look(`${tag}hulk`); }
   if (part === 'hollow') {
     await go('light', () => bare()); await go('dug', async () => { const t = performance.now(); await until(() => W.hollow?.ready, 200); const h = W.hollow; window.HP = (v) => v.clone().add(h.at).add(WC.at); window.on = async (R, s, ds = 200) => { const a = HP(R.at(s, new V())), b = HP(R.at(s + ds, new V())); G.flight.place(a, b); G.flight.vel.set(0, 0, 0); G.flight.throttle = 0; G.chase.quat.copy(G.flight.quat); await run(0.5); return [W.run.state, W.run.where, F(W.f.dark), F(W.gap(G.flight.pos)), G.world.renderer.info.render.triangles, G.world.renderer.info.render.calls]; }; return [h.ready, performance.now() - t, h.way.length, h.back.length]; });
     await go('out', async () => { const h = W.hollow, d = h.way.dir(430, new V()), u = new V(0, 1, 0).cross(d).normalize(); const p = HP(h.mouth); G.flight.place(p.clone().addScaledVector(d, -9000).addScaledVector(u, 2500), HP(new V())); G.chase.quat.copy(G.flight.quat); await run(0.5); return h.mouth.length(); }); await look(`${tag}h-out`);
@@ -26,7 +26,7 @@ export default async (page, shot, base, args) => {
     console.log(await go('t3', () => on(W.hollow.way, 7900 / 12320 * W.hollow.way.length - 420))); await look(`${tag}h-t3`);
     console.log(await go('core', () => on(W.hollow.way, W.hollow.way.length - 250, 240))); await look(`${tag}h-core`);
   }
-  if (['play', 'run', 'dash', 'gear', 'storm'].includes(part)) {
+  if (['play', 'run', 'dash', 'gear', 'cost'].includes(part)) {
     await go('pilot', () => {
       window.LOG = []; const note = (k, f) => { const o = G[k]?.[f]; if (!o) return; };
       const say = G.combat.say.bind(G.combat); G.combat.say = (a, b, ...r) => { LOG.push(`${F(G.time - T0, 1)} ${a}${b ? ` / ${b}` : ''}`); return say(a, b, ...r); }; window.T0 = G.time; void note;
@@ -72,6 +72,11 @@ export default async (page, shot, base, args) => {
     await flow('dash2', async () => { const t = await until(() => W.run.state === 'cut' || W.run.state === 'out', 60, () => steerIn(W.hollow.back, -1)); await run(1.1); return [t, now()]; }); await look('r-cut'); await flow('cut2', async () => { await run(2.2); return now(); }); await look('r-cut2');
     await flow('end', async () => { key('ShiftLeft', false); await run(5); key('KeyW', false); return [now(), G.wild.rack?.has?.('belt')]; }); await look('r-end');
     if (part !== 'play') { await flow('lap', async () => { const h = W.hollow; G.flight.place(HP(h.mouth.clone().addScaledVector(h.inWay, -900)), HP(h.mouth)); G.flight.vel.set(0, 0, 0); G.chase.quat.copy(G.flight.quat); key('KeyW', true); key('ShiftLeft', true); await until(() => W.run.where.core, 80, () => steerIn(h.way)); return now(); }); await flow('lap2', async () => { await until(() => W.run.state === 'out', 60, () => steerIn(W.hollow.back, -1)); await run(1); return now(); }); await look('r-lap'); }
+  }
+  if (part === 'cost') {
+    await go('time', async () => { const o = []; const time = async (what, secs) => { const u = W.update.bind(W); let n = 0, t = 0, worst = 0; W.update = (d, c) => { const a = performance.now(); u(d, c); const b = performance.now() - a; t += b; n++; worst = Math.max(worst, b); }; await run(secs, 1 / 60); delete W.update; const R = G.world.renderer; await see(); const a = [R.info.render.triangles, R.info.render.calls], v = [W.f.scene.visible, W.f.fx.visible]; W.f.scene.visible = W.f.fx.visible = false; G.step(1e-5); const b = [R.info.render.triangles, R.info.render.calls]; W.f.scene.visible = v[0]; W.f.fx.visible = v[1]; o.push([what, F(t / n), F(worst, 1), 'tri', a[0] - b[0], 'calls', a[1] - b[1]]); };
+      await until(() => W.hollow?.ready, 200); await by(W.f.big[1], 4, 0.3); G.flight.throttle = 1; key('KeyW', true); await time('belt', 6); key('KeyW', false); await by(W.hollow.at ? { x: W.hollow.at.x, y: W.hollow.at.y, z: W.hollow.at.z, r: 5200 } : W.f.big[0], 2, 0.3); await time('by the hollow one', 1); G.flight.place(HP(W.hollow.way.at(2500, new V())), HP(W.hollow.way.at(2800, new V()))); await time('tunnel', 1.5); G.flight.place(HP(W.hollow.way.at(W.hollow.way.length - 60, new V())), HP(new V())); await time('core', 1.5); return o; });
+    await go('leave', async () => { const m = G.world.renderer.info.memory, a = [m.geometries, m.textures, G.world.scene.children.length, G.world.fx.children.length], f = W.f; G.flight.place(WC.at.clone().add(new V(0, 9e5, 0)), WC.at); await run(2); await see(); return [a, [m.geometries, m.textures, G.world.scene.children.length, G.world.fx.children.length], G.wild.live.length, f.scene.parent, G.world.self.uLampN.value]; });
   }
   if (part === 'gear') {
     // The tether: on a rock, then out in the open with nothing but somebody to hit.

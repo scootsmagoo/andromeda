@@ -3,6 +3,7 @@ import { TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { Glints, K, Kit, hullMaterial, hullUniforms, livery } from '../stationkit';
 import type { BeltField, Rock } from './belt-field';
+import { lampLit } from './belt-hollow';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 interface Shack { on: Rock; p: THREE.Vector3; q: THREE.Quaternion; s: number; at: THREE.Vector3; up: THREE.Vector3 }
@@ -10,8 +11,10 @@ interface Shack { on: Rock; p: THREE.Vector3; q: THREE.Quaternion; s: number; at
 /** Where prospectors live: a tin hut on legs with the lights on, bolted to a mountain, and a trail of lamps to find it by. */
 export class Shacks {
   readonly all: Shack[] = []; private mesh: THREE.InstancedMesh; private mat; private lamps: Glints; private spots: { on: Rock; p: THREE.Vector3; blink: number; c: readonly [number, number, number] }[] = []; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = V(); private one = V(1, 1, 1);
+  private bulb = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1)) }; private bulbC = { value: Array.from({ length: 6 }, () => V()) };
+  /** The lamp over the nearest door, and how far off that is. */ readonly close = { lamp: V(), d: 1e9 };
   constructor(private f: BeltField, seed: number) {
-    const r = new Rng(seed ^ 0x5ac), u = hullUniforms(f.w.tex.detail, livery(null), null); u.uTime = f.u.uClock; this.mat = hullMaterial(f.w.lit, u, 'station');
+    const r = new Rng(seed ^ 0x5ac), u = hullUniforms(f.w.tex.detail, livery(null), null); u.uTime = f.u.uClock; this.mat = lampLit(hullMaterial(f.w.lit, u, 'station'), { uBulb: this.bulb, uBulbC: this.bulbC, uHead: f.u.uHead, uHeadD: f.u.uHeadD, uLampK: { value: new THREE.Color(1, 1, 1) } });
     for (const [i, on] of f.big.slice(0, 13).entries()) {
       const S = f.shapes[on.shape]!, n = i ? r.int(0, 2) : 1;
       const seat = (d: THREE.Vector3, sink: number) => { let t = 1.4; for (let k = 0; k < 70; k++) { const g = S.at(d.x * t, d.y * t, d.z * t); if (g < 0.001) break; t -= Math.max(g * 0.6, 0.0015); } const p = d.clone().multiplyScalar(t), e = 0.03, g = S.at(p.x, p.y, p.z), up = V(S.at(p.x + e, p.y, p.z) - g, S.at(p.x, p.y + e, p.z) - g, S.at(p.x, p.y, p.z + e) - g).normalize(); return { p: p.multiplyScalar(on.r).addScaledVector(up, -sink), up }; };
@@ -31,8 +34,9 @@ export class Shacks {
   }
   update(eye: THREE.Vector3) {
     const L = this.lamps, { q, v } = this, C = this.f.clock; L.reset(); let n = 0;
-    const turn = (o: Rock) => q.setFromAxisAngle(v.set(o.ax, o.ay, o.az), o.ph * TAU + C * o.w); let last: Rock | null = null;
-    for (const s of this.all) { turn(s.on); s.at.copy(s.p).applyQuaternion(q).add(v.set(s.on.x, s.on.y, s.on.z)); s.up.set(0, 1, 0).applyQuaternion(s.q).applyQuaternion(q); if (s.at.distanceToSquared(eye) < 12e3 ** 2) { this.mesh.setMatrixAt(n++, this.m.compose(s.at, q.multiply(s.q), this.one.setScalar(s.s))); v.copy(s.at).addScaledVector(s.up, 26 * s.s); L.add(v.x, v.y, v.z, 26, 1.1, 0.66, 0.3); } }
+    const turn = (o: Rock) => q.setFromAxisAngle(v.set(o.ax, o.ay, o.az), o.ph * TAU + C * o.w); let last: Rock | null = null; const N = this.close; N.d = 1e9;
+    for (const s of this.all) { turn(s.on); s.at.copy(s.p).applyQuaternion(q).add(v.set(s.on.x, s.on.y, s.on.z)); s.up.set(0, 1, 0).applyQuaternion(s.q).applyQuaternion(q); if (s.at.distanceToSquared(eye) < 12e3 ** 2) { this.mesh.setMatrixAt(n++, this.m.compose(s.at, q.multiply(s.q), this.one.setScalar(s.s))); v.copy(s.at).addScaledVector(s.up, 26 * s.s); L.add(v.x, v.y, v.z, 26, 1.1, 0.66, 0.3); const d = s.at.distanceTo(eye); if (d < N.d) { N.d = d; N.lamp.copy(s.at).addScaledVector(s.up, 62 * s.s); } } }
+    v.copy(N.lamp).sub(eye); { const l = v.length(); v.transformDirection(this.f.w.camera.matrixWorldInverse).multiplyScalar(l); } this.bulb.value[0]!.set(v.x, v.y, v.z, 70); this.bulbC.value[0]!.set(1.5, 0.95, 0.5);
     this.mesh.count = n; this.mesh.visible = n > 0; this.mesh.instanceMatrix.needsUpdate = true;
     for (const s of this.spots) { if ((s.on.x - eye.x) ** 2 + (s.on.y - eye.y) ** 2 + (s.on.z - eye.z) ** 2 > 14e3 ** 2) continue; if (s.on !== last) turn(last = s.on); v.copy(s.p).applyQuaternion(q); L.add(v.x + s.on.x, v.y + s.on.y, v.z + s.on.z, 17, s.c[0] * 1.8, s.c[1] * 1.8, s.c[2] * 1.8, s.blink); } L.flush();
   }

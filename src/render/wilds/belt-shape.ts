@@ -20,7 +20,7 @@ export const LOOKS: Record<BeltKind, BeltLook> = {
   crystal: { a: [0.2, 0.155, 0.25], b: [0.09, 0.085, 0.13], gem: [0.34, 0.16, 0.85], ore: [0.75, 0.3, 2.2], dust: [0.7, 0.6, 1], faces: 11, rough: 0.1, pits: 4, gems: 7, gloss: 0.3 },
   wreck: { a: [0.27, 0.2, 0.15], b: [0.13, 0.115, 0.105], gem: [0.2, 0.3, 0.2], ore: [0.3, 1.25, 1.1], dust: [0.86, 0.78, 0.6], faces: 11, rough: 0.12, pits: 6, gems: 0, gloss: 0.25 },
 };
-export const kindOf = (seed: number, home: boolean): BeltKind => (home ? 'iron' : KINDS[(hash32(seed, 0xbe17) >>> 0) % KINDS.length]!);
+export const kindOf = (seed: number): BeltKind => KINDS[(hash32(seed, 0xbe17) >>> 0) % KINDS.length]!;
 
 const smax = (a: number, b: number, k: number) => -smin(-a, -b, k), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ball = (r: Rng) => { const z = r.range(-1, 1), a = r.range(0, TAU), q = Math.sqrt(1 - z * z); return V(Math.cos(a) * q, z, Math.sin(a) * q); };

@@ -7,6 +7,7 @@ import type { Contact } from '../../../render/traffic';
 import { BeltField, river, type Loose, type Rock } from '../../../render/wilds/belt-field';
 import { Hollow } from '../../../render/wilds/belt-hollow';
 import { HOLLOW } from '../../../render/wilds/belt-route';
+import { Hulks } from '../../../render/wilds/belt-hulks';
 import { Shacks } from '../../../render/wilds/belt-shack';
 import { KINDS, kindOf, type BeltKind } from '../../../render/wilds/belt-shape';
 import { PIRATE_SIDE } from '../../../universe/trouble';
@@ -26,12 +27,12 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1)
 
 /** A river of rock between the worlds: things to fly past, things to break open, and a mountain with a town in it. */
 export class Shoals implements Wonder {
-  readonly f: BeltField; readonly kind: BeltKind; readonly sound: BeltSound; readonly run: Run; hollow: Hollow | null = null; private shacks: Shacks | null = null; private cans: Salvage<Load>; private none: readonly Foe[] = [];
+  readonly f: BeltField; readonly kind: BeltKind; readonly sound: BeltSound; readonly run: Run; hollow: Hollow | null = null; private shacks: Shacks | null = null; private hulks: Hulks | null = null; private cans: Salvage<Load>; private none: readonly Foe[] = [];
   /** The player, metres from the middle. */ readonly p = V(); private was = V(1e12, 0, 0); private l = V(); private l2 = V();
   /** Close shaves in a row, seconds until the row ends, and how much of the thrill is still about: 0 to 1. */ chain = 0; private left = 0; flow = 0; private cand: { q: Rock; m: number } | null = null; private shaved = new Map<Rock, number>(); private whooshed = 0;
-  private met = 0; private wake = -1; private gang: Contact[] = []; private lode: Rock | null = null; private look = 0; private storm = { t: -1, next: rnd(120, 190), dir: V(), owed: 0 }; private talked = false; private said = 0; private who: string;
+  lampOn = false; private met = 0; private wake = -1; private gang: Contact[] = []; private lode: Rock | null = null; private look = 0; private storm = { t: -1, next: rnd(120, 190), dir: V(), owed: 0 }; private talked = false; private said = 0; private who: string;
   constructor(readonly c: WildCtx) {
-    const k = import.meta.env.DEV && /[?&]belt=(\w+)/.exec(location.search)?.[1]; this.kind = KINDS.find((q) => q === k) ?? kindOf(c.spot.seed, false); this.sound = new BeltSound(c.audio);
+    const k = import.meta.env.DEV && /[?&]belt=(\w+)/.exec(location.search)?.[1]; this.kind = KINDS.find((q) => q === k) ?? kindOf(c.spot.seed); this.sound = new BeltSound(c.audio);
     this.f = new BeltField(c.world, c.at, this.kind, c.spot.seed); this.cans = new Salvage<Load>(c.world); this.who = c.has('over') ? FOLK[1 + (c.spot.seed % (FOLK.length - 1))]! : FOLK[0]; this.run = new Run(this); LIVE.belt = this;
   }
   get ready() { return this.f.ready; }
@@ -40,8 +41,8 @@ export class Shoals implements Wonder {
   update(dt: number, c: WildCtx) {
     const f = this.f; this.p.copy(c.here).sub(c.at); f.ship.copy(this.p); f.shipV.copy(c.flight.vel); f.nose.set(0, 0, -1).applyQuaternion(c.flight.quat); f.shipR = c.me.radius;
     f.update(dt, (p, r) => this.knocked(p, r)); if (!f.ready) return;
-    if (!this.shacks && f.whole) { this.shacks = new Shacks(f, c.spot.seed); return; }
-    if (this.shacks) this.hollow ??= new Hollow(f, f.keep[0]!.p, c.spot.seed, c.hasHere('burst')); this.shacks?.update(f.eye); this.run.update(dt); this.reel(dt);
+    if (!this.shacks && f.whole) { this.shacks = new Shacks(f, c.spot.seed); this.hulks = new Hulks(f, c.spot.seed, this.kind === 'wreck' ? 0.8 : 0.025); return; }
+    if (this.shacks) this.hollow ??= new Hollow(f, f.keep[0]!.p, c.spot.seed, c.hasHere('burst')); this.shacks?.update(f.eye); this.hulks?.update(f.eye); this.run.update(dt); this.reel(dt);
     if (!c.within) { this.was.copy(this.p); if (this.chain) this.cash(); return; }
     if (dt > 0 && c.flying) this.fly(dt);
     this.was.copy(this.p); this.story(dt); this.weather(dt); this.herd(dt);
@@ -75,6 +76,8 @@ export class Shoals implements Wonder {
       const o = q.load; c.audio.scoop(); if (o.item) c.say(q.label, c.pack.loot({ items: [{ id: o.item, n: o.n }], credits: 0, arm: null })); else { const g = GOOD[o.good!]!, got = c.deals.stow(g.id, o.n), over = Math.round((o.n - got) * g.base * 0.8); if (over) c.pay(over, `Hold is full, so ${g.name.toLowerCase()} was sold`); if (got) c.say(q.label, `${got} ${g.name.toLowerCase()}, into the hold`); }
     }
     const F = this.f.fire; if (!this.run.busy) F.c.multiplyScalar(Math.exp(-dt * 2.4));
+    // Somebody's porch light, when there is no bigger one about.
+    const h = this.shacks?.close; this.lampOn = !!h && h.d < 2500; if (h && this.lampOn && !this.run.busy && F.c.r < 0.45) { F.at.copy(h.lamp); F.size = 130; F.c.setRGB(0.9, 0.52, 0.22); }
   }
 
   // ------------------------------------------------------------ flying
@@ -106,7 +109,7 @@ export class Shoals implements Wonder {
     const smash = (q: Rock) => { const v = c.flight.vel, d = v.clone().normalize(); this.shatter(q, d.multiplyScalar(4), 1); c.hurt(1.5 + q.r * 0.35, V(q.x, q.y, q.z).add(c.at)); v.multiplyScalar(1 - q.r * 0.008); c.shake(0.2 + q.r * 0.025); c.audio.crash(clamp(q.r / 24, 0.2, 0.8)); if (q.r > 7) this.spoil(); };
     const L = this.f.solids(b.x, b.y, b.z); for (const q of L) if (hit(q)) smash(q); for (const q of [...this.f.loose]) if (hit(q)) smash(q);
   }
-  gap(p: V3) { const l = this.l.copy(p).sub(this.c.at), r = l.lengthSq(); if (r > 9e4 ** 2) return 1e5; if (this.run.where.deep) return Math.min(this.hollow!.gap(l.x - this.hollow!.at.x, l.y - this.hollow!.at.y, l.z - this.hollow!.at.z), this.f.looseGap(l.x, l.y, l.z)); const H = this.hollow; let g = this.f.gap(l.x, l.y, l.z); if (H) g = Math.min(g, H.gap(l.x - H.at.x, l.y - H.at.y, l.z - H.at.z)); return g; }
+  gap(p: V3) { const l = this.l.copy(p).sub(this.c.at), r = l.lengthSq(); if (r > 9e4 ** 2) return 1e5; if (this.run.where.deep) return Math.min(this.hollow!.gap(l.x - this.hollow!.at.x, l.y - this.hollow!.at.y, l.z - this.hollow!.at.z), this.f.looseGap(l.x, l.y, l.z)); const H = this.hollow; let g = Math.min(this.f.gap(l.x, l.y, l.z), this.hulks?.gap(l.x, l.y, l.z) ?? 1e5); if (H) g = Math.min(g, H.gap(l.x - H.at.x, l.y - H.at.y, l.z - H.at.z)); return g; }
   knock(speed: number, n: V3) {
     const c = this.c; void n; this.spoil(); c.flight.shake = Math.min(1, c.flight.shake + 0.25 + speed / 1400); c.audio.crash(clamp(speed / 700, 0.25, 1)); c.flight.throttle *= 0.6; if (speed > 90) { c.hurt(clamp((speed - 60) * 0.02, 1, 14), c.here.clone().addScaledVector(n, -20)); const at = c.here.clone().addScaledVector(n, -c.me.radius); this.puff(at, n.clone().multiplyScalar(20), 9, 2); c.ord.hullHit(at, STILL, 2); } return true;
   }
@@ -189,6 +192,6 @@ export class Shoals implements Wonder {
     if (this.lode && (!c.hasHere('ore') || this.lode && this.p.distanceToSquared(this.l.set(this.lode.x, this.lode.y, this.lode.z)) < 6e3 ** 2)) { K.lode.pos.set(this.lode.x, this.lode.y, this.lode.z).add(c.at); K.lode.edge = !c.hasHere('ore'); M.push(K.lode); }
     if (H?.dug && (this.told || H.at.distanceToSquared(this.p) < 13e3 ** 2)) { K.mouth.pos.copy(H.mouth).add(H.at).add(c.at); const b = c.best(this.lap); K.mouth.label = c.hasHere('burst') ? 'The run' : 'The way in'; K.mouth.sub = b ? `Best ${clock(b)}` : undefined; K.mouth.edge = !c.hasHere('burst'); M.push(K.mouth); } return M;
   }
-  dispose() { if (LIVE.belt === this) LIVE.belt = null; for (const s of this.gang) this.c.traffic?.remove(s.id); this.run.dispose(); this.cans.dispose(); this.shacks?.dispose(); this.hollow?.dispose(); this.f.dispose(); this.sound.dispose(); }
+  dispose() { if (LIVE.belt === this) LIVE.belt = null; for (const s of this.gang) this.c.traffic?.remove(s.id); this.run.dispose(); this.cans.dispose(); this.shacks?.dispose(); this.hulks?.dispose(); this.hollow?.dispose(); this.f.dispose(); this.sound.dispose(); }
 }
 export default ((c) => new Shoals(c)) satisfies WonderMaker;

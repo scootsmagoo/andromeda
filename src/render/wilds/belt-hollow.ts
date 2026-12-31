@@ -13,7 +13,7 @@ import { grow, plan, type Shape } from './belt-shape';
 
 /** Metal inside a mountain: lit by the nearest lamps on the wall, the furnace, and whatever the ship points at it. */
 const BULBS = 6;
-function lampLit(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>) {
+export function lampLit(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>) {
   const go = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${key}-belt-lamps`; m.onBeforeCompile = (s, r) => {
     go.call(m, s, r); Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec4 uBulb[${BULBS}], uHead; uniform vec3 uBulbC[${BULBS}], uHeadD, uLampK;`).replace('#include <opaque_fragment>', `{ vec3 at = -vViewPosition, sum = vec3(0.02, 0.013, 0.01); for (int i = 0; i < ${BULBS}; i++) { vec3 d = uBulb[i].xyz - at; float l = length(d); sum += uBulbC[i] * uLampK * (0.22 + 0.78 * max(0.0, dot(normal, d / max(l, 0.1)))) / (1.0 + l * l / (uBulb[i].w * uBulb[i].w)); }
       vec3 a = at - uHead.xyz; float l = length(a); a /= max(l, 0.1); sum += vec3(1.0, 0.95, 0.85) * uHead.w * smoothstep(0.84, 0.985, dot(a, uHeadD)) * (0.3 + 0.7 * max(0.0, -dot(normal, a))) / (1.0 + l * l * 0.00004); outgoingLight += (diffuseColor.rgb * 1.2 + 0.01) * sum; }\n#include <opaque_fragment>`);

@@ -172,11 +172,11 @@ const t0 = V(), t1 = V(), t2 = V(), t3 = V();
 function skinMat(lit: LitUniforms, u: Record<string, THREE.IUniform>) {
   return patchLit(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), lit, {
     key: 'long-animal', uniforms: u, vertPars: BEND, vertNormal: 'bend(); objectNormal = bN;', vertBegin: 'transformed = bP;',
-    fragPars: /* glsl */ `varying vec3 vB, vBN; varying vec2 vSt; varying vec4 vBody; uniform sampler2D uDetail; uniform vec4 uLume, uMove; vec3 aGlow = vec3(0.0); float aH = 0.0, aR = 0.6;
+    fragPars: /* glsl */ `varying vec3 vB, vBN; varying vec2 vSt; varying vec4 vBody; uniform sampler2D uDetail; uniform vec4 uLume, uMove, uForm; vec3 aGlow = vec3(0.0); float aH = 0.0, aR = 0.6;
       float slash(vec2 p, vec2 a, vec2 b, float w) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return smoothstep(w, w * 0.25, length(q - d * t) / (0.25 + 0.75 * sin(3.1416 * t))); }
       float cell(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5); }`,
     color: /* glsl */ `{
-      float kd = floor(vBody.z + 0.5), far = length(vViewPosition), z = vB.z; vec3 bn = normalize(vBN); float top = abs(bn.y);
+      float kd = floor(vBody.z + 0.5), far = length(vViewPosition) / uForm.x, z = vB.z; vec3 bn = normalize(vBN); float top = abs(bn.y);
       vec2 q = mix(vec2(z, vB.y), vec2(z, vB.x), step(0.7, top)); vec4 d0 = texture2D(uDetail, q / 5200.0), d1 = texture2D(uDetail, q / 830.0 + 0.3), d2 = texture2D(uDetail, q / 140.0), d3 = texture2D(uDetail, q / 23.0); float f2 = smoothstep(16000.0, 3000.0, far), f3 = smoothstep(2600.0, 500.0, far);
       // A wave of light going down it, and a slow one that is always there.
       float w = z - uLume.z, pulse = uLume.y * (smoothstep(-2600.0, 0.0, w) * smoothstep(420.0, 0.0, w)), idle = 0.5 + 0.5 * sin(z * 0.0011 - uMove.y * 0.5 + d0.r * 5.0), on = uLume.x * (0.25 + 0.75 * idle * idle) + pulse * 3.2; vec3 cold = mix(vec3(0.05, 0.62, 0.95), vec3(0.38, 0.2, 1.0), smoothstep(0.35, 0.65, d0.g * 0.6 + d1.r * 0.4)), lume = mix(cold, vec3(1.0, 0.62, 0.2), uLume.w), base;
@@ -207,7 +207,7 @@ function skinMat(lit: LitUniforms, u: Record<string, THREE.IUniform>) {
       else if (kd < 5.5) { base = mix(vec3(0.3, 0.29, 0.26), vec3(0.6, 0.57, 0.5), vSt.y) * (0.6 + 0.6 * d2.r); aGlow = lume * on * smoothstep(0.6, 1.0, vSt.y) * 1.1; aH = d3.r * 5.0; }
       else { base = vec3(0.05, 0.05, 0.09); aGlow = lume * on * (smoothstep(0.965, 0.98, vSt.x) * 5.0 + smoothstep(0.3, 0.1, abs(fract(vSt.x * 14.0) - 0.5)) * 0.6); }
       diffuseColor.rgb = base; }`,
-    normal: /* glsl */ `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float det = dot(sx, q1); vec2 dh = vec2(dFdx(aH), dFdy(aH)); vec3 nn = abs(det) * normal - sign(det) * (dh.x * q1 + dh.y * q2); float ln = length(nn); if (ln > 1e-12) normal = nn / ln; }`,
+    normal: /* glsl */ `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float det = dot(sx, q1); vec2 dh = vec2(dFdx(aH), dFdy(aH)); vec3 nn = abs(det) * normal - sign(det) * (dh.x * q1 + dh.y * q2) * uForm.x; float ln = length(nn); if (ln > 1e-12) normal = nn / ln; }`,
     rough: 'roughnessFactor = aR;',
     // Skin that thick still lets a little light round the edges.
     emissive: 'totalEmissiveRadiance += aGlow; { float e = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += vec3(0.012, 0.035, 0.06) * e * e * (0.6 + uLume.y); }',

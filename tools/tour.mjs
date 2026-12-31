@@ -1,6 +1,6 @@
 // A picture of every sort of scene the game has, the same every time, to lay two builds, two settings or two ways of keeping depth side by side.
 //   Q=medium SHOTS=dir node tools/shot.mjs tools/tour.mjs [space town air ground sea cave station moon strange]      EXTRA='&depth=log' for the old depth buffer; NAN=1 counts bad dots
-// Then: python3 tools/beside.py dir-a dir-b out.jpg, or look at them.
+// Run it on two builds with different SHOTS, then compare the pictures of the same name.
 import { play } from './lib/play.mjs';
 import { strange } from './strange.mjs';
 export default async (page, shot, base, args) => {
@@ -10,7 +10,7 @@ export default async (page, shot, base, args) => {
   const home = () => go('home', async () => { const { capitalStars } = await import('/src/universe/civ.ts'), { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'); if (G.walker) G.board(); G.arrive(starsNear(capitalStars()[0].star.pos, 20).find((s) => generateSystem(s).planets.some((p) => p.cities.length > 1)), -1); await run(1); return G.world.sys.star.name; });
   const down = () => go('down', async () => { const m = G.locals.marks.find((q) => q.city && q.key[0] === 'c'); hour(m.body, new V(m.city.x, m.city.y, m.city.z), 0.5); G.travel(m.key, 'appear'); await until((g) => g.flight.mode === 'landed', 30); await run(3); if (G.talk.isOpen) await tap('Escape'); return m.name; });
   const out = () => go('out', async () => { await tap('KeyE'); await until((g) => g.mode === 'foot', 12); await run(2); return G.mode; });
-  if (want('space')) { await home(); await see('space'); await go('map', async () => { await tap('KeyM'); await run(1.5); return G.map.isOpen; }); await look('map'); await go('shut', async () => { await tap('KeyM'); await run(0.5); }); }
+  if (want('space')) { await home(); await see('space'); await go('map', async () => { await tap('KeyM'); await run(1.5); return G.map.isOpen; }); await look('map'); await page.keyboard.press('KeyM'); await go('shut', async () => { await run(0.5); if (G.map.isOpen) throw Error('the map stays open'); }); }
   if (want('town') || want('air')) { await home(); await down(); }
   if (want('town')) {
     await see('landed'); await out(); await see('street'); await go('gun', async () => { G.cheats.run('weapons'); await run(1); await tap('Digit2'); await run(0.6); await tap('KeyV'); await run(0.6); return G.mode; }); await see('gun');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { spend } from '../../core/spare';
-import { HIGH, THEMES, LOOK, Z, spot, type Track } from '../../game/wilds/prix/plan';
-import { KINDS, ITEMS, type Race } from '../../game/wilds/prix/sim';
+import { THEMES, LOOK, Z, spot, type Track } from '../../game/wilds/prix/plan';
+import type { Race } from '../../game/wilds/prix/sim';
 import { patchLit } from '../lit';
 import { DEPTH_GLSL } from '../shaders/common';
 import type { World } from '../world';
@@ -30,7 +30,7 @@ const ROWS = 90;
 
 export class Road {
   readonly solid = new THREE.Group(); readonly glow = new THREE.Group();
-  private bin: { dispose(): void }[] = []; private time = { value: 0 }; private near = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }; private power = { value: 1 }; private rush = { value: 0 };
+  private bin: { dispose(): void }[] = []; private time = { value: 0 }; private near = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }; private power = { value: 1 };
   private crates!: THREE.InstancedMesh; private hoops!: THREE.InstancedMesh; private hot!: THREE.InstancedBufferAttribute; private crateK: Float32Array; private soup!: THREE.InstancedMesh; private bills!: THREE.InstancedMesh;
   private work: Generator<void>; done = false; private hoopT: Float32Array;
   constructor(private world: World, readonly track: Track) { this.crateK = new Float32Array(track.crates.length).fill(1); this.hoopT = new Float32Array(track.hoops.length).fill(9); this.work = this.build(); }
@@ -51,11 +51,11 @@ export class Road {
           nor[k * 3] = o.rx * nx + o.ux * ny; nor[k * 3 + 1] = o.ry * nx + o.uy * ny; nor[k * 3 + 2] = o.rz * nx + o.uz * ny; aR.set([x, s, w, part], k * 4); aA.set(L.a, k * 3); aB.set(L.b, k * 3); aG[k] = 1 - lip / 9;
           if (r < n - 1 && c % 2 === 0) { const p = k, q = k + 1, v = k + C, u = k + C + 1; if (!(holes[r] )) idx.push(p, q, u, p, u, v); }
         }
-        const i2 = (i + step) % t.n; for (const [e, sd] of [-1, 1].entries()) for (let q = 0; q < 2; q++) {
+        for (const [e, sd] of [-1, 1].entries()) for (let q = 0; q < 2; q++) {
           const k = r * 4 + e * 2 + q, x = sd * (w + 7), p = i * 3; eP.set([o.px + o.rx * x + o.ux * 9, o.py + o.ry * x + o.uy * 9, o.pz + o.rz * x + o.uz * 9], k * 3); eQ.set([t.t[p]!, t.t[p + 1]!, t.t[p + 2]!], k * 3); eS.set([q * 2 - 1, s, holes[r] ? 0.25 : 1, sd], k * 4); eC.set(e ? L.a : L.a, k * 3);
           const h = q * 44, y = sd * (w + 3); wP.set([o.px + o.rx * y + o.ux * (4 + h), o.py + o.ry * y + o.uy * (4 + h), o.pz + o.rz * y + o.uz * (4 + h)], k * 3); wS.set([q, s, holes[r] ? 0 : 1, sd], k * 4); wC.set(L.b, k * 3);
           if (r < n - 1 && q === 0) { eI.push(k, k + 1, k + 5, k, k + 5, k + 4); wI.push(k, k + 1, k + 5, k, k + 5, k + 4); }
-        } void i2;
+        }
       }
       const g = this.keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aR', new THREE.BufferAttribute(aR, 4)); g.setAttribute('aA', new THREE.BufferAttribute(aA, 3)); g.setAttribute('aB', new THREE.BufferAttribute(aB, 3)); g.setAttribute('aG', new THREE.BufferAttribute(aG, 1)); g.setIndex(idx); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, road); m.receiveShadow = false; this.solid.add(m); yield;
@@ -123,7 +123,7 @@ export class Road {
   }
   /** Pads, hoops, crates. */
   private *things(): Generator<void> {
-    const t = this.track, w = this.world, flat = { ...OVER, uniforms: { ...w.pipe.depthUniforms, uT: this.time, uRush: this.rush } };
+    const t = this.track, w = this.world, flat = { ...OVER, uniforms: { ...w.pipe.depthUniforms, uT: this.time } };
     const pad = this.keep(new THREE.PlaneGeometry(1, 1, 1, 1)); pad.rotateX(-Math.PI / 2); pad.scale(56, 1, 96);
     const pm = this.keep(new THREE.ShaderMaterial({ ...flat, vertexShader: 'varying vec2 vQ; void main() { vQ = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec2 vQ; uniform float uT; uniform vec2 uRes;\n${DEPTH_GLSL}\nvoid main() { if (viewDepth(gl_FragCoord.xy / uRes) < 0.99 / gl_FragCoord.w) discard; float x = abs(vQ.x - 0.5) * 2.0, r = fract(vQ.y * 3.0 - x * 0.75 - uT * 3.2), e = fwidth(vQ.y) * 3.0, c = smoothstep(0.0, 0.05 + e, r) * smoothstep(0.55, 0.45 - e, r), b = smoothstep(0.9, 0.96, x) + smoothstep(0.96, 0.98, abs(vQ.y - 0.5) * 2.0); gl_FragColor = vec4(mix(vec3(0.05, 0.75, 1.0), vec3(0.6, 1.0, 0.9), vQ.y) * (c * 2.6 + b * 1.6 + 0.12), 0.0); }` }));
     const P = new THREE.InstancedMesh(pad, pm, t.pads.length); t.pads.forEach((p, i) => P.setMatrixAt(i, stand(t, p.s, p.x, 1.2, m4))); P.frustumCulled = false; this.glow.add(P); this.bin.push(P); yield;
@@ -152,4 +152,3 @@ export class Road {
   dispose() { this.solid.removeFromParent(); this.glow.removeFromParent(); for (const b of this.bin) b.dispose(); this.bin = []; }
 }
 const m5 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), AX = new THREE.Vector3(0.3, 0.95, 0.1).normalize(), AZ = new THREE.Vector3(0, 0, 1);
-void HIGH; void KINDS; void ITEMS;

@@ -10,7 +10,9 @@ export default async (page, shot, base, args) => {
     window.BF = () => G.field.layers.find((l) => 'works' in l && 'shells' in l); window.LIVE = () => G.war.live; window.FF = () => BF().fight;
     /** Goes to a town near a border, starts a battle for it, lands and gets out. */
     window.siege = async (n = 0, from = [-60000, 0, -6000]) => {
-      let k = 0;
+      const { heldAt } = await import('/src/universe/war.ts'); let k = 0;
+      // Every town after the first is on another border.
+      if (n) { let m = 0; search: for (let r = 9000; r < 60000; r += 4300) for (let a = 0; a < 6.28; a += 0.21) { const q = [Math.cos(a + r) * r, 0, Math.sin(a + r) * r]; if (heldAt(q).rival && ++m === n * 3) { from = q; break search; } } n = 0; }
       for (const s of starsNear(from, 90)) {
         const sys = generateSystem(s), f = sys.civ.faction && callBattle(s, sys.civ); if (!f) continue; f.size = size; const at = siegeOf(f, sys); if (!at || at.city.dome || k++ < n) continue;
         const T = new Terrain(at.planet), site = T.cities.find((c) => c.seed === at.city.seed), lay = new CityLayout(T, FACTIONS[at.city.faction].style); if (!warStreet(lay, site, 3, f.seed)) continue;
@@ -52,6 +54,20 @@ export default async (page, shot, base, args) => {
     const r = await go('end', async (won) => { const c = G.save.purse.credits, S = LIVE().siege; await post(BF().focus, 24, 4); await run(5); S.left[won ? 1 : 0] = 0.05; await until(() => S.over !== null, 10); await run(2); return { ...tally(), earned: G.save.purse.credits - c, w: { won: G.war.w.won, lost: G.war.w.lost, merit: G.war.w.merit, news: G.war.w.news[0]?.text }, toasts: toasts(), who: G.world.sys.civ.faction.short, ports: G.locals.ports.map((p) => p.faction) }; }, !want('lose')); ok('it is settled and paid', r?.earned > 0); await look('over');
     await go('after', async () => { await run(20); return { ...tally(), goal: G.field.goal(), prompts: G.field.prompts(), here: !!G.war.here() }; }); await look('after'); await go('long after', async () => { await run(90); return { live: !!LIVE(), works: BF().works.length, fight: !!FF(), street: G.locals.people?.street?.hushed, folk: G.locals.people.folk.filter((f) => f.here > 0.5).length }; });
   }
-  if (want('swap')) { const r = await go('swap', async () => { await tap('KeyY'); await choose(/Fight for (?!.*holds).*/); await run(0.1); return tally(); }); void r; }
+  if (want('speed')) {
+    const r = await go('speed', async () => {
+      await post(BF().focus, 26, 5); await run(6); const parts = {}, wrap = (o, k, n) => { const f = o[k].bind(o); parts[n] = []; o[k] = (...a) => { const t = performance.now(), r = f(...a); parts[n].push(performance.now() - t); return r; }; };
+      wrap(BF(), 'update', 'field'); wrap(FF(), 'update', 'fight'); wrap(G, 'step', 'all'); for (let i = 0; i < 420; i++) { G.step(1 / 60); if (!(i % 20)) await new Promise((r) => setTimeout(r, 0)); }
+      const q = G.world.pipe.renderer?.info ?? G.world.pipe.gl?.info, out = {}; for (const k in parts) { const T = parts[k].sort((a, b) => a - b), n = T.length; out[k] = { mid: F(T[n >> 1], 2), p95: F(T[(n * 0.95) | 0], 2), max: F(T[n - 1], 1) }; } const w = tally(); return { ...out, who: [w.foes, w.pals], tris: q?.render.triangles, calls: q?.render.calls }; });
+    ok('a frame of it stays under 8 ms', r?.all.mid < 8);
+  }
+  if (want('swap')) {
+    const r = await go('swap', async () => { await post(BF().focus, 26, 5); await tap('KeyY'); const l = lines(); await tap('Digit2'); await run(1); const h = G.armed.kit.hull + G.armed.kit.shield; await run(12); return { l: l[3], h, now: G.armed.kit.hull + G.armed.kit.shield, goal: G.field.goal(), ...tally() }; });
+    ok('fighting for the attackers', r?.side === 1 && r.foes > 0 && r.pals > 0); await look('attackers');
+  }
+  if (want('leave')) {
+    const r = await go('leave', async () => { const w = G.war.w, was = [w.won, w.lost], star = G.world.sys.star.name, { starsNear } = await import('/src/universe/galaxy.ts'); const to = starsNear(G.world.sys.star.pos, 30).find((s) => s.seed !== G.world.sys.star.seed); G.board(); await run(0.3); G.arrive(to); await run(2); return { star, now: G.world.sys.star.name, was, then: [w.won, w.lost], news: w.news[0]?.text, live: !!G.war.live, toasts: toasts(), hushed: G.locals?.people?.hushed }; });
+    ok('it was settled without them', r && !r.live && r.then[0] + r.then[1] === r.was[0] + r.was[1] + 1);
+  }
   done();
 };

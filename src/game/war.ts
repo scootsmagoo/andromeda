@@ -137,12 +137,12 @@ export class War {
     tellNews(took ? `${what} and ${B.star.name} from ${theirs(loser)}` : `${what} against ${theirs(loser)}`, winner);
     if (took) w.known[B.star.seed] = winner;
     if (side === null) { if (!away) this.on.announce(what, took ? `The whole system of ${B.star.name} is theirs now.` : '', 7); this.on.store(); return; }
-    const mine = side === won, me = side ? at.comes : at.holds, them = side ? at.holds : at.comes, merit = Math.round(B.merit + (mine ? MERIT.won[size]! : MERIT.lost)), served = w.side === me, before = rankFor(w.merit[me] ?? 0), pay = battlePay(size, merit, mine, served ? before : -1);
+    const mine = side === won, me = side ? at.comes : at.holds, them = side ? at.holds : at.comes, did = away ? Math.min(1, B.merit / 80) : 1, merit = Math.round(B.merit + (mine ? MERIT.won[size]! : MERIT.lost) * did), served = w.side === me, before = rankFor(w.merit[me] ?? 0), pay = Math.round((battlePay(size, merit, mine, served ? before : -1) * did) / 10) * 10; // Nobody is paid for a battle they walked away from without firing a shot.
     B.merit = merit; w.merit[me] = (w.merit[me] ?? 0) + merit; if (mine) w.won++; else w.lost++;
     this.deals.earn(pay); this.deals.regard(me, mine ? 8 + size * 3 : 4); this.deals.regard(them, mine ? -5 - size * 2 : -3); if (mine) p.score.battles++;
     const after = rankFor(w.merit[me]!);
     this.last = { won: mine, title: what, pay, merit, rank: served && after > before ? after : null, for: me };
-    if (away) this.on.say(what, `You left before it was over. You were paid ${cr(pay)}.`);
+    if (away) this.on.say(what, pay ? `You left before it was over. You were paid ${cr(pay)}.` : 'You left without taking part, so there is no pay.');
     else { this.on.announce(mine ? 'Victory' : 'Defeat', `${what}. You were paid ${cr(pay)} and earned ${merit} merit.`, 9); this.on.cheer(mine); }
     if (served && after > before) this.on.say(`You have been promoted to ${RANKS[after]!.name}`, `${RANKS[after]!.gives}.`);
     else if (!served && !away) this.on.say(`${cap(theirs(me))} would have you`, 'Press B and choose War to enlist and earn a rank.');

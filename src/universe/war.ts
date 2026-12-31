@@ -100,7 +100,12 @@ export const ownerOf = (c: Pick<CityPlan, 'faction' | 'owner'>) => c.owner ?? c.
 export interface SiegeAt { front: Front; /** Who holds the town, and who has come for it. */ holds: number; comes: number; planet: PlanetDef; city: CityPlan }
 const settledFront = (f: Front) => !!ledger?.done.some((d) => d.id === f.id);
 /** The battle at a star, unless it has been decided. */
-export function battleAt(star: StarRef, civ: CivDef, now = clock()): Front | null { const q = called.get(star.seed), f = q && q.until > now && !settledFront(q) ? q : frontAt(star, civ, now); return f && !settledFront(f) ? f : null; }
+export function battleAt(star: StarRef, civ: CivDef, now = clock()): Front | null { 
+  const q = called.get(star.seed); if (q && q.until > now && !settledFront(q)) return q;
+  // Whoever has just won or lost here needs the rest of the watch to get over it.
+  const last = ledger?.held[star.seed]; if (last && Math.floor(last.at / WATCH) === Math.floor(now / WATCH)) return null;
+  const f = frontAt(star, civ, now); return f && !settledFront(f) ? f : null;
+}
 /** Battles that began because somebody asked for one, by star. They are not kept. */
 const called = new Map<number, Front>();
 export function callBattle(star: StarRef, civ: CivDef, now = clock()): Front | null {

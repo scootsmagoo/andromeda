@@ -17,7 +17,7 @@ const FOLDERS = import.meta.glob<{ default: WonderMaker }>('./*/index.ts');
 export const MADE = (id: WildId) => !!FOLDERS[`./${id}/index.ts`];
 
 /** What the game lends every one of them: everything in a `WildCtx` that does not depend on which it is. */
-export type WildBase = Omit<WildCtx, 'def' | 'spot' | 'at' | 'far' | 'within' | 'has' | 'done' | 'undo' | 'hasHere' | 'doneHere' | 'knows' | 'best' | 'setBest' | 'finish' | 'into'>;
+export type WildBase = Omit<WildCtx, 'def' | 'spot' | 'at' | 'far' | 'within' | 'has' | 'done' | 'undo' | 'hasHere' | 'doneHere' | 'knows' | 'best' | 'setBest' | 'note' | 'setNote' | 'finish' | 'into'>;
 export interface WildHooks {
   home(): StarRef; save(): WildSave; stored(): void;
   /** Its gear is theirs now. */ won(d: WildDef, first: boolean): void;
@@ -57,6 +57,8 @@ export class Wilds {
   finish(id: WildId) { if (this.has(id, 'over')) return; const first = !WILD.some((d) => this.has(d.id, 'gear')); this.done(id, 'over'); this.done(id, 'gear'); this.on.won(WILD_BY[id], first); }
   best(id: WildId, what: string) { const w = this.on.save()[id]?.find((q) => q.startsWith(`${what}=`)); return w ? +w.slice(what.length + 1) : null; }
   setBest(id: WildId, what: string, n: number) { const s = this.on.save(); s[id] = [...(s[id] ?? []).filter((q) => !q.startsWith(`${what}=`)), `${what}=${+n.toFixed(3)}`]; this.on.stored(); }
+  note(id: WildId, what: string) { return this.on.save()[id]?.find((q) => q.startsWith(`${what}=`))?.slice(what.length + 1) ?? null; }
+  setNote(id: WildId, what: string, n: string) { const s = this.on.save(); s[id] = [...(s[id] ?? []).filter((q) => !q.startsWith(`${what}=`)), `${what}=${n}`]; this.on.stored(); }
   /** The nearest there is of one of them, as a star to go to and a key to give `travel`. */
   where(id: WildId, here = this.world.sys.star): { star: StarRef; key: string } | null {
     const own = this.spots.find((s) => s.spot.def.id === id); if (own) return { star: here, key: own.mark.key }; const known = this.book.known(id); if (known) return known;
@@ -69,7 +71,7 @@ export class Wilds {
     const c = Object.create(this.base, Object.getOwnPropertyDescriptors({
       def: spot.def, spot, at, get far() { return me.base.here.distanceTo(at); }, get within() { return me.base.here.distanceTo(at) < (spot.size ?? spot.def.size) || !!me.live.find((l) => l.at === at)?.thing?.shut; },
       has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w), undo: (w: string) => me.undo(id, w), hasHere: (w: string) => me.has(id, own + w), doneHere: (w: string) => me.done(id, own + w),
-      knows: (o: WildId, w: string) => me.has(o, w), best: (w: string) => me.best(id, w), setBest: (w: string, n: number) => me.setBest(id, w, n), finish: () => me.finish(id),
+      knows: (o: WildId, w: string) => me.has(o, w), best: (w: string) => me.best(id, w), setBest: (w: string, n: number) => me.setBest(id, w, n), note: (w: string) => me.note(id, w), setNote: (w: string, n: string) => me.setNote(id, w, n), finish: () => me.finish(id),
       into: (make: (s: StrangeCtx) => Realm) => me.on.lend(spot.name, make, (w) => me.has(id, w), (w) => me.done(id, w)),
     })) as WildCtx;
     return c;

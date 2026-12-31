@@ -88,12 +88,12 @@ void main() {
         float tau = thick * dens * 9.0, al = 1.0 - exp(-min(tau, 30.0));
         // Coming at us it is bright and blue; going away, dull and red.
         vec3 go = normalize(cross(vec3(0.0, 1.0, 0.0), c)); float beta = min(0.707 / sqrt(max(rr - 1.0, 0.6)), 0.62), g = sqrt(1.0 - beta * beta) / (1.0 + beta * dot(go, normalize(vn))) * sqrt(max(1.0 - 1.0 / rr, 0.05)) * 1.18;
-        float tmp = pow(${F(DISC.in)} / rr, 0.8) * (0.4 + 0.72 * f) * g + (cr * sw * 1.6 + bg * 0.55) * (0.4 + f);
+        float tmp = pow(${F(DISC.in)} / rr, 0.8) * (0.4 + 0.72 * f) * g + (cr * sw * 1.6 + bg * 0.3) * (0.4 + f);
         vec3 glow = heat(tmp) * (0.16 + 1.25 * f * f) * g * g * 1.3;
         // Close to, streaks of hotter gas in cooler, and the sides of the waves that face the middle brighter than those that do not.
         glow *= mix(1.0, 0.13 + 1.9 * smoothstep(0.4, 0.74, n), fine) * (1.0 + 2.6 * sw * sin(${F(WAVE.arms)} * (th - ${F(WAVE.turn)} * uTime) + ${F(WAVE.wind)} * log(rr)) * -1.0);
         // The lip of a wave, lit through.
-        glow += vec3(1.0, 0.62, 0.3) * (pow(cr, 3.0) * sw * 5.0 + bg * bg * 2.2) * f * mix(1.0, 0.2 + 1.6 * smoothstep(0.42, 0.7, n), fine) * exp(-x0 * x0 * 0.1);
+        glow += vec3(1.0, 0.62, 0.3) * (pow(cr, 3.0) * sw * 5.0 + bg * bg * 0.8) * f * mix(1.0, 0.2 + 1.6 * smoothstep(0.42, 0.7, n), fine) * exp(-x0 * x0 * 0.1);
         col += T * al * glow; T *= 1.0 - al * 0.985;
       }
     }

@@ -23,6 +23,7 @@ export default async (page, shot, base, args) => {
     const at = (n, d, side = 0, up = 0) => go(n, async ([d, side, up]) => { const o = N().outside, f = G.flight, p = o.at.clone().addScaledVector(o.n, d).addScaledVector(o.x, side).addScaledVector(o.y, up); f.place(p, o.at); f.vel.set(0, 0, 0); f.throttle = 0; await run(1.2); }, [d, side, up]);
     await at('two', 2600, 500, 100); await look('out-2600'); await at('near', 700, 60, 20); await look('out-700'); await at('close', 160, 10, 5); await look('out-160'); await at('edge', 60, 3400, 500); await look('out-edge'); await at('edge2', 900, 3000, 300); await look('out-slant');
   }
+  if (has('perf')) await go('perf outside', async () => { const o = N().outside, f = G.flight; f.place(o.at.clone().addScaledVector(o.n, 700), o.at); await run(0.6); const u = o.update.bind(o), R = G.world.renderer, r = R.render.bind(R); let ms = 0, k = 0, c = 0, t3 = 0; R.render = (...q) => { r(...q); c = R.info.render.calls; t3 = R.info.render.triangles; }; o.update = (...q) => { const t = performance.now(); u(...q); ms += performance.now() - t; k++; if (k === 20) window.OUT = [c, t3]; }; await run(2); delete o.update; delete R.render; return { mirror: window.OUT, script: F(ms / k, 3) }; });
   const r = await s.enter(); ok('inside', r?.mode === 'foot'); 
   if (has('in')) {
     await look('in-0'); await go('a', async () => { await window.go(3.5, -8); head(-0.35, -1, -0.02); await run(0.6); return [me(), it()]; }); await look('in-1');
@@ -45,16 +46,16 @@ export default async (page, shot, base, args) => {
     ok('sits', await go('table', async () => { await window.go(5, -193); await window.go(5, -200); await window.go(4, -214.6); const say = prompts(); await tap('KeyE'); await run(1.6); console.info(say); return G.talk.isOpen; })); await look('play-table');
     ok('talked', await go('talk', async () => { const out = []; out.push(await pick('Who are')); out.push(await pick('How long')); out.push(await pick('What do you know')); for (let i = 0; i < 4; i++) out.push(await pick('What else')); await pick('What do you want'); await pick('Use it'); await pick('After you'); await run(3); console.info(out.join('\n')); return R().plan.open.has('table') && G.mode === 'foot'; }));
   }
-  if (has('close')) {
-    await go('close', async () => { await from(7); await window.go(4, -248); await run(0.5); await pick('shake'); await pick('Then what'); await pick('All right'); await window.go(4, -257); await tap('KeyQ'); await run(0.8); face(R().it.chest.clone()); await run(0.5); return [me(), it(), R().it.gun]; }); await look('close-1');
-    await go('shot', async () => { for (let i = 0; i < 3; i++) { face(R().it.chest.clone()); await tap('Mouse0'); await run(0.06); } return R().it.hurt; }); await look('close-2');
-    await go('caught', async () => { await tap('KeyQ'); await run(1); for (let i = 0; i < 60 && R().duel === 'on'; i++) { const a = R().it.pos, p = G.walker.pos, dx = 9 + a.x, dz = -256 - a.z; await window.go(p.x + Math.max(-1, Math.min(1, dx)), p.z + Math.max(-1, Math.min(1, dz)), 0.2, 1.2); } await run(0.3); const a = R().it.pos; put(a.clone().add(new V(4, 0, 4)), new V(-1, 0, -0.8)); face(R().it.chest.clone()); await run(0.4); return [R().duel, R().it.stance]; }); await look('close-3');
-  }
   if (has('whole')) {
     ok('the duel, by talking', await go('talk', async () => { await window.go(4.5, -229); await window.go(4.5, -235); await window.go(4, -248); await run(0.5); await pick('shake'); await pick('Then what'); await pick('All right'); await run(1.4); await tap('KeyE'); for (const s of ['sorry', 'not fair', 'ask you', 'Go on']) await pick(s); await run(4); return R().duel === 'won' && G.talk.isOpen; }));
     ok('home', await go('home', async () => { await pick('Ask'); await pick('Go on'); await pick('I do. '); await run(1.6); await pick('Will you'); await pick('Goodbye'); await run(1.5); console.info(saved()); return /home-me over/.test(saved()); }));
     ok('out', await go('out', async () => { await window.go(2, -267.4); await tap('KeyE'); await run(1); return G.mode === 'ship' && !R(); }));
     ok('through it, by flying', await go('fly', async () => { const o = N().outside, f = G.flight; f.place(o.at.clone().addScaledVector(o.n, 420), o.at); f.vel.set(0, 0, 0); await run(0.3); G.input.fake('KeyW', true); await until(() => R()?.ready, 60); G.input.fake('KeyW', false); await run(1); return G.mode === 'foot'; })); await look('whole-again');
+  }
+  if (has('close')) {
+    await go('close', async () => { await from(7); await window.go(4, -248); await run(0.5); await pick('shake'); await pick('Then what'); await pick('All right'); await window.go(4, -257); await tap('KeyQ'); await run(0.8); face(R().it.chest.clone()); await run(0.5); return [me(), it(), R().it.gun]; }); await look('close-1');
+    await go('shot', async () => { for (let i = 0; i < 3; i++) { face(R().it.chest.clone()); await tap('Mouse0'); await run(0.06); } return R().it.hurt; }); await look('close-2');
+    await go('caught', async () => { await tap('KeyQ'); await run(1); for (let i = 0; i < 60 && R().duel === 'on'; i++) { const a = R().it.pos, p = G.walker.pos, dx = 9 + a.x, dz = -256 - a.z; await window.go(p.x + Math.max(-1, Math.min(1, dx)), p.z + Math.max(-1, Math.min(1, dz)), 0.2, 1.2); } await run(0.3); const a = R().it.pos; put(a.clone().add(new V(4, 0, 4)), new V(-1, 0, -0.8)); face(R().it.chest.clone()); await run(0.4); return [R().duel, R().it.stance]; }); await look('close-3');
   }
   if (has('duel')) {
     for (const how of ['pool', 'talk', 'fight']) {

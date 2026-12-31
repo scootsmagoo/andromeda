@@ -35,6 +35,8 @@ export interface TownHooks {
   bring(pos: THREE.Vector3, fwd: THREE.Vector3): void;
   /** What a giver has heard about the player's driving, if anything. */
   gossip(seed: number): string;
+  /** What is said about the lost places, a different one each time. Null when the player has been to them all. */
+  odd(): string | null;
   /** What the town is called on the list of places. */
   town(): { star: string; key: string; name: string };
 }
@@ -434,6 +436,7 @@ export class Downtown {
     if (v.trade === 'den') o.push(...this.fence(v));
     if (v.trade === 'night') o.push({ label: 'Cut the cards', note: cr(CUT), off: this.deals.p.credits < CUT ? 'Not enough credits' : undefined, pick: () => this.counter(v, this.cards()) });
     if ((v.trade === 'bar' || v.trade === 'night' || v.trade === 'hall') && !this.knows) o.push({ label: 'Where would I buy something I should not?', pick: () => { this.learn(); this.counter(v, v.trade === 'hall' ? 'I am a clerk. I could not possibly say. I could possibly look at the back of the square, and at a sign, and raise one eyebrow. There.' : `There is a door round the back that says “${this.venue('den')!.sign}”. It has never been that. Do not say I sent you. They will know.`); } });
+    if (v.trade === 'bar' || v.trade === 'night') o.push({ label: 'Seen anything strange out there?', pick: () => this.counter(v, this.on.odd() ?? 'Nothing you have not already walked about in, by all accounts.') });
     for (const [q, a] of S.asks) o.push({ label: q, pick: () => this.counter(v, a) });
     this.view(w, line, o.slice(0, 8));
   }

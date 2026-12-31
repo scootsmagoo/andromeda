@@ -5,14 +5,14 @@ import { strange } from './strange.mjs';
 
 /** Somewhere to stand, and somebody to try it on. `foe()` is where the nearest is, planet axes; `near()` that one. */
 export const camp = (go) => go('camp', async () => {
-  const s = await site('camp', { type: 'terran', sun: 0.45 }); { const W = G.walker, u = W.pos.clone().normalize(), out = level(W.fwd.clone().negate(), W.pos); let best = null; for (let a = -1.2; a < 1.3; a += 0.2) { const d = out.clone().applyAxisAngle(u, a); let k = 0; for (let r = 4; r < 34; r += 1.5) { const p = W.pos.clone().addScaledVector(d, r), z = p.clone(); W.on.setHeight(p, W.on.floor(p)); z.copy(p); W.on.collide(z, 0.5); if (z.distanceTo(p) > 0.05) break; k = r; } if (!best || k > best.k) best = { k, d }; } window.open = best.d; stand(W.pos.clone().addScaledVector(best.d, 3), best.d); } G.cheats.run('strange'); G.armed.kit.shield = G.armed.kit.hull = 100; await until(() => (G.armed.fight?.guards.length ?? 0) > 0, 10);
+  const s = await site('camp', { tier: 1, type: 'terran', sun: 0.45 }); { const W = G.walker, u = W.pos.clone().normalize(), out = level(W.fwd.clone().negate(), W.pos); let best = null; for (let a = -1.2; a < 1.3; a += 0.2) { const d = out.clone().applyAxisAngle(u, a); let k = 0; for (let r = 4; r < 34; r += 1.5) { const p = W.pos.clone().addScaledVector(d, r), z = p.clone(); W.on.setHeight(p, W.on.floor(p)); z.copy(p); W.on.collide(z, 0.5); if (z.distanceTo(p) > 0.05) break; k = r; } if (!best || k > best.k) best = { k, d }; } window.open = best.d; stand(W.pos.clone().addScaledVector(best.d, 3), best.d); } G.cheats.run('strange'); G.armed.kit.shield = G.armed.kit.hull = 100; await until(() => (G.armed.fight?.guards.length ?? 0) > 0, 10);
   if (!G.gifts.spy) { const g = G.gifts, c = g.clear.bind(g), w = g.wake.bind(g); g.spy = []; g.clear = () => { g.spy.push('clear'); c(); }; g.wake = (o) => { const s = g.asleep.get(o); if (s && s.t < s.from) g.spy.push(`wake ${F(s.t)} ${F(s.hp)} ${F(o.hull + o.shield)}`); w(o); }; }
   window.near = () => { const F0 = G.armed.fight, W = G.walker, l = F0.guards.filter((g) => g.state !== 'down').map((g) => ({ g, pos0: W.on.toLocal(F0.toWorld(g.pos, new V()), new V()) })).sort((a, b) => a.pos0.distanceTo(W.pos) - b.pos0.distanceTo(W.pos)); return l[0]; }; { const F0 = G.armed.fight, W = G.walker, u = W.pos.clone().normalize(); F0.guards.forEach((g, i) => { const p = W.pos.clone().addScaledVector(open.clone().applyAxisAngle(u, (i % 2 ? 1 : -1) * 0.12 * ((i + 1) >> 1)), 11 + (i % 3) * 2.2); W.on.setHeight(p, W.on.floor(p)); F0.toLocal(p.applyQuaternion(W.on.quat).add(W.on.pos), g.pos); g.vel?.set(0, 0, 0); }); } window.foe = () => near().pos0.clone().addScaledVector(near().pos0.clone().normalize(), 1);
   const keepAlive = G.step.bind(G); G.step = (dt) => { if (window.tough !== false) G.armed.kit.hull = Math.max(G.armed.kit.hull, 1); keepAlive(dt); };
   return [s, G.armed.fight?.guards.length];
 });
 export const town = (go) => go('town', async () => {
-  const { decodeAddress } = await import('/src/universe/galaxy.ts'); G.cheats.run('strange');
+  const { decodeAddress } = await import('/src/universe/galaxy.ts'); G.cheats.run('strange'); if (G.walker) G.board();
   for (const p of G.save.places) { G.arrive(decodeAddress(p.address), -1); if (G.locals.marks.some((m) => m.city)) break; }
   await run(0.5); const m = G.locals.marks.find((q) => q.city); hour(m.body, new V(m.city.x, m.city.y, m.city.z), 0.6);
   G.travel(m.key, 'appear'); await until((g) => g.flight.mode === 'landed', 40); await tap('KeyE'); await until((g) => g.mode === 'foot', 12);
@@ -20,11 +20,11 @@ export const town = (go) => go('town', async () => {
   const l = G.locals.people.folk.filter((f) => f.here > 0.9).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)), q = l[12] ?? l[0]; stand(q.p.clone().add(level(G.walker.pos.clone().sub(q.p), q.p).multiplyScalar(3)), level(q.p.clone().sub(G.walker.pos), q.p)); await run(1.5); return [m.name, l.length];
 });
 export const space = (go) => go('space', async () => {
-  G.cheats.run('strange'); const { strangeKey } = await import('/src/universe/strange.ts'); G.travel(strangeKey('kitchen'), 'appear'); await run(1); const f = G.flight, d = f.pos.clone().sub(G.strange.marks[0].pos).normalize(); f.pos.addScaledVector(d, 40e3); f.throttle = 0; f.vel.set(0, 0, 0); await run(1);
+  G.cheats.run('strange'); const { strangeKey } = await import('/src/universe/strange.ts'); const { findHome } = await import('/src/game/game.ts'); if (G.world.sys.star.seed !== findHome().seed) G.arrive(findHome(), -1); await run(0.3); G.travel(strangeKey('kitchen'), 'appear'); await run(1); const f = G.flight, d = f.pos.clone().sub(G.strange.marks[0].pos).normalize(); f.pos.addScaledVector(d, 40e3); f.throttle = 0; f.vel.set(0, 0, 0); await run(1);
   window.foes = async (classes, far) => { G.save.purse.ships[G.save.purse.ship].hull = 1; G.locals.traffic.raise({ faction: 100, classes, at: new V(0, 0, -far).applyQuaternion(f.quat).add(f.pos), from: 'here', against: 'player' }); await run(0.5); };
   return [G.mode, f.mode, F(f.clear, 0)];
 });
-export const use0 = () => { window.use = async (id) => { G.gifts.recharge(); G.gifts.choose(id); if (G.mode === 'foot') await run(0.7); await tap('Enter'); }; window.R ??= () => G.strange.inside; window.N ??= () => G.strange.near; window.put ??= (p, f) => { const W = G.walker, q = W.on.quat; W.enter(p.clone().applyQuaternion(q).add(W.on.pos), f.clone().applyQuaternion(q)); W.pos.copy(p); }; };
+export const use0 = () => { window.use = async (id) => { G.hush(); G.gifts.recharge(); G.gifts.choose(id); if (G.mode === 'foot') await run(0.7); await tap('Enter'); }; window.R = () => G.strange.inside; window.N = () => G.strange.near; window.put = (p, f) => { const W = G.walker, q = W.on.quat; W.enter(p.clone().applyQuaternion(q).add(W.on.pos), f.clone().applyQuaternion(q)); W.pos.copy(p); }; };
 const parts = {
   /** Everything a person might try from inside: pages, pause, travel, a fall. */
   async cross({ kit, go, look, ok }) {
@@ -116,7 +116,7 @@ const parts = {
     const a = await go('walk off and be hurt', async () => { const W = G.walker; await run(4); const p0 = W.pos.clone(); G.armed.kit.hull = 100; await keep('KeyD', 4); G.armed.kit.hull = 40; await run(0.3); const d = W.pos.distanceTo(p0); await use('tuesday'); await run(0.45); return { d }; }); await look('watch-1');
     const b = await go('back', async () => { await run(0.4); }); await look('watch-2');
     ok('as they were', await go('as they were', async () => { await run(1.2); return [G.armed.kit.hull, toasts().at(-1), G.gifts.run === null, document.querySelector('canvas').style.filter]; }).then((r) => r[0] >= 90 && r[2] && !r[3]));
-    const c = await go('saved', async () => { await run(3); G.gifts.recharge(); G.armed.fight.hurt?.(999, null); if (!G.gifts.run) { G.armed.kit.hull = 0; G.fall(); } const m = G.mode; await run(2.5); return { m, mode: G.mode, hull: G.armed.kit.hull, wait: F(G.gifts.state('tuesday').wait), t: toasts().at(-1) }; }); ok('saved by itself', c.mode === 'foot' && c.hull > 30 && c.wait > 80);
+    const c = await go('saved', async () => { await run(3); G.gifts.recharge(); G.armed.kit.shield = 0; G.armed.fight?.hurt?.(999, new V(1, 0, 0), null); if (!G.gifts.run) { G.armed.kit.hull = 0; G.fall(); } const m = G.mode; await run(2.5); return { m, mode: G.mode, hull: G.armed.kit.hull, wait: F(G.gifts.state('tuesday').wait), t: toasts().at(-1) }; }); ok('saved by itself', c.mode === 'foot' && c.hull > 30 && c.wait > 80);
     const d = await go('not twice', async () => { G.armed.kit.hull = 0; G.fall(); await run(0.2); return G.mode; }); ok('once per charge', d === 'dead');
   },
   /** In the ship, with company. */
@@ -137,7 +137,7 @@ const parts = {
     await go('fork', async () => { await use('song'); await run(0.35); }); await look('ship-fork');
     await go('yawn', async () => { await run(2); await use('sleeper'); await run(0.9); }); await look('ship-yawn');
     const w = await go('watch', async () => { await run(7); const f = G.flight; const p = f.pos.clone(); f.throttle = 1; G.save.purse.ships; const far = await (async () => { await keep('KeyW', 3); return f.pos.distanceTo(p); })(); G.die(); const m = G.mode; await run(0.4); return { far, m }; }); ok('ship saved', w.m === 'ship'); await look('ship-watch');
-    const k = await go('key', async () => { await run(2.5); await tap('Backspace'); await run(0.2); const row = document.querySelector('.gift-row').textContent; return row; }); await look('ship-row');
+    const k = await go('key', async () => { await run(2.5); G.hush(); await run(0.1); G.hush(); await tap('Backspace'); await run(0.2); const row = document.querySelector('.gift-row').textContent; return row; }); await look('ship-row');
     await go('choose', async () => { await tap('Digit9'); await tap('Enter'); await run(0.2); }); await look('ship-places');
     await go('door', async () => { await tap('Digit1'); await run(1.5); }); await look('ship-door');
     const i = await go('through', async () => { await until(() => R() && R().ready, 30); await run(0.5); return { in: R()?.name, mode: G.mode }; }); ok('inside', !!i.in); await look('ship-in');
@@ -148,34 +148,62 @@ const parts = {
     await town(go);
     await go('list', async () => { G.save.third = G.walker.third = true; await use('office'); await run(0.2); }); await look('key-0');
     await go('door', async () => { await tap('Digit1'); await run(1.6); window.d0 = G.walker.pos.clone(); const p = G.gifts.works.find((w) => w.id === 'office'); return !!p; }); await look('key-1');
-    const i = await go('walk in', async () => { await keep('KeyW', 1.6); await until(() => R()?.ready, 40); await run(0.6); return { in: R()?.name, mode: G.mode, stay: !!G.stay }; }); ok('inside', !!i.in && i.stay); await look('key-2');
+    const i = await go('walk in', async () => { await keep('KeyW', 1.6); for (let k = 0; k < 200 && !R(); k++) { await run(0.03); await new Promise((r) => setTimeout(r, 10)); } await until(() => R()?.ready, 40); await run(0.6); return { in: R()?.name, mode: G.mode, stay: !!G.stay }; }); ok('inside', !!i.in && i.stay); await look('key-2');
     const o = await go('back', async () => { put(R().door.pos.clone(), R().door.face.clone()); await run(0.4); const say = prompts(); await tap('KeyE'); await run(1); return { say, mode: G.mode, inside: !!R(), d: F(G.walker?.pos.distanceTo(d0) ?? -1), ship: G.flight.mode, folk: G.locals.people?.folk.length }; }); ok('back on the street', o.mode === 'foot' && !o.inside && o.d >= 0 && o.d < 5); await look('key-3');
-    const t = await go('in again, and travel from inside', async () => { G.gifts.recharge(); G.gifts.door('kitchen'); await run(1.2); await keep('KeyW', 1.6); await until(() => R()?.ready, 40); const inn = !!R(); const m = G.locals.marks.find((m) => m.station) ?? G.locals.marks.find((m) => m.key[0] === 'c'); G.travel(m.key, 'appear'); await run(1.5); return { inn, mode: G.mode, inside: !!R(), berth: G.flight.mode }; }); ok('travelled', t.inn && t.mode === 'ship' && !t.inside);
+    const t = await go('in again, and travel from inside', async () => { G.gifts.recharge(); G.gifts.door('kitchen'); await run(1.2); await keep('KeyW', 1.6); for (let k = 0; k < 200 && !R(); k++) { await run(0.03); await new Promise((r) => setTimeout(r, 10)); } await until(() => R()?.ready, 40); const inn = !!R(); const m = G.locals.marks.find((m) => m.station) ?? G.locals.marks.find((m) => m.key[0] === 'c'); G.travel(m.key, 'appear'); await run(1.5); return { inn, mode: G.mode, inside: !!R(), berth: G.flight.mode }; }); ok('travelled', t.inn && t.mode === 'ship' && !t.inside);
   },
   /** People who only live here: made small, sent to sleep, sent round. */
   async folk({ go, look, ok }) {
     await town(go);
     await go('small', async () => { G.save.third = G.walker.third = false; const l = G.locals.people.folk.filter((f) => f.here > 0.9 && f.scale > 0.85).sort((a, b) => a.p.distanceTo(G.walker.pos) - b.p.distanceTo(G.walker.pos)); face(l[2].p.clone()); await run(0.1); await use('kitchen'); await run(1); return [G.gifts.small.size, toasts().at(-1)]; }); await look('folk-small');
     await go('asleep', async () => { await run(18); await use('sleeper'); await run(4); return G.gifts.asleep.size; }); await look('folk-asleep');
-    await go('orbit', async () => { await run(30); G.walker.pitch = 0.1; await use('orchard'); await run(4); }); await look('folk-orbit');
+    await go('orbit', async () => { await run(30); G.walker.pitch = 0.1; await use('orchard'); await run(4); const l = G.locals.people.folk; return { orbit: l.filter((f) => f.hit?.float > 0).length, rooted: l.filter((f) => f.rooted).length, all: l.length }; }); await look('folk-orbit');
     const e = await go('after', async () => { await run(16); return { bent: G.locals.people.folk.filter((f) => f.scale < 0.3).length, works: G.gifts.works.length, level: G.law.level }; }); ok('all as before, and no crime', !e.bent && !e.works && !e.level);
   },
   /** The page, the journal, the nudge, the card. */
   async page({ go, look, ok }) {
+    await space(go); await go('fresh', () => { G.save.strange = {}; });
     const r = await go('places', async () => { await tap('KeyN'); await run(0.1); [...document.querySelectorAll('.atlas-kinds button')].find((b) => /Lost property/.test(b.textContent)).click(); return [...document.querySelectorAll('.atlas-list [data-id]')].map((e) => e.textContent); }); ok('nine', r.length === 9); await look('page-places');
     await go('search', async () => { const s = document.querySelector('.atlas input[type=search]'); s.value = 'sleeper'; s.oninput(); return [...document.querySelectorAll('.atlas-list [data-id]')].map((e) => e.textContent); }); await look('page-search');
     await go('journal', async () => { G.closeDesk(); G.save.strange = { orchard: ['been'], house: ['been'] }; G.cheats.run('strange kitchen'); await tap('KeyO'); }); await look('page-journal');
-    await go('nudge', async () => { G.closeDesk(); G.save.strange = {}; await run(1); G.travel(G.locals.marks.find((m) => m.key[0] === 'p').key, 'appear'); await run(3); G.flight.vel.set(0, 0, 0); G.heard = 199.9; await run(1); return [toasts(), document.querySelector('.hud-read').textContent, G.mode, G.flight.mode]; }); await look('page-nudge');
+    await go('nudge', async () => { G.closeDesk(); G.hush(); G.save.strange = {}; G.save.hints = G.save.hints.filter((h) => h !== 'strange'); if (R()) G.crossBack(); await run(1); G.flight.vel.set(0, 0, 0); G.locals.traffic?.calm(); await until(() => G.fade > 0.95, 10); G.heard = 199.9; await run(1); return [toasts(), document.querySelector('.hud-read').textContent, G.mode, G.flight.mode]; }); await look('page-nudge');
     await go('console', async () => { const l = G.cheats.run('strange'); const m = G.cheats.run('strange kitchen'), n = G.cheats.run('strange long animal'); return [l, m, n, G.cheats.complete('strange s')]; });
+  },
+  async bar({ go, look, ok }) {
+    await space(go); const r = await go('bar', async () => { G.hush(); G.save.strange = {}; G.downtown.counter({ trade: 'bar', who: { id: 'x', name: 'Bar keeper', title: 'Bar' } }, 'What will it be?'); const o = G.talk.now?.options ?? G.talk.options ?? [], q = [...document.querySelectorAll('button')].find((b) => /anything strange/.test(b.textContent)); q?.click(); await run(0.4); return { found: !!q, n: o.length, text: document.body.innerText.match(/[^\n]*(They say it is near|It is in this system)[^\n]*/)?.[0] ?? null }; });
+    await look('bar'); ok('somebody in a bar has heard', r.found && !!r.text);
   },
   async won({ kit, go, look, ok }) {
     const s = await strange(kit, 'kitchen'); await s.enter();
     await go('won', async () => { G.strange.near.c.gift?.(); if (!G.save.strange.kitchen?.includes('gift')) { G.save.strange.kitchen = ['been', 'over', 'gift']; G.gifts.won('kitchen'); } await run(0.9); return G.save.strange.kitchen; }); await look('won');
   },
+  /** The crossing again, in company: shot at on the way in and inside, on the bridge of the command ship, with somebody along, and after a reload. */
+  async audit({ kit, page, go, look, ok }) {
+    const s = await strange(kit, 'kitchen');
+    const e = await go('enemies on the way in', async () => { G.locals.traffic.raise({ faction: 100, classes: ['interceptor', 'interceptor'], at: new V(0, 0, -1200).applyQuaternion(G.flight.quat).add(G.flight.pos), from: 'here', against: 'player' }); await run(1); return G.locals.traffic.contacts.filter((c) => c.hostile).length; });
+    await s.enter(); const i = await go('inside, a while', async () => { const h = G.save.purse.ships[G.save.purse.ship].hull; await run(12); return { h, now: G.save.purse.ships[G.save.purse.ship].hull, mode: G.mode, in: !!R() }; }); ok('ship not shot at while away', i.in && i.now === i.h);
+    const shot = await go('hurt inside', async () => { const K = G.armed.kit; K.shield = 0; const F0 = G.armed.open(G.walker); F0.hurt(30, new V(1, 0, 0), null); const a = K.hull; F0.hurt(500, new V(1, 0, 0), null); await run(0.5); return { a, now: K.hull, mode: G.mode, in: !!R(), t: toasts().at(-1) }; }); ok('knocked out inside wakes inside', shot.in && shot.mode === 'foot' && shot.now > 50);
+    const out = await go('out', async () => { put(R().door.pos.clone(), R().door.face.clone()); await run(0.4); await tap('KeyE'); await run(0.5); return [G.mode, !!R(), JSON.stringify(G.save.strange)]; });
+    const push = await go('pushed out of the solid, without jitter', async () => { G.locals.traffic.calm(); G.cheats.run('kill'); for (let k = 0; k < 100 && !N()?.outside?.ready; k++) { await run(0.05); await new Promise((r) => setTimeout(r, 10)); } const f = G.flight, S = N().mark.pos; f.vel.set(0, 0, 0); f.place(f.pos.clone(), S.clone()); G.input.fake('KeyW', true); await run(25); const l = []; await run(3, 1 / 30, () => l.push(f.pos.distanceTo(S))); G.input.fake('KeyW', false); let turns = 0; for (let k = 2; k < l.length; k++) if ((l[k] - l[k - 1]) * (l[k - 1] - l[k - 2]) < 0 && Math.abs(l[k] - l[k - 1]) > 0.05) turns++; return { gap: F(N()?.outside?.gap?.(f.pos) ?? -1, 1), turns, speed: F(f.speed, 1) }; }); ok('no jitter', push.turns < 6);
+    const tab = await go('tab', async () => { const seen = new Set(); for (let k = 0; k < 40; k++) { await tap('Tab'); if (G.flight.target) seen.add(G.flight.target.key); } return { odd: [...seen].filter((k) => k.startsWith('odd')), n: seen.size }; }); ok('Tab reaches it', tab.odd.length === 1);
+    const helm = await go('at the helm', async () => { G.cheats.run('strange'); G.cheats.run('deathstar'); await run(1); const b = G.takeBridge(); await run(2); const { strangeKey } = await import('/src/universe/strange.ts'), m = G.markOf(strangeKey('kitchen')); await tap('Backspace'); const said = toasts().at(-1); G.travel(strangeKey('kitchen'), 'appear'); await run(3); return { b, mode: G.mode, said, far: F(G.command.ship.pos.distanceTo(m.pos), 0), g: F(G.strange.gap(G.command.ship.pos) ?? -1, 0) }; }); await look('audit-helm'); ok('the helm can go to it', helm.mode === 'helm' && helm.far < 200e3);
+    const own = await go('and in by own ship', async () => { G.mode = 'foot'; G.board(); await run(0.5); return [G.mode, G.flight.mode]; });
+    await page.evaluate(() => G.saveNow());
+  },
   /** What it costs. */
-  async cost({ go, ok }) {
-    await camp(go); const r = await go('cost', async () => { const out = {}, i = G.world.renderer.info, dear = async (n) => { G.draw; let t = 0; const u = G.gifts.update.bind(G.gifts), d = G.gifts.draw.bind(G.gifts); G.gifts.update = (x) => { const a = performance.now(), q = u(x); t += performance.now() - a; return q; }; G.gifts.draw = (x) => { const a = performance.now(); d(x); t += performance.now() - a; }; for (let k = 0; k < 60; k++) G.step(1 / 60); delete G.gifts.update; delete G.gifts.draw; return [n, i.render.calls, i.render.triangles, F(t / 60, 2)]; };
-      out.none = await dear('none'); face(foe()); for (const id of ['orchard', 'mirror', 'song', 'sleeper']) { G.gifts.recharge(); await use(id); await run(1.8); out[id] = await dear(id); } return out; });
+async cost({ go }) {
+    await camp(go); await go('cost', async () => { const out = {}, r = G.world.renderer, i = r.info, count = () => { i.autoReset = false; i.reset(); G.step(1e-5); const n = [i.render.calls, i.render.triangles]; i.autoReset = true; return n; };
+      await run(3); await see(); face(foe());
+      for (const [id, t] of [['orchard', 4], ['mirror', 2], ['song', 0.6], ['sleeper', 4], ['kitchen', 0.3], ['house', 0.4]]) { G.gifts.clear(); await use(id); let ms = 0, n = 0; const u = G.gifts.update.bind(G.gifts), d = G.gifts.draw.bind(G.gifts); G.gifts.update = (x) => { const a = performance.now(), q = u(x); ms += performance.now() - a; return q; }; G.gifts.draw = (x) => { const a = performance.now(); d(x); ms += performance.now() - a; n++; }; await run(t); delete G.gifts.update; delete G.gifts.draw; await see(); const on = count(), P = [...G.gifts.props], was = P.map((p) => [p.solid.parent, p.glow.parent]); P.forEach((p) => { p.solid.removeFromParent(); p.glow.removeFromParent(); }); const off = count(); P.forEach((p, k) => { was[k][0]?.add(p.solid); was[k][1]?.add(p.glow); }); out[id] = { whole: on, own: [on[0] - off[0], on[1] - off[1]], ms: F(ms / n) }; }
+      return out; });
+  },
+  async whale({ go }) { await space(go); await go('cost', async () => { const i = G.world.renderer.info, count = () => { i.autoReset = false; i.reset(); G.step(1e-5); const n = [i.render.calls, i.render.triangles]; i.autoReset = true; return n; }; await use('animal'); for (let k = 0; k < 100 && !G.gifts.props.size; k++) { await run(0.05); await new Promise((r) => setTimeout(r, 20)); } let ms = 0, n = 0; const d = G.gifts.draw.bind(G.gifts); G.gifts.draw = (x) => { const a = performance.now(); d(x); ms += performance.now() - a; n++; }; await run(9); await see(); const on = count(); G.gifts.clear(); return { on, off: count(), ms: F(ms / n) }; }); },
+  /** Saved inside, and opened again; and with friends along. */
+  async reload({ kit, page, go, ok }) {
+    const s = await strange(kit, 'kitchen'); await go('crew', async () => { G.cheats.run('crew'); G.save.purse.hands.slice(0, 2).forEach((h) => (h.party = true)); G.muster(); await run(0.5); }); await s.enter();
+    await go('save', async () => { await run(2); G.saveNow(); return [G.save.address, G.save.strange, G.cabin.mates?.list?.length ?? null]; });
+    await page.reload(); await page.waitForFunction(() => window.andromeda, null, { timeout: 180000 });
+    const r = await go('again', async () => { const g = window.andromeda; g.start(false); for (let i = 0; i < 40; i++) { g.step(1 / 30); if (i % 10 === 0) await new Promise((q) => setTimeout(q, 5)); } return { mode: g.mode, inside: !!g.strange.inside, star: g.world.sys.star.name, strange: g.save.strange, sealed: !!g.world.sealed, party: g.save.purse.hands.filter((h) => h.party).length }; }); ok('back in the ship, in the same system', r.mode === 'ship' && !r.inside && !r.sealed && r.strange.kitchen?.includes('been'));
   },
 };
 export default async (page, shot, base, args) => {

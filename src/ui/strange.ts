@@ -31,7 +31,7 @@ export class GiftHud {
     this.chip.append(el('div', '', this.name, this.note)); parent.append(this.watch, this.chip, this.row, this.won);
     // The face of it: hours, and two hands that will be going the wrong way.
     const ticks = Array.from({ length: 60 }, (_, i) => svg('line', { x1: 100, x2: 100, y1: 8, y2: i % 5 ? 12 : 19, stroke: '#ffe2b8', 'stroke-width': i % 5 ? 0.7 : 1.8, transform: `rotate(${i * 6} 100 100)` }));
-    this.hands = [svg('path', { d: 'M100 108 98.300 100 100 46 101.700 100z', fill: '#ffe2b8' }), svg('path', { d: 'M100 112 98.900 100 100 20 101.100 100z', fill: '#ffb27a' })];
+    this.hands = [svg('path', { d: 'M100 108 98.3 100 100 46 101.7 100z', fill: '#ffe2b8' }), svg('path', { d: 'M100 112 98.9 100 100 20 101.1 100z', fill: '#ffb27a' })];
     this.watch.append(svg('svg', { viewBox: '0 0 200 200' }, svg('circle', { cx: 100, cy: 100, r: 96, fill: 'none', stroke: '#ffe2b8', 'stroke-width': 1.6 }), svg('circle', { cx: 100, cy: 100, r: 3, fill: '#ffe2b8' }), ...ticks, ...this.hands) as unknown as Node);
   }
   /** The one in hand, or null for none. */

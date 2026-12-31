@@ -46,7 +46,7 @@ export interface GiftHost {
   /** What to do first, somewhere no power works at all. */ instead(): string | null;
   /** Why the staff key would not work here, or null. */ shut(): string | null;
   /** In one of the nine now. */ inside(): boolean;
-  visit(id: StrangeId): void;
+  visit(id: StrangeId): void; fetch(id: StrangeId): void;
   say(title: string, sub?: string, bad?: boolean): void; shake(k: number): void;
   /** The police stop looking. */ forget(): void;
   /** Things worth showing, system space. */ useful(): { pos: V3; label: string }[];
@@ -74,7 +74,7 @@ export class Gifts {
   private where: object | null = null; private past: Moment[] = []; private pastOf: object | null = null; private tick = 0; private run: { step(dt: number): boolean } | null = null; private time = 0;
   /** Everybody under some spell or other, and what their size was before. */
   private small = new Map<object, { t: number; was: number; put: number; next: number; kind: 'guard' | 'folk' | 'beast' | 'ship'; h?: Herd; squash: number }>();
-  private asleep = new Map<object, { t: number; from: number; hp: number; kind: 'guard' | 'folk' | 'beast'; h?: Herd; snore: number }>(); private zeds: Zeds | null = null;
+  private asleep = new Map<object, { t: number; from: number; hp: number; kind: 'guard' | 'folk' | 'beast'; h?: Herd; snore: number; /** In a seat already. */ sat?: boolean }>(); private zeds: Zeds | null = null;
   /** How far the body is turned to fall, and where to. */
   private tip: { up: V3; k: number } | null = null;
   constructor(private h: GiftHost) {
@@ -365,7 +365,7 @@ export class Gifts {
     const h = this.h, list = [...this.past], foot = h.mode() === 'foot', W = h.walker(), f = h.flight; if (list.length < 4) { h.say('The watch has nowhere to go back to yet', 'It needs a second or two in one place first.', true); return false; }
     const secs = 1.35, first = list[0]!; let t = 0; this.rewinding = true; this.run = null; this.tip = null; this.sound.rewind(secs); this.past.length = 0;
     const K = h.armed.kit, better = () => { if (foot) { K.hull = Math.max(first.hull, 35, saved ? 60 : 0); K.shield = Math.max(first.shield, saved ? K.room * 0.5 : 0); K.quiet = 99; Object.assign(K.mags, first.mags); } else { h.deals.fitout.hull = Math.max(first.hull, 0.35); h.combat.shield = Math.max(first.shield, saved ? h.deals.stats.shield * 0.5 : 0); h.deals.fitout.missiles = Math.max(h.deals.fitout.missiles, first.missiles); } };
-    better(); h.combat.ord.still(f.pos, 9000, 'player'); const F = h.armed.fight; if (F) F.bolts.length = 0;
+    better(); h.combat.ord.still(f.pos, 9000, 'player'); const F = h.armed.fight; if (F) for (const o of F.bolts) o.left = 0;
     this.run = { step: (dt) => {
       t += dt; const k = smoothstep(0, 1, t / secs), x = (1 - k) * (list.length - 1), i = Math.min(list.length - 2, Math.floor(x)), u = x - i, A = list[i]!, B = list[i + 1]!, w = h.walker(); if (foot !== (h.mode() === 'foot') || (foot && w !== W)) { this.still_(); return false; }
       if (foot) { w!.pos.copy(A.pos).lerp(B.pos, u); w!.turnTo(a.copy(A.look).lerp(B.look, u).normalize(), lerp(A.pitch, B.pitch, u)); w!.vel.set(0, 0, 0); w!.pose.speed = A.vel.length(); w!.pose.forward = -1; w!.pose.grounded = true; }
@@ -413,7 +413,7 @@ export class Gifts {
     const h = this.h, F = this.fight(W), on = W.on, mid = W.pos.clone().addScaledVector(on.up(W.pos, V()), 0.6), C = F.toLocal(this.out(on, mid), V()), done = new Set<object>(); let n = 0; this.sound.yawn(); h.forget();
     this.wave('yawn', STRANGE_BY.sleeper.css, () => this.out(on, mid), YAWN, 2.6, 'sleeper', (r) => {
       for (const g of this.guards(F)) { const d = g.pos.distanceTo(C); if (done.has(g) || d > r || this.small.has(g)) continue; done.add(g); n++; F.halt(g); cast(g).lead = () => { g.vel.set(0, 0, 0); F.halt(g); }; this.asleep.set(g, { t: 0, from: SECS.sleep + Math.random() * 3, hp: g.hull + g.shield, kind: 'guard', snore: 2 + Math.random() * 3 }); if (Math.random() < 0.35) F.onLine(g, any(SPEECH.sleepy)); }
-      for (const f of this.folk()) { if (done.has(f) || this.feet(f).distanceTo(mid) > r) continue; done.add(f); if (f.rooted || !h.others.pile.falls.doze(f, SECS.sleep)) continue; n++; this.asleep.set(f, { t: 0, from: SECS.sleep, hp: 0, kind: 'folk', snore: 2 + Math.random() * 4 }); }
+      for (const f of this.folk()) { if (done.has(f) || this.feet(f).distanceTo(mid) > r) continue; done.add(f); if (!f.rooted && !h.others.pile.falls.doze(f, SECS.sleep)) continue; n++; this.asleep.set(f, { t: 0, from: SECS.sleep, hp: 0, kind: 'folk', sat: f.rooted, snore: 2 + Math.random() * 4 }); }
       for (const { h: herd, w } of this.beasts()) { if (done.has(w) || w.p.distanceTo(mid) > r) continue; done.add(w); n++; this.asleep.set(w, { t: 0, from: SECS.sleep, hp: w.hp, kind: 'beast', h: herd, snore: 2 + Math.random() * 3 }); }
       // When there is nobody left awake to mind, nobody minds.
       if (F.alarmed && done.size && this.guards(F).length && this.guards(F).every((g) => napNow(g) > 0 || this.asleep.has(g) || g.state === 'surrender')) { F.callOff(); for (const g of this.guards(F)) if (this.asleep.has(g)) F.halt(g); }
@@ -424,7 +424,7 @@ export class Gifts {
   private dozing(dt: number) {
     for (const [o, s] of this.asleep) {
       s.t += dt; const g = o as Guard, f = o as Folk, w = o as Beastie, out = s.t > s.from; if (s.kind === 'guard') { const S = cast(o); S.nap = clamp(S.nap + (out ? -dt / 0.8 : dt / 1.2), 0, 1); if (g.state === 'down' || g.gone) { lift(o); this.asleep.delete(o); continue; } if (g.hull + g.shield < s.hp - 0.01) this.wake(o); s.hp = g.hull + g.shield; if (out && S.nap <= 0) { lift(o); this.asleep.delete(o); } }
-      else if (s.kind === 'folk') { if (out || f.here <= 0 || (f.hit?.stage !== 'nap' && s.t > 0.2)) { h_rouse(this.h.others, f); this.asleep.delete(o); } }
+      else if (s.kind === 'folk') { if (out || f.here <= 0 || (!s.sat && f.hit?.stage !== 'nap' && s.t > 0.2)) { h_rouse(this.h.others, f); this.asleep.delete(o); } }
       else { if (out || w.fall || w.hp < s.hp || !s.h) { this.asleep.delete(o); if (s.h) s.h.until = 0; continue; } s.h.mood = 'rest'; s.h.until = 2; s.h.wrath = 0; w.want = 0; w.v *= Math.exp(-dt * 5); w.dx = w.dz = 0; }
     }
   }
@@ -466,11 +466,11 @@ export class Gifts {
   }
   private second: { at: V3; quat: Q; busy: boolean } | null = null;
   private wing(): boolean {
-    const h = this.h, f = h.flight, own = h.craft(), body = buildCraft(h.world, h.deals.p.ship), glass = this.hold(new Glass(h.world, own.radius * 2.6, own.radius * 2.2)); let t = 0, end = -1; const at = V(), q = Quat().copy(f.quat), off = own.radius * 3.2 + 12, S = (this.second = { at, quat: q, busy: false }); at.copy(f.pos); this.sound.glass(true); const from = V();
+    const h = this.h, f = h.flight, own = h.craft(), body = buildCraft(h.world, h.deals.p.ship), glass = this.hold(new Glass(h.world, own.radius * 2.6, own.radius * 2.2)); let t = 0, end = -1; const at = V(), q = Quat().copy(f.quat), off = own.radius * 2.5 + 5, S = (this.second = { at, quat: q, busy: false }); at.copy(f.pos); this.sound.glass(true); const from = V();
     const work: Work = { id: 'mirror', left: SECS.twin, step: (dt) => { t += dt; if (h.mode() !== 'ship' || (f.mode !== 'fly' && f.mode !== 'pulse')) return false; if (end >= 0) return (end += dt) < 1.6; if (t > SECS.twin) { end = 0; work.left = 0; this.second = null; from.copy(at).sub(f.pos); glass.shatter(); this.sound.glass(false); } return true; }, draw: (dt) => {
-      q.slerp(f.quat, damp(6, dt)); const out = V(1, 0.12, 0.35).multiplyScalar(off * smoothstep(0.1, 1.3, t)).applyQuaternion(f.quat).add(f.pos); if (end < 0) { at.copy(out); at.addScaledVector(V(0, 1, 0).applyQuaternion(q), Math.sin(this.time * 1.1) * own.radius * 0.06); } else at.copy(f.pos).add(from);
+      q.slerp(f.quat, damp(6, dt)); const out = V(1, 0.1, -0.85).multiplyScalar(off * smoothstep(0.1, 1.3, t)).applyQuaternion(f.quat).add(f.pos); if (end < 0) { at.copy(out); at.addScaledVector(V(0, 1, 0).applyQuaternion(q), Math.sin(this.time * 1.1) * own.radius * 0.06); } else at.copy(f.pos).add(from);
       S.at.copy(at); body.setVisible(end < 0 && t > 0.3); body.group.position.copy(at).sub(h.world.camPos); body.group.quaternion.copy(q); body.group.scale.set(-1, 1, 1); body.throttle = own.throttle; body.boost = own.boost; body.pulse = own.pulse; body.gear = own.gear; body.update(dt, this.time);
-      const g = V().copy(f.pos).addScaledVector(V(1, 0.1, 0.1).applyQuaternion(f.quat), off * 0.5); if (end < 0) { glass.show(t < 1.4 ? g.addScaledVector(V(0, 1, 0).applyQuaternion(f.quat), -own.radius * 1.1) : at, Quat().copy(f.quat).multiply(Quat().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)), t < 1.4 ? 1 : 0); glass.stand(smoothstep(0, 0.4, t) * smoothstep(1.4, 1, t), this.time); } else { glass.show(at, q, 1); glass.scatter(dt, end, 0); }
+      const g = V().copy(f.pos).addScaledVector(V(1, 0.05, -0.85).applyQuaternion(f.quat), off * 0.5); if (end < 0) { glass.show(t < 1.4 ? g.addScaledVector(V(0, 1, 0).applyQuaternion(f.quat), -own.radius * 1.1) : at, Quat().copy(f.quat).multiply(Quat().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)), t < 1.4 ? 1 : 0); glass.stand(smoothstep(0, 0.4, t) * smoothstep(1.4, 1, t), this.time); } else { glass.show(at, q, 1); glass.scatter(dt, end, 0); }
     }, end: () => { this.second = null; body.dispose(); this.drop(glass); } };
     this.works.push(work); return true;
   }
@@ -482,7 +482,7 @@ export class Gifts {
   private whither(): Whither[] { const s = this.h.save(); return STRANGE.map((d) => ({ id: d.id, note: s[d.id]?.includes('over') ? 'Put right' : s[d.id]?.includes('been') ? 'You have been here' : 'You have not been here' })); }
   /** Opens a door to one of them, wherever the player is. */
   door(id: StrangeId): boolean {
-    const h = this.h, why = this.off('office'); if (why) { h.say('You cannot use the staff key here', `${why}.`, true); return false; } const foot = h.mode() === 'foot', W = h.walker(), f = h.flight, n = STRANGE.findIndex((d) => d.id === id) + 1; let t = 0, gone = -1; this.sound.door(); this.wait.set('office', POWER.office.wait);
+    const h = this.h, why = this.off('office'); if (why) { h.say('You cannot use the staff key here', `${why}.`, true); return false; } const foot = h.mode() === 'foot', W = h.walker(), f = h.flight, n = STRANGE.findIndex((d) => d.id === id) + 1; let t = 0, gone = -1; h.fetch(id); this.sound.door(); this.wait.set('office', POWER.office.wait);
     const old = this.works.find((w) => w.id === 'office'); if (old) { old.end?.(); this.works = this.works.filter((w) => w !== old); }
     if (foot) {
       const on = W!.on, spot = V(), up = on.up(W!.pos, V()), face = V(); let best = false;

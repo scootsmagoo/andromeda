@@ -372,7 +372,7 @@ export class Game {
       mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
       dress: () => { this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat); if (this.law.warrant && this.law.dressed()) say('Nobody here will know you in that', 'Until you are caught at something else.'); },
       bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
-      gossip: (seed) => this.road.gossip(seed),
+      gossip: (seed) => this.road.gossip(seed), odd: () => { const h = hearsay(this.odds(), this.drinks++); if (h) this.passOn(h.odd.def.name); return h?.line ?? null; },
       town: () => {
         const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
@@ -588,7 +588,7 @@ export class Game {
       busy: () => this.talk.isOpen || !!this.homes.building || !!this.slate || this.liftOpen || !!this.strange.inside?.held || !!this.summoned || this.patience > 0,
       instead: () => (this.mode === 'helm' ? 'Leave the captain’s chair first. Press E' : this.mode !== 'foot' ? null : this.cars.at ? 'Get out of the car first' : this.mount ? 'Get off first' : null),
       shut: () => (this.mode === 'ship' ? (this.flight.mode === 'fly' ? (this.boarding.near(this.flight.pos) ? 'Too close to another ship' : null) : this.flight.mode === 'pulse' ? 'Slow down first' : 'Take off first') : this.cabin.inside ? 'Go back to your seat first' : this.field.inside ? 'Go back outside first' : this.saga.vault?.inside || (this.boarding.deck && this.walker?.on.station === this.boarding.deck) ? 'Go back to your own ship first' : null),
-      inside: () => !!this.strange.inside, visit: (id) => void this.through(id), say: (t, s, bad) => { this.hud.toast(t, s); if (bad) this.audio.deny(); },
+      inside: () => !!this.strange.inside, fetch: (id) => this.strange.fetch(id), visit: (id) => void this.through(id), say: (t, s, bad) => { this.hud.toast(t, s); if (bad) this.audio.deny(); },
       shake: (k) => { if (this.mode === 'foot') this.armed.shake = Math.min(1.4, this.armed.shake + k); else this.combat.shake = Math.min(1, this.combat.shake + k); },
       forget: () => { if (this.law.level) this.law.clear(); }, useful: () => (this.near && !this.strange.inside ? this.field.sights().map((s) => ({ pos: s.pos, label: s.label })) : []),
     });
@@ -605,13 +605,13 @@ export class Game {
   private odds() { return odds(this.save.strange, this.world.sys.star, findHome()); }
   /** The first of them is close to home, and somebody is bound to mention it. Once. */
   private stepOdd(dt: number) {
-    if (this.save.hints.includes('strange') || this.mode !== 'ship' || this.flight.mode !== 'fly' || this.combat.foe?.hostile || this.talk.isOpen || !this.strange.marks.length || this.fade < 0.9) return;
+    if (this.save.hints.includes('strange') || this.mode !== 'ship' || this.flight.mode !== 'fly' || this.combat.foe?.hostile || this.talk.isOpen || this.fade < 0.9) return;
     if (this.save.strange.kitchen?.includes('been')) return this.done('strange');
     if ((this.heard += dt) < 200) return;
-    this.done('strange'); this.audio.blip(); this.hud.read('Harbour control', 'Courier, a favour. There is a kitchen on my screen, out where there should be nothing. The light is on. Nobody will go and look, because nobody wants to write the report.');
-    this.hud.toast(`${this.strange.marks[0]!.name} is in this system`, 'Press N and pick Lost property to go there.');
+    const o = this.odds()[0]!; this.done('strange'); this.audio.blip(); this.hud.read('Harbour control', `Courier, a favour. There is a kitchen on ${o.ly ? 'the long range screen' : 'my screen'}, out where there should be nothing. The light is on. Nobody will go and look, because nobody wants to write the report.`);
+    this.hud.toast(o.ly ? `${o.def.name} is near ${o.star.name}` : `${o.def.name} is in this system`, 'Press N and pick Lost property to go there.');
   }
-  private heard = 0;
+  private heard = 0; private drinks = 0;
 
   private wireFlight() {
     this.flight.onEvent = (e) => {
@@ -2154,6 +2154,7 @@ export class Game {
   }
   private stepStrange(dt: number, talking: boolean, w: Walker) {
     const i = this.input, A = this.armed, r = this.strange.inside!, still = talking || !!r.held;
+    if (A.kit.hull <= 0) return this.fall();
     const k = 0.0021 * this.save.look * (A.drawn && A.fight ? A.fight.steady : 1), aiming = A.drawn && (A.fight?.ads ?? 0) > 0.4, h = (...c: string[]) => i.held(...c);
     w.update(dt, still ? { lookX: talking ? 0 : i.dx * k, lookY: talking ? 0 : i.dy * k * (this.save.invertY ? -1 : 1), x: 0, z: 0, sprint: false, jump: false, jet: false } : {
       lookX: i.dx * k + ((h('ArrowRight') ? 1 : 0) - (h('ArrowLeft') ? 1 : 0)) * dt * 1.8, lookY: (i.dy * k + ((h('ArrowDown') ? 1 : 0) - (h('ArrowUp') ? 1 : 0)) * dt * 1.2) * (this.save.invertY ? -1 : 1),
@@ -3393,7 +3394,7 @@ const F = up ? A.fight : null;
     const f = this.flight;
     if (this.mode === 'helm') return this.command.throttle ? (this.done('helm'), '') : had('helm') || this.combat.foe ? '' : 'W and S set the speed, the mouse steers';
     if (this.mode === 'ship') { const tip = this.warTip(); if (tip !== null) return tip; }
-    if (this.cabin.inside || this.saga.vault?.inside) return '';
+    if (this.cabin.inside || this.saga.vault?.inside || this.strange.inside) return '';
     if (this.walker) {
       if (this.armed.drawn && this.walker.on.station !== this.boarding.deck) return '';
       if (this.aboard) return this.command.ship?.citadel ? (had('orders') ? '' : 'Press C to give orders') : had('talk') ? '' : 'Press E near someone to talk';

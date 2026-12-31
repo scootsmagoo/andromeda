@@ -11,7 +11,7 @@
 .gift-wait .pict { opacity: 0.4; }
 .gift-dial.ready { animation: gift-ready 0.5s; }
 @keyframes gift-ready { 40% { transform: scale(1.22); } }
-.gift-row { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); background: var(--panel); border-radius: 6px; padding: 14px 16px 12px; text-shadow: none; opacity: 0; visibility: hidden; transition: opacity 0.14s; width: max-content; max-width: min(94vw, 900px); }
+.gift-row { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 2; background: rgb(14 13 18 / 0.93); border-radius: 6px; padding: 14px 16px 12px; text-shadow: none; opacity: 0; visibility: hidden; transition: opacity 0.14s; width: max-content; max-width: min(94vw, 900px); }
 .gift-row.on { opacity: 1; visibility: visible; }
 .gift-row ol { list-style: none; display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0; }
 .gift-row li { position: relative; width: 78px; padding: 8px 4px 7px; border-radius: 5px; text-align: center; font-size: 13px; line-height: 1.15; border: 1.5px solid transparent; color: var(--ink); }
@@ -29,7 +29,7 @@
 .gift-row .gift-places li kbd { position: static; font-size: 13px; }
 .gift-row .gift-places small { display: block; color: var(--dim); font-size: 13px; }
 .gift-row .gift-places .pict { width: 20px; height: 20px; color: var(--c); flex: none; }
-.gift-won { position: absolute; left: 50%; top: 17%; transform: translate(-50%, -12px); width: min(560px, 90vw); text-align: center; opacity: 0; transition: opacity 0.6s, transform 0.6s; }
+.gift-won { position: absolute; left: 50%; top: 17%; transform: translate(-50%, -12px); width: min(760px, 94vw); text-align: center; opacity: 0; transition: opacity 0.6s, transform 0.6s; padding: 18px 40px 26px; box-sizing: border-box; background: radial-gradient(closest-side, rgb(14 13 18 / 0.6) 30%, transparent); }
 .gift-won.on { opacity: 1; transform: translate(-50%, 0); }
 .gift-won .gift-medal { position: relative; width: 108px; height: 108px; margin: 0 auto 14px; color: var(--c); border-radius: 50%; background: radial-gradient(circle, rgb(14 13 18 / 0.5) 55%, transparent 72%); }
 .gift-won .gift-medal .pict { position: absolute; inset: 27px; width: 54px; height: 54px; filter: drop-shadow(0 0 9px var(--c)); }
@@ -45,3 +45,5 @@
 .hud.off .gift-row, .hud.off .gift-won { display: none; }
 @media (max-width: 1100px) { .gift-row li { width: 64px; } .gift-row .gift-places { grid-template-columns: 1fr 1fr; } .gift-row .gift-places li { width: 230px; } }
 @media (prefers-reduced-motion: reduce) { .gift-won.on .gift-medal::after, .gift-dial.ready { animation: none; } }
+.hud:has(.gift-row.on) :is(.hud-hint, .hud-prompt, .hud-bark, .hud-strip) { visibility: hidden; }
+.hud:has(.hud-read.on) .gift-won { top: 5%; }

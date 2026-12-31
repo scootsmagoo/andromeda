@@ -2,6 +2,7 @@ import { DEPTH_GLSL, NOISE_GLSL } from './common';
 import { SCAR_AIR } from './scar';
 import { TRACE_GLSL } from './finish';
 import { UNDER_GLSL } from './under';
+import { REAL_GLSL } from '../sums';
 
 /**
  * Planet composite. Runs over the finished scene and adds, from the depth buffer:
@@ -162,6 +163,7 @@ void main() {
 export const COMPOSITE_FRAG = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
+${REAL_GLSL}
 uniform sampler2D uColor, uCloud, uDetail;
 uniform vec2 uCloudTexel;
 uniform mat4 uInvProj; uniform mat3 uCamRot;
@@ -355,7 +357,7 @@ void main() {
     col += vec3(0.35, 0.9, 1.0) * (band + trail) * 1.6 * (1.0 - smoothstep(1200.0, 2600.0, uScan));
   }
 
-  if (uHasAtmo < 0.5) { gl_FragColor = vec4(col, 1.0); return; }
+  if (uHasAtmo < 0.5) { gl_FragColor = vec4(real(col), 1.0); return; }
 
   float t0 = max(a0, 0.0);
   float t1 = min(a1, surf);
@@ -385,6 +387,6 @@ void main() {
   }
   // Break up banding in dark gradients.
   outc += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.0025 * outc;
-  gl_FragColor = vec4(outc, 1.0);
+  gl_FragColor = vec4(real(outc), 1.0);
 }
 `;

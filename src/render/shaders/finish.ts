@@ -1,4 +1,5 @@
 import { DEPTH_GLSL, NOISE_GLSL } from './common';
+import { REAL_GLSL } from '../sums';
 
 /**
  * What the picture gets once the scene is drawn, worked out from the depth buffer: contact shading,
@@ -98,6 +99,7 @@ void main() {
  */
 export const SURFACE_FRAG = /* glsl */ `
 ${HEAD}
+${REAL_GLSL}
 uniform sampler2D uColor, uAO; uniform vec2 uAOTexel; uniform vec3 uUpV, uSkyC, uGlowC, uSunV; uniform float uUseAO, uDark;
 ${TRACE_GLSL}
 ${NOISE_GLSL}
@@ -123,7 +125,7 @@ void main() {
     // What is left in a corner has bounced off its walls, so it keeps a little of their colour.
     col *= mix(vec3(ao), pow(vec3(ao), vec3(0.82, 0.95, 1.05)), 0.6);
   }
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(real(col), 1.0);
 }`;
 
 /** Smears the ground along the way it is going by. Turning the head never smears anything, nor does whatever is nearer than uKeep. */

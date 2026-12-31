@@ -5,6 +5,7 @@ import { AO_BLUR, AO_FRAG, RUSH_FRAG, SHAFT_FRAG, SURFACE_FRAG } from './shaders
 import { CLOUD_FRAG, COMPOSITE_FRAG } from './shaders/composite';
 import type { SharedTextures } from './textures';
 import { seaUniforms } from './undersea';
+import { REAL_GLSL } from './sums';
 import { Warmup } from './warmup';
 
 export const FAR = 1e13;
@@ -36,7 +37,8 @@ const raw = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
 
 const DOWN = /* glsl */ `
 varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst;
-vec3 s(vec2 o) { return min(texture2D(uTex, vUv + o * uTexel).rgb, vec3(260.0)); }
+${REAL_GLSL}
+vec3 s(vec2 o) { return min(real(texture2D(uTex, vUv + o * uTexel).rgb), vec3(260.0)); }
 float karis(vec3 c) { return 1.0 / (1.0 + max(c.r, max(c.g, c.b))); }
 void main() {
   vec3 a = s(vec2(-1.0)), b = s(vec2(1.0, -1.0)), c = s(vec2(-1.0, 1.0)), d = s(vec2(1.0));

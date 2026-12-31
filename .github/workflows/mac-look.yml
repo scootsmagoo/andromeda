@@ -36,3 +36,7 @@ jobs:
         run: node tools/dev/notes.mjs ${{ matrix.engine }} 3
       - if: always()
         run: node tools/dev/notes.mjs ${{ matrix.engine }} 4
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 5
+      - if: always()
+        run: node tools/dev/notes.mjs ${{ matrix.engine }} 6

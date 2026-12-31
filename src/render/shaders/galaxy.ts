@@ -1,4 +1,5 @@
 import { NOISE_GLSL } from './common';
+import { REAL_GLSL } from '../sums';
 
 /**
  * M31 as glowing, dusty volume. A 2D map (built once on the GPU) holds the disc's structure;
@@ -8,7 +9,7 @@ import { NOISE_GLSL } from './common';
 export const GALAXY_MAP_FRAG = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-${NOISE_GLSL}
+${NOISE_GLSL}${REAL_GLSL}
 float arm(float r, float th, float sharp, float shift) {
   float ph = 2.0 * (th - log(max(r, 0.5) / 5.0) * 5.2) + shift;
   return pow(0.5 + 0.5 * cos(ph), sharp);
@@ -44,7 +45,8 @@ void main() {
   // Star-forming knots.
   float knots = vfbm(vec3(p * 1.7, 21.0), 4);
   float hii = smoothstep(0.60, 0.78, knots) * (a * 0.8 + ring) * smoothstep(12.0, 24.0, r) * edge * (0.25 + disc * 3.0);
-  gl_FragColor = vec4(old, young, dust, hii);
+  // Every smaller copy is made from this one, down to a few dots for the whole galaxy.
+  gl_FragColor = real(vec4(old, young, dust, hii));
 }
 `;
 
@@ -126,7 +128,7 @@ precision highp float;
 varying vec3 vDir;
 uniform vec3 uEye;
 uniform int uSteps;
-${NOISE_GLSL}
+${NOISE_GLSL}${REAL_GLSL}
 ${GALAXY_GLSL}
 void main() {
   vec3 rd = normalize(vDir);
@@ -137,7 +139,7 @@ void main() {
   c *= 0.72 + 0.56 * g;
   // Distant galaxies and a trace of violet stop the void from being flat black.
   c += vec3(0.0010, 0.0012, 0.0020);
-  gl_FragColor = vec4(c * 0.27, 1.0);
+  gl_FragColor = vec4(real(c * 0.27), 1.0);
 }
 `;
 export const SKY_VERT = /* glsl */ `

@@ -7,6 +7,7 @@ import { generateSystem } from '../universe/system';
 import type { StarRef, SystemDef } from '../universe/types';
 import { BuildPool } from '../workers/pool';
 import { paintCity } from './city';
+import { soundSums } from './sums';
 import { Sky, StarBody, bakeGalaxyMap } from './celestial';
 import { FloraKit } from './flora';
 import { makeLit } from './lit';
@@ -61,6 +62,7 @@ export class World {
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance', stencil: false });
+    soundSums(this.renderer.getContext() as WebGL2RenderingContext);
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;

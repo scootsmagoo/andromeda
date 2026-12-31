@@ -45,7 +45,7 @@ export const WILD_BY = Object.fromEntries(WILD.map((d) => [d.id, d])) as Record<
 export const wildKey = (id: WildId, planet = -1) => `wild-${id}${id === 'deep' ? planet : ''}`;
 export const isWild = (key: string) => key.startsWith('wild-');
 
-export interface WildSpot { def: WildDef; pos: Vec3; planet: number; seed: number; /** What this one is called here. */ name: string; /** Metres from its middle at which it is made, and where the ship is put on coming to it. */ reach: number; stand: number }
+export interface WildSpot { def: WildDef; pos: Vec3; planet: number; seed: number; /** What this one is called here. */ name: string; /** Metres from its middle at which it is made, and where the ship is put on coming to it. */ reach: number; stand: number; /** Metres from its middle to the edge of it, where that is not `def.size`. */ size?: number }
 
 const HOME: Vec3 = [-20_500, 0, 25_800], NAMES: Partial<Record<WildId, readonly string[]>> = {
   belt: ['Gravel Reach', 'The Shoals', 'Knuckle Drift', 'The Millstones', 'Broken Crockery', 'The Teeth', 'Marrow Shoals', 'Old Rubble', 'The Tumblers', 'Coalhole Reach'],
@@ -89,7 +89,7 @@ export function wildAt(star: StarRef, home: StarRef): WildSpot[] {
     for (let k = 0; k < 12; k++) { const q = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(seed, k)), r = Math.min(...out.map((o) => Math.hypot(o.pos[0] - q.pos[0], o.pos[1] - q.pos[1], o.pos[2] - q.pos[2]) - (o.def.size + def.size) * 2.5), 1e12); if (r > room) { room = r; at = q; } if (room > 1e6) break; }
     out.push({ def, pos: at.pos, planet: at.planet, seed, name: names(id, seed), reach: Math.max(260e3, def.size * 3.2), stand: def.size * 1.5 });
   }
-  for (const p of giants(star)) out.push({ def: WILD_BY.deep, pos: p.pos, planet: p.id, seed: hash32(p.seed, 0x3117f) >>> 0, name: `${p.name}, below the clouds`, reach: p.radius * 1.25, stand: p.radius * 1.18 });
+  for (const p of giants(star)) out.push({ def: WILD_BY.deep, pos: p.pos, planet: p.id, seed: hash32(p.seed, 0x3117f) >>> 0, name: `${p.name}, below the clouds`, reach: p.radius * 1.25, stand: p.radius * 1.18, size: p.radius + 110e3 });
   return out;
 }
 /** The nearest star that has one, for the lists. Quick, but not free: keep the answer. */

@@ -458,6 +458,7 @@ export class Game {
       tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save), war: () => this.law.martial, crime: (V) => this.law.report('wreckage', this.outdoors.near, Math.min(5, 1 + V / 9000)),
     });
     { const o = this.combat.ord, wall = o.wall, stop = o.onWall; o.wall = (p, d, r) => Math.min(wall(p, d, r), this.wild.wall(p, d, r)); o.onWall = (p, d, s) => { if (!this.wild.chipped(p, d, s)) stop(p, d, s); else this.combat.ord.hullHit(p, STILL, Math.min(6, 1 + s.damage / 40)); }; }
+    this.flight.giantFloor = (n) => this.wild.floor(n.def.id);
     this.flight.hard = this.havoc;
     this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
     this.wallMark = new Proximity(this.hud.root);

@@ -45,6 +45,7 @@ export interface Wonder {
   /** Metres from a point to anything solid, less than nothing inside it. The ship is kept out and slows down near it. */ gap?(p: V3): number;
   /** The ship has been stopped by that, at so many metres a second. Return true if it has seen to it: no thud, no shake. */ knock?(speed: number, normal: V3): boolean;
   /** Fastest it is wise to go here, metres a second, before boost (which makes it 3.2 times that). Left out, it goes by `gap`. */ limit?(p: V3): number;
+  /** Inside a gas giant: the lowest the ship can get, metres from the cloud tops (so less than nothing). Without one the clouds keep it out. */ floor?(): number;
   /** Wind, current, pull: metres a second per second. The ship's engines fight it: a steady push of 14 is a drift of about 10. */ push?(p: V3, vel: V3, out: V3): V3;
   /** Flies the ship itself this frame: set `f.pos`, `f.vel` and `f.quat`. Return false to leave it to the ordinary controls. */ steer?(dt: number, inp: FlightInput, f: Flight): boolean;
   /** Takes over the view for this frame if it wants it. Returns the field of view, or null. `pos` and `quat` come in as the ordinary view. */ camera?(pos: V3, quat: THREE.Quaternion, dt: number): number | null;

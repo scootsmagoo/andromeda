@@ -32,7 +32,7 @@ export interface Part { update?(dt: number, f: V3 | null): void; acts?(f: V3): A
 export interface Ride { t: number; /** False once there. `cam` is moved as well, if they have a view of their own. */ step(dt: number, feet: V3): boolean; cam?(pos: V3, look: V3): number; floor?: 'stand' | 'fly'; keys?: [string, string][]; over(): void }
 /** What the light is like in the building, and on an afternoon. */
 export interface Mood { sky: number; haze: Rgb; thick: number; glow: Rgb; sun: Rgb; dir: V3; eye: number }
-export const INDOORS: Mood = { sky: 0, haze: [0.062, 0.05, 0.03], thick: 0.0019, glow: [0.15, 0.125, 0.09], sun: [1.9, 1.62, 1.15], dir: V(0.22, 1, 0.34).normalize(), eye: 0.95 };
+export const INDOORS: Mood = { sky: 0, haze: [0.062, 0.05, 0.03], thick: 0.0019, glow: [0.15, 0.125, 0.09], sun: [0.42, 0.36, 0.26], dir: V(0.22, 1, 0.34).normalize(), eye: 0.95 };
 
 export class Office extends RealmBase {
   readonly door = { pos: HALL.door.clone(), face: V(0, 0, -1), reach: 2.6, label: 'Go back up to your ship' };
@@ -98,12 +98,12 @@ export class Office extends RealmBase {
   go(p: V3, face: V3, dark = false) { this.c.put(p, face, dark); }
 
   override floor(p: V3) {
-    if (this.ride) return this.ride.floor === 'fly' ? p.y - 6 : p.y; if (p.y > 2000) return this.afternoons?.floor(p) ?? 4000;
+    if (this.job) return 0; if (this.ride) return this.ride.floor === 'fly' ? p.y - 6 : p.y; if (p.y > 2000) return this.afternoons?.floor(p) ?? 4000;
     let least = -900; const G = ISLES.gloves, x = p.x - G.at.x, z = p.z - G.at.z; if (Math.abs(x) < G.hx && Math.abs(z) < G.hz && p.y > -4) least = canyon(x, z);
     const H = Math.hypot(p.x - HALL.heap.x, p.z - HALL.heap.z) / 4.6; if (H < 1 && p.y > -1 && p.y < 6) least = Math.max(least, 1.25 * (1 - H * H)); return this.ground.floor(p, least);
   }
   override ceiling(p: V3) { return this.ride || p.y > 2000 ? Infinity : this.ground.ceiling(p); }
-  override collide(p: V3, r: number) { if (!this.ride) this.ground.collide(p, r); }
+  override collide(p: V3, r: number) { if (this.ride || this.job) return; this.ground.collide(p, r); if (p.y > 2000) this.afternoons.hold(p); }
   override blocked(p: V3) { if (this.ride) return false; if (this.ground.inside(p, 0.08)) return true; return p.y < this.floor(p) + 0.2; }
   stops(p: V3) { return this.ground.inside(p) || p.y < this.floor(p); }
 
@@ -122,9 +122,9 @@ export class Office extends RealmBase {
   private handedIn() { this.c.shake(0.3); thud(this.d); this.go(V(HALL.heap.x, 1.3, HALL.heap.z), V(0, 0, -1), true); this.c.say('You fell off the edge', 'Somebody found you and handed you in at the front.'); }
   fell = () => { this.tempers.rest(); const at = this.left === 'tempers' ? ISLES.tempers : null; if (at) this.go(at.tube.clone(), at.face, true); else this.go(V(0, 1.3, 33), V(0, 0, -1), true); this.c.say('You were knocked out', at ? 'You woke up by the tube. Open the big jar to try again.' : 'You woke up on the heap by the door.'); return true; };
 
-  acts(f: V3): Act[] { if (this.ride || this.finale.playing || this.busy > 0) return []; return this.parts.flatMap((p) => p.acts?.(f) ?? []); }
+  acts(f: V3): Act[] { if (this.job || this.ride || this.finale.playing || this.busy > 0) return []; return this.parts.flatMap((p) => p.acts?.(f) ?? []); }
   sights(f: V3): Sight[] {
-    if (this.ride || this.finale.playing) return []; const out = this.parts.flatMap((p) => p.sights?.(f) ?? []), n = this.next(), p = this.spot(n);
+    if (this.job || this.ride || this.finale.playing) return []; const out = this.parts.flatMap((p) => p.sights?.(f) ?? []), n = this.next(), p = this.spot(n);
     if (p && p.distanceTo(f) > 3) out.push({ key: 'job', pos: p, label: n.at === this.left || n.at === 'hall' ? n.title : DEPARTMENT[n.at], sub: '', job: true, edge: true }); return out;
   }
   /** Where to send them for a thing: straight to it in here, or to the tubes if it is somewhere else. */
@@ -148,7 +148,7 @@ export class Office extends RealmBase {
   private pick: Lamp[] = []; private turn = 0; private v = V();
   private lampsUp() {
     const L = this.world.self, cam = this.world.camera; this.v.copy(this.world.camPos).sub(this.pos); if (this.mood.sky) { L.uLampN.value = 0; return; }
-    if (this.turn-- <= 0) { this.turn = 7; const p = this.c.feet ?? this.v, near = this.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) - l.r })).filter((q) => q.d < 0).sort((a, b) => a.d - b.d); this.pick = near.slice(0, LAMPS).map((q) => q.l); }
+    if (this.turn-- <= 0) { this.turn = 7; const p = this.camP2.copy(this.c.feet ?? this.v).addScaledVector(this.c.look, 4), near = this.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) - l.r - (l.first ?? 0) })).filter((q) => q.d < 0 && q.l.rgb[0] + q.l.rgb[2] > 0).sort((a, b) => a.d - b.d); this.pick = near.slice(0, LAMPS).map((q) => q.l); }
     this.pick.forEach((l, i) => { const p = this.camP2.set(l.x, l.y, l.z).sub(this.v).applyMatrix4(cam.matrixWorldInverse), k = this.bright.value * 0.8; L.uLamp.value[i]!.set(p.x, p.y, p.z, l.r); L.uLampC.value[i]!.set(l.rgb[0] * k, l.rgb[1] * k, l.rgb[2] * k); }); L.uLampN.value = this.pick.length;
   }
   private camP2 = V();

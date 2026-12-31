@@ -11,7 +11,7 @@ import { Stage } from './stage';
 type P3 = readonly [number, number, number];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), W2 = BAY.w / 2, D = BAY.d, H = BAY.h;
 const LIGHT: Record<Away, Rgb> = { kitchen: [30, 20, 9], orchard: [15, 21, 11], animal: [10, 17, 22], house: [20, 14, 24], tuesday: [28, 14, 7], song: [25, 11, 18], sleeper: [10, 13, 26], mirror: [15, 23, 22] };
-interface Bay { id: Away; frame: THREE.Group; walls: THREE.Mesh; full: Float32Array; stuff: THREE.Mesh; sheet: THREE.Mesh; lamp: Lamp; k: number; want: number; move: ((t: number, k: number) => void) | null; fx: THREE.Object3D | null }
+interface Bay { id: Away; frame: THREE.Group; walls: THREE.Mesh; full: Float32Array; stuff: THREE.Mesh; sheet: THREE.Mesh; lamp: Lamp; k: number; want: number; move: ((t: number, k: number) => void) | null; fx: THREE.Object3D | null; /** What moves. */ more: THREE.Object3D[] }
 
 /** Eight alcoves, one for each. A dust sheet over something that is not there yet; and then what came back, with its own light on. */
 export class Bays {
@@ -23,16 +23,16 @@ export class Bays {
     for (const id of EIGHT) {
       const F = Bays.frame(id), on = this.o.book.has(`in-${id}`), frame = new THREE.Group(); frame.position.set(F.x, 0, F.z); frame.rotation.y = F.turn; this.o.group.add(frame);
       const s = new Stage(this.o.ground), lamp: Lamp = { x: 0, y: H - 3.4, z: 1.2, r: 17, rgb: LIGHT[id], dark: true }; s.lamps.push(lamp, { x: 0, y: 2.6, z: D / 2 - 1.2, r: 8, rgb: [LIGHT[id][0] * 0.35, LIGHT[id][1] * 0.35, LIGHT[id][2] * 0.35], dark: true });
-      s.dye('plaster', [0.13, 0.115, 0.09]).quad([-W2, 0, -D / 2], [W2, 0, -D / 2], [W2, H, -D / 2], [-W2, H, -D / 2], 1.2); s.quad([-W2, 0, D / 2], [-W2, 0, -D / 2], [-W2, H, -D / 2], [-W2, H, D / 2], 1.2); s.quad([W2, 0, -D / 2], [W2, 0, D / 2], [W2, H, D / 2], [W2, H, -D / 2], 1.2); s.quad([-W2, H, -D / 2], [W2, H, -D / 2], [W2, H, D / 2], [-W2, H, D / 2], 1.2);
+      s.dye('plaster', [0.13, 0.115, 0.09]).quad([-W2, 0, -D / 2], [W2, 0, -D / 2], [W2, H, -D / 2], [-W2, H, -D / 2], 1.2); s.dye('shelf', CREAM); s.quad([-W2, 0, D / 2], [-W2, 0, -D / 2], [-W2, H, -D / 2], [-W2, H, D / 2], 1.2); s.quad([W2, 0, -D / 2], [W2, 0, D / 2], [W2, H, D / 2], [W2, H, -D / 2], 1.2); s.dye('plaster', [0.13, 0.115, 0.09]); s.quad([-W2, H, -D / 2], [W2, H, -D / 2], [W2, H, D / 2], [-W2, H, D / 2], 1.2);
       s.dye('wood', [0.17, 0.09, 0.045]).quad([-W2, 0.02, D / 2], [W2, 0.02, D / 2], [W2, 0.02, -D / 2], [-W2, 0.02, -D / 2], 1); s.dye('wood', DARKWOOD); s.box(0, 0, -D / 2 + 0.06, W2 * 2, 1.3, 0.12, 1.3); for (const x of [-1, 1]) s.box(x * (W2 - 0.06), 0, 0, 0.12, 1.3, D, 1.3); s.dye('brass', GOLD).box(0, 1.3, -D / 2 + 0.08, W2 * 2, 0.06, 0.16);
       const walls = this.o.mesh(s, { parent: frame, lamps: s.lamps, shade: false }); this.o.lamps.splice(-s.lamps.length); const full = (walls.geometry.attributes.aLm!.array as Float32Array).slice();
-      const c = new Stage(this.o.ground); c.lamps.push(...s.lamps); const move = SHOW[id](c, this.o, frame), stuff = this.o.mesh(c, { parent: frame, lamps: c.lamps }); this.o.lamps.splice(-c.lamps.length); stuff.visible = on;
+      const c = new Stage(this.o.ground); c.lamps.push(...s.lamps); const had = frame.children.length, move = SHOW[id](c, this.o, frame), more = frame.children.slice(had), stuff = this.o.mesh(c, { parent: frame, lamps: c.lamps }); this.o.lamps.splice(-c.lamps.length); stuff.visible = on; for (const q of more) q.visible = on;
       const d = new Stage(this.o.ground), r = new Rng(id.length * 91 + id.charCodeAt(0)); shroud(d, r); const sheet = this.o.mesh(d, { parent: frame, move: true }); sheet.visible = !on;
       // Nobody walks into what is in there, covered or not.
       const g = this.o.ground, at = V(0, 0, -1.4).applyAxisAngle(V(0, 1, 0), F.turn); g.box(F.x + at.x, 0, F.z + at.z, 7.6, 5, 5, F.turn);
       const w = V(lamp.x, lamp.y, lamp.z).applyAxisAngle(V(0, 1, 0), F.turn), real: Lamp = { x: F.x + w.x, y: w.y, z: F.z + w.z, r: 15, rgb: on ? LIGHT[id] : [0, 0, 0], dark: true }; this.o.lamps.push(real);
       const fx = GLOW[id]?.(this.o) ?? null; if (fx) { const hold = new THREE.Group(); hold.position.copy(frame.position); hold.rotation.copy(frame.rotation); hold.add(fx); this.o.fx.add(hold); fx.visible = on; }
-      const bay: Bay = { id, frame, walls, full, stuff, sheet, lamp: real, k: on ? 1 : 0, want: on ? 1 : 0, move, fx }; this.list.push(bay); this.dim(bay); yield;
+      const bay: Bay = { id, frame, walls, full, stuff, sheet, lamp: real, k: on ? 1 : 0, want: on ? 1 : 0, move, fx, more }; this.list.push(bay); this.dim(bay); yield;
     }
   }
   private dim(b: Bay) { const a = b.walls.geometry.attributes.aLm as THREE.BufferAttribute, q = a.array as Float32Array, k = 0.035 + 0.965 * b.k; for (let i = 0; i < q.length; i++) q[i] = b.full[i]! * k; a.needsUpdate = true; const c = LIGHT[b.id]; b.lamp.rgb = [c[0] * b.k, c[1] * b.k, c[2] * b.k]; }
@@ -40,10 +40,12 @@ export class Bays {
   light(id: Away) { const b = this.list.find((q) => q.id === id); if (b) b.want = 1; }
   update(dt: number, t: number) {
     for (const b of this.list) {
-      if (b.k < b.want) { b.k = Math.min(1, b.k + dt * 0.4); this.dim(b); const u = b.k; b.stuff.visible = u > 0.12; if (b.fx) b.fx.visible = u > 0.5; b.stuff.scale.setScalar(0.86 + 0.14 * smoothstep(0.1, 0.9, u)); b.sheet.position.y = 14 * smoothstep(0, 0.7, u) ** 2; b.sheet.scale.set(1 - 0.5 * u, 1 + u * 0.5, 1 - 0.5 * u); b.sheet.rotation.y = u * 1.5; b.sheet.visible = u < 0.7; }
+      if (b.k < b.want) { b.k = Math.min(1, b.k + dt * 0.4); this.dim(b); const u = b.k; b.stuff.visible = u > 0.12; for (const q of b.more) q.visible = b.stuff.visible; if (b.fx) b.fx.visible = u > 0.5; b.stuff.scale.setScalar(0.86 + 0.14 * smoothstep(0.1, 0.9, u)); b.sheet.position.y = 14 * smoothstep(0, 0.7, u) ** 2; b.sheet.scale.set(1 - 0.5 * u, 1 + u * 0.5, 1 - 0.5 * u); b.sheet.rotation.y = u * 1.5; b.sheet.visible = u < 0.7; }
       if (b.k > 0) b.move?.(t, b.k);
     }
   }
+  /** Gone to be something smaller. */
+  empty(b: Bay) { if (!b.stuff.visible && !b.move) return; b.stuff.visible = false; b.move = null; if (b.fx) b.fx.visible = false; for (const q of b.more) q.visible = false; }
   /** How strongly they are lit, for when it all goes somewhere else. */
   all(k: number, dt: number) { for (const b of this.list) if (b.want && Math.abs(b.k - k) > 0.002) { b.k += (k - b.k) * damp(2, dt); this.dim(b); } }
 }

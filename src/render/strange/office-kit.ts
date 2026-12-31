@@ -10,7 +10,7 @@ import { patchLit, type LitUniforms } from '../lit';
 export const STUFF = { plaster: 'paint', floor: 'rust', wood: 'timber', brass: 'brass', glass: 'glass', lamp: 'lamp', cloth: 'cloth', paper: 'clean', shelf: 'skin' } as const;
 export type Stuff = keyof typeof STUFF;
 /** A lamp that has been painted into whatever stands near it. */
-export interface Lamp { x: number; y: number; z: number; r: number; rgb: Rgb; /** No halo: something else shows where it is. */ dark?: boolean }
+export interface Lamp { x: number; y: number; z: number; r: number; rgb: Rgb; /** No halo: something else shows where it is. */ dark?: boolean; /** Matters to whatever moves from this much further off. */ first?: number }
 
 export class Works extends Hulk {
   ink(s: Stuff, c: Rgb): this { return this.mat(STUFF[s], c); }

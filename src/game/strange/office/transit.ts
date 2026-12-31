@@ -64,7 +64,7 @@ export class Transit implements Part {
   }
   /** Where each tube goes, written over it. */
   private halls() {
-    const o = this.o, plate = (t: string, x: number, y: number, z: number, turn: number, w = 1.7) => { const m = o.sign(w, 0.36, (g, W, H) => { g.fillStyle = '#123324'; g.fillRect(0, 0, W, H); g.strokeStyle = '#c9983e'; g.lineWidth = 5; g.strokeRect(4, 4, W - 8, H - 8); g.fillStyle = '#ffe2a6'; g.textAlign = 'center'; g.font = `${H * 0.56}px Georgia, serif`; g.fillText(t, W / 2, H * 0.68); }, { k: 0.9 }); m.position.set(x, y, z); m.rotation.y = turn; m.material.side = THREE.DoubleSide; };
+    const o = this.o, plate = (t: string, x: number, y: number, z: number, turn: number, w = 1.7) => { const m = o.sign(w, 0.36, (g, W, H) => { g.fillStyle = '#123324'; g.fillRect(0, 0, W, H); g.strokeStyle = '#c9983e'; g.lineWidth = 5; g.strokeRect(4, 4, W - 8, H - 8); g.fillStyle = '#ffe2a6'; g.textAlign = 'center'; g.font = `${H * 0.56}px Georgia, serif`; g.fillText(t, W / 2, H * 0.68); }, { k: 0.9 }); m.position.set(x, y, z); m.rotation.y = turn; const b = new THREE.Mesh(m.geometry, m.material); b.position.set(x - Math.sin(turn) * 0.02, y, z - Math.cos(turn) * 0.02); b.rotation.y = turn + Math.PI; o.group.add(b); };
     ISLE_IDS.forEach((id, i) => { const m = mouth(i), a = Math.atan2(RING.x - m.x, RING.z - m.z); plate(ISLES[id].label, m.x + Math.sin(a) * 0.86, 2.5, m.z + Math.cos(a) * 0.86, a); }); for (const id of ISLE_IDS) { const t = ISLES[id].tube, f = ISLES[id].face, a = Math.atan2(f.x, f.z); plate('The hall', t.x + Math.sin(a) * 0.9, t.y + 2.6, t.z + Math.cos(a) * 0.9, a); }
   }
   // ---- Going somewhere

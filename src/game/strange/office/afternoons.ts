@@ -38,6 +38,8 @@ export class Afternoons implements Part {
     const x = p.x, z = p.z; if (x < 500) { return Math.max(HIGH + lawn(x, z), this.o.ground.floor(p, -900)); }
     if (x < 1500) return Math.max(HIGH + sand(x - 1000, z), this.o.ground.floor(p, -900)); return Math.max(HIGH + drift(x - 2000, z), this.o.ground.floor(p, -900));
   }
+  /** An afternoon only goes so far. */
+  hold(p: V3) { const [x, w, a, b] = p.x < 500 ? [0, 20.7, -25, 21.7] : p.x < 1500 ? [1000, 42, -36, 31] : [2000, 8.7, -53, 25]; p.x = Math.max(x! - w!, Math.min(x! + w!, p.x)); p.z = Math.max(a!, Math.min(b!, p.z)); }
   *build(): Generator<void> { yield* this.lake(); yield* this.garden(); yield* this.beach(); yield* this.snowy(); this.o.fx.add(this.pools); this.o.folk.add({ who: 'pim', at: this.o.has('pim') ? V(5.4, 0, -40.4) : AT.garden.clone().add(V(4.6, 0.06, 0.4)), turn: this.o.has('pim') ? -0.3 : -1.9, cast: 0, cloth: [0.08, 0.2, 0.15], trim: [0.7, 0.62, 0.45], scale: 0.86, pose: this.o.has('pim') ? undefined : 'lie', talk: () => this.pim() }); }
 
   // ---- The lake

@@ -56,7 +56,7 @@ export class Hoops {
         void main() {
           if (viewDepth(gl_FragCoord.xy / uRes) < vW) discard; float r = length(vQ), a = atan(vQ.y, vQ.x), w = max(0.012, vPx * 1.3), d = (r - 1.0) / w, k = exp(-d * d) * min(1.0, 0.012 / w + 0.45) * 4.2 + exp(-abs(r - 1.0) * 14.0) * 0.45;
           // Beads running round it, the way through.
-          float b = fract(a * 0.9549297 * 2.0 - uTime * 0.9), next = step(0.5, vC.w) * step(vC.w, 1.5), done = step(1.5, vC.w); k *= 0.55 + next * (0.7 + 1.2 * smoothstep(0.7, 1.0, b)) ;
+          float b = fract(a * 0.9549297 * 2.0 - uTime * 0.9), next = step(0.5, vC.w) * step(vC.w, 1.5), done = step(1.5, vC.w); k *= 0.55 + next * (0.7 + 1.2 * smoothstep(0.32, 0.0, abs(b - 0.5))) ;
           k += next * 0.05 * smoothstep(0.2, 1.0, r) * step(r, 1.0); float gone = clamp(vT, 0.0, 1.0); k *= mix(1.0, 1.0 - gone, done); k += done * exp(-pow((r - 1.0 - gone * 0.2) * 24.0, 2.0)) * (1.0 - gone) * 3.0; gl_FragColor = vec4(vC.rgb * k * smoothstep(1.25, 1.1, r), 1.0);
         }`,
     })), fx, 5);
@@ -200,8 +200,8 @@ export class Below {
           float w = 0.03 + 0.05 * uT + 0.7 * pow(max(uT - 0.55, 0.0) * 2.2, 3.0); col += vec3(1.0, 0.86, 0.62) * (exp(-f * f / (w * w)) * 4.0 + 0.012 / (f + 0.05)); gl_FragColor = vec4(col, 1.0);\n#include <logdepthbuf_fragment>\n
         }`,
     })); this.shell.frustumCulled = false; this.made.push(this.shell.material); this.group.add(this.shell);
-    const u = hullUniforms(world.tex.detail, livery(null), null), mat = hullMaterial(world.lit, u, 'station'), r = new Rng(4242); this.made.push(mat); this.shine = (d) => { (u.uShineV.value as THREE.Vector3).copy(d); (u.uShineE.value as THREE.Color).setRGB(7, 6, 4.6); }; const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, v: number, s = 1) => { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.scale.setScalar(s); this.group.add(o); this.things.push({ o, y, v, ax: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), w: r.range(-0.4, 0.4) }); if (!this.made.includes(g)) this.made.push(g); };
-    const A = new Kit(); A.mat([0.1, 0.16, 0.06], K.leaf).lathe([[0, -22], [17, -12], [26, 0], [0, 0.4]], 18); house(A, r, 24, 12, 13); const home = A.build();
+    const u = hullUniforms(world.tex.detail, livery(null), null), mat = hullMaterial(world.lit, u, 'station'), r = new Rng(4242); this.made.push(mat); this.shine = (d) => { (u.uShineV.value as THREE.Vector3).copy(d); (u.uShineE.value as THREE.Color).setRGB(16, 13.5, 10); }; const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, v: number, s = 1) => { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.scale.setScalar(s); this.group.add(o); this.things.push({ o, y, v, ax: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), w: r.range(-0.4, 0.4) }); if (!this.made.includes(g)) this.made.push(g); };
+    const A = new Kit(); A.mat([0.34, 0.27, 0.2], K.box, 6).lathe([[0, -22], [17, -12], [26, 0]], 18); A.mat([0.14, 0.24, 0.08], K.leaf).lathe([[26, 0], [0, 0.4]], 18); house(A, r, 24, 12, 13); const home = A.build();
     const B = new Kit(); tower(B, 90); const light = B.build(); const C = new Kit(); C.mat([0.3, 0.2, 0.11], K.box).box(0, 0, 0, 9, 9, 9, 0.4); const crate = C.build(); const D = new Kit(); D.mat([0.55, 0.52, 0.47], K.paint).lathe([[0, 0], [9, 0], [13, 6], [14, 14], [11, 20], [5, 22], [0, 23]], 26); D.rod([13, 8, 0], [22, 16, 0], 2, 10, 1.2); D.lathe([[1.6, 22.5], [2.4, 25], [0, 27]], 12); const pot = D.build();
     const ship = buildHull('freighter', 1, 2).geo.build(), boat = buildHull('courier', 2, 1).geo.build();
     put(home, 95, -620, -60, 26, 1.6); put(light, -120, -1180, 40, 34, 1.2); put(ship, 210, -1750, 190, 20); put(pot, -58, -1950, -70, 40, 1.7); put(boat, -190, -2550, -160, 30, 1.6); put(home, -90, -3050, 90, 30, 1.2); put(light, 130, -3420, -30, 26, 0.8);

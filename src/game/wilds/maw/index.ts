@@ -190,7 +190,7 @@ class Maw implements Wonder {
   }
   private get lead() { return this.h - this.big.at; }
   private climbing(dt: number) {
-    const c = this.c, H = this.hoops.all, o = H[this.hop]; this.own += 0; this.big.at = 0.55 + (climbR(clamp((this.t - 2.2) / CLIMB, 0, 1.2)) - 0.55) * smoothstep(0, 3, this.t); if (this.t > 3) this.big.at = Math.max(this.big.at, Math.min(this.h - 1.25, this.top)); this.top = Math.max(this.top, this.big.at + dt * 0.12); this.spurt = Math.max(0, this.spurt - dt); this.heat = saturate(this.heat + (this.lead < -0.15 ? 0.3 : -0.25) * dt); c.flight.shake = Math.max(c.flight.shake, 0.2 * this.pocket());
+    const c = this.c, H = this.hoops.all, o = H[this.hop]; this.own += 0; this.big.at = 0.55 + (climbR(clamp((this.t - 2.2) / CLIMB, 0, 1.2)) - 0.55) * smoothstep(0, 3, this.t); if (this.t > 3) this.big.at = Math.max(this.big.at, Math.min(this.h - 0.95, this.top)); this.top = this.big.at + dt * 0.75; this.spurt = Math.max(0, this.spurt - dt); this.heat = saturate(this.heat + (this.lead < -0.15 ? 0.3 : -0.25) * dt); c.flight.shake = Math.max(c.flight.shake, 0.2 * this.pocket());
     if (this.heat >= 1) { this.burnt += dt; if (this.burnt > 0.6) { this.burnt = 0; c.hurt(6, this.world(b.copy(this.at).multiplyScalar(0.99), V())); } }
     if (this.him.tow) { const m = this.him, want = a.copy(this.at).addScaledVector(b.copy(this.vel).normalize(), -250); m.at.lerp(want, damp(4, dt)); }
     if (o) {
@@ -291,7 +291,7 @@ class Maw implements Wonder {
     }
     if (this.mode === 'home') {
       this.shot += dt; if (this.shot > 1.2 && this.wants()) this.skip = true; if (this.skip) return null; const k = smoothstep(0, 9.5, this.shot), L = this.lamp.at, out = V().copy(L).normalize(), side = V(0, 1, 0).cross(out).normalize();
-      pos.copy(this.world(a.copy(L).addScaledVector(out, 1750 - 500 * k).addScaledVector(side, 420 + 900 * k).add(b.set(0, 470 - 120 * k, 0)), V())); lookQuat(this.world(a.copy(L).add(b.set(0, 120 - 40 * k, 0)), V()).sub(pos), V(0, 1, 0).applyQuaternion(this.quat), quat); return 52;
+      pos.copy(this.world(a.copy(L).addScaledVector(out, 1700 - 350 * k).addScaledVector(side, 300 + 500 * k).add(b.set(0, 430 - 130 * k, 0)), V())); lookQuat(this.world(a.copy(L).addScaledVector(side, 60).add(b.set(0, -90, 0)), V()).sub(pos).normalize().addScaledVector(d3.copy(this.c.at).sub(pos).normalize(), 0.45), V(0, 1, 0).applyQuaternion(this.quat), quat); return 52;
     }
     if (this.mode === 'climb' && this.look > 0) {
       // From in front, looking back: both of us, and what is getting up out of the black behind.
@@ -334,7 +334,7 @@ class Maw implements Wonder {
       case 'throw': return { title: 'A throw off the Maw', step: this.throwing ? 'Keep climbing. Go out through the rings' : this.h < 4.5 ? 'Hold Shift now, then climb away' : `Dive to the orange ring and burn there with Shift. Come out at ${tell(NEED.throw)} or more` };
       case 'iron': return { title: 'Iron for a line', step: `Fly down the river of rubble and pick up iron. ${this.iron} of ${NEED.iron}` };
       case 'surf': return { title: 'Fill the tank', step: this.riding > 0.5 ? `Stay on it: ${Math.round(100 * Math.min(1, this.rode / NEED.ride))}%` : `Skim low over a wave in the fire until the tank is full. ${Math.round(100 * Math.min(1, this.rode / NEED.ride))}%` };
-      case 'fetch': return { title: 'The Home by Supper', step: this.him.hold ? `Hold beside him: ${Math.round(this.him.line * 100)}%` : this.near < 480 ? 'Press L to fix the line' : this.near < 9000 ? 'Come up beside him. Years go by up there while you do' : 'Go down to the ship just above the black. Every second there is a year or two outside' };
+      case 'fetch': return { title: 'The Home by Supper', step: this.him.hold ? `Hold beside him: ${Math.round(this.him.line * 100)}%` : this.near < 480 ? 'Press L to fix the line' : this.near < 9000 ? 'Come up beside him. Years go by up there while you do' : 'Go down to the ship just above the black. Every second there is years outside' };
       default: return null;
     }
   }

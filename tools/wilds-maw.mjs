@@ -1,4 +1,4 @@
-// The Maw. Parts: look, near.
+// The Maw. Parts: look, views [names], throw, iron, surf, fetch, swallow, again (after it is over), gear, cost, leave.
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, [part = 'look', ...rest]) => {
   const { go, look, ok, done } = await play(page, shot, base);
@@ -51,6 +51,26 @@ export default async (page, shot, base, [part = 'look', ...rest]) => {
     await go('a', async () => run(1.5)); await look('w-in1');
     const fall = (s) => go('fall', async (s) => { const r = await until(() => W.mode !== 'inside', s, () => { key('KeyW', false); const m = W.below.motes.filter((o) => !o.got && o.at.y < W.at.y - 10).sort((x, y) => y.at.y - x.at.y)[0], dx = m ? m.at.x - W.at.x : 0, dz = m ? m.at.z - W.at.z : 0; key('ArrowRight', dx > 12); key('ArrowLeft', dx < -12); key('ArrowDown', dz > 12); key('ArrowUp', dz < -12); }); return [r, W.caught, F(W.at.y), Math.round(G.flight.speed), W.held()]; }, s);
     await fall(4); await look('w-in2'); await fall(4); await look('w-in3'); await fall(9); await go('b', async () => run(0.8)); await look('w-out1'); await go('c', async () => run(1.6)); await look('w-out2'); await go('d', async () => run(4)); await look('w-out3'); console.log(JSON.stringify(await sum()));
+  }
+  if (part === 'gear') {
+    await go('set', async () => { const p = G.flight.pos.clone().add(new V(0, 0, 0).copy(G.flight.pos).sub(WC.at).normalize().multiplyScalar(420e3)); G.flight.place(p, WC.at); G.flight.vel.set(0, 0, 0); G.flight.throttle = 0; G.wild.rack.fetch('maw'); await new Promise((r) => setTimeout(r, 2500)); return [G.mode, !!G.wild.in]; });
+    console.log(await go('foes', async () => { const f = G.flight, fw = new V(0, 0, -1).applyQuaternion(f.quat); const o = G.locals.traffic.raise({ faction: -1, classes: ['interceptor', 'interceptor', 'interceptor', 'interceptor'], at: f.pos.clone().addScaledVector(fw, 1500), from: 'here', against: 'player' }); window.FOES = o; await run(2.5); return o.map((q) => [q.name, q.hostile, Math.round(q.hull), Math.round(q.shield)]); }));
+    await go('use', async () => { aim(FOES[0].pos); await run(0.1); aim(FOES[0].pos); return [G.wild.rack.use('maw'), G.wild.rack.state('maw')]; });
+    const st = () => go('state', async () => { const w = G.wild.rack.works[0]; return [w ? F(w.left()) : 'over', w && F(w.m.fed), w && Math.round(w.m.at.distanceTo(G.flight.pos)), FOES.map((q) => [Math.round(w ? q.pos.distanceTo(w.m.at) : 0), Math.round(q.hull), Math.round(q.shield)])]; });
+    for (const [n, d] of [['1', 1.2], ['2', 1.6], ['3', 2]]) { await go('r', async (d) => { for (let i = 0; i < d * 10; i++) { const w = G.wild.rack.works[0]; if (w) turn(w.m.at, 0.5); await run(0.1); } }, d); console.log(JSON.stringify(await st())); await look(`g-${n}`); }
+    await go('end', async () => { await run(1.35); }); console.log(JSON.stringify(await st())); await look('g-4'); console.log(await go('gone', async () => { await run(2); return [G.wild.rack.state('maw'), G.world.pipe.over.size]; }));
+  }
+  if (part === 'cost') for (const [n, q] of [['far', [[30, 3, 9], [0, 0, 0]]], ['edge', views.edge], ['skim', views.skim], ['river', views.river], ['lamp', views.lamp]]) console.log(n, await go('cost', async ([p, l]) => { await at(p, l); await run(1); const R = G.world.renderer, i = R.info; i.autoReset = false; const count = async () => { i.reset(); await run(0.25); const f = Math.round(0.25 * 60); return [i.render.triangles, i.render.calls]; }; const a = await count(), S = W.scene.visible; W.scene.visible = W.fx.visible = false; const b = await count(); W.scene.visible = W.fx.visible = true; i.autoReset = true; let t = 0; const u = W.update.bind(W); let N = 0; W.update = (...x) => { const s = performance.now(); u(...x); t += performance.now() - s; N++; }; await run(1); delete W.update; return { all: a, without: b, ms: F(t / N), frames: N }; }, q));
+  if (part === 'leave') {
+    const n = () => page.evaluate(() => { const i = G.world.renderer.info.memory; return [i.geometries, i.textures, G.world.scene.children.length, G.world.fx.children.length, G.world.pipe.over.size, G.world.self.uLampN.value, F(G.ship ? 1 : 0), document.querySelectorAll('.hud > div').length]; });
+    console.log('in', await n()); await go('deep', async () => { await at([1.9, 0.35, 0], [0, 0, -2.4]); await run(1); });
+    console.log('off', await go('off', async () => { const p = WC.at.clone().add(new V(0, 0.2, 1).multiplyScalar(4e6)); G.flight.place(p, WC.at); G.flight.vel.set(0, 0, 0); await run(4); return [!!G.wild.in, W.c.group.scale.toArray()]; }), await n());
+    for (let k = 0; k < 2; k++) { await go('back', async () => { await wild('maw'); await until(() => W.ready, 30); await run(1); }); console.log('in', await n()); await go('off', async () => { const p = WC.at.clone().add(new V(0, 0.2, 1).multiplyScalar(4e6)); G.flight.place(p, WC.at); await run(4); }); console.log('off', await n()); }
+  }
+  if (part === 'again') {
+    await go('set', async () => { for (const k of ['hello', 'thrown', 'tip', 'iron', 'surfed', 'brought', 'over']) WC.done(k); await wild('maw'); await until(() => W.lamp.grow(), 30); const l = W.lamp.at.clone().multiplyScalar(1 / 3000); await at([l.x * 1.09, l.y * 1.09, l.z * 1.09], [l.x, l.y, l.z]); await run(2); });
+    await look('a-lamp'); await go('go', async () => { await tap('KeyL'); await run(1.2); }); await look('a-back'); const ride = (s) => go('climb', async (s) => { let lo = 9, hi = -9; const r = await until(() => W.mode !== 'climb', s, () => { key('KeyW', true); key('ShiftLeft', W.lead < 0.2); lo = Math.min(lo, W.lead); hi = Math.max(hi, W.lead); }); return [r, W.hop, F(W.h), Math.round(G.flight.speed), F(lo), F(hi), F(W.burn), W.mode, WC.best('climb')]; }, s);
+    await ride(6); await look('a-wave'); await ride(40); await go('x', async () => { key('KeyW', false); await run(0.5); }); console.log(JSON.stringify(await sum()));
   }
   done();
 };

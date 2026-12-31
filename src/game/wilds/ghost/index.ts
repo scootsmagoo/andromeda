@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TAU, clamp, damp, smoothstep } from '../../../core/math';
-import { FLAME, GLOW, GhostShip } from '../../../render/wilds/ghost-ship';
+import { GLOW, GhostShip } from '../../../render/wilds/ghost-ship';
 import { BAYS, BORE, BOW, BREACH, BREAK, HALL, HEART, PYLONS, TRENCH, TURRETS, WAY, ajar, aside, girth, hollow, stops } from '../../../render/wilds/ghost-plan';
 import type { Shot } from '../../../render/ordnance';
 import type { Foe } from '../../combat';
@@ -26,10 +26,10 @@ class Patience implements Wonder {
   private guns: Foe[]; private bays: Foe[]; private pylons: Foe[]; private clamps: Foe[]; private core: Foe; private list: Foe[] = [];
   private l = V(); private lv = V(); private t = 0; private film: { kind: 'wake' | 'open' | 'end'; t: number; len: number } | null = null;
   private volleys: Volley[] = []; private nextVolley = 7; private gunT: number[] = TURRETS.map((_, i) => 2 + i * 0.7); private bayT = [3, 6]; private flakT = 0; private flakHurt = 0; private burning: V3[] = []; private burnT = 0; private stormT = 3; private bolts: { to: V3; t: number; hit: boolean }[] = [];
-  private fireZ = 4000; private chase = false; private fleeT = 0; private popT = 0; private roarT = 0; private kind = false; private dream = false; private clock = 0; private counting = false; private told = new Set<string>(); private next = 0; private queue: { at: number; run: () => void }[] = []; private now = 0; private drumT = 0; private lampT = 0; private doorWas = [0, 0, 0, 0]; private beatT = 0; private race = -1; private raceWas = 0; private bellT = -1; private endDir = V(); private falls = 0; private endHit = 0;
+  private fireZ = 4000; private chase = false; private fleeT = 0; private popT = 0; private roarT = 0; private kind = false; private dream = false; private clock = 0; private counting = false; private told = new Set<string>(); private next = 0; private queue: { at: number; run: () => void }[] = []; private now = 0; private lampT = 0; private doorWas = [0, 0, 0, 0]; private beatT = 0; private race = -1; private raceWas = 0; private bellT = -1; private endDir = V(); private falls = 0; private endHit = 0;
 
   constructor(c: WildCtx) {
-    this.c = c; this.ship = new GhostShip(c.world, c.at, c.spot.seed); this.boys = new Boys(c, c.world.least ? 4 : 6); this.voice = new Voice(c.audio); c.world.lit;
+    this.c = c; this.ship = new GhostShip(c.world, c.at, c.spot.seed); this.boys = new Boys(c, c.world.least ? 4 : 6); this.voice = new Voice(c.audio);
     const foe = (id: string, name: string, kind: string, hull: number, radius: number, p: V3, gap?: (p: V3) => number): Foe => ({ id: `wild:ghost-${id}`, name, kind, pos: this.ship.toWorld(p, V()), vel: V(), radius, side: SIDE, hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true, gap });
     this.guns = TURRETS.map((t, i) => { const p = V(t.x + t.n[0] * 34, t.y + t.n[1] * 34, t.z), f = foe(`gun${i}`, t.name, t.ghost ? 'Gun, there only in the green light' : 'Gun', t.ghost ? NEXT.ghost : NEXT.gun, 74, p); if (t.ghost) f.gap = (q) => (this.ship.shown(t.z) > 0.2 ? q.distanceTo(f.pos) - 74 : 1e6); return f; });
     this.bays = BAYS.map((b, i) => foe(`bay${i}`, i ? 'Starboard launch bay' : 'Port launch bay', 'Launch bay', NEXT.bay, 76, V(b.x + b.s * 6, b.y, b.z)));
@@ -176,7 +176,7 @@ class Patience implements Wonder {
   }
   private resume(): keyof typeof POST { const c = this.c; if (this.dream) return 'strafe'; return c.has('at-flee') || c.has('at-heart') ? 'heart' : c.has('at-breach') ? 'breach' : c.has('at-trench') ? 'trench' : 'strafe'; }
   private answer(back: string | null) {
-    if (this.stage !== 'hail') return; const c = this.c; c.talk.close(); this.stage = 'wake'; this.t = 0; const line = back ?? HAIL.none; c.shout(WHO, line); const l = Math.min(4.6, Math.max(2, this.voice.say(line) * 0.55)); this.after(l, () => { if (this.stage !== 'wake') return; this.film = { kind: 'wake', t: 0, len: 8.4 }; this.drumT = 0; this.next = 0; this.ship.lit = 0; this.voice.drums(); c.shout(WHO, HAIL.wake); });
+    if (this.stage !== 'hail') return; const c = this.c; c.talk.close(); this.stage = 'wake'; this.t = 0; const line = back ?? HAIL.none; c.shout(WHO, line); const l = Math.min(4.6, Math.max(2, this.voice.say(line) * 0.55)); this.after(l, () => { if (this.stage !== 'wake') return; this.film = { kind: 'wake', t: 0, len: 8.4 }; this.next = 0; this.ship.lit = 0; this.voice.drums(); c.shout(WHO, HAIL.wake); });
   }
 
   // ------------------------------------------------------------ the pictures
@@ -229,7 +229,7 @@ class Patience implements Wonder {
   private shots(dt: number) {
     const S = this.ship, c = this.c, near = (from: V3, to: V3) => { a.copy(to).sub(from); const t = clamp(b.copy(this.l).sub(from).dot(a) / a.lengthSq(), 0, 1); return b.addScaledVector(a, -t).length(); };
     let fired = false; for (let i = this.volleys.length - 1; i >= 0; i--) { const v = this.volleys[i]; if (!v) break; const was = v.t; v.t += dt; if (v.t < 0) { const k = 1 + v.t / 1.75; S.rays.add(v.from, v.to, 1.1 + 2.4 * k, 1.1 + 2.4 * k, [1, 0.16, 0.06], 0.5 + 1.6 * k * k, 2); continue; } if (was < 0) { fired = true; this.boom(v.from.clone(), 120, 1, 1.7, V(Math.sign(v.from.x) * 90, 0, 0)); } S.rays.add(v.from, v.to, 26 * (1 - v.t / 0.5), 26 * (1 - v.t / 0.5), GLOW, 5, 1); if (!v.hit && v.t < 0.28 && near(v.from, v.to) < 36 + c.me.radius * 0.6) { v.hit = true; c.hurt(24 * this.edge, S.toWorld(v.from, a)); c.shake(0.9); } if (v.t > 0.5) this.volleys.splice(i, 1); } if (fired) { this.voice.broadside(); c.shake(0.45); }
-    for (let i = this.bolts.length - 1; i >= 0; i--) { const v = this.bolts[i]; if (!v) break; const was = v.t, from = d.set(HEART.x, HEART.y, HEART.z); v.t += dt; if (v.t < 0) { const k = 1 + v.t / 1.15; S.rays.add(from, v.to, 1 + k, 1 + k, [1, 0.16, 0.06], 0.4 + 1.4 * k, 2); continue; } if (was < 0) { this.voice.zap(); c.shake(0.35); } const w = 1 - v.t / 0.4; e.copy(from); for (let n = 1; n <= 7; n++) { const p = V().copy(from).lerp(v.to, n / 7); if (n < 7) p.add(b.randomDirection().multiplyScalar(17)); S.rays.add(e, p, 6 * w, 6 * w, GLOW, 5 * w, 1); e.copy(p); } if (!v.hit && v.t < 0.25 && near(d.set(HEART.x, HEART.y, HEART.z), v.to) < 24 + c.me.radius * 0.5) { v.hit = true; c.hurt(20 * this.edge, S.toWorld(d.set(HEART.x, HEART.y, HEART.z), a)); } if (v.t > 0.4) this.bolts.splice(i, 1); }
+    for (let i = this.bolts.length - 1; i >= 0; i--) { const v = this.bolts[i]; if (!v) break; const was = v.t, from = d.set(HEART.x, HEART.y, HEART.z); v.t += dt; if (v.t < 0) { const k = 1 + v.t / 1.15; S.rays.add(from, v.to, 1 + k, 1 + k, [1, 0.16, 0.06], 0.4 + 1.4 * k, 2); continue; } if (was < 0) { this.voice.zap(); c.shake(0.35); } const w = 1 - v.t / 0.4; e.copy(from); for (let n = 1; n <= 7; n++) { const p = V().copy(from).lerp(v.to, n / 7); if (n < 7) p.add(b.randomDirection().multiplyScalar(17)); S.rays.add(e, p, 6 * w, 6 * w, GLOW, 5 * w, 1); e.copy(p); } if (!v.hit && v.t < 0.25 && near(d.set(HEART.x, HEART.y, HEART.z), v.to) < 18 + c.me.radius * 0.5) { v.hit = true; c.hurt(20 * this.edge, S.toWorld(d.set(HEART.x, HEART.y, HEART.z), a)); } if (v.t > 0.4) this.bolts.splice(i, 1); }
   }
 
   // ------------------------------------------------------------ two: the trench
@@ -253,7 +253,7 @@ class Patience implements Wonder {
   private storm(dt: number) {
     const S = this.ship, c = this.c, w = this.where(this.l); S.crew = Math.min(1.8, S.crew + dt); if ((this.beatT -= dt) < 0) { this.beatT = 2.4 / (0.6 + S.heat); this.voice.beat(w === 'heart' ? 0.8 : 0.4); } if (!c.flying || this.film || w !== 'heart') return;
     // It reaches for you. One place at first; more, the fewer clamps there are.
-    if ((this.stormT -= dt) < 0) { const loose = this.clamps.filter((o) => o.hull <= 0).length; this.stormT = 3.3 - loose * 0.35; for (let i = 0; i < 1 + Math.ceil(loose / 2); i++) { const to = V().copy(this.l).addScaledVector(this.lv, 1.1).add(i ? V().randomDirection().multiplyScalar(120) : b.set(0, 0, 0)).sub(d.set(HEART.x, HEART.y, HEART.z)).setLength(HEART.room - 6).add(d); this.bolts.push({ to, t: -1.15, hit: false }); } this.voice.charge(1.1); this.hint('bolt', 'The heart throws lightning along the red lines', 'Keep moving'); }
+    if ((this.stormT -= dt) < 0) { const loose = this.clamps.filter((o) => o.hull <= 0).length; this.stormT = 3.8 - loose * 0.35; for (let i = 0; i < 1 + Math.ceil(loose / 2); i++) { const to = V().copy(this.l).addScaledVector(this.lv, 1.1).add(i ? V().randomDirection().multiplyScalar(120) : b.set(0, 0, 0)).sub(d.set(HEART.x, HEART.y, HEART.z)).setLength(HEART.room - 6).add(d); this.bolts.push({ to, t: -1.15, hit: false }); } this.voice.charge(1.1); this.hint('bolt', 'The heart throws lightning along the red lines', 'Keep moving'); }
   }
   private relieve() {
     const c = this.c; this.voice.say(RELIEF.open); c.talk.open({ name: 'Admiral Everard Quill', title: `Flagship ${SHIP}`, css: CSS, radio: true, line: RELIEF.open, options: [{ label: RELIEF.say, pick: () => { this.voice.say(RELIEF.back); c.talk.open({ name: 'Admiral Everard Quill', title: 'Relieved of command', css: CSS, radio: true, line: RELIEF.back, options: [{ label: 'Go home, Admiral.', pick: () => { c.talk.close(); if (!this.dream) c.done('relieved'); c.shout(WHO, RELIEF.go); this.voice.say(RELIEF.go); this.burst(true); } }] }); } }, { label: RELIEF.not, pick: () => c.talk.close() }] });
@@ -267,7 +267,7 @@ class Patience implements Wonder {
     const near = clamp(1 - (this.fireZ - l.z) / 900, 0, 1);
     if (this.chase && (this.popT -= dt) < 0) {
       this.popT = 0.055; const r = Math.sqrt(Math.random()) * 80, t = Math.random() * TAU, room = this.fireZ > 3050 ? 2.6 : 1; S.fires.add(V(Math.cos(t) * r * room, BORE.y + Math.sin(t) * r * room, this.fireZ + 40), V(0, 0, -240), 120, 1.1, 1.9);
-      if (Math.random() < 0.3) { const z = l.z - 130 - Math.random() * 620, s = Math.random() * TAU; if (z > BOW) { this.boom(V(Math.cos(s) * 90, BORE.y + Math.sin(s) * 90, z), 46, 0.9, 1.7, V(-Math.cos(s) * 36, -Math.sin(s) * 36, 0)); c.ord.hullHit(this.world(Math.cos(s) * 88, BORE.y + Math.sin(s) * 88, z, d), O, 5); if (Math.random() < 0.4) c.audio.boom(18, 0.45); } }
+      if (Math.random() < 0.42) { const z = l.z - 130 - Math.random() * 620, s = Math.random() * TAU; if (z > BOW) { this.boom(V(Math.cos(s) * 90, BORE.y + Math.sin(s) * 90, z), 46, 0.9, 1.7, V(-Math.cos(s) * 36, -Math.sin(s) * 36, 0)); c.ord.hullHit(this.world(Math.cos(s) * 88, BORE.y + Math.sin(s) * 88, z, d), O, 5); if (Math.random() < 0.4) c.audio.boom(18, 0.45); } }
     }
     if ((this.roarT -= dt) < 0) { this.roarT = 0.42; this.voice.roar(this.chase ? 0.3 + 0.7 * near : 0.2); } c.shake(dt * (0.7 + 1.9 * near)); if (this.chase && this.fireZ < l.z + 45 && !this.film) { this.endHit += dt; if (this.endHit > 0.3) { this.endHit = 0; c.hurt(9 * this.edge, S.toWorld(a.set(l.x, l.y, l.z + 30), a)); c.shake(0.6); } }
     if (this.chase) { if (l.z < 2300) this.say('flee0', this.kind ? RELIEF.go : LINES.flee[0]!); if (l.z < 200) this.say('flee1', LINES.flee[1]!); if (l.z < -2400) this.say('flee2', LINES.flee[2]!); }
@@ -344,7 +344,7 @@ class Patience implements Wonder {
     if (s === 'over') { at('bell', this.bellAt(V()), 'A lamp on the bridge', c.has('bell') ? 'The ship’s bell' : undefined); if (c.has('bell') && this.race < 0) at('gun', S.settle(V(0, BORE.y, BREAK - 20), V()), 'The great gun', this.bestRun()); if (this.race >= 0) at('muzzle', S.settle(V(0, BORE.y, BOW), V()), 'The bow'); }
     return M;
   }
-  dispose() { if (this.stage === 'hail') this.c.talk.close(); this.queue.length = 0; this.film = null; this.ship.dispose(); this.boys.dispose(); this.voice.dispose(); void FLAME; void this.drumT; }
+  dispose() { if (this.stage === 'hail') this.c.talk.close(); this.queue.length = 0; this.film = null; this.ship.dispose(); this.boys.dispose(); this.voice.dispose(); }
 }
 const clockOf = (t: number) => `${Math.floor(t / 60)} min ${String(Math.round(t % 60)).padStart(2, '0')} s`;
 const make: WonderMaker = (c) => new Patience(c);

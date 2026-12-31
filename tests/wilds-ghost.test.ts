@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BORE, BREAK, DOOR, HEART, Moving, PYLONS, TOWERS, TRENCH, TURRETS, WAY, ajar, girth, halves, outline, solid, stops, wayAt } from '../src/render/wilds/ghost-plan';
+import { BORE, BREAK, BRIDGES, DOOR, HEART, Moving, PYLONS, TOWERS, TRENCH, TURRETS, WAY, ajar, aside, girth, halves, outline, solid, stops, wayAt } from '../src/render/wilds/ghost-plan';
 
 const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const open = () => { const m = new Moving(); m.shield.off = m.cap.off = m.block.off = true; m.core = false; for (const l of m.leaves) l.y = 9999; return m; };
@@ -35,4 +35,13 @@ describe('the Long Patience', () => {
     const mid = P(0, -380, BREAK).applyQuaternion(f.q).add(f.p).add(P(0, -380, BREAK).applyQuaternion(a.q).add(a.p)).multiplyScalar(0.5); expect(solid(mid, m)).toBeGreaterThan(100);
   });
   it('has room for the barrel all along', () => { for (let z = -4500; z < 3100; z += 50) { const [k, y0] = girth(z); expect(330 * k + y0).toBeGreaterThan(BORE.y + BORE.r); } });
+});
+
+describe('easing the ship round what is in the way', () => {
+  it('goes over a bridge from above, under it from below, and leaves everyone else alone', () => {
+    const b = BRIDGES[0]!, out: [number, number] = [0, 0];
+    expect(aside(0, b.y + 5, b.z - 90, 1, 20, out)).toBeGreaterThan(0.3); expect(out).toEqual([0, 1]);
+    expect(aside(0, b.y - 5, b.z - 90, 1, 20, out)).toBeGreaterThan(0.3); expect(out).toEqual([0, -1]);
+    expect(aside(0, b.y + 5, b.z - 90, -1, 20, out)).toBe(0); expect(aside(0, b.y + 60, b.z - 90, 1, 20, out)).toBe(0); expect(aside(0, b.y, b.z - 90, 0, 20, out)).toBe(0);
+  });
 });

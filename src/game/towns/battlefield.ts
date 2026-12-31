@@ -473,5 +473,5 @@ export class Battlefield implements Layer {
 /** Helmets and the colours of the house, loud enough to be told apart across a smoky street. */
 function outfit(f: number, role: Role, seed: number): Dress {
   const F = FACTIONS[f]!, robot = F.style === 'crystal', k = 0.42 + (hash32(seed, 9) % 16) / 100, c = role === 'officer' ? F.trim : F.hull, cloth: Dress['cloth'] = [c[0] * k + 0.01, c[1] * k + 0.01, c[2] * k + 0.01];
-  return { cast: robot && role !== 'heavy' ? 5 : role === 'heavy' ? 3 : 1, scale: role === 'heavy' ? 1.3 : 1.02, cloth, trim: role === 'officer' ? F.light : F.trim, hat: robot || role === 'heavy' ? undefined : role === 'officer' ? 1 : 2 };
+  return { cast: robot && role !== 'heavy' ? 5 : role === 'heavy' ? 3 : 1, scale: role === 'heavy' ? 1.3 : 1.02, cloth, trim: role === 'officer' ? F.light : F.trim, hat: robot && role !== 'heavy' ? undefined : role === 'officer' ? 1 : 2 };
 }

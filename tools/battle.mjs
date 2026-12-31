@@ -1,8 +1,11 @@
 // A battle for a city, fought by nobody at the keys: coming down to it, picking a side, taking crossings, help from the ship, falling, winning and what is left.
 // Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/battle.mjs [part ...]   Parts: look join fight support fall win lose swap speed.   NTH picks the town, SUN how high the sun is, SIZE of the battle.
 import { play } from './lib/play.mjs';
+import { count, strict } from './strict.mjs';
 export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p);
+  if (process.env.STRICT) await strict(page);
+  const { go, look: see, ok, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p);
+  const look = async (n) => { await see(n); if (process.env.STRICT) ok(`${n}: every dot is a number`, (await go('  not a number', count)) === 'none'); };
   page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 700)); });
   await page.evaluate(async ([nth, sun, size]) => {
     const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { CityLayout } = await import('/src/universe/citylayout.ts'), { Terrain } = await import('/src/universe/terrain.ts');
@@ -55,11 +58,30 @@ export default async (page, shot, base, args) => {
     await go('after', async () => { await run(20); return { ...tally(), goal: G.field.goal(), prompts: G.field.prompts(), here: !!G.war.here() }; }); await look('after'); await go('long after', async () => { await run(90); return { live: !!LIVE(), works: BF().works.length, fight: !!FF(), street: G.locals.people?.street?.hushed, folk: G.locals.people.folk.filter((f) => f.here > 0.5).length }; });
   }
   if (want('speed')) {
+    if (process.env.PROFILE) await page.evaluate(() => { window.PROF = 1; });
     const r = await go('speed', async () => {
-      await post(BF().focus, 26, 5); await run(6); const parts = {}, wrap = (o, k, n) => { const f = o[k].bind(o); parts[n] = []; o[k] = (...a) => { const t = performance.now(), r = f(...a); parts[n].push(performance.now() - t); return r; }; };
-      wrap(BF(), 'update', 'field'); wrap(FF(), 'update', 'fight'); wrap(G, 'step', 'all'); for (let i = 0; i < 420; i++) { G.step(1 / 60); if (!(i % 20)) await new Promise((r) => setTimeout(r, 0)); }
-      const q = G.world.pipe.renderer?.info ?? G.world.pipe.gl?.info, out = {}; for (const k in parts) { const T = parts[k].sort((a, b) => a - b), n = T.length; out[k] = { mid: F(T[n >> 1], 2), p95: F(T[(n * 0.95) | 0], 2), max: F(T[n - 1], 1) }; } const w = tally(); return { ...out, who: [w.foes, w.pals], tris: q?.render.triangles, calls: q?.render.calls }; });
-    ok('a frame of it stays under 8 ms', r?.all.mid < 8);
+      // Everything but the drawing itself, as in perf.mjs: in the battle, then on the same spot without one.
+      const R = G.world.renderer, gl = R.getContext(), kinds = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'], was = kinds.map((k) => gl[k].bind(gl)), mute = (on) => kinds.forEach((k, i) => { gl[k] = on ? () => {} : was[i]; }), I = R.info;
+      const cost = async () => { mute(true); I.autoReset = false; const T = []; let tris = 0, calls = 0, field = 0; const X = BF(), f = X.update; X.update = function (...a) { const t = performance.now(); f.apply(this, a); field += performance.now() - t; };
+        for (let i = 0; i < 300; i++) { I.reset(); const t = performance.now(); G.step(1 / 60); T.push(performance.now() - t); tris = Math.max(tris, I.render.triangles); calls = Math.max(calls, I.render.calls); if (!(i % 20)) await new Promise((r) => setTimeout(r, 0)); }
+        X.update = f; mute(false); I.autoReset = true; T.sort((a, b) => a - b); return { p50: F(T[150]), p95: F(T[285]), max: F(T[299]), field: F(field / 300, 2), calls, Mtris: F(tris / 1e6) }; };
+      await post(BF().focus, 26, 5); await run(10); const who = tally(); await cost(); window.costly = cost; const on = await cost(); if (window.PROF) return { on, who: [who.foes, who.pals], off: on }; LIVE().siege.left[1] = 0; await run(130); return { on, off: await cost(), who: [who.foes, who.pals], over: !FF() }; });
+    if (process.env.PROFILE) {
+      const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); await page.evaluate(() => costly()); const { profile: P } = await cdp.send('Profiler.stop');
+      const by = new Map(P.nodes.map((n) => [n.id, n])), up = new Map(); for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id); const self = new Map(), all = new Map(), name = (n) => `${n.callFrame.functionName || '?'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber}`;
+      P.samples.forEach((id, i) => { const ms = P.timeDeltas[i] / 1000 / 300, seen = new Set(); self.set(name(by.get(id)), (self.get(name(by.get(id))) ?? 0) + ms); for (let k = id; k; k = up.get(k)) { const q = name(by.get(k)); if (!seen.has(q)) { seen.add(q); all.set(q, (all.get(q) ?? 0) + ms); } } });
+      for (const [t, m, n] of [['self', self, 22], ['with all it calls', all, 45]]) console.log(`${t}\n${[...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `  ${v.toFixed(2)} ${k}`).join('\n')}`);
+    }
+    ok('a battle costs under 4 ms a frame more', r?.on.p50 - r?.off.p50 < 4);
+  }
+  if (args.includes('poster')) {
+    // The same fight from where a photographer would stand.
+    await go('poster', async () => { await post(BF().focus, 26, 5); if (LIVE().side === null) G.war.join(0); G.war.enlist(LIVE().side ? LIVE().at.comes : LIVE().at.holds); G.war.w.merit[G.war.w.side] = 8000; await arm('carbine'); G.save.hints.push('fight'); return tally(); });
+    const ask = async (what, secs, x, z, up) => { await go(what, async ([what, secs, x, z, up]) => { await post(BF().focus, z, x, up); if (what) { await tap('KeyY'); await choose(new RegExp(what)); } await run(secs); return tally(); }, [what, secs, x, z, up]); };
+    await ask('', 5, -9, 17, 1.2); await look('poster-street'); await ask('Reinforcements', 5, 11, 30, 6); await look('poster-dropship'); await ask('Gunship', 5, 3, 22, 3); await look('poster-gunship'); await ask('Artillery', 3.7, -5, 19, 2); await look('poster-artillery');
+    // Close to a soldier, then along with whatever is in the air.
+    await go('faces', async () => { G.save.third = G.walker.third = false; await tap('KeyQ'); await run(0.6); const X = BF(), g = [...X.pals].filter(([, t]) => !t.dead).map(([q]) => q).sort((a, b) => a.pos.distanceTo(X.at) - b.pos.distanceTo(X.at))[0]; const p = X.arena.outTo(g.pos.clone(), new V()), f = X.arena.outTo(g.pos.clone().addScaledVector(g.face, 2.6).add(new V(0.7, 0, 0)), new V()); stand(f, p.clone().sub(f)); face(p.clone().setLength(p.length() + 1.2)); await run(0.05); return g.name; }); await look('poster-soldier');
+    for (const [k, n] of [['ferry', 'dropship'], ['strafe', 'gunship']]) { await go(n, async (k) => { const X = BF(); X.flyers.length = 0; await post(X.focus, 40, 6); k === 'ferry' ? X.ferry(LIVE().side, 6) : X.strafe(LIVE().side, true, 0); const fl = X.flyers.at(-1); await run(k === 'ferry' ? 6.6 : 5.1); face(fl.pos); await run(0.04); face(fl.pos); return { far: F(fl.pos.distanceTo(X.me)), t: F(fl.t) }; }, k); await look(`poster-${n}`); }
   }
   if (want('swap')) {
     const r = await go('swap', async () => { await post(BF().focus, 26, 5); await tap('KeyY'); const l = lines(); await tap('Digit2'); await run(1); const h = G.armed.kit.hull + G.armed.kit.shield; await run(12); return { l: l[3], h, now: G.armed.kit.hull + G.armed.kit.shield, goal: G.field.goal(), ...tally() }; });

@@ -87,7 +87,7 @@ export class Track {
   readonly zone: Uint8Array; /** Which look, as a number in THEMES. */ readonly look: Uint8Array;
   pads: Pad[] = []; hoops: Hoop[] = []; crates: Crate[] = []; hazards: Hazard[] = [];
   sets: { k: SetKind; s: number; len: number; look: Theme }[] = [];
-  moon: { c: [number, number, number]; r: number; a: [number, number, number]; b: [number, number, number] } | null = null;
+  moon: { c: [number, number, number]; r: number; /** Where the hole through it is, along the lap, and nine points down the middle of it. */ s: number; len: number; path: [number, number, number][] } | null = null;
   constructor(readonly key: Theme | 'final', readonly theme: Theme, readonly seed: number) {
     const S = SHAPES[key], rng = new Rng(hash32(seed, 0x9a11)), flip = key !== 'final' && rng.chance(0.5) ? -1 : 1, q = rng.range(0, 6.283), cq = Math.cos(q), sq = Math.sin(q);
     const pts = S.pts.map(([x, y, z], i) => { const j = i < 3 || i === S.pts.length - 1 || S.moon ? 0 : 0.28; return [(x * flip + rng.range(-j, j)) * 1e3, (y + rng.range(-j, j) * 0.6) * 1e3, (z + rng.range(-j, j)) * 1e3] as [number, number, number]; });
@@ -105,7 +105,7 @@ export class Track {
     // Then every ten metres, with which way is up: away from the ground of a moon if there is one near, and leaning into the bends.
     const B = Math.round(LB / 10), db = LB / B, P = new Float64Array(B * 3), T = new Float64Array(B * 3), U = new Float64Array(B * 3), K = new Float64Array(B);
     for (let i = 0, j = 0; i < B; i++) { const s = i * db; while (at[j + 1]! < s) j++; const f = (s - at[j]!) / Math.max(at[j + 1]! - at[j]!, 1e-9), k = (j + 1) % M; P[i * 3] = lerp(bx[j]!, bx[k]!, f); P[i * 3 + 1] = lerp(by[j]!, by[k]!, f); P[i * 3 + 2] = lerp(bz[j]!, bz[k]!, f); }
-    if (S.moon) { const c = put(S.moon.c[0] * 1e3 * flip, S.moon.c[1] * 1e3, S.moon.c[2] * 1e3); this.moon = { c, r: S.moon.r, a: [0, 0, 0], b: [0, 0, 0] }; }
+    if (S.moon) { const c = put(S.moon.c[0] * 1e3 * flip, S.moon.c[1] * 1e3, S.moon.c[2] * 1e3); this.moon = { c, r: S.moon.r, s: 0, len: 0, path: [] }; }
     along(P, T, B);
     for (let i = 0; i < B; i++) {
       let x = 0, y = 1, z = 0;
@@ -150,11 +150,17 @@ export class Track {
     this.start = sOf(1); this.shift(Math.round(this.start / this.ds)); const S0 = Math.round(this.start / this.ds) * this.ds, rel = (c: number) => this.wrap(sOf(c) - S0);
     for (const z of S.zones) this.mark(rel(z.at), z.len, (i, k) => { if (z.k === 'gap') { this.zone[i]! |= Z.gap; } else { if (Math.abs(k) < 1) this.zone[i]! |= Z.tunnel; } });
     const looks = S.looks ?? [[0, theme] as const]; for (let i = 0; i < n; i++) { const s = i * this.ds; let v = looks[looks.length - 1]![1] as Theme; let best = -1; for (const [c, l] of looks) { const e = c === 0 ? 0 : rel(c); if (s >= e && e >= best) { best = e; v = l; } } this.look[i] = THEMES.indexOf(v); }
+    // The hole goes where the road does: from where that comes near the ground to where it is well out again.
+    if (this.moon) {
+      const h = this.moon, far = (s: number) => { const i = this.i(s) * 3; return Math.hypot(this.p[i]! - h.c[0], this.p[i + 1]! - h.c[1], this.p[i + 2]! - h.c[2]); }, c = rel(S.sets.find((q) => q.k === 'bore')!.at); let m = c; for (let d = -3000; d <= 3000; d += 60) if (far(c + d) < far(m)) m = c + d;
+      let a = m, b = m; while (far(a) < h.r * 1.09 && m - a < 9000) a -= 40; while (far(b) < h.r * 1.09 && b - m < 9000) b += 40; h.s = this.wrap((a + b) / 2); h.len = b - a; this.mark(h.s, h.len, (i) => { this.zone[i]! |= Z.tunnel; });
+      for (let q = 0; q <= 8; q++) { const i = this.i(a - 200 + ((b - a + 400) * q) / 8) * 3; h.path.push([this.p[i]!, this.p[i + 1]!, this.p[i + 2]!]); }
+    }
     // Wider at the start, where they are eight abreast, and in the bends.
     this.mark(0, 2600, (i, k) => { this.w[i]! += 42 * (1 - smoothstep(0.6, 1, Math.abs(k))); });
     for (let i = 0; i < n; i++) { if (this.zone[i]! & Z.tunnel) this.w[i] = Math.min(this.w[i]!, 116); this.w[i]! += 26 * smoothstep(1 / 2600, 1 / 1100, Math.abs(this.kr[i]!)) * (this.zone[i]! & Z.tunnel ? 0 : 1); } soften(this.w, 1, n, 16);
     for (const e of S.sets) { const s = rel(e.at), z = S.zones.find((q) => q.at === e.at && q.k === 'tunnel'); this.sets.push({ k: e.k, s, len: z?.len ?? 0, look: THEMES[this.look[this.i(s)]!]! }); }
-    if (this.moon) { const b = this.sets.find((q) => q.k === 'bore')!, h = this.moon, s = b.s; const A = this.at(this.wrap(s - h.r * 1.2), spot()), E = this.at(this.wrap(s + h.r * 1.2), spot()); h.a = [A.px, A.py, A.pz]; h.b = [E.px, E.py, E.pz]; }
+    if (this.moon) { const b = this.sets.find((q) => q.k === 'bore')!; b.s = this.moon.s; b.len = this.moon.len; }
     this.furnish(rng);
   }
   private start: number;
@@ -163,6 +169,8 @@ export class Track {
   wrap(s: number) { s %= this.L; return s < 0 ? s + this.L : s; }
   /** The shortest way from a to b along the lap: less than nothing if it is behind. */
   ahead(a: number, b: number) { let d = (b - a) % this.L; if (d > this.L / 2) d -= this.L; else if (d < -this.L / 2) d += this.L; return d; }
+  /** Metres from the middle of the hole through the moon. */
+  bore(x: number, y: number, z: number) { let g = 1e9; const P = this.moon?.path ?? []; for (let i = 0; i + 1 < P.length; i++) { const a = P[i]!, b = P[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); g = Math.min(g, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t)); } return g; }
   i(s: number) { return Math.floor(this.wrap(s) / this.ds) % this.n; }
   num(a: Float32Array, s: number) { const g = this.wrap(s) / this.ds, i = Math.floor(g) % this.n, f = g - Math.floor(g); return lerp(a[i]!, a[(i + 1) % this.n]!, f); }
   kind(s: number) { return this.zone[this.i(s)]!; }

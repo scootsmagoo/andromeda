@@ -7,7 +7,7 @@ import { Floating } from '../../../render/stationkit';
 import type { Flight, FlightInput } from '../../flight';
 import type { WildCtx, Wonder, WonderMaker } from '../kit';
 import { BOX, ORDINAL, RIVAL, RIVALS, type Beat, type Cue, type RivalId } from './cast';
-import { RaceHud, clock, cssOf, nameOf, type Row } from './hud';
+import { RaceHud, clock, nameOf, type Row } from './hud';
 import { LOOK, THEMES, Z, themeOf, type SetKind } from './plan';
 import { ITEMS, Ghost, Race, Scribe, trimOf, type Ev, type Racer } from './sim';
 import { RaceSound } from './sound';
@@ -20,7 +20,7 @@ type V3 = THREE.Vector3; type Kind = 'heat1' | 'heat2' | 'final' | 'open' | 'sol
 const V = () => new THREE.Vector3(), a = V(), b = V(), d0 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), m0 = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), ZZ = new THREE.Vector3(0, 0, 1);
 /** What each stretch is called when somebody remembers it. */
 const PLACES: readonly [SetKind | 'start' | 'bend', string][] = [['start', 'the start'], ['bend', 'the long bend'], ['kiln', 'the kiln'], ['pour', 'the ladle'], ['stacks', 'the chimneys'], ['ribs', 'the ribs'], ['hulk', 'the wreck'], ['heaps', 'the scrap heap'], ['spires', 'the spires'], ['tube', 'the glass pipe'], ['prisms', 'the prisms'], ['gears', 'the gears'], ['bell', 'the bell'], ['pend', 'the pendulums'], ['domes', 'the domes'], ['posts', 'the lamp posts'], ['bore', 'the hole in the moon']];
-const LAPS: Record<Kind, number> = { heat1: 3, heat2: 4, final: 2, open: 3, solo: 3 }, THROUGH: Partial<Record<Kind, number>> = { heat1: 4, heat2: 3, final: 1 };
+const LAPS: Record<Kind, number> = { heat1: 4, heat2: 4, final: 2, open: 4, solo: 3 }, THROUGH: Partial<Record<Kind, number>> = { heat1: 4, heat2: 3, final: 1 };
 const PURSE: Record<Kind, readonly number[]> = { heat1: [600, 400, 250, 150], heat2: [900, 600, 400], final: [5000, 1200, 700], open: [700, 400, 250], solo: [] };
 const NAME: Record<Kind, string> = { heat1: 'First heat', heat2: 'Second heat', final: 'The cup final', open: 'Open race', solo: 'Practice' };
 const MEDALS = [['Gold', 1.03], ['Silver', 1.09], ['Bronze', 1.17]] as const, WHITE: Rgb = [0.75, 0.85, 1];
@@ -36,6 +36,7 @@ class Prix implements Wonder {
   }
   get ready() { return this.stage.done && this.cars.done; }
   get calm() { return true; }
+  get engaged() { return this.racing; }
   private get champ() { return this.c.has('over'); }
   private get racing() { return this.phase !== 'idle'; }
   get sub() { return this.phase === 'idle' && this.stage.done ? LOOK[this.theme].name : undefined; }
@@ -79,13 +80,13 @@ class Prix implements Wonder {
   }
   sights() {
     if (!this.ready) return []; if (this.phase === 'idle') return [{ key: 'wild:prix-start', pos: this.mark, label: 'Start line', sub: this.champ ? 'Your cup is on the tower' : undefined, css: '#ff5fa2', edge: true }];
-    const out: { key: string; pos: V3; label: string; css?: string }[] = []; const me = this.me; if (this.phase !== 'race' || !me) return out; for (let i = 0; i < 8; i++) { const p = this.poses[i]!; if (!p.on || !p.r || p.r.me) continue; const g = this.stage.track.ahead(me.d, p.r.d); if (g > 40 && g < 1500) out.push({ key: `wild:prix-${p.r.id}`, pos: this.tags[i]!.copy(p.p).addScaledVector(this.cam.up, 16).add(this.c.at), label: nameOf(p.r), css: cssOf(p.r) }); } return out;
+    return [];
   }
-  private mark = V(); private tags = Array.from({ length: 8 }, V);
+  private mark = V();
   private lineNo = 0;
   private desk(line?: string) {
     const c = this.c, cup: Kind = this.champ ? 'open' : c.has('heat2') ? 'final' : c.has('heat1') ? 'heat2' : 'heat1', T = this.stage.track, odds = this.odds(cup), S = c.deals.p.credits, back = () => this.desk(); c.audio.confirm();
-    const hello = this.champ ? ['Good morning, champion. I have had to order new stationery.', 'The champion. Do sit. Not on the cup.', 'Dame Ottoline sent flowers. They were addressed to the track.'] : cup === 'final' ? ['The final. Sign here. And here. And this one is for your ship, it should have its own.', 'She has won it thirty-one times. We only bought the one engraving plate.'] : ['Race office. If you are here to complain, the queue starts in the next system.', 'Sign here to race. Sign here to say you were told. Do not read the second one.', 'Prudence Quill, race secretary. I do the forms. The forms do the rest.'];
+    const hello = this.champ ? ['Good morning, champion. I have had to order new stationery.', 'The champion. Do sit. Not on the cup.', 'Dame Cressida sent flowers. They were addressed to the track.'] : cup === 'final' ? ['The final. Sign here. And here. And this one is for your ship, it should have its own.', 'She has won it thirty-one times. We only bought the one engraving plate.'] : ['Race office. If you are here to complain, the queue starts in the next system.', 'Sign here to race. Sign here to say you were told. Do not read the second one.', 'Prudence Quill, race secretary. I do the forms. The forms do the rest.'];
     const n = THROUGH[cup], go = (k: Kind) => { c.talk.close(); this.begin(k); };
     c.talk.open({ name: 'Prudence Quill', title: 'Race secretary', css: '#ff9fc6', radio: true, line: line ?? hello[this.lineNo++ % hello.length]!, options: [
       { label: cup === 'open' ? 'Race' : cup === 'final' ? 'Race in the final' : `Race in the ${cup === 'heat1' ? 'first' : 'second'} heat`, note: `${LAPS[cup]} laps. ${n === 1 ? 'Win, and the cup is yours' : n ? `The first ${n === 4 ? 'four' : 'three'} go through` : 'For money and for spite'}`, pick: () => go(cup) },
@@ -112,10 +113,10 @@ class Prix implements Wonder {
     if (this.stage.key !== want) { const n = this.next?.key === want ? this.next : k === 'final' ? this.finalStage() : new Stage(c.world, c.at, this.theme, this.theme, c.spot.seed, trimOf(f.perf)); if (this.next && this.next !== n) this.next.dispose(); this.next = n; if (!n.done) { this.wait = k; c.say('The track is being opened', 'The race starts in a few seconds'); return; } this.swap(n); }
     const T = this.stage.track, R = (this.race = new Race(T, LAPS[k])); this.kind = k; this.wait = null; R.sow((c.time * 1000) | 0); R.items = k !== 'solo'; R.level = (k === 'heat1' ? 0.955 : k === 'heat2' ? 0.972 : k === 'open' ? 0.985 : 0.985) - 0.013 * Math.min(4, this.mercy);
     const me = (this.me = R.add('me', true, trimOf(f.perf), { skill: 0, temper: 0, wander: 0, flair: 0.6, block: 0, slips: 0, want: 0 })), line: Racer[] = [];
-    if (k !== 'solo') { const o = k === 'final' ? ['ottoline', 'hush', 'vesper', 'notice', 'gus', 'abernathy', 'nan'] : ['vesper', 'ottoline', 'nan', 'hush', 'abernathy', 'notice', 'gus']; for (const id of o as RivalId[]) { const r = RIVAL[id], g = this.grudge(id); line.push(R.add(id, false, r.trim, { ...r.man, temper: Math.min(1, r.man.temper + 0.09 * g.n), want: r.man.want + (k === 'final' && id === 'ottoline' ? 0.6 : 0) })); } } line.splice(k === 'final' ? 3 : 5, 0, me); R.grid(line);
+    if (k !== 'solo') { const o = k === 'final' ? ['cressida', 'hush', 'vesper', 'notice', 'gus', 'abernathy', 'nan'] : ['vesper', 'cressida', 'nan', 'hush', 'abernathy', 'notice', 'gus']; for (const id of o as RivalId[]) { const r = RIVAL[id], g = this.grudge(id); line.push(R.add(id, false, r.trim, { ...r.man, temper: Math.min(1, r.man.temper + 0.09 * g.n), want: r.man.want + (k === 'final' && id === 'cressida' ? 0.6 : 0) })); } } line.splice(k === 'final' ? 3 : 5, 0, me); R.grid(line);
     c.doneHere('raced'); this.phase = k === 'solo' ? 'count' : 'intro'; this.t = 0; this.lamps = 0; this.keyT = 0; this.paid = false; this.photo = null; this.slow = 0; this.lap = 0; this.hoops = 0; this.quietT = 0; this.lull = 0; this.stamp = -9; this.speech = []; this.said.clear(); this.lineEnd = 0; this.scribe.reset(); this.bestLap = c.best(this.id('lap')); this.ghost = this.load(); this.cars.cut(); this.cam.on = false; this.cam.kick = 0;
-    this.old.pos.copy(f.pos); this.old.throttle = f.throttle; f.auto = false; f.tail = null; f.vel.set(0, 0, 0); this.carry(0); this.hud.clear(); this.hud.track(T); this.hud.show(true); this.hud.quiet(false); this.hud.told(this.phase === 'intro'); this.sound.song(k === 'final' ? 1 : 0); this.sound.heat = 0.1; c.audio.whoosh(0.6);
-    if (k === 'solo') return; this.after(0.3, () => this.box(k === 'final' ? 'final' : 'grid', {}, 6)); const who = line.filter((r) => !r.me).map((r) => r.id as RivalId), sore = who.filter((id) => this.grudge(id).n).sort((x, y) => this.grudge(y).n - this.grudge(x).n)[0]; this.after(4.2, () => (sore ? this.rival(sore, 'old', 6) : this.rival(k === 'final' ? 'ottoline' : who[Math.floor(Math.random() * who.length)]!, 'grid', 6)));
+    this.old.pos.copy(f.pos); this.old.throttle = f.throttle; f.auto = false; f.tail = null; f.vel.set(0, 0, 0); this.carry(0); this.hud.clear(); this.hud.track(T); this.hud.show(true); this.hud.legend([['W', 'Go'], ['S', 'Brake'], ['A D', 'Drift'], ...(k === 'solo' ? [] : [['Space', 'Use a pick-up'] as [string, string]]), ['L', 'Leave']]); this.hud.told(this.phase === 'intro', true); this.sound.song(k === 'final' ? 1 : 0); this.sound.heat = 0.1; c.audio.whoosh(0.6);
+    if (k === 'solo') return; this.after(0.3, () => this.box(k === 'final' ? 'final' : 'grid', {}, 6)); const who = line.filter((r) => !r.me).map((r) => r.id as RivalId), sore = who.filter((id) => this.grudge(id).n).sort((x, y) => this.grudge(y).n - this.grudge(x).n)[0]; this.after(4.2, () => (sore ? this.rival(sore, 'old', 6) : this.rival(k === 'final' ? 'cressida' : who[Math.floor(Math.random() * who.length)]!, 'grid', 6)));
   }
   private wait: Kind | null = null;
   private load(): Ghost | null { try { return Ghost.read(localStorage.getItem(`andromeda-prix-${this.id('g')}`)); } catch { return null; } }
@@ -134,7 +135,7 @@ class Prix implements Wonder {
     else if (!me.done) { if (me.man.skill === 0) { me.man.skill = 0.93; if (this.phase === 'race') this.box('aft', {}, 6); } }
     if (this.phase === 'count') {
       this.sound.crowd = 0.6; const n = Math.min(5, Math.floor(this.t / 0.75)); if (D.gas) this.keyT += dt; else this.keyT = 0; if (n > this.lamps && n < 5) { this.lamps = n; this.sound.lamp(n); if (n >= 2) this.hud.number(`${5 - n}`, n === 2 ? 'Hold W on 1 for a flying start' : ''); }
-      S.set.lights = this.lamps; if (this.t >= 3.75) { S.set.go = 1; this.phase = 'race'; this.t = 0; R.rolling = true; this.sound.green(); this.hud.number('GO'); this.sound.heat = 0.5; if (this.keyT > 0.02 && this.keyT < 0.95) { me.push = 0.55; me.turbo = 1.3; me.v = 420; this.hud.note('Flying start', '#ffb03a'); this.sound.pad(); } else if (this.keyT >= 0.95) { me.v = 0; me.soupy = 0.5; this.hud.note('Too early: the engine has flooded'); } c.shake(0.7); if (this.kind !== 'solo') this.box('go', {}, 6); for (const r of R.all) if (!r.me && Math.random() < 0.4) { r.push = 0.4; r.turbo = 0.9; } }
+      S.set.lights = this.lamps; if (this.t >= 3.75) { S.set.go = 1; this.phase = 'race'; this.t = 0; R.rolling = true; this.sound.green(); this.hud.number('GO'); this.sound.heat = 0.5; if (this.keyT > 0.02 && this.keyT < 0.95) { me.push = 0.45; me.turbo = 1; me.v = 320; this.hud.note('Flying start', '#ffb03a'); this.sound.pad(); } else if (this.keyT >= 0.95) { me.v = 0; me.soupy = 0.5; this.hud.note('Too early: the engine has flooded'); } c.shake(0.7); if (this.kind !== 'solo') this.box('go', {}, 6); for (const r of R.all) if (!r.me && Math.random() < 0.65) { r.push = 0.42; r.turbo = 1; r.v = 280; } }
     }
     if (flash.t > 0 && this.phase === 'race' && !me.done) { me.push = 0.95; me.turbo = Math.max(me.turbo, 0.2); if (this.time - this.stamp > 12) { this.stamp = this.time; this.box('nitro', {}, 5); } }
     // Time runs slow when there is a finish worth seeing.
@@ -144,7 +145,7 @@ class Prix implements Wonder {
     if (this.kind === 'solo' && this.ghost && this.phase === 'race') this.ghost.at(R.t - me.mark, this.gp);
     // How it sounds.
     const s = T.wrap(me.d), start = Math.min(s, T.L - s), mid = Math.abs(T.ahead(s, S.set.middle)), stand_ = Math.max(1 - start / 1700, 1 - mid / 1100, 0); this.sound.crowd += ((this.phase === 'race' ? 0.12 + 0.75 * stand_ : this.sound.crowd) - this.sound.crowd) * damp(3, dt); this.sound.slide += ((me.drift ? 0.5 + 0.17 * me.charge : 0) - this.sound.slide) * damp(12, dt); this.sound.scrape = me.scrape * 0.7; this.sound.wind = clamp((me.v - 500) / 1900, 0, 1); S.show!.cheer = me.done ? 1 : 0.35 + 0.5 * stand_; S.show!.rush = clamp((me.v - 650) / 1500, 0, 1);
-    if (this.phase === 'race') this.sound.heat = clamp(0.45 + 0.2 * (me.lap / R.laps) + (me.place <= 3 ? 0.15 : 0) + (me.lap === R.laps - 1 ? 0.25 : 0), 0, 1); if (S.set.go && this.t > 5) S.set.go = 0; if (S.set.go) S.set.lights = -1; if ((this.quietT += dt) > 24) this.hud.quiet(true);
+    if (this.phase === 'race') this.sound.heat = clamp(0.45 + 0.2 * (me.lap / R.laps) + (me.place <= 3 ? 0.15 : 0) + (me.lap === R.laps - 1 ? 0.25 : 0), 0, 1); if (S.set.go && this.t > 5) S.set.go = 0; if (S.set.go) S.set.lights = -1; if (this.phase === 'race' && (this.quietT += dt) > (c.has('heat1') ? 5 : 22) && this.quietT < 90) { this.quietT = 99; this.hud.legend(null); }
     const lv = me.drift ? (me.charge > 1.9 ? 3 : me.charge > 1.15 ? 2 : me.charge > 0.55 ? 1 : 0) : 0; if (lv > this.drifted) this.sound.step(lv); this.drifted = lv;
     if (this.phase === 'done') this.after_(dt, me, R);
   }
@@ -157,6 +158,7 @@ class Prix implements Wonder {
   // ------------------------------------------------------------ what happened, and what is said about it
 
   private hear(e: Ev, me: Racer) {
+    if (me.done && e.k !== 'finish') return;
     const w = e.who, mine = w === me, S = this.sound, c = this.c, to = e.to, near = clamp(1.1 - Math.abs(w.d - me.d) / 1400, 0, 1), A = { a: nameOf(w), b: to ? nameOf(to) : '', n: ORDINAL[me.place - 1] ?? '' }, other = to && !to.me ? (to.id as RivalId) : null, them = !mine ? (w.id as RivalId) : null; if (this.kind === 'solo' && !mine) return;
     switch (e.k) {
       case 'pass': if (mine) { S.step(1); if (e.n === 1) this.box('passLed', A, 5); else if (other && this.race.t > 5) this.box('pass', { ...A, n: ORDINAL[(e.n ?? 1) - 1]! }, 2); if (other && Math.random() < 0.4) this.rival(other, 'passed', 2); } else if (to === me && this.race.t > 5) { if (Math.random() < 0.55) this.rival(them!, 'passes', 2); else this.box('lost', { a: 'You', b: A.a, n: ORDINAL[me.place - 1] ?? '' }, 2); } else if (Math.random() < 0.05 && this.race.t > 12) this.box('theirpass', A, 0); break;
@@ -196,7 +198,7 @@ class Prix implements Wonder {
 
   private flag(me: Racer) {
     const R = this.race, k = this.kind!, L = R.laps * this.stage.track.L; this.phase = 'done'; this.t = 0; this.cam.on = true; this.sound.shutter(); if (k === 'solo') { this.lapping(me, this.stage.track.L); return; }
-    const photo = R.all.map((r) => ({ r, dt: r.done ? r.done - me.done : (L - r.d) / Math.max(400, r.v) })).filter((q) => Math.abs(q.dt) < 0.24); this.photo = photo.length > 1 ? photo : null; this.stage.show!.cheer = 1; const won = me.place === 1; this.sound.tada(won); this.hud.number(ORDINAL[me.place - 1]!, me.place === 1 ? 'You have won' : ''); this.fireLine(won ? 6 : 3); if (won) this.salute(18);
+    const photo = R.all.map((r) => ({ r, dt: r.done ? r.done - me.done : (L - r.d) / Math.max(400, r.v) })).filter((q) => Math.abs(q.dt) < 0.24); this.photo = photo.length > 1 ? photo : null; this.stage.show!.cheer = 1; const won = me.place === 1; this.sound.tada(won); this.hud.hush(); this.hud.number(ORDINAL[me.place - 1]!, me.place === 1 ? 'You have won' : ''); this.fireLine(won ? 6 : 3); if (won) this.salute(18);
     if (k === 'final' && won) { this.box('champion', {}, 9); } else this.box(won ? 'win' : me.place <= 3 ? 'podium' : 'lose', {}, 8);
   }
   private after_(dt: number, me: Racer, R: Race) {
@@ -207,7 +209,7 @@ class Prix implements Wonder {
     const prize = P[at - 1] ?? 0; if (prize) c.pay(prize, `${NAME[k]}: ${ORDINAL[at - 1]!.toLowerCase()} place`); const bet = this.bet; this.bet = null; if (bet && at === 1) c.pay(bet.pays, 'Your bet on yourself'); if (k !== 'open') { this.mercy = through ? Math.max(0, this.mercy - 1) : this.mercy + 1; c.setBest('mercy', this.mercy); } if (through && (k === 'heat1' || k === 'heat2')) c.done(k); const b0 = c.best('place'); if (at < (b0 ?? 9)) c.setBest('place', at);
     this.hud.result(NAME[k], k === 'final' && at === 1 ? 'The cup is yours' : n ? (through ? `You are through to the ${k === 'heat1' ? 'second heat' : 'final'}` : `Not through: ${n === 1 ? 'only the winner takes the cup' : `the first ${n === 4 ? 'four' : 'three'} go on`}. You can race again at once`) : `You came ${ORDINAL[at - 1]!.toLowerCase()}`, rows, this.photo);
     if (this.photo) this.sound.shutter(); if (!through) this.sound.sad(); const win = all[0]!.r; if (!win.me) this.after(1.2, () => this.rival(win.id as RivalId, 'wins', 7));
-    if (first) { this.cam.fov = 60; this.salute(30); c.finish(); this.stage.crown(true); ['ottoline', 'gus', 'nan', 'vesper', 'notice', 'abernathy', 'hush'].forEach((id, i) => this.after(2 + i * 6.2, () => this.rival(id as RivalId, 'done', 9))); this.after(17, () => this.ask()); return; }
+    if (first) { this.cam.fov = 60; this.salute(30); c.finish(); this.stage.crown(true); ['cressida', 'gus', 'nan', 'vesper', 'notice', 'abernathy', 'hush'].forEach((id, i) => this.after(2 + i * 6.2, () => this.rival(id as RivalId, 'done', 9))); this.after(17, () => this.ask()); return; }
     this.after(k === 'final' || this.photo ? 4 : 3, () => this.ask(bet ? (at === 1 ? 'Here are your winnings. Miss Ledger counted them twice, slowly.' : 'Miss Ledger thanks you for your contribution.') : undefined));
   }
   private ask(line?: string) {
@@ -225,7 +227,13 @@ class Prix implements Wonder {
     const f = this.c.flight, r = this.me!; this.pose(r, a, f.quat); a.add(this.c.at); if (dt > 0 && Number.isFinite(this.old.pos.x)) f.vel.copy(a).sub(f.pos).divideScalar(dt).clampLength(0, 3000); else f.vel.set(0, 0, 0); f.pos.copy(a); this.old.pos.copy(a);
     f.throttle = this.phase === 'race' || this.phase === 'done' ? (r.in.gas ? 1 : 0.35) : 0.15; const hot = r.burning || r.push > 0.1 || r.wind > 0 ? 1 : 0; f.boost += (hot - f.boost) * damp(5, dt); f.shake *= Math.exp(-dt * 4);
   }
-  camera(pos: V3, quat: THREE.Quaternion, dt: number): number | null {
+  camera(pos: V3, quat: THREE.Quaternion, dt: number): number | null { const f = this.view(pos, quat, dt); if (f !== null) this.names(pos, quat, f); return f; }
+  /** Who that is in front. */
+  private names(pos: V3, quat: THREE.Quaternion, _fov: number) {
+    const me = this.me, on = this.phase === 'race' && !!me && !me.done && this.kind !== 'solo', cam = this.c.world.camera, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect; q1.copy(quat).invert();
+    for (let i = 0; i < 8; i++) { const p = this.poses[i]!; let k = 0, x = 0, y = 0; if (on && p.on && p.r && !p.r.me) { const g = p.r.d - me!.d; if (g > 25 && g < 1100) { a.copy(p.p).addScaledVector(this.cam.up, 15).add(this.c.at).sub(pos).applyQuaternion(q1); if (a.z < -5) { x = a.x / -a.z / tx; y = a.y / -a.z / ty; if (Math.abs(x) < 0.95 && Math.abs(y) < 0.9) k = smoothstep(1100, 800, g) * smoothstep(25, 60, g); } } } this.hud.tag(i, k, x, y, k ? p.r : null); }
+  }
+  private view(pos: V3, quat: THREE.Quaternion, dt: number): number | null {
     if (!this.racing || !this.me) return null; const C = this.cam, me = this.me, T = this.stage.track, at = this.c.at, f = this.c.flight, inside = pos.distanceTo(f.pos) < f.perf.radius * 1.1 + 4, big = f.perf.radius, S = this.stage;
     if (this.phase === 'intro') {
       const t = this.t, u = t / 7.6; let s, x, y; if (u < 0.45) { const k = smoothstep(0, 0.45, u); s = lerp(620, 190, k); x = lerp(170, -40, k); y = lerp(330, 92, k); S.spot(lerp(200, -60, k), lerp(-160, 0, k), lerp(230, 30, k), b); } else { const k = (u - 0.45) / 0.55; s = lerp(-30, -me.d < 0 ? -60 : me.d - 60, k * k * (3 - 2 * k)); s = lerp(40, me.d - 70, k * k * (3 - 2 * k)); x = lerp(105, me.x + 12, k); y = lerp(16, 30, k); S.spot(s - lerp(120, -260, smoothstep(0.35, 1, k)), lerp(0, me.x, k), 14, b); }
@@ -253,7 +261,7 @@ class Prix implements Wonder {
 
   gap(p: V3) {
     if (this.racing || !this.stage.done) return Infinity; const S = this.stage.set, M = this.stage.track.moon, x = p.x - this.c.at.x, y = p.y - this.c.at.y, z = p.z - this.c.at.z; let g = Infinity; for (const l of S.lumps) g = Math.min(g, Math.hypot(l.x - x, l.y - y, l.z - z) - l.r);
-    if (M) { const dx = x - M.c[0], dy = y - M.c[1], dz = z - M.c[2], l = Math.hypot(dx, dy, dz) || 1, h = l - S.ground(dx / l, dy / l, dz / l); if (h < g) { const ax = M.b[0] - M.a[0], ay = M.b[1] - M.a[1], az = M.b[2] - M.a[2], t = clamp(((x - M.a[0]) * ax + (y - M.a[1]) * ay + (z - M.a[2]) * az) / (ax * ax + ay * ay + az * az), 0, 1), in_ = 186 - Math.hypot(x - M.a[0] - ax * t, y - M.a[1] - ay * t, z - M.a[2] - az * t); g = Math.min(g, Math.max(h, in_)); } } return g;
+    if (M) { const dx = x - M.c[0], dy = y - M.c[1], dz = z - M.c[2], l = Math.hypot(dx, dy, dz) || 1, h = l - S.ground(dx / l, dy / l, dz / l); if (h < g) g = Math.min(g, Math.max(h, 186 - this.stage.track.bore(x, y, z))); } return g;
   }
   limit() { return this.racing ? Infinity : 900; }
   dispose() { this.phase = 'idle'; this.hud.dispose(); this.sound.dispose(); this.cars.dispose(); this.stage.dispose(); this.next?.dispose(); this.solid.removeFromParent(); this.glow.removeFromParent(); if (this.ghostMesh) { this.ghostMesh.geometry.dispose(); (this.ghostMesh.material as THREE.Material).dispose(); } if (this.c.talk.isOpen) this.c.talk.close(); }

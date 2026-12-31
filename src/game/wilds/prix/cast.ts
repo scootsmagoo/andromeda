@@ -2,7 +2,7 @@ import type { Rgb } from '../../../core/math';
 import type { Manner, Trim } from './sim';
 
 /** The seven people the player has to beat, and what they have to say about it. */
-export type RivalId = 'ottoline' | 'gus' | 'abernathy' | 'notice' | 'hush' | 'vesper' | 'nan';
+export type RivalId = 'cressida' | 'gus' | 'abernathy' | 'notice' | 'hush' | 'vesper' | 'nan';
 /** Moments somebody might open their mouth at. `old` ones know what the player did to them, and where: {at}. */
 export type Cue = 'grid' | 'old' | 'rams' | 'rammed' | 'passes' | 'passed' | 'hits' | 'hit' | 'wins' | 'loses' | 'last' | 'swap' | 'done';
 export interface Rival {
@@ -15,7 +15,7 @@ const css = (c: Rgb) => `rgb(${c.map((v) => Math.round(255 * Math.min(1, v) ** 0
 const rival = (r: Omit<Rival, 'css'>): Rival => ({ ...r, css: css(r.paint.glow) });
 
 export const RIVALS: readonly Rival[] = [
-  rival({ id: 'ottoline', name: 'Dame Ottoline Vane', short: 'Vane', ship: 'The Long Goodbye', paint: { a: [0.72, 0.7, 0.64], b: [0.6, 0.38, 0.1], c: [0.08, 0.07, 0.09], glow: [1, 0.78, 0.36] },
+  rival({ id: 'cressida', name: 'Dame Cressida Thrale', short: 'Thrale', ship: 'The Long Goodbye', paint: { a: [0.72, 0.7, 0.64], b: [0.6, 0.38, 0.1], c: [0.08, 0.07, 0.09], glow: [1, 0.78, 0.36] },
     about: 'Champion for thirty-one years. She has never hit anyone. She says it would be like hitting the furniture.',
     trim: { top: 1.02, pull: 1.1, grip: 1.1, mass: 1, half: 9, len: 30 }, man: { skill: 1.02, temper: 0, wander: 0.02, flair: 0.9, block: 0.1, slips: 0.2, want: 2.2 }, voice: { hz: 300, type: 'triangle', pace: 0.13, sway: 0.18 },
     says: {
@@ -107,7 +107,7 @@ export const BOX: Record<Beat, readonly Line[]> = {
   hello: [['P', 'And there’s a stranger on the approach! Come in, come in, we have a spare number and no questions!'], ['L', 'We have one question. It is about next of kin. It’s on the back of the form.']],
   back: [['P', 'They’re back! Ladies, gentlemen and others, they are back!'], ['L', 'They are. I had them down for more sense.']],
   grid: [['P', 'Eight ships, one road, and no two of them agree what it’s for!'], ['L', 'The road is a hundred and thirty paces wide. The first corner is not.'], ['P', 'Look at them. Shoulder to shoulder. You can smell the varnish.'], ['L', 'Weather today: none. It’s space.'], ['P', 'I’ve got goosebumps, Ledger. I’ve got goosebumps on the goosebumps.']],
-  final: [['P', 'The cup final! Thirty-one years I’ve been saying "Vane wins" and I have not once had to look up!'], ['L', 'This track was voted against. By everyone. Including the track.']],
+  final: [['P', 'The cup final! Thirty-one years I’ve been saying "Thrale wins" and I have not once had to look up!'], ['L', 'This track was voted against. By everyone. Including the track.']],
   go: [['P', 'AND THEY’RE AWAY! Well, most of them! No, all of them!'], ['P', 'GO GO GO! I’m not supposed to say that! I’m impartial! GO!'], ['L', 'That is the start. I have a little button for it. I enjoy the button.']],
   pass: [['P', 'Past {b}! Did you see that? I didn’t, I was looking at the sandwiches!'], ['P', 'Up the inside of {b}, and {b} is NOT pleased!'], ['L', '{n} place. {b} has been informed.'], ['P', 'Round {b} like they were a roundabout!'], ['L', 'That is a clean pass. We don’t get many. I had to look up the form.'], ['P', 'Bye bye, {b}! Lovely having you!']],
   passLed: [['P', 'THEY LEAD! The new number LEADS! Somebody wake up the engraver!'], ['L', 'First place. I’ve sharpened the other pencil.'], ['P', 'In FRONT! With nobody ahead but the scenery!']],
@@ -139,7 +139,7 @@ export const BOX: Record<Beat, readonly Line[]> = {
   podium: [['P', 'On the podium! There’s a step for that! It’s a nice step!'], ['L', 'A respectable result. I’ll put a small tick.']],
   lose: [['P', 'Oh, hard luck! Give them a hand, everyone! Not that sort of hand!'], ['L', 'I’ve written it in pencil. We could always do it again.'], ['P', 'They’ll be back! They’ve got that look! It might be wind!']],
   dead: [['L', 'And they’re home. We were about to turn the lights off.']],
-  champion: [['P', 'THE CUP! VANE IS BEATEN! THIRTY-ONE YEARS! I DON’T HAVE ANY MORE WORDS! THAT WAS ALL OF THEM!'], ['L', 'Hector is crying. I am not crying. I am updating the figures with some water in my eyes.']],
+  champion: [['P', 'THE CUP! THRALE IS BEATEN! THIRTY-ONE YEARS! I DON’T HAVE ANY MORE WORDS! THAT WAS ALL OF THEM!'], ['L', 'Hector is crying. I am not crying. I am updating the figures with some water in my eyes.']],
   aft: [['P', 'They’ve… they’ve got up. They’ve left the seat. Is that allowed?'], ['L', 'Nobody has ever asked before. The ship seems to be managing.']],
   guns: [['L', 'Somebody is shooting. I’d remind drivers that the scenery is hired.']],
   record: [['P', 'That’s a RECORD! That’s the fastest lap they’ve ever done! I’ve got it framed already!'], ['L', 'A new best. I’ve crossed the old one out very gently.']],

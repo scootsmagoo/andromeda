@@ -76,7 +76,7 @@ export class Race {
     // Forward.
     const on = r.stun > 0 ? 0 : 1; r.burning = i.burn && r.fuel > 0.01 && on > 0 && i.gas; if (r.burning) r.fuel = Math.max(0, r.fuel - dt * 0.3);
     if (r.turbo <= 0) r.push = Math.max(0, r.push - dt * 1.4);
-    let k = 1 + r.push + (r.burning ? 0.42 : 0) + (r.wind > 0 ? 0.62 : 0) + 0.13 * r.slip; if (r.billed > 0) k *= 0.62; if (r.soupy > 0) k *= 0.8; if (r.anvil > 0) k *= 1.04; if (r.scrape > 0) k *= 0.84; if (r.drift) k *= 0.97;
+    let k = 1 + r.push + (r.burning ? 0.36 : 0) + (r.wind > 0 ? 0.5 : 0) + 0.13 * r.slip; if (r.billed > 0) k *= 0.62; if (r.soupy > 0) k *= 0.8; if (r.anvil > 0) k *= 1.04; if (r.scrape > 0) k *= 0.84; if (r.drift) k *= 0.97;
     const top = Math.min(MOST, FLAT * r.trim.top * r.band * k), goal = r.done ? FLAT * 0.62 : i.brake ? 260 : i.gas ? top : top * 0.5;
     r.v += (goal - r.v) * damp((goal > r.v ? 0.85 * r.trim.pull * (k > 1.2 ? 2.4 : 1) : i.brake ? 1.7 : 0.8), dt); if (r.stun > 0) r.v *= Math.exp(-dt * 0.9);
     // Across: the stick asks for a speed sideways, a bend throws everybody outward, and the road holds on to most of that.
@@ -86,7 +86,7 @@ export class Race {
     r.vx += (want * Math.sqrt(fast) * (0.6 + 0.4 * grip) - r.vx) * damp(4.6 * grip * (r.drift ? 0.72 : 1), dt); r.vx -= kr * r.v * r.v * (r.drift ? 0.15 : 0.27) * (r.anvil > 0 ? 0.6 : 1) * dt;
     if (r.soupy > 0) r.vx += Math.sin(this.t * 7 + r.x) * 900 * dt;
     r.x += r.vx * dt;
-    if (r.drift) { const work = clamp(Math.abs(kr) * 1500 * (kr * r.drift > 0 ? 1 : 0.2), 0, 1); r.charge = Math.min(3, r.charge + dt * (0.62 + 0.75 * work)); }
+    if (r.drift) { const work = clamp(Math.abs(kr) * 1500 * (kr * r.drift > 0 ? 1 : 0.2), 0, 1); r.charge = Math.min(3, r.charge + dt * (0.42 + 0.75 * work)); }
     // Up and down: it settles close to the road by itself.
     r.vy += (clamp(i.lift, -1, 1) * 190 - (r.y - 14) * (Math.abs(i.lift) > 0.12 ? 0 : 1.1) - r.vy) * damp(5, dt); r.y += r.vy * dt; if (r.y < 9) { r.y = 9; r.vy = Math.abs(r.vy) * 0.2; } else if (r.y > HIGH) { r.y = HIGH; r.vy = Math.min(0, r.vy); }
     // Walls.
@@ -103,13 +103,13 @@ export class Race {
   /** Letting go of a drift: the longer it was held, the harder it throws you out of it. */
   private release(r: Racer, clean: boolean) {
     const c = r.charge; r.drift = 0; r.charge = 0; if (!clean || c < 0.55) return;
-    const lv = c > 1.9 ? 3 : c > 1.15 ? 2 : 1; this.kick(r, [0.26, 0.36, 0.48][lv - 1]!, [0.55, 0.95, 1.5][lv - 1]!); r.fuel = Math.min(1, r.fuel + 0.06 * lv); this.say({ k: 'drift', who: r, n: lv });
+    const lv = c > 1.9 ? 3 : c > 1.15 ? 2 : 1; this.kick(r, [0.2, 0.28, 0.38][lv - 1]!, [0.5, 0.85, 1.25][lv - 1]!); r.fuel = Math.min(1, r.fuel + 0.035 * lv); this.say({ k: 'drift', who: r, n: lv });
   }
   private kick(r: Racer, push: number, secs: number) { r.push = Math.max(r.push, push); r.turbo = Math.max(r.turbo, secs); }
   /** Everything lying about between where it was and where it is. */
   private gather(r: Racer, was: number, s: number, z: number) {
     const T = this.track, L = T.L, over = (at: number) => { let k = at - s; if (k < 0) k += L; return k >= 0 && k < r.d - was; };
-    for (const p of T.pads) if (over(p.s) && Math.abs(p.x - r.x) < 34 + r.trim.half && r.y < 46) { this.kick(r, 0.46, 1.15); this.say({ k: 'pad', who: r }); }
+    for (const p of T.pads) if (over(p.s) && Math.abs(p.x - r.x) < 34 + r.trim.half && r.y < 46) { this.kick(r, 0.4, 1); this.say({ k: 'pad', who: r }); }
     for (const h of T.hoops) if (over(h.s) && Math.hypot(h.x - r.x, h.y - r.y) < 34) { this.kick(r, 0.2, 0.35); r.fuel = Math.min(1, r.fuel + 0.11); this.say({ k: 'hoop', who: r }); }
     if (this.items) for (let i = 0; i < T.crates.length; i++) { const c = T.crates[i]!; if (!r.item && !r.done && over(c.s) && Math.abs(c.x - r.x) < 24 + r.trim.half && r.y < 58 && this.t - this.taken[i]! > 2.2) { this.taken[i] = this.t; r.item = this.deal(r); r.hold = 0; this.say({ k: 'crate', who: r, item: r.item }); } }
     if (this.hazards) for (const h of T.hazards) if (over(h.s) && r.y < h.top) {
@@ -182,7 +182,7 @@ export class Race {
   private think(r: Racer, me: Racer | null, dt: number) {
     const T = this.track, i = r.in, m = r.man, s = T.wrap(r.d); if (!this.rolling) return;
     // Nobody is dragged along behind the player: each has a place it wants to be, and may be only so much better or worse than itself.
-    if (me && me !== r) { const g = (me.d - r.d) / FLAT + m.want, k = clamp(g * 0.024, -0.085, 0.1); r.band += (m.skill * this.level * (1 + k) - r.band) * damp(0.7, dt); } else if (!me) r.band = m.skill * this.level;
+    if (me && me !== r) { const g = (me.d - r.d) / FLAT + m.want, k = clamp(g * 0.03, -0.085, 0.13); r.band += (m.skill * this.level * (1 + k) - r.band) * damp(0.7, dt); } else if (!me) r.band = m.skill * this.level;
     const look = r.v * 0.75, kr = T.num(T.kr, s + look), W = T.num(T.w, s + look) - r.trim.half - 8;
     let x = clamp(kr * 1300, -1, 1) * W * 0.6 + Math.sin(this.t * (0.3 + m.wander) + r.trim.mass * 9) * W * (0.12 + 0.4 * m.wander), up = 0;
     if ((r.think -= dt) < 0) { r.think = 0.5 + this.rnd(); r.aim = 999; const go = (at: number, px: number, far: number) => { const g = T.ahead(s, at); return g > 90 && g < far && Math.abs(px - x) < W * 0.85; };

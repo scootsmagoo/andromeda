@@ -117,9 +117,9 @@ export class Road {
     return this.keep(new THREE.ShaderMaterial({ ...OVER, uniforms: { ...this.world.pipe.depthUniforms, uT: this.time, uNear: this.near, uPower: this.power }, vertexShader: 'attribute vec3 aC; attribute vec4 aS; varying vec3 vC, vP; varying vec4 vS; varying float vZ; void main() { vC = aC; vS = aS; vP = position; vec4 v = modelViewMatrix * vec4(position, 1.0); vZ = -v.z; gl_Position = projectionMatrix * v; }',
       fragmentShader: `varying vec3 vC, vP; varying vec4 vS; varying float vZ; uniform vec2 uRes; uniform float uT, uPower; uniform vec4 uNear[8];\n${DEPTH_GLSL}\nvoid main() { if (vZ > 6000.0 || vS.z < 0.01) discard; ${HID}
         float h = vS.x, y = h * 44.0, s = vS.y, px = max(fwidth(s), 1e-3); vec2 q = vec2(s / 22.0, y / 11.0); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = abs(fract(q) - 0.5); float cell = smoothstep(0.42, 0.5, max(f.x, f.y)) * clamp(10.0 / px, 0.0, 1.0);
-        float hot = 0.0; for (int i = 0; i < 8; i++) { float d = distance(vP, uNear[i].xyz); hot += uNear[i].w * exp(-d * d / 2600.0); }
+        float hot = 0.0; for (int i = 0; i < 8; i++) { float d = distance(vP, uNear[i].xyz); hot += uNear[i].w * exp(-d * d / 1500.0); }
         float up = pow(1.0 - h, 2.2), slat = smoothstep(0.03, 0.0, abs(fract(s / 240.0) - 0.5)) * clamp(24.0 / px, 0.0, 1.0);
-        gl_FragColor = vec4(vC * (up * (0.035 + 0.05 * cell + 0.5 * slat) + hot * (0.35 + 1.6 * cell) * (1.0 - h * 0.6)) * uPower * smoothstep(6000.0, 3000.0, vZ), 0.0); }` }));
+        gl_FragColor = vec4(vC * (up * (0.035 + 0.05 * cell + 0.5 * slat) + hot * (0.05 + 0.6 * cell) * (1.0 - h * 0.6)) * uPower * smoothstep(6000.0, 3000.0, vZ), 0.0); }` }));
   }
   /** Pads, hoops, crates. */
   private *things(): Generator<void> {

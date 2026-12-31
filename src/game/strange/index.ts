@@ -5,7 +5,8 @@ import { STRANGE_BY, strangeAt, strangeKey, type StrangeDef, type StrangeId, typ
 import type { StarRef } from '../../universe/types';
 import type { Act, Ctx, Sight } from '../field';
 import type { Mark } from '../flight';
-import type { Quarry } from '../munitions';
+import { GroundArena } from '../firefight';
+import type { Quarry, Target } from '../munitions';
 import type { Outside, Realm, Strange, StrangeCtx } from './kit';
 
 type V3 = THREE.Vector3;
@@ -131,11 +132,13 @@ export class Strangeness {
   gap(p: V3) { return this.near?.outside?.gap?.(p) ?? null; }
   far() { if (this.inside) { this.called = true; this.shut(); } this.near?.outside?.dispose(); this.near = null; this.called = false; }
 
-  /** Shots in there find whatever the realm says can be hit. */
+  /** Shots in there find whatever the realm says can be hit. A fight keeps its own axes, round wherever the gun was drawn, so it all goes through those. */
   readonly quarry: Quarry = {
-    line: (from, dir, max) => this.inside?.quarry?.line(from, dir, max) ?? null,
-    near: (at, r, out) => this.inside?.quarry?.near(at, r, out),
-    noise: (at, loud) => this.inside?.quarry?.noise?.(at, loud),
+    line: (from, dir, max) => { const q = this.inside?.quarry, A = this.arena; if (!q) return null; if (!A) return q.line(from, dir, max); const h = q.line(A.outTo(from, V()), A.outDir(dir, V()), max); return h && { ...h, t: this.turned(h.t, A) }; },
+    near: (at, r, out) => { const q = this.inside?.quarry, A = this.arena; if (!q) return; if (!A) return q.near(at, r, out); const got: Target[] = []; q.near(A.outTo(at, V()), r, got); for (const t of got) out.push(this.turned(t, A)); },
+    noise: (at, loud) => { const A = this.arena; this.inside?.quarry?.noise?.(A ? A.outTo(at, V()) : at, loud); },
   };
+  private get arena(): GroundArena | null { const f = this.base.armed.fight?.frame; return f instanceof GroundArena ? f : null; }
+  private turned(t: Target, A: GroundArena): Target { return { key: t.key, mid: A.inTo(t.mid, V()), r: t.r, dead: t.dead, foe: t.foe, soul: t.soul, meek: t.meek, blow: (x) => t.blow({ ...x, at: A.outTo(x.at, V()), dir: A.outDir(x.dir, V()) }) }; }
 }
 export { STRANGE_BY };

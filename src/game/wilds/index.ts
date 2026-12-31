@@ -44,6 +44,8 @@ export class Wilds {
   open(id: WildId) { return id !== 'eater' || this.over() >= 6 || this.has('eater', 'called'); }
   over() { return WILD.filter((d) => d.id !== 'eater' && this.has(d.id, 'over')).length; }
   get marks(): Mark[] { return this.spots.map((s) => s.mark); }
+  /** Those worth pointing at: not the middle of a world the player is already inside of. */
+  get shown(): Mark[] { const l = this.in; return l?.thing?.floor ? this.marks.filter((m) => m !== l.mark) : this.marks; }
   has(id: WildId, what: string) { return !!this.on.save()[id]?.includes(what); }
   done(id: WildId, what: string) { const s = this.on.save(); if (this.has(id, what)) return; (s[id] ??= []).push(what); this.on.stored(); }
   undo(id: WildId, what: string) { const l = this.on.save()[id], i = l?.indexOf(what) ?? -1; if (i >= 0) { l!.splice(i, 1); this.on.stored(); } }

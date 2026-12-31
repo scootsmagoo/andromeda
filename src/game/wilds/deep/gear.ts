@@ -21,7 +21,7 @@ const gear: Gear = {
         if (hiding()) vel.lerp(f.vel, 1 - Math.exp(-dt * 1.4)); else vel.multiplyScalar(Math.exp(-dt * 0.8)); bank.at.addScaledVector(vel, dt); a.copy(f.pos).sub(bank.at); const d = a.length(), most = bank.size * 0.42; if (hiding() && d > most) bank.at.addScaledVector(a, (d - most) / d);
         bank.ship.copy(f.pos); bank.size = WIDE * (0.16 + 0.84 * smoothstep(-0.1, 1.5, t)) * (1 + 0.2 * smoothstep(FOR, FOR + FADE, t)); bank.k = smoothstep(0, 0.35, t) * smoothstep(FOR + FADE, FOR, t); bank.flash = Math.max(0, bank.flash - dt * 4);
         // Anything that was following the ship by its warmth has a great deal of warm cloud to choose from.
-        decoy -= dt; if (hiding() && decoy < 0) { decoy = 0.55; b.set(Math.random() - 0.5, Math.random() - 0.5, 1).applyQuaternion(f.quat).normalize(); if (c.foes.length) c.ord.flare(c.me, b, 1); }
+        decoy -= dt; if (hiding() && decoy < 0) { decoy = 1.3; b.set(Math.random() - 0.5, -1, 0.3).applyQuaternion(f.quat).normalize(); if (c.foes.length) c.ord.flare(c.me, b, 1); }
         return t < FOR + FADE;
       },
       /** What was aimed at it, or let fly by guess. */ ward: () => (hiding() && t > 0.4 ? 0.12 : 1),

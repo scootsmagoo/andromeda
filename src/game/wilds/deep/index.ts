@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../../../core/math';
+import { spend } from '../../../core/spare';
 import { Floating } from '../../../render/stationkit';
 import { Bells, Drift, Glows } from '../../../render/wilds/deep-glow';
 import { Life } from '../../../render/wilds/deep-life';
@@ -27,7 +28,7 @@ export class Deep implements Wonder {
   readonly plan: DeepPlan; readonly site: Site; readonly sky: DeepSky; readonly voice: Voice; readonly weather: Weather; readonly gauge = new Gauge(64); readonly beads: Beads;
   /** The ship, round the eye: where, how fast, which way it looks. */ readonly me = V(); readonly vel = V(); readonly nose = V(0, 0, -1); readonly turn = new THREE.Quaternion(); alt = 1e6;
   town!: Town; cable!: Cable; life!: Life; titan!: Titan; story!: Story; glows!: Glows; private bells!: Bells; private drift!: Drift; private rocks!: Rocks; private lumps!: Crowd; private lumpM!: THREE.ShaderMaterial;
-  readonly pockets: { at: V3; r: number }[]; private shared!: SkinShared; private solid: Floating; private light: Floating; private jobs: (() => void)[]; private air: { r: V3; m: number };
+  readonly pockets: { at: V3; r: number }[]; private shared!: SkinShared; private solid: Floating; private light: Floating; private jobs: (() => void | Generator<void>)[]; private job: Generator<void> | null = null; private air: { r: V3; m: number };
   /** How tired the hull is, 0 to 1, and how long it has been past bearing. */ tired = 0; private past = 0; /** Why it is resting. */ rest: 'bell' | 'breath' | 'jet' | null = null;
   /** In the pipe of the jet: how far off the middle of it, or null; how far round; and the lap being flown. */ pipe: number | null = null; round = 0; private lap = { on: false, sum: 0, t: 0, was: 0 };
   braced: boolean; private told = 0; private creak = 3; private deepest = 0;
@@ -41,9 +42,10 @@ export class Deep implements Wonder {
     // A piece a frame: the giant is still a disc in the window when the last of it is done.
     const few = w.tier === 'least' || w.tier === 'low', P = this.plan, haze = { value: 1e-5 };
     this.jobs = [
-      () => { this.shared = skinShared(this.sky, w.tex.volume, P.heat, P.spark); this.town = new Town(this.shared, P); this.solid.add(this.town.group); },
+      () => { this.shared = skinShared(this.sky, w.tex.volume, P.heat, P.spark); this.town = new Town(); this.solid.add(this.town.group); return this.town.make(this.shared, P); },
       () => { this.cable = new Cable(this.shared); this.life = new Life(this.shared, P, few); this.solid.add(this.cable.mesh, this.life.group); this.life.onCall = (what, p) => { const n = clamp(1.2 - p.distanceTo(this.me) / 1200, 0, 1); if (what === 'join') { this.voice.flock(); if (!c.has('flock')) { c.done('flock'); c.say('The rays are flying with you', 'You go faster while they do.'); } } else this.voice[what === 'puff' ? 'puff' : 'coo'](n, 1); }; },
-      () => { this.titan = new Titan(this.shared, P, few); this.solid.add(this.titan.group, this.titan.chains, this.titan.bell); },
+      () => { this.titan = new Titan(); return this.titan.build(this.shared, P, few); },
+      () => { this.solid.add(this.titan.group, this.titan.chains, this.titan.bell); },
       () => {
         this.haze = haze; this.glows = new Glows(w, haze, 900); this.drift = new Drift(w, this.sky); this.bells = new Bells(w, haze, bellPlaces(c.spot.seed), new THREE.Color(...P.lamp)); this.light.add(this.glows.mesh, this.drift.mesh, this.bells.mesh);
         const m = new Mold(); m.paint(P.ice ? [0.5, 0.62, 0.7] : [0.3, 0.24, 0.22]).net(12, 8, (u, v, o) => { const an = u * 6.2832, h = Math.cos(v * Math.PI), r = Math.sin(v * Math.PI) * (1 + 0.22 * Math.sin(an * 3 + h * 4) + 0.12 * Math.sin(an * 5 - h * 7)); o.set(Math.cos(an) * r, h * (1 + 0.15 * Math.sin(an * 2)), -Math.sin(an) * r); }, undefined, true);
@@ -61,7 +63,9 @@ export class Deep implements Wonder {
     const ax = V().crossVectors(s, up); if (ax.lengthSq() < 1e-6) ax.set(0, 1, 0); up.copy(s).applyAxisAngle(ax.normalize(), want); this.site.seat(up, V().copy(s).negate());
     b.storm(V().copy(up).applyQuaternion(b.quat.clone().invert()), 0.075);
   }
-  get ready() { return !this.jobs.length; }
+  get ready() { return !this.jobs.length && !this.job; }
+  /** One small piece more of the building. True when there is none left. */
+  work() { if (this.job) { if (this.job.next().done) this.job = null; } else if (this.jobs.length) this.job = this.jobs.shift()!() || null; return this.ready; }
   /** Kilometres the hull is good for. */
   get rate() { return Math.round(rated(this.beads.cells, this.braced)); }
   get km() { return -this.alt / 1000; }
@@ -87,13 +91,13 @@ export class Deep implements Wonder {
     b.set(S * run - C * sx, sy, C * run + S * sx); this.way(b, b); return out.copy(b).sub(vel).multiplyScalar(2.6 * hold);
   }
   update(dt: number, c: WildCtx) {
-    if (this.jobs.length) { this.jobs.shift()!(); if (!this.jobs.length) this.site.local(c.here, this.me); }
+    if (!this.ready) { spend(2.5, () => this.work()); if (this.ready) this.site.local(c.here, this.me); }
     const S = this.site, B = S.body; S.local(c.here, this.me); this.alt = S.alt(c.here); this.vel.copy(c.flight.vel).applyQuaternion(S.inv); this.turn.copy(S.inv).multiply(c.flight.quat); this.nose.set(0, 0, -1).applyQuaternion(this.turn);
     this.sky.open = smoothstep(95e3, 40e3, this.alt); this.sky.mesh.visible = this.sky.open > 0.002;
     // The blue of the air goes as the clouds close over.
     const k = Math.max(1e-3, smoothstep(-17e3, -5e3, this.alt)); B.view.betaR.copy(this.air.r).multiplyScalar(k); B.view.betaM = this.air.m * k;
     const m = c.world.pipe.mute; if (this.alt < -4e3) m.add('shafts'); else m.delete('shafts');
-    if (this.jobs.length) return; const near = this.alt < 70e3; this.solid.visible = this.light.visible = near; if (!near) { this.gauge.set(false, 0, 0, 0, '', '', 0); this.voice.air(0, 300, 0, 0); return; }
+    if (!this.ready) return; const near = this.alt < 70e3; this.solid.visible = this.light.visible = near; if (!near) { this.gauge.set(false, 0, 0, 0, '', '', 0); this.voice.air(0, 300, 0, 0); return; }
     const t = c.time, me = this.me; S.local(c.world.camPos, cam); const sh = this.shared; sh.uTime!.value = t; (sh.uEyeAt!.value as V3).copy(me); (sh.uTorch!.value as V3).copy(this.nose); sh.uLamps!.value = smoothstep(-34e3, -42e3, this.alt);
     // Where the jet is from here.
     { const dx = me.x - JET.x, r = Math.hypot(dx, me.z), d = Math.hypot(r - JET.r, this.alt - JET.y); this.pipe = d < 5000 ? d : null; this.round = Math.atan2(me.z, -dx); if (this.round < -0.2) this.round += Math.PI * 2; }

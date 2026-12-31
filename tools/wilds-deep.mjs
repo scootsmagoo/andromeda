@@ -72,6 +72,7 @@ export default async (page, shot, base, [part = 'look', ...more]) => {
     },
     /** What it costs: milliseconds of script a step, triangles and draws, in each place. */
     async cost() {
+      await go('building', () => { const t0 = performance.now(), d = new W.constructor(WC), out = [F(performance.now() - t0, 1)]; let most = 0, sum = 0, n = 0; while (!d.ready) { const t = performance.now(); d.work(); const m = performance.now() - t; sum += m; most = Math.max(most, m); n++; } d.dispose(); return [out[0], { pieces: n, most: F(most, 1), sum: F(sum, 1) }]; });
       await go('steps', async () => { const out = {}; for (const [k, p, q] of [['town', [1500, -7e3, 2500], [0, -7600, 0]], ['jet', [0, -33e3, 100], [30, -33e3, 2000]], ['floor', [28e3, -54e3, 10e3], [29e3, -55e3, 12e3]]]) { put(p, q, 100); await run(1); const t = performance.now(); for (let i = 0; i < 300; i++) G.wild.update(1 / 60, false); const ms = (performance.now() - t) / 300; await see(); out[k] = { ms: F(ms, 3), tris: G.world.renderer.info.render.triangles, calls: G.world.renderer.info.render.calls }; } const own = {}; for (const r of [W.solid, W.light]) r.traverse((m) => { const g = m.geometry; if (g) own[`${m.id}`] = [Math.round((g.index?.count ?? 0) / 3), g.instanceCount === Infinity || g.instanceCount === undefined ? 1 : g.instanceCount]; }); return [out, own]; });
     },
   };

@@ -12,22 +12,22 @@ const TIMBER: Rgb = [0.2, 0.12, 0.07], IRON: Rgb = [0.09, 0.09, 0.1], WALLS: rea
 export interface Berg { at: V3; deck: number; bag: number; lift: number }
 /** The town that hangs in the eye: decks on ropes under striped gasbags, tied to one another so that nobody drifts off. */
 export class Town {
-  readonly group = new THREE.Group(); readonly bergs: Berg[] = []; private bin: { dispose(): void }[] = []; private fans: Crowd; private spin: { at: V3; r: number; q: THREE.Quaternion; w: number }[] = [];
+  readonly group = new THREE.Group(); readonly bergs: Berg[] = []; private bin: { dispose(): void }[] = []; private fans!: Crowd; private spin: { at: V3; r: number; q: THREE.Quaternion; w: number }[] = [];
   /** Under the middle, where the cable is let out, and where ships are talked to: town axes. */ readonly winch = V(0, -330, 0);
   readonly lamps: V3[] = [];
-  constructor(shared: SkinShared, plan: DeepPlan) {
+  *make(shared: SkinShared, plan: DeepPlan): Generator<void> {
     const r = new Rng(plan.seed ^ 0x70e7), B = this.bergs; B.push({ at: V(), deck: 250, bag: 300, lift: 560 });
     const n = r.int(5, 7), a0 = r.range(0, 6.28); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283 + r.range(-0.15, 0.15), d = r.range(660, 900), s = r.range(120, 185); B.push({ at: V(Math.cos(a) * d, r.range(-150, 230), Math.sin(a) * d), deck: s, bag: s * r.range(1.15, 1.35), lift: s * r.range(2.3, 2.9) }); }
-    const parts = [this.build(plan, r, 0), this.build(plan, r, 1)], mat = skin(shared, { paint: 'float k = textureLod(uVol, vM / 23.0, 0.0).g * 0.6 + textureLod(uVol, vM / 190.0, 0.0).r * 0.4; col *= 0.62 + 0.72 * k; wet = 0.12 * vThin;', both: true });
-    mat.uniforms.uHome!.value.makeTranslation(0, TOWN_Y, 0); this.bin.push(mat); for (const m of parts) { const g = m.done(); this.bin.push(g); this.group.add(new THREE.Mesh(g, mat)); }
+    const parts = [yield* this.build(plan, r, 0), yield* this.build(plan, r, 1)], mat = skin(shared, { paint: 'float k = textureLod(uVol, vM / 23.0, 0.0).g * 0.6 + textureLod(uVol, vM / 190.0, 0.0).r * 0.4; col *= 0.62 + 0.72 * k; wet = 0.12 * vThin;', both: true });
+    mat.uniforms.uHome!.value.makeTranslation(0, TOWN_Y, 0); this.bin.push(mat); for (const m of parts) { yield; const g = m.done(); this.bin.push(g); this.group.add(new THREE.Mesh(g, mat)); } yield;
     const f = new Mold(); f.paint([0.3, 0.2, 0.1]); for (let i = 0; i < 4; i++) f.at(0, 0, 0, () => f.net(1, 4, (u, v, o) => { o.set((v * 0.92 + 0.06), (u - 0.5) * 0.17 * (1 - v * 0.4), (u - 0.5) * 0.1); }), 0, 0, (i * Math.PI) / 2); f.paint(IRON).box(0.14, 0.14, 0.2);
     const fm = skin(shared, { many: true, both: true }); fm.uniforms.uHome!.value.makeTranslation(0, TOWN_Y, 0); this.bin.push(fm); this.fans = new Crowd(f, fm, this.spin.length); this.group.add(this.fans.mesh);
     this.group.position.y = TOWN_Y;
   }
-  private build(plan: DeepPlan, r: Rng, part: 0 | 1): Mold {
+  private *build(plan: DeepPlan, r: Rng, part: 0 | 1): Generator<void, Mold> {
     const m = new Mold();
-    this.bergs.forEach((b, k) => {
-      if ((k === 0 ? 0 : 1) !== part) return;
+    for (const [k, b] of this.bergs.entries()) {
+      if ((k === 0 ? 0 : 1) !== part) continue; yield;
       m.at(b.at.x, b.at.y, b.at.z, () => {
         // The bag: ribbed, striped, patched, with a crown on it and a skirt.
         const R = b.bag, H = b.lift, seg = 40, ribs = 10, own = k % 3 === 1 ? plan.bagTrim : plan.bag, other = k % 3 === 1 ? plan.bag : plan.bagTrim;
@@ -47,7 +47,7 @@ export class Town {
         for (let i = 0; i < (k ? 2 : 4); i++) { const a = (i / (k ? 2 : 4)) * 6.2832 + 0.6, p = V(b.at.x + Math.cos(a) * (D + 30), b.at.y - 24, b.at.z + Math.sin(a) * (D + 30)); m.paint(IRON).bar(V(Math.cos(a) * D * 0.7, -14, Math.sin(a) * D * 0.7), V(Math.cos(a) * (D + 24), -24, Math.sin(a) * (D + 24)), 3); this.spin.push({ at: p, r: k ? 34 : 52, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a + Math.PI / 2, 0)), w: r.range(1.6, 3) * (r.chance(0.5) ? 1 : -1) }); }
         for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.2832 + k; this.lamps.push(V(b.at.x + Math.cos(a) * D, b.at.y + 22, b.at.z + Math.sin(a) * D)); }
       });
-    });
+    }
     if (part === 1) this.bergs.forEach((b, k) => {
       if (!k) return; const hub = this.bergs[0]!, next = this.bergs[1 + (k % (this.bergs.length - 1))]!;
       for (const [o, wide] of [[hub, 7], [next, 3]] as const) {
@@ -86,7 +86,7 @@ export class Town {
     }
     return g;
   }
-  dispose() { for (const b of this.bin) b.dispose(); this.fans.dispose(); }
+  dispose() { for (const b of this.bin) b.dispose(); this.fans?.dispose(); }
 }
 
 /** Where the cable goes: straight down out of the winch, over into the jet, and round with it as far as it still reaches. `s` metres along. */

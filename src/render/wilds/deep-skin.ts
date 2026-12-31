@@ -19,13 +19,14 @@ export class Mold {
     this.c.push(this.col[0], this.col[1], this.col[2], this.glow); this.s.push(sway, this.beat, this.thin); return this.count - 1;
   }
   /** A net, `w` by `h`, the places by `f`; `g` may change the paint before each corner. */
-  net(w: number, h: number, f: (u: number, v: number, o: V3) => void, g?: (u: number, v: number) => void, flip = false) {
+  net(w: number, h: number, f: (u: number, v: number, o: V3) => void, g?: (u: number, v: number) => void, flip = false) { for (const _ of this.weave(w, h, f, g, flip)) void _; return this; }
+  /** The same a row at a time, for a large one. */
+  *weave(w: number, h: number, f: (u: number, v: number, o: V3) => void, g?: (u: number, v: number) => void, flip = false): Generator<void> {
     const at = this.count, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), e = 0.004;
-    for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) {
+    for (let j = 0; j <= h; j++) { for (let i = 0; i <= w; i++) {
       const u = i / w, v = j / h; f(u, v, q); f(u + e, v, a); f(u - e, v, b); f(u, v + e, c); f(u, v - e, d); a.sub(b); c.sub(d); a.cross(c); if (a.lengthSq() < 1e-9) a.set(0, 1, 0); if (flip) a.negate(); a.normalize(); g?.(u, v); this.vert(q.x, q.y, q.z, a.x, a.y, a.z);
-    }
+    } yield; }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = at + j * (w + 1) + i, k = o + w + 1; if (flip) this.i.push(o, k, o + 1, o + 1, k, k + 1); else this.i.push(o, o + 1, k, k, o + 1, k + 1); }
-    return this;
   }
   /** Turned on a wheel about +Y: `prof` is [radius, height] from the top down. */
   turned(prof: readonly (readonly [number, number])[], seg = 20, rib = 0, ribs = 0, g?: (a: number, k: number) => void) {

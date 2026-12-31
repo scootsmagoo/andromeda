@@ -59,6 +59,7 @@ export interface Wonder {
   /** The player is shut up inside it, however far from its middle that is: `within` is true, it is kept, and nothing outside is pointed out to them. */ readonly shut?: boolean;
   /** Nobody comes to rob the player just now, and no ordinary traffic is sent through. */ readonly calm?: boolean;
   /** The player has their hands full: nobody with a story to tell calls them up just now. */ readonly engaged?: boolean;
+  /** The keys mean something else just now: the guns are quiet, and sights, gauges and marks of the ship are put away. The prompts are only its own. */ readonly bare?: boolean;
   /** Nothing else may take the player away (pulse, landing, warp) and why. */ held?(): string | null;
   /** The player's ship is about to be lost, to anything at all. Return true if this has seen to it (put them somewhere, given them some hull), and it is not. */ spare?(): boolean;
   /** Words for the corner, under the name of the place. */ readonly sub?: string;

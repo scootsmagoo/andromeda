@@ -16,7 +16,8 @@ import { generateSystem } from '../universe/system';
 import type { Host } from './legion';
 import { DEATHSTAR, type Posse } from '../universe/deathstar';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
-import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
+import { battleAt, type WarSave } from '../universe/war';
+import { bountiesAt, type Bounty, type Front } from '../universe/trouble';
 import type { Losses } from '../universe/lost';
 import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
@@ -96,6 +97,8 @@ export interface Purse {
   rover?: RoverSave;
   /** Warrants out for the player, by town, and what an evidence locker has of theirs. Older games have none. */
   law?: LawSave;
+  /** Who has won what, and what the player had to do with it: see universe/war.ts. Older games are at peace until loaded. */
+  war?: WarSave;
   /** What has been typed into the console and left on. */
   cheats: CheatState;
 }
@@ -465,7 +468,7 @@ export class Dealings {
   /** Battles here and in the systems around. */
   fronts(): { front: Front; star: Neighbour['star']; ly: number }[] {
     if (!this.home) return [];
-    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = frontAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
+    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = battleAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
   }
   /** The battle already settled here. */
   over = '';

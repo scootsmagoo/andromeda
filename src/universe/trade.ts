@@ -50,8 +50,8 @@ export function stationPorts(sys: SystemDef): Port[] {
   if (sys.civ.faction) for (const p of sys.planets) if (p.type === 'city') out.push(portOf(sys.star, `p${p.id}`, p.name, sys.civ.faction.id, p.seed, 'world', 9e9));
   return out;
 }
-export const cityPort = (star: StarRef, key: string, c: { name: string; faction: number; seed: number; radius: number }): Port =>
-  portOf(star, key, c.name, c.faction, c.seed, 'city', c.radius ** 2 * 0.12);
+export const cityPort = (star: StarRef, key: string, c: { name: string; faction: number; owner?: number; seed: number; radius: number }): Port =>
+  portOf(star, key, c.name, c.owner ?? c.faction, c.seed, 'city', c.radius ** 2 * 0.12);
 
 export interface Neighbour { star: StarRef; ly: number; faction: Faction; capital: boolean; ports: Port[]; cities: number }
 /** The nearest systems with somewhere to dock. */

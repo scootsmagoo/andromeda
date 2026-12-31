@@ -558,7 +558,7 @@ export class Game {
           if (this.flight.wet) this.audio.plunge(0.8);
           this.discover({ kind: 'world', name: b.def.name, where: `${typeLabel(b.def).toLowerCase()} at ${this.world.sys.star.name}` });
           const l = b.toLocal(this.flight.pos, V()).normalize(), town = b.terrain?.cityAt(l.x, l.y, l.z);
-          if (town) this.discover({ kind: 'city', name: town.name, where: `${FACTIONS[town.faction]!.name}, ${b.def.name}` });
+          if (town) this.discover({ kind: 'city', name: town.name, where: `${FACTIONS[town.owner ?? town.faction]!.name}, ${b.def.name}` });
           this.done('land');
           this.moor();
           this.persist();
@@ -956,7 +956,7 @@ export class Game {
     if (near) near.keep = true;
     if (!this.gate) add(b.toLocal(this.flight.pos, V()), { kind: 'ship', name: 'Your ship', css: '#f3eee6', keep: true });
     const town = this.nearestCity();
-    if (town && town !== T) { const p = b.toLocal(town.pos, V()); if (p.distanceTo(me) < 60e3) add(p, { kind: 'city', name: town.name, css: FACTIONS[town.city!.faction]?.css ?? '#f2c485', keep: false }); }
+    if (town && town !== T) { const p = b.toLocal(town.pos, V()); if (p.distanceTo(me) < 60e3) add(p, { kind: 'city', name: town.name, css: FACTIONS[town.city!.owner ?? town.city!.faction]?.css ?? '#f2c485', keep: false }); }
     if (T?.city && T.body === b) add(b.toLocal(T.pos, V()), { kind: this.atlas.of(T)?.site.kind ?? 'target', name: T.name, css: '#ffffff', keep: true });
     return out;
   }
@@ -2870,7 +2870,7 @@ export class Game {
       if (door > 14 && !this.field.inside && (!home || home.ship!.zone === 'decks')) marks.push({ key: 'ship', pos: this.gate ? this.walker.on.station!.toWorld(V().copy(this.gate).setY(this.gate.y + 1.7), V()) : f.pos.clone().add(f.up(V()).multiplyScalar(4)), label: B ? 'Airlock' : this.gate ? 'Shuttle' : 'Ship', kind: 'target', edge: true });
       if (B && !B.guest && me.distanceTo(B.deck!.seat.pos) > 2.5) marks.push({ key: 'seat', pos: B.deck!.toWorld(V().copy(B.deck!.seat.pos).setY(B.deck!.seat.pos.y + 1.4), V()), label: 'Pilot’s chair', sub: B.won ? 'Press E to take the ship' : undefined, kind: 'poi', edge: true });
       const town = this.walker.on.body ? this.nearestCity() : null;
-      if (town && town.pos.distanceTo(feet) > 2500) marks.push({ key: town.key, pos: town.pos, label: town.name, sub: `City, ${fmtDist(town.pos.distanceTo(feet))}`, kind: 'poi', css: FACTIONS[town.city!.faction]?.css, edge: true });
+      if (town && town.pos.distanceTo(feet) > 2500) marks.push({ key: town.key, pos: town.pos, label: town.name, sub: `City, ${fmtDist(town.pos.distanceTo(feet))}`, kind: 'poi', css: FACTIONS[town.city!.owner ?? town.city!.faction]?.css, edge: true });
       const stalls = (this.locals.people?.keepers() ?? []).map((q) => ({ q, d: q.pos.distanceTo(feet) })).filter((x) => x.d < 130 && x.d > 3).sort((x, y) => x.d - y.d);
       for (const { q } of stalls) marks.push({ key: `k${q.role}`, pos: q.pos, label: KEEPER_LABEL[q.role].shop, sub: q.name, kind: 'poi' });
       const waiting = B ? [] : this.locals.people?.waiting(feet) ?? [], guest = waiting.filter((q) => q.d < (q.guest.reach ?? 2.8)).sort((x, y) => x.d - y.d)[0] ?? null, mate = this.mateHere();
@@ -3031,7 +3031,7 @@ export class Game {
     else if (this.field.inside) h.setPlace(this.field.inside.deck.def.name, town ? `${town.name}, ${d.name}` : `Under ${d.name}`);
     else if (deck && deck === this.boarding.deck?.def) h.setPlace(deck.name, `${this.boarding.ship!.kind}. ${this.boarding.guest ? 'You are a guest' : this.boarding.won ? 'Crew defeated' : 'Hostile crew'}`);
     else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? c.ship?.citadel ? 'Your death star' : `Your command ship. Crew morale: ${c.morale.label.toLowerCase()}` : this.whoseDeck(deck));
-    else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.faction]!.name.replace(/^The /, 'the ')}`);
+    else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.owner ?? town.faction]!.name.replace(/^The /, 'the ')}`);
     else if (yours) h.setPlace(yours.name, `Your ${tierName(yours.folk.length).toLowerCase()} on ${d.name}`);
     else h.setPlace(close ? d.name : this.world.sys.star.name, close ? typeLabel(d) : `${starDescription(this.world.sys.star.kind)}, ${this.world.sys.planets.length} worlds`);
     const D = this.deals, urgent = this.save.purse.jobs.filter((j) => j.due > 0).sort((x, y) => x.due - y.due)[0];

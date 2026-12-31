@@ -104,7 +104,7 @@ export class Armed {
       const a = f.arm;
       this.stop = Math.max(this.stop, a && a.punch > 7 ? 0.07 : 0.035);
       this.shake = Math.min(1.4, this.shake + 0.2);
-      if (f.guards.length > 1 && f.standing === 0) { this.slow = 1.5; this.audio.hush(); }
+      if (f.guards.length > 1 && f.standing === 0 && !f.endless) { this.slow = 1.5; this.audio.hush(); }
     };
     f.onTink = (arm, pos, hard) => this.audio.tink(arm, near(pos), hard);
     f.onThump = (pos, speed) => this.audio.thump(near(pos), speed);

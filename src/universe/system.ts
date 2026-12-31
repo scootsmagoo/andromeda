@@ -3,6 +3,7 @@ import { Rng, hash32 } from '../core/rng';
 import { capitalOf, holdAt, settle } from './civ';
 import { moonName, planetName } from './names';
 import { after } from './lost';
+import { occupied } from './war';
 import type {
   AtmosphereDef, CloudDef, FloraDef, OceanDef, Palette, PlanetDef, PlanetType, RingDef, StarKind, StarRef, SystemDef, TerrainParams,
 } from './types';
@@ -233,8 +234,8 @@ function typeAt(rng: Rng, tempK: number): PlanetType {
   return rng.weighted([['ice', 3], ['gas', 2], ['icegiant', 4], ['barren', 1.4]] as const);
 }
 
-/** A system as it stands today, less whatever somebody has done to it. */
-export const generateSystem = (star: StarRef): SystemDef => after(pristine(star));
+/** A system as it stands today, less whatever somebody has done to it, and under whoever has won it. */
+export const generateSystem = (star: StarRef): SystemDef => occupied(after(pristine(star)));
 /** A system as it was made. */
 export function pristine(star: StarRef): SystemDef {
   const rng = new Rng(hash32(star.seed, 0x5e57));

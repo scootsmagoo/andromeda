@@ -88,7 +88,7 @@ export function* drawMind(solid: Blocks): Generator<void, Organ> {
   const g = new Organ(), r = new Rng(0x3d), tips: V3[] = []; const V1: Rgb = [0.55, 0.42, 1], GO: Rgb = [1, 0.7, 0.3], CY: Rgb = [0.3, 0.75, 1];
   for (let i = 0; i < 46; i++) {
     const s = lerp(1138, 1238, ((i * 0.618) % 1)), a = i * 2.4 + r.range(-0.2, 0.2); if (Math.abs(Math.atan2(Math.sin(a - FOOT), Math.cos(a - FOOT))) * wide(s) < 4) continue; const h = r.range(5, 13), at = (hh: number, x: number, z: number) => spot(s + z, a + x / wide(s), hh, V()); g.as('bark', [0.24, 0.19, 0.4], 0, r.next()).tube([at(-0.6, 0, 0), at(0.8, 0, 0), at(h * 0.5, 0.3, 0.2), at(h, 0, 0)], (k) => 0.95 * (1 - 0.7 * k) + 0.9 * Math.exp(-k * 9), 8); solid.add({ s, a, w: 0.9, l: 0.9, lo: 0, hi: h, yaw: 0, r: 0.8 });
-    g.as('nerve', r.pick([V1, CY, V1]), 2.1, r.next()).ball(at(h + 0.6, 0, 0), 0.9, 0, 10, 7);
+    g.as('nerve', r.pick([V1, CY, V1]), 2.1, r.next()).ball(at(h + 0.6, 0, 0), 0.9, 0, 18, 12);
     const n = r.int(4, 7); for (let k = 0; k < n; k++) { const th = (k / n) * TAU + r.next(), l = r.range(3, 7), e = at(h + r.range(1, 5), Math.cos(th) * l, Math.sin(th) * l); tips.push(e); g.as('nerve', V1, 0.55, r.next()).tube(bow(at(h, 0, 0), at(h + 2.5, Math.cos(th) * 0.8, Math.sin(th) * 0.8), at(h + 2, Math.cos(th) * l * 0.7, Math.sin(th) * l * 0.7), e, 8), (q) => 0.24 * (1 - q * 0.75), 5); g.as('nerve', r.chance(0.3) ? GO : CY, 3.4, r.next()).ball(e, r.range(0.1, 0.24), 0, 6, 4); }
     if (i % 8 === 0) yield;
   }
@@ -101,8 +101,14 @@ export function* drawMind(solid: Blocks): Generator<void, Organ> {
 /** Behind the eye: the iris from the back, and the ropes that turn it. */
 export const PUPIL = 24;
 export function drawEye(): Organ {
-  const g = new Organ(), S = END_S, r = new Rng(12), N = 150;
-  for (let i = 0; i < N; i++) { const a = (i / N) * TAU, w = 0.5 + 0.5 * Math.sin(a * 9 + 1), R = wall(S, a) + 0.6, c = midC(S), at = (rho: number, z: number, da = 0) => V(c.x + Math.cos(a + da) * rho, c.y + Math.sin(a + da) * rho, S + z); g.as('nerve', i % 7 === 0 ? [1, 0.7, 0.28] : [0.55, 0.5, 0.24], i % 7 === 0 ? 0.9 : 0.14, r.next()); g.tube(bow(at(R, -3), at(R - 3, -1.2), at(PUPIL + 3, 0.6, 0.03 * Math.sin(i)), at(PUPIL + w * 0.8, 1.5, 0.02 * Math.sin(i * 2)), 7), (k) => 0.68 - 0.32 * k, 5); }
+  const g = new Organ(), S = END_S, r = new Rng(12), N = 420;
+  // A lid of dark flesh behind, so that nothing shows between the threads; then the threads, in two layers, gold near the hole and green away from it.
+  { const o = g.count, M = 96; g.as('sac', [0.07, 0.1, 0.07]); for (let j = 0; j <= 4; j++) for (let i = 0; i <= M; i++) { const a = (i / M) * TAU, c = midC(S), rho = lerp(PUPIL + 0.2, wall(S, a) + 1.5, j / 4); g.vert(V(c.x + Math.cos(a) * rho, c.y + Math.sin(a) * rho, S + 2.1 - j * 0.5), V(0, 0, -1), 0, j, i / 8); } for (let j = 0; j < 4; j++) for (let i = 0; i < M; i++) { const q = o + j * (M + 1) + i, k = q + M + 1; g.i.push(q, k, q + 1, q + 1, k, k + 1); } }
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU + r.range(-0.004, 0.004), R = wall(S, a) + 0.6, c = midC(S), top = i % 3 === 0, at = (rho: number, z: number, da = 0) => V(c.x + Math.cos(a + da) * rho, c.y + Math.sin(a + da) * rho, S + z), gold = r.chance(0.22), wave = r.range(-0.045, 0.045), k0 = top ? PUPIL + 9 + 3 * Math.sin(a * 11) : PUPIL + r.range(0.1, 0.9);
+    g.as('nerve', top ? [0.12, r.range(0.32, 0.5), 0.36] : gold ? [1, 0.62, 0.2] : [r.range(0.5, 0.75), r.range(0.42, 0.55), 0.16], top ? 0.22 : gold ? 0.75 : 0.26, r.next());
+    g.tube(bow(at(R, top ? -3.4 : -2), at(R - 3, top ? -1.6 : -0.7, wave), at(lerp(R, k0, 0.7), top ? -0.6 : 0.4, -wave), at(k0, top ? 0.2 : 1.5), 8), (k) => (top ? 0.36 : 0.27) * (1.1 - 0.6 * k), 4);
+  }
   const ring: V3[] = []; for (let i = 0; i <= 96; i++) { const a = (i / 96) * TAU, c = midC(S); ring.push(V(c.x + Math.cos(a) * (PUPIL + 0.4), c.y + Math.sin(a) * (PUPIL + 0.4), S + 1.6)); } g.as('bone', [0.05, 0.06, 0.06]).tube(ring, () => 0.55, 8);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.13; if (Math.abs(Math.atan2(Math.sin(a - FOOT), Math.cos(a - FOOT))) < 0.25) continue; const e = spot(1268 + r.range(0, 7), a, -0.6, V()), f = spot(S - 5, a, 0.8, V()), h = e.clone().lerp(f, 0.5), c = midC(h.z); h.lerp(c, 0.2); g.as('bark', [0.4, 0.22, 0.24]).tube(bow(e, h, h, f, 12), (k) => 0.75 + 0.65 * Math.sin(k * Math.PI), 8); }
   return g;

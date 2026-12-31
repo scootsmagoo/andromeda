@@ -14,10 +14,10 @@ const COLS = 128, S0 = -80, S1 = 1400;
 export interface Mood { at: number; light: Rgb; haze: Rgb; thick: number; lume: number }
 export const MOODS: readonly Mood[] = [
   { at: -80, light: [2.6, 3.4, 4.2], haze: [0.1, 0.19, 0.26], thick: 0.006, lume: 0.3 }, { at: 30, light: [2.7, 3.1, 3.4], haze: [0.1, 0.15, 0.19], thick: 0.007, lume: 0.4 }, { at: 125, light: [4.2, 2.9, 1.7], haze: [0.2, 0.1, 0.06], thick: 0.007, lume: 0.6 },
-  { at: 190, light: [5.6, 3.9, 2.2], haze: [0.24, 0.14, 0.075], thick: 0.0062, lume: 0.6 }, { at: 315, light: [5.2, 3.5, 2.1], haze: [0.22, 0.12, 0.08], thick: 0.0065, lume: 0.6 }, { at: 372, light: [1.6, 1.9, 3.1], haze: [0.045, 0.07, 0.15], thick: 0.007, lume: 0.8 },
-  { at: 630, light: [1.7, 2.1, 3.4], haze: [0.05, 0.085, 0.17], thick: 0.007, lume: 0.8 }, { at: 700, light: [4.4, 3.5, 3.3], haze: [0.34, 0.2, 0.2], thick: 0.0115, lume: 1 }, { at: 860, light: [4.3, 3.2, 3.1], haze: [0.33, 0.17, 0.17], thick: 0.0115, lume: 1 },
-  { at: 930, light: [3.6, 0.9, 0.4], haze: [0.15, 0.02, 0.012], thick: 0.0075, lume: 1 }, { at: 1090, light: [3.4, 0.8, 0.42], haze: [0.14, 0.02, 0.016], thick: 0.0075, lume: 1 }, { at: 1135, light: [0.6, 0.55, 1.5], haze: [0.022, 0.016, 0.06], thick: 0.01, lume: 1 },
-  { at: 1240, light: [0.6, 0.55, 1.4], haze: [0.02, 0.018, 0.06], thick: 0.01, lume: 1 }, { at: 1290, light: [0.5, 0.75, 0.95], haze: [0.012, 0.025, 0.036], thick: 0.006, lume: 0.5 }, { at: 1400, light: [0.4, 0.7, 1], haze: [0.01, 0.024, 0.036], thick: 0.005, lume: 0.4 },
+  { at: 190, light: [6, 4.7, 3.2], haze: [0.17, 0.095, 0.085], thick: 0.0062, lume: 0.6 }, { at: 315, light: [5.6, 4.3, 3.1], haze: [0.15, 0.085, 0.095], thick: 0.0065, lume: 0.6 }, { at: 372, light: [1.6, 1.9, 3.1], haze: [0.045, 0.07, 0.15], thick: 0.007, lume: 0.8 },
+  { at: 630, light: [1.7, 2.1, 3.4], haze: [0.05, 0.085, 0.17], thick: 0.007, lume: 0.8 }, { at: 700, light: [5.4, 4.2, 3.7], haze: [0.27, 0.15, 0.19], thick: 0.0088, lume: 1 }, { at: 860, light: [5.2, 3.9, 3.5], haze: [0.27, 0.13, 0.17], thick: 0.0088, lume: 1 },
+  { at: 930, light: [5, 2.5, 1.35], haze: [0.085, 0.014, 0.016], thick: 0.0075, lume: 1 }, { at: 1090, light: [4.8, 2.3, 1.3], haze: [0.08, 0.013, 0.022], thick: 0.0075, lume: 1 }, { at: 1135, light: [1.1, 0.95, 2.1], haze: [0.022, 0.016, 0.06], thick: 0.01, lume: 1 },
+  { at: 1240, light: [1, 0.9, 2], haze: [0.02, 0.018, 0.06], thick: 0.01, lume: 1 }, { at: 1290, light: [1.1, 1.4, 1.7], haze: [0.012, 0.025, 0.036], thick: 0.006, lume: 0.5 }, { at: 1400, light: [1, 1.4, 1.9], haze: [0.01, 0.024, 0.036], thick: 0.005, lume: 0.4 },
 ];
 /** Shared by every material in there: where in a breath and a beat it is, and the air. */
 export class Air {
@@ -65,7 +65,7 @@ export function belong<T extends THREE.MeshStandardMaterial>(m: T, air: Air, o: 
 }
 
 export const O = { wall: 0, bone: 1, nerve: 2, sac: 3, bark: 4, hair: 5, heart: 6, shell: 7 } as const;
-const PAL: readonly (readonly [number, Rgb, Rgb])[] = [[-80, [0.2, 0.07, 0.12], [0.6, 0.34, 0.38]], [60, [0.24, 0.06, 0.09], [0.72, 0.36, 0.36]], [160, [0.24, 0.075, 0.06], [0.66, 0.36, 0.26]], [330, [0.22, 0.07, 0.07], [0.6, 0.32, 0.27]], [375, [0.08, 0.055, 0.13], [0.32, 0.26, 0.42]], [640, [0.09, 0.055, 0.14], [0.34, 0.25, 0.42]], [700, [0.3, 0.09, 0.14], [0.8, 0.46, 0.46]], [870, [0.28, 0.07, 0.1], [0.74, 0.38, 0.36]], [935, [0.13, 0.018, 0.02], [0.5, 0.1, 0.07]], [1095, [0.12, 0.018, 0.028], [0.44, 0.09, 0.09]], [1140, [0.045, 0.035, 0.11], [0.2, 0.15, 0.36]], [1245, [0.04, 0.035, 0.1], [0.18, 0.15, 0.34]], [1290, [0.05, 0.075, 0.09], [0.24, 0.3, 0.32]], [1400, [0.05, 0.075, 0.09], [0.24, 0.3, 0.32]]];
+const PAL: readonly (readonly [number, Rgb, Rgb])[] = [[-80, [0.2, 0.07, 0.12], [0.6, 0.34, 0.38]], [60, [0.24, 0.06, 0.09], [0.72, 0.36, 0.36]], [165, [0.13, 0.035, 0.055], [0.42, 0.17, 0.18]], [330, [0.12, 0.035, 0.06], [0.38, 0.16, 0.2]], [375, [0.08, 0.055, 0.13], [0.32, 0.26, 0.42]], [640, [0.09, 0.055, 0.14], [0.34, 0.25, 0.42]], [700, [0.24, 0.05, 0.12], [0.66, 0.27, 0.35]], [870, [0.24, 0.045, 0.09], [0.62, 0.24, 0.28]], [935, [0.11, 0.025, 0.045], [0.42, 0.14, 0.15]], [1095, [0.1, 0.025, 0.055], [0.38, 0.13, 0.17]], [1140, [0.045, 0.035, 0.11], [0.2, 0.15, 0.36]], [1245, [0.04, 0.035, 0.1], [0.18, 0.15, 0.34]], [1290, [0.05, 0.075, 0.09], [0.24, 0.3, 0.32]], [1400, [0.05, 0.075, 0.09], [0.24, 0.3, 0.32]]];
 export function flesh(s: number, k: number): Rgb { let i = 1; while (i < PAL.length - 1 && s > PAL[i]![0]) i++; const a = PAL[i - 1]!, b = PAL[i]!, f = smoothstep(a[0], b[0], s), g = (n: 0 | 1 | 2): number => lerp(lerp(a[1][n], b[1][n], f), lerp(a[2][n], b[2][n], f), k); return [g(0), g(1), g(2)]; }
 
 /** A builder for soft things. `kind` says what it is made of; `sway` moves in the wind; `glow` shines; `t` is along it and round it. */
@@ -125,7 +125,7 @@ export function organMat(lit: LitUniforms, air: Air, time: THREE.IUniform, o: { 
         // Veins: where the noise crosses the middle. Big ones carry the beat along with them.
         float v0 = smoothstep(0.045, 0.0, abs(d0.r - 0.5)), v1 = smoothstep(0.06, 0.0, abs(d1.r - 0.5)) * 0.6; c *= 0.62 + 0.42 * d1.r + 0.3 * mix(0.5, d2.r, f1); vec3 blood = c * vec3(0.5, 0.28, 0.42); c = mix(c, blood, max(v0 * 0.75, v1 * 0.5)); c = mix(c, c * vec3(1.3, 1.2, 1.05), smoothstep(0.55, 0.8, d0.g));
         float w = paneOf(iP.z, vT.y), skin = smoothstep(0.0, 0.3, w); c = mix(c, vec3(0.05, 0.08, 0.16), skin * 0.8); if (w > 0.34 + 0.05 * d1.r) discard;
-        oH = d0.r * 1.5 + d1.r * 0.5 + d2.r * 0.09 * f1 + v0 * 0.35 + v1 * 0.12; oR = mix(0.26, 0.6, d1.g);
+        oH = d0.r * 1.5 + d1.r * 0.5 + d2.r * 0.09 * f1 + v0 * 0.35 + v1 * 0.12; oH *= clamp(length(iP.xy - midOf(iP.z)) / 42.0, 0.2, 1.0); oR = mix(0.26, 0.6, d1.g);
         oG = c * (0.05 + 0.5 * v0 * gBeat * gLume) + gL * v0 * gBeat * gLume * 0.05; oG += vec3(0.05, 0.22, 0.42) * skin * (0.55 + 0.45 * d1.r);
         // Under your feet and a little ahead: it feels where you are.
       } else if (kd < 1.5) { vec4 d = texture2D(uDetail, vec2(vT.x / 9.0, vT.y * 2.0)); c *= 0.62 + 0.62 * d.r; c = mix(c, c * vec3(0.55, 0.5, 0.55), smoothstep(0.55, 0.75, d.g)); oH = d.r * 0.2; oR = 0.55; }

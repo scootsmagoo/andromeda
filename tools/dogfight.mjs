@@ -142,7 +142,7 @@ export default async (page, shot, base, args) => {
         seed(5); await ring([cls], far, { skill: [skill, skill] }); C.quiet = 0; let lost = 0, on = 0, front = 0, was = false; const foe = C.foe ?? g.foes.find((o) => o.hostile);
         const t = await until(() => C.lock.on, 30, () => { trail(); C.shield = 100; });
         await run(25, 1 / 30, () => { trail(); C.shield = 100; g.deals.fitout.hull = 1; const o = C.lock.of; if (!o) return; const off = new V(0, 0, -1).applyQuaternion(f.quat).angleTo(o.pos.clone().sub(f.pos)); if (off < 0.55) { front++; if (C.lock.on) on++; } if (was && !C.lock.on && off < 0.55) lost++; was = C.lock.on; });
-        out.push({ cls, far, toLock: t, lostInFront: lost, lockedWhileInFront: `${Math.round((100 * on) / Math.max(1, front))}%`, same: C.foe === foe });
+        out.push({ cls, far, toLock: t, lostInFront: lost, lockedWhileInFront: `${Math.round((100 * on) / Math.max(1, front))}%`, same: C.foe === foe, still: g.foes.includes(foe), hull: foe.hull | 0 });
       }
       return out;
     });

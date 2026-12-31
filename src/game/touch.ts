@@ -193,7 +193,11 @@ export class Touch {
 
   // ---- Locks
 
-  pick(p: LockJob) { this.lock = p; let s = p.seed; this.ring = new Ring(() => { s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) >>> 0; return s / 2 ** 32; }, 3, p.hard); this.view ??= new RingView(); this.view.show(true); this.still = 0.12; this.c.audio.click(0.3); }
+  /** Seconds for which any lock gives up at once: something is ringing. */
+  sesame = 0;
+  /** The lock being worked on, if there is one, opens. */
+  ringOpen(secs: number) { this.sesame = secs; const p = this.lock; if (!p) return false; this.stop(); p.won(); return true; }
+  pick(p: LockJob) { if (this.sesame > 0) { this.c.audio.click(1); p.won(); return; } this.lock = p; let s = p.seed; this.ring = new Ring(() => { s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) >>> 0; return s / 2 ** 32; }, 3, p.hard); this.view ??= new RingView(); this.view.show(true); this.still = 0.12; this.c.audio.click(0.3); }
   private stop() { this.ring = this.lock = null; this.view?.show(false); this.h.force(null, ''); this.wind = -1; }
 
   // ---- Keys
@@ -249,6 +253,7 @@ export class Touch {
     const w = this.w, L = this.loose;
     this.place(w);
     if (!w && L.held) L.release(V());
+    this.sesame -= dt;
     if (!w && (this.ring || this.wind >= 0)) this.stop();
     L.update(dt, w, w?.pos ?? this.c.riding?.pos);
     this.c.armed.others?.lug(dt, w);

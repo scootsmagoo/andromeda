@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { napNow, sizeNow, spellOn } from './strange/spell';
 import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { properName } from '../universe/names';
@@ -152,6 +153,8 @@ export class Kit {
   quiet = 99;
   /** Cheats: nothing hurts, and nothing runs out. */
   safe = false; endless = false;
+  /** Something that would rather this had not happened, and can see to it. True if it has. */
+  spare: (() => boolean) | null = null;
   has(id: ArmId) { return this.owned.includes(id); }
   rounds(id = this.current) { return id ? (this.mags[id] ?? SMALL_ARM[id].mag) : 0; }
   give(id: ArmId) {
@@ -650,6 +653,8 @@ export class Firefight {
         this.mercy = false;
         this.grace = 1.4;
         k.hull = 12;
+      } else if (k.spare?.()) {
+        this.grace = 2.5;
       } else {
         k.hull = 0;
         this.lost = true;
@@ -882,7 +887,7 @@ export class Firefight {
     if (g) { this.alarm(this.feet); this.say(g, 'alarm', true); }
   }
 
-  private height(g: Body) { return lerp(TALL, LOW, g.look.crouch) * (g.rank === 'heavy' ? 1.1 : 1); }
+  private height(g: Body) { return lerp(TALL, LOW, Math.max(g.look.crouch, napNow(g) * 0.9)) * (g.rank === 'heavy' ? 1.1 : 1) * sizeNow(g); }
   /** First guard along a line: an upright capsule with a head on it. */
   private trace(from: V3, dir: V3, max: number, fair = false): { g: Guard; d: number; head: boolean } | null {
     let best: { g: Guard; d: number; head: boolean } | null = null, bd = max;
@@ -890,7 +895,7 @@ export class Firefight {
       if (g.state === 'down' || (fair && g.state === 'surrender')) continue;
       const rag = this.rags.get(g);
       if (rag) { const t = rag.ray(from, dir, bd); if (t !== null && t <= bd) { bd = t; best = { g, d: t, head: false }; } continue; }
-      const h = this.height(g), t = cross(from, dir, g.pos, h, THICK);
+      const h = this.height(g), t = cross(from, dir, g.pos, h, THICK * Math.max(0.3, sizeNow(g)));
       if (t === null || t > bd) continue;
       bd = t;
       best = { g, d: t, head: from.y + dir.y * t > g.pos.y + h - 0.3 };
@@ -1218,6 +1223,13 @@ export class Firefight {
         continue;
       }
       if (g.shieldMax && g.shield < g.shieldMax && this.time - m.calmed > 6) g.shield = Math.min(g.shieldMax, g.shield + 9 * dt);
+      const S = spellOn(g);
+      if (S) {
+        // Asleep, or the size of a mouse: no guns, and other things to think about.
+        if (m.token) this.release(m);
+        L.aim *= Math.exp(-dt * 8); L.drawn = Math.max(0, L.drawn - dt / 0.3); L.reload = 0; L.crouch += (0 - L.crouch) * damp(6, dt); m.calmed = this.time;
+        S.lead?.(dt); this.walk(g, m, dt); continue;
+      }
       if (this.lead?.(g, dt)) { if (m.token) this.release(m); this.walk(g, m, dt); continue; }
       this.watch(g, m, dt);
       if (this.lost) this.stand(g, m, dt);

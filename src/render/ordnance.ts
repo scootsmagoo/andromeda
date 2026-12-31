@@ -312,6 +312,8 @@ export class Ordnance {
   // ------------------------------------------------------------ missiles, and getting rid of them
 
   /** Missiles making for somebody, nearest first. */
+  /** Every shot within reach of a point that is not `by` this one goes out. How many there were. */
+  still(at: THREE.Vector3, r: number, by: string): number { const was = this.bolts.length; this.bolts = this.bolts.filter((q) => q.s.by === by || Math.hypot(q.x - at.x, q.y - at.y, q.z - at.z) > r); return was - this.bolts.length; }
   inbound(id: string): Inbound[] {
     const out: Inbound[] = [];
     for (const q of this.bolts) {

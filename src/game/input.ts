@@ -210,6 +210,8 @@ export class Input {
   private roll = 0;
   private rolled = 0;
 
+  /** Somebody has seen to these: nobody else need. */
+  eat(...codes: string[]) { for (const c of codes) this.edge.delete(c); }
   endFrame() {
     this.edge.clear();
     this.dx = this.dy = this.wheel = 0;

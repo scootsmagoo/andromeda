@@ -85,6 +85,8 @@ export class Walker {
     this.fwd.applyAxisAngle(this.on.up(this.pos, V()), yaw);
   }
   get lookPitch() { return this.pitch; }
+  /** Looks exactly that way: level, footing axes. */
+  turnTo(look: THREE.Vector3, pitch: number) { this.fwd.copy(look); this.face.copy(look); this.pitch = pitch; this.on.up(this.pos, c1); this.fwd.addScaledVector(c1, -this.fwd.dot(c1)).normalize(); }
   /** Seconds before they are back on their feet, and how far over they are. */
   private daze = 0; private roll = 0; private over = V();
   /** Hit by something: `v` in footing axes, `hard` 0 to 1. A little is a stagger, a lot is a somersault. */

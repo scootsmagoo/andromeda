@@ -219,7 +219,7 @@ void soup() {
     if (dot(vFace, vViewPosition) < 0.0) discard;
     vec3 t = texture2D(uSheet, vST).rgb, orn = m == 9 ? mix(ink.gbr, vec3(0.85, 0.8, 0.7), 0.3) : mix(ink, a, 0.3);
     float tone = m == 9 ? 0.35 + 1.3 * t.b : 0.7 + 0.6 * t.b;
-    sAlb = mix(mix(a * tone, orn, t.g), ink, t.r); sRo = 0.5;
+    sAlb = mix(mix(a * tone, orn, t.g), ink, t.r) * (1.0 - 0.97 * smoothstep(0.6, 0.85, min(t.r, t.g))); sRo = 0.5; // Letters and ornament at once is black.
     if (m == 3) { sAlb *= 0.8 + 0.3 * d.r; sRo = 0.7; sEmit = sAlb * street * 0.7 * k; }
     else if (m == 5) { sEmit = ink * smoothstep(0.25, 0.7, t.r) * k * mix(0.55, 1.0, night) + mix(ink, ink.brg, 0.5) * t.g * k * 0.5 * mix(0.4, 1.0, night); sAlb = a * 0.4 * (1.0 - t.r); }
     else { sEmit = sAlb * k * mix(0.3, 1.0 / (1.0 + 4.0 * dot(sAlb, vec3(0.33))), night); sRo = 0.25; }

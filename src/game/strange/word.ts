@@ -1,5 +1,5 @@
 import { distLy } from '../../universe/galaxy';
-import { STRANGE, strangeKey, strangeStars, type StrangeDef, type StrangeId, type StrangeSave } from '../../universe/strange';
+import { PARADE, STRANGE, paradeStar, strangeKey, strangeStars, type StrangeDef, type StrangeId, type StrangeSave } from '../../universe/strange';
 import type { StarRef } from '../../universe/types';
 
 /** One of the nine, as the lists have it. */
@@ -11,6 +11,8 @@ export function odds(save: StrangeSave, here: StarRef, home: StarRef): Odd[] {
   const at = strangeStars(home);
   return STRANGE.map((def) => { const star = at.get(def.id)!, s = save[def.id] ?? []; return { def, key: strangeKey(def.id), star, ly: star.seed === here.seed ? 0 : distLy(star.pos, here.pos), been: s.includes('been'), over: s.includes('over'), gift: s.includes('gift') }; });
 }
+/** The Grand Parade, as the lists have it. */
+export function rally(save: StrangeSave, here: StarRef): Odd { const star = paradeStar(), s = save.parade ?? []; return { def: PARADE, key: strangeKey('parade'), star, ly: star.seed === here.seed ? 0 : distLy(star.pos, here.pos), been: s.includes('been'), over: s.includes('over'), gift: false }; }
 /** What somebody has heard, and about which of them: the ones nobody has been to first, and the nearest of those. `n` is anything that goes up. */
 export function hearsay(all: readonly Odd[], n: number): { odd: Odd; line: string } | null {
   const l = all.filter((o) => !o.been).sort((a, b) => a.ly - b.ly || a.def.ly - b.def.ly).slice(0, 3); if (!l.length) return null;

@@ -38,7 +38,7 @@ const WALLS: Record<HullStyle, Rgb[][]> = {
   patched: [h('#94644a', '#857462', '#66756f', '#a08258'), h('#3f6a6e', '#a8643c', '#8c8a7c', '#c09a4a'), h('#7a4a44', '#5a6a80', '#9a8a6a', '#6f6a62')],
   crystal: [h('#7d74b8', '#5f63a8', '#9a86c4', '#5a6f9e'), h('#4f8f9e', '#6ab0b0', '#7a86c0', '#3f6f8e'), h('#b07aa8', '#8a5f9e', '#c49ab8', '#6a5a90')],
   organic: [h('#cbbd98', '#b8ab88', '#d8cfb4', '#8f8a6a'), h('#d0a98a', '#c4937a', '#e2d2b8', '#a08a70'), h('#a9b89a', '#c4ccb0', '#8a9a80', '#dcd8c4')],
-  iron: [h('#8f8d8a', '#76746f', '#a5a29c', '#5c5a58'), h('#6a6765', '#807d7a', '#4b494a', '#9a9691'), h('#b4b0a8', '#8a8783', '#6f6c6a', '#c0bcb4')],
+  iron: [h('#74726f', '#5f5d5a', '#8b8883', '#4a4847'), h('#555250', '#6a6765', '#3d3b3c', '#7f7b77'), h('#96928b', '#716e6b', '#5a5756', '#a39f98')],
 };
 const LEAN: Record<HullStyle, readonly (readonly [Temper, number])[]> = {
   brass: [['market', 4], ['old', 4], ['grand', 2], ['works', 1.5]],
@@ -46,7 +46,7 @@ const LEAN: Record<HullStyle, readonly (readonly [Temper, number])[]> = {
   patched: [['works', 4], ['market', 3], ['neon', 2.5]],
   crystal: [['neon', 3], ['garden', 2], ['grand', 3]],
   organic: [['garden', 5], ['old', 2], ['market', 2]],
-  iron: [['grand', 5], ['works', 2]],
+  iron: [['grand', 1]],
 };
 
 /** Whether a people ever builds towns of this temper. */
@@ -55,5 +55,7 @@ export const leans = (style: HullStyle, t: Temper) => LEAN[style].some(([k]) => 
 /** The look of a town. A city world has one per district, so it changes as you cross it. */
 export function cityLook(seed: number, style: HullStyle): CityLook {
   const r = new Rng(seed ^ 0x10ac), temper = r.weighted(LEAN[style]), t = TEMPERS[temper];
+  // One tailor, one colour, one idea.
+  if (style === 'iron') return { temper, cloth: h('#a80f1c', '#8f0c18', '#a80f1c', '#17151a'), neon: h('#ff3a2a', '#ffe0c4', '#ff2418'), walls: r.pick(WALLS[style]), tall: 1.3 * r.range(0.95, 1.15), green: 0.12, lively: 0.42, seed };
   return { temper, ...t, walls: r.pick(WALLS[style]), tall: t.tall * r.range(0.9, 1.15), green: Math.min(1, t.green * r.range(0.8, 1.2)), lively: Math.min(1, t.lively * r.range(0.85, 1.1)), seed };
 }

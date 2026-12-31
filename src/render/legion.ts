@@ -121,6 +121,7 @@ export class Legion {
   private turn = 0;
   /** Those who have been shot, and how far through falling over they are: where they stood, which way they went, how fast and how high. */
   private down = new Map<number, { t: number; x: number; y: number; z: number; ry: number; dx: number; dz: number; push: number; hop: number; gone: boolean }>();
+  /** How fast each of those standing is going along the way they face, metres a second, once somebody moves them about: whoever fills this in moves `list` too. */ stroll: Float32Array | null = null; private steps: Float32Array | null = null;
   private time = 0;
   private last = new THREE.Vector3(1e9, 0, 0);
   private trash: { dispose(): void }[] = [];
@@ -227,14 +228,14 @@ export class Legion {
     for (const d of this.down.values()) if (d.t < 2.5) { d.t += dt; falling = true; }
     this.time = time;
     this.u.uEye.value.copy(eye); this.turn++;
-    if (!falling && !this.marchers.length && !this.errands.size && eye.distanceToSquared(this.last) < 1) return;
+    if (!this.stroll && !falling && !this.marchers.length && !this.errands.size && eye.distanceToSquared(this.last) < 1) return;
     this.last.copy(eye);
     for (const l of this.lod) l.n = 0;
     for (let i = 0; i < this.count; i++) {
       if (this.down.has(i)) { this.lay(i, eye); continue; }
-      const y = this.where(i, time), walk = i >= this.list.length;
+      const y = this.where(i, time), walk = i >= this.list.length, own = walk ? 0 : this.stroll?.[i] ?? 0; if (this.stroll && !walk) { this.steps ??= new Float32Array(this.list.length); this.steps[i]! += own * dt * 3.4; }
       // In step, all of them: that is the point of it.
-      this.put(Math.hypot(spot.x - eye.x, y - eye.y, spot.z - eye.z), spot.x, y, spot.z, spot.ry, 0.97 + (hash32(i, 5) % 100) * 0.0006, walk ? time * PACE * 3.9 : 0, walk ? 0.42 : 0);
+      this.put(Math.hypot(spot.x - eye.x, y - eye.y, spot.z - eye.z), spot.x, y, spot.z, spot.ry, 0.97 + (hash32(i, 5) % 100) * 0.0006, walk ? time * PACE * 3.9 : this.steps?.[i] ?? 0, walk ? 0.42 : Math.min(0.5, own * 0.4));
     }
     for (const [who, e] of this.errands) {
       if (this.turn - e.at > 2) { this.errands.delete(who); continue; }

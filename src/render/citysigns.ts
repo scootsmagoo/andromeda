@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { BILLS, bill, mark, type Inks } from './strutt';
 import type { HullStyle } from '../universe/civ';
 import { PEOPLE_IDS, type PeopleId } from '../universe/peoples';
 
@@ -36,7 +37,9 @@ const FACE: Record<HullStyle, readonly string[]> = {
   iron: [`700 48px ${SANS}`, `700 46px ${SANS}`, `700 50px ${SANS}`],
 };
 /** Board, letters, ornament. */
-const BG = '#000080', INK = '#ff0080', ORN = '#00ff80';
+const BG = '#000080', INK = '#ff0080', ORN = '#00ff80', BLACK = '#ffff80';
+/** Red board, cream ink and black, as the Dominion's posters are printed. */
+const PRINT: Inks = { back: BG, red: BG, skin: INK, hair: INK, trim: INK, shade: BLACK, cloth: BLACK, dark: BLACK };
 const S = 2048;
 const cell = (x: number, y: number, w: number, h: number): Cell => [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S];
 
@@ -47,6 +50,8 @@ export class CitySigns {
   readonly arrow: Cell;
   readonly emblem: Cell;
   readonly plain: Cell;
+  /** Posters, where the town is of a kind to put them up: 3 wide to 4 high. */
+  readonly bills: Cell[] = [];
   /** What each trade hangs out for people who cannot read. */
   readonly icons = Object.fromEntries(ICONS.map((t, i) => [t, cell(256 + i * 108, 840, 108, 108)])) as Record<Trade, Cell>;
   private c = document.createElement('canvas');
@@ -66,6 +71,7 @@ export class CitySigns {
     this.arrow = cell(0, 832, 64, 64);
     this.emblem = cell(64, 832, 128, 128);
     this.plain = cell(200, 840, 16, 16);
+    if (style === 'iron') for (let i = 0; i < BILLS; i++) this.bills.push(cell(i * 192, 1792, 192, 256));
   }
 
   private own = new Map<PeopleId, CitySigns>();
@@ -103,10 +109,12 @@ export class CitySigns {
     g.fillStyle = INK; g.beginPath(); for (const [px, py] of [[8, 25], [34, 25], [34, 10], [58, 32], [34, 54], [34, 39], [8, 39]] as const) g.lineTo(px, 832 + py); g.fill();
     // The town's own emblem: spokes, rings, or something like a leaf.
     g.save(); g.translate(128, 896); g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 7;
-    const n = r.int(3, 8), rim = r.range(26, 40);
+    const n = r.int(3, 8), rim = r.range(26, 40), iron = this.style === 'iron';
+    if (iron) { mark(g, 0, 0, 60, BLACK, INK); } else {
     g.beginPath(); g.arc(0, 0, rim, 0, 6.3); g.stroke();
-    for (let i = 0; i < n; i++) { g.rotate(6.2832 / n); g.beginPath(); if (n % 2) { g.moveTo(0, -10); g.lineTo(9, -rim + 2); g.lineTo(-9, -rim + 2); } else g.arc(0, -rim - 8, 7, 0, 6.3); g.fill(); }
+    for (let i = 0; i < n; i++) { g.rotate(6.2832 / n); g.beginPath(); if (n % 2) { g.moveTo(0, -10); g.lineTo(9, -rim + 2); g.lineTo(-9, -rim + 2); } else g.arc(0, -rim - 8, 7, 0, 6.3); g.fill(); } }
     g.restore();
+    if (iron) for (let i = 0; i < BILLS; i++) { g.save(); g.translate(i * 192, 1792); bill(g, i, 192, 256, PRINT, SANS); g.restore(); }
     ICONS.forEach((t, i) => icon(g, t, 256 + i * 108 + 54, 894, 38));
     for (const [k, p] of PEOPLE_IDS.entries()) {
       const own = script(HAND[p], new Rng(0x51 + k * 977)), q = new Rng(this.seed ^ (k * 7919 + 5)), soft = HAND[p] === 'organic' || HAND[p] === 'clean';

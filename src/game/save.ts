@@ -1,5 +1,6 @@
 import { mendStable } from '../universe/beasts';
 import { mendWar } from '../universe/war';
+import { freshFans, mendFans, type FansSave } from '../universe/paramount';
 import type { StrangeSave } from '../universe/strange';
 import { freshPurse, type Purse } from './dealings';
 import type { LawSave } from './law';
@@ -38,6 +39,7 @@ export interface SaveData {
   saga: SagaSave;
   /** Lost property: what has been done at each strange place. */
   strange: StrangeSave;
+  /** The Paramount's page, and what the player pays for it. */ fans: FansSave;
   /** Buildings the player has flown into, by world: see universe/wreck.ts. */
   wrecks: Ledger;
 }
@@ -56,7 +58,7 @@ export interface SagaSave {
 export const freshSaga = (): SagaSave => ({ ch: 0, got: false, star: '', key: '', place: '', system: '', read: [], ending: null, over: false });
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], strange: {}, places: [], hints: [], pins: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, cockpit: false, bridge: null, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], strange: {}, fans: freshFans(), places: [], hints: [], pins: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, cockpit: false, bridge: null, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x), thing = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 /** The entries of a saved table that are still what they should be. */
@@ -79,7 +81,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, strange: thing(raw.strange) ? sound(raw.strange, Array.isArray) : {}, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, standing: purse.standing.map((v, i) => { const s: unknown = raw.purse?.standing?.[i]; return typeof s === 'number' && Number.isFinite(s) ? s : v; }), suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: mendLaw(raw.purse?.law), war: mendWar(raw.purse?.war), ...(raw.purse?.kin && { kin: mendKin(raw.purse.kin) }) } };
+      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, fans: mendFans(raw.fans), strange: thing(raw.strange) ? sound(raw.strange, Array.isArray) : {}, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, standing: purse.standing.map((v, i) => { const s: unknown = raw.purse?.standing?.[i]; return typeof s === 'number' && Number.isFinite(s) ? s : v; }), suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: mendLaw(raw.purse?.law), war: mendWar(raw.purse?.war), ...(raw.purse?.kin && { kin: mendKin(raw.purse.kin) }) } };
     }
   } catch {
     // Fall through to a new game.

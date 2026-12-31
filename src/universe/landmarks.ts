@@ -273,7 +273,7 @@ const bastion: Form = (p, m, H) => {
     p.box(0, 0, q + 1.2, q + 1.2, top, top + 2.4, S.Solid); y = top;
   });
   const c = m * 0.4; p.hue = [...red];
-  for (const s of [-1, 1]) for (const [u, w] of [[-0.52, 0.17], [0.52, 0.17]] as const) { p.box(u * m, s * m * 0.875, m * w, 0.5, H * 0.03 + b, H * 0.19, S.Cloth); p.box(s * m * 0.875, u * m, 0.5, m * w, H * 0.03 + b, H * 0.19, S.Cloth); }
+  for (const s of [-1, 1]) for (const [u, w] of [[-0.52, 0.17], [0.52, 0.17]] as const) { p.box(u * m, s * m * 0.875, m * w, 0.5, H * 0.03 + b, H * 0.19, S.Solid); p.box(s * m * 0.875, u * m, 0.5, m * w, H * 0.03 + b, H * 0.19, S.Solid); }
   p.hue = undefined;
   round(4, (x, z) => { p.box(x * c, z * c, 2.6, 2.6, H, H + 26, S.Solid, 0.35); p.box(x * m * 0.98, z * m * 0.98, 3, 3, 0, 34, S.Solid, 0.8); p.box(x * m * 0.98, z * m * 0.98, 2, 2, 34, 36.5, S.Lamp); }, 0.7854);
   p.box(0, 0, 5, 5, H, H + 14, S.Solid, 0.8); p.mast(0, 0, 1.4, H + 14, H + 70);

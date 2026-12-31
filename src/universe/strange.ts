@@ -1,4 +1,5 @@
 import { hash32 } from '../core/rng';
+import { DOMINION, capitalStars } from './civ';
 import { encodeAddress, starsNear } from './galaxy';
 import { generateSystem } from './system';
 import { lonelySpot } from './trouble';
@@ -9,7 +10,7 @@ import type { StarRef } from './types';
  * Lost property: things the universe has mislaid. Each is a place that breaks one rule everywhere else keeps, hanging in the empty
  * part of some system near home, the same for everyone. No drawing here: src/game/strange/ has the places themselves.
  */
-export type StrangeId = 'animal' | 'house' | 'orchard' | 'tuesday' | 'sleeper' | 'kitchen' | 'song' | 'mirror' | 'office';
+export type StrangeId = 'animal' | 'house' | 'orchard' | 'tuesday' | 'sleeper' | 'kitchen' | 'song' | 'mirror' | 'office' | 'parade';
 export interface StrangeDef {
   id: StrangeId; name: string;
   /** What it is, in the plainest words, for lists; what there is to do; and what somebody at a bar would say about it. */
@@ -30,11 +31,15 @@ export const STRANGE: readonly StrangeDef[] = [
   { id: 'mirror', name: 'The Other Side', what: 'A mirror with no frame and no back. Everything in it is nearly right.', todo: 'Step through, and deal with whoever has been doing what you do.', rumour: 'I looked in it. I had a hat on. I have never owned a hat.', css: '#c9f5ee', ly: 46, size: 1600, ticket: 'One reflection. Left without its owner.' },
   { id: 'office', name: 'The Office of Lost Property', what: 'Where everything goes that nobody can find. It is at the bottom of a black hole.', todo: 'Fly in, take a number, and speak to the clerk.', rumour: 'Where do you think it all goes? Down, my dear. It all goes down.', css: '#ffe9b8', ly: 60, size: 2400, ticket: 'This office. We know where it is. Nobody else does.' },
 ];
-export const STRANGE_BY = Object.fromEntries(STRANGE.map((s) => [s.id, s])) as Record<StrangeId, StrangeDef>;
+/** Not lost property at all: it knows exactly where it is. It works as the nine do, and is no part of them: it hangs over the Dominion's capital, and wins nobody a power. */
+export const PARADE: StrangeDef = { id: 'parade', name: 'The Grand Parade', what: 'A parade ground in space where the Paramount speaks to his legions, all day, every day.', todo: 'Walk in, hear him out, and decide what to do about him: join him, fight him, or go round the back.', rumour: 'He never stops talking. Somebody must be turning the pages for him.', css: '#e0394a', ly: 0, size: 2600, ticket: '' };
+export const STRANGE_BY = Object.fromEntries([...STRANGE, PARADE].map((s) => [s.id, s])) as Record<StrangeId, StrangeDef>;
 export const strangeKey = (id: StrangeId) => `odd-${id}`;
 export const isStrange = (key: string) => key.startsWith('odd-');
 
 const HOME: Vec3 = [-20_500, 0, 25_800];
+/** Where the Paramount speaks. */
+export const paradeStar = (): StarRef => capitalStars().find((c) => c.faction.id === DOMINION)!.star;
 let where: Map<StrangeId, StarRef> | null = null;
 /** Which star each is at. `home` is where a new game begins. */
 export function strangeStars(home: StarRef): Map<StrangeId, StarRef> {
@@ -51,6 +56,7 @@ export function strangeStars(home: StarRef): Map<StrangeId, StarRef> {
 /** Those at one star, and where: system space. */
 export function strangeAt(star: StarRef, home: StarRef): { def: StrangeDef; pos: Vec3; planet: number }[] {
   const out: { def: StrangeDef; pos: Vec3; planet: number }[] = [], me = encodeAddress(star);
+  if (paradeStar().seed === star.seed) { const sys = generateSystem(star), p = sys.planets.find((q) => q.type === 'city') ?? sys.planets[0]!, d = p.radius + Math.max(9e5, p.radius * 0.35), l = Math.hypot(...p.pos), u = [-p.pos[0] / l, -p.pos[1] / l, -p.pos[2] / l] as const, k = 1 / Math.hypot(u[0] + u[2] * 0.7, u[1] + 0.35, u[2] - u[0] * 0.7); out.push({ def: PARADE, pos: [p.pos[0] + (u[0] + u[2] * 0.7) * k * d, p.pos[1] + (u[1] + 0.35) * k * d, p.pos[2] + (u[2] - u[0] * 0.7) * k * d], planet: p.id }); }
   for (const def of STRANGE) {
     if (encodeAddress(strangeStars(home).get(def.id)!) !== me) continue;
     const sys = generateSystem(star);

@@ -68,7 +68,7 @@ export const OPEN_AFTER = 'Now serving: you. Four billion, one hundred and seven
 
 /** What came back from each of the eight, on the counter. */
 export interface Return { item: string; scene: Scene }
-export const RETURNS: Record<Exclude<StrangeId, 'office'>, Return> = {
+export const RETURNS: Record<Exclude<StrangeId, 'office' | 'parade'>, Return> = {
   kitchen: { item: 'A tap washer', scene: {
     start: { line: 'This came down the tube with a noise like a coin in a bath. One washer, for a tap. It is a metre across. Then the kitchen is itself again?', say: [{ label: 'It is. The cat is less pleased', to: 'cat' }, { label: 'Who needs a kitchen that size?', to: 'size' }] },
     cat: { line: 'They never are. I have a cat in Pending. It has been in Pending for nine years and it will not leave Pending.', say: [{ label: 'Who needs a kitchen that size?', to: 'size' }, bye('Stamp it in', 'stamp')] },

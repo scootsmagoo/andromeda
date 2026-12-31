@@ -17,12 +17,12 @@ const NEAR = 400e3, FAR = 600e3;
 /** Each is fetched the first time somebody comes near it, so nobody waits for a cat they have not met. */
 const MAKERS: Record<StrangeId, () => Promise<{ default: Strange }>> = {
   kitchen: () => import('./kitchen'), orchard: () => import('./orchard'), animal: () => import('./animal'), house: () => import('./house'), tuesday: () => import('./tuesday'),
-  song: () => import('./song'), sleeper: () => import('./sleeper'), mirror: () => import('./mirror'), office: () => import('./office'),
+  song: () => import('./song'), sleeper: () => import('./sleeper'), mirror: () => import('./mirror'), office: () => import('./office'), parade: () => import('./parade'),
 };
 
 export interface StrangeHooks {
   home(): StarRef;
-  save(): StrangeSave; stored(): void;
+  save(): StrangeSave; stored(): void; member(): boolean;
   /** The player crosses over: the game swaps the walker about. */
   into(r: Realm): void; out(): void;
   put(pos: V3, face: V3): void; dark(): void;
@@ -47,7 +47,7 @@ export class Strangeness {
   /** Call after a system has loaded. */
   settle(star: StarRef) {
     this.far();
-    this.spots = strangeAt(star, (this.first ??= this.on.home())).map(({ def, pos, planet }) => ({ def, mark: { key: strangeKey(def.id), name: def.name, kind: 'Lost property', pos: new THREE.Vector3(...pos), radius: 0, body: this.world.planets.find((b) => b.def.id === planet) ?? this.world.planets[0]!, spot: Math.max(6000, def.size * 3.2) } }));
+    this.spots = strangeAt(star, (this.first ??= this.on.home())).map(({ def, pos, planet }) => ({ def, mark: { key: strangeKey(def.id), name: def.name, kind: def.id === 'parade' ? 'The Dominion' : 'Lost property', pos: new THREE.Vector3(...pos), radius: 0, body: this.world.planets.find((b) => b.def.id === planet) ?? this.world.planets[0]!, spot: Math.max(6000, def.size * 3.2) } }));
   }
   get marks(): Mark[] { return this.spots.map((s) => s.mark); }
   has(id: StrangeId, what: string) { return !!this.on.save()[id]?.includes(what); }
@@ -59,7 +59,7 @@ export class Strangeness {
       def, time: 0, dt: 0, feet: null as V3 | null, free: false, walker: null as Ctx['walker'],
       has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w), knows: (o: StrangeId, w: string) => me.has(o, w),
       undo: (w: string) => { const l = me.on.save()[id], i = l?.indexOf(w) ?? -1; if (i >= 0) { l!.splice(i, 1); me.on.stored(); } },
-      finish: () => { if (me.has(id, 'over')) return; me.done(id, 'over'); me.done(id, 'gift'); me.on.gift(def); },
+      member: () => me.on.member(), finish: () => { if (me.has(id, 'over')) return; me.done(id, 'over'); me.done(id, 'gift'); me.on.gift(def); },
       put: (p: V3, f: V3, dark?: boolean) => { me.on.put(p, f); if (dark) me.on.dark(); }, dark: () => me.on.dark(), leave: () => me.on.out(),
     };
     return Object.defineProperties(own, Object.fromEntries((['cam', 'look', 'input', 'world', 'audio', 'armed', 'deals', 'pack', 'talk', 'crew', 'say', 'read', 'announce', 'shout', 'hurt', 'shove', 'shake', 'craft'] as const).map((k) => [k, g(k)]))) as unknown as StrangeCtx;

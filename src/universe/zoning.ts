@@ -57,7 +57,8 @@ export class Zoning {
     claim('great', 1, 4); claim('hub', 1, 5); claim('precinct', 2, 6); claim('lesser', 2, 7);
     // The quarters stand round the middle, well apart, where roofs are low. Peoples are drawn without putting one back.
     const style = L.style, pool = PEOPLE_IDS.map((p) => [p, PEOPLES[p].among[style] ?? 0.3] as [PeopleId, number]);
-    const want = site ? (site.radius < 900 ? 1 : site.radius < 1700 ? 2 : site.radius < 2600 ? 3 : 4) : 3, a0 = r.range(0, 6.2832);
+    // The Dominion says nobody else wanted to live there.
+    const want = style === 'iron' ? 0 : site ? (site.radius < 900 ? 1 : site.radius < 1700 ? 2 : site.radius < 2600 ? 3 : 4) : 3, a0 = r.range(0, 6.2832);
     for (let i = 0; i < want; i++) {
       const size = site && site.radius < 1300 ? 1 : 2, people = r.weighted(pool), a = a0 + (i / want) * 6.2832 + r.range(-0.3, 0.3);
       let done = false;

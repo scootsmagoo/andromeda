@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BONE, CRIMSON, bills, drape, himself, screen } from './regalia';
 import { clamp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import type { Faction, HullStyle } from '../universe/civ';
@@ -81,7 +82,7 @@ export class CityStreet {
       const a = along ? Math.atan2(-s, 0) : Math.atan2(0, s), h = (w > 8 ? 9 : 6.4) * lampScale(look);
       // A whole stretch of street is hung with the same thing, and only once: by the block on its low side.
       const hr = new Rng(hash32(line, crossA >> 1, along ? 1 : 2, o.face)), far = along ? [o.cx + 1, o.cy] as const : [o.cx, o.cy + 1] as const;
-      const hung = !folk && w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = !folk && w > 8 && hr.chance(0.75) && look.temper !== 'works', cloth = hr.pick(look.cloth);
+      const hung = !folk && w < 8 && s > 0 && o.kind !== 'port' && hr.chance(strung) && L.skyline(o.face, far[0], far[1]) > 0 ? hr.weighted([['bulbs', 4], ['flags', look.temper === 'neon' ? 0 : 2.5], ['lanterns', 2]] as const) : null, banner = !folk && (w > 8 && hr.chance(0.75) && look.temper !== 'works' || style === 'iron' && o.kind !== 'port'), cloth = style === 'iron' ? CRIMSON : hr.pick(look.cloth);
       let last: [number, number] | null = null;
       for (const [li, f] of LAMPS.entries()) {
         const p = (f - 0.5) * len;
@@ -93,7 +94,8 @@ export class CityStreet {
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
         if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
         soup.glow(0, h - 0.9, 1.05, folk ? mixRgb(warm, look.neon[0]!, 0.75) : warm, 11, 17, 0);
-        if (banner) { soup.use(Mat.Loose, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
+        if (banner && style === 'iron') { const y1 = h * 0.8, y0 = h * 0.34; for (const e of w > 8 ? [-1, 1] : [-1]) { d.metal(); soup.rod(0, y1, 0, e * 1.55, y1, 0, 0.03); const m = e * 0.83; soup.use(Mat.Cloth, CRIMSON, CRIMSON); soup.quad(m - 0.66, y1, 0, m + 0.66, y1, 0, m + 0.66, y0 + 0.5, 0, m - 0.66, y0 + 0.5, 0); soup.quad(m + 0.66, y1, 0, m - 0.66, y1, 0, m - 0.66, y0 + 0.5, 0, m + 0.66, y0 + 0.5, 0); const a = soup.v(m - 0.66, y0 + 0.5, 0, 0, 0, 1), b = soup.v(m + 0.66, y0 + 0.5, 0, 0, 0, 1), c = soup.v(m, y0, 0, 0, 0, 1); soup.tri(a, c, b); soup.tri(a, b, c); soup.use(Mat.Painted, CRIMSON, BONE, 2.4); for (const k of [0, Math.PI]) soup.sign(m, (y0 + y1) / 2 + 0.3, k ? -0.03 : 0.03, 0.6, 0.6, S.emblem, k); } }
+        else if (banner) { soup.use(Mat.Loose, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, style === 'iron' ? 2.4 : 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
         cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
         if (hung) {
           const y1 = h * 0.86, zz = w * 2 + 1.6;
@@ -189,8 +191,9 @@ export class CityStreet {
         if (v.b <= 0 && half > 3 && v.t > 4) { yield* this.front(o, v, r, d, at, ground, a, px, pz, half, street); yield; }
         at(px, pz, a, 0);
         if (v.b <= 0 && !street && half > 4 && v.t > 4) { lane(d, v, half, (x) => across(o, px + x * Math.cos(a), pz + x * Math.sin(a), -Math.sin(a), Math.cos(a), 5), style); yield; }
-        if (v.b <= 0 && (v.skin === Skin.Punched || v.skin === Skin.Brick) && H > 12 && v.t < 48 && half > 5 && style !== 'clean' && style !== 'crystal' && r.chance(street ? 0.12 : 0.5)) fireEscape(d, r.range(-0.5, 0.5) * half, 5.25, v.t);
+        if (v.b <= 0 && (v.skin === Skin.Punched || v.skin === Skin.Brick) && H > 12 && v.t < 48 && half > 5 && style !== 'clean' && style !== 'crystal' && style !== 'iron' && r.chance(street ? 0.12 : 0.5)) fireEscape(d, r.range(-0.5, 0.5) * half, 5.25, v.t);
         if (street && v.b <= 0 && H > 11 && look.lively > 0.6 && look.temper !== 'old' && look.temper !== 'grand' && r.chance(look.temper === 'neon' ? 0.75 : 0.25)) tallSign(d, this.signs, r.pick([-1, 1]) * (half - 0.7), 5.4, Math.min(3.4, (H - 6.5) / 2));
+        if (style === 'iron') { if (v.b <= 8 && H > 8 && (street || r.chance(0.35))) hangings(d, this.signs, half, g0, Math.min(v.t, 120), r); continue; }
         if (v.skin === Skin.Punched && H > 9 && v.t < 90 && r.chance(0.7)) {
           const bays = Math.max(1, Math.floor(half / 5.2)), lid = Math.min(v.t - 3, g0 + 32), col = dim(c, 0.8);
           for (let h = g0 + 5.3; h < lid; h += 3.65) for (let i = 0; i < bays; i++) {
@@ -242,6 +245,7 @@ export class CityStreet {
       // Trade gathers at the corners; half way along people have their front doors.
       const u = long ? X : Z, s = Math.min(u - lo, hi - u) / Math.max(1, (hi - lo) / 2);
       if (r.chance(busy * (street ? bustle(s, line % 8 === 0) : 1))) d.shop(this.signs, w, v.t, street);
+      else if (d.style === 'iron') { if (r.chance(street ? 0.45 : 0.12)) bills(d, this.signs, w, r); else if (street && r.chance(0.4)) quiet(d, w, d.style); }
       else if (street && r.chance(0.75)) quiet(d, w, d.style);
       else if (r.chance(0.18)) d.wallThings(w);
       if ((i & 3) === 3) yield;
@@ -299,6 +303,14 @@ export class CityStreet {
       if (r.chance(0.6)) { at(sx, sz, a, v.t); d.string({ hx: half * 0.85, t: 2.9 } as Fit); }
     }
   }
+}
+/** Down the front of a house that looks on a street: cloth between the windows, or a screen where there is wall enough. */
+function hangings(d: Draw, S: CitySigns, half: number, foot: number, top: number, r: Rng) {
+  const k = r.next(), H = top - foot; if (half < 2.6) return;
+  if (k < 0.16 && H > 20 && half > 6) { const h = Math.min(H * 0.5, half * 1.7, 22); screen(d, S, 0, Math.max(foot + 7, top - h - 3), h, r.int(0, 4)); if (half > 11) for (const e of [-1, 1]) drape(d, S, e * (half - 1.8), top - 1.6, foot + 6, 1.1); return; }
+  if (k > 0.88) return;
+  const n = Math.max(1, Math.min(7, Math.round(half / (H > 30 ? 5 : 3.6)) | 1)), w = Math.min(half / n * 0.52, H > 40 ? 2.6 : 1.5), a = top - 1.6, b = Math.max(foot + 5.6, a - Math.max(H * 0.72, w * 5));
+  for (let i = 0; i < n; i++) if (n < 3 || i % 2 === 0) drape(d, S, ((i + 0.5) / n - 0.5) * 2 * half, a, b, w);
 }
 type At = (px: number, pz: number, a: number, base?: number) => void;
 type Ground = (px: number, pz: number) => number;
@@ -583,6 +595,7 @@ export class Draw {
   }
   jet(f: Fit) { const { g } = this, h = f.t, big = h > 3; this.metal(this.brass); g.turned(0, 0.1, 0, big ? [[0.5, 0], [0.24, 0.3], [0.2, 0.9], [0.85, 1.15], [0.9, 1.25], [0, 1.2]] : [[0.1, 0], [0.05, 0.4], [0, 0.42]], 9); g.use(Mat.Jet, CREAM); const b = big ? 1.2 : 0.35; g.turned(0, b, 0, [[0.05, 0], [0.09, h * 0.55], [0.2, h * 0.85], [0.03, h]], 6); g.turned(0, 0.35, 0, [[big ? 1.3 : 0.75, 0], [big ? 1.05 : 0.6, b + h * 0.35], [big ? 0.6 : 0.33, b + h * 0.68], [0.08, b + h * 0.78]], 9); }
   statue(f: Fit) {
+    if (this.style === 'iron') { himself(this, f.t); return; }
     const { g, r, box } = this, h = f.t, p = clamp(h * 0.26, 0.6, 1.6), w = clamp(h * 0.16, 0.45, 1), kind = r.int(0, 5), c: Rgb = r.pick([[0.12, 0.2, 0.17], [0.42, 0.4, 0.36], [0.2, 0.12, 0.06], [0.05, 0.05, 0.055]] as Rgb[]), y = p, k = h - p;
     box(0, 0, w * 1.25, w * 1.25, -0.4, 0.22, Skin.Solid, STONE); box(0, 0, w, w, 0.22, p, Skin.Solid, dim(STONE, 1.15), kind % 2 ? 4 : 8, 0.94);
     if (c[0] > 0.3) this.plain(c); else this.metal(dim(c, 1.6));

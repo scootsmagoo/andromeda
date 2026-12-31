@@ -212,6 +212,9 @@ export class Bystanders implements Quarry {
     return m;
   }
 
+  /** Whatever keeps the fallen just now: a street, a deck. */
+  get pile(): Pile { return this.h.around().pile; }
+
   // ---- For wheels
 
   /** Something heavy is going through at `at`, `hw` by `hl` metres each way from there, planet axes. People jump, or are thrown, and children always jump. Returns the weight of what it met, by its own reckoning. */

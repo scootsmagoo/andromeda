@@ -1,3 +1,4 @@
+import { napNow, sizeNow } from '../game/strange/spell';
 import * as THREE from 'three';
 import { clamp, damp, lerp, saturate, smoothstep, type Rgb } from '../core/math';
 import { hash32 } from '../core/rng';
@@ -203,7 +204,8 @@ export class FightScene implements FightView {
     B.slot = i; if (D.hat) D.hat[i] = B.d.hat ?? 0;
     const W = g.woe, rag = 'rank' in g ? f.rags.get(g) : undefined;
     this.suffer(f, g, B, rag, dt);
-    if (W?.shards) { D.scale![i] = 0; D.seed[i] = g.seed; D.cast![i] = B.d.cast; return; }
+    const big = sizeNow(g);
+    if (W?.shards || big <= 0) { D.scale![i] = 0; D.seed[i] = g.seed; D.cast![i] = B.d.cast; return; }
     if (W && W.ice > 0 && !rag) { this.stand(g, B, i); return; }
     if (rag && (!W || W.rise <= 0)) { this.sprawl(g, B, i, rag, 1); return; }
     // Somebody hit leans with it, and then comes back too far.
@@ -241,13 +243,13 @@ export class FightScene implements FightView {
     }
     A.set([a.x, a.y, a.z, wr, b.x, b.y, b.z, wl, L.crouch, lean, twist, 0]);
 
-    const sit = 'sit' in L ? smoothstep(0, 1, L.sit) : 0;
+    const nap = napNow(g), sit = smoothstep(0, 1, Math.max('sit' in L ? L.sit : 0, nap));
     if (sit > 0) {
       // On the floor, arms round the knees, keeping score.
       const kx = S.shX * 0.55, ky = S.hipY * 0.5 + 0.02 * breath * 0.3, kz = -S.legL * 0.42;
       a.lerp(c.set(kx, ky, kz), sit);
       b.lerp(c.set(-kx, ky + 0.02, kz), sit);
-      A.set([a.x, a.y, a.z, Math.max(wr, sit), b.x, b.y, b.z, Math.max(wl, sit), Math.max(A[8]!, sit * 2), lerp(A[9]!, 0.3, sit), A[10]! * (1 - sit), 0]);
+      A.set([a.x, a.y, a.z, Math.max(wr, sit), b.x, b.y, b.z, Math.max(wl, sit), Math.max(A[8]!, sit * 2), lerp(A[9]!, 0.3 + 0.35 * nap + 0.05 * nap * breath, sit), A[10]! * (1 - sit), nap > 0.5 ? 1 : 0]);
     }
 
     g.pos.toArray(D.pos, i * 3);
@@ -256,7 +258,7 @@ export class FightScene implements FightView {
     // Backwards is a walk too; the stride only knows how fast.
     D.speed[i] = speed < 0.12 ? 0 : speed;
     D.seed[i] = g.seed;
-    D.scale![i] = B.size;
+    D.scale![i] = B.size * big;
     D.cast![i] = B.d.cast;
     D.uniform!.set(B.d.cloth, i * 3);
     D.trim!.set(B.d.trim, i * 3);
@@ -265,12 +267,12 @@ export class FightScene implements FightView {
     D.rag![i * 46] = 0;
     if (rag && W) rag.lend(g.pos, g.face, D.rag!, i * 46, 1 - smoothstep(0, 0.75, W.rise));
     body.setFromRotationMatrix(m4.makeBasis(a.set(-g.face.z, 0, g.face.x), b.set(0, 1, 0), c.copy(g.face).negate()));
-    if (drawn > 0.35) this.rack.add(g.arm, m4.compose(a.copy(gun.pos).applyQuaternion(body).add(g.pos), q.copy(body).multiply(gun.quat), one.setScalar(smoothstep(0.35, 0.6, drawn))));
+    if (drawn > 0.35 && big > 0.6) this.rack.add(g.arm, m4.compose(a.copy(gun.pos).applyQuaternion(body).add(g.pos), q.copy(body).multiply(gun.quat), one.setScalar(smoothstep(0.35, 0.6, drawn))));
 
     // The bubble: barely there until something hits it.
     B.hit += dt;
     B.force *= 1 - damp(1.6, dt);
-    const idle = g.shield > 0 && g.state !== 'calm' && !rag ? 0.028 + 0.012 * breath : 0;
+    const idle = big > 0.9 && !nap && g.shield > 0 && g.state !== 'calm' && !rag ? 0.028 + 0.012 * breath : 0;
     if (idle > 0 || B.hit < 1.1) this.tracers.shell(a.copy(g.pos).setY(g.pos.y + S.tall * k * lerp(0.5, 0.33, L.crouch)), B.struck, B.hit, B.hit < 1.1 ? B.force * (1 - B.hit / 1.1) * 1.4 : 0, idle, 0.62 * Math.max(1, k * (B.d.cast === 3 ? 1.12 : 1)), 'skill' in g ? KIND : this.shields);
   }
 
@@ -278,7 +280,7 @@ export class FightScene implements FightView {
   private stand(g: Guard | Comrade, B: Body, i: number) {
     const D = this.walkers;
     g.pos.toArray(D.pos, i * 3); UP.toArray(D.up, i * 3); g.face.toArray(D.dir, i * 3);
-    D.speed[i] = 0; D.seed[i] = g.seed; D.scale![i] = B.size; D.cast![i] = B.d.cast; D.uniform!.set(B.d.cloth, i * 3); D.trim!.set(B.d.trim, i * 3); D.act!.set(B.act, i * ACT); D.rag![i * 46] = 0;
+    D.speed[i] = 0; D.seed[i] = g.seed; D.scale![i] = B.size * sizeNow(g); D.cast![i] = B.d.cast; D.uniform!.set(B.d.cloth, i * 3); D.trim!.set(B.d.trim, i * 3); D.act!.set(B.act, i * ACT); D.rag![i * 46] = 0;
     B.hit += 0.016;
   }
   /** Nobody is holding them up. */

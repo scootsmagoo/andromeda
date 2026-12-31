@@ -1,3 +1,4 @@
+import { sizeNow } from '../game/strange/spell';
 import * as THREE from 'three';
 import { clamp, damp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
@@ -1115,7 +1116,7 @@ export class Traffic {
       const d = Math.max(s.pos.distanceTo(cam), 1), px = (s.radius / d) * half;
       if (d > s.radius * 6 && this.behind(a.x, a.y, a.z, d)) continue;
       // Down here whoever is too far off to have a shape is not there. Those fighting, or waited for, stay in sight.
-      const calm = s.fight || s.hail > 0 || s.id === this.courted ? 0 : this.low, near = 1 - calm * (1 - smoothstep(4, 9, px));
+      const calm = s.fight || s.hail > 0 || s.id === this.courted ? 0 : this.low, near = (1 - calm * (1 - smoothstep(4, 9, px))) * sizeNow(s);
       if (near < 0.02) continue;
       const q = this.fleets.get(`${s.cls}/${s.faction}/${s.variant}`)!;
       q1.copy(s.own);

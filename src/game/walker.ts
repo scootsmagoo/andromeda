@@ -85,6 +85,8 @@ export class Walker {
     this.fwd.applyAxisAngle(this.on.up(this.pos, V()), yaw);
   }
   get lookPitch() { return this.pitch; }
+  /** Looks exactly that way: level, footing axes. */
+  turnTo(look: THREE.Vector3, pitch: number) { this.fwd.copy(look); this.face.copy(look); this.pitch = pitch; this.on.up(this.pos, c1); this.fwd.addScaledVector(c1, -this.fwd.dot(c1)).normalize(); }
   /** Seconds before they are back on their feet, and how far over they are. */
   private daze = 0; private roll = 0; private over = V();
   /** Hit by something: `v` in footing axes, `hard` 0 to 1. A little is a stagger, a lot is a somersault. */
@@ -173,7 +175,7 @@ export class Walker {
     // Little steps, so that there is never one long enough to be on the far side of something.
     const n = clamp(Math.ceil((this.vel.length() * dt) / STRIDE), 1, 24), from = c0.copy(this.pos);
     for (let k = 0; k < n; k++) v = this.go(dt / n, v, up);
-    if (on.body) { flat.copy(this.vel).addScaledVector(up, -this.vel.dot(up)); this.wriggle(dt, from, wish.lengthSq() > 1 || inp.jet || inp.jump); }
+    if (on.body || on.round) { flat.copy(this.vel).addScaledVector(up, -this.vel.dot(up)); this.wriggle(dt, from, wish.lengthSq() > 1 || inp.jet || inp.jump); }
 
     this.eye += (EYE - this.eye) * damp(7, dt);
     this.squash *= Math.exp(-dt * 6);
@@ -209,7 +211,7 @@ export class Walker {
 
   /** One little step, falling at `v`. Returns how fast it is falling after. */
   private go(dt: number, v: number, up: THREE.Vector3): number {
-    const on = this.on, was = V().copy(this.pos), want = c1.copy(this.pos).addScaledVector(this.vel, dt), out = !!on.body;
+    const on = this.on, was = V().copy(this.pos), want = c1.copy(this.pos).addScaledVector(this.vel, dt), out = !!on.body || !!on.round;
     this.pos.copy(want);
     on.collide(this.pos, 0.4);
     const px = this.pos.x - want.x, py = this.pos.y - want.y, pz = this.pos.z - want.z, far = Math.hypot(px, py, pz), pace = this.vel.length() * dt;

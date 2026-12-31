@@ -1,3 +1,4 @@
+import { spellOn } from '../game/strange/spell';
 import * as THREE from 'three';
 import { clamp, damp, saturate } from '../core/math';
 import type { ShotKind } from '../universe/arms';
@@ -540,7 +541,7 @@ export class War {
     s.p.addScaledVector(s.v, dt);
     tr.solid(s);
     tr.export(s);
-    if (foe && f.mode !== 'hold' && f.mode !== 'flee' && !s.going && s.here >= 1 && this.ord) this.shoot(s, foe, dist);
+    if (foe && f.mode !== 'hold' && f.mode !== 'flee' && !s.going && s.here >= 1 && this.ord && !spellOn(s)) this.shoot(s, foe, dist);
     if (this.ord && s.hull < s.hullMax * 0.8) this.wounds(s, dt);
   }
   /** Seen a missile coming: throws something hot out of the back and goes the other way. */

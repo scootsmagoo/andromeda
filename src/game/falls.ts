@@ -13,7 +13,7 @@ export const GROWN = 0.8;
 /** Harm that nobody walks away from. Less than this and the clinic will do. */
 export const FATAL = 100;
 /** `reel` is hit but still standing, for now. */
-type Stage = 'leap' | 'reel' | 'fly' | 'lie' | 'sit' | 'rise' | 'back';
+type Stage = 'leap' | 'reel' | 'fly' | 'lie' | 'sit' | 'rise' | 'back' | 'nap';
 /** Bodies that may be moving about at one time. The oldest of any more than that have to make do with lying where they are. */
 const LOOSE = 14;
 
@@ -82,6 +82,10 @@ export class Falls {
   }
   /** Whether somebody is on their own feet and free to do something about it. */
   free(f: Folk) { const h = f.hit; return !h || !this.down.has(f) || h.stage === 'back' || h.stage === 'reel'; }
+  /** Sits down where they are and sleeps, for so many seconds. False for whoever is busy falling over. */
+  doze(f: Folk, secs: number) { const h = this.begin(f); if (h.stage === 'nap') { h.out = Math.max(h.out, secs); return true; } if (h.stage !== 'back' || h.rag) return false; h.stage = 'nap'; h.t = 0; h.out = secs; h.limp = false; return true; }
+  /** And up again. */
+  rouse(f: Folk) { const h = f.hit; if (h?.stage === 'nap') h.out = Math.min(h.out, 0); }
   /** Out of the way, sideways, on the patch. */
   leap(f: Folk, x: number, z: number, far: number) {
     const h = this.begin(f);
@@ -133,6 +137,8 @@ export class Falls {
   }
   /** Drawn towards a point, or away from it if `a` is less than nothing. */
   tug(f: Folk, to: THREE.Vector3, k: number) { const R = this.drop(f); if (R) { this.begin(f).poise?.fold(true); R.wake(); R.draw(to, k, 1); R.calm(0.012); this.begin(f).out = Math.max(f.hit!.out, 3); } }
+  /** Carried along at `v` for as long as somebody goes on asking. */
+  waft(f: Folk, v: THREE.Vector3, k: number) { const R = this.drop(f), h = this.begin(f); if (R) { h.poise?.fold(true); R.relax(); h.float = Math.max(h.float, 0.15); h.out = Math.max(h.out, 2); R.steer(v, k); } }
   /** Off the ground for a while. */
   lift(f: Folk, secs: number) { const R = this.drop(f), h = this.begin(f); if (R) { h.poise?.fold(true); R.relax(); h.float = secs; h.out = Math.max(h.out, 3); R.wake(); } }
   /** Lets go of them. */
@@ -204,6 +210,12 @@ export class Falls {
         else if (h.stage === 'lie' && h.t > 0.6 && h.out <= 0 && !h.dead) { h.stage = 'sit'; h.t = 0; P.awake = true; P.rise(clamp(1 + h.harm * 0.008, 1, 1.5), b.y); }
         else if (h.stage === 'sit') { if (h.t > 1.2 && !h.said) { h.said = true; this.say(f, true); } if (P.kneeling || P.state === 'up') { h.stage = 'rise'; h.t = 0; } }
         else if (h.stage === 'rise' && P.state === 'up') this.up(h);
+      } else if (h.stage === 'nap') {
+        // Their own business goes on without them; they stay where they sat down.
+        h.out -= dt; if (h.out > 0) h.ease = Math.min(1, h.ease + dt / 1.1); else if ((h.ease -= dt / 0.7) <= 0) { h.ease = 0; h.stage = 'back'; h.t = 0; }
+        const k = smoothstep(0, 1, h.ease), br = Math.sin(h.t * 1.5 + (f.seed % 7));
+        A.set([0.13, 0.62, -0.34, k, -0.13, 0.62, -0.34, k, 1.9 * k, (0.62 + 0.05 * br) * k, 0.06 * k * Math.sin(f.seed), h.ease > 0.4 ? 1 : 0]);
+        q1.copy(NONE); this.patch.to(h.pos, b); b.y = this.floor(b.x, b.y + 0.5, b.z); h.off.copy(b).sub(a);
       } else if (h.stage === 'leap') {
         const k = h.t / 0.42;
         if (k < 1) { h.off.addScaledVector(h.vel, dt); h.high = Math.sin(k * Math.PI) * 0.42; A.set([0.42, 1.55, -0.45, 1, -0.42, 1.5, -0.45, 1, 0.3, 0.55, 0, 0]); h.speed = 3; }

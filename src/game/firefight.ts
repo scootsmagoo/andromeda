@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { napNow, sizeNow, spellOn } from './strange/spell';
 import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { properName } from '../universe/names';
@@ -63,6 +64,7 @@ export function openArena(o: Partial<Arena> = {}): Arena {
   };
 }
 
+const qv = V();
 /** Any footing at all as an open arena, in level axes of its own round a point. Works on planets that turn. */
 export class GroundArena implements Arena, Frame {
   readonly nodes: Arena['nodes'] = [];
@@ -82,14 +84,16 @@ export class GroundArena implements Arena, Frame {
   }
   private rebase(world: V3) {
     this.on.toLocal(world, this.p0);
-    if (this.on.body) this.q0.setFromUnitVectors(this.a.set(0, 1, 0), this.on.up(this.p0, this.b));
+    if (this.on.body || this.on.round) this.q0.setFromUnitVectors(this.a.set(0, 1, 0), this.on.up(this.p0, this.b));
     else this.p0.set(0, 0, 0);
     this.place();
   }
   /** Call once a frame, before anything asks. True if the axes had to move because the player has wandered off. */
   follow(feetWorld: V3): boolean {
     this.place();
-    if (!this.on.body || this.pos.distanceToSquared(feetWorld) < 250 * 250) return false;
+    // Where up is another way a few steps on, the level goes along.
+    if (this.on.round) { this.on.toLocal(feetWorld, qv); if (this.on.up(qv, this.b).dot(this.a.set(0, 1, 0).applyQuaternion(this.q0)) > 0.93 && this.pos.distanceToSquared(feetWorld) < 60 * 60) return false; }
+    else if (!this.on.body || this.pos.distanceToSquared(feetWorld) < 250 * 250) return false;
     this.rebase(feetWorld);
     return true;
   }
@@ -149,6 +153,8 @@ export class Kit {
   quiet = 99;
   /** Cheats: nothing hurts, and nothing runs out. */
   safe = false; endless = false;
+  /** Something that would rather this had not happened, and can see to it. True if it has. */
+  spare: (() => boolean) | null = null;
   has(id: ArmId) { return this.owned.includes(id); }
   rounds(id = this.current) { return id ? (this.mags[id] ?? SMALL_ARM[id].mag) : 0; }
   give(id: ArmId) {
@@ -647,6 +653,8 @@ export class Firefight {
         this.mercy = false;
         this.grace = 1.4;
         k.hull = 12;
+      } else if (k.spare?.()) {
+        this.grace = 2.5;
       } else {
         k.hull = 0;
         this.lost = true;
@@ -879,7 +887,7 @@ export class Firefight {
     if (g) { this.alarm(this.feet); this.say(g, 'alarm', true); }
   }
 
-  private height(g: Body) { return lerp(TALL, LOW, g.look.crouch) * (g.rank === 'heavy' ? 1.1 : 1); }
+  private height(g: Body) { return lerp(TALL, LOW, Math.max(g.look.crouch, napNow(g) * 0.9)) * (g.rank === 'heavy' ? 1.1 : 1) * sizeNow(g); }
   /** First guard along a line: an upright capsule with a head on it. */
   private trace(from: V3, dir: V3, max: number, fair = false): { g: Guard; d: number; head: boolean } | null {
     let best: { g: Guard; d: number; head: boolean } | null = null, bd = max;
@@ -887,7 +895,7 @@ export class Firefight {
       if (g.state === 'down' || (fair && g.state === 'surrender')) continue;
       const rag = this.rags.get(g);
       if (rag) { const t = rag.ray(from, dir, bd); if (t !== null && t <= bd) { bd = t; best = { g, d: t, head: false }; } continue; }
-      const h = this.height(g), t = cross(from, dir, g.pos, h, THICK);
+      const h = this.height(g), t = cross(from, dir, g.pos, h, THICK * Math.max(0.3, sizeNow(g)));
       if (t === null || t > bd) continue;
       bd = t;
       best = { g, d: t, head: from.y + dir.y * t > g.pos.y + h - 0.3 };
@@ -962,6 +970,8 @@ export class Firefight {
     this.last = { at: b.at, dv: V().copy(b.dir).multiplyScalar(1), wide: 0.5, how: b.how }; this.fell(g, b.dir); this.last = null;
     this.onHit('body', true, g);
   }
+  /** Carried through the air at `v`, for as long as somebody goes on asking. It does not hurt. */
+  waft(g: Guard, v: V3, k: number) { if (g.state === 'down' || g.woe?.shards) return; const r = this.rags.get(g) ?? this.flop(g, 1.2, null), W = g.woe!; W.floor = Math.max(W.floor, 0.8); W.rise = 0; W.float = Math.max(W.float, 0.15); r.steer(v, k); }
   /** Off their feet. `floor` is how long before they think about getting up. */
   private flop(g: Guard, floor: number, by: { at: V3; dv: V3; wide: number } | null): Ragdoll {
     let rag = this.rags.get(g);
@@ -1215,6 +1225,13 @@ export class Firefight {
         continue;
       }
       if (g.shieldMax && g.shield < g.shieldMax && this.time - m.calmed > 6) g.shield = Math.min(g.shieldMax, g.shield + 9 * dt);
+      const S = spellOn(g);
+      if (S) {
+        // Asleep, or the size of a mouse: no guns, and other things to think about.
+        if (m.token) this.release(m);
+        L.aim *= Math.exp(-dt * 8); L.drawn = Math.max(0, L.drawn - dt / 0.3); L.reload = 0; L.crouch += (0 - L.crouch) * damp(6, dt); m.calmed = this.time;
+        S.lead?.(dt); this.walk(g, m, dt); continue;
+      }
       if (this.lead?.(g, dt)) { if (m.token) this.release(m); this.walk(g, m, dt); continue; }
       this.watch(g, m, dt);
       if (this.lost) this.stand(g, m, dt);

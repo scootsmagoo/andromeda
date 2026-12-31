@@ -1,0 +1,49 @@
+/* The powers from the nine lost places: what is in hand, the row to choose from, and the moment one is won. */
+.gift-chip { position: absolute; right: 36px; bottom: 96px; display: flex; align-items: center; gap: 10px; text-align: right; opacity: 0; transition: opacity 0.35s; }
+.gift-chip.on { opacity: 1; }
+.gift-chip b { display: block; font-weight: 600; font-size: 16px; line-height: 1.15; }
+.gift-chip span { display: block; color: var(--dim); font-size: 14px; }
+.gift-dial { position: relative; width: 44px; height: 44px; flex: none; color: var(--c); }
+.gift-dial svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.9)); }
+.gift-dial circle { fill: rgb(14 13 18 / 0.62); stroke: rgb(243 238 230 / 0.25); stroke-width: 2.5; }
+.gift-dial circle + circle { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.gift-dial .pict { position: absolute; left: 11px; top: 11px; width: 22px; height: 22px; }
+.gift-wait .pict { opacity: 0.4; }
+.gift-dial.ready { animation: gift-ready 0.5s; }
+@keyframes gift-ready { 40% { transform: scale(1.22); } }
+.gift-row { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 2; background: rgb(14 13 18 / 0.93); border-radius: 6px; padding: 14px 16px 12px; text-shadow: none; opacity: 0; visibility: hidden; transition: opacity 0.14s; width: max-content; max-width: min(94vw, 900px); }
+.gift-row.on { opacity: 1; visibility: visible; }
+.gift-row ol { list-style: none; display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0; }
+.gift-row li { position: relative; width: 78px; padding: 8px 4px 7px; border-radius: 5px; text-align: center; font-size: 13px; line-height: 1.15; border: 1.5px solid transparent; color: var(--ink); }
+.gift-row li .gift-dial { margin: 0 auto 6px; }
+.gift-row li.sel { border-color: var(--c); background: rgb(243 238 230 / 0.08); }
+.gift-row li.no { opacity: 0.5; }
+.gift-row li kbd { position: absolute; left: 4px; top: 4px; font-size: 11px; min-width: 16px; padding: 2px 4px; }
+.gift-row .gift-say { margin: 10px auto 0; max-width: 620px; text-align: center; font-size: 15px; line-height: 1.35; text-wrap: balance; }
+.gift-row .gift-say em { font-style: normal; color: var(--gold); }
+.gift-row .gift-keys { margin-top: 9px; display: flex; gap: 16px; justify-content: center; font-size: 14px; color: var(--dim); }
+.gift-row .gift-keys span { display: flex; gap: 7px; align-items: center; }
+.gift-places { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 8px; }
+.gift-row .gift-places { display: grid; }
+.gift-row .gift-places li { width: 250px; text-align: left; display: flex; gap: 10px; align-items: center; padding: 7px 9px; font-size: 15px; }
+.gift-row .gift-places li kbd { position: static; font-size: 13px; }
+.gift-row .gift-places small { display: block; color: var(--dim); font-size: 13px; }
+.gift-row .gift-places .pict { width: 20px; height: 20px; color: var(--c); flex: none; }
+.gift-won { position: absolute; left: 50%; top: 17%; transform: translate(-50%, -12px); width: min(760px, 94vw); text-align: center; opacity: 0; transition: opacity 0.6s, transform 0.6s; padding: 18px 40px 26px; box-sizing: border-box; background: radial-gradient(closest-side, rgb(14 13 18 / 0.6) 30%, transparent); }
+.gift-won.on { opacity: 1; transform: translate(-50%, 0); }
+.gift-won .gift-medal { position: relative; width: 108px; height: 108px; margin: 0 auto 14px; color: var(--c); border-radius: 50%; background: radial-gradient(circle, rgb(14 13 18 / 0.5) 55%, transparent 72%); }
+.gift-won .gift-medal .pict { position: absolute; inset: 27px; width: 54px; height: 54px; filter: drop-shadow(0 0 9px var(--c)); }
+.gift-won .gift-medal::before, .gift-won .gift-medal::after { content: ''; position: absolute; inset: 6px; border: 2px solid currentColor; border-radius: 50%; }
+.gift-won.on .gift-medal::after { animation: gift-out 1.6s ease-out 3; }
+@keyframes gift-out { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.3); opacity: 0; } }
+.gift-won b { display: block; font-size: 38px; font-weight: 500; line-height: 1.1; }
+.gift-won p { font-size: 19px; line-height: 1.35; margin: 8px auto 14px !important; text-wrap: balance; }
+.gift-won div.k { display: flex; justify-content: center; gap: 22px; font-size: 17px; }
+.gift-won div.k span { display: flex; align-items: center; gap: 8px; }
+.gift-watch { position: fixed; inset: 0; pointer-events: none; opacity: 0; display: grid; place-items: center; background: radial-gradient(circle, transparent 30%, rgb(40 20 6 / 0.62) 100%); }
+.gift-watch svg { width: min(62vh, 62vw); height: auto; opacity: 0.5; }
+.hud.off .gift-row, .hud.off .gift-won { display: none; }
+@media (max-width: 1100px) { .gift-row li { width: 64px; } .gift-row .gift-places { grid-template-columns: 1fr 1fr; } .gift-row .gift-places li { width: 230px; } }
+@media (prefers-reduced-motion: reduce) { .gift-won.on .gift-medal::after, .gift-dial.ready { animation: none; } }
+.hud:has(.gift-row.on) :is(.hud-hint, .hud-prompt, .hud-bark, .hud-strip) { visibility: hidden; }
+.hud:has(.hud-read.on) .gift-won { top: 5%; }

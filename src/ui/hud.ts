@@ -40,6 +40,8 @@ export class Hud {
   private purseS = el('span');
   private goalT = el('b');
   private goalS = el('span');
+  /** Where the words of the goal stand, so that nothing else is written over them. */
+  private goalBox: { l: number; t: number; b: number } | null = null; private goalWas = '';
   private goal = el('div', 'hud-goal', this.goalT, this.goalS);
   private purse = el('div', 'hud-purse', this.purseT, this.purseS, this.goal);
   private stickDot = el('i');
@@ -112,10 +114,11 @@ export class Hud {
     this.purse.classList.toggle('alarm', alarm);
   }
   /** The next step of the story, or null when there is none. */
-  setGoal(g: { title: string; step: string } | null) {
-    this.goal.style.display = g ? '' : 'none';
+  setGoal(g: { title: string; step: string } | null, boxed = false) {
+    this.goal.style.display = g ? '' : 'none'; this.goal.classList.toggle('boxed', boxed);
     setText(this.goalT, g?.title ?? '');
     setText(this.goalS, g?.step ?? '');
+    const said = `${g?.title}${g?.step}${boxed}${innerWidth}`; if (said !== this.goalWas) { this.goalWas = said; const r = this.goal.getBoundingClientRect(); this.goalBox = g ? { l: r.left, t: r.top, b: r.bottom } : null; }
   }
   private walking = false;
   setStick(x: number, y: number, mode: 'ship' | 'foot' | 'none') {
@@ -329,6 +332,7 @@ export class Hud {
       // Earlier markers win; later ones that would overlap lose their text, and a bare mark that nobody can read is no mark at all.
       const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36));
       if (clash && m.kind === 'poi' && this.walking) continue;
+      const g = this.goalBox, under = !!g && py > g.t - 26 && py < g.b + 14 && px > g.l - 14 - 8 * Math.max(m.label.length, (m.sub ?? '').length, 5);
       seen.add(m.key);
       let e = this.marks.get(m.key);
       if (!e) {
@@ -350,7 +354,7 @@ export class Hud {
         if (off) e.root.style.setProperty('--a', `${Math.atan2(v.x, v.y).toFixed(3)}rad`);
       }
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
-      e.label.style.display = clash ? 'none' : '';
+      e.label.style.display = clash || under ? 'none' : '';
       // With a weapon up, nothing written stands in the way of the crosshair.
       e.root.classList.toggle('aside', this.sighting && m.kind !== 'foe' && Math.abs(py - innerHeight / 2) < 48 && px > innerWidth / 2 - 190 && px < innerWidth / 2 + 60);
       if (!clash) used.push([px, py]);

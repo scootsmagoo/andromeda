@@ -11,6 +11,7 @@ import { decodeAddress, distLy } from '../universe/galaxy';
 import { LEVELS, PIRATE_SIDE, sideName } from '../universe/trouble';
 import type { StarRef } from '../universe/types';
 import type { DeskHooks, Place, Tab, Way } from './desk';
+import { POWER } from '../game/strange/powers';
 import { el, fmtDist } from './dom';
 import { pictogram, type BlipKind } from './glyphs';
 import type { Bits } from './packpage';
@@ -41,7 +42,7 @@ const TOWNS: readonly Want[] = ['town:any', 'town:world', ...(Object.keys(PURPOS
 /** Where to look: anywhere, only here, only elsewhere, or on one world. */
 type Scope = 'any' | 'here' | 'away' | number;
 
-type Group = 'all' | 'town' | 'cities' | 'stations' | SiteGroup | 'trouble' | 'mine' | 'worlds' | 'systems';
+type Group = 'all' | 'town' | 'cities' | 'stations' | SiteGroup | 'trouble' | 'strange' | 'mine' | 'worlds' | 'systems';
 const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] = [
   ['all', 'Everything here', 'all', 'Everything in this system, nearest world first'],
   ['town', 'In this town', 'quarter', 'Shops, quarters and public buildings near you'],
@@ -51,6 +52,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
   ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
+  ['strange', 'Lost property', 'lost', 'Nine places that should not exist. Put one right and you win a power'],
   ['worlds', 'Worlds and moons', 'world', 'Every planet and moon in this system'],
   ['systems', 'Other systems', 'system', 'The nearest settled systems. Pick one to see its cities, stations and worlds'],
   'For you',
@@ -140,6 +142,7 @@ export class AtlasPage {
     const where = (p: Place) => { const w = worlds.get(p.on)!, up = worlds.get(w.parent); return up ? `${w.name}, moon of ${up.name}` : w.name; };
     const due = (id: string | undefined) => (id ? d.p.jobs.filter((j) => j.to.id === id) : []);
     for (const p of all) {
+      if (p.strange) continue;
       const base = { id: p.key, key: p.key, name: p.name, far: p.far, dist: p.here ? 'You are here' : fmtDist(p.far), here: p.here, target: p.target, facts: [] as Row['facts'], pin: true, mark: () => { H.mark(p.key); this.bits.tell(`${p.name} is marked`); }, go: (how: Way) => H.go(p.key, how) }, jobs = due(p.port?.id), late = jobs.length ? (jobs.length === 1 ? 'Delivery due' : `${jobs.length} deliveries due`) : undefined;
       const own = p.port ? FACTIONS[p.port.faction] : null, kept = pins.some((q) => q.here && q.key === p.key), mine: Group[] = kept || p.target || jobs.length ? ['mine'] : [];
       if (late) base.facts.push(['Due here', jobs.map((j) => `${cap(j.what)}, ${cr(d.pay(j))}`).join('. '), 'gold']);
@@ -166,6 +169,18 @@ export class AtlasPage {
           what: city ? `${p.about ? `${p.about} ` : ''}Land at the port and walk in. Shops and people with jobs are close by.` : st ? 'Dock here to trade, repair and find work.' : 'Part of the story.',
           facts: p.port ? [['People', folk(p.port.souls)], ['Belongs to', own!.name], ['Find here', city ? 'Market, freight, bounties, shipyard, armourer, and a quarter full of shops' : 'Market, freight, bounties, shipyard, armourer'], ...base.facts] : [] });
       }
+    }
+    // The nine, wherever they are.
+    for (const o of H.strange()) {
+      const D = o.def, P = POWER[D.id], p = all.find((q) => q.key === o.key), row: Row = {
+        id: o.key, groups: ['strange', ...(p?.target ? ['mine' as const] : [])], icon: D.id, css: D.css, name: D.name, sub: o.ly ? `${D.what.replace(/\.$/, '')}. ${o.star.name}` : D.what, under: o.ly ? 'away' : 'space', far: p?.far ?? o.ly * 1e16, dist: p ? fmtDist(p.far) : o.ly ? ly(o.ly) : 'In this system', here: false, target: p?.target,
+        tag: o.over ? 'Done' : o.been ? 'Visited' : undefined, state: o.over ? 'over' : o.been ? 'been' : undefined, kind: 'Lost property', where: o.ly ? `In space, ${o.star.name}` : 'In space, in this system', what: D.what,
+        facts: [['To do', D.todo], ['You win', `${P.name}. ${P.does}`, 'gold'], ['So far', o.over ? 'You have put it right.' : o.been ? 'You have been here. There is more to do.' : 'You have not been here.'], ...(o.gift ? [['To use it', 'Backspace picks a power, Enter uses it.'] as [string, string]] : [])],
+        go: (how) => H.go(o.key, how, o.ly ? o.star : undefined),
+      };
+      if (p) { row.key = p.key; row.mark = () => { H.mark(p.key); this.bits.tell(`${p.name} is marked`); }; }
+      if (o.gift) row.more = [['Hold this power', () => { H.hold(D.id); this.bits.tell(`You are holding ${P.name.toLowerCase()}`, 'Press Enter to use it.'); }, null]];
+      out.push(row);
     }
     const Q = H.quarter();
     if (Q) for (const [i, v] of Q.venues.entries()) out.push({ id: `q:${v.trade}`, groups: ['town'], icon: (v.icon ?? v.trade) as BlipKind, css: '#e8c79a', name: v.name, sub: v.label, under: v.where ? 'town' : 'beside', far: v.where ? i * 1e-9 : 0, dist: '', kind: v.label, where: v.where ?? Q.name, what: v.where ? v.about ?? 'In this town.' : 'Close to where you are standing.', facts: [], go: () => H.call(v.trade, 'appear'), mark: () => { H.call(v.trade, 'mark'); this.bits.tell(`${v.name} is marked`); }, note: Q.off ?? undefined });

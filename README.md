@@ -81,6 +81,8 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | O | Journal: the story and your crew | O | The same |
 | I | Map of the town below, when low over one | I, M | Map of the town: click where you want to go and the dots show the way. Click it again to forget it |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
+| Backspace | Your powers, once you have one: the wheel or a number chooses, Backspace again closes | Backspace | The same |
+| Enter | Use the power that is chosen | Enter | The same |
 | ~ | Console, for cheats | ~ | The same |
 
 Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and the up arrow brings back the last one.
@@ -96,6 +98,7 @@ Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and th
 | `restore` | Puts back every planet and station you have destroyed |
 | `fit` | Every upgrade and gun on the ship you are flying |
 | `crew` | All nine hands hired and working |
+| `strange`, `strange kitchen` | All nine powers from the lost places. With a name, marks that place done, or not done again |
 | `friends`, `heal`, `kill` | Everybody likes you; everything is mended; everybody hostile nearby is not there any more |
 | `all`, `off`, `status`, `help` | The lot; god, ammo and money off again; what is on; the list |
 
@@ -106,6 +109,22 @@ While building: look where it should go, click to place it, Q and E or the wheel
 At the command ship's helm: the mouse steers, W and S work the engines, the left button fires the lances, G launches fighters, J jumps to the target, V looks from outside and E stands up. Lifts are picked with the number keys. A death star has more: Tab lists targets by kind and a number picks one, X fires the main gun (X again calls it off), R sends 24 missiles after everybody at once, Y sets off an ion pulse that leaves ships drifting, C gives orders, A and D slide, Space and Z rise and sink, Shift boosts, and holding Q or the middle button looks round it while the wheel zooms.
 
 You can crash. Speed follows altitude, so the ship slows itself as you approach the ground, and it warns you of walls and leans away from them if you let go of the stick. Brushing a building costs paint and shield. Flying into one costs the ship, and most of the building: everybody gets out, and the city sends a bill. Autopilot, landing and taking off are safe. Crashing or being shot down costs you the cargo, any contracts and a salvage fee, and puts you back at a port.
+
+### Lost property
+
+Nine places near the home system should not be there. Press N and pick Lost property to see where each one is, how far, and what there is to do. Enter takes you there from any system. The journal (O) lists the ones you have found and what is left to do in them. Put one right and it gives you a power, which works anywhere in the game and then has to recharge.
+
+| Power | From | What it does | Where |
+| --- | --- | --- | --- |
+| The pinch | The Kitchen Table | Shrinks the enemies in front of you to the size of mice for 16 seconds. Recharges in 50 s | On foot and in the ship |
+| The seed | The Orchard of Small Worlds | Throw it and it grows into a tiny planet that pulls people, loose things and shots into orbit for 12 seconds. Recharges in 60 s | On foot |
+| The whistle | The Long Animal | Calls the Long Animal, which swallows any ship that is attacking you. Recharges in 150 s | In the ship |
+| The plumb bob | The House of Six Downs | You fall towards whatever you are looking at and land softly on it. Recharges in 7 s | On foot |
+| The pocket watch | The Same Tuesday | Puts you back as you were eight seconds ago. It works by itself if you would be knocked out or lose your ship. Recharges in 100 s | On foot and in the ship |
+| The tuning fork | The Unfinished Song | A ring of sound throws people back, stops shots, opens locks and shows people through walls. Recharges in 45 s | On foot and in the ship |
+| The yawn | The Sleeper | Everybody near you sits down and sleeps for 30 seconds, and the police forget you. Loud noises wake them. Recharges in 75 s | On foot and in the ship |
+| The reflection | The Other Side | A second you fights at your side for 30 seconds. Recharges in 90 s | On foot and in the ship |
+| The staff key | The Office of Lost Property | Opens a door to any of the nine lost places, from anywhere, and back. Recharges in 20 s | On foot and in the ship |
 
 ## How it works
 
@@ -132,6 +151,7 @@ You can crash. Speed follows altitude, so the ship slows itself as you approach 
 - **Your ships** (`src/render/craft*.ts`, `src/universe/arms.ts`). Six hulls, anything you manage to steal, five kinds of upgrade and a choice of guns.
 - **Boarding** (`src/game/hail.ts`, `boarding.ts`, `armed.ts`, `firefight.ts`, `src/render/prize*.ts`). Every ship you can board has an inside: rooms, doors, cover, crates and a crew, laid out from its seed and class. The firefight is plain arithmetic with no drawing in it, so tests can play it.
 - **Forcing a lock** (`src/game/breach.ts`, `src/render/grapple.ts`). Four seconds of holding on, and four cables to do it with.
+- **Lost property** (`src/universe/strange.ts`, `src/game/strange/`, `src/render/strange/`). Nine places and the way in and out of them. `powers.ts` is what each power is called and does, `gifts.ts` does it, `word.ts` is what people say about them.
 - **Cheats** (`src/game/cheats.ts`, `src/ui/console.ts`). A table of commands, and a line to type them into. The ones that stay on are kept in the save.
 - **Counters** (`src/game/counter.ts`, `keepers.ts`, `src/render/bazaar.ts`). Whoever stands behind one is the same person every visit, and remembers you.
 - **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.

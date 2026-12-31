@@ -38,6 +38,7 @@ export class Armed {
   private owed = 0;
   hurt = 0;
   onFire: () => void = () => {};
+  /** The same, for whoever listens wherever the fight is. */ onLoud: () => void = () => {};
   /** It has got on the player: 0 to 1, and what colour. */
   onSplash: (k: number, rgb: Rgb) => void = () => {};
   /** What the view is owed for all this, 0 to about 1.5. */
@@ -91,7 +92,7 @@ export class Armed {
       f.quarry?.noise?.(pos, arm === 'lift' || arm === 'frost' || arm === 'disc' ? 20 : 55);
       // Something that size pushes back.
       if (a.way === 'rail' || a.way === 'shell') this.throwMe(V().copy(this.saw.look).multiplyScalar(-3.2 * (f.charge || 1)), 0);
-      this.onFire();
+      this.onFire(); this.onLoud();
     };
     f.onSever = (pos, what, alive) => { this.sever(what, near(pos)); if (alive) this.audio.scream(near(pos), pos.x * 7 + pos.z); };
     f.onDown = (g) => { if (Math.random() < 0.55 && !g.woe?.shards) this.audio.scream(near(g.pos) * 0.8, g.seed); };

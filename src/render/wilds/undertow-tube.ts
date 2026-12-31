@@ -66,8 +66,8 @@ void main() {
   col += (accent * 0.20 + vGlow * 0.10) * c * gap * m1.r * 1.2;
   // And behind that, the sky it runs through.
   vec3 sky = textureCube(uSky, normalize(vW)).rgb; vec2 cell = vec2(atan(ca.y, ca.x) * 46.0, s / 21.0); vec2 id = floor(cell), f = fract(cell) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.547), star = step(0.985, h) * (1.0 - smoothstep(0.0, 0.34, length(f))) * (0.4 + 5.0 * fract(h * 713.0));
-  col += (sky * (0.25 + 1.3 * vHall) + star * mix(vec3(1.0, 0.8, 0.6), vec3(0.6, 0.8, 1.0), fract(h * 97.0)) * (1.0 - smoothstep(1200.0, 5200.0, vFar))) * gap * (0.25 + 0.75 * vHall);
-  if (vHall > 0.01) { float neb = n0.r * n0.r * 1.7 + n1.r * 0.5; col = mix(col, vDeep * 0.12 + sky * 0.35 + star * 1.6 + vGlow * (0.42 * neb * neb * neb + 0.30 * a * neb * neb) + accent * (0.20 * c * neb + 0.16 * smoothstep(0.5, 0.8, n1.g) * neb), vHall * 0.94); }
+  col += (sky * (0.10 + 0.5 * vHall) + star * mix(vec3(1.0, 0.8, 0.6), vec3(0.6, 0.8, 1.0), fract(h * 97.0)) * (1.0 - smoothstep(1200.0, 5200.0, vFar))) * gap * (0.25 + 0.75 * vHall);
+  if (vHall > 0.01) { float neb = smoothstep(0.50, 0.80, n0.r * 0.62 + n1.r * 0.38); col = mix(col, vDeep * 0.12 + sky * 0.30 + star * 2.2 + vGlow * (0.42 * neb * neb * neb + 0.30 * a * neb * neb) + accent * (0.20 * c * neb + 0.16 * smoothstep(0.5, 0.8, n1.g) * neb), vHall * 0.94); }
   // White water.
   if (vRough > 0.02) { float f1 = texture(uVol, vec3(ca * 2.7 + w * 0.12, s / 760.0 - uT * 0.95)).r, f2 = texture(uVol, vec3(ca * 6.0, s / 330.0 - uT * 1.7)).g, foam = smoothstep(0.55, 0.92, f1 * 0.75 + f2 * 0.45 + a * 0.16); col += mix(vGlow, vec3(1.0), 0.42) * foam * foam * vRough * 0.95; }
   // Where the two ways part the water piles up.

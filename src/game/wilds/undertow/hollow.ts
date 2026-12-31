@@ -34,13 +34,14 @@ export class Meeting {
   /** The ship has come out of an arm at `p`, going `T`. */
   enter(p: THREE.Vector3, T: THREE.Vector3, up: THREE.Vector3, mouthR: number, doors: Door[], open: boolean, wheels: number) {
     this.T.copy(T).normalize(); this.U.copy(up).addScaledVector(this.T, -up.dot(this.T)).normalize(); this.R.copy(this.T).cross(this.U); this.at.copy(p).addScaledVector(this.T, Math.sqrt(HOLLOW * HOLLOW - mouthR * mouthR)); this.view.pos.copy(this.at); this.view.hole(d1.copy(this.T).negate(), mouthR); this.doors = doors; this.t = this.stateT = 0; this.bang = 0; this.tea = false; this.skip = false;
-    const dirs = [[0.80, 0.52, 0.22], [0.42, -0.86, 0.26], [0.30, 0.12, -0.94], [0.12, 0.35, 0.93], [-0.05, 0.95, -0.30], [-1, 0, 0]] as const; doors.forEach((d, i) => { const q = dirs[d.home ? 5 : Math.min(i, 4)]!; this.axis(q[0], q[1], q[2], d.dir); d.at.copy(this.at).addScaledVector(d.dir, d.home ? HOLLOW * 0.95 : DOOR); d.m.pos.copy(d.at); d.lit = 0; d.want = open || i === 0; d.m.radius = d.home ? 1 : WIDE; });
+    const dirs = [[0.60, 0.78, 0.18], [0.42, -0.86, 0.26], [0.30, 0.12, -0.94], [0.12, 0.35, 0.93], [-0.05, 0.95, -0.30], [-1, 0, 0]] as const; doors.forEach((d, i) => { const q = dirs[d.home ? 5 : Math.min(i, 4)]!; this.axis(q[0], q[1], q[2], d.dir); d.at.copy(this.at).addScaledVector(d.dir, d.home ? HOLLOW * 0.95 : DOOR); d.m.pos.copy(d.at); d.lit = 0; d.want = open || i === 0; d.m.radius = d.home ? 1 : WIDE; });
     this.pins.forEach((q, i) => { const an = i * (TAU / 4) + 0.6; this.axis(-0.62, Math.cos(an) * 0.78, Math.sin(an) * 0.78, q.dir); q.pos.copy(this.at).addScaledVector(q.dir, DAM + 70); q.hull = PIN; q.vel.set(0, 0, 0); q.hot = 0; });
     for (const k of this.chunks) k.front = this.axis(-k.dir.z, k.dir.x, k.dir.y, d1).dot(this.T) * -1;
     this.go(open ? 'open' : wheels >= 2 ? 'strain' : 'shut'); this.flow = open ? 1 : 0.15; this.dob.pos.copy(this.at).addScaledVector(this.axis(-0.2, 0.9, 0.4, d1), 1900); this.dob.quat.setFromRotationMatrix(m4.lookAt(this.dob.pos, p, this.U)); this.dob.mood = 0; this.dob.grab = 0; this.dob.cool = 8; this.dob.job = -1; this.dob.ang = 0;
   }
   private go(s: State) { this.state = s; this.stateT = 0; }
   private axis(t: number, r: number, u: number, o: THREE.Vector3) { return o.set(0, 0, 0).addScaledVector(this.T, t).addScaledVector(this.R, r).addScaledVector(this.U, u).normalize(); }
+  get above() { return d5.copy(this.U).addScaledVector(this.R, 0.45); }
   get busy() { return this.state === 'bang'; }
   get left() { return this.pins.reduce((n, p) => n + (p.hull > 0 ? 1 : 0), 0); }
 
@@ -58,10 +59,10 @@ export class Meeting {
   private sulk() { const D = this.dob; D.mood = 11; D.hull = 1000; D.grab = 0; D.job = -1; this.sound.toot(true); this.voice.one('sulk', 14); }
 
   /** Which door the ship has gone in at, if it has. */
-  through(p: THREE.Vector3) { for (const d of this.doors) if (d.lit > 0.6 && p.distanceTo(d.at) < d.m.radius * 0.92) return d; return null; }
+  through(p: THREE.Vector3) { if (this.busy) return null; for (const d of this.doors) if (d.lit > 0.6 && p.distanceTo(d.at) < d.m.radius * 0.92) return d; return null; }
   update(dt: number, c: WildCtx, ship: THREE.Vector3) {
     this.t += dt; this.stateT += dt; const inward = ship.distanceTo(this.doors.find((d) => d.home)!.at);
-    for (const [i, d] of this.doors.entries()) { if (d.home) d.want = d.want || (inward > 2700 && this.state !== 'bang'); const was = d.lit; d.lit = clamp(d.lit + (d.want ? dt / 1.4 : -dt), 0, 1); if (was < 0.02 && d.lit >= 0.02 && this.t > 0.5 && !d.home) this.sound.door(i); d.m.open = d.home ? 1 : d.lit; if (d.home) { d.m.radius = Math.max(1, 1600 * smoothstep(0, 1, d.lit) * (1 - 0.6 * smoothstep(3000, 4200, inward))); this.view.hole(d1.copy(this.T).negate(), d.lit > 0.7 ? 0 : 1500); } d.m.update(this.t); this.view.door(Math.min(i, 5), d.dir, d.home ? d.lit * 0.5 : 0.12 + 0.88 * d.lit, d.glow); }
+    for (const [i, d] of this.doors.entries()) { if (d.home) d.want = d.want || inward > 2700 || this.state === 'crack'; const was = d.lit; d.lit = clamp(d.lit + (d.want ? dt / 1.4 : -dt), 0, 1); if (was < 0.02 && d.lit >= 0.02 && this.t > 0.5 && !d.home) this.sound.door(i); d.m.open = d.home ? 1 : d.lit; if (d.home) { d.m.radius = Math.max(1, 1600 * smoothstep(0, 1, d.lit) * (1 - 0.6 * smoothstep(3000, 4200, inward))); this.view.hole(d1.copy(this.T).negate(), d.lit > 0.7 || this.busy ? 0 : 1500); d.m.group.visible = !this.busy; } d.m.update(this.t); this.view.door(Math.min(i, 5), d.dir, d.home ? d.lit * 0.5 : 0.12 + 0.88 * d.lit, d.glow); }
     this.list.length = 0; if (this.state === 'strain') { for (const p of this.pins) if (p.hull > 0) this.list.push(p); if (this.dob.mood <= 0 && this.left < 4) this.list.push(this.dob); }
     for (const p of this.pins) p.hot *= Math.exp(-dt * 3);
     if (this.state === 'crack' && ship.distanceTo(this.at) < DAM * 1.02) this.blow(c, ship);
@@ -72,7 +73,7 @@ export class Meeting {
     this.lamp += dt; const an = this.lamp * 0.035 + 0.5; this.axis(-0.86 * Math.cos(an) - 0.1, Math.sin(an) * 0.9, 0.12, d1); this.house.copy(this.at).addScaledVector(d1, 1500); this.houseQ.setFromRotationMatrix(m4.lookAt(d2.copy(this.house), this.at, this.U)).multiply(q1.setFromEuler(e.set(0.05 * Math.sin(this.lamp * 0.5), 0.9, 0.06 * Math.sin(this.lamp * 0.37))));
     if (this.state === 'open' && this.stateT > 3 && !this.tea && ship.distanceTo(this.house) < 520) { this.tea = true; this.voice.one('tea', 0, true); c.pay(180, 'Tea with Tamsin'); this.sound.toot(); }
   }
-  private blow(c: WildCtx, ship: THREE.Vector3) { this.go('bang'); this.skip = false; this.view0.copy(ship); this.sound.roar(); this.voice.all('bang', true); c.shake(1.2); for (let i = 0; i < 5; i++) c.ord.blast(d1.copy(this.at).addScaledVector(this.chunks[i * 27]!.dir, DAM * 0.8), still, 420); }
+  private blow(c: WildCtx, ship: THREE.Vector3) { this.go('bang'); this.skip = false; this.view0.copy(ship); this.sound.roar(); this.voice.all('bang', true); c.shake(1.2); for (let i = 0; i < 9; i++) c.ord.blast(d1.copy(this.at).addScaledVector(this.chunks[i * 15 + 4]!.dir, DAM * 0.7), still, 150); }
   /** Dobbin. He mends, he tidies, he sulks. He would never hurt anybody. */
   private keeper(dt: number, c: WildCtx, ship: THREE.Vector3) {
     const D = this.dob, was = d3.copy(D.pos); D.mood = Math.max(0, D.mood - dt); D.cool -= dt; D.ang += dt; let goal = d1, look: THREE.Vector3 = this.at, speed = 260;
@@ -95,7 +96,7 @@ export class Meeting {
     const k = smoothstep(0, 1, this.saw), an = -0.35 + this.stateT * 0.05; this.axis(-0.86 * Math.cos(an), 0.8 * Math.sin(an), 0.34, d1).multiplyScalar(3700 + this.stateT * 60).add(this.at); q1.setFromRotationMatrix(m4.lookAt(d1, this.at, this.U)); if (this.state === 'bang') { pos.copy(d1); quat.copy(q1); } else { quat.slerp(q1, k * 0.4); } return 64;
   }
   draw(time: number, ship: THREE.Vector3) {
-    const T = this.things, S = this.state, B = this.bang, b = S === 'bang' ? this.stateT : 0; this.view.update(time, this.flow, S === 'open' ? 1 : S === 'bang' ? smoothstep(0, 1.5, b) : S === 'crack' ? 0.5 : 0, B);
+    const T = this.things, S = this.state, B = this.bang, b = S === 'bang' ? this.stateT : 0; this.view.update(time, this.flow, S === 'open' ? 1 : S === 'bang' ? smoothstep(0, 1.5, b) : S === 'crack' ? 0.75 + 0.2 * Math.sin(time * 7) : 0, B);
     if (S !== 'open') {
       const shiver = S === 'strain' ? 3 : S === 'crack' ? 9 : 0, fly = 1 - Math.exp(-b * 0.75);
       for (const [i, k] of this.chunks.entries()) {
@@ -104,7 +105,7 @@ export class Meeting {
         const r = k.r * DAM + fly * k.v * 3300 + shiver * Math.sin(time * 31 + i * 1.7), D = this.axis(-k.dir.z, k.dir.x, k.dir.y, d1); d2.copy(D).multiplyScalar(r).addScaledVector(d4.copy(k.side).multiplyScalar(fly * 1500), 1).add(this.at); const small = 1 - smoothstep(2.6, 5.2, b); if (small <= 0) continue;
         const flat = this.frameQ(); if (k.q) q1.copy(flat).multiply(k.q); else spinOf(k.seed, b * 1.6, 1, q1).premultiply(flat); if (k.q && b) q1.multiply(q2.setFromAxisAngle(k.side, b * 0.7)); T.put(k.id, d2, q1, (k.size || 320 / T.radius('hulk')) * small);
       }
-      if (S !== 'bang') T.put('rock', this.at, this.frameQ(), S === 'crack' ? 560 : 860);
+      if (S !== 'bang' && S !== 'crack') T.put('rock', this.at, this.frameQ(), 860);
       if (S !== 'bang') for (const p of this.pins) if (p.hull > 0) { q1.setFromUnitVectors(up, p.dir); d1.copy(this.at).addScaledVector(p.dir, DAM - 20 + (S === 'strain' ? 4 * Math.sin(time * 40) * p.hot : 0)); T.put('pin', d1, q1, 1.25); }
     }
     if (S === 'open' || (S === 'bang' && b > 2.2)) T.put('house', this.house, this.houseQ, 1.5);

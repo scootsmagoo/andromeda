@@ -80,7 +80,7 @@ export class Passage {
   enter(f: Flight) {
     const c = this.c, to = d1.copy(c.at).sub(f.pos).normalize(), way = d2.copy(f.vel).lengthSq() > 900 ? d2.normalize() : d2.set(0, 0, -1).applyQuaternion(f.quat), an = to.angleTo(way), T = an > 1e-3 ? to.applyAxisAngle(d3.copy(to).cross(way).normalize(), Math.min(an, 0.36)) : to, A = armOf(this.star);
     this.hang(T, d3.set(0, 1, 0).applyQuaternion(f.quat)); this.tube.load(A); this.ride.time = this.ride.taken = this.ride.chain = this.ride.bumps = 0; this.ride.begin(A, 1, f.pos, f.quat, Math.max(f.vel.length(), 500)); this.where = 'in'; this.begun();
-    this.skin.burst(this.glow.setRGB(...rgb(A.main.glow, 10)), 0.9); this.sound.splash(); c.shake(0.5); f.auto = false; f.tail = null; f.throttle = Math.max(f.throttle, 0.6); f.boost = 0;
+    this.skin.burst(this.glow.setRGB(...rgb(A.main.glow, 10)), 0.9); this.sound.splash(); c.shake(0.5); f.auto = false; f.tail = null; c.point(null); f.throttle = Math.max(f.throttle, 0.6); f.boost = 0;
     if (!c.has('met')) { c.done('met'); this.once('hi', 'first', true); } else this.once('hi', this.open || this.c.has('pair') ? 'again' : 'first2'); if (!this.plan && !this.doors.length) this.plan = this.survey();
   }
   private begun() { this.said.clear(); this.tube.visible = true; this.view.visible = false; this.sea.visible = false; this.armT = 0; this.last.copy(this.ride.pos); this.far0 = this.ride.arm.things; }
@@ -94,7 +94,7 @@ export class Passage {
       const r = this.ride; r.step(dt, inp, f.throttle); f.pos.copy(r.pos); f.quat.copy(r.ship); f.vel.copy(r.vel); f.boost = r.boost; this.last.copy(f.pos);
       if (this.where === 'in' && r.s > LONG + 60) this.arrive(f); else if (this.where === 'back' && r.s < -640) { this.leave(f); return true; } return true;
     }
-    if (this.where === 'hollow') { this.last.copy(f.pos); if (this.meet.hauled(dt, f.pos, f.vel)) { this.last.copy(f.pos); return true; } if (this.meet.busy) { f.vel.multiplyScalar(Math.exp(-dt * 0.8)); d1.copy(f.pos).sub(this.meet.at); if (d1.length() < 2600) f.vel.addScaledVector(d1.normalize(), 900 * dt); f.vel.clampLength(0, 900); f.pos.addScaledVector(f.vel, dt); this.last.copy(f.pos); return true; } return false; }
+    if (this.where === 'hollow') { this.last.copy(f.pos); if (this.meet.hauled(dt, f.pos, f.vel)) { this.last.copy(f.pos); return true; } if (this.meet.busy) { f.vel.multiplyScalar(Math.exp(-dt * 0.8)); d1.copy(f.pos).sub(this.meet.at); f.vel.addScaledVector(d1.normalize(), (2500 - f.pos.distanceTo(this.meet.at)) * 1.6 * dt); f.vel.clampLength(0, 900); f.pos.addScaledVector(f.vel, dt); this.last.copy(f.pos); return true; } return false; }
     if (this.where === 'over') { f.pos.addScaledVector(f.vel, dt); this.last.copy(f.pos); return true; }
     return this.where === 'between';
   }
@@ -150,8 +150,8 @@ export class Passage {
     if (this.where === 'over' && this.skin.cover >= 1) { this.swap(); return; } if (this.where === 'between') { if (this.secs > 4) this.dispose(); return; }
     if (c.flying) this.armT += this.where === 'in' || this.where === 'back' ? dt : 0;
     if (this.where === 'hollow' || this.where === 'over') {
-      const M = this.meet; if (c.input.pressed('Space', 'Enter', 'Escape')) M.skip = true; if (this.where === 'hollow') { M.update(dt, c, f.pos); const d = M.through(f.pos); if (d && c.flying) this.cross(d); } this.tube.visible = this.meet.t < 6 && !(this.homeDoor!.lit > 0.7); this.colour(LONG, 1); this.sound.bedAt(1, 700 + f.vel.length() * 0.4, 0, 1); this.world.sealed = this.seal; this.tubes(dt, 1);
-      this.things.begin(M.at); M.draw(c.time, f.pos); this.things.light(d1.copy(M.at).sub(f.pos).normalize().multiplyScalar(-0.6).add(d2.set(0.2, 0.7, 0.1)).normalize(), k1.copy(this.glow).multiplyScalar(1.1).addScalar(0.5), k2.copy(this.glow).multiplyScalar(0.28).addScalar(0.05)); this.things.end(c.time); this.lamps(0.9); return;
+      const M = this.meet; if (c.input.pressed('Space', 'Enter', 'Escape')) M.skip = true; if (this.where === 'hollow') { M.update(dt, c, f.pos); const d = M.through(f.pos); if (d && c.flying) this.cross(d); } this.tube.visible = this.meet.t < 6 && !M.busy && !(this.homeDoor!.lit > 0.7); this.colour(LONG, 1); this.sound.bedAt(1, 700 + f.vel.length() * 0.4, 0, 1); this.world.sealed = this.seal; this.tubes(dt, 1);
+      this.things.begin(M.at); M.draw(c.time, f.pos); this.things.light(d1.copy(M.at).sub(f.pos).normalize().multiplyScalar(-0.7).add(M.above).normalize(), k1.copy(this.glow).multiplyScalar(1.6).add(LAMPLIGHT), k2.copy(this.glow).multiplyScalar(0.5).addScalar(0.10)); this.things.end(c.time); this.lamps(0.9); return;
     }
     // ---- On the river.
     const A = r.arm, S = r.section.kind, s = r.s; this.colour(s, r.dir); const calm = smoothstep(0, 5500, s); this.world.sealed = s > 5800 ? this.seal : null; this.sound.bedAt(smoothstep(-900, 300, s), r.v, take(r.track.rough, s), take(r.track.hall, s)); this.tubes(dt, 1); this.lamps(calm); this.tell(S);
@@ -194,7 +194,7 @@ export class Passage {
     if (this.where === 'hollow') return this.meet.watch(pos, quat, dt); if (this.where !== 'in' && this.where !== 'back') return null;
     const r = this.ride, k = smoothstep(500, 5600, r.v); this.slowT += (k - this.slowT) * damp(3, dt || 0.016);
     // The eye looks a little further down the river than the ship does. Not from the seat: there it is the ship that turns the head.
-    if (pos.distanceToSquared(r.pos) > 200 && r.s > 300) { r.gaze(1300, d1); d2.copy(d1).sub(pos).normalize(); d3.set(0, 1, 0).applyQuaternion(quat); lookQuat(d2, d3, q1); quat.slerp(q1, 0.42); } return 64 + 26 * this.slowT;
+    if (pos.distanceToSquared(r.pos) > 200 && r.s > 300) { r.gaze(1000, d1); d2.copy(d1).sub(pos).normalize(); d3.set(0, 1, 0).applyQuaternion(quat); lookQuat(d2, d3, q1); quat.slerp(q1, 0.8 * smoothstep(300, 2500, r.s + (r.dir > 0 ? 0 : 1500))); } return 64 + 26 * this.slowT;
   }
   goal() {
     const r = this.ride; if (this.where === 'in' || this.where === 'back') {
@@ -217,5 +217,5 @@ export class Passage {
 /** The one with somebody in it, between two stars. */
 export const crossing: { is: Passage | null } = { is: null };
 const TELL = { lighthouse: 1, street: 1, clock: 1, orchard: 1, carriage: 1, traveller: 1 };
-const d1 = V(), d2 = V(), d3 = V(), d4 = V(), s1 = V(), s2 = V(), up = V().set(0, 1, 0), Z = V().set(0, 0, 1), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), e = new THREE.Euler(), k1 = new THREE.Color(), k2 = new THREE.Color(); void TAU; void HUES;
+const d1 = V(), d2 = V(), d3 = V(), d4 = V(), s1 = V(), s2 = V(), up = V().set(0, 1, 0), Z = V().set(0, 0, 1), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), e = new THREE.Euler(), LAMPLIGHT = new THREE.Color(3.0, 2.5, 1.9), k1 = new THREE.Color(), k2 = new THREE.Color(); void TAU; void HUES;
 const FR = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: -1, ux: 0, uy: 1, uz: 0, rx: 1, ry: 0, rz: 0, r: 500 };

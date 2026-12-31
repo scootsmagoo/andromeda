@@ -12,12 +12,12 @@ const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribu
 
 export interface Hour { /** Overhead, and round the edge. */ top: Rgb; low: Rgb; cloud: Rgb; /** How much cloud, 0 to 1; how many stars. */ much: number; stars: number; /** The sun, or what does instead of one. */ sun: Rgb; /** What comes in at the window, and what is about on that floor whatever the window does. */ in: Rgb; fill: Rgb }
 export const HOURS: readonly Hour[] = [
-  { top: [0.28, 0.62, 0.72], low: [0.95, 1.05, 0.8], cloud: [1.3, 1.25, 1.05], much: 0.55, stars: 0, sun: [11, 9.6, 6.2], in: [1.0, 1.2, 0.95], fill: [0.2, 0.25, 0.185] },
-  { top: [0.42, 0.3, 0.6], low: [1.5, 0.62, 0.55], cloud: [1.5, 0.75, 0.7], much: 0.5, stars: 0.15, sun: [11, 5.2, 4.4], in: [1.25, 0.72, 0.8], fill: [0.27, 0.165, 0.175] },
-  { top: [0.16, 0.45, 1.05], low: [0.7, 0.95, 1.15], cloud: [1.6, 1.6, 1.5], much: 0.35, stars: 0, sun: [13, 11.4, 7], in: [1.3, 1.25, 0.95], fill: [0.29, 0.255, 0.165] },
-  { top: [0.008, 0.016, 0.06], low: [0.035, 0.07, 0.2], cloud: [0.06, 0.09, 0.2], much: 0.3, stars: 1, sun: [1.7, 2.6, 5.0], in: [0.24, 0.38, 0.95], fill: [0.07, 0.1, 0.22] },
-  { top: [0.34, 0.16, 0.34], low: [1.9, 0.62, 0.12], cloud: [1.9, 0.6, 0.2], much: 0.6, stars: 0.05, sun: [12, 5, 1.5], in: [1.4, 0.72, 0.28], fill: [0.28, 0.155, 0.08] },
-  { top: [0.13, 0.12, 0.2], low: [0.42, 0.38, 0.6], cloud: [0.36, 0.33, 0.5], much: 1, stars: 0, sun: [3.0, 2.7, 4.6], in: [0.55, 0.5, 0.85], fill: [0.17, 0.145, 0.25] },
+  { top: [0.28, 0.62, 0.72], low: [0.95, 1.05, 0.8], cloud: [1.3, 1.25, 1.05], much: 0.55, stars: 0, sun: [11, 9.6, 6.2], in: [1.0, 1.2, 0.95], fill: [0.26, 0.325, 0.24] },
+  { top: [0.42, 0.3, 0.6], low: [1.5, 0.62, 0.55], cloud: [1.5, 0.75, 0.7], much: 0.5, stars: 0.15, sun: [11, 5.2, 4.4], in: [1.25, 0.72, 0.8], fill: [0.351, 0.215, 0.227] },
+  { top: [0.16, 0.45, 1.05], low: [0.7, 0.95, 1.15], cloud: [1.6, 1.6, 1.5], much: 0.35, stars: 0, sun: [13, 11.4, 7], in: [1.3, 1.25, 0.95], fill: [0.377, 0.332, 0.215] },
+  { top: [0.008, 0.016, 0.06], low: [0.035, 0.07, 0.2], cloud: [0.06, 0.09, 0.2], much: 0.3, stars: 1, sun: [1.7, 2.6, 5.0], in: [0.24, 0.38, 0.95], fill: [0.091, 0.13, 0.286] },
+  { top: [0.34, 0.16, 0.34], low: [1.9, 0.62, 0.12], cloud: [1.9, 0.6, 0.2], much: 0.6, stars: 0.05, sun: [12, 5, 1.5], in: [1.4, 0.72, 0.28], fill: [0.364, 0.202, 0.104] },
+  { top: [0.13, 0.12, 0.2], low: [0.42, 0.38, 0.6], cloud: [0.36, 0.33, 0.5], much: 1, stars: 0, sun: [3.0, 2.7, 4.6], in: [0.55, 0.5, 0.85], fill: [0.221, 0.189, 0.325] },
 ];
 const arr = (n: 'top' | 'low' | 'cloud') => HOURS.map((h) => new THREE.Color(...h[n]));
 /** What there is outside the windows: look out of any of them and it is the hour of whoever lives across from it. For `Heaven`. `uOut[i]` is the way out of window i. */

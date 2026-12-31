@@ -6,17 +6,14 @@ import { carpet, CARPET, frame, STEP } from '../../../render/strange/house-ribbo
 import { ball, board, cat, clock, cord, cordStand, dish, hand, pendulum, piano, roll, spout, tail, wardrobe, wheel, wheelFrame } from '../../../render/strange/house-things';
 import type { Act } from '../../field';
 import { UP } from './ground';
-import { ARC, BEND, B0, DECK, fall, FLOORS, H, HALF, LEG, out, ROUND, type Box } from './plan';
+import { ARC, BEND, DECK, fall, FLOORS, H, HALF, LEG, out, ROUND, type Box } from './plan';
 import type { House } from './realm';
+import { spotOn, STARTS } from './spots';
 import { reach } from './story';
 
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v3 = (p: readonly number[]) => V(p[0], p[1], p[2]), q0 = new THREE.Quaternion(), t0 = V(), t1 = V();
-const D = H - DECK - HALF, N = H - HALF;
-/** Where the clock, the piano and the ball belong: the same spot on three floors. */
-export const spotOn = (k: number): Vec3 => out(k, [D, -N, D]);
-/** Where they start. Each can be got home with nothing but cords, and a test makes sure of it. */
-export const STARTS = { wardrobe: [-19.5, 0, -19.5], clock: [3, -14.8, 14.8], piano: [-N, -14.8, 14.8], ball: [-14.8, -N, -14.8] } as Record<'wardrobe' | 'clock' | 'piano' | 'ball', Vec3>;
+const D = H - DECK - HALF;
 type Id = keyof typeof STARTS;
 interface Mover { id: Id; word: string; stage: number; home: number; p: V3; q: THREE.Quaternion; down: number; group: THREE.Group; box: Box; go: { from: V3; to: V3; qa: THREE.Quaternion; qb: THREE.Quaternion; t: number; long: number; fast: boolean } | null }
 /** Where the water comes out. */ const SPRING: Vec3 = [5, 15.3, 12.0];
@@ -113,7 +110,7 @@ export class Works {
     // The carpet, when it is ready to go.
     if (n < 6 && this.laid === this.want && n === k && has(`met${n}`)) { const off = n === 1 && !has('wardrobe') ? 'The wardrobe is in the way' : n === 2 ? 'The wheel has to turn first. It needs water' : n === 3 ? 'It only goes when the clock strikes' : n === 4 && !has('wound') ? 'There is a cat on it' : n === 5 ? 'It only goes when the gong has rung' : null; out1.push({ key: 'roll', pos: this.rollPos(), reach: 2.8, label: 'Push the carpet', off, do: () => { if (n === 4) h.sound.hit('meow'); this.push(n); } }); } else if (n < 6 && this.laid === this.want && n === k) out1.push({ key: 'roll', pos: this.rollPos(), reach: 2.4, label: 'Push the carpet', off: `Talk to ${FLOORS[n]!.who} first`, do: () => {} });
     const p = v3(out(k, [CORD[0], -H, CORD[1]])), near = p.distanceTo(feet) < 5;
-    if (near) { const m = this.loose, name = FLOORS[k]!.name.split(' ')[0]!.toLowerCase(); if (k === 5 && !has('cordfit')) out1.push({ key: 'fit', pos: p, reach: 2.2, label: 'Tie on the new cord', off: has('cord') ? null : 'You need a cord. Tobias on the Amber floor has one', do: () => { c.done('cordfit'); c.audio.confirm(); h.sound.hit('cord'); c.say('The violet cord works again', 'The bell board can pull it too.'); } }); else out1.push({ key: 'cord', pos: p, reach: 2.2, label: `Pull the ${name} cord`, off: n < 1 ? 'Nothing happens. Talk to Perpetua first' : this.off(k), do: () => this.pull(k) }); if (m && !m.go && m.id !== 'wardrobe') out1.push({ key: 'reset', pos: p.clone().addScaledVector(h.ground.up, 0).add(v3(out(k, [1.3, 0, 1.3]))), reach: 1.5, label: `Put the ${m.id} back where it began`, hold: 0.8, do: () => this.reset() }); }
+    if (near) { const m = this.loose, name = FLOORS[k]!.name.split(' ')[0]!.toLowerCase(); if (k === 5 && !has('cordfit')) out1.push({ key: 'fit', pos: p, reach: 2.2, label: 'Tie on the new cord', off: has('cord') ? null : 'You need a cord. Tobias on the Amber floor has one', do: () => { c.done('cordfit'); c.audio.confirm(); h.sound.hit('cord'); c.say('The violet cord works again', 'The bell board can pull it too.'); } }); else out1.push({ key: 'cord', pos: p, reach: 2.2, label: `Pull the ${name} cord`, off: n < 1 ? 'Nothing happens. Talk to Perpetua first' : this.off(k), do: () => this.pull(k) }); if (m && !m.go && m.id !== 'wardrobe') out1.push({ key: 'reset', pos: p.clone().add(v3(out(k, [0.3, 0, -1.9]))), reach: 1.25, label: `Put the ${m.id} back where it began`, hold: 0.8, do: () => this.reset() }); }
     if (k === 4 || k === 5) out1.push({ key: 'board', pos: v3(out(k, [BOARD[0] + 0.7, -H, BOARD[1]])), reach: 2, label: 'Use the bell board', do: () => this.openBoard() });
     if (k === 4 && has('piano') && !has('wound')) out1.push({ key: 'wind', pos: v3(spotOn(4)).addScaledVector(UP[4]!, -HALF), reach: 2.9, label: 'Wind up the piano', hold: 1, off: has('wkey') ? null : 'You need the key. Anselm on the Blue floor has it', do: () => this.wind() });
     if (this.catAt().distanceTo(feet) < 3) out1.push({ key: 'cat', pos: this.catAt().clone(), reach: 1.7, label: 'Stroke the cat', do: () => h.sound.hit('meow') });
@@ -122,4 +119,3 @@ export class Works {
   /** Which floors to show the way to, for somebody standing here: this one by a cord, all of them by the board. */
   hints(feet: V3): number[] { const k = this.h.ground.down; if (!this.loose || this.loose.go) return []; if ((k === 4 || k === 5) && v3(out(k, [BOARD[0], -H, BOARD[1]])).distanceTo(feet) < 4.5) return [0, 1, 2, 3, 4, 5].filter((q) => q < 5 || this.h.c.has('cordfit')); return v3(out(k, [CORD[0], -H, CORD[1]])).distanceTo(feet) < 4 && !this.off(k) ? [k] : []; }
 }
-export { B0 };

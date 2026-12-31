@@ -18,7 +18,8 @@ import { CORNER, LINEN, SHAFT, VOID } from './rooms';
 import { Solid } from './solid';
 import { HouseSound } from './sound';
 import { courier, next, reach, SHOUTS, speak, type Line } from './story';
-import { BOARD, CORD, spotOn, Works } from './works';
+import { spotOn } from './spots';
+import { BOARD, CORD, Works } from './works';
 
 type V3 = THREE.Vector3; export type Space = 'hall' | 'stair' | 'linen';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v3 = (p: readonly number[]) => V(p[0], p[1], p[2]);
@@ -40,10 +41,10 @@ export class House extends RealmBase {
   where: Space = 'hall'; readonly stairLift = 0; readonly sound: HouseSound; readonly works: Works; readonly doors: Doors; readonly folk: Folk; readonly dinner: Dinner;
   private motes: { p: V3; v: V3; t: number; r: number }[] = []; private quiet = 9; private said = -1; private mine: Mine[] = []; private hall6: ReturnType<typeof hallBends>;
   constructor(readonly c: StrangeCtx) {
-    super(c.world, c.def.name); this.ground.bends = this.hall6 = hallBends(); this.eye = 1.5; this.group.add(this.hall); this.fx.add(this.air); this.sound = new HouseSound(c.audio);
+    super(c.world, c.def.name); this.ground.bends = this.hall6 = hallBends(); this.eye = 1.9; this.group.add(this.hall); this.fx.add(this.air); this.sound = new HouseSound(c.audio);
     this.sky = new Heaven(this, SKY.frag, SKY.uniforms(UP, SUNS), SKY.pars); this.puffs = this.keep(new Puffs(c.world, 420)); this.fx.add(this.puffs.mesh);
     this.real.uFill.value.setRGB(0.3, 0.26, 0.22); this.real.uBaked.value = 0; this.moving = this.keep(houseMat(c.world.self, this.tile, this.real, 'real')); this.wide.uBaked.value = 0; this.wide.uFill.value.setRGB(0.24, 0.21, 0.2); this.whole = this.keep(houseMat(c.world.self, this.tile, this.wide, true));
-    this.works = new Works(this); this.doors = new Doors(this); this.folk = new Folk(this); this.dinner = new Dinner(this); this.jobs = this.make();
+    this.works = new Works(this); this.doors = new Doors(this); this.dinner = new Dinner(this); this.folk = new Folk(this); this.jobs = this.make();
   }
   override get ready() { return this.built; }
   // ---- For whoever puts things in the house
@@ -113,7 +114,7 @@ export class House extends RealmBase {
 
   // ---- What there is to do
   acts = (feet: V3): Act[] => {
-    const o: Act[] = [], { c } = this; if (this.ground.turning) return o; this.doors.acts(feet, o);
+    const o: Act[] = [], { c } = this; if (!this.built || this.ground.turning) return o; this.doors.acts(feet, o);
     if (this.where === 'hall') { this.works.acts(feet, o); this.dinner.acts(feet, o); }
     this.folk.at.forEach((p, i) => { if (p.distanceTo(feet) > 3.4 || !this.folk.here(i) || (this.where === 'hall' && this.folk.floor(i) !== this.ground.down)) return; o.push(i < 6 ? { key: `talk${i}`, pos: p, reach: 2.7, label: `Talk to ${FLOORS[i]!.who}`, do: () => this.talk(i) } : { key: 'man', pos: p, reach: 2.7, label: 'Talk to the man with the parcel', do: () => this.talk(6) }); }); void c; return o;
   };
@@ -127,8 +128,8 @@ export class House extends RealmBase {
     if (this.where === 'linen') return this.c.has('cloth') ? { p: this.doors.exit('linen').clone().setY(1.6), label: 'The door', sub: 'Back to the Amber floor' } : { p: V(LINEN.chest[0], LINEN.high - 0.6, LINEN.chest[1]), label: 'The chest', sub: 'The carpet goes there' };
     const [p, label] = ((): [V3, string] => { switch (s.at) { case 'who': return [this.folk.at[s.floor]!.clone(), f.who]; case 'roll': return [this.works.rollPos(), 'The carpet']; case 'cord': return [at(...CORD), 'The bell cord']; case 'stand': return [at(...CORD), 'The brass stand']; case 'board': return [at(...BOARD), 'The bell board']; case 'door': return [this.doors.mouth(s.floor).clone(), 'The door']; case 'thing': case 'ball': return [v3(spotOn(s.floor)), 'The piano']; case 'winder': return [this.dinner.winder(), 'The table']; default: return [this.dinner.chair(), 'Your chair']; } })(); return { p: p.addScaledVector(UP[s.floor]!, 1.9), label, sub: `On the ${f.name}` };
   }
-  sights = (): Sight[] => { if (this.held) return []; const t = this.target(); return t ? [{ key: 'next', pos: t.p, label: t.label, sub: t.sub, css: FLOORS[next(this.c.has).floor]!.css, job: true, edge: true }] : []; };
-  goal = () => ({ title: this.name, step: this.dinner.playing ? 'Watch' : next(this.c.has).step });
+  sights = (): Sight[] => { if (!this.built || this.held) return []; const t = this.target(); return t ? [{ key: 'next', pos: t.p, label: t.label, sub: t.sub, css: FLOORS[next(this.c.has).floor]!.css, job: true, edge: true }] : []; };
+  goal = () => ({ title: this.name, step: this.dinner.playing ? 'The table is going round' : next(this.c.has).step });
   prompts = (): [string, string][] => (this.dinner.held && !this.dinner.playing ? [['E', 'Get up']] : []);
   get quarry() { return this.folk.quarry; }
   get held() { return this.dinner.held; }

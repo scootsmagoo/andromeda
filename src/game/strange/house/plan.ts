@@ -81,7 +81,7 @@ export function onArc(x: number, z: number): { t: number; side: number } { const
 export const HALF = 0.95;
 /** Lets go of a cube at `p` with floor `d` for down, and says where it stops. */
 export function fall(p: Vec3, d: number, boxes: readonly Box[], half = HALF): Vec3 {
-  const u = UPS[d]!, ax = u[0] ? 0 : u[1] ? 1 : 2, s = -u[ax]!, i = (ax + 1) % 3, j = (ax + 2) % 3; let far = 60;
+  const u = UPS[d]!, ax = u[0] ? 0 : u[1] ? 1 : 2, s = -u[ax]!, i = (ax + 1) % 3, j = (ax + 2) % 3; let far = Math.max(0, H - half - s * p[ax]!); // A shut door holds as well as a wall.
   for (const q of boxes) {
     if (q.slight || q.a[i]! >= p[i]! + half - 1e-6 || q.b[i]! <= p[i]! - half + 1e-6 || q.a[j]! >= p[j]! + half - 1e-6 || q.b[j]! <= p[j]! - half + 1e-6) continue;
     const g = s > 0 ? q.a[ax]! - (p[ax]! + half) : p[ax]! - half - q.b[ax]!; if (g > -0.2 && g < far) far = Math.max(0, g);

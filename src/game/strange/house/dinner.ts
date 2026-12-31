@@ -52,14 +52,19 @@ export class Dinner {
   /** The view while the table goes round, and from a chair. */
   camera(p: V3, q: THREE.Quaternion): number | null {
     const h = this.h, own = p.clone(), oq = q.clone(); if (this.t >= 0) {
-      const t = this.t, at = h.toWorld(V(4 - t * 0.5, -15 + t * 0.55, -19.5 + t * 0.35), V()), to = h.toWorld(V(-3 + t * 0.2, -4 + t * 0.35, 6), V()), up = V(Math.sin(t * 0.03) * 0.3, 1, 0).normalize(), k = smoothstep(0, 1.6, t); q.setFromRotationMatrix(m0.lookAt(at, to, up)); p.copy(at); if (k < 1) { p.lerpVectors(own, at, k); q.copy(oq.slerp(q, k)); } this.from.p.copy(p); this.from.q.copy(q); return 74;
+      // Three looks at it: where it starts, the whole house, and who is there.
+      const t = this.t, a = V(), b = V(), up = V(0, 1, 0); let wide = 74; const on = (o: V3, s: number, side: number, h2: number) => o.setFromMatrixPosition(frame(s, side, h2));
+      if (t < 3.4) { on(a, TABLE.from - 2.6 + t * 0.5, -1.9, 1.5 + t * 0.25); on(b, TABLE.from + 5 + t * 1.6, 0.4, 0.7 + t * 0.5); wide = 64; }
+      else if (t < LONG) { a.set(4 - t * 0.5, -15 + t * 0.55, -19.5 + t * 0.35); b.set(-3 + t * 0.2, -4 + t * 0.35, 6); }
+      else { const k = t - LONG; on(a, seatAt(-0.4) + k * 0.35, -1.7, 1.75 + k * 0.05); on(b, seatAt(3), 1.5, 1.45 + k * 0.12); wide = 62; }
+      q.setFromRotationMatrix(m0.lookAt(h.toWorld(a, V()), h.toWorld(b, V()), up)); h.toWorld(a, p); const k = smoothstep(0, 1.2, t); if (k < 1) { p.lerpVectors(own, p.clone(), k); q.copy(oq.slerp(q, k)); } this.from.p.copy(p); this.from.q.copy(q); return wide;
     }
     const s = this.seat; if (s) { const i = h.c.input; s.yaw = clamp(s.yaw - i.dx * 0.0022, -1.5, 1.5); s.pitch = clamp(s.pitch - i.dy * 0.0022, -0.7, 1.25); const f = frame(seatAt(MINE), SEAT_SIDE - 0.12, 1.22); h.toWorld(V().setFromMatrixPosition(f), p); q.setFromRotationMatrix(f).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch, Math.PI / 2 + s.yaw, 0, 'YXZ'))); if (s.t < 0.9) { const k = smoothstep(0, 0.9, s.t); p.lerpVectors(own, p.clone(), k); q.copy(oq.slerp(q, k)); } this.from.p.copy(p); this.from.q.copy(q); return 70; }
     if (this.back < 1) { const k = smoothstep(0, 1, this.back); p.lerpVectors(this.from.p, own, k); q.copy(this.from.q.clone().slerp(oq, k)); return 70; } return null;
   }
   sit() { this.seat = { yaw: 0, pitch: 0.12, t: 0, line: 0, next: 1.6 }; }
   acts(feet: V3, o: Act[]) {
-    const h = this.h, has = h.c.has; if (h.where !== 'hall' || h.ground.down !== 0) return; const w = this.winder(); if (this.over) { const p = this.chair(); if (p.distanceTo(feet) < 4) o.push({ key: 'chair', pos: p, reach: 2, label: 'Sit down to dinner', do: () => this.sit() }); return; }
+    const h = this.h, has = h.c.has; if (h.where !== 'hall' || h.ground.down !== 0 || this.back < 1) return; const w = this.winder(); if (this.over) { const p = this.chair(); if (p.distanceTo(feet) < 4) o.push({ key: 'chair', pos: p, reach: 2, label: 'Sit down to dinner', do: () => this.sit() }); return; }
     if (w.distanceTo(feet) > 4) return; const lack = table(has).map((q) => ({ parcel: 'the crank', cloth: 'the cloth', lamp: 'the lamp' })[q]!), off = !has('c5') ? 'The carpet has to go all the way round first' : lack.length ? `It still needs ${lack.join(' and ')}` : null; o.push({ key: 'wind', pos: w, reach: 2.4, label: 'Wind out the table', hold: 1, off, do: () => this.start() });
   }
   /** Keeps people from walking through it. `p` is feet, by the floor they stand on. */

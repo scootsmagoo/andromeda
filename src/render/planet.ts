@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LATE } from './depth';
 import { TAU, clamp } from '../core/math';
 import { faceDir, nodeSize } from '../universe/cubesphere';
 import { isGiant } from '../universe/system';
@@ -79,7 +80,7 @@ export class PlanetBody {
       this.gmat = giantMaterial(def);
       this.group.add(this.ball = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
     } else {
-      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0);
+      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
       this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
       this.scatterLevel = Math.max(1, Math.round(Math.log2((def.radius * Math.PI * 0.5) / 230)));
       this.grassLevel = this.scatterLevel + 2;
@@ -317,7 +318,7 @@ export class PlanetBody {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
     // Sea bed counts from where it is, or a diver would be shown the coarse version of what is under them.
     n.h = clamp(r.maxH, this.def.ocean ? -9000 : 0, 9000) * (n.level > 3 ? 1 : 0);
-    const mesh = new THREE.Mesh(g, this.mat!);
+    const mesh = new THREE.Mesh(g, this.mat!); mesh.renderOrder = LATE.ground;
     mesh.position.set(...r.center);
     mesh.receiveShadow = n.level >= this.maxLevel - 3;
     mesh.visible = false;

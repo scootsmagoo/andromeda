@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAP_Z } from './depth';
 import { TAU, clamp, type Rgb } from '../core/math';
 import { patchLit, type LitUniforms } from './lit';
 import { DEPTH_GLSL, NOISE_GLSL } from './shaders/common';
@@ -441,7 +442,7 @@ export function hullUniforms(detail: THREE.Texture, l: Livery, sign: THREE.Textu
 }
 
 const FRAG_PARS = /* glsl */ `
-  uniform sampler2D uDetail, uSign, uShadow; uniform vec3 uLight, uTrim, uShineE, uShineV, uSunL, uEyeL, uDeck; uniform float uPatch, uTime, uShadowOn, uSide; uniform mat4 uShadowM;
+${MAP_Z}  uniform sampler2D uDetail, uSign, uShadow; uniform vec3 uLight, uTrim, uShineE, uShineV, uSunL, uEyeL, uDeck; uniform float uPatch, uTime, uShadowOn, uSide; uniform mat4 uShadowM;
   uniform vec4 uFlood[${FLOODS}]; uniform vec3 uFloodC[${FLOODS}];
   varying vec2 vM; varying vec4 vCol; varying vec4 vLt; varying vec3 vLP; varying vec3 vLN; varying vec4 vInst;
   #ifdef FLAG
@@ -487,7 +488,7 @@ const FRAG_PARS = /* glsl */ `
   float stat(vec3 q, float b) {
     #if __VERSION__ >= 300
     vec2 s = vec2(1.0 / 2048.0); float v = 0.0;
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) v += step(q.z - b, texture2D(uShadow, q.xy + vec2(float(i), float(j)) * s * 0.8).r);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) v += step(q.z - b, mapZ(texture2D(uShadow, q.xy + vec2(float(i), float(j)) * s * 0.8).r));
     return v / 9.0;
     #else
     return 1.0;

@@ -176,7 +176,6 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .pause label { display: grid; gap: 4px; margin-bottom: 14px; }
 .pause input[type=range] { width: 100%; accent-color: var(--gold); }
 .pause select { font: inherit; color: var(--ink); background: #1b1a21; border: 1px solid var(--line); border-radius: 3px; padding: 7px; }
-.loading { position: fixed; inset: 0; z-index: 50; background: #000; display: grid; place-items: center; font-size: 19px; color: var(--dim); transition: opacity 0.8s; }
 @media (max-width: 1100px) { .pause .cols { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .pause .cols { grid-template-columns: 1fr; } }
 @media (max-width: 1240px) { .hud-prompt { bottom: 134px; max-width: calc(100vw - 48px); } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }

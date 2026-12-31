@@ -31,7 +31,7 @@ export class CivicLives {
   private last = V().set(1e12, 0, 0);
   private inv = new THREE.Matrix4();
   readonly reach: number;
-  constructor(private world: World, private body: PlanetBody) { this.reach = REACH[world.quality]; }
+  constructor(private world: World, private body: PlanetBody) { this.reach = REACH[world.quality] * (world.lean ?? 1); }
   get busy() { return this.up.some((u) => u.job); }
   /** Those standing, for whoever wants to know. */
   get all(): readonly Up[] { return this.up; }

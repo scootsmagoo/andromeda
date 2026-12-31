@@ -44,12 +44,15 @@ let where: Map<StrangeId, StarRef> | null = null;
 /** Which star each is at. `home` is where a new game begins. */
 export function strangeStars(home: StarRef): Map<StrangeId, StarRef> {
   if (where) return where;
-  const near = [...starsNear(HOME, 110)].map((s) => ({ s, d: Math.hypot(s.pos[0] - home.pos[0], s.pos[1] - home.pos[1], s.pos[2] - home.pos[2]) })).sort((a, b) => a.d - b.d || a.s.seed - b.s.seed), used = new Set([home.seed]);
+  // The nearest that will do for each, looked for in one go: putting twenty thousand stars in order to use nine of them was a good part of starting the game.
+  const near = starsNear(HOME, 110), n = near.length, far = new Float64Array(n), used = new Set([home.seed]), [hx, hy, hz] = home.pos;
+  for (let i = 0; i < n; i++) { const p = near[i]!.pos; far[i] = Math.sqrt((p[0] - hx) ** 2 + (p[1] - hy) ** 2 + (p[2] - hz) ** 2); }
+  const nearest = (ok: (s: StarRef, d: number) => boolean) => { let best = -1; for (let i = 0; i < n; i++) { const s = near[i]!, d = far[i]!; if (best >= 0 && (d > far[best]! || (d === far[best]! && s.seed > near[best]!.seed))) continue; if (!used.has(s.seed) && ok(s, d)) best = i; } return best < 0 ? null : near[best]!; };
   where = new Map();
   for (const w of STRANGE) {
     if (!w.ly) { where.set(w.id, home); continue; }
-    const ok = near.filter(({ s, d }) => !used.has(s.seed) && d > w.ly * 0.7 && (w.id === 'office' ? s.kind === 'blackhole' : s.kind !== 'blackhole' && s.kind !== 'neutron')), to = (ok.length ? ok : near.filter((q) => !used.has(q.s.seed)))[0]!;
-    used.add(to.s.seed); where.set(w.id, to.s);
+    const to = (nearest((s, d) => d > w.ly * 0.7 && (w.id === 'office' ? s.kind === 'blackhole' : s.kind !== 'blackhole' && s.kind !== 'neutron')) ?? nearest(() => true))!;
+    used.add(to.seed); where.set(w.id, to);
   }
   return where;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAP_Z } from './depth';
 import { MAX_PIECES } from './breakerform';
 import { patchLit, type LitUniforms } from './lit';
 
@@ -20,7 +21,7 @@ export const PIECE_GLSL = /* glsl */ `
 `;
 
 const FRAG = /* glsl */ `
-  uniform sampler2D uDetail, uShadow; uniform vec3 uEmber, uAccent, uShineE, uShineV; uniform float uTime, uCharge, uLife, uOpen, uCoreE, uShotE, uShadowOn, uShadowPx; uniform vec4 uCoreV, uShotV; uniform mat4 uShadowM;
+${MAP_Z}  uniform sampler2D uDetail, uShadow; uniform vec3 uEmber, uAccent, uShineE, uShineV; uniform float uTime, uCharge, uLife, uOpen, uCoreE, uShotE, uShadowOn, uShadowPx; uniform vec4 uCoreV, uShotV; uniform mat4 uShadowM;
   varying vec2 vM; varying vec4 vCol, vLt; varying vec3 vLP, vLN; varying float vGlow, vSeed2;
   float gSun, gMetal, gRough, gAo; vec3 gEmit; vec2 gTilt;
   vec3 sunX(vec3 p) { return sunAt(p) * gSun; }
@@ -45,7 +46,7 @@ const FRAG = /* glsl */ `
   }
   float shade(vec3 q, float slope) {
     vec2 s = vec2(uShadowPx); float v = 0.0;
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) v += step(q.z - 0.0012, texture2D(uShadow, q.xy + vec2(float(i), float(j)) * s * 0.85).r);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) v += step(q.z - 0.0012, mapZ(texture2D(uShadow, q.xy + vec2(float(i), float(j)) * s * 0.85).r));
     return v / 9.0;
   }
   vec3 lampAt(vec4 at, vec3 vp, vec3 n, float wrap) { vec3 l = at.xyz - vp; float r2 = dot(l, l); l *= inversesqrt(r2); return uEmber * max((dot(n, l) + wrap) / (1.0 + wrap), 0.0) * at.w * at.w / (at.w * at.w * 0.12 + r2); }

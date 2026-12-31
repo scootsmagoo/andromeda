@@ -1,4 +1,4 @@
-import type { Quality } from '../render/pipeline';
+import { TIER_NAMES, type Graphics, type Tier } from '../render/tier';
 import type { SaveData } from '../game/save';
 import { el } from './dom';
 
@@ -18,7 +18,7 @@ export class Menus {
   private log = el('ul');
   private logHead = el('h3');
 
-  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY' | 'minimap' | 'gore' | 'motion', v: number | boolean): void; quality(q: Quality): void }) {
+  constructor(parent: HTMLElement, save: SaveData, cb: { start(fresh: boolean): void; resume(): void; change(k: 'volume' | 'look' | 'invertY' | 'minimap' | 'gore' | 'motion', v: number | boolean): void; quality(q: Graphics): void }, now: Tier) {
     const go = el('button', 'primary', save.address ? 'Continue' : 'Launch');
     go.id = 'launch';
     go.onclick = () => cb.start(false);
@@ -39,13 +39,13 @@ export class Menus {
       return el('label', '', label, i);
     };
     const q = el('select');
-    for (const [v, t] of [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] as const) {
-      const o = el('option', '', t);
+    for (const [v, t] of Object.entries(TIER_NAMES)) {
+      const o = el('option', '', v === 'auto' ? `${t} (${TIER_NAMES[now].toLowerCase()})` : t);
       o.value = v;
       q.append(o);
     }
-    q.value = save.quality;
-    q.onchange = () => cb.quality(q.value as Quality);
+    q.value = save.graphics;
+    q.onchange = () => cb.quality(q.value as Graphics);
     const tick = (label: string, key: 'invertY' | 'minimap' | 'gore' | 'motion') => {
       const i = el('input');
       i.type = 'checkbox';

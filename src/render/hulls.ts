@@ -699,16 +699,16 @@ function outline(k: Kit, r: number): Pick<Hull, 'half' | 'slabs'> {
   for (let i = 0; i < N; i++) slabs.set([Infinity, -Infinity, Infinity, -Infinity, -r + i * step, -r + (i + 1) * step], i * 6);
   let z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < k.ni; i += 3) {
-    const v = [0, 1, 2].map((j) => idx[i + j]! * 3), [x, y, z] = [0, 1, 2].map((q) => v.map((o) => pos[o + q]!)) as [number[], number[], number[]];
-    const e = (p: number, q: number) => Math.hypot(x[p]! - x[q]!, y[p]! - y[q]!, z[p]! - z[q]!), ab = e(0, 1), bc = e(1, 2), ca = e(2, 0), s = (ab + bc + ca) / 2, area = Math.sqrt(Math.max(0, s * (s - ab) * (s - bc) * (s - ca)));
+    const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3, ax = pos[a]!, ay = pos[a + 1]!, az = pos[a + 2]!, bx = pos[b]!, by = pos[b + 1]!, bz = pos[b + 2]!, cx = pos[c]!, cy = pos[c + 1]!, cz = pos[c + 2]!;
+    const ab = Math.hypot(ax - bx, ay - by, az - bz), bc = Math.hypot(bx - cx, by - cy, bz - cz), ca = Math.hypot(cx - ax, cy - ay, cz - az), s = (ab + bc + ca) / 2, area = Math.sqrt(Math.max(0, s * (s - ab) * (s - bc) * (s - ca)));
     // Masts and wires are not worth hitting.
     if ((2 * area) / Math.max(ab, bc, ca, 1e-6) < r * 0.004) continue;
-    const lo = Math.min(...z), up = Math.max(...z);
+    const lo = Math.min(az, bz, cz), up = Math.max(az, bz, cz), x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy);
     z0 = Math.min(z0, lo); z1 = Math.max(z1, up);
-    xs.push(Math.max(...x.map(Math.abs))); ys.push(Math.max(...y.map(Math.abs)));
+    xs.push(Math.max(-x0, x1)); ys.push(Math.max(-y0, y1));
     for (let j = Math.max(0, Math.floor((lo + r) / step)); j < N && -r + j * step < up; j++) {
       const o = j * 6;
-      slabs[o] = Math.min(slabs[o]!, ...x); slabs[o + 1] = Math.max(slabs[o + 1]!, ...x); slabs[o + 2] = Math.min(slabs[o + 2]!, ...y); slabs[o + 3] = Math.max(slabs[o + 3]!, ...y);
+      if (x0 < slabs[o]!) slabs[o] = x0; if (x1 > slabs[o + 1]!) slabs[o + 1] = x1; if (y0 < slabs[o + 2]!) slabs[o + 2] = y0; if (y1 > slabs[o + 3]!) slabs[o + 3] = y1;
     }
   }
   const most = (q: number[]) => { q.sort((a, b) => a - b); return q[Math.floor(q.length * 0.97)] ?? r; };

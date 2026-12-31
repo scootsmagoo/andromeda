@@ -5,10 +5,12 @@ export default async (page, shot, base, args) => {
   // The same start every time, so that two builds can be compared.
   await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
   const { go, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p), cdp = await page.context().newCDPSession(page);
+  // SETTLE=40 lets that many seconds go by first, so that what is still being built is not counted.
+  await page.evaluate((s) => { window.SETTLE = s; }, +(process.env.SETTLE ?? 0));
   await page.evaluate(async (at) => {
     // AT=x,y,z begins at the star nearest there, for comparing two builds whose dice fall differently.
     if (at) { const { starsNear } = await import('/src/universe/galaxy.ts'); G.arrive(starsNear(at, 60)[0], -1); await run(0.5); }
-    window.home = G.world.sys.star.pos;
+    window.home = G.world.sys.star.pos; 
     G.world.renderer.debug.checkShaderErrors = false; const gl = G.world.renderer.getContext(); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) window[`was_${k}`] = gl[k].bind(gl);
     window.mute = (on) => { for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) gl[k] = on ? () => {} : window[`was_${k}`]; };
     /** Milliseconds for each of so many frames, once whatever is coming has come. */
@@ -24,6 +26,7 @@ export default async (page, shot, base, args) => {
   const time = async (n, setup, how) => {
     if (!want(n)) return;
     await go(`${n}: go`, setup);
+    await page.evaluate(async () => { await run(SETTLE); mute(true); for (let i = 0; i < (SETTLE ? 60 : 0); i++) { G.step(1 / 60); if (i % 8 === 0) await new Promise((r) => setTimeout(r, 1)); } mute(false); });
     if (process.env.PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await page.evaluate(() => run(3)); await cdp.send('Profiler.start'); }
     await go(n, how ?? (() => cost()));
     if (process.env.PROFILE) {
@@ -35,8 +38,8 @@ export default async (page, shot, base, args) => {
         for (const [a, b, i] of [...S[0]].sort((x, y) => y[1] - y[0] - x[1] + x[0]).slice(0, 4)) { const m = new Map(); let tot = 0; P.samples.forEach((id, j) => { const ms = (when[j] - t0) / 1000 + S[1]; if (ms < a || ms > b) return; const d = P.timeDeltas[j]; tot += d; const seen = new Set(); for (let k = id; k; k = up.get(k)) { const n2 = name(by.get(k)); if (!seen.has(n2)) { seen.add(n2); m.set(n2, (m.get(n2) ?? 0) + d); } } }); console.log(`  frame ${i}, ${(b - a) | 0} ms: ` + [...m].filter(([, v]) => v > tot * 0.12).sort((x, y) => y[1] - x[1]).slice(4, 22).map(([k, v]) => `${((v / tot) * 100) | 0}% ${k}`).join(' > ')); }
         return;
       }
-      const top = (m, n2) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n2).map(([k, v]) => `${((v / sum) * 100).toFixed(1)}% ${k}`).join('\n    ');
-      console.log('  self\n    ' + top(self, 16)); console.log('  with callees\n    ' + top(all, 45));
+      const top = (m, n2) => [...m].sort((a, b) => b[1] - a[1]).slice(0, +(process.env.DEEP ?? n2)).map(([k, v]) => `${((v / sum) * 100).toFixed(1)}% ${k}`).join('\n    ');
+      console.log('  self\n    ' + top(self, 30)); console.log('  with callees\n    ' + top(all, 75));
     }
   };
   await time('space', async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); let m; for (const s of starsNear(home, 600).sort((a, b) => a.seed - b.seed)) if (generateSystem(s).civ.stations.length > 1) { G.arrive(s, -1); await run(0.1); m = G.locals.marks.find((q) => q.station && q.key !== 'flag'); if (m) break; } G.travel(m.key, 'appear'); await run(3); return m.name; });

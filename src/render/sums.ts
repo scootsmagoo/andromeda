@@ -6,11 +6,11 @@
  * answer, and for the rest there was none.
  */
 const POW = '#define pow(x, y) pow(abs(x), y)\n';
-export const soundSource = (s: string) => { const at = s.startsWith('#version') ? s.indexOf('\n') + 1 : 0; return s.slice(0, at) + POW + s.slice(at); };
+export const soundSource = (s: string, more = '') => { const at = s.startsWith('#version') ? s.indexOf('\n') + 1 : 0; return s.slice(0, at) + POW + more + s.slice(at); };
 /** Every shader this context is given from now on keeps to the first rule. */
-export function soundSums(gl: Pick<WebGL2RenderingContext, 'shaderSource'>) {
+export function soundSums(gl: Pick<WebGL2RenderingContext, 'shaderSource'>, more = '') {
   const give = gl.shaderSource.bind(gl);
-  gl.shaderSource = (shader, source) => give(shader, soundSource(source));
+  gl.shaderSource = (shader, source) => give(shader, soundSource(source, more));
 }
 
 /** And the second: what is about to be blurred or shrunk goes through `real` first, so that whatever still went wrong stays one black dot. By its bits, because a fast compiler takes isnan() for never. */

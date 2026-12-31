@@ -20,7 +20,7 @@ export const QUALITY: Record<Quality, QualitySpec> = {
 };
 
 /** For graphics that are only there to show a desktop. The same game, with fewer dots, less in the distance and no finish on the surfaces. */
-export const LEAST: QualitySpec = { scale: 0.62, samples: 0, airSteps: 6, cloudSteps: 10, cloudScale: 0.25, splitK: 0.88, grass: 32, shadow: 1024, sky: 512, skySteps: 40, mapSteps: 28, far: 0, ao: 0, mirror: 0, plain: true };
+export const LEAST: QualitySpec = { scale: 0.62, samples: 0, airSteps: 6, cloudSteps: 10, cloudScale: 0.25, splitK: 1, grass: 32, shadow: 1024, sky: 512, skySteps: 40, mapSteps: 28, far: 0, ao: 0, mirror: 0, plain: true };
 
 /** Everything the planet composite needs for one body this frame. */
 export interface PlanetView {

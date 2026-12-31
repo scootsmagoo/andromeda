@@ -19,7 +19,7 @@ const loading = document.querySelector<HTMLElement>('.loading') ?? el('div', 'lo
 if (!loading.isConnected) document.body.append(loading);
 
 function fail(why: string) {
-  loading.style.opacity = '1';
+  loading.style.opacity = '1'; loading.classList.remove('busy');
   loading.textContent = why;
   if (!loading.isConnected) document.body.append(loading);
 }

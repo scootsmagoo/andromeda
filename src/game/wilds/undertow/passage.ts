@@ -86,7 +86,7 @@ export class Passage {
   private begun() { this.said.clear(); this.tube.visible = true; this.view.visible = false; this.sea.visible = false; this.armT = 0; this.last.copy(this.ride.pos); this.far0 = this.ride.arm.things; }
 
   steer(dt: number, inp: FlightInput, f: Flight): boolean {
-    const c = this.c; if (this.where === 'out') { if (!this.ready || !c.flying || f.pos.distanceTo(c.at) > MOUTH * 0.99) return false; this.enter(f); }
+    const c = this.c; if (this.where === 'out') { if (!this.ready || f.pos.distanceTo(c.at) > MOUTH * 0.99) return false; this.enter(f); }
     // Put somewhere else by somebody: a station, a list of places, a new body.
     if (f.pos.distanceToSquared(this.last) > 9e6 && this.where !== 'between') { this.release(); return false; }
     if (inp.throttleUp) f.throttle = Math.min(1, f.throttle + dt * 0.6); if (inp.throttleDown) f.throttle = Math.max(0, f.throttle - dt * 0.8); f.shake *= Math.exp(-dt * 3.4); f.pulse = 0;

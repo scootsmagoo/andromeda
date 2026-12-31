@@ -35,7 +35,7 @@ float thread(float n, float k) { float q = (n - 0.5) * k; return exp(-q * q); }
 const WALL_V = /* glsl */ `${LOGV_PARS}
 ${PATH}
 uniform int uRow; uniform vec4 uSpan; uniform vec3 uEye; uniform float uT, uOther, uStep; uniform vec2 uCap;
-varying float vS, vIn, vRough, vHall, vFar; varying vec2 vCa; varying vec3 vDeep, vGlow, vV, vW;
+varying float vS, vIn, vRough, vHall, vFar, vApart; varying vec2 vCa; varying vec3 vDeep, vGlow, vV, vW;
 void main() {
   float s = clamp(uSpan.x + position.y * uStep, uSpan.y, uSpan.z), a = position.x * 6.2831853, R, rough, Ro, ro2; vec3 c, t, r, u, co, to2, r2, u2;
   path(s, uRow, c, t, r, u, R, rough); vCa = vec2(cos(a), sin(a)); vec4 h = hue(s, uRow + 2); vHall = h.w; vDeep = h.rgb; vGlow = hue(s, uRow + 3).rgb; vRough = rough;
@@ -43,14 +43,16 @@ void main() {
   // It breathes, and in white water it heaves.
   float wave = 0.028 * sin(a * 3.0 + s * 0.0031 - uT * 1.1) + 0.02 * sin(a * 2.0 - s * 0.0053 + uT * 0.8) + rough * (0.05 * sin(a * 5.0 + s * 0.011 - uT * 4.0) + 0.04 * sin(a * 4.0 - s * 0.017 + uT * 5.3));
   vec3 p = c + (r * vCa.x + u * vCa.y) * R * (1.0 + wave) * shut;
-  vIn = 1e5; if (uOther >= 0.0) { path(s, int(uOther), co, to2, r2, u2, Ro, ro2); vec3 d = p - co; d -= to2 * dot(d, to2); vIn = length(d) - Ro * (1.0 + wave); }
+  vIn = 1e5; vApart = 0.0; if (uOther >= 0.0) { path(s, int(uOther), co, to2, r2, u2, Ro, ro2); vApart = length(c - co); vec3 d = p - co; d -= to2 * dot(d, to2); vIn = length(d) - Ro * (1.0 + wave); }
   vS = s; vec3 v = p - uEye; vV = vec3(dot(v, r), dot(v, u), dot(v, t)) / max(R, 1.0); vW = mat3(modelMatrix) * v; vFar = length(v);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); ${LOGV}
 }`;
 const WALL_F = /* glsl */ `${LOGF_PARS}
 ${WATER}
 uniform samplerCube uSky; uniform float uBright, uDim, uOther;
-varying float vS, vIn, vRough, vHall, vFar; varying vec2 vCa; varying vec3 vDeep, vGlow, vV, vW;
+float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+vec3 stars(vec3 d, float k) { vec3 q = d * k, id = floor(q), f = fract(q) - 0.5; float h = h31(id); return h > 0.93 ? mix(vec3(1.0, 0.72, 0.45), vec3(0.6, 0.78, 1.0), fract(h * 311.0)) * smoothstep(0.0, 0.36, 0.36 - length(f)) * (0.4 + 9.0 * pow(fract(h * 733.0), 5.0)) : vec3(0.0); }
+varying float vS, vIn, vRough, vHall, vFar, vApart; varying vec2 vCa; varying vec3 vDeep, vGlow, vV, vW;
 void main() {
   if (uOther >= 0.0 && vIn < -6.0) discard;
   ${LOGF}
@@ -67,12 +69,12 @@ void main() {
   // And behind that, the sky it runs through.
   vec3 sky = textureCube(uSky, normalize(vW)).rgb; vec2 cell = vec2(atan(ca.y, ca.x) * 46.0, s / 21.0); vec2 id = floor(cell), f = fract(cell) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.547), star = step(0.985, h) * (1.0 - smoothstep(0.0, 0.34, length(f))) * (0.4 + 5.0 * fract(h * 713.0));
   col += (sky * (0.10 + 0.5 * vHall) + star * mix(vec3(1.0, 0.8, 0.6), vec3(0.6, 0.8, 1.0), fract(h * 97.0)) * (1.0 - smoothstep(1200.0, 5200.0, vFar))) * gap * (0.25 + 0.75 * vHall);
-  if (vHall > 0.01) { float neb = smoothstep(0.50, 0.80, n0.r * 0.62 + n1.r * 0.38); col = mix(col, vDeep * 0.12 + sky * 0.30 + star * 2.2 + vGlow * (0.42 * neb * neb * neb + 0.30 * a * neb * neb) + accent * (0.20 * c * neb + 0.16 * smoothstep(0.5, 0.8, n1.g) * neb), vHall * 0.94); }
+  if (vHall > 0.01) { float neb = smoothstep(0.50, 0.80, n0.r * 0.62 + n1.r * 0.38); vec3 out3 = normalize(vW); col = mix(col, vDeep * 0.10 + sky * 0.22 + (stars(out3, 84.0) + stars(out3.zxy, 41.0) * 1.6) * (1.0 - 0.6 * neb) + star * 0.8 + vGlow * (0.42 * neb * neb * neb + 0.30 * a * neb * neb) + accent * (0.20 * c * neb + 0.16 * smoothstep(0.5, 0.8, n1.g) * neb), vHall * 0.94); }
   // White water.
   if (vRough > 0.02) { float f1 = texture(uVol, vec3(ca * 2.7 + w * 0.12, s / 760.0 - uT * 0.95)).r, f2 = texture(uVol, vec3(ca * 6.0, s / 330.0 - uT * 1.7)).g, foam = smoothstep(0.55, 0.92, f1 * 0.75 + f2 * 0.45 + a * 0.16); col += mix(vGlow, vec3(1.0), 0.42) * foam * foam * vRough * 0.95; }
   // Where the two ways part the water piles up.
-  if (uOther >= 0.0) col += mix(vGlow, vec3(1.0), 0.7) * 1.9 * exp(-max(vIn, 0.0) / 26.0) * step(-6.0, vIn) * smoothstep(-6.0, 0.0, vIn + 3.0);
-  float reach = mix(5600.0, 13000.0, vHall), k = 1.0 - exp(-vFar * vFar / (reach * reach)); col = mix(col, mix(vGlow * 0.52 + vec3(0.05), vDeep * 0.9 + vGlow * 0.05, vHall), k);
+  if (uOther >= 0.0) col += mix(vGlow, vec3(1.0), 0.7) * 1.9 * exp(-max(vIn, 0.0) / 26.0) * step(-6.0, vIn) * smoothstep(120.0, 600.0, vApart);
+  float reach = mix(5600.0, 13000.0, vHall), k = 0.88 - 0.88 * exp(-vFar * vFar / (reach * reach)); col = mix(col, mix(vGlow * 0.52 + vec3(0.05), vDeep * 0.9 + vGlow * 0.05, vHall), k * (1.0 - 0.7 * vHall));
   gl_FragColor = vec4(min(col * uBright, vec3(12.0)) * uDim, 1.0);
 }`;
 

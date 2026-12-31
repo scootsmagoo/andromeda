@@ -3025,7 +3025,7 @@ export class Game {
     if (home && this.cabin.inside) home.movers = [this.walker!.pos, ...this.cabin.feet()];
     this.saga.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, {
       pos: f.pos, cam: this.camPos, time: this.time, feet: v?.inside ? this.walker?.pos ?? null : null,
-      free: this.mode === 'ship' && f.mode === 'fly' && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop,
+      free: this.mode === 'ship' && f.mode === 'fly' && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop && !this.wild.shut,
     });
   }
 

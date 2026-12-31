@@ -84,7 +84,7 @@ export class Ride {
   }
   private knock(t: Thing, nx: number, ny: number, kind: Bump) { const p = kind === 'small' ? 330 : 520; this.vx = nx * p + this.vx * 0.2; this.vy = ny * p + this.vy * 0.2; this.since = 0; this.bumps++; this.chain = 0; this.slow = Math.max(this.slow, kind === 'small' ? 0.7 : 1); this.surge = 0; this.stun = 1; this.on.bump(kind, t, p); }
   private gather(s0: number) {
-    const lo = Math.min(s0, this.s) - 45, hi = Math.max(s0, this.s) + 45, G = this.arm.glints; for (let i = 0; i < G.length; i++) { const g = G[i]!; if (g.s < lo) continue; if (g.s > hi) break; const o = i * 4 + 3; if (this.glints[o]! <= 0 || (g.alt !== this.alt && g.s > this.arm.fork.a + 3000 && g.s < this.arm.fork.b - 3000)) continue; if (Math.hypot(g.x - this.x, g.y - this.y) > 82) continue; this.glints[o] = 0; this.fresh = true; this.taken++; this.chain++; this.best = Math.max(this.best, this.chain); this.on.glint(this.taken, this.chain, this.place(g.alt, g.s, g.x, g.y, p1)); }
+    const lo = Math.min(s0, this.s) - 45, hi = Math.max(s0, this.s) + 45, G = this.arm.glints; for (let i = 0; i < G.length; i++) { const g = G[i]!; if (g.s < lo) continue; if (g.s > hi) break; const o = i * 4 + 3; if (this.glints[o]! <= 0 || (g.alt !== this.alt && g.s > this.arm.fork.a + 3000 && g.s < this.arm.fork.b - 3000)) continue; if (Math.hypot(g.x - this.x, g.y - this.y) > 96) continue; this.glints[o] = 0; this.fresh = true; this.taken++; this.chain++; this.best = Math.max(this.best, this.chain); this.on.glint(this.taken, this.chain, this.place(g.alt, g.s, g.x, g.y, p1)); }
   }
   /** Works out where all that is in system space. */
   private pose() {

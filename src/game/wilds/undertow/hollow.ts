@@ -80,7 +80,7 @@ export class Meeting {
     if (this.state === 'open' || this.state === 'bang') { goal.copy(this.house).addScaledVector(d2.copy(this.house).sub(this.at).normalize(), 175); look = this.house; speed = this.state === 'bang' ? 900 : 400; }
     else if (D.mood > 0) { this.axis(0.3, 0.2, 0.95, goal).multiplyScalar(3300).add(this.at); look = d5.copy(goal).addScaledVector(this.U, 900); speed = 620; }
     else {
-      if (this.state === 'strain') { let worst = -1; this.pins.forEach((p, i) => { if (p.hull > 0 && p.hull < PIN * 0.97 && (worst < 0 || p.hull < this.pins[worst]!.hull)) worst = i; }); D.job = worst; }
+      /* He leaves the first one be: nobody should have to learn two things at once. */ if (this.state === 'strain' && this.left < 4) { let worst = -1; this.pins.forEach((p, i) => { if (p.hull > 0 && p.hull < PIN * 0.97 && (worst < 0 || p.hull < this.pins[worst]!.hull)) worst = i; }); D.job = worst; }
       const p = D.job >= 0 && this.state === 'strain' ? this.pins[D.job]! : null;
       if (p) { goal.copy(p.dir).multiplyScalar(DAM + 420).add(this.at); look = p.pos; speed = 480; if (D.pos.distanceTo(goal) < 130) { p.hull = Math.min(PIN, p.hull + 34 * dt); D.reach += (1 - D.reach) * damp(3, dt); this.voice.one('mend', 22); if (Math.random() < dt * 3) { c.ord.hullHit(p.pos, still, 3); if (Math.random() < 0.3) this.sound.clank(); } } else D.reach *= Math.exp(-dt * 3); }
       else { const an = D.ang * 0.11; this.axis(Math.cos(an) * 0.8, Math.sin(an) * 0.85, 0.5, goal).multiplyScalar(DAM + 780).add(this.at); D.reach *= Math.exp(-dt * 2); }

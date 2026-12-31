@@ -43,13 +43,13 @@ export type Cue = keyof typeof L;
 
 /** Says things one at a time, in order, and never the same one twice running. */
 export class Voice {
-  private queue: { who: string; line: string }[] = []; private wait = 0; private turn = new Map<Cue, number>(); private heard = new Map<Cue, number>(); private clock = 0;
+  private queue: { who: string; line: string; until: number }[] = []; private wait = 0; private turn = new Map<Cue, number>(); private heard = new Map<Cue, number>(); private clock = 0;
   /** All of a cue, one after another; `rush` drops whatever was still to be said. */
-  all(cue: Cue, rush = false) { if (rush) this.queue.length = 0; for (const l of L[cue] as readonly Line[]) this.add(l); this.heard.set(cue, this.clock); }
+  all(cue: Cue, rush = false) { if (rush) this.queue.length = 0; for (const l of L[cue] as readonly Line[]) this.add(l, 1e9); this.heard.set(cue, this.clock); }
   /** One of them, in turn, unless there is already something to say, or the same was said within `gap` seconds. */
-  one(cue: Cue, gap = 0, rush = false) { if (!rush && this.queue.length) return; if (this.clock - (this.heard.get(cue) ?? -1e9) < gap) return; if (rush) this.queue.length = 0; const n = this.turn.get(cue) ?? 0, list = L[cue] as readonly Line[]; this.turn.set(cue, n + 1); this.heard.set(cue, this.clock); this.add(list[n % list.length]!); }
-  private add(l: Line) { this.queue.push(typeof l === 'string' ? { who: TAMSIN, line: l } : { who: l[0], line: l[1] }); }
+  one(cue: Cue, gap = 0, rush = false) { if (!rush && this.queue.length) return; if (this.clock - (this.heard.get(cue) ?? -1e9) < gap) return; if (rush) this.queue.length = 0; const n = this.turn.get(cue) ?? 0, list = L[cue] as readonly Line[]; this.turn.set(cue, n + 1); this.heard.set(cue, this.clock); this.add(list[n % list.length]!, 5); }
+  private add(l: Line, keep: number) { const until = this.clock + keep; this.queue.push(typeof l === 'string' ? { who: TAMSIN, line: l, until } : { who: l[0], line: l[1], until }); }
   get busy() { return this.queue.length > 0 || this.wait > 0; }
   hush() { this.queue.length = 0; }
-  update(dt: number, c: WildCtx) { this.clock += dt; this.wait -= dt; if (this.wait > 0 || !this.queue.length || c.talk.isOpen) return; const q = this.queue.shift()!; c.shout(q.who, q.line); this.wait = 1.7 + q.line.length * 0.046; }
+  update(dt: number, c: WildCtx) { this.clock += dt; this.wait -= dt; if (this.wait > 0 || !this.queue.length || c.talk.isOpen) return; const q = this.queue.shift()!; /* About something long gone by. */ if (q.until < this.clock) return; c.shout(q.who, q.line); this.wait = 1.7 + q.line.length * 0.046; }
 }

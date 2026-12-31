@@ -43,7 +43,6 @@ class Whales implements Wonder {
     if (this.stage === 'meet') this.meet(near); else if (this.stage === 'ride') this.ride(dt, near); else if (this.stage === 'song') this.sing(dt); else if (this.stage === 'lost') this.look(dt); else if (this.stage === 'home') this.lead(dt); else if (this.stage === 'hunt') this.fight(dt); else if (this.stage === 'ship') this.big(dt); else this.friends(dt);
     if (this.stage !== 'meet' && !this.hunt.busy && !this.hunt.ship.here) this.play(dt);
     this.blooms(dt); this.riding(dt); if (this.film) { this.film.t += dt; const i = c.input; if (this.film.t > this.film.len || (this.film.t > 0.7 && i.pressed('Escape', 'Enter', 'Mouse0', 'Space'))) this.film = null; }
-    if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 0.75); c.world.pipe.flash = this.flash * this.flash * 1.6; }
     H.flush(dt);
   }
   /** Bubbles of light off the ship while it is in somebody's wake. */
@@ -137,16 +136,16 @@ class Whales implements Wonder {
     if (this.film || this.hunt.ship.broken >= 0) return; const c = this.c, H = this.herd, F = this.hunt.ship; this.answer('H'); this.hushed = 24; H.chorus(); this.voice.deep(1); this.later(0.9, () => this.voice.choir(1)); this.later(1.2, () => c.shout(TALLOW, 'What’s that noise? Who is that singing? …Ah.'));
     const up = V(0.05, 1, 0.1).normalize(), at = F.pos.clone(), right = V(1, 0, 0).applyQuaternion(F.quat), fwd = V(0, 0, -1).applyQuaternion(F.quat), secs = 3.4; if (right.dot(a.copy(c.here).sub(at)) < 0) right.negate(); const away = right.clone().negate().addScaledVector(fwd, -0.35);
     for (const [i, m] of [H.singer, H.mother, H.all[3]!, H.all[4]!, H.all[5]!].entries()) this.later(1.6 + i * 0.28, () => H.breach(m, at.clone().addScaledVector(fwd, (i - 2) * 560 + (i % 2 ? 150 : -90)).addScaledVector(right, i % 2 ? 760 : -720).addScaledVector(UP, 200), up, 3.4, 430, away)); this.later(2.2, () => H.breach(H.old, at, up, secs, 700, away));
-    this.later(2.2 + secs - 0.15, () => { this.voice.burst(); F.split(); H.splash(at, up, 900, 0.4); this.flash = 0.55; this.voice.choir(1); H.gleeful = 40; for (let i = 0; i < 7; i++) this.later(0.4 + i * 0.5, () => this.hunt.spill(a.copy(at).addScaledVector(fwd, (Math.random() - 0.5) * 900).clone(), ZERO, H.small ? 24 : 70, H.old)); });
+    this.later(2.2 + secs - 0.15, () => { this.voice.burst(); F.split(); H.splash(at, up, 900, 0.4);  this.voice.choir(1); H.gleeful = 40; for (let i = 0; i < 7; i++) this.later(0.4 + i * 0.5, () => this.hunt.spill(a.copy(at).addScaledVector(fwd, (Math.random() - 0.5) * 900).clone(), ZERO, H.small ? 24 : 70, H.old)); });
     this.later(5.6, () => { H.old.w.mood.gold = 0.01; this.gild = true; }); this.shoot(15, (t, pos, look) => { const k = smoothstep(0, 15, t); pos.copy(at).addScaledVector(right, 2050 - 260 * k).addScaledVector(fwd, 900 - 1100 * k).addScaledVector(UP, -330 + 700 * k); look.copy(at).addScaledVector(UP, lerp(-260, 420, smoothstep(3.2, 8, t))); return 62; });
     this.later(11, () => { c.finish(); c.pay(2500, 'The Candlemaker, for the salvage'); this.voice.shimmer(); this.stage = 'after'; this.t = 0; }); this.later(19, () => { this.c.read('What was in the jars', 'It was the herd’s own light, twenty years of it, on its way to be sold as lamps. It has gone home. The marks on the matriarch, where they took it from her, have filled up with gold.'); });
   }
-  private gild = false; private flash = 0;
+  private gild = false;
 
   // ------------------------------------------------------------ afterwards
 
   private friends(dt: number) {
-    const H = this.herd, c = this.c; if (!this.met && H.near < 5200) { this.met = true; if (this.t < 60 && this.hushed <= 0) { H.chorus(); H.gleeful = 8; c.say('They know you', `${c.spot.name} is singing your song.`); const m0 = H.singer; m0.ang = this.sideOf(m0); m0.lead = 0.82; H.set(m0, 'beside'); this.later(24, () => { m0.lead = 0.27; if (m0.doing === 'beside') H.set(m0, 'road'); }); for (const m of H.all) if (m.kind === 'calf' && m !== H.pup) H.set(m, 'play'); this.later(16, () => { for (const m of H.all) if (m.kind === 'calf' && m !== H.pup) H.set(m, 'road'); }); } }
+    const H = this.herd, c = this.c; if (!this.met && H.near < 5200) { this.met = true; if (this.t < 60 && this.hushed <= 0) { H.chorus(); H.gleeful = 8; c.say('They know you', `${c.spot.name} is singing your song.`); const m0 = H.singer; m0.ang = this.sideOf(m0); m0.lead = 0.82; this.meetT = 9; H.set(m0, 'beside'); this.later(24, () => { m0.lead = 0.27; if (m0.doing === 'beside') H.set(m0, 'road'); }); for (const m of H.all) if (m.kind === 'calf' && m !== H.pup) H.set(m, 'play'); this.later(16, () => { for (const m of H.all) if (m.kind === 'calf' && m !== H.pup) H.set(m, 'road'); }); } }
     if (this.gild) for (const m of H.all) m.w.mood.gold += ((m.kind === 'old' ? 1 : 0.35) - m.w.mood.gold) * damp(0.35, dt);
     if (H.near < 2500 && this.hushed <= 0 && !this.film) this.act0 = { label: 'Sing', do: () => { this.hushed = 7; this.answer('M'); this.later(0.8, () => { H.chorus(); H.gleeful = Math.max(H.gleeful, 5); H.blow(H.nearest.kind === 'calf' ? H.singer : H.nearest); }); } };
   }
@@ -155,9 +154,9 @@ class Whales implements Wonder {
     if (this.stage === 'meet') return; const c = this.c, H = this.herd, race = this.stage === 'after'; if (this.lap) { this.lap.t += dt; if (this.lap.t > 600) this.lap = null; }
     for (let i = 0; i < BLOOMS; i++) { const p = this.bloomPos[i]!, d = p.distanceTo(c.here); if (d > 26000) continue; this.course.way((i / BLOOMS) * this.course.long, b); const lit = (this.bloomLit[i] = Math.max(0, this.bloomLit[i]! - dt * 0.5)), k = (0.35 + (race && this.lap && i === this.nextBloom ? 0.9 : 0.15) + 2 * lit) * smoothstep(26000, 9000, d); for (let j = 0; j < 14; j++) { const an = (j / 14) * 6.2832 + c.time * 0.25, r = 215 * (1 + lit * 0.7); a.set(0, 1, 0).cross(b).normalize(); c0.crossVectors(b, a); a.multiplyScalar(Math.cos(an) * r).addScaledVector(c0, Math.sin(an) * r).add(p); H.sparks.lamp(a, c.cam, 26, k * (j % 3 ? 0.2 : 1), k * 0.85, k * (j % 3 ? 1 : 0.4)); } H.sparks.lamp(p, c.cam, 215 * (1 + lit * 0.7), 0.1 * k, 0.6 * k, 0.75 * k, Spark.Ring, b);
       if (d < 250 && lit <= 0) { this.bloomLit[i] = 1; H.slip = 1; this.boost = 3.5; this.voice.bloom(this.lap ? this.lap.n : 0); c.shake(0.15); H.splash(p, b, 170, i % 2 ? 0.8 : 0); if (!race) continue; if (this.lap && i === this.nextBloom) { this.lap.n++; if (this.lap.n >= BLOOMS) this.lapDone(this.lap.t); else this.nextBloom = (i + this.turn + BLOOMS) % BLOOMS; } else if (!this.lap || i !== this.nextBloom) { this.turn = H.going.dot(b) >= 0 ? 1 : -1; this.lap = { n: 0, t: 0 }; this.nextBloom = (i + this.turn + BLOOMS) % BLOOMS; } } }
-    this.boost = Math.max(0, this.boost - dt);
+    this.boost = Math.max(0, this.boost - dt); this.meetT = Math.max(0, this.meetT - dt);
   }
-  private boost = 0; private turn = 1;
+  private boost = 0; /** Seconds of being greeted: nobody flies past that. */ private meetT = 0; private turn = 1;
   private lapDone(t: number) { const c = this.c, was = c.best('lap'); this.lap = null; const best = was === null || t < was; if (best) c.setBest('lap', t); this.herd.chorus(); this.herd.gleeful = 8; this.voice.shimmer(); c.say(best ? 'Fastest time round the road' : 'Once round the road', `${clock(t)}${was !== null ? `, best ${clock(Math.min(t, was))}` : ''}`); if (best) c.pay(was === null ? 500 : 250, 'Round the road'); }
 
   // ------------------------------------------------------------ what the game asks
@@ -169,7 +168,7 @@ class Whales implements Wonder {
   gap(p: V3) { if (!this.ready) return 1e9; let g = this.herd.gap(p); g = Math.min(g, this.hunt.gap(p), this.snag.gap(a.copy(p).sub(this.c.at))); return g; }
   knock(speed: number, _n: V3) { const H = this.herd; if (H.near > 60) return false; const m = H.nearest; m.w.touch(this.c.here); m.mood = 0.5; if (m.kind === 'calf') this.voice.chirp(1, 0); else this.voice.moan(m.hz, 0.7, speed > 150 ? 2 : 3); return true; }
   limit(p: V3) {
-    if (!this.ready) return Infinity; const H = this.herd, mid = p.distanceTo(this.c.at), out = Math.max(0, mid - 34000) * 0.3; let l = 720 + 900 * H.slip + (this.boost > 0 ? 700 : 0); if (this.stage === 'after' && this.lap) l += 500; if (this.stage === 'home') l = 360;
+    if (!this.ready) return Infinity; const H = this.herd, mid = p.distanceTo(this.c.at), out = Math.max(0, mid - 34000) * 0.3; let l = 720 + 900 * H.slip + (this.boost > 0 ? 700 : 0); if (this.stage === 'after' && this.lap) l += 500; if (this.stage === 'home') l = 360; else if (this.stage === 'song' && H.singer.near < 2600) l = 190; else if (this.meetT > 0) l = 240;
     // Quick to get to, and slower among them.
     else { const g = Math.min(H.near, this.hunt.ship.here ? Infinity : p.distanceTo(this.stage === 'lost' ? this.c.at : H.singer.w.pos)); if (this.stage === 'lost') l = Math.max(l, Math.min(3000, (g - 1000) * 0.12)); else if (!this.lap) l = Math.max(Math.min(l, 400 + 900 * H.slip + Math.max(0, g - 900) * 0.4), Math.min(5000, (g - 1500) * 0.12)); if (g < 200) l = Math.min(l, 240 + g + 700 * H.slip); }
     return Math.max(l, out);
@@ -186,7 +185,7 @@ class Whales implements Wonder {
       case 'meet': step = 'Fly to the whales'; break;
       case 'ride': step = H.inWake ? `You are riding its wake. Stay with it: ${Math.round(this.trust * 100)}%` : H.under ? `Under its fin. Stay there: ${Math.round(this.trust * 100)}%` : `Swim close beside a whale, or in the wake behind it. Trust: ${Math.round(this.trust * 100)}%`; break;
       case 'song': step = H.singer.near > 1700 ? 'Fly to the whale that wants to sing' : this.song.yours ? 'Your turn. Sing the same notes, in your own time' : 'Listen: high, middle or low'; break;
-      case 'lost': step = H.lost.near < 900 && this.told ? 'Sing to the calf' : 'Follow the cry to the lost calf, in the ice'; break;
+      case 'lost': step = this.film ? 'The oldest of them is coming up' : H.lost.near < 900 && this.told ? 'Sing to the calf' : 'Follow the cry to the lost calf, in the ice'; break;
       case 'home': step = H.lost.doing === 'net' ? 'The calf is in a net. Fly through a cable to cut it, or shoot the boats' : T.netters.length ? 'Shoot the net boats' : H.lost.doing === 'hide' ? 'The calf has stopped. Go back for it' : 'Lead the calf back to its mother'; break;
       case 'hunt': step = T.barges.some((o) => T.holding(o)) ? 'Fly through a cable to cut the whale loose, or sink the barge' : T.barges.length ? 'Sink the harpoon barges' : 'Swim with the herd'; break;
       case 'ship': step = F.broken >= 0 ? 'Watch' : this.free ? 'Sing for all of them' : F.here ? `${F.lines ? `The matriarch is on ${F.lines} ${F.lines === 1 ? 'cable' : 'cables'}. Fly through them to cut them, and shoot` : 'Shoot'} the winches: ${F.winches} left` : 'Swim with the herd'; break;
@@ -204,7 +203,7 @@ class Whales implements Wonder {
   get calm() { return this.stage !== 'after'; }
   held() { return this.film ? 'Not just now. Press Space to skip' : null; }
   get sub() { if (!this.ready) return undefined; const H = this.herd; return H.under ? 'Under a fin' : H.slip > 0.35 ? 'Riding the wake' : undefined; }
-  dispose() { if (this.flash > 0) this.c.world.pipe.flash = 0; this.blasts.length = 0; this.film = null; this.voice.dispose(); this.herd?.dispose(); this.snag?.dispose(); this.hunt?.dispose(); }
+  dispose() { this.blasts.length = 0; this.film = null; this.voice.dispose(); this.herd?.dispose(); this.snag?.dispose(); this.hunt?.dispose(); }
 }
 const NONE: never[] = [];
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;

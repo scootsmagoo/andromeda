@@ -151,6 +151,7 @@ function speckShape(): THREE.BufferGeometry {
     side(x, Part.Glass, [0.86, -1.7, 0.95], [1.4, -0.95, 0.66], [1.42, 0.25, 0.64], [0.8, 1.2, 0.88]);
   }
   const over = (part: number, y0: number, z0: number, w0: number, y1: number, z1: number, w1: number) => f.quad([[-w0, y0, z0], [-w1, y1, z1], [w1, y1, z1], [w0, y0, z0]], part);
+  f.quad([[-0.8, 0.22, 2.4], [-0.8, 0.22, -2.4], [0.8, 0.22, -2.4], [0.8, 0.22, 2.4]], Part.Glow);
   over(Part.Paint, 0.84, -2.5, 0.9, 0.95, -1.7, 0.95); over(Part.Glass, 0.95, -1.7, 0.95, 1.42, -0.95, 0.66); over(Part.Paint, 1.42, -0.95, 0.66, 1.45, 0.25, 0.64); over(Part.Glass, 1.45, 0.25, 0.64, 0.86, 1.2, 0.86); over(Part.Paint, 0.86, 1.2, 0.86, 0.6, 2.5, 0.8);
   f.quad([[-0.8, 0.3, 2.5], [0.8, 0.3, 2.5], [0.8, 0.6, 2.5], [-0.8, 0.6, 2.5]], Part.Front); f.quad([[0.86, 0.3, -2.6], [-0.86, 0.3, -2.6], [-0.86, 0.84, -2.5], [0.86, 0.84, -2.5]], Part.Rear);
   return shapeOf(f.p, f.n, f.m.map((v) => v + 10), f.idx);
@@ -169,15 +170,14 @@ function droneShape(): THREE.BufferGeometry {
   }
   return shapeOf(f.p, f.n, f.m, f.idx);
 }
+const vec = new THREE.Vector3();
 const SHAPE_KEYS = ['position', 'normal', 'aPart'] as const;
 
 /** Cars within this of the camera are drawn in full, the rest as a plain shell. Nobody can tell from there. */
 const CLOSE = 130;
 /** Most stretches of road and parked cars that can be close at once. */
 const MANY = 900;
-/** One lot of instances. */
-interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; near: THREE.InstancedBufferGeometry; far: THREE.InstancedBufferGeometry }
-interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; /** Couriers, and how far off they are worth drawing. */ extra: [THREE.Mesh, number][]; /** Those overhead. */ high: THREE.InstancedInterleavedBuffer[]; far: number; dead: boolean }
+interface Tile { group: THREE.Group; /** Those on the street, parked or not: a list of numbers for each lot. */ lots: THREE.InstancedInterleavedBuffer[]; /** Those overhead. */ high: THREE.InstancedInterleavedBuffer[]; /** Couriers. */ small: THREE.InstancedInterleavedBuffer[]; far: number; dead: boolean }
 
 /** Cars in the lanes between towers, parked ones along the kerb, freight overhead, and the glass over airless towns. */
 export class CityTraffic {
@@ -338,7 +338,7 @@ export class CityTraffic {
       this.sweep(f);
     }
     this.mend();
-    if (f.length() - this.layout.R < 9000) this.gather(f);
+    if (f.length() - this.layout.R < 9000) { this.sift(f); this.gather(f); }
     this.deliver(f);
     this.work.run(3);
     if (this.barges.length) this.fly(time, f);
@@ -367,13 +367,12 @@ export class CityTraffic {
       this.tiles.delete(k);
     }
     for (const k of [...want].sort((a, b) => near.get(a)! - near.get(b)!)) if (!this.tiles.has(k)) {
-      const t: Tile = { group: new THREE.Group(), geos: [], lots: [], extra: [], high: [], far: near.get(k)!, dead: false };
+      const t: Tile = { group: new THREE.Group(), lots: [], high: [], small: [], far: near.get(k)!, dead: false };
       this.tiles.set(k, t);
       this.work.add(this.fill(k, t));
     }
     for (const [k, t] of this.tiles) {
       t.far = near.get(k)! + Math.max(h, 0) - side * 0.75;
-      this.show(t);
     }
   }
 
@@ -432,8 +431,7 @@ export class CityTraffic {
       }
     }
     if (street.length) this.lot(t, street);
-    if (drones.length) { const m = this.meshOf(this.drone, this.pack(drones), drones.length / FLOATS, 1500); t.geos.push(m.geometry as THREE.InstancedBufferGeometry); t.group.add(m); t.extra.push([m, 230]); }
-    this.show(t);
+    if (drones.length) { t.small.push(this.pack(drones)); this.unsifted = true; }
     yield;
     // Kerbside.
     for (let i = 0; i < TILE; i++) {
@@ -477,22 +475,50 @@ export class CityTraffic {
       m.receiveShadow = true;
       return m;
   }
-  /** Puts a lot of cars into a tile. Those overhead never need more than the plain shell. */
+  /** Puts a lot of cars into a tile. What is drawn of them is picked out by `sift`. */
   private lot(t: Tile, numbers: number[], high = false) {
-    const data = new THREE.InstancedInterleavedBuffer(new Float32Array(numbers), FLOATS), mesh = this.meshOf(this.light, data, numbers.length / FLOATS, 1500);
-    t.geos.push(mesh.geometry as THREE.InstancedBufferGeometry);
-    t.group.add(mesh);
-    if (high) { t.high.push(data); return; }
-    const near = mesh.geometry as THREE.InstancedBufferGeometry, far = this.meshOf(this.speck, data, near.instanceCount, 1500).geometry as THREE.InstancedBufferGeometry;
-    t.geos.push(far); t.lots.push({ mesh, data, near, far });
-    this.stale = true;
-    this.show(t);
+    (high ? t.high : t.lots).push(new THREE.InstancedInterleavedBuffer(new Float32Array(numbers), FLOATS));
+    this.stale = this.unsifted = true;
   }
   private pack(n: number[]) { return new THREE.InstancedInterleavedBuffer(new Float32Array(n), FLOATS); }
-  private show(t: Tile) {
-    for (const l of t.lots) { l.mesh.geometry = t.far < SPECK[this.world.quality] ? l.near : l.far; l.mesh.visible = t.far < reachOf(this.world);
+
+  /** All there is to see of cars further off, in two calls: with a shape near enough to have one, and as next to nothing beyond that. The couriers make a third. */
+  private crowd: { near: THREE.Mesh; far: THREE.Mesh; small: THREE.Mesh; a: THREE.InstancedInterleavedBuffer; b: THREE.InstancedInterleavedBuffer; c: THREE.InstancedInterleavedBuffer; at: THREE.Vector3; night: boolean } | null = null;
+  private unsifted = true;
+  /** Goes through every lane and bay again once the player is somewhere else. A tile is a kilometre and a half across, so by the tile alone most of what was drawn was out of sight. */
+  private sift(f: THREE.Vector3) {
+    const away = 60, night = vec.copy(f).applyQuaternion(this.body.quat).dot(this.body.sunDir) < 0.13 * f.length(); let S = this.crowd;
+    if (S && !this.unsifted && S.night === night && S.at.distanceToSquared(f) < away * away) return;
+    this.unsifted = false;
+    const reach = reachOf(this.world), over = night ? 1700 : 850, split = (SPECK[this.world.quality] + away) ** 2, tiles = [...this.tiles.values()].filter((t) => t.far < Math.max(reach, over) + away); let all = 0;
+    for (const t of tiles) for (const list of [t.lots, t.high, t.small]) for (const d of list) all += d.count;
+    if (!S || S.a.count < all) {
+      if (S) for (const m of [S.near, S.far, S.small]) { m.removeFromParent(); m.geometry.dispose(); }
+      const room = Math.ceil((all * 1.3 + 64) / 512) * 512, buf = () => new THREE.InstancedInterleavedBuffer(new Float32Array(room * FLOATS), FLOATS).setUsage(THREE.DynamicDrawUsage), a = buf(), b = buf(), c = buf();
+      this.crowd = S = { near: this.meshOf(this.light, a, 0, 2600), far: this.meshOf(this.speck, b, 0, 2600), small: this.meshOf(this.drone, c, 0, 2600), a, b, c, at: new THREE.Vector3(), night }; this.root.add(S.near, S.far, S.small);
     }
-    for (const [m, d] of t.extra) m.visible = t.far < Math.min(d, reachOf(this.world) * 1.4);
+    S.at.copy(f); S.night = night;
+    const A = S.a.array as Float32Array, B = S.b.array as Float32Array, C = S.c.array as Float32Array, l = vec; let n = 0, m = 0, k = 0;
+    for (const t of tiles) {
+      l.copy(f).sub(t.group.position);
+      for (const list of [t.lots, t.high, t.small]) {
+        const small = list === t.small, lim = ((small ? 130 : list === t.high ? over : reach) + away) ** 2;
+        for (const { array: a } of list) for (let i = 0; i < a.length; i += FLOATS) {
+          if (!a[i + 11]) continue;
+          let x = a[i]! - l.x, y = a[i + 1]! - l.y, z = a[i + 2]! - l.z; const X = x, Y = y, Z = z;
+          // The nearest it comes on its stretch of road.
+          if (a[i + 7]! < 1e5) { const u = a[i + 4]!, v = a[i + 5]!, w = a[i + 6]!, q = clamp(-(x * u + y * v + z * w) / (u * u + v * v + w * w), 0, 1); x += u * q; y += v * q; z += w * q; }
+          const d = x * x + y * y + z * z; if (d > lim) continue;
+          const to = small ? C : d < split ? A : B, o = (small ? k++ : d < split ? n++ : m++) * FLOATS;
+          for (let j = 3; j < FLOATS; j++) to[o + j] = a[i + j]!;
+          to[o] = X; to[o + 1] = Y; to[o + 2] = Z;
+        }
+      }
+    }
+    for (const [mesh, data, some] of [[S.near, S.a, n], [S.far, S.b, m], [S.small, S.c, k]] as const) {
+      mesh.position.copy(f); mesh.visible = some > 0; (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = some;
+      data.clearUpdateRanges(); data.addUpdateRange(0, some * FLOATS); data.needsUpdate = true;
+    }
   }
 
   private closeBy: { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; at: THREE.Vector3 } | null = null;
@@ -508,6 +534,7 @@ export class CityTraffic {
     }
     const C = this.closeBy;
     if (!this.stale && C.at.distanceToSquared(f) < 12 * 12) return;
+    if (this.stale) this.unsifted = true;
     this.stale = false;
     C.at.copy(f);
     C.mesh.position.copy(f);
@@ -516,7 +543,7 @@ export class CityTraffic {
     for (const t of this.tiles.values()) {
       if (t.far > CLOSE + 40) continue;
       l.copy(f).sub(t.group.position);
-      for (const { data } of t.lots) {
+      for (const data of t.lots) {
         const a = data.array as Float32Array;
         for (let i = 0; i < a.length && n < MANY; i += FLOATS) {
           const x = a[i]! - l.x, y = a[i + 1]! - l.y, z = a[i + 2]! - l.z, k = a[i + 7]! < 1e5 ? clamp(-(x * a[i + 4]! + y * a[i + 5]! + z * a[i + 6]!) / (a[i + 4]! ** 2 + a[i + 5]! ** 2 + a[i + 6]! ** 2), 0, 1) : 0;
@@ -590,7 +617,7 @@ export class CityTraffic {
       if (t.far > reach) continue;
       const lx = p.x - t.group.position.x, ly = p.y - t.group.position.y, lz = p.z - t.group.position.z;
       for (let s = 0; s < t.lots.length; s++) {
-        const a = t.lots[s]!.data.array as Float32Array;
+        const a = t.lots[s]!.array as Float32Array;
         // Parked cars have a lot to themselves.
         if (a[7]! >= 1e5) continue;
         for (let i = 0; i < a.length; i += FLOATS) {
@@ -618,7 +645,7 @@ export class CityTraffic {
     for (const t of this.tiles.values()) {
       if (t.far > 60) continue;
       l.copy(p).sub(t.group.position);
-      for (const { data } of t.lots) {
+      for (const data of t.lots) {
         const a = data.array as Float32Array;
         for (let i = 0; i < a.length; i += FLOATS) {
           if (Math.abs(a[i]! - l.x) + Math.abs(a[i + 1]! - l.y) + Math.abs(a[i + 2]! - l.z) > 420 || a[i + 11]! < 0.1) continue;
@@ -645,7 +672,7 @@ export class CityTraffic {
             pos: A.clone().add(t.group.position), fwd: F.clone().normalize(), up: U.clone(), seed, size: a[i + 11]!, moving,
             take: () => {
               if (moving) this.hide(a[at + 19]!, id);
-              else { a[at + 11] = 0; data.needsUpdate = true; this.stale = true; }
+              else { a[at + 11] = 0; this.stale = this.unsifted = true; }
             },
           };
         }
@@ -728,7 +755,7 @@ export class CityTraffic {
   /** The next block of the same lane, for somebody who is late and driving it for themselves. */
   onward(lane: number, trip: number, n: number, near: THREE.Vector3): { data: THREE.InstancedInterleavedBuffer; i: number; base: THREE.Vector3 } | null {
     let best: ReturnType<CityTraffic['onward']> = null, bd = 60;
-    for (const t of this.tiles.values()) for (const { data } of t.lots) {
+    for (const t of this.tiles.values()) for (const data of t.lots) {
       const a = data.array as Float32Array, b = t.group.position;
       if (!(a[7]! < 1e5)) continue;
       for (let i = 0; i < a.length; i += FLOATS) {
@@ -740,17 +767,17 @@ export class CityTraffic {
     return best;
   }
   /** Something that was taken has been put back. */
-  refresh() { this.stale = true; }
+  refresh() { this.stale = this.unsifted = true; }
   private mends: { data: THREE.InstancedInterleavedBuffer; i: number; size: number; turn: number }[] = [];
   /** Takes the one just found out of wherever it was. Those overhead come round again. */
   pull(s: Slot) {
     if (s.lane >= 0) return this.hide(s.lane, s.id);
     const a = s.data.array as Float32Array;
     if (s.lane === -2) this.mends.push({ data: s.data, i: s.i, size: a[s.i + 11]!, turn: Math.floor(s.run) });
-    a[s.i + 11] = 0; s.data.needsUpdate = true; this.stale ||= s.lane === -1;
+    a[s.i + 11] = 0; s.data.needsUpdate = true; this.unsifted = true; this.stale ||= s.lane === -1;
   }
   private mend() {
-    for (let k = this.mends.length - 1; k >= 0; k--) { const m = this.mends[k]!, a = m.data.array as Float32Array; if (Math.floor(a[m.i + 3]! + this.clock.value / a[m.i + 7]!) !== m.turn) { a[m.i + 11] = m.size; m.data.needsUpdate = true; this.mends.splice(k, 1); } }
+    for (let k = this.mends.length - 1; k >= 0; k--) { const m = this.mends[k]!, a = m.data.array as Float32Array; if (Math.floor(a[m.i + 3]! + this.clock.value / a[m.i + 7]!) !== m.turn) { a[m.i + 11] = m.size; m.data.needsUpdate = this.unsifted = true; this.mends.splice(k, 1); } }
   }
   /** Room for cars that go their own way, all drawn at once. Places are from the mesh's own. */
   fleet(room: number) {
@@ -780,12 +807,6 @@ export class CityTraffic {
   private drop(t: Tile) {
     t.dead = true;
     this.root.remove(t.group);
-    for (const g of t.geos) {
-      g.deleteAttribute('position');
-      g.deleteAttribute('normal');
-      g.setIndex(null);
-      g.dispose();
-    }
   }
 
   // Freight.
@@ -923,7 +944,7 @@ export class CityTraffic {
     this.work.clear();
     for (const t of this.tiles.values()) this.drop(t);
     this.tiles.clear();
-    this.closeBy?.mesh.geometry.dispose();
+    this.closeBy?.mesh.geometry.dispose(); this.crowd?.near.geometry.dispose(); this.crowd?.far.geometry.dispose(); this.crowd?.small.geometry.dispose();
     this.shape.dispose();
     this.light.dispose(); this.speck.dispose(); this.yard.dispose(SHAPE_KEYS); this.vans.dispose();
     this.drone.dispose();

@@ -6,6 +6,7 @@ import { Floating } from '../../../render/stationkit';
 import type { Ship } from '../../../render/traffic';
 import { Cloud, LOOKS, PALETTES, pack } from '../../../render/wilds/storm-cloud';
 import { EYE, Shape, WALL, type P3 } from '../../../render/wilds/storm-field';
+import type { Bolt } from '../../../render/wilds/storm-bolts';
 import { Gloom, Lot, Ray, TIP, buoy } from '../../../render/wilds/storm-things';
 import type { Foe } from '../../combat';
 import type { Flight, FlightInput } from '../../flight';
@@ -31,7 +32,7 @@ class Shade extends THREE.Object3D {
 class Storm implements Wonder {
   ready = false; readonly shape: Shape; cloud: Cloud | null = null; readonly turn = new THREE.Quaternion(); private work: Generator<void> | null; private gone = false;
   w!: Weather; gloom!: Gloom; rods!: Lot; lost!: Lost; eye!: Eye; ray!: Ray; private shade!: Shade; private group!: Floating; readonly tips: V3[] = []; readonly say: Caller;
-  /** Buoys that are lit. */ lit = [false, false, false, false]; tame = false; private ride: { a: V3; b: V3; t: number; to: number } | null = null; private rideS: Strike | null = null; private rideAt = 1; private free = 2.5; private lessons = 0;
+  /** Buoys that are lit. */ lit = [false, false, false, false]; tame = false; private ride: { a: V3; b: V3; t: number; to: number; bolt: Bolt; lay: number } | null = null; private rideS: Strike | null = null; private rideAt = 1; private free = 2.5; private lessons = 0;
   private kick = V(); private deep = false; private p = V(); private q = V(); private k: P3 = { x: 0, y: 0, z: 0 }; private k2: P3 = { x: 0, y: 0, z: 0 }; private me: P3 = { x: 99, y: 0, z: 0 }; private d = -9; private r = 99; private surge = 0; private calm01 = 1; private aft = -1; private calls = 0; private callAt = 6; private wallAt = 0; private told = 0;
   private pass: { a: V3; b: V3; t: number; secs: number; flash: number } | null = null; private hid = new Map<string, { t: number; at: V3; lost: boolean }>(); private look = 0; private hidTold = false; private run: { t: number; next: number } | null = null; private tick = 0; private opened = 0;
   constructor(private c: WildCtx) {
@@ -66,13 +67,13 @@ class Storm implements Wonder {
     w.update(dt, (s) => this.caught(s), (s, far, at) => this.singed(s, far, at)); this.surge = Math.max(0, this.surge - dt);
     const heart = smoothstep(26, 8, r) * (this.eye.state === 'dead' ? 0 : 1); w.bed(heart, this.eye.state === 'heart' ? 2.4 : 1.1, inside ? clamp(0.18 + speed / 4000 + (this.gale > 0 ? 0.5 : 0), 0, 1) * (this.tame ? 0.5 : 1) * (this.aft >= 0 && this.aft < 3 ? 0 : 1) : 0);
     // A lamp in the middle of it, so that there is an eye to see.
-    const B = w.bolt, blaze = this.eye.blaze, wob = 0.85 + 0.15 * Math.sin(c.time * (2.2 + blaze * 4)); w.lamp0({ x: 0, y: 1.6, z: 0 }, blaze * wob * 1.5, 6.5, this.eye.state === 'heart' || this.eye.state === 'pull' ? [1, 0.55, 0.5] : B);
+    const B = w.bolt, blaze = this.eye.blaze, wob = 0.85 + 0.15 * Math.sin(c.time * (2.2 + blaze * 4)); const day = this.tame ? 1 - this.calm01 : 0; if (day > 0) w.lamp0({ x: 0, y: 9, z: 0 }, 2.6 * day, 9, [1, 0.86, 0.66]); else w.lamp0({ x: 0, y: 1.6, z: 0 }, blaze * wob * 3.4, 6.5, this.eye.state === 'heart' || this.eye.state === 'pull' ? [1, 0.55, 0.5] : B);
     w.drops.light.setRGB(0.12 + w.sun * 0.5 + w.shine.r * 0.4, 0.13 + w.sun * 0.5 + w.shine.g * 0.4, 0.16 + w.sun * 0.5 + w.shine.b * 0.4); w.drops.rags = inside ? w.thick * 0.8 : 0; w.drops.wet = inside ? 0.5 + 0.5 * w.thick : 0; w.drops.update(f.vel);
-    const S = this.shade; S.sun = 1 - (1 - w.sun) * 0.88 * smoothstep(70, 56, r); S.glow.copy(w.shine).multiplyScalar(0.5).add(this.p2(B, smoothstep(62, 50, r) * 0.05 + (this.ride ? 0.8 : 0) + w.held * 0.03 + smoothstep(9, 2, this.eye.far / 1000) * blaze * 0.35)); this.gloom.update(S.sun, this.glow.setRGB(0.05 + B[0] * 0.05, 0.05 + B[1] * 0.05, 0.06 + B[2] * 0.06), w.shine, w.from, c.time);
+    const S = this.shade, lit = 0.05 + 0.3 * day + 0.3 * smoothstep(14, 8, r) * (0.4 + blaze); S.sun = 1 - (1 - w.sun) * (0.88 - 0.5 * day) * smoothstep(70, 56, r); S.glow.copy(w.shine).multiplyScalar(0.5).add(this.p2(B, smoothstep(62, 50, r) * 0.05 + (this.ride ? 0.8 : 0) + w.held * 0.03 + smoothstep(9, 2, this.eye.far / 1000) * blaze * 0.35)); this.gloom.update(S.sun, this.glow.setRGB(0.05 + B[0] * lit, 0.05 + B[1] * lit, 0.06 + B[2] * lit), w.shine, w.from, c.time);
     if (this.calm01 > 0 && this.tame) this.calm01 = Math.max(0, this.calm01 - dt / 7); this.cloud!.calm = 0.3 + 0.7 * this.calm01; if (this.opened > 0 && this.shape.ajar < 1) { this.shape.ajar = Math.min(1, this.shape.ajar + dt / 3.5); this.cloud!.door(); }
-    this.lamps(dt); if (!inside && r > 90) return;
+    if (!inside && r > 90) { this.lamps(dt); return; }
     this.lost.update(dt); if (r < 26 || this.eye.state === 'throw') this.eye.update(dt); else if (this.eye.far < 60e3) this.eye.update(0); if (this.pass) this.passing(dt); else if (this.tame) this.swim();
-    if (this.aft >= 0) this.after(dt); if (c.flying && !this.ride) this.play(dt); this.hiding(dt);
+    if (this.aft >= 0) this.after(dt); if (c.flying && !this.ride) this.play(dt); this.hiding(dt); this.lamps(dt);
   }
   private glow = new THREE.Color(); private tint = new THREE.Color(); private p2(b: readonly number[], k: number) { return this.tint.setRGB(b[0]! * k, b[1]! * k, b[2]! * k); }
   /** In among it, or as good as. */
@@ -107,7 +108,7 @@ class Storm implements Wonder {
   private caught(s: Strike) {
     const c = this.c, w = this.w, had = w.held; w.held = Math.min(FULL, w.held + 1); w.sounds.caught(w.held); c.shake(0.5); this.surge = 1.6; c.combat.shield = Math.min(c.deals.stats.shield, c.combat.shield + c.deals.stats.shield * (had >= FULL ? 0.5 : 0.25)); c.ord.shieldHit(c.me, this.p.copy(c.here).add(UP), 1.4, '#cfe0ff'); this.arc(6);
     if (!c.has('caught')) { c.done('caught'); c.say('You have caught lightning', 'Your ship holds up to three. Throw it with L.'); }
-    if (s.kind === 'ride') { this.rideS = null; const k = along(s.a, s.b, c.here, this.p), L = s.a.distanceTo(s.b), stop = L - 1500; if (k * L < stop - 1500) this.ride = { a: s.a.clone(), b: s.b.clone(), t: k * L, to: stop }; } else { const f = c.flight; f.vel.addScaledVector(this.p.set(0, 0, -1).applyQuaternion(f.quat), 260); }
+    if (s.kind === 'ride') { this.rideS = null; const k = along(s.a, s.b, c.here, this.p), L = s.a.distanceTo(s.b), stop = L - 1500; if (k * L < stop - 1500) this.ride = { a: s.a.clone(), b: s.b.clone(), t: k * L, to: stop, lay: 0, bolt: w.hit(s.a, s.b, { hold: true, quiet: true, width: 11, jag: 0.16, arms: 0.9, power: 4 }) }; } else { const f = c.flight; f.vel.addScaledVector(this.p.set(0, 0, -1).applyQuaternion(f.quat), 260); }
   }
   /** Not on it, only next to it: the worst of both. */
   private singed(s: Strike, far: number, at: V3) {
@@ -172,7 +173,7 @@ class Storm implements Wonder {
     const w = this.w, L = w.lamps, c = this.c, t = c.time, B = w.bolt; L.reset(); if (this.r < 90) {
       this.tips.forEach((p, i) => { const on = this.lit[i], b = on ? 1 : Math.max(0, Math.sin(t * 2.1 + i * 1.7)) ** 10; L.add(p, on ? 300 : 130, on ? B[0] * 2.4 : 2.6 * b, on ? B[1] * 2.4 : 0.9 * b, on ? B[2] * 2.4 : 0.25 * b, on ? 0.4 + i * 0.1 : 0); }); this.lost.lamps();
       // What the ship is carrying goes round it, where it can be counted.
-      const R = Math.max(c.me.radius, 14) * 1.5, out = c.group.visible ? 1 : 0; for (let i = 0; i < w.held * out; i++) { const a = t * 1.9 + (i * 6.283) / 3; this.p.set(Math.cos(a) * R, Math.sin(a) * R, R * 0.35 + Math.sin(t * 2.3 + i) * R * 0.2).applyQuaternion(c.flight.quat).add(c.here); L.add(this.p, R * 0.75, B[0] * 1.5, B[1] * 1.5, B[2] * 1.5, 0.7 + i * 0.13); }
+      const R = Math.max(c.me.radius, 12) * 0.95, out = c.group.visible ? 1 : 0; for (let i = 0; i < w.held * out; i++) { const a = t * 1.9 + (i * 6.283) / 3; this.p.set(Math.cos(a) * R, Math.sin(a) * R, -R * 0.1 + Math.sin(t * 2.3 + i) * R * 0.2).applyQuaternion(c.flight.quat).add(c.here); L.add(this.p, R * 0.34, B[0] * 1.5, B[1] * 1.5, B[2] * 1.5, 0.7 + i * 0.13); }
       if (w.held && out && Math.random() < dt * 0.9 * w.held) this.arc(1);
     } L.flush(t);
   }
@@ -194,7 +195,7 @@ class Storm implements Wonder {
     if (this.ready && this.eye.busy) { f.vel.set(0, 0, 0); return true; } const s = this.ride; if (!s) return false; const L = s.a.distanceTo(s.b), d = this.p.copy(s.b).sub(s.a).divideScalar(L); if (inp.throttleDown && s.t > 900) s.to = Math.min(s.to, s.t); const slow = smoothstep(0, 1800, s.to - s.t); s.t += dt * (900 + RIDE * slow);
     const w = 90 * Math.min(1, slow * 2), t = this.c.time; f.vel.copy(d).multiplyScalar(700 + 900 * slow); this.q.copy(s.a).addScaledVector(d, s.t).add(V(Math.sin(t * 9) * w, Math.sin(t * 7.3 + 1) * w, Math.cos(t * 8.1) * w)); f.pos.lerp(this.q, damp(9, dt)); if (f.pos.distanceTo(this.q) > 1500) f.pos.copy(this.q);
     const m = new THREE.Matrix4().lookAt(V(), d, UP.clone().applyAxisAngle(d, Math.sin(t * 2.2) * 0.7)); f.quat.slerp(new THREE.Quaternion().setFromRotationMatrix(m), damp(5, dt)); this.c.shake(dt * 1.6); if (Math.random() < dt * 14) this.arc(1); if (Math.random() < dt * 7) { const a = f.pos.clone().addScaledVector(d, 900); this.w.hit(a, a.clone().addScaledVector(d, 2200).add(V((Math.random() - 0.5) * 900, (Math.random() - 0.5) * 900, (Math.random() - 0.5) * 900)), { quiet: true, width: 9, life: 0.35 }); this.w.flash(a, a, 4, 1.6); }
-    if (s.t >= s.to) { this.ride = null; f.vel.copy(d).multiplyScalar(620); f.throttle = 0.65; this.rideAt = 5; this.w.sounds.burst(1, true); } return true;
+    if ((s.lay -= dt) < 0) { s.lay = 0.12; this.w.bolts.move(s.bolt, s.bolt.spec.a, s.bolt.spec.b); } if (s.t >= s.to) { this.ride = null; this.w.bolts.stop(s.bolt); f.vel.copy(d).multiplyScalar(620); f.throttle = 0.65; this.rideAt = 5; this.w.sounds.burst(1, true); } return true;
   }
   camera(pos: V3, quat: THREE.Quaternion): number | null { if (!this.ready) return null; const o = this.eye.camera(pos, quat); if (o !== null) return o; if (this.ride) { const k = smoothstep(0, 0.5, (this.ride.to - this.ride.t) / RIDE); return 62 + 24 * k; } return null; }
   foes(): readonly Foe[] { return this.ready && this.r < 10.5 && Math.abs(this.me.y) < 14 && this.eye.state !== 'asleep' && this.eye.state !== 'dead' ? this.eye.foes : NONE; }

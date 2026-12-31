@@ -81,7 +81,7 @@ export class Weather {
     if (!this.steady) { const F = C.flashes[0]!; F.r = F.g = F.bl = 0; F.a.set(0, 1.5, 0); F.b.set(0, 1.5, 0); }
     for (let i = this.flicks.length - 1; i >= 0; i--) {
       const f = this.flicks[i]!, F = C.flashes[f.slot]!; f.t += dt; let v = 0; f.beats.forEach((t, n) => { if (f.t >= t) v = Math.max(v, Math.exp(-(f.t - t) * 12) * (n === 0 ? 1 : 0.85 - n * 0.09)); });
-      if (f.t > f.beats[f.beats.length - 1]! + 0.5) { v = 0; this.flicks.splice(i, 1); } F.r = f.rgb[0] * v * f.power; F.g = f.rgb[1] * v * f.power; F.bl = f.rgb[2] * v * f.power; if (v > 0) top = Math.max(top, f.slot + 1);
+      if (f.t > f.beats[f.beats.length - 1]! + 0.5) { v = 0; this.flicks.splice(i, 1); } { const s = V(here.x, here.y, here.z), n = V(); along(F.a, F.b, s, n); v *= clamp(n.distanceTo(s) / F.reach, 0.05, 1) ** 0.6; } F.r = f.rgb[0] * v * f.power; F.g = f.rgb[1] * v * f.power; F.bl = f.rgb[2] * v * f.power; if (v > 0) top = Math.max(top, f.slot + 1);
       const dx = (F.a.x + F.b.x) / 2 - here.x, dy = (F.a.y + F.b.y) / 2 - here.y, dz = (F.a.z + F.b.z) / 2 - here.z, l = Math.hypot(dx, dy, dz) / F.reach, k = v * f.power * Math.exp(-l * 1.1) / (0.12 + l * l) * 0.3; if (k > this.shine.r + this.shine.g + this.shine.b) { this.shine.setRGB(f.rgb[0] * k, f.rgb[1] * k, f.rgb[2] * k); this.from.set(dx, dy + 1e-3, dz).normalize().applyQuaternion(this.turn); }
     }
     C.lit = top;

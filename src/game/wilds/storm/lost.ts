@@ -36,7 +36,7 @@ export class Lost {
     // Light behind them, never on them: whoever is looking gets the shape and has to guess the rest.
     if (d < 16e3 && (this.next -= dt) < 0) {
       this.next = 1.5 + Math.random() * 1.9; const fwd = V(0, 0, -1).applyQuaternion(c.flight.quat), n = Math.random() < 0.5 ? 0 : Math.floor(Math.random() * f.ships.length), h = f.ships[n]!, p = this.dim.copy(this.at).add(h.at), to = p.clone().sub(c.here); if (to.lengthSq() < 1) to.copy(fwd); to.normalize(); const b = p.clone().addScaledVector(to, 1500 + h.radius), side = V().crossVectors(to, UP); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize();
-      this.w.flash(b.clone().addScaledVector(side, -900).addScaledVector(UP, -300), b.clone().addScaledVector(side, 1100).addScaledVector(UP, 500), 6, 1.7); this.w.boom(b.distanceTo(c.here), 0.8); if (d < 11e3) { this.shown = 1.5; if (!this.spotted) { this.spotted = true; } } if (Math.random() < 0.3) this.w.hit(b.clone().addScaledVector(UP, 1500), b.clone().addScaledVector(side, 400).addScaledVector(UP, -1300), { quiet: true, width: 12 });
+      this.w.flash(b.clone().addScaledVector(side, -900).addScaledVector(UP, -300), b.clone().addScaledVector(side, 1100).addScaledVector(UP, 500), 11, 1.9); this.w.boom(b.distanceTo(c.here), 0.8); if (d < 11e3) { this.shown = 1.5; if (!this.spotted) { this.spotted = true; } } if (Math.random() < 0.3) this.w.hit(b.clone().addScaledVector(UP, 1500), b.clone().addScaledVector(side, 400).addScaledVector(UP, -1300), { quiet: true, width: 12 });
     }
     if (d < 9000) this.looked += dt;
     if (this.state === 'dark' && d < 1500 && c.flying) this.meet();

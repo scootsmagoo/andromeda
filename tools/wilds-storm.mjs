@@ -10,6 +10,9 @@ export default async (page, shot, base, [part = 'far']) => {
   });
   if (process.env.BARE) await page.addStyleTag({ content: '.hud,.hud-prompt,.hud-toasts,#hud{opacity:0!important}' });
   /** `n` frames; with `still`, all of the same moment. */ const look = async (name, n, still) => { await page.evaluate(([k, q]) => settle(Math.min(k, 6), q ? 1e-5 : 1 / 60), [n, !!still || n < 4]); await shot(name); };
+  page.on('console', (m) => { if (m.text().startsWith('ready')) console.log(m.text()); });
+  /** Real frames, drawn now and then, at sixty a second. */
+  await page.evaluate(() => { window.go60 = async (secs, each) => { await run(secs, 1 / 30, each); }; const w0 = window.wild; window.wild = async (...a) => { const t = performance.now(), r = await w0(...a); let n = 0; for (; n < 900 && !window.W?.ready; n++) { await run(0.1); await new Promise((q) => setTimeout(q, 30)); } console.log('ready', W.ready, 'after', Math.round(performance.now() - t), 'ms, more steps', n); if (a[1] !== undefined) await w0(...a); return r; }; window.lit = (k) => { for (let i = 0; i < k; i++) if (!W.lit[i]) W.wake(i); }; window.S3 = (p, d = 1) => W.w.out({ x: p.x * d, y: p.y, z: p.z * d }); });
   if (part === 'far') {
     await go('go', () => wild('storm', 200e3)); await look('far200');
     await go('side', () => { stand([120, 25, 60], [0, 5, 0]); return [W.shape.form, W.shape.hand]; }); await look('far-side');
@@ -19,8 +22,6 @@ export default async (page, shot, base, [part = 'far']) => {
     await go('eye', () => { stand([7, 2, 0], [-10, 7, 3]); }); await look('eye');
     await go('cavern', () => { const c = W.shape.cavern; stand([c.x + 4, c.y, c.z], [c.x, c.y, c.z]); }); await look('cavern');
   }
-  /** Real frames, drawn now and then, at sixty a second. */
-  await page.evaluate(() => { window.go60 = async (secs, each) => { await run(secs, 1 / 30, each); }; window.lit = (k) => { for (let i = 0; i < k; i++) if (!W.lit[i]) W.wake(i); }; window.S3 = (p, d = 1) => W.w.out({ x: p.x * d, y: p.y, z: p.z * d }); });
   if (part === 'bolts') {
     await go('near', async () => { await wild('storm', 95e3); const p = W.shape.path(74); stand([p.x, 7, p.z], [0, 4, 0]); await run(3); W.w.ambient = () => {}; const a = W.w.out({ x: p.x * 0.5 + 6, y: 9, z: p.z * 0.5 + 3 }), b = W.w.out({ x: p.x * 0.5 - 3, y: -4, z: p.z * 0.5 - 2 }); W.w.hit(a, b, { width: 30, power: 7 }); await run(0.1); }); await look('bolt-far', 2);
     await go('in', async () => { const p = W.shape.path(56), q = W.shape.path(46); stand([p.x, 1.4, p.z], [q.x, 1.2, q.z]); G.flight.throttle = 0.5; await run(3.6); W.free = 0; await run(2.2); return { strikes: W.w.strikes.length, goal: W.goal(), toasts: toasts() }; }); await look('line', 8);

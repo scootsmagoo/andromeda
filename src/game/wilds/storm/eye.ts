@@ -65,7 +65,7 @@ export class Eye {
   /** Everything it has been given, all at once. */
   loose() {
     const c = this.c, f = c.flight; if (this.state !== 'pull' || this.pullT < 5) return; this.state = 'throw'; this.cut = 0; this.w.held = 0; f.vel.set(0, 0, 0); f.throttle = 0; this.w.sounds.loosed(1.6); c.shake(1.2);
-    for (let i = 0; i < 3; i++) this.w.hit(f.pos.clone().addScaledVector(this.o.set(i - 1, 0.3 * i, 0), 12), this.at.clone().add(V((i - 1) * 160, 120 - i * 120, 40)), { width: 60 - i * 16, power: 9, arms: 1.3, life: 2.2, quiet: i > 0, size: 1.6 });
+    for (let i = 0; i < 3; i++) this.w.hit(f.pos.clone().addScaledVector(this.o.set(i - 1, 0.3 * i, 0), 12), this.at.clone().add(V((i - 1) * 160, 120 - i * 120, 40)), { width: 24 - i * 6, power: 7, arms: 1.3, life: 2.2, quiet: i > 0, size: 1.6 });
   }
   /** Where to look from while it goes. */
   camera(pos: V3, quat: THREE.Quaternion): number | null {
@@ -81,7 +81,7 @@ export class Eye {
       if (this.cut > 6.2 || (this.cut > 1.2 && (c.input.pressed('Space') || c.input.pressed('Escape') || c.input.pressed('Enter')))) this.won(); return;
     }
     if (this.state === 'asleep') { this.glow(); return; }
-    if (this.state === 'pull') { this.pullT += dt; if (this.pullT > 1 && this.pullT - dt <= 1) for (const r of this.on.rods) w.warn(r, here, 3.6, 'show', { width: 22 }); for (const s of w.strikes) if (s.kind === 'show') { s.b.copy(here); if ((this.lay -= dt) < 0) { this.lay = 0.1; for (const q of w.strikes) w.bolts.move(q.thread, q.a.clone().sub(c.at), here.clone().sub(c.at)); } } if (this.pullT > 5 && this.pullT - dt <= 5) { w.held = 3; w.sounds.caught(4); c.combat.shield = c.deals.stats.shield; } this.glow(); return; }
+    if (this.state === 'pull') { this.pullT += dt; if (this.pullT > 1 && this.pullT - dt <= 1) for (const r of this.on.rods) w.warn(r, here, 3.6, 'show', { width: 11 }); for (const s of w.strikes) if (s.kind === 'show') { s.b.copy(here); if ((this.lay -= dt) < 0) { this.lay = 0.1; for (const q of w.strikes) w.bolts.move(q.thread, q.a.clone().sub(c.at), here.clone().sub(c.at)); } } if (this.pullT > 5 && this.pullT - dt <= 5) { w.held = 3; w.sounds.caught(4); c.combat.shield = c.deals.stats.shield; } this.glow(); return; }
     if (!inside) { this.glow(); return; }
     // The big one, and who gets in front of it.
     if (this.rayT >= 0 && this.rayT < 13) this.guard(dt);

@@ -53,7 +53,7 @@ vec3 flashes(vec3 p) {
   for (int i = 0; i < ${FLASHES}; i++) {
     if (i >= uFl) break;
     vec3 d = uFlB[i].xyz - uFlA[i].xyz, q = p - uFlA[i].xyz; float l = length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-4), 0.0, 1.0)) / uFlA[i].w;
-    c += uFlC[i] * exp(-l * 1.6) / (0.06 + l * l * 2.2);
+    c += uFlC[i] * exp(-l * 1.6) / (0.24 + l * l * 2.2);
   }
   return c;
 }
@@ -82,12 +82,12 @@ void main() {
       }
     }
     dt = min(dt, t1 - t + 1e-4);
-    float air = uCalm * 0.0062 * smoothstep(1.0, 0.45, length(vec3(p.x, (p.y - 6.0) * 1.75, p.z)) / 64.0), murk = f.a * 0.3, ext = mass + air + murk;
+    float air = uCalm * 0.0062 * mix(0.3, 1.0, smoothstep(6.5, 11.0, length(p.xz))) * smoothstep(1.0, 0.45, length(vec3(p.x, (p.y - 6.0) * 1.75, p.z)) / 64.0), murk = f.a * 0.3; if (f.a > 0.02) murk *= 0.25 + 1.6 * smoothstep(0.42, 0.72, textureLod(uVol, drift(p) / 4.3, 0.0).r); float ext = mass + air + murk;
     if (ext > 1e-5) {
       float a = 1.0 - exp(-ext * dt), sunT = f.g * f.g; vec3 sunC = uSunC * exp(uThin * (2.6 * log(max(f.g, 1e-3)) - od)); vec3 fl = flashes(p), col;
       // Light leaning in between the towers, in shafts.
       float ray = textureLod(uVol, vec3(dot(p, side), dot(p, top), 0.13) / 13.0, 0.0).b; ray = smoothstep(0.38, 0.66, ray) * 1.7 + 0.12;
-      vec3 thin = uHazeC * (uSunC * sunT * phz * ray * 0.7 + uAmb * (0.1 + 0.5 * f.b)) + fl * 0.3;
+      vec3 thin = uHazeC * (uSunC * sunT * phz * ray * 0.7 + uAmb * (0.1 + 0.5 * f.b)) * mix(1.0, 0.3, murk / (air + murk + 1e-6)) + fl * mix(0.3, 0.75, murk / (air + murk + 1e-6));
       if (mass > 0.0) {
         float body = 0.35 + 0.65 * smoothstep(0.0, 0.8, s), hue = textureLod(uVol, p / 47.0 + 0.6, 0.0).a; vec3 shade = mix(uShade, uShade.gbr * 0.6 + uShade * 0.5, smoothstep(0.45, 0.8, hue) * 0.55);
         vec3 lit = uLit * sunC * ph * mix(0.6, 1.0, body) * (0.55 + 0.6 * crest) + mix(uDeep, shade, f.b * f.b) * uAmb * (0.22 + 1.25 * crest * crest) * (0.55 + 0.6 * exp(-od));
@@ -103,9 +103,11 @@ const BLEND = /* glsl */ `
 precision highp float; layout(location = 1) out vec4 oFar;
 varying vec2 vUv; uniform sampler2D uNow, uNowFar, uWas, uWasFar; uniform vec3 uMove; uniform mat3 uRot, uWasRot; uniform vec2 uTan, uWasTan, uTexel; uniform float uKeep;
 void main() {
-  vec4 c = texture2D(uNow, vUv), lo = c, hi = c, m = c, m2 = c * c; oFar = texture2D(uNowFar, vUv); float d = oFar.r;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { if (x == 0 && y == 0) continue; vec2 u = vUv + vec2(float(x), float(y)) * uTexel; vec4 q = texture2D(uNow, u); m += q; m2 += q * q; d = min(d, texture2D(uNowFar, u).r); }
-  m /= 9.0; vec4 sd = sqrt(max(m2 / 9.0 - m * m, 0.0)); lo = m - sd * 1.35; hi = m + sd * 1.35;
+  vec4 c = texture2D(uNow, vUv), lo = c, hi = c, m = c, m2 = c * c; oFar = texture2D(uNowFar, vUv); float d = oFar.r, n = 1.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { if (x == 0 && y == 0) continue; vec2 u = vUv + vec2(float(x), float(y)) * uTexel, e = texture2D(uNowFar, u).rg;
+    // Those looking at something nearer, or past it, have nothing to say about this one.
+    if (abs(log(max(min(e.g, 90.0), 1e-4) / max(min(oFar.g, 90.0), 1e-4))) > 0.4) continue; vec4 q = texture2D(uNow, u); m += q; m2 += q * q; n += 1.0; d = min(d, e.r); }
+  m /= n; vec4 sd = sqrt(max(m2 / n - m * m, 0.0)); lo = m - sd * 1.35; hi = m + sd * 1.35;
   vec3 p = uRot * normalize(vec3((vUv * 2.0 - 1.0) * uTan, -1.0)) * min(d, 400.0) + uMove, v = transpose(uWasRot) * p; vec2 uv = v.xy / (max(-v.z, 1e-4) * uWasTan) * 0.5 + 0.5;
   vec2 e = abs(uv - 0.5); float ok = v.z < 0.0 && max(e.x, e.y) < 0.5 ? uKeep : 0.0;
   // Something solid has moved off this dot, or on to it.
@@ -120,7 +122,11 @@ void main() {
   float room = min(viewDepth(vUv) * length(vec3((vUv * 2.0 - 1.0) * uTan, 1.0)) * 0.001, 900.0); vec2 g = vUv * uSize - 0.5, b = floor(g), f = g - b; vec4 c = vec4(0.0); float w = 0.0;
   for (int i = 0; i < 4; i++) {
     vec2 o = vec2(float(i & 1), float(i >> 1)), u = (b + o + 0.5) / uSize; vec2 q = textureLod(uFar, u, 0.0).rg; float far = min(q.g, q.r * 1.5 + 0.5), mine = min(room, q.r * 1.5 + 0.5);
-    float k = ((o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 1e-3) / (0.02 + abs(log(max(mine, 1e-4) / max(far, 1e-4)))); c += textureLod(uTex, u, 0.0) * k; w += k;
+    float k = ((o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 1e-3) / (0.012 + abs(log(max(mine, 1e-4) / max(far, 1e-4)))); c += textureLod(uTex, u, 0.0) * k; w += k;
+  }
+  // None of them did: the edge of something solid. Somebody a little further out will know what is behind it.
+  if (w < 3.0) for (int i = 0; i < 12; i++) {
+    float a = float(i) * 0.5236 + 0.2; vec2 u = (g + 0.5 + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.7 : 2.9)) / uSize, q = textureLod(uFar, u, 0.0).rg; float far = min(q.g, q.r * 1.5 + 0.5), mine = min(room, q.r * 1.5 + 0.5), k = 0.16 / (0.012 + abs(log(max(mine, 1e-4) / max(far, 1e-4)))); c += textureLod(uTex, u, 0.0) * k; w += k;
   }
   c /= w; gl_FragColor = vec4(c.rgb * uGain, 1.0 - clamp(c.a, 0.0, 1.0));
 }`;

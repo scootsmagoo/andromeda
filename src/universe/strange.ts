@@ -32,6 +32,7 @@ export const STRANGE: readonly StrangeDef[] = [
 ];
 export const STRANGE_BY = Object.fromEntries(STRANGE.map((s) => [s.id, s])) as Record<StrangeId, StrangeDef>;
 export const strangeKey = (id: StrangeId) => `odd-${id}`;
+export const isStrange = (key: string) => key.startsWith('odd-');
 
 const HOME: Vec3 = [-20_500, 0, 25_800];
 let where: Map<StrangeId, StarRef> | null = null;

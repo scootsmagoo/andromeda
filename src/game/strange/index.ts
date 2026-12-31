@@ -39,6 +39,8 @@ export class Strangeness {
   act: Act | null = null;
   private first: StarRef | null = null;
   private held = 0; private waits = false;
+  /** Gone in by a door of the player's own, with no ship outside: nothing hangs in space to come back to. */ private called = false;
+  private slips = 0;
   constructor(private world: World, private base: Ctx, private on: StrangeHooks) {}
 
   /** Call after a system has loaded. */
@@ -65,16 +67,17 @@ export class Strangeness {
   /** Every frame, with where the ship is. `feet` in the realm's axes. */
   update(dt: number, o: { ship: V3; walker: Ctx['walker']; free: boolean; time: number }) {
     const spot = this.spots.find((s) => s.mark.pos.distanceTo(o.ship) < (this.near?.def === s.def ? FAR : NEAR));
-    if (this.near && this.near.def !== spot?.def && !this.inside) this.far();
-    if (spot && !this.near) {
+    if (this.near && this.near.def !== spot?.def && !this.inside && !this.called) this.far();
+    if (spot && !this.near && !this.called) {
       const n = this.near = { def: spot.def, mark: spot.mark, made: null as Strange | null, outside: null as Outside | null, c: this.ctx(spot.def) };
-      void MAKERS[spot.def.id]().then((m) => { if (this.near === n) { n.made = m.default; n.outside = m.default.outside(n.c, spot.mark.pos); } });
+      MAKERS[spot.def.id]().then((m) => { if (this.near === n) { n.made = m.default; n.outside = m.default.outside(n.c, spot.mark.pos); } }).catch((e) => console.error(e));
     }
     const n = this.near; if (!n) return;
     const c = n.c as { -readonly [K in keyof StrangeCtx]: StrangeCtx[K] };
     c.time = o.time; c.dt = dt; c.walker = this.inside ? o.walker : null; c.feet = this.inside && o.walker ? o.walker.pos : null; c.free = !!this.inside && o.free;
     if (!this.inside) { n.outside?.update(dt, n.c); return; }
-    this.inside.update(dt, n.c);
+    // A place that has broken must not keep anybody in it.
+    try { this.inside.update(dt, n.c); this.slips = 0; } catch (e) { if (!this.slips++) console.error(e); if (this.slips > 20 && this.inside) { this.slips = 0; this.base.say('Something went wrong in there, so you have been put back outside'); this.on.out(); } return; }
     const r = this.inside; if (!r || !o.walker) return;
     const w = o.walker; let best = Infinity; this.act = null;
     if (o.free && !r.held) for (const a of this.acts(r, w.pos)) { const d = a.pos.distanceTo(w.pos); if (d >= a.reach) continue; const k = claim(d, ahead(w, a.pos)); if (k < best) { best = k; this.act = a; } }
@@ -82,7 +85,7 @@ export class Strangeness {
   }
   private acts(r: Realm, feet: V3): Act[] {
     const out = r.acts?.(feet) ?? [], d = r.door;
-    if (d.reach > 0) out.push({ key: 'way-out', pos: d.pos, reach: d.reach, label: d.label ?? 'Go back to your ship', do: () => this.on.out() });
+    if (d.reach > 0) out.push({ key: 'way-out', pos: d.pos, reach: d.reach, label: this.called ? 'Go back the way you came' : d.label ?? 'Go back to your ship', do: () => this.on.out() });
     return out;
   }
   sights(): Sight[] { const f = this.near?.c.feet; return this.inside && f ? this.inside.sights?.(f) ?? [] : []; }
@@ -101,6 +104,7 @@ export class Strangeness {
   atDoor(ship: V3): Outside | null { const o = this.near?.outside; return o?.ready && o.door.pos.distanceTo(ship) < o.door.reach ? o : null; }
   enter(): boolean {
     const n = this.near; if (!n?.made || this.inside) return false;
+    this.act = null; this.held = 0; this.waits = true;
     const first = !this.has(n.def.id, 'been');
     n.outside?.dispose(); n.outside = null;
     const r = this.inside = n.made.realm(n.c);
@@ -110,11 +114,19 @@ export class Strangeness {
     this.done(n.def.id, 'been'); if (first) this.on.found(n.def);
     return true;
   }
+  /** Straight in from anywhere at all. `at` is somewhere near the player, system space. False if there is no way in, or something else was asked for since. */
+  async visit(id: StrangeId, at: V3, ready: () => boolean): Promise<boolean> {
+    const m = await MAKERS[id]().catch((e) => { console.error(e); return null; }); if (!m || !ready()) return false;
+    this.far(); this.called = true;
+    const def = STRANGE_BY[id]; this.near = { def, mark: { key: strangeKey(id), name: def.name, kind: 'Lost property', pos: at.clone(), radius: 0, body: this.world.nearest }, made: m.default, outside: null, c: this.ctx(def) };
+    if (this.enter()) return true;
+    this.far(); return false;
+  }
   /** Puts away the inside and has the outside made again. The game calls this once the walker has gone. */
-  shut() { const r = this.inside, n = this.near; if (!r) return; this.inside = null; this.act = null; r.dispose(); if (n?.made) n.outside = n.made.outside(n.c, n.mark.pos); }
+  shut() { const r = this.inside, n = this.near; if (!r) return; this.inside = null; this.act = null; try { r.dispose(); } catch (e) { console.error(e); } if (this.called) { this.called = false; this.near = null; } else if (n?.made) n.outside = n.made.outside(n.c, n.mark.pos); }
   /** Keeps the ship out of whatever is solid: how far it is from it, or null. */
   gap(p: V3) { return this.near?.outside?.gap?.(p) ?? null; }
-  far() { if (this.inside) this.shut(); this.near?.outside?.dispose(); this.near = null; }
+  far() { if (this.inside) { this.called = true; this.shut(); } this.near?.outside?.dispose(); this.near = null; this.called = false; }
 
   /** Shots in there find whatever the realm says can be hit. */
   readonly quarry: Quarry = {

@@ -38,6 +38,7 @@ const WALLS: Record<HullStyle, Rgb[][]> = {
   patched: [h('#94644a', '#857462', '#66756f', '#a08258'), h('#3f6a6e', '#a8643c', '#8c8a7c', '#c09a4a'), h('#7a4a44', '#5a6a80', '#9a8a6a', '#6f6a62')],
   crystal: [h('#7d74b8', '#5f63a8', '#9a86c4', '#5a6f9e'), h('#4f8f9e', '#6ab0b0', '#7a86c0', '#3f6f8e'), h('#b07aa8', '#8a5f9e', '#c49ab8', '#6a5a90')],
   organic: [h('#cbbd98', '#b8ab88', '#d8cfb4', '#8f8a6a'), h('#d0a98a', '#c4937a', '#e2d2b8', '#a08a70'), h('#a9b89a', '#c4ccb0', '#8a9a80', '#dcd8c4')],
+  iron: [h('#8f8d8a', '#76746f', '#a5a29c', '#5c5a58'), h('#6a6765', '#807d7a', '#4b494a', '#9a9691'), h('#b4b0a8', '#8a8783', '#6f6c6a', '#c0bcb4')],
 };
 const LEAN: Record<HullStyle, readonly (readonly [Temper, number])[]> = {
   brass: [['market', 4], ['old', 4], ['grand', 2], ['works', 1.5]],
@@ -45,6 +46,7 @@ const LEAN: Record<HullStyle, readonly (readonly [Temper, number])[]> = {
   patched: [['works', 4], ['market', 3], ['neon', 2.5]],
   crystal: [['neon', 3], ['garden', 2], ['grand', 3]],
   organic: [['garden', 5], ['old', 2], ['market', 2]],
+  iron: [['grand', 5], ['works', 2]],
 };
 
 /** Whether a people ever builds towns of this temper. */

@@ -38,7 +38,7 @@ export class WreckPlace extends OpenPlace {
   private name = '';
 
   constructor(site: Site, body: PlanetBody, c: Ctx) {
-    const r = new Rng(hash32(site.seed, 0x3ec7)), hold = holdAt(c.world.sys.star.pos), side = r.chance(0.55) && hold.faction ? hold.faction.id : r.pick([0, 1, 2, 3, 4, PIRATES]), cls = side === 2 || side === PIRATES || r.chance(0.4) ? 'gunship' : 'courier', L = colours(side);
+    const r = new Rng(hash32(site.seed, 0x3ec7)), hold = holdAt(c.world.sys.star.pos), side = r.chance(0.55) && hold.faction ? hold.faction.id : r.pick([0, 1, 2, 3, 4, PIRATES] as const) as number, cls = side === 2 || side === PIRATES || r.chance(0.4) ? 'gunship' : 'courier', L = colours(side);
     super(site, body, c, L, { paint: [L.alt, L.main, [0.24, 0.2, 0.14]], trim: L.trim, light: [1, 0.72, 0.42] });
     this.side = side; this.ship = site.name.replace(/^Wreck of the /, '');
     const hull = buildHull(cls, side, site.seed % 4), shape = shapeOf(hull.geo), P = (this.plan = planWreck({ seed: site.seed, tier: site.tier, air: !!body.def.atmosphere, radius: site.radius }, shape, this.ground)), f: Fate = { plan: P, shape, seed: site.seed };
@@ -111,7 +111,7 @@ export class WreckPlace extends OpenPlace {
       for (let i = 0; i < n; i++) {
         const q = fire ? { x: fire.x + (i ? -1.4 : 1.4), z: fire.z + (i ? 1.3 : 1.2) } : { x: P.spot.people[i]!.x, z: P.spot.people[i]!.z }, y = Math.max(this.ground(q.x, q.z), this.S.floor(q.x, this.ground(q.x, q.z) + 1.2, q.z));
         const s = this.add({ pos: V(q.x, y, q.z), seed: hash32(site.seed, i, 0x50), pose: i ? 'stand' : 'sit', face: V(i ? 1 : -1, 0, -0.6).normalize(), cloth: i ? [0.12, 0.16, 0.22] : [0.32, 0.2, 0.08] });
-        s.onHurt = () => { this.c.deals.regard(this.side < 5 ? this.side : 0, -6); if (s.hp <= 0) c.say('The survivor is dead', '', true); };
+        s.onHurt = () => { this.c.deals.regard(this.side < FACTIONS.length ? this.side : 0, -6); if (s.hp <= 0) c.say('The survivor is dead', '', true); };
         if (!i) this.hurtOne = s;
       }
     }

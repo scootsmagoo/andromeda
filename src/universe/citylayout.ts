@@ -12,6 +12,7 @@ import { heapsAt, merge, ruin, type Wreck } from './wreck';
 import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
 import { properName } from './names';
+import { QUARTER } from './quarter';
 import { floorAt, streetSolids, type Solid } from './streetplan';
 import type { CitySite, Terrain } from './terrain';
 import { clearings } from './transit';
@@ -55,6 +56,7 @@ export const STYLE: Record<HullStyle, { town: readonly [number, number]; world: 
   patched: { town: [8, 50], world: [22, 135], peak: 135, park: 6 },
   crystal: { town: [12, 72], world: [28, 170], peak: 210, park: 12 },
   organic: { town: [9, 50], world: [24, 145], peak: 135, park: 40 },
+  iron: { town: [16, 92], world: [40, 230], peak: 330, park: 4 },
 };
 /** How far a town's own numbers bend its style. The shader gets the same ones. */
 export interface TownPlan { face: number; cx: number; cy: number; size: number; tall: number; peak: number; land: number; garden: number }
@@ -275,6 +277,12 @@ export class CityLayout {
     return p[0] === cx && p[1] === cy;
   }
 
+  /** Whether the old quarter fits between the pavements of a block, whichever way round. */
+  private roomy(face: number, cx: number, cy: number): boolean {
+    const N = this.N, u = ((cx + 0.5) * 2) / N - 1, v = ((cy + 0.5) * 2) / N - 1, k = 1 / N, side = (i: number) => roadHalf(i) + walkWidth(i), wide = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * this.R;
+    const x = (wide(faceDir(face, u - k, v, [0, 0, 0]), faceDir(face, u + k, v, [0, 0, 0])) - side(cx) - side(cx + 1)) / 2, z = (wide(faceDir(face, u, v - k, [0, 0, 0]), faceDir(face, u, v + k, [0, 0, 0])) - side(cy) - side(cy + 1)) / 2;
+    return Math.min(x, z) > QUARTER[1] && Math.max(x, z) > QUARTER[0];
+  }
   private siteports(c: CitySite) {
     const rng = new Rng(c.seed ^ 0x9047), want = c.radius < 900 ? 1 : c.radius < 2600 ? 2 : 3;
     const up: Vec3 = [c.x, c.y, c.z], e = tangent(up), n = cross(up, e), d: Vec3 = [0, 0, 0];
@@ -296,6 +304,8 @@ export class CityLayout {
       // Clear of the outskirts, and not next door to another port.
       if (far > c.radius * 0.97) continue;
       if ([...this.ports.keys()].some((o) => Math.abs(o - k) < 3 * 8192 && Math.abs((o % 8192) - cy) < 3)) continue;
+      // The old quarter goes on the next block, and near the corners of the grid some are too narrow for it.
+      if (i < 34 && !this.roomy(q.face, cx + 1, cy)) continue;
       this.ports.set(k, c);
       made++;
     }

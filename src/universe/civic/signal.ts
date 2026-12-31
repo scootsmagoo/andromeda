@@ -6,7 +6,7 @@ import type { CivicForm } from './index';
 
 const S = Skin;
 /** The colour words are in while they are on their way: coming, and going. */
-export const PULSE: Record<HullStyle, readonly [Rgb, Rgb]> = { brass: [[1, 0.6, 0.2], [1, 0.3, 0.1]], clean: [[0.15, 0.7, 1], [0.6, 0.9, 1]], patched: [[0.2, 1, 0.55], [1, 0.55, 0.12]], crystal: [[0.6, 0.35, 1], [0.2, 0.9, 1]], organic: [[0.4, 1, 0.5], [0.9, 1, 0.4]] };
+export const PULSE: Record<HullStyle, readonly [Rgb, Rgb]> = { brass: [[1, 0.6, 0.2], [1, 0.3, 0.1]], clean: [[0.15, 0.7, 1], [0.6, 0.9, 1]], patched: [[0.2, 1, 0.55], [1, 0.55, 0.12]], crystal: [[0.6, 0.35, 1], [0.2, 0.9, 1]], organic: [[0.4, 1, 0.5], [0.9, 1, 0.4]], iron: [[1, 0.08, 0.05], [1, 0.7, 0.6]] };
 export interface Dish { x: number; y: number; z: number; r: number }
 type P3 = readonly [number, number, number];
 /** The Relay: one great mast on the roof of a round black house, three lesser ones about it, wires between, and dishes on everything that will hold one. */

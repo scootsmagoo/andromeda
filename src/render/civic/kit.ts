@@ -31,6 +31,7 @@ const PAL: Record<HullStyle, Palette> = {
   patched: { wall: [0.34, 0.27, 0.21], trim: [0.42, 0.36, 0.28], metal: [0.3, 0.19, 0.12], dark: [0.05, 0.042, 0.036], roof: [0.3, 0.13, 0.06], roof2: [0.2, 0.22, 0.2], glass: [0.8, 0.62, 0.35], paint: [0.55, 0.2, 0.03], paint2: [0.12, 0.27, 0.3], glow: [1, 0.6, 0.25], skins: [Skin.Industrial, Skin.Brick, Skin.Metal] },
   crystal: { wall: [0.34, 0.32, 0.48], trim: [0.52, 0.5, 0.68], metal: [0.26, 0.24, 0.38], dark: [0.045, 0.04, 0.075], roof: [0.2, 0.2, 0.42], roof2: [0.28, 0.24, 0.5], glass: [0.55, 0.5, 0.95], paint: [0.16, 0.38, 0.5], paint2: [0.5, 0.28, 0.6], glow: [0.62, 0.7, 1], skins: [Skin.Crystal, Skin.Curtain, Skin.Crystal] },
   organic: { wall: [0.6, 0.52, 0.38], trim: [0.7, 0.64, 0.5], metal: [0.32, 0.3, 0.17], dark: [0.075, 0.055, 0.035], roof: [0.09, 0.15, 0.05], roof2: [0.13, 0.19, 0.06], glass: [0.65, 0.78, 0.5], paint: [0.2, 0.32, 0.12], paint2: [0.62, 0.38, 0.14], glow: [1, 0.85, 0.5], skins: [Skin.Terrace, Skin.Punched, Skin.Wood] },
+  iron: { wall: [0.3, 0.29, 0.28], trim: [0.46, 0.44, 0.42], metal: [0.1, 0.1, 0.105], dark: [0.02, 0.02, 0.022], roof: [0.05, 0.05, 0.055], roof2: [0.09, 0.085, 0.085], glass: [0.9, 0.42, 0.3], paint: [0.42, 0.014, 0.02], paint2: [0.12, 0.12, 0.125], glow: [1, 0.24, 0.14], skins: [Skin.Punched, Skin.Stone, Skin.Metal] },
 };
 export const palette = (style: HullStyle) => PAL[style];
 

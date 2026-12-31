@@ -14,6 +14,6 @@ export class Board {
   show(state: string, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void) { if (state === this.last) return; this.last = state; draw(this.g, this.W, this.H); this.tex.needsUpdate = true; }
 }
 /** Ground, edge and ink of a board in each way of building. */
-export const SLATE = { brass: ['#14100a', '#c8943c', '#f4dfae'], clean: ['#0d1b22', '#4fb6c6', '#eaf6f8'], patched: ['#17120e', '#c4662a', '#f0cf9a'], crystal: ['#0f0c1e', '#8f8ae8', '#e4e2ff'], organic: ['#10160c', '#8fae4c', '#ecf0cc'] } as const;
+export const SLATE = { brass: ['#14100a', '#c8943c', '#f4dfae'], clean: ['#0d1b22', '#4fb6c6', '#eaf6f8'], patched: ['#17120e', '#c4662a', '#f0cf9a'], crystal: ['#0f0c1e', '#8f8ae8', '#e4e2ff'], organic: ['#10160c', '#8fae4c', '#ecf0cc'], iron: ['#120a0b', '#c8242c', '#f3ece6'] } as const;
 export const FACE = '600 {}px "Space Grotesk", "Segoe UI", system-ui, sans-serif';
 export const font = (px: number) => FACE.replace('{}', String(Math.round(px)));

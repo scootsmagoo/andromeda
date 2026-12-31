@@ -66,6 +66,7 @@ const LOCAL: readonly (readonly string[])[] = [
   ['That wall used to be a freighter. So did that one.', 'In Rustwake we say: if it still hums, it still has a job.', 'Careful where you stand. Somebody might fix you.'],
   ['We heard you before you landed. Your engines are a little flat.', 'I used to be three people. It is quieter now.', 'The Choir keeps a seat for you, cousin. It is not urgent. Nothing is.'],
   ['This street is a hybrid. Mostly fern.', 'Water something before you go. It is considered polite.', 'My house flowered this spring. We had to climb in through the window.'],
+  ['Chins up! Sorry. It is a reflex now.', 'Everyone here is happy. There was a survey. It had one box.', 'My street used to have a bend in it. We do not talk about the bend.', 'He waved at my balcony once. I have not washed the balcony.', 'I am in the front row this year. My cousin was in the front row last year. He says it is mostly fans.', 'I love him. I have the certificate. It is renewed monthly.'],
 ];
 
 /** The people around the player, on whatever is being walked on. */

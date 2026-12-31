@@ -25,6 +25,7 @@ const OWN: Record<HullStyle, readonly (readonly [string, Trade])[]> = {
   patched: [['Parts', 'cog'], ['Welding', 'lamp'], ['Pawnbroker', 'key'], ['Scrap Bought', 'cog'], ['Grill', 'fish'], ['Fuel & Biscuits', 'loaf']],
   crystal: [['The Tuning Fork', 'bowl'], ['Resonance Repairs', 'cog'], ['The Still Note', 'cup'], ['Prisms Polished', 'eye'], ['House of Hum', 'star'], ['Facets', 'star']],
   organic: [['Moss & Daughters', 'leaf'], ['The Slow Seed', 'leaf'], ['Broth', 'bowl'], ['Honey', 'flask'], ['Root Cellar', 'loaf'], ['The Hollow Log', 'cup']],
+  iron: [['Permitted Goods', 'star'], ['Straight & Sons', 'blades'], ['Ministry of Lunch', 'bowl'], ['Official Hats', 'hat'], ['The Raised Chin', 'cup'], ['Lost Opinions', 'key']],
 };
 const ICONS: readonly Trade[] = ['cup', 'boot', 'blades', 'fish', 'book', 'cog', 'key', 'loaf', 'bowl', 'leaf', 'eye', 'moon', 'flask', 'hat', 'lamp', 'star'];
 const WAYS = ['PORT', 'TRAMS'] as const;
@@ -32,6 +33,7 @@ const SANS = '"Barlow Semi Condensed", "Arial Narrow", "Liberation Sans Narrow",
 const FACE: Record<HullStyle, readonly string[]> = {
   brass: [`600 46px ${SERIF}`, `italic 600 46px ${SERIF}`, `600 48px ${SANS}`], clean: [`500 46px ${SANS}`, `600 48px ${SANS}`, `400 44px ${SANS}`], patched: [`700 42px ${MONO}`, `600 50px ${SANS}`, `700 46px ${SANS}`],
   crystal: [`500 44px ${SANS}`, `italic 500 46px ${SANS}`, `italic 400 44px ${SERIF}`], organic: [`italic 500 46px ${SERIF}`, `500 46px ${SANS}`, `600 44px ${SERIF}`],
+  iron: [`700 48px ${SANS}`, `700 46px ${SANS}`, `700 50px ${SANS}`],
 };
 /** Board, letters, ornament. */
 const BG = '#000080', INK = '#ff0080', ORN = '#00ff80';

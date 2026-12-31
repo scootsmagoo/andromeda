@@ -22,9 +22,9 @@ export const GOODS: readonly Good[] = [
   { id: 'optics', name: 'Precision optics', base: 330, kind: 'made', home: 1, banned: [], note: 'Do not drop.' },
   { id: 'charts', name: 'Star charts', base: 270, kind: 'fine', home: 0, banned: [], note: 'Accurate to within one legend.' },
   { id: 'glass', name: 'Memory glass', base: 520, kind: 'fine', home: 3, banned: [], note: 'Sings when you carry it.' },
-  { id: 'relics', name: 'Monolith shards', base: 640, kind: 'hot', home: 3, banned: [0, 1, 4], note: 'Chipping one off is a crime nearly everywhere.' },
-  { id: 'cores', name: 'Unlicensed AI cores', base: 880, kind: 'hot', home: 2, banned: [0, 1, 3], note: 'Awake, some of them. Be polite.' },
-  { id: 'spores', name: 'Dream spores', base: 410, kind: 'hot', home: 4, banned: [0, 1, 2], note: 'One breath and you remember somebody else’s holiday.' },
+  { id: 'relics', name: 'Monolith shards', base: 640, kind: 'hot', home: 3, banned: [0, 1, 4, 5], note: 'Chipping one off is a crime nearly everywhere.' },
+  { id: 'cores', name: 'Unlicensed AI cores', base: 880, kind: 'hot', home: 2, banned: [0, 1, 3, 5], note: 'Awake, some of them. Be polite.' },
+  { id: 'spores', name: 'Dream spores', base: 410, kind: 'hot', home: 4, banned: [0, 1, 2, 5], note: 'One breath and you remember somebody else’s holiday.' },
 ];
 export const GOOD = Object.fromEntries(GOODS.map((g) => [g.id, g])) as Record<string, Good>;
 

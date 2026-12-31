@@ -4,13 +4,13 @@ import type { Port } from './trade';
 
 /** What a counter gives for things out of a pack. A little depends on where the counter is, and for relics a lot does. */
 
-/** By faction: Compact, Assembly, Rustwake, Choir, Verdant. Left out is an ordinary price. */
+/** By faction: Compact, Assembly, Rustwake, Choir, Verdant, Dominion. Left out is an ordinary price. */
 const FOND: readonly Partial<Record<ItemKind, number>>[] = [
-  { data: 1.35 }, { ore: 1.2 }, { salvage: 1.4 }, { relic: 1.7, data: 1.1 }, { living: 1.6 },
+  { data: 1.35 }, { ore: 1.2 }, { salvage: 1.4 }, { relic: 1.7, data: 1.1 }, { living: 1.6 }, { relic: 1.3, living: 0.5 },
 ];
 const LIKES = [
   'The Compact pays well for anything with writing in it.', 'The Assembly always wants more ore than it has.', 'Rustwake pays more for scrap than anybody, and does not ask where it was.',
-  'The Choir collects old things, and pays as if it minded.', 'The Verdant buy what grew, shed or hatched.',
+  'The Choir collects old things, and pays as if it minded.', 'The Verdant buy what grew, shed or hatched.', 'The Dominion pays well for anything old enough to have belonged to the Paramount’s ancestors.',
 ];
 type Where = Pick<Port, 'id' | 'faction'>;
 const seedOf = (p: Where) => { let h = 7; for (let i = 0; i < p.id.length; i++) h = hash32(h, p.id.charCodeAt(i)); return h; };

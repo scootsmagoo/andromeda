@@ -22,7 +22,7 @@ export function court(o: Block) {
   const g = ground(o), X = g.W - 6, zf = g.z + g.D - 10, zb = g.z - g.D + 5, deep = 9, arc = 4.4;
   return { ...g, X, zf, zb, deep, arc, in: { x: X - deep - arc, z0: zb + 12 + 1, z1: zf - deep - arc }, mid: (zf + zb + 12) / 2, wind: { x: g.x - X + 4.5, z: zb + 5, t: 34 } };
 }
-const WALL: Record<HullStyle, SkinId> = { brass: S.Punched, clean: S.Ribbon, patched: S.Brick, crystal: S.Curtain, organic: S.Terrace };
+const WALL: Record<HullStyle, SkinId> = { brass: S.Punched, clean: S.Ribbon, patched: S.Brick, crystal: S.Curtain, organic: S.Terrace, iron: S.Punched };
 
 function great(o: Block, rng: Rng, T: Taste) {
   const p = new Pen(o, rng), M = market(o), { X, zf, zb, half, mid } = M, wall = WALL[T.style], x = M.x, g = NAVE.half;

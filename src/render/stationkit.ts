@@ -404,7 +404,9 @@ export class Signs {
 }
 
 /** House colours, toned down to believable paint. */
-export interface Livery { style: HullStyle; main: Rgb; alt: Rgb; trim: Rgb; dark: Rgb; steel: Rgb; light: Rgb; patch: number }
+/** Whose way of building ships it is. The Dominion took theirs from the Choir, and painted over the marks. */
+export type Shape = Exclude<HullStyle, 'iron'>;
+export interface Livery { style: Shape; /** Jets, if not their usual colour, and crates. */ hot?: Rgb; boxes?: readonly Rgb[]; iron?: boolean; main: Rgb; alt: Rgb; trim: Rgb; dark: Rgb; steel: Rgb; light: Rgb; patch: number }
 export function livery(f: Faction | null): Livery {
   const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const steel: Rgb = [0.27, 0.27, 0.275], dark: Rgb = [0.05, 0.052, 0.058];
@@ -415,6 +417,7 @@ export function livery(f: Faction | null): Livery {
     case 'clean': return { style: f.style, main: mix(h, [0.6, 0.62, 0.64], 0.5), alt: [0.3, 0.33, 0.37], trim: t, dark, steel: [0.34, 0.35, 0.37], light: f.light, patch: 0 };
     case 'patched': return { style: f.style, main: mix(h, [0.22, 0.17, 0.14], 0.35), alt: mix(t, [0.2, 0.2, 0.19], 0.4), trim: [0.5, 0.33, 0.08], dark, steel: [0.24, 0.22, 0.2], light: f.light, patch: 1 };
     case 'crystal': return { style: f.style, main: mix(h, [0.2, 0.19, 0.27], 0.55), alt: mix(h, [0.05, 0.04, 0.1], 0.7), trim: mix(t, [0.03, 0.025, 0.06], 0.3), dark: [0.03, 0.028, 0.045], steel: [0.25, 0.24, 0.32], light: f.light, patch: 0.05 };
+    case 'iron': return { style: 'crystal', main: [0.066, 0.066, 0.072], alt: [0.034, 0.034, 0.038], trim: [0.42, 0.01, 0.018], dark: [0.016, 0.016, 0.018], steel: [0.17, 0.17, 0.18], light: f.light, patch: 0, hot: [1, 0.2, 0.1], boxes: [[0.05, 0.05, 0.055], [0.4, 0.012, 0.02], [0.16, 0.16, 0.165]], iron: true };
     default: return { style: f.style, main: mix(h, [0.36, 0.36, 0.25], 0.45), alt: mix(h, [0.05, 0.08, 0.04], 0.45), trim: mix(t, [0.5, 0.42, 0.28], 0.4), dark: [0.04, 0.045, 0.035], steel: [0.3, 0.28, 0.21], light: f.light, patch: 0.15 };
   }
 }

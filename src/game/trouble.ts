@@ -4,7 +4,7 @@ import type { ShipClass } from '../render/hulls';
 import { LINES } from '../render/traffic-war';
 import type { World } from '../render/world';
 import { modelOf } from '../universe/arms';
-import { FACTIONS } from '../universe/civ';
+import { DOMINION, FACTIONS } from '../universe/civ';
 import { encodeAddress } from '../universe/galaxy';
 import { battleAt, decide, fleetOver, siegeOf, tellNews } from '../universe/war';
 import { PIRATE_SIDE, lonelySpot, sideName, type Bounty, type Front } from '../universe/trouble';
@@ -112,7 +112,9 @@ export class Trouble {
         this.say(`You have joined ${the(helped)}`, 'They pay for each enemy you destroy. The other side will attack you.');
       }
       if (helped === B.joined) this.deals.earn(pay);
-      if (v.side < 5) this.deals.regard(v.side, -1.5);
+      if (v.side < FACTIONS.length) this.deals.regard(v.side, -1.5);
+      // Nobody minds that sort of thing being done to the Dominion.
+      if (v.side === DOMINION) for (const f of FACTIONS) if (f.id !== DOMINION) this.deals.regard(f.id, 0.4);
     } else if (v.side === PIRATE_SIDE) {
       const home = this.world.sys.civ.faction, pay = { interceptor: 220, gunship: 1100, capital: 12_000 }[v.cls as 'interceptor'] ?? 200;
       if (home) {

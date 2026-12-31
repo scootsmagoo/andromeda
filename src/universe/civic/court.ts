@@ -6,13 +6,13 @@ import type { HullStyle } from '../civ';
 import { ground } from './doors';
 import type { CivicForm } from './index';
 
-const S = Skin, UPPER: Record<HullStyle, SkinId> = { brass: S.Punched, clean: S.Curtain, patched: S.Brick, crystal: S.Crystal, organic: S.Terrace };
+const S = Skin, UPPER: Record<HullStyle, SkinId> = { brass: S.Punched, clean: S.Curtain, patched: S.Brick, crystal: S.Crystal, organic: S.Terrace, iron: S.Punched };
 /** The Assembly House: in at the street by a door under the terrace, or up either stair to the columns; a chamber behind, wings, and the dome over all of it. */
 export function assembly(o: Block) {
   const g = ground(o), z1 = g.z + g.D, z0 = g.z - g.D, zp = z1 - 34, pod = 4.8, hx = g.W * 0.4, house = { x: g.x, z: zp - 13 - 18, hx, hz: 18, t: pod + 16 }, wing = { x: g.W * 0.4 + g.W * 0.235, hx: g.W * 0.235, z: zp - 15 - 11, hz: 11, t: pod + 11 };
   return { ...g, z0, z1, zp, pod, house, wing, drum: { r: 15, b: house.t + 1.4, t: house.t + 11 }, cols: { z: zp - 4.2, n: 8, x: hx - 2.6, t: pod + 12.6 }, stair: { x: 16.5, hw: 5 }, pool: { x: 9 + (g.W - 26) / 2, hx: (g.W - 26) / 2, z: (zp + 11 + z1 - 5) / 2, hz: (z1 - 5 - zp - 11) / 2 }, poles: Array.from({ length: 10 }, (_, i) => ({ x: g.x + (i < 5 ? -1 : 1) * (8 + (i % 5) * ((g.W - 11) / 4)), z: z1 - 2.6 })) };
 }
-const ALL: readonly HullStyle[] = ['brass', 'clean', 'patched', 'crystal', 'organic'];
+const ALL: readonly HullStyle[] = ['brass', 'clean', 'patched', 'crystal', 'organic', 'iron'];
 /** Embassy Row: three houses a side, each as they build them at home, and the House of Protocol at the end to keep them talking. */
 export function row(o: Block) {
   const g = ground(o), z1 = g.z + g.D, z0 = g.z - g.D, mall = 8.5, end = { x: g.x, z: z0 + 5 + 11, hx: g.W * 0.66, hz: 11, t: 15 }, from = z0 + 27 + 9, pitch = (z1 - 3 - from) / 3, off = hash32(o.key, 0xe4b);

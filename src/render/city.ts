@@ -28,6 +28,7 @@ const WALLS: Record<HullStyle, { walls: readonly Rgb[]; metal: Rgb; plain: Rgb }
   patched: { walls: ['#94644a', '#857462', '#66756f', '#a08258', '#77736d', '#80513f', '#938f82', '#8b8078'].map(hex), metal: hex('#8a5b3c'), plain: hex('#77706a') },
   crystal: { walls: ['#7d74b8', '#5f63a8', '#9a86c4', '#5a6f9e'].map(hex), metal: hex('#6d6a86'), plain: hex('#4b4860') },
   organic: { walls: ['#cbbd98', '#b8ab88', '#a99c7c', '#d8cfb4', '#8f8a6a'].map(hex), metal: hex('#8f8455'), plain: hex('#a39a80') },
+  iron: { walls: ['#8f8d8a', '#76746f', '#a5a29c', '#5c5a58', '#6a6765', '#b4b0a8'].map(hex), metal: hex('#3a3839'), plain: hex('#6d6b69') },
 };
 
 interface Ring {
@@ -50,7 +51,7 @@ interface Tile { key: number; group: THREE.Group; geos: THREE.BufferGeometry[]; 
  * into the painted ground at the end of its range, so rings never swap places and nothing pops.
  */
 const cityFaction = (world: World, body: PlanetBody) => FACTIONS[body.def.cities[0]?.faction ?? world.sys.civ.faction?.id ?? 1]!;
-const streetGlow = (f: Faction) => mixRgb(f.light, [1, 0.8, 0.58], { brass: 0, clean: 0.1, patched: 0.25, crystal: 0.4, organic: 0.65 }[f.style]);
+const streetGlow = (f: Faction) => mixRgb(f.light, [1, 0.8, 0.58], { brass: 0, clean: 0.1, patched: 0.25, crystal: 0.4, organic: 0.65, iron: 0.72 }[f.style]);
 
 /** Tells the ground shader about a world's cities, so their lights show from the far side of the system. */
 export function paintCity(world: World, body: PlanetBody) {

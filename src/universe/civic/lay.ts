@@ -22,6 +22,7 @@ export const DRESS: Record<HullStyle, Dress> = {
   patched: { stone: c('#9c8a70'), pale: c('#c0ae8c'), dark: c('#54382c'), metal: c('#8a5b3c'), roof: c('#a8542c'), accent: c('#3f7a7e'), glow: c('#ffa04a'), wall: Skin.Industrial, hall: Skin.Industrial, glass: Skin.Curtain, dome: Skin.Metal, post: Skin.Metal },
   crystal: { stone: c('#8a86b4'), pale: c('#c6c2e2'), dark: c('#38345a'), metal: c('#7f7cae'), roof: c('#8f7ad0'), accent: c('#c45a9c'), glow: c('#b9a4ff'), wall: Skin.Curtain, hall: Skin.Crystal, glass: Skin.Crystal, dome: Skin.Crystal, post: Skin.Stone },
   organic: { stone: c('#cdbd94'), pale: c('#ece2c4'), dark: c('#6b5236'), metal: c('#8f8455'), roof: c('#7d9a52'), accent: c('#c9743a'), glow: c('#ffe29a'), wall: Skin.Terrace, hall: Skin.Terrace, glass: Skin.Curtain, dome: Skin.Green, post: Skin.Wood },
+  iron: { stone: c('#8f8d89'), pale: c('#bdb9b2'), dark: c('#1e1d1f'), metal: c('#3a393c'), roof: c('#2b2a2c'), accent: c('#a3141d'), glow: c('#ff5a3c'), wall: Skin.Punched, hall: Skin.Punched, glass: Skin.Curtain, dome: Skin.Stone, post: Skin.Stone },
 };
 export const dim = (t: Rgb, k: number): Rgb => [t[0] * k, t[1] * k, t[2] * k];
 export const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];

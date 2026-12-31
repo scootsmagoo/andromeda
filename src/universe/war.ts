@@ -1,6 +1,6 @@
 import { clamp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { FACTIONS, claims, type CivDef, type Faction, type Hold } from './civ';
+import { DOMINION, FACTIONS, claims, type CivDef, type Faction, type Hold } from './civ';
 import { WATCH, frontAt, type Front } from './trouble';
 import type { CityPlan, PlanetDef, StarRef, SystemDef } from './types';
 
@@ -22,6 +22,7 @@ export interface WarSave {
   news: News[];
   /** Whose the systems round here were when the player last looked, so that changes can be told. */
   known: Record<string, number>;
+  /** When the Paramount was laughed or thrown off his own stage, if he has been. */ fell?: number;
 }
 export interface News { at: number; text: string; /** Whose gain it is. */ side: number }
 export const freshWar = (): WarSave => ({ push: {}, held: {}, done: [], side: null, merit: FACTIONS.map(() => 0), won: 0, lost: 0, news: [], known: {} });
@@ -43,7 +44,9 @@ function tide(a: number, b: number, now: number): number {
 }
 function swell(a: number, b: number, now: number): number {
   const r = new Rng(hash32(Math.min(a, b), Math.max(a, b), 0x71de)), p = r.range(0, 6.28), q = r.range(0, 6.28);
-  return 420 * Math.sin(p + (now / HOUR) * 0.8) + 150 * Math.sin(q + (now / HOUR) * 2.1);
+  // The Dominion does not ebb. It comes on a little every hour until somebody does something about the man at the front of it.
+  const push = Math.max(a, b) === DOMINION ? (ledger?.fell !== undefined ? -900 : clamp(300 + (now / HOUR) * 170, 300, 2000)) : 0;
+  return push + 420 * Math.sin(p + (now / HOUR) * 0.8) + 150 * Math.sin(q + (now / HOUR) * 2.1);
 }
 /** How far `who` has got into the space of `from`, light years. Less than nothing is ground lost. */
 export function gain(who: number, from: number, now = clock()): number {
@@ -179,6 +182,6 @@ export function mendWar(raw: unknown): WarSave {
   return {
     push: pick<number>(r.push, num), held: pick(r.held, (v) => obj(v) && power(v.by) && num(v.at)), done: Array.isArray(r.done) ? (r.done as WarSave['done']).filter((d) => obj(d) && typeof d.id === 'string' && num(d.won)) : [],
     side: power(r.side) ? r.side : null, merit: w.merit.map((_, i) => { const m = Array.isArray(r.merit) ? r.merit[i] : 0; return num(m) ? Math.max(0, m) : 0; }), won: num(r.won) ? r.won : 0, lost: num(r.lost) ? r.lost : 0,
-    news: Array.isArray(r.news) ? (r.news as News[]).filter((n) => obj(n) && typeof n.text === 'string' && num(n.at) && num(n.side)) : [], known: pick<number>(r.known, power),
+    news: Array.isArray(r.news) ? (r.news as News[]).filter((n) => obj(n) && typeof n.text === 'string' && num(n.at) && num(n.side)) : [], known: pick<number>(r.known, power), ...(num(r.fell) && { fell: r.fell }),
   };
 }

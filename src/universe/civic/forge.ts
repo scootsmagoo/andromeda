@@ -7,7 +7,7 @@ import { ground } from './doors';
 import { about } from './harbour';
 import type { CivicForm } from './index';
 
-const S = Skin, WALL: Record<HullStyle, SkinId> = { brass: S.Solid, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Wood };
+const S = Skin, WALL: Record<HullStyle, SkinId> = { brass: S.Solid, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Wood, iron: S.Metal };
 /** One pour every ten seconds, twelve moulds in the round. */
 export const BEAT = 10, MOULD = { hx: 1.7, hz: 2.3, t: 1.05 };
 

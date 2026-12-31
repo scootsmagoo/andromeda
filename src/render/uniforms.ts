@@ -15,6 +15,7 @@ export const LIVERY: Record<HullStyle, Livery> = {
   patched: { one: 'Marshal', many: 'Marshals', cloth: [0.42, 0.13, 0.018], trim: [0.55, 0.42, 0.12], hat: 6, plate: [0.16, 0.07, 0.03], bodies: [1, 1, 0] },
   crystal: { one: 'Listener', many: 'Listeners', cloth: [0.075, 0.03, 0.15], trim: [0.55, 0.62, 0.72], hat: 7, plate: [0.05, 0.03, 0.09], bodies: [0] },
   organic: { one: 'Ranger', many: 'Rangers', cloth: [0.028, 0.105, 0.035], trim: [0.5, 0.36, 0.13], hat: 8, plate: [0.03, 0.055, 0.02], bodies: [0, 1, 1] },
+  iron: { one: 'Enforcer', many: 'Enforcers', cloth: [0.016, 0.016, 0.018], trim: [0.46, 0.01, 0.016], hat: 4, plate: [0.012, 0.012, 0.014], bodies: [0] },
 };
 /** `dye` is what the town makes of the house's colours: towns/policing.ts. Everybody joins: one in three is of whichever people has a quarter here, where there are bodies for them. */
 export function dressed(style: HullStyle, post: Post, seed: number, peoples: readonly PeopleId[], dye?: { cloth: Rgb; k: number; trim?: Rgb }): Dress {

@@ -6,7 +6,7 @@ import type { HullStyle } from '../civ';
 import { ground } from './doors';
 import type { CivicForm } from './index';
 
-const S = Skin, WALL: Record<HullStyle, SkinId> = { brass: S.Punched, clean: S.Curtain, patched: S.Brick, crystal: S.Crystal, organic: S.Terrace };
+const S = Skin, WALL: Record<HullStyle, SkinId> = { brass: S.Punched, clean: S.Curtain, patched: S.Brick, crystal: S.Crystal, organic: S.Terrace, iron: S.Punched };
 /** The Great Eye: a round house on two steps, with the roof that turns, and the nearer worlds stood about in front. */
 export function eye(o: Block) {
   const g = ground(o), z1 = g.z + g.D, z0 = g.z - g.D, front = z1 - 30, r2 = Math.min(33, (front - 7 - z0 - 3) / 2, g.W - 6), z = front - 7 - r2;

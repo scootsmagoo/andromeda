@@ -7,7 +7,7 @@ import type { CivicForm } from './index';
 
 const S = Skin;
 /** What the glass is bent to: a round vault, a plain gable, a pointed arch, a low curve. */
-export const VAULT: Record<HullStyle, 0 | 1 | 2 | 3> = { brass: 0, clean: 3, patched: 1, crystal: 2, organic: 0 };
+export const VAULT: Record<HullStyle, 0 | 1 | 2 | 3> = { brass: 0, clean: 3, patched: 1, crystal: 2, organic: 0, iron: 1 };
 export const LEAF: Rgb = [0.09, 0.2, 0.05], GROW: Rgb = [0.3, 1, 0.42];
 
 const leaf = (r: Rng): Rgb => r.pick([LEAF, [0.13, 0.2, 0.04], [0.05, 0.17, 0.08], [0.16, 0.18, 0.05], [0.2, 0.1, 0.06]] as Rgb[]);

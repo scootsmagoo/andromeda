@@ -79,7 +79,7 @@ export function loadSave(): SaveData {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SaveData> | null;
     if (raw?.v === 1) {
       const purse = freshPurse();
-      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, strange: thing(raw.strange) ? sound(raw.strange, Array.isArray) : {}, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: mendLaw(raw.purse?.law), war: mendWar(raw.purse?.war), ...(raw.purse?.kin && { kin: mendKin(raw.purse.kin) }) } };
+      return { ...fresh(), ...raw, wrecks: { ...raw.wrecks }, strange: thing(raw.strange) ? sound(raw.strange, Array.isArray) : {}, saga: { ...freshSaga(), ...raw.saga }, purse: { ...purse, ...raw.purse, standing: purse.standing.map((v, i) => { const s: unknown = raw.purse?.standing?.[i]; return typeof s === 'number' && Number.isFinite(s) ? s : v; }), suit: { ...purse.suit, ...raw.purse?.suit }, beasts: mendStable(raw.purse?.beasts), score: { ...purse.score, ...raw.purse?.score }, town: { ...purse.town, ...raw.purse?.town }, law: mendLaw(raw.purse?.law), war: mendWar(raw.purse?.war), ...(raw.purse?.kin && { kin: mendKin(raw.purse.kin) }) } };
     }
   } catch {
     // Fall through to a new game.

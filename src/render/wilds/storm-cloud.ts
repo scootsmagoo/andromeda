@@ -82,7 +82,7 @@ void main() {
       }
     }
     dt = min(dt, t1 - t + 1e-4);
-    float air = uCalm * 0.0062 * mix(0.3, 1.0, smoothstep(6.5, 11.0, length(p.xz))) * smoothstep(1.0, 0.45, length(vec3(p.x, (p.y - 6.0) * 1.75, p.z)) / 64.0), murk = f.a * 0.3; if (f.a > 0.02) murk *= 0.25 + 1.6 * smoothstep(0.42, 0.72, textureLod(uVol, drift(p) / 4.3, 0.0).r); float ext = mass + air + murk;
+    float veil = smoothstep(1.0, 0.45, length(vec3(p.x, (p.y - 6.0) * 1.75, p.z)) / 64.0); float air = uCalm * 0.0062 * mix(0.3, 1.0, smoothstep(6.5, 11.0, length(p.xz))) * veil * veil, murk = f.a * 0.3; if (f.a > 0.02) murk *= 0.25 + 1.6 * smoothstep(0.42, 0.72, textureLod(uVol, drift(p) / 4.3, 0.0).r); float ext = mass + air + murk;
     if (ext > 1e-5) {
       float a = 1.0 - exp(-ext * dt), sunT = f.g * f.g; vec3 sunC = uSunC * exp(uThin * (2.6 * log(max(f.g, 1e-3)) - od)); vec3 fl = flashes(p), col;
       // Light leaning in between the towers, in shafts.

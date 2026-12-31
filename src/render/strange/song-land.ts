@@ -93,11 +93,11 @@ export class Shore {
         // A country, with paths through it. A clear sea. A wheel. Seven colours, in the order they were played.
         float field = n * 1.4 + 0.25 * n2, path = 1.0 - smoothstep(0.012, 0.03, abs(n - 0.47)); vec3 land = mix(mix(vec3(0.42, 0.22, 0.05), vec3(0.66, 0.42, 0.08), smoothstep(0.4, 0.95, field)), vec3(0.2, 0.3, 0.07), smoothstep(0.62, 0.42, field) * 0.8) * (0.65 + 0.6 * n3), tide = mix(vec3(0.004, 0.05, 0.075), vec3(0.03, 0.3, 0.28), n), wheel = mix(vec3(0.3, 0.05, 0.09), vec3(0.72, 0.24, 0.2), 0.5 + 0.5 * sin(a * 6.0 + r * 0.05 - uT * 0.12));
         float ring = r / 26.0 + (n - 0.5) * 0.35; int i = int(mod(floor(ring), 7.0)); vec3 own = uOwn[i]; vec3 mine = own * (0.16 + 0.3 * n) * (0.7 + 0.5 * n3);
-        diffuseColor.rgb = land * uEnd.x + tide * uEnd.y + wheel * uEnd.z + mine * uEnd.w;
+        float roll = 0.45 + 0.75 * smoothstep(0.25, 0.75, vnoise(vec3(vP.xz * 0.02, 8.0))); diffuseColor.rgb = (land * 0.62 * uEnd.x + tide * 0.7 * uEnd.y + wheel * 0.42 * uEnd.z + mine * 0.6 * uEnd.w) * roll;
         float rip = pow(0.5 + 0.5 * sin(r * 0.42 - uB * 1.5708), 10.0), rings = 1.0 - smoothstep(0.02, 0.07, abs(fract(ring) - 0.5) - 0.42 > 0.0 ? 0.0 : 1.0), spoke = 1.0 - smoothstep(0.0, 0.05, abs(sin(a * 6.0 + r * 0.05 - uT * 0.12)));
         float front = exp(-abs(r - uWave) * 0.12);
         gHue = vec3(1.0, 0.7, 0.25) * (path * 0.8 + rip * 0.12) * uEnd.x + vec3(0.15, 1.0, 0.85) * (rip * 0.7 + 0.8 * step(0.986, hash12(floor(vP.xz * 1.3))) * (0.5 + 0.5 * sin(uT * 2.0 + vP.x))) * uEnd.y + vec3(1.0, 0.42, 0.45) * (spoke * 0.7 + rip * 0.4) * uEnd.z + own * (rip * 0.55 + smoothstep(0.44, 0.5, abs(fract(ring) - 0.5)) * 1.1) * uEnd.w; gHue += vec3(1.0, 0.85, 0.6) * front * 3.0; }`,
-      rough: 'roughnessFactor = mix(0.8, 0.16, uEnd.y);', emissive: 'totalEmissiveRadiance += gHue * (0.35 + 0.5 * uCh[0] + 0.3 * uCh[2]);',
+      rough: 'roughnessFactor = mix(0.8, 0.16, uEnd.y);', emissive: 'totalEmissiveRadiance += gHue * (0.5 + 0.7 * uCh[0] + 0.4 * uCh[2]);',
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.bin.push(g, m);
   }
@@ -132,10 +132,10 @@ export const SKY = /* glsl */ `
   for (int i = 0; i < 5; i++) { float w = float(i) == 1.0 ? -1.4 : float(i) == 2.0 ? 1.43 : float(i) == 3.0 ? -0.47 : float(i) == 4.0 ? 0.52 : 0.0, x = cos(a - w); c += uTint[i] * (0.006 + 0.03 * uCh[i]) * uSw[i] * pow(max(0.0, 0.5 + 0.5 * x), 6.0) * (exp(-abs(up) * 3.5) + high * curl); }
   float day = uDay; if (day > 0.0) {
     float m = pow(max(0.0, 0.5 + 0.5 * dot(d, uMoon)), 8.0), low = exp(-max(up, 0.0) * 3.6), neb = vfbm(d * 3.0 + vec3(0.0, uT * 0.008, 0.0), 4);
-    vec3 home = mix(vec3(0.035, 0.05, 0.16), vec3(1.0, 0.42, 0.12), low * (0.35 + 0.65 * m)) + vec3(1.2, 0.6, 0.2) * m * 0.5 + vec3(0.5, 0.2, 0.12) * smoothstep(0.45, 0.8, neb) * (1.0 - low) * 0.5;
-    float cur = pow(max(0.0, sin(a * 4.0 + neb * 9.0 + uT * 0.06)), 3.0) * smoothstep(0.02, 0.25, up) * smoothstep(1.0, 0.3, up); vec3 away = vec3(0.006, 0.02, 0.06) + vec3(0.02, 0.16, 0.2) * low + mix(vec3(0.05, 0.9, 0.5), vec3(0.3, 0.2, 1.0), smoothstep(0.1, 0.6, up)) * cur * (0.35 + 0.5 * uCh[4]);
-    float rr = acos(clamp(dot(d, uMoon), -1.0, 1.0)), wheel = pow(0.5 + 0.5 * sin(rr * 26.0 - uT * 0.35), 5.0); vec3 again = mix(vec3(0.1, 0.04, 0.12), vec3(0.95, 0.32, 0.3), exp(-rr * 1.3)) * (0.55 + 0.45 * low) + vec3(1.0, 0.5, 0.5) * wheel * 0.16 * exp(-rr * 0.6);
-    vec3 own = uOwn[int(mod(floor(rr * 5.0 + neb * 1.2), 7.0))]; vec3 mine = own * (0.1 + 0.32 * low + 0.24 * smoothstep(0.4, 0.8, neb)) + vec3(0.01, 0.01, 0.03);
+    vec3 home = mix(vec3(0.02, 0.022, 0.085), vec3(0.8, 0.27, 0.07), low * (0.12 + 0.88 * m)) + vec3(1.2, 0.55, 0.16) * m * m * 0.4 + vec3(0.5, 0.2, 0.12) * smoothstep(0.45, 0.8, neb) * (1.0 - low) * 0.5;
+    float cur = pow(max(0.0, sin(a * 4.0 + neb * 9.0 + uT * 0.06)), 3.0) * smoothstep(0.02, 0.25, up) * smoothstep(1.0, 0.3, up); vec3 away = vec3(0.006, 0.02, 0.06) + vec3(0.012, 0.09, 0.12) * low + mix(vec3(0.05, 0.9, 0.5), vec3(0.3, 0.2, 1.0), smoothstep(0.1, 0.6, up)) * cur * (0.55 + 0.6 * uCh[4]);
+    float rr = acos(clamp(dot(d, uMoon), -1.0, 1.0)), wheel = pow(0.5 + 0.5 * sin(rr * 26.0 - uT * 0.35), 5.0); vec3 again = mix(vec3(0.045, 0.016, 0.075), vec3(0.75, 0.2, 0.19), exp(-rr * 1.9)) * (0.45 + 0.55 * low) + vec3(1.0, 0.42, 0.4) * wheel * 0.3 * exp(-rr * 0.9);
+    float band = rr * 4.0 + neb * 2.6 - uT * 0.02 + 7.0, bf = smoothstep(0.25, 0.75, fract(band)); vec3 own = mix(uOwn[int(mod(floor(band), 7.0))], uOwn[int(mod(floor(band) + 1.0, 7.0))], bf); vec3 mine = own * (0.025 + 0.14 * low + 0.5 * pow(smoothstep(0.35, 0.8, neb), 2.0) + 0.1 * exp(-abs(fract(band) - 0.5) * 9.0)) + vec3(0.008, 0.008, 0.03);
     c = mix(c, home * uEnd.x + away * uEnd.y + again * uEnd.z + mine * uEnd.w, day); }
   return c;`;
 export const SKY_PARS = `uniform float uCh[5], uSw[5], uDay; uniform vec3 uTint[5], uMoon, uOwn[7]; uniform vec4 uEnd; ${NOISE_GLSL}`;

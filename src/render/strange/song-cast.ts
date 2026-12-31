@@ -96,7 +96,7 @@ export function gong(): THREE.BufferGeometry { const k = new Clay(); k.of({ col:
 export function bell(): THREE.BufferGeometry { const k = new Clay(); k.of({ col: [0.7, 0.62, 0.42], kind: M.brass, glow: [0.05, 0.07, 0.1], part: 0 }).turn([[0.72, -1.45], [0.62, -1.3], [0.47, -0.95], [0.4, -0.5], [0.3, -0.25], [0.1, -0.14], [0.06, 0]], 36); k.of({ col: EBONY, kind: M.brass }).at(0, -1.52, 0, () => k.ball(0.12, 12, 8)).at(0, -1.5, 0, () => k.rod(0.02, 0.02, 1, 6)); return k.build(); }
 export function crook(): THREE.BufferGeometry { const k = new Clay(); k.of({ col: EBONY, kind: M.brass }).tube([[0, 0, 0], [0, 1.6, 0], [0.1, 2.7, 0], [0.55, 3.25, 0], [1.1, 3.1, 0], [1.2, 2.75, 0]], (t) => 0.1 - 0.05 * t, 40, 10).turn([[0.4, 0], [0.34, 0.08], [0.14, 0.2], [0.1, 0.3]], 16); return k.build(); }
 /** The middle of the podium, which goes down when there is nothing to hold it up. */
-export function lift(): THREE.BufferGeometry { const k = new Clay(); ringTop(k, 0.01, LIFT - 0.06, { col: [0.03, 0.03, 0.04], kind: M.lacquer, seed: 0.5, glow: [0.7, 0.8, 1], part: 6 }); k.of({ col: BRASS, kind: M.brass }).turn([[0, -1.4], [1.2, -1.1], [LIFT - 0.4, -0.45], [LIFT - 0.06, -0.3], [LIFT - 0.06, 0]], 48); return k.build(); }
+export function lift(): THREE.BufferGeometry { const k = new Clay(); ringTop(k, 0.01, LIFT - 0.06, { col: [0.03, 0.03, 0.04], kind: M.lacquer, seed: 0.1, glow: [0.4, 0.46, 0.6], part: 6 }); k.of({ col: BRASS, kind: M.brass }).turn([[0, -1.4], [1.2, -1.1], [LIFT - 0.4, -0.45], [LIFT - 0.06, -0.3], [LIFT - 0.06, 0]], 48); return k.build(); }
 
 // ---- Who is there
 

@@ -34,7 +34,7 @@ export class Herd {
   seat(m: Member) { this.slot(m, 0, a); this.course.way(this.S + m.along, b); m.w.put(a, b); m.w.speed = this.pace; }
   set(m: Member, doing: Doing) { m.doing = doing; m.t = 0; m.w.spin = 0; m.w.hidden = doing === 'gone'; if (m.kind !== 'calf') { m.w.agile = 0.8; m.w.quick = 1; } }
   /** Out of the dark underneath and through a place, at speed. `secs` until it gets there. */
-  breach(m: Member, at: V3, up: V3, secs: number, speed = 640) { m.goal.copy(at); this.set(m, 'breach'); m.w.put(a.copy(at).addScaledVector(up, -speed * secs), up, b.set(0.3, 0.1, 1)); m.w.speed = m.w.pace = speed; m.w.quick = 4; m.w.agile = 0.5; m.w.mood.fade = 0; m.w.sing(); m.ang = secs; }
+  breach(m: Member, at: V3, up: V3, secs: number, speed = 640, /** Which way its back is to be. */ back: V3 = AWAY) { m.goal.copy(at); this.set(m, 'breach'); m.w.put(a.copy(at).addScaledVector(up, -speed * secs), up, back); m.w.speed = m.w.pace = speed; m.w.quick = 4; m.w.agile = 0.5; m.w.mood.fade = 0; m.w.sing(); m.ang = secs; }
 
   update(dt: number) {
     const c = this.c, here = c.here, q = c.flight.quat, V0 = this.voice; if (this.first) { this.was.copy(here); this.first = false; }
@@ -91,4 +91,4 @@ export class Herd {
   }
   dispose() { this.pod.dispose(); this.road.dispose(); this.trails.dispose(); this.sparks.dispose(); }
 }
-const ZERO = V();
+const ZERO = V(), AWAY = V(0.3, 0.1, 1);

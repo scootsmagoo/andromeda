@@ -2,8 +2,9 @@
 //   const { go, look, ok, done } = await play(page, shot, base);
 //   await go('label', async () => { ...runs in the page, with the helpers below... });
 /** Starts a new game with the clock stopped, and puts helpers on `window`: G V F run see until tap keep key mouse stand face level arm shoot site land walk */
+/** NAN=1 makes the machine as strict as the strictest about sums, and counts the dots of every picture that are not a number. See strict.mjs. */
 export async function play(page, shot, base) {
-  let bad = 0;
+  let bad = 0; const nan = process.env.NAN ? await import('../strict.mjs') : null; if (nan) await nan.strict(page);
   page.on('pageerror', (e) => { bad++; console.log('PAGE ERROR', e.stack ?? e.message); });
   await page.routeWebSocket(/.*/, () => {});
   await page.goto(`${base.replace(/\/$/, '')}/?manual&quality=${process.env.Q ?? 'low'}`);
@@ -70,7 +71,7 @@ export async function play(page, shot, base) {
     g.start?.(true);
   });
   const go = async (name, fn, arg) => { const t = Date.now(), r = await page.evaluate(fn, arg).catch((e) => { bad++; return `FAILED ${e.message.split('\n').slice(0, 5).join(' ')}`; }); console.log(name, JSON.stringify(r), `${((Date.now() - t) / 1000).toFixed(0)}s`); return r; };
-  const look = async (name) => { await page.evaluate(() => see()); await shot(name); };
+  const look = async (name) => { await page.evaluate(() => see()); if (nan) { const n = await page.evaluate(nan.count); if (n !== 'none') { bad++; console.log('  BAD  not a number', name, n); } else console.log('  numbers', name); } await shot(name); };
   const ok = (what, yes) => { if (!yes) bad++; console.log(yes ? '  ok  ' : '  BAD ', what); };
   return { go, look, ok, done: () => console.log(bad ? `${bad} BAD` : 'all well') };
 }

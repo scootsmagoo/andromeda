@@ -20,7 +20,7 @@ const AT = { lid: 3, out: 5, read: 7, over: 7 + NEAR.length * DWELL, home: 39, r
 /** How it ends, how it is ever after, and how one comes in, which is down. */
 export class Finale implements Part {
   private t = -1; private first: boolean; private down = true; private home = new THREE.Group(); private things: { id: Away; g: THREE.Group; to: V3; from: V3; k: number }[] = []; private solids: Block[] = []; private birds!: THREE.InstancedMesh; private box = new THREE.Group(); private lid = new THREE.Group(); private sheets: THREE.Mesh[] = []; private way: Way; private mats: { d: number; r: number; a: number; s: number }[] = []; private ready = false; private view = V(); private aim = V(); private hum: Hum | null = null; private note = 0; private skip = 0; private lampAt = 0; private moment = 0;
-  constructor(private o: Office) { this.first = !o.has('been'); this.way = new Way([V(BOX.x, 1.4, BOX.z), V(0.4, 3.4, -36), V(3, 7, -28), V(4, 9, -8), V(3, 10, 18), V(-1, 12, 30), V(-5, 11, 16), V(-4, 8, -10), V(-1, 9, -38), V(0, 12, -62), V(0, 24, -120), V(10, 60, -300), V(-20, 130, -640), V(0, 260, -1200)]); }
+  constructor(private o: Office) { this.first = o.first; this.way = new Way([V(BOX.x, 1.4, BOX.z), V(0.4, 3.4, -36), V(3, 7, -28), V(4, 9, -8), V(3, 10, 18), V(-1, 12, 30), V(-5, 11, 16), V(-4, 8, -10), V(-1, 9, -38), V(0, 12, -62), V(0, 24, -120), V(10, 60, -300), V(-20, 130, -640), V(0, 260, -1200)]); }
   get playing() { return this.t >= 0; }
   get keys(): [string, string][] { return [['Hold Space', 'Skip']]; }
   *build(): Generator<void> {

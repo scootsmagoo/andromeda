@@ -14,7 +14,7 @@ import { EIGHT, OWN, held, jobsDone, missing, ripe, waiting, type Away, type Own
 import type { Office, Part } from './realm';
 import { ding, ping, puff, rustle, stamp, thud } from './sound';
 import { Stage } from './stage';
-import { CLERK_HANDED, CLERK_IDLE, CLERK_OFF, CLERK_OVER, HELLO, LAST as LAST_FORM, NAMED, OPENED, OPEN_AFTER, RETURNS, WAITERS } from './words';
+import { CLERK_HANDED, CLERK_IDLE, CLERK_OFF, CLERK_OVER, HELLO, EMPTY, LAST as LAST_FORM, NAMED, OPENED, OPEN_AFTER, RETURNS, WAITERS } from './words';
 
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), H = HALL.half, TALL = HALL.tall, G = HALL.gallery;
@@ -116,7 +116,7 @@ export class Hall implements Part {
   // ---- The counter
 
   private get atWork() { return !this.off; }
-  private ring() { const o = this.o; this.rung = 0; ding(o.d); if (this.off) return; if (!this.has('met')) { o.play('clerk', HELLO, (w) => { if (w === 'met') { this.c.done('met'); this.c.done('ticket'); } }); return; } this.speak(); }
+  private ring() { const o = this.o; this.rung = 0; ding(o.d); if (this.off) return; if (!this.has('met')) { o.play('clerk', this.has('took') ? HELLO : EMPTY, (w) => { if (w === 'met') { this.c.done('met'); this.c.done('ticket'); } }); return; } this.speak(); }
   /** Whatever the clerk has to say, in order of how much it matters. */
   speak() {
     const o = this.o, c = this.c, B = o.book; if (!this.has('met')) return this.ring();

@@ -13,7 +13,7 @@ export interface Body { who: WhoId; at: V3; /** Radians: 0 looks along +z. */ tu
 
 /** Everybody who works there, or waits there, less the clerk. They were all looking for something when they came. */
 export class Folk implements Part {
-  readonly list: Body[] = []; private crowd: Crowd | null = null; private w: Walkers | null = null; private t = 0; private talking: WhoId | null = null; private hushed = 0; private marks: Target[] = [];
+  readonly list: Body[] = []; private crowd: Crowd | null = null; private w: Walkers | null = null; private t = 0; private talking: WhoId | null = null; /** Whoever has the floor. */ get voice() { return this.talking; } private hushed = 0; private marks: Target[] = [];
   constructor(private o: Office) {}
   add(b: Body): Body { this.list.push(b); return b; }
   speak(who: WhoId) { this.talking = who; }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { damp, smoothstep, type Rgb } from '../../../core/math';
+import { damp, lerp, smoothstep, type Rgb } from '../../../core/math';
 import { LAMPS } from '../../../render/lit';
 import { halos, makeAir, officeMat, sees, still, type Lamp, type Works } from '../../../render/strange/office-kit';
 import type { Act, Sight } from '../../field';
@@ -42,10 +42,10 @@ export class Office extends RealmBase {
   ride: Ride | null = null; held = false; mood: Mood = INDOORS;
   readonly parts: Part[] = []; folk!: Folk; hall!: Hall; transit!: Transit; finale!: Finale; afternoons!: Afternoons; tempers!: Tempers; gloves!: Gloves; skylight: Skylight;
   private job: Generator<void> | null; private hum: Hum | null = null; private left: Where = 'hall'; time = 0; busy = 0;
-  readonly book: Book;
+  readonly book: Book; /** Asked for now: by the time it is built, they have been. */ readonly first: boolean;
   constructor(readonly c: StrangeCtx) {
     super(c.world, c.def.name); sees(c.world.pipe.depthUniforms); this.book = { has: (w) => c.has(w), right: (id) => c.knows(id, 'over') };
-    this.live = this.keep(officeMat(c.world.self, c.world.tex.detail, this.air)); this.fixed = this.keep(officeMat(still(c.world.self), c.world.tex.detail, this.air, { shelves: true }));
+    this.first = !c.has('been'); this.live = this.keep(officeMat(c.world.self, c.world.tex.detail, this.air)); this.fixed = this.keep(officeMat(still(c.world.self), c.world.tex.detail, this.air, { shelves: true }));
     this.skylight = new Skylight(this); this.setMood(INDOORS); this.job = this.build();
     const lamp = new THREE.Object3D(); lamp.updateMatrixWorld = () => this.lampsUp(); this.group.add(lamp);
   }
@@ -125,7 +125,7 @@ export class Office extends RealmBase {
   private handedIn() { this.c.shake(0.3); thud(this.d); this.go(V(HALL.heap.x, 1.3, HALL.heap.z), V(0, 0, -1), true); this.c.say('You fell off the edge', 'Somebody found you and handed you in at the front.'); }
   fell = () => { this.tempers.rest(); const at = this.left === 'tempers' ? ISLES.tempers : null; if (at) this.go(at.tube.clone(), at.face, true); else this.go(V(0, 1.3, 33), V(0, 0, -1), true); this.c.say('You were knocked out', at ? 'You woke up by the tube. Open the big jar to try again.' : 'You woke up on the heap by the door.'); return true; };
 
-  acts(f: V3): Act[] { if (this.job || this.ride || this.finale.playing || this.busy > 0) return []; return this.parts.flatMap((p) => p.acts?.(f) ?? []); }
+  acts(f: V3): Act[] { if (this.job || this.ride || this.finale.playing || this.busy > 0) return []; const all = this.parts.flatMap((p) => p.acts?.(f) ?? []); return all.some((a) => a.key.startsWith('bird-')) ? all.filter((a) => !a.key.startsWith('talk-')) : all; }
   sights(f: V3): Sight[] {
     if (this.job || this.ride || this.finale.playing) return []; let out = this.parts.flatMap((p) => p.sights?.(f) ?? []); const n = this.next(), p = this.spot(n); if (p) out = out.filter((s) => s.pos.distanceTo(p) > 1.3);
     if (p && p.distanceTo(f) > 3) out.push({ key: 'job', pos: p, label: n.at === this.left || n.at === 'hall' ? n.title : DEPARTMENT[n.at], sub: '', job: true, edge: true }); return out;
@@ -143,8 +143,19 @@ export class Office extends RealmBase {
   };
   private camP = V(); private camL = V(); private m = new THREE.Matrix4();
   camera(pos: V3, quat: THREE.Quaternion, dt: number): number | null {
-    const own = this.finale?.playing ? this.finale.cam(this.camP, this.camL, dt) : this.ride?.cam?.(this.camP, this.camL); if (!own) return null; pos.copy(this.camP).add(this.pos); quat.setFromRotationMatrix(this.m.lookAt(this.camP, this.camL, this.camL.clone().sub(this.camP).normalize().y < -0.97 ? V(0, 0, -1) : V(0, 1, 0))); return own;
+    const own = this.finale?.playing ? this.finale.cam(this.camP, this.camL, dt) : this.ride?.cam?.(this.camP, this.camL); if (!own) return this.face(pos, quat, dt); pos.copy(this.camP).add(this.pos); quat.setFromRotationMatrix(this.m.lookAt(this.camP, this.camL, this.camL.clone().sub(this.camP).normalize().y < -0.97 ? V(0, 0, -1) : V(0, 1, 0))); return own;
   }
+
+  private near = 0; private lens = 60; private turned = new THREE.Quaternion(); private who = V();
+  /** Turns the view gently to whoever is speaking, with their face above what they say. */
+  private face(pos: V3, quat: THREE.Quaternion, dt: number): number | null {
+    const v = this.folk?.voice, open = this.c.talk.isOpen && !this.ride ? v : null, clerk = open === 'clerk'; if (!this.near && !open) { this.lens = this.world.camera.fov; return null; }
+    this.near = open ? Math.min(1, this.near + dt * 1.8) : Math.max(0, this.near - dt * 2.6); if (!this.near) return this.lens; const f = this.c.feet;
+    if (open && f) { const b = clerk ? null : this.folk.body(open); if (clerk) this.who.copy(this.hall.clerk.root.position).add(this.v.set(0, 2.95, 0.5)); else if (b) this.who.set(b.at.x, b.at.y + (b.pose === 'lie' ? 0.5 : b.pose === 'sit' ? 1.15 : 1.62) * (b.scale ?? 1), b.at.z);
+      this.camP.set(f.x, f.y + 1.68, f.z); const d = Math.max(0.6, Math.hypot(this.who.x - f.x, this.who.z - f.z)); if (clerk && d < 6) this.camP.x += Math.sign(this.camP.x || 1) * 0.5; if (pos.distanceTo(this.camL.copy(this.camP).add(this.pos)) > 0.9) { const x = (this.who.x - f.x) / d, z = (this.who.z - f.z) / d; this.camP.set(f.x - x * 1 - z * 0.62, f.y + 1.82, f.z - z * 1 + x * 0.62); } this.camL.copy(this.who); this.camL.y -= d * 0.17; this.turned.setFromRotationMatrix(this.m.lookAt(this.camP, this.camL, V(0, 1, 0))); this.eyeAt.copy(this.camP); }
+    const k = smoothstep(0, 1, this.near); quat.slerp(this.turned, k); if (k > 0) pos.lerp(this.v.copy(this.eyeAt).add(this.pos), k); return lerp(this.lens, 46, k);
+  }
+  private eyeAt = V();
 
   // ---- Lamps for whatever moves
 

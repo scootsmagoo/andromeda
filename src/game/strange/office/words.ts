@@ -37,6 +37,8 @@ export const HELLO: Scene = {
   jobs: { line: 'You are very kind. The stamp was last seen in Gloves. The ink is in Tempers. The word is in the aviary. Pim, my junior, took a short break by the lake. The key is through the little door, there. And my name will be in the drawer upstairs, if you can tell which it is. The others may remember bits of it. I do not.', say: [bye('I will start with the stamp', 'met', 'Take a brass tube or the train, behind the counter'), { label: 'How do I get about?', to: 'about' }] },
   about: { line: 'Behind me. The brass tubes are quick and undignified. The train is slow and has a view. The ladder will come to you, if you stand by the wall. Mind the edge. If you fall off, you will be handed in at the front, and I shall have to fill in a form.', say: [bye('I will start with the stamp', 'met')] },
 };
+/** The same, for whoever walked past the machine. */
+export const EMPTY: Scene = { ...HELLO, start: { ...HELLO.start!, say: [HELLO.start!.say[0]!, { label: 'I did not take one', to: 'ticket' }, HELLO.start!.say[2]!] }, ticket: { line: 'Nobody does. You would have been four billion, one hundred and seven, and we are now serving two. Let us say that you were next.', say: HELLO.ticket!.say } };
 export const CLERK_IDLE: readonly string[] = [
   'Umbrellas are aisle one to aisle nine thousand. After that it is mostly Tuesdays.',
   'People think we sort by date, or by colour. We sort by how sorry they were. It is not a perfect system.',

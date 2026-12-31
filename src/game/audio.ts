@@ -74,6 +74,8 @@ export class Audio {
   private left = false;
   private tape = new Samples();
   private voices = 0;
+  /** 0 to 1: how far the score gets out of the way of music that belongs to a place. Whoever sets it puts it back. */
+  aside = 0;
 
   /** `make` lets tests supply an offline context. */
   constructor(private make: () => BaseAudioContext = () => new AudioContext({ latencyHint: 'interactive' })) {}
@@ -377,7 +379,7 @@ export class Audio {
     if (town > 0.15) this.street(town, crowd, late, s.lively ?? 0.6);
     this.to('jet', out && this.jetOn ? 0.24 : 0, this.jetOn ? 0.05 : 0.14);
     this.to('warp', s.mode === 'warp' ? 0.34 : 0, 0.7);
-    const duck = s.mode === 'warp' ? 0.35 : 0.8 - 0.22 * Math.max(bo, th * 0.5);
+    const duck = (s.mode === 'warp' ? 0.35 : 0.8 - 0.22 * Math.max(bo, th * 0.5)) * (1 - saturate(this.aside));
     if (Math.abs((this.last.get(rig.music.gain) ?? 0) - duck) > 0.01) {
       this.last.set(rig.music.gain, duck);
       rig.music.gain.setTargetAtTime(duck, ctx.currentTime, 1.2);

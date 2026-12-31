@@ -138,11 +138,11 @@ export class Passage {
     const c = this.c, id = `w:${starId(this.star)}`; this.said.add('turned'); this.ride.surge = 1; this.wheelT = 0; if (this.open || c.has(id) || this.wheels >= 2) { this.sound.wheel(); return; }
     c.done(id); const first = !c.has('wheel1'); c.done(first ? 'wheel1' : 'wheel2'); this.sound.wheel(); c.shake(0.4); c.say('Sluice wheel turned', first ? 'One of two. The other is down another arm' : 'Both of them. Now for the dam'); this.voice.all(first ? 'wheel1' : 'wheel2', true); void t;
   }
-  private wheelT = 99;
+  private wheelT = 99; private hush = 0;
 
   // ---- Every frame
   update(dt: number) {
-    const c = this.c, f = c.flight, r = this.ride; this.secs += dt; this.wheelT += dt; if (!this.ready) { spend(5, () => !!this.work.next().done); if (!this.ready) return; } if (this.plan) spend(2, () => !!this.plan?.next().done);
+    const c = this.c, f = c.flight, r = this.ride; this.secs += dt; this.wheelT += dt; if ((this.hush -= dt) < 0) { this.hush = 1; c.traffic?.calm(); /* Whoever was after them out there has lost them. */ } if (!this.ready) { spend(5, () => !!this.work.next().done); if (!this.ready) return; } if (this.plan) spend(2, () => !!this.plan?.next().done);
     this.voice.update(dt, c); this.skin.update(dt, c.time); if (!this.inside) return;
     if (this.where !== 'between' && f.mode !== 'fly') { if (f.mode === 'pulse') this.hopOut(); else this.release(); return; }
     if (this.where !== 'between' && c.flying && f.pos.distanceToSquared(this.last) > 9e6) { this.release(); return; }

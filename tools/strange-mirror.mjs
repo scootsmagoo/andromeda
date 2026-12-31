@@ -1,4 +1,4 @@
-// The Other Side: looked at, walked through and finished. `tools/strange-mirror.mjs <parts>`: out in walk play ends perf
+// The Other Side: looked at, walked through and finished. `tools/strange-mirror.mjs <parts>`: out in rooms play1 play2 duel ends odd perf leak close, `whole` for all of it in one go from the ship and back, `clean` for no writing on the pictures.
 import { play } from './lib/play.mjs';
 import { strange } from './strange.mjs';
 const helpers = () => {
@@ -31,19 +31,30 @@ export default async (page, shot, base, args) => {
   if (has('rooms')) for (const [n, x, z, hx, hz, p] of [[1, 6, -40, -0.5, -1, -0.12], [2, 5, -74, -0.7, -1, -0.12], [3, 5, -102, -0.5, -1, -0.25], [4, 6, -146, -0.4, -1, 0], [5, 5, -170, -0.35, -1, -0.05], [6, 5, -203, -0.4, -1, -0.03], [7, 6, -242, -0.3, -1, 0.02]]) {
     await go(`room ${n}`, async ([n, x, z, hx, hz, p]) => { await from(n); await window.go(x, z); head(hx, hz, p); await run(0.7); return [me(), it(), R().goal()]; }, [n, x, z, hx, hz, p]); await look(`room-${n}`);
   }
-  if (has('play1') || has('trust')) {
+  if (has('play1') || has('whole')) {
     ok('hand', await go('hand', async () => { await from(0); await window.go(1, -8); const say = prompts(); await tap('KeyE'); await run(2.4); return R().plan.open.has('hand') && /glass/.test(say); }));
     ok('plates', await go('plates', async () => { await window.go(4, -23); await window.go(4, -38); await window.go(8.9, -38); const was = [me(), it()]; await window.go(8.9, -51); await run(0.3); console.info(JSON.stringify([was, me(), it()])); return R().plan.open.has('plates'); })); await look('play-plates');
     ok('levels', await go('levels', async () => { await window.go(5, -57); await window.go(5, -63); await window.go(5, -81.5); const was = [me(), it()]; await window.go(10, -81.5); await window.go(10, -86.6); await run(0.4); console.info(JSON.stringify([was, me(), it()])); return R().plan.open.has('levels'); })); await look('play-levels');
     ok('trust', await go('trust', async () => { await window.go(5, -96); const P = await import('/src/game/strange/mirror/plan.ts'); for (const [c, r] of P.PATH) { const q = P.cellAt(c, r); if (r === 7 && c === 2) { G.walker.look.set(0, 0, -1); G.input.fake('KeyW', true); await run(0.3); const j = me(); await tap('Space'); await run(0.7); console.info('jump ' + j + ' to ' + me()); G.input.fake('KeyW', false); await run(0.4); } await window.go(q.m, q.z, 0.3); if (!G.walker.grounded || Math.hypot(G.walker.pos.x - q.m, G.walker.pos.z - q.z) > 1) console.info('off at ' + [c, r, ...me()]); if (c === 1 && r === 5) { head(-0.6, -1, -0.25); await run(0.3); await see(); } } console.info(JSON.stringify([me(), it(), toasts()])); await window.go(6, -135.5); return R().plan.open.has('trust'); }));
   }
-  if (has('play2')) {
-    ok('gong', await go('gong', async () => { await from(4); await window.go(7, -146); await tap('KeyQ'); await run(0.8); face(new V(10.4, 2.3, -157.6)); await run(0.4); const g = R().it.gun; await tap('Mouse0'); await run(0.02); console.info(JSON.stringify([g, me(), it()])); return true; })); await look('play-gong');
+  if (has('play2') || has('whole')) {
+    ok('gong', await go('gong', async (on) => { if (!on) await from(4); await window.go(7, -146); await tap('KeyQ'); await run(0.8); face(new V(10.4, 2.3, -157.6)); await run(0.4); const g = R().it.gun; await tap('Mouse0'); await run(0.02); console.info(JSON.stringify([g, me(), it()])); return true; }, args.includes('whole'))); await look('play-gong');
     ok('gong rung', await go('rung', async () => { for (let i = 0; i < 3 && R().gong.t > 8; i++) { face(new V(10.4, 2.3, -157.6)); await tap('Mouse0'); await run(0.4); } await tap('KeyQ'); await run(2.8); return R().plan.open.has('gong'); }));
     ok('light', await go('light', async () => { await window.go(5, -156); await window.go(5, -160); await window.go(3.6, -164); await window.go(3.6, -170.5); await window.go(6, -174); const say = prompts(); await tap('KeyE'); await run(0.9); console.info(JSON.stringify([say, me(), it(), R().pane, toasts()])); await window.go(3.6, -170.5); await window.go(3.6, -164); await window.go(6, -164); await window.go(6, -174); await tap('KeyE'); await run(1.4); console.info(JSON.stringify([me(), it(), R().pane])); return R().plan.open.has('light'); })); await look('play-light');
     ok('it goes ahead', await go('ahead', async () => { await run(16); return R().it.stance === 'sit'; }));
     ok('sits', await go('table', async () => { await window.go(5, -193); await window.go(5, -200); await window.go(4, -214.6); const say = prompts(); await tap('KeyE'); await run(1.6); console.info(say); return G.talk.isOpen; })); await look('play-table');
     ok('talked', await go('talk', async () => { const out = []; out.push(await pick('Who are')); out.push(await pick('How long')); out.push(await pick('What do you know')); for (let i = 0; i < 4; i++) out.push(await pick('What else')); await pick('What do you want'); await pick('Use it'); await pick('After you'); await run(3); console.info(out.join('\n')); return R().plan.open.has('table') && G.mode === 'foot'; }));
+  }
+  if (has('close')) {
+    await go('close', async () => { await from(7); await window.go(4, -248); await run(0.5); await pick('shake'); await pick('Then what'); await pick('All right'); await window.go(4, -257); await tap('KeyQ'); await run(0.8); face(R().it.chest.clone()); await run(0.5); return [me(), it(), R().it.gun]; }); await look('close-1');
+    await go('shot', async () => { for (let i = 0; i < 3; i++) { face(R().it.chest.clone()); await tap('Mouse0'); await run(0.06); } return R().it.hurt; }); await look('close-2');
+    await go('caught', async () => { await tap('KeyQ'); await run(1); for (let i = 0; i < 60 && R().duel === 'on'; i++) { const a = R().it.pos, p = G.walker.pos, dx = 9 + a.x, dz = -256 - a.z; await window.go(p.x + Math.max(-1, Math.min(1, dx)), p.z + Math.max(-1, Math.min(1, dz)), 0.2, 1.2); } await run(0.3); const a = R().it.pos; put(a.clone().add(new V(4, 0, 4)), new V(-1, 0, -0.8)); face(R().it.chest.clone()); await run(0.4); return [R().duel, R().it.stance]; }); await look('close-3');
+  }
+  if (has('whole')) {
+    ok('the duel, by talking', await go('talk', async () => { await window.go(4.5, -229); await window.go(4.5, -235); await window.go(4, -248); await run(0.5); await pick('shake'); await pick('Then what'); await pick('All right'); await run(1.4); await tap('KeyE'); for (const s of ['sorry', 'not fair', 'ask you', 'Go on']) await pick(s); await run(4); return R().duel === 'won' && G.talk.isOpen; }));
+    ok('home', await go('home', async () => { await pick('Ask'); await pick('Go on'); await pick('I do. '); await run(1.6); await pick('Will you'); await pick('Goodbye'); await run(1.5); console.info(saved()); return /home-me over/.test(saved()); }));
+    ok('out', await go('out', async () => { await window.go(2, -267.4); await tap('KeyE'); await run(1); return G.mode === 'ship' && !R(); }));
+    ok('through it, by flying', await go('fly', async () => { const o = N().outside, f = G.flight; f.place(o.at.clone().addScaledVector(o.n, 420), o.at); f.vel.set(0, 0, 0); await run(0.3); G.input.fake('KeyW', true); await until(() => R()?.ready, 60); G.input.fake('KeyW', false); await run(1); return G.mode === 'foot'; })); await look('whole-again');
   }
   if (has('duel')) {
     for (const how of ['pool', 'talk', 'fight']) {
@@ -71,6 +82,9 @@ export default async (page, shot, base, args) => {
   }
   if (has('perf')) for (const n of [0, 2, 5, 7]) await go(`perf ${n}`, async (n) => { await from(n); await window.go(4, G.walker.pos.z - 6); await see(); const i = G.world.renderer.info, r = { calls: i.render.calls, tris: i.render.triangles }; const u = R(), d = u.update.bind(u); let ms = 0, k = 0; u.update = (...q) => { const t = performance.now(); d(...q); ms += performance.now() - t; k++; }; await run(3); delete u.update; return { ...r, script: F(ms / k, 3), geo: i.memory.geometries, tex: i.memory.textures }; }, n);
   // In and out again a few times: nothing may be left behind.
-  if (has('leak')) await go('leak', async () => { const i = G.world.renderer.info, out = []; for (let k = 0; k < 4; k++) { await from(k * 2); await see(); const a = [i.memory.geometries, i.memory.textures]; G.strange.shut(); await run(1); await see(); out.push([a, [i.memory.geometries, i.memory.textures, i.programs.length]]); } return out; });
+  if (has('leak')) await go('leak', async () => {
+    const i = G.world.renderer.info, out = [], all = () => { const m = new Map(); for (const t of [G.world.scene, G.world.fx]) t.traverse((o) => { if (o.geometry) m.set(o.geometry, `${o.type} ${o.name} ${o.parent?.type} ${o.geometry.type} ${o.geometry.attributes.position?.count}`); }); return m; };
+    for (let k = 0; k < 5; k++) { await from(2); await see(); const a = all(), gone = new Set(), n = i.memory.geometries; for (const g of a.keys()) g.addEventListener('dispose', () => gone.add(g)); G.strange.shut(); await run(1); await see(); const b = all(); out.push([n, i.memory.geometries, i.memory.textures, k ? [...a].filter(([g]) => !gone.has(g) && !b.has(g)).map((q) => q[1]) : 0]); }
+    return out; });
   done();
 };

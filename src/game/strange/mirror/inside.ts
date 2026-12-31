@@ -336,7 +336,7 @@ export class Inside extends RealmBase {
       c0(this.c) ? 'Ring the gong behind the round window on its side. Your reflection fires when you fire, so shoot at the round mark on your wall.' : 'Ring the gong behind the round window on its side. Knock on the round mark on your wall.',
       'Send the light into the eye on your side. Its pane must let the light past, and yours must turn it. Its pane turns only if it is standing beside it when you turn yours.',
       'Your reflection is at the table. Sit down opposite it.',
-      this.duel === 'won' ? 'Answer its question.' : this.duel === 'on' ? 'Settle it. Fight it, or put your weapon away and talk, or walk so that it steps into the quicksilver on its side. It still does what you do.' : 'Walk out to the middle.',
+      this.duel === 'won' ? 'Answer its question.' : this.duel === 'on' ? 'Settle it. Fight it. Or put your weapon away, and it will stop too. Then talk to it, or walk so that it steps into the quicksilver on its side.' : 'Walk out to the middle.',
     ][at]! };
   }
   readonly quarry: Quarry = {

@@ -63,7 +63,9 @@ export class Double {
     if (this.next) { this.there -= dt * 3.4; if (this.there <= 0) { this.pos.copy(this.next); this.next = null; this.vy = 0; this.onSplash(this.pos); } } else this.there = Math.min(1, this.there + dt * 3.4);
     const from = V().copy(this.pos), d = this.was ? a.copy(w.pos).sub(this.was) : a.set(0, 0, 0), jump = d.lengthSq() > 4;
     this.was = (this.was ?? V()).copy(w.pos);
-    if (!this.next) {
+    // The player does not wait while it is on its way, so neither does the place it is going.
+    if (this.next) { if (!jump && this.mind === 'copy') { this.next.x -= d.x; this.next.z += d.z; } }
+    else {
       if (this.mind === 'copy' || this.mind === 'duel') {
         if (!jump) {
           this.pos.x -= d.x; this.pos.z += d.z;
@@ -72,7 +74,7 @@ export class Double {
         }
         if (this.mind === 'duel' && !duel.still) {
           this.sway += dt; const s = Math.sin(this.sway * 1.3) * Math.sin(this.sway * 0.47 + 1) * 2.4, to = V().copy(w.pos).sub(this.pos).setY(0), l = Math.max(to.length(), 0.1); to.divideScalar(l);
-          this.pos.addScaledVector(V(to.z, 0, -to.x), s * dt); if (l < 5) this.pos.addScaledVector(to, -(5 - l) * dt * 0.9);
+          this.pos.addScaledVector(V(to.z, 0, -to.x), s * dt); if (l < 5) this.pos.addScaledVector(to, -(5 - l) * dt * 0.9); if (l > 10) this.pos.addScaledVector(to, Math.min(4, (l - 10) * 0.9) * dt);
         }
       } else if (this.mind === 'walk' && this.to) {
         const to = V().copy(this.to).sub(this.pos).setY(0), l = to.length(), go = Math.min(l, 3.1 * dt);
@@ -106,7 +108,7 @@ export class Double {
     else { this.grounded = false; if (may) { this.vy -= 9.2 * dt; this.pos.y = Math.max(f, this.pos.y + this.vy * dt); } }
   }
   /** Where its gun ends, in the axes of the room. */
-muzzle(out: V3) {
+  muzzle(out: V3) {
     const g = this.body.group; if (!this.body.muzzle(out)) return out.copy(this.pos).addScaledVector(UP, 1.35).addScaledVector(this.face, 0.6);
     out.sub(g.position).applyQuaternion(q0.copy(g.quaternion).invert()); out.x *= -1; return out.applyQuaternion(g.quaternion).add(g.position);
   }

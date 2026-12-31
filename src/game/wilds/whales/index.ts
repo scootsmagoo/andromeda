@@ -170,7 +170,7 @@ class Whales implements Wonder {
   limit(p: V3) {
     if (!this.ready) return Infinity; const H = this.herd, mid = p.distanceTo(this.c.at), out = Math.max(0, mid - 34000) * 0.3; let l = 720 + 900 * H.slip + (this.boost > 0 ? 700 : 0); if (this.stage === 'after' && this.lap) l += 500; if (this.stage === 'home') l = 360; else if (this.stage === 'song' && H.singer.near < 2600) l = 190; else if (this.meetT > 0) l = 240;
     // Quick to get to, and slower among them.
-    else { const g = Math.min(H.near, this.hunt.ship.here ? Infinity : p.distanceTo(this.stage === 'lost' ? this.c.at : H.singer.w.pos)); if (this.stage === 'lost') l = Math.max(l, Math.min(3000, (g - 1000) * 0.12)); else if (!this.lap) l = Math.max(Math.min(l, 400 + 900 * H.slip + Math.max(0, g - 900) * 0.4), Math.min(5000, (g - 1500) * 0.12)); if (g < 200) l = Math.min(l, 240 + g + 700 * H.slip); }
+    else { const g = Math.min(H.near, this.hunt.ship.here ? Infinity : p.distanceTo(this.stage === 'lost' ? this.c.at : H.singer.w.pos)); if (this.stage === 'lost') { const k = H.lost.near; l = k < 2600 ? Math.min(l, 110 + k * 0.17) : Math.max(l, Math.min(3000, (g - 1000) * 0.12)); } else if (!this.lap) l = Math.max(Math.min(l, 400 + 900 * H.slip + Math.max(0, g - 900) * 0.4), Math.min(5000, (g - 1500) * 0.12)); if (g < 200) l = Math.min(l, 240 + g + 700 * H.slip); }
     return Math.max(l, out);
   }
   wall(from: V3, dir: V3, range: number) { return this.ready ? this.herd.wall(from, dir, range) : Infinity; }

@@ -16,6 +16,7 @@ import { Daylight } from './daylight';
 import { FarShade } from './farshade';
 import { FAR, Pipeline, type PlanetView, type Quality } from './pipeline';
 import { PlanetBody } from './planet';
+import type { Grain } from './early';
 import { detailTexture, volumeTexture, type SharedTextures } from './textures';
 
 /** Light bouncing about a station hall. */
@@ -63,7 +64,7 @@ export class World {
   private viewRot = new THREE.Matrix4();
   autoScale = true;
 
-  constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, readonly quality: Quality, grain?: Grain) {
     const context = openCard(canvas), turn = canTurn(context);
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, reversedDepthBuffer: turn, logarithmicDepthBuffer: !turn, stencil: false });
     soundSums(this.renderer.getContext() as WebGL2RenderingContext, eyeSource(turned(this.renderer)));
@@ -75,7 +76,7 @@ export class World {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.tex = { detail: detailTexture(), volume: volumeTexture() };
+    this.tex = { detail: detailTexture(grain?.detail), volume: volumeTexture(grain?.volume) };
     this.pipe = new Pipeline(this.renderer, this.tex, quality);
     this.fine = { splitK: this.pipe.spec.splitK, grass: this.pipe.spec.grass };
     const gal = bakeGalaxyMap(this.renderer, quality === 'low' ? 1024 : 2048);

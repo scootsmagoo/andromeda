@@ -1,5 +1,7 @@
+import { painted } from './early';
+import { FONT, type SheetJob } from './pixels';
 import * as THREE from 'three';
-import { clamp, lerp, saturate, smoothstep } from '../core/math';
+import { lerp, saturate } from '../core/math';
 import { Rng } from '../core/rng';
 
 /** What ships are made of: loose-triangle geometry, lofted hulls, drawn textures and stock fittings. Nose toward -Z, up +Y, metres. */
@@ -350,188 +352,23 @@ export const canvas = (w: number, h = w) => {
   c.height = h;
   return c.getContext('2d', { willReadFrequently: true })!;
 };
-export const FONT = `"Barlow Semi Condensed", "Arial Narrow", sans-serif`;
 
 export interface Sheet { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture; metalnessMap: THREE.Texture }
-/** Panelling, fasteners, vents, stencils and grime on a seamless square `m` metres across. */
-export function sheet(S: number, m: number, seed: number, mech: boolean, detail: THREE.DataTexture): Sheet {
-  const C = canvas(S), H = canvas(S), R = canvas(S), rng = new Rng(seed), k = S / m;
-  const grey = (v: number, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
-  for (const [c, f] of [[C, '#f4f4f4'], [H, grey(128)], [R, grey(128)]] as const) {
-    c.fillStyle = f;
-    c.fillRect(0, 0, S, S);
-    c.lineCap = 'butt';
-  }
-  const rr = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
-    c.beginPath();
-    c.roundRect(x * k, y * k, w * k, h * k, r * k);
-  };
-  const line = (x: number, y: number, w: number, h: number, r: number, wide = 0.013, dark = 0.8) => {
-    rr(C, x, y, w, h, r);
-    C.strokeStyle = `rgba(28,26,25,${0.07 * dark})`;
-    C.lineWidth = wide * 6 * k;
-    C.stroke();
-    C.strokeStyle = `rgba(16,16,18,${dark})`;
-    C.lineWidth = Math.max(1.2, wide * k);
-    C.stroke();
-    rr(H, x, y, w, h, r);
-    H.strokeStyle = grey(96, 0.6);
-    H.lineWidth = Math.max(2.5, wide * 2.2 * k);
-    H.stroke();
-    H.strokeStyle = grey(30);
-    H.lineWidth = Math.max(1.2, wide * k);
-    H.stroke();
-  };
-  const bolt = (x: number, y: number, r = 0.0075) => {
-    C.fillStyle = 'rgba(30,30,32,.55)';
-    C.beginPath();
-    C.arc(x * k, y * k, r * k, 0, 7);
-    C.fill();
-    H.fillStyle = grey(74);
-    H.beginPath();
-    H.arc(x * k, y * k, r * 1.1 * k, 0, 7);
-    H.fill();
-  };
-  const boltRow = (x: number, y: number, w: number, h: number, inset: number, gap: number) => {
-    const nx = Math.max(1, Math.round((w - inset * 2) / gap)), ny = Math.max(1, Math.round((h - inset * 2) / gap));
-    for (let i = 0; i <= nx; i++) for (const yy of [y + inset, y + h - inset]) bolt(x + inset + ((w - inset * 2) * i) / nx, yy);
-    for (let i = 1; i < ny; i++) for (const xx of [x + inset, x + w - inset]) bolt(xx, y + inset + ((h - inset * 2) * i) / ny);
-  };
-  const louvers = (x: number, y: number, w: number, h: number, n: number) => {
-    for (let i = 0; i < n; i++) {
-      const yy = y + (h * (i + 0.2)) / n, hh = (h / n) * 0.5;
-      const g = H.createLinearGradient(0, yy * k, 0, (yy + hh) * k);
-      g.addColorStop(0, grey(20));
-      g.addColorStop(1, grey(128));
-      H.fillStyle = g;
-      rr(H, x, yy, w, hh, hh * 0.4);
-      H.fill();
-      const q = C.createLinearGradient(0, yy * k, 0, (yy + hh) * k);
-      q.addColorStop(0, 'rgba(8,8,10,.92)');
-      q.addColorStop(1, 'rgba(40,40,42,.25)');
-      C.fillStyle = q;
-      rr(C, x, yy, w, hh, hh * 0.4);
-      C.fill();
-    }
-  };
-  const words = ['NO STEP', 'LIFT POINT', 'VENT', 'GND', 'O2 FILL', 'JACK 04', 'STATIC PORT', 'KEEP CLEAR', 'ACCESS 12B', 'H2O', 'HARD POINT', 'PURGE'];
-  const panel = (x: number, y: number, w: number, h: number) => {
-    const g = rng.chance(0.1) ? rng.range(196, 216) : rng.range(232, 250), warm = rng.range(-3, 4);
-    C.fillStyle = `rgb(${g + warm},${g},${g - warm})`;
-    C.fillRect(x * k, y * k, w * k, h * k);
-    H.fillStyle = grey(128 + rng.range(-7, 7));
-    H.fillRect(x * k, y * k, w * k, h * k);
-    R.fillStyle = grey(128 + rng.range(-16, 16));
-    R.fillRect(x * k, y * k, w * k, h * k);
-    line(x, y, w, h, 0);
-    const small = Math.min(w, h);
-    if (rng.chance(mech ? 0.8 : 0.55)) boltRow(x, y, w, h, 0.045, mech ? 0.11 : rng.pick([0.16, 0.22, 0.3]));
-    const r = rng.next();
-    if (small < 0.3) return;
-    if (r < 0.2) {
-      const hw = w * rng.range(0.35, 0.6), hh = h * rng.range(0.35, 0.6), hx = x + (w - hw) * rng.range(0.25, 0.75), hy = y + (h - hh) * rng.range(0.25, 0.75);
-      line(hx, hy, hw, hh, 0.05, 0.01, 0.7);
-      boltRow(hx, hy, hw, hh, 0.035, 0.18);
-      H.fillStyle = grey(140, 0.5);
-      rr(H, hx + 0.01, hy + 0.01, hw - 0.02, hh - 0.02, 0.045);
-      H.fill();
-    } else if (r < (mech ? 0.5 : 0.3)) {
-      const lw = Math.min(w * 0.6, 0.6), lh = Math.min(h * 0.55, 0.42);
-      louvers(x + (w - lw) / 2, y + (h - lh) / 2, lw, lh, Math.max(3, Math.round(lh / 0.055)));
-    } else if (r < 0.4) {
-      const cx = x + w * rng.range(0.3, 0.7), cy = y + h * rng.range(0.3, 0.7), q = rng.range(0.05, 0.09);
-      line(cx - q, cy - q, q * 2, q * 2, q, 0.009, 0.8);
-      line(cx - q * 0.6, cy - q * 0.6, q * 1.2, q * 1.2, q * 0.6, 0.007, 0.5);
-      bolt(cx, cy, 0.012);
-    } else if (r < 0.58 && !mech) {
-      C.font = `600 ${0.062 * k}px ${FONT}`;
-      C.fillStyle = 'rgba(34,34,38,.78)';
-      const s = rng.pick(words);
-      C.fillText(s, (x + 0.09) * k, (y + h - 0.09) * k, (w - 0.18) * k);
-      C.fillRect((x + 0.09) * k, (y + h - 0.075) * k, Math.min(w - 0.18, 0.3) * k, 0.008 * k);
-    }
-  };
-  const split = (x: number, y: number, w: number, h: number, d: number) => {
-    const a = w * h, big = mech ? 0.09 : 0.9;
-    if ((a < big * rng.range(0.7, 3.2) && d > 2) || Math.max(w, h) < (mech ? 0.24 : 0.55)) return panel(x, y, w, h);
-    const f = rng.pick([0.33, 0.5, 0.5, 0.62]);
-    if (w * (mech ? 1 : 0.62) > h) {
-      split(x, y, w * f, h, d + 1);
-      split(x + w * f, y, w * (1 - f), h, d + 1);
-    } else {
-      split(x, y, w, h * f, d + 1);
-      split(x, y + h * f, w, h * (1 - f), d + 1);
-    }
-  };
-  split(0, 0, m, m, 0);
-  // Streaks drawn back along the airflow, then a few honest scratches.
-  for (let i = 0; i < (mech ? 40 : 150); i++) {
-    const x = rng.range(0, m), y = rng.range(0, m), l = rng.range(0.15, 1.1), a = rng.range(0.03, 0.13), h = rng.range(0.008, 0.05);
-    for (const o of [0, -m]) {
-      const g = C.createLinearGradient((x + o) * k, 0, (x + o + l) * k, 0);
-      g.addColorStop(0, `rgba(60,48,36,0)`);
-      g.addColorStop(0.5, `rgba(60,48,36,${a})`);
-      g.addColorStop(1, `rgba(60,48,36,0)`);
-      C.fillStyle = g;
-      C.fillRect((x + o) * k, y * k, l * k, h * k);
-    }
-  }
-  for (let i = 0; i < 90; i++) {
-    const x = rng.range(0.1, m - 0.3) * k, y = rng.range(0.1, m - 0.2) * k, a = rng.range(-0.5, 0.5), l = rng.range(0.02, 0.16) * k;
-    R.strokeStyle = grey(70, 0.8);
-    R.lineWidth = 1.3;
-    R.beginPath();
-    R.moveTo(x, y);
-    R.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-    R.stroke();
-  }
-
-  // Cloudy dirt and wear noise from the shared detail texture, at two scales.
-  const D = canvas(512), id = D.createImageData(512, 512), src = detail.image.data as Uint8Array;
-  for (let i = 0; i < 512 * 512; i++) {
-    id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = src[i * 4]!;
-    id.data[i * 4 + 3] = 255;
-  }
-  D.putImageData(id, 0, 0);
-  const N = canvas(S);
-  N.drawImage(D.canvas, 0, 0, S, S);
-  N.globalAlpha = 0.5;
-  const tiles = mech ? 2 : 4, q = S / tiles;
-  for (let i = 0; i < tiles * tiles; i++) N.drawImage(D.canvas, (i % tiles) * q, Math.floor(i / tiles) * q, q, q);
-
-  const px = (c: CanvasRenderingContext2D) => c.getImageData(0, 0, S, S);
-  const c = px(C), cd = c.data, h = px(H).data, r = px(R).data, n = px(N).data;
-  const nor = new Uint8Array(S * S * 4), orm = new Uint8Array(S * S * 4), mask = S - 1, bump = mech ? 0.02 : 0.013;
-  for (let j = 0; j < S; j++)
-    for (let i = 0; i < S; i++) {
-      const o = (j * S + i) * 4, L = (j * S + ((i - 1) & mask)) * 4, Rt = (j * S + ((i + 1) & mask)) * 4, U = (((j - 1) & mask) * S + i) * 4, Dn = (((j + 1) & mask) * S + i) * 4;
-      const dx = (h[Rt]! - h[L]!) * bump, dy = (h[Dn]! - h[U]!) * bump, l = 1 / Math.sqrt(dx * dx + dy * dy + 1);
-      nor[o] = (0.5 - dx * l * 0.5) * 255;
-      nor[o + 1] = (0.5 - dy * l * 0.5) * 255;
-      nor[o + 2] = (0.5 + l * 0.5) * 255;
-      nor[o + 3] = 255;
-      const w = n[o]! / 255, dirt = smoothstep(0.46, 0.78, w) * (mech ? 0.3 : 0.15);
-      cd[o] = cd[o]! * (1 - dirt * 0.85);
-      cd[o + 1] = cd[o + 1]! * (1 - dirt);
-      cd[o + 2] = cd[o + 2]! * (1 - dirt * 1.2);
-      orm[o] = n[o]!;
-      orm[o + 1] = clamp((mech ? 0.5 : 0.47) + (r[o]! - 128) / 420 + (w - 0.5) * 0.35, 0.2, 0.95) * 255;
-      orm[o + 2] = (mech ? 0.5 : 0.12) * 255;
-      orm[o + 3] = 255;
-    }
-  const tex = (d: Uint8Array | Uint8ClampedArray, srgb: boolean) => {
-    const t = new THREE.DataTexture(new Uint8Array(d.buffer as ArrayBuffer), S, S, THREE.RGBAFormat);
+/** Panelling, fasteners, vents, stencils and grime on a seamless square. The pictures may come later than the ship that wears them: until then it is plain. */
+export function sheet(job: SheetJob, detail: THREE.DataTexture): Sheet {
+  const tex = (srgb: boolean) => {
+    const t = new THREE.DataTexture(null, job.S, job.S, THREE.RGBAFormat);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = true;
     t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.needsUpdate = true;
     return t;
   };
-  const o = tex(orm, false);
-  return { map: tex(cd, true), normalMap: tex(nor, false), roughnessMap: o, metalnessMap: o };
+  const map = tex(true), normalMap = tex(false), orm = tex(false), put = (t: THREE.DataTexture, data: Uint8Array<ArrayBuffer>) => { t.image.data = data; t.needsUpdate = true; };
+  painted(job, detail.image.data as Uint8Array, (p) => { put(map, p.map); put(normalMap, p.nor); put(orm, p.orm); });
+  return { map, normalMap, roughnessMap: orm, metalnessMap: orm };
 }
 
 /** Draws now and again once the interface font has loaded. */

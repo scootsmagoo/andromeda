@@ -41,12 +41,14 @@ export class Rng {
   }
   /** Picks from [item, weight] pairs. */
   weighted<T>(items: readonly (readonly [T, number])[]): T {
+    // Counted by hand: a catalogue of stars goes through here a hundred thousand times before the first picture.
+    const n = items.length;
     let total = 0;
-    for (const [, w] of items) total += w;
+    for (let i = 0; i < n; i++) total += items[i]![1];
     let r = this.next() * total;
-    for (const [item, w] of items) {
-      r -= w;
-      if (r <= 0) return item;
+    for (let i = 0; i < n; i++) {
+      r -= items[i]![1];
+      if (r <= 0) return items[i]![0];
     }
     return items[items.length - 1]![0];
   }

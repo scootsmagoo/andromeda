@@ -14,9 +14,12 @@ float vnoise(vec3 p) {
   return mix(mix(mix(hash13(i), hash13(i + vec3(1,0,0)), f.x), mix(hash13(i + vec3(0,1,0)), hash13(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+// Always nothing, but the compiler does not know that. Told how often the loop goes round, the Windows one writes every turn of it out in full, each with
+// eight corners of noise, and takes ten times as long over it.
+uniform int uNil;
 float vfbm(vec3 p, int oct) {
   float s = 0.0, a = 0.5;
-  for (int i = 0; i < oct; i++) { s += a * vnoise(p); p = p * 2.03 + vec3(17.1, 3.7, 9.2); a *= 0.5; }
+  for (int i = 0; i < oct + uNil; i++) { s += a * vnoise(p); p = p * 2.03 + vec3(17.1, 3.7, 9.2); a *= 0.5; }
   return s;
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }

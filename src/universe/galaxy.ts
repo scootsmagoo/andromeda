@@ -48,10 +48,13 @@ const LUM: Record<StarKind, [number, number]> = {
   giant: [90, 900], whitedwarf: [0.01, 0.08], neutron: [0.05, 0.2], blackhole: [0.3, 1.2],
 };
 
-function makeStar(sx: number, sy: number, sz: number, n: number): StarRef {
+function makeStar(sx: number, sy: number, sz: number, n: number): StarRef { return starWithin(sx, sy, sz, n, null, 0)!; }
+/** The star, or nothing if it is further than the root of `r2` from `near`: where it is comes first, and the rest costs more. */
+function starWithin(sx: number, sy: number, sz: number, n: number, near: Vec3 | null, r2: number): StarRef | null {
   const seed = hash32(GALAXY_SEED, sx, sy, sz, n);
   const rng = new Rng(seed);
   const pos: Vec3 = [(sx + rng.next()) * SECTOR, (sy + rng.next()) * SECTOR, (sz + rng.next()) * SECTOR];
+  if (near && distSq(pos, near) > r2) return null;
   const kind = rng.weighted(KINDS);
   const [t0, t1] = TEMP[kind];
   const [l0, l1] = LUM[kind];
@@ -79,6 +82,8 @@ export function getStar(sx: number, sy: number, sz: number, n: number): StarRef 
   return makeStar(sx, sy, sz, n);
 }
 
+/** How far `v` is from the nearest side of slab `i`, nothing if it is in it. A hair less, to be on the safe side of rounding. */
+const gap = (v: number, i: number) => Math.max(0, i * SECTOR - v - 1e-6, v - (i + 1) * SECTOR - 1e-6);
 export function starsNear(p: Vec3, radius: number, limit = Infinity): StarRef[] {
   const out: StarRef[] = [];
   const lo = p.map((v) => Math.floor((v - radius) / SECTOR));
@@ -87,10 +92,14 @@ export function starsNear(p: Vec3, radius: number, limit = Infinity): StarRef[] 
   for (let x = lo[0]!; x <= hi[0]!; x++)
     for (let y = lo[1]!; y <= hi[1]!; y++)
       for (let z = lo[2]!; z <= hi[2]!; z++) {
+        // A corner of the box that the sphere never reaches holds nothing worth counting.
+        const ex = gap(p[0], x), ey = gap(p[1], y), ez = gap(p[2], z);
+        if (ex * ex + ey * ey + ez * ez > r2) continue;
         const count = sectorCount(x, y, z);
         for (let n = 0; n < count; n++) {
-          const s = x === 0 && y === 0 && z === 0 && n === 0 ? CORE_STAR : makeStar(x, y, z, n);
-          if (distSq(s.pos, p) <= r2) out.push(s);
+          if (x === 0 && y === 0 && z === 0 && n === 0) { if (distSq(CORE_STAR.pos, p) <= r2) out.push(CORE_STAR); continue; }
+          const s = starWithin(x, y, z, n, p, r2);
+          if (s) out.push(s);
         }
       }
   if (out.length > limit) {

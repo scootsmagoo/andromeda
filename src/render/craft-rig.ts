@@ -1,3 +1,4 @@
+import { PLATING } from './early';
 import * as THREE from 'three';
 import { clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
@@ -89,8 +90,8 @@ const SHARED = new WeakMap<World, Shared>();
 function shared(world: World): Shared {
   let s = SHARED.get(world);
   if (!s) SHARED.set(world, (s = {
-    paint: sheet(world.quality === 'low' ? 1024 : 2048, 5, 3101, false, world.tex.detail),
-    mech: sheet(1024, 2, 3102, true, world.tex.detail),
+    paint: sheet(PLATING[world.quality === 'low' ? 'small' : 'full'], world.tex.detail),
+    mech: sheet(PLATING.mech, world.tex.detail),
     art: screens(), last: [],
   }));
   return s;

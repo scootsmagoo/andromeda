@@ -111,7 +111,7 @@ export class GhostShip {
     if (this.crew > 0.01) for (let i = 0; i < this.crews.length; i++) { const p = this.crews[i]!, k = clamp(this.crew * 1.3 - ((p.z - 1700) / 1900) * 1.0, 0, 1); if (k <= 0) continue; this.settle(p, a); a.y += Math.sin(time * 0.8 + i) * 0.4; const f = k * (0.8 + 0.2 * Math.sin(time * 5 + i * 3)); G.add(a.x, a.y, a.z, 5, 1.5 * f, 7 * f, 3.6 * f); }
     // Once she has gone, or been relieved, the others say so to one another across the dark.
     for (let i = 0; i < this.yard.hulks.length; i++) { const h = this.yard.hulks[i]!, k = clamp(this.answer * 26000 - h.p.length(), 0, 1); if (k > 0) G.add(h.p.x, h.p.y + h.r * 1.1, h.p.z, 90, 2.4, 11, 5.5, 1 + (h.p.length() / 9000) % 1); else if (far < 40e3 && i > 2) G.add(h.p.x, h.p.y + h.r, h.p.z, 22, 0.5, 2.6, 1.4, 0.05 + ((i * 0.171) % 0.9)); }
-    for (const s of this.signals) { G.add(s.p.x, s.p.y, s.p.z, 150, 9 * s.k, 15 * s.k, 12 * s.k); G.add(s.p.x, s.p.y, s.p.z, 900, 0.5 * s.k, 1.5 * s.k, 1 * s.k); }
+    for (const s of this.signals) { const r = clamp(s.p.distanceTo(this.off) * 0.09, 14, 900); G.add(s.p.x, s.p.y, s.p.z, Math.min(150, r * 0.5), 9 * s.k, 15 * s.k, 12 * s.k); G.add(s.p.x, s.p.y, s.p.z, r, 0.5 * s.k, 1.5 * s.k, 1 * s.k); }
     G.flush();
   }
   /** Her shadow on herself. She does not turn, so it is drawn once, and again only while she is coming apart. */

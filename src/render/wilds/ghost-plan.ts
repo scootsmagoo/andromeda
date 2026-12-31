@@ -116,8 +116,8 @@ export class Moving {
 const V = () => new THREE.Vector3();
 /** Where each half has got to: fore, then aft. */
 export function halves(k: number, fore: { p: THREE.Vector3; q: THREE.Quaternion }, aft: { p: THREE.Vector3; q: THREE.Quaternion }) {
-  const pivot = pv.set(0, -380, BREAK); fore.q.setFromEuler(eu.set(-0.2 * k, 0.13 * k, -0.07 * k)); aft.q.setFromEuler(eu.set(0.13 * k, -0.06 * k, 0.16 * k));
-  fore.p.copy(pivot).applyQuaternion(fore.q).negate().add(pivot); fore.p.z -= 330 * k; fore.p.y += 60 * k; aft.p.copy(pivot).applyQuaternion(aft.q).negate().add(pivot); aft.p.z += 260 * k; aft.p.y += 40 * k;
+  const pivot = pv.set(0, -380, BREAK); fore.q.setFromEuler(eu.set(-0.27 * k, 0.17 * k, -0.1 * k)); aft.q.setFromEuler(eu.set(0.19 * k, -0.1 * k, 0.2 * k));
+  fore.p.copy(pivot).applyQuaternion(fore.q).negate().add(pivot); fore.p.z -= 430 * k; fore.p.y += 60 * k; aft.p.copy(pivot).applyQuaternion(aft.q).negate().add(pivot); aft.p.z += 340 * k; aft.p.y += 40 * k;
 }
 const pv = V(), eu = new THREE.Euler(), H0 = { p: V(), q: new THREE.Quaternion() }, H1 = { p: V(), q: new THREE.Quaternion() }, l0 = V(), qi = new THREE.Quaternion();
 

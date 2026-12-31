@@ -154,7 +154,7 @@ class Patience implements Wonder {
   private burn(dt: number) {
     const S = this.ship; if ((this.burnT -= dt) > 0) return; this.burnT = 0.13; const o = this.burning.length ? pick(this.burning) : null; if (o && S.inside < 0.5 && o.distanceTo(this.l) < 7000) this.boom(V(o.x + (Math.random() - 0.5) * 50, o.y, o.z + (Math.random() - 0.5) * 60), 62 + Math.random() * 60, 2.8, 0.85, V(o.x > 0 ? 16 : -16, 34, 30));
     // Where she broke, something is still warm.
-    if (this.stage === 'over' && Math.random() < 0.2) { const s = Math.random() < 0.5 ? -1 : 1; this.boom(V((Math.random() - 0.5) * 520, (Math.random() - 0.6) * 520, BREAK + s * 60), 80, 4.5, 0.62, V(0, 9, 0)); }
+    if (this.stage === 'over' && Math.random() < 0.3) { const s = Math.random() < 0.5 ? -1 : 1; this.boom(V((Math.random() - 0.5) * 520, (Math.random() - 0.6) * 520, BREAK + s * 60), 110, 5, 0.7, V(0, 9, 0)); }
   }
 
   // ------------------------------------------------------------ the lamps in the graveyard
@@ -196,7 +196,7 @@ class Patience implements Wonder {
     if (F.kind === 'open') { const t = smoothstep(0, 4.6, F.t); L(a.set(1500 - 620 * t, 120 - 120 * t, -1700 + 330 * t), b.set(BREACH.x, BREACH.y, BREACH.z)); return 48; }
     // First beside the muzzle as they come out of it, then out and away until all of her fits.
     const t = F.t, near = 1 - smoothstep(1.5, 5, t); this.ship.toLocal(this.c.here, b); if (near > 0.98) { L(a.set(760, 330, -5700), b.set(b.x * 0.5, BORE.y, Math.max(b.z, -6000) + 420)); return 58; }
-    const w = smoothstep(1.3, 6, t), z = t * 60; L(a.set(760 + 4700 * w + z, 330 + 1500 * w, -5700 - z), b.set(0, -60 * w, THREE.MathUtils.lerp(-5580, -350, w))); return 58 - 8 * w;
+    const w = smoothstep(1.3, 6, t), z = t * 60; L(a.set(760 + 3100 * w + z, 330 + 900 * w, -5700 + 2300 * w), b.set(0, -40 * w, THREE.MathUtils.lerp(-5580, -260, w))); return 58 + 4 * w;
   }
   steer(dt: number, _i: FlightInput, f: Flight): boolean {
     const F = this.film; if (!F) return false; if (F.kind !== 'end') { f.vel.multiplyScalar(Math.exp(-dt * 1.5)); f.pos.addScaledVector(f.vel, dt); return true; }
@@ -262,8 +262,8 @@ class Patience implements Wonder {
   // ------------------------------------------------------------ four: out
 
   private flee(dt: number) {
-    const S = this.ship, l = this.l, c = this.c, w = this.where(l); this.fleeT += dt; S.blockOpen = smoothstep(0.4, 1.9, this.fleeT); if (l.z < -2900) S.capOpen = Math.min(1, S.capOpen + dt * 0.9); if (!this.chase && (l.z < 3000 || this.fleeT > 14)) { this.chase = true; this.fireZ = Math.max(3560, l.z + 900); }
-    if (this.chase) { { const g = this.fireZ - l.z, v = g > 620 ? 400 : g > 260 ? 336 : 296; this.fireZ = Math.min(this.fireZ - dt * v * (this.kind ? 0.86 : 1), l.z + (this.kind ? 1500 : 1150)); } S.fireK = 1; S.fire.set(0, BORE.y, this.fireZ); if (w !== 'out') S.life = 0.72 + 0.28 * Math.sin(this.now * 23) * Math.sin(this.now * 7); } else { S.fire.set(0, 0, 3600); S.fireK = this.fleeT * 0.05; }
+    const S = this.ship, l = this.l, c = this.c, w = this.where(l); this.fleeT += dt; S.blockOpen = smoothstep(0.4, 1.9, this.fleeT); if (l.z < -2900) S.capOpen = Math.min(1, S.capOpen + dt * 0.9); if (!this.chase && w !== 'out' && (l.z < 3000 || this.fleeT > 14)) { this.chase = true; this.fireZ = Math.max(3560, l.z + 900); }
+    if (this.chase) { { const g = this.fireZ - l.z, v = g > 440 ? 400 : g > 220 ? 336 : 296; this.fireZ = Math.min(this.fireZ - dt * v * (this.kind ? 0.86 : 1), l.z + (this.kind ? 1500 : 1150)); } S.fireK = 1; S.fire.set(0, BORE.y, this.fireZ); if (w !== 'out') S.life = 0.72 + 0.28 * Math.sin(this.now * 23) * Math.sin(this.now * 7); } else { S.fire.set(0, 0, 3600); S.fireK = this.fleeT * 0.05; }
     const near = clamp(1 - (this.fireZ - l.z) / 900, 0, 1);
     if (this.chase && (this.popT -= dt) < 0) {
       this.popT = 0.055; const r = Math.sqrt(Math.random()) * 80, t = Math.random() * TAU, room = this.fireZ > 3050 ? 2.6 : 1; S.fires.add(V(Math.cos(t) * r * room, BORE.y + Math.sin(t) * r * room, this.fireZ + 40), V(0, 0, -240), 120, 1.1, 1.9);
@@ -294,7 +294,7 @@ class Patience implements Wonder {
 
   private bellAt(out: V3) { return this.ship.settle(out.set(0, 738, 3470), out); }
   private wreck(dt: number) {
-    const S = this.ship, c = this.c; S.signals.push({ p: this.bellAt(V()), k: 0.5 + 0.2 * Math.sin(this.now * 1.3) });
+    const S = this.ship, c = this.c; S.fire.set(0, 20, BREAK); S.fireK = 0.7 + 0.12 * Math.sin(this.now * 5.3) * Math.sin(this.now * 2.1); S.signals.push({ p: this.bellAt(V()), k: 0.5 + 0.2 * Math.sin(this.now * 1.3) });
     if (this.bellT >= 0) { this.bellT += dt; S.answer = this.bellT < 14 ? Math.min(1, this.bellT / 5) : Math.max(0, 1 - (this.bellT - 14) / 5); if (S.answer <= 0) this.bellT = -1; } else S.answer = c.has('relieved') ? 0.0 : 0;
     // The barrel is open at both ends now, and dead straight.
     const h = this.fore(this.l, V()), r = Math.hypot(h.x, h.y - BORE.y); if (this.raceWas > BREAK - 40 && h.z <= BREAK - 40 && r < 110) { this.race = 0; this.voice.bell(0.6); c.say('Through the great gun', this.bestRun()); } else if (this.race >= 0) { this.race += dt; if (h.z < BOW - 30) { const t = this.race, best = c.best('barrel'), new_ = best === null || t < best; if (r < 260) { if (new_) c.setBest('barrel', t); c.announce(`${t.toFixed(2)} seconds`, new_ ? 'A new best time' : this.bestRun(), 4); this.voice.bell(); if (new_ && best === null) c.pay(1500, 'First through the great gun'); } this.race = -1; } else if (r > 200 || this.race > 60) this.race = -1; } this.raceWas = h.z;
@@ -302,10 +302,10 @@ class Patience implements Wonder {
   private bestRun() { const t = this.c.best('barrel'); return t === null ? 'Out at the bow, as fast as you can' : `Your best time is ${t.toFixed(2)} seconds`; }
   private ring() { this.bellT = 0; this.voice.bell(); this.after(1.6, () => this.voice.bell(0.8)); if (this.c.has('relieved')) this.after(3.5, () => this.voice.home()); else this.after(3, () => this.say('bell', LINES.bell, true)); }
   private bell() {
-    const c = this.c; if (!c.has('bell')) { c.done('bell'); this.ring(); this.after(3, () => { c.read('The log of the Long Patience', LOG); c.pay(4000, 'The bell money, left in an envelope'); }); return; }
+    const c = this.c; if (!c.has('bell')) { c.done('bell'); this.ring(); this.after(3, () => { c.read('The last pages of the ship’s log', LOG); c.pay(4000, 'The bell money, left in an envelope'); }); return; }
     const close = () => c.talk.close(); c.talk.open({ name: 'The ship’s bell', title: SHIP, css: CSS, line: 'It is as tall as you are, and somebody has kept it polished.', options: [
       ...(c.has('order') && !c.has('relieved') ? [{ label: 'Read out the order from the Linnet', pick: () => { close(); c.done('relieved'); this.ring(); this.after(4, () => this.say('late', LINES.late, true)); c.pay(5000, 'A fleet’s back pay'); } }] : []),
-      { label: 'Ring it', note: 'The other wrecks answer.', pick: () => { close(); this.ring(); } }, { label: 'Ring for battle stations', note: 'Fight the whole battle again, as she remembers it.', pick: () => { close(); this.again(); } }, { label: 'Read the log again', pick: () => { close(); c.read('The log of the Long Patience', LOG); } }, { label: 'Leave it be', pick: close }] });
+      { label: 'Ring it', note: 'The other wrecks answer.', pick: () => { close(); this.ring(); } }, { label: 'Ring for battle stations', note: 'Fight the whole battle again, as she remembers it.', pick: () => { close(); this.again(); } }, { label: 'Read the log again', pick: () => { close(); c.read('The last pages of the ship’s log', LOG); } }, { label: 'Leave it be', pick: close }] });
   }
   private again() { this.voice.drums(); this.dream = true; this.kind = false; this.reset('quiet'); this.told.clear(); const p = V(2600, 1300, -11000); this.c.put(this.ship.toWorld(p, p), this.world(0, 100, -2000), 200, true); }
 

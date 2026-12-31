@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, smoothstep, type Rgb } from '../../../core/math';
 import { Rng } from '../../../core/rng';
-import { officeMat } from '../../../render/strange/office-kit';
+import { halos, officeMat, type Lamp } from '../../../render/strange/office-kit';
 import { PROPS } from '../../../render/strange/office-props';
 import type { Act, Sight } from '../../field';
 import { BAYS, CREAM, DARKWOOD, GOLD, HALL, Way } from './plan';
@@ -12,15 +12,16 @@ import { applause, ding, ping, puff, rustle, thud, tune, pipe, hush, type Hum } 
 import { CLAIM, KEEPSAKE, NOTES, TICKET } from './words';
 
 type V3 = THREE.Vector3; type P3 = readonly [number, number, number];
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), H = HALL.home, N = 520, BOX = V(0.2, 1.15, HALL.counter + 0.35);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), H = HALL.home, N = 1500, BOX = V(0.2, 1.15, HALL.counter + 0.35);
 /** What is on the sheets that come close enough to be read, in the order that they come. */
 const NEAR = [0, 1, 2, 3, 10, 13, 15] as const, DWELL = 2.7;
 /** When each part begins, seconds. */
 const AT = { lid: 3, out: 5, read: 7, over: 7 + NEAR.length * DWELL, home: 39, rest: 58, end: 62 };
 /** How it ends, how it is ever after, and how one comes in, which is down. */
 export class Finale implements Part {
-  private t = -1; private first: boolean; private down = true; private home = new THREE.Group(); private things: { id: Away; g: THREE.Group; to: V3; from: V3; k: number }[] = []; private solids: Block[] = []; private birds!: THREE.InstancedMesh; private box = new THREE.Group(); private lid = new THREE.Group(); private sheets: THREE.Mesh[] = []; private way: Way; private mats: { d: number; r: number; a: number; s: number }[] = []; private ready = false; private view = V(); private aim = V(); private hum: Hum | null = null; private note = 0; private skip = 0; private lampAt = 0; private moment = 0;
+  private t = -1; private first: boolean; private down = true; private home = new THREE.Group(); private things: { id: Away; g: THREE.Group; to: V3; from: V3; k: number }[] = []; private solids: Block[] = []; private birds!: THREE.InstancedMesh; private box = new THREE.Group(); private lid = new THREE.Group(); private sheets: THREE.Mesh[] = []; private way: Way; private mats: { d: number; r: number; a: number; s: number }[] = []; private ready = false; private view = V(); private aim = V(); private hum: Hum | null = null; private note = 0; private skip = 0; private moment = 0;
   constructor(private o: Office) { this.first = o.first; this.way = new Way([V(BOX.x, 1.4, BOX.z), V(0.4, 3.4, -36), V(3, 7, -28), V(4, 9, -8), V(3, 10, 18), V(-1, 12, 30), V(-5, 11, 16), V(-4, 8, -10), V(-1, 9, -38), V(0, 12, -62), V(0, 24, -120), V(10, 60, -300), V(-20, 130, -640), V(0, 260, -1200)]); }
+  /** The lamps go down when the box is opened, and stay down until they all come up. */ get dim() { return this.t > 1.5 && this.t < AT.over + 6; }
   get playing() { return this.t >= 0; }
   get keys(): [string, string][] { return [['Hold Space', 'Skip']]; }
   *build(): Generator<void> {
@@ -28,7 +29,7 @@ export class Finale implements Part {
     // The box: brass corners, and a strap that has gone at the holes.
     const b = o.stage(); b.dye('wood', [0.2, 0.1, 0.05]); for (const [x, y, z, w, h, l] of [[0, 0, 0, 0.9, 0.03, 0.56], [0, 0, 0.27, 0.9, 0.4, 0.03], [0, 0, -0.27, 0.9, 0.4, 0.03], [0.44, 0, 0, 0.03, 0.4, 0.56], [-0.44, 0, 0, 0.03, 0.4, 0.56]] as const) b.box(x, y, z, w, h, l, 0.4); b.dye('brass', GOLD); for (const x of [-0.44, 0.44]) for (const z of [-0.27, 0.27]) b.box(x, 0, z, 0.06, 0.41, 0.06); b.dye('paper', CREAM); for (let i = 0; i < 9; i++) b.at(r.range(-0.25, 0.25), 0.1 + i * 0.025, r.range(-0.1, 0.1), () => b.box(0, 0, 0, 0.3, 0.008, 0.2), r.range(-0.6, 0.6)); o.mesh(b, { move: true, parent: this.box }); const l = o.stage(); l.dye('wood', [0.23, 0.115, 0.055]).box(0, 0, 0.285, 0.94, 0.09, 0.6, 0.4); l.dye('brass', GOLD); for (const x of [-0.3, 0.3]) l.box(x, 0, 0.285, 0.05, 0.1, 0.62); l.box(0, -0.06, 0.59, 0.12, 0.14, 0.02); this.lid.position.set(0, 0.4, -0.285); o.mesh(l, { move: true, parent: this.lid }); this.box.add(this.lid); this.box.position.copy(BOX); this.box.visible = false; o.group.add(this.box);
     // What comes out of it. Folded once, and off.
-    const p = o.stage(); p.dye('paper', [0.74, 0.68, 0.54]).sheet(2, 1, (i, j) => [(i - 1) * 0.3, 0, (j - 0.5) * 0.34 * (i === 1 ? 1.25 : 0.8)]); const flap = o.keep(officeMat(o.c.world.self, o.c.world.tex.detail, o.air, { key: '-flap', wave: 'transformed.y += abs(position.x) * sin(uT * 13.0 + instanceMatrix[3].z * 0.7) * 0.9;' })); this.birds = o.keep(new THREE.InstancedMesh(o.keep(p.make()), flap, N)); this.birds.frustumCulled = false; this.birds.visible = false; o.group.add(this.birds); const m = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < N; i++) { this.birds.setMatrixAt(i, m); this.mats.push({ d: r.next() ** 1.3 * 15, r: r.range(0.3, 4.6), a: r.range(0, TAU), s: r.range(0.75, 1.35) }); } yield;
+    const p = o.stage(); p.dye('lamp', [0.34, 0.25, 0.13]).sheet(2, 1, (i, j) => [(i - 1) * 0.3, 0, (j - 0.5) * 0.34 * (i === 1 ? 1.25 : 0.8)]); const flap = o.keep(officeMat(o.c.world.self, o.c.world.tex.detail, o.air, { key: '-flap', wave: 'transformed.y += abs(position.x) * sin(uT * 13.0 + instanceMatrix[3].z * 0.7) * 0.9;' })); this.birds = o.keep(new THREE.InstancedMesh(o.keep(p.make()), flap, N)); this.birds.frustumCulled = false; this.birds.visible = false; o.group.add(this.birds); const m = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color(); for (let i = 0; i < N; i++) { this.birds.setMatrixAt(i, m); this.birds.setColorAt(i, col.set([0xffffff, 0xffe0b0, 0xc8d8ff, 0xffb894][r.int(0, 3)]!).multiplyScalar(r.range(0.55, 1.5))); this.mats.push({ d: r.next() ** 1.3 * 15, r: r.range(0.3, 4.6), a: r.range(0, TAU), s: r.range(0.75, 1.35) }); } yield;
     const wrap = (g: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, h: number) => { let line = '', yy = y; const out: string[] = []; for (const q of text.split(' ')) { if (g.measureText(`${line} ${q}`).width > w && line) { out.push(line); line = q; } else line = line ? `${line} ${q}` : q; } out.push(line); yy -= ((out.length - 1) * h) / 2; for (const q of out) { g.fillText(q, x, yy); yy += h; } };
     for (const [i, n] of NEAR.entries()) { const s = o.sign(1.7, 1.06, (g, W, h) => { g.fillStyle = '#f3e8ca'; g.beginPath(); g.moveTo(8, 14); g.lineTo(W - 14, 5); g.lineTo(W - 5, h - 14); g.lineTo(12, h - 5); g.closePath(); g.fill(); g.strokeStyle = 'rgba(90,70,40,0.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2, 8); g.lineTo(W / 2, h - 8); g.moveTo(8, h / 2); g.lineTo(W - 8, h / 2); g.stroke(); g.fillStyle = ['#1f2440', '#3a2416', '#17301f'][i % 3]!; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic ${h * 0.125}px Georgia, serif`; wrap(g, NOTES[n]!, W / 2, h / 2, W * 0.78, h * 0.17); }, { clear: true, px: 380, k: 0.8 }); s.material.side = THREE.DoubleSide; s.visible = false; this.sheets.push(s); } yield;
     yield* this.house(); if (done) { this.settle(); }
@@ -56,7 +57,18 @@ export class Finale implements Part {
   }
   private floor!: THREE.Mesh;
   /** Ever after. */
-  private settle() { const o = this.o; for (const T of this.things) { T.k = 1; T.g.position.copy(T.to); T.g.scale.setScalar(1); } this.floor.scale.setScalar(1); this.home.visible = true; for (const b of this.solids) b.off = false; this.box.visible = true; this.box.position.set(H.x + 0.32, 0.07 + 0.755, H.z + 0.02); this.box.scale.setScalar(0.5); this.box.rotation.y = 0.5; this.lid.rotation.x = -1.9; o.air.uWave.value = 1e5; if (!this.lampAt) { this.lampAt = 1; o.lamps.push({ x: H.x, y: 1.95, z: H.z + 0.3, r: 11, rgb: [22, 14.5, 7], dark: true }, { x: H.x - 3, y: 0.6, z: H.z - 1.1, r: 4, rgb: [7, 2.6, 0.8], dark: true }, { x: H.x + 1.6, y: 2.8, z: H.z - 1.8, r: 8, rgb: [8, 5.4, 2.8], dark: true }, { x: H.x - 2.8, y: 2.6, z: H.z + 2.4, r: 7, rgb: [7, 4.8, 2.6], dark: true }); } for (const b of o.hall.bays.list) o.hall.bays.empty(b); }
+  private settle() { const o = this.o; for (const T of this.things) { T.k = 1; T.g.position.copy(T.to); T.g.scale.setScalar(1); } this.floor.scale.setScalar(1); this.home.visible = true; for (const b of this.solids) b.off = false; this.box.visible = true; this.box.position.set(H.x + 0.32, 0.07 + 0.755, H.z + 0.02); this.box.scale.setScalar(0.5); this.box.rotation.y = 0.5; this.lid.rotation.x = -1.9; o.air.uWave.value = 1e5; this.kindle(1); for (const b of o.hall.bays.list) o.hall.bays.empty(b); }
+
+  private warm: Lamp[] = [];
+  /** The light on over the table, the stove, and one by the bed: 0 out, 1 lit. */
+  private kindle(k: number) {
+    const o = this.o; if (!this.warm.length) {
+      this.warm = ([[0, 1.75, 0.3, 13, 62, 41, 20], [-2.9, 0.7, -1.1, 6, 30, 11, 3], [2.6, 3.4, -1.6, 9, 34, 23, 11], [-2.9, 2.4, 2.2, 9, 32, 21, 10], [-2, 1.7, -2.6, 6, 13, 9, 5]] as const).map(([x, y, z, r]) => ({ x: H.x + x, y, z: H.z + z, r, rgb: [0, 0, 0] as Rgb, dark: true, first: 40 })); this.full = [[27, 18, 9], [17, 6.4, 1.8], [17, 11.5, 5.6], [15, 10, 5], [7, 4.8, 2.6]]; o.lamps.push(...this.warm);
+      const S = halos([[0, 1.9, 0.3, 2.6, 0.5], [-3.15, 0.5, -1.1, 1.5, 0.35], [-0.3, 0.95, 0.35, 0.8, 0.12]].map(([x, y, z, size, q]) => ({ x: H.x + x!, y: y!, z: H.z + z!, size: size!, rgb: [q!, q! * 0.6, q! * 0.25] as Rgb })), this.glim); o.keep(S.geometry); o.keep(S.material); o.fx.add(S);
+    }
+    this.glim.value = k * o.bright.value; this.warm.forEach((l, i) => { const c = this.full[i]!; l.rgb[0] = c[0] * k; l.rgb[1] = c[1] * k; l.rgb[2] = c[2] * k; });
+  }
+  private full: Rgb[] = []; private glim = { value: 0 };
 
   // ---- The ticket, and what it was for
 
@@ -76,7 +88,7 @@ export class Finale implements Part {
     // And every lamp on every shelf, going away from the counter.
     if (t > AT.over) { const u = t - AT.over; o.air.uWave.value = u < 8 ? 16 * u + 8 * u * u : 1e5; if (hit(AT.over + 0.4) || hit(AT.over + 2) || hit(AT.over + 4)) thud(o.d, 0.5); }
     // Eight very large items, coming down to their proper size.
-    if (hit(AT.home)) { this.home.visible = true; for (const T of this.things) { T.k = 0; T.g.scale.setScalar(1e-3); } puff(o.d, 300, 0.4, 2, 0, 'bandpass', 900); } if (t > AT.home) { this.floor.scale.setScalar(Math.max(1e-3, smoothstep(AT.home, AT.home + 1.4, t))); this.things.forEach((T, i) => { const s = AT.home + 1 + i * 1.55, k = clamp((t - s) / 2.6, 0, 1), was1 = T.k; T.k = k; const e = k * k * (3 - 2 * k), bay = o.hall.bays.list.find((b) => b.id === T.id)!; if (k > 0 && bay.stuff.visible) { o.hall.bays.empty(bay); puff(o.d, 900, 0.25, 0.6); } T.g.position.lerpVectors(T.from, T.to, e); T.g.position.y += Math.sin(e * Math.PI) * 4.5; T.g.rotation.x = 0; T.g.scale.setScalar(Math.max(1e-3, smoothstep(0, 0.12, k) * lerp(3.4, 1, e))); if (was1 < 1 && k === 1) { thud(o.d, 0.35); ping(o.d, [392, 440, 494, 587, 659, 784, 880, 988][i]!, 0.1, 2, 'triangle'); } }); }
+    if (hit(AT.home)) { this.home.visible = true; for (const T of this.things) { T.k = 0; T.g.scale.setScalar(1e-3); } puff(o.d, 300, 0.4, 2, 0, 'bandpass', 900); } if (t > AT.home) { this.kindle(smoothstep(AT.home + 1.2, AT.home + 5, t)); this.floor.scale.setScalar(Math.max(1e-3, smoothstep(AT.home, AT.home + 1.4, t))); this.things.forEach((T, i) => { const s = AT.home + 1 + i * 1.55, k = clamp((t - s) / 2.6, 0, 1), was1 = T.k; T.k = k; const e = k * k * (3 - 2 * k), bay = o.hall.bays.list.find((b) => b.id === T.id)!; if (k > 0 && bay.stuff.visible) { o.hall.bays.empty(bay); puff(o.d, 900, 0.25, 0.6); } T.g.position.lerpVectors(T.from, T.to, e); T.g.position.y += Math.sin(e * Math.PI) * 4.5; T.g.rotation.x = 0; T.g.scale.setScalar(Math.max(1e-3, smoothstep(0, 0.12, k) * lerp(3.4, 1, e))); if (was1 < 1 && k === 1) { thud(o.d, 0.35); ping(o.d, [392, 440, 494, 587, 659, 784, 880, 988][i]!, 0.1, 2, 'triangle'); } }); }
     if (t >= AT.end) this.finish();
   }
   private finish() { const o = this.o; this.t = -1; this.birds.visible = false; for (const s of this.sheets) s.visible = false; o.c.done('boxed'); this.settle(); o.hall.redraw(); o.c.dark(); o.later(1.4, () => { if (o.has('boxed') && !o.has('over') && !o.c.talk.isOpen) this.keepsake(); }); o.go(V(0.2, 0, HALL.counter + 2.2), V(0, 0, -1)); }
@@ -91,7 +103,7 @@ export class Finale implements Part {
     if (t < AT.over) { // Along with them, up the hall and round, with one at a time dropping back to be read.
       const u = (t - AT.read) / (AT.over - AT.read), a = -0.5 + u * 5.4, R = lerp(5, 7, u), z = lerp(-26, 6, smoothstep(0, 0.75, u)); this.put(pos, look, [Math.sin(a) * R * 0.4, lerp(3, 7.5, smoothstep(0, 0.5, u)), z + 6], [Math.sin(a + 0.9) * 4, lerp(4.4, 8.6, u), z - 12 * Math.cos(a * 0.4)], k); const fw = this.x.copy(look).sub(pos).normalize(), sd = this.s1.crossVectors(fw, UP).normalize(); this.sheets.forEach((s, i) => { const q = (t - AT.read - i * DWELL) / (DWELL * 1.12); s.visible = q > 0 && q < 1; if (!s.visible) return; const e = smoothstep(0, 0.22, q), g = smoothstep(0.82, 1, q); s.position.copy(pos).addScaledVector(fw, lerp(4.6, 1.75, e) + g * 2.4).addScaledVector(sd, lerp(2.6 * (i % 2 ? 1 : -1), 0.12 * (i % 2 ? 1 : -1), e) - g * 2.6 * (i % 2 ? 1 : -1)); s.position.y += lerp(-1.6, 0.03, e) + g * 1.9 + Math.sin(t * 2.1) * 0.02; s.lookAt(this.v.copy(pos).add(this.o.group.position)); s.rotateZ(Math.sin(t * 1.3 + i) * 0.05 + (1 - e) * 0.9 - g * 0.7); s.rotateY(Math.sin(t * 1.7 + i) * 0.1); }); return 56; }
     for (const s of this.sheets) s.visible = false; if (t < AT.home) { const u = smoothstep(AT.over, AT.home, t); this.put(pos, look, [lerp(0, 7, u), lerp(8, 27, u), lerp(-24, -40, u)], [lerp(0, -8, u), lerp(10, 22, u), -170], t < AT.over + 0.1 ? 1 : damp(2.4, dt)); return lerp(58, 66, u); }
-    const u = smoothstep(AT.home, AT.end, t), a = lerp(0.75, -0.28, u), d = lerp(15, 7.4, u); this.put(pos, look, [H.x + Math.sin(a) * d, lerp(7.5, 2.7, u), H.z + Math.cos(a) * d], [H.x - 0.2, lerp(1.6, 1, u), H.z - 0.6], t < AT.home + 0.1 ? 1 : damp(2.4, dt)); return lerp(56, 46, u);
+    const u = smoothstep(AT.home, AT.end, t), a = lerp(0.75, -0.28, u), d = lerp(15, 7.4, u); this.put(pos, look, [H.x + Math.sin(a) * d, lerp(5.2, 2.7, u), H.z + Math.cos(a) * d], [H.x - 0.2, lerp(1.6, 1, u), H.z - 0.6], t < AT.home + 0.1 ? 1 : damp(2.4, dt)); return lerp(56, 46, u);
   }
 
   // ---- Down

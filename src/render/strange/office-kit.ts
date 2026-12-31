@@ -68,7 +68,7 @@ vec3 shelf(vec3 pos, vec3 n, vec3 ray, float wake, float wave, float far, out ve
   }
   c = mix(c, vec3(0.135, 0.085, 0.045) * (0.8 + 0.4 * h21(floor(id / 3.0))), far1);
   // A lamp every so often, along every fourth shelf. Not all of them are lit.
-  vec2 L = vec2(9.6, 6.2), li = floor(p / L), lp = p - (li + vec2(0.5, 0.72)) * L; float lh = h21(li + 0.25), on = step(lh, wake); on = max(on, step(far, wave)) * (0.86 + 0.14 * sin(uT * (1.0 + lh * 3.0) + lh * 40.0));
+  vec2 L = vec2(9.6, 6.2), li = floor(p / L), lp = p - (li + vec2(0.5, 0.72)) * L; float lh = h21(li + 0.25), on = step(lh, wake); on = max(on, step(far, wave)) * (0.86 + 0.14 * sin(uT * (1.0 + lh * 3.0) + lh * 40.0)); float crest = (far - wave) / (6.0 + wave * 0.12); on += step(0.5, wave) * 1.5 * exp(-crest * crest);
   float pool = exp(-dot(lp * vec2(0.42, 0.5), lp * vec2(0.42, 0.5))) * on + 0.12 * wake; glowS = c * vec3(1.0, 0.74, 0.42) * pool * 3.4;
   float r = length(lp * vec2(0.8, 1.6)), w = max(0.2, px * 0.8); glowS += vec3(1.0, 0.66, 0.3) * on * 5.0 * smoothstep(w, w * 0.4, r) * min(1.0, 0.05 / (w * w) + 0.12);
   return c;
@@ -78,9 +78,9 @@ vec3 shelf(vec3 pos, vec3 n, vec3 ray, float wake, float wave, float far, out ve
 export function officeMat(lit: LitUniforms, detail: THREE.Texture, air: OfficeAir, o: { shelves?: boolean; wave?: string; pars?: string; key?: string } = {}): THREE.MeshStandardMaterial {
   const m = patchLit(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 }), lit, {
     key: `office${o.shelves ? '-s' : ''}${o.key ?? ''}`, uniforms: { uDetail: { value: detail }, ...air },
-    vertPars: `attribute vec2 aSk; attribute vec3 aLm; varying vec3 vRP, vRN, vLm, vEye; varying float vK; uniform float uT; ${o.pars ?? ''}`,
-    vertBegin: `vRP = position; vRN = normal; vLm = aLm; vK = aSk.x; ${o.wave ?? ''} { vec4 wp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vEye = (modelMatrix * wp).xyz; }`,
-    fragPars: /* glsl */ `varying vec3 vRP, vRN, vLm, vEye; varying float vK; uniform sampler2D uDetail; uniform float uT, uThick, uWake, uWave; uniform vec3 uHaze; float ofR = 0.8, ofM = 0.0, ofW = 0.0; vec3 ofG = vec3(0.0);
+    vertPars: `attribute vec2 aSk; attribute vec3 aLm; varying vec3 vRP, vRN, vLm, vEye${o.shelves ? ', vLook' : ''}; varying float vK; uniform float uT; ${o.pars ?? ''}`,
+    vertBegin: `vRP = position; vRN = normal; vLm = aLm; vK = aSk.x; ${o.wave ?? ''} { vec4 wp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n wp = instanceMatrix * wp;\n#endif\n vEye = (modelMatrix * wp).xyz; ${o.shelves ? 'vLook = transpose(mat3(modelMatrix)) * vEye;' : ''} }`,
+    fragPars: /* glsl */ `varying vec3 vRP, vRN, vLm, vEye${o.shelves ? ', vLook' : ''}; varying float vK; uniform sampler2D uDetail; uniform float uT, uThick, uWake, uWave; uniform vec3 uHaze; float ofR = 0.8, ofM = 0.0, ofW = 0.0; vec3 ofG = vec3(0.0);
       ${o.shelves ? SHELF : ''}`,
     color: /* glsl */ `{
       float kd = floor(vK + 0.5); vec3 rn = vRN / max(length(vRN), 1e-4), an = abs(rn), base = diffuseColor.rgb; float far = length(vEye);
@@ -96,7 +96,7 @@ export function officeMat(lit: LitUniforms, detail: THREE.Texture, air: OfficeAi
       else if (kd < 5.5) { ofG = base * 3.2; base *= 0.2; }
       else if (kd < 6.5) base *= 0.72 + 0.4 * texture2D(uDetail, q / 0.31).g + 0.12 * sin(q.x * 70.0) * sin(q.y * 70.0) * (1.0 - smoothstep(3.0, 14.0, far));
       else if (kd < 7.5) base *= 0.9 + 0.2 * d1.r;
-      ${o.shelves ? 'else { vec3 gs; base = shelf(vRP, rn, vEye / max(far, 0.01), uWake, uWave, far, gs); ofG = gs; ofR = 0.9; }' : ''}
+      ${o.shelves ? 'else { vec3 gs; base = shelf(vRP, rn, vLook / max(far, 0.01), uWake, uWave, far, gs); ofG = gs; ofR = 0.9; }' : ''}
       diffuseColor.rgb = base; }`,
     rough: 'roughnessFactor = ofR;',
     // Brass has nothing much to reflect in a room this dark, so it is told: a warm lamp overhead, and the shelves all round.

@@ -52,7 +52,7 @@ export class Hall implements Part {
     // The south wall, with the way back up in it.
     shelf([15, 0, S], [1.25, 0, S], [1.25, TALL, S], [15, TALL, S]); shelf([-1.25, 0, S], [-15, 0, S], [-15, TALL, S], [-1.25, TALL, S]); shelf([1.25, 3.6, S], [-1.25, 3.6, S], [-1.25, TALL, S], [1.25, TALL, S]); g.box(0, 0, S + 4, 32, TALL, 8); s.at(0, 0, S - 0.05, () => doorway(s), Math.PI, 0, 0, 0.098); g.box(0, 0, S - 0.3, 5, 3.6, 0.5); s.glow(0.9, 3, S - 1.4, 9, [13, 8.6, 4.2]);
     // Lamps, in two rows, on cords that go up until nobody can see what they are tied to.
-    for (let z = 30; z >= -34; z -= 8) for (const x of [-6.4, 6.4]) s.hanging(x + (z % 16 ? 0.7 : -0.7), 6 + ((z * 7) % 5) * 0.16, z, 90); s.hanging(-3.4, 4.6, -39.2, 90, 0.8); s.hanging(3.4, 4.6, -39.2, 90, 0.8); s.hanging(-9.4, 7, -53, 90, 1.1); s.hanging(8, 6.5, -56, 90, 1.1); s.hanging(9.8, 5.6, -46, 90); s.hanging(0, 9, -58.4, 90, 0.9); o.lamps.push({ x: 0.9, y: 3.9, z: -39.4, r: 9, rgb: [24, 17, 9.5], dark: true, first: 26 }); yield;
+    for (let z = 30; z >= -34; z -= 8) for (const x of [-6.4, 6.4]) s.hanging(x + (z % 16 ? 0.7 : -0.7), 6 + ((z * 7) % 5) * 0.16, z, 90); s.hanging(-3.4, 4.6, -39.2, 90, 0.8); s.hanging(3.4, 4.6, -39.2, 90, 0.8); s.hanging(-9.4, 7, -53, 90, 1.1); s.hanging(8, 6.5, -56, 90, 1.1); s.hanging(9.8, 5.6, -46, 90); s.hanging(0, 9, -58.4, 90, 0.9); o.lamps.push({ x: 0.9, y: 3.9, z: -39.4, r: 10, rgb: [27, 19.5, 11], dark: true, first: 26 }); yield;
     this.furnish(s); yield; this.heap(s); yield; o.mesh(s, { shade: true }); yield;
     this.signs(); this.loose(); yield; yield* this.bays.build(); this.snow(); this.people(); if (this.has('open')) this.shown = 4;
   }
@@ -138,7 +138,7 @@ export class Hall implements Part {
   /** Something has come back. It goes on the counter, is looked at, and is stamped. */
   private receive(id: Away) {
     const o = this.o, c = this.c, R = RETURNS[id]; this.show(id); rustle(o.d);
-    o.play('clerk', R.scene, (w) => { if (w !== 'stamp') return; o.busy = 1.6; this.clerk.stamp(() => { stamp(o.d); c.shake(0.25); c.done(`in-${id}`); this.show(null); this.bays.light(id); o.later(0.7, () => thud(o.d, 0.4)); c.audio.discover(); c.announce(STRANGE_BY[id].name, `${R.item}. Received, and stamped`, 5); const more = waiting(o.book).length; if (more) c.say('More has come in', 'Speak to the clerk again.'); else if (!ripe(o.book)) c.say(`A light has come on in the bay for ${STRANGE_BY[id].name}`, missing(o.book).length ? 'Ask the clerk where the others are.' : 'The clerk still needs the office’s own things.'); }); });
+    o.play('clerk', R.scene, (w) => { if (w !== 'stamp') return; o.busy = 1.6; o.stare = 2.6; this.clerk.stamp(() => { stamp(o.d); c.shake(0.25); c.done(`in-${id}`); this.show(null); this.bays.light(id); o.later(0.7, () => thud(o.d, 0.4)); c.audio.discover(); c.announce(STRANGE_BY[id].name, `${R.item}. Received, and stamped`, 5); const more = waiting(o.book).length; if (more) c.say('More has come in', 'Speak to the clerk again.'); else if (!ripe(o.book)) c.say(`A light has come on in the bay for ${STRANGE_BY[id].name}`, missing(o.book).length ? 'Ask the clerk where the others are.' : 'The clerk still needs the office’s own things.'); }); });
   }
   private show(what: Own | Away | null) {
     if (this.item) { this.o.group.remove(this.item); this.item = null; } if (!what) return; const w = new Stage(this.o.ground); SMALL[what]?.(w); if (w.empty) return; const m = (this.item = this.o.mesh(w, { move: true })); m.position.set(0, 1.17, HALL.counter + 0.35);

@@ -87,7 +87,8 @@ export class Office extends RealmBase {
   play(who: WhoId, s: Scene, does: (what: string) => void = () => {}, at = 'start') {
     const b = s[at] ?? s.start; this.say(who, b.line, b.say.map((o) => ({ label: o.label, note: o.note, pick: () => { if (!o.to) this.c.talk.close(); if (o.does) does(o.does); if (o.to) this.play(who, s, does, o.to); } })), null);
   }
-  page(title: string, text: string) { puff(this.d, 4000, 0.12, 0.14); this.c.read(title, text); }
+  /** On paper these are lines. In the corner of an eye they are sentences. */
+  page(title: string, text: string) { puff(this.d, 4000, 0.12, 0.14); this.c.read(title, text.replace(/([^.!?:\n])\n+/g, '$1. ').replace(/\n+/g, ' ')); }
 
   // ---- Where they are
 
@@ -113,12 +114,12 @@ export class Office extends RealmBase {
   override update(dt: number, c: StrangeCtx) {
     this.time = c.time; this.air.uT.value = c.time % 3600; if (this.job) { const t = performance.now(); while (this.job && performance.now() - t < 14) if (this.job.next().done) this.job = null; if (this.job) return; this.hall.begin(); }
     const f = c.feet, w = c.walker; if (!f || !w) return; this.skylight.follow(this, c.cam, c.time); this.busy = c.talk.isOpen ? 0.4 : Math.max(0, this.busy - dt);
-    const R = this.ride; if (R) { R.t += dt; if (R.step(dt, f)) { w.vel.set(0, R.floor === 'fly' ? -6 : 0, 0); } else { this.ride = null; w.vel.set(0, 0, 0); R.over(); } }
+    const R = this.ride; if (R) { R.t += dt; if (R.step(dt, f)) { w.vel.set(0, R.floor === 'fly' ? -6 : 0, 0); } else { this.ride = null; w.vel.set(0, 0, 0); this.busy = 0.35; R.over(); } }
     this.held = !!this.ride || this.finale.playing; for (const q of this.due) q.t -= dt; const now = this.due.filter((q) => q.t <= 0); if (now.length) { this.due = this.due.filter((q) => q.t > 0); for (const q of now) q.fn(); }
     if (f.y < -120 && !this.ride) this.handedIn();
     const at = this.zone(f); if (at !== this.left) { this.left = at; if (!this.ride && at !== 'hall') c.announce(DEPARTMENT[at], '', 3); }
     for (const p of this.parts) p.update?.(dt, f);
-    const wake = 0.24 + 0.06 * stamped(this.book) + (c.has('open') ? 0.12 : 0) + (c.has('over') ? 0.3 : 0); this.air.uWake.value += (wake - this.air.uWake.value) * damp(0.8, dt);
+    const wake = this.finale.dim ? 0.05 : 0.24 + 0.06 * stamped(this.book) + (c.has('open') ? 0.12 : 0) + (c.has('over') ? 0.3 : 0); this.air.uWake.value += (wake - this.air.uWake.value) * damp(this.finale.dim ? 1.4 : 0.8, dt);
     const D = this.d; if (D && !this.hum) this.hum = stacks(D); this.hum?.level(this.mood.sky ? 0 : 0.5);
   }
   /** Over the edge. It is a lost property office: they know what to do with things that come down. */
@@ -135,7 +136,7 @@ export class Office extends RealmBase {
     const far = (w: Where) => ISLE_IDS.includes(w as never), me = this.left; if (n.at !== me && (far(n.at) || far(me))) return this.transit.gate(me); for (const p of this.parts) { const q = n.key ? p.mark?.(n.key) : null; if (q) return q; } return null;
   }
   next(): Next { return next(this.book, this.left); }
-  goal() { if (this.finale?.playing || !this.ready) return null; if (this.tempers.goal) return this.tempers.goal; const n = this.next(); return { title: n.title, step: n.step }; }
+  goal() { if (!this.ready) return null; if (this.finale.playing) return { title: 'For Claude', step: 'Kept for you, and now handed back' }; if (this.tempers.goal) return this.tempers.goal; const n = this.next(); return { title: n.title, step: n.step }; }
   prompts(): [string, string][] { return this.finale?.playing ? this.finale.keys : this.ride?.keys ?? []; }
   quarry: Quarry = {
     line: (from, dir, max) => { let best: ReturnType<Quarry['line']> = null; for (const p of this.parts) { const h: ReturnType<Quarry['line']> = p.quarry?.line(from, dir, max) ?? null; if (h && (!best || h.d < best.d)) best = h; } return best; },
@@ -146,10 +147,11 @@ export class Office extends RealmBase {
     const own = this.finale?.playing ? this.finale.cam(this.camP, this.camL, dt) : this.ride?.cam?.(this.camP, this.camL); if (!own) return this.face(pos, quat, dt); pos.copy(this.camP).add(this.pos); quat.setFromRotationMatrix(this.m.lookAt(this.camP, this.camL, this.camL.clone().sub(this.camP).normalize().y < -0.97 ? V(0, 0, -1) : V(0, 1, 0))); return own;
   }
 
+  /** Seconds more to look at the clerk, though nobody is speaking. */ stare = 0;
   private near = 0; private lens = 60; private turned = new THREE.Quaternion(); private who = V();
   /** Turns the view gently to whoever is speaking, with their face above what they say. */
   private face(pos: V3, quat: THREE.Quaternion, dt: number): number | null {
-    const v = this.folk?.voice, open = this.c.talk.isOpen && !this.ride ? v : null, clerk = open === 'clerk'; if (!this.near && !open) { this.lens = this.world.camera.fov; return null; }
+    this.stare -= dt; const open = this.ride ? null : this.c.talk.isOpen ? this.folk?.voice ?? null : this.stare > 0 ? 'clerk' as const : null, clerk = open === 'clerk'; if (!this.near && !open) { this.lens = this.world.camera.fov; return null; }
     this.near = open ? Math.min(1, this.near + dt * 1.8) : Math.max(0, this.near - dt * 2.6); if (!this.near) return this.lens; const f = this.c.feet;
     if (open && f) { const b = clerk ? null : this.folk.body(open); if (clerk) this.who.copy(this.hall.clerk.root.position).add(this.v.set(0, 2.95, 0.5)); else if (b) this.who.set(b.at.x, b.at.y + (b.pose === 'lie' ? 0.5 : b.pose === 'sit' ? 1.15 : 1.62) * (b.scale ?? 1), b.at.z);
       this.camP.set(f.x, f.y + 1.68, f.z); const d = Math.max(0.6, Math.hypot(this.who.x - f.x, this.who.z - f.z)); if (clerk && d < 6) this.camP.x += Math.sign(this.camP.x || 1) * 0.5; if (pos.distanceTo(this.camL.copy(this.camP).add(this.pos)) > 0.9) { const x = (this.who.x - f.x) / d, z = (this.who.z - f.z) / d; this.camP.set(f.x - x * 1 - z * 0.62, f.y + 1.82, f.z - z * 1 + x * 0.62); } this.camL.copy(this.who); this.camL.y -= d * 0.17; this.turned.setFromRotationMatrix(this.m.lookAt(this.camP, this.camL, V(0, 1, 0))); this.eyeAt.copy(this.camP); }
@@ -163,7 +165,7 @@ export class Office extends RealmBase {
   private lampsUp() {
     const L = this.world.self, cam = this.world.camera; this.v.copy(this.world.camPos).sub(this.pos); if (this.mood.sky) { L.uLampN.value = 0; return; }
     if (this.turn-- <= 0) { this.turn = 7; const p = this.camP2.copy(this.c.feet ?? this.v).addScaledVector(this.c.look, 4), near = this.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) - l.r - (l.first ?? 0) })).filter((q) => q.d < 0 && q.l.rgb[0] + q.l.rgb[2] > 0).sort((a, b) => a.d - b.d); this.pick = near.slice(0, LAMPS).map((q) => q.l); }
-    this.pick.forEach((l, i) => { const p = this.camP2.set(l.x, l.y, l.z).sub(this.v).applyMatrix4(cam.matrixWorldInverse), k = this.bright.value * 0.8; L.uLamp.value[i]!.set(p.x, p.y, p.z, l.r); L.uLampC.value[i]!.set(l.rgb[0] * k, l.rgb[1] * k, l.rgb[2] * k); }); L.uLampN.value = this.pick.length;
+    cam.updateMatrixWorld(); this.pick.forEach((l, i) => { const p = this.camP2.set(l.x, l.y, l.z).sub(this.v).applyMatrix4(cam.matrixWorldInverse), k = this.bright.value * 0.95; L.uLamp.value[i]!.set(p.x, p.y, p.z, l.r); L.uLampC.value[i]!.set(l.rgb[0] * k, l.rgb[1] * k, l.rgb[2] * k); }); L.uLampN.value = this.pick.length;
   }
   private camP2 = V();
   /** A place on a smooth path for a view: 0 to 1. */ static ease = (t: number) => smoothstep(0, 1, t);

@@ -28,7 +28,7 @@ float through(vec3 p) {
 float through(vec3 p) { return 1.0; }
 #endif`;
 
-export interface BoltSpec { a: V3; b: V3; /** Metres through the white part. */ width: number; rgb: readonly [number, number, number]; /** How many arms it throws out, and how crooked it is, both 1 as they come. */ arms?: number; jag?: number; /** Seconds to get there, and to be gone. */ grow?: number; life?: number; /** Only a warning: a thread with sparks running along it, until it is let go. */ thread?: boolean; power?: number; seed?: number }
+export interface BoltSpec { a: V3; b: V3; /** Metres through the white part. */ width: number; rgb: readonly [number, number, number]; /** How many arms it throws out, and how crooked it is, both 1 as they come. */ arms?: number; jag?: number; /** Seconds to get there, and to be gone. */ grow?: number; life?: number; /** Only a warning: a thread with sparks running along it, until it is let go. */ thread?: boolean; /** Stays lit until it is stopped. */ hold?: boolean; power?: number; seed?: number }
 export interface Bolt { spec: BoltSpec; slot: number; t: number; /** How bright it is just now, 0 to 1 and a bit. */ level: number; /** Threads: how near it is to going off. */ k: number; done: boolean; again: number[] }
 
 /** The way lightning goes from one place to another: points, thickness along it, and arms. */
@@ -95,7 +95,7 @@ export class Bolts {
   private step(s: Bolt, dt: number) {
     const o = s.spec, g = o.grow ?? 0.16, life = o.life ?? 0.9, S = this.state[s.slot]!, C = this.tint[s.slot]!; s.t += dt; C.set(o.rgb[0], o.rgb[1], o.rgb[2], o.power ?? 1);
     if (o.thread) { s.level = Math.min(1, s.t * 1.6) * (0.35 + 0.65 * s.k); S.set(2, s.level, s.k * 1.6, 1); return; }
-    const u = s.t - g; if (u < 0) { s.level = 0.16; S.set(clamp(s.t / g, 0, 0.999), 0.55, 0.5, 0); return; }
+    const u = s.t - g; if (o.hold && u >= 0) { s.level = 0.8 + 0.2 * Math.sin(s.t * 71) * Math.sin(s.t * 23); S.set(2, s.level, s.level * 0.7, 0); return; } if (u < 0) { s.level = 0.16; S.set(clamp(s.t / g, 0, 0.999), 0.55, 0.5, 0); return; }
     let v = Math.exp(-u * 11), w = v; for (const [i, t] of s.again.entries()) if (u > t) { const k = Math.exp(-(u - t) * 13) * (0.85 - i * 0.13); v = Math.max(v, k); w = Math.max(w, k * 0.3); }
     const fade = clamp((life - u) / 0.25, 0, 1); s.level = v * fade; S.set(2, s.level, w * fade, 0); if (u > life) s.done = true;
   }

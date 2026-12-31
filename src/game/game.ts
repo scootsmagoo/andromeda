@@ -96,6 +96,7 @@ import { Locals, STATION_LABEL } from './locals';
 import type { Contact } from '../render/traffic';
 import { Saga } from './saga';
 import { forget } from '../ui/rescue';
+import { unlearn } from '../render/tier';
 import { loadSave, storeSave, type Discovery } from './save';
 import { Ruin } from './ruin';
 import { MOON } from '../render/battlemoon';
@@ -563,11 +564,11 @@ export class Game {
         storeSave(this.save);
       },
       quality: (q) => {
-        this.save.quality = q; forget();
+        this.save.graphics = q; if (q !== 'auto') this.save.quality = q === 'least' ? 'low' : q; forget(); unlearn();
         this.persist();
         location.reload();
       },
-    });
+    }, world.tier);
     this.input.onUnlock = () => {
       // Escape out of a conversation only ends the conversation. They still want the mouse.
       if (this.hush()) return true;

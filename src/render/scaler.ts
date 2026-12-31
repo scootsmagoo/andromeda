@@ -10,12 +10,17 @@ const SLOW = 23, WELL = 18.2, LOOK = 1600, CALM = 5000, REST = 60_000;
 
 export class Scaler {
   rung = 0;
-  private avg = 16; private since = 0; private calm = 0;
+  avg = 16; private since = 0; private calm = 0;
   /** How long things have to go well before the next try, and how long ago the last one was. */
   private wait = CALM; private tried = Infinity;
   /** Where the way down began, and what a frame took then. */
   private from: { rung: number; avg: number } | null = null;
   private rest = 0;
+  /** Nothing more to be had from here: as coarse as it gets, or coarser was tried and did not help. */
+  get spent() { return this.rung === RUNGS.length - 1 || this.rest > 0; }
+  /** Coarser was tried and did not help, so it is not the graphics card that is out of breath. */
+  get idle() { return this.rest > 0; }
+  constructor(rung = 0) { this.rung = Math.min(RUNGS.length - 2, rung); }
   get scale() { return RUNGS[this.rung]!; }
 
   /** A frame that took `ms`. True if the rung is another one now. */

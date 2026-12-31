@@ -30,7 +30,7 @@ export class CivicLayers implements Layer {
     for (const u of this.up) u.layer.update(dt, c);
   }
   private sweep(L: CityLayout, c: Ctx) {
-    const R = L.R, reach = REACH[c.world.quality]; d.copy(c.near).normalize(); this.schemes.clear();
+    const R = L.R, reach = REACH[c.world.quality] * c.world.lean; d.copy(c.near).normalize(); this.schemes.clear();
     if (c.near.length() - R < reach * 2) {
       if (L.world) { t.set(Math.abs(d.y) < 0.9 ? 0 : 1, Math.abs(d.y) < 0.9 ? 1 : 0, 0).cross(d).normalize(); n.copy(d).cross(t); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = d.x + ((t.x * i + n.x * j) * reach) / R, y = d.y + ((t.y * i + n.y * j) * reach) / R, z = d.z + ((t.z * i + n.z * j) * reach) / R, l = Math.hypot(x, y, z); this.schemes.add(L.scheme({ ...L.toCell(x / l, y / l, z / l), site: null })); } }
       else for (const s of L.terrain.cities) if (Math.hypot(s.x - d.x, s.y - d.y, s.z - d.z) * R < s.radius + reach) this.schemes.add(L.scheme({ ...L.toCell(s.x, s.y, s.z), site: s }));

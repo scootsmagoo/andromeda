@@ -1,6 +1,8 @@
 import { Game } from './game/game';
 import { loadSave } from './game/save';
 import type { Quality } from './render/pipeline';
+import { TIERS, TIER_NAMES, cardName, lesson, lower, tierOf, type Tier } from './render/tier';
+import { openCard } from './render/depth';
 import { inTheDark } from './core/spare';
 import { loadPeople } from './render/figure-load';
 import { rehearsal } from './render/rehearse';
@@ -22,14 +24,19 @@ function fail(why: string) {
   if (!loading.isConnected) document.body.append(loading);
 }
 
+const nameOf = (canvas: HTMLCanvasElement) => { try { return cardName(openCard(canvas)); } catch { return ''; } };
+
 async function boot() {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
-  const quality = (params.get('quality') as Quality | null) ?? lighter() ?? loadSave().quality;
+  const asked = params.get('quality'), from = loadSave().graphics, name = nameOf(canvas), known = lesson(name), wish: Tier = from === 'auto' ? lower(tierOf(name, navigator.hardwareConcurrency), known.down) : from, less = lighter();
+  // Asked for in the address, or what the player chose, or what suits the card. After the driver has given up it is not to be more than that.
+  const tier: Tier = asked && asked in TIER_NAMES && asked !== 'auto' ? asked as Tier : less && TIERS.indexOf(less) < TIERS.indexOf(wish) ? less : wish;
+  const quality: Quality = tier === 'least' ? 'low' : tier;
   paintNow([PLATING[quality === 'low' ? 'small' : 'full'], PLATING.mech]);
   const noise = await grain();
   let game: Game, card: { gone: boolean };
   try {
-    const world = new World(canvas, quality, noise);
+    const world = new World(canvas, quality, noise, tier === 'least', from === 'auto' && !asked ? known : null);
     game = new Game(world, document.body, canvas);
     card = watchCard(canvas, quality, () => game.saveNow(), fail);
     // Fetched early and put on the card one at a time, so that people have their faces on by the time anybody meets them.

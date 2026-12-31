@@ -100,7 +100,7 @@ export class City {
     this.faction = cityFaction(world, body);
     this.layout = new CityLayout(t, this.faction.style);
     this.live = !!t && !this.layout.empty;
-    this.fine = { low: 190, medium: 260, high: 360 }[world.quality];
+    this.fine = { low: 190, medium: 260, high: 360 }[world.quality] * world.lean;
     // Streets are lit for eyes: strong house colours are calmed toward white.
     const glow = streetGlow(this.faction);
     this.kit = { uClock: { value: 0 }, uLate: { value: 0 }, uCLight: { value: new THREE.Color(...glow) }, uDetail: { value: world.tex.detail } };
@@ -108,8 +108,8 @@ export class City {
     const wide = t!.cityWorld;
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: new CityStuff(body.lit, this.kit, range * 0.72, range * 0.97, trim ? THREE.DoubleSide : THREE.FrontSide, !trim, trim ? 0 : this.fine) });
     // Street furniture and window frames are most of the triangles, so slower machines draw them less far.
-    const trim = { low: 260, medium: 380, high: 520 }[world.quality];
-    this.rings = [ring(2, trim, 0, 0, true), ring(8, wide ? 4600 : 5200, 0, wide ? 150 : 70), ring(32, 13_000, wide ? 150 : 70, wide ? 480 : 170), ring(32, wide ? 62_000 : 46_000, wide ? 480 : 170, 1e9)];
+    const trim = { low: 260, medium: 380, high: 520 }[world.quality] * world.lean;
+    this.rings = [ring(2, trim, 0, 0, true), ring(8, (wide ? 4600 : 5200) * world.lean, 0, wide ? 150 : 70), ring(32, 13_000 * world.lean, wide ? 150 : 70, wide ? 480 : 170), ring(32, wide ? 62_000 : 46_000, wide ? 480 : 170, 1e9)];
     body.group.add(this.root);
     this.trees = new CityTrees(body, this.faction.style, world.tex.detail);
     this.root.add(this.trees.group);

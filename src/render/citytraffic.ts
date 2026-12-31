@@ -22,7 +22,9 @@ const BLOCK = 12.5;
 /** Slots a block of lane has for cars, and the share of the way between blocks they keep to, so that crossing streets take turns. */
 const SLOTS = 3, WAVE = 0.4, BUSY = 0.62;
 /** How far off cars on the ground are still drawn. By then they are specks. */
-const CARS = { low: 950, medium: 1400, high: 1700 };
+const CARS = { low: 950, medium: 1400, high: 1700 }, reachOf = (w: World) => CARS[w.quality] * (w.lean ?? 1);
+/** From this far on a car is a dozen dots long, and a body, a cabin and its lamps are all there is to see of it. */
+const SPECK = { low: 260, medium: 420, high: 560 };
 /** Cars that can be out of the flow at one time, because somebody has them, has hit them, or is standing in front of them. */
 const GONE = 64;
 const carHash = (lane: number, id: number) => { let x = Math.imul(lane + 1, 73856093) ^ Math.imul(id + 1, 19349663); x ^= x >>> 13; x = Math.imul(x, 0x5bd1e995); return (x ^ (x >>> 15)) >>> 0; };
@@ -140,6 +142,19 @@ class Flat {
     for (const q of [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]] as const) this.quad(q.map(([i, j, k]) => c(i, j, k)), part);
   }
 }
+/** The same seen from streets away: sill to shoulder, glass above, lamps at the ends. A seventh of the triangles, and there are thousands of them. */
+function speckShape(): THREE.BufferGeometry {
+  const f = new Flat(), W = 0.96, side = (x: number, part: number, a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]) => { const q = [a, b, c, d].map(([y, z, w]) => [x * w!, y!, z!]); f.quad(x > 0 ? q : q.reverse(), part); };
+  for (const x of [1, -1]) {
+    side(x, Part.Dark, [0.2, -2.4, 0.85], [0.48, -2.4, W], [0.48, 2.4, W * 0.93], [0.24, 2.4, 0.8]);
+    side(x, Part.Paint, [0.48, -2.62, W * 0.9], [0.84, -2.5, W * 0.95], [0.66, 2.4, W * 0.88], [0.48, 2.5, W * 0.9]);
+    side(x, Part.Glass, [0.86, -1.7, 0.95], [1.4, -0.95, 0.66], [1.42, 0.25, 0.64], [0.8, 1.2, 0.88]);
+  }
+  const over = (part: number, y0: number, z0: number, w0: number, y1: number, z1: number, w1: number) => f.quad([[-w0, y0, z0], [-w1, y1, z1], [w1, y1, z1], [w0, y0, z0]], part);
+  over(Part.Paint, 0.84, -2.5, 0.9, 0.95, -1.7, 0.95); over(Part.Glass, 0.95, -1.7, 0.95, 1.42, -0.95, 0.66); over(Part.Paint, 1.42, -0.95, 0.66, 1.45, 0.25, 0.64); over(Part.Glass, 1.45, 0.25, 0.64, 0.86, 1.2, 0.86); over(Part.Paint, 0.86, 1.2, 0.86, 0.6, 2.5, 0.8);
+  f.quad([[-0.8, 0.3, 2.5], [0.8, 0.3, 2.5], [0.8, 0.6, 2.5], [-0.8, 0.6, 2.5]], Part.Front); f.quad([[0.86, 0.3, -2.6], [-0.86, 0.3, -2.6], [-0.86, 0.84, -2.5], [0.86, 0.84, -2.5]], Part.Rear);
+  return shapeOf(f.p, f.n, f.m.map((v) => v + 10), f.idx);
+}
 /** A courier with four fans and somebody's dinner. */
 function droneShape(): THREE.BufferGeometry {
   const f = new Flat();
@@ -161,7 +176,7 @@ const CLOSE = 130;
 /** Most stretches of road and parked cars that can be close at once. */
 const MANY = 900;
 /** One lot of instances. */
-interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer }
+interface Lot { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; near: THREE.InstancedBufferGeometry; far: THREE.InstancedBufferGeometry }
 interface Tile { group: THREE.Group; geos: THREE.InstancedBufferGeometry[]; lots: Lot[]; /** Couriers, and how far off they are worth drawing. */ extra: [THREE.Mesh, number][]; /** Those overhead. */ high: THREE.InstancedInterleavedBuffer[]; far: number; dead: boolean }
 
 /** Cars in the lanes between towers, parked ones along the kerb, freight overhead, and the glass over airless towns. */
@@ -171,6 +186,7 @@ export class CityTraffic {
   private shape = carShape(false);
   /** For the ones overhead. */
   private light = carShape(true);
+  private speck = speckShape();
   private drone = droneShape();
   /** Omnibuses, drays and the like. */
   private vans = new VanShapes({ pen: () => new Flat(), shape: (f) => shapeOf(f.p, f.n, f.m, f.idx), mesh: (g, data) => this.meshOf(g, data, 0, 600), floats: FLOATS });
@@ -237,7 +253,7 @@ export class CityTraffic {
           vWork = abs(aT.x - 3.0) < 0.5 ? aK.w : work; carW = work > 0.5 ? vec3(1.1, 1.6, 1.45) : vec3(1.0); if (work > 0.5 && aPart < 9.5) here = 0.0;
           float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q)), air = 1.0 - min(1.0, parked + grid);
           // Gone before it is too small to be a car: a speck in the sky is not traffic. After dark the lamps carry further.
-          float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 130.0 : ${CARS[world.quality]}.0;
+          float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 130.0 : ${reachOf(world)}.0;
           carS = mix(1.0, 1.0 + 0.35 * night * smoothstep(400.0, 1700.0, vFar), air) * aU.w * here * (1.0 - smoothstep(air > 0.5 ? 0.6 : 0.85, 1.0, vFar / seen));
           // No sign on the roof of an ordinary car.
           if (abs(mod(aPart, 10.0) - 6.0) < 0.5 && (vK.x < 0.9 || vWork > 0.5)) carS = 0.0;
@@ -467,14 +483,16 @@ export class CityTraffic {
     t.geos.push(mesh.geometry as THREE.InstancedBufferGeometry);
     t.group.add(mesh);
     if (high) { t.high.push(data); return; }
-    t.lots.push({ mesh, data });
+    const near = mesh.geometry as THREE.InstancedBufferGeometry, far = this.meshOf(this.speck, data, near.instanceCount, 1500).geometry as THREE.InstancedBufferGeometry;
+    t.geos.push(far); t.lots.push({ mesh, data, near, far });
     this.stale = true;
     this.show(t);
   }
   private pack(n: number[]) { return new THREE.InstancedInterleavedBuffer(new Float32Array(n), FLOATS); }
   private show(t: Tile) {
-    for (const l of t.lots) l.mesh.visible = t.far < CARS[this.world.quality];
-    for (const [m, d] of t.extra) m.visible = t.far < Math.min(d, CARS[this.world.quality] * 1.4);
+    for (const l of t.lots) { l.mesh.geometry = t.far < SPECK[this.world.quality] ? l.near : l.far; l.mesh.visible = t.far < reachOf(this.world);
+    }
+    for (const [m, d] of t.extra) m.visible = t.far < Math.min(d, reachOf(this.world) * 1.4);
   }
 
   private closeBy: { mesh: THREE.Mesh; data: THREE.InstancedInterleavedBuffer; at: THREE.Vector3 } | null = null;
@@ -907,7 +925,7 @@ export class CityTraffic {
     this.tiles.clear();
     this.closeBy?.mesh.geometry.dispose();
     this.shape.dispose();
-    this.light.dispose(); this.yard.dispose(SHAPE_KEYS); this.vans.dispose();
+    this.light.dispose(); this.speck.dispose(); this.yard.dispose(SHAPE_KEYS); this.vans.dispose();
     this.drone.dispose();
     this.air.dispose();
     this.mat.dispose();

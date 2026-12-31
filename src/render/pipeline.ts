@@ -19,6 +19,9 @@ export const QUALITY: Record<Quality, QualitySpec> = {
   high: { scale: 1, samples: 4, airSteps: 14, cloudSteps: 40, cloudScale: 0.6, splitK: 0.34, grass: 130, shadow: 4096, sky: 1024, skySteps: 96, mapSteps: 80, far: 3072, ao: 14, mirror: 20 },
 };
 
+/** For graphics that are only there to show a desktop. The same game, with fewer dots, less in the distance and no finish on the surfaces. */
+export const LEAST: QualitySpec = { scale: 0.62, samples: 0, airSteps: 6, cloudSteps: 10, cloudScale: 0.25, splitK: 0.88, grass: 32, shadow: 1024, sky: 512, skySteps: 40, mapSteps: 28, far: 0, ao: 0, mirror: 0 };
+
 /** Everything the planet composite needs for one body this frame. */
 export interface PlanetView {
   c: THREE.Vector3; r: number; alt: number; sunD: THREE.Vector3; sunE: THREE.Color; toLocal: THREE.Matrix3; camTile: THREE.Vector3;
@@ -165,9 +168,9 @@ export class Pipeline {
 
   readonly warm: Warmup;
 
-  constructor(readonly renderer: THREE.WebGLRenderer, tex: SharedTextures, quality: Quality) {
+  constructor(readonly renderer: THREE.WebGLRenderer, tex: SharedTextures, quality: Quality, least = false) {
     this.warm = new Warmup(renderer);
-    this.spec = { ...QUALITY[quality] };
+    this.spec = { ...(least ? LEAST : QUALITY[quality]) };
     const u = <T>(value: T) => ({ value });
     const planet = {
       uC: u(new THREE.Vector3()), uR: u(1), uAlt: u(1), uSunD: u(new THREE.Vector3()), uSunE: u(new THREE.Color()), uBetaR: u(new THREE.Vector3()), uMieCol: u(new THREE.Color()),
@@ -262,8 +265,8 @@ export class Pipeline {
     const swap = () => { src = dst; dst = dst === this.ping ? this.pong : this.ping; };
     this.tan.value.set(camera.projectionMatrixInverse.elements[0]!, camera.projectionMatrixInverse.elements[5]!);
     this.mirror.value = this.mute.has('mirror') ? 0 : this.spec.mirror;
-    this.surface();
-    swap();
+    // With neither shading in corners nor mirrors it changes nothing, and only passes the picture on. The effects need that to have happened once, and the air of a world does it too.
+    if (!planets.length || this.mirror.value || (this.spec.ao > 0 && !this.mute.has('ao'))) { this.surface(); swap(); }
     this.camRot.setFromMatrix4(camera.matrixWorld);
     for (const p of planets) {
       const c = this.compM.uniforms;

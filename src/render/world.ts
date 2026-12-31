@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FxFollow } from './life-mesh';
 import { Scaler } from './scaler';
+import { Judge, learn, type Lesson, type Tier } from './tier';
 import { inTown } from './weather';
 import { damp, saturate, smoothstep } from '../core/math';
 import { generateSystem } from '../universe/system';
@@ -64,7 +65,8 @@ export class World {
   private viewRot = new THREE.Matrix4();
   autoScale = true;
 
-  constructor(canvas: HTMLCanvasElement, readonly quality: Quality, grain?: Grain) {
+  constructor(canvas: HTMLCanvasElement, readonly quality: Quality, grain?: Grain, readonly least = false, private lesson: Lesson | null = null) {
+    this.scaler = new Scaler(lesson?.rung);
     const context = openCard(canvas), turn = canTurn(context);
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, reversedDepthBuffer: turn, logarithmicDepthBuffer: !turn, stencil: false });
     soundSums(this.renderer.getContext() as WebGL2RenderingContext, eyeSource(turned(this.renderer)));
@@ -77,8 +79,9 @@ export class World {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.tex = { detail: detailTexture(grain?.detail), volume: volumeTexture(grain?.volume) };
-    this.pipe = new Pipeline(this.renderer, this.tex, quality);
+    this.pipe = new Pipeline(this.renderer, this.tex, quality, least);
     this.fine = { splitK: this.pipe.spec.splitK, grass: this.pipe.spec.grass };
+    this.spare = least; this.thin();
     const gal = bakeGalaxyMap(this.renderer, quality === 'low' ? 1024 : 2048);
     if (this.pipe.spec.far) FloraKit.reach = 420;
     this.sky = new Sky(this.renderer, gal, this.tex, this.pipe.spec);
@@ -307,21 +310,50 @@ export class World {
       u.uTorch.value.set(L.position.x, L.position.y, L.position.z, L.intensity);
       if (on) { const d = this.spot.copy(L.target.position).sub(L.position).normalize(); u.uTorchD.value.set(d.x, d.y, d.z, Math.cos(L.angle)); }
     }
+    this.shade();
     this.pipe.render(this.scene, this.fx, this.camera, this.views(), this.time);
+    this.renderer.shadowMap.autoUpdate = true;
+  }
+
+  /** How far out, and how many, of the things a town is made of: a share of what the quality says. */
+  get lean() { return this.least ? 0.62 : 1; }
+  get tier(): Tier { return this.least ? 'least' : this.quality; }
+  /** Shadows are a second drawing of everything near. Where time is short, somebody on foot gets a new one every other frame. */
+  private spare = false; private cast = false; private castOn: PlanetBody | null = null; private castAt = new THREE.Vector3(); private shift = new THREE.Matrix4();
+  private shade() {
+    const n = this.nearest, here = n.toLocal(this.camPos, this.spot), step = here.distanceTo(this.castAt), old = this.cast && this.spare && this.onFoot && !this.sealed && this.castOn === n && step < 0.35 && this.sun.shadow.map;
+    this.cast = !old; this.renderer.shadowMap.autoUpdate = !old;
+    // The world is drawn as seen from the eye, so last frame's shadows are out by as far as the eye has gone since.
+    if (old) { const d = here.clone().sub(this.castAt).applyQuaternion(n.quat); this.sun.shadow.matrix.multiply(this.shift.makeTranslation(d.x, d.y, d.z)); }
+    else { this.castAt.copy(here); this.castOn = n; }
   }
 
   /** A frame took `ms`: trades how fine the picture is for how smoothly it moves, and back. */
   adapt(ms: number) {
     if (!this.autoScale || document.hidden || ms > 400) return;
-    if (!this.scaler.feed(ms)) return;
+    const l = this.lesson, turned = this.scaler.feed(ms);
+    if (l && this.judge.feed(ms, this.scaler.avg, this.scaler.rung, this.scaler.spent)) { l.down = Math.min(2, l.down + 1); l.rung = 0; learn(l); this.lesson = null; }
+    if ((this.noted += ms) > 20_000) { this.noted = 0; this.remember(); }
+    this.spare = this.least || this.scaler.idle || this.scaler.rung > 5;
+    if (!turned) return;
+    this.thin();
+    this.resize();
+  }
+  private thin() {
     const n = this.scaler.rung, q = this.pipe.spec, m = this.pipe.mute;
     // The finish goes before the resolution has to go far: what the eye misses least first. On the last rungs the ground and grass thin out too.
     (['shafts', 'mirror', 'far', 'ao'] as const).forEach((k, i) => { if (n > i + 2) m.add(k); else m.delete(k); });
-    q.splitK = n > 6 ? Math.min(0.75, this.fine.splitK * 1.15 ** (n - 6)) : this.fine.splitK;
-    q.grass = n > 6 ? Math.max(35, this.fine.grass * 0.7 ** (n - 6)) : this.fine.grass;
-    this.resize();
+    q.splitK = n > 6 ? Math.max(this.fine.splitK, Math.min(0.75, this.fine.splitK * 1.15 ** (n - 6))) : this.fine.splitK;
+    q.grass = n > 6 ? Math.min(this.fine.grass, Math.max(35, this.fine.grass * 0.7 ** (n - 6))) : this.fine.grass;
   }
-  private scaler = new Scaler();
+  private scaler: Scaler;
+  private judge = new Judge();
+  /** What this visit has shown the computer to be capable of, for the next one. */
+  private remember() {
+    const l = this.lesson, r = this.judge.rung; if (!l || r === null || r === l.rung) return;
+    l.rung = r; learn(l);
+  }
+  private noted = 0;
   private fine: { splitK: number; grass: number };
 
   /** 0 in vacuum to 1 at the surface of a thick atmosphere. */

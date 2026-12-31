@@ -37,6 +37,7 @@ export class Run {
     const g = this.g, H = this.H, c = g.c, f = g.f, W = this.where; if (!H) return; const p = this.at.copy(g.p).sub(H.at); H.update(p, this.l.copy(f.eye).sub(H.at), f.dark); if (!H.ready) return; if (!this.made) this.set();
     const w = H.where(p.x, p.y, p.z); W.deep = w.deep && H.dug; W.core = w.core; W.s = w.s; W.k = w.k; W.back = w.on === H.back; if (!c.within) W.deep = false;
     const dark = !W.deep ? 0 : W.core ? (H.split ? 0.75 : 1) : smoothstep(FROM + 20, FROM + 620, W.s); f.dark += (dark - f.dark) * damp(3.5, dt); if (f.dark < 0.004) f.dark = 0; f.head += ((0.35 + 1.1 * f.dark) - f.head) * damp(2, dt);
+    if (this.state === 'out' && f.fire.c.r < 0.5) { f.fire.at.copy(H.mouth).addScaledVector(H.inWay, -70).add(H.at); f.fire.size = 330; f.fire.c.setRGB(0.9, 0.5, 0.2); }
     if (dt <= 0) return; this.t += dt;
     if (this.state === 'out') { if (W.deep && !W.core && !W.back && W.s > FROM + 60 && W.s < 2500) this.begin(); else if (W.deep && c.flying) { this.state = W.core ? 'core' : 'way'; this.lap = -1; } }
     else if (this.state !== 'cut' && !W.deep && p.length() > CORE + 500) this.leave(p);

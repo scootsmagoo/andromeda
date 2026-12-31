@@ -21,9 +21,9 @@ export default async (page, shot, base, args) => {
     await go('out', async () => { const h = W.hollow, d = h.way.dir(430, new V()), u = new V(0, 1, 0).cross(d).normalize(); const p = HP(h.mouth); G.flight.place(p.clone().addScaledVector(d, -9000).addScaledVector(u, 2500), HP(new V())); G.chase.quat.copy(G.flight.quat); await run(0.5); return h.mouth.length(); }); await look(`${tag}h-out`);
     await go('mouth', async () => { const h = W.hollow, d = h.way.dir(430, new V()), u = new V(0, 1, 0).cross(d).normalize(); const p = HP(h.mouth); G.flight.place(p.clone().addScaledVector(d, -1400).addScaledVector(u, 300), p); G.chase.quat.copy(G.flight.quat); await run(0.5); }); await look(`${tag}h-mouth`);
     console.log(await go('t1', () => on(W.hollow.way, 1700))); await look(`${tag}h-t1`);
-    console.log(await go('t2', () => on(W.hollow.way, 4860))); await look(`${tag}h-t2`);
-    console.log(await go('t3', () => on(W.hollow.way, 7600))); await look(`${tag}h-t3`);
-    console.log(await go('core', () => on(W.hollow.way, W.hollow.way.length - 40, 30))); await look(`${tag}h-core`);
+    console.log(await go('t2', () => on(W.hollow.way, 5000 / 12320 * W.hollow.way.length - 350))); await look(`${tag}h-t2`);
+    console.log(await go('t3', () => on(W.hollow.way, 7900 / 12320 * W.hollow.way.length - 420))); await look(`${tag}h-t3`);
+    console.log(await go('core', () => on(W.hollow.way, W.hollow.way.length - 250, 240))); await look(`${tag}h-core`);
   }
   done();
 };

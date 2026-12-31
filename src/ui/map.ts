@@ -8,13 +8,17 @@ import type { World } from '../render/world';
 import {
   CORE_STAR, REGIONS, SECTOR, comfortableRadius, decodeAddress, distLy, encodeAddress, getStar, regionName, sectorCount, starDensity, starsNear,
 } from '../universe/galaxy';
-import { FACTIONS, UNALIGNED_CSS, capitalStars, holdAt } from '../universe/civ';
+import { atWar, warClock } from '../universe/war';
+import { realms } from './realm';
+import { FACTIONS, UNALIGNED_CSS, capitalStars } from '../universe/civ';
 import { typeLabel, generateSystem, isGiant, starDescription } from '../universe/system';
 import type { PlanetDef, StarRef } from '../universe/types';
 
 export interface MapCallbacks {
   warp(star: StarRef): void;
   close(): void;
+  /** Battles for towns that can be joined, nearest first. */
+  battles(): { star: StarRef; title: string; note: string; css: string }[];
   bookmarks(): { name: string; address: string; note: string }[];
   hover?(): void;
   select?(): void;
@@ -138,15 +142,13 @@ void main() {
 function landTexture(): THREE.DataTexture {
   const S = 256, data = new Uint8Array(S * S * 4);
   const cols = FACTIONS.map((f) => new THREE.Color(f.css));
-  for (let j = 0; j < S; j++)
-    for (let i = 0; i < S; i++) {
-      const o = (j * S + i) * 4, h = holdAt([((i + 0.5) / S - 0.5) * 2 * FOCUS_MAX, 0, ((j + 0.5) / S - 0.5) * 2 * FOCUS_MAX]);
-      if (!h.faction) continue;
-      const c = cols[h.faction.id]!, k = Math.min(1, h.strength * 2.2) * 255;
+  realms(S, FOCUS_MAX).forEach((r, n) => {
+      if (!r) return;
+      const o = n * 4, c = cols[r.faction]!, k = Math.min(1, r.strength * 2.2) * 255;
       data[o] = c.r * k;
       data[o + 1] = c.g * k;
       data[o + 2] = c.b * k;
-    }
+  });
   const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
@@ -224,7 +226,7 @@ export class GalaxyMap {
   private thumb = h('i', 'gm-thumb');
   private panel = h('aside', 'gm-panel gm-star');
   private marks = h('div', 'gm-marks');
-  private markWrap = h('section');
+  private markWrap = h('section'); private warWrap = h('section'); private wars = h('div', 'gm-marks'); private fronts: { b: HTMLElement; pos: Vec3 }[] = []; private landKey = '';
   private found = h('div', 'gm-found');
   private foundText = h('p', 'gm-note');
   private foundList = h('div', 'gm-marks');
@@ -419,12 +421,13 @@ export class GalaxyMap {
     });
     this.addr.addEventListener('input', () => (this.addrErr.textContent = ''));
     this.addrErr.setAttribute('role', 'status');
+    this.warWrap.append(h('h3', '', 'Battles'), this.wars);
     this.markWrap.append(h('h3', '', 'Bookmarks'), this.marks);
     const side = h('aside', 'gm-panel gm-side', undefined, this.mini,
       h('section', '', undefined, jumps),
       h('section', '', undefined, h('h3', '', 'Highlight stars with'), chips, this.found),
       h('section', '', undefined, form, this.addrErr),
-      this.markWrap);
+      this.warWrap, this.markWrap);
 
     // Bottom: the ladder from galaxy to star.
     const ladder = h('nav', 'gm-ladder');
@@ -482,7 +485,7 @@ export class GalaxyMap {
     this.tYaw = this.yaw + 0.35;
     this.flight = null;
     this.lastKey = '';
-    this.fillBookmarks();
+    this.fillBookmarks(); this.refight(); this.redraw();
     this.addr.value = '';
     this.addrErr.textContent = '';
     this.makeMini();
@@ -1042,6 +1045,16 @@ export class GalaxyMap {
     return b;
   }
 
+  /** Battles that can be joined, on the map and in the list. Told again when more have been found. */
+  refight() {
+    for (const f of this.fronts) f.b.remove();
+    const list = this.cb.battles(); this.warWrap.hidden = !list.length;
+    this.wars.replaceChildren(...list.map((w) => this.placeRow(w.title, w.note, () => this.goAddress(encodeAddress(w.star)))));
+    this.fronts = list.map((w) => { const b = btn('gm-region gm-war', '', () => this.goAddress(encodeAddress(w.star))); b.style.color = w.css; b.append(h('b', '', w.title), h('span', '', w.note)); this.sel.before(b); return { b, pos: w.star.pos }; });
+  }
+  /** Borders move. */
+  private redraw() { const k = `${Math.round((atWar() ? warClock() : 0) / 900)}${JSON.stringify(atWar()?.push ?? '')}`, u = this.realms.material.uniforms.uMap!; if (k !== this.landKey && u.value) { (u.value as THREE.Texture).dispose(); u.value = null; } this.landKey = k; }
+
   private fillBookmarks() {
     const list = this.cb.bookmarks();
     this.markWrap.hidden = !list.length;
@@ -1064,7 +1077,7 @@ export class GalaxyMap {
     fact('Distance', here ? 'You are here' : formatLy(distLy(s.pos, this.current.pos)));
     fact('Region', regionName(s.pos));
     const civ = sys.civ;
-    fact('Held by', civ.faction ? civ.faction.name + (civ.rival ? ', disputed' : '') : 'Nobody');
+    fact('Held by', civ.faction ? civ.faction.name + (civ.rival ? `, contested by ${civ.rival.name.replace(/^The /, 'the ')}` : '') : 'Nobody');
     const held = facts.lastElementChild as HTMLElement;
     held.style.color = civ.faction?.css ?? UNALIGNED_CSS;
     if (civ.stations.length) fact('Stations', civ.stations.map((q) => q.name).join(', '));
@@ -1179,6 +1192,7 @@ export class GalaxyMap {
     this.put(this.aim, f.x, f.y, f.z > 0 ? smoothstep(400, 3000, D) * 0.9 : 0);
 
     const said: { x: number; y: number }[] = [];
+    for (const r of this.fronts) { const q = this.project(r.pos), ok = q.z > 0 && q.x > L - 40 && q.x < R && q.y > T && q.y < B + 20 && !said.some((o) => Math.abs(o.x - q.x) < 110 && Math.abs(o.y - q.y) < 22), a = ok ? smoothstep(60, 400, D) : 0; if (a) said.push(q); r.b.classList.toggle('flip', q.x > R - 200 || (Math.abs(q.y - hy) < 26 && Math.abs(q.x - hx) < 130)); this.put(r.b, q.x, q.y, a); r.b.tabIndex = a > 0.5 ? 0 : -1; }
     // Capitals first: a place name gives way when it would sit on one.
     for (const r of [...this.regions].sort((a, b) => +b.b.classList.contains('gm-seat') - +a.b.classList.contains('gm-seat'))) {
       const q = this.project(r.pos);

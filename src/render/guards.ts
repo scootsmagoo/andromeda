@@ -55,7 +55,7 @@ PEOPLE_IDS.forEach((p) => (BLOOD[kinCast(p)] = PEOPLES[p].blood));
 const RIME: Rgb = [0.62, 0.8, 0.92], SOOT: Rgb = [0.018, 0.015, 0.013];
 const TWO = (id: ArmId) => SMALL_ARM[id].hands === 2;
 
-export interface FightSceneOptions { /** Colours; 100 or anything unknown is pirates. */ faction?: number; /** Light the bodies stand in: the arena's own, or `world.self`. */ lit?: LitUniforms; max?: number; /** Clothes of their own. */ dress?(g: Guard): Dress }
+export interface FightSceneOptions { /** Colours; 100 or anything unknown is pirates. */ faction?: number; /** Light the bodies stand in: the arena's own, or `world.self`. */ lit?: LitUniforms; max?: number; /** Room for friends beyond that, if there will be more than a few. */ friends?: number; /** Clothes of their own. */ dress?(g: Guard): Dress; /** And for friends without a look of their own. */ ally?(a: Comrade): Dress }
 
 export class FightScene implements FightView {
   readonly tracers: Tracers;
@@ -70,10 +70,10 @@ export class FightScene implements FightView {
   private shields: Rgb;
   private faction: number;
 
-  private own: FightSceneOptions['dress'];
+  private own: FightSceneOptions['dress']; private pal: FightSceneOptions['ally'];
   constructor(private world: World, o: FightSceneOptions = {}) {
-    this.own = o.dress;
-    const max = (o.max ?? 14) + FRIENDS, lit = o.lit ?? world.self;
+    this.own = o.dress; this.pal = o.ally;
+    const max = (o.max ?? 14) + (o.friends ?? FRIENDS), lit = o.lit ?? world.self;
     this.faction = o.faction ?? PIRATES;
     const light = FACTIONS[this.faction]?.light ?? [1, 0.25, 0.12];
     this.shields = [lerp(light[0], 0.3, 0.45), lerp(light[1], 0.65, 0.45), lerp(light[2], 1, 0.45)];
@@ -154,7 +154,7 @@ export class FightScene implements FightView {
     return b;
   }
   private meet(g: Guard | Comrade): Body {
-    const d = 'skill' in g ? g.wear ?? casual(g.seed) : this.own?.(g) ?? dress(this.faction, g.rank, g.seed);
+    const d = 'skill' in g ? g.wear ?? this.pal?.(g) ?? casual(g.seed) : this.own?.(g) ?? dress(this.faction, g.rank, g.seed);
     // Hands with a pistol tucked in, marines with theirs out: see Firefight for when they are drawn.
     return { d, size: d.scale, hit: 9, struck: new THREE.Vector3(0, 0, 1), force: 0, act: new Float32Array(ACT), slot: -1, sx: 0, sz: 0, vx: 0, vz: 0, lastFlinch: 0, drip: 0, leak: 0, pooled: false };
   }

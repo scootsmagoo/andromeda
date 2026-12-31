@@ -77,8 +77,8 @@ function getDomains(): Domain[] {
 
 export interface Hold { faction: Faction | null; /** 0 wild to 1 heartland. */ strength: number; /** A second power close behind. */ rival: Faction | null }
 
-/** Whose space this is. Cheap enough to call per pixel of a small map texture. */
-export function holdAt(p: Vec3): Hold {
+/** The two powers nearest a point, and how far off each is, light years, given how far each reaches. */
+export function claims(p: Vec3): { a: number; b: number; da: number; db: number } {
   const w = 5200, s = 1 / 11_000;
   const x = p[0] + warp.get(p[0] * s, 3, p[2] * s) * w, z = p[2] + warp.get(p[0] * s + 40, 9, p[2] * s) * w;
   const best = new Array<number>(FACTIONS.length).fill(Infinity);
@@ -86,10 +86,13 @@ export function holdAt(p: Vec3): Hold {
   let a = 0, b = -1;
   for (let i = 1; i < best.length; i++) if (best[i]! < best[a]!) a = i;
   for (let i = 0; i < best.length; i++) if (i !== a && (b < 0 || best[i]! < best[b]!)) b = i;
-  const strength = 1 - smoothstep(3_500, 12_500, best[a]!);
-  const margin = best[b]! - best[a]!;
+  return { a, b, da: best[a]!, db: best[b]! };
+}
+/** Whose space this is by right, whatever the war has made of it since: see war.ts. Cheap enough to call per pixel of a small map texture. */
+export function holdAt(p: Vec3): Hold {
+  const { a, b, da, db } = claims(p), strength = 1 - smoothstep(3_500, 12_500, da), margin = db - da;
   if (strength < 0.04) return { faction: null, strength: 0, rival: null };
-  return { faction: FACTIONS[a]!, strength: strength * (0.55 + 0.45 * saturate(margin / 2500)), rival: margin < 1500 && best[b]! < 11_000 ? FACTIONS[b]! : null };
+  return { faction: FACTIONS[a]!, strength: strength * (0.55 + 0.45 * saturate(margin / 2500)), rival: margin < 1500 && db < 11_000 ? FACTIONS[b]! : null };
 }
 
 let capitals: { star: StarRef; faction: Faction }[] | null = null;

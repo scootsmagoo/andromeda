@@ -17,7 +17,7 @@ export const strict = (page) => page.addInitScript((head) => {
   };
 }, HEAD);
 /** In the page: how many dots of the bare scene, before any guard, are not a number. */
-const count = () => {
+export const count = () => {
   const w = G.world, T = w.pipe.main, W = T.width, H = T.height, a = new Uint16Array(W * H * 4); w.renderer.readRenderTargetPixels(T, 0, 0, W, H, a);
   let n = 0, at = null; for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].some((k) => (a[i + k] & 0x7c00) === 0x7c00)) { n++; at ??= [(i / 4) % W, H - 1 - Math.floor(i / 4 / W)]; }
   return n ? `BAD ${n} of ${W * H}, first at ${at}` : 'none';

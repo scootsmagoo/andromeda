@@ -109,3 +109,5 @@
   .gm-side { gap: 11px; padding: 13px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .gmap { animation: none; } }
+.gm-war { z-index: 1; }
+.gm-war::before { background: #ff8468; border-radius: 1px; box-shadow: 0 0 0 2px rgb(255 132 104 / 0.35), 0 0 10px #ff8468; }

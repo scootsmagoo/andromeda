@@ -87,7 +87,7 @@ export class Law {
   get hot() { return this.level > 0 && this.state !== 'arrest'; }
   /** Whoever has seen something and not told anybody yet. */
   private pending: Pending[] = [];
-  private said = 0;
+  private said = 0; /** The town has worse to worry about: nothing is reported, and nobody comes. */ martial = false;
   /** Whoever knows who is about, or minds a camera, adds one of these: who saw that. Return nothing for a thing nobody saw. */
   readonly eyes: ((r: Report) => Witness[])[] = [];
   /** All of them together. With nobody to ask, everything is seen by an officer. */
@@ -115,7 +115,7 @@ export class Law {
 
   /** Called with every crime, whether or not anybody saw it. */
   report(crime: Crime, at: Vector3, n = 1) {
-    if (this.state === 'arrest' || !this.town || (this.out && !this.level)) return;
+    if (this.martial || this.state === 'arrest' || !this.town || (this.out && !this.level)) return;
     // The same scuffle is one scuffle, however many blows.
     const now = this.time, same = (r: Report) => r.crime === crime && crime !== 'murder' && now - r.time < 1.5 && r.at.distanceToSquared(at) < 64;
     if (n <= 1 && (this.book.slice(-4).some(same) || this.pending.some(same))) return;

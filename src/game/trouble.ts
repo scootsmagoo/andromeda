@@ -6,7 +6,8 @@ import type { World } from '../render/world';
 import { modelOf } from '../universe/arms';
 import { FACTIONS } from '../universe/civ';
 import { encodeAddress } from '../universe/galaxy';
-import { PIRATE_SIDE, frontAt, lonelySpot, sideName, type Bounty, type Front } from '../universe/trouble';
+import { battleAt, decide, fleetOver, siegeOf, tellNews } from '../universe/war';
+import { PIRATE_SIDE, lonelySpot, sideName, type Bounty, type Front } from '../universe/trouble';
 import { cr, type Dealings } from './dealings';
 import type { Mark } from './flight';
 
@@ -37,6 +38,8 @@ export class Trouble {
   /** Points the ship at a place worth going to, or back where it was pointed before. */
   point: (m: Mark | null) => void = () => {};
 
+  /** Winning in space has given a system a new owner; and the player has been of use to somebody. */
+  onTaken: (by: number) => void = () => {}; onServed: (to: number, size: number) => void = () => {};
   constructor(private world: World, private deals: Dealings, private say: Say) {}
 
   private get traffic(): Traffic | null { return this.t; }
@@ -67,12 +70,12 @@ export class Trouble {
     for (const b of p.bounties) if (b.star === here && !this.hunts.some((h) => h.b.id === b.id)) this.hunts.push({ b, mark: this.spot(`b${b.id}`, b.who, `Wanted, ${cr(b.pay)}`, b.seed, 9000), ids: [], lead: '' });
     this.hunts = this.hunts.filter((h) => p.bounties.some((b) => b.id === h.b.id));
     if (!this.battle) {
-      const f = frontAt(this.world.sys.star, this.world.sys.civ, p.clock);
+      const all = battleAt(this.world.sys.star, this.world.sys.civ, p.clock), f = all && fleetOver(all) ? null : all, town = siegeOf(f, this.world.sys);
       if (f?.id !== this.epoch) {
         this.epoch = f?.id ?? '';
         this.front = f;
         this.frontMark = f ? this.spot('front', `Battle: ${sideName(f.a)} and ${sideName(f.b)}`, ['', 'Skirmish', 'Fleet action', 'Major battle'][f.size]!, f.seed, 13e3) : null;
-        if (f && p.clock > 20) this.say(f.b === PIRATE_SIDE ? `Pirates are attacking in ${this.world.sys.star.name}` : `${cap(the(f.a))} and ${the(f.b)} are fighting here`, 'Both sides pay for help. Press N to find the battle.');
+        if (f && p.clock > 20) this.say(f.b === PIRATE_SIDE ? `Pirates are attacking in ${this.world.sys.star.name}` : town ? `${cap(the(f.b))} ${f.b === 4 ? 'are' : 'is'} attacking ${town.city.name}` : `${cap(the(f.a))} and ${the(f.b)} are fighting here`, town ? 'There is a battle in the streets and another in space. Press N to find them.' : 'Both sides pay for help. Press N to find the battle.');
       }
     }
     this.marks = [...this.hunts.map((h) => h.mark), ...(this.frontMark ? [this.frontMark] : []), ...(this.mayday ? [this.mayday.mark] : [])];
@@ -235,6 +238,12 @@ export class Trouble {
       }
       this.say(mine ? `Your side won: ${the(won)}` : `${cap(the(won))} ${won === 2 || won === PIRATE_SIDE ? 'have' : 'has'} won`, mine ? `You earned ${cr(F.pay)}.` : B.joined !== null ? 'Your side lost, so you are not paid.' : '');
       if (mine) this.t?.calm();
+      // With a town to fight over, winning up here only makes it easier for whoever is down there.
+      const sys = this.world.sys, town = siegeOf(F, sys), took = decide(F, sys.star, won, 'fleet', !town && won < FACTIONS.length);
+      if (took) this.onTaken(won);
+      if (F.b !== PIRATE_SIDE) tellNews(took ? `${cap(the(won))} ${won === 4 ? 'have' : 'has'} taken ${sys.star.name} from ${the(lost)}` : `${cap(the(won))} won the battle in space at ${sys.star.name}`, won);
+      if (mine && F.b !== PIRATE_SIDE) this.onServed(won, F.size);
+      if (mine && town) this.say(`The streets of ${town.city.name} are still being fought over`, 'Land there to finish it.');
     }
     this.deals.over = F.id;
     this.battle = this.front = this.frontMark = null;

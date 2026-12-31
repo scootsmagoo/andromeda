@@ -16,7 +16,8 @@ import { generateSystem } from '../universe/system';
 import type { Host } from './legion';
 import { DEATHSTAR, type Posse } from '../universe/deathstar';
 import { SMALL_ARM, type ArmId } from '../universe/smallarms';
-import { bountiesAt, frontAt, type Bounty, type Front } from '../universe/trouble';
+import { battleAt, freshWar, type WarSave } from '../universe/war';
+import { bountiesAt, type Bounty, type Front } from '../universe/trouble';
 import type { Losses } from '../universe/lost';
 import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
@@ -96,6 +97,8 @@ export interface Purse {
   rover?: RoverSave;
   /** Warrants out for the player, by town, and what an evidence locker has of theirs. Older games have none. */
   law?: LawSave;
+  /** Who has won what, and what the player had to do with it: see universe/war.ts. Older games are at peace until loaded. */
+  war?: WarSave;
   /** What has been typed into the console and left on. */
   cheats: CheatState;
 }
@@ -103,7 +106,7 @@ export type Tint = readonly [number, number, number];
 /** `past` counts how much of their story they have told, last at `spoke`. `party` walks with the player on foot. */
 export interface Hand { id: string; since: number; past: number; spoke: number; party: boolean }
 export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
-  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], pack: {}, mined: {}, suit: bareSuit(), beasts: freshStable(), field: freshField(), town: { open: [], done: [], dens: [], scarf: null, coat: null }, cheats: freshCheats() });
+  ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], pack: {}, mined: {}, suit: bareSuit(), beasts: freshStable(), field: freshField(), town: { open: [], done: [], dens: [], scarf: null, coat: null }, cheats: freshCheats(), war: freshWar() });
 export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;
 
@@ -465,7 +468,7 @@ export class Dealings {
   /** Battles here and in the systems around. */
   fronts(): { front: Front; star: Neighbour['star']; ly: number }[] {
     if (!this.home) return [];
-    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = frontAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
+    return [{ star: this.home.star, ly: 0 }, ...this.neighbours].flatMap(({ star, ly }) => { const front = battleAt(star, generateSystem(star).civ, this.p.clock); return front && front.id !== this.over ? [{ front, star, ly }] : []; });
   }
   /** The battle already settled here. */
   over = '';

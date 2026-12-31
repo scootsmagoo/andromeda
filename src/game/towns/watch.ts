@@ -127,11 +127,11 @@ export class Watch implements Layer {
     law.update(dt, c.time, inside ? null : this.me, c.deals.p.clock);
     this.custody.update(dt, c);
     const high = this.me.length() - this.body.def.radius - this.body.heightAt(a.copy(this.me).normalize()), out = !!this.on && !inside && (!!c.walker || !!car);
-    if (!L || !this.town || !out || high > 90) {
+    if (!L || !this.town || !out || high > 90 || law.martial) {
       if (inside && this.fight && law.state === 'chase' && !this.door && [...this.crew.keys()].some((g) => g.state !== 'down' && g.pos.distanceTo(this.at) < 30)) this.door = { at: this.me.clone(), t: 22 };
       // Whoever is in the street has no say indoors, if there is somebody in there who has.
       if (inside && this.fight) this.fight.spare = true;
-      if (!inside || c.room instanceof Station || (this.fight && c.armed.fight !== this.fight)) this.close();
+      if (!inside || law.martial || c.room instanceof Station || (this.fight && c.armed.fight !== this.fight)) this.close();
       return;
     }
     if (this.L !== L) { this.close(); this.L = L; this.beats = new Beats(L); }

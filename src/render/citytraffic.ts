@@ -310,7 +310,9 @@ export class CityTraffic {
     for (const c of layout.terrain.cities) if (c.dome) this.dome(c);
   }
 
+  /** Nobody drives into a battle, and whoever was parked there has moved it. */ still = false;
   update(_dt: number, time: number, f: THREE.Vector3, near: boolean) {
+    if (this.still) near = false;
     this.root.visible = near;
     for (const d of this.domes) d.visible = near;
     this.air.update(time, f, near);
@@ -663,6 +665,7 @@ export class CityTraffic {
   private highTime = 0;
   /** Everybody who is within reach of a point just now: parked and passing by. `what` adds up: 1 standing, 2 on the street, 4 overhead and on rails. */
   each(p: THREE.Vector3, reach: number, time: number, what: number, fn: (s: Slot) => void) {
+    if (this.still) return;
     const clock = time % 3600, s = this.slot, C = this.closeBy, l = lv;
     if (what & 3 && C && C.at.distanceToSquared(p) < 200 * 200) {
       const a = C.data.array as Float32Array, n = (C.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount;

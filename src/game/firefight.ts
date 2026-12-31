@@ -196,6 +196,8 @@ export interface Comrade extends Omit<Guard, 'id' | 'rank' | 'kind' | 'room' | '
   id: string; skill: number; wear: MateLook | null;
   /** `sit`: 0 on their feet to 1 on the floor. */
   look: Guard['look'] & { sit: number };
+  /** Somewhere of their own to be, in place of at Claude's heels: soldiers. */
+  post?: V3 | null;
 }
 /** Either side: something with legs. */
 type Body = Omit<Guard, 'id' | 'rank' | 'kind' | 'room'> & { rank?: GuardRank };
@@ -423,10 +425,15 @@ export class Firefight {
   /** Nobody gives up for being the last one. */ stern = false;
   /** How many may shoot at once, if not the usual. */ together = 0;
   /** What share of a hit gets past whatever somebody is holding in front of them. */ ward: ((g: Guard, dir: V3) => number) | null = null;
+  /** A battle, with more where they came from: it is never won for want of anybody standing. */ endless = false;
+  /** Claude is one target among many. */ even = false;
+  /** Claude is nobody's business in here, so far. */ aloof = false;
+  /** What Claude's side says instead of the usual. */ words: Partial<Record<PalCue, readonly string[]>> | null = null;
   /** Nobody in it is after anything: any other fight may have the player instead. */ spare = false;
   /** The arena has new axes: puts everybody where they were. Whatever is in the air is let go. */
   shift(p: (v: V3) => void, d: (v: V3) => void) {
     this.guards.forEach((g, i) => { const m = this.minds[i]!; p(g.pos); d(g.face); d(g.vel); p(m.home); p(m.mark); m.goal = null; m.path = []; m.spot = null; m.plan = this.alarmed ? 'stand' : 'idle'; this.release(m); });
+    this.allies.forEach((a, i) => { const m = this.pals[i]!; p(a.pos); d(a.face); d(a.vel); if (a.post) p(a.post); m.goal = null; m.path = []; m.spot = null; if (m.plan !== 'idle') m.plan = 'hunt'; this.release(m); });
     for (const x of this.drops) { p(x.pos); p(x.from); }
     p(this.known); p(this.feet); p(this.feetWas); this.bolts.length = 0;
   }
@@ -480,6 +487,8 @@ export class Firefight {
   going(g: Guard) { return !!this.minds[g.id]!.goal; }
   face(g: Guard, at: V3, dt: number, rate = 6) { this.turn(g, tv.copy(at).sub(g.pos), rate, dt); }
   sees(g: Guard) { return this.arena.sight(this.headOf(g, tw), this.eye) || this.arena.sight(tw, tx.copy(this.feet).setY(this.feet.y + 0.95)); }
+  /** For whoever leads them: has a look round, and says whether there is anybody to shoot at. */
+  scout(g: Guard, dt: number): boolean { const m = this.minds[g.id]!; this.watch(g, m, dt); return m.sees; }
   /** What somebody in the fight knows of where the player is, seconds old. */
   get news() { return this.time - this.knownAt; }
 
@@ -494,11 +503,16 @@ export class Firefight {
     };
     const m = mindOf(new Rng(hash32(a.seed, 43)), a.pos, a.arm);
     this.arena.collide(c.pos, 0.33);
-    this.allies.push(c);
-    this.pals.push(m);
+    const free = this.allies.findIndex((o) => o.gone);
+    if (free < 0) { this.allies.push(c); this.pals.push(m); } else { this.allies[free] = c; this.pals[free] = m; }
     if (this.alarmed && !this.won && !this.lost) this.rouse(c, m);
     return c;
   }
+
+  /** One of Claude's side has gone, one way or another. The next to join has their place. */
+  dismiss(a: Comrade) { const m = this.pals[this.allies.indexOf(a)]; if (!m) return; this.release(m); m.goal = m.foe = m.spot = null; m.path = []; for (const o of this.minds) if (o.foe === a) o.foe = null; a.gone = true; a.state = 'down'; (a.woe ??= fresh()).shards = true; }
+  /** Helped up again by somebody. */
+  lift(a: Comrade, k = 0.7) { if (a.state !== 'down' || a.gone) return; a.hull = a.hullMax * k; a.shield = a.shieldMax * 0.5; a.state = 'alert'; const m = this.pals[this.allies.indexOf(a)]!; m.plan = 'hunt'; m.t = 0.6; this.onAllyUp(a); }
 
   // ---- for the outside
 
@@ -1111,7 +1125,7 @@ export class Firefight {
     this.onYield(g);
   }
   private checkClear() {
-    if (this.won || !this.guards.length || this.standing > 0) return;
+    if (this.won || this.endless || !this.guards.length || this.standing > 0) return;
     this.won = true;
     this.bolts.length = 0;
     this.muster();
@@ -1204,7 +1218,7 @@ export class Firefight {
     const step = 0.16 + this.rng.next() * 0.06;
     m.eyeT = step;
     const d = g.pos.distanceTo(this.feet), to = tv.copy(this.feet).sub(g.pos).setY(0).normalize(), front = to.dot(g.face);
-    const range = this.alarmed ? 70 : 24, can = !this.lost && d < range && (this.alarmed || front > 0.35 || d < 2.2);
+    const range = this.alarmed ? 70 : 24, can = !this.lost && !this.aloof && d < range && (this.alarmed || front > 0.35 || d < 2.2);
     // Head or chest will do.
     m.sees = can && (this.arena.sight(this.headOf(g, tw), this.eye) || this.arena.sight(tw, tx.copy(this.feet).setY(this.feet.y + 0.95)));
     if (this.alarmed) {
@@ -1494,10 +1508,13 @@ export class Firefight {
     const crowd = (who: Comrade | null) => this.minds.reduce((n, o, i) => n + (o !== m && o.foe === who && o.sees && this.guards[i]!.state !== 'down' && this.guards[i]!.state !== 'surrender' ? 1 : 0), 0);
     const cost = (who: Comrade | null, d: number) => d + crowd(who) * 3 - (m.foe === who ? 2.5 : 0) - (m.grudge === who ? 3 : 0);
     // Claude is the one they were told about, and stands out.
-    let best = m.sees ? cost(null, g.pos.distanceTo(this.feet)) - 8 : Infinity, who: Comrade | null = null, any = m.sees;
-    for (const a of this.allies) {
+    let best = m.sees ? cost(null, g.pos.distanceTo(this.feet)) - (this.even ? 0 : 8) : Infinity, who: Comrade | null = null, any = m.sees, looks = 0;
+    // With a crowd to choose from, the likeliest first, and only a few of those: a look down a street costs something.
+    const all = this.even ? this.allies.filter((a) => a.state !== 'down' && a.pos.distanceTo(g.pos) < 55).sort((x, y) => cost(x, x.pos.distanceTo(g.pos)) - cost(y, y.pos.distanceTo(g.pos))) : this.allies;
+    for (const a of all) {
       const d = a.pos.distanceTo(g.pos);
-      if (a.state === 'down' || d > 70 || !this.spies(g, a)) continue;
+      if (this.even && (looks > 3 || cost(a, d) >= best)) break;
+      if (a.state === 'down' || d > 70 || (looks++, !this.spies(g, a))) continue;
       any = true;
       const c = cost(a, d);
       if (c < best) { best = c; who = a; }
@@ -1518,6 +1535,7 @@ export class Firefight {
   private muster() {
     let said = false;
     this.allies.forEach((a, i) => {
+      if (a.gone) return;
       const m = this.pals[i]!, sat = a.state === 'down';
       this.release(m);
       a.state = 'calm';
@@ -1535,7 +1553,7 @@ export class Firefight {
     if (!this.luck.chance(chance) || (!must && (this.chat > 0 || this.hush > 0.6 || this.time - m.spoke < 7))) return false;
     this.chat = 4;
     m.spoke = this.time;
-    this.onAllyLine(a, this.luck.pick(PALS[cue]));
+    this.onAllyLine(a, this.luck.pick(this.words?.[cue] ?? PALS[cue]));
     return true;
   }
 
@@ -1587,9 +1605,9 @@ export class Firefight {
     m.flee -= dt;
     if (m.eyeT <= 0) { m.eyeT = r.range(0.15, 0.22); if (on) this.aimAt(a, m); else { m.foe = null; m.sees = false; } }
     if (!on && a.state !== 'calm') { this.release(m); a.state = 'calm'; m.plan = 'idle'; m.spot = null; }
-    const far = a.pos.distanceTo(this.feet);
+    const own = !!a.post, far = a.pos.distanceTo(a.post ?? this.feet);
     let duck = 0;
-    if (!on || (m.plan === 'startle' && m.t > 0)) { if (!on) this.escort(a, m, far); } else if (far > LEASH && m.plan !== 'hunt') {
+    if (!on || (m.plan === 'startle' && m.t > 0)) { if (!on) this.escort(a, m, far); } else if (far > (own ? 16 : LEASH) && m.plan !== 'hunt' && !(own && m.sees)) {
       // Nobody gets left behind, or goes off to win it alone.
       this.release(m);
       m.spot = null;
@@ -1598,7 +1616,7 @@ export class Firefight {
       m.t = 0;
       this.escort(a, m, far);
     } else if (m.plan === 'hunt' || m.plan === 'startle' || m.plan === 'idle') {
-      if (m.sees && far < LEASH * 0.8) this.settle(a, m); else this.escort(a, m, far);
+      if (m.sees && (own || far < LEASH * 0.8)) this.settle(a, m); else this.escort(a, m, far);
     } else if (m.plan === 'cover' && m.spot) {
       if (!m.goal) {
         const at = m.up && !m.spot.low ? m.peek : m.spot.pos;
@@ -1645,7 +1663,10 @@ export class Firefight {
   /** Picks somebody to be cross with: in sight, near, busy with Claude, and not already spoken for. */
   private aimAt(a: Comrade, m: Mind) {
     let best = Infinity, who: Guard | null = null;
-    (this.beasts.length ? [...this.guards, ...this.beasts] : this.guards).forEach((g, i) => {
+    if (this.even) {
+      const near = this.guards.filter((g) => g.state !== 'down' && g.state !== 'surrender' && g.pos.distanceTo(a.pos) < Math.min(50, SMALL_ARM[a.arm].range)).map((g) => ({ g, c: g.pos.distanceTo(a.pos) + this.pals.reduce((n, o) => n + (o !== m && o.foe === g ? 3 : 0), 0) - (m.foe === g ? 3 : 0) - (m.grudge === g ? 2 : 0) })).sort((x, y) => x.c - y.c);
+      for (let i = 0; i < near.length && i < 3 && !who; i++) if (this.spies(a, near[i]!.g)) who = near[i]!.g;
+    } else (this.beasts.length ? [...this.guards, ...this.beasts] : this.guards).forEach((g, i) => {
       if (g.state === 'down' || g.state === 'surrender') return;
       const d = g.pos.distanceTo(a.pos);
       if (d > Math.min(45, SMALL_ARM[a.arm].range) || !this.spies(a, g)) return;
@@ -1669,6 +1690,7 @@ export class Firefight {
   private escort(a: Comrade, m: Mind, far: number) {
     if (m.t > 0) return;
     m.t = 0.5;
+    if (a.post) { if (far < 1.6) { m.goal = null; m.path = []; } else if (!m.goal || m.notice-- <= 0) { m.notice = 5; this.walkTo(a, m, a.post, far > 9 ? 4.7 : 2.4); } return; }
     const ahead = far < 4 ? tv.copy(a.pos).sub(this.feet).setY(0).normalize().dot(this.gaze) : -1, ok = far < 3.6 && far > 1.1 && ahead < 0.5;
     if (ok && (m.goal || this.pvel.length() < 1)) { if (far < 2.8 && m.goal) { m.goal = null; m.path = []; } return; }
     const me = this.allies.indexOf(a);
@@ -1695,7 +1717,7 @@ export class Firefight {
 
   /** Somebody is in sight: behind something if there is anything, else sideways. */
   private settle(a: Comrade, m: Mind) {
-    const r = this.luck, spot = r.chance(0.8) ? this.findCover(a, m, 6, false, r, LEASH * 0.85) : null;
+    const r = this.luck, spot = r.chance(0.8) ? this.findCover(a, m, a.post ? 11 : 6, false, r, a.post ? Infinity : LEASH * 0.85) : null;
     m.peeks = 0;
     m.up = false;
     if (spot) {
@@ -1716,7 +1738,7 @@ export class Firefight {
     const to = V().copy(a.pos).sub(m.foe.pos).setY(0).normalize(), d = a.pos.distanceTo(m.foe.pos), k = this.luck.chance(0.5) ? 1 : -1;
     for (const s of [k, -k]) {
       const p = V().set(-to.z * s, 0, to.x * s).multiplyScalar(this.luck.range(0.9, 1.8)).add(a.pos).addScaledVector(to, d < 4 ? 1.2 : 0);
-      if (p.distanceTo(this.feet) > LEASH || p.distanceTo(this.feet) < 0.9 || !this.clearWalk(a.pos, p)) continue;
+      if ((!a.post && p.distanceTo(this.feet) > LEASH) || p.distanceTo(this.feet) < 0.9 || !this.clearWalk(a.pos, p)) continue;
       this.step(a, m, p);
       return;
     }
@@ -1783,7 +1805,7 @@ export class Firefight {
       const wall = this.arena.ray(b.pos, b.dir, step);
       let d = wall?.d ?? step, gone = false;
       if (b.by) {
-        const t = this.lost ? null : cross(b.pos, b.dir, this.feet, 1.72, 0.3);
+        const t = this.lost || this.aloof ? null : cross(b.pos, b.dir, this.feet, 1.72, 0.3);
         if (this.allies.length && !this.lost) {
           let near: Comrade | null = null, nd = Math.min(d, t ?? Infinity);
           for (const a of this.allies) { const ta = a.state === 'down' ? null : cross(b.pos, b.dir, a.pos, this.height(a), 0.3); if (ta !== null && ta <= nd) { nd = ta; near = a; } }

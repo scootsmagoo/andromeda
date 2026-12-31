@@ -1,182 +1,95 @@
-// Fights, on the station test page. Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/battle.mjs [part ...]
-// Parts: duel fleet boom safe day arms guns hulls
+// A battle for a city, fought by nobody at the keys: coming down to it, picking a side, taking crossings, help from the ship, falling, winning and what is left.
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/battle.mjs [part ...]   Parts: look join fight support fall win lose swap speed.   NTH picks the town, SUN how high the sun is, SIZE of the battle.
+import { play } from './lib/play.mjs';
+import { count, strict } from './strict.mjs';
 export default async (page, shot, base, args) => {
-  const part = (p) => !args.length || args.includes(p);
-  await page.routeWebSocket(/.*/, () => {});
-  await page.goto(`${base.replace(/\/$/, '')}/tools/dev/station.html`);
-  await page.waitForFunction(() => window.dev);
-  const go = async (name, fn, arg, pic = true) => { console.log(name, JSON.stringify(await page.evaluate(fn, arg))); if (pic) await shot(name); };
-  await page.evaluate(async () => {
-    const { Ordnance } = await import('/src/render/ordnance.ts'), { leadPoint } = await import('/src/render/traffic-war.ts'), { WEAPONS } = await import('/src/universe/arms.ts');
-    const V = dev.THREE.Vector3, W = dev.W, Q = dev.THREE.Quaternion;
-    let time = 100;
-    window.V3 = V; window.WEAPONS = WEAPONS;
-    dev.capital(0); dev.station(0);
-    /** Moves the test somewhere, with fresh traffic. Stations keep still, so by default it is out in the open beyond one. */
-    window.scene = (at, vel = new V()) => {
-      dev.me.copy(at); dev.mv.copy(vel); dev.traffic();
-      window.ord?.dispose(); window.ord = new Ordnance(W);
-      const tr = dev.tr; tr.ordnance = ord;
-      window.me = Object.assign(tr.player, { pos: at.clone(), vel: vel.clone(), radius: 10, side: -2, alive: true, at: new Q(), half: new V(9, 5, 12), hull: 120, shield: 100, took: 0, hits: 0, quiet: 9 });
-      window.log = { kills: [], shots: 0, landed: 0, rough: [] };
-      ord.onHit = (t, d, p, s) => {
-        if (t === me) { me.took += d; me.hits++; me.quiet = 0; if (me.shield > 0) ord.shieldHit(me, p, 0.7); else ord.hullHit(p, me.vel); const k = Math.min(me.shield, d); me.shield -= k; me.hull -= d - k; if (me.hull <= 0 && !log.died) log.died = log.t; }
-        else { if (s.by === 'player') log.landed++; tr.hurt(t.id, d, s.by, p); }
-      };
-      tr.onKill = (v, by) => log.kills.push([v.kind, v.title, by, +(log.t ?? 0).toFixed(1)]);
-      tr.onProvoke = (v) => log.rough.push(v.kind);
-      log.t = 0;
-    };
-    /** Steps the world. `pilot` may change me.at and me.vel first. */
-    window.run = (secs, dt = 1 / 30, pilot = null) => {
-      let sum = 0, worst = 0, n = 0, o = 0;
-      for (let t = 0; t < secs; t += dt) {
-        time += dt; log.t += dt; W.spinPlanets(time);
-        me.quiet += dt; if (me.quiet > 6) me.shield = Math.min(100, me.shield + 8 * dt);
-        if (pilot) pilot(dt);
-        me.pos.addScaledVector(me.vel, dt); dev.eye.copy(me.pos); dev.me.copy(me.pos); dev.mv.copy(me.vel);
-        const a = performance.now(); dev.tr.update(dt, time, me.pos, me.vel); const b = performance.now(); ord.update(dt, time, [me, ...dev.tr.bodies()], dev.eye); const c = performance.now();
-        sum += c - a; o += c - b; worst = Math.max(worst, c - a); n++;
+  if (process.env.STRICT) await strict(page);
+  const { go, look: see, ok, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p);
+  const look = async (n) => { await see(n); if (process.env.STRICT) ok(`${n}: every dot is a number`, (await go('  not a number', count)) === 'none'); };
+  page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 700)); });
+  await page.evaluate(async ([nth, sun, size]) => {
+    const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { CityLayout } = await import('/src/universe/citylayout.ts'), { Terrain } = await import('/src/universe/terrain.ts');
+    const { callBattle, siegeOf } = await import('/src/universe/war.ts'), { warStreet, cornerDir } = await import('/src/universe/siegemap.ts'), { FACTIONS } = await import('/src/universe/civ.ts');
+    window.BF = () => G.field.layers.find((l) => 'works' in l && 'shells' in l); window.LIVE = () => G.war.live; window.FF = () => BF().fight;
+    /** Goes to a town near a border, starts a battle for it, lands and gets out. */
+    window.siege = async (n = 0, from = [-60000, 0, -6000]) => {
+      const { heldAt } = await import('/src/universe/war.ts'); let k = 0;
+      // Every town after the first is on another border.
+      if (n) { let m = 0; search: for (let r = 9000; r < 60000; r += 4300) for (let a = 0; a < 6.28; a += 0.21) { const q = [Math.cos(a + r) * r, 0, Math.sin(a + r) * r]; if (heldAt(q).rival && ++m === n * 3) { from = q; break search; } } n = 0; }
+      for (const s of starsNear(from, 90)) {
+        const sys = generateSystem(s), f = sys.civ.faction && callBattle(s, sys.civ); if (!f) continue; f.size = size; const at = siegeOf(f, sys); if (!at || at.city.dome || k++ < n) continue;
+        const T = new Terrain(at.planet), site = T.cities.find((c) => c.seed === at.city.seed), lay = new CityLayout(T, FACTIONS[at.city.faction].style); if (!warStreet(lay, site, 3, f.seed)) continue;
+        if (G.walker) { G.board?.(); await run(0.2); }
+        G.arrive(s, at.planet.id); await run(1); const b = G.world.planets[at.planet.id], dir = new V(site.x, site.y, site.z); hour(b, dir, sun);
+        const news = toasts(); G.travel(G.locals.marks.find((m) => m.body === b && m.city && m.city.name === site.name).key, 'appear'); const t = await until(() => G.flight.mode === 'landed', 60); if (G.talk.isOpen) await tap('Escape'); await run(1);
+        window.far0 = BF().far; await tap('KeyE'); await until(() => G.mode === 'foot', 15); await until(() => BF().works.length && BF().works.length === BF().corners.length, 20);
+        return { star: s.name, world: b.def.name, town: site.name, holds: FACTIONS[at.holds].short, comes: FACTIONS[at.comes].short, size: f.size, t, mode: G.mode, far: F(far0), works: BF().works.length, news };
       }
-      return { cpu: +(sum / n).toFixed(2), shots: +(o / n).toFixed(2), worst: +worst.toFixed(1) };
+      return 'none';
     };
-    window.see = async (from, to, fov = 62, up) => {
-      W.camera.fov = fov; W.camera.updateProjectionMatrix(); dev.look(from, to, up); W.nearest = W.findNearest(from);
-      for (let i = 0; i < 200; i++) { W.place(dev.eye, dev.quat, dev.eye, i ? 0 : 0); if (!W.pool.pending && i > 2) break; await new Promise((r) => setTimeout(r, 20)); }
-      W.place(dev.eye, dev.quat, dev.eye, 0); dev.tr.update(0, time, me.pos, me.vel); ord.update(0, time, [me, ...dev.tr.bodies()], dev.eye); dev.st?.update(0, time, dev.eye); W.place(dev.eye, dev.quat, dev.eye, 0); W.draw();
-      W.renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
-      return { calls: W.renderer.info.render.calls, tris: W.renderer.info.render.triangles, ...ord.load };
-    };
-    /** Somebody with ordinary hands: turns at a fixed rate, leads the nearest enemy, shoots when it looks about right. */
-    window.hands = (skill = 0.02) => {
-      const nose = new V(0, 0, -1).applyQuaternion(me.at), want = new V(), aim = new V(), w = WEAPONS[0]; let cool = 0, wob = new V(), next = 0;
-      return (dt) => {
-        const foe = dev.tr.contacts.filter((c) => c.hostile).sort((a, b) => a.pos.distanceTo(me.pos) - b.pos.distanceTo(me.pos))[0];
-        if ((next -= dt) < 0) { next = 0.5; wob.randomDirection().multiplyScalar(skill); }
-        if (foe) { leadPoint(me.pos, me.vel, foe.pos, foe.vel, w.speed, aim); want.copy(aim).sub(me.pos).normalize().add(wob).normalize(); const o = nose.angleTo(want); if (o > 1e-4) nose.lerp(want, Math.min(1, (1.3 * dt) / o)).normalize(); }
-        me.at.setFromRotationMatrix(new dev.THREE.Matrix4().lookAt(new V(), nose, new V(0, 1, 0)));
-        me.vel.lerp(want.copy(nose).multiplyScalar(130), Math.min(1, dt * 1.4));
-        cool -= dt;
-        if (foe && cool <= 0 && foe.pos.distanceTo(me.pos) < 1500 && want.copy(aim).sub(me.pos).normalize().dot(nose) > 0.997) { cool = 1 / w.rate; for (const x of [-2.4, 2.4]) { log.shots++; ord.fire({ by: 'player', side: -2, kind: 'pulse', pos: new V(x, -0.6, -6).applyQuaternion(me.at).add(me.pos), vel: me.vel, dir: aim.clone().sub(me.pos).normalize().lerp(nose, 0.6), damage: w.damage, range: w.range, speed: w.speed, css: '#7fd0ff' }); } }
-      };
-    };
-    window.open = (k = 1) => dev.st.pos.clone().add(new V(-42e3 * k, 21e3, 30e3));
-    window.foes = () => dev.tr.contacts.filter((c) => c.hostile);
-  });
-  if (part('hulls')) for (const [name, cls, facs, gap, cam] of [['h-pirates', 'interceptor', [100], 30, [11, 8, 21]], ['h-gunships', 'gunship', [1, 100, 3], 44, [40, 24, 96]], ['h-warships', 'capital', [100, 1], 620, [500, 330, 900]]])
-    await go(name, async ([cls, facs, gap, cam]) => { dev.home.copy(open()); const i = dev.hulls(cls, facs, gap, cls === 'capital' ? 1 : 0); const s = new V3().copy(dev.home).normalize().negate(), side = new V3(0, 1, 0).cross(s).normalize(); dev.look(dev.home.clone().addScaledVector(s, cam[2]).addScaledVector(side, cam[0]).add(new V3(0, cam[1], 0)), dev.home); return [i, await dev.draw()]; }, [cls, facs, gap, cam]);
-  await page.evaluate(() => { dev.hulls('shuttle', [], 1); });
-  if (part('duel')) {
-    // How long does a raider last, how much do three of them do to somebody flying straight, and to somebody fighting back?
-    await go('duel-one', () => {
-      const out = [];
-      for (let i = 0; i < 6; i++) { scene(open()); run(0.5); dev.tr.raise({ faction: 100, classes: ['interceptor'], at: me.pos.clone().add(new V3(0, 200, -2200)), against: 'player', wanted: 500 }); const f = hands(); let first = 0, dealt = 0; for (let t = 0; t < 90 && !log.kills.length; t += 0.5) { run(0.5, 1 / 30, f); if (!first && log.landed) first = log.t; } out.push({ kill: log.kills[0]?.[3], since: +(log.t - first).toFixed(1), hitRate: +(log.landed / log.shots).toFixed(2), firing: +(log.shots / 10).toFixed(1), took: me.took | 0 }); }
-      return out;
-    }, null, false);
-    await go('duel-steady', () => {
-      const out = [];
-      for (const n of [1, 2, 3, 3]) { scene(open()); run(0.5); me.vel.set(40, 0, -140); let fired = 0; const fire = ord.fire.bind(ord); ord.fire = (s) => { if (s.side === 100) fired++; fire(s); }; dev.tr.raise({ faction: 100, classes: Array(n).fill('interceptor'), at: me.pos.clone().add(new V3(0, 200, -2500)), against: 'player' }); let half = 0; run(60, 1 / 30, () => { if (!half && me.took > 110) half = log.t; }); out.push({ n, fired, hits: me.hits, rate: +(me.hits / fired).toFixed(2), took: me.took | 0, died: log.died ?? null, half }); }
-      return out;
-    }, null, false);
-    await go('duel-fight', () => { const out = []; for (let i = 0; i < 4; i++) { scene(open()); run(0.5); dev.tr.raise({ faction: 100, classes: ['interceptor', 'interceptor', 'interceptor'], at: me.pos.clone().add(new V3(600, 300, -2500)), against: 'player' }); const f = hands(); for (let t = 0; t < 120 && log.kills.length < 3 && !log.died; t++) run(1, 1 / 30, f); out.push([log.kills.length, log.t | 0, me.took | 0, log.died ?? 'alive']); } return out; }, null, false);
-    await go('duel', async () => {
-      scene(open()); run(0.5); dev.tr.raise({ faction: 100, classes: ['interceptor', 'interceptor', 'gunship'], at: me.pos.clone().add(new V3(0, 200, -1500)), against: 'player' }); const f = hands();
-      let c; for (let i = 0; i < 900; i++) { run(1 / 30, 1 / 30, f); c = foes().sort((a, b) => a.pos.distanceTo(me.pos) - b.pos.distanceTo(me.pos))[0]; if (c && i > 60 && c.pos.distanceTo(me.pos) < 420 && ord.load.bolts > 3 && ord.load.ripples) break; }
-      const n = new V3(0, 0, -1).applyQuaternion(me.at); return [log.t, await see(me.pos.clone().addScaledVector(n, -30).add(new V3(0, 9, 0)), c.pos.clone().lerp(me.pos.clone().addScaledVector(n, 200), 0.4))];
-    });
-    await go('raider', async () => { const c = foes().find((q) => q.cls === 'interceptor') ?? foes()[0]; const v = c.vel.clone().normalize(), s = new V3().copy(c.pos).normalize().negate(); return see(c.pos.clone().addScaledVector(s, 32).addScaledVector(v, 24).add(new V3(0, 10, 0)), c.pos); });
+    /** Puts the player at a crossing: `z` metres toward the defenders, `x` across, looking the other way. */
+    window.post = async (i, z, x = 4, up = 1.5) => { const w = BF().works[i], p = w.global(x, z, new V()), q = w.global(0, 0, new V()); stand(p, q.clone().sub(p)); q.setLength(q.length() + up); face(q); await run(0.3); };
+    window.tally = () => { const B = LIVE(), S = B?.siege, X = BF(); return B && { side: B.side, left: S.left.map((v) => F(v, 1)), hold: S.points.map((p) => F(p.hold)), owner: S.points.map((p) => p.owner).join(''), focus: X.focus, n: [...X.n], foes: [...X.foes.values()].filter((t) => !t.dead).length, pals: [...X.pals.values()].filter((t) => !t.dead).length, down: [[...X.foes.values()].filter((t) => t.dead).length, [...X.pals.values()].filter((t) => t.dead).length], merit: B.merit, over: S.over, t: F(S.t, 0), hull: F(G.armed.kit.hull, 0) }; };
+    window.lines = () => [document.querySelector('.talk b')?.textContent, document.querySelector('.talk-line')?.textContent, ...[...document.querySelectorAll('.talk button')].map((b) => b.innerText.replace(/\n/g, ' '))];
+    window.choose = async (re) => { const n = [...document.querySelectorAll('.talk button')].findIndex((b) => re.test(b.innerText)); if (n < 0) return false; await tap(`Digit${n + 1}`); await run(0.2); return true; };
+    window.NTH = nth;
+  }, [Number(process.env.NTH ?? 0), Number(process.env.SUN ?? 0.5), Number(process.env.SIZE ?? 2)]);
+  const s = await go('siege', () => siege(NTH)); ok('landed in a town under attack', s?.mode === 'foot'); if (s?.mode !== 'foot') return done();
+  if (want('look')) {
+    await look('landed');
+    await go('to the front', async () => { await post(BF().focus, 34, 5); await run(12); return tally(); }); await look('front');
+    await go('from the middle', async () => { await post(BF().focus, 6, 3); await run(3); return tally(); }); await look('middle');
+    const n = await go('nobody minds', async () => { const h = G.armed.kit.hull + G.armed.kit.shield; await run(20); return { h, now: G.armed.kit.hull + G.armed.kit.shield, ...tally(), toasts: toasts() }; }); ok('nobody shoots at somebody who has not picked a side', n?.now >= n?.h - 45); await look('later');
   }
-  if (part('fleet')) {
-    await go('fleet', async () => {
-      const at = open(1.3); scene(at.clone().add(new V3(0, 900, 5200))); run(0.5);
-      const t0 = performance.now(), k = window.war = dev.tr.skirmish(1, 2, at, 3), built = performance.now() - t0;
-      window.mid = at; dev.eye.copy(me.pos);
-      const r = run(26); let i = 0; while (i++ < 240 && !(ord.load.rays > 1)) run(1 / 30, 1 / 30); run(1.1, 1 / 30);
-      const caps = dev.tr.contacts.filter((c) => c.cls === 'capital'); window.caps = caps;
-      return [built | 0, r, k.left(), k.over(), caps.map((c) => [c.kind, c.hull | 0, c.shield | 0, c.pos.distanceTo(at) | 0]), await see(at.clone().add(new V3(500, 1300, 4300)), at, 52)];
-    });
-    await go('fleet-close', async () => { const c = caps[0], s = new V3().copy(c.pos).normalize().negate(), foe = caps.find((q) => q.side !== c.side); const away = c.pos.clone().sub(foe.pos).normalize(); let i = 0; while (i++ < 500 && !(ord.load.rays > 0)) run(1 / 30, 1 / 30); run(1.15, 1 / 30); return see(c.pos.clone().addScaledVector(away, 900).addScaledVector(s, 500).add(new V3(0, 420, 0)), c.pos.clone().lerp(foe.pos, 0.35), 60); });
-    await go('fleet-end', () => { const t = [], r = []; for (let i = 0; i < 40 && war.over() === null; i++) { r.push(run(10, 1 / 20)); t.push(war.left().join('/')); } return [log.t | 0, war.over(), t.join(' '), r.reduce((a, b) => (a.cpu > b.cpu ? a : b)), log.kills.length]; }, null, false);
-    await go('fleet-side', () => { scene(open()); run(0.5); const at = me.pos.clone().add(new V3(0, 0, -3000)), k = dev.tr.skirmish(0, 3, at, 2); run(4); const v = dev.tr.contacts.find((c) => c.side === 3 && c.cls === 'gunship'); for (let i = 0; i < 4; i++) dev.tr.hurt(v.id, 7, 'player'); run(1); return { enemies: foes().map((c) => c.side), rough: log.rough, ids: k.ids.length }; }, null, false);
+  if (want('join') || want('fight') || want('support') || want('win') || want('lose') || want('fall')) {
+    const j = await go('join', async () => { await post(BF().focus, 26, 5); await tap('KeyY'); const l = lines(); await choose(/Fight for/); await run(1); return { l, ...tally(), goal: G.field.goal(), prompts: G.field.prompts() }; }); ok('picked a side', j?.side === 0);
   }
-  if (part('boom')) {
-    await go('boom-0', async () => {
-      scene(open()); run(0.5); const p = me.pos.clone().add(new V3(0, 0, -110)); window.bp = p;
-      ord.explode(p, new V3(20, 0, 0), 14); run(0.12); return see(me.pos, p);
-    });
-    for (const [i, t] of [[1, 0.35], [2, 0.9]]) await go(`boom-${i}`, async (t) => { run(t); return see(me.pos, bp); }, t);
-    await go('boom-shield', async () => {
-      scene(open()); run(0.5); const [c] = dev.tr.raise({ faction: 100, classes: ['gunship'], at: me.pos.clone().add(new V3(0, 0, -120)), from: 'here', against: null }); run(0.05); window.gs = c;
-      const s = new V3().copy(c.pos).normalize().negate(), p = c.pos.clone().addScaledVector(s, 70).addScaledVector(c.vel.clone().normalize(), 48).add(new V3(0, 22, 0)); window.gp = p;
-      for (const o of [[0, 6, 12], [14, 2, -6]]) dev.tr.hurt(c.id, 7, 'player', c.pos.clone().addScaledVector(s, 12).add(new V3(...o))); run(0.14); return see(p.add(c.vel.clone().multiplyScalar(0.14)), c.pos, 50);
-    });
-    await go('boom-gunship', async () => { const c = gs, at = c.pos.clone(); dev.tr.hurt(c.id, 2000, 'player', at.clone()); run(1.1); return see(at.clone().add(gp.clone().sub(at).multiplyScalar(2.2)), at.addScaledVector(c.vel, 1.1), 50); });
-    await go('cap-0', async () => {
-      scene(open()); run(0.5); const [c] = dev.tr.raise({ faction: 1, classes: ['capital'], at: me.pos.clone().add(new V3(0, 0, -1800)), from: 'here', against: null }); run(0.2); window.cp = c;
-      const s = new V3().copy(c.pos).normalize().negate(), v = c.vel.clone().normalize(), side = new V3(0, 1, 0).cross(v).normalize(); if (side.dot(s) < 0) side.negate();
-      window.from = () => c.pos.clone().addScaledVector(side, 1150).addScaledVector(v, 420).add(new V3(0, 380, 0)); c.vel.multiplyScalar(0.4);
-      dev.tr.hurt(c.id, 9e4, 'player', c.pos.clone()); run(2.6); return see(from(), c.pos);
-    });
-    for (const [i, t] of [[1, 1.25], [2, 1.6], [3, 4], [4, 9]]) await go(`cap-${i}`, async (t) => { run(t); return see(from(), cp.pos); }, t);
+  if (want('fight')) {
+    const f = await go('fight', async () => { await arm('carbine'); const log = []; for (let i = 0; i < 9; i++) { G.armed.kit.hull = 100; const foe = () => { const A = BF().arena, o = [...BF().foes].filter(([, t]) => !t.dead).map(([g]) => g).sort((a, b) => a.pos.distanceTo(BF().at) - b.pos.distanceTo(BF().at))[0]; return o && A.outTo(o.pos.clone().setY(o.pos.y + 1.1), new V()); }; await shoot(foe, 5); G.armed.kit.mags.carbine = 40; log.push(tally()); } return log.map((t) => JSON.stringify([t.left, t.hold, t.n, t.foes, t.pals, t.merit, t.hull])); });
+    ok('some of them go down', f?.length === 9); await look('fighting'); await go('state', () => ({ ...tally(), toasts: toasts() }));
   }
-  if (part('arms')) await go('arms', async () => {
-    // One of everything at a gunship that does not mind, then a bounty who waits to be found.
-    scene(open()); run(0.5); const [c] = dev.tr.raise({ faction: 100, classes: ['gunship'], at: me.pos.clone().add(new V3(0, 0, -420)), from: 'here', against: null }); c.hullMax = c.hull = 1e6; run(0.1);
-    const got = {}; const hit = ord.onHit; ord.onHit = (t, d, p, s) => { got[s.kind] = +((got[s.kind] ?? 0) + d).toFixed(1); hit(t, d, p, s); };
-    const at = c.pos.clone(), keep = () => { c.pos.copy(at); c.p.copy(at); c.v.set(0, 0, 0); };
-    let n = 0; const fire = (kind, x, y, o) => { const pos = me.pos.clone().add(new V3(x, y, -10)); ord.fire({ by: 'player', side: -2, kind, pos, vel: me.vel, dir: at.clone().sub(pos).normalize(), damage: 10, range: 3000, speed: 1000, target: c, gun: 0, ...o }); };
-    const pilot = () => { keep(); if (n % 6 === 0) fire('pulse', -14, 0, { css: '#7fd0ff' }); if (n % 14 === 0) fire('cannon', 16, 3, { speed: 1300 }); if (n % 12 === 0) fire('flak', -22, 14, { speed: 600 }); if (n % 3 === 0) fire('beam', 5, -9, { gun: 1 }); if (n % 34 === 0) fire('missile', 26, 10, { speed: 330, dir: new V3(0.5, 0.45, -1) }); n++; };
-    run(2.6, 1 / 30, pilot); const pic = await see(me.pos.clone().add(new V3(8, 14, 22)), at, 48);
-    scene(open()); run(0.5); const spot = me.pos.clone().add(new V3(0, 0, -9000)), [w] = dev.tr.raise({ faction: 100, classes: ['interceptor'], at: spot, hold: true, against: 'player', wanted: 1200 }); run(40, 1 / 20);
-    const waits = [w.fight.mode, w.pos.distanceTo(spot) | 0]; me.pos.add(new V3(0, 0, -6000)); run(6); return [got, w.title, waits, w.fight.mode, pic];
-  });
-  if (part('guns')) {
-    // Every gun in the shop at a small, patient crowd: what lands, on how many, and how it looks at its best.
-    const at = { pulse: 1, cannon: 1, beam: 1, flak: 1.2, gatling: 1, mortar: 1.25, arc: 0.55, swarm: 0.62, mine: 1.7, well: 2.4, nova: 0.12 };
-    for (const id of Object.keys(at).filter((k) => !args.some((q) => q in at) || args.includes(k))) await go(`gun-${id}`, async ([id, when]) => {
-      scene(open()); run(0.3); const w = WEAPONS.find((q) => q.id === id), sum = {}, pals = dev.tr.raise({ faction: 100, classes: Array(6).fill('interceptor'), at: me.pos.clone().add(new V3(0, 0, -620)), from: 'here', against: null });
-      const spots = pals.map((c, i) => me.pos.clone().add(new V3((i % 3 - 1) * 110, Math.floor(i / 3) * 90 - 40, -560 - i * 45))); pals.forEach((c, i) => { c.pos.copy(spots[i]); c.p.copy(spots[i]); c.v.set(0, 0, 0); c.vel.set(0, 0, 0); c.hullMax = c.hull = 1e6; });
-      const hit = ord.onHit; ord.onHit = (t, d, p, s) => { sum[t.id] = (sum[t.id] ?? 0) + d; hit(t, d, p, s); };
-      let next = 0, gun = 0; const T = 0.9 * when; const shots = w.salvo ? w.salvo : 1; let left = when;
-      const pilot = (dt) => {
-        if (id !== 'well' && id !== 'swarm' && id !== 'mortar') for (const [i, c] of pals.entries()) { c.pos.copy(spots[i]); c.p.copy(spots[i]); c.v.set(0, 0, 0); c.vel.set(0, 0, 0); }
-        next -= dt;
-        while (next <= 0) {
-          next += 1 / (w.rate * (w.single ? 1 : 2));
-          for (let k = 0; k < shots; k++) {
-            const side = gun++ % 2 ? 1 : -1, pos = me.pos.clone().add(new V3(side * 4, -3, -8)), mark = pals[id === 'swarm' ? k % 6 : 1], dir = mark.pos.clone().sub(pos).normalize();
-            if (id === 'swarm') dir.set(Math.cos(k * 0.785) * 0.5, Math.sin(k * 0.785) * 0.42, -1).normalize();
-            if (id === 'mine') pos.copy(spots[1]).add(new V3(-90, 40, 330));
-            ord.fire({ by: 'player', side: -2, kind: id, pos, vel: me.vel, dir, damage: w.damage, range: w.range, speed: w.speed, splash: w.splash, target: mark, gun: gun % 2, css: { gatling: '#ffd36b', mortar: '#6dff8f', arc: '#b79bff', swarm: '#ffc08a', nova: '#9fe4ff', well: '#a274ff', mine: '#ff6d5a' }[id] ?? '#7fd0ff' });
-          }
-        }
-      };
-      run(when, 1 / 30, pilot); const pic = await see(me.pos.clone().add(new V3(14, 16, 34)), spots[1], 40);
-      const drawn = pals.map((c, i) => c.pos.distanceTo(spots[i]) | 0); run(5, 1 / 30); return { hurt: Object.values(sum).map(Math.round), drawn, bolts: ord.load.bolts, pic };
-    }, [id, at[id]]);
+  if (want('support')) {
+    const e = await go('enlist', async () => { await tap('KeyY'); const l = lines(); await choose(/Enlist/); G.war.w.merit[G.war.w.side] = 8000; await tap('KeyY'); const m = lines(); await tap('Escape'); return { l, m, side: G.war.w.side, rank: G.war.rank }; }); ok('enlisted', e?.rank === 7);
+    for (const [re, name, secs] of [['Supplies', 'supplies', 4], ['Artillery', 'artillery', 3.6], ['Gunship', 'gunship', 5.2], ['Four soldiers', 'squad', 8], ['Reinforcements', 'dropship', 9]]) { const r = await go(name, async ([re, secs]) => { await post(BF().focus, 24, 4); await tap('KeyY'); const got = await choose(new RegExp(re)); if (!got) return { got, l: lines() }; await run(secs); return { got, ...tally() }; }, [re, secs]); ok(`${name} came`, r?.got); await look(name); }
   }
-  if (part('safe')) await go('safe', () => {
-    // Ordinary traffic with nobody hostile: same crowd, nobody fighting, nobody shooting.
-    scene(dev.st.toWorld(new V3(-300 * dev.st.side, 700, 4200), new V3())); let fired = 0; const fire = ord.fire.bind(ord); ord.fire = (s) => { fired++; fire(s); };
-    const r = run(90, 1 / 20), jobs = {}; for (const c of dev.tr.contacts) jobs[c.job] = (jobs[c.job] ?? 0) + 1;
-    const hot = dev.tr.contacts.filter((c) => c.hostile || c.fight || c.hull < c.hullMax).length;
-    // Then three pirates turn up by the front door: who comes?
-    const p = me.pos.clone().add(new V3(0, 600, 2500)); dev.tr.raise({ faction: 100, classes: ['interceptor', 'interceptor', 'interceptor'], at: p, against: 'player' }); const f = run(40, 1 / 30);
-    const helpers = dev.tr.contacts.filter((c) => c.fight && c.side >= 0 && c.side < 100).length, state = { helpers, kills: log.kills, took: me.took | 0 };
-    dev.tr.calm(); run(30, 1 / 20); const after = dev.tr.contacts.filter((c) => c.hostile).length;
-    // And what happens to somebody who shoots a freighter?
-    const v = dev.tr.contacts.find((c) => c.rail && c.cls !== 'interceptor') ?? dev.tr.contacts.find((c) => c.role === 'freight' && c.job !== 'moored'); log.rough = []; dev.tr.hurt(v.id, 10, 'player'); const slip = v.hostile; dev.tr.hurt(v.id, 10, 'player'); dev.tr.hurt(v.id, 10, 'player'); run(20);
-    return { calm: r, n: Object.values(jobs).reduce((a, b) => a + b, 0), jobs, fired, hot, fight: f, state, after, crime: [v.kind, slip, v.job, v.fight?.mode, foes().map((c) => c.kind), log.rough] };
-  }, null, false);
-  if (part('day')) await go('day', async () => {
-    // Low over a city world in daylight: colours have to hold up against the sky, and nobody may fly through a hill.
-    const p = dev.W.planets.find((q) => q.def.type === 'city') ?? dev.W.planets[0], d = p.sunDir.clone().add(new V3(0.4, 0.5, 0)).normalize(), l = d.clone().applyQuaternion(p.quat.clone().invert()), h = p.def.radius + p.terrain.height(l.x, l.y, l.z) + 1500;
-    dev.W.nearest = p; scene(p.pos.clone().addScaledVector(d, h)); const place = () => { me.pos.copy(l).multiplyScalar(h).applyQuaternion(p.quat).add(p.pos); }; run(0.5, 1 / 30, place);
-    const up = () => l.clone().applyQuaternion(p.quat), e = new V3(0, 1, 0).cross(up()).normalize();
-    dev.tr.raise({ faction: 100, classes: ['interceptor', 'interceptor', 'gunship'], at: me.pos.clone().addScaledVector(e, 1800).addScaledVector(up(), 200), against: 'player' });
-    let low = 1e9; const dip = () => { place(); for (const c of foes()) { const q = c.pos.clone().sub(p.pos).applyQuaternion(p.quat.clone().invert()), r = q.length(); q.divideScalar(r); low = Math.min(low, r - p.def.radius - p.terrain.height(q.x, q.y, q.z)); } };
-    run(25, 1 / 30, dip); let c; for (let i = 0; i < 600; i++) { run(1 / 30, 1 / 30, dip); c = foes().sort((a, b) => a.pos.distanceTo(me.pos) - b.pos.distanceTo(me.pos))[0]; if (c && c.pos.distanceTo(me.pos) < 700 && ord.load.bolts > 2) break; }
-    const s = c.pos.clone().sub(me.pos).normalize(); for (let i = 0; i < 4; i++) ord.fire({ by: 'player', side: -2, kind: i > 1 ? 'cannon' : 'pulse', pos: me.pos.clone().addScaledVector(up(), i * 4 - 8), vel: me.vel, dir: s, damage: 1, range: 3000, speed: 900, css: '#7fd0ff' });
-    ord.explode(c.pos.clone().addScaledVector(up(), 60), c.vel, 16); run(0.24, 1 / 30, dip); return [low | 0, me.hits, await see(me.pos.clone().addScaledVector(s, -30).addScaledVector(up(), 10), c.pos, 55, up())];
-  });
+  if (want('fall')) { const r = await go('fall', async () => { const b4 = LIVE().siege.left[0]; G.armed.fight.kit.shield = 0; FF().hurt(900, new V(1, 0, 0)); FF()?.hurt(900, new V(1, 0, 0)); const lost = LIVE().siege.left[0]; await run(0.5); await until(() => G.mode === 'ship' || G.mode === 'foot', 15); return { b4, lost, mode: G.mode, live: !!LIVE() }; }); ok('falling costs them and not the battle', r?.live && r.lost < r.b4); await go('out again', async () => { if (G.mode === 'ship') { await until(() => G.flight.mode === 'landed', 10); await tap('KeyE'); await until(() => G.mode === 'foot', 15); } await post(BF().focus, 26, 4); await run(3); return tally(); }); }
+  if (want('win') || want('lose')) {
+    const r = await go('end', async (won) => { const c = G.save.purse.credits, S = LIVE().siege; await post(BF().focus, 24, 4); await run(5); S.left[won ? 1 : 0] = 0.05; await until(() => S.over !== null, 10); await run(2); return { ...tally(), earned: G.save.purse.credits - c, w: { won: G.war.w.won, lost: G.war.w.lost, merit: G.war.w.merit, news: G.war.w.news[0]?.text }, toasts: toasts(), who: G.world.sys.civ.faction.short, ports: G.locals.ports.map((p) => p.faction) }; }, !want('lose')); ok('it is settled and paid', r?.earned > 0); await look('over');
+    await go('after', async () => { await run(20); return { ...tally(), goal: G.field.goal(), prompts: G.field.prompts(), here: !!G.war.here() }; }); await look('after'); await go('long after', async () => { await run(90); return { live: !!LIVE(), works: BF().works.length, fight: !!FF(), street: G.locals.people?.street?.hushed, folk: G.locals.people.folk.filter((f) => f.here > 0.5).length }; });
+  }
+  if (want('speed')) {
+    if (process.env.PROFILE) await page.evaluate(() => { window.PROF = 1; });
+    const r = await go('speed', async () => {
+      // Everything but the drawing itself, as in perf.mjs: in the battle, then on the same spot without one.
+      const R = G.world.renderer, gl = R.getContext(), kinds = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'], was = kinds.map((k) => gl[k].bind(gl)), mute = (on) => kinds.forEach((k, i) => { gl[k] = on ? () => {} : was[i]; }), I = R.info;
+      const cost = async () => { mute(true); I.autoReset = false; const T = []; let tris = 0, calls = 0, field = 0; const X = BF(), f = X.update; X.update = function (...a) { const t = performance.now(); f.apply(this, a); field += performance.now() - t; };
+        for (let i = 0; i < 300; i++) { I.reset(); const t = performance.now(); G.step(1 / 60); T.push(performance.now() - t); tris = Math.max(tris, I.render.triangles); calls = Math.max(calls, I.render.calls); if (!(i % 20)) await new Promise((r) => setTimeout(r, 0)); }
+        X.update = f; mute(false); I.autoReset = true; T.sort((a, b) => a - b); return { p50: F(T[150]), p95: F(T[285]), max: F(T[299]), field: F(field / 300, 2), calls, Mtris: F(tris / 1e6) }; };
+      await post(BF().focus, 26, 5); await run(10); const who = tally(); await cost(); window.costly = cost; const on = await cost(); if (window.PROF) return { on, who: [who.foes, who.pals], off: on }; LIVE().siege.left[1] = 0; await run(130); return { on, off: await cost(), who: [who.foes, who.pals], over: !FF() }; });
+    if (process.env.PROFILE) {
+      const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); await page.evaluate(() => costly()); const { profile: P } = await cdp.send('Profiler.stop');
+      const by = new Map(P.nodes.map((n) => [n.id, n])), up = new Map(); for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id); const self = new Map(), all = new Map(), name = (n) => `${n.callFrame.functionName || '?'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber}`;
+      P.samples.forEach((id, i) => { const ms = P.timeDeltas[i] / 1000 / 300, seen = new Set(); self.set(name(by.get(id)), (self.get(name(by.get(id))) ?? 0) + ms); for (let k = id; k; k = up.get(k)) { const q = name(by.get(k)); if (!seen.has(q)) { seen.add(q); all.set(q, (all.get(q) ?? 0) + ms); } } });
+      for (const [t, m, n] of [['self', self, 22], ['with all it calls', all, 45]]) console.log(`${t}\n${[...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `  ${v.toFixed(2)} ${k}`).join('\n')}`);
+    }
+    ok('a battle costs under 4 ms a frame more', r?.on.p50 - r?.off.p50 < 4);
+  }
+  if (args.includes('poster')) {
+    // The same fight from where a photographer would stand.
+    await go('poster', async () => { await post(BF().focus, 26, 5); if (LIVE().side === null) G.war.join(0); G.war.enlist(LIVE().side ? LIVE().at.comes : LIVE().at.holds); G.war.w.merit[G.war.w.side] = 8000; await arm('carbine'); G.save.hints.push('fight'); return tally(); });
+    const ask = async (what, secs, x, z, up) => { await go(what, async ([what, secs, x, z, up]) => { await post(BF().focus, z, x, up); if (what) { await tap('KeyY'); await choose(new RegExp(what)); } await run(secs); return tally(); }, [what, secs, x, z, up]); };
+    await ask('', 5, -9, 17, 1.2); await look('poster-street'); await ask('Reinforcements', 5, 11, 30, 6); await look('poster-dropship'); await ask('Gunship', 5, 3, 22, 3); await look('poster-gunship'); await ask('Artillery', 3.7, -5, 19, 2); await look('poster-artillery');
+    // Close to a soldier, then along with whatever is in the air.
+    await go('faces', async () => { G.save.third = G.walker.third = false; await tap('KeyQ'); await run(0.6); const X = BF(), g = [...X.pals].filter(([, t]) => !t.dead).map(([q]) => q).sort((a, b) => a.pos.distanceTo(X.at) - b.pos.distanceTo(X.at))[0]; const p = X.arena.outTo(g.pos.clone(), new V()), f = X.arena.outTo(g.pos.clone().addScaledVector(g.face, 2.6).add(new V(0.7, 0, 0)), new V()); stand(f, p.clone().sub(f)); face(p.clone().setLength(p.length() + 1.2)); await run(0.05); return g.name; }); await look('poster-soldier');
+    for (const [k, n] of [['ferry', 'dropship'], ['strafe', 'gunship']]) { await go(n, async (k) => { const X = BF(); X.flyers.length = 0; await post(X.focus, 40, 6); k === 'ferry' ? X.ferry(LIVE().side, 6) : X.strafe(LIVE().side, true, 0); const fl = X.flyers.at(-1); await run(k === 'ferry' ? 6.6 : 5.1); face(fl.pos); await run(0.04); face(fl.pos); return { far: F(fl.pos.distanceTo(X.me)), t: F(fl.t) }; }, k); await look(`poster-${n}`); }
+  }
+  if (want('swap')) {
+    const r = await go('swap', async () => { await post(BF().focus, 26, 5); await tap('KeyY'); const l = lines(); await tap('Digit2'); await run(1); const h = G.armed.kit.hull + G.armed.kit.shield; await run(12); return { l: l[3], h, now: G.armed.kit.hull + G.armed.kit.shield, goal: G.field.goal(), ...tally() }; });
+    ok('fighting for the attackers', r?.side === 1 && r.foes > 0 && r.pals > 0); await look('attackers');
+  }
+  if (want('leave')) {
+    const r = await go('leave', async () => { const w = G.war.w, was = [w.won, w.lost], star = G.world.sys.star.name, { starsNear } = await import('/src/universe/galaxy.ts'); const to = starsNear(G.world.sys.star.pos, 30).find((s) => s.seed !== G.world.sys.star.seed); G.board(); await run(0.3); G.arrive(to); await run(2); return { star, now: G.world.sys.star.name, was, then: [w.won, w.lost], news: w.news[0]?.text, live: !!G.war.live, toasts: toasts(), hushed: G.locals?.people?.hushed }; });
+    ok('it was settled without them', r && !r.live && r.then[0] + r.then[1] === r.was[0] + r.was[1] + 1);
+  }
+  done();
 };

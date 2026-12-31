@@ -48,7 +48,7 @@ export interface FloraDef {
 }
 
 /** A city as planned. Terrain picks the actual ground for it: see `Terrain.cities`. */
-export interface CityPlan { seed: number; name: string; faction: number; /** Metres. */ radius: number; /** No breathable air outside. */ dome: boolean }
+export interface CityPlan { seed: number; name: string; /** Who built it, and so how it looks. */ faction: number; /** Who has it now, if the war has made that somebody else: see war.ts. */ owner?: number; /** Metres. */ radius: number; /** No breathable air outside. */ dome: boolean }
 
 export interface PlanetDef {
   id: number;

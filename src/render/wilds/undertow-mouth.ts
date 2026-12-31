@@ -11,9 +11,12 @@ const LOGV_PARS = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOG
 const LENS = 2.1;
 const NOISE = /* glsl */ `uniform highp sampler3D uVol; vec2 spin(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); } float thread(float n, float k) { float q = (n - 0.5) * k; return exp(-q * q); }`;
 const HOLE_V = /* glsl */ `${LOGV_PARS} uniform float uR; varying vec3 vP; void main() { vP = position * ${LENS.toFixed(2)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * uR * ${LENS.toFixed(2)}, 1.0); ${LOGV} }`;
+const PLUG_V = /* glsl */ `${LOGV_PARS} uniform float uR; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position * uR, 1.0); ${LOGV} }`;
+const PLUG_F = /* glsl */ `${LOGF_PARS}
+void main() { ${LOGF} gl_FragColor = vec4(0.0); }`;
 const HOLE_F = /* glsl */ `${LOGF_PARS}
 ${NOISE}
-uniform vec3 uE; uniform samplerCube uSky; uniform vec3 uGlow, uStar; uniform float uT, uOpen, uDim, uSeed, uSwirl; uniform vec4 uPl[3]; uniform vec3 uPlC[3]; varying vec3 vP;
+uniform vec3 uE; uniform samplerCube uSky; uniform vec3 uGlow, uStar; uniform float uT, uOpen, uDim, uSeed, uSwirl; uniform vec4 uPl[3], uBody; uniform vec3 uPlC[3]; varying vec3 vP;
 float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 stars(vec3 d, float k) { vec3 q = d * k, id = floor(q), f = fract(q) - 0.5; float h = h31(id + uSeed); return h > 0.965 ? mix(vec3(1.0, 0.75, 0.5), vec3(0.65, 0.8, 1.0), fract(h * 311.0)) * (1.0 - smoothstep(0.02, 0.32, length(f))) * (0.3 + 4.0 * pow(fract(h * 733.0), 4.0)) : vec3(0.0); }
 void main() {
@@ -38,7 +41,9 @@ void main() {
   }
   if (hole < 1.0) {
     float k = clamp((b - 1.0) / ${(LENS - 1).toFixed(2)}, 0.0, 1.0), th = 1.25 * (1.0 - k) * (1.0 - k) / (b * b); vec3 o = d * cos(th) - n * sin(th); vec3 lens = textureCube(uSky, o).rgb + stars(o, 60.0) * 0.5 * (1.0 - k) + uGlow * (0.55 * exp(-(b - 1.0) * 17.0) + 0.05 * exp(-(b - 1.0) * 3.5)) * mix(0.3, 1.0, uOpen);
-    alpha = mix((1.0 - smoothstep(0.45, 1.0, k)), 1.0, hole); col = mix(lens, col, hole);
+    // A world behind it is not in the picture of the sky, so it is left as it is and not painted over with stars.
+    float over = uBody.w > 0.0 ? smoothstep(0.985, 1.0, acos(clamp(dot(d, uBody.xyz), -1.0, 1.0)) / uBody.w) : 1.0;
+    alpha = mix((1.0 - smoothstep(0.45, 1.0, k)) * over, 1.0, hole); col = mix(lens, col, hole);
   }
   gl_FragColor = vec4(min(col, vec3(14.0)) * uDim, alpha);
 }`;
@@ -65,9 +70,11 @@ export class Mouth {
   /** `rich`: with the river of dust pouring into it, for those among the stars. */
   constructor(private world: World, readonly pos: THREE.Vector3, public radius: number, seed: number, glow: Rgb, rich: boolean) {
     this.group = new Floating(world, pos); const keep = <T extends { dispose(): void }>(x: T) => { this.bin.push(x); return x; }, g = new Rng(seed);
-    this.u = { uR: { value: radius }, uE: { value: this.eye }, uVol: { value: world.tex.volume }, uSky: { value: world.sky.cube.texture }, uGlow: { value: new THREE.Color(...glow) }, uStar: { value: new THREE.Color(1, 0.9, 0.7) }, uT: { value: 0 }, uOpen: { value: 1 }, uDim: { value: 1 }, uSeed: { value: g.next() }, uSwirl: { value: g.chance(0.5) ? 1 : -1 }, uPl: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uPlC: { value: [0, 1, 2].map(() => new THREE.Color()) } };
+    this.u = { uR: { value: radius }, uE: { value: this.eye }, uBody: { value: new THREE.Vector4() }, uVol: { value: world.tex.volume }, uSky: { value: world.sky.cube.texture }, uGlow: { value: new THREE.Color(...glow) }, uStar: { value: new THREE.Color(1, 0.9, 0.7) }, uT: { value: 0 }, uOpen: { value: 1 }, uDim: { value: 1 }, uSeed: { value: g.next() }, uSwirl: { value: g.chance(0.5) ? 1 : -1 }, uPl: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uPlC: { value: [0, 1, 2].map(() => new THREE.Color()) } };
     const add = (geo: THREE.BufferGeometry, m: THREE.ShaderMaterial, order: number) => { const o = new THREE.Mesh(keep(geo), keep(m)); o.frustumCulled = false; o.renderOrder = order; o.onBeforeRender = () => { this.eye.copy(world.camPos).sub(this.pos).divideScalar(Math.max(this.radius, 0.01)); }; this.group.add(o); return o; };
     this.ball = add(new THREE.SphereGeometry(1.03, 48, 32), new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: HOLE_V, fragmentShader: HOLE_F, side: THREE.BackSide, transparent: true, depthWrite: false }), -10);
+    // Nothing to see: only says how far off the hole is, or the clouds and air of a world behind it, which are painted on afterwards, go over the top of it.
+    const plug = add(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: PLUG_V, fragmentShader: PLUG_F, side: THREE.BackSide, transparent: true, colorWrite: false }), -9.5); this.plug = plug;
     const glowy = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide } as const;
     if (rich) {
       const D = new THREE.InstancedBufferGeometry(), p: number[] = [], ix: number[] = [], NA = 72, NR = 16; for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) { const r = 1 + 6 * (j / NR) ** 1.4, a = (i / NA) * TAU; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); } for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const o = j * (NA + 1) + i; ix.push(o, o + 1, o + NA + 1, o + 1, o + NA + 2, o + NA + 1); }
@@ -88,7 +95,8 @@ export class Mouth {
   /** The hole itself, as against what goes round it. */
   set hole(v: boolean) { this.ball.visible = v; }
   get open() { return this.u.uOpen!.value as number; }
-  update(time: number) { this.u.uT!.value = time % 3600; this.u.uR!.value = this.radius; this.u.uSky!.value = this.world.sky.cube.texture; }
+  private plug!: THREE.Mesh;
+  update(time: number) { this.plug.visible = this.world.camPos.distanceTo(this.pos) > this.radius * 1.15; const B = this.u.uBody!.value as THREE.Vector4, P = this.world.planets, c = this.world.camPos; B.w = 0; for (let i = 0; i < P.length; i++) { const q = P[i]!, l = q.pos.distanceTo(c), a = Math.asin(Math.min(1, q.def.radius / l)); if (a > B.w) B.set((q.pos.x - c.x) / l, (q.pos.y - c.y) / l, (q.pos.z - c.z) / l, a); } this.u.uT!.value = time % 3600; this.u.uR!.value = this.radius; this.u.uSky!.value = this.world.sky.cube.texture; }
   dispose() { this.world.scene.remove(this.group); for (const b of this.bin) b.dispose(); }
 }
 

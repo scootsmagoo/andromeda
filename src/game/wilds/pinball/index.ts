@@ -27,7 +27,7 @@ class BigTable implements Wonder {
   constructor(private c: WildCtx) {
     this.view = new TableView(c.world, c.at); this.sound = new PinSound(c.audio); this.ballView = c.has('ballview'); this.sim = new Sim((h) => this.hit(h));
     const quiet: Host = { page: (p) => { if (this.after <= 0) this.dots.show(p); }, noise: (n, k, x) => this.sound.make(n, k, x), shout() {}, cut() {}, keep() {}, forget() {}, has: () => false, score() {}, won() {}, shake() {} };
-    this.demo = new Rules(this.sim, this.lamps, quiet, this.rng, Infinity, true); this.rules = this.demo; this.demo.start(); this.bot = new Bot(this.sim, this.rng, 0.95, () => this.rules.shotLit); if (c.has('over')) this.view.owner.here = 0.6;
+    this.demo = new Rules(this.sim, this.lamps, quiet, this.rng, Infinity, true); this.rules = this.demo; this.demo.start(); this.bot = new Bot(this.sim, this.rng, 0.95, () => this.rules.shotLit); if (c.has('owner')) this.view.owner.here = 0.6;
   }
   get ready() { return this.view.ready; }
   /** What there is to beat: somebody practises. */
@@ -48,7 +48,7 @@ class BigTable implements Wonder {
   }
   private cutTo(kind: Cut, ball: Ball | null) {
     if (kind === 'ramp') { if (this.sim.balls.filter((q) => q.who !== 9 || !q.held).length > 1 || this.ballView || this.shot) return; this.shot = { kind, t: 0, dur: 2.4 }; } else if (kind === 'scoop') this.shot = { kind, t: 0, dur: 3.1 }; else if (kind === 'lost') { this.shot = { kind, t: 0, dur: 3.3 }; this.view.toWorld(OUT.x, OUT.y, OUT.z, this.seat); } else this.shot = { kind, t: 0, dur: ball ? 6.6 : 5.6 }; this.snap = true;
-    if (kind === 'owner') { if (!ball) this.view.owner.here = 0.02; else this.view.owner.clap = 7; }
+    if (kind === 'owner') { this.c.done('owner'); if (!ball) this.view.owner.here = 0.02; else this.view.owner.clap = 7; }
   }
 
   // ---- getting in and out
@@ -59,7 +59,7 @@ class BigTable implements Wonder {
   /** Out at the bottom, with the engines running. */
   private leave(put = true) {
     if (this.mode === 'away') return; const over = this.rules.phase === 'over'; this.mode = 'away'; this.pull = 0; this.shot = null; this.last = null; this.view.inside = null; this.view.extra = []; this.c.group.visible = true; this.after = over ? 14 : 0; this.lastScore = this.rules.score; this.pagesAt = -99; this.rules.stop(); this.rules = this.demo; if (over) { /* The score stays up for a while. */ } else { this.dots.clear(); this.demo.start(); }
-    const f = this.c.flight; if (put) { this.view.toWorld(-300, 2300, 14300, a); this.view.toWorld(275, 900, -3000, b); this.c.put(a, b, 0); } else f.vel.set(0, 0, 0); this.view.owner.here = this.c.has('over') ? 0.6 : 0;
+    const f = this.c.flight; if (put) { this.view.toWorld(-300, 2300, 14300, a); this.view.toWorld(275, 900, -3000, b); this.c.put(a, b, 0); } else f.vel.set(0, 0, 0); this.view.owner.here = this.c.has('owner') ? 0.6 : 0;
   }
 
   update(dt: number, c: WildCtx) {
@@ -69,7 +69,7 @@ class BigTable implements Wonder {
     let top = 0; for (const q of this.sim.balls) if (!q.held) top = Math.max(top, Math.hypot(q.vx, q.vz)); this.sound.rolling(frozen ? 0 : clamp(top / 10_000, 0, 1), 0);
     const r = this.rules, act = this.mode === 'play' || this.mode === 'away', page = act && r.phase !== 'over' && !(r.demo && this.t % 34 > 13) ? { score: points(r.score), ball: r.demo ? 'Demo' : `Ball ${r.ball}`, foot: this.foot(), left: r.chapter >= 0 ? r.left / CHAPTERS[r.chapter]!.secs : 0 } : null; if (this.dots.update(dt, page, this.idle())) w.dots(this.dots.px, r.owner ? [0.75, 0.75, 1] : r.chapter === 2 ? [1, 0.1, 0.05] : r.chapter === 0 ? [0.7, 0.25, 1] : r.jail ? [0.15, 0.9, 1] : [1, 0.36, 0.05]);
     this.lamps.update(dt, this.t); w.pull = this.pull; const g = w.u.uGate.value; g.x += ((r.shotLit[1] ? 1 : 0.25) - g.x) * damp(4, dt); g.y += ((r.shotLit[4] ? 1 : 0.25) - g.y) * damp(4, dt); g.z += ((this.sim.balls.some((q) => q.lvl === 1 && !q.held) ? 1 : 0.12) - g.z) * damp(6, dt);
-    const o = w.owner; o.press[0] = o.press[0]! + ((this.sim.flippers[0]!.on ? 1 : 0) - o.press[0]!) * damp(30, dt); o.press[1] = o.press[1]! + ((this.sim.flippers[1]!.on ? 1 : 0) - o.press[1]!) * damp(30, dt); if (this.mode !== 'away') { const want = r.owner || this.shot?.kind === 'owner' ? 1 : c.has('over') ? 0.5 : 0; o.here += (want - o.here) * damp(want > o.here ? 0.9 : 1.5, dt); }
+    const o = w.owner; o.press[0] = o.press[0]! + ((this.sim.flippers[0]!.on ? 1 : 0) - o.press[0]!) * damp(30, dt); o.press[1] = o.press[1]! + ((this.sim.flippers[1]!.on ? 1 : 0) - o.press[1]!) * damp(30, dt); if (this.mode !== 'away') { const want = r.owner || this.shot?.kind === 'owner' ? 1 : c.has('owner') ? 0.5 : 0; o.here += (want - o.here) * damp(want > o.here ? 0.9 : 1.5, dt); }
     o.update(dt, this.t, this.mode !== 'away' && this.shot?.kind !== 'owner' && this.shot?.kind !== 'lost' && this.shot?.kind !== 'board'); w.update(dt, this.t, this.sim, this.lamps, css);
     if (this.wonT >= 0 && (this.wonT += dt) > 3.2) { this.wonT = -1; c.finish(); }
   }

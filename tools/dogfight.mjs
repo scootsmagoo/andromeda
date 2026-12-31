@@ -1,7 +1,7 @@
 // Measures the shooting, rather than admiring it: do the marks tell the truth, does the target stay put, how long from finger to bang.
-// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/dogfight.mjs [part ...]   Parts: guns marks camera hull lock swap pick finger duel look
+// Run a dev server, then: SHOTS=shots node tools/shot.mjs tools/dogfight.mjs [part ...]   Parts: guns marks camera hull lock swap pick finger duel look seats
 export default async (page, shot, base, args) => {
-  const part = (p) => (args.length ? args.includes(p) : p !== 'look');
+  const part = (p) => (args.length ? args.includes(p) : p !== 'look' && p !== 'seats');
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack ?? e.message));
   await page.routeWebSocket(/.*/, () => {});
   await page.goto(`${base}/?manual&quality=low`);
@@ -215,6 +215,10 @@ export default async (page, shot, base, args) => {
     view(false); return out;
   }, inside);
 
+  if (part('seats')) for (const id of ['needle', 'corsair', 'bulwark', 'drayhorse', 'palatine', 'prize:interceptor:1:0:x']) {
+    await go(id, async (id) => { seed(3); const g = andromeda, C = g.combat; if (id) { g.deals.p.ships[id] ??= structuredClone(g.deals.p.ships.wayfarer); g.deals.p.ship = id; g.refit(true); } await ring(['interceptor', 'interceptor'], 1300, { skill: [1, 1] }); return await until(() => C.hitK > 0.4, 12, () => { ace(); C.shield = 100; }); }, id);
+    await see(`seat-${id.replace(/:/g, '-')}-chase`); await page.evaluate(async () => { view(true); await run(0.1, 1 / 30, ace); }); await see(`seat-${id.replace(/:/g, '-')}-cockpit`); await page.evaluate(() => view(false));
+  }
   if (part('look')) for (const [name, inside] of [['chase', false], ['cockpit', true]]) {
     await go(`${name}`, async (inside) => { seed(3); const g = andromeda, C = g.combat; await ring(['interceptor', 'interceptor', 'gunship'], 1300, { skill: [1, 1] }); view(inside); await run(1, 1 / 30, trail); return [await until(() => C.hitK > 0.5 && C.foe?.pos.distanceTo(g.flight.pos) < 900 && C.lock.on, 25, () => { ace(); C.shield = 100; }), C.hitShield]; }, inside);
     await see(`${name}-1-hit`);

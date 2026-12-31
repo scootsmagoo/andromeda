@@ -100,11 +100,11 @@ export class Gunsight {
     c.globalAlpha = 1;
     const h = s.hit;
     if (h.k > 0.04) {
-      const a = (h.last ? 13 : 7) * u + (h.last ? (1 - h.k) * 16 : (1 - h.k) * 5) * u, b = a + (h.last ? 15 : 8.5) * u;
+      const a = (h.last ? 15 : 12) * u + (h.last ? (1 - h.k) * 16 : (1 - h.k) * 5) * u, b = a + (h.last ? 16 : 10) * u;
       c.globalAlpha = Math.min(1, h.k * 1.5);
       // A shield gives a broken circle, hull a cross, and the last of it a big cross with a ring going out.
       if (h.last) this.line(GOLD, 0.6 + 2.6 * h.k, () => c.arc(X, Y, (24 + (1 - h.k) * 70) * u, 0, TAU));
-      if (h.shield && !h.last) this.line(BLUE, 2.6, () => { for (let i = 0; i < 4; i++) { const w = ((i + 0.5) / 4) * TAU, r = b + 2 * u; c.moveTo(X + Math.cos(w - 0.36) * r, Y + Math.sin(w - 0.36) * r); c.arc(X, Y, r, w - 0.36, w + 0.36); } });
+      if (h.shield && !h.last) this.line(BLUE, 2.6, () => { for (let i = 0; i < 4; i++) { const w = ((i + 0.5) / 4) * TAU, r = b; c.moveTo(X + Math.cos(w - 0.36) * r, Y + Math.sin(w - 0.36) * r); c.arc(X, Y, r, w - 0.36, w + 0.36); } });
       else this.line(h.last ? RED : '#fff', h.last ? 3.4 : 2.6, () => { for (let i = 0; i < 4; i++) { const w = ((i + 0.5) / 4) * TAU, x = Math.cos(w), y = Math.sin(w); c.moveTo(X + x * a, Y + y * a); c.lineTo(X + x * b, Y + y * b); } });
       c.globalAlpha = 1;
     }

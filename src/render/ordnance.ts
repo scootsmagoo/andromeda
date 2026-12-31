@@ -300,7 +300,9 @@ export class Ordnance {
     const big = s.kind === 'cannon' ? 2 : s.kind === 'mortar' || s.kind === 'well' ? 3.4 : s.kind === 'swarm' ? 1.4 : s.kind === 'missile' ? 2.4 : s.kind === 'flak' ? 1.6 : 1;
     // The player's own light up the gun they came out of, and spit.
     const mine = s.by === 'player' && !seeker(s.kind);
-    this.glow(s.pos, s.vel, 3.4 * big * (mine ? 1.35 : 1), mine ? 0.09 : 0.07, r * 7, g * 7, bl * 7);
+    // From the seat, a gun close under the line of sight would white out whoever it is pointed at: the flash keeps to its own side.
+    const seen = a.copy(s.pos).sub(this.world.camPos), room = mine ? Math.max(0.5, seen.length() * seen.angleTo(s.dir) * 0.8) : Infinity;
+    this.glow(s.pos, s.vel, Math.min(room, 3.4 * big * (mine ? 1.35 : 1)), mine ? 0.09 : 0.07, r * 7, g * 7, bl * 7);
     if (mine) this.spark(s.pos, s.vel, a.copy(s.dir).multiplyScalar(rnd(90, 170)).add(this.any(b, 14)), 0.09, 0.22 * big, r, g, bl, 8, 0.05);
     if (big > 1.5) for (let i = 0; i < 3; i++) this.spark(s.pos, s.vel, a.copy(s.dir).multiplyScalar(rnd(60, 190)).add(this.any(b, 26)), 0.12, 0.35, 1, 0.7, 0.35, 7);
     if (s.kind === 'missile') this.puff(s.pos, s.vel, a.copy(s.dir).multiplyScalar(-14), 0.9, 1, 5, 0.7);

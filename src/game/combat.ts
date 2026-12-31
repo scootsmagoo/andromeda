@@ -264,8 +264,10 @@ export class Combat {
 
   /** Works on the lock, and makes the noise that goes with it. */
   private aimLock(dt: number, from: THREE.Vector3, on: boolean) {
-    const L = this.lock, foe = on ? this.foe : null, k = L.k, what = L.update(dt, from, nose, foe && !foe.adrift ? foe : null, this.orbs);
+    const L = this.lock, foe = on ? this.foe : null, k = L.k, of = L.of, what = L.update(dt, from, nose, foe && !foe.adrift ? foe : null, this.orbs);
     if (what === 'made') { this.audio.lockOn(); if (foe && !foe.hostile) this.onLock(foe); }
+    // A lock that ends because its ship did is not a lock lost.
+    else if (what === 'lost' && of !== foe) { /* Nothing to regret. */ }
     else if (what === 'lost') { this.audio.lockOff(); if (foe && foe.hull > 0) this.say('Lock lost', L.state === 'hidden' ? 'Something is blocking the view' : 'Keep the enemy in front', 'bad'); }
     else if (L.k > k && L.k < 1 && (this.tick -= dt) <= 0) { this.tick = 0.17 - 0.11 * L.k; this.audio.lockTick(L.k); }
     else if (L.k >= 1 && foe?.hostile && (this.tick -= dt) <= 0) { this.tick = 1.1; this.audio.lockHum(); }

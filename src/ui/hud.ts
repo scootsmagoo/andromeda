@@ -121,6 +121,8 @@ export class Hud {
     this.stick.style.display = mode === 'none' ? 'none' : '';
     this.stick.classList.toggle('foot', mode === 'foot');
     const r = Math.min(innerWidth, innerHeight) * 0.13;
+    // Near the middle it has nothing to say, and it would be saying it in front of the target.
+    this.stickDot.style.opacity = mode === 'ship' ? Math.min(1, Math.max(0, (Math.hypot(x, y) - 0.08) * 7)).toFixed(2) : '';
     this.stickDot.style.transform = `translate(${(x * r).toFixed(1)}px, ${(y * r).toFixed(1)}px)`;
   }
   setJet(f: number | null) {

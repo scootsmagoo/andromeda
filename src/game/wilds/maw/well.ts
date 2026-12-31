@@ -2,6 +2,7 @@
  * The sums of the Maw, for whoever flies in it and whoever draws it. Lengths marked `h` are in holes: 1 is the edge of the black.
  * Its own axes: Y up out of the ring of fire, which turns about it the way a right hand curls. Not the real thing: the real thing would be over in a hundredth of a second.
  */
+interface P3 { x: number; y: number; z: number }
 /** Metres from the middle to the edge of the black. */
 export const RS = 3000;
 /** How fast something dropped from far away is going when it gets there, metres a second, and what that makes the pull at one hole out, and the speed of gas going round there. */
@@ -24,8 +25,8 @@ export const DEEPEST = 1.16, RATE = 2.2e7;
 export const rate = (h: number) => { const k = Math.max(0, Math.min(1, (5 - h) / (5 - DEEPEST))); return Math.exp(Math.log(RATE) * k ** 2.6); };
 
 // ------------------------------------------------------------------ waves in the fire
-export const WAVE = { arms: 3, wind: 9, turn: 0.25, high: 0.17 } as const;
-/** 0 in a trough to 1 on a crest. The front, the outer side, is the steep one. */
+export const WAVE = { arms: 3, wind: 9, turn: 0.25, high: 0.24 } as const;
+/** 0 in a trough to 1 on a crest. */
 export const crest = (h: number, th: number, t: number) => { const p = WAVE.arms * (th - WAVE.turn * t) + WAVE.wind * Math.log(h); const c = 0.5 + 0.5 * Math.cos(p + 0.45 * Math.sin(p)); return c * c * c; };
 export const swell = (h: number) => WAVE.high * ss(DISC.in, 4.4, h) * ss(DISC.out, 8, h);
 /** One great wave going outward, all the way round: its crest and its height, `h`. */
@@ -38,7 +39,7 @@ export const angle = (x: number, z: number) => Math.atan2(-z, x);
 // ------------------------------------------------------------------ the moon that is being unwound
 export const RIVER = { from: 15.2, to: 10.2, turn: 3.7, start: 2.2, high: 1.7, wide: 0.42 } as const;
 /** Middle of the river, `h`: `s` is 0 at the moon and 1 where it goes into the fire. */
-export function river(s: number, out: { x: number; y: number; z: number }) {
+export function river<T extends P3>(s: number, out: T): T {
   const k = ss(0, 1, s) * 0.35 + s * 0.65, r = RIVER.from + (RIVER.to - RIVER.from) * k, a = RIVER.start + RIVER.turn * s;
   out.x = Math.cos(a) * r; out.z = -Math.sin(a) * r; out.y = RIVER.high * (1 - s) ** 1.6 + 0.22 * Math.sin(s * 9) * (1 - s);
   return out;
@@ -56,7 +57,7 @@ export const YEAR = 3.156e7;
 /** Rings that a throw goes out through, and what it must be doing, metres a second. */
 export const THROW = [2500, 4000, 6000, 8000, 10000] as const;
 /** What the way out with somebody in tow looks like: hoops on a spiral, `h`. */
-export function climb(i: number, n: number, a0: number, y0: number, out: { x: number; y: number; z: number }) {
+export function climb<T extends P3>(i: number, n: number, a0: number, y0: number, out: T): T {
   const k = i / (n - 1), r = 1.75 + (12.6 - 1.75) * k ** 1.25, a = a0 + 0.35 + 3.3 * (1 - (1 - k) ** 1.6);
   out.x = Math.cos(a) * r; out.z = -Math.sin(a) * r; out.y = y0 * (1 - k) ** 3 + 0.34 + 0.16 * Math.sin(i * 1.9);
   return out;

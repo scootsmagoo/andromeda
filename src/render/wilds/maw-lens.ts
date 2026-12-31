@@ -39,7 +39,7 @@ float grain(float r, float th, float y, float lod, float fine) {
     // Long along the way it turns, thin across it.
     vec3 p = vec3(u * 2.0 + id, r * 0.13 + id * 1.7, y * 0.7 + id);
     float n = textureLod(uVol, p, lod).b * 0.5 + textureLod(uVol, vec3(u * 5.0, r * 0.55, y) + id * 2.3, lod + 0.4).r * 0.5;
-    if (fine > 0.0) n += (textureLod(uVol, vec3(u * 23.0, r * 2.6, y * 3.0) + id, 0.0).r - 0.42) * 0.34 * fine + (textureLod(uVol, vec3(u * 97.0, r * 13.0, y * 9.0) - id, 0.0).g - 0.45) * 0.2 * fine * fine;
+    if (fine > 0.0) n += (textureLod(uVol, vec3(u * 23.0, r * 2.6, y * 3.0) + id, 0.0).r - 0.42) * 0.62 * fine + (textureLod(uVol, vec3(u * 97.0, r * 13.0, y * 9.0) - id, 0.0).g - 0.45) * 0.42 * fine * fine;
     s += n * (1.0 - abs(2.0 * k - 1.0));
   }
   return s;
@@ -62,8 +62,9 @@ void main() {
     float r = length(p); if (r < 1.0) { hole = true; break; } if (r > EDGE + 0.5 && dot(p, v) > 0.0) break;
     float dt = clamp((r - 0.55) * uStride, 0.05, 3.0);
     // Close to the fire the first steps are short: that is where its hills are.
-    float over = abs(p.y); if (r < 12.5 && over < 1.6) dt = min(dt, 0.02 + 0.2 * t + over * 0.35);
-    if (i == 0) dt *= 0.8 + 0.2 * jit;
+    float over = abs(p.y); if (r < 12.5 && over < 1.6) dt = min(dt, min(0.02 + 0.2 * t, 0.55) + over * 0.4);
+    if (r < 12.5 && r > 2.4 && over < 1.2) { float rh = length(p.xz), hh = (crestAt(max(rh, 1.0), atan(-p.z, p.x)) - 0.25) * swell(rh) + bigAt(rh); dt = min(dt, 0.09 + 0.012 * gone + abs(p.y - hh) * 1.3); }
+    if (i == 0) dt *= 0.6 + 0.4 * jit;
     vec3 a = -1.5 * h2 * p / (r * r * r * r * r), vn = v + a * dt, q = p + vn * dt; float ds = length(q - p); bool last = false;
     if (near && gone + ds > D) { float k = clamp((D - gone) / ds, 0.0, 1.0); q = mix(p, q, k); ds *= k; last = true; }
     float ra = length(p.xz), rb = length(q.xz);
@@ -73,11 +74,11 @@ void main() {
       float ya = p.y - hs, yb = q.y - hs, k = abs(ya - yb) > 1e-4 ? clamp(ya / (ya - yb), 0.0, 1.0) : 0.5;
       vec3 c = mix(p, q, k); float rr = length(c.xz); th = atan(-c.z, c.x);
       float cr = crestAt(rr, th), sw = swell(rr), bg = bigAt(rr); hs = (cr - 0.25) * sw + bg; ya = p.y - hs; yb = q.y - hs;
-      float H = 0.035 + 0.012 * rr, x0 = clamp(ya / H, -3.0, 3.0), x1 = clamp(yb / H, -3.0, 3.0);
+      float far = gone + ds * k, fine = 1.0 - smoothstep(1.0, 9.0, far), H = (0.03 + 0.01 * rr) * (1.0 - 0.6 * fine), x0 = clamp(ya / H, -3.0, 3.0), x1 = clamp(yb / H, -3.0, 3.0);
       float thick = abs(yb - ya) > 1e-3 * ds ? abs((tanh(x1 * 1.2) - tanh(x0 * 1.2)) / (yb - ya)) * H * 0.886 * ds : exp(-x0 * x0) * ds;
       float body = smoothstep(${F(DISC.in - 0.3)}, ${F(DISC.in + 0.55)}, rr) * (1.0 - smoothstep(${F(DISC.out - 3.2)}, ${F(DISC.out + 1.4)}, rr));
       if (thick * body > 1e-4) {
-        float far = gone + ds * k, fine = 1.0 - smoothstep(1.0, 9.0, far), lod = clamp(log2(max(far, 1.0) * 0.12), 0.0, 3.0);
+        float lod = clamp(log2(max(far, 1.0) * 0.12), 0.0, 3.0);
         float n = grain(rr, th, c.y - hs, lod, fine);
         // Torn into streamers toward the outside, and gaps swept clear.
         float ragged = smoothstep(6.0, ${F(DISC.out + 1.0)}, rr), lane = 0.5 + 0.5 * sin(rr * 5.3 + sin(rr * 2.1) * 1.7), f = smoothstep(0.2 + 0.34 * ragged, 0.62 + 0.16 * ragged, n + 0.06 * lane + 0.12 * cr * (sw + 0.02) * 6.0);
@@ -87,6 +88,8 @@ void main() {
         vec3 go = normalize(cross(vec3(0.0, 1.0, 0.0), c)); float beta = min(0.707 / sqrt(max(rr - 1.0, 0.6)), 0.62), g = sqrt(1.0 - beta * beta) / (1.0 + beta * dot(go, normalize(vn))) * sqrt(max(1.0 - 1.0 / rr, 0.05)) * 1.18;
         float tmp = pow(${F(DISC.in)} / rr, 0.8) * (0.4 + 0.72 * f) * g + (cr * sw * 1.6 + bg * 0.55) * (0.4 + f);
         vec3 glow = heat(tmp) * (0.16 + 1.25 * f * f) * g * g * 1.3;
+        // Close to, streaks of hotter gas in cooler, and the sides of the waves that face the middle brighter than those that do not.
+        glow *= mix(1.0, 0.22 + 1.75 * smoothstep(0.34, 0.8, n), fine) * (1.0 + 2.6 * sw * sin(${F(WAVE.arms)} * (th - ${F(WAVE.turn)} * uTime) + ${F(WAVE.wind)} * log(rr)) * -1.0);
         // The lip of a wave, lit through.
         glow += vec3(1.0, 0.62, 0.3) * (pow(cr, 3.0) * sw * 5.0 + bg * bg * 2.2) * f * exp(-x0 * x0 * 0.1);
         col += T * al * glow; T *= 1.0 - al * 0.985;

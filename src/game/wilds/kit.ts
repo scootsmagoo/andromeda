@@ -45,6 +45,7 @@ export interface Wonder {
   /** Metres from a point to anything solid, less than nothing inside it. The ship is kept out and slows down near it. */ gap?(p: V3): number;
   /** The ship has been stopped by that, at so many metres a second. Return true if it has seen to it: no thud, no shake. */ knock?(speed: number, normal: V3): boolean;
   /** Fastest it is wise to go here, metres a second, before boost (which makes it 3.2 times that). Left out, it goes by `gap`. */ limit?(p: V3): number;
+  /** Inside a gas giant: the lowest the ship can get, metres from the cloud tops (so less than nothing). Without one the clouds keep it out. */ floor?(): number;
   /** Wind, current, pull: metres a second per second. The ship's engines fight it: a steady push of 14 is a drift of about 10. */ push?(p: V3, vel: V3, out: V3): V3;
   /** Flies the ship itself this frame: set `f.pos`, `f.vel` and `f.quat`. Return false to leave it to the ordinary controls. */ steer?(dt: number, inp: FlightInput, f: Flight): boolean;
   /** Takes over the view for this frame if it wants it. Returns the field of view, or null. `pos` and `quat` come in as the ordinary view. */ camera?(pos: V3, quat: THREE.Quaternion, dt: number): number | null;
@@ -67,7 +68,7 @@ export type WonderMaker = (c: WildCtx) => Wonder;
 export type GearCtx = Omit<WildCtx, 'def' | 'spot' | 'at' | 'far' | 'within' | 'hasHere' | 'doneHere' | 'finish' | 'into' | 'jump'> & { /** Whoever is in the sights, or null. */ readonly foe: Foe | null; /** Hurts one of them, whatever they are. */ harm(f: Foe, damage: number, at?: V3): void };
 /** One go of it. `step` every frame until it says false; `end` whatever happens, once. */
 export interface GearWork { step(dt: number, c: GearCtx): boolean; /** 0 to 1 of it still to go, for the dial. */ left?(): number; end?(): void; /** Enter again while it is at work: lets go, sets it off, calls it back. Left out, the player is told it is working already. */ again?(): void;
-  /** Works like the same ones above, while it lasts. */ steer?: Wonder['steer']; camera?: Wonder['camera']; push?: Wonder['push']; wall?: Wonder['wall']; chipped?: Wonder['chipped'];
+  /** Works like the same ones above, while it lasts. */ steer?: Wonder['steer']; camera?: Wonder['camera']; push?: Wonder['push']; wall?: Wonder['wall']; chipped?: Wonder['chipped']; /** Nobody can see the player's ship just now: whoever was after it loses it. */ hides?(): boolean;
   /** The player's ship is about to be hurt: how much of it gets through, 0 to 1. */ ward?(damage: number, from: V3): number }
 /** `export default` one of these from src/game/wilds/<id>/gear.ts. `start` returns why it cannot be used, in a few plain words, or the work. */
 export interface Gear { start(c: GearCtx): GearWork | string }

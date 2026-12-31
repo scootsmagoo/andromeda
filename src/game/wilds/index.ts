@@ -48,6 +48,8 @@ export class Wilds {
   open(id: WildId) { return id !== 'eater' || this.over() >= 6 || this.has('eater', 'called'); }
   over() { return WILD.filter((d) => d.id !== 'eater' && this.has(d.id, 'over')).length; }
   get marks(): Mark[] { return this.spots.map((s) => s.mark); }
+  /** Those worth pointing at: not the middle of a world the player is already inside of. */
+  get shown(): Mark[] { const l = this.in; return l?.thing?.floor ? this.marks.filter((m) => m !== l.mark) : this.marks; }
   has(id: WildId, what: string) { return !!this.on.save()[id]?.includes(what); }
   done(id: WildId, what: string) { const s = this.on.save(); if (this.has(id, what)) return; (s[id] ??= []).push(what); this.on.stored(); }
   undo(id: WildId, what: string) { const l = this.on.save()[id], i = l?.indexOf(what) ?? -1; if (i >= 0) { l!.splice(i, 1); this.on.stored(); } }
@@ -65,7 +67,7 @@ export class Wilds {
   private ctx(spot: WildSpot, at: V3): WildCtx {
     const me = this, id = spot.def.id, own = `${spot.seed.toString(36)}:`;
     const c = Object.create(this.base, Object.getOwnPropertyDescriptors({
-      def: spot.def, spot, at, get far() { return me.base.here.distanceTo(at); }, get within() { return me.base.here.distanceTo(at) < spot.def.size; },
+      def: spot.def, spot, at, get far() { return me.base.here.distanceTo(at); }, get within() { return me.base.here.distanceTo(at) < (spot.size ?? spot.def.size); },
       has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w), undo: (w: string) => me.undo(id, w), hasHere: (w: string) => me.has(id, own + w), doneHere: (w: string) => me.done(id, own + w),
       knows: (o: WildId, w: string) => me.has(o, w), best: (w: string) => me.best(id, w), setBest: (w: string, n: number) => me.setBest(id, w, n), finish: () => me.finish(id),
       into: (make: (s: StrangeCtx) => Realm) => me.on.lend(spot.name, make, (w) => me.has(id, w), (w) => me.done(id, w)),
@@ -102,6 +104,8 @@ export class Wilds {
   gap(p: V3) { let g = Infinity; for (const t of this.things()) if (t.gap) g = Math.min(g, t.gap(p)); return g; }
   knock(speed: number, n: V3) { let ok = false; for (const t of this.things()) ok = t.knock?.(speed, n) || ok; return ok; }
   limit(p: V3) { let m = Infinity; for (const t of this.things()) m = Math.min(m, t.limit ? t.limit(p) : t.gap ? Math.max(170, t.gap(p) * 0.35) : Infinity); return m; }
+  /** How far down there is to go inside a giant, metres from its cloud tops. */
+  floor(planet: number) { for (const l of this.live) if (l.thing?.ready && l.thing.floor && l.spot.planet === planet) return l.thing.floor(); return null; }
   get calm() { return this.live.some((l) => l.thing?.calm && l.c.within); }
   held(): string | null { for (const t of this.things()) { const w = t.held?.(); if (w) return w; } return null; }
   push(p: V3, vel: V3, dt: number) { const o = V(); for (const t of [...this.things(), ...this.rack.works]) if (t.push) { o.set(0, 0, 0); t.push(p, vel, o); if (Number.isFinite(o.x + o.y + o.z)) vel.addScaledVector(o, dt); } }
@@ -116,6 +120,8 @@ export class Wilds {
   prompts(): [string, string][] { const out: [string, string][] = []; for (const t of this.things()) out.push(...(t.prompts?.() ?? [])); return out; }
   goal() { for (const l of this.live) if (l.thing?.ready && l.c.within) { const g = l.thing.goal?.(); if (g) return g; } return null; }
   sights() { return [...this.things()].flatMap((t) => t.sights?.() ?? []); }
+  /** Some piece of gear has made the player's ship impossible to find. */
+  get hidden() { return this.rack.works.some((w) => w.hides?.()); }
   /** How much of a blow gets through. */
   ward(damage: number, from: V3) { let k = 1; for (const w of this.rack.works) if (w.ward) k *= w.ward(damage, from); return damage * k; }
 }

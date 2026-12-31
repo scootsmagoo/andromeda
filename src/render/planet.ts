@@ -175,7 +175,13 @@ export class PlanetBody {
     }
   }
 
+  /** Stops it turning, for somebody who is inside it. It goes on from there afterwards. */
+  still = false; private slip = 0; private told = 0;
+  /** Puts the largest storm of a giant somewhere: planet axes, and how far across it reaches, in radii. */
+  storm(dir: THREE.Vector3, size: number) { const s = this.gmat?.uniforms.uS!.value as THREE.Vector4[] | undefined; s?.[0]!.set(dir.x, dir.y, dir.z, size); }
   spin(time: number) {
+    if (this.still) this.slip += time - this.told;
+    this.told = time; time -= this.slip;
     this.quat.setFromAxisAngle(this.axis, ((time / this.def.day) * TAU + this.def.phase) % TAU);
     if (this.giant || this.ring) {
       // Tip the poles over to match the spin axis.

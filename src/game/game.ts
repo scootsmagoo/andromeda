@@ -462,6 +462,7 @@ export class Game {
       tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save), war: () => this.law.martial, crime: (V) => this.law.report('wreckage', this.outdoors.near, Math.min(5, 1 + V / 9000)),
     });
     { const o = this.combat.ord, wall = o.wall, stop = o.onWall; o.wall = (p, d, r) => Math.min(wall(p, d, r), this.wild.wall(p, d, r)); o.onWall = (p, d, s) => { if (!this.wild.chipped(p, d, s)) stop(p, d, s); else this.combat.ord.hullHit(p, STILL, Math.min(6, 1 + s.damage / 40)); }; }
+    this.flight.giantFloor = (n) => this.wild.floor(n.def.id);
     this.flight.hard = this.havoc;
     this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
     this.wallMark = new Proximity(this.hud.root);
@@ -1929,7 +1930,7 @@ export class Game {
   }
 
   /** Places that come and go. */
-  private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks, ...this.wild.marks]; }
+  private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks, ...this.wild.shown]; }
 
   /** Everything about fighting that happens whether or not the player is looking. */
   private stepWar(dt: number) {
@@ -1938,7 +1939,7 @@ export class Game {
     if (C.orbs.length !== this.world.planets.length || C.orbs[0]?.pos !== this.world.planets[0]?.pos) C.orbs = this.world.planets.map((p) => ({ pos: p.pos, radius: p.def.radius }));
     this.foes = [...t.contacts, ...this.doom.foes(), ...this.wild.foes()];
     const own = this.mode === 'ship' && !f.berth && f.mode !== 'landed', big = this.riding && c.body;
-    this.me.alive = own;
+    this.me.alive = own && !this.wild.hidden;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
     const free = own && f.mode === 'fly';
     if (own) {
@@ -3047,7 +3048,7 @@ export class Game {
     if (home && this.cabin.inside) home.movers = [this.walker!.pos, ...this.cabin.feet()];
     this.saga.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, {
       pos: f.pos, cam: this.camPos, time: this.time, feet: v?.inside ? this.walker?.pos ?? null : null,
-      free: this.mode === 'ship' && f.mode === 'fly' && !this.wild.held() && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop,
+      free: this.mode === 'ship' && f.mode === 'fly' && !this.wild.held() && !this.wild.calm && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop,
     });
   }
 

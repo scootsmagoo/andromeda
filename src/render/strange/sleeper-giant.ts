@@ -76,7 +76,7 @@ export class Giant {
       diffuseColor.rgb = vec3(0.40, 0.42, 0.50) * (0.85 + 0.35 * (t1.r - 0.5) + 0.3 * (t0.r - 0.5) * f0 + 0.12 * weave); gRough = 0.95;` }));
     add(S.blanket.geo, mat('blanket', {
       vp: 'attribute vec4 aAux; varying vec4 vAux; uniform float uTuck;',
-      vb: 'vAux = aAux; transformed.y += aAux.z * 0.011 * uBreath + aAux.y * 0.02 * sin(uT * 0.21 + position.x * 7.0 + position.z * 5.0); transformed.x -= uTuck * 0.085 * smoothstep(0.75, 0.3, position.x); transformed.y += uTuck * 0.035 * smoothstep(0.55, 0.3, position.x);',
+      vb: 'vAux = aAux; transformed.y += aAux.z * 0.011 * uBreath + aAux.y * 0.02 * sin(uT * 0.21 + position.x * 7.0 + position.z * 5.0); transformed.x -= uTuck * 0.055 * smoothstep(0.75, 0.3, position.x); transformed.y += uTuck * 0.018 * smoothstep(0.55, 0.3, position.x);',
       fp: 'varying vec4 vAux; uniform float uWarm;',
       color: /* glsl */ `
         vec3 m = vO * uSpan, n = normalize(vON), w = triW(n); float d = (length(vViewPosition) * uFar), f1 = 1.0 - smoothstep(2500.0, 14000.0, d); vec4 t2 = tri(m, 5200.0, w), t1 = tri(m, 700.0, w); vec3 t3 = texture2D(uDetail, vO.xz * 0.9).rgb;

@@ -9,7 +9,7 @@ export const ended = (c: { has(w: string): boolean }): End | null => (c.has('wak
 export function pose(g: Giant, e: End | null, t: number) {
   const s = (a: number, b: number) => smoothstep(a, b, t); g.open = 0; g.jaw = 0; g.warm = 0; g.tuck = 0; g.ease = 0; if (!e) return;
   if (e === 'wake') { g.ease = s(0, 4); g.open = 0.16 * s(3, 6) * (1 - s(7, 8.5)) + s(9, 19); g.jaw = 0.5 * s(1, 4) * (1 - s(5, 9)) + 0.12 * s(18, 24); g.warm = 0.35 * s(6, 24); }
-  else if (e === 'better') { g.ease = s(0, 6); g.warm = s(4, 22); g.tuck = s(6, 24); g.jaw = 0.22 * s(8, 14); }
+  else if (e === 'better') { g.ease = s(0, 6); g.warm = s(4, 22); g.tuck = s(6, 24); g.jaw = 0.5 * s(1, 6) * (1 - s(8, 14)); }
   else { g.jaw = 0.7 * s(1, 6) * (1 - s(8, 14)); g.ease = 0.45 * s(6, 14); g.warm = 0.15 * s(6, 20); }
 }
 export const SAYS: Record<End, [string, string]> = {

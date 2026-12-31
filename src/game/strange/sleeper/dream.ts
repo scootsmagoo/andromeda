@@ -22,7 +22,7 @@ const SAID = ['Is that you?', 'Are you awake?', 'I did come back.', 'I said I wo
 export class Asleep extends RealmBase implements Dream {
   readonly gaze = new Gaze(); readonly sound: Sound; readonly coat: Coat; readonly kit: Kit; t = 0;
   private stages = new Map<StageId, Stage>(); private at: Stage; private work: { s: Stage; g: Generator<void> } | null = null; private next: { to: StageId; at?: string } | null = null;
-  private stride = 0; private was = V(); private caught = 0; private hinted = false; private noted = false; private local = V(); private first = true;
+  private stride = 0; private was = V(); private caught = 0; private hinted = false; private noted = false; private waking = false; private local = V(); private first = true;
   override gravity = 9.2; readonly step = null;
   constructor(readonly c: StrangeCtx) {
     super(c.world, 'The Sleeper'); this.kit = makeKit(c.world, (x) => this.keep(x)); this.sound = new Sound(() => c.audio.desk); this.coat = new Coat(this.kit, this.group, this.fx); this.at = this.stage('shoulder'); this.work = { s: this.at, g: this.at.build() };
@@ -56,7 +56,8 @@ export class Asleep extends RealmBase implements Dream {
     if (this.at !== s) return; if (this.coat.on) { const d = this.coat.pos.distanceTo(f); this.sound.air('dread', this.coat.seen ? 0.02 : 0.05 * Math.max(0, 1 - d / 16), 130); if (!this.coat.seen && d < 9 && Math.floor(this.t * 1.1) !== Math.floor((this.t - dt) * 1.1)) this.sound.heart(0.14 * (1 - d / 9)); if (!this.noted && this.coat.seen && s.id === 'school') { this.noted = true; c.say('Somebody is behind you', 'It only moves while you are not looking at it. Do not let it reach you.'); } }
     this.sound.sing(); this.light();
     if (s.low && !this.hinted && c.walker && !c.walker.grounded && c.input.held('Space') && c.walker.vel.y < -0.4) { this.hinted = true; c.say('Your jetpack does not work in the dream', 'You can still walk, run and jump.'); }
-    if (s.id !== 'shoulder' && c.free && c.input.pressed('KeyB')) c.leave();
+    // Not until the key has been seen to: B means something else in the ship.
+    if (this.waking) c.leave(); else if (s.id !== 'shoulder' && c.free && c.input.pressed('KeyB')) this.waking = true;
   }
   private reached() {
     const s = this.at, c = this.c, i = Math.floor(Math.random() * SAID.length); this.caught = 2; this.sound.puff(0.2, 300, 1.4); this.sound.note(45, 0.12, 3); c.shake(0.3);

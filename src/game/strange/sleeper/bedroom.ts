@@ -113,7 +113,7 @@ export class Bedroom extends Stage {
   override hides(a: V3, b: V3) { return super.hides(a, b); }
   goal(d: Dream) {
     const t = 'The bedroom', f = d.c.feet; if (d.c.has('over')) return { title: t, step: 'Look round, go into one of the models on the table, or press B to wake up' };
-    if (this.bringing === 1) return { title: t, step: 'Turn your back on the one in the coat, and let it come up to the bed' }; if (this.bringing === 2) return { title: t, step: 'It is at the bedside. You can look round now' };
+    if (this.bringing === 1) return { title: t, step: 'Turn your back on the one in the coat, and let it come up to the bed' }; if (this.bringing === 2) return { title: t, step: 'It is at the bedside. You can look round now' }; if (this.bringing === 3) return { title: t, step: 'Let them say good night' };
     if (!this.near) return { title: t, step: 'The bed is too far to walk to. It comes closer only while you cannot see it, so turn your back to it and walk backwards' };
     if (f && f.y < TOP - 0.6) return { title: t, step: 'Climb the stairs of books on to the bed' }; return { title: t, step: 'Walk round to the face of the Sleeper and speak to them' };
   }

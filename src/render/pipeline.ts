@@ -12,15 +12,15 @@ export const FAR = 1e13;
 export const LOG_FAR = Math.log2(FAR + 1);
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface QualitySpec { scale: number; samples: number; airSteps: number; cloudSteps: number; cloudScale: number; splitK: number; grass: number; shadow: number; sky: number; skySteps: number; mapSteps: number; /** Size of the wide shadow map, taps of contact shading, steps of a mirrored ray. 0 leaves each out. */ far: number; ao: number; mirror: number }
+export interface QualitySpec { scale: number; samples: number; airSteps: number; cloudSteps: number; cloudScale: number; splitK: number; grass: number; shadow: number; sky: number; skySteps: number; mapSteps: number; /** Size of the wide shadow map, taps of contact shading, steps of a mirrored ray. 0 leaves each out. */ far: number; ao: number; mirror: number; /** Ground painted with one look at its grain instead of three. */ plain?: boolean }
 export const QUALITY: Record<Quality, QualitySpec> = {
-  low: { scale: 0.75, samples: 0, airSteps: 8, cloudSteps: 16, cloudScale: 0.34, splitK: 0.62, grass: 55, shadow: 1024, sky: 512, skySteps: 48, mapSteps: 40, far: 0, ao: 7, mirror: 0 },
+  low: { scale: 0.75, samples: 0, airSteps: 8, cloudSteps: 16, cloudScale: 0.34, splitK: 0.62, grass: 55, shadow: 1024, sky: 512, skySteps: 48, mapSteps: 40, far: 0, ao: 7, mirror: 0, plain: true },
   medium: { scale: 1, samples: 2, airSteps: 11, cloudSteps: 26, cloudScale: 0.5, splitK: 0.45, grass: 95, shadow: 2048, sky: 1024, skySteps: 72, mapSteps: 64, far: 2048, ao: 10, mirror: 14 },
   high: { scale: 1, samples: 4, airSteps: 14, cloudSteps: 40, cloudScale: 0.6, splitK: 0.34, grass: 130, shadow: 4096, sky: 1024, skySteps: 96, mapSteps: 80, far: 3072, ao: 14, mirror: 20 },
 };
 
 /** For graphics that are only there to show a desktop. The same game, with fewer dots, less in the distance and no finish on the surfaces. */
-export const LEAST: QualitySpec = { scale: 0.62, samples: 0, airSteps: 6, cloudSteps: 10, cloudScale: 0.25, splitK: 0.88, grass: 32, shadow: 1024, sky: 512, skySteps: 40, mapSteps: 28, far: 0, ao: 0, mirror: 0 };
+export const LEAST: QualitySpec = { scale: 0.62, samples: 0, airSteps: 6, cloudSteps: 10, cloudScale: 0.25, splitK: 0.88, grass: 32, shadow: 1024, sky: 512, skySteps: 40, mapSteps: 28, far: 0, ao: 0, mirror: 0, plain: true };
 
 /** Everything the planet composite needs for one body this frame. */
 export interface PlanetView {

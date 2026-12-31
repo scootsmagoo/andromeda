@@ -79,6 +79,8 @@ export class World {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.tex = { detail: detailTexture(grain?.detail), volume: volumeTexture(grain?.volume) };
+    // How hard the card looks at ground seen at a slant. It is what most of the picture is made of.
+    if (quality === 'low') this.tex.detail.anisotropy = least ? 2 : 4;
     this.pipe = new Pipeline(this.renderer, this.tex, quality, least);
     this.fine = { splitK: this.pipe.spec.splitK, grass: this.pipe.spec.grass };
     this.spare = least; this.thin();

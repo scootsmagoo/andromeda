@@ -54,7 +54,7 @@ export const unlearn = () => { try { localStorage.removeItem(KEY); } catch { /* 
 export const lower = (t: Tier, by: number): Tier => TIERS[Math.max(0, TIERS.indexOf(t) - by)]!;
 /** The old setting had no "Automatic", and what everybody started with was "Medium": that alone does not say anybody chose it. */
 export const graphicsOf = (raw: { graphics?: unknown; quality?: unknown }): Graphics => {
-  const ok = (v: unknown): v is Graphics => typeof v === 'string' && v in TIER_NAMES;
+  const ok = (v: unknown): v is Graphics => typeof v === 'string' && Object.hasOwn(TIER_NAMES, v);
   return ok(raw.graphics) ? raw.graphics : raw.quality === 'low' || raw.quality === 'high' ? raw.quality : 'auto';
 };
 

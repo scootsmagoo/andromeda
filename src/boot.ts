@@ -30,7 +30,7 @@ async function boot() {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const asked = params.get('quality'), from = loadSave().graphics, name = nameOf(canvas), known = lesson(name), wish: Tier = from === 'auto' ? lower(tierOf(name, navigator.hardwareConcurrency), known.down) : from, less = lighter();
   // Asked for in the address, or what the player chose, or what suits the card. After the driver has given up it is not to be more than that.
-  const tier: Tier = asked && asked in TIER_NAMES && asked !== 'auto' ? asked as Tier : less && TIERS.indexOf(less) < TIERS.indexOf(wish) ? less : wish;
+  const tier: Tier = asked && Object.hasOwn(TIER_NAMES, asked) && asked !== 'auto' ? asked as Tier : less && TIERS.indexOf(less) < TIERS.indexOf(wish) ? less : wish;
   const quality: Quality = tier === 'least' ? 'low' : tier;
   paintNow([PLATING[quality === 'low' ? 'small' : 'full'], PLATING.mech]);
   const noise = await grain();

@@ -133,11 +133,11 @@ export type ScarUniforms = { uScarN: { value: number }; uScar: { value: THREE.Ve
 export const makeScars = (): ScarUniforms => ({ uScarN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uScarHeat: { value: new THREE.Vector4() } });
 
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
-export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true): THREE.MeshStandardMaterial {
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true, plain = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   // Streets take the longest of all to build a shader for, so ground without any has none, and ground with them starts out bare.
-  m.defines = { ...m.defines, TOWNS: towns ? 1 : 0, CRATERS: craters ? 1 : 0 };
-  if (towns) { let bare: THREE.Material | null = null; standIn(m, () => (bare ??= terrainMaterial(lit, detail, lava, scars, air, false, false))); m.addEventListener('dispose', () => bare?.dispose()); }
+  m.defines = { ...m.defines, TOWNS: towns ? 1 : 0, CRATERS: craters ? 1 : 0, PLAIN: plain ? 1 : 0 };
+  if (towns) { let bare: THREE.Material | null = null; standIn(m, () => (bare ??= terrainMaterial(lit, detail, lava, scars, air, false, false, plain))); m.addEventListener('dispose', () => bare?.dispose()); }
   patchLit(m, lit, {
     key: 'terrain',
     uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, ...cityPaint(lit), ...scars },
@@ -148,12 +148,20 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
       uniform sampler2D uDetail; uniform vec3 uLava; uniform mat4 modelViewMatrix;
       uniform vec3 uAir; // wind enough to shape sand, a sea to wet the shore, rain enough for puddles
       varying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;
+      #if PLAIN
+      // One look at the grain where the full picture takes three: from whichever side the ground faces, and where it faces between two, some dots from one and some from the other.
+      vec3 gDx, gDy; int gSide;
+      void pickSide(vec3 w) { float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gSide = r < w.x ? 0 : r < w.x + w.y ? 1 : 2; gDx = dFdx(vTile); gDy = dFdy(vTile); }
+      vec4 triD(float s, vec3 w) { return gSide == 0 ? textureGrad(uDetail, vTile.yz / s, gDx.yz / s, gDy.yz / s) : gSide == 1 ? textureGrad(uDetail, vTile.xz / s, gDx.xz / s, gDy.xz / s) : textureGrad(uDetail, vTile.xy / s, gDx.xy / s, gDy.xy / s); }
+      vec3 triN(float s, vec3 w, out float hgt) { vec4 a = triD(s, w); hgt = a.r; vec2 g = a.gb - 0.5; return gSide == 0 ? vec3(0.0, g) : gSide == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0); }
+      #else
       vec4 triD(float s, vec3 w) { return texture2D(uDetail, vTile.yz / s) * w.x + texture2D(uDetail, vTile.xz / s) * w.y + texture2D(uDetail, vTile.xy / s) * w.z; }
       vec3 triN(float s, vec3 w, out float hgt) {
         vec4 a = texture2D(uDetail, vTile.yz / s), b = texture2D(uDetail, vTile.xz / s), c = texture2D(uDetail, vTile.xy / s);
         hgt = a.r * w.x + b.r * w.y + c.r * w.z;
         return vec3(0.0, a.gb - 0.5) * w.x + vec3(b.g - 0.5, 0.0, b.b - 0.5) * w.y + vec3(c.gb - 0.5, 0.0) * w.z;
       }
+      #endif
       vec3 gBump; float gRock, gSnow, gLava, gFine, gWet;
       /** Ripples the wind has made, waves across k (cycles a metre; whole numbers over 2048 m, where vTile wraps). Slope along k, and height in w. */
       vec4 ripple(vec3 k, float warp, float steep) {
@@ -173,6 +181,9 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
       {
         vec3 ln = normalize(vLN);
         vec3 w = pow(abs(ln), vec3(5.0)); w /= w.x + w.y + w.z;
+        #if PLAIN
+        pickSide(w);
+        #endif
         float h0, h1, h2, h3;
         vec3 n0 = triN(1.0, w, h0), n1 = triN(4.0, w, h1), n2 = triN(32.0, w, h2), n3 = triN(256.0, w, h3);
         float h4 = triD(2048.0, w).r;

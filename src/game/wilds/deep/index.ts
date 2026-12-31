@@ -129,7 +129,7 @@ export class Deep implements Wonder {
   /** What the depth is doing to the hull. */
   private press(dt: number) {
     const c = this.c, km = this.km, rate = this.rate, T = this.titan; this.rest = null; for (const p of this.pockets) if (p.at.distanceTo(this.me) < p.r) this.rest = 'bell';
-    if (T.pos.distanceTo(this.me) < 4000 && T.gap(this.me) < 1300) this.rest = 'breath'; else if (this.pipe !== null && this.pipe < JET.tube) this.rest = 'jet';
+    if (T.pos.distanceTo(this.me) < 5500 && T.gap(this.me) < (this.story.stage === 'search' ? 1300 : 3000)) this.rest = 'breath'; else if (this.pipe !== null && this.pipe < JET.tube) this.rest = 'jet';
     const v = this.rest || this.story.riding ? -0.22 : tiring(km, rate), was = this.tired; this.tired = clamp(this.tired + v * dt, 0, 1); if (!c.flying && v > 0) this.tired = Math.min(this.tired, Math.max(was, 0.7));
     if (this.tired > 0 && v > 0) { this.creak -= dt * (0.5 + this.tired * 2); if (this.creak < 0) { this.creak = 1.6 + Math.random() * 1.6; c.audio.groan(this.tired); c.shake(0.06 + 0.2 * this.tired); } }
     if (v > 0 && was < 0.02 && this.told < 1) { this.told = 1; c.say('Deeper than the hull is good for', `It tires below ${rate} km. Go up, fill a cell with helium, or rest under a lantern bell.`, true); }

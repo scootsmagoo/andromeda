@@ -134,7 +134,7 @@ void main() {
   gl_FragColor = vec4(L, T);
 }`;
 
-const SMOOTH = /* glsl */ `
+export const SMOOTH = /* glsl */ `
 precision highp float; varying vec2 vUv; uniform sampler2D uSky; uniform vec2 uTexel;
 ${DEPTH_GLSL}
 float far(vec2 u) { return min(viewDepth(u), 6e4); }
@@ -143,7 +143,7 @@ void main() {
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 u = vUv + vec2(x, y) * uTexel; float d = far(u), w = 1.0 / (1.0 + 30.0 * abs(d - d0) / min(d, d0)); a += texture2D(uSky, u) * w; s += w; }
   gl_FragColor = a / s;
 }`;
-const LAY = /* glsl */ `
+export const LAY = /* glsl */ `
 precision highp float; varying vec2 vUv; uniform sampler2D uSky; uniform vec2 uTexel;
 ${REAL_GLSL}
 ${DEPTH_GLSL}

@@ -24,7 +24,7 @@ const EVERY = [2.3, 2.9, 2.6];
 export class Story {
   stage: Stage; private hook: Foe[]; private list: Foe[] = []; private fell = [0, 0, 0]; private cool = [2, 3, 4]; private heave = 0; private t = 0; private u = 0; private ring = 2; private said = new Set<string>();
   /** Somebody has been down here before and nothing is chained up: the one that lives here is asleep. */ private wild: boolean;
-  riding = false; private look = { x: 0, y: 0 }; private bell = { on: false, p: V(), v: V(), q: new THREE.Quaternion() }; private show = 0; private seen = false; private way = 0; private blend = 0; private from = V(); private fromQ = new THREE.Quaternion();
+  riding = false; private look = { x: 0, y: 0 }; private bell = { on: false, p: V(), v: V(), q: new THREE.Quaternion() }; private show = 0; private way = 0; private blend = 0; private from = V(); private fromQ = new THREE.Quaternion();
   private errand: { at: V3; left: number; all: number; got: boolean; pay: number; km: number } | null = null; private jobs = 0; private talks = 0;
   constructor(private g: Deep, private c: WildCtx) {
     this.wild = c.has('over') && !c.hasHere('freed'); this.stage = c.hasHere('freed') ? 'free' : c.hasHere('end') ? 'search' : c.hasHere('job') ? 'cable' : 'dive';
@@ -56,7 +56,7 @@ export class Story {
     const { g, c } = this, T = g.titan, me = g.me; if (T.pulse >= 0) { T.pulse += dt * 1700; if (T.pulse > LONG + 700) T.pulse = -1; }
     if (this.stage === 'free') this.roam(dt); else if (this.stage === 'rise') this.climb(dt);
     else {
-      T.beat += dt * (this.stage === 'hooks' ? 1.5 : 0.5); this.heave = Math.max(0, this.heave - dt * 0.3); const want = this.stage === 'hooks' || this.stage === 'loose' ? 0.3 + this.heave * 0.8 : 0.05; T.swim += (want - T.swim) * damp(1.2, dt); T.glow += ((this.stage === 'hooks' || this.stage === 'loose' ? 1.1 : this.stage === 'towed' ? 0.6 : 0.12) - T.glow) * damp(0.8, dt);
+      T.beat += dt * (this.stage === 'hooks' ? 1.5 : 0.5); this.heave = Math.max(0, this.heave - dt * 0.3); const want = this.stage === 'hooks' || this.stage === 'loose' ? 0.3 + this.heave * 0.8 : 0.05; T.swim += (want - T.swim) * damp(1.2, dt); T.glow += ((this.stage === 'hooks' || this.stage === 'loose' ? 0.6 : this.stage === 'towed' ? 0.6 : 0.12) - T.glow) * damp(0.8, dt);
       const up = this.stage === 'hooks' || this.stage === 'loose' ? 260 + 420 * (3 - T.held.reduce((n, h) => n + h, 0)) : 0; T.pos.y += (LAIR.y + up - T.pos.y) * damp(0.7, dt);
       if (this.stage === 'loose') { T.bargeAt.y -= dt * (60 + this.t * 160); T.bargeRoll += dt * 0.12; if (T.bargeAt.y < BED - 1200) this.once('fire', `It is going into the fire. Good. I have wanted to say that for nine days.`, g.plan.diver); if (this.t > 5.5) { this.stage = 'rise'; this.t = 0; this.u = 0; this.from.copy(T.pos); this.fromQ.copy(T.quat); g.voice.floor(1); c.shake(0.7); c.announce('It is going up', 'Stay with it. It holds the pressure off you.', 5); } }
     }
@@ -84,17 +84,17 @@ export class Story {
   foes() { if (this.stage !== 'hooks') return EMPTY; if (this.list.length !== 3) this.list = this.hook; return this.list; }
 
   private climb(dt: number) {
-    const { g, c } = this, T = g.titan, me = g.me, far = Math.max(0, T.gap(me)), wait = c.flying ? lerp(1, 0.1, smoothstep(1500, 6500, far)) : 0; T.beat += dt * lerp(1.6, 3, wait); T.swim += (0.9 - T.swim) * damp(0.6, dt); T.glow = 1.2;
+    const { g, c } = this, T = g.titan, me = g.me, far = Math.max(0, T.gap(me)), wait = c.flying ? lerp(1, 0.1, smoothstep(1500, 6500, far)) : 0; T.beat += dt * lerp(1.6, 3, wait); T.swim += (0.9 - T.swim) * damp(0.6, dt); T.glow = 0.75;
     const was = this.u; this.u = Math.min(1, this.u + (dt / RISE) * wait * smoothstep(0, 5, this.t)); riseAt(this.u, a); riseAt(Math.min(1, this.u + 0.004), b); riseAt(this.u - 0.004, d); b.sub(d);
     const k = smoothstep(0, 0.06, this.u); T.pos.lerpVectors(this.from, a, k); if (b.lengthSq() > 1) { if (this.u > 0.985) b.y = Math.max(b.y, 300); heading(b.normalize(), Math.abs(b.y) > 0.98 ? V(0, 0, 1) : UP, q); if (this.t < 6) q.slerp(this.fromQ, 1 - smoothstep(0, 6, this.t)); T.quat.slerp(q, damp(1.1, dt)); }
     const at = (x: number, k: string, f: () => void) => { if (was < x && this.u >= x && !this.said.has(k)) { this.said.add(k); f(); } };
-    at(0.2, 'r1', () => g.voice.floor(0.8)); if (!this.wild) at(0.3, 'r2', () => c.shout(g.plan.diver, `All that junk on its back. It has been catching what falls and putting it down gently. For years, by the look of it.`)); at(0.5, 'r3', () => { T.pulse = 0; g.voice.floor(0.9); }); at(0.62, 'r4', () => c.shout(g.plan.master[0], `Something is coming up the eye. It is the size of the eye. Everybody hold on to something that is tied to something.`)); at(0.84, 'r5', () => { g.voice.floor(1); T.pulse = 0; c.shake(0.4); if (g.me.distanceTo(T.pos) < 7000 && c.flying) { this.show = 7.5; this.seen = false; } });
+    at(0.2, 'r1', () => g.voice.floor(0.8)); if (!this.wild) at(0.3, 'r2', () => c.shout(g.plan.diver, `All that junk on its back. It has been catching what falls and putting it down gently. For years, by the look of it.`)); at(0.5, 'r3', () => { T.pulse = 0; g.voice.floor(0.9); }); at(0.62, 'r4', () => c.shout(g.plan.master[0], `Something is coming up the eye. It is the size of the eye. Everybody hold on to something that is tied to something.`)); at(0.84, 'r5', () => { g.voice.floor(1); T.pulse = 0; c.shake(0.4); if (g.me.distanceTo(T.pos) < 7000 && c.flying) { this.show = 7.5; } });
     if (this.u >= 1) this.up();
   }
   /** Out in the light. */
   private up() {
     const { g, c } = this, first = !c.has('over'); this.stage = 'free'; this.t = 0; c.doneHere('freed'); c.audio.discover(); g.voice.floor(1); this.release();
-    if (this.bell.on && !this.errand) { this.bell.on = false; c.pay(REWARD, `${g.plan.diver} is home`); } else c.pay(2500, `${g.plan.town} passed a hat round`); c.finish(); if (!first) c.announce('It is up in the light', 'It will stay in the eye for as long as there is an eye.', 6);
+    if (this.bell.on && !this.errand) { this.bell.on = false; c.pay(REWARD, `${g.plan.diver} is home`); } else c.pay(2500, `${g.plan.town} passed a hat round`); c.finish(); if (!first) c.announce('It is up in the light', 'It will stay in the eye for as long as there is an eye.', 6); c.say(`${g.plan.town} has work for you`, 'Call the harbour from close by. The jet can be raced, too.');
     c.shout(g.plan.master[0], this.wild ? `So we have one too. I shall have to repaint the sign.` : `We always said the Floor would hold us if we fell. Nobody thought to ask it.`);
   }
   /** Swims round the eye, up over the snow and down into it. */
@@ -132,8 +132,8 @@ export class Story {
   }
   /** From the harbour, for as long as it takes to go by. Any key gives the ship back. */
   camera(pos: V3, quat: THREE.Quaternion, dt: number) {
-    if (this.show <= 0) return null; const { g, c } = this, i = c.input; this.show -= dt; if (this.show < 6.6 && i.pressed('Space', 'Enter', 'Escape', 'Mouse0', 'KeyW', 'KeyL')) this.show = 0; if (this.show <= 0) return null; void this.seen;
-    a.set(1500, TOWN_Y + 900, -1900); b.copy(g.titan.pos).sub(a); g.world(a, pos); g.way(b.normalize(), d); m4.lookAt(NIL, d, g.site.up); quat.setFromRotationMatrix(m4); return 62;
+    if (this.show <= 0) return null; const { g, c } = this, i = c.input; this.show -= dt; if (this.show < 6.6 && i.pressed('Space', 'Enter', 'Escape', 'Mouse0', 'KeyW', 'KeyL')) this.show = 0; if (this.show <= 0) return null;
+    a.set(1500, TOWN_Y + 900, -1900); b.copy(g.titan.pos).sub(a); g.world(a, pos); g.way(b.normalize(), d); m4.lookAt(NIL, d, g.site.up); quat.setFromRotationMatrix(m4); return 50;
   }
   held() { return this.show > 0 ? 'Something very large is going past' : null; }
 
@@ -165,7 +165,7 @@ export class Story {
     if (E) mark('errand', E.got ? TOWN : E.at, E.got ? P.town : 'What fell', E.got ? CSS : '#ff9a7a'); else if (this.stage !== 'hooks' && this.stage !== 'loose' && (this.stage !== 'search' || g.alt > -20e3)) mark('town', TOWN, P.town, CSS, this.stage === 'dive' || this.stage === 'free');
     if (this.stage === 'cable') { if (g.alt > -29.5e3) mark('cable', V(0, Math.max(-30.2e3, g.me.y - 5000 < TOWN_Y - 900 ? g.me.y - 5000 : TOWN_Y - 900), 0), 'The cable', '#ffb35c'); else mark('end', END, 'The end of the cable', '#ffb35c'); }
     if (this.stage === 'search') { if (g.alt > -60e3) mark('floor', this.wild || g.me.distanceTo(LAIR) > 3500 ? LAIR : T.place(NEST, V()), this.wild ? 'Something singing' : 'Something ringing', DEEP); }
-    if ((this.stage === 'rise' || (this.stage === 'free' && T.pos.distanceTo(g.me) < 14e3 && !this.riding)) && !E) mark('titan', V().copy(T.pos).setY(T.pos.y + 420), this.stage === 'free' ? 'The Floor' : 'It is this way', DEEP, this.stage === 'rise');
+    if (!this.riding && (this.stage === 'rise' || (this.stage === 'free' && T.pos.distanceTo(g.me) < 14e3)) && !E) mark('titan', V().copy(T.pos).setY(T.pos.y + 420), this.stage === 'free' ? 'The Floor' : 'It is this way', DEEP, this.stage === 'rise');
     if (g.tired > 0.3 && !g.rest) { let best: V3 | null = null, n = 15e3; for (const p of g.pockets) { const k = p.at.distanceTo(g.me); if (k < n) { n = k; best = p.at; } } if (best) mark('rest', best, 'Rest here', '#b9ffe9', true, 'Lantern bell'); }
     return out;
   }

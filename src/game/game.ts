@@ -10,7 +10,10 @@ import { isStrange, type StrangeId } from '../universe/strange';
 import { Gifts } from './strange/gifts';
 import { hearsay, odds, rally } from './strange/word';
 import { GiftHud } from '../ui/strange';
-import { Wilds, isWild, type WildBase, type WildId } from './wilds';
+import { MADE, WILD, Wilds, isWild, wildStars, type WildBase, type WildId } from './wilds';
+import { wildsay } from './wilds/word';
+import { commonAt } from '../universe/wilds';
+import { Nowhere } from './radio-nowhere';
 import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
@@ -179,7 +182,7 @@ export class Game {
   /** What there is to find in this system, and the strip that points at it. */
   readonly atlas: Gazetteer;
   /** What the universe has mislaid. */
-  readonly empire: Empire; readonly strange: Strangeness; readonly wild: Wilds; readonly gifts: Gifts;
+  readonly empire: Empire; readonly strange: Strangeness; readonly wild: Wilds; readonly gifts: Gifts; readonly nowhere: Nowhere;
   readonly book: Starbook;
   readonly compass: Compass;
   /** Everything done with bare hands. */ readonly touch: Touch;
@@ -255,6 +258,7 @@ export class Game {
       close: () => this.closeMap(),
       battles: () => this.war.clashes.map((c) => ({ star: c.star, title: `Battle for ${c.at.city.name}`, note: c.ly ? `${c.star.name}, ${Math.round(c.ly).toLocaleString('en-US')} light years` : 'In this system', css: '#ff9a84' })),
       bookmarks: () => this.save.places,
+      wild: (s) => { const all = WILD.map((d) => d.id).filter((id) => MADE(id) && this.wild.open(id)); if (!s) return all; const got = new Set<WildId>(commonAt(s, findHome())); for (const [id, at] of wildStars(findHome())) if (at.seed === s.seed) got.add(id); if (generateSystem(s).planets.some((p) => (p.type === 'gas' || p.type === 'icegiant') && !p.rubble)) got.add('deep'); return all.filter((id) => got.has(id)); },
       hover: () => this.audio.blip(),
       select: () => this.audio.confirm(),
     });
@@ -306,7 +310,7 @@ export class Game {
     });
     this.radio = new Hail(this.deals, this.talk, {
       traffic: () => this.locals.traffic,
-      line: (c) => { const h = this.talks % 4 === 3 ? hearsay(this.odds(), this.talks >> 2) : null; if (h) { this.talks++; this.passOn(h.odd.def.name); return h.line; } return this.locals.answer(c.faction, c.name, this.talks++); },
+      line: (c) => { const h = this.talks % 4 === 3 ? this.word(this.talks >> 2) : null; if (h) { this.talks++; return h; } return this.locals.answer(c.faction, c.name, this.talks++); },
       stopped: (c, guest) => this.boarding.expect(c, guest),
       release: (c) => this.boarding.release(c),
       approach: (c) => { if (this.flight.tail !== c) { this.flight.tail = null; this.goBeside(c); } },
@@ -380,7 +384,7 @@ export class Game {
       mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
       dress: () => { this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat); if (this.law.warrant && this.law.dressed()) say('Nobody here will know you in that', 'Until you are caught at something else.'); },
       bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
-      gossip: (seed) => this.road.gossip(seed), odd: () => { const h = hearsay(this.odds(), this.drinks++); if (h) this.passOn(h.odd.def.name); return h?.line ?? null; },
+      gossip: (seed) => this.road.gossip(seed), odd: () => this.word(this.drinks++),
       town: () => {
         const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
@@ -425,7 +429,7 @@ export class Game {
       traffic: { get: () => this.locals.traffic }, group: { get: () => this.ship.group }, foes: { get: () => this.foes.filter((o) => o.hostile && o.hull > 0) },
     }) as unknown as WildBase, {
       home: findHome, save: () => this.save.wild, stored: () => storeSave(this.save),
-      won: (d) => { this.hud.announce(d.gear.name, `${d.gear.does}`, 8); this.audio.discover(); },
+      won: (d) => { this.hud.announce('Done', d.name, 5); this.gifts.geared(d.id); },
       found: (d, name) => { this.hud.announce(name, d.what, 7); this.discover({ kind: 'site', name, where: `${d.what} ${this.world.sys.star.name}` }); },
       lend: (name, make, has, done) => { if (this.mode === 'ship' && !this.cabin.inside) this.strange.lend(name, make, has, done, this.flight.pos); },
     });
@@ -533,7 +537,7 @@ export class Game {
         this.hud.toast(`The ${this.save.purse.flag!.name} is alongside`, 'Press N and pick it to fly there.');
       },
       helm: () => (this.mode === 'helm' ? this.command.flag!.name : null),
-      strange: () => this.odds(), parade: () => rally(this.save.strange, this.world.sys.star), hold: (id) => this.gifts.choose(id),
+      strange: () => this.odds(), parade: () => rally(this.save.strange, this.world.sys.star), hold: (id) => this.gifts.choose(id), wild: () => this.wild.book.list(), charting: () => this.wild.book.looking,
       grounded: () => (this.mode === 'helm' ? null : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null),
     });
     this.cheats = new Cheats(this.deals, {
@@ -567,6 +571,8 @@ export class Game {
       parade: (fresh) => { if (fresh) { delete this.save.strange.parade; delete this.war.w.fell; } if (this.mode === 'warp' || this.mode === 'dead' || this.mode === 'helm') return false; void this.through('parade'); return true; },
       strange: (id, on) => { const s = this.save.strange, had = s[id] ?? []; s[id] = on ? [...new Set([...had, 'been', 'over', 'gift'])] : had.filter((q) => q !== 'over' && q !== 'gift'); if (on) this.gifts.choose(id); this.gifts.recharge(); },
       done: (id) => !!this.save.strange[id]?.includes('over'),
+      wild: (id, on) => { for (const w of ['been', 'over', 'gear', ...(id === 'eater' ? ['called'] : [])]) if (on) this.wild.done(id, w); else if (w !== 'been') this.wild.undo(id, w); if (on) this.gifts.choose(id); this.gifts.recharge(); },
+      tamed: (id) => this.wild.has(id, 'over'),
       save: () => storeSave(this.save),
     });
     this.console = new Console(root, { run: (l) => this.cheats.run(l), complete: (l) => this.cheats.complete(l), close: () => this.closeConsole(), blip: () => this.audio.blip() });
@@ -600,7 +606,7 @@ export class Game {
     };
     this.input.onRefused = () => { if (this.input.enabled) this.hud.toast('Click to give the game your mouse', 'Your browser is holding on to it. You can still look around and steer.'); };
     this.wireFlight();
-    this.gifts = this.wireGifts(canvas);
+    this.gifts = this.wireGifts(canvas); this.nowhere = this.wireNowhere();
     const star = (this.save.address && decodeAddress(this.save.address)) || findHome();
     this.arrive(star, this.save.address ? this.save.planet : -1);
     this.hud.show(false);
@@ -614,7 +620,7 @@ export class Game {
   private wireGifts(canvas: HTMLElement): Gifts {
     const g = this, hud = new GiftHud(this.hud.root);
     return new Gifts({
-      world: this.world, canvas, input: this.input, audio: this.audio, armed: this.armed, flight: this.flight, combat: this.combat, deals: this.deals, others: this.others, touch: this.touch, hud, cam: this.camPos, look: this.camQuat,
+      world: this.world, canvas, input: this.input, audio: this.audio, armed: this.armed, flight: this.flight, combat: this.combat, deals: this.deals, others: this.others, touch: this.touch, hud, rack: this.wild.rack, cam: this.camPos, look: this.camQuat,
       save: () => this.save.strange, mode: () => (this.mode === 'ship' ? 'ship' : this.mode === 'foot' && this.walker && !this.cars.at && !this.mount ? 'foot' : null), walker: () => this.walker, craft: () => g.ship,
       people: () => this.locals.people ?? null, life: () => (this.walker?.on.body && !this.field.inside ? this.near?.life ?? null : null), traffic: () => this.locals.traffic,
       busy: () => this.talk.isOpen || !!this.homes.building || !!this.slate || this.liftOpen || !!this.strange.inside?.held || !!this.summoned || this.patience > 0,
@@ -635,6 +641,21 @@ export class Game {
     this.tell('The door would not open. Try again');
   }
   private odds() { return odds(this.save.strange, this.world.sys.star, findHome()); }
+  /** The pirate station, which keeps quiet whenever anything else is going on. */
+  private wireNowhere() {
+    const f = this.flight, S = this.save;
+    return new Nowhere({
+      on: () => S.radio, save: () => S.nowhere, stored: () => storeSave(S), audio: this.audio, talk: this.talk, sys: () => this.world.sys, wilds: () => this.wild.book.list(), lost: () => this.odds(), fell: () => !!this.empire.fell, purse: () => S.purse, hurt: () => this.deals.fitout.hull < 0.6,
+      free: () => this.mode === 'ship' && (f.mode === 'fly' || f.mode === 'pulse') && !this.cabin.inside && !this.talk.isOpen && !this.paused && this.fade > 0.9 && !this.slate && !this.law.martial && !this.deals.stop && !this.saga.vault && !this.combat.inbound.length && !this.wild.in && !this.wild.calm && !this.wild.held()
+        && !this.trouble.battle && !this.foes.some((o) => o.hostile && o.hull > 0 && o.pos.distanceTo(f.pos) < 40e3) && !this.hud.root.querySelector('.hud-bark.on, .hud-read.on, .hud-banner.on, .gift-row.on, .gift-won.on'),
+      say: (name, line) => this.hud.shout(name, line), show: (p) => this.passOn(p.name, 'Wild space'), pay: (n, why) => { this.deals.earn(n); this.hud.toast(cr(n), why); this.audio.discover(); storeSave(S); },
+    });
+  }
+  /** What somebody has heard, of wild space and of lost property turn about, and where to look for it. `n` is anything that goes up. */
+  private word(n: number): string | null {
+    const wild = () => { const h = wildsay(this.wild.book.list(), n >> 1); if (h) this.passOn(h.place.name, 'Wild space'); return h?.line; }, lost = () => { const h = hearsay(this.odds(), n >> 1); if (h) this.passOn(h.odd.def.name); return h?.line; };
+    return (n % 2 ? lost() ?? wild() : wild() ?? lost()) ?? null;
+  }
   /** The first of them is close to home, and somebody is bound to mention it. Once. */
   private stepOdd(dt: number) {
     if (this.save.hints.includes('strange') || this.mode !== 'ship' || this.flight.mode !== 'fly' || this.combat.foe?.hostile || this.talk.isOpen || this.fade < 0.9) return;
@@ -1530,6 +1551,7 @@ export class Game {
     if (!m) return;
     if (m.station) this.hud.announce(m.name, this.mode === 'helm' ? m.kind : `${m.kind}. Press L to dock.`);
     else if (this.strange.marks.includes(m)) this.hud.announce(m.name, this.mode === 'helm' ? 'This ship is too big to go in. Fly your own ship up to it and press L.' : 'Fly up to the way in and press L.');
+    else if (isWild(m.key)) this.hud.announce(m.name, this.mode === 'helm' ? 'Take your own ship in. Press E to leave the captain’s chair.' : this.wild.spots.find((s) => s.mark === m)?.spot.def.todo ?? m.kind, 8);
     else if (m.spot) this.hud.announce(m.name, m.kind);
     else if (m.city) this.hud.announce(m.name, this.locals.portOf(m) ? knownFor(m.city).line : `${m.kind}, ${m.body.def.name}`);
     else this.hud.announce(m.name, m.kind);
@@ -2622,10 +2644,10 @@ export class Game {
       said.line = `If you want to see something, go to ${r.star.name}. ${r.faction.blurb} It is ${Math.round(distLy(r.star.pos, this.world.sys.star.pos)).toLocaleString('en-US')} light years, so pack lunch.`;
       this.hud.toast(`Saved in the galaxy map: ${r.star.name}`);
     }
-    else if (this.talks % 4 === 2) { const h = hearsay(this.odds(), this.talks >> 2); if (h) { said.line = h.line; this.passOn(h.odd.def.name); } }
+    else if (this.talks % 4 === 2) { const h = this.word(this.talks >> 2); if (h) said.line = h; }
     this.hud.read(said.name, said.line);
   }
-  private passOn(name: string) { this.hud.toast(name, 'Press N and pick Lost property to go there.'); }
+  private passOn(name: string, group = 'Lost property') { this.hud.toast(name, `Press N and pick ${group} to go there.`); }
 
   private board() {
     this.hush();
@@ -2888,7 +2910,8 @@ export class Game {
     if (this.mode !== 'title' && this.mode !== 'warp') this.strange.update(dt, { ship: f.pos, walker: this.walker, free: this.mode === 'foot' && !this.talk.isOpen, time: this.time });
     if (this.mode !== 'title' && this.mode !== 'warp' && this.mode !== 'dead') { this.tick = dt; this.wild.update(dt, !!this.strange.inside); }
     if (this.summoned) this.stepSummons();
-    this.stepOdd(dt);
+    this.stepOdd(dt); this.nowhere.update(dt);
+    if (this.nowhere.open && this.mode === 'ship' && !this.talk.isOpen && i.pressed('KeyH')) { i.eat('KeyH'); this.nowhere.answer(); }
     // Held by one of their own powers: nothing else moves them.
     if (this.gifts.update(dt)) { if (this.mode === 'foot' && (!this.strange.inside || this.stay)) { f.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false }); this.cabin.follow(f); } }
     else if (this.mode === 'ship') this.stepShip(dt);
@@ -3218,6 +3241,7 @@ export class Game {
         if (g && !holding && !c?.hostile) p.push(['G', `Hail ${g.contact ? 'the ' : ''}${g.name}`]);
       }
       if (f.mode === 'fly' && !f.auto) p.push(['N', 'Places']);
+      if (this.nowhere.open && !helm) p.unshift(['H', 'Answer the radio']);
       if (f.mode === 'fly' && !helm) { p.unshift(...this.wild.prompts()); for (const s of this.wild.sights()) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, css: s.css, kind: 'poi', edge: s.edge }); }
       const h0 = this.doom.here;
       if (h0 && f.mode === 'fly' && !this.saga.vault && !helm && h0.body.gap(f.pos) < 60e3) {
@@ -3231,6 +3255,9 @@ export class Game {
       for (const m of f.berth && f.mode === 'landed' && !helm ? [] : this.locals.marks) {
         if (isSpot(m) && m !== f.target && !seen.has(m)) continue;
         if (helm && m.key === 'flag') continue;
+        const wild = isWild(m.key) ? this.wild.spots.find((s) => s.mark === m)?.spot : undefined;
+        // In the middle of one, its middle is no news. And a giant has its own name up: what is under the clouds shows from close by.
+        if (wild && (this.wild.in?.mark === m || (wild.def.id === 'deep' && m !== f.target && m.pos.distanceTo(this.camPos) > m.body.def.radius * 2.6))) continue;
         const t = m === f.target, far = m.pos.distanceTo(this.camPos);
         if (m.city) {
           // Every town of the world ahead has its name up, and the closest one is always somewhere on the screen.
@@ -3248,7 +3275,7 @@ export class Game {
           if (m.body === f.attached && alt < d.radius * 0.6) continue;
         }
         const port = this.locals.portOf(m), quest = goal?.star?.seed === this.world.sys.star.seed && goal.key === m.key && (this.saga.s.ch !== 1 || !!t), due = quest || (!!port && this.save.purse.jobs.some((j) => j.to.id === port.id));
-        marks.push({ key: m.key, pos: m.pos, label: m.name, icon: this.atlas.of(m)?.site.kind, kind: t ? 'target' : due ? 'job' : isSpot(m) ? 'site' : m.spot ? 'doom' : m.station || m.city ? 'poi' : m.body.def.parent >= 0 ? 'moon' : '', css: this.tint(m) ?? (port && !due) ? this.tint(m) ?? FACTIONS[port!.faction]?.css : m.key === 'quiet' ? this.doom.here?.engine.css : undefined, edge: m === closest || t || due, sub: due ? `${quest ? goal!.title : 'Delivery'}, ${fmtDist(Math.max(0, far - m.radius))}` : t || port || m.spot || m.key === 'flag' || isSpot(m) ? `${this.sort(m)}, ${fmtDist(Math.max(0, far - m.radius))}` : undefined });
+        marks.push({ key: m.key, pos: m.pos, label: m.name, icon: wild ? `wild-${wild.def.id}` : this.atlas.of(m)?.site.kind, kind: t ? 'target' : due ? 'job' : wild || isSpot(m) ? 'site' : m.spot ? 'doom' : m.station || m.city ? 'poi' : m.body.def.parent >= 0 ? 'moon' : '', css: wild ? wild.def.css : this.tint(m) ?? (port && !due) ? this.tint(m) ?? FACTIONS[port!.faction]?.css : m.key === 'quiet' ? this.doom.here?.engine.css : undefined, edge: m === closest || t || due, sub: due ? `${quest ? goal!.title : 'Delivery'}, ${fmtDist(Math.max(0, far - m.radius))}` : t || port || m.spot || m.key === 'flag' || isSpot(m) ? `${this.sort(m)}, ${fmtDist(Math.max(0, far - m.radius))}` : undefined });
       }
       const ships = (f.berth && f.mode === 'landed' && !helm ? [] : this.locals.traffic?.contacts ?? []).filter((q) => !q.hostile && q !== this.combat.foe && !marks.some((m) => m.key === q.id) && !this.boarding.willing(q)).map((c) => ({ c, far: c.pos.distanceTo(this.camPos) })).filter((x) => x.far < 9000 && x.far > x.c.radius * 2.5).sort((x, y) => x.far - y.far).filter((x) => x.c === this.deals.stop?.by || f1.set(0, 0, -1).applyQuaternion(this.camQuat).angleTo(f2.copy(x.c.pos).sub(this.camPos)) < 0.42).slice(0, 3);
       for (const { c } of ships) marks.push({ key: c.id, pos: c.pos, label: c.name, sub: c.cargo ? `${c.kind}, ${c.cargo}` : c.kind, kind: 'moon', css: c === this.deals.stop?.by ? '#ff8a70' : undefined });

@@ -1,7 +1,7 @@
 import { hash32 } from '../core/rng';
 import type { Vec3 } from '../core/math';
 import { encodeAddress, starsNear } from './galaxy';
-import { strangeStars } from './strange';
+import { strangeAt, strangeStars } from './strange';
 import { generateSystem } from './system';
 import { lonelySpot } from './trouble';
 import type { StarRef } from './types';
@@ -81,12 +81,13 @@ export function commonAt(star: StarRef, home: StarRef): WildId[] {
 }
 /** Everything wild at one star, and where: system space. */
 export function wildAt(star: StarRef, home: StarRef): WildSpot[] {
-  const sys = generateSystem(star), me = encodeAddress(star), out: WildSpot[] = [], ids = [...commonAt(star, home), ...[...wildStars(home)].filter(([, s]) => encodeAddress(s) === me).map(([id]) => id)];
+  const sys = generateSystem(star), me = encodeAddress(star), lost = strangeAt(star, home), out: WildSpot[] = [], ids = [...commonAt(star, home), ...[...wildStars(home)].filter(([, s]) => encodeAddress(s) === me).map(([id]) => id)];
   const names = (id: WildId, seed: number) => { const l = NAMES[id]; return l ? l[seed % l.length]! : WILD_BY[id].name; };
   for (const id of ids) {
-    const def = WILD_BY[id], seed = hash32(star.seed, 0x3117e, WILD.indexOf(def)) >>> 0; let at = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, seed), room = -1;
-    // Not on top of one another.
-    for (let k = 0; k < 12; k++) { const q = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(seed, k)), r = Math.min(...out.map((o) => Math.hypot(o.pos[0] - q.pos[0], o.pos[1] - q.pos[1], o.pos[2] - q.pos[2]) - (o.def.size + def.size) * 2.5), 1e12); if (r > room) { room = r; at = q; } if (room > 1e6) break; }
+    const def = WILD_BY[id], seed = hash32(star.seed, 0x3117e, WILD.indexOf(def)) >>> 0; let at = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, seed), room = -Infinity;
+    // Not on top of one another, nor with an edge of it over a station, a world or somebody’s lost property.
+    const clear = (p: Vec3) => { const gap = (o: Vec3, r: number) => Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) - r - def.size, g = Math.min(...sys.planets.map((o) => gap(o.pos, o.ring ? o.ring.outer : o.radius)), ...sys.civ.stations.map((o) => gap(o.pos, 9e3)), ...lost.map((o) => gap(o.pos, o.def.size))); return g > 40e3 ? 1e12 : g - 1e7; };
+    for (let k = 0; k < 12; k++) { const q = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(seed, k)), r = Math.min(clear(q.pos), ...out.map((o) => Math.hypot(o.pos[0] - q.pos[0], o.pos[1] - q.pos[1], o.pos[2] - q.pos[2]) - (o.def.size + def.size) * 2.5), 1e12); if (r > room) { room = r; at = q; } if (room > 1e6) break; }
     out.push({ def, pos: at.pos, planet: at.planet, seed, name: names(id, seed), reach: Math.max(260e3, def.size * 3.2), stand: def.size * 1.5 });
   }
   for (const p of giants(star)) out.push({ def: WILD_BY.deep, pos: p.pos, planet: p.id, seed: hash32(p.seed, 0x3117f) >>> 0, name: `${p.name}, below the clouds`, reach: p.radius * 1.25, stand: p.radius * 1.18 });
@@ -97,6 +98,19 @@ export function nearestWild(id: WildId, here: StarRef, home: StarRef): StarRef |
   const def = WILD_BY[id]; if (def.ly !== undefined) return wildStars(home).get(id) ?? null;
   const [x, y, z] = here.pos, all = starsNear(here.pos, 40).map((s) => ({ s, d: (s.pos[0] - x) ** 2 + (s.pos[1] - y) ** 2 + (s.pos[2] - z) ** 2 })).sort((a, b) => a.d - b.d);
   return all.find(({ s }) => (id === 'deep' ? giants(s).length > 0 : commonAt(s, home).includes(id)))?.s ?? null;
+}
+/** The nearest of each of `want`, found a crumb at a time: `null` is a rest between two crumbs. The same ones as `nearestWild` gives, without putting the same stars in order again for each. */
+export function* wildsNear(here: StarRef, home: StarRef, want: readonly WildId[]): Generator<{ star: StarRef; spot: WildSpot } | null, void> {
+  const left = new Set(want), [x, y, z] = here.pos, once = wildStars(home); let done = 0;
+  const at = (id: WildId, star: StarRef) => { left.delete(id); const spot = wildAt(star, home).find((s) => s.def.id === id); return spot ? { star, spot } : null; };
+  yield null;
+  for (const [id, star] of once) if (left.has(id)) yield at(id, star);
+  // Wider and wider: nearly always the first handful has all of them.
+  for (const r of [9, 18, 40]) {
+    if (!left.size) return; const all = starsNear(here.pos, r).map((s) => ({ s, d: (s.pos[0] - x) ** 2 + (s.pos[1] - y) ** 2 + (s.pos[2] - z) ** 2 })).filter((q) => q.d < r * r).sort((a, b) => a.d - b.d); yield null;
+    for (const { s } of all.slice(done)) { if (!left.size) return; for (const id of commonAt(s, home)) if (left.has(id)) yield at(id, s); if (left.has('deep')) { const g = giants(s).length; yield g ? at('deep', s) : null; } }
+    done = all.length;
+  }
 }
 /** What the save says of each: words left by whoever plays it, and `been`, `over` (dealt with) and `gear` (its gear is the player's). */
 export type WildSave = Partial<Record<WildId, string[]>>;

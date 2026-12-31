@@ -3,7 +3,9 @@ import { FITS, MODELS, WEAPONS, type ModelId } from '../universe/arms';
 import { SMALL_ARMS, type ArmId } from '../universe/smallarms';
 import { RANKS, atWar } from '../universe/war';
 import { STRANGE, STRANGE_BY, type StrangeId } from '../universe/strange';
+import { WILD, WILD_BY, type WildId } from '../universe/wilds';
 import { POWER } from './strange/powers';
+import { whichWild } from './wilds/word';
 import { whichOdd } from './strange/word';
 import { cr, rackOf, type Dealings, type Fitout } from './dealings';
 
@@ -51,6 +53,7 @@ export interface CheatHooks {
   /** Puts one of the nine lost places right and hands over its power, or takes that back. */
   /** Straight to the Paramount, as if for the first time if `fresh`. False if there is no going from here. */ parade(fresh: boolean): boolean;
   strange(id: StrangeId, on: boolean): void; done(id: StrangeId): boolean;
+  /** The same with something in wild space, and the gear it gives. */ wild(id: WildId, on: boolean): void; tamed(id: WildId): boolean;
   save(): void;
 }
 
@@ -88,6 +91,7 @@ export class Cheats {
       { name: 'kill', also: ['killall', 'smite'], note: 'Kills every enemy nearby', run: () => this.kill() },
       { name: 'war', also: ['battle', 'siege'], note: 'Starts a battle for a city in the system you are in', run: () => { const n = this.on.battle(); return n ? `${n} is under attack. Land there, or press N to find it.` : 'No city here can change hands. Try a system with a city that is not a capital.'; } },
       { name: 'strange', also: ['powers', 'gifts'], args: '[name]', note: 'Gives you all nine powers from the lost places. With a name, marks that place done or not done: strange kitchen', run: (a) => this.strange(a) },
+      { name: 'wild', also: ['gear', 'wilds', 'space'], args: '[name]', note: 'Gives you all the ship gear from wild space. With a name, marks that one done or not done: wild belt', run: (a) => this.wild(a) },
       { name: 'parade', also: ['strutt', 'paramount', 'dominion'], args: '[again]', note: 'Opens a door to the Grand Parade right where you are. Add again to undo whatever you did there', run: (a) => (this.on.parade(/^(again|new|reset)/.test(a)) ? 'The Paramount will see you now.' : 'You cannot go to the Grand Parade from here. Go back to your ship or stand on the ground first.') },
       { name: 'rank', args: '[name]', note: 'Gives you a rank with whoever you have enlisted with: rank marshal', run: (a) => this.rank(a) },
       { name: 'all', also: ['everything'], note: 'Runs god, ammo, money, ship, weapons, crew and friends', run: () => this.all() },
@@ -119,6 +123,7 @@ export class Cheats {
     const s = start.trimStart().toLowerCase();
     if (/^ship\s/.test(s)) return MODELS.map((m) => `ship ${m.id}`).filter((n) => n.startsWith(s));
     if (/^strange\s/.test(s)) return STRANGE.map((d) => `strange ${d.id}`).filter((n) => n.startsWith(s));
+    if (/^wild\s/.test(s)) return WILD.map((d) => `wild ${d.id}`).filter((n) => n.startsWith(s));
     return s ? this.commands.map((c) => c.name).filter((n) => n.startsWith(s)) : [];
   }
   /** Called every frame: keeps the purse full. */
@@ -243,6 +248,13 @@ export class Cheats {
     if (!id) return `There is no lost place by that name. Choose from: ${STRANGE.map((d) => d.id).join(', ')}.`;
     const on = !this.on.done(id), p = POWER[id].name; this.on.strange(id, on);
     return on ? [`${STRANGE_BY[id].name} is marked as done. You have ${p.toLowerCase()}.`, keys] : `${STRANGE_BY[id].name} is marked as not done. ${p} is gone until you put it right.`;
+  }
+  private wild(a: string): Say {
+    const keys = 'It works in your ship. Backspace picks it, Enter uses it.';
+    if (!a) { for (const d of WILD) this.on.wild(d.id, true); return ['You have all the gear from wild space.', keys]; }
+    const id = whichWild(a); if (!id) return `There is nothing by that name in wild space. Choose from: ${WILD.map((d) => d.id).join(', ')}.`;
+    const on = !this.on.tamed(id), { name, gear } = WILD_BY[id]; this.on.wild(id, on);
+    return on ? [`${name} is marked as done. You have ${gear.name.toLowerCase()}.`, keys] : `${name} is marked as not done. ${gear.name} is gone until you win it again.`;
   }
   private rank(a: string): Say {
     const w = atWar(); if (!w || w.side === null) return 'You have not enlisted with anybody. Press B and choose War.';

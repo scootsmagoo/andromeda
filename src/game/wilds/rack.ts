@@ -29,14 +29,16 @@ export class Rack {
   fetch(id: WildId) { if (this.asked.has(id)) return; this.asked.add(id); FOLDERS[`./${id}/gear.ts`]?.().then((m) => this.got.set(id, m.default)).catch((e) => { this.asked.delete(id); console.error(e); }); }
   state(id: WildId): GearState {
     const w = this.on.get(id), wait = this.waits.get(id) ?? 0, all = WILD_BY[id].gear.wait; this.fetch(id);
-    return { id, full: 1 - wait / all, wait, left: w ? Math.max(0.01, w.w.left?.() ?? 0.01) : 0, off: this.c.flying ? (this.got.has(id) ? null : 'Not ready yet') : 'It only works in your ship, out in space' };
+    return { id, full: 1 - wait / all, wait, left: w ? Math.max(0.01, w.w.left?.() ?? 0.01) : 0, off: this.c.flying ? (this.got.has(id) ? null : 'Not ready yet') : { landed: 'Take off first', pulse: 'Slow down first' }[this.c.flight.mode as string] ?? 'Wait until you are flying' };
   }
   /** Returns why not, or null if it has begun. */
   use(id: WildId): string | null {
-    const s = this.state(id); if (s.off) return s.off; if (s.left) return `${WILD_BY[id].gear.name} is already working`; if (s.wait > 0) return `${WILD_BY[id].gear.name} is ready in ${Math.ceil(s.wait)} seconds`;
+    const s = this.state(id); if (s.off) return s.off; if (s.left) { const w = this.on.get(id)!.w; if (w.again) { this.current = id; w.again(); return null; } } if (s.left) return `${WILD_BY[id].gear.name} is already working`; if (s.wait > 0) return `${WILD_BY[id].gear.name} is ready in ${Math.ceil(s.wait)} seconds`;
     this.current = id; const w = this.got.get(id)!.start(this.c); if (typeof w === 'string') return w;
     this.on.set(id, { w, k: 1 }); this.waits.set(id, WILD_BY[id].gear.wait); return null;
   }
+  /** Just won: ready at once. */
+  fresh(id: WildId) { this.waits.delete(id); this.fetch(id); }
   recharge() { this.waits.clear(); }
   update(dt: number, inside: boolean) {
     for (const [id, t] of this.waits) if (!this.on.has(id)) { if (t - dt <= 0) this.waits.delete(id); else this.waits.set(id, t - dt); }

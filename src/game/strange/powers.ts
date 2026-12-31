@@ -1,4 +1,5 @@
-import type { StrangeId } from '../../universe/strange';
+import { STRANGE_BY, type StrangeId } from '../../universe/strange';
+import { WILD_BY, type WildId } from '../../universe/wilds';
 
 /** What each of the nine gives, once it has been put right. Words only; gifts.ts does the work. */
 export interface Power {
@@ -20,5 +21,10 @@ export const POWERS: readonly Power[] = [
   { id: 'office', name: 'The staff key', does: 'Opens a door to any of the nine lost places, from anywhere, and back.', foot: true, ship: true, wait: 20 },
 ];
 export const POWER = Object.fromEntries(POWERS.map((p) => [p.id, p])) as Record<StrangeId, Power>;
+/** Anything that goes in the row: a power from a lost place, or gear for the ship out of wild space. The two never share a name. */
+export type ToolId = StrangeId | WildId;
+export const isGear = (id: ToolId): id is WildId => id in WILD_BY;
+export interface Tool { name: string; does: string; css: string; icon: StrangeId | `wild-${WildId}`; foot: boolean; ship: boolean }
+export const tool = (id: ToolId): Tool => (isGear(id) ? { ...WILD_BY[id].gear, css: WILD_BY[id].css, icon: `wild-${id}`, foot: false, ship: true } : { ...POWER[id], css: STRANGE_BY[id].css, icon: id });
 /** How the keys are written on the screen. */
 export const KEY_NAME = { [USE_KEY]: 'Enter', [PICK_KEY]: 'Backspace' } as const;

@@ -14,6 +14,11 @@
 .gift-row { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 2; background: rgb(14 13 18 / 0.93); border-radius: 6px; padding: 14px 16px 12px; text-shadow: none; opacity: 0; visibility: hidden; transition: opacity 0.14s; width: max-content; max-width: min(94vw, 900px); }
 .gift-row.on { opacity: 1; visibility: visible; }
 .gift-row ol { list-style: none; display: flex; justify-content: center; gap: 6px; margin: 0; padding: 0; }
+.gift-dial.works circle + circle { stroke: var(--gold); }
+.gift-dial.works .pict { filter: drop-shadow(0 0 5px var(--c)); }
+.gift-banks { display: flex; justify-content: center; gap: 20px; margin: 0 0 9px; font-size: 14px; }
+.gift-banks b { font-weight: 500; color: var(--dim); padding-bottom: 3px; border-bottom: 2px solid transparent; }
+.gift-banks b.on { color: var(--ink); border-color: var(--gold); }
 .gift-row li { position: relative; width: 78px; padding: 8px 4px 7px; border-radius: 5px; text-align: center; font-size: 13px; line-height: 1.15; border: 1.5px solid transparent; color: var(--ink); }
 .gift-row li .gift-dial { margin: 0 auto 6px; }
 .gift-row li.sel { border-color: var(--c); background: rgb(243 238 230 / 0.08); }

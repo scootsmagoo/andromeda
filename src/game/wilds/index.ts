@@ -7,6 +7,7 @@ import type { Foe } from '../combat';
 import type { FlightInput, Flight, Mark } from '../flight';
 import type { Realm, StrangeCtx } from '../strange/kit';
 import { Rack } from './rack';
+import { Almanac } from './word';
 import type { WildCtx, Wonder, WonderMaker } from './kit';
 
 type V3 = THREE.Vector3;
@@ -30,11 +31,14 @@ export class Wilds {
   spots: { spot: WildSpot; mark: Mark }[] = [];
   /** Those near enough to have been made, nearest first. */ live: Live[] = [];
   readonly rack: Rack;
-  constructor(private world: World, readonly base: WildBase, private on: WildHooks) { this.rack = new Rack(base, this); }
+  /** Where the nearest of each is, for the lists and for whoever passes it on. */ readonly book: Almanac;
+  constructor(private world: World, readonly base: WildBase, private on: WildHooks) {
+    this.rack = new Rack(base, this); this.book = new Almanac({ star: () => world.sys.star, home: () => on.home(), save: () => on.save(), spots: () => this.spots.map((s) => s.spot), there: (id) => MADE(id) && this.open(id) });
+  }
 
   /** Call after a system has loaded. */
   settle(star: StarRef) {
-    this.clear();
+    this.clear(); this.book.settle();
     this.spots = wildAt(star, this.on.home()).filter((s) => MADE(s.def.id) && this.open(s.def.id)).map((spot) => {
       const body = this.world.planets.find((b) => b.def.id === spot.planet) ?? this.world.planets[0]!;
       return { spot, mark: { key: wildKey(spot.def.id, spot.planet), name: spot.name, kind: 'Wild space', pos: new THREE.Vector3(...spot.pos), radius: 0, body, spot: spot.stand } };
@@ -53,7 +57,7 @@ export class Wilds {
   setBest(id: WildId, what: string, n: number) { const s = this.on.save(); s[id] = [...(s[id] ?? []).filter((q) => !q.startsWith(`${what}=`)), `${what}=${+n.toFixed(3)}`]; this.on.stored(); }
   /** The nearest there is of one of them, as a star to go to and a key to give `travel`. */
   where(id: WildId, here = this.world.sys.star): { star: StarRef; key: string } | null {
-    const own = this.spots.find((s) => s.spot.def.id === id); if (own) return { star: here, key: own.mark.key };
+    const own = this.spots.find((s) => s.spot.def.id === id); if (own) return { star: here, key: own.mark.key }; const known = this.book.known(id); if (known) return known;
     const star = nearestWild(id, here, this.on.home()); if (!star) return null;
     const s = wildAt(star, this.on.home()).find((q) => q.def.id === id); return s ? { star, key: wildKey(id, s.planet) } : null;
   }
@@ -70,6 +74,7 @@ export class Wilds {
   }
   /** Every frame, wherever the player is, unless they are between the stars. `inside`: walking about somewhere of its own. */
   update(dt: number, inside: boolean) {
+    this.book.work();
     const here = this.base.here;
     for (const s of this.spots) {
       const d = s.mark.pos.distanceTo(here), l = this.live.find((q) => q.mark === s.mark);

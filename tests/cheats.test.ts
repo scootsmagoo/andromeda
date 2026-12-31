@@ -16,7 +16,7 @@ import { SMALL_ARMS } from '../src/universe/smallarms';
 function rig(purse: Purse = freshPurse(), stuck: string | null = null) {
   const deals = new Dealings({ purse } as SaveData, () => {}, () => {}), kit = new Kit(), swaps: boolean[] = [], did: string[] = [];
   deals.onShip = (s) => swaps.push(s);
-  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), battle: () => null, smite: () => 3, calm: () => did.push('calm'), parade: () => true, strange: () => {}, done: () => false, save: () => did.push('save'), bridge: () => (did.push('bridge'), true), aboard: () => did.includes('bridge'), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
+  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), battle: () => null, smite: () => 3, calm: () => did.push('calm'), parade: () => true, strange: () => {}, done: () => false, wild: () => {}, tamed: () => false, save: () => did.push('save'), bridge: () => (did.push('bridge'), true), aboard: () => did.includes('bridge'), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
   return { deals, kit, swaps, did, cheats, p: purse };
 }
 

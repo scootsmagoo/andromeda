@@ -78,7 +78,7 @@ export function floorGeo() { const g = new THREE.PlaneGeometry(FIELD.w, FIELD.h,
 export function* cabinet(signs: Signs): Generator<void, Kit> {
   const k = new Kit(), red: Rgb = [0.4, 0.028, 0.04], navy: Rgb = [0.05, 0.075, 0.2], gold: Rgb = [0.6, 0.37, 0.08], x0 = -3060, x1 = 3610, cx = 275, W = x1 - x0;
   // Sides, front and floor, taller at the back.
-  for (const s of [-1, 1]) { const x = s < 0 ? x0 : x1, xi = x - s * 170; for (let i = 0; i < 12; i++) { const z0 = -6500 + i * 1066.7, z1 = z0 + 1066.7, k.mat(navy, K.metal); if (s < 0) k.quad([xi, 0, z1], [xi, 0, z0], [xi, 330, z0], [xi, 330, z1]); else k.quad([xi, 0, z0], [xi, 0, z1], [xi, 330, z1], [xi, 330, z0]); } k.mat(gold, K.metal).box((x + xi) / 2, 330, -200, 210, 60, 12720, 12); k.glow([1, 0.66, 0.26], 2.6).box(x + s * 12, 285, -200, 24, 30, 12600); k.glow([1, 0.2, 0.1], 2).box(x + s * 12, -330, 900, 20, 22, 10200); } yield;
+  for (const s of [-1, 1]) { const x = s < 0 ? x0 : x1, xi = x - s * 170; for (let i = 0; i < 12; i++) { const z0 = -6500 + i * 1066.7, z1 = z0 + 1066.7; k.mat(navy, K.metal); if (s < 0) k.quad([xi, 0, z1], [xi, 0, z0], [xi, 330, z0], [xi, 330, z1]); else k.quad([xi, 0, z0], [xi, 0, z1], [xi, 330, z1], [xi, 330, z0]); } k.mat(gold, K.metal).box((x + xi) / 2, 330, -200, 210, 60, 12720, 12); k.glow([1, 0.66, 0.26], 2.6).box(x + s * 12, 285, -200, 24, 30, 12600); k.glow([1, 0.2, 0.1], 2).box(x + s * 12, -330, 900, 20, 22, 10200); } yield;
   k.mat(gold, K.metal).box(cx, 330, 6260, W + 60, 70, 260, 14); k.mat([0.06, 0.065, 0.08], K.hull, 0.2).quad([x0, -2300, -6500], [x1, -2300, -6500], [x1, -1400, 6300], [x0, -1400, 6300]);
   
   // The front: a coin door, the drain that lets the lost ones out, and the knob of the plunger.

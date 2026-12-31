@@ -277,7 +277,7 @@ export class Gifts {
     const T = [[1.1, len(1)], [2.7, len(3)], [3.5, len(4)], [5.2, len(6)], [6.9, len(8)], [8.2, len(9) - 60], [10.6, len(9) + 520], [12.4, len(10) + 1700], [total, all + 9000]] as const;
     const a1 = V(), headAt = (s: number) => { let k = 1; while (k < T.length - 1 && s > T[k]![0]) k++; const [t0, l0] = T[k - 1]!, [t1, l1] = T[k]!, m = (i: number) => (i <= 0 ? (T[1]![1] - T[0]![1]) / (T[1]![0] - T[0]![0]) : i >= T.length - 1 ? 4200 : Math.min((T[i + 1]![1] - T[i]![1]) / (T[i + 1]![0] - T[i]![0]), (T[i]![1] - T[i - 1]![1]) / (T[i]![0] - T[i - 1]![0])) * 1.3), w = t1 - t0, x = clamp((s - t0) / w, 0, 1), x2 = x * x, x3 = x2 * x; return l0 * (2 * x3 - 3 * x2 + 1) + m(k - 1) * w * (x3 - 2 * x2 + x) + l1 * (3 * x2 - 2 * x3) + m(k) * w * (x3 - x2); };
     const world = (o: V3) => { const x = o.x, y = o.y, z = o.z; return o.set(0, 0, 0).addScaledVector(R, x).addScaledVector(U, y).addScaledVector(F, z); }, mouth = V(); const caught = new Set<Contact>();
-    void import('../../render/strange/gifts-animal').then((m) => { if (t < 90 && this.works.includes(work)) beast = this.hold(new m.Leviathan(h.world)); });
+    void import('../../render/strange/gifts-animal').then((m) => m.Leviathan.make(h.world)).then((l) => { if (t < 90 && this.works.includes(work)) beast = this.hold(l); else l.dispose(); });
     const work: Work = { id: 'animal', left: total, step: (dt) => {
       if (!beast && t > 1) { work.left += dt; return this.h.mode() === 'ship'; }
       const was = t; t += dt; const past = (s: number) => was < s && t >= s; if (past(1.7)) { this.sound.whale(0.55); h.shake(0.3); } if (past(8.3)) this.sound.whale(1); if (past(2.8)) h.shake(0.7);

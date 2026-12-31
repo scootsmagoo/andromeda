@@ -65,6 +65,8 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-purse b { display: block; font-size: 21px; font-weight: 600; color: var(--gold); }
 .hud-purse span { color: var(--dim); white-space: pre-line; }
 .hud-goal { margin: 14px 0 0 auto; width: 260px; }
+/* In the lost places, which are bright, and any colour. */
+.hud-goal.boxed { background: var(--panel); border-radius: 4px; padding: 9px 13px; margin-right: -13px; text-shadow: none; }
 .hud-purse .hud-goal b { font-size: 15px; color: inherit; }
 .hud-purse .hud-goal span { color: var(--dim); }
 .hud-purse.alarm > span { color: var(--red); }

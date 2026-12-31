@@ -33,6 +33,8 @@ export class Whale {
   /** A wave of light, nose to tail. */
   sing() { this.pulsing = 0; }
   touch(p: V3) { this.unplace(p, a); this.rip.set(a.x, a.y, a.z, 0); }
+  /** All of it moved along at once, by so much. */
+  shift(v: V3) { this.pos.add(v); for (const p of this.hist) p.add(v); for (const p of this.at) p.add(v); }
   /** Steers at a point. */
   toward(p: V3) { this.want.copy(p).sub(this.pos); if (this.want.lengthSq() < 1) this.want.copy(this.dir); else this.want.normalize(); }
   step(dt: number, time: number) {
@@ -44,8 +46,9 @@ export class Whale {
     // Up is up, leaning into the turn; unless it is rolling for the fun of it.
     if (this.spin) this.up.applyAxisAngle(this.dir, this.spin * dt); else { c0.crossVectors(this.turning, this.dir).multiplyScalar(1.1 / Math.max(most, 0.02)).add(SKY); c0.addScaledVector(this.dir, -c0.dot(this.dir)); if (c0.lengthSq() > 1e-4) this.up.lerp(c0.normalize(), damp(0.7 * Math.min(2, 400 / this.long), dt)); }
     this.up.addScaledVector(this.dir, -this.up.dot(this.dir)); if (this.up.lengthSq() < 1e-6) this.up.crossVectors(this.dir, b.set(1, 0, 0)); this.up.normalize();
-    this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); const near = this.hist[this.top]!, sl = STEP * this.size;
-    if (near.distanceTo(this.pos) >= sl) { this.top = (this.top + PAST - 1) % PAST; this.hist[this.top]!.copy(this.pos); this.lean[this.top]!.copy(this.up); }
+    this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); const sl = STEP * this.size;
+    // A quick little one goes several steps in one frame, and its past must not be stretched by it.
+    for (let i = 0; i < PAST; i++) { const near = this.hist[this.top]!, l = near.distanceTo(this.pos); if (l < sl) break; this.top = (this.top + PAST - 1) % PAST; this.hist[this.top]!.copy(near).lerp(this.pos, sl / l); this.lean[this.top]!.copy(this.up); }
     const eager = clamp(this.speed / (this.long * 0.22), 0.35, 1.9); this.work += (eager - this.work) * damp(0.6, dt); this.stroke += dt * (0.42 + 0.75 * this.work) * Math.min(2.6, Math.sqrt(620 / this.long)); this.flap = this.stroke * 0.5 - 1;
     if (this.pulsing >= 0) { this.pulsing += dt * 620; m.front = this.pulsing; m.pulse = smoothstep(0, 60, this.pulsing) * smoothstep(1500, 900, this.pulsing); if (this.pulsing > 1500) this.pulsing = -1; } else m.pulse = 0;
     if (this.rip.w < 1) this.rip.w = Math.min(1, this.rip.w + dt * 0.8);

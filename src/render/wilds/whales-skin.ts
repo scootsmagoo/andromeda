@@ -47,7 +47,7 @@ export const LUME = /* glsl */ `
   /** Freckles that shine. Those too small to see run together into a glow, and do not twinkle about. */
   float stars(vec2 p, float size, float many, float px) {
     vec2 q = p / size, id = floor(q), f = fract(q) - 0.5; float h = cell(id), k = cell(id + 71.3), on = step(1.0 - many, h), r = 0.07 + 0.17 * k * k * k, w = px / size, soft = max(r, w * 0.8);
-    vec2 o = (vec2(cell(id + 11.7), cell(id + 37.1)) - 0.5) * (1.0 - 2.0 * r); float d = length(f - o); return on * (exp(-d * d / (soft * soft) * 5.0) + 0.16 * smoothstep(soft * 2.4, 0.0, d)) * (r * r) / (soft * soft) * (0.4 + 2.2 * k * k * k);
+    vec2 o = (vec2(cell(id + 11.7), cell(id + 37.1)) - 0.5) * (1.0 - 2.0 * r); float d = length(f - o); return on * (exp(-d * d / (soft * soft) * 5.0) + 0.16 * smoothstep(soft * 2.4, 0.0, d)) * (r * r) / (soft * soft) * (0.4 + 2.2 * k * k * k) * smoothstep(0.5, 0.36, max(abs(f.x), abs(f.y)));
   }`;
 
 export function skinMat(lit: LitUniforms, u: Record<string, THREE.IUniform>) {
@@ -74,15 +74,15 @@ export function skinMat(lit: LitUniforms, u: Record<string, THREE.IUniform>) {
         // Pleats: grooves in a pale skin, with a lamp behind it.
         float pl = 0.5 + 0.5 * cos((a + 1.5708) * 23.0), fold = smoothstep(0.012, 0.06, z * 0.001) * smoothstep(0.52, 0.4, z * 0.001) * smoothstep(-0.12, -0.42, s); base *= 1.0 - 0.5 * fold * pl * pl;
         vec2 m = vec2(z, a * 118.0); float sc = max(max(slash(m, vec2(205.0, 240.0), vec2(415.0, 120.0), 4.6), slash(m, vec2(228.0, 214.0), vec2(432.0, 98.0), 3.6)), max(slash(m, vec2(250.0, 262.0), vec2(446.0, 150.0), 4.2), max(slash(m, vec2(520.0, 60.0), vec2(700.0, 150.0), 5.0), slash(m, vec2(60.0, 250.0), vec2(150.0, 200.0), 3.6)))); sc = max(sc, max(slash(m, vec2(300.0, 40.0), vec2(470.0, 30.0), 3.8), max(slash(m, vec2(560.0, 260.0), vec2(690.0, 200.0), 4.0), slash(m, vec2(36.0, 95.0), vec2(116.0, 62.0), 3.0)))) * vSkin.x;
-        base = mix(base, vec3(0.5, 0.42, 0.44) * (0.7 + 0.5 * d2.r), sc * 0.8); base *= 0.78 + 0.44 * mix(0.5, d2.r, f2); base *= 0.84 + 0.32 * mix(0.5, d3.r, f3);
-        aH = d1.r * 3.4 + d2.r * 0.75 * f2 + d3.r * 0.13 * f3 - sc * 2.2; aR = mix(0.36, 0.62, d2.r) - 0.1 * belly;
+        base = mix(base, vec3(0.5, 0.42, 0.44) * (0.7 + 0.5 * d2.r), sc * 0.8); float fine = 1.0 - 0.72 * belly; base *= 1.0 + fine * 0.44 * (mix(0.5, d2.r, f2) - 0.5); base *= 1.0 + fine * 0.32 * (mix(0.5, d3.r, f3) - 0.5);
+        aH = d1.r * 3.4 + (d2.r * 0.75 * f2 + d3.r * 0.13 * f3) * fine - sc * 2.2; aR = mix(0.36, 0.62, d2.r) - 0.1 * belly;
         // Its own sky: a band of freckles along the flank and over the back, and a few big ones that look like constellations.
         vec2 sp = vec2(z, a * 104.0); float bs = (s - 0.42) / 0.4, band = smoothstep(0.32, 0.6, d0.g * 0.5 + d1.r * 0.18 + 0.32 * exp(-bs * bs)), sky = (stars(sp, 27.0, 0.16, px) * 2.2 + stars(sp + 9.0, 11.5, 0.1 + 0.42 * band, px) * 1.5 + stars(sp, 4.6, 0.12 + 0.5 * band, px) * 0.9 * (1.0 - smoothstep(1.4, 3.4, px))) * (1.0 - 0.9 * belly) * (1.0 - 0.6 * drain * smoothstep(0.4, 0.6, d0.r)), tw = 0.75 + 0.25 * sin(t * 1.7 + d1.g * 40.0);
         aGlow = mix(vec3(0.75, 0.9, 1.0), cold, 0.45 + 0.4 * d1.g) * sky * tw * (0.7 + on * 2.0);
-        aGlow += cold * band * (1.0 - belly) * (0.02 + 0.09 * on);
+        aGlow += cold * band * (1.0 - belly) * (0.03 + 0.17 * on);
         // The lantern. Something moves about in there, slowly.
         float in0 = texture2D(uDetail, vec2(z / 520.0 - t * 0.012, a * 0.23 + t * 0.007)).r, in1 = texture2D(uDetail, vec2(z / 210.0 + t * 0.017, a * 0.5)).g, lamp = belly * smoothstep(0.0, 0.05, z * 0.001) * smoothstep(0.62, 0.3, z * 0.001) * (0.22 + 1.5 * smoothstep(0.35, 0.75, in0 * 0.62 + in1 * 0.42)) * (1.0 - 0.72 * fold * pl);
-        aGlow += mix(warm, vec3(1.0, 0.8, 0.5), smoothstep(0.5, 0.8, in0)) * lamp * (0.4 + 1.5 * on) * (1.0 - 0.7 * drain); aGlow += mix(cold, warm, 0.25) * belly * smoothstep(0.35, 0.7, z * 0.001) * 0.05 * on;
+        aGlow += mix(warm, vec3(1.0, 0.8, 0.5), smoothstep(0.5, 0.8, in0)) * lamp * (0.6 + 2.3 * on) * (1.0 - 0.7 * drain); aGlow += mix(cold, warm, 0.25) * belly * smoothstep(0.35, 0.7, z * 0.001) * 0.05 * on;
         // Lamps in a line, from the corner of its mouth to its tail.
         float la = a > 1.5708 && a < 4.0 ? 3.14159 - a : a > 4.0 ? a - 6.28318 : a, line = (la + 0.06 - 0.09 * sin(z * 0.012)) * 104.0, gap0 = 17.0, bx = (fract(z / gap0) - 0.5) * gap0, br = mix(3.3, 1.3, clamp(z * 0.001, 0.0, 1.0)) * smoothstep(200.0, 250.0, z), bead = smoothstep(max(br, px), max(br, px) * 0.35, length(vec2(bx, line))) * min(1.0, br * br / (px * px + 0.01)); aGlow += cold * bead * (1.4 + 5.0 * on) * (1.0 - 0.6 * drain); base *= 1.0 - 0.6 * smoothstep(br * 1.7, br, length(vec2(bx, line)));
         aGlow += vec3(1.0, 0.6, 0.18) * sc * gold * (0.7 + 1.3 * idle);
@@ -101,7 +101,7 @@ export function skinMat(lit: LitUniforms, u: Record<string, THREE.IUniform>) {
       aGlow += base * mix(cold, vec3(0.5), 0.4) * 0.16; diffuseColor.rgb = base; }`,
     normal: /* glsl */ `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float det = dot(sx, q1); vec2 dh = vec2(dFdx(aH), dFdy(aH)); vec3 nn = abs(det) * normal - sign(det) * (dh.x * q1 + dh.y * q2) * vMove.z; float ln = length(nn); if (ln > 1e-12) normal = nn / ln; }`,
     rough: 'roughnessFactor = aR;',
-    emissive: 'totalEmissiveRadiance += aGlow; { float e = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += coldOf(vSkin.y) * e * e * e * (0.1 + 0.12 * vLume.x); }',
+    emissive: 'totalEmissiveRadiance += aGlow; { float e = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += coldOf(vSkin.y) * e * e * e * (0.14 + 0.34 * vLume.x); }',
   });
 }
 

@@ -17,7 +17,9 @@ describe('zoning', () => {
     expect(uses.size).toBeGreaterThan(7); expect(folk.size).toBeGreaterThan(5);
     for (const { s } of all) { expect(new Set(s.enclaves.map((e) => e.people)).size).toBe(s.enclaves.length); }
     expect(all.filter((t) => t.s.civic.great && t.s.civic.hub && t.s.civic.precinct).length / all.length).toBeGreaterThan(0.95);
-    expect(all.filter((t) => t.s.enclaves.length).length / all.length).toBeGreaterThan(0.9);
+    const open = all.filter((t) => t.L.style !== 'iron'); expect(open.filter((t) => t.s.enclaves.length).length / open.length).toBeGreaterThan(0.9);
+    // the Dominion has room for one sort of person, and lets nobody else have a street
+    const shut = all.filter((t) => t.L.style === 'iron'); expect(shut.length).toBeGreaterThan(0); expect(shut.every((t) => !t.s.enclaves.length)).toBe(true);
   });
   it('claims only ordinary blocks, and says the same in the block and the brief', () => {
     for (const { L, site, s } of all.slice(0, 12)) for (const e of s.enclaves) for (let i = -e.r; i <= e.r; i++) for (let j = -e.r; j <= e.r; j++) {

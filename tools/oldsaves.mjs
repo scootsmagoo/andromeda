@@ -19,7 +19,7 @@ export default async (page, shot, base) => {
   let rich = null;
   for (const [name, json] of Object.entries(saves)) {
     const { p, c, r, bad } = await open(name, json, async (json) => {
-      const old = JSON.parse(json).purse; G.start(false); await run(4); const P = G.save.purse, same = (k) => JSON.stringify(old[k]) === JSON.stringify(P[k]), kept = ['ships', 'arms', 'jobs', 'cargo', 'hands', 'colonies', 'town', 'pack', 'flag', 'cheats', 'standing', 'score'].filter((k) => !same(k)), first = [old.credits, P.credits], mode = G.mode;
+      const old = JSON.parse(json).purse; G.start(false); await run(4); const P = G.save.purse, same = (k) => JSON.stringify(old[k]) === JSON.stringify(k === 'standing' ? P[k].slice(0, old[k].length) : P[k]), kept = ['ships', 'arms', 'jobs', 'cargo', 'hands', 'colonies', 'town', 'pack', 'flag', 'cheats', 'standing', 'score'].filter((k) => !same(k)), first = [old.credits, P.credits], mode = G.mode;
       if (G.mode === 'ship') { if (G.flight.mode === 'landed') G.flight.takeoff(); await run(6); } const later = G.mode;
       const said = ['money 5000', 'heal', 'god', 'status', 'crew', 'weapons', 'friends', 'ship', 'restore', 'all', 'off'].map((x) => G.cheats.run(x).length > 0).every(Boolean); await run(3); G.deals.earn(0);
       return { mode, later, credits: first, changed: kept, law: P.law, kin: P.kin ?? null, cheats: said, open: P.town.open.length, saved: localStorage.getItem('andromeda.save').length };

@@ -5,7 +5,9 @@ export default async (page, shot, base, args) => {
   // The same start every time, so that two builds can be compared.
   await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
   const { go, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p), cdp = await page.context().newCDPSession(page);
-  await page.evaluate(async () => { 
+  await page.evaluate(async (at) => {
+    // AT=x,y,z begins at the star nearest there, for comparing two builds whose dice fall differently.
+    if (at) { const { starsNear } = await import('/src/universe/galaxy.ts'); G.arrive(starsNear(at, 60)[0], -1); await run(0.5); }
     window.home = G.world.sys.star.pos;
     G.world.renderer.debug.checkShaderErrors = false; const gl = G.world.renderer.getContext(); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) window[`was_${k}`] = gl[k].bind(gl);
     window.mute = (on) => { for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) gl[k] = on ? () => {} : window[`was_${k}`]; };
@@ -18,7 +20,7 @@ export default async (page, shot, base, args) => {
       return { mean: F(T.reduce((a, b) => a + b, 0) / T.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), calls: Math.max(...calls), Mtris: F(tris / 1e6), KBframe: F(grew / 1024 / T.length, 0), slow: slow.join(' ') };
     };
     window.townOf = async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); for (let n = 0; n < 12; n++, G.start(true)) for (const s of starsNear(G.world.sys.star.pos, 120)) if (generateSystem(s).planets.some((p) => p.cities.length)) { G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => q.city && /^[pc]\d/.test(q.key)); if (m) return m; } };
-  });
+  }, process.env.AT?.split(',').map(Number));
   const time = async (n, setup, how) => {
     if (!want(n)) return;
     await go(`${n}: go`, setup);

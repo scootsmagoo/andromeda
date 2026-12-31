@@ -217,6 +217,7 @@ export const LABELS: Record<string, string> = {
   water: 'ice', 'helium-3': 'he3', deuterium: 'he3', 'liquid oxygen': 'he3', coolant: 'ice', 'cooking oil': 'grain',
   'lamp oil': 'he3', 'spiced tea': 'tea', clockwork: 'parts', 'star charts': 'charts', optics: 'optics', 'medical kits': 'meds', 'precision parts': 'optics', 'filing cabinets': 'parts',
   'scrap hull plate': 'scrap', 'refurbished engines': 'parts', salvage: 'scrap', 'mixed doors': 'scrap', 'memory glass': 'glass', resonators: 'glass', 'data cores': 'glass', 'tuning forks': 'glass',
+  'portraits of the Paramount': 'charts', rulers: 'optics', flagpoles: 'parts', boots: 'tea',
   seedlings: 'fruit', 'live timber': 'grain', fruit: 'fruit', honey: 'fruit',
 };
 /** Tons in the main hold of the ones that carry for a living. */

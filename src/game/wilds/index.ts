@@ -98,6 +98,7 @@ export class Wilds {
   knock(speed: number, n: V3) { let ok = false; for (const t of this.things()) ok = t.knock?.(speed, n) || ok; return ok; }
   limit(p: V3) { let m = Infinity; for (const t of this.things()) m = Math.min(m, t.limit ? t.limit(p) : t.gap ? Math.max(170, t.gap(p) * 0.35) : Infinity); return m; }
   get calm() { return this.live.some((l) => l.thing?.calm && l.c.within); }
+  get bare() { return this.live.some((l) => l.thing?.ready && l.thing.bare); }
   held(): string | null { for (const t of this.things()) { const w = t.held?.(); if (w) return w; } return null; }
   push(p: V3, vel: V3, dt: number) { const o = V(); for (const t of [...this.things(), ...this.rack.works]) if (t.push) { o.set(0, 0, 0); t.push(p, vel, o); if (Number.isFinite(o.x + o.y + o.z)) vel.addScaledVector(o, dt); } }
   steer(dt: number, inp: FlightInput, f: Flight): boolean { for (const t of [...this.things(), ...this.rack.works]) if (t.steer?.(dt, inp, f)) return true; return false; }

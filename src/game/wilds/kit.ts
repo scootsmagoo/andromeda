@@ -56,6 +56,7 @@ export interface Wonder {
   /** What to do next, top right. */ goal?(): { title: string; step: string } | null;
   /** Things to point out, at the edge of the screen too if `edge`. */ sights?(): { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[];
   /** Nobody comes to rob the player just now, and no ordinary traffic is sent through. */ readonly calm?: boolean;
+  /** The keys mean something else just now: the guns are quiet, and sights, gauges and marks of the ship are put away. The prompts are only its own. */ readonly bare?: boolean;
   /** Nothing else may take the player away (pulse, landing, warp) and why. */ held?(): string | null;
   /** Words for the corner, under the name of the place. */ readonly sub?: string;
   dispose(): void;

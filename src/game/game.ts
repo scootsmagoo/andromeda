@@ -1918,13 +1918,13 @@ export class Game {
     const own = this.mode === 'ship' && !f.berth && f.mode !== 'landed', big = this.riding && c.body;
     this.me.alive = own;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
-    const free = own && f.mode === 'fly';
+    const free = own && f.mode === 'fly', armed = free && !this.wild.bare;
     if (own) {
       // The guns aboard, in the order they were made: numbers pick, unless they are answering somebody, and the wheel goes round.
       const guns = WEAPONS.filter((w) => this.deals.fitout.weapons.includes(w.id)), n = this.talk.isOpen ? -1 : guns.findIndex((_, k) => i.pressed(k === 9 ? 'Digit0' : `Digit${k + 1}`)), now = guns.findIndex((w) => w.id === this.deals.fitout.weapon), next = n >= 0 ? guns[n] : i.wheel && guns.length > 1 ? guns[(now + Math.sign(i.wheel) + guns.length) % guns.length] : null, name = next && C.arm(next.id);
       if (name) this.hud.toast(name, next!.how ?? next!.note);
     }
-    if (this.mode === 'ship') C.update(dt, { flight: f, craft: this.ship, traffic: t, foes: this.foes, free, trigger: free && i.held('Mouse0', 'KeyZ'), missile: free && i.held('KeyR', 'Mouse2'), flare: i.pressed('KeyY', 'Mouse1'), polite: !!f.tail || f.auto || (!!this.radio.contact && this.radio.contact === C.foe), me: this.me });
+    if (this.mode === 'ship') C.update(dt, { flight: f, craft: this.ship, traffic: t, foes: this.foes, free, trigger: armed && i.held('Mouse0', 'KeyZ'), missile: armed && i.held('KeyR', 'Mouse2'), flare: armed && i.pressed('KeyY', 'Mouse1'), polite: !!f.tail || f.auto || (!!this.radio.contact && this.radio.contact === C.foe), me: this.me });
     else {
       if (big) C.sight(this.foes, c.ship!.pos, f1.set(0, 0, -1).applyQuaternion(this.camQuat), dt, this.mode === 'helm');
       C.fadeOut(dt);
@@ -3185,7 +3185,7 @@ export class Game {
       if (helm) h.setFlight(Math.abs(c.ship!.speed), null, Math.abs(c.throttle), c.throttle < 0);
       else h.setFlight(f.speed, f.attached ? alt : null, f.mode === 'pulse' ? 1 : f.throttle, hot);
       h.setJet(null);
-      h.setStick(this.input.stick.x, this.input.stick.y, f.mode === 'landed' && !helm ? 'none' : 'ship');
+      h.setStick(this.input.stick.x, this.input.stick.y, (f.mode === 'landed' && !helm) || this.wild.bare ? 'none' : 'ship');
       const p: [string, string][] = [];
       const dock = f.dockable(), holding = this.breach.contact, prey = !helm && !holding && f.mode === 'fly' ? this.boarding.near(f.pos) : null, wall = helm || prey ? null : holding ?? this.unwilling();
       h.setForce(holding ? this.breach.t : null, holding ? (this.breach.bitten ? 'Forcing the airlock' : 'Grapples away') : '');
@@ -3218,6 +3218,7 @@ export class Game {
         if (g && !holding && !c?.hostile) p.push(['G', `Hail ${g.contact ? 'the ' : ''}${g.name}`]);
       }
       if (f.mode === 'fly' && !f.auto) p.push(['N', 'Places']);
+      if (this.wild.bare && !helm) { const a = this.wild.act(); p.length = 0; if (a) p.push(['L', a.label]); }
       if (f.mode === 'fly' && !helm) { p.unshift(...this.wild.prompts()); for (const s of this.wild.sights()) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, css: s.css, kind: 'poi', edge: s.edge }); }
       const h0 = this.doom.here;
       if (h0 && f.mode === 'fly' && !this.saga.vault && !helm && h0.body.gap(f.pos) < 60e3) {
@@ -3262,6 +3263,7 @@ export class Game {
     for (const s of this.gifts.marks()) if (!marks.some((m) => m.pos.distanceToSquared(s.pos) < 1)) marks.push({ key: `ring${s.label}${Math.round(s.pos.x)}`, pos: s.pos, label: s.label, kind: 'poi', css: '#ff8fc8' });
     this.way.marks(marks);
     this.gunnery.quiet(marks, f1.copy(f.pos), f2.set(0, 0, -1).applyQuaternion(f.quat), this.mode === 'ship' && f.mode === 'fly');
+    if (this.wild.bare && this.mode === 'ship') { const s = new Set(this.wild.sights().map((q) => q.key)); marks.splice(0, marks.length, ...marks.filter((m) => s.has(m.key))); }
     h.setMarkers(marks, this.world.camera, this.camPos);
 
     const close = this.focus().distanceTo(b.pos) < d.radius * 3;
@@ -3371,7 +3373,7 @@ export class Game {
   /** Bars, sights and everyone with a gun out. */
   private showFight(marks: Marker[]) {
     const h = this.hud, C = this.combat, f = this.flight, c = this.command, helm = this.mode === 'helm', st = this.deals.stats, fit = this.deals.fitout;
-    const own = this.mode === 'ship' && f.mode !== 'landed' && !(f.berth && f.mode === 'landing'), foe0 = C.held ? C.foe : null;
+    const own = this.mode === 'ship' && f.mode !== 'landed' && !(f.berth && f.mode === 'landing') && !this.wild.bare, foe0 = C.held ? C.foe : null;
     if (helm) h.setGauges({ shield: c.flag!.shield, hull: c.flag!.hull, energy: c.moon && this.ruin.phase !== 'idle' ? this.ruin.full : c.lances, power: c.moon && this.ruin.phase !== 'idle' ? 'Dish' : 'Lances', missiles: null, note: c.moon ? this.gunNote() : c.loaded >= 1 ? `${c.salvo} missiles ready` : `Tubes loading, ${Math.round(c.loaded * 100)}%`, hot: C.threat < 20e3 || c.alert });
     else h.setGauges(own ? { shield: C.shield / st.shield, hull: fit.hull, energy: C.energy / st.energy, power: WEAPONS.find((w) => w.id === fit.weapon)!.tag, missiles: fit.missiles, rack: { most: st.missiles, print: C.print, flares: C.flares, flareMost: C.flareMost }, hot: !!foe0 || C.threat < 20e3 || C.quiet < 20 || C.energy < st.energy * 0.98 || fit.hull < 0.6 } : null);
     const A = this.armed, up = this.mode === 'foot' && A.drawn;

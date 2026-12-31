@@ -137,12 +137,12 @@ export class Airs {
         void main() {
           vec3 d = normalize(vV); float deep = fract(vI.w), thick = floor(vI.w) * 0.1, H = deep * vR * 0.5, Ro = vR * (1.0 + deep * 3.0), b = dot(vC, d), q = b * b - dot(vC, vC) + Ro * Ro; if (q <= 0.0) discard;
           q = sqrt(q); float t0 = max(b - q, 0.0), t1 = min(b + q, viewDepth(gl_FragCoord.xy / uRes) / max(-d.z, 0.05)); if (t1 <= t0) discard;
-          vec3 S = normalize(mat3(viewMatrix) * uS), L = vec3(0.0); float dt = (t1 - t0) / 7.0, t = t0 + dt * ign(gl_FragCoord.xy), beta = thick * 0.1 * sqrt(1.0 / H), tau = 0.0, fwd = max(dot(d, S), 0.0); fwd *= fwd; fwd *= fwd;
+          vec3 S = normalize(mat3(viewMatrix) * uS), L = vec3(0.0); float dt = (t1 - t0) / 7.0, t = t0 + dt * ign(gl_FragCoord.xy), beta = thick * 0.062 * sqrt(1.0 / H), here = smoothstep(vR * 1.5, vR * 1.05, length(vC)), tau = 0.0, fwd = max(dot(d, S), 0.0); fwd *= fwd; fwd *= fwd;
           for (int i = 0; i < 7; i++) {
             vec3 p = d * t - vC; float r = max(length(p), 0.01), mu = dot(p, S) / r, k = min(vR / r, 1.0), od = exp(-max(r - vR, 0.0) / H) * dt * beta, day = smoothstep(-0.3, 0.32, mu + 0.6 * sqrt(max(0.0, 1.0 - k * k)));
             L += exp(-tau) * od * day * mix(vec3(1.0, 0.42, 0.22) * (0.8 + 1.8 * fwd), vI.rgb, smoothstep(-0.12, 0.42, mu)) * (1.0 + 1.6 * fwd); tau += od; t += dt;
           }
-          gl_FragColor = vec4(L * uSun * 1.9, (1.0 - exp(-tau)) * 0.55);
+          gl_FragColor = vec4(L * uSun * mix(2.5, 1.2, here), (1.0 - exp(-tau)) * 0.55);
         }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; o.dispose();
   }

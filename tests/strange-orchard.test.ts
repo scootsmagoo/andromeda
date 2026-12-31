@@ -1,0 +1,3 @@
+import { it } from 'vitest';
+import { grow, HERE } from '../src/game/strange/orchard/skeleton';
+it('n', () => { const g = grow(); let r = g.next(); while (!r.done) r = g.next(); const T = r.value as any; const seg=[40,18,9,6,4]; const by=[0,0,0,0,0]; for (const l of T.limbs) by[l.depth]+=(l.pts.length-1)*seg[l.depth]*2; throw new Error(JSON.stringify([by, T.limbs.length, T.tufts.length, T.fruit.length, T.blooms.length, [100,200,420,700,1000,1500,2500].map(d=>[d,T.tufts.filter((t:any)=>t.p.distanceTo(HERE)<d).length,T.fruit.filter((t:any)=>t.p.distanceTo(HERE)<d).length, T.blooms.filter((t:any)=>t.p.distanceTo(HERE)<d).length]), T.tufts.slice(0,5).map((t:any)=>t.s)])); });

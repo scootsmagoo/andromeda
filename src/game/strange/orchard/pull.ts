@@ -13,7 +13,7 @@ export class Pull {
   /** What they are on, or falling to. */ cur: Body;
   /** Up, as the player has it. */ readonly up = v(0, 1, 0);
   /** What a jump would take them to, just now. */ aim: Body | null = null;
-  /** On the way across. */ arc: { path: Arc; to: Body; caught: boolean; end: V3 } | null = null;
+  /** On the way across. */ arc: { path: Arc; to: Body; caught: boolean; end: V3; upTo: V3; s: number } | null = null;
   g = 5.6; /** Where the feet last stood, from the middle of what they stood on. */ private foot = { on: null as Body | null, at: v() }; private air = 0; private turning = false; private level = 0; readonly was_ = v();
   /** Told when somebody sets off, lands on something new, or has to be fetched. */ on: (what: 'leap' | 'land' | 'caught', to: Body) => void = () => {};
   constructor(readonly bodies: readonly Body[], start: Body) { this.cur = start; }
@@ -38,7 +38,7 @@ export class Pull {
   /** Sets off for `to`, by way of nothing. */
   leap(w: Walker, to: Body, end?: V3, o: { caught?: boolean; via?: V3; pace?: number } = {}) {
     const e = end?.clone() ?? to.land(w.pos, v()); to.up(e, a); if (!o.caught && !end && to.solids.length) this.clear(to, e, a);
-    e.addScaledVector(a, 0.35); const path = new Arc(w.pos, this.up, e, a, o.pace, o.via); this.arc = { path, to, caught: !!o.caught, end: e.clone().sub(to.c) }; this.turning = true; w.grounded = false; this.on(o.caught ? 'caught' : 'leap', to);
+    e.addScaledVector(a, 0.35); const path = new Arc(w.pos, this.up, e, a, o.pace, o.via); this.arc = { path, to, caught: !!o.caught, end: e.clone().sub(to.c), upTo: a.clone(), s: 0 }; this.turning = true; w.grounded = false; this.on(o.caught ? 'caught' : 'leap', to);
   }
   /** Not on top of a tree. */
   private clear(to: Body, e: V3, u: V3) { for (let k = 0; k < 24; k++) { let bad = false; b.copy(e).sub(to.c).addScaledVector(u, 1); for (const s of to.solids) if (q.copy(b).distanceTo(s.a) < s.r + 0.9 || q.distanceTo(s.b) < s.r + 0.9) { bad = true; break; } if (!bad && (to.sea === -Infinity || to.floor(e) > to.sea || k > 14)) return; a.set(Math.sin(k * 2.4), Math.cos(k * 1.7), Math.sin(k * 3.1 + 1)).multiplyScalar(0.8 + k * 0.22); e.add(a); to.setHeight(e, 0); to.setHeight(e, Math.max(to.floor(e), to.sea)); to.up(e, u); } }
@@ -51,11 +51,11 @@ export class Pull {
       // Where it ends goes with the world it ends on.
       a.copy(A.end).add(A.to.c); A.path.at(1, q); if (a.distanceToSquared(q) > 1e-6) A.path.shift(a.sub(q));
       A.path.at(e, a); w.vel.copy(a.sub(w.pos).divideScalar(dt)); const l = w.vel.length(); if (l > 45) w.vel.multiplyScalar(45 / l); w.grounded = false; this.g = 0; this.air = 0;
-      A.to.up(w.pos, a); const an = this.up.angleTo(a), left = Math.max(0.08, (0.92 - t) * A.path.secs); if (t > 0.1) turnTo(this.up, a, Math.max(an * dt / left, dt * 0.4), F.copy(dir).negate());
+      const S = smoothstep(0, 0.97, t), an = this.up.angleTo(A.upTo); turnTo(this.up, A.upTo, (an * (S - A.s)) / Math.max(1e-3, 1 - A.s), F.copy(dir).negate()); A.s = S;
       if (t >= 1 || (t > 0.8 && A.to.height(w.pos) < A.to.floor(w.pos) + 0.35)) { this.arc = null; this.level = 0.9; w.vel.copy(this.up).multiplyScalar(-3); this.on('land', A.to); }
     } else {
       const c = this.cur, h = c.height(w.pos); this.g = c.g * Math.max(0.35, c.def.R / (c.def.R + Math.max(0, h)));
-      if (w.grounded || w.swimming) { this.air = 0; this.foot.on = c; this.foot.at.copy(w.pos).sub(c.c); if (free) this.look(w, dir); else this.aim = null; if (w.swimming && this.aim && jump) { w.pos.addScaledVector(this.up, 0.7); w.swimming = false; this.leap(w, this.aim); this.aim = null; } }
+      if (w.grounded || w.swimming) { this.air = 0; this.foot.on = c; this.foot.at.copy(w.pos).sub(c.c); if (free) this.look(w, dir); else this.aim = null; if (this.aim && jump) { if (w.swimming) { w.pos.addScaledVector(this.up, 0.7); w.swimming = false; } this.leap(w, this.aim); this.aim = null; } }
       else {
         this.air += dt;
         // They have just jumped, and they were looking at somewhere.

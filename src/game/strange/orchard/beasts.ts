@@ -105,10 +105,10 @@ export class Worm implements Quarry {
     const u = this.head.clone().normalize(), s = this.path.length, start = Math.min(s - 2, Math.ceil(this.d / 0.5)); this.path.length = this.ups.length = start + 1; const p = this.path[start]!.clone(), x = v(u.y, u.z, u.x).cross(u).normalize(), y = u.clone().cross(x); for (let i = 1; i < 170; i++) { const t = i / 170, a = i * 0.16, r = 5 * smoothstep(0, 0.2, t) * (1 - 0.4 * t); this.path.push(p.clone().addScaledVector(u, 3 * Math.min(1, t * 8) + i * 0.33).addScaledVector(x, Math.sin(a) * r).addScaledVector(y, (1 - Math.cos(a)) * r)); this.ups.push(u.clone()); } return true; }
   private blow(b: Blow) { if (this.gone) return; this.hurt += b.damage; if (this.hurt > 90 && this.limp <= 0) { this.limp = 5; this.hurt = 0; this.on('limp', b.at.clone()); } }
   /** `feet` from the middle of its world, or null. Returns false once it is quite gone. */
-  update(dt: number, feet: V3 | null): boolean {
+  update(dt: number, feet: V3 | null, held = false): boolean {
     if (this.gone) { this.gone += dt; this.d = Math.min(this.d + dt * 10, this.end); this.lay(); return this.gone < 7; }
     this.limp -= dt; this.bitten -= dt; if (this.sulk > 0) { this.sulk -= dt; if (this.sulk <= 0) { this.on('rumble', WORMHOLES[this.hole]!); } return true; }
-    const slow = this.limp > 0 ? 0 : this.d > this.end - 6 ? 1.15 : 1; this.d += dt * 5.6 * slow * lerp(1, 1.12, (3 - this.grip) / 2);
+    const slow = this.limp > 0 ? 0 : held ? 0.16 : this.d > this.end - 6 ? 1.15 : 1; this.d += dt * 5.6 * slow * lerp(1, 1.12, (3 - this.grip) / 2);
     if (this.d - this.long > this.end - 1) { this.path = []; this.ups = []; const from = this.hole; this.plan(from, feet ?? undefined); this.d = 0; this.sulk = 1.1; this.on('rumble', WORMHOLES[from]!); }
     this.lay(); if (feet && this.bitten <= 0 && this.limp <= 0) { this.at(this.d - 0.3, this.last, v()); if (this.last.distanceTo(feet) < 1.7) { this.bitten = 3; this.on('bite', this.last); } }
     return true;

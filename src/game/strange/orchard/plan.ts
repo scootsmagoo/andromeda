@@ -121,7 +121,7 @@ export class Within extends Body {
   up(p: V3, out: V3) { out.copy(this.c).sub(p); return out.lengthSq() < 1e-6 ? out.set(0, 1, 0) : out.normalize(); }
   setHeight(p: V3, h: number) { t0.copy(p).sub(this.c); if (t0.lengthSq() < 1e-8) t0.set(0, -1, 0); p.copy(this.c).add(t0.setLength(clamp(this.Ri - h, 0.01, this.Ri + 6))); }
   floor(p: V3) { t1.copy(p).sub(this.c).normalize(); const a = t1.angleTo(SPOT.hole); return a < HOLE - 0.04 ? -SHELL - 3 : within(t1); }
-  override gap(p: V3) { const d = p.distanceTo(this.c); return d < this.Ri ? this.Ri - d : Infinity; }
+  override gap(p: V3) { const d = p.distanceTo(this.c); return Math.abs(this.Ri - d); }
 }
 export const within = (u: V3) => 0.4 * N.get(u.x * 2.2 + 5, u.y * 2.2, u.z * 2.2) + 0.1 * N.get(u.x * 6, u.y * 6 + 3, u.z * 6) + 0.35 * near(u, SPOT.hole, HOLE, HOLE + 0.12);
 
@@ -136,7 +136,8 @@ export class Arc {
   private a: V3; private b: V3; private c: V3; private d: V3; readonly secs: number; t = 0;
   constructor(from: V3, upFrom: V3, to: V3, upTo: V3, pace = 15, via?: V3) {
     const l = from.distanceTo(to); this.a = from.clone(); this.d = to.clone(); this.b = from.clone().addScaledVector(upFrom, 2 + l * 0.36); this.c = to.clone().addScaledVector(upTo, 1.5 + l * 0.3); if (via) { this.b.copy(via); this.c.lerp(via, 0.5); }
-    this.secs = clamp(l / pace + 0.6, 1.3, 4.2);
+    // Long enough that the ground never swings round faster than a head would turn.
+    this.secs = clamp(Math.max(l / pace + 0.6, 0.75 + upFrom.angleTo(upTo) / 2), 1.4, 4.2);
   }
   shift(by: V3) { this.d.add(by); this.c.add(by); }
   at(t: number, out: V3) { t = saturate(t); const s = 1 - t; return out.set(0, 0, 0).addScaledVector(this.a, s * s * s).addScaledVector(this.b, 3 * s * s * t).addScaledVector(this.c, 3 * s * t * t).addScaledVector(this.d, t * t * t); }

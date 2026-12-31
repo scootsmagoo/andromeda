@@ -56,7 +56,7 @@ export class Kitchen extends RealmBase {
     this.cat.body.onStep = () => { const s = this.near(this.cat.body.pos, 22); this.sound.thud(0.16 * s.v, s.pan); if (this.mind.on === this.perch) this.c.shake(0.05 * s.v); };
     const L = (x: number, z: number, y0: number, y1: number, o: Partial<Solid>) => this.loose.add({ x: x * CM, z: z * CM, y0: y0 * CM, y1: y1 * CM, ...o }, true); this.salt = L(AT.salt.x - 4.4, AT.salt.z, 80.4, 87.4, { r: 2 * CM }); this.wool = L(AT.wool.x, AT.wool.z, 75, 82, { r: 3.6 * CM }); this.reel = L(AT.reel.x, AT.reel.z, 90, 94.2, { w: 2.5 * CM, l: 2 * CM, c: 1, s: 0 }); this.box = L(AT.biscuits.x, AT.biscuits.z, 150, 170, { w: 7 * CM, l: 3.5 * CM, c: 1, s: 0 });
     L(14.9, AT.spoon.z, 75, 75.75, { r: 2 * CM, thin: true, tag: 'spoon' }); yield; this.restore(); this.built = true;
-    if (!this.has('over')) { const q = yield* Ida.make(); this.ida = this.keep(new Ida(this.look, this.lampEye, q, this.room)); this.ida.show(false); }
+    if (!this.has('over')) { const q = yield* Ida.make(); this.ida = this.keep(new Ida(this.look, this.lampEye, q, this.room)); this.room.add(this.ida.group); this.ida.show(false); }
   }
   /** Everything as the save says it was left. */
   private restore() {

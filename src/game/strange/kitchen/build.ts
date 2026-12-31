@@ -1,6 +1,6 @@
 import { hash32, Rng } from '../../../core/rng';
 import { hex, type Rgb } from '../../../core/math';
-import { Kit } from './kit3';
+import { CM, Kit } from './kit3';
 import { PAGE, TEAR, tearAt } from './pen';
 
 /** Where everything is. Centimetres: x along the table, y up from the floor, z towards whoever sits down to write. The wall with the window is at -180. */
@@ -101,7 +101,7 @@ export function* kitchen(k: Kit, o: Extras = {}): Generator<void, void> {
   // ---- Under the window: cupboards, a worktop with a sink let into it, and the cooker
   const top = (x0: number, x1: number, z0: number, z1: number) => { for (let z = z0, n = 0; z < z1 - 0.1; n++) { const w = Math.min(16, z1 - z); k.mat('wood', C.pine, r.next()).box((x0 + x1) / 2, 86, z + w / 2, x1 - x0, 4, w - 0.12, 0.35); z += w; } k.hard((x0 + x1) / 2, 86, (z0 + z1) / 2, x1 - x0, 4, z1 - z0, { tag: 'counter' }); };
   top(-210, AT.cooker.x - 28, Q.z0, Q.z1); top(AT.cooker.x + 28, S.x0, Q.z0, Q.z1); top(S.x1, Q.x1, Q.z0, Q.z1); top(S.x0, S.x1, S.z1, Q.z1); top(S.x0, S.x1, Q.z0, S.z0);
-  k.mat('paint', C.black, 0.9); k.box(-175, 0, -149, 70, 8, 54); k.box(24, 0, -149, 216, 8, 54); k.mat('paint', C.duck, 0.3); k.box(-175, 8, -149, 70, 78, 58); k.box(24, 8, -128, 216, 78, 16); k.box(24, 8, -170, 216, 50, 20);
+  k.mat('paint', C.black, 0.9); k.box(-175, 0, -149, 70, 8, 54); k.box(24, 0, -149, 216, 8, 54); k.mat('paint', C.duck, 0.3); k.box(-175, 8, -149, 70, 78, 58); k.box(24, 8, -122.6, 216, 78, 5.4); k.box(24, 8, -170, 216, 50, 20);
   k.hard(-175, 0, -149, 70, 86, 58); k.hard(24, 0, -149, 216, 72, 58); k.hard(-52, 72, -149, 64, 14, 58); k.hard(84, 72, -149, 96, 14, 58);
   for (const [x, w] of [[-193, 32], [-158, 32], [-66, 34], [-30, 34], [8, 36], [46, 36], [84, 36], [118, 26]] as const) { k.mat('paint', C.duck, 0.3); k.box(x, 12, -119.2, w, 52, 2.2, 0.9); k.mat('paint', [C.duck[0] * 0.8, C.duck[1] * 0.8, C.duck[2] * 0.8], 0.3); k.box(x, 17, -118.2, w - 9, 42, 1.4, 0.6); k.mat('paint', C.duck, 0.3); k.box(x, 67, -119.2, w, 16, 2.2, 0.9); k.mat('metal', C.brass, 0.4); k.ball(x + w / 2 - 4, 40, -116, 1.6); k.ball(x, 75, -116, 1.6); }
   yield;
@@ -140,6 +140,8 @@ export function* kitchen(k: Kit, o: Extras = {}): Generator<void, void> {
   yield;
   // Cook books: a stair for anybody who is short of one.
   for (let i = 0; i < 8; i++) { const w = 32 - i * 3.4, x = 62 + w / 2, y = 90 + i * 1.95, col = [C.red, C.blue, C.cream, C.green, hex('#c98a2c'), hex('#5a3a52'), C.duck, hex('#8a2f22')][i]!; k.mat('cloth', col, 0); k.box(x, y, -162, w, 0.22, 17 - (i % 3), 0.08); k.box(x, y + 1.72, -162, w, 0.22, 17 - (i % 3), 0.08); k.box(x - w / 2 + 0.2, y, -162, 0.4, 1.94, 17 - (i % 3), 0.15); k.mat('paper', hex('#d9ccaa')); k.box(x + 0.1, y + 0.2, -162, w - 0.7, 1.54, 16.2 - (i % 3), 0); k.hard(x, y, -162, w, 1.95, 17 - (i % 3), { tag: 'books' }); }
+  // A ruler leant up them, which somebody finds easier.
+  { const a = Math.atan2(15.9, 27.6), n = 31.8; k.at(97.8, 90.05, -157.6, () => { k.mat('wood', hex('#dcb878'), 0.3); k.box(-n / 2, -0.1, 0, n, 0.32, 3, 0.08); k.mat('paint', C.black, 0.9); for (let i = 0; i < 61; i++) k.box(-1 - i * 0.5, 0.215, 1.45 - (i % 10 ? i % 2 ? 0.2 : 0.3 : 0.45), 0.05, 0.02, i % 10 ? i % 2 ? 0.4 : 0.6 : 0.9, 0); }, 0, 0, -a); const t = k.hard(84, 90, -157.6, 27.8, 16, 3, { tag: 'ruler', thin: true }); if (t) t.top = (x) => (90.25 + Math.max(0, Math.min(15.9, (97.8 - x / CM) * 0.576))) * CM; }
   // Toaster. Two slots, and somebody has left it switched on at the wall.
   k.at(AT.toaster.x, 90, AT.toaster.z, () => {
     k.mat('metal', C.steel, 0.05); for (const [z, l] of [[-6.6, 4.4], [0, 2.8], [6.6, 4.4]] as const) k.box(0, 1.2, z, 26, 16.8, l, 1.1); k.box(-12, 1.2, 0, 2.6, 16.8, 13, 1.1); k.box(12, 1.2, 0, 2.6, 16.8, 13, 1.1); k.mat('paint', C.black, 0.4); k.box(0, 0, 0, 27, 1.6, 18, 0.6); k.box(-13.4, 5, 0, 1, 9, 2, 0.3);

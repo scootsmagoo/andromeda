@@ -17,8 +17,9 @@ export class Solids {
   /** How high a step feet will take without being asked, and how tall whoever is taking it is. */
   constructor(readonly step = 0.78, readonly tall = 1.75) {}
   private key(i: number, j: number) { return (i + 512) * 1024 + j + 512; }
-  add(s: Solid): Solid {
-    this.all.push(s); const R = s.r ?? Math.hypot(s.w!, s.l!), a = Math.floor((s.x - R) / CELL), b = Math.floor((s.x + R) / CELL), c = Math.floor((s.z - R) / CELL), d = Math.floor((s.z + R) / CELL);
+  /** `loose` for what gets moved about: it is looked at wherever it is. */
+  add(s: Solid, loose = false): Solid {
+    this.all.push(s); if (loose) { this.big.push(s); return s; } const R = s.r ?? Math.hypot(s.w!, s.l!), a = Math.floor((s.x - R) / CELL), b = Math.floor((s.x + R) / CELL), c = Math.floor((s.z - R) / CELL), d = Math.floor((s.z + R) / CELL);
     if ((b - a + 1) * (d - c + 1) > 40) this.big.push(s);
     else for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const k = this.key(i, j), l = this.map.get(k); if (l) l.push(s); else this.map.set(k, [s]); }
     return s;

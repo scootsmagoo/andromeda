@@ -1,5 +1,5 @@
 /* What a driver needs to know, and only while there is a race. Same hand as the rest of what is written on the world. */
-.hud.racing > :is(.hud-toasts, .hud-purse, .hud-place, .hud-gauges, .hud-strip, .hud-foe, .hud-line, .hud-bark, .hud-cross, .hud-read, .hud-hint,   .hud-banner, .mini, .compass, .hud-flight, .mark, .hud-stick, .hud-prompt) { display: none !important; }
+.hud.racing > :is(.hud-toasts, .hud-purse, .hud-place, .hud-gauges, .hud-strip, .hud-foe, .hud-line, .hud-bark, .hud-cross, .hud-read, .hud-hint,   .hud-banner, .mini, .compass, .hud-flight, .hud-sight, .mark, .hud-stick, .hud-prompt) { display: none !important; }
 /* The first look round has the one prompt that matters. */
 .hud.racing.told > .hud-prompt { display: flex !important; }
 .hud.racing .mark { display: none !important; }
@@ -38,3 +38,4 @@
 @media (max-width: 1240px) { .px-map { width: 150px; height: 150px; } .px-say { width: 300px; bottom: 150px; } .px-say p { font-size: 16px; } .px-say canvas { width: 70px; height: 70px; } .px-place > b { font-size: 70px; } .px-list { top: 104px; } }
 @media (max-height: 640px) { .px-list { display: none; } .px-big { font-size: 100px; } }
 @media (max-height: 760px) { .hud.talking .px-card canvas, .hud.talking .px-card tr:nth-child(n+5):not(.me) { display: none; } }
+.hud:not(.racing) .px-say { bottom: 118px; }

@@ -21,7 +21,7 @@ class Nitro implements GearWork {
   }
   step(dt: number, c: GearCtx) {
     this.t += dt; flash.t = Math.max(0, SECS - this.t); const f = c.flight, on = this.t < SECS && c.flying && f.mode === 'fly'; this.k += ((on ? 1 : 0) - this.k) * damp(on ? 14 : 5, dt); this.way.set(0, 0, 1).applyQuaternion(f.quat);
-    this.u.uT.value = this.t; this.u.uK.value = this.k * (0.92 + 0.08 * Math.sin(this.t * 70)); this.u.uL.value = LONG * Math.max(0.02, this.k);  if (on) { f.shake = Math.max(f.shake, 0.5); f.boost = 1; }
+    this.u.uT.value = this.t; this.u.uK.value = this.k * (0.92 + 0.08 * Math.sin(this.t * 70)); this.u.uL.value = LONG * Math.max(0.02, this.k);  this.hang.quaternion.copy(f.quat); if (on) { f.shake = Math.max(f.shake, 0.5); f.boost = 1; }
     // Whoever was behind is not any more.
     if (on) for (const e of c.foes) { if (e.hull <= 0) continue; a.copy(e.pos).sub(f.pos); const z = a.dot(this.way); if (z < 0 || z > LONG) continue; const r = Math.sqrt(Math.max(0, a.lengthSq() - z * z)); if (r > 46 + z * 0.14 + e.radius) continue; const w = (this.burnt.get(e.id) ?? 0) + dt; if (w < 0.2) this.burnt.set(e.id, w); else { this.burnt.set(e.id, 0); c.harm(e, 70, b.copy(e.pos).addScaledVector(this.way, -e.radius * 0.5).clone()); } }
     return this.t < SECS + 0.9 && f.mode === 'fly';

@@ -65,6 +65,7 @@ export class RaceHud {
     this.clear(); const t = el('table', '', el('tbody', '', ...rows.map((r) => el('tr', r.me ? 'me' : '', el('td', '', r.place), el('td', '', r.name, r.note ? el('small', '', r.note) : null), el('td', '', r.time), el('td', '', r.pay))))); let c: HTMLCanvasElement | null = null;
     if (photo) { c = document.createElement('canvas'); c.width = 1140; c.height = 200; finish(c, photo); } this.card = el('div', 'px-card', el('h2', '', title), el('p', '', sub), c, t); this.root.append(this.card); this.told(true);
   }
+  get shown() { return !!this.card; }
   clear() { this.card?.remove(); this.card = null; this.told(false); }
   dispose() { this.show(false); this.root.remove(); this.talkBox.remove(); }
 }

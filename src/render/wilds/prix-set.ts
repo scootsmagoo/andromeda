@@ -108,7 +108,7 @@ export class Scenery {
         k.mat(SLATE, K.windows, 6 + (i % 3)); for (let r = 0; r < hi; r += 2) { const a = p[r]!, b = p[Math.min(hi, r + 2)]!, out = 26, P1 = [a[0] - a[2] * out, a[1] - a[3] * out], P2 = [b[0] - b[2] * out, b[1] - b[3] * out]; if (!flip) k.quad(at(A, P1[0]!, P1[1]!), at(B, P1[0]!, P1[1]!), at(B, P2[0]!, P2[1]!), at(A, P2[0]!, P2[1]!)); else k.quad(at(B, P1[0]!, P1[1]!), at(A, P1[0]!, P1[1]!), at(A, P2[0]!, P2[1]!), at(B, P2[0]!, P2[1]!)); }
         if (i % 4 === 0) { const top = p[hi]!, q = at(A, top[0] - top[2] * 12, top[1] - top[3] * 12), up = at(A, top[0] - top[2] * 12, top[1] - top[3] * 12 + 70); k.mat(PALE, K.metal, 2).rod(q, up, 2.6, 6); this.lamps.push({ p: new THREE.Vector3(...up), s: 26, c: [3, 2.8, 2.4], b: 0 }); }
       }
-      if (i % 10 === 9 || i === m - 1) { yield* this.shut(k, this.mat, sa - 200, [0.9, 0.82, 0.72], 0.8); k = new Kit(); }
+      if (i % 10 === 9 || i === m - 1) { yield* this.shut(k, this.mat, sa - 200, [0.9, 0.82, 0.72], 1.5); k = new Kit(); }
     }
     if (whole) { const h = new Kit(); for (const s of [s0 - 8, s1 + 8]) { h.mat(PALE, K.hull, 3); this.hoop(h, s, 232, 44, 26, 40, lift); h.glow(L.a, 6); this.hoop(h, s + (s < s1 ? -14 : 14), 236, 8, 3, 40, lift); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; this.lamp(s, Math.cos(a) * 262, lift + Math.sin(a) * 262, 20, [L.b[0] * 4, L.b[1] * 4, L.b[2] * 4], 2 + i / 16); } } yield* this.shut(h, this.mat, s0, L.a); }
   }

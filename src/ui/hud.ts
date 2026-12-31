@@ -79,6 +79,7 @@ export class Hud {
   private stripL = el('ol');
   private strip = el('div', 'hud-strip', el('div', '', this.stripT, this.stripW), this.stripP, this.stripL);
   private stripKey = '';
+  private sighting = false;
   private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement; icon?: BlipKind }>();
   private layer = el('div');
   private bannerTimer = 0;
@@ -203,6 +204,7 @@ export class Hud {
   setCross(c: { px: number; scoped: boolean; over: 'foe' | 'other' | null; hit: number; kind: 'shield' | 'body' | 'head' | 'wall'; down: boolean; foe: { shield: number; hull: number } | null } | null) {
     const X = this.cross, S = X.style;
     S.display = c ? '' : 'none';
+    this.sighting = !!c;
     if (!c) return;
     S.setProperty('--r', `${Math.max(3, Math.min(120, c.px)).toFixed(1)}px`);
     S.setProperty('--hit', c.hit.toFixed(2));
@@ -349,6 +351,8 @@ export class Hud {
       }
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       e.label.style.display = clash ? 'none' : '';
+      // With a weapon up, nothing written stands in the way of the crosshair.
+      e.root.classList.toggle('aside', this.sighting && m.kind !== 'foe' && Math.abs(py - innerHeight / 2) < 48 && px > innerWidth / 2 - 190 && px < innerWidth / 2 + 60);
       if (!clash) used.push([px, py]);
       setText(e.name, m.label);
       setText(e.sub, m.sub ?? fmtDist(d));

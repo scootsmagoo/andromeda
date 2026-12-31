@@ -43,6 +43,8 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .mark span { position: absolute; left: 14px; top: -10px; }
 .mark span small { display: block; font-size: 14px; color: var(--dim); }
 .mark.moon { opacity: 0.8; }
+.mark { transition: opacity 0.15s; }
+.mark.aside { opacity: 0.18 !important; }
 .mark.target { color: var(--gold); }
 .mark.target::before { width: 24px; height: 24px; left: -12px; top: -12px; border-width: 2px; }
 .mark.target span { left: 20px; font-weight: 600; }

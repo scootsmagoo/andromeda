@@ -82,7 +82,7 @@ export class Nest {
     this.stance(); for (const m of this.arms) if (m.out > 0.02) m.step(dt, time);
     for (let i = this.drifts.length - 1; i >= 0; i--) { const o = this.drifts[i]!; o.t += dt; o.w.pos.addScaledVector(o.vel, dt); if (o.spin) o.w.quat.premultiply(q0.setFromAxisAngle(o.axis, o.spin * dt)); if (o.step && !o.step(dt, o)) this.drifts.splice(i, 1); }
     this.beast.group.visible = this.here; this.beast.group.position.copy(this.at); this.beast.group.quaternion.copy(this.quat); this.beast.update(); this.small.group.visible = this.baby; this.small.group.position.copy(this.babyAt); this.small.group.quaternion.copy(this.babyQuat); this.small.update();
-    for (let i = 0; i < this.arms.length; i++) { const m = this.arms[i]!, on = m.out > 0.02 && (i >= CROWN || this.here) && (i < CROWN + ROVERS || this.baby); for (let j = 0; j < JOINTS; j++) { const o = j * 3; this.skins.set(i, j, m.p[o]!, m.p[o + 1]!, m.p[o + 2]!, on ? m.r[j]! : 0, m.up[o]!, m.up[o + 1]!, m.up[o + 2]!, ALONG[j]! * m.L * (m.L < 1000 ? 4 : 1)); } this.skins.mood(i, m.anger, m.pale, m.joy, m.hurt, m.glow); } this.skins.send();
+    for (let i = 0; i < this.arms.length; i++) { const m = this.arms[i]!, on = m.out > 0.02 && (i >= CROWN || this.here) && (i < CROWN + ROVERS || this.baby); for (let j = 0; j < JOINTS; j++) { const o = j * 3; this.skins.set(i, j, m.p[o]!, m.p[o + 1]!, m.p[o + 2]!, on ? m.r[j]! : 0, m.up[o]!, m.up[o + 1]!, m.up[o + 2]!, ALONG[j]! * m.L); } this.skins.mood(i, m.anger, m.pale, m.joy, m.hurt, m.glow, m.L < 1000 ? 6 : 1); } this.skins.send();
     this.wrecks.update(G.uCamN.value, time); this.shine(time);
   }
   private shine(time: number) {
@@ -91,7 +91,7 @@ export class Nest {
     // Cabin lights that somebody forgot, or did not.
     for (const w of this.plan.wrecks) if (w.lit > 0.12 && !w.gone) { const f = w.lit > 0.9 ? 1 : Math.sin(time * (3 + 7 * w.seed) + w.seed * 60) + Math.sin(time * 1.7 * (1 + w.seed) + w.seed * 9) > -0.5 ? 1 : 0.08; a.set(0, SIZE[w.kind][1] * w.s * 0.7, -SIZE[w.kind][0] * w.s * 0.62).applyQuaternion(w.quat).add(w.pos); L.add(a, 26 + 26 * w.lit, 1.5 * f, 1.2 * f, 0.75 * f); if (w.lit > 0.9) { a.set(0, 0, SIZE[w.kind][0] * w.s * 1.02).applyQuaternion(w.quat).add(w.pos); L.add(a, 90, 1.1, 1.9, 3.2); } }
     if (this.eggOn) L.add(this.eggAt, 1500 + 900 * this.egg.u.uHeat.value, 0.36 * (0.3 + this.egg.u.uHeat.value), 0.15 * (0.3 + this.egg.u.uHeat.value), 0.05);
-    if (this.here) for (const e of this.beast.eyes) if (e.u.uLid.value < 0.5) { this.fromHead(a.copy(e.at).addScaledVector(b.copy(e.at).setY(0).normalize(), 210), c0); const k = 0.16 * (1 - e.u.uLid.value * 2) * (1 - e.u.uEyeHurt.value); L.add(c0, 520, e.u.uIris.value.r * k, e.u.uIris.value.g * k, e.u.uIris.value.b * k); }
+    if (this.here) for (const e of this.beast.eyes) if (e.u.uLid.value < 0.5) { this.fromHead(a.copy(e.at).addScaledVector(b.set(0, 0, 1).applyQuaternion(e.mesh.quaternion), 230), c0); const k = 0.16 * (1 - e.u.uLid.value * 2) * (1 - e.u.uEyeHurt.value); L.add(c0, 520, e.u.uIris.value.r * k, e.u.uIris.value.g * k, e.u.uIris.value.b * k); }
     for (const g of this.extra) L.add(g.p, g.size, g.r, g.g, g.b); L.end();
   }
   /** Lights anybody else wants, until they take them away again. */ readonly extra: { p: V3; size: number; r: number; g: number; b: number }[] = [];

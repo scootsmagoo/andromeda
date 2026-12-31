@@ -65,7 +65,7 @@ class Work implements GearWork {
   private draw(dt: number) {
     const w = this.c.world, A = this.arm, G = this.gloom, R = this.rift, open = smoothstep(0, 0.6, this.t) * (this.phase === 'go' ? 1 - smoothstep(1.1, 1.75, this.pt) : 1); G.uT.value = R.u.uT.value = (this.c.time % 3600) + 0; G.uCamN.value.copy(w.camPos).sub(this.home); G.uSunN.value.copy(w.nearest.sunDir);
     R.u.uOpen.value = open; R.mesh.position.copy(A.root); R.mesh.scale.setScalar(175); R.mesh.quaternion.setFromUnitVectors(a.set(0, 0, 1), A.dir); if (A.out > 0.05) A.step(dt, this.t);
-    const on = A.out > 0.05; for (let j = 0; j < JOINTS; j++) { const o = j * 3; this.skin.set(0, j, A.p[o]!, A.p[o + 1]!, A.p[o + 2]!, on ? A.r[j]! : 0, A.up[o]!, A.up[o + 1]!, A.up[o + 2]!, ALONG[j]! * LONG * 2.4); } this.skin.mood(0, A.anger, 0, 0, A.hurt, A.glow); this.skin.send(); this.skin.mesh.visible = this.skin.cups!.visible = on; this.root.updateMatrixWorld();
+    const on = A.out > 0.05; for (let j = 0; j < JOINTS; j++) { const o = j * 3; this.skin.set(0, j, A.p[o]!, A.p[o + 1]!, A.p[o + 2]!, on ? A.r[j]! : 0, A.up[o]!, A.up[o + 1]!, A.up[o + 2]!, ALONG[j]! * LONG); } this.skin.mood(0, A.anger, 0, 0, A.hurt, A.glow, 2.6); this.skin.send(); this.skin.mesh.visible = this.skin.cups!.visible = on; this.root.updateMatrixWorld();
   }
   left() { return Math.max(0, 1 - this.t / 7.5); }
   end() { this.letGo(); this.root.removeFromParent(); this.rift.dispose(); this.skin.dispose(); setTimeout(() => this.voice.dispose(), 2500); }

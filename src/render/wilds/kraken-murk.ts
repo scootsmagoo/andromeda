@@ -31,7 +31,8 @@ export class Murk {
             float shell = smoothstep(${(R * 0.96).toFixed(1)}, 13500.0, r), k = shell * (0.3 + 0.7 * smoothstep(4500.0, 9500.0, r)) * uWound * smoothstep(0.22, 0.62, n.r * 0.65 + m.r * 0.35) * 2.0, ink = uInkK * smoothstep(1.0, 0.45, distance(p, uInk.xyz) / uInk.w + (m.r - 0.5) * 0.9);
             float a = 1.0 - exp(-(k / 7800.0 + ink / 260.0) * w); if (a < 1e-4) continue;
             float g = (r - uWave.x) / 1500.0; vec3 c = uTint * (0.028 + 0.05 * n.g) + uSunE * nestSun(p) * hg * 0.026 + uWarm * 0.075 / (1.0 + r * r / 1.1e7) + glad(r / 9000.0) * uWave.y * exp(-g * g) * 1.4 + uFlashC * 0.05 / (1.0 + dot(p - uFlashP.xyz, p - uFlashP.xyz) / (uFlashP.w * uFlashP.w * 2.0));
-            c = mix(c, vec3(0.004, 0.003, 0.008), clamp(ink * 1.4 / (ink + k + 1e-4), 0.0, 1.0)); sum += c * a * T; T *= 1.0 - a; if (T < 0.02) break;
+            // Ink: black at heart, violet where it thins, with sparks in it.
+            c = mix(c, mix(vec3(0.1, 0.035, 0.24) + vec3(0.5, 0.3, 1.0) * 0.5 * smoothstep(0.62, 0.8, m.g), vec3(0.003, 0.002, 0.007), smoothstep(0.25, 0.85, ink)), clamp(ink * 1.6 / (ink + k + 1e-4), 0.0, 1.0)); sum += c * a * T; T *= 1.0 - a; if (T < 0.02) break;
           }
           gl_FragColor = vec4(max(sum, vec3(0.0)), clamp(1.0 - T, 0.0, 1.0));
         }`,

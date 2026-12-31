@@ -10,10 +10,10 @@ import { BUMP, CUTTLE, belong, type Gloom } from './kraken-skin';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Where the eyes sit, how big they are, and which way each looks when it looks at nothing. */
-export const EYE = { r: 235, at: (s: number) => V(s * 575, 190, 420), out: (s: number) => V(s * 0.66, 0.1, 0.74).normalize() } as const;
+export const EYE = { r: 235, at: (s: number) => V(s * 385, 575, 690), out: (s: number) => V(s * 0.3, 0.26, 0.92).normalize() } as const;
 export const CROWN = 8, EGG = 300;
-/** Where arm `i` grows, and which way it sets off. */
-export const socket = (i: number, at: V3, dir: V3) => { const a = ((i + 0.5) / CROWN) * TAU; at.set(Math.cos(a) * 400, Math.sin(a) * 380, 820); return dir.set(Math.cos(a) * 0.75, Math.sin(a) * 0.72, 0.7).normalize(); };
+/** Where arm `i` grows, and which way it sets off. None of them in front of its eyes. */
+export const socket = (i: number, at: V3, dir: V3) => { const a = (0.25 + 0.152 + (0.696 * i) / (CROWN - 1)) * TAU; at.set(Math.cos(a) * 400, Math.sin(a) * 380, 820); return dir.set(Math.cos(a) * 0.75, Math.sin(a) * 0.72, 0.7).normalize(); };
 
 /** Slices from inside the mouth, out over the face and back to the end: where, half width, half height, how far up. */
 const CUT: readonly (readonly [z: number, w: number, h: number, y: number])[] = [[620, 60, 60, 0], [760, 170, 165, 0], [930, 265, 255, 0], [1010, 370, 355, 0], [960, 500, 470, 0], [800, 620, 560, 5], [520, 700, 590, 20], [200, 650, 545, 30], [-120, 560, 500, 40], [-380, 600, 545, 60], [-800, 850, 780, 110], [-1350, 985, 905, 165], [-1850, 940, 860, 190], [-2300, 730, 660, 195], [-2650, 430, 380, 185], [-2850, 190, 165, 170], [-2930, 12, 12, 160]];
@@ -25,7 +25,7 @@ function shape(fine: number): THREE.BufferGeometry {
     for (let i = 0; i <= W; i++) {
       const a = (i / W) * TAU, c = Math.cos(a), s = Math.sin(a); let x0 = c * w, y0 = y + s * h * (s < 0 ? 0.86 : 1);
       // Hoods over the eyes, a crease behind them, and folds down the back.
-      if (f > 4) for (const e of [-1, 1]) { const d = Math.hypot(x0 - e * 560, y0 - 205, z - 330), k = Math.exp(-((d / 330) ** 2)) * 120; x0 += e * k * 0.8; y0 += k * 0.35; }
+      if (f > 4) for (const e of [-1, 1]) { const d = Math.hypot(x0 - e * 385, y0 - 600, z - 500), k = Math.exp(-((d / 270) ** 2)) * 190; x0 += e * k * 0.35; y0 += k; }
       const fold = f > 9 ? Math.sin(a * 9 + z * 0.0012) * 16 * smoothstep(9, 11, f) * smoothstep(16, 13, f) : 0; P.push(x0 + c * fold, y0 + s * fold, z); F.push(0, smoothstep(9, 11, f) * smoothstep(16, 14, f), f < 3 ? 1 - f / 3 : 0);
     }
   }

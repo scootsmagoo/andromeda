@@ -248,7 +248,7 @@ class Tangle implements Wonder {
     if (this.film) { f.vel.multiplyScalar(Math.exp(-1.6 * dt)); f.pos.addScaledVector(f.vel, dt); f.throttle = Math.min(f.throttle, 0.2); return true; }
     const g = this.grip; if (!g) return false;
     // Rolling works. Rolling the other way straight after works better.
-    if (inp.roll) { g.shake += dt * 0.2; if (g.was && Math.sign(inp.roll) !== g.was) g.shake += 0.09; g.was = Math.sign(inp.roll); } if (inp.boost) g.shake += dt * 0.2; g.shake = Math.max(0, g.shake - dt * 0.03); if (inp.roll && inp.boost && Math.random() < dt * 5) this.c.shake(0.15);
+    if (inp.roll) { g.shake += dt * 0.14; if (g.was && Math.sign(inp.roll) !== g.was) g.shake += 0.08; g.was = Math.sign(inp.roll); } if (inp.boost) g.shake += dt * 0.13; g.shake = Math.max(0, g.shake - dt * 0.03); if (inp.roll && inp.boost && Math.random() < dt * 5) this.c.shake(0.15);
     a.copy(this.n.at).sub(this.ship); const l = a.length(); a.multiplyScalar(1 / Math.max(l, 1)); f.vel.lerp(a.multiplyScalar(l > 1900 ? 230 : 0), damp(1.5, dt)); f.pos.addScaledVector(f.vel, dt); b.set(Math.sin(this.c.time * 3.1), Math.sin(this.c.time * 4.3), Math.sin(this.c.time * 3.7)).multiplyScalar(14 * (1 + g.shake)); f.pos.addScaledVector(b, dt); const w = 0.5; f.quat.multiply(q0.setFromAxisAngle(b.set(0, 0, 1), inp.roll * 2.6 * dt)).multiply(q0.setFromAxisAngle(b.set(1, 0, 0), -inp.y * w * dt)).multiply(q0.setFromAxisAngle(b.set(0, 1, 0), -inp.x * w * dt)).normalize(); f.throttle = 0.6; return true;
   }
   push(p: V3, _v: V3, o: V3): V3 { if (this.suck > 0.02 && !this.grip) { this.n.fromHead(a.set(0, 0, 1200), b); a.copy(b).sub(p).add(this.c.at); const l = Math.max(a.length(), 200); if (l < 7000) o.addScaledVector(a, (this.suck * 520 * smoothstep(7000, 2500, l)) / l); } return o; }
@@ -324,7 +324,7 @@ class Tangle implements Wonder {
 
   // ------------------------------------------------------------ how it ends
 
-  private beatenOff() { this.stage = 'end'; this.letGo(false); if (this.flung) this.flung = null; for (const m of this.minds) { m.arm.coil = null; m.doing = 'rest'; m.foe.hull = Math.max(m.foe.hull, 1); } this.blowing = null; this.film = { kind: 'force', t: 0, secs: 15 }; this.voice.roar(1.2); this.c.shake(1.5); if (this.tow) { this.tow.state = 'hot'; this.tow = null; } }
+  private beatenOff() { this.stage = 'end'; this.letGo(false); if (this.flung) this.flung = null; for (const m of this.minds) { m.arm.coil = null; m.prey = null; m.doing = this.minds.indexOf(m) < CROWN ? 'rest' : 'gone'; m.t = 0; m.foe.hull = Math.max(m.foe.hull, 1); } this.blowing = null; this.film = { kind: 'force', t: 0, secs: 15 }; this.voice.roar(1.2); this.c.shake(1.5); if (this.tow) { this.tow.state = 'hot'; this.tow = null; } }
   private skip() { const i = this.c.input; const y = i.pressed('Space', 'Enter'); if (y) i.eat('Space', 'Enter'); return y; }
   private roll(dt: number) {
     const F = this.film!, n = this.n, c = this.c, t0 = F.t; F.t += dt; const t = F.t, past = (s: number) => t0 < s && t >= s; if (!this.hurry && t > 0.8 && this.skip()) { this.hurry = true; while (this.film) this.roll(0.1); this.hurry = false; return; }
@@ -369,10 +369,13 @@ class Tangle implements Wonder {
   }
   private racing(dt: number) {
     const R = this.race!, c = this.c; R.t += dt; const g = R.gates[R.i]; for (let i = 0; i < 3; i++) { const m = this.minds[CROWN + i]!, k = R.i + ((i - (R.i % 3) + 3) % 3), G = R.gates[k]; m.arm.ease(dt, { joy: 1, glow: k === R.i ? 0.6 : 0 }); if (!G) { m.arm.out = Math.max(0, m.arm.out - dt); continue; } if (m.t !== k) { m.t = k; m.arm.root.copy(G.from); m.arm.dir.copy(G.p).sub(G.from).normalize(); m.arm.out = 0.3; m.arm.lay(); } m.arm.out = Math.min(1, m.arm.out + dt * 2); const C = m.coil; C.at.copy(G.p); C.axis.copy(G.n); C.r = 235; C.joints = 24; C.pitch = 4; m.arm.coil = C; m.arm.pull = 34; m.arm.snake = 0.4; }
-    if (!g) return; a.copy(this.ship).sub(g.p); const along = a.dot(g.n), off = a.addScaledVector(g.n, -along).length(); if (along > 0 && off < 1500) { if (off < 260) { this.voice.gate(R.i); c.shake(0.2); c.audio.whoosh(0.7); } else { R.miss++; c.combat.say('Missed one', 'Two seconds added.', 'bad'); this.c.audio.deny(); } R.i++; }
+    if (!g) return; if (this.lamps !== R.i) this.light(R.gates, R.i); a.copy(this.ship).sub(g.p); const along = a.dot(g.n), off = a.addScaledVector(g.n, -along).length(); if (along > 0 && off < 1500) { if (off < 260) { this.voice.gate(R.i); c.shake(0.2); c.audio.whoosh(0.7); } else { R.miss++; c.combat.say('Missed one', 'Two seconds added.', 'bad'); this.c.audio.deny(); } R.i++; }
     if (R.i >= R.gates.length) { const t = R.t + R.miss * 2, was = c.best('hoops'); this.stopRace(); if (was === null || t < was) { c.setBest('hoops', t); c.announce(`${t.toFixed(1)} seconds`, was === null ? 'Your first time round. Try to beat it.' : 'Your best yet', 5); c.audio.discover(); if (was === null) c.pay(1500, 'Found in the little one’s collection'); } else c.announce(`${t.toFixed(1)} seconds`, `Your best is ${was.toFixed(1)}`, 5); this.voice.squeak(); } else if (R.t > 240 || this.far > 45e3) { this.stopRace(); c.say('The race is off', 'Press L near the little one to try again.'); }
   }
-  private stopRace() { this.race = null; for (let i = 0; i < 3; i++) { const m = this.minds[CROWN + i]!; m.doing = 'free'; m.rest = 1; m.arm.coil = null; } }
+  private lamps = -1;
+  /** Lamps round this hoop, and dimmer ones round the next. */
+  private light(gates: { p: V3; n: V3 }[], i: number) { this.lamps = i; const L = this.n.extra; L.length = 0; for (const [k, n, s, r, g, b2] of [[i, 16, 105, 2.6, 1.6, 0.5], [i + 1, 10, 80, 0.35, 0.8, 1.2]] as const) { const G = gates[k]; if (!G) continue; a.set(0, 1, 0).cross(G.n); if (a.lengthSq() < 0.01) a.set(1, 0, 0); a.normalize(); b.crossVectors(G.n, a); for (let j = 0; j < n; j++) { const t = (j / n) * Math.PI * 2; L.push({ p: G.p.clone().addScaledVector(a, Math.cos(t) * 235).addScaledVector(b, Math.sin(t) * 235), size: s, r, g, b: b2 }); } } }
+  private stopRace() { this.race = null; this.lamps = -1; this.n.extra.length = 0; for (let i = 0; i < 3; i++) { const m = this.minds[CROWN + i]!; m.doing = 'free'; m.rest = 1; m.arm.coil = null; } }
 
   // ------------------------------------------------------------ what the game asks
 
@@ -380,7 +383,7 @@ class Tangle implements Wonder {
     const F = this.film, n = this.n; if (!F) { if (this.grip) { b.set(0, 0, 1).applyQuaternion(quat); pos.addScaledVector(b, 130).addScaledVector(d.set(0, 1, 0).applyQuaternion(quat), 45); return 66; }
       // Never from inside an arm.
       if (this.far < 24e3) for (const m of this.minds) { if (m.arm.out < 0.4) continue; e0.copy(pos).sub(this.c.at); const g = m.arm.gap(e0.x, e0.y, e0.z); if (g < 34) { m.arm.at(Math.round(m.arm.near), a); pos.addScaledVector(e0.sub(a).normalize(), 34 - g); } } return null; }
-    if (F.kind === 'wake') { const k = smoothstep(0, 1.1, F.t) * smoothstep(F.secs, F.secs - 1, F.t); a.copy(n.at).add(this.c.at); lookQuat(b.copy(a).sub(pos).normalize(), d.set(0, 1, 0).applyQuaternion(quat), q0); quat.slerp(q0, k); return lerp(60, 34 - 4 * F.t / F.secs, k); }
+    if (F.kind === 'wake') { const k = smoothstep(0, 1.1, F.t) * smoothstep(F.secs, F.secs - 1, F.t); n.fromHead(a.set(0, 250, 600), a).add(this.c.at); lookQuat(b.copy(a).sub(pos).normalize(), d.set(0, 1, 0).applyQuaternion(quat), q0); quat.slerp(q0, k); return lerp(60, 34 - 4 * F.t / F.secs, k); }
     // From one side and above, going slowly round, far enough out for all of it.
     const t = F.t, kind = F.kind === 'kind', r = kind ? lerp(3400, 46e3, smoothstep(3.6, 11, t) ** 1.4) : lerp(5200, 9000, smoothstep(0, 5, t)) + 26e3 * smoothstep(6, 13, t), th = 0.5 + t * 0.045; b.copy(n.plan.face); d.set(-b.y, b.z, b.x).addScaledVector(b, -d.dot(b)).normalize(); a.crossVectors(b, d);
     const lift = kind ? lerp(0.5, 0.86, smoothstep(4, 12, t)) : 0.45; pos.copy(b).multiplyScalar(lift).addScaledVector(d, Math.cos(th) * Math.sqrt(1 - lift * lift)).addScaledVector(a, Math.sin(th) * Math.sqrt(1 - lift * lift)).multiplyScalar(r).add(this.c.at); e0.set(0, 0, 0); if (!kind) e0.copy(n.at).clampLength(0, 9000).multiplyScalar(smoothstep(0, 3, t) * 0.8); else e0.copy(n.plan.face).multiplyScalar(3500 * smoothstep(5, 12, t)); lookQuat(e0.add(this.c.at).sub(pos).normalize(), kind ? d : UP, quat); return kind ? lerp(44, 56, smoothstep(4, 10, t)) : 52;

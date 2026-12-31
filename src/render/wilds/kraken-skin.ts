@@ -27,7 +27,8 @@ export const NEST_GLSL = /* glsl */ `
     vec3 q = p - uSunN * b; float gap = texture(uVol, q / 21000.0 + 0.31).b * 0.65 + texture(uVol, q / 7600.0).b * 0.35;
     return mix(1.0, exp(-(t1 - t0) / 6200.0) * 0.8 + 0.62 * smoothstep(0.53, 0.63, gap) * exp(-(t1 - t0) / 26000.0), uWound);
   }
-  vec3 glad(float x) { return 0.5 + 0.5 * cos(6.2832 * (vec3(1.0, 1.0, 0.9) * x + vec3(0.02, 0.22, 0.52))); }`;
+  // Coral, violet, aqua, gold, and round again.
+  vec3 glad(float x) { return vec3(0.62, 0.5, 0.6) + vec3(0.38, 0.32, 0.36) * cos(6.2832 * (x + vec3(0.0, 0.3, 0.62))); }`;
 /** Makes any lit material one that belongs in the nest. `inst` for instanced meshes. */
 export function belong<T extends THREE.MeshStandardMaterial>(m: T, g: Gloom, inst = false): T {
   const was = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
@@ -64,7 +65,7 @@ export const CUTTLE = /* glsl */ `
     vec3 rage = mix(vec3(0.03, 0.004, 0.012), vec3(0.72, 0.035, 0.022), band * (0.5 + 0.5 * n1.r) + 0.12); c = mix(c, rage, mood.x);
     c = mix(c, vec3(0.5, 0.27, 0.28) * (0.8 + 0.4 * n1.r), belly * 0.7 * (1.0 - 0.4 * mood.x));
     c = mix(c, vec3(0.62, 0.58, 0.63) * (0.75 + 0.35 * n1.r) * (1.0 - 0.35 * spot), mood.y);
-    vec3 g = glad(s / (2600.0 * big) - uT * 0.16 + n0.r * 0.7); c = mix(c, g * vec3(0.6, 0.5, 0.5) * (0.35 + 0.65 * patchy), mood.z * 0.8);
+    vec3 g = glad(s / (15000.0 * big) - uT * 0.05 + n0.r * 0.3 + seed * 0.2); c = mix(c, g * vec3(0.6, 0.5, 0.5) * (0.35 + 0.65 * patchy), mood.z * 0.8);
     c = mix(c, vec3(0.95, 0.9, 0.85), clamp(mood.w, 0.0, 1.0) * 0.75 * band);
     // Nerves under it, with light going down them.
     float vein = 1.0 - smoothstep(0.0, 0.022, abs(n0.b * 0.62 + n1.b * 0.38 - 0.5)), fine = 1.0 - smoothstep(0.0, 0.02, abs(n1.g * 0.6 + n2.b * 0.4 - 0.5)), k = fract(s / (7000.0 * big) + uT * 0.11 * uInward + seed), run = exp(-9.0 * k) + exp(-60.0 * (1.0 - k));
@@ -84,7 +85,7 @@ export const BUMP = /* glsl */ `{
 
 const SPINE = /* glsl */ `
   uniform highp sampler2D uSpine; uniform float uN, uThin, uBreath; attribute vec2 aI;
-  vec3 gP, gNo, gT, gS, gUp; float gR, gAlong; vec4 gMood; float gLit;
+  vec3 gP, gNo, gT, gS, gUp; float gR, gAlong; vec4 gMood; float gLit, gFat;
   void spine(float u) {
     int row = int(aI.x) * 3; float f = clamp(u, 0.0, 1.0) * (uN - 1.0), i = min(floor(f), uN - 2.0), t = f - i; int a = int(i), z = int(uN) - 1;
     vec4 p0 = texelFetch(uSpine, ivec2(max(a - 1, 0), row), 0), p1 = texelFetch(uSpine, ivec2(a, row), 0), p2 = texelFetch(uSpine, ivec2(a + 1, row), 0), p3 = texelFetch(uSpine, ivec2(min(a + 2, z), row), 0);
@@ -92,9 +93,9 @@ const SPINE = /* glsl */ `
     vec4 q = (2.0 * t3 - 3.0 * t2 + 1.0) * p1 + (t3 - 2.0 * t2 + t) * m1 + (3.0 * t2 - 2.0 * t3) * p2 + (t3 - t2) * m2;
     vec3 T = (6.0 * t2 - 6.0 * t) * (p1.xyz - p2.xyz) + (3.0 * t2 - 4.0 * t + 1.0) * m1.xyz + (3.0 * t2 - 2.0 * t) * m2.xyz; if (dot(T, T) < 1e-6) T = p2.xyz - p1.xyz + vec3(0.0, 0.0, 1e-3); gT = normalize(T);
     gUp = mix(ua.xyz, ub.xyz, t); gS = cross(gT, gUp); if (dot(gS, gS) < 1e-6) gS = vec3(1.0, 0.0, 0.0); gS = normalize(gS); gUp = cross(gS, gT); gP = q.xyz; gAlong = mix(ua.w, ub.w, t);
-    gR = max(mix(p1.w, p2.w, t), 0.0) * uThin * (1.0 + uBreath * sin(uT * 0.7 + aI.y * 40.0 - gAlong / 1500.0)); gMood = texelFetch(uSpine, ivec2(0, row + 2), 0); gLit = texelFetch(uSpine, ivec2(1, row + 2), 0).x;
+    gR = max(mix(p1.w, p2.w, t), 0.0) * uThin * (1.0 + uBreath * sin(uT * 0.7 + aI.y * 40.0 - gAlong / 1500.0)); gMood = texelFetch(uSpine, ivec2(0, row + 2), 0); { vec4 m = texelFetch(uSpine, ivec2(1, row + 2), 0); gLit = m.x; gFat = max(m.y, 1.0); }
   }`;
-const VARY = 'varying vec3 vB; varying vec4 vMood; varying vec4 vS;';
+const VARY = 'varying vec3 vB; varying vec4 vMood; varying vec4 vS; varying float vFat;';
 const SKIN_FRAG = `${VARY}\n${CUTTLE}`;
 
 export interface SkinLook { nerve: readonly [number, number, number]; nerveK: number; /** 1 if the light runs in to the root, -1 if out. */ inward?: number; breath?: number; /** 1 where it is still trying to pass for cable. */ dull?: number }
@@ -112,12 +113,12 @@ export class Arms {
     const mat = (cup: boolean) => belong(patchLit(new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0 }), lit, {
       key: `kraken-${cup ? 'cup' : 'arm'}`, uniforms: this.u, vertPars: `uniform float uT; ${cup ? 'attribute vec2 aC;' : ''} ${SPINE}\n${VARY}`,
       vertNormal: cup ? /* glsl */ `
-        spine(aC.x); { float a = -1.5708 + aC.y * 0.5, R = gR * 0.94, z = gR * 0.36 * smoothstep(1.0, 0.86, aC.x); vec3 o = gS * cos(a) + gUp * sin(a), w = cross(gT, o); mat3 m = mat3(w, o, gT); gNo = m * normal; gP += o * R + m * position * z; vB = position; vS = vec4(gAlong, 1.0, aI.y, length(position.xz)); vMood = gMood; objectNormal = gNo; }`
+        spine(aC.x); { float a = -1.5708 + aC.y * 0.5, R = gR * 0.94, z = gR * 0.36 * smoothstep(1.0, 0.86, aC.x); vec3 o = gS * cos(a) + gUp * sin(a), w = cross(gT, o); mat3 m = mat3(w, o, gT); gNo = m * normal; gP += o * R + m * position * z; vB = position; vS = vec4(gAlong, 1.0, aI.y, length(position.xz)); vMood = gMood; vFat = gFat; objectNormal = gNo; }`
         : /* glsl */ `
-        spine(position.y); { float a = position.x, c = cos(a), s = sin(a); s = s < 0.0 ? s * 0.8 : s; vec3 o = gS * c + gUp * s; gNo = normalize(gS * c * 0.9 + gUp * s); gP += o * gR; vB = vec3(c * gR * 0.8, s * gR * 0.8, gAlong); vS = vec4(gAlong, -sin(a), aI.y, gLit); vMood = gMood; objectNormal = gNo; }`,
+        spine(position.y); { float a = position.x, c = cos(a), s = sin(a); s = s < 0.0 ? s * 0.8 : s; vec3 o = gS * c + gUp * s; gNo = normalize(gS * c * 0.9 + gUp * s); gP += o * gR; vB = vec3(c * gR * 0.8, s * gR * 0.8, gAlong); vS = vec4(gAlong, -sin(a), aI.y, gLit); vMood = gMood; vFat = gFat; objectNormal = gNo; }`,
       vertBegin: 'transformed = gP;', fragPars: SKIN_FRAG,
       color: cup ? /* glsl */ `{ float r = vS.w; sGlow = vec3(0.0); sH = 0.0; sRough = 0.3; vec3 pale = mix(vec3(0.72, 0.42, 0.4), vec3(0.75, 0.7, 0.74), vMood.y); pale = mix(pale, vec3(0.8, 0.16, 0.1), vMood.x * 0.6); diffuseColor.rgb = mix(vec3(0.09, 0.02, 0.04), pale, smoothstep(0.3, 0.75, r)); sGlow = mix(uNerve, vec3(1.0, 0.1, 0.05), vMood.x) * smoothstep(0.5, 0.1, r) * (0.05 + 0.5 * vMood.x + 0.6 * vMood.z) * (1.0 - vMood.y) * uNerveK; }`
-        : 'cuttle(vB, vS.x, vS.y, vMood, vS.w, vS.z, 1.0); diffuseColor.rgb = sBase;',
+        : 'cuttle(vB * vFat, vS.x * vFat, vS.y, vMood, vS.w, vS.z, 1.0); sH /= vFat; diffuseColor.rgb = sBase;',
       rough: 'roughnessFactor = sRough;', normal: cup ? '' : BUMP, emissive: 'totalEmissiveRadiance += sGlow;',
     }), gloom);
     this.mesh = new THREE.Mesh(g, mat(false)); this.mesh.frustumCulled = false; this.made.push(g, this.mesh.material, this.tex);
@@ -129,7 +130,7 @@ export class Arms {
   }
   /** One point: where, how thick, which way its back is, and how far along. */
   set(i: number, j: number, x: number, y: number, z: number, r: number, ux: number, uy: number, uz: number, along: number) { const o = (i * 3 * this.nodes + j) * 4, q = o + this.nodes * 4, D = this.data; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = r; D[q] = ux; D[q + 1] = uy; D[q + 2] = uz; D[q + 3] = along; }
-  mood(i: number, anger: number, pale: number, glad: number, hurt: number, lit: number) { const o = (i * 3 + 2) * this.nodes * 4, D = this.data; D[o] = anger; D[o + 1] = pale; D[o + 2] = glad; D[o + 3] = hurt; D[o + 4] = lit; }
+  mood(i: number, anger: number, pale: number, glad: number, hurt: number, lit: number, /** How much finer the pattern is than on the big ones. */ fat = 1) { const o = (i * 3 + 2) * this.nodes * 4, D = this.data; D[o] = anger; D[o + 1] = pale; D[o + 2] = glad; D[o + 3] = hurt; D[o + 4] = lit; D[o + 5] = fat; }
   send() { this.tex.needsUpdate = true; }
   dispose() { for (const m of this.made) m.dispose(); }
 }

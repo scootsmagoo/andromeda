@@ -22,8 +22,8 @@ class Coil implements GearWork {
   private stroke(c: GearCtx, n: number) {
     if (n) this.list = chain(c.here, new THREE.Vector3(0, 0, -1).applyQuaternion(c.flight.quat), c.foes, REACH * 1.2, HOP, MOST); if (!this.list.length) return; this.live.length = 0; this.glow = 1; let f: Foe | null = null, dmg = n ? 120 : 170;
     for (const g of this.list) {
-      const a = this.from(f, c, new THREE.Vector3()), b = g.pos.clone().sub(this.at), wide = 5 + 5 * dmg / 170; this.live.push({ b: this.bolts.add({ a, b, width: wide, rgb: BLUE, arms: f ? 0.7 : 1.4, jag: 0.9, grow: 0.05, life: 0.55, power: 6 }), f, to: g, lay: 0.07 });
-      if (!f) this.bolts.add({ a: a.clone(), b: b.clone(), width: wide * 0.4, rgb: BLUE, arms: 1.2, jag: 1.7, grow: 0.03, life: 0.4, power: 4 }); c.harm(g, dmg); dmg *= 0.82; f = g;
+      const a = this.from(f, c, new THREE.Vector3()), b = g.pos.clone().sub(this.at), wide = 5 + 5 * dmg / 170; this.live.push({ b: this.bolts.add({ a, b, width: wide, rgb: BLUE, arms: f ? 0.7 : 1.4, jag: 0.9, grow: 0.05, life: 0.55, power: 4.5 }), f, to: g, lay: 0.07 });
+      if (!f) this.bolts.add({ a: a.clone(), b: b.clone(), width: wide * 0.4, rgb: BLUE, arms: 1.2, jag: 1.7, grow: 0.03, life: 0.4, power: 3 }); c.harm(g, dmg); dmg *= 0.82; f = g;
     }
     this.sounds.loosed(1.15); this.sounds.thunder(0.85, n ? 0.7 : 1); c.shake(n ? 0.45 : 0.8);
   }

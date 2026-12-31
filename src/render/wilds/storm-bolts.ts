@@ -63,7 +63,7 @@ export class Bolts {
           if (lit < 0.004 || (a.z > near && b.z > near)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           if (a.z > near) a = mix(b, a, (b.z - near) / (b.z - a.z)); if (b.z > near) b = mix(a, b, (a.z - near) / (a.z - b.z));
           vec3 p = mix(a, b, position.y), d = b - a; float L = max(length(d), 1e-3), far = max(length(p), 1.0), px = 2.0 * far / (projectionMatrix[1][1] * uRes.y); d /= L;
-          float core = mix(aP.w, aQ.w, position.y), thick = max(core, px * 0.7), wide = max(thick * 13.0, px * 5.0); vec3 side = cross(d, p); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
+          float core = mix(aP.w, aQ.w, position.y), thick = max(min(core, far * 0.008), px * 0.7), wide = max(min(thick * 13.0, far * 0.13), px * 5.0); vec3 side = cross(d, p); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
           p += side * position.x * wide + d * (position.y * 2.0 - 1.0) * wide * 0.5;
           vQ = vec3(position.x * wide, position.y * (L + wide) - wide * 0.5, L); vW = vec2(thick, wide); vZ = -p.z;
           vC = C.rgb * lit * C.w * min(1.0, 0.25 + core / thick) * through(mix(aP.xyz, aQ.xyz, 0.5)); gl_Position = projectionMatrix * vec4(p, 1.0);

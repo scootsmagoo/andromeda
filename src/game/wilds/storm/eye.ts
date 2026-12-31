@@ -10,14 +10,14 @@ import type { Weather } from './weather';
 import { along } from './weather';
 
 type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-const HOT = [1, 0.32, 0.2] as const, OPEN = 9, BIG = 1.7, COIL_HULL = 300, HEART_HULL = 1150, SHIELD = 900;
+const HOT = [1, 0.32, 0.2] as const, OPEN = 9, BIG = 1.7, COIL_HULL = 420, HEART_HULL = 1150, SHIELD = 900;
 export type EyeState = 'asleep' | 'coils' | 'heart' | 'pull' | 'throw' | 'dead';
 export interface EyeHooks { hurt(n: number, from: V3): void; say(k: 'eye' | 'open' | 'shield' | 'saved' | 'pull'): void; won(): void; ray: Ray; /** Somewhere outside from which each buoy throws. */ rods: V3[]; push: V3 }
 type Part = Foe & { open: number; i: number };
 /** The engine in the middle of it all, and the taking apart of it. */
 export class Eye {
   state: EyeState = 'asleep'; readonly at: V3; readonly foes: Part[] = []; private body: Floating; private hull: Lot; private coils: Lot; private spin = 0; private t = 0; private next = 3; private balls: Part[] = []; private ballAt = 6; private beams: Bolt[] = []; private sweep = 0; private hot = 0; private hot2 = 0; private lay = 0;
-  private q = new THREE.Quaternion(); private q1 = new THREE.Quaternion(); private p = V(); private o = V(); private l = V(); private n = 0; private rayT = -1; private rayFrom = V(); private tilt = 0; private pullT = 0; private cut = -1; shots = 0;
+  private q = new THREE.Quaternion(); private q1 = new THREE.Quaternion(); private p = V(); private o = V(); private l = V(); private n = 0; private rayT = -1; private rayFrom = V(); private tilt = 0; private pullT = 0; private crowd = 0; private cut = -1; shots = 0;
   constructor(private c: WildCtx, private w: Weather, g: Gloom, private on: EyeHooks) {
     this.at = w.out({ x: 0, y: 1.6, z: 0 }); this.body = new Floating(c.world, this.at); c.world.scene.add(this.body);
     this.hull = new Lot(g, works(), 1); this.coils = new Lot(g, coil(), 4); this.body.add(this.hull.mesh, this.coils.mesh); this.hull.look(0, 0, 1, 0.3, 0.45);
@@ -91,7 +91,7 @@ export class Eye {
       const to = this.o.copy(here).sub(b.pos), d = Math.max(to.length(), 1); b.vel.addScaledVector(to, (dt * 520) / d); b.vel.x += Math.sin(c.time * 1.7 + b.i) * dt * 120; b.vel.y += Math.cos(c.time * 1.3 + b.i * 2) * dt * 120; b.vel.clampLength(0, 430); b.pos.addScaledVector(b.vel, dt);
       if (d < 75) { this.pop(b); this.on.hurt(18, b.pos); c.shake(0.5); }
     }
-    if (this.state === 'heart') this.arcs(dt); this.glow();
+    if (this.state === 'heart') { this.arcs(dt); this.crowd = this.far < 1700 ? this.crowd + dt : 0; if (this.crowd > 5) { this.crowd = 0; this.shove(900); w.hit(this.at, here, { width: 14, rgb: HOT, power: 5 }); this.on.hurt(14, this.at); } } this.glow();
   }
   private guard(dt: number) {
     const c = this.c, r = this.on.ray, t0 = this.rayT; this.rayT += dt; const t = this.rayT, stand = this.p.copy(c.here).sub(this.at); const L = Math.max(stand.length(), 1); stand.multiplyScalar(Math.max(0.3, 1 - 900 / L)).add(this.at); r.seen = true;

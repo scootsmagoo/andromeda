@@ -26,7 +26,7 @@ export const SKY_GLSL = /* glsl */ `
 uniform highp sampler3D uField, uVol; uniform vec3 uLo, uSpan; uniform vec4 uDoorA, uDoorB;
 vec4 fieldAt(vec3 p) {
   vec4 f = textureLod(uField, (p - uLo) / uSpan, 0.0);
-  if (uDoorA.w > 0.0) { vec3 d = uDoorB.xyz - uDoorA.xyz, q = p - uDoorA.xyz; f.r = min(f.r, length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - uDoorA.w); }
+  if (uDoorA.w > 0.0) { vec3 d = uDoorB.xyz - uDoorA.xyz, q = p - uDoorA.xyz; f.r = min(f.r, (length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - uDoorA.w) * 1.7); }
   return f;
 }`;
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;

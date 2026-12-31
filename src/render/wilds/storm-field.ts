@@ -69,7 +69,7 @@ export class Shape {
     const lift = smoothstep(16, 34, y), x1 = x - this.lean.x * 9 * lift, z1 = z - this.lean.z * 9 * lift, r = Math.hypot(x1, z1), wide = { anvil: 27, wheel: 12, pillars: 17 }[this.form], a = Math.atan2(z1, x1);
     const rin = EYE + 8.5 * smoothstep(7, 40, y), rout = WALL + 1.5 * Math.sin(a * 3 + this.rag[3]!) + wide * (0.8 + 0.2 * Math.sin(a * 2 + this.rag[4]!)) * smoothstep(17, 33, y) ** 1.5;
     const top = (this.form === 'wheel' ? 27 : 36) + 5 * Math.exp(-(((r - 17) / 7) ** 2)) - 5 * smoothstep(24, 46, r);
-    return Math.min((r - rin) * 0.9, (rout - r) * 0.8, (top - y) * 0.9, (y + 21 - r * 0.2) * 0.8) + lump;
+    return Math.min((r - rin) * (r < rin ? 1.7 : 0.9), (rout - r) * 0.8, (top - y) * 0.9, (y + 21 - r * 0.2) * 0.8) + lump;
   }
   private i(x: number, y: number, z: number) { return (z * this.ny + y) * this.nx + x; }
   /** Works it all out, a little at a time. */

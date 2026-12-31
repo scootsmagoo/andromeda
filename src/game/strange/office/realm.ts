@@ -126,7 +126,7 @@ export class Office extends RealmBase {
   private handedIn() { this.c.shake(0.3); thud(this.d); this.go(V(HALL.heap.x, 1.3, HALL.heap.z), V(0, 0, -1), true); this.c.say('You fell off the edge', 'Somebody found you and handed you in at the front.'); }
   fell = () => { this.tempers.rest(); const at = this.left === 'tempers' ? ISLES.tempers : null; if (at) this.go(at.tube.clone(), at.face, true); else this.go(V(0, 1.3, 33), V(0, 0, -1), true); this.c.say('You were knocked out', at ? 'You woke up by the tube. Open the big jar to try again.' : 'You woke up on the heap by the door.'); return true; };
 
-  acts(f: V3): Act[] { if (this.job || this.ride || this.finale.playing || this.busy > 0) return []; const all = this.parts.flatMap((p) => p.acts?.(f) ?? []); return all.some((a) => a.key.startsWith('bird-')) ? all.filter((a) => !a.key.startsWith('talk-')) : all; }
+  acts(f: V3): Act[] { if (this.job || this.ride || this.finale.playing || this.busy > 0) return []; const all = this.parts.flatMap((p) => p.acts?.(f) ?? []); if (!all.some((a) => a.key.startsWith('bird-'))) return all; const talk = all.some((a) => a.key === `talk-${this.next().key}`); return all.filter((a) => !a.key.startsWith(talk ? 'bird-' : 'talk-')); }
   sights(f: V3): Sight[] {
     if (this.job || this.ride || this.finale.playing) return []; let out = this.parts.flatMap((p) => p.sights?.(f) ?? []); const n = this.next(), p = this.spot(n); if (p) out = out.filter((s) => s.pos.distanceTo(p) > 1.3);
     if (p && p.distanceTo(f) > 3) out.push({ key: 'job', pos: p, label: n.at === this.left || n.at === 'hall' ? n.title : DEPARTMENT[n.at], sub: '', job: true, edge: true }); return out;

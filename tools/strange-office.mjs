@@ -66,6 +66,6 @@ export default async (page, shot, base, args) => {
   if (part === 'five') {
     await enter([...MET, ...OWN, 'signed', 'turns', 'wheel', 'open', 'boxed', 'over', 'gift', ...EIGHT.map((e) => `in-${e}`)], EIGHT); await go('home', () => third(true)); await look('back-land'); await view('back-long', 0, 0, 24, 0, -1, 0.05); await go('sit', async () => { await there(1.6, 0.1, 3.2, -0.5, -0.8); const r = await use('sit'); await run(4); return r; }); await look('back-sit'); await go('up', async () => { await tap('KeyE'); await run(0.3); await there(0.4, 0.1, 0.9, 0, 1); await run(0.6); return { up: !R().ride, n: await use('notes') }; }); await look('back-note'); await tube('lake'); await go('barnaby', async () => { const p = R().hall.clerk.root.position; await there(p.x + 2.6, p.y + 0.3, p.z + 2.6, -1, -1); return { r: await use('clerk-off'), say: say() }; }); await look('back-off'); await go('gone', () => G.talk.close()); await go('walk back', () => there(16, -29.9, -376, 0, 1)); await home();
   }
-  await go('leave', async () => { if (R()) { G.talk.close(); G.strange.on.out(); await run(1); } return G.mode; }); }
+  await go('leave', async () => { if (R()) { G.talk.close(); G.strange.on.out(); await run(1); } const i = G.world.renderer.info.memory; await see(); return { mode: G.mode, geos: i.geometries, tex: i.textures }; }); }
   done();
 };

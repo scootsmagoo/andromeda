@@ -56,7 +56,11 @@ export function rockMaterial(lit: LitUniforms, u: { [k in keyof RockUniforms]: T
         #if HOLES
         for (int i = 0; i < 2; i++) { vec3 q = vP - uHole[i].xyz; float t = dot(q, uHoleD[i]); if (uHole[i].w > 0.0 && abs(t) < uHole[i].w * 5.0 && length(q - uHoleD[i] * t) < uHole[i].w) discard; }
         #endif
-        vec3 ln = normalize(vN), w = abs(ln); w *= w; w *= w; w /= max(w.x + w.y + w.z, 1e-4);
+        vec3 ln = normalize(vN), w = abs(ln); w *= w; w *= w;
+        #if PLAIN
+        w *= w;
+        #endif
+        w /= max(w.x + w.y + w.z, 1e-4);
         float pick = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gSide = pick < w.x ? 0 : pick < w.x + w.y ? 1 : 2;
         // Two sizes of grain, whichever suit the distance, so that it looks like rock from a mile off and from a yard.
         float vd = length(vViewPosition), l = log2(max(vd * 0.42, 5.0)), s0 = exp2(floor(l)), f = fract(l), R = max(vR, 1.0) * (vR < 2.0 ? 320.0 : 1.0);
@@ -71,9 +75,10 @@ export function rockMaterial(lit: LitUniforms, u: { [k in keyof RockUniforms]: T
         gGlow = uOre * (seam * on * 1.5 + (seam * 5.0 + split * 2.5) * vM.z * vM.z + vM.y * 0.035) + uGem * gGem * 0.5 * (0.4 + h);
         c *= 1.0 - 0.75 * seam * min(1.0, vM.y + vM.z);
         diffuseColor.rgb = c * mix(0.55, 1.0, ao);
-        vec3 away = -vViewPosition - uHead.xyz; float r = length(away), cone = smoothstep(0.86, 0.985, dot(away / max(r, 0.1), uHeadD)), facing = 0.35 + 0.65 * max(0.0, dot(normalize(vNormal), -away / max(r, 0.1)));
-        gGlow += diffuseColor.rgb * (vLamp * uLampK + vec3(1.0, 0.95, 0.85) * uHead.w * cone * facing / (1.0 + r * r * 0.00006));
-        vec3 to = uFire.xyz + vViewPosition; float d = length(to); gGlow += diffuseColor.rgb * uFireC * (0.3 + 0.7 * max(0.0, dot(normalize(vNormal), to / max(d, 0.1)))) / (1.0 + (d * d) / (uFire.w * uFire.w));
+        vec3 bn = normalize(mat3(viewMatrix) * turn(vQ, normalize(ln - gBump * 1.3))); float turned = clamp(0.5 + 1.3 * dot(bn - normalize(vNormal), normalize(vViewPosition)), 0.0, 2.0);
+        vec3 away = -vViewPosition - uHead.xyz; float r = length(away), cone = smoothstep(0.86, 0.985, dot(away / max(r, 0.1), uHeadD)), facing = 0.35 + 0.65 * max(0.0, dot(bn, -away / max(r, 0.1)));
+        gGlow += diffuseColor.rgb * (vLamp * uLampK * (0.35 + turned) * (0.5 + h) + vec3(1.0, 0.95, 0.85) * uHead.w * cone * facing / (1.0 + r * r * 0.00006));
+        vec3 to = uFire.xyz + vViewPosition; float d = length(to); gGlow += diffuseColor.rgb * uFireC * (0.3 + 0.7 * max(0.0, dot(bn, to / max(d, 0.1)))) / (1.0 + (d * d) / (uFire.w * uFire.w));
       }`,
     normal: '{ vec3 ln = normalize(normalize(vN) - gBump * mix(1.15, 0.12, gGem)); normal = normalize(mat3(viewMatrix) * turn(vQ, ln)); }',
     rough: 'roughnessFactor = mix(mix(0.95, 0.6, uGloss * (1.0 - gLine)), 0.14, gGem);',
@@ -153,7 +158,7 @@ export function hazeMesh(w: World, steps: number, u: Record<string, THREE.IUnifo
           }
         }
         // Inside the hollow one it is smoke, and somebody else's lamps.
-        if (uIn > 0.01) { float a = (1.0 - exp(-min(far * l, 6000.0) / 2600.0)) * uIn; o += vec4(uWarm * a, a * 0.8); }
+        if (uIn > 0.01) { float a = (1.0 - exp(-min(far * l, 6000.0) / 4200.0)) * uIn; o += vec4(uWarm * a, a * 0.8); }
         gl_FragColor = o;
       }`,
   });

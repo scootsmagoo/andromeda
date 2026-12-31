@@ -101,7 +101,7 @@ void main() {
     vec3 r = reflect(v, vec3(0.0, 1.0, 0.0)), o = vP - vec3(b.x, h + 200.0, b.z); float m = dot(o, r), k = m * m - dot(o, o) + 40000.0; if (k > 0.0 && m < 0.0) { vec3 n = normalize(o + r * (-m - sqrt(k))); c += (uBallC[i] * (0.25 + 0.5 * max(n.y, 0.0)) * (glowAt(b.xz) + 0.1)) * 0.3; }
     c += uBallC[i] * (0.10 * exp(-l * l / 260000.0) + 0.3 * smoothstep(60.0, 0.0, abs(l - 285.0)) * exp(-h / 300.0)) * (0.4 + 0.6 * base); }
   vec3 r = reflect(v, vec3(0.0, 1.0, 0.0)); float f = 0.05 + 0.75 * pow(1.0 - max(-v.y, 0.0), 5.0), sun = max(uSunL.y, 0.0) * 0.3183 * smoothstep(-2800.0, -2300.0, vP.x) * 0.45;
-  c += base * (g * 1.7 + uSunE * sun + vec3(0.11, 0.115, 0.15)) * shade + vec3(1.0, 0.75, 0.4) * stud * 1.6 * shade;
+  c += base * (g * 2.1 + uSunE * sun + vec3(0.11, 0.115, 0.15)) * shade + vec3(1.0, 0.75, 0.4) * stud * 1.6 * shade;
   if (r.z < -0.001) { float t = (${PANEL.z.toFixed(1)} - vP.z) / r.z; vec3 h = vP + r * t; c += panel(h.xy, 40.0) * f; }
   c += uSunE * pow(max(dot(r, uSunL), 0.0), 500.0) * 0.4;
   if (uOwner > 0.0) { // Somebody is leaning over the glass. Two eyes, a long way up, in the shine.
@@ -219,7 +219,7 @@ export class Spheres {
           vec3 n = normalize(vN), v = normalize(vE), o = normalize(vO); float mu = max(-dot(n, v), 0.0), f = 0.6 + 0.4 * pow(1.0 - mu, 5.0);
           // Engraved seams and a row of ports, so that one can see it roll.
           float seam = min(abs(o.y), min(abs(o.x), abs(o.z))), w = fwidth(seam) + 0.004, line = smoothstep(0.012 + w, 0.008, seam), a = atan(o.z, o.x), port = smoothstep(0.05, 0.03, length(vec2(abs(o.y) - 0.42, (fract(a * 1.9099) - 0.5) * 0.45)));
-          vec3 r = reflect(v, n), c = around(vP + n * 2.0, r) * f * mix(vec3(1.0), vT.rgb, 0.65) * 1.25; c += vT.rgb * (glowAt(vP.xz) * 0.2 + 0.02 + (0.10 + 0.25 * max(n.y, 0.0)) * smoothstep(2500.0, 9000.0, length(vE))); c *= 1.0 - 0.6 * line; c += mix(vT.rgb, vec3(1.0), 0.4) * port * 1.5;
+          vec3 r = reflect(v, n), c = around(vP + n * 2.0, r) * f * mix(vec3(1.0), vT.rgb, 0.65) * 1.25; c += vT.rgb * (glowAt(vP.xz) * 0.2 + 0.02 + (0.22 + 0.6 * max(n.y, 0.0)) * smoothstep(2500.0, 9000.0, length(vE))); c *= 1.0 - 0.6 * line; c += mix(vT.rgb, vec3(1.0), 0.4) * port * 1.5;
           float sun = max(dot(n, uSunL), 0.0); c += uSunE * sun * 0.035 * vT.rgb; c += vT.rgb * pow(1.0 - mu, 2.5) * 0.9;
           gl_FragColor = vec4(max(c, vec3(0.0)), clamp(vT.a + (1.0 - mu) * 0.5 * step(vT.a, 0.99) * step(0.01, vT.a), 0.0, 1.0));
         }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; s.dispose();

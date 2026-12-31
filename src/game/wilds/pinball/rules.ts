@@ -20,7 +20,7 @@ export const CHAPTERS = [
 ] as const;
 export const points = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ',');
 const LINES = {
-  loose: [['Sixpence', 'I’m out! Eleven years! Which way is out?'], ['The Colonel', 'Nobody panic. I have been hit by this bumper before.'], ['Hob', 'Is it still Tuesday?'], ['Sixpence', 'Mind the paint! There isn’t any paint. Mind it anyway.'], ['The Colonel', 'Free at last! Free at l— oh, a slingshot.']],
+  loose: [['Sixpence', 'I’m out! Eleven years! Which way is out?'], ['The Colonel', 'Nobody panic. I have been hit by this bumper before.'], ['Hob', 'Is it still Tuesday?'], ['Sixpence', 'Mind the paint! There isn’t any paint. Mind it anyway.'], ['The Colonel', 'Free at last! Free at l… oh, a slingshot.']],
   bang: [['Sixpence', 'Ow. Sorry. Ow.'], ['The Colonel', 'I had right of way, sir!'], ['Hob', 'Do that again. No, don’t.']], gone: [['Sixpence', 'Save my seat!'], ['The Colonel', 'I meant to do that.'], ['Hob', 'Down I go. Same as ever.']],
   swap: [['Sixpence', 'Oi! That’s my ball you’ve climbed into!'], ['Hob', 'Oh, hello. Budge up.'], ['The Colonel', 'I yield the ball. Under protest.']],
 } as const;

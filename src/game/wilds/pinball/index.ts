@@ -64,6 +64,7 @@ class BigTable implements Wonder {
 
   update(dt: number, c: WildCtx) {
     const w = this.view; this.t += dt; if (!this.faced) { this.faced = true; this.face(1); } else if (this.mode === 'away' && c.far > 45e3) this.face(1 - Math.exp(-dt * 0.35));
+    if (this.mode !== 'away' && c.flying && c.input.pressed('KeyJ')) this.leave(); // And the key goes on to the engines.
     if (this.mode !== 'away' && c.flight.mode !== 'fly') this.leave(false); const frozen = this.mode !== 'away' && !c.flying; if (!frozen) this.tick(dt, c);
     const N = (this.mode !== 'away' ? 1 : smoothstep(38e3, 7e3, c.far)); this.sound.near = this.mode === 'away' ? N * 0.7 : 1; c.audio.aside = Math.max(this.mode !== 'away' ? 1 : N * 0.9, 0); this.sound.tune = this.mode === 'away' ? 'idle' : this.mode === 'board' ? 'play' : this.rules.owner ? 'owner' : this.rules.chapter >= 0 ? (['dark', 'coin', 'house'] as const)[this.rules.chapter]! : this.rules.jail ? 'jail' : 'play'; this.sound.band(frozen ? 0 : this.mode === 'away' ? 0.6 : 1); this.aside = true;
     let top = 0; for (const q of this.sim.balls) if (!q.held) top = Math.max(top, Math.hypot(q.vx, q.vz)); this.sound.rolling(frozen ? 0 : clamp(top / 10_000, 0, 1), 0);
@@ -74,7 +75,7 @@ class BigTable implements Wonder {
     if (this.wonT >= 0 && (this.wonT += dt) > 3.2) { this.wonT = -1; c.finish(); }
   }
   private aside = false;
-  private foot() { const r = this.rules; return r.demo ? 'Press L to play' : r.owner ? (r.last ? 'Scoop!' : `${r.hit.filter((x) => !x).length} shots to go`) : r.chapter >= 0 ? CHAPTERS[r.chapter]!.name : r.jail ? 'Jackpots on ramps' : r.scoopLit ? 'Scoop is lit' : r.mult > 1 ? `Bonus x${r.mult}` : ''; }
+  private foot() { const r = this.rules; return r.demo ? 'Press L to play' : r.owner ? (r.last ? 'Scoop!' : `${r.hit.filter((x) => !x).length} shots to go`) : r.chapter >= 0 ? CHAPTERS[r.chapter]!.name : r.jail ? 'Hit the ramps' : r.scoopLit ? 'Scoop is lit' : r.mult > 1 ? `Bonus x${r.mult}` : ''; }
   private tick(dt: number, c: WildCtx) {
     const i = c.input, r = this.rules, S = this.sim;
     if (this.after > 0 && this.mode === 'away' && (this.after -= dt) <= 0) this.demo.start();

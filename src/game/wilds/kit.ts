@@ -68,7 +68,7 @@ export type WonderMaker = (c: WildCtx) => Wonder;
 export type GearCtx = Omit<WildCtx, 'def' | 'spot' | 'at' | 'far' | 'within' | 'hasHere' | 'doneHere' | 'finish' | 'into' | 'jump'> & { /** Whoever is in the sights, or null. */ readonly foe: Foe | null; /** Hurts one of them, whatever they are. */ harm(f: Foe, damage: number, at?: V3): void };
 /** One go of it. `step` every frame until it says false; `end` whatever happens, once. */
 export interface GearWork { step(dt: number, c: GearCtx): boolean; /** 0 to 1 of it still to go, for the dial. */ left?(): number; end?(): void;
-  /** Works like the same ones above, while it lasts. */ steer?: Wonder['steer']; camera?: Wonder['camera']; push?: Wonder['push']; wall?: Wonder['wall']; chipped?: Wonder['chipped'];
+  /** Works like the same ones above, while it lasts. */ steer?: Wonder['steer']; camera?: Wonder['camera']; push?: Wonder['push']; wall?: Wonder['wall']; chipped?: Wonder['chipped']; /** Nobody can see the player's ship just now: whoever was after it loses it. */ hides?(): boolean;
   /** The player's ship is about to be hurt: how much of it gets through, 0 to 1. */ ward?(damage: number, from: V3): number }
 /** `export default` one of these from src/game/wilds/<id>/gear.ts. `start` returns why it cannot be used, in a few plain words, or the work. */
 export interface Gear { start(c: GearCtx): GearWork | string }

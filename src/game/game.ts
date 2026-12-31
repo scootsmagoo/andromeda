@@ -1917,7 +1917,7 @@ export class Game {
     if (C.orbs.length !== this.world.planets.length || C.orbs[0]?.pos !== this.world.planets[0]?.pos) C.orbs = this.world.planets.map((p) => ({ pos: p.pos, radius: p.def.radius }));
     this.foes = [...t.contacts, ...this.doom.foes(), ...this.wild.foes()];
     const own = this.mode === 'ship' && !f.berth && f.mode !== 'landed', big = this.riding && c.body;
-    this.me.alive = own;
+    this.me.alive = own && !this.wild.hidden;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
     const free = own && f.mode === 'fly';
     if (own) {

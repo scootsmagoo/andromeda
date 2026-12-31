@@ -115,6 +115,8 @@ export class Wilds {
   prompts(): [string, string][] { const out: [string, string][] = []; for (const t of this.things()) out.push(...(t.prompts?.() ?? [])); return out; }
   goal() { for (const l of this.live) if (l.thing?.ready && l.c.within) { const g = l.thing.goal?.(); if (g) return g; } return null; }
   sights() { return [...this.things()].flatMap((t) => t.sights?.() ?? []); }
+  /** Some piece of gear has made the player's ship impossible to find. */
+  get hidden() { return this.rack.works.some((w) => w.hides?.()); }
   /** How much of a blow gets through. */
   ward(damage: number, from: V3) { let k = 1; for (const w of this.rack.works) if (w.ward) k *= w.ward(damage, from); return damage * k; }
 }

@@ -57,6 +57,7 @@ export interface Wonder {
   /** Things to point out, at the edge of the screen too if `edge`. */ sights?(): { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[];
   /** Nobody comes to rob the player just now, and no ordinary traffic is sent through. */ readonly calm?: boolean;
   /** Nothing else may take the player away (pulse, landing, warp) and why. */ held?(): string | null;
+  /** The player's ship is about to be lost, to anything at all. Return true if this has seen to it (put them somewhere, given them some hull), and it is not. */ spare?(): boolean;
   /** Words for the corner, under the name of the place. */ readonly sub?: string;
   dispose(): void;
 }

@@ -111,6 +111,8 @@ export class Wilds {
   prompts(): [string, string][] { const out: [string, string][] = []; for (const t of this.things()) out.push(...(t.prompts?.() ?? [])); return out; }
   goal() { for (const l of this.live) if (l.thing?.ready && l.c.within) { const g = l.thing.goal?.(); if (g) return g; } return null; }
   sights() { return [...this.things()].flatMap((t) => t.sights?.() ?? []); }
+  /** The one the player is in the middle of may have its own way of being beaten. */
+  spare() { return !!this.in?.thing?.spare?.(); }
   /** How much of a blow gets through. */
   ward(damage: number, from: V3) { let k = 1; for (const w of this.rack.works) if (w.ward) k *= w.ward(damage, from); return damage * k; }
 }

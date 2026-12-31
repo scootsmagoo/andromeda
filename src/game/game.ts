@@ -812,7 +812,7 @@ export class Game {
   private die(crash: Crash | null = null) {
     if (this.mode !== 'ship') return;
     if (this.deals.cheats.god) { this.deals.fitout.hull = 1; return; }
-    if (this.gifts.spare()) { if (crash) this.havoc.leave(); return; }
+    if (this.gifts.spare() || this.wild.spare()) { if (crash) this.havoc.leave(); return; }
     this.crash = crash;
     const f = this.flight;
     this.mode = 'dead';

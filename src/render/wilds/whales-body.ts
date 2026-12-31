@@ -25,7 +25,7 @@ export class Whale {
   readonly at: V3[] = Array.from({ length: NODES }, () => V()); readonly right: V3[] = Array.from({ length: NODES }, () => V(1, 0, 0)); readonly ups: V3[] = Array.from({ length: NODES }, () => V(0, 1, 0));
   readonly gaze: readonly [V3, V3] = [V(1, 0, 0), V(-1, 0, 0)]; /** Looks at this, if anything. */ look: V3 | null = null;
   readonly long: number; readonly size: number; flap = 0; stroke = 0; private turning = V(); private hist: V3[] = Array.from({ length: PAST }, () => V()); private lean: V3[] = Array.from({ length: PAST }, () => V(0, 1, 0)); private top = 0;
-  /** How hard it swims, eased. */ private work = 0.6; private wink = 3; readonly rip = new THREE.Vector4(0, 0, 0, 1); private pulsing = -1; /** Not drawn, nor bumped into. */ hidden = false; /** Radius of a turn, in lengths. */ agile = 0.85;
+  /** How hard it swims, eased. */ private work = 0.6; private wink = 3; readonly rip = new THREE.Vector4(0, 0, 0, 1); private pulsing = -1; /** Not drawn, nor bumped into. */ hidden = false; /** Radius of a turn, in lengths. */ agile = 0.85; /** How soon it gets up to speed. */ quick = 1;
   readonly vel = V();
   constructor(/** Metres, nose to tail. */ long: number, readonly fat = 1, readonly eye = 1) { this.long = long; this.size = long / 1000; }
   /** Puts it somewhere, lying straight. */
@@ -36,7 +36,7 @@ export class Whale {
   /** Steers at a point. */
   toward(p: V3) { this.want.copy(p).sub(this.pos); if (this.want.lengthSq() < 1) this.want.copy(this.dir); else this.want.normalize(); }
   step(dt: number, time: number) {
-    const m = this.mood; this.speed += clamp(this.pace - this.speed, -this.long * 0.07 * dt, this.long * 0.1 * dt + 12 * dt);
+    const m = this.mood; this.speed += clamp(this.pace - this.speed, -(this.long * 0.07 + 8) * this.quick * dt, (this.long * 0.1 + 12) * this.quick * dt);
     // It turns like something with weight: it leans, begins, and cannot stop at once.
     a.crossVectors(this.dir, this.want); const s = a.length(), ang = Math.atan2(s, this.dir.dot(this.want)); if (s > 1e-5) a.multiplyScalar(1 / s); else a.copy(this.up);
     const most = (this.speed + 12) / (this.long * this.agile); a.multiplyScalar(clamp(ang * 1.6 * most, 0, most)); this.turning.lerp(a, damp(1.4 * Math.min(2, 260 / this.long + 0.35), dt)); const w = this.turning.length();

@@ -34,11 +34,11 @@ export class Tether {
     const P = this.p, W = this.was, seg = len / (N - 1); this.u.uT.value += dt; this.o.copy(a); if (P[0]!.distanceToSquared(a) > 4e6) this.set(a);
     for (let i = 1; i < N - 1; i++) { const p = P[i]!, w = W[i]!, d = this.d.copy(p).sub(w); d.addScaledVector(drift, -dt).multiplyScalar(0.985).addScaledVector(drift, dt); w.copy(p); p.add(d); }
     P[0]!.copy(a); P[N - 1]!.copy(b);
-    for (let k = 0; k < 10; k++) for (let i = 0; i < N - 1; i++) { const p = P[i]!, q = P[i + 1]!, d = this.d.copy(q).sub(p), l = d.length(); if (l < 1e-6) continue; const e = (l - seg) / l, u = i ? (i === N - 2 ? 1 : 0.5) : 0, v = i === N - 2 ? 0 : 1 - u; p.addScaledVector(d, e * u); q.addScaledVector(d, -e * v); }
+    for (let k = 0; k < 22; k++) for (let i = 0; i < N - 1; i++) { const p = P[i]!, q = P[i + 1]!, d = this.d.copy(q).sub(p), l = d.length(); if (l < 1e-6) continue; const e = (l - seg) / l, u = i ? (i === N - 2 ? 1 : 0.5) : 0, v = i === N - 2 ? 0 : 1 - u; p.addScaledVector(d, e * u); q.addScaledVector(d, -e * v); }
   }
   private draw() {
     const cam = this.w.camPos, A = this.at, pix = 1.6 * Math.tan(((this.w.camera.fov ?? 60) * Math.PI) / 360) / 700, o = this.o;
-    for (let i = 0; i < N; i++) { const p = this.p[i]!, a = this.p[Math.max(0, i - 1)]!, b = this.p[Math.min(N - 1, i + 1)]!, l = p.distanceTo(cam), s = this.s.copy(b).sub(a).cross(this.d.copy(p).sub(cam)), m = s.length(), w = Math.max(0.34, l * pix * 1.5); if (m > 1e-6) s.multiplyScalar(w / m); else s.set(w, 0, 0); A.setXYZ(i * 2, p.x - s.x - o.x, p.y - s.y - o.y, p.z - s.z - o.z); A.setXYZ(i * 2 + 1, p.x + s.x - o.x, p.y + s.y - o.y, p.z + s.z - o.z); }
+    for (let i = 0; i < N; i++) { const p = this.p[i]!, a = this.p[Math.max(0, i - 1)]!, b = this.p[Math.min(N - 1, i + 1)]!, l = p.distanceTo(cam), s = this.s.copy(b).sub(a).cross(this.d.copy(p).sub(cam)), m = s.length(), w = Math.max(0.24, l * pix * 1.3); if (m > 1e-6) s.multiplyScalar(w / m); else s.set(w, 0, 0); A.setXYZ(i * 2, p.x - s.x - o.x, p.y - s.y - o.y, p.z - s.z - o.z); A.setXYZ(i * 2 + 1, p.x + s.x - o.x, p.y + s.y - o.y, p.z + s.z - o.z); }
     A.needsUpdate = true;
   }
   /** Puts something that goes with the cable at a point, system space. */

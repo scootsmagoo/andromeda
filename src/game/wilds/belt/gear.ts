@@ -70,7 +70,7 @@ class Swing implements GearWork {
     // Never through the ship.
     { const r = this.l.copy(this.p).sub(a), d = r.length(), least = c.me.radius + this.r + 16; if (d < least) this.p.addScaledVector(r, (least - d) / (d || 1)); }
     const speed = this.l.copy(this.v).sub(F.vel).length(); this.taut += ((pull * clamp(speed / 620, 0, 1)) - this.taut) * damp(5, dt); this.T.u.uTaut.value = this.taut; if ((this.creak -= dt) < 0) { this.creak = lerp(0.75, 0.42, this.turn); this.snd.creak(this.taut); c.audio.whoosh(0.25 + 0.5 * this.taut); }
-    this.carry(dt); this.bump(dt, false); const T = this.T, e = this.l.copy(a).sub(this.p).normalize().multiplyScalar(this.r * 0.86).add(this.p).clone(); T.step(dt, a, e, Math.max(a.distanceTo(e) * (1.004 + 0.05 * (1 - this.taut)), 4), F.vel); T.put(T.claw, e); this.point(a);
+    this.carry(dt); this.bump(dt, false); const T = this.T, e = this.l.copy(a).sub(this.p).normalize().multiplyScalar(this.r * 0.86).add(this.p).clone(); T.step(dt, a, e, Math.max(a.distanceTo(e) * (1.003 + 0.03 * (1 - this.taut)), 4), F.vel); T.put(T.claw, e); this.point(a);
   }
   /** Turns the claw to face away from the ship. */ private point(a: V3) { this.T.claw.quaternion.setFromUnitVectors(AFT, this.l.copy(a).sub(this.p).normalize()); }
   /** Moves whatever it is to where the end of the cable is. */

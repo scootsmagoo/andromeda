@@ -18,7 +18,7 @@ class Called implements GearWork {
   private t = 0; private pod: Pod | null = null; private sparks: Sparks | null = null; private w: Whale | null = null; private voice: Voice; private side = 1; private was = V(); private going = V(); private up = false; private leaving = false; private hum = 4; private slip = 0;
   constructor(private c: GearCtx) { this.voice = new Voice(c.audio); this.was.copy(c.here); this.going.copy(c.flight.vel).clampLength(0, SWIM); this.voice.mine('L'); this.voice.mine('H'); }
   private begin() {
-    const c = this.c, w = (this.w = new Whale(540, 1.02, 1.2)); this.pod = new Pod(c.world, 1, 1); this.sparks = new Sparks(c.world, c.world.tier === 'least' ? 220 : 420); w.mood.gold = 0.6; w.mood.hue = 0.12; w.mood.garden = 1; w.mood.glow = 1; w.mood.fade = 0; w.quick = 5; w.agile = 0.45; this.pod.add(w); if (c.world.tier !== 'least') this.pod.school(60);
+    const c = this.c, w = (this.w = new Whale(540, 0.78, 1.25)); this.pod = new Pod(c.world, 1, 1); this.sparks = new Sparks(c.world, c.world.tier === 'least' ? 220 : 420); w.mood.gold = 0.6; w.mood.hue = 0.12; w.mood.garden = 1; w.mood.glow = 1; w.mood.fade = 0; w.quick = 5; w.agile = 0.45; this.pod.add(w); if (c.world.tier !== 'least') this.pod.school(60);
     // Between the ship and whoever is after it, if anybody is.
     const foe = c.foe ?? near(c); a.set(1, 0, 0).applyQuaternion(c.flight.quat); this.side = foe && b.copy(foe.pos).sub(c.here).dot(a) < 0 ? -1 : 1; this.goal(d0, 0); w.put(a.copy(d0).addScaledVector(this.going, RISE).addScaledVector(UP, -1000).addScaledVector(c0.set(0, 0, -1).applyQuaternion(c.flight.quat), -380), c0.set(0, 0, -1).applyQuaternion(c.flight.quat).multiplyScalar(0.4).add(UP)); w.speed = w.pace = 500 + this.going.length(); w.look = c.here; w.sing(); this.voice.deep(0.9);
   }
@@ -27,7 +27,7 @@ class Called implements GearWork {
   step(dt: number, c: GearCtx) {
     if (!this.w) { if (!makeForms()) return true; this.begin(); } const w = this.w!, S = this.sparks!; this.t += dt; a.copy(c.here).sub(this.was); this.was.copy(c.here); const gone = a.length(), most = SWIM * dt;
     // However fast the ship is, the whale only swims so fast: the rest is lent to it.
-    if (gone < 4e5 * dt + 5) { if (gone > most) { w.shift(b.copy(a).multiplyScalar(1 - most / gone)); a.multiplyScalar(most / gone); } if (dt > 0) this.going.lerp(a.divideScalar(dt), damp(9, dt)); } S.begin(dt, c.cam); const t = this.t, m = w.mood; m.fade = this.leaving ? Math.max(0, m.fade - dt * 0.45) : Math.min(1, m.fade + dt * 1.4);
+    if (gone < 4e5 * dt + 6000) { if (gone > most) { w.shift(b.copy(a).multiplyScalar(1 - most / gone)); a.multiplyScalar(most / gone); } if (dt > 0) this.going.lerp(a.divideScalar(dt), damp(9, dt)); } S.begin(dt, c.cam); const t = this.t, m = w.mood; m.fade = this.leaving ? Math.max(0, m.fade - dt * 0.45) : Math.min(1, m.fade + dt * 1.4);
     const nose = c0.set(0, 0, -1).applyQuaternion(c.flight.quat);
     if (!this.leaving) {
       this.goal(d0, 0); b.copy(d0).sub(w.pos); const lag = b.length(); if (t < RISE) { w.toward(d0.addScaledVector(this.going, RISE - t)); w.pace = 700 + this.going.length(); m.jaw = 0.4 * smoothstep(0, 0.8, t); }

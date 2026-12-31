@@ -44,7 +44,7 @@ export class Whale {
     const most = (this.speed + 12) / (this.long * this.agile); a.multiplyScalar(clamp(ang * 1.6 * most, 0, most)); this.turning.lerp(a, damp(1.4 * Math.min(2, 260 / this.long + 0.35), dt)); const w = this.turning.length();
     if (w > 1e-6) { b.copy(this.turning).divideScalar(w); this.dir.applyAxisAngle(b, w * dt).normalize(); this.up.applyAxisAngle(b, w * dt); }
     // Up is up, leaning into the turn; unless it is rolling for the fun of it.
-    if (this.spin) this.up.applyAxisAngle(this.dir, this.spin * dt); else { c0.crossVectors(this.turning, this.dir).multiplyScalar(1.1 / Math.max(most, 0.02)).add(SKY); c0.addScaledVector(this.dir, -c0.dot(this.dir)); if (c0.lengthSq() > 1e-4) this.up.lerp(c0.normalize(), damp(0.7 * Math.min(2, 400 / this.long), dt)); }
+    if (this.spin) { this.up.applyAxisAngle(this.dir, this.spin * dt); this.roll(this.spin * dt * 0.82); } else { c0.crossVectors(this.turning, this.dir).multiplyScalar(1.1 / Math.max(most, 0.02)).add(SKY); c0.addScaledVector(this.dir, -c0.dot(this.dir)); if (c0.lengthSq() > 1e-4) this.up.lerp(c0.normalize(), damp(0.7 * Math.min(2, 400 / this.long), dt)); }
     this.up.addScaledVector(this.dir, -this.up.dot(this.dir)); if (this.up.lengthSq() < 1e-6) this.up.crossVectors(this.dir, b.set(1, 0, 0)); this.up.normalize();
     this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); const sl = STEP * this.size;
     // A quick little one goes several steps in one frame, and its past must not be stretched by it.
@@ -54,6 +54,8 @@ export class Whale {
     if (this.rip.w < 1) this.rip.w = Math.min(1, this.rip.w + dt * 0.8);
     this.wink -= dt; if (this.wink < -0.5) this.wink = 2.5 + 6 * Math.random(); m.blink = this.wink < 0 ? Math.sin((clamp(-this.wink, 0, 0.5) / 0.5) * Math.PI) : 0; this.settle(time); this.see(dt);
   }
+  /** Most of a roll goes through all of it at once. Left to run down from the head, a slow one would be wrung out like a cloth. */
+  private roll(by: number) { for (let i = 0; i < PAST; i++) { const k = (this.top + i) % PAST, q = (this.top + Math.min(PAST - 1, i + 1)) % PAST; b.copy(this.hist[k]!).sub(this.hist[q]!); if (b.lengthSq() > 1e-6) c0.copy(b).normalize(); else if (!i) c0.copy(this.dir); this.lean[k]!.applyAxisAngle(c0, by); } }
   private settle(time: number) {
     const sl = STEP * this.size, first = this.hist[this.top]!, d0 = Math.min(1, first.distanceTo(this.pos) / sl), N = NODES - 1;
     for (let i = 0; i < NODES; i++) {
@@ -136,7 +138,7 @@ export class Pod {
       const base = i * ROWS * NODES * 4, m = w.mood; if (w.hidden) { D[base + 3 * NODES * 4 + 3] = 0; continue; }
       for (let k = 0; k < NODES; k++) { const p = w.at[k]!, r = w.right[k]!, u = w.ups[k]!, o = base + k * 4, o1 = o + NODES * 4, o2 = o1 + NODES * 4; D[o] = p.x - cam.x; D[o + 1] = p.y - cam.y; D[o + 2] = p.z - cam.z; D[o1] = r.x; D[o1 + 1] = r.y; D[o1 + 2] = r.z; D[o2] = u.x; D[o2 + 1] = u.y; D[o2 + 2] = u.z; }
       const q = base + 3 * NODES * 4, set = (k: number, x: number, y: number, z: number, v: number) => { D[q + k * 4] = x; D[q + k * 4 + 1] = y; D[q + k * 4 + 2] = z; D[q + k * 4 + 3] = v; };
-      set(0, w.size, w.size * w.fat, w.long, m.fade); set(1, m.jaw * 0.72, time % 4000, w.flap % 6.2831853, m.puff); set(2, m.glow, m.pulse, m.front, m.gold); set(3, m.scar, m.hue, m.garden, w.eye); set(4, m.blink, m.wide, m.drain, 0); set(5, w.gaze[0].x, w.gaze[0].y, w.gaze[0].z, 0); set(6, w.gaze[1].x, w.gaze[1].y, w.gaze[1].z, 0); set(7, w.rip.x, w.rip.y, w.rip.z, w.rip.w); set(8, 1 - 0.6 * m.tuck, m.tuck, 0, 0);
+      set(0, w.size, w.fat, w.long, m.fade); set(1, m.jaw * 0.72, time % 4000, w.flap % 6.2831853, m.puff); set(2, m.glow, m.pulse, m.front, m.gold); set(3, m.scar, m.hue, m.garden, w.eye); set(4, m.blink, m.wide, m.drain, 0); set(5, w.gaze[0].x, w.gaze[0].y, w.gaze[0].z, 0); set(6, w.gaze[1].x, w.gaze[1].y, w.gaze[1].z, 0); set(7, w.rip.x, w.rip.y, w.rip.z, w.rip.w); set(8, 1 - 0.6 * m.tuck, m.tuck, 0, 0);
     }
     this.tex.needsUpdate = true; this.order.sort((p, q) => p.d - q.d); let nh = 0, nl = 0;
     // Far to near for the thin parts, which are laid one over another.

@@ -520,7 +520,7 @@ const SHADE_FRAG = /* glsl */ `
 varying vec3 vC, vU, vW; varying float vS;
 uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
 void main() {
-  vec3 p = vW * ((exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) / max(-vW.z, 1e-3)), d = p - vC;
+  vec3 p = vW * ((eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) / max(-vW.z, 1e-3)), d = p - vC;
   float h = dot(d, vU), r = length(d - vU * h) / vS;
   float a = (0.62 * exp(-r * r * 16.0) + 0.34 * exp(-r * r * 4.0)) * smoothstep(1.0, 0.7, r) * smoothstep(0.32, 0.14, abs(h));
   if (a < 0.004) discard;

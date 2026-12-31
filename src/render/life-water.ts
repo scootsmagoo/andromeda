@@ -56,6 +56,8 @@ export const SWIM_COLOR = /* glsl */ `
     vec3 q0 = -vViewPosition, q1 = q0 - uPC; float d = uPR - length(q1), slant = max(0.12, dot(normalize(q0), -normalize(q1)));
     #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
       gl_FragDepth = log2(1.0 + (vFragDepth - 1.0) * (1.0 + uPush * (1.0 - uSea.w) * smoothstep(0.0, 0.2, d) / (slant * length(q0)))) * logDepthBufFC * 0.5;
+    #elif defined(USE_REVERSED_DEPTH_BUFFER)
+      gl_FragDepth = gl_FragCoord.z / (1.0 + uPush * (1.0 - uSea.w) * smoothstep(0.0, 0.2, d) / (slant * length(q0)));
     #endif
   }`;
 

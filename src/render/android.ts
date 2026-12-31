@@ -722,7 +722,7 @@ void main() {
   vec3 a = (vec3(-uBox.x, -uBox.y, -uBox.z) - vE) * inv, b = (vec3(uBox.x, 0.0, uBox.z) - vE) * inv, lo = min(a, b), hi = max(a, b);
   float t0 = max(max(lo.x, max(lo.y, lo.z)), 0.0), t1 = min(hi.x, min(hi.y, hi.z));
   float ca = max(-(viewMatrix * vec4(normalize(vW), 0.0)).z, 1e-3);
-  t1 = min(t1, (exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) / ca);
+  t1 = min(t1, (eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) / ca);
   if (t1 <= t0) discard;
   const int N = 14;
   float dt = (t1 - t0) / float(N), t = t0 + dt * ign(gl_FragCoord.xy + fract(uTime * 13.0) * 61.0), len = uBox.y * (0.3 + 0.5 * uPow);
@@ -746,7 +746,7 @@ uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
 void main() {
   vec3 rd = normalize(vP - vE);
   float ca = max(-(viewMatrix * vec4(normalize(vW), 0.0)).z, 1e-3);
-  vec3 p = vE + rd * ((exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) / ca);
+  vec3 p = vE + rd * ((eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) / ca);
   if (abs(p.x) > 0.8 || abs(p.z) > 0.8 || abs(p.y) > 0.5) discard;
   float a = uBody * 0.32 * exp(-dot(p.xz, p.xz) * 7.0);
   for (int i = 0; i < 2; i++) { vec3 d = p - uFoot[i].xyz; d.y = max(abs(d.y) - 0.04, 0.0) * 1.6; a = 1.0 - (1.0 - a) * (1.0 - 0.7 * exp(-dot(d, d) * 70.0)); }

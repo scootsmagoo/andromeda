@@ -342,7 +342,7 @@ export function nearDepth(mat: THREE.Material) {
   const f = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     f.call(mat, s, r);
-    s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\nvFragDepth = 1.0 + gl_Position.w * 0.05;');
+    s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_REVERSED_DEPTH_BUFFER\n gl_Position.z = 0.9 * gl_Position.w + 0.1 * gl_Position.z;\n#else\n vFragDepth = 1.0 + gl_Position.w * 0.05;\n#endif');
   };
   return mat;
 }

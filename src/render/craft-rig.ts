@@ -101,7 +101,7 @@ function shared(world: World): Shared {
 /** Hides effects behind solid things: metres to the scene along the camera axis at this pixel. */
 const SCENE_Z = /* glsl */ `
 uniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;
-float sceneZ(vec2 uv) { return exp2(texture2D(uDepth, uv).r * uLogFar) - 1.0; }
+float sceneZ(vec2 uv) { return eyeZ(texture2D(uDepth, uv).r); }
 `;
 const fxMat = (o: THREE.ShaderMaterialParameters, depth: Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, ...o, uniforms: { ...depth, ...o.uniforms } });

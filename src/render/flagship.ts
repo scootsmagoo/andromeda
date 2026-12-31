@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shadowMatrix } from './depth';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { StationKind } from '../universe/civ';
 import type { Relic } from '../universe/lost';
@@ -428,7 +429,7 @@ export class Flagship implements Deck {
     r.clear();
     r.render(s.sc, cam);
     r.setRenderTarget(old);
-    (this.u.uShadowM!.value as THREE.Matrix4).makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    shadowMatrix(r, cam, this.u.uShadowM!.value as THREE.Matrix4);
     this.u.uShadowOn!.value = 1;
   }
 

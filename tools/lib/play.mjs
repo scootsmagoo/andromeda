@@ -7,7 +7,7 @@ export async function play(page, shot, base) {
   let bad = 0; const nan = process.env.NAN ? await import('../strict.mjs') : null; if (nan) await nan.strict(page);
   page.on('pageerror', (e) => { bad++; console.log('PAGE ERROR', e.stack ?? e.message); });
   await page.routeWebSocket(/.*/, () => {});
-  await page.goto(`${base.replace(/\/$/, '')}/?manual&quality=${process.env.Q ?? 'low'}`);
+  await page.goto(`${base.replace(/\/$/, '')}/?manual&quality=${process.env.Q ?? 'low'}${process.env.EXTRA ?? ''}`);
   await page.waitForFunction(() => window.andromeda, null, { timeout: 180000 });
   await page.evaluate(async () => {
     const g = window.andromeda, w = g.world, draw = w.draw.bind(w);

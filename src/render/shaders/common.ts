@@ -26,7 +26,7 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 export const DEPTH_GLSL = /* glsl */ `
 uniform highp sampler2D uDepth;
 uniform float uLogFar; // log2(far + 1)
-float viewDepth(vec2 uv) { return exp2(texture2D(uDepth, uv).r * uLogFar) - 1.0; }
+float viewDepth(vec2 uv) { return eyeZ(texture2D(uDepth, uv).r); }
 `;
 
 /** Sunlight and skylight for anything standing on, or flying near, a planet. */

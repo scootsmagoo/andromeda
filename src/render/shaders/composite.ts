@@ -91,7 +91,7 @@ float density(vec3 tile, float cover, float hf, float lod) {
   return clamp(d * 4.2, 0.0, 1.0);
 }
 void main() {
-  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, nearNdc, 1.0);
   vec3 vd = normalize(v.xyz / v.w);
   vec3 rd = normalize(uCamRot * vd);
   float dist = viewDepth(vUv) / -vd.z;
@@ -244,7 +244,7 @@ void main() {
   uAlt = uAltU;
   vec4 src = texture2D(uColor, vUv);
   vec3 col = src.rgb;
-  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+  vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, nearNdc, 1.0);
   vec3 vd = normalize(v.xyz / v.w);
   vec3 rd = normalize(uCamRot * vd);
   float dist = viewDepth(vUv) / -vd.z;

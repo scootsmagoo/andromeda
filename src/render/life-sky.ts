@@ -237,7 +237,7 @@ export const SHADE_FRAG = /* glsl */ `
   ${LIT_PARS}
   ${DEPTH_GLSL}
   void main() {
-    vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, -1.0, 1.0); vec3 rd = v.xyz / v.w; rd /= -rd.z;
+    vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, nearNdc, 1.0); vec3 rd = v.xyz / v.w; rd /= -rd.z;
     float z = viewDepth(vUv); if (z > 6000.0) discard;
     vec3 p = rd * z; float k = 0.0;
     float mu = dot(uSunV, uUpV);

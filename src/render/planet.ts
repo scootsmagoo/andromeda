@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LATE } from './depth';
 import { TAU, clamp } from '../core/math';
 import { faceDir, nodeSize } from '../universe/cubesphere';
 import { isGiant } from '../universe/system';
@@ -317,7 +318,7 @@ export class PlanetBody {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
     // Sea bed counts from where it is, or a diver would be shown the coarse version of what is under them.
     n.h = clamp(r.maxH, this.def.ocean ? -9000 : 0, 9000) * (n.level > 3 ? 1 : 0);
-    const mesh = new THREE.Mesh(g, this.mat!);
+    const mesh = new THREE.Mesh(g, this.mat!); mesh.renderOrder = LATE.ground;
     mesh.position.set(...r.center);
     mesh.receiveShadow = n.level >= this.maxLevel - 3;
     mesh.visible = false;

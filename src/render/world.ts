@@ -8,6 +8,7 @@ import type { StarRef, SystemDef } from '../universe/types';
 import { BuildPool } from '../workers/pool';
 import { paintCity } from './city';
 import { soundSums } from './sums';
+import { NEAR, canTurn, eyeSource, openCard, turned } from './depth';
 import { Sky, StarBody, bakeGalaxyMap } from './celestial';
 import { FloraKit } from './flora';
 import { makeLit } from './lit';
@@ -29,7 +30,7 @@ export class World {
   readonly pipe: Pipeline;
   readonly scene = new THREE.Scene();
   readonly fx = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, FAR);
+  readonly camera = new THREE.PerspectiveCamera(62, 1, NEAR, FAR);
   readonly pool = new BuildPool();
   readonly tex: SharedTextures;
   readonly sky: Sky;
@@ -63,8 +64,9 @@ export class World {
   autoScale = true;
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance', stencil: false });
-    soundSums(this.renderer.getContext() as WebGL2RenderingContext);
+    const context = openCard(canvas), turn = canTurn(context);
+    this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, reversedDepthBuffer: turn, logarithmicDepthBuffer: !turn, stencil: false });
+    soundSums(this.renderer.getContext() as WebGL2RenderingContext, eyeSource(turned(this.renderer)));
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;

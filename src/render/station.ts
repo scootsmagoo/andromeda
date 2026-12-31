@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shadowMatrix } from './depth';
 import { clamp, smoothstep } from '../core/math';
 import { FACTIONS, type StationDef } from '../universe/civ';
 import type { Post } from '../universe/keepers';
@@ -228,7 +229,7 @@ export class Station {
     r.setRenderTarget(old);
     m.dispose();
     this.u.uShadow!.value = t.depthTexture;
-    (this.u.uShadowM!.value as THREE.Matrix4).makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    shadowMatrix(r, cam, this.u.uShadowM!.value as THREE.Matrix4);
     this.u.uShadowOn!.value = 1;
   }
 

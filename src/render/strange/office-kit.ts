@@ -116,7 +116,7 @@ export const sees = (u: Record<string, THREE.IUniform>) => { Object.assign(seen,
 export const glowMat = (uniforms: Record<string, THREE.IUniform>, vertPars: string, vert: string, fragPars: string, frag: string, side: THREE.Side = THREE.DoubleSide) => new THREE.ShaderMaterial({
   uniforms: { ...uniforms, ...seen }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side,
   vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\n${vertPars}\nvoid main() { ${vert}\n#include <logdepthbuf_vertex>\n}`,
-  fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;\n${fragPars}\nvoid main() {\n#include <logdepthbuf_fragment>\n float gone = (exp2(texture2D(uDepth, gl_FragCoord.xy / uRes).r * uLogFar) - 1.0) - 1.0 / gl_FragCoord.w; if (gone < 0.0) discard;\n${frag}\n gl_FragColor.rgb *= min(1.0, gone * 4.0); }`,
+  fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform highp sampler2D uDepth; uniform float uLogFar; uniform vec2 uRes;\n${fragPars}\nvoid main() {\n#include <logdepthbuf_fragment>\n float gone = (eyeZ(texture2D(uDepth, gl_FragCoord.xy / uRes).r)) - 1.0 / gl_FragCoord.w; if (gone < 0.0) discard;\n${frag}\n gl_FragColor.rgb *= min(1.0, gone * 4.0); }`,
 });
 
 /** A soft light round every lamp: one draw for all of them. `size` is metres across. */

@@ -30,7 +30,7 @@ function lumps(): { body: Lump[]; head: Lump[] } {
   b([0, 27.9, -23.6], [0, 28, -24.6], 1.4, 1.1, { col: CREAM, kind: 0 }); b([0, 31, -25], [0, 30.6, -26], 0.85, 0.7); b([0, 30.45, -26.75], [0, 30.1, -26.7], 0.52, 0.34, { col: PINK, kind: 2, sq: [1.35, 1, 1], k: 0.35 });
   return { body: L, head: H };
 }
-export function* catSkin(low: boolean): Generator<void, THREE.BufferGeometry> { const L = lumps(), a: Skin = yield* skin([...L.body, ...L.head.slice(0, 2)], [-9, -0.5, -23], [9, 30.2, 53], low ? 0.62 : 0.5, 2.2, 1.5), b: Skin = yield* skin(L.head, [-6.5, 25.4, -28], [6.5, 40.4, -15.4], low ? 0.32 : 0.25, 1.2, 0.8); return join([a, b]); }
+export function* catSkin(low: boolean): Generator<void, THREE.BufferGeometry> { const L = lumps(), a: Skin = yield* skin([...L.body, ...L.head.slice(0, 2).map((h) => ({ ...h, ra: h.ra - 0.3, rb: h.rb - 0.3 }))], [-9, -0.5, -26.5], [9, 37, 53], low ? 0.62 : 0.5, 2.2, 1.5), b: Skin = yield* skin(L.head, [-6.5, 23, -28], [6.5, 40.4, -11.4], low ? 0.32 : 0.25, 1.2, 0.8); return join([a, b]); }
 
 /** How it holds itself. Everything here can be mixed with anything else here. */
 export interface Hold { py: number; pz: number; p0: number; s1: number; s2: number; n: number; bend: number; roll: number; /** Front and back feet, from where they stand at rest. */ fx: number; fy: number; fz: number; hx: number; hy: number; hz: number; /** Feet tucked up against the body. */ tuck: number; tail: number; droop: number; curl: number; /** How far the head goes its own way, 0 to 1. */ free: number; head: number }
@@ -40,13 +40,13 @@ export const HOLDS = {
   walk: { ...STAND, py: 20.4, tail: 0.85, droop: 0.05, n: -0.12 },
   stalk: { ...STAND, py: 14.6, p0: -0.07, s1: 0.05, s2: -0.03, n: -0.5, tail: -0.35, droop: -0.05 },
   crouch: { ...STAND, py: 13.4, p0: -0.2, s1: 0.04, s2: 0.02, n: -0.5, fz: -3, hz: -2, tail: -0.5, droop: -0.07 },
-  sit: { ...STAND, py: 7.2, pz: 9.4, p0: 0.82, s1: -0.1, s2: -0.12, n: -0.3, hx: 1.3, hz: -8.4, fz: 1.2, fx: -1.1, tail: -0.75, droop: -0.2, curl: 0.46 },
-  loaf: { ...STAND, py: 7.4, pz: 12, p0: 0, s1: 0.03, s2: 0.08, n: 0.15, tuck: 1, tail: -0.7, droop: -0.16, curl: 0.44 },
-  sleep: { ...STAND, py: 6.6, pz: 12, p0: 0, s1: -0.02, s2: 0, n: -0.55, bend: 0.72, roll: 0.16, tuck: 1, tail: -0.62, droop: -0.14, curl: -0.52, free: 0, head: -0.35 },
+  sit: { ...STAND, py: 7.2, pz: 9.4, p0: 0.82, s1: -0.1, s2: -0.12, n: -0.3, hx: 1.3, hz: -8.4, fz: 1.2, fx: -1.1, tail: -0.62, droop: 0.1, curl: 0.4 },
+  loaf: { ...STAND, py: 5.2, pz: 12, p0: 0, s1: 0.02, s2: 0.02, n: -0.02, tuck: 1, tail: -0.5, droop: 0.08, curl: 0.4 },
+  sleep: { ...STAND, py: 5.6, pz: 12, p0: 0, s1: -0.02, s2: 0, n: -0.55, bend: 0.72, roll: 0.16, tuck: 1, tail: -0.5, droop: 0.08, curl: -0.46, free: 0, head: -0.35 },
   air: { ...STAND, py: 21, p0: 0.12, s1: -0.08, s2: 0, n: -0.1, fy: 10, fz: -9, hy: 5, hz: 11, tail: 0.2, droop: -0.04 },
   land: { ...STAND, py: 18, p0: -0.3, s1: 0, s2: 0.05, n: -0.1, fz: -5, tail: 0.7, droop: 0 },
   eat: { ...STAND, py: 19.6, p0: -0.36, s1: 0, s2: -0.1, n: -1.05, fz: -1, tail: -0.3, droop: -0.1, free: 0, head: 0.1 },
-  roll: { ...STAND, py: 6.6, pz: 12, p0: 0, bend: 0.3, roll: 2.3, n: 0.1, tuck: 0.7, tail: -0.4, droop: -0.04, curl: 0.3, free: 0.3, fy: 4, hy: 4 },
+  roll: { ...STAND, py: 7.2, pz: 12, p0: 0, s1: -0.05, s2: -0.08, bend: 0.12, roll: 2.3, n: -0.5, tuck: 0.7, tail: -0.4, droop: -0.04, curl: 0.3, free: 0.3, fy: 4, hy: 4 },
 } satisfies Record<string, Hold>;
 export type HoldName = keyof typeof HOLDS;
 
@@ -78,7 +78,7 @@ export class CatBody {
     // The head goes where it likes, as far as a neck lets it.
     const rest = a0.set(0, H.head * 0.6, -1).normalize().applyQuaternion(q0.setFromAxisAngle(Y, H.bend * 2.6)), want = V(); if (this.look) { this.out(want.copy(P[4]!)); want.subVectors(this.look, want).applyQuaternion(q1.copy(this.root).invert()); if (want.lengthSq() < 1) want.set(0, 0, -1); want.normalize(); const yw = clamp(Math.atan2(-want.x, -want.z), -1.35, 1.35), pt = clamp(Math.asin(clamp(want.y, -1, 1)), -1.1, 0.95); want.set(-Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt)); } else want.set(Math.sin(t * 0.21) * 0.3, 0.05 * Math.sin(t * 0.33), -1).normalize();
     want.lerp(rest, 1 - H.free).normalize(); this.gaze.lerp(want, damp(this.look ? 5 : 1.6, dt)).normalize(); const g = this.gaze, look = q1.setFromEuler(new THREE.Euler(Math.asin(clamp(g.y, -1, 1)), Math.atan2(-g.x, -g.z), H.roll * 0.4 + 0.06 * Math.sin(t * 0.5), 'YXZ'));
-    Q[4]!.copy(look); Q[3]!.slerp(look, 0.45); P[4]!.copy(REST[4]!).sub(REST[3]!).applyQuaternion(Q[3]!).add(P[3]!); if (this.to === 'eat') P[4]!.y += Math.max(0, Math.sin(t * 7)) * 0.7;
+    Q[4]!.copy(look); Q[3]!.slerp(look, 0.45); P[4]!.copy(REST[4]!).sub(REST[3]!).applyQuaternion(Q[3]!).add(P[3]!); if (P[4]!.y < 4.6) P[4]!.y = 4.6; if (this.to === 'eat') P[4]!.y += Math.max(0, Math.sin(t * 7)) * 0.7;
     // Whatever the head has not managed, the eyes make up.
     if (this.look) { const e = this.out(a0.copy(P[4]!)); e.subVectors(this.look, e).applyQuaternion(q0.copy(this.root).invert()).applyQuaternion(q0.copy(Q[4]!).invert()).normalize(); this.eye.lerp(e, damp(9, dt)); } else this.eye.lerp(a0.set(0.08 * Math.sin(t * 0.7), 0, -1), damp(3, dt)); this.eye.normalize();
     if (Math.random() < dt * 0.35) this.flick[Math.random() < 0.5 ? 0 : 1] = 1; for (const [n, s] of [[0, 1], [1, -1]] as const) { this.flick[n]! *= Math.exp(-dt * 9); step(B.earL + n, 4, -0.5 * this.ears - this.flick[n]! * 0.3, s * (-0.5 * this.ears + this.flick[n]! * 0.8), s * (-0.4 * this.ears) - s * this.flick[n]! * 0.2); }
@@ -115,7 +115,7 @@ const FUR = /* glsl */ `{
 const EYE = /* glsl */ `{
   gP = (uVR * vec4(-vViewPosition, 1.0)).xyz; vec3 base = diffuseColor.rgb; gR = 0.6; if (vK.x > 0.5) { vec3 d = normalize(vT), g = uGaze, r = normalize(cross(vec3(0.0, 1.0, 0.0), g)); vec2 e = vec2(dot(d, r), dot(d, cross(g, r))); float f = dot(d, g), l = length(e), up = mix(0.62, -0.5, uShut) - 0.3 * abs(d.x), lo = mix(-0.66, -0.42, uShut) + 0.2 * abs(d.x);
     vec3 iris = mix(vec3(0.85, 0.62, 0.08), vec3(0.32, 0.52, 0.1), smoothstep(0.35, 0.85, l)) * (0.75 + 0.5 * texture2D(uDetail, vec2(atan(e.y, e.x) * 0.8, l * 0.3)).r); float w = mix(0.06, 0.62, uPupil); float slit = f > 0.0 ? smoothstep(1.12, 0.92, length(e / vec2(w, 0.72))) : 0.0; iris *= 1.0 - 0.7 * smoothstep(0.78, 0.95, l); base = f > 0.0 ? mix(iris, vec3(0.004), slit) : vec3(0.02);
-    float lid = max(smoothstep(up - 0.03, up + 0.03, d.y), smoothstep(lo + 0.03, lo - 0.03, d.y)); float rim = max(smoothstep(0.12, 0.0, abs(d.y - up)), smoothstep(0.1, 0.0, abs(d.y - lo))); gGlow = base * 0.3 * (1.0 - lid); base = mix(base, mix(vec3(0.4, 0.17, 0.05), vec3(0.03, 0.015, 0.01), rim), lid); gR = mix(0.04, 0.8, lid); }
+    float lid = max(smoothstep(up - 0.03, up + 0.03, d.y), smoothstep(lo + 0.03, lo - 0.03, d.y)); float rim = max(smoothstep(0.12, 0.0, abs(d.y - up)), smoothstep(0.1, 0.0, abs(d.y - lo))); gGlow = base * 0.3 * (1.0 - lid); base = mix(base, mix(vec3(0.24, 0.1, 0.03), vec3(0.03, 0.015, 0.01), rim), lid); gR = mix(0.04, 0.8, lid); }
   diffuseColor.rgb = base; }`;
 /** What there is to see of it. */
 export class Cat {

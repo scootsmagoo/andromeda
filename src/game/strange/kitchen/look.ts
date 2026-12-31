@@ -96,7 +96,7 @@ const SOFT = /* glsl */ `{
   if (kd < 0.5) { vec2 w = q * 6.2832 / 0.22; float far = smoothstep(0.9, 0.25, length(fwidth(q)) / 0.22), th = (sin(w.x) * sin(w.y) * 0.5 + 0.5 * sin(w.x + w.y * 0.5)) * far; float ck = pr > 0.25 && pr < 0.75 ? step(0.5, fract(q.x / 5.0)) + step(0.5, fract(q.y / 5.0)) : 0.0; base = mix(base, vec3(0.62, 0.55, 0.44), ck * 0.42); base *= 0.8 + 0.2 * th + 0.3 * d0.r; gR = 0.96; gH = th * 0.012 + d1.r * 0.05; gThin = base * 0.35 * step(0.75, pr); }
   else if (kd < 1.5) { base *= 0.93 + 0.12 * d1.r; base = mix(base, base * vec3(0.86, 0.74, 0.52), smoothstep(0.5, 0.85, d0.r) * 0.6); gR = 0.93; gH = d1.r * 0.02 + d2.r * 0.006; }
   else if (kd < 2.5) { float hole = smoothstep(0.34, 0.1, texture2D(uDetail, q / 6.0 + 0.1).a), sm = smoothstep(0.3, 0.12, d2.a); base *= (0.72 + 0.5 * d1.r) * (1.0 - 0.6 * hole) * (1.0 - 0.3 * sm); gR = 0.97; gH = -hole * 0.3 - sm * 0.04 + d1.r * 0.12; gThin = base * 0.16; }
-  else if (kd < 3.5) { base *= 0.8 + 0.35 * d0.r; gR = 0.12 + 0.12 * d1.r + 0.5 * step(0.5, pr); gThin = base * (pr < 0.5 ? 0.9 : 0.4); gH = d0.r * 0.15; }
+  else if (kd < 3.5) { base *= 0.8 + 0.35 * d0.r; gR = 0.12 + 0.12 * d1.r + 0.5 * step(0.5, pr); gThin = base * (pr < 0.5 ? 0.9 : 0.4); gH = d0.r * 0.15; if (pr < 0.25 && base.r > base.b * 4.0) { float nv = clamp(dot(normalize(vViewPosition), normalize(fc)), 0.0, 1.0); base = mix(vec3(0.5, 0.2, 0.012), vec3(0.2, 0.05, 0.003), nv) * (0.75 + 0.5 * d0.r); gThin = base * 0.55; gR = 0.05; gH = d0.r * 0.05; } }
   else { base *= 0.7 + 0.6 * d0.r; gR = 0.5; gThin = base * 0.5; gH = d1.r * 0.1; }
   diffuseColor.rgb = base; }`;
 const PRINT = /* glsl */ `{

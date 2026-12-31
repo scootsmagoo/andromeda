@@ -40,7 +40,7 @@ export class Whale {
   }
   /** `near`: somebody is talking to her, or wants to. */
   private mv(dt: number) { const R = this.b.def.R, x = v(1, 0, 0).cross(this.axis).normalize(), y = this.axis.clone().cross(x), t = this.t; void dt;
-    const at = (z: number, o: V3, up: V3) => { const a = this.a - z / R, h = -0.42 + 0.34 * Math.sin(t * 0.32 + z * 0.22) * (1 - this.calm) + 0.25 * this.rise + 0.1 * Math.sin(t * 1.6 + z * 0.9) * smoothstep(0, 3, z) * (1 - 0.5 * this.calm); up.copy(x).multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); o.copy(up).multiplyScalar(R + h); };
+    const at = (z: number, o: V3, up: V3) => { const a = this.a - z / R, h = -0.16 + 0.36 * Math.sin(t * 0.32 + z * 0.22) * (1 - this.calm) + 0.25 * this.rise + 0.1 * Math.sin(t * 1.6 + z * 0.9) * smoothstep(0, 3, z) * (1 - 0.5 * this.calm); up.copy(x).multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); o.copy(up).multiplyScalar(R + h); };
     this.body.bend(at); at(-1.6, this.at, this.up); }
   update(dt: number, near: boolean, talk: boolean): boolean { this.t += dt; this.calm += ((near || talk ? 1 : 0) - this.calm) * damp(0.9, dt); this.rise += ((talk ? 1 : 0) - this.rise) * damp(1.2, dt); this.a += dt * (0.075 * (1 - 0.97 * this.calm)); this.mv(dt); this.spout -= dt; if (this.spout < -9) { this.spout = 1.6; return true; } return false; }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, mixRgb, saturate, smoothstep, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
+import { KNOWN } from '../../../universe/faces';
 import { ACT, Crowd, type Walkers } from '../../../render/crowd';
 import type { Act, Sight } from '../../field';
 import type { Quarry } from '../../munitions';
@@ -9,7 +10,7 @@ import { Goat, Moth, Whale, Worm, sphinx } from './beasts';
 import { Clay, globe } from './clay';
 import { CITY, DESK, Put, afterRain, dressOf, inside, late } from './dress';
 import { Lawn } from './lawn';
-import { ADRIFT, Ball, HOLE, Hoop, RING, SHELL, SPOT, WORLD, WORLDS, Within, off, round, v, within, type Body, type Nature, type V3, type WorldDef, type WorldId } from './plan';
+import { ADRIFT, Ball, HOLE, Hoop, RING, SHELL, SPOT, WORLD, WORLDS, WORMHOLES, Within, off, round, v, within, type Body, type Nature, type V3, type WorldDef, type WorldId } from './plan';
 import { Pull } from './pull';
 import { BLOOMS, BOUGHS, HERE, curve, grow } from './skeleton';
 import { Hum } from './sound';
@@ -20,12 +21,12 @@ import { flower, wood } from './wood';
 /** One small world, as drawn. */
 interface Place { def: WorldDef; ball: Ball; own: Own; mat: THREE.Material; group: THREE.Group; far: THREE.Mesh | null; near: THREE.Mesh | null; puffs: { i: number; p: V3; s: number; k: number }[]; sea: { mesh: THREE.Mesh; whale: { value: THREE.Vector4 }; lift: { value: number } } | null; geos: THREE.BufferGeometry[]; thick: number }
 /** Sun: how far off it goes round, and its light when it is wound. */
-const ORBIT = 430, SUN: Rgb = [7.4, 6.7, 5.7], STUCK = v(0.8, 0.34, 0.5).normalize(), AMBER: Rgb = [1, 0.56, 0.27];
+const ORBIT = 430, SUN: Rgb = [9.2, 8.3, 7], STUCK = v(0.8, 0.34, 0.5).normalize(), AMBER: Rgb = [1, 0.56, 0.27];
 const SKY = /* glsl */ `
   float h = d.y * 0.5 + 0.5; vec3 c = mix(vec3(0.035, 0.05, 0.12), vec3(0.17, 0.09, 0.2), smoothstep(0.75, 0.3, h)); c = mix(c, vec3(0.34, 0.17, 0.16), smoothstep(0.42, 0.05, h) * 0.55);
   float a = vfbm(d * 2.3 + 4.0, 5), b = vfbm(d * 5.1 - a * 2.0, 4); c += vec3(0.3, 0.14, 0.24) * smoothstep(0.45, 0.8, a) * 0.6 + vec3(0.09, 0.22, 0.26) * smoothstep(0.5, 0.85, b) * 0.5; c *= 0.75 + 0.6 * a;
   vec3 q = d * 150.0, i = floor(q), f = fract(q) - 0.5; float s = hash13(i), r = length(f - (vec3(hash13(i + 3.1), hash13(i + 7.7), hash13(i + 1.3)) - 0.5) * 0.5); c += step(0.985, s) * smoothstep(0.16, 0.0, r) * mix(vec3(1.0, 0.75, 0.5), vec3(0.7, 0.85, 1.0), fract(s * 977.0)) * (0.7 + 5.0 * fract(s * 331.0));
-  return c + uGlow * (0.1 * pow(max(dot(d, uSunD), 0.0), 6.0) + 0.35 * pow(max(dot(d, uSunD), 0.0), 90.0));`;
+  c *= 0.72; return c + uGlow * (0.1 * pow(max(dot(d, uSunD), 0.0), 6.0) + 0.35 * pow(max(dot(d, uSunD), 0.0), 90.0));`;
 /** Everything a birth takes, seconds. */
 export const BIRTH = 21;
 
@@ -33,7 +34,7 @@ export const BIRTH = 21;
 export class Orchard extends RealmBase {
   door = { pos: v(), face: v(), reach: 2.1, label: 'Go back to your ship' }; override sun = { dir: STUCK.clone(), color: new THREE.Color() }; override eye = 0.86; readonly step = 'rock' as const;
   readonly s; readonly places = {} as Record<WorldId, Place>; readonly hoop: Hoop; readonly within: Within; readonly pull: Pull; readonly tale: Tale; readonly worm: Worm | null = null; whale!: Whale; goat!: Goat; moth: Moth | null = null; mothT = 0; readonly hum = new Hum();
-  private sky: Heaven; private airs: Airs; puffs: Puffs; glows: Glows; private lawn: Lawn; private rain: Rain; private drip: Rain; private built = false; private work: Generator<void, void>; private lamps: { p: V3; r: number; c: Rgb; on?: () => number }[] = []; private lampO: THREE.Object3D;
+  private sky: Heaven; private airs: Airs; puffs: Puffs; glows: Glows; private lawn: Lawn; private rain: Rain; private drip: Rain; private built = false; private work: Generator<void, void>; private lamps: { p: V3; r: number; c: Rgb; on?: () => number; /** What it goes about with, if it is measured from that. */ b?: Ball }[] = []; private lampO: THREE.Object3D;
   private airI = new Map<WorldId | 'within', number>(); private sunG = new THREE.Group(); private sunGlow = 0; private aimed = v(); private crowd: Crowd | null = null; folk!: Walkers; private spots: { at: () => V3; up: () => V3; face: () => V3; show: () => boolean; on: Body }[] = [];
   private late: THREE.Mesh | null = null; private torn = new THREE.Group(); private bolt: { m: THREE.Mesh; t: number; next: number }; private train: { m: THREE.Mesh; a: number }[] = []; arm: THREE.Mesh | null = null; private bud = new THREE.Group(); private petals: THREE.Mesh[] = []; pipI = 0; private wormMat: THREE.Material | null = null;
   readonly tether: { on: boolean; p: V3; vel: V3; ids: number[] } = { on: false, p: v(), vel: v(), ids: [] };
@@ -41,7 +42,7 @@ export class Orchard extends RealmBase {
   wound: number; bloom: number; healed: number; birth = -1; private orbit = 0; private ripe = 0; private cameraQ = new THREE.Quaternion(); private inQ = new THREE.Quaternion(); time = 0; private cut = 0;
   constructor(readonly c: StrangeCtx) {
     super(c.world, 'The Orchard of Small Worlds'); const w = c.world, s = this.s = shared(w), has = (x: string) => c.has(x);
-    this.glow.setRGB(0.2, 0.19, 0.3); s.uHaze.value.set(0.13, 0.085, 0.16, 0.00052); this.wound = has('wound') ? 1 : 0; this.bloom = has('rained') ? 1 : 0; this.healed = has('graft') ? 1 : 0; this.ripe = this.wound; this.orbit = this.wound ? 0.5 : 0;
+    this.glow.setRGB(0.2, 0.19, 0.3); s.uHaze.value.set(0.13, 0.085, 0.16, 0.00034); this.wound = has('wound') ? 1 : 0; this.bloom = has('rained') ? 1 : 0; this.healed = has('graft') ? 1 : 0; this.ripe = this.wound; this.orbit = this.wound ? 0.5 : 0;
     for (const d of WORLDS) this.places[d.id] = this.place(d, d.id === 'fresh' ? this.nature : undefined);
     this.hoop = new Hoop(WORLD.ring, this.places.ring.ball.c); this.within = new Within(WORLD.hollow, this.places.hollow.ball.c); this.places.fresh.ball.open = has('born');
     const P = this.places; for (const id of ['bruise'] as const) P[id].ball.c.addScaledVector(ADRIFT, 1 - this.healed);
@@ -62,8 +63,10 @@ export class Orchard extends RealmBase {
 
   /** Everything on one world. */
   private *furnish(p: Place): Generator<void, void> {
-    const { def, ball, group } = p, D = dressOf(def.id, this.nature), hole = def.id === 'hollow' ? (u: V3) => u.angleTo(SPOT.hole) < HOLE - 0.03 : undefined, n = def.R > 14 ? 46 : def.R > 9.6 ? 40 : 34, H = hole ? (u: V3) => (hole(u) ? -SHELL * 0.6 : ball.ground(u)) : ball.ground;
-    const g = yield* globe(def.R, def.id === 'mountain' ? 54 : n, H, (u, h, st) => { const [c, k] = D.paint(u, h, st); return [c, k]; }, hole); p.geos.push(g); this.mesh(g, p.mat, group, p.geos); yield;
+    const { def, ball, group } = p, D = dressOf(def.id, this.nature), hole = def.id === 'hollow' ? (u: V3) => u.angleTo(SPOT.hole) < HOLE + 0.02 : undefined, n = def.R > 14 ? 46 : def.R > 9.6 ? 40 : 34, H = hole ? (u: V3) => (hole(u) ? -SHELL * 0.6 : ball.ground(u)) : ball.ground;
+    const g = yield* globe(def.R, def.id === 'mountain' ? 54 : n, H, (u, h, st) => { const [c, k] = D.paint(u, h, st); return [c, k]; }, hole); p.geos.push(g); const skin = this.mesh(g, p.mat, group, p.geos); yield;
+    // Most of the ground lets something plainer throw its shadow.
+    if (!['mountain', 'storm', 'bruise', 'hollow'].includes(def.id)) { skin.castShadow = false; const plain = yield* globe(def.R * 0.985, 14, H, () => [[0, 0, 0], 0]), m = this.mesh(plain, this.dull, group, p.geos); m.receiveShadow = false; }
     const c = new Clay(), put = new Put(c, ball, new Rng(hash32(0xd4e5, WORLDS.indexOf(def)))); D.far(put); if (def.id !== 'bruise') this.stalk(p, c); p.far = this.mesh(c.build(), p.mat, group, p.geos); yield;
     if (D.near) { const e = new Clay(); D.near(new Put(e, ball, new Rng(hash32(0xd4e6, WORLDS.indexOf(def))))); p.near = this.mesh(e.build(), p.mat, group, p.geos); yield; }
     if (ball.sea > -Infinity) this.pour(p, def.id === 'fresh' ? [0.012, 0.13, 0.17] : [0.008, 0.075, 0.13], def.id === 'fresh' ? [0.1, 0.5, 0.46] : [0.07, 0.36, 0.36]);
@@ -76,7 +79,7 @@ export class Orchard extends RealmBase {
     const e = best.clone().sub(p.ball.c), l = e.distanceTo(top), pts = curve([v(0, top.y - 0.5, 0), v(0, top.y + 3.2, 0), top.clone().lerp(e, 0.5).add(v(0, l * 0.14, 0)), e], 14), R = 0.34 + p.def.R * 0.012; c.mat('bark', [0.17, 0.12, 0.055]); c.tube(pts, pts.map((_, i) => R * (i === 0 ? 2.4 : i === 1 ? 1.35 : 1 - 0.25 * Math.sin((i / 14) * Math.PI))), 10, 0.12); p.ball.solids.push({ a: v(0, top.y, 0), b: v(0, top.y + 3.5, 0), r: R * 1.3, eye: true });
     for (const [k, a] of [[0.3, 0.4], [0.42, 3.3]] as const) { const q = pts[Math.round(k * 14)]!, w = v(Math.cos(a), 0.35, Math.sin(a)); c.mat('leaf', [0.075, 0.19, 0.03], 1.4); c.aim(q, w, () => c.leaf(4.2, 2.1, 0.35, 0.22, 8, [0.32, 0.46, 0.08])); }
   }
-  private L: V3[][] | null = null;
+  private dull = this.keep(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); private L: V3[][] | null = null;
   private lines() { return (this.L ??= BOUGHS.map((B) => curve(B.pts.map((q) => v(...q)), 60).slice(B === BOUGHS[0] ? 22 : 0))); }
   private *make(): Generator<void, void> {
     const T = yield* grow(), P = this.places, w = this.world, has = (x: string) => this.c.has(x);
@@ -111,10 +114,10 @@ export class Orchard extends RealmBase {
   private star(c: Clay, p: V3, up: V3, r: number, i: number) { const col = BLOOMS[i % 5]!; flower(c, p, up.clone().normalize(), r, col, 6); this.glows.add(p.clone(), r * 4.6, col, 1.1, 1); this.lamps.push({ p: p.clone(), r: 48, c: [col[0] * 46, col[1] * 46, col[2] * 46] }); }
   /** Inside the hollow one. */
   private *hollowIn(): Generator<void, void> {
-    const P = this.places.hollow, o = this.inOwn = own(-1, [0, 0, 0], 0), m = this.keep(solid(this.world.self, this.s, o)), g = yield* globe(this.within.Ri, 40, within, (u, h) => [mixRgb(mixRgb([0.1, 0.09, 0.15], [0.12, 0.17, 0.12], clamp(0.5 + h, 0, 1)), [0.5, 0.36, 0.7], smoothstep(HOLE + 0.2, HOLE, u.angleTo(SPOT.hole))), 5], (u) => u.angleTo(SPOT.hole) < HOLE - 0.03, true); this.den.push(this.mesh(g, m, P.group)); yield;
+    const P = this.places.hollow, o = this.inOwn = own(-1, [0, 0, 0], 0), m = this.keep(solid(this.world.self, this.s, o)), g = yield* globe(this.within.Ri, 40, within, (u, h) => [mixRgb(mixRgb([0.1, 0.09, 0.15], [0.12, 0.17, 0.12], clamp(0.5 + h, 0, 1)), [0.5, 0.36, 0.7], smoothstep(HOLE + 0.2, HOLE, u.angleTo(SPOT.hole))), 5], (u) => u.angleTo(SPOT.hole) < HOLE + 0.02, true); this.den.push(this.mesh(g, m, P.group)); yield;
     const c = new Clay(), B = { def: P.def, solids: this.within.solids } as unknown as Ball; inside(new Put(c, B, new Rng(88), true)); // The rim, which has a thickness.
-    const H = SPOT.hole, n = 64, m2 = 9; { const c = new Clay(), at = 0, u = v(), q = v(), P2 = P.ball; c.mat('stone', [0.5, 0.36, 0.7]);
-      for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, G = P2.ground(off(H, HOLE + 0.1, a)), lump = 0.12 * Math.sin(a * 7) + 0.09 * Math.sin(a * 13 + 1), prof: [number, number][] = [[HOLE - 0.035, this.within.Ri - 0.4], [HOLE - 0.045, P.def.R - SHELL * 0.6], [HOLE - 0.05, P.def.R - 0.5], [HOLE - 0.045, P.def.R + G - 0.1], [HOLE - 0.02 + lump * 0.02, P.def.R + G + 0.26 + lump], [HOLE + 0.015, P.def.R + G + 0.32 + lump], [HOLE + 0.05, P.def.R + G + 0.14 + lump * 0.6], [HOLE + 0.085, P.def.R + G - 0.05], [HOLE + 0.13, P.def.R + G - 0.6]];
+    const H = SPOT.hole, n = 64, m2 = 11; { const c = new Clay(), at = 0, u = v(), q = v(), P2 = P.ball; c.mat('stone', [0.5, 0.36, 0.7]);
+      for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, G = P2.ground(off(H, HOLE + 0.1, a)), lump = 0.12 * Math.sin(a * 7) + 0.09 * Math.sin(a * 13 + 1), prof: [number, number][] = [[HOLE + 0.12, this.within.Ri + 0.5], [HOLE + 0.03, this.within.Ri - 0.75], [HOLE - 0.035, this.within.Ri - 0.4], [HOLE - 0.045, P.def.R - SHELL * 0.6], [HOLE - 0.05, P.def.R - 0.5], [HOLE - 0.045, P.def.R + G - 0.1], [HOLE - 0.02 + lump * 0.02, P.def.R + G + 0.26 + lump], [HOLE + 0.015, P.def.R + G + 0.32 + lump], [HOLE + 0.05, P.def.R + G + 0.14 + lump * 0.6], [HOLE + 0.085, P.def.R + G - 0.05], [HOLE + 0.13, P.def.R + G - 0.6]];
         prof.forEach(([e, R], j) => { u.copy(off(H, e, a)).multiplyScalar(R); const f = prof[Math.min(m2 - 1, j + 1)]!, g0 = prof[Math.max(0, j - 1)]!, de = (f[0] - g0[0]) * P.def.R, dR = f[1] - g0[1]; q.copy(off(H, e + 0.01, a)).sub(off(H, e, a)).normalize(); const nx = off(H, e, a).multiplyScalar(de).addScaledVector(q, -dR).normalize(); c.vert(u.x, u.y, u.z, nx.x, nx.y, nx.z); }); }
       for (let i = 0; i < n; i++) for (let j = 0; j < m2 - 1; j++) { const k = at + i * m2 + j; c.i.push(k, k + 1, k + m2, k + m2, k + 1, k + m2 + 1); } this.mesh(c.build(), P.mat, P.group); }
     // A little sun of its own, in a cage.
@@ -138,6 +141,8 @@ export class Orchard extends RealmBase {
     const s = new Clay(); s.mat('glow', [1, 0.8, 0.5], 24); s.ball(0, 0, 0, 9, 26); s.mat('gloss', [0.6, 0.4, 0.15], 0.15); for (let i = 0; i < 6; i++) s.at(0, 0, 0, () => s.lathe([[13, -0.6], [13.8, -0.6], [13.8, 0.6], [13, 0.6], [13, -0.6]], 60), i * 0.52, i * 0.61 + 0.3); for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; s.at(Math.cos(a) * 14.4, 0, Math.sin(a) * 14.4, () => s.box(0, -0.8, 0, 1.4, 1.6, 1.2), -a); } const sm = this.mesh(s.build(), this.keep(solid(this.world.self, this.s, own(0, [0, 0, 0], 0), 6)), this.sunG); sm.castShadow = false; this.group.add(this.sunG); this.sunGlow = this.glows.add(v(), 90, [1, 0.72, 0.42], 5, 1);
     // Lamps.
     const L = (id: WorldId, d: V3, h: number, r: number, col: Rgb, on?: () => number) => { const p = spot(id, d, h); this.lamps.push({ p, r, c: col, on }); return p; }; L('step', SPOT.door, 2, 8, [5, 3, 1.3]); L('snow', this.doorWay(v()), 1.5, 9, [7, 4.2, 1.7]); L('snow', SPOT.house, 4.4, 12, [5, 3, 1.3]); const B = L('storm', SPOT.beacon, 4.1, 20, [26, 16, 7], () => 0.55 + 0.45 * Math.sin(this.time * 1.4)); this.glows.add(B, 5, [1, 0.66, 0.3], 1.6); L('mountain', off(SPOT.climber.clone().normalize(), 0.14, 0.2), 1, 5, [3, 1.8, 0.8]); L('city', SPOT.mayor, 2.4, 7, [3, 1.9, 0.9]); for (const [id, d, h] of [['step', SPOT.door, 2.05]] as const) this.glows.add(spot(id, d, h), 1.1, [1, 0.66, 0.3], 0.9);
+    // Something down the holes shines, a bit.
+    for (const w of WORMHOLES) this.lamps.push({ p: w.clone().multiplyScalar(P.bruise.def.R + 1.1), b: P.bruise.ball, r: 13, c: [2.2, 3.4, 1.1], on: () => 0.8 + 0.25 * Math.sin(this.time * 0.9 + w.x * 9) });
     this.pipI = this.glows.add(v(), 0, [1, 0.8, 0.4], 2, 1);
     if (!has('wormout')) { (this as { worm: Worm | null }).worm = new Worm(P.bruise.ball, P.bruise.mat); P.bruise.group.add(this.worm!.body.mesh); this.bin.push(this.worm!.body.geo); this.tale.wormed(this.worm!); } else this.hatch(); void this.wormMat;
     this.rain.u.uC.value = P.storm.ball.c; this.rain.u.uLow.value = 13; this.rain.u.uHigh.value = 17.5;
@@ -157,6 +162,7 @@ export class Orchard extends RealmBase {
     const r = new Rng(41); for (let i = 0; i < 16; i++) { const t = CITY.rows[r.int(0, 5)]! + 0.15, a0 = r.next() * TAU, sp = r.range(0.018, 0.03) * (r.chance(0.5) ? 1 : -1), side = r.range(-0.02, 0.02), at = () => { const a = a0 + sp * this.time; return v(Math.cos(a) * Math.sin(t + side), Math.cos(t + side), Math.sin(a) * Math.sin(t + side)).multiplyScalar(9.53).add(P.city.ball.c); }; this.spots.push({ at, up: () => P.city.ball.up(at(), v()), face: () => { const a = a0 + sp * this.time; return v(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(Math.sign(sp)); }, show: () => true, on: P.city.ball }); }
     const w = this.folk = { count: n, pos: new Float32Array(n * 3), dir: new Float32Array(n * 3), up: new Float32Array(n * 3), speed: new Float32Array(n), seed: new Uint32Array(n), scale: new Float32Array(n).fill(0.17), uniform: new Float32Array(n * 3).fill(-1), trim: new Float32Array(n * 3), cast: new Uint8Array(n).fill(255), act: new Float32Array(n * ACT), tumble: new Float32Array(n * 5) } as Walkers;
     const set = (i: number, cast: number, seed: number, u: Rgb, t: Rgb, s: number) => { w.cast![i] = cast; w.seed[i] = seed; w.uniform!.set(u, i * 3); w.trim!.set(t, i * 3); w.scale![i] = s; }; set(0, 0, 0x7a35, [0.12, 0.2, 0.08], [0.5, 0.3, 0.1], 0.97); set(1, 0, 0x51f0, [0.3, 0.11, 0.08], [0.5, 0.45, 0.35], 0.95); set(2, 1, 0x3c11, [0.6, 0.2, 0.05], [0.1, 0.14, 0.2], 1); set(3, 6, 0x2201, [0.05, 0.05, 0.12], [0.6, 0.42, 0.12], 0.3); for (let i = 4; i < n; i++) { w.seed[i] = hash32(i, 77); w.cast![i] = r.int(0, 4); w.speed[i] = 0.9; }
+    KNOWN.set(0x7a35, { sex: 'female', old: true }); KNOWN.set(0x51f0, { sex: 'male', old: true }); KNOWN.set(0x3c11, { sex: 'female', old: false });
     this.crowd = new Crowd(this.world, this.world.self, this.group, n, 5, 14); this.crowd.ambient.setRGB(0.05, 0.05, 0.07); this.stand(0, null);
   }
   /** The front door of the house. */
@@ -215,7 +221,7 @@ export class Orchard extends RealmBase {
   private sunNow(dt: number) {
     const c = this.c; if (c.has('wound')) this.wound = Math.min(1, this.wound + dt / 7); this.orbit += (dt / 230) * TAU * smoothstep(0.3, 1, this.wound); const k = smoothstep(0, 1, this.wound), a = Math.atan2(STUCK.z, STUCK.x) + this.orbit, e = lerp(Math.asin(STUCK.y), 0.6 + 0.26 * Math.sin(this.orbit * 1 + 0.6), smoothstep(0, 0.6, Math.min(1, this.orbit * 2))), d = this.sun.dir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize();
     const col = mixRgb(AMBER, [1, 0.95, 0.86], k), br = lerp(0.62, 1, k) * (this.pull.cur === this.within ? 0 : 1); const was = this.inside > 0.4; this.inside += ((this.pull.cur === this.within ? 1 : 0) - this.inside) * (dt > 0 ? damp(2.5, dt) : 1); void br; if (this.inside > 0.4 !== was) this.airsNow(); const g = (1 - this.inside) * lerp(0.62, 1, k); this.sun.color.setRGB(SUN[0] * col[0] * g, SUN[1] * col[1] * g, SUN[2] * col[2] * g); this.s.uS.value.copy(d); this.s.uSun.value.setRGB(col[0] * lerp(0.6, 1, k), col[1] * lerp(0.6, 1, k), col[2] * lerp(0.6, 1, k));
-    (this.sky.u.uGlow!.value as THREE.Color).setRGB(col[0] * 1.5, col[1] * 1.3, col[2] * 1.2); this.sunG.position.copy(d).multiplyScalar(ORBIT); this.sunG.rotation.set(this.orbit * 9, this.orbit * 14, 0); this.glows.set(this.sunGlow, this.sunG.position, 80 + 30 * k, col, lerp(1.6, 4, k), 1); this.eye = lerp(0.86, 1.25, this.inside) + 0.12 * (1 - k); this.glow.setRGB(lerp(0.2, 0.12, this.inside), lerp(0.19, 0.11, this.inside), lerp(0.3, 0.19, this.inside));
+    (this.sky.u.uGlow!.value as THREE.Color).setRGB(col[0] * 1.5, col[1] * 1.3, col[2] * 1.2); this.sunG.position.copy(d).multiplyScalar(ORBIT); this.sunG.rotation.set(this.orbit * 9, this.orbit * 14, 0); this.glows.set(this.sunGlow, this.sunG.position, 80 + 30 * k, col, lerp(1.6, 4, k), 1); this.eye = lerp(0.86, 1.25, this.inside) + 0.12 * (1 - k); this.glow.setRGB(lerp(lerp(0.2, 0.12, k), 0.14, this.inside), lerp(lerp(0.19, 0.12, k), 0.12, this.inside), lerp(lerp(0.3, 0.2, k), 0.2, this.inside));
     if (this.ripe < 1 && this.wound >= 1) this.ripe = Math.min(1, this.ripe + dt / 30); const U = this.places.unripe.own; U.uRipe.value = this.ripe * 0.62; U.uRipeC.value.setRGB(0.95, 0.42, 0.14);
     if (c.has('rained')) this.bloom = Math.min(1, this.bloom + dt / 9); if (this.late) { const s = smoothstep(0.15, 1, this.bloom); this.late.scale.setScalar(Math.max(0.001, s)); this.late.visible = s > 0.01; }
   }
@@ -230,7 +236,7 @@ export class Orchard extends RealmBase {
   /** Last thing before it is drawn, with the camera where it is going to be: whose light is whose, and the ten nearest lamps. */
   private late_() {
     const w = this.world, view = w.camera.matrixWorldInverse, o = this.d.copy(this.pos).sub(w.camPos), L = w.self; for (const p of Object.values(this.places)) p.own.uWC.value.copy(p.ball.c).add(o); if (this.inOwn) this.inOwn.uWC.value.copy(this.within.c).add(o);
-    const eye = this.pull.was_; const best = this.lamps.map((l) => ({ l, k: l.p.distanceTo(eye) / l.r })).filter((x) => x.k < 1.6).sort((a, b) => a.k - b.k).slice(0, 10); best.forEach(({ l }, i) => { const p = this.q.copy(l.p).add(o).applyMatrix4(view), k = l.on?.() ?? 1; L.uLamp.value[i]!.set(p.x, p.y, p.z, l.r); L.uLampC.value[i]!.set(l.c[0] * k, l.c[1] * k, l.c[2] * k); }); L.uLampN.value = best.length;
+    const eye = this.pull.was_; const best = this.lamps.map((l) => { const p = l.b ? v().copy(l.p).add(l.b.c) : l.p; return { l, p, k: p.distanceTo(eye) / l.r }; }).filter((x) => x.k < 1.6).sort((a, b) => a.k - b.k).slice(0, 10); best.forEach(({ l, p: at }, i) => { const p = this.q.copy(at).add(o).applyMatrix4(view), k = l.on?.() ?? 1; L.uLamp.value[i]!.set(p.x, p.y, p.z, l.r); L.uLampC.value[i]!.set(l.c[0] * k, l.c[1] * k, l.c[2] * k); }); L.uLampN.value = best.length;
   }
   private creatures(dt: number, c: StrangeCtx) {
     const P = this.places, f = c.feet, rel = (id: WorldId) => (f ? f.clone().sub(P[id].ball.c) : null), S = P.pond;
@@ -247,7 +253,7 @@ export class Orchard extends RealmBase {
     const near = f ? clamp(1.2 - (f.distanceTo(P.storm.ball.c) - 13) / 60, 0, 1) : 0; this.rain.mesh.visible = near > 0; this.thunder(dt, c, near);
   }
   pouring = 0; private blow = 0; private spray: number[] = [];
-  private breath(dt: number) { this.blow -= dt; if (!this.spray.length) for (let i = 0; i < 7; i++) this.spray.push(this.puffs.add(this.places.pond.ball.c, 16, v(0, 30, 0), 0.3, v(0, 1, 0), 0, [1, 1, 1], 0)); const k = clamp(this.blow / 1.4, 0, 1), W = this.whale; this.spray.forEach((i, j) => { const t = (1 - k) * 1.4 - j * 0.07; this.puffs.solid(i, this.blow > 0 && t > 0 ? 0.55 * k : 0); if (this.blow > 0) this.puffs.move(i, this.places.pond.ball.c, 16, W.at.clone().addScaledVector(W.up, 0.9 + 2.6 * t - 1.1 * t * t).add(v(0.3 * Math.sin(j * 2), 0, 0.3 * Math.cos(j * 2)).multiplyScalar(t)), 0.16 + 0.5 * Math.max(0, t)); }); }
+  private breath(dt: number) { this.blow -= dt; if (!this.spray.length) for (let i = 0; i < 7; i++) this.spray.push(this.puffs.add(this.places.pond.ball.c, 16, v(0, 30, 0), 0.3, v(0, 1, 0), 0, [1, 1, 1], 0)); const k = clamp(this.blow / 1.4, 0, 1), W = this.whale; this.spray.forEach((i, j) => { const t = (1 - k) * 1.4 - j * 0.07; this.puffs.solid(i, this.blow > 0 && t > 0 ? 0.42 * k : 0); if (this.blow > 0) this.puffs.move(i, this.places.pond.ball.c, 16, W.at.clone().addScaledVector(W.up, 0.9 + 2.6 * t - 1.1 * t * t).add(v(0.3 * Math.sin(j * 2), 0, 0.3 * Math.cos(j * 2)).multiplyScalar(t)), 0.1 + 0.24 * Math.max(0, t)); }); }
   private thunder(dt: number, c: StrangeCtx, near: number) {
     const B = this.bolt; B.t -= dt; B.next -= dt; this.puffs.flash.value *= Math.exp(-dt * 5); B.m.visible = B.t > 0; if (B.next > 0 || near <= 0) return; B.next = 5 + Math.random() * 8; B.t = 0.16; this.puffs.flash.value = 3; const P = this.places.storm, a = Math.random() < 0.45 ? SPOT.beacon.clone().normalize() : v(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.4).normalize(), top = a.clone().multiplyScalar(17.6), foot = a.clone().multiplyScalar(a.angleTo(SPOT.beacon) < 0.01 ? 19.2 : 13 + P.ball.ground(a)); if (a.angleTo(SPOT.beacon) < 0.01) top.setLength(22); const pts: number[] = [], idx: number[] = []; let q = top.clone(); const x = round(a, 0), z = round(a, Math.PI / 2);
     for (let i = 1; i <= 9; i++) { const t = i / 9, n = top.clone().lerp(foot, t).addScaledVector(x, (Math.random() - 0.5) * 1.1 * (1 - t)).addScaledVector(z, (Math.random() - 0.5) * 1.1 * (1 - t)), o = pts.length / 3, wd = 0.05; for (const s of [x, z]) { const k = pts.length / 3; for (const [p, m] of [[q, -wd], [q, wd], [n, wd], [n, -wd]] as const) pts.push(p.x + s.x * m, p.y + s.y * m, p.z + s.z * m); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } void o; q = n; }
@@ -256,21 +262,22 @@ export class Orchard extends RealmBase {
 
   // ---- A world being born
 
-  begin() { this.birth = 0; this.cut = 0; const p = this.places.fresh; (p.ball as { ground: (u: V3) => number }).ground = new Ball(p.def, this.nature).ground; p.ball.sea = this.nature === 'sea' ? 0 : -Infinity; p.ball.forget(); this.lawn.forget('fresh'); if (this.nature === 'wild') { p.def.air[0] = 0.35; p.def.air[1] = 0.5; p.def.air[2] = 1; } this.birthing = this.furnish(p); this.shown = false; p.ball.open = true; p.thick = 0; }
-  private birthing: Generator<void, void> | null = null; private shown = false;
+  begin() { this.birth = 0; this.cut = 0; { // From the side the light is on, wherever there is a clear view.
+      const C = this.places.fresh.ball.c, s0 = Math.atan2(this.sun.dir.z, this.sun.dir.x), e = v(), q = v(); let best = -1e9; for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, d = Math.atan2(Math.sin(a - s0), Math.cos(a - s0)); let room = 30; for (let k = 0; k <= 4; k++) { const r = lerp(17, 44, k / 4); e.set(Math.cos(a), 0.1, Math.sin(a)).normalize().multiplyScalar(r).add(C); for (const p of Object.values(this.places)) if (p.def.id !== 'fresh') room = Math.min(room, e.distanceTo(p.ball.c) - p.def.R - 2); for (const L of this.lines()) for (const w of L) room = Math.min(room, q.copy(w).distanceTo(e) - 6); } const score = Math.min(room, 6) * 1.6 - Math.abs(Math.abs(d) - 0.95) * 5; if (score > best) { best = score; this.stand0 = a; } } } const p = this.places.fresh; (p.ball as { ground: (u: V3) => number }).ground = new Ball(p.def, this.nature).ground; p.ball.sea = this.nature === 'sea' ? 0 : -Infinity; p.ball.forget(); this.lawn.forget('fresh'); if (this.nature === 'wild') { p.def.air[0] = 0.35; p.def.air[1] = 0.5; p.def.air[2] = 1; } this.birthing = this.furnish(p); this.shown = false; p.ball.open = true; p.thick = 0; }
+  private stand0 = 1.15; private birthing: Generator<void, void> | null = null; private shown = false;
   /** How a birth goes: the bud opens (0 to 5), a star comes on in it (5 to 8), and the star cools into somewhere (8 to 18). */
   private bear(dt: number, c: StrangeCtx) {
     const p = this.places.fresh, was = this.birth, k0 = p.group.children.length; if (this.birthing) { const t = performance.now(); while (performance.now() - t < 5) if (this.birthing.next().done) { this.birthing = null; break; } if (p.group.children.length > k0 || !this.shown) for (const x of p.group.children) if (x !== this.bud) x.visible = false; }
     this.birth += dt; const t = this.birth; if (t > 7.6 && this.birthing) { this.birth = 7.6; }
-    const open = smoothstep(0.6, 5.5, t), fall = smoothstep(8, 14, t); this.pose(open, fall); const G = this.glows, C = p.ball.c, star = smoothstep(3.6, 7.4, t) * (1 - smoothstep(8.6, 14, t)); G.set(this.budGlow, C, 14 + 40 * star, mixRgb([1, 0.6, 0.5], [1, 0.9, 0.7], star), t > 16 ? 0 : (0.7 + 7 * star) * (1 - smoothstep(12, 16, t)), 1);
+    const open = smoothstep(0.6, 5.5, t), fall = smoothstep(8, 14, t); this.pose(open, fall); const G = this.glows, C = p.ball.c, star = smoothstep(3.6, 7.4, t) * (1 - smoothstep(8.6, 14, t)); G.set(this.budGlow, C, 13 + 17 * star, mixRgb([1, 0.6, 0.5], [1, 0.84, 0.6], star), t > 16 ? 0 : (0.7 + 2.6 * star) * (1 - smoothstep(12, 16, t)), 1);
     if (was < 0.6 && t >= 0.6) c.audio.groan(0.5); for (const [at, n] of [[1.5, 60], [3, 64], [4.4, 67], [5.8, 72], [7.2, 76], [9, 79], [10.6, 84], [12.5, 72], [12.6, 76], [12.7, 79]] as const) if (was < at && t >= at) c.audio.chime(n, 1, 2.2); if (was < 7.7 && t >= 7.7) { c.audio.rumble(1, 0.6, 'thud'); c.shake(0.25); }
     if (t > 7.7) { this.shown = true; const s = Math.max(0.02, 1 - Math.exp(-(t - 7.7) * 0.75) * (1 + 0.25 * Math.sin((t - 7.7) * 2.6))); for (const x of p.group.children) if (x !== this.bud) { x.visible = true; x.scale.setScalar(s); } const hot = 1 - smoothstep(9.5, 14.5, t); p.own.uRipe.value = hot * 1.25; p.own.uRipeC.value.setRGB(9 * hot + 1, 3.2 * hot + 0.4, 0.9 * hot + 0.1); if (p.sea) p.sea.lift.value = lerp(0.86, 1, smoothstep(11.5, 16, t)); p.thick = WORLD.fresh.thick * smoothstep(11, 16.5, t); p.puffs.forEach((q) => this.puffs.solid(q.i, q.k * smoothstep(13, 17, t))); this.airsNow(); this.grown = smoothstep(15, 20, t); } else p.puffs.forEach((q) => this.puffs.solid(q.i, 0));
     if (t >= BIRTH) { this.birth = -1; this.bud.visible = false; p.own.uRipe.value = 0; for (const x of p.group.children) x.scale.setScalar(1); this.grown = 1; this.tale.born(); }
   }
   /** The petals: how far open, and how far fallen. */
-  private pose(open: number, fall: number) { this.petals.forEach((m, i) => { const inner = i > 5, a = (i % 6) * (TAU / 6) + (inner ? 0.52 : 0), tilt = lerp(inner ? 2.72 : 2.62, inner ? 1.35 : 1.1, open) - 0.12 * Math.sin(this.time * 0.8 + i) * 0.2; m.rotation.set(0, 0, 0); m.quaternion.setFromEuler(new THREE.Euler(tilt, a, 0, 'YXZ')); m.position.set(Math.sin(a) * 9 * fall, 11.2 - 46 * fall * fall, Math.cos(a) * 9 * fall); m.scale.setScalar(lerp(1, 1.5, open) * (1 - 0.6 * smoothstep(0.7, 1, fall))); m.visible = fall < 0.99; }); }
+  private pose(open: number, fall: number) { this.petals.forEach((m, i) => { const inner = i > 5, a = (i % 6) * (TAU / 6) + (inner ? 0.52 : 0), tilt = lerp(inner ? 2.72 : 2.62, inner ? 1.72 : 1.5, open) - 0.12 * Math.sin(this.time * 0.8 + i) * 0.2; m.rotation.set(0, 0, 0); m.quaternion.setFromEuler(new THREE.Euler(tilt, a, 0, 'YXZ')); m.position.set(Math.sin(a) * 9 * fall, 11.2 - 46 * fall * fall, Math.cos(a) * 9 * fall); m.scale.setScalar(lerp(1, 1.5, open) * (1 - 0.6 * smoothstep(0.7, 1, fall))); m.visible = fall < 0.99; }); }
   camera(pos: V3, quat: THREE.Quaternion, _dt: number): number | null {
-    if (this.birth < 0) { if (this.cut > 0) this.cut = 0; return null; } const t = this.birth, C = this.places.fresh.ball.c, a = 1.15 - 0.045 * t, r = lerp(44, 33, smoothstep(0, 9, t)) - 5 * smoothstep(12, 20, t), e = v(Math.cos(a), lerp(-0.08, 0.3, smoothstep(2, 18, t)), Math.sin(a)).normalize().multiplyScalar(r).add(C), look = C.clone().add(v(0, lerp(5, 1.2, smoothstep(5, 10, t)), 0));
+    if (this.birth < 0) { if (this.cut > 0) this.cut = 0; return null; } const t = this.birth, C = this.places.fresh.ball.c, a = this.stand0 + 0.2 - 0.02 * t, r = lerp(44, 33, smoothstep(0, 9, t)) - 5 * smoothstep(12, 20, t), e = v(Math.cos(a), lerp(-0.08, 0.3, smoothstep(2, 18, t)), Math.sin(a)).normalize().multiplyScalar(r).add(C), look = C.clone().add(v(0, lerp(5, 1.2, smoothstep(5, 10, t)), 0));
     const k = smoothstep(0, 2.2, t) * (1 - smoothstep(BIRTH - 1.6, BIRTH, t)), m = new THREE.Matrix4().lookAt(e, look, v(0, 1, 0)); this.inQ.copy(this.quat).invert(); this.cameraQ.setFromRotationMatrix(m).premultiply(this.quat); const p = this.toLocal(pos, v()).lerp(e, k); this.toWorld(p, pos); quat.slerp(this.cameraQ, k); return lerp(64, 50, k);
   }
 

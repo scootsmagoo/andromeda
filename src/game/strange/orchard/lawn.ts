@@ -7,7 +7,7 @@ import { v } from './plan';
 import { blades, type Own, type Shared } from './stuff';
 
 /** Grass, only on the world underfoot and only as far as its horizon, which is never far. */
-const MOST = 11000, FAR = 11.5;
+const MOST = 13000, FAR = 11.5;
 type Sow = (u: V3, h: number, r: Rng) => [number, Rgb] | null;
 export class Lawn {
   readonly mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private A = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private B = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);

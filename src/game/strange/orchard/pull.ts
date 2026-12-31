@@ -58,10 +58,11 @@ export class Pull {
       if (w.grounded || w.swimming) { this.air = 0; this.foot.on = c; this.foot.at.copy(w.pos).sub(c.c); if (free) this.look(w, dir); else this.aim = null; if (this.aim && jump) { if (w.swimming) { w.pos.addScaledVector(this.up, 0.7); w.swimming = false; } this.leap(w, this.aim); this.aim = null; } }
       else {
         this.air += dt;
-        // They have just jumped, and they were looking at somewhere.
-        if (this.aim && jump && this.air < 0.12) { this.leap(w, this.aim); this.aim = null; }
+        // Off the ground is as good a place to jump from as any.
+        if (free) this.look(w, dir); else this.aim = null;
+        if (this.aim && jump) { this.leap(w, this.aim); this.aim = null; }
         else if (this.air > 0.35) {
-          this.aim = null; let best = c, near = c.gap(w.pos) - 1.5; for (const o of this.bodies) { if (o === c || !o.open || o.def.id === c.def.id && (o instanceof Within || c instanceof Within)) continue; if (o instanceof Within) continue; const d = o.gap(w.pos); if (d < near) { near = d; best = o; } }
+          let best = c, near = c.gap(w.pos) - 1.5; for (const o of this.bodies) { if (o === c || !o.open || o.def.id === c.def.id && (o instanceof Within || c instanceof Within)) continue; if (o instanceof Within) continue; const d = o.gap(w.pos); if (d < near) { near = d; best = o; } }
           if (best !== c) { this.cur = best; this.turning = true; this.on('land', best); }
           else if (near > 30 || this.air > 11) { const f = this.foot; if (f.on) this.leap(w, f.on, f.at.clone().add(f.on.c), { caught: true }); }
         }

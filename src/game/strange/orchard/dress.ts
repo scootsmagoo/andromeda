@@ -52,7 +52,7 @@ const pane = (c: Clay, x: number, y: number, z: number, w: number, h: number, k:
 
 const step: Dress = {
   paint: (u, _h, st) => { const path = smoothstep(0.05, 0.02, Math.abs(n3(u, 1.6, 3)) + 0.02) * 0.4, k = clamp(0.5 + n3(u, 3, 1) * 0.7, 0, 1), g = mixRgb([0.085, 0.17, 0.035], [0.2, 0.27, 0.055], k); return [mixRgb(mixRgb(g, [0.3, 0.2, 0.11], clamp(path + st * 5, 0, 1)), [0.32, 0.24, 0.15], nearTo(u, SPOT.door, 0.1) || nearTo(u, SPOT.gardener, 0.13) ? 0.75 : 0), K.ground]; },
-  blades: 30000,
+  blades: 42000,
   grass: (u, _h, r) => { if (nearTo(u, SPOT.door, 0.09) || nearTo(u, SPOT.gardener, 0.12) || nearTo(u, POLE, 0.09)) return null; const f = n3(u, 4.2, 7), hh = 0.2 + 0.26 * r.next() + 0.14 * n3(u, 2, 5); if (f > 0.12 && r.chance(0.3 * f)) return [-(0.26 + 0.2 * r.next()), r.pick([[0.85, 0.78, 0.7], [0.9, 0.55, 0.08], [0.75, 0.16, 0.2], [0.5, 0.35, 0.85]] as Rgb[])]; return [hh, mixRgb([0.13, 0.27, 0.035], [0.4, 0.46, 0.09], r.next() * 0.55 + 0.25 + f * 0.4)]; },
   far(p) {
     const { c, r } = p, no = (u: V3) => nearTo(u, SPOT.door, 0.34) || nearTo(u, SPOT.gardener, 0.42) || nearTo(u, POLE, 0.22) || nearTo(u, SPOT.goat, 0.12);
@@ -97,7 +97,7 @@ const winder: Dress = {
     // Cogs, half sunk in the ground, and a dial round the middle.
     for (const [d, R, n, w] of [[v(0.9, 0.1, 0.42), 1.5, 14, 0], [v(-0.8, -0.2, 0.55), 1.9, 18, 0.4], [v(0.25, -0.75, 0.6), 1.3, 12, 0.2], [v(-0.35, -0.2, -0.9), 2.1, 20, 0.1], [v(0.8, 0.25, -0.55), 1.2, 11, 0.7]] as const) p.put(d, () => { c.mat('gloss', [0.62, 0.4, 0.14], 0.25); c.lathe([[0.18, 0], [0.18, 0.2], [0.3, 0.2], [0.34, 0.09], [R * 0.72, 0.09], [R * 0.76, 0.16], [R, 0.16], [R, -0.1]], n * 2); for (let i = 0; i < n; i++) c.at(0, 0, 0, () => c.box(0, -0.06, -R - 0.09, (R * 3) / n, 0.2, 0.24, 0.85), (i / n) * TAU + w); c.mat('gloss', [0.7, 0.12, 0.07], 0.1); c.ball(0, 0.18, 0, 0.14, 10); }, { lift: 0.02 });
     // The track the handle runs over, worn bright.
-    c.mat('gloss', [0.85, 0.62, 0.28], 0.05); const y = SPOT.key.y / SPOT.key.length(), n = 72, R = 6.04; for (let i = 0; i < n; i++) { const a0 = (i / n) * TAU, a1 = ((i + 0.86) / n) * TAU, q = (a: number, dy: number): readonly [number, number, number] => { const Y = y + dy, s = Math.sqrt(1 - Y * Y); return [Math.cos(a) * s * R, Y * R, Math.sin(a) * s * R]; }; c.quad(q(a0, -0.05), q(a0, 0.05), q(a1, 0.05), q(a1, -0.05)); }
+    c.mat('gloss', [0.85, 0.62, 0.28], 0.05); const y = SPOT.key.y / SPOT.key.length(), n = 72, R = 6.1; for (let i = 0; i < n; i++) { const a0 = (i / n) * TAU, a1 = ((i + 0.86) / n) * TAU, q = (a: number, dy: number): readonly [number, number, number] => { const Y = y + dy, s = Math.sqrt(1 - Y * Y); return [Math.cos(a) * s * R, Y * R, Math.sin(a) * s * R]; }; c.quad(q(a0, -0.05), q(a0, 0.05), q(a1, 0.05), q(a1, -0.05)); }
     // The drum round the stalk that all the spring is in.
     c.at(0, 5.9, 0, () => { c.mat('gloss', [0.5, 0.29, 0.1], 0.2); c.lathe([[1.5, -0.3], [1.5, 0.12], [1.2, 0.2], [1.2, 1.3], [1.42, 1.38], [1.42, 1.55], [0.6, 1.7], [0.5, 2.4]], 32); c.mat('gloss', [0.8, 0.56, 0.22], 0.1); for (let i = 0; i < 9; i++) c.lathe([[1.21, 0.3 + i * 0.11], [1.29, 0.34 + i * 0.11], [1.21, 0.38 + i * 0.11]], 32); }); p.b.solids.push({ a: v(0, 5.8, 0), b: v(0, 8, 0), r: 1.45, eye: true });
   },
@@ -219,7 +219,7 @@ const fresh = (n: Nature): Dress => ({
   far(p) {
     const { c, r } = p, B = SPOT.seedbed.clone().normalize(), no = (u: V3) => nearTo(u, B, 0.34) || nearTo(u, POLE, 0.18) || (n === 'sea' && p.b.ground(u) < 0.3);
     // Everything is new, so everything is small.
-    p.scatter(n === 'sea' ? 9 : 13, no, (u) => { const h = r.range(1, 1.9); p.put(u, () => (n === 'wild' ? (r.chance(0.5) ? crystal(p, h) : tree(p, h, [0.12, 0.08, 0.35], [0.35, 0.75, 0.9], { leaves: 44, trunk: [0.12, 0.09, 0.16] })) : tree(p, h, [0.08, 0.2, 0.03], [0.5, 0.6, 0.14], { leaves: 50, fruit: n === 'warm' ? [0.95, 0.6, 0.15] : undefined }))); p.post(u, 0.15, h * 0.6); });
+    p.scatter(n === 'sea' ? 12 : 34, no, (u, i) => { const h = i < 9 ? r.range(1.7, 2.6) : r.range(0.6, 1.5); p.put(u, () => (n === 'wild' ? (r.chance(0.5) ? crystal(p, h) : tree(p, h, [0.12, 0.08, 0.35], [0.35, 0.75, 0.9], { leaves: 44, trunk: [0.12, 0.09, 0.16] })) : tree(p, h, [0.08, 0.2, 0.03], [0.5, 0.6, 0.14], { leaves: 50, fruit: n === 'warm' ? [0.95, 0.6, 0.15] : undefined }))); p.post(u, 0.15, h * 0.6); });
     p.put(B, () => bench(c, [0.45, 0.3, 0.17]), { to: v(-0.3, 0.3, 0.9) }); p.post(B, 0.45, 0.6);
   },
 });

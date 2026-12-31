@@ -70,9 +70,9 @@ export function water(lit: LitUniforms, s: Shared, o: Own, deep: Rgb, shoal: Rgb
       gBump = vec3(0.0, a.gb - 0.5) * w.x + vec3(a.g - 0.5, 0.0, a.b - 0.5) * w.y + vec3(a.gb - 0.5, 0.0) * w.z + 0.8 * (vec3(0.0, b.gb - 0.5) * w.x + vec3(b.g - 0.5, 0.0, b.b - 0.5) * w.y + vec3(b.gb - 0.5, 0.0) * w.z);
       float sh = clamp(vColor.r, 0.0, 1.0), dim = uWhale.w > 0.0 ? smoothstep(1.0, 0.25, length(vP - uWhale.xyz) / uWhale.w) : 0.0;
       float lap = 0.5 + 0.5 * sin(sh * 26.0 - uT * 1.4 + a.r * 5.0); gFoam = smoothstep(0.62, 0.98, sh + 0.2 * (c.r - 0.5)) * (0.35 + 0.65 * lap) * smoothstep(0.42, 0.6, b.r + 0.25 * sh);
-      vec3 q = mix(uDeep, uShoal, smoothstep(0.0, 0.85, sh)); q += uShoal * 0.35 * smoothstep(0.62, 0.8, c.a + 0.25 * sh) * sh; q *= 1.0 - 0.62 * dim; diffuseColor.rgb = mix(q, vec3(0.85), gFoam);
+      vec3 q = mix(uDeep, uShoal, smoothstep(0.0, 0.85, sh)); q += uShoal * 0.35 * smoothstep(0.62, 0.8, c.a + 0.25 * sh) * sh; q *= (0.72 + 0.6 * a.r) * (1.0 - 0.5 * dim); diffuseColor.rgb = mix(q, vec3(0.85), gFoam);
     }`,
-    normal: 'normal = normalize(normal - mat3(modelViewMatrix) * gBump * 0.42); dayAt(normal);',
+    normal: 'normal = normalize(normal - mat3(modelViewMatrix) * gBump * 0.8); dayAt(normal);',
     rough: 'roughnessFactor = mix(0.09, 0.8, gFoam);',
     emissive: '{ float f = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += diffuseColor.rgb * gSky + gSky * (0.06 + 0.75 * f * f * f * f); }',
     gloss: SHADE, wet: HAZE,
@@ -87,11 +87,11 @@ export function blades(lit: LitUniforms, s: Shared, o: Own): THREE.MeshStandardM
       vec3 gu = normalize(iA.xyz) * uIn, ge = normalize(cross(gu, vec3(0.31, 0.2, 0.93))), gn = cross(gu, ge); float ga = iB.w * 6.2832, gh = abs(iA.w) * uGrow, gy = position.y, flower = step(iA.w, 0.0);
       vec3 gx = ge * cos(ga) + gn * sin(ga), gz = cross(gx, gu); float gust = sin(uT * 1.6 + dot(iA.xyz, vec3(0.7, 0.4, 0.9))) * 0.5 + 0.5, bend = (0.25 + 0.5 * fract(iB.w * 7.0) + 0.35 * gust) * gy * gy;
       vec3 away = iA.xyz - uFeet; float near = 1.0 - smoothstep(0.25, 0.85, length(away)); away -= gu * dot(away, gu);
-      float wide = mix(0.028, 0.012, flower) * (1.0 - gy * gy * 0.9) + flower * smoothstep(0.86, 0.9, gy) * 0.055;
+      float wide = mix(0.042, 0.012, flower) * (1.0 - gy * gy * 0.9) + flower * smoothstep(0.86, 0.9, gy) * 0.055;
       transformed = iA.xyz + gx * position.x * wide * (0.7 + gh) + gz * bend * gh * mix(1.0, 0.35, flower) + gu * gy * gh * (1.0 - 0.3 * bend) * (1.0 - 0.55 * near) + away * near * gy * 0.9;
       vH = gy; vG = mix(iB.rgb, flower > 0.5 && gy < 0.85 ? vec3(0.1, 0.2, 0.04) : iB.rgb, flower); vQ = (modelMatrix * vec4(transformed, 1.0)).xyz - uWC;`,
     fragPars: `${DAY}\nvarying vec3 vG; varying float vH; uniform float uRipe, uIn; uniform vec3 uRipeC; uniform vec4 uHaze;`,
-    color: 'diffuseColor.rgb = vG * (0.35 + 0.95 * vH); if (uRipe > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uRipeC * (0.3 + vH) * 0.6, 0.35 * uRipe);',
+    color: 'diffuseColor.rgb = vG * (0.52 + 0.66 * vH); if (uRipe > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uRipeC * (0.3 + vH) * 0.6, 0.35 * uRipe);',
     // Lit as the ground it stands on is, or a field of it sparkles.
     normal: 'normal = normalize(mat3(viewMatrix) * vQ * uIn + normal * 0.3); dayAt(normal);',
     emissive: 'totalEmissiveRadiance += diffuseColor.rgb * gSky;', thin: '0.8 * gDayC', gloss: `0.25 * ${SHADE}`, wet: HAZE,
@@ -142,7 +142,7 @@ export class Airs {
             vec3 p = d * t - vC; float r = max(length(p), 0.01), mu = dot(p, S) / r, k = min(vR / r, 1.0), od = exp(-max(r - vR, 0.0) / H) * dt * beta, day = smoothstep(-0.3, 0.32, mu + 0.6 * sqrt(max(0.0, 1.0 - k * k)));
             L += exp(-tau) * od * day * mix(vec3(1.0, 0.42, 0.22) * (0.8 + 1.8 * fwd), vI.rgb, smoothstep(-0.12, 0.42, mu)) * (1.0 + 1.6 * fwd); tau += od; t += dt;
           }
-          gl_FragColor = vec4(L * uSun * mix(2.5, 1.2, here), (1.0 - exp(-tau)) * 0.55);
+          gl_FragColor = vec4(L * uSun * mix(2.3, 0.6, here), (1.0 - exp(-tau)) * mix(0.55, 0.3, here));
         }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; o.dispose();
   }

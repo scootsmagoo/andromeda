@@ -99,6 +99,6 @@ export function* globe(R: number, n: number, h: (u: V3) => number, paint: (u: V3
     }
     if (j % 6 === 5) yield;
   }
-  for (let f = 0; f < 6; f++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = f * (n + 1) * (n + 1) + j * (n + 1) + i, e = o + n + 1; if (gone[o] && gone[o + 1] && gone[e] && gone[e + 1]) continue; if (inside) I.push(o, e, o + 1, o + 1, e, e + 1); else I.push(o, o + 1, e, o + 1, e + 1, e); }
+  for (let f = 0; f < 6; f++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = f * (n + 1) * (n + 1) + j * (n + 1) + i, e = o + n + 1; if (gone[o] || gone[o + 1] || gone[e] || gone[e + 1]) continue; if (inside) I.push(o, e, o + 1, o + 1, e, e + 1); else I.push(o, o + 1, e, o + 1, e + 1, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(M, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aK', new THREE.BufferAttribute(A, 2)); g.setIndex(I); g.computeBoundingSphere(); return g;
 }

@@ -54,7 +54,7 @@ class Maw implements Wonder {
     lie(c, this.quat); this.inv.copy(this.quat).invert(); const w = c.world;
     this.scene = new Floating(w, c.at); this.fx = new Floating(w, c.at); for (const g of [this.scene, this.fx]) g.quaternion.copy(this.quat); w.scene.add(this.scene); w.fx.add(this.fx);
     this.lens = new Lens(w, c.at); this.lens.quat.copy(this.quat); this.rubble = new Rubble(w, this.scene, this.fx, c.spot.seed); this.dials = new Dials(); this.sound = new MawSound(c.audio);
-    this.gone = c.best('gone') ?? 0; this.iron = c.best('iron') ?? 0; this.him.at.copy(HIM);
+    this.gone = c.best('gone') ?? 0; this.iron = IRONS.filter((_, i) => c.has(`iron${i}`)).length; this.him.at.copy(HIM);
     this.work.push(
       () => { this.sparks = new Sparks(w, this.fx); this.hoops = new Hoops(w, this.fx); this.passers = new Passers(w, this.fx); this.line = new Line(w, this.fx); },
       () => { this.lamp = new Lamp(w, this.scene, this.fx, c.spot.seed); const p = V(18.6, 3.4, 6.4).multiplyScalar(RS); this.lamp.place(p, q0.setFromUnitVectors(V(0, 1, 0), V(0.1, 1, -0.06).normalize())); this.lamp.supper.visible = !c.has('over'); },
@@ -151,7 +151,7 @@ class Maw implements Wonder {
     const H = this.hoops.all, out = this.vel.dot(this.at) / Math.max(this.speed, 1) / Math.max(this.at.length(), 1), D = this.dive, c = this.c;
     if (!this.throwing) {
       if (this.h < 5) { if (!D.on) { D.on = true; D.low = this.h; } D.low = Math.min(D.low, this.h); } else if (this.h > 9) D.on = false;
-      if (D.on && out > 0.35 && this.h > D.low + 0.7 && this.speed > 1400) { D.on = false; this.throwing = { next: 0, score: 0, hit: 0 }; for (let i = 0; i < 5; i++) { const o = H[i + 1]!; o.on = true; o.lit = 0; o.t = 0; o.r = 380 + i * 60; this.ahead(o.at, MARKS[i]!); } this.sound.s.air(200, 3000, 1, 0.24, { soft: 0.3 }); }
+      if (D.on && out > 0.35 && this.h > D.low + 0.7 && this.speed > 1400) { D.on = false; this.throwing = { next: 0, score: 0, hit: 0 }; for (let i = 0; i < 5; i++) { const o = H[i + 1]!; o.on = true; o.lit = 0; o.t = 0; o.r = 820 + i * 130; this.ahead(o.at, MARKS[i]!); } this.sound.s.air(200, 3000, 1, 0.24, { soft: 0.3 }); }
       return;
     }
     const S = this.throwing, i = S.next, o = H[i + 1]!, dir = b.copy(this.vel).divideScalar(Math.max(this.speed, 1)).clone();
@@ -263,6 +263,8 @@ class Maw implements Wonder {
       // The river takes along whoever is in it.
       if (h > RIVER.to - 0.6 && h < RIVER.from + 0.6) { const s = alongRiver(p.x, p.z); if (s > 0.01 && s < 0.97 && river(s, a).multiplyScalar(RS).distanceTo(p) < 1700) { river(s + 0.01, b).multiplyScalar(RS).sub(a).normalize(); p.addScaledVector(b, RUN * dt * 60000); } }
     }
+    // The fire holds a ship up that comes in low along it: skimming ought to be easy, and going through ought still to be possible.
+    if (this.mode === 'free' && v.length() > 900) { const f0 = this.inFire(), al = this.alt; if (f0 > 0.3 && al > -260 && al < 240 && Math.abs(v.y) < 0.45 * v.length()) { p.y += (240 - al) * damp(3.2, dt); if (v.y < 0) v.y *= Math.exp(-dt * 3); } }
     p.addScaledVector(v, dt); this.bump(p, v, f, dt); this.world(p, f.pos); f.vel.copy(v).applyQuaternion(this.quat); if (!Number.isFinite(p.x + v.x)) { f.vel.set(0, 0, 0); f.pos.copy(this.world(V(0, 6, 0).multiplyScalar(RS))); }
     return true;
   }

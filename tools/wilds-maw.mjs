@@ -10,5 +10,47 @@ export default async (page, shot, base, [part = 'look', ...rest]) => {
   if (part === 'look') {
     await look('far'); await go('200', async () => wild('maw', 200e3)); await look('200km'); await go('60', async () => wild('maw', 45e3, [0.5, 0.25, 0.8])); await look('45km');
   } else if (part === 'views') { for (const n of (rest[0] ?? Object.keys(views).join()).split(',')) { await go(n, async ([p, l]) => { WC.done('hello'); await at(p, l); }, views[n]); await look(`v-${n}`); } }
+  // Everything below plays it with the keys. `turn` points the nose, as a mouse would.
+  const sum = () => page.evaluate(() => ({ mode: W.mode, job: W.job, h: F(W.h), v: Math.round(G.flight.speed), burn: F(W.burn), heat: F(W.heat), own: F(W.own), out: Math.round(W.out), hull: F(G.combat.hull ?? -1), toasts: toasts(), bark: document.querySelector('.hud-bark')?.textContent }));
+  await go('pilot', async () => {
+    window.turn = (p, k = 0.12) => { const f = G.flight, q = f.quat.clone(), v = f.vel.clone(), t = f.throttle, b = f.boost, m = f.mode; f.place(f.pos.clone(), p.clone(), new V(0, 1, 0).applyQuaternion(q)); const to = f.quat.clone(); f.quat.copy(q).slerp(to, k); f.vel.copy(v); f.throttle = t; f.boost = b; f.mode = m; };
+    window.H = () => W.at.clone().divideScalar(3000); window.key = (k, on) => { if (G.input.held(k) !== on) G.input.fake(k, on); };
+  });
+  const throwIt = async (n) => {
+    await go(`dive ${n}`, async () => { let low = 99; const r = await until(() => W.h < 2.75, 90, () => { key('KeyW', true); key('ShiftLeft', W.h > 9.5); turn(HOLE(...(W.guide.clone().divideScalar(3000).toArray()))); low = Math.min(low, W.h); }); return [r, F(W.h), Math.round(G.flight.speed)]; });
+    if (n === 1) await look('t-low');
+    await go(`burn ${n}`, async () => { const d = G.flight.vel.clone().normalize(); const r = await until(() => W.mode !== 'free' || W.throwing, 20, () => { key('ShiftLeft', true); key('KeyW', true); turn(G.flight.pos.clone().addScaledVector(d, 1e4)); }); return [r, F(W.h), Math.round(G.flight.speed), F(W.burn)]; });
+    if (n === 1) { await look('t-rings'); await go('near', async () => until(() => !W.throwing || W.throwing.next >= 1, 10, () => {})); await look('t-ring2'); }
+    await go(`out ${n}`, async () => { const d = G.flight.vel.clone().normalize(); const r = await until(() => !W.throwing, 20, () => { turn(G.flight.pos.clone().addScaledVector(d, 1e4)); }); key('ShiftLeft', false); return [r, document.querySelector('.hud-banner')?.textContent, WC.best('throw')]; });
+  };
+  if (part === 'throw') { await go('to', async () => wild('maw')); await throwIt(1); await go('after', async () => { await run(5); key('KeyW', false); }); console.log(JSON.stringify(await sum())); await look('t-after'); }
+  if (part === 'iron') {
+    await go('set', async () => { WC.done('hello'); WC.done('thrown'); await wild('maw'); });
+    for (let i = 0; i < 5; i++) { console.log(await go(`iron ${i}`, async (i) => { const s = () => W.sights().find((q) => q.key.endsWith('iron')); const r = await until(() => W.iron > i, 80, () => { const q = s(); if (!q) return; const d = q.pos.distanceTo(G.flight.pos); key('KeyW', true); key('ShiftLeft', d > 9000); turn(q.pos, 0.1); }); key('ShiftLeft', false); return [r, W.iron, F(W.h), Math.round(G.flight.speed)]; }, i)); if (i === 1 || i === 3) await look(`i-${i}`); }
+    console.log(JSON.stringify(await sum()));
+  }
+  if (part === 'surf') {
+    await go('set', async () => { for (const k of ['hello', 'thrown', 'iron']) WC.done(k); await wild('maw', 60e3); });
+    await go('there', async () => { const r = await until(() => W.riding > 0.5, 60, () => { key('KeyW', true); key('ShiftLeft', W.h > 11); const s = W.sights().find((q) => q.key.endsWith('wave')); if (s) turn(s.pos); }); return [r, F(W.h), Math.round(W.alt), Math.round(G.flight.speed)]; });
+    const surf = async () => go('ride', async () => { let hot = 0; const r = await until(() => WC.has('surfed') , 6, () => { key('KeyW', true); key('ShiftLeft', false); hot = Math.max(hot, W.heat); const h = H(), hx = Math.hypot(h.x, h.z), a = Math.atan2(-h.z, h.x), cool = W.heat > 0.8; const r2 = hx * 1.09 < 9.5 ? hx * 1.09 : hx * 0.97, a2 = a + 0.28, p = [Math.cos(a2) * r2, 0, -Math.sin(a2) * r2]; p[1] = cool ? 1.5 : 0.17; turn(HOLE(...p), 0.15); }); return [r, F(W.rode), F(W.h), Math.round(W.alt), Math.round(G.flight.speed), F(hot), F(W.burn)]; });
+    await surf(); await look('s-ride'); for (let i = 0; i < 6; i++) await surf(); await look('s-ride2'); console.log(JSON.stringify(await sum()));
+  }
+  if (part === 'fetch') {
+    await go('set', async () => { for (const k of ['hello', 'thrown', 'tip', 'iron', 'surfed']) WC.done(k); W.burn = 3; await wild('maw', 45e3, [0.6, 0.7, -0.4]); });
+    const him = () => go('to him', async () => { const r = await until(() => W.near < 330, 90, () => { const s = W.sights().find((q) => q.key.endsWith('him')); key('KeyW', G.flight.throttle < 0.9 && W.near > 1500); key('KeyS', W.near < 900 && G.flight.throttle > 0.35); if (s) turn(s.pos); }); key('KeyW', false); key('KeyS', false); return [r, F(W.h), Math.round(W.near), Math.round(G.flight.speed), prompts()]; });
+    await go('half', async () => until(() => W.near < 6000, 60, () => { const s = W.sights().find((q) => q.key.endsWith('him')); key('KeyW', true); if (s) turn(s.pos); })); await look('f-near');
+    console.log(JSON.stringify(await him())); await look('f-him');
+    await go('line', async () => { await tap('KeyL'); key('KeyS', true); const r = await until(() => W.mode === 'climb', 20, () => { const s = W.him.at; turn(HOLE(s.x / 3000, s.y / 3000, s.z / 3000)); }); key('KeyS', false); return [r, W.mode, F(W.him.line)]; }); console.log(JSON.stringify(await sum()));
+    const ride = (s) => go('climb', async (s) => { let lo = 9, hi = -9; const r = await until(() => W.mode !== 'climb', s, () => { key('KeyW', true); key('ShiftLeft', W.lead < 0.2); lo = Math.min(lo, W.lead); hi = Math.max(hi, W.lead); const o = W.hoops.all[W.hop]; if (o) turn(HOLE(o.at.x / 3000, o.at.y / 3000, o.at.z / 3000), 0.1); }); return [r, W.hop, F(W.h), Math.round(G.flight.speed), F(lo), F(hi), F(W.burn), W.mode]; }, s);
+    await ride(4); await look('f-c1'); await ride(7); await look('f-c2'); await ride(7); await look('f-c3'); await ride(40); await go('off', async () => { key('KeyW', false); key('ShiftLeft', false); await run(1.5); }); await look('f-home1'); await go('w', async () => run(4.5)); await look('f-home2'); await go('w2', async () => run(6)); await look('f-home3'); console.log(JSON.stringify(await sum()), await go('over', async () => [WC.has('over'), WC.best('years'), W.job, W.held(), F(W.gone / 3.156e7)]));
+    if (rest[0]) { await go('talk', async () => run(30)); await look('f-after'); }
+  }
+  if (part === 'swallow') {
+    await go('set', async () => { for (const k of ['hello', 'thrown', 'tip', 'iron']) WC.done(k); await wild('maw', 45e3, [0.6, 0.5, 0.5]); });
+    await go('in', async () => { const r = await until(() => W.mode === 'inside', 60, () => { key('KeyW', true); turn(WC.at); }); return [r, Math.round(G.flight.speed)]; });
+    await go('a', async () => run(1.5)); await look('w-in1');
+    const fall = (s) => go('fall', async (s) => { const r = await until(() => W.mode !== 'inside', s, () => { key('KeyW', false); }); return [r, W.caught, F(W.at.y), Math.round(G.flight.speed), W.held()]; }, s);
+    await fall(4); await look('w-in2'); await fall(4); await look('w-in3'); await fall(9); await go('b', async () => run(0.8)); await look('w-out1'); await go('c', async () => run(1.6)); await look('w-out2'); await go('d', async () => run(4)); await look('w-out3'); console.log(JSON.stringify(await sum()));
+  }
   done();
 };

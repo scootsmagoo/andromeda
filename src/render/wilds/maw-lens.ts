@@ -64,7 +64,7 @@ void main() {
     // Close to the fire the first steps are short: that is where its hills are.
     float over = abs(p.y); if (r < 12.5 && over < 1.6) dt = min(dt, min(0.02 + 0.2 * t, 0.55) + over * 0.4);
     if (r < 12.5 && r > 2.4 && over < 1.2) { float rh = length(p.xz), hh = (crestAt(max(rh, 1.0), atan(-p.z, p.x)) - 0.25) * swell(rh) + bigAt(rh); dt = min(dt, 0.09 + 0.012 * gone + abs(p.y - hh) * 1.3); }
-    if (i == 0) dt *= 0.6 + 0.4 * jit;
+    if (i == 0) dt *= 0.8 + 0.2 * jit;
     vec3 a = -1.5 * h2 * p / (r * r * r * r * r), vn = v + a * dt, q = p + vn * dt; float ds = length(q - p); bool last = false;
     if (near && gone + ds > D) { float k = clamp((D - gone) / ds, 0.0, 1.0); q = mix(p, q, k); ds *= k; last = true; }
     float ra = length(p.xz), rb = length(q.xz);
@@ -74,7 +74,7 @@ void main() {
       float ya = p.y - hs, yb = q.y - hs, k = abs(ya - yb) > 1e-4 ? clamp(ya / (ya - yb), 0.0, 1.0) : 0.5;
       vec3 c = mix(p, q, k); float rr = length(c.xz); th = atan(-c.z, c.x);
       float cr = crestAt(rr, th), sw = swell(rr), bg = bigAt(rr); hs = (cr - 0.25) * sw + bg; ya = p.y - hs; yb = q.y - hs;
-      float far = gone + ds * k, fine = 1.0 - smoothstep(1.0, 9.0, far), H = (0.03 + 0.01 * rr) * (1.0 - 0.6 * fine), x0 = clamp(ya / H, -3.0, 3.0), x1 = clamp(yb / H, -3.0, 3.0);
+      float far = gone + ds * k, fine = 1.0 - smoothstep(1.0, 9.0, far), H = (0.03 + 0.01 * rr) * (1.0 - 0.72 * fine), x0 = clamp(ya / H, -3.0, 3.0), x1 = clamp(yb / H, -3.0, 3.0);
       float thick = abs(yb - ya) > 1e-3 * ds ? abs((tanh(x1 * 1.2) - tanh(x0 * 1.2)) / (yb - ya)) * H * 0.886 * ds : exp(-x0 * x0) * ds;
       float body = smoothstep(${F(DISC.in - 0.3)}, ${F(DISC.in + 0.55)}, rr) * (1.0 - smoothstep(${F(DISC.out - 3.2)}, ${F(DISC.out + 1.4)}, rr));
       if (thick * body > 1e-4) {
@@ -83,15 +83,17 @@ void main() {
         // Torn into streamers toward the outside, and gaps swept clear.
         float ragged = smoothstep(6.0, ${F(DISC.out + 1.0)}, rr), lane = 0.5 + 0.5 * sin(rr * 5.3 + sin(rr * 2.1) * 1.7), f = smoothstep(0.2 + 0.34 * ragged, 0.62 + 0.16 * ragged, n + 0.06 * lane + 0.12 * cr * (sw + 0.02) * 6.0);
         float dens = body * (0.03 + 2.4 * f * f) * (1.0 + 1.5 * bg);
+        // Thin about the ship itself, or there would be nothing to see from in it but the inside of a lampshade.
+        dens *= 0.04 + 0.96 * smoothstep(0.03, 0.55, far);
         float tau = thick * dens * 9.0, al = 1.0 - exp(-min(tau, 30.0));
         // Coming at us it is bright and blue; going away, dull and red.
         vec3 go = normalize(cross(vec3(0.0, 1.0, 0.0), c)); float beta = min(0.707 / sqrt(max(rr - 1.0, 0.6)), 0.62), g = sqrt(1.0 - beta * beta) / (1.0 + beta * dot(go, normalize(vn))) * sqrt(max(1.0 - 1.0 / rr, 0.05)) * 1.18;
         float tmp = pow(${F(DISC.in)} / rr, 0.8) * (0.4 + 0.72 * f) * g + (cr * sw * 1.6 + bg * 0.55) * (0.4 + f);
         vec3 glow = heat(tmp) * (0.16 + 1.25 * f * f) * g * g * 1.3;
         // Close to, streaks of hotter gas in cooler, and the sides of the waves that face the middle brighter than those that do not.
-        glow *= mix(1.0, 0.22 + 1.75 * smoothstep(0.34, 0.8, n), fine) * (1.0 + 2.6 * sw * sin(${F(WAVE.arms)} * (th - ${F(WAVE.turn)} * uTime) + ${F(WAVE.wind)} * log(rr)) * -1.0);
+        glow *= mix(1.0, 0.13 + 1.9 * smoothstep(0.4, 0.74, n), fine) * (1.0 + 2.6 * sw * sin(${F(WAVE.arms)} * (th - ${F(WAVE.turn)} * uTime) + ${F(WAVE.wind)} * log(rr)) * -1.0);
         // The lip of a wave, lit through.
-        glow += vec3(1.0, 0.62, 0.3) * (pow(cr, 3.0) * sw * 5.0 + bg * bg * 2.2) * f * exp(-x0 * x0 * 0.1);
+        glow += vec3(1.0, 0.62, 0.3) * (pow(cr, 3.0) * sw * 5.0 + bg * bg * 2.2) * f * mix(1.0, 0.2 + 1.6 * smoothstep(0.42, 0.7, n), fine) * exp(-x0 * x0 * 0.1);
         col += T * al * glow; T *= 1.0 - al * 0.985;
       }
     }
@@ -139,7 +141,7 @@ void main() {
       float zl = length(vec3((uv * 2.0 - 1.0) * uTan, 1.0)), S = viewDepth(uv) * zl / ${F(RS)};
       // Something not much further than the hole is bent by less.
       if (S > max(toward, 1.6) && S < 1e6 && toward > 0.0) { vec3 d2 = normalize(mix(vd, d, 1.0 - toward / S)); vec2 u2 = at(d2); float S2 = viewDepth(u2) * zl / ${F(RS)}; if (S2 > toward) { uv = u2; S = S2; } }
-      bool sk = S > 1e8; if (S > max(toward, 1.6)) bg = mix(cube, texture2D(uColor, uv).rgb, on * (sk ? 1.0 - smoothstep(0.0, 0.004, uWheel) : 1.0));
+      bool sk = S > 1e8; if (S > max(toward, 1.6)) bg = mix(cube, texture2D(uColor, uv).rgb, on * (sk ? (1.0 - smoothstep(0.0, 0.004, uWheel)) * (1.0 - smoothstep(0.03, 0.22, off)) : 1.0));
     }
   }
   float l = dot(bg, vec3(0.3, 0.6, 0.1)); bg = mix(bg, vec3(0.45, 0.75, 1.6) * l * 1.5, uBlue * 0.75) * (1.0 + 2.2 * uBlue);

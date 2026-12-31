@@ -54,7 +54,7 @@ export class Hoops {
         void main() { vec3 n = normalize(aB.xyz), u = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0))); float s = aA.w * 1.25; vec4 v = modelViewMatrix * vec4(aA.xyz + (u * position.x + cross(n, u) * position.y) * s, 1.0); vQ = position.xy * 1.25; vC = aC; vT = aB.w; vW = -v.z; vPx = max(vW, 1.0) * 2.0 / (projectionMatrix[1][1] * uRes.y) / aA.w; gl_Position = projectionMatrix * v; }`,
       fragmentShader: /* glsl */ `varying vec2 vQ; varying vec4 vC; varying float vW, vT, vPx; uniform float uTime; uniform vec2 uRes; ${DEPTH_GLSL}
         void main() {
-          if (viewDepth(gl_FragCoord.xy / uRes) < vW) discard; float r = length(vQ), a = atan(vQ.y, vQ.x), w = max(0.012, vPx * 1.3), d = (r - 1.0) / w, k = exp(-d * d) * min(1.0, 0.012 / w + 0.45) * 2.6 + exp(-abs(r - 1.0) * 16.0) * 0.28;
+          if (viewDepth(gl_FragCoord.xy / uRes) < vW) discard; float r = length(vQ), a = atan(vQ.y, vQ.x), w = max(0.012, vPx * 1.3), d = (r - 1.0) / w, k = exp(-d * d) * min(1.0, 0.012 / w + 0.45) * 4.2 + exp(-abs(r - 1.0) * 14.0) * 0.45;
           // Beads running round it, the way through.
           float b = fract(a * 0.9549297 * 2.0 - uTime * 0.9), next = step(0.5, vC.w) * step(vC.w, 1.5), done = step(1.5, vC.w); k *= 0.55 + next * (0.7 + 1.2 * smoothstep(0.7, 1.0, b)) ;
           k += next * 0.05 * smoothstep(0.2, 1.0, r) * step(r, 1.0); float gone = clamp(vT, 0.0, 1.0); k *= mix(1.0, 1.0 - gone, done); k += done * exp(-pow((r - 1.0 - gone * 0.2) * 24.0, 2.0)) * (1.0 - gone) * 3.0; gl_FragColor = vec4(vC.rgb * k * smoothstep(1.25, 1.1, r), 1.0);

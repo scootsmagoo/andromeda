@@ -54,7 +54,7 @@ function old<T extends THREE.MeshStandardMaterial>(m: T): T { const was = m.onBe
 interface Group { near: THREE.InstancedMesh; far: THREE.InstancedMesh; n: number; f: number }
 const m4 = new THREE.Matrix4(), sc = V(), e = V();
 export class Wrecks {
-  readonly group = new THREE.Group(); private g = new Map<Kind, Group>(); private made: { dispose(): void }[] = []; private bits: THREE.InstancedMesh; private from: { w: Wreck; off: V3; s: V3; q: THREE.Quaternion }[] = []; private last = V(1e12, 0, 0); private near2: number;
+  readonly group = new THREE.Group(); private g = new Map<Kind, Group>(); private made: { dispose(): void }[] = []; private bits: THREE.InstancedMesh; private from: { w: Wreck; off: V3; s: V3; q: THREE.Quaternion }[] = []; private last = V(1e12, 0, 0); private faced = V(); private near2: number;
   /** A place has changed: everything is laid out again next time. */ dirty = true;
   static *build(world: World, gloom: Gloom, plan: Plan): Generator<void, Wrecks> {
     const w = new Wrecks(world, gloom, plan);
@@ -78,13 +78,14 @@ export class Wrecks {
     m.instanceColor = null; g.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4)); m.frustumCulled = false; this.bits = m; this.group.add(m);
   }
   private write(w: Wreck, m: THREE.InstancedMesh, i: number) { m4.compose(w.pos, w.quat, sc.setScalar(w.gone ? 1e-3 : w.s)); m.setMatrixAt(i, m4); (m.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute).setXYZW(i, w.lit > 0.9 ? 0.6 : 0, w.lit * 0.8, w.seed, lerp(0.85, 0.3, clamp(w.lit, 0, 1))); }
-  update(cam: V3, time: number) {
-    this.time.value = time % 3600; const redo = this.dirty || cam.distanceToSquared(this.last) > 200 ** 2;
+  /** `look` is which way the camera faces: what is well behind it is not drawn. */
+  update(cam: V3, look: V3, time: number) {
+    this.time.value = time % 3600; const redo = this.dirty || cam.distanceToSquared(this.last) > 200 ** 2 || look.dot(this.faced) < 0.99;
     if (redo) {
       for (const q of this.g.values()) q.n = q.f = 0;
-      for (const w of this.plan.wrecks) if (!w.loose) { const q = this.g.get(w.kind)!, reach = SIZE[w.kind][0] * w.s, d = Math.max(0, e.copy(w.pos).sub(cam).length() - reach); if (d * d < this.near2 * (reach > 300 ? 2 : 1)) this.write(w, q.near, q.n++); else this.write(w, q.far, q.f++); }
+      for (const w of this.plan.wrecks) if (!w.loose) { const q = this.g.get(w.kind)!, reach = SIZE[w.kind][0] * w.s, l = e.copy(w.pos).sub(cam).length(), d = Math.max(0, l - reach); if (e.dot(look) < l * 0.36 - reach * 1.6 - 260) continue; if (d * d < this.near2 * (reach > 300 ? 2 : 1)) this.write(w, q.near, q.n++); else this.write(w, q.far, q.f++); }
       if (this.dirty) { for (let i = 0; i < this.from.length; i++) { const b = this.from[i]!; m4.compose(e.copy(b.w.pos).add(b.off), b.q, b.w.gone ? sc.setScalar(1e-3) : b.s); this.bits.setMatrixAt(i, m4); } this.bits.instanceMatrix.needsUpdate = true; }
-      this.dirty = false; this.last.copy(cam);
+      this.dirty = false; this.last.copy(cam); this.faced.copy(look);
     }
     for (const q of this.g.values()) { q.near.count = q.n; q.far.count = q.f; }
     let any = redo; for (const w of this.plan.wrecks) if (w.loose) { const q = this.g.get(w.kind)!; if (q.near.count < q.near.instanceMatrix.count) this.write(w, q.near, q.near.count++); any = true; }

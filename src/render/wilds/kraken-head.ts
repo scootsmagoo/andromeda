@@ -49,7 +49,7 @@ export class Beast {
   /** Angry, pale, glad, struck; and a blow about to fall. */ readonly mood = new THREE.Vector4(0, 0, 0, 0); readonly u;
   /** 0 shut to 1 agape. */ gape = 0;
   constructor(lit: LitUniforms, gloom: Gloom, readonly size = 1, fine = 1) {
-    this.u = { ...gloom, uMoodH: { value: this.mood }, uLitH: { value: 0 }, uBeat: { value: 0 }, uPuff: { value: 0 }, uNerve: { value: new THREE.Color(1, 0.36, 0.16) }, uNerveK: { value: 0.8 }, uInward: { value: 1 }, uDull: { value: 0 } }; const keep = <T extends { dispose(): void }>(q: T) => { this.made.push(q); return q; };
+    this.u = { ...gloom, uMoodH: { value: this.mood }, uLitH: { value: 0 }, uBeat: { value: 0 }, uPuff: { value: 0 }, uNerve: { value: new THREE.Color(1, 0.36, 0.16) }, uNerveK: { value: 0.8 }, uInward: { value: 1 }, uDull: { value: 0 }, uGlad: { value: 1 } }; const keep = <T extends { dispose(): void }>(q: T) => { this.made.push(q); return q; };
     const skin = keep(belong(patchLit(new THREE.MeshStandardMaterial({ roughness: 0.4 }), lit, {
       key: 'kraken-head', uniforms: this.u, vertPars: 'attribute vec3 aF; uniform float uT, uBeat, uPuff; varying vec3 vB, vF; varying float vUnder;',
       vertBegin: /* glsl */ `vB = position; vF = aF; vUnder = -normal.y; { float w = sin(uT * (2.4 + 3.0 * uPuff) + position.z / 210.0); transformed.y += aF.x * aF.x * w * 85.0; transformed.x += aF.x * w * 22.0; float puff = aF.y * (0.035 * sin(uT * 0.55) + 0.05 * uBeat + 0.11 * uPuff); transformed.xy += vec2(position.x, position.y - 150.0) * puff; }`,

@@ -13,7 +13,7 @@ import { Voice } from './sound';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), LONG = 1500, THICK = 36, REACH = 6500, BIG = 150;
 const a = V(), b = V(), q0 = new THREE.Quaternion();
-/** Damage: each squeeze, letting go of it, each blow. */ const SQUEEZE = 46, THROW = 190, SLAM = 165;
+/** Damage: each squeeze, letting go of it, each blow. */ const SQUEEZE = 80, THROW = 320, SLAM = 260;
 
 class Work implements GearWork {
   private t = 0; private home: V3; private root: Floating; private rift: Rift; private skin: Arms; private arm = new Arm(LONG, THICK, 3); private gloom; private voice: Voice; private coil: Coil = { at: V(), axis: V(0, 0, 1), r: 40, joints: 15, pitch: 9 };
@@ -46,17 +46,17 @@ class Work implements GearWork {
       }
       case 'swing': {
         // Back past the hole, and then let go on the way through.
-        glow = 1; A.pull = 130; const k = t < 0.95 ? -smoothstep(0, 0.95, t) : lerp(-1, 1.1, smoothstep(0.95, 1.28, t)); this.wrap(0.85); b.copy(A.root).addScaledVector(this.away, k * 950).lerp(this.hold, t < 0.95 ? 1 - smoothstep(0, 0.6, t) : 0); this.turn(dt * 4); const v = a.copy(this.away); this.move(b.clone()); this.away.copy(v);
+        glow = 1; A.pull = 130; const k = t < 0.95 ? -smoothstep(0, 0.95, t) : lerp(-1, 1.1, smoothstep(0.95, 1.28, t)); this.wrap(0.85); b.copy(A.root).addScaledVector(this.away, k * 950).lerp(this.hold, t < 0.95 ? 1 - smoothstep(0, 0.6, t) : 0); this.turn(dt * 4); this.move(b);
         if (t > 1.3) { this.flung = 0.001; this.away.multiplyScalar(1500); this.voice.whip(1.2); this.voice.slap(); c.shake(0.8); this.next('go'); this.hit(THROW); } break;
       }
       case 'slam': {
         // Up, and down. Three times.
-        A.out = 1; const k = (t % 1.05) / 1.05, n = Math.floor(t / 1.05), r = Math.min(f.radius, 900); a.copy(A.root).sub(this.at).normalize(); b.crossVectors(a, V(0.3, 1, 0.2)).normalize(); if (k < 0.62) { A.pull = 40; glow = k / 0.62; A.want.copy(this.at).addScaledVector(a, r + 260).addScaledVector(b, n & 1 ? -900 : 900); this.struck = false; } else { A.pull = 170; glow = 1; A.want.copy(this.at).addScaledVector(a, r * 0.75); if (!this.struck && k > 0.8) { this.struck = true; this.voice.slap(); this.voice.whip(0.6); c.shake(0.7); this.hit(SLAM); } }
+        A.out = Math.min(1, (this.side.length() + 330) / LONG); const k = (t % 1.05) / 1.05, n = Math.floor(t / 1.05), r = Math.min(f.radius, 900); a.copy(A.root).sub(this.at).normalize(); b.crossVectors(a, V(0.3, 1, 0.2)).normalize(); if (k < 0.62) { A.pull = 40; glow = k / 0.62; A.want.copy(this.at).addScaledVector(a, r + 260).addScaledVector(b, n & 1 ? -900 : 900); this.struck = false; } else { A.pull = 170; glow = 1; A.want.copy(this.at).addScaledVector(a, r * 0.75); if (!this.struck && k > 0.8) { this.struck = true; this.voice.slap(); this.voice.whip(0.6); c.shake(0.7); this.hit(SLAM); } }
         if (n >= 3) this.next('go'); break;
       }
       case 'go': A.pull = 14; A.want.copy(A.root).addScaledVector(A.dir, 200); if (t > 0.3) A.out = Math.max(0.02, 1 - (t - 0.3) / 1); if (was < 0.3 && t >= 0.3) this.voice.creak(1); break;
     }
-    if (this.flung && !gone) { this.flung += dt; this.turn(dt * 5); const v = b.copy(this.away); this.move(this.at.clone().addScaledVector(v, dt)); this.away.copy(v).multiplyScalar(Math.exp(-0.5 * dt)); if (this.flung > 2.2) this.letGo(); } else if (gone && this.flung) this.letGo();
+    if (this.flung && !gone) { this.flung += dt; this.turn(dt * 5); this.move(b.copy(this.at).addScaledVector(this.away, dt)); this.away.multiplyScalar(Math.exp(-0.5 * dt)); if (this.flung > 2.2) this.letGo(); } else if (gone && this.flung) this.letGo();
     A.ease(dt, { anger: 0.5, glow }); this.draw(dt); return this.phase !== 'go' || t < 1.9 || this.flung > 0;
   }
   private wrap(k: number) { const C = this.coil; C.at.copy(this.at); C.axis.set(0, 0, 1).applyQuaternion(this.ship!.at); C.r = Math.max(26, this.f.radius * 0.62) * k + 12; this.arm.coil = C; }

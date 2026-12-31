@@ -53,7 +53,7 @@ export function belong<T extends THREE.MeshStandardMaterial>(m: T, g: Gloom, ins
 /** The skin itself. `b` is a place on the body, metres; `s` how far along it; `under` 1 on the belly to -1 on the back; `mood` angry, pale, glad, struck; `lit` a blow about to fall. */
 export const CUTTLE = /* glsl */ `
   vec3 sBase, sGlow; float sH, sRough;
-  uniform vec3 uNerve; uniform float uNerveK, uInward, uDull;
+  uniform vec3 uNerve; uniform float uNerveK, uInward, uDull, uGlad;
   void cuttle(vec3 b, float s, float under, vec4 mood, float lit, float seed, float big) {
     vec4 n0 = texture(uVol, b / (780.0 * big) + seed), n1 = texture(uVol, b / (210.0 * big) + seed * 1.7), n2 = texture(uVol, b / (52.0 * big)); float n3 = texture(uVol, b / (11.0 * big)).g;
     float patchy = smoothstep(0.36, 0.64, n0.r * 0.6 + n1.r * 0.4), wob = sin(uT * 0.8 + n0.b * 18.0), spot = smoothstep(0.5, 0.6, n1.g * 0.45 + n2.r * 0.55 + 0.045 * wob), belly = smoothstep(0.1, 0.75, under);
@@ -71,7 +71,7 @@ export const CUTTLE = /* glsl */ `
     float vein = 1.0 - smoothstep(0.0, 0.022, abs(n0.b * 0.62 + n1.b * 0.38 - 0.5)), fine = 1.0 - smoothstep(0.0, 0.02, abs(n1.g * 0.6 + n2.b * 0.4 - 0.5)), k = fract(s / (7000.0 * big) + uT * 0.11 * uInward + seed), run = exp(-9.0 * k) + exp(-60.0 * (1.0 - k));
     vec3 hot = mix(uNerve, vec3(1.0, 0.09, 0.04), mood.x); hot = mix(hot, g * 1.4, mood.z); hot = mix(hot, vec3(0.5, 0.6, 0.8), mood.y * 0.8);
     sGlow = hot * (vein * (0.05 + 2.1 * run) + fine * (0.02 + 0.3 * run)) * uNerveK * (1.0 - 0.75 * mood.y) * (1.0 + 1.5 * mood.x);
-    sGlow += vec3(1.0, 0.05, 0.02) * mood.x * band * 0.5 * (1.0 - spot) + g * mood.z * (0.4 + 0.45 * band) * (1.0 - 0.5 * spot);
+    sGlow += vec3(1.0, 0.05, 0.02) * mood.x * band * 0.5 * (1.0 - spot) + g * mood.z * uGlad * (0.4 + 0.45 * band) * (1.0 - 0.5 * spot);
     // Just before a blow the light runs out to the end of it, and goes white.
     float rush = smoothstep(0.35, 1.0, sin(s / (210.0 * big) - uT * 21.0)); sGlow += mix(vec3(1.0, 0.24, 0.08), vec3(1.0, 0.8, 0.6), lit) * lit * (0.1 + 1.7 * rush) * (0.4 + 0.6 * patchy);
     sGlow += vec3(1.0, 0.75, 0.6) * mood.w * (0.06 + 0.8 * band * (1.0 - spot) * patchy);
@@ -98,14 +98,15 @@ const SPINE = /* glsl */ `
 const VARY = 'varying vec3 vB; varying vec4 vMood; varying vec4 vS; varying float vFat;';
 const SKIN_FRAG = `${VARY}\n${CUTTLE}`;
 
-export interface SkinLook { nerve: readonly [number, number, number]; nerveK: number; /** 1 if the light runs in to the root, -1 if out. */ inward?: number; breath?: number; /** 1 where it is still trying to pass for cable. */ dull?: number }
+export interface SkinLook { nerve: readonly [number, number, number]; nerveK: number; /** 1 if the light runs in to the root, -1 if out. */ inward?: number; breath?: number; /** 1 where it is still trying to pass for cable. */ dull?: number; /** How brightly it is glad. */ glad?: number }
 /** So many arms of `nodes` points each. Write the points with `set`, and `send` when they have changed. */
 export class Arms {
   readonly data: Float32Array; readonly tex: THREE.DataTexture; readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshStandardMaterial>; readonly cups: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshStandardMaterial> | null = null;
-  readonly u: Record<string, THREE.IUniform>; private made: { dispose(): void }[] = [];
+  readonly u: Record<string, THREE.IUniform>; private each: number; private made: { dispose(): void }[] = [];
   constructor(lit: LitUniforms, gloom: Gloom, readonly n: number, readonly nodes: number, rings: number, sides: number, look: SkinLook, cups = 0, seed = 1) {
+    this.each = cups;
     this.data = new Float32Array(nodes * n * 3 * 4); this.tex = new THREE.DataTexture(this.data, nodes, n * 3, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true;
-    this.u = { ...gloom, uSpine: { value: this.tex }, uN: { value: nodes }, uThin: { value: 1 }, uBreath: { value: look.breath ?? 0.04 }, uNerve: { value: new THREE.Color(...look.nerve) }, uNerveK: { value: look.nerveK }, uInward: { value: look.inward ?? 1 }, uDull: { value: look.dull ?? 0 } };
+    this.u = { ...gloom, uSpine: { value: this.tex }, uN: { value: nodes }, uThin: { value: 1 }, uBreath: { value: look.breath ?? 0.04 }, uNerve: { value: new THREE.Color(...look.nerve) }, uNerveK: { value: look.nerveK }, uInward: { value: look.inward ?? 1 }, uDull: { value: look.dull ?? 0 }, uGlad: { value: look.glad ?? 1 } };
     const rng = new Rng(seed), own = new Float32Array(n * 2); for (let i = 0; i < n; i++) own.set([i, rng.next()], i * 2);
     const g = new THREE.InstancedBufferGeometry(), P: number[] = [], I: number[] = []; for (let j = 0; j <= rings; j++) for (let i = 0; i <= sides; i++) P.push((i / sides) * TAU, j / rings, 0);
     for (let j = 0; j < rings; j++) for (let i = 0; i < sides; i++) { const a = j * (sides + 1) + i, b = a + sides + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -123,11 +124,13 @@ export class Arms {
     }), gloom);
     this.mesh = new THREE.Mesh(g, mat(false)); this.mesh.frustumCulled = false; this.made.push(g, this.mesh.material, this.tex);
     if (cups) {
-      const c = new THREE.InstancedBufferGeometry(), l = new THREE.LatheGeometry([[0.001, 0.02], [0.42, 0.06], [0.7, 0.42], [0.86, 0.5], [1, 0.36], [0.94, -0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 10); c.setIndex(l.index); c.setAttribute('position', l.getAttribute('position')); c.setAttribute('normal', l.getAttribute('normal'));
+      const c = new THREE.InstancedBufferGeometry(), l = new THREE.LatheGeometry([[0.001, 0.02], [0.5, 0.06], [0.78, 0.48], [1, 0.36], [0.94, -0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 8); c.setIndex(l.index); c.setAttribute('position', l.getAttribute('position')); c.setAttribute('normal', l.getAttribute('normal'));
       const ai = new Float32Array(n * cups * 2), ac = new Float32Array(n * cups * 2); for (let i = 0; i < n; i++) for (let k = 0; k < cups; k++) { const o = (i * cups + k) * 2, u = 0.07 + 0.91 * ((k >> 1) + (k & 1) * 0.5) / (cups / 2); ai.set([i, own[i * 2 + 1]!], o); ac.set([u, k & 1 ? 1 : -1], o); }
       c.setAttribute('aI', new THREE.InstancedBufferAttribute(ai, 2)); c.setAttribute('aC', new THREE.InstancedBufferAttribute(ac, 2)); c.instanceCount = n * cups; const m = mat(true); m.side = THREE.DoubleSide; this.cups = new THREE.Mesh(c, m); this.cups.frustumCulled = false; this.made.push(c, m); l.dispose();
     }
   }
+  /** Only the first so many of them, and suckers on only so many of those. */
+  show(n: number, cups: number) { this.mesh.geometry.instanceCount = n; if (this.cups) { this.cups.geometry.instanceCount = Math.min(n, cups) * this.each; this.cups.visible = cups > 0; } }
   /** One point: where, how thick, which way its back is, and how far along. */
   set(i: number, j: number, x: number, y: number, z: number, r: number, ux: number, uy: number, uz: number, along: number) { const o = (i * 3 * this.nodes + j) * 4, q = o + this.nodes * 4, D = this.data; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = r; D[q] = ux; D[q + 1] = uy; D[q + 2] = uz; D[q + 3] = along; }
   mood(i: number, anger: number, pale: number, glad: number, hurt: number, lit: number, /** How much finer the pattern is than on the big ones. */ fat = 1) { const o = (i * 3 + 2) * this.nodes * 4, D = this.data; D[o] = anger; D[o + 1] = pale; D[o + 2] = glad; D[o + 3] = hurt; D[o + 4] = lit; D[o + 5] = fat; }

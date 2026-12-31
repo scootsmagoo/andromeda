@@ -36,7 +36,7 @@ class Tangle implements Wonder {
   private grip: { m: Mind; shake: number; t: number; was: number } | null = null; private hidden = 0;
   private anger = 0; private soothe = 0; private sulk = 0; private dazzle = 0; private flares = 0; private awake = 0; private given = 0; private tow: Core | null = null; private told = 0;
   private film: { kind: 'wake' | 'force' | 'kind'; t: number; secs: number } | null = null; private side = V(0, 0, 1); private facing = V(0, 0, 1); private agape = 0; private suck = 0; private bite = 0;
-  private babyV = V(); private play = 0; private race: { on: boolean; i: number; t: number; gates: { p: V3; n: V3; from: V3 }[]; miss: number } | null = null; private spat = 0;
+  private babyV = V(); private play = 0; private greet = 0; private round = 0; private race: { on: boolean; i: number; t: number; gates: { p: V3; n: V3; from: V3 }[]; miss: number } | null = null; private spat = 0;
   constructor(readonly c: WildCtx) {
     const kind = c.has('hatched'), over = c.has('over'); this.n = new Nest(c, kind ? 'flower' : over ? 'loose' : 'tangle'); this.voice = new Voice(c.audio);
     this.stage = kind || over ? 'calm' : 'cut'; for (let i = 0; i < CREWS.length; i++) if (c.has(`cut${i}`)) this.saved++; if (this.stage === 'cut' && this.saved >= CREWS.length) this.stage = 'arms'; this.given = clamp(c.best('warm') ?? 0, 0, NEED); if (kind) this.given = NEED;
@@ -319,20 +319,24 @@ class Tangle implements Wonder {
   private give() { const T = this.tow; if (!T) return; T.state = 'going'; T.t = 0; this.tow = null; this.c.audio.scoop(); }
   private warmed() {
     const c = this.c; this.given++; c.setBest('warm', this.given); this.heat(); this.soothe = Math.max(this.soothe, 0.6); this.n.egg.u.uKick.value = 1.6; this.voice.warm(this.given); this.voice.coo(1, 1 + 0.12 * this.given); this.n.flash(this.n.eggAt, 1600, 26, 12, 4); this.n.gloom.uWave.value.set(300, 0.5);
-    if (this.given >= NEED) { this.film = { kind: 'kind', t: 0, secs: 17 }; this.stage = 'end'; this.letGo(false); return; } if (this.given === 1) { c.shout(AFTER.first.who, AFTER.first.line); for (let i = 0; i < CROWN; i++) if (this.minds[i]!.foe.hull > 0) this.free(this.minds[i]!, 2); } else c.say('The egg is warmer', 'One more reactor should do it.');
+    if (this.given >= NEED) { this.film = { kind: 'kind', t: 0, secs: 17 }; this.stage = 'end'; this.letGo(false);
+      // From where the egg can be seen, whatever has drifted in front of it.
+      for (let k = 0; k < 12; k++) { this.round = k * 0.52; this.stand(1, 0.5, 0.5 + this.round, b); let room = 1e9; const way = b.clone(); for (let l = 500; l <= 2300; l += 150) room = Math.min(room, this.n.solids.gap(d.copy(way).multiplyScalar(l))); if (room > 190) break; } return; } if (this.given === 1) { c.shout(AFTER.first.who, AFTER.first.line); for (let i = 0; i < CROWN; i++) if (this.minds[i]!.foe.hull > 0) this.free(this.minds[i]!, 2); } else c.say('The egg is warmer', 'One more reactor should do it.');
   }
 
   // ------------------------------------------------------------ how it ends
 
-  private beatenOff() { this.stage = 'end'; this.letGo(false); if (this.flung) this.flung = null; for (const m of this.minds) { m.arm.coil = null; m.prey = null; m.doing = this.minds.indexOf(m) < CROWN ? 'rest' : 'gone'; m.t = 0; m.foe.hull = Math.max(m.foe.hull, 1); } this.blowing = null; this.film = { kind: 'force', t: 0, secs: 15 }; this.voice.roar(1.2); this.c.shake(1.5); if (this.tow) { this.tow.state = 'hot'; this.tow = null; } }
+  private beatenOff() { this.stage = 'end'; this.letGo(false); if (this.flung) this.flung = null; for (const m of this.minds) { m.arm.coil = null; m.prey = null; m.doing = this.minds.indexOf(m) < CROWN ? 'rest' : 'gone'; m.t = 0; m.foe.hull = Math.max(m.foe.hull, 1); } this.blowing = null; this.film = { kind: 'force', t: 0, secs: 15 }; b.copy(this.n.eggAt).sub(this.n.at).normalize(); d.crossVectors(b, UP).normalize(); this.eye0.copy(this.n.at).addScaledVector(b, 3000).addScaledVector(d, 2300).addScaledVector(UP, 900); this.eye1.crossVectors(this.n.at, UP).normalize().multiplyScalar(30e3).addScaledVector(UP, 9e3); this.voice.roar(1.2); this.c.shake(1.5); if (this.tow) { this.tow.state = 'hot'; this.tow = null; } }
   private skip() { const i = this.c.input; const y = i.pressed('Space', 'Enter'); if (y) i.eat('Space', 'Enter'); return y; }
   private roll(dt: number) {
     const F = this.film!, n = this.n, c = this.c, t0 = F.t; F.t += dt; const t = F.t, past = (s: number) => t0 < s && t >= s; if (!this.hurry && t > 0.8 && this.skip()) { this.hurry = true; while (this.film) this.roll(0.1); this.hurry = false; return; }
     if (F.kind === 'wake') { this.awake = Math.max(0.02, smoothstep(0.8, 2.2, t)); if (past(0.1)) this.voice.creak(1.4); if (past(2.3)) { this.voice.roar(1.1); c.shake(1); n.beast.mood.w = 0.6; } if (t >= F.secs) { this.awake = 1; this.film = null; this.c.announce('The thing in the Tangle', 'Blind it, or find out what it is keeping', 5); } return; }
     if (F.kind === 'force') {
-      const M = n.murk; if (past(0.6)) { this.voice.yelp(1.4); } if (past(2.6)) { this.voice.coo(0.9, 0.8); c.shake(0.4); } if (past(4)) { n.shift('loose', 12); this.voice.creak(2); this.voice.slap(0.8); this.wreckLights(); }
+      const M = n.murk; if (past(0.6)) { this.voice.yelp(1.4); } if (past(2.6)) { this.voice.coo(0.9, 0.8); c.shake(0.4); } if (past(4)) { n.shift('loose', 10); this.voice.creak(2); this.voice.slap(0.8); this.wreckLights(); }
       if (past(5.4)) { this.voice.whip(1.2); this.voice.roar(0.6); M.u.uInk.value.set(n.at.x, n.at.y, n.at.z, 300); this.facing.copy(n.at).normalize().negate(); face(this.facing, n.quat); }
-      if (t > 5.4) { const s = t - 5.4; M.u.uInk.value.w = 500 + 3400 * (1 - Math.exp(-s * 0.7)); M.u.uInkK.value = smoothstep(0, 0.4, s) * smoothstep(17, 6, s); a.copy(this.facing).negate(); n.at.addScaledVector(a, dt * Math.min(5200, 260 * s * s * (0.75 + 0.25 * Math.sin(s * 4)))); this.n.fromHead(b.set(0, -200, 2000), n.eggAt); }
+      // What was still hot in the hulks goes up, one after another, once nobody is holding it.
+      n.cores.forEach((o, i) => { if (o.state === 'hot' && past(6.2 + i * 0.75)) { o.state = 'spent'; if (o.host) { n.end(o.host); o.host = null; } c.ord.explode(a.copy(o.pos).add(c.at).clone(), STILL.clone(), 420); c.ord.reactor(b.copy(o.pos).add(c.at).clone(), STILL.clone(), 320); n.flash(o.pos, 3000, 46, 30, 18); c.shake(0.5); this.voice.slap(0.7); } });
+      if (t > 5.4) { const s = t - 5.4; M.u.uInk.value.w = 700 + 5600 * (1 - Math.exp(-s * 0.6)); M.u.uInkK.value = smoothstep(0, 0.4, s) * smoothstep(9.5, 4, s); a.copy(this.facing).negate(); n.at.addScaledVector(a, dt * Math.min(5200, 260 * s * s * (0.75 + 0.25 * Math.sin(s * 4)))); this.n.fromHead(b.set(0, -200, 2000), n.eggAt); }
       if (t >= F.secs && this.film) { this.film = null; this.gone(); } return;
     }
     // Kind.
@@ -340,11 +344,12 @@ class Tangle implements Wonder {
     if (past(3.2)) { n.eggOn = false; n.baby = true; n.babyAt.copy(n.eggAt); this.babyV.copy(n.plan.face).multiplyScalar(300); for (let i = CROWN + ROVERS; i < n.arms.length; i++) { n.arms[i]!.out = 1; } n.babyQuat.copy(n.quat); n.stance(); for (let i = CROWN + ROVERS; i < n.arms.length; i++) n.arms[i]!.lay(); n.flash(n.eggAt, 3200, 90, 60, 34); this.voice.squeak(); this.voice.bloom(); c.ord.blast(a.copy(n.eggAt).add(c.at).clone(), STILL.clone(), 60, 0.6); for (const o of n.cores) if (o.state === 'given') o.state = 'spent'; n.gloom.uWave.value.set(100, 1.6); }
     if (past(5)) { n.shift('flower', 9); this.voice.coo(1.4, 1.3); this.wreckLights(); } if (past(6.5)) this.voice.squeak(); if (past(9)) this.voice.squeak(); if (t >= F.secs) { this.film = null; this.hatched(); }
   }
+  /** Where the end of it is watched from: near, and then a long way off. */ private eye0 = V(); private eye1 = V();
   private hurry = false;
   /** Everybody who still has an engine starts it. */
   private wreckLights() { const n = this.n; let k = 0; for (const w of n.plan.wrecks) { if (w.loose || w.gone || w.kind === 'ribs' || w.kind === 'broken' || w.kind === 'wheel' || w.kind === 'hulk' || w.lit < 0.12 || k >= 40) continue; w.lit = 1; k++; const out = V().copy(w.pos).normalize(), t1 = 2 + k * 0.35, nose = V(); n.loosen(w, V(), 0, (dt, o) => { if (o.t < t1) return true; w.quat.slerp(q0.setFromUnitVectors(nose.set(0, 0, -1), out), damp(0.5, dt)); o.vel.lerp(nose.set(0, 0, -1).applyQuaternion(w.quat).multiplyScalar(Math.min(1500, 80 * (o.t - t1))), damp(0.7, dt)); if (w.pos.lengthSq() < 60e3 ** 2 && o.t < 90) return true; n.end(w); return false; }); } }
   private gone() { const c = this.c, n = this.n; n.here = false; n.eggOn = false; n.murk.u.uInkK.value = 0; this.stage = 'calm'; this.given = 0; c.setBest('warm', 0); c.done('force'); c.finish(); c.pay(9000, 'From everybody who got away'); c.shout(AFTER.force.who, AFTER.force.line); }
-  private hatched() { const c = this.c, first = !c.has('over'); c.done('hatched'); this.stage = 'calm'; c.finish(); a.copy(this.n.plan.face).multiplyScalar(17e3); this.n.babyAt.copy(a).addScaledVector(this.n.plan.face, -900); c.put(b.copy(a).add(c.at).clone(), c.at, 60, true); c.pay(first ? 12000 : 6000, 'From everybody who got away'); this.lateLine = 7; c.shout(AFTER.kind.who, AFTER.kind.line); this.play = 0; }
+  private hatched() { const c = this.c, first = !c.has('over'); c.done('hatched'); this.stage = 'calm'; c.finish(); a.copy(this.n.plan.face).multiplyScalar(17e3); this.greet = 3; c.put(b.copy(a).add(c.at).clone(), c.at, 60, true); c.pay(first ? 12000 : 6000, 'From everybody who got away'); this.lateLine = 7; c.shout(AFTER.kind.who, AFTER.kind.line); this.play = 0; }
   private lateLine = 0;
   /** Afterwards. */
   private quiet(dt: number) {
@@ -352,7 +357,7 @@ class Tangle implements Wonder {
     if (c.has('back') && !c.has('hatched') && this.far < 40e3 && this.n.here && !c.has('asked')) { c.done('asked'); c.shout(AFTER.back.who, AFTER.back.line); }
   }
   private infant(dt: number) {
-    const n = this.n, c = this.c, v = this.babyV; this.play += dt; const filming = !!this.film; let want = a; const close = this.far < 24e3 && c.flying;
+    const n = this.n, c = this.c, v = this.babyV; this.play += dt; if (this.greet > 0) { this.greet -= dt; if (n.babyAt.distanceTo(this.ship) > 2500) n.babyAt.copy(this.ship).multiplyScalar(0.93); } const filming = !!this.film; let want = a; const close = this.far < 24e3 && c.flying;
     if (this.race?.on) { const g = this.race.gates[Math.min(this.race.i + 1, this.race.gates.length - 1)]!; want.copy(g.p); } else if (filming) want.copy(n.plan.face).multiplyScalar(900 + 160 * this.play).add(b.set(Math.sin(this.play * 2), Math.cos(this.play * 1.6), Math.sin(this.play * 1.3)).multiplyScalar(420)); else if (close) { const t = c.time * 0.5; b.set(Math.sin(t) * 300, 70 + 90 * Math.sin(t * 1.7), -430 + 160 * Math.cos(t * 0.8)).applyQuaternion(c.flight.quat); want.copy(this.ship).addScaledVector(this.vel, 0.5).add(b); } else want.copy(n.at).add(b.set(Math.sin(c.time * 0.2) * 1900, 1500, Math.cos(c.time * 0.2) * 1900));
     b.copy(want).sub(n.babyAt); const l = Math.max(1, b.length()), top = this.race?.on ? 2600 : l > 9000 ? 6000 : 1900; b.multiplyScalar(Math.min(top, l * 1.3) / l); const puff = 0.6 + 0.7 * Math.max(0, Math.sin(c.time * 5)); v.lerp(b, damp(1.5 * puff, dt)); n.babyAt.addScaledVector(v, dt); if (n.k >= 1) { const g = n.babyAt.distanceTo(n.at) - 2600; if (g < 0 && !filming) n.babyAt.addScaledVector(b.copy(n.babyAt).sub(n.at).normalize(), Math.min(-g, 900 * dt)); }
     // It swims backwards, as they do, so that it can go on looking at whoever it likes.
@@ -379,14 +384,17 @@ class Tangle implements Wonder {
 
   // ------------------------------------------------------------ what the game asks
 
+  /** So far out from the middle, so much towards the way the nest faces, and so far round. Leaves which way is up for that in `d`. */
+  private stand(r: number, lift: number, th: number, o: V3) { const f = this.n.plan.face; d.set(-f.y, f.z, f.x).addScaledVector(f, -d.dot(f)).normalize(); a.crossVectors(f, d); const s = Math.sqrt(1 - lift * lift); return o.copy(f).multiplyScalar(lift).addScaledVector(d, Math.cos(th) * s).addScaledVector(a, Math.sin(th) * s).multiplyScalar(r); }
   camera(pos: V3, quat: THREE.Quaternion): number | null {
     const F = this.film, n = this.n; if (!F) { if (this.grip) { b.set(0, 0, 1).applyQuaternion(quat); pos.addScaledVector(b, 130).addScaledVector(d.set(0, 1, 0).applyQuaternion(quat), 45); return 66; }
       // Never from inside an arm.
-      if (this.far < 24e3) for (const m of this.minds) { if (m.arm.out < 0.4) continue; e0.copy(pos).sub(this.c.at); const g = m.arm.gap(e0.x, e0.y, e0.z); if (g < 34) { m.arm.at(Math.round(m.arm.near), a); pos.addScaledVector(e0.sub(a).normalize(), 34 - g); } } return null; }
+      if (this.far < 24e3) for (const m of this.minds) { if (m.arm.out < 0.4) continue; e0.copy(pos).sub(this.c.at); const g = m.arm.gap(e0.x, e0.y, e0.z); if (g < 34) { m.arm.at(Math.round(m.arm.near), a); pos.addScaledVector(e0.sub(a).normalize(), 34 - g); } }
+      if (n.here && this.far < 9e3) { e0.copy(pos).sub(this.c.at); const g = n.head(e0); if (g < 40) { n.fromHead(a.set(0, 80, clamp(n.toHead(e0, b).z, -2000, 500)), a); pos.addScaledVector(e0.sub(a).normalize(), 40 - g); } } return null; }
     if (F.kind === 'wake') { const k = smoothstep(0, 1.1, F.t) * smoothstep(F.secs, F.secs - 1, F.t); n.fromHead(a.set(0, 250, 600), a).add(this.c.at); lookQuat(b.copy(a).sub(pos).normalize(), d.set(0, 1, 0).applyQuaternion(quat), q0); quat.slerp(q0, k); return lerp(60, 34 - 4 * F.t / F.secs, k); }
+    if (F.kind === 'force') { const k = smoothstep(7.4, 13.5, F.t); pos.copy(this.eye0).lerp(this.eye1, k).add(this.c.at); e0.copy(n.at).lerp(b.set(0, 0, 0), smoothstep(6.6, 10, F.t)).add(this.c.at); lookQuat(e0.sub(pos).normalize(), UP, quat); return lerp(50, 60, k); }
     // From one side and above, going slowly round, far enough out for all of it.
-    const t = F.t, kind = F.kind === 'kind', r = kind ? lerp(2200, 41e3, smoothstep(3.6, 11, t) ** 1.4) : lerp(5200, 9000, smoothstep(0, 5, t)) + 26e3 * smoothstep(6, 13, t), th = 0.5 + t * 0.045; b.copy(n.plan.face); d.set(-b.y, b.z, b.x).addScaledVector(b, -d.dot(b)).normalize(); a.crossVectors(b, d);
-    const lift = kind ? lerp(0.5, 0.74, smoothstep(4, 12, t)) : 0.45; pos.copy(b).multiplyScalar(lift).addScaledVector(d, Math.cos(th) * Math.sqrt(1 - lift * lift)).addScaledVector(a, Math.sin(th) * Math.sqrt(1 - lift * lift)).multiplyScalar(r).add(this.c.at); e0.set(0, 0, 0); if (!kind) e0.copy(n.at).clampLength(0, 9000).multiplyScalar(smoothstep(0, 3, t) * 0.8); else e0.copy(n.plan.face).multiplyScalar(3500 * smoothstep(5, 12, t)); lookQuat(e0.add(this.c.at).sub(pos).normalize(), kind ? d : UP, quat); return kind ? lerp(44, 56, smoothstep(4, 10, t)) : 52;
+    const t = F.t, lift = lerp(0.5, 0.74, smoothstep(4, 12, t)); this.stand(lerp(2200, 41e3, smoothstep(3.6, 11, t) ** 1.4), lift, 0.5 + t * 0.045 + this.round, pos).add(this.c.at); e0.copy(n.plan.face).multiplyScalar(3500 * smoothstep(5, 12, t)); lookQuat(e0.add(this.c.at).sub(pos).normalize(), d, quat); return lerp(44, 56, smoothstep(4, 10, t));
   }
   gap(p: V3) { if (!this.ready) return Infinity; e0.copy(p).sub(this.c.at); return this.n.gap(e0, this.ghosts); }
   knock(speed: number) { if (speed < 60) return true; this.c.shake(Math.min(0.8, speed / 700)); this.c.audio.land(Math.min(1, speed / 500)); if (speed > 260) this.hit(Math.min(9, speed / 90), this.ship); return true; }

@@ -11,12 +11,12 @@ export class Murk {
   readonly mesh: THREE.Mesh; readonly u;
   constructor(world: World, gloom: Gloom) {
     const spec = world.quality, steps = world.least ? 6 : spec === 'low' ? 8 : spec === 'medium' ? 14 : 18;
-    this.u = { ...world.pipe.depthUniforms, ...gloom, uNil: { value: 0 }, uSunE: world.lit.uSunE, uTint: { value: new THREE.Color(0.16, 0.2, 0.42) }, /** Ink: where, how big; and how thick. */ uInk: { value: new THREE.Vector4(0, 0, 0, 1) }, uInkK: { value: 0 } };
+    this.u = { ...world.pipe.depthUniforms, ...gloom, uNil: { value: 0 }, uSunE: world.lit.uSunE, uTint: { value: new THREE.Color(0.16, 0.2, 0.42) }, /** Ink: where, how big; and how thick. */ uInk: { value: new THREE.Vector4(0, 0, 0, 1) }, uInkK: { value: 0 }, /** Seen from outside, 0 to 1. */ uOut: { value: 0 } };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(R * 1.04, 32, 20), new THREE.ShaderMaterial({
       ...OVER, side: THREE.BackSide, uniforms: this.u,
       vertexShader: 'varying vec3 vD; varying float vZ; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vD = w.xyz; vec4 v = viewMatrix * w; vZ = -v.z; gl_Position = projectionMatrix * v; }',
       fragmentShader: /* glsl */ `
-        varying vec3 vD; varying float vZ; uniform vec2 uRes; uniform vec3 uSunE, uTint; uniform vec4 uInk; uniform float uInkK;
+        varying vec3 vD; varying float vZ; uniform vec2 uRes; uniform vec3 uSunE, uTint; uniform vec4 uInk; uniform float uInkK, uOut;
         ${DEPTH_GLSL}
         ${NOISE_GLSL}
         ${NEST_GLSL}
@@ -28,11 +28,11 @@ export class Murk {
           for (int i = 0; i < ${steps} + uNil; i++) {
             float f = (float(i) + jit) / ${steps}.0, x = f * f * 0.65 + f * 0.35, w = (x - last) * span; last = x; vec3 p = uCamN + d * (t0 + x * span); float r = length(p);
             vec4 n = texture(uVol, p / 11000.0 + vec3(0.0, uT * 0.0012, 0.0)), m = texture(uVol, p / 3300.0 + n.b);
-            float shell = smoothstep(${(R * 0.96).toFixed(1)}, 13500.0, r), k = shell * (0.3 + 0.7 * smoothstep(4500.0, 9500.0, r)) * uWound * smoothstep(0.22, 0.62, n.r * 0.65 + m.r * 0.35) * 2.0, ink = uInkK * smoothstep(1.0, 0.45, distance(p, uInk.xyz) / uInk.w + (m.r - 0.5) * 0.9);
+            float shell = smoothstep(${(R * 0.96).toFixed(1)}, 13500.0, r), k = shell * (0.3 + 0.7 * smoothstep(4500.0, 9500.0, r)) * uWound * smoothstep(0.22, 0.62, n.r * 0.65 + m.r * 0.35) * 2.0, ink = uInkK * smoothstep(1.0, 0.45, distance(p, uInk.xyz) / uInk.w + (m.r - 0.5) * 2.6 + (n.g - 0.5) * 2.2);
             float a = 1.0 - exp(-(k / 7800.0 + ink / 260.0) * w); if (a < 1e-4) continue;
-            float g = (r - uWave.x) / 1500.0; vec3 c = uTint * (0.028 + 0.05 * n.g) + uSunE * nestSun(p) * hg * 0.026 + uWarm * 0.075 / (1.0 + r * r / 1.1e7) + glad(r / 9000.0) * uWave.y * exp(-g * g) * 0.55 + uFlashC * 0.05 / (1.0 + dot(p - uFlashP.xyz, p - uFlashP.xyz) / (uFlashP.w * uFlashP.w * 2.0));
+            float g = (r - uWave.x) / 1500.0; vec3 c = uTint * (0.028 + 0.05 * n.g) + uSunE * nestSun(p) * hg * (0.026 + 0.03 * uOut) + uWarm * (0.075 + 0.8 * uOut) / (1.0 + r * r / mix(1.1e7, 3.2e6, uOut)) + glad(r / 9000.0) * uWave.y * exp(-g * g) * 0.55 + uFlashC * 0.05 / (1.0 + dot(p - uFlashP.xyz, p - uFlashP.xyz) / (uFlashP.w * uFlashP.w * 2.0));
             // Ink: black at heart, violet where it thins, with sparks in it.
-            c = mix(c, mix(vec3(0.1, 0.035, 0.24) + vec3(0.5, 0.3, 1.0) * 0.5 * smoothstep(0.62, 0.8, m.g), vec3(0.003, 0.002, 0.007), smoothstep(0.25, 0.85, ink)), clamp(ink * 1.6 / (ink + k + 1e-4), 0.0, 1.0)); sum += c * a * T; T *= 1.0 - a; if (T < 0.02) break;
+            c = mix(c, mix(vec3(0.055, 0.02, 0.13) * (0.4 + 1.2 * m.b) + vec3(0.5, 0.3, 1.0) * 0.6 * smoothstep(0.58, 0.78, m.g), vec3(0.003, 0.002, 0.007), smoothstep(0.25, 0.85, ink)), clamp(ink * 1.6 / (ink + k + 1e-4), 0.0, 1.0)); sum += c * a * T; T *= 1.0 - a; if (T < 0.02) break;
           }
           gl_FragColor = vec4(max(sum, vec3(0.0)), clamp(1.0 - T, 0.0, 1.0));
         }`,

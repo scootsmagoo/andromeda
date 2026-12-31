@@ -1,7 +1,7 @@
 import { STRANGE, type StrangeId } from '../../../universe/strange';
 
 /** What is done, what is next, and what has come back. Words left in the save are all it goes by, so it can be picked up anywhere. */
-export type Away = Exclude<StrangeId, 'office'>;
+export type Away = Exclude<StrangeId, 'office' | 'parade'>;
 export const EIGHT: readonly Away[] = ['kitchen', 'orchard', 'animal', 'house', 'tuesday', 'song', 'sleeper', 'mirror'];
 /** The office's own lost things, in the order the clerk remembers them. */
 export const OWN = ['stamp', 'ink', 'word', 'pim', 'key', 'name'] as const;

@@ -25,7 +25,7 @@ const inward = (l: readonly P[], h: number, by: number): P[] => l.map(([x, y]) =
 /** Panes between two lines of a vault, `z` either way from the middle, leaving a gap at each edge for the bars. */
 const panes = (d: Draw, l: readonly P[], z: number, c: Rgb, bars: Rgb, k: number) => { const { g } = d; g.use(Mat.Skylight, c, bars, k); for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1]!, [bx, by] = l[i]!; g.quad(ax, ay, z, ax, ay, -z, bx, by, -z, bx, by, z); } };
 const chain = (d: Draw, l: readonly P[], z: number, r: number, n = 4) => { for (let i = 1; i < l.length; i++) d.g.rod(l[i - 1]![0], l[i - 1]![1], z, l[i]![0], l[i]![1], z, r, r, n); };
-const sky = (d: Draw): Rgb => ({ brass: [0.52, 0.42, 0.24], clean: [0.42, 0.52, 0.6], patched: [0.4, 0.36, 0.26], crystal: [0.36, 0.34, 0.66], organic: [0.36, 0.44, 0.2] } as const)[d.style] as unknown as Rgb;
+const sky = (d: Draw): Rgb => ({ brass: [0.52, 0.42, 0.24], clean: [0.42, 0.52, 0.6], patched: [0.4, 0.36, 0.26], crystal: [0.36, 0.34, 0.66], organic: [0.36, 0.44, 0.2], iron: [0.5, 0.16, 0.12] } as const)[d.style] as unknown as Rgb;
 
 fits({
   /** One bay of a nave: an arch in the middle of it and the vault as far as the next. `f.hz` is half a bay, `f.t` the crown. */

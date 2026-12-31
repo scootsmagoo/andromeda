@@ -148,7 +148,7 @@ class Planner {
     const turn = (p: Place) => Math.atan2(p.cy - mid.cy, p.cx - mid.cx);
     outer.sort((a, b) => turn(a) - turn(b));
     const sky: Mode = L.style === 'organic' || L.style === 'crystal' ? 'ferry' : 'cable';
-    const order: Mode[] = ({ brass: ['tram', 'rail', sky, 'tram'], clean: ['rail', 'tram', sky, 'tram'], patched: ['tram', sky, 'rail', 'tram'], crystal: [sky, 'tram', 'rail', 'tram'], organic: ['tram', sky, 'tram', 'rail'] } as const)[L.style].slice();
+    const order: Mode[] = ({ brass: ['tram', 'rail', sky, 'tram'], clean: ['rail', 'tram', sky, 'tram'], patched: ['tram', sky, 'rail', 'tram'], crystal: [sky, 'tram', 'rail', 'tram'], organic: ['tram', sky, 'tram', 'rail'], iron: ['rail', 'rail', 'tram', 'tram'] } as const)[L.style].slice();
     const want = !s.site ? 4 : R < 900 ? 1 : R < 1500 ? 2 : R < 2300 ? 3 : 4;
     if (want === 1) { yield* this.line('tram', [mid, ...inner.slice(0, 1), ...outer], true); return this.done(net); }
     // Opposite ends of town go on one line, through the middle; whoever is left over gets a line of their own from there.

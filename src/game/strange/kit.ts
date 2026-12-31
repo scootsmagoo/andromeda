@@ -20,6 +20,7 @@ export interface StrangeCtx extends Pick<Ctx, 'time' | 'dt' | 'cam' | 'look' | '
   /** The same of any of the others: `over` once it has been put right. */ knows(id: StrangeId, what: string): boolean;
   /** The thing it is all about has been put right: marks it `over`, hands the player this place's power, and says so. Safe to call twice. */
   finish(): void;
+  /** Pays for the Paramount's page. */ member(): boolean;
   /** Puts the player somewhere else in the realm at once, looking along `face`. `dark` fades up from black. */
   put(pos: V3, face: V3, dark?: boolean): void;
   /** The screen to black, and slowly up again. */ dark(): void;

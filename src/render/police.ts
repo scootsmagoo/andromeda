@@ -74,6 +74,11 @@ export class PoliceFleet {
             float e = max(line1(p.y - 0.66 - 0.1 * sin(p.z * 0.9), 0.012), line1(abs(p.z) - 1.9 + p.y * 0.5, 0.012) * step(0.4, p.y)), t = 0.5 + 0.5 * sin(p.z * 1.7 - uClock * 2.0);
             pGlow += uCLight * e * (0.15 + 0.85 * night) * (0.35 + 1.1 * t * vFx.y * 0.5); pRough = 0.12; return mix(vec3(0.035, 0.022, 0.075), vec3(0.25, 0.2, 0.45), over1(1.15 - x - p.y * 0.4) * 0.35);
           }
+          if (uStyle > 4.5) {
+            // Black, waxed, with a red band and three chins in white on the door.
+            float band = over1(0.05 - abs(p.y - 0.9)), w = p.z - 0.05, k = p.y - 0.52 - abs(w) * 0.55, mark = step(0.85, x) * step(abs(w), 0.17) * step(0.0, k) * step(k, 0.24) * step(0.45, fract(k / 0.08));
+            pRough = 0.14; return mix(mix(vec3(0.013, 0.013, 0.015), vec3(0.42, 0.01, 0.016), band), vec3(0.8, 0.76, 0.72), mark);
+          }
           // Grown green, with a pale sash. The veins are its own idea.
           float sash = over1(0.2 - abs(p.z - 0.1 + (p.y - 0.7) * 0.7)), v = line1(fract(p.z * 1.6 + x * 1.1 + sin(p.y * 5.0) * 0.1) - 0.5, 0.03) * 0.5;
           return mix(mix(vec3(0.06, 0.17, 0.045), vec3(0.02, 0.075, 0.02), v + 0.4 * d.r), vec3(0.6, 0.55, 0.36), sash);

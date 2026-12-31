@@ -12,6 +12,8 @@ const SONG: Record<HullStyle, { a: OscillatorType; b: OscillatorType; two: numbe
   patched: { a: 'sawtooth', b: 'square', two: 1.19, cut: 1150, v: 1, f: (t, h) => { const p = (t * (h ? 0.55 : 0.2)) % 1; return 260 + 480 * (p < 0.4 ? 1 - Math.exp(-p * 9) : Math.exp(-(p - 0.4) * 3.4) * 0.97) + 7 * Math.sin(t * 41); } },
   crystal: { a: 'sine', b: 'sine', two: 1.498, cut: 5000, v: 1.5, f: (t, h) => { const n = [0, 7, 3, 10], p = t * (h ? 4.4 : 1.7); return 554 * 2 ** (n[Math.floor(p) % 4]! / 12); }, throb: (t) => 0.6 + 0.4 * Math.sin(t * 25) },
   organic: { a: 'triangle', b: 'sine', two: 2.01, cut: 2300, v: 1.35, f: (t, h) => 480 + 210 * Math.sin(t * (h ? 9 : 2.3)) + 55 * Math.sin(t * (h ? 34 : 21)), throb: (t) => 0.75 + 0.25 * Math.sin(t * 13) },
+  // One voice, very sure of itself, climbing.
+  iron: { a: 'sawtooth', b: 'sawtooth', two: 0.5, cut: 1300, v: 1.1, f: (t, h) => { const p = (t * (h ? 0.9 : 0.4)) % 1; return 190 + 330 * Math.min(1, p * 1.5); } },
 };
 interface Voice { a: OscillatorNode; b: OscillatorNode; cut: BiquadFilterNode; g: GainNode; pan: StereoPannerNode; send: GainNode }
 export interface Wail { at: Vector3; vel: Vector3; seed: number; hurry: boolean }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Havoc } from './havoc';
 import type { PlanetBody } from '../render/planet';
 import type { RoomDeck } from '../render/roomdeck';
 import type { Traffic } from '../render/traffic';
@@ -124,7 +125,7 @@ export interface Ctx {
   has(site: Site, what: string): boolean; done(site: Site, what: string): void;
   /** Puts a site in the player's log, the first time they really get there. */
   found(site: Site, note: string): void;
-  /** The city drawn here, if there is one; everybody out in it; every car; and what the law has heard. */ readonly city: City | null; readonly people: People | null; readonly cars: Cars; readonly law: Law; /** Who is fighting whom, and the player's part in it. */ readonly war: War; /** Every ship under way in the system. */ readonly ships: Traffic | null;
+  /** The city drawn here, if there is one; everybody out in it; every car; and what the law has heard. */ readonly city: City | null; readonly people: People | null; readonly cars: Cars; readonly law: Law; /** Who is fighting whom, and the player's part in it. */ readonly war: War; /** What can be brought down. */ readonly havoc: Havoc; /** Every ship under way in the system. */ readonly ships: Traffic | null;
   /** Where the player asked the map to take them, planet axes. */ readonly bound: { body: PlanetBody; pos: V3; name: string } | null;
   /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;

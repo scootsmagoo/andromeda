@@ -1,0 +1,23 @@
+.fans { display: grid; grid-template-columns: 1fr 300px; gap: 30px; align-items: start; }
+.fans-top { position: relative; border-radius: 8px; overflow: hidden; }
+.fans-top canvas { width: 100%; display: block; }
+.fans-who { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; margin: 14px 0 4px; }
+.fans-who b { font-size: 25px; }
+.fans-who span { color: var(--dim); }
+.fans-feed { display: grid; gap: 22px; margin-top: 18px; }
+.fans-post { border-radius: 8px; background: rgb(255 255 255 / 0.045); overflow: hidden; }
+.fans-pic { position: relative; }
+.fans-pic canvas { width: 100%; display: block; }
+.fans-shut canvas { filter: blur(22px) saturate(0.8); }
+.fans-over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; background: rgb(8 6 9 / 0.45); padding: 16px; }
+.fans-over span { font-size: 17px; }
+.fans-text { padding: 14px 18px 16px; }
+.fans-text > p { font-size: 18px; line-height: 1.4; margin: 0; }
+.fans-text small { color: var(--dim); font-size: 14px; display: block; margin-top: 6px; }
+.fans-says { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--faint); display: grid; gap: 7px; }
+.fans-says li { font-size: 15px; line-height: 1.35; }
+.fans-says b { font-weight: 600; margin-right: 8px; color: #e8a4a0; }
+.fans-side { position: sticky; top: 0; display: grid; gap: 12px; }
+.fans-side .desk-big { margin: 0; }
+.fans-side footer { display: grid; gap: 8px; margin-top: 12px; }
+@media (max-width: 900px) { .fans { grid-template-columns: 1fr; } .fans-side { position: static; order: -1; } }

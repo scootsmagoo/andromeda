@@ -49,6 +49,7 @@ export interface CheatHooks {
   /** Calls off whoever is angry. */
   calm(): void;
   /** Puts one of the nine lost places right and hands over its power, or takes that back. */
+  /** Straight to the Paramount, as if for the first time if `fresh`. False if there is no going from here. */ parade(fresh: boolean): boolean;
   strange(id: StrangeId, on: boolean): void; done(id: StrangeId): boolean;
   save(): void;
 }
@@ -87,6 +88,7 @@ export class Cheats {
       { name: 'kill', also: ['killall', 'smite'], note: 'Kills every enemy nearby', run: () => this.kill() },
       { name: 'war', also: ['battle', 'siege'], note: 'Starts a battle for a city in the system you are in', run: () => { const n = this.on.battle(); return n ? `${n} is under attack. Land there, or press N to find it.` : 'No city here can change hands. Try a system with a city that is not a capital.'; } },
       { name: 'strange', also: ['powers', 'gifts'], args: '[name]', note: 'Gives you all nine powers from the lost places. With a name, marks that place done or not done: strange kitchen', run: (a) => this.strange(a) },
+      { name: 'parade', also: ['strutt', 'paramount', 'dominion'], args: '[again]', note: 'Opens a door to the Grand Parade right where you are. Add again to undo whatever you did there', run: (a) => (this.on.parade(/^(again|new|reset)/.test(a)) ? 'The Paramount will see you now.' : 'You cannot go to the Grand Parade from here. Go back to your ship or stand on the ground first.') },
       { name: 'rank', args: '[name]', note: 'Gives you a rank with whoever you have enlisted with: rank marshal', run: (a) => this.rank(a) },
       { name: 'all', also: ['everything'], note: 'Runs god, ammo, money, ship, weapons, crew and friends', run: () => this.all() },
       { name: 'off', also: ['nocheat', 'honest'], note: 'Turns off god, ammo and money. You keep what you were given', run: () => this.off() },

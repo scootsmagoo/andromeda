@@ -7,7 +7,7 @@ import type { CityPlan, PlanetDef, StarRef } from './types';
 
 /** Who lives in Andromeda. Pure data and hashing, like the rest of the universe: no rendering here. */
 
-export type HullStyle = 'brass' | 'clean' | 'patched' | 'crystal' | 'organic';
+export type HullStyle = 'brass' | 'clean' | 'patched' | 'crystal' | 'organic' | 'iron';
 export interface Faction {
   id: number;
   name: string;
@@ -56,7 +56,18 @@ export const FACTIONS: readonly Faction[] = [
     hull: hex('#5c7a4a'), trim: hex('#c9b98a'), light: hex('#a8ff9c'),
     hails: ['Mind the leaves. She is shedding.', 'We planted this route four hundred years ago. It is coming along.', 'Do you photosynthesise? No? Well, nobody is perfect.', 'Our ship likes you. She does not like everyone.', 'Take a seed. Put it somewhere that needs one.'],
   },
+  {
+    // Everybody's least favourite neighbours, in a hole in the map that used to have nobody in it. Nobody real: the cause is straightness, and the leader is an idiot.
+    id: 5, name: 'The Glorious Dominion', short: 'Dominion', css: '#e0394a', style: 'iron', seat: [-20_000, 0, -21_500],
+    blurb: 'Everything crooked shall be made straight. Bring your own ruler; he is already here.',
+    hull: hex('#38383d'), trim: hex('#a3141d'), light: hex('#ff4a34'),
+    hails: ['Chins up, stranger! State your name, your course and your favourite Paramount.', 'You are flying at an angle. Angles are reported.', 'The Dominion wants nothing but peace, and that moon, and the one behind it.', 'Smile. The Paramount can see you. The Paramount can see everyone. It is mostly mirrors.', 'Your papers are in order. That is suspicious.'],
+  },
 ];
+/** The Dominion, wherever something is only theirs. */
+export const DOMINION = 5;
+/** The five who were there first. What was dealt out among them stays as it was dealt. */
+const FIRST = 5;
 export const UNALIGNED_CSS = '#b9bdb6';
 
 interface Domain { p: Vec3; faction: number; reach: number }
@@ -70,8 +81,10 @@ function getDomains(): Domain[] {
   domains = FACTIONS.map((f) => ({ p: f.seat, faction: f.id, reach: 1.25 }));
   for (let i = 0; i < 38; i++) {
     const r = 12_000 + 56_000 * Math.sqrt(rng.next()), a = i * 2.39996 + rng.range(-0.5, 0.5);
-    domains.push({ p: [Math.cos(a) * r, 0, Math.sin(a) * r], faction: rng.int(0, FACTIONS.length - 1), reach: rng.range(0.6, 1.05) });
+    domains.push({ p: [Math.cos(a) * r, 0, Math.sin(a) * r], faction: rng.int(0, FIRST - 1), reach: rng.range(0.6, 1.05) });
   }
+  // What the Dominion has helped itself to, all of it where nobody was looking.
+  for (const [x, z, reach] of [[2_500, -15_000, 0.8], [44_000, 4_000, 0.85], [-46_500, 5_000, 0.9], [-26_000, -33_000, 0.7]] as const) domains.push({ p: [x, 0, z], faction: DOMINION, reach });
   return domains;
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, saturate, smoothstep } from '../core/math';
 import { BattleMoon } from '../render/battlemoon';
+import { FACTIONS } from '../universe/civ';
 import type { PlanetBody } from '../render/planet';
 import { Arrival, Burn, Burst, Rubble } from '../render/sunder';
 import type { Traffic } from '../render/traffic';
@@ -210,8 +211,8 @@ export class Ruin {
     if (body) {
       losePlanet(star, body.def.id, P.clock, relicOf(star, body.def, souls(body.def)));
       if (souls(body.def) || over.length) outrage(body.def, holder).forEach((n, i) => this.deals.regard(i, n));
-      else for (let i = 0; i < 5; i++) this.deals.regard(i, -4);
-    } else { loseStation(star, a.key); for (let i = 0; i < 5; i++) this.deals.regard(i, i === (a.mark?.station?.def.faction ?? holder) ? -60 : -15); }
+      else for (let i = 0; i < FACTIONS.length; i++) this.deals.regard(i, -4);
+    } else { loseStation(star, a.key); for (let i = 0; i < FACTIONS.length; i++) this.deals.regard(i, i === (a.mark?.station?.def.faction ?? holder) ? -60 : -15); }
     const lost = this.deals.bereave(here, (k) => keys.has(k) || (!!body && k.startsWith(`c${body.def.id}-`)), (id) => id === body?.def.id), people = body ? souls(body.def) : 0;
     this.on.resettle();
     this.settle(true);

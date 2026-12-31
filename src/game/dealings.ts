@@ -105,7 +105,7 @@ export interface Purse {
 export type Tint = readonly [number, number, number];
 /** `past` counts how much of their story they have told, last at `spoke`. `party` walks with the player on foot. */
 export interface Hand { id: string; since: number; past: number; spoke: number; party: boolean }
-export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: [0, 0, 0, 0, 0], group: null, quiet: 0, delivered: 0,
+export const freshPurse = (): Purse => ({ credits: 600, clock: 0, hold: 0, locker: 0, cargo: {}, jobs: [], taken: [], glut: {}, standing: FACTIONS.map(() => 0), group: null, quiet: 0, delivered: 0,
   ship: 'wayfarer', ships: { wayfarer: freshFit() }, arms: { owned: ['sidearm'], current: 'sidearm' }, met: {}, flag: null, bounties: [], score: { kills: 0, bounties: 0, battles: 0, engines: 0, prizes: 0 }, stopped: {}, told: [], hands: [], colonies: [], pack: {}, mined: {}, suit: bareSuit(), beasts: freshStable(), field: freshField(), town: { open: [], done: [], dens: [], scarf: null, coat: null }, cheats: freshCheats(), war: freshWar() });
 export const MAX_JOBS = 5, MAX_BOUNTIES = 3;
 export const cr = (n: number) => `${Math.round(n).toLocaleString('en-US')} cr`;

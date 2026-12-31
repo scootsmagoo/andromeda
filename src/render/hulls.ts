@@ -103,7 +103,7 @@ class Yard {
     }), { crease: 0.5 });
   }
   nozzle(x: number, y: number, z: number, r: number, square = 0) {
-    const { k, L, hi } = this, hot: Rgb = L.style === 'organic' ? [0.7, 1, 0.75] : L.style === 'crystal' ? [0.8, 0.6, 1] : L.style === 'brass' ? [1, 0.72, 0.4] : this.pirate ? [1, 0.3, 0.12] : L.style === 'patched' ? [1, 0.6, 0.3] : [0.55, 0.78, 1];
+    const { k, L, hi } = this, hot: Rgb = L.hot ? L.hot : L.style === 'organic' ? [0.7, 1, 0.75] : L.style === 'crystal' ? [0.8, 0.6, 1] : L.style === 'brass' ? [1, 0.72, 0.4] : this.pirate ? [1, 0.3, 0.12] : L.style === 'patched' ? [1, 0.6, 0.3] : [0.55, 0.78, 1];
     this.engines.push([x, y, z + r * 0.4, r]);
     k.at(x, y, z, () => k.in(square ? M(square, 1, 1) : M(1), () => {
       const n = hi ? 20 : 10, g: Prof[] = [[r * 0.62, -r * 1.5], [r * 0.9, -r * 0.9], [r, -r * 0.55], [r, -r * 0.4], [r * 0.93, -r * 0.36], [r * 0.93, -r * 0.2], [r, -r * 0.1], [r * 0.9, r * 0.55], [r * 0.83, r * 0.55], [r * 0.7, r * 0.05]];
@@ -502,7 +502,7 @@ function stern(y: Yard, z: number, w: number, h: number, cols: number, rows: num
 
 /** Boxes on a spine: three decks of them, in whatever order they came. */
 function hauler(y: Yard, variant: number) {
-  const { k, L, hi, rng } = y, st = L.style, paint = BOXES[st], bays = variant ? 7 : 9, pitch = 25.5, z0 = -(bays * pitch) / 2, W = 10.6;
+  const { k, L, hi, rng } = y, st = L.style, paint = L.boxes ?? BOXES[st], bays = variant ? 7 : 9, pitch = 25.5, z0 = -(bays * pitch) / 2, W = 10.6;
   k.fine = 0.8;
   k.mat(L.steel, K.metal).truss([0, 0, z0 - 4], [0, 0, -z0 + 4], 7, hi ? 0.9 : 1.6);
   const crate = (x: number, yy: number, z: number, c: Rgb, i: number) => {
@@ -660,7 +660,7 @@ function gunship(y: Yard, _variant: number) {
 
 /** Stand-ins for ships a dozen pixels long: right outline, right colours, about a hundred triangles. */
 export function buildMini(cls: ShipClass, faction: number): Kit {
-  const L = colours(faction), k = new Kit(), rng = new Rng(hash32(faction + 7, cls.length, 0x311)), paint = BOXES[L.style];
+  const L = colours(faction), k = new Kit(), rng = new Rng(hash32(faction + 7, cls.length, 0x311)), paint = L.boxes ?? BOXES[L.style];
   const tube = (secs: readonly Sec[], n: number) => { const rings: Ring[] = secs.map((s) => oval(s[0], s[1], s[2], s[3], s[4], n, 0, 0.5)); k.loft(rings, { crease: 0.6 }); };
   const slab = (x: number, yy: number, z: number, w: number, h: number, l: number) => k.box(x, yy - h / 2, z, w, h, l);
   switch (cls) {

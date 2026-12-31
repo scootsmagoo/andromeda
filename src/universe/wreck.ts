@@ -27,7 +27,7 @@ export interface Wreck {
 /** Seconds of play until the builders move in, and until nobody could tell. */
 export const SITE = 40 * 60, MENDED = 100 * 60;
 /** Most of them kept in a save. The oldest are quietly rebuilt. */
-export const MAX_WRECKS = 40;
+export const MAX_WRECKS = 140;
 /** A pile of what used to be a building: an oval mound, block metres. */
 export interface Heap { x: number; z: number; rx: number; rz: number; h: number; s: number }
 

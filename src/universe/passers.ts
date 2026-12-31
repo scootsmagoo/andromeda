@@ -38,7 +38,7 @@ export class Passers {
   who(o: Block, seed: number): PeopleId | null {
     const { near, odds } = this.at(o), r = new Rng(hash32(seed, 0x9a55));
     if (near && r.next() < near.share) return near.people;
-    return draw(r, odds, near?.share === WITHIN ? 0.5 : COMMON);
+    return draw(r, odds, near?.share === WITHIN ? 0.5 : this.layout.style === 'iron' ? COMMON * 0.1 : COMMON);
   }
   /** Friends and family are mostly of one people, children always. */
   with(first: PeopleId | null, o: Block, seed: number, small: boolean): PeopleId | null { return small || new Rng(hash32(seed, 0x3d)).next() < 0.72 ? first : this.who(o, seed); }

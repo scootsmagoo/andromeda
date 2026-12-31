@@ -4,9 +4,9 @@ import type { HullStyle } from '../universe/civ';
 
 /** What a bit of a police machine is made of. `Livery` is painted by the shader from where it is on the car; the rest by its own colour. */
 export const Bit = { Livery: 0, Glass: 1, Dark: 2, Head: 3, Tail: 4, BeaconA: 5, BeaconB: 6, Under: 7, Metal: 8, Paint: 9, Lens: 10, Fan: 11 } as const;
-export const STYLES: readonly HullStyle[] = ['brass', 'clean', 'patched', 'crystal', 'organic'];
+export const STYLES: readonly HullStyle[] = ['brass', 'clean', 'patched', 'crystal', 'organic', 'iron'];
 /** The two colours each lot of police flash, brightest channel 1. */
-export const FLASH: Record<HullStyle, readonly [Rgb, Rgb]> = { brass: [[1, 0.42, 0.06], [1, 0.05, 0.03]], clean: [[0.07, 0.2, 1], [1, 0.05, 0.05]], patched: [[1, 0.3, 0.03], [0.95, 0.85, 0.7]], crystal: [[0.55, 0.14, 1], [0.12, 0.75, 1]], organic: [[0.35, 1, 0.08], [0.06, 0.4, 1]] };
+export const FLASH: Record<HullStyle, readonly [Rgb, Rgb]> = { brass: [[1, 0.42, 0.06], [1, 0.05, 0.03]], clean: [[0.07, 0.2, 1], [1, 0.05, 0.05]], patched: [[1, 0.3, 0.03], [0.95, 0.85, 0.7]], crystal: [[0.55, 0.14, 1], [0.12, 0.75, 1]], organic: [[0.35, 1, 0.08], [0.06, 0.4, 1]], iron: [[1, 0.03, 0.02], [1, 0.85, 0.75]] };
 export type ShapeKind = 'car' | 'drone' | 'ship' | 'barrier' | 'spikes';
 
 type P = readonly [number, number, number];
@@ -90,7 +90,7 @@ export class Press {
   }
 }
 
-const CAR: Record<HullStyle, { s: readonly Station[]; round: boolean; fine: number; /** Where the glass starts and stops, and a pillar behind the doors. */ glass: readonly [number, number]; pillar: number; roof: number }> = {
+const CAR: Record<Exclude<HullStyle, 'iron'>, { s: readonly Station[]; round: boolean; fine: number; /** Where the glass starts and stops, and a pillar behind the doors. */ glass: readonly [number, number]; pillar: number; roof: number }> = {
   brass: { round: true, fine: 2, glass: [-1.7, 0.98], pillar: -0.55, roof: 1.63, s: [[-2.6, 0.5, 0.42, 0.66, 0.66, 0.64, 0.86, 0.46, 1.0, 1.04], [-2.2, 0.76, 0.28, 0.9, 0.62, 0.88, 0.95, 0.68, 1.3, 1.36], [-1.4, 0.86, 0.22, 0.94, 0.56, 0.92, 0.98, 0.74, 1.52, 1.6], [-0.4, 0.88, 0.2, 0.94, 0.54, 0.92, 0.98, 0.74, 1.56, 1.64], [0.5, 0.86, 0.2, 0.92, 0.54, 0.9, 0.96, 0.7, 1.5, 1.57], [1.05, 0.8, 0.22, 0.84, 0.54, 0.76, 0.92, 0.58, 1.02, 1.08], [1.9, 0.66, 0.26, 0.7, 0.54, 0.64, 0.86, 0.48, 0.97, 1.03], [2.52, 0.46, 0.34, 0.52, 0.54, 0.48, 0.8, 0.36, 0.9, 0.95]] },
   clean: { round: false, fine: 2, glass: [-1.75, 1.2], pillar: -0.3, roof: 1.37, s: [[-2.62, 0.72, 0.44, 0.84, 0.62, 0.8, 0.84, 0.62, 0.88, 0.89], [-2.3, 0.86, 0.3, 0.99, 0.58, 0.95, 0.9, 0.74, 0.98, 1.0], [-1.5, 0.92, 0.2, 1.02, 0.5, 0.97, 0.88, 0.72, 1.12, 1.16], [-0.7, 0.93, 0.18, 1.02, 0.47, 0.95, 0.86, 0.6, 1.33, 1.37], [0.2, 0.93, 0.18, 1.01, 0.45, 0.93, 0.82, 0.58, 1.34, 1.38], [1.2, 0.92, 0.18, 1.0, 0.43, 0.91, 0.74, 0.66, 0.82, 0.85], [2.1, 0.86, 0.22, 0.95, 0.4, 0.84, 0.58, 0.6, 0.62, 0.65], [2.62, 0.6, 0.34, 0.74, 0.42, 0.66, 0.5, 0.5, 0.51, 0.52]] },
   patched: { round: false, fine: 1, glass: [-0.9, 1.0], pillar: -0.7, roof: 1.6, s: [[-2.62, 0.9, 0.36, 1.0, 0.62, 1.0, 0.96, 0.94, 1.0, 1.0], [-0.92, 0.92, 0.3, 1.0, 0.6, 1.0, 0.98, 0.94, 1.02, 1.02], [-0.8, 0.92, 0.3, 1.0, 0.6, 1.0, 0.98, 0.8, 1.56, 1.6], [0.5, 0.92, 0.3, 1.0, 0.6, 1.0, 0.98, 0.78, 1.54, 1.58], [1.0, 0.92, 0.3, 1.0, 0.6, 0.99, 0.96, 0.86, 1.06, 1.08], [2.35, 0.9, 0.3, 0.98, 0.58, 0.96, 0.9, 0.86, 0.98, 1.0], [2.56, 0.86, 0.36, 0.94, 0.58, 0.92, 0.84, 0.82, 0.9, 0.92]] },
@@ -115,7 +115,7 @@ function pods(k: Press, col: Rgb, w: number, z: readonly number[], size: readonl
 }
 
 function car(style: HullStyle, k: Press) {
-  const D = CAR[style], inGlass = (z: number) => z > D.glass[0] && z < D.glass[1];
+  const D = CAR[style === 'iron' ? 'brass' : style], inGlass = (z: number) => z > D.glass[0] && z < D.glass[1];
   k.loft(D.s, (j, z) => {
     if (j === 0) k.use(Bit.Dark); else if (j === 1) k.use(Bit.Dark, style === 'brass' ? [0.05, 0.032, 0.02] : TAR);
     else if (j === 3 && inGlass(z) && Math.abs(z - D.pillar) > 0.12) k.use(Bit.Glass);
@@ -184,7 +184,7 @@ function duct(k: Press, x: number, y: number, z: number, r: number, h: number, c
   k.use(Bit.Fan).turned(x, y, z, [[r * 0.86, 0.01], [r * 0.12, 0.03]], 18).turned(x, y, z, [[r * 0.12, -0.01], [r * 0.86, -0.02]], 18, { down: true });
   k.use(Bit.Dark, TAR).turned(x, y, z, [[0.001, -h * 0.4], [r * 0.14, -h * 0.2], [r * 0.14, h * 0.25], [0.001, h * 0.45]], 8);
 }
-const PLAIN: Record<HullStyle, readonly [Rgb, Rgb]> = { brass: [[0.5, 0.42, 0.3], BRASS], clean: [[0.68, 0.7, 0.72], [0.05, 0.13, 0.3]], patched: [[0.16, 0.24, 0.22], [0.5, 0.16, 0.04]], crystal: [[0.07, 0.05, 0.14], [0.3, 0.25, 0.55]], organic: [[0.16, 0.26, 0.1], [0.55, 0.48, 0.3]] };
+const PLAIN: Record<HullStyle, readonly [Rgb, Rgb]> = { brass: [[0.5, 0.42, 0.3], BRASS], clean: [[0.68, 0.7, 0.72], [0.05, 0.13, 0.3]], patched: [[0.16, 0.24, 0.22], [0.5, 0.16, 0.04]], crystal: [[0.07, 0.05, 0.14], [0.3, 0.25, 0.55]], organic: [[0.16, 0.26, 0.1], [0.55, 0.48, 0.3]], iron: [[0.06, 0.06, 0.065], [0.4, 0.015, 0.02]] };
 
 /** Small, inquisitive, with one eye. Its middle is at the origin. */
 function drone(style: HullStyle, k: Press) {
@@ -197,7 +197,7 @@ function drone(style: HullStyle, k: Press) {
 }
 /** Room for four and a gun. Its middle is at the origin, seven and a half metres long. */
 function ship(style: HullStyle, k: Press) {
-  const [a, b] = PLAIN[style], D = CAR[style], K = 1.36, S = D.s.map((s) => s.map((v, i) => (i === 0 ? v * 1.42 : i % 2 ? v * 1.12 * (s[0] < -1 ? 1 + (s[0] + 1) * 0.34 : 1) : (v - 0.9) * K + (s[0] < -1 ? -(s[0] + 1) * 0.16 : 0))) as unknown as Station);
+  const [a, b] = PLAIN[style], D = CAR[style === 'iron' ? 'brass' : style], K = 1.36, S = D.s.map((s) => s.map((v, i) => (i === 0 ? v * 1.42 : i % 2 ? v * 1.12 * (s[0] < -1 ? 1 + (s[0] + 1) * 0.34 : 1) : (v - 0.9) * K + (s[0] < -1 ? -(s[0] + 1) * 0.16 : 0))) as unknown as Station);
   k.loft(S, (j, z) => { if (j < 2) k.use(Bit.Dark, TAR); else if ((j === 3 && z > -0.2 && z < 2.3) || (j === 4 && z > 0.75 && z < 2.2)) k.use(Bit.Glass); else k.use(Bit.Livery); }, D.round, D.fine);
   for (const s of [-1, 1]) {
     k.use(Bit.Paint, b).box(s * 1.35, 0.1, 0.1, 0.9, 0.14, 0.7, { nose: 0.8 }).box(s * 0.95, 0.14, -2.7, 0.7, 0.1, 0.42);

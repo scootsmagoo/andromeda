@@ -25,6 +25,7 @@ const LOOK: Record<HullStyle, { wall: Rgb; dado: Rgb; floor: Rgb; lamp: Rgb; kin
   brass: { wall: [0.5, 0.43, 0.32], dado: [0.13, 0.06, 0.03], floor: [0.2, 0.13, 0.08], lamp: [1, 0.78, 0.5], kind: K.tile }, clean: { wall: [0.62, 0.64, 0.64], dado: [0.12, 0.28, 0.31], floor: [0.3, 0.31, 0.31], lamp: [0.95, 0.97, 1], kind: K.tile },
   patched: { wall: [0.36, 0.3, 0.24], dado: [0.2, 0.08, 0.03], floor: [0.13, 0.12, 0.11], lamp: [1, 0.82, 0.55], kind: K.deck }, crystal: { wall: [0.36, 0.34, 0.46], dado: [0.1, 0.05, 0.18], floor: [0.12, 0.11, 0.16], lamp: [0.8, 0.8, 1], kind: K.tile },
   organic: { wall: [0.46, 0.42, 0.3], dado: [0.12, 0.075, 0.035], floor: [0.17, 0.12, 0.07], lamp: [1, 0.86, 0.62], kind: K.deck },
+  iron: { wall: [0.34, 0.33, 0.32], dado: [0.2, 0.01, 0.012], floor: [0.07, 0.07, 0.072], lamp: [1, 0.84, 0.72], kind: K.tile },
 };
 
 class Lamps extends THREE.Object3D {

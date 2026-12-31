@@ -150,10 +150,10 @@ const HEAVY = (c: ShipClass) => c === 'freighter' || c === 'capital' || c === 'h
 /** Hold contents by ship, then by what each people are known for. */
 export const CRATED = ['machine parts', 'grain', 'textiles', 'electronics', 'medicine', 'furniture', 'tinned food', 'tools', 'spare rotors', 'paper'];
 export const BULK = ['iron ore', 'copper ore', 'raw ice', 'silicates', 'nickel ore', 'gravel'], TANKED = ['water', 'helium-3', 'deuterium', 'liquid oxygen', 'coolant', 'cooking oil'];
-export const KNOWN: Record<string, string[]> = { brass: ['lamp oil', 'spiced tea', 'clockwork', 'star charts'], clean: ['optics', 'medical kits', 'precision parts', 'filing cabinets'], patched: ['scrap hull plate', 'refurbished engines', 'salvage', 'mixed doors'], crystal: ['memory glass', 'resonators', 'data cores', 'tuning forks'], organic: ['seedlings', 'live timber', 'fruit', 'honey'] };
+export const KNOWN: Record<string, string[]> = { brass: ['lamp oil', 'spiced tea', 'clockwork', 'star charts'], clean: ['optics', 'medical kits', 'precision parts', 'filing cabinets'], patched: ['scrap hull plate', 'refurbished engines', 'salvage', 'mixed doors'], crystal: ['memory glass', 'resonators', 'data cores', 'tuning forks'], organic: ['seedlings', 'live timber', 'fruit', 'honey'], iron: ['portraits of the Paramount', 'rulers', 'flagpoles', 'boots'] };
 const WORDS = ['Patient', 'Second', 'Honest', 'Long', 'Quiet', 'Borrowed', 'Kindly', 'Small', 'Late', 'Bright', 'Wandering', 'Unlikely', 'Gentle', 'Last'], THINGS = ['Lantern', 'Errand', 'Harvest', 'Argument', 'Tide', 'Promise', 'Sparrow', 'Answer', 'Kettle', 'Horizon', 'Letter', 'Margin', 'Orchard', 'Echo'];
 
-const HOT = { brass: [1, 0.6, 0.3], clean: [0.42, 0.68, 1], patched: [1, 0.55, 0.26], crystal: [0.72, 0.5, 1], organic: [0.55, 1, 0.62] } as const, EMBER = [1, 0.28, 0.1] as const;
+const HOT = { brass: [1, 0.6, 0.3], clean: [0.42, 0.68, 1], patched: [1, 0.55, 0.26], crystal: [0.72, 0.5, 1], organic: [0.55, 1, 0.62], iron: [1, 0.16, 0.08] } as const, EMBER = [1, 0.28, 0.1] as const;
 
 const V = () => new THREE.Vector3();
 const a = V(), b = V(), c = V(), f = V(), up = V(), want = V();

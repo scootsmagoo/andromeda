@@ -9,7 +9,7 @@ export interface TreeSpot { x: number; y: number; z: number; s: number; seed: nu
 
 type Habit = 'broad' | 'column' | 'layers' | 'weeping' | 'parasol';
 /** What each people plants along its streets, and what it plants to set that off. */
-const HABITS: Record<HullStyle, readonly [Habit, Habit]> = { brass: ['broad', 'column'], clean: ['broad', 'layers'], patched: ['broad', 'parasol'], crystal: ['layers', 'weeping'], organic: ['parasol', 'weeping'] };
+const HABITS: Record<HullStyle, readonly [Habit, Habit]> = { brass: ['broad', 'column'], clean: ['broad', 'layers'], patched: ['broad', 'parasol'], crystal: ['layers', 'weeping'], organic: ['parasol', 'weeping'], iron: ['column', 'column'] };
 /** One planted tree, a unit tall: a forked trunk and overlapping clumps whose edges are cut into leaves. */
 function treeShape(seed: number, habit: Habit): THREE.BufferGeometry {
   const rng = new Rng(seed), p: number[] = [], n: number[] = [], a: number[] = [], idx: number[] = [];

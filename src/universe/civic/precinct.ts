@@ -26,6 +26,7 @@ export const across = (o: Block, [x, z]: Spot): Vec3 => [o.eu[0] * x + o.ev[0] *
 
 const WALL: Record<HullStyle, { wall: SkinId; low: SkinId; h: number }> = {
   brass: { wall: S.Brick, low: S.Punched, h: 15 }, clean: { wall: S.Ribbon, low: S.Ribbon, h: 13 }, patched: { wall: S.Industrial, low: S.Punched, h: 14 }, crystal: { wall: S.Crystal, low: S.Curtain, h: 17 }, organic: { wall: S.Terrace, low: S.Terrace, h: 13 },
+  iron: { wall: S.Punched, low: S.Punched, h: 26 },
 };
 /**
  * A town's precinct: a house with steps and a lamp that can be seen from the next street, a wing each side, a watch tower,

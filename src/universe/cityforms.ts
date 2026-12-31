@@ -15,12 +15,14 @@ const S = Skin;
 const LOW: Record<HullStyle, Mix> = {
   brass: [[S.Brick, 5], [S.Punched, 5]], clean: [[S.Ribbon, 4], [S.Punched, 3], [S.Curtain, 2]], patched: [[S.Industrial, 5], [S.Punched, 2], [S.Brick, 2], [S.Metal, 0.7]],
   crystal: [[S.Crystal, 5], [S.Curtain, 2]], organic: [[S.Terrace, 5], [S.Punched, 2], [S.Wood, 1]],
+  iron: [[S.Punched, 6], [S.Brick, 1]],
 };
 const HIGH: Record<HullStyle, Mix> = {
   brass: [[S.Punched, 6], [S.Brick, 3], [S.Ribbon, 1]], clean: [[S.Curtain, 5], [S.Ribbon, 4], [S.Punched, 1.5]], patched: [[S.Industrial, 5], [S.Ribbon, 2], [S.Punched, 2]],
   crystal: [[S.Crystal, 6], [S.Curtain, 3]], organic: [[S.Terrace, 6], [S.Ribbon, 2]],
+  iron: [[S.Punched, 6], [S.Curtain, 1]],
 };
-const TRIM: Record<HullStyle, SkinId> = { brass: S.Metal, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Green };
+const TRIM: Record<HullStyle, SkinId> = { brass: S.Metal, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Green, iron: S.Solid };
 
 const box = ([x0, x1, z0, z1]: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
 const inset = ([x0, x1, z0, z1]: Rect, d: number): Rect => [x0 + d, x1 - d, z0 + d, z1 - d];

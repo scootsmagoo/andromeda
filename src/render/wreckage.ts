@@ -62,6 +62,7 @@ export class Wreckage {
   readonly pall: Pall;
   /** A jolt somewhere, planet axes, and how strong: for cameras and ears. */
   onShock: (at: THREE.Vector3, size: number, kind: 'thud' | 'crack' | 'roar') => void = () => {};
+  /** Nobody sends the fire brigade into a battle. */ war = false;
   private kit: CityStuff;
   private loose: PrismSheet;
   private shards: Shard[] = [];
@@ -95,6 +96,8 @@ export class Wreckage {
     this.pose(q);
     return q;
   }
+  /** Buildings that are on their way down just now. */
+  get falling() { let n = 0; for (const q of this.acts.values()) if (q.t < q.len && q.w.how >= How.top) n++; return n; }
   /** Prism heights of a building as it stands now, if it has been hit before. */
   standing(w: Wreck) { return this.find(w)?.r.still.slice() ?? null; }
   private find(w: Wreck) { for (const q of this.acts.values()) if (q.w.k === w.k && q.w.s === w.s && Math.hypot(q.w.x - w.x, q.w.z - w.z) < 60) return q; return undefined; }
@@ -532,7 +535,7 @@ export class Wreckage {
 
   /** Two to four fire drones: they come down out of the sky, play water on it, and blink. */
   private crews(q: Act, dt: number, age: number, cam: THREE.Vector3) {
-    if (age < 8 || a.copy(q.sheet.group.position).distanceTo(cam) > 1600 || !q.fires.length) return;
+    if (this.war || age < 8 || a.copy(q.sheet.group.position).distanceTo(cam) > 1600 || !q.fires.length) return;
     if (!this.shards.length) { this.loose.group.position.copy(this.anchor.copy(q.sheet.group.position)); this.loose.group.updateMatrix(); }
     const n = clamp(Math.round(q.size / 9) + 1, 2, 4), T = this.clock, r = new Rng(q.w.s), in_ = smoothstep(8, 19, age), out = smoothstep(860, 900, age), { eu, ev, dir } = q.o;
     for (let i = 0; i < n; i++) {

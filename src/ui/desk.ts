@@ -19,6 +19,8 @@ import { POWER } from '../game/strange/powers';
 import type { Odd } from '../game/strange/word';
 import type { StrangeId } from '../universe/strange';
 import type { Stall } from '../game/stall';
+import { fanPage } from './fanpage';
+import type { Empire } from '../game/empire';
 import { warPage, type WarHooks } from './warpage';
 import { beastPage } from './beastpage';
 import { packPage, sellPack, type Bits } from './packpage';
@@ -26,7 +28,7 @@ import { AtlasPage, type AtlasHooks } from './atlas';
 import type { Progress } from '../universe/finder';
 import type { SpotKind } from '../universe/finder';
 
-export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts' | 'war';
+export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts' | 'war' | 'fans';
 /** Somewhere the ship can go in this system. */
 /** Ways of getting to a place that has been picked from a list. */
 /** `alone` is appearing there without the command ship the player is at the helm of. */
@@ -45,6 +47,7 @@ export interface DeskHooks {
   places(): Place[];
   /** For the page about the war. */
   front: WarHooks;
+  /** For the Paramount's page. */ readonly empire: Empire;
   /** For the page of places. */
   atlas: AtlasHooks;
   quarter(): Quarter | null;
@@ -74,6 +77,7 @@ export interface DeskHooks {
   /** The player's own colonies, and what can be done with them from here. */
   homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony, how: Way): void; local(c: Colony): boolean };
   /** The nine lost places and how things stand with each. */
+  /** Where the Paramount speaks. */ parade(): Odd;
   strange(): Odd[]; /** Puts one of their powers in the hand. */ hold(id: StrangeId): void;
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
@@ -82,12 +86,12 @@ export interface DeskHooks {
 }
 /** What to expect of the ones that do more than go bang. */
 const WAYS: Partial<Record<Fires, string>> = { shell: 'Bursts', grenade: 'Bounces, then bursts', flame: 'Sets fire to things', frost: 'Freezes them solid', rail: 'Hold to charge, let go to fire. Goes through everybody', swarm: 'Finds its own way', disc: 'Comes back to you. Press R to call it back early', well: 'Pulls everything in, then bursts', shove: 'Throws them, and you too if you aim it at a wall', bubble: 'Lifts them up, then drops them' };
-const TABS: [Tab, string][] = [['journal', 'Journal'], ['pack', 'Pack'], ['beasts', 'Beasts'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['war', 'War'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
+const TABS: [Tab, string][] = [['journal', 'Journal'], ['pack', 'Pack'], ['beasts', 'Beasts'], ['places', 'Places'], ['colony', 'Colonies'], ['market', 'Market'], ['work', 'Contracts'], ['hunt', 'Bounties'], ['war', 'War'], ['fans', 'StrictlyFans'], ['yard', 'Shipyard'], ['arms', 'Armourer'], ['ship', 'Cargo'], ['groups', 'Groups']];
 const css = (f: number) => FACTIONS[f]?.css ?? '#b9bdb6';
 const ly = (n: number) => `${n.toFixed(1)} light years`;
 
 /** What anybody can look up without leaving the ship. The rest is across a counter from somebody. */
-const OWN: readonly Tab[] = ['journal', 'pack', 'beasts', 'places', 'colony', 'work', 'hunt', 'war', 'ship'];
+const OWN: readonly Tab[] = ['journal', 'pack', 'beasts', 'places', 'colony', 'work', 'hunt', 'war', 'fans', 'ship'];
 
 /** The one screen for getting around and getting paid. The game waits while it is open. */
 export class Desk {
@@ -163,7 +167,7 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), beasts: () => beastPage(this.on.beasts, this.bits), places: () => this.atlas.page(!same || this.fresh), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), war: () => { const F = this.on.front; F.war.onFound = () => { if (this.isOpen && (this.tab === 'war' || this.tab === 'places')) this.show(this.tab); }; F.war.look(); return warPage(F, this.bits); }, hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), beasts: () => beastPage(this.on.beasts, this.bits), places: () => this.atlas.page(!same || this.fresh), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), war: () => { const F = this.on.front; F.war.onFound = () => { if (this.isOpen && (this.tab === 'war' || this.tab === 'places')) this.show(this.tab); }; F.war.look(); return warPage(F, this.bits); }, fans: () => fanPage({ empire: this.on.empire, live: () => { const o = this.on.parade(); this.on.go(o.key, 'appear', o.ly ? o.star : undefined); }, again: () => this.show('fans') }, this.bits), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
     this.body.scrollTop = same ? at : 0;
   }
   private bits: Bits = { act: (n: string, fn: () => void, why: string | null = null, cls = '') => this.act(n, fn, why, cls), tell: (t: string, s?: string) => this.tell(t, s) };

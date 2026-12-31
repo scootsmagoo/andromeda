@@ -28,6 +28,7 @@ const LOOK: Record<HullStyle, Look> = {
   patched: { wall: [0.36, 0.28, 0.21], wall2: [0.24, 0.23, 0.2], dado: [0.32, 0.12, 0.04], floor: [0.24, 0.215, 0.19], floor2: [0.15, 0.13, 0.12], wood: [0.27, 0.16, 0.08], lamp: [1, 0.78, 0.48], steel: [0.17, 0.15, 0.13], cloth: [0.45, 0.16, 0.03], cloth2: [0.1, 0.26, 0.28] },
   crystal: { wall: [0.38, 0.36, 0.52], wall2: [0.24, 0.22, 0.38], dado: [0.13, 0.08, 0.26], floor: [0.27, 0.26, 0.36], floor2: [0.13, 0.12, 0.21], wood: [0.2, 0.15, 0.25], lamp: [0.8, 0.82, 1], steel: [0.2, 0.2, 0.27], cloth: [0.2, 0.09, 0.42], cloth2: [0.5, 0.62, 0.75] },
   organic: { wall: [0.56, 0.49, 0.35], wall2: [0.36, 0.33, 0.2], dado: [0.22, 0.13, 0.055], floor: [0.33, 0.25, 0.155], floor2: [0.2, 0.17, 0.085], wood: [0.28, 0.17, 0.075], lamp: [1, 0.86, 0.58], steel: [0.2, 0.18, 0.13], cloth: [0.12, 0.26, 0.07], cloth2: [0.62, 0.42, 0.14] },
+  iron: { wall: [0.4, 0.385, 0.37], wall2: [0.2, 0.195, 0.19], dado: [0.05, 0.048, 0.05], floor: [0.19, 0.185, 0.18], floor2: [0.05, 0.048, 0.05], wood: [0.075, 0.035, 0.025], lamp: [1, 0.8, 0.66], steel: [0.09, 0.09, 0.095], cloth: [0.42, 0.012, 0.018], cloth2: [0.09, 0.088, 0.09] },
 };
 export const lookOf = (style: HullStyle) => LOOK[style];
 /** The same colour with some of the wind taken out of it: what is right on a crane in the sun shouts under a lamp. */

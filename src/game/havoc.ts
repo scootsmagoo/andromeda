@@ -9,6 +9,7 @@ import type { World } from '../render/world';
 import type { Block, Vol } from '../universe/cityvol';
 import { blocksNear, castCity, gapTo, intoBlock, outOfBlock, strikeCity } from '../universe/hullhit';
 import { How, bill, grade, height, keepWrecks, pack, parts, power, readWrecks, unpack, volume, worn, type HowId, type Ledger } from '../universe/wreck';
+import type { Blow, House } from '../universe/shelling';
 import type { Audio } from './audio';
 import type { Combat } from './combat';
 import type { Dealings } from './dealings';
@@ -36,6 +37,7 @@ interface Deps {
   /** The ship is lost. */
   lost(crash: Crash): void; store(): void;
   /** So much of a town has come down, cubic metres. */ crime?(V: number): void;
+  /** There is a battle on: nobody sends anybody a bill. */ war?(): boolean;
 }
 
 const OUT = {
@@ -94,12 +96,17 @@ export class Havoc {
     this.show.onShock = (p, size, kind) => this.jolt(p, size, kind);
   }
   far() {
+    if (this.due) this.keep();
     this.show?.dispose();
     this.show = null; this.city = null; this.body = null; this.cam = null;
     this.inside.clear(); this.slim.clear(); this.gun.clear();
     this.warn = this.close = 0;
   }
+  /** Shells come by the minute, and a save is not written for each. */
+  private due = 0; private lazy = false;
   private keep() {
+    if (this.lazy) { this.due ||= 12; return; }
+    this.due = 0;
     if (!this.city) return;
     keepWrecks(this.d.ledger, this.key, [...this.city.layout.wrecks.values()].flat(), this.d.deals.p.clock);
     this.d.store();
@@ -122,6 +129,8 @@ export class Havoc {
     const W = this.show;
     if (!W || !this.city) return;
     this.city.layout.now = this.d.deals.p.clock;
+    if (this.due > 0 && (this.due -= dt) <= 0) this.keep();
+    W.war = !!this.d.war?.();
     W.update(dt, time, this.body!.toLocal(this.d.world.camPos, l0));
     const S = this.frame % 45 === 0 ? this.d.street() : null;
     if (S) S.stare = W.spectacle(this.body!.toLocal(this.d.world.camPos, l0), 160, l1) >= 0 ? l1.clone() : null;
@@ -301,7 +310,7 @@ export class Havoc {
   }
   /** `lost`: it cost them the ship as well, which is enough for one day. */
   private charge(V: number, how: HowId, lost = false) {
-    if (!V) return 0;
+    if (!V || this.d.war?.()) return 0;
     if (!lost) this.d.crime?.(V);
     const fee = bill(V, how, this.d.deals.p.credits);
     this.d.deals.p.credits -= fee;
@@ -370,11 +379,44 @@ export class Havoc {
     const did = this.break(far.o, far.v, [...p0], d, (vs, y) => worn(vs, y, now, far.o.kind), now);
     if (!did) return;
     this.d.street()?.scare(at, 70);
+    if (this.d.war?.()) return;
     if (did.w.how < How.top || !did.V) { if (step(was) < 2 && step(now) >= 2) { this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -2); this.d.tell('People live in this building', 'Your standing here has dropped. Destroy it and you will be fined.'); } return; }
     const fee = this.charge(did.V, did.w.how);
     this.siren = 2;
     this.d.deals.regard(far.o.site?.faction ?? this.city.faction.id, -14);
     this.d.tell(did.w.how === How.top ? 'You shot the top off a building' : 'You destroyed a building', `${fee ? `The city fined you ${fee.toLocaleString('en')} credits. ` : ''}Your standing here has dropped.`);
+  }
+
+  /** What a battle had done before anybody was looking: no show, it is simply so. */
+  batter(list: readonly Blow[]) {
+    const city = this.city; if (!city) return 0;
+    const L = city.layout, blocks = new Set<Block>(); let n = 0;
+    for (const { h, at, dx, dz, hurt } of list) {
+      if (L.wrecks.get(h.o.key)?.some((w) => w.s === h.s)) continue;
+      const vs = parts({ kind: h.o.kind, vols: h.o.intact ?? h.o.vols }, { s: h.s, x: h.x, z: h.z }); if (!vs.length) continue;
+      const g = worn(vs, at[1], hurt, h.o.kind);
+      city.conceal(h.o, vs);
+      L.wreck(unpack(pack({ k: h.o.key, s: h.s, how: g.how, cut: g.cut, x: at[0], y: at[1], z: at[2], r: g.r, a: Math.atan2(dz, dx), t: Math.max(0, this.d.deals.p.clock - 45 - (h.s % 400)), hurt }))!);
+      blocks.add(h.o); n++;
+    }
+    for (const o of blocks) city.redress(o);
+    this.lazy = true; this.keep(); this.lazy = false;
+    return n;
+  }
+  /** What a house has taken so far. */
+  taken(h: House) { const L = this.city?.layout, w = L?.wrecks.get(h.o.key)?.find((q) => q.s === h.s); return { hurt: Math.max(this.gun.get(`${h.o.key}:${h.s}`) ?? 0, w?.hurt ?? 0), how: w?.how ?? null }; }
+  /** Somebody else's shell on somebody's house. Nobody is charged for it. What it came to, or null if it hardly shows. */
+  shelled(b: Blow, damage: number): { how: HowId; H: number; at: THREE.Vector3 } | null {
+    const city = this.city; if (!city || !this.show) return null;
+    const L = city.layout, h = b.h, id = `${h.o.key}:${h.s}`, t = this.taken(h), now = t.hurt + damage, o = L.fetch(h.o.face, h.o.cx, h.o.cy) ?? h.o, v = (o.intact ?? o.vols).find((q) => q.seed === h.s);
+    if (!v || (t.how ?? 0) >= How.fall) return null;
+    this.gun.set(id, now);
+    const { eu, ev } = o, push = V().set(eu[0] * b.dx + ev[0] * b.dz, eu[1] * b.dx + ev[1] * b.dz, eu[2] * b.dx + ev[2] * b.dz);
+    outOfBlock(o, L.R, b.at[0], b.at[1], b.at[2], p0); const at = new THREE.Vector3(...p0);
+    this.lazy = true; const did = this.break(o, v, b.at, push, (vs, y) => worn(vs, y, now, o.kind), now); this.lazy = false;
+    if (!did) return null;
+    this.d.street()?.scare(at, 70);
+    return { how: did.w.how, H: did.H, at };
   }
 
   /**

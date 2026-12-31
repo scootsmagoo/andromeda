@@ -37,6 +37,7 @@ const HABIT: Record<HullStyle, Mix> = {
   patched: [['cabinet', 2], ['cart', 3], ['vent', 2], ['hydrant', 1.2], ['bin', 2], ['bikes', 2], ['kiosk', 3], ['tree', 0.8], ['planter', 0.8]],
   crystal: [['tree', 2.4], ['bench', 1.6], ['planter', 2.4], ['shelter', 2], ['bin', 1], ['charger', 1], ['bikes', 0.8]],
   organic: [['tree', 6], ['planter', 4], ['bench', 2.6], ['bikes', 1.4], ['cart', 1.6], ['bin', 1], ['shelter', 1.4], ['kiosk', 1.4], ['post', 0.6]],
+  iron: [['post', 4], ['cabinet', 1.6], ['bin', 1], ['planter', 1], ['shelter', 1], ['hydrant', 0.8], ['tree', 0.7]],
 };
 const EXTRA: Record<CityLook['temper'], Mix> = {
   market: [['cart', 3], ['parklet', 2.4]], garden: [['planter', 3], ['tree', 3], ['bench', 1.5]], works: [['cabinet', 2], ['vent', 2], ['bin', 1]],

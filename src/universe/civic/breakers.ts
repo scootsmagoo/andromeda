@@ -7,7 +7,7 @@ import { ground } from './doors';
 import { about } from './harbour';
 import type { CivicForm } from './index';
 
-const S = Skin, WALL: Record<HullStyle, SkinId> = { brass: S.Brick, clean: S.Curtain, patched: S.Industrial, crystal: S.Crystal, organic: S.Wood };
+const S = Skin, WALL: Record<HullStyle, SkinId> = { brass: S.Brick, clean: S.Curtain, patched: S.Industrial, crystal: S.Crystal, organic: S.Wood, iron: S.Metal };
 export interface Rib { x: number; w: number; h: number; y: number; sq: number }
 /** The Breaking Yard. Half a ship lies along it on cradles: engines still on at one end, and at the other whatever the week has left. */
 export function wreckage(o: Block) {

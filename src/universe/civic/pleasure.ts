@@ -6,7 +6,7 @@ import type { CivicForm } from './index';
 
 const S = Skin;
 /** What a place that sells evenings is lit with: first, second, and the bulbs. */
-export const NEON: Record<HullStyle, readonly [Rgb, Rgb, Rgb]> = { brass: [[1, 0.35, 0.1], [1, 0.75, 0.3], [1, 0.7, 0.35]], clean: [[0.1, 0.55, 1], [1, 0.2, 0.55], [0.85, 0.95, 1]], patched: [[1, 0.16, 0.3], [0.1, 0.85, 0.75], [1, 0.62, 0.22]], crystal: [[0.65, 0.2, 1], [0.1, 0.8, 1], [1, 0.8, 1]], organic: [[0.4, 1, 0.3], [1, 0.6, 0.15], [1, 0.9, 0.5]] };
+export const NEON: Record<HullStyle, readonly [Rgb, Rgb, Rgb]> = { brass: [[1, 0.35, 0.1], [1, 0.75, 0.3], [1, 0.7, 0.35]], clean: [[0.1, 0.55, 1], [1, 0.2, 0.55], [0.85, 0.95, 1]], patched: [[1, 0.16, 0.3], [0.1, 0.85, 0.75], [1, 0.62, 0.22]], crystal: [[0.65, 0.2, 1], [0.1, 0.8, 1], [1, 0.8, 1]], organic: [[0.4, 1, 0.3], [1, 0.6, 0.15], [1, 0.9, 0.5]], iron: [[1, 0.06, 0.05], [1, 0.9, 0.85], [1, 0.2, 0.12]] };
 /** Height of one row of seats and how deep it is. */
 export const ROW = { up: 0.45, deep: 0.74 };
 /** The Bowl: `R` to the ring of towers that is its outside, `r0` to the first row, `rows` of them, then a walk round the top. */

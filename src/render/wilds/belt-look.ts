@@ -98,7 +98,7 @@ export function gritMesh(w: World, L: BeltLook, n: number, u: { uAt: THREE.IUnif
     key: 'belt-grit', uniforms: { ...u },
     vertPars: 'attribute vec4 aG; uniform vec3 uAt; uniform vec4 uShip; uniform float uMuch, uClock;',
     vertBegin: `float a = aG.w * 40.0 + uClock * (0.4 + 2.0 * aG.x), c = cos(a), s = sin(a); vec3 p = position * vec3(1.0, 0.55 + 0.4 * aG.y, 0.75); p.xz = mat2(c, s, -s, c) * p.xz; p.xy = mat2(c, -s, s, c) * p.xy;
-      vec3 o = (fract(aG.xyz - uAt) - 0.5) * 620.0; float size = (0.18 + 2.6 * aG.w * aG.w * aG.w * aG.w) * step(fract(aG.w * 91.7), uMuch) * (1.0 - smoothstep(230.0, 300.0, length(o))) * smoothstep(uShip.w, uShip.w * 1.6, length(o - uShip.xyz)); transformed = o + p * size;`,
+      vec3 o = (fract(aG.xyz - uAt) - 0.5) * 620.0; float size = (0.16 + 1.5 * aG.w * aG.w * aG.w * aG.w) * smoothstep(12.0, 60.0, length(o)) * step(fract(aG.w * 91.7), uMuch) * (1.0 - smoothstep(230.0, 300.0, length(o))) * smoothstep(uShip.w, uShip.w * 1.6, length(o - uShip.xyz)); transformed = o + p * size;`,
     fragPars: SHADE_GLSL,
   });
   const go = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { go.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('directLight.color = sunAt( geometryPosition );', 'directLight.color = sunAt( geometryPosition ) * inShade( geometryPosition, uSunV );'); };

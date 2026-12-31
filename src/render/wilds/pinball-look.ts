@@ -154,8 +154,8 @@ void main() {
   #include <logdepthbuf_fragment>
   float d = -vP.y, a = atan(vP.z - (${SCOOP[1]}.0), vP.x - ${SCOOP[0]}.0), i = floor(d / 300.0), f = fract(d / 300.0), w = fwidth(d / 300.0) + 0.02; vec3 h = 0.5 + 0.5 * cos(i * 0.55 + vec3(0.0, 2.1, 4.2) - uTime * 1.5);
   float ring = smoothstep(0.09 + w, 0.05, abs(f - 0.5)) / (1.0 + w * 6.0), lamp = step(abs(fract(a * 3.8197) - 0.5), 0.18);
-  vec3 c = h * h * ring * (0.35 + 0.65 * lamp) * (1.0 + 1.5 * step(fract(i * 0.125 - uTime * 0.9), 0.25)) * 1.7 + vec3(0.012, 0.01, 0.025) + vec3(0.5, 0.6, 1.0) * 0.3 * smoothstep(600.0, 0.0, d);
-  gl_FragColor = vec4(c * exp(-d / 9000.0), 1.0);
+  vec3 c = h * h * ring * (0.35 + 0.65 * lamp) * (1.0 + 1.5 * step(fract(i * 0.125 - uTime * 0.9), 0.25)) * 3.0 + vec3(0.012, 0.01, 0.025) + vec3(0.5, 0.6, 1.0) * 0.3 * smoothstep(600.0, 0.0, d);
+  gl_FragColor = vec4(c * exp(-d / 13000.0), 1.0);
 }` });
 
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return g; };
@@ -219,7 +219,7 @@ export class Spheres {
           vec3 n = normalize(vN), v = normalize(vE), o = normalize(vO); float mu = max(-dot(n, v), 0.0), f = 0.6 + 0.4 * pow(1.0 - mu, 5.0);
           // Engraved seams and a row of ports, so that one can see it roll.
           float seam = min(abs(o.y), min(abs(o.x), abs(o.z))), w = fwidth(seam) + 0.004, line = smoothstep(0.012 + w, 0.008, seam), a = atan(o.z, o.x), port = smoothstep(0.05, 0.03, length(vec2(abs(o.y) - 0.42, (fract(a * 1.9099) - 0.5) * 0.45)));
-          vec3 r = reflect(v, n), c = around(vP + n * 2.0, r) * f * mix(vec3(1.0), vT.rgb, 0.65) * 1.25; c += vT.rgb * (glowAt(vP.xz) * 0.25 + 0.10 + 0.22 * max(n.y, 0.0)); c *= 1.0 - 0.6 * line; c += mix(vT.rgb, vec3(1.0), 0.4) * port * 1.5;
+          vec3 r = reflect(v, n), c = around(vP + n * 2.0, r) * f * mix(vec3(1.0), vT.rgb, 0.65) * 1.25; c += vT.rgb * (glowAt(vP.xz) * 0.2 + 0.02 + (0.10 + 0.25 * max(n.y, 0.0)) * smoothstep(2500.0, 9000.0, length(vE))); c *= 1.0 - 0.6 * line; c += mix(vT.rgb, vec3(1.0), 0.4) * port * 1.5;
           float sun = max(dot(n, uSunL), 0.0); c += uSunE * sun * 0.035 * vT.rgb; c += vT.rgb * pow(1.0 - mu, 2.5) * 0.9;
           gl_FragColor = vec4(max(c, vec3(0.0)), clamp(vT.a + (1.0 - mu) * 0.5 * step(vT.a, 0.99) * step(0.01, vT.a), 0.0, 1.0));
         }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; s.dispose();

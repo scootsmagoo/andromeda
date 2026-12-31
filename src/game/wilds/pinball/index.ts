@@ -33,8 +33,8 @@ class BigTable implements Wonder {
   /** What there is to beat: somebody practises. */
   private get top() { return Math.max(FIRST, this.c.best('nan') ?? 0); }
   private get board(): [string, string][] { const you = this.c.best('score') ?? 0, l: [string, number][] = BOARD.map(([n, s]) => [n, n === NAN ? this.top : s]); if (you) l.push(['You', you]); return l.sort((x, y) => y[1] - x[1]).slice(0, 5).map(([n, s], i) => [`${i + 1} ${n}`, points(s)]); }
-  private pages: [string, string][] = []; private pagesAt = -99;
-  private idle() { if (this.t - this.pagesAt > 5) { this.pagesAt = this.t; this.pages = [['*', ''], ['High scores', 'Beat Nan Tucker'], ...this.board, ['*', ''], ...RULES.map(([p, q]): [string, string] => [p, q]), ['One ship', 'to play']]; } return this.pages; }
+  private pages: [string, string][] = []; private pagesAt = -99; private lastScore = 0;
+  private idle() { if (this.t - this.pagesAt > 5) { this.pagesAt = this.t; this.pages = [...(this.after > 0 ? [['Game over', points(this.lastScore)] as [string, string]] : []), ['*', ''], ['High scores', 'Beat Nan Tucker'], ...this.board, ['*', ''], ...RULES.map(([p, q]): [string, string] => [p, q]), ['One ship', 'to play']]; } return this.pages; }
 
   private hit(h: Hit) {
     const w = this.view; this.rules.on(h);
@@ -58,8 +58,8 @@ class BigTable implements Wonder {
   }
   /** Out at the bottom, with the engines running. */
   private leave(put = true) {
-    if (this.mode === 'away') return; const over = this.rules.phase === 'over'; this.mode = 'away'; this.pull = 0; this.shot = null; this.last = null; this.view.inside = null; this.view.extra = []; this.c.group.visible = true; this.after = over ? 14 : 0; this.rules.stop(); this.rules = this.demo; if (over) { /* The score stays up for a while. */ } else { this.dots.clear(); this.demo.start(); }
-    const f = this.c.flight; if (put) { this.view.toWorld(-1000, -900, 13500, a); this.view.toWorld(275, 900, 0, b); this.c.put(a, b, 0); } else f.vel.set(0, 0, 0); this.view.owner.here = this.c.has('over') ? 0.6 : 0;
+    if (this.mode === 'away') return; const over = this.rules.phase === 'over'; this.mode = 'away'; this.pull = 0; this.shot = null; this.last = null; this.view.inside = null; this.view.extra = []; this.c.group.visible = true; this.after = over ? 14 : 0; this.lastScore = this.rules.score; this.pagesAt = -99; this.rules.stop(); this.rules = this.demo; if (over) { /* The score stays up for a while. */ } else { this.dots.clear(); this.demo.start(); }
+    const f = this.c.flight; if (put) { this.view.toWorld(-300, 2300, 14300, a); this.view.toWorld(275, 900, -3000, b); this.c.put(a, b, 0); } else f.vel.set(0, 0, 0); this.view.owner.here = this.c.has('over') ? 0.6 : 0;
   }
 
   update(dt: number, c: WildCtx) {
@@ -113,7 +113,7 @@ class BigTable implements Wonder {
     if (s?.kind === 'board') { const f = this.c.flight.pos; if (s.t < 1.35) { w.toLocal(f, l); e.copy(l).add(c0.set(-900, 700, 2300)); rate = 4; fov = 56; } else rate = 3.2; }
     else if (s?.kind === 'ramp' && q && q.way >= 0) { const T = TRACKS[q.way]!, o = { x: 0, y: 0, z: 0 }, n = { x: 0, y: 0, z: 0 }; T.at(q.s, o, n); const h = Math.hypot(n.x, n.z) || 1; e.set(q.x - (n.x / h) * 1350 - (n.z / h) * 300, q.y + 1050, q.z - (n.z / h) * 1350 + (n.x / h) * 300); l.set(q.x + n.x * 700, q.y + 120, q.z + n.z * 700); rate = 5; fov = 68; }
     else if (s?.kind === 'scoop') { const k = s.t / s.dur, d = smoothstep(0.02, 0.42, k), fall = Math.max(0, k - 0.3); e.set(lerp(SCOOP[0] + 200, SCOOP[0] + 20, d), lerp(1700, 260, d) - fall * fall * 42000, lerp(SCOOP[1] + 1900, SCOOP[1] + 30, d)); l.set(SCOOP[0], e.y - lerp(900, 2000, d), SCOOP[1] - 10); up = c0.set(Math.sin(fall * 5), 0.001, -Math.cos(fall * 5)); rate = 40; fov = lerp(60, 92, smoothstep(0.3, 0.9, k)); }
-    else if (s?.kind === 'lost') { e.set(-5200, -1500 - s.t * 200, 11800); w.toLocal(this.c.flight.pos, l); l.lerp(c0.set(-300, 900, 5200), 0.35); rate = 9; fov = 52; }
+    else if (s?.kind === 'lost') { const n = smoothstep(0.7, 1.5, s.t); w.toLocal(this.c.flight.pos, l); e.copy(l).add(c0.set(lerp(-900, -42, n), lerp(-260, 15, n), lerp(1500, 66, n))); l.y += lerp(160, 5, n); this.snap = true; fov = 62; }
     else if (s?.kind === 'owner') { const k = s.t / s.dur, h = smoothstep(0.74, 1, k), an = -2.5 + k * 0.9; e.set(275 + Math.sin(an) * 21000, 5200 + 4200 * k, 5200 + Math.cos(an) * 21000).lerp(c0.copy(EYE), h); l.set(275, 4600, 8600).lerp(c0.copy(AIM), h); rate = 14; fov = lerp(58, FOV, h); }
     else if (this.ballView && q) { // From inside the ball: a city, and somebody has thrown you through it.
       if (q.held) { e.set(SCOOP[0], 900, SCOOP[1] + 900); l.set(SCOOP[0], 0, SCOOP[1]); } else { const v = Math.hypot(q.vx, q.vz), h = this.heading; if (v > 500) { c0.set(q.vx / v, 0, q.vz / v); if (c0.z > 0.2 && q.z > 1200) c0.set(clamp(-q.x / 4000, -0.4, 0.4), 0, -1).normalize(); if (h.dot(c0) < -0.98) h.x += 0.1; h.lerp(c0, damp(v > 3000 ? 6 : 3, dt)).normalize(); } else h.lerp(c0.set(0, 0, -1), damp(2, dt)).normalize(); e.set(q.x - h.x * 230, q.y + R + 150, q.z - h.z * 230); l.set(e.x + h.x * 1000, e.y - 60, e.z + h.z * 1000); w.inside = q; rate = 60; fov = 78 + 10 * smoothstep(3000, 11000, v); }
@@ -132,7 +132,7 @@ class BigTable implements Wonder {
   get calm() { return this.mode !== 'away' || this.c.far < 30e3; }
   act() { if (!this.ready) return null; if (this.mode === 'away') return this.view.toLocal(this.c.here, a).distanceTo(KNOB) < 9500 ? { label: this.after > 0 ? 'Play again' : 'Play', do: () => this.play() } : null; return { label: 'Leave the table', do: () => this.leave() }; }
   prompts(): [string, string][] { if (this.mode !== 'play') return []; return this.rules.phase === 'lane' ? [['Hold Space', 'Plunger'], ['A D', 'Flippers'], ['V', this.ballView ? 'From above' : 'From the ball']] : [['A D', 'Flippers'], ['S', 'Nudge'], ['V', this.ballView ? 'From above' : 'From the ball']]; }
-  goal() { if (this.mode === 'away') return { title: 'The Big Table', step: this.act() ? 'Press L to get in and be the ball' : 'Fly to the plunger, at the near end on the right' }; return this.mode === 'board' ? { title: 'The Big Table', step: 'Getting in' } : this.rules.goal(); }
+  goal() { if (this.mode === 'away') return { title: 'The Big Table', step: this.act() ? (this.after > 0 ? 'Press L to play again' : 'Press L to get in and be the ball') : 'Fly to the plunger, at the near end on the right' }; return this.mode === 'board' ? { title: 'The Big Table', step: 'Getting in' } : this.rules.goal(); }
   private marks = [{ key: 'wild-pinball-lane', pos: V(), label: 'Plunger', sub: 'Press L there to play', css: '#ff4f4f', edge: true }];
   sights() { if (this.mode !== 'away' || !this.ready || this.c.far > 60e3) return []; this.view.toWorld(KNOB.x, KNOB.y, KNOB.z, this.marks[0]!.pos); return this.marks; }
   get sub() { return this.mode === 'away' ? `High score ${points(this.top)}` : points(this.rules.score); }

@@ -12,7 +12,7 @@ interface Star { a: string; b: string; t: number; o: P; s: number; tw: number }
 export class Owner {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; /** 0 not here, 1 here. */ here = 0; /** Fingers down, each side. */ readonly press = [0, 0]; /** Clapping. */ clap = 0;
   private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private stars: Star[] = []; private n = 0; private j: Record<string, P> = structuredClone(J); private cap = 1100;
-  private u = { uTime: { value: 0 }, uHere: { value: 0 } };
+  private u = { uTime: { value: 0 }, uHere: { value: 0 }, uBold: { value: 1 } };
   constructor(depth: Record<string, THREE.IUniform>) {
     const r = new Rng(1717); for (const [a, b, w, n] of BONES) for (let i = 0; i < n; i++) { const an = r.range(0, 6.283), q = w * Math.sqrt(r.next()); this.stars.push({ a, b, t: r.next(), o: [Math.cos(an) * q, Math.sin(an) * q * 0.6, Math.sin(an) * q * 0.75], s: 34 + 80 * r.next() ** 4, tw: r.range(0, 1) }); }
     for (let i = 0; i < 130; i++) { const z = r.range(-1, 1), an = r.range(0, 6.283), q = Math.sqrt(1 - z * z); this.stars.push({ a: 'head', b: 'head', t: 0, o: [Math.cos(an) * q * 1080, z * 1380, Math.sin(an) * q * 1080], s: 34 + 70 * r.next() ** 4, tw: r.next() }); }
@@ -30,15 +30,15 @@ export class Owner {
           vC.rgb *= smoothstep(1500.0, 5200.0, vD);
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vQ; varying vec4 vC; varying float vK, vD; uniform vec2 uRes; uniform float uHere; ${DEPTH_GLSL}
+        varying vec2 vQ; varying vec4 vC; varying float vK, vD; uniform vec2 uRes; uniform float uHere, uBold; ${DEPTH_GLSL}
         void main() { if (viewDepth(gl_FragCoord.xy / uRes) < vD) discard; float r = length(vQ), k;
           if (vK > 1.5) { k = max(1.0 - r, 0.0); k = k * k * 0.5; } else if (vK > 0.5) k = exp(-vQ.x * vQ.x * 7.0) * 0.5 * (1.0 - vQ.x * vQ.x); else { if (r > 1.0) discard; k = (exp(-r * r * 60.0) * 4.0 + exp(-r * 7.0) * 0.5 + 0.12 * exp(-abs(vQ.x * vQ.y) * 220.0)) * (1.0 - r); }
-          gl_FragColor = vec4(vC.rgb * k * uHere, 0.0); }` })); this.mesh.frustumCulled = false; this.mesh.visible = false;
+          gl_FragColor = vec4(vC.rgb * k * uHere * uBold, 0.0); }` })); this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   private put(x: number, y: number, z: number, s: number, k: number, r: number, g: number, b: number, tw = 0, ex = 0, ey = 0, ez = 0) { if (this.n >= this.cap) return; const i = this.n++; this.a.setXYZW(i, x, y, z, s); this.b.setXYZW(i, ex, ey, ez, k); this.c.setXYZW(i, r, g, b, tw); }
   /** `inside`: seen from between its own eyes, which are then left out, with everything but the arms. */
   update(dt: number, time: number, inside: boolean) {
-    this.u.uTime.value = time % 3600; this.u.uHere.value = this.here; this.mesh.visible = this.here > 0.01; if (!this.mesh.visible) return; const S = Math.sin, q = this.j, sway = S(time * 0.7) * 120; this.n = 0;
+    this.u.uTime.value = time % 3600; this.u.uHere.value = this.here; this.u.uBold.value = inside ? 1 : 1.9; this.mesh.visible = this.here > 0.01; if (!this.mesh.visible) return; const S = Math.sin, q = this.j, sway = S(time * 0.7) * 120; this.n = 0;
     for (const k in J) { const a = J[k]!, o = q[k]!, h = Math.max(0, (a[1] + 2000) / 11000); o[0] = a[0] + sway * h; o[1] = a[1] + S(time * 0.9) * 60 * h; o[2] = a[2] + S(time * 0.5) * 90 * h; }
     this.clap = Math.max(0, this.clap - dt); const cl = Math.min(1, this.clap), beat = Math.abs(S(time * 7.5));
     for (const [h, s] of [['hl', -1], ['hr', 1]] as const) { const a = J[h]!, o = q[h]!; o[0] = a[0] + ((275 + s * (260 + 900 * beat)) - a[0]) * cl; o[1] = a[1] + (4700 - a[1]) * cl; o[2] = a[2] + (7600 - a[2]) * cl; const e = q[s < 0 ? 'el' : 'er']!; e[1] += 700 * cl; }

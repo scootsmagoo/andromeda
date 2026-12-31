@@ -70,7 +70,7 @@ class Patience implements Wonder {
   /** Into the axes of the front half, once there are two. */
   private fore(l: V3, out: V3) { this.ship.settle(e.set(0, 0, BREAK - 1), e); out.copy(l).sub(e); const p = this.ship.settle(b.set(0, 0, BREAK - 2), b).sub(e).normalize(), y = this.ship.settle(V(0, 1, BREAK - 1), V()).sub(e).normalize(), x = V().crossVectors(p, y); return out.set(out.dot(x), out.dot(y), -out.dot(p) + BREAK - 1); }
   limit(p: V3) {
-    const l = this.ship.toLocal(p, a), far = l.length(); if (far > 40e3) return Math.max(2200, (far - 24e3) * 0.36);
+    if (this.stage === 'hail' || this.stage === 'wake') return 70; const l = this.ship.toLocal(p, a), far = l.length(); if (far > 40e3) return Math.max(2200, (far - 24e3) * 0.36);
     const w = this.where(l); if (w === 'way') return 170; if (w === 'hall') return 230; if (w === 'heart') return 210; if (w === 'barrel') return this.stage === 'over' ? 420 : 345; if (w === 'trench') return 330;
     return clamp(330 + (this.ship.gap(a) - 300) * 0.42, 330, 3800);
   }
@@ -136,7 +136,7 @@ class Patience implements Wonder {
       case 'end': this.finale(dt); break;
       case 'over': this.wreck(dt); break;
     }
-    if (this.film) this.roll(dt); this.shots(dt); S.update(dt, c.time, c.cam, f.vel);
+    if (this.film) this.roll(dt); this.shots(dt); S.update(dt, c.time, c.cam, this.film ? O : f.vel);
   }
   /** Searchlights, and the green light itself. */
   private beams() {
@@ -181,7 +181,7 @@ class Patience implements Wonder {
     if (F.kind === 'open') S.shieldOn = 1 - smoothstep(0.7, 2.6, F.t);
     if (F.t < F.len) return; this.film = null;
     if (F.kind === 'wake') { S.lit = 1.1; S.sweepK = 1; const to = this.resume(); this.reset(to); this.put(to === 'heart' ? 'breach' : to, false); if (to === 'heart') { this.reset('breach'); } this.counting = true; this.clock = 0; this.nextVolley = 5; if (to === 'strafe') { this.after(1, () => this.say('strafe', LINES.strafe)); c.announce(SHIP, 'Silence her guns and her launch bays', 4); } }
-    if (F.kind === 'open') S.shieldOn = 0;
+    if (F.kind === 'open') { S.shieldOn = 0; this.put('breach', false); }
     if (F.kind === 'end') this.done();
   }
   camera(pos: V3, quat: THREE.Quaternion): number | null {
@@ -189,8 +189,8 @@ class Patience implements Wonder {
     if (F.kind === 'wake') { const t = smoothstep(0, 8.4, F.t); L(a.set(620 + 420 * t, 40 + 330 * t, -5350 + 1300 * t), b.set(150 - 60 * t, 120, -2600 + 2600 * t)); return 50; }
     if (F.kind === 'open') { const t = smoothstep(0, 4.6, F.t); L(a.set(1500 - 620 * t, 120 - 120 * t, -1700 + 330 * t), b.set(BREACH.x, BREACH.y, BREACH.z)); return 48; }
     // First beside the muzzle as they come out of it, then out and away until all of her fits.
-    const t = F.t, near = 1 - smoothstep(1.5, 5, t); this.ship.toLocal(this.c.here, b); if (near > 0.98) { L(a.set(470, 250, -5150), b.set(b.x * 0.5, BORE.y, Math.max(b.z, -6200))); return 56; }
-    const w = smoothstep(1.3, 6, t), z = t * 60; L(a.set(470 + 5900 * w + z, 250 + 1700 * w, -5150 - 700 * w - z), b.set(0, -60 * w, THREE.MathUtils.lerp(-5600, -350, w))); return 56 - 4 * w;
+    const t = F.t, near = 1 - smoothstep(1.5, 5, t); this.ship.toLocal(this.c.here, b); if (near > 0.98) { L(a.set(760, 330, -5700), b.set(b.x * 0.5, BORE.y, Math.max(b.z, -6000) + 420)); return 58; }
+    const w = smoothstep(1.3, 6, t), z = t * 60; L(a.set(760 + 4700 * w + z, 330 + 1500 * w, -5700 - z), b.set(0, -60 * w, THREE.MathUtils.lerp(-5580, -350, w))); return 58 - 8 * w;
   }
   steer(dt: number, _i: FlightInput, f: Flight): boolean {
     const F = this.film; if (!F) return false; if (F.kind !== 'end') { f.vel.multiplyScalar(Math.exp(-dt * 1.5)); f.pos.addScaledVector(f.vel, dt); return true; }
@@ -270,14 +270,16 @@ class Patience implements Wonder {
   private finale(dt: number) {
     const S = this.ship, F = this.film, c = this.c; if (!F) return; const t = F.t, was = t - dt, at = (s: number) => was < s && t >= s;
     // A tongue of fire after them out of the gun, and then the whole length of her.
-    if (t < 3.4 && (this.popT -= dt) < 0) { this.popT = 0.04; const r = Math.random() * 60, w = Math.random() * TAU; S.fires.add(V(Math.cos(w) * r, BORE.y + Math.sin(w) * r, BOW - 60 - Math.random() * 500 * Math.min(1, t)), V(Math.cos(w) * 40, Math.sin(w) * 40, -520 + Math.random() * 200), 170 + 160 * t, 1.5, 2); }
+    if (t < 3.4 && (this.popT -= dt) < 0) { this.popT = 0.04; const r = Math.random() * 50, w = Math.random() * TAU, q = Math.random(); S.fires.add(V(Math.cos(w) * r, BORE.y + Math.sin(w) * r, BOW - 30 - q * 420 * Math.min(1, t)), V(Math.cos(w) * 26, Math.sin(w) * 26, -520 + Math.random() * 260), 100 + 90 * q, 1.2, 1.7); }
     if (t > 2.6 && t < 12 && (this.popT -= dt) < 0) { this.popT = 0.16; const z = t < 6 ? 4300 - ((t - 2.6) / 3.4) * 4400 + (Math.random() - 0.5) * 900 : BREAK + (Math.random() - 0.5) * 5200 * Math.random(), s = Math.random() < 0.6 ? 1 : -1, [k] = girth(clamp(z, BOW, 4400)); this.boom(V(s * 330 * k, (Math.random() - 0.35) * 520 * k, clamp(z, BOW, 4400)), 180 + 330 * Math.random(), 2.6 + Math.random(), 1.6, V(s * 50, 20, 0)); if (Math.random() < 0.5) c.audio.boom(60, 0.5); }
     if (at(0.05)) { this.voice.crash(1.2); c.shake(1); } if (at(4.4)) { this.voice.back(); c.shake(0.6); } if (at(6.2)) { this.boom(V(0, -60, BREAK), 1500, 5.5, 2); this.boom(V(120, 120, BREAK + 300), 900, 5, 1.8); this.boom(V(-60, -180, BREAK - 340), 1000, 5, 1.8); S.fires.add(V(0, 0, BREAK), null, 11000, 6.5, 1.5, true); this.voice.crash(1.4); c.shake(1.2); }
-    S.moving.broken = smoothstep(4.2, 15.5, t) ** 0.8; S.life = t < 4 ? 0.8 + 0.2 * Math.sin(t * 40) : Math.max(0, 1 - (t - 4) / 5.5); S.sweepK = Math.max(0, S.sweepK - dt * 0.4); S.fireK = Math.max(0, 1 - t / 6); if (t > 6) { S.heartGone = true; S.heat = 0; }
+    S.moving.broken = smoothstep(4.2, 15.5, t) ** 0.8; S.life = t < 4 ? 0.8 + 0.2 * Math.sin(t * 40) : Math.max(0, 1 - (t - 4) / 5.5); S.sweepK = Math.max(0, S.sweepK - dt * 0.4); if (t < 6.2) S.fireK = Math.max(0, 1 - t / 4); else { S.fire.set(0, 40, BREAK); S.fireK = 7 * Math.exp(-(t - 6.2) / 2.6); } if (t > 6) { S.heartGone = true; S.heat = 0; }
     if (at(8.2)) { const kind = this.kind; this.c.shout(WHO, kind ? LINES.lastKind : LINES.last); this.voice.say(kind ? LINES.lastKind : LINES.last, 0.9); } if (this.kind) { if (at(10)) this.voice.home(); if (t > 9.5) S.answer = Math.min(1, S.answer + dt * 0.24); }
   }
   private done() {
-    const c = this.c, S = this.ship; this.reset('over'); S.dead = true; const best = c.best('fight'), t = Math.round(this.clock); if (best === null || t < best) { c.setBest('fight', t); if (best !== null) c.say('Your best time yet', clockOf(t)); }
+    const c = this.c, S = this.ship, p = V(), q = new THREE.Quaternion(); this.film = { kind: 'end', t: 15.5, len: 99 }; this.camera(p, q); this.reset('over'); S.dead = true;
+    // Left where the picture was taken from, with her in front of them.
+    c.put(p, this.world(0, 0, BREAK), 170); const best = c.best('fight'), t = Math.round(this.clock); if (best === null || t < best) { c.setBest('fight', t); if (best !== null) c.say('Your best time yet', clockOf(t)); }
     if (this.dream) { this.dream = false; c.say('The dream is over', `You took ${clockOf(t)}`); return; }
     c.pay(this.kind ? 14000 : 9000, this.kind ? 'Salvage, and a fleet’s back pay' : 'Salvage'); c.finish(); this.after(9, () => c.say('She is a wreck for good now', this.kind ? 'The bell on her bridge is still hanging' : 'There is still one lamp lit, on her bridge'));
   }
@@ -316,7 +318,7 @@ class Patience implements Wonder {
       case 'hail': return { title: SHIP, step: 'Answer the hail' };
       case 'strafe': { const g = left(this.guns), y = left(this.bays), only = g > 0 && this.guns.every((o, i) => o.hull <= 0 || TURRETS[i]!.ghost); return { title: SHIP, step: only ? `Destroy the ghost guns: ${g} left. They are only there when the green light has just passed` : `Destroy her guns${g ? `: ${g} left` : ': done'}, and her launch bays${y ? `: ${y} left` : ': done'}. Stay close to the hull` }; }
       case 'trench': return { title: 'The trench', step: `Fly along the trench in her spine and destroy the pylons: ${left(this.pylons)} left` };
-      case 'breach': { const w = this.where(this.l); return { title: 'Inside', step: w === 'out' ? 'Fly in through the hole in her starboard side' : w === 'hall' ? 'Go on through the hall to the heart' : this.l.z > 650 ? 'Get past the moving bulkheads' : 'Follow the lamps through the fallen decks' }; }
+      case 'breach': { const w = this.where(this.l); return { title: 'Inside', step: w === 'out' || w === 'trench' ? 'Fly in through the hole in her starboard side' : w === 'hall' ? 'Go on through the hall to the heart' : this.l.z > 650 ? 'Get past the moving bulkheads' : 'Follow the lamps through the fallen decks' }; }
       case 'heart': return this.where(this.l) !== 'heart' ? { title: 'The heart', step: 'Go on through the hall to the heart' } : { title: 'The heart', step: c.has('order') ? 'Press L to give him the order, or put the heart out' : left(this.clamps) ? `Break the clamps round the heart: ${left(this.clamps)} left` : 'Shoot the heart' };
       case 'flee': { const m = Math.max(0, Math.round((this.fireZ - this.l.z) / 10) * 10); return { title: 'Get out', step: this.chase ? `Fly out through the great gun to the bow. The fire is ${m} m behind you` : 'Fly into the great gun, forward of the heart, and out at the bow' }; }
       case 'over': return { title: 'The wreck of the Long Patience', step: this.race >= 0 ? `Out at the bow: ${this.race.toFixed(1)} s` : c.has('bell') ? 'Fly the great gun from the break to the bow against the clock, or ring the bell' : 'One lamp is still lit, on her bridge' };
@@ -331,7 +333,7 @@ class Patience implements Wonder {
     // The game draws a box round each of them already: just the nearest gets a word, so that there is always a way to turn.
     if (s === 'strafe') { let o: Foe | null = null, bd = 1e9; for (const l of [this.guns, this.bays]) for (const [i, g] of l.entries()) { const d = g.hull > 0 ? g.pos.distanceTo(c.here) + (l === this.guns && TURRETS[i]!.ghost ? 2500 : 0) : 1e9; if (d < bd) { bd = d; o = g; } } if (o && o !== c.combat.foe) M.push({ key: `${o.id}-at`, pos: o.pos, label: o.name, css: '#ffb08a', edge: true }); }
     if (s === 'trench') { if (this.where(this.l) !== 'trench') { const e = this.l.z > 200 ? 1 : -1; at('in', V(0, 300, e > 0 ? TRENCH.z1 - 150 : TRENCH.z0 + 60), 'Into the trench', undefined, true); } else { let best = -1, bd = 1e9; const way = this.lv.z >= 0 ? 1 : -1; this.pylons.forEach((o, i) => { const q = (PYLONS[i]!.z - this.l.z) * way; if (o.hull > 0 && q > -40 && q < bd) { bd = q; best = i; } }); if (best >= 0) M.push({ key: 'wild:ghost-next', pos: this.pylons[best]!.pos, label: 'Pylon', css: '#ffb08a' }); else at('round', V(0, 520, this.lv.z > 0 ? TRENCH.z1 : TRENCH.z0), 'Pull up, and come round again', undefined, true); } }
-    if (s === 'breach' || s === 'heart') { const w = this.where(this.l); if (w === 'out') at('hole', V(BREACH.x + 20, BREACH.y, BREACH.z), 'The way in', undefined, true); else if (w === 'way') { const k = WAY.findIndex((q, i) => i > 0 && q[2] > this.l.z + 60), q = WAY[k < 0 ? WAY.length - 1 : k]!; at('on', V(q[0], q[1], q[2]), 'This way'); } else if (w === 'hall') at('on', V(0, -185, 2930), 'The heart'); }
+    if (s === 'breach' || s === 'heart') { const w = this.where(this.l); if (w === 'out' || w === 'trench') at('hole', V(BREACH.x + 20, BREACH.y, BREACH.z), 'The way in', undefined, true); else if (w === 'way') { const k = WAY.findIndex((q, i) => i > 0 && q[2] > this.l.z + 60), q = WAY[k < 0 ? WAY.length - 1 : k]!; at('on', V(q[0], q[1], q[2]), 'This way'); } else if (w === 'hall') at('on', V(0, -185, 2930), 'The heart'); }
     if (s === 'flee') at('bow', this.l.z > 3090 ? V(0, BORE.y, 3000) : V(0, BORE.y, BOW), this.l.z > 3090 ? 'Into the gun' : 'The bow', undefined, true);
     if (s === 'over') { at('bell', this.bellAt(V()), 'A lamp on the bridge', c.has('bell') ? 'The ship’s bell' : undefined); if (c.has('bell') && this.race < 0) at('gun', S.settle(V(0, BORE.y, BREAK - 20), V()), 'The great gun', this.bestRun()); if (this.race >= 0) at('muzzle', S.settle(V(0, BORE.y, BOW), V()), 'The bow'); }
     return M;

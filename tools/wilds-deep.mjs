@@ -2,15 +2,21 @@
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, [part = 'look', ...more]) => {
   const { go, look, ok, done } = await play(page, shot, base);
-  const at = await go('go', async () => { const r = await wild('deep'); if (!window.W) return r; const S = W.site;
+  const at = await go('go', async (more) => { if (more.includes('ice')) { const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'); const st = starsNear(G.world.sys.star.pos, 60).find((s) => generateSystem(s).planets.some((p) => p.type === 'icegiant')), sy = generateSystem(st), id = sy.planets.find((p) => p.type === 'icegiant').id; G.wild.where = () => ({ star: st, key: `wild-deep${id}` }); }
+    const r = await wild('deep'); if (!window.W) return r; const S = W.site;
     /** Puts the ship at metres round the eye, looking at others. */
     window.put = (p, to, speed = 0) => { const a = S.world(new V(...p), new V()), b = S.world(new V(...to), new V()); G.flight.place(a, b, S.up.clone()); G.flight.vel.set(0, 0, -speed).applyQuaternion(G.flight.quat); G.flight.throttle = speed ? 0.5 : 0; G.chase.quat.copy(G.flight.quat); };
     window.where = () => [W.me.x, W.me.y, W.me.z].map((v) => Math.round(v)); window.sw = (p) => S.world(p.isVector3 ? p.clone() : new V(...p), new V());
-    window.bare = () => { G.hidden = true; G.hud.show(false); }; return { ...r, giant: S.body.def.type, R: S.body.def.radius, alt: W.alt, town: W.plan.town }; });
+    window.bare = () => { G.hidden = true; G.hud.show(false); }; return { ...r, giant: S.body.def.type, R: S.body.def.radius, alt: W.alt, town: W.plan.town }; }, more);
+  const helpers = () => go('helpers', () => { const cl = (v) => Math.max(-1, Math.min(1, v));
+        /** Turns the stick towards a point and keeps the throttle up. `p` is metres round the eye. */
+        window.steerTo = (p, boost, slow) => { const f = G.flight, i = G.input, l = sw(p).sub(f.pos), d = l.length(); l.applyQuaternion(f.quat.clone().invert()).normalize(); const y = Math.atan2(l.x, -l.z), u = Math.atan2(l.y, Math.hypot(l.x, l.z)); i.stick.x = cl(y * 2.4); i.stick.y = cl(-u * 2.4); const off = Math.hypot(y, u); i.fake('KeyW', slow ? f.throttle < slow : f.throttle < 0.98); i.fake('KeyS', !!slow && f.throttle > slow + 0.06); i.fake('ShiftLeft', !!boost && off < 0.3); return d; };
+        window.hands = () => { for (const k of ['KeyW', 'KeyS', 'ShiftLeft', 'Mouse0', 'Space']) G.input.fake(k, false); G.input.stick.x = G.input.stick.y = 0; };
+      });
   const P = {
     async look() {
       const views = { far: [[0, 300e3, 200e3], [0, 0, 0]], near: [[0, 60e3, 60e3], [0, 0, 0]], rim: [[-9e3, 9e3, 26e3], [2e3, -4e3, 0]], top: [[-4e3, 26e3, 30e3], [0, 0, 0]], across: [[-6e3, 3e3, 9e3], [30e3, 1e3, -30e3]], eye: [[7e3, -3e3, 8e3], [-6e3, -8e3, -6e3]], town: [[1500, -7e3, 2500], [0, -7600, 0]], snow: [[1500, -18e3, 2500], [0, -20e3, 0]], belt: [[3e3, -29e3, 6e3], [0, -33e3, 0]], jet: [[0, -33e3, 100], [0.2, -33e3, 8000]], dark: [[20e3, -46e3, 9e3], [28e3, -52e3, 9e3]], bed: [[20e3, -57e3, 9e3], [30e3, -60e3, 12e3]] };
-      for (const k of more.length ? more : Object.keys(views)) { await go(k, async (v) => { bare(); put(v[0], v[1]); await run(0.4); return where(); }, views[k]); await look(`d-${k}`); }
+      for (const k of more.filter((m) => m !== 'ice').length ? more.filter((m) => m !== 'ice') : Object.keys(views)) { await go(k, async (v) => { bare(); put(v[0], v[1]); await run(0.4); return where(); }, views[k]); await look(`d-${k}`); }
     },
     /** Things close to: town, herd, wing, cable, titan, hooks, bell, bells, free. */
     async near() {
@@ -22,15 +28,12 @@ export default async (page, shot, base, [part = 'look', ...more]) => {
         face: async () => { const T = W.titan, p = T.place(new V(700, 260, -2500), new V()), q = T.place(new V(0, 0, -1100), new V()); T.glow = 1.1; put([p.x, p.y, p.z], [q.x, q.y, q.z]); }, hook: async () => { W.story.stage = 'hooks'; await run(3); const h = W.titan.hookAt[0]; put([h.x + 260, h.y + 240, h.z + 420], [h.x, h.y, h.z]); },
         bells: async () => { const b = W.pockets[4].at; put([b.x + 900, b.y - 100, b.z + 700], [b.x, b.y - 200, b.z]); },
       };
-      for (const k of more.length ? more : Object.keys(all)) { await go(k, async (f) => { bare(); await (0, eval)(f)(); await run(0.6); return [where(), W.tired.toFixed(2)]; }, all[k].toString()); await look(`n-${k}`); }
+      for (const k of more.filter((m) => m !== 'ice').length ? more.filter((m) => m !== 'ice') : Object.keys(all)) { await go(k, async (f) => { bare(); await (0, eval)(f)(); await run(0.6); return [where(), W.tired.toFixed(2)]; }, all[k].toString()); await look(`n-${k}`); }
     },
     /** The whole of it with the keys and the mouse, steering by what the screen points at. */
     async story() {
-      await go('pilot', () => {
-        window.LOG = []; const say = new Set(); window.note = () => { for (const e of document.querySelectorAll('.hud-toast,.hud-banner,.hud-shout')) { const t = e.textContent; if (t && !say.has(t)) { say.add(t); LOG.push(t.slice(0, 110)); } } }; const cl = (v) => Math.max(-1, Math.min(1, v));
-        /** Turns the stick towards a point and keeps the throttle up. `p` is metres round the eye. */
-        window.steerTo = (p, boost, slow) => { const f = G.flight, i = G.input, l = sw(p).sub(f.pos), d = l.length(); l.applyQuaternion(f.quat.clone().invert()).normalize(); const y = Math.atan2(l.x, -l.z), u = Math.atan2(l.y, Math.hypot(l.x, l.z)); i.stick.x = cl(y * 2.4); i.stick.y = cl(-u * 2.4); const off = Math.hypot(y, u); i.fake('KeyW', slow ? f.throttle < slow : f.throttle < 0.98); i.fake('KeyS', !!slow && f.throttle > slow + 0.06); i.fake('ShiftLeft', !!boost && off < 0.3); return d; };
-        window.hands = () => { for (const k of ['KeyW', 'KeyS', 'ShiftLeft', 'Mouse0', 'Space']) G.input.fake(k, false); G.input.stick.x = G.input.stick.y = 0; };
+      await helpers(); await go('pilot', () => {
+        window.LOG = []; const say = new Set(); window.note = () => { for (const e of document.querySelectorAll('.hud-toast,.hud-banner,.hud-shout')) { const t = e.textContent; if (t && !say.has(t)) { say.add(t); LOG.push(t.slice(0, 110)); } } };
         /** Flies at things until `done`. */ window.pilot = async (aim, done, max, o = {}) => { let t = 0; while (!done() && t < max && G.mode === 'ship') { await run(1 / 15, 1 / 30, () => { const p = aim(); if (p) steerTo(p, o.boost?.(), o.slow?.()); }); t += 1 / 15; if (Math.round(t * 15) % 6 === 0) note(); } hands(); return { t: F(t, 1), ok: !!done(), at: where(), v: Math.round(G.flight.speed), stage: W.story.stage, tired: F(W.tired), cells: F(W.beads.cells), hull: F(G.deals.fitout.hull), shield: Math.round(G.combat.shield), mode: G.mode, goal: W.goal()?.step }; };
         window.point = (key) => { const s = W.sights().find((q) => q.key === `deep-${key}`); return s ? W.site.local(s.pos, new V()) : null; }; const seen = new Set();
         /** The next bead that is not far out of the way. */ window.bead = (to, far = 2600) => { let b = null, n = 1e9; const f = to.clone().sub(W.me).normalize(); for (const q of W.beads.all) { if (q.back > 0) continue; const p = new V(...q.p), v = p.clone().sub(W.me), d = v.length(); if (d > far || d < 40) continue; const c = v.normalize().dot(f); const k = d * (2.4 - c); if (c > 0.35 && k < n) { n = k; b = p; } } return b ?? to; };
@@ -49,6 +52,27 @@ export default async (page, shot, base, [part = 'look', ...more]) => {
       await go('hold', async () => { const p = prompts(); await tap('KeyL'); await run(6); note(); return [p, W.story.riding, W.story.u]; }); await look('s-ride');
       await go('up a', async () => { await until(() => W.alt > -30e3, 60, note); return [where(), F(W.story.u)]; }); await look('s-ride2'); await go('up b', async () => { await until(() => W.alt > -17e3, 60, note); return [where(), F(W.story.u)]; }); await look('s-ride3'); await go('up c', async () => { const t = await until(() => W.story.show > 0, 60, note); await run(3); return [t, where(), F(W.story.u)]; }); await look('s-breach');
       await go('out', async () => { const t = await until(() => W.story.stage === 'free', 40, note); await run(1); note(); return [t, where(), WC.has('over'), WC.has('gear'), G.deals.p.credits]; }); await look('s-out'); await go('after', async () => { await run(12); note(); return [where(), W.goal(), LOG]; }); await look('s-after');
+    },
+    /** The cloud maker, out in space, with somebody shooting. */
+    async gear() {
+      await go('raiders', async () => { WC.done('gear'); const b = W.site.body; W.site.body.still = false; const p = b.pos.clone().addScaledVector(b.sunDir.clone().add(new V(0.3, 0.7, 0.2)).normalize(), b.def.radius * 2.6); G.flight.place(p, b.pos.clone().add(new V(b.def.radius * 1.2, 0, 0))); G.flight.throttle = 0.12; await run(0.5); window.g_id = G.locals.traffic.raise({ faction: 100, classes: ['interceptor', 'interceptor', 'gunship'], at: p.clone().add(new V(900, 200, 1200)), against: 'player' }).map((c) => c.id); for (let i = 0; i < 40 && G.wild.rack.state('deep').off; i++) await run(0.1); await run(6); return [G.combat.shield, G.wild.rack.state('deep')]; }).catch(() => {});
+      const m = () => go('state', () => ({ shield: F(G.combat.shield), hull: F(G.deals.fitout.hull), hidden: G.wild.hidden, left: F(G.wild.rack.state('deep').left), aimed: G.locals.traffic.ships.filter((s) => s.fight?.foe?.id === 'player').length, far: G.foes.filter((f) => f.hostile).map((f) => Math.round(f.pos.distanceTo(G.flight.pos))) }));
+      await m(); await look('g-before'); await go('use', async () => { G.save.wild.deep = [...new Set([...(G.save.wild.deep ?? []), 'gear'])]; const w = G.wild.rack.use('deep'); await run(0.7); return w; }); await look('g-start'); await go('on', () => run(4).then(() => 0)); await m(); await look('g-in');
+      await go('outside', async () => { G.hidden = true; const cam = G.wild.camera.bind(G.wild); G.wild.camera = (p, q, dt) => { const b = G.flight.pos.clone().add(new V(2600, 900, 2600)); p.copy(b); const M = new (G.world.camera.matrixWorld.constructor)(); M.lookAt(b, G.flight.pos, new V(0, 1, 0)); q.setFromRotationMatrix(M); return 55; }; await run(0.2); window.unlook = () => { G.wild.camera = cam; }; }); await look('g-out'); await go('end', async () => { unlook(); await run(14); return G.wild.rack.state('deep'); }); await m();
+    },
+    /** What there is to do once it is over: a job, holding on, being blown up, a second giant. */
+    async after() {
+      await helpers();
+      await go('over', async () => { for (const w of ['job', 'end', 'freed']) WC.doneHere(w); WC.done('over'); W.story.stage = 'free'; W.story.release(); W.beads.held = 47; put([1500, -7000, 1500], [0, -7600, 0], 100); await run(1); return [W.goal(), W.act()?.label, W.sights().map((s) => s.label)]; });
+      await go('ask', async () => { await tap('KeyL'); const o = document.querySelector('.talk').textContent; await tap('Digit2'); const o1 = document.querySelector('.talk').textContent.slice(0, 160); await tap('Digit1'); const o2 = document.querySelector('.talk').textContent; await tap('Digit1'); return [o, o1, o2, W.goal(), G.deals.p.credits]; }); await look('a-job');
+      console.log(await go('fetch', async () => { const at = W.story.errand.at; let t = 0; while (W.act()?.label !== 'Hook it' && t < 60) { await run(0.1, 1 / 30, () => { const d = W.me.distanceTo(at); steerTo(at, d > 6000, d < 4000 ? 0.35 : 0); }); t += 0.1; } await tap('KeyL'); const a = [F(t, 1), W.goal(), W.tired]; while (W.story.errand && t < 160) { const p = new V(1800, -7200, 0); await run(0.1, 1 / 30, () => steerTo(p, W.me.distanceTo(p) > 5000)); t += 0.1; } hands(); return [a, F(t, 1), G.deals.p.credits, W.story.jobs]; })); await look('a-back');
+      await go('blow', async () => { put([9000, -52e3, 3000], [0, -52e3, 0]); await run(0.2); W.beads.held = 12; const c0 = W.beads.held; let t = 0, top = 0; while (W.alt < -45e3 && t < 60) { await run(0.2); t += 0.2; } return [F(t, 1), where(), c0, W.beads.held, F(G.deals.fitout.hull), F(G.combat.shield), G.mode]; });
+      await go('lap', async () => { put([0.2, -33e3, 100], [30, -33e3, 1200], 1500); let t = 0; while (WC.best('lap') === null && t < 90) { await run(0.1, 1 / 30, () => { const a = W.round + 0.09; steerTo(new V(16e3 - Math.cos(a) * 16e3, -33e3, Math.sin(a) * 16e3), true); }); t += 0.1; } hands(); return [F(t, 1), WC.best('lap'), F(G.combat.shield), W.goal()]; }); await look('a-lap');
+      await go('second giant', async () => { const s = W.story; G.save.wild.deep = G.save.wild.deep.filter((w) => !w.includes(':')); W.constructor; const q = new s.constructor(W, WC); W.story = q; put([1500, -7000, 1500], [0, -7600, 0], 100); await run(1); await tap('KeyL'); const o = document.querySelector('.talk').textContent.slice(0, 330); await tap('Digit1'); const L = W.titan.pos; put([L.x + 300, L.y + 900, L.z + 300], [L.x, L.y, L.z], 60); await run(0.5); const a = [W.act()?.label, W.goal()]; await tap('KeyL'); await run(9); const r = await until(() => W.story.stage === 'rise', 30); return [o, a, W.story.stage, r]; }).catch(() => {}); await look('a-second');
+    },
+    /** What it costs: milliseconds of script a step, triangles and draws, in each place. */
+    async cost() {
+      await go('steps', async () => { const out = {}; for (const [k, p, q] of [['town', [1500, -7e3, 2500], [0, -7600, 0]], ['jet', [0, -33e3, 100], [30, -33e3, 2000]], ['floor', [28e3, -54e3, 10e3], [29e3, -55e3, 12e3]]]) { put(p, q, 100); await run(1); const t = performance.now(); for (let i = 0; i < 300; i++) G.wild.update(1 / 60, false); const ms = (performance.now() - t) / 300; await see(); out[k] = { ms: F(ms, 3), tris: G.world.renderer.info.render.triangles, calls: G.world.renderer.info.render.calls }; } const own = {}; for (const r of [W.solid, W.light]) r.traverse((m) => { const g = m.geometry; if (g) own[`${m.id}`] = [Math.round((g.index?.count ?? 0) / 3), g.instanceCount === Infinity || g.instanceCount === undefined ? 1 : g.instanceCount]; }); return [out, own]; });
     },
   };
   await P[part](); done();

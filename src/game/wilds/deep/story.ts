@@ -61,8 +61,8 @@ export class Story {
       if (this.stage === 'loose') { T.bargeAt.y -= dt * (60 + this.t * 160); T.bargeRoll += dt * 0.12; if (T.bargeAt.y < BED - 1200) this.once('fire', `It is going into the fire. Good. I have wanted to say that for nine days.`, g.plan.diver); if (this.t > 5.5) { this.stage = 'rise'; this.t = 0; this.u = 0; this.from.copy(T.pos); this.fromQ.copy(T.quat); g.voice.floor(1); c.shake(0.7); c.announce('It is going up', 'Stay with it. It holds the pressure off you.', 5); } }
     }
     for (let i = 0; i < 3; i++) if (!T.held[i]) this.fell[i]! += dt * (200 + this.fell[i]! * 0.7); if (T.bargeAt.y < BED - 4000) T.chains.visible = false;
-    T.update(me, this.fell); if (this.stage === 'hooks') this.guns(dt);
-    const near = T.pos.distanceTo(me); g.sky.gap.set(T.pos.x, T.pos.y, T.pos.z, this.stage === 'rise' || (this.stage === 'free' && near < 9000) ? 2100 : this.stage === 'hooks' || this.stage === 'loose' || near < 3000 ? 1700 : 0);
+    const near = T.pos.distanceTo(me); T.group.visible = near < 34e3; T.update(me, this.fell); if (this.stage === 'hooks') this.guns(dt);
+    g.sky.gap.set(T.pos.x, T.pos.y, T.pos.z, this.stage === 'rise' || (this.stage === 'free' && near < 9000) ? 2100 : this.stage === 'hooks' || this.stage === 'loose' || near < 3000 ? 1700 : 0);
   }
   private wake() {
     const { g, c } = this, T = g.titan; this.t = 0; g.voice.floor(1); T.pulse = 0; c.shake(0.8); c.audio.rumble(1.6, 0.8, 'roar');

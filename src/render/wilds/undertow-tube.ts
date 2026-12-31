@@ -9,7 +9,7 @@ import type { World } from '../world';
  * The river itself. Its bends lie in a little texture, by knot, and one flat grid is bent to them on the card: only the part of the arm that can be seen is
  * ever drawn, and it is never built again. Everything that goes along with the water finds its place in the same way.
  */
-const LOGV_PARS = '#include <common>\n#include <logdepthbuf_pars_vertex>', LOGV = '\n#include <logdepthbuf_vertex>\n', LOGF_PARS = '#include <common>\n#include <logdepthbuf_pars_fragment>', LOGF = '\n#include <logdepthbuf_fragment>\n';
+const LOGV_PARS = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGV = '\n#include <logdepthbuf_vertex>\n', LOGF_PARS = '#include <common>\n#include <logdepthbuf_pars_fragment>\n', LOGF = '\n#include <logdepthbuf_fragment>\n';
 /** Rows of the texture: place and width, up and roughness, deep colour and hall, glow; the same four for the second branch; the quick water of both. */
 const ROWS = 9;
 export const PATH = /* glsl */ `
@@ -55,24 +55,24 @@ void main() {
   if (uOther >= 0.0 && vIn < -6.0) discard;
   ${LOGF}
   vec2 ca = normalize(vCa); vec3 d = normalize(vV); float s = vS, sw = s * 0.00042, face = clamp(dot(d.xy, ca), 0.0, 1.0);
-  vec4 n0 = texture(uVol, vec3(spin(ca, sw) * 0.33, s / 6400.0 - uT * 0.035)); float w = (n0.b - 0.5) * 3.0;
-  vec4 n1 = texture(uVol, vec3(spin(ca, sw * 1.6 + w * 0.5) * 0.62, s / 4300.0 - uT * 0.09 + w * 0.05)), n2 = texture(uVol, vec3(spin(ca, -sw + w * 0.35) * 1.45, s / 2300.0 - uT * 0.21));
-  float a = thread(n1.b, 15.0), b = thread(n2.a, 11.0), body = smoothstep(0.32, 0.72, n0.r * 0.6 + n1.g * 0.4);
+  vec4 n0 = texture(uVol, vec3(spin(ca, sw) * 0.42, s / 11000.0 - uT * 0.035)); float w = (n0.b - 0.5) * 3.0;
+  vec4 n1 = texture(uVol, vec3(spin(ca, sw * 1.6 + w * 0.34) * 0.95, s / 9000.0 - uT * 0.10 + w * 0.03)), n2 = texture(uVol, vec3(spin(ca, -sw + w * 0.25) * 2.3, s / 5200.0 - uT * 0.23));
+  float a = thread(n1.b, 27.0), b = thread(n2.a, 21.0), body = smoothstep(0.40, 0.74, n0.r * 0.6 + n1.g * 0.4);
   vec3 accent = mix(vGlow.gbr, vec3(1.0, 0.95, 0.85), 0.35);
-  vec3 col = vDeep * (0.7 + 2.2 * body) + vGlow * (0.10 * body + a * (0.42 + 0.9 * body) + 0.34 * b * body) + mix(vGlow, vec3(1.0), 0.6) * a * b * 1.5;
+  vec3 col = vDeep * (0.4 + 1.6 * body) + vGlow * (0.05 * body + a * (0.16 + 0.95 * body * body) + 0.26 * b * body) + mix(vGlow, vec3(1.0), 0.5) * a * b * body * 1.3;
   // Deeper water behind the surface, seen through it, sliding by more slowly.
   float t = 0.55 / max(face, 0.13); vec2 q = ca + d.xy * t; float s2 = s + d.z * t * 480.0, l2 = length(q); vec2 cb = q / max(l2, 0.01);
-  vec4 m1 = texture(uVol, vec3(spin(cb, sw * 0.7 + 2.0) * 0.8, s2 / 5200.0 - uT * 0.05)); float c = thread(m1.b, 17.0), gap = (1.0 - a) * (1.0 - 0.75 * body);
-  col += (accent * 0.42 + vGlow * 0.2) * c * gap * (0.4 + m1.r);
+  vec4 m1 = texture(uVol, vec3(spin(cb, sw * 0.7 + 2.0) * 0.8, s2 / 5200.0 - uT * 0.05)); float c = thread(m1.b, 24.0), gap = (1.0 - a) * (1.0 - 0.75 * body);
+  col += (accent * 0.20 + vGlow * 0.10) * c * gap * m1.r * 1.2;
   // And behind that, the sky it runs through.
-  vec3 sky = textureCube(uSky, normalize(vW)).rgb; vec2 cell = vec2(atan(ca.y, ca.x) * 46.0, s / 21.0); vec2 id = floor(cell), f = fract(cell) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.547), star = step(0.985, h) * smoothstep(0.34, 0.0, length(f)) * (0.4 + 5.0 * fract(h * 713.0));
-  col += (sky * (0.9 + 1.6 * vHall) + star * mix(vec3(1.0, 0.8, 0.6), vec3(0.6, 0.8, 1.0), fract(h * 97.0)) * smoothstep(5200.0, 1200.0, vFar)) * gap * (0.25 + 0.75 * vHall);
-  if (vHall > 0.01) { float neb = n0.r * n0.r * 1.7 + n1.r * 0.5; col = mix(col, vDeep * 0.7 + (sky * 1.8 + star) * 0.9 + vGlow * (0.5 * neb * neb + 0.35 * a * neb) + accent * 0.30 * c * neb, vHall * 0.85); }
+  vec3 sky = textureCube(uSky, normalize(vW)).rgb; vec2 cell = vec2(atan(ca.y, ca.x) * 46.0, s / 21.0); vec2 id = floor(cell), f = fract(cell) - 0.5; float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.547), star = step(0.985, h) * (1.0 - smoothstep(0.0, 0.34, length(f))) * (0.4 + 5.0 * fract(h * 713.0));
+  col += (sky * (0.25 + 1.3 * vHall) + star * mix(vec3(1.0, 0.8, 0.6), vec3(0.6, 0.8, 1.0), fract(h * 97.0)) * (1.0 - smoothstep(1200.0, 5200.0, vFar))) * gap * (0.25 + 0.75 * vHall);
+  if (vHall > 0.01) { float neb = n0.r * n0.r * 1.7 + n1.r * 0.5; col = mix(col, vDeep * 0.12 + sky * 0.35 + star * 1.6 + vGlow * (0.42 * neb * neb * neb + 0.30 * a * neb * neb) + accent * (0.20 * c * neb + 0.16 * smoothstep(0.5, 0.8, n1.g) * neb), vHall * 0.94); }
   // White water.
-  if (vRough > 0.02) { float f1 = texture(uVol, vec3(ca * 2.7 + w * 0.12, s / 760.0 - uT * 0.95)).r, f2 = texture(uVol, vec3(ca * 6.0, s / 330.0 - uT * 1.7)).g, foam = smoothstep(0.55, 0.92, f1 * 0.75 + f2 * 0.45 + a * 0.16); col += mix(vGlow, vec3(1.0), 0.72) * foam * vRough * 1.15; }
+  if (vRough > 0.02) { float f1 = texture(uVol, vec3(ca * 2.7 + w * 0.12, s / 760.0 - uT * 0.95)).r, f2 = texture(uVol, vec3(ca * 6.0, s / 330.0 - uT * 1.7)).g, foam = smoothstep(0.55, 0.92, f1 * 0.75 + f2 * 0.45 + a * 0.16); col += mix(vGlow, vec3(1.0), 0.42) * foam * foam * vRough * 0.95; }
   // Where the two ways part the water piles up.
   if (uOther >= 0.0) col += mix(vGlow, vec3(1.0), 0.7) * 1.9 * exp(-max(vIn, 0.0) / 26.0) * step(-6.0, vIn) * smoothstep(-6.0, 0.0, vIn + 3.0);
-  float reach = mix(5600.0, 13000.0, vHall), k = 1.0 - exp(-vFar * vFar / (reach * reach)); col = mix(col, vGlow * 0.62 + vec3(0.10), k);
+  float reach = mix(5600.0, 13000.0, vHall), k = 1.0 - exp(-vFar * vFar / (reach * reach)); col = mix(col, mix(vGlow * 0.52 + vec3(0.05), vDeep * 0.9 + vGlow * 0.05, vHall), k);
   gl_FragColor = vec4(min(col * uBright, vec3(12.0)) * uDim, 1.0);
 }`;
 
@@ -86,9 +86,9 @@ void main() {
     vec4 l = hue(s, 8); vec2 q = uAlt > 0.5 ? l.zw : l.xy; float turn = aA.x + s * 0.0006; p = c + r * q.x + u * q.y; vec3 to = normalize(p - uEye); side = normalize(cross(t, to) + r * 0.001); p += (r * cos(turn + uT * 0.6) + u * sin(turn + uT * 0.6)) * aA.y; p += side * position.x * aA.z; vC = mix(gl.rgb, vec3(1.0, 0.96, 0.82), 0.72) * aA.w;
   #else
     float a = aA.x + aA.y * s + 0.55 * sin(s * 0.0006 + aB.x + uT * 0.21), k = aA.z + 0.13 * sin(s * 0.0009 + aB.y - uT * 0.3); vec3 o = r * cos(a) + u * sin(a), e = u * cos(a) - r * sin(a); float RR = min(R, 900.0 + 0.35 * R);
-    p = c + o * RR * k; side = normalize(e + o * 0.8 * sin(s * 0.0013 + aB.x)); p += side * position.x * aA.w * (0.6 + 0.4 * sin(s * 0.0021 + aB.y)) * (RR / 520.0); vC = mix(gl.rgb, mix(gl.gbr, vec3(1.0), 0.4), aB.z) * (0.75 + 0.8 * rough) * (1.0 - 0.6 * hall);
+    p = c + o * RR * k; side = normalize(e + o * 0.8 * sin(s * 0.0013 + aB.x)); p += side * position.x * aA.w * (0.6 + 0.4 * sin(s * 0.0021 + aB.y)) * (RR / 520.0); vC = mix(gl.rgb, mix(gl.gbr, vec3(1.0), 0.4), aB.z) * (1.15 + 0.8 * rough) * (1.0 - 0.45 * hall);
   #endif
-  float far = length(p - uEye); vK = smoothstep(${'NEARK'}) * smoothstep(9500.0, 5200.0, far) * smoothstep(uSpan.y - 1.0, uSpan.y + 900.0, s) * smoothstep(uSpan.z + 1.0, uSpan.z - 900.0, s); vQ = vec2(position.x, aB.w);
+  float far = length(p - uEye); vK = smoothstep(${'NEARK'}) * (1.0 - smoothstep(5200.0, 9500.0, far)) * smoothstep(uSpan.y - 1.0, uSpan.y + 900.0, s) * (1.0 - smoothstep(uSpan.z - 900.0, uSpan.z + 1.0, s)); vQ = vec2(position.x, aB.w);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); ${LOGV}
 }`;
 const VEIL_F = /* glsl */ `${LOGF_PARS}
@@ -97,7 +97,7 @@ varying vec2 vQ; varying vec3 vC; varying float vK, vS; uniform float uBright, u
 void main() { ${LOGF}
   float e = 1.0 - vQ.x * vQ.x;
   #ifdef LINE
-    float beat = fract(vS / 420.0 - uT * 2.6), run = 0.38 + 0.62 * smoothstep(0.0, 0.12, beat) * smoothstep(0.75, 0.12, beat); float k = (pow(max(e, 0.0), 5.0) * 1.5 + e * e * 0.25) * run * (0.55 + 0.9 * uLit);
+    float beat = fract(vS / 420.0 - uT * 2.6), run = 0.38 + 0.62 * smoothstep(0.0, 0.12, beat) * (1.0 - smoothstep(0.12, 0.75, beat)); float k = (pow(max(e, 0.0), 5.0) * 1.5 + e * e * 0.25) * run * (0.55 + 0.9 * uLit);
   #else
     vec4 n = texture(uVol, vec3(vQ.x * 0.22 + vQ.y, vS / 1900.0 - uT * 0.24, vQ.y * 3.1)); float k = e * e * (0.10 + 0.75 * thread(n.b, 9.0) + 0.5 * thread(n.a, 14.0)) * smoothstep(0.28, 0.6, n.r);
   #endif
@@ -110,7 +110,7 @@ attribute vec4 aA; uniform vec3 uEye; uniform float uShift, uFrom, uDir, uLen; u
 void main() {
   float s = uFrom + uDir * (mod(aA.x * 4200.0 - uShift, 4200.0) - 500.0), R, rough; vec3 c, t, r, u; path(s, uRow, c, t, r, u, R, rough); float a = aA.y * 6.2831853, k = sqrt(aA.z) * min(R, 1500.0) * 0.96;
   vec3 p = c + (r * cos(a) + u * sin(a)) * k, to = p - uEye; float far = length(to); vec3 side = cross(t, to / max(far, 1.0)); side /= max(length(side), 0.05); float w = (0.5 + 1.1 * aA.w) * (1.0 + far * 0.0011);
-  p += side * position.x * w + t * position.y * (uLen * (0.5 + aA.w) + w); vQ = position.xy; vC = mix(hue(s, uRow + 3).rgb, vec3(1.0), 0.55) * smoothstep(3700.0, 2200.0, far) * smoothstep(25.0, 130.0, far) * (0.25 + 1.3 * aA.w * aA.w) * (s < 40.0 || s > ${(LONG - 40).toFixed(1)} ? 0.0 : 1.0);
+  p += side * position.x * w + t * position.y * (uLen * (0.5 + aA.w) + w); vQ = position.xy; vC = mix(hue(s, uRow + 3).rgb, vec3(1.0), 0.55) * (1.0 - smoothstep(2200.0, 3700.0, far)) * smoothstep(25.0, 130.0, far) * (0.25 + 1.3 * aA.w * aA.w) * (s < 40.0 || s > ${(LONG - 40).toFixed(1)} ? 0.0 : 1.0);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); ${LOGV}
 }`;
 const MOTE_F = /* glsl */ `${LOGF_PARS}
@@ -118,12 +118,12 @@ varying vec2 vQ; varying vec3 vC; uniform float uDim; void main() { ${LOGF} floa
 
 const GLINT_V = /* glsl */ `${LOGV_PARS}
 attribute vec4 aA; uniform vec3 uEye; uniform float uT; varying vec2 vQ; varying float vK;
-void main() { vec4 m = modelViewMatrix * vec4(aA.xyz, 1.0); float far = length(m.xyz), size = 17.0 + far * 0.0052; vQ = position.xy; vK = aA.w * smoothstep(6800.0, 4200.0, far); if (vK <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+void main() { vec4 m = modelViewMatrix * vec4(aA.xyz, 1.0); float far = length(m.xyz), size = 42.0 + far * 0.022; vQ = position.xy; vK = aA.w * (1.0 - smoothstep(4200.0, 6800.0, far)); if (vK <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float a = uT * 1.3 + aA.x; vec2 q = position.xy * size; m.xy += vec2(cos(a) * q.x - sin(a) * q.y, sin(a) * q.x + cos(a) * q.y); gl_Position = projectionMatrix * m; ${LOGV} }`;
 const GLINT_F = /* glsl */ `${LOGF_PARS}
 varying vec2 vQ; varying float vK; uniform float uT, uDim;
-void main() { ${LOGF} vec2 q = abs(vQ); float r = length(vQ); if (r > 1.0) discard; float star = 0.018 / (q.x * q.y * 9.0 + 0.012 + r * r * 0.35) - 0.045, core = exp(-r * r * 38.0), dia = smoothstep(0.30, 0.25, q.x + q.y);
-  vec3 c = vec3(1.0, 0.72, 0.22) * max(star, 0.0) * (1.0 - r) * 2.2 + vec3(1.0, 0.92, 0.66) * (core * 4.0 + dia * 1.2); gl_FragColor = vec4(c * vK * uDim, 1.0); }`;
+void main() { ${LOGF} vec2 q = abs(vQ); float r = length(vQ); if (r > 1.0) discard; float star = 0.018 / (q.x * q.y * 9.0 + 0.012 + r * r * 0.35) - 0.045, core = exp(-r * r * 38.0), dia = (1.0 - smoothstep(0.25, 0.30, q.x + q.y));
+  vec3 c = vec3(1.0, 0.70, 0.20) * (max(star, 0.0) * (1.0 - r) * 7.0 + 0.5 * (1.0 - r) * (1.0 - r)) + vec3(1.0, 0.92, 0.66) * (core * 4.0 + dia * 1.2); gl_FragColor = vec4(c * vK * uDim, 1.0); }`;
 
 export interface TubeLook { /** Metres along the arm the view is at, and which way it is going. */ s: number; dir: 1 | -1; alt: boolean; time: number; /** How fast the ship goes and the water with it. */ speed: number; /** 0 to 1, in the quick water. */ lit: number; dim: number }
 
@@ -145,14 +145,18 @@ export class Tube {
     const glow = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide } as const, g = new Rng(0x7e11);
     const strip = (ny: number, a: number[], b: number[]) => { const q = keep(new THREE.InstancedBufferGeometry()), G = grid(2, ny, false); q.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); q.setIndex(G.i); q.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); q.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); q.instanceCount = a.length / 4; return q; };
     const va: number[] = [], vb: number[] = [], n = lean ? 7 : 13; for (let i = 0; i < n; i++) { va.push((i / n) * TAU + g.range(-0.3, 0.3), g.range(0.0002, 0.0005) * (i % 4 ? 1 : -1), g.range(0.56, 0.84), g.range(55, 135)); vb.push(g.range(0, TAU), g.range(0, TAU), i % 3 ? 0 : 0.85, g.next() * 7); }
-    const veil = strip(150, va, vb), line = strip(150, [0, 0, 30, 1, 2.1, 17, 7, 0.55, 4.2, 17, 7, 0.55], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    for (const row of [0, 4]) for (const L of [false, true]) { const m = add(L ? line : veil, new THREE.ShaderMaterial({ ...glow, defines: L ? { LINE: '1' } : {}, uniforms: { ...this.u, ...own(), uStep: { value: 70 }, uRow: { value: row }, uAlt: { value: row ? 1 : 0 } }, vertexShader: VEIL_V.replace('NEARK', L ? '30.0, 420.0, far' : '130.0, 900.0, far'), fragmentShader: VEIL_F }), L ? 4 : 3); (L ? this.lines : this.veils).push(m); }
+    const veil = strip(150, va, vb), line = strip(150, [0, 0, 46, 1.5, 2.1, 30, 11, 1.2, 4.2, 30, 11, 1.2], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    for (const row of [0, 4]) for (const L of [false, true]) { const m = add(L ? line : veil, new THREE.ShaderMaterial({ ...glow, defines: L ? { LINE: '1' } : {}, uniforms: { ...this.u, ...own(), uStep: { value: 70 }, uRow: { value: row }, uAlt: { value: row ? 1 : 0 } }, vertexShader: VEIL_V.replace('NEARK', L ? '60.0, 420.0, far' : '500.0, 1900.0, far'), fragmentShader: VEIL_F }), L ? 4 : 3); (L ? this.lines : this.veils).push(m); }
     const quad = (attr: Float32Array) => { const q = keep(new THREE.InstancedBufferGeometry()); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.setAttribute('aA', new THREE.InstancedBufferAttribute(attr, 4)); return q; };
     const N = lean ? 260 : 620, ma = new Float32Array(N * 4); for (let i = 0; i < ma.length; i++) ma[i] = g.next();
     this.motes = add(quad(ma), new THREE.ShaderMaterial({ ...glow, uniforms: { ...this.u, uShift: { value: 0 }, uFrom: { value: 0 }, uDir: { value: 1 }, uLen: { value: 20 }, uRow: { value: 0 } }, vertexShader: MOTE_V, fragmentShader: MOTE_F }), 5);
     const gg = quad(new Float32Array(160 * 4)); this.glintA = gg.getAttribute('aA') as THREE.InstancedBufferAttribute; this.glintA.setUsage(THREE.DynamicDrawUsage); this.glints = add(gg, new THREE.ShaderMaterial({ ...glow, uniforms: this.u, vertexShader: GLINT_V, fragmentShader: GLINT_F }), 6);
+    // The camera is put in its place after everything else has been brought up to date, so where the eye is gets asked at the last moment.
+    const inv = new THREE.Quaternion(), eye = this.u.uEye!.value as THREE.Vector3; this.motes.onBeforeRender = this.walls[0]!.onBeforeRender = this.walls[1]!.onBeforeRender = () => { eye.copy(world.camPos).sub(this.origin).applyQuaternion(inv.copy(this.quat).invert()); };
     world.scene.add(this.group); this.group.visible = false;
   }
+  /** Drawn without a dot to show for it, so that the card has it all ready. */
+  rest() { this.group.visible = true; this.u.uDim!.value = 0; for (const w of [...this.walls, ...this.veils, ...this.lines]) { w.visible = true; (w.material.uniforms.uSpan!.value as THREE.Vector4).set(0, 0, 0, 1); } this.glints.geometry.instanceCount = 1; }
   /** Fills the texture with another arm. A millisecond or so. */
   load(A: Arm) {
     this.arm = A; const d = this.data, q = { x: 0, y: 0 };
@@ -165,8 +169,8 @@ export class Tube {
   }
   /** Where they all are, arm axes, and which are still there. */
   setGlints(at: Float32Array, n: number) { (this.glintA.array as Float32Array).set(at.subarray(0, Math.min(at.length, 640))); this.glintA.needsUpdate = true; this.glints.geometry.instanceCount = Math.min(n, 160); }
-  update(dt: number, L: TubeLook, eye: THREE.Vector3) {
-    const u = this.u, F = this.arm.fork; u.uT!.value = L.time % 1800; (u.uEye!.value as THREE.Vector3).copy(eye); u.uDim!.value = L.dim; u.uLit!.value = L.lit; u.uSky!.value = this.world.sky.cube.texture;
+  update(dt: number, L: TubeLook) {
+    const u = this.u, F = this.arm.fork; u.uT!.value = L.time % 1800; u.uDim!.value = L.dim; u.uLit!.value = L.lit; u.uSky!.value = this.world.sky.cube.texture;
     const span = (rows: number, gap: number, back: number) => Math.floor((L.dir > 0 ? L.s - back : L.s + back - rows * gap) / gap) * gap, W = this.rows * this.gap, s0 = span(this.rows, this.gap, 2700), near = s0 < F.b && s0 + W > F.a;
     this.walls.forEach((w, i) => {
       const m = w.material.uniforms, lo = i ? F.a : 0, hi = i ? F.b : LONG; w.visible = !i || near; (m.uSpan!.value as THREE.Vector4).set(s0, lo, hi, this.rows); m.uOther!.value = near ? (i ? 0 : 4) : -1;

@@ -63,7 +63,7 @@ export class Wrecks {
   }
   private mat: THREE.MeshStandardMaterial; private time: THREE.IUniform;
   private constructor(world: World, gloom: Gloom, private plan: Plan) {
-    const u = hullUniforms(world.tex.detail, colours(3), null); this.time = u.uTime!; this.mat = belong(old(shipSkin(world.lit, u)), gloom, true); this.made.push(this.mat); this.near2 = (world.least ? 1500 : world.quality === 'low' ? 2400 : world.quality === 'medium' ? 3800 : 5200) ** 2;
+    const u = hullUniforms(world.tex.detail, colours(3), null); this.time = u.uTime!; this.mat = belong(old(shipSkin(world.lit, u)), gloom, true); this.made.push(this.mat); this.near2 = (world.least ? 1500 : world.quality === 'low' ? 2400 : world.quality === 'medium' ? 3200 : 5200) ** 2;
     this.bits = null as unknown as THREE.InstancedMesh;
   }
   private put(kind: Kind, near: THREE.BufferGeometry, far: THREE.BufferGeometry) {
@@ -77,6 +77,8 @@ export class Wrecks {
     for (let i = 0; i < n; i++) { const w = rng.pick(hosts), r = SIZE[w.kind][0] * w.s, plate = rng.chance(0.4), s = rng.range(7, 19) * (rng.chance(0.08) ? 3 : 1); this.from.push({ w, off: V(rng.gauss(), rng.gauss(), rng.gauss()).multiplyScalar(r * 0.45 + 60), s: plate ? V(s * 1.8, s * 0.12, s * 2.3) : V(s, s, s * 2.4), q: new THREE.Quaternion(rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss() + 0.01).normalize() }); inst.set([0, 0, rng.next(), rng.range(0.1, 0.8)], i * 4); m.setColorAt(i, new THREE.Color().setRGB(1, 1, 1)); }
     m.instanceColor = null; g.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4)); m.frustumCulled = false; this.bits = m; this.group.add(m);
   }
+  /** Whether the loose bits are worth drawing. */
+  crumbs(on: boolean) { this.bits.visible = on; }
   private write(w: Wreck, m: THREE.InstancedMesh, i: number) { m4.compose(w.pos, w.quat, sc.setScalar(w.gone ? 1e-3 : w.s)); m.setMatrixAt(i, m4); (m.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute).setXYZW(i, w.lit > 0.9 ? 0.6 : 0, w.lit * 0.8, w.seed, lerp(0.85, 0.3, clamp(w.lit, 0, 1))); }
   /** `look` is which way the camera faces: what is well behind it is not drawn. */
   update(cam: V3, look: V3, time: number) {

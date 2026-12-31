@@ -73,7 +73,7 @@ export class Weather {
     const a = this.out({ x, y, z }), L = 3 + Math.random() * 7, b = this.out({ x: x + (Math.random() - 0.5) * L, y: y - Math.random() * L * 0.7, z: z + (Math.random() - 0.5) * L }), d = a.distanceTo(c.here), near = clamp(1.4 - d / 40e3, 0.35, 1);
     // Some of it can be seen for what it is.
     if (Math.random() < 0.45 && d > 5000) { this.bolts.add({ a: a.clone().sub(c.at), b: b.clone().sub(c.at), width: 26, rgb: this.bolt, power: 5, arms: 1.1, life: 0.8 }); }
-    this.flash(a, b, (2.2 + Math.random() * 3.4) * (0.6 + 0.4 * this.mood), 3 + Math.random() * 3); if (Math.random() < 0.8) this.boom(d, 0.5 + 0.5 * near);
+    this.flash(a, b, (5 + Math.random() * 8) * (0.4 + 0.6 * this.mood) * (far > 70e3 ? 1.7 : 1), 3.4 + Math.random() * 3.2); if (Math.random() < 0.8) this.boom(d, 0.5 + 0.5 * near);
   }
   /** What the lights are doing this moment. */
   private glow(dt: number) {

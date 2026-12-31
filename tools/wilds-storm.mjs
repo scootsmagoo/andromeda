@@ -9,7 +9,7 @@ export default async (page, shot, base, [part = 'far']) => {
     window.stand = (a, b) => { const f = G.flight; f.place(loc(...a), loc(...b)); f.vel.set(0, 0, 0); f.throttle = 0; G.chase.quat.copy(f.quat); };
   });
   if (process.env.BARE) await page.addStyleTag({ content: '.hud,.hud-prompt,.hud-toasts,#hud{opacity:0!important}' });
-  /** `n` frames; with `still`, all of the same moment. */ const look = async (name, n, still) => { await page.evaluate(([k, q]) => settle(Math.min(k, 6), q ? 1e-5 : 1 / 60), [n, !!still || n < 4]); await shot(name); };
+  /** `n` frames; with `still`, all of the same moment. */ const look = async (name, n = 6, still = false) => { await page.evaluate(([k, q]) => settle(Math.min(k, 6), q ? 1e-5 : 1 / 60), [n, !!still || n < 4]); await shot(name); };
   page.on('console', (m) => { if (m.text().startsWith('ready')) console.log(m.text()); });
   /** Real frames, drawn now and then, at sixty a second. */
   await page.evaluate(() => { window.go60 = async (secs, each) => { await run(secs, 1 / 30, each); }; const w0 = window.wild; window.wild = async (...a) => { const t = performance.now(), r = await w0(...a); let n = 0; for (; n < 900 && !window.W?.ready; n++) { await run(0.1); await new Promise((q) => setTimeout(q, 30)); } console.log('ready', W.ready, 'after', Math.round(performance.now() - t), 'ms, more steps', n); if (a[1] !== undefined) await w0(...a); return r; }; window.lit = (k) => { for (let i = 0; i < k; i++) if (!W.lit[i]) W.wake(i); }; window.S3 = (p, d = 1) => W.w.out({ x: p.x * d, y: p.y, z: p.z * d }); });
@@ -18,9 +18,14 @@ export default async (page, shot, base, [part = 'far']) => {
     await go('side', () => { stand([120, 25, 60], [0, 5, 0]); return [W.shape.form, W.shape.hand]; }); await look('far-side');
     await go('top', () => stand([60, 95, 80], [0, 0, 0])); await look('far-top');
     await go('close', () => { const p = W.shape.path(76); stand([p.x, 7, p.z], [0, 4, 0]); }); await look('near');
-    await go('canyon', () => { const p = W.shape.rods[0], q = W.shape.rods[1]; stand([p.x, p.y, p.z], [q.x, q.y + 1, q.z]); }); await look('canyon');
+    await go('canyon', () => { const p = W.shape.rods[0], q = W.shape.rods[1]; stand([p.x + 0.9, p.y + 0.3, p.z], [q.x, q.y + 1, q.z]); }); await look('canyon');
     await go('eye', () => { stand([7, 2, 0], [-10, 7, 3]); }); await look('eye');
     await go('cavern', () => { const c = W.shape.cavern; stand([c.x + 4, c.y, c.z], [c.x, c.y, c.z]); }); await look('cavern');
+  }
+  if (part === 'best') {
+    await go('go', async () => { await wild('storm', 200e3); await run(2); W.w.ambient = () => {}; window.zeus = (k = 1) => { const p = W.shape.path(20), at = (r, y, o) => { const q = W.shape.path(r, o); return W.w.out({ x: q.x, y, z: q.z }); }; W.w.flash(at(44, 6, 9), at(38, -2, 12), 16 * k, 4.5, undefined, [0]); W.w.flash(at(30, 12, -10), at(26, 3, -12), 20 * k, 5, undefined, [0]); W.w.hit(at(46, 10, 7), at(43, -4, 5), { width: 40, power: 9, quiet: true, arms: 1.4 }); void p; }; });
+    await go('high', () => { const p = W.shape.path(120); stand([p.x, 34, p.z], [0, 6, 0]); }); await look('b-far', 6); await go('z', async () => { zeus(); await run(0.08); }); await look('b-far', 2);
+    await go('mouth', () => { const p = W.shape.path(72, 5); stand([p.x, 9, p.z], [0, 5, 0]); }); await look('b-near', 6); await go('z', async () => { zeus(0.8); await run(0.08); }); await look('b-near', 2);
   }
   if (part === 'bolts') {
     await go('near', async () => { await wild('storm', 95e3); const p = W.shape.path(74); stand([p.x, 7, p.z], [0, 4, 0]); await run(3); W.w.ambient = () => {}; const a = W.w.out({ x: p.x * 0.5 + 6, y: 9, z: p.z * 0.5 + 3 }), b = W.w.out({ x: p.x * 0.5 - 3, y: -4, z: p.z * 0.5 - 2 }); W.w.hit(a, b, { width: 30, power: 7 }); await run(0.1); }); await look('bolt-far', 2);
@@ -70,6 +75,10 @@ export default async (page, shot, base, [part = 'far']) => {
     const { nan: n0 } = {}; void n0; const strict = await import('./strict.mjs');
     await go('go', () => wild('storm', 120e3)); for (const [name, f] of spots) { await go(name, f); const n = await page.evaluate(async () => { await run(2.5); W.w.hit(G.flight.pos.clone().add(new V(200, 900, -800)), G.flight.pos.clone().add(new V(-300, -500, -900))); W.w.flash(G.flight.pos, G.flight.pos, 8, 3); await settle(3); }).then(() => page.evaluate(strict.count)); ok(`${name}: ${n}`, n === 'none'); await shot(`nan-${name}`); }
   }
+  if (part === 'first') {
+    const strict = await import('./strict.mjs'); await go('go', () => wild('storm', 200e3)); for (const n of [1, 2, 6]) { await go('draw', (k) => settle(k), n); await go('bad', strict.count); await go('state', () => ({ fade: G.fade, fov: G.world.camera.fov, sun: W.w.sun, shine: W.w.shine.toArray(), fl: W.cloud.flashes.map((f) => [f.a.x, f.b.x, f.reach, f.r]), d: W.d, r: W.r, me: W.me, glow: W.shade.glow.toArray(), s: W.shade.sun, eye: W.cloud.eye.toArray(), tan: W.cloud.tan.toArray(), exp: G.world.pipe.exposure })); await shot(`first-${n}`); }
+    await go('hide', async () => { W.cloud.seen = false; await settle(4); }); await go('bad', strict.count); await shot('first-hid');
+  }
   if (part === 'dbg') {
     await go('open', async () => { await wild('storm', 95e3); lit(4); W.lost.set('safe'); W.shape.ajar = 1; W.cloud.door(); const p = W.shape.path(7.3); stand([p.x, 1.6, p.z], [0, 1.6, 0]); await run(1.5); const o = []; for (let k = 1; k >= 0; k -= 0.1) o.push(F(W.shape.depth({ x: p.x * k, y: 1.6, z: p.z * k }))); return { o, murk: W.shape.murkAt({ x: p.x, y: 1.6, z: p.z }), fl: W.cloud.flashes.map((f) => [F(f.a.x), F(f.a.y), F(f.a.z), F(f.reach), F(f.r)]), rags: W.w.drops.rags, eye: W.eye.state }; }); await look('d1', 6);
     await go('nolamp', async () => { W.cloud.flashes[0].r = W.cloud.flashes[0].g = W.cloud.flashes[0].bl = 0; W.w.lamp0 = () => {}; }); await look('d2', 6);
@@ -82,6 +91,10 @@ export default async (page, shot, base, [part = 'far']) => {
     const spots = [['far', () => stand([150, 40, 60], [0, 0, 0])], ['canyon', () => { const p = W.shape.rods[0], q = W.shape.rods[1]; stand([p.x + 0.8, p.y, p.z], [q.x, q.y + 1, q.z]); }], ['thick', () => { const c = W.shape.cavern; stand([c.x * 1.9, 2, c.z * 1.9], [0, 0, 0]); }], ['cavern', () => { const c = W.shape.cavern; stand([c.x + 4, c.y, c.z], [c.x, c.y, c.z]); }], ['eye', () => { lit(4); W.shape.ajar = 1; W.cloud.door(); W.lost.set('safe'); W.w.held = 3; stand([4, 2.5, 1], [0, 1.6, 0]); W.eye.begin(); }]];
     const strict = await import('./strict.mjs');
     await go('go', () => wild('storm', 120e3)); for (const [name, f] of spots) { await go(name, f); await page.evaluate(async () => { await run(2.5); W.w.hit(G.flight.pos.clone().add(new V(200, 900, -800)), G.flight.pos.clone().add(new V(-300, -500, -900))); W.w.flash(G.flight.pos, G.flight.pos, 8, 3); await settle(3); }); const n = await page.evaluate(strict.count); ok(`${name}: ${n}`, n === 'none'); await shot(`nan-${name}`); }
+  }
+  if (part === 'first') {
+    const strict = await import('./strict.mjs'); await go('go', () => wild('storm', 200e3)); for (const n of [1, 2, 6]) { await go('draw', (k) => settle(k), n); await go('bad', strict.count); await go('state', () => ({ fade: G.fade, fov: G.world.camera.fov, sun: W.w.sun, shine: W.w.shine.toArray(), fl: W.cloud.flashes.map((f) => [f.a.x, f.b.x, f.reach, f.r]), d: W.d, r: W.r, me: W.me, glow: W.shade.glow.toArray(), s: W.shade.sun, eye: W.cloud.eye.toArray(), tan: W.cloud.tan.toArray(), exp: G.world.pipe.exposure })); await shot(`first-${n}`); }
+    await go('hide', async () => { W.cloud.seen = false; await settle(4); }); await go('bad', strict.count); await shot('first-hid');
   }
   if (part === 'dbg') {
     await go('open', async () => { await wild('storm', 95e3); lit(4); W.lost.set('safe'); W.shape.ajar = 1; W.cloud.door(); const p = W.shape.path(7.3); stand([p.x, 1.6, p.z], [0, 1.6, 0]); await run(1.5); const o = []; for (let k = 1; k >= 0; k -= 0.1) o.push(F(W.shape.depth({ x: p.x * k, y: 1.6, z: p.z * k }))); return { o, murk: W.shape.murkAt({ x: p.x, y: 1.6, z: p.z }), fl: W.cloud.flashes.map((f) => [F(f.a.x), F(f.a.y), F(f.a.z), F(f.reach), F(f.r)]), rags: W.w.drops.rags, eye: W.eye.state }; }); await look('d1', 6);

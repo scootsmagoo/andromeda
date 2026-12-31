@@ -11,7 +11,7 @@ export interface Parcel { parts: { attrs: [string, Float32Array, number][]; idx:
 const v = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 const open = (m: Parcel): Shape => {
   const p = m.parts.map((q): Piece => { const g = new THREE.BufferGeometry(); for (const [n, a, k] of q.attrs) g.setAttribute(n, new THREE.BufferAttribute(a, k)); g.setIndex(new THREE.BufferAttribute(q.idx, 1)); g.computeBoundingSphere(); return { geo: g, pos: g.attributes.position!.array as Float32Array, nrm: g.attributes.normal!.array as Float32Array, idx: q.idx }; });
-  return { ...(Object.fromEntries(PIECES.map((k, i) => [k, p[i]!])) as Record<(typeof PIECES)[number], Piece>), eyes: m.eyes.map((e) => ({ at: v(e.at), r: e.r })), ear: v(m.spots[0]!), earOut: v(m.spots[1]!), nose: v(m.spots[2]!), camp: v(m.spots[3]!) };
+  return { ...(Object.fromEntries(PIECES.map((k, i) => [k, p[i]!])) as Record<(typeof PIECES)[number], Piece>), eyes: m.eyes.map((e) => ({ at: v(e.at), r: e.r })), ear: v(m.spots[0]!), earOut: v(m.spots[1]!), nose: v(m.spots[2]!), camp: v(m.spots[3]!), campUp: v(m.spots[4]!) };
 };
 /** Does up to `ms` of the work, if it has to be done here. Null until it is all there; after the first time it is there at once. */
 export function shape(ms: number): Shape | null {

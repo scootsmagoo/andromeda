@@ -28,7 +28,7 @@ const PARS = /* glsl */ `
 const NORMAL = 'normal = normalize(mat3(vNM) * normalize(normalize(vON) - gBump));';
 const VPARS = 'attribute vec2 aShade; varying vec3 vO, vON; varying vec2 vShade; varying mat3 vNM; uniform float uBreath, uT;';
 
-interface Host { lit: LitUniforms; detail: THREE.Texture; depth: Record<string, THREE.IUniform> }
+interface Host { lit: LitUniforms; detail: THREE.Texture; depth: Record<string, THREE.IUniform>; /** Somebody is stood in the camp, which has lamps of its own. */ camped?: boolean }
 export class Giant {
   /** Metres. Both have the middle of the head at 0. */
   readonly root = new THREE.Group(); readonly fx = new THREE.Group();
@@ -160,9 +160,9 @@ export class Giant {
   private lamps() {
     const r = new Rng(0xca3), a: number[] = [], c: number[] = [], C = this.S.camp, put = (x: number, y: number, z: number, s: number, k: number, col: readonly number[]) => { a.push(x * SPAN, y * SPAN, z * SPAN, s); c.push(col[0]! * k, col[1]! * k, col[2]! * k); }, W = [1, 0.62, 0.26], P = this.S.shirt.pos, near: number[] = [];
     for (let i = 0; i < P.length / 3; i++) if (Math.hypot(P[i * 3]! - C.x, P[i * 3 + 2]! - C.z) < 0.03 && P[i * 3 + 1]! > C.y - 0.02) near.push(i);
-    for (let k = 0; k < 34 && near.length; k++) { const i = r.pick(near), f = r.next(); put(P[i * 3]! + (C.x - P[i * 3]!) * f * f, P[i * 3 + 1]! + 0.0006, P[i * 3 + 2]! + (C.z - P[i * 3 + 2]!) * f * f, 10, r.range(1.2, 3), W); }
+    for (let k = 0; k < 34 && near.length && !this.h.camped; k++) { const i = r.pick(near), f = r.next(); put(P[i * 3]! + (C.x - P[i * 3]!) * f * f, P[i * 3 + 1]! + 0.0006, P[i * 3 + 2]! + (C.z - P[i * 3 + 2]!) * f * f, 10, r.range(1.2, 3), W); }
     // And a string of them all the way to the ear.
-    const E = this.S.ear.clone().addScaledVector(this.S.earOut, 0.004); for (let k = 0; k <= 26; k++) { const t = k / 26; put(C.x + (E.x - C.x) * t, C.y + (E.y - C.y) * t + 0.004 - 0.05 * Math.sin(t * Math.PI) * 0.4, C.z + (E.z - C.z) * t, 7, 1.5, [1, 0.72, 0.4]); }
+    const E = this.S.ear.clone().addScaledVector(this.S.earOut, 0.004); for (let k = this.h.camped ? 9 : 0; k <= 26; k++) { const t = k / 26; put(C.x + (E.x - C.x) * t, C.y + (E.y - C.y) * t + 0.004 - 0.05 * Math.sin(t * Math.PI) * 0.4, C.z + (E.z - C.z) * t, 7, 1.5, [1, 0.72, 0.4]); }
     put(E.x, E.y, E.z, 90, 0.5, [1, 0.6, 0.34]); put(Giant.LIGHT.x / SPAN, Giant.LIGHT.y / SPAN, Giant.LIGHT.z / SPAN, 2300, 0.42, [1, 0.8, 0.55]);
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(c), 3)); g.instanceCount = a.length / 4;
     const m = new THREE.ShaderMaterial({ uniforms: { ...this.h.depth, uT: this.u.uT }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,

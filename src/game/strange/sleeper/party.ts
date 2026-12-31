@@ -7,12 +7,12 @@ import type { Target } from '../../munitions';
 import { Unseen, type Glass } from './gaze';
 import { Folk, Stage, V, type Dream, type V3 } from './stage';
 
-const X = 14, Z = 10, H = 8.6, CLARET: Rgb = [0.34, 0.045, 0.06], GILT: Rgb = [0.72, 0.46, 0.17], CREAM: Rgb = [0.55, 0.42, 0.3], GLASS = -Z;
+const X = 14, Z = 10, H = 8.6, CLARET: Rgb = [0.36, 0.06, 0.075], GILT: Rgb = [0.72, 0.46, 0.17], CREAM: Rgb = [0.55, 0.42, 0.3], GLASS = -Z;
 interface Guest { sort: number; slot: number; p: V3; yaw: number; tall: number; look: Unseen; dye: Rgb }
 /** A party going on over a child's head. Everybody faces away. One of them has a face, and there is a looking-glass all down one side. */
 export class Party extends Stage {
   readonly id = 'party'; override readonly sub = 'The party'; override tread = 'wood' as const; override coatAt: V3 | null = null; override pace = 1.5;
-  override glow: [number, number, number] = [0.16, 0.085, 0.06]; override eye = 0.85;
+  override glow: [number, number, number] = [0.27, 0.16, 0.12]; override eye = 1.05;
   private guests: Guest[] = []; private sets: THREE.InstancedMesh[] = []; private folk!: Folk; private one = { p: V(3.2, 0, -5.2), yaw: 0, look: new Unseen(V(3.2, 1.2, -5.2), 0.75) }; private known = 0; private seenFace = false; private door = new THREE.Group(); private doorAt = new Unseen(V(-6, 1.3, Z), 1.6); private halo!: ReturnType<typeof haloes>; private glass: Glass[] = []; private twin = new THREE.Group(); private hits = new Map<object, number>(); private tray = 0;
   start(at?: string) { return at === 'door' ? { pos: V(-6, 0, Z - 2), face: V(0, 0, -1) } : { pos: V(-11.4, 0, 3), face: V(1, 0, -0.45).normalize() }; }
   *build(): Generator<void> {
@@ -46,10 +46,10 @@ export class Party extends Stage {
       const G = guest(s), geo = this.keep(yield* G.geo), mine = at.filter((_, i) => i % 4 === s), dye = new Float32Array(mine.length * 3), ig = geo; mine.forEach((p, i) => { const d = r.pick(D[s]!); dye.set(d, i * 3); this.guests.push({ sort: s, slot: i, p, yaw: r.next() * TAU, tall: G.tall, look: new Unseen(p.clone().setY(1.1), 0.85), dye: d }); });
       ig.setAttribute('aDye', new THREE.InstancedBufferAttribute(dye, 3)); const m = new THREE.InstancedMesh(ig, this.k.many, mine.length), n = new THREE.InstancedMesh(ig, this.k.many, mine.length); n.instanceMatrix = m.instanceMatrix; for (const o of [m, n]) o.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.group.add(m); M.add(n); this.sets.push(m); this.bin.push({ dispose: () => { m.dispose(); n.dispose(); } }); yield;
     }
-    for (const q of this.guests) this.stand(q); const mustard: Rgb = [0.62, 0.4, 0.07]; this.folk = new Folk(this.k, this.group, [{ p: this.one.p, r: 0, seed: 77123, dye: mustard, trim: [0.2, 0.1, 0.03], turns: false }, { p: this.one.p.clone().setZ(2 * GLASS - this.one.p.z), r: 0, seed: 77123, dye: mustard, trim: [0.2, 0.1, 0.03], turns: false }], [0.2, 0.12, 0.08]); this.bin.push(this.folk);
+    for (const q of this.guests) this.stand(q); const mustard: Rgb = [0.62, 0.4, 0.07]; this.folk = new Folk(this.k, this.group, [{ p: this.one.p, r: 0, seed: 77123, dye: mustard, trim: [0.2, 0.1, 0.03], turns: false }, { p: this.one.p.clone().setZ(2 * GLASS - this.one.p.z), r: 0, seed: 77123, dye: mustard, trim: [0.2, 0.1, 0.03], turns: false }], [0.3, 0.2, 0.14]); this.bin.push(this.folk);
     const d = new Block(); d.at(-6, 0, Z - 0.02, () => { d.mat('timber', [0.3, 0.07, 0.05]); for (const s of [-1, 1]) d.box(s * 0.72, 0, 0, 0.16, 2.7, 0.2); d.box(0, 2.6, 0, 1.6, 0.16, 0.2); d.mat('timber', [0.5, 0.12, 0.07]).box(0, 0, 0, 1.3, 2.6, 0.08); d.mat('timber', [0.36, 0.08, 0.05]); for (const y of [0.25, 1.4]) d.box(0, y, -0.05, 0.9, 0.95, 0.03); d.mat('brass', GILT).ball(0.5, 1.15, -0.1, 0.055, 10); d.mat('lamp', [2.6, 1.8, 0.8]).box(0, 0.0, -0.05, 1.24, 0.02, 0.05); }); this.add(d.build(), undefined, this.door); const dm = new THREE.Mesh(this.door.children[0] ? (this.door.children[0] as THREE.Mesh).geometry : undefined, this.k.mat); M.add(dm); this.mirrorDoor = dm; this.group.add(this.door); this.door.visible = dm.visible = false;
     this.halo = haloes(this.k.depth, 8); this.keep(this.halo); this.fx.add(this.halo.mesh); const L = [-9, 0, 9]; this.halo.set(L.flatMap((x) => [{ p: V(x, H - 2, 0), s: 4.6, c: [0.85, 0.5, 0.22] as Rgb }, { p: V(x, H - 2, 2 * GLASS), s: 4.6, c: [0.72, 0.42, 0.18] as Rgb }]));
-    this.lamps = L.flatMap((x) => [{ p: V(x, H - 2.6, 0), c: [17, 10.2, 4.8] as Rgb, r: 15 }, { p: V(x, H - 2.6, 2 * GLASS), c: [14, 8.4, 4.0] as Rgb, r: 15 }]); this.glass = [{ at: V(0, 4.1, GLASS), n: V(0, 0, 1), hw: X, hh: 3.8 }];
+    this.lamps = L.flatMap((x) => [{ p: V(x, H - 2.6, 0), c: [34, 22, 11.5] as Rgb, r: 19 }, { p: V(x, H - 2.6, 2 * GLASS), c: [28, 18, 9.5] as Rgb, r: 19 }]); this.glass = [{ at: V(0, 4.1, GLASS), n: V(0, 0, 1), hw: X, hh: 3.8 }];
     this.slabs.push({ x: -X - 0.2, z: 0, hx: 0.2, hz: Z + 1, b: 0, t: 99 }, { x: X + 0.2, z: 0, hx: 0.2, hz: Z + 1, b: 0, t: 99 }, { x: 0, z: Z + 0.2, hx: X + 1, hz: 0.2, b: 0, t: 99 }, { x: 0, z: GLASS - 0.1, hx: X + 1, hz: 0.2, b: 0, t: 99, clear: true }, { x: tx, z: tz, hx: tw, hz: tl, b: 0, t: 1.01, clear: true });
   }
   private mirrorDoor!: THREE.Mesh;
@@ -83,13 +83,13 @@ export class Party extends Stage {
     const o: Act[] = []; if (this.known > 0.3) o.push({ key: 'one', pos: V(f.x, f.y, f.z), reach: 3, label: 'Speak to the guest in yellow', do: () => this.speak(d) });
     else if (f.distanceTo(this.one.p) < 2.2) o.push({ key: 'one', pos: this.one.p, reach: 2.2, label: 'Speak to the guest in yellow', off: 'they are facing away. Keep them in view, or find their face in the mirror', do: () => {} });
     if (this.door.visible) o.push({ key: 'bed', pos: V(-6, 0, Z - 0.5), reach: 2, label: 'Go through the door', do: () => { d.sound.note(40, 0.1, 0.8, 0, 'triangle'); d.go('bedroom'); } });
-    if (f.z < GLASS + 1.7) o.push({ key: 'glass', pos: V(f.x, 0, GLASS + 0.4), reach: 1.8, label: 'Look for yourself in the mirror', do: () => d.c.read('The mirror', 'Everybody is in it but you.\n\nIt is not your dream.\n\nWhat you can see in a mirror is being looked at, and keeps as still as if you faced it.') });
+    if (f.z < GLASS + 1.7) o.push({ key: 'glass', pos: V(f.x, 0, GLASS + 0.4), reach: 1.8, label: 'Look for yourself in the mirror', do: () => d.c.read('The mirror', 'Everybody is in it but you. It is not your dream. What you can see in a mirror is being looked at, and keeps as still as if you faced it.') });
     return o;
   }
   override sights(d: Dream): Sight[] { const o: Sight[] = []; if (!d.c.has('promise')) o.push({ key: 'one', pos: V(this.one.p.x, 2.25, this.one.p.z), label: 'A guest in yellow', job: true }); if (this.door.visible) o.push({ key: 'door', pos: V(-6, 3.0, Z - 0.3), label: 'A door', job: true }); return o; }
   override targets(d: Dream): Target[] { const mk = (key: object, p: V3, y: number): Target => ({ key, mid: V(p.x, y, p.z), r: 0.55, dead: false, soul: true, blow: () => { this.hits.set(key, d.t); d.shot(); } }); return [...this.guests.map((q) => mk(q, q.p, 1.2)), mk(this.one, this.one.p, 1.1)]; }
   goal(d: Dream) {
-    const t = 'The party'; if (d.c.has('promise')) return { title: t, step: this.door.visible ? 'Go through the door that has appeared in the wall opposite the mirror' : 'There may be a way out now, in the wall opposite the mirror' };
+    const t = 'The party'; if (d.c.has('promise')) return { title: t, step: this.door.visible ? 'Go through the door that has appeared in the wall opposite the mirror' : 'Look away from the wall opposite the mirror, and do not catch it in the mirror either. Then look back' };
     if (this.known > 0.3) return { title: t, step: 'You can see their face. Speak to the guest in yellow' };
     return { title: t, step: 'Find the guest in yellow and see their face. Everybody turns away from you when you are not looking, so use the mirror, or walk round them without looking away' };
   }

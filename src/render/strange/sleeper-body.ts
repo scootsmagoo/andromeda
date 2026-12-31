@@ -23,7 +23,7 @@ export const MOON = v(-0.62, 0.56, -0.62).normalize();
 
 export interface Piece { geo: THREE.BufferGeometry; pos: Float32Array; nrm: Float32Array; idx: ArrayLike<number>; /** Fewer, bigger triangles of the same points, for shade that need not be exact. */ rough?: ArrayLike<number> }
 export interface Eye { at: V3; r: number }
-export interface Shape { head: Piece; hair: Piece; lash: Piece; pillow: Piece; bed: Piece; blanket: Piece; shirt: Piece; hand: Piece; eyes: Eye[]; ear: V3; earOut: V3; nose: V3; camp: V3 }
+export interface Shape { head: Piece; hair: Piece; lash: Piece; pillow: Piece; bed: Piece; blanket: Piece; shirt: Piece; hand: Piece; eyes: Eye[]; ear: V3; earOut: V3; nose: V3; camp: V3; campUp: V3 }
 
 export const PIECES = ['head', 'hair', 'lash', 'pillow', 'bed', 'blanket', 'shirt', 'hand'] as const;
 const piece = (pos: Float32Array, nrm: Float32Array, idx: ArrayLike<number>, extra: Record<string, [Float32Array, number]> = {}): Piece => {
@@ -218,8 +218,10 @@ export function* work(P: Clay): Generator<void, Shape> {
   const hand = grown(yield* sdfMesh({ sdf: (x, y, z) => { let d = cap(x, y, z, ARM[0]!); for (const c of FINGERS) d = smin(d, cap(x, y, z, c), 0.0045); const k = [0.035, 0.0, 0.012, 0.21, 0.01, 0.045, 0.052, 0.066] as Cap; return smin(d, cap(x, y, z, k), 0.02); }, min: [0.0, -0.18, -0.36], max: [0.36, 0.1, 0.12], cell: [0.0042, 0.0042, 0.0042] }));
   // The right ear, and the nostrils.
   const ear = lay(v(0.0815, 0.004, 0.006)), out = v(1, 0, 0).applyQuaternion(LIE); let nose = v(0, 0, 0), z = 0; for (let i = 0; i < F.upright.length; i += 3) if (Math.abs(F.upright[i]!) < 0.006 && F.upright[i + 1]! < 0.01 && F.upright[i + 1]! > -0.04 && F.upright[i + 2]! < z) { z = F.upright[i + 2]!; nose = v(0, F.upright[i + 1]! - 0.01, z + 0.012); }
-  lay(nose); let camp = v(0.27, 0.2, 0.03); { let y = 0.3; for (; y > 0; y -= 0.0005) { let d = 9; for (const c of [...TRUNK, ...SHOULDER]) d = smin(d, cap(camp.x, y, camp.z, c), 0.045); if (d < 0.008) break; } camp = v(camp.x, y, camp.z); }
-  const S: Shape = { head: F.head, hair: H, lash: L, pillow, bed, blanket: cloth, shirt, hand, eyes: F.eyes, ear, earOut: out, nose, camp };
+  lay(nose); 
+  // The camp is where the shoulder leans towards the face, so that they can see it. Up, there, is straight off the skin.
+  const from = v(0.235, 0.133, 0.02), want = v(-0.56, 0.76, -0.34).normalize(), camp = v(), campUp = v(); { let best = -1; const p = v(); for (let i = 0; i < shirt.pos.length; i += 3) { const k = p.set(shirt.pos[i]!, shirt.pos[i + 1]!, shirt.pos[i + 2]!).clone().sub(from).normalize().dot(want); if (k > best && p.distanceTo(from) < 0.12) { best = k; camp.copy(p); } } for (let i = 0; i < shirt.pos.length; i += 3) if (p.set(shirt.pos[i]!, shirt.pos[i + 1]!, shirt.pos[i + 2]!).distanceTo(camp) < 0.022) campUp.add(p.set(shirt.nrm[i]!, shirt.nrm[i + 1]!, shirt.nrm[i + 2]!)); campUp.normalize(); }
+  const S: Shape = { head: F.head, hair: H, lash: L, pillow, bed, blanket: cloth, shirt, hand, eyes: F.eyes, ear, earOut: out, nose, camp, campUp };
   yield* bake([S.head, S.hair, S.pillow, S.bed, S.blanket, S.shirt, S.hand], S);
   return S;
 }

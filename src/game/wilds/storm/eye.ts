@@ -10,7 +10,7 @@ import type { Weather } from './weather';
 import { along } from './weather';
 
 type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-const HOT = [1, 0.32, 0.2] as const, OPEN = 9, BIG = 1.7, COIL_HULL = 420, HEART_HULL = 1150, SHIELD = 900;
+const HOT = [1, 0.32, 0.2] as const, OPEN = 9, BIG = 1.7, COIL_HULL = 420, HEART_HULL = 1000, SHIELD = 900;
 export type EyeState = 'asleep' | 'coils' | 'heart' | 'pull' | 'throw' | 'dead';
 export interface EyeHooks { hurt(n: number, from: V3): void; say(k: 'eye' | 'open' | 'shield' | 'saved' | 'pull'): void; won(): void; ray: Ray; /** Somewhere outside from which each buoy throws. */ rods: V3[]; push: V3 }
 type Part = Foe & { open: number; i: number };

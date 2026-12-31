@@ -20,8 +20,8 @@ import { CALLERS, type Caller } from './words';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), NONE: readonly Foe[] = [];
 /** Metres at which lightning can be thrown at a buoy, how tall they stand, and how fast a ship goes along a bolt. */
-const THROW = 4200, TALL = 2.2, RIDE = 5200, SURF_NEAR = 520, FULL = 3, BLUE = '#a9c8ff', GOLD = '#ffd08a';
-const NTH = ['first', 'second', 'third', 'fourth'] as const;
+const THROW = 4200, TALL = 2.2, RIDE = 5200, SURF_NEAR = 1000, FULL = 3, BLUE = '#a9c8ff', GOLD = '#ffd08a';
+const LANES: ReadonlySet<string> = new Set(['lane', 'cruise', 'depart', 'arrive', 'leave', 'patrol', 'wing', 'escort', 'form', 'tail']), NTH = ['first', 'second', 'third', 'fourth'] as const;
 
 /** Has the ship stand in the storm's light instead of the open sun. Works itself out afresh each time it is asked, however often that is. */
 class Shade extends THREE.Object3D {
@@ -32,7 +32,7 @@ class Shade extends THREE.Object3D {
 class Storm implements Wonder {
   ready = false; readonly shape: Shape; cloud: Cloud | null = null; readonly turn = new THREE.Quaternion(); private work: Generator<void> | null; private gone = false;
   w!: Weather; gloom!: Gloom; rods!: Lot; lost!: Lost; eye!: Eye; ray!: Ray; private shade!: Shade; private group!: Floating; readonly tips: V3[] = []; readonly say: Caller;
-  /** Buoys that are lit. */ lit = [false, false, false, false]; tame = false; private ride: { a: V3; b: V3; t: number; to: number; bolt: Bolt; lay: number } | null = null; private rideS: Strike | null = null; private rideAt = 1; private free = 2.5; private lessons = 0;
+  /** Buoys that are lit. */ lit = [false, false, false, false]; tame = false; private ride: { a: V3; b: V3; t: number; to: number; bolt: Bolt; lay: number; /** Whoever was braking when it struck did not mean to get off. */ free: boolean } | null = null; private rideS: Strike | null = null; private rideAt = 1; private free = 2.5; private lessons = 0;
   private kick = V(); private deep = false; private p = V(); private q = V(); private k: P3 = { x: 0, y: 0, z: 0 }; private k2: P3 = { x: 0, y: 0, z: 0 }; private me: P3 = { x: 99, y: 0, z: 0 }; private d = -9; private r = 99; private surge = 0; private calm01 = 1; private aft = -1; private calls = 0; private callAt = 6; private wallAt = 0; private told = 0;
   private pass: { a: V3; b: V3; t: number; secs: number; flash: number } | null = null; private hid = new Map<string, { t: number; at: V3; lost: boolean }>(); private look = 0; private hidTold = false; private run: { t: number; next: number } | null = null; private tick = 0; private opened = 0;
   constructor(private c: WildCtx) {
@@ -108,7 +108,7 @@ class Storm implements Wonder {
   private caught(s: Strike) {
     const c = this.c, w = this.w, had = w.held; w.held = Math.min(FULL, w.held + 1); w.sounds.caught(w.held); c.shake(0.5); this.surge = 1.6; c.combat.shield = Math.min(c.deals.stats.shield, c.combat.shield + c.deals.stats.shield * (had >= FULL ? 0.5 : 0.25)); c.ord.shieldHit(c.me, this.p.copy(c.here).add(UP), 1.4, '#cfe0ff'); this.arc(6);
     if (!c.has('caught')) { c.done('caught'); c.say('You have caught lightning', 'Your ship holds up to three. Throw it with L.'); }
-    if (s.kind === 'ride') { this.rideS = null; const k = along(s.a, s.b, c.here, this.p), L = s.a.distanceTo(s.b), stop = L - 1500; if (k * L < stop - 1500) this.ride = { a: s.a.clone(), b: s.b.clone(), t: k * L, to: stop, lay: 0, bolt: w.hit(s.a, s.b, { hold: true, quiet: true, width: 11, jag: 0.16, arms: 0.9, power: 4 }) }; } else { const f = c.flight; f.vel.addScaledVector(this.p.set(0, 0, -1).applyQuaternion(f.quat), 260); }
+    if (s.kind === 'ride') { this.rideS = null; const k = along(s.a, s.b, c.here, this.p), L = s.a.distanceTo(s.b), stop = L - (this.tips.some((t) => t.distanceToSquared(s.b) < 100) ? 1500 : 150); if (k * L < stop - 900) this.ride = { a: s.a.clone(), b: s.b.clone(), t: k * L, to: stop, lay: 0, free: false, bolt: w.hit(s.a, s.b, { hold: true, quiet: true, width: 11, jag: 0.16, arms: 0.9, power: 4 }) }; } else { const f = c.flight; f.vel.addScaledVector(this.p.set(0, 0, -1).applyQuaternion(f.quat), 260); }
   }
   /** Not on it, only next to it: the worst of both. */
   private singed(s: Strike, far: number, at: V3) {
@@ -117,10 +117,11 @@ class Storm implements Wonder {
   }
   /** Small lightning over the ship's own skin. */
   private arc(n: number) { const c = this.c, R = Math.max(c.me.radius, 12) * 0.6; for (let i = 0; i < Math.min(n, 3); i++) { const a = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(R), b = a.clone().applyAxisAngle(UP, 1 + Math.random() * 2); this.w.bolts.add({ a: a.add(c.here).sub(c.at), b: b.add(c.here).sub(c.at), width: 0.07, rgb: this.w.bolt, power: 4, life: 0.4, arms: 0.5 }); } }
-  hurt(n: number, from: V3) {
-    const c = this.c, max = c.deals.stats.hull; if (this.eye.busy) return; if (c.combat.shield > 0 || c.deals.fitout.hull * max - n > max * 0.12) { c.hurt(n, from); return; }
-    // Beaten: out through the wall, and back in as soon as one likes.
-    c.deals.fitout.hull = Math.max(c.deals.fitout.hull, 0.55); c.combat.shield = c.deals.stats.shield; this.w.clear(); this.eye.resume(); const p = this.shape.path(this.r < 13 ? 22.4 : this.r + 3), a = this.shape.door.a; c.put(this.w.out({ x: p.x, y: 0.5, z: p.z }), this.w.out(a), 240, true); c.shake(1); this.w.held = 1; this.w.sounds.thunder(1, 1.2); c.announce('The storm threw you out', 'Your ship is patched up. Everything you broke stays broken. Go back in.', 6);
+  hurt(n: number, from: V3) { if (!this.eye.busy) this.c.hurt(n, from); }
+  /** Beaten, in there: out through the wall, and back in as soon as one likes. */
+  spare(): boolean {
+    const c = this.c; if (!this.ready || this.tame || this.r > EYE + 1.5 || this.step >= 0) return false;
+    c.deals.fitout.hull = Math.max(c.deals.fitout.hull, 0.55); c.combat.shield = c.deals.stats.shield; this.w.clear(); this.eye.resume(); const p = this.shape.path(22.4), a = this.shape.door.a; c.put(this.w.out({ x: p.x, y: 0.5, z: p.z }), this.w.out(a), 240, true); c.shake(1); this.w.held = 1; this.w.sounds.thunder(1, 1.2); c.announce('The storm threw you out', 'Your ship is patched up. What you broke stays broken. Go back in.', 6); return true;
   }
 
   // ------------------------------------------------------------ throwing it
@@ -163,10 +164,15 @@ class Storm implements Wonder {
   private hiding(dt: number) {
     if ((this.look -= dt) > 0) return; this.look = 0.25; const c = this.c, t = c.traffic; if (!t || !this.within) return;
     for (const s of t.contacts as unknown as readonly Ship[]) {
-      const f = s.fight; if (!f || s.dead) continue; let h = this.hid.get(s.id); if (!s.hostile && !h?.lost) continue; const far = s.pos.distanceTo(c.here); if (!h) this.hid.set(s.id, (h = { t: 0, at: s.pos.clone(), lost: false })); const see = far < 500 || (far < 9000 && this.shape.between(this.me, this.w.into(s.pos, this.k2)) < 3);
+      const f = s.fight; if (s.dead) continue; if (!f) { this.stray(s); continue; } let h = this.hid.get(s.id); if (!s.hostile && !h?.lost) continue; const far = s.pos.distanceTo(c.here); if (!h) this.hid.set(s.id, (h = { t: 0, at: s.pos.clone(), lost: false })); const see = far < 500 || (far < 9000 && this.shape.between(this.me, this.w.into(s.pos, this.k2)) < 3);
       if (see) { h.at.copy(c.here); h.t = 0; if (h.lost) { h.lost = false; s.hostile = true; f.mode = 'close'; f.t = 3; } } else if (!h.lost && (h.t += 0.25) > 1.2) { h.lost = true; s.hostile = false; f.foe = null; f.mode = 'hold'; f.at.copy(h.at); c.combat.lock.clear(); if (!this.hidTold) { this.hidTold = true; c.say('They have lost you in the cloud', 'You cannot lock on to them from here either'); } } else if (h.lost) f.at.lerp(c.here, 0.012);
     }
+    while (this.gone1.length) t.remove(this.gone1.pop()!);
   }
+
+  /** Nobody sensible flies through the middle of this on the way to somewhere else. Whoever does is gone as soon as nobody can see them. */
+  private stray(s: Ship) { if (s.hostile || s.held || s.title || this.r > 60 || !LANES.has(s.job)) return; const p = this.w.into(s.pos, this.k2); if (Math.hypot(p.x, p.z) < 58 && Math.abs(p.y) < 40 && (s.pos.distanceTo(this.c.here) > 16e3 || this.shape.between(this.me, p) > 2)) this.gone1.push(s.id); }
+  private gone1: string[] = [];
 
   // ------------------------------------------------------------ lights
   private lamps(dt: number) {
@@ -180,7 +186,7 @@ class Storm implements Wonder {
 
   // ------------------------------------------------------------ what the game asks
   limit(p: V3): number {
-    const m = this.w?.into(p, this.k); if (!m || !this.ready) return Infinity; const r = Math.hypot(m.x, m.y * 1.3, m.z); if (r > 62) return 950 + (r - 62) * 420; const thick = this.w.thick; let v = (950 - 260 * thick) * (this.surge > 0 ? 1.7 : 1); const g = this.gap(p); if (g < 3000) v = Math.min(v, Math.max(230, g * 0.42)); return v;
+    const m = this.w?.into(p, this.k); if (!m || !this.ready) return Infinity; const r = Math.hypot(m.x, m.y * 1.3, m.z); if (r > 62) return 950 + (r - 62) * 420; const thick = this.w.thick; let v = (950 - 260 * thick) * (this.surge > 0 ? 1.7 : 1); const g = this.gap(p); if (g < 3000) v = Math.min(v, Math.max(260, g * (r < 12 || this.lost.far < 6000 ? 0.42 : 1.1))); return v;
   }
   gap(p: V3): number { if (!this.ready) return Infinity; let g = Infinity; for (const t of this.tips) { const d = t.distanceTo(p); if (d > 2500) { g = Math.min(g, d - 1000); continue; } const q = this.q.copy(p).sub(t), y = clamp(-q.y, 0, TIP * TALL * 1.6), body = y > (TIP - 24) * TALL ? 34 * TALL : 9 * TALL; g = Math.min(g, Math.hypot(q.x, q.y + y, q.z) - body); } g = Math.min(g, this.lost.gap(p)); return Math.min(g, this.eye.gap(p)); }
   wall(from: V3, dir: V3, range: number) { return this.ready && this.r < 30 ? this.eye.wall(from, dir, range) : Infinity; }
@@ -189,10 +195,10 @@ class Storm implements Wonder {
     // Round with the storm, more the further in.
     const g = this.gale, k = r > EYE ? 5 + 7 * smoothstep(50, 20, r) : 0, spin = -this.shape.hand; this.p.set(-m.z / r * spin * k, Math.sin(t * 0.7 + r) * 3, (m.x / r) * spin * k); if (g > 0) { if (this.tunnel(m, 0.6)) this.p.add(this.q.set(Math.sin(t * 1.3) * 30, Math.sin(t * 1.9 + 1) * 26, Math.cos(t * 1.1) * 30)); else this.p.add(this.q.set((m.x / r) * 620 * g, 0, (m.z / r) * 620 * g)); } out.add(this.p.applyQuaternion(this.turn));
     // The line draws a ship in, a little, when it is nearly time.
-    const s = this.w.best; if (s && s.wait - s.t < 2.4) { along(s.a, s.b, p, this.p); const d = this.p.sub(p), L = d.length(); if (L > 40 && L < 1100) out.addScaledVector(d, (70 * smoothstep(1100, 500, L)) / L); } return out;
+    const s = this.w.best; if (s && s.wait - s.t < 2.4) { along(s.a, s.b, p, this.p); const d = this.p.sub(p), L = d.length(); const R = s.kind === 'ride' ? 1900 : 1100; if (L > 40 && L < R) out.addScaledVector(d, ((s.kind === 'ride' ? 130 : 70) * smoothstep(R, R * 0.45, L)) / L); } return out;
   }
   steer(dt: number, inp: FlightInput, f: Flight): boolean {
-    if (this.ready && this.eye.busy) { f.vel.set(0, 0, 0); return true; } const s = this.ride; if (!s) return false; const L = s.a.distanceTo(s.b), d = this.p.copy(s.b).sub(s.a).divideScalar(L); if (inp.throttleDown && s.t > 900) s.to = Math.min(s.to, s.t); const slow = smoothstep(0, 1800, s.to - s.t); s.t += dt * (900 + RIDE * slow);
+    if (this.ready && this.eye.busy) { f.vel.set(0, 0, 0); return true; } const s = this.ride; if (!s) return false; const L = s.a.distanceTo(s.b), d = this.p.copy(s.b).sub(s.a).divideScalar(L); if (!inp.throttleDown) s.free = true; else if (s.free) s.to = Math.min(s.to, s.t); const slow = smoothstep(0, 1800, s.to - s.t); s.t += dt * (900 + RIDE * slow);
     const w = 90 * Math.min(1, slow * 2), t = this.c.time; f.vel.copy(d).multiplyScalar(700 + 900 * slow); this.q.copy(s.a).addScaledVector(d, s.t).add(V(Math.sin(t * 9) * w, Math.sin(t * 7.3 + 1) * w, Math.cos(t * 8.1) * w)); f.pos.lerp(this.q, damp(9, dt)); if (f.pos.distanceTo(this.q) > 1500) f.pos.copy(this.q);
     const m = new THREE.Matrix4().lookAt(V(), d, UP.clone().applyAxisAngle(d, Math.sin(t * 2.2) * 0.7)); f.quat.slerp(new THREE.Quaternion().setFromRotationMatrix(m), damp(5, dt)); this.c.shake(dt * 1.6); if (Math.random() < dt * 14) this.arc(1); if (Math.random() < dt * 7) { const a = f.pos.clone().addScaledVector(d, 900); this.w.hit(a, a.clone().addScaledVector(d, 2200).add(V((Math.random() - 0.5) * 900, (Math.random() - 0.5) * 900, (Math.random() - 0.5) * 900)), { quiet: true, width: 9, life: 0.35 }); this.w.flash(a, a, 4, 1.6); }
     if ((s.lay -= dt) < 0) { s.lay = 0.12; this.w.bolts.move(s.bolt, s.bolt.spec.a, s.bolt.spec.b); } if (s.t >= s.to) { this.ride = null; this.w.bolts.stop(s.bolt); f.vel.copy(d).multiplyScalar(620); f.throttle = 0.65; this.rideAt = 5; this.w.sounds.burst(1, true); } return true;
@@ -221,7 +227,7 @@ class Storm implements Wonder {
   sights() {
     const o = this.marks; o.length = 0; if (!this.ready || this.r > 130) return o; const c = this.c, w = this.w, n = this.step, L = this.lost, e = this.eye; if (this.ride || e.busy) return o; const km = (p: V3) => { const d = p.distanceTo(c.here); return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; };
     if (this.r > 58 && !this.tame) { const p = this.shape.path(55), a = w.out({ x: p.x, y: 1.5, z: p.z }); o.push({ key: 'storm-in', pos: a, label: 'Way in', sub: km(a), css: BLUE, edge: true }); return o; }
-    const s = w.best; if (s) { const f = this.p.set(0, 0, -1).applyQuaternion(c.flight.quat).multiplyScalar(Math.max(c.flight.vel.length(), 300) * Math.max(s.wait - s.t, 0.4)).add(c.here), at = V(), end = s.kind === 'ride' ? this.q.copy(s.a).lerp(s.b, 0.5) : s.b; along(s.a, end, f, at); const on = V(); along(s.a, end, c.here, on); const d = on.distanceTo(c.here); o.push({ key: 'storm-line', pos: at, label: d < CATCH ? 'On the line' : 'Get on the line', sub: `${Math.max(1, Math.ceil(s.wait - s.t))}`, css: d < CATCH ? '#b8ffc9' : BLUE, edge: true }); }
+    const s = w.best; if (s) { const f = this.p.set(0, 0, -1).applyQuaternion(c.flight.quat).multiplyScalar(Math.max(c.flight.vel.length(), 300) * Math.max(s.wait - s.t, 0.4)).add(c.here), at = V(), on = V(), ride = s.kind === 'ride', L = Math.max(s.a.distanceTo(s.b), 1), a = ride ? s.a.clone().lerp(s.b, Math.min(0.3, 1400 / L)) : s.a, b = ride ? s.a.clone().lerp(s.b, 0.45) : s.b; along(a, b, f, at); along(a, b, c.here, on); const d = on.distanceTo(c.here), room = ride ? SURF_NEAR * 0.8 : CATCH; o.push({ key: 'storm-line', pos: at, label: d < room ? 'On the line' : 'Get on the line', sub: `${Math.max(1, Math.ceil(s.wait - s.t))}`, css: d < room ? '#b8ffc9' : BLUE, edge: true }); }
     if (this.tame) { if (!this.run && this.aft < 0) o.push({ key: 'storm-run', pos: this.tips[0]!, label: 'Lightning run', sub: c.best('run') ? `Best: ${c.best('run')!.toFixed(1)} s` : 'Starts here', css: GOLD, edge: this.r > 12 }); else if (this.run) o.push({ key: 'storm-rod', pos: this.run.next < 4 ? this.tips[this.run.next]! : e.at, label: this.run.next < 4 ? 'Next buoy' : 'The eye', css: GOLD, edge: true }); return o; }
     if (n < 0) { if (this.r > EYE) { const D = this.shape.door, m = this.me, by = Math.hypot(m.x - D.a.x, m.y - D.a.y, m.z - D.a.z) > 2.2 && !this.tunnel(m, 0), p = by ? w.out(D.a) : w.out(D.b); o.push({ key: 'storm-door', pos: p, label: by ? 'Way through the wall' : 'The eye', sub: km(p), css: GOLD, edge: true }); } else if (e.state === 'coils') { const p = e.aim; if (p && w.held) o.push({ key: 'storm-aim', pos: p.pos, label: 'Lightning goes here', css: BLUE, edge: true }); } else if (e.state === 'heart' || e.state === 'pull') o.push({ key: 'storm-aim', pos: e.at, label: 'The heart', sub: km(e.at), css: '#ff9a8a', edge: true }); return o; }
     if (n === 3 && L.state !== 'safe') { if (L.seen && L.far < 14e3) o.push({ key: 'storm-ship', pos: L.tip, label: L.state === 'dark' ? 'The voice' : this.say.ship, sub: km(L.tip), css: this.say.css, edge: L.state !== 'dark' }); return o; }

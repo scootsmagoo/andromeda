@@ -67,7 +67,7 @@ export class Wilds {
   private ctx(spot: WildSpot, at: V3): WildCtx {
     const me = this, id = spot.def.id, own = `${spot.seed.toString(36)}:`;
     const c = Object.create(this.base, Object.getOwnPropertyDescriptors({
-      def: spot.def, spot, at, get far() { return me.base.here.distanceTo(at); }, get within() { return me.base.here.distanceTo(at) < (spot.size ?? spot.def.size); },
+      def: spot.def, spot, at, get far() { return me.base.here.distanceTo(at); }, get within() { return me.base.here.distanceTo(at) < (spot.size ?? spot.def.size) || !!me.live.find((l) => l.at === at)?.thing?.shut; },
       has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w), undo: (w: string) => me.undo(id, w), hasHere: (w: string) => me.has(id, own + w), doneHere: (w: string) => me.done(id, own + w),
       knows: (o: WildId, w: string) => me.has(o, w), best: (w: string) => me.best(id, w), setBest: (w: string, n: number) => me.setBest(id, w, n), finish: () => me.finish(id),
       into: (make: (s: StrangeCtx) => Realm) => me.on.lend(spot.name, make, (w) => me.has(id, w), (w) => me.done(id, w)),
@@ -80,7 +80,7 @@ export class Wilds {
     const here = this.base.here;
     for (const s of this.spots) {
       const d = s.mark.pos.distanceTo(here), l = this.live.find((q) => q.mark === s.mark);
-      if (l && d > s.spot.reach * 1.35 && !inside) this.drop(l);
+      if (l && d > s.spot.reach * 1.35 && !inside && !l.thing?.shut) this.drop(l);
       else if (!l && d < s.spot.reach) {
         const n: Live = { spot: s.spot, mark: s.mark, at: s.mark.pos, thing: null, c: this.ctx(s.spot, s.mark.pos), slips: 0, gone: false }; this.live.push(n);
         FOLDERS[`./${s.spot.def.id}/index.ts`]!().then((m) => { if (!n.gone) n.thing = m.default(n.c); }).catch((e) => console.error(e));
@@ -106,6 +106,8 @@ export class Wilds {
   limit(p: V3) { let m = Infinity; for (const t of this.things()) m = Math.min(m, t.limit ? t.limit(p) : t.gap ? Math.max(170, t.gap(p) * 0.35) : Infinity); return m; }
   /** How far down there is to go inside a giant, metres from its cloud tops. */
   floor(planet: number) { for (const l of this.live) if (l.thing?.ready && l.thing.floor && l.spot.planet === planet) return l.thing.floor(); return null; }
+  /** Inside one of them, with no outside to be seen. */
+  get shut() { return this.live.some((l) => l.thing?.shut); }
   get calm() { return this.live.some((l) => l.thing?.calm && l.c.within); }
   held(): string | null { for (const t of this.things()) { const w = t.held?.(); if (w) return w; } return null; }
   push(p: V3, vel: V3, dt: number) { const o = V(); for (const t of [...this.things(), ...this.rack.works]) if (t.push) { o.set(0, 0, 0); t.push(p, vel, o); if (Number.isFinite(o.x + o.y + o.z)) vel.addScaledVector(o, dt); } }

@@ -29,7 +29,7 @@ export interface WildCtx extends Pick<Ctx, 'cam' | 'look' | 'input' | 'world' | 
   shake(k: number): void;
   /** Pays the player and says what for. */ pay(credits: number, why: string): void;
   /** Puts the ship somewhere at once, looking at a point, with so much way on. `dark` fades up from black. */ put(pos: V3, look: V3, speed?: number, dark?: boolean): void;
-  /** Out at another star altogether, at something wild there if `id` is given, else at its largest world. The thing asking is thrown away. */ jump(star: import('../../universe/types').StarRef, id?: WildId): void;
+  /** Out at another star altogether, at something wild there if `id` is given, else at its largest world. The thing asking is thrown away. `through`: without going black, for those who cover it up themselves: the ship is left beside it, to be put wherever it ought to be. */ jump(star: import('../../universe/types').StarRef, id?: WildId, through?: boolean): void;
   /** Marks something for the player to fly to, or null for nothing. */ point(m: Mark | null): void;
   /**
    * Out of the ship and into somewhere to walk about, as the places in game/strange/ do: extend `RealmBase`. The realm's own way out, or
@@ -56,6 +56,7 @@ export interface Wonder {
   /** More keys, for the prompts. Read them yourself from `c.input`; F (scan), H, X and I may be taken while `within` with `eat`. */ prompts?(): [string, string][];
   /** What to do next, top right. */ goal?(): { title: string; step: string } | null;
   /** Things to point out, at the edge of the screen too if `edge`. */ sights?(): { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[];
+  /** The player is shut up inside it, however far from its middle that is: `within` is true, it is kept, and nothing outside is pointed out to them. */ readonly shut?: boolean;
   /** Nobody comes to rob the player just now, and no ordinary traffic is sent through. */ readonly calm?: boolean;
   /** Nothing else may take the player away (pulse, landing, warp) and why. */ held?(): string | null;
   /** The player's ship is about to be lost, to anything at all. Return true if this has seen to it (put them somewhere, given them some hull), and it is not. */ spare?(): boolean;

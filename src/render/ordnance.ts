@@ -312,6 +312,14 @@ export class Ordnance {
   // ------------------------------------------------------------ missiles, and getting rid of them
 
   /** Missiles making for somebody, nearest first. */
+  /** Shots that have gone into a ball round `a` come out of the far side of the same ball round `b`, going the way they were. How many did. */
+  through(a: THREE.Vector3, b: THREE.Vector3, r: number): number {
+    let n = 0; for (const q of this.bolts) {
+      if (q.dead) continue; const x = q.x - a.x, y = q.y - a.y, z = q.z - a.z, v = Math.hypot(q.vx, q.vy, q.vz) || 1; if (x * x + y * y + z * z > r * r || x * q.vx + y * q.vy + z * q.vz > 0) continue;
+      const k = (x * q.vx + y * q.vy + z * q.vz) / (v * v), o = (r * 1.03) / v; q.x = b.x + x - q.vx * k + q.vx * o; q.y = b.y + y - q.vy * k + q.vy * o; q.z = b.z + z - q.vz * k + q.vz * o; n++;
+    }
+    return n;
+  }
   /** Every shot within reach of a point that is not `by` this one goes out. How many there were. */
   still(at: THREE.Vector3, r: number, by: string): number { let n = 0; for (const q of this.bolts) if (!q.dead && q.s.by !== by && Math.hypot(q.x - at.x, q.y - at.y, q.z - at.z) <= r) { q.dead = true; n++; } return n; }
   /** Everything loose that is not `by` this one, shots and scraps alike, bends towards a point; what gets within `gulp` of it is gone. How much went. */

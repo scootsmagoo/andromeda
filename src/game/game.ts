@@ -278,7 +278,7 @@ export class Game {
     });
     this.empire = new Empire(this.deals, this.war, {
       fans: () => this.save.fans, parade: () => this.save.strange.parade, whose: () => (this.mode === 'warp' || this.mode === 'title' ? -1 : world.sys.civ.faction?.id ?? -1), store: () => storeSave(this.save), say,
-      quiet: () => !this.talk.isOpen && !this.strange.inside && !this.saga.vault?.inside && !this.combat.foe?.hostile && !this.armed.fight?.alarmed && !this.law.martial && this.fade > 0.9 && !this.slate,
+      quiet: () => !this.talk.isOpen && !this.strange.inside && !this.saga.vault?.inside && !this.combat.foe?.hostile && !this.armed.fight?.alarmed && !this.law.martial && this.fade > 0.9 && !this.slate && !this.wild.bare,
       shout: (n, l) => this.hud.shout(n, l), loose: () => { const t = this.locals.traffic, f = this.flight; return t && this.mode === 'ship' && f.mode === 'fly' && f.clear > 6000 && f.stationGap() > 8000 ? { pos: f.pos, traffic: t } : null; },
     });
     this.trouble.onTaken = (by) => { annex(world.sys, by); this.owned(); }; this.trouble.onServed = (to, size) => this.war.served(to, size);
@@ -3024,7 +3024,7 @@ export class Game {
     if (home && this.cabin.inside) home.movers = [this.walker!.pos, ...this.cabin.feet()];
     this.saga.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, {
       pos: f.pos, cam: this.camPos, time: this.time, feet: v?.inside ? this.walker?.pos ?? null : null,
-      free: this.mode === 'ship' && f.mode === 'fly' && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop,
+      free: this.mode === 'ship' && f.mode === 'fly' && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop && !this.wild.bare,
     });
   }
 

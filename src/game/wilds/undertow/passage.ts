@@ -125,7 +125,7 @@ export class Passage {
   private leave(f: Flight) {
     const c = this.c, r = this.ride, dir = d1.copy(r.fwd); this.skin.burst(this.glow.setRGB(...rgb(r.arm.main.glow, 4)), 0.8); this.sound.splash(); f.vel.copy(dir).multiplyScalar(900); f.throttle = 0.5; f.boost = 0; const n = r.taken, clean = r.bumps === 0; let pay = n * SHINE; if (clean) pay += CLEAN;
     const key = `t${r.arm.seed.toString(36)}`, old = c.best(key), t = this.armT, fast = old === null || t < old; if (fast) c.setBest(key, t);
-    if (pay) c.pay(pay, `${n} ${n === 1 ? 'light' : 'lights'} from the river${clean ? ', and never touched the sides' : ''}`); c.say(`Out in ${t.toFixed(1)} seconds`, old === null ? 'First time through this arm' : fast ? `Your best here. It was ${old.toFixed(1)}` : `Your best here is ${old.toFixed(1)}`); this.voice.one(fast && old !== null ? 'best' : 'leave', 0, true); c.announce(c.world.sys.star.name, starDescription(c.world.sys.star.kind), 5); this.release(true);
+    if (pay) c.pay(pay, n ? `${n} ${n === 1 ? 'light' : 'lights'} from the river${clean ? ', and never touched the sides' : ''}` : 'Never touched the sides'); c.say(`Out in ${t.toFixed(1)} seconds`, old === null ? 'First time through this arm' : fast ? `Your best here. It was ${old.toFixed(1)}` : `Your best here is ${old.toFixed(1)}`); this.voice.one(fast && old !== null ? 'best' : 'leave', 0, true); c.announce(c.world.sys.star.name, starDescription(c.world.sys.star.kind), 5); this.release(true);
   }
   /** Lets go of everything, wherever the ship is. `well`: it came out as it should. */
   release(well = false) {

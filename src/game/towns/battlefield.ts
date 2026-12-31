@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp } from '../../core/math';
+import { clamp, damp, type Vec3 } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
 import { FightScene, type Dress } from '../../render/guards';
 import { Pall, Puff, rnd } from '../../render/pall';
@@ -10,6 +10,9 @@ import { Crossing, Flyer } from '../../render/warworks';
 import { FACTIONS } from '../../universe/civ';
 import { roadHalf, type CityLayout } from '../../universe/citylayout';
 import { properName } from '../../universe/names';
+import { intoBlock, outOfBlock } from '../../universe/hullhit';
+import { RAZED, blow, houses, scars, shellHurt, type Blow, type House } from '../../universe/shelling';
+import { How } from '../../universe/wreck';
 import { LETTERS, type Side } from '../../universe/siege';
 import { cornerDir, warStreet } from '../../universe/siegemap';
 import { SMALL_ARM, type ArmId, type GuardRank } from '../../universe/smallarms';
@@ -23,7 +26,7 @@ import { MERIT, theirs, type Battle } from '../war';
 import { Beats } from './beats';
 
 type V3 = THREE.Vector3;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), e = V(), q0 = new THREE.Quaternion(), ZERO = V();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), e = V(), q0 = new THREE.Quaternion(), ZERO = V(), v3: Vec3 = [0, 0, 0];
 
 /** On their feet at once: the player's side, and the others by the size of the battle. */
 const OURS = 8, THEIRS = [0, 7, 9, 10], BEDS = 22, FRIENDLY = 26;
@@ -66,7 +69,7 @@ interface Trooper {
   /** Running at it, whoever is shooting. */ dash: number; rest: number; sent: number; dead: number; helped: boolean;
   /** Goes where the player goes. */ mine: boolean;
 }
-interface Shell { at: V3; t: number; /** Whose, and whether the player asked for it. */ side: Side; mine: boolean; size: number }
+interface Shell { at: V3; t: number; /** Whose, and whether the player asked for it. */ side: Side; mine: boolean; size: number; /** The house it is meant for. */ blow?: Blow; from: V3 }
 
 /** A battle for a town as one walks into it: a street of crossings, two armies' worth of people arriving at it a few at a time, and all that falls on them. Rules in universe/siege.ts. */
 export class Battlefield implements Layer {
@@ -79,6 +82,8 @@ export class Battlefield implements Layer {
   private me = V(); private at = V(); private hides: { pos: V3; away: V3; low: boolean }[] = []; private laid: unknown = null;
   private pall: Pall | null = null; private glints: Glints | null = null; private floating: Floating | null = null; private base = V();
   private shells: Shell[] = []; private flyers: Flyer[] = []; private nextShell = 6; private nextFlyer = 14; private far = 1e9; private owed = 0;
+  /** What stands along the street, the one being shelled just now and for how many more, what is on its way down, and how many have gone. */
+  private houses: House[] = []; private aim: { h: House; n: number } | null = null; private falls: { at: V3; r: number; t: number; H: number }[] = []; private razed = 0; private fires: V3[] = [];
   private pods: { mesh: THREE.Mesh; at: V3; h: number; v: number; t: number }[] = [];
   private told = { low: false, beat: false, neutral: 0 }; private radioed = -99; private calm = 0;
 
@@ -89,7 +94,7 @@ export class Battlefield implements Layer {
   }
   private clear() {
     for (const w of this.works) w.dispose(); for (const f of this.flyers) f.dispose(); for (const p of this.pods) p.mesh.removeFromParent();
-    this.works = []; this.corners = []; this.flyers = []; this.pods = []; this.shells = []; this.B = null; this.site = null;
+    this.works = []; this.corners = []; this.flyers = []; this.pods = []; this.shells = []; this.houses = []; this.aim = null; this.falls = []; this.fires = []; this.razed = 0; this.B = null; this.site = null;
     if (this.c.war.near === this) this.c.war.near = null;
   }
   /** Whether the player is in the thick of it. */
@@ -140,6 +145,7 @@ export class Battlefield implements Layer {
     this.corners = street.map((p) => { const d = V(...cornerDir(L!.N, p)); return d.multiplyScalar(this.body.def.radius + this.body.heightAt(d)); });
     this.along.copy(this.corners[1]!).sub(this.corners[0]!).normalize(); this.focus = Math.max(0, B.siege.goal(1)); this.rng = new Rng(hash32(B.at.front.seed, 0xf1e1d));
     B.siege.onTurn = (i, to) => this.turned(i, to);
+    this.houses = houses(L!, this.corners.map((p) => [p.x, p.y, p.z])); c.havoc.batter(scars(this.houses, B.at.front.seed, (i) => B.siege.points[i]!.owner === 1)); this.burning();
     this.pall ??= new Pall(c.world, this.body); this.pall.wind.copy(this.along).multiplyScalar(1.6);
     if (!this.glints) { this.glints = new Glints(160, c.world.pipe.depthUniforms, thingMat(c.world, this.body.lit).u.uTime!); this.floating = new Floating(c.world, this.base); this.floating.add(this.glints.mesh); c.world.fx.add(this.floating); }
   }
@@ -334,15 +340,51 @@ export class Battlefield implements Layer {
 
   // ---- What comes down on it
 
+  /** Where the smoke that can be seen from far off comes from: the houses that are worst off. */
+  private burning() { const L = this.c.city?.layout; if (!L) return; this.fires = this.houses.map((h) => ({ h, how: this.c.havoc.taken(h).how ?? 0 })).filter((q) => q.how > 0).sort((p, q) => q.how - p.how || q.h.V - p.h.V).slice(0, 5).map(({ h }) => { outOfBlock(h.o, L.R, h.x, 4, h.z, v3); return V(...v3); }); }
+  /** A shell for a house by the crossing where the fight is: the same one until it has had enough. */
+  private atHouse(w: Crossing, s: Side): boolean {
+    const r = this.rng, H = this.c.havoc; void w;
+    if (!this.aim || this.aim.n <= 0 || this.aim.h.i !== this.focus || (H.taken(this.aim.h).how ?? 0) >= How.fall) {
+      const all = this.houses.filter((h) => h.i === this.focus && h.d < 120 && (H.taken(h).how ?? 0) < How.fall && h.V < 4e5); if (!all.length) return false;
+      // Whatever is damaged already draws more of it, and so does whatever is near.
+      this.aim = { h: r.weighted(all.map((h) => [h, (1 + Math.min(H.taken(h).hurt, 1500) / 500) * (1.2 - h.d / 120)] as const)), n: r.int(3, 8) };
+    }
+    if (this.razed >= RAZED && this.aim.h.V < 1.2e5 || (H.show?.falling ?? 0) > 1) return false;
+    this.aim.n--; return this.pound(this.aim.h, s, false, 1.5);
+  }
+  private pound(h: House, s: Side, mine: boolean, t: number) { const L = this.c.city?.layout; if (!L) return false; const b = blow(h, this.rng, shellHurt(this.rng, h)); outOfBlock(h.o, L.R, b.at[0], b.at[1], b.at[2], v3); this.lob(V(...v3), s, mine, t, 1, b); return true; }
+  /** The house by whatever has just gone off in the street, if it is right under its wall. */
+  private beside(at: V3): House | null { const L = this.c.city?.layout; if (!L) return null; let best: House | null = null, d = 9; for (const h of this.houses) { intoBlock(h.o, L.R, at.x, at.y, at.z, v3); const g = Math.hypot(Math.max(0, Math.abs(v3[0] - h.x) - h.hx), Math.max(0, Math.abs(v3[2] - h.z) - h.hz)); if (g < d) { d = g; best = h; } } return best; }
+  /** Hits a house, and sees to whoever is standing under it. */
+  private smash(b: Blow, damage: number) {
+    const did = this.c.havoc.shelled(b, damage); if (!did) return; if (did.how < How.top) { if (did.how > How.mark && this.fires.length < 4) this.burning(); return; }
+    if (did.how >= How.fall) { this.razed++; this.laid = null; } this.burning();
+    const L = this.c.city!.layout; outOfBlock(b.h.o, L.R, b.h.x, 0, b.h.z, v3); const q = { at: V(...v3), r: Math.max(b.h.hx, b.h.hz) + 7, t: did.how >= How.fall ? 4.5 : 5, H: did.H }; this.falls.push(q);
+    if (this.fight && this.c.feet && !this.c.room && q.at.distanceTo(this.me) < q.r + 28) { const near = [...this.pals.keys()][0]; this.c.shout(near ? this.pals.get(near)!.name : 'Somebody', this.rng.pick(['It is coming down! Get clear!', 'The building is going! Move!', 'Run! Run!'])); }
+  }
+  private under(dt: number, c: Ctx) {
+    for (const q of this.falls) if ((q.t -= dt) <= 0) {
+      const d = q.at.distanceTo(this.me), f = this.fight, A = this.arena, on = !!c.feet && !c.room;
+      if (f && A && c.armed.fight === f) {
+        const p = A.inTo(q.at, V()); for (const [g, t] of this.pals) { const l = Math.hypot(g.pos.x - p.x, g.pos.z - p.z); if (!t.dead && l < q.r) f.maul(g, 200, a.copy(g.pos).sub(p).setY(2).normalize()); }
+        if (this.B!.side !== null) { p.y = (A.floor(p.x, p.y + 2, p.z) ?? p.y) + 2; f.munitions.burst(SMALL_ARM.breacher, p, V(0, 1, 0), q.r, 200, 14, 2.2); if (on && d < q.r) f.hurt(q.r - d > 5 ? 80 : 40, p); }
+        if (on && d < q.r + 3) f.onFling(V().copy(this.at).sub(p).setY(0).normalize().multiplyScalar(9).setY(4), 0.6);
+      } else if (on && d < q.r) c.hurt(45);
+      if (d < 220) c.shake(0.8 * (1 - d / 220));
+    }
+    this.falls = this.falls.filter((q) => q.t > 0);
+  }
+
   private skies(dt: number, c: Ctx, B: Battle) {
-    const P = this.pall!, G = this.glints!, under = B.siege.over === null, r = this.rng, R = this.body.def.radius; P.update(dt, c.time);
+    const P = this.pall!, G = this.glints!, under = B.siege.over === null, r = this.rng; P.update(dt, c.time);
     this.base.copy(this.corners[Math.floor(this.corners.length / 2)]!).applyQuaternion(this.body.quat).add(this.body.pos); this.floating!.quaternion.copy(this.body.quat); G.n = 0;
     const mid = this.corners[Math.floor(this.corners.length / 2)]!, k = clamp(0.9 / c.world.pipe.exposure ** 0.5, 0.3, 2.5);
-    // Columns of smoke that can be steered by from the far side of the sky.
-    if (dt > 0 && (under || B.over < 120) && this.far < SMOKE && P.room > 0.25) {
+    this.under(dt, c);
+    // Smoke to steer by from the far side of the sky: it comes from the houses that are burning. Nearer than that they see to it themselves, in render/wreckage.ts.
+    if (dt > 0 && this.fires.length && (under || B.over < 120) && this.far < SMOKE && this.far > 1600 && P.room > 0.25) {
       this.owed += dt * 5; while (this.owed >= 1) {
-        this.owed--; const n = r.int(0, 4), h = new Rng(hash32(B.at.front.seed, n, 0x503)), i = h.int(0, this.corners.length - 1), up = a.copy(this.corners[i]!).normalize(), side = V().crossVectors(up, this.along), p = V().copy(this.corners[i]!).addScaledVector(side, (n & 1 ? 1 : -1) * h.range(45, 95)).addScaledVector(this.along, h.range(20, 60));
-        const roof = this.c.city?.layout.roof(...(V().copy(p).normalize().toArray())) ?? -Infinity; p.setLength(R + Math.max(this.body.heightAt(V().copy(p).normalize()), roof) + 1);
+        this.owed--; const p = V().copy(r.pick(this.fires)), up = a.copy(p).normalize();
         P.puff(p, V().copy(up).multiplyScalar(7), { dur: 26, s0: 4.5, s1: 34, rgb: [0.045, 0.042, 0.04], alpha: 0.8, heat: 0.5, drag: 0.32, lift: 2.1, wind: 0.9 });
         if (r.chance(0.6)) P.puff(p, V().copy(up).multiplyScalar(1.5), { kind: Puff.Flame, dur: 1.4, s0: 4, s1: 6, alpha: 0.9, lift: 1.5, wind: 0.4 });
       }
@@ -351,10 +393,10 @@ export class Battlefield implements Layer {
     if (this.fight && this.arena && B.side !== null) { const s = FACTIONS[this.power(B.side)]!.light; for (const [g, t] of this.pals) if (!t.dead && !g.gone) { this.arena.outTo(a.copy(g.pos).setY(g.pos.y + 2.25), a).sub(mid); G.add(a.x, a.y, a.z, 0.16, s[0] * 2.2 * k, s[1] * 2.2 * k, s[2] * 2.2 * k); } }
     // Shells.
     if (under && this.far < 900 && (this.nextShell -= dt) <= 0) {
-      this.nextShell = r.range(6, 13); const i = r.chance(0.6) ? this.focus : r.int(0, this.corners.length - 1), w = this.works[i];
-      if (w) this.lob(w.global(r.range(-7, 7), r.range(14, 60) * (r.chance(0.5) ? 1 : -1), V()), r.chance(0.5) ? 1 : 0, false, 1.4);
+      this.nextShell = r.range(3.5, 8); const i = r.chance(0.6) ? this.focus : r.int(0, this.corners.length - 1), w = this.works[i];
+      if (w && !(r.chance(0.62) && this.atHouse(w, r.chance(0.5) ? 1 : 0))) this.lob(w.global(r.range(-7, 7), r.range(14, 60) * (r.chance(0.5) ? 1 : -1), V()), r.chance(0.5) ? 1 : 0, false, 1.4);
     }
-    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i]!; if ((s.t -= dt) > 0) { if (s.t < 1 && s.t + dt >= 1 && s.at.distanceTo(this.me) < 90) c.audio.whoosh(1); continue; } this.shells.splice(i, 1); this.burst(s, c, B); }
+    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i]!; if ((s.t -= dt) > 0) { if (s.t < 1 && s.t + dt >= 1 && s.at.distanceTo(this.me) < 90) c.audio.whoosh(1); if (s.t < 0.9 && G.n < 150) { const h = s.t * 230; G.add(s.at.x - mid.x + s.from.x * h, s.at.y - mid.y + s.from.y * h, s.at.z - mid.z + s.from.z * h, 0.5, 5 * k, 2.6 * k, 0.9 * k); } continue; } this.shells.splice(i, 1); this.burst(s, c, B); }
     // Both sides are brought in by air, when there is anybody to see it.
     if (under && this.far < 420 && this.works.length === this.corners.length && (this.nextFlyer -= dt) <= 0) { this.nextFlyer = r.range(28, 46); if (this.flyers.length < 2) { const s: Side = r.chance(0.5) ? 1 : 0; if (r.chance(0.55)) this.ferry(s, 0); else this.strafe(s, false, r.range(-4, 4)); } }
     this.flyers = this.flyers.filter((f) => { const on = f.update(dt); if (on) f.glow(G, mid, k); else f.dispose(); return on; });
@@ -365,12 +407,19 @@ export class Battlefield implements Layer {
     const low = this.told, S = B.siege; if (under && B.side !== null) { if (!low.low && S.left[B.side] < 22) { low.low = true; this.radio(r.pick(RADIO.low), true); } if (!low.beat && S.left[B.side ? 0 : 1] < 22) { low.beat = true; this.radio(r.pick(RADIO.beat), true); } }
   }
   private dust(at: V3, n: number) { const up = V().copy(at).normalize(); for (let i = 0; i < n; i++) this.pall!.puff(V().copy(at).addScaledVector(up, 0.4), V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(4).addScaledVector(up, 1.5), { dur: rnd(1.6, 3), s0: 0.7, s1: 3.4, rgb: [0.3, 0.26, 0.2], alpha: 0.5, drag: 1.8, wind: 0.5 }); }
-  lob(at: V3, side: Side, mine: boolean, t: number, size = 1) { this.shells.push({ at, side, mine, t, size }); }
+  lob(at: V3, side: Side, mine: boolean, t: number, size = 1, blow?: Blow) {
+    // It comes in over the roofs across the street, from whichever end is theirs.
+    const up = V().copy(at).normalize(), from = V().copy(this.along).multiplyScalar(side ? -0.6 : 0.6).addScaledVector(up, 0.75);
+    if (blow) { const o = blow.h.o; from.x -= o.eu[0] * blow.dx * 0.6 + o.ev[0] * blow.dz * 0.6; from.y -= o.eu[1] * blow.dx * 0.6 + o.ev[1] * blow.dz * 0.6; from.z -= o.eu[2] * blow.dx * 0.6 + o.ev[2] * blow.dz * 0.6; }
+    this.shells.push({ at, side, mine, t, size, blow, from: from.normalize() });
+  }
   private burst(s: Shell, c: Ctx, B: Battle) {
     const up = V().copy(s.at).normalize(), d = s.at.distanceTo(this.me), f = this.fight, A = this.arena, P = this.pall!;
     for (let i = 0; i < 9; i++) P.puff(V().copy(s.at).addScaledVector(up, 0.8), V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(6).addScaledVector(up, rnd(3, 9)), { dur: rnd(2.6, 5), s0: 1.2, s1: rnd(5, 8), rgb: [0.12, 0.105, 0.09], alpha: 0.75, heat: 0.9, drag: 1.5, lift: 0.5, wind: 0.6 });
     for (let i = 0; i < 10; i++) P.puff(V().copy(s.at).addScaledVector(up, 0.5), V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(13).addScaledVector(up, rnd(8, 17)), { kind: Puff.Ember, dur: rnd(0.7, 1.5), s0: 0.05, s1: 0.02, rgb: [4, 1.6, 0.4], drag: 0.5, lift: -9 });
     P.puff(V().copy(s.at).addScaledVector(up, 1), V(), { kind: Puff.Glow, dur: 0.3, s0: 9, s1: 14, rgb: [6, 3.4, 1.2] });
+    if (s.blow) { this.smash(s.blow, s.blow.hurt); c.audio.boom(26, 1 / (1 + d / 60)); if (d < 160) c.shake(0.3 * (1 - d / 160)); return; }
+    const by = this.beside(s.at); if (by) this.smash(blow(by, this.rng, 0), 0.5 * s.size * shellHurt(this.rng, by));
     if (!f || !A || c.armed.fight !== f) { c.audio.boom(20, 1 / (1 + d / 60)); if (d < 140) c.shake(0.35 * (1 - d / 140)); if (d < 7 && c.feet) c.hurt(20); return; }
     const p = A.inTo(s.at, V()); p.y = (A.floor(p.x, p.y + 2, p.z) ?? p.y) + 0.3;
     // One the player asked for: whoever it lands on is to their credit.
@@ -411,7 +460,7 @@ export class Battlefield implements Layer {
     const all = [
       { id: 'supply', at: 1, label: 'Supplies', note: 'A crate that heals and reloads you', every: 60, do: () => this.pod() },
       { id: 'squad', at: 2, label: rank >= 4 ? 'Four soldiers' : 'Two soldiers', note: 'They go where you go', every: 90, do: () => { const n = rank >= 4 ? 4 : 2, p = this.gate(B.side!, c, true); for (let i = 0; p && i < n; i++) this.enlist(B.side!, i ? 'line' : 'officer', V().copy(p).add(V(i * 1.1, 0, 0)), V().copy(this.at).sub(p), null, true); this.radio('Two of mine are on their way to you. Bring them back.'.replace('Two', n > 2 ? 'Four' : 'Two'), true); } },
-      { id: 'shells', at: 3, label: 'Artillery', note: 'Shells where you are looking', every: 80, do: () => { const p = this.spot(); for (let i = 0; i < 8; i++) { const q = V().copy(p).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(i ? 7 : 0)); q.setLength(this.body.def.radius + this.body.heightAt(V().copy(q).normalize())); this.lob(q, B.side!, true, 2.6 + i * 0.45); } this.radio('Rounds on the way. Keep your head down.', true); } },
+      { id: 'shells', at: 3, label: 'Artillery', note: 'Shells where you are looking', every: 80, do: () => { const p = this.spot(); for (let i = 0; i < 8; i++) { const q = V().copy(p).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(i ? 7 : 0)); q.setLength(this.body.def.radius + this.body.heightAt(V().copy(q).normalize())); this.lob(q, B.side!, true, 2.6 + i * 0.45); } { const h = this.houses.filter((q) => (c.havoc.taken(q).how ?? 0) < How.fall).map((q) => ({ q, d: V(...outOfBlock(q.o, c.city!.layout.R, q.x, 0, q.z, v3)).distanceTo(p) - Math.max(q.hx, q.hz) })).sort((x, y) => x.d - y.d)[0]; if (h && h.d < 25) for (let i = 0; i < 4; i++) this.pound(h.q, B.side!, true, 3 + i * 0.7); } this.radio('Rounds on the way. Keep your head down.', true); } },
       { id: 'gunship', at: 5, label: 'Gunship', note: 'A run down the street, toward them', every: 110, do: () => { this.strafe(B.side!, true, 0); this.radio('Gunship coming over you now.', true); } },
       { id: 'drop', at: 6, label: 'Reinforcements', note: 'A dropship with six soldiers', every: 150, do: () => { this.ferry(B.side!, 6); this.radio('A dropship is coming in behind you with six more.', true); } },
     ];

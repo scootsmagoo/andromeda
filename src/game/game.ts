@@ -639,7 +639,7 @@ export class Game {
   private stepOdd(dt: number) {
     if (this.save.hints.includes('strange') || this.mode !== 'ship' || this.flight.mode !== 'fly' || this.combat.foe?.hostile || this.talk.isOpen || this.fade < 0.9) return;
     if (this.save.strange.kitchen?.includes('been')) return this.done('strange');
-    if ((this.heard += dt) < 200) return;
+    if (this.wild.shut || (this.heard += dt) < 200) return;
     const o = this.odds()[0]!; this.done('strange'); this.audio.blip(); this.hud.read('Harbour control', `Courier, a favour. There is a kitchen on ${o.ly ? 'the long range screen' : 'my screen'}, out where there should be nothing. The light is on. Nobody will go and look, because nobody wants to write the report.`);
     this.hud.toast(o.ly ? `${o.def.name} is near ${o.star.name}` : `${o.def.name} is in this system`, 'Press N and pick Lost property to go there.');
   }

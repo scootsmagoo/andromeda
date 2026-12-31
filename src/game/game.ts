@@ -113,6 +113,7 @@ import { Wayfinder } from './wayfind';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp' | 'helm' | 'dead';
 const V = () => new THREE.Vector3();
+const ASIDE = new THREE.Vector3(0, 4e12, 0);
 const STILL = new THREE.Vector3(), me0 = V(), f1 = V(), f2 = V(), fq = new THREE.Quaternion();
 
 const pickOne = (l: readonly string[]) => l[Math.floor(Math.random() * l.length)]!;
@@ -2880,7 +2881,8 @@ export class Game {
     f.carry();
     w.camera.userData.focus = this.focus();
     if (cmd.ship) cmd.ship.manned = this.mode === 'helm';
-    this.locals.update(dt, this.time, this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
+    // Whoever is shut up in something wild is nowhere that ordinary ships go.
+    this.locals.update(dt, this.time, this.wild.shut ? ASIDE : this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
     if ((this.boarding.deck || this.saga.vault) && f.berth) f.carry();
     this.cabin.follow(f);
     if (this.boarding.won) this.done('fight');

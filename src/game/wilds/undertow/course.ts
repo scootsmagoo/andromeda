@@ -118,8 +118,8 @@ const room = (r: Float32Array, s: number) => { let t = 0; for (let i = -4; i <= 
 const wheelAt = (A: Arm) => (A.fork.a + A.fork.b) / 2 - 900;
 /** Where the quick water runs, across the tube. */
 export function stream(A: Arm, alt: boolean, s: number, o: { x: number; y: number }) {
-  // It settles to the middle for the wheel, which comes along with the ship: so the bright water goes through it all the way there.
-  const T = alt ? A.alt : A.main, calm = alt !== A.fork.quick ? 1 - smoothstep(6300, 1700, Math.abs(s - wheelAt(A))) * +(s > A.fork.a && s < A.fork.b) : 1, r = room(T.r, s) * calm, [p, q, m, n] = A.line as [Arm['line'][0], Arm['line'][0], Arm['line'][0], Arm['line'][0]], e = smoothstep(600, 5000, s) * smoothstep(LONG - 600, LONG - 5000, s), z = alt ? 1.9 * smoothstep(A.fork.a, A.fork.a + 4000, s) * smoothstep(A.fork.b, A.fork.b - 4000, s) : 0;
+  // It keeps to the middle where the river parts, or it would carry people over into the other branch; and all the way round the slow side, so that it goes through the wheel.
+  const F = A.fork, T = alt ? A.alt : A.main, calm = smoothstep(0, 3000, s < F.a ? F.a - s : s > F.b ? s - F.b : alt === F.quick ? Math.min(s - F.a, F.b - s) - 4000 : 0), r = room(T.r, s) * calm, [p, q, m, n] = A.line as [Arm['line'][0], Arm['line'][0], Arm['line'][0], Arm['line'][0]], e = smoothstep(600, 5000, s) * smoothstep(LONG - 600, LONG - 5000, s), z = alt ? 1.9 * smoothstep(A.fork.a, A.fork.a + 4000, s) * smoothstep(A.fork.b, A.fork.b - 4000, s) : 0;
   o.x = r * e * (p.f * 1.5 * Math.sin(s * p.w + p.a + z) + q.f * Math.sin(s * q.w * 1.5 + q.a)); o.y = r * e * (m.f * 1.5 * Math.cos(s * m.w + m.a - z) + n.f * Math.sin(s * n.w * 1.4 + n.a)); const l = Math.hypot(o.x, o.y), most = r * 0.62; if (l > most) { o.x *= most / l; o.y *= most / l; }
   return o;
 }

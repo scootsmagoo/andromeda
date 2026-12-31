@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { World } from '../../render/world';
 import { Floating } from '../../render/stationkit';
 import type { StepKind } from '../audio';
-import type { StrangeDef } from '../../universe/strange';
+import type { StrangeDef, StrangeId } from '../../universe/strange';
 import type { Act, Ctx, Sight } from '../field';
 import type { Footing } from '../footing';
 import type { Quarry } from '../munitions';
@@ -17,6 +17,7 @@ export interface StrangeCtx extends Pick<Ctx, 'time' | 'dt' | 'cam' | 'look' | '
   /** The ship as it is in space: system space, metres. */ readonly craft: Ctx['craft'];
   /** Whether a word has been left in the save about this place, and leaving one. */
   has(what: string): boolean; done(what: string): void; undo(what: string): void;
+  /** The same of any of the others: `over` once it has been put right. */ knows(id: StrangeId, what: string): boolean;
   /** The thing it is all about has been put right: marks it `over`, hands the player this place's power, and says so. Safe to call twice. */
   finish(): void;
   /** Puts the player somewhere else in the realm at once, looking along `face`. `dark` fades up from black. */

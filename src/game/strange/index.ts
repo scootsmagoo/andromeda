@@ -54,7 +54,7 @@ export class Strangeness {
     const b = this.base, me = this, id = def.id, g = <K extends keyof Ctx>(k: K) => ({ get: () => b[k], enumerable: true });
     const own = {
       def, time: 0, dt: 0, feet: null as V3 | null, free: false, walker: null as Ctx['walker'],
-      has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w),
+      has: (w: string) => me.has(id, w), done: (w: string) => me.done(id, w), knows: (o: StrangeId, w: string) => me.has(o, w),
       undo: (w: string) => { const l = me.on.save()[id], i = l?.indexOf(w) ?? -1; if (i >= 0) { l!.splice(i, 1); me.on.stored(); } },
       finish: () => { if (me.has(id, 'over')) return; me.done(id, 'over'); me.done(id, 'gift'); me.on.gift(def); },
       put: (p: V3, f: V3, dark?: boolean) => { me.on.put(p, f); if (dark) me.on.dark(); }, dark: () => me.on.dark(), leave: () => me.on.out(),

@@ -30,7 +30,7 @@ export class Run {
   private set() {
     const H = this.H!, c = this.g.c; this.made = true; const part = (what: Part['what'], i: number, at: V3, r: number, hull: number, name: string): Part => ({ id: `wild:belt:${what}${i}`, pos: at.clone().add(H.at).add(c.at), vel: V(), radius: r, side: PIRATE_SIDE, name, kind: what === 'gun' ? 'Wall gun' : what === 'clamp' ? 'Furnace clamp' : 'Furnace', hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true, i, what, cool: rnd(0.4, 1.4), burst: 0, sees: false, look: Math.random() * 0.3, face: V(0, 0, -1) });
     H.guns.forEach((q, i) => { this.parts.push(part('gun', i, q.at.clone().addScaledVector(q.up, 6), 19, GUN, 'Wall gun')); H.aim(i, q.up); });
-    H.clamps.forEach((q, i) => { this.parts.push(part('clamp', i, q.at, 52, CLAMP, 'Clamp')); }); this.parts.push(part('furnace', 0, V(), 142, HEART, 'The furnace'));
+    H.clamps.forEach((q, i) => { this.parts.push(part('clamp', i, q.at, 52, CLAMP, 'Clamp')); }); this.parts.push(part('furnace', 0, V(), 170, HEART, 'The furnace'));
     if (this.won) { H.cold = true; for (const p of this.parts) if (p.what !== 'gun') { p.hull = 0; if (p.what === 'clamp') H.hideClamp(p.i, true); } }
   }
   update(dt: number) {
@@ -68,7 +68,7 @@ export class Run {
   private shoot(dt: number) {
     const H = this.H!, c = this.g.c, W = this.where, S = this.shown; S.length = 0; const me = c.here, bare = !this.parts.some((p) => p.what === 'clamp' && p.hull > 0);
     for (const p of this.parts) {
-      if (p.hull <= 0) continue; const q = p.what === 'gun' ? H.guns[p.i]! : null; if (p.what === 'furnace' ? !bare || !W.core || this.state !== 'core' : p.what === 'clamp' ? !W.core : q!.core ? !W.core || this.state === 'dash' : W.core || W.back || Math.abs(q!.s - W.s) > 1500) continue; S.push(p); if (!q) continue;
+      if (p.hull <= 0) continue; const q = p.what === 'gun' ? H.guns[p.i]! : null; if (p.what === 'furnace' ? !bare || !W.core || this.state !== 'core' : p.what === 'clamp' ? !W.core : q!.core ? !W.core || bare && !this.won || this.state === 'dash' : W.core || W.back || Math.abs(q!.s - W.s) > 1500) continue; S.push(p); if (!q) continue;
       const to = this.l.copy(me).sub(p.pos), d = to.length(); to.divideScalar(d || 1); p.face.lerp(to, damp(5, dt)).normalize(); H.aim(p.i, p.face);
       if ((p.look -= dt) < 0) { p.look = 0.35; const o = this.d.copy(p.pos).sub(c.at).sub(H.at).addScaledVector(to, 12); p.sees = d < (q.core ? 1500 : 1250) && H.ray(o, to, d - 14) >= d - 14; }
       if (!p.sees || !c.flying || this.state === 'cut') { p.cool = Math.max(p.cool, 0.35); continue; } if ((p.cool -= dt) > 0) continue;
@@ -113,19 +113,21 @@ export class Run {
 
   /** Clear of it, just: look back and watch. */
   private blow() {
-    const H = this.H!, c = this.g.c; this.state = 'cut'; this.t = 0; this.booms = 0; H.burn(null); H.alarm = 0; H.rend(); this.g.f.touch(); c.doneHere('burst'); const o = H.outWay, u = V(0, 1, 0).cross(o).normalize();
-    this.cutAt.copy(H.door).addScaledVector(o, 3300).addScaledVector(u, 1500).addScaledVector(V().crossVectors(o, u), 700).add(H.at).add(c.at); this.cutTo.copy(H.door).multiplyScalar(0.75).add(H.at).add(c.at);
+    const H = this.H!, c = this.g.c; this.state = 'cut'; this.t = 0; this.booms = 0; H.burn(null); H.alarm = 0; H.rend(); this.g.f.touch(); c.doneHere('burst'); const g = H.crackWay;
+    // From where the crack can be seen all the way down.
+    this.cutAt.copy(g).multiplyScalar(11500).addScaledVector(H.door, 0.45).add(H.at).add(c.at); this.cutTo.copy(g).multiplyScalar(1500).add(H.at).add(c.at);
     c.audio.boom(9, 1); c.audio.doom(); c.shake(1.5); this.flash(H.door, 5200, 1.6); const at = V().copy(H.door).add(H.at).add(c.at); c.ord.reactor(at, STILL, 420); c.flight.throttle = 1;
-    for (let i = 0; i < 40; i++) { const d = V().randomDirection(); if (d.dot(o) < 0) d.negate(); d.addScaledVector(o, 0.5).normalize(); const q = d.clone().multiplyScalar(i < 24 ? rnd(3600, 5200) : 5000), v = d.multiplyScalar(rnd(70, 300)); q.add(H.at); this.g.f.throw(q.x, q.y, q.z, v.x, v.y, v.z, i < 9 ? rnd(160, 330) : rnd(26, 120), rnd(26, 50), { crack: i % 3 ? 0.35 : 1, rich: i % 4 ? 0 : 1 }); }
+    for (let i = 0; i < 40; i++) { const d = V().randomDirection(); if (d.dot(g) < 0) d.negate(); d.addScaledVector(g, 0.9).normalize(); const q = d.clone().multiplyScalar(i < 24 ? rnd(3600, 5200) : 5000), v = d.multiplyScalar(rnd(70, 300)); q.add(H.at); this.g.f.throw(q.x, q.y, q.z, v.x, v.y, v.z, i < 9 ? rnd(160, 330) : rnd(26, 120), rnd(26, 50), { crack: i % 3 ? 0.35 : 1, rich: i % 4 ? 0 : 1 }); }
   }
   private cut(dt: number) {
-    const H = this.H!, c = this.g.c; if ((this.booms -= dt) < 0 && this.t < 3.6) { this.booms = 0.22; const q = V().randomDirection(); if (q.dot(H.outWay) < 0) q.negate(); c.ord.blast(q.multiplyScalar(HOLLOW * rnd(0.85, 1)).add(H.at).add(c.at), STILL, rnd(120, 300), 0.8); } this.flash(H.door, 5200, 1.4 * Math.exp(-this.t * 0.6));
-    const skip = this.t > 0.7 && (c.input.pressed('Space', 'Enter', 'Escape') || c.input.pressed('Mouse0')); if (this.t < 5.4 && !skip) return; this.state = 'out'; this.said.clear(); c.shout(BOSS, SOFTLY.after); this.g.sound.won(); c.pay(5000, 'For ridding the belt of Mister Softly'); c.finish();
+    const H = this.H!, c = this.g.c; if ((this.booms -= dt) < 0 && this.t < 3.6) { this.booms = 0.22; const q = V().randomDirection(); if (q.dot(H.crackWay) < 0) q.negate(); q.addScaledVector(H.crackWay, 0.7).normalize(); c.ord.blast(q.multiplyScalar(HOLLOW * rnd(0.85, 1)).add(H.at).add(c.at), STILL, rnd(120, 300), 0.8); } this.flash(this.d.copy(H.crackWay).multiplyScalar(1500), 2600, 1.1 * Math.exp(-this.t * 0.45));
+    H.ember(500 + 1250 * smoothstep(0, 1.6, this.t) * (1 - smoothstep(3.2, 5.4, this.t)));
+    const skip = this.t > 0.7 && (c.input.pressed('Space', 'Enter', 'Escape') || c.input.pressed('Mouse0')); if (this.t < 5.4 && !skip) return; this.state = 'out'; H.burn(null); this.said.clear(); c.shout(BOSS, SOFTLY.after); this.g.sound.won(); c.pay(5000, 'For ridding the belt of Mister Softly'); c.finish();
   }
   steer(dt: number, f: Flight): boolean {
     if (this.state !== 'cut') return false; const H = this.H!, o = H.outWay; f.quat.slerp(lookQuat(o, this.l.set(0, 1, 0).applyQuaternion(f.quat).clone(), new THREE.Quaternion()), damp(2, dt)); f.vel.lerp(this.d.copy(o).multiplyScalar(620), damp(2, dt)); f.pos.addScaledVector(f.vel, dt); return true;
   }
-  camera(pos: V3, quat: THREE.Quaternion): number | null { if (this.state !== 'cut' || this.t < 0.35) return null; const k = this.t; pos.copy(this.cutAt).addScaledVector(this.H!.outWay, k * 90); this.l.copy(this.cutTo).lerp(this.g.c.here, 0.25).sub(pos).normalize(); lookQuat(this.l, V(0, 1, 0), quat); if (this.g.c.world.quality) quat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.012 * Math.sin(k * 31) * Math.exp(-k), 0.012 * Math.cos(k * 27) * Math.exp(-k), 0))); return 62; }
+  camera(pos: V3, quat: THREE.Quaternion): number | null { if (this.state !== 'cut' || this.t < 0.35) return null; const k = this.t; pos.copy(this.cutAt).addScaledVector(this.H!.crackWay, k * 160); this.l.copy(this.cutTo).lerp(this.g.c.here, 0.12).sub(pos).normalize(); lookQuat(this.l, V(0, 1, 0), quat); if (this.g.c.world.quality) quat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.012 * Math.sin(k * 31) * Math.exp(-k), 0.012 * Math.cos(k * 27) * Math.exp(-k), 0))); return 62; }
 
   // ------------------------------------------------------------ what the player is told
 

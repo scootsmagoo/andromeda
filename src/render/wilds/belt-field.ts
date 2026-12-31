@@ -113,10 +113,12 @@ export class BeltField {
     const add = (i: number, s: Shape, from: number) => { this.shapes[i] = s; this.trash.push(...s.lods.map((g) => ({ dispose: () => g.dispose() }))); this.batches[i] = s.lods.map((g, k) => { const b = new Batch(g, this.mat, caps[i < 4 ? 0 : 1][from + k]!, `rock${i}.${from + k}`); this.scene.add(b.mesh); return b; }); };
     for (let i = 0; i < 4; i++) add(i, yield* grow(plan(this.kind, hash32(base, i), 0), false, [0.085, 0.17, 0.4]), 0);
     for (let i = 0; i < 4; i++) { this.live[i] = new Batch(this.shapes[i]!.lods[1]!, this.mat, 90, `loose${i}`); this.scene.add(this.live[i]!.mesh); }
-    const fine = this.plain ? 0.055 : 0.038;
+    // Good enough to be seen by now. The mountains stand in as lumps until they have been carved.
+    this.scene.visible = this.fx.visible = true; this.ready = true; yield; const fine = this.plain ? 0.055 : 0.038;
     for (let i = 4; i < 8; i++) add(i, yield* grow(plan(this.kind, hash32(base, i), i - 3), true, [fine, 0.1, 0.26]), 0);
-    this.scene.visible = this.fx.visible = true; this.ready = true;
+    this.whole = true;
   }
+  /** Every shape is there. */ whole = false;
   private fill = (q: Rock, i: number, j: number, k: number, h: number) => {
     const L = this.filling, c = L.cell, near = L === this.near, key = h % 0x7fffffff + (near ? 0 : 0x80000000); if (this.gone.has(key)) return; let s = h;
     const nx = () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; s = (s ^ (s >>> 13)) >>> 0; return s / 4294967296; };
@@ -188,7 +190,7 @@ export class BeltField {
 
   /** `p` is where the player is and `v` how fast, `eye` where they look from. */
   update(dt: number, onKnock: (p: THREE.Vector3, r: number) => void) {
-    if (!this.ready) { spend(4, () => !!this.work.next().done); if (!this.ready) return; }
+    if (!this.whole) { spend(4, () => !!this.work.next().done || this.whole); if (!this.ready) return; }
     this.clock += dt; this.u.uClock.value = this.clock; const S = this.ship; this.eye.copy(this.w.camPos).sub(this.at);
     this.filling = this.near; if (this.near.follow(S.x, S.y, S.z, this.fill)) this.dirty = true; this.filling = this.wide; if (this.wide.follow(S.x, S.y, S.z, this.fill)) this.dirty = true;
     for (const p of this.pairs) {

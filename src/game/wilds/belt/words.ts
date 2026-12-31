@@ -15,7 +15,7 @@ export const ORE: Record<BeltKind, { goods: readonly string[]; items: readonly s
 export const BOSS = 'Mister Softly';
 export const SOFTLY = {
   mouth: 'Good evening. This is a private mountain. The way out is behind you, and also in front of you, eventually.', guns: 'That gun had a name. It was called Denise.', half: 'You are still coming. Most people have hit something by now.',
-  core: 'So this is what you look like. We heat four hundred homes with that furnace. Please do not shoot the clamps.', clamp: ['Now I did ask you not to shoot those.', 'That was load-bearing. Everything in here is load-bearing.', 'Three left. I am going to put my hat on.', 'Everybody to the boats, please. Walk. No, all right, run.'],
+  core: 'So this is what you look like. We heat four hundred homes with that furnace. Please do not shoot the clamps.', clamp: ['Now I did ask you not to shoot those.', 'That was load-bearing. Everything in here is load-bearing.', 'Two left. I am going to put my hat on.', 'Everybody to the boats, please. Walk. No, all right, run.'],
   bare: 'The town is out. All of them, counted twice, and the cat. It is only you, me and the furnace now, and I am leaving.', blown: 'You have about as long as it takes to say this. The back door is open.', after: 'My mountain! I had only just had it hollowed.',
 };
 export const AFTER = ['Half of them have moved in with me. They are quite nice when they are not robbing you.', 'We are keeping the tunnel as it is. The young ones race it. The guns still work, nobody can find the switch.'];

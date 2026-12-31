@@ -40,8 +40,8 @@ export class Shoals implements Wonder {
   update(dt: number, c: WildCtx) {
     const f = this.f; this.p.copy(c.here).sub(c.at); f.ship.copy(this.p); f.shipV.copy(c.flight.vel); f.nose.set(0, 0, -1).applyQuaternion(c.flight.quat); f.shipR = c.me.radius;
     f.update(dt, (p, r) => this.knocked(p, r)); if (!f.ready) return;
-    if (!this.shacks) { this.shacks = new Shacks(f, c.spot.seed); return; }
-    this.hollow ??= new Hollow(f, f.keep[0]!.p, c.spot.seed, c.hasHere('burst')); this.shacks.update(f.eye); this.run.update(dt); this.reel(dt);
+    if (!this.shacks && f.whole) { this.shacks = new Shacks(f, c.spot.seed); return; }
+    if (this.shacks) this.hollow ??= new Hollow(f, f.keep[0]!.p, c.spot.seed, c.hasHere('burst')); this.shacks?.update(f.eye); this.run.update(dt); this.reel(dt);
     if (!c.within) { this.was.copy(this.p); if (this.chain) this.cash(); return; }
     if (dt > 0 && c.flying) this.fly(dt);
     this.was.copy(this.p); this.story(dt); this.weather(dt); this.herd(dt);

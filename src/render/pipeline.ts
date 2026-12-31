@@ -35,8 +35,15 @@ export interface PlanetView {
   under: ReturnType<typeof seaUniforms>;
 }
 
+/**
+ * Something that redraws the whole picture once the scene, the air and the seas are in it and before the glows go on: a lens, a heat haze. `at` is the picture so far and
+ * `to` where the next one goes; the depth of the scene is in `depthUniforms`. `pass` fills a target with a material made by `overlay`. False if it left the picture alone.
+ */
+export type Over = (at: THREE.Texture, to: THREE.WebGLRenderTarget, pass: (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget) => void, camera: THREE.PerspectiveCamera) => boolean;
+
 const raw = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({ vertexShader: FULLSCREEN_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
+export const overlay = raw;
 
 const DOWN = /* glsl */ `
 varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst;
@@ -164,6 +171,8 @@ export class Pipeline {
   /** Lets effect materials fade against the scene's depth. */
   readonly depthUniforms = { uDepth: { value: null as THREE.Texture | null }, uLogFar: { value: LOG_FAR }, uRes: { value: new THREE.Vector2() } };
   private camRot = new THREE.Matrix3();
+  /** Drawn in order, after the worlds and before the glows. Whoever adds one takes it out again. */
+  readonly over = new Set<Over>();
   spec: QualitySpec;
 
   readonly warm: Warmup;
@@ -266,7 +275,7 @@ export class Pipeline {
     this.tan.value.set(camera.projectionMatrixInverse.elements[0]!, camera.projectionMatrixInverse.elements[5]!);
     this.mirror.value = this.mute.has('mirror') ? 0 : this.spec.mirror;
     // With neither shading in corners nor mirrors it changes nothing, and only passes the picture on. The effects need that to have happened once, and the air of a world does it too.
-    if (!planets.length || this.mirror.value || (this.spec.ao > 0 && !this.mute.has('ao'))) { this.surface(); swap(); }
+    if (!planets.length || this.over.size || this.mirror.value || (this.spec.ao > 0 && !this.mute.has('ao'))) { this.surface(); swap(); }
     this.camRot.setFromMatrix4(camera.matrixWorld);
     for (const p of planets) {
       const c = this.compM.uniforms;
@@ -296,6 +305,7 @@ export class Pipeline {
       this.pass(this.rushM, dst);
       swap();
     }
+    for (const o of this.over) if (o(src.texture, dst, (m, t) => this.pass(m, t), camera)) swap();
     const shaft = this.shafts(src);
     r.setRenderTarget(src);
     this.warm.look(fx, camera);

@@ -69,6 +69,8 @@ const any = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)]!;
 export class Gifts {
   readonly sound: GiftSound;
   private wait = new Map<StrangeId, number>(); private works: Work[] = []; private current: StrangeId | null = null; private open = 0; private going: number | null = null;
+  /** The camera as it was last drawn, in the axes of whatever is being stood on: worlds go a long way between frames. */
+  private eye = V(); private gaze = V(0, 0, -1);
   private where: object | null = null; private past: Moment[] = []; private pastOf: object | null = null; private tick = 0; private run: { step(dt: number): boolean } | null = null; private time = 0;
   /** Everybody under some spell or other, and what their size was before. */
   private small = new Map<object, { t: number; was: number; put: number; next: number; kind: 'guard' | 'folk' | 'beast' | 'ship'; h?: Herd; squash: number }>();
@@ -77,7 +79,7 @@ export class Gifts {
   private tip: { up: V3; k: number } | null = null;
   constructor(private h: GiftHost) {
     this.sound = new GiftSound(h.audio); h.armed.kit.spare = () => this.spare();
-    const fire = h.armed.onFire; h.armed.onFire = () => { fire(); this.noise(26); };
+    h.armed.onLoud = () => this.noise(26);
     const shot = h.combat.ord.onFire; h.combat.ord.onFire = (s) => { shot(s); this.echo(s); };
   }
 
@@ -87,7 +89,7 @@ export class Gifts {
   has(id: StrangeId) { return !!this.h.save()[id]?.includes('gift'); }
   /** Just won: it goes straight into the hand, ready. */
   won(id: StrangeId) { this.current = id; this.wait.delete(id); this.sound.won(); this.h.hud.win(id, this.owned().length < 2); }
-  private leftOf(id: StrangeId) { return this.works.find((w) => w.id === id)?.left ?? 0; }
+  private leftOf(id: StrangeId) { return this.works.reduce((n, w) => (w.id === id ? Math.max(n, w.left) : n), 0); }
   private off(id: StrangeId): string | null {
     const p = POWER[id], m = this.h.mode();
     if (m === 'ship' && !p.ship) return 'Only works on foot';
@@ -106,7 +108,7 @@ export class Gifts {
 
   /** Before anybody moves. True if the player is being moved by one of these and nothing else should. */
   update(dt: number): boolean {
-    const h = this.h, mode = h.mode(), at = h.walker()?.on ?? h.flight; this.time += dt; if (at !== this.where) { this.clear(); this.where = at; }
+    const h = this.h, mode = h.mode(), at = h.walker()?.on ?? h.flight; this.time += dt; (h.armed.fight?.frame as { stay?(): void } | undefined)?.stay?.(); if (at !== this.where) { this.clear(); this.where = at; }
     for (const [id, t] of this.wait) if (!this.works.some((w) => w.id === id && w.left > 0)) { if (t - dt <= 0) { this.wait.delete(id); if (id === this.current) this.sound.tone(1319, 1319, 0.4, 0.035, { wet: 0.8 }); } else this.wait.set(id, t - dt); }
     this.shrunk(dt); this.dozing(dt); if (this.has('tuesday')) this.remember(dt); else this.past.length = 0;
     for (const w of [...this.works]) { w.left -= dt; if (!w.step(dt)) { w.end?.(); this.works = this.works.filter((q) => q !== w); } }
@@ -120,7 +122,7 @@ export class Gifts {
     return true;
   }
   /** Once the camera is where it will be. */
-  draw(dt: number) { this.nap(); for (const w of this.works) w.draw?.(dt); }
+  draw(dt: number) { const on = this.h.walker()?.on; if (on) { on.toLocal(this.h.cam, this.eye); this.gaze.set(0, 0, -1).applyQuaternion(this.h.look).applyQuaternion(q0.copy(on.quat).invert()); } this.nap(); for (const w of this.works) w.draw?.(dt); }
   private shutRow() { if (this.open || this.going !== null) { this.open = 0; this.going = null; this.h.hud.pick(null, null); this.h.hud.places(null, 0); } }
   private show(mode: 'ship' | 'foot' | null, mine: StrangeId[]) {
     const H = this.h.hud; H.hold(mode && this.current && !this.h.busy() ? this.state(this.current) : null);
@@ -176,7 +178,7 @@ export class Gifts {
   // ---- The pinch
 
   private pinch(W: Walker): boolean {
-    const h = this.h, F = this.fight(W), eye = F.toLocal(h.cam, V()), dir = F.dirToLocal(V(0, 0, -1).applyQuaternion(h.look), V()), on = W.on, got: { o: object; at: V3; kind: 'guard' | 'folk' | 'beast'; h?: Herd }[] = [];
+    const h = this.h, F = this.fight(W), on = W.on, eye = F.toLocal(this.out(on, this.eye), V()), dir = F.dirToLocal(V().copy(this.gaze).applyQuaternion(on.quat), V()), got: { o: object; at: V3; kind: 'guard' | 'folk' | 'beast'; h?: Herd }[] = [];
     const see = (world: V3, tall: number) => { const p = F.toLocal(world, V()); p.y += tall; const to = p.clone().sub(eye), d = to.length(); return d < REACH && (d < 3 || to.dot(dir) / d > 0.82) && F.arena.sight(eye, p) ? p : null; };
     for (const g of this.guards(F)) { const p = see(F.toWorld(g.pos, V()), 1); if (p) got.push({ o: g, at: p, kind: 'guard' }); }
     for (const f of this.folk()) if (f.scale >= GROWN && !f.rooted && !this.small.has(f)) { const p = see(this.out(on, this.feet(f)), 1); if (p) got.push({ o: f, at: p, kind: 'folk' }); }
@@ -199,7 +201,7 @@ export class Gifts {
   private shrunk(dt: number) {
     if (!this.small.size) return; const W = this.h.walker(), F = this.h.armed.fight;
     for (const [o, s] of this.small) {
-      s.t += dt; s.squash = Math.max(0, s.squash - dt * 2); const last = s.kind === 'ship' ? 20 : SECS.pinch, g = o as Guard, f = o as Folk, w = o as Beastie, k = s.t < last ? lerp(1, 0.115, smoothstep(0, 0.42, s.t)) : lerp(0.115, 1, smoothstep(last, last + 0.55, s.t)) + 0.12 * Math.sin(Math.PI * saturate((s.t - last) / 0.55)), size = k * (1 - 0.6 * s.squash);
+      s.t += dt; s.squash = Math.max(0, s.squash - dt * 2); const last = s.kind === 'ship' ? 20 : SECS.pinch, g = o as Guard, f = o as Folk, w = o as Beastie, k = s.t < last ? lerp(1, 0.16, smoothstep(0, 0.42, s.t)) : lerp(0.16, 1, smoothstep(last, last + 0.55, s.t)) + 0.12 * Math.sin(Math.PI * saturate((s.t - last) / 0.55)), size = k * (1 - 0.6 * s.squash);
       const gone = s.kind === 'guard' ? g.state === 'down' || !!g.gone || !F?.guards.includes(g) : s.kind === 'folk' ? f.here <= 0 || Math.abs(f.scale - s.put) > 1e-5 : s.kind === 'beast' ? !!w.fall || Math.abs(w.s - s.put) > 1e-5 : (o as Contact).hull <= 0;
       if (gone || s.t > last + 0.55) { if (s.kind === 'folk' && Math.abs(f.scale - s.put) < 1e-5) f.scale = s.was; if (s.kind === 'beast' && Math.abs(w.s - s.put) < 1e-5) w.s = s.was; lift(o); this.small.delete(o); continue; }
       if (s.t - dt < last && s.t >= last) this.sound.regrow();
@@ -222,13 +224,17 @@ export class Gifts {
   // ---- The seed
 
   private seed(W: Walker): boolean {
-    const h = this.h, on = W.on, up = on.up(W.pos, V()), dir = V(0, 0, -1).applyQuaternion(h.look).applyQuaternion(q0.copy(on.quat).invert()), p = V().copy(W.pos).addScaledVector(up, 1.5).addScaledVector(dir, 0.5), v = dir.clone().multiplyScalar(15).addScaledVector(up, 3.4).addScaledVector(W.vel, 0.4), lit = on.body?.lit ?? h.world.self, pip = this.hold(new Pip(h.world, lit));
-    let t = 0, grown = -1, big: SeedWorld | null = null, R = SEEDS; const mid = V(), turn = Quat(), orbits = new Map<object, number>(), F = this.fight(W), g = Math.max(3, Math.min(on.gravity, 14)); this.sound.air(500, 1800, 0.35, 0.12); this.sound.tone(300, 700, 0.2, 0.08);
-    const work: Work = { id: 'orchard', left: 99, step: (dt) => {
+    const h = this.h, on = W.on, up = on.up(W.pos, V()), dir = this.gaze.clone(), p = V().copy(W.pos).addScaledVector(up, 1.5).addScaledVector(dir, 0.5), lit = on.body?.lit ?? h.world.self, pip = this.hold(new Pip(h.world, lit)), F = this.fight(W), g = Math.max(3, Math.min(on.gravity, 14));
+    // Thrown at whoever is being looked at, or else at wherever the look lands.
+    const cam = this.eye, goal = V(), hits = [...this.guards(F).map((x) => on.toLocal(F.toWorld(x.pos, V()), V())), ...this.folk().filter((f) => f.scale >= GROWN && !f.rooted).map((f) => this.feet(f).clone())].map((q) => q.addScaledVector(up, 1)).map((q) => ({ q, d: q.distanceTo(cam), k: a.copy(q).sub(cam).normalize().dot(dir) })).filter((x) => x.d < 26 && x.k > 0.94).sort((x, y) => y.k - x.k)[0];
+    if (hits) goal.copy(hits.q); else { let r = cam.distanceTo(W.pos) + 2; const top = r + 18; for (; r < top; r += 0.4) { goal.copy(cam).addScaledVector(dir, r); if (on.height(goal) < on.floor(goal) + 0.2 || on.blocked(goal)) break; } }
+    const T = clamp(goal.distanceTo(p) / 17, 0.3, 1.4), v = goal.clone().sub(p).divideScalar(T).addScaledVector(up, (g * T) / 2);
+    let t = 0, grown = -1, big: SeedWorld | null = null, R = SEEDS; const mid = V(), turn = Quat(), orbits = new Map<object, number>(); this.sound.air(500, 1800, 0.35, 0.12); this.sound.tone(300, 700, 0.2, 0.08);
+    const work: Work = { id: 'orchard', left: SECS.seed, step: (dt) => {
       t += dt; if (on !== h.walker()?.on) return false;
       if (grown < 0) {
         const was = p.clone(); on.up(p, up); v.addScaledVector(up, -g * dt); p.addScaledVector(v, dt); const floor = on.floor(p), hit = on.height(p) < floor + 0.15 || on.blocked(p);
-        if (!hit && t < 1.6) return true;
+        if (!hit && t < T) return true;
         p.copy(was); on.up(p, up); const f = Math.max(on.floor(p), on.sea > -Infinity ? on.sea : -Infinity), room = on.ceiling(p) - f; R = Math.min(SEEDS, room * 0.24); mid.copy(p); if (f > -Infinity) on.setHeight(mid, Math.min(f + 5.4 * (R / SEEDS), f + room * 0.52));
         big = this.hold(new SeedWorld(h.world, lit, hash32(Math.round(this.time * 1000), 7))); turn.setFromUnitVectors(V(0, 1, 0), up); grown = 0; work.left = SECS.seed; this.sound.seed(); h.shake(0.4); this.noise(0); return true;
       }
@@ -245,17 +251,19 @@ export class Gifts {
   private pull(F: Firefight, on: Footing, mid: V3, R: number, orbits: Map<object, number>, t: number, dt: number) {
     const C = F.toLocal(this.out(on, mid), V()), down = smoothstep(SECS.seed - 1.6, SECS.seed - 0.2, t), arm = SMALL_ARM.well ?? SMALL_ARM.sidearm, wideR = R * 1.62, soon = smoothstep(0.3, 1.4, t);
     for (const x of F.near(C, 15)) {
-      const k = x.key as Partial<Folk> & { blown?: boolean }; if (x.dead || 'blown' in k || (k.scale !== undefined && 'here' in k && (k.scale < GROWN || k.rooted))) continue;
+      const k0 = x.key as Partial<Folk> & { blown?: boolean }; if (x.dead || 'blown' in k0 || (k0.scale !== undefined && 'here' in k0 && (k0.scale < GROWN || k0.rooted))) continue;
       let i = orbits.get(x.key); if (i === undefined) { if (orbits.size >= 9) continue; orbits.set(x.key, (i = orbits.size)); if (i < 2 && 'rank' in x.key) F.onLine(x.key as Guard, any(SPEECH.orbit)); }
       // A step further round the circle than they are, and in from wherever they have got to.
       const n = V(Math.sin(i * 2.1) * 0.42, 1, Math.cos(i * 2.1) * 0.42).normalize(), rel = a.copy(x.mid).sub(C), h = rel.dot(n); rel.addScaledVector(n, -h); if (rel.lengthSq() < 0.01) rel.set(1, 0, 0); const go = rel.normalize().clone().applyAxisAngle(n, 0.75).multiplyScalar(wideR + (i % 3) * 0.5).add(C); go.y -= down * (go.y - (F.arena.floor(go.x, C.y, go.z) ?? go.y - 2) - 0.8);
-      const to = go.clone().sub(x.mid), d = to.length(); x.blow({ damage: 0, dir: to.divideScalar(d || 1), at: go, punch: (26 + 16 * Math.min(1, d / 5)) * soon * (1 - 0.45 * down) * dt, how: 'pull', arm });
+      const to = go.clone().sub(x.mid).multiplyScalar(2.6).clampLength(0, down > 0 ? 3.2 : 6.5), k = damp(5.5 * soon, dt);
+      if ('rank' in x.key) F.waft(x.key as Guard, to, k); else if (k0.scale !== undefined && 'here' in k0) { const P = this.h.others.pile; P.falls.waft(x.key as Folk, P.patch.dir(V().copy(to).applyQuaternion(F.frame.quat).applyQuaternion(q0.copy(on.quat).invert()), V()), k); }
+      else x.blow({ damage: 0, dir: to.normalize(), at: go, punch: 30 * soon * dt, how: 'pull', arm });
     }
     for (const q of this.h.touch.loose.list) {
       const B = q.b; if (B.pos.distanceTo(mid) > 13) continue; const i = (hash32(q.b.shape ? Math.round(B.shape.mass * 100) : 1, orbits.size) % 7) * 0.5, n = V().copy(on.up(mid, b)), rel = a.copy(B.pos).sub(mid), y = rel.dot(n); rel.addScaledVector(n, -y); if (rel.lengthSq() < 0.01) rel.set(1, 0, 0.3); const go = rel.normalize().applyAxisAngle(n, 0.8).multiplyScalar(R * 1.9 + i * 0.3).add(mid).addScaledVector(n, Math.sin(i * 3) * 0.7); B.still = false; B.vel.lerp(go.sub(B.pos).multiplyScalar(3.4), damp(5 * soon, dt));
     }
     // Shots too, whoever fired them.
-    for (const o of F.bolts) { const rel = a.copy(o.pos).sub(C), d = rel.length(); if (d > 12 || d < 0.1) continue; const tan = b.copy(o.dir).addScaledVector(rel, -o.dir.dot(rel) / (d * d)); if (tan.lengthSq() < 1e-4) tan.set(-rel.z, 0, rel.x); tan.normalize().multiplyScalar(1).addScaledVector(rel, (wideR - d) * 0.12 / d); o.dir.lerp(tan.normalize(), damp(9, dt)).normalize(); o.speed = Math.max(14, o.speed * Math.exp(-dt * 1.4)); o.left = Math.max(o.left, 6); if (!('was_' in o)) { Object.assign(o, { was_: 1 }); o.turned = true; } }
+    for (const o of F.bolts) { const rel = a.copy(o.pos).sub(C), d = rel.length(); if (d > 12 || d < 0.1) continue; const tan = b.copy(o.dir).addScaledVector(rel, -o.dir.dot(rel) / (d * d)); if (tan.lengthSq() < 1e-4) tan.set(-rel.z, 0, rel.x); tan.normalize().multiplyScalar(1).addScaledVector(rel, (wideR - d) * 0.12 / d); o.dir.lerp(tan.normalize(), damp(9, dt)).normalize(); o.speed = Math.max(14, o.speed * Math.exp(-dt * 1.4)); o.left = Math.max(o.left, 6); if (!('was_' in o)) { Object.assign(o, { was_: 1 }); o.turned = true; o.damage *= 0.2; } }
   }
 
   // ---- The whistle
@@ -294,7 +302,7 @@ export class Gifts {
 
   /** Where falling that way would end, footing axes: `over` for a roof reached by way of its edge, `hang` for a wall with nothing to stand on. */
   private below(W: Walker): { to: V3; over: V3 | null; hang: boolean } | null {
-    const h = this.h, on = W.on, d = V(0, 0, -1).applyQuaternion(h.look).applyQuaternion(q0.copy(on.quat).invert()), p = on.toLocal(h.cam, V()), near = Math.max(1.2, p.distanceTo(W.pos)), sea = on.sea, room = (q: V3) => { const f = on.floor(q); return f > -Infinity && on.ceiling(q) - f > 1.9; };
+    const on = W.on, d = this.gaze.clone(), p = this.eye.clone(), near = Math.max(1.2, p.distanceTo(W.pos)), sea = on.sea, room = (q: V3) => { const f = on.floor(q); return f > -Infinity && on.ceiling(q) - f > 1.9; };
     const settle = (q: V3) => { const s = V().copy(q); if (!room(s)) return null; on.setHeight(s, Math.max(on.floor(s), sea)); on.collide(s, 0.42); if (!room(s)) return null; on.setHeight(s, Math.max(on.floor(s), sea)); return s; };
     const rock = on.cast?.(V().copy(p).addScaledVector(d, near), d, DROP) ?? Infinity, last = V();
     for (let t = near; t < DROP; t += 0.18 + t * 0.006) {

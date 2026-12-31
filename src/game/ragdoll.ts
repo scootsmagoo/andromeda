@@ -143,6 +143,8 @@ export class Ragdoll {
   }
   /** Slows whatever it is doing: thick air, or something holding it. */
   calm(k: number) { for (let c = 0; c < RAG * 3; c++) this.q[c]! += (this.p[c]! - this.q[c]!) * k; }
+  /** Carried along: all of it takes up `k` of the way to going at `to`, metres a second. */
+  steer(to: THREE.Vector3, k: number) { this.wake(); this.calm(k); for (let i = 0; i < RAG; i++) this.kick(i, to.x * k, to.y * k, to.z * k); }
   /** Freezes the shape it is in. */
   set(on: boolean) { this.stiff = on ? 1 : 0; this.hold = null; }
 

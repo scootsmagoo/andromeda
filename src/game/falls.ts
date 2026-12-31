@@ -137,6 +137,8 @@ export class Falls {
   }
   /** Drawn towards a point, or away from it if `a` is less than nothing. */
   tug(f: Folk, to: THREE.Vector3, k: number) { const R = this.drop(f); if (R) { this.begin(f).poise?.fold(true); R.wake(); R.draw(to, k, 1); R.calm(0.012); this.begin(f).out = Math.max(f.hit!.out, 3); } }
+  /** Carried along at `v` for as long as somebody goes on asking. */
+  waft(f: Folk, v: THREE.Vector3, k: number) { const R = this.drop(f), h = this.begin(f); if (R) { h.poise?.fold(true); R.relax(); h.float = Math.max(h.float, 0.15); h.out = Math.max(h.out, 2); R.steer(v, k); } }
   /** Off the ground for a while. */
   lift(f: Folk, secs: number) { const R = this.drop(f), h = this.begin(f); if (R) { h.poise?.fold(true); R.relax(); h.float = secs; h.out = Math.max(h.out, 3); R.wake(); } }
   /** Lets go of them. */

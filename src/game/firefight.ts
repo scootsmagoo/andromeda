@@ -970,6 +970,8 @@ export class Firefight {
     this.last = { at: b.at, dv: V().copy(b.dir).multiplyScalar(1), wide: 0.5, how: b.how }; this.fell(g, b.dir); this.last = null;
     this.onHit('body', true, g);
   }
+  /** Carried through the air at `v`, for as long as somebody goes on asking. It does not hurt. */
+  waft(g: Guard, v: V3, k: number) { if (g.state === 'down' || g.woe?.shards) return; const r = this.rags.get(g) ?? this.flop(g, 1.2, null), W = g.woe!; W.floor = Math.max(W.floor, 0.8); W.rise = 0; W.float = Math.max(W.float, 0.15); r.steer(v, k); }
   /** Off their feet. `floor` is how long before they think about getting up. */
   private flop(g: Guard, floor: number, by: { at: V3; dv: V3; wide: number } | null): Ragdoll {
     let rag = this.rags.get(g);

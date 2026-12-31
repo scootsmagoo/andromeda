@@ -60,13 +60,13 @@ export class SeedWorld extends Prop {
   constructor(world: World, lit: LitUniforms, seed: number) {
     super(world);
     const r = new Rng(seed), O = oct(r), tall = (d: V3) => { let h = 0; for (const o of O) h += Math.sin(d.dot(o.d) + o.p) * o.a; return h * 0.42; }, geo = this.keep(new THREE.SphereGeometry(1, 96, 64)), P = geo.getAttribute('position') as THREE.BufferAttribute, C = new Float32Array(P.count * 3), d = V();
-    const ground = (h: number, lat: number): [number, number, number] => (lat > 0.86 + h * 0.1 ? [0.86, 0.9, 0.95] : h < 0 ? [0.02 + 0.05 * Math.exp(h * 9), 0.13 + 0.3 * Math.exp(h * 9), 0.32 + 0.22 * Math.exp(h * 9)] : h < 0.035 ? [0.74, 0.62, 0.36] : h < 0.42 ? [0.13 + h * 0.25, 0.4 - h * 0.16, 0.07] : h < 0.62 ? [0.32, 0.27, 0.22] : [0.92, 0.94, 0.97]);
+    const ground = (h: number, lat: number): [number, number, number] => (lat > 0.86 + h * 0.1 ? [0.86, 0.9, 0.95] : h < 0 ? [0.03 + 0.07 * Math.exp(h * 9), 0.2 + 0.36 * Math.exp(h * 9), 0.46 + 0.2 * Math.exp(h * 9)] : h < 0.035 ? [0.74, 0.62, 0.36] : h < 0.42 ? [0.13 + h * 0.25, 0.4 - h * 0.16, 0.07] : h < 0.62 ? [0.32, 0.27, 0.22] : [0.92, 0.94, 0.97]);
     const lift = (h: number) => 1 + (h > 0 ? 0.03 + 0.17 * h * h + 0.03 * h : 0);
     for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const h = tall(d), c = ground(h, Math.abs(d.y) + 0.03 * Math.sin(d.x * 19) * Math.cos(d.z * 17)); C.set(c, i * 3); d.multiplyScalar(lift(h)); P.setXYZ(i, d.x, d.y, d.z); }
     geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.computeVertexNormals();
     // The seam, so that it does not show.
     const N = geo.getAttribute('normal') as THREE.BufferAttribute; for (let j = 0; j <= 64; j++) { const a = j * 97, b = a + 96; d.fromBufferAttribute(N, a).add(V().fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, d.x, d.y, d.z); N.setXYZ(b, d.x, d.y, d.z); }
-    this.ball.add(new THREE.Mesh(geo, this.keep(matt(lit, { vertexColors: true, roughness: 0.6 }))));
+    this.ball.add(new THREE.Mesh(geo, this.keep(matt(lit, { vertexColors: true, roughness: 0.6, emissive: 0x1a2c3c, emissiveIntensity: 0.55 }))));
     // Trees, one house, one light.
     const parts: THREE.BufferGeometry[] = [], put = (g: THREE.BufferGeometry, at: V3, s: number, turn = 0) => { const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V().copy(at).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), turn)); g.applyMatrix4(new THREE.Matrix4().compose(at, q, V(s, s, s))); parts.push(g); };
     let n = 0; for (let i = 0; i < 900 && n < 78; i++) { d.set(r.gauss(), r.gauss(), r.gauss()).normalize(); const h = tall(d); if (h < 0.07 || h > 0.44 || Math.abs(d.y) > 0.8) continue; n++; const at = V().copy(d).multiplyScalar(lift(h) - 0.004), s = r.range(0.035, 0.07); put(dye(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 5).translate(0, 0.3, 0), 0.2, 0.11, 0.05), at, s); put(dye(r.chance(0.6) ? new THREE.ConeGeometry(0.55, 1.7, 7).translate(0, 1.3, 0) : new THREE.IcosahedronGeometry(0.62, 1).translate(0, 1.15, 0), r.range(0.05, 0.12), r.range(0.24, 0.38), 0.06), at, s); }

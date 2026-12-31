@@ -72,8 +72,8 @@ export const CUTTLE = /* glsl */ `
     sGlow = hot * (vein * (0.05 + 2.1 * run) + fine * (0.02 + 0.3 * run)) * uNerveK * (1.0 - 0.75 * mood.y) * (1.0 + 1.5 * mood.x);
     sGlow += vec3(1.0, 0.05, 0.02) * mood.x * band * 0.5 * (1.0 - spot) + g * mood.z * (0.22 + 0.7 * band) * (1.0 - 0.6 * spot);
     // Just before a blow the light runs out to the end of it, and goes white.
-    float rush = smoothstep(0.35, 1.0, sin(s / (210.0 * big) - uT * 21.0)); sGlow += mix(vec3(1.0, 0.24, 0.08), vec3(1.0, 0.8, 0.6), lit) * lit * (0.25 + 1.9 * rush) * (0.4 + 0.6 * patchy);
-    sGlow += vec3(1.0, 0.75, 0.6) * mood.w * 1.2;
+    float rush = smoothstep(0.35, 1.0, sin(s / (210.0 * big) - uT * 21.0)); sGlow += mix(vec3(1.0, 0.24, 0.08), vec3(1.0, 0.8, 0.6), lit) * lit * (0.1 + 1.7 * rush) * (0.4 + 0.6 * patchy);
+    sGlow += vec3(1.0, 0.75, 0.6) * mood.w * (0.06 + 0.8 * band * (1.0 - spot) * patchy);
     float gw = (length(vNP) - uWave.x) / 1700.0; sGlow += glad(length(vNP) / 7000.0) * uWave.y * exp(-gw * gw) * 2.4;
     sBase = c * (0.72 + 0.5 * n2.r) * (0.85 + 0.3 * n3); sH = (n1.r * 9.0 + n2.r * 3.4 - spot * 2.4) * big + n3 * 0.5; sRough = 0.34 + 0.22 * n2.g + 0.12 * spot;
   }`;

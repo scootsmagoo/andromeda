@@ -112,13 +112,15 @@ class Tangle implements Wonder {
     if (!this.ask && this.pause <= 0 && this.far < 40e3 && !this.stolen && this.lurk < 0) {
       // Whoever is nearest to where the player is going to be: on this side of it, not too deep, and not on top of anybody.
       let best: Wreck | null = null, score = Infinity; d.copy(this.ship).normalize(); if (this.far > 17e3) e0.copy(d).multiplyScalar(16.5e3); else e0.copy(this.ship);
-      for (const w of n.plan.wrecks) { if (w.loose || w.gone || w.strand < 0 || w.lit > 0.9 || (w.kind !== 'freighter' && w.kind !== 'barge' && w.kind !== 'hauler') || w.s < 2 || w.s > 3.6) continue; const l = w.pos.distanceTo(e0), s = Math.abs(l - (this.saved ? 3800 : 1500)) + Math.max(0, 11e3 - w.pos.length()) * 2; if (s < score) { score = s; best = w; } }
+      for (const w of n.plan.wrecks) { if (w.loose || w.gone || w.strand < 0 || w.lit > 0.9 || (w.kind !== 'freighter' && w.kind !== 'barge' && w.kind !== 'hauler') || w.s < 2 || w.s > 3.6) continue; const l = w.pos.distanceTo(e0), s = Math.abs(l - (this.saved ? 3800 : 1500)) + Math.max(0, 11e3 - w.pos.length()) * 2; if (s < score && this.open(w)) { score = s; best = w; } }
       if (best) { let crew = 0; while (this.c.has(`cut${crew}`)) crew++; if (crew >= CREWS.length) return; best.lit = 0.89; best.s = Math.min(best.s, 3); n.wrecks.dirty = true; this.ask = { w: best, crew, knots: [], called: false }; const [hz, r] = SIZE[best.kind]; for (let i = 0; i < 3; i++) { const m = this.minds[CROWN + i]!; m.doing = 'hold'; m.t = 0; m.prey = best; m.arm.out = 1; const C = m.coil; C.axis.set(0, 0, 1).applyQuaternion(best.quat); C.at.copy(best.pos).addScaledVector(C.axis, (i - 1) * hz * best.s * 0.56); C.r = r * best.s * 1.25 + 34; C.joints = 23; C.pitch = 13; this.rootNear(m, best.pos, 2100 + i * 300, i); m.arm.coil = C; m.arm.pull = 9; m.arm.lay(); for (let k = 0; k < 70; k++) m.arm.step(0.03, k * 0.03); m.foe.hull = m.foe.hullMax = HULL.knot; m.foe.name = 'Something round the hull'; this.ask.knots.push({ mind: m, w: best }); } }
     }
     const q = this.ask; if (!q) return; if (!q.called && this.far < 33e3) { q.called = true; const C = CREWS[q.crew]!; this.c.shout(`${C.who}, ${C.ship}`, C.call); this.c.audio.blip(); }
     for (const k of q.knots) if (k.mind.doing === 'hold') { k.mind.arm.ease(dt, { anger: 0.25 }); if (Math.random() < dt * 0.4) k.mind.arm.phase += 0.3; }
     if (q.knots.every((k) => k.mind.doing !== 'hold')) this.freed(q.w, q.crew);
   }
+  /** Whether there is a side of it that can be seen and shot at from outside. */
+  private open(w: Wreck) { const r = SIZE[w.kind][1] * w.s + 150; a.copy(w.pos).normalize(); b.copy(w.pos).addScaledVector(a, r); return !this.n.solid || this.n.solids.ray(b.clone(), a.clone(), 1700) >= 1700; }
   /** Gives an arm somewhere to grow from: a strand near a place, `away` metres off. */
   private rootNear(m: Mind, p: V3, away: number, salt = 0) {
     let best = Infinity; const P = this.n.plan; for (const w of P.wrecks) if (w.strand >= 0 && !w.gone) { const l = w.pos.distanceTo(p), s = Math.abs(l - away) + ((w.seed * 977 + salt * 0.37) % 1) * 900; if (s < best) { best = s; m.arm.root.copy(P.strand(w.strand, w.u, this.n.lie, e0)); } }
@@ -224,8 +226,9 @@ class Tangle implements Wonder {
   /** An arm comes up behind the ship, stops, and taps it. */
   private lurking(dt: number) {
     const m = this.minds[CROWN + 3]!, A = m.arm, t0 = this.lurk; this.lurk += dt; const t = this.lurk; if (t0 === 0) { a.set(0, 0, 1).applyQuaternion(this.c.flight.quat).multiplyScalar(2400).add(this.ship); m.doing = 'hold'; this.rootNear(m, a, 300, 1); if (A.root.distanceTo(this.ship) > 3800) A.root.copy(a); A.dir.copy(this.ship).sub(A.root).normalize(); A.out = 0.03; A.coil = null; A.lay(); }
-    a.set(0, 0.12, 1).applyQuaternion(this.c.flight.quat); A.ease(dt, {}); A.out = Math.min(1, t / 3); A.pull = 14; A.snake = 0.6; A.coil = null; const off = t < 6 ? 420 : t < 8.4 ? lerp(420, 46, smoothstep(6, 7.4, t)) : 900; A.want.copy(this.ship).addScaledVector(a, off); if (A.root.distanceTo(this.ship) > 4100) A.root.lerp(this.ship, damp(0.6, dt));
-    if (t0 < 4 && t >= 4) this.c.shout(`${NEAR.who}, Second Opinion`, NEAR.line); if (t0 < 7.5 && t >= 7.5) { this.voice.tap(); this.c.shake(0.3); } if (t0 < 8.4 && t >= 8.4) this.voice.whip(0.4); if (t > 9.4) { m.doing = 'gone'; m.t = 0; this.lurk = -1; }
+    // Over the shoulder, along the wing, and a look at the nose.
+    const s = smoothstep(4.6, 8, t), away = t > 11 ? 700 : 0; a.set(lerp(210, 46, s) + away, lerp(90, 26, s) + away * 0.5, lerp(420, -48, s)).applyQuaternion(this.c.flight.quat); A.ease(dt, {}); A.out = Math.min(1, t / 3); A.pull = 14; A.snake = 0.5; A.coil = null; A.want.copy(this.ship).add(a); if (A.root.distanceTo(this.ship) > 4100) A.root.lerp(this.ship, damp(0.6, dt));
+    if (t0 < 4 && t >= 4) this.c.shout(`${NEAR.who}, Second Opinion`, NEAR.line); for (const k of [8.6, 9.3, 9.6]) if (t0 < k && t >= k) { this.voice.tap(); this.c.shake(0.3); } if (t0 < 11 && t >= 11) this.voice.whip(0.4); if (t > 12.2) { m.doing = 'gone'; m.t = 0; this.lurk = -1; }
   }
 
   // ------------------------------------------------------------ being hit, and being held
@@ -271,7 +274,7 @@ class Tangle implements Wonder {
   }
   /** The part of an arm that is nearest the sights is the part to aim at. */
   private spot(m: Mind, look: V3, from: number) {
-    let best = -2, at = from; for (let j = from; j < JOINTS - 1; j += 2) { m.arm.at(j, a).sub(this.ship); const l = Math.max(1, a.length()), k = a.dot(look) / l - l / 26e3; if (k > best) { best = k; at = j; } } m.arm.at(at, a); b.copy(m.foe.pos).sub(this.c.at); if (b.distanceToSquared(a) > 1500 ** 2) b.copy(a); else b.lerp(a, 0.25); m.foe.pos.copy(b).add(this.c.at); m.arm.velAt(at, m.foe.vel).clampLength(0, 900);
+    let best = -9, at = from; const held = m.doing === 'hold'; for (let j = from; j < JOINTS - 1; j += 2) { m.arm.at(j, a).sub(this.ship); const l = Math.max(1, a.length()); let k = a.dot(look) / l - l / 26e3; if (held && l < 4000 && this.n.ray(b.copy(this.ship), a.multiplyScalar(1 / l), l) < l - m.arm.thick - 40) k -= 3; if (k > best) { best = k; at = j; } } m.arm.at(at, a); b.copy(m.foe.pos).sub(this.c.at); if (b.distanceToSquared(a) > 1500 ** 2) b.copy(a); else b.lerp(a, 0.25); m.foe.pos.copy(b).add(this.c.at); m.arm.velAt(at, m.foe.vel).clampLength(0, 900);
   }
   foes() { return this.list; }
   struck(id: string, damage: number, at: V3, shot: Shot, mine: boolean) {
@@ -374,7 +377,9 @@ class Tangle implements Wonder {
   // ------------------------------------------------------------ what the game asks
 
   camera(pos: V3, quat: THREE.Quaternion): number | null {
-    const F = this.film, n = this.n; if (!F) { if (this.grip) { b.set(0, 0, 1).applyQuaternion(quat); pos.addScaledVector(b, 130).addScaledVector(d.set(0, 1, 0).applyQuaternion(quat), 45); return 66; } return null; }
+    const F = this.film, n = this.n; if (!F) { if (this.grip) { b.set(0, 0, 1).applyQuaternion(quat); pos.addScaledVector(b, 130).addScaledVector(d.set(0, 1, 0).applyQuaternion(quat), 45); return 66; }
+      // Never from inside an arm.
+      if (this.far < 24e3) for (const m of this.minds) { if (m.arm.out < 0.4) continue; e0.copy(pos).sub(this.c.at); const g = m.arm.gap(e0.x, e0.y, e0.z); if (g < 34) { m.arm.at(Math.round(m.arm.near), a); pos.addScaledVector(e0.sub(a).normalize(), 34 - g); } } return null; }
     if (F.kind === 'wake') { const k = smoothstep(0, 1.1, F.t) * smoothstep(F.secs, F.secs - 1, F.t); a.copy(n.at).add(this.c.at); lookQuat(b.copy(a).sub(pos).normalize(), d.set(0, 1, 0).applyQuaternion(quat), q0); quat.slerp(q0, k); return lerp(60, 34 - 4 * F.t / F.secs, k); }
     // From one side and above, going slowly round, far enough out for all of it.
     const t = F.t, kind = F.kind === 'kind', r = kind ? lerp(3400, 46e3, smoothstep(3.6, 11, t) ** 1.4) : lerp(5200, 9000, smoothstep(0, 5, t)) + 26e3 * smoothstep(6, 13, t), th = 0.5 + t * 0.045; b.copy(n.plan.face); d.set(-b.y, b.z, b.x).addScaledVector(b, -d.dot(b)).normalize(); a.crossVectors(b, d);

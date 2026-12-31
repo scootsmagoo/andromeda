@@ -58,7 +58,7 @@ export class Brood {
     const glow = s.kind === 'spitter' ? ([0.55, 1, 0.1] as Rgb) : s.kind === 'ram' ? ([1, 0.34, 0.06] as Rgb) : s.kind === 'mother' ? ([1, 0.4, 0.1] as Rgb) : r.chance(0.7) ? this.o.hue : this.o.hue2;
     const rig = new Rig(s.kind, size, [K.tint[0] * k * (1 + warm), K.tint[1] * k, K.tint[2] * k * (1 - warm)], glow, r.next() * 99), hp = K.hp * size * (1 + 0.22 * (this.o.tier - 1));
     const x: Beast = { id: s.id, kind: s.kind, rig, hp, max: hp, state: s.kind === 'hanger' && !awake ? 'lurk' : 'idle', t: r.next() * 3, trick: '', home: s.at.clone(), den: s.den, aware: 0, foe: null, seen: s.at.clone(), seenAt: -99, look: r.next() * 0.3, repath: 0, path: [], cool: r.range(0, 1), next: 0, done: false, chill: 0, burn: 0, char: 0, flash: 0, float: 0, stagger: 0, spin: V(), goal: s.at.clone(), side: r.chance(0.5) ? 1 : -1, wait: r.range(0, 3), phase: 0, leak: 0, alt: r.range(1.9, 3.1), picked: false, age: 0, stuck: 0, was: s.at.clone(), mark: null!, proxy: null! };
-    x.mark = { key: x, mid: V(), r: K.r * size, dead: false, blow: (w) => this.blow(x, w) };
+    x.mark = { key: x, mid: V(), r: K.r * size, dead: false, get foe() { return x.state !== 'lurk'; }, blow: (w) => this.blow(x, w) };
     x.proxy = { id: 9000 + this.all.length, state: 'fight', pos: V(), vel: rig.vel, face: V(0, 0, 1), look: { crouch: 0 } } as unknown as Guard;
     const up = s.up?.clone() ?? this.lair.normal(s.at.x, s.at.y, s.at.z, V()); if (!K.climbs && s.kind !== 'hanger') up.set(0, 1, 0);
     const g = this.lair.dist(s.at.x, s.at.y, s.at.z), w = r.next() * TAU, fwd = V(Math.cos(w), 0, Math.sin(w)); if (Math.abs(fwd.dot(up)) > 0.8) fwd.set(up.y, up.z, up.x);

@@ -94,7 +94,7 @@ export abstract class SeaPlace extends OpenPlace implements Swimmer {
 
 /** A thing with a skin that can be shot, given in patch metres, as weapons want it. */
 export function preyOf(o: { place: SeaPlace; dead(): boolean; ray(from: V3, dir: V3, max: number): { t: number; head: boolean } | null; near(p: V3): number; mid(): V3; r: number; blow(q: Blow, at: V3, head: boolean): void }): Quarry {
-  const key = {}, S = o.place.seat, target = (head: boolean): Target => ({ key, r: o.r, get dead() { return o.dead(); }, mid: S.global(o.mid().x, o.mid().y, o.mid().z, V()), blow: (q) => o.blow(q, S.local(q.at, V()), head) });
+  const key = {}, S = o.place.seat, target = (head: boolean): Target => ({ key, r: o.r, get dead() { return o.dead(); }, foe: true, mid: S.global(o.mid().x, o.mid().y, o.mid().z, V()), blow: (q) => o.blow(q, S.local(q.at, V()), head) });
   return {
     line: (from, dir, max) => { if (o.dead()) return null; const h = o.ray(S.local(from, V()), S.dirLocal(dir, V()), max); return h ? { d: h.t, head: h.head, t: target(h.head) } : null; },
     near: (at, r, out) => { if (!o.dead() && o.near(S.local(at, b)) < r) out.push(target(false)); },

@@ -25,6 +25,8 @@ export interface SaveData {
   invertY: boolean;
   /** On foot: camera over the shoulder instead of through the eyes. */
   third: boolean;
+  /** In the ship: from the seat instead of from behind. And at a helm: from the bridge instead of from outside, or null for whichever suits the ship. */
+  cockpit: boolean; bridge: boolean | null;
   /** The round map in the corner while in town. */
   minimap: boolean;
   /** Whether anybody bleeds. */
@@ -51,7 +53,7 @@ export interface SagaSave {
 export const freshSaga = (): SagaSave => ({ ch: 0, got: false, star: '', key: '', place: '', system: '', read: [], ending: null, over: false });
 const KEY = 'andromeda.save';
 
-const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], pins: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
+const fresh = (): SaveData => ({ v: 1, address: null, planet: -1, log: [], read: [], places: [], hints: [], pins: [], quality: 'medium', volume: 0.7, look: 1, invertY: false, third: true, cockpit: false, bridge: null, minimap: true, gore: true, motion: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), purse: freshPurse(), saga: freshSaga(), wrecks: {} });
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x), thing = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 /** The entries of a saved table that are still what they should be. */

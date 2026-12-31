@@ -22,7 +22,7 @@ const lead: Lead = { x: 0, z: 0, leg: 0, off: 0, left: 0, all: 0, turn: 0, tight
 
 /** Something the police fly. Planet axes. It keeps to the streets, and goes over nothing it could go round. */
 class Flyer implements Target {
-  readonly key: object = this; readonly r: number; dead = false;
+  readonly key: object = this; readonly r: number; dead = false; readonly foe = true;
   readonly mid = V(); readonly vel = V(); readonly face = V(); readonly up = V();
   hp: number; readonly full: number;
   /** Where its lamp points, and whether that is at somebody. */

@@ -46,7 +46,7 @@ export class Swarm {
     const one4 = (kit: Kit) => { const g = kit.build(), w = new Float32Array(kit.nv * 4); for (let i = 3; i < w.length; i += 4) w[i] = 0.985; g.setAttribute('aTorn', new THREE.BufferAttribute(w, 4)); return g; };
     this.mesh = new THREE.InstancedMesh(one4(k), o.mat, n); this.legs = new THREE.InstancedMesh(one4(l), o.mat, n * (o.sort === 'mite' ? 6 : 8));
     for (const q of [this.mesh, this.legs]) { q.frustumCulled = false; q.castShadow = true; q.receiveShadow = true; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.parent.add(q); }
-    this.targets = this.bugs.map((g, i) => { const mid = V(); return { key: g, r: 0.45, get dead() { return g.hp <= 0; }, mid, blow: (q: Blow) => this.hit(i, q) }; });
+    this.targets = this.bugs.map((g, i) => { const mid = V(); return { key: g, r: 0.45, get dead() { return g.hp <= 0; }, foe: true, mid, blow: (q: Blow) => this.hit(i, q) }; });
   }
   get left() { return this.bugs.filter((g) => g.hp > 0).length; }
   rouse() { if (this.told) return; this.told = true; this.awake = true; this.o.onWake?.(); for (const g of this.bugs) { g.up = true; g.next = 0.3 + g.seed; } }

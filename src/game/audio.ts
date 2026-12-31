@@ -1003,10 +1003,15 @@ export class Audio {
   /** A charge that is thinking about it. `k` 0 to 1. */
   fuse(near: number, k: number) { const t = this.now(); if (t !== null) this.tone('square', 900 + 700 * k, 900 + 700 * k, t, 0.002, 0.06, 0.07 * near ** 0.7, { cut: 3200, hall: 0.05 }); }
   /** A shot of yours went home. */
-  strike(down: boolean) {
+  strike(down: boolean, kind: 'shield' | 'body' | 'head' | 'wall' = 'body') {
     const t = this.now();
     if (t === null) return;
-    this.tone('sine', down ? 1320 : 2100, down ? 660 : 1900, t, 0.001, down ? 0.16 : 0.035, down ? 0.07 : 0.035);
+    const r = rand(0.97, 1.04);
+    if (down) { this.tone('sine', 1320, 660, t, 0.001, 0.16, 0.08); this.tone('sine', 190, 62, t, 0.001, 0.2, 0.2); this.tone('triangle', 1980, 1320, t + 0.045, 0.001, 0.14, 0.035); return; }
+    // Glass for a shield, a knock for a body, a bell for a head.
+    if (kind === 'shield') { this.tone('triangle', 3100 * r, 2300, t, 0.001, 0.05, 0.022); this.tone('sine', 1650 * r, 1250, t, 0.001, 0.06, 0.03); }
+    else if (kind === 'head') { this.tone('sine', 2640 * r, 2600, t, 0.001, 0.12, 0.05); this.tone('triangle', 3960 * r, 3900, t, 0.001, 0.06, 0.02); }
+    else { this.tone('sine', 2100 * r, 1900, t, 0.001, 0.035, 0.038); this.tone('sine', 420 * r, 180, t, 0.001, 0.05, 0.07); }
   }
   /** Working on a lock: quicker and higher the nearer it is. */
   lockTick(k: number) { const t = this.now(); if (t !== null) this.tone('square', 760 + 620 * k, 760 + 620 * k, t, 0.002, 0.03, 0.013 + 0.012 * k, { cut: 2600 }); }

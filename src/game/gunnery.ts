@@ -78,7 +78,7 @@ export class Gunnery {
   sight(time: number, foe: Foe | null, own: { pos: THREE.Vector3; quat: THREE.Quaternion } | null): SightView {
     const C = this.combat, v = this.view, st = this.deals.stats, f = this.deals.fitout, L = C.lock;
     v.cam = this.world.camera; v.eye = this.world.camPos; v.time = time;
-    v.nose = own ? nose.set(0, 0, -1).applyQuaternion(own.quat).multiplyScalar(4000).add(own.pos) : null;
+    v.nose = own ? nose.set(0, 0, -1).applyQuaternion(own.quat).multiplyScalar(C.focus).add(own.pos) : null;
     v.foe = foe ? { pos: foe.pos, radius: foe.radius, hostile: foe.hostile, css: C.tint(foe.side) } : null;
     v.lock = foe && !foe.adrift && (foe.hostile || L.k > 0 || L.state === 'locking' || C.held) ? L : null;
     v.lead = own && C.leads && foe && foe.pos.distanceTo(own.pos) < 5000 ? C.lead : null;

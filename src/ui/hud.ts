@@ -63,7 +63,8 @@ export class Hud {
   private foe = el('div', 'hud-foe', el('p', '', this.foeN, this.foeM), this.foeS, ...this.foeBars.map((b) => b.row), this.foeF);
   private flash = el('div', 'hud-flash');
   private wet = el('div', 'hud-wet');
-  private cross = el('div', 'hud-cross', el('i'), el('i'), el('i'), el('i'), el('s'));
+  private cross = el('div', 'hud-cross', el('i'), el('i'), el('i'), el('i'), el('s'), el('b'), el('u'));
+  private blows = Array.from({ length: 4 }, () => el('div', 'hud-blow'));
   private barkN = el('b');
   private barkT = el('span');
   private bark = el('div', 'hud-bark', this.barkN, this.barkT);
@@ -78,13 +79,14 @@ export class Hud {
   private stripL = el('ol');
   private strip = el('div', 'hud-strip', el('div', '', this.stripT, this.stripW), this.stripP, this.stripL);
   private stripKey = '';
+  private sighting = false;
   private marks = new Map<string, { root: HTMLElement; name: HTMLElement; sub: HTMLElement; label: HTMLElement; icon?: BlipKind }>();
   private layer = el('div');
   private bannerTimer = 0;
   private readTimer = 0;
 
   constructor(parent: HTMLElement) {
-    this.root.append(this.flash, this.wet, this.layer, this.sight.root, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
+    this.root.append(this.flash, this.wet, this.layer, this.sight.root, ...this.blows, this.cross, this.bark, this.gauges, this.foe, this.menuBox, this.strip, this.flight, el('div', 'hud-place', this.placeName, this.placeSub), this.purse, this.prompt, this.toasts, this.banner, this.stick, this.jet, this.readBox, this.hint, this.force);
     this.root.append(this.waitBox); parent.append(this.root);
   }
 
@@ -121,6 +123,8 @@ export class Hud {
     this.stick.style.display = mode === 'none' ? 'none' : '';
     this.stick.classList.toggle('foot', mode === 'foot');
     const r = Math.min(innerWidth, innerHeight) * 0.13;
+    // Near the middle it has nothing to say, and it would be saying it in front of the target.
+    this.stickDot.style.opacity = mode === 'ship' ? Math.min(1, Math.max(0, (Math.hypot(x, y) - 0.08) * 7)).toFixed(2) : '';
     this.stickDot.style.transform = `translate(${(x * r).toFixed(1)}px, ${(y * r).toFixed(1)}px)`;
   }
   setJet(f: number | null) {
@@ -193,14 +197,27 @@ export class Hud {
     this.flash.style.opacity = String(Math.min(1, hurt + ping * 0.35).toFixed(2));
     this.flash.classList.toggle('shield', hurt < ping * 0.35);
   }
-  /** Four ticks round the middle, `px` out from it, or null without a gun up. `hit` fades from 1 when a shot lands. */
-  setCross(c: { px: number; on: boolean; hit: number; head: boolean } | null) {
-    this.cross.style.display = c ? '' : 'none';
+  /**
+   * Four ticks round the middle, `px` out from it, or null without a gun up. Red over somebody a shot would go to, amber
+   * over anybody else who would mind. `hit` fades from 1 when a shot lands; what the cross looks like says on what.
+   */
+  setCross(c: { px: number; scoped: boolean; over: 'foe' | 'other' | null; hit: number; kind: 'shield' | 'body' | 'head' | 'wall'; down: boolean; foe: { shield: number; hull: number } | null } | null) {
+    const X = this.cross, S = X.style;
+    S.display = c ? '' : 'none';
+    this.sighting = !!c;
     if (!c) return;
-    this.cross.style.setProperty('--r', `${Math.max(3, Math.min(120, c.px)).toFixed(1)}px`);
-    this.cross.style.setProperty('--hit', c.hit.toFixed(2));
-    this.cross.classList.toggle('on', c.on);
-    this.cross.classList.toggle('head', c.head);
+    S.setProperty('--r', `${Math.max(3, Math.min(120, c.px)).toFixed(1)}px`);
+    S.setProperty('--hit', c.hit.toFixed(2));
+    S.setProperty('--s', c.foe ? c.foe.shield.toFixed(3) : '0'); S.setProperty('--h', c.foe ? c.foe.hull.toFixed(3) : '0');
+    X.className = `hud-cross${c.over === 'foe' ? ' on' : c.over ? ' mind' : ''}${c.scoped ? ' scoped' : ''}${c.down ? ' down' : ` ${c.kind}`}${c.foe ? ' foe' : ''}`;
+  }
+  /** Arcs round the middle on the side that the last few blows came from. */
+  setBlows(list: readonly { deg: number; k: number; shield: boolean }[]) {
+    this.blows.forEach((e, i) => {
+      const b = list[i];
+      if (!b) { if (e.style.opacity !== '0') e.style.opacity = '0'; return; }
+      e.style.opacity = Math.min(1, b.k * 1.5).toFixed(2); e.style.transform = `rotate(${b.deg.toFixed(1)}deg)`; e.classList.toggle('shield', b.shield);
+    });
   }
   /** Shouted by somebody nearby. */
   shout(name: string, text: string) {
@@ -334,6 +351,8 @@ export class Hud {
       }
       e.root.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       e.label.style.display = clash ? 'none' : '';
+      // With a weapon up, nothing written stands in the way of the crosshair.
+      e.root.classList.toggle('aside', this.sighting && m.kind !== 'foe' && Math.abs(py - innerHeight / 2) < 48 && px > innerWidth / 2 - 190 && px < innerWidth / 2 + 60);
       if (!clash) used.push([px, py]);
       setText(e.name, m.label);
       setText(e.sub, m.sub ?? fmtDist(d));

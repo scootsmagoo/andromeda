@@ -42,6 +42,8 @@ export class Walker {
   private eye = EYE;
   private squash = 0;
   private boom = 0.4;
+  /** Which shoulder the camera looks over, 1 the right; how far out it is; and how long the right one has been clear. */
+  private shoulder = 1; private aside = 0.5; private clear = 0;
   /** Backed against a wall: no room for a camera outside the head. */
   private squeezed = false;
   /** Whether the view is really from outside just now. */
@@ -371,23 +373,31 @@ export class Walker {
     const f = this.fwd.clone().applyAxisAngle(right, this.pitch);
     const eye = this.pos.clone().addScaledVector(up, this.eye + (this.third ? 0.12 : this.bob));
     if (this.third) {
-      // Swing the camera out behind until something is in the way.
-      const reach = 3.5 + Math.min(this.speed, 14) * 0.06 - this.ready * 1.1 - this.aiming * 0.9, out = V().copy(f).multiplyScalar(-1).addScaledVector(right, 0.17 + this.ready * 0.1 + this.aiming * 0.18).addScaledVector(up, 0.06).normalize(), q = V();
-      let free = reach;
-      const n = Math.ceil(reach / 0.3);
-      for (let i = 1; i <= n; i++) {
-        const r = (reach * i) / n;
-        if (!this.on.blocked(q.copy(eye).addScaledVector(out, r))) continue;
-        // Somewhere between that and the last one, and a hand's breadth short of it.
-        let lo = (reach * (i - 1)) / n, hi = r;
-        for (let k = 0; k < 3; k++) { const m = (lo + hi) / 2; if (this.on.blocked(q.copy(eye).addScaledVector(out, m))) hi = m; else lo = m; }
-        free = Math.max(0, lo - 0.14);
-        break;
-      }
+      // Out past a shoulder first, then back: that way there is still a view past the head with a wall a step behind.
+      const room = (dir: THREE.Vector3, far: number) => {
+        const n = Math.ceil(far / 0.3), q = c0;
+        for (let i = 1; i <= n; i++) {
+          if (!this.on.blocked(q.copy(eye).addScaledVector(dir, (far * i) / n))) continue;
+          // Somewhere between that and the last one, and a hand's breadth short of it.
+          let lo = (far * (i - 1)) / n, hi = (far * i) / n;
+          for (let k = 0; k < 3; k++) { const m = (lo + hi) / 2; if (this.on.blocked(q.copy(eye).addScaledVector(dir, m))) hi = m; else lo = m; }
+          return Math.max(0, lo - 0.14);
+        }
+        return far;
+      };
+      const wide = 0.56 + this.ready * 0.04 - this.aiming * 0.06, R = room(right, wide + 0.14), q = V();
+      // The right one, unless there is a wall there and none on the left. Back again once it has been clear for a while.
+      this.clear = R > wide * 0.75 ? this.clear + dt : 0;
+      if (this.shoulder > 0 ? R < wide * 0.5 && room(q.copy(right).negate(), wide + 0.14) > R + 0.15 : this.clear > 0.7) this.shoulder *= -1;
+      const L = this.shoulder > 0 ? R : room(q.copy(right).negate(), wide + 0.14), aside = Math.max(0, Math.min(wide, L - 0.02)) * this.shoulder;
+      this.aside = dt > 0 ? this.aside + (aside - this.aside) * damp(Math.abs(aside) < Math.abs(this.aside) && aside * this.aside >= 0 ? 24 : 9, dt) : aside;
+      eye.addScaledVector(right, this.aside);
+      const free = room(q.copy(f).multiplyScalar(-1).addScaledVector(up, 0.06).normalize(), 3.5 + Math.min(this.speed, 14) * 0.06 - this.ready * 1.05 - this.aiming * 0.95);
       this.boom = free < this.boom ? free : this.boom + (free - this.boom) * (dt > 0 ? damp(4, dt) : 1);
-      this.squeezed = this.boom < (this.squeezed ? 1.25 : 0.9);
-      if (!this.squeezed) {
-        eye.addScaledVector(out, this.boom);
+      const near = Math.abs(this.aside) > 0.4 ? 0.28 : 0.5; this.squeezed = this.boom < (this.squeezed ? near * 1.5 : near);
+      if (this.squeezed) eye.addScaledVector(right, -this.aside);
+      else {
+        eye.addScaledVector(q, this.boom);
         // Round a stem or a post rather than through it. Walls ask at the feet, so it lends them a pair.
         if (this.on.body) { const h = this.on.height(eye); this.on.setHeight(q.copy(eye), h - 1); c0.copy(q); this.on.collide(q, 0.24); q.sub(c0); const l = q.length(); if (l > 1e-3 && l < 0.5 && !this.on.blocked(c0.copy(eye).add(q))) eye.add(q); }
       }

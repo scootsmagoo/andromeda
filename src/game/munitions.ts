@@ -13,6 +13,10 @@ export interface Blow { damage: number; dir: V3; at: V3; /** Metres a second. */
 export interface Target {
   /** Has given up. Last on anything's list, but on it. */
   meek?: boolean;
+  /** Means harm, just now. The crosshair says so, and shots are helped on to it. */
+  foe?: boolean;
+  /** Alive, and no part of any fight. */
+  soul?: boolean;
   /** The same thing for the same somebody, always. */
   key: object;
   mid: V3; /** About how far they reach round `mid`. */ r: number;

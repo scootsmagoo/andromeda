@@ -43,6 +43,8 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .mark span { position: absolute; left: 14px; top: -10px; }
 .mark span small { display: block; font-size: 14px; color: var(--dim); }
 .mark.moon { opacity: 0.8; }
+.mark { transition: opacity 0.15s; }
+.mark.aside { opacity: 0.18 !important; }
 .mark.target { color: var(--gold); }
 .mark.target::before { width: 24px; height: 24px; left: -12px; top: -12px; border-width: 2px; }
 .mark.target span { left: 20px; font-weight: 600; }
@@ -184,8 +186,20 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-cross i:nth-of-type(3) { transform: translateX(calc(-4px - var(--r))) rotate(90deg); }
 .hud-cross i:nth-of-type(4) { transform: translateX(calc(4px + var(--r))) rotate(90deg); }
 .hud-cross.on { color: var(--red); }
-.hud-cross s { position: absolute; width: 22px; height: 22px; margin: -11px; opacity: var(--hit); background: linear-gradient(45deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #fff 47% 53%, transparent 53%); }
-.hud-cross.head s { background: linear-gradient(45deg, transparent 45%, var(--red) 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, var(--red) 45% 55%, transparent 55%); }
+.hud-cross.mind { color: #ffc766; }
+.hud-cross.scoped i { display: none; }
+/* Where a shot went: a white cross for a hit, blue brackets of it for a shield, red for a head, and bigger, thicker and ringed for the last one. It lands large and tightens. */
+.hud-cross s { --c: #fff; --w: 3%; position: absolute; width: 30px; height: 30px; margin: -15px; opacity: var(--hit); transform: scale(calc(0.8 + 0.45 * var(--hit))); background: linear-gradient(45deg, transparent calc(50% - var(--w)), var(--c) 0 calc(50% + var(--w)), transparent 0), linear-gradient(-45deg, transparent calc(50% - var(--w)), var(--c) 0 calc(50% + var(--w)), transparent 0); mask: radial-gradient(circle, transparent 5px, #000 6px); filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)); }
+.hud-cross.shield s { --c: var(--blue, #7fd0ff); mask: radial-gradient(circle, transparent 10px, #000 11px); }
+.hud-cross.head s { --c: #ffd24a; --w: 5%; }
+.hud-cross.down s { --c: var(--red); --w: 6%; width: 42px; height: 42px; margin: -21px; }
+.hud-cross b { position: absolute; width: 58px; height: 58px; margin: -29px; border: 2px solid var(--red); border-radius: 50%; opacity: 0; box-sizing: border-box; }
+.hud-cross.down b { opacity: calc(var(--hit) * 0.8); transform: scale(calc(1.5 - 0.8 * var(--hit))); }
+/* How they are doing: shield over hull, under the crosshair, for as long as anybody is in it. */
+.hud-cross u { position: absolute; top: 44px; left: -32px; width: 64px; height: 7px; opacity: 0; transition: opacity 0.12s; background: linear-gradient(90deg, #7fd0ff calc(var(--s) * 100%), rgb(0 0 0 / 0.45) 0) 0 0 / 100% 3px no-repeat, linear-gradient(90deg, #f3eee6 calc(var(--h) * 100%), rgb(0 0 0 / 0.45) 0) 0 100% / 100% 3px no-repeat; }
+.hud-cross.foe u { opacity: 0.95; }
+.hud-blow { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; opacity: 0; border-radius: 50%; background: radial-gradient(circle, transparent 132px, #ff4b36 136px 146px, transparent 150px); mask: conic-gradient(from -24deg, transparent, #000 14deg 34deg, transparent 48deg); pointer-events: none; }
+.hud-blow.shield { background: radial-gradient(circle, transparent 136px, #7fd0ff 139px 145px, transparent 149px); }
 .hud-bark { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); padding: 7px 14px; background: var(--panel); border-radius: 4px; font-size: 18px; opacity: 0; transition: opacity 0.25s; }
 .hud-bark.on { opacity: 1; }
 /* Clear of what somebody else is still saying. */
@@ -229,4 +243,4 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-wait::after { content: ''; display: block; height: 3px; margin-top: 12px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent) no-repeat 0 0 / 40% 100%, var(--faint); animation: wait 1.2s linear infinite; }
 @keyframes wait { from { background-position: -70% 0, 0 0; } to { background-position: 170% 0, 0 0; } }
 .hud.dark .hud-wait { display: block; }
-.hud.dark :is(.mark, .hud-prompt, .hud-hint, .hud-flight, .hud-stick, .hud-cross, .hud-gauges, .hud-strip, .mini, .compass) { visibility: hidden; }
+.hud.dark :is(.mark, .hud-prompt, .hud-hint, .hud-flight, .hud-stick, .hud-cross, .hud-blow, .hud-gauges, .hud-strip, .mini, .compass) { visibility: hidden; }

@@ -29,12 +29,21 @@ const FLARES = { most: 4, every: 11, gap: 0.6 };
 const TURRET = { damage: 6, rate: 1.6, range: 2300, speed: 1300 };
 /** Quiet seconds before the shield starts back, and how much of it returns each second. */
 const REST = 4, REGAIN = 0.1;
-/** Degrees off the nose within which the guns do the rest. */
-const HELP = 7.5, HELP_CALM = 2.2;
+/** Degrees off the nose within which the guns do the rest. Lightning and hornets look for themselves, and further. */
+const HELP = 7.5, HELP_CALM = 2.2, HELP_OWN: Partial<Record<ShotKind, number>> = { arc: 15, swarm: 28 };
+/** Radians a second a round bends to stay with a ship that was in the sights when it left. Too little to see, and enough that jinking is not a cure. */
+const BEND: Partial<Record<ShotKind, number>> = { pulse: 0.46, cannon: 0.46, flak: 0.46, gatling: 0.5, mortar: 0.55, well: 0.3 };
+/** Metres ahead at which the guns cross when there is nobody to cross them on. */
+export const CROSS = 1200;
+/** Seconds a target stays the target for having been shot at. */
+const LOYAL = 8;
 const SHOT_CSS: Record<ShotKind, string> = { pulse: '#8fe3ff', cannon: '#ffe2a6', beam: '#9dffcb', flak: '#ffd08a', missile: '#ffb27a', lance: '#a9d8ff', gatling: '#ffd36b', mortar: '#6dff8f', arc: '#b79bff', swarm: '#ffc08a', nova: '#9fe4ff', well: '#a274ff', mine: '#ff6d5a' };
 
-/** How much of a shot the pilot feels in the seat. */
+/** How much of a shot the pilot feels in the seat: a rattle, and a shove that only the view feels. */
 const KICK: Partial<Record<ShotKind, number>> = { cannon: 0.1, gatling: 0.09, mortar: 0.24, swarm: 0.3, mine: 0.14, well: 0.4, nova: 0.9 };
+const SHOVE: Partial<Record<ShotKind, number>> = { pulse: 0.16, cannon: 0.5, flak: 0.42, gatling: 0.13, mortar: 0.75, arc: 0.18, swarm: 0.7, mine: 0.3, well: 0.9, nova: 1 };
+/** A kill holds its breath: seconds of it, how slow it gets, and the least time between two. */
+const BREATH = { secs: 0.2, slow: 0.4, apart: 2.5 };
 
 /** The player's end of a fight: guns, shield, hull, and what happens when they run out. */
 export class Combat {
@@ -55,6 +64,13 @@ export class Combat {
   note: Note | null = null;
   /** A hit of the player's, fading: how much, whether a shield took it, and whether it was the last one. */
   hitK = 0; hitShield = false; hitLast = false;
+  /** How hard the guns are pushing the seat back, 0 to 1. */
+  recoil = 0;
+  /** Which way the last blow pushed, system axes, fading. */
+  readonly jolt = V();
+  /** Metres ahead at which the guns cross, eased, so that the cross on the display does not jump about. */
+  focus = CROSS;
+  private breath = 0; private breathed = -99; private real = 0;
   /** Where the last few blows came from, system axes, fading. */
   readonly blows: { dir: THREE.Vector3; t: number; shield: boolean }[] = [];
   /** Missiles on their way here, nearest first. */
@@ -75,6 +91,8 @@ export class Combat {
   private clock = 0;
   /** Ship last shot at on purpose, and when. */
   private meant = { id: '', at: -99 };
+  /** The one in the sights, if it was an enemy when last looked at. */
+  private hot: Foe | null = null;
   /** The lock was made on somebody who has done nothing. */
   onLock: (foe: Foe) => void = () => {};
   orbs: readonly { pos: THREE.Vector3; radius: number }[] = [];
@@ -127,8 +145,24 @@ export class Combat {
   /** One of the player's own shots went home. */
   landed(foe: Foe, damage: number, shield: boolean, last: boolean) {
     this.hitK = Math.min(1, Math.max(this.hitK * 0.7, 0.45 + damage / 60)); this.hitShield = shield; this.hitLast = last;
-    this.meant = { id: foe.id, at: this.clock };
-    if (last) this.audio.felled(); else this.audio.ping(shield, clamp(damage / 60, 0.1, 1));
+    this.mean(foe);
+    if (!last) { this.audio.ping(shield, clamp(damage / 60, 0.1, 1)); return; }
+    this.audio.felled();
+    if (foe.hull > 0) return;
+    // Something goes up at once, however long the rest of it takes to come apart.
+    if (foe.radius < 60) { this.ord.blast(foe.pos, foe.vel, foe.radius * 0.9, 0.8); this.breathe(); }
+  }
+  /** Whether the one in the sights has been shot at lately. */
+  private get busyWith() { return !!this.foe && this.foe.hull > 0 && this.meant.id === this.foe.id && this.clock - this.meant.at < LOYAL; }
+  /** This is who the shooting is about. A stray that finds somebody else does not change the subject. */
+  private mean(foe: Foe) { if (foe === this.foe || !this.busyWith) this.meant = { id: foe.id, at: this.clock }; }
+  private breathe() { if (this.real - this.breathed > BREATH.apart) { this.breathed = this.real; this.breath = BREATH.secs; } }
+  /** How fast the clock goes, 1 nearly always. Call once a frame with real seconds. The mouse is read as it comes, so nothing pressed is lost. */
+  tempo(dt: number, on: boolean): number {
+    this.real += dt;
+    if (this.breath <= 0) return 1;
+    this.breath = Math.max(0, this.breath - dt);
+    return on ? 1 - (1 - BREATH.slow) * Math.min(1, (this.breath / BREATH.secs) * 1.6) : 1;
   }
   get flareMost() { return FLARES.most + this.deals.fitout.fits.rack; }
   /** Shooting, being shot at, or about to. */
@@ -151,7 +185,7 @@ export class Combat {
     this.foe = null;
     this.held = false;
     this.threat = Infinity;
-    this.lock.clear(); this.drop();
+    this.lock.clear(); this.drop(); this.picker.clear(); this.meant.id = ''; this.hot = null; this.focus = CROSS; this.recoil = this.breath = 0; this.jolt.set(0, 0, 0);
     this.inbound = []; this.blows.length = 0; this.note = null;
   }
   /** Lets go of a half-made salvo. */
@@ -162,7 +196,9 @@ export class Combat {
   take(damage: number, at: THREE.Vector3, me: Body) {
     if (this.quiet > 6) this.warned = false;
     this.quiet = 0;
-    this.blows.unshift({ dir: V().copy(at).sub(me.pos).normalize(), t: 0, shield: this.shield > 0 }); this.blows.length = Math.min(this.blows.length, 5);
+    const from = V().copy(at).sub(me.pos).normalize();
+    this.jolt.addScaledVector(from, -clamp(damage / 14, 0.25, 1)).clampLength(0, 1);
+    this.blows.unshift({ dir: from, t: 0, shield: this.shield > 0 }); this.blows.length = Math.min(this.blows.length, 5);
     if (this.deals.cheats.god) { this.ord.shieldHit(me, at, clamp(damage / 14, 0.4, 1.4)); if (damage > 3) this.audio.hit(true); return; }
     const f = this.deals.fitout, max = this.deals.stats.hull;
     if (this.shield > 0) {
@@ -204,27 +240,34 @@ export class Combat {
   }
   private choose(foes: readonly Foe[], from: THREE.Vector3) {
     if (this.foe && (!foes.includes(this.foe) || this.foe.pos.distanceTo(from) > 30e3)) { this.foe = null; this.held = false; }
+    // Beaten, though still in the sky: on to the next one, if there is a next one. If not, it can be looked at for as long as they like.
+    if (this.foe && this.hot === this.foe && (!this.foe.hostile || this.foe.hull <= 0) && foes.some((o) => o !== this.foe && o.hostile && o.hull > 0 && o.pos.distanceTo(from) < 9000 + o.radius)) { this.foe = null; this.held = false; }
     const calm = this.threat > 9000;
     this.threat = Infinity;
     for (const o of foes) if (o.hostile) this.threat = Math.min(this.threat, o.pos.distanceTo(from) - o.radius);
     // Trouble turning up takes over from sightseeing.
     if (calm && this.threat < 9000 && this.foe && !this.foe.hostile && !(this.meant.id === this.foe.id && this.clock - this.meant.at < 25)) this.held = false;
-    let best: Foe | null = null, score = this.held && this.foe ? -1 : Infinity;
+    // Somebody being shot at is not swapped for whoever flies across in front.
+    const busy = !!this.foe?.hostile && this.busyWith;
+    let best: Foe | null = null, score = (this.held || busy) && this.foe ? -1 : Infinity;
     for (const o of foes) {
-      if (!o.hostile) continue;
+      if (!o.hostile || o.hull <= 0) continue;
       const d = a.copy(o.pos).sub(from).length();
       if (d > 30e3 + o.radius) continue;
-      const s = (nose.angleTo(a) + 0.15) * (d + 1500) * (o === this.foe ? 0.7 : 1);
+      const s = (nose.angleTo(a) + 0.15) * (d + 1500) * (o === this.foe ? 0.55 : 1);
       if (s < score) { score = s; best = o; }
     }
     if (best) this.foe = best;
     else if (this.foe && !this.held && !this.foe.hostile) this.foe = null;
+    this.hot = this.foe?.hostile ? this.foe : null;
   }
 
   /** Works on the lock, and makes the noise that goes with it. */
   private aimLock(dt: number, from: THREE.Vector3, on: boolean) {
-    const L = this.lock, foe = on ? this.foe : null, k = L.k, what = L.update(dt, from, nose, foe && !foe.adrift ? foe : null, this.orbs);
+    const L = this.lock, foe = on ? this.foe : null, k = L.k, of = L.of, what = L.update(dt, from, nose, foe && !foe.adrift ? foe : null, this.orbs);
     if (what === 'made') { this.audio.lockOn(); if (foe && !foe.hostile) this.onLock(foe); }
+    // A lock that ends because its ship did is not a lock lost.
+    else if (what === 'lost' && of !== foe) { /* Nothing to regret. */ }
     else if (what === 'lost') { this.audio.lockOff(); if (foe && foe.hull > 0) this.say('Lock lost', L.state === 'hidden' ? 'Something is blocking the view' : 'Keep the enemy in front', 'bad'); }
     else if (L.k > k && L.k < 1 && (this.tick -= dt) <= 0) { this.tick = 0.17 - 0.11 * L.k; this.audio.lockTick(L.k); }
     else if (L.k >= 1 && foe?.hostile && (this.tick -= dt) <= 0) { this.tick = 1.1; this.audio.lockHum(); }
@@ -271,14 +314,14 @@ export class Combat {
     this.watch(dt, 'player');
     if (s.flare && s.free && s.me) this.pop(s.craft, f, s.me);
     s.craft.damage = 1 - fit.hull;
-    this.leads = false;
+    this.leads = false; this.mine.copy(f.vel);
     const foe = this.foe, W = WEAPONS.find((w) => w.id === fit.weapon)!;
     if (foe && s.free) {
       if (W.speed && W.id !== 'swarm') leadPoint(f.pos, f.vel, foe.pos, foe.vel, W.speed, this.lead);
       else this.lead.copy(foe.pos);
       this.leads = true;
     }
-    this.sightUp(f, W, foe && s.free ? foe : null);
+    this.sightUp(dt, f, W, foe && s.free ? foe : null);
     const on = s.free && s.trigger;
     if (W.held) {
       // Filled while it is held, and let go all at once.
@@ -308,19 +351,23 @@ export class Combat {
     if (this.flares >= this.flareMost) this.flareT = 0; else if ((this.flareT += dt) >= FLARES.every) { this.flareT = 0; this.flares++; }
   }
   /** Whether the guns are on the mark. */
-  private sightUp(f: Flight, W: Weapon, foe: Foe | null) {
+  private sightUp(dt: number, f: Flight, W: Weapon, foe: Foe | null) {
     this.onIt = this.inReach = false;
+    const d = foe ? foe.pos.distanceTo(f.pos) : 0, off = foe ? nose.angleTo(a.copy(this.lead).sub(f.pos)) : 9;
+    // The guns cross where the target is, as long as it is anywhere near the front.
+    this.focus += ((foe && off < 0.6 ? clamp(d, 90, 4000) : CROSS) - this.focus) * (1 - Math.exp(-dt * 9));
     if (!foe || !W.range) return;
-    const d = foe.pos.distanceTo(f.pos);
-    this.inReach = d < W.range + foe.radius;
-    const off = nose.angleTo(a.copy(this.lead).sub(f.pos)) - Math.atan2(foe.radius * 0.6, d);
-    this.onIt = this.inReach && off < ((foe.hostile ? HELP : HELP_CALM) * Math.PI) / 180;
+    // It is the flight of the round that has to be in range, not the ship: those are different for somebody running away.
+    this.inReach = Math.max(d, a.length()) < W.range * (W.salvo ? 0.8 : 1) + foe.radius;
+    this.onIt = this.inReach && off - Math.atan2(foe.radius * 0.6, d) < ((foe.hostile ? HELP_OWN[W.id] ?? HELP : HELP_CALM) * Math.PI) / 180 && !between(f.pos, this.lead, this.orbs);
   }
   private settle(dt: number) {
     this.hitK *= Math.exp(-dt * (this.hitLast ? 2.2 : 6));
     for (const b of this.blows) b.t += dt;
     while (this.blows.length && this.blows[this.blows.length - 1]!.t > 1.3) this.blows.pop();
     if (this.note && (this.note.t += dt) > this.note.stay) this.note = null;
+    this.recoil *= Math.exp(-dt * 13); if (this.recoil < 1e-3) this.recoil = 0;
+    this.jolt.multiplyScalar(Math.exp(-dt * 9));
     this.hurt *= Math.exp(-dt * 2.2);
     this.ping *= Math.exp(-dt * 5);
     this.shake *= Math.exp(-dt * 3.4);
@@ -347,8 +394,10 @@ export class Combat {
       this.next += gap;
       this.energy -= cost;
       this.idle = 0;
-      const gun = this.gun++ % all, at = this.mount(craft, f, gun), dir = this.along(at, f, W), base = { by: 'player', side: -2, kind: W.id, vel: f.vel.clone(), damage: W.damage * punch * worth, range: W.range, speed: W.speed, css: SHOT_CSS[W.id], splash: W.splash, fair: (o: Body) => this.foes.some((c) => c.id === o.id && c.hostile) };
+      const gun = this.gun++ % all, at = this.mount(craft, f, gun), dir = this.along(at, f, W), base = { by: 'player', side: -2, kind: W.id, vel: f.vel.clone(), damage: W.damage * punch * worth, range: W.range, speed: W.speed, css: SHOT_CSS[W.id], turn: this.onIt ? BEND[W.id] : undefined, splash: W.splash, fair: (o: Body) => this.foes.some((c) => c.id === o.id && c.hostile) };
       this.shake = Math.max(this.shake, KICK[W.id] ?? 0);
+      this.recoil = Math.min(1, Math.max(this.recoil, (SHOVE[W.id] ?? 0) * (0.6 + 0.4 * Math.min(1, punch))));
+      if (this.onIt && this.foe) this.mean(this.foe);
       if (W.single || W.loose || W.splash || W.id === 'arc') {
         this.audio.shot(W.id, 1, true);
         if (W.id === 'mine') this.ord.fire({ ...base, pos: V().set(0, 0, craft.radius * 0.9).applyQuaternion(f.quat).add(f.pos), dir: V().set(0, 0, 1).applyQuaternion(f.quat) });
@@ -365,7 +414,7 @@ export class Combat {
         }
         continue;
       }
-      this.ord.fire({ by: 'player', side: -2, kind: W.id, pos: at, vel: f.vel.clone(), dir, damage: W.damage * punch, range: W.range, speed: W.speed, css: SHOT_CSS[W.id], gun, target: this.foe,
+      this.ord.fire({ by: 'player', side: -2, kind: W.id, pos: at, vel: f.vel.clone(), dir, damage: W.damage * punch, range: W.range, speed: W.speed, css: SHOT_CSS[W.id], turn: this.onIt ? BEND[W.id] : undefined, gun, target: this.foe,
         aim: W.id === 'beam' ? (pos, dir) => { pos.copy(craft.guns[gun]!).applyQuaternion(f.quat).add(f.pos); dir.copy(this.along(pos, f, W)); return true; } : undefined });
       this.audio.shot(W.id, 1, true);
     }
@@ -378,18 +427,15 @@ export class Combat {
     return out.angleTo(c) < 0.12 ? c.normalize().clone() : null;
   }
   private mine = V();
-  /** Straight ahead, unless there is somebody close enough to straight ahead. */
+  /** To where the nose line and the target are level, so that guns out on the wings meet there; or at the lead, whenever the sights say so. One rule for both, or the sights would be lying. */
   private along(from: THREE.Vector3, f: Flight, W: { speed: number; range: number }): THREE.Vector3 {
-    const out = V().set(0, 0, -1).applyQuaternion(f.quat), foe = this.foe, m = this.duck(from, out, (this.mine.copy(f.vel), W));
+    const out = V().set(0, 0, -1).applyQuaternion(f.quat), foe = this.foe, m = this.duck(from, out, W);
     if (m) return m;
-    if (!foe) return out;
-    c.copy(foe.pos).sub(from);
-    const d = c.length();
-    if (d > W.range * 1.3 + foe.radius) return out;
-    if (W.speed) leadPoint(from, f.vel, foe.pos, foe.vel, W.speed, c).sub(from);
-    const off = out.angleTo(c), room = Math.atan2(foe.radius * 0.6, d);
-    if (off < room) return out;
-    return off - room < ((foe.hostile ? HELP : HELP_CALM) * Math.PI) / 180 ? c.normalize().clone() : out;
+    // On something big, the part being pointed at is the part that gets it.
+    const d = foe ? foe.pos.distanceTo(f.pos) : 0, big = !!foe && foe.radius > 40 && out.angleTo(a.copy(this.lead).sub(f.pos)) < Math.atan2(foe.radius * 0.6, d);
+    if (!foe || !this.onIt || big) return out.multiplyScalar(this.focus).add(f.pos).sub(from).normalize();
+    if (W.speed) leadPoint(from, f.vel, foe.pos, foe.vel, W.speed, c).sub(from); else c.copy(foe.pos).sub(from);
+    return c.normalize().clone();
   }
   /** A tap sends one. Held, it goes on marking whoever is in front, and lets them all go together. */
   private salvo(dt: number, craft: PlayerCraft, f: Flight, punch: number, down: boolean, free: boolean) {
@@ -435,11 +481,11 @@ export class Combat {
     const homing = !!foe && (marked || (foe === this.lock.of && this.lock.on));
     fit.missiles--;
     this.reload = 0.45;
-    if (foe) this.meant = { id: foe.id, at: this.clock };
+    if (foe) this.mean(foe);
     const side = fit.missiles % 2 ? 1 : -1, at = V().set(side * craft.radius * 0.25, -craft.radius * 0.1, -craft.radius * 0.3).applyQuaternion(f.quat).add(f.pos), fan = marked ? 0.2 + 0.2 * Math.random() : 0.12;
     this.ord.fire({ by: 'player', side: -2, kind: 'missile', pos: at, vel: f.vel.clone(), dir: homing ? V().set(side * fan, marked ? (Math.random() - 0.3) * 0.4 : -0.03, -1).normalize().applyQuaternion(f.quat) : V().set(0, 0, -1).applyQuaternion(f.quat), damage: MISSILE.damage * punch, range: MISSILE.range * 1.2, speed: MISSILE.speed, target: homing ? foe : null, locked: homing, turn: MISSILE.turn, css: SHOT_CSS.missile });
     this.audio.shot('missile', 1, true);
-    this.shake = Math.max(this.shake, 0.16);
+    this.shake = Math.max(this.shake, 0.16); this.recoil = Math.max(this.recoil, 0.55);
     if (!homing) this.say('No lock, so the missile flies straight', !foe ? 'Press T to select a ship' : this.lock.state === 'far' ? 'Too far to lock. Get within 9 km' : this.lock.state === 'hidden' ? 'Something is blocking the view' : 'Keep the enemy in front until it says locked', 'bad');
     else if (!marked) this.say('Missile fired', '', 'plain', 1.1);
   }

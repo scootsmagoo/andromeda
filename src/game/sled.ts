@@ -118,7 +118,7 @@ export class Sled implements Layer, Mount, Diver {
   }
   hurt(n: number) { if (!this.on) return false; this.hull -= n; if (n > 0.5 && this.busy <= 0) { this.busy = 0.6; this.c.audio.rap('metal', 0.8, 2); } return true; }
   private sight = V(); private gaze = V(0, 0, -1); private eye = V(); private back = V();
-  view() { this.inside = !this.inside; }
+  view(out = this.inside) { this.inside = !out; return out; }
   fov() { return 64 + 9 * saturate((this.speed - SLED.pace) / 8); }
   camera(pos: V3, quat: THREE.Quaternion, on: Footing, dt: number) {
     const up = a.copy(this.pos).normalize().clone(), f = V(0, 0, -1).applyQuaternion(this.quat);

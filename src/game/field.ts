@@ -349,7 +349,7 @@ export class Field {
   /** The same target, spoken of in the arena's axes. */
   private turned(t: Target, A: GroundArena): Target {
     const at = V();
-    return { key: t.key, r: t.r, get dead() { return t.dead; }, meek: t.meek, get mid() { return A.inTo(t.mid, at); }, blow: (b: Blow) => t.blow({ ...b, dir: A.outDir(b.dir, V()), at: A.outTo(b.at, V()) }) };
+    return { key: t.key, r: t.r, get dead() { return t.dead; }, meek: t.meek, foe: t.foe, soul: t.soul, get mid() { return A.inTo(t.mid, at); }, blow: (b: Blow) => t.blow({ ...b, dir: A.outDir(b.dir, V()), at: A.outTo(b.at, V()) }) };
   }
   /** Anywhere on this list can be flown to. System space. */
   spots(): Mark[] { const b = this.body; return b ? [...this.near.slice(0, 8), ...this.others()].filter((s) => this.has(s, 'seen')).map((s) => this.on.mark(b, s)) : []; }

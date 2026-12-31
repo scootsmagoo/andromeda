@@ -331,7 +331,7 @@ export class Rover implements Layer, Mount {
     const kind = turns > 0.8 ? 'roll' : far > 40 ? 'far' : 'air'; c.say(remark(kind, this.said++), `${t.toFixed(1)} s, ${Math.round(far)} m${turns > 0.8 ? `, ${Math.round(turns)} over` : ''}${record ? '. Your best yet' : ''}`);
   }
 
-  view() { this.cab = !this.cab; }
+  view(out = this.cab) { this.cab = !out; return out; }
   fov() { return this.wide; }
   camera(pos: V3, quat: THREE.Quaternion, on: Footing, dt: number) {
     const S = this.sim, up = S.up(V()), v = this.speed, fwd = S.X(2, V()).negate(), rush = S.rushing ? 1 : 0, fast = saturate(v / 34); this.jolt *= Math.exp(-dt * 5);

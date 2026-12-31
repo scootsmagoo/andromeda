@@ -95,13 +95,17 @@ export class Gunsight {
     const c = this.c, u = this.u, k = this.tight, hot = s.onIt, css = hot ? RED : INK, r = (15 - 5 * k) * u, l = (7 + 2 * k) * u;
     c.globalAlpha = s.foe && !s.inReach ? 0.5 : 1;
     this.line(css, 1.7 + 0.5 * k, () => { for (let i = 0; i < 4; i++) { const x = Math.cos((i / 4) * TAU), y = Math.sin((i / 4) * TAU); c.moveTo(X + x * r, Y + y * r); c.lineTo(X + x * (r + l), Y + y * (r + l)); } });
-    this.solid(css, () => c.arc(X, Y, 1.7 * u, 0, TAU));
+    // The dot steps aside once it is on them: by then it is only in front of the thing being looked at.
+    c.globalAlpha *= 1 - k; if (k < 0.95) this.solid(css, () => c.arc(X, Y, 1.7 * u, 0, TAU));
     c.globalAlpha = 1;
     const h = s.hit;
     if (h.k > 0.04) {
-      const a = (h.last ? 13 : 7) * u + (h.last ? (1 - h.k) * 16 : (1 - h.k) * 5) * u, b = a + (h.last ? 15 : 8.5) * u;
+      const a = (h.last ? 15 : 12) * u + (h.last ? (1 - h.k) * 16 : (1 - h.k) * 5) * u, b = a + (h.last ? 16 : 10) * u;
       c.globalAlpha = Math.min(1, h.k * 1.5);
-      this.line(h.last ? RED : h.shield ? BLUE : '#fff', h.last ? 3.2 : 2.2, () => { for (let i = 0; i < 4; i++) { const w = ((i + 0.5) / 4) * TAU, x = Math.cos(w), y = Math.sin(w); c.moveTo(X + x * a, Y + y * a); c.lineTo(X + x * b, Y + y * b); } });
+      // A shield gives a broken circle, hull a cross, and the last of it a big cross with a ring going out.
+      if (h.last) this.line(GOLD, 0.6 + 2.6 * h.k, () => c.arc(X, Y, (24 + (1 - h.k) * 70) * u, 0, TAU));
+      if (h.shield && !h.last) this.line(BLUE, 2.6, () => { for (let i = 0; i < 4; i++) { const w = ((i + 0.5) / 4) * TAU, r = b; c.moveTo(X + Math.cos(w - 0.36) * r, Y + Math.sin(w - 0.36) * r); c.arc(X, Y, r, w - 0.36, w + 0.36); } });
+      else this.line(h.last ? RED : '#fff', h.last ? 3.4 : 2.6, () => { for (let i = 0; i < 4; i++) { const w = ((i + 0.5) / 4) * TAU, x = Math.cos(w), y = Math.sin(w); c.moveTo(X + x * a, Y + y * a); c.lineTo(X + x * b, Y + y * b); } });
       c.globalAlpha = 1;
     }
   }
@@ -143,7 +147,7 @@ export class Gunsight {
       c.globalAlpha = s.inReach ? 1 : 0.4;
       if (d > R + r) { c.setLineDash([3 * u, 5 * u]); this.line(css, 1, () => { c.moveTo(p.x + ((q0.x - p.x) / d) * R, p.y + ((q0.y - p.y) / d) * R); c.lineTo(q0.x - ((q0.x - p.x) / d) * r, q0.y - ((q0.y - p.y) / d) * r); }); c.setLineDash([]); }
       this.line(css, 1.7 + 1.5 * on, () => c.arc(q0.x, q0.y, r + 2 * on * u, 0, TAU));
-      this.solid(css, () => c.arc(q0.x, q0.y, (1.8 + 2.4 * on) * u, 0, TAU));
+      if (on < 0.95) { c.globalAlpha *= 1 - on; this.solid(css, () => c.arc(q0.x, q0.y, 1.8 * u, 0, TAU)); }
       c.globalAlpha = 1;
     }
   }

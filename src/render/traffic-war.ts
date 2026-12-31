@@ -16,6 +16,8 @@ import { CRIPPLED, GRACE, Prizes } from './traffic-prize';
 export const TOUGH: Record<ShipClass, readonly [hull: number, shield: number]> = {
   shuttle: [70, 40], courier: [120, 80], interceptor: [105, 75], gunship: [520, 420], freighter: [480, 240], hauler: [700, 280], barge: [820, 180], capital: [12_000, 8_000],
 };
+/** Pirates are built for being shot at by somebody whose guns go where they are pointed. */
+const STOUT = 1.4;
 /** Quiet seconds before a shield starts to come back, and the share of it that returns each second. */
 export const QUIET = 7, REGAIN = 0.05;
 
@@ -201,7 +203,7 @@ export class War {
     f.rack = s.cls === 'gunship' ? 99 : big(s) ? 0 : K.missiles;
     f.missile = 5 + Math.random() * 9;
     if (s.side !== PIRATES || big(s) || s.quiet < 90) return;
-    s.hull = s.hullMax = Math.round(TOUGH[s.cls][0] * K.tough); s.shield = s.shieldMax = Math.round(TOUGH[s.cls][1] * K.tough);
+    s.hull = s.hullMax = Math.round(TOUGH[s.cls][0] * K.tough * STOUT); s.shield = s.shieldMax = Math.round(TOUGH[s.cls][1] * K.tough * STOUT);
   }
 
   /** The nearest thing worth shooting at, with a preference for one's own size. */

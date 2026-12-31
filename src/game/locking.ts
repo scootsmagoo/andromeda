@@ -67,26 +67,34 @@ export class Lock {
 
 /** One of the ships T could pick. */
 export interface Choice extends Body { hostile: boolean }
-/** Goes round the ships in view: the one being looked at first, then the next nearest the middle, until all have had a turn. */
+/** Radians from the middle inside which there is no doubt who is meant, and how far a look has to move before the round starts again. */
+const PLAIN = 0.035, MOVED = 0.14;
+/**
+ * Goes round the ships in view: the one being looked at first, then the next nearest the middle, until all have
+ * had a turn. With enemies about it goes round the enemies, and a trader has to be looked straight at.
+ */
 export class Picker {
   private seen: string[] = [];
   private last = -99;
+  private look = new THREE.Vector3();
+  clear() { this.seen.length = 0; this.last = -99; }
   /** `now` in seconds. Null when there is nobody worth picking. `prefer` is the one already in brackets. */
   next<T extends Choice>(list: readonly T[], from: THREE.Vector3, look: THREE.Vector3, current: T | null, now: number, prefer: Body | null = null): T | null {
-    // After a pause it starts again from wherever the player is looking.
-    if (now - this.last > 5) this.seen.length = 0;
-    this.last = now;
+    // After a pause, or a look somewhere else, it starts again from wherever the player is looking.
+    if (now - this.last > 5 || look.angleTo(this.look) > MOVED) this.seen.length = 0;
+    this.last = now; this.look.copy(look);
     if (current && !this.seen.includes(current.id)) this.seen.push(current.id);
     const all = list.map((o) => {
-      const d = a.copy(o.pos).sub(from).length();
-      return { o, d, off: look.angleTo(a) - Math.min(0.4, o.radius / Math.max(d, 1)) - (o.hostile ? 0.08 : 0) - (o === prefer ? 0.2 : 0) };
-    }).filter((x) => x.d < 26e3);
-    let set = all.filter((x) => x.off < 0.34).sort((p, q) => p.off - q.off);
+      const d = a.copy(o.pos).sub(from).length(), raw = look.angleTo(a) - Math.min(0.4, o.radius / Math.max(d, 1)), plain = raw < PLAIN;
+      return { o, d, plain, off: raw - (plain ? 1 : (o.hostile ? 0.08 : 0) + (o === prefer ? 0.2 : 0)) };
+    }).filter((x) => x.d < 26e3), war = all.some((x) => x.o.hostile && x.d < 9000);
+    let set = all.filter((x) => x.off < 0.34 && (!war || x.o.hostile || x.plain)).sort((p, q) => p.off - q.off);
     // Nobody in front: then whoever means harm, nearest first.
     if (!set.some((x) => x.o !== current)) set = all.filter((x) => x.o.hostile).sort((p, q) => p.d - q.d);
     let hit = set.find((x) => !this.seen.includes(x.o.id));
     if (!hit) { this.seen = current ? [current.id] : []; hit = set.find((x) => x.o !== current); }
-    if (!hit) return null;
+    // The only one there is stays picked, rather than T going off to find a planet.
+    if (!hit) return war && current?.hostile && all.some((x) => x.o === current) ? current : null;
     this.seen.push(hit.o.id);
     return hit.o;
   }

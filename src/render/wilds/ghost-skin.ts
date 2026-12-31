@@ -93,6 +93,8 @@ const EMIT = /* glsl */ `
 {
   vec3 vp = -vViewPosition, E = bulb(uCoreV, uCoreE, vp, normal) + bulb(uFireV, uFireE, vp, normal); float d2 = dot(vp, vp);
   E += vec3(1.0, 0.94, 0.84) * uHead * (0.1 + 0.9 * max(dot(normal, -normalize(vp)), 0.0)) / (1.0 + d2 / 6400.0) * (0.35 + 0.65 * smoothstep(0.72, 0.94, -normalize(vp).z));
+  // A little light from nowhere, inside, so that the size of the place can be seen.
+  E += vec3(0.32, 0.72, 0.56) * vIn * uLife * (0.6 + 0.4 * normal.y);
   #ifndef SMALL
   float s = uSweep.x - vLP.z, edge = exp(-s * s / 9000.0), wash = exp(-s * s / 150000.0); E += vec3(0.2, 1.0, 0.5) * (wash * 2.6 + edge * 5.0) * uSweep.y * (1.0 - vIn) * (0.35 + 0.65 * abs(dot(normal, normalize(vp))));
   // Floodlights along her sides, shining up and down the plates from the gun deck, and what comes off the galleries. Not all of them still work.

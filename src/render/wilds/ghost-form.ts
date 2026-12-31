@@ -105,11 +105,11 @@ export class Form {
     for (const s of [-1, 1]) for (let i = 0; i < STRAKES.length; i++) {
       const rows = STRAKES[i]!.n, n = facing(s, i);
       for (let j = 0; j < rows; j++) for (let z = BOW + 4; z < STERN - 20;) {
-        const l = Math.min(r.range(56, 150) * (i > 2 ? 1.4 : 1) / this.lean, STERN - z), z1 = z + l - 3, mid = (z + z1) / 2, g = ruin(mid, s, i), ghost = haunted(mid, s, i), p0 = skin(mid, s, i, (j + 0.5) / rows, 0);
+        const l = Math.min(75 * r.weighted([[1, 3], [2, 3], [3, 2], [4, i > 2 ? 2 : 0.6]] as const) / this.lean, STERN - z), z1 = z + l - 2, mid = (z + z1) / 2, g = ruin(mid, s, i), ghost = haunted(mid, s, i), p0 = skin(mid, s, i, (j + 0.5) / rows, 0);
         const cuts = z < TRENCH.z0 && z1 > TRENCH.z0 || z < TRENCH.z1 && z1 > TRENCH.z1 || z < BREAK && z1 > BREAK + 40; z += l;
         if (gap(p0, s) || cuts && i === 0 || BAYS.some((b) => b.s === s && Math.abs(mid - b.z) < BAY.hz + 40 && Math.abs(p0[1] - b.y) < BAY.hy + 20)) continue;
         const lost = r.next() < g; if (lost && !ghost) continue;
-        const k = lost ? this.phantom : this.main, from = k.nv, t0 = j / rows + 0.012, t1 = (j + 1) / rows - 0.012, h = r.weighted([[4, 5], [8, 3], [13, 2], [21, 0.7]] as const), burnt = r.chance(0.1 + g * 0.6), tone = r.range(0.82, 1.14) * (burnt ? 0.42 : 1), col: Rgb = r.chance(0.05) ? RUST : r.chance(0.035) ? BONE : IRON;
+        const k = lost ? this.phantom : this.main, from = k.nv, t0 = j / rows + 0.007, t1 = (j + 1) / rows - 0.007, h = r.weighted([[4, 7], [7, 3], [13, 1], [21, 0.5]] as const), burnt = r.chance(0.02 + g * 0.6), tone = r.range(0.93, 1.06) * (burnt ? 0.42 : 1), col: Rgb = r.chance(0.025) ? RUST : r.chance(0.02) ? BONE : IRON;
         k.mat([col[0] * tone, col[1] * tone, col[2] * tone], S.armour, r.next() * 97); const lo = g > 0.3 && r.chance(0.4) ? r.range(-14, 0) : 0;
         slab(k, skin(z - l, s, i, t0, -6 + lo), skin(z1, s, i, t0, -6), skin(z1, s, i, t1, -6), skin(z - l, s, i, t1, -6 + lo), n, 6 + h, 5); this.split(k, from, mid);
         if (!lost && r.next() < 0.5 * this.lean && l > 60) this.bolted(z - l, z1, s, i, t0, t1, h, n);

@@ -132,10 +132,10 @@ export class Beast {
   readonly long: number; flap = 0;
   private data = new Float32Array(NODES * 3 * 4); private tex = new THREE.DataTexture(this.data, NODES, 3, THREE.RGBAFormat, THREE.FloatType);
   readonly u: Record<string, THREE.IUniform>; private bin: { dispose(): void }[] = [this.tex];
-  constructor(world: World, lit: LitUniforms, f: { body: THREE.BufferGeometry; eyes: THREE.BufferGeometry }, readonly size = 1, readonly fat = 1) {
+  constructor(world: World, lit: LitUniforms, f: { body: THREE.BufferGeometry; eyes: THREE.BufferGeometry } | null, readonly size = 1, readonly fat = 1) {
     this.long = LONG * size; this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter;
     this.u = { uSpine: { value: this.tex }, uForm: { value: new THREE.Vector4(size, fat, this.long, 0) }, uMove: { value: new THREE.Vector4() }, uLume: { value: new THREE.Vector4() }, uDetail: { value: world.tex.detail }, uGazeR: { value: this.gaze[0] }, uGazeL: { value: this.gaze[1] }, uLook: { value: new THREE.Vector4() } };
-    const body = share(f.body), eyes = share(f.eyes), skin = skinMat(lit, this.u), ball = eyeMat(lit, this.u);
+    if (!f) return; const body = share(f.body), eyes = share(f.eyes), skin = skinMat(lit, this.u), ball = eyeMat(lit, this.u);
     for (const [g, m] of [[body, skin], [eyes, ball]] as const) { const q = new THREE.Mesh(g, m); q.frustumCulled = false; this.group.add(q); this.bin.push(g, m); }
   }
   /** Lays the spine along a line of places, tail pulled after the nose. `lean` rolls it over, radians. */

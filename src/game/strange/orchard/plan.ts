@@ -39,7 +39,7 @@ export const SPOT = {
   door: v(0.2, 0.74, 0.72), gardener: v(-0.3, 0.92, 0.36), table: v(-0.44, 0.86, 0.2), goat: v(0.7, 0.4, 0.2),
   island: v(-0.62, 0.62, 0.48), key: v(0, 0.55, 0.835), house: v(0.05, 0.44, 0.9), sphinx: v(-0.5, 0.62, 0.6), pyramid: v(-0.12, 0.72, 0.68), twig: v(-0.86, 0.5, 0.2),
   catcher: v(-0.6, 0.66, 0.45), beacon: v(-0.2, 0.62, 0.76), climber: v(-0.5, 0.3, 0.81), mayor: v(0.1, 0.55, 0.83),
-  hole: v(-0.2, 0.42, 0.885).normalize(), stump: v(0.12, 0.93, 0.35), pip: v(0.1, 0.6, 0.8), seedbed: v(-0.12, 0.88, 0.46),
+  hole: v(-0.2, 0.42, 0.885).normalize(), stump: v(0.12, 0.93, 0.35), pip: v(-0.42, 0.8, 0.43), seedbed: v(-0.12, 0.88, 0.46),
 } as const;
 export const HOLE = 0.3, RING = { r0: 17.4, w: 2.2, t: 0.32, tilt: v(0.42, 0.88, 0.22).normalize() } as const, SHELL = 1.6;
 /** How the sea stands: feet deeper than this swim. */

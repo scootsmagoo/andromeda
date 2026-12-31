@@ -87,7 +87,7 @@ export function blades(lit: LitUniforms, s: Shared, o: Own): THREE.MeshStandardM
       vec3 gu = normalize(iA.xyz) * uIn, ge = normalize(cross(gu, vec3(0.31, 0.2, 0.93))), gn = cross(gu, ge); float ga = iB.w * 6.2832, gh = abs(iA.w) * uGrow, gy = position.y, flower = step(iA.w, 0.0);
       vec3 gx = ge * cos(ga) + gn * sin(ga), gz = cross(gx, gu); float gust = sin(uT * 1.6 + dot(iA.xyz, vec3(0.7, 0.4, 0.9))) * 0.5 + 0.5, bend = (0.25 + 0.5 * fract(iB.w * 7.0) + 0.35 * gust) * gy * gy;
       vec3 away = iA.xyz - uFeet; float near = 1.0 - smoothstep(0.25, 0.85, length(away)); away -= gu * dot(away, gu);
-      float wide = mix(0.042, 0.012, flower) * (1.0 - gy * gy * 0.9) + flower * smoothstep(0.86, 0.9, gy) * 0.055;
+      float wide = mix(0.034, 0.012, flower) * (1.0 - gy * gy * 0.9) + flower * smoothstep(0.86, 0.9, gy) * 0.055;
       transformed = iA.xyz + gx * position.x * wide * (0.7 + gh) + gz * bend * gh * mix(1.0, 0.35, flower) + gu * gy * gh * (1.0 - 0.3 * bend) * (1.0 - 0.55 * near) + away * near * gy * 0.9;
       vH = gy; vG = mix(iB.rgb, flower > 0.5 && gy < 0.85 ? vec3(0.1, 0.2, 0.04) : iB.rgb, flower); vQ = (modelMatrix * vec4(transformed, 1.0)).xyz - uWC;`,
     fragPars: `${DAY}\nvarying vec3 vG; varying float vH; uniform float uRipe, uIn; uniform vec3 uRipeC; uniform vec4 uHaze;`,

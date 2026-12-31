@@ -93,7 +93,7 @@ export class Orchard extends RealmBase {
   }
   private lawnSeed: Float32Array | null = null;
   private sow(id: WorldId | 'within'): Generator<void, Float32Array> {
-    if (id === 'within') return Lawn.sow(this.within.Ri, within, 9000, (u, h, r) => (u.angleTo(SPOT.hole) > HOLE + 0.1 && u.angleTo(DESK) > 0.09 && h < 0.5 ? [0.14 + 0.2 * r.next(), mixRgb([0.12, 0.16, 0.2], [0.3, 0.42, 0.42], r.next())] : null), 4, -1);
+    if (id === 'within') return Lawn.sow(this.within.Ri, within, 34000, (u, h, r) => (u.angleTo(SPOT.hole) > HOLE + 0.1 && u.angleTo(DESK) > 0.09 && h < 0.5 ? (r.chance(0.09) ? [-(0.25 + 0.3 * r.next()), r.pick([[0.35, 0.75, 1], [1, 0.5, 0.85], [0.95, 0.85, 0.55]] as Rgb[])] : [0.16 + 0.3 * r.next(), mixRgb([0.07, 0.15, 0.17], [0.27, 0.42, 0.33], r.next())]) : null), 4, -1);
     const p = this.places[id], D = dressOf(id, this.nature); return Lawn.sow(p.def.R, p.ball.ground, id === 'desert' ? 15000 : (D.blades ?? 0), (u, h, r) => (id === 'desert' ? afterRain(u, r) : (D.grass?.(u, h, r) ?? null)), hash32(3, WORLDS.indexOf(p.def)));
   }
   /** The boughs overhead, from close enough to see the bark. */
@@ -114,14 +114,15 @@ export class Orchard extends RealmBase {
   private star(c: Clay, p: V3, up: V3, r: number, i: number) { const col = BLOOMS[i % 5]!; flower(c, p, up.clone().normalize(), r, col, 6); this.glows.add(p.clone(), r * 4.6, col, 1.1, 1); this.lamps.push({ p: p.clone(), r: 48, c: [col[0] * 46, col[1] * 46, col[2] * 46] }); }
   /** Inside the hollow one. */
   private *hollowIn(): Generator<void, void> {
-    const P = this.places.hollow, o = this.inOwn = own(-1, [0, 0, 0], 0), m = this.keep(solid(this.world.self, this.s, o)), g = yield* globe(this.within.Ri, 40, within, (u, h) => [mixRgb(mixRgb([0.1, 0.09, 0.15], [0.12, 0.17, 0.12], clamp(0.5 + h, 0, 1)), [0.5, 0.36, 0.7], smoothstep(HOLE + 0.2, HOLE, u.angleTo(SPOT.hole))), 5], (u) => u.angleTo(SPOT.hole) < HOLE + 0.02, true); this.den.push(this.mesh(g, m, P.group)); yield;
+    const P = this.places.hollow, o = this.inOwn = own(-1, [0, 0, 0], 0), m = this.keep(solid(this.world.self, this.s, o)), g = yield* globe(this.within.Ri, 40, within, (u, h) => [mixRgb(mixRgb([0.14, 0.08, 0.24], [0.07, 0.17, 0.13], clamp(0.5 + 1.6 * h, 0, 1)), [0.5, 0.36, 0.7], smoothstep(HOLE + 0.2, HOLE, u.angleTo(SPOT.hole))), 5], (u) => u.angleTo(SPOT.hole) < HOLE + 0.02, true); this.den.push(this.mesh(g, m, P.group)); yield;
     const c = new Clay(), B = { def: P.def, solids: this.within.solids } as unknown as Ball; inside(new Put(c, B, new Rng(88), true)); // The rim, which has a thickness.
     const H = SPOT.hole, n = 64, m2 = 11; { const c = new Clay(), at = 0, u = v(), q = v(), P2 = P.ball; c.mat('stone', [0.5, 0.36, 0.7]);
       for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, G = P2.ground(off(H, HOLE + 0.1, a)), lump = 0.12 * Math.sin(a * 7) + 0.09 * Math.sin(a * 13 + 1), prof: [number, number][] = [[HOLE + 0.12, this.within.Ri + 0.5], [HOLE + 0.03, this.within.Ri - 0.75], [HOLE - 0.035, this.within.Ri - 0.4], [HOLE - 0.045, P.def.R - SHELL * 0.6], [HOLE - 0.05, P.def.R - 0.5], [HOLE - 0.045, P.def.R + G - 0.1], [HOLE - 0.02 + lump * 0.02, P.def.R + G + 0.26 + lump], [HOLE + 0.015, P.def.R + G + 0.32 + lump], [HOLE + 0.05, P.def.R + G + 0.14 + lump * 0.6], [HOLE + 0.085, P.def.R + G - 0.05], [HOLE + 0.13, P.def.R + G - 0.6]];
         prof.forEach(([e, R], j) => { u.copy(off(H, e, a)).multiplyScalar(R); const f = prof[Math.min(m2 - 1, j + 1)]!, g0 = prof[Math.max(0, j - 1)]!, de = (f[0] - g0[0]) * P.def.R, dR = f[1] - g0[1]; q.copy(off(H, e + 0.01, a)).sub(off(H, e, a)).normalize(); const nx = off(H, e, a).multiplyScalar(de).addScaledVector(q, -dR).normalize(); c.vert(u.x, u.y, u.z, nx.x, nx.y, nx.z); }); }
       for (let i = 0; i < n; i++) for (let j = 0; j < m2 - 1; j++) { const k = at + i * m2 + j; c.i.push(k, k + 1, k + m2, k + m2, k + 1, k + m2 + 1); } this.mesh(c.build(), P.mat, P.group); }
     // A little sun of its own, in a cage.
-    c.mat('glow', [1, 0.72, 0.4], 9); c.ball(0, 0, 0, 0.55, 14); c.mat('gloss', [0.55, 0.38, 0.14], 0.2); for (let i = 0; i < 5; i++) c.at(0, 0, 0, () => c.lathe([[0.86, -0.03], [0.9, 0], [0.86, 0.03], [0.84, 0], [0.86, -0.03]], 28), i * 0.7, i * 0.63); this.den.push(this.mesh(c.build(), m, P.group)); this.glows.add(P.ball.c, 6, [1, 0.7, 0.4], 1.4); this.lamps.push({ p: P.ball.c.clone(), r: 60, c: [170, 118, 68], on: () => (this.pull.cur === this.within ? 1 : 0.5) }, { p: P.ball.c.clone().add(DESK.clone().multiplyScalar(-1).multiplyScalar(-this.within.Ri + 1.4)), r: 8, c: [9, 5.6, 2.6] });
+    c.mat('glow', [1, 0.72, 0.4], 9); c.ball(0, 0, 0, 0.55, 14); c.mat('gloss', [0.55, 0.38, 0.14], 0.2); for (let i = 0; i < 5; i++) c.at(0, 0, 0, () => c.lathe([[0.86, -0.03], [0.9, 0], [0.86, 0.03], [0.84, 0], [0.86, -0.03]], 28), i * 0.7, i * 0.63); this.den.push(this.mesh(c.build(), m, P.group)); this.glows.add(P.ball.c, 6, [1, 0.7, 0.4], 1.4); { // What it remembers, going about.
+      const r = new Rng(64); for (let i = 0; i < 90; i++) { const y = 2 * r.next() - 1, a = r.next() * TAU, q = Math.sqrt(1 - y * y), R = r.range(6, this.within.Ri - 1.6); this.glows.add(v(Math.cos(a) * q, y, Math.sin(a) * q).multiplyScalar(R).add(P.ball.c), r.range(0.22, 0.6), BLOOMS[r.int(0, 4)]!, 1.6, 1); } } this.lamps.push({ p: P.ball.c.clone(), r: 60, c: [170, 118, 68], on: () => (this.pull.cur === this.within ? 1 : 0.5) }, { p: P.ball.c.clone().add(DESK.clone().multiplyScalar(-1).multiplyScalar(-this.within.Ri + 1.4)), r: 8, c: [9, 5.6, 2.6] });
   }
   private inOwn!: Own; private den: THREE.Mesh[] = [];
   private extras() {
@@ -287,7 +288,8 @@ export class Orchard extends RealmBase {
   sights(feet: V3): Sight[] { return this.built ? this.tale.sights(feet) : []; }
   prompts(): [string, string][] { return this.built ? this.tale.prompts() : []; }
   goal() { return this.built ? this.tale.goal() : null; }
-  get quarry(): Quarry | undefined { return this.worm ?? undefined; }
+  /** Only the worm can be hit. Everybody can hear. */
+  readonly quarry: Quarry = { line: (a, b, m) => (this.built && this.worm ? this.worm.line(a, b, m) : null), near: (a, r, o) => { if (this.built) this.worm?.near(a, r, o); }, noise: () => { if (this.built) this.tale.bang(); } };
   override dispose() { this.work.return(); this.hum.dispose(); this.crowd?.dispose(); this.airs.dispose(); this.puffs.dispose(); this.glows.dispose(); this.rain.dispose(); this.drip.dispose(); this.lawn.dispose(); for (const p of Object.values(this.places)) for (const g of p.geos) g.dispose(); super.dispose(); }
 }
 const LAMP: Rgb = [1, 0.66, 0.28];

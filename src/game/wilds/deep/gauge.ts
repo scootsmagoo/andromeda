@@ -1,7 +1,7 @@
 import { el } from '../../../ui/dom';
 
 const set = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
-const CSS = `.hud-deep{position:absolute;right:26px;top:47%;height:min(40vh,320px);transform:translateY(-50%);display:flex;flex-direction:row-reverse;gap:14px;opacity:0;transition:opacity .5s;pointer-events:none;color:#fff3e2;text-shadow:0 0 8px rgba(0,0,0,.75)}
+const CSS = `.hud-deep{position:absolute;right:26px;top:54%;height:min(40vh,320px);transform:translateY(-50%);display:flex;flex-direction:row-reverse;gap:14px;opacity:0;transition:opacity .5s;pointer-events:none;color:#fff3e2;text-shadow:0 0 8px rgba(0,0,0,.75)}
 .hud-deep.on{opacity:1}.hud-deep>div{position:relative;width:16px;height:100%;border-right:1px solid rgba(255,243,226,.8);background:repeating-linear-gradient(to bottom,rgba(255,243,226,.6) 0 1px,transparent 1px 8.3333%) right/8px 100% no-repeat}
 .hud-deep s{position:absolute;right:0;bottom:0;width:7px;background:linear-gradient(to bottom,rgba(255,110,70,.25),rgba(255,70,40,.75))}
 .hud-deep u{position:absolute;right:-4px;width:22px;height:0;border-top:2px solid #ff8a5c}.hud-deep i{position:absolute;right:-6px;top:0;width:20px;height:4px;margin-top:-2px;border-radius:2px;background:currentColor;box-shadow:0 0 9px rgba(0,0,0,.9);will-change:transform}

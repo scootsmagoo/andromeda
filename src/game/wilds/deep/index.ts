@@ -11,7 +11,7 @@ import type { Foe } from '../../combat';
 import type { Flight, FlightInput } from '../../flight';
 import type { Shot } from '../../../render/ordnance';
 import type { WildCtx, Wonder } from '../kit';
-import { Beads, Rocks } from './beads';
+import { Beads, PER, Rocks } from './beads';
 import { Gauge } from './gauge';
 import { BED, CABLE_END, JET, TOWN_Y, bellPlaces, deepPlan, layerAt, rated, tiring, type DeepPlan } from './plan';
 import { Site } from './site';
@@ -141,7 +141,7 @@ export class Deep implements Wonder {
   }
   /** Lets all the helium go at once, which sends the ship up like a cork. Nobody is lost, and it costs a cell. */
   private blow() {
-    this.past = 0; this.tired = 0; this.beads.held = Math.max(0, Math.floor(this.beads.held) - 12); this.keep(); this.voice.blow(); this.story.drop(); const at = this.alt < -36e3 ? V(CABLE_END[0] + 2500, -26e3, CABLE_END[2]) : V(1800, TOWN_Y + 500, 1800);
+    this.past = 0; this.tired = 0; this.beads.held = Math.max(0, Math.floor(this.beads.held) - PER); this.keep(); this.voice.blow(); this.story.drop(); const at = this.alt < -36e3 ? V(CABLE_END[0] + 2500, -26e3, CABLE_END[2]) : V(1800, TOWN_Y + 500, 1800);
     this.c.put(this.world(at), this.world(V(0, at.y, 0)), 120, true); if (this.c.combat.shield < 40) this.c.combat.shield = 40; this.c.say('The ship blew its helium and floated up', 'That cost one hull cell. Fill it again and have another go.');
   }
   keep() { this.c.setBest('beads', this.beads.held); }

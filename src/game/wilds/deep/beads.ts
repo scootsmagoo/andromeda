@@ -4,13 +4,13 @@ import { HULL, JET, beadStrings, jetAt, jetWay, type P3 } from './plan';
 
 type V3 = THREE.Vector3;
 /** Beads in one full cell. */
-export const PER = 12;
+export const PER = 10;
 /** Metres from the middle of a bead that will do. They are not large, and nobody is here to thread needles. */
-const REACH = 85;
+const REACH = 170;
 /** Least distance from a place to the last frame's flight. */
 const miss = (p: P3, a: V3, b: V3) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, L = x * x + y * y + z * z, t = L > 1e-6 ? Math.min(1, Math.max(0, ((p[0] - a.x) * x + (p[1] - a.y) * y + (p[2] - a.z) * z) / L)) : 0; return Math.hypot(p[0] - a.x - x * t, p[1] - a.y - y * t, p[2] - a.z - z * t); };
 
-/** Helium, a bubble at a time. Twelve fill a cell, a cell is worth seven kilometres, and what does not fit can be sold. */
+/** Helium, a bubble at a time. Ten fill a cell, a cell is worth seven kilometres, and what does not fit can be sold. */
 export class Beads {
   private all: { p: P3; s: number; back: number }[] = []; private run = 0; private last = -9; private was = new THREE.Vector3(); private have = false;
   constructor(seed: number, /** How many are aboard. */ public held: number) { beadStrings(seed).forEach((l, s) => l.forEach((p) => this.all.push({ p, s, back: 0 }))); }
@@ -22,7 +22,7 @@ export class Beads {
     for (const b of this.all) {
       if (b.back > 0) { b.back -= dt; continue; } const dx = b.p[0] - me.x, dy = b.p[1] - me.y, dz = b.p[2] - me.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 49e6) continue;
       if (d2 < 9e6 && miss(b.p, this.was, me) < REACH) { b.back = 240; this.run = t - this.last < 3.5 ? this.run + 1 : 0; this.last = t; const c = Math.floor(this.held / PER); this.held++; this.onTake(this.run, Math.floor(this.held / PER) > c && this.held <= HULL.cells * PER); continue; }
-      const k = 1.5 * kx; glows.dot(b.p[0], b.p[1] + 9 * Math.sin(t * 1.3 + b.p[0]), b.p[2], 58, hue[0]! * k, hue[1]! * k, hue[2]! * k, 1);
+      const k = 1.5 * kx; glows.dot(b.p[0], b.p[1] + 9 * Math.sin(t * 1.3 + b.p[0]), b.p[2], 76, hue[0]! * k, hue[1]! * k, hue[2]! * k, 1);
     }
     this.was.copy(me);
   }

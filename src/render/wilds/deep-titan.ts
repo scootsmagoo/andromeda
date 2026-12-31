@@ -56,7 +56,7 @@ export class Titan {
       bend: `float u = clamp((p.z + ${HALF.toFixed(1)}) / ${LONG.toFixed(1)}, 0.0, 1.5), f = aSway.x; p.y += sin(uBeat - u * 4.6) * (26.0 + 190.0 * u * u) * uSwim; p.x += sin(uBeat * 0.5 - u * 3.0) * 120.0 * u * u * uSwim;
         if (f > 0.0) { float w = uBeat * 1.7 - u * 26.0; p.y += (sin(w) * 78.0 * f + 60.0 * f * f) * (0.35 + 0.65 * uSwim); n = normalize(n + vec3(0.0, 0.0, cos(w) * 0.9 * f)); } if (aSway.y > 9.0) vLit *= 0.35 + 1.3 * pow(0.5 + 0.5 * sin(uBeat * 1.3 - aSway.y * 26.0), 3.0);`,
       paint: `{ vec3 q = vM / 210.0; float a = textureLod(uVol, q, 0.0).r, b1 = textureLod(uVol, q * 3.7, 0.0).g, e = textureLod(uVol, q * 0.45 + 0.2, 0.0).b; col *= 0.5 + 0.55 * a + 0.5 * b1; wet = 0.35;
-          float line = abs(e - 0.5) * 22.0, thin = abs(textureLod(uVol, q * 0.9 + 0.7, 0.0).b - 0.5) * 34.0, top = smoothstep(-0.2, 0.5, n.y), run = 0.5 + 0.5 * sin(vM.z * 0.006 + uTime * 1.1);
+          float line = abs(e - 0.5) * 34.0, thin = abs(textureLod(uVol, q * 0.9 + 0.7, 0.0).b - 0.5) * 46.0, top = smoothstep(-0.2, 0.5, n.y), run = 0.5 + 0.5 * sin(vM.z * 0.006 + uTime * 1.1);
           float vein = exp(-line * line) + 0.55 * exp(-thin * thin); own += uLamp * vein * uGlow * (0.16 + 0.5 * run) * (0.35 + 0.65 * top) * (1.0 - vThin * 0.6);
           if (uPulse >= 0.0) { float d = (vM.z + ${HALF.toFixed(1)} - uPulse) / 190.0; own += uLamp * exp(-d * d) * (0.4 + 2.4 * vein); } }` });
     const g = m.done(); this.body = new THREE.Mesh(g, mat); this.body.frustumCulled = false; this.group.add(this.body); this.bin.push(g, mat);

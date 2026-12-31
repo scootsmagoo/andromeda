@@ -19,7 +19,7 @@ function grazer(p: DeepPlan) {
   // A frill, in and out.
   m.net(84, 5, (u, v, o) => { const an = u * 6.2832, w = 1 + 0.16 * Math.sin(an * 14) * v; o.set(Math.cos(an) * (0.3 + v * 0.34) * w, -1 - v * 0.42 - 0.08 * Math.cos(an * 14) * v, Math.sin(an) * (0.3 + v * 0.34) * w); }, (_u, v) => { m.paint([lerp(A[0], B[0], v), lerp(A[1], B[1], v), lerp(A[2], B[2], v)], 0.12 * v, 1); m.sway = v * 0.3; });
   for (let i = 0; i < 13; i++) { const an = (i / 13) * 6.2832, L = i % 3 ? 2.3 : 4.4, r0 = 0.24; m.beat = an; m.net(1, 16, (u, v, o) => { const w = (u - 0.5) * 0.11 * (1 - v * 0.75); o.set(Math.cos(an) * (r0 + v * 0.1) - Math.sin(an) * w, -1.02 - v * L, Math.sin(an) * (r0 + v * 0.1) + Math.cos(an) * w); }, (_u, v) => { m.paint([lerp(dark[0], B[0], v), lerp(dark[1], B[1], v), lerp(dark[2], B[2], v)], v > 0.93 ? 1.6 : 0.06, 1); m.sway = v; }); }
-  m.sway = 0; m.beat = 0; for (const s of [-1, 1]) { m.paint([0.03, 0.03, 0.04]).at(s * 0.34, -0.34, -0.93, () => m.turned([[0, 0.09], [0.08, 0.04], [0.085, -0.03], [0, -0.09]], 10), 0, 0, 0, 1.15); m.paint([1, 0.95, 0.8], 1.6).at(s * 0.32, -0.3, -1.02, () => m.turned([[0, 0.025], [0.024, 0], [0, -0.025]], 6)); }
+  m.sway = 0; m.beat = 0; for (const s of [-1, 1]) { m.paint([0.03, 0.03, 0.04]).at(s * 0.34, -0.34, -0.93, () => m.turned([[0, 0.09], [0.055, 0.072], [0.088, 0], [0.055, -0.072], [0, -0.09]], 14), 0, 0, 0, 1.15); m.paint([1, 0.95, 0.8], 1.6).at(s * 0.32, -0.3, -1.02, () => m.turned([[0, 0.025], [0.024, 0], [0, -0.025]], 6)); }
   return m;
 }
 /** Kite rays: all wing. The span is two metres here. */

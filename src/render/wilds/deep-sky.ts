@@ -42,7 +42,7 @@ float cloud(vec3 p, float alt, vec4 row, float tall, float far, bool fine) {
   vec3 s = vec3(1.0, 1.0 / max(tall, 0.3), 1.0);
   float d = textureLod(uVol, q * s / 46e3, 0.0).r * 0.56 + textureLod(uVol, q * s / 13.7e3 + 0.31, 0.0).r * 0.44;
   // The road the cable goes down, and room round whatever is on its way up.
-  if (alt < -9000.0 && alt > -36000.0) cut += uWell * 0.34 * smoothstep(2100.0, 700.0, r);
+  if (alt < -9000.0 && alt > -33000.0) cut += uWell * 0.34 * smoothstep(alt > -26000.0 ? 1150.0 : 2100.0, alt > -26000.0 ? 380.0 : 700.0, r) * smoothstep(-32500.0, -30500.0, alt);
   if (uGap.w > 0.0) cut += 0.5 * smoothstep(1.5, 0.75, length(p - uGap.xyz) / uGap.w);
   d -= cut;
   if (alt < -26000.0 && alt > -40000.0) {
@@ -113,7 +113,10 @@ void main() {
       vec3 c = alb * (sun * lit * powder * phase * 1.35) * (1.0 - r1.a) + mix(alb, vec3(1.0), 0.5) * amb + uHeat * r1.a * r3.a * 1.6 * lit + uHeat * r1.a * 0.5 * lit * lit * smoothstep(-38000.0, -60000.0, alt);
       c += uSpark * flash * (0.35 + 0.65 * lit) * 1.1 + uSpark * 0.03 * (ed - 1.0);
       // The bed boils: cells of it, brighter at the seams.
-      if (alt < -57000.0) { float s = textureLod(uVol, vec3(p.xz, uT * 60.0).xzy / 9000.0, 0.0).g; c += uHeat * r3.a * 5.0 * pow(1.0 - s, 3.0); }
+      if (alt < -54000.0) {
+        vec3 k = vec3(p.x, uT * 45.0, p.z); float s = abs(textureLod(uVol, k / 31000.0, 0.0).b - 0.5) * 60.0, s2 = abs(textureLod(uVol, k / 11000.0 + 0.4, 0.0).b - 0.5) * 46.0, hot = exp(-s * s) + 0.12 * exp(-s * s * 0.06) + 0.4 * exp(-s2 * s2);
+        c += (uHeat * 1.6 + uHeat.rrg * 0.5 * hot) * r3.a * (0.03 + 4.2 * hot) * (0.05 + 0.95 * smoothstep(-24000.0, -43000.0, uCamAlt));
+      }
       S += c * sig;
     }
     float st = exp(-ext * ds), w = T * (1.0 - st);

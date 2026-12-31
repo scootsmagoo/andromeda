@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARENA, BEAM, WALLS, CELL, DOOR, GATES, GONG, LEVEL, PATH, PILLARS, STEP, TABLE, VOID, WIDE, cellAt, GAP, type Done } from '../../game/strange/mirror/plan';
+import { ARENA, BEAM, WALLS, CELL, DOOR, GATES, GONG, LEVEL, PATH, PILLARS, STEP, TABLE, VOID, WIDE, cellAt, reach, GAP, type Done } from '../../game/strange/mirror/plan';
 import { AMBER, FIN, MINT } from './mirror-look';
 
 type RGB = readonly [number, number, number];
@@ -76,7 +76,7 @@ export function* buildHall(k: Stock, low: Stock): Generator<void, void> {
     low.box(s * 0.05, s * 14, -0.5, -0.02, VOID.z0, VOID.z0 + 0.25, soft); low.box(s * 0.05, s * 14, -0.5, -0.02, VOID.z1 - 0.25, VOID.z1, soft);
     k.box(s * 0.05, s * 14, -0.03, 0.02, VOID.z0, VOID.z0 + 0.05, light, FIN.glow); k.box(s * 0.05, s * 14, -0.03, 0.02, VOID.z1 - 0.05, VOID.z1, light, FIN.glow);
     if (s < 0) {
-      for (const [a, b] of PATH) { const q = cellAt(a, b); post(low, -q.m, q.z); }
+      for (const [a, b] of PATH) { const q = cellAt(a, b); post(low, -q.m, q.z, reach(a, b)); }
       const q = cellAt(GAP[0], GAP[1]); low.put(new THREE.BoxGeometry(1.5, 30, 1.7), [-q.m - 0.4, -17.4, q.z + 0.3], JET, FIN.matte, [0.03, 0.4, 0.05]);
     }
     yield;
@@ -97,7 +97,7 @@ export function* buildHall(k: Stock, low: Stock): Generator<void, void> {
   for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2 + Math.PI / 24, x = Math.sin(a) * 11, z = ARENA.z + Math.cos(a) * 11; k.put(new THREE.BoxGeometry(0.07, 0.02, i % 6 ? 0.9 : 2.2), [x, 0.012, z], x > 0 ? amber : mint, FIN.glow, [0, a, 0]); }
 }
 /** Something square to stand on, on something square that goes down out of sight. */
-export function post(k: Stock, x: number, z: number) { const s = x > 0 ? 1 : -1; k.put(new THREE.BoxGeometry(CELL - 0.16, 0.34, CELL - 0.16), [x, -0.17, z], s > 0 ? SILVER : JET, s > 0 ? FIN.chrome : FIN.matte).put(new THREE.BoxGeometry(CELL * 0.62, 44, CELL * 0.62), [x, -22.3, z], s > 0 ? PEARL : INK, FIN.matte, [0, 0, 0]); }
+export function post(k: Stock, x: number, z: number, e = { near: CELL / 2, far: CELL / 2 }) { const s = x > 0 ? 1 : -1; k.put(new THREE.BoxGeometry(CELL - 0.16, 0.34, e.near + e.far - 0.16), [x, -0.17, z + (e.near - e.far) / 2], s > 0 ? SILVER : JET, s > 0 ? FIN.chrome : FIN.matte).put(new THREE.BoxGeometry(CELL * 0.62, 44, CELL * 0.62), [x, -22.3, z], s > 0 ? PEARL : INK, FIN.matte, [0, 0, 0]); }
 
 /** What stands about in the distance: a pair of everything, and one of each pair not quite. */
 export function* buildFar(k: Stock): Generator<void, void> {

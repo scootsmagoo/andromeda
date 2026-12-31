@@ -9,7 +9,7 @@ import type { Blow, Quarry, Target } from '../../munitions';
 import { Heaven, RealmBase, type StrangeCtx } from '../kit';
 import { Double, flip } from './double';
 import { QUESTION, facts, howLong, lives } from './lines';
-import { ARENA, BEAM, GATES, GONG, PATH, PLATE, PLATES, POOL, Plan, START, TABLE, VOID, beamWay, cellAt, type Done } from './plan';
+import { ARENA, BEAM, GATES, GONG, PATH, PLATE, PLATES, POOL, Plan, START, TABLE, VOID, beamWay, cellAt, reach, type Done } from './plan';
 import { MirrorSound } from './sound';
 
 type V3 = THREE.Vector3;
@@ -35,7 +35,7 @@ export class Inside extends RealmBase {
   /** Which way each pane is turned: across the light, or along it. */ pane = { its: true, mine: true };
   private rip = 0; private tap = 0; private last = 0; private stride = 0; private wasAt = V(); private still = 0; private uneasy = 0; private fell_ = 0;
   /** Sitting opposite it at the table, or standing opposite it for the question; and how the player liked to look at things before that. */
-  private pose: 'table' | 'ask' | null = null; private third = true; private idle = 0;
+  private pose: 'table' | 'ask' | 'glass' | null = null; /** Where along the line that is, and which way it is looked at from. */ private spot = V(0, 0, 1); private third = true; private idle = 0;
   /** How the end of it is going. */ duel: 'no' | 'on' | 'won' = 'no'; hull = HULL; private away = 0; private rest = 2; private due = 0; private trail: V3[] = []; private said = new Set<string>(); private told = 0; private soon: { t: number; f: () => void }[] = [];
   private mine = V(); private c: StrangeCtx;
 
@@ -88,7 +88,7 @@ export class Inside extends RealmBase {
     }
     yield;
     // The player's own squares, which are there only when there is a foot on them.
-    { const k = new Stock(); post(k, 0.0001, 0); const g = k.build(); for (const [c, r] of PATH) { const q = cellAt(c, r), m = solid(g, { mirror: false })[0]!; m.position.set(q.m * T, 0, q.z); m.visible = false; this.squares.push({ mesh: m, k: 0, seen: 0 }); } }
+    { const make = (e?: ReturnType<typeof reach>) => { const k = new Stock(); post(k, 0.0001, 0, e); return k.build(); }, g = make(); for (const [c, r] of PATH) { const q = cellAt(c, r), e = reach(c, r), m = solid(e.near === e.far ? g : make(e), { mirror: false })[0]!; m.position.set(q.m * T, 0, q.z); m.visible = false; this.squares.push({ mesh: m, k: 0, seen: 0 }); } }
     { const k = new Stock(); k.put(new THREE.BoxGeometry(2.1, 1.9, 0.07), [0, 0, 0], SILVER, FIN.chrome).put(new THREE.BoxGeometry(0.07, 0.4, 0.12), [0, -1.1, 0], SILVER, FIN.chrome); const g = k.build(); for (const s of [-1, 1]) { const o = new THREE.Group(), [m, n] = solid(g) as unknown as [THREE.Mesh, THREE.Mesh]; m.position.y = 1.45; n.position.y = -1.45; o.add(m, n); o.position.set(s * BEAM.m * T, 0, BEAM.z); group.add(o); this.panes.push(o); } }
     const unit = this.keep(new THREE.BoxGeometry(1, 1, 1)), glow = [MINT, AMBER].map((q) => this.keep(new THREE.MeshBasicMaterial({ color: q.clone().multiplyScalar(5), toneMapped: false })));
     for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(unit, glow[i % 3 === 0 || i % 3 === 2 ? 0 : 1]); this.beams.push(m); m.visible = false; group.add(m); }
@@ -262,13 +262,14 @@ export class Inside extends RealmBase {
 
   private speak(line: string, options: TalkOption[]) { this.c.talk.open({ ...IT, line, options }); }
   /** Puts the two of them opposite each other, and the eye halfway between. */
-  private stage(what: 'table' | 'ask') {
-    const w = this.c.walker!, i = this.it, x = what === 'table' ? TABLE.seat : 1.75, z = what === 'table' ? TABLE.z : ARENA.z; this.pose = what; this.idle = 0; this.third = w.third; w.third = true; this.c.armed.draw(false, w);
-    this.c.put(V(x, 0, z), V(-1, 0, 0), true); i.mind = 'stay'; i.stance = what === 'table' ? 'sit' : 'stand'; i.pos.set(-x, 0, z); i.face.set(1, 0, 0);
+  private stage(what: 'table' | 'ask' | 'glass') {
+    const w = this.c.walker!, i = this.it, s = what === 'glass' && w.pos.x < 0 ? -1 : 1, x = s * (what === 'table' ? TABLE.seat : what === 'glass' ? 1.15 : 1.75), z = what === 'table' ? TABLE.z : what === 'glass' ? w.pos.z : ARENA.z; this.pose = what;
+    this.spot.set(0, 0, z); this.spot.x = what === 'glass' && (z > -3 || GATES.some((g) => g.z > z && g.z < z + 7)) ? -1 : 1; this.idle = 0; this.third = w.third; w.third = true; this.c.armed.draw(false, w);
+    this.c.put(V(x, 0, z), V(-s, 0, 0), true); i.mind = 'stay'; i.stance = what === 'table' ? 'sit' : 'stand'; i.pos.set(-x, 0, z); i.face.set(s, 0, 0);
   }
   private sitting(dt: number) {
     const w = this.c.walker!; if (!this.pose) return; if (this.pose === 'table') w.pose.sit = 1; this.idle = this.c.talk.isOpen ? 0 : this.idle + dt; if (this.idle < 0.12) return;
-    const was = this.pose; w.pose.sit = 0; w.third = this.third; this.pose = null; if (was === 'table') this.c.put(V(4, 0, TABLE.z - 0.5), ON); else if (!this.over) this.told = 2;
+    const was = this.pose; w.pose.sit = 0; w.third = this.third; this.pose = null; if (was === 'table') this.c.put(V(4, 0, TABLE.z - 0.5), ON); else if (was === 'glass') this.it.mind = 'copy'; else if (!this.over) this.told = 2;
   }
   private atTable() {
     const c = this.c, f = facts(c.deals.p), L = lives(f); this.stage('table'); let n = 0; const asked = new Set<string>();
@@ -283,6 +284,7 @@ export class Inside extends RealmBase {
   }
   /** Any time after. */
   private visit() {
+    this.stage('glass');
     const c = this.c, f = facts(c.deals.p), L = lives(f), it = c.has('home-it'); let n = Math.floor(f.hours * 7) % L.length;
     const main = (line: string): void => this.speak(line, [{ label: 'What have I been doing?', pick: () => main(L[n++ % L.length]!) }, { label: 'Are you all right in here?', pick: () => main(it ? 'I am, thank you. I have moved the chairs. You would hate it. It is the first thing I have ever done that you would not have.' : 'I am. I have started going to bed before you do. Only by a minute. It is wonderful.') }, { label: 'I should go', pick: () => c.talk.close() }]);
     main(it ? 'There you are. You look well. I ought to know. How is the ship? Do not tell me. I will wait until you pass a window.' : 'There you are. I waved first. Did you see? I have been practising.'); this.it.wave();
@@ -292,8 +294,9 @@ export class Inside extends RealmBase {
 
   fell() { if (this.duel === 'on') { this.beaten(); return true; } return false; }
   camera(pos: V3, quat: THREE.Quaternion) {
-    if (!this.pose) return null; const z = this.pose === 'table' ? TABLE.z : ARENA.z, t = this.c.time;
-    a.set(Math.sin(t * 0.11) * 0.12, 1.5 + Math.sin(t * 0.17) * 0.03, z + 6.1); quat.setFromRotationMatrix(m4.lookAt(a, V(0, 2.05, z - 4), UP)); this.toWorld(a, pos); return 42;
+    if (!this.pose) return null; const { x: way, z } = this.spot, far = this.pose === 'glass' ? 4.9 : this.pose === 'ask' ? 5.8 : 5.6, t = this.c.time;
+    // Low, and looking down a little, so that both of them are above whatever is being said.
+    a.set(Math.sin(t * 0.11) * 0.12, (this.pose === 'table' ? 1.75 : 1) + Math.sin(t * 0.17) * 0.03, z + far * way); quat.setFromRotationMatrix(m4.lookAt(a, V(0, this.pose === 'table' ? 0.4 : 0, z), UP)); this.toWorld(a, pos); return 42;
   }
   acts(feet: V3): Act[] {
     const out: Act[] = [], c = this.c, z = feet.z, it = this.it, T = this.plan.turn;

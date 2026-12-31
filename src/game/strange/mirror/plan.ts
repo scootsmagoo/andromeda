@@ -29,12 +29,16 @@ export const STEP = 0.4, LEVEL = { z0: -64, z1: -91.6, n: 3, run: 1.2 } as const
 export const CELL = 3.2, VOID = { z0: -104, z1: -132.8 } as const;
 export const PATH: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [2, 1], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 4], [0, 5], [1, 5], [2, 5], [2, 7], [3, 7], [3, 8]];
 export const GAP = [2, 6] as const;
+/** How far the squares on either side of the missing one stick out into it. Without that it is a jump for an athlete. */
+export const LIP = 0.5;
+/** Half a square along z, towards the start and towards the end. */
+export const reach = (c: number, r: number) => ({ near: CELL / 2 + (c === GAP[0] && r === GAP[1] + 1 ? LIP : 0), far: CELL / 2 + (c === GAP[0] && r === GAP[1] - 1 ? LIP : 0) });
 export const cellAt = (c: number, r: number) => ({ m: 0.9 + CELL * (c + 0.5), z: VOID.z0 - CELL * (r + 0.5) });
 /** The round window, and what hangs behind it. */
 export const GONG = { m: 10.4, y: 2.3, r: 1.7, z: -160.2, window: 1.25 } as const;
 /** The beam: which way it runs, and the two panes that can turn it. */
 export const BEAM = { z: -176, y: 1.35, m: 7, eye: -191, reach: 2.6 } as const;
-export const TABLE = { z: -215, half: 1.7, long: 3.2, seat: 2.75 } as const;
+export const TABLE = { z: -215, half: 1.7, long: 1.7, seat: 2.75 } as const;
 export const PILLARS = [{ m: 14.5, z: -250, r: 1.5 }, { m: 14.5, z: -276, r: 1.5 }];
 
 /** Walls that are on their side and not on yours. */
@@ -78,7 +82,7 @@ export class Plan {
   }
   /** Which square of the room with no floor a place is on, if any. */
   cell(m: number, z: number): number {
-    return PATH.findIndex(([c, r]) => { const q = cellAt(c, r); return Math.abs(m - q.m) < CELL / 2 + 0.12 && Math.abs(z - q.z) < CELL / 2 + 0.12; });
+    return PATH.findIndex(([c, r]) => { const q = cellAt(c, r), e = reach(c, r); return Math.abs(m - q.m) < CELL / 2 + 0.12 && z < q.z + e.near + 0.12 && z > q.z - e.far - 0.12; });
   }
   floor(p: { x: number; y: number; z: number }): number {
     const m = Math.abs(p.x);

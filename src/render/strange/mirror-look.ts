@@ -36,7 +36,7 @@ const SKY = /* glsl */ `
   vec3 haze(vec3 d) {
     float s = d.x * uSide, y = abs(d.y), w = smoothstep(0.0012, -0.0012, s);
     vec3 dark = vec3(0.0055, 0.007, 0.0115) + vec3(0.020, 0.030, 0.052) * exp(-y * 3.6) + AMBER * 0.10 * exp(-y * 21.0);
-    vec3 pale = mix(vec3(1.95, 2.08, 2.10), vec3(1.05, 1.28, 1.36), smoothstep(0.0, 0.8, y)) - vec3(0.95, 0.30, 0.38) * exp(-y * 21.0);
+    vec3 pale = mix(vec3(2.75, 2.9, 2.92), vec3(1.5, 1.85, 1.98), smoothstep(0.0, 0.8, y)) - vec3(1.5, 0.42, 0.55) * exp(-y * 21.0);
     return mix(dark, pale, w);
   }
   vec3 heaven(vec3 d) {
@@ -62,10 +62,10 @@ export function hallMaterial(u: MirrorUniforms, lit: LitUniforms, o: { bare?: bo
     rough: 'roughnessFactor = gFin < 0.5 ? 0.55 : 0.2;',
     emissive: `{
       if (gFin > 1.5 && gFin < 2.5) { totalEmissiveRadiance += diffuseColor.rgb * 3.4; diffuseColor.rgb *= 0.0; }
-      else { vec3 vd = normalize(vViewPosition), wn = toRealm(normal), wr = reflect(-toRealm(vd), wn); float f = pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 4.0), k = gFin > 0.5 ? mix(0.62, 1.0, f) : 0.010 + 0.13 * f;
+      else { vec3 vd = normalize(vViewPosition), wn = toRealm(normal), wr = reflect(-toRealm(vd), wn); float f = pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 4.0), k = gFin > 0.5 ? mix(0.62, 1.0, f) : 0.004 + 0.08 * f;
         totalEmissiveRadiance += (gFin > 0.5 ? heaven(normalize(wr)) * (0.35 + 0.65 * diffuseColor.rgb) : haze(normalize(wr))) * k; if (gFin > 0.5) diffuseColor.rgb *= 0.45; } }`,
   });
-  finishWith(m, `{ vec3 q = toRealm(-vViewPosition); float l = length(q), a = gFin > 2.5 ? 0.22 : 1.0 - exp(-l * 0.0019); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze(q / max(l, 0.01)), a); }`);
+  finishWith(m, `{ vec3 q = toRealm(-vViewPosition); if (gFin < 0.5) gl_FragColor.rgb = max(gl_FragColor.rgb - reflectedLight.indirectSpecular * 0.85, vec3(0.0)); float l = length(q), a = gFin > 2.5 ? 0.10 : 1.0 - exp(-l * 0.0005); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze(q / max(l, 0.01)), a); }`);
   return m;
 }
 /** One more line, at the very end of a patched shader. */
@@ -89,7 +89,7 @@ export function waterMaterial(u: MirrorUniforms, lit: LitUniforms): THREE.MeshSt
       vec3 li = mix(MINT * 0.7, AMBER, mine) * gLine; if (abs(vR.x) < 0.03) li = vec3(gLine); totalEmissiveRadiance += li * 1.6; diffuseColor.a = max(diffuseColor.a, clamp(gLine, 0.0, 1.0)); }`,
   });
   // On the black half a shadow is where the light has gone to.
-  finishWith(m, `{ float full = max(dot(normal, uSunV), 0.0) * uSunE.g * diffuseColor.g * RECIPROCAL_PI, sh = full > 1e-5 ? 1.0 - clamp(reflectedLight.directDiffuse.g / full, 0.0, 1.0) : 0.0, mine = step(0.0, vR.x * uSide);
+  finishWith(m, `{ gl_FragColor.rgb = max(gl_FragColor.rgb - reflectedLight.directSpecular * 0.99, vec3(0.0)); float full = max(dot(normal, uSunV), 0.0) * uSunE.g * diffuseColor.g * RECIPROCAL_PI, sh = full > 1e-5 ? 1.0 - clamp(reflectedLight.directDiffuse.g / full, 0.0, 1.0) : 0.0, mine = step(0.0, vR.x * uSide);
     sh *= mine * smoothstep(45.0, 24.0, length(vViewPosition)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.42, 0.48, 0.58), sh * 0.8); gl_FragColor.a = max(gl_FragColor.a, sh * 0.5);
     vec3 q = toRealm(-vViewPosition); float l = length(q), a = 1.0 - exp(-l * 0.0019); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze(q / max(l, 0.01)), a); }`);
   return m;

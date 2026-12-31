@@ -314,6 +314,13 @@ export class Ordnance {
   /** Missiles making for somebody, nearest first. */
   /** Every shot within reach of a point that is not `by` this one goes out. How many there were. */
   still(at: THREE.Vector3, r: number, by: string): number { let n = 0; for (const q of this.bolts) if (!q.dead && q.s.by !== by && Math.hypot(q.x - at.x, q.y - at.y, q.z - at.z) <= r) { q.dead = true; n++; } return n; }
+  /** Everything loose that is not `by` this one, shots and scraps alike, bends towards a point; what gets within `gulp` of it is gone. How much went. */
+  draw(at: THREE.Vector3, reach: number, pull: number, gulp: number, dt: number, by: string): number {
+    let n = 0; const one = (q: { x: number; y: number; z: number; vx: number; vy: number; vz: number }) => { const x = at.x - q.x, y = at.y - q.y, z = at.z - q.z, l = Math.hypot(x, y, z); if (l > reach) return false; if (l < gulp || l < 1) { n++; return true; } const k = (pull * dt * Math.min(4, (reach / l) ** 1.2 * 0.5)) / l, v0 = Math.hypot(q.vx, q.vy, q.vz); q.vx += x * k; q.vy += y * k; q.vz += z * k; if (Math.hypot(q.vx, q.vy, q.vz) > v0 + 400) { q.vx *= 0.97; q.vy *= 0.97; q.vz *= 0.97; } return false; };
+    for (const q of this.bolts) if (!q.dead && q.s.by !== by && one(q)) q.dead = true;
+    for (const o of this.chunks) if (one(o)) o.t = o.dur;
+    return n;
+  }
   inbound(id: string): Inbound[] {
     const out: Inbound[] = [];
     for (const q of this.bolts) {

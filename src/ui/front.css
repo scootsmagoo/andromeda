@@ -1,5 +1,5 @@
-.front { position: absolute; left: 50%; top: 100px; transform: translateX(-50%); width: min(560px, 62vw); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 16px; pointer-events: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
-.hud:has(.front:not([hidden])) .hud-hint { top: 158px; }
+.front { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); width: min(560px, 62vw); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 16px; pointer-events: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+.hud:has(.front:not([hidden])) .hud-hint { top: 104px; }
 .front[hidden] { display: none; }
 .front-name { font-size: 15px; line-height: 1.2; color: var(--css); }
 .front-name:last-of-type { text-align: right; }

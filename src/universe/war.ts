@@ -30,12 +30,18 @@ let ledger: WarSave | null = null, clock = () => 0;
 /** The save the game is playing from, kept by reference, and its clock. Without one there is peace, and everything is as it was generated. */
 export function wage(w: WarSave | null, now: () => number = () => 0) { ledger = w; clock = now; }
 export const atWar = () => ledger;
+export const warClock = () => clock();
 
 /** How far a line can be pushed, and how near one a system has to be for anybody to fight over it. */
 export const MOST_PUSH = 7000, ZONE = 1500;
 const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`), HOUR = 3600;
 /** The ebb and flow of it, light years in favour of the higher id, for nobody in particular's reasons. */
+let ebb = { now: NaN, of: new Map<string, number>() };
 function tide(a: number, b: number, now: number): number {
+  if (ebb.now !== now) ebb = { now, of: new Map() };
+  const k = key(a, b); let t = ebb.of.get(k); if (t === undefined) ebb.of.set(k, (t = swell(a, b, now))); return t;
+}
+function swell(a: number, b: number, now: number): number {
   const r = new Rng(hash32(Math.min(a, b), Math.max(a, b), 0x71de)), p = r.range(0, 6.28), q = r.range(0, 6.28);
   return 420 * Math.sin(p + (now / HOUR) * 0.8) + 150 * Math.sin(q + (now / HOUR) * 2.1);
 }

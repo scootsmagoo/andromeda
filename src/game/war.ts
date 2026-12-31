@@ -3,9 +3,13 @@ import { generateSystem } from '../universe/system';
 import { FACTIONS } from '../universe/civ';
 import { hash32 } from '../core/rng';
 import { Siege, type Side } from '../universe/siege';
-import { RANKS, annex, atWar, battleAt, battlePay, decide, fleetWon, rankFor, rankNow, siegeOf, tellNews, type SiegeAt, type WarSave } from '../universe/war';
+import { RANKS, annex, atWar, battleAt, battlePay, callBattle, heldAt, decide, fleetWon, rankFor, rankNow, siegeOf, tellNews, type SiegeAt, type WarSave } from '../universe/war';
 import { outward } from './starbook';
+import { Terrain } from '../universe/terrain';
+import { distLy } from '../universe/galaxy';
+import type { Vec3 } from '../core/math';
 import { cr, type Dealings } from './dealings';
+import { spend } from '../core/spare';
 
 /** "the Lantern Compact", as in the middle of a sentence. */
 export const theirs = (id: number) => FACTIONS[id]!.name.replace(/^The /, 'the ');
@@ -20,6 +24,17 @@ export interface Battle {
   side: Side | null; merit: number;
   /** Seconds left before each sort of help can be asked for again. */ wait: Record<string, number>;
   /** How it ended, seconds ago. */ over: number;
+}
+
+/** A battle for a town somewhere, and the key of the town among the places of its system. */
+export interface Clash { at: SiegeAt; star: StarRef; ly: number; key: string }
+/** The nearest space two powers both want. The point itself, if they want it there. */
+function* contested(p: Vec3): Generator<null, Vec3 | null> {
+  if (heldAt(p).rival) return p;
+  for (let r = 200, n = 0; r < 120_000; r += Math.max(200, r * 0.04)) for (let i = 0, k = Math.min(160, Math.max(20, Math.ceil(r / 60))); i < k; i++) {
+    const a = (i / k) * Math.PI * 2, q: Vec3 = [p[0] + Math.cos(a) * r, 0, p[2] + Math.sin(a) * r]; if (heldAt(q).rival) return q; if (!(++n % 60)) yield null;
+  }
+  return null;
 }
 
 /** The war as the player meets it: whose system this is, the battle there is here, and what it does for a career. Rules in universe/war.ts. */
@@ -73,6 +88,30 @@ export class War {
 
   /** The player has come to a system. Whatever they left behind is settled without them. */
   leave() { const B = this.live; if (B && B.side !== null && B.siege.over === null) { B.siege.finish(); this.settleUp(B, true); } this.live = null; this.seen = ''; this.ask = 0; }
+  // ---- Where else it is being fought
+
+  /** The nearest battles for towns, the one here first. */ private found: Clash[] = []; private seek: Generator<null, void> | null = null; private from = NaN;
+  onFound: () => void = () => {};
+  get looking() { return !!this.seek; }
+  get clashes(): Clash[] {
+    const here = this.here(), star = this.on.star(), live = (c: Clash) => battleAt(c.star, generateSystem(c.star).civ)?.id === c.at.front.id;
+    return [...(here && !(this.live && this.live.siege.over !== null) ? [this.clash(here, star)] : []), ...this.found.filter((c) => c.star.seed !== star.seed && live(c))];
+  }
+  private clash(at: SiegeAt, star: StarRef): Clash { const c = new Terrain(at.planet).cities.find((q) => q.seed === at.city.seed); return { at, star, ly: distLy(star.pos, this.on.star().pos), key: `c${at.planet.id}-${c?.index ?? 0}` }; }
+  /** Starts looking, if nobody has looked from here lately. */
+  look() { const s = this.on.star(); if (this.seek || (this.from === s.seed && this.clashes.length > 1)) return; this.from = s.seed; this.found = []; this.seek = this.search(s); }
+  work(ms: number) { if (this.seek && spend(ms, () => !!this.seek!.next().done)) { this.seek = null; this.onFound(); } }
+  private *search(home: StarRef): Generator<null, void> {
+    const got = new Map<number, Clash>(), look = (s: StarRef) => { const sys = generateSystem(s), at = siegeOf(battleAt(s, sys.civ), sys); if (at) got.set(s.seed, this.clash(at, s)); return sys; };
+    let n = 0; for (const s of outward(home.pos, 60)) { yield null; if (!s) continue; if (s.seed !== home.seed) look(s); if (++n > 60 || got.size >= 6) break; }
+    if (got.size < 4) {
+      // Peaceful here. The border is always somewhere, and somebody is always at it.
+      const p = yield* contested(home.pos); let spare: SystemDef | null = null; n = 0; const most = got.size + 4;
+      if (p) for (const s of outward(p, 120)) { yield null; if (!s) continue; if (s.seed === home.seed || got.has(s.seed)) continue; const sys = look(s); if (!spare && !got.has(s.seed) && sys.civ.rival && sys.planets.some((q) => q.cities.length) && !sys.civ.capital && !sys.planets.some((q) => q.type === 'city')) spare = sys; if (++n > 400 || got.size >= most) break; }
+      if (!got.size && spare) { const at = siegeOf(callBattle(spare.star, spare.civ), spare); if (at) got.set(spare.star.seed, this.clash(at, spare.star)); }
+    }
+    this.found = [...got.values()].map((c) => ({ ...c, ly: distLy(c.star.pos, home.pos) })).sort((a, b) => a.ly - b.ly);
+  }
   /** What has changed hands round here since the last time somebody looked. A crumb at a time. */
   *rounds(): Generator<null, void> {
     const w = this.w, here = this.on.star(), first = !Object.keys(w.known).length, told: { name: string; now: number; was: number }[] = []; let n = 0;

@@ -241,6 +241,7 @@ export class Game {
     this.map = new GalaxyMap(world, root, {
       warp: (s) => this.beginWarp(s),
       close: () => this.closeMap(),
+      battles: () => this.war.clashes.map((c) => ({ star: c.star, title: `Battle for ${c.at.city.name}`, note: c.ly ? `${c.star.name}, ${Math.round(c.ly).toLocaleString('en-US')} light years` : 'In this system', css: '#ff9a84' })),
       bookmarks: () => this.save.places,
       hover: () => this.audio.blip(),
       select: () => this.audio.confirm(),
@@ -458,6 +459,7 @@ export class Game {
       favours: () => this.downtown.notes().map((n) => ({ ...n, go: (how) => this.travel(n.key, how, decodeAddress(n.star) ?? undefined) })),
       go: (key, how, star) => this.travel(key, how, star),
       mark: (key) => { this.flight.target = this.markOf(key) ?? this.flight.target; },
+      front: { war: this.war, here: () => world.sys.star.pos, clock: () => this.save.purse.clock, grounded: () => (this.mode === 'helm' ? null : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null), go: (c, how) => this.travel(c.key, how, c.ly ? c.star : undefined) },
       atlas: this.survey(),
       close: () => this.closeDesk(),
       blip: () => this.audio.blip(),
@@ -852,7 +854,7 @@ export class Game {
     this.input.unlock();
     this.input.enabled = false;
     this.hud.show(false);
-    this.map.open(this.world.sys.star);
+    this.war.onFound = () => { if (this.map.isOpen) this.map.refight(); }; this.war.look(); this.map.open(this.world.sys.star);
     this.audio.confirm();
   }
   private closeMap() {
@@ -2631,7 +2633,7 @@ export class Game {
     if (C.ammo && this.walker) this.walker.fuel = 1;
     if (this.map.isOpen) {
       this.time += dt;
-      this.map.update(dt);
+      this.war.work(5); this.map.update(dt);
       this.map.draw();
       this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
       i.endFrame();
@@ -2639,7 +2641,7 @@ export class Game {
     }
     if (this.desk.isOpen || this.way.big.isOpen) {
       if (this.way.big.isOpen) this.way.big.update(dt);
-      else { this.atlas.work(7); this.book.work(5); }
+      else { this.atlas.work(7); this.book.work(5); this.war.work(7); }
       this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
       i.endFrame();
       return;
@@ -3234,6 +3236,7 @@ export class Game {
       if (this.lift && !had('drive')) return 'Press E beside a car to take it, then hold Space to fly it';
       if (this.locals.people && !had('talk') && this.locals.people.nearest(this.focus(), 25)) return 'Walk up to someone and press E to talk';
       if (this.homes.here && !had('build') && this.homes.at(this.focus(), 0)) return 'Press C to build. Start with a landing pad so settlers can arrive';
+      if (this.war.near) return '';
       if (!had('scan')) return 'Press F to scan for animals, plants and places nearby';
       if (!had('board')) return 'Press R to call the ship to you';
       if (!had('claim') && this.save.purse.credits > CLAIM && this.walker.on.body && !unfit(this.walker.on.body.def)) return `Press C to claim this land for ${CLAIM.toLocaleString('en-US')} credits and build a colony`;

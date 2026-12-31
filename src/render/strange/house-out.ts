@@ -1,0 +1,75 @@
+import * as THREE from 'three';
+import { TAU, type Rgb } from '../../core/math';
+import { Rng } from '../../core/rng';
+import { GOLD, OAK, PALE, STONE } from './house-hall';
+import { Joiner } from './house-kit';
+
+/** The house from outside: a sixth of it, stood on one side of a block of garden. y is up out of that side, and 0 is the middle of everything. One unit is `BIG` metres. */
+type P3 = readonly [number, number, number];
+export const BIG = 10, C = 56, EDGE = 9, TOWER = 9, HIGH = C + 62, LOW = C + 27;
+/** Tops of the chimneys that have a fire under them. */
+export const SMOKES: P3[] = [[-24, C + 70, -14], [22, C + 66, 20], [38, C + 47, -26], [-38, C + 43, 25]];
+/** The front door, and how far out one stops. */ export const PORCH: P3 = [0, C + 4, 36];
+const V = (a: P3 | THREE.Vector3) => (a instanceof THREE.Vector3 ? a : new THREE.Vector3(...a));
+
+/** A window with a light on behind it, or not. Faces +z. */
+function win(J: Joiner, r: Rng, w: number, h: number, arch = false) {
+  const q = r.next(), k = q < 0.72 ? r.range(1.5, 3.4) : q < 0.86 ? 0.5 : 0.03, c: Rgb = q > 0.86 ? [0.1, 0.13, 0.2] : r.next() < 0.12 ? [1, 0.46, 0.3] : [1, r.range(0.56, 0.72), r.range(0.24, 0.38)]; J.mat('plain', c, { glow: k, gloss: 0.9 }); J.quad([-w / 2, 0, 0.06], [w / 2, 0, 0.06], [w / 2, h, 0.06], [-w / 2, h, 0.06], 99); if (arch) J.quad([-w / 2, h, 0.06], [w / 2, h, 0.06], [w * 0.26, h + w * 0.42, 0.06], [-w * 0.26, h + w * 0.42, 0.06], 99);
+  J.mat('stone', PALE); J.box(0, -0.35, 0.2, w + 0.8, 0.35, 0.55, 0, 'z', 99); J.box(0, h + (arch ? w * 0.42 : 0), 0.15, w + 0.7, 0.4, 0.4, 0, 'z', 99); for (const s of [-1, 1]) J.box(s * (w / 2 + 0.16), 0, 0.1, 0.32, h, 0.26, 0, 'zyY', 99); J.box(0, 0, 0.09, 0.14, h, 0.1, 0, 'zyY', 99); J.box(0, h * 0.58, 0.09, w, 0.14, 0.1, 0, 'zxX', 99);
+}
+const SIDES = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+/** Four sides of something `w` by `l`: `f` is given how wide the side is and how far out. */
+const round = (J: Joiner, x: number, y: number, z: number, w: number, l: number, f: (wide: number, far: number, side: number) => void) => SIDES.forEach((a, i) => J.at(x, y, z, () => f(i % 2 ? l : w, (i % 2 ? w : l) / 2, i), a));
+/** A block of the house: walls, courses, windows, and a roof with windows in that too. */
+function block(J: Joiner, r: Rng, x: number, z: number, w: number, l: number, y: number, floors: number, tall: number, roof: number, o: { bay?: number; dormers?: boolean; brick?: boolean } = {}) {
+  const h = floors * tall, bay = o.bay ?? 4.6; round(J, x, y, z, w, l, (W, D) => {
+    J.mat(o.brick ? 'brick' : 'stone', o.brick ? [0.62, 0.36, 0.27] : STONE, { size: 6 }); J.quad([-W / 2, 0, D], [W / 2, 0, D], [W / 2, h, D], [-W / 2, h, D], 9);
+    J.mat('stone', PALE, { size: 4 }); for (let i = 0; i <= floors; i++) J.box(0, i * tall - 0.3, D + 0.2, W + 0.8, i === floors ? 1.3 : 0.6, i === floors ? 1.4 : 0.5, 0.1, 'zxX', 99); for (const s of [-1, 1]) for (let i = 0; i < h / 2; i++) J.box(s * (W / 2 - (i % 2 ? 0.7 : 0.5)), i * 2 + 0.1, D + 0.05, i % 2 ? 1.6 : 1.1, 1.8, 0.3, 0, 'zyY', 99);
+    const n = Math.max(1, Math.floor((W - 2.4) / bay)); for (let k = 0; k < floors; k++) for (let i = 0; i < n; i++) J.at((i - (n - 1) / 2) * ((W - 2.4) / n), k * tall + tall * 0.24, D, () => win(J, r, 1.9, tall * 0.5, k === 1 || floors === 1));
+  });
+  const H = y + h + 0.9, i0 = roof * 0.32, top = roof * 0.62; round(J, x, H, z, w, l, (W, D, side) => {
+    const E = W / 2 + 0.8, F = D + 0.8, e = side % 2 ? l : w, short = Math.min(w, l) / 2 + 0.8 - i0; void e; J.mat('slate', [1.5, 1.5, 1.5], { pal: 4, size: 5 }); J.quad([-E, 0, F], [E, 0, F], [E - i0, top, F - i0], [-E + i0, top, F - i0], 9); J.quad([-E + i0, top, F - i0], [E - i0, top, F - i0], [Math.max(0, E - i0 - short), roof, F - i0 - short], [-Math.max(0, E - i0 - short), roof, F - i0 - short], 9);
+    J.mat('gilt', GOLD); J.box(0, top - 0.15, F - i0, 2 * (E - i0), 0.35, 0.4, 0, 'zxX', 99); if (o.dormers === false) return; const n = Math.max(1, Math.floor(W / 8.5)); for (let i = 0; i < n; i++) J.at((i - (n - 1) / 2) * (W / n), 0.7, F - 0.6, () => { const q = top * 0.5; J.mat('stone', PALE, { size: 4 }); J.box(0, 0, -i0 * 0.5, 2.9, q, i0 + 0.6, 0, 'yYz', 99); J.at(0, q * 0.12, 0.3, () => win(J, r, 1.6, q * 0.72)); J.mat('slate', [1.5, 1.5, 1.5], { pal: 4, size: 5 }); const a = 1.8, k = 1.9, f = 0.7, b = -i0; J.quad([a, q, f], [a, q, b], [0, q + k, b], [0, q + k, f], 99); J.quad([-a, q, b], [-a, q, f], [0, q + k, f], [0, q + k, b], 99); J.mat('stone', PALE); J.tri([-a, q, f - 0.1], [a, q, f - 0.1], [0, q + k, f - 0.1]); });
+  }); return H + roof;
+}
+const finial = (J: Joiner, x: number, y: number, z: number, s = 1) => { J.mat('gilt', GOLD, { gloss: 0.8 }); J.at(x, y, z, () => J.lathe([[0.5, -0.5], [0.5, 0], [0.16, 0.5], [0.7, 1.2], [0.16, 1.9], [0.12, 4.4], [0, 5]], 8), 0, 0, 0, s); };
+/** A round tower with a hat on. */
+function turret(J: Joiner, r: Rng, x: number, z: number, y: number, R: number, floors: number, tall: number, hat: number) {
+  const h = floors * tall; J.at(x, y, z, () => { J.mat('stone', STONE, { size: 6 }); J.lathe([[R, 0], [R, h]], 20); J.mat('stone', PALE, { size: 4 }); for (let i = 1; i <= floors; i++) J.lathe([[R, i * tall - 0.4], [R + 0.45, i * tall - 0.2], [R + 0.45, i * tall + 0.2], [R, i * tall + 0.3]], 20); const n = Math.max(4, Math.round((R * TAU) / 5)); for (let k = 0; k < floors; k++) for (let i = 0; i < n; i++) J.at(0, k * tall + tall * 0.24, 0, () => J.at(0, 0, R - 0.08, () => win(J, r, 1.5, tall * 0.5, k === floors - 1)), (i / n) * TAU + k * 0.3); J.mat('slate', [1.6, 1.6, 1.6], { pal: 4, size: 5 }); J.lathe([[R, h], [R + 1.4, h + 0.2], [R * 0.72, h + hat * 0.32], [R * 0.3, h + hat * 0.72], [0.2, h + hat]], 20); }); finial(J, x, y + h + hat, z, 0.8);
+}
+function chimney(J: Joiner, x: number, z: number, y: number, h: number) { J.mat('brick', [0.6, 0.3, 0.22], { size: 5 }); J.box(x, y, z, 3.4, h, 5, 0, 'y', 99); J.box(x, y + h * 0.82, z, 4, 1, 5.6, 0.2, '', 99); J.box(x, y + h, z, 4.4, 0.9, 6, 0.2, '', 99); J.mat('brick', [0.75, 0.4, 0.26]); for (const d of [-1.6, 0, 1.6]) J.at(x, y + h + 0.9, z + d, () => J.lathe([[0.62, 0], [0.5, 1.8], [0.66, 1.9], [0.6, 2.2], [0.4, 2.2], [0.4, 1]], 8)); }
+/** Steps along any way you like, with a rail each side and lamps. `f(t)` 0 to 1. */
+export function flight(J: Joiner, f: (t: number) => { p: THREE.Vector3; up: THREE.Vector3 }, n: number, wide: number, lamps = 9) {
+  const m = new THREE.Matrix4(); for (let i = 0; i < n; i++) {
+    const a = f(i / n), b = f((i + 1) / n), z = b.p.clone().sub(a.p), l = z.length(), up = a.up.clone().add(b.up).normalize(); z.normalize(); const x = up.clone().cross(z).normalize(); up.copy(z).cross(x); m.makeBasis(x, up, z).setPosition(a.p.clone().lerp(b.p, 0.5));
+    J.in(m, () => { J.mat('stone', i % 2 ? PALE : [0.66, 0.6, 0.52]); J.box(0, -0.9, 0, wide, 0.9, l * 1.06, 0, 'zZ', 99); J.box(0, 0, l * 0.24, wide - 0.4, 0.3, l * 0.5, 0, 'yxX', 99); J.mat('runner', [0.42, 0.028, 0.045]); J.quad([-wide * 0.3, 0.32, l / 2], [wide * 0.3, 0.32, l / 2], [wide * 0.3, 0.32, -l / 2], [-wide * 0.3, 0.32, -l / 2], 99); J.mat('stone', STONE); J.box(0, -1.9, 0, wide * 0.4, 1, l * 1.05, 0, 'zZ', 99); for (const s of [-1, 1]) { J.mat('stone', PALE); J.rod([s * wide * 0.46, 0, 0], [s * wide * 0.46, 1.3, 0], 0.17, 0.12, 5, false); J.box(s * wide * 0.46, 1.3, 0, 0.4, 0.26, l * 1.06, 0, 'zZ', 99); if (i % lamps === 4) { J.mat('gilt', GOLD); J.rod([s * wide * 0.46, 1.4, 0], [s * wide * 0.46, 3, 0], 0.12, 0.1, 5, false); J.mat('plain', [1, 0.7, 0.36], { glow: 5 }); J.ball(s * wide * 0.46, 3.4, 0, 0.5, 8); } } });
+  }
+}
+const arc = (R: number, a0: number, a1: number, to: P3) => (t: number) => { const a = a0 + (a1 - a0) * t, up = new THREE.Vector3(0, Math.cos(a), 0).addScaledVector(V(to), Math.sin(a)); return { p: up.clone().multiplyScalar(R), up }; };
+/** Out of a wall, right round, and in again higher up, by which time it is on its back. */
+const loop = (o: P3, away: P3, along: P3, R: number, drift: number) => (t: number) => { const a = Math.PI * t, A = V(away), up = new THREE.Vector3(0, Math.cos(a), 0).addScaledVector(A, -Math.sin(a)); return { p: V(o).clone().addScaledVector(A, Math.sin(a) * R).add(new THREE.Vector3(0, R - Math.cos(a) * R, 0)).addScaledVector(V(along), t * drift), up }; };
+
+export function* sixth(): Generator<void, THREE.BufferGeometry> {
+  const J = new Joiner(), r = new Rng(0x6d07), y = C;
+  // The lawn, with its edges rolled over to meet the next one.
+  const F = C - EDGE; J.mat('leaf', [0.5, 0.55, 0.5], { pal: 6, size: 3 }); round(J, 0, 0, 0, 2 * F, 2 * F, () => { J.sheet(10, 6, (a, b) => { const t = (b * Math.PI) / 4, s = Math.sin(t), c = Math.cos(t); return { p: [(a - 0.5) * 2 * F, F + EDGE * c, F + EDGE * s].map((v) => v) as unknown as P3, n: [0, c, s], u: a * 2 * F, v: -b * 9 }; }); });
+  J.sheet(16, 16, (a, b) => ({ p: [(a - 0.5) * 2 * F, y, (0.5 - b) * 2 * F], n: [0, 1, 0], u: a * 2 * F, v: b * 2 * F })); J.mat('stone', PALE, { size: 5 }); for (const s of [-1, 1]) for (const t of [-1, 1]) J.at(s * F, F, t * F, () => J.lathe([[EDGE + 0.5, 0], [EDGE * 0.93, EDGE * 0.38], [EDGE * 0.72, EDGE * 0.72], [EDGE * 0.38, EDGE * 0.95], [0, EDGE + 0.5]], 16));
+  yield;
+  // The house: one great block, two wings crossing it, something in every corner, and a tower.
+  J.at(0, y, 0, () => { J.mat('stone', STONE, { size: 6 }); J.box(0, 0, 0, 86, 1.4, 66, 0.4, 'y', 9); }); const b = y + 1.4;
+  const t0 = block(J, r, 0, 0, 58, 46, b, 5, 7, 15); yield; block(J, r, -34, 0, 18, 34, b, 3, 7, 11, { brick: true }); block(J, r, 34, -3, 18, 40, b, 4, 6.6, 12, { brick: true }); yield; block(J, r, 0, 25, 26, 12, b, 4, 7, 12); block(J, r, 6, -25, 30, 12, b, 3, 7, 12, { brick: true }); yield;
+  for (const [x, z, R, n, hat] of [[-29, 23, 5, 7, 20], [29, 23, 4.4, 6, 18], [-29, -23, 4.4, 6, 17], [29, -23, 5.4, 8, 23], [-43, 17, 3.2, 4, 12], [43, 17, 3.2, 5, 13], [-43, -17, 3.2, 4, 12], [13, 31, 2.6, 5, 12], [-13, 31, 2.6, 5, 12]] as const) turret(J, r, x, z, b, R, n, 6.6, hat); yield;
+  // The tower: a clock on it, a rose window under that, and its door a long way up, where the great stair comes in.
+  const T = block(J, r, 0, 0, TOWER * 2, TOWER * 2, y + 40, 4, 7.5, 10, { bay: 5, dormers: false }), k = y + 40 + 30; round(J, 0, 0, 0, TOWER * 2, TOWER * 2, (_, D, side) => { if (side === 3) return; J.at(0, y + 49, D + 0.5, () => { J.mat('stone', PALE); J.lathe([[4.6, -0.8], [4.6, 0.3], [3.9, 0.3], [3.9, -0.4]], 24); J.mat('plain', [1, 0.62, 0.36], { glow: 2.4 }); J.lathe([[3.9, 0], [0, 0]], 24); J.mat('stone', PALE); for (let i = 0; i < 6; i++) J.at(0, 0.1, 0, () => J.box(0, 0, 0, 7.8, 0.2, 0.3, 0, 'yxX', 99), (i / 6) * Math.PI); }, 0, Math.PI / 2); });
+  J.at(0, k + 1, 0, () => { J.mat('stone', PALE); for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU; J.rod([Math.cos(a) * 5, 6, Math.sin(a) * 5], [Math.cos(a) * 5, 15, Math.sin(a) * 5], 0.6, 0.5, 7, false); } J.lathe([[6.4, 6], [6.4, 7], [0, 7]], 16); J.lathe([[6.2, 15], [6.6, 16.2], [0, 16.2]], 16); J.mat('plain', [1, 0.66, 0.3], { glow: 6 }); J.ball(0, 10.8, 0, 1.9, 14); J.mat('slate', [1.7, 1.7, 1.7], { pal: 4, size: 5 }); J.lathe([[6.4, 16.2], [6.6, 18.5], [5.4, 22], [2.6, 25.6], [1.2, 28], [0.8, 33], [0.3, 40]], 20); }); finial(J, 0, k + 41, 0, 1.5); void T; void t0; yield;
+  for (const [x, z, h] of [[-24, -14, 70], [22, 20, 66], [-20, 16, 60], [25, -10, 63], [38, -26, 47], [-38, 25, 43], [12, -28, 50]] as const) { const from = Math.abs(x) > 30 || z < -24 ? 20 : 34; chimney(J, x, z, y + from, h - from - 3.2); }
+  // The porch, with the door open.
+  J.at(0, y, 31, () => { J.mat('stone', PALE, { size: 5 }); for (let i = 0; i < 6; i++) J.box(0, 0, 8 - i * 1.1, 17 - i * 0.9, (i + 1) * 0.42, 8, 0.05, 'y', 99); for (const x of [-5.6, -3.1, 3.1, 5.6]) J.at(x, 2.5, 5.4, () => J.lathe([[0.95, 0], [0.95, 0.4], [0.66, 0.7], [0.56, 8.6], [0.9, 9.2], [0.9, 9.6]], 12)); J.box(0, 12.1, 3, 13.6, 1.5, 6.4, 0.15); J.quad([-6.8, 13.6, 6.2], [6.8, 13.6, 6.2], [0, 17.2, 6.2], [0, 17.2, 6.2], 99); J.mat('slate', [1.5, 1.5, 1.5], { pal: 4 }); J.quad([6.9, 13.6, 6.3], [6.9, 13.6, 0], [0, 17.3, 0], [0, 17.3, 6.3], 9); J.quad([-6.9, 13.6, 0], [-6.9, 13.6, 6.3], [0, 17.3, 6.3], [0, 17.3, 0], 9); J.mat('plain', [1, 0.72, 0.36], { glow: 4.5 }); J.quad([-1.9, 2.5, 0.4], [1.9, 2.5, 0.4], [1.9, 9.4, 0.4], [-1.9, 9.4, 0.4], 99); J.mat('wood', OAK, { gloss: 0.7 }); for (const s of [-1, 1]) J.at(s * 1.95, 2.5, 0.5, () => J.box(s * 0.9, 0, 0, 1.8, 6.9, 0.25, 0.03), s * -1.9); J.mat('gilt', GOLD); J.rod([0, 12.1, 3.4], [0, 10, 3.4], 0.08, 0.08, 5, false); J.mat('plain', [1, 0.7, 0.36], { glow: 7 }); J.ball(0, 9.5, 3.4, 0.8, 10); }); yield;
+  // Garden: walks, clipped hedges, a pond, trees at the corners, and a balustrade before the drop.
+  J.mat('marble', [0.75, 0.72, 0.64], { size: 5 }); for (const s of [0, 1, 2, 3]) J.at(0, y + 0.06, 0, () => { J.box(0, 0, 44, 6, 0.12, 12, 0, 'y', 9); J.box(0, 0, 45.6, 91, 0.1, 2.6, 0, 'y', 9); }, (s * Math.PI) / 2); J.mat('leaf', [0.75, 0.8, 0.75], { pal: 6, size: 1.6 }); for (const s of [0, 1, 2, 3]) J.at(0, y, 0, () => { for (const x of [-1, 1]) for (let i = 0; i < 4; i++) { J.box(x * (8 + i * 8.4), 0, 41, 6.4, 1.5, 1.3, 0.2, 'y', 99); J.box(x * (8 + i * 8.4), 0, 37.4, 6.4, 1.1, 1, 0.2, 'y', 99); J.at(x * (12.2 + i * 8.4), 0, 41, () => J.lathe([[1.1, 0], [1.2, 0.6], [0.1, 4.6]], 8)); } }, (s * Math.PI) / 2);
+  J.mat('stone', PALE, { size: 4 }); for (const s of [0, 1, 2, 3]) J.at(0, y, 0, () => { for (const x of [-1, 1]) { J.box(x * 25.5, 1.5, 47.4, 43, 0.4, 0.8, 0.05, '', 99); for (let i = 0; i < 26; i++) J.box(x * (4.8 + i * 1.68), 0, 47.4, 0.42, 1.5, 0.42, 0, 'yY', 99); } for (const x of [-46.5, -25, -4, 4, 25]) { J.box(x, 0, 47.4, 1.4, 2.6, 1.4, 0.1, 'y', 99); J.mat('plain', [1, 0.7, 0.36], { glow: 4.5 }); J.ball(x, 3.4, 47.4, 0.62, 8); J.mat('stone', PALE, { size: 4 }); } }, (s * Math.PI) / 2); yield;
+  for (const [x, z] of [[-39, 39], [39, 39], [-39, -39], [39, -39], [-28, 41.5], [28, -41.5], [-40, 29], [40, 30], [-40, -30], [16, -40], [-16, -41]] as const) { const h = r.range(5, 8.5), R = r.range(4, 6); J.mat('wood', [0.22, 0.14, 0.09]); J.rod([x, y, z], [x + r.range(-1, 1), y + h, z + r.range(-1, 1)], 0.8, 0.45, 7); J.mat('leaf', [0.62, 0.66, 0.62], { pal: 6, size: 2 }); for (let i = 0; i < 4; i++) { const a = i * 1.7 + x; J.ball(x + Math.cos(a) * R * 0.45, y + h + R * (0.35 + (i % 2) * 0.4), z + Math.sin(a) * R * 0.45, R * r.range(0.45, 0.62), 9, 0.85); } J.leaves(x, y + h + R * 0.55, z, R * 1.15, 320, 1.5, r); } yield;
+  // Stairs. The great one goes from this tower to the next, the lesser from this wall to the one after, and two are lost.
+  const far = Math.asin(TOWER / HIGH); flight(J, arc(HIGH, far, Math.PI / 2 - far, [1, 0, 0]), 84, 6); yield; const near = Math.asin(24 / LOW); flight(J, arc(LOW, near, Math.PI / 2 - near, [0, 0, 1]), 34, 4.4); flight(J, loop([-43, y + 6, 6], [-1, 0, 0], [0, 0, -1], 8, 12), 26, 3, 7); flight(J, loop([10, y + 8, -31], [0, 0, -1], [-1, 0, 0], 7, 14), 24, 3, 7); yield;
+  return J.build();
+}

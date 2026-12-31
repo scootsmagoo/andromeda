@@ -21,6 +21,7 @@ export class Ride {
   readonly pos = V(); readonly vel = V(); readonly ship = new THREE.Quaternion(); readonly fwd = V();
   constructor(private on: RideEvents) {}
 
+  private wheel: Thing | undefined;
   get track(): Track { return this.alt ? this.arm.alt : this.arm.main; }
   /** 0 to 1 of this arm behind us. */
   get done() { return clamp(this.dir > 0 ? this.s / LONG : 1 - this.s / LONG, 0, 1); }
@@ -33,7 +34,7 @@ export class Ride {
 
   /** Into an arm at one end or the other, from wherever the ship is and however it is pointing. */
   begin(arm: Arm, dir: 1 | -1, pos: THREE.Vector3 | null, quat: THREE.Quaternion | null, speed: number) {
-    this.arm = arm; this.dir = dir; this.alt = false; this.vx = this.vy = this.yaw = this.pitch = this.roll = this.slow = this.surge = this.stun = 0; this.v = Math.max(700, speed); this.gone.clear(); this.fresh = true; this.rel = new Float32Array(arm.things.length).fill(NaN);
+    this.arm = arm; this.dir = dir; this.alt = false; this.vx = this.vy = this.yaw = this.pitch = this.roll = this.slow = this.surge = this.stun = 0; this.v = Math.max(700, speed); this.gone.clear(); this.fresh = true; this.wheel = arm.things.find((t) => t.kind === 'wheel'); this.rel = new Float32Array(arm.things.length).fill(NaN);
     this.s = dir > 0 ? 0 : LONG; this.x = this.y = 0; at(arm.main, this.s, this.f);
     if (pos) { a.copy(pos).sub(this.origin).applyQuaternion(q1.copy(this.quat).invert()); const f = this.f; b.set(a.x - f.x, a.y - f.y, a.z - f.z); this.s += b.x * f.tx + b.y * f.ty + b.z * f.tz; this.x = b.x * f.rx + b.y * f.ry + b.z * f.rz; this.y = b.x * f.ux + b.y * f.uy + b.z * f.uz; }
     this.pose(); this.leeT = 1; if (quat) { this.lee.copy(this.ship).invert().premultiply(quat); this.leeT = 0; }
@@ -52,6 +53,8 @@ export class Ride {
     // The quick water holds on to whoever is in it, a little.
     if (off < CATCH * 1.3) { px -= lx * 0.9; py -= ly * 0.9; }
     for (const e of A.eddies) { const z = Math.abs(e.s - this.s); if (z > e.r * 3 || e.alt !== this.alt) continue; const ex = e.x - this.x, ey = e.y - this.y, l = Math.hypot(ex, ey) || 1, p = 210 * smoothstep(e.r * 3, 0, z) * smoothstep(e.r * 1.8, e.r * 0.4, l); px += (ex / l) * p - (ey / l) * p * 0.8; py += (ey / l) * p + (ex / l) * p * 0.8; }
+    // A wheel draws the water in after it, and whatever is in the water.
+    const W = this.wheel; if (W && W.alt === this.alt) { const z = this.ahead(W); if (z > 0 && z < 1500) { const n = 0.9 * smoothstep(1500, 500, z); px += clamp((W.x - this.x) * n, -190, 190); py += clamp((W.y - this.y) * n, -190, 190); } }
     const R = f.r * WALL - 14, rr = Math.hypot(this.x, this.y) / R; if (rr > 0.72) { const p = 330 * smoothstep(0.72, 1.05, rr); px -= (this.x / (rr * R)) * p; py -= (this.y / (rr * R)) * p; }
     // ---- Where to. Right is right whichever way along it one goes.
     const most = 640 + 0.13 * this.v, tx = Math.sin(this.yaw) * most * d - inp.roll * 260 * d + px, ty = Math.sin(this.pitch) * most + inp.lift * 330 + py; this.vx += (tx - this.vx) * damp(4.2 - 2.6 * this.stun, dt); this.vy += (ty - this.vy) * damp(4.2 - 2.6 * this.stun, dt);

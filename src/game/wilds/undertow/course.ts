@@ -82,7 +82,7 @@ export function arm(seed: number): Arm {
   // ---- What colour it is: three waters, one after another.
   const hue = g.int(0, HUES.length - 1), hues = [hue, (hue + g.int(1, 2)) % HUES.length, (hue + g.int(3, 5)) % HUES.length].map((h) => HUES[h]!), mid = (H.a + H.b) / 2;
   for (let i = 0; i < KNOTS; i++) { const d = i * STEP, k = d < mid ? smoothstep(mid * 0.35, mid * 0.9, d) : 1 + smoothstep(lerp(mid, LONG, 0.3), lerp(mid, LONG, 0.8), d), h = Math.min(1, Math.floor(k)), f = k - h; for (const T of [main, alt]) for (let q = 0; q < 3; q++) { const own = T === alt ? 0.16 : 0; T.deep[i * 3 + q] = lerp(hues[h]!.deep[q]!, hues[h + 1]!.deep[q]!, f); T.glow[i * 3 + q] = lerp(lerp(hues[h]!.glow[q]!, hues[h + 1]!.glow[q]!, f), hues[(h + 2) % 3]!.glow[q]!, own * apart(d) * 2); } }
-  const A: Arm = { seed, sections, main, alt, fork, glints: [], things: [], eddies: [], line: [0, 1, 2, 3].map((k) => ({ a: g.range(0, TAU), w: TAU / g.range(5200, 9800), f: k % 2 ? 0.34 : 0.22 })) };
+  const A: Arm = { seed, sections, main, alt, fork, glints: [], things: [], eddies: [], line: [0, 1, 2, 3].map((k) => ({ a: g.range(0, TAU), w: TAU / g.range(10_500, 16_500), f: k % 2 ? 0.34 : 0.22 })) };
   fill(A, new Rng(hash32(seed, 0xf111)));
   return A;
 }
@@ -112,10 +112,15 @@ export function at(t: Track, s: number, o: Frame): Frame {
   return o;
 }
 export const take = (a: Float32Array, s: number) => { const k = clamp(s / STEP, 0, KNOTS - 1.001), i = Math.floor(k); return lerp(a[i]!, a[i + 1]!, k - i); };
+/** How wide it is for the quick water, which begins to draw in well before the walls do, or nobody could follow it from a hall into the narrows. */
+const room = (r: Float32Array, s: number) => { let t = 0; for (let i = -4; i <= 4; i++) { let l = 620; for (let j = -1; j <= 1; j++) l = Math.min(l, take(r, s + i * 420 + j * 1400)); t += l; } return Math.min(t / 9, take(r, s)); };
+/** Where the sluice wheel is: part way along the slow branch. */
+const wheelAt = (A: Arm) => (A.fork.a + A.fork.b) / 2 - 900;
 /** Where the quick water runs, across the tube. */
 export function stream(A: Arm, alt: boolean, s: number, o: { x: number; y: number }) {
-  const T = alt ? A.alt : A.main, r = Math.min(take(T.r, s), 620), [p, q, m, n] = A.line as [Arm['line'][0], Arm['line'][0], Arm['line'][0], Arm['line'][0]], e = smoothstep(600, 5000, s) * smoothstep(LONG - 600, LONG - 5000, s), z = alt ? 1.9 * smoothstep(A.fork.a, A.fork.a + 4000, s) * smoothstep(A.fork.b, A.fork.b - 4000, s) : 0;
-  o.x = r * e * (p.f * 1.5 * Math.sin(s * p.w + p.a + z) + q.f * Math.sin(s * q.w * 1.7 + q.a)); o.y = r * e * (m.f * 1.5 * Math.cos(s * m.w + m.a - z) + n.f * Math.sin(s * n.w * 1.6 + n.a)); const l = Math.hypot(o.x, o.y), most = r * 0.62; if (l > most) { o.x *= most / l; o.y *= most / l; }
+  // It settles to the middle for the wheel, which comes along with the ship: so the bright water goes through it all the way there.
+  const T = alt ? A.alt : A.main, calm = alt !== A.fork.quick ? 1 - smoothstep(6300, 1700, Math.abs(s - wheelAt(A))) * +(s > A.fork.a && s < A.fork.b) : 1, r = room(T.r, s) * calm, [p, q, m, n] = A.line as [Arm['line'][0], Arm['line'][0], Arm['line'][0], Arm['line'][0]], e = smoothstep(600, 5000, s) * smoothstep(LONG - 600, LONG - 5000, s), z = alt ? 1.9 * smoothstep(A.fork.a, A.fork.a + 4000, s) * smoothstep(A.fork.b, A.fork.b - 4000, s) : 0;
+  o.x = r * e * (p.f * 1.5 * Math.sin(s * p.w + p.a + z) + q.f * Math.sin(s * q.w * 1.5 + q.a)); o.y = r * e * (m.f * 1.5 * Math.cos(s * m.w + m.a - z) + n.f * Math.sin(s * n.w * 1.4 + n.a)); const l = Math.hypot(o.x, o.y), most = r * 0.62; if (l > most) { o.x *= most / l; o.y *= most / l; }
   return o;
 }
 
@@ -137,7 +142,7 @@ function fill(A: Arm, g: Rng) {
   put(places[3]!, H.a + 3300, false, Math.cos(a0 + 2.4) * 900, Math.sin(a0 + 2.4) * 900, 0.55, big[places[3]!]! * 0.8, big[places[3]!]!, 0.2); put(places[4]!, H.b - 3000, false, Math.cos(a0 + 4.1) * 800, Math.sin(a0 + 4.1) * 800, 0.55, big[places[4]!]! * 0.8, big[places[4]!]!, 0.2);
   for (let i = 0; i < 5; i++) { const t = g.range(0, TAU), l = g.range(600, 1700); put(g.pick(['rock', 'crate', 'beam'] as const), lerp(H.a + 2500, H.b - 2500, (i + 0.5) / 5), false, Math.cos(t) * l, Math.sin(t) * l, 0.5, 90, g.range(60, 130), 0.6); }
   // ---- The old sluice, in the slow branch, with the quick water going through the middle of it.
-  { const s = (F.a + F.b) / 2 - 900; stream(A, rich, s, q); put('wheel', s, !F.quick, q.x, q.y, 0.5, 0, 150, 0); }
+  put('wheel', wheelAt(A), rich, 0, 0, 0.5, 0, 185, 0);
   // ---- Others on their way.
   for (const s of [lerp(glides[0]!.a, glides[0]!.b, 0.85), H.a + 5000, LONG - 9000]) { const R = Math.min(take(A.main.r, s), 900), t = g.range(0, TAU), n = g.int(1, 3); for (let i = 0; i < n; i++) put('traveller', s + i * 260, false, Math.cos(t + i * 0.25) * R * (0.5 + 0.08 * i), Math.sin(t + i * 0.25) * R * (0.5 + 0.08 * i), -0.35, 34, 34, 0); }
   // ---- Holes in the water, and what shines.

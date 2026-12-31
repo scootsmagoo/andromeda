@@ -8,7 +8,7 @@ export const HAIL = {
     { label: 'Admiral, the war is over.', back: 'So people tell me, now and then, when they would like me to stop. I should need it in the proper form.' },
     { label: 'Is it “please”?', back: 'It was “please” on a Tuesday, once. We were all very young. I am sorry. It is not Tuesday.' },
   ],
-  order: { label: 'I have an order for you, from the Wren.', back: 'Then you must bring it to me by hand. That is the regulation. I am to fire on you until you do. I do apologise.' },
+  order: { label: 'I have an order for you, from the Linnet.', back: 'Then you must bring it to me by hand. That is the regulation. I am to fire on you until you do. I do apologise.' },
   none: 'No answer. Quite right. One should never give it over an open channel.',
   wake: 'Beat to quarters, if you please. Lamps on, all decks.',
 };
@@ -38,8 +38,8 @@ export const LINES = {
 /** What the signal lamps say, in the order they are found. Each ends by saying where the next one is. */
 export const LAMPS = [
   { ship: 'The Kindly Light', line: 'TO ANY SHIP. HE WILL NOT STOP UNTIL HE IS RELIEVED. THOSE WERE HIS ORDERS. A COURIER CAME WITH NEW ONES. ASK THE ENEMY WHAT BECAME OF HER.', next: 'Find the enemy ship, the Small Mercy' },
-  { ship: 'The Small Mercy', line: 'WE SHOT DOWN THE COURIER. WE THOUGHT SHE WAS A BOMB. SHE WAS ONLY FAST. SHE IS LYING ASTERN OF US. THE LETTER IS STILL IN HER. WE ARE SORRY.', next: 'Find the courier, the Wren' },
-  { ship: 'The Wren', line: 'FLEET TO LONG PATIENCE. IT IS FINISHED. NOBODY WON. WHOEVER BRINGS YOU THIS HAS THE WATCH. SAY “I RELIEVE YOU, SIR” AND COME HOME.', next: 'You have his orders. Take them to him, at the heart of the ship' },
+  { ship: 'The Small Mercy', line: 'WE SHOT DOWN THE COURIER. WE THOUGHT SHE WAS A BOMB. SHE WAS ONLY FAST. SHE IS LYING ASTERN OF US. THE LETTER IS STILL IN HER. WE ARE SORRY.', next: 'Find the courier, the Linnet' },
+  { ship: 'The Linnet', line: 'FLEET TO LONG PATIENCE. IT IS FINISHED. NOBODY WON. WHOEVER BRINGS YOU THIS HAS THE WATCH. SAY “I RELIEVE YOU, SIR” AND COME HOME.', next: 'You have his orders. Take them to him, at the heart of the ship' },
 ] as const;
 export const RELIEF = {
   open: 'What is that you have there? That is the fleet’s own hand. Read it to me. My eyes are not what they were. I have not got eyes.',

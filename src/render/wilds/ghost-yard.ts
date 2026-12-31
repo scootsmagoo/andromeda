@@ -13,7 +13,7 @@ const hulk = (p: THREE.Vector3, q: THREE.Quaternion, s: number, kind: number): H
 /** Kinds: his whole, his fore, his aft, theirs whole, theirs fore, theirs aft. */
 export function layout(seed: number): { hulks: Hulk[]; lanterns: Lantern[] } {
   const r = new Rng(seed), hulks: Hulk[] = [], turn = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-0.9, 0.9), r.range(0, 6.28), r.range(-1.4, 1.4)));
-  const own = [[9400, 1100, -5400, 2, 1.5, 'Kindly Light'], [12200, -700, 300, 3, 1.35, 'Small Mercy'], [9100, 1700, 5900, 3, 0.42, 'Wren']] as const, lanterns = own.map(([x, y, z, k, s, ship]) => { const h = hulk(V(x, y, z), turn(), s, k); hulks.push(h); return { p: V(0, (k < 3 ? 74 : 104) * s, (k === 2 ? 60 : 20) * s).applyQuaternion(h.q).add(h.p), ship, at: h }; });
+  const own = [[9400, 1100, -5400, 2, 1.5, 'Kindly Light'], [12200, -700, 300, 3, 1.35, 'Small Mercy'], [9100, 1700, 5900, 3, 0.42, 'Linnet']] as const, lanterns = own.map(([x, y, z, k, s, ship]) => { const h = hulk(V(x, y, z), turn(), s, k); hulks.push(h); return { p: V(0, (k < 3 ? 74 : 104) * s, (k === 2 ? 60 : 20) * s).applyQuaternion(h.q).add(h.p), ship, at: h }; });
   for (let i = 0; hulks.length < 50 && i < 900; i++) {
     const near = hulks.length < 17, w = r.range(0, 6.283), R = near ? r.range(3100, 7000) : r.range(6500, 25000), p = V(Math.cos(w) * R, r.range(-1, 1) * (near ? 2500 : 5200), near ? r.range(-8200, 8200) : Math.sin(w) * R * 1.1);
     if (Math.abs(p.x) < 2600 && Math.abs(p.y) < 2300 && Math.abs(p.z) < 8200) continue; if (hulks.some((h) => h.p.distanceTo(p) < 1500)) continue;

@@ -122,7 +122,7 @@ export class Factory {
     }
     void this.spin;
   }
-  loose(p: Part, mine: boolean, at: V3) { p.line = 0; p.back = 24; this.hunt.snap(at, mine); if (this.lines === 0) this.hunt.onCut(this.herd.old); }
+  loose(p: Part, mine: boolean, at: V3) { p.line = 0; p.back = 15; this.hunt.snap(at, mine); if (this.lines === 0) this.hunt.onCut(this.herd.old); }
   struck(id: string, dmg: number) { const p = this.parts.find((q) => q.id === id); if (!p || p.hull <= 0) return; p.hull -= dmg; if (p.hull > 0) return; p.hull = 0; const c = this.c; c.ord.explode(p.pos, ZERO, p.what === 'winch' ? 60 : 38); c.shake(0.3); p.mesh.visible = false; const i = this.hunt.list.indexOf(p); if (i >= 0) this.hunt.list.splice(i, 1); if (p.line > 0) this.loose(p, false, this.herd.old.w.place(p.hook, e0)); this.hunt.onKill(p.what, 'player'); }
   /** She comes up through the middle of it. */
   split() { this.broken = 0; const c = this.c; for (const p of this.parts) { p.hull = 0; const i = this.hunt.list.indexOf(p); if (i >= 0) this.hunt.list.splice(i, 1); } c.ord.reactor(this.pos, ZERO, 210); for (let i = 0; i < 14; i++) c.ord.later(i * 0.07, a.copy(this.pos).add(b.set((Math.random() - 0.5) * 460, (Math.random() - 0.5) * 340, (Math.random() - 0.5) * 160).applyQuaternion(this.quat)), ZERO, (p, v) => c.ord.blast(p, v, 50 + 50 * Math.random(), 0.7)); c.shake(1.4); c.audio.boom(400, 1); }

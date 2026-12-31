@@ -757,7 +757,8 @@ export class Flight {
   private turn(dt: number, inp: FlightInput, gain: number) {
     const curve = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.5);
     const dead = Math.hypot(inp.x, inp.y) < 0.05 ? 0 : 1;
-    const k = damp(5, dt);
+    // Quick off the mark, and quicker to stop: a nose that coasts past the target is a nose nobody can aim.
+    const k = damp(dead ? 6.5 : 10, dt);
     this.rates.x += (-curve(inp.y) * 1.05 * gain * dead - this.rates.x) * k;
     this.rates.y += (-curve(inp.x) * 1.0 * gain * dead - this.rates.y) * k;
     this.rates.z += (inp.roll * 1.6 - this.rates.z) * k;

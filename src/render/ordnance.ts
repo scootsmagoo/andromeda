@@ -26,7 +26,7 @@ export interface Shot {
   /** A hit's worth. For a lance, the worth of the whole burn; it lands in slices. */
   damage: number; range: number; speed: number;
   target?: Body | null; css?: string;
-  /** Radians a second a missile can turn, and whether it was fired on a lock. Without a target it goes straight on. */
+  /** Radians a second a missile can turn, and whether it was fired on a lock. Without a target it goes straight on. A plain round given a `turn` leans after its target that much, and no more. */
   turn?: number; locked?: boolean;
   /** Beams with the same shooter and gun are one beam, held for as long as they keep being fired. */
   gun?: number;
@@ -48,6 +48,7 @@ const MINE = { wake: 0.9, smell: 700, last: 28 } as const;
 /** How long a singularity stays open, how far it reaches, and how hard it pulls at the rim, metres a second each second. */
 export const WELL = { last: 3.6, reach: 1150, pull: 420 } as const;
 
+const seeker = (k: ShotKind) => k === 'missile' || k === 'swarm';
 const enum P { Glow, Bolt, Fire, Ring, Beam }
 const MOTES = 2600, CHUNKS = 260, RIPPLES = 40;
 
@@ -297,7 +298,10 @@ export class Ordnance {
     if ((s.kind !== 'missile' && s.kind !== 'swarm') || !s.target) { const w = this.wall(s.pos, s.dir, q.left); if (w < q.left) { q.left = w; q.ground = q.wall = true; } }
     this.bolts.push(q);
     const big = s.kind === 'cannon' ? 2 : s.kind === 'mortar' || s.kind === 'well' ? 3.4 : s.kind === 'swarm' ? 1.4 : s.kind === 'missile' ? 2.4 : s.kind === 'flak' ? 1.6 : 1;
-    this.glow(s.pos, s.vel, 3.4 * big, 0.07, r * 7, g * 7, bl * 7);
+    // The player's own light up the gun they came out of, and spit.
+    const mine = s.by === 'player' && !seeker(s.kind);
+    this.glow(s.pos, s.vel, 3.4 * big * (mine ? 1.35 : 1), mine ? 0.09 : 0.07, r * 7, g * 7, bl * 7);
+    if (mine) this.spark(s.pos, s.vel, a.copy(s.dir).multiplyScalar(rnd(90, 170)).add(this.any(b, 14)), 0.09, 0.22 * big, r, g, bl, 8, 0.05);
     if (big > 1.5) for (let i = 0; i < 3; i++) this.spark(s.pos, s.vel, a.copy(s.dir).multiplyScalar(rnd(60, 190)).add(this.any(b, 26)), 0.12, 0.35, 1, 0.7, 0.35, 7);
     if (s.kind === 'missile') this.puff(s.pos, s.vel, a.copy(s.dir).multiplyScalar(-14), 0.9, 1, 5, 0.7);
     this.onFire(s);
@@ -648,6 +652,7 @@ export class Ordnance {
       }
       sp = Math.hypot(q.vx, q.vy, q.vz);
     }
+    else if (s.turn && s.target && bodies.includes(s.target)) this.lean(q, s.target, s.turn * dt);
     // Range is measured from the gun, not from wherever the shooter was drifting.
     const run = Math.min(1, q.left / Math.max(s.speed * dt, 1e-6)), dx = q.vx * dt * run, dy = q.vy * dt * run, dz = q.vz * dt * run;
     let best = 2, hit: Body | null = null;
@@ -688,6 +693,14 @@ export class Ordnance {
       for (let i = 0; i < 2; i++) this.puff(at, c, b.copy(a).add(this.any(d, 7)), 0.5, 1, 7, 1.4, 0.7);
     }
     return false;
+  }
+  /** Bends a round toward where its mark is going, in the frame it was fired in. Once past, it is past. */
+  private lean(q: Bolt, t: Body, most: number) {
+    const v = q.s.vel, sp = q.s.speed;
+    a.copy(t.pos).sub(b.set(q.x, q.y, q.z)); const soon = a.length() / sp;
+    a.addScaledVector(t.vel, soon).addScaledVector(v, -soon).normalize(); b.set(q.vx, q.vy, q.vz).sub(v).normalize();
+    const off = b.angleTo(a); if (off < 1e-5 || off > 0.6) return;
+    b.lerp(a, Math.min(1, most / off)).normalize().multiplyScalar(sp).add(v); q.vx = b.x; q.vy = b.y; q.vz = b.z;
   }
   private burst(q: Bolt, bodies: Body[]) {
     const s = q.s, p = at.clone();

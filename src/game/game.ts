@@ -79,6 +79,7 @@ import { Counter } from './counter';
 import { Dealings, cr } from './dealings';
 import { Doom } from './doom';
 import { Flight, berthing, lookQuat, type Mark } from './flight';
+import { ShipCam } from './shipcam';
 import { DeckFooting, GroundFooting, type Footing } from './footing';
 import { Hail } from './hail';
 import { Havoc, type Crash } from './havoc';
@@ -210,7 +211,7 @@ export class Game {
   private lamp = false;
   private camPos = V();
   private camQuat = new THREE.Quaternion();
-  private chase = { quat: new THREE.Quaternion(), dist: 24, orbit: 0, tilt: 0 };
+  private chase = new ShipCam();
   private warpS = { t: 0, star: null as StarRef | null, hop: null as Mark | null, loaded: false, planet: -1, odd: false, back: 'ship' as Mode };
   private scanT = -1;
   private scanned: { pos: () => THREE.Vector3; label: string; until: number; key: string }[] = [];
@@ -1631,7 +1632,8 @@ export class Game {
     const at = (p: { pos: THREE.Vector3 }) => f.angleTo(f2.copy(p.pos).sub(this.camPos)), big = this.mode === 'helm' && this.command.moon;
     const under = big && !this.foes.some((o) => at(o) < 0.07) ? this.locals.marks.find((m) => m.key === `p${m.body.def.id}` && !m.body.def.rubble && at(m) < Math.max(0.02, Math.asin(Math.min(1, m.radius / m.pos.distanceTo(this.camPos))))) : undefined;
     if (under) { this.flight.target = under; this.pointed = 'mark'; this.audio.confirm(); this.hud.toast(under.name, 'Targeted. Press X to destroy it.'); return; }
-    const foe = this.combat.pick(this.foes, this.camPos, f, first ?? null);
+    // In the pilot's seat "the middle" is the cross, which is on the nose and not always in the middle of the picture.
+    const own = this.mode === 'ship', foe = this.combat.pick(this.foes, own ? this.flight.pos : this.camPos, own ? V().set(0, 0, -1).applyQuaternion(this.flight.quat) : f, first ?? null);
     if (foe) {
       this.pointed = 'foe';
       this.audio.confirm();
@@ -2556,8 +2558,10 @@ export class Game {
   }
 
   private placeCamera(dt: number) {
-    const f = this.flight, cam = this.world.camera;
+    const f = this.flight, cam = this.world.camera, calm = !this.save.motion, parked = f.mode === 'landed' || this.mode === 'title';
     let fov = 62;
+    const ride = { pos: f.pos, quat: f.quat, vel: f.vel, free: this.mode === 'ship' && (f.mode === 'fly' || f.mode === 'pulse'), parked, boost: f.boost, pulse: f.pulse, near: f.berth && !f.berth.aside && f.mode !== 'fly' ? Math.min(1, 48 / this.ship.chase.dist) : 1, stick: this.input.stick, recoil: calm ? 0 : this.combat.recoil, jolt: calm ? STILL : this.combat.jolt };
+    if (!this.walker) this.chase.watch(dt, ride);
     if (this.mode === 'helm' || (this.mode === 'warp' && this.warpS.back === 'helm')) {
       const M = this.command.moon, show = this.ruin.view(M, this.camPos, this.camQuat, V().set(0, 1, 0).applyQuaternion(this.command.ship!.quat));
       if (!show) this.command.camera(dt, this.camPos, this.camQuat, this.input.stick);
@@ -2575,24 +2579,10 @@ export class Game {
     } else if (this.mode === 'dead' && this.crash && this.havoc.view(this.camPos, this.camQuat)) {
       fov = 58;
     } else if (this.ship.cockpit) {
-      this.camPos.copy(this.ship.eye).applyQuaternion(f.quat).add(f.pos);
-      this.camQuat.copy(f.quat);
-      fov = 62 + f.boost * 7 + f.pulse * 10;
+      this.chase.seat(this.ship.eye, ride, this.camPos, this.camQuat);
+      fov = 62 + f.boost * 10 + f.pulse * 10;
     } else {
-      const c = this.chase;
-      if (dt === 0) c.quat.copy(f.quat);
-      // The planet turns under the camera as well as the ship.
-      c.quat.slerp(f.quat, damp(5.5, dt));
-      const parked = f.mode === 'landed' || this.mode === 'title';
-      c.orbit += ((parked ? this.input.stick.x * 2.4 + 0.5 : 0) - c.orbit) * damp(2, dt);
-      c.tilt += ((parked ? 0.12 + this.input.stick.y * 0.35 : 0) - c.tilt) * damp(2, dt);
-      const sh = this.ship.chase, k = sh.dist / 22, near = f.berth && !f.berth.aside && f.mode !== 'fly' ? Math.min(1, 48 / sh.dist) : 1;
-      c.dist = Math.max(c.dist, sh.dist * 0.5);
-      c.dist += ((sh.dist + (f.boost * 5 + f.pulse * 8) * k) * near - c.dist) * damp(2.5, dt);
-      const q = c.quat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-c.tilt, -c.orbit, 0, 'YXZ')));
-      const back = V().set(0, this.ship.chase.height * near, c.dist).applyQuaternion(q);
-      this.camPos.copy(f.pos).add(back);
-      this.camQuat.copy(q);
+      this.chase.chase(dt, this.ship.chase, ride, this.camPos, this.camQuat);
       const b = f.body;
       if (!b.giant && this.camPos.distanceTo(b.pos) - b.def.radius < 12_000) {
         const g = b.groundHeight(this.camPos), low = Math.max(g, b.def.ocean ? 0 : -1e9) + 2.2 - (this.camPos.distanceTo(b.pos) - b.def.radius);
@@ -2601,14 +2591,14 @@ export class Game {
           if (parked) lookQuat(f.pos.clone().sub(this.camPos).add(V().set(0, 3, 0).applyQuaternion(f.quat)), f.up(V()), this.camQuat);
         }
       }
-      fov = 60 + f.boost * 9 + f.pulse * 14;
+      fov = 60 + f.boost * 12 + f.pulse * 14;
     }
     const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.armed.shake * 0.9 + this.havoc.shake + (this.doom.shake + this.ruin.shake) * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
     if (sh > 0.002) {
       const n = (s: number) => Math.sin(this.time * 47 * s) * Math.sin(this.time * 31.7 * s + s * 9);
       this.camQuat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(n(1) * sh * 0.016, n(1.31) * sh * 0.016, n(0.83) * sh * 0.02)));
     }
-    cam.fov += (fov - cam.fov) * (dt === 0 ? 1 : damp(this.armed.drawn ? 18 : 4, dt));
+    cam.fov += (fov - cam.fov) * (dt === 0 ? 1 : damp(this.armed.drawn ? 18 : this.mode === 'ship' ? 6 : 4, dt));
     cam.updateProjectionMatrix();
   }
 
@@ -2652,6 +2642,7 @@ export class Game {
       return;
     }
     if (this.mode === 'foot') i.look(dt);
+    dt *= this.combat.tempo(dt, this.save.motion && this.mode === 'ship');
     newFrame(dt, this.fade < 0.15 || this.mode === 'warp', this.fade < 0.15 && this.mode !== 'warp' && this.mode !== 'title');
     this.time += dt;
     const w = this.world, f = this.flight;

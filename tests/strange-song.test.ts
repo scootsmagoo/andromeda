@@ -36,7 +36,7 @@ describe('the ground', () => {
     expect(rows.length).toBe(7);
     for (const r of rows) for (const way of [r, [...r].reverse()]) for (const b of [0, 9, 20]) { const t = cross(way, b); expect(t, `row of ${r.length} ${r[0]!.kind} from beat ${b}`).toBeLessThan(110); }
   });
-  it('the notes of a row are close enough to step or hop between', () => { for (let i = 1; i < PADS.length; i++) { const a = PADS[i - 1]!, b = PADS[i]!; if (a.needs !== b.needs || a.part !== b.part) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 12) expect(d - a.r - b.r).toBeLessThan(2.6); } });
+  it('the notes of a row are close enough to step or hop between', () => { for (let i = 1; i < PADS.length; i++) { const a = PADS[i - 1]!, b = PADS[i]!; if (a.needs !== b.needs || a.part !== b.part) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 12) { expect(d - a.r - b.r).toBeLessThan(2.6); if (a.needs !== 'bell' || a.part !== 'drum') expect(Math.abs(a.y + (a.kind === 'mound' ? 0.55 : 0) - b.y - (b.kind === 'mound' ? 0.55 : 0)), `step ${i}`).toBeLessThan(0.74); } } });
   it('each hill comes up level with its ledge, and only for those who woke the one before', () => {
     PIPES.forEach((p, i) => { let hi = -9, no = -9; for (let b = 0; b < 26; b += 0.25) { hi = Math.max(hi, hill(p.hx, p.hz, heaves(b, i, false))); if (i) no = Math.max(no, hill(p.hx, p.hz, heaves(b, i - 1, false))); } expect(hi).toBeGreaterThan(p.y - 1.7); if (i) expect(no).toBeLessThan(p.y - 3); });
     const q = fromLow(4, 5), r = toLow(q.x, q.z); expect(r.x).toBeCloseTo(4); expect(r.z).toBeCloseTo(5); expect(toLow(ISLE.shore.x, ISLE.shore.z).z).toBeGreaterThan(40);

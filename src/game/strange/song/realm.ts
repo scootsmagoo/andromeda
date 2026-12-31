@@ -27,7 +27,7 @@ const GONGS = ['perch0', 'perch1', 'perch2'] as const, LIMIT = 0.42;
 
 /** Inside it. There is ground where there is sound, and not otherwise. */
 export class Hall extends RealmBase {
-  override gravity = 6.6; readonly step = null; override eye = 1.05; override sun = { dir: V(0.05, 0.42, -1).normalize(), color: new THREE.Color(0, 0, 0) };
+  override gravity = 6.6; readonly step = null; override eye = 1.05; override sun = { dir: V(-0.5, 0.62, 0.42).normalize(), color: new THREE.Color(0, 0, 0) };
   readonly beat = makeBeat(); readonly have = new Set<Part>(); readonly band: Band; readonly state: State;
   private work: Generator<void> | null; private c: StrangeCtx;
   private slabs!: Slabs; private hills!: Hills; private ropes!: Ropes; private walls!: Walls; private shore!: Shore; private moon!: Moon; private sky!: Heaven; private rings!: Ripples; private flowers!: Flowers; private motes!: Specks; private halo!: { mesh: THREE.Mesh; k: { value: number } };
@@ -54,7 +54,7 @@ export class Hall extends RealmBase {
   private *build(): Generator<void> {
     const w = this.world, B = this.beat, add = <T extends { mesh: THREE.Object3D; dispose(): void }>(q: T, where: THREE.Object3D) => { where.add(q.mesh); this.keep(q); return q; };
     const mat = this.keep(stuff(w.self, B)), two = this.keep(stuff(w.self, B, THREE.DoubleSide)), solid = (g: THREE.BufferGeometry, m = mat, cast = true) => { const o = new THREE.Mesh(this.keep(g), m); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; return o; }; yield;
-    this.sky = new Heaven(this, SKY, { uCh: B.uCh, uSw: B.uSw, uDay: this.day, uEnd: B.uEnd, uOwn: B.uOwn, uTint: { value: TINT.map((t) => V(...t)) }, uMoon: { value: this.sun.dir } }, SKY_PARS); yield;
+    this.sky = new Heaven(this, SKY, { uCh: B.uCh, uSw: B.uSw, uDay: this.day, uEnd: B.uEnd, uOwn: B.uOwn, uTint: { value: TINT.map((t) => V(...t)) }, uMoon: { value: V(0.05, 0.42, -1).normalize() } }, SKY_PARS); yield;
     const all = solid(scenery()); all.castShadow = false; this.group.add(all); yield;
     this.moon = add(new Moon(w, B), this.group); this.hills = add(new Hills(w, B), this.group); yield;
     this.ropes = add(new Ropes(w, B), this.group); this.shore = add(new Shore(w, B), this.group); yield;
@@ -79,14 +79,14 @@ export class Hall extends RealmBase {
     this.plate = solid(lift()); this.group.add(this.plate); const vi = solid(viola()); vi.position.set(SEAT.x, SEAT.y + 0.5, SEAT.z - 0.02); vi.rotation.y = 0.06; this.group.add(vi); yield;
     const h = hush(), H = new THREE.Group(); H.add(solid(h.body, two)); this.hush.eyes = solid(h.eyes, mat, false); this.hush.stars = solid(h.stars, mat, false); H.add(this.hush.eyes, this.hush.stars); this.group.add(H); this.hush.mesh = H; yield;
     const shaft = (at: P3, r0: number, r1: number, tall: number, tint: Rgb) => { const s = add(new Shaft(w, B, r0, r1, tall, tint), this.fx); s.mesh.position.set(at.x, at.y, at.z); this.shafts.push(s); return s; };
-    shaft(SEAT, 3.4, 1.2, 70, [0.75, 0.85, 1]); SINGERS.forEach((q) => shaft(q, 2.2, 5.5, 60, TINT[4]!)); shaft(ISLE.floor, LIFT, LIFT * 0.8, 100, [0.4, 0.5, 0.75]); shaft({ x: 0, y: 0.2, z: -9.4 }, 1.1, 3.2, 40, [1, 0.9, 0.7]);
+    shaft(SEAT, 3.4, 1.2, 70, [0.75, 0.85, 1]); SINGERS.forEach((q) => shaft({ x: q.x, y: q.y + 9.6, z: q.z }, 0.5, 6, 60, TINT[4]!)); shaft(ISLE.floor, LIFT, LIFT * 0.8, 100, [0.4, 0.5, 0.75]); shaft({ x: 0, y: 0.2, z: -9.4 }, 1.1, 3.2, 40, [1, 0.9, 0.7]);
     this.halo = this.warning(); this.light();
     const H0 = this.hush; if (this.c.has('hush')) { H0.mood = 'home'; H0.size = 1; } if (this.band.whole) { this.beat.uWave.value = 600; this.day.value = 1; this.shore.up.value = 1; this.shore.mesh.visible = true; }
     if (this.have.size) this.band.begin(0);
   }
   /** The house: tier on tier of small lights that anybody would take for stars. */
   private house(r: Rng) {
-    const L: ConstructorParameters<typeof Specks>[2][number][] = []; for (let t = 0; t < 30; t++) { const R = 350 + t * 9.5, y = -34 + t * 7.6 + (t > 14 ? 26 : 0), n = Math.round(R * 0.95); for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + t * 0.01; if (Math.cos(a) > 0.5 || i % 60 < 3 || r.chance(0.12)) continue; L.push({ p: [Math.sin(a) * R, y + r.range(-0.4, 0.4), -Math.cos(a) * R], s: r.range(1.1, 2.1), c: mixRgb([0.62, 0.55, 0.5], TINT[r.int(0, 4)]!, 0.25), part: 5, up: r.range(5, 11) }); } }
+    const L: ConstructorParameters<typeof Specks>[2][number][] = []; for (let t = 0; t < 30; t++) { const R = 350 + t * 9.5, y = -34 + t * 7.6 + (t > 14 ? 26 : 0), n = Math.round(R * 1.25); for (let i = 0; i < n; i++) { const a = ((i + r.range(-0.42, 0.42)) / n) * 6.2832 + t * 0.01; if (Math.cos(a) > 0.5 || i % 60 < 3 || r.chance(0.12)) continue; L.push({ p: [Math.sin(a) * R, y + r.range(-1.3, 1.3), -Math.cos(a) * R], s: r.range(1.1, 2.6), c: mixRgb([0.62, 0.55, 0.5], TINT[r.int(0, 4)]!, 0.25), part: 5, up: r.range(5, 11) }); } }
     for (const s of STRANDS) { const p = { x: 0, y: 0, z: 0 }; for (let i = 0; i <= 110; i++) { along(s, i / 110, p); L.push({ p: [p.x, p.y, p.z], s: 0.13, c: [0.7, 0.45, 0.12], part: 3 }); } }
     const q = new Specks(this.world, this.beat, L); this.keep(q); this.fx.add(q.mesh);
     const M: typeof L = []; for (let i = 0; i < 1500; i++) M.push({ p: [r.range(0, 90), r.range(0, 90), r.range(0, 90)], s: r.range(0.02, 0.07), c: mixRgb([0.6, 0.62, 0.7], TINT[i % 5]!, 0.35), part: i % 6 }); this.motes = new Specks(this.world, this.beat, M, 90); this.keep(this.motes); this.fx.add(this.motes.mesh);
@@ -101,7 +101,7 @@ export class Hall extends RealmBase {
     on(v(ISLE.skin, 9), k(TINT[1]!, 60), 46, 'drum', 'bell'); GONGS.forEach((id, i) => on(v(ISLE[id], 3.2), k([1, 0.45, 0.16], 22), 18, 'drum', `gong${i}`)); on(v(ISLE.skin, 3).add(V(9, 0, 2)), k([1, 0.5, 0.25], 14), 24, 'on');
     PIPES.forEach((p, i) => { const q = fromLow(p.x, p.z); on(V(q.x, LOW.y + p.y + 5, q.z), k(TINT[2]!, 60), 42, 'bass', `pipe${i}`); }); on(V(LOW.x, LOW.y + 26, LOW.z), k([0.2, 0.7, 0.8], 90), 70, 'bass', 'drums'); on(v(ISLE.shore, 4), k([0.5, 0.9, 0.9], 10), 24, 'on');
     on(v(ISLE.scroll, 6), k(TINT[3]!, 26), 34, 'on'); on(v(ISLE.bridge, 8), k(TINT[3]!, 36), 40, 'on'); on(v(ISLE.half, 5), k(TINT[3]!, 14), 24, 'string', 'strings');
-    SINGERS.forEach((q, i) => on(v(q, 12).add(V(0, 0, 6)), k(TINT[4]!, 70), 44, i === 2 ? 'choir' : 'moon', i === 2 ? undefined : `voice${i}`)); on(v(LOFT, 20).add(V(-14, 0, -18)), k([1, 0.55, 0.5], 90), 60, 'moon');
+    SINGERS.forEach((q, i) => on(v(q, 12).add(V(0, 0, 6)), k(TINT[4]!, 70), 44, i === 2 ? 'choir' : 'moon', i === 2 ? undefined : `voice${i}`)); { const a = ray(DIRS.choir - 62, 21), b = ray(DIRS.choir + 62, 21), d = ray(DIRS.choir, 12); on(V(LOFT.x + a.x, LOFT.y + 15, LOFT.z + a.z), k([1, 0.5, 0.42], 260), 52, 'moon'); on(V(LOFT.x + b.x, LOFT.y + 15, LOFT.z + b.z), k([1, 0.42, 0.6], 260), 52, 'moon'); on(V(LOFT.x + d.x, LOFT.y + 24, LOFT.z + d.z), k([0.85, 0.6, 1], 300), 60, 'moon'); }
     on(V(SEAT.x, SEAT.y + 6, SEAT.z), k([0.8, 0.88, 1], 26), 26, 'on'); on(v(ISLE.floor, 9), k([0.45, 0.55, 0.8], 34), 60, 'on');
   }
   private shine() {
@@ -205,7 +205,7 @@ export class Hall extends RealmBase {
       size = 1; const L = this.flowers.own; let best = -1, bd = 60; for (let i = 0; i < L.length; i++) { const f = L[i]!; if (f.gone || f.y > -90 || now - f.born < 0.7 || now - f.born > 70) continue; const d = Math.hypot(f.x - H.at.x, f.z - H.at.z) + (now - f.born) * -0.25; if (d < bd) { bd = d; best = i; } }
       if (best >= 0) { if (go(L[best]!, 5.4, 0.7) < 1.25) { this.flowers.pick(best, now); this.gulp(L[best]!, 0.4); H.eaten++; } } else go(p, 1.6, 6.5);
       const near = Math.hypot(H.at.x - SEAT.x, H.at.z - SEAT.z), me = Math.hypot(p.x - SEAT.x, p.z - SEAT.z);
-      if (near < 6.5 && me < 9 && H.eaten > 2) { H.mood = 'listen'; H.t = 0; this.still = 0; c.done('sat'); c.say('It has found the chair', 'The music will play from the beginning. Stand still, and let it listen until it stops.'); this.band.go('coming'); this.band.begin(0); }
+      if (near < 12 && me < 9 && H.eaten > 2) { H.mood = 'listen'; H.t = 0; this.still = 0; c.done('sat'); c.say('It has found the chair', 'The music will play from the beginning. Stand still, and let it listen until it stops.'); this.band.go('coming'); this.band.begin(0); }
     } else if (H.mood === 'listen') {
       size = 1; const at = { x: SEAT.x + 1.9, z: SEAT.z + 1.2, y: 0 }; const d = go(at, 3, 0.1); if (d < 0.4) { const a = Math.atan2(-H.at.x, -H.at.z); H.yaw += Math.atan2(Math.sin(a - H.yaw), Math.cos(a - H.yaw)) * damp(2, dt); } const t = this.band.at; shut = this.band.sounding ? smoothstep(3, 7, t) : 0;
       if (this.band.sounding && t > 2 && sp > 1) { if ((H.fidget += dt) > 0.7) { H.fidget = 0; c.say('It heard you move', 'The music has started again. Stand still until it stops.'); this.band.begin(0); shut = 0; } } else H.fidget = Math.max(0, H.fidget - dt);
@@ -324,6 +324,7 @@ export class Hall extends RealmBase {
     for (const o of this.folk) if (o.at.distanceTo(feet) < 14) out.push({ key: `song/n-${o.who}`, pos: v(o.at, o.tall + 0.25), label: NAMES[o.who][0], sub: NAMES[o.who][1] });
     if (feet.y < -60) { if (!has('hush') && this.hush.mood !== 'listen') job('chair', V(SEAT.x, SEAT.y + 1.7, SEAT.z), 'The empty chair'); else if (has('hush')) job('up', V(0, ISLE.floor.y + 2, 0), 'The way up'); return out; }
     if (!has('bell')) job('bell', V(this.bell.position.x, this.bell.position.y + 0.5, this.bell.position.z), 'The first bell');
+    else if (!has('spoke')) job('vane', V(2.4, 3.2, -8.2), 'The composer');
     else if (!has('drums')) { if (near(ISLE.skin, 45)) GONGS.forEach((id, i) => { if (!has(`gong${i}`)) job(`g${i}`, v(ISLE[id], 6.4), 'Gong'); }); else job('drums', v(ISLE.skin, 8), 'The drums'); }
     else if (!has('basses')) { if (near(LOW, LOW.r + 6)) { const i = [0, 1, 2].find((q) => !has(`pipe${q}`))!, q = fromLow(PIPES[i]!.x, PIPES[i]!.z); job(`p${i}`, V(q.x, LOW.y + PIPES[i]!.y + 8, q.z), 'Sleeping pipe'); } else job('low', v(ISLE.shore, 5), 'The low country'); }
     else if (!has('strings')) { if (near(ISLE.scroll, 14) || near(ISLE.bridge, 14)) STRANDS.slice(0, 3).forEach((s, i) => { if (!has(`string${i}`)) job(`s${i}`, v(near(ISLE.scroll, 30) ? s.a : s.b, 1.6), 'Silent string'); }); else job('long', v(ISLE.scroll, 9), 'The long strings'); }

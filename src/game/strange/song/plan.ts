@@ -19,10 +19,10 @@ export const DIRS = { stones: -80, low: 82, long: -27, choir: 30 } as const;
 const skin = ray(DIRS.stones, 104, 5), low = ray(DIRS.low, 122, -3), loft = ray(DIRS.choir, 158, 24);
 export const LOW = { ...low, r: 50 }, LOFT = { ...loft, r: 35 };
 const perch = (a: number, r: number, y: number): P3 => ({ x: skin.x + Math.sin(a) * r, y: skin.y + y, z: skin.z - Math.cos(a) * r });
-const scroll = ray(DIRS.long, 74, 8), bridge = ray(DIRS.long, 196, 17), shoreR = LOW.r + 3;
+const scroll = ray(DIRS.long, 74, 6.6), bridge = ray(DIRS.long, 196, 17), shoreR = LOW.r + 3;
 export const ISLES: readonly Isle[] = [
   { id: 'pier', x: 4, y: -2.5, z: 66, r: 6.5 }, { id: 'podium', x: 0, y: 0, z: 0, r: 14 },
-  { id: 'skin', ...skin, r: 15 }, { id: 'perch0', ...perch(-1.9, 27, 5), r: 4.6 }, { id: 'perch1', ...perch(-0.55, 28, 8), r: 4.6 }, { id: 'perch2', ...perch(0.75, 27, 11), r: 4.6 },
+  { id: 'skin', ...skin, r: 15 }, { id: 'perch0', ...perch(-1.9, 27, 5), r: 4.6 }, { id: 'perch1', ...perch(-0.55, 28, 8), r: 4.6 }, { id: 'perch2', ...perch(0.75, 27, 10), r: 4.6 },
   { id: 'shore', ...ray(DIRS.low, 122 - shoreR + 1, -2.4), r: 5 },
   { id: 'scroll', ...scroll, r: 10 }, { id: 'bridge', ...bridge, r: 12 }, { id: 'half', ...ray(DIRS.choir, 70, 11), r: 6 }, { id: 'loft', ...loft, r: 35 },
   { id: 'floor', x: 0, y: -112, z: 0, r: 44 },
@@ -36,22 +36,22 @@ export type PadKind = 'key' | 'stone' | 'rest' | 'mound';
 export interface Pad extends P3 { kind: PadKind; r: number; yaw: number; ons: readonly number[]; hold: number; part: Part; needs: string; /** How far it heaves, metres. */ heave: number; m: number }
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 /** A row of notes from one place to another, struck one after another, one a beat, so that somebody walking is always just behind the tune. */
-function row(a: P3, ar: number, b: P3, br: number, o: { kind: PadKind; part: Part; needs: string; gap: number; r: number; every: number; hold: number; rest: number; sway: number; arch?: number; heave?: number; seed: number }): Pad[] {
+function row(a: P3, ar: number, b: P3, br: number, o: { kind: PadKind; part: Part; needs: string; gap: number; r: number; every: number; hold: number; rest: number; sway: number; /** With one, it begins and ends level with the ground, to walk straight on to. */ arch?: number; /** Climbs by the same step all the way. */ even?: boolean; heave?: number; seed: number }): Pad[] {
   const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, from = ar + o.gap * 0.42, to = L - br - o.gap * 0.42, n = Math.max(2, Math.round((to - from) / o.gap) + 1), g = new Rng(o.seed), yaw = Math.atan2(-ux, -uz);
   return range(n).map((i) => {
     const s = from + ((to - from) * i) / (n - 1), k = s / L, w = Math.sin(k * Math.PI * 2 + o.seed) * o.sway * Math.sin(k * Math.PI), rest = i % o.rest === o.rest - 1 && i < n - 1;
     const ons: number[] = []; for (let t = i % o.every; t < STOP - 0.5; t += o.every) ons.push(t);
-    return { x: a.x + ux * s - uz * w, y: a.y + (b.y - a.y) * smoothstep(0, 1, k) + Math.sin(k * Math.PI) * (o.arch ?? 0), z: a.z + uz * s + ux * w, kind: rest ? 'rest' : o.kind, r: rest ? o.r * 1.25 : o.r, yaw: yaw + g.range(-0.12, 0.12), ons, hold: o.hold, part: o.part, needs: o.needs, heave: rest ? 0 : o.heave ?? 0, m: [69, 74, 76, 78, 81, 78, 76, 74][i % 8]! } satisfies Pad;
+    return { x: a.x + ux * s - uz * w, y: o.even ? a.y - 0.3 + (rest ? 0.55 : 0) + ((b.y - a.y) * (i + 1)) / (n + 1) : o.arch === undefined ? a.y + (b.y - a.y) * smoothstep(0, 1, k) : a.y + (b.y - a.y) * smoothstep(0, 1, i / (n - 1)) + Math.sin((i / (n - 1)) * Math.PI) ** 2 * o.arch, z: a.z + uz * s + ux * w, kind: rest ? 'rest' : o.kind, r: rest ? o.r * 1.25 : o.r, yaw: yaw + g.range(-0.12, 0.12), ons, hold: o.hold, part: o.part, needs: o.needs, heave: rest ? 0 : o.heave ?? 0, m: [69, 74, 76, 78, 81, 78, 76, 74][i % 8]! } satisfies Pad;
   });
 }
 /** Steps round the skin up to where the gongs hang, in twos, left foot and right foot. */
 const climb = (i: 0 | 1 | 2, seed: number) => row(ISLE.skin, 15, ISLE[`perch${i}`], 4.6, { kind: 'stone', part: 'drum', needs: 'bell', gap: 3.4, r: 1.25, every: 2, hold: 1.55, rest: 9, sway: 0, seed });
 export const PADS: readonly Pad[] = [
-  ...row(ISLE.pier, 6.5, ISLE.podium, 14, { kind: 'key', part: 'bell', needs: 'bell', gap: 4, r: 1.75, every: 12, hold: 8, rest: 4, sway: 5, arch: -1.5, seed: 3 }),
-  ...row(ISLE.podium, 14, ISLE.skin, 15, { kind: 'key', part: 'bell', needs: 'bell', gap: 4, r: 1.65, every: 8, hold: 5.6, rest: 4, sway: 9, arch: 3, seed: 7 }),
+  ...row(ISLE.pier, 6.5, ISLE.podium, 14, { kind: 'key', part: 'bell', needs: 'bell', gap: 4, r: 1.75, every: 12, hold: 8, rest: 4, sway: 5, arch: -1, seed: 3 }),
+  ...row(ISLE.podium, 14, ISLE.skin, 15, { kind: 'key', part: 'bell', needs: 'bell', gap: 4, r: 1.65, every: 8, hold: 5.6, rest: 4, sway: 9, arch: 1, seed: 7 }),
   ...climb(0, 1), ...climb(1, 2), ...climb(2, 5),
-  ...row(ISLE.podium, 14, ISLE.shore, 5, { kind: 'stone', part: 'drum', needs: 'drums', gap: 3.7, r: 1.45, every: 4, hold: 2.9, rest: 3, sway: 7, arch: 3, seed: 11 }),
-  ...row(ISLE.podium, 14, ISLE.scroll, 10, { kind: 'mound', part: 'bass', needs: 'basses', gap: 8.6, r: 4.1, every: 8, hold: 6.6, rest: 9, sway: 4, heave: 2.2, seed: 5 }),
+  ...row(ISLE.podium, 14, ISLE.shore, 5, { kind: 'stone', part: 'drum', needs: 'drums', gap: 3.7, r: 1.45, every: 4, hold: 2.9, rest: 3, sway: 7, arch: 1.4, seed: 11 }),
+  ...row(ISLE.podium, 14, ISLE.scroll, 10, { kind: 'mound', part: 'bass', needs: 'basses', gap: 5.4, r: 3, every: 8, hold: 7.5, rest: 5, sway: 4, heave: 0.5, even: true, seed: 5 }),
 ];
 /** Beats since it was last struck, or a great many. */
 export function since(p: Pad, beat: number): number { const t = beatOf(beat); let best = 99; for (const o of p.ons) { const d = t - o; if (d >= 0 && d < best) best = d; } return best; }
@@ -71,7 +71,7 @@ export function swell(t: number, at: number, each: number): number { const s = (
 // ---- The low country
 
 /** The three pipes, in the low country's own axes (x right, z back, seen from the shore), how high their ledges are, and the hill that comes up beside each. */
-export const PIPES = [{ x: -15, z: 13, y: 3.4, hx: -8.4, hz: 15.5, h: 3.3, at: 0 }, { x: 21, z: 2, y: 6.4, hx: 14.2, hz: 4.6, h: 6.3, at: 4 }, { x: -4, z: -25, y: 10.4, hx: 1.6, hz: -20, h: 10.4, at: 0 }] as const;
+export const PIPES = [{ x: -15, z: 13, y: 3.4, hx: -8.4, hz: 15.5, h: 4.3, at: 0 }, { x: 21, z: 2, y: 6.4, hx: 14.2, hz: 4.6, h: 8.1, at: 4 }, { x: -4, z: -25, y: 10.4, hx: 1.6, hz: -20, h: 13, at: 0 }] as const;
 export const LEDGE = 3.4;
 const la = (DIRS.low * Math.PI) / 180, lc = Math.cos(la), ls = Math.sin(la);
 /** Out of the low country's axes, and into them. The shore is at +z. */

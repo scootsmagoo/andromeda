@@ -14,13 +14,19 @@ import { restoreAll } from '../src/universe/lost';
 import { SMALL_ARMS } from '../src/universe/smallarms';
 
 function rig(purse: Purse = freshPurse(), stuck: string | null = null) {
-  const deals = new Dealings({ purse } as SaveData, () => {}, () => {}), kit = new Kit(), swaps: boolean[] = [], did: string[] = [];
+  const deals = new Dealings({ purse } as SaveData, () => {}, () => {}), kit = new Kit(), swaps: boolean[] = [], did: string[] = [], tame = new Set<string>();
   deals.onShip = (s) => swaps.push(s);
-  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), battle: () => null, smite: () => 3, calm: () => did.push('calm'), parade: () => true, strange: () => {}, done: () => false, wild: () => {}, tamed: () => false, save: () => did.push('save'), bridge: () => (did.push('bridge'), true), aboard: () => did.includes('bridge'), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
-  return { deals, kit, swaps, did, cheats, p: purse };
+  const cheats = new Cheats(deals, { arm: (id) => kit.give(id), swap: () => stuck, crewed: () => did.push('crew'), flagged: () => did.push('flag'), mend: () => did.push('mend'), battle: () => null, smite: () => 3, calm: () => did.push('calm'), parade: () => true, strange: () => {}, done: () => false, wild: (id, on) => { if (on) tame.add(id); else tame.delete(id); }, tamed: (id) => tame.has(id), save: () => did.push('save'), bridge: () => (did.push('bridge'), true), aboard: () => did.includes('bridge'), rebuild: () => { did.push('rebuild'); return restoreAll(); } });
+  return { deals, kit, swaps, did, tame, cheats, p: purse };
 }
 
 describe('cheats', () => {
+  it('mark wild things done, all or one, and take it back', () => {
+    const { cheats, tame } = rig();
+    cheats.run('wild belt'); expect([...tame]).toEqual(['belt']); cheats.run('wild the shoals'); expect(tame.size).toBe(0);
+    cheats.run('wild whale song'); expect([...tame]).toEqual(['whales']); expect(String(cheats.run('wild teapot'))).toContain('nothing by that name'); expect(tame.size).toBe(1);
+    cheats.run('wild'); expect(tame.size).toBe(17);
+  });
   it('turn on, off and over, however they are typed', () => {
     const { cheats, p } = rig();
     for (const s of ['god', '  GOD on ', 'god mode on', 'godmode on', 'iddqd on', '/god on']) { cheats.run(s); expect(p.cheats.god, s).toBe(true); }

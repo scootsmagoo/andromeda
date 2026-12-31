@@ -12,7 +12,7 @@ import { atWar, warClock } from '../universe/war';
 import { realms } from './realm';
 import { FACTIONS, UNALIGNED_CSS, capitalStars } from '../universe/civ';
 import { typeLabel, generateSystem, isGiant, starDescription } from '../universe/system';
-import type { PlanetDef, StarRef } from '../universe/types';
+import type { PlanetDef, StarRef, SystemDef } from '../universe/types';
 import { WILD, WILD_BY, type WildId } from '../universe/wilds';
 
 export interface MapCallbacks {
@@ -22,7 +22,7 @@ export interface MapCallbacks {
   battles(): { star: StarRef; title: string; note: string; css: string }[];
   bookmarks(): { name: string; address: string; note: string }[];
   /** What there is in wild space at a star, or without one, every kind there is to look for. */
-  wild(star?: StarRef): WildId[];
+  wild(star?: StarRef, sys?: SystemDef): WildId[];
   hover?(): void;
   select?(): void;
 }
@@ -163,9 +163,9 @@ const FILTERS: { id: Filter; label: string }[] = [
 const FLAG: Record<Filter, number> = { any: 0, temperate: 1, strange: 2, rings: 4, settled: 8, /** By kind: see `wildBit`. */ wild: 0 };
 const wildBit = (id: WildId) => 16 << WILD.findIndex((d) => d.id === id);
 
-function flagsOf(s: StarRef): number {
+function flagsOf(s: StarRef, wild: MapCallbacks['wild']): number {
   const sys = generateSystem(s);
-  let f = 0, odd = 0;
+  let f = wild(s, sys).reduce((n, id) => n | wildBit(id), 0), odd = 0;
   for (const p of sys.planets) {
     if (p.type === 'terran') f |= 1;
     if (p.type === 'city' || p.cities.length) f |= 8;
@@ -1006,7 +1006,7 @@ export class GalaxyMap {
       const t0 = performance.now();
       while (this.scanQueue.length && performance.now() - t0 < 3) {
         const s = this.scanQueue.pop()!;
-        this.flags.set(s.seed, this.cb.wild(s).reduce((n, id) => n | wildBit(id), flagsOf(s)));
+        this.flags.set(s.seed, flagsOf(s, this.cb.wild));
       }
       if (this.flags.size > 40_000) this.flags.clear();
       this.matchDirty = true;
@@ -1087,7 +1087,7 @@ export class GalaxyMap {
     const held = facts.lastElementChild as HTMLElement;
     held.style.color = civ.faction?.css ?? UNALIGNED_CSS;
     if (civ.stations.length) fact('Stations', civ.stations.map((q) => q.name).join(', '));
-    const wild = this.cb.wild(s); if (wild.length) fact('Wild space', wild.map((id) => WILD_BY[id].name).join(', '));
+    const wild = this.cb.wild(s, sys); if (wild.length) fact('Wild space', wild.map((id) => WILD_BY[id].name).join(', '));
     const notes = h('ul', 'gm-notes');
     for (const n of sys.notes) notes.append(h('li', '', n));
     const worlds = h('ul', 'gm-worlds');

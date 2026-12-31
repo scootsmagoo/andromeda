@@ -22,7 +22,7 @@ const parts = {
   },
   /** An hour of the station, and what it says about what the player does. */
   async radio({ go, look, ok }) {
-    const a = await go('hello', async () => { const said = (window.said = []), s = G.hud.shout.bind(G.hud); G.hud.shout = (n, l) => { if (/Wick/.test(n)) said.push([F(G.time, 0), l]); s(n, l); }; await until(() => said.length, 120); return { said, t: toasts() }; }); ok('says hello', a.said.length === 1); await look('hello');
+    const a = await go('hello', async () => { const said = (window.said = []), s = G.hud.shout.bind(G.hud); G.hud.shout = (n, l) => { if (/Wick/.test(n)) said.push([F(G.time, 0), l]); s(n, l); }; for (let i = 0; i < 40 && !said.length; i++) { document.querySelectorAll('.hud-bark.on, .hud-read.on, .hud-banner.on').forEach((e) => e.classList.remove('on')); await run(3, 0.1); } return { said, t: toasts() }; }); ok('says hello', a.said.length === 1); await look('hello');
     const b = await go('an hour', async () => { G.nowhere.h.free = () => G.mode === 'ship' && !G.wild.in; for (let i = 0; i < 3600 && said.length < 60; i++) G.nowhere.update(1); return said.map((x) => x[1]); }); ok('every few minutes', b.length > 12 && b.length < 30); ok('nothing twice', new Set(b).size === b.length); ok('nothing left in braces', !b.some((x) => /[{}]/.test(x)));
     const c = await go('has done one', async () => { said.length = 0; const id = G.wild.spots[0].spot.def.id, go = (n) => { for (let i = 0; i < n; i++) G.nowhere.update(1); }; G.wild.setBest(id, 'lap', 80); G.wild.done(id, 'over'); G.save.strange.kitchen = ['over', 'gift']; go(70); G.wild.setBest(id, 'lap', 71.25); go(40); return said; }); ok('and hears of it', c.length >= 3);
     const d = await go('off', async () => { said.length = 0; G.save.radio = false; for (let i = 0; i < 900; i++) G.nowhere.update(1); G.save.radio = true; return said.length; }); ok('off is off', d === 0);
@@ -35,7 +35,7 @@ const parts = {
     const r = await go('right', async () => { const c = G.save.purse.credits; G.nowhere.answer(); await run(0.2); for (const k of ['Digit2', 'Digit2', 'Digit1']) { await tap(k); await run(0.2); } return { t: document.querySelector('.talk').textContent, known: G.save.nowhere.known, paid: G.save.purse.credits - c }; }); ok('home', r.known && r.paid > 0); await look('home');
   },
   async map({ go, look, ok }) {
-    const n = await go('map', async () => { await run(2); await tap('KeyM'); [...document.querySelectorAll('.gm-chip')].find((b) => b.textContent === 'Wild space').click(); for (let i = 0; i < 150; i++) { G.step(1 / 30); await new Promise((q) => setTimeout(q, 5)); } return document.querySelector('.gm-found').textContent; }); ok('found some', /around here/.test(n)); await look('map');
+    const n = await go('map', async () => { await run(2); await tap('KeyM'); [...document.querySelectorAll('.gm-chip')].find((b) => b.textContent === 'Wild space').click(); for (let i = 0; i < 150; i++) { G.step(1 / 30); await new Promise((q) => setTimeout(q, 5)); } return document.querySelector('.gm-found').textContent; }); ok('found some', /around here|so far/.test(n)); await look('map');
   },
   /** The drawings, large. */
   async icons({ go, look }) {

@@ -258,7 +258,7 @@ export class Game {
       close: () => this.closeMap(),
       battles: () => this.war.clashes.map((c) => ({ star: c.star, title: `Battle for ${c.at.city.name}`, note: c.ly ? `${c.star.name}, ${Math.round(c.ly).toLocaleString('en-US')} light years` : 'In this system', css: '#ff9a84' })),
       bookmarks: () => this.save.places,
-      wild: (s) => { const all = WILD.map((d) => d.id).filter((id) => MADE(id) && this.wild.open(id)); if (!s) return all; const got = new Set<WildId>(commonAt(s, findHome())); for (const [id, at] of wildStars(findHome())) if (at.seed === s.seed) got.add(id); if (generateSystem(s).planets.some((p) => (p.type === 'gas' || p.type === 'icegiant') && !p.rubble)) got.add('deep'); return all.filter((id) => got.has(id)); },
+      wild: (s, sys) => { const all = WILD.map((d) => d.id).filter((id) => MADE(id) && this.wild.open(id)); if (!s) return all; const got = new Set<WildId>(commonAt(s, findHome())); for (const [id, at] of wildStars(findHome())) if (at.seed === s.seed) got.add(id); if ((sys ?? generateSystem(s)).planets.some((p) => (p.type === 'gas' || p.type === 'icegiant') && !p.rubble)) got.add('deep'); return all.filter((id) => got.has(id)); },
       hover: () => this.audio.blip(),
       select: () => this.audio.confirm(),
     });
@@ -3511,6 +3511,7 @@ const F = up ? A.fight : null;
     if (!had('places') && f.mode === 'fly') return 'Press N for a list of places to visit, then pick one to travel there';
     if (!had('dock') && f.mode === 'fly' && this.locals.stations.some((s) => f.pos.distanceTo(s.pos) < s.radius + 9000)) return 'Press L to dock at the station';
     if (!had('land')) {
+      if (this.wild.in) return '';
       if (f.mode === 'pulse' || f.mode === 'landing') return '';
       if (f.body.giant) return 'This planet has no solid ground. Press Tab to pick another, then J to fly there';
       if (!f.attached && f.target && f.worthPulse(f.target) && f.pos.distanceTo(f.target.pos) > f.target.radius * 8) return `Press J to fly fast to ${f.target.name}`;

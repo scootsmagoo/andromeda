@@ -81,8 +81,8 @@ Then open the address it prints. You need a desktop browser with WebGL 2 and har
 | O | Journal: the story and your crew | O | The same |
 | I | Map of the town below, when low over one | I, M | Map of the town: click where you want to go and the dots show the way. Click it again to forget it |
 | M | Galaxy map and warp | Esc | Pause, settings, discoveries |
-| Backspace | Your powers, once you have one: the wheel or a number chooses, Backspace again closes | Backspace | The same |
-| Enter | Use the power that is chosen | Enter | The same |
+| Backspace | Your ship gear and powers, once you have one: the wheel or a number chooses, 0 turns the page, Backspace again closes | Backspace | The same |
+| Enter | Use the gear or power that is chosen | Enter | The same |
 | ~ | Console, for cheats | ~ | The same |
 
 Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and the up arrow brings back the last one.
@@ -99,6 +99,7 @@ Press ~ (the key left of 1) anywhere to type a cheat. Tab finishes a word and th
 | `fit` | Every upgrade and gun on the ship you are flying |
 | `crew` | All nine hands hired and working |
 | `strange`, `strange kitchen` | All nine powers from the lost places. With a name, marks that place done, or not done again |
+| `wild`, `wild belt` | All the ship gear from wild space. With a name, marks that one done, or not done again |
 | `friends`, `heal`, `kill` | Everybody likes you; everything is mended; everybody hostile nearby is not there any more |
 | `all`, `off`, `status`, `help` | The lot; god, ammo and money off again; what is on; the list |
 
@@ -126,6 +127,36 @@ Nine places near the home system should not be there. Press N and pick Lost prop
 | The reflection | The Other Side | A second you fights at your side for 30 seconds. Recharges in 90 s | On foot and in the ship |
 | The staff key | The Office of Lost Property | Opens a door to any of the nine lost places, from anywhere, and back. Recharges in 20 s | On foot and in the ship |
 
+### Wild space
+
+Seventeen huge things to fly about in, out between the worlds. Seven kinds are common and turn up in many systems, starting with the one you begin in. The other ten are at one star each, further and further out. Press N and pick Wild space for everything in this system and the nearest of every other kind, with what to do there and what you win. The galaxy map (M) can mark the stars that have a certain kind. The journal (O) keeps what you have found, finished and won, and your best times and scores.
+
+Finish one and you win a piece of gear for your ship, which then works anywhere. Gear shares a row with the powers from the lost places: Backspace opens it, a number or the wheel chooses, 0 turns the page, Enter uses it. In the ship your gear comes first. On foot you only see the powers.
+
+| Place | What it is | Where | What you win |
+| --- | --- | --- | --- |
+| The Shoals | A belt of tumbling rocks, some as big as mountains, with ore in them and people hiding among them. | About 60 systems in 100 | The tether. Hooks a rock or a ship on a cable. Swing it round and let go. Recharges in 8 s |
+| The Thunderhead | A cloud between the worlds, lit from inside by lightning, with wrecks in it. | About 35 systems in 100 | The storm coil. Lightning jumps from your ship to the nearest enemy, and from that one to the next. Recharges in 35 s |
+| The Herd | Whales as long as streets, crossing from one star to the next with their young. | About 22 systems in 100 | The whale song. Calls a whale to swim beside you. It takes the shots meant for you and tows you along. Recharges in 90 s |
+| The Deep Sky | The inside of a gas giant: clouds as tall as continents, and life in them. | Every gas or ice giant | The cloud maker. Fills the space round you with thick cloud. Nobody in it can aim at you. Recharges in 45 s |
+| The Long White | A comet with a tail you can ride, and ice nobody has ever stood on. | About 20 systems in 100 | The ice tail. You leave a tail of ice behind you. Whoever chases you through it freezes solid. Recharges in 40 s |
+| The Grand Prix | A race track hung in space, with a crowd, a commentator, and rivals who do not play fair. | About 16 systems in 100 | The nitro. A huge burst of speed that burns whatever is behind you. Recharges in 18 s |
+| The Undertow | A hole in space with a current in it. It comes out at another star. | About 20 systems in 100 | The short cut. Opens a hole in front of you and another far ahead. Go in at one and out at the other, shots and all. Recharges in 25 s |
+| The Hoop | A ring built round a small sun, with land, seas and towns on the inside of it. | One star, about 7 light years from home | The hoop. Puts a ring in front of you that throws ships through it at great speed, and shots too. Recharges in 20 s |
+| The Big Table | A pinball machine the size of a city. Your ship is the ball. | One star, about 11 light years from home | The bumper. For ten seconds everything that hits you bounces off, shots and ships alike. Recharges in 40 s |
+| The Murmuration | A hundred thousand tiny machines that fly as one, and make shapes when they are thinking. | One star, about 16 light years from home | The flock. A cloud of tiny machines flies with you, stops shots and picks enemies apart. Recharges in 60 s |
+| The Night Express | A train eleven kilometres long that runs between the worlds and stops for nobody. | One star, about 21 light years from home | The train whistle. Blow it, and the Night Express comes through your target without slowing down. Recharges in 75 s |
+| The Last Admiral | A battleship from a war nobody won, still fighting it, with its dead fleet round it. | One star, about 27 light years from home | The ghost fleet. Four ghost ships come out of nowhere and fire on whoever you are fighting. Recharges in 80 s |
+| The Thousand Mirrors | A thousand mirrors round a small star, each as wide as a town, and nobody left to turn them. | One star, about 33 light years from home | The sunbeam. Calls down a beam of sunlight that burns along wherever you point your nose. Recharges in 50 s |
+| The Tangle | A graveyard of ships, wound together by something that lives in the middle of it. | One star, about 40 light years from home | The long arm. An arm as long as a street comes out of the dark, grabs your target and squeezes. Recharges in 55 s |
+| The Old Light | A small old star with towns round it, about to go out with a bang. | One star, about 48 light years from home | The small bang. Lets off a tiny star. The blast throws everything near you away, shots and ships. Recharges in 60 s |
+| The Maw | A small black hole, wandering about on its own, with a ring of fire round it. | One star, about 56 light years from home | The heavy marble. Throws a black hole the size of a marble. Everything near it falls in. Recharges in 60 s |
+| The Star-Eater | Something is eating the stars, one at a time, and it is coming this way. | One star, about 65 light years from home | The last word. Everybody you have helped comes at once. Recharges in 180 s |
+
+### Radio Nowhere
+
+Every few minutes, when nothing else is going on, somebody called Wick comes on the radio: weather, traffic, letters, dedications, news of what you have been up to, and where to find something wild. If Wick asks you something, H answers. "Radio Nowhere" in the settings turns it off.
+
 ## How it works
 
 - **Scale.** Worlds and orbits are about a tenth of real size, so trips take seconds or minutes. Distances between stars are real light years.
@@ -152,6 +183,8 @@ Nine places near the home system should not be there. Press N and pick Lost prop
 - **Boarding** (`src/game/hail.ts`, `boarding.ts`, `armed.ts`, `firefight.ts`, `src/render/prize*.ts`). Every ship you can board has an inside: rooms, doors, cover, crates and a crew, laid out from its seed and class. The firefight is plain arithmetic with no drawing in it, so tests can play it.
 - **Forcing a lock** (`src/game/breach.ts`, `src/render/grapple.ts`). Four seconds of holding on, and four cables to do it with.
 - **Lost property** (`src/universe/strange.ts`, `src/game/strange/`, `src/render/strange/`). Nine places and the way in and out of them. `powers.ts` is what each power is called and does, `gifts.ts` does it, `word.ts` is what people say about them.
+- **Wild space** (`src/universe/wilds.ts`, `src/game/wilds/`, `src/render/wilds/`). What there is and where, worked out from a star's address. Each thing has a folder of its own and is fetched when you come near. `rack.ts` works the gear, and `word.ts` finds the nearest of everything a little at a time, so that the list opens at once.
+- **Radio Nowhere** (`src/universe/nowhere.ts`, `src/game/radio-nowhere.ts`). Everything Wick says, and when. `tools/almanac.mjs` plays all of this.
 - **Cheats** (`src/game/cheats.ts`, `src/ui/console.ts`). A table of commands, and a line to type them into. The ones that stay on are kept in the save.
 - **Counters** (`src/game/counter.ts`, `keepers.ts`, `src/render/bazaar.ts`). Whoever stands behind one is the same person every visit, and remembers you.
 - **The command ship** (`src/render/flagship*.ts`, `src/game/command.ts`, `crew.ts`). She moves with you walking around inside. Everyone aboard has a name, a job, a shift, a family and an opinion.

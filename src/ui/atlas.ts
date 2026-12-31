@@ -53,7 +53,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
   ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
-  ['wild', 'Wild space', 'wild', 'Huge things between the worlds to fly about in. Finish one and you win gear for your ship'],
+  ['wild', 'Wild space', 'wild', 'Huge things to fly about in. Finish one to win gear for your ship'],
   ['strange', 'Lost property', 'lost', 'Nine places that should not exist. Put one right and you win a power'],
   ['worlds', 'Worlds and moons', 'world', 'Every planet and moon in this system'],
   ['systems', 'Other systems', 'system', 'The nearest settled systems. Pick one to see its cities, stations and worlds'],

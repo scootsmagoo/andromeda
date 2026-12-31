@@ -61,15 +61,15 @@ class Storm implements Wonder {
   // ------------------------------------------------------------ every frame
   update(dt: number, c: WildCtx) {
     if (this.work) { if (spend(5, () => !!this.work!.next().done)) this.work = null; return; } if (!this.ready) return;
-    const w = this.w, me = w.into(c.here, this.me), r = (this.r = Math.hypot(me.x, me.z)), was = this.d, d = (this.d = this.shape.depth(me)), f = c.flight, speed = f.vel.length(), inside = this.within; w.mood = this.tame ? 0.12 : 1;
+    const w = this.w; w.lamps.reset(); const me = w.into(c.here, this.me), r = (this.r = Math.hypot(me.x, me.z)), was = this.d, d = (this.d = this.shape.depth(me)), f = c.flight, speed = f.vel.length(), inside = this.within; w.mood = this.tame ? 0.12 : 1;
     w.thick += (clamp(d / 1.2, 0, 1) - w.thick) * damp(4, dt); const sun = r < 68 ? this.shape.sunAt(me) : 1; w.sun += (sun - w.sun) * damp(3, dt);
     if (inside && speed > 250 && (d > 0.05) !== (was > 0.05) && Math.abs(d - was) < 1 && (this.look <= 0 || d > 0)) { if (d > 0.05 !== this.deep) { this.deep = d > 0.05; w.sounds.burst(clamp(speed / 1500, 0.3, 1), !this.deep); c.shake(clamp(speed / 5000, 0.08, 0.35)); } }
     w.update(dt, (s) => this.caught(s), (s, far, at) => this.singed(s, far, at)); this.surge = Math.max(0, this.surge - dt);
     const heart = smoothstep(26, 8, r) * (this.eye.state === 'dead' ? 0 : 1); w.bed(heart, this.eye.state === 'heart' ? 2.4 : 1.1, inside ? clamp(0.18 + speed / 4000 + (this.gale > 0 ? 0.5 : 0), 0, 1) * (this.tame ? 0.5 : 1) * (this.aft >= 0 && this.aft < 3 ? 0 : 1) : 0);
     // A lamp in the middle of it, so that there is an eye to see.
-    const B = w.bolt, blaze = this.eye.blaze, wob = 0.85 + 0.15 * Math.sin(c.time * (2.2 + blaze * 4)); const day = this.tame ? 1 - this.calm01 : 0; if (day > 0) w.lamp0({ x: 0, y: 9, z: 0 }, 2.6 * day, 9, [1, 0.86, 0.66]); else w.lamp0({ x: 0, y: 1.6, z: 0 }, blaze * wob * 3.4, 6.5, this.eye.state === 'heart' || this.eye.state === 'pull' ? [1, 0.55, 0.5] : B);
+    const B = w.bolt, blaze = this.eye.blaze, wob = 0.85 + 0.15 * Math.sin(c.time * (2.2 + blaze * 4)); const day = this.tame ? 1 - this.calm01 : 0; if (day > 0) w.lamp0({ x: 0, y: 9, z: 0 }, 8 * day, 9.5, [1, 0.86, 0.66]); else w.lamp0({ x: 0, y: 1.6, z: 0 }, blaze * wob * 8, 7.5, this.eye.state === 'heart' || this.eye.state === 'pull' ? [1, 0.55, 0.5] : B);
     w.drops.light.setRGB(0.12 + w.sun * 0.5 + w.shine.r * 0.4, 0.13 + w.sun * 0.5 + w.shine.g * 0.4, 0.16 + w.sun * 0.5 + w.shine.b * 0.4); w.drops.rags = inside ? w.thick * 0.8 : 0; w.drops.wet = inside ? 0.5 + 0.5 * w.thick : 0; w.drops.update(f.vel);
-    const S = this.shade, lit = 0.05 + 0.3 * day + 0.3 * smoothstep(14, 8, r) * (0.4 + blaze); S.sun = 1 - (1 - w.sun) * (0.88 - 0.5 * day) * smoothstep(70, 56, r); S.glow.copy(w.shine).multiplyScalar(0.5).add(this.p2(B, smoothstep(62, 50, r) * 0.05 + (this.ride ? 0.8 : 0) + w.held * 0.03 + smoothstep(9, 2, this.eye.far / 1000) * blaze * 0.35)); this.gloom.update(S.sun, this.glow.setRGB(0.05 + B[0] * lit, 0.05 + B[1] * lit, 0.06 + B[2] * lit), w.shine, w.from, c.time);
+    const S = this.shade, lit = 0.05 + 0.3 * day + 0.55 * smoothstep(14, 8, r) * (0.4 + blaze); S.sun = 1 - (1 - w.sun) * (0.88 - 0.5 * day) * smoothstep(70, 56, r); S.glow.copy(w.shine).multiplyScalar(0.5).add(this.p2(B, smoothstep(62, 50, r) * 0.05 + (this.ride ? 0.8 : 0) + w.held * 0.03 + smoothstep(9, 2, this.eye.far / 1000) * blaze * 0.35)); this.gloom.update(S.sun, this.glow.setRGB(0.05 + B[0] * lit, 0.05 + B[1] * lit, 0.06 + B[2] * lit), w.shine, w.from, c.time);
     if (this.calm01 > 0 && this.tame) this.calm01 = Math.max(0, this.calm01 - dt / 7); this.cloud!.calm = 0.3 + 0.7 * this.calm01; if (this.opened > 0 && this.shape.ajar < 1) { this.shape.ajar = Math.min(1, this.shape.ajar + dt / 3.5); this.cloud!.door(); }
     if (!inside && r > 90) { this.lamps(dt); return; }
     this.lost.update(dt); if (r < 26 || this.eye.state === 'throw') this.eye.update(dt); else if (this.eye.far < 60e3) this.eye.update(0); if (this.pass) this.passing(dt); else if (this.tame) this.swim();
@@ -170,7 +170,7 @@ class Storm implements Wonder {
 
   // ------------------------------------------------------------ lights
   private lamps(dt: number) {
-    const w = this.w, L = w.lamps, c = this.c, t = c.time, B = w.bolt; L.reset(); if (this.r < 90) {
+    const w = this.w, L = w.lamps, c = this.c, t = c.time, B = w.bolt; if (this.r < 90) {
       this.tips.forEach((p, i) => { const on = this.lit[i], b = on ? 1 : Math.max(0, Math.sin(t * 2.1 + i * 1.7)) ** 10; L.add(p, on ? 300 : 130, on ? B[0] * 2.4 : 2.6 * b, on ? B[1] * 2.4 : 0.9 * b, on ? B[2] * 2.4 : 0.25 * b, on ? 0.4 + i * 0.1 : 0); }); this.lost.lamps();
       // What the ship is carrying goes round it, where it can be counted.
       const R = Math.max(c.me.radius, 12) * 0.95, out = c.group.visible ? 1 : 0; for (let i = 0; i < w.held * out; i++) { const a = t * 1.9 + (i * 6.283) / 3; this.p.set(Math.cos(a) * R, Math.sin(a) * R, -R * 0.1 + Math.sin(t * 2.3 + i) * R * 0.2).applyQuaternion(c.flight.quat).add(c.here); L.add(this.p, R * 0.34, B[0] * 1.5, B[1] * 1.5, B[2] * 1.5, 0.7 + i * 0.13); }

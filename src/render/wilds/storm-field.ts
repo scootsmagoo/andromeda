@@ -101,6 +101,8 @@ export class Shape {
         // The canyons, open to the sky, with a floor.
         const w = Math.abs(this.off(r, Math.atan2(z, x))), cut = Math.max(w - (2.9 + 0.035 * r + 0.26 * Math.max(y - 1, 0)), FLOOR - 1.2 * Math.sin(r * 0.3) - y) + L * 0.42; v = Math.min(v, cut);
         v = Math.max(v, this.core(x, y, z, L * 0.6));
+        // And the eye, clean through to the sky, with a floor to it.
+        if (r < 24 && y > -12) v = Math.min(v, Math.max((r - EYE - 0.6 - 8.5 * smoothstep(7, 40, y)) * 1.6, -7.5 - y) + L * 0.3);
         // Always a clear mile round each buoy.
         for (const q of rods) v = Math.min(v, Math.hypot(x - q.x, y - q.y, z - q.z) - 2.3);
         const e = Math.hypot(x - C.x, (y - C.y) * 1.35, z - C.z) - C.r + L * 0.35; if (e < 3) { murk[o] = smoothstep(2, -1.5, e); v = Math.min(v, e); }

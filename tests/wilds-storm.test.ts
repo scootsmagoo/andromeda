@@ -14,7 +14,7 @@ describe('the shape of a storm', () => {
   it('has nothing in it that is not a number', () => { for (const q of all) for (const a of [q.s, q.sun, q.open, q.murk]) expect(a.every(Number.isFinite)).toBe(true); });
   it('has a clear eye, clear buoys, and a way in between them', () => {
     for (const q of all) {
-      expect(q.depth({ x: 0, y: 2, z: 0 })).toBeLessThan(-2); for (const r of q.rods) expect(q.depth(r)).toBeLessThan(-1);
+      for (let a = 0; a < 6.3; a += 0.4) expect(q.depth({ x: Math.cos(a) * 7.6, y: 2, z: Math.sin(a) * 7.6 })).toBeLessThan(-1); for (const r of q.rods) expect(q.depth(r)).toBeLessThan(-1);
       for (let i = 0; i < 3; i++) { const a = q.rods[i]!, b = q.rods[i + 1]!; let thick = 0; for (let t = 0; t <= 1; t += 0.05) if (q.depth({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }) > 0.6) thick++; expect(thick).toBeLessThan(6); }
     }
   });

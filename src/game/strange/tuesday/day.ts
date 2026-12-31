@@ -121,6 +121,7 @@ export class Day {
     const a = this.T; this.T += dt; const out = this.said.filter((s) => s.t > a && s.t <= this.T);
     if (this.turn !== 'plain') return out;
     if (this.ringing && !this.now.has('awake')) this.rouse();
+    const asked = this.now.get('asked'); if (asked !== undefined && this.T >= asked + 8) this.mark('water');
     if (this.has('open') && this.has('water') && this.pumping) this.mark('fixed');
     return out;
   }

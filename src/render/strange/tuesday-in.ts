@@ -67,6 +67,8 @@ function* shell(k: Smith, r: Rng) {
   for (const q of SEATS) if (q.z < -7) bench(k, q.s, -7.9, 2.3, -1);
 }
 
+/** Landscapes, mostly, of places with a horizon: along, up, wide, tall, colour. */
+const PICTURES: Partial<Record<RoomId, readonly (readonly [number, number, number, number, Rgb])[]>> = { canteen: [[-0.7, 1.5, 0.9, 1.2, [0.3, 0.4, 0.42]]], barber: [[4.0, 1.45, 1.3, 1.0, [0.45, 0.3, 0.2]], [5.6, 1.6, 0.8, 1.05, [0.2, 0.34, 0.36]], [-4.4, 1.5, 1.6, 1.15, [0.2, 0.3, 0.42]]], growing: [[-3.6, 1.5, 1.5, 1.1, [0.5, 0.42, 0.2]], [1.2, 1.6, 0.8, 1.1, [0.2, 0.36, 0.24]], [3.6, 1.5, 1.5, 1.1, [0.36, 0.22, 0.34]]], radio: [[1.5, 1.6, 1.0, 1.1, [0.42, 0.26, 0.18]], [4.4, 1.45, 1.9, 1.3, [0.12, 0.2, 0.36]]], cabin: [[-3.6, 1.65, 1.2, 0.95, [0.4, 0.34, 0.2]], [5.6, 1.7, 1.3, 1.0, [0.16, 0.28, 0.34]]] };
 /** A room with a front to it. Inside colour, outside colour, awning, and how much paper. */
 function walls(k: Smith, r: Rng, q: RoomId, inside: Rgb, out: Rgb, cloth: [Rgb, Rgb], h = TALL) {
   const S = roomS(q), lid = q === 'engine', P = 2.6;
@@ -84,6 +86,9 @@ function walls(k: Smith, r: Rng, q: RoomId, inside: Rgb, out: Rgb, cloth: [Rgb, 
     k.of('brass', BRASS); k.box(mid, h, 0, L + 0.1, 0.12, 0.42);
     if (!lid) for (let i = 0; i < 6; i++) { const x0 = Math.min(a, b) + (i * L) / 6, x1 = x0 + L / 6; k.piece(() => { k.of('cloth', cloth[i % 2]!); k.quad([x0, 2.62, -1.25], [x1, 2.62, -1.25], [x1, h - 0.12, -0.12], [x0, h - 0.12, -0.12], 0.8); k.quad([x0, 2.36, -1.25], [x1, 2.36, -1.25], [x1, 2.62, -1.25], [x0, 2.62, -1.25], 0.8); }); }
   }
+  // The far wall belongs to the room as well: the same boards and paper, and something hung on it.
+  if (!lid) { for (let i = 0; i < 5; i++) { const W = (HALF * 2 - 0.3) / 5, x = S - HALF + 0.15 + (i + 0.5) * W; k.piece(() => { k.of('paper', inside); k.box(x, 1.05, BACK - 0.05, W, h - 1.0, 0.08, 2); k.of('wood', WALNUT); k.box(x, 0, BACK - 0.07, W, 1.05, 0.12, 2); k.of('brass', BRASS); k.box(x, 1.02, BACK - 0.1, W, 0.07, 0.18); k.box(x, h - 0.06, BACK - 0.1, W, 0.12, 0.2); }); }
+    for (const [u, y, w, t, c] of PICTURES[q] ?? []) k.piece(() => { k.of('brass', BRASS); k.box(S + u, y, BACK - 0.13, w, t, 0.06); k.of('paint', CREAM); k.box(S + u, y + 0.07, BACK - 0.16, w - 0.14, t - 0.14, 0.03); const W = w - 0.3, T = t - 0.3; k.of('paint', c); k.box(S + u, y + 0.15, BACK - 0.18, W, T, 0.02); k.of('paint', [c[0] * 0.35, c[1] * 0.4, c[2] * 0.5]); k.box(S + u, y + 0.15, BACK - 0.195, W, T * 0.36, 0.02); k.of('paint', [0.85, 0.6, 0.25]); k.ball(S + u - W * 0.22, y + 0.15 + T * 0.68, BACK - 0.19, Math.min(W, T) * 0.12, 8); }); }
   k.of('paint', out); k.box(S, h - 0.5, 0, 2.9, 0.5, 0.26); k.of('brass', BRASS); k.box(S, h, 0, 3, 0.12, 0.42);
   if (!lid) for (let i = 0; i < 3; i++) { const z = 1.8 + i * 3.4; k.piece(() => { k.of('wood', WALNUT); k.box(S, h - 0.02, z, HALF * 2, 0.16, 0.12, 2); }); for (const u of [-P, P]) globe(k, S + u, h - 0.7, z, 0.13, 0.62); }
   for (const m of [-1, 1]) for (let i = 0; i < 2; i++) { const z = r.range(1.5, 9); bush(k, r, S + m * (HALF + 0.02), h + 0.1, z, r.range(0.5, 0.9), 9, i); }

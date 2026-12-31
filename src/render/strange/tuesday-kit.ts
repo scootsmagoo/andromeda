@@ -20,7 +20,7 @@ export class Smith {
   get count() { return this.p.length / 3; }
   of(kind: Stuff, c: Rgb): this { this.kind = STUFF[kind]; this.col = c; return this; }
   /** Everything made in here stays in one piece. */
-  piece(fn: () => void) { this.lot++; this.held++; fn(); this.held--; this.lot++; }
+  piece(fn: () => void) { this.part(); this.held++; fn(); this.held--; this.part(); }
   private part() { if (!this.held) this.lot++; }
   at(x: number, y: number, z: number, fn: () => void, ry = 0, rx = 0, rz = 0, s = 1) { const was = this.m; this.m = was.clone().multiply(new THREE.Matrix4().compose(v(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), one.clone().multiplyScalar(s))); this.nm.getNormalMatrix(this.m); fn(); this.m = was; this.nm.getNormalMatrix(was); }
   toward(a: P3, b: P3, fn: (l: number) => void) { const d = v(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), was = this.m; this.m = was.clone().multiply(new THREE.Matrix4().compose(v(...a), new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), d.divideScalar(l || 1)), one)); this.nm.getNormalMatrix(this.m); fn(l); this.m = was; this.nm.getNormalMatrix(was); }
@@ -99,7 +99,7 @@ const BURST = /* glsl */ `
     vec3 hum = vec3(sin(uLive.z * 41.0 + aCh.w * 60.0), sin(uLive.z * 37.0 + s1 * 60.0), sin(uLive.z * 43.0 + s2 * 60.0)) * uHow.w;
     if (a > 0.0) {
       vec3 ax = normalize(vec3(s1 - 0.5, s2 - 0.5, s3 - 0.4) + vec3(0.0, 0.0, 0.021)); mat3 R = tuTurn(ax, a * uHow.y * (0.3 + s2) * 6.0);
-      p = aCh.xyz + R * (p - aCh.xyz) + (d / max(l, 0.01) + (vec3(s2, s3, s1) - 0.5) * 0.7) * a; n = R * n; vHot = uHow.z * (0.4 + 0.6 * s3);
+      p = aCh.xyz + R * (p - aCh.xyz) + (d / max(l, 0.01) + (vec3(s2, s3, s1) - 0.5) * 0.7) * a; n = R * n; vHot = uHow.z * (0.06 + 0.94 * s3 * s3);
     }
     p += hum;
   }`;
@@ -112,14 +112,14 @@ export function smithMat(lit: LitUniforms, detail: THREE.Texture, u: Burst): THR
       vec3 skyT(vec3 p, vec3 n) { return skyAt(p, n) * tuSh; }
       #define skyAt skyT`,
     color: /* glsl */ `{
-      float kd = floor(vSk.x + 0.5); tuSh = vSk.y; vec2 q = vTU; vec3 base = diffuseColor.rgb, d0 = texture2D(uDetail, q / 6.1).rgb, d1 = texture2D(uDetail, q / 1.3 + 0.2).rgb; float far = length(vViewPosition), sm = 1.0 - smoothstep(12.0, 40.0, far);
+      float kd = floor(vSk.x + 0.5); tuSh = vSk.y; vec2 q = vTU; vec3 base = diffuseColor.rgb, d0 = texture2D(uDetail, q / 6.1).rgb, d1 = texture2D(uDetail, q / 1.3 + 0.2).rgb; float far = length(vViewPosition), sm = 1.0 - smoothstep(12.0, 40.0, far), fine = 1.0 - smoothstep(3.0, 9.0, far);
       if (kd < 0.5) { base *= 0.86 + 0.2 * d0.r + 0.08 * d1.g; tuR = 0.55 + 0.2 * d1.r; tuH = d1.r * 0.004; }
       else if (kd < 1.5) { float old = smoothstep(0.5, 0.72, d0.g * 0.6 + d1.r * 0.4); base = mix(base, base * vec3(0.5, 0.42, 0.34), old * 0.7); tuM = 0.55; tuR = 0.28 + 0.3 * old + 0.1 * d1.b; }
-      else if (kd < 2.5) { float wide = 0.19, row = floor(q.y / wide), g = fract(q.y / wide), off = fract(sin(row * 91.7) * 437.5), gap = smoothstep(0.07, 0.02, min(g, 1.0 - g)) * sm; vec3 gr = texture2D(uDetail, vec2(q.x / 2.3 + off, q.y / 0.17)).rgb; base *= 0.6 + 0.55 * gr.r + 0.28 * (off - 0.5); base *= 1.0 - 0.6 * gap; tuR = 0.42 + 0.2 * gr.r; tuH = gr.r * 0.004 - gap * 0.02; }
-      else if (kd < 3.5) { vec2 t = q / 0.42, f = fract(t), e = min(f, 1.0 - f); float ch = mod(floor(t.x) + floor(t.y), 2.0), jo = smoothstep(0.05, 0.015, min(e.x, e.y)) * sm; base = mix(base, vec3(0.62, 0.58, 0.5), mix(0.5, ch, sm)) * (0.88 + 0.2 * d1.r); base *= 1.0 - 0.45 * jo; tuR = 0.24 + 0.3 * jo + 0.12 * d0.r; tuH = -jo * 0.012; }
+      else if (kd < 2.5) { float wide = 0.19, row = floor(q.y / wide), g = fract(q.y / wide), off = fract(sin(row * 91.7) * 437.5), pw = fwidth(q.y / wide), gap = smoothstep(0.07 + pw, 0.02, min(g, 1.0 - g)) * sm * 0.1 / (0.1 + pw); vec3 gr = texture2D(uDetail, vec2(q.x / 2.3 + off, q.y / 0.17)).rgb; float gn = mix(0.5, gr.r, 0.35 + 0.65 * fine); base *= 0.6 + 0.55 * gn + 0.28 * (off - 0.5); base *= 1.0 - 0.6 * gap; tuR = 0.42 + 0.2 * gr.r; tuH = (gr.r * 0.003 - gap * 0.01) * fine; }
+      else if (kd < 3.5) { vec2 t = q / 0.42, f = fract(t), e = min(f, 1.0 - f); float ch = mod(floor(t.x) + floor(t.y), 2.0), pw = max(fwidth(t.x), fwidth(t.y)), jo = smoothstep(0.05 + pw, 0.015, min(e.x, e.y)) * sm * 0.08 / (0.08 + pw); base = mix(base, vec3(0.62, 0.58, 0.5), mix(0.5, ch, sm)) * (0.88 + 0.2 * d1.r); base *= 1.0 - 0.45 * jo; tuR = 0.24 + 0.3 * jo + 0.12 * d0.r; tuH = -jo * 0.006 * fine; }
       else if (kd < 4.5) { vec2 t = q * vec2(2.2, 1.55); t.y += 0.5 * mod(floor(t.x), 2.0); vec2 f = fract(t) - 0.5; float r = length(f * vec2(1.0, 1.25)), pet = 0.24 + 0.07 * cos(atan(f.y, f.x + 0.0001) * 6.0); float m = smoothstep(pet + 0.03, pet - 0.03, r) - smoothstep(0.1, 0.06, r), st = smoothstep(0.035, 0.0, abs(abs(f.x) - 0.5)); base *= 1.0 + (0.42 * m + 0.2 * st) * sm; base *= 0.9 + 0.16 * d0.r; tuR = 0.85; }
       else if (kd < 5.5) { tuG = base * uLive.x; base *= 0.25; }
-      else if (kd < 6.5) { base *= 0.72 + 0.4 * d1.g; tuH = 0.003 * sin(q.x * 90.0) * sin(q.y * 90.0) * sm; tuR = 0.95; }
+      else if (kd < 6.5) { base *= 0.72 + 0.4 * d1.g; tuH = 0.002 * sin(q.x * 90.0) * sin(q.y * 90.0) * fine * fine; tuR = 0.95; }
       else if (kd < 7.5) { base *= 0.65 + 0.75 * d1.r; tuR = 0.6; }
       else if (kd < 8.5) { vec2 pl = vec2(q.x / 1.9 + floor(q.y / 1.1) * 0.5, q.y / 1.1), f = fract(pl), e = min(f, 1.0 - f) * vec2(1.9, 1.1); float ed = min(e.x, e.y), seam = smoothstep(0.03, 0.0, ed) * sm, riv = smoothstep(0.03, 0.016, length(vec2(fract((e.x < e.y ? q.y : q.x) / 0.16) - 0.5, (ed - 0.09) / 0.16) * 0.16)) * sm, ver = smoothstep(0.52, 0.72, d0.r * 0.6 + d1.b * 0.4); base = mix(base * (0.75 + 0.4 * d1.r), vec3(0.13, 0.3, 0.25), ver * 0.55) * (1.0 - 0.6 * seam) * (1.0 + 0.4 * riv); tuM = 0.4 * (1.0 - ver); tuR = 0.4 + 0.35 * ver; tuH = riv * 0.02 - seam * 0.02; }
       else if (kd < 9.5) { float vein = smoothstep(0.06, 0.0, abs(d0.r - 0.5)) * 0.35; base *= 0.86 + 0.22 * d0.b; base *= 1.0 - vein * 0.6; tuR = 0.3 + 0.2 * d1.r; }

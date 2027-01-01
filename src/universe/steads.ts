@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
+import { deepName } from './delvesort';
 import { tangents } from '../render/life-mesh';
 import { properName } from './names';
 import { PEOPLE_IDS, type PeopleId } from './peoples';
@@ -24,7 +25,7 @@ export type SteadKind =
   /** The world itself. */ | 'marvel' | 'lair';
 
 export interface SteadRule {
-  hint: string; name(r: Rng): string;
+  hint: string; name(r: Rng, world: number, nth: number): string;
   /** Metres from the middle to where it stops mattering; how steep it may be there; and from how far off, past that, it is built. */
   radius: number; slope: number; reach: number;
   /** How many, and whether by the sea, not far from a town, or anywhere at all. */
@@ -41,7 +42,7 @@ export const STEAD: Record<SteadKind, SteadRule> = {
   moonbase: { hint: 'Domes and a landing light', radius: 170, slope: 0.12, reach: 2400, where: 'any', name: (r) => r.pick([(q: Rng) => `${properName(q)} Base`, (q: Rng) => `${properName(q)} Station`, (q: Rng) => `Base ${q.int(2, 40)}`, (q: Rng) => `Camp ${properName(q)}`])(r), many: (d, r) => (!bare(d) && d.type !== 'ice' ? 0 : !explorable(d) ? 0 : d.folk == null && !d.cities.length ? r.int(1, 2) : Math.round(r.range(4, 8) * clamp(d.radius / 250e3, 0.7, 1.3))) },
   husk: { hint: 'A base with no lights', radius: 150, slope: 0.14, reach: 1900, where: 'any', name: (r) => r.pick([(q: Rng) => `${properName(q)} Base`, (q: Rng) => `Site ${q.int(3, 99)}`, (q: Rng) => `${properName(q)} Deep Survey`, (q: Rng) => `Outstation ${q.int(2, 30)}`])(r), many: (d, r) => (bare(d) ? r.int(3, 6) : d.type === 'ice' || d.type === 'molten' ? r.int(2, 4) : r.int(0, 1)) },
   lostcity: { hint: 'Walls, a great many of them', radius: 320, slope: 0.14, reach: 2600, where: 'any', name: (r) => `${r.pick(['Old', 'Lost', 'Sunken', 'High', 'Silent'])} ${properName(r)}`, many: (d, r) => (bare(d) ? (r.chance(0.3) ? 1 : 0) : d.type === 'molten' ? (r.chance(0.4) ? 1 : 0) : r.int(1, 2)) },
-  delve: { hint: 'A door in the ground', radius: 60, slope: 0.2, reach: 1000, where: 'any', name: of('Vaults', 'Mines', 'Crypts', 'Deeps', 'Works'), many: (_d, r) => r.int(2, 4) },
+  delve: { hint: 'A door in the ground', radius: 60, slope: 0.2, reach: 1000, where: 'any', name: deepName, many: (_d, r) => r.int(2, 4) },
   underland: { hint: 'Warm air from a hole', radius: 70, slope: 0.3, reach: 1100, where: 'any', name: of('Below', 'Underland', 'Hollows', 'Nether'), many: (d, r) => (d.radius < 110e3 ? (r.chance(0.4) ? 1 : 0) : 1) },
   marvel: { hint: 'Something on the skyline', radius: 380, slope: 0.3, reach: 5200, where: 'any', name: (r) => `${r.pick(['The', 'Great', 'Old'])} ${properName(r)}`, many: (d, r) => (d.radius < 110e3 ? r.int(1, 2) : r.int(3, 5)) },
   lair: { hint: 'Very large tracks', radius: 200, slope: 0.3, reach: 2200, where: 'any', name: (r) => properName(r), many: (d, r) => (d.radius < 110e3 ? (r.chance(0.5) ? 1 : 0) : r.int(1, 2)) },
@@ -102,7 +103,7 @@ export function* enrol(C: Country): Generator<void, Stead[]> {
       yield; let got: (typeof tries)[number] | undefined; for (const t of tries.sort((a, b) => a.cost - b.cost)) { if (free(t.dir, K.radius)) { got = t; break; } yield; }
       if (!got) continue;
       const look = town && T.cities.reduce((a, b) => (got!.dir.distanceToSquared(V(a.x, a.y, a.z)) < got!.dir.distanceToSquared(V(b.x, b.y, b.z)) ? a : b)), r2 = new Rng(seed ^ 0x77);
-      out.push({ id: `s${kind}${i}`, kind, nth: i, seed, name: K.name(r2), hint: K.hint, radius: K.radius, dir: got.dir, h: got.h, turn: got.turn, tier: r2.weighted([[1, 5], [2, 3], [3, 1.4]] as const), town: look ?? null, people: HOMES.has(kind) && r2.chance(0.45) ? r2.pick(PEOPLE_IDS) : null });
+      out.push({ id: `s${kind}${i}`, kind, nth: i, seed, name: K.name(r2, d.seed, i), hint: K.hint, radius: K.radius, dir: got.dir, h: got.h, turn: got.turn, tier: r2.weighted([[1, 5], [2, 3], [3, 1.4]] as const), town: look ?? null, people: HOMES.has(kind) && r2.chance(0.45) ? r2.pick(PEOPLE_IDS) : null });
     }
   }
   return out;

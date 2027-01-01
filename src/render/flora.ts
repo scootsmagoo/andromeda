@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { Rng } from '../core/rng';
+import { Rng, hash32 } from '../core/rng';
 import { Noise } from '../core/noise';
 import { mixRgb, type Rgb } from '../core/math';
 import type { PlanetDef } from '../universe/types';
 import type { ScatterResult } from '../workers/build';
+import { KIND, dealt, type Hand, type PlantKind } from '../universe/plants';
+import { CROWNS, SHAPES, shapeOf } from './flora-kinds';
 import { patchLit, type LitUniforms } from './lit';
 import type { SharedTextures } from './textures';
 
@@ -284,15 +286,15 @@ export function rock(seed: number, detail: number): THREE.BufferGeometry {
   return g;
 }
 
-function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false): THREE.BufferGeometry {
+function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false, light = false): THREE.BufferGeometry {
   const rng = new Rng(seed), m = new MeshBuilder();
   for (let k = 0; k < (far ? 6 : 15); k++) {
     const an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 0.6, h = rng.range(0.25, 0.6), w = rng.range(0.016, 0.03) * (far ? 1.9 : 1);
     const base = V(Math.cos(an) * r, 0, Math.sin(an) * r), ya = rng.range(0, 6.283), side = V(Math.cos(ya), 0, Math.sin(ya)), lean = V(-Math.sin(ya), 0, Math.cos(ya)).multiplyScalar(rng.range(0.05, 0.34) * h);
     const c = mixRgb(a, b, rng.next());
     const rows: number[][] = [];
-    for (let i = 0; i < 3; i++) {
-      const t = i / 2.6, p = base.clone().add(V(0, h * t, 0)).addScaledVector(lean, t * t);
+    for (let i = 0; i < (light && !far ? 2 : 3); i++) {
+      const t = i / (light && !far ? 1.8 : 2.6), p = base.clone().add(V(0, h * t, 0)).addScaledVector(lean, t * t);
       const s: Rgb = [c[0] * (0.6 + 0.75 * t), c[1] * (0.6 + 0.75 * t), c[2] * (0.6 + 0.75 * t)];
       const nn = V(0, 1, 0).addScaledVector(side, 0.15).normalize();
       rows.push([m.vert(p.clone().addScaledVector(side, -w * (1 - t * 0.5)), nn, 0.7, t, s, t * 0.8, 0), m.vert(p.clone().addScaledVector(side, w * (1 - t * 0.5)), nn, 0.75, t, s, t * 0.8, 0)]);
@@ -303,11 +305,12 @@ function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false): TH
       continue;
     }
     const tip = m.vert(base.clone().add(V(0, h, 0)).add(lean), V(0, 1, 0), 0.72, 1, [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], 0.9, glow);
-    for (let i = 0; i < 2; i++) {
+    const last = rows.length - 1;
+    for (let i = 0; i < last; i++) {
       m.tri(rows[i]![0]!, rows[i]![1]!, rows[i + 1]![0]!);
       m.tri(rows[i]![1]!, rows[i + 1]![1]!, rows[i + 1]![0]!);
     }
-    m.tri(rows[2]![0]!, rows[2]![1]!, tip);
+    m.tri(rows[last]![0]!, rows[last]![1]!, tip);
   }
   return m.build();
 }
@@ -353,15 +356,61 @@ export function crystal(seed: number): THREE.BufferGeometry {
   return g;
 }
 
+/** How many bodies at once plants make way for. */
+export const TREADS = 5;
+/** Everything in flora-kinds.ts: leaves that open, shut, shine, turn and get out of the way, all in the one material. Instances whose tint is negative have been picked. */
+function verdant(lit: LitUniforms, u: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
+  return patchLit(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.72 }), lit, {
+    key: 'verdant', uniforms: u,
+    vertPars: `attribute vec2 aSway; attribute vec3 aShut, aMode; uniform float uTime, uRange, uDay; uniform vec4 uFeet[${TREADS}], uSeason; varying float vGlow;`,
+    vertNormal: `
+      vec3 ip = vec3(0.0); mat3 vim = mat3(modelViewMatrix); float isz = 1.0;
+      #ifdef USE_INSTANCING
+        ip = instanceMatrix[3].xyz; vim = vim * mat3(instanceMatrix); isz = max(length(instanceMatrix[0].xyz), 1e-3);
+      #endif
+      vec3 iv = (modelViewMatrix * vec4(ip, 1.0)).xyz; float gd = length(iv), close = 0.0, own = fract(ip.x * 7.3 + ip.z * 3.7); vec2 shove = vec2(0.0), face = vec2(0.0, 1.0);
+      if (gd < 40.0) for (int i = 0; i < ${TREADS}; i++) {
+        if (uFeet[i].w <= 0.0) continue;
+        vec3 q = iv - uFeet[i].xyz; float l = length(q), r = uFeet[i].w; close = max(close, 1.0 - smoothstep(r + 0.5, r + 2.4, l));
+        vec2 w = (q * vim).xz / isz; shove += w / max(length(w), 0.05) * (1.0 - smoothstep(r * 0.5, r + 0.55 * isz + 0.3, l));
+      }
+      if (aMode.x > 5.5 && uFeet[0].w > 0.0) { vec2 w = ((uFeet[0].xyz - iv) * vim).xz; float l = length(w) / isz; if (l > 0.2) { face = mix(face, w / (l * isz), 1.0 - smoothstep(9.0, 13.0, l)); face /= max(length(face), 1e-3); } objectNormal.xz = vec2(objectNormal.x * face.y + objectNormal.z * face.x, objectNormal.z * face.y - objectNormal.x * face.x); }`,
+    vertBegin: `
+      { float m = aMode.x, k = 0.0, gone = 0.0;
+        #ifdef USE_INSTANCING_COLOR
+          gone = instanceColor.r < 0.0 ? 1.0 : 0.0; vColor.rgb = abs(vColor.rgb);
+        #endif
+        float day = smoothstep(own * 0.55, own * 0.55 + 0.45, uDay);
+        if (m > 0.5 && m < 2.5) k = max(m < 1.5 ? 1.0 - day : day, own < uSeason.a - 0.25 ? 1.0 : 0.0);
+        else if (m > 2.5 && m < 3.5) k = close;
+        else if (m > 3.5 && m < 4.5) k = gone;
+        transformed += aShut * k;
+        if (m > 5.5) transformed.xz = vec2(transformed.x * face.y + transformed.z * face.x, transformed.z * face.y - transformed.x * face.x);
+        float gust = sin(uTime * 1.3 + ip.x * 0.06 + ip.z * 0.05) * 0.6 + sin(uTime * 2.9 + ip.x * 0.31 + ip.y * 0.27 + position.x * 1.7) * 0.4, give = min(aSway.x * 4.5, 0.42 * min(1.0, position.y * 1.4)), s = min(1.0, length(shove));
+        transformed.xz += gust * aSway.x * vec2(0.8, 0.5) + shove * give; transformed.y -= s * give * 0.55;
+        vGlow = aSway.y * (m > 4.5 && m < 5.5 ? 0.25 + 3.2 * close : 1.0);
+        float reach = aMode.z < 0.5 ? uRange : uRange * 2.3; if (aMode.z < 1.5) transformed *= 1.0 - smoothstep(reach * 0.6, reach, gd + own * reach * 0.25);
+        vColor.rgb = mix(vColor.rgb, dot(vColor.rgb, vec3(0.3, 0.6, 0.1)) * uSeason.rgb, uSeason.a * aMode.y);
+      }`,
+    fragPars: 'varying float vGlow;', normal: 'if (!gl_FrontFacing) normal = -normal;', thin: 'vec3(0.95, 0.95, 0.5)', emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.9;',
+  });
+}
+/** Leaves in autumn and winter: what the painted ones turn, and the grass. */
+const TURN = (k: string) => `{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l * uSeason.rgb, uSeason.a * (${k})); }`;
+interface Kit { near: THREE.BufferGeometry; far: THREE.BufferGeometry; mat: THREE.Material; /** Solid, and so throws one too. */ shadow: boolean; height: number; kind?: PlantKind; /** Throws a shadow without being in the way. */ soft?: boolean; /** Metres off at which the far model does. */ swap?: number }
+
 /** Meshes and materials for everything that grows or lies about on one planet. */
 export class FloraKit {
-  private geo = new Map<string, { near: THREE.BufferGeometry; far: THREE.BufferGeometry; mat: THREE.Material; shadow: boolean; height: number }>();
+  private geo = new Map<string, Kit>();
   private time = { value: 0 };
+  readonly hand: Hand; private todo: string[] = []; private leafMat: THREE.Material | null = null; private verd: THREE.MeshStandardMaterial | null = null;
+  /** 0 at night to 1 by day, for flowers; whoever walks among them, view space, and how wide they are; what leaves are turning, and how far. */
+  readonly day = { value: 1 }; readonly feet = { value: Array.from({ length: TREADS }, () => new THREE.Vector4()) }; readonly season = { value: new THREE.Vector4(1, 1, 1, 0) };
   readonly grassRange = { value: 90 };
   private garbage: { dispose(): void }[] = [];
 
-  constructor(def: PlanetDef, lit: LitUniforms, tex: SharedTextures) {
-    const f = def.flora;
+  constructor(private def: PlanetDef, private lit: LitUniforms, tex: SharedTextures, lush = 0) {
+    const f = def.flora; this.hand = dealt(def); if (lush > 0) this.todo = this.hand.kinds.map((k) => k.id);
     const wind = /* glsl */ `
       #ifdef USE_INSTANCING
         vec3 ip = instanceMatrix[3].xyz;
@@ -371,32 +420,34 @@ export class FloraKit {
       float gust = sin(uTime * 1.3 + ip.x * 0.06 + ip.z * 0.05) * 0.6 + sin(uTime * 2.9 + ip.x * 0.31 + ip.y * 0.27 + position.x) * 0.4;
       vGlow = aSway.y;`;
     if (f) {
-      const map = foliageTexture(f.style, f.seed);
-      const plant = patchLit(new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.85 }), lit, {
-        key: 'plant', uniforms: { uTime: this.time },
-        color: 'diffuseColor.rgb *= 2.1;',
+      const painted = (style: number) => { const map = foliageTexture(style, f.seed), plant = patchLit(new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.85 }), lit, {
+        key: style ? 'plant' : 'plant-needle', uniforms: { uTime: this.time, uSeason: this.season },
+        color: `diffuseColor.rgb *= 2.1; if (vMapUv.x < 0.5) ${TURN(style ? '1.0' : '0.25')}`,
         vertPars: 'attribute vec2 aSway; uniform float uTime; varying float vGlow;',
         vertBegin: `${wind} transformed.xz += gust * aSway.x * (0.03 + 0.012 * position.y);`,
-        fragPars: 'varying float vGlow;',
+        fragPars: 'varying float vGlow; uniform vec4 uSeason;',
         // Leaves let some light through; keep their normals facing the same way on both sides.
         normal: 'if (!gl_FrontFacing) normal = -normal;',
-        thin: `vec3(1.2, 1.12, 0.5) * ${f.style === 2 ? '0.8' : '(vMapUv.x < 0.5 ? 1.0 : 0.0)'}`,
+        thin: `vec3(1.2, 1.12, 0.5) * ${style === 2 ? '0.8' : '(vMapUv.x < 0.5 ? 1.0 : 0.0)'}`,
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.55;',
-      });
+      }); this.garbage.push(map, plant); return plant; }, plant = painted(f.style); this.broad = () => (this.leafMat ??= f.style === 1 ? plant : painted(1));
       const grassMat = patchLit(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), lit, {
-        key: 'grass', uniforms: { uTime: this.time, uRange: this.grassRange },
-        vertPars: 'attribute vec2 aSway; uniform float uTime, uRange; varying float vGlow;',
+        key: 'grass', uniforms: { uTime: this.time, uRange: this.grassRange, uSeason: this.season, uFeet: this.feet },
+        color: TURN('0.55'),
+        vertPars: `attribute vec2 aSway; uniform float uTime, uRange; uniform vec4 uFeet[${TREADS}]; varying float vGlow;`,
         vertBegin: `${wind} transformed.xz += gust * aSway.x * 0.13;
           #ifdef USE_INSTANCING
             float gd = length((modelViewMatrix * vec4(ip, 1.0)).xyz);
             transformed *= 1.0 - smoothstep(uRange * 0.55, uRange, gd + fract(ip.x * 7.3) * uRange * 0.25);
+            // Trodden down, and up again behind them.
+            if (gd < 30.0) for (int i = 0; i < ${TREADS}; i++) { if (uFeet[i].w <= 0.0) continue; vec3 q = (modelViewMatrix * instanceMatrix * vec4(position.x, 0.0, position.z, 1.0)).xyz - uFeet[i].xyz; float l = length(q), k = 1.0 - smoothstep(uFeet[i].w * 0.6, uFeet[i].w + 0.35, l); if (k > 0.0) { vec2 w = (q * mat3(modelViewMatrix) * mat3(instanceMatrix)).xz; transformed.xz += w / max(length(w), 0.05) * k * position.y * 0.55; transformed.y *= 1.0 - 0.62 * k; } }
           #endif`,
-        fragPars: 'varying float vGlow;',
+        fragPars: 'varying float vGlow; uniform vec4 uSeason;',
         normal: 'if (!gl_FrontFacing) normal = -normal;',
         thin: 'vec3(1.15, 1.1, 0.55)',
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.9;',
       });
-      this.garbage.push(map, plant, grassMat);
+      this.garbage.push(grassMat);
       const rng = new Rng(f.seed);
       const shapes = [{ h: f.height, s: f.style }, { h: f.height * 0.62, s: f.style }, { h: f.height * 0.24, s: f.style === 2 ? 2 : f.style === 3 ? 3 : 1 }];
       shapes.forEach(({ h, s }, i) => {
@@ -404,7 +455,7 @@ export class FloraKit {
         this.geo.set(`tree${i}`, { near: tree(s, h, f.leaf, f.leafAlt, f.bark, f.glow, seed, false), far: tree(s, h, f.leaf, f.leafAlt, f.bark, f.glow, seed, true), mat: plant, shadow: true, height: h * 1.4 });
       });
       const gs = rng.seed(), gc = mixRgb(def.palette.low, def.palette.grass, 0.5);
-      const gr = grassClump(gs, gc, def.palette.grass, f.glow * 0.6), grFar = grassClump(gs, gc, def.palette.grass, f.glow * 0.6, true);
+      const gr = grassClump(gs, gc, def.palette.grass, f.glow * 0.6, false, lush > 0), grFar = grassClump(gs, gc, def.palette.grass, f.glow * 0.6, true);
       this.geo.set('grass', { near: gr, far: grFar, mat: grassMat, shadow: false, height: 1 });
       const petals: Rgb[] = [[0.85, 0.75, 0.2], [0.7, 0.2, 0.32], [0.45, 0.35, 0.8], [0.85, 0.85, 0.8], [0.9, 0.4, 0.12]];
       const bl = bloom(rng.seed(), f.leaf, f.glow > 0 ? f.leafAlt : rng.pick(petals), f.glow * 2);
@@ -440,15 +491,30 @@ export class FloraKit {
     this.geo.set('crystal', { near: cg, far: cg, mat: crystalMat, shadow: true, height: 8 });
   }
 
+  private broad: (() => THREE.Material) | null = null;
+  /** One kind, drawn the first time it is wanted. */
+  private grow(id: string): Kit | undefined {
+    const K = KIND[id]; if (!K || (!SHAPES[id] && !CROWNS[id])) return; const T = this.hand.tones, seed = hash32(this.def.seed, hash32(...[...id].map((q) => q.charCodeAt(0)))), tree = K.slot === 'tree' || K.slot === 'giant', crown = CROWNS[id], reach = tree ? 2 : K.slot === 'shrub' || K.slot === 'odd' ? 1 : 0;
+    this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season });
+    const draw = (far: boolean) => { if (!crown) return shapeOf(id, T, seed, far, reach); const m = new MeshBuilder(); crown(m, new Rng(seed), T, far, this.def.flora?.height ?? 11); return m.build(); };
+    if (crown && !this.broad) return; const near = draw(false), far = draw(true); near.computeBoundingBox(); const tall = near.boundingBox!.max.y;
+    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: reach === 1, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: [14, 34, 95][reach]! }; this.geo.set(id, k); return k;
+  }
+  /** What is not planted, but is drawn in the same way: see SHAPES. */
+  loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 2); }
+  get stuff() { return (this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season })); }
+
   update(time: number) {
     this.time.value = time;
+    // A kind at a time, before anything of it has to be planted.
+    while (this.todo.length) { const id = this.todo.pop()!; if (this.geo.has(id)) continue; this.grow(id); break; }
   }
 
   instantiate(r: ScatterResult, size: number): THREE.Group {
     const group = new THREE.Group();
     group.position.set(...r.center);
     for (const s of r.sets) {
-      const k = this.geo.get(s.mesh);
+      const k = this.geo.get(s.mesh) ?? this.grow(s.mesh);
       if (!k) continue;
       const m = new THREE.InstancedMesh(k.near, k.mat, 0);
       m.count = s.matrices.length / 16;
@@ -464,7 +530,7 @@ export class FloraKit {
         hi = Math.max(hi, a);
       }
       m.boundingSphere = new THREE.Sphere(up.multiplyScalar((lo + hi) / 2), size * 0.75 + (hi - lo) / 2 + k.height * 1.5);
-      m.castShadow = k.shadow;
+      m.castShadow = k.shadow && !k.soft;
       m.receiveShadow = true;
       group.add(m);
     }
@@ -476,10 +542,10 @@ export class FloraKit {
   lod(group: THREE.Group, dist: number) {
     for (const c of group.children) {
       const m = c as THREE.InstancedMesh;
-      const k = m.userData.kit as { near: THREE.BufferGeometry; far: THREE.BufferGeometry; shadow: boolean };
-      const g = dist > (k.shadow ? 95 : 14) ? k.far : k.near;
+      const k = m.userData.kit as Kit;
+      const g = dist > (k.swap ?? (k.shadow ? 95 : 14)) ? k.far : k.near;
       if (m.geometry !== g) m.geometry = g;
-      m.castShadow = k.shadow && dist < FloraKit.reach;
+      m.castShadow = k.soft ? dist < 26 : k.shadow && dist < FloraKit.reach;
     }
   }
 
@@ -490,5 +556,6 @@ export class FloraKit {
       k.far.dispose();
     }
     for (const g of this.garbage) g.dispose();
+    this.verd?.dispose();
   }
 }

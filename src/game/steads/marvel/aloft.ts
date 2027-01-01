@@ -18,7 +18,7 @@ const grey = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
 
 /** Anything with stones that go about: what feet and shoulders make of them. */
 abstract class Moving extends MarvelPlace {
-  readonly rafts = new Rafts(); private r0 = V(); private r1 = V();
+  readonly rafts = new Rafts(); protected override over = 160; private r0 = V(); private r1 = V();
   protected boats(geo: THREE.BufferGeometry) { const m = new THREE.InstancedMesh(geo, this.solid, this.rafts.all.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); this.rafts.mesh = m; this.bin.push(geo, m); this.rafts.draw(); }
   protected move(go: (q: Raft) => void) { const w = this.c.feet && !this.c.riding ? this.c.walker : null, to = this.rafts.step(go, this.at, w, this.r0); if (to && w) { this.to(to.x, to.y, to.z, this.r1); w.pos.copy(this.r1); this.at.copy(to); } this.rafts.draw(); }
   protected override more(x: number, y: number, z: number) { return this.rafts.floor(x, y, z); }
@@ -36,7 +36,7 @@ export class Isles extends Moving {
     super(s, b, c, 'isles', { hue: t === 'toxic' ? [0.7, 1, 0.2] : [1, 0.7, 0.35], lie: 0.3, wing: { name: 'Island kite', tint: [0.75, 0.68, 0.5], rib: [0.1, 0.25, 0.3], shape: (v) => 0.75 + 0.35 * Math.sin(v * 3.1), span: 2.9, long: 2.2 } }); this.green = G; this.rock = stone(new Rng(s.seed ^ 0x15), this.soil(), t); this.camp = { x: -22, z: 188, r: 0.1 };
   }
   protected lay() {
-    const r = new Rng(this.stead.seed ^ 0x151e5), n = 11, a0 = r.range(0, TAU); for (let i = 0; i < n; i++) { const f = i / (n - 1), a = a0 + i * 0.98 + r.range(-0.15, 0.15), q = lerp(150, 52, f ** 0.8) + r.range(-10, 10); this.isles.push({ x: Math.cos(a) * q, z: Math.sin(a) * q, y: this.gy(0, 0) + 24 + f * 290 + r.range(-4, 4), r: i === n - 1 ? 38 : r.range(21, 36), deep: r.range(28, 46) }); }
+    const r = new Rng(this.stead.seed ^ 0x151e5), n = 11, a0 = r.range(0, TAU); for (let i = 0; i < n; i++) { const f = i / (n - 1), a = a0 + i * 0.98 + r.range(-0.15, 0.15), q = lerp(150, 96, f ** 0.8) + r.range(-10, 10); this.isles.push({ x: Math.cos(a) * q, z: Math.sin(a) * q, y: this.gy(0, 0) + 24 + f * 262 + r.range(-4, 4), r: i === n - 1 ? 38 : r.range(21, 36), deep: r.range(28, 46) }); }
     const L = this.isles[n - 1]!; this.bell = V().set(L.x, L.y + 1, L.z); this.loose.y = L.y + 8; this.loose.top = L.y + 120; this.rafts.add(L.x + L.r + 9, this.loose.y, L.z, 6.5, 9);
     const F = this.falls; if (this.body.def.type !== 'toxic') F.u.uTint.value.setRGB(0.85, 0.93, 1); else F.u.uTint.value.setRGB(0.75, 0.85, 0.3); for (const i of [3, 6, 9, 10]) { const q = this.isles[i]!, a = r.range(0, TAU), w = r.range(3, 7), long = Math.min(q.y - 20, r.range(60, 130)); F.sheet(5, 14, (u, v) => { const o = q.r * 0.98 + v * 7, s = (u - 0.5) * w * (1 + v); return { p: [q.x + Math.cos(a) * o - Math.sin(a) * s, q.y - v ** 1.7 * long + 0.4, q.z + Math.sin(a) * o + Math.cos(a) * s], uv: [u * w * 2, v * long], speed: 18, a: 0.95 * (1 - v) ** 0.6, torn: 0.7 }; }); } this.flows.push(F);
   }

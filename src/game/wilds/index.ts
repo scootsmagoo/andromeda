@@ -38,7 +38,7 @@ export class Wilds {
 
   /** Call after a system has loaded. */
   settle(star: StarRef) {
-    this.clear(); this.book.settle();
+    this.clear(); this.book.settle(); this.keep();
     this.spots = wildAt(star, this.on.home()).filter((s) => MADE(s.def.id) && this.open(s.def.id)).map((spot) => {
       const body = this.world.planets.find((b) => b.def.id === spot.planet) ?? this.world.planets[0]!;
       return { spot, mark: { key: wildKey(spot.def.id, spot.planet), name: spot.name, kind: 'Wild space', pos: new THREE.Vector3(...spot.pos), radius: 0, body, spot: spot.stand } };
@@ -54,7 +54,9 @@ export class Wilds {
   done(id: WildId, what: string) { const s = this.on.save(); if (this.has(id, what)) return; (s[id] ??= []).push(what); this.on.stored(); }
   undo(id: WildId, what: string) { const l = this.on.save()[id], i = l?.indexOf(what) ?? -1; if (i >= 0) { l!.splice(i, 1); this.on.stored(); } }
   /** Dealt with: the gear is theirs. */
-  finish(id: WildId) { if (this.has(id, 'over')) return; const first = !WILD.some((d) => this.has(d.id, 'gear')); this.done(id, 'over'); this.done(id, 'gear'); this.on.won(WILD_BY[id], first); }
+  finish(id: WildId) { if (this.has(id, 'over')) return; const first = !WILD.some((d) => this.has(d.id, 'gear')); this.done(id, 'over'); this.done(id, 'gear'); this.keep(); this.on.won(WILD_BY[id], first); }
+  /** What the last of them has left in the night sky, of every system there is. */ private kept: { dispose(): void } | null = null;
+  private keep() { if (!this.has('eater', 'over') || this.kept) return; const n = +(this.note('eater', 'n') ?? this.over()), way = this.note('eater', 'way') ?? 'self', own = { dispose() {} }; this.kept = own; import('../../render/wilds/eater-sky').then((m) => { if (this.kept === own) this.kept = new m.Kept(this.world, n, way); }).catch((e) => console.error(e)); }
   best(id: WildId, what: string) { const w = this.on.save()[id]?.find((q) => q.startsWith(`${what}=`)); return w ? +w.slice(what.length + 1) : null; }
   setBest(id: WildId, what: string, n: number) { const s = this.on.save(); s[id] = [...(s[id] ?? []).filter((q) => !q.startsWith(`${what}=`)), `${what}=${+n.toFixed(3)}`]; this.on.stored(); }
   note(id: WildId, what: string) { return this.on.save()[id]?.find((q) => q.startsWith(`${what}=`))?.slice(what.length + 1) ?? null; }

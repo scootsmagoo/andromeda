@@ -26,7 +26,7 @@ export class Fire {
             #if CORE
               vec3 c = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.86, 0.6), d) * (0.25 + 1.5 * d * d) * edge * mix(1.0, 0.16, uIn);
             #else
-              vec3 c = mix(vec3(0.5, 0.03, 0.09), vec3(1.0, 0.42, 0.1), d) * (0.1 + 1.15 * d) * edge * mix(1.0, 0.55, uIn); c += vec3(0.9, 0.12, 0.25) * 0.1 * (1.0 - f) * (1.0 - uIn);
+              vec3 c = mix(vec3(0.5, 0.03, 0.09), vec3(1.0, 0.42, 0.1), d) * (0.1 + 1.15 * d) * edge; { float e2 = smoothstep(0.25, 0.85, 0.5 * n + 0.3 * h + 0.45 * d * y); c = mix(c, mix(vec3(0.42, 0.01, 0.05), vec3(1.5, 0.52, 0.09), e2) * (0.06 + 1.1 * e2 * e2) + vec3(1.3, 0.9, 0.5) * pow(e2, 7.0) * 0.9, uIn); } c += vec3(0.9, 0.12, 0.25) * 0.1 * (1.0 - f) * (1.0 - uIn);
             #endif
             float head = exp(-pow((s - uFront + 20.0) * 0.06, 2.0)); c *= 1.0 + 1.6 * head; gl_FragColor = vec4(c * uK * lit * smoothstep(60.0, 900.0, vZ), 0.0); }` });
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -2; body.fx.add(o); this.meshes.push(o);

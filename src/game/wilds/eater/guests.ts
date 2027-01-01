@@ -39,6 +39,7 @@ export class Site {
 export interface Act {
   /** Everything it needs is there. */ ready: boolean; /** How long it takes, and when it lands its blows. */ readonly secs: number; readonly blows: readonly number[];
   /** `t` seconds since it began: not called until it is `ready`. Called `prepare` until then. */ step(dt: number, t: number): void; prepare?(): void;
+  /** Where it is best seen from, and looking where: across, up and out. */ cam?: readonly [number, number, number, number, number, number, number];
   dispose(): void;
 }
 const act = (x: Act) => x;
@@ -62,7 +63,7 @@ const whales: Maker = async (s) => {
 /** The train has always been as long as it is, so it is its own whistle that brings it. */
 const express: Maker = async (s, foe) => {
   const gear = (await import('../express/gear')).default, mark: Foe = foe ?? ({ id: 'wild:eater-mark', name: '', kind: '', pos: V().copy(s.at), vel: V(), radius: 10, side: 100, hull: 1, hullMax: 1, shield: 0, shieldMax: 0, hostile: true } as Foe), c = Object.create(s.c, { foe: { value: mark }, harm: { value: () => {} }, shout: { value: () => {} } }) as GearCtx, w = gear.start(c); let over = typeof w === 'string';
-  return { ready: !over, secs: 9.5, blows: [4.95, 5.6, 6.3], step(dt) { if (!foe) mark.pos.copy(s.at); if (!over && typeof w !== 'string') over = !w.step(dt, c); }, dispose() { if (typeof w !== 'string') w.end?.(); } };
+  return { ready: !over, secs: 9.5, blows: [4.95, 5.6, 6.3], cam: [-420, 160, 1500, 0, 20, 500, 64], step(dt) { if (!foe) mark.pos.copy(s.at); if (!over && typeof w !== 'string') over = !w.step(dt, c); }, dispose() { if (typeof w !== 'string') w.end?.(); } };
 };
 
 const ghost: Maker = async (s) => {
@@ -80,9 +81,9 @@ const ghost: Maker = async (s) => {
 
 const mirrors: Maker = async (s) => {
   const { Sail } = await import('../../../render/wilds/mirrors-sail'), { Glass } = await import('../mirrors/sound'), c = s.c, home = V().copy(s.at), N = 3, sails = Array.from({ length: N }, () => new Sail(c.world, home)), snd = new Glass(c.audio), H = [V(), V(), V()], aim = V(), sun = V().copy(s.at).normalize().negate(), ship = V(), from = V(), k = Math.max(s.k, 0.22); snd.bells(7, 0.14); snd.chord(0.6); let tick = 0;
-  return { ready: true, secs: 8, blows: [3.3, 4.3, 5.4], step(dt, t) {
+  return { ready: true, secs: 8, blows: [3.3, 4.3, 5.4], cam: [-5200, -1400, 3300, 900, 1900, 4300, 78], step(dt, t) {
     const open = smoothstep(0, 1.9, t) * (1 - smoothstep(7, 7.9, t)), on = smoothstep(1.9, 2.3, t) * (1 - smoothstep(6.6, 7, t)), zap = Math.sin(t * 1.7) * 900 * (1 - smoothstep(2.3, 3.3, t)); ship.copy(c.here).sub(home); s.p(zap, zap * 0.6, 0, aim).sub(home);
-    for (let i = 0; i < N; i++) { const w = i * 2.094 + 0.9 + 0.1 * t; a.copy(s.at).addScaledVector(s.side, Math.cos(w) * 7000 * k).addScaledVector(s.up, (Math.sin(w) * 6000 + 2500) * k).addScaledVector(s.out, 10500 * k); H[i]!.copy(a).sub(home); sails[i]!.draw(c.time, H[i]!, aim, sun, clamp(open * 1.3 - i * 0.15, 0, 1), 0, ship); }
+    for (let i = 0; i < N; i++) { const w = i * 2.094 + 0.1 + 0.06 * t; a.copy(s.at).addScaledVector(s.side, Math.cos(w) * 7000 * k).addScaledVector(s.up, (Math.sin(w) * 6000 + 2500) * k).addScaledVector(s.out, 10500 * k); H[i]!.copy(a).sub(home); sails[i]!.draw(c.time, H[i]!, aim, sun, clamp(open * 1.3 - i * 0.15, 0, 1), 0, ship); }
     if (on > 0) { const wide = 260 * k * on; for (let i = 0; i < N; i++) { from.copy(H[i]!).add(home); a.copy(aim).add(home); s.lines.add(from, a, 1500 * k, wide * 1.3, 0.42, 0.34, 0.2, 2.6); s.lines.add(from, a, 560 * k, wide * 0.5, 0.8 * on, 0.66 * on, 0.42 * on, 4); } s.sparks.fly(Spark.Glow, a, s.vel, 0.12, 3800 * k, 3000 * k, 1.5 * on, 1.1 * on, 0.55 * on); if ((tick -= dt) < 0) { tick = 0.16; snd.blade(1); snd.sizzle(1); c.shake(0.08); s.puff(a, 7, 260, 1900, 1.4, 0.9, 0.4, 1.2); } }
   }, dispose() { for (const q of sails) q.dispose(); setTimeout(() => snd.dispose(), 3500); } };
 };
@@ -147,10 +148,10 @@ const storm: Maker = async (s) => {
   const shape = Array.from({ length: 22 }, (_, i) => [(rnd(i) - 0.5) * 15e3, 7600 + rnd(i + 30) * 3200, 2600 + rnd(i + 60) * 7000, 1900 + 1700 * rnd(i + 90)] as const);
   return { ready: true, secs: 7.4, blows: [1.8, 3.1, 4.7], step(dt, t) {
     home.addScaledVector(s.vel, dt); flash *= Math.exp(-dt * 6); while (n < HIT.length && t > HIT[n]!) {
-      const big = n === 1 || n === 4 || n === 8, p = shape[(n * 5) % 22]!; s.p(p[0], p[1], p[2], a).sub(home); s.p((rnd(n) - 0.5) * 900, (rnd(n + 9) - 0.5) * 1100, 80, b).sub(home); bolts.add({ a: a.clone(), b: b.clone(), width: (big ? 130 : 60) * k, rgb: [0.55, 0.62, 1], arms: 1.3, jag: 1.1, grow: 0.07, life: big ? 0.95 : 0.6, power: big ? 6 : 4.5 }); d.copy(b); flash = big ? 1 : 0.6; snd.loosed(big ? 1.3 : 0.7); if (big) { snd.thunder(0.95, 1); c.shake(0.5); s.p(0, 0, 80, a); s.puff(a, 30, 260, 2400, 0.7, 0.85, 1.5, 1); s.ring(a, s.out, 5200, 0.6, 0.7, 1.5, 0.8); }
+      const big = n === 1 || n === 4 || n === 8, p = shape[(n * 5) % 22]!; s.p(p[0], p[1], p[2], a).sub(home); s.p((rnd(n) - 0.5) * 900, (rnd(n + 9) - 0.5) * 1100, 80, b).sub(home); bolts.add({ a: a.clone(), b: b.clone(), width: (big ? 240 : 110) * k, rgb: [0.55, 0.62, 1], arms: 1.3, jag: 1.1, grow: 0.07, life: big ? 0.95 : 0.6, power: big ? 6 : 4.5 }); d.copy(b); flash = big ? 1 : 0.6; snd.loosed(big ? 1.3 : 0.7); if (big) { snd.thunder(0.95, 1); c.shake(0.5); s.p(0, 0, 80, a); s.puff(a, 30, 260, 2400, 0.7, 0.85, 1.5, 1); s.ring(a, s.out, 5200, 0.6, 0.7, 1.5, 0.8); }
       // And along the seam, from stitch to stitch.
       if (big) for (const y of [-1, 1]) bolts.add({ a: d.clone(), b: s.p(900 * y, 9000 * y, 300, V()).sub(home), width: 50 * k, rgb: [0.7, 0.5, 1], arms: 1, jag: 1.4, grow: 0.12, life: 0.7, power: 4 }); n++; }
-    bolts.update(dt, c.time); const on = smoothstep(0, 1.1, t) * (1 - smoothstep(6, 7.3, t)); lamps.reset(); for (const [i, [x, y, z, r]] of shape.entries()) { s.p(x, y + Math.sin(t * 0.7 + i) * 200, z, a); const f = 0.035 + 0.3 * flash * rnd(i + n * 7); lamps.add(a, r * k * 1.7, 0.5 * f * on, 0.48 * f * on, f * on, 0.9); } lamps.flush(c.time);
+    bolts.update(dt, c.time); const on = smoothstep(0, 1.1, t) * (1 - smoothstep(6, 7.3, t)); lamps.reset(); for (const [i, [x, y, z, r]] of shape.entries()) { s.p(x, y + Math.sin(t * 0.7 + i) * 200, z, a); const f = 0.1 + 0.55 * flash * rnd(i + n * 7); lamps.add(a, r * k * 1.7, 0.5 * f * on, 0.48 * f * on, f * on, 0.9); } lamps.flush(c.time);
   }, dispose() { bolts.dispose(); lamps.dispose(); setTimeout(() => snd.dispose(), 3500); } };
 };
 
@@ -158,7 +159,7 @@ const prix: Maker = (s) => {
   const c = s.c, CSS = [[1, 0.78, 0.36], [1, 0.3, 0.1], [0.75, 0.4, 1], [1, 0.86, 0.1], [0.3, 1, 0.85], [1, 0.14, 0.6], [0.5, 1, 0.55]] as const; let lap = 0;
   return { ready: true, secs: 7.8, blows: [3.4, 4.6, 5.8], step(_dt, t) {
     // Ten times round, each of them on a line of their own, and the lines draw in like a knot.
-    const tight = smoothstep(1, 5.8, t), off = smoothstep(6, 7.6, t); CSS.forEach(([r, g, bl], i) => { const at = (u: number, o: V3) => { const w = u * (2.5 + 0.13 * i) + i * 0.9, R = lerp(5200, 780, tight) * (1 + 0.07 * Math.sin(u * 3 + i)) + 11e3 * off * off, n = 0.25 * Math.sin(i * 2.1); return s.p(Math.cos(w) * R, Math.sin(w) * R * (0.9 + n), 500 + (0.3 + 0.28 * Math.sin(w + i)) * R, o); }; const on = smoothstep(0, 0.7, t - i * 0.08) * (1 - off); let p = at(t, V()); s.sparks.fly(Spark.Glow, p, s.vel, 0.05, 420 * s.k, 380 * s.k, r * 2 * on, g * 2 * on, bl * 2 * on); for (let j = 1; j <= 30; j++) { const q = at(t - j * 0.05, e.clone()); const f = (1 - j / 30) ** 1.3 * on; s.lines.add(p, q, (22 + 50 * f) * s.k, (22 + 50 * f) * s.k, r * 2.6 * f, g * 2.6 * f, bl * 2.6 * f, 0.94); p = q; } });
+    const tight = smoothstep(1, 5.8, t), off = smoothstep(6, 7.6, t); CSS.forEach(([r, g, bl], i) => { const at = (u: number, o: V3) => { const w = u * (2.5 + 0.13 * i) + i * 0.9, R = lerp(5200, 780, tight) * (1 + 0.07 * Math.sin(u * 3 + i)) + 11e3 * off * off, n = 0.25 * Math.sin(i * 2.1); return s.p(Math.cos(w) * R, Math.sin(w) * R * (0.9 + n), 500 + (0.3 + 0.28 * Math.sin(w + i)) * R, o); }; const on = smoothstep(0, 0.7, t - i * 0.08) * (1 - off); let p = at(t, V()); s.sparks.fly(Spark.Glow, p, s.vel, 0.05, 1000 * s.k, 900 * s.k, r * 2 * on, g * 2 * on, bl * 2 * on); for (let j = 1; j <= 30; j++) { const q = at(t - j * 0.05, e.clone()); const f = (1 - j / 30) ** 1.3 * on; s.lines.add(p, q, (40 + 130 * f) * s.k, (40 + 130 * f) * s.k, r * 2.6 * f, g * 2.6 * f, bl * 2.6 * f, 0.94); p = q; } });
     if (t > 0.3 && Math.floor(t * 2.6) > lap) { lap = Math.floor(t * 2.6); c.audio.whoosh(0.8); s.sound.tone(150 + 30 * (lap % 4), 90, 0.5, 0.2, { type: 'sawtooth', wet: 0.3 }); if (t > 3) { s.p(0, 0, 200, a); s.ring(a, s.out, 2600, CSS[lap % 7]![0], CSS[lap % 7]![1], CSS[lap % 7]![2], 0.7); c.shake(0.12); } }
   }, dispose() {} };
 };
@@ -177,7 +178,7 @@ const ring: Maker = async (s) => {
   const { RingSound } = (await import('../ring/sound')) as unknown as { RingSound?: new (a: unknown) => { heave(): void; bells(k: number): void; dispose(): void } }, snd = RingSound ? new RingSound(s.c.audio) : null, N = 54; let n = 0; snd?.bells(1);
   // A rope each, and everybody knows when to pull.
   return { ready: true, secs: 8.4, blows: [3.2, 4.5, 5.8], step(_dt, t) {
-    const come = smoothstep(0, 2.1, t), beat = (x: number) => { const u = (t - x) * 2.2; return u > 0 && u < 2.6 ? Math.sin(Math.min(u, 1) * 1.571) * (1 - smoothstep(1, 2.6, u)) : 0; }, pull = beat(3) + beat(4.3) + beat(5.6), off = smoothstep(6.6, 8.2, t); for (let i = 0; i < N; i++) { const g = i * 2.39996, r = Math.sqrt((i + 0.5) / N), R = 6200 * r + 300 * Math.sin(t * 1.7 + i), z = 6200 + 1800 * (1 - r) + 900 * pull + 16e3 * (1 - come) + 6000 * off; s.p(Math.cos(g) * R, Math.sin(g) * R * 0.8 + 900, z, a); const warm = i % 3; s.sparks.fly(Spark.Glow, a, s.vel, 0.05, 260 * s.k, 250 * s.k, 0.5 + 0.5 * +(warm === 0), 1.2, 0.5); b.copy(a).addScaledVector(s.out, (500 + 1400 * pull) * s.k); s.lines.add(a, b, 46 * s.k, 8 * s.k, 1.4 * (0.4 + pull), 1.1 * (0.4 + pull), 0.5, 0); if (come > 0.95 && off < 0.05) { s.p(Math.cos(g) * 700 * r, Math.sin(g) * 1000 * r, 60, d); const sag = 1 - Math.min(1, pull); e.lerpVectors(a, d, 0.5).addScaledVector(s.up, -900 * sag * s.k); s.lines.add(a, e, 11 * s.k, 11 * s.k, 0.5 + 0.9 * pull, 1.1 + pull, 0.55 + 0.4 * pull); s.lines.add(e, d, 11 * s.k, 11 * s.k, 0.5 + 0.9 * pull, 1.1 + pull, 0.55 + 0.4 * pull); } }
+    const come = smoothstep(0, 2.1, t), beat = (x: number) => { const u = (t - x) * 2.2; return u > 0 && u < 2.6 ? Math.sin(Math.min(u, 1) * 1.571) * (1 - smoothstep(1, 2.6, u)) : 0; }, pull = beat(3) + beat(4.3) + beat(5.6), off = smoothstep(6.6, 8.2, t); for (let i = 0; i < N; i++) { const g = i * 2.39996, r = Math.sqrt((i + 0.5) / N), R = 6200 * r + 300 * Math.sin(t * 1.7 + i), z = 6200 + 1800 * (1 - r) + 900 * pull + 16e3 * (1 - come) + 6000 * off; s.p(Math.cos(g) * R, Math.sin(g) * R * 0.8 + 900, z, a); const warm = i % 3; s.sparks.fly(Spark.Glow, a, s.vel, 0.05, 260 * s.k, 250 * s.k, 0.5 + 0.5 * +(warm === 0), 1.2, 0.5); b.copy(a).addScaledVector(s.out, (500 + 1400 * pull) * s.k); s.lines.add(a, b, 46 * s.k, 8 * s.k, 1.4 * (0.4 + pull), 1.1 * (0.4 + pull), 0.5, 0); if (come > 0.95 && off < 0.05) { s.p(Math.cos(g) * 700 * r, Math.sin(g) * 1000 * r, 60, d); const sag = 1 - Math.min(1, pull); e.lerpVectors(a, d, 0.5).addScaledVector(s.up, -900 * sag * s.k); s.lines.add(a, e, 26 * s.k, 26 * s.k, 0.5 + 0.9 * pull, 1.1 + pull, 0.55 + 0.4 * pull); s.lines.add(e, d, 26 * s.k, 26 * s.k, 0.5 + 0.9 * pull, 1.1 + pull, 0.55 + 0.4 * pull); } }
     while (n < 3 && t > [3, 4.3, 5.6][n]!) { n++; snd?.heave(); s.sound.tone(82, 62, 0.5, 0.5); s.ring(s.at, s.out, 4200, 0.5, 1.5, 0.6); s.c.shake(0.35); }
   }, dispose() { const q = snd; setTimeout(() => q?.dispose(), 3000); } };
 };

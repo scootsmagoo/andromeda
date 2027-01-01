@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, saturate, smoothstep } from '../../../core/math';
 import { spend } from '../../../core/spare';
 import { Lens } from '../../../render/wilds/maw-lens';
-import { Below, Hoops, Lamp, Line, Passers, Sparks } from '../../../render/wilds/maw-bits';
+import { Below, Hoops, Lamp, hauler, Line, Passers, Sparks } from '../../../render/wilds/maw-bits';
 import { RUN, Rubble } from '../../../render/wilds/maw-rubble';
 import { Floating } from '../../../render/stationkit';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
@@ -55,9 +55,10 @@ class Maw implements Wonder {
     this.scene = new Floating(w, c.at); this.fx = new Floating(w, c.at); for (const g of [this.scene, this.fx]) g.quaternion.copy(this.quat); w.scene.add(this.scene); w.fx.add(this.fx);
     this.lens = new Lens(w, c.at); this.lens.quat.copy(this.quat); this.rubble = new Rubble(w, this.scene, this.fx, c.spot.seed); this.dials = new Dials(); this.sound = new MawSound(c.audio);
     this.gone = c.best('gone') ?? 0; this.iron = IRONS.filter((_, i) => c.has(`iron${i}`)).length; this.him.at.copy(HIM);
-    this.work.push(
+    let big: ReturnType<typeof hauler>; this.work.push(
       () => { this.sparks = new Sparks(w, this.fx); this.hoops = new Hoops(w, this.fx); this.passers = new Passers(w, this.fx); this.line = new Line(w, this.fx); },
-      () => { this.lamp = new Lamp(w, this.scene, this.fx, c.spot.seed); const p = V(18.6, 3.4, 6.4).multiplyScalar(RS); this.lamp.place(p, q0.setFromUnitVectors(V(0, 1, 0), V(0.1, 1, -0.06).normalize())); this.lamp.supper.visible = !c.has('over'); },
+      () => { big = hauler(); },
+      () => { this.lamp = new Lamp(w, this.scene, this.fx, c.spot.seed, big); const p = V(18.6, 3.4, 6.4).multiplyScalar(RS); this.lamp.place(p, q0.setFromUnitVectors(V(0, 1, 0), V(0.1, 1, -0.06).normalize())); this.lamp.supper.visible = !c.has('over'); },
       () => { this.below = new Below(w, this.scene, this.fx, w.sky.cube.texture, { value: 0 }); },
     );
     if (c.has('over')) this.settleHim();

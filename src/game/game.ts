@@ -125,7 +125,9 @@ const HELD = ['Something has hold of us. It is you. Why is it you?', 'Those are 
 const BROKEN = ['They are through the door! It was a good door!', 'Everybody up! This is not the drill with the biscuits!', 'Visitors! The other kind!', 'To the corridor! Mind the wet floor!'];
 
 /** First stop: a temperate world with a moon, in the Ring of Fire. Found by search, same for everyone. */
-export function findHome(): StarRef {
+let homeStar: StarRef | null = null;
+export const findHome = (): StarRef => (homeStar ??= seekHome());
+function seekHome(): StarRef {
   const stars = starsNear([-20_500, 0, 25_800], 45).filter((s) => s.kind === 'G' || s.kind === 'F' || s.kind === 'K');
   let fallback = stars[0]!;
   for (const s of stars) {

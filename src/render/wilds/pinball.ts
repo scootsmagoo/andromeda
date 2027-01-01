@@ -41,7 +41,7 @@ export class TableView {
     this.inserts = new Inserts(u); this.keep(this.inserts.mesh.geometry); this.keep(this.inserts.mesh.material); this.group.add(this.inserts.mesh); this.spheres = new Spheres(u, this.thin ? 40 : 72); this.keep(this.spheres.mesh.geometry); this.keep(this.spheres.mesh.material); this.group.add(this.spheres.mesh);
     this.glints = this.keep(new Glints(420, this.world.pipe.depthUniforms, u.uTime)); this.glints.mesh.frustumCulled = false; this.fx.add(this.glints.mesh, this.owner.mesh); this.keep(this.owner); yield;
     const paint = (c: HTMLCanvasElement) => { const t = this.keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.NoColorSpace; t.anisotropy = this.thin ? 4 : 12; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
-    const back = yield* paintBack(this.thin ? 1024 : 1600); this.old = [u.uArt.value, u.uBack.value]; u.uBack.value = paint(back); yield; u.uArt.value = paint(yield* paintField(this.thin ? 1024 : 1792));
+    const back = yield* paintBack(this.thin ? 1024 : 1600); this.old = [u.uArt.value, u.uBack.value]; const r = this.world.renderer, b1 = paint(back); r.initTexture(b1); u.uBack.value = b1; yield; const a1 = paint(yield* paintField(this.thin ? 1024 : 1792)); yield; r.initTexture(a1); u.uArt.value = a1;
   }
   private old: THREE.Texture[] = [];
   /** Which way up the whole thing hangs. */

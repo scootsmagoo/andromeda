@@ -118,7 +118,7 @@ export class GhostShip {
   private cast(dt: number) {
     this.shadeAge += dt; const key = Math.round(this.moving.broken * 500) + (this.guns.filter((g) => g.gone > 3).length * 1000); if (!this.shade || key === this.shadeKey || this.shadeAge < 0.12) return; this.shadeKey = key; this.shadeAge = 0;
     const r = this.world.renderer, cam = new THREE.OrthographicCamera(-1400, 1400, 5700, -5700, 0, 13000), sc = new THREE.Scene(); cam.position.copy(this.sun).multiplyScalar(6500); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); cam.position.y += 120; cam.updateMatrixWorld();
-    for (const g of [this.meshes!.main.geometry]) { const o = new THREE.Mesh(g, this.shadeMat); o.frustumCulled = false; sc.add(o); } const old = r.getRenderTarget(); r.setRenderTarget(this.shade); r.clear(); r.render(sc, cam); r.setRenderTarget(old); this.u.uShadow!.value = this.shade.depthTexture; shadowMatrix(r, cam, this.u.uShadowM!.value as THREE.Matrix4); this.u.uShadowOn!.value = 1;
+    for (const g of [this.meshes!.main.geometry]) { const o = new THREE.Mesh(g, this.shadeMat); o.frustumCulled = false; sc.add(o); } const old = r.getRenderTarget(); r.setRenderTarget(this.shade); if (!this.world.pipe.warm.fit(this.shadeMat, () => r.compile(sc, cam))) { r.setRenderTarget(old); this.shadeKey = -1; return; } r.clear(); r.render(sc, cam); r.setRenderTarget(old); this.u.uShadow!.value = this.shade.depthTexture; shadowMatrix(r, cam, this.u.uShadowM!.value as THREE.Matrix4); this.u.uShadowOn!.value = 1;
   }
   /** Shutters in the barrel that are ahead of the player, for whoever wants to point at them. */
   static readonly gates = GATES.length; static readonly end = STERN;

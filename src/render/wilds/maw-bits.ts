@@ -111,16 +111,18 @@ function tower(k: Kit, h: number) {
   k.mat([0.22, 0.06, 0.04], K.metal).lathe([[10, h + 14], [6, h + 20], [0.6, h + 24], [0.4, h + 33], [0, h + 33]], 24);
 }
 /** The Lamp. To begin with a light, a house and somebody minding it; later on, a town. */
+/** What sits on the Lamp and eats: a hauler, built in a step of its own. */
+export const hauler = () => { const h = buildHull('hauler', PIRATES + 1, 1); return { half: new THREE.Vector3(...h.half), geo: h.geo.build() }; };
 export class Lamp {
   readonly at = new THREE.Vector3(); readonly body = new THREE.Group(); private small: THREE.Mesh; private town: THREE.Mesh | null = null; private glints: Glints; private beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private mat; private made: { dispose(): void }[] = []; private lights: [number, number, number, number, number, number, number, number][] = []; private more: Lamp['lights'] = []; private far = new THREE.Group();
   readonly supper: THREE.Mesh; readonly half: THREE.Vector3; grown = 0; private u: ReturnType<typeof hullUniforms>;
-  constructor(world: World, scene: THREE.Object3D, fx: THREE.Object3D, private seed: number) {
+  constructor(world: World, scene: THREE.Object3D, fx: THREE.Object3D, private seed: number, h = hauler()) {
     const L = livery(null), u = hullUniforms(world.tex.detail, L, null); u.uTime = { value: 0 }; this.u = u; this.mat = hullMaterial(world.lit, u, 'station'); this.made.push(this.mat);
     const k = new Kit(), r = new Rng(seed); k.mat([0.16, 0.14, 0.13], K.metal, 4).lathe([[0, -46], [26, -40], [54, -17], [64, -3], [64, 0], [0, 0]], 40, { crease: 0.4 }); k.mat([0.1, 0.16, 0.06], K.leaf).lathe([[58, 0.2], [0, 0.4]], 30);
     k.at(0, 0, -14, () => tower(k, 118)); k.at(26, 0, 22, () => house(k, r, 24, 12, 13), 0.5); k.at(-28, 0, 24, () => { k.mat([0.3, 0.4, 0.4], K.glass).lathe([[12, 0], [12, 3], [9, 9], [0, 12]], 20); }); k.mat([0.2, 0.2, 0.21], K.metal).truss([50, -4, 0], [128, -4, 0], 7, 0.7); k.box(132, -8, 0, 16, 5, 26, 1); k.rod([-40, 0, -20], [-44, 40, -22], 0.6, 5); k.at(-44, 40, -22, () => k.mat([0.4, 0.4, 0.4], K.metal).lathe([[0, 0], [9, 3], [13, 8]], 20), 0, 0.8);
     this.small = new THREE.Mesh(k.build(), this.mat); this.body.add(this.small); this.made.push(this.small.geometry);
     this.lights.push([0, 126, -14, 26, 6, 4.6, 2.6, 0], [138, 2, 12, 4, 1, 0.15, 0.08, 0.3], [138, 2, -12, 4, 0.1, 1, 0.4, 0.8], [26, 9, 30, 6, 1.6, 0.9, 0.35, 0]);
-    const h = buildHull('hauler', PIRATES + 1, 1); this.half = new THREE.Vector3(...h.half); this.supper = new THREE.Mesh(h.geo.build(), this.mat); this.made.push(this.supper.geometry); this.supper.visible = false; scene.add(this.supper);
+    this.half = h.half; this.supper = new THREE.Mesh(h.geo, this.mat); this.made.push(this.supper.geometry); this.supper.visible = false; scene.add(this.supper);
     this.glints = new Glints(420, world.pipe.depthUniforms, u.uTime); this.time = u.uTime; this.far.add(this.glints.mesh);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.made.push(g);
     this.beam = add(new THREE.Mesh(g, new THREE.ShaderMaterial({

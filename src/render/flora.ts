@@ -399,6 +399,12 @@ function verdant(lit: LitUniforms, u: Record<string, THREE.IUniform>): THREE.Mes
 /** Leaves in autumn and winter: what the painted ones turn, and the grass. */
 /** Shrubs to be seen from across a valley; the rest are lost in the grass long before that. */
 const TALL = new Set(['bramble', 'hedge', 'reed', 'log', 'gorse', 'barrel', 'paddle', 'rimebush', 'watcher', 'bellstalk', 'loftplum', 'popper']);
+/** The same mesh with only the largest `part` of its triangles: for so far off that the small ones are less than a dot. */
+function sparse(g: THREE.BufferGeometry, part: number): THREE.BufferGeometry {
+  const ix = g.index; if (!ix) return g; const p = g.getAttribute('position'), n = ix.count / 3, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), at = (v: THREE.Vector3, i: number) => v.fromBufferAttribute(p, ix.getX(i));
+  const size = Array.from({ length: n }, (_, t) => { at(a, t * 3); at(b, t * 3 + 1).sub(a); at(c, t * 3 + 2).sub(a); return { t, k: b.cross(c).lengthSq() }; }).sort((q, w) => w.k - q.k).slice(0, Math.max(4, Math.round(n * part)));
+  const out = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(g.attributes)) out.setAttribute(k, v); out.setIndex(size.flatMap(({ t }) => [ix.getX(t * 3), ix.getX(t * 3 + 1), ix.getX(t * 3 + 2)])); out.boundingBox = g.boundingBox; out.boundingSphere = g.boundingSphere; return out;
+}
 interface Kit { near: THREE.BufferGeometry; far: THREE.BufferGeometry; mat: THREE.Material; /** Solid, and so throws one too. */ shadow: boolean; height: number; kind?: PlantKind; /** Throws a shadow without being in the way. */ soft?: boolean; /** Metres off at which the far model does. */ swap?: number; /** Farther off still, and how far. */ speck?: readonly [THREE.BufferGeometry, number]; /** Gone by this many times the range of the grass. */ reach?: number }
 
 /** Meshes and materials for everything that grows or lies about on one planet. */
@@ -505,7 +511,7 @@ export class FloraKit {
     this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season });
     const draw = (far: boolean) => { if (!crown) return shapeOf(id, T, seed, far, reach); const m = new MeshBuilder(); crown(m, new Rng(seed), T, far, this.def.flora?.height ?? 11); return m.build(); };
     if (crown && !this.broad) return; const near = draw(false), far = draw(true); near.computeBoundingBox(); const tall = near.boundingBox!.max.y;
-    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : 36) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; this.geo.set(id, k); return k;
+    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : near.index && near.index.count > 3000 ? 28 : 36) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; if (!tree && far.index && far.index.count > 54) { const m = sparse(far, 0.5); this.garbage.push(m); k.speck = [m, shrub ? 50 : 34]; } this.geo.set(id, k); return k;
   }
   /** What is not planted, but is drawn in the same way: see SHAPES. */
   loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 0); }

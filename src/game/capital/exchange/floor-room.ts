@@ -23,7 +23,7 @@ const room: Room = function* (d, h, I) {
   const k = d.k, { c, A, R, band } = I, X = 23, Z = 16, r = h.rng, open = I.hour >= 8.8 && I.hour < 17.5, B0 = PITS[0]!, dim: Rgb = open ? [0.34, 0.32, 0.29] : [0.12, 0.13, 0.17], p = open ? 1 : 0.35;
   const coat = { wall: [0.085, 0.1, 0.085] as Rgb, dado: WOOD, dh: 2.2, trim: BRASS, floor: [0.1, 0.095, 0.085] as Rgb, fk: K.tile, roof: [0.12, 0.1, 0.075] as Rgb, rib: BRASS };
   d.area({ x: 0, z: 0, hx: X, hz: Z, h: 9.5, roof: 'barrel', along: 'x', rise: 5, coat, amb: dim }); d.area({ x: 0, z: Z + 2, hx: 3.4, hz: 2.6, h: 4.4, coat, amb: dim, link: true });
-  d.area({ x: -24, z: -9, hx: 2.2, hz: 0.9, h: 2.7, link: true, coat, amb: dim }); d.area({ x: -30, z: -9, hx: 5, hz: 4.6, h: 3.6, coat: { ...coat, wall: GREEN }, amb: [0.3, 0.26, 0.2] });
+  d.area({ x: -24, z: -9, hx: 2.2, hz: 0.9, h: 2.7, link: true, along: 'x', coat, amb: dim }); d.area({ x: -30, z: -9, hx: 5, hz: 4.6, h: 3.6, coat: { ...coat, wall: GREEN }, amb: [0.3, 0.26, 0.2] });
   d.door = { pos: new THREE.Vector3(0, 0, Z + 3.2), face: new THREE.Vector3(0, 0, -1) }; d.glow.setRGB(0.4, 0.37, 0.32); yield;
   gate(d, 0, Z + 4.55, Math.PI, 4, 3.4, h.T, LIT); d.bulb(0, 3.8, Z + 1.5, LIT, 4 * p + 1, 3.4); frame(d, 0, Z, 0, 6.2, 4.2, STONE, BRASS);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) column(d, -18.4 + i * 9.2, s * (Z - 0.7), 0.5, 0, 9.4, STONE, BRASS, { n: 12 }); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const x = -13.8 + i * 9.2; d.bulb(x, 8.4, s * 6, LIT, 9 * p, 7); k.glow(LIT, 2.2 * p).box(x, 9.1, s * 6, 3, 0.1, 0.5); k.mat(BRASS).box(x, 9.2, s * 6, 3.3, 0.16, 0.8, 0.02); for (const q of [-1.4, 1.4]) k.rod([x + q, 9.3, s * 6], [x + q, 12.6, s * 6], 0.03, 4); } yield;

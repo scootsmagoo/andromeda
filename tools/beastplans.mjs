@@ -3,6 +3,7 @@
 //   world [nth] [type]    what the nth living world was dealt, and a look at every kind where it lives
 //   shoot [id ...]        shoots one until it lies down      ram [id ...]   drives into one      scan [id ...]   F on one
 //   ride [id ...]         makes one the player's, gets on, goes for a run, and has its picture taken
+//   meet [id ...]         walks up to one by the keys and waits to see what it does (NIGHT=1 after dark)
 //   cost [nth]            what all of them together cost a frame
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
@@ -85,6 +86,15 @@ export default async (page, shot, base, args) => {
   if (part === 'cost') {
     await go('outside', ([n, t]) => outside(n, t), [+(more[0] ?? 0), more[1] || null]);
     const r = await go('cost', async () => { const per = [], ids = [...PL.PLANS.keys()].slice(0, 9); const O = PL.Odd.prototype, names = ['update', 'show', 'steer'], ms = {}; void names; let all = 0, n = 0, most = 0; const up = O.update; for (const [i, id] of ids.entries()) await bring(id, i + 1, 12 + (i % 3) * 9, (i - 4) * 7); let cur = 0; O.update = function (...a) { const t = performance.now(); up.apply(this, a); const d = performance.now() - t; cur += d; ms[this.kin.id] = (ms[this.kin.id] ?? 0) + d; }; await run(2); const tick = async () => { cur = 0; G.step(1 / 60); all += cur; most = Math.max(most, cur); per.push(cur); n++; }; for (const k in ms) ms[k] = 0; for (let i = 0; i < 160; i++) { await tick(); if (i % 40 === 0) await new Promise((q) => setTimeout(q, 1)); } O.update = up; const drawn = G.near.life.everyone.filter((s) => s.kin).reduce((a, s) => a + s.heard.length, 0); for (const k in ms) ms[k] = F(ms[k] / n, 3); per.sort((a, b) => a - b); return { /* The machine has others to see to: the quieter frames are the honest ones. */ quiet: F(per[per.length >> 2], 3), middle: F(per[per.length >> 1], 3), mean: F(all / n, 3), most: F(most), inSight: drawn, each: ms }; }); ok('under 1.2 ms', r?.quiet < 1.2);
+  }
+  if (part === 'meet') {
+    // On foot, by the keys, as somebody would: what each does about it.
+    await go('outside', ([t]) => outside(0, t), [process.env.TYPE || null]); const near = { strider: 9, palm: 4.5, delver: 5, lanternwing: 3, courtier: 7, sham: 3, bowler: 2, pair: 8, hermit: 4, gardener: 5, reefwalker: 10 };
+    for (const q of more.length ? more : Object.keys(near)) { const [id, seed = '1'] = q.split(':'); await go(q, ([i, s]) => bring(i, +s, 17), [id, seed]);
+      if (process.env.NIGHT) await go('night', () => hour(G.near.body, W1.p, -0.2));
+      const r = await go(`${id}: met`, async (to) => { await run(7); let t = 0; const d = () => { let b = W1; for (const w of H1.list) if (!w.fall && w.p.distanceTo(G.walker.pos) < b.p.distanceTo(G.walker.pos)) b = w; window.W1 = b; return b.p.distanceTo(G.walker.pos); }; G.input.fake('KeyW', true); while (d() > to && t < 14) { face(W1.p); G.walker.pitch = 0; await run(0.1); t += 0.1; } G.input.fake('KeyW', false); for (let i = 0; i < 20; i++) { face(W1.p.clone().addScaledVector(W1.p.clone().normalize(), Math.min(3, (SP.height(W1) ?? W1.s) * 0.5))); await run(0.1); } const S = SP.stance(W1); return { mood: H1.mood, kind: S.mood, d: F(d()), prompt: prompts().slice(0, 120), cries: S.cries, kept: JSON.stringify(S.kept)?.slice(0, 90), says: toasts().slice(-1) }; }, near[id] ?? 5); void r; await look(`meet-${id}`);
+      const act = await go('act', async () => { const a = G.outdoors?.act; if (!/crate|stone|shiny/.test(prompts())) return null; await keep('KeyE', 1.4); await run(1.2); void a; return toasts().slice(-1); }); if (act) { await look(`meet-${id}-act`); }
+      if (id === 'bowler') ok('a kick sends it off', (await go('kick', async () => { const w = W1, p = w.p.clone(); G.input.fake('KeyW', true); G.input.fake('ShiftLeft', true); let far = 0; for (let i = 0; i < 40; i++) { if (i < 18) { face(w.p); G.walker.pitch = 0; } else { G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); } await run(0.1); far = Math.max(far, w.p.distanceTo(p)); const K = SP.stance(w).kept; (window.KL ??= []).push([F(w.d, 1), F(G.near.life.player.speed, 1), +K.q.on, F(K.curl, 1), F(Math.hypot(K.q.vx, K.q.vz), 1)].join(",")); } const log = KL.join(" "); window.KL = []; return { far: F(far), log }; }))?.far > 8); await go('gone', () => gone()); }
   }
   done();
 };

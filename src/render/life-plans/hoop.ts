@@ -28,7 +28,7 @@ const plan: LifePlan<G> = {
     for (const w of h.list) {
       if (!w.seen) continue; const S = of(w), k = S.kept as K, q = k.q; if (w.fall || w.rein) { q.on = false; w.lift = 0; continue; } if (!q.on) { q.rest -= dt; k.climb -= dt; continue; }
       if (k.curl < 0.9 && q.t < 1.4) { q.t += dt; w.want = 0; w.v = 0; const a = Math.atan2(q.vx, q.vz); w.head += (((a - w.head + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); continue; }
-      const v = roll(q, h, w, life, dt, R * w.s, 0.1); if (v > 2 && w.d < 120 && Math.sin(life.time.value * 9 + w.ph * 40) > 1 - dt * 6) life.dust(w.p, w.s * 0.3);
+      const v = roll(q, h, w, life, dt, R * w.s, 0.2); if (v > 2 && w.d < 120 && Math.sin(life.time.value * 9 + w.ph * 40) > 1 - dt * 6) life.dust(w.p, w.s * 0.3);
       if ((v < 1.1 && q.t > 3) || q.t > 22) { q.on = false; w.lift = 0; w.v = v * 0.5; q.rest = 35 + 30 * S.ph; k.climb = 26 + 20 * S.ph; } w.next = Math.max(w.next, 0.6);
     }
   },

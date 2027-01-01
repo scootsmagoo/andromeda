@@ -13,7 +13,7 @@ const plan: LifePlan<G> = {
   id: 'bowler', role: 'small', homes: { terran: 1, ocean: 0.9, exotic: 1, desert: 1.2, ice: 0.5 }, voice: 'clack', cell: 0.03,
   notes: ['Shuts when it is worried, and when it is pleased.', 'Plays a game with rules. Nobody has worked out the rules.', 'Do not kick it uphill. It comes back.'],
   genes: (r, w) => ({ edge: mixRgb(w.coat.b, r.pick([[0.7, 0.35, 0.06], [0.12, 0.35, 0.4], [0.6, 0.12, 0.08], [0.65, 0.6, 0.45]] as Rgb[]), 0.7), iris: mixRgb([0.6, 0.4, 0.1], w.glow, r.next()), bumps: r.int(0, 3), horn: r.range(0, 1), keel: r.range(0, 0.05) }),
-  form: (_g, _r, w) => ({ size: w.size(0.75, 1.25), group: [5, 9], often: 0.45, habitat: 'open', shy: 2, fast: 3, voice: 0.3, young: true, curious: true, most: [18, 50], bulk: { arche: 'sprawler', T: 0.7, hip: 0.14, wide: 0.28, deep: 0.16, shell: true }, temper: [['docile', 1]], hide: { kind: 'scale', fine: 1.5, strong: 1 } }),
+  form: (_g, _r, w) => ({ size: w.size(0.75, 1.25), group: [5, 9], often: 0.45, habitat: 'open', shy: 2, fast: 3, voice: 0.3, curious: true, most: [18, 50], bulk: { arche: 'sprawler', T: 0.7, hip: 0.14, wide: 0.28, deep: 0.16, shell: true }, temper: [['docile', 1]], hide: { kind: 'scale', fine: 1.5, strong: 1 } }),
   bones: () => [...Array.from({ length: N }, (_, i) => ({ a: [0, 0.18, zOf(i)] as P3, b: [0, 0.18, zOf(i) + 0.2] as P3 })), ...Array.from({ length: N * 2 }, (_, i) => ({ a: [foot(i)[0] * 0.5, 0.14, foot(i)[2]] as P3, b: foot(i), up: [0, 0, 1] as P3 })), { a: [0.07, 0.16, zOf(N - 1) + 0.16], b: [0.16, 0.22, zOf(N - 1) + 0.46] }, { a: [-0.07, 0.16, zOf(N - 1) + 0.16], b: [-0.16, 0.22, zOf(N - 1) + 0.46] }],
   build(c, g) {
     // Every plate is a slice of the same ball: shut, they make it; open, they lie over each other like tiles.
@@ -27,7 +27,7 @@ const plan: LifePlan<G> = {
     const L = h.list; for (let i = 0; i < L.length; i++) {
       const w = L[i]!; if (!w.seen) continue; const S = of(w), k = S.kept as K, q = k.q; if (w.fall || w.rein) { q.on = false; w.lift = 0; continue; }
       const near = w.d < 3.2 && life.player.speed > 0.4; if (near && !q.on) { q.on = true; q.t = 0; q.vx = q.vz = 0; S.say('clack'); } if (!q.on) { q.rest -= dt; continue; } if (k.curl < 0.55 && q.t < 0.6) { q.t += dt; w.want = 0; w.v = 0; continue; }
-      const v = roll(q, h, w, life, dt, R * w.s, 0.22); for (let j = 0; j < L.length; j++) { const o = L[j]!; if (o === w || !o.seen || o.fall || o.rein) continue; const p = of(o).kept as K; if ((j > i || !p.q.on) && knock(q, w, p.q, o, R * (w.s + o.s) * (p.q.on ? 1 : 1.3))) S.say('clack'); }
+      const v = roll(q, h, w, life, dt, R * w.s, 0.8); for (let j = 0; j < L.length; j++) { const o = L[j]!; if (o === w || !o.seen || o.fall || o.rein) continue; const p = of(o).kept as K; if ((j > i || !p.q.on) && knock(q, w, p.q, o, R * (w.s + o.s) * (p.q.on ? 1 : 1.3))) S.say('clack'); }
       if (q.hit > 0.5 && S.n[60] !== 1) { S.n[60] = 1; S.say('clack'); S.heavy = 0.15; } else if (q.hit < 0.3) S.n[60] = 0;
       if (v < 0.35 && q.t > 2.2 && w.d > 3.6) { q.on = false; w.lift = 0; q.rest = 4 + 14 * ((S.ph * 7.7 + life.time.value * 0.13) % 1); } w.next = Math.max(w.next, 0.5);
     }

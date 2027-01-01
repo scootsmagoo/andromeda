@@ -132,9 +132,11 @@ export class Fleet {
     }
     this.crowd.update(dt, T, P, eye);
   }
-  collide(p: V3, r: number) { for (const v of this.ships.values()) { if (p.distanceToSquared(v.pos) > (v.radius + r) ** 2) continue; const l = v.to(p, a), y = l.y, to = v.decks.shove(l.x, y, l.z, r); if (to) v.from(to[0], y, to[1], p); } }
-  floor(p: V3, skip: Vessel | null = null) { let h = -Infinity; for (const v of this.ships.values()) { if (v === skip || p.distanceToSquared(v.pos) > (v.radius + 3) ** 2) continue; const l = v.to(p, a), f = v.decks.floor(l.x, l.y + 0.05, l.z); if (f > -Infinity) h = Math.max(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
-  ceiling(p: V3, skip: Vessel | null = null) { let h = Infinity; for (const v of this.ships.values()) { if (v === skip || p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a), f = v.decks.S.ceiling(l.x, l.y, l.z); if (f < Infinity) h = Math.min(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
-  blocked(p: V3, skip: Vessel | null = null) { for (const v of this.ships.values()) { if (v === skip || p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a); if (v.decks.inside(l.x, l.y, l.z)) return true; } return false; }
+/** What there is to stand on and bump into. Two ships pass through each other in a narrow harbour mouth, and whoever has a ticket for one is not to come out on the other. */
+  private felt(): Iterable<Vessel> { const on = this.on; return on?.line && on.fix && on.fix.state !== 'moored' ? [on] : this.ships.values(); }
+  collide(p: V3, r: number) { for (const v of this.felt()) { if (p.distanceToSquared(v.pos) > (v.radius + r) ** 2) continue; const l = v.to(p, a), y = l.y, to = v.decks.shove(l.x, y, l.z, r); if (to) v.from(to[0], y, to[1], p); } }
+  floor(p: V3, skip: Vessel | null = null) { let h = -Infinity; for (const v of this.felt()) { if (v === skip || p.distanceToSquared(v.pos) > (v.radius + 3) ** 2) continue; const l = v.to(p, a), f = v.decks.floor(l.x, l.y + 0.05, l.z); if (f > -Infinity) h = Math.max(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
+  ceiling(p: V3, skip: Vessel | null = null) { let h = Infinity; for (const v of this.felt()) { if (v === skip || p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a), f = v.decks.S.ceiling(l.x, l.y, l.z); if (f < Infinity) h = Math.min(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
+  blocked(p: V3, skip: Vessel | null = null) { for (const v of this.felt()) { if (v === skip || p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a); if (v.decks.inside(l.x, l.y, l.z)) return true; } return false; }
   dispose() { for (const v of [...this.ships.values()]) this.remove(v); this.wakes.dispose(); this.sheet.dispose(); this.puffs.dispose(); this.c.world.fx.remove(this.shine); this.glints.dispose(); this.crowd?.dispose(); this.folk.removeFromParent(); }
 }

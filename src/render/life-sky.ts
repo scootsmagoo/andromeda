@@ -316,9 +316,11 @@ export class Titans extends Species {
     out.copy(p.o).multiplyScalar(this.life.R).addScaledVector(p.e, Math.cos(t) * (p.a * wide + side)).addScaledVector(p.n, Math.sin(t) * (p.b * wide + side));
     return out.setLength(this.life.R + p.alt + up + p.climb + p.dive * Math.sin(t * p.laps + p.ph) + 5 * Math.sin(time * 0.31 + m.ph));
   }
+  private owed = 0; private hung = -1;
   update(dt: number, time: number, f: THREE.Vector3) {
-    this.at.length = 0;
-    dt = Math.min(dt, 0.2);
+    // So large and so far off that every second or third frame is as smooth as anybody can see.
+    this.owed += dt; if (this.closest > 900 && this.hung === this.life.anchors && (this.life.frame + this.salt) % (this.closest > 1800 ? 3 : 2)) return;
+    dt = Math.min(this.owed, 0.2); this.owed = 0; this.hung = this.life.anchors; this.at.length = 0;
     let i = 0, j = 0;
     for (const p of this.pods) {
       p.fear = Math.max(0, p.fear - dt * 0.05);
@@ -408,8 +410,11 @@ export class Jellies extends Species {
   protected drop(key: string) {
     this.list = this.list.filter((p) => p.key !== key);
   }
+  private hung = -1;
   update(_dt: number, time: number, f: THREE.Vector3) {
-    let i = 0, m = 0;
+    // They drift a hand's breadth a second; the trailing and the pulsing are the card's business.
+    if (this.closest > 40 && this.hung === this.life.anchors && (this.life.frame + this.salt) % (this.closest > 120 ? 4 : 2)) return;
+    this.hung = this.life.anchors; let i = 0, m = 0;
     this.closest = 1e9;
     const R = this.life.R;
     for (const j of this.list) {

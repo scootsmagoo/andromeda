@@ -26,6 +26,8 @@ export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class Clay {
   private flesh: Prim[] = [];
   private pos: number[] = []; private nor: number[] = []; private bon: number[] = []; private tin: number[] = []; private sur: number[] = []; private ey: number[] = []; private idx: number[] = [];
+  /** Thin and hard parts are only noted down as they are asked for, and made a few at a time by `fire`: some animals have a great many. */
+  todo: (() => unknown)[] | null = [];
   /** `far` is for the other side of the valley: a few hundred triangles and the right outline. */
   constructor(readonly far: boolean, private coat: Rgb) {}
   private full(l: Look): Full { const own = !!l.c; return { c: l.c ?? this.coat, skin: l.skin ?? (own ? 0 : 1), gloss: l.gloss ?? 0.15, glow: l.glow ?? 0, thin: l.thin ?? 0, grain: l.grain ?? 0 }; }
@@ -97,11 +99,14 @@ export class Clay {
     return this.sheet(2, 5, (u, v, out) => { const s = u * 2 - 1, w = Math.pow(Math.sin(Math.PI * Math.pow(lerp(0.03, 0.985, v), pw)), 0.8) * wide * 0.5; out.copy(O).addScaledVector(D, v * len).addScaledVector(S, s * w).addScaledVector(F, (cup * s * s - cup * 0.5) * w + bend * len * v * v); }, two ? (_u, v) => [on[0], on[1], v] : on, l.lookAt ? (u, v) => ({ ...l, ...l.lookAt!(v, u * 2 - 1) }) : l);
   }
   /** Any three.js geometry, put where `m` says. */
-  solid(on: number, g: THREE.BufferGeometry, m: THREE.Matrix4, l: Spotted = {}) {
+  solid(on: number, g: THREE.BufferGeometry, m: THREE.Matrix4, l: Spotted = {}) { for (const _ of this.hew(on, g, m, l)); return this; }
+  /** Something that takes a while to work out: done when its turn comes, and as many steps as it likes. Inside, `yield* c.hew(...)` is `solid` by the thousand points. */
+  slow(f: () => Generator<void, void>) { if (this.todo) this.todo.push(f); else for (const _ of f()); return this; }
+  *hew(on: number, g: THREE.BufferGeometry, m: THREE.Matrix4, l: Spotted = {}): Generator<void, void> {
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), from = this.pos.length / 3, one = this.full(l); nm.getNormalMatrix(m);
-    for (let i = 0; i < p.count; i++) { v0.fromBufferAttribute(p, i); const look = l.lookAt ? this.full({ ...l, ...l.lookAt(v0) }) : one; v0.applyMatrix4(m); v1.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); this.at(v0, v1, on, on, 0, look); }
+    for (let i = 0; i < p.count; i++) { v0.fromBufferAttribute(p, i); const look = l.lookAt ? this.full({ ...l, ...l.lookAt(v0) }) : one; v0.applyMatrix4(m); v1.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); this.at(v0, v1, on, on, 0, look); if (i % 600 === 599) { yield; nm.getNormalMatrix(m); } }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(from + g.index.getX(i)); else for (let i = 0; i < p.count; i++) this.idx.push(from + i);
-    g.dispose(); return this;
+    g.dispose();
   }
   box(on: number, c: P3, s: P3, l: Spotted = {}, turn: P3 = [0, 0, 0]) { return this.solid(on, new THREE.BoxGeometry(...s), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn)).setPosition(...c), l); }
   ball(on: number, c: P3, r: number | P3, l: Spotted = {}, fine = 10) { const f = this.far ? 5 : fine; return this.solid(on, new THREE.SphereGeometry(1, f, Math.ceil(f * 0.7)), new THREE.Matrix4().makeScale(...(typeof r === 'number' ? ([r, r, r] as const) : r)).setPosition(...c), l); }
@@ -117,9 +122,10 @@ export class Clay {
 
   /** Grows it. `cell` is how fine the flesh is, in body units. */
   *fire(cell: number): Generator<void, THREE.BufferGeometry> {
+    const todo = this.todo ?? []; this.todo = null; let had = this.pos.length; for (const f of todo) { const q = f(); if (q instanceof Object && 'next' in q) yield* q as Generator<void, void>; if (this.pos.length - had > 900) { had = this.pos.length; yield; } }
     if (this.flesh.length) yield* this.grow(this.far ? cell * 2.3 : cell);
     const g = new THREE.BufferGeometry(), set = (k: string, a: number[], n: number) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
-    set('position', this.pos, 3); set('normal', this.nor, 3); set('aBone', this.bon, 4); set('aTint', this.tin, 4); set('aSurf', this.sur, 4); set('aEye', this.ey, 4); g.setIndex(this.idx);
+    yield; set('position', this.pos, 3); set('normal', this.nor, 3); yield; set('aBone', this.bon, 4); set('aTint', this.tin, 4); yield; set('aSurf', this.sur, 4); set('aEye', this.ey, 4); yield; g.setIndex(this.idx);
     g.boundingSphere = new THREE.Sphere(V(), 1e3); return g;
   }
   private *grow(cell: number): Generator<void, void> {
@@ -144,6 +150,10 @@ export class Clay {
     }
     for (let i = 0; i < g.index!.count; i++) this.idx.push(from + g.index!.getX(i)); g.dispose();
   }
+}
+for (const k of ['tube', 'sheet', 'leaf', 'solid', 'box', 'ball', 'cone', 'eye'] as const) {
+  const make = Clay.prototype[k] as (this: Clay, ...a: unknown[]) => Clay;
+  (Clay.prototype as unknown as Record<string, typeof make>)[k] = function (...a) { if (!this.todo) return make.apply(this, a); this.todo.push(() => make.apply(this, a)); return this; };
 }
 function spline(P: readonly THREE.Vector3[], s: number, f: number, out: THREE.Vector3) {
   const a = P[Math.max(0, s - 1)]!, b = P[s]!, c = P[Math.min(P.length - 1, s + 1)]!, d = P[Math.min(P.length - 1, s + 2)]!, f2 = f * f, f3 = f2 * f, h = (k: 'x' | 'y' | 'z') => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f3);

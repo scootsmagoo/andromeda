@@ -104,7 +104,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
     else idx.push(a, b, c, a, c, d);
   };
   for (let k = 1; k < nz; k++) {
-    if (k % 6 === 0) yield;
+    if ((busy += nx * ny) > 6000) { busy = 0; yield; }
     for (let j = 1; j < ny; j++)
       for (let i = 1; i < nx; i++) {
         const o = i + j * sy + k * sz, s = val[o]! < 0;
@@ -113,9 +113,11 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
         if (s !== val[o + sz]! < 0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), !s);
       }
   }
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  yield;
   for (const a of extra) g.setAttribute(a.name, new THREE.Float32BufferAttribute(a.data, a.size));
   g.setIndex(idx);
   return g;

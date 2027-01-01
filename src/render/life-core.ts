@@ -38,7 +38,7 @@ export type BodyCall = (p: THREE.Vector3, along: THREE.Vector3 | null, half: num
 export abstract class Species {
   cells: Cell[] = [];
   protected live = new Set<string>();
-  private center = new THREE.Vector3();
+  private center = new THREE.Vector3(); /** Every cell round here has been seen to. */ private full = false;
   abstract readonly size: number;
   abstract readonly range: number;
   name = '';
@@ -51,7 +51,7 @@ export abstract class Species {
   protected within(m: number, rank: number) { return this.closest < m ? rank : Infinity; }
   roam(f: THREE.Vector3) {
     if (this.center.distanceToSquared(f) > (this.size * 0.25) ** 2) {
-      this.center.copy(f);
+      this.center.copy(f); this.full = false;
       this.cells = cellsAround(vq.copy(f).normalize(), this.life.R, this.size, this.range, hash32(this.life.body.def.seed, this.salt));
       const keep = new Set(this.cells.map((c) => c.key));
       for (const k of this.live) if (!keep.has(k)) {
@@ -59,6 +59,7 @@ export abstract class Species {
         this.drop(k);
       }
     }
+    if (this.full) return;
     // Fill the nearest empty cells while there are terrain lookups to spend.
     for (const c of this.cells) {
       if (this.live.has(c.key)) continue;
@@ -67,6 +68,7 @@ export abstract class Species {
       this.spawn(c, new Rng(c.seed));
       return;
     }
+    this.full = true;
   }
   protected abstract spawn(c: Cell, rng: Rng): void;
   protected abstract drop(key: string): void;

@@ -30,26 +30,32 @@ export class Skin {
   aim(o: THREE.Mesh) { o.onBeforeRender = (_r, _s, cam) => { this.star.value.copy(this.at).sub(this.world.camPos).applyMatrix4(cam.matrixWorldInverse); }; }
   dispose() { this.mat.dispose(); }
 }
+/** How many have to be drawn for the last that is wanted to be among them. */
+const last = (on: Uint8Array) => on.lastIndexOf(1) + 1;
 /** Several of one thing. Whatever is not wanted is put away with a size of nothing. */
 export class Lot {
-  readonly mesh: THREE.InstancedMesh; readonly inst: THREE.InstancedBufferAttribute; private m = new THREE.Matrix4(); private one = V(1, 1, 1);
-  constructor(s: Skin, geo: THREE.BufferGeometry, readonly n: number, parent: THREE.Object3D) { this.inst = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); geo.setAttribute('aInst', this.inst); this.mesh = new THREE.InstancedMesh(geo, s.mat, n); this.mesh.frustumCulled = false; s.aim(this.mesh); parent.add(this.mesh); for (let i = 0; i < n; i++) { this.hide(i); this.look(i, 1, 1, (i * 0.37 + 0.11) % 1, 0); } }
-  put(i: number, p: V3, q: THREE.Quaternion, s = 1) { this.mesh.setMatrixAt(i, this.m.compose(p, q, this.one.setScalar(s))); this.mesh.instanceMatrix.needsUpdate = true; }
-  hide(i: number) { this.mesh.setMatrixAt(i, this.m.makeScale(1e-4, 1e-4, 1e-4).setPosition(0, 0, 0)); this.mesh.instanceMatrix.needsUpdate = true; }
+  readonly mesh: THREE.InstancedMesh; readonly inst: THREE.InstancedBufferAttribute; private m = new THREE.Matrix4(); private one = V(1, 1, 1); private on: Uint8Array;
+  constructor(s: Skin, geo: THREE.BufferGeometry, readonly n: number, parent: THREE.Object3D) { this.on = new Uint8Array(n); this.inst = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); geo.setAttribute('aInst', this.inst); this.mesh = new THREE.InstancedMesh(geo, s.mat, n); this.mesh.frustumCulled = false; s.aim(this.mesh); parent.add(this.mesh); for (let i = 0; i < n; i++) { this.hide(i); this.look(i, 1, 1, (i * 0.37 + 0.11) % 1, 0); } }
+  put(i: number, p: V3, q: THREE.Quaternion, s = 1) { this.on[i] = 1; if (this.mesh.count <= i) this.mesh.count = i + 1; this.mesh.setMatrixAt(i, this.m.compose(p, q, this.one.setScalar(s))); this.mesh.instanceMatrix.needsUpdate = true; }
+  hide(i: number) { this.on[i] = 0; this.mesh.count = last(this.on); this.mesh.setMatrixAt(i, this.m.makeScale(1e-4, 1e-4, 1e-4).setPosition(0, 0, 0)); this.mesh.instanceMatrix.needsUpdate = true; }
   /** Engines, windows, a seed and damage. */
   look(i: number, engines: number, windows: number, seed: number, damage: number) { this.inst.setXYZW(i, engines, windows, seed, damage); this.inst.needsUpdate = true; }
   dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); this.mesh.geometry.dispose(); }
 }
 
+/** A lattice for things there are dozens of: four chords and a zigzag up each side, a quarter of the work of a proper one. */
+function girder(k: Kit, a: P, b: P, w: number, t: number) {
+  k.toward(a, b, (l) => { const n = Math.max(1, Math.round(l / (w * 1.5))), h = w / 2, c = [[-h, -h], [h, -h], [h, h], [-h, h]] as const; for (const [x, z] of c) k.rod([x, 0, z], [x, l, z], t * 0.62, 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const f = (i + j) % 2, p = c[(j + f) % 4]!, q = c[(j + 1 - f) % 4]!; k.rod([p[0], (i / n) * l, p[1]], [q[0], ((i + 1) / n) * l, q[1]], t * 0.45, 3); } });
+}
 export const SEGS = 72;
 /** One piece of the hoop: its middle at the origin, X out from the star, Z along. It wears its shields on the inside, and people have hung things on the outside. */
 export function piece(): THREE.BufferGeometry {
   const k = new Kit(), L = (TAU * HOOP) / SEGS, r = new Rng(8), sag = (z: number) => HOOP - Math.sqrt(HOOP * HOOP - z * z);
   const n = 6; for (let i = 0; i < n; i++) { const z0 = -L / 2 + (L * i) / n + 6, z1 = -L / 2 + (L * (i + 1)) / n - 6, x0 = -26 - sag(z0), x1 = -26 - sag(z1);
     for (const s of [-1, 1]) { k.mat(i % 2 ? COPPER : BRASS, K.radiator, i + s); k.quad([x0, s > 0 ? 10 : -150, z0], [x1, s > 0 ? 10 : -150, z1], [x1, s > 0 ? 150 : -10, z1], [x0, s > 0 ? 150 : -10, z0]); k.mat(IRON, K.hull, i); k.quad([x1 + 9, s > 0 ? 10 : -150, z1], [x0 + 9, s > 0 ? 10 : -150, z0], [x0 + 9, s > 0 ? 150 : -10, z0], [x1 + 9, s > 0 ? 150 : -10, z1]); }
-    const y = (z: number): P => [-sag(z), 0, z]; k.mat(IRON, K.metal); k.truss(y(z0 - 6), y(z1 + 6), 44, 5); for (const s of [-1, 1]) { k.mat(IRON, K.metal).bar([x0 + 14, s * 150, z0 - 6], [x1 + 14, s * 150, z1 + 6], 12, 9); k.glow(WARM, 5).box(x0 + 20, s * 150 - 2, (z0 + z1) / 2, 5, 5, 14); k.mat(IRON, K.metal).rod([x0 + 12, s * 146, z0], [0 - sag(z0), 0, z0], 4, 5); } }
+    const y = (z: number): P => [-sag(z), 0, z]; k.mat(IRON, K.metal); girder(k, y(z0 - 6), y(z1 + 6), 44, 5); for (const s of [-1, 1]) { k.mat(IRON, K.metal).bar([x0 + 14, s * 150, z0 - 6], [x1 + 14, s * 150, z1 + 6], 12, 9); k.glow(WARM, 5).box(x0 + 20, s * 150 - 2, (z0 + z1) / 2, 5, 5, 14); k.mat(IRON, K.metal).rod([x0 + 12, s * 146, z0], [0 - sag(z0), 0, z0], 4, 5); } }
   // Sheds, tanks and somebody's washing.
-  for (let i = 0; i < 9; i++) { const z = r.range(-L / 2 + 40, L / 2 - 40), y = r.range(-90, 90), s = r.range(14, 34); k.at(24 - sag(z), y, z, () => { if (i % 3) k.mat(i % 2 ? CREAM : BRICK, K.windows, i).box(0, 0, 0, s, s * r.range(0.6, 1.6), s * 1.4, 2); else k.mat(BRASS, K.metal, i).ball(0, 0, 0, s * 0.6, 12); }, 0, 0, -Math.PI / 2); }
+  for (let i = 0; i < 9; i++) { const z = r.range(-L / 2 + 40, L / 2 - 40), y = r.range(-90, 90), s = r.range(14, 34); k.at(24 - sag(z), y, z, () => { if (i % 3) k.mat(i % 2 ? CREAM : BRICK, K.windows, i).box(0, 0, 0, s, s * r.range(0.6, 1.6), s * 1.4, 2); else k.mat(BRASS, K.metal, i).ball(0, 0, 0, s * 0.6, 8); }, 0, 0, -Math.PI / 2); }
   return k.build();
 }
 
@@ -80,12 +86,12 @@ export function town(kind: number): THREE.BufferGeometry {
 }
 /** What a town stands on: six long legs, from the hoop at the origin up to its deck. */
 export function legs(): THREE.BufferGeometry {
-  const k = new Kit(); for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * TAU, c = Math.cos(a), s = Math.sin(a); k.mat(IRON, K.metal).truss([c * 30, 0, s * 90], [c * 250, LEGS - 70, s * 250], 17, 2.2); k.mat(BRASS, K.hazard).at(c * 250, LEGS - 74, s * 250, () => k.lathe([[0, 0], [20, 0], [24, 8], [24, 24], [14, 30], [0, 30]], 14)); }
+  const k = new Kit(); for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * TAU, c = Math.cos(a), s = Math.sin(a); k.mat(IRON, K.metal); girder(k, [c * 30, 0, s * 90], [c * 250, LEGS - 70, s * 250], 17, 2.2); k.mat(BRASS, K.hazard).at(c * 250, LEGS - 74, s * 250, () => k.lathe([[0, 0], [20, 0], [24, 8], [24, 24], [14, 30], [0, 30]], 14)); }
   for (const u of [0.34, 0.68]) { const w = 30 + 220 * u, w2 = 90 + 160 * u; for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * TAU, b = ((i + 1.5) / 6) * TAU; k.mat(BRASS, K.metal).rod([Math.cos(a) * w, u * (LEGS - 70), Math.sin(a) * w2], [Math.cos(b) * w, u * (LEGS - 70), Math.sin(b) * w2], 3, 6); } }
-  k.mat(IRON, K.windows, 4).box(0, -20, 0, 90, 56, 210, 6); k.mat(IRON, K.metal).truss([0, 20, 0], [0, LEGS - 140, 0], 13, 1.4); return k.build();
+  k.mat(IRON, K.windows, 4).box(0, -20, 0, 90, 56, 210, 6); k.mat(IRON, K.metal); girder(k, [0, 20, 0], [0, LEGS - 140, 0], 13, 1.4); return k.build();
 }
 /** The longest leg of all, going down: X is along it, toward the star, from the hoop. The house is not part of it. */
-export function longleg(): THREE.BufferGeometry { const k = new Kit(), L = HOOP - LAMP - 120; k.mat(IRON, K.metal).truss([0, 0, 0], [0, L, 0], 46, 5); for (let i = 1; i < 9; i++) { k.mat(BRASS, K.metal).lathe([[40, (i * L) / 9 - 4], [46, (i * L) / 9], [40, (i * L) / 9 + 4], [36, (i * L) / 9], [40, (i * L) / 9 - 4]], 18); k.glow([1, 0.4, 0.2], 14).box(44, (i * L) / 9 - 3, 0, 6, 6, 6); } return k.build(); }
+export function longleg(): THREE.BufferGeometry { const k = new Kit(), L = HOOP - LAMP - 120; k.mat(IRON, K.metal); girder(k, [0, 0, 0], [0, L, 0], 46, 5); for (let i = 1; i < 9; i++) { k.mat(BRASS, K.metal).lathe([[40, (i * L) / 9 - 4], [46, (i * L) / 9], [40, (i * L) / 9 + 4], [36, (i * L) / 9], [40, (i * L) / 9 - 4]], 18); k.glow([1, 0.4, 0.2], 14).box(44, (i * L) / 9 - 3, 0, 6, 6, 6); } return k.build(); }
 /** The lamp house. Y is up, away from the star; it hangs with its feet to the fire. */
 export function lamphouse(): THREE.BufferGeometry {
   const k = new Kit(); k.mat(COPPER, K.radiator, 2).lathe([[0, -34], [38, -31], [66, -18], [74, -4, K.metal, BRASS], [74, 0], [70, 2, K.deck, [0.26, 0.21, 0.16]], [0, 2]], 40, { crease: 0.4 });
@@ -100,7 +106,7 @@ export function lamphouse(): THREE.BufferGeometry {
 /** A round shield, one metre across the half of it: Y is to the star. */
 export function shield(): THREE.BufferGeometry {
   const k = new Kit(); k.fine = 900; const n = 64; k.mat(GOLD, K.radiator, 3).lathe([[1, -0.075, K.metal, BRASS], [1.012, -0.05], [0.985, -0.03, K.radiator, GOLD], [0.7, 0.012, K.radiator, COPPER], [0.36, 0.04, K.radiator, GOLD], [0, 0.05]], n); k.mat(IRON, K.hull, 5).lathe([[0, 0.02], [0.4, 0.005], [0.97, -0.055], [1, -0.075]].map(([a, b]) => [a!, b!] as Prof), n);
-  k.fine = 900; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, c = Math.cos(a), s = Math.sin(a); k.mat(IRON, K.metal).truss([c * 0.97, -0.075, s * 0.97], [c * 0.09, -0.16, s * 0.09], 0.022, 0.003); k.glow(WARM, 8).box(c * 0.99, -0.09, s * 0.99, 0.01, 0.01, 0.01); }
+  k.fine = 900; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, c = Math.cos(a), s = Math.sin(a); k.mat(IRON, K.metal); girder(k, [c * 0.97, -0.075, s * 0.97], [c * 0.09, -0.16, s * 0.09], 0.03, 0.004); k.glow(WARM, 8).box(c * 0.99, -0.09, s * 0.99, 0.01, 0.01, 0.01); }
   for (const w of [0.34, 0.66]) k.mat(IRON, K.metal).lathe([[w - 0.008, -0.1], [w + 0.008, -0.1], [w + 0.008, -0.085], [w - 0.008, -0.085], [w - 0.008, -0.1]], 40); k.mat(BRICK, K.windows, 3).lathe([[0, -0.21], [0.05, -0.21], [0.09, -0.19], [0.09, -0.13], [0, -0.13]], 20); return k.build();
 }
 /** A lifeboat: something round, orange, and full of people holding on. -Z is forward. */
@@ -172,14 +178,14 @@ void main() {
 }`;
 /** Round things that nobody built. They are lit by the star, whatever it is up to. */
 export class Rocks {
-  readonly mesh: THREE.InstancedMesh; readonly u: { uLit: { value: THREE.Color }; uBlow: { value: number }; uSunE: { value: THREE.Color }; uSunD: { value: V3 } }; private m = new THREE.Matrix4(); private seeds: THREE.InstancedBufferAttribute;
-  constructor(private world: World, cells: THREE.Texture, readonly n: number, parent: THREE.Object3D, fine = 26) {
-    const low = world.tier === 'least' || world.tier === 'low', g = new THREE.IcosahedronGeometry(1, low ? fine >> 1 : fine); this.seeds = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aSeed', this.seeds); this.u = { uLit: { value: new THREE.Color() }, uBlow: { value: 0 }, uSunE: { value: new THREE.Color() }, uSunD: { value: V(1, 0, 0) } };
+  readonly mesh: THREE.InstancedMesh; readonly u: { uLit: { value: THREE.Color }; uBlow: { value: number }; uSunE: { value: THREE.Color }; uSunD: { value: V3 } }; private m = new THREE.Matrix4(); private seeds: THREE.InstancedBufferAttribute; private on: Uint8Array;
+  constructor(private world: World, cells: THREE.Texture, readonly n: number, parent: THREE.Object3D, fine = 20) {
+    this.on = new Uint8Array(n); const low = world.tier === 'least' || world.tier === 'low', g = new THREE.IcosahedronGeometry(1, low ? fine >> 1 : fine); this.seeds = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aSeed', this.seeds); this.u = { uLit: { value: new THREE.Color() }, uBlow: { value: 0 }, uSunE: { value: new THREE.Color() }, uSunD: { value: V(1, 0, 0) } };
     this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.u, uVol: { value: world.tex.volume }, uCell: { value: cells }, uTime: { value: 0 }, uHome: { value: V() } }, vertexShader: ROCK_V, fragmentShader: ROCK_F }), n); this.mesh.frustumCulled = false; parent.add(this.mesh); for (let i = 0; i < n; i++) this.hide(i);
   }
   seed(i: number, s: number, dust: boolean) { this.seeds.setXYZW(i, s, (s * 7.13) % 1, (s * 3.77) % 1, dust ? 1 : 0); this.seeds.needsUpdate = true; }
-  put(i: number, p: V3, q: THREE.Quaternion, s: number) { this.mesh.setMatrixAt(i, this.m.compose(p, q, one.setScalar(s))); this.mesh.instanceMatrix.needsUpdate = true; }
-  hide(i: number) { this.mesh.setMatrixAt(i, this.m.makeScale(1e-4, 1e-4, 1e-4)); this.mesh.instanceMatrix.needsUpdate = true; }
+  put(i: number, p: V3, q: THREE.Quaternion, s: number) { this.on[i] = 1; if (this.mesh.count <= i) this.mesh.count = i + 1; this.mesh.setMatrixAt(i, this.m.compose(p, q, one.setScalar(s))); this.mesh.instanceMatrix.needsUpdate = true; }
+  hide(i: number) { this.on[i] = 0; this.mesh.count = last(this.on); this.mesh.setMatrixAt(i, this.m.makeScale(1e-4, 1e-4, 1e-4)); this.mesh.instanceMatrix.needsUpdate = true; }
   /** `inv`: from system axes to the star's own. */
   update(glow: THREE.Color, inv: THREE.Quaternion) { this.u.uLit.value.copy(glow); this.u.uSunE.value.copy(this.world.nearest.lit.uSunE.value); this.u.uSunD.value.copy(this.world.nearest.sunDir).applyQuaternion(inv); }
   dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }

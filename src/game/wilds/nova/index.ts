@@ -36,7 +36,7 @@ export class Nova implements Wonder {
 
   constructor(readonly c: WildCtx) {
     lie(c, this.quat); this.inv.copy(this.quat).invert(); const w = c.world; this.scene = new Floating(w, c.at); this.fx = new Floating(w, c.at); for (const g of [this.scene, this.fx]) g.quaternion.copy(this.quat); w.scene.add(this.scene); w.fx.add(this.fx);
-    this.star = new Star(w, this.scene, this.fx, c.at, this.quat, c.spot.seed); this.skin = new Skin(w, c.at); this.noise = new Noise(c.audio); const hi = w.tier === 'high' || w.tier === 'medium';
+    this.star = new Star(w, this.scene, this.fx, c.at, this.quat, c.spot.seed); this.skin = new Skin(w, c.at); this.noise = new Noise(c.audio); 
     this.isles = TOWNS.map((t, i) => { const p = at(t.angle, HOOP + LEGS), u = i - 2; return { i, p, v: V(), q: new THREE.Quaternion().setFromUnitVectors(UP, a.copy(p).normalize()).multiply(q0.setFromAxisAngle(UP, i * 1.3)), burn: 0, how: 'legs', t: 0, from: p.clone(), slot: V(HARBOUR + 2600 - Math.abs(u) * 900, (i % 2 ? 1 : -1) * 1900 + 300, u * 2300), hurt: 0 } as Isle; });
     at(0.03, 28.2e3, -500, this.ferry); this.work = [
       () => this.star.cells.build(),
@@ -45,7 +45,7 @@ export class Nova implements Wonder {
       () => { this.stilts = new Lot(this.skin, legs(), 5, this.scene); this.long = new Lot(this.skin, longleg(), 1, this.scene); this.isles.forEach((t, i) => { a.copy(t.p).normalize(); this.stilts.put(i, b.copy(a).multiplyScalar(HOOP), t.q); }); at(LAMP_AT, 1, 0, a); this.long.put(0, b.copy(a).multiplyScalar(HOOP), q0.setFromUnitVectors(UP, a.negate())); },
       () => { this.shields = new Lot(this.skin, shield(), SHADES.length, this.scene); SHADES.forEach((s, i) => { if (!s.moon) this.shields.put(i, s.at, q0.setFromUnitVectors(UP, a.copy(s.at).normalize().negate()), s.r); }); this.house = new Lot(this.skin, lamphouse(), 1, this.scene); this.placeLamp(at(LAMP_AT, LAMP, 0, a), 1); },
       () => { this.pods = new Lot(this.skin, pod(), 7, this.scene); this.bus = new Lot(this.skin, bus(), 1, this.scene); this.sail = new Lot(this.skin, sail(), 1, this.scene); },
-      ...FLEET.map((_, i) => () => { this.fleet.push(new Lot(this.skin, fleetHull(i, hi), EACH, this.scene)); }),
+      ...FLEET.map((_, i) => () => { this.fleet.push(new Lot(this.skin, fleetHull(i, false), EACH, this.scene)); }),
       () => { this.ferries = new Lot(this.skin, ferry(), 2, this.scene); lookQuat(V(1, 0.02, 0.35).normalize(), UP, this.ferryQ); },
       () => { this.rocks = new Rocks(w, this.star.cells.tex, 8, this.scene); this.rubble = new Rocks(w, this.star.cells.tex, 20, this.scene, 7); this.moons(true); },
       () => { this.glints = new Glints(w, this.fx); this.embers = new Embers(w, this.fx); this.plume = new Plume(w, this.fx); this.burst = new Burst(w, this.quat); },

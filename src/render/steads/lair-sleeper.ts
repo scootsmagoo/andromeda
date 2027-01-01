@@ -22,6 +22,6 @@ export function sleeperShape(hide: GiantHide): GiantShape {
   };
 }
 export const sleeperParts: Part[] = [
-  ...Array.from({ length: SEG }, (_, i): Part => ({ bone: i, a: [0, 0.95, segZ(i) + 0.15], b: [0, 0.95, segZ(i) - 0.15], r: [0.7, 0.82, 0.86, 0.8, 0.6][i]!, soft: 0.22, id: 'body' })), { bone: HEAD, a: [0, 1, 1.7], b: [0, 0.9, 2.2], r: 0.45, soft: 1.3, id: 'head' },
-  ...Array.from({ length: SEG - 1 }, (_, i): Part => ({ bone: i + 1, a: [-0.25, 1.75, segZ(i + 1) + 0.34], b: [0.25, 1.75, segZ(i + 1) + 0.34], r: 0.2, soft: 2.3, id: 'fold', thin: true })), ...HIPS.map((h, i): Part => ({ bone: LEG + i, a: h, b: [TOES[i]![0], 0.18, TOES[i]![2]], r: 0.24, soft: 0.6, id: `leg${i}` })),
+  ...Array.from({ length: SEG }, (_, i): Part => ({ bone: i, a: [0, 0.95, segZ(i) + 0.15], b: [0, 0.95, segZ(i) - 0.15], r: [0.7, 0.82, 0.86, 0.8, 0.6][i]!, soft: 0.34, id: 'body' })), { bone: HEAD, a: [0, 1, 1.7], b: [0, 0.9, 2.2], r: 0.48, soft: 1.9, id: 'head' },
+  ...Array.from({ length: SEG - 1 }, (_, i): Part => ({ bone: i + 1, a: [-0.5, 1.68, segZ(i + 1) + 0.34], b: [0.5, 1.68, segZ(i + 1) + 0.34], r: 0.26, soft: 2.3, id: 'fold', thin: true })), ...HIPS.map((h, i): Part => ({ bone: LEG + i, a: h, b: [TOES[i]![0], 0.18, TOES[i]![2]], r: 0.24, soft: 0.6, id: `leg${i}` })),
 ];

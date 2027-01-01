@@ -1,10 +1,11 @@
 import type { Vec3 } from '../../core/math';
-import { Rng, hash32 } from '../../core/rng';
+import { hash32 } from '../../core/rng';
 import { purposeOf } from '../character';
 import { AVENUE, DISTRICT, cellHash, type CityLayout } from '../citylayout';
-import type { CityLook } from '../citylook';
+import { TEMPERS, type CityLook } from '../citylook';
 import type { PeopleId } from '../peoples';
 import { WARD_GRID, WARD_IDS, type PlotDef, type WardDef, type WardId } from './kit';
+import { FLAVOUR_SHAPE, WARD_SHAPE, flavourAt, type Flavour, type Shape } from './skyline/shape';
 import { WARDS } from './wards';
 
 export * from './kit';
@@ -20,13 +21,20 @@ export interface PlotAt { def: PlotDef; ward: WardId; cx: number; cy: number }
 export interface Metropole { face: number; /** First block of it. */ x0: number; y0: number; /** Which way round the map lies on the ground. */ fx: boolean; fy: boolean; plots: readonly PlotAt[] }
 
 const kept = new WeakMap<CityLayout, Metropole | null>();
+/** The district with the tallest middle near the centre of the fourth face, on any city world. */
+function seat(L: CityLayout) {
+  // On this face the block's own axes and a Seat's are the same way round.
+  const face = 4, mid = L.N / DISTRICT >> 1; let best = { s: -1, X: mid, Y: mid, h: 0 };
+  for (let X = mid - 6; X < mid + 6; X++) for (let Y = mid - 6; Y < mid + 6; Y++) { const h = cellHash(face + 8, X, Y, L.N), s = L.metro(L.spot(face, X * DISTRICT + 8 + (h & 15), Y * DISTRICT + 8 + ((h >>> 4) & 15))) * 0.7 + (((h >>> 12) & 255) / 255) * 0.42; if (s > best.s) best = { s, X, Y, h }; }
+  return best;
+}
+/** The block the tallest towers of a city world stand round: of Venar Prime, the palace. */
+export function knotOf(L: CityLayout): { face: number; cx: number; cy: number; dir: Vec3 } { const b = seat(L), cx = b.X * DISTRICT + 8 + (b.h & 15), cy = b.Y * DISTRICT + 8 + ((b.h >>> 4) & 15); return { face: 4, cx, cy, dir: L.spot(4, cx, cy) }; }
 export const isPrime = (L: CityLayout) => !!L.terrain?.def.prime && L.world;
 /** Where the Metropole is, or null anywhere but on Venar Prime. */
 export function metropole(L: CityLayout): Metropole | null {
   const had = kept.get(L); if (had !== undefined) return had; if (!isPrime(L)) { kept.set(L, null); return null; }
-  // On this face the block's own axes and a Seat's are the same way round.
-  const face = 4, mid = L.N / DISTRICT >> 1; let best = { s: -1, X: mid, Y: mid, h: 0 };
-  for (let X = mid - 6; X < mid + 6; X++) for (let Y = mid - 6; Y < mid + 6; Y++) { const h = cellHash(face + 8, X, Y, L.N), s = L.metro(L.spot(face, X * DISTRICT + 8 + (h & 15), Y * DISTRICT + 8 + ((h >>> 4) & 15))) * 0.7 + (((h >>> 12) & 255) / 255) * 0.42; if (s > best.s) best = { s, X, Y, h }; }
+  const face = 4, best = seat(L);
   // The great tower is in one of the middle four: that one is the palace, and the rest of the map is turned to suit.
   const M: Metropole = { face, x0: best.X * DISTRICT, y0: best.Y * DISTRICT, fx: (best.h & 15) >= 8, fy: ((best.h >>> 4) & 15) >= 8, plots: [] }; kept.set(L, M);
   const plots: PlotAt[] = [], used = new Set<number>(), mark: [number, number] = [M.x0 + 8 + (best.h & 15), M.y0 + 8 + ((best.h >>> 4) & 15)];
@@ -49,14 +57,24 @@ export const plotOn = (L: CityLayout, face: number, cx: number, cy: number): Plo
 export function folkPlaces(L: CityLayout): { people: PeopleId; name: string; cx: number; cy: number }[] { const M = metropole(L); if (!M) return []; return WARD_IDS.flatMap((w) => { const [x, y] = corner(M, w); return (WARDS[w].folk ?? []).map((f) => ({ people: f.people, name: f.name, cx: x + f.at[0], cy: y + f.at[1] })); }); }
 
 const looks = new Map<string, CityLook>();
+/** What grows in the yards of a ward, if it has a mind of its own about it. */
+export const greenOf = (w: WardId): number | undefined => WARDS[w].look.green ?? (WARD_SHAPE[w].green < 0 ? undefined : WARD_SHAPE[w].green);
 /** What a ward makes of the look of its district. */
 export function wardLook(base: CityLook, w: WardId): CityLook {
   const k = `${base.seed}${w}`, had = looks.get(k); if (had) return had; const q = WARDS[w].look, temper = q.temper ?? base.temper;
   let seed = hash32(base.seed, WARD_IDS.indexOf(w), 0xca91); if (q.purpose) for (let i = 1; i < 60 && purposeOf(temper, seed) !== q.purpose; i++) seed = hash32(seed, i);
-  const l: CityLook = { ...base, temper, walls: q.walls ?? base.walls, cloth: q.cloth ?? base.cloth, neon: q.neon ?? base.neon, green: q.green ?? base.green, lively: q.lively ?? base.lively, seed }; looks.set(k, l); return l;
+  const l: CityLook = { ...base, temper, walls: q.walls ?? [...WARD_SHAPE[w].walls], cloth: q.cloth ?? base.cloth, neon: q.neon ?? base.neon, green: greenOf(w) ?? base.green, lively: q.lively ?? base.lively, seed }; looks.set(k, l); return l;
 }
-/** The rest of the planet is not the same all over either: what an ordinary district of it is mostly given to, by its address. */
-export const FLAVOURS = ['homes', 'finance', 'lights', 'market', 'works', 'folk', 'grand', 'green'] as const;
-export type Flavour = (typeof FLAVOURS)[number];
-export const flavourOf = (L: CityLayout, face: number, cx: number, cy: number): Flavour | null => (!isPrime(L) || wardAt(L, face, cx, cy) ? null : new Rng(cellHash(face + 140, cx >> 5, cy >> 5, L.N)).weighted([['homes', 4], ['finance', 1.5], ['lights', 1.5], ['market', 2], ['works', 2], ['folk', 1.5], ['grand', 1.5], ['green', 1]] as const));
+/** The rest of the planet is not the same all over either: what an ordinary district of it is mostly given to, by its address. How each is built and lit: skyline/shape.ts. */
+export { FLAVOURS, type Flavour } from './skyline/shape';
+export const flavourOf = (L: CityLayout, face: number, cx: number, cy: number): Flavour | null => (!isPrime(L) || wardAt(L, face, cx, cy) ? null : flavourAt(face, cx, cy, L.N));
+/** How a block of Venar Prime differs from the plan that every city world has, or null on any other. */
+export const shapeAt = (L: CityLayout, face: number, cx: number, cy: number): Shape | null => { if (!isPrime(L)) return null; const w = wardAt(L, face, cx, cy); return w ? WARD_SHAPE[w] : FLAVOUR_SHAPE[flavourAt(face, cx, cy, L.N)]; };
+/** What a district makes of the look it would have had. */
+export function flavourLook(base: CityLook, f: Flavour): CityLook {
+  const q = FLAVOUR_SHAPE[f], t = TEMPERS[q.temper]; let seed = base.seed; const want = f === 'lights' ? 'pleasure' : f === 'works' ? 'forge' : f === 'market' ? 'bazaar' : f === 'finance' ? 'court' : null;
+  if (want) for (let i = 1; i < 60 && purposeOf(q.temper, seed) !== want; i++) seed = hash32(seed, i);
+  // His red is everywhere, but not everybody's only colour.
+  return { ...base, temper: q.temper, walls: [...q.walls], cloth: f === 'grand' || f === 'finance' ? base.cloth : [...t.cloth, base.cloth[0]!], neon: f === 'works' || f === 'grand' ? [...t.neon, base.neon[0]!] : [...t.neon], green: q.green < 0 ? base.green : q.green, lively: q.lively, seed };
+}
 export type { Vec3, WardDef };

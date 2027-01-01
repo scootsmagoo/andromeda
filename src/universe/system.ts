@@ -125,7 +125,7 @@ function atmosphereFor(t: PlanetType, rng: Rng, R: number, hue: number): Atmosph
     toxic: { ray: [0.12, 0.16, 0.05], mie: 0.18, mc: [0.86, 0.95, 0.45], g: 0.65 },
     exotic: { ray: hsl(hue, 0.85, 0.55).map((v) => 0.03 + v * 0.26) as Vec3, mie: 0.06, mc: hsl((hue + 0.1) % 1, 0.4, 0.85), g: 0.76 },
     gas: { ray: [0.09, 0.1, 0.12], mie: 0.06, mc: [1, 0.92, 0.8], g: 0.7 },
-    city: { ray: [0.052, 0.1, 0.225], mie: 0.1, mc: [1, 0.9, 0.76], g: 0.74 },
+    city: { ray: [0.036, 0.058, 0.105], mie: 0.085, mc: [1, 0.88, 0.72], g: 0.74 },
     icegiant: { ray: [0.05, 0.13, 0.22], mie: 0.05, mc: [0.8, 0.95, 1], g: 0.7 },
   };
   const s = spec[t];

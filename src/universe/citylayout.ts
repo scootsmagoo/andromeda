@@ -1,4 +1,5 @@
-import { plotOn, wardAt, wardLook } from './capital';
+import { flavourLook, flavourOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
+import { GIANT, heaped, shaped, type Shape } from './capital/skyline/shape';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
@@ -180,7 +181,7 @@ export class CityLayout {
     if (!l) {
       l = cityLook(k, this.style);
       // The ground shader has to know how high a district builds, so there the hash alone decides.
-      if (!o.site) { l.tall = 0.8 + 0.45 * byte(k, 24); l.green = byte(k, 16); }
+      if (!o.site) { l.tall = 0.8 + 0.45 * byte(k, 24); l.green = byte(k, 16); const f = this.world && flavourOf(this, o.face, o.cx, o.cy); if (f) l = flavourLook(l, f); }
       this.looks.set(k, l);
     }
     return l;
@@ -210,7 +211,7 @@ export class CityLayout {
 
   /** Quick test that spares renderers the other thousand blocks of a district. */
   maybeGiant(face: number, cx: number, cy: number): boolean {
-    return this.world && this.hub(face, cx, cy, 1).giants > 0.3;
+    if (!this.world) return false; const g = this.hub(face, cx, cy, 1).giants, s = shapeAt(this, face, cx, cy); return (s ? shaped(s, g, cx, cy) : g) > 0.3;
   }
   /** Nothing in a block stands higher than this, give or take a mast. Cheap. */
   skyline(face: number, cx: number, cy: number): number {
@@ -241,10 +242,10 @@ export class CityLayout {
     const h = cellHash(face, cx, cy, this.N), r = byte(h, 0), w = this.ward(face, cx, cy), open = (h >>> 8) & 255;
     const P = STYLE[this.style];
     if (this.world) {
-      const m = this.metro(dir), { giants: hub, halo } = this.hub(face, cx, cy, m);
+      const m = this.metro(dir), { giants, halo } = this.hub(face, cx, cy, m), q = shapeAt(this, face, cx, cy), hub = q ? shaped(q, giants, cx, cy) : giants, park = q ? q.park : P.park;
       const density = saturate(0.1 + 0.42 * m + 0.6 * halo * halo);
-      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < P.park ? 'park' : open < P.park + 9 ? 'plaza' : 'built';
-      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? 560 + 1950 * Math.pow(hub, 1.2) * (0.5 + 0.5 * r) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24));
+      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < park ? 'park' : open < park + 9 ? 'plaza' : 'built';
+      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? 560 + (q ? GIANT.prime : GIANT.world) * Math.pow(hub, 1.2) * (0.5 + 0.5 * r) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24), q) + (q ? heaped(q, r, cx, cy) : 0);
       return { kind, density, hub, r, w, H, site: null };
     }
     const site = this.terrain.cityAt(dir[0], dir[1], dir[2]);
@@ -415,9 +416,9 @@ export class CityLayout {
   }
 
   /** Usual roof height of a block: low streets, a steep middle, a lesser cluster here and there. The ground shader paints the same. */
-  private tall(density: number, r: number, w: number, h: number, site: CitySite | null, bend: number): number {
-    const P = STYLE[this.style], own = 0.55 + 0.9 * r, solo = byte(h, 16) > SOLO;
-    if (!site) return Math.max(5, lerp(P.world[0], P.world[1], Math.pow(density, 1.7)) * own * (0.6 + 0.8 * w) * bend * (solo ? 2.4 : 1));
+  private tall(density: number, r: number, w: number, h: number, site: CitySite | null, bend: number, q: Shape | null = null): number {
+    const P = STYLE[this.style], own = 0.55 + 0.9 * r, solo = byte(h, 16) > SOLO, even = q?.even ?? 0;
+    if (!site) return Math.max(5, lerp(P.world[0], P.world[1], Math.pow(density, 1.7)) * lerp(own * (0.6 + 0.8 * w), 1, even) * bend * (q?.tall ?? 1) * (solo && even < 0.5 ? 2.4 : 1));
     const p = this.plan(site), [lo, hi] = P.town, c = heart(density), t = byte(h, 24);
     let H = lerp(lo, lo + (hi - lo) * p.size * p.tall, Math.pow(density, 1.4)) * own * (0.6 + 0.8 * w) * (solo ? 1.9 : 1);
     H += p.peak * (c * c * (0.12 + 0.88 * t * t) + (w > 0.88 ? 0.42 * t * smoothstep(0.18, 0.4, density) * (1 - c) : 0));

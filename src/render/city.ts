@@ -7,7 +7,9 @@ import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../un
 import { dirToFace } from '../universe/cubesphere';
 import { folkOf } from '../universe/zoning';
 import { districtCode, lateness } from '../universe/districts';
-import { cityPaint } from './citypaint';
+import { FLAVOURS, WARDS, greenOf, knotOf, metropole, wardAt } from '../universe/capital';
+import { FLAVOUR_SHAPE, GIANT, WARD_SHAPE, WEAVE, weaveAt, type Shape } from '../universe/capital/skyline/shape';
+import { BOOK, cityPaint, type CityPaint } from './citypaint';
 import { PrismBag, CityStuff, freeTile, type KitUniforms } from './citykit';
 import type { Fit } from '../universe/streetplan';
 import { CityStreet, type Cut } from './citystreet';
@@ -59,7 +61,8 @@ export function paintCity(world: World, body: PlanetBody) {
   if (!t || (!t.cityWorld && !t.cities.length)) return;
   const f = cityFaction(world, body), paint = cityPaint(body.lit), st = STYLE[f.style], hi = t.cityWorld ? st.world : st.town, pal = WALLS[f.style];
   const mean = pal.walls.reduce<Rgb>((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0]).map((v) => (v / pal.walls.length) * 0.62) as Rgb;
-  paint.uCityH.value.set(hi[0], hi[1], st.park, 0);
+  paint.uCityH.value.set(hi[0], hi[1], st.park, t.cityWorld && (f.style === 'iron' || f.style === 'clean' || f.style === 'brass') ? 1 : 0);
+  if (t.cityWorld) paintWorld(new CityLayout(t, f.style), paint);
   paint.uCityLight.value.setRGB(...streetGlow(f));
   paint.uCityTone.value.setRGB(...mean);
   if (!t.cities.length) return;
@@ -70,6 +73,16 @@ export function paintCity(world: World, body: PlanetBody) {
     paint.uCityPlan.value[i]!.set(p.face * 8192 + p.cx, p.cy, p.size * p.tall, p.peak);
     paint.uCityLand.value[i]!.set(p.land, c.dome ? domeHeight(c) * 0.5 : 0, p.garden);
   });
+}
+
+/** The same for a world that is all one town: which part of it is which, and where its middle is. */
+function paintWorld(L: CityLayout, p: CityPaint) {
+  WEAVE[L.style].forEach((c, i) => p.uWeave.value[i]!.setRGB(...c));
+  const K = knotOf(L); p.uKnot.value.set(...K.dir, -1);
+  const M = metropole(L); if (!M) return; p.uPrime.value.set(M.x0, M.y0, M.face, GIANT.prime); p.uKnot.value.w = K.cx + 0.5;
+  const a = p.uBook.value.image.data as Float32Array, put = (i: number, s: Shape, walls: readonly Rgb[], green: number) => { const m = walls.reduce<Rgb>((q, c) => [q[0] + c[0] / walls.length, q[1] + c[1] / walls.length, q[2] + c[2] / walls.length], [0, 0, 0]), row = (r: number, ...v: number[]) => a.set(v, (r * BOOK + i) * 4); row(0, s.tall, s.giants, s.core, s.mount); row(1, s.park, s.even, green, s.bright); row(2, ...m, 1); row(3, ...s.glow, 1); };
+  for (let i = 0; i < 16; i++) { const w = wardAt(L, M.face, M.x0 + (i & 3) * 8, M.y0 + (i >> 2) * 8)!; put(i, WARD_SHAPE[w], WARDS[w].look.walls ?? WARD_SHAPE[w].walls, greenOf(w) ?? -1); }
+  FLAVOURS.forEach((f, i) => put(16 + i, FLAVOUR_SHAPE[f], FLAVOUR_SHAPE[f].walls, FLAVOUR_SHAPE[f].green)); p.uBook.value.needsUpdate = true;
 }
 
 /** In the picture or out of it altogether: what is only hidden still has its place worked out every frame, and there are thousands. */
@@ -351,12 +364,14 @@ export class City {
     }
     // Landmarks are built of the best the town could get: paler, and all of a piece.
     if (o.kind === 'landmark' || pale(o)) { const w = walls[0]!, k = v.skin === Skin.Brick ? 0.8 : 1; return mixRgb([w[0] * k, w[1] * k, w[2] * k], v.skin === Skin.Crystal ? [0.42, 0.5, 0.62] : [0.72, 0.68, 0.6], v.skin === Skin.Brick ? 0.15 : 0.55); }
+    // Districts of a city world lean to one sort of stone, as the ground does from high up: render/citypaint.ts.
+    const lean = this.layout.world && !folk ? WEAVE[this.faction.style][weaveAt(o.face, o.cx, o.cy)]! : null;
     // Neighbours in a block share a taste. Some of every town is plain stone, which lets its own colours sing.
     const taste = new Rng(o.key), a = taste.pick(walls), raw = r.chance(0.5) ? a : r.pick(walls), k = r.range(0.66, 1), grey = (raw[0] + raw[1] + raw[2]) / 3;
-    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], folk ? 0.05 : r.chance(0.3) ? r.range(0.5, 0.8) : 0.22);
+    const c = mixRgb(raw, [grey * 1.08, grey, grey * 0.9], folk ? 0.05 : r.chance(0.3) ? r.range(0.5, 0.8) : 0.22), b = lean ? mixRgb(c, lean, 0.3) : c;
     if (v.skin === Skin.Wood) { const w = r.range(0.7, 1.15), d = r.next(); return [lerp(0.15, 0.24, d) * w, lerp(0.075, 0.085, d) * w, lerp(0.05, 0.045, d) * w]; }
-    if (v.skin === Skin.Brick) return mixRgb([c[0] * k, c[1] * k, c[2] * k], [0.3, 0.13, 0.08], 0.45);
-    return [c[0] * k, c[1] * k, c[2] * k];
+    if (v.skin === Skin.Brick) return mixRgb([b[0] * k, b[1] * k, b[2] * k], [0.3, 0.13, 0.08], 0.45);
+    return [b[0] * k, b[1] * k, b[2] * k];
   }
 
   /** Streets in the air between neighbouring giants. */

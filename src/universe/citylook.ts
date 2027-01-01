@@ -24,7 +24,8 @@ export interface CityLook {
   seed: number;
 }
 const h = (...c: string[]) => c.map(hex);
-const TEMPERS: Record<Temper, Omit<CityLook, 'temper' | 'walls' | 'seed'>> = {
+/** What goes with each, before one town's own taste. */
+export const TEMPERS: Record<Temper, Omit<CityLook, 'temper' | 'walls' | 'seed'>> = {
   market: { cloth: h('#c8452f', '#e0a030', '#2f7d78', '#e8dcc0', '#7a3b62'), neon: h('#ffb35c', '#ff6a4a', '#59d6c4'), tall: 0.85, green: 0.45, lively: 0.9 },
   garden: { cloth: h('#e6e0c8', '#6f9a58', '#d98a6a', '#4f7f8a'), neon: h('#ffe2a8', '#9fe08a', '#8fd0ff'), tall: 0.9, green: 1, lively: 0.5 },
   works: { cloth: h('#d07a28', '#5c6670', '#a33a2a', '#c9b27a'), neon: h('#ff9a3c', '#ffd24a', '#ff5a36'), tall: 1, green: 0.15, lively: 0.55 },

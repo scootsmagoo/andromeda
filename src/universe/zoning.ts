@@ -1,6 +1,6 @@
 import { Rng, hash32 } from '../core/rng';
 import { purposeOf, type Purpose } from './character';
-import { folkPlaces, metropole, plotOn } from './capital';
+import { flavourOf, folkPlaces, metropole, plotOn } from './capital';
 import type { BlockKind, CityLayout } from './citylayout';
 import type { CitySite } from './terrain';
 import { PEOPLES, PEOPLE_IDS, type PeopleId } from './peoples';
@@ -62,7 +62,7 @@ export class Zoning {
     // The quarters stand round the middle, well apart, where roofs are low. Peoples are drawn without putting one back.
     const style = L.style, pool = PEOPLE_IDS.map((p) => [p, PEOPLES[p].among[style] ?? 0.3] as [PeopleId, number]);
     // The Dominion says nobody else wanted to live there.
-    const want = style === 'iron' ? 0 : site ? (site.radius < 900 ? 1 : site.radius < 1700 ? 2 : site.radius < 2600 ? 3 : 4) : 3, a0 = r.range(0, 6.2832);
+    const own = style === 'iron' ? flavourOf(L, face, cx, cy) : null, want = style === 'iron' ? (own === 'folk' ? 4 : own === 'market' || own === 'green' ? 1 : 0) : site ? (site.radius < 900 ? 1 : site.radius < 1700 ? 2 : site.radius < 2600 ? 3 : 4) : 3, a0 = r.range(0, 6.2832);
     for (let i = 0; i < want; i++) {
       const size = site && site.radius < 1300 ? 1 : 2, people = r.weighted(pool), a = a0 + (i / want) * 6.2832 + r.range(-0.3, 0.3);
       let done = false;

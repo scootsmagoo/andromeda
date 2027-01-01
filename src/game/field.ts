@@ -120,7 +120,7 @@ export interface Ctx {
   /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. `awake`, and with their eyes open. */ rest(secs: number, awake?: boolean): void;
   /** Everything out here that weapons can hit, for a fight that has its own arena. */ readonly quarry: Quarry;
   /** Into a room that is reached from `site`, and back out to where they came in. */
-  enter(room: Room, site: Site): void; leave(): void;
+  enter(room: Room, site: Site): void; /** Out again: where one went in, or by another way, anywhere on the same ground. */ leave(to?: { pos: V3; face: V3 }): void;
   readonly room: Room | null;
   /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
   /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean; /** As drawn. */ group?: THREE.Object3D };
@@ -224,12 +224,12 @@ export class Field {
     room.deck.update(0, this.c.time, this.c.cam);
     this.on.indoors(room, room.deck.door.pos, room.deck.door.face);
   }
-  leave() {
+  leave(to?: { pos: V3; face: V3 }) {
     const r = this.inside, f = this.from;
     if (!r || !f) return;
     this.inside = this.from = null;
     const back = V().copy(f.pos).sub(V().copy(f.site.dir).multiplyScalar(f.pos.length())).normalize();
-    this.on.indoors(null, f.pos, back.lengthSq() > 0.5 ? back : V().set(0, 1, 0).cross(f.pos).normalize());
+    if (to) this.on.indoors(null, to.pos, to.face); else this.on.indoors(null, f.pos, back.lengthSq() > 0.5 ? back : V().set(0, 1, 0).cross(f.pos).normalize());
     r.dispose();
   }
   /** Rooms ride along with the ground over them. Call once the planets have turned. */

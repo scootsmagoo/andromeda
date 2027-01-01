@@ -1,7 +1,7 @@
 import type { PlanetBody } from '../../../../render/planet';
 import { fareOf, sailingsFrom, vesselOf, type ShipKind } from '../../../../universe/seaways';
 import { OWN, SPEC } from '../../../../universe/seaways-ships';
-import { PIERS, type Stead } from '../../../../universe/steads';
+import { BERTHS, PIERS, type Stead } from '../../../../universe/steads';
 import type { Ctx } from '../../../field';
 import { V, type Vessel } from './fleet';
 import { seas } from './sealife';
@@ -15,7 +15,7 @@ export function sailings(c: Ctx, body: PlanetBody, s: Pick<Stead, 'id'>, most = 
   return sailingsFrom(W, port, c.time, most).map((x) => { const v = vesselOf(x.line, x.i), live = S.fleet.ships.get(`${x.line.id}:${x.i}`) as Vessel | undefined, kind = live?.kind ?? v.kind, to = W.ports[x.to]!.s, t = S.bag.ticket; return { id: `${x.line.id}:${x.i}/${x.leg}`, ship: v.name, kind, one: SPEC[kind].one, line: x.line.name, trade: x.line.trade as Passage['trade'], to: to.name, toId: to.id, round: x.to === port, berth: x.berth, leaves: Math.max(0, x.leaves), here: x.here, takes: hours(x.secs), fare: fareOf(x.line, x.leg), paid: !!t && t[0] === `${x.line.id}:${x.i}` && t[1] === x.leg }; });
 }
 /** Takes the fare and keeps the ticket. Returns why not, or null. */
-export function buyPassage(c: Ctx, body: PlanetBody, s: Pick<Stead, 'id'>, id: string): string | null { const p = sailings(c, body, s, 40).find((x) => x.id === id), S = seas.get(body); if (!p || !S) return 'That one has gone'; if (p.paid) return 'You have that ticket already'; if (c.deals.p.credits < p.fare) return `The fare is ${p.fare} credits`; c.deals.earn(-p.fare); c.audio.coin(); const [k, leg] = id.split('/'); S.bag.ticket = [k!, +leg!]; c.keep(); c.say(`A ticket for the ${p.ship}`, `${p.here ? 'She is alongside now' : 'She is on her way in'}, and leaves in ${Math.max(1, Math.round(p.leaves / 60))} min.`); return null; }
+export function buyPassage(c: Ctx, body: PlanetBody, s: Pick<Stead, 'id'>, id: string): string | null { const p = sailings(c, body, s, 40).find((x) => x.id === id), S = seas.get(body); if (!p || !S) return 'That one has gone'; if (p.paid) return 'You have that ticket already'; if (c.deals.p.credits < p.fare) return `The fare is ${p.fare} credits`; c.deals.earn(-p.fare); c.audio.coin(); const [k, leg] = id.split('/'); S.bag.ticket = [k!, +leg!]; c.keep(); c.say(`A ticket for the ${p.ship}`, `${p.here ? 'It is at' : 'It comes in to'} pier ${(BERTHS[p.berth]?.pier ?? 0) + 1}, and leaves in ${Math.max(1, Math.round(p.leaves / 60))} min.`); return null; }
 
 export interface Boat { kind: ShipKind; one: string; what: string; note: string; hire: number; price: number; /** The player's own already, or theirs for the day. */ owned: boolean; hired: boolean }
 export function boats(c: Ctx, body: PlanetBody): Boat[] { const g = seas.get(body)?.bag; void c; return OWN.map((o) => ({ kind: o.kind, one: SPEC[o.kind].one, what: SPEC[o.kind].what, note: o.note, hire: o.hire, price: o.price, owned: g?.boat === o.kind, hired: g?.hire?.[0] === o.kind })); }

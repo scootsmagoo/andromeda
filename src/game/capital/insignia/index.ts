@@ -202,7 +202,7 @@ export class Insignia implements Layer {
   private sky(c: Ctx, L: CityLayout, now: number) {
     const B = this.beams; if (!B) return; const M = metropole(L), T = M?.plots.find((p) => p.def.id === 'throne'); if (!M || !T || !this.R.his || this.dark < 0.05) { B.mesh.visible = false; return; }
     if (!B.mesh.userData.at) { const p = V(...L.spot(M.face, T.cx + (T.cx - M.x0 > 32 ? -8 : 8), T.cy)).normalize(); B.mesh.userData.at = p; const [e] = tangents(p); B.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, p, e.clone().cross(p))); B.mesh.position.copy(p).multiplyScalar(L.R + B.high + L.terrain!.height(p.x, p.y, p.z)); }
-    const night = Math.floor(c.deals.p.clock / 1400), on = this.R.end === 'straight' || hash32(night, 0x5ea) % 5 < 3, k = on && B.mesh.position.distanceTo(c.near) < 9000 ? (this.dark * 0.3) / Math.max(0.5, c.world.pipe.exposure) : 0; B.set(now, k * (this.R.grip('palace') < 60 && this.R.end !== 'straight' ? (Math.sin(now * 13) * Math.sin(now * 3.1) > -0.35 ? 0.8 : 0.1) : 1));
+    const night = Math.floor(c.deals.p.clock / 1400), on = this.R.end === 'straight' || hash32(night, 0x5ea) % 5 < 3, k = on && B.mesh.position.distanceTo(c.near) < 9000 ? (this.dark * 2) / Math.max(0.5, c.world.pipe.exposure) : 0; B.set(now, k * (this.R.grip('palace') < 60 && this.R.end !== 'straight' ? (Math.sin(now * 13) * Math.sin(now * 3.1) > -0.35 ? 0.8 : 0.1) : 1));
   }
   /** A drone with a banner behind it, up and down the streets about here. */
   private tow(c: Ctx, dt: number) {

@@ -33,7 +33,7 @@ export const WAYS: Record<WardId | Flavour | 'else', Way> = {
 };
 /** The ground of a block leans between its corners: heights of those four. */
 export type Ground = (x: number, z: number) => number;
-export interface Wall { /** Middle of it on the ground, which way it looks, half its length. */ x: number; z: number; a: number; half: number; /** From where to where it is plain wall. */ b: number; t: number; /** Half the road before it. */ road: number; v: Vol }
+export interface Wall { /** Middle of it on the ground, which way it looks, half its length. */ x: number; z: number; a: number; half: number; /** From where to where it is plain wall. */ b: number; t: number; /** Half the road before it, and how far it stands back from the pavement. */ road: number; in: number; v: Vol }
 const PLAIN = new Set<number>([Skin.Punched, Skin.Ribbon, Skin.Curtain, Skin.Industrial, Skin.Solid, Skin.Brick, Skin.Terrace, Skin.Crystal]);
 const AWAY = (a: number): [number, number] => [-Math.sin(a), Math.cos(a)];
 /** Walls one could hang something on: flat, whole, big enough to matter, with nothing in front of them. */
@@ -45,7 +45,7 @@ export function walls(o: Block): Wall[] {
       const alongZ = s < 2, e = s & 1 ? 1 : -1, half = alongZ ? v.hz : v.hx, a = alongZ ? Math.atan2(-e, 0) : Math.atan2(0, e), x = v.x + (alongZ ? e * v.hx : 0), z = v.z + (alongZ ? 0 : e * v.hz), edge = alongZ ? (e > 0 ? o.lot[1] - x : x - o.lot[0]) : e > 0 ? o.lot[3] - z : z - o.lot[2];
       if (half < 5 || edge > (v.b > 0 ? 16 : 3) || edge < -1) continue;
       const [ox, oz] = AWAY(a), b = Math.max(0, v.b), px = x + ox * 1.2, pz = z + oz * 1.2; if (o.vols.some((u) => u !== v && u.t > b + 4 && u.b < v.t - 6 && Math.abs(px - u.x) < u.hx + (alongZ ? 0 : half * 0.6) && Math.abs(pz - u.z) < u.hz + (alongZ ? half * 0.6 : 0))) continue;
-      out.push({ x, z, a, half, b, t: v.t, road: roadHalf(alongZ ? (e > 0 ? o.cx + 1 : o.cx) : e > 0 ? o.cy + 1 : o.cy), v });
+      out.push({ x, z, a, half, b, t: v.t, in: Math.max(0, edge), road: roadHalf(alongZ ? (e > 0 ? o.cx + 1 : o.cx) : e > 0 ? o.cy + 1 : o.cy), v });
     }
   }
   return out;
@@ -53,8 +53,9 @@ export function walls(o: Block): Wall[] {
 /** Cloth that goes on a wall of so much height: where it hangs from, how long, half how wide. */
 export function cut(W: Wall, k = 1): { top: number; h: number; w: number } { const room = Math.min(W.t, W.b + 84) - W.b, top = W.b + room - 1.4, h = clamp(room * 0.74, 8, 56), w = clamp(h * 0.062 * k, 0.9, Math.min(4.6, W.half * 0.34)); return { top, h: Math.min(h, room - 7), w }; }
 
-/** Everything of his in one block. `solid`: what already stands on its ground, so that nothing is set down inside a tree. */
-export function regalia(o: Block, way: Way, ground: Ground, solid: (x: number, z: number, r: number) => boolean): Fitting[] {
+/** Everything of his in one block. `stood`: what already stands on its ground, so that nothing is set down inside a tree. */
+export function regalia(o: Block, way: Way, ground: Ground, stood: (x: number, z: number, r: number) => boolean): Fitting[] {
+  const solid = (x: number, z: number, r: number) => o.vols.some((v) => v.b < 3 && Math.abs(v.x - x) < v.hx + r && Math.abs(v.z - z) < v.hz + r) || stood(x, z, r);
   const r = new Rng(hash32(o.key, 0x1516)), out: Fitting[] = [], { lot } = o;
   const add = (k: Kind, x: number, y: number, z: number, a: number, w: number, h: number, base: number, more = false) => { const seed = r.next(); out.push({ id: `${o.key}:${out.length}`, k, x, y, z, a, w, h, base, rank: r.next(), seed, hand: way.hand, ...(more && { more }) }); };
   if (o.plot) return out;
@@ -73,17 +74,19 @@ export function regalia(o: Block, way: Way, ground: Ground, solid: (x: number, z
     // Most fronts on an avenue, few in the lanes, never two side by side the same.
     const avenue = !!best[0] && best[0].road > 10, luck = r.next(), on = luck < way.many * (avenue ? 1.35 : 0.72), extra = !on && luck < Math.max(0.3, way.many * 1.6);
     for (const [n, W] of best.slice(0, on && avenue && way.many > 0.6 ? 2 : 1).entries()) {
-      if (!on && !extra) break; const more = extra, H = W.t - W.b, [ox, oz] = AWAY(W.a), c = Math.cos(W.a), s = Math.sin(W.a), at = (p: number, d: number): [number, number] => [W.x + c * p + ox * d, W.z + s * p + oz * d];
+      if (!on && !extra) break; const more = extra, [ox, oz] = AWAY(W.a), c = Math.cos(W.a), s = Math.sin(W.a); const H = W.t - W.b; const at = (p: number, d: number): [number, number] => [W.x + c * p + ox * d, W.z + s * p + oz * d];
       const silk = (p: number, k = 1, trim = 1) => { const q = cut(W, k), [x, z] = at(p, 0.95); add('silk', x, q.top, z, W.a, q.w, q.h * trim, W.b > 0 ? W.b : ground(x, z), more); }, seal = (p: number, y: number, R: number, d = 0.5) => { const [x, z] = at(p, d); add('seal', x, y, z, W.a, R, R, W.b > 0 ? W.b : ground(x, z), more); };
       const mix = (Object.entries(way.mix) as [Front, number][]).filter(([f]) => (f === 'row' ? W.half > 15 && H > 24 : f === 'pair' ? W.half > 8 : f === 'relief' ? W.half > 8 && H > 16 : f === 'screen' ? W.half > 6 && H > 17 : f === 'one' ? H > 20 : true)); const f = mix.length ? r.weighted(mix) : 'seal';
+      // Set back on a roof, it goes up to where the street can see it over the edge, and is made bigger.
+      const R0 = W.b > 0 ? 2.1 : 1.5, lift = W.b > 0 ? clamp(R0 + 1 + ((W.b - 1.7) * W.in) / 11, 3.4, Math.max(3.4, H - R0 - 0.6)) : Math.min(7.2, H - 1.8);
       if (f === 'row') { const k = W.half > 24 ? 5 : 3; for (let i = 0; i < k; i++) silk(((i + 0.5) / k - 0.5) * 2 * W.half * 0.94, 0.8); }
       else if (f === 'pair') { const p = Math.min(W.half * 0.66, 15); silk(-p); silk(p); if (r.chance(0.5)) seal(0, Math.min(W.t - 4, W.b + clamp(H * 0.62, 9, 32)), clamp(W.half * 0.22, 1.6, 3.4)); }
       else if (f === 'one') silk(r.pick([0, -0.42, 0.42]) * W.half, 1.35);
       else if (f === 'screen') { const h = clamp(Math.min(H - 8.5, W.half * 1.5), 7, 21), [x, z] = at(0, 1.05); add('screen', x, W.b + 7 + h / 2, z, W.a, h * 0.375, h, W.b > 0 ? W.b : ground(x, z), more); }
       else if (f === 'relief') { const q = clamp(Math.min(W.half * 0.62, (H - 7.5) / 0.76), 5, 12), [x, z] = at(0, 0.5); add('relief', x, W.b + 6 + q * 0.38, z, W.a, q, q * 0.76, W.b > 0 ? W.b : ground(x, z), more); }
-      else if (way.hand === 'stencil' || way.hand === 'scrawl') seal(r.range(-0.5, 0.5) * W.half, W.b + r.range(7.6, Math.min(H - 4, 16)), r.range(1.8, 3.1), 0.14);
+      else if (way.hand === 'stencil' || way.hand === 'scrawl') seal(r.range(-0.5, 0.5) * W.half, W.b + Math.max(lift, r.range(7.6, Math.min(H - 4, 16))), r.range(1.8, 3.1), 0.14);
       else if (way.hand === 'neon') seal(0, Math.min(W.t - 5, W.b + clamp(H * 0.55, 11, 46)), clamp(W.half * 0.34, 2.2, 6), 0.7);
-      else { seal(0, W.b + 7.2, 1.5); const [x, z] = at(0, walkWidth(0) * 0.42); if (!n && W.b <= 0 && !solid(x, z, 1.6)) add('inlay', x, ground(x, z), z, W.a + Math.PI, 1.55, 1.55, 0); }
+      else { seal(0, W.b + lift, R0); const [x, z] = at(0, walkWidth(0) * 0.42); if (!n && W.b <= 0 && !solid(x, z, 1.6)) add('inlay', x, ground(x, z), z, W.a + Math.PI, 1.55, 1.55, 0); }
     }
   }
   // Posts at the kerb, half way between two lamps.

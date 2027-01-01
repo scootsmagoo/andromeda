@@ -21,7 +21,7 @@ export const BORE = { y: 60, r: 95, z0: -4600, z1: 3100 } as const;
 export const HALL = { x: 225, y0: -360, y1: -52, z0: 1720, z1: 2920 } as const;
 export const HEART = { x: 0, y: -20, z: 3350, room: 320, r: 95 } as const;
 /** What the ship’s bell hangs from, on what is left of her bridge. */
-export const BELL = { x: 0, y: 795, z: 3470 } as const;
+export const BELL = { x: 0, y: 850, z: 3335 } as const;
 export const BREACH = { x: 420, y: -70, z: -900, ry: 125, rz: 185 } as const;
 /** The way in, from the hole in her side to the hall. */
 export const WAY: readonly (readonly [x: number, y: number, z: number, r: number])[] = [[560, -70, -940, 118], [250, -90, -800, 105], [110, -190, -380, 86], [-100, -230, 120, 84], [0, -200, 640, 84], [0, -200, 1740, 84]];

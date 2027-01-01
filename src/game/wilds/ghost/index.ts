@@ -80,7 +80,11 @@ class Patience implements Wonder {
   }
   private side: [number, number] = [0, 0];
   /** Eases the ship round whatever lies across the way. The player will think it was them. */
-  push(_p: V3, _v: V3, out: V3) { const l = this.l; if (this.film || Math.abs(l.x) > 420 || Math.abs(l.y) > 330 || Math.abs(this.lv.z) < 20 && this.c.flight.throttle < 0.1) return out.set(0, 0, 0); const nose = this.ship.dirLocal(d.set(0, 0, -1).applyQuaternion(this.c.flight.quat), d).z, k = aside(l.x, l.y, l.z, nose, 20, this.side); return k ? this.ship.dirWorld(out.set(this.side[0], this.side[1], 0), out).multiplyScalar(150 * k) : out.set(0, 0, 0); }
+  push(_p: V3, _v: V3, out: V3) {
+    const l = this.l;
+    // In at the hole: whoever is pointing at it more or less, goes in.
+    if (this.stage === 'breach' && !this.film && l.x > 380 && l.x < 1400) { const y = -72 - l.y, z = -940 + (560 - l.x) * 0.45 - l.z, off = Math.hypot(y, z), nose = this.ship.dirLocal(d.set(0, 0, -1).applyQuaternion(this.c.flight.quat), d).x; if (off > 12 && off < 420 && nose < -0.45) return this.ship.dirWorld(out.set(0, y / off, z / off), out).multiplyScalar(90 * Math.min(1, off / 110)); }
+    if (this.film || Math.abs(l.x) > 420 || Math.abs(l.y) > 330 || Math.abs(this.lv.z) < 20 && this.c.flight.throttle < 0.1) return out.set(0, 0, 0); const nose = this.ship.dirLocal(d.set(0, 0, -1).applyQuaternion(this.c.flight.quat), d).z, k = aside(l.x, l.y, l.z, nose, 20, this.side); return k ? this.ship.dirWorld(out.set(this.side[0], this.side[1], 0), out).multiplyScalar(150 * k) : out.set(0, 0, 0); }
   wall(from: V3, dir: V3, range: number) { this.ship.toLocal(from, d); if (d.lengthSq() > 2e8) return Infinity; return stops(d, this.ship.dirLocal(dir, e), range, this.ship.moving); }
   chipped(at: V3) { if (this.stage === 'trench' || this.stage === 'strafe') { const l = this.ship.toLocal(at, a); if (Math.abs(l.x - BREACH.x) < 60 && Math.hypot((l.y - BREACH.y) / 150, (l.z - BREACH.z) / 210) < 1 && this.ship.shieldOn > 0.5) { this.ship.shieldHit = 1; if (this.stage === 'strafe') this.hint('shield', 'The shield stops everything', 'Deal with her guns first'); } } }
   private hints = new Set<string>(); private hint(k: string, t: string, s = '') { if (this.hints.has(k)) return; this.hints.add(k); this.c.say(t, s); }

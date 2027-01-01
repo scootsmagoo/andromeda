@@ -72,7 +72,10 @@ const LOCAL: readonly (readonly string[])[] = [
 /** The people around the player, on whatever is being walked on. */
 /** How far off somebody is to be spoken to: right in front of their counter is as near as one gets, whoever keeps the next one. */
 const near = (p: { pos: THREE.Vector3; front: THREE.Vector3 }, reach: number | undefined, f: THREE.Vector3) => { const d = p.pos.distanceTo(f); return reach && d < reach ? Math.min(d, p.front.distanceTo(f)) : d; };
+/** More people out there than these, kept and drawn by somebody else: who of them is near enough to matter, and what comes of talking to them. Footing axes. */
+export interface Others { readonly folk: readonly Folk[]; nearest(f: THREE.Vector3, reach: number): { id: number; pos: THREE.Vector3; d: number } | null; talk(id: number, times: number): { name: string; line: string } | null; scare(p: THREE.Vector3, loud: number): void }
 export class People {
+  others: Others | null = null;
   private group = new THREE.Group();
   private crowd: Crowd;
   private souls: Soul[] = [];
@@ -128,6 +131,7 @@ export class People {
     all.length = 0;
     if (this.street) for (const s of this.street.people) all.push(s); else for (const s of this.souls) all.push(s);
     this.clerks.forEach((c, i) => { const f = (c.folk ??= { p: c.post.pos, face: c.face, scale: c.guest?.look.scale ?? 1, here: 0, seed: this.data.seed[i]!, rooted: !!c.who }); f.here = (this.data.scale![i]! > 0 || f.hit?.gone) && !(f.hit?.dead && c.far) ? 1 : 0; all.push(f); });
+    if (this.others) for (const f of this.others.folk) all.push(f);
     return all;
   }
   private slotOf(f: Folk): number { const s = (f as { slot?: number }).slot; return s !== undefined ? s : this.clerks.findIndex((c) => c.folk === f); }
@@ -228,7 +232,7 @@ export class People {
 
   /** Something loud and unwelcome, footing axes. Those without a rifle of their own run for it, or get down where they are. */
   scare(p: THREE.Vector3, loud: number) {
-    for (const c of this.clerks) if (c.post.pos.distanceTo(p) < loud) c.fear = 8;
+    this.others?.scare(p, loud); for (const c of this.clerks) if (c.post.pos.distanceTo(p) < loud) c.fear = 8;
     if (this.street) return this.street.scare(p, loud);
     for (const s of this.souls) if (!s.hit && s.p.distanceTo(p) < loud * 1.1) { s.fear = 9 + (s.seed % 60) / 10; s.from.copy(p); }
   }
@@ -471,6 +475,7 @@ export class People {
     const f = this.on.toLocal(focusWorld, foc);
     if (this.street) {
       const near = this.street.people.reduce<{ s: StreetLife['people'][0]; d: number } | null>((b, s) => { const d = s.p.distanceTo(f); return d < (b?.d ?? reach) && !s.plays && !s.hit?.dead ? { s, d } : b; }, null);
+      const more = this.others?.nearest(f, near?.d ?? reach); if (more) return more;
       return near && { id: near.s.seed, pos: near.s.p.clone() };
     }
     let best: Soul | null = null, bd = reach;
@@ -485,6 +490,7 @@ export class People {
   }
 
   talk(id: number, times: number): { name: string; line: string } {
+    const said = this.others?.talk(id, times); if (said) return said;
     this.street?.hold(id);
     const known = this.souls.find((s) => s.seed === id && s.who >= 0);
     if (known) return this.company!.talk(known.who);

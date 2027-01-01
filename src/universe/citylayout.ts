@@ -348,7 +348,7 @@ export class CityLayout {
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
-      const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
+      const own = this.look(o), T = { style: own.hands ? rng.pick(own.hands) : this.style, look: own, H: s.H * (own.lift ?? 1), world: this.world };
       const z = o.zone;
       if (o.plot?.def.form) { o.plot.def.form(o, rng, T); for (const v of o.vols) v.bare ??= true; }
       else if (z?.civic && z.civic !== 'heart' && z.civic !== 'plot') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);

@@ -4,6 +4,7 @@ import type { Purpose } from '../character';
 import type { Taste } from '../cityforms';
 import type { Temper } from '../citylook';
 import type { Block } from '../cityvol';
+import type { HullStyle } from '../civ';
 import type { PeopleId } from '../peoples';
 import type { Plan } from '../streetplan';
 
@@ -35,7 +36,7 @@ export interface Deed {
 export interface WardDef {
   id: WardId; name: string; /** One sentence for the map and the Places list. */ about: string;
   /** How it looks. What is left out is as the rest of the planet. `green` only says what grows in yards, not where parks are. */
-  look: { temper?: Temper; purpose?: Purpose; walls?: Rgb[]; cloth?: Rgb[]; neon?: Rgb[]; green?: number; lively?: number };
+  look: { temper?: Temper; purpose?: Purpose; walls?: Rgb[]; cloth?: Rgb[]; neon?: Rgb[]; green?: number; lively?: number; /** Whose ways of building its ordinary blocks are mixed from, if not the Dominion's, and how many times the usual height. */ hands?: readonly HullStyle[]; lift?: number };
   /** Peoples with streets of their own here, and where. */ folk?: readonly { people: PeopleId; name: string; at: readonly [number, number] }[];
   /** How firmly the Paramount has it when the player first lands, 0 to 100. */ grip: number;
   plots: readonly PlotDef[]; deeds?: readonly Deed[];

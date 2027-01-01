@@ -22,6 +22,7 @@ export interface CityLook {
   /** 0 quiet to 1 all night long: signs, boards, people about. */
   lively: number;
   seed: number;
+  /** In a ward of Venar Prime: whose ways of building are mixed here, if not the town's own, and how many times as high. */ hands?: readonly HullStyle[]; lift?: number;
 }
 const h = (...c: string[]) => c.map(hex);
 const TEMPERS: Record<Temper, Omit<CityLook, 'temper' | 'walls' | 'seed'>> = {

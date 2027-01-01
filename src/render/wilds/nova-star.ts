@@ -117,7 +117,7 @@ void main() {
   // Flames along the very edge, in tongues.
   float tongue = textureLod(uVol, e * 3.1 + vec3(0.0, T * 0.018, 0.0) - e * h * 1.2, 0.0).r, lick = textureLod(uVol, e * 11.0 + vec3(T * 0.05) - e * h * 6.0, 0.0).g, tall = 0.006 + 0.075 * smoothstep(0.45, 0.8, tongue) * (1.0 + 1.6 * uAge), fl = exp(-h / tall) * (0.25 + 1.6 * smoothstep(0.35, 0.8, lick)) * smoothstep(1.0, 1.0015, b / R);
   vec3 col = mix(vec3(1.0, 0.2, 0.05), vec3(1.0, 0.52, 0.24), exp(-h * 2.0)) * I * (1.0 - on * 0.82) + vec3(1.0, 0.2, 0.07) * fl * 1.9 + vec3(1.0, 0.17, 0.04) * on * pow(clamp(b / R, 0.0, 1.0), 9.0) * 0.34;
-  col *= uLive * see * (0.7 + 0.3 * uAge); col *= mix(1.0, smoothstep(1.0, 1.5, eye / R), 0.5);
+  col *= uLive * see * (0.7 + 0.3 * uAge); col *= mix(1.0, smoothstep(0.95, 2.0, eye / R), 0.84);
   gl_FragColor = vec4(min(max(col, vec3(0.0)), vec3(20.0)), 0.0);
 }`;
 

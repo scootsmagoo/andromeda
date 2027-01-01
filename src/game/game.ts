@@ -2905,6 +2905,7 @@ export class Game {
     w.camera.userData.focus = this.focus();
     if (cmd.ship) cmd.ship.manned = this.mode === 'helm';
     // Whoever is shut up in something wild is nowhere that ordinary ships go.
+    if (this.locals.traffic) this.locals.traffic.hush = this.wild.calm;
     this.locals.update(dt, this.time, this.wild.shut ? ASIDE : this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
     if ((this.boarding.deck || this.saga.vault) && f.berth) f.carry();
     this.cabin.follow(f);

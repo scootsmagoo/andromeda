@@ -230,6 +230,8 @@ export class Traffic {
   private home: Faction | null;
   private busy: number;
   private lonely: boolean;
+  /** Nobody new is sent by: somewhere with its own goings-on. */
+  hush = false;
   private last = V();
   private clock = 0;
   /** One lane worked out per frame is plenty. */
@@ -378,6 +380,7 @@ export class Traffic {
 
   /** Fills an empty scene at once, then keeps it topped up at an easy pace. */
   private populate(player: THREE.Vector3, vel: THREE.Vector3, fresh: boolean) {
+    if (this.hush) return;
     const rng = this.rng, w = this.world;
     const count = (j: Job) => this.ships.reduce((n, s) => n + (s.job === j || s.fight?.was === j ? 1 : 0), 0);
     if (!this.home) {

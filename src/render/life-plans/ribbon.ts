@@ -1,6 +1,7 @@
 import { hsl, mixRgb, type Rgb } from '../../core/math';
 import type { P3 } from '../life-mesh';
 import type { LifePlan } from './kit/plan';
+import { scale } from './kit/bits';
 import { Frame, clamp, lerp, points, smoothstep, t3 } from './kit/pose';
 
 /**
@@ -17,7 +18,7 @@ const plan: LifePlan<G> = {
   bones: (g) => Array.from({ length: N }, (_, i) => ({ a: [0, 4, (i - N / 2) * (g.len / N)] as P3, b: [0, 4, (i + 1 - N / 2) * (g.len / N)] as P3, up: [0, 1, 0] as P3 })),
   build(c, g) {
     const at = (u: number) => { const k = u * N, i = Math.min(N - 1, Math.floor(k)), w = k - i; return w > 0.5 ? ([i, Math.min(N - 1, i + 1), (w - 0.5)] as const) : ([i, Math.max(0, i - 1), 0.5 - w] as const); }, taper = (u: number) => Math.pow(Math.sin(Math.PI * clamp(0.03 + u * 0.95, 0, 1)), 0.45);
-    c.sheet(70, 7, (u, v, o) => { const w = g.wide * taper(u), pl = 0.05 * Math.sin(u * 60) * (1 - v); o.set(pl, 4 - w * 0.5 + v * w, (u - 0.5) * g.len); }, at, (u, v) => { const col = Math.abs(Math.sin(u * g.fringe * 3.1416)), e = Math.sin(u * 40 + v * 3) * 0.5 + 0.5; return { c: mixRgb(mixRgb(g.lo, [0.9, 1, 0.95], (1 - v) * 0.35), g.hi, smoothstep(0.35, 1, v)), thin: 0.9, gloss: 0.6, glow: (0.35 + 1.5 * Math.pow(1 - v, 1.6)) * (0.45 + 0.55 * col) * (0.7 + 0.3 * e) }; });
+    c.sheet(70, 7, (u, v, o) => { const w = g.wide * taper(u), pl = 0.05 * Math.sin(u * 60) * (1 - v); o.set(pl, 4 - w * 0.5 + v * w, (u - 0.5) * g.len); }, at, (u, v) => { const col = Math.abs(Math.sin(u * g.fringe * 3.1416)), e = Math.sin(u * 40 + v * 3) * 0.5 + 0.5; return { c: scale(mixRgb(mixRgb(g.lo, [0.9, 1, 0.95], (1 - v) * 0.35), g.hi, smoothstep(0.35, 1, v)), 0.42), thin: 0.9, gloss: 0.8, glow: 2.3 * (0.35 + 1.5 * Math.pow(1 - v, 1.6)) * (0.45 + 0.55 * col) * (0.7 + 0.3 * e) }; });
     // Hanging threads along the hem, and a face at the front, for those who look for one.
     if (!c.far) for (let i = 0; i < g.fringe * 2; i++) { const u = (i + 0.5) / (g.fringe * 2), w = g.wide * taper(u), [a] = at(u); c.leaf(a, [0, 4 - w * 0.5 + 0.03, (u - 0.5) * g.len], [0, -1, -0.15], [1, 0, 0], 0.25 + 0.2 * Math.abs(Math.sin(i * 7)), 0.035, { c: g.lo, thin: 1, glow: 1.1 }); }
     c.both((s) => { c.ball(N - 1, [s * 0.05, 4.05, g.len * 0.485], [0.03, 0.045, 0.05], { c: [0.02, 0.02, 0.04], gloss: 1 }, 7); c.tube(N - 1, [[s * 0.02, 4.1, g.len * 0.49], [s * 0.2, 4.3, g.len * 0.52], [s * 0.35, 4.2, g.len * 0.57]], [0.012, 0.008, 0.016], { sides: 4, sub: 3, c: g.hi, lookAt: (t) => ({ glow: t > 0.8 ? 2 : 0.4 }) }); });

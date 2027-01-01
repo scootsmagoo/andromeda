@@ -14,10 +14,13 @@ export const PLANS: ReadonlyMap<string, LifePlan> = new Map(Object.values(FOUND)
 const HAND: Partial<Record<string, [number, number]>> = { terran: [6, 8], ocean: [6, 8], exotic: [7, 9] };
 const ROLES: LifePlan['role'][] = ['big', 'herd', 'small', 'air', 'shore'];
 
+/** Sorts of world with a people of their own, made for there and found nowhere else: after everybody else, all of them, in an order of its own. */
+export const NATIVE: ReadonlySet<string> = new Set([...PLANS.values()].flatMap((p) => (p.native ? Object.keys(p.homes) : [])));
+export const natives = (d: Pick<PlanetDef, 'seed' | 'type'>, plans: Iterable<LifePlan> = PLANS.values()): LifePlan[] => [...plans].filter((p) => p.native && (p.homes[d.type] ?? 0) > 0).map((p) => ({ p, k: hash32(d.seed, 0x4a11, ...[...p.id].map((c) => c.charCodeAt(0))) })).sort((a, b) => a.k - b.k).map((q) => q.p);
 /** Which plans live on a world, in the order they are made. One of each role first, then whoever else wanted in the most. */
 export function deal(d: Pick<PlanetDef, 'seed' | 'type' | 'ocean'>, plans: Iterable<LifePlan> = PLANS.values()): LifePlan[] {
   const [lo, hi] = HAND[d.type] ?? [1, 2], n = new Rng(hash32(d.seed, 0x0dd)).int(lo, hi);
-  const all = [...plans].filter((p) => (p.homes[d.type] ?? 0) > 0 && (!p.sea || d.ocean)).map((p) => ({ p, k: Math.pow(new Rng(hash32(d.seed, ...[...p.id].map((c) => c.charCodeAt(0)))).next(), 1 / p.homes[d.type]!) })).sort((a, b) => b.k - a.k), out: LifePlan[] = [];
+  const all = [...plans].filter((p) => !p.native && (p.homes[d.type] ?? 0) > 0 && (!p.sea || d.ocean)).map((p) => ({ p, k: Math.pow(new Rng(hash32(d.seed, ...[...p.id].map((c) => c.charCodeAt(0)))).next(), 1 / p.homes[d.type]!) })).sort((a, b) => b.k - a.k), out: LifePlan[] = [];
   for (const r of ROLES) { const q = all.find((a) => a.p.role === r); if (q && out.length < n) out.push(q.p); }
   for (const { p } of all) if (out.length < n && !out.includes(p)) out.push(p);
   return out;
@@ -39,7 +42,7 @@ export function birthplace(d: PlanetDef, r: Rng): Birthplace {
 /** Lets them in, after everybody who was there first. */
 export function settle(life: Life) {
   const d = life.body.def; let first = true;
-  for (const p of deal(d)) { const seed = hash32(d.seed, ...[...p.id].map((c) => c.charCodeAt(0)), 7), w = birthplace(d, new Rng(seed)), q = draft(p, seed, w, life.danger, life.lush, first); first = false; life.admit((salt) => new Odd(life, p, q.spec, q.genes, q.note, salt, q.most)); }
+  for (const p of [...deal(d), ...natives(d)]) { const seed = hash32(d.seed, ...[...p.id].map((c) => c.charCodeAt(0)), 7), w = birthplace(d, new Rng(seed)), q = draft(p, seed, w, life.danger, life.lush, first); first = false; life.admit((salt) => new Odd(life, p, q.spec, q.genes, q.note, salt, q.most)); }
 }
 /** One made to order, for whoever wants a particular one on a particular world: tools, lairs, zoos. */
 export function summon(life: Life, id: string, seed = 1) { const p = PLANS.get(id)!, w = birthplace(life.body.def, new Rng(seed)), q = draft(p, seed, w, life.danger, life.lush, false); let got!: Odd; life.admit((salt) => (got = new Odd(life, p, q.spec, q.genes, q.note, salt, q.most))); return got; }

@@ -180,7 +180,8 @@ export const buckingFor = (o: { fierce: boolean; size: number; bond: number; tem
 
 /** Why one stays in the hold here, or null if it is happy to come out. */
 export function cannotStand(from: BeastSave['from'], w: { type: string; tempK: number; atmosphere: unknown }): string | null {
-  if (!w.atmosphere) return 'There is nothing out there to breathe';
+  // Those who never breathed in the first place are at home wherever nobody else can.
+  if (!w.atmosphere) return from.type === 'barren' ? null : 'There is nothing out there to breathe';
   // Anywhere with grass on it will do for anything that comes from grass, whatever the almanac says about the weather.
   const green = ['terran', 'ocean', 'exotic']; if (w.type === from.type || (green.includes(w.type) && green.includes(from.type))) return null;
   if (w.type === 'molten') return 'The ground is on fire';

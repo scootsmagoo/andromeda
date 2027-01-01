@@ -39,6 +39,7 @@ export interface LifePlan<G = any> {
   id: string;
   /** What it does for a landscape: a world is dealt one of each before it gets two of any. */ role: 'big' | 'herd' | 'small' | 'air' | 'shore';
   /** Worlds it lives on and how commonly, 1 being ordinary. */ homes: Partial<Record<PlanetType, number>>; /** Only where there is a sea. */ sea?: boolean;
+  /** Made for its `homes` and for nowhere else: every one of those worlds has it, besides whatever it was dealt (see `natives` in index.ts). */ native?: boolean;
   /** Field notes, one of which is picked: dry, true, short. */ notes: readonly string[];
   genes(r: Rng, w: Birthplace): G;
   form(g: G, r: Rng, w: Birthplace): Form;

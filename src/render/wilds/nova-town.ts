@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { globe } from '../ball';
 import { TAU, type Rgb } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { buildHull, shipSkin, type ShipClass } from '../hulls';
@@ -180,7 +181,7 @@ void main() {
 export class Rocks {
   readonly mesh: THREE.InstancedMesh; readonly u: { uLit: { value: THREE.Color }; uBlow: { value: number }; uSunE: { value: THREE.Color }; uSunD: { value: V3 } }; private m = new THREE.Matrix4(); private seeds: THREE.InstancedBufferAttribute; private on: Uint8Array;
   constructor(private world: World, cells: THREE.Texture, readonly n: number, parent: THREE.Object3D, fine = 20) {
-    this.on = new Uint8Array(n); const low = world.tier === 'least' || world.tier === 'low', g = new THREE.IcosahedronGeometry(1, low ? fine >> 1 : fine); this.seeds = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aSeed', this.seeds); this.u = { uLit: { value: new THREE.Color() }, uBlow: { value: 0 }, uSunE: { value: new THREE.Color() }, uSunD: { value: V(1, 0, 0) } };
+    this.on = new Uint8Array(n); const low = world.tier === 'least' || world.tier === 'low', g = globe(1, low ? fine >> 1 : fine); this.seeds = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aSeed', this.seeds); this.u = { uLit: { value: new THREE.Color() }, uBlow: { value: 0 }, uSunE: { value: new THREE.Color() }, uSunD: { value: V(1, 0, 0) } };
     this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.u, uVol: { value: world.tex.volume }, uCell: { value: cells }, uTime: { value: 0 }, uHome: { value: V() } }, vertexShader: ROCK_V, fragmentShader: ROCK_F }), n); this.mesh.frustumCulled = false; parent.add(this.mesh); for (let i = 0; i < n; i++) this.hide(i);
   }
   seed(i: number, s: number, dust: boolean) { this.seeds.setXYZW(i, s, (s * 7.13) % 1, (s * 3.77) % 1, dust ? 1 : 0); this.seeds.needsUpdate = true; }

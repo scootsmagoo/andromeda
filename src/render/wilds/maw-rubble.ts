@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { globe } from '../ball';
 import { Noise } from '../../core/noise';
 import { Rng } from '../../core/rng';
 import { spend } from '../../core/spare';
@@ -41,7 +42,7 @@ void main() {
 }`;
 /** A lump: a ball with bites out of it. `tail` draws one side out to a point. */
 function lump(seed: number, detail: number, rough: number, tail?: THREE.Vector3): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute('position') as THREE.BufferAttribute, N = new Noise(seed), v = new THREE.Vector3(), r = new Rng(seed), cuts = Array.from({ length: tail ? 5 : 7 }, () => ({ n: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), d: r.range(0.62, 0.95) }));
+  const g = globe(1, detail), p = g.getAttribute('position') as THREE.BufferAttribute, N = new Noise(seed), v = new THREE.Vector3(), r = new Rng(seed), cuts = Array.from({ length: tail ? 5 : 7 }, () => ({ n: new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), d: r.range(0.62, 0.95) }));
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize(); const u = v.clone(); let k = 1 + rough * (N.get(u.x * 1.7, u.y * 1.7, u.z * 1.7) * 0.9 + N.get(u.x * 4.1, u.y * 4.1, u.z * 4.1) * 0.35 + (detail > 20 ? N.get(u.x * 11, u.y * 11, u.z * 11) * 0.16 + N.get(u.x * 27, u.y * 27, u.z * 27) * 0.06 : 0));
     for (const c of cuts) { const d = u.dot(c.n) * k; if (d > c.d) k *= (c.d + (d - c.d) * 0.18) / d; }
@@ -49,13 +50,7 @@ function lump(seed: number, detail: number, rough: number, tail?: THREE.Vector3)
     if (tail) { const d = Math.max(0, u.dot(tail)), t = d ** 5; v.addScaledVector(tail, t * 1.7); const ax = v.dot(tail); v.addScaledVector(tail, -ax).multiplyScalar(1 - t * 0.55).addScaledVector(tail, ax); if (d > 0.5) { const j = N.get(u.x * 7, u.y * 7, u.z * 7) * (d - 0.5) * 0.5; v.addScaledVector(u, j); } }
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  g.computeVertexNormals(); return smooth(g);
-}
-/** Three's ball has its corners apart. Together again, for soft shading and a third of the size. */
-function smooth(g: THREE.BufferGeometry) {
-  const p = g.getAttribute('position'), n = g.getAttribute('normal'), seen = new Map<string, number>(), P: number[] = [], N: number[] = [], I: number[] = [];
-  for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`; let j = seen.get(k); if (j === undefined) { j = P.length / 3; seen.set(k, j); P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(0, 0, 0); } N[j * 3]! += n.getX(i); N[j * 3 + 1]! += n.getY(i); N[j * 3 + 2]! += n.getZ(i); I.push(j); }
-  g.dispose(); const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setIndex(I); return o;
+  g.computeVertexNormals(); return g;
 }
 
 export interface Rock { s: number; x: number; y: number; r: number; spin: number; /** Now, the Maw's own axes. */ at: THREE.Vector3 }

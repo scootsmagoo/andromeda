@@ -8,7 +8,7 @@ import { Floating, K, Kit, hullUniforms, livery } from '../../../render/stationk
 import { prixSkin } from '../../../render/wilds/prix-cars';
 import type { World } from '../../../render/world';
 import { LOOK, THEMES, Track, type Theme } from './plan';
-import { par, type Trim } from './sim';
+import { lapped, type Trim } from './sim';
 
 type V3 = THREE.Vector3;
 /** One circuit, with everything that stands on it. */
@@ -18,7 +18,7 @@ export class Stage {
   constructor(private world: World, at: V3, readonly key: Theme | 'final', readonly theme: Theme, readonly seed: number, private trim: Trim) { this.solid = new Floating(world, at); this.glow = new Floating(world, at); this.solid.visible = this.glow.visible = this.near.visible = false; world.scene.add(this.solid); world.fx.add(this.glow, this.near); this.work = this.build(); }
   private *build(): Generator<void> {
     this.track = new Track(this.key, this.theme, this.seed); yield; this.road = new Road(this.world, this.track); this.solid.add(this.road.solid); this.glow.add(this.road.glow); while (!this.road.grow(3)) yield;
-    this.set = new Scenery(this.world, this.track); this.solid.add(this.set.solid); this.glow.add(this.set.glow); while (!this.set.grow(3)) yield; this.par = par(this.track, this.trim); yield;
+    this.set = new Scenery(this.world, this.track); this.solid.add(this.set.solid); this.glow.add(this.set.glow); while (!this.set.grow(3)) yield; this.par = yield* lapped(this.track, this.trim); yield;
     const up = (s: number, x: number) => { const m = stand(this.track, s, x, 60, new THREE.Matrix4()).elements; return { p: new THREE.Vector3(m[12], m[13], m[14]), up: new THREE.Vector3(m[4], m[5], m[6]) }; }, L = LOOK[this.theme], M = LOOK[THEMES[this.track.look[this.track.i(this.set.middle)]!]!], T: { p: V3; up: V3; c: Rgb }[] = [];
     for (const [s, x, c] of [[60, -300, L.a], [-900, 320, L.b], [500, 330, L.a], [this.set.middle, -330, M.a], [this.set.middle, 330, M.b], [-500, -330, L.b], [300, -330, L.a]] as const) T.push({ ...up(s, x), c }); this.show = new Show(this.world, T); this.glow.add(this.show.glow); this.near.add(this.show.near); yield; this.show.fill(this.set.seats);
   }

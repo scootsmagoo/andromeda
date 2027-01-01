@@ -1,5 +1,5 @@
 // What the wild things cost. SKY=small Q=medium node tools/shot.mjs tools/wilds-cost.mjs hitch|draw|fill|leak [which ones]
-//   hitch: the longest steps while one is made and first flown into, and programs drawn with in the same frame they were asked for (a stall on a real card). PROFILE=1 names what the longest step was doing.
+//   hitch: the longest steps while one is made and first flown into (less what the software driver took to link, which a real one does by the side), and programs drawn with in the same frame they were asked for (a stall on a real card). PROFILE=1 names what the longest step was doing.
 //   draw: triangles and calls that are its own, by material, from first sight and from inside.   fill: each pass and each of its own things timed by the software renderer.   leak: there and back four times.
 // GLSL=dir writes its programs out, to be tried in the compiler of Windows.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ export default async (page, shot, base, [what = 'hitch', ...ids]) => {
     const o2 = P.attachShader; P.attachShader = function (p, s) { att.set(p, [...(att.get(p) ?? []), src.get(s)]); return o2.call(this, p, s); };
     const o3 = P.linkProgram; P.linkProgram = function (p) { const [v, f] = att.get(p) ?? [], e = { v, f, at: WHERE, step: N, stall: false }; PR.push(e); born.set(p, e); return o3.call(this, p); };
     // A driver that takes three frames over each.
-    const o4 = P.getProgramParameter; P.getProgramParameter = function (p, k) { if (k === 0x91b1 && mute) return N - (born.get(p)?.step ?? 0) >= 3; return o4.call(this, p, k); };
+    const o4 = P.getProgramParameter; P.getProgramParameter = function (p, k) { if (k === 0x91b1 && mute) return N - (born.get(p)?.step ?? 0) >= 3; const t = performance.now(), r = o4.call(this, p, k); window.LINK += performance.now() - t; return r; }; window.LINK = 0;
     const o6 = P.getExtension; P.getExtension = function (n) { return o6.call(this, n) ?? (mute && n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91b1 } : null); };
     const o5 = P.useProgram; P.useProgram = function (p) { const e = p && born.get(p); if (e && !e.used) { e.used = true; e.stall = N - e.step < 3; } return o5.call(this, p); };
     for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = P[n]; P[n] = function (...a) { if (!window.MUTE) o.apply(this, a); }; }
@@ -26,7 +26,7 @@ export default async (page, shot, base, [what = 'hitch', ...ids]) => {
     /** To its star without it, and then it: the star's own hitches are not its. */
     window.near = async (id) => { const at = g.wild.where(id); g.wild.update = () => {}; g.travel(at.key, 'appear', at.star); for (let i = 0; i < 90; i++) { g.step(1 / 60); N++; await idle(i % 3 ? 0 : 20); } return at; };
     window.live = (id) => g.wild.live.find((q) => q.spot.def.id === id);
-    window.frame = (S, dt = 1 / 60) => { N++; let u = 0, d = 0; g.wild.update = (...a) => { const t = performance.now(); upd(...a); u = performance.now() - t; }; const dr = g.world.draw; g.world.draw = function (...a) { const t = performance.now(); dr.apply(this, a); d = performance.now() - t; }; const t = performance.now(); g.step(dt); const ms = performance.now() - t; g.world.draw = dr; S.push([ms, u, d, N, t]); return ms; };
+    window.frame = (S, dt = 1 / 60) => { N++; let u = 0, d = 0; g.wild.update = (...a) => { const t = performance.now(); upd(...a); u = performance.now() - t; }; const dr = g.world.draw; g.world.draw = function (...a) { const t = performance.now(); dr.apply(this, a); d = performance.now() - t; }; const t = performance.now(), l = LINK; g.step(dt); const wait = LINK - l, ms = performance.now() - t - wait; d -= wait; g.world.draw = dr; S.push([ms, u, d, N, t]); return ms; };
   }, mute);
   const top = (S, i) => [...S].sort((a, b) => b[i] - a[i]).slice(0, 4).map((s) => +s[i].toFixed(0)).join(' ');
   for (const id of ids) {
@@ -48,7 +48,7 @@ export default async (page, shot, base, [what = 'hitch', ...ids]) => {
         const { profile: P } = await cdp.send('Profiler.stop'), by = new Map(P.nodes.map((q) => [q.id, q])), up = new Map(); for (const q of P.nodes) for (const c of q.children ?? []) up.set(c, q.id);
         const name = (q) => `${q.callFrame.functionName || '(anon)'} ${q.callFrame.url.replace(/.*\//, '').replace(/\?.*/, '')}:${q.callFrame.lineNumber + 1}`, root = (i) => { let j = i; while (up.get(j) !== undefined && by.get(up.get(j)).callFrame.functionName !== '(root)') j = up.get(j); return name(by.get(j)); };
         const runs = []; let cur = null, t = P.startTime; P.samples.forEach((s, i) => { t += P.timeDeltas[i]; const q = root(s), rest = /^\((idle|program)\)/.test(q); if (rest) { cur = null; return; } let fr = s, key = ''; for (let j = s; j; j = up.get(j)) if (name(by.get(j)).startsWith('frame ')) { key = 'f'; break; } if (!cur || cur.key !== key) { cur = { key, ms: 0, all: new Map() }; runs.push(cur); } const d = P.timeDeltas[i] / 1000; cur.ms += d; const seen = new Set(); for (let j = s; j; j = up.get(j)) { const n = name(by.get(j)); if (!seen.has(n)) { seen.add(n); cur.all.set(n, (cur.all.get(n) ?? 0) + d); } } });
-        for (const c of runs.sort((a, b) => b.ms - a.ms).slice(0, +process.env.PROFILE)) console.log(`   ${c.ms.toFixed(0)} ms:`, [...c.all].filter(([n]) => !/^(frame|step|g\.step|\(root|\(anon\) :|g\.wild|update index.ts:9|window)/.test(n)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, v]) => `${v.toFixed(0)} ${n}`).join(', '));
+        for (const c of runs.filter((c) => !c.all.has('onFirstUse three.module') && ![...c.all.keys()].some((k) => k.startsWith('onFirstUse'))).sort((a, b) => b.ms - a.ms).slice(0, +process.env.PROFILE)) console.log(`   ${c.ms.toFixed(0)} ms:`, [...c.all].filter(([n]) => !/^(frame|step|g\.step|\(root|\(anon\) :|g\.wild|update index.ts:9|window)/.test(n)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, v]) => `${v.toFixed(0)} ${n}`).join(', '));
       }
     }
     if (what === 'draw' || what === 'fill') {

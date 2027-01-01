@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { facets, flat } from '../ball';
 import { TAU, clamp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { K, Kit } from '../stationkit';
@@ -84,7 +85,7 @@ export class Places {
   private *build(): Generator<void, void> {
     const L = this.light, T = this.world.tex.detail, low = this.world.quality === 'low';
     { const h = this.stand(PLACE.town.p, Q().setFromEuler(new THREE.Euler(0.24, 0.7, -0.2))); yield; const k = town(); yield; this.put(k.build(), skin(L, T, 'still', { uFrost: this.town.uFrost, uLit: this.town.uLit, uMelt: this.town.uMelt }, h.m), h.g); yield;
-      const ice = new THREE.IcosahedronGeometry(1, low ? 14 : 22), p = ice.getAttribute('position'), v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const n = Math.abs(Math.sin(v.x * 9 + 2 * Math.sin(v.y * 5))) * Math.abs(Math.sin(v.y * 8 + 2 * Math.sin(v.z * 6))) , top = Math.max(0, v.y) ** 6; v.multiplyScalar(735 + 105 * n + 210 * top + 30 * Math.sin(v.z * 31) * Math.sin(v.x * 27)); p.setXYZ(i, v.x, v.y, v.z); } ice.computeVertexNormals(); const local = { value: this.town.uMelt.value.clone() }; this.iceDir = local.value; this.iceQ = h.g.quaternion.clone().invert(); this.ice = this.put(ice, shell(L, T, true, { uFrost: this.town.uFrost, uMelt: local }, h.m), h.g); yield; }
+      const ice = facets(1, low ? 14 : 22), p = ice.getAttribute('position'), v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const n = Math.abs(Math.sin(v.x * 9 + 2 * Math.sin(v.y * 5))) * Math.abs(Math.sin(v.y * 8 + 2 * Math.sin(v.z * 6))) , top = Math.max(0, v.y) ** 6; v.multiplyScalar(735 + 105 * n + 210 * top + 30 * Math.sin(v.z * 31) * Math.sin(v.x * 27)); p.setXYZ(i, v.x, v.y, v.z); } flat(ice); yield; const local = { value: this.town.uMelt.value.clone() }; this.iceDir = local.value; this.iceQ = h.g.quaternion.clone().invert(); this.ice = this.put(ice, shell(L, T, true, { uFrost: this.town.uFrost, uMelt: local }, h.m), h.g); yield; }
     { this.group.add(this.lilyG); this.lilyG.position.copy(PLACE.lily.p); this.groups.push(this.lilyG); this.put(leafGrid(), skin(L, T, 'petal', { ...this.lily }, this.lilyM), this.lilyG); yield; this.put(stamen().build(), skin(L, T, 'still', { uLit: this.lily.uLit }, this.lilyM), this.lilyG); yield; }
     { this.group.add(this.prismG); this.prismG.position.copy(PLACE.prism.p); this.groups.push(this.prismG); this.put(prism().build(), skin(L, T, 'still', {}, this.prismM), this.prismG); yield; }
     { const h = this.stand(PLACE.garden.p, Q().setFromEuler(new THREE.Euler(0.3, 2.4, 0.22))), k = garden(low ? 0.6 : 1); yield; this.put(k.build(), skin(L, T, 'still', { ...this.garden }, h.m), h.g); yield; const g = new THREE.SphereGeometry(1444, 48, 32); this.put(g, shell(L, T, false, { uFrost: { value: 0 }, uMelt: { value: V() } }, h.m), h.g); yield; }

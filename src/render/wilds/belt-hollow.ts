@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { facets, flat } from '../ball';
 import { TAU, clamp, smoothstep } from '../../core/math';
 import { Noise } from '../../core/noise';
 import { Rng, hash32 } from '../../core/rng';
@@ -102,13 +103,13 @@ export class Hollow {
   private hoops: { on: Route; s: number; a: number }[] = [];
   private houses: { p: V3; up: V3; s: number; seed: number }[] = [];
   private *cave(r: Rng): Generator<void, THREE.BufferGeometry> {
-    const src = new THREE.IcosahedronGeometry(1, 34); src.deleteAttribute('uv'); src.deleteAttribute('normal'); const p = src.getAttribute('position') as THREE.BufferAttribute, lamp = new Float32Array(p.count * 3), info = new Float32Array(p.count * 2), N = this.noise, q = V(); src.computeVertexNormals();
+    const src = facets(1, 34); const p = src.getAttribute('position') as THREE.BufferAttribute, lamp = new Float32Array(p.count * 3), info = new Float32Array(p.count * 2), N = this.noise, q = V(); flat(src);
     for (let i = 0; i < 90; i++) { const z = r.range(-0.96, 0.96), a = r.range(0, TAU), k = Math.sqrt(1 - z * z), d = V(Math.cos(a) * k, z, Math.sin(a) * k), at = d.clone().multiplyScalar(CORE); if ([0, 1].some((e) => { const h = this.coreU.uHole.value[e]!; return at.distanceTo(V(h.x, h.y, h.z)) < h.w + 70; }) || this.guns.some((g) => g.core && g.at.distanceTo(at) < 130)) continue; this.houses.push({ p: at, up: d.negate(), s: r.range(0.8, 1.9) * (i < 12 ? 1.6 : 1), seed: r.seed() }); }
     for (let i = 0; i < p.count; i++) {
       q.fromBufferAttribute(p, i); const n = 1 + 0.05 * N.get(q.x * 3, q.y * 3, q.z * 3) + 0.02 * N.get(q.x * 9, q.y * 9, q.z * 9); p.setXYZ(i, q.x * CORE * n, q.y * CORE * n, q.z * CORE * n); info[i * 2] = clamp(0.8 - (n - 1) * 5, 0.3, 1);
       if (i % 400 === 0) yield;
     }
-    src.computeVertexNormals(); const nn = src.getAttribute('normal') as THREE.BufferAttribute, e2 = V(); for (let i = 0; i < nn.count; i++) {
+    flat(src); const nn = src.getAttribute('normal') as THREE.BufferAttribute, e2 = V(); for (let i = 0; i < nn.count; i++) {
       q.fromBufferAttribute(p, i).normalize(); e2.fromBufferAttribute(nn, i); if (e2.dot(q) > 0) e2.negate(); nn.setXYZ(i, e2.x, e2.y, e2.z); const up = 0.62 * Math.max(0, -e2.dot(q)) ** 3 + 0.05; let a = up, b = up * 0.4, c = up * 0.13;
       for (const h of this.houses) { const d = h.p.x * q.x + h.p.y * q.y + h.p.z * q.z; if (d < CORE * 0.985) continue; const e = 1.1 * smoothstep(CORE * 0.985, CORE, d); a += e; b += e * 0.62; c += e * 0.3; } lamp[i * 3] = a; lamp[i * 3 + 1] = b; lamp[i * 3 + 2] = c; if (i % 400 === 0) yield;
     }

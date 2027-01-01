@@ -210,9 +210,11 @@ export class Race {
 }
 
 /** What somebody very good would take for a lap, for medals: the same ship, driven by the machine. */
-export function par(track: Track, trim: Trim): number {
+export function par(track: Track, trim: Trim): number { const g = lapped(track, trim); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The same, a second of it at a time. */
+export function* lapped(track: Track, trim: Trim): Generator<void, number> {
   const R = new Race(track, 2); R.items = false; const r = R.add('par', false, trim, { skill: 1, temper: 0, wander: 0, flair: 1, block: 0, slips: 0, want: 0 }); R.grid([r]); r.fuel = 0.35; R.rolling = true;
-  for (let i = 0; i < 9000 && !r.done; i++) { R.step(1 / 30); R.ev.length = 0; } return r.laps[1] ?? track.L / 1250;
+  for (let i = 0; i < 9000 && !r.done; i++) { R.step(1 / 30); R.ev.length = 0; if (i % 60 === 59) yield; } return r.laps[1] ?? track.L / 1250;
 }
 
 /** A lap as three letters every fifth of a second: how far, how far across, how high. */

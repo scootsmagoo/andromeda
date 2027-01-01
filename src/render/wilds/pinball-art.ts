@@ -1,5 +1,5 @@
 import { Rng } from '../../core/rng';
-import { ARCH, BUMPERS, GOLDS, GUIDE, HOLE, LANE, LANES, MOUTHS, RAIL, SCOOP, SHOTS, SIDE, SLING, WALLS, type P2 } from '../../game/wilds/pinball/plan';
+import { ARCH, BUMPERS, GOLDS, HOLE, LANE, LANES, MOUTHS, RAIL, SCOOP, SHOTS, SIDE, SLING, WALLS, type P2 } from '../../game/wilds/pinball/plan';
 import { HEART } from '../../game/wilds/pinball/lamps';
 
 /** The playfield runs over this much of the table's own axes: x and z of a corner, and how far each way. */
@@ -51,7 +51,11 @@ export function* paintField(W: number): Generator<void, HTMLCanvasElement> {
   g.fillStyle = '#0b0d1c'; for (const s of [-1, 1]) { poly(g, [[2800 * s, 4250], [700 * s, 5480], [700 * s, 6100], [2800 * s, 6100]], true); g.fill(); g.lineWidth = 34; g.strokeStyle = INK.gold; poly(g, [[2800 * s, 4330], [720 * s, 5540]]); g.stroke(); }
   g.fillStyle = INK.cream; for (const s of [-1, 1]) { g.save(); g.translate(1960 * s, 5500); g.beginPath(); g.roundRect(-740, -270, 1480, 600, 40); g.fill(); const T = s < 0 ? ['HOW TO PLAY', 'Knock down 4 targets', 'Scoop starts a chapter', '3 ramps let the pirates out', '3 chapters bring the owner'] : ['KEYS', 'A and D  flippers', 'Space  plunger', 'S  nudge, gently', 'V  look from the ball']; T.forEach((t, i) => { g.font = `600 ${i ? 104 : 112}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = i ? '#1a1430' : INK.red; g.fillText(t, 0, -190 + i * 113, 1400); }); g.restore(); } yield;
   // Shade along the foot of every wall, and dirt where the balls go.
-  g.filter = `blur(${Math.max(1, 60 * k)}px)`; g.strokeStyle = 'rgba(0,0,8,0.75)'; g.lineCap = 'round'; for (const w of WALLS) if (!w.lvl && w.kind !== 'gate') { g.lineWidth = w.r * 2 + 90; poly(g, [w.a, w.b]); g.stroke(); } poly(g, GUIDE); for (const [x, z] of BUMPERS) { g.fillStyle = 'rgba(0,0,10,0.7)'; g.beginPath(); g.arc(x, z, 400, 0, TAU); g.fill(); } yield; g.filter = 'none';
+  { // All of it at a quarter of the size and blurred once: a blur for each stroke at full size takes ten seconds without a card.
+    const s = document.createElement('canvas'), q = k / 4, h = s.getContext('2d')!, all = document.createElement('canvas'), d = all.getContext('2d')!; s.width = all.width = Math.ceil(c.width / 4); s.height = all.height = Math.ceil(c.height / 4); h.setTransform(q, 0, 0, q, -FIELD.x * q, -FIELD.z * q);
+    h.strokeStyle = 'rgba(0,0,8,0.75)'; h.lineCap = 'round'; for (const w of WALLS) if (!w.lvl && w.kind !== 'gate') { h.lineWidth = w.r * 2 + 90; poly(h, [w.a, w.b]); h.stroke(); } for (const [x, z] of BUMPERS) { h.fillStyle = 'rgba(0,0,10,0.7)'; h.beginPath(); h.arc(x, z, 400, 0, TAU); h.fill(); }
+    d.filter = `blur(${Math.max(0.5, 60 * q)}px)`; d.drawImage(s, 0, 0); g.save(); g.resetTransform(); g.drawImage(all, 0, 0, s.width * 4, s.height * 4); g.restore(); g.lineCap = 'round'; g.fillStyle = 'rgba(0,0,10,0.7)';
+  } yield;
   for (let i = 0; i < 260; i++) { const s = r.pick(SHOTS), x = s.at[0] + r.range(-500, 500), z = r.range(-900, 4200), l = r.range(100, 700); g.strokeStyle = `rgba(255,255,255,${r.range(0.02, 0.07)})`; g.lineWidth = r.range(3, 9); g.beginPath(); g.moveTo(x, z); g.lineTo(x + s.dir[0] * l + r.range(-60, 60), z + s.dir[1] * l); g.stroke(); }
   g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(SCOOP[0], SCOOP[1], HOLE, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; return c;
 }

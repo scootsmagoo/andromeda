@@ -77,7 +77,7 @@ export class MoonBase extends SteadPlace {
       const k = this.yard.k, near = this.lamps.map((l) => ({ ...l, q: l.r * l.r })), torn = new Float32Array(k.nv * 4).fill(0); for (let i = 3; i < torn.length; i += 4) torn[i] = 1; for (const [from, to, sky] of this.shell.roofed) for (let i = from; i < to; i++) torn[i * 4 + 3] = sky; let i = 0;
       const some = () => { const to = Math.min(k.nv, i + 3500); k.bake((x, y, z, nx, ny, nz, o) => { let r = 0.012, g = 0.0112, e = 0.0108; for (const l of near) { const dx = l.x - x; if (dx > l.r || dx < -l.r) continue; const dz = l.z - z, dy = l.y - y, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.q) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, s = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.8 + 0.2) * l.p * f * f) / (1 + d2 * 0.16); r += l.c[0] * s; g += l.c[1] * s; e += l.c[2] * s; } o[0] = r; o[1] = g; o[2] = e; }, i, to); i = to; if (i < k.nv) { this.soon(some); return; } this.soon(build); };
       const build = () => { const g = k.build(); g.setAttribute('aTorn', new THREE.BufferAttribute(torn, 4)); this.mesh(g); this.lights(); this.soon(() => { const m = patchLit(new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); m.emissive.setRGB(1, 0.72, 0.42); m.emissiveIntensity = 0; this.pane = m; this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; }); };
-      some();
+      this.soon(some);
     }));
   }
   /** Everything that has somewhere to be. */

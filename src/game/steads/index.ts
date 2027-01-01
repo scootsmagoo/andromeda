@@ -5,7 +5,7 @@ import { STEAD, STEAD_KINDS, type Stead, type SteadKind } from '../../universe/s
 import { spotKey, type Act, type Ctx, type Layer, type LayerMaker, type Place, type Sight } from '../field';
 import type { Quarry } from '../munitions';
 import { asSite, type SteadMaker, type WorldLayer } from './kit';
-import { rollOf } from './roll';
+import { rollOf, upOn } from './roll';
 
 type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3(), a = V();
@@ -27,6 +27,8 @@ abstract class Many implements Layer {
   scan(f: V3) { return [...this.all()].map((l) => l.scan?.(f) ?? null).filter(Boolean).join('. ') || null; }
   prompts(): [string, string][] { const o: [string, string][] = []; for (const l of this.all()) { const q = l.prompts?.(); if (q) o.push(...q); } return o; }
   goal(): ReturnType<NonNullable<Layer['goal']>> { for (const l of this.all()) { const g = l.goal?.(); if (g) return g; } return null; }
+  get indoors() { for (const l of this.all()) if (l.indoors) return true; return false; }
+  get amid() { for (const l of this.all()) if (l.amid) return true; return false; }
   readonly quarry: Quarry = {
     line: (from, dir, max) => { let best = null as ReturnType<Quarry['line']>; for (const l of this.all()) best = l.quarry?.line(from, dir, best ? best.d : max) ?? best; return best; },
     near: (at, r, out) => { for (const l of this.all()) l.quarry?.near(at, r, out); },
@@ -37,7 +39,7 @@ abstract class Many implements Layer {
 /** The steads of one world: fetches their makers, puts up the ones within reach, and takes them down again. */
 class Steads extends Many {
   private makers = new Map<SteadKind, SteadMaker | null>(); private up = new Map<string, { s: Stead; p: Place }>(); private wait = 0; private high = 1e9; private gone = false; private c: Ctx;
-  constructor(private body: PlanetBody, c: Ctx) { super(); this.c = c; }
+  constructor(private body: PlanetBody, c: Ctx) { super(); this.c = c; upOn.set(body, this.up); }
   protected *all() { for (const u of this.up.values()) yield u.p; }
   private get R() { return this.body.def.radius; }
   private near(s: Stead, p: V3) { return s.dir.distanceTo(a.copy(p).normalize()) * this.R; }

@@ -80,6 +80,8 @@ interface Row {
 }
 
 /** The page of places: what there is on the left, where it is in the middle, and what one can do there on the right. */
+/** More buttons at the head of the page, from whoever has something to open there. Each is asked every time the page is drawn, and says nothing when it has nothing. */
+export const AT_HEAD = new Set<() => { label: string; title: string; go(): void } | null>();
 export class AtlasPage {
   readonly root = el('div', 'atlas');
   private left = el('nav', 'atlas-kinds'); private list = el('div', 'atlas-list'); private info = el('section', 'atlas-info'); private head = el('header', 'atlas-head'); private find = el('div', 'atlas-find');
@@ -263,7 +265,7 @@ export class AtlasPage {
     this.order.textContent = this.near ? 'Sorted by distance' : 'Sorted by world';
     this.order.title = this.near ? 'Sort by world' : 'Sort by distance';
     const typing = document.activeElement === this.search;
-    this.head.replaceChildren(el('div', '', el('b', '', q ? 'Found' : G[1]), el('span', '', q ? 'From every list, and other systems' : G[3])), this.search, this.order);
+    this.head.replaceChildren(el('div', '', el('b', '', q ? 'Found' : G[1]), el('span', '', q ? 'From every list, and other systems' : G[3])), this.search, ...[...AT_HEAD].flatMap((f) => { const a = f(); if (!a) return []; const b = el('button', 'atlas-order', a.label); b.title = a.title; b.onclick = () => { this.hooks.close(); a.go(); }; return [b]; }), this.order);
     if (typing) this.search.focus();
     this.finder(worlds);
     this.fill(worlds, q);

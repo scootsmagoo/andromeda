@@ -68,7 +68,7 @@ export interface Layer {
   /** Highest thing to stand on at or just above `p`, metres over the datum, or -Infinity. As `Settlement.floor`. */
   floor?(p: V3): number;
   ceiling?(p: V3): number;
-  /** Whether the player is under its roof, for what should then fall outside only. */ readonly indoors?: boolean;
+  /** Whether the player is under its roof, for what should then fall outside only. */ readonly indoors?: boolean; /** Whether they stand on somebody's ground, where nobody thinks of building. */ readonly amid?: boolean;
   /** Whether a camera or a shot at `p` would be inside something. */
   blocked?(p: V3): boolean;
   /** What weapons can hit, planet axes. */
@@ -117,7 +117,7 @@ export interface Ctx {
   hurt(n: number): void; shove(v: V3, hard: number): void;
   shake(k: number): void;
   /** Out of hull: carried back to the ship. */ fall(): void;
-  /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. */ rest(secs: number): void;
+  /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. `awake`, and with their eyes open. */ rest(secs: number, awake?: boolean): void;
   /** Everything out here that weapons can hit, for a fight that has its own arena. */ readonly quarry: Quarry;
   /** Into a room that is reached from `site`, and back out to where they came in. */
   enter(room: Room, site: Site): void; leave(): void;
@@ -164,7 +164,7 @@ export class Field {
   /** The act E is about, for the prompt. */
   act: Act | null = null;
   /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
-  get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && (this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius) || this.c.steads().slice(0, 2).some((s) => s.dir.angleTo(p) * p.length() < s.radius)); }
+  get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && (this.layers.some((l) => l.amid) || this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius) || this.c.steads().slice(0, 2).some((s) => s.dir.angleTo(p) * p.length() < s.radius)); }
   /** Whether rain and snow should leave the player alone: there is a roof close overhead. */
   get roofed() { const p = this.c.feet; if (!p || this.inside) return false; const h = p.length() - (this.body?.def.radius ?? 0); for (const l of this.all()) if (l.indoors || (l.ceiling?.(p) ?? Infinity) < h + 9) return true; return false; }
   inside: Room | null = null;

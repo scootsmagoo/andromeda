@@ -2,6 +2,7 @@ import type { Vector3 } from 'three';
 import type { PlanetBody } from '../../render/planet';
 import { enrol, type Stead } from '../../universe/steads';
 import { countryOf } from '../countryside';
+import type { Place } from '../field';
 
 /** The one roll there is of a world (universe/steads.ts), for whoever lists it, builds it or trades across it. */
 export class Roll {
@@ -21,3 +22,6 @@ export class Roll {
 }
 const all = new WeakMap<PlanetBody, Roll>();
 export function rollOf(b: PlanetBody): Roll { let r = all.get(b); if (!r) all.set(b, (r = new Roll(b))); return r; }
+
+/** The steads of a world that stand just now, as built: for whoever goes on all over it and wants a word with the people in one. */
+export const upOn = new WeakMap<PlanetBody, ReadonlyMap<string, { readonly s: Stead; readonly p: Place }>>();

@@ -3,7 +3,7 @@ import { alley, alleyFit, hat, hatFit, hourglass, hourglassFit, lightFit, lighth
 
 const ward: WardDef = {
   id: 'lowlights', name: 'The Low Lights', about: 'The red-light streets: clubs, cabarets, pawnshops, and the people who run them.', grip: 40,
-  look: { temper: 'neon', lively: 1, green: 0, walls: [[0.16, 0.075, 0.07], [0.12, 0.08, 0.11], [0.2, 0.11, 0.075], [0.085, 0.075, 0.1], [0.23, 0.16, 0.12]], cloth: [[0.34, 0.03, 0.07], [0.3, 0.12, 0.03], [0.14, 0.03, 0.16], [0.03, 0.1, 0.14]], neon: [[1, 0.16, 0.34], [1, 0.46, 0.1], [1, 0.1, 0.1], [0.72, 0.16, 1], [1, 0.3, 0.6]] },
+  look: { temper: 'neon', lively: 1, adults: true, green: 0, walls: [[0.16, 0.075, 0.07], [0.12, 0.08, 0.11], [0.2, 0.11, 0.075], [0.085, 0.075, 0.1], [0.23, 0.16, 0.12]], cloth: [[0.34, 0.03, 0.07], [0.3, 0.12, 0.03], [0.14, 0.03, 0.16], [0.03, 0.1, 0.14]], neon: [[1, 0.16, 0.34], [1, 0.46, 0.1], [1, 0.1, 0.1], [0.72, 0.16, 1], [1, 0.3, 0.6]] },
   plots: [
     { id: 'velvet', name: 'The Velvet Ruler', what: 'The best-known strip club on the planet. The Paramount has never been. There is a booth with his name on it.', todo: 'Watch the show, tip the performers, put your hand up when the magician asks, work a shift on the door.', gain: 'Secrets, wages and a good seat', risk: 1, at: [3, 3], radius: 82, reach: 620, form: velvet, fit: velvetFit },
     { id: 'alley', name: 'Threepenny Row', what: 'A crooked lane with a pawnbroker, a parlour that makes you somebody else, and a card table in a cellar.', todo: 'Pawn things and buy them back, buy a disguise, play Crooked Straight, or catch whoever is cheating at it.', gain: 'Whatever fell off something', risk: 2, at: [5, 5], radius: 82, reach: 560, form: alley, fit: alleyFit },

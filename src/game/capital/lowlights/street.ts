@@ -74,9 +74,9 @@ class Streets implements Layer {
   update(dt: number, c: Ctx) {
     for (const q of this.up.values()) q.update(dt, c); if (this.tailer) this.tailer.update(dt, c);
     const L = c.city?.layout; if ((this.wait -= dt) < 0) { this.wait = 0.7; this.near.copy(c.near); this.inside = !!L && !L.empty && (wardOf(L, this.near) === 'lowlights' || this.up.size > 0); if (!this.inside || !L) { if (!L) this.clear(); } else { const S = this.spots ?? this.plan(L), R = this.near.length(); for (const [i, q] of this.up) if (S[i]!.dir.angleTo(this.near) * R > 190) { q.dispose(); this.up.delete(i); } const most = c.world.lean < 1 ? 1 : 2; if (this.up.size < most && !c.room) { let best = -1, bd = 125; S.forEach((s, i) => { const e = s.dir.angleTo(this.near) * R; if (e < bd && !this.up.has(i)) { bd = e; best = i; } }); if (best >= 0) { const s = S[best]!; this.up.set(best, new Crossing({ id: `lowx${best}`, kind: 'outpost', seed: hash32(0x10e, best), name: OVER[best % OVER.length]!.t, hint: '', radius: 24, tier: 1, dir: s.dir, h: s.h, turn: s.turn } as unknown as Site, this.body, c, best)); } } } }
-    this.patrol(dt, c); this.follow(c); this.dry(); if (!this.inside) return;
+    this.patrol(dt, c); this.follow(c); this.body.damp = 0; if (!this.inside) return;
     // The ward is always a little wet after dark. Nobody has ever found out who does it.
-    const d = darkAt(a.copy(c.near).normalize().applyQuaternion(this.body.quat), this.body.sunDir), W = this.body.lit.uWx.value; if (0.72 * d > W.x) W.x = this.wetted = 0.72 * d;
+    const d = darkAt(a.copy(c.near).normalize().applyQuaternion(this.body.quat), this.body.sunDir); this.body.damp = 0.8 * d;
   }
   /** Round the block that the player is on, never faster than a man can fold a newspaper. */
   private patrol(dt: number, c: Ctx) {
@@ -88,8 +88,6 @@ class Streets implements Layer {
     b.copy(B).sub(A); a.copy(A).lerp(B, this.along).normalize(); b.addScaledVector(a, -b.dot(a)).normalize(); const side = V().crossVectors(b, a).multiplyScalar(3.1 / R), up = a.add(side).normalize().clone(), h = this.body.heightAt(up); this.car.visible = true; this.car.position.copy(up).multiplyScalar(this.body.def.radius + h + 0.06); q0.makeBasis(V().crossVectors(up, b).normalize(), up, b); this.car.quaternion.setFromRotationMatrix(q0); PATROL.at.copy(this.car.position); PATROL.on = true;
     const e = this.car.position.distanceTo(c.near), L = this.body.lamps; this.lamp.pos.copy(this.car.position).addScaledVector(b, 5).addScaledVector(up, 1.4); if (e < 170 && !L.includes(this.lamp)) L.push(this.lamp); else if (e >= 190) this.off(); if (e < 34 && !this.heard) { this.heard = true; c.say('A police car', 'Everybody has found something to read'); } else if (e > 120) this.heard = false;
   }
-  /** Takes back only what was put there, and only if the weather has not written over it since. */
-  private dry() { const W = this.body.lit.uWx.value; if (this.wetted && W.x === this.wetted) W.x = 0; this.wetted = 0; } private wetted = 0;
   private to = -1; private from = -1; private off() { const L = this.body.lamps, i = L.indexOf(this.lamp); if (i >= 0) L.splice(i, 1); }
   /** The man in the moustache, when there is something to follow. */
   private follow(c: Ctx) { const s = low(c); if (!s.glove || !this.inside || !c.feet || c.room) { if (this.tailer && !c.room) { this.tailer.dispose(); this.tailer = null; TAIL.on = false; } return; } if (!this.tailer && c.walker) { const u = a.copy(c.feet).normalize().clone(); this.tailer = new Tailer({ id: 'lowtail', kind: 'outpost', seed: 4471, name: 'The man behind you', hint: '', radius: 20, tier: 1, dir: u, h: c.feet.length() - this.body.def.radius, turn: 0 } as unknown as Site, this.body, c); } }
@@ -97,7 +95,7 @@ class Streets implements Layer {
   sights(feet: THREE.Vector3): Sight[] { if (!this.tailer) return []; return this.tailer.sights(feet); }
   collide(p: THREE.Vector3, r: number) { for (const q of this.up.values()) q.collide(p, r); }
   private clear() { for (const q of this.up.values()) q.dispose(); this.up.clear(); this.tailer?.dispose(); this.tailer = null; TAIL.on = false; }
-  dispose() { this.clear(); this.off(); this.dry(); PATROL.on = false; if (this.car) { this.car.removeFromParent(); this.carGeo?.dispose(); this.car = null; } }
+  dispose() { this.clear(); this.off(); PATROL.on = false; this.body.damp = 0; if (this.car) { this.car.removeFromParent(); this.carGeo?.dispose(); this.car = null; } }
 }
 const q0 = new THREE.Matrix4();
 const carMat = (c: Ctx, body: PlanetBody) => thingMat(c.world, body.lit).mat;

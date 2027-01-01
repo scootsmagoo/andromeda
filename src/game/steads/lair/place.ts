@@ -1,3 +1,4 @@
+import { EARS } from '../../ranch';
 import * as THREE from 'three';
 import { TAU, clamp, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
@@ -110,7 +111,7 @@ export class Lair extends SteadPlace {
   }
   override update(dt: number, c: Ctx) { super.update(dt, c); }
   tick(dt: number) {
-    this.beat++; this.clock.value = (this.clock.value + dt) % 36000; const G = this.giant, c = this.c; if (this.far > 2600 && this.beat % 4) return; G.tick(Math.min(dt, 0.1)); this.rings.update((this.u.uDim!.value as THREE.Color).r);
+    EARS.add(this.ear); this.beat++; this.clock.value = (this.clock.value + dt) % 36000; const G = this.giant, c = this.c; if (this.far > 2600 && this.beat % 4) return; G.tick(Math.min(dt, 0.1)); this.rings.update((this.u.uDim!.value as THREE.Color).r);
     if (this.fires.length === 0) this.puffs!.update(dt, this.body.def.gravity); for (const f of this.late.splice(0)) f();
     if (!c.feet || c.room) return; if (!this.sir.greeted && this.sir.soul && this.me.distanceTo(this.sir.soul.pos) < 16) { this.sir.greeted = true; if (!this.did('heard')) c.shout(this.sir.name, G.words.hail.split(/(?<=[.!?]) /)[0]!); }
     if (this.did('friend') && G.able && c.free && c.input.pressed('KeyY') && G.mood === 'calm' && this.far < 2000) { const h = G.whistled(); if (h) { G.voice(1); c.say(`${this.stead.name} heard you`, typeof h === 'string' ? h : G.gap > 60 ? 'It is coming.' : ''); } }
@@ -127,6 +128,7 @@ export class Lair extends SteadPlace {
   override ceiling(p: V3) { let f = super.ceiling(p); if (this.far < 700) { this.seat.local(p, a); f = Math.min(f, this.giant.ceiling(a) + this.site.h); } return f; }
   override blocked(p: V3) { if (super.blocked(p)) return true; if (this.far > 700) return false; this.seat.local(p, a); for (const H of this.hills) if (a.y < this.hillTop(H, a.x, a.z) + 0.2) return true; return this.giant.blocked(a); }
   scan(): string | null { const G = this.giant; if (this.far > 900 || !G.able) return null; this.did('seen', true); return `${this.stead.name}, ${G.words.kind}. ${Math.round(G.long)} metres. ${G.state()[0]!.toUpperCase()}${G.state().slice(1)}`; }
-  override dispose() { this.giant.dispose(); if (this.c.riding?.id === 'giant') this.c.dismount(); super.dispose(); }
+  private ear = () => this.did('friend') && this.giant.able && this.giant.mood === 'calm' && this.far < 2000;
+  override dispose() { EARS.delete(this.ear); this.giant.dispose(); if (this.c.riding?.id === 'giant') this.c.dismount(); super.dispose(); }
 }
 function boulder(c: Rgb) { const k = new Kit(); k.mat([c[0] + 0.05, c[1] + 0.05, c[2] + 0.05], K.leaf); const p: Prof[] = [[0.01, -1], [0.7, -0.75], [1, -0.1], [0.85, 0.55], [0.01, 0.95]]; k.lathe(p, 7, { flat: true }); return k.build(); }

@@ -1,7 +1,7 @@
 import type { Rgb } from '../../core/math';
 import { TAU, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
-import { DOOR, LOCK, PURPOSE, TUBE, alongWall, floorUnder, type BasePlan, type LockPlan, type PadPlan, type RoomPlan, type TubePlan } from '../../universe/moonbase';
+import { DOOR, LOCK, PURPOSE, TUBE, alongWall, floorUnder, type BasePlan, type Purpose, type LockPlan, type PadPlan, type RoomPlan, type TubePlan } from '../../universe/moonbase';
 import { outOf } from '../../universe/solids';
 import { COOL, PALE, WARM, WOOD, blend, dull, type P3, type Yard } from '../outskirts-yard';
 import { K, Kit } from '../stationkit';
@@ -9,6 +9,8 @@ import { K, Kit } from '../stationkit';
 /** The rooms of a moon base and what is in them, inside and out. Everything is drawn twice: a skin for the weather there is none of, and a lining for the people. */
 
 export const SKIN: Rgb = [0.5, 0.49, 0.47], LINE: Rgb = [0.46, 0.45, 0.42], RIB: Rgb = [0.36, 0.36, 0.37];
+/** What each sort is skinned in, so that they can be told apart before anybody reads a sign: painted plate, bare steel, old hull, cast dust. */
+const SKINS: Record<Purpose, readonly Rgb[]> = { helium: [[0.56, 0.45, 0.28], [0.5, 0.48, 0.44]], driver: [[0.26, 0.32, 0.38], [0.34, 0.39, 0.43]], array: [[0.13, 0.135, 0.15], [0.17, 0.17, 0.18]], ice: [[0.4, 0.52, 0.58], [0.52, 0.58, 0.6]], garden: [[0.44, 0.53, 0.42], [0.56, 0.57, 0.5]], resort: [[0.6, 0.45, 0.42], [0.6, 0.55, 0.48], [0.36, 0.5, 0.52]], listeners: [[0.36, 0.3, 0.22], [0.3, 0.25, 0.19]], breakers: [[0.36, 0.17, 0.08], [0.2, 0.27, 0.3], [0.44, 0.34, 0.14], [0.3, 0.3, 0.29]], gaol: [[0.34, 0.34, 0.33], [0.3, 0.3, 0.3]], flight: [[0.58, 0.57, 0.54], [0.62, 0.3, 0.08]], tube: [[0.42, 0.32, 0.25], [0.3, 0.36, 0.36], [0.46, 0.4, 0.3]] };
 export interface Haunts { bed: Seat[]; work: Seat[]; eve: Seat[] }
 export interface Seat { x: number; y: number; z: number; r: number; pose?: 'chair' | 'work' | 'stand' | 'sit' | 'kneel'; room: number }
 /** Everything about one base that the drawing of it finds out, and the doings want to know. */
@@ -18,6 +20,7 @@ export class Shell {
   readonly roofed: [from: number, to: number, sky: number][] = [];
   readonly accent: Rgb;
   constructor(readonly y: Yard, readonly P: BasePlan, readonly rng: Rng, readonly cols: readonly Rgb[]) { this.accent = cols[0]!; }
+  private coat(i: number): Rgb { const l = SKINS[this.P.purpose]; return l[i % l.length]!; }
   under(sky: number, fn: () => void) { const a = this.y.k.nv; fn(); this.roofed.push([a, this.y.k.nv, sky]); }
   lamp(x: number, y: number, z: number, c: Rgb, p: number, r: number, far = true) { this.y.lamps.push({ x, y, z, c, p, r, far }); }
 
@@ -46,7 +49,7 @@ export class Shell {
     return out;
   }
   private room(q: RoomPlan, i: number) {
-    const { y } = this, { k, glass, S } = y, [lo] = floorUnder(q, y.ground), base = lo - q.y - 0.9, H = q.h, T = 0.24, acc = this.accent, skin = q.kind === 'green' ? blend(SKIN, [0.6, 0.62, 0.58], 0.5) : SKIN, lining = LININGS[q.kind] ?? LINE, mid = q.y - 1;
+    const { y } = this, { k, glass, S } = y, [lo] = floorUnder(q, y.ground), base = lo - q.y - 0.9, H = q.h, T = 0.24, acc = this.accent, skin = this.coat(i), lining = LININGS[q.kind] ?? LINE, mid = q.y - 1;
     y.at(q.x, q.z, q.r, () => {
       for (const [j, w] of this.walls(q).entries()) {
         const sx = Math.sin(w.n), sz = Math.cos(w.n), o = (p: [number, number], e: number): [number, number] => (q.round ? [p[0] * (1 + e / q.hx), p[1] * (1 + e / q.hx)] : [p[0] + sx * e, p[1] + sz * e]), A = o(w.a, T), B = o(w.b, T), C = w.a, D = w.b, pane = q.glass >= 1 || ((j * 0.618 + i * 0.37 + 0.2) % 1) < q.glass, s0 = q.glass >= 1 && q.h < 2.6 ? 0.45 : 0.85, s1 = pane ? Math.min(H - 0.45, q.h > 4 ? 3.2 : 2.3) : s0;
@@ -80,7 +83,7 @@ export class Shell {
         for (const t of R > 9 ? [0.3, 0.55, 0.75] : [0.42]) { const [r, h] = arc(t * 1); k.lathe([[r + 0.06, h - 0.05], [r + 0.06, h + 0.05], [r - 0.06, h + 0.05], [r - 0.06, h - 0.05], [r + 0.06, h - 0.05]], n, { flat: false }); }
         const [r, h] = arc(cap); k.mat(acc, K.metal, 2).lathe([[r + 0.1, h - 0.1], [r + 0.1, h + 0.12], [r * 0.7, h + 0.3], [0, h + 0.34]], 16, { crease: 0.4 }); this.under(0.3, () => { k.mat(RIB, K.metal).lathe([[0, h - 0.12], [r + 0.1, h - 0.1]], 16); k.glow(q.kind === 'green' ? [1, 0.55, 0.85] : WARM, 5).lathe([[0, h - 0.2], [r * 0.6, h - 0.18], [r * 0.6, h - 0.1]], 16); });
       } else {
-        k.fine = 2; k.mat(SKIN, K.hull, i * 7).lathe([[R + 0.08, H - 0.02], ...Array.from({ length: m + 1 }, (_, j) => arc(j / m))], n, { crease: 0.9 }); k.fine = 1; this.under(0.2, () => { k.mat(blend(LININGS[q.kind] ?? LINE, [0.5, 0.5, 0.5], 0.4), K.wall, 3).lathe(Array.from({ length: m + 1 }, (_, j) => arc(1 - j / m, q.hx, rise - 0.28)), n, { crease: 1 }); const [r1, h1] = arc(0.35, q.hx, rise - 0.28); k.glow(WARM, 3.2).lathe([[r1 - 0.16, h1 - 0.04], [r1, h1 - 0.1]], n); });
+        k.fine = 2; k.mat(this.coat(i), K.hull, i * 7).lathe([[R + 0.08, H - 0.02], ...Array.from({ length: m + 1 }, (_, j) => arc(j / m))], n, { crease: 0.9 }); k.fine = 1; this.under(0.2, () => { k.mat(blend(LININGS[q.kind] ?? LINE, [0.5, 0.5, 0.5], 0.4), K.wall, 3).lathe(Array.from({ length: m + 1 }, (_, j) => arc(1 - j / m, q.hx, rise - 0.28)), n, { crease: 1 }); const [r1, h1] = arc(0.35, q.hx, rise - 0.28); k.glow(WARM, 3.2).lathe([[r1 - 0.16, h1 - 0.04], [r1, h1 - 0.1]], n); });
         k.at(R * 0.35, H + rise * 0.86, -R * 0.2, () => { k.mat(RIB, K.metal).box(0, 0, 0, 1, 0.5, 0.8, 0.08); k.mat([0.2, 0.2, 0.2], K.radiator).box(0, 0.5, 0, 0.8, 0.25, 0.6, 0.02); }, rng.range(0, 3)); if (q.kind === 'bunks' || q.kind === 'control') { k.mat(RIB).rod([0, H + rise, 0], [0, H + rise + 2.6, 0], 0.05, 6, 0.02); k.glow([1, 0.15, 0.08], 6).ball(0, H + rise + 2.65, 0, 0.09, 8); const [x, z] = [q.x, q.z]; y.sparks.push({ x, y: q.y + H + rise + 2.65, z, s: 1.4, c: [2.6, 0.3, 0.15], k: 1.2 + (i % 5) * 0.13 }); }
       }
       // Anybody light enough ends up on a roof sooner or later.
@@ -91,8 +94,8 @@ export class Shell {
       const sheet = (g: number, flip: boolean, kit: Kit, steps: number) => { for (let j = 0; j < m; j++) for (let b = 0; b < steps; b++) { const e0 = lerp(-l + g, l - g, b / steps), e1 = lerp(-l + g, l - g, (b + 1) / steps), A = p(j / m, e0, g), B = p((j + 1) / m, e0, g), C = p((j + 1) / m, e1, g), D = p(j / m, e1, g); if (flip) kit.quad(A, B, C, D); else kit.quad(A, D, C, B); } };
       const bays = Math.round(l / 1.1);
       if (clear) { sheet(0, false, glass, bays); k.mat(RIB, K.metal, 1); for (let b = 0; b <= bays; b++) for (let j = 0; j < m; j++) k.bar(p(j / m, lerp(-l, l, b / bays)), p((j + 1) / m, lerp(-l, l, b / bays)), 0.11, 0.14); for (const t of [0.25, 0.5, 0.75]) k.bar(p(t, -l), p(t, l), 0.1); }
-      else { k.fine = 2; k.mat(SKIN, K.hull, i * 5); sheet(0, false, k, 1); k.fine = 1; this.under(0.2, () => { k.mat(blend(LININGS[q.kind] ?? LINE, [0.5, 0.5, 0.5], 0.4), K.wall, 2); sheet(0.24, true, k, bays); k.glow(WARM, 3.4); for (const t of [0.3, 0.7]) k.bar(p(t, -l + 1, 0.3), p(t, l - 1, 0.3), 0.14, 0.05); }); k.mat(acc, K.metal, 1); for (const e of [-0.72, 0, 0.72]) for (let j = 0; j < m; j++) k.bar(p(j / m, e * l, -0.03), p((j + 1) / m, e * l, -0.03), 0.3, 0.1); }
-      for (const s of [-1, 1]) for (let j = 0; j < m; j++) { const A = p(j / m, s * l), B = p((j + 1) / m, s * l), a: P3 = [A[0], H, A[2]], b: P3 = [B[0], H, B[2]]; (clear ? glass : k.mat(SKIN, K.metal, 3)).quad(a, b, B, A); if (!clear) this.under(0.2, () => { k.mat(LINE, K.wall); const C = p(j / m, s * (l - 0.26), 0.24), D = p((j + 1) / m, s * (l - 0.26), 0.24); k.quad([C[0], H - 0.02, C[2]], [D[0], H - 0.02, D[2]], D, C); }); }
+      else { k.fine = 2; k.mat(this.coat(i), K.hull, i * 5); sheet(0, false, k, 1); k.fine = 1; this.under(0.2, () => { k.mat(blend(LININGS[q.kind] ?? LINE, [0.5, 0.5, 0.5], 0.4), K.wall, 2); sheet(0.24, true, k, bays); k.glow(WARM, 3.4); for (const t of [0.3, 0.7]) k.bar(p(t, -l + 1, 0.3), p(t, l - 1, 0.3), 0.14, 0.05); }); k.mat(acc, K.metal, 1); for (const e of [-0.72, 0, 0.72]) for (let j = 0; j < m; j++) k.bar(p(j / m, e * l, -0.03), p((j + 1) / m, e * l, -0.03), 0.3, 0.1); }
+      for (const s of [-1, 1]) for (let j = 0; j < m; j++) { const A = p(j / m, s * l), B = p((j + 1) / m, s * l), a: P3 = [A[0], H, A[2]], b: P3 = [B[0], H, B[2]]; (clear ? glass : k.mat(this.coat(i), K.metal, 3)).quad(a, b, B, A); if (!clear) this.under(0.2, () => { k.mat(LINE, K.wall); const C = p(j / m, s * (l - 0.26), 0.24), D = p((j + 1) / m, s * (l - 0.26), 0.24); if (s < 0) k.quad([C[0], H - 0.02, C[2]], [D[0], H - 0.02, D[2]], D, C); else k.quad([D[0], H - 0.02, D[2]], [C[0], H - 0.02, C[2]], C, D); }); }
       for (const t of [0.5, 0.25]) { const [u, h] = [Math.cos(t * Math.PI) * 0 + w * (t === 0.5 ? 0.5 : 1), H + rise * (t === 0.5 ? 0.9 : 0.35)]; S.slab({ x: q.x, z: q.z, r: q.r, hx: long ? l : u, hz: long ? u : l, y: q.y + h }); }
       S.lid({ x: q.x, z: q.z, r: q.r, hx: q.hx + 0.2, hz: q.hz + 0.2, y: q.y + H + 0.05 });
     }
@@ -112,7 +115,7 @@ export class Shell {
     const { y } = this, { k, glass, S } = y, dx = t.x1 - t.x0, dz = t.z1 - t.z0, flat = Math.hypot(dx, dz), a = Math.atan2(dx, dz), rise = t.y1 - t.y0, L = Math.hypot(flat, rise), pitch = -Math.atan2(rise, flat), W = TUBE.hx, H = TUBE.h, n = Math.max(1, Math.round(L / 2.2));
     // Eight sides; the two on top of the shoulders are where the windows go.
     const P = (g: number): [number, number][] => [[-W - g, 0.5], [-W - g, 1.75], [-W * 0.55 - g * 0.6, H + g], [W * 0.55 + g * 0.6, H + g], [W + g, 1.75], [W + g, 0.5], [W * 0.75, -0.12 - g], [-W * 0.75, -0.12 - g]], out = P(0.2), inn = P(0);
-    const draw = () => { for (let b = 0; b < n; b++) { const z0 = lerp(-0.1, L + 0.1, b / n), z1 = lerp(-0.1, L + 0.1, (b + 1) / n); for (let j = 0; j < 8; j++) { const A = out[j]!, B = out[(j + 1) % 8]!, C = inn[j]!, D = inn[(j + 1) % 8]!, pane = (j === 1 || j === 3) && (b + (j >> 1)) % 2 === 0 && n > 1; if (pane) glass.quad([A[0], A[1], z1], [A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1]); else { k.fine = 2; k.mat(SKIN, K.hull, j).quad([A[0], A[1], z1], [A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1]); k.fine = 1; if (j < 5 || j === 7) this.under(0.25, () => k.mat(LINE, K.wall, 1).quad([C[0], C[1], z0], [C[0], C[1], z1], [D[0], D[1], z1], [D[0], D[1], z0])); } } }
+    const draw = () => { for (let b = 0; b < n; b++) { const z0 = lerp(-0.1, L + 0.1, b / n), z1 = lerp(-0.1, L + 0.1, (b + 1) / n); for (let j = 0; j < 8; j++) { const A = out[j]!, B = out[(j + 1) % 8]!, C = inn[j]!, D = inn[(j + 1) % 8]!, pane = (j === 1 || j === 3) && (b + (j >> 1)) % 2 === 0 && n > 1; if (pane) glass.quad([A[0], A[1], z1], [A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1]); else { k.fine = 2; k.mat(this.coat(t.a), K.hull, j).quad([A[0], A[1], z1], [A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1]); k.fine = 1; if (j < 5 || j === 7) this.under(0.25, () => k.mat(LINE, K.wall, 1).quad([C[0], C[1], z0], [C[0], C[1], z1], [D[0], D[1], z1], [D[0], D[1], z0])); } } }
       for (let b = 0; b <= n; b++) { const z = lerp(0.35, L - 0.35, b / n); k.mat(b % 3 ? RIB : this.accent, K.metal, b); for (let j = 0; j < 8; j++) { const A = out[j]!, B = out[(j + 1) % 8]!; k.bar([A[0] * 1.03, A[1], z], [B[0] * 1.03, B[1], z], 0.14, 0.2); } }
       this.under(0.25, () => { k.mat([0.2, 0.2, 0.21], K.deck, 1).sheet([-W, 0, L + 0.1], [W * 2, 0, 0], [0, 0, -L - 0.2], 1.05); k.glow(WARM, 2.4); for (let b = 0; b < n; b++) k.box(0, H - 0.06, ((b + 0.5) / n) * L, 0.2, 0.05, 0.9); k.glow(COOL, 0.9); for (const s of [-1, 1]) k.box(s * (W - 0.05), 0.02, L / 2, 0.04, 0.05, L); k.mat(dull(this.accent, 0.8), K.metal, 1); for (const s of [-1, 1]) k.rod([s * (W - 0.07), 1, 0.2], [s * (W - 0.07), 1, L - 0.2], 0.03, 5); }); };
     k.at(t.x0, t.y0, t.z0, () => { glass.at(t.x0, t.y0, t.z0, draw, a, pitch); }, a, pitch);
@@ -124,7 +127,7 @@ export class Shell {
   private lock(l: LockPlan) {
     const { y } = this, { k, S } = y, p = { x: l.x, z: l.z, r: l.a }, L = LOCK.long, W = LOCK.hx, H = LOCK.h, acc = this.accent, g = y.ground(...outOf(p, 0, L / 2)) - l.y - 1;
     y.at(l.x, l.z, l.a, () => {
-      k.fine = 2; k.mat(SKIN, K.hull, 4); for (const s of [-1, 1]) k.box(s * (W + 0.22), g, L / 2, 0.34, H + 0.3 - g, L, 0.06); k.box(0, H, L / 2, W * 2 + 0.9, 0.42, L, 0.1); k.fine = 1; k.mat(PALE, K.wall).box(0, g, L / 2, W * 2, -g - 0.05, L);
+      k.fine = 2; k.mat(this.coat(0), K.hull, 4); for (const s of [-1, 1]) k.box(s * (W + 0.22), g, L / 2, 0.34, H + 0.3 - g, L, 0.06); k.box(0, H, L / 2, W * 2 + 0.9, 0.42, L, 0.1); k.fine = 1; k.mat(PALE, K.wall).box(0, g, L / 2, W * 2, -g - 0.05, L);
       for (const v of [0.3, L - 0.16]) { k.mat(acc, K.metal, 1); for (const s of [-1, 1]) k.box(s * (W + 0.05), 0, v, 0.55, H, 0.42, 0.05); k.box(0, H - 0.28, v, W * 2 + 0.6, 0.4, 0.46, 0.06); } k.mat([0.5, 0.36, 0.05], K.hazard).box(0, H + 0.02, L + 0.08, W * 2 + 0.7, 0.3, 0.06);
       this.under(0.3, () => { k.mat([0.24, 0.24, 0.25], K.deck, 3).sheet([-W, 0.01, L], [W * 2, 0, 0], [0, 0, -L], 0.8); for (const s of [-1, 1]) { k.mat([0.42, 0.42, 0.4], K.wall, 2); const e = s * (W + 0.03); if (s < 0) k.quad([e, 0, L], [e, 0, 0], [e, H, 0], [e, H, L]); else k.quad([e, 0, 0], [e, 0, L], [e, H, L], [e, H, 0]); k.mat(RIB); for (const h of [0.4, 0.9, 1.4]) k.rod([e - s * 0.07, h, 0.7], [e - s * 0.07, h, L - 0.7], 0.035, 5); k.glow([1, 0.75, 0.4], 2).box(e - s * 0.05, 2.1, L / 2, 0.05, 0.08, 1.8); } });
       // The slope down, with something to hold.

@@ -125,20 +125,20 @@ const DRAW: Record<Purpose, (D: Draft, r: Rng) => void> = {
     D.lock(l, 0); D.lock(c, Math.PI); D.lock(a, Math.PI / 2); D.pads.push({ x: -34, z: 76, R: 11 }, { x: 36, z: 82, R: 9 }); D.mark = { x: 0, z: 5, r: 0 }; D.rounds.push([[10, 76], [60, 60], [84, 0], [60, -74], [0, -92], [-60, -70], [-82, 0], [-54, 56]]);
   },
 };
-export const floorUnder = (q: RoomPlan, g: Ground): [number, number] => { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const u = i / 2 - 1, v = j / 2 - 1; if (q.round && Math.hypot(u, v) > 1.1) continue; const h = g(...world(q, u * q.hx, v * q.hz)); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
+export const floorUnder = (q: RoomPlan, g: Ground): [number, number] => { let lo = 1e9, hi = -1e9; const n = Math.max(4, Math.ceil(Math.max(q.hx, q.hz) / 1.5)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const u = (i / n) * 2 - 1, v = (j / n) * 2 - 1; if (q.round && Math.hypot(u, v) > 1.1) continue; const h = g(...world(q, u * q.hx, v * q.hz)); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
 
 export function planBase(purpose: Purpose, seed: number, ground: Ground): BasePlan {
   const r = new Rng(hash32(seed, 0xba5e)), D = new Draft(); DRAW[purpose](D, r);
   // The left-handed half of them, so that two of a sort are not the same walk.
   if (r.chance(0.5)) { const flip = (a: number) => -a; for (const q of D.rooms) { q.x = -q.x; q.r = flip(q.r); } for (const o of D.outs) o.a = flip(o.a); for (const p of D.pads) p.x = -p.x; D.mark.x = -D.mark.x; if (purpose !== 'driver') D.mark.r = -D.mark.r; for (const w of D.rounds) for (const p of w) p[0] = -p[0]; }
   for (const w of D.rounds) for (const p of w) { p[0] += r.range(-6, 6); p[1] += r.range(-6, 6); }
-  const { rooms } = D; for (const q of rooms) q.y = floorUnder(q, ground)[1] + 0.22;
+  const { rooms } = D; for (const q of rooms) q.y = floorUnder(q, ground)[1] + 0.5;
   const ends = D.joins.map(([a, b]) => { const A = rooms[a]!, B = rooms[b]!, p = A.round ? null : wayOut(A, B.x, B.z), q = wayOut(B, p?.x ?? A.x, p?.z ?? A.z); return { a, b, p: p ?? wayOut(A, B.round ? B.x : q.x, B.round ? B.z : q.z), q }; });
   // Floors come up until no passage has a hill in it, and nobody has to climb more than one in five.
   for (let turn = 0; turn < 24; turn++) {
     let still = true;
     for (const e of ends) {
-      const A = rooms[e.a]!, B = rooms[e.b]!, long = Math.hypot(e.q.x - e.p.x, e.q.z - e.p.z) || 1; let up = 0; for (let i = 0; i <= 6; i++) { const t = i / 6; up = Math.max(up, ground(e.p.x + (e.q.x - e.p.x) * t, e.p.z + (e.q.z - e.p.z) * t) + 0.16 - (A.y + (B.y - A.y) * t)); }
+      const A = rooms[e.a]!, B = rooms[e.b]!, long = Math.hypot(e.q.x - e.p.x, e.q.z - e.p.z) || 1; let up = 0; for (let i = 0; i <= 12; i++) { const t = i / 12; up = Math.max(up, ground(e.p.x + (e.q.x - e.p.x) * t, e.p.z + (e.q.z - e.p.z) * t) + 0.45 - (A.y + (B.y - A.y) * t)); }
       if (up > 0.01) { A.y += up; B.y += up; still = false; }
       const steep = Math.abs(A.y - B.y) / long - 0.2; if (steep > 0.005) { (A.y < B.y ? A : B).y += steep * long; still = false; }
     }

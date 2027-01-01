@@ -46,6 +46,7 @@ export class MoonBase extends SteadPlace {
     go(this.shell.all()); go(mark(this.shell)); this.later(() => this.scatter(r)); this.raise(); this.later(() => this.movers()); this.later(() => this.settle()); this.later(() => this.tread()); this.later(() => { this.clear(this.yard.bare); this.jobs = new Shifts(this); this.chat = new Chat(this); this.ball = Ball.at(this); this.lap = new Lap(this); this.up = true; });
   }
   protected override get twinkles() { return 200; }
+  /** Somebody sweeps. */ protected override recover() { this.cover.k = Math.min(this.cover.k, 0.13); super.recover(); }
   get memo(): Memo { const all = memos(this.c), k = `${this.c.star}/${this.body.def.id}/${this.stead.id}`, m = all[k]; return m && typeof m === 'object' ? m : (all[k] = {}); }
   keep() { this.c.keep(); } has2(w: string) { return this.has(w); } done2(w: string) { this.done(w); }
   /** Others who want a helmet out of doors. */ readonly extra: Soul[] = [];
@@ -75,7 +76,7 @@ export class MoonBase extends SteadPlace {
     this.later(() => this.later(() => {
       const k = this.yard.k, near = this.lamps.map((l) => ({ ...l, q: l.r * l.r })), torn = new Float32Array(k.nv * 4).fill(0); for (let i = 3; i < torn.length; i += 4) torn[i] = 1; for (const [from, to, sky] of this.shell.roofed) for (let i = from; i < to; i++) torn[i * 4 + 3] = sky; let i = 0;
       const some = () => { const to = Math.min(k.nv, i + 3500); k.bake((x, y, z, nx, ny, nz, o) => { let r = 0.012, g = 0.0112, e = 0.0108; for (const l of near) { const dx = l.x - x; if (dx > l.r || dx < -l.r) continue; const dz = l.z - z, dy = l.y - y, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.q) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, s = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.8 + 0.2) * l.p * f * f) / (1 + d2 * 0.16); r += l.c[0] * s; g += l.c[1] * s; e += l.c[2] * s; } o[0] = r; o[1] = g; o[2] = e; }, i, to); i = to; if (i < k.nv) { this.soon(some); return; } this.soon(build); };
-      const build = () => { const g = k.build(); g.setAttribute('aTorn', new THREE.BufferAttribute(torn, 4)); this.mesh(g); this.lights(); this.soon(() => { const m = patchLit(new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; }); };
+      const build = () => { const g = k.build(); g.setAttribute('aTorn', new THREE.BufferAttribute(torn, 4)); this.mesh(g); this.lights(); this.soon(() => { const m = patchLit(new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }), this.body.lit, { key: 'pane' }); this.bin.push(m); m.emissive.setRGB(1, 0.72, 0.42); m.emissiveIntensity = 0; this.pane = m; this.mesh(this.yard.glass, undefined, m, false).renderOrder = 3; }); };
       some();
     }));
   }
@@ -128,15 +129,17 @@ export class MoonBase extends SteadPlace {
   who(trade: string) { return this.crew.find((v) => v.trade === trade && v.soul.hp > 0) ?? null; }
   /** How much of its light there is, 0 to 1. Call every frame: it is put right at the start of each. */
   dim(k: number) { if (k >= 1 && !this.out2) return; this.out2 = k < 1; (this.u.uDim!.value as THREE.Color).multiplyScalar(k); if (this.body.lamps === this.mine) this.body.dim *= k; if (k < 0.5) { if (this.sparks.length) { this.kept = this.sparks; this.sparks = []; } } else if (this.kept) { this.sparks = this.kept; this.kept = null; } }
-  private out2 = false; private kept: MoonBase['sparks'] | null = null;
+  private pane: THREE.MeshStandardMaterial | null = null; private out2 = false; private kept: MoonBase['sparks'] | null = null;
   /** Shakes everything that is not nailed down. */
   tremor(secs: number) { this.quake = Math.max(this.quake, secs); this.c.audio.rumble(1, 1, 'roar'); }
   tick(dt: number) {
     const c = this.c; if (!this.up) return; const feet = c.feet && !c.room ? this.me : null;
     if (this.far > 700) { for (const g of this.goers) g.m.visible = false; return; }
-    if (this.far < this.stead.radius && c.feet) c.found(this.site, PURPOSE[this.purpose].what);
+    if (this.far < this.stead.radius && c.feet) c.found(this.site, PURPOSE[this.purpose].what.replace(/\.$/, ''));
     this.folk!.update(dt); this.queue(dt);
     for (const l of this.locks) { const [, v] = l.local(this.me.x, this.me.z), d = Math.hypot(l.plan.x - this.me.x, l.plan.z - this.me.z); void v; if (l.left > 0 && this.puffs && d < 40) { const m = LOCK.long * (0.2 + Math.random() * 0.6), e = Math.random() < 0.5 ? -1 : 1, x = l.plan.x + Math.sin(l.plan.a) * m + Math.cos(l.plan.a) * e, z = l.plan.z + Math.cos(l.plan.a) * m - Math.sin(l.plan.a) * e; if (Math.random() < dt * 40) this.puffs.put(3, x, l.plan.y + 0.3, z, -Math.cos(l.plan.a) * e * 1.5, 1.2, Math.sin(l.plan.a) * e * 1.5, 2.4, 1); } if (l.update(dt, feet, c.audio, clamp(1.3 - d / 14, 0, 1))) this.through(l.side); }
+    // From outside, every window is somebody at home. From inside it is a window.
+    if (this.pane) { a.copy(this.body.sunDir).applyQuaternion(q1.copy(this.body.quat).invert()); const dark = clamp(0.16 - a.dot(this.stead.dir) * 2.2, 0, 1), to = this.indoors || this.kept ? 0 : 2.2 * dark * (this.u.uDim!.value as THREE.Color).r; this.pane.emissiveIntensity += (to - this.pane.emissiveIntensity) * damp(3, dt); }
     this.going(dt); this.machines(dt); this.ships(dt);
     for (const q of this.bounce) { const T = Math.sqrt(this.body.def.gravity) > 1.6 ? 2.1 : 3.1, t = (((c.time * q.k) / T) % 1) * 2 - 1; q.s.pos.set(q.x, q.y + (1 - t * t) * 3.6, q.z); q.s.pose = t > -0.5 && t < 0.5 ? 'wave' : 'stand'; q.s.face.set(Math.sin(c.time * 0.7 * q.k), 0, Math.cos(c.time * 0.7 * q.k)); }
     if (this.quake > 0) { this.quake -= dt; const k = Math.min(1, this.quake / 2); c.shake(0.1 * k); if (Math.random() < dt * 9) { const e = Math.random() * 6.28, d = Math.random() * 30, x = this.me.x + Math.sin(e) * d, z = this.me.z + Math.cos(e) * d; this.puffs?.burst(5, 3, x, this.indoors ? this.me.y + 2.4 : this.ground(x, z), z, 0, 0.6, 0, 1.4); } }

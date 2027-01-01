@@ -106,7 +106,7 @@ import type { Contact } from '../render/traffic';
 import { Saga } from './saga';
 import { forget } from '../ui/rescue';
 import { unlearn } from '../render/tier';
-import { loadSave, storeSave, type Discovery } from './save';
+import { keeping, loadSave, storeSave, type Discovery } from './save';
 import { Ruin } from './ruin';
 import { MOON } from '../render/battlemoon';
 import { reckon, restoreAll } from '../universe/lost';
@@ -303,6 +303,7 @@ export class Game {
       alarm: (people, stations) => this.alarm(people, stations),
       wrong: (faction) => this.pursuit.wrong(faction < 0 ? this.passing() : faction),
     });
+    keeping.lost = (t, w) => this.hud.toast(t, w);
     this.pursuit = new Pursuit(this.deals, (t, s) => this.hud.toast(t, s), (who, line) => this.hud.shout(who, line));
     this.legion = new Legion(this.deals, (t, s) => this.hud.toast(t, s), (who, line) => this.hud.shout(who, line));
     Object.assign(this.white.style, { position: 'absolute', inset: '0', background: '#fff', opacity: '0', pointerEvents: 'none' });
@@ -414,7 +415,7 @@ export class Game {
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
       steads: () => (this.near ? rollOf(this.near.body).near(this.outdoors.near) : []),
-      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save),
+      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null && !Array.isArray(o) ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save),
       housed: (b, s, name) => { const S = this.save, star = encodeAddress(this.world.sys.star), key = this.atlas.mark(b, s).key, what = 'Your house', world = b.def.name; S.pins = [{ star, system: this.world.sys.star.name, key, name, what, world }, ...S.pins.filter((p) => p.star !== star || (p.key !== key && (p.what !== what || p.world !== world)))].slice(0, 30); storeSave(S); },
       get snug() { return g.field.snug; }, get past() { return g.save; },
     };
@@ -2149,7 +2150,12 @@ export class Game {
       w.enter(berth.station.toWorld(d.pos, V()), V().set(berth.station.side, 0, -0.2).applyQuaternion(berth.station.quat));
       this.gate = w.pos.clone();
       this.hud.toast('A shuttle brought you across', 'Your ship is too big for the hall. Go back to the shuttle to leave.');
-    } else w.enter(at, look);
+    } else {
+      // Out of the door and looking at whatever they came for, if there is a place close by.
+      const roll = this.near?.body === b && b.terrain ? rollOf(b) : null, here = roll?.all ? this.near!.body.toLocal(at, V()) : null, s = here && roll!.near(here)[0];
+      if (s) { const to = s.dir.clone().multiplyScalar(b.def.radius + s.h), d = to.distanceTo(here); if (d < s.radius + 350 && d > s.radius * 0.5) look.copy(to).applyQuaternion(b.quat).add(b.pos).sub(at).normalize(); }
+      w.enter(at, look);
+    }
     this.locals.meet(on);
     // Through the door in the dark: a street full of people is a lot to meet in one frame, and this way nobody sees them arrive.
     if (on.body && this.locals.city) { this.fade = 0; this.patience = 1.5; this.settled = 0; }

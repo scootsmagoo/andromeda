@@ -58,7 +58,7 @@ export class PortKit {
   /** A window in a wall nobody goes behind, on the face z of a house. */
   window(u: number, y: number, z: number, w: number, h: number, o: { shut?: Rgb; frame?: Rgb; arch?: boolean } = {}) {
     const { k, rng } = this; k.mat(o.frame ?? CHALK, K.metal, 1).box(u, y - 0.06, z, w + 0.16, h + 0.14, 0.09); k.mat([0.02, 0.022, 0.028], K.glass).quad([u - w / 2, y, z + 0.05], [u + w / 2, y, z + 0.05], [u + w / 2, y + h, z + 0.05], [u - w / 2, y + h, z + 0.05]);
-    const q = rng.next(), lit = q < 0.5 ? this.eve : q < 0.62 ? this.late : null; if (lit) { const c = this.L.light, v = rng.range(0.55, 1.2); lit.glow([c[0], c[1] * rng.range(0.88, 1.05), c[2] * rng.range(0.75, 1.15)], v).quad([u - w / 2, y, z + 0.062], [u + w / 2, y, z + 0.062], [u + w / 2, y + h, z + 0.062], [u - w / 2, y + h, z + 0.062]); }
+    const q = rng.next(), lit = q < 0.56 ? this.eve : q < 0.7 ? this.late : null; if (lit) { const c = this.L.light, v = rng.range(0.55, 1.2); lit.glow([c[0], c[1] * rng.range(0.88, 1.05), c[2] * rng.range(0.75, 1.15)], v).quad([u - w / 2, y, z + 0.062], [u + w / 2, y, z + 0.062], [u + w / 2, y + h, z + 0.062], [u - w / 2, y + h, z + 0.062]); }
     k.mat(o.frame ?? CHALK, K.metal, 1); k.box(u, y, z + 0.07, 0.05, h, 0.04); k.box(u, y + h * 0.56, z + 0.07, w, 0.045, 0.04);
     if (o.shut) { k.mat(o.shut, M.board, rng.int(0, 9)); for (const e of [-1, 1]) k.box(u + e * (w * 0.76 + 0.06), y - 0.03, z + 0.04, w * 0.5, h + 0.06, 0.05); } k.mat(this.L.stone, K.leaf).box(u, y - 0.14, z + 0.06, w + 0.24, 0.09, 0.2, 0.02);
   }
@@ -122,7 +122,7 @@ export class PortKit {
         const to = Math.min(k.nv, from + 2600), P = k.pos; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = from; i < to; i++) { const x = P[i * 3]!, z = P[i * 3 + 2]!; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
         const near = this.lamps.filter((l) => l.x + l.r > x0 && l.x - l.r < x1 && l.z + l.r > z0 && l.z - l.r < z1);
         k.bake((x, y, z, nx, ny, nz, o) => {
-          const room = inside(x + nx * 0.02, y, z + nz * 0.02, 0.04); let r = 0.012, g = 0.0108, b = 0.0102; const gain = room >= 0 ? 2.7 : 1; if (room >= 0) { r = 0.075; g = 0.056; b = 0.038; }
+          const room = inside(x + nx * 0.02, y, z + nz * 0.02, 0.04); /* Out of doors a lamp has the whole front to itself, and the sky gives a little back. */ let r = 0.03, g = 0.027, b = 0.026; const gain = room >= 0 ? 2.7 : 1.9; if (room >= 0) { r = 0.075; g = 0.056; b = 0.038; }
           for (const l of near) { if ((l.in ?? -1) !== room) continue; const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.r * l.r) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, e = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.85 + 0.15) * l.p * gain * f * f) / (1 + d2 * 0.2); r += e * l.c[0]; g += e * l.c[1]; b += e * l.c[2]; }
           o[0] = r; o[1] = g; o[2] = b;
         }, from, to);

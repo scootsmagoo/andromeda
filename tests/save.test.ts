@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadSave, mendKin, mendLaw, storeSave } from '../src/game/save';
+import { keeping, loadSave, mendKin, mendLaw, storeSave } from '../src/game/save';
 import { freshPurse } from '../src/game/dealings';
 import { freshLaw } from '../src/game/law';
 import { freshKin } from '../src/universe/enclave-life';
@@ -24,4 +24,6 @@ describe('saves', () => {
     for (const bad of [null, 0, 'x', [], {}, { mind: null }, { boosts: { nosuch: 9 } }, { mind: { veshi: null }, plots: { a: null, b: {} }, said: { veshi: null }, last: 4 }]) { put({ kin: bad }); loadSave(); expect(mendKin(bad)).toEqual(freshKin()); }
     expect(mendLaw({ warrants: { a: { owed: 1 } } }).warrants.a).toEqual({ name: 'this town', owed: 1, fine: 0, what: {}, at: 0 });
   });
+  it('puts a save it cannot read aside instead of writing over it', () => { box.clear(); box.set('andromeda.save', '{"v":1,"purse":{"cred'); const s = loadSave(); expect(s.purse.credits).toBeGreaterThanOrEqual(0); storeSave(s); expect(box.get('andromeda.save.unread')).toBe('{"v":1,"purse":{"cred'); });
+  it('survives a browser with no room, and says so once', () => { const s = loadSave(), L = globalThis.localStorage, put = L.setItem, heard: string[] = []; keeping.lost = (t) => heard.push(t); L.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; storeSave(s); storeSave(s); L.setItem = put; expect(heard.length).toBe(1); storeSave(s); expect(keeping.ok).toBe(true); keeping.lost = null; });
 });

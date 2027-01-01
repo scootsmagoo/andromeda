@@ -8,7 +8,13 @@ export const STANDINGS = [[0, 'Stranger'], [8, 'Visitor'], [25, 'Regular'], [50,
 export const standing = (n: number) => [...STANDINGS].reverse().find(([k]) => n >= k)![1];
 /** By world (star address/planet id), then by stead id. */
 export type RegardBag = Record<string, Record<string, number>>;
-export const regards = (c: Ctx) => c.bag<RegardBag>('regard', () => ({}));
+const sound = new WeakSet<object>();
+export const regards = (c: Ctx) => {
+  const t = c.bag<RegardBag>('regard', () => ({})); if (sound.has(t)) return t; sound.add(t);
+  // Out of a save in any state: what is not a number was never thought.
+  for (const [k, w] of Object.entries(t) as [string, unknown][]) { if (typeof w !== 'object' || w === null || Array.isArray(w)) { delete t[k]; continue; } const q = w as Record<string, unknown>; for (const id in q) { const n = q[id]; if (typeof n !== 'number' || !Number.isFinite(n)) delete q[id]; else q[id] = Math.max(0, Math.min(100, n)); } }
+  return t;
+};
 export const worldKey = (c: Pick<Ctx, 'star'>, b: PlanetBody) => `${c.star}/${b.def.id}`;
 export interface Regard { readonly n: number; readonly word: string; /** They think better of the player, or worse. Says so only when the word for it changes. */ add(n: number): void }
 export function regardOf(c: Ctx, s: Stead, b: PlanetBody): Regard {

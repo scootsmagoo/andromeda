@@ -112,6 +112,8 @@ export const YEAR = 7200;
 export const CUT = 0.07, BEST = 0.045;
 const SPELL = 1700, TROUBLE = 2700, SPAN = 3900, PAYDAY = 600;
 const faded = (g: readonly [number, number] | undefined, clock: number, half = HALF) => (g ? g[0] * Math.pow(0.5, Math.max(0, clock - g[1]) / half) : 0);
+/** Without what has been forgotten since: a price nobody would notice any more. */
+export function settled(L: Ledger, clock: number): Ledger { for (const k in L.glut) if (Math.abs(faded(L.glut[k], clock)) < 0.4) delete L.glut[k]; return L; }
 export const GUILD = [{ at: 0, name: 'Hand', perk: 'You can carry 4 more on your back' }, { at: 50, name: 'Carrier', perk: 'You can hire drovers to run a route for you' }, { at: 180, name: 'Factor', perk: 'Better prices everywhere, and a second and third route' }, { at: 480, name: 'Keeper of the Scales', perk: 'The best prices there are, and up to five routes' }] as const;
 /** -1 is not a member. */
 export const rankIn = (L: Ledger) => (L.guild < 0 ? -1 : GUILD.reduce((r, g, i) => (L.guild >= g.at ? i : r), 0));

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng, hash32 } from '../../core/rng';
 import type { PlanetBody } from '../../render/planet';
 import { Seat } from '../../render/seat';
-import { Economy, GRIP, GUILD, LOOSE, edgeOf, feastIn, freshLedger, isHome, maxRoutes, mendLedger, rankIn, seasonAt, type Home, type Ledger, type Now, type Turn, type Ware } from '../../universe/economy';
+import { Economy, GRIP, GUILD, LOOSE, edgeOf, feastIn, freshLedger, isHome, maxRoutes, mendLedger, rankIn, seasonAt, settled, type Home, type Ledger, type Now, type Turn, type Ware } from '../../universe/economy';
 import { pairs, survey, type Ground, type Track } from '../../universe/economy-routes';
 import { properName } from '../../universe/names';
 import { HOMES, type Stead } from '../../universe/steads';
@@ -59,11 +59,13 @@ export function tracksOf(b: PlanetBody): Tracks | null { let t = tracks.get(b); 
 // ---- What is saved
 
 interface TradeBag { worlds: Record<string, Ledger>; load: Partial<Record<Bin, Load>> }
+/** A world only passed through need not be remembered, or it pushes out one where the player owns something. */
+const NOTHING = JSON.stringify(freshLedger());
 const sound = new WeakSet<object>();
 function bagOf(c: Ctx): TradeBag {
   const t = c.bag<TradeBag>('trade', () => ({ worlds: {}, load: {} })); if (sound.has(t)) return t;
   const w = t.worlds as unknown, l = t.load as unknown, good = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-  t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).slice(-40).map(([k, v]) => [k, mendLedger(v)])); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
+  t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).map(([k, v]) => [k, settled(mendLedger(v), c.deals.p.clock)] as const).filter(([, v]) => JSON.stringify(v) !== NOTHING).slice(-60)); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
 }
 export function ledgerOf(c: Ctx, b: PlanetBody): Ledger { const t = bagOf(c), k = worldKey(c, b); return (t.worlds[k] ??= freshLedger()); }
 /** Sleeps so many seconds of the road away. Time goes by for prices and for everybody’s timetable, but shares and hired hands are not paid for it, or a nap would be the best trade there is. */
@@ -153,8 +155,8 @@ export class Trade {
   }
   sell(w: Ware, n: number) {
     n = Math.min(n, this.have(w)); if (n < 1) return; const level = this.E.level(this.h, w, this.now, this.L), got = this.bid(w, n), had = this.take(this.key(w), n), gain = got - had.paid; this.c.deals.earn(got); this.E.move(this.h, w.id, n, this.now, this.L); this.c.audio.coin();
-    this.L.sales++; this.L.profit += gain; if (this.L.guild >= 0) this.earnGuild(Math.max(0, gain) / 45 + 0.2); this.tell({ title: `Sold ${n} ${w.name.toLowerCase()} for ${got} cr`, sub: gain >= 0 ? `${Math.round(gain)} cr profit` : `${Math.round(-gain)} cr loss` });
-    if (this.L.corner[w.id] !== undefined) this.please(-0.15 * n); else if (level > 1.12) this.please(Math.min(2.5, (got / 420) * level)); this.bring(w, n, false); this.wager(w, n); this.grasp(w); this.beat(w); this.c.keep();
+    this.L.sales++; this.L.profit += gain; if (this.L.guild >= 0 && gain > 0) this.earnGuild(gain / 45 + 0.2); this.tell({ title: `Sold ${n} ${w.name.toLowerCase()} for ${got} cr`, sub: gain >= 0 ? `${Math.round(gain)} cr profit` : `${Math.round(-gain)} cr loss` });
+    if (this.L.corner[w.id] !== undefined) this.please(-0.15 * n); else if (level > 1.12 && gain > 0) this.please(Math.min(2.5, (got / 420) * level)); this.bring(w, n, false); this.wager(w, n); this.grasp(w); this.beat(w); this.c.keep();
   }
   /** For nothing. */
   give(w: Ware, n: number) { n = Math.min(n, this.have(w)); if (n < 1) return; this.take(this.key(w), n); this.E.move(this.h, w.id, n, this.now, this.L); this.c.audio.chime(72, 1, 1.4); this.please(Math.min(9, n * 0.55)); if (this.L.guild >= 0) this.earnGuild(n * 0.3); this.tell({ title: `You gave them ${n} ${w.name.toLowerCase()}`, sub: this.E.culture.thanks }); this.bring(w, n, true); this.wager(w, n); this.grasp(w); this.c.keep(); }

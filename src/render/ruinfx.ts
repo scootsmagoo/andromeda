@@ -95,7 +95,7 @@ export class Rays {
     }
     this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0;
     if (this.n) this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = this.k.needsUpdate = true;
-    this.mesh.material.uniforms.uTime!.value = time;
+    this.mesh.material.uniforms.uTime!.value = time % 3600;
   }
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

@@ -103,7 +103,7 @@ export class Deep implements Wonder {
     const m = c.world.pipe.mute; if (this.alt < -4e3) m.add('shafts'); else m.delete('shafts');
     if (!this.ready) return; const near = this.alt < 70e3; this.solid.visible = this.light.visible = near; if (!near) { this.gauge.set(false, 0, 0, 0, '', '', 0); this.voice.air(0, 300, 0, 0); return; }
     this.plunge(dt);
-    const t = c.time, me = this.me; S.local(c.world.camPos, cam); const sh = this.shared; sh.uTime!.value = t; (sh.uEyeAt!.value as V3).copy(me); (sh.uTorch!.value as V3).copy(this.nose); sh.uLamps!.value = smoothstep(-34e3, -42e3, this.alt);
+    const t = c.time, me = this.me; S.local(c.world.camPos, cam); const sh = this.shared; sh.uTime!.value = t % 3600; (sh.uEyeAt!.value as V3).copy(me); (sh.uTorch!.value as V3).copy(this.nose); sh.uLamps!.value = smoothstep(-34e3, -42e3, this.alt);
     // Where the jet is from here.
     { const dx = me.x - JET.x, r = Math.hypot(dx, me.z), d = Math.hypot(r - JET.r, this.alt - JET.y); this.pipe = d < 5000 ? d : null; this.round = Math.atan2(me.z, -dx); if (this.round < -0.2) this.round += Math.PI * 2; }
     this.weather.read.at(this.alt); this.haze.value = this.weather.read.haze * 0.55 + 2e-6;

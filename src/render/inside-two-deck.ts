@@ -205,7 +205,7 @@ export class HallDeck extends RoomDeck {
   override update(dt: number, time: number, cam: THREE.Vector3) {
     if (this.work) { const t = performance.now(); let done = false; do done = !!this.work.next().done; while (!done && performance.now() - t < 11); spent(performance.now() - t); if (done) { this.work = null; this.built = true; } }
     super.update(dt, time, cam); if (!this.built) return;
-    this.u.uTime!.value = time; this.lights.pick(dt, cam); this.onFrame?.(dt, time);
+    this.u.uTime!.value = time % 3600; this.lights.pick(dt, cam); this.onFrame?.(dt, time);
   }
   override dispose() { this.work = null; this.world.self.uLampN.value = 0; for (const b of this.bin) b.dispose(); this.bin.length = 0; super.dispose(); }
 }

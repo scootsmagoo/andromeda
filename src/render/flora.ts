@@ -518,7 +518,7 @@ export class FloraKit {
   get stuff() { return (this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season })); }
 
   update(time: number) {
-    this.time.value = time;
+    this.time.value = time % 3600;
     // A kind at a time, before anything of it has to be planted.
     while (this.todo.length) { const id = this.todo.pop()!; if (this.geo.has(id)) continue; this.grow(id); break; }
   }

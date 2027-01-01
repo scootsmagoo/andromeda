@@ -41,7 +41,7 @@ interface Streak { a: V3; d: V3; len: number; t: number; for: number; k: number;
 
 export class Skies implements Layer {
   readonly forecast: Forecast; readonly voice: Voice; readonly sky: WeatherSky; readonly fall: WeatherFall; private c: Ctx; private gone = false;
-  /** Whole days between this session's clock, which starts at nothing, and everybody's. */ private off = 0;
+ 
   private list: Event[] = []; private asked = 0; private from = V(); private look = 0; /** What it is like where the player is. */ air: Air; /** The worst thing on its way or here. */ danger: Visit | null = null; /** Where the wind goes, planet axes, a unit. */ readonly to = V(1, 0, 0);
   /** Set by scripts: weather made to order. */ private staged: Event[] = [];
   private slots: { e: Event | null; k: number }[] = [{ e: null, k: 0 }, { e: null, k: 0 }]; private low: Event | null = null; private lowK = 0; private lowTop = 0; private pits = 0;
@@ -53,12 +53,12 @@ export class Skies implements Layer {
   private ghost: { at: V3; wide: number; left: boolean } | null = null; private nextGhost = 8; private calls = 0; private callT = 0; private answer = 0; private pulseT = 0; private asking = 20; private glad = 0;
   private post: WeatherPost | null = null; private postOf: Stead | null = null; private postT = 0; private riding = 0; private was = V(); private go = V();
   constructor(readonly body: PlanetBody, c: Ctx) {
-    this.c = c; const d = body.def; if (!/[?&]manual\b/.test(location.search)) this.off = Math.round(Date.now() / 1000 / d.day) * d.day % (d.day * 4096);
+    this.c = c; const d = body.def;
     this.forecast = new Forecast(d, c.deals.p.clock - this.now); this.voice = new Voice(c.audio); this.sky = new WeatherSky(c.world, body); this.fall = new WeatherFall(c.world, body); this.air = this.forecast.at([], { x: 0, y: 1, z: 0 }, 0, 0);
     this.base = { sun: body.sunE.clone(), sky: body.view.skyAmb.clone(), star: body.view.starAmb.clone(), wave: body.view.wave, cloud: body.view.cloud }; const hue = (hash32(d.seed, 0xa0) % 100) / 100; if (d.type === 'exotic') { this.sky.low.setRGB(0.3, 0.5 + 0.5 * hue, 1); this.sky.tall.setRGB(1, 0.25, 0.7 * hue + 0.3); } else if (d.type === 'toxic') { this.sky.low.setRGB(0.7, 1, 0.15); this.sky.tall.setRGB(1, 0.5, 0.1); } else if (hue > 0.6) this.sky.tall.setRGB(1, 0.15, 0.3);
   }
   /** Seconds on the clock the sky goes by. */
-  get now() { return this.c.time + this.off; }
+  get now() { return this.c.time; }
   get bag(): WxBag { const g = this.c.bag<WxBag>('weather', fresh); if (!Array.isArray(g.seen)) g.seen = []; if (!Array.isArray(g.told)) g.told = []; if (!Number.isFinite(g.lights)) g.lights = 0; return g; }
   private saw(id: WeatherId) { const g = this.bag; if (g.seen.includes(id)) return false; g.seen.push(id); this.c.keep(); return true; }
   private tell(key: string, title: string, sub: string) { const g = this.bag; if (g.told.includes(key)) return; g.told.push(key); this.c.keep(); this.c.say(title, sub); }

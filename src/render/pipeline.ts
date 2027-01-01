@@ -379,7 +379,7 @@ export class Pipeline {
     f.uWarm!.value = graded ? this.finish.warm : 0;
     f.uShaft!.value = shaft;
     f.uShafts!.value = this.quarter.texture;
-    f.uTime!.value = time;
+    f.uTime!.value = time % 3600;
     f.uFade!.value = this.fade;
     f.uWarp!.value = this.warp;
     f.uFlash!.value = this.flash;

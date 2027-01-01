@@ -271,7 +271,7 @@ export class PlanetBody {
       (u.uSunW!.value as THREE.Vector3).copy(this.sunDir);
       (u.uSunE!.value as THREE.Color).copy(this.sunE);
       (u.uPole!.value as THREE.Vector3).copy(this.axis);
-      u.uTime!.value = time;
+      u.uTime!.value = time % 36_000;
     }
     if (this.ring) {
       const u = (this.ring.material as THREE.ShaderMaterial).uniforms;

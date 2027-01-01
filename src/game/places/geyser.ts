@@ -116,7 +116,7 @@ export class Geysers implements Place {
   blocked(p: V3) { return p.length() - this.body.def.radius < this.floor(p) - 0.04; }
   collide(p: V3, r: number) { const l = this.seat.local(p, V()), y = l.y; if (l.lengthSq() > 2500) return; const x = l.x, z = l.z; this.box.collide(l, r); if (l.x !== x || l.z !== z) this.seat.global(l.x, y, l.z, p); }
   update(dt: number, c: Ctx) {
-    const t = this.u.uTime.value = c.time, s = this.seat, me = s.local(c.near, V()), near = 1 / (1 + Math.max(0, me.length() - 10) / 40);
+    const t = this.u.uTime.value = c.time % 36_000, s = this.seat, me = s.local(c.near, V()), near = 1 / (1 + Math.max(0, me.length() - 10) / 40);
     this.box.update(dt, c);
     for (const l of this.lamps) if (!this.body.lamps.includes(l)) this.body.lamps.push(l);
     if (!c.room && me.length() < 30 && c.feet) c.found(this.site, 'Hot ground, going off like clockwork');

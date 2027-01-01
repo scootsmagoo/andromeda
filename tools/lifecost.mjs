@@ -34,5 +34,8 @@ export default async (page, shot, base, args) => {
     const top = (s) => s.sort((a, b) => b[0] - a[0]).slice(0, 8).map((q) => q.join('@')).join(' ');
     return { first: top(first), arriving, longest: top(during), grown: g1.join(' '), walking, longest2: top(steps), grown2: window.grown.join(' '), all, seen, drawn, tris: tris | 0 };
   }, { settle: +(process.env.SETTLE ?? 20), secs: +(process.env.SECS ?? 6) }), null, 1));
+  // PICS=5: the nearest of so many kinds, from close by, and then whatever is there the moment one turns round.
+  for (let i = 0; i < +(process.env.PICS ?? 0); i++) { const n = await go(`look ${i}`, async (i) => { delete G.world.draw; G.input.fake('KeyW', false); if (G.mode !== 'foot') return G.mode; const all = L.everyone.filter((s) => s.herds?.some((h) => h.list.some((w) => w.seen))).map((s) => { let b = null; for (const h of s.herds) for (const w of h.list) if (w.seen && (!b || w.d < b.w.d)) b = { s, h, w }; return b; }).sort((a, b) => a.w.d - b.w.d), q = all[i]; if (!q) return 'nobody'; const up = q.w.p.clone().normalize(), off = q.h.e.clone().multiplyScalar(6 + 5 * q.w.s); stand(q.w.p.clone().add(off), off.clone().negate()); face(q.w.p.clone().addScaledVector(up, q.w.s * 0.5)); await run(2.5); face(q.w.p.clone().addScaledVector(up, q.w.s * 0.5)); await see(); return [q.s.name, q.s.kin?.id, +q.w.d.toFixed(1), q.s.drawn]; }, i); await shot(`near${i}`); }
+  if (process.env.PICS) { await go('round', async () => { G.walker.fwd.negate(); await see(); }); await shot('round'); }
   done();
 };

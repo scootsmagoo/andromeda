@@ -58,6 +58,10 @@ vec3 sunThrough(float h, float mu) {
 const CLOUD_FIELD = /* glsl */ `
 uniform highp sampler3D uVol;
 uniform float uCover, uCBase, uCThick, uCSeed;
+// Fronts on their way over: middle and radius, planet axes; how much cloud, how dark, how soft an edge. And a flash inside them.
+uniform vec4 uFront[2], uFrontK[2], uBolt;
+float frontAt(vec3 n, int i, float ragged) { return uFrontK[i].x > 0.0 || uFrontK[i].y > 0.0 ? 1.0 - smoothstep(1.0 - uFrontK[i].z, 1.0, length(n - uFront[i].xyz) / max(uFront[i].w, 1e-6) + ragged) : 0.0; }
+float gloomAt(vec3 n) { return max(frontAt(n, 0, 0.0) * uFrontK[0].y, frontAt(n, 1, 0.0) * uFrontK[1].y); }
 // Where weather is: big systems, swirled, addressed by direction so they never tile.
 float weather(vec3 n) {
   vec3 w = textureLod(uVol, n * 0.55 + uCSeed, 0.0).rgb - 0.5;
@@ -66,7 +70,9 @@ float weather(vec3 n) {
   float b = textureLod(uVol, q * 3.7 + uCSeed, 0.0).b;
   float c = textureLod(uVol, q * 11.3 - uCSeed, 0.0).r;
   float v = a * 0.52 + b * 0.3 + c * 0.24;
-  return smoothstep(1.0 - uCover - 0.1, 1.0 - uCover + 0.2, v);
+  float w0 = smoothstep(1.0 - uCover - 0.1, 1.0 - uCover + 0.2, v);
+  if (uFrontK[0].x + uFrontK[1].x > 0.0) { float rag = (b - 0.5) * 0.45 + (c - 0.5) * 0.35; w0 = max(w0, max(frontAt(n, 0, rag) * uFrontK[0].x, frontAt(n, 1, rag) * uFrontK[1].x)); }
+  return w0;
 }
 `;
 
@@ -383,6 +389,10 @@ void main() {
     vec3 E = uSunE * sunThrough(uCBase + uCThick * 0.6, ms);
     vec3 sky = uSkyAmbW * smoothstep(-0.2, 0.3, ms) + uStarAmbW * 1.5;
     vec3 c = uCloudCol * (E * cl.r * 0.5 + (sky * 0.36 + E * 0.05) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
+    if (uFrontK[0].y + uFrontK[1].y + uBolt.w > 0.0) {
+      vec3 cn = normalize(uToLocal * p); float gl = gloomAt(cn); c *= mix(vec3(1.0), vec3(0.3, 0.33, 0.38), gl);
+      if (uBolt.w > 0.0) { float bd = length(cn - uBolt.xyz) * uR / 5200.0; c += vec3(0.72, 0.78, 1.0) * uBolt.w * exp(-bd * bd) * (0.35 + 0.65 * cl.g / max(cl.a, 1e-3)); }
+    }
     outc = mix(outc, c * a.Tc + a.Lc, cl.a);
   }
   // Break up banding in dark gradients.

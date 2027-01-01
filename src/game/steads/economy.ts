@@ -151,10 +151,8 @@ export class Trade {
   most(w: Ware) { let n = Math.min(this.stock(w), this.room); while (n > 0 && this.ask(w, n) > this.purse) n--; return Math.max(0, n); }
   whyNotBuy(w: Ware): string | null { return this.stock(w) < 1 ? 'They have none left' : this.room < 1 ? 'You cannot carry any more' : this.ask(w) > this.purse ? 'You cannot afford it' : null; }
   buy(w: Ware, n: number) {
-    n = Math.min(n, this.most(w)); if (n < 1) return this.tell({ title: this.whyNotBuy(w) ?? 'Nothing was bought', bad: true }); const cost = this.ask(w, n); this.c.deals.earn(-cost); this.stow(this.key(w), n, { name: w.name, base: w.base, from: this.b.def.name }, cost); this.E.move(this.h, w.id, -n, this.now, this.L); this.c.audio.coin(); this.tell({ title: `Bought ${n} ${w.name.toLowerCase()} for ${cost} cr` }); this.back(w, n); this.grasp(w); this.c.keep();
+    n = Math.min(n, this.most(w)); if (n < 1) return this.tell({ title: this.whyNotBuy(w) ?? 'Nothing was bought', bad: true }); const cost = this.ask(w, n); this.c.deals.earn(-cost); this.stow(this.key(w), n, { name: w.name, base: w.base, from: this.b.def.name }, cost); this.E.move(this.h, w.id, -n, this.now, this.L); this.c.audio.coin(); this.tell({ title: `Bought ${n} ${w.name.toLowerCase()} for ${cost} cr` }); this.grasp(w); this.c.keep();
   }
-  /** What is carried off again was not brought: or one sack, sold and bought back ten times over, would win a wager and end a famine. */
-  private back(w: Ware, n: number) { const q = this.L.rival.bet, t = this.crisis; if (q && q.home === this.h.id && q.ware === w.id) q.got = Math.max(0, q.got - n); if (t?.cls?.includes(w.cls)) { const got = this.L.relief[t.id] ?? 0; if (got && got < t.want!) this.L.relief[t.id] = Math.max(0, got - n); } }
   sell(w: Ware, n: number) {
     n = Math.min(n, this.have(w)); if (n < 1) return; const level = this.E.level(this.h, w, this.now, this.L), got = this.bid(w, n), had = this.take(this.key(w), n), gain = got - had.paid; this.c.deals.earn(got); this.E.move(this.h, w.id, n, this.now, this.L); this.c.audio.coin();
     this.L.sales++; this.L.profit += gain; if (this.L.guild >= 0 && gain > 0) this.earnGuild(gain / 45 + 0.2); this.tell({ title: `Sold ${n} ${w.name.toLowerCase()} for ${got} cr`, sub: gain >= 0 ? `${Math.round(gain)} cr profit` : `${Math.round(-gain)} cr loss` });

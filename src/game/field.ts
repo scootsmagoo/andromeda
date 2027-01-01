@@ -8,6 +8,7 @@ import { scanReach } from '../universe/bench';
 import { ITEM, rollLoot, type Loot, type Table } from '../universe/items';
 import { GROUP, WORD, progress, type Spot, type SpotKind } from '../universe/finder';
 import { Sites, type Site } from '../universe/sites';
+import type { Stead } from '../universe/steads';
 import type { CitySite } from '../universe/terrain';
 import { tangents } from '../render/life-mesh';
 import type { Life } from '../render/life';
@@ -130,6 +131,8 @@ export interface Ctx {
   /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
+  /** Every village, harbour, moon base and so on of this world, nearest first, or none while that is still being worked out. */ steads(): readonly Stead[];
+  /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void;
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
   loot(site: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot;
 }
@@ -172,7 +175,7 @@ export class Field {
     // The latest last, so that the oldest are the first to be forgotten.
     delete all[k]; all[k] = [...l, what];
     const keys = Object.keys(all);
-    if (keys.length > 600) delete all[keys[0]!];
+    if (keys.length > 1600) delete all[keys[0]!];
     this.on.changed();
   }
   loot(s: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot {

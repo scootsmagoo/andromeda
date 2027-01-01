@@ -50,7 +50,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
   ['cities', 'Cities', 'city', 'Every city in this system, then the nearest in other systems'],
   ['stations', 'Space stations', 'station', 'Every station in this system, then the nearest in other systems'],
   'Things to find',
-  ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
+  ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ homes: 'village', bases: 'moonbase', dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
   ['wild', 'Wild space', 'wild', 'Huge things to fly about in. Finish one to win gear for your ship'],

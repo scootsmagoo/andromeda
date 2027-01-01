@@ -76,6 +76,23 @@ export async function play(page, shot, base) {
       }
       return 'none found';
     };
+    /**
+     * Goes to a stead (src/universe/steads.ts: village, harbour, moonbase...) as a player would, by fast travel, and gets out. `o`: nth, type (planet type), town (true: only worlds with cities), people, sun, back (metres from its middle),
+     * side (radians round it, 0 is its own +Z; a harbour's +Z is the sea, so it starts inland). `window.S` is the stead, `window.P` what was built, `at(x, y, z)` turns its patch metres into planet axes.
+     */
+    window.stead = async (kind, o = {}) => {
+      let n = o.nth ?? 0; const { enrol, STEAD } = await import('/src/universe/steads.ts'), { Country } = await import('/src/universe/outskirts.ts'), { Terrain } = await import('/src/universe/terrain.ts'), { Seat } = await import('/src/render/seat.ts'), { explorable: ex } = await import('/src/universe/sites.ts');
+      for (const { s, sys } of worlds()) for (const [i, d] of sys.planets.entries()) {
+        if ((o.type && d.type !== o.type) || !ex(d) || d.type === 'city' || (o.town && !d.cities.length)) continue;
+        const q = enrol(new Country(new Terrain(d))); let r = q.next(); while (!r.done) r = q.next(); const got = r.value.find((x) => x.kind === kind && (!o.people || x.people === o.people) && !(n-- > 0)); if (!got) continue;
+        if (g.walker) { g.board?.(); await run(0.2); } if (g.world.sys.star.seed !== s.seed) g.arrive(s, i); await run(0.5); const b = w.planets[i]; if (o.sun !== null) hour(b, got.dir, o.sun ?? 0.55);
+        g.travel(`f${i}:${got.id}`, 'appear'); await until(() => g.near?.body === b && (g.mode === 'foot' || g.flight.mode === 'landed'), 40); if (g.talk.isOpen) await tap('Escape'); if (g.mode !== 'foot') { await tap('KeyE'); await until(() => g.mode === 'foot', 12); }
+        const layer = g.field.layers.find((l) => l.up instanceof Map && l.makers); window.S = got; await until(() => layer.up.has(got.id), 20); window.P = layer.up.get(got.id)?.p ?? null; for (let k = 0; k < 400 && P && P.ready === false; k++) await run(0.1); await run(o.wait ?? 1);
+        if (o.back !== null && g.walker) { const S2 = new Seat(b, got.dir, got.h, got.turn), a = (o.side ?? (kind === 'harbour' ? Math.PI : 0)), r2 = o.back ?? STEAD[kind].radius + 20, p = S2.global(Math.sin(a) * r2, 0, Math.cos(a) * r2, new V()), m = S2.global(0, 2, 0, new V()); stand(p, level(m.clone().sub(p), p)); face(m); await run(0.5); }
+        return { stead: got.name, id: got.id, world: b.def.name, type: b.def.type, people: got.people, town: got.town?.name ?? null, built: !!P, ready: P?.ready, mode: g.mode, hour: P?.hour && F(P.hour, 1) };
+      }
+      return 'none found';
+    };
     /** Seat metres of the current site to planet axes. */
     window.at = async (x, y, z) => { const { Seat } = await import('/src/render/seat.ts'); return new Seat(w.nearest, S.dir, S.h, S.turn).global(x, y, z, new V()); };
     g.start?.(true);

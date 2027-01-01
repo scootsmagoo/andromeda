@@ -5,6 +5,7 @@ import { temperOf, type Purpose } from '../universe/character';
 import { leans } from '../universe/citylook';
 import { capitalStars, holdAt, type Faction } from '../universe/civ';
 import { lotKind, nearestLot } from '../universe/countryfind';
+import { enrol, isSteadKind } from '../universe/steads';
 import { nearest, work, type Spot, type SpotKind } from '../universe/finder';
 import { SECTOR, distLy, encodeAddress, getStar, sectorCount } from '../universe/galaxy';
 import { Country } from '../universe/outskirts';
@@ -115,7 +116,7 @@ export class Starbook {
           if (!explorable(p)) continue;
           const T = new Terrain(p), key = (x: Spot) => `f${p.id}:${x.id}`, pass = (x: Spot) => no.has(`${note.address}/${key(x)}`) || self.over(note.address, p.id, x);
           yield;
-          const x: Spot | null = lotKind(q.site) ? yield* nearestLot(new Country(T, new Sites(T, Object.keys(PLACES) as Site['kind'][]), true), up, q.site, pass) : yield* nearest(new Sites(T), up, (k) => k === q.site, pass);
+          const x: Spot | null = isSteadKind(q.site) ? ((yield* enrol(new Country(T, new Sites(T, Object.keys(PLACES) as Site['kind'][]), true))) as Spot[]).find((s) => s.kind === q.site && !pass(s)) ?? null : lotKind(q.site) ? yield* nearestLot(new Country(T, new Sites(T, Object.keys(PLACES) as Site['kind'][]), true), up, q.site, pass) : yield* nearest(new Sites(T), up, (k) => k === q.site, pass);
           if (x) { got.push(hit(key(x), { site: x, planet: p })); break; }
         }
       }

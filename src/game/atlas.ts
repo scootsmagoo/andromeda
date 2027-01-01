@@ -4,7 +4,10 @@ import type { World } from '../render/world';
 import { countrySights, isLot, lotKind, nearestLot, spotOf } from '../universe/countryfind';
 import { nearest, notable, progress, work, type Progress, type Spot, type SpotKind } from '../universe/finder';
 import { Sites, explorable } from '../universe/sites';
+import { isStead, isSteadKind } from '../universe/steads';
 import { countryOf } from './countryside';
+import { rollOf } from './steads/roll';
+import { BUILT } from './steads';
 import { landing, spotKey } from './field';
 import type { Mark } from './flight';
 
@@ -59,7 +62,7 @@ export class Gazetteer {
     return e;
   }
   private *survey(b: PlanetBody): Generator<void, void> {
-    const seed = b.def.seed, list = this.known.get(seed) ?? [...(yield* notable(this.book(b))), ...(yield* countrySights(countryOf(b)))], out: Entry[] = [];
+    const seed = b.def.seed, list = this.known.get(seed) ?? [...(yield* notable(this.book(b))), ...(yield* countrySights(countryOf(b))), ...((yield* rollOf(b).read()).filter((s) => BUILT(s.kind)) as Spot[])], out: Entry[] = [];
     this.known.set(seed, list);
     if (this.known.size > 200) this.known.delete(this.known.keys().next().value!);
     for (const s of list) { yield; out.push(this.entry(b, s)); }
@@ -102,7 +105,7 @@ export class Gazetteer {
   want(key: string): Mark | null {
     const [, id, cell] = /^f(\d+):(.+)$/.exec(key) ?? [], b = id && this.world.planets.find((q) => q.def.id === Number(id));
     if (!b || !b.terrain || !cell) return null;
-    const lot = isLot(cell) ? countryOf(b).finish().byId(cell) : null, s = this.all.get(key)?.site ?? (isLot(cell) ? lot && spotOf(lot) : this.book(b).byId(cell));
+    const home = isStead(cell) ? (rollOf(b).finish().find((q) => q.id === cell) as Spot | undefined) ?? null : null, lot = isLot(cell) ? countryOf(b).finish().byId(cell) : null, s = this.all.get(key)?.site ?? home ?? (isStead(cell) ? null : isLot(cell) ? lot && spotOf(lot) : this.book(b).byId(cell));
     if (!s) return null;
     if (!this.picked.includes(key)) this.picked = [...this.picked, key].slice(-PICKED);
     return this.entry(b, s).mark;
@@ -112,7 +115,7 @@ export class Gazetteer {
     const list = this.world.planets.filter((b) => b.terrain && explorable(b.def) && (on === null || b.def.id === on)).sort((a, b) => this.far(a) - this.far(b)), self = this;
     this.asked = { gen: (function* (): Generator<void, void> {
       for (const body of list) {
-        const key = (s: Spot) => spotKey(body.def.id, s.id), from = body.toLocal(self.where(), V()).normalize(), no = (s: Spot) => skip({ key: key(s), site: s, body }), site = lotKind(kind) ? yield* nearestLot(countryOf(body), from, kind, no) : yield* nearest(self.book(body), from, (k) => k === kind, no);
+        const key = (s: Spot) => spotKey(body.def.id, s.id), from = body.toLocal(self.where(), V()).normalize(), no = (s: Spot) => skip({ key: key(s), site: s, body }), site = isSteadKind(kind) ? ([...(yield* rollOf(body).read())] as Spot[]).filter((s) => s.kind === kind && !no(s)).sort((x, y) => x.dir.distanceToSquared(from) - y.dir.distanceToSquared(from))[0] ?? null : lotKind(kind) ? yield* nearestLot(countryOf(body), from, kind, no) : yield* nearest(self.book(body), from, (k) => k === kind, no);
         if (!site) continue;
         yield;
         self.want(key(site));

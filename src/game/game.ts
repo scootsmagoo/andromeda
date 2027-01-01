@@ -13,6 +13,7 @@ import { GiftHud } from '../ui/strange';
 import { MADE, WILD, Wilds, isWild, wildStars, type WildBase, type WildId } from './wilds';
 import { wildsay } from './wilds/word';
 import { commonAt } from '../universe/wilds';
+import { rollOf } from './steads/roll';
 import { Nowhere } from './radio-nowhere';
 import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
@@ -407,6 +408,8 @@ export class Game {
       party: (at) => this.cabin.allies(at), has: (s, w) => this.field.has(s, w), done: (s, w) => this.field.done(s, w),
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
+      steads: () => (this.near ? rollOf(this.near.body).near(this.outdoors.near) : []),
+      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save),
     };
     this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
       walker: () => (this.mode === 'foot' && !this.strange.inside && !this.cars.at && !this.mount ? this.walker : null), force: (t, l) => this.hud.setForce(t, l), pay: (n) => { this.deals.earn(-n); storeSave(this.save); },

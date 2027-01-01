@@ -286,6 +286,7 @@ export function pristine(star: StarRef): SystemDef {
   if (star.kind === 'neutron') notes.unshift('Pulsar');
   const starRadius = star.sx === 0 && star.sy === 0 && star.sz === 0 && star.n === 0 ? 1.6e8 : STAR_RADIUS[star.kind] * lerp(0.85, 1.2, rng.next());
   const civ = settle(star, planets, starRadius);
+  for (const p of planets) p.folk = civ.faction?.id ?? null;
   if (planets.some((p) => p.type === 'city')) notes.unshift('City world');
   if (civ.capital) notes.unshift(`Capital of ${civ.faction!.name.replace(/^The /, 'the ')}`);
   return { star, starRadius, planets, notes: [...new Set(notes)], civ };

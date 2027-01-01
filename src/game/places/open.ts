@@ -28,7 +28,7 @@ export interface Fire { x: number; y: number; z: number; /** Flame, about a metr
 export interface Soul {
   pos: V3; face: V3; seed: number; cast: number; cloth: Rgb; trim: Rgb; scale?: number;
   pose: 'stand' | 'sit' | 'chair' | 'kneel' | 'wave' | 'lie' | 'work'; speed: number; hp: number; gone?: boolean;
-  /** Where they are walking to, and what happens when they get there. */ goal?: V3 | null; there?: () => void;
+  /** Where they are walking to, and what happens when they get there. */ goal?: V3 | null; there?: () => void; /** Metres a second when going there. */ pace?: number;
   /** Turns to look at whoever is about. */ curious?: boolean;
   onHurt?(b: Blow): void; t?: number;
 }
@@ -206,21 +206,22 @@ export abstract class OpenPlace implements Place {
     this.souls.push(q);
     return q;
   }
+  /** How many of them are drawn at once, the nearest first. Set before anybody is added. */ protected most = 6; private byNear = (p: Soul, q: Soul) => p.pos.distanceToSquared(this.me) - q.pos.distanceToSquared(this.me);
   private people(dt: number) {
     const list = this.souls.filter((s) => !s.gone);
     if (!list.length) { if (this.crowd && this.walkers) { this.walkers.count = 0; this.crowd.update(dt, this.t, this.walkers, this.me); } return; }
     if (this.far > 260) return;
-    const max = 6;
+    const max = this.most;
     if (!this.crowd) {
       this.crowd = new Crowd(this.c.world, this.body.lit, this.group, max); this.bin.push(this.crowd);
       this.walkers = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), act: new Float32Array(max * ACT), tumble: new Float32Array(max * 5) };
     }
     const w = this.walkers!, eye = this.me;
-    w.count = Math.min(max, list.length);
+    if (list.length > max) list.sort(this.byNear); w.count = Math.min(max, list.length);
     list.slice(0, max).forEach((s, i) => {
       s.t = (s.t ?? 0) + dt; s.speed = 0;
       if (s.goal) {
-        a.copy(s.goal).sub(s.pos).setY(0); const d = a.length(), v = 1.5;
+        a.copy(s.goal).sub(s.pos).setY(0); const d = a.length(), v = s.pace ?? 1.5;
         if (d < 0.35) { s.goal = null; s.there?.(); } else { a.divideScalar(d); s.face.lerp(a, damp(6, dt)).normalize(); s.speed = v; s.pos.addScaledVector(a, Math.min(d, v * dt)); const to = this.S.shove(s.pos.x, s.pos.y + 0.1, s.pos.z, 0.3); if (to) { s.pos.x = to[0]; s.pos.z = to[1]; } s.pos.y = Math.max(this.ground(s.pos.x, s.pos.z), this.S.floor(s.pos.x, s.pos.y + 0.3, s.pos.z)); }
       } else if (s.curious && s.hp > 0 && this.c.feet) { a.copy(eye).sub(s.pos).setY(0); if (a.length() < 9 && a.length() > 0.4) s.face.lerp(a.normalize(), damp(2.5, dt)).normalize(); }
       s.pos.toArray(w.pos, i * 3); s.face.toArray(w.dir, i * 3); UP.toArray(w.up, i * 3);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DANGER, GROUP, SITE_GROUPS, SPOT_KINDS, WORD, danger, kindsIn, nearest, notable, progress, spread, sum, work } from '../src/universe/finder';
+import { STEAD_KINDS } from '../src/universe/steads';
 import { starsNear } from '../src/universe/galaxy';
 import { SITE_KINDS, Sites, explorable } from '../src/universe/sites';
 import { generateSystem } from '../src/universe/system';
@@ -60,7 +61,7 @@ describe('finding places without having been there', () => {
 });
 describe('what places are called', () => {
   it('covers every kind once, with a group, something to do and something to gain', () => {
-    expect(Object.keys(WORD).sort()).toEqual([...SITE_KINDS, ...WONDERS, 'stop', 'hamlet'].sort());
+    expect(Object.keys(WORD).sort()).toEqual([...SITE_KINDS, ...WONDERS, ...STEAD_KINDS, 'stop', 'hamlet'].sort());
     expect(SITE_GROUPS.flatMap(kindsIn).sort()).toEqual([...SPOT_KINDS].sort());
     for (const [k, w] of Object.entries(WORD)) { expect(GROUP[w.group]).toBeTruthy(); /* nobody is ever done with a way station */ if (k !== 'stop') expect(w.over.length).toBeGreaterThan(0); expect(`${w.what}${w.todo}${w.gain}`).not.toMatch(/tier|\u2014/i); }
   });

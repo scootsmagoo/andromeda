@@ -78,6 +78,8 @@ export interface PlanetDef {
   creatures: number;
   /** Settlements. Empty on a `city` world, where the whole surface is one. */
   cities: CityPlan[];
+  /** Whose space it is in, by faction, or null: who lives there when nobody has built a town. Not who has won it since. */
+  folk?: number | null;
   weather: 'none' | 'snow' | 'dust' | 'spores' | 'ember' | 'pollen';
   /** Tones for banded giants. */
   bands: Rgb[];

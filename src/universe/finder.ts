@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
 import type { WonderKind } from './outskirts';
+import type { SteadKind } from './steads';
 import { SITE_CELL, SITE_KINDS, explorable, type Site, type SiteKind, type Sites } from './sites';
 
 /**
@@ -9,10 +10,10 @@ import { SITE_CELL, SITE_KINDS, explorable, type Site, type SiteKind, type Sites
  */
 
 /** Everything one can look for: sites, and those of the places out in the country (outskirts.ts) that are worth going to on purpose. */
-export type SpotKind = SiteKind | WonderKind | 'stop' | 'hamlet';
+export type SpotKind = SiteKind | WonderKind | SteadKind | 'stop' | 'hamlet';
 export interface Spot extends Omit<Site, 'kind'> { kind: SpotKind }
 /** Sorts of place, in words nobody has to have explained to them. */
-export type SiteGroup = 'dungeons' | 'fights' | 'salvage' | 'sights' | 'country' | 'wonders' | 'sea';
+export type SiteGroup = 'homes' | 'bases' | 'dungeons' | 'fights' | 'salvage' | 'sights' | 'country' | 'wonders' | 'sea';
 export interface SiteWord {
   group: SiteGroup;
   /** One of them, and several. */
@@ -29,7 +30,9 @@ export interface SiteWord {
   then: string;
 }
 export const GROUP: Record<SiteGroup, { name: string; note: string; css: string }> = {
-  dungeons: { name: 'Dungeons', note: 'Caves to explore, and ruins with a vault underneath', css: '#c9a6ff' },
+  homes: { name: 'Villages and harbours', note: 'Small places where people live, trade and sail, on every settled world', css: '#ffd08a' },
+  bases: { name: 'Moon bases', note: 'Bases on airless and frozen worlds: some at work, some with nobody left in them', css: '#a9d8ff' },
+  dungeons: { name: 'Dungeons', note: 'Caves, vaults, mines and lost cities, some of them many floors deep', css: '#c9a6ff' },
   fights: { name: 'Fights', note: 'Nests of creatures and raider camps', css: '#ff8d68' },
   salvage: { name: 'Wrecks and outposts', note: 'Crashed ships, escape pods, stations nobody answers from', css: '#ffd98a' },
   sights: { name: 'Sights', note: 'Springs, giant bones, groves and old shrines', css: '#9fe59a' },
@@ -39,6 +42,16 @@ export const GROUP: Record<SiteGroup, { name: string; note: string; css: string 
 };
 export const SITE_GROUPS = Object.keys(GROUP) as SiteGroup[];
 export const WORD: Record<SpotKind, SiteWord> = {
+  village: { group: 'homes', one: 'Village', many: 'Villages', what: 'A village with its own trade, its own food and its own way of building.', todo: 'Meet people, buy and sell, take work, and stay the night.', gain: 'Work, local goods and good neighbours', risk: 0, over: ['friend'], then: 'They know you here' },
+  outland: { group: 'homes', one: 'Settlement', many: 'Settlements', what: 'People living where nobody should be able to, and how they manage it.', todo: 'Meet people, buy and sell, take work, and see how they stay alive.', gain: 'Work, local goods and good neighbours', risk: 0, over: ['friend'], then: 'They know you here' },
+  harbour: { group: 'homes', one: 'Harbour', many: 'Harbours', what: 'A town on the water, with piers, a fish market and ships coming and going.', todo: 'Go aboard a ship, work the quays, or take a boat out yourself.', gain: 'Passage, cargo, fish and stories', risk: 0, over: ['friend'], then: 'They know you here' },
+  moonbase: { group: 'bases', one: 'Moon base', many: 'Moon bases', what: 'Domes, tunnels and a crew who work in hardly any gravity.', todo: 'Go in through the airlock, meet the crew and take a shift.', gain: 'Work, supplies and a bunk', risk: 0, over: ['friend'], then: 'The crew know you' },
+  husk: { group: 'bases', one: 'Abandoned base', many: 'Abandoned bases', what: 'A base with the lights off. Somebody left in a hurry, or did not leave.', todo: 'Find a way in, get the power back, and work out what happened.', gain: 'Supplies, records and whatever they were keeping', risk: 1, over: ['solved'], then: 'You know what happened here' },
+  lostcity: { group: 'dungeons', one: 'Lost city', many: 'Lost cities', what: 'A whole city nobody has lived in for longer than anybody can say.', todo: 'Walk its streets, climb what is still standing, and find the way to its heart.', gain: 'Old treasures and old secrets', risk: 1, over: ['heart'], then: 'You have reached the heart of it' },
+  delve: { group: 'dungeons', one: 'Deep vault', many: 'Deep vaults', what: 'A dungeon many floors deep, with something worse on each one.', todo: 'Go down floor by floor. You can climb out at any stair and come back later.', gain: 'The best loot on the planet', risk: 2, over: ['bottom'], then: 'You have been to the bottom' },
+  underland: { group: 'dungeons', one: 'Underland', many: 'Underlands', what: 'A cavern so large it has its own weather, and its own life.', todo: 'Find the way down and see what lives there.', gain: 'Things that grow nowhere else', risk: 1, over: ['crossed'], then: 'You have crossed it' },
+  marvel: { group: 'sights', one: 'Marvel', many: 'Marvels', what: 'One of the great sights of this world. You can see it from a long way off.', todo: 'Go and stand in front of it. Then climb it.', gain: 'The view, and what is at the top', risk: 0, over: ['top'], then: 'You have been to the top' },
+  lair: { group: 'sights', one: 'Great beast', many: 'Great beasts', what: 'The only one of its kind, and the size of a building.', todo: 'Follow the tracks, keep your distance, and find out what it wants.', gain: 'Something nobody else has', risk: 2, over: ['met'], then: 'It knows you' },
   cave: { group: 'dungeons', one: 'Cave', many: 'Caves', what: 'A way down into the rock, with rooms and tunnels below. Something usually lives there.', todo: 'Take a lamp (H), fight what is inside, mine the seams, and find the hoard at the far end.', gain: 'Ore, strongboxes and a hoard', risk: 1, over: ['hoard'], then: 'You have had the hoard out of it' },
   ruin: { group: 'dungeons', one: 'Ruin', many: 'Ruins', what: 'Old stone halls from before anybody wrote things down, with a vault underneath.', todo: 'Work out the lock, go down, and get past whatever was left on guard.', gain: 'Relics and good weapons', risk: 1, over: ['opened'], then: 'You have opened the vault' },
   nest: { group: 'fights', one: 'Nest', many: 'Nests', what: 'A warren full of creatures that attack on sight.', todo: 'Close every burrow. The big one comes out last.', gain: 'A larder full of loot', risk: 2, over: ['clear'], then: 'You have cleared it' },

@@ -2,6 +2,7 @@ import type { Vec3 } from '../core/math';
 import { PURPOSES } from './character';
 import { roadHalf, type CityLayout } from './citylayout';
 import type { TownPlace } from './enclave-life';
+import { VENUES, nightsOf } from './nightlife';
 import { PEOPLES } from './peoples';
 import type { Mode } from './transit';
 import type { Scheme } from './zoning';
@@ -31,6 +32,7 @@ export function placesAt(L: CityLayout, dir: { x: number; y: number; z: number }
   };
   for (const e of s.enclaves) add('enclave', e.name, `${PEOPLES[e.people].of} quarter`, e.face, e.cx, e.cy, { people: e.people, r: e.r, about: PEOPLES[e.people].about });
   for (const k of ['great', 'lesser', 'hub', 'precinct'] as const) { const p = s.civic[k]; if (p) add('civic', ...civicName(s, k), s.face, p[0], p[1], { about: k === 'great' ? PURPOSES[s.purpose].about : k === 'hub' ? 'Every line in town stops here.' : k === 'precinct' ? 'Officers set out from here. People who are arrested are held here, and their weapons with them.' : 'One of the two great buildings of this town.' }); }
+  for (const n of nightsOf(L, s)) add('civic', n.name, VENUES[n.venue].label, n.face, n.cx, n.cy, { about: VENUES[n.venue].about });
   kept.set(s, out);
   return out;
 }

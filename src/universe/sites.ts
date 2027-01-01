@@ -73,12 +73,15 @@ export const explorable = (d: PlanetDef) => !d.rubble && d.type !== 'gas' && d.t
 
 /** Finds sites, and remembers the ones it has found. `kinds` limits it to those somebody knows how to build. */
 export class Sites {
-  private known = new Map<string, Site | null>();
+  private known: Map<string, Site | null>;
+  /** What has been found on a world, for everybody who asks with the same kinds in mind: there are half a dozen of them. */
+  private static all = new WeakMap<Terrain, Map<string, Map<string, Site | null>>>();
   private bag: [SiteKind, number][]; private sea: [SiteKind, number][];
   constructor(readonly terrain: Terrain, kinds: readonly SiteKind[] = SITE_KINDS) {
     const d = terrain.def;
     this.sea = explorable(d) && d.ocean ? kinds.filter((k) => SITE[k].wet).map((k): [SiteKind, number] => [k, SITE[k].weight]) : [];
     this.bag = explorable(d) ? kinds.filter((k) => !SITE[k].wet).map((k): [SiteKind, number] => [k, SITE[k].weight * (SITE[k].worlds?.[d.type] ?? 1)]) : [];
+    const key = `${this.sea.join()}|${this.bag.join()}`; let w = Sites.all.get(terrain); if (!w) Sites.all.set(terrain, (w = new Map())); let k = w.get(key); if (!k) w.set(key, (k = new Map())); this.known = k;
   }
   /** Those within `reach` metres of a direction, nearest first. */
   around(dir: THREE.Vector3, reach: number): Site[] {

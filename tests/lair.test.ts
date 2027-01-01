@@ -1,3 +1,5 @@
+import { Rng } from '../src/core/rng';
+import { Trail, about, drinks, notices, straggler, toward, trek } from '../src/universe/lair-wild';
 import { describe, expect, it } from 'vitest';
 import { Clay } from '../src/render/life-plans/kit/clay';
 import { Pose, Stance } from '../src/render/life-plans/kit/pose';
@@ -31,4 +33,13 @@ describe('bodies', () => {
   });
   it('the back of the one that walks ends where the shell does', () => { expect(backAt(0, 0, 1)).toBeGreaterThan(2); expect(backAt(3, 0, 1)).toBeNull(); });
   it('a stance keeps its numbers numbers', () => { const S = new Stance(); S.dt = 0.05; for (let i = 0; i < 50; i++) expect(Number.isFinite(S.spring(0, 1, 2))).toBe(true); });
+});
+
+describe('ordinary animals', () => {
+  it('say where things are', () => { expect(toward(0, 1)).toBe('north'); expect(toward(1, 0)).toBe('east'); expect(toward(-1, -1)).toBe('south-west'); expect(about(7)).toBe('5 m'); expect(about(233)).toBe('240 m'); expect(about(2310)).toBe('2.3 km'); });
+  it('drink when the sun is low', () => { expect(drinks(0.1)).toBe(true); expect(drinks(0.6)).toBe(false); expect(drinks(-0.3)).toBe(false); });
+  it('keep a lookout that can be crept up on', () => { expect(notices(10, 0, 0, false)).toBeGreaterThan(notices(40, 0, 0, false)); expect(notices(40, 0, 1, false)).toBeLessThan(notices(40, 0, 0, false)); expect(notices(20, 3, 0, false)).toBe(0); expect(notices(60, 0, 0, true)).toBe(0); });
+  it('walk to the pole in spring and back in autumn', () => { const a = trek('spring', 0.5, 9)!, b = trek('autumn', 0.5, 9)!; expect(Math.cos(a)).toBeGreaterThan(0.8); expect(Math.cos(b)).toBeLessThan(-0.8); expect(Math.cos(trek('spring', -0.5, 9)!)).toBeLessThan(-0.8); expect(trek('summer', 0.5, 9)).toBe(null); });
+  it('never lose a calf', () => { const w = (x: number, s: number, lame = 0) => ({ x, z: 0, s, lame }); expect(straggler([w(0, 1), w(1, 1), w(30, 0.5)], 1)).toBe(0); expect(straggler([w(0, 1), w(9, 1), w(2, 1, 5)], 1)).toBe(2); expect(straggler([w(0, 0.5)], 1)).toBe(-1); });
+  it('leave trails that get where they went', () => { const t = new Trail(10, 20, 310, -140, new Rng(4)); const a = t.at(0), b = t.at(t.long); expect(Math.hypot(a.x - 10, a.z - 20)).toBeLessThan(0.01); expect(Math.hypot(b.x - 310, b.z + 140)).toBeLessThan(0.01); for (let s = 0; s < t.long - 1; s += 7) { const p = t.at(s), q = t.at(s + 0.1); expect(Math.cos(Math.atan2(q.x - p.x, q.z - p.z) - p.head)).toBeGreaterThan(0.99); expect(t.near(p.x, p.z).d).toBeLessThan(30); } });
 });

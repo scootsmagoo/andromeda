@@ -92,12 +92,15 @@ export class Ties {
 
   /** The places that stand on this world now, by id. */
   get up() { return upOn.get(this.body); }
+  private urge = 2;
   /** Of an evening one or two of them walk over, the one the player is fondest of first, and go home again when it is late. */
   update(dt: number) {
     if (this.queue && !this.c.talk.isOpen && (this.queue.t -= dt) < 0) { const f = this.queue.f; this.queue = null; f(); }
     if (this.until > 0 && !this.c.talk.isOpen && (this.until -= dt) <= 0) { for (const v of this.gathered) v.stay = null; this.gathered = []; }
     const H = this.L.place, h = H?.mine1; if (!H || !h || !H.built) { if (this.guests.length) this.send(); return; } const hour = H.hour, evening = hour > 17.2 && hour < 22.6, day = Math.floor(this.c.time / this.body.def.day);
-    if (!evening || H.far > 190) { if (this.guests.length) this.send(); return; } if (this.guests.length || this.called === day) return; const P = upOn.get(this.body)?.get(H.stead.id)?.p as Built | undefined, all = P && folkOf(P); if (!P || !all?.length) return; this.called = day;
+    if (!evening || H.far > 190) { if (this.guests.length) this.send(); return; } if (this.guests.length) { // Somebody who was being watched as they set out may get along faster once nobody is looking.
+      if ((this.urge -= dt) < 0) { this.urge = 2; const P = upOn.get(this.body)?.get(H.stead.id)?.p as Built | undefined; if (P) this.guests.forEach((g, n) => { if (g.v.at !== g.at && g.v.stay === g.at) this.along(P, g.v, g.at, n); }); } return; }
+    if (this.called === day) return; const P = upOn.get(this.body)?.get(H.stead.id)?.p as Built | undefined, all = P && folkOf(P); if (!P || !all?.length) return; this.called = day;
     const r = new Rng(hash32(H.stead.seed, day, 0x9e57)), L = this.life, fond = Object.entries(L.pals).filter(([k, p]) => k.startsWith(`${H.stead.id}:`) && p[0] > 2).sort((a, b) => (b[1][4] ?? 0) - (a[1][4] ?? 0) || b[1][0] - a[1][0]).map(([k]) => +k.split(':')[1]!), others = all.map((_, i) => i).filter((i) => !fond.includes(i) && !child(all[i]!.soul) && all[i]!.soul.hp > 0), who = [...fond.slice(0, 2)]; while (who.length < 2 && others.length && (!who.length || r.chance(0.6))) who.push(others.splice(r.int(0, others.length - 1), 1)[0]!);
     const spots = this.seats(); who.slice(0, spots.length).forEach((i, n) => { const v = all[i]!, s = spots[n]!, g = H.spot(s.x, s.y, s.z), l = P.seat.local(g, V()), f = P.seat.dirLocal(H.seat.dirGlobal(V(Math.sin(s.r), 0, Math.cos(s.r)), V()), V()), at: Haunt = { x: l.x, y: l.y, z: l.z, r: Math.atan2(f.x, f.z), pose: s.sit ? 'chair' : 'stand' }; v.stay = at; this.guests.push({ v, at }); this.along(P, v, at, n); });
     if (this.guests.length && H.far < 60) { const n = this.guests.map((g) => g.v.name); this.c.say(`${n.join(' and ')} ${n.length > 1 ? 'are' : 'is'} coming over`, 'They will be on your porch'); }

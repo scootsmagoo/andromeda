@@ -69,6 +69,7 @@ import { Cars, modelName } from './cars';
 import { RoadSense } from './roadsense';
 import { Console, isTilde } from '../ui/console';
 import { book } from '../ui/pressed';
+import { morePages } from './pages';
 import { Desk, type Place, type Story, type Tab, type Way } from '../ui/desk';
 import type { AtlasHooks } from '../ui/atlas';
 import { Compass, type Bearing } from '../ui/compass';
@@ -523,6 +524,7 @@ export class Game {
     book.from = () => this.save.life.pressed;
     this.outfit = new Outfitting({ deals: this.deals, kit: () => this.armed.kit, walker: () => this.walker, say: (t, s) => this.hud.toast(t, s), sound: (ok) => (ok ? this.audio.confirm() : this.audio.deny()) });
     this.desk = new Desk(root, this.deals, {
+      more: () => morePages(this.outdoors, this.save.life),
       pack: this.outfit,
       beasts: new Stall(world, this.deals, this.pack, () => encodeAddress(world.sys.star)),
       places: () => this.places(),

@@ -28,7 +28,7 @@ import { AtlasPage, type AtlasHooks } from './atlas';
 import type { Progress, SiteWord } from '../universe/finder';
 import type { SpotKind } from '../universe/finder';
 
-export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts' | 'war' | 'fans';
+export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts' | 'war' | 'fans' | /** A page of somebody else's: `more`. */ `+${string}`;
 /** Somewhere the ship can go in this system. */
 /** Ways of getting to a place that has been picked from a list. */
 /** `alone` is appearing there without the command ship the player is at the helm of. */
@@ -44,6 +44,8 @@ export interface Story {
 /** The quarter outside, when the player is near one. */
 export interface Quarter { name: string; venues: { trade: string; name: string; label: string; /** For places outside the quarter: what to draw them as, and where they are. */ icon?: string; where?: string; /** What anybody should know about it. */ about?: string }[]; /** Why nobody can walk in from here just now. */ off: string | null }
 export interface DeskHooks {
+  /** Pages that some part of the game adds for a player who has business with it, asked for each time the desk is opened: see game/pages.ts. */
+  more?(): readonly { id: string; name: string; page(): HTMLElement }[];
   places(): Place[];
   /** For the page about the war. */
   front: WarHooks;
@@ -109,6 +111,7 @@ export class Desk {
   private atlas!: AtlasPage;
   /** Just opened, rather than shown again. */
   private fresh = false;
+  private extra: ReturnType<NonNullable<DeskHooks['more']>> = [];
 
   constructor(parent: HTMLElement, private d: Dealings, private on: DeskHooks) {
     const shut = el('button', '', 'Close');
@@ -140,9 +143,11 @@ export class Desk {
 
   open(tab: Tab, shop: KeeperRole | null = null) {
     this.shop = shop;
+    this.tabs.querySelectorAll('[data-more]').forEach((b) => b.remove()); this.extra = shop ? [] : this.on.more?.() ?? [];
+    for (const q of this.extra) { const b = el('button', '', q.name); b.dataset.tab = `+${q.id}`; b.dataset.more = ''; b.setAttribute('role', 'tab'); b.onclick = () => this.show(`+${q.id}`); this.tabs.append(b); }
     for (const b of this.tabs.children) {
       const t = (b as HTMLElement).dataset.tab as Tab;
-      (b as HTMLElement).hidden = shop ? t !== tab && t !== 'ship' && t !== 'pack' : !OWN.includes(t);
+      (b as HTMLElement).hidden = shop ? t !== tab && t !== 'ship' && t !== 'pack' : !OWN.includes(t) && !t.startsWith('+');
     }
     this.isOpen = true;
     this.root.hidden = false;
@@ -168,7 +173,8 @@ export class Desk {
     for (const b of this.tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
     this.money.textContent = cr(this.d.p.credits);
     this.hold.textContent = `Hold ${this.d.used} of ${this.d.room}${this.d.secret ? ` + ${this.d.secret} hidden` : ''}`;
-    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), beasts: () => beastPage(this.on.beasts, this.bits), places: () => this.atlas.page(!same || this.fresh), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), war: () => { const F = this.on.front; F.war.onFound = () => { if (this.isOpen && (this.tab === 'war' || this.tab === 'places')) this.show(this.tab); }; F.war.look(); return warPage(F, this.bits); }, fans: () => fanPage({ empire: this.on.empire, live: () => { const o = this.on.parade(); this.on.go(o.key, 'appear', o.ly ? o.star : undefined); }, again: () => this.show('fans') }, this.bits), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab]());
+    const own = this.extra.find((q) => `+${q.id}` === tab); if (own) { this.body.replaceChildren(own.page()); return; }
+    this.body.replaceChildren(...{ journal: () => this.journal(), pack: () => packPage(this.d, this.on.pack, this.bits), beasts: () => beastPage(this.on.beasts, this.bits), places: () => this.atlas.page(!same || this.fresh), colony: () => this.colonies(), market: () => this.market(), work: () => this.work(), war: () => { const F = this.on.front; F.war.onFound = () => { if (this.isOpen && (this.tab === 'war' || this.tab === 'places')) this.show(this.tab); }; F.war.look(); return warPage(F, this.bits); }, fans: () => fanPage({ empire: this.on.empire, live: () => { const o = this.on.parade(); this.on.go(o.key, 'appear', o.ly ? o.star : undefined); }, again: () => this.show('fans') }, this.bits), hunt: () => this.hunt(), yard: () => this.yard(), arms: () => this.arms(), ship: () => this.ship(), groups: () => this.groups() }[tab as Exclude<Tab, `+${string}`>]());
     this.body.scrollTop = same ? at : 0;
   }
   private bits: Bits = { act: (n: string, fn: () => void, why: string | null = null, cls = '') => this.act(n, fn, why, cls), tell: (t: string, s?: string) => this.tell(t, s) };

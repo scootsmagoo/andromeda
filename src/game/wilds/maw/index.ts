@@ -35,6 +35,7 @@ function lie(c: WildCtx, q: THREE.Quaternion) {
 
 class Maw implements Wonder {
   ready = false; readonly calm = true;
+  /** Down here there is no outside: nothing beyond the black is pointed out through it. */ get shut() { return this.mode === 'inside' || this.mode === 'climb' || (this.mode === 'free' && this.h < 4.5); }
   readonly quat = new THREE.Quaternion(); private inv = new THREE.Quaternion();
   private scene: Floating; private fx: Floating; private lens: Lens; private rubble: Rubble; private sparks!: Sparks; private hoops!: Hoops; private passers!: Passers; private lamp!: Lamp; private line!: Line; private below!: Below; private dials: Dials; private sound: MawSound;
   private work: (() => void)[] = [];

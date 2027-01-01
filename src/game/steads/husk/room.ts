@@ -35,7 +35,7 @@ export interface Tale {
 
 /** Inside: in the dark, with a lamp, and then not. */
 export class HuskRoom implements Room {
-  readonly deck: HuskDeck; readonly lamp = { k: 0.15, wide: 0.95, decay: 0.95 }; readonly snd: HuskSound; readonly cast: Cast; readonly tale: Tale; readonly H: HuskPlan; readonly N: readonly string[]; readonly tw: 0 | 1; readonly rng: Rng; quarry?: Quarry;
+  readonly deck: HuskDeck; readonly lamp = { k: 0.1, wide: 0.9, decay: 1.05 }; readonly snd: HuskSound; readonly cast: Cast; readonly tale: Tale; readonly H: HuskPlan; readonly N: readonly string[]; readonly tw: 0 | 1; readonly rng: Rng; quarry?: Quarry;
   t = 0; private begun = false; private soon: { t: number; f: () => void }[] = []; private was = V(); speed = 0; private third: boolean | null = null; private moved = 0; readonly site: Site; private stoops = false; /** What the player's lamp throws back off the walls. */ private glowworm: Lamp | null = null;
   constructor(readonly c: Ctx, readonly host: Host) {
     const P = this.H = host.told.plan; this.N = host.told.names; this.tw = P.twist; this.site = asSite(host.stead); this.rng = new Rng(hash32(P.seed, 0xd0)); this.snd = new HuskSound(c.audio);
@@ -75,13 +75,14 @@ export class HuskRoom implements Room {
     for (const s of [...this.soon]) if ((s.t -= dt) <= 0) { this.soon.splice(this.soon.indexOf(s), 1); s.f(); }
     const f = c.feet; if (!f || !w) { this.cast.update(dt, null, this.deck.toLocal(c.cam, tmp)); return; }
     const v = Math.hypot(f.x - this.was.x, f.z - this.was.z) / Math.max(dt, 1e-3); if (v < 40) this.speed += (v - this.speed) * damp(10, dt); this.was.copy(f); this.moved += v < 40 ? v * dt : 0;
+    if (this.paper >= 0 && this.moved - this.paper > 4) { this.paper = -1; c.read('', ''); }
     // Doors with power see to themselves. Without, they stay as they were left.
     for (const d of D.doors.values()) { if (d.l.gate !== 'slide') continue; const on = this.lit(d.l.sec), near = Math.hypot(d.l.x - f.x, d.l.z - f.z) < 2.1; if (this.held.has(d.l.id)) continue; const by = this.cast.list.some((q) => q.path.length && Math.hypot(q.pos.x - d.l.x, q.pos.z - d.l.z) < 1.8) || this.pushes.some((q) => Math.hypot(q.x - d.l.x, q.z - d.l.z) < 1.7); if (!on) { if (by && d.want !== 1) { c.audio.grind(0.5, 0.9); this.open(d.l.id); } continue; } const to = near || by || this.over ? 1 : 0; if (to !== d.want) { if (!to && this.cast.list.some((q) => Math.hypot(q.pos.x - d.l.x, q.pos.z - d.l.z) < 1.6)) continue; d.want = to; c.audio.machine(to ? 'step' : 'stop', 0.25, 0.4); } }
     // On hands and knees.
     const l = D.linkAt(f.x, f.z), low = l?.gate === 'vent'; w.stoop = low ? 0.86 : 0; if (low && !this.stoops) { this.stoops = true; this.third = w.third; w.third = false; w.onStep = () => c.audio.rap('metal', 0.6, 1.8); } else if (!low && this.stoops) { this.stoops = false; if (this.third !== null) w.third = this.third; this.third = null; w.onStep = () => c.audio.rap('metal', 0.5, 1.1); }
     let hum = 0; for (let i = 0; i < D.level.length; i++) hum = Math.max(hum, D.level[i]! * (D.secAt(f.x, f.z) === i ? 1 : 0.4)); const pipe = this.H.things.find((t) => t.k === 'pipe'); this.snd.update(dt, hum, 1 - hum, 0, pipe ? clamp(1.25 - Math.hypot(pipe.x - f.x, pipe.z - f.z) / 9, 0, 1) : 0);
     if (!this.over && hum < 0.5) this.snd.steps(dt, this.speed, this.tale.steps ?? 0.28);
-    const G = (this.glowworm ??= D.lampAt(0, 0, 0, 5.5, [1, 0.92, 0.8], 0)); G.x = f.x; G.y = f.y + 1.5; G.z = f.z; G.p = c.world.lamp.intensity > 0 ? 0.2 : 0; this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
+    const G = (this.glowworm ??= D.lampAt(0, 0, 0, 5.5, [1, 0.92, 0.8], 0)); G.x = f.x; G.y = f.y + 1.5; G.z = f.z; G.p = c.world.lamp.intensity > 0 ? 0.12 : 0; this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
   }
   /** Whatever else leans on doors, by where it is. */ readonly pushes: V3[] = [];
   /** Doors somebody is holding shut, or open. */ readonly held = new Set<string>();
@@ -90,11 +91,16 @@ export class HuskRoom implements Room {
 
   acts(feet: V3): Act[] {
     const { c } = this, out: Act[] = [], key = this.site.id, D = this.deck; if (!this.begun || c.talk.isOpen) return out;
-    const add = (k: string, x: number, z: number, reach: number, d: Doing) => { if (Math.abs(x - feet.x) + Math.abs(z - feet.z) < 5) out.push({ key: `${key}/${k}`, pos: V(x, 0, z), reach, label: d.label, hold: d.hold, off: d.off, do: d.do }); };
-    for (const t of this.H.things) { if (Math.abs(t.x - feet.x) + Math.abs(t.z - feet.z) > 6) continue; const o = t.w < 1.5 || THIN.has(t.k) ? before(t, 0.25) : before(t, 0.1), mid = t.solid && (t.k === 'ring' || t.k === 'table' || t.k === 'block' || t.k === 'planters' || t.k === 'roses'), x = mid ? t.x : o.x, z = mid ? t.z : o.z, d = this.doing(t); if (d) add(t.id, x, z, mid ? Math.max(t.w, t.d) / 2 + 1.1 : 1.35 + t.w * 0.22, d); }
+    const add = (k: string, x: number, z: number, reach: number, d: Doing) => { if (Math.abs(x - feet.x) + Math.abs(z - feet.z) < 5) out.push({ key: `${key}/${k}`, pos: V(x, 0, z), reach, label: d.label, hold: d.hold, off: d.off, do: () => { this.paper = this.moved; d.do(); } }); };
+    const near: { a: Act; f: number }[] = [];
+    for (const t of this.H.things) { if (Math.abs(t.x - feet.x) + Math.abs(t.z - feet.z) > 6) continue; const o = t.w < 1.5 || THIN.has(t.k) ? before(t, 0.25) : before(t, 0.1), mid = t.solid && (t.k === 'ring' || t.k === 'table' || t.k === 'block' || t.k === 'planters' || t.k === 'roses'), x = mid ? t.x : o.x, z = mid ? t.z : o.z, d = this.doing(t); if (d) { const k = out.length, dx = t.x - feet.x, dz = t.z - feet.z, w = c.walker?.look ?? tmp, L = Math.hypot(w.x, w.z) || 1; add(t.id, x, z, mid ? Math.max(t.w, t.d) / 2 + 1.1 : 1.35 + t.w * 0.22, d); if (out.length > k) near.push({ a: out[k]!, f: (dx * w.x + dz * w.z) / L / (Math.hypot(dx, dz) || 1) }); } }
+    // Two things side by side on one wall: E is about the one being looked at, wherever the feet are.
+    for (const q of near) if (near.some((o) => o !== q && o.f > q.f + 0.06 && Math.hypot(o.a.pos.x - q.a.pos.x, o.a.pos.z - q.a.pos.z) < 1)) out.splice(out.indexOf(q.a), 1);
+
     for (const d of D.doors.values()) { const l = d.l; if (d.want === 1 || Math.abs(l.x - feet.x) + Math.abs(l.z - feet.z) > 7) continue; const q = this.gate(d); if (q) { if (l.gate === 'vent') { const X = l.axis === 'x', s = (X ? feet.x : feet.z) < (l.t0 + l.t1) / 2 ? l.t0 : l.t1; add(`d-${l.id}`, X ? s : l.c, X ? l.c : s, 1.5, q); } else add(`d-${l.id}`, l.x, l.z, 2.1, q); } }
     this.tale.acts?.(feet, add); return out;
   }
+  /** How far had been walked when something was last picked up to read. A page is not carried about over the whole view. */ private paper = -1;
   private gate(d: Door): Doing | null {
     const { c } = this, l = d.l, go = () => { this.open(l.id); this.tale.opened?.(l); };
     if (l.gate === 'slide') return this.held.has(l.id) ? { label: 'Crank the door open', off: 'Something is holding it shut', do: () => undefined } : this.lit(l.sec) ? null : { label: 'Crank the door open', hold: 1.1, do: () => { c.audio.grind(0.6, 0.9); go(); } };
@@ -114,7 +120,7 @@ export class HuskRoom implements Room {
   }
   private start() {
     const { c } = this, g = this.thing('gen'), D = this.deck; this.done('gen'); c.audio.machine('wind', 1, 2.4); c.shake(0.2); this.spark(g.x, 1, g.z); this.in(0.5, () => this.spark(g.x + 0.3, 0.7, g.z));
-    const board = this.H.things.some((t) => t.id === 'board'), list = board ? [g ? this.deck.room(g.room).sec : 0] : this.H.secs.map((_, i) => i); this.in(1.4, () => { for (const s of list) { if (board) this.done(`sec${s}`); D.power[s] = 1; D.fuss[s] = 1; this.in(1.5 + s * 0.2, () => (D.fuss[s] = 0)); this.tale.lit?.(s, true); } c.audio.machine('wake', 0.9); c.say('The generator is running', board ? `${this.H.secs[list[0]!]!} has power. The breaker board does the rest.` : 'The lights are on.'); });
+    const board = this.H.things.some((t) => t.id === 'board'), list = board ? [g ? this.deck.room(g.room).sec : 0] : this.H.secs.map((_, i) => i); this.in(1.4, () => { for (const s of list) { if (board) this.done(`sec${s}`); D.power[s] = 1; D.fuss[s] = 1; this.in(1.5 + s * 0.2, () => (D.fuss[s] = 0)); this.tale.lit?.(s, true); } c.audio.machine('wake', 0.9); c.say('The generator is running', board ? `Power to: ${this.H.secs[list[0]!]!.replace(/^./, (q) => q.toLowerCase())}. The breaker board does the rest.` : 'The lights are on.'); });
   }
   private breakers() {
     const { c, H, deck: D } = this; c.talk.open({ name: 'Breaker board', title: this.host.stead.name, line: 'Each breaker is one part of the base. Doors open by themselves where there is power.', options: [...H.secs.map((n, s) => ({ label: `${n}: ${this.lit(s) ? 'on' : 'off'}`, note: this.lit(s) ? 'Turn it off' : 'Turn it on', pick: () => { const on = !this.lit(s); if (!this.has(`sec${s}`)) this.done(`sec${s}`); else if (this.offs.has(s)) this.offs.delete(s); else this.offs.add(s); D.power[s] = on ? 1 : 0; c.audio.rap('metal', 0.9, 6); if (on) { D.fuss[s] = 1; this.in(1.1, () => (D.fuss[s] = 0)); } else c.audio.hush(); this.tale.lit?.(s, on); this.breakers(); } })), { label: 'Leave it like that', pick: () => c.talk.close() }] });

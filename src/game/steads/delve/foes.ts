@@ -63,7 +63,8 @@ export class Foes {
     for (const q of f?.allies ?? []) if (q.state !== 'down' && Math.hypot(q.pos.x - at.x, q.pos.z - at.z) < r + 0.3 && Math.abs(q.pos.y - at.y) < high) this.strike(q, dmg * 0.6, at);
     for (const g of f?.near?.(at, r + 0.6) ?? []) if (!g.dead && g.key !== o.by) { const dir = V().copy(g.mid).sub(at).setY(0.4).normalize(); g.blow({ damage: dmg * (o.own ?? 1.6), dir, at: g.mid.clone(), punch: 6, how: 'blast', arm: ARM }); }
   }
-  strike(who: Comrade | null, dmg: number, from: V3) { const { c } = this, f = c.armed.fight; if (who) { f?.maul(who, dmg * 0.6, V().copy(who.pos).sub(from).setY(0).normalize()); return; } if (f) f.hurt(dmg, from); else c.hurt(dmg); c.shake(Math.min(0.6, dmg / 40)); }
+  /** What share of a blow lands on the player. */ ease = 1;
+  strike(who: Comrade | null, dmg: number, from: V3) { const { c } = this, f = c.armed.fight; if (who) { f?.maul(who, dmg * 0.6, V().copy(who.pos).sub(from).setY(0).normalize()); return; } dmg *= this.ease; if (f) f.hurt(dmg, from); else c.hurt(dmg); c.shake(Math.min(0.6, dmg / 40)); }
   fire(from: V3, to: V3, speed: number, dmg: number, by: Live | null, rgb = this.rgb, size = 0.16) { this.bolts.push({ pos: from.clone(), vel: to.clone().sub(from).normalize().multiplyScalar(speed), age: 0, by, dmg, size, rgb }); this.c.audio.shot('mortar', this.near(from) * 0.6, false); }
 
   // ---- Every frame

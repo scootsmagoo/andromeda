@@ -22,6 +22,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(),
 export interface Host { keeper: string; called: string; culture: Culture; regard: Regard; hour(): number }
 const NOTES = [60, 64, 67, 71, 74], STONE: Rgb[] = [[1, 0.3, 0.35], [1, 0.7, 0.2], [0.4, 1, 0.45], [0.3, 0.75, 1], [0.75, 0.4, 1]], HUE = ['red', 'amber', 'green', 'blue', 'violet'];
 
+/** What colour a decision is. */ const WAVE: Record<string, Rgb> = { glowwood: [0.4, 1.3, 1.5], stillsea: [1.4, 1.2, 0.8], chime: [1.1, 0.8, 1.5], hanging: [1.5, 0.8, 0.3], age: [1.5, 0.8, 0.25], chasm: [0.6, 1.4, 0.5], salt: [1.3, 1, 0.9], fog: [1, 1, 0.8] };
 /** One country, with somebody in it. What there is to do is the same shape everywhere (three or five things, and then a choice) and never the same thing. */
 export class UnderRoom implements Room {
   readonly deck: UnderDeck; readonly T: Tale; private people: People; private name: string; private in = false; private told = new Set<string>(); private t = 0; private movers = new Map<string, Mover>(); private crates: { at: V3; i: number; k: number; open: boolean; r: number }[] = []; private sail: Sail; private glow = 0; private puffs: { p: V3; v: V3; t: number; c: Rgb; r: number; up: number }[] = []; private where: Record<string, V3> = {}; private beat = 0; private sky = 1;
@@ -62,6 +63,7 @@ export class UnderRoom implements Room {
   private finish(i: number) {
     const { c, T, M } = this, w = T.works[i]!; if (this.did(i)) return; M.w |= 1 << i; c.keep(); c.audio.confirm(); this.host.regard.add(2); const n = this.left; c.say(w.done, n ? `${n} more to do` : `All done. Now ${T.end.label.replace(/^The /, 'the ')}`); this.show(); if (n === 1 && T.works.length > 1) this.soon(4.5, () => c.shout(this.name, T.turn)); this.glow = 1;
   }
+  /** What is coming to them, if they will wait a moment; and if they will not, all the same. */ private owed: (() => void) | null = null;
   private after: { t: number; fn(): void }[] = [];
   private soon(t: number, fn: () => void) { this.after.push({ t, fn }); }
   private choose() {
@@ -71,7 +73,9 @@ export class UnderRoom implements Room {
     const { c, T, M, stead, deck: d, where: W } = this, s = this.kit.sort; if (M.e) return; M.e = e; c.keep(); c.done(asSite(stead), 'crossed'); this.host.regard.add(10); c.audio.monolith(); this.soon(1, () => c.announce(this.host.called, T.told[e - 1]!, 7)); this.glow = 1; this.show();
     // What it does, there and then.
     if (s === 'glowwood' && e === 1) { this.burst(W.end!.clone().setY(W.end!.y + 9), 22, [0.5, 1.6, 1.8], 9); const out = this.deck.nodes[this.deck.nodes.length - 1]!.pos; for (const q of this.life.all) if (q.kin.plan === 'hermit') { q.lead = V(out.x * 1.05, out.y, out.z - 20); } } if (s === 'hanging') { c.shake(0.7); c.audio.grind(1, 3); if (e === 2) { this.falling = 0; } else for (const k of ['o0', 'o1', 'o2', 'o3', 'o4']) this.movers.get(k)!.tint([1, 1, 1], [1, 0.62, 0.34]); } if (s === 'stillsea' && e === 2) c.audio.groan?.(0.5); if (s === 'chime' && e === 2) { c.pack.add('shard', 3); c.pack.add('songbox', 1); } if (s === 'chime' && e === 1) NOTES.forEach((n, i) => c.audio.chime(n - 12, 1, 4, (i - 2) * 0.3)); if (s === 'age') this.burst(W.end!.clone().setY(W.end!.y + 1.4), e === 1 ? 26 : 6, e === 1 ? [2.4, 1, 0.25] : [0.3, 2, 0.5], 3.2); if (s === 'chasm') this.burst(W.end!.clone().setY(W.end!.y + 4), 24, e === 1 ? [0.7, 1.6, 0.5] : [0.9, 0.9, 1.6], 7);
-    this.soon(5, () => c.loot({ seed: hash32(stead.seed, 0xe4d, e), tier: 3 }, e === 1 ? 'hoard' : 'relic', 77, 'Given to you, or left where you would find it')); void d;
+    // And where one stands, whichever it was: a ring of it goes out over the ground, and motes come up round the feet. The rest may well be overhead, or behind a wall.
+    this.ringAt = (this.c.feet ?? W.end!).clone(); this.ringT = 0; this.burst(this.ringAt, 8, (WAVE[s] ?? [1, 1, 1]).map((v) => v * (e === 1 ? 1.3 : 0.7)) as Rgb, 2.2);
+    this.owed = () => { this.owed = null; c.loot({ seed: hash32(stead.seed, 0xe4d, e), tier: Math.max(2, stead.tier) as 2 | 3 }, e === 1 ? 'hoard' : 'relic', 77, 'Given to you, or left where you would find it'); }; this.soon(5, () => this.owed?.()); void d;
   }
   private burst(p: V3, n: number, col: Rgb, up: number) { for (let i = 0; i < n && this.puffs.length < 30; i++) { const t = Math.random() * 6.28, q = Math.random(); this.puffs.push({ p: p.clone(), v: V(Math.sin(t) * q * 4, up * (0.5 + 0.6 * Math.random()), Math.cos(t) * q * 4), t: 0, c: col, r: 0.3 + Math.random() * 0.8, up }); } }
 
@@ -133,9 +137,10 @@ export class UnderRoom implements Room {
     if (s === 'salt') for (let i = 0; i < 3; i++) if (this.did(i) && M.e !== 2) { const p = W[`w${i}`]!, e = Math.sign(p.x); for (let j = 0; j < 4; j++) { const k = (t * 0.7 + j / 4) % 1; ball(a.set(p.x - e * (1 + k * 9), p.y + 0.15, p.z + Math.sin(j * 3) * 0.6), 0.9, [0.12 * (1 - k), 0.3 * (1 - k), 0.42 * (1 - k)]); } } if (s === 'salt' && M.e === 1) for (let i = 0; i < 8; i++) { const k = (t * 0.12 + i / 8) % 1, q = Math.sin(k * 3.14); ball(a.set(Math.sin(i * 5) * 6, W.end!.y + 6 + k * 30, W.end!.z - 12 + k * 34), 2.6, [0.34 * q, 0.25 * q, 0.13 * q]); }
     if (s === 'hanging' && M.e === 1) for (let i = 0; i < 9; i++) { const q = i * 0.698, e = q + 0.698; line(a.set(Math.sin(q) * 5.2, -30.5, -116 + Math.cos(q) * 5.2), b.set(Math.sin(e) * 5.2, -30.5, -116 + Math.cos(e) * 5.2), 0.5, [1.1, 0.6, 0.2]); }
     if (s === 'fog') for (const [i, q] of this.calves.entries()) if (!this.did(i)) { const k = Math.max(0, 1 - ((this.bell[i] ?? 0) % 1.5)); ball(a.copy(q.pos).setY(q.pos.y + 1.6), 1.1 + k, [0.9 * k + 0.25, 0.6 * k + 0.16, 0.25 * k + 0.06]); }
-    while (n < this.drawn) G.put(n++, FAR, FAR, 0, [0, 0, 0]); this.drawn = Math.max(0, this.puffs.length + 20);
+    if (this.ringT >= 0) { this.ringT += dt; const R = 2 + this.ringT * 11, k = smoothstep(0, 0.3, this.ringT) * smoothstep(4.5, 1, this.ringT), C = WAVE[s] ?? [1, 1, 1], o = this.ringAt, N = 18; for (let i = 0; i < N; i++) { const p = (i / N) * 6.283, q = ((i + 1) / N) * 6.283; line(a.set(o.x + Math.sin(p) * R, o.y + 0.6 + R * 0.05, o.z + Math.cos(p) * R), b.set(o.x + Math.sin(q) * R, o.y + 0.6 + R * 0.05, o.z + Math.cos(q) * R), 0.5 + R * 0.03, [C[0] * k, C[1] * k, C[2] * k]); } if (this.ringT > 4.5) this.ringT = -1; }
+    const used = n; while (n < this.drawn) G.put(n++, FAR, FAR, 0, [0, 0, 0]); this.drawn = used;
   }
-  private drawn = 48; private vents = new Map<object, number>(); private ventY(l: { x: number; z: number; y0: number; y1: number }) { let y = this.vents.get(l); if (y === undefined) this.vents.set(l, (y = this.deck.rock.floor(l.x, l.y1 - 2, l.z, 140) ?? l.y0)); return y; }
+  /** The ring that goes out when it is decided. */ private ringAt = V(); private ringT = -1; private drawn = 48; private vents = new Map<object, number>(); private ventY(l: { x: number; z: number; y0: number; y1: number }) { let y = this.vents.get(l); if (y === undefined) this.vents.set(l, (y = this.deck.rock.floor(l.x, l.y1 - 2, l.z, 140) ?? l.y0)); return y; }
 
   // ---- What there is to do
 
@@ -163,9 +168,9 @@ export class UnderRoom implements Room {
   }
   sights(feet: V3): Sight[] {
     const { c, T, M, where: W, kit } = this, s = kit.sort, out: Sight[] = [], far = (p: V3) => `${Math.round(p.distanceTo(feet))} m`, put = (key: string, p: V3, label: string, sub: string, job = false, up = 2.6) => { out.push({ key, pos: V(p.x, p.y + up, p.z), label, sub, job, edge: job, css: job ? '#ffd27a' : '#cfe3ee' }); };
-    if (!M.m) put('who', W.who!, 'Somebody', far(W.who!), true); else if (this.left) { T.works.forEach((w, i) => { if (this.did(i)) return; const q = s === 'fog' ? this.calves[i] : null; if (q) { if (q.lead) { if (!out.some((o) => o.key === 'fold')) put('fold', W.fold!, 'The fold', `Lead it here. ${far(W.fold!)}`, true); } else if (q.pos.distanceTo(feet) < 26) put(w.key, q.pos, w.label, far(q.pos), true); return; } put(w.key, this.at(w.key), w.label, far(this.at(w.key)), true, 3.4); }); if (s === 'fog' && !out.length) put('river', W.w1!, 'The river of fog', 'Listen for the bells', true, 12); } else if (!M.e) put('end', W.end!, T.end.label, far(W.end!), true, 3);
+    if (!M.m) put('who', W.who!, 'Somebody', far(W.who!), true); else if (this.left) { T.works.forEach((w, i) => { if (this.did(i)) return; const q = s === 'fog' ? this.calves[i] : null; if (q) { if (q.lead) { if (!out.some((o) => o.key === 'fold')) put('fold', W.fold!, 'The fold', `Lead it here. ${far(W.fold!)}`, true); } else if (q.pos.distanceTo(feet) < 26) put(w.key, q.pos, w.label, far(q.pos), true); return; } if (s === 'hanging') { const g = this.at(w.key), near = out.some((o) => o.job); if (near) return; const way = this.deck.wayTo(feet, g), go = way.far > 12; put(w.key, go ? way.pos : g, w.label, go ? `${Math.round(way.far)} m along the street` : far(g), true, go ? 2 : 3.4); return; } put(w.key, this.at(w.key), w.label, far(this.at(w.key)), true, 3.4); }); if (s === 'fog' && !out.length) put('river', W.w1!, 'The river of fog', 'Listen for the bells', true, 12); } else if (!M.e) { const way = s === 'hanging' ? this.deck.wayTo(feet, W.end!) : null; if (way && way.far > 12) put('end', way.pos, T.end.label, `${Math.round(way.far)} m along the street`, true, 2); else put('end', W.end!, T.end.label, far(W.end!), true, 3); }
     if (feet.distanceTo(W.camp!) > 14 && feet.distanceTo(W.camp!) < 150) put('camp', W.camp!, 'Camp', far(W.camp!)); if (s === 'stillsea' && !this.boat.on && this.boat.p.distanceTo(feet) > 8) put('boat', this.boat.p, 'Boat', far(this.boat.p)); const o = this.deck.wayOut(feet); if (o.far > 14) out.push({ key: 'out', pos: V(o.pos.x, o.pos.y + 2, o.pos.z), label: 'Way out', sub: `${Math.round(o.far)} m by the path`, css: '#bfe8ff', edge: true }); void c; return out;
   }
-  dispose() { this.life.leave(); this.people.dispose(); this.deck.dispose(); }
+  dispose() { this.owed?.(); this.life.leave(); this.people.dispose(); this.deck.dispose(); }
 }
 const EU = new THREE.Euler();

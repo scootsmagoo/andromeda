@@ -292,7 +292,9 @@ export class Hud {
     clearTimeout(this.bannerTimer);
     this.bannerTimer = window.setTimeout(() => this.banner.classList.remove('on'), secs * 1000);
   }
+  /** With nothing to read, whatever is being read is put down. */
   read(title: string, text: string) {
+    if (!text) { this.readBox.classList.remove('on'); return; }
     setText(this.readT, title);
     setText(this.readP, text);
     this.readBox.classList.add('on'); this.bark.classList.remove('on');

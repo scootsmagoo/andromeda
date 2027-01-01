@@ -6,10 +6,10 @@ import { patchLit, type LitUniforms } from '../lit';
 /** One skin for a whole dead city: blocks, brick, tile, glass, paint, running water and leaves, told apart by a number at each corner. */
 
 export const CHANNELS = 40;
-export interface Skin { solid: THREE.MeshStandardMaterial; flat: THREE.MeshStandardMaterial; leaf: THREE.MeshStandardMaterial; /** By channel: how bright, or how far the water has got in metres. */ glow: Float32Array; u: { uTime: { value: number }; uGain: { value: number }; uLush: { value: number } }; dispose(): void }
+export interface Skin { solid: THREE.MeshStandardMaterial; flat: THREE.MeshStandardMaterial; leaf: THREE.MeshStandardMaterial; /** By channel: how bright, or how far the water has got in metres. */ glow: Float32Array; u: { uTime: { value: number }; uGain: { value: number }; uLush: { value: number }; /** Starlight, for a city with no lamps. */ uMoon: { value: number } }; dispose(): void }
 const PARS = /* glsl */ `varying vec3 vP; varying vec3 vN3; varying vec4 vC; varying vec4 vM; varying vec2 vT; varying float vG;`;
 export function skin(lit: LitUniforms, detail: THREE.Texture, sheet: THREE.Texture, gr: Ground): Skin {
-  const glow = new Float32Array(CHANNELS), u = { uTime: { value: 0 }, uGain: { value: 1 }, uLush: { value: 0 } }, shared = { ...u, uDetail: { value: detail }, uSheet: { value: sheet }, uG: { value: glow }, uCover: { value: new THREE.Vector4(...gr.cover, gr.lie) }, uMoss: { value: new THREE.Vector4(...(gr.green ?? gr.cover), gr.green ? 1 : 0.35) } };
+  const glow = new Float32Array(CHANNELS), u = { uTime: { value: 0 }, uGain: { value: 1 }, uLush: { value: 0 }, uMoon: { value: 0 } }, shared = { ...u, uDetail: { value: detail }, uSheet: { value: sheet }, uG: { value: glow }, uCover: { value: new THREE.Vector4(...gr.cover, gr.lie) }, uMoss: { value: new THREE.Vector4(...(gr.green ?? gr.cover), gr.green ? 1 : 0.35) } };
   const make = (sort: 'solid' | 'flat' | 'leaf') => {
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: sort === 'flat' ? THREE.FrontSide : THREE.DoubleSide }); patchLit(mat, lit, {
       key: `lostcity-${sort}`, uniforms: shared,
@@ -19,7 +19,7 @@ export function skin(lit: LitUniforms, detail: THREE.Texture, sheet: THREE.Textu
           vP = (instanceMatrix * vec4(transformed, 1.0)).xyz; vN3 = mat3(instanceMatrix) * objectNormal;
         #endif
         ${sort === 'leaf' ? `{ vec3 w = vP; float k = sin(uTime * 1.3 + w.x * 0.35 + w.z * 0.27) * 0.05 + sin(uTime * 3.1 + w.x * 1.7 + w.y * 1.3) * 0.018; transformed.x += k; transformed.z += k * 0.7; }` : ''}`,
-      fragPars: `${PARS} uniform sampler2D uDetail, uSheet; uniform vec4 uCover, uMoss; uniform float uTime, uGain, uLush; float gRo, gMe, gSk; vec3 gEm; float gHi;
+      fragPars: `${PARS} uniform sampler2D uDetail, uSheet; uniform vec4 uCover, uMoss; uniform float uTime, uGain, uLush, uMoon; float gRo, gMe, gSk; vec3 gEm; float gHi;
         /** Blocks of a size, every other row moved along. x: 0 in the joint to 1; y: a number for the block. */
         vec2 course(vec2 p, vec2 s, float gap) { float row = floor(p.y / s.y), sh = fract(sin(row * 91.7) * 437.5); vec2 q = vec2(p.x / s.x + 0.5 * mod(row, 2.0) + 0.3 * sh, p.y / s.y), c = floor(q), f = fract(q); vec2 e = min(f, 1.0 - f) * s, w = vec2(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y)))) + 1e-4; float j = min(smoothstep(gap - w.x, gap + w.x * 1.5 + 0.01, e.x), smoothstep(gap - w.y, gap + w.y * 1.5 + 0.01, e.y)); return vec2(mix(j, 1.0, clamp(max(w.x / s.x, w.y / s.y) * 2.5, 0.0, 1.0)), fract(sin(dot(c, vec2(127.1, 311.7))) * 437.58)); }`,
       color: /* glsl */ `
@@ -52,6 +52,7 @@ export function skin(lit: LitUniforms, detail: THREE.Texture, sheet: THREE.Textu
           // Weather: dark runs down the walls, green where it is wet, and whatever lies on top of everything.
           float wall = 1.0 - smoothstep(0.25, 0.7, abs(ln.y)); if (cov > 0.05) { base *= 1.0 - 0.42 * wall * cov * smoothstep(0.42, 0.72, stain); float m = smoothstep(0.52 - 0.14 * uLush, 0.74, n0 * 0.5 + n1 * 0.3 + stain * 0.2) * cov * (0.55 + 0.45 * wall); base = mix(base, uMoss.rgb * (0.55 + 0.9 * n2), m * uMoss.w * 0.8); float up = smoothstep(0.45, 0.85, ln.y) * step(0.5, vC.a), lie = smoothstep(0.95 - uCover.w * 0.62, 1.08 - uCover.w * 0.5, n0 * 0.35 + n1 * 0.45 + 0.28) * up * cov; base = mix(base, uCover.rgb * (0.75 + 0.5 * n2), lie); gRo = mix(gRo, 0.95, lie); gMe *= 1.0 - lie; }
         `}
+        gEm += base * vec3(0.55, 0.75, 1.0) * uMoon * (0.35 + 0.65 * max(dot(ln, vec3(0.37, 0.74, 0.56)), 0.0)) * mix(0.3, 1.0, gSk);
         diffuseColor.rgb = base * mix(0.35, 1.0, gSk);
       }`.replace('uG2()', 'vG'),
       normal: sort === 'leaf' ? undefined : `{ float h = gHi * (1.0 - smoothstep(14.0, 60.0, length(vViewPosition))); vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); det = max(abs(det), 1e-7); vec3 g = (dFdx(h) * r1 + dFdy(h) * r2); vec3 nn = normal * det - g; float l = length(nn); if (l > 1e-9) normal = nn / l; }`,

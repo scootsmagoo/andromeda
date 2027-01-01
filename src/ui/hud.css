@@ -217,6 +217,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 
 /* In a small window the keys stand higher up: what somebody says goes over them, and a shout over that. */
 @media (max-width: 1240px) { .hud:not(.bare) .hud-read { bottom: 180px; } .hud.hud:not(.bare):not(.aside):has(.hud-read.on) .hud-bark { bottom: auto; top: 96px; } }
+@media (max-width: 1240px), (max-height: 640px) { .hud-read { padding: 9px 16px 10px; width: min(500px, 60vw); } .hud-read p { font-size: 16px; margin-top: 2px; } }
 
 /* What to build, along the bottom. */
 .hud-strip { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(1100px, calc(100% - 48px)); display: none; text-align: center; }

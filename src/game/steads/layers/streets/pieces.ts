@@ -3,6 +3,7 @@ import type { Dish } from '../../../../universe/culture';
 import { wareOf, SHIFT, annals, catNames, climate, feastIn, openAt, shiftOn, type Kind, type Pitch } from '../../../../universe/streets';
 import { GAMES, type Game } from '../../../../universe/village-games';
 import { ITEM } from '../../../../universe/items';
+import { VENUES, type Venue } from '../../../../universe/nightlife';
 import type { Act } from '../../../field';
 import { openCity } from '../../market';
 import { Actor, type Look, type Pose } from './actor';
@@ -47,7 +48,7 @@ const PEOPLE_SAY: Record<string, readonly string[]> = {
   morning: ['Don’t talk to me yet.', 'The best of it’s gone by eight.', 'That smell’s the ovens. That’s my alarm clock.'], night: ['I should have been home an hour ago. I’ve been saying that for an hour.', 'You meet a better sort of fool after dark.', 'Listen. You can hear the whole street breathing.'], noon: ['I only came out for string.', 'They put a bench there, and then they put a person on it. Every day, same person.'],
 };
 /** Said in passing by anybody at all. */
-export function passing(h: Hub, seed: number): string { const k = climate(h.body.def), H = h.hour, t = H < 9 && H > 4 ? 'morning' : H > 19.5 || H < 5 ? 'night' : 'noon', f = feastIn(h.culture.feast, h.day), pool = [...PEOPLE_SAY[k]!, ...PEOPLE_SAY[t]!, h.culture.saying[seed % 4]!, h.culture.manner, ...(f && f <= 3 ? [`${h.culture.feast.name} ${f === 1 ? 'tomorrow' : `in ${f} days`}. You’ll be here? You should be here.`, `${h.culture.feast.what}`] : [])]; return pool[hash32(seed, Math.floor(h.c.time / 20)) % pool.length]!; }
+export function passing(h: Hub, seed: number): string { const k = climate(h.body.def), H = h.hour, t = H < 9 && H > 4 ? 'morning' : H > 19.5 || H < 5 ? 'night' : 'noon', f = feastIn(h.culture.feast, h.day), T0 = h.c.bag<{ t: Venue[] }>('nightlife', () => ({ v: {}, t: [], x: {}, w: [] }) as { t: Venue[] }).t, V0 = Array.isArray(T0) ? VENUES[T0[T0.length - 1]!] : undefined, pool = [...(V0 ? [`That’s them. Lights, ${V0.title}. I thought they’d be taller.`, `My sister has seen ${V0.trophy}. She says you let her hold it. Did you let her hold it?`] : []), ...PEOPLE_SAY[k]!, ...PEOPLE_SAY[t]!, h.culture.saying[seed % 4]!, h.culture.manner, ...(f && f <= 3 ? [`${h.culture.feast.name} ${f === 1 ? 'tomorrow' : `in ${f} days`}. You’ll be here? You should be here.`, `${h.culture.feast.what}`] : [])]; return pool[hash32(seed, Math.floor(h.c.time / 20)) % pool.length]!; }
 
 /** A word in passing, or the flower that was bought for nobody in particular. */
 function greet(h: Hub, P: Patch, a: Actor) { if (!h.bag.flower) return h.c.shout(a.name, passing(h, a.seed)); h.bag.flower = 0; h.regard(P.hood).add(1.5); h.keep(); h.c.audio.chime(79, 0.5); h.c.shout(a.name, ['For me? What have I done? ... No, I’ll have it. I’ll have it. Thank you.', 'It’s my birthday. How did you know it’s my birthday? Nobody knows it’s my birthday.', 'I was having such a day. I’m still having it. But look.'][a.seed % 3]!); }

@@ -1,3 +1,5 @@
 import type { WardKit } from '../kit';
 import hive from './hive';
-export default { plots: { hive } } satisfies WardKit;
+import reserve from './reserve';
+import undercity from './way';
+export default { plots: { hive, reserve, undercity } } satisfies WardKit;

@@ -1,0 +1,4 @@
+import { K, type Kit } from '../stationkit';
+import { WALL } from '../../universe/capital/stacks/reserve';
+/** What is over the gate of Belvedere: a beam, and on it three chevrons in a diamond. */
+export const GATE = (k: Kit) => { const z = WALL.half, y = 9.4; k.mat([0.66, 0.65, 0.62]).box(0, y, z, WALL.gate * 2 + 2.6, 1, 1.1, 0.05); k.mat([0.1, 0.1, 0.11], K.metal).at(0, y + 2.6, z, () => { k.box(-0.95, -0.95, 0, 1.9, 1.9, 0.3); }, 0, 0, Math.PI / 4); k.glow([1, 0.82, 0.5], 2.6); for (let i = 0; i < 3; i++) for (const f of [-1, 1]) { const q = y + 1.75 + i * 0.52, w = 0.72 - i * 0.12; for (const s of [-1, 1]) { const a: [number, number, number] = [0, q + w * 0.62, z + f * 0.36], b: [number, number, number] = [s * w, q, z + f * 0.36], c: [number, number, number] = [s * w, q + 0.2, z + f * 0.36], d: [number, number, number] = [0, q + w * 0.62 + 0.2, z + f * 0.36]; if (s * f > 0) k.quad(a, b, c, d); else k.quad(b, a, d, c); } } };

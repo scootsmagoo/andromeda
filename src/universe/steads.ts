@@ -77,7 +77,7 @@ export function* enrol(C: Country): Generator<void, Stead[]> {
   while (!C.survey.next().done) yield;
   const H = (v: V3) => T.height(v.x, v.y, v.z), p = V(), q = V(), wet = !!d.ocean;
   const step = (from: V3, e: V3, f: V3, x: number, y: number, o: V3) => o.copy(from).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, y).normalize();
-  const free = (dir: V3, r: number) => !T.cityAt(dir.x, dir.y, dir.z, 1.25) && out.every((s) => s.dir.distanceTo(dir) * R > CLEAR + r + s.radius) && !C.sites.around(dir, r + 90).length && C.legsNear(dir, r + 40).every(({ road, k }) => { const l = C.leg(road, k); return !l || l.dir.every((g) => g.distanceTo(dir) * R > r + 20); });
+  const free = (dir: V3, r: number) => !T.cityAt(dir.x, dir.y, dir.z, 1.25) && out.every((s) => s.dir.distanceTo(dir) * R > CLEAR + r + s.radius) && C.sites.around(dir, r + 260).every((q) => q.dir.distanceTo(dir) * R > r + Math.max(90, q.radius + 60)) && C.legsNear(dir, r + 40).every(({ road, k }) => { const l = C.leg(road, k); return !l || l.dir.every((g) => g.distanceTo(dir) * R > r + 20); }) && C.around(dir, r + 230).every((l) => l.dir.distanceTo(dir) * R > r + l.radius + 60);
   for (const [ki, kind] of STEAD_KINDS.entries()) {
     const K = STEAD[kind], n = K.many(d, new Rng(hash32(d.seed, 0x57ead, ki)), T.cities.length);
     for (let i = 0; i < n; i++) {

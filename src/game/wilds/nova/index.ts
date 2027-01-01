@@ -40,7 +40,7 @@ export class Nova implements Wonder {
     this.isles = TOWNS.map((t, i) => { const p = at(t.angle, HOOP + LEGS), u = i - 2; return { i, p, v: V(), q: new THREE.Quaternion().setFromUnitVectors(UP, a.copy(p).normalize()).multiply(q0.setFromAxisAngle(UP, i * 1.3)), burn: 0, how: 'legs', t: 0, from: p.clone(), slot: V(HARBOUR + 2600 - Math.abs(u) * 900, (i % 2 ? 1 : -1) * 1900 + 300, u * 2300), hurt: 0 } as Isle; });
     at(0.03, 28.2e3, -500, this.ferry); this.work = [
       () => this.star.cells.build(),
-      () => { this.hoop = new Lot(this.skin, piece(), SEGS, this.scene); this.wheel(); },
+      () => { this.hoop = new Lot(this.skin, piece(w.tier === 'least' || w.tier === 'low'), SEGS, this.scene); this.wheel(); },
       ...[0, 1, 2].map((k) => () => { const of = this.isles.filter((t) => TOWNS[t.i]!.kind === k), lot = new Lot(this.skin, town(k), of.length, this.scene); this.decks.push(lot); }),
       () => { this.stilts = new Lot(this.skin, legs(), 5, this.scene); this.long = new Lot(this.skin, longleg(), 1, this.scene); this.isles.forEach((t, i) => { a.copy(t.p).normalize(); this.stilts.put(i, b.copy(a).multiplyScalar(HOOP), t.q); }); at(LAMP_AT, 1, 0, a); this.long.put(0, b.copy(a).multiplyScalar(HOOP), q0.setFromUnitVectors(UP, a.negate())); },
       () => { this.shields = new Lot(this.skin, shield(), SHADES.length, this.scene); SHADES.forEach((s, i) => { if (!s.moon) this.shields.put(i, s.at, q0.setFromUnitVectors(UP, a.copy(s.at).normalize().negate()), s.r); }); this.house = new Lot(this.skin, lamphouse(), 1, this.scene); this.placeLamp(at(LAMP_AT, LAMP, 0, a), 1); },

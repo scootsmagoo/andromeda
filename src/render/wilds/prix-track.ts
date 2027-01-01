@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { spend } from '../../core/spare';
 import { THEMES, LOOK, Z, spot, type Track } from '../../game/wilds/prix/plan';
 import type { Race } from '../../game/wilds/prix/sim';
@@ -38,7 +39,7 @@ export class Road {
   grow(ms: number) { if (!this.done && spend(ms, () => !!this.work.next().done)) this.done = true; return this.done; }
 
   private *build(): Generator<void> {
-    const t = this.track, step = 2, rings = Math.ceil(t.n / step), C = CUT.length, road = this.roadSkin(), edge = this.edgeSkin(), wall = this.wallSkin();
+    const t = this.track, step = 2, rings = Math.ceil(t.n / step), C = CUT.length, road = this.roadSkin(), edge = this.edgeSkin(), wall = this.wallSkin(), edges: THREE.BufferGeometry[] = [], walls: THREE.BufferGeometry[] = [];
     for (let a = 0; a < rings; a += ROWS) {
       const n = Math.min(ROWS, rings - a) + 1, pos = new Float32Array(n * C * 3), nor = new Float32Array(n * C * 3), aR = new Float32Array(n * C * 4), aA = new Float32Array(n * C * 3), aB = new Float32Array(n * C * 3), idx: number[] = [], aG = new Float32Array(n * C);
       const eN = n * 4, eP = new Float32Array(eN * 3), eQ = new Float32Array(eN * 3), eS = new Float32Array(eN * 4), eC = new Float32Array(eN * 3), eI: number[] = [], wP = new Float32Array(eN * 3), wS = new Float32Array(eN * 4), wC = new Float32Array(eN * 3), wI: number[] = [];
@@ -59,9 +60,11 @@ export class Road {
       }
       const g = this.keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aR', new THREE.BufferAttribute(aR, 4)); g.setAttribute('aA', new THREE.BufferAttribute(aA, 3)); g.setAttribute('aB', new THREE.BufferAttribute(aB, 3)); g.setAttribute('aG', new THREE.BufferAttribute(aG, 1)); g.setIndex(idx); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, road); m.receiveShadow = false; this.solid.add(m); yield;
-      const e = this.keep(new THREE.BufferGeometry()); e.setAttribute('position', new THREE.BufferAttribute(eP, 3)); e.setAttribute('aT', new THREE.BufferAttribute(eQ, 3)); e.setAttribute('aS', new THREE.BufferAttribute(eS, 4)); e.setAttribute('aC', new THREE.BufferAttribute(eC, 3)); e.setIndex(eI); e.computeBoundingSphere(); this.glow.add(new THREE.Mesh(e, edge));
-      const f = this.keep(new THREE.BufferGeometry()); f.setAttribute('position', new THREE.BufferAttribute(wP, 3)); f.setAttribute('aS', new THREE.BufferAttribute(wS, 4)); f.setAttribute('aC', new THREE.BufferAttribute(wC, 3)); f.setIndex(wI); f.computeBoundingSphere(); this.glow.add(new THREE.Mesh(f, wall)); yield;
+      const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(eP, 3)); e.setAttribute('aT', new THREE.BufferAttribute(eQ, 3)); e.setAttribute('aS', new THREE.BufferAttribute(eS, 4)); e.setAttribute('aC', new THREE.BufferAttribute(eC, 3)); e.setIndex(eI); edges.push(e);
+      const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.BufferAttribute(wP, 3)); f.setAttribute('aS', new THREE.BufferAttribute(wS, 4)); f.setAttribute('aC', new THREE.BufferAttribute(wC, 3)); f.setIndex(wI); walls.push(f); yield;
     }
+    // The lit edges are next to nothing each: six lengths of road to a draw.
+    for (const [L, m] of [[edges, edge], [walls, wall]] as const) for (let i = 0; i < L.length; i += 6) { const g = this.keep(mergeGeometries(L.slice(i, i + 6))!); g.computeBoundingSphere(); this.glow.add(new THREE.Mesh(g, m)); yield; }
     yield* this.things();
   }
   private roadSkin() {

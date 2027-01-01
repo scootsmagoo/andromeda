@@ -63,7 +63,7 @@ export class Wrecks {
   }
   private mat: THREE.MeshStandardMaterial; private time: THREE.IUniform;
   private constructor(world: World, gloom: Gloom, private plan: Plan) {
-    const u = hullUniforms(world.tex.detail, colours(3), null); this.time = u.uTime!; this.mat = belong(old(shipSkin(world.lit, u)), gloom, true); this.made.push(this.mat); this.near2 = (world.least ? 1500 : world.quality === 'low' ? 2400 : world.quality === 'medium' ? 3200 : 5200) ** 2;
+    const u = hullUniforms(world.tex.detail, colours(3), null); this.time = u.uTime!; this.mat = belong(old(shipSkin(world.lit, u)), gloom, true); this.made.push(this.mat); this.near2 = (world.least ? 1100 : world.quality === 'low' ? 1700 : world.quality === 'medium' ? 3200 : 5200) ** 2;
     this.bits = null as unknown as THREE.InstancedMesh;
   }
   private put(kind: Kind, near: THREE.BufferGeometry, far: THREE.BufferGeometry) {

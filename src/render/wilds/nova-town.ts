@@ -45,18 +45,18 @@ export class Lot {
 }
 
 /** A lattice for things there are dozens of: four chords and a zigzag up each side, a quarter of the work of a proper one. */
-function girder(k: Kit, a: P, b: P, w: number, t: number) {
-  k.toward(a, b, (l) => { const n = Math.max(1, Math.round(l / (w * 1.5))), h = w / 2, c = [[-h, -h], [h, -h], [h, h], [-h, h]] as const; for (const [x, z] of c) k.rod([x, 0, z], [x, l, z], t * 0.62, 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const f = (i + j) % 2, p = c[(j + f) % 4]!, q = c[(j + 1 - f) % 4]!; k.rod([p[0], (i / n) * l, p[1]], [q[0], ((i + 1) / n) * l, q[1]], t * 0.45, 3); } });
+function girder(k: Kit, a: P, b: P, w: number, t: number, slim = false) {
+  k.toward(a, b, (l) => { const n = Math.max(1, Math.round(l / (w * (slim ? 3 : 1.5)))), h = w / 2, c = [[-h, -h], [h, -h], [h, h], [-h, h]] as const; for (const [x, z] of c) k.rod([x, 0, z], [x, l, z], t * 0.62, slim ? 3 : 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const f = (i + j) % 2, p = c[(j + f) % 4]!, q = c[(j + 1 - f) % 4]!; k.rod([p[0], (i / n) * l, p[1]], [q[0], ((i + 1) / n) * l, q[1]], t * 0.45, 3); } });
 }
 export const SEGS = 72;
 /** One piece of the hoop: its middle at the origin, X out from the star, Z along. It wears its shields on the inside, and people have hung things on the outside. */
-export function piece(): THREE.BufferGeometry {
+export function piece(slim = false): THREE.BufferGeometry {
   const k = new Kit(), L = (TAU * HOOP) / SEGS, r = new Rng(8), sag = (z: number) => HOOP - Math.sqrt(HOOP * HOOP - z * z);
   const n = 6; for (let i = 0; i < n; i++) { const z0 = -L / 2 + (L * i) / n + 6, z1 = -L / 2 + (L * (i + 1)) / n - 6, x0 = -26 - sag(z0), x1 = -26 - sag(z1);
     for (const s of [-1, 1]) { k.mat(i % 2 ? COPPER : BRASS, K.radiator, i + s); k.quad([x0, s > 0 ? 10 : -150, z0], [x1, s > 0 ? 10 : -150, z1], [x1, s > 0 ? 150 : -10, z1], [x0, s > 0 ? 150 : -10, z0]); k.mat(IRON, K.hull, i); k.quad([x1 + 9, s > 0 ? 10 : -150, z1], [x0 + 9, s > 0 ? 10 : -150, z0], [x0 + 9, s > 0 ? 150 : -10, z0], [x1 + 9, s > 0 ? 150 : -10, z1]); }
-    const y = (z: number): P => [-sag(z), 0, z]; k.mat(IRON, K.metal); girder(k, y(z0 - 6), y(z1 + 6), 44, 5); for (const s of [-1, 1]) { k.mat(IRON, K.metal).bar([x0 + 14, s * 150, z0 - 6], [x1 + 14, s * 150, z1 + 6], 12, 9); k.glow(WARM, 5).box(x0 + 20, s * 150 - 2, (z0 + z1) / 2, 5, 5, 14); k.mat(IRON, K.metal).rod([x0 + 12, s * 146, z0], [0 - sag(z0), 0, z0], 4, 5); } }
+    const y = (z: number): P => [-sag(z), 0, z]; k.mat(IRON, K.metal); girder(k, y(z0 - 6), y(z1 + 6), 44, 5, slim); for (const s of [-1, 1]) { k.mat(IRON, K.metal).bar([x0 + 14, s * 150, z0 - 6], [x1 + 14, s * 150, z1 + 6], 12, 9); k.glow(WARM, 5).box(x0 + 20, s * 150 - 2, (z0 + z1) / 2, 5, 5, 14); k.mat(IRON, K.metal).rod([x0 + 12, s * 146, z0], [0 - sag(z0), 0, z0], 4, slim ? 3 : 5); } }
   // Sheds, tanks and somebody's washing.
-  for (let i = 0; i < 9; i++) { const z = r.range(-L / 2 + 40, L / 2 - 40), y = r.range(-90, 90), s = r.range(14, 34); k.at(24 - sag(z), y, z, () => { if (i % 3) k.mat(i % 2 ? CREAM : BRICK, K.windows, i).box(0, 0, 0, s, s * r.range(0.6, 1.6), s * 1.4, 2); else k.mat(BRASS, K.metal, i).ball(0, 0, 0, s * 0.6, 8); }, 0, 0, -Math.PI / 2); }
+  for (let i = 0; i < 9; i++) { const z = r.range(-L / 2 + 40, L / 2 - 40), y = r.range(-90, 90), s = r.range(14, 34); k.at(24 - sag(z), y, z, () => { if (i % 3) k.mat(i % 2 ? CREAM : BRICK, K.windows, i).box(0, 0, 0, s, s * r.range(0.6, 1.6), s * 1.4, 2); else k.mat(BRASS, K.metal, i).ball(0, 0, 0, s * 0.6, slim ? 5 : 8); }, 0, 0, -Math.PI / 2); }
   return k.build();
 }
 

@@ -32,6 +32,12 @@ export default async (page, shot, base, args) => {
   const list = args?.length ? args : ['terran::wood'];
   /** Parts that are not places: what is played. */
   const PLAY = {
+    // Nothing in the water, in brooks, or where a stead, a road or a house has cleared the ground.
+    async clear() {
+      const r = await go('by a stead', async () => { let s = null; for (const [t, n] of [['ocean', 0], ['terran', 1], ['ocean', 1], ['terran', 2], ['terran', 0]]) { await country(t, n, 'turf'); await run(2); s = G.outdoors.steads().filter((q) => B.heightAt(q.dir) > 3 && /village|outland|harbour/.test(q.kind))[0]; if (s) break; } if (!s) return 'none near'; const R = B.def.radius, e = new V(0, 1, 0).cross(s.dir).normalize(), d = s.dir.clone().multiplyScalar(R).addScaledVector(e, (s.radius ?? 40) + 22).normalize(); stand(d.clone().multiplyScalar(R + B.heightAt(d)), e.negate()); await run(4); await see(); await run(3); await see();
+        let live = 0, inPlot = 0, wet = 0, brook = 0; const p = new V(), worst = {}; for (const g of B.group.children) if (g.userData.scatter) for (const m of g.children) { const a = m.instanceMatrix.array, id = m.userData.kit.kind?.id ?? 'own'; for (let o = 0; o < a.length; o += 16) { if (!a[o] && !a[o + 1] && !a[o + 2]) continue; live++; p.set(a[o + 12], a[o + 13], a[o + 14]).add(g.position); for (const q of B.cleared) if (q.pos.distanceToSquared(p) < q.r * q.r * 0.98) { inPlot++; worst[id] = (worst[id] ?? 0) + 1; break; } if (B.def.ocean && p.length() < R - 0.3) wet++; if (live % 7 === 0 && id !== 'pebble' && id !== 'own') { const u = p.clone().normalize(); if (lay(u).brook > 0.7) brook++; } } }
+        return { name: s.name, kind: s.kind, plots: B.cleared.length, live, inPlot, wet, brook, worst }; }); ok('nothing where it should not be', r?.live > 1000 && r.plots > 0 && !r.inPlot && !r.wet); await look('stead');
+    },
     // Flowers shut and open: the same meadow by day and by night.
     async night() { for (const [n, sun] of [['day', 0.6], ['dusk', 0.03], ['dark', -0.5]]) { await go(n, async (s) => { if (!window.B) await country('terran', 0, 'turf'); const s0 = [...HERE.toArray()]; hour(B, HERE, s); stand(HERE, level(new V(0.3, 0.8, 0.5), HERE)); G.walker.pitch = -0.2; await run(3); return { day: F(B.growth.day.value), lay: LAY()?.blow.air?.what, s0: s0.length }; }, sun); await look(`meadow-${n}`); } },
     // The odd ones, each run past once, on the first world that has the pod and the bell.

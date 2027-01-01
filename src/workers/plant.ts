@@ -44,7 +44,7 @@ export function strew(S: Square, kinds: readonly PlantKind[], much: number, bag:
   for (const k of kinds) {
     const r = new Rng(hash32(t.def.seed, S.q.face, S.q.level, S.q.x, S.q.y, hash32(k.id.length, k.id.charCodeAt(0), k.id.charCodeAt(1), k.id.charCodeAt(2)))), off = hash32(k.id.charCodeAt(0), k.id.charCodeAt(1), k.id.charCodeAt(2), 5) % 5000;
     if (k.id === 'reed' || k.id === 'hedge') { along(S, k, k.id === 'reed' ? much : Math.min(1, much * 1.3), r, bag); continue; }
-    const want = k.many * S.area * (k.many < 30 ? Math.min(1, 0.5 + 0.5 * much) : much) * (k.slot === 'floor' && (t.def.type === 'desert' || t.def.type === 'ice') ? 2 : 1), N = Math.floor(want) + (r.next() < want % 1 ? 1 : 0), lo = (k.gap - 0.5) * 0.9, w = k.drift ? 1 / k.drift : 0;
+    const want = k.many * S.area * (k.many < 30 ? Math.min(1, 0.5 + 0.5 * much) : much) * (k.slot === 'floor' && (t.def.type === 'desert' || t.def.type === 'ice') ? (k.id === 'pebble' ? 1.3 : 2) : 1), N = Math.floor(want) + (r.next() < want % 1 ? 1 : 0), lo = (k.gap - 0.5) * 0.9, w = k.drift ? 1 / k.drift : 0;
     for (let i = 0; i < N; i++) {
       const fu = r.next(), fv = r.next(), keep = r.next(), yaw = r.next() * 6.283, sz = r.next(), tint = r.range(0.78, 1.15), warm = r.range(-1, 1), tall = r.range(0.88, 1.14);
       const like = k.where(S.look(fu, fv, lay)); if (like <= keep) continue;

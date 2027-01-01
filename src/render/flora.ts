@@ -500,7 +500,7 @@ export class FloraKit {
     this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season });
     const draw = (far: boolean) => { if (!crown) return shapeOf(id, T, seed, far, reach); const m = new MeshBuilder(); crown(m, new Rng(seed), T, far, this.def.flora?.height ?? 11); return m.build(); };
     if (crown && !this.broad) return; const near = draw(false), far = draw(true); near.computeBoundingBox(); const tall = near.boundingBox!.max.y;
-    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : 55) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; this.geo.set(id, k); return k;
+    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : 36) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; this.geo.set(id, k); return k;
   }
   /** What is not planted, but is drawn in the same way: see SHAPES. */
   loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 0); }
@@ -549,7 +549,7 @@ export class FloraKit {
       if (k.reach) m.visible = dist < k.reach * this.grassRange.value; if (m.geometry !== g) m.geometry = g;
       // Sown in no order, so that leaving out the last of them thins the lot, one here and one there, where nobody could count them.
       if (this.lush > 0 && !k.shadow && m.visible) m.count = Math.ceil((m.instanceMatrix.count) * (1 - 0.62 * smoothstep(0.16, 0.8, dist / (this.grassRange.value * Math.max(1, k.reach ?? 1)))));
-      m.castShadow = k.soft ? dist < 9 : k.shadow && dist < FloraKit.reach;
+      m.castShadow = k.soft ? dist < 3 : k.shadow && dist < FloraKit.reach;
     }
   }
 

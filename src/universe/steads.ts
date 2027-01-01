@@ -3,6 +3,7 @@ import { clamp } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { deepName } from './delvesort';
 import { tangents } from '../render/life-mesh';
+import { marvelAt, marvelName } from './marvels';
 import { properName } from './names';
 import { PEOPLE_IDS, type PeopleId } from './peoples';
 import { explorable, type Site } from './sites';
@@ -25,7 +26,7 @@ export type SteadKind =
   /** The world itself. */ | 'marvel' | 'lair';
 
 export interface SteadRule {
-  hint: string; name(r: Rng, world: number, nth: number): string;
+  hint: string; name(r: Rng, world: number, nth: number, d: PlanetDef): string;
   /** Metres from the middle to where it stops mattering; how steep it may be there; and from how far off, past that, it is built. */
   radius: number; slope: number; reach: number;
   /** How many, and whether by the sea, not far from a town, or anywhere at all. */
@@ -44,7 +45,7 @@ export const STEAD: Record<SteadKind, SteadRule> = {
   lostcity: { hint: 'Walls, a great many of them', radius: 320, slope: 0.14, reach: 2600, where: 'any', name: (r) => `${r.pick(['Old', 'Lost', 'Sunken', 'High', 'Silent'])} ${properName(r)}`, many: (d, r) => (bare(d) ? (r.chance(0.3) ? 1 : 0) : d.type === 'molten' ? (r.chance(0.4) ? 1 : 0) : r.int(1, 2)) },
   delve: { hint: 'A door in the ground', radius: 60, slope: 0.2, reach: 1000, where: 'any', name: deepName, many: (_d, r) => r.int(2, 4) },
   underland: { hint: 'Warm air from a hole', radius: 70, slope: 0.3, reach: 1100, where: 'any', name: of('Below', 'Underland', 'Hollows', 'Nether'), many: (d, r) => (d.radius < 110e3 ? (r.chance(0.4) ? 1 : 0) : 1) },
-  marvel: { hint: 'Something on the skyline', radius: 380, slope: 0.3, reach: 5200, where: 'any', name: (r) => `${r.pick(['The', 'Great', 'Old'])} ${properName(r)}`, many: (d, r) => (d.radius < 110e3 ? r.int(1, 2) : r.int(3, 5)) },
+  marvel: { hint: 'Something on the skyline', radius: 260, slope: 0.22, reach: 6100, where: 'any', name: (r, _w, i, d) => marvelName(r, marvelAt(d, i)), many: (d, r) => (d.radius < 110e3 ? r.int(1, 2) : r.int(2, 4)) },
   lair: { hint: 'Very large tracks', radius: 200, slope: 0.3, reach: 2200, where: 'any', name: (r) => properName(r), many: (d, r) => (d.radius < 110e3 ? (r.chance(0.5) ? 1 : 0) : r.int(1, 2)) },
 };
 /** The order they are given their ground in. New kinds go on the end, or everything after them moves. */
@@ -103,7 +104,7 @@ export function* enrol(C: Country): Generator<void, Stead[]> {
       yield; let got: (typeof tries)[number] | undefined; for (const t of tries.sort((a, b) => a.cost - b.cost)) { if (free(t.dir, K.radius)) { got = t; break; } yield; }
       if (!got) continue;
       const look = town && T.cities.reduce((a, b) => (got!.dir.distanceToSquared(V(a.x, a.y, a.z)) < got!.dir.distanceToSquared(V(b.x, b.y, b.z)) ? a : b)), r2 = new Rng(seed ^ 0x77);
-      out.push({ id: `s${kind}${i}`, kind, nth: i, seed, name: K.name(r2, d.seed, i), hint: K.hint, radius: K.radius, dir: got.dir, h: got.h, turn: got.turn, tier: r2.weighted([[1, 5], [2, 3], [3, 1.4]] as const), town: look ?? null, people: HOMES.has(kind) && r2.chance(0.45) ? r2.pick(PEOPLE_IDS) : null });
+      out.push({ id: `s${kind}${i}`, kind, nth: i, seed, name: K.name(r2, d.seed, i, d), hint: K.hint, radius: K.radius, dir: got.dir, h: got.h, turn: got.turn, tier: r2.weighted([[1, 5], [2, 3], [3, 1.4]] as const), town: look ?? null, people: HOMES.has(kind) && r2.chance(0.45) ? r2.pick(PEOPLE_IDS) : null });
     }
   }
   return out;

@@ -24,7 +24,7 @@ export default async (page, shot, base, args) => {
     return [G.world.nearest.def.type, L.everyone.length, G.mode];
   }, { what, type: process.env.TYPE, at: process.env.AT?.split(',').map(Number) });
   console.log(JSON.stringify(await page.evaluate(async ({ settle, secs }) => {
-    G.world.draw = () => {}; for (const l of G.field.layers ?? []) wrap(l, 'update', `layer ${l.constructor.name}`);
+    G.world.draw = () => {}; for (const l of G.field.layers ?? []) { wrap(l, 'update', `layer ${l.constructor.name}`); for (const q of l.constructor.name === 'Everywhere' ? l.on : []) wrap(q, 'update', `  every ${q.constructor.name}`); }
     const step = async (n, rec) => { for (let i = 0; i < n; i++) { for (const e of T.values()) e.now = 0; hs = 0; const t = performance.now(); G.step(1 / 60); if (rec) { for (const e of T.values()) e.all.push(e.now); (T.get('STEP') ?? T.set('STEP', { now: 0, all: [] }).get('STEP')).all.push(performance.now() - t); (T.get('heights') ?? T.set('heights', { now: 0, all: [] }).get('heights')).all.push(hs); } if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0)); } };
     const sum = () => { const o = {}; for (const [k, e] of T) { const a = e.all.sort((x, y) => x - y), n = a.length; if (!n) continue; const cut = a.slice(0, Math.ceil(n * 0.95)), m = a.reduce((x, y) => x + y, 0) / n; if (m < 0.015) continue; o[k] = `${m.toFixed(2)} trim ${(cut.reduce((x, y) => x + y, 0) / cut.length).toFixed(2)} p50 ${a[n >> 1].toFixed(2)} max ${a[n - 1].toFixed(1)}`; e.all = []; } return o; };
     for (const e of T.values()) e.all = []; const first = steps.slice(); steps.length = 0;

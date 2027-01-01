@@ -114,9 +114,11 @@ export class Law {
   /** Somebody is about to call it in. */
   get calls() { return this.pending.length; }
 
+  /** Something nobody minds just now, such as bad driving in a street race. */
+  deaf: Crime | null = null;
   /** Called with every crime, whether or not anybody saw it. */
   report(crime: Crime, at: Vector3, n = 1) {
-    if (this.martial || this.state === 'arrest' || !this.town || (this.out && !this.level)) return;
+    if (crime === this.deaf || this.martial || this.state === 'arrest' || !this.town || (this.out && !this.level)) return;
     // The same scuffle is one scuffle, however many blows.
     const now = this.time, same = (r: Report) => r.crime === crime && crime !== 'murder' && now - r.time < 1.5 && r.at.distanceToSquared(at) < 64;
     if (n <= 1 && (this.book.slice(-4).some(same) || this.pending.some(same))) return;

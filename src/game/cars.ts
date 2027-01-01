@@ -121,6 +121,8 @@ export class Cars {
   private bent = 0; private roll = 0;
   private high = 0;
   private lift = 0;
+  /** How far over the middle of the planet something would like to have the car, metres, or null: a race that follows a line in the air. It is carried towards it, gently, unless the driver says otherwise. */
+  carry: number | null = null;
   /** What the driver asks for, before anything has been run into. The view leads and the car follows it round. */
   private drive(c: Car, dt: number, w: Wheel, on: Footing) {
     const R = c.planet.def.radius, up = d2.copy(c.pos).normalize(), b = c.body, level = (v: THREE.Vector3) => v.addScaledVector(up, -v.dot(up)).normalize();
@@ -146,10 +148,10 @@ export class Cars {
     b.vx = f.x * v + side.x * lat * keep; b.vz = f.z * v + side.z * lat * keep;
     if (high < 1.2 && (this.slide > 5 || (w.go < 0 && was > 12))) this.pile.screech(saturate(Math.max((this.slide - 4) / 10, w.go < 0 ? (was - 10) / 30 : 0)));
     // Off the ground it goes where you look. On it, only Space gets it into the air.
-    const rise = (flat > 0.5 ? Math.min(0, w.lift) - 0.25 * high : w.lift) * lerp(9, 20, air) * E.lift * (U?.lift ?? 1) + (high > 1.2 ? Math.sin(this.tilt + 0.08) * Math.max(0, v) * 0.8 : 0) - Math.max(0, high - CEILING) * 0.5;
+    const rise = (flat > 0.5 ? Math.min(0, w.lift) - 0.25 * high : w.lift) * lerp(9, 20, air) * E.lift * (U?.lift ?? 1) + (high > 1.2 ? Math.sin(this.tilt + 0.08) * Math.max(0, v) * 0.8 : 0) - Math.max(0, high - CEILING) * 0.5 + (this.carry !== null && !w.lift && flat <= 0.5 ? clamp((this.carry - c.pos.length()) * 1.6, -7, 9) : 0);
     this.vy = b.vy + (rise - b.vy) * damp(3 * hold, dt);
     b.vy = this.vy; b.wx = b.wz = 0;
-    this.lift = w.lift; this.bent = off;
+    this.lift = w.lift || (this.carry !== null && this.carry > c.pos.length() + 0.5 ? 0.1 : 0); this.bent = off;
   }
   /** Afterwards: the road under it, and how it leans. */
   private settle(c: Car, dt: number, on: Footing) {

@@ -22,7 +22,7 @@ export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const a = V(), b = V(), UP = V(0, 1, 0);
 
 /** Something burning: flames, smoke, or both. */
-export interface Fire { x: number; y: number; z: number; /** Flame, about a metre across at 1. */ size: number; smoke: number; /** Sparks now and then. */ spit?: number; owed?: number }
+export interface Fire { x: number; y: number; z: number; /** Flame, about a metre across at 1. */ size: number; smoke: number; /** Sparks now and then. */ spit?: number; /** What comes off it is steam, or whatever the ground here is made of, and not black. */ steam?: boolean; owed?: number }
 
 /** Somebody who is not in a fight: pose, place and patience. Patch metres. */
 export interface Soul {
@@ -194,7 +194,7 @@ export abstract class OpenPlace implements Place {
         f.owed -= 0.075;
         const w = Math.max(0.12, f.size * 0.3);
         if (f.size > 0) P.put(Puff.Fire, f.x + (r() - 0.5) * w * 2, f.y + r() * 0.12, f.z + (r() - 0.5) * w * 2, (r() - 0.5) * 0.3, 0.9 + f.size * 0.7 + r() * 0.6, (r() - 0.5) * 0.3, 0.42 * f.size + 0.12, 0.8);
-        if (f.smoke > 0 && r() < 0.16 + 0.1 * f.smoke) P.put(Puff.Smoke, f.x, f.y + 0.6 + f.size * 0.7, f.z, 0.25 + r() * 0.3, 1.1 + r() * 0.8, (r() - 0.5) * 0.4, 0.5 + f.smoke * 0.55, 1 + f.smoke * 0.5);
+        if (f.smoke > 0 && r() < 0.16 + 0.1 * f.smoke) P.put(f.steam ? Puff.Dust : Puff.Smoke, f.x, f.y + 0.6 + f.size * 0.7, f.z, 0.25 + r() * 0.3, 1.1 + r() * 0.8, (r() - 0.5) * 0.4, 0.5 + f.smoke * 0.55, 1 + f.smoke * 0.5);
         if (r() < (f.spit ?? 0.05)) P.put(Puff.Spark, f.x, f.y + 0.3, f.z, (r() - 0.5) * 1.4, 1.5 + r() * 2.4, (r() - 0.5) * 1.4, 1, 1.4);
       }
     }

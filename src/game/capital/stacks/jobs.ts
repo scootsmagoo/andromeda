@@ -126,7 +126,7 @@ export class Jobs {
   // ---- For the place
 
   acts(out: Act[], put: Put) {
-    const me = this.h.near, h = this.h; if (this.hung && !this.slip && Math.hypot(me.x - LIFT.x, me.z) < 4 && Math.abs(me.y - h.lift.y - 2.8) < 1.6) { const q = ([[1.2, 1.2], [-1.2, -1.2], [-1.4, 1.1]] as const)[this.shoes]!; out.push(put(`shoe${this.shoes}`, LIFT.x + q[0], h.lift.y + 2.82, q[1], 2.2, ['Lever the first shoe back', 'Lever the second shoe back', 'Lever the last shoe back'][this.shoes]!, () => this.shoe(), { hold: 2.2 })); }
+    const me = this.h.near, h = this.h; if (this.hung && !this.slip && Math.hypot(me.x - LIFT.x, me.z) < 4 && Math.abs(me.y - h.lift.y - 2.8) < 1.6) { const q = ([[1.2, 1.2], [-1.2, -1.2], [-1.4, 1.1]] as const)[this.shoes]!; out.push(put(`shoe${this.shoes}`, LIFT.x + q[0], h.lift.y + 2.82, q[1], 2.9, ['Lever the first shoe back', 'Lever the second shoe back', 'Lever the last shoe back'][this.shoes]!, () => this.shoe(), { hold: 2.2 })); }
     for (const [i, t] of RISER.cocks.entries()) { const p = spot(t, 0.3); if (Math.abs(me.y - p.y) > 2 || Math.hypot(me.x - p.x, me.z - p.z) > 3.4) continue; const n = this.water?.n ?? 0; if (i < n) continue; out.push(put(`cock${i}`, p.x, p.y, p.z, 2.6, 'Break the seal and open the stopcock', () => this.cock(i), { hold: 1.6, off: i > n ? `There is no water here yet. Open floor ${floorAt(high(RISER.cocks[n]!))} first` : null })); }
   }
   sights(s: Mark, near: (x: number, y: number, z: number, r: number) => boolean) {

@@ -20,7 +20,8 @@ export const cameBy = (c: Pick<Ctx, 'time'>): Way | null => (last && c.time - la
 export function onWay(f: (w: Way) => void) { ears.add(f); return () => void ears.delete(f); }
 /** Out of the undercity and up behind the plot. False if there is no such place. */
 export function surface(c: Ctx, w: Way): boolean {
-  const b = c.world.nearest, q = WAYS[w], s = b && rollOf(b).finish().find((p) => p.plot?.def.id === q.plot); if (!b || !s) return false; if (c.room) c.leave(); const me = c.walker; if (!me) return false;
+  const b = c.world.nearest, q = WAYS[w], s = b && rollOf(b).finish().find((p) => p.plot?.def.id === q.plot); if (!b || !s) return false; if (!c.walker) return false;
   const S = new Seat(b, s.dir, s.h, s.turn), p = w === 'belvedere' ? S.global(38, 0, -70, new THREE.Vector3()) : S.global(0, 0, -q.at, new THREE.Vector3()); p.setLength(b.def.radius + b.heightAt(p.clone().normalize()) + 0.1); const to = S.global(0, 0, 0, new THREE.Vector3()).sub(p); to.addScaledVector(p, -to.dot(p) / p.lengthSq()).normalize();
-  me.pos.copy(p); me.vel.set(0, 0, 0); me.turnTo(to, 0.1); last = { w, t: c.time }; for (const f of ears) f(w); c.audio.grind(0.8, 0.8); return true;
+  // Whoever leaves a room gets a new pair of feet, so the place has to go out with the leaving.
+  if (c.room) c.leave({ pos: p, face: to }); else { const me = c.walker; me.pos.copy(p); me.vel.set(0, 0, 0); me.turnTo(to, 0.1); } last = { w, t: c.time }; for (const f of ears) f(w); c.audio.grind(0.8, 0.8); return true;
 }

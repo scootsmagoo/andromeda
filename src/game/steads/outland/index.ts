@@ -1,0 +1,10 @@
+import { formOf, type FormId } from '../../../universe/outland';
+import type { SteadMaker } from '../kit';
+import { Outland, type Form } from './place';
+import { CAMP, CLIFF } from './sand';
+import { WELLS } from './wells';
+
+const FORM: Partial<Record<FormId, Form>> = { wells: WELLS, camp: CAMP, cliff: CLIFF };
+/** People living on desert, ice, toxic and molten worlds, each in one of the ways there are of doing it. */
+const make: SteadMaker = (s, b, c) => new Outland(s, b, c, FORM[formOf(b.def.type, b.def.seed, s.nth)] ?? WELLS);
+export default make;

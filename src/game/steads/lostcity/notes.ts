@@ -7,7 +7,7 @@ export class Notes {
   constructor(private folk: Folk) {}
   private build() {
     const r = this.root = document.createElement('section'); r.setAttribute('aria-label', `Signs of ${this.folk.name}`); r.className = 'lc-notes';
-    r.style.cssText = 'position:fixed;left:22px;top:50%;transform:translateY(-58%);width:214px;padding:12px 14px;pointer-events:none;z-index:6;color:#efe6d2;background:rgba(14,12,10,.72);border:1px solid rgba(239,230,210,.2);border-radius:6px;font:13px/1.35 inherit;opacity:0;transition:opacity .25s'; document.body.append(r); return r;
+    r.style.cssText = 'position:fixed;right:22px;top:190px;width:214px;padding:12px 14px;pointer-events:none;z-index:6;color:#efe6d2;background:rgba(14,12,10,.72);border:1px solid rgba(239,230,210,.2);border-radius:6px;font:13px/1.35 inherit;opacity:0;transition:opacity .25s'; document.body.append(r); return r;
   }
   /** `what` is what to call each sign, or null for one that cannot be read; `ask` is the question on the door; `row` its signs. Null hides it. */
   show(v: { what: (string | null)[]; ask?: string; row?: readonly number[] } | null) {

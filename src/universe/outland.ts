@@ -28,6 +28,8 @@ export class Peril {
     this.t += dt; const end = this.state === 'calm' ? this.next : this.state === 'warn' ? this.warn : this.on; if (this.t < end) return null;
     this.t = 0; this.state = this.state === 'calm' ? 'warn' : this.state === 'warn' ? 'on' : 'calm'; if (this.state === 'calm') this.next = this.every * (0.75 + (hash32(this.seed, ++this.n, 2) % 100) / 200); return this.state;
   }
+  /** 0 to 1: how far along the quiet is, for whoever keeps count of it. */
+  get due() { return this.state === 'calm' ? Math.min(1, this.t / this.next) : 1; }
   /** 0 to 1: how much of it there is, coming on and going off again. */
   get k() { return this.state === 'calm' ? Math.max(0, 1 - this.t / 7) * (this.n ? 1 : 0) : this.state === 'warn' ? 0.25 * (this.t / this.warn) ** 2 : Math.min(1, 0.25 + this.t / 4); }
 }

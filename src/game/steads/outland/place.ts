@@ -33,6 +33,7 @@ export interface Form {
   /** Where each step of each task is done: by task, then step. */ spots(P: Outland, task: string, step: number): Hot[];
   /** Effects of getting on with it. */ did?(P: Outland, task: string, step: number, i: number): void; began?(P: Outland, task: string, step: number): void;
   chore: { label: string; say: string; sub: string; sound: 'metal' | 'wood' | 'stone' | 'soft' | 'water' };
+  /** Where a roof is no help, because it is underneath that is bad. */ low?(P: Outland): boolean;
   lore: readonly string[]; greet: readonly string[]; night: readonly string[]; kids: readonly string[]; fear: readonly string[];
   build(P: Outland): void; tick?(P: Outland, dt: number): void; twinkle?(P: Outland, g: Glints, k: number): void; acts?(P: Outland): Act[];
 }
@@ -96,12 +97,15 @@ export class Outland extends SteadPlace {
   who(role: Role): Villager | null { for (const [v, p] of this.cast) if (p.role === role && v.soul.hp > 0) return v; return null; }
   roleOf(v: Villager): Role { return this.cast.get(v)?.role ?? 'hand'; }
   get day() { return dayOf(this.c.time, this.body.def.day); } get feastIn() { const f = this.culture.feast; return feastIn(this.day, f.every, f.on); } get feast() { return this.feastIn === 0; } get dark() { const h = this.hour; return h < 5.8 || h > 18.3; }
+  /** Somebody is put somewhere for a story, and sent back to their own day afterwards. */
+  private sent = new Map<Villager, Day>();
+  send(v: Villager | null, h: Haunt | null, jump = false) { if (!v) return; if (h) { if (!this.sent.has(v)) this.sent.set(v, this.days.get(v) ?? v.day); v.day = { home: h, work: h, eve: h, up: 0, bed: 24 }; } else { const d = this.sent.get(v); if (!d) return; v.day = d; this.sent.delete(v); } v.at = null; v.wait = 0; v.way = []; v.soul.goal = null; if (jump) { const q = h ?? v.day.work; v.soul.pos.set(q.x, q.y ?? this.level(q.x, q.z), q.z); } }
   call(role: Role, line: string) { const v = this.who(role); this.c.shout(v?.name ?? this.stead.name, line); }
   /** Everybody under a roof, or back to what they were at. */
   private days = new Map<Villager, Day>();
   private scatter(on: boolean) {
     if (on === this.moving || !this.refuge.length) return; this.moving = on; this.folk.all.forEach((v, i) => {
-      if (on) { const h = this.refuge[i % this.refuge.length]!; if (this.cast.get(v)?.role === 'watch') return; this.days.set(v, v.day); v.day = { home: h, work: h, eve: h, up: 0, bed: 24 }; if (v.soul.gone) return; v.soul.pace = (v.soul.pace ?? 1.4) * 2.1; v.at = null; v.wait = 0; v.way = []; v.soul.goal = null; }
+      if (on) { const h = this.refuge[i % this.refuge.length]!; if (this.cast.get(v)?.role === 'watch' || this.sent.has(v)) return; this.days.set(v, v.day); v.day = { home: h, work: h, eve: h, up: 0, bed: 24 }; if (v.soul.gone) return; v.soul.pace = (v.soul.pace ?? 1.4) * 2.1; v.at = null; v.wait = 0; v.way = []; v.soul.goal = null; }
       else { const d = this.days.get(v); if (!d) return; v.day = d; if ((v.soul.pace ?? 1.4) > 2.3) v.soul.pace = (v.soul.pace ?? 1.4) / 2.1; v.wait = (i % 7) * 1.3; } }); if (!on) this.days.clear();
   }
 
@@ -110,7 +114,7 @@ export class Outland extends SteadPlace {
 
   // ---- What the place does to people
   /** Out of the weather: in one of the places for it, or under any roof. */
-  sheltered(): boolean { const { x, y, z } = this.me; for (const l of this.lees) { if (y < (l.y0 ?? -1e3) || y > (l.y1 ?? 1e3)) continue; const dx = x - l.x, dz = z - l.z; if (l.r ? dx * dx + dz * dz < l.r * l.r : (() => { const c = Math.cos(l.turn ?? 0), s = Math.sin(l.turn ?? 0); return Math.abs(c * dx - s * dz) < l.hx! && Math.abs(s * dx + c * dz) < l.hz!; })()) return true; } return Number.isFinite(this.S.ceiling(x, y, z)); }
+  sheltered(): boolean { const { x, y, z } = this.me; for (const l of this.lees) { if (y < (l.y0 ?? -1e3) || y > (l.y1 ?? 1e3)) continue; const dx = x - l.x, dz = z - l.z; if (l.r ? dx * dx + dz * dz < l.r * l.r : (() => { const c = Math.cos(l.turn ?? 0), s = Math.sin(l.turn ?? 0); return Math.abs(c * dx - s * dz) < l.hx! && Math.abs(s * dx + c * dz) < l.hz!; })()) return true; } return !this.form.low?.(this) && Number.isFinite(this.S.ceiling(x, y, z)); }
   private suffer(dt: number) {
     const c = this.c, F = this.form, P = F.peril; if (!c.feet || c.riding || this.far > this.stead.radius + 20 || c.room) { this.strain = Math.max(0, this.strain - dt / 4); return; }
     const lee = this.sheltered(), storm = this.peril.state === 'on' && !lee ? 1 : 0, usual = F.bare && !lee ? F.bare.now(this) : 0; if (this.warded > 0) this.warded -= dt; if (this.warded < 0) { this.warded = 0; c.say(F.ward.off, ''); }
@@ -123,8 +127,9 @@ export class Outland extends SteadPlace {
     if (was === 'warn') { this.aided.clear(); this.voice.horn(this.near(0, 0, 170)); c.announce(F.name, F.horn, 5); this.call('keeper', F.aid); this.scatter(true); }
     if (was === 'on') { c.audio.rumble(0.7, 0.8, 'roar'); c.say(F.comes, this.sheltered() ? 'You are out of it here' : F.hide, !this.sheltered()); c.shake(0.25); }
     if (was === 'calm') { this.voice.bell(1); this.scatter(false); const n = this.aided.size; if (near) { this.memo.s++; c.keep(); } c.say(F.over, n ? F.helped : ''); if (n) { this.regard.add(1.5 * n); c.pack.add('patch', 1); } }
-    const k = Q.k, M = this.murk, U = this.uSoft; M.top = this.base.top + F.top * k; M.dens = Math.max(this.base.dens, F.dens * k); M.wind = 1 + F.wind * k; U.uGust.value += ((0.45 + 0.25 * Math.sin(this.t * 0.31) + 1.5 * k) - U.uGust.value) * damp(1.5, dt); this.voice.air(clamp((0.1 + 0.9 * k) * this.near(0, 0, 220), 0, 1) * (this.sheltered() ? 0.45 : 1), 0.2 + 0.5 * k + 0.1 * Math.sin(this.t * 0.7));
+    const k = Q.k, M = this.murk, U = this.uSoft; M.top = this.base.top + F.top * k; this.thin += ((this.sheltered() && !this.form.low?.(this) ? 0.3 : 1) - this.thin) * damp(3, dt); M.dens = Math.max(this.base.dens, F.dens * k) * this.thin; M.wind = 1 + F.wind * k; U.uGust.value += ((0.45 + 0.25 * Math.sin(this.t * 0.31) + 1.5 * k) - U.uGust.value) * damp(1.5, dt); this.voice.air(clamp((0.1 + 0.9 * k) * this.near(0, 0, 220), 0, 1) * (this.sheltered() ? 0.45 : 1), 0.2 + 0.5 * k + 0.1 * Math.sin(this.t * 0.7));
   }
+  private thin = 1;
   /** Murk there always is. */ base = { top: 2, dens: 0 };
   ward() { this.warded = 240; this.strain = Math.min(this.strain, 0.3); this.c.audio.close(0.5); this.c.say(this.form.ward.on, 'It lasts about four minutes'); }
 

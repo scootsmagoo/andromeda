@@ -104,7 +104,9 @@ const angle: PlotForm = (o, rng, T) => {
   // Two dice by the road, each the size of a house somebody lost.
   for (const [x, z, r, n] of [[-34, -52, 6.5, 5], [-20, -62, 4.6, 3], [34, -56, 5.4, 4]] as const) { p.next(); p.stone(x, z, r, r, 0, r * 2, [0.9, 0.86, 0.82]); for (const [u, v] of n === 5 ? [[0, 0], [-1, -1], [1, 1], [1, -1], [-1, 1]] : n === 4 ? [[-1, -1], [1, 1], [1, -1], [-1, 1]] : [[0, 0], [-1, -1], [1, 1]]) { p.lamp(x + u! * r * 0.52, z - r - 0.05, r * 0.15, 0.1, r + v! * r * 0.52 - r * 0.15, r + v! * r * 0.52 + r * 0.15, k(ROSE, 1.4)); p.lamp(x + u! * r * 0.52, z + v! * r * 0.52, r * 0.15, r * 0.15, r * 2, r * 2 + 0.06, k(ROSE, 1.2)); } }
 };
-export const FORMS = { golden, volcano, canal, upended, angle };
+/** All of the above is in the metres of a patch (a `Seat`), whose z runs the other way from the grid's: turned over as it goes in, so that what stands and what moves agree. */
+const over = (f: PlotForm): PlotForm => (o, rng, T) => { const n = o.vols.length; f(o, rng, T); for (let i = n; i < o.vols.length; i++) o.vols[i]!.z *= -1; };
+export const FORMS = { golden: over(golden), volcano: over(volcano), canal: over(canal), upended: over(upended), angle: over(angle) };
 /** Where each front door is and which way one comes out of it, block metres. */
 export const DOORS = { grandcasino: { x: 0, z: 1.6, out: 1 }, arcadia: { x: 0, z: -11.6, out: -1 }, upended: { x: ROOF.chimney.x, z: ROOF.chimney.z - ROOF.chimney.r - 0.6, out: -1 } } as const;
 export type Lot = Block;

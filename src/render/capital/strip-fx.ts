@@ -84,8 +84,8 @@ export function lava(g: THREE.Object3D, w: Works, uE: THREE.IUniform<number>) {
 /** What it throws: `uE` how much of it and `uTop` how high. */
 export function throwing(g: THREE.Object3D, w: Works, uE: THREE.IUniform<number>, uTop: THREE.IUniform<number>, n: number) {
   const r = new Rng(77), a = Array.from({ length: n }, () => [r.next(), r.next(), r.next(), r.next()]), b = Array.from({ length: n }, () => [r.next(), r.next(), r.next(), r.next()]);
-  return motes(g, w, a, b, `float life = 2.2 + 2.6 * aA.x, k = fract(t / life + aA.y), n0 = floor(t / life + aA.y), on = step(h(n0 + aA.z * 53.0), uE), v = (0.35 + 0.75 * aB.x) * uTop, ang = 6.2832 * h(n0 * 1.7 + aA.w * 31.0), out_ = (2.0 + 0.30 * uTop) * pow(aB.y, 1.4);
-    float s = k * 1.35; p = vec3(${FIRE.x.toFixed(1)} + cos(ang) * (out_ * s + 3.0 * aB.z), ${(FIRE.H + 1).toFixed(1)} + v * 4.0 * k * (1.0 - k) - 46.0 * max(0.0, k - 0.86), ${FIRE.z.toFixed(1)} + sin(ang) * (out_ * s + 3.0 * aB.w)); size = (0.35 + 0.9 * aB.z) * on * (1.0 - 0.6 * k); c = mix(vec3(5.0, 2.4, 0.7), vec3(2.2, 0.28, 0.03), smoothstep(0.1, 0.9, k)) * on;`, { u: { uE, uTop }, day: 0.8, reach: 400 });
+  return motes(g, w, a, b, `float life = 2.2 + 2.6 * aA.x, k = fract(t / life + aA.y), n0 = floor(t / life + aA.y), on = step(h(n0 + aA.z * 53.0), uE), vel = (0.35 + 0.75 * aB.x) * uTop, ang = 6.2832 * h(n0 * 1.7 + aA.w * 31.0), out_ = (2.0 + 0.30 * uTop) * pow(aB.y, 1.4);
+    float s = k * 1.35; p = vec3(${FIRE.x.toFixed(1)} + cos(ang) * (out_ * s + 3.0 * aB.z), ${(FIRE.H + 1).toFixed(1)} + vel * 4.0 * k * (1.0 - k) - 46.0 * max(0.0, k - 0.86), ${FIRE.z.toFixed(1)} + sin(ang) * (out_ * s + 3.0 * aB.w)); size = (0.35 + 0.9 * aB.z) * on * (1.0 - 0.6 * k); c = mix(vec3(5.0, 2.4, 0.7), vec3(2.2, 0.28, 0.03), smoothstep(0.1, 0.9, k)) * on;`, { u: { uE, uTop }, day: 0.8, reach: 400 });
 }
 
 // ---- The street

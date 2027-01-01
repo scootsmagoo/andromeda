@@ -3,7 +3,7 @@ import { hash32, Rng } from '../../../../core/rng';
 import type { PlanetBody } from '../../../../render/planet';
 import { Seat } from '../../../../render/seat';
 import { cultureOf } from '../../../../universe/culture';
-import { BEDS, DOES, cropsOf, START, freshBag, freshLife, gather, grown, mendBag, plotBy, priceFor, recipesOf, specOf, type HomeBag, type Life, type Piece } from '../../../../universe/dwelling';
+import { BEDS, DOES, cropsOf, START, freshBag, freshLife, gather, grown, mendBag, plotBy, priceFor, recipesOf, specOf, wildOf, type HomeBag, type Life, type Piece } from '../../../../universe/dwelling';
 import { ARCS, NOTES } from '../../../../universe/dwelling-ties';
 import { nearest } from '../../../../universe/economy-routes';
 import { tracksOf } from '../../economy';
@@ -106,10 +106,10 @@ export class HomeLayer implements Layer {
     const c = this.c, L = this.life, C = this.culture, names = Object.entries(L.larder).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k[0] === 'c' ? H.crops[+k.slice(1)]?.name : C.dishes[+k.slice(1)]?.name}`), dish = Object.keys(L.larder).filter((k) => k[0] === 'd' && L.larder[k]! > 0);
     c.talk.open({ name: 'Your larder', title: '', line: names.length ? `${big(names.join(', '))}. Nothing in here spoils. Nobody knows why, and nobody asks.` : 'Shelves, a jar with something in it that was here before you, and room for a good deal more.', options: [...dish.slice(0, 5).map((k) => { const D = C.dishes[+k.slice(1)]!; return { label: `Eat some ${D.name}`, note: DOES[D.kind].what, pick: () => { L.larder[k]!--; if (!L.larder[k]) delete L.larder[k]; c.keep(); c.talk.close(); this.eat(+k.slice(1)); } }; }), { label: 'Shut the door', pick: () => c.talk.close() }] });
   }
-  private eat(i: number) { const c = this.c, D = this.culture.dishes[i]!, E = DOES[D.kind]; c.audio.munch(); c.armed.kit.hull = 100; c.say(big(D.name), D.what); if (E.boon) bless(c, E.boon); }
+  private eat(i: number, tang = '') { const c = this.c, D = this.culture.dishes[i]!, E = DOES[D.kind]; c.audio.munch(); c.armed.kit.hull = 100; c.say(big(D.name), tang || D.what); if (E.boon) bless(c, E.boon); }
   cook(H: HomePlace) {
-    const c = this.c, L = this.life, rs = recipesOf(this.culture); c.talk.open({ name: 'Your hearth', title: 'What they eat here', line: L.cooked.length ? 'The pot is hot. What will it be?' : 'There are four things they make here, chalked on the chimney by whoever had the house before. The larder and your pack are both to hand.', options: [...rs.map((r) => { const got = gather(r, L.larder, c.pack.all, H.crops); return { label: big(r.dish.name), note: 'lack' in got ? undefined : `${big(r.list)}. ${DOES[r.dish.kind].what}`, off: 'lack' in got ? `It takes ${r.list}. You need ${got.lack}` : undefined, pick: () => {
-      if ('lack' in got) return; for (const [w, id] of got.from) { if (w === 'l') { L.larder[id]!--; if (!L.larder[id]) delete L.larder[id]; } else c.pack.take(id, 1); } const k = `d${r.i}`; L.larder[k] = (L.larder[k] ?? 0) + r.makes - 1; const fresh = !L.cooked.includes(r.i); if (fresh) L.cooked.push(r.i); c.keep(); c.talk.close(); for (let j = 0; j < 4; j++) setTimeout(() => { if (!this.gone) c.audio.bubbles(3, 0.6); }, j * 420); setTimeout(() => { if (this.gone) return; this.eat(r.i); if (fresh) c.say(L.cooked.length === rs.length ? 'You can cook everything they cook here' : `You can make ${r.dish.name}`, `${r.makes - 1} more in the larder, to eat or to share`); }, 1900);
+    const c = this.c, L = this.life, rs = recipesOf(this.culture); c.talk.open({ name: 'Your hearth', title: 'What they eat here', line: L.cooked.length ? 'The pot is hot. What will it be?' : 'There are four things they make here, chalked on the chimney by whoever had the house before. The larder and your pack are both to hand, and what you pick out of doors goes in as well.', options: [...rs.map((r) => { const got = gather(r, L.larder, c.pack.all, H.crops); return { label: big(r.dish.name), note: 'lack' in got ? undefined : `With ${listed(named(got.from, H.crops))}. ${DOES[r.dish.kind].what}`, off: 'lack' in got ? `It takes ${r.list}. You need ${got.lack}` : undefined, pick: () => {
+      if ('lack' in got) return; const W = [...new Set(got.from.flatMap(([w, id]) => (w === 'p' && wildOf(id) ? [wildOf(id)!] : [])))], tang = W.length ? `${big(listed(W.map((q) => q.name.toLowerCase())))} in it: ${W[0]!.taste}` : ''; for (const [w, id] of got.from) { if (w === 'l') { L.larder[id]!--; if (!L.larder[id]) delete L.larder[id]; } else c.pack.take(id, 1); } const k = `d${r.i}`; L.larder[k] = (L.larder[k] ?? 0) + r.makes - 1 + (W.length ? 1 : 0); const fresh = !L.cooked.includes(r.i); if (fresh) L.cooked.push(r.i); c.keep(); c.talk.close(); for (let j = 0; j < 4; j++) setTimeout(() => { if (!this.gone) c.audio.bubbles(3, 0.6); }, j * 420); setTimeout(() => { if (this.gone) return; this.eat(r.i, tang); if (fresh) c.say(L.cooked.length === rs.length ? 'You can cook everything they cook here' : `You can make ${r.dish.name}`, `${r.makes - 1 + (W.length ? 1 : 0)} more in the larder, to eat or to share`); }, 1900);
     } }; }), { label: 'Let it simmer', pick: () => c.talk.close() }] });
   }
 
@@ -179,6 +179,9 @@ export class HomeLayer implements Layer {
   private head = () => this.c.feet && !this.c.room && this.c.walker?.on.body === this.body ? { label: 'This world', title: 'Your home, friends and standing here', go: () => this.open() } : null;
   dispose() { this.gone = true; AT_HEAD.delete(this.head); this.player.stop(); this.sky?.shut(); this.ties.dispose(); this.old?.dispose(); this.old = null; this.take(null); this.mat?.dispose(); if (pages.get(this.body) === this) pages.delete(this.body); }
 }
+/** What goes in, by name, each once. */
+const named = (from: readonly (readonly ['l' | 'p', string])[], crops: readonly { name: string }[]) => { const n = new Map<string, number>(); for (const [w, id] of from) { const k = w === 'l' ? crops[+id.slice(1)]?.name ?? 'greens' : (ITEM[id]?.name ?? 'a fish').toLowerCase(); n.set(k, (n.get(k) ?? 0) + 1); } return [...n].map(([k, m]) => (m > 1 ? `${k} ×${m}` : k)); };
+const listed = (l: readonly string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? '');
 const cropsFor = (b: PlanetBody) => cropsOf(b.def.seed);
 /** Whichever page there is for a world, for the list of places. */
 export const pages = new WeakMap<PlanetBody, HomeLayer>();

@@ -38,7 +38,8 @@ const FITS: Record<Fit, { sure: readonly ThingKind[]; may: readonly ThingKind[] 
   hall: { sure: ['chairs'], may: ['chairs', 'notice', 'crate', 'frame'] }, shop: { sure: ['lathe', 'tools', 'bench'], may: ['crates', 'barrel', 'shelf'] }, cell: { sure: ['bed'], may: ['box', 'toilet', 'frame'] }, bay: { sure: ['crates', 'barrel'], may: ['crates', 'tools', 'barrel', 'crate', 'tank'] },
   office: { sure: ['desk', 'cabinet'], may: ['shelf', 'frame', 'clock', 'box'] }, wash: { sure: ['wash', 'toilet'], may: ['wash', 'mirror', 'toilet', 'locker'] }, bare: { sure: [], may: ['crate', 'barrel'] },
 };
-const SIZES = { s: [2.3, 3], m: [3.2, 4.3], l: [4.9, 6.2], xl: [7, 8.4] } as const;
+const MIDS: Partial<Record<Fit, readonly ThingKind[]>> = { mess: ['chair', 'smalltable'], bunks: ['chair', 'box', 'smalltable'], control: ['chair', 'smalltable'], plant: ['barrel', 'crates', 'cart'], store: ['crates', 'crate', 'barrel', 'cart'], med: ['cart', 'chair'], lab: ['smalltable', 'bench', 'cart'], radio: ['chair', 'crate'], shop: ['bench', 'crates', 'cart'], bay: ['crates', 'barrel', 'cart'], hall: ['smalltable', 'chair'], office: ['armchair', 'chair'] };
+const SIZES = { s: [2.3, 3], m: [3, 3.9], l: [4.3, 5.4], xl: [6.2, 7.5] } as const;
 export const HALL = 1.05, DUCT = 0.62;
 
 interface Box { x0: number; x1: number; z0: number; z1: number }
@@ -101,7 +102,9 @@ function furnish(spec: Spec, rooms: HRoom[], links: HLink[], r: Rng, door: { x: 
     };
     const order = (l: readonly ThingSpec[]) => [...l].sort((a, b) => THING[b.k].w * THING[b.k].d - THING[a.k].w * THING[a.k].d);
     for (const s of order(spec.things.filter((t) => t.room === q.id))) if (!place(s, true)) return null;
-    if (!q.bare) { const have = spec.things.filter((t) => t.room === q.id).map((t) => t.k), F = FITS[q.fit], sure = [...F.sure]; for (const h of have) { const i = sure.indexOf(h); if (i >= 0) sure.splice(i, 1); } for (const k of sure) place({ k, room: q.id }, false); const big = Math.min(6, Math.round((q.hx * q.hz) / 5)); for (let i = 0; i < 1 + big; i++) if (F.may.length && r.chance(0.72)) { const k = r.pick(F.may); place({ k, room: q.id, ...(k === 'locker' && r.chance(0.5) ? { loot: 'locker' as const, label: 'Search the locker' } : k === 'crate' && r.chance(0.6) ? { loot: 'crate' as const, label: 'Open the crate' } : {}) }, false); } }
+    if (!q.bare) { const have = spec.things.filter((t) => t.room === q.id).map((t) => t.k), F = FITS[q.fit], sure = [...F.sure]; for (const h of have) { const i = sure.indexOf(h); if (i >= 0) sure.splice(i, 1); } for (const k of sure) place({ k, room: q.id }, false); const big = Math.min(6, Math.round((q.hx * q.hz) / 5)); for (let i = 0; i < 1 + big; i++) if (F.may.length && r.chance(0.72)) { const k = r.pick(F.may); place({ k, room: q.id, ...(k === 'locker' && r.chance(0.5) ? { loot: 'locker' as const, label: 'Search the locker' } : k === 'crate' && r.chance(0.6) ? { loot: 'crate' as const, label: 'Open the crate' } : {}) }, false); }
+      // Something in the middle of the floor too, or a room is a corridor with ambitions.
+      if (q.hx * q.hz > 9 && q.fit !== 'lock' && q.fit !== 'green') for (let i = 0, m = q.hx * q.hz > 20 ? 3 : 1; i < m; i++) if (r.chance(0.8)) place({ k: r.pick(MIDS[q.fit] ?? ['crate', 'chair']), room: q.id, at: 'mid' }, false); }
   }
   return out;
 }

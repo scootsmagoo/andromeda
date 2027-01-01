@@ -35,7 +35,7 @@ export interface Tale {
 
 /** Inside: in the dark, with a lamp, and then not. */
 export class HuskRoom implements Room {
-  readonly deck: HuskDeck; readonly lamp = { k: 0.2, wide: 0.95, decay: 0.95 }; readonly snd: HuskSound; readonly cast: Cast; readonly tale: Tale; readonly H: HuskPlan; readonly N: readonly string[]; readonly tw: 0 | 1; readonly rng: Rng; quarry?: Quarry;
+  readonly deck: HuskDeck; readonly lamp = { k: 0.15, wide: 0.95, decay: 0.95 }; readonly snd: HuskSound; readonly cast: Cast; readonly tale: Tale; readonly H: HuskPlan; readonly N: readonly string[]; readonly tw: 0 | 1; readonly rng: Rng; quarry?: Quarry;
   t = 0; private begun = false; private soon: { t: number; f: () => void }[] = []; private was = V(); speed = 0; private third: boolean | null = null; private moved = 0; readonly site: Site; private stoops = false; /** What the player's lamp throws back off the walls. */ private glowworm: Lamp | null = null;
   constructor(readonly c: Ctx, readonly host: Host) {
     const P = this.H = host.told.plan; this.N = host.told.names; this.tw = P.twist; this.site = asSite(host.stead); this.rng = new Rng(hash32(P.seed, 0xd0)); this.snd = new HuskSound(c.audio);
@@ -81,7 +81,7 @@ export class HuskRoom implements Room {
     const l = D.linkAt(f.x, f.z), low = l?.gate === 'vent'; w.stoop = low ? 0.86 : 0; if (low && !this.stoops) { this.stoops = true; this.third = w.third; w.third = false; w.onStep = () => c.audio.rap('metal', 0.6, 1.8); } else if (!low && this.stoops) { this.stoops = false; if (this.third !== null) w.third = this.third; this.third = null; w.onStep = () => c.audio.rap('metal', 0.5, 1.1); }
     let hum = 0; for (let i = 0; i < D.level.length; i++) hum = Math.max(hum, D.level[i]! * (D.secAt(f.x, f.z) === i ? 1 : 0.4)); const pipe = this.H.things.find((t) => t.k === 'pipe'); this.snd.update(dt, hum, 1 - hum, 0, pipe ? clamp(1.25 - Math.hypot(pipe.x - f.x, pipe.z - f.z) / 9, 0, 1) : 0);
     if (!this.over && hum < 0.5) this.snd.steps(dt, this.speed, this.tale.steps ?? 0.28);
-    const G = (this.glowworm ??= D.lampAt(0, 0, 0, 5.5, [1, 0.92, 0.8], 0)); G.x = f.x; G.y = f.y + 1.5; G.z = f.z; G.p = c.world.lamp.intensity > 0 ? 0.32 : 0; this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
+    const G = (this.glowworm ??= D.lampAt(0, 0, 0, 5.5, [1, 0.92, 0.8], 0)); G.x = f.x; G.y = f.y + 1.5; G.z = f.z; G.p = c.world.lamp.intensity > 0 ? 0.2 : 0; this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
   }
   /** Whatever else leans on doors, by where it is. */ readonly pushes: V3[] = [];
   /** Doors somebody is holding shut, or open. */ readonly held = new Set<string>();

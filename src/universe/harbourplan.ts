@@ -58,7 +58,7 @@ export function planPort(seed: number, style: PortStyle, ground: (x: number, z: 
     put('tavern', -s * r.range(31, 36), -12.5, 0, 12, 10.5, 3); put('office', 7, -12, 0, 8.4, 9, 2); put('store', s * 35, -13, 0, 13, 11, 4); put('loft', s * 62, -12, 0, 10, 9.4, 3);
     row(-72, 72, -12, 9.4, 0, [-18, 20, s * 50], () => r.int(2, 4)); row(-66, 66, -34, 8.6, r.chance(0.5) ? 0 : Math.PI, [-30, 0, 32], () => r.int(2, 3));
   } else if (style === 'stilts') {
-    quay('planks', true); mole(); const at = [-54, -19, 19, 54]; for (const x of at) pad(x, -25, 1.8, 20.5, 'planks', { open: true });
+    quay('planks', true, 9, 2); mole(); const at = [-54, -19, 19, 54]; for (const x of at) pad(x, -25, 1.8, 20.5, 'planks', { open: true });
     const hut = (use: Use, x: number, z: number, t: number, w: number, d: number, f = 1) => { const c = Math.abs(Math.cos(t)) > 0.5; pad(x, z, (c ? w : d) / 2 + 1.1, (c ? d : w) / 2 + 1.1, 'planks', { open: true, y: DECK + (use === 'house' ? r.range(0, 0.35) : 0) }); return put(use, x, z, t, w, d, f); };
     hut('tavern', -s * 35, -12, 0, 12, 10); hut('office', 2, -11, 0, 8, 8); hut('store', s * 36, -12, 0, 12, 10); hut('loft', s * 65, -11.5, 0, 10, 9);
     for (const x of at) for (const e of [-1, 1]) for (const z of [-24, -34, -44]) if (r.chance(0.84) && Math.abs(x + e * 6.6) < 70) hut('house', x + e * r.range(6.4, 7.2), z + r.range(-1, 1), -e * Math.PI / 2, r.range(5.4, 6.6), r.range(5.6, 6.8), r.chance(0.25) ? 2 : 1);

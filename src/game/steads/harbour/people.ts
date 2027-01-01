@@ -18,7 +18,7 @@ export const colourWord = (h: string) => WORDS[h.toLowerCase()] ?? 'painted';
 
 /** Everybody with business on the quays, and what they have to say for themselves. */
 export class Crew {
-  readonly by = new Map<string, Villager>(); folk: Folk | null = null; private key = new Map<Villager, string>(); private loads: { m: THREE.Mesh; v: Villager; out: boolean; n: number }[] = []; private hush = 5; private said = new Map<string, number>(); private tag = 0;
+  readonly by = new Map<string, Villager>(); folk: Folk | null = null; private key = new Map<Villager, string>(); private loads: { m: THREE.Mesh; v: Villager; out: boolean; n: number }[] = []; private hush = 5; private said = new Map<string, number>(); private tag = 0; /** The hour a moment ago. When it has jumped, somebody slept, and nobody is to be seen hurrying to where they have been for hours. */ private was = 0;
   constructor(readonly p: Port) {}
   /** Lanes first, which takes a while, and then the people to go along them. */
   *settle(): Generator<void, void> {
@@ -37,7 +37,7 @@ export class Crew {
     const put = (key: string, work: Haunt, eve: Haunt, up: number, bed: number, o: Parameters<Folk['join']>[3] = {}, at?: Haunt) => { const day: Day = { home: at ?? home(), work, eve, up, bed }, v = f.join(day, key, p.stead.people, { ...o, onHurt: () => { p.regard.add(-8); p.voice.cry(1, 3); p.c.shout(v.name, `${p.culture.oath} What was that for?`); } }); this.by.set(key, v); this.key.set(v, key); return v; };
     const bar = H('barman'), seats = p.all('seat').length, seat = (i: number) => H('seat', i % seats, 'chair');
     put('publican', bar, bar, 8, 2, {}, { ...bar, in: true }); put('master', H('master'), seat(0), 5.5, 22); put('captain', H('quaybench', 0, 'chair'), { ...H('hearth'), pose: 'stand' }, 6.2, 23.4, { trim: [0.5, 0.4, 0.1] });
-    put('foreman', H('foreman'), seat(1), 5.4, 22.5); put('craneman', H('craneman', 0, 'work'), seat(3), 5.6, 21.8); for (let i = 0; i < 4; i++) put(`docker${i}`, H('load', i, 'work'), seat(4 + i), 5.2 + i * 0.15, 22.6 + i * 0.4);
+    put('foreman', H('foreman'), seat(1), 5.4, 22.5); put('craneman', H('craneman', 0, 'work'), seat(3), 5.6, 21.8); for (let i = 0; i < 4; i++) put(`docker${i}`, { x: p.spot('load', 0).x + i * 1.6, z: p.spot('load', 0).z - 3.2, r: 0, pose: i % 2 ? 'stand' : 'work' }, seat(4 + i), 5.2 + i * 0.15, 22.6 + i * 0.4);
     put('gutwife', H('gutwife', 0, 'work'), H('quaybench', 2, 'chair'), 3.8, 20); put('netwife', H('netwife'), H('outbench', 0, 'chair'), 5.6, 20.5); for (let i = 0; i < 2; i++) put(`mender${i}`, H('mender', i, 'sit'), H('outbench', 1 + i, 'chair'), 6 + i * 0.3, 20.2); put('wright', H('wright', 0, 'work'), H('bar'), 6, 21.5); put('caulker', H('caulker', 0, 'kneel'), seat(8), 6.3, 22); put('storeman', H('storeman'), H('outbench', 3, 'chair'), 5.8, 20.8);
     for (let i = 0; i < 4; i++) put(`sell${i}`, H('stall', [0, 2, 5, 7][i]!, i % 2 ? 'wave' : 'stand'), H('quaybench', 4 + i, 'chair'), 3.1, 15.4 + i * 0.3); for (let i = 0; i < 3; i++) put(`shop${i}`, H('shopper', [1, 4, 6][i]!), H('quaybench', 1 + i * 2, 'chair'), 4.2 + i * 0.4, 14 + i * 2);
     put('porter', { x: p.town!.hose.x - 10.5, z: p.town!.hose.z + 0.2, r: Math.PI / 2, pose: 'work' }, seat(7), 4, 21); put('keeper', H('keeper'), H('keeper'), 14.5, 7.5, {}, { ...H('lightdoor'), in: true }); put('band', H('quaybench', 6, 'chair'), H('band', 0, 'work'), 8.5, 24);
@@ -51,7 +51,7 @@ export class Crew {
   up(key: string) { const v = this.by.get(key); return !!v && !v.soul.gone && v.soul.hp > 0; }
 
   tick(dt: number) {
-    const f = this.folk, p = this.p; if (!f) return; f.update(dt); const h = p.hour;
+    const f = this.folk, p = this.p; if (!f) return; const h = p.hour, leap = Math.abs(((h - this.was + 36) % 24) - 12); if (leap > 0.6) (f as unknown as { settled: boolean }).settled = false; this.was = h; f.update(dt);
     // Two of the dockers really do carry things from one end to the other, which keeps the other two in countenance.
     for (const l of this.loads) { const s = l.v.soul, on = l.v.at === l.v.day.work && !p.quay?.loading; if (on && !s.goal && (l.n -= dt) < 0) { l.out = !l.out; l.n = 1.4; const i = l.v === this.by.get('docker0') ? 0 : 1, q = l.out ? p.spot('sling', i) : l.v.day.work; s.goal = new THREE.Vector3(q.x + (l.out ? (i ? -1.9 : 1.9) : 0), 0, q.z); } l.m.visible = on && l.out && !s.gone && p.far < 200; if (l.m.visible) { l.m.position.set(s.pos.x + s.face.x * 0.42, s.pos.y + 0.78, s.pos.z + s.face.z * 0.42); l.m.rotation.y = Math.atan2(s.face.x, s.face.z); } }
     for (let i = 0; i < 2; i++) { const v = this.by.get(`child${i}`)!, s = v.soul; if (v.at !== v.day.work || s.goal || s.gone) continue; if ((v.wait -= dt) > 0) continue; v.wait = i ? 0.4 : 1.2; const a = (this.tag += 1.9), lead = this.by.get('child0')!.soul.pos; s.goal = i ? lead.clone().setY(0) : new THREE.Vector3(Math.sin(a) * 9 - 2, 0, 2.6 + Math.cos(a * 1.7) * 2.6); }
@@ -60,7 +60,7 @@ export class Crew {
     if (p.c.feet && !p.c.room && !p.c.talk.isOpen && (this.hush -= dt) < 0) { const v = f.nearest(p.me.x, p.me.z, 6.5); if (!v) { this.hush = 1; return; } const k = this.key.get(v)!; if ((this.said.get(k) ?? -1e9) > p.c.time - 400) { this.hush = 2; return; } this.said.set(k, p.c.time); this.hush = 17; v.soul.face.set(p.me.x - v.soul.pos.x, 0, p.me.z - v.soul.pos.z).normalize(); p.c.shout(v.name, this.call(k)); p.voice.cry(0.35, hash32(v.soul.seed, 1) % 60); }
   }
 
-  acts(out: Act[]) { const v = this.folk?.nearest(this.p.me.x, this.p.me.z, 2.3); if (!v) return; const k = this.key.get(v)!, s = v.soul.pos; out.push(this.p.e(`talk-${k}`, s, 2.9, `Talk to ${v.name}`, () => this.talk(k))); }
+  acts(out: Act[]) { const v = this.folk?.nearest(this.p.me.x, this.p.me.z, 2.3); if (!v) return; const k = this.key.get(v)!; /* Nobody chats with somebody who is working, but the one they are working for. */ if (this.p.quay?.busy && !this.p.quay.boss(k)) return; const s = v.soul.pos; out.push(this.p.e(`talk-${k}`, s, 2.9, `Talk to ${v.name}`, () => this.talk(k))); }
   sights(_out: Sight[]) { /* Faces do for the rest. */ }
   private sort(k: string) { return k.replace(/\d+$/, ''); }
   title(k: string) { return TITLE[this.sort(k)] ?? ''; }
@@ -120,7 +120,7 @@ export class Crew {
   board() {
     const p = this.p, c = p.c, all = passagesFrom(c, p.stead, p.body), ships = shipsAt(c, p.stead, p.body), R = p.body.def.radius; c.audio.blip(); p.seat.global(0, 0, 0, new THREE.Vector3()); void R;
     const o: Opt[] = all.filter((q) => q.book).slice(0, 5).map((q) => ({ label: `Passage to ${q.to.name}`, note: `${clock(q.hour)}, ${q.fare} cr`, off: q.off ?? undefined, pick: () => { p.shut(); q.book!(); } }));
-    o.push({ label: 'Read the whole board', pick: () => { p.shut(); c.read(`Passages from ${p.stead.name}`, [all.length ? all.map((q) => `${clock(q.hour)}  ${q.to.name}, ${q.km} km, by the ${q.ship}`).join('\n') : 'Nothing sails from here today.', ships.length ? `Ships\n${ships.map((s) => `${s.name}, ${s.sort}: ${s.note}`).join('\n')}` : ''].filter(Boolean).join('\n\n')); } });
+    o.push({ label: 'Read the whole board', pick: () => { p.shut(); c.read(`Passages from ${p.stead.name}`, [all.length ? all.map((q) => `${clock(q.hour)}, ${q.to.name}, ${q.km} km, by the ${q.ship}`).join('. ') + '.' : 'Nothing sails from here today.', ships.length ? ships.map((s) => `The ${s.name}, ${s.sort}: ${s.note}`).join('. ') + '.' : ''].filter(Boolean).join(' ')); } });
     for (const q of all) c.done(q.to as never, 'seen'); const first = all[0]; p.tell({ name: this.by.get('master')!.name, title: 'Harbourmaster', at: null }, first ? `Next out is the ${first.ship}, ${clock(first.hour)}, for ${first.to.name}. It’s ${first.km} km, and the captain is nearly sober.` : 'Nothing sails today. Look again tomorrow, or buy a boat.', o);
   }
 }

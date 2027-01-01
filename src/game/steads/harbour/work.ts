@@ -23,6 +23,7 @@ export class Work {
   private pay(n: number, what: string, kind: string) { const first = this.p.fresh(kind); this.p.c.deals.earn(Math.round(first ? n : n * 0.6)); this.p.c.audio.coin(); this.p.regard.add(first ? 3 : 0.5); this.p.c.say(`Paid ${Math.round(first ? n : n * 0.6)} credits`, what); }
   private shout(k: string, line: string) { this.p.c.shout(this.p.crew!.name(k), line); this.p.voice.cry(0.6, k.length); }
 
+  /** Whoever gave the job that is being done. */ boss(k: string) { return (k === 'foreman' && !!this.load) || (k === 'netwife' && !!this.nets && this.nets.twine > 0) || (k === 'gutwife' && !!this.sort && !this.sort.on.length); }
   call(k: string): string | null { if (this.load && k === 'foreman') return 'Less looking, more lifting!'; if (this.p.market && k === 'gutwife' && !this.sort) return 'You! Can you tell a red fish from a silver one?'; return null; }
   offers(k: string): Opt[] {
     const p = this.p, h = p.hour, out: Opt[] = []; if (this.busy) { if ((k === 'foreman' && this.load) || (k === 'netwife' && this.nets) || (k === 'gutwife' && this.sort)) out.push({ label: 'I’ve had enough of this', pick: () => { p.shut(); this.stop('Given up. Nobody minds.'); } }); return out; }

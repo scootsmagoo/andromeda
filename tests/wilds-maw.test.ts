@@ -24,6 +24,7 @@ describe('the Maw', () => {
   it('climbs out all the way, and never back down', () => {
     let last = 0; for (let i = 0; i < 11; i++) { const p = climb(i, 11, 0.9, 0.42, P()), r = Math.hypot(p.x, p.z); expect(r).toBeGreaterThan(last); last = r; } expect(last).toBeGreaterThan(DISC.out);
   });
+  it('goes on past the last hoop, for a wave that overtakes somebody slow', () => { for (const i of [10.5, 12]) { const p = climb(i, 11, 0.9, 0.42, P()); expect(Number.isFinite(p.x + p.y + p.z)).toBe(true); expect(Math.hypot(p.x, p.z)).toBeGreaterThan(12.5); } });
   it('says how long in words', () => { expect(span(1)).toBe('1 second'); expect(span(840)).toBe('14 minutes'); expect(span(13 * 3.156e7)).toBe('13 years'); expect(THROW.every((v, i) => !i || v > THROW[i - 1]!)).toBe(true); });
   it('leaves somebody at the Lamp however long one is gone', () => { expect(minder(0).age).toBe(9); expect(minder(40 * 3.156e7).own).toBe(true); expect(minder(400 * 3.156e7).own).toBe(false); });
 });

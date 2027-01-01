@@ -67,7 +67,7 @@ export class Cork implements Job {
 
 /** The Three Sisters: a turbine to be threaded, three times over. */
 export class Fans implements Job {
-  readonly foes = none; readonly turn = [0.3, 0.9, 0.1]; readonly rate = [0.22, 0.4, 0.6]; readonly through = [false, false, false]; private z = 0; private in = false; private sore = 0; readonly mouth: V3; private out: V3;
+  readonly foes = none; readonly turn = [0.3, 0.9, 0.1]; readonly rate = [0.22, 0.4, 0.6]; readonly through = [false, false, false]; private knocks = [0, 0, 0]; private z = 0; private in = false; private sore = 0; readonly mouth: V3; private out: V3;
   constructor(private k: Core) { const r = k.ring; this.mouth = r.fromWorks(1, V(0, 0, -ENGINE.long / 2 - 200), V()); this.out = r.fromWorks(1, V(0, 0, ENGINE.long / 2 + 200), V()); }
   get busy() { return this.k.ring.intoWorks(1, this.k.p, a).length() < 8000; }
   get left() { return this.through.filter((t) => !t).length; }
@@ -75,9 +75,9 @@ export class Fans implements Job {
     const k = this.k, r = k.ring, w = r.works[1]!; this.sore -= dt; for (let i = 0; i < 3; i++) { this.turn[i]! += this.rate[i]! * dt * (this.through[i] ? 9 : 1) * (i === 1 ? -1 : 1); w.fans[i]!.rotation.z = this.turn[i]!; }
     r.intoWorks(1, k.p, a); r.intoWorks(1, k.was, b); const q = Math.hypot(a.x, a.y), inside = q < bore(a.z) + 30 && Math.abs(a.z) < ENGINE.long / 2 + 300;
     if (inside && this.in && b.distanceTo(a) < 1500) for (let i = 0; i < 3; i++) { const z = FANS[i]!; if (this.through[i] || (a.z - z) * (b.z - z) > 0 || a.z === b.z) continue; const t = (z - b.z) / (a.z - b.z), x = lerp(b.x, a.x, t), y = lerp(b.y, a.y, t), way = Math.sign(a.z - b.z);
-      if (Math.hypot(x, y) < 66 || blade(Math.atan2(y, x), this.turn[i]!)) {
+      if ((Math.hypot(x, y) < 66 || blade(Math.atan2(y, x), this.turn[i]!)) && this.knocks[i]!++ < 2) {
         // Off the blade, and back the way it came, a little.
-        const f = k.c.flight, n = r.dirWorld(d.set(0, 0, -way).applyQuaternion(w.group.quaternion), d); f.pos.copy(r.toWorld(r.fromWorks(1, e.set(x, y, z - way * (f.perf.radius + 30)), e), e)); r.toLocal(f.pos, k.p); f.vel.multiplyScalar(0.15).addScaledVector(n, 130); f.throttle *= 0.3; if (this.sore < 0) { k.c.hurt(5, e.copy(f.pos).addScaledVector(n, -20)); k.c.say('You hit a blade', 'Wait for a gap, then go through it'); this.sore = 1; } f.shake = 1; k.snd.s.tone(190, 150, 1.6, 0.5, { wet: 0.8 }); k.snd.s.tone(512, 500, 1.2, 0.14, { wet: 0.8 }); break;
+        const f = k.c.flight, n = r.dirWorld(d.set(0, 0, -way).applyQuaternion(w.group.quaternion), d); f.pos.copy(r.toWorld(r.fromWorks(1, e.set(x, y, z - way * (f.perf.radius + 30)), e), e)); r.toLocal(f.pos, k.p); f.vel.multiplyScalar(0.15).addScaledVector(n, 130); f.throttle *= 0.3; if (this.sore < 0) { k.c.hurt(5, e.copy(f.pos).addScaledVector(n, -20)); k.c.say('You hit a blade', this.knocks[i]! > 1 ? 'It is coming loose. Go at it again' : 'Wait for a gap, then go through it'); this.sore = 1; } f.shake = 1; k.snd.s.tone(190, 150, 1.6, 0.5, { wet: 0.8 }); k.snd.s.tone(512, 500, 1.2, 0.14, { wet: 0.8 }); break;
       }
       this.through[i] = true; k.c.shake(0.35); k.snd.s.air(200, 1900, 1.1, 0.6); k.snd.s.tone(110 * (1 + i * 0.25), 220 * (1 + i * 0.25), 2.4, 0.3, { soft: 0.5, wet: 0.5, type: 'triangle' }); k.c.say(['First', 'Second', 'Third'][2 - this.left] + ' fan turning', this.left ? `${this.left} to go` : 'All three');
     }
@@ -89,7 +89,7 @@ export class Fans implements Job {
 
 /** All the water there is, on its way to Overlook. */
 export class Flood implements Job {
-  readonly foes = [0, 1, 2, 3].map((i) => foe(`pin-${i}`, 'Gate catch', 'Rusted shut', 46, 60)); private t = -5; private T = 92; private from = 1.66; private down = -1; private told = false; readonly busy = true; readonly at: V3;
+  readonly foes = [0, 1, 2, 3].map((i) => foe(`pin-${i}`, 'Gate catch', 'Rusted shut', 46, 60)); private t = -5; private T = 92; private from = 1.66; private down = -1; private told = false; private roar = 0; readonly busy = true; readonly at: V3;
   constructor(private k: Core, private x: Props) { this.at = x.at(V(0, 400, 0), V()); this.foes.forEach((f, i) => { x.pins[i]!.visible = true; k.ring.toWorld(x.at(x.pins[i]!.position, a), f.pos); }); }
   get left() { return this.foes.filter((f) => f.hull > 0).length; }
   get wait() { return Math.max(0, this.T - Math.max(0, this.t)); }
@@ -98,7 +98,7 @@ export class Flood implements Job {
     const k = this.k, s = k.ring.L.u.uSurge!.value as THREE.Vector4, L = this.x.leafAt; if (!this.told) { this.told = true; k.quake(1); k.tell(FLOOD, true); } if (!k.lively && this.down < 0) return; this.t += dt; if (this.t < 0) return;
     const g = this.x.gateTh + 0.012; if (this.down >= 0) { this.down += dt; if (L.y > 0) { L.v += 260 * dt; L.y = Math.max(0, L.y - L.v * dt); if (!L.y) { k.c.shake(k.p.distanceTo(this.at) < 9000 ? 1 : 0.3); k.snd.s.tone(44, 26, 2.4, 0.9); k.snd.s.air(900, 120, 1.6, 0.6); } } }
     const hit = this.down >= 0 && L.y <= 0, f = clamp(this.t / this.T, 0, 1); let th = lerp(this.from, g, f); if (hit) { this.t = Math.max(this.t, this.T - 5); th = lerp(this.from, g, clamp(this.t / this.T, 0, 1)); } s.set(th, 125 * smoothstep(0, 6, this.t), 0.035, 0);
-    k.ring.toWorld(k.ring.place(th, riverY(th), 60, a), a); const c = k.p.distanceTo(k.ring.place(th, riverY(th), 60, b)); if (c < 12e3) k.c.shake(0.05 * dt * 60 * (1 - c / 12e3) * 0.3);
+    k.ring.toWorld(k.ring.place(th, riverY(th), 60, a), a); const c = k.p.distanceTo(k.ring.place(th, riverY(th), 60, b)); if (c < 12e3) { k.c.shake(0.05 * dt * 60 * (1 - c / 12e3) * 0.3); if ((this.roar -= dt) < 0) { this.roar = 0.8; const v = (1 - c / 12e3) ** 2 * 0.5; k.snd.s.air(260, 120, 1.5, v, { soft: 0.4 }); k.snd.s.tone(38, 31, 1.4, v * 0.7); } }
     if (this.t < this.T) return;
     if (hit) { s.y = 0; (this.k.ring.L.u.uWave!.value as THREE.Vector4).z += 16; k.c.shake(0.8); k.snd.s.air(1400, 200, 3, 0.9, { soft: 0.1 }); k.tell(GATE_DOWN, true); k.c.announce('The Long Gate held', 'The water has gone over the edge', 4); k.done('flood'); return; }
     // Missed it. It was only carpets. There is always more where that came from.
@@ -138,7 +138,7 @@ export class Tow implements Job {
 
 /** The Cold One wants a light, and there is only one fire hot enough. */
 export class Flame implements Job {
-  readonly foes = none; /** How much of it is left, seconds at a walk. */ left = 0; readonly FULL = 90; readonly mouth: V3; private warm = 0;
+  readonly foes = none; /** How much of it is left, seconds at a walk. */ left = 0; /** More of it each time it has gone out on them. */ FULL = 120; readonly mouth: V3; private warm = 0;
   constructor(private k: Core) { this.mouth = k.ring.fromWorks(3, V(0, 0, -ENGINE.long / 2 - 100), V()); }
   get busy() { return this.left > 0; }
   arch(i: number, out: V3) { const s = this.k.ring.sun; return out.copy(s.arches[i]!).applyAxisAngle(d.set(0, 1, 0), s.loops.rotation.y).add(this.k.ring.L.sun); }
@@ -148,34 +148,41 @@ export class Flame implements Job {
     const k = this.k, c = k.c, s = k.ring.L.sun, up = k.p.distanceTo(s) - SUN_R, in_ = this.best(b).distanceTo(k.p);
     if (up < 700 && (this.warm += dt) > 1.2) { this.warm = 0; c.hurt(4, k.ring.toWorld(s, e)); c.say('Too hot', 'Keep a little further from the sun'); }
     if (in_ < 1000) { if (this.left < this.FULL * 0.8) { if (this.left <= 0) { c.say('You have a light', 'Take it to the Cold One. It burns faster while you boost'); k.snd.s.air(200, 2200, 1.2, 0.7); k.snd.s.tone(220, 440, 0.9, 0.25, { type: 'triangle', wet: 0.5 }); } c.shake(0.3); } this.left = this.FULL; }
-    if (this.left <= 0) return; this.left -= dt * (c.flight.boost > 0.5 ? 2.2 : 1) * (in_ < 1000 ? 0 : 1);
+    if (this.left <= 0) return; this.left -= dt * (c.flight.boost > 0.5 ? 1.7 : 1) * (in_ < 1000 ? 0 : 1);
     const w = V(0, 0, 1).applyQuaternion(c.flight.quat), f = this.left / this.FULL, far = c.flight.perf.radius; for (let i = 0; i < 5; i++) c.ord.lamp(a.copy(c.flight.pos).addScaledVector(w, far * (0.9 + i * 0.55) + Math.random() * 5).clone(), c.flight.vel, ['#fff0c8', '#ffd070', '#ffa040', '#ff7a28', '#e04a18'][i]!, (16 - i * 2) * (0.55 + 0.6 * f) * (far / 12) * (0.8 + Math.random() * 0.4), 3.4 * (0.4 + f));
-    if (this.left <= 0) { this.left = 0; k.tell(FLAME_OUT, true); c.say('The flame went out', 'Go back to the sun for another'); k.snd.s.air(1800, 300, 0.8, 0.4); return; }
-    k.ring.intoWorks(3, k.p, a); if (Math.hypot(a.x, a.y) < 900 && Math.abs(a.z) < ENGINE.long / 2 + 900) { this.left = 0; k.light(3); k.done('pilot'); k.snd.ignite(); c.shake(0.8); }
+    if (this.left <= 0) { this.left = 0; this.FULL += 60; k.tell(FLAME_OUT, true); c.say('The flame went out', 'Go back to the sun. Take a bigger one this time'); k.snd.s.air(1800, 300, 0.8, 0.4); return; }
+    k.ring.intoWorks(3, k.p, a); if (Math.hypot(a.x, a.y) < 1300 && Math.abs(a.z) < ENGINE.long / 2 + 1500) { this.left = 0; k.light(3); k.done('pilot'); k.snd.ignite(); c.shake(0.8); }
   }
   prompts(): [string, string][] { return []; }
   goal() { return { title: 'The Cold One', step: this.left > 0 ? `Take the flame to the open end of the Cold One: ${Math.ceil(this.left)} seconds of it left. Boosting burns it faster` : 'Fly up to the sun and through an arch of flame' }; }
   sights(out: Sight[]) { const r = this.k.ring; if (this.left > 0) out.push({ key: 'wild:ring-e3', pos: r.toWorld(this.mouth, V()), label: 'The Cold One', sub: `Wants a light, ${this.k.km(this.mouth)}`, css: BLUE, edge: true }); else { this.best(b); out.push({ key: 'wild:ring-arch', pos: r.toWorld(b, V()), label: 'An arch of flame', sub: this.k.km(b), css: AMBER, edge: true }); } }
 }
 
+/** A hoop over the sea: how high the middle of it is, and how big. */
+const SEA_H = 300, SEA_R = 230;
 /** Right round the river, under every bridge, back to the first. */
 export class Lap {
   run: { first: number; next: number; way: 1 | -1; t: number; n: number; late: number; quiet: number } | null = null; last: { t: number; best: boolean } | null = null; constructor(private k: Core) {}
-  /** The bridge by Overlook. */ get home() { const s = this.k.ring.things.spans; let w = 0; s.forEach((o, i) => { if (Math.abs(near(o.th)) < Math.abs(near(s[w]!.th))) w = i; }); return w; }
+  /** The bridge by Overlook. */ get home() { const s = this.marks; let w = 0; s.forEach((o, i) => { if (o.sea) return; if (Math.abs(near(o.th)) < Math.abs(near(s[w]!.th))) w = i; }); return w; }
   get time() { return this.run ? this.run.t + this.run.late : 0; }
-  at(i: number, out: V3) { const s = this.k.ring.things.spans[i]!; return this.k.ring.place(s.th, s.y, 105, out); }
+  /** The bridges, and where there is sea and no bridge, hoops hung over the water so that nobody has a minute of nothing. */
+  private course: { th: number; y: number; sea: boolean }[] | null = null;
+  get marks() { if (this.course) return this.course; const S = this.k.ring.things.spans, out: { th: number; y: number; sea: boolean }[] = []; S.forEach((s, i) => { out.push({ th: s.th, y: s.y, sea: false }); const d = S[(i + 1) % S.length]!.th - s.th, gap = d < 0 ? d + TAU : d, n = Math.ceil(gap / 0.46) - 1; for (let k = 1; k <= n; k++) { const th = near(s.th + (gap * k) / (n + 1)); out.push({ th, y: riverY(th), sea: true }); } }); return (this.course = out); }
+  at(i: number, out: V3) { const s = this.marks[i]!; return this.k.ring.place(s.th, s.y, s.sea ? SEA_H : 105, out); }
+  /** Draws whichever hoop is next, if it is one. */
+  hoop(rope: (p: V3, q: V3, sag: number, wide: number) => void) { const q = this.run; if (!q || !this.marks[q.next]!.sea) return; const s = this.marks[q.next]!, r = this.k.ring; for (const [R1, w] of [[SEA_R, 9], [SEA_R + 26, 4]] as const) for (let i = 0; i < 18; i++) { const at = (j: number, o: V3) => r.place(s.th, s.y + Math.cos((j / 18) * TAU) * R1, SEA_H + Math.sin((j / 18) * TAU) * R1, o); rope(at(i, a), at(i + 1, b), 0, w); } }
   update(dt: number) {
-    const k = this.k, S = k.ring.things.spans, t0 = Math.atan2(k.was.z, k.was.x), t1 = Math.atan2(k.p.z, k.p.x), q = this.run, go = near(t1 - t0); if (q) { q.t += dt; q.quiet += dt; if (q.quiet > 75) { this.run = null; k.c.say('Lap stopped', 'Too long since the last bridge'); return; } } if (k.p.distanceTo(k.was) > 1500) return;
+    const k = this.k, S = this.marks, t0 = Math.atan2(k.was.z, k.was.x), t1 = Math.atan2(k.p.z, k.p.x), q = this.run, go = near(t1 - t0); if (q) { q.t += dt; q.quiet += dt; if (q.quiet > 75) { this.run = null; k.c.say('Lap stopped', 'Too long since the last bridge'); return; } } if (k.p.distanceTo(k.was) > 1500) return;
     for (let i = 0; i < S.length; i++) {
-      const s = S[i]!, u = near(s.th - t0) / (go || 1e-9); if (Math.abs(near(s.th - t0)) > 0.1 || u < 0 || u >= 1) continue; const y = lerp(k.was.y, k.p.y, u), h = R - lerp(Math.hypot(k.was.x, k.was.z), Math.hypot(k.p.x, k.p.z), u), under = Math.abs(y - s.y) < 545 && h < ARCH + 46, way = go > 0 ? 1 : -1;
-      if (!q) { if (i === this.home && under) { this.run = { first: i, next: (i + way + S.length) % S.length, way, t: 0, n: 1, late: 0, quiet: 0 }; k.snd.hoop(0); k.c.announce('Go', `Under all ${S.length} bridges and back to this one`, 2.5); } continue; }
-      if (i !== q.next || way !== q.way) continue; q.quiet = 0; if (!under) { q.late += 5; k.c.say('Missed that bridge', 'Five seconds added', true); k.snd.s.tone(190, 120, 0.4, 0.3, { type: 'square' }); } else { k.snd.hoop(q.n); k.c.shake(0.15); } q.n++;
+      const s = S[i]!, u = near(s.th - t0) / (go || 1e-9); if (Math.abs(near(s.th - t0)) > 0.1 || u < 0 || u >= 1) continue; const y = lerp(k.was.y, k.p.y, u), h = R - lerp(Math.hypot(k.was.x, k.was.z), Math.hypot(k.p.x, k.p.z), u), under = s.sea ? Math.hypot(y - s.y, h - SEA_H) < SEA_R + 40 : Math.abs(y - s.y) < 545 && h < ARCH + 46, way = go > 0 ? 1 : -1;
+      if (!q) { if (i === this.home && under) { this.run = { first: i, next: (i + way + S.length) % S.length, way, t: 0, n: 1, late: 0, quiet: 0 }; k.snd.hoop(0); k.c.announce('Go', `Under every bridge, through every hoop, and back to this one`, 2.5); } continue; }
+      if (i !== q.next || way !== q.way) continue; q.quiet = 0; if (!under) { q.late += 5; k.c.say(s.sea ? 'Missed that hoop' : 'Missed that bridge', 'Five seconds added', true); k.snd.s.tone(190, 120, 0.4, 0.3, { type: 'square' }); } else { k.snd.hoop(q.n); k.c.shake(0.15); } q.n++;
       if (i === q.first) { const t = this.time, old = k.c.best('lap'), best = old === null || t < old; this.run = null; this.last = { t, best }; if (best) k.c.setBest('lap', t); k.snd.s.won(); k.snd.bells(0.6); k.c.announce(`${t.toFixed(1)} seconds`, best ? old === null ? 'Right round the river. That is the time to beat' : `Your best, by ${(old - t).toFixed(1)}` : `Your best is ${old!.toFixed(1)}`, 5); k.c.pay(old === null ? 2500 : best ? 1200 : 400, 'Right round the river'); return; }
       q.next = (q.next + q.way + S.length) % S.length;
     }
   }
   act() { return this.run ? { label: 'Stop the lap', do: () => { this.run = null; this.k.c.say('Lap stopped'); } } : null; }
-  goal(): Goal | null { const q = this.run, n = this.k.ring.things.spans.length, b = this.k.c.best('lap'); return q ? { title: `Lap ${this.time.toFixed(1)}`, step: `Bridge ${q.n} of ${n}${b === null ? '' : `. Best ${b.toFixed(1)}`}` } : { title: 'The Hoop', step: `Fly under every bridge, right round the river. Start at the one by Overlook${b === null ? '' : `. Your best is ${b.toFixed(1)} seconds`}` }; }
-  sights(out: Sight[]) { const i = this.run ? this.run.next : this.home, p = this.at(i, a); out.push({ key: 'wild:ring-span', pos: this.k.ring.toWorld(p, V()), label: this.run ? (i === this.run.first ? 'Finish' : 'Next bridge') : 'First bridge', sub: this.run ? undefined : this.k.km(p), css: AMBER, edge: true }); }
+  goal(): Goal | null { const q = this.run, n = this.marks.length, b = this.k.c.best('lap'); return q ? { title: `Lap ${this.time.toFixed(1)}`, step: `${this.marks[q.next]!.sea ? 'Hoop' : 'Bridge'} ${q.n} of ${n}${b === null ? '' : `. Best ${b.toFixed(1)}`}` } : { title: 'The Hoop', step: `Fly under every bridge, right round the river. Start at the one by Overlook${b === null ? '' : `. Your best is ${b.toFixed(1)} seconds`}` }; }
+  sights(out: Sight[]) { const i = this.run ? this.run.next : this.home, p = this.at(i, a); out.push({ key: 'wild:ring-span', pos: this.k.ring.toWorld(p, V()), label: this.run ? (i === this.run.first ? 'Finish' : this.marks[i]!.sea ? 'Next hoop' : 'Next bridge') : 'First bridge', sub: this.run ? undefined : this.k.km(p), css: AMBER, edge: true }); }
 }
 export { AMBER, BLUE, RIM, TAU, ENGINES, type Shot };

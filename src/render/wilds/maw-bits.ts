@@ -115,7 +115,7 @@ function tower(k: Kit, h: number) {
 export const hauler = () => { const h = buildHull('hauler', PIRATES + 1, 1); return { half: new THREE.Vector3(...h.half), geo: h.geo.build() }; };
 export class Lamp {
   readonly at = new THREE.Vector3(); readonly body = new THREE.Group(); private small: THREE.Mesh; private town: THREE.Mesh | null = null; private glints: Glints; private beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private mat; private made: { dispose(): void }[] = []; private lights: [number, number, number, number, number, number, number, number][] = []; private more: Lamp['lights'] = []; private far = new THREE.Group();
-  readonly supper: THREE.Mesh; readonly half: THREE.Vector3; grown = 0; private u: ReturnType<typeof hullUniforms>;
+  readonly supper: THREE.Mesh; readonly half: THREE.Vector3; grown = 0; /** Its lights, which are laid over the picture, and would come through the black. */ set shown(on: boolean) { this.far.visible = on; } private u: ReturnType<typeof hullUniforms>;
   constructor(world: World, scene: THREE.Object3D, fx: THREE.Object3D, private seed: number, h = hauler()) {
     const L = livery(null), u = hullUniforms(world.tex.detail, L, null); u.uTime = { value: 0 }; this.u = u; this.mat = hullMaterial(world.lit, u, 'station'); this.made.push(this.mat);
     const k = new Kit(), r = new Rng(seed); k.mat([0.16, 0.14, 0.13], K.metal, 4).lathe([[0, -46], [26, -40], [54, -17], [64, -3], [64, 0], [0, 0]], 40, { crease: 0.4 }); k.mat([0.1, 0.16, 0.06], K.leaf).lathe([[58, 0.2], [0, 0.4]], 30);

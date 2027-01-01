@@ -47,14 +47,12 @@ export const RELIEF = {
   back: 'I stand relieved. Two hundred and six years, four months, and a day. I did think somebody might come on the Sunday.',
   go: 'She will not last long without anybody holding her. Go out by the big gun. We shall light it for you.',
 };
-export const LOG = `Day 1. Ordered to hold this place until relieved. Everyone in good spirits.
-
-Day 40. No word. The enemy has none either. They signalled to ask whether we had heard anything. I said I was not at liberty to say. We had not.
-
-Day 118. Sent the crew off in the boats. Told them it was an exercise. The cook knew. He left the cake.
-
-Day 119. Very quiet.
-
-Day 2,000. It turns out that one can stand a watch for a good deal longer than one can live.
-
-Day 75,000, or so. Lights on the port bow. I do hope they know the password. I have forgotten it.`;
+export const LOG: readonly [string, string][] = [
+  ['Day 1', 'Ordered to hold this place until relieved. Everyone in good spirits.'],
+  ['Day 40', 'No word. The enemy has none either. They signalled to ask whether we had heard anything. I said I was not at liberty to say. We had not.'],
+  ['Day 118', 'Sent the crew off in the boats. Told them it was an exercise. The cook knew. He left the cake.'],
+  ['Day 119', 'Very quiet.'],
+  ['Day 2,000', 'It turns out that one can stand a watch for a good deal longer than one can live.'],
+  ['Day 31,400', 'A comet went by. I had the ship’s company turn out for it, such as they are. Nobody spoke. It was the nicest day we have had.'],
+  ['Day 75,000, or so', 'Lights on the port bow. I do hope they know the password. I have forgotten it.'],
+];

@@ -58,7 +58,7 @@ export const YEAR = 3.156e7;
 export const THROW = [2500, 4000, 6000, 8000, 10000] as const;
 /** What the way out with somebody in tow looks like: hoops on a spiral, `h`. */
 export function climb<T extends P3>(i: number, n: number, a0: number, y0: number, out: T): T {
-  const k = i / (n - 1), r = 1.75 + (12.6 - 1.75) * k ** 1.25, a = a0 + 0.35 + 3.3 * (1 - (1 - k) ** 1.6);
-  out.x = Math.cos(a) * r; out.z = -Math.sin(a) * r; out.y = y0 * (1 - k) ** 3 + 0.34 + 0.16 * Math.sin(i * 1.9);
+  const k = i / (n - 1), left = Math.max(0, 1 - k), r = 1.75 + (12.6 - 1.75) * k ** 1.25, a = a0 + 0.35 + 3.3 * (1 - left ** 1.6);
+  out.x = Math.cos(a) * r; out.z = -Math.sin(a) * r; out.y = y0 * left ** 3 + 0.34 + 0.16 * Math.sin(i * 1.9);
   return out;
 }

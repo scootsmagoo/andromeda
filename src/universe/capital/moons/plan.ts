@@ -10,16 +10,16 @@ export type MoonId = 0 | 1 | 2;
 export const HIS = 0, OUT = 1, GONE = 2, YOURS = 3;
 export interface MoonDef { id: MoonId; key: string; name: string; /** Metres from its middle to its skin. */ r: number; what: string; todo: string; css: string; commander: string; rank: string; /** Hailing them. */ hail: string }
 export const MOONS: readonly [MoonDef, MoonDef, MoonDef] = [
-  { id: 0, key: 'moon-0', name: 'The Final Fitting', r: 32_000, css: '#ff5a48', commander: 'Group Captain Barnaby Thrale', rank: 'Commander, the Final Fitting',
+  { id: 0, key: 'moon-0', name: 'The Final Fitting', r: 50_000, css: '#ff5a48', commander: 'Group Captain Barnaby Thrale', rank: 'Commander, the Final Fitting',
     what: 'A death star made of steel slats that tilt to let its light out. It hangs over Venar Prime and works for the Paramount.', todo: 'Hail it, look round it, or fly down the trench at its waist and put its slats out of order.', hail: 'Group Captain Thrale has seen you. Group Captain Thrale sees everything.' },
-  { id: 1, key: 'moon-1', name: 'Level Best', r: 28_000, css: '#ffb45c', commander: 'Comptroller Iphigenia Stock', rank: 'Commander, Level Best',
+  { id: 1, key: 'moon-1', name: 'Level Best', r: 43_000, css: '#ffb45c', commander: 'Comptroller Iphigenia Stock', rank: 'Commander, Level Best',
     what: 'A death star in the shape of a plumb bob. It hangs exactly true to the palace tower, and it works for the Paramount.', todo: 'Go aboard by the lift dock, find the three people who keep it level, and give one of them a reason to stop.', hail: 'Level Best. State your business in the order in which it happened.' },
-  { id: 2, key: 'moon-2', name: 'Straight Answer', r: 30_000, css: '#9fc4e8', commander: 'Marshal Ottoline Crake', rank: 'Commander, Straight Answer',
+  { id: 2, key: 'moon-2', name: 'Straight Answer', r: 46_000, css: '#9fc4e8', commander: 'Marshal Ottoline Crake', rank: 'Commander, Straight Answer',
     what: 'The oldest of the three. The Paramount dislikes round things, so this one is being planed square.', todo: 'Call its commander and listen. She has been up here a long time and nobody has asked her how it is going.', hail: 'Straight Answer. Crake speaking. Whatever it is, I have heard it.' },
 ];
 export const isMoon = (key: string) => key.startsWith('moon-');
 
-/** How far out they hang: outside the station, inside the Grand Parade, and clear of both by 190 km. */
+/** How far out they hang: outside the station, inside the Grand Parade, and clear of both by a hundred and more. */
 export const HANG = 1_160_000;
 /** The middle of the Metropole, planet axes. `tests/prime-moons.test.ts` sees to it that it is still there. */
 export const UNDER: Vec3 = [-0.02342, 0.0356, 0.99909];
@@ -88,7 +88,7 @@ export function gapBob(x: number, y: number, z: number): number {
   return inside ? -g : g;
 }
 /** Straight Answer: how far from the middle its flat faces are. */
-export const FLAT = MOONS[2].r * 0.8;
+export const FLAT = MOONS[2].r * 0.725;
 export function gapSquare(x: number, y: number, z: number): number {
   const R = MOONS[2].r, l = Math.hypot(x, y, z), b = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) - FLAT; return Math.max(l - R, b);
 }

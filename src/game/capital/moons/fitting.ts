@@ -132,7 +132,7 @@ export class Fitting extends MoonThing {
   /** Six things on the chart a long way from anybody: four are rocks, and two are not. */
   private startDrill() {
     const c = this.c, out = a.copy(this.look.centre).sub(this.triad.hang.body.pos).normalize().clone(), side = V().crossVectors(out, UP).normalize(), up = V().crossVectors(side, out); this.go('drill');
-    const marks = Array.from({ length: 6 }, (_, i) => { const w = (i / 6) * Math.PI * 2 + 0.4; return { p: this.look.centre.clone().addScaledVector(out, 62e3 + (i % 3) * 9e3).addScaledVector(side, Math.cos(w) * 24e3).addScaledVector(up, Math.sin(w) * 17e3), hit: false, rock: i % 3 !== 1 }; }); this.drill = { marks, n: 0, score: 0, fire: 0, to: V() };
+    const marks = Array.from({ length: 6 }, (_, i) => { const w = (i / 6) * Math.PI * 2 + 0.4; return { p: this.look.centre.clone().addScaledVector(out, 88e3 + (i % 3) * 9e3).addScaledVector(side, Math.cos(w) * 24e3).addScaledVector(up, Math.sin(w) * 17e3), hit: false, rock: i % 3 !== 1 }; }); this.drill = { marks, n: 0, score: 0, fire: 0, to: V() };
     const g = new THREE.DodecahedronGeometry(1, 1), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const k = 0.8 + 0.35 * Math.abs(Math.sin(P.getX(i) * 7 + P.getY(i) * 5 + P.getZ(i) * 9)); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k, P.getZ(i) * k); } g.computeVertexNormals();
     this.rocks = new THREE.InstancedMesh(g, patchLit(new THREE.MeshStandardMaterial({ color: 0x8a8078, roughness: 0.95 }), c.world.lit, { key: 'plainlit' }), 4); this.rocks.frustumCulled = false; c.world.scene.add(this.rocks); c.announce('Gunnery practice', 'Fly up to each target, look at it, and mark it with G if it is a rock.', 7); this.say(THRALE.drill);
   }

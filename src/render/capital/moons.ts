@@ -43,7 +43,7 @@ void plates(vec2 p, float cell, float px, float k, inout float tone, inout float
 }
 float lamps(vec2 p, vec2 cell, float px, float busy) {
   vec2 q = p / cell, id = floor(q), f = fract(q) - 0.5; float d = mh(floor(p / (cell * vec2(14.0, 26.0))) + 3.0), on = step(1.0 - busy * smoothstep(0.25, 0.9, d), mh(id + 11.0));
-  float w = smoothstep(0.34, 0.26, abs(f.x)) * smoothstep(0.3, 0.2, abs(f.y)); return mix(on * w, busy * smoothstep(0.35, 0.95, d) * 0.2, smoothstep(0.3, 1.1, px / cell.y));
+  float w = smoothstep(0.34, 0.26, abs(f.x)) * smoothstep(0.3, 0.2, abs(f.y)); return mix(on * w, busy * smoothstep(0.35, 0.95, d) * 0.085, smoothstep(0.3, 1.1, px / cell.y));
 }
 /** The Dominion's three chevrons in a diamond, painted: 1 where there is paint. */
 float badge(vec2 q, float px) {
@@ -67,7 +67,7 @@ const COLOR = /* glsl */ `
     // Turned on a lathe: rings of every width, brass where it points and where it hangs from.
     float q = length(vM.xz), R = ${MOONS[1].r.toFixed(1)}, la = vL.y, ring = mh(vec2(floor(la / 900.0), 5.0)), groove = abs(fract(la / 900.0) - 0.5) * 900.0; p = vec2(vL.x * max(floor(q / 800.0) * 800.0, 400.0), la);
     bool brass = vM.y < -R * 0.95 || vM.y > R * 0.96; plates(p, 900.0, px, 0.25, tone, line); plates(p, 225.0, px, 0.45, tone, line); plates(p, 56.0, px, 0.5, tone, line); line = max(line, 0.8 * smoothstep(440.0 - px, 449.0, groove) * (1.0 - smoothstep(200.0, 900.0, px)));
-    base = brass ? vec3(0.52, 0.335, 0.13) * (0.85 + 0.3 * ring) : mix(vec3(0.15, 0.155, 0.17), vec3(0.26, 0.26, 0.275), ring); if (brass) { tone *= 0.5; gMt = 0.75; }
+    base = brass ? vec3(0.52, 0.335, 0.13) * (0.85 + 0.3 * ring) : mix(vec3(0.085, 0.085, 0.095), vec3(0.27, 0.265, 0.27), ring * ring); base = mix(base, vec3(0.3, 0.03, 0.03), step(0.91, ring)); if (brass) { tone *= 0.5; gMt = 0.75; }
     // The long gallery round the middle: a street of glass, four storeys of it.
     float gal = step(abs(vM.y), 1500.0); vec2 g = vec2(p.x / 620.0, vM.y / 750.0), gf = abs(fract(g) - 0.5); float pane = smoothstep(0.47, 0.44, gf.x) * smoothstep(0.46, 0.42, gf.y); base = mix(base, vec3(0.05), gal * pane); gE += uBulb * gal * uPower * mix(pane * (0.5 + 0.9 * mh(floor(g) + 2.0)), 0.55, smoothstep(200.0, 700.0, px)) * 0.8;
     lit = (1.0 - gal) * (brass ? 0.25 : 1.0) * (lamps(p, vec2(30.0, 22.0), px, 0.12 + 0.2 * step(0.75, ring)) + lamps(p + 300.0, vec2(160.0, 120.0), px, 0.06));
@@ -76,8 +76,8 @@ const COLOR = /* glsl */ `
   } else if (vK < 2.5) {
     // Planed: bright, with the marks of the blade all one way. Near the edge, and on the side they are still at, it is not done yet.
     float done = vL.z > 0.5 ? 1.0 : smoothstep(-400.0, 400.0, vL.x - uWay.x), cut = floor(vL.y / 1400.0), mark = mh(vec2(cut, 2.0 + vL.z)), fine = mh(vec2(floor(vL.y / 90.0), 4.0)) - 0.5;
-    plates(vL.yx, 2800.0, px, 0.18, tone, line); plates(vL.xy, 700.0, px, 0.3, tone, line); plates(vL.xy, 90.0, px, 0.35, tone, line); tone += fine * 0.35 * (1.0 - smoothstep(20.0, 120.0, px)) + (mark - 0.5) * 0.35;
-    base = mix(vec3(0.2, 0.17, 0.15), vec3(0.4, 0.415, 0.44), done); gR = mix(0.8, 0.27 + 0.2 * mark, done); gMt = mix(0.1, 0.55, done);
+    plates(vL.yx, 2800.0, px, 0.7, tone, line); plates(vL.xy, 700.0, px, 0.45, tone, line); plates(vL.xy, 90.0, px, 0.35, tone, line); tone += fine * 0.35 * (1.0 - smoothstep(20.0, 120.0, px)) + (mark - 0.5) * 0.9;
+    base = mix(vec3(0.17, 0.13, 0.11), vec3(0.2, 0.21, 0.235), done); gR = mix(0.8, 0.27 + 0.2 * mark, done); gMt = mix(0.1, 0.55, done);
     lit = lamps(vL.xy, vec2(36.0, 26.0), px, 0.06) + lamps(vL.xy + 300.0, vec2(220.0, 220.0), px, 0.05); warm = 0.35;
     // Floodlights along the rim, to see by.
     float rim = length(vL.xy) / ${Math.sqrt(MOONS[2].r ** 2 - FLAT ** 2).toFixed(1)}; gE += vec3(0.85, 0.93, 1.0) * base * uPower * (0.8 * smoothstep(0.55, 1.0, rim) + 0.10);

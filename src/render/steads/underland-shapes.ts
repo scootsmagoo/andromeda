@@ -86,6 +86,6 @@ const MAKE: Record<string, () => THREE.BufferGeometry | Generator<void, THREE.Bu
 export function* underShape(id: string): Generator<void, THREE.BufferGeometry> { let g = made.get(id); if (!g) { const m = MAKE[id]?.() ?? box(1, 1, 1, 0, 0.5, 0, flat([1, 0, 1])); g = 'next' in m ? yield* m : m; g.computeBoundingSphere(); made.set(id, g); } return g; }
 export const shapeNames = Object.keys(MAKE);
 /** Radii are to the same scale as the thing. How far off each is worth drawing. */
-export const SIGHT: Record<string, number> = { cap0: 190, cap1: 80, cap2: 42, frond: 48, fern: 62, flower: 48, hang: 130, spike: 200, rock: 80, kelp: 70, reed: 75, cycad: 170, horsetail: 130, vine: 150, cube: 95, crystal0: 150, crystal1: 80, crystal2: 200, candle: 120, roll: 50 };
+export const SIGHT: Record<string, number> = { cap0: 150, cap1: 64, cap2: 34, frond: 36, fern: 46, flower: 34, hang: 90, spike: 150, rock: 60, kelp: 56, reed: 60, cycad: 130, horsetail: 95, vine: 110, cube: 75, crystal0: 120, crystal1: 56, crystal2: 150, great: 400, post: 110, pod0: 170, pod1: 170, hut: 120, tent: 90, fire: 90, spring: 130, net: 60, buoy: 190, candle: 120, roll: 50 };
 /** What moves in the air there is, and how much. */
 export const SWAY: Record<string, number> = { fern: 0.4, frond: 0.4, flower: 0.5, kelp: 0.95, reed: 0.35, hang: 0.25, vine: 0.3, horsetail: 0.18, cycad: 0.1 };

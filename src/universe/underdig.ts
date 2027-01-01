@@ -30,7 +30,7 @@ export function* dig(sort: Sort, seed: number): Generator<void, Dug> {
   const u = planUnder(sort, seed), R = new Hollow(u.min, u.max, u.cell); yield; yield* R.fill(shapeOf(u));
   const spots: Dug['spots'] = {}; for (const [k, p] of Object.entries(u.spots)) spots[k] = Number.isNaN(p[1]) ? [p[0], R.floor(p[0], Math.min(u.t(p[0], p[2]) - 4, u.h(p[0], p[2]) + 7), p[2], 90) ?? u.h(p[0], p[2]), p[2]] : [...p]; yield;
   const o = new Float32Array(7), patches: Patch[] = [], ceil: number[] = [], grow = new Noise(hash32(seed, 0x99)); let n = 0;
-  for (const p of yield* skin(R, 32)) {
+  for (const p of yield* skin(R, 48)) {
     const c = p.pos.length / 3, L = new Float32Array(c * 4), D = new Float32Array(c * 3), M = new Float32Array(c * 4);
     for (let i = 0; i < c; i++) {
       const x = p.pos[i * 3]!, y = p.pos[i * 3 + 1]!, z = p.pos[i * 3 + 2]!, a = p.nrm[i * 3]!, b = p.nrm[i * 3 + 1]!, d = p.nrm[i * 3 + 2]!; shineOn(R, u, x, y, z, a, b, d, o); L.set(o.subarray(0, 4), i * 4); D.set(o.subarray(4, 7), i * 3);

@@ -17,7 +17,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D = V();
 
 /** Gets one ready while its owner is still walking up: the digging somewhere else altogether, and the rest a spoonful at a time. */
 export class UnderKit {
-  readonly plan: Under; dug: Dug | null = null; rock!: Hollow; readonly patches: THREE.BufferGeometry[] = []; private work: Generator<void, unknown> | null = null; private worker: Worker | null = null; fine = false; private dead = false;
+  readonly plan: Under; dug: Dug | null = null; rock!: Hollow; readonly patches: THREE.BufferGeometry[] = []; private work: Generator<void, unknown> | null = null; private worker: Worker | null = null; fine = false; /** What is being made. */ at = ''; private dead = false;
   constructor(readonly sort: Sort, readonly seed: number) {
     this.plan = planUnder(sort, seed);
     try { const w = (this.worker = new UnderWorker()); w.onmessage = (e: MessageEvent<Dug>) => { this.stop(); if (!this.dead) this.got(e.data); }; w.onerror = () => { this.stop(); this.byHand(); }; w.postMessage({ sort, seed }); } catch { this.byHand(); }
@@ -27,7 +27,7 @@ export class UnderKit {
   private got(d: Dug) { this.dug = d; this.rock = hollowOf(this.plan, d.data); this.work = this.finish(d); }
   private *finish(d: Dug): Generator<void, void> {
     for (const p of d.patches) { const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', p.pos, 3], ['normal', p.nrm, 3], ['aL', p.L, 4], ['aD', p.D, 3], ['aM', p.M, 4]] as const) g.setAttribute(k, new THREE.BufferAttribute(v, n)); g.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.computeBoundingSphere(); this.patches.push(g); yield; }
-    for (const c of d.crops) yield* underShape(c.id); for (const id of ['boat', 'pack', 'packlid', 'egg', 'disc', 'gate', 'sail', 'pod1', 'crystal1']) { yield* underShape(id); yield; } this.fine = true;
+    for (const c of d.crops) { this.at = c.id; yield* underShape(c.id); yield; } for (const id of ['boat', 'pack', 'packlid', 'egg', 'disc', 'gate', 'sail', 'pod1', 'crystal1']) { this.at = id; yield* underShape(id); yield; } this.fine = true;
   }
   /** One spoonful. True once there is nothing left to do. */
   step(): boolean { if (this.fine) return true; const w = this.work; if (!w) return true; if (w.next().done && this.work === w) this.work = null; return this.fine; }

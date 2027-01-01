@@ -196,10 +196,10 @@ export class Flyers extends Species {
     this.speed = spec.darts ? 3.5 : 5.5 + 5.5 * Math.sqrt(s);
     this.rate = sh.kind === 'glass' ? 15 : clamp(2.6 / Math.pow(s, 0.55), 0.7, 9);
     const mat = life.skin('flyer', FLYER_RIG, FLYER_COLOR, spec.coat, 2.4, new THREE.Vector4(spec.pattern, spec.pattern > 0.5 ? 0 : 1, spec.glow, sh.kind === 'glass' ? 1 : 0), { uWing: { value: new THREE.Vector4(sh.span, sh.kind === 'glass' ? 1 : 0, sh.kind === 'feather' ? 1 : 1.6, 0) } }, { pars: 'float skSun;', emissive: FLYER_SUN, side: THREE.DoubleSide });
-    const rank = () => this.closest / 900;
+    const rank = () => this.within(this.range * 1.1, this.closest / 900);
     life.growWith(flyerMesh(sh, 2.2), (g) => {
       this.far = life.swarm(g, mat, 220, null, false);
-      life.growWith(flyerMesh(sh, 1), (n) => (this.near = life.swarm(n, mat, 36, null, false)), () => 900 + this.closest / 60);
+      life.growWith(flyerMesh(sh, 1), (n) => (this.near = life.swarm(n, mat, 36, null, false)), () => this.within(35 + s * 55, 900 + this.closest / 60));
     }, rank);
   }
   protected spawn(c: Cell, rng: Rng) {

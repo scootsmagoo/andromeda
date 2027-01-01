@@ -54,7 +54,8 @@ interface Tumble { t: number; x: number; z: number; up: number; air: number; rol
 type Mood = 'charge' | 'graze' | 'drink' | 'rest' | 'flee' | 'visit' | 'stalk' | 'chase' | 'pant';
 export interface Herd extends Patch { owner: Ground; rng: Rng; list: Beastie[]; /** Those who will not be getting up. */ fallen: Beastie[]; /** Seconds until it may bite again. */ bite: number; mood: Mood; until: number; gx: number; gz: number; tx: number; tz: number; bored: number; nearCity: boolean; cx: number; cz: number; d: number; prey: { h: Herd; w: Beastie } | null; spook: number; /** Seconds for which it will not mind the player. */ calm?: number;
   /** Seconds for which it remembers having been hurt; how frightened it is; seconds of having had enough; and whether game/fauna.ts has hold of it. */ wrath: number; fright: number; tired: number; hot: boolean;
-  /** When it began to run, and how far off the first of them was from what they are running from. */ ran: number; first: number }
+  /** When it began to run, and how far off the first of them was from what they are running from. */ ran: number; first: number;
+  /** Metres from its middle to the furthest of them, and how near the nearest was, both when last looked at. */ wide: number; near: number }
 
 const WALK = 0.2;
 const tE = new THREE.Vector3(), tH = new THREE.Vector3();
@@ -93,9 +94,9 @@ export class Ground extends Species {
       this.far = life.swarm(g, mat, 130, null, false, 2);
       life.growWith(this.beast.mid(), (d) => {
         this.mid = life.swarm(d, mat, 28, null, false, 2);
-        life.growWith(this.beast.near(1), (n) => (this.near = life.swarm(n, mat, 10, depth, false, 2)), () => 1000 + this.closest / this.lod);
-      }, () => 500 + this.closest / this.lod);
-    }, () => this.closest / this.range);
+        life.growWith(this.beast.near(1), (n) => (this.near = life.swarm(n, mat, 10, depth, false, 2)), () => this.within(this.lod * 2 + 15, 1000 + this.closest / this.lod));
+      }, () => this.within(this.lod * 4.2 + 20, 500 + this.closest / this.lod));
+    }, () => this.within(this.range * 1.1, this.closest / this.range));
   }
 
   protected spawn(c: Cell, rng: Rng) {
@@ -122,7 +123,7 @@ export class Ground extends Species {
     if (!dir || life.urban(dir) > 0.05) return;
     // Nobody builds a city where the neighbours bite, or not for long.
     if (spec.nature?.bold && life.tame(dir)) return;
-    const h = Object.assign(new Patch(c.key, dir, e, n, R), { owner: this as Ground, rng, list: [] as Beastie[], fallen: [] as Beastie[], bite: 0, mood: 'graze' as Mood, until: rng.range(5, 40), gx: 0, gz: 0, tx: 0, tz: 0, bored: 0, nearCity: life.nearCity(dir), cx: 0, cz: 0, d: 1e9, prey: null, spook: 0, wrath: 0, fright: 0, tired: 0, hot: false, ran: -99, first: 0 });
+    const h = Object.assign(new Patch(c.key, dir, e, n, R), { owner: this as Ground, rng, list: [] as Beastie[], fallen: [] as Beastie[], bite: 0, mood: 'graze' as Mood, until: rng.range(5, 40), gx: 0, gz: 0, tx: 0, tz: 0, bored: 0, nearCity: life.nearCity(dir), cx: 0, cz: 0, d: 1e9, prey: null, spook: 0, wrath: 0, fright: 0, tired: 0, hot: false, ran: -99, first: 0, wide: 0, near: 1e9 });
     const count = rng.int(...spec.group), sp = this.leg * 1.6 + spec.size * spec.g.T * 1.4 + 0.3;
     for (let i = 0; i < count; i++) {
       const a = i * 2.4 + rng.range(-0.6, 0.6), r = sp * Math.sqrt(i + 0.3) * rng.range(0.8, 1.35), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -304,10 +305,11 @@ export class Ground extends Species {
   /** Fits a plane to the ground under those who have walked off their last one. */
   private feel() {
     const W = this.all, life = this.life;
-    for (let k = 0; k < W.length && life.budget >= 3; k++) {
+    // So many a frame: they get round to everybody soon enough, and there may be hundreds.
+    for (let k = Math.min(W.length, life.frame < 90 ? 200 : 30); k > 0 && life.budget >= 3; k--) {
       this.turn = (this.turn + 1) % W.length;
       const { h, w } = W[this.turn]!;
-      if (w.seen && Math.abs(w.x - w.sx) + Math.abs(w.z - w.sz) < w.r * 0.55) continue;
+      if (w.seen && Math.abs(w.x - w.sx) + Math.abs(w.z - w.sz) < w.r * (h.near > this.range ? 6 : 0.55)) continue;
       const r = Math.max(w.s * 0.4, 0.12, w.v * 0.16, Math.min(w.d, 1500) * (w.d > 90 ? 0.011 : 0.004)), old = this.ground(w);
       const x = w.x + Math.sin(w.head) * w.v * 0.12, z = w.z + Math.cos(w.head) * w.v * 0.12;
       const a = life.height(h.dirAt(x + r, z, vq)), b = life.height(h.dirAt(x - r * 0.5, z + r * 0.866, vq)), c = life.height(h.dirAt(x - r * 0.5, z - r * 0.866, vq));
@@ -327,10 +329,10 @@ export class Ground extends Species {
     if (!h.list.length) { h.d = Math.hypot(h.cx - h.x(me.p), h.cz - h.z(me.p)); return; }
     let cx = 0, cz = 0;
     for (const w of h.list) { cx += w.x; cz += w.z; }
-    h.cx = cx / h.list.length; h.cz = cz / h.list.length;
+    h.cx = cx / h.list.length; h.cz = cz / h.list.length; h.wide = 0;
     const px = h.x(me.p), pz = h.z(me.p), lead = h.list[0]!;
     let near = 1e9;
-    for (const w of h.list) near = Math.min(near, Math.hypot(w.x - px, w.z - pz));
+    for (const w of h.list) { near = Math.min(near, Math.hypot(w.x - px, w.z - pz)); h.wide = Math.max(h.wide, Math.hypot(w.x - h.cx, w.z - h.cz)); }
     h.d = near;
     h.wrath = Math.max(0, h.wrath - dt); h.tired = Math.max(0, h.tired - dt); h.fright = Math.max(0, h.fright - dt * 0.12);
     h.until -= dt; h.bored -= dt; h.spook -= dt; h.bite -= dt;
@@ -535,22 +537,37 @@ export class Ground extends Species {
     w.tGraze = down; w.tCrouch = want > 0.1 * walk && m !== 'stalk' ? 0 : crouch; w.tYaw = look; w.tUp = up; w.tHide = hide;
   }
 
-  update(dt: number, _time: number, f: THREE.Vector3) {
-    dt = Math.min(dt, 0.1);
+  /** Seconds owed since the last step, times there has been one, and where the picture was hung then. */
+  private owed = 0; private ticks = 0; private hung = -1;
+  /** A kind whose nearest is a speck takes its steps every second, third or fourth frame, by that many frames' worth, and keeps its picture in between. */
+  update(dt: number, time: number, f: THREE.Vector3) {
+    this.owed += Math.min(dt, 0.1); const c = this.closest, every = c < 170 || this.life.frame < 90 ? 1 : c < 350 ? 2 : c < 700 ? 3 : 4, life = this.life;
+    if (every > 1 && life.anchors === this.hung && (life.frame + this.salt) % every) return;
+    const owed = Math.min(this.owed, 0.2); this.owed = 0; this.hung = life.anchors; this.step(owed, time, f, every);
+  }
+  /** Out of sight altogether, however quickly the camera turns: behind it with room to spare, or too far off to be drawn. The same margin as for one of them, below. */
+  private hidden(h: Herd, f: THREE.Vector3) {
+    if (h.hot || h.near < 70 || !h.list.length) return 1; if (h.near > this.range * 1.05) return 12;
+    vq.copy(h.o).addScaledVector(h.e, h.cx).addScaledVector(h.n, h.cz).sub(f); return vq.dot(this.life.gaze) + h.wide * 1.3 + 8 < (vq.length() - h.wide * 1.3 - 8) * 0.3 ? 4 : 1;
+  }
+  protected step(dt: number, _time: number, f: THREE.Vector3, every: number) {
     this.feel();
-    const { spec, life, walk } = this, side = spec.g.leg === 'arch', frame = life.frame, full = dt;
+    const { spec, life, walk } = this, side = spec.g.leg === 'arch', frame = this.ticks++, owed = dt;
     let i = 0, j = 0, k = 0, id = 0, closest = 1e9;
     for (let q = 0; q < this.herds.length; q++) {
-      const h = this.herds[q]!, every = h.d < 200 ? 6 : 14;
-      if ((frame + q) % every === 0) this.think(h, full * every);
+      const h = this.herds[q]!, wait = Math.max(1, Math.round((h.d < 200 ? 6 : h.d < 500 ? 14 : 28) / every));
+      if ((frame + q) % wait === 0) this.think(h, owed * wait);
+      // Nobody looking: the whole group takes its steps together, now and then, and its steps are longer.
+      const skip = Math.ceil(this.hidden(h, f) / every); if (skip > 1 && (frame + q) % skip) { closest = Math.min(closest, h.near); id += h.list.length + h.fallen.length; continue; }
+      const full = owed * skip, turn = skip > 1 ? Math.floor(frame / skip) : frame, pace = every * skip; let nigh = 1e9;
       for (let n = 0; n < h.list.length + h.fallen.length; n++) {
         const w = h.list[n] ?? h.fallen[n - h.list.length]!, fall = w.fall;
         id++;
         if (!w.seen) continue;
         // Far off and in no hurry, or behind one's back: moved one frame in four, by four frames' worth.
-        const idly = !fall && !w.rein && !w.lift && !w.tip && (w.d > 160 ? w.v < 2.5 : w.d > 70 && vq.copy(w.p).sub(f).dot(life.gaze) < 0) ? 4 : 1; dt = full * idly;
-        if (!fall && (frame + id) % (w.d < 120 ? 3 : w.d < 400 ? 8 : 16) === 0) this.steer(h, w, full * (w.d < 120 ? 3 : w.d < 400 ? 8 : 16));
-        if (idly === 1 || (frame + id) % idly === 0) {
+        const idly = pace < 4 && !fall && !w.rein && !w.lift && !w.tip && (w.d > 160 ? w.v < 2.5 : w.d > 70 && vq.copy(w.p).sub(f).dot(life.gaze) < 0) ? Math.ceil(4 / pace) : 1; dt = full * idly;
+        const beat = Math.max(1, Math.round((w.d < 120 ? 3 : w.d < 400 ? 8 : 16) / pace)); if (!fall && (turn + id) % beat === 0) this.steer(h, w, full * beat);
+        if (idly === 1 || (turn + id) % idly === 0) {
         w.flinch *= 1 - damp(4, dt);
         if (fall) { this.topple(h, w, fall, dt); w.lift = w.tip = 0; }
         else {
@@ -589,7 +606,7 @@ export class Ground extends Species {
         h.at(w.x, w.z, y - w.hide * w.s * (this.beast.top + 0.1), w.p);
         }
         w.d = w.p.distanceTo(f);
-        closest = Math.min(closest, w.d);
+        nigh = Math.min(nigh, w.d);
         const s = w.s * smoothstep(this.range, this.range * 0.88, w.d);
         if (s <= 0 || w.hide > 0.97) continue;
         // Instances are not culled for us. The margin is wide, as the camera may turn before the next update.
@@ -625,6 +642,7 @@ export class Ground extends Species {
         near.more[0]!.setXYZW(at, w.yaw + w.flinch * Math.sin(w.ph * 90 + w.flinch * 14) * 0.7, clamp(w.crouch + (fall ? 0 : w.flinch * 0.35), 0, 1), spec.hops ? Math.min(1, w.stride * 1.4) * 0.8 : w.gait, w.fold);
         near.more[1]!.setXYZW(at, fall ? 0 : clamp(w.gn * sn - w.ge * cs, -1, 1), fall ? 0 : clamp(w.ge * sn + w.gn * cs, -1, 1), w.up - w.flinch * 0.6, w.shade);
       }
+      h.near = nigh; closest = Math.min(closest, nigh);
     }
     this.closest = closest;
     if (this.near) life.flush(this.near, i);

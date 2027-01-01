@@ -125,6 +125,7 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
 export class SlowWork {
   private q: { g: Generator<void, void>; rank: () => number }[] = [];
   private now: Generator<void, void> | null = null;
+  /** `rank` is how badly it is wanted, least first; Infinity is not yet. */
   add(g: Generator<void, void>, rank: () => number = () => 0) {
     this.q.push({ g, rank });
   }
@@ -132,14 +133,15 @@ export class SlowWork {
     return !this.q.length && !this.now;
   }
   run(ms: number) {
-    if (this.idle) return;
+    if (this.idle || (!this.now && !this.q.some((q) => q.rank() < Infinity))) return;
     spend(ms, () => {
       if (!this.now) {
-        let best = 0, low = Infinity;
+        let best = -1, low = Infinity;
         for (let i = 0; i < this.q.length; i++) {
           const r = this.q[i]!.rank();
           if (r < low) { low = r; best = i; }
         }
+        if (best < 0) return true;
         this.now = this.q.splice(best, 1)[0]!.g;
       }
       if (this.now.next().done) this.now = null;

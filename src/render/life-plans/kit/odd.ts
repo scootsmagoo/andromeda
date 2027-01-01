@@ -41,7 +41,7 @@ export class Odd extends Ground {
     const lines = this.most[0] + this.most[1]; this.tex = boneTexture(this.bones, lines); life.trash.push(this.tex); this.lodAt = clamp(spec.size * 26, 16, 90);
     const { mat, uniforms } = planSkin(o.hide, spec.size, life.body.lit, life.world.tex.detail, life.time, this.tex); life.trash.push(mat); const depth = life.depthMat('plan', BONES, uniforms);
     const make = (far: boolean) => { const c = new Clay(far, o.hide.coat.a); kin.build(c, genes); return c.fire(kin.cell ?? 0.04); }, self = this, later = (far: boolean) => (function* () { return yield* make(far); })();
-    life.growWith(later(true), (g) => { self.wide = life.swarm(g, mat, this.most[1], null, false); life.growWith(later(false), (n) => (self.close = life.swarm(n, mat, this.most[0], depth, false)), () => 600 + this.closest / this.lodAt); }, () => 0.02 + this.closest / this.range);
+    life.growWith(later(true), (g) => { self.wide = life.swarm(g, mat, this.most[1], null, false); life.growWith(later(false), (n) => (self.close = life.swarm(n, mat, this.most[0], depth, false)), () => this.within(this.lodAt * 1.7 + 15, 600 + this.closest / this.lodAt)); }, () => this.within(this.range * 1.1, 0.02 + this.closest / this.range));
     this.herding = { w: null!, h: null!, S: null!, life, dt: 0, walk: 1, spec, px: 0, pz: 0, pd: 0, seek: (x, z, stop, v) => { const w = this.herding.w; let dx = x - w.x, dz = z - w.z; const d = Math.hypot(dx, dz) || 1; w.dx = dx /= d; w.dz = dz /= d; w.want = d > stop ? Math.min(v, v * smoothstep(0, 1, (d - stop) / (v * 0.5 + 0.3)) + v * 0.12) : 0; return d; } };
   }
   get drawn() { return !!(this.close || this.wide); }
@@ -68,8 +68,8 @@ export class Odd extends Ground {
     (this.tex.image.data as Float32Array).set(q.m, line * this.bones * 12);
     const i = near ? this.nc++ : this.nw++; life.put(sw, i, s, line, S.glow, clamp(S.flush + w.flinch * 0.6, 0, 1), w.ph); if (w.d < 110) this.heard.push({ S, w, h }); return true;
   }
-  override update(dt: number, time: number, f: THREE.Vector3) {
-    this.lineN = this.nc = this.nw = 0; this.heard.length = 0; if (this.kin.march && dt > 0) for (const h of this.herds) if (h.d < 500) { this.cur = h; this.kin.march(h, this.life, Math.min(dt, 0.1), this.genes, this.own); } super.update(dt, time, f); if (this.lineN) this.tex.needsUpdate = true;
+  protected override step(dt: number, time: number, f: THREE.Vector3, every: number) {
+    this.lineN = this.nc = this.nw = 0; this.heard.length = 0; if (this.kin.march && dt > 0) for (const h of this.herds) if (h.d < 500) { this.cur = h; this.kin.march(h, this.life, Math.min(dt, 0.1), this.genes, this.own); } super.step(dt, time, f, every); if (this.lineN) this.tex.needsUpdate = true;
     if (this.close) this.life.flush(this.close, this.nc); if (this.wide) this.life.flush(this.wide, this.nw);
   }
   /** Where a resting point of bone `i` is, planet axes. */

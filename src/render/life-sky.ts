@@ -283,7 +283,7 @@ export class Titans extends Species {
     });
     life.grow(gliderJob(s, 3, 0.005), (g) => {
       this.far = life.swarm(g, mat, 40, null, false);
-      life.grow(gliderJob(s, 1), (n) => (this.swarm = life.swarm(n, mat, 12, null, false)), () => 1000 + this.closest / 700);
+      life.grow(gliderJob(s, 1), (n) => (this.swarm = life.swarm(n, mat, 12, null, false)), () => this.within(2600, 1000 + this.closest / 700));
     }, () => 0.1);
   }
   protected spawn(c: Cell, rng: Rng) {

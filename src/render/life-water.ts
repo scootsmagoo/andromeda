@@ -81,8 +81,8 @@ export class Pods extends Species {
     const mat = swimMat(life, spec.shape, spec.coat, spec.pattern, spec.shape.kind === 'whale' ? spec.shape.lumps : 0);
     life.grow(swimmerJob(spec.shape, 2.4, 0.003), (g) => {
       this.far = life.swarm(g, mat, 60, null, false);
-      life.grow(swimmerJob(spec.shape, spec.plan === 'deep' ? 0.8 : 1), (n) => (this.near = life.swarm(n, mat, 12, null, false)), () => 900 + this.closest / 90);
-    }, () => this.closest / this.range + 0.2);
+      life.grow(swimmerJob(spec.shape, spec.plan === 'deep' ? 0.8 : 1), (n) => (this.near = life.swarm(n, mat, 12, null, false)), () => this.within(60 + spec.size * 24, 900 + this.closest / 90));
+    }, () => this.within(this.range * 1.1, this.closest / this.range + 0.2));
   }
   protected spawn(c: Cell, rng: Rng) {
     const { spec, life } = this;
@@ -219,7 +219,7 @@ export class Shoals extends Species {
     super(life, 'shoal', note, 'any', salt);
     this.voice = 0;
     const mat = life.skin('shoal', SHOAL_VERT, SWIM_COLOR, coat, 2, new THREE.Vector4(0.125 * shape.deep, pattern, 0.02, 0), { uSwim: { value: new THREE.Vector4(big, 0.16, 0, 0) }, uPush: { value: 1.5 } }, { pars: 'uniform float uPush;', rough: 'roughnessFactor = 0.25;' });
-    life.grow(swimmerJob(shape, 2.6, 0.003), (g) => { this.swarm = life.swarm(g, mat, 620, null, false); this.stale = true; }, () => this.closest / this.range + 0.3);
+    life.grow(swimmerJob(shape, 2.6, 0.003), (g) => { this.swarm = life.swarm(g, mat, 620, null, false); this.stale = true; }, () => this.within(this.range * 1.1, this.closest / this.range + 0.3));
   }
   protected spawn(c: Cell, rng: Rng) {
     if (!rng.chance(0.75)) return;

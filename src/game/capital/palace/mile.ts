@@ -13,7 +13,7 @@ import { asSite } from '../../steads/kit';
 import { Sit } from '../../steads/layers/home/sit';
 import { applause, ping, thud } from '../../strange/office/sound';
 import { PlotPlace, type Ctx, type PlotStead } from '../kit';
-import { palaceOf } from './cast';
+import { away, palaceOf } from './cast';
 import { ministryRoom } from './ministry';
 
 type V3 = THREE.Vector3;
@@ -23,7 +23,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), STONE: Rgb = [0.5
 export abstract class Stretch extends PlotPlace {
   readonly S_: PalaceSave; private line: THREE.Mesh | null = null; private glow = { value: 1 }; private clock = { value: 0 }; private bend = { value: 0 }; protected folk: { s: Soul; name: string; title: string; on: string[]; free: string[]; calm: string[] }[] = []; private told = new Map<Soul, number>();
   /** Lengths of the line that run over water, z from and to. */ protected wet: readonly (readonly [number, number])[] = [];
-  /** Ground level in here is the top of the terrace: see forms.ts. */ constructor(s: PlotStead, body: PlanetBody, c: Ctx) { super({ ...s, h: s.h + DECK[s.plot.def.id as keyof typeof DECK] }, body, c); this.S_ = palaceOf(c); this.most = 8; }
+  /** Ground level in here is the top of the terrace: see forms.ts. */ constructor(s: PlotStead, body: PlanetBody, c: Ctx) { super({ ...away(s), h: s.h + DECK[s.plot.def.id as keyof typeof DECK] }, body, c); this.S_ = palaceOf(c); this.most = 8; }
   protected begin(k: Kit) {
     this.later(() => { const L: [number, number, number][] = [], cut = (z: number) => this.wet.find(([p, q]) => z >= p && z < q); const at = (z: number) => { const n = Math.max(0, Math.ceil((Math.abs(z) - FLIGHT.from) / FLIGHT.run)); return Math.max(-n * FLIGHT.rise, this.ground(0, z)) + 0.07; }; for (let z = -95; z < 95;) { const d = Math.abs(z + 0.01) >= FLIGHT.from - 0.1 ? FLIGHT.run : Math.abs(z) > 74 ? 1 : 5; if (!cut(z + d / 2)) L.push([z, z + d, at(z + d / 2)]); z += d; } for (const [p, q] of this.wet) L.push([p, q, 0.46]); this.line = roadline(L, { k: this.glow, t: this.clock, bend: this.bend }); this.floating.add(this.line); this.bin.push(this.line.geometry, this.line.material as THREE.Material); });
     this.later(() => this.lay(k)); this.finish(k, 0.02);

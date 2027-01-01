@@ -23,5 +23,8 @@ export class Cast {
 /** Turns somebody made of parts to look along the floor at a point. */
 export function heed(h: Him, x: number, z: number, k: number) { const a = Math.atan2(x - h.root.position.x, z - h.root.position.z), r = h.root.rotation; r.y += Math.atan2(Math.sin(a - r.y), Math.cos(a - r.y)) * k; }
 
+/** A patch's +Z is the block's own -Z (x, up and z have to make a right hand). The Mile is built down the block's +Z, and is the same on both sides: so it is looked at the other way round. */
+export const away = <T extends { turn: number }>(s: T): T => ({ ...s, turn: s.turn + Math.PI });
+
 const mended = new WeakSet<object>();
 export const palaceOf = (c: Pick<Ctx, 'bag'>): PalaceSave => { const b = c.bag<PalaceSave>('prime-palace', PALACE); if (!mended.has(b)) { mendPalace(b); mended.add(b); } return b; };

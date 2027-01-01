@@ -144,7 +144,7 @@ export class Finale {
   private below(x = 7, z = 118) { const T = this.T; this.front = 124; this.muster(); this.aside = GUARDS; for (const g of T.guards.list) g.y = -500; T.put(x, T.yard(z) + 0.1, z, 0, 0, 0.42); }
   /** He steps back on to the sill, and explains, and his cape is caught by the hook it has always been too near. */
   private pendulum() {
-    const T = this.T, c = this.c, h = this.real!; this.tell('pendulum'); this.go('fall'); T.S_.fate = 'pendulum'; for (const q of this.fakes) if (!q.real) q.h.root.visible = false; h.bearing = 'speak'; h.root.position.set(0, F + 0.5, 23.5); h.root.rotation.y = Math.PI; c.shout(STRUTT.name, 'They will want me back! They will be up here by Monday! You will see! Watch me! I am going to address th...');
+    const T = this.T, c = this.c, h = this.real!; this.tell('pendulum'); this.go('fall'); T.S_.fate = 'pendulum'; for (const q of this.fakes) if (!q.real) q.h.root.visible = false; h.bearing = 'speak'; h.root.position.set(0, F + 0.95, 35.2); h.root.rotation.y = Math.PI; c.shout(STRUTT.name, 'They will want me back! They will be up here by Monday! You will see! Watch me! I am going to address th...');
     T.soonest.push({ t: 4.6, f: () => { crash(T.d, 0.3); puff(T.d, 900, 0.7, 1.8, 0, 'bandpass', 300); c.say('His cape has caught on something', 'It is the weight'); T.put(7, T.yard(118) + 0.1, 118, 0, 0); this.below(); T.hang.hold = true; T.hang.t = -Math.PI / 2 / 0.24 - 1.2; h.root.visible = true; h.bearing = 'lost'; h.wind = 1; this.riding = h; this.gone = 0; roar(T.d, 1); } });
   }
   private riding: Him | null = null;

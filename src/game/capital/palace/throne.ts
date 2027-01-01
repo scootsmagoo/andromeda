@@ -15,7 +15,7 @@ import { applause, ding, puff, roar, thud } from '../../strange/office/sound';
 import type { Him } from '../../strange/parade/him';
 import { PlotPlace, type Ctx, type PlotStead } from '../kit';
 import { onReign } from '../reign';
-import { Cast, heed, palaceOf } from './cast';
+import { Cast, away, heed, palaceOf } from './cast';
 import { towerUp, tryStart, type Finale } from './finale';
 import { STRUTT, aftermath, audience } from './him';
 import { below, home, state } from './rooms';
@@ -41,7 +41,7 @@ export class Throne extends PlotPlace {
   private glow = { value: 1 }; private clock = { value: 0 }; private regalia: THREE.Mesh | null = null; private stall: THREE.Mesh | null = null; private car: THREE.Group; private lift: { s: Lift; t: number; up: boolean; from: V3; to: V3; secs: number; then?: () => void; mid?: (k: number) => boolean } | null = null;
   private off: () => void; private said = -1; private clap = 0; cheer = 0; private sulk = 0; private was: string | null | undefined; private souls_: Record<string, Soul> = {}; private told = 0;
   constructor(s: PlotStead, body: PlanetBody, c: Ctx) {
-    super(s, body, c); this.S_ = palaceOf(c); this.most = 14; (this.u.uDim!.value as THREE.Color).setScalar(1);
+    super(away(s), body, c); this.S_ = palaceOf(c); this.most = 14; (this.u.uDim!.value as THREE.Color).setScalar(1);
     this.cast = new Cast(c.world, body.lit, this.group); this.him = this.cast.add(UP.chair.x, UP.chair.y, UP.chair.z + 1.7, 0); this.stand = this.cast.add(0, B.y, B.z - 2.6, 0, 1.12); this.him.root.visible = this.stand.root.visible = false;
     const u = { k: this.glow, t: this.clock }; this.line = thread(TOWER.BOB.crown - F, -6, [1, 0.5, 0.2], 0.45, u); this.rope.position.y = F; this.rope.add(this.line); this.floating.add(this.rope); this.weight.position.y = F; this.group.add(this.weight);
     this.table.points.position.set(UP.table.x, F + 1.9, UP.table.z); this.floating.add(this.table.points);
@@ -58,7 +58,7 @@ export class Throne extends PlotPlace {
     const k = new Kit(), L = this.lamps, S = this.S, lamp = (x: number, y: number, z: number, p = 7, r = 14, c: Rgb = [1, 0.72, 0.42]) => L.push({ x, y, z, c, p, r });
     this.later(() => this.hall(k, lamp)); this.later(() => this.street(k, lamp)); void S; this.finish(k, 0.02);
     this.later(() => { // What is his, and goes when he does.
-      const r = new Kit(); for (const q of [-1, 1]) { r.mat(RED, K.leaf).quad([q * 17.5 - 1.9, 8, TOWER.FRONT - 0.35], [q * 17.5 + 1.9, 8, TOWER.FRONT - 0.35], [q * 17.5 + 1.9, 33, TOWER.FRONT - 0.35], [q * 17.5 - 1.9, 33, TOWER.FRONT - 0.35]); } emblem(r, 0, 28, TOWER.FRONT - 0.1, 5.4, 1.6); emblem(r, 0, F + 11, -TOWER.HZ + 0.9, 3.1, 1.2);
+      const r = new Kit(); for (const q of [-1, 1]) { r.mat(RED, K.leaf).quad([q * 17.5 - 1.9, 8, TOWER.FRONT - 0.35], [q * 17.5 + 1.9, 8, TOWER.FRONT - 0.35], [q * 17.5 + 1.9, 33, TOWER.FRONT - 0.35], [q * 17.5 - 1.9, 33, TOWER.FRONT - 0.35]); } emblem(r, 0, 28, TOWER.FRONT - 0.1, 5.4, 1.6); emblem(r, 0, F + 14.6, -TOWER.HZ + 0.9, 3.3, 1.2);
       r.at(0, F + 0.03, -7, () => { r.mat(GILT, K.metal).lathe([[0.62, 0], [0.7, 0.015]], 32); }); this.regalia = this.mesh(r); this.regalia.visible = this.reign.his;
       const t = new Kit(); t.mat([0.3, 0.2, 0.12], K.leaf).box(0, 0, 0, 3.4, 0.9, 0.9, 0.03); for (const q of [-1, 1]) t.rod([q * 1.6, 0.9, -0.4], [q * 1.6, 2.7, -0.4], 0.05, 6); t.mat([0.24, 0.3, 0.33], K.leaf).quad([-1.9, 2.6, 0.7], [1.9, 2.6, 0.7], [1.9, 2.95, -0.6], [-1.9, 2.95, -0.6]); t.quad([-1.9, 2.95, -0.6], [1.9, 2.95, -0.6], [1.9, 2.6, 0.7], [-1.9, 2.6, 0.7]);
       for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) t.mat([[0.5, 0.44, 0.32], [0.2, 0.3, 0.36], [0.42, 0.18, 0.1]][j] as Rgb, K.leaf).at(-1.1 + j * 1.1, 2.3 - i * 0.14, -0.36, () => t.box(0, 0, 0, 0.9, 0.02, 0.1), 0, 0.5, (j === 1 ? 0.04 : -0.03) * ((i % 3) - 1)); this.stall = this.mesh(t); this.stall.position.set(30, TOWER.STEP, 66); this.stall.visible = false;
@@ -71,9 +71,11 @@ export class Throne extends PlotPlace {
     // Pale strips to the chair, and across the room to the window.
     k.mat([0.42, 0.39, 0.34], K.tile); k.sheet([-1.5, F + 0.035, hz - 1], [3, 0, 0], [0, 0, -2 * hz + 11], 2); k.mat(GILT, K.metal); for (const q of [-1, 1]) k.box(q * 1.62, F + 0.02, 5, 0.08, 0.02, 2 * hz - 12);
     for (const q of [-1, 1]) { // Mullions and a low sill, north and south; the walls of the two arms, east and west.
-      for (let i = 0; i <= 9; i++) { k.mat(INK, K.metal).box(-hx + (i * hx * 2) / 9, F, q * hz, 0.22, H, 0.5); } k.mat(GILT, K.metal).box(0, F, q * hz, hx * 2, 0.5, 0.6, 0.05); k.box(0, F + 6.4, q * hz, hx * 2, 0.14, 0.3); S.box({ x: 0, z: q * hz, r: 0, hx, hz: 0.3, y0: F, y1: F + H });
+      for (let i = 0; i <= 9; i++) { k.mat(INK, K.metal).box(-hx + (i * hx * 2) / 9, F, q * hz, 0.22, H, 0.5); } k.mat(GILT, K.metal).box(0, F + 6.4, q * hz, hx * 2, 0.14, 0.3); if (q < 0) { k.box(0, F, q * hz, hx * 2, 0.5, 0.6, 0.05); S.box({ x: 0, z: q * hz, r: 0, hx, hz: 0.3, y0: F, y1: F + H }); } else for (const e of [-1, 1]) { const w = (hx - 1.8) / 2, x = e * (1.8 + w); k.box(x, F, q * hz, w * 2, 0.5, 0.6, 0.05); S.box({ x, z: q * hz, r: 0, hx: w, hz: 0.3, y0: F, y1: F + H }); }
       k.mat(STONE, K.wall).box(q * (hx + 0.3), F, 0, 0.6, H, hz * 2, 0.02); S.box({ x: q * (hx + 0.3), z: 0, r: 0, hx: 0.4, hz, y0: F, y1: F + H }); k.mat(INK, K.metal); for (let i = 0; i < 7; i++) k.box(q * (hx - 0.2), F, -hz + 3.4 + i * 7.4, 0.5, H, 0.8, 0.04); k.glow([1, 0.66, 0.36], 1.7); for (let i = 0; i < 6; i++) k.box(q * (hx - 0.05), F + 2.4, -hz + 7.1 + i * 7.4, 0.1, 9, 0.16); for (let i = 0; i < 3; i++) lamp(q * (hx - 2), F + 6, -14 + i * 14, 11, 17);
     }
+    // Out through the glass on the south side, a step longer than anybody needs, with the Mile under it.
+    { const z1 = hz + 9.5, m = (hz + z1) / 2; k.mat([0.42, 0.39, 0.34], K.tile).box(0, F - 0.5, m, 3.2, 0.52, z1 - hz, 0.04); S.slab({ x: 0, z: m, r: 0, hx: 1.6, hz: (z1 - hz) / 2 + 0.4, y: F + 0.02 }); k.mat(GILT, K.metal); const bar = (x0: number, z0: number, x2: number, z2: number) => { k.bar([x0, F + 0.95, z0], [x2, F + 0.95, z2], 0.07, 0.05); k.rod([x0, F + 0.5, z0], [x2, F + 0.5, z2], 0.018, 5); const n = Math.max(2, Math.round(Math.hypot(x2 - x0, z2 - z0) / 1.1)); for (let i = 0; i <= n; i++) k.rod([x0 + ((x2 - x0) * i) / n, F, z0 + ((z2 - z0) * i) / n], [x0 + ((x2 - x0) * i) / n, F + 0.95, z0 + ((z2 - z0) * i) / n], 0.025, 5); }; for (const e of [-1, 1]) { bar(e * 1.5, hz, e * 1.5, z1 - 0.1); S.box({ x: e * 1.6, z: m, r: 0, hx: 0.12, hz: (z1 - hz) / 2, y0: F, y1: F + 1.1 }); } bar(-1.5, z1 - 0.1, 1.5, z1 - 0.1); S.box({ x: 0, z: z1, r: 0, hx: 1.7, hz: 0.14, y0: F, y1: F + 1.1 }); k.glow([1, 0.7, 0.4], 3).box(0, F - 0.3, z1 + 0.02, 3.2, 0.08, 0.06); }
     k.mat([0.1, 0.095, 0.1], K.wall).sheet([-hx, F + H - 0.05, -hz], [hx * 2, 0, 0], [0, 0, hz * 2], 3); k.mat(INK, K.metal); for (let i = 0; i < 7; i++) k.box(-hx + 3 + i * 8.7, F + H - 1.1, 0, 0.5, 1, hz * 2, 0.04);
     // A hundred small weights on lines, over the strip: all of them dead still.
     for (let i = 0; i < 9; i++) for (const q of [-1, 1]) { const z = -16 + i * 4.6, y = F + 6.5; k.mat(INK, K.metal).rod([q * 3.6, y + 0.6, z], [q * 3.6, F + H - 1, z], 0.012, 4); k.mat(GILT, K.metal).at(q * 3.6, y, z, () => k.lathe([[0.01, 0], [0.16, 0.42], [0.13, 0.56], [0.03, 0.62]], 12)); k.glow([1, 0.72, 0.4], 5).ball(q * 3.6, y + 0.72, z, 0.07, 8); if (i % 2) lamp(q * 3.6, y, z, 5, 11); }
@@ -171,7 +173,7 @@ export class Throne extends PlotPlace {
     else {
       if (near(UP.top, 2.6)) out.push(this.act('dn', UP.top.x, y, UP.top.z, 2.4, 'Take the lift down', () => this.descend())); if (near(UP.back, 2.6)) out.push(this.act('dn2', UP.back.x, y, UP.back.z, 2.4, 'Take the service lift down', () => this.ride(UP.back, UP.low, { then: () => this.put(-79, TOWER.STEP + 0.1, -14, -90, 0) }))); if (near(UP.home, 3.2)) out.push(this.act('home', UP.home.x + 1.4, y, UP.home.z, 3.2, end === 'free' || end === 'usurped' ? 'Look at his rooms' : 'Slip through his private door', () => this.go(home)));
       if (end !== 'free' && near(this.him.root.position, 6.5)) out.push(this.act('him', this.him.root.position.x, y, this.him.root.position.z, 6.5, end === 'usurped' ? 'Talk to your adviser on blinds' : 'Speak to the Paramount', () => this.meet()));
-      if ((end === 'free' || end === 'usurped') && Math.hypot(x, z - UP.chair.z - 1) < 3.4) out.push(this.act('sit', 0, y, UP.chair.z + 0.8, 3.4, 'Sit in the chair', () => this.sit())); if (Math.abs(z) > 21 && Math.abs(x) < 15) out.push(this.act('look', x, y, z, 2, z > 0 ? 'Look down the Mile' : 'Look north', () => this.view(x, z)));
+      if ((end === 'free' || end === 'usurped') && Math.hypot(x, z - UP.chair.z - 1) < 3.4) out.push(this.act('sit', 0, y, UP.chair.z + 0.8, 3.4, 'Sit in the chair', () => this.sit())); if (z > 32.5 || (z < -21 && Math.abs(x) < 15)) out.push(this.act('look', x, y, z, 2, z > 0 ? 'Lean on the rail' : 'Look north', () => this.view(x, z)));
     } return out;
   }
   sights(feet: V3): Sight[] { if (this.far > 420 || this.c.room) return []; const l = this.seat.local(feet, b), s = (key: string, x: number, y: number, z: number, label: string, sub: string) => ({ key: `palace${key}`, pos: this.seat.global(x, y, z, V()), label, sub }); if (this.finale) return this.finale.sights(); if (l.y > 200) return []; const o: Sight[] = []; if (l.y < 8 && this.far < 200 && l.z > 46) o.push(s('tour', 0, 8, 41, 'The palace', 'Tours go in here')); if (l.y < 8 && l.x < -50) o.push(s('back', -83, 5.6, -20, 'Kitchen door', 'Deliveries')); return o; }
@@ -195,7 +197,7 @@ export class Throne extends PlotPlace {
     audience(this.room(this.bold)); this.bold = false;
   }
   private sit() { const p = UP.chair; this.c.ride(new Sit(this.body, { at: this.seat.global(0, p.y + 0.5, p.z - 0.3, V()), face: this.seat.global(0, p.y, 90, V()).sub(this.seat.global(0, p.y, 0, V())), off: this.seat.global(0, F + 0.1, p.z + 6, V()), name: 'The chair', parting: 'Get up', eye: 0.78 })); this.c.say(this.reign.end === 'usurped' ? 'The chair' : 'It is a dreadful chair', this.reign.end === 'usurped' ? 'It is exactly as comfortable as it looks.' : ''); }
-  private view(x: number, z: number) { const q = Math.sign(z); this.c.ride(new Sit(this.body, { at: this.seat.global(x, F + 0.03, q * 24.6, V()), face: this.seat.global(x, F, q * 90, V()).sub(this.seat.global(x, F, 0, V())), off: this.seat.global(x, F + 0.1, q * 21, V()), name: 'The window', parting: 'Step back', stand: true, eyes: true, eye: 1.66, pitch: -0.35 })); }
+  private view(x: number, z: number) { const q = Math.sign(z); this.c.ride(new Sit(this.body, { at: this.seat.global(x, F + 0.03, q > 0 ? 35.1 : -24.6, V()), face: this.seat.global(x, F, q * 90, V()).sub(this.seat.global(x, F, 0, V())), off: this.seat.global(x, F + 0.1, q > 0 ? 33.5 : -21, V()), name: 'The window', parting: 'Step back', stand: true, eyes: true, eye: 1.66, pitch: q > 0 ? -0.95 : -0.1 })); }
   protected override heard(at: V3, loud: number) { this.finale?.heard(at, loud); }
   set mark(q: NonNullable<PlotPlace['quarry']> | null) { this.hits = q; }
   override dispose() { towerUp(null); this.off(); this.finale?.stop(); this.finale = null; this.cast.dispose(); this.table.dispose(); this.public.dispose(); this.guards.dispose(); this.line.geometry.dispose(); (this.line.material as THREE.Material).dispose(); super.dispose(); }

@@ -6,14 +6,13 @@
 //   meet [id ...]         walks up to one by the keys and waits to see what it does (NIGHT=1 after dark)
 //   cost [nth]            what all of them together cost a frame
 import { play } from './lib/play.mjs';
-export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base), [part = 'see', ...more] = args ?? [];
-  await page.evaluate(async () => {
+/** Puts `outside`, `bring`, `from` and `gone` into the page. */
+export const helpers = (page) => page.evaluate(async () => {
     const P = await import('/src/render/life-plans/index.ts'), { generateSystem } = await import('/src/universe/system.ts'), { starsNear, decodeAddress } = await import('/src/universe/galaxy.ts'), { tangents } = await import('/src/render/life-mesh.ts'), { Rng } = await import('/src/core/rng.ts'); window.PL = P; window.RNG = Rng;
     window.outside = async (nth = 0, type = null, sun = 0.5, wet = false) => {
       const g = G, w = g.world, from = decodeAddress('6PS-7P3-BKO-0') ?? w.sys.star;
       for (const s of [from, ...starsNear(from.pos, 60)]) { const sys = generateSystem(s); for (const [i, d] of sys.planets.entries()) {
-        if (!d.atmosphere || !(type ? d.type === type : ['terran', 'ocean', 'exotic'].includes(d.type)) || nth-- > 0) continue;
+        if ((!type && !d.atmosphere) || !(type ? d.type === type : ['terran', 'ocean', 'exotic'].includes(d.type)) || nth-- > 0) continue;
         if (w.sys.star.seed !== s.seed) g.arrive(s, i); await run(0.5);
         const b = w.planets[i], R = b.def.radius, f = g.flight; let dir = null, best = 9;
         for (let k = 0; k < 900; k++) { const z = 0.8 - k * 0.0017, a = k * 2.4, r = Math.sqrt(1 - z * z), q = new V(Math.cos(a) * r, z, Math.sin(a) * r), h = b.heightAt(q); if (b.def.ocean && (h < 4 || h > 60) || h > 1500 || b.terrain.urban(q.x, q.y, q.z) > 0) continue; const e = new V(0, 1, 0).cross(q).normalize(), n = q.clone().cross(e); let c = 0; for (const [x, y] of [[60, 0], [-60, 0], [0, 60], [0, -60], [20, 20]]) c += Math.abs(b.heightAt(q.clone().multiplyScalar(R).addScaledVector(e, x).addScaledVector(n, y).normalize()) - h) / 60; if (wet) { const at = (x, y) => b.heightAt(q.clone().multiplyScalar(R).addScaledVector(e, x).addScaledVector(n, y).normalize()), lo = Math.min(at(140, 0), at(-140, 0), at(0, 140), at(0, -140)); if (lo > -1) continue; } if (c < best) { best = c; dir = q; } if (best < 0.14) break; }
@@ -40,6 +39,9 @@ export default async (page, shot, base, args) => {
       G.save.third = G.walker.third = false; if (G.armed.drawn) G.armed.draw(false, G.walker); stand(w.p.clone().addScaledVector(f, m), f.clone().negate()); face(mid()); G.walker.vel.set(0, 0, 0); await run(0.5, 1 / 30, () => { w.head = q - a; }); stand(w.p.clone().addScaledVector(f, m), f.clone().negate()); face(mid()); await run(0.034); face(mid()); };
     window.gone = () => { const l = G.near.life; if (!window.SP) return; SP.herds.length = 0; l.species.splice(l.species.indexOf(SP), 1); for (const k of ['close', 'wide']) if (SP[k]) SP[k].mesh.count = 0, SP[k].mesh.visible = false; };
   });
+export default async (page, shot, base, args) => {
+  const { go, look, ok, done } = await play(page, shot, base), [part = 'see', ...more] = args ?? [];
+  await helpers(page);
   await page.addStyleTag({ content: '.hud, [class^="hud"] { visibility: hidden !important; }' });
   if (part === 'see') {
     await go('outside', ([t]) => outside(0, t), [process.env.TYPE || null]);

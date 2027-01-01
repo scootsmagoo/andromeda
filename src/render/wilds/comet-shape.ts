@@ -38,6 +38,8 @@ export const TIDE = 200 * 5;
 /** Which ridge is nearest, and where the top of a ridge is. */
 export const ridgeOf = (x: number, z: number, t: number) => Math.round((z - bend(x) - wander(x) + 17 * t) / LANE);
 export const ridgeZ = (x: number, m: number, t: number) => bend(x) + wander(x) + m * LANE - 17 * t;
+/** The ridge that is in the middle of the river just now. */
+export const midRidge = (t: number) => Math.round((17 * t) / LANE);
 /** 1 on top of a ridge, 0 in the trough. */
 export const crest = (x: number, z: number, t: number) => 0.5 + 0.5 * Math.cos((TAU * (z - bend(x) - wander(x) + 17 * t)) / LANE);
 /** Which way is up off the water. */

@@ -25,22 +25,23 @@ void main() {
   float mu = clamp(-rd.x, 0.0, 1.0), ph = 0.8 + 0.55 * mu * mu * mu; bool first = true;
   for (int i = 0; i < uSteps; i++) {
     if (t >= t1 || T < 0.02) break;
-    vec3 p = uEye + rd * t; float x = max(p.x, 0.0), u = p.z - 0.0009 * x * x, w = 1.3 + 0.088 * x, th = 1.0 + 0.034 * x, wi = 0.45 + 0.02 * x, r = length(p);
+    vec3 p = uEye + rd * t; float x = max(p.x, 0.0), u = p.z - 0.0009 * x * x, w = 1.5 + 0.125 * x, th = 1.1 + 0.055 * x, wi = 0.5 + 0.024 * x, r = length(p);
     float a = length(vec2(u / w, p.y / th)), b = length(p.yz) / wi, dt = min(min(th * max(0.42, (a - 2.0) * 0.8), wi * max(0.6, (b - 2.0) * 0.8)), max(r * 0.24, 0.22)) + 0.011 * t;
     if (first) { t += dt * jit; first = false; continue; }
-    dt = min(dt, t1 - t + 1e-4); float near = 0.25 + 0.75 * smoothstep(0.0, 5.0, t), lod = clamp(log2(0.3 + t * 0.012), 0.0, 3.0), dust = 0.0, ion = 0.0, rose = 0.0, on = smoothstep(-0.8, 2.5, p.x) * (1.0 - smoothstep(150.0, 214.0, p.x));
+    dt = min(dt, t1 - t + 1e-4); float near = 0.10 + 0.90 * smoothstep(2.0, 24.0, t), lod = clamp(log2(0.3 + t * 0.012), 0.0, 3.0), dust = 0.0, ion = 0.0, rose = 0.0, f0 = 0.5, on = smoothstep(-0.8, 2.5, p.x) * (1.0 - smoothstep(150.0, 214.0, p.x));
     if (a < 2.6 && on > 0.0) {
       // Streamers lie along it, finer ones across the grain of the big ones, and all of it is on the move.
       float n = textureLod(uVol, vec3(u / w * 0.34 + 0.2, p.y / th * 0.16, p.x * 0.0052 - uTime * 0.0021), lod).r, f = textureLod(uVol, vec3(u / w * 1.13 + p.x * 0.0021, p.y / th * 0.42 + 0.3, p.x * 0.0026 - uTime * 0.0034), lod).g, k = textureLod(uVol, vec3(p.x * 0.021 - uTime * 0.012, p.y * 0.05, u * 0.06), lod).b;
-      float s = smoothstep(0.34, 0.72, n * 0.55 + f * 0.45); dust = exp(-a * a * 1.15) * on * (0.1 + 1.9 * s * s) * (0.6 + 0.8 * k) * exp(-x * 0.0092) * 0.34 / sqrt(th); rose = smoothstep(0.42, 0.62, f) * uBloom;
+      float s = smoothstep(0.34, 0.72, n * 0.55 + f * 0.45); dust = exp(-a * a * 1.15) * on * (0.06 + 2.6 * s * s * s) * (0.5 + k) * exp(-x * 0.0098) * 1.7 / sqrt(th); rose = smoothstep(0.42, 0.62, f) * uBloom; f0 = f;
       dust *= mix(1.0, smoothstep(0.02, 0.5, abs(p.y) / th), uVeil * (1.0 - smoothstep(6.0, 26.0, t)));
     }
-    if (b < 2.6 && on > 0.0) { float an = x * 0.021 + 0.7 * sin(x * 0.05 - uTime * 0.11), c = cos(an), s = sin(an); vec2 q = vec2(c * p.y - s * p.z, s * p.y + c * p.z) / wi; float n = textureLod(uVol, vec3(q * 0.42 + 0.5, p.x * 0.0035 - uTime * 0.011), lod).g, m = textureLod(uVol, vec3(q * 0.13, p.x * 0.011 - uTime * 0.02), lod).r; float s2 = smoothstep(0.44, 0.7, n); ion = exp(-b * b * 0.9) * on * (0.12 + 2.1 * s2 * s2) * (0.35 + 1.1 * m) * exp(-x * 0.006) * 0.42 / sqrt(wi); }
-    float glow = 0.5 * exp(-r / 7.5) / (0.35 + r * r * 0.11), hood = r - p.x; glow += 0.02 * exp(-r / 16.0) * (0.4 + exp(-(hood - 13.0) * (hood - 13.0) * 0.12) + exp(-(hood - 7.0) * (hood - 7.0) * 0.35)); if (r < 26.0) { float n = textureLod(uVol, p / max(r, 0.4) * 0.55 + vec3(0.0, 0.0, 0.4 - r * 0.02 + uTime * 0.004), 0.0).r; glow *= 0.45 + 1.5 * smoothstep(0.35, 0.75, n); }
+    if (b < 2.6 && on > 0.0) { float an = x * 0.021 + 0.7 * sin(x * 0.05 - uTime * 0.11), c = cos(an), s = sin(an); vec2 q = vec2(c * p.y - s * p.z, s * p.y + c * p.z) / wi; float n = textureLod(uVol, vec3(q * 0.42 + 0.5, p.x * 0.0035 - uTime * 0.011), lod).g, m = textureLod(uVol, vec3(q * 0.13, p.x * 0.011 - uTime * 0.02), lod).r; float s2 = smoothstep(0.44, 0.7, n); ion = exp(-b * b * 0.9) * on * (0.10 + 3.0 * s2 * s2) * (0.3 + 1.3 * m) * exp(-x * 0.006) * 1.0 / sqrt(wi); }
+    float glow = 0.8 * exp(-r / 5.0) / (0.35 + r * r * 0.14), hood = r - p.x; glow += 0.014 * exp(-r / 16.0) * (0.4 + exp(-(hood - 13.0) * (hood - 13.0) * 0.12) + exp(-(hood - 7.0) * (hood - 7.0) * 0.35)); if (r < 26.0) { float n = textureLod(uVol, p / max(r, 0.4) * 0.55 + vec3(0.0, 0.0, 0.4 - r * 0.02 + uTime * 0.004), 0.0).r; glow *= 0.25 + 2.2 * smoothstep(0.35, 0.75, n); }
+    glow *= 1.0 - smoothstep(17.0, 30.0, r);
     // The ring that goes out when it breaks.
     if (uBurst.w > 0.0) { float e = abs(r - uBurst.x) / (0.6 + uBurst.x * 0.09); glow += uBurst.w * exp(-e * e) * (0.3 + 0.7 * textureLod(uVol, p / max(r, 0.4) * 0.8, 0.0).r); }
     float d = (dust * uDust + glow) * near; if (d + ion > 1e-5) {
-      vec3 col = mix(vec3(0.92, 0.95, 1.0), vec3(1.0, 0.86, 0.68), smoothstep(6.0, 90.0, p.x)) * uStarC * dust * uDust; col = mix(col, vec3(1.0, 0.36, 0.52) * dust * 1.5, rose * 0.85); col = (col + mix(uTint, vec3(1.0, 0.75, 0.82), uBloom * 0.35) * glow * 1.5) * ph * near + vec3(0.17, 0.42, 1.0) * ion * 1.5 * near;
+      vec3 col = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.74, 0.46), smoothstep(4.0, 110.0, p.x + (f0 - 0.5) * 60.0)) * uStarC * dust * uDust; col = mix(col, vec3(1.0, 0.36, 0.52) * dust * 1.5, rose * 0.85); col = (col + mix(mix(uTint, vec3(1.0, 0.75, 0.82), uBloom * 0.35), vec3(1.0, 0.97, 0.9), smoothstep(7.0, 0.5, r) * 0.7) * glow * 1.5) * ph * near + vec3(0.17, 0.42, 1.0) * ion * 1.5 * near;
       float ex = d * 0.42 + ion * 0.06, al = 1.0 - exp(-ex * dt), g = ex > 1e-5 ? al / ex : dt; C += T * col * g; D += T * al * t; W += T * al; T *= 1.0 - al;
     }
     t += dt;

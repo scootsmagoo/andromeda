@@ -8,7 +8,7 @@ import { LANE, TIDE, WAVES } from './comet-shape';
 export class Here extends THREE.Group { override updateMatrixWorld() { this.matrixWorld.makeRotationFromQuaternion(this.quaternion); for (const c of this.children) c.matrixWorld.copy(this.matrixWorld); } }
 /** Places the ship has been that still show on the water. */
 export const TRACK = 14;
-const LOGV = '#include <logdepthbuf_vertex>', LOGF = '#include <logdepthbuf_fragment>';
+const LOGV = '\n#include <logdepthbuf_vertex>\n', LOGF = '\n#include <logdepthbuf_fragment>\n';
 
 /** The river of ice in the middle of the tail, near to: a sheet of it as far as one can see, the waves in it, and what blows off the tops of them. */
 export class Sea {
@@ -34,11 +34,12 @@ float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 void main() {
   ${LOGF}
   float d = length(vP); vec2 q = uC.xz + vP.xz; float x = q.x, u = q.y - 0.9e-6 * x * x, edge = abs(u) / (4200.0 + x * 0.045), dith = ign(gl_FragCoord.xy);
-  if (uShow * (1.0 - smoothstep(36e3, 50e3, d)) * (1.0 - smoothstep(0.86, 1.04, edge)) * smoothstep(4e3, 9e3, x) * (1.0 - smoothstep(165e3, 185e3, x)) <= dith * 0.98 + 0.01) discard;
   vec3 rd = vP / max(d, 1e-3); float e = 4.0 + 0.004 * d, hx = waveAt(q + vec2(e, 0.0), uT, uBig) - waveAt(q - vec2(e, 0.0), uT, uBig), hz = waveAt(q + vec2(0.0, e), uT, uBig) - waveAt(q - vec2(0.0, e), uT, uBig);
   vec2 k = crests(q, uT); float flow = uT * 260.0, top = clamp(vH / (520.0 * uBig), -0.4, 1.3);
   // Long streaks go down the tail with the water; the grain between them is snow.
   vec4 s0 = textureLod(uVol, vec3((x - flow) / 5200.0, u / 700.0, uT * 0.004), clamp(log2(d / 2500.0), 0.0, 3.0)), s1 = textureLod(uVol, vec3((x - flow) / 1300.0, u / 130.0, 0.3 + uT * 0.007), clamp(log2(d / 500.0), 0.0, 4.0)); vec2 fq = vec2(x - mod(flow, 5200.0), u);
+  // It does not end anywhere, it only comes apart into strands.
+  float rag = clamp(smoothstep(0.30, 0.70, s0.r * 0.5 + s1.r * 0.5) * 0.86 + dith * 0.14, 0.02, 0.99); if (uShow * (1.0 - smoothstep(30e3, 50e3, d)) * (1.0 - smoothstep(0.74, 1.05, edge)) * smoothstep(4e3, 9e3, x) * (1.0 - smoothstep(160e3, 185e3, x)) <= rag) discard;
   vec4 g0 = texture2D(uDetail, fq / vec2(260.0, 52.0)), g1 = texture2D(uDetail, fq / vec2(41.0, 13.0)); float f0 = 1.0 - smoothstep(900.0, 5000.0, d), f1 = 1.0 - smoothstep(120.0, 700.0, d);
   vec3 n = normalize(vec3(-hx / (2.0 * e) - (g0.g - 0.5) * 0.4 * f0 - (g1.g - 0.5) * 0.35 * f1 - (s1.g - 0.5) * 0.22, 1.0, -hz / (2.0 * e) - (g0.b - 0.5) * 0.9 * f0 - (g1.b - 0.5) * 0.7 * f1 - (s1.r - 0.5) * 0.7 - (s0.g - 0.5) * 0.3)); if (dot(n, rd) > 0.0) n = normalize(n - rd * dot(n, rd) * 1.02);
   float streak = smoothstep(0.42, 0.7, s0.r * 0.5 + s1.r * 0.5), lace = smoothstep(0.5, 0.62, s1.g * 0.6 + g0.r * 0.4 * f0 + 0.2 * (1.0 - f0)), foam = clamp(smoothstep(0.66, 1.0, k.x) * (0.35 + 0.9 * streak) + smoothstep(0.62, 1.0, k.y) * (0.25 + 0.9 * lace) * 0.9 + streak * lace * 0.55, 0.0, 1.0);
@@ -51,7 +52,7 @@ void main() {
   col = mix(col, snow * (vec3(0.10, 0.17, 0.28) + uStar * (0.62 * lit + 0.28 * toStar * thin)) * (0.75 + 0.5 * g0.r), foam * 0.92);
   float path = pow(clamp(-rf.x, 0.0, 1.0), 26.0), wide = pow(clamp(-rf.x, 0.0, 1.0), 4.0); col += uStar * (path * 1.5 + wide * 0.16) * (1.0 - foam * 0.7) * (0.3 + fres) + vec3(0.03, 0.06, 0.10) * fres;
   // Every so often one grain has the star in it.
-  if (d < 1800.0) { vec2 c = fq / 5.0, id = floor(c), f = fract(c) - 0.5; float h = h12(id), on = step(0.93, h) * smoothstep(0.35, 0.05, length(f)) * pow(0.5 + 0.5 * sin(uT * (3.0 + h * 9.0) + h * 900.0 + d * 0.05), 8.0); col += uStar * on * 5.0 * (1.0 - smoothstep(500.0, 1800.0, d)) * smoothstep(5.0, 40.0, d); }
+  if (d < 1800.0) { vec2 c = fq / 5.0, id = floor(c), f = fract(c) - 0.5; float h = h12(id), on = step(0.93, h) * smoothstep(1.0, 0.2, length(f) / (0.02 + 0.0007 * d)) * pow(0.5 + 0.5 * sin(uT * (3.0 + h * 9.0) + h * 900.0 + d * 0.05), 8.0); col += uStar * on * 5.0 * (1.0 - smoothstep(500.0, 1800.0, d)) * smoothstep(5.0, 40.0, d); }
   float fog = 1.0 - exp(-d / 24e3); vec3 air = vec3(0.045, 0.085, 0.14) + (uStar * 0.5 + vec3(0.0, 0.12, 0.14)) * pow(toStar, 5.0) * 0.55 + vec3(0.10, 0.12, 0.15) * toStar; col = mix(col, air, fog * 0.85);
   gl_FragColor = vec4(max(min(col, vec3(12.0)), vec3(0.0)), 1.0);
 }` })); this.sheet = new THREE.Mesh(g, m); this.sheet.frustumCulled = false; this.group.add(this.sheet); world.scene.add(this.group);

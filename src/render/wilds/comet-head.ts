@@ -19,7 +19,7 @@ const HEART = /* glsl */ `uniform vec4 uHeart, uLamp0; uniform vec3 uHeartC; uni
 function crust(w: World, u: Record<string, THREE.IUniform>) {
   return patchLit(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), w.lit, {
     key: 'comet-crust', uniforms: { uDetail: { value: w.tex.detail }, ...u }, vertPars: 'attribute vec2 aI; varying vec3 vP, vN; varying vec2 vI;', vertBegin: 'vP = position; vN = normal; vI = aI;',
-    fragPars: `varying vec3 vP, vN; varying vec2 vI; uniform vec4 uHole; uniform vec3 uHoleD; uniform float uHeat; ${TRI} ${HEART} vec3 gB, gG; float gIce;`,
+    fragPars: `varying vec3 vP, vN; varying vec2 vI; uniform vec4 uHole; uniform vec3 uHoleD; uniform float uHeat; uniform mat3 uOwn; ${TRI} ${HEART} vec3 gB, gG; float gIce;`,
     color: /* glsl */ `{ vec3 q = vP - uHole.xyz; float t = dot(q, uHoleD); if (abs(t) < 420.0 && length(q - uHoleD * t) < uHole.w) discard;
       vec3 ln = normalize(vN), w = abs(ln); w *= w; w *= w; w /= max(w.x + w.y + w.z, 1e-4); float vd = length(vViewPosition), l = log2(max(vd * 0.42, 6.0)), s0 = exp2(floor(l)), f = fract(l); vec4 n0 = triN(s0, w), n1 = triN(s0 * 2.0, w), n2 = triN(1300.0, w), n3 = triN(310.0, w); float h = mix(n0.w, n1.w, f);
       gB = mix(n0.xyz, n1.xyz, f) * 1.2 + n2.xyz * 0.8 + n3.xyz * 0.6; float line = 1.0 - smoothstep(0.0, 0.05, abs(n3.w - 0.5) / (0.05 + 1.8 * length(n3.xyz))), big = 1.0 - smoothstep(0.0, 0.05, abs(n2.w - 0.5) / (0.05 + 1.7 * length(n2.xyz)));
@@ -51,10 +51,12 @@ export function crystal(glow: [number, number, number], sides = 6): THREE.Buffer
 /** A lump of ice with flat faces, a metre from middle to edge. */
 export function lump(seed: number, glow: [number, number, number], jag = 0.28, detail = 2): THREE.BufferGeometry { const g = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute('position'), r = new Rng(seed), cut = Array.from({ length: 17 }, () => ({ d: V(r.gauss(), r.gauss(), r.gauss()).normalize(), k: r.range(0.72 - jag * 0.4, 0.95) })), v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); let m = 1; for (const c of cut) { const q = v.dot(c.d); if (q > 0.05) m = Math.min(m, c.k / q); } p.setXYZ(i, v.x * m, v.y * m, v.z * m); } g.computeVertexNormals(); return paint(g, () => glow); }
 
+/** The top half goes further off than the bottom one. */
+export const LID = 1.75;
 /** Steam. How hard each blows is set as it goes. */
 export interface Vent { at: V3; up: V3; size: number; ph: number; crack: number; power: number; cap: number }
 export class HeadView {
-  readonly group: Floating; readonly glow: Floating; private bin: { dispose(): void }[] = []; private halves: THREE.Group[] = []; private near: THREE.Mesh[] = []; private farM: THREE.Mesh[] = []; private faces: THREE.Mesh[] = []; readonly inner = new THREE.Group(); readonly outer = new THREE.Group();
+  readonly group: Floating; readonly glow: Floating; private bin: { dispose(): void }[] = []; readonly halves: THREE.Group[] = []; private near: THREE.Mesh[] = []; private farM: THREE.Mesh[] = []; private faces: THREE.Mesh[] = []; readonly inner = new THREE.Group(); readonly outer = new THREE.Group();
   /** Lit by nothing but what is in there. */ readonly dark = makeLit(); readonly u: HeartU & Record<string, THREE.IUniform>; readonly own = { value: new THREE.Matrix3() }; readonly heat = { value: 0 }; readonly vents: Vent[] = []; private jets!: THREE.InstancedBufferAttribute; caps!: THREE.InstancedMesh; private slabs!: THREE.InstancedMesh; private plug!: THREE.Mesh; readonly ice: THREE.MeshStandardMaterial; readonly iceIn: THREE.MeshStandardMaterial; apart = 0;
   constructor(private world: World, at: V3, readonly h: Head, readonly run: Run) {
     this.group = new Floating(world, at); this.glow = new Floating(world, at); this.u = { ...heartU(), uOwn: this.own, uHeat: this.heat, uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, uHoleD: { value: V(0, 1, 0) } };
@@ -115,7 +117,7 @@ export class HeadView {
   /** Every frame. `far`: metres to the middle; `inside`: down in it. */
   update(time: number, far: number, inside: boolean) {
     this.u.uT.value = time % 3600; const close = far < 42e3, whole = this.apart <= 0; for (const q of this.near) q.visible = close; for (const q of this.farM) q.visible = !close; for (const q of this.faces) q.visible = !whole; this.inner.visible = whole && far < 9000; this.outer.visible = whole && far < 60e3; void inside;
-    if (!whole) { const k = this.apart; this.halves[0]!.position.set(0, k, 0); this.halves[1]!.position.set(0, -k, 0); this.halves[0]!.rotation.set(0.10 * Math.min(1, k / 1800), 0, 0.14 * Math.min(1, k / 1800)); this.halves[1]!.rotation.set(-0.08 * Math.min(1, k / 1800), 0, 0.1 * Math.min(1, k / 1800)); (this.u.uHole!.value as THREE.Vector4).w = 0; }
+    if (!whole) { const k = this.apart; this.halves[0]!.position.set(0, k * LID, 0); this.halves[1]!.position.set(0, -k, 0); this.halves[0]!.rotation.set(0.10 * Math.min(1, k / 1800), 0, 0.14 * Math.min(1, k / 1800)); this.halves[1]!.rotation.set(-0.08 * Math.min(1, k / 1800), 0, 0.1 * Math.min(1, k / 1800)); (this.u.uHole!.value as THREE.Vector4).w = 0; }
     if (far < 60e3) this.doors(); for (let i = 0; i < this.vents.length; i++) this.jets.setW(i, whole ? this.vents[i]!.power : 0); this.jets.needsUpdate = true; this.glow.quaternion.copy(this.group.quaternion); this.own.value.setFromMatrix4(this.m.makeRotationFromQuaternion(this.group.quaternion));
   }
   add() { this.world.scene.add(this.group); this.world.fx.add(this.glow); }

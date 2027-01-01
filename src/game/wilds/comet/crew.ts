@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TAU, clamp, damp, smoothstep } from '../../../core/math';
-import { START, bend, half, ridgeZ, slope, wave } from '../../../render/wilds/comet-shape';
+import { START, bend, half, midRidge, ridgeZ, slope, wave } from '../../../render/wilds/comet-shape';
 import type { Pose } from '../../../render/wilds/comet-riders';
 import { GRAN, WHO, type Line } from './words';
 
@@ -25,7 +25,7 @@ export class Crew {
   step(dt: number, t: number, big: number, me: V3, speed: number, going: boolean, lane: number, tricks: (i: number) => void) {
     const dir = this.mode === 'slide' ? 1 : -1; if (this.mode === 'own') return;
     if (this.mode === 'head') { this.all.forEach((o, i) => { if (i === 1) return; const w = t * (0.05 + 0.015 * i) + i * 2.6, R = 7600 + 900 * i; a.set(Math.cos(w) * R, 1800 * Math.sin(w * 1.7 + i), Math.sin(w) * R); o.v.copy(a).sub(o.p).multiplyScalar(1 / Math.max(dt, 0.004)).clampLength(0, 2600); o.p.addScaledVector(o.v, dt); this.nose(o, dt, 0); }); return; }
-    if (this.mode === 'ride' || this.mode === 'slide') this.lane = lane;
+    if (this.mode === 'ride' || this.mode === 'slide') this.lane = lane; else this.lane = midRidge(t);
     this.all.forEach((o, i) => {
       o.mood += dt; const wait = this.mode === 'wait'; let want = 0;
       if (!wait) { const ahead = (o.p.x - me.x) * dir, like = 260 + 420 * Math.sin(o.mood * 0.21 + i * 2.1) + (i - 1) * 90, base = going ? speed : 900; want = clamp(base * PACE[i]! + (like - ahead) * 0.32, 420, 2900); if (Math.abs(ahead) > 9000) { o.p.x = me.x - dir * 700; o.p.z = ridgeZ(o.p.x, this.lane, t) + o.side; } }

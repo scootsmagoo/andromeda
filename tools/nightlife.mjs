@@ -19,11 +19,14 @@ export default async (page, shot, base, args) => {
       return { enter: F(enter, 0), ready: t, steps: slow.length, slowest: slow.slice(0, 4).map((x) => F(x, 1)), ...DRAWS(), guests: r.guests.length, solids: D.plan.solids.length, bulbs: D.bulbs.length };
     };
     window.at = async (v) => { stand(new V(v[0], v[1], v[2]), new V(0, 0, -1)); await run(0.3); G.walker.pos.set(v[0], v[1], v[2]); G.walker.third = false; G.save.third = false; face(new V(v[3], v[4], v[5])); await run(0.15); face(new V(v[3], v[4], v[5])); };
-    window.talkText = () => document.querySelector('.talk')?.textContent ?? '';
+    window.talkText = () => (G.talk.isOpen ? document.querySelector('.talk')?.textContent : document.querySelector('.hud-read.on')?.textContent) ?? '';
+    window.full = () => { const L = G.save.log; for (const [k, n] of [['world', 7], ['creature', 5], ['plant', 3], ['monolith', 2], ['city', 4]]) for (let i = 0; i < n; i++) L.push({ kind: k, name: `${['Sel', 'Orra', 'Tamm', 'Vey', 'Kesh', 'Ulo', 'Brin'][i]}is`, where: 'Lasaxis I' }); const p = G.deals.p.score; p.kills += 4; p.battles += 2; const N = (G.save.life.nightlife ??= { v: {}, t: [], x: {}, w: [] }); N.t = ['ring', 'casino', 'track']; };
     window.pick = async (re) => { const B = [...document.querySelectorAll('.talk button')].filter((b) => !b.disabled), i = typeof re === 'number' ? re : B.findIndex((b) => re.test(b.textContent)); if (i < 0 || !B[i]) return `no answer like ${re} in ${B.map((b) => b.textContent).join(' | ')}`; const t = B[i].textContent; B[i].click(); await run(0.25); return t; };
-    window.meet = async (id) => { const g = R.guests.find((q) => q.id === `in2${id}`); if (!g) return `nobody ${id}`; const p = g.post.pos.clone().addScaledVector(g.post.face, 1.5); stand(p, new V(0, 0, -1)); G.walker.pos.copy(p); face(g.post.pos.clone().setY(g.post.pos.y + 1.4)); await run(0.3); const s = prompts(); await tap('KeyE'); await run(0.2); return s; };
+    window.meet = async (id) => { const g = R.guests.find((q) => q.id === `in2${id}`); if (!g) return `nobody ${id}`; const p = g.post.pos.clone().addScaledVector(g.post.face, 1.5); stand(p, new V(0, 0, -1)); G.walker.pos.copy(p); face(g.post.pos.clone().setY(g.post.pos.y + 1.4)); await run(0.1); face(g.post.pos.clone().setY(g.post.pos.y + 1.4)); const s = prompts(); await tap('KeyE'); await run(0.2); return s; };
     window.use = async (key) => { const s = R.spots.find((q) => q.key === key); if (!s) return `no ${key}`; stand(s.pos, new V(0, 0, -1)); G.walker.pos.copy(s.pos); await run(0.25); const p = prompts(); await tap('KeyE'); await run(0.2); return p; };
     window.cr = () => G.deals.p.credits; window.banner = () => document.querySelector('.hud-banner')?.textContent ?? '';
+    window.shut = async () => { if (G.talk.isOpen) await tap('Escape'); document.querySelector('.hud-read')?.classList.remove('on'); };
+    window.hold = async (k, s) => { const q = R.spots.find((x) => x.key === k); stand(q.pos, new V(0, 0, -1)); G.walker.pos.copy(q.pos); await run(0.25); const p = prompts(); key('KeyE', true); await run(s); key('KeyE', false); await run(0.1); return p; };
     window.key = (k, on) => G.input.fake(k, on);
   });
   const PLAY = await (async () => { try { return (await import('./nightlife-play.mjs')).default; } catch (e) { console.log('no play parts', e.message); return {}; } })();
@@ -31,7 +34,7 @@ export default async (page, shot, base, args) => {
   for (const a of args) {
     const [part, what, style = 'brass', seed = '7', sun = '0.5'] = a.split(':');
     if (part === 'look') {
-      await ground(); await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); const views = process.env.V ? process.env.V.split(';').map((v) => v.split(/[,>]/).map(Number)) : VIEWS[what];
+      await ground(); if (process.env.FULL) await page.evaluate(() => full()); await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); const views = process.env.V ? process.env.V.split(';').map((v) => v.split(/[,>]/).map(Number)) : VIEWS[what];
       for (const [i, v] of views.entries()) { await page.evaluate((v) => at(v), v); await look(`${what}-${style}-${i}${process.env.TAG ?? ''}`); }
     } else if (part === 'play') { await ground(); const r0 = await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); ok('it opened', !!r0?.ready); await page.evaluate(() => G.deals.earn(3000)); await PLAY[what]({ page, go, look, ok }); }
     else if (part === 'town') {

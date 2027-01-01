@@ -407,7 +407,7 @@ export class Game {
     this.pack = new Pack(() => this.save.purse, { earn: (n) => this.deals.earn(n), arm: (id) => this.armed.take(id) });
     const g = this;
     this.outdoors = {
-      talk: this.talk, sheet: this.sheet, travel: (k, how) => { this.sheet.close(); this.travel(k, how); }, crew: this.hands, around: (m) => this.field.around(m),
+      talk: this.talk, sheet: this.sheet, travel: (k, how, star) => { this.sheet.close(); this.travel(k, how, star); }, crew: this.hands, around: (m) => this.field.around(m),
       time: 0, dt: 0, cam: this.camPos, look: V(), feet: null, near: V(), walker: null, free: false, input: this.input, world, audio: this.audio, armed: this.armed, deals: this.deals, pack: this.pack,
       say, read: (t, x) => this.hud.read(t, x), announce: (t, s = '', secs) => this.hud.announce(t, s, secs), shout: (n, l) => this.hud.shout(n, l),
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),

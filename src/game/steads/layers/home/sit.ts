@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), f = V(), u = V(),
 export interface SitOptions {
   /** Under the seat and which way it faces, planet axes, and where the feet go after. */ at: V3; face: V3; off: V3;
   name: string; parting?: string; /** Eyes over the floor: a chair by default. */ eye?: number; stand?: boolean; /** How far up they look to begin with. */ pitch?: number; /** Up as far as this. */ top?: number; rock?: boolean;
-  /** From outside to begin with. */ out?: boolean; /** May hold Space for the hours to go by. */ lapse?: boolean;
+  /** From outside to begin with. */ out?: boolean; /** Never from outside. */ eyes?: boolean; /** May hold Space for the hours to go by. */ lapse?: boolean;
   prompts?: () => [string, string][]; each?: (dt: number, k: Reins, c: Ctx, look: V3) => void; gone?: () => void; fov?: () => number;
 }
 /** How many seconds of the world go by in one of sitting there and letting them. */
@@ -38,7 +38,7 @@ export class Sit implements Mount {
     lookQuat(look, u, quat); pos.applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat);
   }
   fov() { return this.o.fov?.() ?? 62; }
-  view(out?: boolean) { this.out = out ?? !this.out; return this.out; }
+  view(out?: boolean) { this.out = !this.o.eyes && (out ?? !this.out); return this.out; }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {
     this.frame(); pos.copy(this.o.at).applyQuaternion(on.quat).add(on.pos); lookQuat(f, u, q); quat.copy(on.quat).multiply(q); pose.sit = this.o.stand ? 0 : 1; pose.speed = 0; pose.strafe = 0; pose.swim = false; pose.grounded = true; pose.armed = false; pose.lookYaw = clamp(this.yaw, -1, 1); pose.lookPitch = clamp(this.pitch, -0.6, 0.7); return this.out;
   }

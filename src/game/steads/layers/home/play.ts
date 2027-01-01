@@ -16,7 +16,7 @@ const rgb = (c: string): Rgb => { const x = new THREE.Color(c); return [x.r, x.g
 /** Water to throw something at or a line into, within a few paces of somebody and the way they are looking first. Planet axes, or null. */
 export function shore(body: PlanetBody, feet: V3, look: V3): { at: V3; out: V3 } | null {
   if (!body.def.ocean || !body.def.atmosphere) return null; const R = body.def.radius, h0 = feet.length() - R; if (h0 > 7 || h0 < -0.4) return null; up.copy(feet).normalize(); a.copy(look).addScaledVector(up, -look.dot(up)); if (a.lengthSq() < 1e-4) return null; a.normalize();
-  for (const turn of [0, 0.5, -0.5, 1.1, -1.1, 1.9, -1.9, 3]) { d.copy(a).applyAxisAngle(up, turn); let ok = 0; for (const m of [9, 15, 22]) if (body.heightAt(b.copy(feet).addScaledVector(d, m).normalize()) < -0.5) ok++; if (ok >= 2) return { at: feet.clone(), out: d.clone() }; } return null;
+  for (const turn of [0, 0.5, -0.5, 1.1, -1.1, 1.9, -1.9, 3]) { d.copy(a).applyAxisAngle(up, turn); let ok = 0; for (const m of [9, 15, 22, 30]) if (body.heightAt(b.copy(feet).addScaledVector(d, m).normalize()) < -0.35) ok++; if (ok >= 2) return { at: feet.clone(), out: d.clone() }; } return null;
 }
 
 /** A paper kite in the colours of the place, on as much string as there is. */

@@ -160,6 +160,11 @@ export class Deep implements Wonder {
     this.past = 0; this.tired = 0; this.beads.held = Math.min(HULL.cells * PER, (Math.floor(this.beads.held / PER) + 1) * PER) + this.beads.spare; this.keep(); this.voice.blow(); this.story.drop(); const at = this.alt < -36e3 ? V(CABLE_END[0] + 2500, -26e3, CABLE_END[2]) : V(1800, TOWN_Y + 500, 1800);
     this.c.put(this.world(at), this.world(V(0, at.y, 0)), 120, true); if (this.c.combat.shield < 40) this.c.combat.shield = 40; this.c.say('The ship blew its helium and floated up', `${this.plan.town} has filled one of your cells. The hull is now good to ${this.rate} km.`);
   }
+  /** Lost to anything else down here. By the Floor: thrown up over it, still in the fight. Anywhere else: up like a cork. */
+  spare(): boolean {
+    const c = this.c, F = c.deals.fitout, T = this.titan, S = this.story?.stage; if (!this.ready || this.alt > 12e3 || S === 'free') return false; F.hull = Math.max(F.hull, 0.6); c.combat.shield = c.deals.stats.shield; if (S !== 'hooks') { this.blow(); return true; }
+    this.past = 0; this.tired = 0; this.voice.blow(); const at = V(T.pos.x + 900, T.pos.y + 3400, T.pos.z + 900); c.put(this.world(at), this.world(T.pos), 120, true); c.shake(0.8); c.say('Its breath threw you clear', 'Your ship is patched up. The hooks you have shot out stay out.'); return true;
+  }
   keep() { this.c.setBest('beads', this.beads.held); }
   private sound() {
     const h = this.alt, v = this.c.flight.speed, thin = smoothstep(12e3, 1e3, h), jet = this.pipe !== null ? smoothstep(3000, 300, this.pipe) : 0, belt = smoothstep(-20e3, -28e3, h) * smoothstep(-46e3, -40e3, h), dark = smoothstep(-40e3, -48e3, h), k = this.c.flying || this.c.talk.isOpen ? 1 : 0;

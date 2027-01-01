@@ -169,6 +169,11 @@ export class Shoals implements Wonder {
     for (let i = 0; i < 24; i++) { const k = (i % 12) * 0.5236, d = at.copy(s).multiplyScalar(0.34).addScaledVector(x, Math.cos(k)).addScaledVector(V().crossVectors(s, x), Math.sin(k) * 0.55).normalize().multiplyScalar(q.r * (i < 12 ? 3.1 : 3.9)).add(p), g = Math.min(f.gap(d.x, d.y, d.z), 500), far = V().copy(p).sub(d).normalize().multiplyScalar(14e3).add(p).applyQuaternion(f.own), v = g / 250 + 3 * river(far.x / 1e3, far.y / 1e3, far.z / 1e3) - (i < 12 ? 0 : 0.2); if (g > 120 && v > top) { top = v; best.copy(d); } }
     if (top < -1e8) return null; const fwd = V().copy(p).sub(best).normalize(); return { pos: best.add(this.c.at), look: p.addScaledVector(V().crossVectors(fwd, V(0, 1, 0)).normalize(), q.r * 1.0).add(this.c.at), speed: 90 };
   }
+  /** Nobody is lost for long in a river with somebody living on it. */
+  spare(): boolean {
+    const c = this.c; if (!this.f.whole) return false; if (this.run.where.deep) return this.run.spare(); const at = this.debut(); if (!at || c.far > 60e3) return false; const F = c.deals.fitout; F.hull = Math.max(F.hull, 0.6); c.combat.shield = c.deals.stats.shield;
+    this.chain = 0; c.put(at.pos, at.look, 60, true); c.say(`${this.who} towed you out`, 'Your ship is patched up. Mind the rocks.'); return true;
+  }
   get calm() { return true; }
   held() { return this.run.where.deep ? 'You cannot pulse inside the rock. Fly out first' : null; }
   foes() { return this.run.foes ?? this.none; }

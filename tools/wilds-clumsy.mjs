@@ -44,6 +44,11 @@ export default async (page, shot, base, args) => {
     const secs = +(process.env.SECS ?? 300), each = 15; let last = '', k = 0; if (process.env.SKIP) await go('skip', (c) => eval(c), process.env.SKIP);
     for (let t = 0; t < secs; t += each) { const r = await page.evaluate(async ([id, each]) => { await run(each, 1 / 30, () => frame(id)); return { ...now(), dead: DEATHS, over: WC.has('over'), log: log() }; }, [id, each]).catch((e) => ({ log: [`FAILED ${e.message.slice(0, 300)}`] })); for (const l of r.log) console.log('     ', l); console.log(`t${r.t} hull ${r.hull} sh ${r.sh} v ${r.v} far ${r.far} dead ${r.dead} [${r.marks}] ${r.goal} ${r.more} ${r.talk ? `TALK ${r.talk}` : ''} ${r.mode === 'ship/fly' ? '' : r.mode}`); if (process.env.PICS && r.goal?.replace(/\d+/g, '') !== last) { last = r.goal?.replace(/\d+/g, ''); await look(n(`p${k++}`)); } if (r.over && !process.env.ON) break; }
   }
+  if (part === 'play' && process.env.AWAY) {
+    await flow('shot down', async (id) => { G.die(); await run(0.5); const was = { mode: G.mode, ...now() }; await run(9, 1 / 30, () => frame(id)); return { was, mode: G.mode, ...now() }; }, id); await look(n('shot'));
+    await flow('gone away', async (id) => { for (const k of ['KeyW', 'KeyS', 'ShiftLeft', 'Mouse0']) hold(k, false); const p = G.flight.pos.clone().multiplyScalar(1).add(new V(3e9, 2e9, 1e9)); G.flight.place(p, new V()); await run(4); return { live: G.wild.live.length, goal: G.wild.goal?.() ?? null, mode: G.mode }; }, id);
+    await flow('back again', async (id) => { const r = await wild(id); await run(6); return { r, ...now() }; }, id); await look(n('back'));
+  }
   // Places it might first be seen from: VIEWS is code for a list of [name, position, looking at], metres from its middle, or round the eye in the deep.
   if (part === 'views') for (const [i, v] of (await page.evaluate((c) => eval(c).map((q) => [q[0], [...q[1]], [...q[2]]]), process.env.VIEWS)).entries()) { void i; await go(v[0], async (v) => { const o = (q) => (W.site ? W.site.world(new V(...q), new V()) : new V(...q).add(WC.at)); G.flight.place(o(v[1]), o(v[2]), W.site?.up.clone()); G.flight.vel.set(0, 0, 0); G.flight.throttle = 0; G.chase.quat.copy(G.flight.quat); await run(0.6); return [W.alt]; }, v); await look(n(v[0])); }
   void ok; done();

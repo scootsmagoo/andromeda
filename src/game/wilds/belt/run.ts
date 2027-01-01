@@ -107,6 +107,7 @@ export class Run {
   }
   private mend(least: number) { const c = this.g.c, F = c.deals.fitout; F.hull = Math.max(F.hull, least); c.combat.shield = Math.max(c.combat.shield, c.deals.stats.shield * 0.7); }
   /** Nobody loses their ship in here. They lose their place. */
+  spare(): boolean { if (!this.g.c.flying || this.state === 'cut') return false; this.g.c.deals.fitout.hull = 0; this.g.c.combat.shield = 0; this.mercy(); return this.g.c.deals.fitout.hull > 0; }
   private mercy() {
     const c = this.g.c, H = this.H!, W = this.where; if (!W.deep || this.state === 'cut' || !c.flying || c.combat.shield > 0 || c.deals.fitout.hull > 0.16) return; if (this.state === 'dash') { this.again(); return; }
     this.mend(0.65); this.gave = Math.min(4, this.gave + 1); this.hold = 3.5; if (this.lap >= 0) { this.lap = -1; } const s = W.core ? H.way.length - 700 : Math.max(FROM + 180, W.s - 900), R = W.back && !W.core ? H.back : H.way, a = R.at(s, V()) as V3, b = R.at(s + 200, V()) as V3; c.put(a.add(H.at).add(c.at), b.add(H.at).add(c.at), 120, true); if (W.core) this.state = 'way'; c.combat.say('Your ship pulled itself back to safety', 'What you have broken stays broken', 'bad', 4);

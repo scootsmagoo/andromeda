@@ -210,7 +210,7 @@ class Whales implements Wonder {
   }
   /** Nobody is lost out here: one of them comes up underneath, and carries the ship clear. */
   spare(): boolean {
-    if (!this.ready || (this.stage !== 'home' && this.stage !== 'hunt' && this.stage !== 'ship')) return false; const c = this.c, H = this.herd, F = c.deals.fitout, from = this.hunt.ship.here ? this.hunt.ship.pos : (this.hunt.barges[0] ?? this.hunt.netters[0])?.pos ?? H.singer.w.pos;
+    if (!this.ready || this.stage === 'after') return false; const c = this.c, H = this.herd, F = c.deals.fitout, from = this.hunt.ship.here ? this.hunt.ship.pos : (this.hunt.barges[0] ?? this.hunt.netters[0])?.pos ?? H.singer.w.pos;
     F.hull = Math.max(F.hull, 0.6); c.combat.shield = c.deals.stats.shield; for (const s of this.hunt.raiders) s.hostile && c.traffic?.hurt(s.id, 40, 'whale'); a.copy(c.here).sub(from); if (a.lengthSq() < 1) a.copy(UP); a.normalize(); a.y = Math.max(a.y, 0.25); const at = from.clone().addScaledVector(a.normalize(), 3600); for (let i = 0; i < 8 && this.gap(at) < 120; i++) at.addScaledVector(UP, 260);
     c.put(at, from, 90, true); this.voice.deep(1); H.chorus(); c.shake(0.8); c.say('A whale carried you clear', 'Your ship is patched up. Whatever you broke stays broken.'); return true;
   }

@@ -32,7 +32,7 @@ export const VOTES = [{ label: 'Lamps along the path', note: 'So nobody walks ho
 /** The story about the player, made out of what they have really done, and a little taller each time. */
 export function taleOf(C: Culture, name: string, did: { worlds: number; fish: number; cooked: number; won: number; wed: boolean; taught: boolean; friends: readonly string[] }, told: number): string {
   const n = Math.max(2, did.worlds), t = Math.min(3, told), up = (x: number) => x * [1, 3, 12, 100][t]!, a = [`There was a stranger who had been to ${up(n)} worlds and did not have a chair on any of them.`];
-  a.push(`${C.minder.name} saw this, and said: what about here? And the stranger said: only for an hour.`);
+  a.push(`${C.minder.name[0]!.toUpperCase()}${C.minder.name.slice(1)} saw this, and said: what about here? And the stranger said: only for an hour.`);
   if (did.fish > 0) a.push(`Well, they went down to the water, and they caught a fish as long as ${['your arm', 'this table', 'the boat', 'the winter'][t]}, and they gave it away.`);
   if (did.cooked > 0) a.push(`They made ${C.dishes[0]!.name}, and ${['nobody complained', 'people asked for more', 'an old man wept', 'the dead sat up and asked if there was any left'][t]}.`);
   if (did.taught) a.push(`They taught a child to fish, and that child has ${['a bucket', 'a boat', 'a fleet', 'the sea'][t]} now.`);

@@ -165,7 +165,7 @@ export class HomeLayer implements Layer {
   // ---- For the walker
 
   private *on() { if (this.old) yield this.old; else if (this.place) yield this.place; }
-  acts(f: V3): Act[] { if (this.old || !this.place) return []; const P = this.place, out = P.acts(f); if (!P.holding) for (const q of this.ties.guests) { if (q.v.at !== q.at) continue; const s = this.ties.where(q.v, V()); if (s && s.distanceTo(f) < 2.6) out.push({ key: `guest${q.v.name}`, pos: s, reach: 2.6, label: `Talk to ${q.v.name}`, do: () => this.ties.greet(q.v) }); } return out; }
+  acts(f: V3): Act[] { if (this.old || !this.place) return []; const P = this.place, out = P.acts(f); if (!P.holding) for (const q of this.ties.guests) { if (q.v.at !== q.at) continue; const s = this.ties.where(q.v, V()); if (s && s.distanceTo(f) < 2.6) out.push({ key: `guest${q.v.name}`, pos: s.lerp(f, 0.15), reach: 2.6, label: `Talk to ${q.v.name}`, do: () => this.ties.greet(q.v) }); } return out; }
   collide(p: V3, r: number) { for (const o of this.on()) o.collide(p, r); if (this.old && this.place) this.place.collide(p, r); }
   floor(p: V3) { let y = -Infinity; for (const o of [this.old, this.place]) if (o) y = Math.max(y, o.floor(p)); return y; }
   ceiling(p: V3) { let y = Infinity; for (const o of this.on()) y = Math.min(y, o.ceiling(p)); return y; }

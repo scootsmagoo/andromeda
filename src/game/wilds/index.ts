@@ -3,6 +3,7 @@ import type { Body, Shot } from '../../render/ordnance';
 import type { World } from '../../render/world';
 import type { StarRef } from '../../universe/types';
 import { WILD, WILD_BY, isWild, wildAt, wildKey, wildStars, nearestWild, type WildDef, type WildId, type WildSave, type WildSpot } from '../../universe/wilds';
+import { isMoon, moonSpots } from '../capital/moons/spots';
 import type { Foe } from '../combat';
 import type { FlightInput, Flight, Mark } from '../flight';
 import type { Realm, StrangeCtx } from '../strange/kit';
@@ -43,6 +44,8 @@ export class Wilds {
       const body = this.world.planets.find((b) => b.def.id === spot.planet) ?? this.world.planets[0]!;
       return { spot, mark: { key: wildKey(spot.def.id, spot.planet), name: spot.name, kind: 'Wild space', pos: new THREE.Vector3(...spot.pos), radius: 0, body, spot: spot.stand } };
     });
+    // Not wild, but flown round and gone into the same way: the three moons of iron over Venar Prime.
+    this.spots.push(...moonSpots(this.world));
   }
   /** The last of them does not show itself until the player has some friends. */
   open(id: WildId) { return id !== 'eater' || this.over() >= 6 || this.has('eater', 'called'); }
@@ -87,7 +90,7 @@ export class Wilds {
       if (l && d > s.spot.reach * 1.35 && !inside && !l.thing?.shut) this.drop(l);
       else if (!l && d < s.spot.reach) {
         const n: Live = { spot: s.spot, mark: s.mark, at: s.mark.pos, thing: null, c: this.ctx(s.spot, s.mark.pos), slips: 0, gone: false }; this.live.push(n);
-        FOLDERS[`./${s.spot.def.id}/index.ts`]!().then((m) => { if (!n.gone) { n.had = new Set([...this.world.scene.children, ...this.world.fx.children]); n.thing = m.default(n.c); } }).catch((e) => console.error(e));
+        (isMoon(s.mark.key) ? import('../capital/moons') : FOLDERS[`./${s.spot.def.id}/index.ts`]!()).then((m) => { if (!n.gone) { n.had = new Set([...this.world.scene.children, ...this.world.fx.children]); n.thing = m.default(n.c); } }).catch((e) => console.error(e));
       }
     }
     for (const l of [...this.live]) {

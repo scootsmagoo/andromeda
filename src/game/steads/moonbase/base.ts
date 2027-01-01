@@ -171,7 +171,7 @@ export class MoonBase extends SteadPlace {
     }
   }
   /** What the crane is doing, for whoever has the crane. */ readonly crane = { x: 0, z: 0, drop: 0, busy: false };
-  /** What the hoist is doing. */ hoist = { depth: 0, mine: false };
+  /** What the hoist is doing. */ hoist = { depth: 0, mine: false, /** Where the next block is. */ want: 0.5 };
   /** Where all the dishes are looking: turn about up, and height. */ readonly aim = { az: 0.4, el: 0.9, toAz: 0.4, toEl: 0.9, held: false, t: 20 };
   private machines(dt: number) {
     const c = this.c, t = c.time, m = this.plan.mark, P = this.part, near = clamp(1.2 - this.far / 200, 0, 1);
@@ -214,7 +214,8 @@ export class MoonBase extends SteadPlace {
   override blocked(p: V3) { if (super.blocked(p)) return true; if (!this.up || this.far > 60) return false; this.seat.local(p, a); for (const l of this.locks) { const [u, v] = l.local(a.x, a.z); if (Math.abs(u) > LOCK.hx + 0.1 || a.y < l.plan.y || a.y > l.plan.y + LOCK.h) continue; for (const q of l.shut) { const [, w] = l.local(q.x, q.z); if (Math.abs(v - w) < 0.18) return true; } } return false; }
   acts(_f: V3): Act[] {
     if (!this.up || this.far > this.stead.radius + 260) return []; const out: Act[] = [], add = (d: Deed) => { const e = d.at, reach = (d.reach ?? 2.2) + 0.3; if (Math.abs(e.x - this.me.x) > reach || Math.abs(e.z - this.me.z) > reach || (d.when && !d.when())) return; out.push(this.act(d.key, e.x, e.y, e.z, reach, typeof d.label === 'string' ? d.label : d.label(), d.fn, { hold: d.hold, off: d.off?.() ?? null })); };
-    for (const d of this.deeds) add(d); for (const d of this.jobs!.deeds()) add(d); this.chat!.acts(out); return out;
+    for (const d of this.jobs!.deeds()) add(d); // What one is in the middle of comes before the furniture.
+    const mid = out.length > 0; this.chat!.acts(out); if (!mid) for (const d of this.deeds) add(d); return out;
   }
   sights(_f: V3): Sight[] {
     if (!this.up || this.far > 420) return []; const out: Sight[] = [...this.jobs!.sights()]; if (!this.indoors && this.far < 130) { const l = this.locks[0]!; if (this.locks.every((q) => Math.hypot(q.plan.x - this.me.x, q.plan.z - this.me.z) > 11)) out.push(this.sight('lock', l.plan.x + Math.sin(l.plan.a) * 5, l.plan.y + 3.4, l.plan.z + Math.cos(l.plan.a) * 5, 'Airlock', 'The doors open by themselves')); } return out;

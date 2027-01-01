@@ -41,7 +41,7 @@ export class Chat {
     b.c.shout(v.name, new Rng(hash32(b.stead.seed, ++this.said, b.day)).pick(IDLE[b.purpose]));
   }
   near(r: number): Crew | null { const b = this.b, v = b.folk?.nearest(b.me.x, b.me.z, r) as Crew | null; return v && Math.abs(v.soul.pos.y - b.me.y) < 2 ? v : null; }
-  acts(out: Act[]) { const b = this.b, v = this.near(2.5); if (v && !b.c.talk.isOpen) out.push(b.act2(`crew${v.idx}`, v.soul.pos.x, v.soul.pos.y + 1, v.soul.pos.z, 2.9, this.met.has(v.idx) || b.memo.f?.[this.key(v)] ? `Talk to ${v.name}` : `Talk to the ${v.trade.toLowerCase()}`, () => this.open(v))); }
+  acts(out: Act[]) { const b = this.b, v = this.near(2.5); if (out.length && v && !b.jobs!.word(v)) return; if (v && !b.c.talk.isOpen) out.push(b.act2(`crew${v.idx}`, v.soul.pos.x, v.soul.pos.y + 1, v.soul.pos.z, 2.9, this.met.has(v.idx) || b.memo.f?.[this.key(v)] ? `Talk to ${v.name}` : `Talk to the ${v.trade.toLowerCase()}`, () => this.open(v))); }
   open(v: Crew, line?: string) {
     const b = this.b, c = b.c, C = b.culture, D = PURPOSE[b.purpose], m = b.memo, k = this.key(v), f = (m.f ??= {}), n = f[k] ?? 0, r = new Rng(hash32(b.stead.seed, v.idx, n)), chief = v.idx === 0; c.audio.blip();
     if (!this.met.has(v.idx)) { this.met.add(v.idx); f[k] = Math.min(9, n + 1); b.regard.add(n < 5 ? 1 : 0.3); b.keep(); }

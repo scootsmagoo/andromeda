@@ -30,7 +30,7 @@ export class Warden implements Target {
     else if (this.state === 'bow') { if (p) this.turn(p, dt); if (this.t > 3.5 && far > 6) this.state = 'beat'; }
     else if (this.state === 'look') { if (p) this.turn(p, dt); if (this.t > 1.9) { const on = this.ire > 0 || (far < SEE + 3 && level < 5); this.state = on ? 'hunt' : 'beat'; this.t = 0; } }
     else if (this.state === 'hunt') { if (!p || far > LOSE || this.stuck > 5) { this.state = 'home'; this.ire = 0; this.stuck = 0; } else { this.step(p.x, p.z, far < 6 ? 3 : 4.1, dt); if (far < REACH - 0.7 && level < 2.4) { this.state = 'tell'; this.t = 0; Y.say(this, 'tell'); } } }
-    else if (this.state === 'tell') { this.lift = Math.min(1, this.t / 0.8); Y.ring(P.x + Math.sin(this.yaw) * 1.4, P.y, P.z + Math.cos(this.yaw) * 1.4, REACH, this.t / 0.95); if (this.t > 0.95) { this.state = 'rest'; this.t = 0; Y.say(this, 'hit'); if (p && level < 2 && Math.hypot(p.x - P.x - Math.sin(this.yaw) * 1.4, p.z - P.z - Math.cos(this.yaw) * 1.4) < REACH) Y.hurt(17, P); } }
+    else if (this.state === 'tell') { this.lift = Math.min(1, this.t / 0.8); Y.ring(P.x + Math.sin(this.yaw) * 1.4, P.y, P.z + Math.cos(this.yaw) * 1.4, REACH, this.t / 0.95); if (this.t > 0.95) { this.state = 'rest'; this.t = 0; Y.say(this, 'hit'); if (p && level < 2 && Math.hypot(p.x - P.x - Math.sin(this.yaw) * 1.4, p.z - P.z - Math.cos(this.yaw) * 1.4) < REACH) Y.hurt(13, P); } }
     else if (this.state === 'rest') { this.lift = Math.max(0, this.lift - dt * 9); if (this.t > 1.7) { this.state = 'hunt'; this.t = 0; } }
     if (this.state !== 'tell' && this.state !== 'rest') this.lift *= damp(0, dt) + Math.exp(-dt * 4); const f = Y.floor(P.x, P.y + 1.1, P.z); P.y += (f - P.y) * Math.min(1, dt * 9);
   }

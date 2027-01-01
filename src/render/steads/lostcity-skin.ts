@@ -38,7 +38,7 @@ export function skin(lit: LitUniforms, detail: THREE.Texture, sheet: THREE.Textu
           } else { base *= (0.8 + 0.45 * n1) * (0.85 + 0.3 * n2) * (0.85 + 0.3 * n0); gHi = n1 * 0.05 + n2 * 0.012; cov = 0.0; }
         ` : `
           float stain = texture2D(uDetail, vec2((vP.x + vP.z) * 0.21, vP.y * 0.035)).r;
-          if (k > 11.5 && k < 12.5) { vec4 t = texture2D(uSheet, vT); vec3 wall = vec3(0.5, 0.44, 0.34) * 0.75 * (0.75 + 0.5 * n1); float a = t.a * smoothstep(0.18, 0.4, n2 * 0.4 + n1 * 0.6 + 0.12); if (vT.y < 0.25) { wall = vC.rgb * 0.62; if (t.a < 0.35 && vM.y * 255.0 < 0.5) discard; base = mix(wall, vC.rgb * (0.85 + 0.3 * n1), t.a); gEm = vC.rgb * vec3(0.55, 0.95, 1.0) * t.a * vG * uGain * 1.6; } else base = mix(wall, t.rgb * (0.8 + 0.3 * n1), a); gHi = t.a * 0.01; cov *= 0.3; }
+          if (k > 11.5 && k < 12.5) { vec4 t = texture2D(uSheet, vT); vec3 wall = vec3(0.5, 0.44, 0.34) * 0.75 * (0.75 + 0.5 * n1); float a = t.a * smoothstep(0.18, 0.4, n2 * 0.4 + n1 * 0.6 + 0.12); if (vT.y < 0.25) { wall = vC.rgb * 0.62; if (t.a < 0.35 && vM.y * 255.0 < 0.5) discard; base = mix(wall, vC.rgb * (0.85 + 0.3 * n1), t.a); gEm = vC.rgb * vec3(0.55, 0.95, 1.0) * t.a * vG * uGain * 1.6; } else { base = mix(wall, t.rgb * (0.8 + 0.3 * n1), a); gEm = base * clamp((3.0 - uGain) * 0.4, 0.0, 1.0) * 0.1; } gHi = t.a * 0.01; cov *= 0.3; }
           else if (k > 7.5 && k < 8.5) { if (vG < 0.01) discard; gEm = base * vG * uGain * 3.0; base *= 0.4; cov = 0.0; }
           else if (k > 5.5 && k < 6.5) {
             // Thick glass, old: bubbles, bands, a light of its own when there is one.

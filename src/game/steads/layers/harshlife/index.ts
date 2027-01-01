@@ -42,6 +42,7 @@ class Vent {
     const left = k.next - t, n = Math.pow(saturate(1 - d / 190), 1.5), felt = !c.riding && !!c.walker?.grounded;
     if (left < 7 && !this.warned) { this.warned = true; L.voices.call('hum', Math.min(1, n * 1.4), 1, 0.5, felt); if (c.life && d < 260) { WARN.at = c.life.time.value + left; WARN.x = this.pos.x; WARN.y = this.pos.y; WARN.z = this.pos.z; } if (me && d < 14) L.tell(`blow-${P.kind}`, 'The ground is humming', this.look.hurt ? 'This vent is about to blow. Step back ten metres.' : 'This vent is about to blow. Stand on the chimney if you want to go up.'); }
     if (left > 8 && this.warned) { this.warned = false; this.rode = false; L.voices.call('blow', n, P.kind === 'mud' ? 0.5 : 1, 0.5, felt); }
+    if (P.kind === 'smoker' && this.art.blowing > 0.1 && d < 160) L.embers(this.art.lamp.pos, P.speed * this.art.blowing);
     const u = t - k.from; if (me && u >= 0 && u < P.last * 0.6) {
       const q = this.art.seat.local(me, a), r = Math.hypot(q.x, q.z), C = P.chimneys[0]!; if (d < 45 && felt) c.shake(0.05 * (1 - d / 45) * (this.art.blowing > 0 ? 1 : 0) * c.dt * 30);
       if (!this.rode && r < C.r + (this.look.hurt ? 2.2 : 1.1) && q.y < C.h + (this.look.hurt ? 9 : 3)) { this.rode = true; up.copy(me).normalize(); b.copy(me).sub(this.pos).addScaledVector(up, -b.dot(up)); const out = b.lengthSq() > 0.01 ? b.normalize() : b.set(0, 0, 0);
@@ -70,7 +71,7 @@ class Harsh implements Layer {
   private busy(w: object, secs: number) { const t = this.fed.get(w) ?? -1e9; return this.c.time - t < secs; }
 
   update(dt: number, c: Ctx) {
-    this.c = c; const life = c.life, t = this.t, me = c.feet && !c.room ? c.feet : null; if (c.room) return; this.day = life ? smoothstep(-0.08, 0.2, life.mu) : 1; this.vents?.update(dt, c.near); if (this.vents) for (const v of this.vents) v.update(t, c, this);
+    this.c = c; const life = c.life, t = this.t, me = c.feet && !c.room ? c.feet : null; if (c.room) return; this.day = life ? smoothstep(-0.08, 0.2, life.mu) : 1; this.vents?.update(dt, c.near.length() - this.body.def.radius < 2500 + Math.max(0, this.body.heightAt(b.copy(c.near).normalize())) ? c.near : null); if (this.vents) for (const v of this.vents) v.update(t, c, this);
     let huddle = 0, cosy = 0, charge = 0, clean = 0; const felt = !c.riding && !!c.walker?.grounded; if (life) for (const s of life.everyone) {
       if (!(s instanceof Odd) || !s.kin.native) continue; const id = s.kin.id, v = s.kin.voice;
       for (const { S, w, h } of s.heard) {
@@ -87,18 +88,19 @@ class Harsh implements Layer {
     }
     // Company. It mends a person, a little at a time, in whatever way each of them does that.
     if (me && c.free) { const K = c.armed.kit, get = Math.max(huddle >= 3 ? 5 : 0, cosy * 6, clean * 4); if (huddle >= 3) this.tell('huddle', 'They have made room for you', 'It is warm in here. Stay and you will mend.'); if (cosy) this.tell('kiln', 'It is like standing by an oven', 'Stay close and you will mend.'); if (clean) this.tell('pot', 'The air is clean beside the garden', 'Stay close and you will mend.'); if (get && K.hull < FRAME.hull) this.mend(get * dt); if (charge) { this.tell('mirror', 'The mirrors are on you', 'Your shield charges while you stand in the light.'); if (K.shield < K.room) K.shield = Math.min(K.room, K.shield + 12 * dt); } }
-    for (let i = this.digs.length - 1; i >= 0; i--) { const { w, h, k, key } = this.digs[i]!; if (!w.fall && this.led.has(w) && (k.go === 1 || k.go === 2)) continue; this.digs.splice(i, 1); this.led.delete(w); if (k.go !== 3) { k.go = 0; continue; } const at = h.dirAt(k.x, k.z, V()); this.dug.push({ hole: null, pos: at.multiplyScalar(this.body.def.radius + this.body.heightAt(at)), key, drunk: hash32(Math.round(h.cx * 10), Math.round(h.cz * 10)) & 0xffff }); c.say('It has dug something up', 'It does not want it. You may.'); }
+    for (let i = this.digs.length - 1; i >= 0; i--) { const { w, h, k, key } = this.digs[i]!; if (!w.fall && this.led.has(w) && (k.go === 1 || k.go === 2)) continue; this.digs.splice(i, 1); this.free(w); if (k.go !== 3) { k.go = 0; continue; } const at = h.dirAt(k.x, k.z, V()); this.dug.push({ hole: null, pos: at.multiplyScalar(this.body.def.radius + this.body.heightAt(at)), key, drunk: hash32(Math.round(h.cx * 10), Math.round(h.cz * 10)) & 0xffff }); c.say('It has dug something up', 'It does not want it. You may.'); }
     if (this.tune < TUNE.length && (this.toNote -= dt) < 0) { c.audio.chime(TUNE[this.tune++]!, 0.4, 0.8); this.toNote = 0.4; }
-    for (let i = this.dug.length - 1; i >= 0; i--) { const d = this.dug[i]!; d.hole?.update(t, dt); if (d.pos.distanceTo(c.near) > 700) { d.hole?.dispose(); this.dug.splice(i, 1); } } for (const w of this.led) if (w.fall || w.d > 400) this.led.delete(w);
+    for (let i = this.dug.length - 1; i >= 0; i--) { const d = this.dug[i]!; d.hole?.update(t, dt); if (d.pos.distanceTo(c.near) > 700) { d.hole?.dispose(); this.dug.splice(i, 1); } } for (const w of this.led) if (w.fall || w.d > 400) this.free(w);
     if (this.heard && (c.time > this.heard.until || this.heard.pos.distanceTo(c.near) < 60)) this.heard = null; this.puffs.update(t);
   }
   /** Something has just been done that leaves something behind. */
   private did(id: string, S: Stance, w: Beastie, h: Herd, s: Odd) {
-    const c = this.c; if (id === 'parasol' && S.cry === 'well') { const k = S.kept as Lead, p = h.dirAt(k.x, k.z, V()), d: Dug = { hole: new Hole(this.body, p, this.body.def.palette.sand), pos: V(), key: `w${Math.round(p.x * 4000)}.${Math.round(p.y * 4000)}.${Math.round(p.z * 4000)}`, drunk: 0 }; d.pos.copy(d.hole!.pos); this.dug.push(d); this.led.delete(w); if (w.d < 60) c.say('Water', `${s.name} has dug down to it. There is enough for both of you.`); }
+    const c = this.c; if (id === 'parasol' && S.cry === 'well') { const k = S.kept as Lead, p = h.dirAt(k.x, k.z, V()), d: Dug = { hole: new Hole(this.body, p, this.body.def.palette.sand), pos: V(), key: `w${Math.round(p.x * 4000)}.${Math.round(p.y * 4000)}.${Math.round(p.z * 4000)}`, drunk: 0 }; d.pos.copy(d.hole!.pos); this.dug.push(d); this.free(w); if (w.d < 60) c.say('Water', `${s.name} has dug down to it. There is enough for both of you.`); }
     if (id === 'duneswim' && w.d < 120) for (let i = 0; i < 9; i++) this.spray(w.p, 1.6 * w.s, 1.3, this.body.def.palette.sand, 2.6);
     if (id === 'smith' && S.cry === 'anvil' && w.d < 55) { up.copy(w.p).normalize(); s.spot(h, w, 1, [0, 0, 0], a); for (let i = 0; i < 5; i++) this.puffs.puff(a, b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(6).addScaledVector(up, 2.5), 0.035, -0.7 - Math.random() * 0.5, [1, 0.45, 0.1]); }
     if ((S.cry === 'hiss' || S.cry === 'sizzle') && w.d < 50) for (let i = 0; i < 3; i++) this.spray(w.p, 0.6, 0.5, [0.7, 0.66, 0.62], 1.6);
   }
+  embers(p: V3, v: number) { up.copy(p).normalize(); for (let i = 0; i < 2; i++) this.puffs.puff(p, b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(4).addScaledVector(up, v * (0.25 + 0.35 * Math.random())), 0.07 + 0.07 * Math.random(), -1.6 - Math.random() * 1.2, [1, 0.4, 0.08]); }
   private spray(p: V3, speed: number, size: number, col: Rgb, life: number) { up.copy(p).normalize(); this.puffs.puff(p, b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(speed).addScaledVector(up, speed * (0.3 + 0.5 * Math.random())), size * (0.7 + 0.6 * Math.random()), life * (0.7 + 0.5 * Math.random()), col); }
   /** Steam out of chimneys, smoke out of a furnace, spores off a whale. */
   private breathe(id: string, s: Odd, w: Beastie, h: Herd, e: Ears, dt: number) {
@@ -111,11 +113,11 @@ class Harsh implements Layer {
   acts(feet: V3): Act[] {
     const o: Act[] = [], c = this.c, life = c.life, t = c.time; if (c.room) return o;
     if (life) for (const s of life.everyone) if (s instanceof Odd && s.kin.native) for (const { S, w, h } of s.heard) {
-      if (w.d > 9 + w.s || w.fall) continue; const A = (key: string, label: string, reach: number, hold: number, run: () => void, off: string | null = null, hi = 0.35) => o.push({ key: `${key}${w.ph}`, pos: w.p.clone().addScaledVector(up.copy(w.p).normalize(), hi * w.s), reach, label, hold, off, do: run });
+      if (w.d > 9 + w.s || w.fall) continue; const A = (key: string, label: string, reach: number, hold: number, run: () => void, off: string | null = null, hi = 0.35) => o.push({ key: `${key}${w.ph}`, pos: this.flank(w, h, feet, hi), reach, label, hold, off, do: run });
       const reach = 1.8 + w.s * 0.8; switch (s.kin.id) {
         case 'dewcatcher': if (dewy(S.sun.y) > 0.6 && !this.busy(w, 240)) A('dew', 'Drink from its cup', reach, 0.8, () => { this.fed.set(w, t); this.voices.call('sip', 1); this.mend(40); c.say('Cold, and a little like flint', 'Your hull is mended by 40.'); }, null, 0.9); break;
         case 'haycock': if (!this.busy(w, 300)) A('milk', 'Milk it', reach, 2, () => { this.fed.set(w, t); this.voices.call('sip', 1); this.mend(FRAME.hull); h.calm = Math.max(h.calm ?? 0, 30); c.say('Hot milk', 'It comes out hot. Your hull is as good as new.'); }); S.n[61] = this.busy(w, 300) ? 0 : 1.2; break;
-        case 'parasol': { const k = S.kept as Lead; if (k.go === 0 && !this.busy(w, 200) && !h.list.some((q) => this.led.has(q))) A('lead', 'Let it look for water', reach, 0.6, () => { this.fed.set(w, t); this.lowest(h, w, k); k.go = 1; k.t = 6; this.led.add(w); S.say('hollow'); c.say('It has caught the smell of water', 'Follow it. It waits if you fall behind.'); }); break; }
+        case 'parasol': { const k = S.kept as Lead; if (k.go === 0 && !this.busy(w, 200) && !h.list.some((q) => this.led.has(q))) A('lead', 'Let it look for water', reach, 0.6, () => { this.fed.set(w, t); this.lowest(h, w, k); k.go = 1; k.t = 6; this.lead(w); S.say('hollow'); c.say('It has caught the smell of water', 'Follow it. It waits if you fall behind.'); }); break; }
         case 'smith': if (S.n[60] === 1 && t > this.beat.rest) A('beat', this.beat.n ? `Strike in time (${this.beat.n} of 6)` : 'Strike in time with them', reach + 1, 0, () => this.strike(h, life.time.value)); break;
         case 'aerial': { const k = S.kept as Tuned; A('radio', 'Play it some music', reach, 0.5, () => this.play(h, k, s), k.song > 0 ? 'It is listening' : null, 0.6); break; }
         case 'sounder': { const k = S.kept as Knocks; if (k.go === 0) A('stamp', 'Knock back, three times', reach + 2, 0.4, () => this.knock(h, w, k, S)); break; }
@@ -126,6 +128,10 @@ class Harsh implements Layer {
     if (this.vents) for (const v of this.vents) { if (!v.art.ready || v.pos.distanceTo(feet) > 14) continue; const key = `v${this.body.def.seed.toString(36)}.${v.key}`; if (this.book.got.includes(key)) continue; const k = v.art.plan.chimneys[1]!, p = v.art.seat.global(k.x, v.art.feet[1]! + Math.min(1.2, k.h * 0.6), k.z, V()); o.push({ key, pos: p, reach: 1.9 + k.r, label: 'Break off some of the crust', hold: 1.4, off: v.art.blowing > 0.05 ? 'Not while it is blowing' : null, do: () => { this.keepKey(key); c.audio.crack(1, true, 0.5); c.say(v.look.name, c.pack.loot({ items: [{ id: v.look.gift, n: v.look.gift === 'lumen' ? 1 : 3 }], credits: 0, arm: null })); } }); }
     return o;
   }
+  /** The side of it that one is standing at; but not its head, which is where it is fed. */
+  private flank(w: Beastie, h: Herd, feet: V3, hi: number): V3 { const o = w.p.clone().addScaledVector(up.copy(w.p).normalize(), hi * w.s), x = h.x(feet) - w.x, z = h.z(feet) - w.z, l = Math.hypot(x, z) || 1, S = Math.sin(w.head), C = Math.cos(w.head), front = (x * S + z * C) / l > 0.72, k = front ? 0.3 * w.s : Math.min(l * 0.75, 0.6 * w.s); return front ? o.addScaledVector(h.e, -S * k).addScaledVector(h.n, -C * k) : o.addScaledVector(h.e, (x / l) * k).addScaledVector(h.n, (z / l) * k); }
+  private lead(w: Beastie) { w.led = true; w.rein = null; this.led.add(w); }
+  private free(w: Beastie) { w.led = false; this.led.delete(w); }
   /** The lowest ground within a short walk: that is where it is. */
   private lowest(h: Herd, w: Beastie, k: { x: number; z: number }) { let lo = Infinity; const e = w.ph * 9; for (let i = 0; i < 14; i++) { const q = e + i * 0.449 * 2, r = 34 + 9 * (i % 4), x = w.x + Math.sin(q) * r, z = w.z + Math.cos(q) * r, g = this.body.heightAt(h.dirAt(x, z, b)); if (this.body.def.ocean && g < 2) continue; if (g < lo) { lo = g; k.x = x; k.z = z; } } }
   private strike(h: Herd, lt: number) {
@@ -138,7 +144,7 @@ class Harsh implements Layer {
   }
   private knock(h: Herd, w: Beastie, k: Knocks, S: Stance) {
     const c = this.c; this.voices.call('mine', 1); for (const { h: o, S: q } of (h.owner as Odd).heard) if (o === h) (q.kept as Knocks).joy = 5; const key = `c${this.body.def.seed.toString(36)}.${h.key}`; if (this.book.got.includes(key) || this.led.has(w) || this.dug.some((d) => d.key === key)) { c.say('It knocks back', 'Three, then a pause, then three.'); S.say('rap3'); return; }
-    this.lowest(h, w, k); k.go = 1; k.t = 5; this.led.add(w); S.say('rap2'); c.say('It knows of a hollow', 'Follow it. It waits if you fall behind.'); this.digs.push({ w, h, k, key });
+    this.lowest(h, w, k); k.go = 1; k.t = 5; this.lead(w); S.say('rap2'); c.say('It knows of a hollow', 'Follow it. It waits if you fall behind.'); this.digs.push({ w, h, k, key });
   }
 
   sights(feet: V3): Sight[] {

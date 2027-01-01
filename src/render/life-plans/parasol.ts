@@ -32,6 +32,7 @@ const plan: LifePlan<G> = {
   begin(S) { S.kept = { x: 0, z: 0, go: 0, t: 0 } satisfies Lead; },
   steer({ w, h, S, seek, life, walk, pd, dt }) {
     const k = S.kept as Lead; w.tCrouch = Math.min(w.tCrouch, h.mood === 'rest' ? 1 : 0);
+    if (k.go) { w.tCrouch = 0; if (h.mood === 'rest') h.mood = 'graze'; }
     if (k.go === 1) { h.bored = 20; h.until = Math.max(h.until, 4); const d = seek(k.x, k.z, 1.5 + w.s * 0.8, pd > 26 ? 0 : walk * 1.25); w.tGraze = 0; w.tUp = 0.4; if (pd > 26) { w.want = 0; w.tYaw = 0.6; if ((k.t -= dt) < 0) { k.t = 9; S.say('hollow'); } } if (d < 2.5 + w.s) { k.go = 2; k.t = 6.5; S.say('dig'); } return; }
     if (k.go === 2) { w.want = 0; w.tGraze = 1; k.t -= dt; if (w.d < 90 && Math.sin(life.time.value * 5) > 0) life.dust(w.p, 0.5); if (k.t < 0) { k.go = 3; k.t = 40; S.say('well'); } return; }
     if (k.go === 3) { w.want = 0; w.tGraze = 1; if ((k.t -= dt) < 0) k.go = 0; return; }

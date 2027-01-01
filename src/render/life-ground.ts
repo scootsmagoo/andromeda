@@ -7,6 +7,7 @@ import { BEAST_RIG, beastSkin, beastUniforms, type Dress } from './life-beast';
 import { buildBeast, type Beast, type Genome } from './life-body';
 import { Patch, Species, awake, turnTo, vp, vq, vx, vy, vz, type BodyCall, type Hours, type Plan, type Swarm, type Wound } from './life-core';
 import { tangents, type Cell } from './life-mesh';
+import type { OddSpec } from './life-plans/kit/plan';
 
 export type Habitat = 'open' | 'wood' | 'crag' | 'shore' | 'any';
 export interface GroundSpec {
@@ -26,6 +27,7 @@ export interface GroundSpec {
   hunts: number;
   voice: number;
   /** What it is like. Those written down before anybody asked have none, and do as they always did. */ nature?: Nature;
+  /** A body plan of its own (life-plans/), whether there are young about, and how high over the sea a shore one stays, metres. */ odd?: OddSpec; young?: boolean; wade?: [number, number];
 }
 
 /** Somebody else has its attention: `Ground` still walks it about and draws it, but this says where, in the group's own map. */
@@ -80,6 +82,8 @@ export class Ground extends Species {
     // Froude: long legs walk faster, heavier worlds hurry everyone.
     this.walk = Math.sqrt(WALK * Math.max(2.5, life.body.def.gravity) * this.leg) * (spec.g.leg === 'arch' ? 1.2 : 1);
     this.lod = clamp(s * 24, 9, 75);
+    // Those with a body plan of their own see to their own looks.
+    if (spec.odd) return;
     const uniforms = beastUniforms(this.beast, life.time);
     const mat = beastSkin(this.beast, spec.dress, s, life.body.lit, life.world.tex.detail, uniforms);
     life.trash.push(mat);
@@ -101,7 +105,7 @@ export class Ground extends Species {
     for (let k = 0; k < 4 && !dir; k++) {
       const d = c.dir.clone().multiplyScalar(R).addScaledVector(e, rng.range(-0.42, 0.42) * this.size).addScaledVector(n, rng.range(-0.42, 0.42) * this.size).normalize();
       if (spec.habitat === 'shore') {
-        const s = life.shore(d, e, n, rng, this.size * 0.5, rng.range(0.25, 1.1));
+        const s = life.shore(d, e, n, rng, this.size * 0.5, rng.range(...(spec.wade ?? [0.25, 1.1])));
         if (s) dir = s;
         else if (k) return;
         continue;
@@ -121,7 +125,7 @@ export class Ground extends Species {
     const count = rng.int(...spec.group), sp = this.leg * 1.6 + spec.size * spec.g.T * 1.4 + 0.3;
     for (let i = 0; i < count; i++) {
       const a = i * 2.4 + rng.range(-0.6, 0.6), r = sp * Math.sqrt(i + 0.3) * rng.range(0.8, 1.35), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const young = i > 1 && spec.group[1] > 3 && rng.chance(0.24);
+      const young = i > 1 && spec.group[1] > 3 && rng.chance(0.24) && (!spec.odd || !!spec.young);
       h.list.push({
         x, z, ox: x, oz: z, dx: 0, dz: 1, want: 0, head: rng.range(0, TAU), v: 0, phase: rng.next(), stride: 0, gait: 0, graze: 0, crouch: 0, fold: 0, hide: 0, yaw: 0, up: 0,
         s: spec.size * (young ? rng.range(0.45, 0.65) : rng.range(0.88, 1.1)), ph: rng.next(), shade: rng.next(), next: rng.range(0, 9), busy: false,
@@ -177,7 +181,7 @@ export class Ground extends Species {
     const N = this.spec.nature, me = this.life.player.p; h.wrath = 14; h.tired = 0;
     if (!N || N.kind === 'docile' || N.kind === 'skittish' || N.kind === 'scavenger' || h.d > 90) { h.until = 0; this.run(h, h.x(me), h.z(me), h.rng.range(7, 11)); }
   }
-  private hurt(h: Herd, w: Beastie, damage: number, dir: THREE.Vector3): Wound {
+  protected hurt(h: Herd, w: Beastie, damage: number, dir: THREE.Vector3): Wound {
     // Anything that goes looking for trouble has the hide for it.
     if (this.spec.nature?.bold) damage /= 1.8;
     const { spec, life } = this, rng = h.rng, x = dir.dot(h.e), z = dir.dot(h.n), up = dir.dot(h.dir), wound = { name: this.name, size: w.s * spec.g.T, down: false }, push = clamp((damage * 0.11) / Math.pow(w.s, 1.3), 0.3, 12);
@@ -317,7 +321,7 @@ export class Ground extends Species {
   }
 
   /** What the group as a whole has decided. A few times a second is plenty. */
-  private think(h: Herd, dt: number) {
+  protected think(h: Herd, dt: number) {
     const { spec, life } = this, me = life.player, rng = h.rng, on = awake(spec.hours, life.mu);
     if (!h.list.length) { h.d = Math.hypot(h.cx - h.x(me.p), h.cz - h.z(me.p)); return; }
     let cx = 0, cz = 0;
@@ -420,7 +424,7 @@ export class Ground extends Species {
   }
 
   /** Where one animal wants to go, given the group's mood and its neighbours. */
-  private steer(h: Herd, w: Beastie, dt: number) {
+  protected steer(h: Herd, w: Beastie, dt: number) {
     if (w.rein) { const r = w.rein; w.dx = r.dx; w.dz = r.dz; w.want = r.want; w.tGraze = r.down; w.tCrouch = r.crouch; w.tYaw = r.look; w.tUp = r.up; w.tHide = r.hide ?? 0; return; }
     const { spec, life, walk } = this, m = h.mood, rng = h.rng;
     let dx = 0, dz = 0, want = 0, down = 0, crouch = 0, look = 0, up = 0, hide = 0;
@@ -519,9 +523,9 @@ export class Ground extends Species {
       dx = (-w.gn / g) * s - (w.ge / g) * 0.45; dz = (w.ge / g) * s - (w.gn / g) * 0.45;
     }
     want *= 1 - 0.5 * smoothstep(0.1, 0.8, Math.abs(rise));
-    const wade = spec.habitat === 'shore' ? -0.3 : 0.02;
+    const wade = spec.wade ? spec.wade[0] - 0.25 : spec.habitat === 'shore' ? -0.3 : 0.02;
     if (life.sea && w.seen && y < wade - (m === 'flee' ? this.leg * 0.25 : 0)) { const k = g || 1; dx = w.ge / k + dx * 0.3; dz = w.gn / k + dz * 0.3; want = Math.max(want, walk * 0.7); down = 0; crouch = 0; }
-    if (spec.habitat === 'shore' && y > 2.2 && m !== 'flee') { const k = g || 1; dx = -w.ge / k; dz = -w.gn / k; want = Math.max(want, walk * 0.5); }
+    if (spec.habitat === 'shore' && y > (spec.wade ? spec.wade[1] + 0.25 : 2.2) && m !== 'flee') { const k = g || 1; dx = -w.ge / k; dz = -w.gn / k; want = Math.max(want, walk * 0.5); }
     if (h.nearCity && want > 0) {
       h.dirAt(w.x + dx * 12, w.z + dz * 12, vq);
       if (life.urban(vq) > 0.05) { dx = -dx; dz = -dz; h.gx = h.cx; h.gz = h.cz; }
@@ -607,6 +611,7 @@ export class Ground extends Species {
           const b = w.s * spec.g.T * (w.tip > 0 ? 0.5 : -0.5), ct = Math.cos(w.tip), st = Math.sin(w.tip); vp.addScaledVector(vz, -b);
           vq.copy(vz).multiplyScalar(ct).addScaledVector(vy, st); vy.multiplyScalar(ct).addScaledVector(vz, -st); vz.copy(vq); vp.addScaledVector(vz, b);
         }
+        if (spec.odd && this.show(h, w, s)) continue;
         const near = this.near && w.d < this.lod && i < this.near.max ? this.near : this.mid && w.d < this.lod * 3.4 && k < this.mid.max ? this.mid : this.far;
         if (!near) continue;
         const at = near === this.near ? i++ : near === this.mid ? k++ : j++;
@@ -622,6 +627,17 @@ export class Ground extends Species {
     if (this.mid) life.flush(this.mid, k);
     if (this.far) life.flush(this.far, j);
   }
+  // ---- for body plans that are no beast's: see life-plans/kit/odd.ts
+
+  /** Draws it some other way, from the shared basis, if it has one. */
+  protected show(_h: Herd, _w: Beastie, _s: number): boolean { return false; }
+  /** The upright parts of it there are to walk into, own axes, body units; false if it is the usual barrel on legs. */
+  posts(_w: Beastie, _put: (x: number, z: number, r: number) => void): boolean { return false; }
+  /** Metres it stands, if that is not what its barrel says. */
+  height(_w: Beastie): number | null { return null; }
+  /** Whether its back will take a saddle, size permitting. */
+  get rides() { return true; }
+
   /** Everybody here near enough to matter, up or down. */
   closeTo(out: { h: Herd; w: Beastie }[], r: number) { for (const x of this.all) if (x.w.seen && x.w.d < r && x.w.hide < 0.5) out.push(x); }
   each(cb: (p: THREE.Vector3) => void) {

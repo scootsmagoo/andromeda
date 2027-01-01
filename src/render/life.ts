@@ -16,6 +16,7 @@ import { SKIN_GLOW, SKIN_NORMAL, SKIN_PARS, SKIN_ROUGH } from './life-skin';
 import { Jellies, SHADE_FRAG, Titans } from './life-sky';
 import { seaFolk } from './life-deep';
 import { Fireflies, Flutters, Hoppers } from './life-small';
+import { settle } from './life-plans';
 import { Foam, Pods, Shoals, type PodSpec, type SwimShape } from './life-water';
 import { patchLit } from './lit';
 import type { PlanetBody } from './planet';
@@ -98,8 +99,18 @@ export class Life {
     if (!RICH[def.type] || body.giant) return;
     this.foam = new Foam(this);
     this.populate(new Rng(hash32(def.seed, 0x11fe)));
+    settle(this);
     const t = this.species.find((s) => s instanceof Titans);
     if (t) this.shade = this.makeShade((t as Titans).manta);
+  }
+
+  /** One more kind, after everybody already here, who are none the different for it. `make` is given its salt. */
+  admit(make: (salt: number) => Species) {
+    const salt = this.species.length + 1, s = make(salt), r = new Rng(hash32(this.body.def.seed, salt, 77));
+    do s.name = speciesName(r); while (this.species.some((q) => q.name === s.name));
+    this.species.push(s);
+    if (s instanceof Ground) (s.spec.hunts ? this.packs : this.grazers).push(s);
+    return s;
   }
 
   /** Decides who lives here. One heritage, many variations. */

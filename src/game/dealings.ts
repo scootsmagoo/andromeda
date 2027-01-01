@@ -23,6 +23,7 @@ import { HAND, bunks, type Trade } from '../universe/hands';
 import type { MoraleSave } from './crew';
 import type { SaveData } from './save';
 import type { LawSave } from './law';
+import { shipLoad } from './steads/load';
 
 /** What is bolted to one ship. */
 export interface Fitout {
@@ -164,7 +165,7 @@ export class Dealings {
     let n = 0;
     for (const id in this.p.cargo) n += this.p.cargo[id]!.n;
     for (const j of this.p.jobs) n += j.units;
-    return n;
+    return n + shipLoad(this.save.life);
   }
   /** The locker is extra space, but only for things you would rather not discuss. */
   get free() {

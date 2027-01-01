@@ -47,7 +47,7 @@ export interface DeskHooks {
   places(): Place[];
   /** For the page about the war. */
   front: WarHooks;
-  /** For the Paramount's page. */ readonly empire: Empire;
+  /** For the Paramount's page. */ readonly empire: Empire; /** The stalls in town that sell what this world makes for itself, if the ship is at one. */ local?(): { world: string; open(): void } | null;
   /** For the page of places. */
   atlas: AtlasHooks;
   quarter(): Quarter | null;
@@ -288,6 +288,7 @@ export class Desk {
     });
     return [
       el('h3', '', `${KEEPER_LABEL.market.shop} at ${port.name}`),
+      ...(() => { const l = this.on.local?.(); return l ? [el('div', 'desk-big', el('b', '', `Goods of ${l.world}`), el('p', '', 'What the towns, villages and harbours of this world make and trade among themselves. The stalls are next door.'), el('footer', '', this.act('Go to the stalls', () => l.open(), null, 'primary')))] : []; })(),
       el('p', 'desk-tip', 'Buy what is cheap here and carry it to where the next column says it sells. Selling a lot at once pushes the price down for a while.'),
       el('table', 'desk-table', el('thead', '', el('tr', '', ...['Goods', 'Price', 'In stock', 'You have', 'Sells best at', ''].map((t) => el('th', '', t)))), el('tbody', '', ...rows)),
       ...sellPack(d, port, this.bits),

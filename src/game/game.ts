@@ -70,6 +70,8 @@ import { Compass, type Bearing } from '../ui/compass';
 import { Menus } from '../ui/menus';
 import { Proximity } from '../ui/proximity';
 import { Talk } from '../ui/talk';
+import { Sheet } from '../ui/sheet';
+import { openCity } from './steads/market';
 import { Armed } from './armed';
 import { fittings } from './fittings';
 import { WantedView } from '../ui/wanted';
@@ -169,7 +171,7 @@ export class Game {
   readonly command: Command;
   readonly trouble: Trouble; readonly war: War;
   readonly doom: Doom;
-  readonly talk: Talk;
+  readonly talk: Talk; /** Somebody's own page over everything: see ui/sheet.ts. */ readonly sheet: Sheet;
   readonly counter: Counter;
   readonly radio: Hail;
   readonly armed: Armed;
@@ -304,6 +306,7 @@ export class Game {
     Object.assign(this.white.style, { position: 'absolute', inset: '0', background: '#fff', opacity: '0', pointerEvents: 'none' });
     this.hud.root.parentElement!.insertBefore(this.white, this.hud.root);
     this.talk = new Talk(root);
+    this.sheet = new Sheet(root, { opened: () => { this.hud.setMenu('', null); this.liftOpen = false; this.input.unlock(); this.input.enabled = false; this.hud.show(false); }, closed: () => { this.input.enabled = true; this.hud.show(!this.hidden); this.input.lock(); storeSave(this.save); } });
     this.counter = new Counter(this.deals, this.talk, {
       trade: (tab, role) => {
         if (!this.deals.port && this.homes.at(this.focus(), 0)) return this.hud.toast('Your ship is too far away to load', 'Press R to call it here.');
@@ -397,7 +400,7 @@ export class Game {
     this.pack = new Pack(() => this.save.purse, { earn: (n) => this.deals.earn(n), arm: (id) => this.armed.take(id) });
     const g = this;
     this.outdoors = {
-      talk: this.talk, crew: this.hands, around: (m) => this.field.around(m),
+      talk: this.talk, sheet: this.sheet, travel: (k, how) => { this.sheet.close(); this.travel(k, how); }, crew: this.hands, around: (m) => this.field.around(m),
       time: 0, dt: 0, cam: this.camPos, look: V(), feet: null, near: V(), walker: null, free: false, input: this.input, world, audio: this.audio, armed: this.armed, deals: this.deals, pack: this.pack,
       say, read: (t, x) => this.hud.read(t, x), announce: (t, s = '', secs) => this.hud.announce(t, s, secs), shout: (n, l) => this.hud.shout(n, l),
       hurt: (n) => this.bruise(n), shove: (v, hard) => this.walker?.shove(v, hard), shake: (k) => { this.armed.shake = Math.min(1.5, this.armed.shake + k); }, fall: () => this.fall(),
@@ -519,6 +522,7 @@ export class Game {
       go: (key, how, star) => this.travel(key, how, star),
       mark: (key) => { this.flight.target = this.markOf(key) ?? this.flight.target; },
       empire: this.empire,
+      local: () => { const q = this.deals.port, b = this.flight.body, m = q?.kind === 'city' ? /^c(\d+)-(\d+)$/.exec(q.key) : null, n = m && +m[1]! === b.def.id ? +m[2]! : -1; return n >= 0 && b.terrain && !b.terrain.cityWorld ? { world: b.def.name, open: () => { this.closeDesk(); this.counter.keeper = null; openCity(this.outdoors, n, b); } } : null; },
       front: { war: this.war, here: () => world.sys.star.pos, clock: () => this.save.purse.clock, grounded: () => (this.mode === 'helm' ? null : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null), go: (c, how) => this.travel(c.key, how, c.ly ? c.star : undefined) },
       atlas: this.survey(),
       close: () => this.closeDesk(),
@@ -920,7 +924,7 @@ export class Game {
 
   setPaused(on: boolean) {
     this.audio.rub(0, 0);
-    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) return;
+    if (this.mode === 'title' || this.map.isOpen || this.desk.isOpen || this.way.big.isOpen || this.sheet.isOpen) return;
     this.paused = on;
     this.input.enabled = !on;
     this.menus.showPause(on, this.save);
@@ -2896,7 +2900,7 @@ export class Game {
       i.endFrame();
       return;
     }
-    if (this.desk.isOpen || this.way.big.isOpen) {
+    if (this.desk.isOpen || this.way.big.isOpen || this.sheet.isOpen) {
       if (this.way.big.isOpen) this.way.big.update(dt);
       else { this.atlas.work(7); this.book.work(5); this.war.work(7); }
       this.audio.update(dt, { mode: 'map', throttle: 0, boost: 0, pulse: 0, speed: 0, air: 0, wind: 0, water: 0, night: 0, life: 0 });
@@ -2946,7 +2950,7 @@ export class Game {
     }
     else if (this.mode === 'warp') this.stepWarp(dt);
     else f.vel.set(0, 0, 0);
-    if (this.map.isOpen || this.desk.isOpen || this.way.big.isOpen) {
+    if (this.map.isOpen || this.desk.isOpen || this.way.big.isOpen || this.sheet.isOpen) {
       i.endFrame();
       return;
     }

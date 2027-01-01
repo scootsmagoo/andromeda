@@ -81,7 +81,7 @@ export abstract class OpenPlace implements Place {
     this.mat = openMaterial(body.lit, this.u, this.coat, this.heat, this.rip); this.recover();
     this.floating = new Floating(c.world, this.centre);
     c.world.fx.add(this.floating);
-    this.glints = new Glints(96, c.world.pipe.depthUniforms, this.u.uTime!);
+    this.glints = new Glints(this.twinkles, c.world.pipe.depthUniforms, this.u.uTime!);
     this.floating.add(this.glints.mesh);
     this.bin.push(this.mat, this.glints);
   }
@@ -177,6 +177,7 @@ export abstract class OpenPlace implements Place {
     this.glints.flush();
   }
   private shown: PlanetBody['lamps'] | null = null;
+  /** How many lights with no body of their own it may have. */ protected get twinkles() { return 96; }
   /** Lights that come and go. */
   protected twinkle(_g: Glints, _k: number) { /* None, unless somebody has some. */ }
 

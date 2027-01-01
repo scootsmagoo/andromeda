@@ -70,6 +70,7 @@ export class Soup {
     this.at(0, 0, 0, 0);
   }
   at(x: number, z: number, a: number, base: number) { this.cx = x; this.cz = z; this.by = base; this.ca = Math.cos(a); this.sa = Math.sin(a); }
+  /** Sets down what `f` draws so much higher up in the same frame. */ lift(y: number, f: () => void) { this.by += y; f(); this.by -= y; }
   /** Colour, second colour, and a number each material reads its own way (0 to 16). */
   use(m: MatId, c: Rgb, ink: Rgb = c, k = 1) {
     this.c = [byte(Math.sqrt(c[0])), byte(Math.sqrt(c[1])), byte(Math.sqrt(c[2])), m];

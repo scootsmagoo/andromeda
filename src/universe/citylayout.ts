@@ -1,6 +1,7 @@
 import { flavourLook, flavourOf, isPrime, partOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
 import { fabric, giant } from './capital/skyline/forms';
 import { GIANT, heaped, shaped, type Shape } from './capital/skyline/shape';
+import { isPrime, plotOn, wardAt, wardLook } from './capital';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
@@ -350,7 +351,7 @@ export class CityLayout {
     const rng = new Rng(cellHash(face + 40, cx, cy, N));
     if (s.kind === 'port') this.port(o, rng);
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
-      const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
+      const T = { style: this.style, look: this.look(o), H: s.H, world: this.world, prime: isPrime(this) };
       const z = o.zone;
       if (o.plot?.def.form) { o.plot.def.form(o, rng, T); for (const v of o.vols) v.bare ??= true; }
       else if (z?.civic && z.civic !== 'heart' && z.civic !== 'plot') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);

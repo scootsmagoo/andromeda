@@ -71,7 +71,7 @@ export function shipMaterials(lit: LitUniforms, detail: THREE.Texture, u: ShipUn
   return { hull, rig, shade, dispose() { hull.dispose(); rig.dispose(); shade.dispose(); } };
 }
 
-const SEA_FRAG = /* glsl */ `${LIT_PARS}\n${DEPTH_GLSL}\nuniform sampler2D uDetail; uniform float uTime, uLamp; varying vec3 vP; varying vec2 vQ;
+const SEA_FRAG = /* glsl */ `${LIT_PARS}\n${DEPTH_GLSL}\nuniform sampler2D uDetail; uniform vec2 uRes; uniform float uTime, uLamp; varying vec3 vP; varying vec2 vQ;
 float over() { float gap = viewDepth(gl_FragCoord.xy / uRes) + vP.z; return gap < 0.0 ? 0.0 : smoothstep(0.0, 0.2, gap); }
 vec3 foamLight() { vec3 up = normalize(vP - uPC); return sunAt(vP) * (0.3 * max(0.0, dot(up, uSunV)) + 0.04) + skyAt(vP, up) * 0.3183 + vec3(0.012, 0.011, 0.009); }`;
 /** White water behind everything that is going anywhere, in one draw. Each is a flat sheet on the sea with the whole pattern in it. */
@@ -81,10 +81,10 @@ export class Wakes {
     const plane = new THREE.PlaneGeometry(2, 1, 12, 28), g = this.g, A = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(most * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', plane.attributes.position!); g.index = plane.index;
     g.setAttribute('aAt', (this.at = A(3))); g.setAttribute('aFwd', (this.fwd = A(3))); g.setAttribute('aHow', (this.how = A(4))); g.setAttribute('aWay', (this.way = A(2))); g.instanceCount = 0;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...body.lit, ...world.pipe.depthUniforms, uDetail: U(world.tex.detail), uTime: U(0), uLamp: U(0) }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: /* glsl */ `attribute vec3 aAt, aFwd; attribute vec4 aHow; attribute vec2 aWay; varying vec2 vQ; varying vec3 vP; flat varying vec4 vH; flat varying vec2 vW;
+      uniforms: { ...body.lit, ...world.pipe.depthUniforms, uDetail: U(world.tex.detail), uTime: U(0), uLamp: U(0), uUpL: U(new THREE.Vector3(0, 1, 0)) }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: /* glsl */ `uniform vec3 uUpL; attribute vec3 aAt, aFwd; attribute vec4 aHow; attribute vec2 aWay; varying vec2 vQ; varying vec3 vP; flat varying vec4 vH; flat varying vec2 vW;
         void main() { // aHow: length, half breadth, speed, strength. aWay: metres gone, and how hard she is turning, per metre.
-          vec3 up = normalize(aAt), r = cross(aFwd, up); float s = position.y + 0.5, far = mix(-1.5, aHow.x * 1.1 + aHow.z * 11.0 + 8.0, s * s), wide = aHow.y * 1.6 + 1.2 + max(far, 0.0) * 0.42, x = position.x * wide;
+          vec3 up = uUpL, r = cross(aFwd, up); float s = position.y + 0.5, far = mix(-1.5, aHow.x * 1.1 + aHow.z * 11.0 + 8.0, s * s), wide = aHow.y * 1.6 + 1.2 + max(far, 0.0) * 0.42, x = position.x * wide;
           float bend = 0.5 * aWay.y * far * far; vec3 p = aAt + aFwd * (aHow.x * 0.5 - far) + r * (x + clamp(bend, -far * 0.7 - 2.0, far * 0.7 + 2.0)) + up * (0.05 + aHow.y * 0.01);
           vQ = vec2(x, far); vH = aHow; vW = aWay; vec4 v = modelViewMatrix * vec4(p, 1.0); vP = v.xyz; gl_Position = projectionMatrix * v; }`,
       fragmentShader: /* glsl */ `${SEA_FRAG} flat varying vec4 vH; flat varying vec2 vW;
@@ -105,9 +105,9 @@ export class Wakes {
         }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.sky = new FxFollow(body.group); this.sky.add(this.mesh); world.fx.add(this.sky); plane.dispose();
   }
-  begin(t: number, origin: THREE.Vector3) { this.n = 0; this.mesh.material.uniforms.uTime!.value = t; void origin; }
+  begin(t: number, origin: THREE.Vector3) { this.n = 0; const u = this.mesh.material.uniforms; u.uTime!.value = t % 4000; this.mesh.position.copy(origin); (u.uUpL!.value as THREE.Vector3).copy(origin).normalize(); }
   /** Middle of her, in planet axes; which way she goes; her length and half breadth; speed; strength 0 to 1; metres gone; turn per metre. */
-  add(p: THREE.Vector3, f: THREE.Vector3, L: number, B: number, v: number, k: number, gone: number, turn: number) { if (this.n >= this.most || v < 0.25) return; const i = this.n++; p.toArray(this.at.array, i * 3); f.toArray(this.fwd.array, i * 3); (this.how.array as Float32Array).set([L, B, v, k], i * 4); (this.way.array as Float32Array).set([gone % 7300, turn], i * 2); }
+  add(p: THREE.Vector3, f: THREE.Vector3, L: number, B: number, v: number, k: number, gone: number, turn: number) { if (this.n >= this.most || v < 0.25) return; const i = this.n++, A = this.at.array as Float32Array, o = this.mesh.position; A[i * 3] = p.x - o.x; A[i * 3 + 1] = p.y - o.y; A[i * 3 + 2] = p.z - o.z; f.toArray(this.fwd.array, i * 3); (this.how.array as Float32Array).set([L, B, v, k], i * 4); (this.way.array as Float32Array).set([gone % 7300, turn], i * 2); }
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) this.at.needsUpdate = this.fwd.needsUpdate = this.how.needsUpdate = this.way.needsUpdate = true; }
   dispose() { this.world.fx.remove(this.sky); this.g.dispose(); this.mesh.material.dispose(); }
 }
@@ -116,8 +116,8 @@ export class WindSheet {
   private mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private sky: FxFollow; private gone = new THREE.Vector2(); readonly k = { value: 0 };
   constructor(private world: World, body: PlanetBody) {
     const g = new THREE.PlaneGeometry(2, 2, 1, 1); this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...body.lit, ...world.pipe.depthUniforms, uDetail: U(world.tex.detail), uTime: U(0), uLamp: U(0), uK: this.k, uAt: U(new THREE.Vector3()), uX: U(new THREE.Vector3()), uZ: U(new THREE.Vector3()), uGone: U(this.gone), uBlow: U(8) }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: 'uniform vec3 uAt, uX, uZ; varying vec2 vQ; varying vec3 vP; void main() { vQ = position.xy * 170.0; vec4 v = modelViewMatrix * vec4(uAt + uX * vQ.x + uZ * vQ.y, 1.0); vP = v.xyz; gl_Position = projectionMatrix * v; }',
+      uniforms: { ...body.lit, ...world.pipe.depthUniforms, uDetail: U(world.tex.detail), uTime: U(0), uLamp: U(0), uK: this.k, uX: U(new THREE.Vector3()), uZ: U(new THREE.Vector3()), uGone: U(this.gone), uBlow: U(8) }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'uniform vec3 uX, uZ; varying vec2 vQ; varying vec3 vP; void main() { vQ = position.xy * 170.0; vec4 v = modelViewMatrix * vec4(uX * vQ.x + uZ * vQ.y, 1.0); vP = v.xyz; gl_Position = projectionMatrix * v; }',
       fragmentShader: /* glsl */ `${SEA_FRAG} uniform float uK, uBlow; uniform vec2 uGone;
         void main() { float seen = over() * uK * smoothstep(165.0, 60.0, length(vQ)); if (seen <= 0.003) discard; vec2 w = vQ + uGone;
           float gust = smoothstep(0.52, 0.72, texture2D(uDetail, vec2(w.x / 120.0, (w.y - uTime * uBlow * 0.9) / 210.0)).r), rip = texture2D(uDetail, vec2(w.x / 2.2, (w.y - uTime * 1.4) / 1.1)).r, line = texture2D(uDetail, vec2(w.x / 2.6, (w.y - uTime * 1.1) / 62.0)).r, br = texture2D(uDetail, (w - vec2(0.0, uTime * 1.1)) / 9.0).r;
@@ -128,7 +128,7 @@ export class WindSheet {
   private was = new THREE.Vector3(); private x = new THREE.Vector3();
   /** `p` in planet axes, `to` the way it blows, `v` how hard. */
   lay(t: number, p: THREE.Vector3, to: THREE.Vector3, v: number, R: number, k: number) {
-    this.k.value = k; this.mesh.visible = k > 0.01; if (!this.mesh.visible) return; const u = this.mesh.material.uniforms, up = this.x.copy(p).normalize(), at = u.uAt!.value as THREE.Vector3, X = u.uX!.value as THREE.Vector3, Z = u.uZ!.value as THREE.Vector3; at.copy(up).multiplyScalar(R + 0.03); Z.copy(to); X.copy(to).cross(up); u.uTime!.value = t % 4000; u.uBlow!.value = v;
+    this.k.value = k; this.mesh.visible = k > 0.01; if (!this.mesh.visible) return; const u = this.mesh.material.uniforms, up = this.x.copy(p).normalize(), at = this.mesh.position, X = u.uX!.value as THREE.Vector3, Z = u.uZ!.value as THREE.Vector3; at.copy(up).multiplyScalar(R + 0.03); Z.copy(to); X.copy(to).cross(up); u.uTime!.value = t % 4000; u.uBlow!.value = v;
     // The pattern belongs to the sea and not to whoever is looking at it.
     const d = this.was.sub(at); if (d.lengthSq() < 1e6) this.gone.set((this.gone.x - d.dot(X)) % 31200, (this.gone.y - d.dot(Z)) % 31200); this.was.copy(at);
   }

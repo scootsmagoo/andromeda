@@ -99,7 +99,7 @@ export class Till {
   /** What has been agreed on, and how much more talk of money there is in them. */ private deals = new Map<string, number>(); private nerve = 3; private margin: number; private said = 0; private greeted = false;
   constructor(readonly c: Ctx, readonly def: ShopDef, private at: Partial<Counter> = {}) {
     this.seed = seedOf(def); const r = new Rng(hash32(this.seed, 0x711)); this.name = def.keeper?.name ?? properName(r); this.manner = def.keeper?.manner ?? r.pick(['warm', 'dry', 'grand', 'sly'] as const); this.W = SAY[this.manner]; this.margin = { warm: 0.2, dry: 0.12, grand: 0.1, sly: 0.34 }[this.manner] * r.range(0.8, 1.25); this.stock = stockOf(def);
-    this.m = memo(c, def.id); this.was = [...this.m]; this.m[0]++; this.m[2] = Math.round(c.deals.p.clock); this.rng = new Rng(hash32(this.seed, this.m[0])); c.keep();
+    this.m = memo(c, def.id); this.was = [...this.m]; this.rng = new Rng(hash32(this.seed, this.m[0]));
   }
   get visits() { return this.was[0]; } get spent() { return this.m[3]; } get barred() { return Math.max(0, this.m[4] - this.c.deals.p.clock); }
   /** Whether his list is the law here. */ get listed() { const w = this.def.ward, R = reignOf(this.c); return w === undefined || this.def.lax?.() ? false : R.flies(w); }
@@ -116,7 +116,7 @@ export class Till {
     const [n, last, when, , , stolen] = this.was, g = this.stock.find((q) => q.id === last) ?? GOODS.find((q) => q.id === last), P = this.c.deals.p; let l: string; this.at.turn?.(this.c.feet); this.c.audio.blip();
     if (this.greeted) l = this.line('again'); else if (this.barred) l = this.line('stole'); else if (!n) l = this.def.keeper?.hello ?? this.line('first'); else if (stolen) l = this.line('stole');
     else if (g) { const w = 'wear' in g.does; l = `${this.line(P.clock - when < 400 ? 'soon' : 'again')} ${w && isWorn(this.c, g.id) ? `And you have the ${low(g)} on. It was waiting for you.` : 'eat' in g.does ? `How was the ${low(g)}?` : P.pack[g.id]! > 0 || 'item' in g.does || 'arm' in g.does || 'own' in g ? `I hope the ${low(g)} is behaving.` : `What became of the ${low(g)}? No, do not say.`}`; }
-    else l = this.line('again'); this.greeted = true; this.counter(l);
+    else l = this.line('again'); if (!this.greeted) { this.greeted = true; this.m[0]++; this.m[2] = Math.round(P.clock); this.c.keep(); } this.counter(l);
   }
   /** What there is to say across the counter. */
   counter(line: string) {

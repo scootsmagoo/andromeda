@@ -1,3 +1,4 @@
+import { WARDS } from '../universe/capital/wards';
 import { BOOKS, GOOD, SLOTS, spentBy, verbOf, type Slot } from '../universe/goods';
 import { BOOSTS, kinSave, type BoostId } from '../universe/enclave-life';
 import { FRAME } from '../universe/smallarms';
@@ -40,6 +41,6 @@ export function whyNotWare(id: string): string | null {
 /** Uses one. Returns what to say about it, or null if nothing came of it. Takes it out of the pack if that is the end of it. */
 export function useWare(id: string): string | null {
   const g = GOOD[id], c = host; if (!g || !c || whyNotWare(id)) return null; const d = g.does, P = c.deals.p.pack, spend = () => { if (!(P[id]! -= 1)) delete P[id]; };
-  if ('wear' in d) return wear(c, id); if ('read' in d) { c.read(g.name, BOOKS[d.read] ?? 'The pages have stuck together.'); return `You read ${g.name}`; }
+  if ('wear' in d) return wear(c, id); if ('read' in d) { c.read(g.name, d.read === 'metropole' ? Object.values(WARDS).map((w) => `${w.name}. ${w.about}`).join('\n') : BOOKS[d.read] ?? 'The pages have stuck together.'); return `You read ${g.name}`; }
   if ('eat' in d) { spend(); return eat(c, id); } if ('toy' in d || 'pet' in d) { const s = stage!.out(id); if (s && 'toy' in d && spentBy(d)) spend(); return s; } return null;
 }

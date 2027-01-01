@@ -81,7 +81,7 @@ export const commons: PlotForm = patch((o, r) => {
 // ---- The Lantern Quarters
 
 export const festival: PlotForm = patch((o, r) => {
-  const p = court(o, r, ['tessar', 'nuumi', 'kyth', 'tessar'], 2, 5); p.next(); p.hue = c('#6a5a52', 0.8); p.drum(0, 0, 30, 0, 0.3, S.Flags);
+  const p = court(o, r, ['tessar', 'nuumi', 'kyth', 'tessar'], 2, 5); p.next();
   // A stage at the back of it, which is a cart with its wheels off: it can be somewhere else in an hour.
   p.hue = c('#7a3a2a'); p.box(0, -44, 13, 6, 0, 1.26, S.Wood); steps(p, 0, -36, 4, 0, 3, S.Wood, 0.62);
 });

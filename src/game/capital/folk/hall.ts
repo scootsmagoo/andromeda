@@ -20,7 +20,7 @@ export function hall(P: FolkPlace, c: Ctx, key: string, name: string, who: Peopl
 }
 /** A way in, at the far end of an entry that runs from `z` to `z + l`, `w` half wide: their lanterns, and the door behind one. */
 export function entry(d: HallDeck, who: PeopleId, z: number, coat: HallDeckCoat, w = 2.6, l = 7, h = 4): () => void {
-  d.area({ x: 0, z: z + l / 2 - 0.2, hx: w, hz: l / 2, h, coat, amb: [0.32, 0.28, 0.25] }); const end = z + l - 0.2; d.door = { pos: new THREE.Vector3(0, 0, end - 1.4), face: new THREE.Vector3(0, 0, -1) };
+  d.area({ x: 0, z, hx: w - 0.3, hz: 1, h: h - 0.2, along: 'z', link: true, coat }); d.area({ x: 0, z: z + l / 2 - 0.2, hx: w, hz: l / 2, h, coat, amb: [0.32, 0.28, 0.25] }); const end = z + l - 0.2; d.door = { pos: new THREE.Vector3(0, 0, end - 1.4), face: new THREE.Vector3(0, 0, -1) };
   return () => { const k = d.k, c = lightOf(who); k.mat(dim(clothOf(who, 0), 0.45), K.leaf).box(0, 0, end - 0.06, 3, 3.1, 0.1, 0.02); k.mat([0.1, 0.08, 0.06]).box(0, 0, end - 0.12, 2.2, 2.7, 0.06, 0.02); k.glow(c, 2).box(0, 2.9, end - 0.14, 2.4, 0.05, 0.04); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) lantern(k, who, s * (w - 0.45), h - 0.1, z + 1.4 + i * 3, 0.24, i); d.bulb(0, h - 1, z + l * 0.5, c, 4, 3.6); k.mat(dim(clothOf(who, 1), 0.5), K.leaf).sheet([-1, 0.014, end - 0.4], [2, 0, 0], [0, 0, -(l - 0.2)], 1); k.at(0, 3.35, end - 0.16, () => glyphs(k, who, 5, 0, 0, 0, 0.36, 4, c, 2.6), Math.PI); };
 }
 type HallDeckCoat = Parameters<HallDeck['area']>[0]['coat'];

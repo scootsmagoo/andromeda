@@ -124,8 +124,8 @@ export class Pilot implements Run {
   readonly name = 'the test flight'; over = false; readonly k: Car; private T: Track; private stage: 'lay' | 'go' | 'line' | 'land' = 'lay'; private t = 0; private clock = 0; private next = 0; private off = 0; private in = false; private lineT: Track; private s = 0; private on = false; private told = 0; private still = 0;
   constructor(private M: Mile, at: { pos: V3; fwd: V3 }, private pad: V3, private onEnd: (how: 'passed' | 'wreck' | 'left', score: { time: number; off: number }) => void) {
     const c = M.c, W = M.plot('halftrack')!, x = W.cx, y = W.cy, d = x - metroX(M) > 4 ? -1 : 1; this.k = c.cars.bring(c.walker!.on, c.city!, at.pos, at.fwd, vanSeed('shrike', 0.9)); this.k.label = 'The Corrector'; this.k.coat = coatOf(0, 2); this.k.tune = { speed: 1.15, grip: 1.2, lift: 1.3 };
-    this.T = new Track(M, lay([{ x: x + 0.5, y: y + 1, h: 10 }, { x: x + (d > 0 ? 2 : -1), y: y + 1, h: 34 }, { x: x + (d > 0 ? 2 : -1), y: y + 3, h: 70 }, { x: x + (d > 0 ? 0 : 1), y: y + 3, h: 30 }, { x: x + (d > 0 ? 0 : 1), y: y + 2, h: 24 }], M.block, false), 105, [1, 0.12, 0.08]);
-    const lx = x + (d > 0 ? 0 : 1); this.lineT = new Track(M, lay([{ x: lx, y: y + 2, h: 24 }, { x: lx, y: y - 2, h: 24 }], M.block, false), 2000, [1, 0.12, 0.08]);
+    this.T = new Track(M, lay([{ x: x + 0.5, y: y + 1, h: 10 }, { x: x + (d > 0 ? 2 : -1), y: y + 1, h: 34 }, { x: x + (d > 0 ? 2 : -1), y: y + 3, h: 70 }, { x: x + (d > 0 ? 0 : 1), y: y + 3, h: 30 }, { x: x + (d > 0 ? 0 : 1), y: y + 2, h: 15 }], M.block, false), 105, [1, 0.12, 0.08]);
+    /* Under everybody who flies to work: the lowest of them are at twenty-six. */ const lx = x + (d > 0 ? 0 : 1); this.lineT = new Track(M, lay([{ x: lx, y: y + 2, h: 15 }, { x: lx, y: y - 2, h: 15 }], M.block, false), 2000, [1, 0.12, 0.08]);
   }
   private say(l: string) { this.M.c.shout('Comptroller Plumb', l); }
   update(dt: number) {

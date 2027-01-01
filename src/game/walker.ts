@@ -170,7 +170,7 @@ export class Walker {
       this.fuel = Math.max(0, this.fuel - dt / (3.4 * this.tank));
     } else if (this.grounded) this.fuel = Math.min(1, this.fuel + dt / 1.4);
     if (!this.grounded) v -= g * dt;
-    if (on.station && on.height(this.pos) > on.floor(this.pos) + 9 && v > 0) v = 0; // Nobody needs to go higher than that indoors.
+    if (on.station && on.height(this.pos) > on.floor(this.pos) + (on.station.lofty ?? 9) && v > 0) v = 0; // Nobody needs to go higher than that indoors.
 
     this.vel.copy(flat).addScaledVector(up, v);
     // Little steps, so that there is never one long enough to be on the far side of something.

@@ -59,6 +59,7 @@ export class Stage {
   *go(a: Actor, x: number, z: number, speed = 1.5): Play { a.go(x, z, speed); while (a.moving) yield; }
   /** They go ahead and look round when the player drops behind. */
   *lead(a: Actor, x: number, z: number, step: string, speed = 1.7): Play { this.step(step); a.go(x, z, speed); while (a.moving) { const d = this.by(a), was = a.pace; a.pace = d > 9 ? 0 : speed; if (d > 9) a.toward(this.me.x, this.me.z); if (was && !a.pace) a.pose = 'wave'; else if (a.pace && a.pose === 'wave') a.pose = 'stand'; this.mark = { x: a.x, z: a.z, y: 2.1, label: a.name }; yield; } this.mark = null; }
+  /** The mark sits on somebody for as long as this is called. */ upon(a: Actor) { this.mark = { x: a.x, z: a.z, y: 2.1, label: a.name }; }
   /** They come along behind. */
   behind(a: Actor | null, gap = 2) { this.follow = a ? { a, gap } : null; if (!a) for (const q of this.cast) if (q.moving && q === this.last) q.way.length = 0; this.last = a; }
   private last: Actor | null = null;
@@ -91,6 +92,7 @@ export class Stage {
     this.dt = dt; this.time += dt; const l = this.P.local(this.feet, tmp); this.me.x = l.x; this.me.y = l.y; this.me.z = l.z; this.me.d = Math.hypot(l.x - this.spot.x, l.z - this.spot.z);
     if (!this.over) { const q = this.play.next(); if (q.done) { this.over = true; this.busy = false; this.goal = null; this.mark = null; } }
     const f = this.follow; if (f) { const d = this.by(f.a); if (d > f.gap + 0.6 && (!f.a.moving || d > f.gap + 2)) { const k = (d - f.gap) / d; f.a.go(f.a.x + (this.me.x - f.a.x) * k, f.a.z + (this.me.z - f.a.z) * k, Math.min(6, 1.3 + d * 0.5), true); } }
+    let q: Actor | null = null; for (const a of this.cast) if (a.mark && this.by(a) < 3.6) q = a; if (q || Actor.asks && this.cast.includes(Actor.asks)) Actor.asks = q;
     for (const a of this.cast) a.step(dt, this.time);
     if (this.things.some((t) => t.held)) {
       // In front of the chest, whichever way the player is turned.
@@ -103,6 +105,6 @@ export class Stage {
     for (const [i, a] of this.cast.entries()) if (a.mark && this.by(a) < 60) out.push({ key: `tale:${this.key}:a${i}`, pos: V().copy(a.pos).setLength(a.pos.length() + 2.15 * a.guest.look.scale), label: a.name, sub: a.mark, css: '#ffd27a', job: true, edge: this.busy });
     const m = this.mark; if (m) out.push({ key: `tale:${this.key}:m`, pos: this.P.at(m.x, this.P.high(m.x, m.z) + m.y, m.z), label: m.label, css: '#ffd27a', job: true, edge: true });
   }
-  dispose() { this.play.return(undefined as never); for (const t of this.things) t.m.removeFromParent(); this.things.length = 0; this.hub.dial.hide(); if (this.c.talk.isOpen && this.busy) this.c.talk.close(); }
+  dispose() { if (Actor.asks && this.cast.includes(Actor.asks)) Actor.asks = null; this.play.return(undefined as never); for (const t of this.things) t.m.removeFromParent(); this.things.length = 0; this.hub.dial.hide(); if (this.c.talk.isOpen && this.busy) this.c.talk.close(); }
 }
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), mend = (l: unknown[], n: number) => { if (l.length > n) l.splice(0, l.length - n); };

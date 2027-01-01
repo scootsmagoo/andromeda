@@ -70,7 +70,7 @@ export function sceneOf(h: Hub, P: Patch, p: Pitch): Scene | null {
     case 'flowers': { const a = add('flo', 'sells flowers', -1.75, 0.2, 0, 2, 'mend'); S.cry = { who: a, lines: ['Say sorry with these! Say it in advance!', 'For your wife! For your husband! For your landlord, it can’t hurt!'], every: 21 }; a.meet = () => florist(h, a); break; }
     default: break;
   }
-  return S;
+  if (cast[0]) cast[0].main = true; return S;
 }
 
 // ---- What is said

@@ -25,7 +25,7 @@ export default async (page, shot, base, args) => {
     /** In front of a pitch, looking at it. */ window.before = async (P, p, off = 5, side = 1.2, up = 1.25) => { G.save.third = G.walker.third = false; const [x, z] = P.on(p, side, off), a = P.at(x, P.high(x, z), z, new V()), b = P.at(p.x, P.high(p.x, p.z) + up, p.z, new V()); stand(a, b.clone().sub(a).normalize()); face(b); await run(1.2); face(b); await run(0.4); };
     /** Moves the sun without moving anybody. */ window.sun = async (k) => { hour(G.near.body, G.walker.pos, SUN[k] ?? +k); await run(2); };
     /** Plays a tale to its end, pressing what a player would press. `c`: which answer to give. */
-    window.bot = async (S, c = 0, max = 260) => {
+    window.bot = async (S, c = 0, max = 90) => {
       const D = S.hub.dial; if (!D.spied) { const o = D.show; D.show = (q) => { window.DL = q; o.call(D, q); }; D.spied = true; } const log = []; let t = 0, stuck = 0, last = ''; const by = async (p, d = 1.3) => { const f = G.walker.pos, v = f.clone().sub(p); v.addScaledVector(p.clone().normalize(), -v.dot(p.clone().normalize())); if (v.length() < 0.2) v.set(0.5, 0.5, 0.1); stand(p.clone().addScaledVector(v.normalize(), d), v.clone().negate()); face(p); await run(0.1); };
       while (!S.over && t < max && stuck < 25) {
         const t0 = S.time; if (G.talk.isOpen) { const l = lines(); log.push(l.slice(0, 2).join(': ')); await run(0.3); const n = document.querySelectorAll('.talk button').length; await tap(`Digit${Math.min(n, c + 1)}`); await run(0.2); if (G.talk.isOpen && lines()[1] === l[1]) { stuck++; } }
@@ -34,11 +34,11 @@ export default async (page, shot, base, args) => {
           else if (a) { await by(a.pos); const k = a.key + S.acts_.length; if (k === last) stuck++; last = k; if (!prompts().includes(a.label)) log.push(`?? wanted “${a.label}”, offered “${prompts()}”`); if (a.hold) await keep('KeyE', a.hold + 0.3); else await tap('KeyE'); }
           else if (m) { await by(m.pos, 1.6); if (!prompts()) { await run(0.2); } await tap('KeyE'); await run(0.1); if (!G.talk.isOpen) { stuck++; log.push(`?? no talk with ${m.name}, offered “${prompts()}”`); } }
           else if (S.mark) { const p = S.P.at(S.mark.x, S.P.high(S.mark.x, S.mark.z), S.mark.z); if (G.walker.pos.distanceTo(p) > 1.4) await by(p, 1); await run(0.2); }
-          else await run(0.25); }
+          else { const p = S.cast[0]?.pos; if (p && G.walker.pos.distanceTo(p) > 9) await by(p, 4); await run(0.25); } }
         t += Math.max(0.03, S.time - t0);
       } return { over: S.over, secs: +S.time.toFixed(0), ...(stuck >= 25 ? { stuck: S.goal, last } : {}), log };
     };
-    window.tell = async (id, i = 0, w = '') => { const [{ Stage }, { TALE }] = await Promise.all([import('/src/game/steads/layers/streets/stage.ts'), import('/src/game/steads/layers/streets/tales.ts')]), l = S(); l.close(); await bye0(); const Ps = patches().filter((q) => q.P.spare.length).sort((a, b) => l.gap(a.P) - l.gap(b.P)).slice(0, 4), P = Ps[i % Ps.length].P, sp = P.spare[(i * 3) % Math.min(9, P.spare.length)], p = P.at(sp.x, P.high(sp.x, sp.z), sp.z), q = P.at(...((v) => [v[0], P.high(...v), v[1]])(P.round(P.nearest(sp.x, sp.z) + 6))); stand(q, p.clone().sub(q)); face(p); await run(0.3); l.stage = new Stage(l.hub, P, sp, TALE[id], `${id}:${l.hub.town}`, w); await run(0.3); return l.stage; };
+    window.tell = async (id, i = 0, w = '') => { const [{ Stage }, { TALE }] = await Promise.all([import('/src/game/steads/layers/streets/stage.ts'), import('/src/game/steads/layers/streets/tales.ts')]), l = S(); l.close(); await bye0(); const Ps = patches().filter((q) => q.P.spare.length).sort((a, b) => l.gap(a.P) - l.gap(b.P)).slice(0, 4), P = Ps[i % Ps.length].P, sp = P.spare[(i * 3) % Math.min(9, P.spare.length)], p = P.at(sp.x, P.high(sp.x, sp.z), sp.z), q = P.at(sp.x - Math.sin(sp.a) * 5, P.high(sp.x - Math.sin(sp.a) * 5, sp.z + Math.cos(sp.a) * 5), sp.z + Math.cos(sp.a) * 5); stand(q, p.clone().sub(q)); face(p); await run(0.3); l.stage = new Stage(l.hub, P, sp, TALE[id], `${id}:${l.hub.town}`, w); await run(0.3); return l.stage; };
     window.bye0 = async () => { if (G.talk.isOpen) G.talk.close(); await run(0.1); };
     window.cost = () => { const l = S(); let d = 0, t = 0; l.hub && patches().forEach((q) => Object.values(q.P.meshes).forEach((m) => { if (m.visible) { d++; t += m.geometry.index.count / 3; } })); return { ms: +l.cost.toFixed(3), worst: +l.worst.toFixed(2), draws: d, tris: t, cats: l.cats.filter((c) => c.m.visible).length, calls: G.world.renderer?.info?.render?.calls }; };
   });
@@ -57,7 +57,7 @@ export default async (page, shot, base, args) => {
   }
   if (part('tales')) {
     const ids = env.TALE ? env.TALE.split(',') : await page.evaluate(async () => Object.keys((await import('/src/game/steads/layers/streets/tales.ts')).TALE)); let n = 0;
-    for (const id of ids) await go(`tale ${id}`, async ([id, i, c, full]) => { const s0 = G.deals.p.credits, r = await tell(id, i).then((s) => bot(s, c)); return { ok: r.over, secs: r.secs, cr: G.deals.p.credits - s0, ...(r.stuck ? { stuck: r.stuck, last: r.last } : {}), log: full ? r.log : r.log.filter((l) => l.startsWith('??')).slice(0, 3), said: full ? toasts() : undefined }; }, [id, n++, +(env.ANSWER ?? 0), !!env.FULL]);
+    for (const id of ids) await go(`tale ${id}`, async ([id, i, c, full]) => { const s0 = G.save.purse.credits, r = await tell(id, i).then((s) => bot(s, c)); return { ok: r.over, secs: r.secs, cr: G.save.purse.credits - s0, ...(r.stuck ? { stuck: r.stuck, last: r.last } : {}), log: full ? r.log : r.log.filter((l) => l.startsWith('??')).slice(0, 3), said: full ? toasts() : undefined }; }, [id, n++, +(env.ANSWER ?? 0), !!env.FULL]);
   }
   if (part('roofs')) {
     await go('ladder', async () => { const l = S(), q = patches().filter((q) => q.P.route).sort((a, b) => l.gap(a.P) - l.gap(b.P))[0]; if (!q) return 'no roofs here'; const P = (window.RP = q.P), f = P.route.foot; await before(P, { x: f.x, z: f.z, a: Math.atan2(-f.fx, f.fz) }, 1.4, 0.2, 2); return { prompt: prompts(), roofs: P.route.roofs.map((r) => [F(r.x, 0), F(r.z, 0), F(r.t, 1)]), planks: P.route.planks.length, feet: F(G.walker.pos.length() - G.near.body.def.radius) }; }); await look('roof-foot');

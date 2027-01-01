@@ -17,10 +17,10 @@ export const dressIn = (c: readonly Rgb[]) => { CLOTH = c; };
 
 export class Actor {
   readonly guest: Guest; readonly pos = new THREE.Vector3(); readonly face = new THREE.Vector3(0, 0, 1); x = 0; z = 0; /** Over the block, if not on the ground. */ lift = 0; h = 0; fx = 0; fz = 1; way: [number, number][] = []; pace = 0; pose: Pose = 'stand'; band = ''; gone = false; /** What the player can do with them. Nothing means a word in passing. */ meet: (() => void) | null = null; /** Told apart by, in a crowd. */ mark: string | null = null; /** For the music: 0 to 1 through the bar. */ beat = 0;
-  private stale = 0;
+  private stale = 0; /** A step before whoever a place is about, so that they are spoken to rather than the people standing round them. */ private front = new THREE.Vector3(); main = false; /** Whoever has asked for the player: nobody else close by answers while they are within reach. */ static asks: Actor | null = null;
   constructor(readonly P: Patch, readonly id: string, readonly name: string, note: string, readonly seed: number, look: Look = {}) {
     const r = new Rng(hash32(seed, 0xac7)), dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k], child = look.child; const self = this;
-    this.guest = { id, name, note, look: { cast: look.cast ?? (child ? r.pick([0, 2]) : r.pick([0, 0, 1, 2, 3, 4, 4])), scale: child ? r.range(0.58, 0.68) : look.old ? r.range(0.9, 0.95) : r.range(0.94, 1.05), cloth: look.cloth ?? dim(r.pick(CLOTH), r.range(0.45, 0.8)), trim: look.trim ?? dim(r.pick(CLOTH), r.range(0.5, 0.9)), seed: r.seed() }, post: { pos: this.pos, face: this.face, front: this.pos }, reach: 2.6, meet: () => this.meet?.(), pose: (A, o) => self.act(A, o), pace: 0 };
+    this.guest = { id, name, note, look: { cast: look.cast ?? (child ? r.pick([0, 2]) : r.pick([0, 0, 1, 2, 3, 4, 4])), scale: child ? r.range(0.58, 0.68) : look.old ? r.range(0.9, 0.95) : r.range(0.94, 1.05), cloth: look.cloth ?? dim(r.pick(CLOTH), r.range(0.45, 0.8)), trim: look.trim ?? dim(r.pick(CLOTH), r.range(0.5, 0.9)), seed: r.seed() }, post: { pos: this.pos, face: this.face, front: this.front }, reach: 2.6, meet: () => this.meet?.(), pose: (A, o) => self.act(A, o), pace: 0 };
   }
   static of(P: Patch, id: string, note: string, seed: number, look: Look = {}) { return new Actor(P, id, properName(new Rng(hash32(seed, 0x4a3e))), note, seed, look); }
   get child() { return this.guest.look.scale < 0.8; }
@@ -31,7 +31,7 @@ export class Actor {
   go(x: number, z: number, speed = 1.35, straight = false) { this.way = straight ? [[x, z]] : this.P.path(this.x, this.z, x, z); this.pace = speed; }
   get moving() { return this.way.length > 0; }
   step(dt: number, time: number) {
-    this.now = time; this.guest.pace = this.moving ? this.pace : 0; if (!this.way.length) return;
+    this.now = time; const q = Actor.asks; this.guest.reach = !this.meet || (q && q !== this) ? 0.01 : this.main || q === this ? 2.9 : 1.7; this.front.copy(this.pos); if (this.main || q === this) this.front.addScaledVector(this.face, 1); this.guest.pace = this.moving ? this.pace : 0; if (!this.way.length) return;
     let left = this.pace * dt; while (left > 0 && this.way.length) { const [x, z] = this.way[0]!, dx = x - this.x, dz = z - this.z, l = Math.hypot(dx, dz); if (l <= left + 0.02) { this.x = x; this.z = z; left -= l; this.way.shift(); } else { this.x += (dx / l) * left; this.z += (dz / l) * left; this.look(dx, dz); left = 0; } }
     if ((this.stale -= dt) < 0) { this.stale = 0.2; this.to = this.P.high(this.x, this.z); } this.h += (this.to + this.lift - this.h) * Math.min(1, dt * 9); this.P.at(this.x, this.h, this.z, this.pos);
   }
@@ -70,7 +70,7 @@ function play(b: string, beat: number, t: number, R: Hand, L: Hand, body: (c: nu
   if (b === 'drums') { R(0.2, 0.86 + 0.3 * (up ? 1 - hit(h) : 0.6), -0.44); L(-0.24, 0.72 + 0.3 * (up ? 0.6 : 1 - hit(h)), -0.44); body(0.08 * hit(q), 0.12, 0.12 * (up ? 1 : -1)); }
   else if (b === 'harp') { const w = t * 2; R(0.22 + 0.1 * Math.cos(w), 1.04, -0.46 + 0.05 * Math.sin(w)); L(-0.24 + 0.08 * Math.sin(w * 0.8), 1.04, -0.46); body(0, 0.16); }
   else if (b === 'horn') { R(0.06, 1.4, -0.34); L(-0.06, 1.16, -0.56); body(0, -0.05 - 0.05 * Math.sin(t * 0.8)); }
-  else if (b === 'box') { const k = 0.05 * Math.sin(beat * 12.566); R(0.3 + k, 1.14, -0.34); L(-0.3 - k, 1.14, -0.34); body(0, 0.04, 0.1 * Math.sin(beat * 6.283)); }
+  else if (b === 'box') { const k = 0.05 * Math.sin(beat * 12.566); R(0.23 + k, 1.13, -0.32); L(-0.23 - k, 1.13, -0.32); body(0, 0.04, 0.1 * Math.sin(beat * 6.283)); }
   else if (b === 'strings') { R(0.1, 1.06 + 0.07 * (up ? h : 1 - h), -0.3); L(-0.3, 1.44 - 0.05 * Math.sin(t * 1.4), -0.3); body(0, 0.04, 0.05 * Math.sin(beat * 6.283)); }
   else if (b === 'thumb') { R(0.1, 0.84 + 0.02 * hit(h), -0.3); L(-0.1, 0.84 + 0.02 * hit(q), -0.3); body(0, 0.14); }
   else if (b === 'piano') { R(0.2 + 0.14 * Math.sin(t * 1.3), 0.84 + 0.05 * hit(h), -0.5); L(-0.24 + 0.1 * Math.sin(t * 0.9), 0.84 + 0.05 * hit(q), -0.5); body(3, 0.12, 0.06 * Math.sin(t)); }

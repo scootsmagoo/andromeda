@@ -491,7 +491,7 @@ export class Life {
       this.skyRoot.position.copy(f);
       this.anchors++;
     }
-    this.budget = this.frame < 90 ? 110 : 40;
+    this.budget = this.frame < 90 ? 110 : 26;
     this.hunters.length = 0;
     for (const p of this.packs) for (const h of p.herds) if (h.mood === 'chase' || h.mood === 'stalk') for (const w of h.list) if (w.seen) this.hunters.push({ h, w });
     this.foam.begin();

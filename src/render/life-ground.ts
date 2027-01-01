@@ -40,6 +40,7 @@ export interface Beastie {
   p: THREE.Vector3; d: number;
   /** Where the poses are heading, set by `steer`. */
   tGraze: number; tCrouch: number; tYaw: number; tUp: number; tHide: number;
+  /** Busy showing somebody the way: not to be held, fed or climbed on. */ led?: boolean;
   hp: number; /** Fades after a hit. */ flinch: number;
   /** Dead, and still subject to physics. */
   fall: Tumble | null;
@@ -307,7 +308,7 @@ export class Ground extends Species {
       this.turn = (this.turn + 1) % W.length;
       const { h, w } = W[this.turn]!;
       if (w.seen && Math.abs(w.x - w.sx) + Math.abs(w.z - w.sz) < w.r * 0.55) continue;
-      const r = Math.max(w.s * 0.4, 0.12, w.v * 0.16, Math.min(w.d, 1500) * 0.004), old = this.ground(w);
+      const r = Math.max(w.s * 0.4, 0.12, w.v * 0.16, Math.min(w.d, 1500) * (w.d > 90 ? 0.011 : 0.004)), old = this.ground(w);
       const x = w.x + Math.sin(w.head) * w.v * 0.12, z = w.z + Math.cos(w.head) * w.v * 0.12;
       const a = life.height(h.dirAt(x + r, z, vq)), b = life.height(h.dirAt(x - r * 0.5, z + r * 0.866, vq)), c = life.height(h.dirAt(x - r * 0.5, z - r * 0.866, vq));
       w.sx = x; w.sz = z; w.r = r;
@@ -537,20 +538,22 @@ export class Ground extends Species {
   update(dt: number, _time: number, f: THREE.Vector3) {
     dt = Math.min(dt, 0.1);
     this.feel();
-    const { spec, life, walk } = this, side = spec.g.leg === 'arch', frame = life.frame;
+    const { spec, life, walk } = this, side = spec.g.leg === 'arch', frame = life.frame, full = dt;
     let i = 0, j = 0, k = 0, id = 0, closest = 1e9;
     for (let q = 0; q < this.herds.length; q++) {
       const h = this.herds[q]!, every = h.d < 200 ? 6 : 14;
-      if ((frame + q) % every === 0) this.think(h, dt * every);
+      if ((frame + q) % every === 0) this.think(h, full * every);
       for (let n = 0; n < h.list.length + h.fallen.length; n++) {
         const w = h.list[n] ?? h.fallen[n - h.list.length]!, fall = w.fall;
         id++;
         if (!w.seen) continue;
+        // Far off and in no hurry, or behind one's back: moved one frame in four, by four frames' worth.
+        const idly = !fall && !w.rein && !w.lift && !w.tip && (w.d > 160 ? w.v < 2.5 : w.d > 70 && vq.copy(w.p).sub(f).dot(life.gaze) < 0) ? 4 : 1; dt = full * idly;
+        if (!fall && (frame + id) % (w.d < 120 ? 3 : w.d < 400 ? 8 : 16) === 0) this.steer(h, w, full * (w.d < 120 ? 3 : w.d < 400 ? 8 : 16));
+        if (idly === 1 || (frame + id) % idly === 0) {
         w.flinch *= 1 - damp(4, dt);
         if (fall) { this.topple(h, w, fall, dt); w.lift = w.tip = 0; }
         else {
-        const step = w.d < 120 ? 3 : w.d < 400 ? 8 : 16;
-        if ((frame + id) % step === 0) this.steer(h, w, dt * step);
         // Turn, then go: nobody walks sideways except those built for it.
         const go = w.want > 0.001, aim = Math.atan2(w.dx, w.dz) - (side ? (w.ph > 0.5 ? 1 : -1) * Math.PI / 2 : 0), da = go ? turnTo(w.head, aim) : 0;
         const rate = (1.5 + 1.6 * (w.v / walk) * 0.5) / Math.sqrt(0.4 + this.leg * 0.6), dh = clamp(da * 2.6, -rate, rate) * dt;
@@ -584,6 +587,7 @@ export class Ground extends Species {
         if (w.lame > 0 && !fall && w.v > 0.2) y -= w.s * 0.05 * Math.max(0, Math.sin(w.phase * TAU));
         y += w.lift;
         h.at(w.x, w.z, y - w.hide * w.s * (this.beast.top + 0.1), w.p);
+        }
         w.d = w.p.distanceTo(f);
         closest = Math.min(closest, w.d);
         const s = w.s * smoothstep(this.range, this.range * 0.88, w.d);

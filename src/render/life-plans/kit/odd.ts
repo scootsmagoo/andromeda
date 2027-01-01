@@ -46,7 +46,7 @@ export class Odd extends Ground {
   }
   get drawn() { return !!(this.close || this.wide); }
   get mesh() { return null; }
-  private keep(w: Beastie) { let q = this.of.get(w); if (!q) { const S = new Stance(); S.s = w.s; S.ph = w.ph; S.shade = w.shade; S.walk = this.pace; S.dash = this.pace * this.spec.fast; S.high = (x, z) => { const h = this.cur; if (w.d < 260 && this.life.budget > 2) return this.life.height(h.dirAt(x, z, at)); return w.h0 + w.ge * (x - w.sx) + w.gn * (z - w.sz) + w.err; }; q = { S, m: new Float32Array(this.bones * 12), frame: 0 }; this.of.set(w, q); this.kin.begin?.(S, this.genes); } return q; }
+  private keep(w: Beastie) { let q = this.of.get(w); if (!q) { const S = new Stance(); S.s = w.s; S.ph = w.ph; S.shade = w.shade; S.walk = this.pace; S.dash = this.pace * this.spec.fast; S.high = (x, z) => { const h = this.cur; if (w.d < 40 + w.s * 12 && this.life.budget > 2) return this.life.height(h.dirAt(x, z, at)); return w.h0 + w.ge * (x - w.sx) + w.gn * (z - w.sz) + w.err; }; q = { S, m: new Float32Array(this.bones * 12), frame: 0 }; this.of.set(w, q); this.kin.begin?.(S, this.genes); } return q; }
   private own = (w: Beastie) => this.keep(w).S;
   /** What one of them is doing with itself. */ stance(w: Beastie): Stance { return this.keep(w).S; }
 
@@ -57,7 +57,7 @@ export class Odd extends Ground {
   }
   protected override show(h: Herd, w: Beastie, s: number): boolean {
     const life = this.life, near = !!this.close && w.d < this.lodAt && this.nc < this.most[0], sw = near ? this.close! : this.wide; if (!sw || (!near && this.nw >= this.most[1])) return true;
-    const q = this.keep(w), S = q.S, back = w.d > 12 + w.s * 3 && A.copy(w.p).sub(life.player.p).dot(life.gaze) < -0.1 * w.d, every = back ? 7 : w.d < this.lodAt ? 1 : w.d < this.lodAt * 2.5 ? 2 : 4, line = this.lineN++; this.cur = h;
+    const q = this.keep(w), S = q.S, back = w.d > 12 + w.s * 3 && A.copy(w.p).sub(life.player.p).dot(life.gaze) < -0.1 * w.d, every = back ? 7 : w.d < this.lodAt * 0.6 ? 1 : w.d < this.lodAt * 1.6 ? 2 : w.d < this.lodAt * 3 ? 3 : 5, line = this.lineN++; this.cur = h;
     if (!q.frame || life.frame - q.frame >= every) {
       const t = life.time.value, dt = clamp(t - S.t, 0, 0.1), me = life.player.p; q.frame = life.frame; S.dt = q.frame ? dt : 0; S.t = t; const was = S.head; S.x = w.x; S.z = w.z; S.head = w.head; if (dt > 0) S.spin += (clamp((((w.head - was + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / dt, -4, 4) - S.spin) * Math.min(1, dt * 8); S.v = w.v; S.y = vp.length() - life.R;
       S.down = clamp(w.graze, 0, 1); S.low = clamp(w.crouch, 0, 1); S.hide = w.hide; S.up = w.up; S.look = w.yaw; S.flinch = w.flinch; S.limp = w.fall ? Math.min(1, S.limp + dt * 4) : Math.max(0, S.limp - dt * 2); S.dark = smoothstep(0.1, -0.08, life.mu);

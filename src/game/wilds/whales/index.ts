@@ -196,7 +196,7 @@ class Whales implements Wonder {
       case 'lost': step = this.film ? 'The oldest of them is coming up' : H.lost.near < 900 && this.told ? 'Sing to the calf' : 'Follow the cry to the lost calf, in the ice'; break;
       case 'home': step = H.lost.doing === 'net' ? 'The calf is in a net. Fly through a cable to cut it, or shoot the boats' : T.netters.length ? 'Shoot the net boats' : H.lost.doing === 'hide' ? 'The calf has stopped. Go back for it' : 'Lead the calf back to its mother'; break;
       case 'hunt': step = T.barges.some((o) => T.holding(o)) ? 'Fly through a cable to cut the whale loose, or sink the barge' : T.barges.length ? 'Sink the harpoon barges' : 'Swim with the herd'; break;
-      case 'ship': step = F.broken >= 0 ? 'Watch' : this.free ? 'Sing for all of them' : F.here ? `${F.lines ? `The matriarch is on ${F.lines === 1 ? 'a cable. Fly through it to cut it' : `${F.lines} cables. Fly through them to cut them`}, and shoot` : 'Shoot'} the winches: ${F.winches} left` : 'Swim with the herd'; break;
+      case 'ship': step = F.broken >= 0 ? 'Watch' : this.free ? 'Sing for all of them' : F.here ? `${F.lines ? `The matriarch is on ${F.lines === 1 ? 'a cable. Fly through it to cut it' : `${F.lines} cables. Fly through them to cut them`}${F.winches ? ', and shoot' : ''}` : F.winches ? 'Shoot' : 'She is coming loose'}${F.winches ? ` the winches: ${F.winches} left` : ''}` : 'Swim with the herd'; break;
       case 'after': step = this.lap ? `Ring ${this.lap.n + 1} of ${BLOOMS}, ${clock(this.lap.t)}` : `Swim with them, or fly the rings of light round the road${this.c.best('lap') !== null ? `. Best: ${clock(this.c.best('lap')!)}` : ''}`; break;
     }
     return { title, step };

@@ -51,7 +51,7 @@ export class Deep implements Wonder {
         const m = new Mold(); m.paint(P.ice ? [0.5, 0.62, 0.7] : [0.3, 0.24, 0.22]).net(12, 8, (u, v, o) => { const an = u * 6.2832, h = Math.cos(v * Math.PI), r = Math.sin(v * Math.PI) * (1 + 0.22 * Math.sin(an * 3 + h * 4) + 0.12 * Math.sin(an * 5 - h * 7)); o.set(Math.cos(an) * r, h * (1 + 0.15 * Math.sin(an * 2)), -Math.sin(an) * r); }, undefined, true);
         this.lumpM = skin(this.shared, { many: true, paint: 'col *= 0.5 + textureLod(uVol, vM * 0.4 + vLit, 0.0).r; wet = 0.3;' }); this.rocks = new Rocks(few ? 14 : 22); this.lumps = new Crowd(m, this.lumpM, this.rocks.list.length); this.solid.add(this.lumps.mesh);
       },
-      () => { this.story = new Story(this, c); this.beads.onTake = (run, full) => { c.audio.tinkle(4 + run); this.c.flight.shake = Math.max(this.c.flight.shake, 0.03); if (full) { c.audio.chime(76, 1, 2); c.say(`Hull cell ${Math.floor(this.beads.cells)} is full`, `The hull is now good to ${this.rate} km.`); } }; },
+      () => { this.story = new Story(this, c); this.beads.onTake = (run, full) => { c.audio.tinkle(4 + Math.min(run, 12)); this.c.flight.shake = Math.max(this.c.flight.shake, 0.03); if (full) { c.audio.chime(76, 1, 2); c.say(`Hull cell ${Math.floor(this.beads.cells)} is full`, `The hull is now good to ${this.rate} km.`); } }; },
     ];
   }
   private haze = { value: 1e-5 };

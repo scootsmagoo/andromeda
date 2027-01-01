@@ -25,7 +25,7 @@ export default async (page, shot, base, args) => {
       const held = new Set(), hold = (k, on) => { if (on === held.has(k)) return; on ? held.add(k) : held.delete(k); key(k, on); }; window.hold = hold; let think = 0, pressed = 0, stuck = 0; window.DEATHS = 0;
       /** Throttle that a person would use: full, until close. */
       const go = (p, near, stop) => { const d = p.distanceTo(G.flight.pos), a = want(p); hold('KeyW', d > near && a < 1.2); hold('KeyS', d < stop || (a > 1.3 && G.flight.throttle > 0.4)); return [d, a]; };
-      const shoot = (o) => { const d = o.pos.distanceTo(G.flight.pos), p = o.pos.clone().addScaledVector(o.vel ?? new V(), d / 2400); const [, a] = go(p, 900, 450); hold('Mouse0', a < 0.14 && d < 2600); };
+      let on = null, was = 0, since = 0; const shoot = (o) => { if (o.id !== on || o.hull < was) { on = o.id; was = o.hull; since = G.time; } else if (G.time - since > 10 && (G.time - since) % 16 > 10) { hold('Mouse0', false); return void go(WC.at.clone().add(W.hollow?.at ?? new V()).add(new V(Math.sin(G.time / 16) * 500, Math.cos(G.time / 11) * 500, Math.cos(G.time / 16) * 500)), 10, 0); } const d = o.pos.distanceTo(G.flight.pos), p = o.pos.clone().addScaledVector(o.vel ?? new V(), d / 2400); const [, a] = go(p, 900, 450); hold('Mouse0', a < 0.14 && d < 2600); };
       const press = (k, every = 1.2) => { if (G.time - pressed < every) return; pressed = G.time; key(k, true); setTimeout(() => 0); think = k; };
       window.go_ = go; window.shoot_ = shoot; window.press_ = press;
       window.frame = (id) => { if (think) { key(think, false); think = 0; } watch(); if (G.mode === 'dead') { DEATHS++; hold('Mouse0', false); return; }

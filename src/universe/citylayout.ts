@@ -156,7 +156,7 @@ export class CityLayout {
   }, (face, cx, cy) => this.sketch(face, cx, cy, this.centre(face, cx, cy, [0, 0, 0])));
   /** The town, or the district of a city world, that a block belongs to: what it is for, its quarters and public buildings. */
   scheme(o: { face: number; cx: number; cy: number; site: CitySite | null }): Scheme { return this.zoning.scheme(o.face, o.cx, o.cy, o.site); }
-  private claimed(face: number, cx: number, cy: number, s: { kind: BlockKind; site: CitySite | null }): Zone | null { return s.kind === 'built' ? this.zoning.zone(face, cx, cy, s.site) : null; }
+  private claimed(face: number, cx: number, cy: number, s: { kind: BlockKind; site: CitySite | null }): Zone | null { return s.kind === 'built' || (this.world && s.kind === 'landmark' && plotOn(this, face, cx, cy)) ? this.zoning.zone(face, cx, cy, s.site) : null; }
 
   private looks = new Map<number, CityLook>();
   private folks = new Map<number, CityLook>();

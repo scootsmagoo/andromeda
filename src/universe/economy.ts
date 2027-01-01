@@ -48,7 +48,7 @@ const title = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 export type HomeKind = Extract<SteadKind, 'village' | 'outland' | 'harbour' | 'moonbase'> | 'city';
 /** Anywhere with a market: a stead off the roll with somebody at home, or a city. */
-export interface Home { id: string; name: string; kind: HomeKind; dir: { x: number; y: number; z: number }; seed: number; people: PeopleId | null; tier: 1 | 2 | 3; purpose?: Purpose | null }
+export interface Home { id: string; name: string; kind: HomeKind; dir: { x: number; y: number; z: number }; seed: number; people: PeopleId | null; tier: 1 | 2 | 3; purpose?: Purpose | null; /** Metres to its edge. */ radius?: number; /** Where the track leaves it, if that is one place whichever way one is going. */ gate?: { x: number; y: number; z: number } }
 export const isHome = (k: string): k is HomeKind => k === 'city' || HOMES.has(k as SteadKind);
 
 const LIVINGS = (h: Home, d: PlanetDef): readonly (readonly [Work, number])[] => {
@@ -167,7 +167,7 @@ export class Economy {
     this.made = live.map((l, i) => { const o = new Set<string>(); for (const w of l) for (const q of of(w)) if (this.ware[q.id]) o.add(q.id); if (!o.size) o.add(list[hash32(homes[i]!.seed, 3) % Math.max(1, list.length)]?.id ?? ''); return o; });
     // What a place goes without: taste, how far off the nearest maker is, and what its own work uses up.
     this.need = homes.map((h, i) => { const q = new Rng(hash32(h.seed, 0xec2)), mine = this.made[i]!, out: Record<string, number> = {}; for (const w of list) { const t = q.range(-1, 1); if (mine.has(w.id)) { out[w.id] = -0.44 - 0.08 * t; continue; } let far = 1e9; for (let j = 0; j < n; j++) if (this.made[j]!.has(w.id)) far = Math.min(far, this.metres(h, homes[j]!)); out[w.id] = clamp(0.16 + 0.2 * t + 0.2 * smoothstep(8e3, 120e3, far) + (h.kind === 'moonbase' && (w.cls === 'food' || w.cls === 'fine') ? 0.14 : 0) + (h.kind === 'harbour' && (w.cls === 'stuff' || w.id === 'nets') ? 0.1 : 0) + (h.kind === 'city' && (w.cls === 'food' || w.cls === 'fine') ? 0.1 : 0) - (h.kind === 'city' ? 0.06 : 0), -0.1, 0.62); } return out; });
-    const s = hash32(def.seed, 0x21fa1), rr = new Rng(s); this.rival = { name: `${properName(rr)} ${properName(rr)}`, title: rr.pick(['Buys low. Says so', 'In salt, wool and other people’s misfortunes', 'Trader, and the daughter of traders', 'Has been doing this for forty years', 'Owns the other half of everything']), seed: s, people: rr.pick(PEOPLE_IDS), manner: rr.pick(['grand', 'merry', 'pious', 'bored', 'sharp'] as const) };
+    const s = hash32(def.seed, 0x21fa1), rr = new Rng(s); this.rival = { name: `${properName(rr)} ${properName(rr)}`, title: rr.pick(['Buys low. Says so', 'In salt, wool and other people’s misfortunes', 'Trader, from a long line of them', 'Has been doing this for forty years', 'Owns the other half of everything']), seed: s, people: rr.pick(PEOPLE_IDS), manner: rr.pick(['grand', 'merry', 'pious', 'bored', 'sharp'] as const) };
     this.guild = `The Carriers of ${c.home}`;
   }
   home(id: string): Home | null { const i = this.at.get(id); return i === undefined ? null : this.homes[i]!; }
@@ -178,7 +178,7 @@ export class Economy {
   makes(h: Home): Ware[] { const s = this.made[this.i(h)]!; return this.wares.filter((w) => s.has(w.id)); }
   works(h: Home): Work[] { return [...this.living[this.i(h)]!]; }
   /** What it goes without even in a good year, the worst of it first. */
-  lacks(h: Home): Ware[] { const q = this.need[this.i(h)]!; return this.wares.filter((w) => q[w.id]! > 0.2).sort((a, b) => q[b.id]! - q[a.id]!).slice(0, 4); }
+  lacks(h: Home): Ware[] { const q = this.need[this.i(h)]!; const l = this.wares.filter((w) => q[w.id]! > -0.2).sort((a, b) => q[b.id]! - q[a.id]!); return l.filter((w, i) => i < 2 || (i < 4 && q[w.id]! > 0.2)); }
 
   // ---- What is going on
 
@@ -189,14 +189,14 @@ export class Economy {
     // One place on every world is in real trouble, nearly always.
     for (const e of [Math.floor(t / TROUBLE)]) {
       const x = t / TROUBLE - e, h = H[hash32(S, 0xc4, e) % H.length]!, have = CRISES.filter((q) => this.wares.some((w) => w.cls === q.cls)), q = have[hash32(S, 0xc5, e) % Math.max(1, have.length)]; if (!q) break;
-      const id = `c${e}`, want = 8 + 5 * h.tier + (h.kind === 'city' ? 20 : 0), left = clamp(1 - (L.relief[id] ?? 0) / want, 0, 1), k = 0.8 * swell(x, 0.05, 0.93) * left; if (k > 0.01) out.push({ id, home: h, kind: 'crisis', cls: [q.cls], k, why: `They are desperate for ${q.need}`, text: q.say(h), from: e * TROUBLE, to: (e + 1) * TROUBLE, want, need: q.need });
+      const id = `c${e}`, want = 8 + 5 * h.tier + (h.kind === 'city' ? 20 : 0), left = clamp(1 - (L.relief[id] ?? 0) / want, 0, 1), k = 0.8 * swell(x, 0.1, 0.9) * left; if (k > 0.01) out.push({ id, home: h, kind: 'crisis', cls: [q.cls], k, why: `They are desperate for ${q.need}`, text: q.say(h), from: e * TROUBLE, to: (e + 1) * TROUBLE, want, need: q.need });
     }
     for (const h of H) {
       const at = t + (hash32(h.seed, 0x0ff) % SPELL), e = Math.floor(at / SPELL), x = at / SPELL - e, r = new Rng(hash32(h.seed, 0x57e11, e)), from = t - x * SPELL, to = from + SPELL, id = `${h.id}.${e}`; if (!r.chance(0.34)) continue;
       if (r.chance(0.42)) { const w = r.pick(this.makes(h)), q = r.pick(PLENTY); out.push({ id, home: h, kind: 'plenty', ware: w.id, k: q.k * swell(x), why: q.why, text: q.say(h, w), from, to }); } else { const q = r.pick(SHORT); out.push({ id, home: h, kind: 'short', cls: q.cls, k: q.k * swell(x), why: q.why, text: q.say(h), from, to }); }
     }
     { const e = Math.floor(t / SPAN), x = t / SPAN - e, r = new Rng(hash32(S, 0xab0, e)); if (r.chance(0.7)) { const q = r.pick(ABROAD); out.push({ id: `w${e}`, home: null, kind: 'world', cls: q.cls, k: q.k * swell(x), why: q.why, text: q.text, from: e * SPAN, to: (e + 1) * SPAN }); } }
-    const f = feastIn(this.culture, now.day), F = this.culture.feast; if (f < 1.4) out.push({ id: 'feast', home: null, kind: 'feast', cls: ['drink', 'food', 'fine'], k: 0.22 * (f <= 0 ? 1 : 1 - f / 1.4), why: f <= 0 ? `${F.name} is today` : `${F.name} is coming`, text: f <= 0 ? `It is ${F.name}. ${F.what}` : `${F.name} is nearly here. Everybody wants something to drink and something to show.`, from: t, to: t });
+    const f = feastIn(this.culture, now.day), F = this.culture.feast; if (f < 1.4) out.push({ id: 'feast', home: null, kind: 'feast', cls: ['drink', 'food', 'fine'], k: 0.22 * (f <= 0 ? 1 - smoothstep(0.55, 0.98, now.day - Math.floor(now.day)) : 1 - f / 1.4), why: f <= 0 ? `${F.name} is today` : `${F.name} is coming`, text: f <= 0 ? `It is ${F.name}. ${F.what}` : `${F.name} is nearly here. Everybody wants something to drink and something to show.`, from: t, to: t });
     if (now.war) out.push({ id: 'war', home: null, kind: 'war', cls: ['fuel', 'cure', 'stuff'], k: 0.24, why: 'There is a war on', text: 'There is fighting in this system. Fuel, metal and medicine are dear, and everybody is counting tins.', from: t, to: t });
     this.told = { key, list: out }; return out;
   }
@@ -218,7 +218,7 @@ export class Economy {
     out.push({ k: 0.05 * Math.sin(now.clock / 310 + (hash32(h.seed, hash32(this.def.seed, w.base)) % 628) / 100), why: '' });
     const c = L.corner[w.id]; if (c !== undefined) out.push({ k: 0.42 * smoothstep(0, 240, now.clock - c), why: 'Somebody has bought it all up' });
     if (L.under && L.under[0] === h.id && L.under[1] === w.id && now.clock < L.under[2]) out.push({ k: -0.2, why: `${this.rival.name} is underselling it` });
-    return out.sort((a, b) => Math.abs(b.k) - Math.abs(a.k));
+    return out.sort((a, b) => +!a.why - +!b.why || Math.abs(b.k) - Math.abs(a.k));
   }
   /** What the player has done to it, in units: more if they sold, less if they bought. */
   glut(h: Home, id: string, now: Now, L: Ledger) { return faded(L.glut[`${h.id}/${id}`], now.clock); }
@@ -234,8 +234,8 @@ export class Economy {
   /** How many they have to sell. */
   stock(h: Home, w: Ware, now: Now, L: Ledger): number {
     const i = this.i(h), made = this.made[i]!.has(w.id), need = this.need[i]![w.id] ?? 0, r = hash32(h.seed, hash32(w.base, Math.floor(now.clock / SPELL))) % 7; if (L.corner[w.id] !== undefined && !made) return 0;
-    const bad = this.turns(now, L).some((t) => t.kind === 'crisis' && t.home === h && this.fits(t, h, w)); if (bad) return Math.max(0, Math.floor(Math.min(3, this.glut(h, w.id, now, L))));
-    const own = made ? 14 + 8 * h.tier + r + (h.kind === 'city' ? 26 : 0) : need > 0.38 ? 0 : need > 0.2 ? r % 3 : 2 + h.tier * 2 + (r % 4) + (h.kind === 'city' ? 8 : 0); return Math.max(0, Math.floor(own + Math.min(24, this.glut(h, w.id, now, L))));
+    const bad = this.turns(now, L).some((t) => t.kind === 'crisis' && t.home === h && this.fits(t, h, w)); if (bad) return 0;
+    const own = made ? 14 + 8 * h.tier + r + (h.kind === 'city' ? 26 : 0) : need > 0.38 ? 0 : need > 0.2 ? r % 3 : 2 + h.tier * 2 + (r % 4) + (h.kind === 'city' ? 8 : 0); const g = this.glut(h, w.id, now, L); /* What a place had to send for has gone into cupboards and is not for sale again. */ return Math.max(0, Math.floor(own + (made ? Math.min(24, g) : Math.min(0, g))));
   }
   /** Writes down that the player sold `n` of something here, or bought it if that is less than nothing. */
   move(h: Home, id: string, n: number, now: Now, L: Ledger) { L.glut[`${h.id}/${id}`] = [Math.round((this.glut(h, id, now, L) + n) * 100) / 100, Math.round(now.clock)]; for (const k in L.glut) if (Math.abs(faded(L.glut[k], now.clock)) < 0.4) delete L.glut[k]; }

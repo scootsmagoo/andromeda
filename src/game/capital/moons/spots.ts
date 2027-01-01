@@ -24,8 +24,8 @@ export class Hang {
   private lay() { this.at.forEach((p, i) => this.marks[i]!.pos.copy(p).applyQuaternion(this.quat).add(this.body.pos)); }
   /** True while they go round with the planet. */ with = true;
   step(here: V3, dt: number) {
-    const R = this.body.def.radius, near = here.distanceTo(this.body.pos) < R * 1.7, jumped = this.was.distanceTo(here) > 15e4 + dt * 4e5; this.was.copy(here); this.with = near; if (!near) return;
-    const off = this.quat.angleTo(this.body.quat); if (jumped || off < 0.02) this.quat.copy(this.body.quat); else this.quat.rotateTowards(q0.copy(this.body.quat), dt * (0.012 + off * 0.12)); this.lay();
+    const R = this.body.def.radius, far = here.distanceTo(this.body.pos), near = far < R * 1.7, jumped = this.was.distanceTo(here) > 15e4 + dt * 4e5; this.was.copy(here); this.with = near; if (!near) return;
+    const off = this.quat.angleTo(this.body.quat); if (jumped || off < 0.02 || far < R * 1.04) this.quat.copy(this.body.quat); else this.quat.rotateTowards(q0.copy(this.body.quat), dt * (0.012 + off * 0.12)); this.lay();
   }
   /** From the planet's axes, as they hang now, to system space. */
   out(p: V3, to: V3) { return to.copy(p).applyQuaternion(this.quat).add(this.body.pos); }

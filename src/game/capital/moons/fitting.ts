@@ -29,7 +29,7 @@ export class Fitting extends MoonThing {
     super(triad, id, c); const foe = (k: string, name: string, kind: string, hull: number, radius: number, p: V3): Foe => ({ id: `wild:fit-${k}`, name, kind, pos: this.look.globe(p), vel: V(), radius, side: DOMINION, hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true }), put = (o: Foe, p: V3) => { this.seat.set(o, p); return o; };
     this.motors = MOTORS.map((w, i) => put(foe(`motor${i}`, 'Tilt motor', 'Holds the slats shut', 150, 330, ring(w, FLOOR + 480)), ring(w, FLOOR + 480)));
     this.guns = MOTORS.flatMap((w, i) => [-0.27, -0.13].map((k, j) => { const p = ring(w + k, FLOOR + 260, (j ? 1 : -1) * 520); return put(foe(`gun${i}${j}`, 'Trench gun', 'Gun', 46, 130, p), p); })); this.gunT = this.guns.map((_, i) => 1 + (i % 3) * 0.5);
-    this.clasps = CLASPS.map((p, i) => put(foe(`clasp${i}`, 'Core clasp', 'Keeps the core shut', 210, 620, p), p)); this.eye = put(foe('eye', 'The core', 'Open', 420, 1500, EYE), EYE);
+    this.clasps = CLASPS.map((p, i) => put(foe(`clasp${i}`, 'Core clasp', 'Keeps the core shut', 340, 620, p), p)); this.eye = put(foe('eye', 'The core', 'Open', 420, 1500, EYE), EYE);
     if (this.state_ === GONE) this.stage = 'end';
   }
   private seat = new Map<Foe, V3>();

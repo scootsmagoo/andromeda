@@ -5,6 +5,7 @@ import { ACT, Crowd, type Walkers } from '../../../render/crowd';
 import { LAMPS } from '../../../render/lit';
 import { halos, makeAir, officeMat, sees, still, type Lamp, type Works } from '../../../render/strange/office-kit';
 import { mark } from '../../../render/strutt';
+import { KNOWN } from '../../../universe/faces';
 import type { Act, Sight } from '../../field';
 import { Ground, type Block } from '../../strange/office/ground';
 import { ding, drawer, hush, pipe, ping, puff, roar, rustle, stamp, thud, type Hum } from '../../strange/office/sound';
@@ -54,7 +55,7 @@ function strip(s: Stage, x: number, y: number, z: number, l: number, turn = 0, k
 function dock(s: Stage) {
   room(s, 0, -10, 28, 30, 9, [[1, 0, 3.4]]); for (const x of [-7, 7]) for (const z of [-2, -11, -20]) strip(s, x, 8.7, z, 4);
   // The way back to the ship, and the lifts that are not for you.
-  s.dye('brass', BRASS).box(0, 0, 4.6, 4.4, 4.2, 0.2); s.dye('lamp', [0.5, 0.75, 0.95]).box(0, 0.2, 4.45, 3.6, 3.6, 0.1); s.glow(0, 2, 3, 10, [5, 8, 11], true);
+  s.dye('brass', BRASS).box(0, 0, 4.6, 4.4, 4.2, 0.2); s.dye('lamp', [0.5, 0.75, 0.95]).box(0, 0.2, 4.45, 3.6, 3.6, 0.1); s.glow(0, 2, 3, 10, [3, 5, 7], true); s.ground.box(0, 0, 4.7, 5, 4.4, 0.9);
   for (const x of [-9, 9]) { s.dye('wood', DARK).solid(x, 0, 2.2, 6, 5, 3.6); s.dye('brass', BRASS).box(x, 4.9, 0.36, 6.2, 0.2, 0.2); s.dye('cloth', RED).box(x, 0.3, 0.34, 4.6, 4.3, 0.08); for (let i = -2; i <= 2; i++) s.dye('brass', BRASS).box(x + i, 0.3, 0.27, 0.05, 4.3, 0.05); }
   for (let i = 0; i < 9; i++) { const r = new Rng(0x71 + i), z = -4 - (i % 5) * 3, x = i < 5 ? 12 : 9.9, h = r.range(0.9, 2.1); if (x < 11 && z < -14) continue; s.dye('wood', [0.17, 0.1, 0.055]).solid(x, 0, z, 1.7, h, 1.7); s.dye('brass', BRASS).box(x, h * 0.5, z, 1.76, 0.1, 1.76); }
   // Coats, all grey, all on the same kind of hook.
@@ -116,7 +117,7 @@ function bath(s: Stage) {
 
 /** Aboard Level Best: a dock, a great round hall with a pendulum over a window in the floor, and the three rooms that keep it true. */
 export class Deck extends RealmBase {
-  readonly door = { pos: V(0, 0, 2.6), face: V(0, 0, -1), reach: 2.4, label: 'Go back to your ship' }; override gravity = 9.2; override sun = { dir: V(0.35, 0.9, 0.25).normalize(), color: new THREE.Color(0.12, 0.09, 0.07) };
+  readonly door = { pos: V(0, 0, 1.4), face: V(0, 0, -1), reach: 2.4, label: 'Go back to your ship' }; override gravity = 9.2; override sun = { dir: V(0.35, 0.9, 0.25).normalize(), color: new THREE.Color(0.12, 0.09, 0.07) };
   readonly ground = new Ground(); private lamps: Lamp[] = []; private air = makeAir(); private live: THREE.MeshStandardMaterial; private fixed: THREE.MeshStandardMaterial; private sky: Heaven; private job: Generator<void> | null; private glowK = { value: 1 };
   private folk: Body[] = []; private crowd: Crowd | null = null; private w: Walkers | null = null; private talking: Who | null = null; private bob!: THREE.Object3D; private line!: THREE.Object3D; private wheels: THREE.Object3D[] = []; private turnTo = [0, 0, 0]; private gate!: Block; private hum: Hum | null = null; private time = 0; private due: { t: number; fn: () => void }[] = [];
   private coat = false; private let_ = false; private slips: 'none' | 'got' | 'signed' | 'given' = 'none'; private leans = false; private valves: number[] = []; private told = new Set<string>(); private how: 'gun' | 'level' | 'bath' | null = null; private slant = 0; private ending = 0; private swing = V(); private hitT = 0; private wickT = 0; private wickA = 2; private askedT = 0; private final: 1 | 3 | null = null;
@@ -153,11 +154,11 @@ export class Deck extends RealmBase {
     g.fillStyle = '#c8bda6'; g.fillRect(m, H * 0.85, W - 2 * m, H * 0.025); for (let i = 0; i < 15; i++) g.fillRect(m + ((i + 0.3) / 15) * (W - 2 * m), H * 0.875, W * 0.03, H * 0.1); g.fillRect(m, H * 0.93, W - 2 * m, H * 0.03); g.strokeStyle = '#6d4c1a'; g.lineWidth = W * 0.012; g.strokeRect(m, m, W - 2 * m, H - 2 * m);
   }
   private people() {
-    const add = (b: Body) => this.folk.push(b), g = GREY, r: Rgb = RED, leather: Rgb = [0.24, 0.13, 0.06]; add({ who: 'stock', at: V(DESK.x + 1.2, 0, DESK.z + 1.9), turn: Math.atan2(-DESK.x, MID - DESK.z), cast: 6, cloth: [0.05, 0.048, 0.055], trim: [0.6, 0.42, 0.15] }); add({ who: 'tibb', at: V(2.1, 0, -23.4), turn: 0, cast: 3, cloth: g, trim: r, hat: 1 }); add({ who: 'wick', at: V(0, 0, MID + 22), turn: 0, cast: 4, cloth: g, trim: r, hat: 1, walk: 1.1 });
-    add({ who: 'hob', at: V(GUN.x + 5.4, 0, GUN.z + 2.6), turn: 1.4, cast: 3, cloth: leather, trim: [0.5, 0.45, 0.35] }); add({ who: 'fenn', at: V(GUN.x + 8.2, 0, GUN.z + 6.6), turn: 2.2, cast: 1, cloth: leather, trim: [0.3, 0.3, 0.3] }); add({ who: 'marg', at: V(GUN.x + 5.2, 0, GUN.z - 4.4), turn: 0.9, cast: 4, cloth: leather, trim: [0.5, 0.1, 0.08] }); add({ who: 'dab', at: V(-7.6, 0, BATH.z + 8.4), turn: 1, cast: 1, cloth: [0.08, 0.18, 0.24], trim: [0.5, 0.45, 0.2] }); add({ who: 'pell', at: V(-5.4, 0, -4.6), turn: 1.9, cast: 0, cloth: [0.2, 0.16, 0.08], trim: r, hat: 1 });
+    const add = (b: Body) => this.folk.push(b), g = GREY, r: Rgb = RED, leather: Rgb = [0.24, 0.13, 0.06]; add({ who: 'stock', at: V(DESK.x + 1.2, 0, DESK.z + 1.9), turn: Math.atan2(-DESK.x, MID - DESK.z), cast: 0, cloth: [0.05, 0.048, 0.055], trim: [0.6, 0.42, 0.15] }); add({ who: 'tibb', at: V(2.1, 0, -23.4), turn: 0, cast: 3, cloth: g, trim: r, hat: 1 }); add({ who: 'wick', at: V(0, 0, MID + 22), turn: 0, cast: 4, cloth: g, trim: r, hat: 1, walk: 1.1 });
+    add({ who: 'hob', at: V(GUN.x + 5.4, 0, GUN.z + 2.6), turn: 1.4, cast: 1, cloth: leather, trim: [0.5, 0.45, 0.35] }); add({ who: 'fenn', at: V(GUN.x + 8.2, 0, GUN.z + 6.6), turn: 2.2, cast: 1, cloth: leather, trim: [0.3, 0.3, 0.3] }); add({ who: 'marg', at: V(GUN.x + 5.2, 0, GUN.z - 4.4), turn: 0.9, cast: 1, cloth: leather, trim: [0.5, 0.1, 0.08] }); add({ who: 'dab', at: V(-7.6, 0, BATH.z + 8.4), turn: 1, cast: 1, cloth: [0.08, 0.18, 0.24], trim: [0.5, 0.45, 0.2] }); add({ who: 'pell', at: V(-5.4, 0, -4.6), turn: 1.9, cast: 0, cloth: [0.2, 0.16, 0.08], trim: r, hat: 1 });
     const rng = new Rng(0x1e7e1); for (let i = 0; i < 6; i++) { const w = [0.75, 1.05, 2.3, 3.75, 4.05, 5.5][i]!, x = Math.sin(w) * 25.5, z = MID + Math.cos(w) * 25.5; if (Math.hypot(x - DESK.x, z - DESK.z) < 7 || Math.hypot(x - FRAME.x, z - FRAME.z) < 7) continue; add({ at: V(x, 0, z), turn: w + Math.PI, cast: rng.pick([0, 4, 6]), cloth: g, trim: [0.1, 0.1, 0.1] }); }
     const m = this.folk.length; this.crowd = new Crowd(this.world, this.world.self, this.group, m, 20, 30); this.crowd.ambient?.setRGB(0.34, 0.29, 0.26); const w = this.w = { count: m, pos: new Float32Array(m * 3), dir: new Float32Array(m * 3), up: new Float32Array(m * 3), speed: new Float32Array(m), seed: new Uint32Array(m), scale: new Float32Array(m).fill(1), uniform: new Float32Array(m * 3), trim: new Float32Array(m * 3), cast: new Uint8Array(m), hat: new Uint8Array(m), act: new Float32Array(m * ACT), tumble: new Float32Array(m * 5), gaze: new Float32Array(m * 2) } as Walkers;
-    this.folk.forEach((b, i) => { w.up.set([0, 1, 0], i * 3); w.dir.set([Math.sin(b.turn), 0, Math.cos(b.turn)], i * 3); w.seed[i] = hash32(0x1e7, i); w.cast![i] = b.cast; w.hat![i] = b.hat ?? 0; w.uniform!.set(b.cloth, i * 3); w.trim!.set(b.trim, i * 3); });
+    this.folk.forEach((b, i) => { const seed = hash32(0x1e7, i); if (b.who) KNOWN.set(seed, { sex: ['stock', 'marg', 'fenn'].includes(b.who) ? 'female' : 'male', old: b.who === 'stock' || b.who === 'hob' }); w.up.set([0, 1, 0], i * 3); w.dir.set([Math.sin(b.turn), 0, Math.cos(b.turn)], i * 3); w.seed[i] = seed; w.cast![i] = b.cast; w.hat![i] = b.hat ?? 0; w.uniform!.set(b.cloth, i * 3); w.trim!.set(b.trim, i * 3); });
   }
   private body(w: Who) { return this.folk.find((b) => b.who === w)!; }
   /** Whether she is watching the bob rather than the tray: she does, whenever it swings away from her. */

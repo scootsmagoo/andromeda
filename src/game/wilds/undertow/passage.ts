@@ -119,7 +119,7 @@ export class Passage {
   private goBack() {
     const c = this.c, A = armOf(this.star), body = c.world.planets.find((b) => b.def.id === c.spot.planet) ?? c.world.planets[0]!, out = d1.copy(body.pos).sub(c.at).normalize(), sun = d2.copy(c.at).negate().normalize(); d3.copy(out).cross(sun); if (d3.lengthSq() < 1e-4) d3.set(0, 1, 0); d3.normalize();
     // A little to one side of the nearest world, so that it hangs beside the way out.
-    out.applyAxisAngle(d3, -0.24); this.hang(d4.copy(out).negate(), d3); this.tube.load(A); this.ride.begin(A, -1, null, null, 1700); const f = c.flight; f.pos.copy(this.ride.pos); f.quat.copy(this.ride.ship); f.vel.copy(this.ride.vel); f.mode = 'fly'; f.target = null; f.free = true; f.throttle = Math.max(f.throttle, 0.6); this.where = 'back'; this.begun(); for (const m of this.mouths) m.group.visible = false; this.skin.held = false; this.sound.splash(0.6); this.last.copy(f.pos); this.to = null; this.once('hi', 'first2');
+    out.applyAxisAngle(d3, -0.24); this.hang(d4.copy(out).negate(), d3); this.tube.load(A); this.ride.begin(A, -1, null, null, 1700); const f = c.flight; f.pos.copy(this.ride.pos); f.quat.copy(this.ride.ship); f.vel.copy(this.ride.vel); f.mode = 'fly'; f.target = null; f.free = true; f.throttle = Math.max(f.throttle, 0.6); this.where = 'back'; this.begun(); for (const m of this.mouths) m.group.visible = false; this.skin.held = false; this.sound.splash(0.6); this.last.copy(f.pos); this.to = null; this.once('hi', c.has('back') ? 'out' : 'first2'); c.done('back');
   }
   /** Out into the sky again. */
   private leave(f: Flight) {
@@ -185,6 +185,8 @@ export class Passage {
   private tell(S: string) {
     const r = this.ride, F = r.arm.fork, before = r.dir > 0 ? r.s > F.a - 5200 && r.s < F.a : r.s < F.b + 5200 && r.s > F.b, after = r.dir > 0 ? r.s > F.b : r.s < F.a;
     if (before) { if (!this.said.has('fork')) { this.said.add('fork'); if (this.stiff) this.voice.all('fork', true); else this.voice.one(this.open ? 'forkAgain' : 'forkDone'); } } else if (after && this.stiff && this.said.has('fork')) this.once('missed', 'missed');
+    // Somewhere quiet, one more piece of what happened. Not to anybody who is still finding out what the place is.
+    if (this.armT > 9 && this.c.has('hollow') && !this.voice.busy && !this.said.has('tale') && S !== 'hall' && (r.dir > 0 ? r.s < F.a - 12e3 || r.s > F.b : r.s > F.b + 12e3 || r.s < F.a)) { this.said.add('tale'); let n = 1; while (n < 9 && this.c.has(`tale${n}`)) n++; if (n > 8) this.voice.one('tales'); else if (n < 4 || this.open) { this.c.done(`tale${n}`); this.voice.all(`tale${n}` as Cue); } }
     if (S === 'hall') { const big = this.far0.find((t) => t.kind === 'sea' || t.kind === 'hulk'); if (this.armT > 4) this.once('hall', big && !this.c.has(`saw-${big.kind}`) ? (this.c.done(`saw-${big.kind}`), big.kind as Cue) : 'hall'); }
     if ((this.hushT -= 1) > 0) return; this.hushT = 12; for (const t of this.far0) { const z = r.ahead(t); if (z < 1800 && z > 300 && t.kind in TELL && !this.said.has(t.kind)) { this.said.add(t.kind); this.voice.one(t.kind as Cue, 200); } }
   }
@@ -196,16 +198,19 @@ export class Passage {
     // The eye looks a little further down the river than the ship does. Not from the seat: there it is the ship that turns the head.
     if (pos.distanceToSquared(r.pos) > 200 && r.s > 300) { r.gaze(1000, d1); d2.copy(d1).sub(pos).normalize(); d3.set(0, 1, 0).applyQuaternion(quat); lookQuat(d2, d3, q1); quat.slerp(q1, 0.8 * smoothstep(300, 2500, r.s + (r.dir > 0 ? 0 : 1500))); } return 64 + 26 * this.slowT;
   }
+  /** Whether the dam is in the way of it. */
+  private behind(p: THREE.Vector3) { const f = this.c.flight.pos, l = d1.copy(p).sub(f).length(); return this.meet.wall(f, d1.divideScalar(l || 1), l - 60) < l - 60; }
   goal() {
     const r = this.ride; if (this.where === 'in' || this.where === 'back') {
       const F = r.arm.fork, near = r.dir > 0 ? r.s < F.b : r.s > F.a; return { title: this.where === 'in' ? 'The Undertow' : `On the way to ${this.star.name}`, step: this.stiff && near ? 'Take the slow side of the fork and fly through the sluice wheel' : 'Stay in the bright water to go faster. Pick up the lights' };
     }
-    if (this.where !== 'hollow') return null; const M = this.meet; if (M.state === 'strain') return { title: 'Break the dam', step: `Shoot the hot pins. ${M.left} left` }; if (M.state === 'crack' || M.state === 'bang') return { title: 'Break the dam', step: 'Fly into the crack at full speed' };
+    if (this.where !== 'hollow') return null; const M = this.meet; if (M.state === 'strain') return { title: 'Break the dam', step: `Shoot the hot pins. ${M.left} left${M.pins.some((p) => p.hull > 0 && !this.behind(p.pos)) ? '' : ', round the other side of the dam'}` }; if (M.state === 'crack' || M.state === 'bang') return { title: 'Break the dam', step: 'Fly into the crack at full speed' };
     return M.state === 'open' ? { title: 'The Meeting', step: 'Every door is open. Fly into the one you want' } : { title: 'The Meeting', step: this.wheels ? 'One sluice wheel turned. Fly through the lit door and find another' : 'Fly through the lit door. Turn two sluice wheels to weaken the dam' };
   }
   sights(): { key: string; pos: THREE.Vector3; label: string; sub?: string; css?: string; edge?: boolean }[] {
     const r = this.ride, out: ReturnType<Passage['sights']> = []; if (this.where === 'hollow') {
       const M = this.meet; if (M.busy) return out; for (const [i, d] of M.doors.entries()) if (d.lit > 0.5) out.push({ key: `wu-door${i}`, pos: d.at, label: d.home ? `Back to ${d.star.name}` : d.star.name, sub: d.home ? 'The way you came in' : `${d.ly.toFixed(1)} light years. ${starDescription(d.star.kind)}`, css: d.home ? '#9fb4c8' : '#7fe0ff', edge: true }); else if (!d.home && this.c.flight.pos.distanceTo(d.at) < 2600) out.push({ key: `wu-door${i}`, pos: d.at, label: `Door to ${d.star.name}`, sub: 'Shut until the dam is gone', css: '#8a93a0' });
+      if (M.state === 'strain') M.pins.forEach((p, i) => { if (p.hull > 0) { const b = this.behind(p.pos); out.push({ key: `wu-pin${i}`, pos: p.pos, label: 'Hot pin', sub: b ? 'Behind the dam. Fly round to it' : 'Shoot it', css: b ? '#c98a5a' : '#ffb347', edge: true }); } });
       if (M.state === 'open') out.push({ key: 'wu-house', pos: M.house, label: 'Tamsin’s house', sub: 'Dobbin is holding it still', css: '#ffd08a', edge: true }); if (M.state === 'crack') out.push({ key: 'wu-crack', pos: M.at, label: 'The crack', sub: 'Fly in, flat out', css: '#ffb347', edge: true }); return out;
     }
     if (this.where !== 'in' && this.where !== 'back') return out; const F = r.arm.fork, d = r.dir, s = d > 0 ? r.s - F.a : F.b - r.s; if (s > -4500 && s < 2600) for (const alt of [false, true]) { const quick = alt === F.quick; r.place(alt, d > 0 ? F.a + 4300 : F.b - 4300, 0, 0, alt ? s2 : s1); out.push({ key: `wu-way${alt ? 1 : 0}`, pos: alt ? s2 : s1, label: quick ? 'Quick water' : 'Slow water', sub: quick ? 'Narrow and rough' : this.stiff ? 'The sluice wheel is this way' : 'Wide and calm', css: quick ? '#ff9f6a' : '#8fe3ff', edge: true }); }

@@ -23,6 +23,8 @@ class Undertow implements Wonder {
   get ready() { return this.pass.ready; }
   get shut() { return this.pass.inside; }
   get calm() { return true; }
+  get engaged() { return this.pass.inside; }
+  get beside() { return this.pass.inside; }
   get sub() { return this.pass.inside ? 'In the river' : 'A way to another star'; }
   update(dt: number, c: WildCtx) {
     const P = this.pass, inside = P.inside; P.update(dt); const deep = P.inside && (P.where === 'hollow' || P.where === 'over' || P.where === 'between' || P.ride.s > 5000); this.mouth.group.visible = !deep; this.mouth.hole = !P.inside; if (deep || !P.ready) return;

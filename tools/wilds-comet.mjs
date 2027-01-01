@@ -1,4 +1,4 @@
-// The comet. node tools/shot.mjs tools/wilds-comet.mjs <part>: far ride head caves split play1 gear
+// The comet. node tools/shot.mjs tools/wilds-comet.mjs <part>: far ride head caves split again play1 gear. NAN=1 counts bad dots, and each part says what the thing costs the processor
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, [part = 'far']) => {
   const { go, ok, done } = await play(page, shot, base);
@@ -12,8 +12,10 @@ export default async (page, shot, base, [part = 'far']) => {
     window.stick = (x, y) => { G.input.stick.x = x; G.input.stick.y = y; };
   });
   if (process.env.BARE) await page.evaluate((v) => { window.BARE = v > 1; }, +process.env.BARE); if (process.env.BARE) await page.addStyleTag({ content: '.hud,.hud-prompt,.hud-toasts,#hud{opacity:0!important}' });
-  const look = async (name, n = 8, still = false) => { await page.evaluate(([k, q]) => settle(k, q ? 1e-5 : 1 / 60), [n, still]); await shot(name); console.log('   ', name, await page.evaluate(() => { const i = G.world.renderer.info.render; return [i.calls, i.triangles, G.flight.pos.distanceTo(W.o) | 0]; })); };
+  const nan = process.env.NAN ? await import('./strict.mjs') : null;
+  const look = async (name, n = 8, still = false) => { await page.evaluate(([k, q]) => settle(k, q ? 1e-5 : 1 / 60), [n, still]); if (nan) { const b = await page.evaluate(nan.count); ok(`numbers in ${name}: ${b}`, b === 'none'); } await shot(name); console.log('   ', name, await page.evaluate(() => { const i = G.world.renderer.info.render; return [i.calls, i.triangles, G.flight.pos.distanceTo(W.o) | 0]; })); };
   await go('there', async () => comet());
+  await go('clock', () => { window.cost = []; window.watch = () => { const o = W, u = o.update.bind(o); o.update = (d, c) => { const t = performance.now(); u(d, c); cost.push(performance.now() - t); }; }; watch(); });
   if (part === 'far') {
     await look('far'); await go('side', () => stand(sys(45e3, 30e3, 120e3), sys(70e3, 0, 0))); await look('side'); await go('star', () => stand(sys(190e3, 22e3, 30e3), sys(20e3, 0, 0))); await look('down-tail', 12); await go('top', () => stand(sys(70e3, 110e3, 60e3), sys(70e3, 0, 0))); await look('top', 12); await go('near', () => stand(sys(-14e3, 7e3, 26e3), sys(4e3, 0, 0))); await look('near');
   }
@@ -59,6 +61,14 @@ export default async (page, shot, base, [part = 'far']) => {
     ok('it is awake', e[1] === 'wake'); const s = await go('films', async () => { const a = await until(() => W.stage === 'slide', 40); const b = await until(() => W.stage === 'look', 100); await run(1); await tap('Space'); await run(2); return [a, b, W.stage, W.score | 0, WC.has('over'), W.film === null, WC.deals.p.credits]; }); ok('over', s[4] && s[2] === 'after');
     await go('again', async () => { await tap('KeyL'); await run(6); return [W.stage, W.sport, W.surf.on, F(W.lead)]; }); await go('beaten', async () => { const t = await until(() => W.stage !== 'slide', 90, () => { G.input.fake('KeyS', true); G.input.stick.x = 0.9; }); G.input.fake('KeyS', false); G.input.stick.x = 0; await run(1); return [t, W.stage, W.surf.on, toasts(), G.mode]; });
   }
+  if (part === 'again') {
+    // Left and come back to at every stage, and then another comet, later.
+    await go('tools', () => { window.back = async () => { for (const l of [...G.wild.live]) G.wild.drop(l); window.W = null; await comet(); return [W.stage, W.knew, W.run.shut, W.goal()]; }; });
+    await go('rode', async () => { WC.doneHere('rode'); return back(); }); const o = await go('open', async () => { WC.doneHere('open'); return back(); }); ok('the way in stays open', o[0] === 'down' && !o[2]);
+    const e = await go('slid', async () => { WC.doneHere('slid'); WC.done('over'); WC.done('gear'); return back(); }); ok('split, for good', e[0] === 'after'); await look('back1', 12); await go('near', () => stand(sys(6500, 900, 7000), W.out({ x: 0, y: 200, z: 0 }, new V()))); await look('back2', 12);
+    const n = await go('another', async () => { const l = G.wild.live.find((q) => q.thing === W), C = W.constructor; l.thing.dispose(); Object.defineProperty(l.c, 'hasHere', { value: () => false }); Object.defineProperty(l.c, 'doneHere', { value: () => {} }); l.thing = window.W = new C(l.c); for (let i = 0; i < 400 && !W.ready; i++) { await run(0.1); await new Promise((r) => setTimeout(r, 20)); } watch(); return [W.stage, W.knew, W.ready]; }); ok('another one, and they know you', n[0] === 'ride' && n[1]);
+    await go('meet', async () => { const d = W.crew.all[1].p; stand(sys(d.x + 160, d.y + 60, d.z + 120), sys(d.x, d.y + 12, d.z)); await run(0.1); return W.goal(); }); await look('gran', 3); await go('L', async () => { stand(sys(141e3, 900, W.crew.all[1].p.z + 300), sys(138.2e3, 0, W.crew.all[1].p.z)); await run(0.5); await tap('KeyL'); await run(5); return [W.surf.on, W.stage, W.place]; }); await look('wave-b');
+  }
   if (part === 'gear') {
     await go('arm', async () => { WC.done('gear'); WC.done('over'); G.flight.place(WC.at.clone().add(new V(0, 6e5, 0)), WC.at.clone().add(new V(0, 6e5, -9e4))); G.flight.throttle = 0; G.flight.vel.set(0, 0, 0); await run(1); G.wild.rack.fetch('comet'); await run(1); await new Promise((r) => setTimeout(r, 600));
       const t = WC.traffic, back = new V(0, 0, 1).applyQuaternion(G.flight.quat); window.them = t.raise({ faction: -1, classes: ['interceptor', 'interceptor', 'interceptor'], at: G.flight.pos.clone().addScaledVector(back, 1500), from: 'here', against: 'player', skill: [0, 0] }); return [them.length, them[0]?.hostile]; });
@@ -67,5 +77,5 @@ export default async (page, shot, base, [part = 'far']) => {
     const k = await go('shoot', async () => { const s = ice; G.input.fake('Mouse0', true); const t = await until(() => s.hull <= 0 || s.dead, 6, () => { if (s.pos.distanceTo(G.flight.pos) > 250) G.flight.place(s.pos.clone().add(new V(70, 30, 110)), s.pos.clone()); aim(s.pos); }); G.input.fake('Mouse0', false); return [t, s.hull, s.shield, s.dead, s.hove, F(s.pos.distanceTo(G.flight.pos)), F(s.vel.length()), G.combat.foe === s, G.mode]; }); ok('shattered', k[1] <= 0 || k[3]); await look('gear2', 3);
     await go('end', async () => { await run(30); return [G.wild.rack.works.length, them.map((s) => [s.hove, s.dead])]; });
   }
-  ok('no errors so far', true); done();
+  await go('processor, ms a frame', () => { const q = cost.slice().sort((x, y) => x - y); return q.length && [q.length, 'middle', F(q[q.length >> 1], 2), 'one in twenty', F(q[Math.floor(q.length * 0.95)], 2)]; }); done();
 };

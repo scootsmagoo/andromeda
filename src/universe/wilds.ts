@@ -17,7 +17,7 @@ export interface WildDef {
   id: WildId; name: string;
   /** What it is, in the plainest words; what there is to do; and what somebody at a bar would say about it. */ what: string; todo: string; rumour: string;
   css: string;
-  /** Metres from its middle to the edge of it. Inside this it is all around the ship. */ size: number;
+  /** Metres from its middle to the edge of it. Inside this it is all around the ship. */ size: number; /** Metres from the middle the ship is put on coming to it, if not by size. */ stand?: number;
   /** One system in so many has one (0 to 1), or how many light years from home the only one is. */ often?: number; ly?: number;
   gear: GearDef;
 }
@@ -88,7 +88,7 @@ export function wildAt(star: StarRef, home: StarRef): WildSpot[] {
     // Not on top of one another, nor with an edge of it over a station, a world or somebody’s lost property.
     const clear = (p: Vec3) => { const gap = (o: Vec3, r: number) => Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) - r - def.size, g = Math.min(...sys.planets.map((o) => gap(o.pos, o.ring ? o.ring.outer : o.radius)), ...sys.civ.stations.map((o) => gap(o.pos, 9e3)), ...lost.map((o) => gap(o.pos, o.def.size))); return g > 40e3 ? 1e12 : g - 1e7; };
     for (let k = 0; k < 12; k++) { const q = lonelySpot(sys.planets, sys.civ.stations, sys.starRadius, hash32(seed, k)), r = Math.min(clear(q.pos), ...out.map((o) => Math.hypot(o.pos[0] - q.pos[0], o.pos[1] - q.pos[1], o.pos[2] - q.pos[2]) - (o.def.size + def.size) * 2.5), 1e12); if (r > room) { room = r; at = q; } if (room > 1e6) break; }
-    out.push({ def, pos: at.pos, planet: at.planet, seed, name: names(id, seed), reach: Math.max(260e3, def.size * 3.2), stand: def.size * 1.5 });
+    out.push({ def, pos: at.pos, planet: at.planet, seed, name: names(id, seed), reach: Math.max(260e3, def.size * 3.2), stand: def.stand ?? def.size * 1.5 });
   }
   for (const p of giants(star)) out.push({ def: WILD_BY.deep, pos: p.pos, planet: p.id, seed: hash32(p.seed, 0x3117f) >>> 0, name: `${p.name}, below the clouds`, reach: p.radius * 1.25, stand: p.radius * 1.18, size: p.radius + 110e3 });
   return out;

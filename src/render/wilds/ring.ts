@@ -21,7 +21,7 @@ class Hook extends THREE.Object3D { constructor(private run: () => void) { super
 export class Ring {
   ready = false; readonly quat = new THREE.Quaternion(); private inv = new THREE.Quaternion(); private scene: Floating; private fx: Floating; private inS = new THREE.Group(); private inF = new THREE.Group(); private hook!: Hook;
   L!: RingLight; S!: Skins; land!: Land; air!: Air; things!: Things; sun!: Sun; wake!: Wake; rockets!: Rockets; ropes!: Ropes; works: Works[] = []; private shade!: THREE.Mesh; private solid = new THREE.Group(); readonly soft = new THREE.Group(); readonly props = new THREE.Group(); private h: Float32Array | null = null; private work: (() => void)[] = []; private hands: Worker | null = null; private geos: THREE.BufferGeometry[] = []; private eye = V();
-  /** How much the ship is inside it all, 0 to 1. */ inside = 0; /** Light on the ship: day where it is. */ day = 1; private gone = false;
+  /** How much the ship is inside it all, 0 to 1. */ inside = 0; /** Light on the ship: day where it is. */ day = 1; /** Where the ship is, system space. */ readonly ship = V(); private gone = false;
   constructor(private world: World, private at: V3) {
     this.scene = new Floating(world, at); this.fx = new Floating(world, at); world.scene.add(this.scene); world.fx.add(this.fx); this.scene.add(this.solid, this.inS, this.props); this.fx.add(this.soft, this.inF); this.inS.matrixAutoUpdate = this.inF.matrixAutoUpdate = false; this.scene.visible = this.fx.visible = false;
     try { const w = (this.hands = new BakeWorker()); w.onmessage = (e: MessageEvent<Baked>) => { if (!this.gone) this.build(e.data); this.hands = null; }; w.onerror = (e) => { e.preventDefault(); this.hands?.terminate(); this.hands = null; if (!this.gone) this.build(bake()); }; w.postMessage(0); } catch { this.build(bake()); }
@@ -84,7 +84,7 @@ export class Ring {
     const w = this.world, L = this.L; if (!this.ready) return; this.toLocal(w.camPos, this.eye); L.update(this.eye, w.time); this.air.quat.copy(this.quat); this.inS.matrix.copy(L.frame); this.inF.matrix.copy(L.frame); this.shade.rotation.y = -L.turn; for (const o of [this.sun.ball, this.sun.cage, this.sun.halo, this.sun.loops]) o.position.copy(L.sun); this.sun.cage.rotation.y = -w.time * 0.012; this.sun.loops.rotation.y = this.sun.ball.rotation.y = -w.time * 0.004;
     this.scene.updateMatrixWorld(true); this.fx.updateMatrixWorld(true); this.S.w2f.copy(this.inS.matrixWorld).invert(); m4.multiplyMatrices(w.camera.matrixWorldInverse, this.inS.matrixWorld); this.land.update(m4, w.camera.projectionMatrix);
     // The star outside, for the outside.
-    const n = w.nearest; this.S.star.copy(n.sunDir).applyQuaternion(this.inv).transformDirection(L.toFrame); (this.S.u.uStarC!.value as THREE.Color).copy(n.sunE);
+    const n = w.nearest; this.S.star.copy(n.sunDir).applyQuaternion(this.inv).transformDirection(L.toFrame); (this.S.u.uStarC!.value as THREE.Color).copy(n.sunE); this.relight(this.ship);
   }
   /** Lights the ship, and whoever else is flying about in here, by the sun that is in here. */
   relight(ship: V3) {

@@ -14,7 +14,7 @@ import type { WorldLayer } from '../../kit';
 import { ALARMS } from './alarm';
 
 type V3 = THREE.Vector3; const V = () => new THREE.Vector3(), p0 = V(), p1 = V(), p2 = V(), up = V();
-const YOUNG = 0.7, SOUND = 340;
+const YOUNG = 0.7, SOUND = 340, MOST = 36;
 /** What is known of one group between two thoughts about it. */
 interface Clan { h: Herd; g: Ground; at: number; reins: Map<Beastie, Rein>; watch: Beastie | null; till: number; out: number; cried: number; fled: boolean; shy: number; drank: boolean; probe: number; way: number | null; prey: { h: Herd; w: Beastie } | null; was: string; feed: { w: Beastie; h: Herd; t: number } | null; play: { w: Beastie; m: Beastie; t: number } | null }
 interface Bout { k: Clan; a: Beastie; b: Beastie; t: number; kind: 0 | 1; hit: boolean; n: number }
@@ -37,7 +37,7 @@ class Wildways implements Layer {
 
   update(dt: number, c: Ctx) {
     this.c = c; const life = c.life; if (!life || c.room || !(dt > 0)) return; if (this.life !== life) { this.forget(); this.life = life; }
-    const t0 = performance.now(); this.t += dt; dt = Math.min(dt, 0.1);
+    const t0 = performance.now(); this.looks = 7; this.t += dt; dt = Math.min(dt, 0.1);
     if (c.near.length() - this.body.def.radius > 2500) { if (this.list.length) this.forget(); ALARMS.length = 0; return; }
     if ((this.asked -= dt) < 0) { this.asked = 1; this.census(); }
     this.alarms(dt);
@@ -46,12 +46,17 @@ class Wildways implements Layer {
     const ms = performance.now() - t0; this.ms += (ms - this.ms) * 0.02; this.worst = Math.max(this.worst * 0.999, ms);
   }
 
+  /** So many looks at the ground a frame, and no more: `Life` has spent its own by the time this comes round. */
+  private looks = 0; private high(d: V3) { this.looks--; return this.body.heightAt(d); }
+
   // ---- Who there is
 
   private census() {
-    const life = this.life, seen = new Set<Herd>(), me = this.c.near;
-    for (const s of life.everyone) if (s instanceof Ground) for (const h of s.herds) {
-      const d = Math.hypot(h.x(me) - h.cx, h.z(me) - h.cz); if (d > 900 || !h.list.length) continue; seen.add(h);
+    const life = this.life, seen = new Set<Herd>(), me = this.c.near, near: { h: Herd; s: Ground; d: number }[] = [];
+    // A full world has hundreds of groups in it. The nearest few dozen are the ones anybody will see, and hunters and big herds can be seen from further off.
+    for (const s of life.everyone) if (s instanceof Ground) for (const h of s.herds) { if (!h.list.length) continue; const d = Math.hypot(h.x(me) - h.cx, h.z(me) - h.cz) * (this.clans.has(h) ? 0.85 : 1) * (s.spec.hunts ? 0.5 : s === this.mover ? 0.6 : s.spec.size < 0.5 ? 1.8 : 1); if (d < 450) near.push({ h, s, d }); }
+    near.sort((a, b) => a.d - b.d); if (near.length > MOST) near.length = MOST;
+    for (const { h, s } of near) { seen.add(h);
       if (!this.clans.has(h)) { const k: Clan = { h, g: s, at: this.t, reins: new Map(), watch: null, till: 0, out: 0, cried: -99, fled: false, shy: 0, drank: false, probe: 0, way: null, prey: null, was: h.mood, feed: null, play: null }; this.clans.set(h, k); }
     }
     for (const [h, k] of this.clans) if (!seen.has(h)) { this.free(k); this.clans.delete(h); if (this.trail?.k === k) this.trail = null; if (this.mark?.k === k) this.mark = null; if (this.shadow?.k === k) this.shadow = null; if (this.bout?.k === k) this.bout = null; }
@@ -129,11 +134,11 @@ class Wildways implements Layer {
     if (k.way === null) { const b = trek(season(this.c, this.body, h.dir), y, this.body.def.seed); if (b === null) return false; k.way = b; }
     if (!Number.isFinite(k.way)) return false;
     const ax = Math.sin(k.way), az = Math.cos(k.way), on = h.cx * ax + h.cz * az, far = g.size * 1.15;
-    if (life.budget > 8) { h.dirAt(h.cx + ax * 45, h.cz + az * 45, p0); const a = life.height(p0); if ((life.sea && a < 1.5) || Math.abs(a - h.list[0]!.h0) > 26 || life.stand(p0) > 0.75) k.way += 0.5; }
+    if (this.looks > 1) { h.dirAt(h.cx + ax * 45, h.cz + az * 45, p0); const a = this.high(p0); if ((life.sea && a < 1.5) || Math.abs(a - h.list[0]!.h0) > 26 || life.stand(p0) > 0.75) k.way += 0.5; }
     if (on > far) {
       // Out of sight at one end of the world, and in at the other.
       if (h.d < g.range * 1.02) { k.way = NaN; return false; }
-      const sx = -ax * far * 1.9, sz = -az * far * 1.9, q = Math.hypot(h.cx + sx - h.x(this.c.near), h.cz + sz - h.z(this.c.near)); h.dirAt(h.cx + sx, h.cz + sz, p0); if (q < g.range * 1.02 || (life.sea && life.height(p0) < 2)) { k.way = NaN; return false; }
+      const sx = -ax * far * 1.9, sz = -az * far * 1.9, q = Math.hypot(h.cx + sx - h.x(this.c.near), h.cz + sz - h.z(this.c.near)); h.dirAt(h.cx + sx, h.cz + sz, p0); if (q < g.range * 1.02 || (life.sea && this.high(p0) < 2)) { k.way = NaN; return false; }
       for (const w of h.list) { w.x += sx; w.z += sz; w.seen = false; } h.cx += sx; h.cz += sz;
     }
     const gap = 1.2 + g.spec.size * 1.7; h.gx = h.cx + ax * g.size * 0.4; h.gz = h.cz + az * g.size * 0.4; h.until = 8; h.mood = 'graze';
@@ -142,10 +147,10 @@ class Wildways implements Layer {
   /** At first light and last, water, if there is any that one could walk to. */
   private thirst(k: Clan) {
     const { h, g } = k, life = this.life; if (!drinks(life.mu)) { k.drank = false; k.probe = 0; return; }
-    if (k.drank || !life.sea || h.mood !== 'graze' || h.hot || g.spec.habitat === 'shore' || h.list[0]!.h0 > 60 || life.budget < 10) return;
+    if (k.drank || !life.sea || h.mood !== 'graze' || h.hot || g.spec.habitat === 'shore' || h.list[0]!.h0 > 60 || this.looks < 1) return;
     if (k.probe >= 27) { k.drank = true; return; }
     const a = (k.probe % 9) * 0.698 + h.list[0]!.ph * TAU, r = g.size * [0.35, 0.65, 1][Math.floor(k.probe / 9)]!, x = h.cx + Math.sin(a) * r, z = h.cz + Math.cos(a) * r; k.probe++;
-    if (life.height(h.dirAt(x, z, p0)) > 0.2) return; let lo = 0, hi = 1; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (life.height(h.dirAt(h.cx + (x - h.cx) * m, h.cz + (z - h.cz) * m, p0)) > 0.12) lo = m; else hi = m; }
+    if (this.high(h.dirAt(x, z, p0)) > 0.2) return; let lo = 0, hi = 1; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (this.high(h.dirAt(h.cx + (x - h.cx) * m, h.cz + (z - h.cz) * m, p0)) > 0.12) lo = m; else hi = m; }
     h.gx = h.cx + (x - h.cx) * lo; h.gz = h.cz + (z - h.cz) * lo; h.tx = x; h.tz = z; h.mood = 'drink'; h.until = clamp((r * lo) / (g.pace * 0.9) + 45, 50, 420); k.drank = true;
   }
 
@@ -278,7 +283,7 @@ class Wildways implements Layer {
       const h = k.h, px = h.x(me), pz = h.z(me), a = Math.atan2(h.cx - px, h.cz - pz) + (this.rng.chance(0.5) ? 2 : -2), d = 34; this.trail = { k, way: new Trail(px + Math.sin(a) * d, pz + Math.cos(a) * d, h.cx, h.cz, this.rng), lo: 0, hi: 0, kind: footOf(k.g) }; (this.prints ??= new Prints(this.body)).fresh(0, this.trail.kind); return; }
     const { h, g } = T.k, q = T.way.near(h.x(me), h.z(me)); if (q.d > 130 || h.d < 35 || (q.s > T.way.long - 12)) { this.trail = null; this.sought = this.t + 25; return; }
     const step = Math.max(0.45, g.spec.g.hip * g.spec.size * 0.75), lo = Math.max(0, Math.floor((q.s - 30) / step)), hi = Math.floor(Math.min(T.way.long, q.s + 52) / step); if (T.hi === 0) T.lo = T.hi = lo;
-    if (T.hi < lo) T.hi = lo; for (let n = 0; n < 2 && T.hi < hi && life.budget > 6; n++) { const i = T.hi++, side = i & 1 ? 1 : -1, lane = ((i * 7) % Math.min(4, h.list.length)) - 1, p = T.way.at(i * step, lane * (0.7 + g.spec.size) + side * g.spec.size * 0.16), y = life.height(h.dirAt(p.x, p.z, p0)); if (life.sea && y < 0.3) continue; const e = 0.5, a = (life.height(h.dirAt(p.x + e, p.z, p1)) - y) / e, b = (life.height(h.dirAt(p.x, p.z + e, p1)) - y) / e; lean(h, a, b); h.at(p.x, p.z, y, p1); p0.copy(h.e).multiplyScalar(Math.sin(p.head)).addScaledVector(h.n, Math.cos(p.head)); this.prints!.put(0, p1, up, p0, 0.07 + g.spec.size * 0.13); }
+    if (T.hi < lo) T.hi = lo; for (let n = 0; n < 2 && T.hi < hi && this.looks > 2; n++) { const i = T.hi++, side = i & 1 ? 1 : -1, lane = ((i * 7) % Math.min(4, h.list.length)) - 1, p = T.way.at(i * step, lane * (0.7 + g.spec.size) + side * g.spec.size * 0.16), y = this.high(h.dirAt(p.x, p.z, p0)); if (life.sea && y < 0.3) continue; const e = 0.5, a = (this.high(h.dirAt(p.x + e, p.z, p1)) - y) / e, b = (this.high(h.dirAt(p.x, p.z + e, p1)) - y) / e; lean(h, a, b); h.at(p.x, p.z, y, p1); p0.copy(h.e).multiplyScalar(Math.sin(p.head)).addScaledVector(h.n, Math.cos(p.head)); this.prints!.put(0, p1, up, p0, 0.07 + g.spec.size * 0.13); }
   }
 
   // ---- The dark, and who is in it

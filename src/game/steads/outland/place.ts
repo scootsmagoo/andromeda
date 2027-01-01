@@ -72,6 +72,9 @@ export class Outland extends SteadPlace {
   link(a: number, b: number) { this.links[a]!.push(b); this.links[b]!.push(a); }
   bare(list: { x: number; z: number; r: number }[]) { this.clear(list); }
   put(g: THREE.BufferGeometry, mat: THREE.Material = this.softMat, shadow = true) { return this.mesh(g, this.group, mat, shadow); }
+  /** Something apart from the rest, so that it can move or be hidden: soft things, or things of the kit, round their own middle. */
+  apart(fn: (s: Soft) => void, shadow = true): THREE.Mesh { const s = new Soft(); fn(s); for (const _ of s.bake(this.lamps)) void _; return this.put(s.build(), this.softMat, shadow); }
+  rig(x: number, y: number, z: number, fn: (k: Kit) => void): THREE.Group { const g = new THREE.Group(), k = new Kit(); g.position.set(x, y, z); fn(k); this.group.add(g); this.mesh(k, g); return g; }
   own2(x: { dispose(): void }) { this.bin.push(x); }
   /** Whatever is too crooked for boxes: a cliff, a dome. Filled in a bit at a time; several may share, if the first is big enough for all. */
   solidify(f: (S: Spans) => Generator<void, void>, lo: readonly [number, number, number], hi: readonly [number, number, number], cell: number) { this.later(() => { const S = (this.bulk2 ??= new Spans([lo[0] - 1, lo[1] - 1, lo[2] - 1], [hi[0] + 1, hi[1] + 1, hi[2] + 1], cell)), q = f(S); const some = () => { if (!q.next().done) this.soon(some); else this.bulk = S; }; some(); }); }

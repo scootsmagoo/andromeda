@@ -65,7 +65,7 @@ export interface Form {
   /** Coat of its own. */ hide?: Partial<Hide>;
   /** How many can be drawn up close, and in all. */ most?: [number, number];
 }
-export interface Saddle { bone: number; /** Top of the seat, resting. */ at: P3; /** Half its width there, metres are worked out. */ half: number; /** Nose, how far ahead of the middle; and its height. */ nose: number; brow: number; /** Times what its legs would give it. */ speed?: number }
+export interface Saddle { bone: number; /** Top of the seat, resting. */ at: P3; /** Half its width there, metres are worked out. */ half: number; /** Nose, how far ahead of the middle; and its height. */ nose: number; brow: number; /** Half as thick as it is under the seat, body units, if that is not about as much as it is wide: what the girth goes round. */ deep?: number; /** Times what its legs would give it. */ speed?: number }
 /** What a plan's `steer` is given: one animal, its group, and the lie of the land. */
 export interface Herding { w: Beastie; h: Herd; S: Stance; life: Life; dt: number; walk: number; spec: GroundSpec; /** To the player, map metres, and how far. */ px: number; pz: number; pd: number; /** Head for a map point at this speed, stopping `stop` metres short. Returns the distance. */ seek(x: number, z: number, stop: number, v: number): number }
 /** What is written down about one, in `GroundSpec.odd`. */

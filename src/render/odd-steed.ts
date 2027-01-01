@@ -28,7 +28,7 @@ class OddSteed implements Ride {
     this.leather = patchLit(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), lit, { key: 'odd-steed-tack', uniforms: { uDetail: { value: world.tex.detail }, uClothA: this.clothA, uClothB: this.clothB }, vertPars: 'attribute vec4 aTack; varying vec4 vT; varying vec3 vW;', vertNormal: 'vT = aTack; vW = position;', vertBegin: '', fragPars: TACK_PARS, color: TACK_COLOR, rough: 'roughnessFactor = tkRough; ', emissive: 'metalnessFactor = tkMetal; totalEmissiveRadiance += tkGlow * vec3(1.0, 0.56, 0.2) * 2.2;' });
     this.mats.push(this.coat, this.depth, this.leather); plan.begin?.(S, this.genes); this.group.visible = false;
     // The saddler is told it is a barrel, of the right width, with its top where the top is.
-    const w = d.half * 1.12, h = Math.min(w * 1.1, d.at[1] * 0.7), cy = d.at[1] - h; this.frame = { hide: (q, v) => { const a = Math.atan2(v[0], v[1]), x = Math.sin(a), y = Math.cos(a), r = 1 / Math.hypot(x / w, y / h); return [x * r, cy + y * r, q[2]]; }, axis: () => cy, size, seat: d.at[2], half: this.half, broad: this.broad, wings: false };
+    const w = d.half * 1.12, h = d.deep ?? Math.min(w * 1.1, d.at[1] * 0.7), cy = d.at[1] - h; this.frame = { hide: (q, v) => { const a = Math.atan2(v[0], v[1]), x = Math.sin(a), y = Math.cos(a), r = 1 / Math.hypot(x / w, y / h); return [x * r, cy + y * r, q[2]]; }, axis: () => cy, size, seat: d.at[2], half: this.half, broad: this.broad, wings: false };
   }
   *grow(): Generator<void, void> {
     const c = new Clay(false, this.o.hide.coat.a); this.plan.build(c, this.genes); yield; const g = yield* c.fire(this.plan.cell ?? 0.04); if (this.dead) return g.dispose();

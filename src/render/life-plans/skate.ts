@@ -44,6 +44,6 @@ const plan: LifePlan<G> = {
   },
   hits: () => [[0, [0, 0.34, 0.35], 0.2, 1.7], [0, [0, 0.33, 0], 0.3], [1, [0.6, 0.3, -0.1], 0.22, 0.6], [3, [-0.6, 0.3, -0.1], 0.22, 0.6]],
   solid: (_S, _g, put) => put(0, 0, 0.45), tall: () => 0.6,
-  saddle: () => ({ bone: 0, at: [0, 0.475, 0.02], half: 0.2, nose: 0.75, brow: 0.4, speed: 1.35 }),
+  saddle: () => ({ bone: 0, at: [0, 0.475, 0.02], half: 0.2, nose: 0.75, brow: 0.4, deep: 0.13, speed: 1.35 }),
 };
 export default plan;

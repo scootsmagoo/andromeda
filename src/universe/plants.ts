@@ -117,6 +117,8 @@ export function dealt(d: PlanetDef): Hand {
     const all = KINDS.filter((k) => k.slot === slot && k.on.includes(w)), some = all.filter((k) => !k.always); out.push(...all.filter((k) => k.always));
     for (let n = COUNT[slot]; n > 0 && some.length; n--) out.push(...some.splice(Math.floor(r.next() * some.length), 1));
   }
+  // No wood without something to push through.
+  if (w && 'TOXP'.includes(w) && out.length && !out.some((k) => k.id === 'fern' || k.id === 'fanweed' || k.id === 'pitcher')) out.push(KINDS.find((k) => k.id === 'fern')!);
   // Two odd ones, and one more for the strangest places.
   if (w === 'X') { const some = KINDS.filter((k) => k.slot === 'odd' && !out.includes(k)); out.push(r.pick(some)); }
   const f = d.flora, p = d.palette, hue = r.next(), by = [...PETALS].sort(() => r.next() - 0.5), ice = w === 'I';

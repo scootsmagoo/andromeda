@@ -79,7 +79,7 @@ export abstract class MarvelPlace extends SteadPlace {
   /** A few things on the ground round `camp`, which is where the visitors are. Props are given from its middle, facing away from the sight. */
   protected pitch(props: readonly (readonly [Prop['k'], number, number, number])[]) {
     const C = this.camp, rng = new Rng(hash32(this.stead.seed, 0xca3b)), k = new Kit(), cs = Math.cos(C.r), sn = Math.sin(C.r), list = props.map(([kind, x, z, r], i): Prop => ({ k: kind, x: C.x + cs * x + sn * z, z: C.z - sn * x + cs * z, r: C.r + r, n: i, seed: rng.seed() }));
-    for (const p of list) solidify(this.S, p, this.ground); this.drawAll(k, list, true); this.finish(k); for (const p of list) if (p.k === 'fire') this.fires.push({ x: p.x, y: this.ground(p.x, p.z) + 0.25, z: p.z, size: this.air ? 0.8 : 0, smoke: this.air ? 0.35 : 0 }); this.clear([{ x: C.x, z: C.z, r: 20 }, { x: 0, z: 0, r: 100 }, ...[0, 1, 2, 3].map((i) => ({ x: 0, z: 130 + i * 52, r: 34 }))]);
+    for (const p of list) solidify(this.S, p, this.ground); this.drawAll(k, list, true); this.finish(k); for (const p of list) if (p.k === 'fire') this.fires.push({ x: p.x, y: this.ground(p.x, p.z) + 0.25, z: p.z, size: this.air ? 0.8 : 0, smoke: this.air ? 0.35 : 0 }); this.clear([{ x: C.x, z: C.z, r: 20 }, { x: 0, z: 0, r: 100 }, ...[0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 0, z: 130 + i * 54, r: 34 + i * 4 }))]);
   }
   /** A spot by the camp: metres from its middle, as `pitch` has them. */ protected by(x: number, z: number, r = 0): Here { const C = this.camp, cs = Math.cos(C.r), sn = Math.sin(C.r); return { x: C.x + cs * x + sn * z, z: C.z - sn * x + cs * z, r: C.r + r }; }
   private folkN = 0;

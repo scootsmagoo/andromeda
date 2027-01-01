@@ -287,15 +287,16 @@ export function rock(seed: number, detail: number): THREE.BufferGeometry {
 }
 
 function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false, light = false): THREE.BufferGeometry {
-  const rng = new Rng(seed), m = new MeshBuilder();
+  const rng = new Rng(seed), m = new MeshBuilder(), tuft = [0, 1, 2].map((i) => { const a = i * 2.1 + rng.next(), r = 0.16 + 0.3 * rng.next(); return { x: Math.cos(a) * r, z: Math.sin(a) * r, h: rng.range(0.75, 1.15) }; });
   for (let k = 0; k < (far ? 6 : light ? 18 : 15); k++) {
-    const an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 0.6, h = rng.range(0.25, 0.6), w = rng.range(0.016, 0.03) * (far ? 1.9 : 1);
-    const base = V(Math.cos(an) * r, 0, Math.sin(an) * r), ya = rng.range(0, 6.283), side = V(Math.cos(ya), 0, Math.sin(ya)), lean = V(-Math.sin(ya), 0, Math.cos(ya)).multiplyScalar(rng.range(0.05, 0.34) * h);
+    // In tussocks, each a few blades falling outwards from one foot, with a stray here and there: one by one they look like nails in a board.
+    const q = tuft[k % tuft.length]!, stray = k % 6 === 5, an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * (stray ? 0.62 : 0.085), h = rng.range(0.28, 0.6) * (stray ? 0.7 : q.h), w = rng.range(0.011, 0.021) * (far ? 2.3 : 1);
+    const base = V((stray ? 0 : q.x) + Math.cos(an) * r, 0, (stray ? 0 : q.z) + Math.sin(an) * r), ya = an - 1.571 + rng.range(-0.7, 0.7), side = V(Math.cos(ya), 0, Math.sin(ya)), lean = V(-Math.sin(ya), 0, Math.cos(ya)).multiplyScalar(rng.range(0.12, 0.62) * h);
     const c = mixRgb(a, b, rng.next());
     const rows: number[][] = [];
     for (let i = 0; i < (light && !far ? 2 : 3); i++) {
       const t = i / (light && !far ? 1.8 : 2.6), p = base.clone().add(V(0, h * t, 0)).addScaledVector(lean, t * t);
-      const s: Rgb = [c[0] * (0.6 + 0.75 * t), c[1] * (0.6 + 0.75 * t), c[2] * (0.6 + 0.75 * t)];
+      const sh = 0.42 + 0.72 * t, s: Rgb = [c[0] * sh, c[1] * sh, c[2] * sh];
       const nn = V(0, 1, 0).addScaledVector(side, 0.15).normalize();
       rows.push([m.vert(p.clone().addScaledVector(side, -w * (1 - t * 0.5)), nn, 0.7, t, s, t * 0.8, 0), m.vert(p.clone().addScaledVector(side, w * (1 - t * 0.5)), nn, 0.75, t, s, t * 0.8, 0)]);
     }
@@ -304,7 +305,7 @@ function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false, lig
       m.tri(rows[0]![0]!, rows[0]![1]!, rows[2]![0]!);
       continue;
     }
-    const tip = m.vert(base.clone().add(V(0, h, 0)).add(lean), V(0, 1, 0), 0.72, 1, [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], 0.9, glow);
+    const tip = m.vert(base.clone().add(V(0, h, 0)).add(lean), V(0, 1, 0), 0.72, 1, [c[0] * 1.14, c[1] * 1.14, c[2] * 1.08], 0.9, glow);
     const last = rows.length - 1;
     for (let i = 0; i < last; i++) {
       m.tri(rows[i]![0]!, rows[i]![1]!, rows[i + 1]![0]!);
@@ -450,7 +451,7 @@ export class FloraKit {
         fragPars: 'varying float vGlow;',
         color: 'if (uWxLeaf.w > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uWxLeaf.rgb * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 2.6, uWxLeaf.w * 0.9); diffuseColor.rgb = mix(diffuseColor.rgb, uWxCoat * 0.85, uWx.z * 0.75);',
         normal: 'if (!gl_FrontFacing) normal = -normal;',
-        thin: 'vec3(1.15, 1.1, 0.55)',
+        thin: 'vec3(0.72, 0.78, 0.34)',
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.9;',
       });
       this.garbage.push(grassMat);

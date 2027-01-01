@@ -215,7 +215,7 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
     if (S) { strew(S, S.V.hand.kinds.filter((k) => k.slot === 'flower' || k.slot === 'herb' || k.slot === 'floor'), lush, bag); for (let k = 0; k < gs.length; k++) { S.look((k % CW) / C, Math.floor(k / CW) / C, lay); gs[k] = lay.brook > 0.1 ? 0 : Math.max(gs[k]!, lay.turf * turf) * (1 - 0.5 * lay.wood); } }
     if (!flora || flora.grass <= 0) return done();
     const want = Math.floor(metres * metres * 1.15 * flora.grass);
-    const n = Math.min(5600, want);
+    const n = Math.min(5600, lush > 0 ? want * 0.72 : want);
     const blades = bag('grass'), blooms = bag('bloom');
     for (let k = 0; k < n; k++) {
       const fu = rng.next(), fv = rng.next(), keep = rng.next();

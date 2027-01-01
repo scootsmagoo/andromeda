@@ -89,6 +89,9 @@ export class Stance {
   /** Feet that have come down since the beginning, how hard the last one did, and the last thing it did worth hearing. */ falls = 0; heavy = 0; cry = ''; cries = 0;
   /** Anything the plan likes to keep. */ readonly n: number[] = []; feet: Feet | null = null; kept: unknown = null;
   /** Height of the ground at a map point, metres over the datum. */ high: (x: number, z: number) => number = () => this.y;
+  /** How much higher the ground is there than underfoot, body units: looked up now and then and remembered in slot `i` of its own, as asking the ground is the dearest thing there is. */
+  rise(i: number, x: number, z: number, every = 5) { const r = this.hills, k = this.tick; if (r[i] === undefined || (k + i) % every === 0) { const h = clamp((this.high(x, z) - this.y) / this.s, -1.5, 1.5); r[i] = r[i] === undefined ? h : r[i]! + (h - r[i]!) * 0.6; } return r[i]!; }
+  private readonly hills: number[] = []; /** Times it has been posed. */ tick = 0;
   /** From a map point to its own axes, body units. */
   local(x: number, z: number, h: number) { const dx = x - this.x, dz = z - this.z, c = Math.cos(this.head), s = Math.sin(this.head), k = 1 / this.s; return t3((dz * s - dx * c) * k, (h - this.y) * k, (dx * s + dz * c) * k); }
   /** And back: map x, height, map z. */

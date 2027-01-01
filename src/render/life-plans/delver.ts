@@ -38,7 +38,7 @@ const plan: LifePlan<G> = {
     }
   },
   hits: () => [[5, [0, PER * SEG - 0.27, 0.22], 0.15, 1.8], [9, [0.26, PER * SEG - 0.27, -0.06], 0.13, 1.5], [13, [-0.24, PER * SEG - 0.27, -0.14], 0.13, 1.5], [MOUND, [0, 0, 0], 0.3, 0.5]],
-  solid: () => {}, tall: () => 0.3,
+  solid: (_S, _g, put) => put(0, 0, 0.3), tall: () => 0.3,
 };
 /** A heading that springs the short way round. */
 function turnSpring(S: { spring(i: number, to: number, hz: number, hard?: number): number; n: number[] }, i: number, to: number) { const was = S.n[i * 2] ?? to, d = ((((to - was + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI; return S.spring(i, was + d, 1.5, 0.55); }

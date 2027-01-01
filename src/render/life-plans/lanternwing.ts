@@ -40,6 +40,6 @@ const plan: LifePlan<G> = {
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; P.reach(ARM + i * 2, ARM + 1 + i * 2, f.at(s * 0.06, 1, 0.07), t3(orb.x + s * 0.03, orb.y + 0.12, orb.z), t3(s, -0.3, 0.3)); } void damp;
   },
   hits: () => [[HEAD, [0, 1.235, 0.03], 0.1, 1.6], [0, [0, 0.95, 0], 0.17], [WA, [0.4, 1.05, -0.03], 0.22, 0.5], [WA + 2, [-0.4, 1.05, -0.03], 0.22, 0.5]],
-  solid: () => {}, tall: () => 0.5,
+  solid: (S, _g, put) => { if (S.dark < 0.3) put(0, 0, 0.2); }, tall: () => 1,
 };
 export default plan;

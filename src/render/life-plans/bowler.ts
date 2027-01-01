@@ -40,7 +40,7 @@ const plan: LifePlan<G> = {
   pose(P, S, g) {
     const k = S.kept as K, on = (k.q.on && !S.tame) || S.limp > 0.3; k.curl += ((on ? 1 : 0) - k.curl) * damp(on ? 7 : 2.6, S.dt); const u = k.curl, e = u * u * (3 - 2 * u), full = Math.PI * 2;
     if (u > 0.8) k.a = k.q.a; else { k.a += (Math.round(k.a / full) * full - k.a) * damp(6, S.dt); k.q.a = k.a; }
-    const curv = (e * full) / LEN, wob = k.q.on ? 0 : Math.sin(S.t * 2.4 + S.ph * 9) * 0.008, py = lerp(0.18 + wob - S.low * 0.03, R, e), c = Math.cos(k.a), s = Math.sin(k.a), spin = clamp(S.spin * 0.05, -0.1, 0.1), sl = (1 - e) * clamp((S.high(S.x + Math.sin(S.head) * S.s * 0.5, S.z + Math.cos(S.head) * S.s * 0.5) - S.y) / (0.5 * S.s), -0.8, 0.8);
+    const curv = (e * full) / LEN, wob = k.q.on ? 0 : Math.sin(S.t * 2.4 + S.ph * 9) * 0.008, py = lerp(0.18 + wob - S.low * 0.03, R, e), c = Math.cos(k.a), s = Math.sin(k.a), spin = clamp(S.spin * 0.05, -0.1, 0.1), sl = (1 - e) * (e > 0.95 ? 0 : clamp(S.rise(0, S.x + Math.sin(S.head) * S.s * 0.5, S.z + Math.cos(S.head) * S.s * 0.5) / 0.5, -0.8, 0.8));
     S.n[30] = ((S.n[30] ?? 0) + S.v * S.dt / S.s * 5) % 6283; const ph = S.n[30]!, go = clamp(S.v / S.walk, 0, 1.3);
     for (let i = 0; i < N; i++) {
       const z = zOf(i), th = curv * z; let y = curv > 1e-3 ? (Math.cos(th) - 1) / curv : 0, zz = curv > 1e-3 ? Math.sin(th) / curv : z; y += SP * e + (1 - e) * (sl * z + 0.012 * Math.sin(ph * 0.5 - i * 0.9) * go); const x = -spin * z * z * 4 * (1 - e), nod = i === N - 1 ? (1 - e) * (0.3 * S.down - 0.35 * S.up) : 0;
@@ -50,6 +50,6 @@ const plan: LifePlan<G> = {
     } void f; void g;
   },
   hits: () => [[N - 1, [0, 0.16, zOf(N - 1) + 0.17], 0.13, 1.6], [3, [0, 0.2, 0], 0.28, 0.7], [1, [0, 0.2, zOf(1)], 0.26, 0.7], [5, [0, 0.2, zOf(5)], 0.26, 0.7]],
-  solid: () => {}, tall: () => 0.6,
+  solid: (_S, _g, put) => put(0, 0, 0.3), tall: () => 0.75,
 };
 export default plan;

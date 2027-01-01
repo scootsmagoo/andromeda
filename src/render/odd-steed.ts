@@ -46,7 +46,7 @@ class OddSteed implements Ride {
   step(dt: number, v: number, walk: number, gallop: number, spin: number) { const S = this.S, b = this.bear; S.walk = walk; S.dash = gallop; S.head += spin * dt; S.spin += (spin - S.spin) * damp(8, dt); S.v = v; S.x += Math.sin(S.head) * v * dt; S.z += Math.cos(S.head) * v * dt; if (S.x * S.x + S.z * S.z > 1e8) { S.x = S.z = 0; S.feet = null; } b.gait = saturate(v / gallop); }
   update() {
     const S = this.S, b = this.bear, t = this.time.value, first = this.last < 0, dt = first ? 0.03 : clamp(t - this.last, 0, 0.1); this.last = t; S.t = t; S.dt = dt; S.down = clamp(b.graze, 0, 1); S.low = clamp(b.crouch, 0, 1); S.look = b.yaw; S.up = b.up; S.mood = b.crouch > 0.85 ? 'asleep' : 'calm'; S.y = 0;
-    for (let i = first ? 30 : 1; i > 0; i--) { this.plan.pose(this.pose, S, this.genes); if (first) S.t += dt; } (this.tex.image.data as Float32Array).set(this.pose.m); this.tex.needsUpdate = true; if (this.gear) { this.gear.matrix.copy(this.bone()); this.gear.matrixWorldNeedsUpdate = true; } this.group.visible = this.ready; void this.shade;
+    S.tick++; for (let i = first ? 30 : 1; i > 0; i--) { this.plan.pose(this.pose, S, this.genes); if (first) S.t += dt; } (this.tex.image.data as Float32Array).set(this.pose.m); this.tex.needsUpdate = true; if (this.gear) { this.gear.matrix.copy(this.bone()); this.gear.matrixWorldNeedsUpdate = true; } this.group.visible = this.ready; void this.shade;
   }
   get flesh() { return this.body?.geometry ?? null; }
   dispose() { this.dead = true; for (const m of [this.body, this.gear]) m?.geometry.dispose(); this.body?.dispose(); for (const m of this.mats) m.dispose(); this.tex.dispose(); this.group.removeFromParent(); }

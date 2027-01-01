@@ -35,7 +35,7 @@ const plan: LifePlan<G> = {
     if (w.v > 5 && w.d < 120 && Math.sin(life.time.value * 3 + w.ph * 40) > 1 - dt * 4) life.dust(w.p, w.s * 0.35);
   },
   pose(P, S, g) {
-    const low = S.ease(0, Math.max(S.low, S.limp), 1.6), go = clamp(S.v / 7, 0, 1), lift = S.spring(1, lerp(0.14 + 0.1 * go, -0.2, low), 0.8, 0.5) + Math.sin(S.t * 1.6 + S.ph * 20) * 0.025 * (1 - low), bank = S.spring(2, clamp(S.spin * 0.55, -0.6, 0.6) * (1 - low), 0.9, 0.5), nose = S.spring(3, clamp((S.ease(4, S.v, 1.5) - S.v) * 0.06, -0.25, 0.25) + S.up * -0.1 * (1 - low), 0.9, 0.5), slopeA = clamp((S.high(S.x + Math.sin(S.head) * S.s * 0.6, S.z + Math.cos(S.head) * S.s * 0.6) - S.y) / (0.6 * S.s), -0.8, 0.8);
+    const low = S.ease(0, Math.max(S.low, S.limp), 1.6), go = clamp(S.v / 7, 0, 1), lift = S.spring(1, lerp(0.14 + 0.1 * go, -0.2, low), 0.8, 0.5) + Math.sin(S.t * 1.6 + S.ph * 20) * 0.025 * (1 - low), bank = S.spring(2, clamp(S.spin * 0.55, -0.6, 0.6) * (1 - low), 0.9, 0.5), nose = S.spring(3, clamp((S.ease(4, S.v, 1.5) - S.v) * 0.06, -0.25, 0.25) + S.up * -0.1 * (1 - low), 0.9, 0.5), slopeA = clamp(S.rise(0, S.x + Math.sin(S.head) * S.s * 0.6, S.z + Math.cos(S.head) * S.s * 0.6, 4) / 0.6, -0.8, 0.8);
     f.set(t3(0, 0.3 + lift + Math.abs(bank) * 0.2, 0), turn(-slopeA * 0.8 + nose, 0, bank)); P.hang(0, f);
     // A wave runs out along the edges, quicker when it hurries, and never quite stops.
     const beat = S.n[20] = ((S.n[20] ?? S.ph * 9) + S.dt * (1.5 + go * 5.5 + S.flinch * 8)) % 6283, amp = lerp(0.1 + 0.14 * go, 0.04, low) + S.flinch * 0.1;

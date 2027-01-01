@@ -30,7 +30,7 @@ export function garden(k: Kit, r: Rng, lamps: Lamp[]) {
 }
 export const LEAF = WALL.gate;
 /** Half of the gate: bars, and a great deal of them. */
-export function leaf(k: Kit) { const w = LEAF; k.mat([0.08, 0.085, 0.09]); k.box(w / 2, 0.2, 0, w, 0.2, 0.2); k.box(w / 2, 5.6, 0, w, 0.2, 0.2); k.box(w / 2, 2.9, 0, w, 0.14, 0.16); for (let i = 0; i <= 16; i++) { const x = (i / 16) * w; k.box(x, 0.2, 0, 0.09, 6.1, 0.09); k.mat([0.58, 0.44, 0.2]).box(x, 6.3, 0, 0.14, 0.34, 0.14); k.mat([0.08, 0.085, 0.09]); } }
+export function leaf(k: Kit) { const w = LEAF; k.mat([0.08, 0.085, 0.09]); k.box(w / 2, 0.2, 0, w, 1.5, 0.16); k.box(w / 2, 5.6, 0, w, 0.2, 0.2); k.box(w / 2, 2.9, 0, w, 0.14, 0.16); for (let i = 0; i <= 16; i++) { const x = (i / 16) * w; k.box(x, 0.2, 0, 0.14, 6.1, 0.14); k.mat([0.58, 0.44, 0.2]).box(x, 6.3, 0, 0.14, 0.34, 0.14); k.mat([0.08, 0.085, 0.09]); } }
 /** The lamps. `uN` is the minute of the drum; `uFree` from 0 to 1 is how many of them have somebody behind them instead. */
 export function lampMesh(own: <T extends { dispose(): void }>(x: T) => T, u: { uN: { value: number }; uFree: { value: number }; uPow: { value: number } }): THREE.Mesh {
   const p: number[] = [], uv: number[] = [], id: number[] = [], ix: number[] = [], h = TOWER.half, y0 = TOWER.base, y1 = TOP, e = 0.07; TOWERS.forEach((t, n) => { for (let s = 0; s < 4; s++) { const a = (s * Math.PI) / 2, c = Math.cos(a), q = Math.sin(a), at = p.length / 3; for (const [i, j] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) { const x = i * h, z = h + e; p.push(t.x + x * c + z * q, j ? y1 : y0, t.z - x * q + z * c); uv.push((i + 1) * 3, j * TOWER.floors); id.push(n, s); } ix.push(at, at + 1, at + 2, at, at + 2, at + 3); } });

@@ -28,7 +28,7 @@ export class Crew {
     if (this.mode === 'ride' || this.mode === 'slide') this.lane = lane; else this.lane = midRidge(t);
     this.all.forEach((o, i) => {
       o.mood += dt; const wait = this.mode === 'wait'; let want = 0;
-      if (!wait) { const ahead = (o.p.x - me.x) * dir, like = 260 + 420 * Math.sin(o.mood * 0.21 + i * 2.1) + (i - 1) * 90, base = going ? speed : 900; want = clamp(base * PACE[i]! + (like - ahead) * 0.32, 420, 2900); if (Math.abs(ahead) > 9000) { o.p.x = me.x - dir * 700; o.p.z = ridgeZ(o.p.x, this.lane, t) + o.side; } }
+      if (!wait) { const ahead = (o.p.x - me.x) * dir, like = 60 + 420 * Math.sin(o.mood * 0.21 + i * 2.1) + (i - 1) * 90, base = going ? speed : 900; want = clamp(base * PACE[i]! + (like - ahead) * 0.32, 420, 2900); if (Math.abs(ahead) > 9000) { o.p.x = me.x - dir * 700; o.p.z = ridgeZ(o.p.x, this.lane, t) + o.side; } }
       else { const home = START + i * 90; o.p.x += clamp(home - o.p.x, -3000 * dt, 3000 * dt); }
       o.v.x += (dir * want - o.v.x) * damp(1.4, dt); const lim = half(o.p.x) * 0.8, z = clamp(ridgeZ(o.p.x + o.v.x * 0.35, this.lane, t) + o.side + 60 * Math.sin(o.mood * 0.9 + i), bend(o.p.x) - lim, bend(o.p.x) + lim); o.v.z += ((z - o.p.z) * 1.5 - o.v.z) * damp(2.6, dt); o.p.x += o.v.x * dt; o.p.z += clamp(o.v.z, -900, 900) * dt; const y = wave(o.p.x, o.p.z, t, big) + 14;
       if (!o.air) { const y0 = o.p.y, vy = (y - y0) / Math.max(dt, 1e-3); if (!wait && o.v.y > 70 && y0 + (o.v.y - 130 * dt) * dt > y + 1) { o.air = true; o.airT = 0; const k = Math.random() < FLIP[i]!; o.axis = k ? (Math.random() < 0.5 ? 0 : 2) : -1; o.turn = 0; o.p.y = y0 + o.v.y * dt; } else { o.v.y += (vy - o.v.y) * damp(20, dt); o.p.y = y; if (Math.abs(o.v.y) > 2500) o.v.y = 0; } }

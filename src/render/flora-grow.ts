@@ -69,7 +69,7 @@ export class Grow {
     for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const q = pts[j * (w + 1) + i]!, nor = P(i, j + 1).sub(P(i, j - 1)).cross(P(i + 1, j).sub(P(i - 1, j))); if (nor.lengthSq() < 1e-12) nor.set(0, 1, 0); nor.normalize(); if (nor.y < 0) nor.negate(); this.put(v(...q.p), nor, q.c, { ...(q.glow !== undefined ? { glow: q.glow } : {}), ...(q.shut ? { shut: v(...q.shut) } : {}) }); }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = first + j * (w + 1) + i, b = a + w + 1; this.tri(a, b, a + 1); this.tri(a + 1, b, b + 1); }
   }
-  /** `reach` is which of the distances it is gone by: 0 what is underfoot, 1 shrubs, 2 never. */
+  /** `reach` is how many times the range of the grass it is gone by, 0 being never. */
   build(reach: number): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), N = this.count, f = (n: string, a: number[], w: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, w)), k = new Float32Array(N * 3); for (let i = 0; i < N; i++) { k[i * 3] = this.k[i * 2]!; k[i * 3 + 1] = this.k[i * 2 + 1]!; k[i * 3 + 2] = reach; }
     f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('aSway', this.s, 2); f('aShut', this.o, 3); g.setAttribute('aMode', new THREE.BufferAttribute(k, 3)); g.setIndex(this.i); g.userData.limbs = this.limbs; return g;

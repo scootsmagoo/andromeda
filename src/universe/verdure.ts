@@ -17,11 +17,11 @@ const SORT: Partial<Record<PlanetType, { turf: number; wood: number; brook: bool
 const BROOK = 620, WET = 1.15;
 export class Verdure {
   readonly hand: Hand; private n: Noise; private R: number; private sort: { turf: number; wood: number; brook: boolean } | undefined; private o: number;
-  private turfTone: Rgb; private mossTone: Rgb; private mud: Rgb; private bedTone: Rgb;
+  private turfTone: Rgb; private mossTone: Rgb; private leafTone: Rgb; private mud: Rgb; private bedTone: Rgb;
   constructor(readonly t: Terrain) {
     const d = t.def, p = d.palette; this.hand = dealt(d); this.n = t.noise; this.R = t.R; this.sort = d.atmosphere ? SORT[d.type] : undefined; this.o = hash32(d.seed, 0x3e2d) % 9000;
     const T = this.hand.tones, k = d.type === 'ice' ? 0.8 : d.type === 'desert' ? 0.9 : 0.62; this.turfTone = [p.grass[0] * k, p.grass[1] * k, p.grass[2] * k]; this.mossTone = [T.moss[0] * 0.7, T.moss[1] * 0.7, T.moss[2] * 0.7];
-    this.mud = [p.low[0] * 0.42 + 0.012, p.low[1] * 0.36 + 0.01, p.low[2] * 0.32 + 0.008]; this.bedTone = [T.stone[0] * 0.42, T.stone[1] * 0.42, T.stone[2] * 0.4];
+    this.leafTone = [(T.bark[0] + T.dry[0]) * 0.25, (T.bark[1] + T.dry[1]) * 0.23, (T.bark[2] + T.dry[2]) * 0.2]; this.mud = [p.low[0] * 0.42 + 0.012, p.low[1] * 0.36 + 0.01, p.low[2] * 0.32 + 0.008]; this.bedTone = [T.stone[0] * 0.42, T.stone[1] * 0.42, T.stone[2] * 0.4];
   }
   /** Metres from the middle of the nearest brook, or so, negative on one side of it. Meant for where it is nearly nought. */
   brook(x: number, y: number, z: number): number { const k = 1 / BROOK; return (this.n.get(x * k + 31, y * k, z * k - 7) + 0.16 * this.n.get(x * k * 6.1, y * k * 6.1 + 3, z * k * 6.1)) * BROOK * 0.62; }
@@ -49,7 +49,7 @@ export class Verdure {
     if (!this.sort) return; const R = this.R, fine = this.n.fbm(dx * R, dy * R + 60, dz * R, 15, 2, minWave, 0.6), mix = (c: Rgb, t: number) => { s.r += (c[0] - s.r) * t; s.g += (c[1] - s.g) * t; s.b += (c[2] - s.b) * t; };
     const ice = this.t.def.type === 'ice', hot = this.t.def.type === 'desert', under = l.wood * (1 - l.snow); mix(this.turfTone, l.turf * (ice ? 0.35 : hot ? 0.5 : 0.78) * lerp(0.8, 1, saturate(0.5 + fine * 1.5)));
     // Under trees it is dark, and moss takes the damp half of it.
-    if (!hot && !ice) { mix(this.mud, under * 0.42); mix(this.mossTone, smoothstep(0.02, 0.22, fine + (l.damp - 0.5) * 0.3 + l.bank * 0.25 - 0.08) * saturate(under * 0.8 + l.bank * 0.8)); }
+    if (!hot && !ice) { mix(this.leafTone, under * (0.45 + 0.35 * saturate(0.5 + fine * 2))); mix(this.mud, under * 0.25); mix(this.mossTone, smoothstep(0.02, 0.22, fine + (l.damp - 0.5) * 0.3 + l.bank * 0.25 - 0.08) * saturate(under * 0.8 + l.bank * 0.8)); }
     mix(this.mud, l.bank * 0.35); mix(this.bedTone, l.brook);
     s.green = Math.max(s.green, l.turf * (ice || hot ? 0.45 : 0.85)) * (1 - l.brook);
   }

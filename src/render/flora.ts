@@ -288,7 +288,7 @@ export function rock(seed: number, detail: number): THREE.BufferGeometry {
 
 function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false, light = false): THREE.BufferGeometry {
   const rng = new Rng(seed), m = new MeshBuilder();
-  for (let k = 0; k < (far ? 6 : 15); k++) {
+  for (let k = 0; k < (far ? 6 : light ? 23 : 15); k++) {
     const an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 0.6, h = rng.range(0.25, 0.6), w = rng.range(0.016, 0.03) * (far ? 1.9 : 1);
     const base = V(Math.cos(an) * r, 0, Math.sin(an) * r), ya = rng.range(0, 6.283), side = V(Math.cos(ya), 0, Math.sin(ya)), lean = V(-Math.sin(ya), 0, Math.cos(ya)).multiplyScalar(rng.range(0.05, 0.34) * h);
     const c = mixRgb(a, b, rng.next());
@@ -389,7 +389,7 @@ function verdant(lit: LitUniforms, u: Record<string, THREE.IUniform>): THREE.Mes
         float gust = sin(uTime * 1.3 + ip.x * 0.06 + ip.z * 0.05) * 0.6 + sin(uTime * 2.9 + ip.x * 0.31 + ip.y * 0.27 + position.x * 1.7) * 0.4, give = min(aSway.x * 4.5, 0.42 * min(1.0, position.y * 1.4)), s = min(1.0, length(shove));
         transformed.xz += gust * aSway.x * vec2(0.8, 0.5) + shove * give; transformed.y -= s * give * 0.55;
         vGlow = aSway.y * (m > 4.5 && m < 5.5 ? 0.25 + 3.2 * close : 1.0);
-        float reach = aMode.z < 0.5 ? uRange : uRange * 2.3; if (aMode.z < 1.5) transformed *= 1.0 - smoothstep(reach * 0.6, reach, gd + own * reach * 0.25);
+        float reach = uRange * aMode.z; if (aMode.z > 0.0) transformed *= 1.0 - smoothstep(reach * 0.6, reach, gd + own * reach * 0.25);
         vColor.rgb = mix(vColor.rgb, dot(vColor.rgb, vec3(0.3, 0.6, 0.1)) * uSeason.rgb, uSeason.a * aMode.y);
       }`,
     fragPars: 'varying float vGlow;', normal: 'if (!gl_FrontFacing) normal = -normal;', thin: 'vec3(0.95, 0.95, 0.5)', emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.9;',
@@ -397,7 +397,9 @@ function verdant(lit: LitUniforms, u: Record<string, THREE.IUniform>): THREE.Mes
 }
 /** Leaves in autumn and winter: what the painted ones turn, and the grass. */
 const TURN = (k: string) => `{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l * uSeason.rgb, uSeason.a * (${k})); }`;
-interface Kit { near: THREE.BufferGeometry; far: THREE.BufferGeometry; mat: THREE.Material; /** Solid, and so throws one too. */ shadow: boolean; height: number; kind?: PlantKind; /** Throws a shadow without being in the way. */ soft?: boolean; /** Metres off at which the far model does. */ swap?: number }
+/** Shrubs to be seen from across a valley; the rest are lost in the grass long before that. */
+const TALL = new Set(['bramble', 'hedge', 'reed', 'log', 'gorse', 'barrel', 'paddle', 'rimebush', 'watcher', 'bellstalk', 'loftplum', 'popper']);
+interface Kit { near: THREE.BufferGeometry; far: THREE.BufferGeometry; mat: THREE.Material; /** Solid, and so throws one too. */ shadow: boolean; height: number; kind?: PlantKind; /** Throws a shadow without being in the way. */ soft?: boolean; /** Metres off at which the far model does. */ swap?: number; /** Farther off still, and how far. */ speck?: readonly [THREE.BufferGeometry, number]; /** Gone by this many times the range of the grass. */ reach?: number }
 
 /** Meshes and materials for everything that grows or lies about on one planet. */
 export class FloraKit {
@@ -409,7 +411,7 @@ export class FloraKit {
   readonly grassRange = { value: 90 };
   private garbage: { dispose(): void }[] = [];
 
-  constructor(private def: PlanetDef, private lit: LitUniforms, tex: SharedTextures, lush = 0) {
+  constructor(private def: PlanetDef, private lit: LitUniforms, tex: SharedTextures, readonly lush = 0) {
     const f = def.flora; this.hand = dealt(def); if (lush > 0) this.todo = this.hand.kinds.map((k) => k.id);
     const wind = /* glsl */ `
       #ifdef USE_INSTANCING
@@ -480,9 +482,9 @@ export class FloraKit {
     const rr = new Rng(def.seed ^ 0x99), keep = (g: THREE.BufferGeometry) => { this.garbage.push(g); return g; };
     for (let i = 0; i < 3; i++) {
       const s = rr.seed();
-      let near: THREE.BufferGeometry | null = null, far: THREE.BufferGeometry | null = null;
+      let near: THREE.BufferGeometry | null = null, far: THREE.BufferGeometry | null = null, speck: readonly [THREE.BufferGeometry, number] | null = null;
       // Not before one is wanted: all three at once were a hitch on the way to every planet.
-      this.geo.set(`rock${i}`, { get near() { return (near ??= keep(rock(s, 6))); }, get far() { return (far ??= keep(rock(s, 2))); }, mat: rockMat, shadow: true, height: 6 });
+      this.geo.set(`rock${i}`, { get near() { return (near ??= keep(rock(s, 6))); }, get far() { return (far ??= keep(rock(s, 2))); }, mat: rockMat, shadow: true, height: 6, ...(lush > 0 ? { swap: 70, get speck() { return (speck ??= [keep(rock(s, 1)), 190]); } } : {}) });
     }
     const cc: Rgb = def.type === 'exotic' ? def.palette.grass : def.type === 'ice' ? [0.35, 0.72, 0.95] : def.type === 'molten' ? [0.9, 0.25, 0.08] : [0.7, 0.85, 0.2];
     const crystalMat = patchLit(new THREE.MeshStandardMaterial({ color: new THREE.Color(...cc), roughness: 0.12, metalness: 0.1, flatShading: true, emissive: new THREE.Color(...cc), emissiveIntensity: 0.22 }), lit, { key: 'crystal' });
@@ -494,14 +496,14 @@ export class FloraKit {
   private broad: (() => THREE.Material) | null = null;
   /** One kind, drawn the first time it is wanted. */
   private grow(id: string): Kit | undefined {
-    const K = KIND[id]; if (!K || (!SHAPES[id] && !CROWNS[id])) return; const T = this.hand.tones, seed = hash32(this.def.seed, hash32(...[...id].map((q) => q.charCodeAt(0)))), tree = K.slot === 'tree' || K.slot === 'giant', crown = CROWNS[id], reach = tree ? 2 : K.slot === 'shrub' || K.slot === 'odd' ? 1 : 0;
+    const K = KIND[id]; if (!K || (!SHAPES[id] && !CROWNS[id])) return; const T = this.hand.tones, seed = hash32(this.def.seed, hash32(...[...id].map((q) => q.charCodeAt(0)))), tree = K.slot === 'tree' || K.slot === 'giant', crown = CROWNS[id], shrub = K.slot === 'shrub' || K.slot === 'odd', reach = tree ? 0 : shrub ? (TALL.has(id) ? 2.3 : 0.95) : K.slot === 'flower' ? 0.95 : id === 'moss' || id === 'creeper' || K.slot === 'herb' ? 0.55 : 0.42;
     this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season });
     const draw = (far: boolean) => { if (!crown) return shapeOf(id, T, seed, far, reach); const m = new MeshBuilder(); crown(m, new Rng(seed), T, far, this.def.flora?.height ?? 11); return m.build(); };
     if (crown && !this.broad) return; const near = draw(false), far = draw(true); near.computeBoundingBox(); const tall = near.boundingBox!.max.y;
-    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: reach === 1, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: [14, 34, 95][reach]! }; this.geo.set(id, k); return k;
+    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 95 : 55) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; this.geo.set(id, k); return k;
   }
   /** What is not planted, but is drawn in the same way: see SHAPES. */
-  loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 2); }
+  loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 0); }
   get stuff() { return (this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season })); }
 
   update(time: number) {
@@ -543,9 +545,9 @@ export class FloraKit {
     for (const c of group.children) {
       const m = c as THREE.InstancedMesh;
       const k = m.userData.kit as Kit;
-      const g = dist > (k.swap ?? (k.shadow ? 95 : 14)) ? k.far : k.near;
-      if (m.geometry !== g) m.geometry = g;
-      m.castShadow = k.soft ? dist < 26 : k.shadow && dist < FloraKit.reach;
+      const g = k.speck && dist > k.speck[1] ? k.speck[0] : dist > (k.swap ?? (k.shadow ? 95 : 14)) ? k.far : k.near;
+      if (k.reach) m.visible = dist < k.reach * this.grassRange.value; if (m.geometry !== g) m.geometry = g;
+      m.castShadow = k.soft ? dist < 9 : k.shadow && dist < FloraKit.reach;
     }
   }
 

@@ -49,7 +49,7 @@ export const KINDS: readonly PlantKind[] = [
   { id: 'snag', name: 'Standing dead', slot: 'tree', on: 'TXPD', always: true, many: 1.3, where: (l) => Math.max(0.5 * l.wood, 0.12 * l.turf), drift: 0, gap: 0, size: [0.7, 1.2], solid: true },
   { id: 'elder', name: 'Elder', slot: 'giant', on: 'TXOP', always: true, many: 0.55, where: (l) => smoothstep(0.35, 0.8, l.wood), drift: 0, gap: 0, size: [0.85, 1.25], solid: true },
   // ---- Knee to head high
-  { id: 'fern', name: 'Shield fern', slot: 'shrub', on: 'TOXP', many: 640, where: (l) => under(l) * (0.3 + 0.7 * l.damp), drift: 16, gap: 0.35, size: [0.6, 1.35], press: 'Uncurls a little every morning, and has never yet been seen doing it.' },
+  { id: 'fern', name: 'Shield fern', slot: 'shrub', on: 'TOXP', many: 460, where: (l) => under(l) * (0.5 + 0.5 * l.damp), drift: 16, gap: 0.35, size: [0.6, 1.35], press: 'Uncurls a little every morning, and has never yet been seen doing it.' },
   { id: 'bramble', name: 'Ink berry', slot: 'shrub', on: 'TOX', always: true, many: 60, where: (l) => Math.max(edge(l), 0.35 * meadow(l)), drift: 30, gap: 0.5, size: [0.7, 1.2], pick: { item: 'inkberry', lo: 2, hi: 5, act: 'Pick the ink berries' } },
   { id: 'hedge', name: 'Hedge thorn', slot: 'shrub', on: 'TO', many: 0, where: (l) => meadow(l) * (1 - l.high), drift: 0, gap: 0, size: [0.9, 1.15], solid: true },
   { id: 'reed', name: 'Lamp reed', slot: 'shrub', on: 'TOXP', always: true, many: 0, where: (l) => l.bank, drift: 9, gap: 0.3, size: [0.7, 1.3] },
@@ -70,14 +70,14 @@ export const KINDS: readonly PlantKind[] = [
   { id: 'popper', name: 'Spitting pod', slot: 'odd', on: 'PDXT', many: 24, where: (l) => 0.25 + 0.75 * l.turf, drift: 44, gap: 0.58, size: [0.7, 1.3], trick: 'burst', pick: { item: 'featherseed', lo: 2, hi: 5, act: 'Take the seeds, carefully' } },
   { id: 'loftplum', name: 'Lofting plum', slot: 'odd', on: 'TXOPI', many: 5, where: (l) => 0.3 + 0.7 * l.turf, drift: 70, gap: 0.45, size: [0.85, 1.25], trick: 'float', pick: { item: 'loftplum', lo: 1, hi: 2, act: 'Pull down a lofting plum' } },
   { id: 'shyleaf', name: 'Shy leaf', slot: 'odd', on: 'TOXP', many: 170, where: (l) => 0.5 * meadow(l) + 0.5 * under(l), drift: 14, gap: 0.66, size: [0.7, 1.2], trick: 'shy', press: 'Took eleven tries. It kept folding up.' },
-  { id: 'footlight', name: 'Footlight', slot: 'odd', on: 'XPTI', many: 300, where: (l) => 0.3 + 0.7 * under(l), drift: 15, gap: 0.64, size: [0.7, 1.3], trick: 'glow', press: 'Still lights up when somebody walks past the shelf.' },
+  { id: 'footlight', name: 'Footlight', slot: 'odd', on: 'XPTI', many: 210, where: (l) => 0.3 + 0.7 * under(l), drift: 15, gap: 0.64, size: [0.7, 1.3], trick: 'glow', press: 'Still lights up when somebody walks past the shelf.' },
   // ---- Flowers
   { id: 'dayeye', name: 'Day’s eye', slot: 'flower', on: 'TXO', many: 1500, where: meadow, drift: 19, gap: 0.55, size: [0.7, 1.25], press: 'Opens at sunrise. Shuts at sunset. Disapproves of eclipses.' },
   { id: 'nightcup', name: 'Night cup', slot: 'flower', on: 'TXOD', many: 900, where: (l) => 0.6 * meadow(l) + 0.4 * l.glade + 0.12 * dry(l), drift: 23, gap: 0.6, size: [0.7, 1.3], pick: { item: 'moonpetal', lo: 1, hi: 3, act: 'Gather moon petals' }, press: 'Only opens for the dark. Picked by lamplight, which it did not care for.' },
   { id: 'spire', name: 'Spire flower', slot: 'flower', on: 'TXOP', many: 800, where: (l) => Math.max(meadow(l), l.glade), drift: 26, gap: 0.6, size: [0.65, 1.35], press: 'Opens from the bottom up, like somebody coming downstairs backwards.' },
   { id: 'poppy', name: 'Paper poppy', slot: 'flower', on: 'TDX', many: 1100, where: (l) => 0.8 * meadow(l) + 0.3 * l.turf * (1 - l.damp), drift: 31, gap: 0.62, size: [0.7, 1.2], press: 'Four petals, all of them creased, as if packed in a hurry.' },
   { id: 'globe', name: 'Globe thistle', slot: 'flower', on: 'TXPD', many: 420, where: (l) => 0.6 * meadow(l) + 0.3 * l.high, drift: 24, gap: 0.6, size: [0.7, 1.3], press: 'The only flower in the book that fought back.' },
-  { id: 'woodstar', name: 'Wood star', slot: 'flower', on: 'TOX', many: 2100, where: (l) => under(l) + 0.3 * l.glade, drift: 17, gap: 0.5, size: [0.7, 1.2], press: 'Comes up before the leaves do, to have the light to itself.' },
+  { id: 'woodstar', name: 'Wood star', slot: 'flower', on: 'TOX', many: 1250, where: (l) => under(l) + 0.3 * l.glade, drift: 17, gap: 0.5, size: [0.7, 1.2], press: 'Comes up before the leaves do, to have the light to itself.' },
   { id: 'frostlily', name: 'Frost lily', slot: 'flower', on: 'I', always: true, many: 260, where: (l) => 0.35 + 0.65 * l.glade, drift: 30, gap: 0.55, size: [0.6, 1.5], pick: { item: 'frostnectar', lo: 1, hi: 2, act: 'Tip out the frost nectar' }, press: 'Opens only at night. It is ice all the way down and would like to be kept that way.' },
   { id: 'sulphurbell', name: 'Brimstone bell', slot: 'flower', on: 'P', always: true, many: 700, where: (l) => 0.3 * l.turf + 0.7 * l.damp, drift: 20, gap: 0.55, size: [0.7, 1.3], press: 'The page it is pressed on has gone brown, and so have the two behind it.' },
   // ---- Good for something
@@ -88,16 +88,16 @@ export const KINDS: readonly PlantKind[] = [
   { id: 'samphire', name: 'Samphire', slot: 'herb', on: 'TOXP', always: true, many: 500, where: (l) => l.shore, drift: 15, gap: 0.45, size: [0.7, 1.3], pick: { item: 'samphire', lo: 2, hi: 4, act: 'Cut the samphire' } },
   { id: 'livingstone', name: 'Living stones', slot: 'herb', on: 'D', always: true, many: 130, where: dry, drift: 25, gap: 0.5, size: [0.7, 1.4], pick: { item: 'stonebud', lo: 1, hi: 2, act: 'Take a stone bud' }, press: 'Looks like a pebble, and presses like one.' },
   // ---- What lies about
-  { id: 'moss', name: 'Moss', slot: 'floor', on: 'TOXPI', always: true, many: 420, where: (l) => saturate(0.8 * l.wood + 0.9 * l.bank + 0.5 * l.high + 0.25 * l.rock), drift: 8, gap: 0.45, size: [0.6, 1.7], lies: true },
-  { id: 'litter', name: 'Leaf litter', slot: 'floor', on: 'TXPO', always: true, many: 1500, where: under, drift: 7, gap: 0.3, size: [0.7, 1.5], lies: true },
-  { id: 'clover', name: 'Clover', slot: 'floor', on: 'TXO', always: true, many: 800, where: (l) => meadow(l) + 0.3 * l.glade, drift: 9, gap: 0.5, size: [0.7, 1.4], lies: true },
-  { id: 'creeper', name: 'Running ivy', slot: 'floor', on: 'TOXP', always: true, many: 130, where: (l) => Math.max(under(l), 0.5 * l.rock), drift: 15, gap: 0.55, size: [0.7, 1.5], lies: true },
-  { id: 'straw', name: 'Straw grass', slot: 'floor', on: 'DPTIX', always: true, many: 950, where: (l) => (1 - l.brook) * Math.max(0.25, l.turf) * (1 - l.wood * 0.6) * (1 - l.snow * 0.5), drift: 20, gap: 0.42, size: [0.6, 1.4] },
+  { id: 'moss', name: 'Moss', slot: 'floor', on: 'TOXPI', always: true, many: 700, where: (l) => saturate(0.8 * l.wood + 0.9 * l.bank + 0.5 * l.high + 0.25 * l.rock), drift: 8, gap: 0.45, size: [0.6, 1.7], lies: true },
+  { id: 'litter', name: 'Leaf litter', slot: 'floor', on: 'TXPO', always: true, many: 3600, where: under, drift: 7, gap: 0.3, size: [0.7, 1.5], lies: true },
+  { id: 'clover', name: 'Clover', slot: 'floor', on: 'TXO', always: true, many: 1300, where: (l) => meadow(l) + 0.3 * l.glade, drift: 9, gap: 0.5, size: [0.7, 1.4], lies: true },
+  { id: 'creeper', name: 'Running ivy', slot: 'floor', on: 'TOXP', always: true, many: 260, where: (l) => Math.max(under(l), 0.5 * l.rock), drift: 15, gap: 0.55, size: [0.7, 1.5], lies: true },
+  { id: 'straw', name: 'Straw grass', slot: 'floor', on: 'DPTIX', always: true, many: 1500, where: (l) => (1 - l.brook) * Math.max(0.25, l.turf) * (1 - l.wood * 0.6) * (1 - l.snow * 0.5), drift: 20, gap: 0.42, size: [0.6, 1.4] },
   { id: 'cushion', name: 'Cushion plant', slot: 'floor', on: 'TXI', always: true, many: 420, where: (l) => l.high * (1 - 0.5 * l.snow) + 0.15 * l.rock, drift: 12, gap: 0.45, size: [0.6, 1.5], lies: true },
   { id: 'lichen', name: 'Map lichen', slot: 'floor', on: 'IDXP', always: true, many: 300, where: (l) => 0.35 + 0.65 * l.rock, drift: 13, gap: 0.5, size: [0.6, 1.6], lies: true },
   { id: 'blister', name: 'Blister moss', slot: 'floor', on: 'P', always: true, many: 420, where: (l) => 0.3 + 0.7 * l.damp, drift: 11, gap: 0.5, size: [0.6, 1.8], lies: true },
-  { id: 'pebble', name: 'Pebbles', slot: 'floor', on: 'TOXDIPB', always: true, many: 620, where: (l) => saturate(0.3 + 0.7 * (1 - l.turf) + 2 * l.brook + l.bank + 0.5 * l.shore), drift: 9, gap: 0.36, size: [0.5, 1.9], lies: true },
-  { id: 'twigs', name: 'Twigs', slot: 'floor', on: 'TXPOD', always: true, many: 170, where: (l) => under(l) + 0.15 * l.turf + 0.4 * l.shore, drift: 12, gap: 0.3, size: [0.7, 1.5], lies: true },
+  { id: 'pebble', name: 'Pebbles', slot: 'floor', on: 'TOXDIPB', always: true, many: 800, where: (l) => saturate(0.3 + 0.7 * (1 - l.turf) + 2 * l.brook + l.bank + 0.5 * l.shore), drift: 9, gap: 0.36, size: [0.5, 1.9], lies: true },
+  { id: 'twigs', name: 'Twigs', slot: 'floor', on: 'TXPOD', always: true, many: 330, where: (l) => under(l) + 0.15 * l.turf + 0.4 * l.shore, drift: 12, gap: 0.3, size: [0.7, 1.5], lies: true },
 ];
 export const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<string, PlantKind>;
 

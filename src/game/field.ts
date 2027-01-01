@@ -330,8 +330,9 @@ export class Field {
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
     // In town there is enough to look at. What is kilometres off is on the list of places.
     const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
+    const among = town || (!!feet && c.steads().slice(0, 2).some((s) => s.dir.angleTo(feet) * feet.length() < s.radius));
     for (const { s, d } of near.slice(0, MARKS)) {
-      if (town && d > 900) break;
+      if (among && d > 900) break;
       // From close by anybody can see what it is. What it is called takes a scan, or walking up to it.
       if (feet && d < s.radius + 150 && !this.has(s, 'seen')) this.done(s, 'seen');
       const known = this.has(s, 'seen'), plain = known || d < TELL, one = WORD[s.kind].one, state = progress(s.kind, this.words(s));

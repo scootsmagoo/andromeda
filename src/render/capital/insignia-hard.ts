@@ -81,9 +81,11 @@ export function pole(g: Soup, w: number, low: number, gilt: boolean) {
   const x = w + 0.3; g.use(Mat.Cloth, CHALK); g.rod(x, 0, 0.84, x, low + 1.15, 0.3, 0.016, 0.016, 3); g.use(Mat.Metal, DARK); block(g, x, low + 1.15, 0.12, 0.13, 0.2, 0.1); g.rod(x - 0.2, low + 1.2, 0.3, x + 0.2, low + 1.2, 0.3, 0.03, 0.03, 5); g.use(Mat.Cloth, CHALK); g.turned(x, low + 0.98, 0.3, [[0.07, 0], [0.11, 0.08], [0.1, 0.2], [0.06, 0.3]], 7);
 }
 /** What a great screen is bolted into, and the cabinet under it that somebody has a key to. Frame: the middle of the picture, z 0 a little off the wall. */
-export function casing(g: Soup, w: number, h: number, low: number, back: number, open: boolean) {
+export function casing(g: Soup, w: number, h: number, low: number, back: number, open: boolean, free = false) {
   const X = w, Y = h / 2; g.use(Mat.Plate, IRON, [0.08, 0.078, 0.08], 1.6); block(g, 0, 0, -0.34, X + 0.35, Y + 0.35, 0.26); g.use(Mat.Metal, GILT); for (const e of [-1, 1]) { block(g, e * (X + 0.24), 0, -0.02, 0.1, Y + 0.34, 0.1); block(g, 0, e * (Y + 0.24), -0.02, X + 0.34, 0.1, 0.1); } g.use(Mat.Metal, IRON); block(g, 0, Y + 0.62, 0.25, X + 0.5, 0.07, 0.5);
-  for (const e of [-1, 1]) for (const f of [-1, 1]) g.rod(e * X * 0.8, f * Y * 0.8, -0.4, e * X * 0.8, f * Y * 0.8 + 0.8, back - 0.05, 0.06, 0.06, 4); g.rod(0, -Y, -0.4, 0, low + 2, back + 0.12, 0.05, 0.05, 5);
+  if (free) { g.use(Mat.Metal, IRON); block(g, 0, low + 0.4, back + 0.16, 0.1, 0.4, 0.1); }
+  if (free) for (const e of [-1, 1]) { g.use(Mat.Plate, GRANITE, GRANITE, 1.2); block(g, e * X * 0.72, low + 0.5, -0.4, 0.75, 0.5, 0.95); g.use(Mat.Metal, IRON); block(g, e * X * 0.72, (low - Y) / 2, -0.45, 0.24, (-Y - low) / 2, 0.34); g.rod(e * X * 0.72, low + 1, -1.1, e * X * 0.72, -Y * 0.2, -0.7, 0.12, 0.08, 6); }
+  else for (const e of [-1, 1]) for (const f of [-1, 1]) g.rod(e * X * 0.8, f * Y * 0.8, -0.4, e * X * 0.8, f * Y * 0.8 + 0.8, back - 0.05, 0.06, 0.06, 4); g.rod(0, -Y, -0.4, 0, low + 2, back + 0.12, 0.05, 0.05, 5);
   const y = low + 1.35, z = back + 0.16; g.use(Mat.Plate, [0.16, 0.15, 0.14], IRON, 0.9); block(g, 0, y, z, 0.42, 0.62, 0.16); g.use(Mat.Lamp, open ? [0.2, 1, 0.45] : [1, 0.25, 0.1], GLOW, 5); block(g, 0.28, y + 0.5, z + 0.17, 0.035, 0.035, 0.015); g.use(Mat.Metal, GILT); g.rod(-0.3, y - 0.12, z + 0.2, -0.3, y + 0.12, z + 0.2, 0.02, 0.02, 4);
 }
 /** Stone round a relief, lamps along its foot. Frame: its middle, z 0 its face. */

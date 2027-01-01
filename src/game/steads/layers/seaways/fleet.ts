@@ -77,6 +77,7 @@ export class Vessel {
 /** Every ship there is to see from here, kept where the timetable says or wherever whoever has them puts them, and everybody on them. */
 export class Fleet {
   readonly ships = new Map<string, Vessel>(); private wait = 0; readonly wakes: Wakes; readonly sheet: WindSheet; readonly puffs: CrashFx; readonly glints: Glints; private shine: FxFollow; private crowd: Crowd | null = null; private folk = new THREE.Group(); private people: Walkers; private t = { value: 0 };
+  /** What a squall puts on top. */ extraBlow = 0;
   readonly origin = V(); readonly turn = new THREE.Quaternion(); private back = new THREE.Quaternion(); private laid = false; readonly wind = V(1, 0, 0); blow = 8; night = 0; /** What lamps come to just now. */ glare = 0; readonly windSeed: number; private most: number; /** The ship the player stands on. */ on: Vessel | null = null; private spot = V(); /** More lights, and more people, from whoever has some: patch metres. */ extra: ((g: Glints, k: number) => void)[] = [];
   constructor(readonly body: PlanetBody, readonly c: Ctx, readonly wave: number) {
     this.wakes = new Wakes(c.world, body); this.sheet = new WindSheet(c.world, body); this.puffs = new CrashFx(c.world, body); this.glints = new Glints(90, c.world.pipe.depthUniforms as never, this.t); this.shine = new FxFollow(body.group); this.shine.add(this.glints.mesh); c.world.fx.add(this.shine); body.group.add(this.folk); this.windSeed = (body.def.seed % 1000) / 37;
@@ -92,7 +93,7 @@ export class Fleet {
   get(W: Seaways, line: Line, i: number) { const k = `${line.id}:${i}`; let v = this.ships.get(k); if (!v) { const s = vesselOf(line, i), people = W.ports[line.legs[0]!.from]!.s.people, own = people && PEOPLE_SHIPS[people], kind = own && line.trade === 'ferry' && i % 3 === 0 && SPEC[own].L > 20 ? own : s.kind; v = this.add(new Vessel(k, kind, s.seed, s.name, this.body, line, i, people)); } return v; }
   update(dt: number, W: Seaways | null) {
     const c = this.c, near = c.near, t = c.time; this.lay(near); this.t.value = t % 4000; const up = a.copy(near).normalize(), high = near.length() - this.R;
-    this.blow = windAt(near, t, this.windSeed, this.wind); const s = b.copy(up).applyQuaternion(this.body.quat).dot(this.body.sunDir); this.night = 1 - smoothstep(-0.06, 0.14, s); this.glare = this.night * clamp(1.5 * (0.6 / Math.max(1e-3, c.world.pipe.exposure)) ** 1.45, 0.16, 1.6);
+    this.blow = windAt(near, t, this.windSeed, this.wind) + this.extraBlow; const s = b.copy(up).applyQuaternion(this.body.quat).dot(this.body.sunDir); this.night = 1 - smoothstep(-0.06, 0.14, s); this.glare = this.night * clamp(1.5 * (0.6 / Math.max(1e-3, c.world.pipe.exposure)) ** 1.45, 0.16, 1.6);
     if (W && (this.wait -= dt) < 0) { this.wait = 1; const want = new Set<string>(); if (high < 4000) for (const { line, i } of shipsNear(W, up, SEEN, t)) { want.add(`${line.id}:${i}`); this.get(W, line, i); } for (const v of [...this.ships.values()]) if (v.line && !want.has(v.key) && v !== this.on) this.remove(v); }
     // Whoever stands on one goes where she goes, and looks where she turns.
     const w = c.walker, feet = c.feet && !c.room ? c.feet : null; if (this.on && (!feet || !this.ships.has(this.on.key) || !this.on.aboard(feet) && !c.riding)) this.on = null; if (feet && !this.on) for (const v of this.ships.values()) if (v.aboard(feet)) { this.on = v; break; }
@@ -132,8 +133,8 @@ export class Fleet {
     this.crowd.update(dt, T, P, eye);
   }
   collide(p: V3, r: number) { for (const v of this.ships.values()) { if (p.distanceToSquared(v.pos) > (v.radius + r) ** 2) continue; const l = v.to(p, a), y = l.y, to = v.decks.shove(l.x, y, l.z, r); if (to) v.from(to[0], y, to[1], p); } }
-  floor(p: V3) { let h = -Infinity; for (const v of this.ships.values()) { if (p.distanceToSquared(v.pos) > (v.radius + 3) ** 2) continue; const l = v.to(p, a), f = v.decks.floor(l.x, l.y + 0.05, l.z); if (f > -Infinity) h = Math.max(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
-  ceiling(p: V3) { let h = Infinity; for (const v of this.ships.values()) { if (p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a), f = v.decks.S.ceiling(l.x, l.y, l.z); if (f < Infinity) h = Math.min(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
-  blocked(p: V3) { for (const v of this.ships.values()) { if (p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a); if (v.decks.inside(l.x, l.y, l.z)) return true; } return false; }
+  floor(p: V3, skip: Vessel | null = null) { let h = -Infinity; for (const v of this.ships.values()) { if (v === skip || p.distanceToSquared(v.pos) > (v.radius + 3) ** 2) continue; const l = v.to(p, a), f = v.decks.floor(l.x, l.y + 0.05, l.z); if (f > -Infinity) h = Math.max(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
+  ceiling(p: V3, skip: Vessel | null = null) { let h = Infinity; for (const v of this.ships.values()) { if (v === skip || p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a), f = v.decks.S.ceiling(l.x, l.y, l.z); if (f < Infinity) h = Math.min(h, v.from(l.x, f, l.z, b).length() - this.R); } return h; }
+  blocked(p: V3, skip: Vessel | null = null) { for (const v of this.ships.values()) { if (v === skip || p.distanceToSquared(v.pos) > v.radius ** 2) continue; const l = v.to(p, a); if (v.decks.inside(l.x, l.y, l.z)) return true; } return false; }
   dispose() { for (const v of [...this.ships.values()]) this.remove(v); this.wakes.dispose(); this.sheet.dispose(); this.puffs.dispose(); this.c.world.fx.remove(this.shine); this.glints.dispose(); this.crowd?.dispose(); this.folk.removeFromParent(); }
 }

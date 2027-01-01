@@ -24,6 +24,7 @@ import type { Audio } from './audio';
 import type { Dealings } from './dealings';
 import type { Hands } from './hands';
 import type { Talk } from '../ui/talk';
+import type { Sheet } from '../ui/sheet';
 import type { FieldSave } from './field-save';
 import type { Ally, GroundArena } from './firefight';
 import type { Mark } from './flight';
@@ -129,7 +130,7 @@ export interface Ctx {
   /** The city drawn here, if there is one; everybody out in it; every car; and what the law has heard. */ readonly city: City | null; readonly people: People | null; readonly cars: Cars; readonly law: Law; /** Who is fighting whom, and the player's part in it. */ readonly war: War; /** What can be brought down. */ readonly havoc: Havoc; /** Every ship under way in the system. */ readonly ships: Traffic | null;
   /** Where the player asked the map to take them, planet axes. */ readonly bound: { body: PlanetBody; pos: V3; name: string } | null;
   /** The wildlife, if there is any here. */ readonly life: Life | null; /** Where the ship is parked, planet axes, or null if it is not. */ readonly parked: V3 | null; /** The player's own colony on this world, its middle. */ readonly home: V3 | null; /** Address of the star. */ readonly star: string;
-  /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** Who works for the player. */ readonly crew: Hands;
+  /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** A page of one's own over the whole screen, the game stopped behind it. */ readonly sheet: Sheet; /** Off to a place by its key, as from the Places list: there at once, or by warp. */ travel(key: string, how: 'appear' | 'warp'): void; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Every village, harbour, moon base and so on of this world, nearest first, or none while that is still being worked out. */ steads(): readonly Stead[];
   /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void;

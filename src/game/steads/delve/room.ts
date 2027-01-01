@@ -28,7 +28,7 @@ import { AIR, CAPTIVE, KEEPER, RIVALS, STORY } from './words';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V();
 /** Whoever takes one from floor to floor. */
-export interface Diver { readonly c: Ctx; readonly stead: Stead; readonly body: PlanetBody; readonly mark: Mark; go(n: number, how: 'down' | 'up' | 'fall' | 'again', at?: V3): void; up(): void; won(): void }
+export interface Diver { falls: { n: number; k: number }; readonly ease: number; readonly c: Ctx; readonly stead: Stead; readonly body: PlanetBody; readonly mark: Mark; go(n: number, how: 'down' | 'up' | 'fall' | 'again', at?: V3): void; up(): void; won(): void }
 
 /** One floor: everything on it that opens, shuts, bites, burns or talks. */
 export class DelveRoom implements Room {
@@ -42,7 +42,7 @@ export class DelveRoom implements Room {
     const gone = (room: number) => !!(this.bits[1] & (1 << room)); this.full = new Map(); for (const f of F.foes) if (!gone(f.room)) this.full.set(f.room, (this.full.get(f.room) ?? 0) + 1); for (const R of F.rooms) if (gone(R.id)) this.cleared.add(R.id);
     this.lit = F.rooms.map(() => 1); const g = new Rng(hash32(F.delve.seed, F.n, 7)); this.gust = F.rooms.map((R) => (sort === 'crypt' && R.role !== 'landing' && R.role !== 'camp' && R.role !== 'shop' && R.role !== 'bottom' && R.role !== 'cache' && g.chance(0.45 + 0.5 * (F.n / F.delve.floors)) ? g.range(3, 8) : 1e9)); kit.u.uRoom.value.fill(1);
     this.view = new FoeView(c.world, sort, kit.look); this.deck.group.add(this.view.group); const k = 1 + 0.085 * (F.n - 1);
-    this.foes = new Foes(c, this.deck, this.view, F.foes.map((f) => f), { k, calm: sort === 'crypt' ? (r) => this.lit[r]! > 0.5 : undefined, dead: () => this.count(), struck: (r) => { if (this.lit[r]! > 0.5) { this.gust[r] = 0; c.shout('A voice in the wall', 'Well, really.'); } } }, (i) => gone(F.foes[i]!.room));
+    this.foes = new Foes(c, this.deck, this.view, F.foes.map((f) => f), { k, calm: sort === 'crypt' ? (r) => this.lit[r]! > 0.5 : undefined, dead: () => this.count(), struck: (r) => { if (this.lit[r]! > 0.5) { this.gust[r] = 0; c.shout('A voice in the wall', 'Well, really.'); } } }, (i) => gone(F.foes[i]!.room)); this.foes.ease = d.ease;
     this.traps = new Traps(c, this.deck, this.foes, hasRelic(c, 'bank') ? 0.62 : 1);
     if (F.foes.some((f) => f.k === 'bug') || (F.last && sort === 'mine')) { Bugs.warm(); this.bugs = new Bugs(c, this.deck, F.foes, gone, (b) => { const r = new Rng(hash32(F.n, b.id.length, Math.round(b.age * 100))); for (const [id, p, lo, hi] of YIELD[b.kind].items) if (r.chance(p * 0.4)) c.pack.add(id, r.int(lo, hi)); if (r.chance(0.3)) this.foes.drop(b.rig.pos, 'heart', 15); if (r.chance(0.4)) this.foes.drop(b.rig.pos, 'coin', r.int(6, 14) + F.n * 2); this.count(); this.bottom?.bug(b); }); }
     const crew = F.foes.filter((f) => f.k === 'crew' && !gone(f.room)); if (crew.length) this.war = new Skirmish(c, { room: this.deck, guards: crew.map((f): GuardSpawn => { const r = new Rng(f.seed); return { pos: V(f.x, f.y, f.z), face: V(Math.sin(f.r), 0, Math.cos(f.r)), room: f.room, rank: r.weighted([['hand', 4], ['guard', 4], ['heavy', F.n > 2 ? 1.4 : 0]] as const), beat: r.chance(0.4) ? 5 : undefined }; }), cover: this.deck.cover, nodes: this.deck.nodes, difficulty: 0.75 + F.n * 0.07, seed: this.deck.def.seed, onDown: (g) => { if (g.pos) this.foes.drop(g.pos.clone().setY(g.pos.y + 0.8), g.seed % 3 ? 'coin' : 'heart', g.seed % 3 ? 10 + F.n * 2 : 18); this.count(); } });
@@ -118,7 +118,7 @@ export class DelveRoom implements Room {
   }
   /** Not the end of anything: one is on one's feet again by the stairs. */
   private fell() {
-    const { c, F, d } = this, K = c.armed.kit; if (hasRelic(c, 'library') && !(this.bits[2] & SAVED) && !F.last) { this.bits[2] |= SAVED; const at = this.safe.clone(); K.heal(); d.go(F.n, 'again', at); c.say('You get up where you fell', 'The bookmark kept your place. It does this once on each floor.'); return; } const lost = Math.min(200, Math.round(c.deals.p.credits * 0.05)); K.heal(); if (lost) c.deals.earn(-lost); d.go(F.n, 'again'); c.say(`You fell on floor ${F.n}`, `You wake by its stairs, ${lost ? `${lost} credits lighter, and ` : ''}what you cleared is still clear.`);
+    const { c, F, d } = this, K = c.armed.kit; if (hasRelic(c, 'library') && !(this.bits[2] & SAVED) && !F.last) { this.bits[2] |= SAVED; const at = this.safe.clone(); K.heal(); d.go(F.n, 'again', at); c.say('You get up where you fell', 'The bookmark kept your place. It does this once on each floor.'); return; } const lost = Math.min(200, Math.round(c.deals.p.credits * 0.05)); K.heal(); if (lost) c.deals.earn(-lost); d.falls = { n: F.n, k: d.falls.n === F.n ? d.falls.k + 1 : 1 }; d.go(F.n, 'again'); c.say(`You fell on floor ${F.n}`, `You wake by its stairs, ${lost ? `${lost} credits lighter, and ` : ''}what you cleared is still clear.${d.falls.k < 4 ? ' Blows land softer here now.' : ''}`);
   }
 
   // ---- What can be done

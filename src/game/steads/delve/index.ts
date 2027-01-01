@@ -45,9 +45,10 @@ export class DelvePlace extends SteadPlace implements Diver {
     for (const [n, k] of this.kits) if (n !== this.at && !wants.includes(n)) { k.dispose(); this.kits.delete(n); }
     for (const n of wants) { if (n < 1 || n > this.delve.floors) continue; const had = this.kits.has(n), k = this.kit(n); if (!had) return; if (!k.fine) { spend(2.5, () => k.step()); return; } }
   }
+  /** How often somebody has fallen on the floor they are on. Each time the place is a little kinder about it, until they are through. */ falls = { n: 0, k: 0 }; get ease() { return Math.max(0.45, 1 - 0.18 * this.falls.k); }
   go(n: number, how: 'down' | 'up' | 'fall' | 'again', at?: THREE.Vector3) {
     // The walker in `c` is last frame's until the next one, and where it stands is where one will be put back outside.
-    const c = this.c; if (c.room) { c.leave(); if (this.out) c.walker!.pos.copy(this.out); } else if (c.walker) this.out = c.walker.pos.clone(); n = Math.max(1, Math.min(this.delve.floors, n)); this.at = n; const k = this.kit(n); k.rush(); const room = new DelveRoom(this, k, how); if (at) room.deck.door.pos.copy(at); c.enter(room, asSite(this.stead));
+    const c = this.c; if (c.room) { c.leave(); if (this.out) c.walker!.pos.copy(this.out); } else if (c.walker) this.out = c.walker.pos.clone(); n = Math.max(1, Math.min(this.delve.floors, n)); this.at = n; if (this.falls.n !== n) this.falls = { n, k: 0 }; const k = this.kit(n); k.rush(); const room = new DelveRoom(this, k, how); if (at) room.deck.door.pos.copy(at); c.enter(room, asSite(this.stead));
   }
   up() { this.c.leave(); }
   won() { this.c.done(asSite(this.stead), 'bottom'); }

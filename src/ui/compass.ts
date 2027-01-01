@@ -13,6 +13,7 @@ export class Compass {
   readonly say = el('p');
   readonly root = el('div', 'compass', this.can, this.say);
   on = false;
+  private had: readonly Bearing[] = []; private age = 9; private faced = NaN; private idle = 0; private inner = 0;
   private wide = 0; private k = 0; private wait = 0;
   /** What was last drawn, for tests. */
   shown: { kind: string; x: number; far: number }[] = [];
@@ -20,9 +21,12 @@ export class Compass {
 
   /** `list` null puts it away. `face` is the way the view looks, clockwise from north. */
   update(dt: number, face: number, list: (() => readonly Bearing[]) | null) {
-    if (!!list !== this.on) { this.on = !!list; this.root.classList.toggle('on', this.on); }
+    if (!!list !== this.on) { this.on = !!list; this.root.classList.toggle('on', this.on); this.age = 9; this.faced = NaN; }
     if (!list || (this.wait -= dt) > 0) return;
     this.wait = 1 / 30;
+    // Somebody standing still and looking at one thing has the strip they had. What is on it is looked up ten times a second, and drawn again when it or the view has turned.
+    const old = ++this.age > 2 || !this.had.length; if (old) { this.age = 0; this.had = list(); } if (Math.abs(turn(face - this.faced)) < 0.0015 && (!old || ++this.idle < 3) && innerWidth === this.inner) return;
+    this.faced = face; this.idle = 0; this.inner = innerWidth;
     const k = Math.min(2, devicePixelRatio || 1), W = Math.round(Math.max(280, Math.min(520, innerWidth * 0.36))), H = 56, c = this.can.getContext('2d')!;
     if (W !== this.wide || k !== this.k) { this.wide = W; this.k = k; this.can.width = W * k; this.can.height = H * k; this.can.style.width = `${W}px`; this.can.style.height = `${H}px`; }
     c.setTransform(k, 0, 0, k, 0, 0);
@@ -32,7 +36,7 @@ export class Compass {
     c.strokeStyle = '#f3eee6'; c.lineWidth = 1.4;
     for (let i = 0; i < 24; i++) { const a = turn((i / 12) * Math.PI - face), x = X(a); if (Math.abs(a) > HALF) continue; c.globalAlpha = soft(x) * 0.55; c.beginPath(); c.moveTo(x, 2); c.lineTo(x, i % 6 ? 6 : 9); c.stroke(); }
     c.fillStyle = '#f3eee6';
-    const here = list().map((b) => ({ b, a: turn(b.at - face) })).sort((p, q) => +(q.b.kind === 'ship') - +(p.b.kind === 'ship') || q.b.far - p.b.far), used: number[] = [];
+    const here = this.had.map((b) => ({ b, a: turn(b.at - face) })).sort((p, q) => +(q.b.kind === 'ship') - +(p.b.kind === 'ship') || q.b.far - p.b.far), used: number[] = [];
     c.font = "600 15px 'Barlow Semi Condensed', sans-serif";
     const placed: { b: Bearing; a: number; x: number; clear: boolean }[] = [];
     // The nearest has first call on the room for its words.

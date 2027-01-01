@@ -31,12 +31,15 @@ export class Mile implements Layer {
   static here: Mile | null = null; run: Run | null = null; private asked = 0; private free = (w: string | null) => (w ? reignOf(this.c).grip(w as never) < LOOSE : false);
   constructor(readonly body: PlanetBody, public c: Ctx) { Mile.here = this; CityTraffic.free = this.free as typeof CityTraffic.free; }
   get L(): CityLayout | null { return this.c.city?.layout ?? null; }
-  get plots(): readonly PlotAt[] { return (this.L && metropole(this.L)?.plots) ?? []; }
+  private had: { L: CityLayout; plots: readonly PlotAt[]; turn: number } | null = null;
+  /** The map turned over, so that the front of a plot, which its `Place` has on its +z, is the line after its block: every `y` here and in `course.ts` is that way round. */
+  private get map() { const L = this.L; if (!L) return null; if (this.had?.L !== L) { const M = metropole(L), turn = M ? M.y0 * 2 + 32 : 0; this.had = { L, turn, plots: M?.plots.map((p) => ({ ...p, cy: turn - p.cy - 1 })) ?? [] }; } return this.had; }
+  get plots(): readonly PlotAt[] { return this.map?.plots ?? []; }
   plot(id: string) { return this.plots.find((p) => p.def.id === id) ?? null; }
   /** Where the player is, in whatever they are in. Planet axes. */ get at(): V3 { return this.c.cars.at?.pos ?? this.c.feet ?? this.c.near; }
   get car(): Car | null { return this.c.cars.at; }
   /** Somewhere on the map of streets, in blocks, and metres over the ground there. */
-  spot(x: number, y: number, h = 0, out = V()): V3 { const L = this.L!, M = metropole(L)!; cornerDir(L.N, M.face, x, y, p3); out.set(p3[0], p3[1], p3[2]).normalize(); return out.multiplyScalar(this.body.def.radius + this.body.heightAt(out) + h); }
+  spot(x: number, y: number, h = 0, out = V()): V3 { const L = this.L!, M = metropole(L)!; cornerDir(L.N, M.face, x, this.map!.turn - y, p3); out.set(p3[0], p3[1], p3[2]).normalize(); return out.multiplyScalar(this.body.def.radius + this.body.heightAt(out) + h); }
   /** Metres to a block. */ get block() { const L = this.L!; return (L.R * Math.PI) / 2 / L.N; }
   /** The street in front of a plot. */ door(p: PlotAt, h = 0) { return this.spot(p.cx + 0.5, p.cy + 1, h); }
   begin(r: Run) { this.run?.dispose(); this.run = r; }

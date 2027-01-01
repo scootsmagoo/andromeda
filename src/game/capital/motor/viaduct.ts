@@ -14,7 +14,7 @@ export class Viaduct extends MotorPlace {
   constructor(s: PlotStead, b: PlanetBody, c: Ctx) { super(s, b, c, 8); this.most = 10; for (let i = 0; i < ARCH.n; i++) if (i !== 3) this.later(() => this.arch(i)); this.later(() => this.yard()); this.finish(this.kit); this.later(() => this.folk()); }
   /** A floor, a lit vault, a sign over it, and somebody's whole working life. */
   private arch(i: number) {
-    const k = this.kit, x = archX(i), z = ARCH.z, w = ARCH.wide / 2 - 2.4, y = (this.y[i] = this.pad(x, z, w, ARCH.hz - 0.4, i === 4 ? [0.3, 0.24, 0.18] : [0.16, 0.155, 0.15], i === 4 ? K.tile : K.wall)), B = z - ARCH.hz + 1.1, F = z + ARCH.hz; this.clear([{ x, z: F, r: 12 }]);
+    const k = this.kit, x = archX(i), z = ARCH.z, w = ARCH.wide / 2 - 2.4, y = (this.y[i] = this.pad(x, z, w, ARCH.hz - 0.4, i === 4 ? [0.3, 0.24, 0.18] : [0.16, 0.155, 0.15], i === 4 ? K.wall : K.wall)), B = z - ARCH.hz + 1.1, F = z + ARCH.hz; this.clear([{ x, z: F, r: 12 }]);
     const c: Rgb = [COOL, [1, 0.5, 0.15], WARM, WARM, [1, 0.62, 0.3], [0.5, 1, 0.75], [1, 0.3, 0.2]][i] as Rgb, name = ['Farthing', 'Tallow Taxis', 'Tallow Taxis', '', 'The Warm Engine', 'Parts', 'To let'][i]!;
     for (const s of [-1, 1]) { k.glow(i === 6 ? WARM : [1, 0.9, 0.72], i === 6 ? 1.2 : 3.4); k.box(x + s * w * 0.55, 8.6, z + 1, 0.18, 0.12, 9); k.mat(DARK).box(x + s * w * 0.55, 8.72, z + 1, 0.34, 0.1, 9.2); this.lamp(x + s * w * 0.55, 8, z + 1, [1, 0.88, 0.7], i === 6 ? 1.1 : 3.2, 11, s < 0); }
     if (i !== 6 && i !== 2) { k.mat(DARK).box(x, 9.9, F + 0.12, Math.min(14, name.length * 1.05 + 2), 2.1, 0.2, 0.05); k.text(this.signs, name, x, 10.3, F + 0.25, 1.35, c, 4, 13); for (const s of [-1, 1]) this.lamp(x + s * 4, 9.5, F + 1.6, c, 1.4, 8); }

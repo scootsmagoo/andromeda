@@ -31,7 +31,7 @@ export abstract class MotorPlace extends PlotPlace {
   /** The highest the ground gets inside a box. */
   protected top(x: number, z: number, hx: number, hz: number) { let h = -1e9; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) h = Math.max(h, this.ground(x + (hx * i) / 3, z + (hz * j) / 3)); return h; }
   /** A level floor over whatever the ground does, with a lower step round it. Returns its height. */
-  protected pad(x: number, z: number, hx: number, hz: number, col: Rgb, kind: number = K.tile, y = this.top(x, z, hx, hz) + 0.06): number {
+  protected pad(x: number, z: number, hx: number, hz: number, col: Rgb, kind: number = K.wall, y = this.top(x, z, hx, hz) + 0.06): number {
     const k = this.kit; let low = 0; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) low = Math.min(low, this.ground(x + a * hx, z + b * hz) - y); k.mat(col, kind).box(x, y + low - 0.5, z, hx * 2, 0.5 - low, hz * 2, 0.04); this.S.slab({ x, z, r: 0, hx, hz, y }); if (low < -0.5) { k.mat(DARK, K.wall).box(x, y + low - 0.6, z, hx * 2 + 1.1, 0.6 - low - 0.45, hz * 2 + 1.1, 0.03); this.S.slab({ x, z, r: 0, hx: hx + 0.55, hz: hz + 0.55, y: y - 0.45 }); } return y;
   }
   /** Something to bump into as well as to see. */

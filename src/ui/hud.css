@@ -215,6 +215,9 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-bark b { font-weight: 600; color: var(--gold); margin-right: 9px; }
 .hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark:not(.call) { visibility: hidden; }
 
+/* In a small window the keys stand higher up: what somebody says goes over them, and a shout over that. */
+@media (max-width: 1240px) { .hud:not(.bare) .hud-read { bottom: 180px; } .hud.hud:not(.bare):not(.aside):has(.hud-read.on) .hud-bark { bottom: auto; top: 96px; } }
+
 /* What to build, along the bottom. */
 .hud-strip { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(1100px, calc(100% - 48px)); display: none; text-align: center; }
 .hud.building .hud-strip { display: block; }

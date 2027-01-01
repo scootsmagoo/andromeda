@@ -113,7 +113,7 @@ export interface Ctx {
   hurt(n: number): void; shove(v: V3, hard: number): void;
   shake(k: number): void;
   /** Out of hull: carried back to the ship. */ fall(): void;
-  /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. */ rest(secs: number): void;
+  /** Sleeps through so many seconds: the worlds turn, and nothing else gets on with anything. `awake`, and with their eyes open. */ rest(secs: number, awake?: boolean): void;
   /** Everything out here that weapons can hit, for a fight that has its own arena. */ readonly quarry: Quarry;
   /** Into a room that is reached from `site`, and back out to where they came in. */
   enter(room: Room, site: Site): void; leave(): void;

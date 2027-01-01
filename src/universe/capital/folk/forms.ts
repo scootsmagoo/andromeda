@@ -75,7 +75,7 @@ export const COMMONS = { r: 24, wing: 9 };
 /** Where each of the three kitchens is, and which way it looks: at the fire. */
 export const kitchens = (['veshi', 'korrum', 'ithiri'] as const).map((who, i) => { const a = -Math.PI / 2 + (i - 1) * 1.5; return { who, x: Math.cos(a) * 25, z: Math.sin(a) * 25, a: Math.atan2(-Math.cos(a), -Math.sin(a)) }; });
 export const commons: PlotForm = patch((o, r) => {
-  const p = court(o, r, ['ithiri', 'korrum', 'veshi', 'korrum'], 2, 5); p.next(); p.hue = c('#8a8276', 0.8); p.drum(0, 0, 34, 0, 0.34, S.Flags); p.drum(0, 0, 6.5, 0.34, 0.76, S.Carved, 1, 8);
+  const p = court(o, r, ['ithiri', 'korrum', 'veshi', 'korrum'], 2, 5); p.next(); p.hue = c('#8a8276', 0.8); p.drum(0, 0, 6.5, 0.34, 0.76, S.Carved, 1, 8);
 });
 
 // ---- The Lantern Quarters

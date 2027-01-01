@@ -106,7 +106,8 @@ export class Light {
   shade(glass: readonly Glass[], turn: THREE.InstancedBufferAttribute, spot: THREE.InstancedBufferAttribute) {
     const g = new THREE.InstancedBufferGeometry(), v: number[] = [0, 0, 0], ix: number[] = []; for (let i = 0; i < 6; i++) { const w = (i / 6) * Math.PI * 2; v.push(Math.cos(w), Math.sin(w), 0); ix.push(0, i + 1, ((i + 1) % 6) + 1); } g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.setAttribute('aP', spot); g.setAttribute('aN', turn); g.instanceCount = glass.length;
     const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uR: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3() } }, vertexShader: `attribute vec4 aP, aN; uniform vec3 uR, uU, uF; ${TURN_GLSL} void main() { vec3 x, y; axes(aN, x, y); vec3 p = aP.xyz + (x * position.x + y * position.y) * aP.w; gl_Position = vec4(dot(p, uR), dot(p, uU), 0.5 * dot(p, uF), dot(p, uF)); }`, fragmentShader: 'void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }' });
-    this.cast = new THREE.Mesh(g, mat); this.cast.frustumCulled = false; this.stage.add(this.cast); this.stage.background = new THREE.Color(1, 1, 1); this.trash.push(g, mat); for (let i = 0; i < 6; i++) this.look();
+    this.cast = new THREE.Mesh(g, mat); this.cast.frustumCulled = false; this.stage.add(this.cast); this.stage.background = new THREE.Color(1, 1, 1); this.trash.push(g, mat); const cast = this.cast; this.cast = null;
+    void this.world.pipe.warm.ahead(this.stage, this.eye, cast, [[mat, this.cube]]).then(() => { if (!this.trash.length) return; this.cast = cast; for (let i = 0; i < 6; i++) this.look(); });
   }
   /** One side of the box. */
   private look() {

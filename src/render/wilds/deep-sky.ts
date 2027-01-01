@@ -196,9 +196,9 @@ export class DeepSky {
     this.mesh.onBeforeRender = (r, _s, cam) => this.render(r as THREE.WebGLRenderer, cam as THREE.PerspectiveCamera);
     world.fx.add(this.mesh);
     // Asked for well before anybody is near enough to see it.
-    const was = world.renderer.getRenderTarget(); world.renderer.setRenderTarget(this.a); for (const m of [this.smooth, this.march]) { this.quad.material = m; world.renderer.compile(this.scene, this.cam); } world.renderer.setRenderTarget(was);
+    void world.pipe.warm.ahead(this.scene, this.cam, this.quad, [[this.march, this.a], [this.smooth, this.b]]).then(() => { this.there = true; });
   }
-  private scale: number;
+  private scale: number; /** It can be drawn. */ there = false;
   private pass(r: THREE.WebGLRenderer, m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) { this.quad.material = m; r.setRenderTarget(t); r.render(this.scene, this.cam); }
   private render(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) {
     const u = this.march.uniforms, S = this.world.pipe.size, w = Math.max(2, Math.ceil(S.x * this.scale)), h = Math.max(2, Math.ceil(S.y * this.scale));

@@ -111,7 +111,7 @@ export interface Event { at: V3; /** Metres. */ reach: number; /** 1 draws them 
 
 /** Very many small machines. Where each is and how fast it is going lives on the graphics card and never comes back from there. */
 export class Flock {
-  readonly side: number; readonly many: number; readonly at = V(); private targets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; private now = 0; private scene = new THREE.Scene(); private cam = new THREE.Camera(); private stepM: THREE.ShaderMaterial; private drawM: THREE.ShaderMaterial; private hazeM: THREE.ShaderMaterial; private bin: { dispose(): void }[] = []; private hold: Floating; private none: [THREE.DataTexture, THREE.DataTexture]; private haze: THREE.Mesh; readonly mesh: THREE.Mesh; private late = 0;
+  readonly side: number; readonly many: number; readonly at = V(); private targets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; private now = 0; private scene = new THREE.Scene(); private cam = new THREE.Camera(); private stepM: THREE.ShaderMaterial; private drawM: THREE.ShaderMaterial; private hazeM: THREE.ShaderMaterial; private bin: { dispose(): void }[] = []; private hold: Floating; private none: [THREE.DataTexture, THREE.DataTexture]; private haze: THREE.Mesh; readonly mesh: THREE.Mesh; private there = false;
   readonly u; readonly events: Event[] = Array.from({ length: EVENTS }, () => ({ at: V(), reach: 0, kind: 0, push: 0, x: 0, y: 0 }));
   constructor(private world: World, many: number, size: number, puff: number) {
     this.side = Math.ceil(Math.sqrt(many)); this.many = this.side * this.side; const s = this.side, u = <T>(value: T) => ({ value });
@@ -126,7 +126,7 @@ export class Flock {
     this.drawM = new THREE.ShaderMaterial({ ...over, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: all, vertexShader: DRAW, fragmentShader: PAINT }); this.mesh = new THREE.Mesh(g, this.drawM); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3;
     const h = new THREE.InstancedBufferGeometry(), n = Math.min(world.tier === 'least' ? 500 : world.tier === 'low' ? 900 : 2200, this.many >> 3); h.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); h.setIndex([0, 1, 2, 0, 2, 3]); h.instanceCount = n; this.u.uSkip.value = Math.floor((this.many - 8) / n);
     this.hazeM = new THREE.ShaderMaterial({ ...over, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: all, vertexShader: HAZE, fragmentShader: HAZE_F }); this.haze = new THREE.Mesh(h, this.hazeM); this.haze.frustumCulled = false; this.haze.renderOrder = 2;
-    this.hold = new Floating(world, this.at); this.hold.add(this.haze, this.mesh); world.fx.add(this.hold); this.bin.push(tri, this.stepM, g, this.drawM, h, this.hazeM, ...this.none, ...this.targets);
+    this.hold = new Floating(world, this.at); world.fx.add(this.hold); void world.pipe.warm.ahead(this.scene, this.cam, pass, [[this.stepM, this.targets[0]]]).then(() => { this.there = true; }); this.bin.push(tri, this.stepM, g, this.drawM, h, this.hazeM, ...this.none, ...this.targets);
   }
   /** Places to stand, as something the card can read. */
   cast(s: Stand): [THREE.DataTexture, THREE.DataTexture] { const mk = (d: Float32Array) => { const t = new THREE.DataTexture(d as Float32Array<ArrayBuffer>, this.side, this.side, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; this.bin.push(t); return t; }; return [mk(s.A), mk(s.B)]; }
@@ -139,11 +139,11 @@ export class Flock {
   /** Where the bones lie now, after `uBone` and `uRoot` have been set. `jump`: somewhere quite new, so that they did not get there by moving. */
   lay(dt: number, jump: boolean) { const u = this.u, R = u.uRow.value, O = u.uWas.value; if (dt <= 1e-4 && !jump) return; for (let i = 0; i < BONES; i++) { const e = this.m.multiplyMatrices(u.uRoot.value, u.uBone.value[i]!).elements; for (let j = 0; j < 3; j++) { const r = R[i * 3 + j]!; O[i * 3 + j]!.copy(r); r.set(e[j]!, e[4 + j]!, e[8 + j]!, e[12 + j]!); if (jump) O[i * 3 + j]!.copy(r); } } u.uRate.value = jump || dt <= 1e-4 ? 0 : 1 / dt; }
   step(dt: number, time: number, sun: V3) {
-    const u = this.u, r = this.world.renderer; dt = Math.min(dt, 0.05); u.uT.value = time % 40000; u.uSun.value.copy(sun).transformDirection(this.world.camera.matrixWorldInverse).normalize(); if (dt <= 1e-4 && u.uFresh.value < 0.5) return;
+    const u = this.u, r = this.world.renderer; dt = Math.min(dt, 0.05); u.uT.value = time % 40000; u.uSun.value.copy(sun).transformDirection(this.world.camera.matrixWorldInverse).normalize(); if (!this.there || (dt <= 1e-4 && u.uFresh.value < 0.5)) return; if (!this.haze.parent) this.hold.add(this.haze, this.mesh);
     this.events.forEach((e, i) => { u.uEvt.value[i]!.set(e.at.x - this.at.x, e.at.y - this.at.y, e.at.z - this.at.z, e.kind ? e.reach : 0); u.uKind.value[i]!.set(e.kind, e.push, e.x, e.y); });
     const from = this.targets[this.now]!, to = this.targets[1 - this.now]!; u.uDt.value = dt; u.uP.value = from.textures[0]!; u.uV.value = from.textures[1]!;
     const was = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(to); r.render(this.scene, this.cam); r.setRenderTarget(was); r.shadowMap.autoUpdate = shadows;
     this.now = 1 - this.now; u.uP.value = to.textures[0]!; u.uV.value = to.textures[1]!; u.uFresh.value = 0; u.uMove.value.set(0, 0, 0);
   }
-  dispose() { this.hold.removeFromParent(); for (const b of this.bin) b.dispose(); this.bin.length = 0; void this.late; }
+  dispose() { this.hold.removeFromParent(); for (const b of this.bin) b.dispose(); this.bin.length = 0; }
 }

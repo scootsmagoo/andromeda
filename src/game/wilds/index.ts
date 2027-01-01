@@ -24,7 +24,7 @@ export interface WildHooks {
   /** Been there for the first time. */ found(d: WildDef, name: string): void;
   /** Into somewhere to walk about. */ lend(name: string, make: (c: StrangeCtx) => Realm, has: (w: string) => boolean, done: (w: string) => void): void;
 }
-interface Live { spot: WildSpot; mark: Mark; at: V3; thing: Wonder | null; c: WildCtx; slips: number; gone: boolean }
+interface Live { spot: WildSpot; mark: Mark; at: V3; thing: Wonder | null; c: WildCtx; slips: number; gone: boolean; /** What was in the scenes before it, until it is ready. */ had?: Set<THREE.Object3D> }
 
 /** Everything wild in this system, and the gear it has left the player with. */
 export class Wilds {
@@ -85,12 +85,13 @@ export class Wilds {
       if (l && d > s.spot.reach * 1.35 && !inside && !l.thing?.shut) this.drop(l);
       else if (!l && d < s.spot.reach) {
         const n: Live = { spot: s.spot, mark: s.mark, at: s.mark.pos, thing: null, c: this.ctx(s.spot, s.mark.pos), slips: 0, gone: false }; this.live.push(n);
-        FOLDERS[`./${s.spot.def.id}/index.ts`]!().then((m) => { if (!n.gone) n.thing = m.default(n.c); }).catch((e) => console.error(e));
+        FOLDERS[`./${s.spot.def.id}/index.ts`]!().then((m) => { if (!n.gone) { n.had = new Set([...this.world.scene.children, ...this.world.fx.children]); n.thing = m.default(n.c); } }).catch((e) => console.error(e));
       }
     }
     for (const l of [...this.live]) {
       if (!l.thing) continue;
       if (!inside && l.c.within && !this.has(l.spot.def.id, 'been')) { this.done(l.spot.def.id, 'been'); this.on.found(l.spot.def, l.spot.name); }
+      if (l.had && l.thing.ready) { const w = this.world; for (const s of [w.scene, w.fx]) for (const o of s.children) if (!l.had.has(o)) w.pipe.warm.backstage(o, s); l.had = undefined; }
       // One that has broken must not take the game with it.
       try { if (inside) l.thing.away?.(dt, l.c); else l.thing.update(dt, l.c); l.slips = 0; } catch (e) { if (!l.slips++) console.error(e); if (l.slips > 20) { this.drop(l); this.spots = this.spots.filter((s) => s.mark !== l.mark); } }
     }

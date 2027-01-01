@@ -155,7 +155,7 @@ export class Cloud {
     this.mesh = new THREE.Mesh(g, lay); this.mesh.frustumCulled = false; this.mesh.renderOrder = -90; this.mesh.visible = false; this.mesh.onBeforeRender = () => this.paint();
   }
   /** Asks for its programs, and says when they are there. */
-  async ready(): Promise<void> { const r = this.world.renderer, was = r.getRenderTarget(); this.size(); for (const [m, t] of [[this.march, this.now], [this.blend, this.a]] as const) { this.quad.material = m; r.setRenderTarget(t); const p = r.compileAsync(this.scene, this.cam); r.setRenderTarget(was); await p; } }
+  ready(): Promise<void> { this.size(); return this.world.pipe.warm.ahead(this.scene, this.cam, this.quad, [[this.march, this.now], [this.blend, this.a]]); }
   show() { this.world.fx.add(this.mesh); this.mesh.visible = true; }
   set seen(on: boolean) { this.mesh.visible = on; }
   private size() {

@@ -90,7 +90,7 @@ export class Tail {
         vC = c * dim * tw * min(1.0, sqrt(px / sz + 0.004)) * smoothstep(150.0, 900.0, d) * 1.7; vZ = -v.z; gl_PointSize = sz; gl_Position = projectionMatrix * v;
       }`, fragmentShader: /* glsl */ `varying vec3 vC; varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main() { if (viewDepth(gl_FragCoord.xy / uRes) < vZ) discard; vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); gl_FragColor = vec4(vC * exp(-r * 3.0) * smoothstep(1.0, 0.5, r), 0.0); }` })); this.dots.frustumCulled = false; this.dots.renderOrder = 3; this.hold = new Floating(world, at); this.hold.quaternion.copy(turn); this.hold.add(this.dots);
   }
-  async ready(): Promise<void> { const r = this.world.renderer, was = r.getRenderTarget(); this.size(); for (const [m, t] of [[this.march, this.now], [this.blend, this.a]] as const) { this.quad.material = m; r.setRenderTarget(t); const p = r.compileAsync(this.scene, this.cam); r.setRenderTarget(was); await p; } }
+  ready(): Promise<void> { this.size(); return this.world.pipe.warm.ahead(this.scene, this.cam, this.quad, [[this.march, this.now], [this.blend, this.a]]); }
   show() { this.world.fx.add(this.mesh, this.hold); }
   private size() { const P = this.world.pipe.size, w = Math.max(8, Math.round(P.x * this.look.share)), h = Math.max(8, Math.round(P.y * this.look.share)); if (this.now && w === this.w && h === this.h) return; this.w = w; this.h = h; this.drop(); const make = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, count: 2, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.now = make(); this.a = make(); this.b = make(); this.fresh = true; }
   private drop() { this.now?.dispose(); this.a?.dispose(); this.b?.dispose(); }

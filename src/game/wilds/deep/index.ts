@@ -93,7 +93,7 @@ export class Deep implements Wonder {
   update(dt: number, c: WildCtx) {
     if (!this.ready) { spend(2.5, () => this.work()); if (this.ready) this.site.local(c.here, this.me); }
     const S = this.site, B = S.body; S.local(c.here, this.me); this.alt = S.alt(c.here); this.vel.copy(c.flight.vel).applyQuaternion(S.inv); this.turn.copy(S.inv).multiply(c.flight.quat); this.nose.set(0, 0, -1).applyQuaternion(this.turn);
-    this.sky.open = smoothstep(95e3, 40e3, this.alt); this.sky.mesh.visible = this.sky.open > 0.002;
+    this.sky.open = smoothstep(95e3, 40e3, this.alt); this.sky.mesh.visible = this.sky.there && this.sky.open > 0.002;
     // The blue of the air goes as the clouds close over.
     const k = Math.max(1e-3, smoothstep(-17e3, -5e3, this.alt)); B.view.betaR.copy(this.air.r).multiplyScalar(k); B.view.betaM = this.air.m * k;
     const m = c.world.pipe.mute; if (this.alt < -4e3) m.add('shafts'); else m.delete('shafts');

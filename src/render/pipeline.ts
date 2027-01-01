@@ -263,6 +263,10 @@ export class Pipeline {
     this.renderer.render(this.qScene, this.qCam);
   }
 
+  /** A pass somebody else has brought. Left out until its program is there, and the picture with it: see warmup.ts for why. */
+  private lay = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget) => { if (!this.warm.fit(m, () => { this.quad.material = m; this.renderer.setRenderTarget(t); this.renderer.compile(this.qScene, this.qCam); })) this.late = true; else if (!this.late) this.pass(m, t); };
+  private late = false;
+
   render(scene: THREE.Scene, fx: THREE.Scene, camera: THREE.PerspectiveCamera, planets: PlanetView[], time: number) {
     const r = this.renderer;
     r.setRenderTarget(this.main);
@@ -305,7 +309,7 @@ export class Pipeline {
       this.pass(this.rushM, dst);
       swap();
     }
-    for (const o of this.over) if (o(src.texture, dst, (m, t) => this.pass(m, t), camera)) swap();
+    for (const o of this.over) { this.late = false; if (o(src.texture, dst, this.lay, camera) && !this.late) swap(); }
     const shaft = this.shafts(src);
     r.setRenderTarget(src);
     this.warm.look(fx, camera);

@@ -76,7 +76,8 @@ export class Air {
     const mat = (g: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: FULLSCREEN_VERT, fragmentShader: g, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
     this.m = [mat(MARCH, { ...L.u, ...depth, uInvProj: u(new THREE.Matrix4()), uRot: u(new THREE.Matrix3()), uSteps: u({ least: 9, low: 13, medium: 22, high: 32 }[t]), uHaze: u({ least: 5, low: 6, medium: 9, high: 12 }[t]), uPuff: u(this.puff) }), mat(SMOOTH, { ...depth, uSky: u(this.a.texture), uTexel: u(new THREE.Vector2()) }), mat(LAY, { ...depth, uSky: u(this.b.texture), uTexel: u(new THREE.Vector2()) })];
     Object.assign(this.m[2]!, { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m[0]); this.quad.frustumCulled = false; this.scene.add(this.quad); this.mesh = new THREE.Mesh(this.quad.geometry, this.m[2]); this.mesh.frustumCulled = false; this.mesh.renderOrder = -1000; this.mesh.onBeforeRender = (r, _s, c) => this.draw(r as THREE.WebGLRenderer, c as THREE.PerspectiveCamera); world.fx.add(this.mesh);
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m[0]); this.quad.frustumCulled = false; this.scene.add(this.quad); this.mesh = new THREE.Mesh(this.quad.geometry, this.m[2]); this.mesh.frustumCulled = false; this.mesh.renderOrder = -1000; this.mesh.onBeforeRender = (r, _s, c) => this.draw(r as THREE.WebGLRenderer, c as THREE.PerspectiveCamera); this.mesh.visible = false; world.fx.add(this.mesh);
+    void world.pipe.warm.ahead(this.scene, this.cam, this.quad, [[this.m[0]!, this.a], [this.m[1]!, this.b]]).then(() => { this.mesh.visible = true; });
   }
   /** Turning the ring's axes into the system's. */ readonly quat = new THREE.Quaternion();
   private draw(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) {

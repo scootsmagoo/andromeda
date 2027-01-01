@@ -21,7 +21,7 @@ const LAPSE = 45;
 
 /** Sitting down, which is most of what a house is for. The head turns, V looks at it from a step away, and Space lets the evening go by. */
 export class Sit implements Mount {
-  readonly id = 'seat'; readonly speed = 0; readonly armed = true; readonly pos = V(); private yaw = 0; private pitch: number; private out: boolean; private t = 0; private fast = 0; on = false;
+  readonly id = 'seat'; readonly speed = 0; readonly armed = true; readonly pos = V(); yaw = 0; pitch: number; private out: boolean; private t = 0; private fast = 0; on = false;
   constructor(_body: PlanetBody, readonly o: SitOptions) { this.pos.copy(o.at); this.pitch = o.pitch ?? 0.02; this.out = !!o.out; }
   get name() { return this.o.name; } get parting() { return this.o.parting ?? 'Get up'; }
   private frame() { u.copy(this.o.at).normalize(); f.copy(this.o.face).addScaledVector(u, -this.o.face.dot(u)).normalize(); }

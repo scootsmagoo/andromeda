@@ -122,6 +122,7 @@ export interface Ctx {
   /** Into a room that is reached from `site`, and back out to where they came in. */
   enter(room: Room, site: Site): void; /** Out again: where one went in, or by another way, anywhere on the same ground. */ leave(to?: { pos: V3; face: V3 }): void;
   readonly room: Room | null;
+  /** Whether the player likes the radio on while flying and driving: a setting. */ readonly radio: boolean;
   /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
   /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean; /** As drawn. */ group?: THREE.Object3D };
   /** Whoever of the crew is walking about with the player, as drawn. */ readonly mates: Mates | null;

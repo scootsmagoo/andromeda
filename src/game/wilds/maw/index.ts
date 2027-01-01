@@ -19,7 +19,7 @@ const a = V(), b = V(), c3 = V(), d3 = V(), q0 = new THREE.Quaternion();
 const CRUISE = 1500, TANK = 4.2, BURN = 1250;
 /** Heights at which a throw is measured, `h`. */
 const MARKS = [8.2, 10.6, 13.2, 16, 19.4] as const;
-const HOOPS = 11, CLIMB = 27;
+const HOOPS = 11, CLIMB = 25.5;
 const NEED = { throw: 4000, iron: 5, ride: 14 } as const;
 const IRONS = [0.13, 0.3, 0.46, 0.63, 0.8] as const;
 type Job = 'throw' | 'iron' | 'surf' | 'fetch' | 'done';
@@ -82,7 +82,7 @@ class Maw implements Wonder {
     this.lens.on = !inside; this.lens.set(T, this.big, Math.min(0.42, turn * 0.17) * smoothstep(1.2, 4, lr), this.spin, blue, this.mode === 'spat' ? 0.9 : 0.16);
     const sun = d3.copy(c.world.nearest.sunDir).applyQuaternion(this.inv).clone(); this.rubble.update(T, sun, eye, this.at, alongRiver(this.at.x, this.at.z));
     if (c.has('over') || this.mode === 'climb' || this.mode === 'home') spend(3, () => this.lamp.grow());
-    this.lamp.update(T, dt, this.spin * 4); this.him.quat.slerp(this.facing(), damp(1.5, dt)); this.lamp.supper.position.copy(this.him.at); this.lamp.supper.quaternion.copy(this.him.quat); this.lamp.supper.visible = !inside && (this.mode !== 'climb' || !this.trial);
+    this.lamp.update(T, dt, this.spin * 4); this.eye.copy(eye); this.lamp.shown = !this.behind(this.lamp.at); this.him.quat.slerp(this.facing(), damp(1.5, dt)); this.lamp.supper.position.copy(this.him.at); this.lamp.supper.quaternion.copy(this.him.quat); this.lamp.supper.visible = !inside && (this.mode !== 'climb' || !this.trial);
     if (inside) this.below.update(dt, T, eye, saturate(this.t / FALLS), this.quat);
     this.scenery(dt, eye); this.hoops.update(T, dt); this.passers.update(eye, this.turned, clamp((0.011 + turn * 1.3) * 0.4, 0.006, 3.5), this.h, inside ? 0 : 0.55 + 0.9 * blue);
     if (this.him.line > 0.01 || this.him.tow) { const to = c.group.position; this.local(d3.copy(to).add(c.world.camPos), b); this.line.set(b, this.him.at, c3.copy(this.vel).multiplyScalar(-0.004).clampLength(0, 26), this.him.tow ? 1 : smoothstep(0, 1, this.him.line), this.mode === 'climb' ? 0.8 : 0.1, T); } else this.line.m.visible = false;
@@ -201,9 +201,18 @@ class Maw implements Wonder {
       const by = b.copy(this.at).sub(o.at), along = by.dot(o.n); if (along > 0) { const hit = by.addScaledVector(o.n, -along).length() < o.r * 1.15; o.lit = hit ? 2 : 3; o.t = 0; if (hit) { this.spurt = 1.6; this.burn = Math.min(3, this.burn + 0.35); this.sound.s.tone(330 * 1.12 ** this.hop, 660 * 1.12 ** this.hop, 0.45, 0.16, { type: 'triangle', wet: 0.8 }); this.sound.s.air(500, 2600, 0.5, 0.2); } this.hop++; if (H[this.hop]) H[this.hop]!.lit = 1; }
     }
     if (this.hop >= HOOPS || this.h > 13.4) return this.home();
-    if (this.lead < -1.5 && this.t > 5) this.lost();
+    if (this.lead < -1.2 && this.t > 5) this.lost();
   }
   private pocket() { return this.mode === 'climb' ? smoothstep(-0.7, -0.1, this.lead) * (1 - smoothstep(1.1, 2.3, this.lead)) : 0; }
+  /** Whether the black is between whoever is looking and a point. */
+  private behind(p: V3) { const to = B0.copy(p).sub(this.eye), l = to.length(), t = -this.eye.dot(to.divideScalar(Math.max(l, 1))); return t > 0 && t < l && B1.copy(this.eye).addScaledVector(to, t).length() < RS * 0.97; }
+  private eye = V();
+  /** Nobody is lost for good here: patched up, and put back where it is quiet. */
+  spare() {
+    const c = this.c; if (!this.ready || (this.mode === 'free' && this.h > SLOPE)) return false; c.deals.fitout.hull = Math.max(0.7, c.deals.fitout.hull); c.combat.shield = c.deals.stats.shield; c.combat.rest(); this.heat = 0; this.burnt = 0; if (this.mode === 'inside' || this.mode === 'home' || this.mode === 'spat') return true;
+    if (this.mode === 'climb' && this.him.tow) { this.lost(); return true; } this.hoops.clear(); this.mode = 'free'; this.throwing = null; this.him.hold = this.him.line = 0; this.big.high = 0; this.dive.on = false; this.burn = 1;
+    const p = this.at.clone(); p.y = Math.abs(p.y) + 0.35 * p.length(); p.setLength(15 * RS); c.put(this.world(p), this.world(V(0, 2.35 * RS, 0)), 300, true); c.say('Your ship gave out', 'The Lamp sent a tug. You are patched up, and back above the fire'); return true;
+  }
   private lost() {
     const tow = this.him.tow; this.hoops.clear(); this.big.high = 0; this.mode = 'free'; this.him.tow = false; this.him.line = 0; this.t = 0;
     if (tow) { this.him.at.copy(HIM); const p = V().copy(HIM).multiplyScalar(1.28); this.c.put(this.world(p), this.world(HIM), 200, true); this.c.say('The wave went by without you', 'Fix the line and try again. Hold Shift if it catches up'); this.lines.length = 0; this.queue([['lamp', say.AGAIN, 4]], 1); }
@@ -343,9 +352,9 @@ class Maw implements Wonder {
     }
   }
   sights() {
-    const S = this.marks; S.length = 0; if (!this.ready || this.mode === 'inside' || this.mode === 'home' || this.c.far > 120e3) return S; const j = this.job, put = (i: number, key: string, p: V3, label: string, sub: string, css: string, edge = true) => { this.world(p, this.pts[i]!); S.push({ key: `wild:maw:${key}`, pos: this.pts[i]!, label, sub, css, edge }); }, km = (p: V3) => { const d = p.distanceTo(this.at); return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; };
+    const S = this.marks; S.length = 0; if (!this.ready || this.mode === 'inside' || this.mode === 'home' || this.c.far > 120e3) return S; const j = this.job, put = (i: number, key: string, p: V3, label: string, sub: string, css: string, edge = true) => { this.world(p, this.pts[i]!); S.push({ key: `wild:maw:${key}`, pos: this.pts[i]!, label, sub: this.behind(p) ? `Behind the Maw, ${sub}` : sub, css, edge }); }, km = (p: V3) => { const d = p.distanceTo(this.at); return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`; };
     if (this.mode === 'climb') return S;
-    put(0, 'lamp', this.lamp.at, 'The Lamp', km(this.lamp.at), '#ffd9a0', false);
+    if (!this.behind(this.lamp.at)) put(0, 'lamp', this.lamp.at, 'The Lamp', km(this.lamp.at), '#ffd9a0', false);
     if (this.hoops.all[0]!.on && this.hoops.all[0]!.lit === 1) put(1, 'burn', this.guide, 'Burn here', km(this.guide), '#ffb060', j === 'throw');
     if (j === 'iron') { let k = -1, bd = Infinity; IRONS.forEach((s, i) => { if (this.c.has(`iron${i}`)) return; const d = river(s, a).multiplyScalar(RS).distanceTo(this.at); if (d < bd) { bd = d; k = i; } }); if (k >= 0) { river(IRONS[k]!, d3).multiplyScalar(RS); put(2, 'iron', c3.copy(d3), 'Iron', km(d3), '#9fe0ff'); } }
     if (j === 'surf' && this.riding < 0.4) put(3, 'wave', this.wave, 'Wave', km(this.wave), '#ff9f5a');
@@ -360,7 +369,7 @@ class Maw implements Wonder {
     this.c.group.scale.set(1, 1, 1); if (this.lamps) this.c.world.self.uLampN.value = 0; if (this.mode === 'inside') this.c.world.pipe.flash = 0; if (this.gone > (this.c.best('gone') ?? 0) + 60) this.c.setBest('gone', this.gone);
   }
 }
-const FALLS = 12.5, A0 = 0.9, Y0 = 0.42, UP = V(0, 1, 0), STILL = V(), G = V(), Q1 = new THREE.Quaternion(), PENTA = [0, 2, 4, 7, 9];
+const B0 = V(), B1 = V(), FALLS = 12.5, A0 = 0.9, Y0 = 0.42, UP = V(0, 1, 0), STILL = V(), G = V(), Q1 = new THREE.Quaternion(), PENTA = [0, 2, 4, 7, 9];
 const EMBER = new THREE.Color(2.6, 1, 0.26), DUST = new THREE.Color(0.7, 0.5, 0.36), COLD = new THREE.Color(0.55, 0.85, 1.9), COLOURS = ['#ff9f5a', '#ffd36b', '#b8ff9a', '#7fe8ff', '#e0a8ff'] as const;
 /** Where he hangs: a little above the black, over the gap inside the ring of fire. */
 const HIM = V(Math.cos(0.5) * Math.cos(A0), Math.sin(0.5), -Math.cos(0.5) * Math.sin(A0)).multiplyScalar(1.24 * RS);

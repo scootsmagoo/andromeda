@@ -12,4 +12,14 @@ export default {
     const b = await go('  a bet', async () => { await run(3); const a = cr(), log = [await meet('ref'), await pick(/Bet on/), await pick(0), await pick(/^.?50 cr/)]; await run(8); window.B0 = cr(); return { log, a, b: cr() }; }); await look('ring-bout'); void b; const e = await go('  and how it came out', async () => { await until(() => /right|won/.test(toasts().join()), 120); return { t: toasts(), c: cr() }; }); ok('paid or not', e?.t.length > 0);
     await go('  the table', async () => { await run(8); return [await use('table'), talkText()]; }); await look('ring-table');
   },
+  casino: async ({ go, look, ok }) => {
+    const r = await go('  the pegs, a hundred balls by the sum and two by hand', async () => { const a = cr(), log = [await use('pegs'), await pick(/^.?10 cr/)]; await run(5); log.push(toasts(), await use('pegs'), await pick(/^.?50 cr/)); await run(1.4); return { log, a, b: cr() }; }); await look('casino-pegs'); ok('it took a stake', r?.b !== r?.a);
+    const l = await go('  the lantern', async () => { await run(4); const a = cr(), log = []; for (let i = 0; i < 60; i++) { const s = (await use('lantern')); if (/Hold/.test(s)) { log.push(await pick(/^.?50 cr/)); if (!/already/.test(toasts().join())) { await run(1); if (/Let go/.test(prompts())) break; } } if (G.talk.isOpen) await tap('Escape'); await run(1); } await run(1.5); log.push(prompts()); return { a, b: cr(), log }; }); await look('casino-lantern'); void l; await go('  letting go', async () => { await tap('KeyE'); await run(0.3); return { t: toasts(), b: cr() }; });
+    await go('  the bones', async () => { const a = cr(), log = [await use('bones'), await pick(/for 50/), talkText(), await pick(/Keep/), talkText()]; return { a, b: cr(), log }; }); await look('casino-bones');
+  },
+  club: async ({ go, look, ok }) => {
+    await go('  asks for a song', async () => { const S = await import('/src/universe/nightlife-beat.ts'), H = await import('/src/core/rng.ts'); window.SONG = { ...S.SONGS[0], seed: H.hash32(NIGHT.seed, 0) }; window.ST = S.steps(SONG); return [await use('floor'), await pick(/Warm/), ST.length]; });
+    const r = await go('  dances', async () => { const K = ['KeyW', 'KeyD', 'KeyS', 'KeyA'], t0 = G.time + 0.6 - 0.25; let i = 0, held = ''; const T0 = t0; await until(() => i > ST.length * 0.55, 90, () => { if (held) { key(held, false); held = ''; } const b = (G.time - T0) * SONG.bpm / 30; if (i < ST.length && b >= ST[i].at - 0.05) { held = K[ST[i].way]; if (i % 9 !== 8) key(held, true); i++; } }); return { i, dial: document.querySelector('.dial')?.textContent, busy: R.busy, keys: prompts(), I: (window.I = i) }; }); await look('club-dance'); void r;
+    const e = await go('  to the end', async () => { const K = ['KeyW', 'KeyD', 'KeyS', 'KeyA'], T0 = G.time; void T0; await until(() => !R.busy, 90); return banner(); }); ok('a mark out of a hundred', /in a hundred/.test(e));
+  },
 };

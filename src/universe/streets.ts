@@ -74,7 +74,7 @@ export function* slots(o: Block, clear: (x: number, z: number, r: number) => boo
     const along = side < 2 ? x1 - x0 : z1 - z0, a = [0, Math.PI, -Math.PI / 2, Math.PI / 2][side]!;
     for (let t = 3; t < along - 3; t += 2.6) {
       const x = side < 2 ? x0 + t : side === 2 ? x1 - deep : x0 + deep, z = side < 2 ? (side ? z0 + deep : z1 - deep) : z0 + t;
-      if (++n % 24 === 0) yield;
+      if (++n % 6 === 0) yield;
       const [fx, fz] = front(a);
       if (inClear(o.clear, x, z, 2.5)) continue;
       let r = 0; if (clear(x, z, 2.5)) r = 2.5; else for (const k of [1.1, 1.6, 2]) { if (!clear(x, z, k)) break; r = k; }

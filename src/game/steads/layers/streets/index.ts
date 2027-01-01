@@ -31,7 +31,7 @@ import { TALE, taleFor } from './tales';
  * when everybody is out at once. Only the few blocks round the player are ever made; everybody is drawn in the city's own crowd.
  */
 type V3 = THREE.Vector3;
-const MAKE = 135, DROP = 215, NEAR = 62, HEADS = 27, HIGH = 70, tmp = V(), tmb = V(), lp = V();
+const MAKE = 190, DROP = 235, NEAR = 62, HEADS = 27, HIGH = 70, tmp = V(), tmb = V(), lp = V();
 const rgb = (s: string): Rgb => { const c = new THREE.Color(s); return [c.r, c.g, c.b]; };
 interface Live { P: Patch; scenes: Scene[]; at: number }
 interface Cat { c: CatSpot; P: Patch; m: THREE.Mesh; hop: number }
@@ -83,14 +83,14 @@ export class Streets implements Layer {
   // ---- Twice a second: who is near enough to matter
 
   private look(h: Hub, L: CityLayout) {
-    const c = this.c, u = tmp.copy(c.near).normalize(), x = u.x, y = u.y, z = u.z, want: { o: Block; d: number }[] = []; L.around(x, y, z, MAKE, (o) => { const d = tmb.set(o.dir[0], o.dir[1], o.dir[2]).multiplyScalar(c.near.length()).distanceTo(c.near); want.push({ o, d }); }); want.sort((a, b) => a.d - b.d);
+    const c = this.c, u = tmp.copy(c.near).normalize(), x = u.x, y = u.y, z = u.z, want: { o: Block; d: number }[] = []; L.around(x, y, z, MAKE, (o) => { const d = tmb.set(o.dir[0], o.dir[1], o.dir[2]).multiplyScalar(c.near.length()).distanceTo(c.near); /* All nine round here come back, however far off: what would be dropped again at once is not begun. */ if (d < MAKE) want.push({ o, d }); }); want.sort((a, b) => a.d - b.d);
     for (const [k, q] of this.live) { const d = tmb.set(q.P.o.dir[0], q.P.o.dir[1], q.P.o.dir[2]).multiplyScalar(c.near.length()).distanceTo(c.near); if (d > DROP && this.stage?.P !== q.P && this.revels?.P !== q.P) { q.P.dispose(); this.live.delete(k); this.roofFolk.delete(q.P); this.cats = this.cats.filter((e) => e.P !== q.P || (e.m.removeFromParent(), false)); } else if (q.P.ready) { const near = d < 112; for (const s of ['always', 'day', 'late', 'night'] as Shift[]) { const m = q.P.meshes[s]; if (m) m.visible = (s === 'always' ? d < 190 : near) && shiftOn(s, h.hour); } } }
     // One at a time, nearest first, so that what is underfoot is there first.
     if (!this.painting && (!this.building || this.building.ready)) { const n = want.slice(0, 7).find((w) => !this.live.has(w.o.key)); if (n) { const P = new Patch(L, n.o, this.body, h.ware); this.building = P; this.live.set(n.o.key, { P, scenes: [], at: -1 }); this.work.add(this.raise(P)); } }
     const bucket = Math.floor(h.hour * 2); let fresh = false; for (const q of this.live.values()) if (q.P.ready && q.at !== bucket && this.stage?.P !== q.P) { q.at = bucket; q.scenes = q.P.list.map((p) => sceneOf(h, q.P, p)).filter((s): s is Scene => !!s); fresh = true; break; } void fresh;
     this.lights(h); this.feast(h, want); this.cast(h); if (c.feet && !c.room) this.enter(h, want[0]?.o ?? null); this.tale(h);
   }
-  private *raise(P: Patch): Generator<void, void> { yield* P.build(); const h = this.hub; if (!h) return; for (const s of P.cats) { yield; this.addCat(h, P, s); } if (P.route) { const R = P.route, r = garden(R), a = Actor.of(P, `roof:${P.o.key}`, 'keeps the garden up here', hash32(P.o.key, 0x100f), { old: true }); a.put(r.x + Math.min(1.6, r.hx - 0.5), r.z + Math.min(1.4, r.hz - 0.5), -1, -0.4, r.t); a.pose = 'tend'; a.meet = () => this.gardener(a, P); this.roofFolk.set(P, a); } }
+  private *raise(P: Patch): Generator<void, void> { const gone = () => this.live.get(P.o.key)?.P !== P; for (const g = P.build(); !g.next().done; ) { yield; if (gone()) return; } const h = this.hub; if (!h) return; for (const s of P.cats) { yield; if (gone()) return; this.addCat(h, P, s); } if (P.route) { const R = P.route, r = garden(R), a = Actor.of(P, `roof:${P.o.key}`, 'keeps the garden up here', hash32(P.o.key, 0x100f), { old: true }); a.put(r.x + Math.min(1.6, r.hx - 0.5), r.z + Math.min(1.4, r.hz - 0.5), -1, -0.4, r.t); a.pose = 'tend'; a.meet = () => this.gardener(a, P); this.roofFolk.set(P, a); } }
   private lit = new Set<object>();
   private lights(h: Hub) { const dark = h.hour > 17.6 || h.hour < 6.6; for (const q of this.live.values()) for (const l of q.P.lamps) { const on = dark && l.pos.distanceTo(this.c.near) < 75, has = this.lit.has(l); if (on === has) continue; if (on) { this.body.lamps.push(l); this.lit.add(l); } else { this.lit.delete(l); const i = this.body.lamps.indexOf(l); if (i >= 0) this.body.lamps.splice(i, 1); } } }
   /** Who of them all is drawn: whoever is in the middle of something, then whoever is nearest. */

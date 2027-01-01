@@ -67,7 +67,7 @@ export class Patch {
   *build(): Generator<void, void> {
     const { o, w, G, hood } = this, kin = hood.q === 'kin'; yield;
     if (o.kind === 'port' || o.kind === 'landmark' || o.ruins?.length) { this.ready = true; return; }
-    const all = yield* slots(o, (x, z, r) => G.clear(x, z, r)); yield;
+    const all = kin ? [] : yield* slots(o, (x, z, r) => G.clear(x, z, r)); yield;
     this.list = pitches(o, hood.q, all); for (const p of this.list) for (let i = 0; i < p.n; i++) G.take(p.x + Math.cos(p.a) * i * 4.6, p.z + Math.sin(p.a) * i * 4.6, p.r + 0.6);
     this.spare = all.filter((s) => s.r >= 1.6 && !this.list.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < p.r + 2.4 + (p.n - 1) * 4.6)); yield;
     yield* this.look(); if (!kin) { this.route = yield* roofRoute(o, (x, z, r) => !o.vols.some((v) => v.b < 2.4 && v.t > 0.45 && Math.abs(x - v.x) < v.hx + r && Math.abs(z - v.z) < v.hz + r) && !G.fits.some((f) => f.solid && Math.abs(x - f.x) < 9 && Math.hypot(x - f.x, z - f.z) < Math.max(f.hx, f.hz) + r)); yield; }
@@ -117,7 +117,7 @@ export class Patch {
     for (const v of o.vols) {
       if (v.n !== 4 || v.taper < 0.98 || v.t - v.b < 5 || v.bare || v.hx < 2 || v.hz < 2) continue;
       for (const [fx, fz] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
-        if (++n % 30 === 0) yield; const x = v.x + fx * v.hx, z = v.z + fz * v.hz, wide = fx ? v.hz : v.hx, y = Math.max(v.b + 1.5, 4.5); if (y > v.t - 1 || inside(x + fx * 0.8, z + fz * 0.8, y, v)) continue;
+        if (++n % 12 === 0) yield; const x = v.x + fx * v.hx, z = v.z + fz * v.hz, wide = fx ? v.hz : v.hx, y = Math.max(v.b + 1.5, 4.5); if (y > v.t - 1 || inside(x + fx * 0.8, z + fz * 0.8, y, v)) continue;
         const e = 3.2; this.walls.push({ x, z, fx, fz, wide, top: v.t, low: v.b, street: x + fx * e < x0 || x + fx * e > x1 || z + fz * e < z0 || z + fz * e > z1 });
       }
     }
@@ -125,9 +125,9 @@ export class Patch {
   private *hang(g: Soup): Generator<void, void> {
     const { w, o, hood, walls } = this, P = w.paint, r = new Rng(hash32(o.key, 0x3a5)), { q } = hood, base = this.flat(0, 0, 0), many = { old: 1, docks: 0.6, market: 0.7, works: 0.4, students: 0.7, hill: 0.15, middle: 0.35, kin: 0.5 }[q];
     // Lines go where two walls look at each other.
-    let lines = 0; g.at(0, 0, 0, base);
+    let lines = 0, seen = 0; g.at(0, 0, 0, base);
     for (let i = 0; i < walls.length && lines < 9 * many; i++) for (let j = i + 1; j < walls.length && lines < 9 * many; j++) {
-      const a = walls[i]!, b = walls[j]!; if (a.fx + b.fx || a.fz + b.fz) continue;
+      if (++seen % 3000 === 0) yield; const a = walls[i]!, b = walls[j]!; if (a.fx + b.fx || a.fz + b.fz) continue;
       const gap = a.fx ? (b.x - a.x) * a.fx : (b.z - a.z) * a.fz; if (gap < 3 || gap > 15) continue;
       const lo = a.fx ? Math.max(a.z - a.wide, b.z - b.wide) : Math.max(a.x - a.wide, b.x - b.wide), hi = a.fx ? Math.min(a.z + a.wide, b.z + b.wide) : Math.min(a.x + a.wide, b.x + b.wide), top = Math.min(a.top, b.top) - 0.8, low = Math.max(a.low, b.low, 3.6) + 0.6; if (hi - lo < 1.5 || top < low || !r.chance(0.3 + many * 0.6)) continue;
       const n = 1 + (r.chance(0.5) ? 1 : 0); for (let k = 0; k < n; k++) { const t = r.range(lo + 0.5, hi - 0.5), y = Math.min(top, low + k * 2.9 + r.range(0, 1.2)); if (a.fx) K.washing(g, r, P, a.x, t, b.x, t, y); else K.washing(g, r, P, t, a.z, t, b.z, y); lines++; } yield;
@@ -136,7 +136,7 @@ export class Patch {
     let bays = 0; const most = { hill: 16, old: 13, students: 7, market: 8, middle: 6, docks: 3, works: 2, kin: 0 }[q];
     for (const v of walls) { if (bays >= most || v.street || v.wide < 1.7) continue; for (let t = -v.wide + 1.5; t < v.wide - 1.3 && bays < most; t += 2.9) for (let y = Math.max(v.low + 1.9, 4.9); y < Math.min(v.top - 1.4, 11.5) && bays < most; y += 3.4) { if (!r.chance(0.55)) continue; g.at(v.x + (v.fz ? t : 0), v.z + (v.fx ? t : 0), Math.atan2(-v.fx, v.fz), base); K.windowBay(g, r, P, y); bays++; } yield; }
     // One wall in most blocks was given to somebody with a ladder and an idea.
-    const big = walls.filter((v) => !v.street && v.wide > 4 && v.top > 7.4 && v.low < 1 && this.G.clear(v.x + v.fx * 3.4, v.z + v.fz * 3.4, 1, false)).sort((a, b) => b.wide - a.wide)[0] ?? walls.filter((v) => v.wide > 4.4 && v.top > 11.5 && v.low < 5)[0];
+    yield; const wide = walls.filter((v) => !v.street && v.wide > 4 && v.top > 7.4 && v.low < 1).sort((a, b) => b.wide - a.wide).slice(0, 24); let fits: Wall | undefined; for (const v of wide) { if (!fits && this.G.clear(v.x + v.fx * 3.4, v.z + v.fz * 3.4, 1, false)) fits = v; yield; } const big = fits ?? walls.filter((v) => v.wide > 4.4 && v.top > 11.5 && v.low < 5)[0];
     if (big && (r.chance(q === 'hill' ? 0.5 : 0.85) || w.wall(o))) { const y0 = big.street ? Math.max(6.2, big.low + 0.6) : 1.1, hw = Math.min(5.6, big.wide - 0.5, ((big.top - y0 - 0.5) / 2) * 1.6), hh = hw / 1.6, n = w.wall(o) ? YOU : (((o.cx + o.cy * 2) % MURALS) + MURALS) % MURALS, x = big.x + big.fx * 0.09, z = big.z + big.fz * 0.09; g.at(x, z, Math.atan2(-big.fx, big.fz), base); const c = P.own[n % 3]!, e = P.own[(n + 1) % 3]!, lift = (q: Rgb): Rgb => [Math.min(0.85, q[0] * 1.5 + 0.06), Math.min(0.85, q[1] * 1.5 + 0.06), Math.min(0.85, q[2] * 1.5 + 0.06)]; g.use(Mat.Poster, lift(e), lift(c), 0.12); g.sign(0, y0 + hh, 0, hw, hh, muralCell(n)); this.mural = { wall: big, n, x: big.x + big.fx * 2.4, z: big.z + big.fz * 2.4 }; }
   }
   private roofs(g: Soup, R: Route) {

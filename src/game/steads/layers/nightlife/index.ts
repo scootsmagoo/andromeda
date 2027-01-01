@@ -68,7 +68,7 @@ class Nightlife implements Layer {
       if (!n.town) n.town = districtName(L, n.face, n.cx, n.cy); this.up.set(n.key, new Porch(n, L, this.body, c)); break; // one at a time
     }
   }
-  acts(feet: THREE.Vector3): Act[] { const o: Act[] = []; for (const p of this.up.values()) if (p.ready && p.door.distanceToSquared(feet) < 60) o.push({ key: `night${p.n.key}`, pos: p.door, reach: 3, label: `Go into ${p.n.name}`, do: () => this.go(p) }); return o; }
+  acts(feet: THREE.Vector3): Act[] { const o: Act[] = []; for (const p of this.up.values()) if (p.ready && p.door.distanceToSquared(feet) < 60) o.push({ key: `night${p.n.key}`, pos: p.door, reach: 3.2, first: true, label: `Go into ${p.n.name}`, do: () => this.go(p) }); return o; }
   private go(p: Porch) { if (this.going) return; this.going = true; void visit(this.c, p.n, this.body, this.c.city?.layout.style ?? 'clean', p.door.clone().normalize(), p.door.length() - this.body.def.radius, () => !!this.c.feet && this.c.feet.distanceTo(p.door) < 9).catch(() => this.c.say('The door is stuck', 'This part of the game could not be fetched. Check the connection and try again', true)).finally(() => { this.going = false; }); }
   sights(feet: THREE.Vector3): Sight[] { const o: Sight[] = []; for (const p of this.up.values()) { const d = p.door.distanceTo(feet); if (p.ready && d > 9 && d < 150) o.push({ key: `night${p.n.key}`, pos: p.seat.global(0, 5.4, 1.6, V()), label: p.n.name, sub: VENUES[p.n.venue].label }); } return o; }
   collide(p: THREE.Vector3, r: number) { for (const q of this.up.values()) q.collide(p, r); }

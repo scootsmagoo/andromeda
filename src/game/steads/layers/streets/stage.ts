@@ -5,7 +5,7 @@ import { ITEM } from '../../../../universe/items';
 import type { Act, Sight } from '../../../field';
 import { V } from '../../../places/open';
 import { Actor, type Look, type Pose } from './actor';
-import type { Hub } from './hub';
+import { SOON, type Hub } from './hub';
 import type { Patch } from './patch';
 
 /** A small thing that happens in a street, told as a script: people who come and go, somebody to be asked, caught, carried for or believed. */
@@ -14,7 +14,7 @@ export interface Tale { id: string; /** Where it happens. Nothing means anywhere
 export interface Spot { x: number; z: number; a: number }
 const tmp = V();
 export class Stage {
-  readonly cast: Actor[] = []; readonly r: Rng; private play: Play; private acts_: Act[] = []; private things: { m: THREE.Mesh; held: boolean; x: number; z: number }[] = []; over = false; /** The player has a hand in it. */ busy = false; goal: { title: string; step: string } | null = null; private mark: { x: number; z: number; y: number; label: string } | null = null; dt = 0; time = 0; private hit = -1; readonly me = { x: 0, z: 0, y: 0, d: 0 }; /** From last time. */ readonly w: string; private follow: { a: Actor; gap: number } | null = null; started = false;
+  readonly cast: Actor[] = []; readonly r: Rng; private play: Play; private acts_: Act[] = []; private things: { m: THREE.Mesh; held: boolean; x: number; z: number }[] = []; over = false; /** The player has a hand in it. */ busy = false; /** And has really begun: answered, lifted or run after something. Before that it lets go of whoever walks on. */ met = false; goal: { title: string; step: string } | null = null; private mark: { x: number; z: number; y: number; label: string } | null = null; dt = 0; time = 0; private hit = -1; readonly me = { x: 0, z: 0, y: 0, d: 0 }; /** From last time. */ readonly w: string; private follow: { a: Actor; gap: number } | null = null; started = false;
   constructor(readonly hub: Hub, readonly P: Patch, readonly spot: Spot, readonly tale: Tale, readonly key: string, w = '') { this.w = w; this.r = new Rng(hash32(P.o.key, tale.id.length, tale.id.charCodeAt(0), tale.id.charCodeAt(2) | 0, Math.floor(hub.day))); this.play = tale.run(this); this.play.next(); }
   get c() { return this.hub.c; }
   get k() { return this.hub.culture; }
@@ -47,31 +47,31 @@ export class Stage {
   *ask(a: Actor, line: string, options: readonly (string | [string, string])[], css?: string): Play<number> {
     let got = -1, open = false; a.mark = 'Talk'; const show = () => { open = true; this.busy = true; a.toward(this.me.x, this.me.z); this.c.talk.open({ name: a.name, title: a.guest.note, line, ...(css ? { css } : {}), options: options.map((o, i) => ({ label: typeof o === 'string' ? o : o[0], ...(typeof o === 'string' ? {} : { note: o[1] }), pick: () => { got = i; open = false; this.c.talk.close(); } })) }); };
     a.meet = show; if (this.by(a) < 3.2 && this.c.free && this.busy) show();
-    while (got < 0) { if (open && !this.c.talk.isOpen) open = false; yield; } a.mark = null; a.meet = null; return got;
+    while (got < 0) { if (open && !this.c.talk.isOpen) open = false; yield; } this.met = true; a.mark = null; a.meet = null; return got;
   }
   /** Waits for E at a spot, held if it takes doing. */
-  *hold(label: string, x: number, z: number, secs = 0, step?: string, reach = 2.3): Play { let did = false; if (step) this.step(step, x, z); const pos = this.P.at(x, this.P.high(x, z) + 0.4, z), act: Act = { key: `tale:${this.key}:${label}`, pos, reach, label, ...(secs ? { hold: secs } : {}), do: () => { did = true; } }; this.acts_.push(act); while (!did) yield; this.acts_.splice(this.acts_.indexOf(act), 1); this.mark = null; this.c.audio.click(0.6); }
+  *hold(label: string, x: number, z: number, secs = 0, step?: string, reach = 2.3): Play { let did = false; if (step) this.step(step, x, z); const pos = this.P.at(x, this.P.high(x, z) + 0.4, z), act: Act = { key: `tale:${this.key}:${label}`, pos, reach, label, first: true, ...(secs ? { hold: secs } : {}), do: () => { did = true; } }; this.acts_.push(act); while (!did) yield; this.met = true; this.acts_.splice(this.acts_.indexOf(act), 1); this.mark = null; this.c.audio.click(0.6); }
   /** Whichever of several spots is used first. */
-  *pick(list: readonly { label: string; x: number; z: number; secs?: number }[]): Play<number> { let got = -1; const mine = list.map((q, i): Act => ({ key: `tale:${this.key}:p${i}`, pos: this.P.at(q.x, this.P.high(q.x, q.z) + 0.4, q.z), reach: 2.3, label: q.label, ...(q.secs ? { hold: q.secs } : {}), do: () => { got = i; } })); this.acts_.push(...mine); while (got < 0) yield; this.acts_ = this.acts_.filter((a) => !mine.includes(a)); this.c.audio.click(0.6); return got; }
+  *pick(list: readonly { label: string; x: number; z: number; secs?: number }[]): Play<number> { let got = -1; const mine = list.map((q, i): Act => ({ key: `tale:${this.key}:p${i}`, pos: this.P.at(q.x, this.P.high(q.x, q.z) + 0.4, q.z), reach: 2.3, label: q.label, first: true, ...(q.secs ? { hold: q.secs } : {}), do: () => { got = i; } })); this.acts_.push(...mine); while (got < 0) yield; this.met = true; this.acts_ = this.acts_.filter((a) => !mine.includes(a)); this.c.audio.click(0.6); return got; }
   step(step: string, x?: number, z?: number, label = 'Here') { this.busy = true; this.goal = { title: this.goal?.title ?? '', step }; this.mark = x === undefined ? null : { x, z: z!, y: 2, label }; }
   title(t: string) { this.goal = { title: t, step: this.goal?.step ?? '' }; }
   *reach(x: number, z: number, r: number, step: string, secs = Infinity): Play<boolean> { this.step(step, x, z); const e = this.time + secs; while (Math.hypot(this.me.x - x, this.me.z - z) > r) { if (this.time > e) { this.mark = null; return false; } yield; } this.mark = null; return true; }
   *go(a: Actor, x: number, z: number, speed = 1.5): Play { a.go(x, z, speed); while (a.moving) yield; }
   /** They go ahead and look round when the player drops behind. */
-  *lead(a: Actor, x: number, z: number, step: string, speed = 1.7): Play { this.step(step); a.go(x, z, speed); while (a.moving) { const d = this.by(a), was = a.pace; a.pace = d > 9 ? 0 : speed; if (d > 9) a.toward(this.me.x, this.me.z); if (was && !a.pace) a.pose = 'wave'; else if (a.pace && a.pose === 'wave') a.pose = 'stand'; this.mark = { x: a.x, z: a.z, y: 2.1, label: a.name }; yield; } this.mark = null; }
+  *lead(a: Actor, x: number, z: number, step: string, speed = 1.7): Play { this.met = true; this.step(step); a.go(x, z, speed); while (a.moving) { const d = this.by(a), was = a.pace; a.pace = d > 9 ? 0 : speed; if (d > 9) a.toward(this.me.x, this.me.z); if (was && !a.pace) a.pose = 'wave'; else if (a.pace && a.pose === 'wave') a.pose = 'stand'; this.mark = { x: a.x, z: a.z, y: 2.1, label: a.name }; yield; } this.mark = null; }
   /** The mark sits on somebody for as long as this is called. */ upon(a: Actor) { this.mark = { x: a.x, z: a.z, y: 2.1, label: a.name }; }
   /** They come along behind. */
   behind(a: Actor | null, gap = 2) { this.follow = a ? { a, gap } : null; if (!a) for (const q of this.cast) if (q.moving && q === this.last) q.way.length = 0; this.last = a; }
   private last: Actor | null = null;
   /** Round the block after somebody. True if they were caught: they tire, and corners are hard on them. */
   *chase(a: Actor, secs = 36, top = 5.6): Play<boolean> {
-    this.step(`Catch ${a.name}`); let s = this.P.nearest(a.x, a.z), way = 0; const end = this.time + secs, l = this.P.ring; a.pose = 'stand';
+    this.met = true; this.step(`Catch ${a.name}`); let s = this.P.nearest(a.x, a.z), way = 0; const end = this.time + secs, l = this.P.ring; a.pose = 'stand';
     const mine = this.P.nearest(this.me.x, this.me.z); way = ((((s - mine) % l) + l * 1.5) % l) - l / 2 >= 0 ? 1 : -1;
     while (this.time < end) { const d = this.by(a); if (d < 1.9) { a.way.length = 0; this.mark = null; this.c.audio.rap('soft', 1, 0.6); return true; } const tired = 1 - Math.max(0, (this.time - end + secs) / secs - 0.35) * 0.85, v = top * tired * (d > 24 ? 0.55 : 1) * (0.9 + 0.14 * Math.sin(this.time * 1.7)); s += way * v * this.dt; const [x, z] = this.P.round(s + way * 1.5); a.go(x, z, Math.max(1.8, v), true); this.mark = { x: a.x, z: a.z, y: 2.1, label: a.name }; yield; } this.mark = null; return false;
   }
   /** A mark runs along a bar; E while it is in the light. How many of `n` were good. */
   *dial(name: string, sub: string, n: number, speed = 0.8, wide = 0.2): Play<number> {
-    let t = 0, ok = 0, marks = ''; const act: Act = { key: `tale:${this.key}:dial`, pos: V(), reach: 9, label: 'Now', do: () => { this.hit = this.time; } }; this.acts_.push(act); this.hit = -1;
+    let t = 0, ok = 0, marks = ''; const act: Act = { key: `tale:${this.key}:dial`, pos: V(), reach: 9, label: 'Now', first: true, do: () => { this.hit = this.time; } }; this.acts_.push(act); this.hit = -1;
     for (let i = 0; i < n; i++) { const z = this.r.range(0.3, 0.82 - wide); t = 0; for (;;) { act.pos.copy(this.feet); t += this.dt * speed; this.hub.dial.show({ name, sub, at: t, zone: [z, z + wide], marks: marks + '.'.repeat(n - i) }); if (this.hit >= 0 || t > 1) { const good = this.hit >= 0 && t >= z - 0.015 && t <= z + wide + 0.015; this.hit = -1; marks += good ? 'y' : 'n'; if (good) { ok++; this.c.audio.pick(0.5); } else this.c.audio.click(0.5, true); break; } yield; } yield* this.wait(0.25); }
     this.hub.dial.show({ name, sub, marks }); yield* this.wait(0.6); this.hub.dial.hide(); this.acts_.splice(this.acts_.indexOf(act), 1); return ok;
   }
@@ -79,7 +79,7 @@ export class Stage {
   end(o: { title: string; sub: string; regard?: number; pay?: number; item?: [string, number]; later?: [string, number, string?]; bad?: boolean }) {
     const c = this.c; if (o.pay) { c.deals.earn(o.pay); c.audio.coin(); } if (o.item && ITEM[o.item[0]]) c.pack.add(o.item[0], o.item[1]); if (o.regard) this.hub.regard(this.P.hood).add(o.regard);
     const got = [o.sub, o.pay ? `${o.pay > 0 ? '+' : ''}${o.pay} cr` : '', o.item && ITEM[o.item[0]] ? `${ITEM[o.item[0]]!.name}${o.item[1] > 1 ? ` x${o.item[1]}` : ''}` : ''].filter(Boolean).join('. '); c.say(o.title, got, o.bad); if (!o.bad) c.audio.confirm();
-    const b = this.hub.bag; if (o.later) b.due.push({ id: o.later[0], at: this.hub.town, day: Math.floor(this.hub.day) + o.later[1], w: o.later[2] ?? '' }); this.told();
+    const b = this.hub.bag; if (o.later) b.due.push({ id: o.later[0], at: this.hub.town, day: Math.floor(this.hub.day) + o.later[1], w: o.later[2] ?? '', t: Math.round(c.deals.p.clock + o.later[1] * SOON) }); this.told();
   }
   /** Not to be told again for a good while. */
   told() { const b = this.hub.bag; if (!b.done.includes(this.key)) b.done.push(this.key); mend(b.done, 90); mend(b.due, 14); this.hub.keep(); this.goal = null; this.mark = null; this.busy = false; }

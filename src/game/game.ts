@@ -2648,7 +2648,7 @@ export class Game {
   /** On foot somewhere in the command ship. */
   private get aboard() { return !!this.command.ship && this.walker?.on.station === this.command.ship; }
   /** Whether the passer-by in front is who E is about, and not what else is near. */
-  private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; return (!!a || !!this.lift) && turnedTo(w, who, a?.pos ?? null); }
+  private addressed(w: Walker, who: THREE.Vector3) { const a = this.field.act ?? this.touch.act; if (this.field.act?.first) return false; return (!!a || !!this.lift) && turnedTo(w, who, a?.pos ?? null); }
   /** Metres to the foot of the ship's stair, or to its side and a bit, so nobody has to go looking for the stair. From any side of any ship. */
   private doorway(feet: THREE.Vector3) {
     // Corridors are tight: a couple of metres from the lock, not from the ship.

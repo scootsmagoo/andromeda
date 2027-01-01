@@ -2,6 +2,7 @@
 //   look:venue[:style[:seed[:sun]]]   goes straight into a room and takes its pictures (V='x,y,z>x,y,z;...' for others)
 //   town[:n]                          lands in the nth town, reads the list, walks up to each sign and takes a picture; hour with SUN=
 //   play:venue                        goes in and plays it with the keys
+//   prize:venue                       top of the table already: takes the scarf and the title off the wall
 import { play } from './lib/play.mjs';
 const VIEWS = {
   ring: [[0, 0, 11, 0, 1.6, 0], [7.6, 1, 4, -1, 1, -2], [0, 0, 7, 0, 3.4, -11]], casino: [[0, 0, 11, 0, 2, -6], [-5, 0, 3, -9, 2, -5], [5, 0, 3, 9, 2, -5]], theatre: [[0, 0, 13, 0, 3, -8], [0, 0, 3, 0, 2.4, -9], [0, 1.2, -5, 0, 2, 12]], track: [[0, 3, 44, 0, 1, 0], [0, 3, 30, 20, 1, 0]], club: [[0, 0, 12, 0, 2, -6], [6, 0, 6, -3, 1, -3]],
@@ -37,6 +38,7 @@ export default async (page, shot, base, args) => {
       await ground(); if (process.env.FULL) await page.evaluate(() => full()); await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); const views = process.env.V ? process.env.V.split(';').map((v) => v.split(/[,>]/).map(Number)) : VIEWS[what];
       for (const [i, v] of views.entries()) { await page.evaluate((v) => at(v), v); await look(`${what}-${style}-${i}${process.env.TAG ?? ''}`); }
     } else if (part === 'play') { await ground(); const r0 = await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); ok('it opened', !!r0?.ready); await page.evaluate(() => G.deals.earn(3000)); await PLAY[what]({ page, go, look, ok }); }
+    else if (part === 'prize') { await ground(); await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); const r = await go('  what was won', async () => { const N = G.save.life.nightlife, id = Object.keys(N.v).find((k) => k.endsWith(NIGHT.key)); N.v[id].p = 400; const out = []; for (const re of [/Take the scarf/, /Take the title/]) { const e = await use('table'); const t = talkText(); out.push(e, t.slice(0, 300), await pick(re)); await run(0.5); out.push(banner()); await shut(); } await use('table'); out.push(talkText()); return { out, t: N.t, w: N.w, town: [G.save.purse.town.scarf, G.save.purse.town.coat] }; }); ok('a scarf and a title', r?.w.length === 2 && r.t.length === 1); await go('  seen', async () => { await shut(); G.save.third = G.walker.third = true; await run(1); return 1; }); await look(`prize-${what}`); }
     else if (part === 'town') {
       const r = await go('landing', async ([nth, sun]) => { if (G.field.inside) G.field.c.leave();
         const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { FACTIONS } = await import('/src/universe/civ.ts'); let k = 0; G.cars.pile.running = 0;

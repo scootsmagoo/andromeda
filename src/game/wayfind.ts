@@ -363,7 +363,7 @@ export class Wayfinder {
     const add = (kind: BlipKind, name: string, sub: string, p: { x: number; y: number; z: number }) => out.push({ kind, name, sub, at: { x: p.x, y: p.y, z: p.z } });
     if (this.by !== 'ship') add('ship', 'Your ship', G.deals.model.name[0]!.toUpperCase() + G.deals.model.name.slice(1), b.toLocal(G.flight.pos, f2));
     const kin = placesAt(L, dir), list = (k: string) => { for (const p of kin) if (p.kind === k) add(p.kind, p.name, p.sub, f2.set(...p.step).multiplyScalar(R)); };
-    list('enclave');
+    list('evening'); list('enclave');
     if (D.here?.body === b) {
       add('quarter', D.name, 'Shops and side jobs', D.here.origin);
       for (const { trade, name, label } of D.list()) { const p = this.shop(trade); if (p) add(trade, name, label, p); }

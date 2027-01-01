@@ -99,8 +99,8 @@ export const KINDS: readonly PlantKind[] = [
   { id: 'hoar', name: 'Hoar needles', slot: 'floor', on: 'I', always: true, many: 2400, where: (l) => 0.3 + 0.7 * l.snow * (1 - l.rock), drift: 11, gap: 0.42, size: [0.6, 1.8], lies: true },
   { id: 'pebble', name: 'Pebbles', slot: 'floor', on: 'TOXDIPB', always: true, many: 800, where: (l) => saturate(0.3 + 0.7 * (1 - l.turf) + 2 * l.brook + l.bank + 0.5 * l.shore), drift: 9, gap: 0.36, size: [0.5, 1.9], lies: true },
   // Where nothing grows there are still stones, fallen where they fell.
-  { id: 'boulders', name: 'Boulders', slot: 'shrub', on: 'B', always: true, many: 46, where: (l) => 0.75 + 0.25 * l.rock, drift: 52, gap: 0.55, size: [0.45, 2.1], lies: true },
-  { id: 'spall', name: 'Broken stone', slot: 'floor', on: 'B', always: true, many: 420, where: () => 1, drift: 15, gap: 0.5, size: [0.6, 2], lies: true },
+  { id: 'boulders', name: 'Boulders', slot: 'shrub', on: 'B', always: true, many: 110, where: (l) => 0.75 + 0.25 * l.rock, drift: 52, gap: 0.6, size: [0.45, 2.1], lies: true },
+  { id: 'spall', name: 'Broken stone', slot: 'floor', on: 'B', always: true, many: 1300, where: () => 1, drift: 19, gap: 0.5, size: [0.6, 2], lies: true },
   { id: 'twigs', name: 'Twigs', slot: 'floor', on: 'TXPOD', always: true, many: 330, where: (l) => under(l) + 0.15 * l.turf + 0.4 * l.shore, drift: 12, gap: 0.3, size: [0.7, 1.5], lies: true },
 ];
 export const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<string, PlantKind>;

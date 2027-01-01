@@ -784,13 +784,14 @@ export function buildBeast(g: Genome, seed: number): Beast {
       // Several bodies may be growing at once, each with its own idea of `act`, but steps never interleave inside one beast.
       parts.push(yield* sdfMesh(job(cell, 0, min, max, cover)));
       if (split) parts.push(yield* sdfMesh(job(Math.min(cell * 0.56, R * 0.13), 0, lo, hi)));
-      const t = trim(1);
+      yield; const t = trim(1);
       yield;
       return join(parts, t);
     },
     *mid() {
       const flesh = yield* sdfMesh(job(clamp(0.05 * Math.sqrt(th), 0.036, 0.062), arch ? 0.005 : 0.009, min, max));
-      return join([flesh], trim(0));
+      yield; const t = trim(0); yield;
+      return join([flesh], t);
     },
     *far() {
       const flesh = yield* sdfMesh(job(clamp(0.1 * Math.sqrt(th), 0.075, 0.115), arch ? 0.014 : 0.022, min, max));

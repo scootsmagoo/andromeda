@@ -484,7 +484,7 @@ export class Life {
     this.mu = this.sun.copy(this.body.sunDir).applyQuaternion(this.back.copy(this.body.quat).invert()).dot(f) / me.r;
     this.gaze.set(0, 0, -1).applyQuaternion(this.world.camera.quaternion).applyQuaternion(this.back);
     // Eager at first, so the nearest are there almost at once; modest afterwards.
-    this.work.run(this.frame < 90 ? 6 : 2.2);
+    this.work.run(this.frame < 90 ? 5 : me.speed > 15 ? 2.2 : 1.5);
     if (f.distanceToSquared(this.anchorAt) > 1200 * 1200) {
       this.anchorAt.copy(f);
       this.root.position.copy(f);

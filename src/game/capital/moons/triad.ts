@@ -28,7 +28,7 @@ export abstract class MoonThing implements Wonder {
   get state_() { return this.triad.R.moon(this.id); }
   get R() { return this.triad.R; }
   /** The player is in the thick of something here. */ get busy() { return false; }
-  get calm() { return true; } get engaged() { return this.busy; }
+  get calm() { return true; } get engaged() { return this.busy || this.triad.aiming; }
   get sub(): string | undefined { const s = this.state_; return s === YOURS ? 'Yours' : s === GONE ? 'Broken' : s === OUT ? 'Out of action' : 'The Paramount’s'; }
   protected place() { this.look.centre.copy(this.c.at); this.triad.hang.lie(this.look.quat); if (this.look.lean) this.look.quat.multiply(q0.setFromAxisAngle(a.set(0.5, 0, 0.87), this.look.lean)); }
   /** As it ought to look for whoever's it is now. */
@@ -102,6 +102,7 @@ export class Triad {
     if (d > 1.75e6) this.out = true; if (!c.flying || this.jumped < 12 || this.busy || !this.R.his) return;
     if (this.out && d < 1.6e6 && d > 9e5 && this.quiet <= 0) { this.out = false; const th = this.things.filter((t): t is MoonThing => !!t && t.state_ === HIS).sort((p, q) => p.look.centre.distanceTo(c.here) - q.look.centre.distanceTo(c.here))[0]; if (!th) return; this.call = { thing: th, t: 26 }; th.say(th.def.hail); c.say(`${th.def.name} is calling you`, 'Press G to answer. Nobody has to.'); }
   }
+  /** The big gun is filling, and it is for the player. Nobody else gets to ring. */ get aiming() { return !!this.gun && !this.gun.foe; }
   get wanted() { return this.anger > 0 || (this.R.his && this.R.side === 'rising' && this.R.s.step >= 3); }
   private ask(th: MoonThing) {
     const c = this.c, T = c.talk, P = PASS.by[th.id], pass = (line: string) => { this.R.do('moons.passed'); this.page(th, line, [['Thank you', null]]); }, fee = 120 + th.id * 40, regime = this.R.side === 'regime';

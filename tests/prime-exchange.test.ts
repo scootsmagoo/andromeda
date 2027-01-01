@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { Rng } from '../src/core/rng';
+import { Pit, slipPay, wage, type Call, type Job } from '../src/universe/capital/exchange/pit';
+import { freshSave, mendPurse } from '../src/universe/capital/exchange/save';
+import { FORMS } from '../src/universe/capital/exchange/forms';
 import { FIRMS, SOURCES, type FirmId } from '../src/universe/capital/exchange/firms';
 import { PAYDAY, STORY, called, dividends, drift, freshPull, grown, headline, index, leaning, limit, price, quote, shake, stories, storyAt, tip, trade, worth, type Book } from '../src/universe/capital/exchange/market';
 import { WARDS, WARD_IDS } from '../src/universe/capital';
@@ -47,4 +51,20 @@ describe('what the player does', () => {
   it('is remembered in a short list', () => { const p = freshPull(); for (let i = 0; i < 200; i++) shake(p, i, i % 13, 0.01); expect(p.log.length).toBe(40); const q = freshPull(); shake(q, 100, 3, -0.2); expect(price(3, 400, q) / price(3, 400)).toBeCloseTo(Math.exp(-0.2), 1); expect(price(3, 99, q)).toBe(price(3, 99)); });
   it('hears things before they happen', () => { let ok = 0; for (let i = 0; i < 300; i++) { const t = i * STORY * 2.3, q = tip(t, 0.85, 7), f = index(q.firm); if (Math.sign(drift(f, q.by + 40) - drift(f, q.by - 5)) === q.dir) ok++; } expect(ok / 300).toBeGreaterThan(0.72); expect(ok / 300).toBeLessThan(0.95); });
   it('quotes worse for more', () => { expect(quote(0, 100, 50).each).toBeGreaterThan(quote(0, 1, 50).each); expect(quote(0, -100, 50).each).toBeLessThan(50); });
+});
+
+describe('the pit', () => {
+  /** Plays one through: `pick` chooses a call, and it takes `slow` seconds to get to it. */
+  const play = (job: Job, seed: number, slow: number, pick: (q: Call, P: Pit) => boolean, ease = 0) => { const P = new Pit(job, seed, ease); let busy = 0, aim = -1; while (!P.over) { P.step(1 / 30); if (aim >= 0) { if ((busy -= 1 / 30) <= 0) { P.take(aim); aim = -1; } continue; } aim = P.calls.findIndex((q, i) => !!q && !P.why(i) && pick(q, P)); busy = slow; } return P; };
+  const mean = (f: (s: number) => number) => { let n = 0; for (let s = 1; s <= 60; s++) n += f(s); return n / 60; };
+  it('is worth thinking about', () => { const any = mean((s) => play('day', s, 1.2, () => true).score), good = mean((s) => play('day', s, 1.2, (q, P) => (q.at - P.shown) * q.side < -1).score); expect(good).toBeGreaterThan(any + 15); expect(good).toBeGreaterThan(15); });
+  it('never pays below nothing, nor much, and less each day', () => { expect(wage(-500, 0)).toBe(60); expect(wage(1e6, 0)).toBe(650); expect(wage(60, 10)).toBeLessThan(wage(60, 0)); expect(slipPay(0, 0, 0)).toBe(0); expect(slipPay(6, 30, 0)).toBeLessThan(400); });
+  it('can be won by somebody quick and is lost by somebody who stands there, whichever side', () => { for (const job of ['run', 'prop'] as const) { expect(mean((s) => +(play(job, s, 1.3, () => true).over === 'won'))).toBeGreaterThan(0.75); expect(mean((s) => +(play(job, s, 1, () => false).over === 'won'))).toBe(0); } });
+  it('holds no more than it says', () => { const P = play('day', 3, 0.1, (q) => q.side > 0); expect(P.lots).toBeLessThanOrEqual(5); });
+});
+describe('what is kept', () => {
+  it('is mended where it lies', () => { const x = mendPurse({ a: 3, c: -4, t: 'x', b: { slat: [10, 5], keel: [5, 700, 0, 2], junk: [1, 1, 1, 1] }, p: { base: [NaN], log: [[1, 99, 1], [2, 1, 0.1], 'x'] }, o: { n: 50, due: 9, who: 44, st: 8 }, k: 'no', led: 9, h: [{ f: 2, who: 'a', by: 3 }, null], x: { box: 1, bad: 'x' } } as never); expect(x.a).toBe(0); expect(x.c).toBe(0); expect(x.b).toEqual({ keel: [5, 700, 0, 2] }); expect(x.p.log).toEqual([[2, 1, 0.1]]); expect(x.p.base.every(Number.isFinite)).toBe(true); expect(x.o).toEqual({ n: 50, due: 9, who: 3, st: 0 }); expect(x.k).toEqual([]); expect(x.led).toBe(0); expect(x.h.length).toBe(1); expect(x.x).toEqual({ box: 1 }); const f = freshSave(); expect(mendPurse(freshSave())).toEqual(f); });
+});
+describe('the forms', () => {
+  it('stand with their doors to +z of the patch, which is -z of the block, and inside the lot', () => { for (const [id, q] of Object.entries(FORMS)) { const o = { vols: [], lot: [-84, 84, -84, 84] } as never as { vols: { x: number; z: number; hx: number; hz: number; b: number; t: number }[] }; q.form(o as never, new Rng(5) as never, {} as never); expect(o.vols.length).toBeGreaterThan(8); for (const v of o.vols) { expect(Math.abs(v.x) + v.hx, id).toBeLessThan(90); expect(Math.abs(v.z) + v.hz, id).toBeLessThan(90); expect(v.t).toBeGreaterThan(v.b); } if (id === 'vault') expect(o.vols.find((v) => v.t === 300)!.z).toBe(58); } });
 });

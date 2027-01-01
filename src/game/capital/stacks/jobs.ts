@@ -10,7 +10,7 @@ import { EV, evidence, stacks } from './save';
 type Put = (key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o?: { hold?: number; off?: string | null }) => Act;
 type Mark = (key: string, x: number, y: number, z: number, label: string, sub?: string, job?: boolean) => void;
 /** Where the lift has stuck, how far it slips, and how long the last shoe gives one. */
-const STUCK = 66, SLIP = 15, GRACE = 22, /** Seconds of pressure between one stopcock and the next. */ HEAD = 110, /** What Tams takes to the top, the first time and the best. */ PACE = [150, 128, 112];
+const STUCK = 69, SLIP = 15, GRACE = 22, /** Seconds of pressure between one stopcock and the next. */ HEAD = 110, /** What Tams takes to the top, the first time and the best. */ PACE = [150, 128, 112];
 const COUNTED = ['vell', 'prane', 'cupboard'];
 
 /** The work there is on Stack Forty: a lift, the water, a race, and a clipboard. */
@@ -40,7 +40,7 @@ export class Jobs {
   bettan() {
     const at = { name: 'Bettan Ro', title: 'Keeps the lift' }, free = this.h.grip < 25;
     if (!this.hung) { this.h.speak(at, free ? 'Up, down, and nobody’s elbow in anybody. I had to learn to talk to people. I had always just been squeezed against them.' : this.h.did('lift2') ? 'She runs. I greased her and told her about you. She went up two floors without being asked.' : 'Nine out, one piano out, nobody dead and one engagement. Ride her whenever you like. The handle is inside. If it sticks, apologise to it.', []); this.h.mark('lift2'); return; }
-    this.h.speak(at, 'She stuck on Thursday, at floor 22. Nine people and a piano in there, and it is the same nine people, I have counted. The three brake shoes have jumped their rail. Two are on the roof of the cage and one is on the mast side. Somebody has to stand on the lift and lever them back.', [{ label: 'How do I get on top of it?', pick: () => this.h.speak(at, 'There is a gangway at floor 25, nine metres over it. Walk up the street to it, two and a half turns, or go up however you go up. Then step off. Do not miss. I would send a boy but he is in the lift.', [{ label: 'I will mend it', pick: () => this.takeLift() }]) }, { label: 'Why not call an engineer?', pick: () => this.h.speak(at, 'I did. The Ministry has one engineer for the Stacks and she is very good. She is in the lift.', [{ label: 'I will mend it', pick: () => this.takeLift() }]) }]);
+    this.h.speak(at, 'She stuck on Thursday, at floor 23. Nine people and a piano in there, and it is the same nine people, I have counted. The three brake shoes have jumped their rail. Two are on the roof of the cage and one is on the mast side. Somebody has to stand on the lift and lever them back.', [{ label: 'How do I get on top of it?', pick: () => this.h.speak(at, 'There is a gangway at floor 25, three metres over its roof. Walk up the street to it, two and a half turns, or go up however you go up. Then step off. Do not miss. I would send a boy but he is in the lift.', [{ label: 'I will mend it', pick: () => this.takeLift() }]) }, { label: 'Why not call an engineer?', pick: () => this.h.speak(at, 'I did. The Ministry has one engineer for the Stacks and she is very good. She is in the lift.', [{ label: 'I will mend it', pick: () => this.takeLift() }]) }]);
   }
   private takeLift() { this.close(); this.asked = true; this.c.say('Mend the lift', 'Get to the gangway on floor 25, drop on to the roof of the cage, and lever back the three shoes'); }
   private shoe() {

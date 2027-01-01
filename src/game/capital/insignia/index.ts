@@ -13,7 +13,7 @@ import { WARDS, flavourOf, metropole, wardAt, type WardId } from '../../../unive
 import { WAYS, fate, regalia, worth, type Fate, type Fitting } from '../../../universe/capital/insignia/plan';
 import type { Block, CityLayout } from '../../../universe/citylayout';
 import type { CityLook } from '../../../universe/citylook';
-import { streetSolids, type Solid } from '../../../universe/streetplan';
+import { streetPlan } from '../../../universe/streetplan';
 import { inClear, plotted } from '../../../universe/transit';
 import { Dial } from '../../../ui/dial';
 import type { Act, Ctx, Layer } from '../../field';
@@ -47,6 +47,7 @@ interface Item {
 }
 interface Patch { key: string; o: Block; w: WardId | null; p: V3; items: Item[]; hard: THREE.Mesh | null; worn: string; look: CityLook }
 const REACH = { least: 260, low: 380, medium: 620, high: 800 } as const;
+const GAY: Rgb[] = [[0.02, 0.24, 0.26], [0.66, 0.34, 0.03], [0.12, 0.3, 0.08], [0.62, 0.55, 0.4], [0.24, 0.05, 0.3], [0.06, 0.22, 0.5], [0.66, 0.3, 0.32]];
 const OWN_WEAVE = { own: WEAVE.own, quilt: WEAVE.quilt, blank: WEAVE.blank } as const;
 const some = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)]!;
 
@@ -80,12 +81,12 @@ export class Insignia implements Layer {
     if (!o) return done(null); yield* plotted(L, o); if (this.L !== L) return;
     const w = wardAt(L, face, cx, cy), look = L.look(o), T = L.terrain!, g = [0, 0, 0, 0], d: [number, number, number] = [0, 0, 0]; for (let i = 0; i < 4; i++) { L.at(o, (i & 1 ? 0.5 : -0.5) * o.lu, (i & 2 ? 0.5 : -0.5) * o.lv, d); g[i] = T.height(d[0], d[1], d[2]) - o.ground; }
     const ground = (x: number, z: number) => { const s = x / o.lu + 0.5, t = z / o.lv + 0.5; return (g[0]! * (1 - s) + g[1]! * s) * (1 - t) + (g[2]! * (1 - s) + g[3]! * s) * t; }; yield;
-    let sol: Solid[] | null = null; const solid = (x: number, z: number, r: number) => inClear(o.clear, x, z, r) || (sol ??= streetSolids(o, look, L.style)).some((s) => Math.abs(x - s.x) < s.hx + r && Math.abs(z - s.z) < s.hz + r);
+    let sol: { x: number; z: number; r: number }[] | null = null; const solid = (x: number, z: number, r: number) => inClear(o.clear, x, z, r) || (sol ??= streetPlan(o, look, L.style).filter((f) => f.k !== 'sign' && f.t > 0.3 || f.k === 'tree').map((f) => ({ x: f.x, z: f.z, r: f.k === 'tree' ? 1.9 : Math.max(0.2, Math.max(f.hx, f.hz)) }))).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + r);
     const list = regalia(o, WAYS[w ?? flavourOf(L, face, cx, cy) ?? 'else'], ground, solid); yield; if (this.L !== L) return;
     const eu = V(...o.eu), ev = V(...o.ev), dir = V(...o.dir), P: Patch = { key, o, w, p: dir.clone().multiplyScalar(L.R + o.ground), items: [], hard: null, worn: '-', look };
-    for (const f of list) {
+    /* Nobody who has just got rid of red and black puts up red and black. */ const gay = [...look.cloth.filter((c) => !(c[0] > 2.5 * c[1] && c[0] > 2.5 * c[2]) && Math.max(...c) > 0.08), ...GAY.slice(hash32(w ? w.length * 7 + w.charCodeAt(0) : 1, 3) % 3)].slice(0, 5) as Rgb[]; for (const f of list) {
       const s = Math.sin(f.a), k = Math.cos(f.a), ex = eu.clone().multiplyScalar(k).addScaledVector(ev, s), ez = ev.clone().multiplyScalar(k).addScaledVector(eu, -s), p = P.p.clone().addScaledVector(eu, f.x).addScaledVector(ev, f.z).addScaledVector(dir, f.y), on = (x: number, z: number) => p.clone().addScaledVector(ex, x).addScaledVector(ez, z).addScaledVector(dir, f.base - f.y);
-      const c = look.cloth, n = look.neon, i = Math.floor(f.seed * c.length) % c.length, paint: [Rgb, Rgb] = [c[i] ?? [0.3, 0.2, 0.1], c[(i + 1 + Math.floor(f.seed * 7919) % Math.max(1, c.length - 1)) % c.length] ?? [0.6, 0.55, 0.4]];
+      const n = look.neon, c = gay, i = Math.floor(f.seed * c.length) % c.length, paint: [Rgb, Rgb] = [c[i]!, c[(i + 1 + (Math.floor(f.seed * 7919) % Math.max(1, c.length - 1))) % c.length]!];
       const hand = f.k === 'silk' ? on(f.w + 0.3, 0.9) : f.k === 'screen' ? on(0, 0.5) : f.k === 'colossus' ? on(0, 6.4) : f.k === 'horn' ? p.clone().addScaledVector(dir, -f.y + ground(f.x, f.z)) : null; if (f.k === 'colossus' && hand) hand.addScaledVector(dir, -f.base);
       const I: Item = { f, B: P, p, ex, ez, hand, m: new THREE.Matrix4(), want: 'up', cur: 'up', wait: 0, face: null, drop: 0, v: 0, slack: 0, rest: 0, harm: 0, on: 1, t: f.seed * 9, tip: 0, paint, neon: n[Math.floor(f.seed * 97) % Math.max(1, n.length)] ?? [1, 0.3, 0.2] }; this.snap(I, this.due(I)); P.items.push(I);
     }
@@ -192,7 +193,7 @@ export class Insignia implements Layer {
     u0.copy(c.near).divideScalar(l).applyQuaternion(this.body.quat); this.dark = clamp((0.1 - u0.dot(this.body.sunDir)) / 0.2, 0, 1); const now = c.time;
     for (const i of this.moving) if (!this.step(i, dt)) { this.moving.delete(i); i.v = 0; } if (this.stir) this.lay(c);
     this.pics!.play(now, this.shows, dt); this.mat!.visible = true;
-    if (this.ghost) { const g = this.gaze, f = g?.cur; if (g && this.dark > 0.02 && f !== 'down') { const own = f === 'own', P = this.ghost.mesh; P.quaternion.copy(P.userData.q as THREE.Quaternion).multiply(q.setFromAxisAngle(Y, now * 0.12 + g.f.seed * 6)); const k = Math.min(1, c.world.pipe.exposure * 1.2), face = !own && Math.floor(now / 24 + g.f.seed * 9) % 3 === 2, turn = Math.abs(((now / 24 + g.f.seed * 9) % 1) * 2 - 1); this.ghost.set(now, this.dark * (0.35 + 0.65 * k) * 1.5 * clamp((1 - turn) * 12, 0, 1), own ? 2 + (Math.floor(g.f.seed * 4) % 4) : face ? 1 : 0, f === 'flicker' ? 0.8 : 0, own ? g.neon : [1, 0.16, 0.08], own ? [1, 0.85, 0.6] : [1, 0.62, 0.3]); } else this.ghost.mesh.visible = false; }
+    if (this.ghost) { const g = this.gaze, f = g?.cur; if (g && this.dark > 0.02 && f !== 'down') { const own = f === 'own', P = this.ghost.mesh; P.quaternion.copy(P.userData.q as THREE.Quaternion).multiply(q.setFromAxisAngle(Y, now * 0.12 + g.f.seed * 6)); const k = 0.55 / Math.max(0.5, c.world.pipe.exposure), face = !own && Math.floor(now / 24 + g.f.seed * 9) % 3 === 2, turn = Math.abs(((now / 24 + g.f.seed * 9) % 1) * 2 - 1); this.ghost.set(now, this.dark * k * clamp((1 - turn) * 12, 0, 1), own ? 2 + (Math.floor(g.f.seed * 4) % 4) : face ? 1 : 0, f === 'flicker' ? 0.8 : 0, own ? g.neon : [1, 0.16, 0.08], own ? [1, 0.85, 0.6] : [1, 0.62, 0.3]); } else this.ghost.mesh.visible = false; }
     this.sky(c, L, now); this.tow(c, dt); if (c.feet && !c.room) { this.post(c, dt); this.play(c, dt); } else if (this.pin) this.unpin();
     for (let k = this.lines.length - 1; k >= 0; k--) if ((this.lines[k]!.t -= dt) <= 0) { const q0 = this.lines.splice(k, 1)[0]!; q0.f(); } this.hushed -= dt; this.told -= dt;
     const ms = performance.now() - t0; this.cost += (ms - this.cost) * 0.02; this.worst = Math.max(this.worst * 0.995, ms);
@@ -201,13 +202,13 @@ export class Insignia implements Layer {
   private sky(c: Ctx, L: CityLayout, now: number) {
     const B = this.beams; if (!B) return; const M = metropole(L), T = M?.plots.find((p) => p.def.id === 'throne'); if (!M || !T || !this.R.his || this.dark < 0.05) { B.mesh.visible = false; return; }
     if (!B.mesh.userData.at) { const p = V(...L.spot(M.face, T.cx + (T.cx - M.x0 > 32 ? -8 : 8), T.cy)).normalize(); B.mesh.userData.at = p; const [e] = tangents(p); B.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, p, e.clone().cross(p))); B.mesh.position.copy(p).multiplyScalar(L.R + B.high + L.terrain!.height(p.x, p.y, p.z)); }
-    const night = Math.floor(c.deals.p.clock / 1400), on = this.R.end === 'straight' || hash32(night, 0x5ea) % 5 < 3, k = on && B.mesh.position.distanceTo(c.near) < 9000 ? this.dark * 0.55 : 0; B.set(now, k * (this.R.grip('palace') < 60 && this.R.end !== 'straight' ? (Math.sin(now * 13) * Math.sin(now * 3.1) > -0.35 ? 0.8 : 0.1) : 1));
+    const night = Math.floor(c.deals.p.clock / 1400), on = this.R.end === 'straight' || hash32(night, 0x5ea) % 5 < 3, k = on && B.mesh.position.distanceTo(c.near) < 9000 ? (this.dark * 0.3) / Math.max(0.5, c.world.pipe.exposure) : 0; B.set(now, k * (this.R.grip('palace') < 60 && this.R.end !== 'straight' ? (Math.sin(now * 13) * Math.sin(now * 3.1) > -0.35 ? 0.8 : 0.1) : 1));
   }
   /** A drone with a banner behind it, up and down the streets about here. */
   private tow(c: Ctx, dt: number) {
     const T = this.mule; if (!T) { if ((this.muleWait -= dt) > 0 || c.world.least || this.busy || !this.near[0]) return; const P = this.near[0], O = P.o, his = this.grip(P) >= 25, w = WAYS[P.w ?? 'else']; if ((his && w.many < 0.2 && Math.random() < 0.7) || this.R.end === 'usurped') { this.muleWait = 60; return; }
       const s = Math.random() < 0.5 ? 1 : -1, side = Math.random() < 0.5, eu = V(...O.eu), ev = V(...O.ev), from = P.p.clone().addScaledVector(side ? eu : ev, -(side ? O.lu : O.lv) / 2 + 1).addScaledVector(side ? ev : eu, -s * 460), g = new Soup(); g.block(0, 0, 0, [1, 0, 0], [0, 0, 1], [0, 1, 0]); mule(g); const m = new THREE.Mesh(g.build(3)!, this.mat!); m.castShadow = true;
-      const i = P.items[0], own = !his, [one, two] = i?.paint ?? [P.look.cloth[0] ?? [0.4, 0.3, 0.1], P.look.cloth[1] ?? [0.7, 0.6, 0.4]]; this.tail ??= new Silk(this.body.lit, c.city!.kit, 1, this.reach * 0.7, this.reach * 0.8, this.reach < 500); this.tail.lay([{ m: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(-2.2, 1.5, 0), w: 5.2, h: 3, top: 55, seed: Math.random(), weave: own ? WEAVE.quilt : WAYS[P.w ?? 'else'].hand === 'gilt' ? WEAVE.gilt : WEAVE.state, hung: HUNG.towed, drop: 0, slack: 0, wild: 1, one: one as Rgb, two: two as Rgb }]); m.add(this.tail.group); this.body.group.add(m); this.mule = { m, t: 0, from, dir: (side ? ev : eu).multiplyScalar(s), len: 920, w: P.w, own }; return; }
+      const i = P.items[0], own = !his, [one, two] = i?.paint ?? [P.look.cloth[0] ?? [0.4, 0.3, 0.1], P.look.cloth[1] ?? [0.7, 0.6, 0.4]]; this.tail ??= new Silk(this.body.lit, c.city!.kit, 1, this.reach * 0.7, this.reach * 0.8, this.reach < 500); this.tail.lay([{ m: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(-2.2, 2.2, 0), w: 8.5, h: 4.4, top: 55, seed: Math.random(), weave: own ? WEAVE.quilt : WAYS[P.w ?? 'else'].hand === 'gilt' ? WEAVE.gilt : WEAVE.state, hung: HUNG.towed, drop: 0, slack: 0, wild: 1, one: one as Rgb, two: two as Rgb }]); m.add(this.tail.group); this.body.group.add(m); this.mule = { m, t: 0, from, dir: (side ? ev : eu).multiplyScalar(s), len: 920, w: P.w, own }; return; }
     T.t += dt * 9.5; if (T.t > T.len || T.m.position.distanceTo(c.near) > 900) { if (T.t > 12) { T.m.removeFromParent(); T.m.geometry.dispose(); this.mule = null; this.muleWait = 25 + Math.random() * 60; return; } } const p = a.copy(T.from).addScaledVector(T.dir, T.t).normalize(), h = T.from.length() + 47 + 2 * Math.sin(T.t * 0.05); T.m.position.copy(p).multiplyScalar(h); const x = b.copy(T.dir).addScaledVector(p, -T.dir.dot(p)).normalize(); T.m.quaternion.setFromRotationMatrix(m0.makeBasis(x, p, u0.crossVectors(x, p)));
   }
 
@@ -236,7 +237,7 @@ export class Insignia implements Layer {
     // What is theirs is pulled up again behind one.
     if (!his) { i.rest = 41; i.face = null; i.v = 0; }
   }
-  private hang(i: Item) { const c = this.c, slack = i.face === 'his', mine = this.bag.v[i.f.id]?.[0] === 'c', n = this.act(i, 'h', 'hang', false, 5, 'A banner hangs straight again, and people have seen who did it.'), pay = Math.max(6, (mine ? 18 : 44) - n * 3); c.deals.earn(pay); c.audio.coin(); c.say(slack ? 'Banner straightened' : 'Banner hung', `The Office of Hangings pays +${pay} cr`); this.ask(i, true); this.voice.rope(0.8); this.hushed = 0; this.crowd(i.hand!, this.grip(i.B) > 85 ? [...HUNG_UP, ...CLERK] : HUNG_UP, 0); }
+  private hang(i: Item) { const c = this.c, slack = i.face === 'his' && i.rest <= 0, mine = this.bag.v[i.f.id]?.[0] === 'c', n = this.act(i, 'h', 'hang', false, 5, 'A banner hangs straight again, and people have seen who did it.'), pay = Math.max(6, (mine ? 18 : 44) - n * 3); c.deals.earn(pay); c.audio.coin(); c.say(slack ? 'Banner straightened' : 'Banner hung', `The Office of Hangings pays +${pay} cr`); if (i.rest > 0) i.rest = 0.01; this.ask(i, true); this.voice.rope(0.8); this.hushed = 0; this.crowd(i.hand!, this.grip(i.B) > 85 ? [...HUNG_UP, ...CLERK] : HUNG_UP, 0); }
   private tip(i: Item) { const c = this.c; this.act(i, 't', 'horn', true, 7, 'A loudspeaker on the street is playing dance music.'); this.ask(i, true); this.tunes = { I: i, t: 130 }; c.say('Loudspeakers tipped', 'They will pick up the dance station for a while'); this.hushed = 0; this.crowd(i.hand!, MUSIC, 0.7); }
   private draw(i: Item) { this.act(i, 'm', 'face', true, 4, 'Somebody has drawn on his portrait, and nobody has cleaned it off.'); this.c.audio.rap('soft', 1, 0.4); this.ask(i, true); this.snap(i, this.due(i)); this.hushed = 0; this.crowd(i.hand!, DRAWN, 0.35); }
   private pull(i: Item) { this.act(i, 'p', 'statue', true, 12, 'They have pulled his statue down.'); this.ask(i, true); const c = this.c; c.say('Stand clear', 'He is coming down'); this.hushed = 0; }
@@ -258,16 +259,19 @@ export class Insignia implements Layer {
   acts(feet: V3): Act[] {
     const out: Act[] = []; if (!this.L) return out; if (this.pin) { out.push({ key: 'ins:pin', pos: this.pin.I.hand!, reach: 3.4, first: true, label: 'Turn the pin', do: () => this.press() }); return out; }
     for (const P of this.near) { if (P.p.distanceToSquared(feet) > 150 * 150) continue; for (const i of P.items) {
-      if (!i.hand || this.moving.has(i) || !this.there(i)) continue; const d = i.hand.distanceToSquared(feet); if (d > 260) continue; const f = i.f, k = `ins:${f.id}`, his = this.R.his && this.grip(P) >= 25;
+      const f = i.f; if (f.k === 'colossus') this.haul(i, P, feet, out); if (!i.hand || (this.moving.has(i) && i.rest <= 0) || !this.there(i)) continue; const d = i.hand.distanceToSquared(feet); if (d > 260) continue; const k = `ins:${f.id}`, his = this.R.his && this.grip(P) >= 25;
       if (f.k === 'silk') {
-        if (i.face) out.push({ key: k, pos: i.hand, reach: 2, label: i.face === 'his' ? 'Cut the rope and hold on' : 'Take the rope up', do: () => this.cut(i) });
-        if (his && (!i.face || i.cur === 'slack')) out.push({ key: `${k}h`, pos: i.face ? i.hand.clone().addScaledVector(i.ex, -2 * f.w - 0.6) : i.hand, reach: 2, hold: 2.2, label: i.face ? 'Hang the banner straight' : 'Hang a new banner here', do: () => this.hang(i) });
+        const hung = i.rest > 0 ? null : i.face; if (hung) out.push({ key: k, pos: i.hand, reach: 2.2, first: d < 1.7, label: hung === 'his' ? 'Cut the rope and hold on' : 'Take the rope up', do: () => this.cut(i) });
+        if (his && (!hung || i.cur === 'slack')) out.push({ key: `${k}h`, pos: hung ? i.hand.clone().addScaledVector(i.ex, -2 * f.w - 0.6) : i.hand, reach: 2, hold: 2.2, label: hung ? 'Hang the banner straight' : 'Hang a new banner here', do: () => this.hang(i) });
       } else if (f.k === 'screen') out.push({ key: k, pos: i.hand, reach: 2, label: i.cur === 'down' ? 'Put the screen back on' : 'Open the picture cabinet', do: () => { if (!this.R.flies(P.w)) this.choose(i); else this.pin = { I: i, t: 0, hits: 0, was: this.c.law.level }; } });
       else if (f.k === 'horn') {
         const s = b.copy(feet).sub(i.hand).dot(i.ez); if (s > 0) { if (i.cur === 'up' && his && f.y < 99) out.push({ key: k, pos: i.hand.clone().addScaledVector(i.ez, 0.4), reach: 1.9, hold: 0.9, label: 'Draw on the poster', do: () => this.draw(i) }); } if (i.cur !== 'tipped') out.push({ key: `${k}t`, pos: i.hand.clone().addScaledVector(i.ez, -0.4), reach: 1.9, hold: 1.1, label: 'Tip the loudspeakers up', do: () => this.tip(i) }); else if (this.tunes?.I !== i) out.push({ key: `${k}p`, pos: i.hand, reach: 1.9, label: 'Find some music', do: () => { this.tunes = { I: i, t: 130 }; this.crowd(i.hand!, MUSIC, 0.4); } });
-      } else if (f.k === 'colossus' && i.cur !== 'fallen' && this.R.end !== 'free') out.push({ key: k, pos: i.hand, reach: 4, hold: 3.5, label: 'Rope him and pull', off: this.grip(P) >= 60 ? 'Nobody here will pull with you while the ward is his. Loosen his hold on it first' : null, do: () => this.pull(i) });
+      }
     } } return out;
   }
+
+  /** From anywhere round the block he stands on: the ropes are long, and there is often a pond. */
+  private haul(i: Item, P: Patch, feet: V3, out: Act[]) { if (i.cur === 'fallen' || this.moving.has(i) || this.R.end === 'free') return; a.copy(i.p).sub(feet); up.set(...P.o.dir); a.addScaledVector(up, -a.dot(up)); const l = a.length(); if (l > 27 || l < 5) return; out.push({ key: `ins:${i.f.id}`, pos: feet.clone().addScaledVector(a, 3 / l), reach: 3.5, hold: 3.5, label: 'Rope him and pull', off: this.grip(P) >= 60 ? 'Nobody here will pull with you while the ward is his. Loosen his hold on it first' : null, do: () => this.pull(i) }); }
 
   // ---- Solid things
 

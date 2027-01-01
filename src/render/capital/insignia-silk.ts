@@ -78,6 +78,7 @@ void silk() {
     else a = mix(a, mix(ink, pale, mk.y), mk.x);
     if (m == 4) { vec2 c = vec2(p.x, mod(p.y, w * 2.1) - w * 1.05) / w; float ch = doodle(vec2(c.x, -c.y) * 1.05, floor(h21(vec2(floor(p.y / (w * 2.1)), sd + 3.0)) * 3.999), es * 1.5 + 0.02) * smoothstep(0.25, 0.5, d.g + 0.15); a = mix(a, mix(vTwo, vec3(0.9), 0.35), ch * 0.92); }
   }
+  if (vW.y > 0.5 && vW.y < 1.5) sRo = 0.95;
   sAlb = a * weave * (0.94 + 0.12 * e.g);
   // Sun through it from behind, and lamps at its foot after dark.
   float foot = clamp(1.0 - (vHigh - 4.0) / 34.0, 0.0, 1.0); vec3 lamp = mix(vec3(1.0, 0.66, 0.38), uCLight, 0.35);

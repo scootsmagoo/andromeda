@@ -50,5 +50,5 @@ export class Wing implements Mount {
   }
   off() { const p = this.pos.clone(); p.addScaledVector(u.copy(p).normalize(), 0.05); return p; }
   stuck() { return this.up > 0 ? 'You are on the way up. Let go at the top' : null; }
-  prompts(): [string, string][] { return this.up > 0 ? [] : [['W', 'Dive'], ['S', 'Slow down'], ['A D', 'Turn'], ['E', 'Let go']]; }
+  prompts(): [string, string][] { return this.up > 0 ? [] : [['W', 'Dive'], ['S', 'Slow down'], ['A D', 'Turn']]; }
 }

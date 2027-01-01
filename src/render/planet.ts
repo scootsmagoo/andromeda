@@ -208,8 +208,12 @@ export class PlanetBody {
     return this.terrain.height(l.x, l.y, l.z);
   }
   heightAt(localDir: THREE.Vector3): number {
-    return this.terrain ? this.terrain.height(localDir.x, localDir.y, localDir.z) : 0;
+    if (!this.terrain) return 0;
+    // A dozen parties ask after the very same spot in one frame, mostly the one underfoot, and each answer is some forty octaves of noise.
+    const m = this.asked, x = localDir.x, y = localDir.y, z = localDir.z; for (let i = 0; i < 32; i += 4) if (m[i] === x && m[i + 1] === y && m[i + 2] === z) return m[i + 3]!;
+    const o = this.turn, h = this.terrain.height(x, y, z); m[o] = x; m[o + 1] = y; m[o + 2] = z; m[o + 3] = h; this.turn = (o + 4) & 31; return h;
   }
+  private asked = new Float64Array(32).fill(9); private turn = 0;
 
   /** Wounds to show, newest first; only the first few fit. Cheap to set every frame while one is burning. */
   get scars() { return this.wounds; }
@@ -275,15 +279,18 @@ export class PlanetBody {
     if (!visible) return;
     if (detail && !this.flora && alt < 20_000) this.flora = new FloraKit(this.def, this.lit, this.tex, this.spec.lush);
     if (this.flora) { this.flora.update(time); if (detail) this.tread(local, viewRot); }
-    this.chunks = 0;
+    // Somebody on foot is in the same place as last frame as far as tiles a hundred metres wide can tell, and there are some hundreds of them to ask.
+    if (detail && this.sat-- > 0 && local.distanceToSquared(this.seen) < 1) return;
+    this.sat = 3; this.seen.copy(local); this.chunks = 0;
     const horizonR = this.def.radius - (this.def.ocean ? 0 : 1500);
     const horizon = Math.sqrt(Math.max(0, dist * dist - horizonR * horizonR));
     for (const n of this.roots) this.visit(n, local, horizon, pool, detail);
   }
 
+  private sat = 0; private seen = new THREE.Vector3();
   private visit(n: Node, cam: THREE.Vector3, horizon: number, pool: BuildPool, detail: boolean) {
     const R = this.def.radius;
-    n.dist = tmpA.copy(n.dir).multiplyScalar(R + n.h).distanceTo(cam);
+    const r = R + n.h, dx = n.dir.x * r - cam.x, dy = n.dir.y * r - cam.y, dz = n.dir.z * r - cam.z; n.dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const edge = Math.max(n.dist - n.size * 0.6, 0);
     const K = this.spec.splitK * (n.kids ? 0.9 : 1);
     const wantSplit = n.level < (detail ? this.maxLevel : 3) && edge * K < n.size * 0.62;

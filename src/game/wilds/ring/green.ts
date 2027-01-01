@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { TAU, damp, type Rgb } from '../../../core/math';
+import { Rng, hash32 } from '../../../core/rng';
+import { ACT, Crowd, type Walkers } from '../../../render/crowd';
+import { makeAir, officeMat, sees } from '../../../render/strange/office-kit';
+import type { Ring } from '../../../render/wilds/ring';
+import { lookQuat } from '../../flight';
+import type { Act, Sight } from '../../field';
+import { RealmBase, type StrangeCtx } from '../../strange/kit';
+import { Ground } from '../../strange/office/ground';
+import { Stage } from '../../strange/office/stage';
+import { TOWNS, R, near } from './plan';
+import { GREEN, SEEN, WHO, type Said, type Who } from './words';
+
+type V3 = THREE.Vector3;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), EDGE = 58, SCOPE = V(-13, 0, 13), BENCH = V(15, 0, -9), POND = V(-17, 0, -17);
+interface Body { who: Who | null; at: V3; turn: number; cast: number; cloth: Rgb; trim: Rgb; size: number; walk?: { r: number; a: number; v: number } }
+/** What the green wants of the thing it belongs to. */
+export interface Owner { readonly ring: Ring; has(w: string): boolean; go(): void; readonly busy: boolean; readonly over: boolean; lap(): number | null }
+
+/** Overlook Green: it stands exactly where it seems to, so that what is overhead is the real thing, going on without waiting for anybody. */
+export class Green extends RealmBase {
+  readonly door = { pos: V(0, 0.05, 30), face: V(0, 0.25, -1), reach: 4.5, label: 'Go back to your ship' }; override sun = { dir: V(0, 1, 0), color: new THREE.Color(4, 4, 4) }; override eye = 0.42; override gravity = 9.2;
+  private ground = new Ground(); private air = makeAir(); private crowd: Crowd; private w: Walkers; private folk: Body[]; private talking: Who | null = null; private sky: THREE.Object3D; private looking = 0; private seen = 0; private at = V(); private v = V(); private target = V(); private ducks: THREE.Object3D[] = [];
+  constructor(private c: StrangeCtx, private o: Owner) {
+    super(c.world, 'Overlook Green'); const r = o.ring, t = TOWNS[0]!; sees(c.world.pipe.depthUniforms);
+    // Whoever calls this puts the place somewhere far off, out of the way. This one is where it is.
+    r.toWorld(r.place(t.th, t.y, t.h + 0.3, V()), this.pos); this.pos.copy = () => this.pos; this.pos.add = () => this.pos;
+    const al = V(-Math.sin(t.th), 0, Math.cos(t.th)), up = V(-Math.cos(t.th), 0, -Math.sin(t.th)); this.quat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(al, up, V().crossVectors(al, up))).premultiply(r.quat); this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat);
+    const mat = this.keep(officeMat(c.world.self, c.world.tex.detail, this.air, { key: 'hoop' })), flag = this.keep(officeMat(c.world.self, c.world.tex.detail, this.air, { key: 'hoopf', wave: 'transformed.z += 0.14 * sin(uT * 3.0 + position.x * 1.7 + position.z); transformed.y += 0.05 * sin(uT * 4.3 + position.x * 2.3);' })); this.air.uThick.value = 0; this.air.uHaze.value.setRGB(0, 0, 0); mat.side = flag.side = THREE.DoubleSide;
+    const s = new Stage(this.ground), b = new Stage(this.ground), mesh = (k: Stage, m: THREE.Material) => { const q = new THREE.Mesh(this.keep(k.make([])), m); q.castShadow = q.receiveShadow = true; this.group.add(q); return q; }; this.lay(s, b); mesh(s, mat); mesh(b, flag);
+    for (let i = 0; i < 4; i++) { const d = new Stage(this.ground); d.ink('plaster', i ? [0.7, 0.68, 0.6] : [0.12, 0.2, 0.1]).ball(0, 0.1, 0, 0.19, 10, 0.72); d.ball(0, 0.33, -0.16, 0.085, 8); d.ink('brass', [0.7, 0.36, 0.06]).box(0, 0.3, -0.27, 0.06, 0.03, 0.1); this.ducks.push(mesh(d, mat)); }
+    const old = o.over; this.folk = [
+      { who: 'wren', at: V(-5, 0, 12), turn: 0.3, cast: 0, cloth: [0.4, 0.1, 0.06], trim: [0.75, 0.6, 0.35], size: 1 }, { who: 'osric', at: V(6.5, 0, 5.5), turn: -0.3, cast: 4, cloth: [0.09, 0.14, 0.24], trim: [0.6, 0.55, 0.45], size: 1 }, { who: 'hesper', at: V(-8.4, 0, -4.5), turn: 0.9, cast: 1, cloth: [0.1, 0.19, 0.1], trim: [0.5, 0.3, 0.08], size: 1 }, { who: 'loom', at: BENCH.clone().add(V(0, 0, 2.3)), turn: Math.PI, cast: 3, cloth: [0.24, 0.19, 0.14], trim: [0.4, 0.12, 0.14], size: 0.96 },
+      ...[...Array(old ? 13 : 7)].map((_, i): Body => { const q = hash32(0x66, i), kid = i % 4 === 2; return { who: null, at: V(), turn: 0, cast: q % 5, cloth: [0.1 + 0.3 * ((q >> 3) % 9) / 9, 0.1 + 0.22 * ((q >> 7) % 9) / 9, 0.08 + 0.25 * ((q >> 11) % 9) / 9], trim: [0.5, 0.42, 0.3], size: kid ? 0.66 : 1, walk: { r: 20 + ((q >> 4) % 17), a: (i / 7) * TAU, v: (i % 2 ? 1 : -1) * (kid ? 1.9 : 0.8 + (q % 5) * 0.08) } }; }),
+    ];
+    const n = this.folk.length; this.crowd = new Crowd(c.world, c.world.self, this.group, n, 8, 30); const w = (this.w = { count: n, pos: new Float32Array(n * 3), dir: new Float32Array(n * 3), up: new Float32Array(n * 3), speed: new Float32Array(n), seed: new Uint32Array(n), scale: new Float32Array(n), uniform: new Float32Array(n * 3), trim: new Float32Array(n * 3), cast: new Uint8Array(n), act: new Float32Array(n * ACT), gaze: new Float32Array(n * 2) } as Walkers);
+    this.folk.forEach((f, i) => { w.up.set([0, 1, 0], i * 3); w.dir.set([Math.sin(f.turn), 0, Math.cos(f.turn)], i * 3); w.seed[i] = hash32(0x9441, i); w.cast![i] = f.cast; w.scale![i] = f.size; w.uniform!.set(f.cloth, i * 3); w.trim!.set(f.trim, i * 3); });
+    // The stars are out there as well, and nobody has shut anything.
+    const sky = c.world.sky; this.sky = new (class extends THREE.Object3D { override updateMatrixWorld(f?: boolean) { super.updateMatrixWorld(f); sky.box.visible = sky.points.visible = true; } })(); this.group.add(this.sky); this.light();
+  }
+  private lay(s: Stage, b: Stage) {
+    const g = new Rng(0x62ee), GRASS: Rgb = [0.085, 0.17, 0.032], PATH: Rgb = [0.42, 0.35, 0.25], STONE: Rgb = [0.52, 0.45, 0.34], WOOD: Rgb = [0.24, 0.13, 0.06]; const disc = (x: number, z: number, r0: number, r1: number, y: number, seg = 48, wob = 0) => s.sheet(seg, 1, (i, j) => { const a = (i / seg) * TAU, r = j ? r0 : r1 * (1 + wob * Math.sin(a * 3 + 1) + wob * 0.6 * Math.sin(a * 5)); return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; }, () => false, true);
+    s.ink('cloth', GRASS); for (let r = 0; r < 76; r += 4) s.sheet(64, 1, (i, j) => { const a = (i / 64) * TAU, q = j ? r + 0.01 : r + 4; return [Math.cos(a) * q, q > 68 ? -0.2 : 0, Math.sin(a) * q]; }, () => false, true);
+    s.ink('floor', PATH); disc(0, 0, 27.2, 30.4, 0.02, 96); for (let k = 0; k < 4; k++) { const a = k * (Math.PI / 2) + Math.PI / 2; s.at(Math.cos(a) * 17, 0.025, Math.sin(a) * 17, () => s.box(0, -0.01, 0, 2.4, 0.03, 21), -a + Math.PI / 2); } disc(0, 0, 0.01, 7.4, 0.03);
+    // The dial in the middle. It has always said noon.
+    s.ink('plaster', STONE).lathe([[1.9, 0], [1.9, 0.22], [1.5, 0.3], [1.5, 0.5], [0.6, 0.6], [0.5, 1.15], [1.05, 1.25], [1.05, 1.36], [0.01, 1.38]], 32); this.ground.drum(0, 0, 0, 1.5, 1.3); s.ink('brass', [0.7, 0.47, 0.16]).lathe([[0.9, 1.37], [0.9, 1.4], [0.01, 1.4]], 32); s.box(0, 1.4, 0, 0.03, 0.42, 0.6); for (let i = 0; i < 12; i++) s.at(Math.cos((i / 12) * TAU) * 0.76, 1.4, Math.sin((i / 12) * TAU) * 0.76, () => s.box(0, 0, 0, i % 3 ? 0.03 : 0.06, 0.015, 0.14), -(i / 12) * TAU + Math.PI / 2);
+    // Cottages round the path, each with its door to the green, so that nobody misses anything.
+    for (let k = 0; k < 12; k++) {
+      if (k % 3 === 0) continue; const a = (k / 12) * TAU + Math.PI / 2, x = Math.cos(a) * 44, z = Math.sin(a) * 44, W = g.range(8, 10.5), D = g.range(7, 8.5), H = g.range(4.2, 5.4), tint = g.range(0.82, 1.1), wall: Rgb = k % 2 ? [0.66 * tint, 0.58 * tint, 0.44 * tint] : [0.6 * tint, 0.47 * tint, 0.4 * tint];
+      s.set(x, 0, z, () => {
+        s.ink('plaster', wall); s.solid(0, 0, 0, W, H, D, 2); s.ink('wood', WOOD); for (const e of [-1, 1]) { s.box(e * W * 0.5, 0, D / 2, 0.28, H, 0.28); s.box(e * W * 0.17, 0, D / 2 + 0.02, 0.16, H, 0.1); } s.box(0, H * 0.55, D / 2 + 0.03, W, 0.18, 0.1);
+        s.ink('wood', k % 2 ? [0.32, 0.1, 0.055] : [0.24, 0.17, 0.1]); for (const e of [-1, 1]) s.sheet(6, 4, (i, j) => [-W / 2 - 0.5 + (i / 6) * (W + 1), H - 0.35 + (j / 4) * 3.1 + 0.05 * Math.sin(i * 2 + j), e * (D / 2 + 0.7) * (1 - j / 4)], () => false, true); s.ink('plaster', wall); for (const e of [-1, 1]) s.sheet(1, 1, (i, j) => [e * W / 2, H + j * 2.9, (i - 0.5) * D * (1 - j)], () => false, true);
+        s.ink('plaster', [0.36, 0.17, 0.11]); s.box(W * 0.3, H, -0.6, 0.9, 4.2, 0.9); s.ink('wood', ([[0.1, 0.22, 0.3], [0.42, 0.1, 0.06], [0.1, 0.25, 0.12], [0.5, 0.34, 0.06]] as Rgb[])[k % 4]!); s.box(0.1, 0, D / 2 + 0.06, 1.15, 2.2, 0.12); s.ink('brass', [0.7, 0.5, 0.2]).ball(0.5, 1.1, D / 2 + 0.16, 0.05, 6);
+        s.ink('lamp', [0.55, 0.36, 0.17]); for (const e of [-1, 1]) for (const y of [1, 3]) if (y + 1.1 < H) s.box(e * W * 0.33, y, D / 2 + 0.04, 1.2, 1.05, 0.06); s.ink('wood', [0.75, 0.7, 0.6]); for (const e of [-1, 1]) for (const y of [1, 3]) if (y + 1.1 < H) { s.box(e * W * 0.33, y + 0.5, D / 2 + 0.07, 1.26, 0.05, 0.05); s.box(e * W * 0.33, y - 0.08, D / 2 + 0.12, 1.4, 0.1, 0.24); }
+        // A telescope at every upstairs window: for the weather, they say.
+        s.ink('brass', [0.62, 0.42, 0.15]).rod([W * 0.33, 3.4, D / 2], [W * 0.33 + 0.1, 4.2, D / 2 + 0.75], 0.07, 0.05, 8); for (let i = 0; i < 9; i++) { s.ink('plaster', ([[0.6, 0.08, 0.1], [0.72, 0.5, 0.06], [0.4, 0.2, 0.5], [0.75, 0.7, 0.62]] as Rgb[])[g.int(0, 3)]!).ball(-W / 2 + g.next() * W, g.range(0.25, 0.5), D / 2 + g.range(0.5, 0.9), 0.11, 6); } s.ink('plaster', [0.05, 0.12, 0.03]); for (const e of [-1, 1]) s.box(e * W * 0.3, 0, D / 2 + 0.7, W * 0.34, 0.3, 0.6);
+      }, Math.atan2(-x, -z));
+    }
+    // Walls and hedges between them, and a tree or two.
+    for (let k = 0; k < 64; k++) { const a = (k / 64) * TAU, x = Math.cos(a) * 53, z = Math.sin(a) * 53; s.ink('plaster', [0.045, 0.11, 0.025]).ball(x, 0.5, z, 2.9, 9, 0.62); }
+    const tree = (x: number, z: number, h: number) => { s.ink('wood', [0.16, 0.1, 0.06]); s.at(x, 0, z, () => s.lathe([[0.62, 0], [0.4, 0.8], [0.32, h * 0.45], [0.1, h * 0.7]], 10)); this.ground.drum(x, 0, z, 0.55, h); for (let i = 0; i < 11; i++) { const a = g.next() * TAU, q = g.range(0, h * 0.27), y = h * g.range(0.5, 0.95); s.ink('plaster', [0.06 * g.range(0.7, 1.4), 0.135 * g.range(0.7, 1.3), 0.025]).ball(x + Math.cos(a) * q, y, z + Math.sin(a) * q, h * g.range(0.13, 0.22), 9, 0.8); } }; tree(20, 15, 11); tree(-24, 6, 9); tree(8, -22, 12); tree(-37, 28, 10); tree(34, -28, 12);
+    // The pond, the bench, the pump and the good telescope.
+    s.ink('plaster', STONE); disc(POND.x, POND.z, 5.1, 6, 0.06, 40, 0.07); s.ink('glass', [0.03, 0.1, 0.12]); disc(POND.x, POND.z, 0.01, 5.2, 0.05, 40, 0.07); this.ground.drum(POND.x, 0, POND.z, 5.3, 0.9);
+    s.set(BENCH.x, 0, BENCH.z, () => { s.ink('wood', WOOD); s.solid(0, 0.42, 0, 2.6, 0.08, 0.62); for (const y of [0.72, 0.96]) s.box(0, y, 0.34, 2.6, 0.14, 0.06); s.ink('brass', [0.1, 0.11, 0.11]); for (const e of [-1, 1]) { s.box(e * 1.1, 0, 0, 0.08, 0.44, 0.56); s.box(e * 1.1, 0.4, 0.36, 0.08, 0.72, 0.06); } }, Math.PI);
+    s.ink('brass', [0.12, 0.24, 0.14]); s.at(-9.6, 0, -6.2, () => s.lathe([[0.3, 0], [0.3, 0.1], [0.15, 0.2], [0.15, 1.2], [0.2, 1.3], [0.01, 1.5]], 14)); s.rod([-9.6, 1.1, -6.2], [-9, 0.95, -5.9], 0.05, 0.05, 8); this.ground.drum(-9.6, 0, -6.2, 0.3, 1.5);
+    s.at(SCOPE.x, 0, SCOPE.z, () => { s.ink('plaster', STONE).lathe([[1.3, 0], [1.3, 0.16], [0.01, 0.17]], 20); s.ink('brass', [0.55, 0.37, 0.13]); for (let i = 0; i < 3; i++) s.rod([Math.cos(i * 2.1) * 0.7, 0.16, Math.sin(i * 2.1) * 0.7], [0, 1.35, 0], 0.045, 0.035, 8); s.rod([0.5, 0.95, 0], [-1.5, 3, 0], 0.11, 0.2, 14); s.rod([-1.5, 3, 0], [-1.56, 3.06, 0], 0.24, 0.24, 14); }); this.ground.drum(SCOPE.x, 0, SCOPE.z, 0.7, 1.4);
+    // Flags from tree to tree: there is always going to be a fête.
+    const line = (a: readonly [number, number, number], c: readonly [number, number, number]) => { const L = Math.hypot(c[0] - a[0], c[2] - a[2]), n = Math.round(L / 1.1); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, x = a[0] + (c[0] - a[0]) * k, z = a[2] + (c[2] - a[2]) * k, y = a[1] + (c[1] - a[1]) * k - 1.5 * 4 * k * (1 - k); b.ink('cloth', ([[0.62, 0.08, 0.06], [0.7, 0.5, 0.06], [0.08, 0.28, 0.42], [0.72, 0.68, 0.56]] as Rgb[])[i % 4]!); const ux = (c[0] - a[0]) / L, uz = (c[2] - a[2]) / L; b.sheet(1, 1, (p, q) => [x + ux * (p - 0.5) * 0.7 * (1 - q), y - q * 0.75, z + uz * (p - 0.5) * 0.7 * (1 - q)], () => false, true); } }; line([20, 6.6, 15], [8, 7, -22]); line([-24, 5.6, 6], [8, 7, -22]); line([-24, 5.6, 6], [-4, 6, 34]); line([20, 6.6, 15], [-4, 6, 34]); s.ink('wood', WOOD).rod([-4, 0, 34], [-4, 6.2, 34], 0.09, 0.06, 8);
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.39, x = Math.cos(a) * 25.6, z = Math.sin(a) * 25.6; s.ink('brass', [0.06, 0.07, 0.07]); s.at(x, 0, z, () => s.lathe([[0.16, 0], [0.07, 0.3], [0.05, 3], [0.15, 3.1]], 8)); s.ink('lamp', [1.1, 0.72, 0.34]).ball(x, 3.35, z, 0.2, 8); this.ground.drum(x, 0, z, 0.12, 3); }
+  }
+  get sub() { return 'The Hoop'; }
+  get step() { return 'soft' as const; }
+  override floor(p: V3) { return this.ground.floor(p, 0); }
+  override ceiling(p: V3) { return this.ground.ceiling(p); }
+  override collide(p: V3, r: number) { this.ground.collide(p, r); const d = Math.hypot(p.x, p.z); if (d > EDGE - 8) { p.x *= (EDGE - 8) / d; p.z *= (EDGE - 8) / d; } }
+  override blocked(p: V3) { return this.ground.inside(p, 0.08) || p.y < this.floor(p) + 0.2; }
+  stops(p: V3) { return this.ground.inside(p) || p.y < 0; }
+
+  /** Whatever the sun is doing up there, down here. */
+  private light() {
+    const r = this.o.ring, p = r.toLocal(this.pos, this.at), day = r.dayOf(p), d = V().copy(r.L.sun).sub(p).normalize(), k = Math.min(1, day * 1.6), E = r.L.u.uSunC!.value as THREE.Color, f = day * r.L.force(p); r.dirWorld(d, d).applyQuaternion(this.quat.clone().invert()); d.x += 0.55; d.z += 0.28; this.sun.dir.copy(d.normalize()); this.sun.color.setRGB(E.r * f, E.g * f * (0.36 + 0.64 * k), E.b * f * (0.12 + 0.88 * k)); this.glow.setRGB(0.2 + 0.75 * day, 0.25 + 0.95 * day, 0.36 + 1.2 * day); this.eye = 0.75 - 0.36 * day; this.crowd.ambient.setRGB(0.3 + 0.5 * day, 0.33 + 0.55 * day, 0.42 + 0.6 * day);
+  }
+  override update(dt: number, c: StrangeCtx) {
+    this.air.uT.value = c.time % 3600; this.light(); const feet = c.feet ?? this.door.pos, w = this.w, t = c.time;
+    this.folk.forEach((b, i) => {
+      const o = i * 3, W = b.walk; if (W) { W.a += ((W.v / W.r) * dt); b.at.set(Math.cos(W.a) * W.r, 0, Math.sin(W.a) * W.r); if (b.at.distanceTo(POND) < 6.4) { this.v.copy(b.at).sub(POND).setLength(6.4); b.at.copy(POND).add(this.v); } b.turn = Math.atan2(-Math.sin(W.a) * W.v, Math.cos(W.a) * W.v); }
+      const close = !W && b.at.distanceTo(feet) < 7 && b.who !== 'loom', want = close ? Math.atan2(feet.x - b.at.x, feet.z - b.at.z) : b.turn, k = damp(3, dt), x = w.dir[o]! + (Math.sin(want) - w.dir[o]!) * k, z = w.dir[o + 2]! + (Math.cos(want) - w.dir[o + 2]!) * k, l = Math.hypot(x, z) || 1; w.dir[o] = x / l; w.dir[o + 2] = z / l; w.pos.set([b.at.x, 0, b.at.z], o); w.speed[i] = W ? Math.abs(W.v) : 0; const A = w.act!, s = i * ACT; A.fill(0, s, s + ACT); if (b.who && this.talking === b.who && c.talk.isOpen) { A[s] = 0.24 + 0.05 * Math.sin(t * 2.6); A[s + 1] = 1.12 + 0.07 * Math.sin(t * 3.7); A[s + 2] = -0.34; A[s + 3] = 0.8; }
+    });
+    if (!c.talk.isOpen) this.talking = null; this.crowd.update(dt, t, w, this.toLocal(c.cam, this.v)); this.ducks.forEach((d, i) => { const a = t * 0.13 * (i % 2 ? 1 : -1) + i * 1.7, q = 1.6 + i * 0.75; d.position.set(POND.x + Math.cos(a) * q, 0.04, POND.z + Math.sin(a) * q); d.rotation.y = -a + (i % 2 ? Math.PI : 0); });
+    if (this.looking > 0 && ((this.looking -= dt) <= 0 || (this.looking < 5 && c.input.pressed('Space', 'KeyE', 'Escape')))) this.looking = 0;
+  }
+  get held() { return this.looking > 0; }
+  prompts(): [string, string][] { return this.looking > 0 ? [['Space', 'Stop looking']] : []; }
+  /** Through the good telescope, at somebody’s back garden on the other side of the sun. */
+  camera(pos: V3, quat: THREE.Quaternion): number | null {
+    if (this.looking <= 0) return null; const k = Math.min(1, (6 - this.looking) / 1.2); this.toWorld(this.v.set(SCOPE.x - 1.6, 3.1, SCOPE.z), pos); lookQuat(this.v.copy(this.target).sub(pos), this.at.set(0, 0, 1).applyQuaternion(this.quat), quat); return 50 - 48.4 * k * k * (3 - 2 * k);
+  }
+  private scope() { const r = this.o.ring, n = this.seen++; const own = TOWNS[0]!, picks = TOWNS.filter((t) => Math.abs(near(t.th - own.th)) > 1.1 && Math.abs(near(t.th - own.th)) < 2.6), t = picks[(n * 5 + 2) % picks.length]!; r.toWorld(r.place(t.th, t.y, t.h, V()), this.target); this.looking = 6; this.c.say(t.name, `${Math.round(r.place(t.th, t.y, 0, V()).distanceTo(r.place(own.th, own.y, 0, V())) / 1000)} km away, straight up`); this.c.shout('The telescope', SEEN[n % SEEN.length]!); void R; }
+
+  private chat(who: Who, key = 'hello') {
+    if (key === '!go') { this.c.talk.close(); this.o.go(); return; } const o = this.o, W = WHO[who], set = o.over ? GREEN[who].after : o.busy ? GREEN[who].busy : GREEN[who].first, d: Said = set[key] ?? set.hello!; this.talking = who; let line = d.line; if (o.over && who === 'hesper' && key === 'race') { const l = o.lap(); line = l === null ? line.replace(', if you’ve got one', ' when you’ve got one') : line.replace('They’ve chalked your time on the pier, if you’ve got one.', `They’ve chalked your time on the pier: ${l.toFixed(1)} seconds.`); }
+    this.c.talk.open({ name: W.name, title: W.title, css: W.css, line, options: [...(d.ask ?? []).map((a) => ({ label: a.label, pick: () => this.chat(who, a.to) })), { label: 'I should go', pick: () => this.c.talk.close() }] });
+  }
+  acts(f: V3): Act[] { if (this.looking > 0) return []; const out: Act[] = []; for (const b of this.folk) if (b.who && b.at.distanceTo(f) < 3.8) { const who = b.who; out.push({ key: `talk-${who}`, pos: b.at, reach: 3.2, label: `Talk to ${WHO[who].name}`, do: () => this.chat(who) }); } if (SCOPE.distanceTo(f) < 4) out.push({ key: 'scope', pos: SCOPE, reach: 2.6, label: 'Look through the telescope', do: () => this.scope() }); return out; }
+  sights(f: V3): Sight[] { if (this.looking > 0) return []; const out: Sight[] = [], want = !this.o.busy && !this.o.over; for (const b of this.folk) if (b.who && b.at.distanceTo(f) < 34) { const job = want && b.who === 'hesper'; out.push({ key: `who-${b.who}`, pos: V(b.at.x, 2.1, b.at.z), label: WHO[b.who].name, sub: WHO[b.who].title, css: WHO[b.who].css, job, edge: job }); } return out; }
+  goal() { return this.o.over ? { title: 'Overlook Green', step: 'Everybody knows you here. Have a look round, or go back to your ship' } : this.o.busy ? { title: 'The old engines', step: 'Go back to your ship. Hesper will talk to you on the radio' } : { title: 'Overlook Green', step: 'Ask Hesper Quayle, by the pump, what is wrong with the sun' }; }
+  override dispose() { this.crowd.dispose(); super.dispose(); }
+}

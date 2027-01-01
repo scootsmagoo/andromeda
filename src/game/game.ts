@@ -480,6 +480,8 @@ export class Game {
         this.doom.hurt(t.id, damage);
       } else {
         const c = this.locals.traffic, o = c?.contacts.find((q) => q.id === t.id), mine = shot.by === 'player' && !!o && (this.mode !== 'helm' || shot.kind === 'missile' || shot.kind === 'lance'), up = !!o && o.shield > 0, drift = !!o && o.adrift;
+        // Passers-by do not take a stray shot for a quarrel, in the middle of something wild.
+        if (mine && !o.hostile && this.wild.in && this.combat.foe !== o) { this.combat.ord.hullHit(point, STILL, 1); return; }
         c?.hurt(t.id, damage, shot.by, point, shot.kind);
         if (mine) this.combat.landed(o, damage, up, o.hull <= 0 || (o.adrift && !drift));
       }

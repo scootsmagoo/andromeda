@@ -124,7 +124,7 @@ export class Wilds {
   chipped(at: V3, dir: V3, shot: Shot) { const back = V().copy(at).addScaledVector(dir, -4); for (const t of [...this.things(), ...this.rack.works]) if (t.wall && t.wall(back, dir, 9) < 9) { t.chipped?.(at, dir, shot); return true; } return false; }
   act() { for (const t of this.things()) { const a = t.act?.(); if (a) return a; } return null; }
   prompts(): [string, string][] { const out: [string, string][] = []; for (const t of this.things()) out.push(...(t.prompts?.() ?? [])); return out; }
-  goal() { for (const l of this.live) if (l.thing?.ready && l.c.within) { const g = l.thing.goal?.(); if (g) return g; } return null; }
+  goal() { for (const l of this.live) if (l.thing?.ready && (l.c.within || l.c.far < (l.spot.size ?? l.spot.def.size) * 1.6)) { const g = l.thing.goal?.(); if (g) return g; } return null; }
   sights() { return [...this.things()].flatMap((t) => t.sights?.() ?? []); }
   /** Some piece of gear has made the player's ship impossible to find. */
   get hidden() { return this.rack.works.some((w) => w.hides?.()); }

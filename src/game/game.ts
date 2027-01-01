@@ -1979,7 +1979,7 @@ export class Game {
     this.doom.update(dt, this.time, this.camPos, body, (damage, at) => (big ? c.take(damage, at) : this.strikeMe(damage, at)));
     this.gunnery.update(dt, this.time, big ? c.body! : own && f.mode === 'fly' ? this.me : null, big ? 420 : this.ship.radius);
     this.trouble.update(dt, { pos: this.focus(), look: V().set(0, 0, -1).applyQuaternion(f.quat), loose: free && !this.wild.calm && f.clear > 6000 && f.stationGap() > 8000, pulsing: f.mode === 'pulse', settled: this.world.sys.civ.faction?.id ?? -1, snare: () => { f.vel.clampLength(0, 500); f.shake = 1; f.auto = false; } });
-    this.war.update(dt); this.empire.update(dt); if (this.rounds && this.mode !== 'warp' && work(this.rounds as never, 0.6)) this.rounds = null;
+    /* No news of the war down a river or on a wave: it waits. */ if (!this.wild.shut && !this.wild.bare) { this.war.update(dt); this.empire.update(dt); } if (this.rounds && this.mode !== 'warp' && work(this.rounds as never, 0.6)) this.rounds = null;
     this.locals.extra = this.sights();
     const bodies: Body[] = [...t.bodies(), ...this.doom.foes(), ...this.wild.foes()];
     if (own) bodies.push(this.me);
@@ -3314,7 +3314,7 @@ export class Game {
     // While something wild has hold of the ship, what it points at is all there is to look at.
     if (this.mode === 'ship' && this.wild.held()) for (let k = marks.length; k--;) if (!marks[k]!.key.startsWith('wild:')) marks.splice(k, 1);
     this.gunnery.quiet(marks, f1.copy(f.pos), f2.set(0, 0, -1).applyQuaternion(f.quat), this.mode === 'ship' && f.mode === 'fly');
-    h.root.classList.toggle('bare', this.wild.bare && this.mode === 'ship');
+    h.root.classList.toggle('bare', this.wild.bare && this.mode === 'ship'); h.root.classList.toggle('aside', this.wild.beside && this.mode === 'ship');
     if (this.wild.bare && this.mode === 'ship') { const s = new Set(this.wild.sights().map((q) => q.key)); marks.splice(0, marks.length, ...marks.filter((m) => s.has(m.key))); }
     h.setMarkers(marks, this.world.camera, this.camPos);
 

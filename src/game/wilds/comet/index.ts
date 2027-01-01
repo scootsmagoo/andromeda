@@ -56,6 +56,7 @@ class Comet implements Wonder {
   /** The ceiling is gone for good, and the tree has the room it wanted. */
   private open() { this.view.apart = this.apart = APART; this.tree.group.removeFromParent(); this.view.group.add(this.tree.group); for (const p of this.tree.pieces) p.left = 0; this.tree.u.uWake!.value = this.tree.u.uBloom!.value = 1; this.tail.mood.bloom.value = 1; this.sea.u.uBloom.value = 1; this.tree.nan.visible = this.stage === 'after' && !this.knew; }
   get calm() { return true; }
+  get beside() { return true; }
   get engaged() { return this.surf.on || !!this.film || this.inside || (this.ready && this.np.length() < 9000); }
   get bare() { return !!this.film || this.surf.on; }
   get shut() { return this.inside; }

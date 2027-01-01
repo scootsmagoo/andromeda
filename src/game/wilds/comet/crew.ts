@@ -7,8 +7,8 @@ import { GRAN, WHO, type Line } from './words';
 type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export type Mode = 'wait' | 'ride' | 'head' | 'slide' | 'own';
 interface One { p: V3; v: V3; q: THREE.Quaternion; air: boolean; airT: number; turn: number; axis: number; side: number; next: number; mood: number }
-/** How fast each of them is, against the others, and how much they like to be upside down. */
-const PACE = [1.0, 0.93, 1.05] as const, FLIP = [0.45, 0.25, 0.95] as const;
+/** How fast each of them is, against the others; what each of them does up the tail left alone, metres a second; and how much they like to be upside down. */
+const PACE = [1.0, 0.93, 1.05] as const, CRUISE = [1690, 1560, 1800] as const, FLIP = [0.45, 0.25, 0.95] as const;
 
 /** The three who follow it about. They ride the same water by the same rules, only a little too close, because it is better company. The comet’s own axes. */
 export class Crew {
@@ -28,7 +28,9 @@ export class Crew {
     if (this.mode === 'ride' || this.mode === 'slide') this.lane = lane; else this.lane = midRidge(t);
     this.all.forEach((o, i) => {
       o.mood += dt; const wait = this.mode === 'wait'; let want = 0;
-      if (!wait) { const ahead = (o.p.x - me.x) * dir, like = 60 + 420 * Math.sin(o.mood * 0.21 + i * 2.1) + (i - 1) * 90, base = going ? speed : 900; want = clamp(base * PACE[i]! + (like - ahead) * 0.32, 420, 2900); if (Math.abs(ahead) > 9000) { o.p.x = me.x - dir * 700; o.p.z = ridgeZ(o.p.x, this.lane, t) + o.side; } }
+      if (!wait) { const ahead = (o.p.x - me.x) * dir, like = 60 + 420 * Math.sin(o.mood * 0.21 + i * 2.1) + (i - 1) * 90, base = going ? speed : 900, late = smoothstep(62e3, 26e3, o.p.x);
+        // Up the tail it is a race: they wait for somebody slow, and chase somebody quick, but not for the last of it. Whoever keeps to the ridge with the boost on beats them.
+        want = this.mode === 'ride' && going ? clamp(CRUISE[i]! + clamp((like * (1 - late) - ahead) * 0.3, -560, 620 * (1 - late)), 420, 2900) : clamp(base * PACE[i]! + (like - ahead) * 0.32, 420, 2900); if (Math.abs(ahead) > 9000) { o.p.x = me.x - dir * 700; o.p.z = ridgeZ(o.p.x, this.lane, t) + o.side; } }
       else { const home = START + i * 90; o.p.x += clamp(home - o.p.x, -3000 * dt, 3000 * dt); }
       o.v.x += (dir * want - o.v.x) * damp(1.4, dt); const lim = half(o.p.x) * 0.8, z = clamp(ridgeZ(o.p.x + o.v.x * 0.35, this.lane, t) + o.side + 60 * Math.sin(o.mood * 0.9 + i), bend(o.p.x) - lim, bend(o.p.x) + lim); o.v.z += ((z - o.p.z) * 1.5 - o.v.z) * damp(2.6, dt); o.p.x += o.v.x * dt; o.p.z += clamp(o.v.z, -900, 900) * dt; const y = wave(o.p.x, o.p.z, t, big) + 14;
       if (!o.air) { const y0 = o.p.y, vy = (y - y0) / Math.max(dt, 1e-3); if (!wait && o.v.y > 70 && y0 + (o.v.y - 130 * dt) * dt > y + 1) { o.air = true; o.airT = 0; const k = Math.random() < FLIP[i]!; o.axis = k ? (Math.random() < 0.5 ? 0 : 2) : -1; o.turn = 0; o.p.y = y0 + o.v.y * dt; } else { o.v.y += (vy - o.v.y) * damp(20, dt); o.p.y = y; if (Math.abs(o.v.y) > 2500) o.v.y = 0; } }

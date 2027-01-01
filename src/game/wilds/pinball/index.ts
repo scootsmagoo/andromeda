@@ -15,7 +15,7 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), c0 = V(), m4 = new THREE.Matrix4(), UP = V(0, 1, 0);
 const TINT: Record<number, Rgb> = { 0: [1, 1, 1], 1: [1, 0.6, 0.18], 2: [0.35, 1, 0.55], 3: [1, 0.35, 0.5], 9: [0.16, 0.1, 0.3] }, css = (who: number) => TINT[who] ?? TINT[0]!;
 /** Where whoever is playing looks from, table axes, and at what. */
-const EYE = V(275, 7900, 11000), AIM = V(275, 200, 700), FOV = 51;
+const EYE = V(275, 5900, 9500), AIM = V(275, 250, 200), FOV = 53;
 /** Where the plunger is, for those who want to be put on it, and where the lost ones come out. */
 const KNOB = V(3075, -60, 6900), OUT = V(-1700, -830, 6500);
 interface Shot { kind: Cut | 'board'; t: number; dur: number }
@@ -85,7 +85,7 @@ class BigTable implements Wonder {
       const k = this.t / 2.6; if (i.pressed('Space')) this.t = Math.max(this.t, 2); if (Math.floor(this.t * 6) !== Math.floor((this.t - dt) * 6) && k < 0.7) this.sound.bubble(k); if (k >= 1) { this.mode = 'play'; this.view.extra = []; r.start(); this.sound.make('knock', 0.6); this.shot = null; } return;
     }
     if (i.pressed('KeyV')) { i.eat('KeyV'); this.ballView = !this.ballView; this.snap = true; if (this.ballView) c.done('ballview'); else c.undo('ballview'); c.audio.blip(); }
-    const L = i.held('KeyA', 'ArrowLeft', 'Mouse0'), D = i.held('KeyD', 'ArrowRight', 'Mouse2'); if ((L && !this.keys[0]) || (D && !this.keys[1]) || i.pressed('Space')) { if (this.shot && this.shot.t > 0.5 && this.shot.kind !== 'ramp') { this.shot = null; this.snap = true; r.hurry(); } else if (this.shot?.kind === 'ramp') { this.shot = null; this.snap = true; } } this.keys[0] = L; this.keys[1] = D;
+    /* A tap shorter than a frame still counts. */ const L = i.held('KeyA', 'ArrowLeft', 'Mouse0') || i.pressed('KeyA', 'ArrowLeft', 'Mouse0'), D = i.held('KeyD', 'ArrowRight', 'Mouse2') || i.pressed('KeyD', 'ArrowRight', 'Mouse2'); if ((L && !this.keys[0]) || (D && !this.keys[1]) || i.pressed('Space')) { if (this.shot && this.shot.t > 0.5 && this.shot.kind !== 'ramp') { this.shot = null; this.snap = true; r.hurry(); } else if (this.shot?.kind === 'ramp') { this.shot = null; this.snap = true; } } this.keys[0] = L; this.keys[1] = D;
     S.flip(0, L); S.flip(1, D); if (i.pressed('KeyS', 'ArrowDown')) r.nudge((Math.random() < 0.5 ? -1 : 1) * 500);
     if (r.phase === 'lane' && S.waiting) { const hold = i.held('Space', 'KeyW', 'ArrowUp') && !this.shot; if (hold) { this.pull = Math.min(1, this.pull + dt / 1.15); if ((this.creak -= dt) < 0) { this.creak = 0.07; this.sound.creak(this.pull); } } else if (this.pull > 0.03) { S.plunge(this.pull); this.sound.make('launch', this.pull); c.shake(0.3 * this.pull); this.pull = 0; } else this.pull = 0; } else this.pull = Math.max(0, this.pull - dt * 14);
     S.step(dt); r.update(dt); if (r.phase === 'over') this.leave();

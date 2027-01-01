@@ -111,7 +111,7 @@ class Prix implements Wonder {
   private begin(k: Kind) {
     const c = this.c, f = c.flight, want = k === 'final' ? 'final' : this.theme; if (f.mode !== 'fly') { c.say('The race cannot start', 'Your ship has to be flying'); return; }
     if (this.stage.key !== want) { const n = this.next?.key === want ? this.next : k === 'final' ? this.finalStage() : new Stage(c.world, c.at, this.theme, this.theme, c.spot.seed, trimOf(f.perf)); if (this.next && this.next !== n) this.next.dispose(); this.next = n; if (!n.done) { this.wait = k; c.say('The track is being opened', 'The race starts in a few seconds'); return; } this.swap(n); }
-    const T = this.stage.track, R = (this.race = new Race(T, LAPS[k])); this.kind = k; this.wait = null; R.sow((c.time * 1000) | 0); R.items = k !== 'solo'; R.level = (k === 'heat1' ? 0.955 : k === 'heat2' ? 0.972 : k === 'open' ? 0.985 : 0.985) - 0.013 * Math.min(4, this.mercy);
+    const T = this.stage.track, R = (this.race = new Race(T, LAPS[k])); this.kind = k; this.wait = null; R.sow((c.time * 1000) | 0); R.items = k !== 'solo'; const soft = k === 'solo' || k === 'open' ? 0 : Math.min(4, this.mercy); R.level = (k === 'heat1' ? 0.932 : k === 'heat2' ? 0.958 : 0.983) - 0.013 * soft; R.ease = k === 'solo' ? 0 : Math.min(1, (k === 'heat1' ? 1 : k === 'heat2' ? 0.65 : 0.3) + 0.17 * soft);
     const me = (this.me = R.add('me', true, trimOf(f.perf), { skill: 0, temper: 0, wander: 0, flair: 0.6, block: 0, slips: 0, want: 0 })), line: Racer[] = [];
     if (k !== 'solo') { const o = k === 'final' ? ['cressida', 'hush', 'vesper', 'notice', 'gus', 'abernathy', 'nan'] : ['vesper', 'cressida', 'nan', 'hush', 'abernathy', 'notice', 'gus']; for (const id of o as RivalId[]) { const r = RIVAL[id], g = this.grudge(id); line.push(R.add(id, false, r.trim, { ...r.man, temper: Math.min(1, r.man.temper + 0.09 * g.n), want: r.man.want + (k === 'final' && id === 'cressida' ? 0.6 : 0) })); } } line.splice(k === 'final' ? 3 : 5, 0, me); R.grid(line);
     c.doneHere('raced'); this.phase = k === 'solo' ? 'count' : 'intro'; this.t = 0; this.lamps = 0; this.keyT = 0; this.paid = false; this.photo = null; this.slow = 0; this.lap = 0; this.hoops = 0; this.quietT = 0; this.lull = 0; this.stamp = -9; this.speech = []; this.said.clear(); this.lineEnd = 0; this.scribe.reset(); this.bestLap = c.best(this.id('lap')); this.ghost = this.load(); this.cars.cut(); this.cam.on = false; this.cam.kick = 0;
@@ -242,7 +242,7 @@ class Prix implements Wonder {
       const t = this.t, u = t / 7.6; let s, x, y; if (u < 0.45) { const k = smoothstep(0, 0.45, u); s = lerp(620, 190, k); x = lerp(170, -40, k); y = lerp(330, 92, k); S.spot(lerp(200, -60, k), lerp(-160, 0, k), lerp(230, 30, k), b); } else { const k = (u - 0.45) / 0.55; s = lerp(-30, -me.d < 0 ? -60 : me.d - 60, k * k * (3 - 2 * k)); s = lerp(40, me.d - 70, k * k * (3 - 2 * k)); x = lerp(105, me.x + 12, k); y = lerp(16, 30, k); S.spot(s - lerp(120, -260, smoothstep(0.35, 1, k)), lerp(0, me.x, k), 14, b); }
       S.spot(s, x, y, a); T.at(T.wrap(s), O); C.up.set(O.ux, O.uy, O.uz); look(a, b, C.up, C.q); pos.copy(a).add(at); quat.copy(C.q); return u < 0.45 ? 58 : 66;
     }
-    C.kick = Math.max(0, C.kick - dt * 1.6); this.rush += (clamp((me.v - 500) / 1700, 0, 1.1) - this.rush) * damp(3, dt); const fov = 66 + 30 * this.rush + 9 * C.kick;
+    C.kick = Math.max(0, C.kick - dt * 1.6); this.rush += (clamp((me.v - 500) / 1700, 0, 1.1) - this.rush) * damp(3, dt); const fov = 66 + 20 * this.rush + 8 * C.kick;
     if (this.phase === 'done' && !this.c.has('noshow')) {
       // The cup, on its tower, where it has never been before.
       if (this.gilt && this.t > GILT) { const k = this.t * 0.16 + 2.4, x = -(T.w[0]! + 74); S.spot(60 + Math.cos(k) * 330, x + Math.sin(k) * 330, 560 + 40 * Math.sin(this.t * 0.2), a); S.spot(60, x, 632, b); T.at(60, O); C.up.set(O.ux, O.uy, O.uz); look(a, b, C.up, C.q); pos.copy(a).add(at); quat.copy(C.q); return 58; }
@@ -251,7 +251,7 @@ class Prix implements Wonder {
     }
     if (inside) { return fov + 4; }
     // Behind and above, held by the road and not by the ship, so that the ship may swing about in front of it.
-    const back = 30 + big * 2.1 + 10 * this.rush + 7 * C.kick, up = 9 + big * 0.62; S.spot(me.d - back, me.x * 0.93 - me.vx * 0.02, me.y * 0.8 + up + 3, a); S.spot(me.d + 210, me.x * 0.72 + me.vx * 0.1 + me.yaw * 18, me.y * 0.55 + 6, b); T.at(T.wrap(me.d + 30), O);
+    /* Nearer as it widens: the ship stays the size it was, and the road does the rushing. */ const back = (30 + big * 2.1) * (1 - 0.3 * Math.min(1, this.rush)) + 5 * C.kick, up = (9 + big * 0.62) * (1 - 0.16 * Math.min(1, this.rush)); S.spot(me.d - back, me.x * 0.93 - me.vx * 0.02, me.y * 0.8 + up + 3, a); S.spot(me.d + 210, me.x * 0.72 + me.vx * 0.1 + me.yaw * 18, me.y * 0.55 + 6, b); T.at(T.wrap(me.d + 30), O);
     if (!C.on) { C.up.set(O.ux, O.uy, O.uz); C.blend = this.phase === 'count' && this.t < 0.5 ? 0 : 1; } else C.up.lerp(d0.set(O.ux, O.uy, O.uz), damp(9, dt)).normalize(); look(a, b, C.up, q1); q1.multiply(q0.setFromAxisAngle(ZZ, -me.vx * 0.00022)); if (!C.on) C.q.copy(q1); else C.q.slerp(q1, damp(13, dt)); C.on = true; pos.copy(a).add(at); quat.copy(C.q); return fov;
   }
   private draw(dt: number, c: WildCtx) {

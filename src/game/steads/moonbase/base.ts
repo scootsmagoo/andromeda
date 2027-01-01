@@ -145,7 +145,7 @@ export class MoonBase extends SteadPlace {
     if (this.quake > 0) { this.quake -= dt; const k = Math.min(1, this.quake / 2); c.shake(0.1 * k); if (Math.random() < dt * 9) { const e = Math.random() * 6.28, d = Math.random() * 30, x = this.me.x + Math.sin(e) * d, z = this.me.z + Math.cos(e) * d; this.puffs?.burst(5, 3, x, this.indoors ? this.me.y + 2.4 : this.ground(x, z), z, 0, 0.6, 0, 1.4); } }
     this.jobs!.tick(dt); this.ball?.tick(dt); this.lap!.tick(dt); this.chat!.tick(dt); this.wear();
     if (this.talking && c.talk.isOpen && c.feet && Math.hypot(this.me.x - this.talking.x, this.me.z - this.talking.z) > 6) { c.talk.close(); this.talking = null; }
-    if (this.far < 150 && c.feet && !this.greeted) { this.greeted = 1; this.chat!.hail(); }
+    if (this.far < 150 && c.feet && !this.greeted) { this.greeted = 1; if (this.hail()) this.chat!.hail(); }
     // No wind out there; in here, fans.
     if ((this.tick2 -= dt) < 0 && this.indoors && !c.room) { this.tick2 = 5 + Math.random() * 3; c.audio.drone(38, 0.12, 7); }
   }

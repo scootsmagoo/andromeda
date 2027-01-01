@@ -9,7 +9,7 @@ import type { CityLayout } from '../universe/citylayout';
 import type { CitySite } from '../universe/terrain';
 
 /** A place to come down at, planet axes. `wild`: bare ground picked beforehand, with no pad to wait for. */
-interface Aim { x: number; y: number; z: number; wild?: boolean }
+interface Aim { x: number; y: number; z: number; wild?: boolean; /** What whoever steps out should be looking at. */ face?: { x: number; y: number; z: number } }
 export type FlightMode = 'fly' | 'pulse' | 'landing' | 'landed' | 'takeoff';
 export interface FlightInput {
   x: number; y: number; roll: number; lift: number; throttleUp: boolean; throttleDown: boolean; boost: boolean;
@@ -283,6 +283,8 @@ export class Flight {
     this.land.fwd.set(0, 1, 0).cross(this.land.dir).normalize();
     // Out in the open nobody has to lay out a pad first.
     if (to.wild) { const h = this.land.h = n.heightAt(this.land.dir); this.land.up.copy(this.slope(n, this.land.dir, h).normal); if (n.def.ocean && h < 2) this.lie(n, this.land.dir, 1500); }
+    // The way out of the ship is to the left and a little forward: stand so that what one came for is there, and not behind the hull.
+    if (to.face) { const u = this.land.dir, d = V().set(to.face.x, to.face.y, to.face.z).sub(u); d.addScaledVector(u, -d.dot(u)); if (d.lengthSq() > 1e-12) { d.normalize(); this.land.fwd.copy(d).multiplyScalar(0.573).addScaledVector(d.cross(u), 0.819); } }
     this.mode = 'landing';
     return null;
   }
@@ -584,7 +586,7 @@ export class Flight {
     this.last.set(0, 0, 0);
     this.seek = null;
     if (this.perf.big) return false;
-    if (town) this.descend(n, { x: dir.x, y: dir.y, z: dir.z, wild: at.wild });
+    if (town) this.descend(n, { x: dir.x, y: dir.y, z: dir.z, wild: at.wild, face: at.face });
     else if (this.findSea(n) || this.findSpot(n) || this.findSpot(n, 160_000)) this.mode = 'landing';
     else return false;
     this.snap = now;

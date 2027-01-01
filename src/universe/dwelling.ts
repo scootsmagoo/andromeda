@@ -1,5 +1,6 @@
 import { Rng, hash32 } from '../core/rng';
 import type { Culture, Dish } from './culture';
+import { GATHERED, type Gathered } from './plants';
 import type { SteadKind } from './steads';
 
 /**
@@ -152,20 +153,24 @@ export const grown = (b: Bed, crops: readonly Crop[], clock: number, day: number
 
 // ---- The kitchen
 
-/** What a thing in the pack is good for in a pot. Goes by the sort of word it is, so that whatever anybody else finds to pick can be cooked. */
-export const roleOf = (id: string): Role | null => (/fish|eel|crab/.test(id) ? 'fish' : /egg/.test(id) ? 'egg' : /berry|fruit|grape|melon|gourd|plum|fig|nut/.test(id) ? 'fruit' : /root|tuber|bulb/.test(id) ? 'root' : /herb|leaf|mint|moss|sage|kelp|weed|flower|petal|tea/.test(id) ? 'leaf' : /grain|barley|wheat|corn/.test(id) ? 'grain' : null);
+/** What the plants one picks out of doors (plants.ts) do in a pot. */
+const WILD: Record<Gathered['sort'], Role> = { fruit: 'fruit', nectar: 'fruit', herb: 'leaf', green: 'leaf', petal: 'leaf', mushroom: 'root', root: 'root', seed: 'grain' }, wild = new Map(GATHERED.map((q) => [q.id, q]));
+/** The plant it is, if it grew wild. */
+export const wildOf = (id: string) => wild.get(id);
+/** What a thing in the pack is good for in a pot: the gathered plants by their sort, and the rest by the sort of word it is, so that whatever anybody else finds to pick can be cooked. */
+export const roleOf = (id: string): Role | null => { const g = wild.get(id); return g ? WILD[g.sort] : /fish|eel|crab/.test(id) ? 'fish' : /egg/.test(id) ? 'egg' : /berry|fruit|grape|melon|gourd|plum|fig|nut/.test(id) ? 'fruit' : /root|tuber|bulb/.test(id) ? 'root' : /herb|leaf|mint|moss|sage|kelp|weed|flower|petal|tea/.test(id) ? 'leaf' : /grain|barley|wheat|corn/.test(id) ? 'grain' : null; };
 const NEED: Record<Dish['kind'], readonly Role[]> = { bread: ['grain', 'grain'], stew: ['root', 'leaf', 'fish'], grill: ['fish', 'leaf'], sweet: ['fruit', 'fruit'], drink: ['fruit', 'leaf'], raw: ['leaf', 'leaf', 'fruit'] };
 /** What it does, for a while: small, and said plainly. */
 export const DOES: Record<Dish['kind'], { boon: 'light' | 'ward' | null; what: string }> = { bread: { boon: null, what: 'Mends you, and makes four helpings' }, stew: { boon: 'ward', what: 'Your shield recharges faster for a while' }, grill: { boon: 'ward', what: 'Your shield recharges faster for a while' }, sweet: { boon: 'light', what: 'Your jetpack carries further for a while' }, drink: { boon: 'light', what: 'Your jetpack carries further for a while' }, raw: { boon: null, what: 'Mends you' } };
 const SAY: Record<Role, string> = { grain: 'grain', root: 'a root', leaf: 'greens', fruit: 'fruit', fish: 'a fish', egg: 'an egg' };
 export interface Recipe { i: number; dish: Dish; need: readonly Role[]; /** In words: "a root, greens and a fish". */ list: string; makes: number }
 export const recipesOf = (C: Culture): Recipe[] => C.dishes.map((dish, i) => { const need = NEED[dish.kind], n = new Map<Role, number>(); for (const r of need) n.set(r, (n.get(r) ?? 0) + 1); const w = [...n].map(([r, k]) => (k > 1 ? `${k} ${r === 'leaf' ? 'bunches of greens' : r === 'fruit' ? 'pieces of fruit' : r === 'grain' ? 'measures of grain' : SAY[r]}` : SAY[r])); return { i, dish, need, list: w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]!, makes: dish.kind === 'bread' ? 4 : 2 }; });
-/** Works out what to use: from the larder first, then the pack; an egg or a root will do for a fish in a stew. Null and what is missing if it cannot be done. */
+/** Works out what to use: what was picked wild first, since that is what it was picked for, then the larder, then the pack; an egg or a root will do for a fish in a stew. Null and what is missing if it cannot be done. */
 export function gather(r: Recipe, larder: Readonly<Record<string, number>>, pack: Readonly<Record<string, number>>, crops: readonly Crop[]): { from: [where: 'l' | 'p', id: string][] } | { lack: string } {
   const L = { ...larder }, P = { ...pack }, from: ['l' | 'p', string][] = [], lack: string[] = [];
   for (const want of r.need) {
     const ok = (q: Role | null) => q === want || (want === 'fish' && r.dish.kind === 'stew' && (q === 'egg' || q === 'root')); const a = crops.findIndex((c, i) => ok(c.role) && (L[`c${i}`] ?? 0) > 0);
-    const b = Object.keys(P).filter((id) => P[id]! > 0 && ok(roleOf(id))).sort((x, y) => +(roleOf(y) === want) - +(roleOf(x) === want))[0]; if (want === 'fish' && b && roleOf(b) === 'fish') { P[b]!--; from.push(['p', b]); } else if (a >= 0) { L[`c${a}`]!--; from.push(['l', `c${a}`]); } else if (b) { P[b]!--; from.push(['p', b]); } else lack.push(SAY[want]);
+    const b = Object.keys(P).filter((id) => P[id]! > 0 && ok(roleOf(id))).sort((x, y) => +(roleOf(y) === want) - +(roleOf(x) === want))[0]; if (b && roleOf(b) === want && (want === 'fish' || wild.has(b))) { P[b]!--; from.push(['p', b]); } else if (a >= 0) { L[`c${a}`]!--; from.push(['l', `c${a}`]); } else if (b) { P[b]!--; from.push(['p', b]); } else lack.push(SAY[want]);
   }
   return lack.length ? { lack: [...new Set(lack)].join(' and ') } : { from };
 }

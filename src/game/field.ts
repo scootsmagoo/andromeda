@@ -139,7 +139,8 @@ export interface Ctx {
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Every village, harbour, moon base and so on of this world, nearest first, or none while that is still being worked out. */ steads(): readonly Stead[];
   /** What the player has found and been through, to look at and not to change. */ readonly past: Readonly<Pick<SaveData, 'log' | 'strange' | 'wild' | 'saga'>>;
-  /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void;
+  /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void; /** Whether the player is within four walls out there: a hut, a dome, a house. */ readonly snug: boolean;
+  /** Puts the player's house among the places they kept, so that it can be found from any star. One to a world. */ housed(b: PlanetBody, s: Spot, name: string): void;
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
   loot(site: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot;
 }
@@ -165,6 +166,8 @@ export class Field {
   act: Act | null = null;
   /** Whether one is standing in somebody's camp, wreck or doorway, where nobody thinks of building a house. */
   get amid() { const p = this.c.feet; return !!p && !!this.body && !this.inside && (this.layers.some((l) => l.amid) || this.near.some((s) => s.dir.angleTo(p) * p.length() < s.radius) || this.c.steads().slice(0, 2).some((s) => s.dir.angleTo(p) * p.length() < s.radius)); }
+  /** Whether the player is within four walls of something out here. */
+  get snug() { if (!this.c.feet) return false; for (const l of this.all()) if (l.indoors) return true; return false; }
   /** Whether rain and snow should leave the player alone: there is a roof close overhead. */
   get roofed() { const p = this.c.feet; if (!p || this.inside) return false; const h = p.length() - (this.body?.def.radius ?? 0); for (const l of this.all()) if (l.indoors || (l.ceiling?.(p) ?? Infinity) < h + 9) return true; return false; }
   inside: Room | null = null;
@@ -325,11 +328,14 @@ export class Field {
     if (this.inside) return feet ? (this.inside.sights?.(feet) ?? []).map((s) => ({ ...s, pos: this.inside!.deck.toWorld(s.pos, V()) })) : [];
     const out = (s: Sight): Sight => ({ ...s, pos: V().copy(s.pos).applyQuaternion(b.quat).add(b.pos) }), R = b.def.radius, list: Sight[] = [];
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
+    // Within four walls nobody wants to know how far off the next ruin is.
+    if (feet && this.snug) { const at = V().copy(feet).applyQuaternion(b.quat).add(b.pos); return list.filter((s) => s.job || s.pos.distanceTo(at) < 90); }
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
     // In town there is enough to look at. What is kilometres off is on the list of places.
     const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));
+    const among = town || (!!feet && this.layers.some((l) => l.amid)) || (!!feet && c.steads().slice(0, 2).some((s) => s.dir.angleTo(feet) * feet.length() < s.radius));
     for (const { s, d } of near.slice(0, MARKS)) {
-      if (town && d > 900) break;
+      if (among && d > 900) break;
       // From close by anybody can see what it is. What it is called takes a scan, or walking up to it.
       if (feet && d < s.radius + 150 && !this.has(s, 'seen')) this.done(s, 'seen');
       const known = this.has(s, 'seen'), plain = known || d < TELL, one = WORD[s.kind].one, state = progress(s.kind, this.words(s));
@@ -389,6 +395,6 @@ export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'>, b: Pl
     const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
     if (k < cost) { cost = k; dir = p.clone(); }
   }
-  return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) };
+  return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir), face: { x: s.dir.x, y: s.dir.y, z: s.dir.z } };
 }
 export const itemName = (id: string) => ITEM[id]?.name ?? id;

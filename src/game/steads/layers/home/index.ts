@@ -3,7 +3,7 @@ import { hash32, Rng } from '../../../../core/rng';
 import type { PlanetBody } from '../../../../render/planet';
 import { Seat } from '../../../../render/seat';
 import { cultureOf } from '../../../../universe/culture';
-import { BEDS, DOES, cropsOf, START, freshBag, freshLife, gather, grown, mendBag, plotBy, priceFor, recipesOf, specOf, type HomeBag, type Life, type Piece } from '../../../../universe/dwelling';
+import { BEDS, DOES, cropsOf, START, freshBag, freshLife, gather, grown, mendBag, plotBy, priceFor, recipesOf, specOf, wildOf, type HomeBag, type Life, type Piece } from '../../../../universe/dwelling';
 import { ARCS, NOTES } from '../../../../universe/dwelling-ties';
 import { nearest } from '../../../../universe/economy-routes';
 import { tracksOf } from '../../economy';
@@ -12,6 +12,7 @@ import { HOMES, peopled, type Stead } from '../../../../universe/steads';
 import { GAMES } from '../../../../universe/village-games';
 import { openMaterial } from '../../../../render/openkit';
 import { hullUniforms, livery } from '../../../../render/stationkit';
+import { HEARTHS } from '../../../ranch';
 import { bless } from '../../../places/boons';
 import { feastSoon, news, sleepOn } from '../../economy';
 import { hourAt, type Act, type Ctx, type Layer, type WorldLayer } from '../../kit';
@@ -39,7 +40,7 @@ export interface Plot { dir: V3; h: number; turn: number }
 /** Somewhere to live, and a reason to stay in: one house by every place people live, what one does in it of an evening, and who comes round. */
 export class HomeLayer implements Layer {
   place: HomePlace | null = null; private old: HomePlace | null = null; nearest: Stead | null = null; readonly album: Album; readonly ties: Ties; readonly key: string; private wait = 0; private kept: HomeBag | null = null; private plots = new Map<string, Plot | null>(); private player: Player; private sky: Sky | null = null; private starry: Sit | null = null; private mat: THREE.Material | null = null; private gone = false; private snap: { t: number; what: string; art: boolean } | null = null; private bell = -1; private told = 0;
-  constructor(readonly body: PlanetBody, readonly c: Ctx) { this.key = worldKey(c, body); this.album = new Album(c, () => this.bag, () => this.place?.furnish()); this.ties = new Ties(this, body, c); this.player = new Player(c, this.culture); pages.set(body, this); AT_HEAD.add(this.head); }
+  constructor(readonly body: PlanetBody, readonly c: Ctx) { this.key = worldKey(c, body); this.album = new Album(c, () => this.bag, () => this.place?.furnish()); this.ties = new Ties(this, body, c); this.player = new Player(c, this.culture); pages.set(body, this); AT_HEAD.add(this.head); HEARTHS.set(body, this.hearth); }
   get culture() { return cultureOf(this.body.def); }
   get bag(): HomeBag { const b = this.c.bag<HomeBag>('home', freshBag); if (b !== this.kept) { mendBag(b); this.kept = b; } return b; }
   /** Looked at, it is there; written down, only once there is something in it. */ get life(): Life { return (this.bag.w[this.key] ??= freshLife()); }
@@ -72,7 +73,7 @@ export class HomeLayer implements Layer {
   update(dt: number, c: Ctx) {
     if (this.gone) return; if ((this.wait -= dt) < 0) { this.wait = 0.7; this.look(); }
     const N = this.place; if (this.old) { this.old.update(dt, c); N?.update(dt, c); if (N) N.group.visible = false; if (!N || N.built) { this.old.dispose(); this.old = null; } } else N?.update(dt, c);
-    this.ties.update(dt); this.player.update(dt);
+    this.ties.update(dt); this.player.update(dt); this.linger(dt, c);
     if (this.starry?.on && this.sky) this.sky.draw(dt, this.life.sky, (f) => { c.audio.chime(79, 0.7, 2.5); c.say(big(f.name), `${this.life.sky.length} of ${this.sky!.figures.length} found`); c.keep(); if (this.life.sky.length === this.sky!.figures.length) c.announce('The whole sky', `You know it as the ${this.culture.all} do`, 5); });
     if (this.snap && (this.snap.t -= dt) < 0) { const s = this.snap; this.snap = null; c.audio.blip(); this.album.take(s.what, this.key, s.art); }
     if (c.free && !c.room && c.feet && c.input.pressed(KEY) && !c.talk.isOpen) this.open();
@@ -93,7 +94,7 @@ export class HomeLayer implements Layer {
   offer(H: HomePlace) {
     const c = this.c, L = this.life, n = H.price, had = L.home, C = this.culture, who = { name: H.stead.name, title: 'The board by the gate' }, warm = this.regard(H.stead), line = n ? `This house is empty. Hearth, larder, porch, six beds, and the evening sun. ${warm >= 25 ? `For you, ${n.toLocaleString('en')} credits.` : `${n.toLocaleString('en')} credits, and less for people we know.`}` : 'This house is empty, and that is silly, because you have no house. Take it. We are not discussing it.';
     c.talk.open({ ...who, line: had ? `${line} You have a house on this world already. If you move, your things come with you.` : line, options: [{ label: n ? 'Buy it' : 'Say yes', note: n ? `${n.toLocaleString('en')} credits` : `From everybody in ${H.stead.name}`, off: c.deals.p.credits < n ? `You have ${Math.floor(c.deals.p.credits).toLocaleString('en')} credits` : undefined, pick: () => {
-      c.talk.close(); if (n) c.deals.earn(-n); c.audio.coin(); L.home = { s: H.stead.id, at: Math.round(c.deals.p.clock), f: had ? had.f : START.map((p) => ({ ...p })), g: Array.from({ length: BEDS }, () => null) }; regardOf(c, H.stead, this.body).add(n ? 4 : 2); c.keep(); this.rebuild(); c.audio.chime(67, 0.8, 3); c.announce('You live here now', `A house by ${H.stead.name}, on ${C.home}`, 6);
+      c.talk.close(); if (n) c.deals.earn(-n); c.audio.coin(); L.home = { s: H.stead.id, at: Math.round(c.deals.p.clock), f: had ? had.f : START.map((p) => ({ ...p })), g: Array.from({ length: BEDS }, () => null) }; regardOf(c, H.stead, this.body).add(n ? 4 : 2); c.housed(this.body, H.stead, `Home, by ${H.stead.name}`); c.keep(); this.rebuild(); c.audio.chime(67, 0.8, 3); c.announce('You live here now', `A house by ${H.stead.name}, on ${C.home}. It is under Places, among yours.`, 7);
     } }, { label: 'Look round first', pick: () => c.talk.close() }] });
   }
   shop(H: HomePlace) { this.c.sheet.open(shop(this, H)); } letters() { this.c.sheet.open(letterbox(this)); } open() { this.c.sheet.open(thisWorld(this)); }
@@ -106,10 +107,10 @@ export class HomeLayer implements Layer {
     const c = this.c, L = this.life, C = this.culture, names = Object.entries(L.larder).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k[0] === 'c' ? H.crops[+k.slice(1)]?.name : C.dishes[+k.slice(1)]?.name}`), dish = Object.keys(L.larder).filter((k) => k[0] === 'd' && L.larder[k]! > 0);
     c.talk.open({ name: 'Your larder', title: '', line: names.length ? `${big(names.join(', '))}. Nothing in here spoils. Nobody knows why, and nobody asks.` : 'Shelves, a jar with something in it that was here before you, and room for a good deal more.', options: [...dish.slice(0, 5).map((k) => { const D = C.dishes[+k.slice(1)]!; return { label: `Eat some ${D.name}`, note: DOES[D.kind].what, pick: () => { L.larder[k]!--; if (!L.larder[k]) delete L.larder[k]; c.keep(); c.talk.close(); this.eat(+k.slice(1)); } }; }), { label: 'Shut the door', pick: () => c.talk.close() }] });
   }
-  private eat(i: number) { const c = this.c, D = this.culture.dishes[i]!, E = DOES[D.kind]; c.audio.munch(); c.armed.kit.hull = 100; c.say(big(D.name), D.what); if (E.boon) bless(c, E.boon); }
+  private eat(i: number, tang = '') { const c = this.c, D = this.culture.dishes[i]!, E = DOES[D.kind]; c.audio.munch(); c.armed.kit.hull = 100; c.say(big(D.name), tang || D.what); if (E.boon) bless(c, E.boon); }
   cook(H: HomePlace) {
-    const c = this.c, L = this.life, rs = recipesOf(this.culture); c.talk.open({ name: 'Your hearth', title: 'What they eat here', line: L.cooked.length ? 'The pot is hot. What will it be?' : 'There are four things they make here, chalked on the chimney by whoever had the house before. The larder and your pack are both to hand.', options: [...rs.map((r) => { const got = gather(r, L.larder, c.pack.all, H.crops); return { label: big(r.dish.name), note: 'lack' in got ? undefined : `${big(r.list)}. ${DOES[r.dish.kind].what}`, off: 'lack' in got ? `It takes ${r.list}. You need ${got.lack}` : undefined, pick: () => {
-      if ('lack' in got) return; for (const [w, id] of got.from) { if (w === 'l') { L.larder[id]!--; if (!L.larder[id]) delete L.larder[id]; } else c.pack.take(id, 1); } const k = `d${r.i}`; L.larder[k] = (L.larder[k] ?? 0) + r.makes - 1; const fresh = !L.cooked.includes(r.i); if (fresh) L.cooked.push(r.i); c.keep(); c.talk.close(); for (let j = 0; j < 4; j++) setTimeout(() => { if (!this.gone) c.audio.bubbles(3, 0.6); }, j * 420); setTimeout(() => { if (this.gone) return; this.eat(r.i); if (fresh) c.say(L.cooked.length === rs.length ? 'You can cook everything they cook here' : `You can make ${r.dish.name}`, `${r.makes - 1} more in the larder, to eat or to share`); }, 1900);
+    const c = this.c, L = this.life, rs = recipesOf(this.culture); c.talk.open({ name: 'Your hearth', title: 'What they eat here', line: L.cooked.length ? 'The pot is hot. What will it be?' : 'There are four things they make here, chalked on the chimney by whoever had the house before. The larder and your pack are both to hand, and what you pick out of doors goes in as well.', options: [...rs.map((r) => { const got = gather(r, L.larder, c.pack.all, H.crops); return { label: big(r.dish.name), note: 'lack' in got ? undefined : `With ${listed(named(got.from, H.crops))}. ${DOES[r.dish.kind].what}`, off: 'lack' in got ? `It takes ${r.list}. You need ${got.lack}` : undefined, pick: () => {
+      if ('lack' in got) return; const W = [...new Set(got.from.flatMap(([w, id]) => (w === 'p' && wildOf(id) ? [wildOf(id)!] : [])))], tang = W.length ? `${big(listed(W.map((q) => q.name.toLowerCase())))} in it: ${W[0]!.taste}` : ''; for (const [w, id] of got.from) { if (w === 'l') { L.larder[id]!--; if (!L.larder[id]) delete L.larder[id]; } else c.pack.take(id, 1); } const k = `d${r.i}`; L.larder[k] = (L.larder[k] ?? 0) + r.makes - 1 + (W.length ? 1 : 0); const fresh = !L.cooked.includes(r.i); if (fresh) L.cooked.push(r.i); c.keep(); c.talk.close(); for (let j = 0; j < 4; j++) setTimeout(() => { if (!this.gone) c.audio.bubbles(3, 0.6); }, j * 420); setTimeout(() => { if (this.gone) return; this.eat(r.i, tang); if (fresh) c.say(L.cooked.length === rs.length ? 'You can cook everything they cook here' : `You can make ${r.dish.name}`, `${r.makes - 1 + (W.length ? 1 : 0)} more in the larder, to eat or to share`); }, 1900);
     } }; }), { label: 'Let it simmer', pick: () => c.talk.close() }] });
   }
 
@@ -174,11 +175,17 @@ export class HomeLayer implements Layer {
   blocked(p: V3) { for (const o of this.on()) if (o.blocked(p)) return true; return false; }
   get indoors() { return !!this.place?.indoors; } get amid() { return !!this.place && this.place.far < 20; }
   sights(f: V3) { const H = this.place; if (!H?.mine1 || H.far < 26 || H.far > 900) return []; const d = H.far; void f; return [{ key: `home${H.stead.id}`, pos: H.spot(0, 7 + d * 0.014, 0), label: 'Home', sub: `${Math.round(d / 10) * 10} m`, css: '#f2c485', edge: true }]; }
-  prompts(): [string, string][] { const H = this.place; if (H?.holding) return [['Backspace', H.holding.was ? 'Send it back for half' : 'Send it back']]; return H?.mine1 && H.far < 24 ? [[';', 'This world']] : []; }
+  prompts(): [string, string][] { const H = this.place; if (H?.holding) return [['Backspace', H.holding.was ? 'Send it back for half' : 'Send it back']]; return H?.mine1 && H.far < 24 ? [[';', 'This world']] : this.beach > 2 ? [[';', 'Fish, or skip stones']] : []; }
+  /** Seconds somebody has stood about at the water’s edge, where there are things to do that nobody would guess at. */ private beach = 0; private stood = V(); private look1 = 0;
+  private linger(dt: number, c: Ctx) { const f = c.feet, d = this.body.def; if (!f || c.room || !d.ocean || !d.atmosphere || !c.walker || f.length() - d.radius > 6) { this.beach = 0; return; } if ((this.look1 -= dt) > 0) return; this.look1 = 0.5; if (f.distanceTo(this.stood) > 1.2) { this.stood.copy(f); this.beach = 0; return; } if (this.beach > 2) return; this.beach = shore(this.body, f, c.walker.look) ? this.beach + 0.5 : 0; }
+  /** Where tamed beasts may live. */ private hearth = () => (this.place?.mine1 && this.place.built && !this.old ? this.place.spot(0, 0, 0) : null);
   /** The button on the page of places, while one is about on this world. */
   private head = () => this.c.feet && !this.c.room && this.c.walker?.on.body === this.body ? { label: 'This world', title: 'Your home, friends and standing here', go: () => this.open() } : null;
-  dispose() { this.gone = true; AT_HEAD.delete(this.head); this.player.stop(); this.sky?.shut(); this.ties.dispose(); this.old?.dispose(); this.old = null; this.take(null); this.mat?.dispose(); if (pages.get(this.body) === this) pages.delete(this.body); }
+  dispose() { this.gone = true; AT_HEAD.delete(this.head); if (HEARTHS.get(this.body) === this.hearth) HEARTHS.delete(this.body); this.player.stop(); this.sky?.shut(); this.ties.dispose(); this.old?.dispose(); this.old = null; this.take(null); this.mat?.dispose(); if (pages.get(this.body) === this) pages.delete(this.body); }
 }
+/** What goes in, by name, each once. */
+const named = (from: readonly (readonly ['l' | 'p', string])[], crops: readonly { name: string }[]) => { const n = new Map<string, number>(); for (const [w, id] of from) { const k = w === 'l' ? crops[+id.slice(1)]?.name ?? 'greens' : (ITEM[id]?.name ?? 'a fish').toLowerCase(); n.set(k, (n.get(k) ?? 0) + 1); } return [...n].map(([k, m]) => (m > 1 ? `${k} ×${m}` : k)); };
+const listed = (l: readonly string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? '');
 const cropsFor = (b: PlanetBody) => cropsOf(b.def.seed);
 /** Whichever page there is for a world, for the list of places. */
 export const pages = new WeakMap<PlanetBody, HomeLayer>();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { GATHERED } from '../src/universe/plants';
 import { cultureOf } from '../src/universe/culture';
-import { BEDS, HEARTH, PIECES, ROOM, START, cropsOf, freshBag, gather, grown, mendBag, plotBy, priceFor, recipesOf, settle, type HomeBag, type Piece } from '../src/universe/dwelling';
+import { BEDS, HEARTH, PIECES, ROOM, START, cropsOf, freshBag, gather, grown, mendBag, plotBy, priceFor, recipesOf, roleOf, settle, type HomeBag, type Piece } from '../src/universe/dwelling';
 import { ARCS, RITES, figuresOf, palsOf, riteDue, type StarDot } from '../src/universe/dwelling-ties';
 import { ITEM } from '../src/universe/items';
 
@@ -31,6 +32,7 @@ describe('a house of one’s own', () => {
   });
 });
 describe('ties', () => {
+  it('has a use in the kitchen for every plant that can be gathered', () => { for (const g of GATHERED) expect(roleOf(g.id), g.id).toBeTruthy(); const drink = recipesOf(cultureOf({ seed: 3, type: 'ocean', name: '' } as never)).find((r) => r.need.every((n) => n === 'fruit' || n === 'leaf')); if (drink) { const r = gather(drink, { c2: 9, c3: 9 }, { inkberry: 9, silverwort: 9 }, cropsOf(4)); expect('from' in r && r.from.every(([w]) => w === 'p')).toBe(true); } });
   it('takes the rites one at a time', () => { expect(riteDue([], 0)).toBeNull(); expect(riteDue([], 500)!.id).toBe('custom'); expect(riteDue(['custom'], 10)).toBeNull(); expect(RITES.every((r, i) => !i || r.from > RITES[i - 1]!.from)).toBe(true); });
   it('has gifts that exist, and no dashes', () => { for (const a of ARCS) { for (const s of a.scenes) { if (s.gift) expect(ITEM[s.gift], s.gift).toBeTruthy(); expect(s.say.length).toBeGreaterThan(1); } expect(JSON.stringify(a)).not.toMatch(/—|'/); } });
   it('always picks the same two people', () => { const a = palsOf(9, [1, 2, 5, 8]); expect(a).toEqual(palsOf(9, [1, 2, 5, 8])); expect(new Set(a.map((q) => q.i)).size).toBe(2); expect(a[0]!.arc).not.toBe(a[1]!.arc); });

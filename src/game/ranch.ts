@@ -23,6 +23,8 @@ const HERE = new Set<Ranch>();
 /** Whoever keeps the beasts of the world the player is on, for the page about them. */
 /** Anybody else who comes when whistled for. True if they heard, so that nobody is told that nobody did. */
 export const EARS = new Set<() => boolean>();
+/** A house of the player's own that beasts may live beside, where there is no colony: whoever keeps the house says where it stands. */
+export const HEARTHS = new Map<PlanetBody, () => V3 | null>();
 export const ranchHere = (): Ranch | null => [...HERE][0] ?? null;
 
 /** Every animal the player has on this world: getting them, riding them, and everything they get up to in between. */
@@ -32,7 +34,7 @@ export class Ranch implements Layer {
   private work = new SlowWork(); private scuff: Scuff; private time = { value: 0 }; private balance = new BalanceView();
   readonly taming: Taming; private trial: { w: Wild; pet: Pet; bond: number } | null = null; private leaving: Pet | null = null;
   private wasParked = false; private c: Ctx; private lamp = { pos: V(), rgb: [1, 0.62, 0.28] as const, reach: 16 }; private slow = 0; private salt = 0; private called = 0; private warned = 0; private far = 0; private hints = 0; private last: Pet | null = null;
-  private yard: Paddock | null = null; private yardAt: V3 | null = null;
+  private yard: Paddock | null = null; private yardAt: V3 | null = null; private yardFor: V3 | null = null;
   constructor(readonly body: PlanetBody, c: Ctx) {
     this.c = c; this.scuff = new Scuff(c.world);
     this.taming = new Taming(body, body.def.type, () => this.stable, { mount: (w, bond) => this.mount(w, bond), ready: (w) => this.tryOut(w), full: () => this.stable.list.length >= MOST });
@@ -84,8 +86,9 @@ export class Ranch implements Layer {
       if (d < SEEN) { const p = this.make(b); p.put(D.set(...(b.at as { dir: [number, number, number] }).dir).multiplyScalar(this.body.def.radius), V(up.y, up.z, up.x)); }
     }
     for (const [id, p] of this.pets) if (!this.list.includes(p.rec!)) { p.dispose(); this.pets.delete(id); }
-    const home = c.home;
-    if (home && !this.yard && this.list.length && home.distanceTo(c.near) < 900) { this.yard = new Paddock(c.world, this.body, home); this.yardAt = this.yard.at; }
+    const house = c.home ? null : HEARTHS.get(this.body)?.() ?? null, home = c.home ?? house;
+    if (this.yard && home && this.yardFor && home.distanceTo(this.yardFor) > 60) { this.yard.dispose(); this.yard = null; this.yardAt = null; }
+    if (home && !this.yard && this.list.length && home.distanceTo(c.near) < 900) { this.yardFor = home.clone(); this.yard = new Paddock(c.world, this.body, home, house ? 42 : 196); this.yardAt = this.yard.at; }
     else if (this.yard && (!home || home.distanceTo(c.near) > 1300)) { this.yard.dispose(); this.yard = null; this.yardAt = null; }
   }
   private make(b: BeastSave, fresh: THREE.BufferGeometry | null = null) { const p = new Pet(this.body, this.c.world, this.time, b.build, b.size, b.ph, b.shade, b.seed, b, this.hooks, b.temper, fresh); this.work.add(p.steed.grow()); this.pets.set(b.id, p); return p; }

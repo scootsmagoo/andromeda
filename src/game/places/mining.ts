@@ -35,7 +35,7 @@ class Mining implements Layer {
   /** Somebody else's business: a ruin, a camp, a crash. */
   private taken(dir: THREE.Vector3) { const R = this.body.def.radius; return this.near.some((s) => s.dir.distanceTo(dir) * R < s.radius + 8); }
   /** Under somebody’s town: a place that has cleared its ground has carted the ore off too. */
-  private paved(p: THREE.Vector3) { for (const q of this.body.cleared) if (q.pos.distanceToSquared(p) < (q.r + 3) ** 2) return true; return false; }
+  private paved(p: THREE.Vector3) { for (const q of this.body.cleared) if (!q.tall && q.pos.distanceToSquared(p) < (q.r + 3) ** 2) return true; return false; }
   /** The player has built here since. */
   private built(s: LodeSpec) {
     const star = encodeAddress(this.c.world.sys.star), R = this.body.def.radius;

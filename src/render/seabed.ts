@@ -91,7 +91,7 @@ export class Seabed {
     let mean = 0;
     for (let i = 0; i < N * N; i++) { q.copy(c.dir).multiplyScalar(R).addScaledVector(e, ((i % N) / (N - 1) - 0.5) * W).addScaledVector(n, (Math.floor(i / N) / (N - 1) - 0.5) * W).normalize(); mean += H[i] = body.heightAt(q); }
     mean /= N * N; at.copy(c.dir).setLength(R + mean);
-    const built = body.cleared.filter((p) => p.pos.distanceTo(at) < p.r + CELL * 1.5);
+    const built = body.cleared.filter((p) => !p.tall && p.pos.distanceTo(at) < p.r + CELL * 1.5);
     const high = (x: number, z: number) => { const u = clamp((x / W + 0.5) * (N - 1), 0, N - 1.001), v = clamp((z / W + 0.5) * (N - 1), 0, N - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (H[k]! * (1 - a) + H[k + 1]! * a) * (1 - b) + (H[k + N]! * (1 - a) + H[k + N + 1]! * a) * b; };
     const dir = c.dir, field = (w: number, k: number) => { const x = dir.x * R + k * 977, y = dir.y * R - k * 311, z = dir.z * R; return clamp(noise.fbm(x, y, z, w, 3, 8, 0.5) * 1.25 + 0.5, 0, 1); };
     const T = body.terrain!, town = T.cityAt(dir.x, dir.y, dir.z, 1.05), reef = smoothstep(0.42, 0.72, field(150, 5)), heads: number[] = [], rows = this.sorts.map((s, k) => {

@@ -306,7 +306,7 @@ export class Hud {
     const ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect;
     const v = new THREE.Vector3();
     // The next step of the story has the corner to itself.
-    const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 186 : innerHeight - 100, told = this.hint.textContent ? innerWidth / 2 : -1e4;
+    const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 186 : innerHeight - 146, told = this.hint.textContent ? innerWidth / 2 : -1e4;
     const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);

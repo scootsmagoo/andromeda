@@ -64,7 +64,7 @@ export class Streets implements Layer {
     const t0 = performance.now(); this.c = c; const L = c.city?.body === this.body && !c.world.least ? c.city.layout : null;
     if (!L || L.empty) { if (this.L) this.leave(); return; } if (this.L && this.L !== L) this.leave();
     const l = c.near.length(), up = l - this.body.def.radius, high = up - this.body.heightAt(tmp.copy(c.near).divideScalar(l)); if (high > HIGH * (this.hub ? 2 : 1) && this.stage === null) { if (this.live.size) this.leave(); return; }
-    this.L = L; const h = (this.hub ??= this.open(L, c)); h.c = c; h.hour = hourAt(this.body, tmp.copy(c.near).normalize()); h.day = nowOf(c, this.body).day;
+    this.L = L; const h = (this.hub ??= this.open(L, c)); h.c = c; h.hour = hourAt(this.body, tmp.copy(c.near).normalize()); /* A day here turns over at midnight here, or a feast would be over at a quarter past eight. */ h.day = Math.round(nowOf(c, this.body).day - h.hour / 24) + h.hour / 24;
     this.work.run(c.feet ? 0.8 : 1.6); if ((this.wait -= dt) < 0) { this.wait = 0.4; this.look(h, L); }
     const walking = !!c.feet && !c.room, here = c.near; this.seen += dt;
     for (const q of this.live.values()) for (const S of q.scenes) if (S.p.k === 'busker' || S.p.k === 'piano') for (const a of S.cast) if (a.pose === 'play') a.beat = a === this.band ? this.beat : (c.time / 3) % 1;

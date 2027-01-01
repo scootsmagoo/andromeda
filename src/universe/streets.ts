@@ -24,7 +24,7 @@ export function quarterOf(o: Pick<Block, 'ward' | 'zone' | 'host' | 'face' | 'cx
   if (o.ward === 'works') return p === 'harbour' || n < 45 ? 'docks' : 'works';
   if (o.ward === 'garden' || o.ward === 'suburb') return n < 70 ? 'hill' : 'old';
   if (p === 'university' && n < 50) return 'students';
-  return n < 24 ? 'students' : n < 42 ? 'hill' : n < 62 ? 'old' : n < 76 ? 'market' : 'middle';
+  return n < 22 ? 'students' : n < 38 ? 'hill' : n < 55 ? 'old' : n < 68 ? 'market' : n < 86 ? 'works' : 'middle';
 }
 const PLACE: Record<Quarter, readonly string[]> = {
   old: ['# Steps', 'Old #', '# Wynd', 'Nether #', '# Wells'], market: ['# Cross', '# Market', 'Cheap #', '# Scales'], docks: ['# Quay', '# Wharves', 'Tar #', '# Slip'], hill: ['# Hill', 'Upper #', '# Terrace', '# Gardens'],
@@ -57,7 +57,7 @@ const MIX: Record<Exclude<Quarter, 'kin'>, { must: readonly Kind[]; may: readonl
   market: { must: ['market', 'food', 'busker'], may: [['food', 3], ['barber', 1.5], ['speaker', 2], ['teller', 1.5], ['flowers', 2], ['mender', 1.5], ['puppets', 2], ['fountain', 1], ['cats', 1]] },
   docks: { must: ['cargo', 'food', 'wrestle'], may: [['brazier', 3], ['dice', 3], ['busker', 2], ['cats', 2], ['statue', 1], ['mender', 1.5], ['shrine', 1], ['board', 1]] },
   hill: { must: ['flowers', 'statue', 'painter'], may: [['fountain', 3], ['piano', 2], ['plot', 2], ['busker', 2], ['food', 2], ['books', 2], ['board', 1], ['cats', 1]] },
-  works: { must: ['scrap', 'food', 'brazier'], may: [['wrestle', 3], ['mender', 2], ['speaker', 2], ['dice', 1.5], ['plot', 2], ['busker', 1.5], ['barber', 1], ['cats', 1.5]] },
+  works: { must: ['scrap', 'food', 'brazier'], may: [['cargo', 3], ['wrestle', 3], ['mender', 2], ['speaker', 2], ['dice', 1.5], ['plot', 2], ['busker', 1.5], ['barber', 1], ['cats', 1.5]] },
   students: { must: ['debate', 'books', 'food'], may: [['chess', 3], ['piano', 2], ['busker', 3], ['speaker', 1.5], ['painter', 2], ['board', 1.5], ['statue', 1.5], ['cats', 1]] },
   middle: { must: ['food', 'busker', 'board'], may: [['statue', 2], ['fountain', 2], ['chess', 2], ['speaker', 2], ['painter', 1.5], ['puppets', 2], ['barber', 1.5], ['flowers', 1.5], ['piano', 1], ['cats', 1], ['books', 1]] },
 };

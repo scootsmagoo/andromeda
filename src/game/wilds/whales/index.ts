@@ -57,7 +57,7 @@ class Whales implements Wonder {
   /** A calf that likes ships. */
   private play(dt: number) { const H = this.herd, m = H.pup; if (m.doing === 'road' && H.near < 2200 && this.stage !== 'home' && this.stage !== 'lost') { H.set(m, 'play'); } else if (m.doing === 'play' && (H.near > 7000 || this.stage === 'home' || this.stage === 'lost')) H.set(m, 'road'); if (m.doing === 'play' && m.near < 60 && Math.random() < dt * 0.4) { this.voice.chirp(0.9, m.seed + Math.floor(this.c.time)); m.w.sing(); } }
   private ride(dt: number, near: number) {
-    const H = this.herd, n = H.nearest, calm = H.going.distanceTo(n.w.vel) < 170, was = this.trust; if (n.kind !== 'calf' || near < 90) { if (near < n.w.long * 0.35 + 90 && calm) this.trust += dt / 34; } if (H.inWake) this.trust += (dt / 19) * (0.3 + 0.7 * H.slip); if (H.under) this.trust += dt / 16;
+    const H = this.herd, n = H.nearest, calm = H.going.distanceTo(n.w.vel) < 170, was = this.trust; if (n.kind !== 'calf' || near < 90) { if (near < n.w.long * 0.35 + 90 && calm) this.trust += dt / 26; } if (H.inWake) this.trust += (dt / 15) * (0.3 + 0.7 * H.slip); if (H.under) this.trust += dt / 13;
     this.trust = Math.min(1, this.trust); for (const k of [0.35, 0.7]) if (was < k && this.trust >= k) { n.w.sing(); this.voice.moan(n.hz, 1, 1); n.mood = 1; H.blow(n); if (k === 0.35) { H.singer.ang = this.sideOf(H.singer); H.set(H.singer, 'beside'); } }
     if (this.trust >= 1) { this.c.done('rode'); H.chorus(); H.gleeful = 5; this.c.say('They trust you', 'The big one is coming over to sing.'); this.go('song'); this.song = new Song(); }
   }
@@ -125,7 +125,7 @@ class Whales implements Wonder {
   private big(dt: number) {
     const c = this.c, H = this.herd, F = this.hunt.ship, T = this.hunt;
     if (!F.here && F.broken < 0) { if (H.near > 3500 || H.going.length() > 1500 || (this.waveT -= dt) > 0) return; if (H.old.doing === 'gone') H.set(H.old, 'road'); const w = H.old.w; a.copy(w.dir).setY(w.dir.y * 0.3).normalize(); const at = w.pos.clone().addScaledVector(a, 2500).addScaledVector(b.set(0, 1, 0).cross(a), 700).addScaledVector(UP, 260); F.come(at, w.pos); c.audio.alarm(); c.shake(0.8); c.announce('The Candlemaker', 'It has come for the matriarch', 5); c.shout(TALLOW, 'There she is. Eleven hundred metres of light bulb. All lines, please.'); const f = a.copy(at).sub(c.here).normalize().clone(); this.shoot(6, (t, pos, look) => { pos.copy(at).addScaledVector(f, -2500 + 120 * t).addScaledVector(b.set(0, 1, 0).cross(f), 700).addScaledVector(UP, -260 + 40 * t); look.copy(at).addScaledVector(UP, 60); return 58; }); this.wave = 0; return; }
-    if (F.broken >= 0) return; if (F.age > 9 && F.age < 9.1) c.shout(TALLOW, 'Four winches, four cables. And if that little ship cuts one, load it again. We have miles of the stuff.');
+    if (F.broken >= 0) return; if (F.age > 9 && !this.told) this.told = 1, c.shout(TALLOW, 'Four winches, four cables. And if that little ship cuts one, load it again. We have miles of the stuff.');
     if (F.age > 26 && this.wave === 0) { this.wave = 1; T.pirates(2, a.copy(F.pos).addScaledVector(UP, 900).clone()); }
     if (F.age > 8 && F.winches === 0 && !this.free) { this.free = true; F.quit(); this.freed(); } if (this.free) this.act0 = { label: 'Sing for all of them', do: () => this.final() };
   }
@@ -177,6 +177,8 @@ class Whales implements Wonder {
     if (!this.ready) return Infinity; const H = this.herd, mid = p.distanceTo(this.c.at), out = Math.max(0, mid - 34000) * 0.3; let l = 720 + 900 * H.slip + (this.boost > 0 ? 700 : 0); if (this.stage === 'after' && this.lap) l += 500; if (this.stage === 'home') l = 360; else if (this.stage === 'song' && H.singer.near < 2600) l = 190; else if (this.meetT > 0) l = 240;
     // Quick to get to, and slower among them.
     else { const g = Math.min(H.near, this.hunt.ship.here ? Infinity : p.distanceTo(this.stage === 'lost' ? this.c.at : H.singer.w.pos)); if (this.stage === 'lost') { const k = H.lost.near; l = k < 2600 ? Math.min(l, 110 + k * 0.17) : Math.max(l, Math.min(3000, (g - 1000) * 0.12)); } else if (!this.lap) l = Math.max(Math.min(l, 400 + 900 * H.slip + Math.max(0, g - 900) * 0.4), Math.min(5000, (g - 1500) * 0.12)); if (g < 200) l = Math.min(l, 240 + g + 700 * H.slip); }
+    // A hunter a long way off is not a long way to fly.
+    const o = this.hunt.ship.here && !this.free ? this.hunt.ship.pos : this.hunt.barges[0]?.pos; if (o && this.stage !== 'home') l = Math.max(l, Math.min(2200, (p.distanceTo(o) - 1400) * 0.4));
     return Math.max(l, out);
   }
   wall(from: V3, dir: V3, range: number) { return this.ready ? this.herd.wall(from, dir, range) : Infinity; }
@@ -194,7 +196,7 @@ class Whales implements Wonder {
       case 'lost': step = this.film ? 'The oldest of them is coming up' : H.lost.near < 900 && this.told ? 'Sing to the calf' : 'Follow the cry to the lost calf, in the ice'; break;
       case 'home': step = H.lost.doing === 'net' ? 'The calf is in a net. Fly through a cable to cut it, or shoot the boats' : T.netters.length ? 'Shoot the net boats' : H.lost.doing === 'hide' ? 'The calf has stopped. Go back for it' : 'Lead the calf back to its mother'; break;
       case 'hunt': step = T.barges.some((o) => T.holding(o)) ? 'Fly through a cable to cut the whale loose, or sink the barge' : T.barges.length ? 'Sink the harpoon barges' : 'Swim with the herd'; break;
-      case 'ship': step = F.broken >= 0 ? 'Watch' : this.free ? 'Sing for all of them' : F.here ? `${F.lines ? `The matriarch is on ${F.lines} ${F.lines === 1 ? 'cable' : 'cables'}. Fly through them to cut them, and shoot` : 'Shoot'} the winches: ${F.winches} left` : 'Swim with the herd'; break;
+      case 'ship': step = F.broken >= 0 ? 'Watch' : this.free ? 'Sing for all of them' : F.here ? `${F.lines ? `The matriarch is on ${F.lines === 1 ? 'a cable. Fly through it to cut it' : `${F.lines} cables. Fly through them to cut them`}, and shoot` : 'Shoot'} the winches: ${F.winches} left` : 'Swim with the herd'; break;
       case 'after': step = this.lap ? `Ring ${this.lap.n + 1} of ${BLOOMS}, ${clock(this.lap.t)}` : `Swim with them, or fly the rings of light round the road${this.c.best('lap') !== null ? `. Best: ${clock(this.c.best('lap')!)}` : ''}`; break;
     }
     return { title, step };
@@ -205,6 +207,12 @@ class Whales implements Wonder {
     else if (this.stage === 'lost' && H.lost.doing === 'hide') put(H.lost.w.pos, 'The lost calf'); else if (this.stage === 'home') { if (H.lost.doing === 'net' || H.lost.doing === 'hide') put(H.lost.w.pos, 'The calf', '', '#ffb066'); else put(H.mother.w.at[6]!, 'Its mother'); }
     else if (this.stage === 'hunt' || this.stage === 'ship') { const o = this.hunt.barges.find((q) => this.hunt.holding(q)) ?? this.hunt.barges[0]; if (o) put(o.pos, 'Harpoon barge', '', '#ff8a5c'); else if (this.hunt.ship.here && !this.free) { const p = this.hunt.ship.parts.find((q) => q.what === 'winch' && q.hull > 0); if (p) put(p.pos, 'Winch', '', '#ff8a5c'); } else if (H.near > 1500) put(H.singer.w.at[10]!, 'The herd'); }
     else if (this.stage === 'after') { if (this.lap) put(this.bloomPos[this.nextBloom]!, 'Next ring'); else if (H.near > 1500) put(H.singer.w.at[10]!, 'The herd'); } return L;
+  }
+  /** Nobody is lost out here: one of them comes up underneath, and carries the ship clear. */
+  spare(): boolean {
+    if (!this.ready || (this.stage !== 'home' && this.stage !== 'hunt' && this.stage !== 'ship')) return false; const c = this.c, H = this.herd, F = c.deals.fitout, from = this.hunt.ship.here ? this.hunt.ship.pos : (this.hunt.barges[0] ?? this.hunt.netters[0])?.pos ?? H.singer.w.pos;
+    F.hull = Math.max(F.hull, 0.6); c.combat.shield = c.deals.stats.shield; for (const s of this.hunt.raiders) s.hostile && c.traffic?.hurt(s.id, 40, 'whale'); a.copy(c.here).sub(from); if (a.lengthSq() < 1) a.copy(UP); a.normalize(); a.y = Math.max(a.y, 0.25); const at = from.clone().addScaledVector(a.normalize(), 3600); for (let i = 0; i < 8 && this.gap(at) < 120; i++) at.addScaledVector(UP, 260);
+    c.put(at, from, 90, true); this.voice.deep(1); H.chorus(); c.shake(0.8); c.say('A whale carried you clear', 'Your ship is patched up. Whatever you broke stays broken.'); return true;
   }
   get calm() { return this.stage !== 'after'; }
   /** Nothing over the picture while one of them is being watched. */ get bare() { return !!this.film; }

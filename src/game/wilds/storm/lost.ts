@@ -17,7 +17,7 @@ export class Lost {
   get tip(): V3 { return this.mast; }
   get far() { return this.c.here.distanceTo(this.mast); }
   /** The caller can be pointed at: only for a moment, after each flash, until they have been met. */
-  get seen() { return this.state !== 'dark' || this.shown > 0 || this.looked > 75; }
+  get seen() { return this.state !== 'dark' || this.shown > 0 || this.looked > 18; }
   get left() { return this.wreckers.filter((s) => s.hull > 0 && !(s as Ship).dead).length; }
   set(s: LostState) { this.state = s; this.t = 0; if (s === 'lit' || s === 'safe') this.fleet.wake(0, 1, 1); if (s === 'gone') this.fleet.seen = false; }
   meet() {
@@ -38,7 +38,7 @@ export class Lost {
       this.next = 1.5 + Math.random() * 1.9; const fwd = V(0, 0, -1).applyQuaternion(c.flight.quat), n = Math.random() < 0.5 ? 0 : Math.floor(Math.random() * f.ships.length), h = f.ships[n]!, p = this.dim.copy(this.at).add(h.at), to = p.clone().sub(c.here); if (to.lengthSq() < 1) to.copy(fwd); to.normalize(); const b = p.clone().addScaledVector(to, 1500 + h.radius), side = V().crossVectors(to, UP); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize();
       this.w.flash(b.clone().addScaledVector(side, -900).addScaledVector(UP, -300), b.clone().addScaledVector(side, 1100).addScaledVector(UP, 500), 11, 1.9); this.w.boom(b.distanceTo(c.here), 0.8); if (d < 11e3) { this.shown = 1.5; if (!this.spotted) { this.spotted = true; } } if (Math.random() < 0.3) this.w.hit(b.clone().addScaledVector(UP, 1500), b.clone().addScaledVector(side, 400).addScaledVector(UP, -1300), { quiet: true, width: 12 });
     }
-    if (d < 9000) this.looked += dt;
+    if (d < 14e3) this.looked += dt;
     if (this.state === 'dark' && d < 1500 && c.flying) this.meet();
     if (this.eng > 0 && this.eng < 1) { this.eng = Math.min(1, this.eng + dt * 0.35); const k = this.eng; f.wake(0, k * k, (k < 0.7 ? (Math.sin(this.t * 31) > 0.2 ? k : 0.1) : 1)); if (k === 1) this.w.sounds.horn(); }
     if (this.state === 'lit') {

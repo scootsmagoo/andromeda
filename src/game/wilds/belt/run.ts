@@ -19,7 +19,7 @@ const ROAST = 1.6, GRACE = 4.2;
 export class Run {
   /** out: not in it. way: the long tunnel. core: the chamber. dash: the way back. cut: outside, watching it go. */ state: 'out' | 'way' | 'core' | 'dash' | 'cut' = 'out';
   readonly where = { deep: false, core: false, s: 0, k: 9, back: false }; private at = V(); private l = V(); private d = V(); private parts: Part[] = []; private made = false; private shown: Part[] = []; crew: Contact[] = [];
-  /** Against the clock: seconds, or -1. */ private lap = -1; private lapped = false; private t = 0; private fire = 0; private roast = 0; private siren = 0; private crumbs = 0; private said = new Set<string>(); private cutAt = V(); private cutTo = V(); private last = 0; private booms = 0; private gave = 0;
+  /** Against the clock: seconds, or -1. */ private lap = -1; private lapped = false; private t = 0; private fire = 0; private roast = 0; private siren = 0; private crumbs = 0; private said = new Set<string>(); private cutAt = V(); private cutTo = V(); private last = 0; private booms = 0; private gave = 0; /** Seconds the guns are quiet for, and until the next of those in the chamber may have its go. */ private hold = 0; private volley = 0; /** Times the fire has won, and how far out it has been got to. */ private burnt = 0; private reached = 0;
   constructor(private g: Shoals) {}
   private get H() { return this.g.hollow; }
   /** Something is going on that nobody else should interrupt. */ get busy() { return this.state !== 'out'; }
@@ -66,14 +66,16 @@ export class Run {
   // ------------------------------------------------------------ what shoots back
 
   private shoot(dt: number) {
-    const H = this.H!, c = this.g.c, W = this.where, S = this.shown; S.length = 0; const me = c.here, bare = !this.parts.some((p) => p.what === 'clamp' && p.hull > 0);
+    const H = this.H!, c = this.g.c, W = this.where, S = this.shown; S.length = 0; this.hold = Math.max(0, this.hold - dt); this.volley = Math.max(0, this.volley - dt); const me = c.here, kind = Math.max(0.45, 0.8 ** this.gave), bare = !this.parts.some((p) => p.what === 'clamp' && p.hull > 0);
     for (const p of this.parts) {
       if (p.hull <= 0) continue; const q = p.what === 'gun' ? H.guns[p.i]! : null; if (p.what === 'furnace' ? !bare || !W.core || this.state !== 'core' : p.what === 'clamp' ? !W.core : q!.core ? !W.core || bare && !this.won || this.state === 'dash' : W.core || W.back || Math.abs(q!.s - W.s) > 1500) continue; S.push(p); if (!q) continue;
       const to = this.l.copy(me).sub(p.pos), d = to.length(); to.divideScalar(d || 1); p.face.lerp(to, damp(5, dt)).normalize(); H.aim(p.i, p.face);
       if ((p.look -= dt) < 0) { p.look = 0.35; const o = this.d.copy(p.pos).sub(c.at).sub(H.at).addScaledVector(to, 12); p.sees = d < (q.core ? 1500 : 1250) && H.ray(o, to, d - 14) >= d - 14; }
-      if (!p.sees || !c.flying || this.state === 'cut') { p.cool = Math.max(p.cool, 0.35); continue; } if ((p.cool -= dt) > 0) continue;
+      if (!p.sees || !c.flying || this.state === 'cut' || this.hold > 0) { p.cool = Math.max(p.cool, 0.35); continue; } if ((p.cool -= dt) > 0) continue;
+      // In the chamber they can all see at once. They take it in turns.
+      if (q.core && !p.burst) { if (this.volley > 0) { p.cool = this.volley + Math.random() * 0.2; continue; } this.volley = 0.5 / kind; }
       const v = 560, soon = d / v, lead = this.d.copy(me).addScaledVector(c.flight.vel, soon * 0.9).add(V().randomDirection().multiplyScalar(4 + d * 0.022)).sub(p.pos).normalize().clone(), from = p.pos.clone().addScaledVector(lead, 30);
-      c.ord.fire({ by: p.id, side: PIRATE_SIDE, kind: 'cannon', pos: from, vel: V(), dir: lead, damage: this.won ? 5 : 7, range: 1500, speed: v, css: '#ff6a3a' }); c.audio.shot('cannon', clamp(1 - d / 1500, 0.05, 0.7), false); p.burst = (p.burst + 1) % 3; p.cool = p.burst ? 0.17 : rnd(1.1, 1.9);
+      c.ord.fire({ by: p.id, side: PIRATE_SIDE, kind: 'cannon', pos: from, vel: V(), dir: lead, damage: (this.won ? 5 : q.core ? 5.5 : 6) * kind, range: 1500, speed: v, css: '#ff6a3a' }); c.audio.shot('cannon', clamp(1 - d / 1500, 0.05, 0.7), false); p.burst = (p.burst + 1) % 3; p.cool = p.burst ? 0.17 : rnd(1.1, 1.9);
     }
   }
   struck(id: string, damage: number, at: V3) {
@@ -85,26 +87,29 @@ export class Run {
   private flash(at: V3, size: number, k: number) { const F = this.g.f.fire; F.at.copy(at).add(this.H!.at); F.size = size; F.c.setRGB(6 * k, 2.6 * k, 0.9 * k); }
   /** The furnace has gone. So should everybody. */
   private burst() {
-    const H = this.H!, c = this.g.c; this.state = 'dash'; H.cold = true; H.alarm = 1; this.fire = H.back.length + 200; this.t = 0; this.roast = 0; this.siren = 0; this.gave = 0; this.say('blown', SOFTLY.blown); for (const s of this.crew) c.traffic?.hurt(s.id, 1e5, 'fire'); this.crew = [];
+    const H = this.H!, c = this.g.c; this.state = 'dash'; H.cold = true; H.alarm = 1; this.fire = H.back.length + 200; this.t = 0; this.roast = 0; this.siren = 0; this.burnt = 0; this.reached = H.back.length; this.say('blown', SOFTLY.blown); for (const s of this.crew) c.traffic?.hurt(s.id, 1e5, 'fire'); this.crew = [];
     c.ord.reactor(V().copy(H.at).add(c.at), STILL, 150); c.audio.boom(6, 1); c.audio.warpArrive(); c.shake(1.4); this.flash(V(), 1500, 2.2); c.combat.say('It is going to blow. Get out by the back', 'Hold Shift to boost', 'bad', 5);
   }
   private get outS() { return this.where.back && !this.where.core ? this.where.s : this.H!.back.length; }
   private dash(dt: number) {
     const H = this.H!, c = this.g.c, me = this.outS, L = H.back.length, t = this.t - GRACE; if (Math.floor(this.siren) !== Math.floor((this.siren += dt / 1.1))) this.g.sound.siren();
-    if (t > 0) { const v = lerp(300, 640, smoothstep(0, 7, t)); this.fire -= (v + clamp((this.fire - me - 430) * 0.8, 0, 760)) * dt; }
+    if (t > 0) { const k = [1, 0.72, 0.52, 0.4, 0.3][Math.min(this.burnt, 4)]!, v = lerp(300, 640, smoothstep(0, 7, t)) * k; this.fire -= (v + clamp((this.fire - me - 430 - 260 * this.burnt) * 0.8, 0, 760 * k)) * dt; } if (!this.where.core && this.where.back) this.reached = Math.min(this.reached, me);
     const p = H.back.at(clamp(this.fire, 0, L), this.l) as V3, gap = this.fire - me; H.burn(this.fire < L + 150 ? this.fire : null); this.flash(p, 420, 1.3 + 0.4 * Math.sin(this.t * 23)); c.shake(clamp(0.04 + 0.12 * (1 - gap / 1800), 0, 0.2) * dt * 30 * 0.25);
     if ((this.booms -= dt) < 0) { this.booms = 0.16; const s = this.fire - rnd(20, 260), q = H.back.side(clamp(s, 0, L), Math.random() * 6.28, H.back.wide(s) * 0.8, V()) as V3; c.ord.blast(q.add(H.at).add(c.at), STILL, rnd(16, 34), 0.35); if (Math.random() < 0.35) this.g.sound.rumble(clamp(1 - gap / 1600, 0.2, 1)); }
     // It comes down in front as well.
     if (!this.where.core && (this.crumbs -= dt) < 0) { this.crumbs = 0.2; const s = me - rnd(500, 1100), a = Math.random() * 6.28; if (s > FROM + 100) { const w = H.back.wide(s), q = H.back.side(s, a, w * 0.86, V()) as V3, u = V().copy(q).sub(H.back.at(s, this.d) as V3).normalize(), v = u.multiplyScalar(-rnd(24, 80)); q.add(H.at); this.g.f.throw(q.x, q.y, q.z, v.x, v.y, v.z, rnd(4, 17), rnd(5, 9), { solid: true, crack: rnd(0.2, 1) }); this.g.puff(q.add(c.at), v, 16, 2.4); } }
     if (gap < 30 && t > 0.4) { this.roast += dt; c.shake(0.08); c.hurt(26 * dt, V().copy(p).add(H.at).add(c.at)); if (this.roast > ROAST) this.again(); } else this.roast = Math.max(0, this.roast - dt * 0.4);
   }
-  /** Back to the start of the way out, singed. */
-  private again() { const H = this.H!, c = this.g.c, L = H.back.length, a = H.back.at(L - 60, V()) as V3, b = H.back.at(L - 420, V()) as V3; this.fire = L + 200; this.t = 1.4; this.roast = 0; H.burn(null); this.mend(0.6); c.put(a.add(H.at).add(c.at), b.add(H.at).add(c.at), 160, true); c.combat.say('The fire caught you. Try again', 'Hold Shift to boost, and steer for the middle', 'bad', 4); }
+  /** Back a little way, singed: not to the start of it, and the fire is slower every time it wins. */
+  private again() {
+    const H = this.H!, c = this.g.c, L = H.back.length, from = clamp(this.reached + 500, Math.min(L - 60, FROM + 900), L - 60), a = H.back.at(from, V()) as V3, b = H.back.at(from - 320, V()) as V3; this.burnt++; this.fire = from + 420 + 200 * Math.min(this.burnt, 3); this.t = GRACE - 2; this.roast = 0; H.burn(null); this.mend(0.6);
+    c.put(a.add(H.at).add(c.at), b.add(H.at).add(c.at), 160, true); c.combat.say('The fire caught you. Try again', 'Hold Shift to boost, and steer for the middle', 'bad', 4);
+  }
   private mend(least: number) { const c = this.g.c, F = c.deals.fitout; F.hull = Math.max(F.hull, least); c.combat.shield = Math.max(c.combat.shield, c.deals.stats.shield * 0.7); }
   /** Nobody loses their ship in here. They lose their place. */
   private mercy() {
     const c = this.g.c, H = this.H!, W = this.where; if (!W.deep || this.state === 'cut' || !c.flying || c.combat.shield > 0 || c.deals.fitout.hull > 0.16) return; if (this.state === 'dash') { this.again(); return; }
-    this.mend(0.65); if (this.gave < 2) this.gave++; if (this.lap >= 0) { this.lap = -1; } const s = W.core ? H.way.length - 700 : Math.max(FROM + 180, W.s - 900), R = W.back && !W.core ? H.back : H.way, a = R.at(s, V()) as V3, b = R.at(s + 200, V()) as V3; c.put(a.add(H.at).add(c.at), b.add(H.at).add(c.at), 120, true); if (W.core) this.state = 'way'; c.combat.say('Your ship pulled itself back to safety', 'What you have broken stays broken', 'bad', 4);
+    this.mend(0.65); this.gave = Math.min(4, this.gave + 1); this.hold = 3.5; if (this.lap >= 0) { this.lap = -1; } const s = W.core ? H.way.length - 700 : Math.max(FROM + 180, W.s - 900), R = W.back && !W.core ? H.back : H.way, a = R.at(s, V()) as V3, b = R.at(s + 200, V()) as V3; c.put(a.add(H.at).add(c.at), b.add(H.at).add(c.at), 120, true); if (W.core) this.state = 'way'; c.combat.say('Your ship pulled itself back to safety', 'What you have broken stays broken', 'bad', 4);
   }
   /** Going by a girder with paint to spare. */
   private brush() { const H = this.H!, W = this.where; if (W.core) return; const R = W.back ? H.back : H.way, a = Math.min(this.last, W.s), b = Math.max(this.last, W.s); if (b - a < 400 && b > a) for (const q of H.bars) if (q.on === R && q.s > a && q.s <= b && this.g.c.flight.speed > 230) this.g.shave(null, 22, 'Past a girder'); this.last = W.s; }

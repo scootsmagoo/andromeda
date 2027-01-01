@@ -14,7 +14,7 @@ import type { Shot } from '../../../render/ordnance';
 import type { WildCtx, Wonder } from '../kit';
 import { Beads, PER, Rocks } from './beads';
 import { Gauge } from './gauge';
-import { BED, CABLE_END, EYE, JET, TOWN_Y, bellPlaces, deepPlan, layerAt, rated, tiring, type DeepPlan } from './plan';
+import { BED, CABLE_END, EYE, HULL, JET, TOWN_Y, bellPlaces, deepPlan, layerAt, rated, tiring, type DeepPlan } from './plan';
 import { Site } from './site';
 import { Story } from './story';
 import { Voice } from './voice';
@@ -36,7 +36,7 @@ export class Deep implements Wonder {
     const body = c.world.planets.find((p) => p.def.id === c.spot.planet)!, w = c.world; this.plan = deepPlan(body.def, c.spot.seed); this.site = new Site(body); body.still = true;
     this.seat(); this.air = { r: body.view.betaR.clone(), m: body.view.betaM }; this.voice = new Voice(c.audio); this.braced = c.has('brace'); this.beads = new Beads(c.spot.seed, c.best('beads') ?? 0);
     this.sky = new DeepSky(w, body, this.plan, this.site.turn, (o) => { this.site.local(w.camPos, o); return this.site.alt(w.camPos); });
-    this.sky.light.uSun.value.copy(body.sunDir).applyQuaternion(this.site.inv); this.pockets = bellPlaces(c.spot.seed).map((p) => ({ at: V(...p.at), r: p.r * 1.7 }));
+    this.sky.light.uSun.value.copy(body.sunDir).applyQuaternion(this.site.inv); this.pockets = bellPlaces(c.spot.seed).map((p) => ({ at: V(...p.at), r: p.r * 1.8 + 420 }));
     this.weather = new Weather(this.plan, this.sky, body); this.weather.onThunder = (near, big) => { c.audio.rumble(big, near, near > 0.6 ? 'crack' : 'roar'); if (near > 0.75) c.shake(0.25 * near); };
     this.solid = new Floating(w, this.site.pos); this.light = new Floating(w, this.site.pos); this.solid.quaternion.copy(this.site.quat); this.light.quaternion.copy(this.site.quat); this.solid.visible = this.light.visible = false; w.scene.add(this.solid); w.fx.add(this.light);
     // A piece a frame: the giant is still a disc in the window when the last of it is done.
@@ -146,19 +146,19 @@ export class Deep implements Wonder {
   private press(dt: number) {
     const c = this.c, km = this.km, rate = this.rate, T = this.titan; this.rest = null; for (const p of this.pockets) if (p.at.distanceTo(this.me) < p.r) this.rest = 'bell';
     if (T.pos.distanceTo(this.me) < 5500 && T.gap(this.me) < (this.story.stage === 'search' ? 1300 : 3000)) this.rest = 'breath'; else if (this.pipe !== null && this.pipe < JET.tube) this.rest = 'jet';
-    const v = this.rest || this.story.riding ? -0.22 : tiring(km, rate), was = this.tired; this.tired = clamp(this.tired + v * dt, 0, 1); if (!c.flying && v > 0) this.tired = Math.min(this.tired, Math.max(was, 0.7));
+    const v = this.rest || this.story.riding ? -0.3 : tiring(km, rate), was = this.tired; this.tired = clamp(this.tired + v * dt, 0, 1); if (!c.flying && v > 0) this.tired = Math.min(this.tired, Math.max(was, 0.7));
     if (this.tired > 0 && v > 0) { this.creak -= dt * (0.5 + this.tired * 2); if (this.creak < 0) { this.creak = 1.6 + Math.random() * 1.6; c.audio.groan(this.tired); c.shake(0.06 + 0.2 * this.tired); } }
     if (v > 0 && was < 0.02 && this.told < 1) { this.told = 1; c.say('Deeper than the hull is good for', `It tires below ${rate} km. Go up, fill a cell with helium, or rest under a lantern bell.`, true); }
-    if (was < 0.6 && this.tired >= 0.6) { c.audio.alarm(); c.say('The hull is giving', 'Go up now, or get to a lantern bell.', true); } if (this.tired < 0.2) this.told = 0;
+    if (was < 0.6 && this.tired >= 0.6) { c.audio.alarm(); c.say('The hull is giving', 'Go up now, or get to a lantern bell.', true); } if (this.tired < 0.2 && v < 0) this.told = 0;
     // Past bearing: it hurts, and then the ship looks after itself.
     if (this.tired >= 1) { this.past += dt; if (Math.floor(this.past) > Math.floor(this.past - dt)) { c.hurt(7, b.copy(c.here).addScaledVector(this.site.up, 30)); c.audio.groan(1); } if (this.past > 9 || c.deals.fitout.hull < 0.25) this.blow(); } else this.past = Math.max(0, this.past - dt);
     if (km > this.deepest) this.deepest = km; else if (km < 10 && this.deepest > 30) { const old = c.best('deepest') ?? 0; if (this.deepest > old + 0.5) { c.setBest('deepest', this.deepest); c.say(`Deepest dive: ${this.deepest.toFixed(1)} km`, old ? `It was ${old.toFixed(1)} km.` : ''); } this.deepest = 0; }
     const on = this.alt < 6e3, note = this.rest === 'bell' ? 'Resting under a bell' : this.rest === 'breath' ? 'Held up by its breath' : v > 0 ? `Hull tiring, good to ${rate} km` : `Hull good to ${rate} km`; this.gauge.set(on && !c.talk.isOpen, km, rate, this.tired, this.layer.name, note, this.beads.cells);
   }
-  /** Lets all the helium go at once, which sends the ship up like a cork. Nobody is lost, and it costs a cell. */
+  /** Lets its helium go, which sends the ship up like a cork. Nobody is lost, and the town lends a cell, so that the next dive goes deeper than the last. */
   private blow() {
-    this.past = 0; this.tired = 0; this.beads.held = Math.max(0, Math.floor(this.beads.held) - PER); this.keep(); this.voice.blow(); this.story.drop(); const at = this.alt < -36e3 ? V(CABLE_END[0] + 2500, -26e3, CABLE_END[2]) : V(1800, TOWN_Y + 500, 1800);
-    this.c.put(this.world(at), this.world(V(0, at.y, 0)), 120, true); if (this.c.combat.shield < 40) this.c.combat.shield = 40; this.c.say('The ship blew its helium and floated up', 'That cost one hull cell. Fill it again and have another go.');
+    this.past = 0; this.tired = 0; this.beads.held = Math.min(HULL.cells * PER, (Math.floor(this.beads.held / PER) + 1) * PER) + this.beads.spare; this.keep(); this.voice.blow(); this.story.drop(); const at = this.alt < -36e3 ? V(CABLE_END[0] + 2500, -26e3, CABLE_END[2]) : V(1800, TOWN_Y + 500, 1800);
+    this.c.put(this.world(at), this.world(V(0, at.y, 0)), 120, true); if (this.c.combat.shield < 40) this.c.combat.shield = 40; this.c.say('The ship blew its helium and floated up', `${this.plan.town} has filled one of your cells. The hull is now good to ${this.rate} km.`);
   }
   keep() { this.c.setBest('beads', this.beads.held); }
   private sound() {

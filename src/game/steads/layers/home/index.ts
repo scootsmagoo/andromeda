@@ -20,6 +20,7 @@ import { seas } from '../seaways/sealife';
 import { Album } from './album';
 import { HomePlace, curios } from './house';
 import { Player } from './music';
+import { AT_HEAD } from '../../../../ui/atlas';
 import { letterbox, shop, thisWorld, type Pastime } from './page';
 import { Kite, Stones, shore } from './play';
 import { Sit } from './sit';
@@ -36,7 +37,7 @@ export interface Plot { dir: V3; h: number; turn: number }
 /** Somewhere to live, and a reason to stay in: one house by every place people live, what one does in it of an evening, and who comes round. */
 export class HomeLayer implements Layer {
   place: HomePlace | null = null; private old: HomePlace | null = null; nearest: Stead | null = null; readonly album: Album; readonly ties: Ties; readonly key: string; private wait = 0; private kept: HomeBag | null = null; private plots = new Map<string, Plot | null>(); private player: Player; private sky: Sky | null = null; private starry: Sit | null = null; private mat: THREE.Material | null = null; private gone = false; private snap: { t: number; what: string; art: boolean } | null = null; private bell = -1; private told = 0;
-  constructor(readonly body: PlanetBody, readonly c: Ctx) { this.key = worldKey(c, body); this.album = new Album(c, () => this.bag, () => this.place?.furnish()); this.ties = new Ties(this, body, c); this.player = new Player(c, this.culture); pages.set(body, this); }
+  constructor(readonly body: PlanetBody, readonly c: Ctx) { this.key = worldKey(c, body); this.album = new Album(c, () => this.bag, () => this.place?.furnish()); this.ties = new Ties(this, body, c); this.player = new Player(c, this.culture); pages.set(body, this); AT_HEAD.add(this.head); }
   get culture() { return cultureOf(this.body.def); }
   get bag(): HomeBag { const b = this.c.bag<HomeBag>('home', freshBag); if (b !== this.kept) { mendBag(b); this.kept = b; } return b; }
   /** Looked at, it is there; written down, only once there is something in it. */ get life(): Life { return (this.bag.w[this.key] ??= freshLife()); }
@@ -172,7 +173,9 @@ export class HomeLayer implements Layer {
   get indoors() { return !!this.place?.indoors; } get amid() { return !!this.place && this.place.far < 20; }
   sights(f: V3) { const H = this.place; if (!H?.mine1 || H.far < 26 || H.far > 900) return []; const d = H.far; void f; return [{ key: `home${H.stead.id}`, pos: H.spot(0, 7 + d * 0.014, 0), label: 'Home', sub: `${Math.round(d / 10) * 10} m`, css: '#f2c485', edge: true }]; }
   prompts(): [string, string][] { const H = this.place; if (H?.holding) return [['Backspace', H.holding.was ? 'Send it back for half' : 'Send it back']]; return H?.mine1 && H.far < 24 ? [[';', 'This world']] : []; }
-  dispose() { this.gone = true; this.player.stop(); this.sky?.shut(); this.ties.dispose(); this.old?.dispose(); this.old = null; this.take(null); this.mat?.dispose(); if (pages.get(this.body) === this) pages.delete(this.body); }
+  /** The button on the page of places, while one is about on this world. */
+  private head = () => this.c.feet && !this.c.room && this.c.walker?.on.body === this.body ? { label: 'This world', title: 'Your home, friends and standing here', go: () => this.open() } : null;
+  dispose() { this.gone = true; AT_HEAD.delete(this.head); this.player.stop(); this.sky?.shut(); this.ties.dispose(); this.old?.dispose(); this.old = null; this.take(null); this.mat?.dispose(); if (pages.get(this.body) === this) pages.delete(this.body); }
 }
 const cropsFor = (b: PlanetBody) => cropsOf(b.def.seed);
 /** Whichever page there is for a world, for the list of places. */

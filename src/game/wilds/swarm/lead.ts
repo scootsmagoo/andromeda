@@ -35,3 +35,10 @@ export class Watch {
 }
 /** Nearest a point comes to a straight line between two others. */
 export function off(p: V3, a: V3, b: V3) { d.copy(b).sub(a); const l = d.lengthSq(), t = l > 1e-9 ? Math.min(1, Math.max(0, e.copy(p).sub(a).dot(d) / l)) : 0; return e.copy(a).addScaledVector(d, t).distanceTo(p); }
+/** Whom to go through, and in what order: the one in the sights or the nearest to straight ahead, and then always the next nearest. */
+export function order<T extends { pos: V3; hull: number }>(from: V3, ahead: V3, all: readonly T[], first: T | null, reach: number, most: number): T[] {
+  const left = all.filter((f) => f.hull > 0 && f.pos.distanceTo(from) < reach), out: T[] = []; if (!left.length) return out; let best = first && left.includes(first) ? first : null; if (!best) { let k = -9; for (const f of left) { const l = f.pos.distanceTo(from), q = d.copy(f.pos).sub(from).dot(ahead) / Math.max(l, 1) - l / reach; if (q > k) { k = q; best = f; } } }
+  while (best && out.length < most) { const at: T = best; out.push(at); left.splice(left.indexOf(at), 1); best = null; let m = reach; for (const f of left) { const l = f.pos.distanceTo(at.pos); if (l < m) { m = l; best = f; } } } return out;
+}
+/** So many metres along a line of points, whose distances along it are `way`. */
+export function reached(P: readonly V3[], way: readonly number[], m: number, out: V3): V3 { for (let i = 1; i < P.length; i++) if (m <= way[i]! || i === P.length - 1) return out.lerpVectors(P[i - 1]!, P[i]!, Math.min(1, Math.max(0, (m - way[i - 1]!) / Math.max(1e-6, way[i]! - way[i - 1]!)))); return out.copy(P[0]!); }

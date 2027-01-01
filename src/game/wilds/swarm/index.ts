@@ -31,7 +31,7 @@ class Swarm implements Wonder {
   // The town, the map.
   private light = V(); private peepT = 0; private hid = 0; private heat = 0; private road = 0; private racing = false; private raceT = 0;
   // Fighting.
-  shield = 1; private cool = 0; private spear: { t: number; to: V3; foe: { pos: V3; hull: number; id: string } | null; from: V3 } | null = null; private wave = 0; private waveT = 0; private falls = 0; private bite = 0; private told = new Set<string>(); private through = false;
+  shield = 1; private cool = 0; private spear: { t: number; to: V3; foe: { pos: V3; hull: number; id: string } | null; from: V3 } | null = null; private wave = 0; private waveT = 0; private falls = 0; private bite = 0; private gape = 0; private told = new Set<string>(); private through = false;
   private greeted = false; private pick = 0; private marks: { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[] = []; private marked = { key: 'swarm-1', pos: V(), label: '', sub: '', css: GOLD, edge: true };
   constructor(readonly c: WildCtx) {
     this.m = new Murmur(c.world, c.at, c.spot.seed, () => c.group); this.voice = new Voice(c.audio); this.sparks = new Sparks(c.world, c.world.tier === 'least' ? 360 : 640); this.ribbon = new Ribbons(c.world, 1, 150); this.raid = new Raid(c, this.m, this.sparks, this.voice);
@@ -54,18 +54,20 @@ class Swarm implements Wonder {
     a.set(Math.sin(c.time * 0.031) * 3200, Math.sin(c.time * 0.047) * 1500, Math.cos(c.time * 0.027) * 3200).add(c.at); if (c.within && this.warm > 0.1 && !m.shape) a.lerp(c.here, 0.35); if (m.shape && !this.fighting) a.copy(m.at).addScaledVector(b.copy(m.at).sub(c.here).normalize(), 4200); m.mid.lerp(a, damp(0.35, dt));
     // Nothing begins until they are here to see it.
     const idle = !c.within && this.step === 0 && this.stage !== 'meet' && this.stage !== 'after'; if (!idle) switch (this.stage) { case 'meet': this.meet(); break; case 'hand': this.hand(dt); break; case 'bird': this.bird(dt); break; case 'echo': this.echo(dt); break; case 'tag': this.tag(dt, 3); break; case 'city': this.city(dt); break; case 'raid': this.fight(dt); break; case 'leave': this.leave(); break; case 'map': this.map(dt); break; case 'dragon': this.dragon(dt); break; case 'face': this.face(dt); break; case 'door': this.door(dt); break; default: this.after(dt); }
-    if (this.fighting) this.arms(dt);
+    if (this.fighting) this.arms(dt); else if (m.shape && m.shape !== 'line' && !this.film && c.flying) this.upright(dt);
     // Among them.
     const near = Math.exp(-((Math.max(0, c.here.distanceTo(m.shape ? m.at : m.mid) - 5000) / 7000) ** 2)), v = f.vel.length(); this.deep += (near - this.deep) * damp(1, dt); this.rush += (near * smoothstep(200, 1600, v) - this.rush) * damp(1.4, dt); m.heed(c.here, f.vel, clamp((0.25 + 0.6 * this.warm) * smoothstep(60, 400, v) * (this.stage === 'dragon' ? 0 : 1), 0, 0.9), this.fighting || this.film ? 0 : this.deep * smoothstep(0, 1, this.t + this.warm * 9)); this.voice.bedding(this.deep, this.rush, this.warm);
     if (this.film) { this.film.t += dt; const i = c.input, over = this.film.t > this.film.len, cut = this.film.t > 0.7 && i.pressed('Escape', 'Enter', 'Mouse0', 'Space'); if (over || cut) { const s = this.film.skip; this.film = null; s?.(); } }
-    m.flock.u.uGlee.value *= Math.exp(-dt * 0.4); m.update(dt, c.time, c.world.nearest.sunDir); this.sparks.flush(); if (this.stage !== 'map' && !this.racing) this.ribbon.clear(0); this.ribbon.flush(c.cam, (_l, p, o) => o.set(2.2 * (1 - p), 1.4 * (1 - p), 0.5 * (1 - p), 34 * (1 - p * 0.6)));
+    m.flock.u.uGlee.value *= Math.exp(-dt * 0.4); m.update(dt, c.time, c.world.nearest.sunDir); this.sparks.flush(); if ((this.stage !== 'map' && !this.racing) || this.film) this.ribbon.clear(0); this.ribbon.flush(c.cam, (_l, p, o) => o.set(2.2 * (1 - p), 1.4 * (1 - p), 0.5 * (1 - p), 34 * (1 - p * 0.6)));
   }
   away() { /* It waits. */ }
   /** Puts what it is about to be out in front of the ship, looking back at it. Units: `dist` metres off, and so many metres up. */
   private pose(id: ShapeId, how: Shown, dist: number, high = 0) {
-    const c = this.c, m = this.m; if (!m.be(id, how)) return false; m.mood = calmMood(); a.copy(this.heading).setY(this.heading.y * 0.35); if (a.lengthSq() < 0.01) a.set(0, 0, -1); a.normalize(); b.copy(c.at).sub(c.here); const far = b.length(); if (far > 14e3) { b.normalize(); a.lerp(b, smoothstep(14e3, 26e3, far)).normalize(); } if (far > 40e3) dist = far - 9000;
+    const c = this.c, m = this.m; if (!m.be(id, how)) return false; m.mood = calmMood(); a.copy(this.heading).setY(this.heading.y * 0.7); if (a.lengthSq() < 0.01) a.set(0, 0, -1); a.normalize(); b.copy(c.at).sub(c.here); const far = b.length(); if (far > 14e3) { b.normalize(); a.lerp(b, smoothstep(14e3, 26e3, far)).normalize(); } if (far > 40e3) dist = far - 9000;
     m.at.copy(c.here).addScaledVector(a, dist).addScaledVector(UP, high); this.turnTo(c.here, 1); this.voice.gather(1); return true;
   }
+  /** Pictures have a right way up: the ship is rolled level to them, so gently that it may be fought. */
+  private upright(dt: number) { const q = this.c.flight.quat; a.set(0, 0, -1).applyQuaternion(q); if (Math.abs(a.y) > 0.9) return; b.copy(UP).addScaledVector(a, -a.y).normalize(); c0.set(0, 1, 0).applyQuaternion(q); const an = Math.atan2(d0.crossVectors(c0, b).dot(a), c0.dot(b)); q.premultiply(q0.setFromAxisAngle(a, clamp(an * 1.6, -0.7, 0.7) * dt)).normalize(); }
   private turnTo(p: V3, k: number) { const m = this.m; a.copy(p).sub(m.at).setY(0); if (a.lengthSq() < 1) return; q0.setFromUnitVectors(Z, a.normalize()); m.quat.slerp(q0, k); }
   /** Along a way of flying, forward and up. */
   private along(dir: V3, up: V3, out: THREE.Quaternion) { m4.lookAt(dir, O, up); return out.setFromRotationMatrix(m4); }
@@ -83,11 +85,11 @@ class Swarm implements Wonder {
     const c = this.c, m = this.m, M = m.mood; if (this.step === 0) { if (this.pose('hand', { unit: 1000, secs: 4 }, 13500, -4200)) { this.step = 1; this.t = 0; } return; }
     if (this.step === 1) { M.wave = smoothstep(2, 3.5, this.t) * (1 - smoothstep(7.5, 9, this.t)); M.curl += ((this.t > 9 ? 0.16 : 0.03) - M.curl) * damp(2, dt); this.turnTo(c.here, damp(0.7, dt)); m.place(PALM, this.light, 'wrist'); if (m.form > 0.7) this.beacon(this.light, 900); if (c.here.distanceTo(this.light) < 1350 && m.form > 0.6) this.touch(); return; }
     // Held, and let go of.
-    const k = this.t; M.wave = 0; M.curl += ((k < 5.6 ? 0.74 : 0.02) - M.curl) * damp(k < 5.6 ? 1.1 : 2, dt); if (k > 7.4) { if (this.stage === 'hand') this.go('bird'); }
+    const k = this.t; M.wave = 0; M.curl += ((k < 5.6 ? 0.46 : 0.02) - M.curl) * damp(k < 5.6 ? 1.1 : 2, dt); if (k > 7.4) { if (this.stage === 'hand') this.go('bird'); }
   }
   private touch() {
     const c = this.c, m = this.m; this.step = 2; this.t = 0; this.voice.yes(0); this.later(0.7, () => this.voice.tune(0, 8, 1, 0.5)); this.pop(c.here, 50); c.shake(0.3); const hold = m.place([0, 4.2, 1.9], V(), 'wrist'); this.aim0.copy(hold); this.ease = 5.8;
-    const s = V(1, 0, 0).applyQuaternion(m.quat), f = Z.clone().applyQuaternion(m.quat), at = m.at.clone(); this.shoot(6.6, (t, pos, look) => { const k = smoothstep(0, 6.6, t); pos.copy(at).addScaledVector(f, 11500 - 1800 * k).addScaledVector(s, 7600 - 9500 * k).addScaledVector(UP, 7400 - 1500 * k); look.copy(at).addScaledVector(UP, 4300); return 56; }); c.say('Hello', 'It has you in its hand, and it is being very careful.');
+    const s = V(1, 0, 0).applyQuaternion(m.quat), f = Z.clone().applyQuaternion(m.quat), at = m.at.clone(); this.shoot(6.6, (t, pos, look) => { const k = smoothstep(0, 6.6, t); pos.copy(at).addScaledVector(f, 9800 - 2600 * k).addScaledVector(s, 5600 - 7000 * k).addScaledVector(UP, 9800 - 1500 * k); look.copy(at).addScaledVector(UP, 4300); return 56; }); c.say('Hello', 'It has you in its hand, and it is being very careful.');
   }
   /** Where something else is flying the ship to, and for how many seconds more. */ private aim0 = V(); private ease = 0;
 
@@ -113,7 +115,7 @@ class Swarm implements Wonder {
     const k = this.t; this.spin += dt * 0.35; for (let i = 0; i < m.line.length; i++) m.line[i]!.copy(this.seen[i]!).applyAxisAngle(UP, Math.sin(this.spin) * 0.5).multiplyScalar(1 + 0.03 * Math.sin(c.time * 2 + i * 0.4)).add(m.at); if (k > 9.5) this.go('tag');
   }
   private seen = Array.from({ length: 24 }, () => V()); private spin = 0;
-  private copy() { const c = this.c, m = this.m; this.watch!.fit(24, 9000, this.seen); this.watch = null; this.spin = 0; this.seen.forEach((p, i) => m.line[i]!.copy(p).add(c.here)); this.pose('line', { unit: 1000, secs: 5, stiff: 3 }, 13000, 500); m.quat.identity(); this.voice.yes(2); this.later(1.2, () => this.voice.laugh()); this.later(1.4, () => c.say('That was you', 'It has drawn just what you did, ten kilometres wide.')); }
+  private copy() { const c = this.c, m = this.m; this.watch!.fit(24, 9000, this.seen); this.watch = null; this.spin = 0; this.seen.forEach((p, i) => m.line[i]!.copy(p).add(c.here)); this.pose('line', { unit: 1000, secs: 5, stiff: 3 }, 13000, 500); m.quat.identity(); const at = m.at.clone(), f = at.clone().sub(c.here).normalize(), sd = b.crossVectors(f, UP).normalize().clone(); this.aim0.copy(c.here).addScaledVector(f, 2500); this.ease = 9; this.rate = 300; this.shoot(8.8, (t, pos, look) => { const k = smoothstep(0, 8.8, t); pos.copy(at).addScaledVector(f, -12800 + 1200 * k).addScaledVector(sd, lerp(-3200, 2800, k)).addScaledVector(UP, lerp(2200, 3600, k)); look.copy(at); return 56; }); this.voice.yes(2); this.later(1.2, () => this.voice.laugh()); this.later(1.4, () => c.say('That was you', 'It has drawn just what you did, ten kilometres wide.')); }
 
   // ------------------------------------------------------------ tag
 
@@ -162,7 +164,7 @@ class Swarm implements Wonder {
   /** Whoever is nearest to straight ahead, and near enough. */
   private aimed() { const c = this.c; a.set(0, 0, -1).applyQuaternion(c.flight.quat); let best: (typeof this.raid.list)[number] | null = null, k = 0.72; for (const l of [this.raid.list, c.foes]) for (const o of l) { if (o.hull <= 0) continue; b.copy(o.pos).sub(c.here); const d = b.length(); if (d > 9000 || d < 1) continue; const q = b.dot(a) / d - d / 60000; if (q > k) { k = q; best = o; } } return best; }
   private hurl() {
-    const o = this.aimed(), c = this.c, m = this.m; if (!o || this.cool > 0) return; const dragon = this.stage === 'dragon'; this.cool = dragon ? 3.2 : 5.5; this.voice.spear(); if (dragon) { this.voice.roar(0.7); this.jaw = 1.3; const from = c.here.clone().addScaledVector(this.heading, 900), d = from.distanceTo(o.pos), secs = d / 5200; for (let i = 0; i < 90; i++) { const t = Math.random() * 0.8; this.later(t, () => { a.copy(c.here).addScaledVector(this.heading, 1000); b.copy(o.pos).sub(a).normalize().multiplyScalar(5200).add(d0.randomDirection().multiplyScalar(330)); this.sparks.fly(i % 9 ? Spark.Glow : Spark.Puff, a, b, secs * 1.05, 26, 120, 2.2, 1.1, 0.25); }); } this.later(secs + 0.25, () => this.land(o.id, o.pos, 330)); return; }
+    const o = this.aimed(), c = this.c, m = this.m; if (!o || this.cool > 0) return; const dragon = this.stage === 'dragon'; this.cool = dragon ? 3.2 : 5.5; this.voice.spear(); if (dragon) { this.voice.roar(0.7); this.jaw = 1.3; const from = c.here.clone().addScaledVector(this.heading, 900), d = from.distanceTo(o.pos), secs = d / 5200; for (let i = 0; i < 130; i++) { const t = Math.random() * 0.9; this.later(t, () => { a.copy(c.here).addScaledVector(this.heading, 1000); b.copy(o.pos).sub(a).normalize().multiplyScalar(5200).add(d0.randomDirection().multiplyScalar(330)); this.sparks.fly(i % 9 ? Spark.Glow : Spark.Puff, a, b, secs * 1.05, 110, 420, 2.4, 1.0, 0.2); }); } this.later(secs + 0.25, () => this.land(o.id, o.pos, 330)); return; }
     this.spear = { t: 0, to: o.pos.clone(), foe: o, from: c.here.clone() }; m.be('line', { unit: 230, share: 0.42, secs: 0.45, stiff: 14, top: 16000, loose: 0.01 }); m.quat.identity(); if (this.once('hurl')) this.later(1.6, () => c.shout(GIRL, LINES.thrown));
   }
   private jaw = 0;
@@ -172,15 +174,15 @@ class Swarm implements Wonder {
     m.line.forEach((p, i) => { const f = i / 23, q = k - (1 - f) * long; p.copy(c.here).addScaledVector(a, clamp(q, -0.02, 1.2) * l + 180 + (k === 0 ? f * 420 : 0)).addScaledVector(side, Math.sin(f * 9 + s.t * 16) * 60 * (1 - f)).addScaledVector(UP, 60 * Math.sin(Math.max(0, q) * 3.14) + Math.cos(f * 9 + s.t * 16) * 60 * (1 - f)); }); if (was < 0.35 + go && s.t >= 0.35 + go) this.land(s.foe?.id ?? '', s.to, 430);
     if (s.t > 1.55) { this.spear = null; if (this.stage === 'raid') { m.be('wings', { unit: 300, share: 0.42, secs: 1.5, stiff: 9, top: 7000, loose: 0.03 }); m.mood = calmMood(); } }
   }
-  private killed(w: 'harvester' | 'magnet', left: number) { const c = this.c; this.voice.yes(left); this.m.flock.u.uGlee.value = 1; if (w === 'harvester') c.pay(100, 'A harvester, for the salvage'); else { c.shout(BOSS, LINES.magnet[3 - left] ?? LINES.magnet[3]); if (!left) { this.through = true; this.voice.roar(); c.say('Its magnets are gone', 'Fly the dragon in at its mouth and out at the other end.'); } } }
+  private killed(w: 'harvester' | 'magnet', left: number) { const c = this.c; this.voice.yes(left); this.m.flock.u.uGlee.value = 1; if (w === 'harvester') c.pay(100, 'A harvester, for the salvage'); else { c.shout(BOSS, LINES.magnet[3 - left] ?? LINES.magnet[3]); if (!left) { this.through = true; this.gape = 0; this.voice.roar(); c.say('Its magnets are gone', 'Fly the dragon in at its mouth and out at the other end.'); } } }
 
   // ------------------------------------------------------------ who went away
 
   private leave() {
-    const c = this.c, m = this.m, M = m.mood; if (this.step === 0) { if (this.t > 2.4 && this.pose('people', { unit: 1000, secs: 3.6, stiff: 5, loose: 0.02 }, 15000, -3000)) { this.step = 1; this.t = 0; c.say('It has something to show you', 'Watch.'); } return; }
+    const c = this.c, m = this.m, M = m.mood; if (this.step === 0) { if (this.t > 2.4 && this.pose('people', { unit: 1000, secs: 3.6, stiff: 5, loose: 0.015, fat: 1.2, soft: 0.2 }, 15000, -3000)) { this.step = 1; this.t = 0; c.say('It has something to show you', 'Watch.'); } return; }
     if (this.step === 1) { if (this.t < 3.6) return; this.step = 2; this.t = 0; const at = m.at.clone(), f = Z.clone().applyQuaternion(m.quat), s = V(1, 0, 0).applyQuaternion(m.quat); this.shoot(18.5, (t, pos, look) => { const k = smoothstep(0, 9, t), u = smoothstep(10.5, 17, t); pos.copy(at).addScaledVector(f, lerp(8600, 13800, k)).addScaledVector(s, lerp(-2600, 2600, smoothstep(0, 16, t))).addScaledVector(UP, lerp(3300, 2300, k)); look.copy(at).addScaledVector(s, lerp(-500, 1700, k)).addScaledVector(UP, lerp(3500, 6200, u)); return 56; }, () => { this.t = Math.max(this.t, 18.5); }); this.later(0.5, () => this.voice.tune(0, 16, 0.9, 0.56)); return; }
     // In each other's arms; and then one of them has to go.
-    const t = this.t; M.hug = smoothstep(0, 3.2, t) * (1 - smoothstep(5.2, 7.4, t)); M.gone = smoothstep(8, 9.2, t); M.lift = Math.max(0, t - 10) ** 2 * 0.24; M.wave = smoothstep(9.4, 10.6, t); M.gy = 0.9 * smoothstep(10, 14, t); if (t > 10 && this.once('lift')) { this.voice.burst(0.5); c.shake(0.2); } if (t > 18.4) { this.voice.tune(24, 3, 0.6, 0.7); this.go('map'); }
+    const t = this.t; M.hug = smoothstep(0, 3.2, t) * (1 - smoothstep(5.2, 7.4, t)); M.gone = clamp((t - 7) / 2.9, 0, 1); M.lift = Math.max(0, t - 10) ** 2 * 0.24; M.wave = smoothstep(9.4, 10.6, t); M.gy = 0.9 * smoothstep(10, 14, t); if (t > 10 && this.once('lift')) { this.voice.burst(0.5); c.shake(0.2); } if (t > 18.4) { this.voice.tune(24, 3, 0.6, 0.7); this.go('map'); }
   }
   private map(dt: number) {
     const c = this.c, m = this.m, M = m.mood, race = this.stage === 'after'; if (this.step === 0) { if (this.pose('map', { unit: 1150, secs: 3.6, stiff: 5, loose: 0.02 }, 15000, 400)) { this.step = 1; this.t = 0; this.road = -1; this.raceT = 0; if (!race) c.say('A road is missing from this map', 'Fly from star to star and draw it, from the little ship to the house.'); } return; }
@@ -202,7 +204,7 @@ class Swarm implements Wonder {
     if (this.step === 1) { if (this.t > 5.6) this.wake(); return; }
     // One flies as the head of it.
     m.at.copy(c.here).addScaledVector(c.flight.vel, dt); this.beat += dt * lerp(0.42, 0.8, c.flight.boost); m.mood.beat = this.beat; this.jaw = Math.max(0, this.jaw - dt); m.mood.jaw += ((this.jaw > 0 ? 1 : 0) - m.mood.jaw) * damp(9, dt); this.wing(dt); this.bite = Math.max(0, this.bite - dt);
-    if (this.stage !== 'dragon') return; if (this.step === 2) { for (const g of [...R.magnets]) if (g.pos.distanceTo(c.here) < 520 && this.bite <= 0) { this.bite = 1.3; this.jaw = 0.5; this.voice.roar(0.6); this.land(g.id, g.pos, 460); c.shake(0.8); } if (this.through && this.film === null) { const mouth = R.mouth.clone(); this.beacon(mouth, 520, 1.4); if (mouth.distanceTo(c.here) < 1100) this.plunge(); } return; }
+    if (this.stage !== 'dragon') return; if (this.step === 2) { for (const g of [...R.magnets]) if (g.pos.distanceTo(c.here) < 520 && this.bite <= 0) { this.bite = 1.3; this.jaw = 0.5; this.voice.roar(0.6); this.land(g.id, g.pos, 460); c.shake(0.8); } if (this.through && this.film === null) { const mouth = R.mouth.clone(); this.beacon(mouth, 520, 1.4); this.gape += dt; if (this.gape > 2.5 && mouth.distanceTo(c.here) < 1100 && a.copy(c.here).sub(mouth).dot(R.axis(b)) < 250) this.plunge(); } return; }
     if (this.step === 4 && this.t > 13) { m.rest(3); this.voice.burst(0.6); R.clear(); this.go('face'); }
   }
   private wake() {
@@ -218,21 +220,21 @@ class Swarm implements Wonder {
   // ------------------------------------------------------------ the last picture
 
   private face(dt: number) {
-    const m = this.m, M = m.mood; if (this.step === 0) { if (this.t > 2.6 && this.pose('face', { unit: 1000, secs: 3.6, stiff: 3.5, loose: 0.03 }, 16500, -5200)) { this.step = 1; this.t = 0; M.eyes = 0; } return; } const t = this.t; if (this.step === 1) { M.eyes = 0; if (t < 4.6) return; this.step = 2; this.t = 0; const at = m.at.clone(), f = Z.clone().applyQuaternion(m.quat), s = V(1, 0, 0).applyQuaternion(m.quat); this.shoot(13.5, (q, pos, look) => { const k = smoothstep(0, 13, q); pos.copy(at).addScaledVector(f, lerp(17500, 12800, k)).addScaledVector(s, lerp(2600, -700, k)).addScaledVector(UP, lerp(4200, 5600, k)); look.copy(at).addScaledVector(UP, 5200); return 52; }, () => { this.t = Math.max(this.t, 13.4); }); this.later(1, () => this.voice.tune(0, 8, 0.8, 0.62)); return; }
+    const m = this.m, M = m.mood; if (this.step === 0) { if (this.t > 2.6 && this.pose('face', { unit: 1000, secs: 3.6, stiff: 3.5, loose: 0.015, fat: 1.35, soft: 0.34 }, 16500, -5200)) { this.step = 1; this.t = 0; M.eyes = 0; } return; } const t = this.t; if (this.step === 1) { M.eyes = 0; if (t < 4.6) return; this.step = 2; this.t = 0; const at = m.at.clone(), f = Z.clone().applyQuaternion(m.quat), s = V(1, 0, 0).applyQuaternion(m.quat); this.shoot(13.5, (q, pos, look) => { const k = smoothstep(0, 13, q); pos.copy(at).addScaledVector(f, lerp(16000, 11800, k)).addScaledVector(s, lerp(2600, -700, k)).addScaledVector(UP, lerp(4200, 5600, k)); look.copy(at).addScaledVector(UP, 5200); return 52; }, () => { this.t = Math.max(this.t, 13.4); }); this.later(1, () => this.voice.tune(0, 8, 0.8, 0.62)); return; }
     // She wakes, looks for somebody, one side and the other; and sees who it is that has come.
     M.eyes = 1.0 * smoothstep(0.8, 2.6, t); M.gx = -0.8 * smoothstep(2.6, 3.6, t) + 1.6 * smoothstep(4.6, 6, t) - 0.8 * smoothstep(7.2, 8.2, t); M.gy = 0.25 * smoothstep(2.6, 4, t) - 0.25 * smoothstep(7, 8, t); M.smile = 0.95 * smoothstep(9, 11.5, t); M.eyes += 0.2 * smoothstep(8, 8.6, t) * (1 - smoothstep(9.5, 11, t)); if (t > 8.4 && t < 12.6 && Math.random() < dt * 30) { m.place([-1.6, 5.3, 2.75], a, 'head'); this.sparks.fly(Spark.Glow, a, b.set(0, -420, 0), 4, 70, 40, 1.8, 1.7, 1.4); }
     if (t > 8.3 && this.once('sees')) this.voice.yes(3); if (t > 13.4) this.go('door');
   }
   private door(dt: number) {
-    const c = this.c, m = this.m, M = m.mood; if (this.step === 0) { if (this.pose('door', { unit: 1000, secs: 4, stiff: 4, loose: 0.02 }, 15000, -3600)) { this.step = 1; this.t = 0; this.through = false; } return; }
+    const c = this.c, m = this.m, M = m.mood; if (this.step === 0) { if (this.pose('door', { unit: 1000, secs: 4, stiff: 4, loose: 0.02, fat: 1.25, soft: 0.16 }, 15000, -3600)) { this.step = 1; this.t = 0; this.through = false; } return; }
     if (this.step === 1) {
       const p = m.place([0, DOOR.h * 0.5, 0], this.light), d = p.distanceTo(c.here); if (this.t > 3.5 && (d < 11500 || this.t > 14)) { if (this.once('ajar')) { this.voice.tune(8, 8, 0.9, 0.5); this.later(0.4, () => c.say('Somebody has left a light on', 'Go in.')); } M.open = Math.min(1, M.open + dt / 3.4); M.arms = smoothstep(0.75, 1, M.open) * smoothstep(9500, 5000, d); } if (M.open > 0.5) this.beacon(p, 1500, 0.35); m.inside(c.here, a); if (M.open > 0.6 && ((Math.abs(a.x) < DOOR.w + 0.5 && a.y > -1 && a.y < DOOR.h + 0.8 && Math.abs(a.z) < 1.1) || d < 1300)) this.enter(); return; }
     // Seen from the garden: it is only two people and a hug, and it has taken nine hundred years.
-    const t = this.t; if (this.step === 2) { m.flock.u.uPale.value = 0.5 * Math.exp(-t * 0.6); if (m.shape !== 'people') { if (t > 0.5) { m.be('people', { unit: 1250, secs: 2.6, stiff: 4, loose: 0.03 }); m.mood = calmMood(); m.mood.lift = 0; } return; } m.mood.hug = smoothstep(2.2, 6.6, t); m.mood.gy = -0.2; if (t > 6 && this.once('home')) { this.pop(m.place([-0.4, 3.4, 0], a), 90, 2); c.finish(); } if (t > 16) this.done(); }
+    const t = this.t; if (this.step === 2) { m.flock.u.uPale.value = 0.5 * Math.exp(-t * 0.6); if (m.shape !== 'people') { if (t > 0.5) { m.be('people', { unit: 1250, secs: 2.6, stiff: 4, loose: 0.015, fat: 1.2, soft: 0.2 }); m.mood = calmMood(); m.mood.lift = 0; } return; } m.mood.hug = smoothstep(2.2, 6.6, t); m.mood.gy = -0.2; if (t > 6 && this.once('home')) { this.pop(m.place([-0.4, 3.4, 0], a), 90, 2); } if (t > 13.5 && this.once('given')) c.finish(); if (t > 17.5) this.done(); }
   }
   private enter() {
-    const c = this.c, m = this.m; this.step = 2; this.t = 0; this.voice.burst(0.8); this.voice.whole(1); this.pop(c.here, 90, 1.4); c.shake(0.4); const at = m.at.clone(), f = Z.clone().applyQuaternion(m.quat), s = V(1, 0, 0).applyQuaternion(m.quat); this.aim0.copy(at).addScaledVector(f, 7600).addScaledVector(s, 3500).addScaledVector(UP, 3000); this.ease = 16; this.rate = 420;
-    this.shoot(17, (t, pos, look) => { const k = smoothstep(0, 16, t); pos.copy(at).addScaledVector(f, lerp(7000, 12600, k)).addScaledVector(s, lerp(-2600, 1500, k)).addScaledVector(UP, lerp(3300, 4600, k)); look.copy(at).addScaledVector(UP, lerp(3600, 3300, k)).addScaledVector(s, -300); return 54; }, () => { if (this.step === 2 && this.stage === 'door') { c.finish(); this.done(); } });
+    const c = this.c, m = this.m; this.step = 2; this.t = 0; this.voice.burst(0.8); this.voice.whole(1); this.pop(c.here, 90, 1.4); c.shake(0.4); const at = m.at.clone(), f = Z.clone().applyQuaternion(m.quat), s = V(1, 0, 0).applyQuaternion(m.quat); this.aim0.copy(at).addScaledVector(f, 7600).addScaledVector(s, 3500).addScaledVector(UP, 3000); this.ease = 18; this.rate = 420;
+    this.shoot(18.5, (t, pos, look) => { const k = smoothstep(0, 16, t); pos.copy(at).addScaledVector(f, lerp(7000, 11800, k)).addScaledVector(s, lerp(-2600, 1500, k)).addScaledVector(UP, lerp(3300, 4600, k)); look.copy(at).addScaledVector(UP, lerp(3600, 3300, k)).addScaledVector(s, -300); return 54; }, () => { if (this.step === 2 && this.stage === 'door') { c.finish(); this.done(); } });
   }
   private done() { const c = this.c; if (this.stage !== 'door') return; this.film = null; this.ease = 0; c.done('door'); this.m.flock.u.uPale.value = 0; this.voice.burst(); this.m.rest(2.4); this.m.flock.u.uGlee.value = 1.6; c.pay(2500, 'For bringing somebody home'); this.stage = 'after'; this.step = 0; this.t = 0; this.greeted = false; this.pick = 0; }
 
@@ -245,7 +247,7 @@ class Swarm implements Wonder {
   }
   private ask(i: number): boolean {
     const id = ASKED[i]!.id, m = this.m; if (!m.knows(id)) { m.study([id]); if (this.greeted) this.c.say('It is thinking', 'Ask again in a moment.'); return false; } this.pick = i; this.t = 0; this.step = 0; this.got = 0; this.racing = false; this.clock = 0; m.flock.u.uLamp.value = 1; this.told.delete('fly');
-    if (id === 'horse') { this.racing = true; this.tag(0, 5); } else if (id === 'map') { this.racing = true; this.map(0); } else if (id === 'city') this.city(0); else if (id === 'bird') this.bird(0); else if (id === 'hand') this.hand(0); else if (id === 'dragon') { this.pose('dragon', { unit: 520, secs: 3, stiff: 6, top: 5200 }, 9500, 900); this.start(7000); this.wild.lay(m.at, this.runDir); m.trail = (d, o) => this.wild.back(m.at, d, o); this.voice.roar(0.7); } else this.pose(id, { unit: id === 'ship' ? 950 : 1000, secs: 3.6, stiff: 4 }, 14000, id === 'ship' ? 0 : -3800); return true;
+    if (id === 'horse') { this.racing = true; this.tag(0, 5); } else if (id === 'map') { this.racing = true; this.map(0); } else if (id === 'city') this.city(0); else if (id === 'bird') this.bird(0); else if (id === 'hand') this.hand(0); else if (id === 'dragon') { this.pose('dragon', { unit: 520, secs: 3, stiff: 6, top: 5200 }, 9500, 900); this.start(7000); this.wild.lay(m.at, this.runDir); m.trail = (d, o) => this.wild.back(m.at, d, o); this.voice.roar(0.7); } else this.pose(id, { unit: id === 'ship' ? 950 : 1000, secs: 3.6, stiff: 4, fat: 1.25, soft: id === 'face' ? 0.34 : 0.12 }, 14000, id === 'ship' ? 0 : -3800); return true;
   }
   /** A dragon by itself, showing off. */
   private wild = new Trail(170, 70);
@@ -260,7 +262,7 @@ class Swarm implements Wonder {
   }
   private far = 0;
   steer(dt: number, _i: FlightInput, f: Flight) {
-    if (this.ease <= 0 || !this.film) { this.ease = 0; this.dive = null; return false; } this.ease -= dt; if (this.dive) { const D = this.dive; f.vel.lerp(a.copy(D.ax).multiplyScalar(this.rate), damp(6, dt)); f.pos.addScaledVector(f.vel, dt); a.copy(f.pos).sub(D.at); b.copy(D.ax).multiplyScalar(a.dot(D.ax)).sub(a); f.pos.addScaledVector(b, damp(3.5, dt)); this.along(b.copy(D.ax).negate(), UP, q0); f.quat.slerp(q0, damp(5, dt)); return true; }
+    if (!this.film) { this.ease = 0; this.dive = null; return false; } if (this.ease <= 0) { f.vel.multiplyScalar(Math.exp(-dt * 1.2)); f.pos.addScaledVector(f.vel, dt); return true; } this.ease -= dt; if (this.dive) { const D = this.dive; f.vel.lerp(a.copy(D.ax).multiplyScalar(this.rate), damp(6, dt)); f.pos.addScaledVector(f.vel, dt); a.copy(f.pos).sub(D.at); b.copy(D.ax).multiplyScalar(a.dot(D.ax)).sub(a); f.pos.addScaledVector(b, damp(3.5, dt)); this.along(b.copy(D.ax).negate(), UP, q0); f.quat.slerp(q0, damp(5, dt)); return true; }
     a.copy(this.aim0).sub(f.pos); const l = a.length(); f.vel.lerp(a.multiplyScalar(Math.min(0.9, this.rate / Math.max(l, 1))), damp(1.8, dt)); f.pos.addScaledVector(f.vel, dt); return true;
   }
   gap(p: V3) { return this.raid.list.length || this.raid.boss ? this.raid.gap(p, this.through || this.step >= 3) : 1e9; }
@@ -274,7 +276,7 @@ class Swarm implements Wonder {
     if (!this.fighting || (this.stage === 'dragon' && this.step > 2)) return false; const c = this.c; c.deals.fitout.hull = 1; c.combat.shield = c.deals.stats.shield; this.shield = 1; this.spear = null; c.ord.still(c.here, 9e3, 'player'); const at = this.stage === 'dragon' ? this.raid.pos : this.raid.nearest?.pos ?? this.m.mid; a.copy(c.here).sub(at); if (a.lengthSq() < 1) a.set(0, 0, 1); c.put(b.copy(at).addScaledVector(a.normalize(), 6500).clone(), at.clone(), 200, true); this.trail.lay(c.here, a.copy(at).sub(c.here).normalize()); c.combat.rest(); c.shout(BOSS, LINES.down[this.falls++ % 3]!); c.say('The flock caught you', 'Your ship is patched up. What you have broken stays broken.'); return true;
   }
   act() { return this.film ? null : this.act0; }
-  prompts(): [string, string][] { return this.film ? [['Space', 'Skip']] : []; }
+  prompts(): [string, string][] { return this.film && this.film.t < 3.5 ? [['Space', 'Skip']] : []; }
   goal() { return { title: this.c.spot.name, step: this.todo() }; }
   private todo(): string {
     const s = this.stage, m = this.m; if (this.film) return s === 'hand' ? 'It has you in its hand' : 'Watch'; switch (s) {
@@ -299,6 +301,8 @@ class Swarm implements Wonder {
     else if (sh === 'hand' && this.step === 1) put(this.light, 'Touch the palm'); else if (sh === 'bird') put(m.at, 'The bird'); else if (sh === 'horse' && this.step === 1) put(this.light, 'Catch it'); else if (sh === 'map' && this.step === 1) put(this.light, this.road < 0 ? 'The little ship' : this.road === 5 ? 'The house' : 'Next star'); else if (sh === 'city' && this.step === 1 && m.mood.stand > 0.7) { if (this.goT > 28) put(this.light, 'It is here'); else if (c.here.distanceTo(m.at) > 9000) put(m.at, 'The town'); } else if (sh === 'door' && this.step === 1) put(this.light, 'The door'); else if (s === 'after' && c.here.distanceTo(m.shape ? m.at : m.mid) > 16000) put(m.shape ? m.at : m.mid, 'The flock');
     return L;
   }
+  /** Nothing on the glass while it is showing one something. */
+  get bare() { return !!this.film; }
   get calm() { return this.stage !== 'after'; }
   get engaged() { return this.c.within && (this.stage === 'after' ? !!this.m.shape && this.m.shape !== 'ship' : this.stage !== 'meet'); }
   held() { return this.film ? 'Not just now. Press Space to skip' : null; }

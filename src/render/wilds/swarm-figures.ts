@@ -176,31 +176,32 @@ const dragon: Figure = {
 // ------------------------------------------------------------ her face
 
 /** Where the hair begins. */ const SCALP = (p: P3) => (p[1] > 6.1 && p[2] < 2.25 - 0.13 * (p[0] * p[0]) - 0.1 * Math.max(0, 8.6 - p[1]) ** 2 ? Tint.silver : Tint.gold);
+/** Nothing stands behind an eye or a lip: they can be seen between. */ const SKIN = (p: P3) => p[2] < 1.2 || (Math.hypot(Math.abs(p[0]) - 1.2, p[1] - 5.9) > 0.7 && !(Math.abs(p[0]) < 1.1 && Math.abs(p[1] - 3.68 - 0.1 * p[0] * p[0]) < 0.2));
 const EYE = (s: number): P3 => [s * 1.2, 5.9, 1.95];
 const face: Figure = {
   joints: [['head', -1, 0, 1.5, -0.8], ['lids', 0, 0, 5.9, 1.95], ['eyes', 0, 0, 5.9, 1.95], ['brow', 0, 0, 6.8, 2.2], ['ml', 0, -0.9, 3.5, 2.3], ['mr', 0, 0.9, 3.5, 2.3], ['jaw', 0, 0, 4.3, 0], ['cheeks', 0, 0, 4.8, 1.2], ['low', 0, 0, 5.9, 1.95], ['neck', -1, 0, 0, 0]],
   mould() {
-    const m = new Clay(); m.ball(0, [0, 6.6, -0.4], 2.98, { flat: SIDE, k: 0.94, dense: 0.8, hue: SCALP }).ball(0, [0, 7.1, 0.55], 2.45, { flat: SIDE, k: 0.98, hue: SCALP }).rod(0, [0, 6.0, 0.7], [0, 4.3, 0.9], 2.25, 1.75, { hue: SCALP });
-    m.rod(6, [0, 3.45, 0.95], [0, 2.95, 1.25], 1.35, 0.95).ball(6, [0, 2.55, 1.72], 0.55); for (const s of TWO) { m.ball(7, [s * 1.3, 4.72, 1.45], 1.12).rod(6, [s * 1.8, 4.2, 0], [s * 0.7, 2.95, 1.15], 0.85, 0.75); }
+    const m = new Clay(); m.ball(0, [0, 6.6, -0.4], 2.98, { flat: SIDE, k: 0.94, dense: 1, hue: SCALP, only: SKIN }).ball(0, [0, 7.1, 0.55], 2.45, { flat: SIDE, k: 0.98, hue: SCALP, only: SKIN }).rod(0, [0, 6.0, 0.7], [0, 4.3, 0.9], 2.25, 1.75, { hue: SCALP, only: SKIN });
+    m.rod(6, [0, 3.45, 0.95], [0, 2.95, 1.25], 1.35, 0.95, { only: SKIN }).ball(6, [0, 2.55, 1.72], 0.55); for (const s of TWO) { m.ball(7, [s * 1.3, 4.72, 1.45], 1.12, { dense: 2.4, only: SKIN }).rod(6, [s * 1.8, 4.2, 0], [s * 0.7, 2.95, 1.15], 0.85, 0.75, { only: SKIN }); }
     m.rod(0, [0, 6.3, 2.72], [0, 4.85, 3.38], 0.25, 0.33, { dense: 1.3 }).ball(0, [0, 4.72, 3.42], 0.36, { dense: 1.3 });
     for (const s of TWO) {
-      const E = EYE(s), R = (p: P3) => Math.hypot(p[0] - E[0], p[1] - E[1]); m.ball(0, [s * 0.36, 4.62, 3.08], 0.25, { dense: 1.5 }).rod(0, [s * 0.5, 6.72, 2.72], [s * 1.9, 6.72, 1.95], 0.24, 0.2);
+      const E = EYE(s), R = (p: P3) => Math.hypot(p[0] - E[0], p[1] - E[1]); m.ball(0, [s * 0.36, 4.62, 3.08], 0.25, { dense: 1.5 }).rod(0, [s * 0.5, 6.72, 2.72], [s * 1.9, 6.72, 1.95], 0.24, 0.2, { only: SKIN });
       // Brows: thin, high and arched.
-      m.line([3], [[s * 0.55, 6.98, 3.0], [s * 1.15, 7.28, 2.88], [s * 1.75, 7.18, 2.5], [s * 2.2, 6.85, 2.0]], [0.11, 0.12, 0.1, 0.05], { tint: Tint.silver, dense: 2.5, alone: true });
+      m.line([3], [[s * 0.55, 7.16, 2.98], [s * 1.15, 7.32, 2.86], [s * 1.75, 7.12, 2.5], [s * 2.2, 6.72, 2.0]], [0.11, 0.12, 0.1, 0.05], { tint: Tint.silver, dense: 2.5, alone: true });
       m.rod(0, [s * 0.95, 5.9, 2.9], [s * 1.5, 5.88, 2.65], 0.5, 0.44, { cut: true });
-      m.ball(2, E, 0.78, { alone: true, tint: Tint.silver, dense: 1.8, only: (p) => p[2] > E[2] + 0.2 && Math.abs(p[1] - E[1]) < 0.5 && R(p) > 0.36 }).ball(2, E, 0.8, { alone: true, tint: Tint.lamp, dense: 7, only: (p) => p[2] > E[2] && R(p) < 0.35 && R(p) > 0.13 }).ball(2, E, 0.8, { alone: true, tint: Tint.dark, dense: 3, only: (p) => p[2] > E[2] && R(p) < 0.13 });
+      m.ball(2, E, 0.78, { alone: true, tint: Tint.silver, dense: 1.5, only: (p) => p[2] > E[2] + 0.2 && Math.abs(p[1] - E[1]) < 0.5 && R(p) > 0.36 }).ball(2, E, 0.8, { alone: true, tint: Tint.dark, dense: 5, only: (p) => p[2] > E[2] && R(p) < 0.37 }).ball(2, [E[0] - 0.13, E[1] + 0.13, E[2] + 0.8], 0.085, { alone: true, tint: Tint.lamp, dense: 10 });
       // Lids that come down over them, from above and a little from below, and a line of lashes.
-      m.ball(1, E, 0.87, { alone: true, dense: 2.4, only: (p) => p[1] > E[1] + 0.24 && p[2] > E[2] - 0.2 }).ball(8, E, 0.86, { alone: true, dense: 2, only: (p) => p[1] < E[1] - 0.34 && p[2] > E[2] + 0.1 }).ball(1, E, 0.92, { alone: true, tint: Tint.ember, dense: 5, only: (p) => p[1] > E[1] + 0.2 && p[1] < E[1] + 0.29 && p[2] > E[2] });
+      m.ball(1, E, 0.87, { alone: true, dense: 1.25, only: (p) => p[1] > E[1] + 0.24 && p[2] > E[2] - 0.2 }).ball(8, E, 0.86, { alone: true, dense: 1.2, only: (p) => p[1] < E[1] - 0.34 && p[2] > E[2] + 0.1 }).ball(1, E, 0.92, { alone: true, tint: Tint.ember, dense: 2.6, only: (p) => p[1] > E[1] + 0.2 && p[1] < E[1] + 0.29 && p[2] > E[2] });
       m.rod(0, [s * 2.85, 6.1, -0.4], [s * 2.7, 5.0, -0.1], 0.45, 0.26, { flat: SIDE, k: 0.5 }).ball(0, [s * 2.75, 4.55, 0], 0.17, { tint: Tint.lamp, dense: 4, alone: true });
       // Laughter, over the years.
       m.rod(7, [s * 0.8, 4.5, 3.0], [s * 1.35, 3.7, 2.6], 0.09, 0.06, { cut: true }); for (let i = 0; i < 3; i++) m.rod(0, [s * 2.15, 5.85 + (i - 1) * 0.12, 1.95], [s * 2.5, 5.9 + (i - 1) * 0.34, 1.4], 0.06, 0.04, { cut: true });
-      const o = s < 0 ? 4 : 5; m.line([0, o], [[0, 3.78, 2.84], [s * 0.3, 3.84, 2.78], [s * 0.95, 3.6, 2.5]], [0.12, 0.13, 0.07], { tint: Tint.rose, dense: 2.5 }).line([6, o], [[0, 3.47, 2.78], [s * 0.4, 3.5, 2.7], [s * 0.93, 3.59, 2.48]], [0.17, 0.15, 0.07], { tint: Tint.rose, dense: 2.5 }).line([6, o], [[0, 3.64, 2.98], [s * 0.42, 3.66, 2.9], [s * 0.8, 3.62, 2.72]], [0.04, 0.04, 0.02], { cut: true });
+      const o = s < 0 ? 4 : 5; m.line([0, o], [[0, 3.74, 2.86], [s * 0.55, 3.79, 2.72], [s * 1.18, 3.9, 2.32]], [0.09, 0.1, 0.05], { tint: Tint.rose, dense: 2.5 }).line([6, o], [[0, 3.54, 2.82], [s * 0.55, 3.6, 2.68], [s * 1.16, 3.86, 2.32]], [0.12, 0.11, 0.05], { tint: Tint.rose, dense: 2.5 });
       // Hair: parted in the middle, over the ears, and back to a knot.
       for (let i = 0; i < 9; i++) { const t = i / 8, x = 0.15 + 2.75 * Math.sin(t * 1.5), y = 9.25 - 3.1 * t ** 1.7, z = 2.0 - 1.75 * t ** 1.3; m.line([0], [[s * 0.1, 9.35 - 0.08 * i, 1.35 - 0.36 * i], [s * (x * 0.62 + 0.12), lerp(9.45, y, 0.5) + 0.12, lerp(1.35 - 0.36 * i, z, 0.55) + 0.1], [s * x, y, z], [s * (x + 0.08) * 0.98, y - 0.35, z - 1.3]], [0.3, 0.36, 0.36, 0.38], { tint: Tint.silver, dense: 0.9 }); }
-      m.rod(9, [0, 0.0, -0.7], [s * 3.1, -1.6, -1.0], 1.2, 0.95, { tint: Tint.rose, dense: 0.6 });
+      m.rod(9, [0, 0.0, -0.7], [s * 3.1, -1.6, -1.0], 1.2, 0.95, { tint: Tint.rose, dense: 0.4 });
     }
     m.ball(0, [0, 10.1, -1.5], 1.15, { tint: Tint.silver }).rod(0, [-1.6, 10.7, -1.0], [1.6, 9.9, -1.0], 0.08, 0.06, { tint: Tint.ember, dense: 3, alone: true }).rod(9, [0, -0.6, -0.7], [0, 2.6, -0.3], 1.1, 1.0, { dense: 0.7 });
-    return { flesh: m.flesh, melt: 0.34, keep: (p, n) => n[2] > -0.45 && p[2] > -3 };
+    return { flesh: m.flesh, melt: 0.34, keep: (p, n) => n[2] > -0.25 && p[2] > -1.9 };
   },
 };
 

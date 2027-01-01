@@ -27,7 +27,7 @@ const ROWS = /* glsl */ `
 const STEP = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
 layout(location = 0) out vec4 oP; layout(location = 1) out vec4 oV;
-uniform sampler2D uP, uV, uA; uniform vec2 uWide; uniform float uDt, uRate, uT, uForm, uShare, uStiff, uTop, uCrowd, uFresh, uSpread, uLoose, uPart, uAlong, uHeal, uCourt; uniform vec3 uMove, uDrift, uShip, uShipV, uMid, uBody; uniform vec4 uEvt[${EVENTS}], uKind[${EVENTS}]; uniform vec4 uTwist;
+uniform sampler2D uP, uV, uA; uniform vec2 uWide; uniform float uDt, uRate, uT, uForm, uShare, uStiff, uTop, uCrowd, uFresh, uSpread, uLoose, uPart, uAlong, uHeal, uCourt, uQuick; uniform vec3 uMove, uDrift, uShip, uShipV, uMid, uBody; uniform vec4 uEvt[${EVENTS}], uKind[${EVENTS}]; uniform vec4 uTwist;
 ${ROWS}
 // A ball of smoke, folded over and over: every fold is a slow wave through all of them at once, so that neighbours stay neighbours.
 vec3 cloud(vec3 s, float t) {
@@ -56,7 +56,7 @@ void main() {
   vec3 to = goal - x; float d = length(to); stiff *= mix(0.12, 1.0, charge); vec3 want = to * min(stiff, uTop / max(d, 1.0));
   // On the way from one thing to another they do not go straight.
   float astray = smoothstep(uUnit * 0.15, uUnit * 2.5, d); vec3 e = x / (uUnit * 2.2); want += astray * min(d * 0.5, uTop * 0.42) * cross(normalize(to + vec3(1e-3)), vec3(sin(e.y * 2.1 + uT * 0.6) + cos(e.z * 1.3), sin(e.z * 1.9 - uT * 0.5) + cos(e.x * 1.5), sin(e.x * 1.7 + uT * 0.4) + cos(e.y * 1.2))) * 0.62;
-  want += own * charge; v += (want - v) * (1.0 - exp(-uDt * mix(1.0, 5.5, charge)));
+  want += own * charge; v += (want - v) * (1.0 - exp(-uDt * mix(1.0, uQuick, charge)));
   for (int i = 0; i < ${EVENTS}; i++) { vec4 c = uEvt[i], g = uKind[i]; if (c.w <= 0.0) continue; vec3 o = c.xyz - x; float l = length(o); if (l > c.w) continue; o /= max(l, 1.0);
     if (g.x < 1.5) { float f = 1.0 - l / c.w; v += o * g.y * f * f * uDt * (0.3 + r1); v += cross(o, vec3(0.3, 0.9, 0.2)) * g.y * f * 0.5 * uDt; charge -= uDt * f * g.z; if (l < g.w) { x -= o * c.w * (0.8 + r2); charge = 0.0; } }
     else { float f = smoothstep(g.w, 0.0, abs(l - g.z)); v -= o * g.y * f * uDt * (0.4 + r1); charge = min(charge, 1.0 - f * 0.97); } }
@@ -71,7 +71,7 @@ void main() {
 }`;
 const DRAW = /* glsl */ `
 precision highp sampler2D; precision highp int;
-uniform sampler2D uP, uV, uA, uB; uniform vec2 uWide, uRes; uniform float uT, uSize, uLamp, uThick, uGlow, uSolid, uPale, uGlee; uniform vec3 uSun, uBright; attribute float aEnd; varying vec4 vC; varying float vW; varying vec2 vQ; varying vec2 vN;
+uniform sampler2D uP, uV, uA, uB; uniform vec2 uWide, uRes; uniform float uT, uSize, uLamp, uThick, uGlow, uSolid, uPale, uGlee, uSoft, uFat; uniform vec2 uNear; uniform float uClear; uniform vec3 uSun, uBright; attribute float aEnd; varying vec4 vC; varying float vW; varying vec2 vQ; varying vec2 vN;
 ${MATHS}
 void main() {
   int id = gl_InstanceID, w = int(uWide.x); ivec2 at = ivec2(id % w, id / w); vec4 P = texelFetch(uP, at, 0), S = texelFetch(uV, at, 0); float r1 = h1(float(id) * 0.137 + 1.7), r2 = h1(float(id) * 0.071 + 9.1), r3 = h1(float(id) * 0.313 + 4.3), there = S.w;
@@ -85,7 +85,7 @@ void main() {
   vec3 eye = -c / far, N = R * n, F = R * nn, L = uSun; vec3 key = normalize(L * 0.45 + vec3(-0.62, 0.66, 0.42)); float face = dot(N, eye), lam = max(dot(N, key), 0.0), soft = 0.5 + 0.5 * dot(N, key), deep = length((modelViewMatrix * vec4(uRoot[3].xyz, 1.0)).xyz); vec3 H = normalize(L + eye + vec3(1e-4)); float g1 = max(dot(F, H), 0.0), g2 = max(-dot(F, H), 0.0), g = max(g1, g2), glint = pow(max(g, 1e-3), 42.0);
   float flash = there * 0.0 + smoothstep(0.55, 1.0, wave) * (1.0 - there);
   vec3 gold = mix(vec3(1.0, 0.62, 0.17), vec3(1.0, 0.76, 0.36), r2); if (tint == 1.0) gold = vec3(1.0, 0.85, 0.55); else if (tint == 2.0) gold = vec3(1.0, 0.3, 0.07); else if (tint == 3.0) gold = vec3(0.34, 0.15, 0.07); else if (tint == 4.0) gold = vec3(0.82, 0.86, 0.95); else if (tint == 6.0) gold = vec3(1.0, 0.33, 0.24); gold = mix(vec3(1.0, 0.66, 0.24), gold, smoothstep(0.3, 0.9, there)); gold = mix(gold, vec3(1.0, 0.9, 0.7), uPale);
-  float rim = pow(clamp(1.0 - abs(face), 0.0, 1.0), 3.0); vec3 col = gold * mix(0.2 + 0.42 * soft, 0.03 + 1.25 * lam * lam + 0.3 * lam + 0.05 * soft, there) + vec3(1.0, 0.5, 0.16) * rim * 0.5 * there + mix(gold, vec3(1.0), 0.45) * glint * mix(4.2, 2.6, there) + gold * flash * 0.5; col *= uBright;
+  float rim = pow(clamp(1.0 - abs(face), 0.0, 1.0), 3.0); vec3 col = gold * mix(0.2 + 0.42 * soft, 0.03 + 1.25 * lam * lam + 0.3 * lam + (0.05 + uSoft) * soft, there) + vec3(1.0, 0.5, 0.16) * rim * 0.5 * there + mix(gold, vec3(1.0), 0.45) * glint * mix(4.2, 2.6, there) + gold * flash * 0.5; col *= uBright;
   float em = 0.0; if (tint == 1.0) em = 2.6; else if (tint == 5.0) em = step(r3, uLamp) * (0.65 + 0.5 * r1) * 2.1; else if (tint == 2.0) em = 0.35; col = mix(col, gold * (tint == 5.0 ? vec3(1.0, 0.95, 0.8) : vec3(1.0)) * em + col * 0.5, there * step(0.01, em)); if (tint == 5.0) col *= mix(1.0, mix(0.35, 1.0, step(r3, uLamp)), there);
   // What is further round the back of it is dimmer, so that one thing stands in front of another.
   col *= mix(1.0, mix(1.25, 0.3, smoothstep(-uUnit * 3.5, uUnit * 5.0, far - deep)), there * step(deep, uUnit * 40.0));
@@ -93,8 +93,8 @@ void main() {
   float charge = P.w; col = mix(vec3(0.035, 0.03, 0.045) * uBright + vec3(0.2, 0.03, 0.01) * step(0.86, fract(r1 * 7.0 + uT * (1.0 + r2))), col, smoothstep(0.15, 0.95, charge));
   // Those round the back of a figure are not seen, unless one is right in among them.
   float back = tint == 1.0 ? 1.0 : mix(1.0, smoothstep(-0.12, 0.1, face), there * uSolid * smoothstep(900.0, 2600.0, far)); 
-  float pix = 2.0 * far / (projectionMatrix[1][1] * uRes.y), size = uSize * (0.55 + 0.75 * r3 * r3) * mix(1.0, clamp(uUnit * 0.0021, 0.7, 2.4), there), wide = size * mix(0.26, 0.46, there), W = max(wide, 0.62 * pix), Ln = max(size, 0.85 * pix); float cover = clamp((wide * size) / (W * Ln), 0.0, 1.0); cover = min(1.0, pow(max(cover, 1e-5), mix(0.42, 0.34, there)) * uThick);
-  float fade = smoothstep(8.0, 26.0, far) * back; if (fade < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float pix = 2.0 * far / (projectionMatrix[1][1] * uRes.y), size = uSize * (0.55 + 0.75 * r3 * r3) * mix(1.0, clamp(uUnit * 0.0021, 0.7, 2.4), there) * uFat, wide = size * mix(0.26, 0.46, there), W = max(wide, 0.62 * pix), Ln = max(size, 0.85 * pix); float cover = clamp((wide * size) / (W * Ln), 0.0, 1.0); cover = min(1.0, pow(max(cover, 1e-5), mix(0.42, 0.34, there)) * uThick);
+  float fade = smoothstep(uNear.x, uNear.y, far) * back * mix(1.0, smoothstep(0.1, 0.34, length(c.xy) / -c.z), uClear); if (fade < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float beat = sin(uT * (9.0 + 5.0 * r1) + r2 * 50.0) * 0.35; vec3 o = fwd * position.y * Ln + (ss * position.x + nn * abs(position.x) * (0.45 + beat)) * W; vec3 v = c + R * o; float tail = 1.0 - 0.45 * step(position.y, -0.1); float half1 = 1.0 + 0.55 * sign(position.x) * dot(R * ss, L) * (1.0 - there * 0.6);
   vC = vec4(col * half1 * tail * cover * fade, cover * fade); vW = -c.z; vQ = position.xy; vN = vec2(smoothstep(900.0, 250.0, far), step(0.97, r1)); gl_Position = projectionMatrix * vec4(v, 1.0);
 }`;
@@ -115,7 +115,7 @@ export class Flock {
   readonly u; readonly events: Event[] = Array.from({ length: EVENTS }, () => ({ at: V(), reach: 0, kind: 0, push: 0, x: 0, y: 0 }));
   constructor(private world: World, many: number, size: number, puff: number) {
     this.side = Math.ceil(Math.sqrt(many)); this.many = this.side * this.side; const s = this.side, u = <T>(value: T) => ({ value });
-    this.u = { uBone: u(Array.from({ length: BONES }, () => new THREE.Matrix4())), uRoot: u(new THREE.Matrix4()), uUnit: u(1000), uP: u<THREE.Texture | null>(null), uV: u<THREE.Texture | null>(null), uA: u<THREE.Texture | null>(null), uB: u<THREE.Texture | null>(null), uWide: u(new THREE.Vector2(s, s)), uDt: u(0), uT: u(0), uForm: u(0), uShare: u(1), uStiff: u(3.2), uTop: u(2600), uCrowd: u(700), uFresh: u(1), uSpread: u(1), uLoose: u(0.05), uPart: u(75), uAlong: u(0.6), uHeal: u(0.22), uCourt: u(0), uMove: u(V()), uDrift: u(V()), uShip: u(V(0, 1e8, 0)), uShipV: u(V()), uMid: u(V()), uBody: u(V(9500, 9500, 9500)), uRate: u(0), uRow: u(Array.from({ length: BONES * 3 }, W)), uWas: u(Array.from({ length: BONES * 3 }, W)), uEvt: u(Array.from({ length: EVENTS }, W)), uKind: u(Array.from({ length: EVENTS }, W)), uTwist: u(W()), uSize: u(size), uThick: u(Math.min(1.9, Math.sqrt(1e5 / many))), uLamp: u(1), uGlow: u(0), uSolid: u(1), uPale: u(0), uGlee: u(0), uSun: u(V(0, 1, 0)), uBright: u(new THREE.Vector3(2.1, 2.05, 1.95)), uHaze: u(0.02), uPuff: u(puff), uSkip: u(1), uThin: u(world.tier === 'least' ? 1.9 : world.tier === 'low' ? 1.5 : 1) };
+    this.u = { uBone: u(Array.from({ length: BONES }, () => new THREE.Matrix4())), uRoot: u(new THREE.Matrix4()), uUnit: u(1000), uP: u<THREE.Texture | null>(null), uV: u<THREE.Texture | null>(null), uA: u<THREE.Texture | null>(null), uB: u<THREE.Texture | null>(null), uWide: u(new THREE.Vector2(s, s)), uDt: u(0), uT: u(0), uForm: u(0), uShare: u(1), uStiff: u(3.2), uTop: u(2600), uCrowd: u(700), uFresh: u(1), uSpread: u(1), uLoose: u(0.05), uPart: u(75), uAlong: u(0.6), uHeal: u(0.22), uCourt: u(0), uMove: u(V()), uDrift: u(V()), uShip: u(V(0, 1e8, 0)), uShipV: u(V()), uMid: u(V()), uBody: u(V(9500, 9500, 9500)), uRate: u(0), uRow: u(Array.from({ length: BONES * 3 }, W)), uWas: u(Array.from({ length: BONES * 3 }, W)), uEvt: u(Array.from({ length: EVENTS }, W)), uKind: u(Array.from({ length: EVENTS }, W)), uTwist: u(W()), uSize: u(size), uThick: u(Math.min(1.9, Math.sqrt(1e5 / many))), uLamp: u(1), uGlow: u(0), uSolid: u(1), uPale: u(0), uGlee: u(0), uSoft: u(0), uFat: u(1), uQuick: u(5.5), uClear: u(0), uNear: u(new THREE.Vector2(8, 26)), uSun: u(V(0, 1, 0)), uBright: u(new THREE.Vector3(2.1, 2.05, 1.95)), uHaze: u(0.02), uPuff: u(puff), uSkip: u(1), uThin: u(world.tier === 'least' ? 1.9 : world.tier === 'low' ? 1.5 : 1) };
     const mk = () => new THREE.WebGLRenderTarget(s, s, { count: 2, type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }); this.targets = [mk(), mk()];
     this.stepM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: STEP });
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const pass = new THREE.Mesh(tri, this.stepM); pass.frustumCulled = false; this.scene.add(pass);

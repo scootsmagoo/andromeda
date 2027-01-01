@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(),
 /** What it can be: a figure, the player's own ship, or a line drawn through the air. */
 export type ShapeId = FigureId | 'ship' | 'line';
 export interface Shown {
-  /** Metres to a unit. */ unit: number; /** How many of them take part, 0 to 1. */ share?: number; /** Seconds to pour into it. */ secs?: number; /** How closely they keep to it. */ stiff?: number; /** Fastest they go, metres a second. */ top?: number; loose?: number;
+  /** Metres to a unit. */ unit: number; /** How many of them take part, 0 to 1. */ share?: number; /** Seconds to pour into it. */ secs?: number; /** How closely they keep to it. */ stiff?: number; /** Fastest they go, metres a second. */ top?: number; loose?: number; /** Bigger than usual by so much, and lit more evenly. */ fat?: number; soft?: number;
 }
 
 /** The flock with ideas in its head: figures are got ready out of sight, and it is told which of them to be, where, and how that is getting on. */
@@ -48,7 +48,7 @@ export class Murmur {
     if (s === 'dragon' && this.trail) { this.quat.identity(); out = snake(r!, (d, o) => this.trail!(d * this.how.unit, o).sub(this.at).divideScalar(this.how.unit), this.mood, time, this.up); } else if (r) out = pose(s as FigureId, r, this.mood, time);
     else if (s === 'line') { this.quat.identity(); this.line.forEach((p, i) => { u.uBone.value[i]!.makeTranslation(a.copy(p).sub(this.at).divideScalar(this.how.unit)); }); } else if (s === 'ship') u.uBone.value[0]!.identity();
     if (out) out.forEach((m, i) => u.uBone.value[i]!.copy(m));
-    u.uRoot.value.compose(a.copy(this.at).sub(F.at), this.quat, b.copy(one).multiplyScalar(this.how.unit)); u.uUnit.value = this.how.unit; u.uShare.value = this.how.share ?? 0.9; u.uStiff.value = this.how.stiff ?? 3.2; u.uTop.value = this.how.top ?? 6500; u.uLoose.value = this.how.loose ?? 0.045;
+    u.uRoot.value.compose(a.copy(this.at).sub(F.at), this.quat, b.copy(one).multiplyScalar(this.how.unit)); u.uUnit.value = this.how.unit; u.uShare.value = this.how.share ?? 0.9; u.uStiff.value = this.how.stiff ?? 3.2; u.uTop.value = this.how.top ?? 6500; u.uLoose.value = this.how.loose ?? 0.045; u.uFat.value = this.how.fat ?? 1; u.uSoft.value = this.how.soft ?? 0.06;
     if (dt > 1e-4) { F.lay(dt, !this.wasIt || this.was.distanceTo(this.at) > 9000 * dt + 60); this.was.copy(this.at); this.wasIt = !!s; c0.copy(this.mid).sub(this.wasMid).divideScalar(dt).clampLength(0, 3000); u.uDrift.value.lerp(c0, damp(6, dt)); this.wasMid.copy(this.mid); }
     u.uMid.value.copy(this.mid).sub(F.at); u.uBody.value.copy(this.body); F.step(dt, time, sun);
   }
@@ -59,7 +59,7 @@ export class Murmur {
 const qi = new THREE.Quaternion();
 
 /** A line through the air, as thick as a finger, along all the bones there are. */
-function rope(many: number): Stand { const r = new Rng(5), A = new Float32Array(many * 4), B = new Float32Array(many * 4); for (let i = 0; i < many; i++) { const t = (i / many) * (BONES - 1), j = Math.min(BONES - 2, Math.floor(t)), an = r.range(0, 6.2832), fat = 0.24 * (0.45 + 0.55 * Math.sin((i / many) * 3.1416)) * (r.chance(0.12) ? 1.8 : 1); A.set([Math.cos(an) * fat, Math.sin(an) * fat, Math.sin(an * 2 + 1) * fat * 0.7, bond(j, j + 1, 1 - (t - j))], i * 4); B.set([Math.cos(an), Math.sin(an), 0, r.chance(0.12) ? 1 : 0], i * 4); } return { A, B }; }
+export function rope(many: number): Stand { const r = new Rng(5), A = new Float32Array(many * 4), B = new Float32Array(many * 4); for (let i = 0; i < many; i++) { const t = (i / many) * (BONES - 1), j = Math.min(BONES - 2, Math.floor(t)), an = r.range(0, 6.2832), fat = 0.24 * (0.45 + 0.55 * Math.sin((i / many) * 3.1416)) * (r.chance(0.12) ? 1.8 : 1); A.set([Math.cos(an) * fat, Math.sin(an) * fat, Math.sin(an * 2 + 1) * fat * 0.7, bond(j, j + 1, 1 - (t - j))], i * 4); B.set([Math.cos(an), Math.sin(an), 0, r.chance(0.12) ? 1 : 0], i * 4); } return { A, B }; }
 
 /** The player's own ship, whatever that is today: points on the skin of what is drawn. Ten units long, nose to +Z. */
 function portrait(ship: THREE.Object3D, many: number): Stand | null {

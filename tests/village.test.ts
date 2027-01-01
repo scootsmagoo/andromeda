@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Rng } from '../src/core/rng';
+import { cultureOf } from '../src/universe/culture';
+import { GAMES, type Game } from '../src/universe/village-games';
 import { WAYS, layOut, wayOf } from '../src/universe/village-plan';
 
 const hill = (x: number, z: number) => x * 0.03 - z * 0.02 + Math.sin(x * 0.05) * 0.8;
@@ -15,4 +18,13 @@ describe('village plans', () => {
     // No two houses in one another.
     for (const a of L.houses) for (const b of L.houses) if (a.n < b.n && way !== 'ring') expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.n} ${b.n}`).toBeGreaterThan(Math.min(a.w, a.d) + Math.min(b.w, b.d) - 0.3);
   });
+});
+
+describe('games across a table', () => {
+  it.each(Object.keys(GAMES))('%s ends, and can be won and lost', (name) => {
+    const G = GAMES[name] as unknown as Game<object>, seen = new Set<number>();
+    for (let k = 0; k < 300; k++) { const r = new Rng(k + 1), s = G.fresh(r); let n = 0; while (G.over(s) === null) { const m = G.moves(s); expect(m.length).toBeGreaterThan(0); expect(m.length).toBeLessThan(10); expect(G.play(s, r.pick(m).id, r).length).toBeLessThan(120); expect(++n).toBeLessThan(200); } seen.add(G.over(s)!); }
+    expect(seen.has(1) && seen.has(-1)).toBe(true);
+  });
+  it('has one for every game anybody plays', () => { for (let s = 0; s < 60; s++) expect(GAMES[cultureOf({ seed: s, type: 'terran', name: 'x' } as never).game.name]).toBeTruthy(); });
 });

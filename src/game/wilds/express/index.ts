@@ -42,7 +42,7 @@ class Express implements Wonder, Host {
   get calm() { return true; }
   get engaged() { return this.intro >= 0 || this.slip.k > 0 && this.stage !== 'over' || this.drive.on || this.film >= 0; }
   get bare() { return this.intro >= 0 || this.film >= 0 || this.drive.on; }
-  get sub() { return this.drive.on ? 'You are in the cab' : this.stage === 'over' ? (this.halt > 0 ? 'Standing at Evermore' : 'Running to time') : this.stage === 'rest' ? 'Standing at Evermore' : this.slip.k > 0.5 ? 'In the slipstream' : 'Nobody is in the cab'; }
+  get sub() { return this.film >= 0 ? 'Coming into Evermore' : this.drive.on ? 'You are in the cab' : this.stage === 'over' ? (this.halt > 0 ? 'Standing at Evermore' : 'Running to time') : this.stage === 'rest' ? 'Standing at Evermore' : this.slip.k > 0.5 ? 'In the slipstream' : 'Nobody is in the cab'; }
 
   // ------------------------------------------------------------ what happens when
 
@@ -127,8 +127,8 @@ class Express implements Wonder, Host {
   camera(pos: V3, quat: THREE.Quaternion, dt: number) {
     const N = this.n, c = this.c; if (this.drive.on) return this.drive.camera(pos, quat, dt); if (this.film < 0 && this.intro < 0) return null; const t = this.film, look = (p: V3, fov: number, tilt = 0) => { N.up(N.head, up); lookQuat(b.copy(p).sub(pos), up, quat); if (tilt) quat.multiply(q0.setFromAxisAngle(d.set(0, 0, 1), tilt)); return fov; }, E = N.line.end;
     if (this.intro >= 0) { const q = this.intro, s = this.home; N.spot(s, 92 + 30 * smoothstep(3, 7, q), 26 + 26 * smoothstep(3, 7, q), pos); const on = INTRO.v * (q - INTRO.pass); N.spot(s + (q < INTRO.pass + 0.15 ? Math.max(-900, on) - 140 : clamp(on - 2400 - 800 * (q - 3), -1500, -240)), 0, 62, a); if (q > INTRO.pass - 0.4) { N.spot(s - 700, 0, 60, d); a.lerp(d, smoothstep(INTRO.pass - 0.4, INTRO.pass + 0.5, q)); } return look(a, 56 + 10 * smoothstep(2, 3.4, q), 0.03); }
-    if (t < 4.4) { N.beside(150 + t * 30, -92 - t * 7, 15 + t * 3, pos); N.beside(-40, -16, 34, a); return look(a, 58, 0.05); }
-    if (t < 8.8) { N.spot(E - 4500, -240, 130, pos); N.beside(t < 6.6 ? 60 : 500, 0, 60, a); return look(a, 50); }
+    if (t < 4.4) { N.beside(-330 - t * 26, 46 - t * 9, 40 + t * 9, pos); N.beside(60, 0, 62, a); return look(a, 46, 0.05); }
+    if (t < 8.8) { N.spot(E - 3900, -300, 235, pos); N.beside(t < 6.6 ? 60 : 60 + 600 * smoothstep(6.6, 8.6, t), 0, 60, a); return look(a, 48); }
     if (t < 12.4) { N.beside(1250, 74, 185, pos); N.beside(-1500, 0, 90, a); return look(a, 62, -0.04); }
     if (t < 20.2) { N.spot(E + 34, -58 + (t - 12.4) * 2, 62 - (t - 12.4) * 2.4, pos); N.beside(-4, 0, 70 - smoothstep(13, 18, t) * 16, a); return look(a, 54 - smoothstep(13, 18, t) * 6); }
     N.spot(E - 330, 40, 165, pos); a.copy(N.land.clockAt).add(N.at); void c; return look(a, 42 - (t - 20.2) * 2);
@@ -147,15 +147,15 @@ class Express implements Wonder, Host {
   // ------------------------------------------------------------ the greatest emergency stop there has ever been
 
   /** Somebody in the cab has asked it nicely. */
-  stopNow() { this.back = false; this.glide = -1; this.enter('stop'); const N = this.n, E = N.line.end; N.couple(false); N.head = N.line.wrap(E - 12 - FILM.D); N.speed = N.want = (2 * FILM.D) / FILM.T; N.pull = 0; this.film = 0; this.sound.shriek(8); this.sound.whistle(3, 1); this.was.beat = 0; }
+  stopNow() { this.queue.length = 0; this.voice = 0; this.back = false; this.glide = -1; this.enter('stop'); const N = this.n, E = N.line.end; N.couple(false); N.head = N.line.wrap(E - 12 - FILM.D); N.speed = N.want = (2 * FILM.D) / FILM.T; N.pull = 0; this.film = 0; this.sound.shriek(8); this.sound.whistle(3, 1); this.was.beat = 0; }
   /** They have got off again, without seeing to it. */
   leftTrain() { this.back = true; }
   wantDrive() { this.back = false; this.glide = -1; this.startDrive(); }
   get over() { return this.c.has('over'); }
   private roll(dt: number) {
-    const N = this.n, c = this.c, E = N.line.end - 12, was = this.film; let t = (this.film += dt); if (was > 1 && c.input.pressed('Space', 'Mouse0', 'Enter', 'KeyL')) { t = this.film = Math.max(t, t < FILM.T ? FILM.T - 0.6 : FILM.len); } const k = Math.max(0, 1 - t / FILM.T), v = (2 * FILM.D * k) / FILM.T; N.head = N.line.wrap(E - FILM.D * k * k); N.speed = N.want = 0; N.brake = smoothstep(0, 0.4, t) * smoothstep(FILM.T, FILM.T - 1.4, t); N.vel.copy(N.dir(N.head, a)).multiplyScalar(v); this.film = t; N.rails.front = clamp(N.line.away(N.head, E + 20), 30, 6200); this.v = v; c.shake(0.05 * N.brake);
+    const N = this.n, c = this.c, E = N.line.end - 12, was = this.film; let t = (this.film += dt); if (was > 1 && c.input.pressed('Space', 'Mouse0', 'Enter', 'KeyL')) { t = this.film = Math.max(t, t < FILM.T ? FILM.T - 0.6 : FILM.len); } const k = Math.max(0, 1 - t / FILM.T), v = (2 * FILM.D * k) / FILM.T; N.head = N.line.wrap(E - FILM.D * k * k); N.speed = N.want = 0; N.brake = smoothstep(0, 0.4, t) * smoothstep(FILM.T, FILM.T - 1.4, t); N.vel.copy(N.dir(N.head, a)).multiplyScalar(v); this.film = t; N.rails.front = clamp(N.line.away(N.head, E + 20), 30, 6200); this.v = v; N.seem = v; c.shake(0.05 * N.brake);
     const at = (x: number) => was < x && t >= x; if (at(8.6)) this.sound.shriek(8); if (at(13.2)) this.sound.whistle(2.2, 0.9); if (at(FILM.T)) { this.sound.clank(330, 0.5); this.sound.hiss(3, 0.5); c.shake(0.3); for (let i = 0; i < 40; i++) { N.beside(30 + 400 * Math.random(), (Math.random() < 0.5 ? -1 : 1) * 42, 16, a); N.steam.add(Puff.steam, a, b.randomDirection().multiplyScalar(24), 14, 110, 4, 1); } } if (at(19.6)) this.sound.bell(1); for (let i = 0; i < 12; i++) if (at(20.3 + i * 0.24)) this.sound.s.tone(392, 391, 1.6, 0.12, { wet: 0.9 }); N.land.minutes = t < 20.3 ? 59 : 60;
-    if (t >= FILM.len) { this.film = -1; N.rails.front = 6200; N.vel.set(0, 0, 0); this.v = 0; this.arrive(); }
+    if (t >= FILM.len) { this.film = -1; N.rails.front = 6200; N.vel.set(0, 0, 0); this.v = 0; N.seem = null; this.arrive(); }
   }
   /** What the sound is told in the film, when the train is being put where it is rather than driven. */ private v = 0;
   private arrive() {
@@ -202,7 +202,7 @@ class Express implements Wonder, Host {
     const N = this.n; N.grow(7); if (!N.ready) return; this.now += dt; this.t += dt; if (this.nowIn) { this.nowIn = false; if (this.film >= 0) { this.film = 0; this.n.rails.front = 6200; } if (this.back && this.film < 0 && !this.drive.on) { this.back = false; N.beside(TAIL + 150, 0, 60, a); N.beside(TAIL - 200, 0, 50, b); c.put(a.clone(), b.clone(), 0, true); c.flight.vel.copy(N.vel); this.slip.reset(); } }
     this.step(dt); this.ran = false; for (let i = 0; i < this.queue.length; i++) if (this.queue[i]!.at <= this.now) { this.queue.splice(i--, 1)[0]!.run(); }
     if (!(c.flight.mode === 'fly' && c.flying)) this.slip.measure(c.here); const w = this.slip.w, k = this.slip.k;
-    if (this.glide > 2.1) { this.glide = -1; if (this.stage === 'dock' || this.stage === 'over' || this.stage === 'rest') { c.into((s) => new Aboard(s, this, c)); } }
+    if (this.glide > 2.1) { this.glide = -1; if (this.stage === 'dock' || this.stage === 'over' || this.stage === 'rest') { this.queue.length = 0; this.voice = 0; c.into((s) => new Aboard(s, this, c)); } }
     switch (this.stage) {
       case 'chase': if (this.intro < 0 && c.flying && c.far < 76e3 && !c.has('seen')) { this.home = N.line.wrap(N.head + 2500); this.intro = 0; } if (this.intro >= 0) break; if (c.flying && c.far < 76e3) if (!c.has('hailed')) this.once('hail', () => { c.done('hailed'); this.tell('guard', LINES.hail, 1.5, true); }); if (k > 0.45 && c.flying) this.catchUp(); break;
       case 'freight': this.help(dt, w.y > 0 && w.far < 900 && Math.abs(w.back - TRAIN[CUTS[Math.min(2, this.cuts)]!]!.back) < 900, 9, 'The coupling is lower down', 'Go under the rails and look up between the wheels'); break;

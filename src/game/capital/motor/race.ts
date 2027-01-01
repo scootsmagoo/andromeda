@@ -36,7 +36,7 @@ export class Race implements Run {
       const was = Math.ceil(this.lights); this.lights -= dt; for (const e of this.field) e.d.hold(dt, this.t, e.d.s, 0); if (k && !this.watch) { k.body.vx = k.body.vz = k.body.vy = 0; c.cars.speed = 0; }
       const now = Math.ceil(this.lights); if (now !== was && now >= 0 && now < 4) { if (now) { c.announce(String(now), '', 0.8); c.audio.chime(60, 1, 0.4); } else { c.announce('Go', '', 0.9); c.audio.chime(72, 1, 0.9); for (const e of this.field) e.d.v = e.r.id === 'pennant' ? 24 : 9; this.stage = 'go'; this.clockAt = 0; } } return;
     }
-    this.clockAt += dt; this.rivalsGo(dt); if (!this.watch && this.stage === 'go') this.mineGo(dt);
+    c.law.deaf = this.stage === 'go' && !this.watch ? 'reckless' : null; this.clockAt += dt; this.rivalsGo(dt); if (!this.watch && this.stage === 'go') this.mineGo(dt);
     const at = this.watch ? ((this.field[0]!.d.s % T.path.long) + T.path.long) % T.path.long : this.s; T.light(this.t, dt, at,  this.stage === 'go' && !this.watch ? this.next : -1, this.lap === this.laps - 1);
     if (this.watch && this.stage === 'go' && this.field.filter((e) => e.time > 0 || e.out).length >= Math.min(3, this.field.length)) this.finish(null);
     if (this.stage === 'done' && (this.end += dt) > 9) this.over = true;
@@ -60,6 +60,8 @@ export class Race implements Run {
     const M = this.M, c = M.c, T = this.T, k = M.car, p = T.path; if (!k) { if ((this.away += dt) > 14) this.finish('You got out.'); return; } if (k.hp < this.hp) k.hp += (this.hp - k.hp) * 0.6; this.hp = k.hp; if (k.hp <= 0 || k.blown) { this.finish('Your vehicle did not last.'); return; }
     // How far round: the nearest bit of the line near where that was last.
     let best = 1e18, j = this.i; for (let q = -4; q < 26; q++) { const i = (this.i + q + p.n - 1) % (p.n - 1), d = T.pts[i]!.distanceToSquared(k.pos); if (d < best) { best = d; j = i; } } const g = T.gates[this.next]!; this.i = j; const lapEnd = this.next === 0 && p.s[j]! > p.long * 0.6 ? 0 : p.s[j]!; this.s = Math.min(lapEnd, g.s);
+    // The line helps to hold it up, as far as a line can.
+    { const v = Math.max(0, c.cars.speed), to = seekNear(p.s, (p.s[j]! + 4 + v * 0.35) % p.long); c.cars.carry = Math.sqrt(best) < 40 ? T.pts[to]!.length() : null; }
     const off = Math.sqrt(best); if (off > 130) { if ((this.away += dt) > 16) { this.finish('You left the course.'); return; } } else this.away = Math.max(0, this.away - dt * 2);
     a.copy(k.pos).sub(g.pos); const along = a.dot(g.fwd), wide = Math.sqrt(Math.max(0, a.lengthSq() - along * along)); if (along > -4 && along < 26 && wide < g.r + 4) this.through();
     if (c.input.pressed('KeyT') && !c.talk.isOpen) { const back = this.next ? T.gates[this.next - 1]!.s : this.lap ? p.long - 1 : 0, at = T.place(back, V()), i = seekNear(p.s, back); M.set(k, at, T.dir(i, V())); this.i = i; c.audio.whoosh(0.4); c.cars.speed = 0; }
@@ -70,7 +72,7 @@ export class Race implements Run {
   }
   private get rank() { return 1 + this.field.filter((e) => !e.out && this.done(e) > this.mineS).length; }
   private finish(quit: string | null) {
-    if (this.stage === 'done') return; const was = this.stage; this.stage = 'done'; const rank = this.rank, L = [...this.field].sort((x, y) => (x.out ? 1 : 0) - (y.out ? 1 : 0) || (x.time || 1e9) - (y.time || 1e9) || this.done(y) - this.done(x)).map((e) => e.r as Rival | null); if (!this.watch && !quit) L.splice(rank - 1, 0, null);
+    if (this.stage === 'done') return; this.M.c.cars.carry = null; this.M.c.law.deaf = null; const was = this.stage; this.stage = 'done'; const rank = this.rank, L = [...this.field].sort((x, y) => (x.out ? 1 : 0) - (y.out ? 1 : 0) || (x.time || 1e9) - (y.time || 1e9) || this.done(y) - this.done(x)).map((e) => e.r as Rival | null); if (!this.watch && !quit) L.splice(rank - 1, 0, null);
     if (quit && was !== 'go') this.over = true; this.M.c.audio.chime(quit ? 50 : 76, 1, 1.6); this.onEnd({ order: L, place: quit ? 99 : rank, time: this.clockAt, quit });
   }
   goal() {
@@ -82,6 +84,6 @@ export class Race implements Run {
     if (this.stage === 'lay' || this.stage === 'done') return []; const at = this.M.at; if (this.stage === 'line') return this.watch ? [] : [mark('start', this.start, 'Start line', at, 4)]; const out: Sight[] = []; if (!this.watch) { const g = this.T.gates[this.next]!, d = g.pos.distanceTo(at); if (d > 60) out.push({ key: 'mile-gate', pos: g.pos, label: '', sub: metres(d), css: '#ffb35c', job: true, edge: true }); }
     for (const e of this.field) { const d = e.d.car.pos.distanceTo(at); if (!e.out && d > 8 && d < (this.watch ? 900 : 260)) out.push({ key: `mile-${e.r.id}`, pos: b.copy(e.d.car.pos).addScaledVector(a.copy(e.d.car.pos).normalize(), 3).clone(), label: e.r.short, css: e.r.id === 'pennant' ? '#ff6a5c' : '#9fd4ff' }); } return out;
   }
-  dispose() { if (this.mine) this.mine.keys = this.keys; this.T.dispose(); for (const e of this.field) this.M.off(e.d.car); this.field.length = 0; }
+  dispose() { this.M.c.cars.carry = null; this.M.c.law.deaf = null; if (this.mine) this.mine.keys = this.keys; this.T.dispose(); for (const e of this.field) this.M.off(e.d.car); this.field.length = 0; }
 }
 const seekNear = (s: ArrayLike<number>, at: number) => { let i = 0; while (i < s.length - 2 && s[i + 1]! <= at) i++; return i; };

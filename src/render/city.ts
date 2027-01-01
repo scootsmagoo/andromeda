@@ -123,6 +123,7 @@ export class City {
 
   /** The town's written things, for whoever hangs signs of their own. */
   get signs() { return this.street!.signs; }
+  /** Shop fronts one can walk up to, by block key: citystreet.ts. */ get fronts() { return this.street?.fronts ?? null; }
 
   /** True while there is a hole where one would look first: houses within a few streets, and what is on the pavement outside the door. */
   get raw() { const [r0, r1] = this.rings; if (this.busy && r0 && r1) { for (const t of r1.tiles.values()) if (!t.up && t.dist < 900) return true; for (const t of r0.tiles.values()) if (!t.up && t.dist < 140) return true; } return false; }

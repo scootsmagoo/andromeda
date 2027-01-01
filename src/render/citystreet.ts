@@ -37,6 +37,8 @@ const dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
 export interface Cut { v0: number; v1: number; b0: number[]; b1: number[]; tree: TreeSpot | null }
 
 /** Hands furniture to a tile: prisms go in the bag with the buildings' small fittings, everything else in the soup. */
+/** One shop front: the middle of its foot in its block's metres, `y` over the block's ground, looking along (-sin a, cos a), `w` half its width. */
+export interface ShopFront { x: number; z: number; a: number; w: number; y: number; name: string; trade: string }
 export class CityStreet {
   readonly signs: CitySigns;
   readonly mat: THREE.MeshStandardMaterial;
@@ -48,8 +50,10 @@ export class CityStreet {
   dispose() { this.signs.dispose(); this.mat.dispose(); }
 
   /** Everything you see from the pavement of one block that is not a wall. Pauses often: it is a lot. */
+  /** Shop fronts on the pavement of each block drawn lately, in order, for whoever has something behind them. */ readonly fronts = new Map<number, ShopFront[]>();
   *dress(o: Block, x: number, y: number, z: number, bag: PrismBag, soup: Soup, spots: TreeSpot[], tint: Tint, cuts: Map<number, Cut>): Generator<void, void> {
     const { L, faction } = this, { eu, ev, lu, lv } = o, style = faction.style, look = L.look(o), rng = new Rng(hash32(o.key, 0xd2)), light = this.kit.uCLight.value.toArray() as Rgb;
+    this.fronts.delete(o.key); this.fronts.set(o.key, []); if (this.fronts.size > 160) this.fronts.delete(this.fronts.keys().next().value!);
     // City worlds are not flat: ask the ground at the corners and lean between them.
     const q: Vec3 = [0, 0, 0], g = [0, 0, 0, 0], T = L.terrain;
     if (L.world) for (let i = 0; i < 4; i++) { L.at(o, (i & 1 ? 0.5 : -0.5) * lu, (i & 2 ? 0.5 : -0.5) * lv, q); g[i] = T.height(q[0], q[1], q[2]) - o.ground; }
@@ -244,7 +248,7 @@ export class CityStreet {
       if (i === door) { d.entrance(w, street); continue; }
       // Trade gathers at the corners; half way along people have their front doors.
       const u = long ? X : Z, s = Math.min(u - lo, hi - u) / Math.max(1, (hi - lo) / 2);
-      if (r.chance(busy * (street ? bustle(s, line % 8 === 0) : 1))) d.shop(this.signs, w, v.t, street);
+      if (r.chance(busy * (street ? bustle(s, line % 8 === 0) : 1))) { const sh = d.shop(this.signs, w, v.t, street); if (street) this.fronts.get(o.key)?.push({ x: X, z: Z, a, w, y: ground(X, Z), name: sh.name, trade: sh.trade }); }
       else if (d.style === 'iron') { if (r.chance(street ? 0.45 : 0.12)) bills(d, this.signs, w, r); else if (street && r.chance(0.4)) quiet(d, w, d.style); }
       else if (street && r.chance(0.75)) quiet(d, w, d.style);
       else if (r.chance(0.18)) d.wallThings(w);
@@ -384,7 +388,7 @@ export class Draw {
     } else if (kind === 'flat') { box(0, deep * 0.45, aw, deep * 0.45, ay - 0.12, ay, Skin.Metal, dim(c, 0.6)); g.use(Mat.Lamp, neon ? this.neon() : warm, warm, neon ? 5 : 3); g.quad(-aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.05, deep * 0.9 + 0.02, aw, ay - 0.09, deep * 0.9 + 0.02, -aw, ay - 0.09, deep * 0.9 + 0.02); }
     else if (kind === 'round') for (const e of [-0.5, 0.5]) { g.use(Mat.Cloth, c, two, stripe); const n = 6; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI, q = 0.95, u = (i % 2 ? 0.5 : 1.5) * stripe / 64, t = g.v(e * aw, ay, 0.05, 0, 1, 0.3, u, 0), k = g.v(e * aw + Math.cos(a) * q, ay - 0.6, 0.05 + Math.sin(a) * q, Math.cos(a), 1, Math.sin(a), u, 0), m = g.v(e * aw + Math.cos(b) * q, ay - 0.6, 0.05 + Math.sin(b) * q, Math.cos(b), 1, Math.sin(b), u, 0); g.tri(t, k, m); } }
     g.spill(0, 0.1, w * 1.05, 4.4, neon ? mixRgb(warm, this.neon(), 0.35) : warm, 0.11);
-    if (!street) return;
+    if (!street) return shop;
     if (r.chance(0.55)) hangingSign(this, S, r.pick([-1, 1]) * w * 0.94, shop.trade, neon);
     // What the shopkeeper has put out by the door.
     for (const e of [-1, 1]) if (r.chance(0.45)) {
@@ -393,6 +397,7 @@ export class Draw {
       else if (k < 0.65) { box(lx, 0.28, 0.22, 0.22, 0, 0.42, Skin.Solid, r.pick(look.cloth), 8, 1.2); this.flowers(lx, 0.72, 0.28, 0.32, 0.4, r); }
       else { this.plain(WOOD); for (const q of [-0.3, 0.3]) g.rod(lx + q, 0, 0.3, lx + q, 0.45, 0.3, 0.02, 0.02, 3); box(lx, 0.3, 0.42, 0.18, 0.42, 0.47, Skin.Wood, WOOD); }
     }
+    return shop;
   }
   goods(x: number, y: number, z: number, w: number, d: number, n: number) { const { g, r } = this; for (let i = 0; i < n; i++) { this.plain(dim(r.pick(GOODS), r.range(0.8, 1.2))); g.bulb(x + ((i + 0.5) / n - 0.5) * 2 * w, y, z + r.range(-1, 1) * d, r.range(0.09, 0.14)); } }
   entrance(w: number, street: boolean) {

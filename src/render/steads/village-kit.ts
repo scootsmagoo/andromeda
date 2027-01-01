@@ -33,7 +33,7 @@ export function paletteOf(way: Way, people: PeopleId | null, colours: readonly s
   const S = STUFF[way], P = people ? PEOPLES[people] : null, tint = (l: Rgb[]) => l.map((c) => dull(blend(c, rng.pick(l), 0.25), rng.range(0.9, 1.1))), walls = tint(S.walls), cs = colours.map((c) => dull(rgb(c), 0.72)), lum = green[0] + green[1] + green[2], g: Rgb = lum < 0.06 ? [0.07, 0.13, 0.04] : blend(green, [0.08, 0.16, 0.045], 0.45);
   if (P) for (let i = 0; i < walls.length; i += 2) walls[i] = blend(walls[i]!, dull(P.walls[i % P.walls.length]! as Rgb, 0.8), 0.45);
   const accent: Rgb = odd ? rng.pick(of([0.34, 0.08, 0.3], [0.06, 0.24, 0.3], [0.42, 0.14, 0.08], [0.3, 0.26, 0.05])) : rng.pick(of([0.14, 0.2, 0.04], [0.05, 0.15, 0.06], [0.24, 0.2, 0.04]));
-  return { walls, roof: tint(S.roof), wood: S.wood, dark: dull(S.wood, 0.55), trim: cs[0]!, door: cs, cloth: [...cs, ...(P ? P.cloth.slice(0, 2).map((c) => dull(c as Rgb, 0.75)) : [])], stone: blend([0.25, 0.24, 0.22], earth, 0.3), leaf: [dull(blend(g, accent, 0.55), 0.95), dull(blend(g, accent, 0.3), 0.75), dull(blend(g, accent, 0.75), 1.25)], fruit: cs[1]!, lamp: (P?.light[0] as Rgb) ?? [1, 0.66, 0.32], grass: g };
+  return { walls, roof: tint(S.roof), wood: S.wood, dark: dull(S.wood, 0.55), trim: cs[0]!, door: cs, cloth: [...cs, ...(P ? P.cloth.slice(0, 2).map((c) => dull(c as Rgb, 0.75)) : [])], stone: blend([0.25, 0.24, 0.22], earth, 0.3), leaf: [dull(blend(g, accent, 0.55), 0.95), dull(blend(g, accent, 0.3), 0.75), dull(blend(g, accent, 0.75), 1.25)], fruit: cs[1]!, lamp: P ? blend(P.light[0] as Rgb, [1, 0.68, 0.36], 0.55) : [1, 0.66, 0.32], grass: g };
 }
 
 /** Four drawings of one village: what is seen from the next hill, what is seen from the lane, what is seen from indoors, and what shines. */

@@ -20,9 +20,9 @@ export const FALLS = {
   ember: { n: 1900, box: 30, size: [0.005, 0.016], rgb: [1, 0.34, 0.07], a: 1, fall: -0.5, swirl: 1.5, streak: 0.022, glow: 11, sail: 0.8 },
   sand: { n: 260, box: 90, size: [3, 9], rgb: [0.8, 0.52, 0.3], a: 0.16, fall: 0.1, swirl: 2, streak: 0.5, halo: 0.6, soft: 3, sail: 1 },
   grit: { n: 2600, box: 20, size: [0.002, 0.005], rgb: [0.85, 0.6, 0.38], a: 0.75, fall: 0.5, swirl: 0.5, streak: 0.016, halo: 0.8, sail: 1 },
-  spores: { n: 1500, box: 26, size: [0.005, 0.02], rgb: [0.55, 1, 0.42], a: 0.8, fall: -0.16, swirl: 0.9, streak: 0, glow: 1.5, halo: 1, sail: 0.5 },
+  spores: { n: 1500, box: 26, size: [0.007, 0.028], rgb: [0.55, 1, 0.42], a: 0.8, fall: -0.16, swirl: 0.9, streak: 0, glow: 3, halo: 1, sail: 0.5 },
   dust: { n: 1500, box: 18, size: [0.0016, 0.0045], rgb: [1, 0.97, 0.9], a: 0.9, fall: 0.12, swirl: 0.35, streak: 0, wink: 26, halo: 2, sail: 0.3 },
-  sparks: { n: 900, box: 22, size: [0.004, 0.009], rgb: [0.5, 0.7, 1], a: 1, fall: -0.05, swirl: 0.5, streak: 0, glow: 1, wink: 20, low: 1.5, sail: 0 },
+  sparks: { n: 900, box: 22, size: [0.006, 0.016], rgb: [0.5, 0.7, 1], a: 1, fall: -0.05, swirl: 0.6, streak: 0, glow: 2.5, wink: 20, low: 2.2, sail: 0 },
 } satisfies Record<string, Sort>;
 export type FallId = keyof typeof FALLS;
 const SHARE = { least: 0.16, low: 0.32, medium: 0.7, high: 1 } as const, GRID = 16, SPAN = 30;
@@ -66,7 +66,7 @@ void main() {
   float r = length(vQ); if (r > 1.0) discard; float gap = viewDepth(gl_FragCoord.xy / uRes) + vP.z; if (gap < 0.0) discard;
   float a = (1.0 - r * r) * vK; a *= uSoft > 0.0 ? a * smoothstep(0.0, uSoft, gap) * uAlpha : uAlpha * (2.0 - a * uAlpha);
   float f = max(dot(normalize(vP), uSunV), 0.0); vec3 E = sunAt(vP), S = skyAt(vP, vec3(0.0, 1.0, 0.0)), c = uCol * (E * (0.13 + uHalo * f * f * f * f * 0.3) + S * 0.45);
-  float w = uWink > 0.0 ? pow(max(0.0, sin(uTime * (0.8 + vR * 2.2) + vR * 170.0)), 24.0) : 1.0; if (uWink > 0.0 && uGlow <= 0.0) c += uCol * E * w * uWink * 0.04;
+  float w = uWink > 0.0 ? pow(max(0.0, sin(uTime * (0.8 + vR * 2.2) + vR * 170.0)), uGlow > 0.0 ? 7.0 : 24.0) : 1.0; if (uWink > 0.0 && uGlow <= 0.0) c += uCol * E * w * uWink * 0.04;
   c += uCol * uGlow * (uWink > 0.0 ? w * uWink : 0.55 + 0.45 * sin(uTime * (3.0 + vR * 9.0) + vR * 50.0)); gl_FragColor = vec4(c * a, a);
 }`;
 
@@ -113,12 +113,12 @@ export class Lines {
   /** A fork from a cloud to a spot on the ground. */
   fork(seed: number, top: V3, foot: V3) {
     const r = new Rng(seed), p = V(), was = V(), d = V().copy(foot).sub(top), len = d.length(), e = V().set(d.y, d.z, -d.x).cross(d).normalize(), f = V().copy(d).cross(e).normalize(); this.clear(); this.at.copy(foot); const at = (k: number, x: number, y: number) => p.copy(top).sub(foot).addScaledVector(d, k).addScaledVector(e, x).addScaledVector(f, y);
-    let x = 0, y = 0; was.copy(top).sub(foot); const N = 26; for (let i = 1; i <= N; i++) { const k = i / N; x = (x + r.range(-1, 1) * len * 0.028) * (1 - 0.6 * smooth(k)); y = (y + r.range(-1, 1) * len * 0.028) * (1 - 0.6 * smooth(k)); at(k, i === N ? 0 : x, i === N ? 0 : y); this.seg(was, p, 1, 1); if (i > 3 && i < N - 3 && r.chance(0.24)) { const q = V().copy(p), w = V().copy(p), sx = r.range(-1, 1), sy = r.range(-1, 1); for (let j = 1, n = 4 + Math.floor(r.range(0, 5)); j <= n; j++) { q.copy(w).addScaledVector(d, 0.025).addScaledVector(e, (sx * 0.03 + r.range(-0.02, 0.02)) * len).addScaledVector(f, (sy * 0.03 + r.range(-0.02, 0.02)) * len); const a = 0.5 * (1 - (j - 1) / n), b = 0.5 * (1 - j / n); this.seg(w, q, a, b, 0.6); w.copy(q); } } was.copy(p); }
+    // Shorter and shorter joints toward the ground, which is where somebody may be standing to look at them.
+    let x = 0, y = 0, k0 = 0; was.copy(top).sub(foot); const N = 44; for (let i = 1; i <= N; i++) { const k = 1 - (1 - i / N) ** 2.6, s = (k - k0) * len, back = 1 - 0.1 - 0.75 * clamp((i - N + 7) / 7, 0, 1); k0 = k; x = (x + r.range(-1, 1) * s * 0.75) * back; y = (y + r.range(-1, 1) * s * 0.75) * back; at(k, i === N ? 0 : x, i === N ? 0 : y); this.seg(was, p, 1, 1); if (i > 3 && i < N - 5 && r.chance(0.2)) { const q = V().copy(p), w = V().copy(p), sx = r.range(-1, 1), sy = r.range(-1, 1), g = Math.max(s, 9) * 0.8; for (let j = 1, n = 4 + Math.floor(r.range(0, 5)); j <= n; j++) { q.copy(w).addScaledVector(d, (g * 0.8) / len).addScaledVector(e, (sx + r.range(-0.8, 0.8)) * g).addScaledVector(f, (sy + r.range(-0.8, 0.8)) * g); this.seg(w, q, 0.5 * (1 - (j - 1) / n), 0.5 * (1 - j / n), 0.6); w.copy(q); } } was.copy(p); }
     this.flush();
   }
   dispose() { this.w.fx.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
-const smooth = (x: number) => { const k = clamp((x - 0.7) / 0.3, 0, 1); return k * k; };
 
 /** Little crowns where drops land, and stones of hail that jump. */
 class Splashes {
@@ -150,7 +150,7 @@ export class Whirl {
       vertexShader: 'varying vec3 vO, vP, vN; uniform float uTime, uTall; void main() { vO = vec3(position.xz * 3.0, position.y); vec3 p = position; p.x += sin(p.y * 4.0 + uTime * 0.7) * 0.07 * p.y; p.z += cos(p.y * 3.1 + uTime * 0.53) * 0.07 * p.y; vec4 v = modelViewMatrix * vec4(p * uTall, 1.0); vP = v.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * v; }',
       fragmentShader: `varying vec3 vO, vP, vN; uniform vec3 uCol; uniform float uTime, uK; uniform vec2 uRes; uniform highp sampler3D uVol; ${LIT_PARS} ${DEPTH_GLSL}
         void main() { float gap = viewDepth(gl_FragCoord.xy / uRes) + vP.z; if (gap < 0.0) discard; float s = uTime * (2.6 - 1.4 * vO.z), c = cos(s), q = sin(s); vec2 o = mat2(c, -q, q, c) * vO.xy; float n = textureLod(uVol, vec3(o * 0.5, vO.z * 1.3 - uTime * 0.12), 0.0).b * 0.6 + textureLod(uVol, vec3(o * 1.6, vO.z * 4.0 - uTime * 0.3), 0.0).g * 0.4, f = abs(dot(normalize(vP), normalize(vN)));
-          float a = smoothstep(0.36, 0.72, n + 0.16 * exp(-vO.z * 9.0)) * smoothstep(0.0, 0.5, f) * smoothstep(1.0, 0.55, vO.z) * uK * smoothstep(0.0, 2.5, gap) * 0.55 * smoothstep(0.6, 3.0, -vP.z); vec3 C = uCol * (sunAt(vP) * (0.13 + 0.2 * pow(max(dot(normalize(vP), uSunV), 0.0), 4.0)) + skyAt(vP, vec3(0.0, 1.0, 0.0)) * 0.42); gl_FragColor = vec4(C * a, a); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; w.fx.add(this.mesh);
+          float a = smoothstep(0.3, 0.62, n + 0.16 * exp(-vO.z * 9.0)) * smoothstep(0.0, 0.5, f) * smoothstep(1.0, 0.55, vO.z) * uK * smoothstep(0.0, 2.5, gap) * 0.85 * smoothstep(0.6, 3.0, -vP.z); vec3 C = uCol * (sunAt(vP) * (0.13 + 0.2 * pow(max(dot(normalize(vP), uSunV), 0.0), 4.0)) + skyAt(vP, vec3(0.0, 1.0, 0.0)) * 0.42); gl_FragColor = vec4(C * a, a); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; w.fx.add(this.mesh);
   }
   private q = new THREE.Quaternion();
   place(time: number) { const m = this.mesh; m.visible = this.k > 0.01; if (!m.visible) return; m.material.uniforms.uTime!.value = time % 3600; m.material.uniforms.uK!.value = this.k; m.position.copy(this.pos).applyQuaternion(this.body.quat).add(this.body.pos).sub(this.w.camPos); m.quaternion.copy(this.body.quat).multiply(this.q.setFromUnitVectors(Y, V().copy(this.pos).normalize())); }

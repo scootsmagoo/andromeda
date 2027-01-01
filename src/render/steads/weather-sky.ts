@@ -50,7 +50,7 @@ void thick(int i, vec3 rd, float far, float jit, inout vec3 col) {
     else { float D = bb * bb - hh * C; if (D <= 0.0) return; D = sqrt(D); t0 = max(t0, (bb - D) / hh); t1 = min(t1, (bb + D) / hh); }
   }
   if (uAlt < lid) { if (rd.y > 1e-4) t1 = min(t1, (lid - uAlt) / rd.y); } else { if (rd.y > -1e-4) return; t0 = max(t0, (uAlt - lid) / -rd.y); }
-  t1 = min(t1, t0 + 7.0 / b.x); if (t1 <= t0) return;
+  t1 = min(t1, t0 + 7.0 / b.x + (t0 > uNear + 1.0 ? a.w * a.z * 1.1 : 0.0)); if (t1 <= t0) return;
   float len = t1 - t0, T = 1.0, prev = 0.0; vec3 L = vec3(0.0);
   for (int j = 0; j < uSteps + uNil; j++) {
     float u = (float(j) + 1.0) / float(uSteps), s1 = u * u * len, m = mix(prev, s1, jit), t = t0 + m, h = high(rd, t); vec2 p = rd.xz * t - a.xy;
@@ -79,7 +79,7 @@ vec3 aurora(vec3 rd, float jit) {
     float fall = smoothstep(0.0, 0.05, f) * exp(-f * 3.2), pulse = 1.0 + uAur.y * exp(-pow(abs(fract(length(p) / 130e3 - uAur.z) - 0.5) * 5.0, 2.0)) * 3.0;
     sum += line * ray * fall * pulse * mix(uAurC.rgb, uAurD.rgb, smoothstep(0.12, 0.65, f + (w.x) * 0.5)) * smoothstep(420e3, 120e3, t);
   }
-  return sum * (9.0 / n) * uAur.x * smoothstep(0.02, 0.12, rd.y);
+  return sum * (3.2 / n) * uAur.x * smoothstep(0.02, 0.12, rd.y);
 }
 
 void main() {
@@ -119,7 +119,7 @@ void main() {
     if (a < 56.0) {
       float in_ = uBow.x * smoothstep(40.0, 900.0, far) * (0.3 + 0.7 * smoothstep(-0.2, 0.75, dot(normalize(rd.xz + 1e-5), uBow.yz))) * (0.75 + 0.5 * textureLod(uVol, vec3(rd.xz * 0.8, rd.y), 0.0).b);
       vec3 b = spectrum((a - 40.4) / 2.0) + vec3(0.09) * (1.0 - smoothstep(37.0, 41.0, a)) * smoothstep(0.0, 30.0, a) + spectrum((a - 38.9) / 1.1) * 0.12;
-      if (uBow.w > 0.0) b += spectrum((53.4 - a) / 3.2) * 0.4 * uBow.w; col *= 1.0 - 0.1 * in_ * smoothstep(42.6, 43.2, a) * smoothstep(51.0, 50.0, a); col += b * uBowC * in_;
+      if (uBow.w > 0.0) b += spectrum((53.4 - a) / 3.2) * 0.3 * uBow.w; col *= 1.0 - 0.1 * in_ * smoothstep(42.6, 43.2, a) * smoothstep(51.0, 50.0, a); col += b * uBowC * in_;
     }
   }
   if (uHalo.x > 0.0) {

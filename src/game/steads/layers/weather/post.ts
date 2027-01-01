@@ -18,6 +18,8 @@ import { QUIET, keeper } from './words';
 /** A weather post: a roof on four legs just outside a village, with a mast, a bell, a barrel and somebody who has an opinion. */
 type V3 = THREE.Vector3;
 const MAST = 12.5, MX = 3.6, MZ = -1.6;
+/** Boxes by their middles, which is how one thinks of a board. */
+class Bench extends Kit { override box(x: number, y: number, z: number, sx: number, sy: number, sz: number, b = 0) { return super.box(x, y - sy / 2, z, sx, sy, sz, b); } }
 /** Level ground beside a stead that nobody is using. */
 export function postSite(s: Stead, b: PlanetBody): Site | null {
   const R = b.def.radius, e = V(s.dir.z, 0, -s.dir.x).normalize(), f = V().copy(e).cross(s.dir), p = V(), q = V(), r = s.radius + 26; let best: V3 | null = null, cost = 0.9;
@@ -27,7 +29,7 @@ export function postSite(s: Stead, b: PlanetBody): Site | null {
 export class WeatherPost extends OpenPlace {
   private arms = new THREE.Group(); private vane = new THREE.Group(); private bell = new THREE.Group(); private water!: THREE.Mesh; private spin = 0; private swing = 0; private rung = 0; private knell = 0; private keeperSoul: Soul; private who: string; private charged: Visit | null = null; private full = 0; private asked = 0; readonly tip = V(); ringing = false;
   constructor(readonly stead: Stead, site: Site, body: PlanetBody, c: Ctx, private sky: Skies) {
-    super(site, body, c, livery(null), { light: [1, 0.72, 0.42] as Rgb }); const rng = new Rng(site.seed), C = cultureOf(body.def), k = new Kit(), wood: Rgb = [0.2, 0.125, 0.07], pale: Rgb = [0.34, 0.25, 0.16], iron: Rgb = [0.12, 0.125, 0.14], n = parseInt(C.colours[site.seed % 3]!.slice(1), 16), paint = [n >> 16, (n >> 8) & 255, n & 255].map((v) => (v / 255) ** 2.2 * 0.8) as unknown as Rgb; this.who = properName(rng);
+    super(site, body, c, livery(null), { light: [1, 0.72, 0.42] as Rgb }); const rng = new Rng(site.seed), C = cultureOf(body.def), k = new Bench(), wood: Rgb = [0.2, 0.125, 0.07], pale: Rgb = [0.34, 0.25, 0.16], iron: Rgb = [0.12, 0.125, 0.14], n = parseInt(C.colours[site.seed % 3]!.slice(1), 16), paint = [n >> 16, (n >> 8) & 255, n & 255].map((v) => (v / 255) ** 2.2 * 0.8) as unknown as Rgb; this.who = properName(rng);
     const S = this.S, lo = Math.max(...[[0, 0], [-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => this.ground(x!, z!))), F = lo + 0.16;
     this.clear([{ x: 0, z: 0, r: 5.5 }, { x: MX, z: MZ, r: 1.6 }]);
     this.later(() => {
@@ -53,18 +55,18 @@ export class WeatherPost extends OpenPlace {
       const g = this.ground(MX, MZ); this.foot = V(MX, g, MZ); this.top = g + MAST; k.mat([0.24, 0.23, 0.22], K.metal).lathe([[0.55, g - 0.6], [0.5, g + 0.16], [0.42, g + 0.2], [0, g + 0.2]].map(([r, h]) => [r!, h!] as const), 10, { flat: true });
       k.at(MX, 0, MZ, () => { k.mat(wood, K.wall, 6).rod([0, g, 0], [0, g + 8.6, 0], 0.12, 9, 0.07); k.mat([0.45, 0.22, 0.1], K.metal).rod([0, g + 8.4, 0], [0, g + MAST, 0], 0.03, 7, 0.008); k.rod([0.13, g + 1.1, 0], [0.09, g + 8.5, 0], 0.016, 6); for (const h of [2.4, 4.6, 6.8]) k.mat([0.5, 0.46, 0.4], K.paint).lathe([[0.05, g + h], [0.06, g + h + 0.05], [0.05, g + h + 0.1]], 8); k.mat(iron, K.metal).box(0.5, g + 0.42, 0, 0.5, 0.5, 0.5, 0.03); });
       for (const a of [0.6, 2.7, 4.8]) { const x = MX + Math.cos(a) * 3.1, z = MZ + Math.sin(a) * 3.1, y = this.ground(x, z); k.mat(iron, K.metal).rod([MX, g + 7.4, MZ], [x, y, z], 0.014, 4); k.mat(wood, K.wall).rod([x, y - 0.2, z], [x, y + 0.25, z], 0.05, 6); } S.box({ x: MX, z: MZ, r: 0, hx: 0.16, hz: 0.16, y0: g - 1, y1: g + 8 }); S.box({ x: MX + 0.5, z: MZ, r: 0, hx: 0.26, hz: 0.26, y0: g - 1, y1: g + 0.68, top: true });
-      this.seat.global(MX, this.top, MZ, this.tip); const A = new Kit(); for (let i = 0; i < 3; i++) { const a = i * 2.094, x = Math.cos(a) * 0.52, z = Math.sin(a) * 0.52; A.mat(iron, K.metal).rod([0, 0, 0], [x, 0, z], 0.012, 5); A.mat(paint, K.paint).ball(x, 0, z, 0.1, 8, 0.1); } this.mesh(A, this.arms); this.arms.position.set(MX, g + 9.3, MZ); this.group.add(this.arms);
-      const W = new Kit(); W.mat([0.42, 0.26, 0.08], K.metal).rod([0, 0, -0.75], [0, 0, 0.6], 0.018, 6); W.lathe([[0.03, -0.06], [0.03, 0.06]], 8); W.at(0, 0, 0.82, () => W.lathe([[0.075, 0], [0, 0.24]], 8), 0, Math.PI / 2); W.mat(paint, K.paint).box(0, 0.02, -0.72, 0.02, 0.32, 0.42); this.mesh(W, this.vane); this.vane.position.set(MX, g + 8.95, MZ); this.group.add(this.vane);
-      const B = new Kit(); B.mat([0.46, 0.27, 0.08], K.metal).lathe([[0.15, -0.36], [0.135, -0.28], [0.1, -0.14], [0.08, -0.06], [0, -0.03]], 18); B.mat(iron, K.metal).ball(0, -0.34, 0, 0.032, 8); B.rod([0, -0.34, 0], [0, 0, 0], 0.01, 5); this.mesh(B, this.bell); this.bell.position.set(-2.45, F + 2.35, 1.8); this.group.add(this.bell);
+      this.seat.global(MX, this.top, MZ, this.tip); const A = new Bench(); for (let i = 0; i < 3; i++) { const a = i * 2.094, x = Math.cos(a) * 0.52, z = Math.sin(a) * 0.52; A.mat(iron, K.metal).rod([0, 0, 0], [x, 0, z], 0.012, 5); A.mat(paint, K.paint).ball(x, 0, z, 0.1, 8, 0.1); } this.mesh(A, this.arms); this.arms.position.set(MX, g + 9.3, MZ); this.group.add(this.arms);
+      const W = new Bench(); W.mat([0.42, 0.26, 0.08], K.metal).rod([0, 0, -0.75], [0, 0, 0.6], 0.018, 6); W.lathe([[0.03, -0.06], [0.03, 0.06]], 8); W.at(0, 0, 0.82, () => W.lathe([[0.075, 0], [0, 0.24]], 8), 0, Math.PI / 2); W.mat(paint, K.paint).box(0, 0.02, -0.72, 0.02, 0.32, 0.42); this.mesh(W, this.vane); this.vane.position.set(MX, g + 8.95, MZ); this.group.add(this.vane);
+      const B = new Bench(); B.mat([0.46, 0.27, 0.08], K.metal).lathe([[0.15, -0.36], [0.135, -0.28], [0.1, -0.14], [0.08, -0.06], [0, -0.03]], 18); B.mat(iron, K.metal).ball(0, -0.34, 0, 0.032, 8); B.rod([0, -0.34, 0], [0, 0, 0], 0.01, 5); this.mesh(B, this.bell); this.bell.position.set(-2.45, F + 2.35, 1.8); this.group.add(this.bell);
       this.jar = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9).scale(1, 1.3, 1), new THREE.MeshBasicMaterial({ color: 0x000000 })); this.jar.position.set(MX + 0.5, g + 0.82, MZ); this.group.add(this.jar); this.bin.push(this.jar.geometry, this.jar.material as THREE.Material);
     });
     this.finish(k); this.keeperSoul = this.add({ pos: V(0.2, F, 0.6), face: V(0, 0, 1), seed: rng.seed(), hat: 1, cloth: paint, trim: pale });
   }
   private barrel = V(); private foot = V(); private top = 0; private jar!: THREE.Mesh;
   /** Whether a bolt that lands here goes for the mast, and where the wire ends. */
-  struck() { this.look2(0); }
+  struck(v: Visit | null) { if (v && !this.has(`j${v.e.seed % 46656}`)) this.charged = v; this.asked = 30; }
   private look2(wait: number) {
-    this.asked = wait; const t = this.sky.now, p = this.site.dir, F = this.sky.forecast, mine = F.ahead(p, t - this.body.def.day, t + 1).filter((v) => v.e.sort.bolts && v.k > 0.4 && v.from + 20 < t).at(-1) ?? null; this.charged = mine && !this.has(`j${mine.e.seed % 46656}`) ? mine : null; const b = F.barrel(p, t); this.full = this.has(`w${Math.floor(t / (this.body.def.day * 0.5))}`) ? 0 : b;
+    this.asked = wait; const t = this.sky.now, p = this.site.dir, F = this.sky.forecast, mine = this.sky.ahead(p, t - this.body.def.day, t + 1).filter((v) => v.e.sort.bolts && v.k > 0.4 && v.from + 20 < t).at(-1) ?? null; this.charged = mine && !this.has(`j${mine.e.seed % 46656}`) ? mine : null; const b = F.barrel(p, t); this.full = this.has(`w${Math.floor(t / (this.body.def.day * 0.5))}`) ? 0 : b;
   }
   tick(dt: number) {
     const A = this.sky.air, c = this.c; if ((this.asked -= dt) < 0) this.look2(7); this.spin += dt * (0.6 + A.wind * 0.55); this.arms.rotation.y = this.spin % 6.2832; const l = this.seat.dirLocal(this.sky.to, V()); let d = Math.atan2(-l.x, -l.z) - this.vane.rotation.y + Math.sin(c.time * 2.3) * 0.02 * A.wind * 0.3; d = Math.atan2(Math.sin(d), Math.cos(d)); this.vane.rotation.y += d * damp(1.4, dt);
@@ -78,7 +80,7 @@ export class WeatherPost extends OpenPlace {
   }
   private read() { this.c.audio.blip(); this.c.sheet.open(almanac(this.sky.pages(this.site.dir, this.stead.name), () => this.c.sheet.close())); }
   private chat() {
-    const s = this.sky, d = this.body.def, C = cultureOf(d), p = this.site.dir, t = s.now, next = s.forecast.ahead(p, t, t + d.day * 1.6).filter((v) => v.to > t + 20), R = regardOf(this.c, this.stead, this.body), r = new Rng(hash32(this.site.seed, Math.floor(t / 300))), who = { name: this.who, title: 'Weather-wise', at: this.seat.global(this.keeperSoul.pos.x, this.keeperSoul.pos.y, this.keeperSoul.pos.z, V()) };
+    const s = this.sky, d = this.body.def, C = cultureOf(d), p = this.site.dir, t = s.now, next = s.ahead(p, t, t + d.day * 1.6).filter((v) => v.to > t + 20), R = regardOf(this.c, this.stead, this.body), r = new Rng(hash32(this.site.seed, Math.floor(t / 300))), who = { name: this.who, title: 'Weather-wise', at: this.seat.global(this.keeperSoul.pos.x, this.keeperSoul.pos.y, this.keeperSoul.pos.z, V()) };
     const menu = (line: string): void => this.say(who, line, [
       { label: 'What is coming?', pick: () => menu(next[0] ? keeper(next[0], t, d.day) : r.pick(QUIET)) }, ...(next.length > 1 ? [{ label: 'And after that?', pick: () => menu(next.slice(1, 3).map((v) => keeper(v, t, d.day)).join(' ')) }] : []),
       { label: 'How do you know?', pick: () => menu(r.pick([`${C.minder.name} tells me. That, and the glass drops.`, 'You look at the sky, then you look at the goats, and you believe the goats.', `My mother kept this post, and hers. We have been wrong twice. ${C.oath} One of those was a wedding.`])) },

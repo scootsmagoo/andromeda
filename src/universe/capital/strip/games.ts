@@ -2,7 +2,7 @@
  * What is played on The Level Strip, with nothing to draw: rules, chances and what things pay, so that what is written on the wall is what is so
  * and a test can say so too. Everything that is thrown, turned or spun is asked of a `Luck`: a number from 0 up to 1.
  * What comes back for each 100 staked, played well: the Mean 97, the Plumb Line dice 98.6, the Ring 97.3 on a level floor, the machines 92 to 95,
- * the polishers 92, the Lean 98 (67 if one keeps it level, which is the joke of it). Cards among people depend on the people.
+ * the polishers 92, the Lean 97 (85 at most if one keeps it level, which is the joke of it). Cards among people depend on the people.
  */
 export type Luck = () => number;
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
@@ -71,14 +71,14 @@ export function machineBack(m: Machine): number {
 }
 
 // ---- The Lean: a plank on a point, ten weights, and the only building on the planet where it is allowed
-export const PLANK = { /** Weights are 1 to this. */ most: 8, /** How far down it may go on one side. */ edge: 4, /** What each weight that stays on makes it worth. */ step: 1.28, /** As many as there are. */ all: 10 } as const;
+export const PLANK = { /** Weights are 1 to this. */ most: 8, /** How far down it may go on one side. */ edge: 4, /** The first is a light one, to this, and always goes on. */ light: 4, /** What two on are worth, and what each one after that makes of it. */ two: 1.05, step: 1.2, /** As many as there are. */ all: 10 } as const;
 /** Ways, out of eight, that the next weight cannot be put down anywhere. */
 export const tips = (b: number): number => { let n = 0; for (let w = 1; w <= PLANK.most; w++) if (Math.abs(b - w) > PLANK.edge && Math.abs(b + w) > PLANK.edge) n++; return n; };
-export const leanWorth = (n: number) => cents(PLANK.step ** n);
+export const leanWorth = (n: number) => (n < 2 ? 0 : cents(PLANK.two * PLANK.step ** (n - 2)));
 /** What a plank leaning `b` with `n` on it is worth to somebody who never goes wrong, in stakes. */
 export function leanBest(b: number, n: number): { worth: number; stay: boolean } { const v = table()[n]![Math.abs(b)]!, take = n ? leanWorth(n) : 0; return { worth: v, stay: v > take + 1e-9 }; }
 let T: number[][] | null = null;
-function table(): number[][] { if (T) return T; T = []; for (let n: number = PLANK.all; n >= 0; n--) T[n] = Array.from({ length: PLANK.edge + 1 }, (_, b) => { const take = n ? leanWorth(n) : 0; if (n === PLANK.all) return take; let s = 0; for (let w = 1; w <= PLANK.most; w++) s += Math.max(...[b - w, b + w].map((q) => (Math.abs(q) <= PLANK.edge ? T![n + 1]![Math.abs(q)]! : 0))); return Math.max(take, s / PLANK.most); }); return T; }
+function table(): number[][] { if (T) return T; T = []; for (let n: number = PLANK.all; n >= 0; n--) T[n] = Array.from({ length: PLANK.edge + 1 }, (_, b) => { const take = n ? leanWorth(n) : 0; if (n === PLANK.all) return take; const top = n ? PLANK.most : PLANK.light; let s = 0; for (let w = 1; w <= top; w++) s += Math.max(...[b - w, b + w].map((q) => (Math.abs(q) <= PLANK.edge ? T![n + 1]![Math.abs(q)]! : 0))); return Math.max(take, s / top); }); return T; }
 
 // ---- Six machines for polishing floors, which are raced when the floor is clean
 export interface Runner { name: string; what: string; /** Share of the races it wins. */ p: number }

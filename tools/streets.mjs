@@ -3,7 +3,7 @@
 // Parts: look (eye level pictures of every sort of pitch by day, dusk and night), walk (the quarters, and what it costs), eat (cook, busker, cat), tales (plays tales through; TALE=parking,hush for some), roofs, feast (KIND=lanterns ...), budget.
 // SEAT=n takes the n-th town that will do. HOUR=dusk.
 import { play } from './lib/play.mjs';
-const PARTS = ['look', 'walk', 'eat', 'tales', 'roofs', 'feast', 'budget', 'hero'];
+const PARTS = ['look', 'walk', 'eat', 'tales', 'roofs', 'feast', 'budget', 'hero', 'kinds'];
 export default async (page, shot, base, args) => {
   const parts = args.filter((a) => PARTS.includes(a)), part = (p) => (parts.length ? parts.includes(p) : ['look', 'eat'].includes(p));
   const env = process.env, { go, look, ok, done } = await play(page, shot, base);
@@ -33,6 +33,7 @@ export default async (page, shot, base, args) => {
           if (d) { const q = window.DL; if (d.key === 'st:push' || (q?.zone && q.at > q.zone[0] + 0.03 && q.at < q.zone[1] - 0.02)) { await tap('KeyE'); await run(0.1); } else await run(1 / 30); }
           else if (a) { await by(a.pos); const k = a.key + S.acts_.length; if (k === last) stuck++; last = k; if (!prompts().includes(a.label)) log.push(`?? wanted “${a.label}”, offered “${prompts()}”`); if (a.hold) await keep('KeyE', a.hold + 0.3); else await tap('KeyE'); }
           else if (m) { await by(m.pos, 1.6); if (!prompts()) { await run(0.2); } await tap('KeyE'); await run(0.1); if (!G.talk.isOpen) { stuck++; log.push(`?? no talk with ${m.name}, offered “${prompts()}”`); } }
+          else if (/^Run /.test(S.goal?.step ?? '')) { const P = S.P, v = P.round(P.nearest(S.me.x, S.me.z) + 3.5), p = P.at(v[0], P.high(...v), v[1]); G.input.fake('ShiftLeft', true); G.input.fake('KeyW', true); face(p); G.walker.pitch = 0; const w = G.walker.pos.clone(); await run(0.15); if (G.walker.pos.distanceTo(w) < 0.1) await tap('Space'); if (!/^Run /.test(S.goal?.step ?? '')) { G.input.fake('KeyW', false); G.input.fake('ShiftLeft', false); } }
           else if (S.mark) { const p = S.P.at(S.mark.x, S.P.high(S.mark.x, S.mark.z), S.mark.z); if (G.walker.pos.distanceTo(p) > 1.4) await by(p, 1); await run(0.2); }
           else { const p = S.cast[0]?.pos; if (p && G.walker.pos.distanceTo(p) > 9) await by(p, 4); await run(0.25); } }
         t += Math.max(0.03, S.time - t0);
@@ -44,6 +45,7 @@ export default async (page, shot, base, args) => {
     window.cost = () => { const l = S(); let d = 0, t = 0; l.hub && patches().forEach((q) => Object.values(q.P.meshes).forEach((m) => { if (m.visible) { d++; t += m.geometry.index.count / 3; } })); return { ms: +l.cost.toFixed(3), worst: +l.worst.toFixed(2), draws: d, tris: t, cats: l.cats.filter((c) => c.m.visible).length, calls: G.world.renderer?.info?.render?.calls }; };
   });
   const seat = { nth: +(env.SEAT ?? 0), ...(env.FACTION ? { faction: +env.FACTION } : {}), hour: env.HOUR ?? 'day', ...(env.KIND ? { kind: env.KIND } : {}) };
+  if (env.BARE) await page.addStyleTag({ content: '.hud, .hud * { visibility: hidden !important }' });
   await go('visit', (o) => visit(o), seat);
   if (env.QTR) await go('quarter', async (q) => { const { hoodOf } = await import('/src/universe/streets.ts'), L = G.locals.city.layout, c = L.toCell(...G.walker.pos.clone().normalize().toArray()); let best = null, bd = 99; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const o = L.fetch(c.face, c.cx + i, c.cy + j), d = Math.hypot(i, j); if (o?.vols.length && d < bd && hoodOf(o, G.near.body.def.seed).q === q) { bd = d; best = [i, j]; } } if (!best) return 'no such quarter'; await to({ x: best[0], y: best[1] }); return best; }, env.QTR);
   await go('ready', async () => { await ready(4); return { all: out().map((o) => `${o.q}:${o.k}`), cost: cost(), walls: patches().map((q) => [q.P.walls.length, !!q.P.mural, q.P.route?.roofs.length ?? 0, q.P.spare.length]) }; });
@@ -60,7 +62,7 @@ export default async (page, shot, base, args) => {
   }
   if (part('tales')) {
     const ids = env.TALE ? env.TALE.split(',') : await page.evaluate(async () => Object.keys((await import('/src/game/steads/layers/streets/tales.ts')).TALE)); let n = 0;
-    for (const id of ids) await go(`tale ${id}`, async ([id, i, c, full]) => { const s0 = G.save.purse.credits, r = await tell(id, i).then((s) => bot(s, c)); return { ok: r.over, secs: r.secs, cr: G.save.purse.credits - s0, ...(r.stuck ? { stuck: r.stuck, last: r.last } : {}), log: full ? r.log : r.log.filter((l) => l.startsWith('??')).slice(0, 3), said: full ? toasts() : undefined }; }, [id, n++, +(env.ANSWER ?? 0), !!env.FULL]);
+    for (const id of ids) await go(`tale ${id}`, async ([id, i, c, full]) => { const s0 = G.save.purse.credits, r = await tell(id, i).then((s) => bot(s, c, id === 'kids' ? 280 : 90)); return { ok: r.over, secs: r.secs, cr: G.save.purse.credits - s0, ...(r.stuck ? { stuck: r.stuck, last: r.last } : {}), log: full ? r.log : r.log.filter((l) => l.startsWith('??')).slice(0, 3), said: full ? toasts() : undefined }; }, [id, n++, +(env.ANSWER ?? 0), !!env.FULL]);
   }
   if (part('roofs')) {
     await go('ladder', async () => { for (const [x, y] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [2, 2], [-2, -2], [3, 0]]) { await to({ x, y }); if (patches().some((q) => q.P.route?.roofs.length > 2)) break; } const l = S(), q = patches().filter((q) => q.P.route).sort((a, b) => b.P.route.roofs.length - a.P.route.roofs.length)[0]; if (!q) return 'no roofs here'; const P = (window.RP = q.P), f = P.route.foot; await before(P, { x: f.x, z: f.z, a: Math.atan2(-f.fx, f.fz) }, 2, 0.1, 1.4); return { prompt: prompts(), roofs: P.route.roofs.map((r) => [F(r.x, 0), F(r.z, 0), F(r.t, 1)]), planks: P.route.planks.length, feet: F(G.walker.pos.length() - G.near.body.def.radius) }; }); await look('roof-foot');
@@ -72,6 +74,13 @@ export default async (page, shot, base, args) => {
     await go('parade', async () => { const l = S(), R = l.revels, p = R.head.clone(), P = R.P, q = P.local(p, new V()), s = P.nearest(q.x, q.z), v = P.round(s + 9), a = P.at(v[0], P.high(...v), v[1]); stand(a, p.clone().sub(a)); await run(3); face(R.head); return { far: F(G.walker.pos.distanceTo(R.head)), cost: cost() }; }); await look('feast-parade');
     await go('the deed', async () => { const l = S(), R = l.revels; await before(R.P, { ...R.at }, 8, 1, 1.5); await until(() => l.stage, 6); if (!l.stage) return 'no tale'; const id = l.stage.tale.id, r = await bot(l.stage); await run(2.2); await before(R.P, { ...R.at }, 11, 2, 6); await run(1.5); return { id, r, said: toasts(), cost: cost() }; }); await look('feast-climax');
     await go('late', async () => { await clock(21.6); await until(() => S().revels, 12); const R = S().revels; await before(R.P, { ...R.at }, 11, 2, 9); await run(3); return { hour: S().hub.hour, rockets: R.rockets, cost: cost() }; }); await look('feast-rockets');
+  }
+  if (part('kinds')) for (const kind of (env.KINDS ?? 'lanterns,boats,masks,bonfire,harvest,music,race,silence').split(',')) await go(`feast ${kind}`, async (kind) => {
+    const l = S(), h = l.hub; h.culture = { ...h.culture, feast: { ...h.culture.feast, kind } }; h.bag.feast.length = 0; l.close(); l.revels?.dispose(); l.revels = null; l.told.clear(); await bye0(); if (!window.onday) { window.onday = 1; await clock(10); G.time += (((h.culture.feast.on - Math.floor(h.day)) % h.culture.feast.every) + h.culture.feast.every) % h.culture.feast.every * G.near.body.def.day; await clock(18.4); } await until(() => l.revels, 40); const R = l.revels; if (!R) return 'none'; await before(R.P, { ...R.at }, 8, 1, 1.5); await until(() => l.stage, 8); if (!l.stage) return 'no tale'; const id = l.stage.tale.id, r = await bot(l.stage, 0, 280); return { id, ok: r.over, secs: r.secs, stuck: r.stuck, last: r.last, log: r.log.filter((x) => x.startsWith('??')).slice(0, 2) }; }, kind);
+  if (part('hero')) {
+    await page.addStyleTag({ content: '.hud, .hud * { visibility: hidden !important }' });
+    const at = async (name, k, hour, off, side, up) => { const r = await go(`hero ${name}`, async ([k, hour, off, side, up]) => { const o = out().find((q) => q.k === k); if (!o) return 'none here'; await before(o.P, o.p, off, side, up); await clock(hour); await run(2); return cost(); }, [k, hour, off, side, up]); if (r !== 'none here') await look(`hero-${name}`); };
+    for (const q of (env.HERO ?? 'food:10:4.2:2:1.1').split(',')) { const [k, h, o, s, u] = q.split(':'); await at(`${k}-${h}`, k, +h, +o, +s, +u); }
   }
   if (part('budget')) {
     // Where the time goes, from the browser's own clock: what this layer costs by itself, at a walk, then the worst single steps of building.

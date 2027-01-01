@@ -6,7 +6,7 @@ type Shape = OscillatorType | 'noise';
 type Note = readonly [Shape, number, number, number, number, number, number, number?, number?];
 const N = (n: number, f: (i: number) => Note): Note[] => Array.from({ length: n }, (_, i) => f(i));
 /** Seconds between calls, about: for the voices that are calls, and not something done. */
-export const EVERY: Partial<Record<string, number>> = { dune: 21, drip: 11, rim: 15, canvas: 10, hollow: 17, murmur: 7, kettle: 13, skirl: 14, glassharp: 10, whale: 19, squelch: 9, glop: 12, rustle: 9, tink: 11, chirr: 9, croak: 13, bellows: 8, flutter: 7, grunt: 12 };
+export const EVERY: Partial<Record<string, number>> = { dune: 21, drip: 11, rim: 15, canvas: 10, hollow: 17, pane: 12, murmur: 7, kettle: 13, skirl: 14, glassharp: 10, whale: 19, squelch: 9, glop: 12, rustle: 9, tink: 11, chirr: 9, croak: 13, bellows: 8, flutter: 7, grunt: 12 };
 const CALLS: Record<string, readonly Note[]> = {
   // Sand.
   dune: [['sawtooth', 62, 48, 0, 0.5, 2.6, 0.16, 0.6, 0.03], ['noise', 260, 120, 0, 0.4, 2.4, 0.3, 0.3]], burst: [['noise', 900, 200, 0, 0.02, 1.1, 0.8, 0.3], ['sine', 90, 38, 0, 0.01, 0.5, 0.5]], splash: [['noise', 420, 120, 0, 0.01, 1.3, 0.8, 0.3], ['sine', 64, 30, 0, 0.005, 0.5, 0.6]],

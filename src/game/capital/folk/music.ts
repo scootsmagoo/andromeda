@@ -35,7 +35,7 @@ export class Tune {
   feast(f: Pick<Feast, 'id' | 'beat' | 'bpm'>, time: number, near: number): number {
     const i = Math.floor(time / (15 / f.bpm)), w = this.was.get(f.id); this.was.set(f.id, i); if (w === undefined || i === w || i - w > 2) return -1; const d = +f.beat[i % 16]!; if (d && near > 0.03) { const t = this.band.now; this.drum(t, d, near, d > 1 ? 74 : 190); if (d > 1 && near > 0.3) this.band.hit(t, 0.05, 0.05 * near, 5200); } return i % 16;
   }
-  /** One instrument rings. */ ring(midi: number, near: number, len = 1.4, wave: OscillatorType = 'sine') { this.band.note(midi, this.band.now, len, 0.1 * near, wave, 3600, 0.9); }
+  /** One instrument rings. */ ring(midi: number, near: number, len = 1.4, wave: OscillatorType = 'sine', at = this.band.now) { this.band.note(midi, at, len, 0.1 * near, wave, 3600, 0.9); }
   drum(t: number, hard: number, near: number, cut: number) { this.band.note(cut < 120 ? 33 : 45, t, 0.28, 0.13 * near * hard * 0.6, 'sine', 700, 0.3, 1.7); this.band.hit(t, 0.06, 0.05 * near * hard, cut * 9, 'bandpass'); }
   private at(k: string, now: number) { let q = this.next.get(k); if (!q || q.t < now - 1 || q.t > now + 4) this.next.set(k, (q = { t: now + 0.05, i: q ? (q.i + 15) & ~15 : 0 })); return q; }
   dispose() { this.band.dispose(); }

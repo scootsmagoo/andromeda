@@ -5,14 +5,14 @@
  */
 const WALK = 0.6, STEP = 0.55, TALL = 1.75, UP = 0.8;
 export class Hull {
-  private cells: (number[] | undefined)[]; private n: number; private T: number[] = []; /** Everything is within these. */ top = -Infinity; low = Infinity;
+  private cells: (number[] | undefined)[]; private n: number; private k = 0; private T: number[] = []; /** Everything is within these. */ top = -Infinity; low = Infinity;
   constructor(readonly R: number, readonly cell = 7) { this.n = Math.ceil((R * 2) / cell) + 1; this.cells = new Array<number[] | undefined>(this.n * this.n); }
   get count() { return this.T.length / 13; }
   /** Takes in triangles, a few thousand between rests. */
   *add(pos: ArrayLike<number>, idx: ArrayLike<number>, from: number, to: number): Generator<void, void> {
     const c = this.cell, R = this.R, T = this.T;
-    for (let t = from, k = 0; t < to; t += 3) {
-      if (++k % 1500 === 0) yield; const a = idx[t]! * 3, b = idx[t + 1]! * 3, d = idx[t + 2]! * 3, ax = pos[a]!, ay = pos[a + 1]!, az = pos[a + 2]!, bx = pos[b]!, by = pos[b + 1]!, bz = pos[b + 2]!, dx = pos[d]!, dy = pos[d + 1]!, dz = pos[d + 2]!;
+    for (let t = from; t < to; t += 3) {
+      if (++this.k % 1000 === 0) yield; const a = idx[t]! * 3, b = idx[t + 1]! * 3, d = idx[t + 2]! * 3, ax = pos[a]!, ay = pos[a + 1]!, az = pos[a + 2]!, bx = pos[b]!, by = pos[b + 1]!, bz = pos[b + 2]!, dx = pos[d]!, dy = pos[d + 1]!, dz = pos[d + 2]!;
       let nx = (by - ay) * (dz - az) - (bz - az) * (dy - ay), ny = (bz - az) * (dx - ax) - (bx - ax) * (dz - az), nz = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax); const l = Math.hypot(nx, ny, nz); if (l < 1e-7) continue; nx /= l; ny /= l; nz /= l;
       const o = T.length; T.push(ax, ay, az, bx, by, bz, dx, dy, dz, nx, ny, nz, Math.max(ay, by, dy)); if (T[o + 12]! > this.top) this.top = T[o + 12]!; const lo = Math.min(ay, by, dy); if (lo < this.low) this.low = lo;
       const x0 = Math.max(0, Math.floor((Math.min(ax, bx, dx) + R - 0.01) / c)), x1 = Math.min(this.n - 1, Math.floor((Math.max(ax, bx, dx) + R + 0.01) / c)), z0 = Math.max(0, Math.floor((Math.min(az, bz, dz) + R - 0.01) / c)), z1 = Math.min(this.n - 1, Math.floor((Math.max(az, bz, dz) + R + 0.01) / c));

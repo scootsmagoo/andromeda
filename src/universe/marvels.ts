@@ -18,7 +18,7 @@ export const MARVEL: Record<Marvel, { one: string; of: readonly string[]; do: st
   carousel: { one: 'Stones that go round', of: ['Carousel', 'Slow Dance', 'Ring of Stones'], do: 'Hop from stone to stone as they go round, up to the top of the needle.', then: 'You have ridden it to the top' },
   glasswood: { one: 'A wood made by lightning', of: ['Glasswood', 'Lightning Wood', 'Bright Forest'], do: 'Raise the rod under each glass tree and call the lightning down.', then: 'You have lit the whole wood' },
   icebridge: { one: 'The bridge with lights in it', of: ['Lantern Bridge', 'Cold Bridge', 'Light Road'], do: 'Cross the ice on foot. The lights inside come to see who it is.', then: 'You have let one of the lights out' },
-  pipes: { one: 'An organ nobody made', of: ['Organ', 'Pipes', 'Stone Choir'], do: 'The stones sing when they are stood on. Play back what the steam plays.', then: 'You have played it its own tune' },
+  pipes: { one: 'An organ nobody made', of: ['Organ', 'Pipes', 'Stone Choir'], do: 'The stones sing when they are stood on. Play them nine notes and the steam will open up.', then: 'You have been up on its breath' },
 };
 /** Under what sort of sky each belongs. Six or so to choose from everywhere, so that two worlds of a kind are not the same trip. */
 const WHERE: Partial<Record<PlanetType, Partial<Record<Marvel, number>>>> = {

@@ -111,8 +111,16 @@ export abstract class MarvelPlace extends SteadPlace {
   }
   private rising(p: V3) { const l = this.rig(p, c0); let v = this.lift(l); for (const d of this.drafts) if (l.y > d.y0 && l.y < d.y1 && Math.hypot(l.x - d.x, l.z - d.z) < d.r * 1.3 && (d.on?.() ?? true)) v = Math.max(v, d.v * 0.8); return v; }
   /** Whether something is carrying the player just now. */ get aloft() { return this.drafty; }
+  private slung: { t: number; T: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; land?: () => void } | null = null; get flung() { return !!this.slung; }
+  /** Throws the player from where they are to a spot, its own axes, in so many seconds. They come down on it, whatever they do with their hands. */
+  protected sling(x: number, y: number, z: number, T: number, land?: () => void) { const p = this.at, w = this.c.walker; if (!w) return; this.slung = { t: 0, T, x: p.x, y: p.y, z: p.z, vx: (x - p.x) / T, vy: (y + 0.3 - p.y) / T + 0.5 * this.G * T, vz: (z - p.z) / T, land }; w.grounded = false; }
+  private slinging(dt: number) {
+    const s = this.slung, w = this.c.walker; if (!s) return; if (!w || !this.c.feet || this.c.room || this.c.riding || this.far > 900) { this.slung = null; return; } s.t += dt;
+    if (s.t > s.T + 0.5 || (s.t > Math.min(0.5, s.T * 0.5) && w.grounded)) { this.slung = null; w.vel.set(0, 0, 0); if (s.t > s.T * 0.8) s.land?.(); return; }
+    const k = Math.min(s.t, s.T), ey = s.y + s.vy * k - 0.5 * this.G * k * k - this.at.y; w.vel.copy(this.seat.dirGlobal(W.set(s.vx + (s.x + s.vx * k - this.at.x) * 2.5, s.vy - this.G * k + clamp(ey, -3, 3) * 2.5, s.vz + (s.z + s.vz * k - this.at.z) * 2.5), b)); w.grounded = false;
+  }
   private carry(dt: number) {
-    const w = this.c.walker; this.drafty = false; if (!w || !this.c.feet || this.c.room || this.c.riding || !this.drafts.length || this.far > 400) return; const p = this.at;
+    this.slinging(dt); const w = this.c.walker; this.drafty = false; if (this.slung) return; if (!w || !this.c.feet || this.c.room || this.c.riding || !this.drafts.length || this.far > 400) return; const p = this.at;
     for (const d of this.drafts) {
       const dx = d.x - p.x, dz = d.z - p.z, r = Math.hypot(dx, dz); if (r > d.r || p.y < d.y0 - 0.5 || p.y > d.y1 || !(d.on?.() ?? true)) continue; const up = a.copy(w.pos).normalize(), vy = w.vel.dot(up), top = d.y1 - p.y, want = top < 6 ? Math.max(1.5, d.v * (top / 6)) : d.v; if (vy >= want && d.v > 0) continue;
       w.grounded = false; w.push(b.copy(up).multiplyScalar((want - vy) * damp(3.5, dt) + this.G * dt * 0.97)); if (d.hold && r > 0.5) { this.seat.dirGlobal(W.set(dx / r, 0, dz / r), b); w.push(b.multiplyScalar(d.hold * Math.min(1, r / d.r) * dt)); } this.drafty = true; return;

@@ -282,7 +282,7 @@ export class Flight {
     this.land.h = Math.max(n.heightAt(this.land.dir), 0) + 300;
     this.land.fwd.set(0, 1, 0).cross(this.land.dir).normalize();
     // Out in the open nobody has to lay out a pad first.
-    if (to.wild) { const h = this.land.h = n.heightAt(this.land.dir); this.land.up.copy(this.slope(n, this.land.dir, h).normal); if (n.def.ocean && h < 2) this.lie(n, this.land.dir, 1500); }
+    if (to.wild) { const h = this.land.h = n.heightAt(this.land.dir); this.land.up.copy(this.slope(n, this.land.dir, h).normal); /* A low beach is still a beach: field.ts landing() sends her to one behind a harbour. */ if (n.def.ocean && h < 1.2) this.lie(n, this.land.dir, 1500); }
     this.mode = 'landing';
     return null;
   }

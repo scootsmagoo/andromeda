@@ -387,7 +387,7 @@ export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'> & { ki
     // Nowhere dry enough all round it: the highest there is, then.
     if (cost === Infinity && h > top) { top = h; dir = p.clone(); }
     if (b.def.ocean && h < (port ? 1.4 : 3)) continue;
-    const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
+    const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05 + (port && h < 2.2 ? 3 : 0);
     if (k < cost) { cost = k; dir = p.clone(); }
   }
   return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) };

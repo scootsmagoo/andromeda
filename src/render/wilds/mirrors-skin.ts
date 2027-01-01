@@ -55,7 +55,7 @@ void main() {
     c = r * 0.85 * vec3(0.94, 0.98, 1.0) + env(vP, reflect(-v, n), 0.004) * f * 1.3 + k * (0.16 + 0.5 * hue(fract(dot(vP, vec3(0.0007, 0.0011, 0.0005))))) + base * 0.02;
   } else {
     if (kind == ${M.rock}) { vec3 w = abs(n); float d = texture2D(uDetail, (w.x > w.y && w.x > w.z ? vL.yz : w.y > w.z ? vL.xz : vL.xy) * 0.006).r, d2 = texture2D(uDetail, (w.x > w.y && w.x > w.z ? vL.yz : w.y > w.z ? vL.xz : vL.xy) * 0.03).r; base *= 0.45 + 0.75 * d + 0.4 * (d2 - 0.5); n = normalize(n + (vec3(d, d2, fract(d * 7.0)) - 0.5) * 0.35); }
-    if (kind == ${M.leaf} || kind == ${M.bloom}) { float s = fract(atan(vL.z, vL.x) * 0.15915494 + 1.0) * 7.0, k = clamp(uWake - floor(s), 0.0, 1.0), hu = floor(s) / 7.0; vec3 lit = kind == ${M.leaf} ? mix(vec3(0.05, 0.16, 0.04), hue(hu) * 0.32 + 0.03, 0.42) * (0.6 + 0.8 * vSeed) : hue(hu + 0.05 * (vSeed - 0.5)) * 0.8 + 0.08; base = mix(vec3(0.03, 0.035, 0.05), lit, k); glow += kind == ${M.bloom} ? lit * k * 0.55 : lit * k * 0.06; }
+    if (kind == ${M.leaf} || kind == ${M.bloom}) { float s = fract(atan(vL.z, vL.x) * 0.15915494 + 1.0) * 7.0, k = clamp(uWake - floor(s), 0.0, 1.0), hu = floor(s) / 7.0; vec3 lit = kind == ${M.leaf} ? mix(vec3(0.05, 0.16, 0.04), hue(hu) * 0.32 + 0.03, 0.42) * (0.6 + 0.8 * vSeed) : hue(hu + 0.05 * (vSeed - 0.5)) * 0.8 + 0.08; base = mix(vec3(0.03, 0.035, 0.05), lit, k); glow += kind == ${M.bloom} ? lit * k * 0.55 : lit * k * 0.3; }
     vec3 E = lightAt(vP, n);
     if (kind == ${M.gold}) {
       // Beaten sheet: seams across it, and the whole sky in it, softly.

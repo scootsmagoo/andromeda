@@ -23,13 +23,14 @@ export class Battle {
   /** The flat of their formation: across, up, and away from the flower. */
   private at(x: number, y: number, z: number) { return PLACE.lily.p.clone().addScaledVector(SIDE, x).addScaledVector(TALL, y).addScaledVector(FLEET, z); }
   start(n: number) {
-    this.wave = n; this.bloom = Math.max(this.bloom, 0.75); this.boats = []; this.gap = 0; const add = (x: number, y: number, z: number, shade: boolean, wait = 0) => { const p = this.at(x, y, z); this.boats.push({ p, v: V(), home: this.at(x * 0.62, y * 0.8, STOP + Math.abs(x) * 0.25), q: new THREE.Quaternion(), heat: 0, shade: shade ? 1 : 0, dead: false, seed: this.rng.next(), wait, gun: 1 + this.rng.next() * 3, size: 1.9 }); };
-    if (n === 1) for (let i = 0; i < 11; i++) { const s = i - 5; add(s * 2900, 1500 - Math.abs(s) * 620 + (i % 2) * 1400, 50e3 + Math.abs(s) * 1700, false); }
-    if (n === 2) { for (let i = 0; i < 4; i++) add((i - 1.5) * 5200, (i % 2) * 2600 - 400, 46e3, true); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) add(s * (11e3 + i * 1500), 4200 - i * 1400, 52e3 + i * 2600, false, i * 1.1); }
-    if (n === 3) { this.bell = { p: this.at(0, 2500, 78e3), q: lookQuat(FLEET.clone().negate(), UP, new THREE.Quaternion()), heat: 0, gone: -1, swing: 0, w: [0, 1, 2, 3].map((i) => { const w = (i / 4) * 6.2832 + 0.785; return { o: V(Math.cos(w) * BELL.r * 1.16, Math.sin(w) * BELL.r * 1.16, 120), heat: 0, dead: false }; }) }; for (let i = 0; i < 8; i++) add((i % 2 ? 1 : -1) * (7e3 + i * 900), (i - 3.5) * 1500, 58e3 + i * 4200, i % 4 === 3, i * 1.5); }
+    this.wave = n; this.bloom = Math.max(this.bloom, 0.75); this.boats = []; this.gap = 0; const add = (x: number, y: number, z: number, shade: boolean, wait = 0) => { const p = this.at(x, y, z); this.boats.push({ p, v: V(), home: this.at(x * 0.62, y * 0.8, STOP + Math.abs(x) * 0.25), q: new THREE.Quaternion(), heat: 0, shade: shade ? 1 : 0, dead: false, seed: this.rng.next(), wait, gun: 1 + this.rng.next() * 3, size: 2.7 }); };
+    if (n === 1) for (let i = 0; i < 11; i++) { const s = i - 5; add(s * 2900, 1500 - Math.abs(s) * 620 + (i % 2) * 1400, 38e3 + Math.abs(s) * 1500, false); }
+    if (n === 2) { for (let i = 0; i < 4; i++) add((i - 1.5) * 5200, (i % 2) * 2600 - 400, 36e3, true); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) add(s * (11e3 + i * 1500), 4200 - i * 1400, 41e3 + i * 2400, false, i * 1.1); }
+    if (n === 3) { this.bell = { p: this.at(0, 2500, 56e3), q: lookQuat(FLEET.clone().negate(), UP, new THREE.Quaternion()), heat: 0, gone: -1, swing: 0, w: [0, 1, 2, 3].map((i) => { const w = (i / 4) * 6.2832 + 0.785; return { o: V(Math.cos(w) * BELL.r * 1.16, Math.sin(w) * BELL.r * 1.16, 120), heat: 0, dead: false }; }) }; for (let i = 0; i < 8; i++) add((i % 2 ? 1 : -1) * (7e3 + i * 900), (i - 3.5) * 1500, 44e3 + i * 3600, i % 4 === 3, i * 1.5); }
   }
   /** Of this wave, still to go. */
   get left() { let n = 0; for (const o of this.boats) if (!o.dead) n++; return n + (this.bell && this.bell.gone < 0 ? 1 : 0); }
+  /** Where the bell is, or was. */ get bellWas(): V3 | null { return this.bell?.p ?? null; }
   get bellAt(): V3 | null { return this.bell && this.bell.gone < 0 ? this.bell.p : null; }
   get broken() { return !!this.bell && this.bell.gone >= 0; }
   get winches() { return this.bell ? this.bell.w.filter((o) => !o.dead).length : 0; }

@@ -15,7 +15,7 @@ type V3 = THREE.Vector3;
 type Stage = 'town' | 'lily' | 'relay' | 'call' | 'muster' | 'sword' | 'over';
 type Film = 'thaw' | 'bud' | 'wake' | 'wave' | 'end' | 'lamps';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), O = V();
-const a = V(), b = V(), d = V(), e = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
+const a = V(), b = V(), d = V(), e = V(), seatOff = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 const GOLD = [2.5, 2.0, 1.25] as const, HUES = [[2.6, 0.25, 0.2], [2.5, 0.95, 0.15], [2.2, 1.9, 0.2], [0.35, 2.1, 0.4], [0.2, 1.7, 2.1], [0.35, 0.6, 2.9], [1.6, 0.4, 2.6]] as const;
 /** How far off true each big mirror hangs until somebody sees to it, radians, and which way round. */
 const ASTRAY = [[0.62, 2.5], [0.8, 0.4], [0.7, 3.6], [0.9, 1.1], [1, 4], [0.8, 2.2], [1.05, 5.1], [0.85, 0.2]] as const;
@@ -74,7 +74,7 @@ class Mirrors implements Wonder {
       if (!k.lit) { k.len = 0; continue; }
       // It is light, but a person likes to see it arrive.
       const end = far < Infinity ? far - (typeof K.to === 'number' ? 0 : q * 0.72) : this.stops(K.p, g.dir, i); k.len = Math.min(end, k.len + dt * 52e3); b.copy(K.p).addScaledVector(g.dir, k.len); const hitK = hit && k.len >= end - 1, f = i > 2 ? 0.85 : 1, r1 = far < Infinity ? 430 : 760;
-      if (L.n < 15) L.add(K.p, b, K.r * 0.68, THREE.MathUtils.lerp(K.r * 0.68, r1, clamp(k.len / end, 0, 1)), GOLD[0] * f, GOLD[1] * f, GOLD[2] * f); if (!hitK) { if (k.seen > 0.1) k.seen = Math.min(k.seen, 0.14); }
+      if (L.n < 15 && !(i > 0 && i < 3 && this.reins && this.reins.k >= 8)) L.add(K.p, b, K.r * 0.68, THREE.MathUtils.lerp(K.r * 0.68, r1, clamp(k.len / end, 0, 1)), GOLD[0] * f, GOLD[1] * f, GOLD[2] * f); if (!hitK) { if (k.seen > 0.1) k.seen = Math.min(k.seen, 0.14); }
       if (this.stage !== 'over' || this.race >= 0) { a.copy(this.l).sub(K.p); const z = a.dot(g.dir); if (z > 200 && z < k.len) { const o = a.addScaledVector(g.dir, -z).length(), R = THREE.MathUtils.lerp(K.r * 0.68, r1, z / Math.max(end, 1)); this.beamNear = Math.max(this.beamNear, 1 - (o - R) / 2600); if (o < R * 0.94) inside = true; } } else this.beamNear = Math.max(this.beamNear, 1 - segGap(this.l, K.p, b) / 3200);
       // Sparks and steam where it lands on ice.
     }
@@ -97,7 +97,7 @@ class Mirrors implements Wonder {
     const c = this.c, f = c.flight, q = new THREE.Quaternion(); if (k < 8) { lookQuat(this.look.cage.keys[k]!.dir, Math.abs(this.look.cage.keys[k]!.dir.y) > 0.93 ? V(0, 0, 1) : UP, q); this.keys[k]!.held = 1; } else if (k === 8) lookQuat(FLEET, UP, q); else lookQuat(a.copy(PLACE.slate.p).sub(PLACE.lily.p), UP, q);
     this.was = { pos: c.cam.clone(), q: f.quat.clone(), fov: 60, k: 0 }; this.reins = { k, q, t: 0, aim: k < 8 ? this.look.cage.keys[k]!.dir.clone() : V(0, 0, -1).applyQuaternion(q), on: false, rx: 0, ry: 0 }; f.vel.set(0, 0, 0); f.throttle = 0; this.voice.ring(4, 0.14); this.voice.creak(1); if (k < 8 && !this.told.has('how')) { this.told.add('how'); c.say('You have the reins', 'Steer as you would your ship. The thin line is where the light will go'); }
   }
-  drop() { const r = this.reins; if (!r) return; this.reins = null; if (r.k < 8) { const k = this.keys[r.k]!; k.held = k.seen > 0.15 || k.set ? 0 : 1; } const f = this.c.flight; f.vel.set(0, 0, 0); f.throttle = 0; this.voice.ring(1, 0.1); if (r.k === 9) this.keepInk(); if (r.k === 8 && this.battle && !this.battle.over) { this.battle = null; if (this.drill) { this.drill = false; this.glory(); } else { this.stage = 'muster'; this.look.cage.set('drift', PLACE.lily.p, this.now); this.look.glint = 0.05; this.look.long = 15e3; } this.c.say('You let go of the reins', 'Take them again to start over'); } this.look.places.wish.copy(LILY_UP); }
+  drop() { const r = this.reins; if (!r) return; this.reins = null; if (r.k < 8) { const k = this.keys[r.k]!; k.held = k.seen > 0.15 || k.set ? 0 : 1; } const f = this.c.flight; f.vel.set(0, 0, 0); f.throttle = 0; this.voice.ring(1, 0.1); if (r.k === 9) this.keepInk(); if (r.k >= 8) this.c.put(this.W(a.copy(PLACE.lily.p).addScaledVector(FLEET, 3600).addScaledVector(SIDE, -2000).addScaledVector(UP, 300), V()), this.W(PLACE.lily.p, V()), 0, true); if (r.k === 8 && this.battle && !this.battle.over) { this.battle = null; if (this.drill) { this.drill = false; this.glory(); } else { this.stage = 'muster'; this.look.cage.set('drift', PLACE.lily.p, this.now); this.look.glint = 0.05; this.look.long = 15e3; } this.c.say('You let go of the reins', 'Take them again to start over'); } this.look.places.wish.copy(LILY_UP); }
   private point(dt: number, inp: FlightInput) {
     const r = this.reins!; r.t += dt; const dead = Math.hypot(inp.x, inp.y) < 0.05 ? 0 : 1, curve = (v: number) => Math.sign(v) * Math.abs(v) ** 1.5, n = a.set(0, 0, -1).applyQuaternion(r.q), pen = r.k === 9; let ease = pen ? 0.3 : 0.85; r.on = false; let best: V3 | null = null;
     if (r.k < 8) for (const t of this.marksFor(r.k)) { d.copy(t.p).sub(KEYS[r.k]!.p); const L = d.length(); d.divideScalar(L); const w = n.angleTo(d); if (w < 0.3) ease = Math.min(ease, 0.3 + w * 1.8); if (w < TRUE + (t.r * 0.55) / L) { best = e.copy(d); } }
@@ -105,7 +105,7 @@ class Mirrors implements Wonder {
     if (best) { if (this.look.cage.keys[r.k]!.dir.angleTo(best) < 0.01) { if (!r.on && this.keys[r.k]!.seen < 0.05) this.voice.ring(8, 0.06); } r.on = true; r.aim.copy(best); } else r.aim.copy(n);
   }
   /** Where the ship waits while somebody in it is holding the reins. */
-  private seatOf(k: number, q: THREE.Quaternion, out: V3) { if (k < 8) return out.set(0, KEYS[k]!.r + 260, 260).applyQuaternion(q).add(KEYS[k]!.p); this.look.places.over(900, out); return out.add(a.set(0, 400, 120).applyQuaternion(q)); }
+  private seatOf(k: number, q: THREE.Quaternion, out: V3) { if (k < 8) return out.set(0, KEYS[k]!.r + 260, 260).applyQuaternion(q).add(KEYS[k]!.p); this.look.places.over(900, out); return out.add(seatOff.set(0, 400, 120).applyQuaternion(q)); }
   steer(dt: number, inp: FlightInput, f: Flight): boolean {
     if (!this.ready) return false; const F = this.film, c = this.c;
     if (this.reins) { const r = this.reins; if (!F) this.point(dt, inp); this.W(this.seatOf(r.k, r.q, this.seat), this.seat); a.copy(f.pos); f.pos.lerp(this.seat, 1 - Math.exp(-dt * (r.t < 1.2 ? 4.5 : 30))); f.vel.set(0, 0, 0); f.throttle = 0; f.quat.slerp(r.q, Math.min(1, dt * (r.t < 1 ? 4 : 14))); return true; }
@@ -203,18 +203,18 @@ class Mirrors implements Wonder {
       const t = F.t, T = PLACE.town.p, L = PLACE.lily.p, G = PLACE.garden.p; switch (F.kind) {
         case 'thaw': { const w = 0.5 + t * 0.13, R = 3000 - 190 * t; at(a.set(Math.cos(w) * R, 900 + 60 * t, Math.sin(w) * R).add(T), b.copy(T).addScaledVector(UP, 190)); return 44; }
         case 'bud': { const w = 2.1 - t * 0.1, R = 6800 + 120 * t; at(a.set(Math.cos(w) * R, 2100 + 640 * t, Math.sin(w) * R).add(L), b.copy(L).addScaledVector(LILY_UP, 850)); return 46; }
-        case 'wake': if (t < 4.6) { const w = 2.9 - t * 0.09, R = 3700 - 90 * t; at(a.set(Math.cos(w) * R, 1150, Math.sin(w) * R).add(G), b.copy(G)); return 46; } { const k = t - 4.6; at(a.set(-58e3 + k * 700, 9e3 + k * 500, 30e3), b.set(-12e3, 0, 0)); return 50; }
-        case 'wave': if (t < 4.5) { at(a.set(52e3 - t * 1500, 31e3 + t * 1600, 40e3), b.set(0, 13e3 + t * 1500, 4e3)); return 50; } this.chase(pos, quat); return 64;
-        case 'end': if (t < 5) { const B = V().copy(L).addScaledVector(SIDE, 3800 - t * 260).addScaledVector(UP, 2400).addScaledVector(FLEET, -2600); at(B, a.copy(L).addScaledVector(FLEET, 13e3).addScaledVector(UP, 2200)); return 52; } { const k = t - 5; at(a.set(34e3 + k * 2200, 26e3 + k * 900, 74e3 + k * 2600), b.set(0, 6e3, 0)); return 46; }
+        case 'wake': if (t < 4.6) { const w = -0.5 + t * 0.1, R = 4000 - 100 * t; at(a.set(Math.cos(w) * R, 900, Math.sin(w) * R).add(G), b.copy(G)); return 46; } { const k = t - 4.6; at(a.set(-58e3 + k * 700, 9e3 + k * 500, 30e3), b.set(-12e3, 0, 0)); return 50; }
+        case 'wave': if (t < 4.5) { at(a.set(52e3 - t * 1500, 31e3 + t * 1600, 40e3), b.set(0, 13e3 + t * 1500, 4e3)); return 50; } this.chase(pos, quat); return 50;
+        case 'end': if (t < 5) { const B = V().copy(L).addScaledVector(SIDE, 6200 - t * 300).addScaledVector(UP, 3000).addScaledVector(FLEET, 2000); at(B, a.copy(this.battle?.bellWas ?? FLEET)); return 36; } { const k = t - 5; at(a.set(34e3 + k * 2200, 26e3 + k * 900, 74e3 + k * 2600), b.set(0, 6e3, 0)); return 46; }
         case 'lamps': at(a.set(-60e3 + t * 3000, 34e3, 96e3 + t * 1500), b.set(0, 4e3, 0)); return 52;
       }
     }
     if (!r) { this.was.k = Math.max(0, this.was.k - dt); return null; }
-    if (r.k >= 8) { this.chase(pos, quat); return r.k === 9 ? 42 : 66; }
+    if (r.k >= 8) { this.chase(pos, quat); return r.k === 9 ? 42 : 50; }
     // From behind and over the top of the mirror, down the length of the light.
     const K = KEYS[r.k]!; a.set(0, K.r * 1.62, K.r * 3.1).applyQuaternion(r.q).add(K.p); const R = Math.min(22e3, K.p.distanceTo(targetOf(r.k))); b.set(0, 0, -R).applyQuaternion(r.q).add(K.p); e.copy(pos); q1.copy(quat); at(a, b, d.set(0, 1, 0).applyQuaternion(r.q).clone()); const k = smoothstep(0, 1.1, r.t); if (k < 1) { pos.lerpVectors(this.was.pos, pos, k); quat.slerpQuaternions(this.was.q, quat.clone(), k); } return 60;
   }
-  private chase(pos: V3, quat: THREE.Quaternion) { const r = this.reins; if (!r) return; this.seatOf(8, r.q, a); const k = smoothstep(0, 1.1, r.t), s = this.c.me.radius; a.add(b.set(0, s * 1.1, s * 5.4).applyQuaternion(r.q)); this.W(a, a); if (k < 1 && !this.film) { pos.lerpVectors(this.was.pos, a, k); quat.slerpQuaternions(this.was.q, r.q, k); } else { pos.copy(a); quat.copy(r.q); } }
+  private chase(pos: V3, quat: THREE.Quaternion) { const r = this.reins; if (!r) return; this.seatOf(8, r.q, a); const k = smoothstep(0, 1.1, r.t), s = this.c.me.radius; a.add(b.set(0, s * 1.1, s * 5.4).applyQuaternion(r.q)); this.W(a, a); if (k < 1 && !this.film) { pos.lerpVectors(this.was.pos, a, k); quat.slerpQuaternions(this.was.q, r.q, k); } else { pos.copy(a); quat.copy(r.q); } if (r.k === 8) quat.multiply(DIP); }
 
   // ------------------------------------------------------------ every frame
 
@@ -234,7 +234,7 @@ class Mirrors implements Wonder {
   /** The lit paddles on the relays. */
   private vanes() { this.foesAll.forEach((f, n) => { const k = RELAYS[n]!, g = this.look.cage.keys[k]!; this.look.cage.corner(k, 2 * n + 0.5, 1.27, a); this.W(a, f.pos); if (f.hull <= 0 || this.stage === 'over' && this.race < 0) return; d.copy(a).sub(g.p).normalize(); q0.setFromUnitVectors(V(1, 0, 0), d); this.fleet.add('vane', a, q0, 1.25, 0, 0.4); }); }
   /** They wait where they can be seen, a long way off, in rows. */
-  private muster() { if (this.stage !== 'muster' && this.stage !== 'call' && this.film?.kind !== 'wave') return; if (this.stage === 'call' && this.film) return; lookQuat(a.copy(FLEET).negate(), UP, q0); const T = V().crossVectors(FLEET, SIDE); for (let i = 0; i < 17; i++) { a.copy(PLACE.lily.p).addScaledVector(FLEET, 52e3 + (i % 3) * 2400).addScaledVector(SIDE, (i - 8) * 2500).addScaledVector(T, 900 * Math.sin(i * 2.1) - Math.abs(i - 8) * 260); this.fleet.add('cutter', a, q0, 2.2, 0, i * 0.13); } this.fleet.add('bell', a.copy(PLACE.lily.p).addScaledVector(FLEET, 74e3).addScaledVector(T, 3600), q0, 1, 0, 0.3); }
+  private muster() { if (this.stage !== 'muster' && this.stage !== 'call' && this.film?.kind !== 'wave') return; if (this.stage === 'call' && this.film) return; lookQuat(a.copy(FLEET).negate(), UP, q0); const T = V().crossVectors(FLEET, SIDE); for (let i = 0; i < 17; i++) { a.copy(PLACE.lily.p).addScaledVector(FLEET, 41e3 + (i % 3) * 2200).addScaledVector(SIDE, (i - 8) * 2500).addScaledVector(T, 900 * Math.sin(i * 2.1) - Math.abs(i - 8) * 260); this.fleet.add('cutter', a, q0, 2.7, 0, i * 0.13); } this.fleet.add('bell', a.copy(PLACE.lily.p).addScaledVector(FLEET, 56e3).addScaledVector(T, 3600), q0, 1, 0, 0.3); }
 
   // ------------------------------------------------------------ getting about in it
 
@@ -286,6 +286,8 @@ class Mirrors implements Wonder {
   }
   dispose() { if (this.calling) { this.stage = 'over'; this.c.talk.close(); } this.queue.length = 0; this.film = null; this.reins = null; this.foesNow.length = 0; this.fleet.dispose(); this.look.dispose(); this.voice.dispose(); }
 }
+/** The sword's point is kept above everything written on the screen. */
+const DIP = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -0.085);
 const KETTLE = new THREE.Euler(0.24, 0.7, -0.2);
 const clock = (t: number) => `${Math.floor(t / 60)} min ${String(Math.round(t % 60)).padStart(2, '0')} s`;
 const make: WonderMaker = (c) => new Mirrors(c);

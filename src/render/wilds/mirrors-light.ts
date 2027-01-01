@@ -76,7 +76,7 @@ void main() {
   }
   // The gaps show better than they ought to: a little more black in the shade, a little more light in the light.
   float k = sum / max(all, 1e-4), con = mix(k, k * k * k * k * 3.4, 0.9), L = all * con * dp * 9500.0 / b * uStar;
-  vec3 c = mix(vec3(1.0, 0.56, 0.2), vec3(1.0, 0.88, 0.66), clamp(L * 0.55, 0.0, 1.0)) * (0.25 + 0.75 * smoothstep(0.0, 0.4, L)) * (L / (1.0 + 0.2 * L)) * 0.95;
+  vec3 c = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.93, 0.8), clamp(L * 0.55, 0.0, 1.0)) * (0.25 + 0.75 * smoothstep(0.0, 0.4, L)) * (L / (1.0 + 0.2 * L)) * 0.95;
   gl_FragColor = vec4(c, 1.0);
 }`;
 const LAY = /* glsl */ `varying vec2 vUv; uniform sampler2D uColor, uDust; uniform vec2 uPx; ${REAL_GLSL} void main() { vec2 o = uPx * 0.75; vec3 d = (texture2D(uDust, vUv + o).rgb + texture2D(uDust, vUv - o).rgb + texture2D(uDust, vUv + vec2(o.x, -o.y)).rgb + texture2D(uDust, vUv + vec2(-o.x, o.y)).rgb) * 0.25; gl_FragColor = vec4(real(texture2D(uColor, vUv).rgb + d), 1.0); }`;
@@ -142,7 +142,7 @@ export class Light {
             float th = textureLod(uVol, vec3(c * 0.42, 0.37 + uTime * 0.002), 0.0).b, st = textureLod(uVol, vec3(c * 1.7, uTime * 0.004), 0.0).r, du = textureLod(uVol, (p + vec3(0.0, 0.0, -uTime * 60.0)) * vec3(0.00021, 0.00021, 0.00009), 0.0).r;
             s += (smoothstep(1.03, 0.9, q) * (0.35 + 0.65 * q * q) + 0.10 * smoothstep(1.4, 0.95, q)) * (0.6 + 0.7 * smoothstep(0.3, 0.7, th) + 0.55 * smoothstep(0.42, 0.72, st)) * (0.55 + 0.9 * du) * smoothstep(0.0, R * 0.25, p.z + 1.0);
           }
-          float ch = (t1 - t0) / R, mu = dot(-d, vec3(0.0, 0.0, 1.0)), I = 2.1 * s / n * (1.0 - exp(-ch * 0.62)) * (0.75 + 0.9 * max(mu, 0.0) * max(mu, 0.0)); vec3 c = vC.rgb * I; float l = dot(c, vec3(0.34));
+          float ch = (t1 - t0) / R, mu = dot(-d, vec3(0.0, 0.0, 1.0)), I = 2.1 * s / n * (1.0 - exp(-ch * 0.62)) * (0.75 + 0.9 * max(mu, 0.0) * max(mu, 0.0)); vec3 c = vC.rgb * I * (1.0 - 0.72 * smoothstep(1.0, 0.55, length(o.xy) / max(R0, 1.0)) * step(0.0, o.z) * step(o.z, L)); float l = dot(c, vec3(0.34));
           // The brightest of it goes white.
           gl_FragColor = vec4(mix(c, vec3(l), clamp((l - 0.8) * 0.16 * vC.w, 0.0, 0.7)) * (0.5 + 0.5 * vC.w), 0.0);
         }` }));

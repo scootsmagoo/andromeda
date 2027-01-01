@@ -73,7 +73,7 @@ export class HomeLayer implements Layer {
   update(dt: number, c: Ctx) {
     if (this.gone) return; if ((this.wait -= dt) < 0) { this.wait = 0.7; this.look(); }
     const N = this.place; if (this.old) { this.old.update(dt, c); N?.update(dt, c); if (N) N.group.visible = false; if (!N || N.built) { this.old.dispose(); this.old = null; } } else N?.update(dt, c);
-    this.ties.update(dt); this.player.update(dt);
+    this.ties.update(dt); this.player.update(dt); this.linger(dt, c);
     if (this.starry?.on && this.sky) this.sky.draw(dt, this.life.sky, (f) => { c.audio.chime(79, 0.7, 2.5); c.say(big(f.name), `${this.life.sky.length} of ${this.sky!.figures.length} found`); c.keep(); if (this.life.sky.length === this.sky!.figures.length) c.announce('The whole sky', `You know it as the ${this.culture.all} do`, 5); });
     if (this.snap && (this.snap.t -= dt) < 0) { const s = this.snap; this.snap = null; c.audio.blip(); this.album.take(s.what, this.key, s.art); }
     if (c.free && !c.room && c.feet && c.input.pressed(KEY) && !c.talk.isOpen) this.open();
@@ -175,7 +175,9 @@ export class HomeLayer implements Layer {
   blocked(p: V3) { for (const o of this.on()) if (o.blocked(p)) return true; return false; }
   get indoors() { return !!this.place?.indoors; } get amid() { return !!this.place && this.place.far < 20; }
   sights(f: V3) { const H = this.place; if (!H?.mine1 || H.far < 26 || H.far > 900) return []; const d = H.far; void f; return [{ key: `home${H.stead.id}`, pos: H.spot(0, 7 + d * 0.014, 0), label: 'Home', sub: `${Math.round(d / 10) * 10} m`, css: '#f2c485', edge: true }]; }
-  prompts(): [string, string][] { const H = this.place; if (H?.holding) return [['Backspace', H.holding.was ? 'Send it back for half' : 'Send it back']]; return H?.mine1 && H.far < 24 ? [[';', 'This world']] : []; }
+  prompts(): [string, string][] { const H = this.place; if (H?.holding) return [['Backspace', H.holding.was ? 'Send it back for half' : 'Send it back']]; return H?.mine1 && H.far < 24 ? [[';', 'This world']] : this.beach > 2 ? [[';', 'Fish, or skip stones']] : []; }
+  /** Seconds somebody has stood about at the water’s edge, where there are things to do that nobody would guess at. */ private beach = 0; private stood = V(); private look1 = 0;
+  private linger(dt: number, c: Ctx) { const f = c.feet, d = this.body.def; if (!f || c.room || !d.ocean || !d.atmosphere || !c.walker || f.length() - d.radius > 6) { this.beach = 0; return; } if ((this.look1 -= dt) > 0) return; this.look1 = 0.5; if (f.distanceTo(this.stood) > 1.2) { this.stood.copy(f); this.beach = 0; return; } if (this.beach > 2) return; this.beach = shore(this.body, f, c.walker.look) ? this.beach + 0.5 : 0; }
   /** Where tamed beasts may live. */ private hearth = () => (this.place?.mine1 && this.place.built && !this.old ? this.place.spot(0, 0, 0) : null);
   /** The button on the page of places, while one is about on this world. */
   private head = () => this.c.feet && !this.c.room && this.c.walker?.on.body === this.body ? { label: 'This world', title: 'Your home, friends and standing here', go: () => this.open() } : null;

@@ -65,7 +65,7 @@ export class Caravans implements Layer {
   // ---- Every frame
 
   update(dt: number, c: Ctx) {
-    this.c = c; const B = this.body; if (this.gone || !B.terrain) return; if (!this.T) { const T = tracksOf(B); if (!T) return; this.T = T; const q = T.E.culture.colours.map(rgb) as [Rgb, Rgb, Rgb]; Object.assign(this.paint, { a: q[0], b: q[1], c: q[2] }); this.ways = new Ways(B, c, T, this.iron, this.whole, this.paint); }
+    this.c = c; const B = this.body; if (this.gone || !B.terrain) return; if (!this.T) { const T = tracksOf(B); if (!T) return; this.T = T; const q = T.E.culture.colours.map(rgb) as [Rgb, Rgb, Rgb]; /* Paint that has been out in the weather. */ const worn = (x: Rgb): Rgb => { const l = x[0] * 0.3 + x[1] * 0.6 + x[2] * 0.1; return [0, 1, 2].map((i) => (x[i]! * 0.62 + l * 0.2) * 0.8 + [0.035, 0.026, 0.018][i]!) as Rgb; }; Object.assign(this.paint, { a: worn(q[0]), b: worn(q[1]), c: worn(q[2]) }); this.ways = new Ways(B, c, T, this.iron, this.whole, this.paint); }
     this.T.work(1.2); this.t += dt; this.high = c.near.length() - this.R - Math.max(0, B.heightAt(a.copy(c.near).normalize())); this.ways!.update(dt, this.high); this.work.run(2);
     const vis = !c.room; if (vis !== this.shown) { this.shown = vis; this.group.visible = vis; this.ways!.hide(vis); }
     if ((this.wait -= dt) <= 0) { this.wait = 0.6; this.meet(); }
@@ -76,7 +76,7 @@ export class Caravans implements Layer {
   tell = (t: Told) => { const c = this.c; if (t.by) { c.shout(t.by, t.title); if (t.sub) c.say(t.sub, undefined, t.bad); } else c.say(t.title, t.sub, t.bad); };
   /** Sees who ought to be here by now. */
   private meet() {
-    const c = this.c, W = this.ways!; if (c.room || !W.near.length) return; const have = new Set(this.list.map((t) => t.trip.id)), L = ledgerOf(c, this.body); this.kin();
+    const c = this.c, W = this.ways!; if (c.room || !W.near.length) return; const have = new Set(this.list.map((t) => t.trip.id)), L = ledgerOf(c, this.body); this.kin(); /* The wildlife takes a moment to turn up, and the animals come out of it. */ if (this.looked < 14) return;
     for (const { t, d, s } of W.near) { const air = PACE[t.train].air, far = air ? FLY : SEE; if (d > far || (!air && this.high > 400)) continue;
       for (const q of trips(t, this.clock, s - far, s + far, 1, EARLY)) {
         if (have.has(q.id) || this.list.length >= (this.lean ? 2 : MOST) + (air ? 1 : 0) || this.list.filter((x) => x.air).length >= 2 && air) continue; if (this.list.some((x) => x.trip.track === t && Math.abs(x.u - q.gone) < 40 && x.trip.way === q.way)) continue;
@@ -88,15 +88,17 @@ export class Caravans implements Layer {
   private drop(t: Train) { if (t.rode) this.c.dismount(); for (const p of t.parts) { p.mesh?.removeFromParent(); if (p.steed) { p.steed.group.removeFromParent(); this.free.push(p.steed); p.steed = undefined; } } const i = this.list.indexOf(t); if (i >= 0) this.list.splice(i, 1); }
   /** Which of the animals of this world was talked into it: a good size, no teeth, and a broad enough back. */
   private kin() {
-    if (this.spec || this.looked > 40) return; this.looked++; const L = this.c.life; if (!L) return; let best = -1e9; const r = hash32(this.body.def.seed, 0xbea57);
-    for (const s of L.everyone) { if (!(s instanceof Ground)) continue; const q = s.spec, back = (q.g.hip + q.g.belly[1]) * q.size; if (!carries(q.g, q.size) || q.hunts || back > 4.2) continue; const k = -Math.abs(back - 1.9) - (q.g.T * q.size > 3 ? 1 : 0) + (hash32(q.seed, r) % 100) / 140; if (k > best) { best = k; this.spec = q; } }
-    const q = this.spec; if (!q) return; this.size = Math.min(q.size, 2.6 / Math.max(0.5, q.g.hip + q.g.belly[1])); const P = pacesOf(q.g, this.size, q.seed); this.walk = P.walk; this.gallop = P.gallop; this.reach = Math.min(2.6, q.g.T * this.size * 0.5 + 0.55); this.girth = Math.min(1.4, q.g.belly[0] * this.size + 0.1);
+    if (this.spec || this.looked > 20) return; this.looked++; const L = this.c.life; if (!L?.everyone.length) return; this.looked = 99; let best = -1e9; const r = hash32(this.body.def.seed, 0xbea57);
+    // Bred to a size that suits: larger than the wild ones if those are small, smaller if they are not.
+    for (const s of L.everyone) { if (!(s instanceof Ground)) continue; const q = s.spec, back = (q.g.hip + q.g.belly[1]) * q.size; if (q.hunts || back < 0.55 || q.g.T * q.size < 0.4) continue; const k = (carries(q.g, q.size) ? 1.2 : 0) - Math.abs(Math.log(back / 1.9)) * 1.3 + (hash32(q.seed, r) % 100) / 140; if (k > best) { best = k; this.spec = q; } }
+    const q = this.spec; if (!q) return; this.size = clamp(q.size, 1.45 / (q.g.hip + q.g.belly[1]), 2.5 / (q.g.hip + q.g.belly[1])); const P = pacesOf(q.g, this.size, q.seed); this.walk = P.walk; this.gallop = P.gallop; this.reach = Math.min(2.6, q.g.T * this.size * 0.5 + 0.55); this.girth = Math.min(1.4, q.g.belly[0] * this.size + 0.1);
   }
   private saddle(t: Train) {
     const q = this.spec; for (const p of t.parts) { if (p.k !== 'beast') continue;
       if (!q) { p.k = 'cart'; p.mesh = this.put(this.form('mule', () => muleKit(this.paint))); continue; }
-      let s = this.free.pop(); if (!s && this.stable.length < (this.lean ? 3 : BEASTS + (this.rich ? 2 : 0))) { const i = this.stable.length, one = this.stable.find((x) => x.ready); s = new Steed(this.c.world, this.body.lit, this.u.uTime as { value: number }, { kind: 'ground', spec: q }, this.size * (0.94 + ((i * 37) % 13) / 100), i * 1.7, ((i * 29) % 10) / 10 - 0.5, one?.flesh ?? null); this.stable.push(s); this.work.add(s.grow(), () => i); }
-      if (!s) continue; this.body.group.add(s.group); p.steed = s; s.group.visible = false; const tack = this.tack(t.trip.seed), on = s; this.work.add((function* () { yield; if (p.steed === on) on.dress({ ...tack, bags: t.mode === 'beasts' && !t.robbed }); })(), () => 99); }
+      const tack = { ...this.tack(t.trip.seed), bags: t.mode === 'beasts' && !t.robbed }, self = this;
+      // The first of them is grown from nothing. The others take after it.
+      this.work.add((function* () { if (!self.list.includes(t) || self.gone) return; let s = self.free.pop(); if (!s) { const i = self.stable.length; if (i >= (self.lean ? 3 : BEASTS + (self.rich ? 2 : 0))) return; s = new Steed(self.c.world, self.body.lit, self.u.uTime as { value: number }, { kind: 'ground', spec: q }, self.size * (0.94 + ((i * 37) % 13) / 100), i * 1.7, ((i * 29) % 10) / 10 - 0.5, self.stable.find((x) => x.ready)?.flesh ?? null); self.stable.push(s); yield; yield* s.grow(); if (self.gone) return; if (!self.list.includes(t)) { self.free.push(s); return; } } self.body.group.add(s.group); p.steed = s; s.group.visible = false; yield; s.dress(tack); })(), () => t.far); }
   }
   dust(p: V3, k: number) { a.copy(p).sub(this.fxAt); a.applyQuaternion(q4.copy(this.fxTurn).invert()); const r = Math.random; this.fx.put(Puff.Dust, a.x + (r() - 0.5) * k, a.y + 0.1, a.z + (r() - 0.5) * k, (r() - 0.5) * 0.4, 0.3 * k, (r() - 0.5) * 0.4, 0.4 * k, 0.8); }
   private draw(dt: number) {
@@ -190,7 +192,7 @@ export class Caravans implements Layer {
   }
   /** What is due, in chalk; a bench to wait on; and the stall behind it. */
   private board2(y: Yard) {
-    const c = this.c, B = this.body, h = y.home, on = due(y.tracks, h, this.clock, 3), off = y.tracks.flatMap((t) => trips(t, this.clock, -1, 1e12, 1, 900).filter((q) => q.from === h && q.gone <= 0)).sort((p, q) => p.left - q.left).slice(0, 3), E = this.T!.E, L = ledgerOf(c, B), when = (s: number) => (s < 60 ? 'any moment now' : `in ${Math.round(s / 60)} ${Math.round(s / 60) === 1 ? 'minute' : 'minutes'}`), set = (q: Trip) => q.left - q.track.metres / PACE[q.track.train].v;
+    const set = (q: Trip) => q.left - q.track.metres / PACE[q.track.train].v, c = this.c, B = this.body, h = y.home, one = (l: Trip[], far: (q: Trip) => unknown) => l.filter((q, i) => l.findIndex((x) => far(x) === far(q)) === i).slice(0, 3), on = one(due(y.tracks, h, this.clock, 12), (q) => q.from), off = one(y.tracks.flatMap((t) => trips(t, this.clock, -1, 1e12, 1, 900).filter((q) => q.from === h && q.gone <= 0)).sort((p, q) => set(p) - set(q)), (q) => q.to), E = this.T!.E, L = ledgerOf(c, B), when = (s: number) => (s < 60 ? 'any moment now' : `in ${Math.round(s / 60)} ${Math.round(s / 60) === 1 ? 'minute' : 'minutes'}`);
     const say = (q: Trip) => { const f = freight(E, q, this.clock, L); return f ? f.ware.name.toLowerCase() : 'goods'; }, rest = (secs: number) => { c.talk.close(); sleepOn(c, secs); this.wait = 0; c.say(`${Math.max(1, Math.round(secs / 60))} ${Math.round(secs / 60) > 1 ? 'minutes' : 'minute'} later`); };
     c.audio.blip(); c.talk.open({ name: h.name, title: 'The caravan yard', css: '#e6bd84', line: on.length || off.length ? [...on.map((q) => `${PACE[q.track.train].name} from ${q.from.name} with ${say(q)}, ${when(q.left)}.`), ...off.map((q) => `${PACE[q.track.train].name} to ${q.to.name}, leaves ${when(set(q))}.`)].join(' ') : 'Nothing is due today.', options: [
       { label: 'Go to the market', note: `${E.makes(h).map((w) => w.name).slice(0, 2).join(' and ')} are cheap here`, pick: () => { c.talk.close(); if (h.kind === 'city') openCity(c, +h.id.slice(1), B); else { const s = steadOf(B, h); if (s) openMarket(c, s, B); } } },

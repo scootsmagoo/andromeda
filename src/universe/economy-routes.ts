@@ -70,7 +70,7 @@ export function trips(t: Track, clock: number, lo = -1, hi = 1e12, every = 1, /*
     const base = P.v * clock + (hash32(t.seed, way + 1) % P.gap), first = ((base % P.gap) + P.gap) % P.gap;
     // Whoever is `first` metres out is the last to have set out; the rest are a gap apart ahead of them.
     for (let i = early ? -1 : 0; i < N; i += every) {
-      const u = first + i * P.gap; if (u >= t.metres + stay) break; if (u < -early * P.v) continue; const gone = Math.min(u, t.metres), s = way > 0 ? gone : t.metres - gone; if (s < lo || s > hi) continue;
+      const u = first + i * P.gap; if (u >= t.metres + stay) break; if (u < -early * P.v) continue; const gone = Math.min(u, t.metres), out1 = Math.max(0, gone), s = way > 0 ? out1 : t.metres - out1; if (s < lo || s > hi) continue;
       const k = (((Math.round((u - base) / P.gap) % N) + N) % N), lap = Math.round((base + k * P.gap - u) / round), there = u >= t.metres;
       out.push({ id: `${t.id}${way > 0 ? '>' : '<'}${k}.${lap}`, track: t, way, gone, s, seed: hash32(t.seed, way + 1, k, lap), from: way > 0 ? t.a : t.b, to: way > 0 ? t.b : t.a, there, left: there ? (t.metres + stay - u) / P.v : (t.metres - u) / P.v });
     }

@@ -1,0 +1,57 @@
+/* One's life on a world: a page, not a ledger. And what goes over the view while playing, painting and looking up. */
+.hm { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 3vh 3vw; background: rgb(8 7 11 / 0.72); text-shadow: none; pointer-events: auto; }
+.hm-page { width: min(1120px, 100%); max-height: 100%; overflow-y: auto; background: #121016; border-radius: 6px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+.hm-top { position: relative; min-height: 250px; padding: 30px 40px 26px; display: flex; flex-direction: column; justify-content: flex-end; background: linear-gradient(transparent 30%, rgb(18 16 22 / 0.94)), var(--pic, linear-gradient(160deg, var(--k1), var(--k2) 70%, var(--k3))); background-size: cover; background-position: center 40%; }
+.hm-top h2 { margin: 0; font-size: 44px; font-weight: 600; line-height: 1.05; letter-spacing: -0.01em; }
+.hm-top p { margin: 8px 0 0; font-size: 19px; max-width: 62ch; text-wrap: pretty; }
+.hm-top .hm-x { position: absolute; right: 18px; top: 16px; }
+.hm-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px 48px; padding: 8px 40px 36px; }
+.hm h3 { margin: 24px 0 8px; font-size: 21px; font-weight: 600; color: var(--gold); }
+.hm p { line-height: 1.42; }
+.hm-body p { margin: 0 0 10px; font-size: 17px; max-width: 60ch; }
+.hm ul { list-style: none; margin: 0; padding: 0; }
+.hm li { padding: 7px 0; font-size: 17px; line-height: 1.3; }
+.hm li small { display: block; color: var(--dim); font-size: 15px; }
+.hm li.off { color: var(--dim); }
+.hm-do { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.hm-do button { text-align: left; }
+.hm-do button[disabled] { opacity: 0.45; cursor: default; }
+.hm-steps { display: flex; gap: 5px; margin: 2px 0 10px; }
+.hm-steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--faint); }
+.hm-steps i.on { background: var(--gold); }
+.hm-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.hm-pics figure { margin: 0; position: relative; }
+.hm-pics img { display: block; width: 100%; aspect-ratio: 1.6; object-fit: cover; border-radius: 3px; background: #1d1a22; }
+.hm-pics figcaption { font-size: 14px; color: var(--dim); margin-top: 3px; }
+.hm-pics button { position: absolute; right: 5px; top: 5px; padding: 1px 8px; font-size: 14px; background: rgb(14 13 18 / 0.75); opacity: 0; }
+.hm-pics figure:hover button, .hm-pics button:focus-visible { opacity: 1; }
+.hm-wide { grid-column: 1 / -1; }
+.hm-shop { width: min(900px, 100%); }
+.hm-shop header, .hm-post header { display: flex; align-items: baseline; gap: 16px; padding: 24px 34px 6px; }
+.hm-shop header h2, .hm-post header h2 { margin: 0; font-size: 30px; flex: 1; }
+.hm-shop header span { color: var(--gold); font-size: 19px; }
+.hm-shop section { padding: 0 34px 12px; }
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.hm-grid button { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 1px 8px; padding: 9px 12px; }
+.hm-grid button b { font-weight: 600; font-size: 17px; }
+.hm-grid button em { font-style: normal; color: var(--gold); }
+.hm-grid button span { grid-column: 1 / -1; color: var(--dim); font-size: 14.5px; line-height: 1.25; }
+.hm-grid button[disabled] { opacity: 0.45; cursor: default; }
+.hm-post { width: min(640px, 100%); padding-bottom: 26px; }
+.hm-post article { margin: 12px 34px; padding: 18px 22px; background: #e9e0cd; color: #2a221a; border-radius: 3px; }
+.hm-post article.old { background: #cbc3b2; }
+.hm-post article p { margin: 0 0 8px; font-size: 18px; }
+.hm-post article b { font-weight: 600; }
+@media (max-width: 800px) { .hm-body { grid-template-columns: 1fr; padding: 4px 22px 28px; } .hm-top { padding: 22px; min-height: 190px; } .hm-top h2 { font-size: 34px; } }
+.hm-play { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; padding: 14px 24px 12px; background: rgb(14 13 18 / 0.8); border-radius: 8px; text-align: center; }
+.hm-play > b { font-size: 20px; font-weight: 600; }
+.hm-play > span { color: var(--dim); font-size: 16px; }
+.hm-play p { margin: 6px 0 0; font-size: 17px; }
+.hm-play p .hit { color: var(--gold); }
+.hm-play small { color: var(--dim); font-size: 14px; margin-top: 2px; }
+.hm-keys { display: flex; gap: 5px; }
+.hm-keys i { --h: calc(20 + var(--n) * 200); width: 46px; height: 44px; display: grid; place-items: center; border-radius: 4px; background: hsl(var(--h) 34% 30%); font-style: normal; }
+.hm-keys i.on { animation: hm-note 0.5s ease-out; }
+@keyframes hm-note { from { background: hsl(var(--h) 80% 72%); transform: translateY(4px); } }
+.hm-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .hm-keys i.on { animation-name: hm-still; } @keyframes hm-still { from { background: hsl(var(--h) 80% 72%); } } }

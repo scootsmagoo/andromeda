@@ -10,7 +10,7 @@ import { FORMS } from './enclave';
 import { PEOPLES, PEOPLE_IDS } from './peoples';
 import { Zoning, folkOf, type Scheme, type Zone } from './zoning';
 import { cityLook, type CityLook, type Temper } from './citylook';
-import { RIDGE, Skin, taperX, taperZ, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
+import { RIDGE, Skin, inVol, taperX, taperZ, type Block, type BlockKind, type SkinId, type Vol, type Ward } from './cityvol';
 import { heapsAt, merge, ruin, type Wreck } from './wreck';
 import { landmark } from './landmarks';
 import { dirToFace, faceDir } from './cubesphere';
@@ -510,9 +510,9 @@ export class CityLayout {
     // Only what stands on the ground or on something else counts: overhangs and bridges are not floors.
     for (const v of o.vols) {
       if (v.b > Math.max(top, 0) + 0.6 || v.t <= top || v.skin === Skin.Water) continue;
-      const g = reach(v, px, pz);
+      const odd = v.a || v.lean ? inVol(v, px, pz, v.t, skew) : null, g = odd ? reach(v, v.x + odd[0], v.z + odd[1]) : reach(v, px, pz);
       if (g > 1) continue;
-      const q = v.n === RIDGE ? (v.hx > v.hz ? Math.abs(pz - v.z) / v.hz : Math.abs(px - v.x) / v.hx) : g, h = v.taper >= 1 || q <= v.taper ? v.t : v.b + ((1 - q) / (1 - v.taper)) * (v.t - v.b);
+      const q = v.n === RIDGE ? (v.hx > v.hz ? Math.abs(odd ? odd[1] : pz - v.z) / v.hz : Math.abs(odd ? odd[0] : px - v.x) / v.hx) : g, h = v.taper >= 1 || q <= v.taper ? v.t : v.b + ((1 - q) / (1 - v.taper)) * (v.t - v.b);
       if (h > top) top = h;
     }
     if (o.ruins) for (const q of o.ruins) if (q.heaps.length) {
@@ -547,7 +547,7 @@ export class CityLayout {
         // Leaves on a bough are pushed aside, not walked into.
         if (v.t <= y + 0.6 || v.b > y + 2.2 || (v.skin === Skin.Crown && v.b > 0.5)) continue;
         const k = v.taper === 1 ? 0 : saturate((y + 1 - v.b) / (v.t - v.b));
-        const hx = v.hx * taperX(v, k), hz = v.hz * taperZ(v, k), sides = v.n === RIDGE ? 4 : v.n, dx = px - v.x, dz = pz - v.z;
+        const hx = v.hx * taperX(v, k), hz = v.hz * taperZ(v, k), sides = v.n === RIDGE ? 4 : v.n, odd = v.a || v.lean ? inVol(v, px, pz, Math.max(0, y), skew) : null, dx = odd ? odd[0] : px - v.x, dz = odd ? odd[1] : pz - v.z;
         if (Math.abs(dx) > hx * 1.2 + radius || Math.abs(dz) > hz * 1.2 + radius) continue;
         // The nearest side that still has the circle behind it.
         let best = Infinity, nx = 0, nz = 0;
@@ -562,6 +562,7 @@ export class CityLayout {
           if (d < best) { best = d; nx = c / m; nz = s / m; }
         }
         if (best <= 0) continue;
+        if (v.a) { const c = Math.cos(v.a), s = Math.sin(v.a), n = nx; nx = n * c - nz * s; nz = n * s + nz * c; }
         px += nx * (best + 0.002);
         pz += nz * (best + 0.002);
         hit = moved = true;
@@ -716,6 +717,7 @@ export const domeHeight = (c: { radius: number }) => 40 + c.radius * 0.3;
 // ---------------------------------------------------------------------------------------------
 // Buildings.
 
+const skew: [number, number] = [0, 0];
 /** Position inside a prism's base as a fraction of the way to its wall. */
 function reach(v: Vol, px: number, pz: number): number {
   const x = Math.abs(px - v.x) / v.hx, z = Math.abs(pz - v.z) / v.hz;

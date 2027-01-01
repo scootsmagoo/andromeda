@@ -4,6 +4,7 @@ import { inTheDark } from '../core/spare';
 import { Rng } from '../core/rng';
 import { FACTIONS, type Faction, type HullStyle } from '../universe/civ';
 import { CityLayout, STYLE, Skin, domeHeight, type Block, type Vol } from '../universe/citylayout';
+import { sidesOf } from '../universe/cityvol';
 import { dirToFace } from '../universe/cubesphere';
 import { folkOf } from '../universe/zoning';
 import { districtCode, lateness } from '../universe/districts';
@@ -25,6 +26,7 @@ import type { PlanetBody } from './planet';
 import type { World } from './world';
 
 /** Wall colours, then metal. Linear once parsed; varied per building. */
+const oddX = [0, 0, 0], oddZ = [0, 0, 0];
 const WALLS: Record<HullStyle, { walls: readonly Rgb[]; metal: Rgb; plain: Rgb }> = {
   brass: { walls: ['#c9ad82', '#b8926a', '#a87f5c', '#d3c0a0', '#8f6a4d', '#b59b7e'].map(hex), metal: hex('#b07a34'), plain: hex('#9c8b76') },
   clean: { walls: ['#e4e6e6', '#d3d8da', '#c2cacf', '#e9e4da', '#a9b4bc', '#8b98a3'].map(hex), metal: hex('#b9c2c8'), plain: hex('#b7bcc0') },
@@ -404,7 +406,8 @@ export class City {
       const top = o.kind === 'landmark' ? Math.max(v.t, 480) : o.kind === 'mega' ? Math.max(v.t, v.b > 60 ? 480 : v.t) : v.t;
       if (top < ring.low || top >= ring.high) continue;
       const c = this.tint(o, v);
-      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, eu, v.hx, ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : canyon);
+      const odd = !!(v.a || v.lean); if (odd) sidesOf(v, eu, ev, o.dir, oddX, oddZ);
+      bag.add(x + eu[0] * v.x + ev[0] * v.z, y + eu[1] * v.x + ev[1] * v.z, z + eu[2] * v.x + ev[2] * v.z, odd ? oddX : eu, v.hx, odd ? oddZ : ev, v.hz, v.b > 0 ? v.b : -14, v.t, v.n, v.taper, v.skin, v.seed, c[0], c[1], c[2], v.skin === Skin.Lamp ? 3 : canyon);
     }
   }
 

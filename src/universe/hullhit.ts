@@ -1,5 +1,5 @@
 import type { Vec3 } from '../core/math';
-import { RIDGE, taperX, taperZ, type Block, type Vol } from './cityvol';
+import { RIDGE, inVol, taperX, taperZ, type Block, type Vol } from './cityvol';
 import type { CityLayout } from './citylayout';
 
 /**
@@ -9,7 +9,7 @@ import type { CityLayout } from './citylayout';
 
 /** Metres from a point to a prism, block coordinates: at most the true distance outside, negative within. Leaves the way out in `out`. */
 export function gapTo(v: Vol, x: number, y: number, z: number, out?: Vec3): number {
-  const dx = x - v.x, dz = z - v.z, h = v.t - v.b, up = y - v.t, down = v.b - y;
+  const odd = v.a || v.lean ? inVol(v, x, z, Math.min(v.t, Math.max(0, y)), skew) : null, dx = odd ? odd[0] : x - v.x, dz = odd ? odd[1] : z - v.z, h = v.t - v.b, up = y - v.t, down = v.b - y;
   let g = up > down ? up : down, nx = 0, ny = up > down ? 1 : -1, nz = 0;
   // Sides lean in as the prism narrows.
   const lean = ((1 - v.taper) * Math.min(v.hx, v.hz)) / h, L = Math.sqrt(1 + lean * lean), k = Math.min(1, Math.max(0, (y - v.b) / h)), sides = v.n === RIDGE ? 4 : v.n;
@@ -21,9 +21,11 @@ export function gapTo(v: Vol, x: number, y: number, z: number, out?: Vec3): numb
     const a = (i / sides) * 6.283185307, c = Math.cos(a) / hx, s = Math.sin(a) / hz, m = Math.hypot(c, s), d = ((dx * c + dz * s - 1) / m) / L;
     if (d > g) { g = d; nx = c / m / L; nz = s / m / L; ny = lean / L; }
   }
-  if (out) { out[0] = nx; out[1] = ny; out[2] = nz; }
-  return g;
+  if (out) { if (v.a) { const c = Math.cos(v.a), s = Math.sin(v.a), n = nx; nx = n * c - nz * s; nz = n * s + nz * c; } out[0] = nx; out[1] = ny; out[2] = nz; }
+  // What leans is a little nearer than it is level.
+  return v.lean && g > 0 ? g * 0.97 : g;
 }
+const skew: [number, number] = [0, 0];
 
 export interface Strike { /** Share of the way travelled. */ t: number; v: Vol; o: Block; /** Which ball. */ i: number; /** Way out, planet axes. */ n: Vec3; /** Where the ball's middle was, block metres. */ at: Vec3; /** Already inside at the start. */ stuck: boolean }
 
@@ -47,7 +49,7 @@ export function sweep(vols: readonly Vol[], a: Vec3, b: Vec3, r: number, hit: { 
   let best = 2;
   hit.v = null; hit.stuck = false;
   for (const v of vols) {
-    const w = Math.max(v.hx, v.hz) * 1.45 + r;
+    const w = Math.max(v.hx, v.hz) * 1.45 + r + (v.lean ? Math.hypot(v.lean[0], v.lean[1]) * v.t : 0);
     if (Math.min(a[1], b[1]) - r > v.t || Math.max(a[1], b[1]) + r < v.b || Math.min(a[0], b[0]) > v.x + w || Math.max(a[0], b[0]) < v.x - w || Math.min(a[2], b[2]) > v.z + w || Math.max(a[2], b[2]) < v.z - w) continue;
     for (let t = 0, i = 0; i < 160 && t <= Math.min(1, best); i++) {
       const g = gapTo(v, a[0] + dx * t, a[1] + dy * t, a[2] + dz * t) - r;

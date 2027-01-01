@@ -1,0 +1,78 @@
+import * as THREE from 'three';
+import type { Rgb } from '../../core/math';
+
+/**
+ * Neon: bent glass tubes, written and drawn, all of a place's in one drawing, and the same again in the wet street in front of each.
+ * The reflection is worked out and not painted: the eye's ray is turned over at the ground and followed back to the tube it came from.
+ */
+export type Icon = 'ruler' | 'hat' | 'penny' | 'eye' | 'glass' | 'moustache' | 'cards' | 'note' | 'lamp' | 'glove' | 'arrow' | 'fan' | 'cup' | 'moon' | 'mask';
+/** One sign: what it says or shows, its middle in patch metres, half its width and height, the way it faces (0 is +z), its colour. */
+export interface Neon { t?: string; icon?: Icon; x: number; y: number; z: number; hw: number; hh: number; a?: number; c: Rgb; /** 0 steady, up to 1 on its last legs. */ bad?: number; /** Goes on and off, this many times a second. */ beat?: number; /** No picture of it in the road. */ dry?: boolean; /** How far the road in front of it runs. */ run?: number }
+const W = 2048, H = 2048, PAD = 14;
+type G = CanvasRenderingContext2D;
+/** Each in a box from -1 to 1, y up. */
+const ICONS: Record<Icon, (g: G) => void> = {
+  ruler: (g) => { g.beginPath(); g.moveTo(-0.95, -0.5); g.quadraticCurveTo(-0.1, -0.55, 0.95, 0.45); g.lineTo(0.72, 0.8); g.quadraticCurveTo(-0.2, -0.1, -0.95, -0.08); g.closePath(); g.stroke(); for (let i = 1; i < 8; i++) { const t = i / 8, x = -0.95 + 1.9 * t, y = -0.5 + 0.95 * t * t; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 0.06, y + (i % 2 ? 0.14 : 0.24)); g.stroke(); } },
+  hat: (g) => { g.beginPath(); g.ellipse(0, -0.5, 0.95, 0.2, 0, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-0.5, -0.42); g.lineTo(-0.58, 0.72); g.quadraticCurveTo(0, 0.95, 0.58, 0.72); g.lineTo(0.5, -0.42); g.stroke(); g.beginPath(); g.moveTo(-0.51, -0.14); g.quadraticCurveTo(0, -0.3, 0.51, -0.14); g.stroke(); },
+  penny: (g) => { g.beginPath(); g.arc(0, 0, 0.9, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, 0.72, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-0.28, 0.4); g.quadraticCurveTo(0.42, 0.52, 0.3, 0.16); g.quadraticCurveTo(0.2, 0.02, -0.06, 0.02); g.quadraticCurveTo(0.42, 0.02, 0.34, -0.26); g.quadraticCurveTo(0.16, -0.56, -0.32, -0.34); g.stroke(); },
+  eye: (g) => { g.beginPath(); g.moveTo(-0.95, 0); g.quadraticCurveTo(0, 0.95, 0.95, 0); g.quadraticCurveTo(0, -0.95, -0.95, 0); g.stroke(); g.beginPath(); g.arc(0, 0, 0.3, 0, 7); g.stroke(); for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 0.3, 0.52 - 0.05 * i * i); g.lineTo(i * 0.38, 0.8 - 0.07 * i * i); g.stroke(); } },
+  glass: (g) => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-0.6, s * 0.9); g.lineTo(0.6, s * 0.9); g.stroke(); } g.beginPath(); g.moveTo(-0.48, 0.9); g.bezierCurveTo(-0.5, 0.2, -0.06, 0.1, -0.06, 0); g.bezierCurveTo(-0.06, -0.1, -0.5, -0.2, -0.48, -0.9); g.moveTo(0.48, 0.9); g.bezierCurveTo(0.5, 0.2, 0.06, 0.1, 0.06, 0); g.bezierCurveTo(0.06, -0.1, 0.5, -0.2, 0.48, -0.9); g.stroke(); g.beginPath(); g.moveTo(-0.36, -0.74); g.quadraticCurveTo(0, -0.3, 0.36, -0.74); g.stroke(); },
+  moustache: (g) => { g.beginPath(); g.moveTo(0, 0.18); g.bezierCurveTo(0.24, 0.5, 0.56, -0.06, 0.95, 0.34); g.bezierCurveTo(0.9, -0.3, 0.3, -0.5, 0, -0.06); g.bezierCurveTo(-0.3, -0.5, -0.9, -0.3, -0.95, 0.34); g.bezierCurveTo(-0.56, -0.06, -0.24, 0.5, 0, 0.18); g.stroke(); },
+  cards: (g) => { for (let i = -1; i <= 1; i++) { g.save(); g.rotate(-i * 0.34); g.translate(i * 0.34, 0.06); g.strokeRect(-0.3, -0.55, 0.6, 1.05); g.beginPath(); g.moveTo(0, 0.2); g.lineTo(0.13, 0); g.lineTo(0, -0.2); g.lineTo(-0.13, 0); g.closePath(); g.stroke(); g.restore(); } },
+  note: (g) => { g.beginPath(); g.ellipse(-0.36, -0.55, 0.26, 0.19, 0.3, 0, 7); g.ellipse(0.48, -0.4, 0.26, 0.19, 0.3, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-0.12, -0.5); g.lineTo(-0.12, 0.66); g.lineTo(0.72, 0.82); g.lineTo(0.72, -0.35); g.moveTo(-0.12, 0.4); g.lineTo(0.72, 0.56); g.stroke(); },
+  lamp: (g) => { g.beginPath(); g.moveTo(-0.34, -0.9); g.lineTo(-0.2, 0.42); g.lineTo(0.2, 0.42); g.lineTo(0.34, -0.9); g.closePath(); g.stroke(); for (const y of [-0.5, -0.1]) { g.beginPath(); g.moveTo(-0.28, y); g.lineTo(0.28, y); g.stroke(); } g.strokeRect(-0.15, 0.42, 0.3, 0.24); g.beginPath(); g.moveTo(-0.2, 0.66); g.lineTo(0, 0.86); g.lineTo(0.2, 0.66); g.stroke(); for (const s of [-1, 1]) for (const q of [-0.12, 0.06, 0.24]) { g.beginPath(); g.moveTo(s * 0.3, 0.54 + q * 0.3); g.lineTo(s * 0.95, 0.54 + q * 1.3); g.stroke(); } },
+  glove: (g) => { g.beginPath(); g.moveTo(-0.34, -0.9); g.lineTo(-0.4, -0.2); g.lineTo(-0.72, 0.14); g.quadraticCurveTo(-0.66, 0.34, -0.5, 0.24); g.lineTo(-0.34, 0.08); for (let i = 0; i < 4; i++) { const x = -0.34 + i * 0.2, t = [0.66, 0.86, 0.78, 0.56][i]!; g.lineTo(x, t); g.quadraticCurveTo(x + 0.1, t + 0.14, x + 0.18, t); g.lineTo(x + 0.19, 0.16); } g.lineTo(0.34, -0.9); g.closePath(); g.stroke(); },
+  arrow: (g) => { g.beginPath(); g.moveTo(-0.9, 0.5); g.quadraticCurveTo(0.5, 0.7, 0.55, -0.55); g.moveTo(0.2, -0.3); g.lineTo(0.55, -0.72); g.lineTo(0.88, -0.28); g.stroke(); },
+  fan: (g) => { g.beginPath(); g.arc(0, -0.55, 1.2, 0.35, Math.PI - 0.35); g.closePath(); g.stroke(); g.beginPath(); g.arc(0, -0.55, 0.4, 0.35, Math.PI - 0.35); g.stroke(); for (let i = 0; i < 9; i++) { const a = 0.35 + ((Math.PI - 0.7) * i) / 8; g.beginPath(); g.moveTo(Math.cos(a) * 0.4, -0.55 + Math.sin(a) * 0.4); g.lineTo(Math.cos(a) * 1.18, -0.55 + Math.sin(a) * 1.18); g.stroke(); } },
+  cup: (g) => { g.beginPath(); g.moveTo(-0.72, 0.7); g.lineTo(0.72, 0.7); g.lineTo(0, -0.12); g.closePath(); g.moveTo(0, -0.12); g.lineTo(0, -0.8); g.moveTo(-0.36, -0.82); g.lineTo(0.36, -0.82); g.stroke(); g.beginPath(); g.arc(0.24, 0.48, 0.13, 0, 7); g.moveTo(0.32, 0.58); g.lineTo(0.66, 0.96); g.stroke(); },
+  moon: (g) => { g.beginPath(); g.arc(0, 0, 0.85, 0.9, 5.4); g.quadraticCurveTo(-0.3, 0, 0.53, 0.67); g.stroke(); },
+  mask: (g) => { g.beginPath(); g.moveTo(-0.95, 0.3); g.quadraticCurveTo(-0.5, 0.62, 0, 0.3); g.quadraticCurveTo(0.5, 0.62, 0.95, 0.3); g.quadraticCurveTo(0.9, -0.5, 0.34, -0.4); g.quadraticCurveTo(0.1, -0.34, 0, -0.06); g.quadraticCurveTo(-0.1, -0.34, -0.34, -0.4); g.quadraticCurveTo(-0.9, -0.5, -0.95, 0.3); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.45, 0.06, 0.2, 0.13, 0, 0, 7); g.stroke(); } },
+};
+const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOG_F = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
+const LIVE = `float live(vec3 f, float t) { float on = 1.0; if (f.y > 0.0) on = mix(0.1, 1.0, smoothstep(0.42, 0.5, fract(t * f.y + f.x))); if (f.x * 0.0 + f.z > 0.0) { float q = floor(t * 11.0) + f.x * 91.0, h = fract(sin(q * 12.9898) * 43758.5453), slow = fract(sin(floor(t * 0.7 + f.x * 7.0) * 78.233) * 43758.5453); on *= 1.0 - step(1.0 - f.z * 0.6, slow) * step(0.35, h) * 0.9; } return on; }`;
+
+/** All the neon of one place. Add its `group` to something that has patch metres. */
+export class NeonWall {
+  readonly group = new THREE.Group(); readonly u = { uTime: { value: 0 }, uOn: { value: 0 }, uWet: { value: 1 }, uMap: { value: null as THREE.Texture | null } };
+  private bin: { dispose(): void }[] = [];
+  constructor(list: readonly Neon[], ground: (x: number, z: number) => number, lean = false) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
+    // Shelves, tallest first. Half the picture's height is plenty for anybody's ward.
+    const key = (n: Neon) => `${n.t ?? n.icon}|${(n.hw / n.hh).toFixed(2)}`, cells = new Map<string, [number, number, number, number]>(), want = [...new Map(list.map((n) => [key(n), n])).values()].map((n) => { const h = Math.min(n.icon ? 300 : 210, 1400 / (n.hw / n.hh)); return { n, h: Math.round(h), w: Math.round((h * n.hw) / n.hh) }; }).sort((p, q) => q.h - p.h);
+    const squeeze = Math.min(1, Math.sqrt((W * H * 0.72) / Math.max(1, want.reduce((s, q) => s + (q.w + 2 * PAD) * (q.h + 2 * PAD), 0)))); let x = 0, y = 0, tall = 0;
+    for (const q of want) { const w = Math.round(q.w * squeeze), h = Math.round(q.h * squeeze); if (x + w + 2 * PAD > W) { x = 0; y += tall; tall = 0; } tall = Math.max(tall, h + 2 * PAD); const X = x + PAD, Y = y + PAD; cells.set(key(q.n), [X / W, 1 - (Y + h) / H, (X + w) / W, 1 - Y / H]); x += w + 2 * PAD;
+      g.save(); g.beginPath(); g.rect(X - PAD + 1, Y - PAD + 1, w + 2 * PAD - 2, h + 2 * PAD - 2); g.clip(); g.translate(X + w / 2, Y + h / 2);
+      const tube = (wide: number, css: string, blur: number) => { g.strokeStyle = css; g.shadowColor = '#f00'; g.shadowBlur = blur; if (q.n.icon) { const s = Math.min(w, h) * 0.44; g.save(); g.scale(s, -s); g.lineWidth = wide / s; ICONS[q.n.icon](g); g.restore(); } else { let px = h * 0.8; g.textAlign = 'center'; g.textBaseline = 'middle'; do g.font = `600 ${px}px "Space Grotesk", "Segoe UI", system-ui, sans-serif`; while (g.measureText(q.n.t!).width > w * 0.95 && (px -= 3) > 12); g.lineWidth = wide; g.strokeText(q.n.t!, 0, h * 0.04); } }, T = Math.max(3, h * 0.045);
+      // Red is how much halo there is, green the glass itself.
+      g.globalCompositeOperation = 'lighter'; tube(T * 1.6, '#700', T * 5); tube(T * 1.1, '#a00', T * 1.6); g.shadowBlur = 0; tube(T * 0.9, '#f80', 0); tube(T * 0.42, '#ff0', 0); g.restore(); }
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.generateMipmaps = true; this.u.uMap.value = tex; this.bin.push(tex);
+    // The signs.
+    const P: number[] = [], U: number[] = [], C: number[] = [], F: number[] = [], I: number[] = []; list.forEach((n, i) => { const a = n.a ?? 0, tx = Math.cos(a), tz = -Math.sin(a), uv = cells.get(key(n))!, px = PAD / (uv[2] - uv[0]) / W, py = PAD / (uv[3] - uv[1]) / H, v = P.length / 3; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const e = s * n.hw * (1 + 2 * px), f = t * n.hh * (1 + 2 * py); P.push(n.x + tx * e, n.y + f, n.z + tz * e); U.push(s < 0 ? uv[0] - PAD / W : uv[2] + PAD / W, t < 0 ? uv[1] - PAD / H : uv[3] + PAD / H); C.push(...n.c); F.push((i * 0.618) % 1, n.beat ?? 0, n.bad ?? 0); } I.push(v, v + 1, v + 2, v, v + 2, v + 3); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); geo.setAttribute('aF', new THREE.Float32BufferAttribute(F, 3)); geo.setIndex(I); geo.computeBoundingSphere();
+    const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.u } as const;
+    const mat = new THREE.ShaderMaterial({ ...add, vertexShader: `${LOG_V}attribute vec3 aC, aF; varying vec3 vC, vF; varying vec2 vQ; void main() { vC = aC; vF = aF; vQ = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}`,
+      fragmentShader: `${LOG_F}uniform float uTime, uOn; uniform sampler2D uMap; varying vec3 vC, vF; varying vec2 vQ;\n${LIVE}\nvoid main() {\n#include <logdepthbuf_fragment>\nvec2 m = texture2D(uMap, vQ).rg; float on = live(vF, uTime) * uOn; vec3 c = vC * (m.r * m.r * 0.9 + m.g * 2.2) + vec3(m.g * m.g * 1.5) * (0.4 + vC); gl_FragColor = vec4(c * on + vec3(0.05) * m.g * (1.0 - on * 0.5), 1.0); }` });
+    const signs = new THREE.Mesh(geo, mat); signs.renderOrder = 5; this.group.add(signs); this.bin.push(geo, mat);
+    // And the road.
+    const p2: number[] = [], A: number[] = [], B: number[] = [], D: number[] = [], c2: number[] = [], f2: number[] = [], i2: number[] = [], NX = lean ? 2 : 5, NZ = lean ? 4 : 8;
+    list.forEach((n, i) => { if (n.dry) return; const a = n.a ?? 0, tx = Math.cos(a), tz = -Math.sin(a), nx = Math.sin(a), nz = Math.cos(a), uv = cells.get(key(n))!, run = n.run ?? Math.min(26, 5 + n.y * 1.5), wide = n.hw + 2.6, v = p2.length / 3; for (let q = 0; q <= NZ; q++) for (let w = 0; w <= NX; w++) { const e = (w / NX) * 2 - 1, d = 0.15 + (q / NZ) ** 1.4 * run, X = n.x + tx * e * wide + nx * d, Z = n.z + tz * e * wide + nz * d; p2.push(X, ground(X, Z) + 0.05, Z); A.push(n.x, n.y, n.z, a); B.push(n.hw, n.hh, q / NZ, e); D.push(...uv); c2.push(...n.c); f2.push((i * 0.618) % 1, n.beat ?? 0, n.bad ?? 0); } for (let q = 0; q < NZ; q++) for (let w = 0; w < NX; w++) { const o = v + q * (NX + 1) + w; i2.push(o, o + 1, o + NX + 2, o, o + NX + 2, o + NX + 1); } });
+    if (i2.length) {
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); for (const [k, v, q] of [['aA', A, 4], ['aB', B, 4], ['aD', D, 4], ['aC', c2, 3], ['aF', f2, 3]] as const) gg.setAttribute(k, new THREE.Float32BufferAttribute(v, q)); gg.setIndex(i2); gg.computeBoundingSphere();
+      const gm = new THREE.ShaderMaterial({ ...add, vertexShader: `${LOG_V}attribute vec4 aA, aB, aD; attribute vec3 aC, aF; varying vec4 vA, vB, vD; varying vec3 vC, vF, vP, vE; void main() { vA = aA; vB = aB; vD = aD; vC = aC; vF = aF; vP = position; vec3 e = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vE = position - e; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}`,
+        fragmentShader: `${LOG_F}uniform float uTime, uOn, uWet; uniform sampler2D uMap; varying vec4 vA, vB, vD; varying vec3 vC, vF, vP, vE;\n${LIVE}\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main() {
+          #include <logdepthbuf_fragment>
+          vec3 v = normalize(vE + vec3(0.0, 1e-5, 0.0)), N = vec3(sin(vA.w), 0.0, cos(vA.w)), T = vec3(N.z, 0.0, -N.x); float pool = smoothstep(0.34, 0.62, ns(vP.xz * 0.45) * 0.65 + ns(vP.xz * 1.9) * 0.35), rough = mix(0.11, 0.022, pool);
+          vec2 w = vec2(ns(vP.xz * 7.0 + uTime * 0.05) - 0.5, ns(vP.xz * 7.0 + 31.0) - 0.5) * rough; vec3 r = vec3(v.x + w.x, max(0.02, -v.y), v.z + w.y); float dn = dot(r, N); if (dn > -0.01) { gl_FragColor = vec4(0.0); return; }
+          float t = dot(vA.xyz - vP, N) / dn; if (t < 0.0) { gl_FragColor = vec4(0.0); return; } vec3 q = vP + r * t - vA.xyz; float s = dot(q, T) / vB.x, up = q.y / vB.y, k = 0.0, core = 0.0, far = rough * (1.0 + 0.25 * t);
+          for (int i = 0; i < 6; i++) { float o = (float(i) - 2.5) * far * 2.1 / vB.y * 2.2; vec2 p = vec2(s, up + o) * 0.5 + 0.5; vec2 e = smoothstep(vec2(-0.06), vec2(0.02), p) * (1.0 - smoothstep(vec2(0.98), vec2(1.06), p)); vec2 m = texture2D(uMap, mix(vD.xy, vD.zw, clamp(p, 0.0, 1.0)), 1.5).rg * e.x * e.y; k += m.r; core += m.g; }
+          // What is not a picture of it is a glow of the same colour, over all of the wet.
+          float halo = exp(-(s * s * 0.5 + up * up * 0.08)) * 0.1, fres = 0.18 + 0.82 * pow(clamp(1.0 + v.y, 0.0, 1.0), 2.5), edge = smoothstep(1.0, 0.55, abs(vB.w)) * smoothstep(1.0, 0.6, vB.z); vec3 c = vC * (k * 0.16 + core * 0.34 + halo) + vec3(core * core * 0.03); gl_FragColor = vec4(c * fres * edge * (0.35 + 0.65 * pool) * live(vF, uTime) * uOn * uWet, 1.0);
+        }` });
+      const road = new THREE.Mesh(gg, gm); road.renderOrder = 4; this.group.add(road); this.bin.push(gg, gm);
+    }
+  }
+  /** `on` is how bright against the dark, 0 by day. */
+  update(t: number, on: number, wet = 1) { this.u.uTime.value = t % 3600; this.u.uOn.value = on; this.u.uWet.value = wet; }
+  dispose() { this.group.removeFromParent(); for (const b of this.bin) b.dispose(); }
+}

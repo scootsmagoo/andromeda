@@ -1,10 +1,12 @@
 import type { Rgb } from '../../../core/math';
-import { Skin } from '../../cityvol';
-import { Lay } from '../../civic/lay';
+import { Skin, type SkinId } from '../../cityvol';
+import { Lay as Plain } from '../../civic/lay';
 import type { PlotForm } from '../kit';
 
-/** The Galleria and the Umbrella Market as the city draws them. Both face +z of their block. What moves, and everybody in them, is game/capital/arcades. */
+/** The Galleria and the Umbrella Market as the city draws them. Both face +z. What moves, and everybody in them, is game/capital/arcades. */
 const S = Skin, CREAM: Rgb = [0.78, 0.68, 0.5], GREEN: Rgb = [0.035, 0.15, 0.1], BRASS: Rgb = [0.72, 0.46, 0.14], GLOW: Rgb = [1, 0.72, 0.38], RED: Rgb = [0.55, 0.05, 0.035];
+/** A `Seat` is right-handed and a block is not: what has its front at +z in the metres of the place has it at -z in the block’s. Everything here is in the place’s. */
+class Lay extends Plain { override add(x: number, z: number, ...q: [number, number, number, number, number, number, SkinId]) { super.add(x, -z, ...q); } }
 /** The hall: half width, ends, spring of the vault and its rise; where the doors are. */
 export const HALLS = { hx: 27, z0: -66, z1: 40, h: 21, rise: 19, door: 48.6, wing: 54 } as const;
 /** A vault of glass along z: slices, each closing a little more. */

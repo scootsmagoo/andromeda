@@ -74,7 +74,8 @@ class Wildways implements Layer {
   private free(k: Clan) { for (const w of [...k.reins.keys()]) this.drop(k, w); k.watch = null; k.play = null; k.feed = null; if (this.bout?.k === k) this.bout = null; if (this.shadow?.k === k) this.shadow = null; }
   private grown(k: Clan) { const s = k.g.spec.size * YOUNG; return k.h.list.filter((w) => w.s >= s && !w.fall); }
   private loud(p: V3, far = 90) { return saturate(1.05 - p.distanceTo(this.c.near) / far); }
-  private once(key: string, t: string, s: string) { if (this.told.has(key) || !this.c.free) return; this.told.add(key); this.c.say(t, s); }
+  private spoke = -60;
+  private once(key: string, t: string, s: string) { if (this.told.has(key) || !this.c.free || this.t - this.spoke < 75) return; /* One at a time: what is missed now will happen again. */ this.spoke = this.t; this.told.add(key); this.c.say(t, s); }
 
   // ---- One group, a few times a second
 

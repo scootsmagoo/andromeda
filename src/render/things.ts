@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { TAU, type Rgb } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
+import { GOOD } from '../universe/goods';
 import { ITEM } from '../universe/items';
+import { drawGood } from './capital/shopgoods';
 import { COLONY } from './colonykit';
 import type { LitUniforms } from './lit';
 import { K, Kit, hullMaterial, hullUniforms, type HullUniforms, type Prof } from './stationkit';
@@ -98,7 +100,7 @@ export function drawItem(k: Kit, id: string, seed = 1) {
   const it = ITEM[id], f = k.fine;
   if (!it) return;
   k.fine = 5;
-  (DRAW[id] ?? ore)(k, [...it.tint], it.glow ?? 0, new Rng(hash32(seed, id.length, id.charCodeAt(0))));
+  const g = DRAW[id] ? null : GOOD[id]; if (g) drawGood(k, g, seed); else (DRAW[id] ?? ore)(k, [...it.tint], it.glow ?? 0, new Rng(hash32(seed, id.length, id.charCodeAt(0))));
   k.fine = f;
 }
 

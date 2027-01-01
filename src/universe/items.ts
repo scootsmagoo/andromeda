@@ -1,10 +1,11 @@
 import type { Rng } from '../core/rng';
+import { GOODS, verbOf } from './goods';
 import type { ArmId } from './smallarms';
 
 /** Everything small enough to carry on foot: what it is, what it is worth, and where it turns up. Cargo by the ton is in trade.ts. */
 
-export type ItemKind = 'ore' | 'salvage' | 'relic' | 'living' | 'data' | 'supply';
-export interface Item { id: string; name: string; kind: ItemKind; /** Credits each, over a counter. */ worth: number; note: string; /** For whoever draws it lying about, linear rgb. */ tint: readonly [number, number, number]; /** How much it glows. */ glow?: number }
+export type ItemKind = 'ore' | 'salvage' | 'relic' | 'living' | 'data' | 'supply' | /** Bought in a shop: goods.ts. */ 'ware';
+export interface Item { id: string; /** What one does with it, if anything, as on a button. */ use?: string; name: string; kind: ItemKind; /** Credits each, over a counter. */ worth: number; note: string; /** For whoever draws it lying about, linear rgb. */ tint: readonly [number, number, number]; /** How much it glows. */ glow?: number }
 
 const it = (id: string, name: string, kind: ItemKind, worth: number, tint: readonly [number, number, number], note: string, glow = 0): Item => ({ id, name, kind, worth, tint, note, glow });
 export const ITEMS: readonly Item[] = [
@@ -67,6 +68,8 @@ export const ITEMS: readonly Item[] = [
   it('beastlamp', 'Saddle lamp', 'supply', 110, [0.7, 0.42, 0.14], 'So that others can see you coming, and it can see where.', 0.5),
   it('blanket', 'Saddle blanket', 'supply', 60, [0.42, 0.1, 0.06], 'Woven by an android. Very even.'),
   it('bomb', 'Blasting charge', 'supply', 90, [0.6, 0.12, 0.04], 'For rock. Mostly for rock.', 0.2),
+  // A counter gives about half of what a shop asked. Whatever turns into something else when it is bought never gets as far as the pack.
+  ...GOODS.filter((g) => !('item' in g.does) && !('arm' in g.does)).map((g): Item => ({ id: g.id, name: g.name, kind: 'ware', worth: Math.max(1, Math.round(g.price * 0.45)), tint: g.tint, note: g.note, glow: g.glow ?? 0, use: verbOf(g.does) ?? undefined })),
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i])) as Record<string, Item>;
 

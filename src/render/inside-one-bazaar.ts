@@ -33,7 +33,7 @@ export function stall(d: Hall, p: Piece, x: number, z: number, long: number, a: 
 }
 
 /** What stands on the block, by the sort of thing it is. Drawn about the origin, about half a metre high. */
-export type LotShape = 'ore' | 'salvage' | 'relic' | 'living' | 'data' | 'supply';
+export type LotShape = 'ore' | 'salvage' | 'relic' | 'living' | 'data' | 'supply' | 'ware';
 export function lotThing(p: Piece, shape: LotShape, c: Rgb) {
   if (shape === 'ore') for (let i = 0; i < 7; i++) { const a = i * 0.9, r = i ? 0.17 : 0; p.use(Mat.Plain, dim(c, 0.8 + (i % 3) * 0.25)); p.lathe(Math.cos(a) * r, 0, Math.sin(a) * r, [[0.09, 0], [0.11, 0.18 + (i % 4) * 0.07], [0.01, 0.34 + (i % 4) * 0.09]], 6); }
   else if (shape === 'relic') { p.use(Mat.Metal, c); p.lathe(0, 0, 0, [[0.2, 0], [0.2, 0.05], [0.09, 0.1], [0.14, 0.3], [0.19, 0.42], [0.11, 0.52], [0.14, 0.62], [0.12, 0.74], [0.01, 0.8]], 14); p.use(Mat.Lamp, [0.4, 0.9, 1], [0.4, 0.9, 1], 3); for (const e of [-1, 1]) p.g.egg(e * 0.05, 0.66, 0.125, 0.02, 0.028, 0.01, 6, 4); }

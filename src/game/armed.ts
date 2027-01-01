@@ -169,6 +169,7 @@ export class Armed {
   padding = 0;
   /** What the android has on. */
   dress(scarf: readonly [number, number, number] | null, coat: readonly [number, number, number] | null) { this.android.dress(scarf, coat); }
+  /** And what it has on out of a shop (universe/goods.ts), by id. */ attire(ids: readonly string[]) { this.android.attire(ids); }
   /** Puts it away and forgets the fight. */
   drop() {
     this.drawn = false;

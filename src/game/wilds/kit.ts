@@ -24,6 +24,7 @@ export interface WildCtx extends Pick<Ctx, 'cam' | 'look' | 'input' | 'world' | 
   hasHere(what: string): boolean; doneHere(what: string): void;
   /** The same of any of the others: `over` once it has been dealt with. */ knows(id: WildId, what: string): boolean;
   /** A number kept for good: a best time, a high score. */ best(what: string): number | null; setBest(what: string, n: number): void;
+  /** A few words kept for good, or something written as such: no spaces to worry about, but keep it short. */ note(what: string): string | null; setNote(what: string, s: string): void;
   /** What it is all about has been done: marks it `over`, hands the player its gear, and says so. Safe to call twice. */ finish(): void;
   /** Hits the player's ship, as a shot would. `from` is where it came from. */ hurt(n: number, from: V3): void;
   shake(k: number): void;
@@ -69,7 +70,7 @@ export interface Wonder {
 export type WonderMaker = (c: WildCtx) => Wonder;
 
 /** What a piece of gear has to work with. It works anywhere in space, wild or not. */
-export type GearCtx = Omit<WildCtx, 'def' | 'spot' | 'at' | 'far' | 'within' | 'hasHere' | 'doneHere' | 'finish' | 'into' | 'jump'> & { /** Whoever is in the sights, or null. */ readonly foe: Foe | null; /** Hurts one of them, whatever they are. */ harm(f: Foe, damage: number, at?: V3): void };
+export type GearCtx = Omit<WildCtx, 'def' | 'spot' | 'at' | 'far' | 'within' | 'hasHere' | 'doneHere' | 'finish' | 'into' | 'jump' | 'note' | 'setNote'> & { /** Whoever is in the sights, or null. */ readonly foe: Foe | null; /** Hurts one of them, whatever they are. */ harm(f: Foe, damage: number, at?: V3): void };
 /** One go of it. `step` every frame until it says false; `end` whatever happens, once. */
 export interface GearWork { step(dt: number, c: GearCtx): boolean; /** 0 to 1 of it still to go, for the dial. */ left?(): number; end?(): void; /** Enter again while it is at work: lets go, sets it off, calls it back. Left out, the player is told it is working already. */ again?(): void;
   /** Works like the same ones above, while it lasts. */ steer?: Wonder['steer']; camera?: Wonder['camera']; push?: Wonder['push']; wall?: Wonder['wall']; chipped?: Wonder['chipped']; /** Nobody can see the player's ship just now: whoever was after it loses it. */ hides?(): boolean;

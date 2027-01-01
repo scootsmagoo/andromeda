@@ -22,7 +22,7 @@ export const FALLS = {
   grit: { n: 2600, box: 20, size: [0.002, 0.005], rgb: [0.85, 0.6, 0.38], a: 0.75, fall: 0.5, swirl: 0.5, streak: 0.016, halo: 0.8, sail: 1 },
   spores: { n: 1500, box: 26, size: [0.007, 0.028], rgb: [0.55, 1, 0.42], a: 0.8, fall: -0.16, swirl: 0.9, streak: 0, glow: 3, halo: 1, sail: 0.5 },
   dust: { n: 1500, box: 18, size: [0.0016, 0.0045], rgb: [1, 0.97, 0.9], a: 0.9, fall: 0.12, swirl: 0.35, streak: 0, wink: 26, halo: 2, sail: 0.3 },
-  sparks: { n: 900, box: 22, size: [0.006, 0.016], rgb: [0.5, 0.7, 1], a: 1, fall: -0.05, swirl: 0.6, streak: 0, glow: 2.5, wink: 20, low: 2.2, sail: 0 },
+  sparks: { n: 4200, box: 18, size: [0.006, 0.016], rgb: [0.5, 0.7, 1], a: 1, fall: -0.05, swirl: 0.6, streak: 0, glow: 2.5, wink: 20, low: 2.2, sail: 0 },
 } satisfies Record<string, Sort>;
 export type FallId = keyof typeof FALLS;
 const SHARE = { least: 0.16, low: 0.32, medium: 0.7, high: 1 } as const, GRID = 16, SPAN = 30;
@@ -106,6 +106,7 @@ export class Lines {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: LINE_V, fragmentShader: LINE_F, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...w.pipe.depthUniforms, uCol: u(new THREE.Color(...rgb)), uK: u(0), uWide: u(wide) } })); this.mesh.frustumCulled = false; this.mesh.visible = false; w.fx.add(this.mesh);
   }
   set k(v: number) { this.mesh.material.uniforms.uK!.value = v; this.mesh.visible = v > 0.002 && this.n > 0; }
+  set wide(v: number) { this.mesh.material.uniforms.uWide!.value = v; }
   clear() { this.n = 0; }
   seg(a: V3, b: V3, ka: number, kb: number, wa = 1, wb = wa) { if (this.n >= this.max) return; const o = this.n++ * 4; for (let j = 0; j < 4; j++) { const p = j < 2 ? a : b, q = (o + j) * 3, s = j & 1 ? 1 : -1; this.P[q] = p.x; this.P[q + 1] = p.y; this.P[q + 2] = p.z; this.Q[q] = p.x + b.x - a.x; this.Q[q + 1] = p.y + b.y - a.y; this.Q[q + 2] = p.z + b.z - a.z; this.K[(o + j) * 2] = j < 2 ? ka : kb; this.K[(o + j) * 2 + 1] = s * (j < 2 ? wa : wb); } }
   flush() { const g = this.mesh.geometry; g.setDrawRange(0, this.n * 6); for (const k of ['position', 'aTo', 'aK']) g.getAttribute(k)!.needsUpdate = true; }

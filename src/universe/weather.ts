@@ -219,6 +219,6 @@ export { YEAR };
 
 const COUNT = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 /** So many seconds of a world's day, as people say it. */
-export function span(secs: number, day: number): string { const h = (secs / day) * 24; if (h < 0.4) return 'a few minutes'; if (h < 0.8) return 'half an hour'; if (h < 1.3) return 'an hour'; if (h < 12.5) return `${COUNT[Math.round(h)]} hours`; const d = Math.round(h / 24); return d < 1 ? 'half a day' : d === 1 ? 'a day' : `${COUNT[Math.min(12, d)]} days`; }
+export function span(secs: number, day: number): string { const h = (secs / day) * 24; if (h < 0.4) return 'a few minutes'; if (h < 0.8) return 'half an hour'; if (h < 1.5) return 'an hour'; if (h < 12.5) return `${COUNT[Math.round(h)]} hours`; const d = Math.round(h / 24); return d < 1 ? 'half a day' : d === 1 ? 'a day' : `${COUNT[Math.min(12, d)]} days`; }
 /** "7:40", on the local clock. */
 export const clockOf = (h: number) => { const q = Math.round((h * 60) / 10) * 10 % 1440; return `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; };

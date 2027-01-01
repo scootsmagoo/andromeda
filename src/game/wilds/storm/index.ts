@@ -103,11 +103,11 @@ class Storm implements Wonder {
   /** One to catch, laid across the way ahead: a nudge on the stick, not a journey. */
   private offer(wall: boolean) {
     const c = this.c, w = this.w, f = c.flight, fwd = this.p.set(0, 0, -1).applyQuaternion(f.quat).clone(), first = !c.has('caught'), wait = first ? 5.5 : 4.4, v = Math.max(f.vel.length(), 420), side = V().crossVectors(fwd, Math.abs(fwd.y) > 0.9 ? V(1, 0, 0) : UP).normalize().applyAxisAngle(fwd, Math.random() * 6.283), mid = c.here.clone().addScaledVector(fwd, v * wait * 1.05).addScaledVector(side, first ? 420 : 500 + Math.random() * 450), dir = fwd.clone().applyAxisAngle(side, (Math.random() - 0.5) * 0.5).applyAxisAngle(fwd, 0.2), L = wall ? 3200 : 5200;
-    this.free = (w.held ? 5 : 1.6) + Math.random() * 3; w.warn(mid.clone().addScaledVector(dir, -L), mid.addScaledVector(dir, L), wait, 'free'); if (first && !this.lessons) { this.lessons = 1; c.say('Lightning is about to strike', 'Get on the shining line before it does, and your ship will catch it'); }
+    this.free = (w.held ? 5 : 1.6) + Math.random() * 3; w.warn(mid.clone().addScaledVector(dir, -L), mid.addScaledVector(dir, L), wait, 'free'); if (first && !this.lessons) { this.lessons = 1; c.say('Lightning is about to strike', 'Get on the shining line before it does, and your ship will catch it'); this.callAt = Math.max(this.callAt, 7 + wait); }
   }
   private caught(s: Strike) {
     const c = this.c, w = this.w, had = w.held; w.held = Math.min(FULL, w.held + 1); w.sounds.caught(w.held); c.shake(0.5); this.surge = 1.6; c.combat.shield = Math.min(c.deals.stats.shield, c.combat.shield + c.deals.stats.shield * (had >= FULL ? 0.5 : 0.25)); c.ord.shieldHit(c.me, this.p.copy(c.here).add(UP), 1.4, '#cfe0ff'); this.arc(6);
-    if (!c.has('caught')) { c.done('caught'); c.say('You have caught lightning', 'Your ship holds up to three. Throw it with L.'); }
+    if (!c.has('caught')) { c.done('caught'); c.say('You have caught lightning', 'Your ship holds up to three. Throw it with L.'); this.callAt = Math.max(this.callAt, 7); }
     if (s.kind === 'ride') { this.rideS = null; const k = along(s.a, s.b, c.here, this.p), L = s.a.distanceTo(s.b), stop = L - (this.tips.some((t) => t.distanceToSquared(s.b) < 100) ? 1500 : 150); if (k * L < stop - 900) this.ride = { a: s.a.clone(), b: s.b.clone(), t: k * L, to: stop, lay: 0, free: false, bolt: w.hit(s.a, s.b, { hold: true, quiet: true, width: 11, jag: 0.16, arms: 0.9, power: 4 }) }; } else { const f = c.flight; f.vel.addScaledVector(this.p.set(0, 0, -1).applyQuaternion(f.quat), 260); }
   }
   /** Not on it, only next to it: the worst of both. */

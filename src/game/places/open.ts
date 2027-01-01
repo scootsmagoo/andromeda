@@ -31,6 +31,8 @@ export interface Soul {
   /** Where they are walking to, and what happens when they get there. */ goal?: V3 | null; there?: () => void; /** Metres a second when going there. */ pace?: number;
   /** Turns to look at whoever is about. */ curious?: boolean;
   onHurt?(b: Blow): void; t?: number;
+  /** Doing something of their own instead: fills in the `ACT` numbers of crowd.ts from `o` on, `t` seconds in. */ act?: ((A: Float32Array, o: number, t: number, s: Soul) => void) | null;
+  /** Cannot be hit by anything: children. */ spared?: boolean;
 }
 
 /** What everything out in the open has in common: a patch of ground, one mesh built in slices, things to bump into, fires, lamps and bystanders. */
@@ -228,7 +230,8 @@ export abstract class OpenPlace implements Place {
       w.speed[i] = s.speed; w.seed[i] = s.seed; w.scale![i] = s.scale ?? 1; w.cast![i] = s.cast; w.uniform!.set(s.cloth, i * 3); w.trim!.set(s.trim, i * 3);
       const A = w.act!, o = i * ACT; A.fill(0, o, o + ACT); w.tumble!.fill(0, i * 5, i * 5 + 5);
       const wave = Math.sin(this.t * 7) * 0.12;
-      if (s.pose === 'wave' && !s.goal) { A[o] = 0.34 + wave; A[o + 1] = 1.92; A[o + 2] = -0.12; A[o + 3] = 1; }
+      if (s.act && !s.goal) s.act(A, o, s.t!, s);
+      else if (s.pose === 'wave' && !s.goal) { A[o] = 0.34 + wave; A[o + 1] = 1.92; A[o + 2] = -0.12; A[o + 3] = 1; }
       else if (s.pose === 'work') { A[o] = 0.14 + wave * 0.4; A[o + 1] = 1.12; A[o + 2] = -0.42; A[o + 3] = 1; A[o + 4] = -0.12; A[o + 5] = 1.05; A[o + 6] = -0.4; A[o + 7] = 1; A[o + 9] = 0.12; }
       else if (s.pose === 'sit') A[o + 8] = 2; else if (s.pose === 'chair') A[o + 8] = 3; else if (s.pose === 'kneel') A[o + 8] = 0.75;
       if (s.pose === 'lie' || s.hp <= 0) { const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2); w.tumble!.set([q.x, q.y, q.z, q.w, -0.66], i * 5); }
@@ -247,7 +250,7 @@ export abstract class OpenPlace implements Place {
     line: (from, dir, max) => {
       let best: ReturnType<Quarry['line']> = null;
       for (const s of this.souls) {
-        if (s.gone || s.hp <= 0) continue;
+        if (s.gone || s.hp <= 0 || s.spared) continue;
         const t = this.markOf(s), k = a.copy(t.mid).sub(from).dot(dir);
         if (k < 0 || k > (best?.d ?? max)) continue;
         b.copy(from).addScaledVector(dir, k); const h = b.length() - t.mid.length(), side = Math.sqrt(Math.max(0, b.distanceToSquared(t.mid) - h * h));
@@ -256,7 +259,7 @@ export abstract class OpenPlace implements Place {
       const m = this.hits?.line(from, dir, best?.d ?? max);
       return m ?? best;
     },
-    near: (at, r, out) => { for (const s of this.souls) if (!s.gone && s.hp > 0) { const t = this.markOf(s); if (t.mid.distanceTo(at) < r + t.r) out.push(t); } this.hits?.near(at, r, out); },
+    near: (at, r, out) => { for (const s of this.souls) if (!s.gone && s.hp > 0 && !s.spared) { const t = this.markOf(s); if (t.mid.distanceTo(at) < r + t.r) out.push(t); } this.hits?.near(at, r, out); },
     noise: (at, loud) => { this.hits?.noise?.(at, loud); this.heard(at, loud); },
   };
   /** Anything else here that can be shot. */

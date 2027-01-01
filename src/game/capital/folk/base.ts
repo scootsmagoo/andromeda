@@ -3,7 +3,7 @@ import { clamp, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
 import type { PlanetBody } from '../../../render/planet';
 import { Kit } from '../../../render/stationkit';
-import { POST, booth, clothOf, freely, gate, kitchen, lightOf, type P3 } from '../../../render/capital/folk';
+import { POST, booth, clothOf, freely, gate, kitchen, lightOf, stand, type P3 } from '../../../render/capital/folk';
 import { WARDS, type Deed } from '../../../universe/capital';
 import { COOKS, TRAIL, TRAIL_NAME, ateAll, type Cook, type Dish } from '../../../universe/capital/folk/food';
 import { GATE } from '../../../universe/capital/folk/forms';
@@ -112,6 +112,12 @@ export abstract class FolkPlace extends PlotPlace {
     const o = this.order; if (!o) return; if (Math.hypot(o.s.x - this.me.x, o.s.z - this.me.z) > 26) { if (!o.up) this.c.shout(o.s.cook.name, 'It is nearly... Where are you going? Well, I shall eat it.'); this.order = null; if (this.bowl) this.bowl.visible = false; return; }
     if (o.up || (o.t -= dt) > 0) return; o.i++; if (o.i < 3) { this.c.shout(o.s.cook.name, o.d.steps[o.i]!); sizzle(this.tune); if (o.i === 1) this.c.audio.bubbles(5, 0.6); if (o.i === 2) this.c.audio.rap('wood', 0.6, 0.5); o.t = 2.7; return; }
     o.up = true; if (!this.bowl) { const k = new Kit(); k.mat([0.75, 0.7, 0.6]).lathe([[0.07, 0], [0.19, 0.11], [0.17, 0.11], [0, 0.05]], 12); k.mat([0.45, 0.22, 0.06]).ball(0, 0.08, 0, 0.15, 8, 0.06); k.mat([0.15, 0.4, 0.08]).ball(0.05, 0.13, 0.03, 0.045, 5); this.bowl = this.mesh(k, undefined, this.many()); } this.bowl.position.set(o.s.bx, o.s.by, o.s.bz); this.bowl.visible = true; this.fires.push({ x: o.s.bx, y: o.s.by - 0.4, z: o.s.bz, size: 0, smoke: 0.12, steam: true }); this.c.audio.chime(76, 0.6); this.c.say(o.d.name, 'It is on the counter. Press E to eat it');
+  }
+  /** Somebody at a counter of their own who sells what is on it: things for the pack, each with a word to go with it. */
+  protected seller(o: { id: string; who: PeopleId; name: string; shop: string; x: number; z: number; a: number; y?: number; w?: number; line: string; lines?: readonly string[]; wares: readonly { name: string; cost: number; note: string; item?: readonly [string, number]; run?: () => void; line: string }[] }) {
+    const y = o.y ?? 0, w = o.w ?? 3.4, put = this.from(o.x, o.z, o.a, y); this.k.at(o.x, y, o.z, () => stand(this.k, o.who, w, hash32(this.stead.seed, o.id.length, o.id.charCodeAt(0))), o.a); const [cx, , cz] = put(0, 0, 0), [sx, , sz] = put(0, 0, -0.95), [fx, , fz] = put(0, 0, 4), [lx, ly, lz] = put(0, 2.3, 0.4); this.S.box({ x: cx, z: cz, r: o.a, hx: w / 2, hz: 0.4, y0: y, y1: y + 0.95 }); this.lamps.push({ x: lx, y: ly, z: lz, c: lightOf(o.who), p: 4.5, r: 7 });
+    const view = (line: string) => this.ask(o.name, o.shop, line, [...o.wares.map((q) => ({ label: q.name, note: `${q.cost} cr. ${q.note}`, off: this.c.deals.p.credits < q.cost ? `You need ${q.cost} cr` : undefined, pick: () => { if (this.c.deals.p.credits < q.cost) return; this.c.deals.earn(-q.cost); this.c.audio.coin(); if (q.item) this.c.pack.add(q.item[0], q.item[1]); q.run?.(); this.c.keep(); view(q.line); } })), ...(o.lines?.length ? [{ label: 'How is business?', pick: () => view(o.lines![Math.floor(this.t * 3) % o.lines!.length]!) }] : [])], lightOf(o.who), soul.pos);
+    const soul = this.person({ id: o.id, who: o.who, name: o.name, title: o.shop, x: sx, z: sz, y, to: [fx, fz], reach: 2.9, meet: () => view(o.line) }); return soul;
   }
   private supper() { const o = this.order!; this.order = null; if (this.bowl) this.bowl.visible = false; const i = this.fires.findIndex((f) => f.x === o.s.bx && f.smoke === 0.12); if (i >= 0) this.fires.splice(i, 1); eat(this.c, o.s.cook.id, o.d); }
 

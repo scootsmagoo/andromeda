@@ -512,7 +512,7 @@ export class Firefight {
       hull, hullMax: hull, shield, shieldMax: shield, state: 'calm', armed: true,
       look: { drawn: 0, aim: 0, pitch: 0, kick: 0, crouch: 0, flinch: 0, fx: 0, fz: 0, hands: 0, fall: 0, reload: 0, sit: 0 },
     };
-    const m = mindOf(new Rng(hash32(a.seed, 43)), a.pos, a.arm);
+    const m = mindOf(new Rng(hash32(a.seed, 43)), a.pos, a.arm); m.t = 0.2 + 0.15 * (this.allies.length % 6); // Guards stand about at first; a friend comes along at once.
     this.arena.collide(c.pos, 0.33);
     const free = this.allies.findIndex((o) => o.gone);
     if (free < 0) { this.allies.push(c); this.pals.push(m); } else { this.allies[free] = c; this.pals[free] = m; }

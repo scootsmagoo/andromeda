@@ -40,6 +40,7 @@ export class Walker {
   bob = 0;
   private stride = 0;
   private eye = EYE;
+  /** Metres the eyes are kept down by, on hands and knees. Whoever sets it puts it back. */ stoop = 0;
   private squash = 0;
   private boom = 0.4;
   /** Which shoulder the camera looks over, 1 the right; how far out it is; and how long the right one has been clear. */
@@ -177,7 +178,7 @@ export class Walker {
     for (let k = 0; k < n; k++) v = this.go(dt / n, v, up);
     if (on.body || on.round) { flat.copy(this.vel).addScaledVector(up, -this.vel.dot(up)); this.wriggle(dt, from, wish.lengthSq() > 1 || inp.jet || inp.jump); }
 
-    this.eye += (EYE - this.eye) * damp(7, dt);
+    this.eye += (EYE - this.stoop - this.eye) * damp(7, dt);
     this.squash *= Math.exp(-dt * 6);
     const s = flat.length();
     if (this.grounded && s > 0.6) {

@@ -13,10 +13,10 @@ export interface Host {
 }
 /** Who is stuck in here. The number is what the ball is called in the sim. */
 export const CAST = { 1: { name: 'Sixpence', css: '#ffb347' }, 2: { name: 'The Colonel', css: '#7dffb0' }, 3: { name: 'Hob', css: '#ff7a9c' }, 9: { name: 'The House', css: '#c8b8ff' } } as const;
-export const NAN = 'Nan Tucker', FIRST = 50_000_000;
-export const BOARD: readonly [string, number][] = [[NAN, FIRST], ['The Colonel', 32_500_000], ['Sixpence', 21_000_000], ['Hob', 12_750_000], ['Little Grim', 6_000_000]];
+export const NAN = 'Nan Tucker', FIRST = 100_000_000;
+export const BOARD: readonly [string, number][] = [[NAN, FIRST], ['The Colonel', 62_500_000], ['Sixpence', 31_000_000], ['Hob', 12_750_000], ['Little Grim', 6_000_000]];
 export const CHAPTERS = [
-  { id: 'dark', name: 'Lights out', what: 'Hit anything to bring the light back', need: 20, secs: 60, hue: 'violet' as Hue }, { id: 'coin', name: 'The coin', what: 'Follow the lit shot', need: 3, secs: 60, hue: 'gold' as Hue }, { id: 'house', name: 'The house ball', what: 'Drain the black ball. Keep yours', need: 2, secs: 90, hue: 'red' as Hue },
+  { id: 'dark', name: 'Lights out', what: 'Hit anything to bring the light back', need: 20, secs: 75, hue: 'violet' as Hue }, { id: 'coin', name: 'The coin', what: 'Follow the lit shot', need: 3, secs: 110, hue: 'gold' as Hue }, { id: 'house', name: 'The house ball', what: 'Drain the black ball. Keep yours', need: 2, secs: 110, hue: 'red' as Hue },
 ] as const;
 export const points = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ',');
 const LINES = {
@@ -36,6 +36,9 @@ export class Rules {
   /** How many balls of the player's are still to come out by themselves. */ private due: { t: number; who: number; go: 'lane' | 'hole' }[] = [];
   private combo = 0; private comboT = 0; private bankT = 0; private galleryT = 0; private hold = 0; private said = 0; private houseT = 0; private fresh = true; private nan = 0; private gems = 0; private spun = 0; private warned = 0; private tiltT = 0; private jumped = false; private skill = 0; tilted = false; private auto = 0; private endT = 0;
   constructor(readonly sim: Sim, readonly lamps: Lamps, private host: Host, private rng: () => number, /** The score to beat. */ public top = FIRST, /** Nobody is playing: no words, no shouting, nothing kept. */ public demo = false) {}
+  /** What was done of a chapter, or of the owner’s six, is not lost with the ball, nor with the game. */
+  private recall() { const H = this.host; CHAPTERS.forEach((c, i) => { let n = 0; if (i && !H.has(c.id)) while (n < c.need - 1 && H.has(`${c.id}${n + 1}`)) n++; this.count[i] = n; }); for (let i = 0; i < 6; i++) this.hit[i] = H.has(`shot${i}`); }
+  private mark(i: number) { this.host.keep(`${CHAPTERS[i]!.id}${this.count[i]}`); }
   get done() { return CHAPTERS.filter((c) => this.host.has(c.id)).length; }
   get mine() { return this.sim.balls.find((b) => b.who === 0) ?? null; }
   get bankDown() { return this.sim.down.every(Boolean); }
@@ -47,8 +50,8 @@ export class Rules {
   private beat() { this.beaten = true; this.page('top', 'New high score', points(this.score), 3.5, 5); this.host.noise('super'); this.lamps.show('spin', 3, 0, 0, 'gold'); this.host.keep('top'); this.tell(NAN, 'That’s my score you’re standing on, dear.'); this.host.won(); }
 
   start() {
-    this.sim.clear(); this.sim.down.fill(this.done < 3 && !this.demo); this.score = 0; this.ball = 1; this.extra = 0; this.beaten = false; this.cells = 0; this.gems = 0; this.nan = 0; this.owner = false; this.last = false; this.jail = false; this.chapter = -1;
-    if (!this.demo) { this.host.noise('coin'); this.tell(NAN, this.host.has('over') ? 'Back again? I’ve had a little practice since.' : 'Fifty million, that is. Take your time, dear. I have.'); } this.next();
+    this.sim.clear(); this.sim.down.fill(this.done < 3 && !this.demo); this.score = 0; this.ball = 1; this.extra = 0; this.beaten = false; this.cells = 0; this.gems = 0; this.nan = 0; this.owner = false; this.last = false; this.jail = false; this.chapter = -1; this.recall();
+    if (!this.demo) { this.host.noise('coin'); this.tell(NAN, this.host.has('over') ? 'Back again? I’ve had a little practice since.' : 'A hundred million, that is. Take your time, dear. I have.'); } this.next();
   }
   private next() {
     this.sim.clear(); this.due = []; this.tilted = false; this.sim.dead = false; this.sim.shut = false; this.warned = 0; this.mult = 1; this.bonus = 0; this.kick = true; this.lane.fill(false); this.saver = 0; this.fresh = true; this.hold = 0; this.phase = 'lane'; this.sim.add(0);
@@ -86,7 +89,7 @@ export class Rules {
       case 'ramp': this.ramp(h.id, h.b); break;
       case 'rampOut': if (h.id === 1) { this.galleryT = 13; this.sim.shut = false; this.gem.fill(false); this.page('gems', 'The gallery', 'Hit all three', 2, 2); } break;
       case 'scoop': this.scooped(h.b); break;
-      case 'out': if (h.b.who === 0 && this.phase === 'lane') { this.phase = 'play'; if (this.fresh) { this.saver = this.ball === 1 ? 18 : 13; this.fresh = false; this.skill = 2.6; this.jumped = false; } } break;
+      case 'out': if (h.b.who === 0 && this.phase === 'lane') { this.phase = 'play'; if (this.fresh) { this.saver = this.ball === 1 ? 24 : 18; this.fresh = false; this.skill = 2.6; this.jumped = false; } } break;
     }
   }
   /** Chapter two: every knock lets some light in. */
@@ -116,11 +119,11 @@ export class Rules {
   private shot(i: number, b: Ball) {
     if (b.who === 9) return; const H = this.host;
     if (this.owner) {
-      if (this.last) return; if (this.hit[i]) return; this.hit[i] = true; const n = this.hit.filter(Boolean).length; this.add(4_000_000); this.saver = Math.max(this.saver, 12); this.page('jackpot', points(4_000_000), n < 6 ? `${6 - n} to go` : 'Now the scoop', 2, 6); H.noise('jackpot', n / 6); H.shake(0.8); this.lamps.show('out', 0.9, SHOTS[i]!.at[0], SHOTS[i]!.at[1], 'gold');
+      if (this.last) return; if (this.hit[i]) return; this.hit[i] = true; this.host.keep(`shot${i}`); const n = this.hit.filter(Boolean).length; this.add(6_000_000); this.saver = Math.max(this.saver, 15); this.page('jackpot', points(6_000_000), n < 6 ? `${6 - n} to go` : 'Now the scoop', 2, 6); H.noise('jackpot', n / 6); H.shake(0.8); this.lamps.show('out', 0.9, SHOTS[i]!.at[0], SHOTS[i]!.at[1], 'gold');
       if (n === 6) { this.last = true; this.saver = Math.max(this.saver, 25); this.tell(NAN, 'One more. In the hole, dear. Don’t rush it. Well, rush it a bit.'); H.noise('last'); } return;
     }
     if (this.chapter === 1 && i === this.coinAt) {
-      this.count[1]!++; this.add(500_000 * this.count[1]!, 'You nearly had it'); H.noise('coin'); this.lamps.show('out', 0.7, SHOTS[i]!.at[0], SHOTS[i]!.at[1], 'gold'); this.left = Math.max(this.left, 25); if (this.count[1]! >= CHAPTERS[1].need) this.finished(); else this.roll(); return;
+      this.count[1]!++; this.add(500_000 * this.count[1]!, 'You nearly had it'); H.noise('coin'); this.lamps.show('out', 0.7, SHOTS[i]!.at[0], SHOTS[i]!.at[1], 'gold'); this.left = Math.max(this.left, 40); this.saver = Math.max(this.saver, 10); this.mark(1); if (this.count[1]! >= CHAPTERS[1].need) this.finished(); else this.roll(); return;
     }
     if (this.jail && (i === 1 || i === 4)) { this.jacks++; this.add(this.jack); this.page('jackpot', points(this.jack), this.jacks >= 3 ? 'Super in the scoop' : 'Jackpot', 1.8, 4); H.noise('jackpot', Math.min(1, this.jacks / 5)); this.jack += 250_000; H.shake(0.5); this.lamps.show('strobe', 0.8, 0, 0, 'pink'); }
   }
@@ -133,13 +136,13 @@ export class Rules {
     if (this.jail) { if (this.jacks >= 3) { this.jacks = 0; this.add(2_500_000); this.page('jackpot', points(2_500_000), 'Super jackpot', 2.4, 6); H.noise('super'); H.shake(1); this.lamps.show('rain', 1.5); } return; }
     if (this.chapter >= 0) { this.left += 10; this.add(100_000, 'Ten seconds more'); return; }
     if (!this.scoopLit) { this.page('hole', 'Nobody home', 'Drop four targets', 1.4, 2); return; }
-    H.cut('scoop', b); this.hold = 3.4; if (this.done === 3) return this.comeBack(); const i = (this.chapter = this.nextChapter()), c = CHAPTERS[i]!; this.sim.down.fill(false); this.left = c.secs; this.saver = Math.max(this.saver, 14); H.noise('start', i);
+    H.cut('scoop', b); this.hold = 3.4; if (this.done === 3) return this.comeBack(); const i = (this.chapter = this.nextChapter()), c = CHAPTERS[i]!; this.sim.down.fill(false); this.left = c.secs; this.saver = Math.max(this.saver, 25); H.noise('start', i);
     this.page((['dark', 'coin', 'house'] as const)[i]!, c.name, c.what, 3.6, 7);
     if (i === 1) { this.coinAt = [1, 4][Math.floor(this.rng() * 2)]!; this.coinWas = -1; this.tell(NAN, 'Somebody put a coin in, years ago, and walked off. It’s still rolling.'); }
     else if (i === 0) { this.lamps.general = 0; this.tell(NAN, 'Oh, the lights. They do that. Give it a good thump.'); H.noise('dark'); } else { this.houseT = 3; this.tell('The House', 'My turn.'); }
   }
   private finished() {
-    const c = CHAPTERS[this.chapter]!, i = this.chapter; this.host.keep(c.id); this.chapter = -1; this.lamps.general = 1; this.add(3_000_000); this.saver = Math.max(this.saver, 8); this.page('jackpot', c.name, 'Done. 3,000,000', 3, 7); this.host.noise('done'); this.lamps.show('rain', 2.2); this.host.shake(0.6);
+    const c = CHAPTERS[this.chapter]!, i = this.chapter; this.host.keep(c.id); this.chapter = -1; /* Half the way to the next one is a present. */ this.sim.down[0] = this.sim.down[3] = true; this.lamps.general = 1; this.add(3_000_000); this.saver = Math.max(this.saver, 8); this.page('jackpot', c.name, 'Done. 3,000,000', 3, 7); this.host.noise('done'); this.lamps.show('rain', 2.2); this.host.shake(0.6);
     if (i === 2) this.tell(NAN, 'Oh, all right, that was me. I’ve been the ball in here for sixty years. You do get lonely.'); else if (i === 1) this.tell(NAN, 'Caught it! Now whose coin was it, I wonder? They never said they’d finished.');
     if (this.done === 3) { this.sim.down.fill(true); this.page('say', 'Scoop is lit', 'For the owner', 3, 7); this.tell(NAN, 'Hush. Do you hear that? Somebody’s coming back.'); }
   }
@@ -150,12 +153,14 @@ export class Rules {
     this.due.push({ t: 6.6, who: 1, go: 'lane' }, { t: 8, who: 2, go: 'lane' }, { t: 9.4, who: 3, go: 'lane' });
   }
   private finale(b: Ball) {
-    this.owner = false; this.last = false; this.hit.fill(false); this.hold = 7; for (const c of CHAPTERS) this.host.forget(c.id); this.count = [0, 0, 0]; this.saver = 20; this.score += 30_000_000; this.page('top', 'Game complete', points(30_000_000), 7, 9); this.host.noise('super'); this.lamps.show('spin', 5, 0, 0, 'gold'); this.lamps.show('rain', 6); this.host.shake(1.4); this.host.cut('owner', b);
+    this.owner = false; this.last = false; this.hit.fill(false); this.hold = 7; for (const [i, c] of CHAPTERS.entries()) { this.host.forget(c.id); for (let n = 1; n <= CHAPTERS[i]!.need; n++) this.host.forget(`${c.id}${n}`); } for (let i = 0; i < 6; i++) this.host.forget(`shot${i}`); this.count = [0, 0, 0]; this.saver = 20;
+    // Whoever finishes the game has the high score: that is what it was for.
+    const prize = Math.max(50_000_000, Math.ceil((this.top + 5_000_000 - this.score) / 1e6) * 1e6); this.score += prize; this.page('top', 'Game complete', points(prize), 7, 9); this.host.noise('super'); this.lamps.show('spin', 5, 0, 0, 'gold'); this.lamps.show('rain', 6); this.host.shake(1.4); this.host.cut('owner', b);
     for (const o of [...this.sim.balls]) if (o !== b) this.sim.drop(o); this.due = []; this.beaten = true; this.host.keep('top'); this.tell(NAN, 'They’re clapping. Look at that. Sixty years, and they’re clapping. Well played, dear.'); this.host.won();
   }
   private drained(b: Ball) {
     const S = this.sim, H = this.host; S.drop(b);
-    if (b.who === 9) { if (this.chapter === 2) { this.count[2]!++; this.add(750_000); H.noise('jackpot', 0.5); if (this.count[2]! >= CHAPTERS[2].need) this.finished(); else { this.page('house', `${CHAPTERS[2].need - this.count[2]!} to go`, 'It is coming back', 2, 4); this.houseT = 2; } } return; }
+    if (b.who === 9) { if (this.chapter === 2) { this.count[2]!++; this.mark(2); this.saver = Math.max(this.saver, 10); this.add(750_000); H.noise('jackpot', 0.5); if (this.count[2]! >= CHAPTERS[2].need) this.finished(); else { this.page('house', `${CHAPTERS[2].need - this.count[2]!} to go`, 'It is coming back', 2, 4); this.houseT = 2; } } return; }
     if ((this.saver > 0 || (this.owner && this.ownerT < 45)) && !this.tilted) { H.noise('saved'); this.page('saved', b.who ? 'Again' : 'Ball saved', undefined, 1.5, 4); this.due.push({ t: 0.7, who: b.who, go: 'lane' }); if (b.who === 0) this.lamps.hit('again', 2); return; }
     const rest = S.balls.filter((o) => o.who !== 9);
     if (b.who === 0 && (rest.length || this.due.some((d) => d.who > 0 && d.who < 9))) { const o = rest[0]; if (o) o.who = 0; else this.due.find((d) => d.who > 0 && d.who < 9)!.who = 0; H.noise('drain'); this.say(LINES.swap, 2); }

@@ -48,7 +48,7 @@ const V = () => new THREE.Vector3();
 export interface Act {
   key: string; pos: V3; /** Metres from the feet. */ reach: number; label: string;
   /** Seconds to keep E down for, for things that take some doing. */ hold?: number;
-  /** Shown greyed, with the reason, instead of done. */ off?: string | null;
+  /** Shown greyed, with the reason, instead of done. */ off?: string | null; /** What the player was sent here to do: E is about this before any passer-by or parked car. */ first?: boolean;
   do(): void;
 }
 /** A name in the air over something. */
@@ -269,7 +269,7 @@ export class Field {
     if (feet && c.free) {
       const list = this.inside ? this.inside.acts?.(feet) ?? [] : [...this.all()].flatMap((l) => l.acts?.(feet) ?? []);
       if (this.inside && feet.distanceTo(this.inside.deck.door.pos) < 2.4) list.push({ key: 'out', pos: this.inside.deck.door.pos, reach: 2.4, label: 'Go back outside', do: () => c.leave() });
-      for (const a of list) { const d = a.pos.distanceTo(feet); if (d >= a.reach) continue; const k = c.walker ? claim(d, ahead(c.walker, a.pos)) : d; if (k < bd) { bd = k; best = a; } }
+      for (const a of list) { const d = a.pos.distanceTo(feet); if (d >= a.reach) continue; const k = (c.walker ? claim(d, ahead(c.walker, a.pos)) : d) - (a.first ? 3 : 0); if (k < bd) { bd = k; best = a; } }
     }
     this.act = best;
     const h = this.hold, down = !!best && !best.off && c.input.held('KeyE');

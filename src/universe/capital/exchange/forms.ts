@@ -47,7 +47,7 @@ const lobby: PlotForm = (o, rng) => {
   const p = new Pen(o, rng), { x, z, hx, hz, t, deck, r } = DROP;
   p.hue = BONE; p.box(0, 2, 50, 34, 0, 0.5, S.Stone); p.next(); p.hue = [0.12, 0.17, 0.19]; for (const [i, s] of [-1, 1].entries()) { p.box(s * x, z, hx, hz, 0.5, deck - 13, S.Curtain); p.box(s * x, z, hx - 1, hz - 1, deck - 13, t[i]! - 20, S.Curtain); p.hue = TEAL; p.add(s * x, z, hx - 1, hz - 1, t[i]! - 20, t[i]!, 4, 0.1, S.Crystal); p.hue = [0.12, 0.17, 0.19]; }
   // The bowl: a lens, lit from under.
-  p.next(); p.hue = STEEL; p.drum(0, z, 7, deck - 20, deck - 15, S.Metal, 2); p.hue = [0.1, 0.13, 0.15]; p.drum(0, z, 14, deck - 15, deck - 8, S.Curtain, 1.75); p.drum(0, z, 24.5, deck - 8, deck - 2.2, S.Curtain, 1.22); p.hue = BRASS; p.drum(0, z, r, deck - 2.2, deck, S.Metal);
+  p.next(); p.hue = STEEL; p.drum(0, z, 7, deck - 20, deck - 15, S.Metal, 2); p.hue = [0.1, 0.13, 0.15]; p.drum(0, z, 14, deck - 15, deck - 8, S.Curtain, 1.75); p.drum(0, z, 24.5, deck - 8, deck - 2.2, S.Curtain, 1.22); p.hue = BRASS; p.drum(0, z, r, deck - 2.2, deck - 0.3, S.Metal); p.hue = [0.17, 0.15, 0.14]; p.drum(0, z, r - 0.15, deck - 0.3, deck, S.Stone);
   p.hue = undefined; p.hue = [0.2, 0.12, 0.07]; const b = DROP.bar; p.box(b.x, b.z - 2, b.hx, 2.4, deck, deck + 4.6, S.Solid); p.hue = BRASS; p.box(b.x, b.z + 1, b.hx + 1.4, b.hz, deck + 4.6, deck + 5.1, S.Metal);
   for (const s of [-1, 1]) p.box(s * 13, b.z + 5.6, 0.25, 0.25, deck, deck + 4.6, S.Metal);
   // At the bottom: a drum of glass with the lift in it, and a cable up the middle.
@@ -64,7 +64,7 @@ const weights: PlotForm = (o, rng) => {
   // The beam, in steps, since nothing here may be at an angle; and it is not level, which nobody is to mention.
   const dy = (right - left) / 2; for (let i = -6; i <= 6; i++) { const u = i / 6, y = B + 1 + dy * u; p.box(u * arm, z, arm / 12 + 0.3, 2.3 - 1.1 * Math.abs(u), y - 2.6 + 1.1 * Math.abs(u), y + 2, S.Metal); }
   for (const [s, y] of [[-1, left], [1, right]] as const) {
-    const x = s * arm, top = B - 1 + dy * s; p.next(); p.hue = BRASS; p.drum(x, z, 1.6, top - 3, top + 2.6, S.Metal); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const n = 9; for (let q = 0; q < n; q++) { const f = (q + 0.5) / n, w = (1 - f) * pan * 0.68; p.box(x + i * w, z + j * w, 0.34, 0.34, y + 13 + ((top - y - 13) * q) / n, y + 13 + ((top - y - 13) * (q + 1)) / n + 0.6, S.Metal); } }
+    const x = s * arm, top = B - 1 + dy * s; p.next(); p.hue = BRASS; p.drum(x, z, 1.6, top - 3, top + 2.6, S.Metal); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const n = 20; for (let q = 0; q < n; q++) { const f = (q + 0.5) / n, w = (1 - f) * pan * 0.68; p.box(x + i * w, z + j * w, 0.34, 0.34, y + 13 + ((top - y - 13) * q) / n, y + 13 + ((top - y - 13) * (q + 1)) / n + 0.6, S.Metal); } }
     p.hue = BRASS; p.drum(x, z, 8, y - 5, y, S.Metal, pan / 8); p.hue = [0.66, 0.62, 0.52]; p.drum(x, z, pan - 1.5, y, y + 11.5, S.Ribbon); p.hue = BRASS; p.drum(x, z, pan, y + 11.5, y + 13, S.Metal); p.hue = undefined; p.drum(x, z, pan - 4, y + 13, y + 13.6, S.Green);
   }
 };

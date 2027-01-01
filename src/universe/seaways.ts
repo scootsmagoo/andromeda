@@ -183,7 +183,7 @@ function* lay(C: Chart, way: readonly V3[], a: Quay, ab: number, b: Quay, bb: nu
 }
 
 /** Berths in the order that passenger lines are given them: a different fairway each, out at the pier heads. Then the rest, for whoever lives here. */
-export const LINE_BERTHS = [5, 7, 1, 11] as const, /** Boats to hire, the two nearest the shore on the middle pier. */ HIRE_BERTHS = [4, 6] as const, HOME_BERTHS = [0, 10, 2, 8] as const, /** Somebody big who is staying the month. */ GUEST_BERTH = 9, OTHER_BERTH = 3;
+export const LINE_BERTHS = [5, 7, 1, 11] as const, /** Kept clear by the lines: the two nearest the shore on the middle pier. */ HIRE_BERTHS = [4, 6] as const, HOME_BERTHS = [0, 10, 2, 8] as const, /** Somebody big who is staying the month. */ GUEST_BERTH = 9, OTHER_BERTH = 3;
 const GAP = 480, DWELL = 165;
 const MIX: Record<Line['trade'], readonly (readonly ShipKind[])[]> = { ferry: [['paddle', 'junk', 'paddle', 'clipper'], ['clipper', 'paddle', 'junk'], ['junk', 'proa', 'junk', 'paddle']], freight: [['tramp', 'barge', 'clipper'], ['barge', 'junk', 'tramp'], ['clipper', 'tramp', 'barge', 'junk']], fast: [['foil'], ['foil', 'proa']], fishing: [['smack'], ['proa', 'smack']], sights: [['watcher']] };
 /** Works out a whole world's shipping, a crumb at a time. */

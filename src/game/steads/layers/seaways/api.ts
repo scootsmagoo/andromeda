@@ -1,7 +1,7 @@
 import type { PlanetBody } from '../../../../render/planet';
-import { HIRE_BERTHS, fareOf, sailingsFrom, vesselOf, type ShipKind } from '../../../../universe/seaways';
+import { fareOf, sailingsFrom, vesselOf, type ShipKind } from '../../../../universe/seaways';
 import { OWN, SPEC } from '../../../../universe/seaways-ships';
-import { BERTHS, type Stead } from '../../../../universe/steads';
+import { PIERS, type Stead } from '../../../../universe/steads';
 import type { Ctx } from '../../../field';
 import { V, type Vessel } from './fleet';
 import { seas } from './sealife';
@@ -20,8 +20,8 @@ export function buyPassage(c: Ctx, body: PlanetBody, s: Pick<Stead, 'id'>, id: s
 export interface Boat { kind: ShipKind; one: string; what: string; note: string; hire: number; price: number; /** The player's own already, or theirs for the day. */ owned: boolean; hired: boolean }
 export function boats(c: Ctx, body: PlanetBody): Boat[] { const g = seas.get(body)?.bag; void c; return OWN.map((o) => ({ kind: o.kind, one: SPEC[o.kind].one, what: SPEC[o.kind].what, note: o.note, hire: o.hire, price: o.price, owned: g?.boat === o.kind, hired: g?.hire?.[0] === o.kind })); }
 function hand(c: Ctx, body: PlanetBody, s: Pick<Stead, 'id'>, kind: ShipKind, how: 'hire' | 'buy'): string | null {
-  const S = seas.get(body), o = OWN.find((x) => x.kind === kind); if (!S || !o) return 'There is no boat to be had here'; const cost = how === 'buy' ? o.price : o.hire; if (how === 'buy' && S.bag.boat === kind) return 'You have one of those already'; if (c.deals.p.credits < cost) return `It costs ${cost} credits`; c.deals.earn(-cost); c.audio.coin(); const q = S.seas?.ports.find((p) => p.s.id === s.id)?.quay, B = BERTHS[HIRE_BERTHS[0]]!; S.boat.get(kind, how, q ? q.at(B.x + B.side * 2.4, B.z, V()) : null, q ? q.face(0, V()) : null);
-  c.say(how === 'buy' ? `The ${SPEC[kind].one.toLowerCase()} is yours` : `The ${SPEC[kind].one.toLowerCase()} is yours for the day`, `${q ? 'It lies at the middle pier.' : ''} Stand by any deep water and press E to call it.`.trim()); return null;
+  const S = seas.get(body), o = OWN.find((x) => x.kind === kind); if (!S || !o) return 'There is no boat to be had here'; const cost = how === 'buy' ? o.price : o.hire; if (how === 'buy' && S.bag.boat === kind) return 'You have one of those already'; if (c.deals.p.credits < cost) return `It costs ${cost} credits`; c.deals.earn(-cost); c.audio.coin(); const q = S.seas?.ports.find((p) => p.s.id === s.id)?.quay, off = PIERS.to + SPEC[kind].L / 2 + 1.2; S.boat.get(kind, how, q ? q.at(PIERS.x[1]!, off, V()) : null, q ? q.face(0, V()) : null);
+  c.say(how === 'buy' ? `The ${SPEC[kind].one.toLowerCase()} is yours` : `The ${SPEC[kind].one.toLowerCase()} is yours for the day`, `${q ? 'It lies off the end of the middle pier.' : ''} Stand by any deep water and press E to call it.`.trim()); return null;
 }
 export const hireBoat = (c: Ctx, body: PlanetBody, s: Pick<Stead, 'id'>, kind: ShipKind) => hand(c, body, s, kind, 'hire');
 /** One boat is kept at a time: a new one takes the old one in part, at a third. */

@@ -21,6 +21,7 @@ export interface CityLook {
   green: number;
   /** 0 quiet to 1 all night long: signs, boards, people about. */
   lively: number;
+  /** Nobody here but grown-ups. */ adults?: boolean;
   seed: number;
 }
 const h = (...c: string[]) => c.map(hex);

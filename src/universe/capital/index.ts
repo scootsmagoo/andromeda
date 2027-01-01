@@ -53,7 +53,7 @@ const looks = new Map<string, CityLook>();
 export function wardLook(base: CityLook, w: WardId): CityLook {
   const k = `${base.seed}${w}`, had = looks.get(k); if (had) return had; const q = WARDS[w].look, temper = q.temper ?? base.temper;
   let seed = hash32(base.seed, WARD_IDS.indexOf(w), 0xca91); if (q.purpose) for (let i = 1; i < 60 && purposeOf(temper, seed) !== q.purpose; i++) seed = hash32(seed, i);
-  const l: CityLook = { ...base, temper, walls: q.walls ?? base.walls, cloth: q.cloth ?? base.cloth, neon: q.neon ?? base.neon, green: q.green ?? base.green, lively: q.lively ?? base.lively, seed }; looks.set(k, l); return l;
+  const l: CityLook = { ...base, temper, walls: q.walls ?? base.walls, cloth: q.cloth ?? base.cloth, neon: q.neon ?? base.neon, green: q.green ?? base.green, lively: q.lively ?? base.lively, ...(q.adults ? { adults: true } : {}), seed }; looks.set(k, l); return l;
 }
 /** The rest of the planet is not the same all over either: what an ordinary district of it is mostly given to, by its address. */
 export const FLAVOURS = ['homes', 'finance', 'lights', 'market', 'works', 'folk', 'grand', 'green'] as const;

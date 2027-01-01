@@ -202,7 +202,7 @@ export class StreetLife {
 
   private passers: Passers;
   private person(look: CityLook, seed: number, small: boolean, kin: PeopleId | null = null): Person | null {
-    const slot = this.free.pop();
+    if (look.adults) small = false; const slot = this.free.pop();
     if (slot === undefined) return null;
     const r = new Rng(seed), own = r.chance(0.4), dye = (k: number): Rgb => { const c = r.pick(r.chance(0.72) ? look.cloth : look.walls), m = r.range(0.3, 0.75) * k, g = (c[0] + c[1] + c[2]) / 3 + 0.03, w = r.range(0.3, 0.6); return [(c[0] * (1 - w) + g * w) * m, (c[1] * (1 - w) + g * w) * m, (c[2] * (1 - w) + g * w) * m]; };
     const p: Person = { slot, seed, scale: small ? r.range(0.52, 0.76) : 1, cast: kin ? kinCast(kin) : small ? r.pick([0, 1, 0]) : 255, kin, tall: kin ? PEOPLES[kin].tall : 1, coat: own || kin ? null : dye(1), trim: dye(1.25), p: V(), face: V(), home: V(), speed: 0, idle: 255, sit: 0, plays: false, here: 0, held: 0 };

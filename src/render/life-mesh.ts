@@ -28,12 +28,14 @@ export function* sdfMesh(job: SdfJob): Generator<void, THREE.BufferGeometry> {
   const n = [0, 1, 2].map((a) => Math.ceil((max[a]! - min[a]!) / cell[a]! / B) * B) as [number, number, number];
   const [nx, ny, nz] = n;
   const sx = 1, sy = nx + 1, sz = (nx + 1) * (ny + 1);
-  const val = new Float32Array(sz * (nz + 1)).fill(1);
+  const val = new Float32Array(sz * (nz + 1)).fill(1, sz * nz);
   const [cx, cy, cz] = cell;
   const X = (i: number) => min[0] + i * cx, Y = (j: number) => min[1] + j * cy, Z = (k: number) => min[2] + k * cz;
   const reach = 0.5 * Math.hypot(cx, cy, cz) * B * 1.3;
   let busy = 0;
   for (let k = 0; k < nz; k += B) {
+    // The far sides of the box are outside. Written a slab at a time, as touching four megabytes at once takes as many milliseconds.
+    for (let c = k; c < k + B; c++) { val.fill(1, c * sz + ny * sy, (c + 1) * sz); for (let j = 0; j < ny; j++) val[c * sz + j * sy + nx] = 1; }
     for (let j = 0; j < ny; j += B)
       for (let i = 0; i < nx; i += B) {
         const bx = X(i + B / 2), by = Y(j + B / 2), bz = Z(k + B / 2);

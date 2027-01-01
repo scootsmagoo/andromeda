@@ -38,6 +38,8 @@ export const ITEMS: readonly Item[] = [
   it('pearl', 'Pearl', 'living', 85, [0.72, 0.68, 0.66], 'The best thing anybody ever did about an itch.'),
   it('sponge', 'Sponge', 'living', 12, [0.62, 0.36, 0.08], 'An animal. It has never let that worry it.'),
   it('seagrape', 'Sea grapes', 'living', 9, [0.14, 0.4, 0.12], 'They pop. That is most of the appeal.'),
+  it('fish', 'Fish', 'living', 12, [0.4, 0.46, 0.5], 'Fresh this morning. Ask again tomorrow.'),
+  it('finefish', 'Prize fish', 'living', 74, [0.5, 0.36, 0.14], 'Longer in the telling.'),
   it('log', 'Data log', 'data', 40, [0.1, 0.3, 0.42], 'Somebody’s last entry. They misspelt it.', 0.4),
   it('chart', 'Survey chart', 'data', 130, [0.3, 0.34, 0.4], 'Marks a place. Does not say why.', 0.3),
   it('patch', 'Repair patch', 'supply', 45, [0.55, 0.5, 0.44], 'Goes over the hole. Mends the android under it.'),

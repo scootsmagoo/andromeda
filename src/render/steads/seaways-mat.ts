@@ -30,6 +30,8 @@ vec3 rigged(vec3 p, inout vec3 n) {
   float c = cos(a), s = sin(a); vec2 d = q.xz - aPiv.xy; n = vec3(c * n.x + s * n.z, n.y, c * n.z - s * n.x);
   return vec3(aPiv.x + c * d.x + s * d.y, q.y, aPiv.y + c * d.y - s * d.x);
 }`;
+/** From far off a rope is less than a dot wide, and a line of half dots is worse than a line that is a little too thick. */
+const STOUT = (k: string) => `if (abs(${k} - 6.0) < 0.5) { float away = length((modelViewMatrix * vec4(transformed, 1.0)).xyz); transformed += objectNormal * clamp(away * 0.00075 - 0.01, 0.0, 0.05); }`;
 const PAINT = /* glsl */ `
 uniform sampler2D uDetail; uniform float uWorn, uNight, uTime, uWet; varying vec3 vLP; varying vec2 vM; varying vec4 vC; varying vec3 vL; float gR, gM, gB; vec3 gE, gN;
 float seam(float x, float w) { float f = abs(fract(x) - 0.5), e = fwidth(x); return e > 0.35 ? 0.0 : (1.0 - smoothstep(w, w + e, 0.5 - f)) * (1.0 - smoothstep(0.1, 0.35, e)); }`;
@@ -65,8 +67,8 @@ const COLOR = /* glsl */ `{
 /** One for a hull and one for what is over it, and one more for the shadow of that. */
 export function shipMaterials(lit: LitUniforms, detail: THREE.Texture, u: ShipUniforms) {
   const uniforms = { ...u, uDetail: U(detail) }, frag = { fragPars: PAINT, color: COLOR, rough: 'roughnessFactor = gR; ', normal: 'if (dot(normal, vViewPosition) < 0.0) normal = -normal; normal = normalize(normal + gN * gB);', emissive: 'totalEmissiveRadiance += gE;' };
-  const hull = patchLit(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), lit, { key: 'ship-hull', uniforms, ...frag, vertPars: 'attribute vec4 aCol, aL; varying vec3 vLP; varying vec2 vM; varying vec4 vC; varying vec3 vL;', vertBegin: 'vLP = position; vM = uv; vC = vec4(aCol.rgb * aCol.rgb, aCol.a * 255.0); vL = aL.rgb * aL.rgb * 40.0;' });
-  const rig = patchLit(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), lit, { key: 'ship-rig', uniforms, ...frag, thin: 'step(4.5, vC.a) * step(vC.a, 5.5) * vec3(0.8, 0.72, 0.55)', vertPars: `${RIG} varying vec3 vLP; varying vec2 vM; varying vec4 vC; varying vec3 vL;`, vertNormal: 'vec3 rp = rigged(position, objectNormal);', vertBegin: 'transformed = rp; vLP = position; vM = uv; vC = aRig; vL = vec3(0.0);' });
+  const hull = patchLit(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), lit, { key: 'ship-hull', uniforms, ...frag, vertPars: 'attribute vec4 aCol, aL; varying vec3 vLP; varying vec2 vM; varying vec4 vC; varying vec3 vL;', vertBegin: 'vLP = position; vM = uv; vC = vec4(aCol.rgb * aCol.rgb, aCol.a * 255.0); vL = aL.rgb * aL.rgb * 40.0; ' + STOUT('aCol.a * 255.0') });
+  const rig = patchLit(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), lit, { key: 'ship-rig', uniforms, ...frag, thin: 'step(4.5, vC.a) * step(vC.a, 5.5) * vec3(0.8, 0.72, 0.55)', vertPars: `${RIG} varying vec3 vLP; varying vec2 vM; varying vec4 vC; varying vec3 vL;`, vertNormal: 'vec3 rp = rigged(position, objectNormal);', vertBegin: 'transformed = rp; vLP = position; vM = uv; vC = aRig; vL = vec3(0.0); ' + STOUT('aRig.a') });
   const shade = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${RIG}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 dn = vec3(0.0, 1.0, 0.0); transformed = rigged(position, dn);'); }; shade.customProgramCacheKey = () => 'ship-shade';
   return { hull, rig, shade, dispose() { hull.dispose(); rig.dispose(); shade.dispose(); } };
 }
@@ -98,8 +100,8 @@ export class Wakes {
           float rub = smoothstep(0.75, 0.0, x - edge) * step(z, L * 1.02) * step(0.0, z) * 0.75;
           float aft = z - L * 0.96, churn = smoothstep(-0.5, 1.5, aft) * exp(-max(aft, 0.0) / (4.0 + v * 5.5)) * smoothstep(1.0, 0.45, x / (B * 0.85 + max(aft, 0.0) * 0.035));
           // Long low waves riding along outside it all.
-          float feather = sin((z * 0.82 - x * 1.5) * 6.28 / (2.0 + v * 0.55)), fan = smoothstep(arm + 1.0 + z * 0.06, arm - z * 0.1, x) * smoothstep(L * 0.3, L, z) * exp(-z / (14.0 + v * 6.0)) * 0.3 * max(0.0, feather);
-          float f = (a1 * 1.25 + a2 * 0.8 + rub * 0.8 + churn * 1.5) * fast * vH.w; f = smoothstep(0.34, 0.8, f * (0.42 + 1.15 * n) + (f - 0.5) * 0.24) * min(1.0, 0.3 + f); f = max(f * 0.92, fan * fast * vH.w * (0.4 + n));
+          float feather = sin((z * 0.77 - x * 0.64) * 6.28 / (1.4 + v * 0.42) + n1.g * 2.0), fan = smoothstep(arm + 1.0 + z * 0.06, arm, x) * smoothstep(arm * 0.45, arm * 0.9, x) * smoothstep(L * 0.3, L, z) * exp(-z / (12.0 + v * 4.0)) * 0.16 * smoothstep(0.2, 1.0, feather);
+          float f = (a1 * 1.0 + a2 * 0.7 + rub * 0.8 + churn * 1.15) * fast * vH.w; f = min(f, 1.25); f = smoothstep(0.36, 0.95, f * (0.2 + 1.5 * n)) * min(1.0, 0.35 + f * 0.6); f = max(f * 0.92, fan * fast * vH.w * (0.4 + n));
           f *= smoothstep(1.0, 0.85, x / (B * 1.6 + 1.2 + max(z, 0.0) * 0.42)) * smoothstep(0.0, 0.12, (L * 1.1 + v * 11.0 + 8.0 - z) / (L + v * 11.0)) * seen * mix(0.55, 1.0, far); if (f < 0.004) discard;
           gl_FragColor = vec4(vec3(0.78, 0.86, 0.88) * foamLight() * f, f * 0.95);
         }` }));

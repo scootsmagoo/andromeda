@@ -51,6 +51,10 @@ export class Reign {
   join(side: Side) { const s = this.s; if (s.side === side || s.end) return; s.side = side; s.step = 0; if (side !== 'regime') s.rank = 0; this.c.keep(); this.stir(); }
   moon(i: 0 | 1 | 2, to?: 0 | 1 | 2 | 3) { const s = this.s; if (to !== undefined && s.moons[i] !== to) { s.moons[i] = to; this.c.keep(); this.stir(); } return s.moons[i]; }
   step(to?: number) { const s = this.s; if (to !== undefined && s.step !== to) { s.step = to; this.c.keep(); this.stir(); } return s.step; }
+  /** Standing in his service. */
+  rank(to?: number) { const s = this.s; if (to !== undefined && s.rank !== to) { s.rank = to; this.c.keep(); this.stir(); } return s.rank; }
+  /** It was over, and it is not any more: everything is loosely held, and somebody will have to begin again. */
+  reopen(side: Side, grip = 45) { const s = this.s; s.end = null; s.side = side; s.step = s.rank = 0; for (const w of WARD_IDS) s.grip[w] = Math.min(grip, WARDS[w].grip); this.c.keep(); this.stir(); }
   over(how: Outcome) { const s = this.s; if (s.end === how) return; s.end = how; s.at = this.c.deals.p.clock; this.c.keep(); this.stir(); }
   private stir() { for (const f of ears) f(null, 0, 0); }
 }

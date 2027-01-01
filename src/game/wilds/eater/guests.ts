@@ -21,7 +21,7 @@ const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; 
 export class Site {
   /** The middle of it. */ readonly at = V(); /** Away from what is being hit, and up and across it. */ readonly out = V(0, 0, 1); readonly up = V(0, 1, 0); readonly side = V(1, 0, 0);
   /** How fast all of it is going. */ readonly vel = V(); readonly lines: Lines; readonly sparks: Sparks; readonly sound: GiftSound; readonly sun = V(0, 1, 0);
-  constructor(readonly c: GearCtx, /** 1 beside the Star-Eater. */ readonly k: number, lots: boolean) { this.lines = new Lines(c.world, lots ? 900 : 500); this.sparks = new Sparks(c.world, lots ? 900 : 560); this.sound = new GiftSound(c.audio); }
+  constructor(readonly c: Omit<GearCtx, 'foe' | 'harm'>, /** 1 beside the Star-Eater. */ readonly k: number, lots: boolean) { this.lines = new Lines(c.world, lots ? 900 : 500); this.sparks = new Sparks(c.world, lots ? 900 : 560); this.sound = new GiftSound(c.audio); }
   face(out: V3, up: V3) { this.out.copy(out).normalize(); this.up.copy(up).addScaledVector(this.out, -up.dot(this.out)); if (this.up.lengthSq() < 1e-6) this.up.set(this.out.y, this.out.z, this.out.x).addScaledVector(this.out, -(this.out.y * this.out.x + this.out.z * this.out.y + this.out.x * this.out.z)); this.up.normalize(); this.side.crossVectors(this.up, this.out); }
   /** So far across, up and out, in metres at full size. */
   p(x: number, y: number, z: number, o: V3) { const k = this.k; return o.copy(this.at).addScaledVector(this.side, x * k).addScaledVector(this.up, y * k).addScaledVector(this.out, z * k); }

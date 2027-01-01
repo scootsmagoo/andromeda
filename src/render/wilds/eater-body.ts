@@ -32,12 +32,12 @@ vec3 hideLook(vec2 q, float up, vec3 n, vec3 p, vec3 v, float inside) {
   float pl = sin(q.x * 2.1 + 1.6 * vnoise(vec3(q * 0.07, 2.0))); d *= 1.0 + 0.45 * pl * smoothstep(3.0, 0.5, aa); d = max(d, 0.0);
   float sun = max(dot(f, uSunD), 0.0), ring = max(dot(f, normalize(vec3(p.x, 24.0, p.z) + 1e-3)), 0.0), rim = pow(1.0 - abs(dot(n, v)), 3.5);
   vec3 base = mix(vec3(0.034, 0.02, 0.05), vec3(0.02, 0.018, 0.062), inside);
-  vec3 c = base * d * (vec3(1.0, 0.95, 0.9) * sun * 0.7 + vec3(3.6, 1.15, 0.5) * uFire * (0.12 + ring) * (1.0 - 0.8 * inside) + 0.05);
-  c += vec3(0.5, 0.06, 0.16) * rim * (0.05 + 0.32 * uFire) * (1.0 - inside);
+  vec3 c = base * d * (vec3(1.0, 0.95, 0.9) * sun * 0.7 + vec3(3.6, 1.15, 0.5) * uFire * (0.025 + 0.6 * ring * ring * exp(-pow((p.y - 6.0) / 38.0, 2.0))) * (1.0 - 0.8 * inside) + 0.03);
+  c += vec3(0.55, 0.13, 0.12) * rim * (0.02 + 0.42 * uFire) * (1.0 - inside);
   float wave = exp(-pow((up - uCount.x) * 9.0, 2.0)) * uCount.y;
   float t = tally(q / 7.5, aa / 7.5, 0.55) * 0.55 + tally(q / 1.3 + 3.0, aa / 1.3, 0.6) * 0.6 + tally(q / 0.21 + 9.0, aa / 0.21, 0.7) * 0.7;
   float told = step(0.35, vnoise(vec3(q * 0.21, 9.0)));
-  c += mix(vec3(0.42, 0.56, 1.0), vec3(1.0, 0.72, 0.36), uHeart) * t * (0.05 + 0.13 * told + 1.5 * wave) * (1.0 - 0.7 * inside);
+  c += mix(vec3(0.42, 0.56, 1.0), vec3(1.0, 0.72, 0.36), uHeart) * t * ((0.03 + 0.1 * told) * uFire + 1.5 * wave) * (1.0 - 0.7 * inside);
   // From the heart, when it is alight.
   vec3 h = vec3(${HEART.x}.0, ${HEART.y}.0, ${HEART.z}.0) - p; float l = length(h); c += (inside > 0.5 ? vec3(1.5, 0.72, 0.26) : vec3(0.5, 0.15, 0.06)) * uHeart * (0.25 + 0.75 * max(dot(f, h / max(l, 0.1)), 0.0)) * exp(-l / 62.0) * (0.45 + 0.55 * d);
   return c;
@@ -48,11 +48,11 @@ function folds(u: Shared, nu: number, nv: number): THREE.Mesh {
   const P: number[] = [], I: number[] = []; for (let i = 0; i < FOLDS; i++) { const o = P.length / 3; for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) P.push(a / nu, (b / nv) * 2 - 1, i); for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const q = o + a * (nv + 1) + b, r = q + nv + 1; I.push(q, r, q + 1, q + 1, r, r + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
   const m = new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: `${PV}${FOLD_GLSL}\nvarying vec3 vP, vN, vQ; void main() { vQ = position; vP = foldAt(position.z, position.x, position.y); vN = foldN(position.z, clamp(position.x, 0.004, 0.996), position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);${LV}}`,
-    fragmentShader: `${PF}varying vec3 vP, vN, vQ;\n${NOISE_GLSL}\n${SKIN}\nvoid main() {${LF}
+    fragmentShader: `${PF}varying vec3 vP, vN, vQ; uniform float uT;\n${NOISE_GLSL}\n${SKIN}\nvoid main() {${LF}
       float w = ${HALF} * (8.0 + 40.0 * sin(3.1416 * clamp(vQ.x, 0.0, 1.0))), e = (1.0 - abs(vQ.y)) * w, torn = vnoise(vec3(vQ.x * 46.0, vQ.y * 2.0, vQ.z)) * 1.1 + vnoise(vec3(vQ.x * 260.0, 1.0, vQ.z)) * 0.3; if (e < torn - 0.35 && vQ.x > 0.05) discard;
       vec3 n = normalize(vN), v = normalize(uEye - vP); float inside = step(dot(n, v), 0.0); vec2 q = vec2(vQ.y * w, vQ.x * 150.0 + vQ.z * 400.0); vec3 c = hideLook(q, vQ.x, n, vP, v, inside);
       // The hem of it is hot where the fire has been drawn past, and the threads the stars hang on run up the inside.
-      float hem = exp(-max(e - torn, 0.0) * 1.9); c += vec3(1.5, 0.2, 0.34) * hem * (0.07 + 0.6 * uFire + 0.9 * uHeart);
+      float hem = exp(-max(e - torn, 0.0) * 1.9); c += vec3(0.9, 0.1, 0.2) * hem * hem * (0.3 * uFire + 0.8 * uHeart) + vec3(1.5, 1.05, 0.72) * exp(-max(e - torn, 0.0) * 9.0) * (0.75 * uFire + 0.9 * uHeart) * (0.35 + 0.9 * vnoise(vec3(vQ.x * 70.0, vQ.z * 9.0, uT * 0.4)));
       if (inside > 0.5) { float x = vQ.y * 6.5, k = abs(fract(x) - 0.5), a = fwidth(x); c += vec3(0.5, 0.62, 1.0) * smoothstep(0.03 + a, 0.0, 0.5 - k) * 0.14 * min(1.0, 0.03 / max(a, 1e-4) + 0.25); }
       gl_FragColor = vec4(c, 1.0); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o;
@@ -110,7 +110,7 @@ export class Orbs {
 /** The one thing in there with no light. Close to, it is wrapped in leaves of its own, and scratched all over with the same count. */
 function heart(u: Shared): THREE.Mesh {
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: `${PV}varying vec3 vP, vN; uniform float uT; void main() { float a = atan(position.z, position.x), y = position.y; vN = position; float k = 1.0 + 0.035 * sin(a * 6.0 + y * 3.0) * (1.0 - y * y) + 0.008 * sin(uT * 0.8); vP = position * ${HEART_R} * k + vec3(${HEART.x}.0, ${HEART.y}.0, ${HEART.z}.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);${LV}}`,
-    fragmentShader: `${PF}varying vec3 vP, vN;\n${NOISE_GLSL}\n${SKIN}\nvoid main() {${LF} vec3 n = normalize(vN), v = normalize(uEye - vP); float a = atan(n.z, n.x), f = abs(fract((a * 6.0 + n.y * 3.0) / 6.2832) - 0.5); vec3 c = hideLook(vec2(a * 2.0, n.y * 2.1) * 1.4, 0.5 + 0.5 * n.y, n, vP, v, 0.0) * 2.0 * (0.5 + smoothstep(0.0, 0.1, f)) + vec3(0.05, 0.055, 0.1) * pow(1.0 - abs(dot(n, v)), 2.0);
+    fragmentShader: `${PF}varying vec3 vP, vN; uniform float uT;\n${NOISE_GLSL}\n${SKIN}\nvoid main() {${LF} vec3 n = normalize(vN), v = normalize(uEye - vP); float a = atan(n.z, n.x), f = abs(fract((a * 6.0 + n.y * 3.0) / 6.2832) - 0.5); vec3 c = hideLook(vec2(a * 2.0, n.y * 2.1) * 1.4, 0.5 + 0.5 * n.y, n, vP, v, 0.0) * 2.0 * (0.5 + smoothstep(0.0, 0.1, f)) + vec3(0.05, 0.055, 0.1) * pow(1.0 - abs(dot(n, v)), 2.0);
       float g = vnoise(n * 7.0 + uT * 0.1) * 0.6 + vnoise(n * 19.0) * 0.4; c = mix(c, mix(vec3(1.5, 0.55, 0.14), vec3(2.6, 2.1, 1.35), smoothstep(0.3, 0.7, g)), smoothstep(0.0, 1.0, uHeart * 1.6 - (1.0 - smoothstep(0.0, 0.16, f)) * 0.0 - 0.6 * smoothstep(0.02, 0.3, f) * (1.0 - uHeart))); gl_FragColor = vec4(c, 1.0); }` });
   const o = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 24), m); o.frustumCulled = false; return o;
 }
@@ -120,7 +120,7 @@ export class Body {
   constructor(private world: World, private at: V3, quat: THREE.Quaternion) {
     const u = (this.u = shared(world)), T = world.tier, fine = { least: [44, 14], low: [64, 20], medium: [96, 30], high: [130, 40] }[T] as [number, number];
     this.solid = new Floating(world, at); this.fx = new Floating(world, at); for (const g of [this.solid, this.fx]) { g.quaternion.copy(quat); g.scale.setScalar(1000); } this.inv.copy(quat).invert();
-    const f = folds(u, ...fine), h = hoard(u, { least: 1500, low: 2600, medium: 5200, high: 8000 }[T]); this.heart = heart(u); this.limbs = new Limbs(u, 190); this.orbs = new Orbs(u, 560); this.solid.add(f, this.heart, this.limbs.mesh); this.fx.add(h, this.orbs.mesh); this.made.push(f, h, this.heart); world.scene.add(this.solid); world.fx.add(this.fx);
+    const f = folds(u, ...fine), h = hoard(u, { least: 1500, low: 2600, medium: 5200, high: 8000 }[T]); this.heart = heart(u); this.limbs = new Limbs(u, 220); this.orbs = new Orbs(u, 560); this.solid.add(f, this.heart, this.limbs.mesh); this.fx.add(h, this.orbs.mesh); this.made.push(f, h, this.heart); world.scene.add(this.solid); world.fx.add(this.fx);
   }
   update(time: number) { const u = this.u; u.uT.value = time % 3600; u.uEye.value.copy(this.world.camPos).sub(this.at).applyQuaternion(this.inv).multiplyScalar(0.001); }
   dispose() { this.solid.removeFromParent(); this.fx.removeFromParent(); for (const m of this.made) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.limbs.dispose(); this.orbs.dispose(); }

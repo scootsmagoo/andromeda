@@ -3,7 +3,7 @@ import { DEPTH_GLSL, NOISE_GLSL } from '../shaders/common';
 import { Floating } from '../stationkit';
 import type { World } from '../world';
 import { ADD, type Body } from './eater-body';
-import type { River } from './eater-shape';
+import { SUN, type River } from './eater-shape';
 
 type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** A sun, being drunk. Two skins of fire one inside the other, and threads in it, all going the one way. */
@@ -34,6 +34,18 @@ export class Fire {
   }
   set seen(b: boolean) { for (const m of this.meshes) m.visible = b; }
   dispose() { for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
+}
+
+/** What it has pulled loose of the sun and not got round to: a great ragged shine, far off behind it, to see the shape of it against. */
+export class Halo {
+  readonly u = { uK: { value: 0 } }; private mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  constructor(body: Body) {
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...ADD, uniforms: { ...body.u, ...this.u }, vertexShader: `varying vec2 vQ; varying float vZ; void main() { vQ = position.xy; vec4 v = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); v.xy += position.xy * 760e3; vZ = -v.z; gl_Position = projectionMatrix * v; }`,
+      fragmentShader: `varying vec2 vQ; varying float vZ; uniform vec2 uRes; uniform float uT, uK;\n${NOISE_GLSL}\n${DEPTH_GLSL}\nvoid main() { float r = length(vQ); if (r > 1.0 || viewDepth(gl_FragCoord.xy / uRes) < vZ) discard; vec2 w = vQ / max(r, 1e-4); float a = vnoise(vec3(w * 3.2, r * 2.0 - uT * 0.05)) * 0.6 + vnoise(vec3(w * 11.0, r * 3.5 - uT * 0.11)) * 0.4, ray = smoothstep(0.25, 0.8, a), f = 1.0 - r; f *= f; float core = exp(-r * r * 90.0);
+        vec3 c = mix(vec3(0.5, 0.04, 0.08), vec3(1.0, 0.45, 0.14), f) * f * (0.1 + 0.9 * ray * (0.35 + f)) + vec3(1.0, 0.62, 0.3) * core * 0.9 + vec3(0.9, 0.3, 0.1) * exp(-pow((r - 0.2 - 0.09 * a) * 16.0, 2.0)) * 0.35; gl_FragColor = vec4(c * uK, 0.0); }` }));
+    this.mesh.frustumCulled = false; this.mesh.position.copy(SUN).multiplyScalar(1400); this.mesh.renderOrder = -3; body.fx.add(this.mesh);
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
 /** What goes by the window: a box of specks that goes about with the eye, each coming back in at the far side, drawn out by speed. */

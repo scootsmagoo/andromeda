@@ -7,10 +7,10 @@ import { Masonry, type Solid } from './masonry';
  * Dungeons many floors deep. What sort each is, and where everything on a floor goes: rooms strung along a way down, with others off to
  * the side, all from the seed. Metres of the floor's own, +Y up, the way in at the origin. No drawing and no doing in here.
  */
-export const SORTS = ['hold', 'bank', 'mine', 'crypt', 'hulk', 'pumps', 'works', 'gaol', 'library'] as const;
-export type Sort = (typeof SORTS)[number];
+export { SORTS, sortOf, type Sort } from './delvesort';
+import type { Sort } from './delvesort';
 export interface SortRule {
-  /** What its name ends in, and what it is in plain words. */ word: readonly string[]; what: string;
+  /** In plain words. */ what: string;
   /** Half sizes of rooms, how high, how much of a corner is cut off. */ room: readonly [number, number]; long: readonly [number, number]; high: readonly [number, number]; cut: number;
   /** Ways between: half width, height, metres long, and metres down from one end to the other. */ way: number; lintel: number; gap: readonly [number, number]; fall: number;
   /** How the way down goes: straight on, round and round inwards, or anyhow. */ bend: 'axis' | 'spiral' | 'wander'; /** Rooms on the way down, and off it. */ main: readonly [number, number]; side: readonly [number, number];
@@ -21,19 +21,17 @@ export type Shape = 'hall' | 'gulf' | 'pool' | 'gallery' | 'maze' | 'nave';
 export type TrapKind = 'jets' | 'press' | 'blades' | 'spikes' | 'beams';
 export type Role = 'landing' | 'hall' | 'down' | 'bottom' | 'wonder' | 'story' | 'cache' | 'shop' | 'camp' | 'captive' | 'rivals' | 'store';
 export const RULE: Record<Sort, SortRule> = {
-  hold: { word: ['Hold', 'Deeps'], what: 'A Korrum hold, shut from the inside', room: [7.5, 11], long: [8, 13], high: [8, 12], cut: 0.18, way: 2, lintel: 4.6, gap: [3.5, 7], fall: 1.6, bend: 'axis', main: [4, 5], side: [3, 5], big: [['nave', 4], ['gulf', 3], ['gallery', 2]], traps: ['press', 'jets'] },
-  bank: { word: ['Vaults', 'Reserve'], what: 'The bank of a people who have gone', room: [6.5, 9], long: [6.5, 9], high: [5.5, 8], cut: 0.5, way: 1.9, lintel: 3.8, gap: [4, 9], fall: 0, bend: 'spiral', main: [5, 6], side: [3, 5], big: [['hall', 4], ['gallery', 2], ['gulf', 2]], traps: ['beams', 'press'] },
-  mine: { word: ['Mines', 'Diggings'], what: 'A mine that went too far down', room: [5.5, 9], long: [5.5, 10], high: [4.6, 7.5], cut: 0.42, way: 1.7, lintel: 3, gap: [7, 15], fall: 3.4, bend: 'wander', main: [5, 6], side: [3, 5], big: [['hall', 4], ['gulf', 3], ['pool', 1]], traps: ['spikes', 'jets'] },
-  crypt: { word: ['Crypts', 'Catacombs'], what: 'A crypt, kept by those who are in it', room: [4.4, 6.6], long: [5, 8.5], high: [4, 6], cut: 0.3, way: 1.35, lintel: 2.7, gap: [3, 6.5], fall: 1, bend: 'wander', main: [6, 8], side: [5, 7], big: [['nave', 3], ['hall', 3], ['gulf', 1]], traps: ['spikes', 'blades'] },
-  hulk: { word: ['Hulk', 'Wreck'], what: 'A great ship, buried, lying on its side', room: [4.6, 6.6], long: [8, 12.5], high: [7, 10], cut: 0, way: 1.5, lintel: 2.9, gap: [2.5, 5], fall: 0.9, bend: 'axis', main: [5, 6], side: [4, 5], big: [['gallery', 4], ['gulf', 3], ['hall', 2]], traps: ['jets', 'beams'] },
-  pumps: { word: ['Pumps', 'Waterworks'], what: 'A pumping station, flooded', room: [7, 10], long: [7, 11], high: [5.5, 8], cut: 0.36, way: 1.7, lintel: 3.3, gap: [4, 8], fall: 0.6, bend: 'wander', main: [5, 6], side: [3, 4], big: [['pool', 7], ['gallery', 2]], traps: ['jets', 'beams'] },
-  works: { word: ['Works', 'Foundry'], what: 'A factory that nobody told to stop', room: [9, 12], long: [9, 14], high: [7, 10], cut: 0, way: 2, lintel: 4, gap: [2.5, 5], fall: 0.6, bend: 'axis', main: [4, 5], side: [3, 4], big: [['hall', 4], ['gallery', 3], ['gulf', 2]], traps: ['press', 'press', 'beams'] },
-  gaol: { word: ['Keep', 'Gaol'], what: 'A prison built for one prisoner', room: [6.5, 9], long: [6.5, 9], high: [6, 9], cut: 0.55, way: 1.6, lintel: 3.2, gap: [6, 12], fall: 0, bend: 'spiral', main: [5, 6], side: [4, 5], big: [['gallery', 4], ['hall', 3], ['gulf', 2]], traps: ['beams', 'blades'] },
-  library: { word: ['Library', 'Archive'], what: 'A library that moves its own shelves', room: [7, 9.5], long: [7, 10], high: [6, 9], cut: 0.12, way: 1.6, lintel: 3.2, gap: [2.5, 4.5], fall: 0.8, bend: 'wander', main: [5, 6], side: [4, 6], big: [['maze', 6], ['gallery', 3]], traps: ['spikes', 'press'] },
+  hold: { what: 'A Korrum hold, shut from the inside', room: [7.5, 11], long: [8, 13], high: [8, 12], cut: 0.18, way: 2, lintel: 4.6, gap: [3.5, 7], fall: 1.6, bend: 'axis', main: [4, 5], side: [3, 5], big: [['nave', 4], ['gulf', 3], ['gallery', 2]], traps: ['press', 'jets'] },
+  bank: { what: 'The bank of a people who have gone', room: [6.5, 9], long: [6.5, 9], high: [5.5, 8], cut: 0.5, way: 1.9, lintel: 3.8, gap: [4, 9], fall: 0, bend: 'spiral', main: [5, 6], side: [3, 5], big: [['hall', 4], ['gallery', 2], ['gulf', 2]], traps: ['beams', 'press'] },
+  mine: { what: 'A mine that went too far down', room: [5.5, 9], long: [5.5, 10], high: [4.6, 7.5], cut: 0.42, way: 1.7, lintel: 3, gap: [7, 15], fall: 3.4, bend: 'wander', main: [5, 6], side: [3, 5], big: [['hall', 4], ['gulf', 3], ['pool', 1]], traps: ['spikes', 'jets'] },
+  crypt: { what: 'A crypt, kept by those who are in it', room: [4.4, 6.6], long: [5, 8.5], high: [4, 6], cut: 0.3, way: 1.35, lintel: 2.7, gap: [3, 6.5], fall: 1, bend: 'wander', main: [6, 8], side: [5, 7], big: [['nave', 3], ['hall', 3], ['gulf', 1]], traps: ['spikes', 'blades'] },
+  hulk: { what: 'A great ship, buried, lying on its side', room: [4.6, 6.6], long: [8, 12.5], high: [7, 10], cut: 0, way: 1.5, lintel: 2.9, gap: [2.5, 5], fall: 0.9, bend: 'axis', main: [5, 6], side: [4, 5], big: [['gallery', 4], ['gulf', 3], ['hall', 2]], traps: ['jets', 'beams'] },
+  pumps: { what: 'A pumping station, flooded', room: [7, 10], long: [7, 11], high: [5.5, 8], cut: 0.36, way: 1.7, lintel: 3.3, gap: [4, 8], fall: 0.6, bend: 'wander', main: [5, 6], side: [3, 4], big: [['pool', 7], ['gallery', 2]], traps: ['jets', 'beams'] },
+  works: { what: 'A factory that nobody told to stop', room: [9, 12], long: [9, 14], high: [7, 10], cut: 0, way: 2, lintel: 4, gap: [2.5, 5], fall: 0.6, bend: 'axis', main: [4, 5], side: [3, 4], big: [['hall', 4], ['gallery', 3], ['gulf', 2]], traps: ['press', 'press', 'beams'] },
+  gaol: { what: 'A prison built for one prisoner', room: [6.5, 9], long: [6.5, 9], high: [6, 9], cut: 0.55, way: 1.6, lintel: 3.2, gap: [6, 12], fall: 0, bend: 'spiral', main: [5, 6], side: [4, 5], big: [['gallery', 4], ['hall', 3], ['gulf', 2]], traps: ['beams', 'blades'] },
+  library: { what: 'A library that moves its own shelves', room: [7, 9.5], long: [7, 10], high: [6, 9], cut: 0.12, way: 1.6, lintel: 3.2, gap: [2.5, 4.5], fall: 0.8, bend: 'wander', main: [5, 6], side: [4, 6], big: [['maze', 6], ['gallery', 3]], traps: ['spikes', 'press'] },
 };
 const shuffled = <T>(r: Rng, l: readonly T[]): T[] => { const o = [...l]; for (let i = o.length - 1; i > 0; i--) { const j = r.int(0, i); [o[i], o[j]] = [o[j]!, o[i]!]; } return o; };
-/** No two alike on a world until all of them have been used. */
-export const sortOf = (world: number, nth: number): Sort => SORTS[(hash32(world, 0xde1e) + nth * [1, 2, 4, 5, 7, 8][hash32(world, 0xde1f) % 6]!) % SORTS.length]!;
 export const floorsOf = (seed: number, tier: 1 | 2 | 3) => { const r = new Rng(hash32(seed, 0xf100)); return tier === 1 ? r.int(5, 6) : tier === 2 ? r.int(7, 9) : r.int(10, 12); };
 export interface Delve { seed: number; tier: 1 | 2 | 3; sort: Sort; floors: number; /** Floors, from 1, where things happen that go on over several. */ camp: number; shops: readonly number[]; captives: readonly number[]; rivals: readonly [number, number] }
 export function delveOf(seed: number, tier: 1 | 2 | 3, sort: Sort): Delve {
@@ -133,7 +131,6 @@ function attempt(D: Delve, n: number, seed: number): Floor | null {
   return new Draft(D, n, last, rng, rooms, ways, chain).done();
 }
 
-export const WHY: Record<string, number> = {};
 /** Turns the map into stone, and puts things where they go. */
 class Draft {
   readonly K: SortRule; stone = new Masonry(); slabs: Slab[] = []; props: Prop[] = []; lamps: Lamp[] = []; things: Thing[] = []; foes: Foe[] = []; traps: Trap[] = []; cover: Cover[] = []; lifts: Floor['lifts'] = []; doors: Floor['doors'] = []; belts: Floor['belts'] = []; shelves: Floor['shelves'] = []; bottom: Floor['bottom'] = null;
@@ -292,14 +289,14 @@ class Draft {
     else { const st: Spot[] = []; for (let i = 0; i < 4 && st.length < 3; i++) { const s = (this.doorsOf(E)[0]!.s + 1 + i) & 3; if (this.doorsOf(E).some((d) => d.s === s) && i < 3) { st.push(wallSpot(E, s, 6.2 * (i & 1 ? 1 : -1), 1)); continue; } st.push(wallSpot(E, s, 0, 1)); } this.bottom = { x: E.x, y: E.y, z: E.z, r: Math.min(E.hx, E.hz), stations: st }; st.forEach((q, i) => { this.thing('crank', q.x, q.y, q.z, q.r, E.id, i); this.used.push({ ...q, r: 1.6, room: E.id }); }); this.used.push({ x: E.x, z: E.z, r: 5, room: E.id }); for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + rng.range(0, 0.4), x = E.x + Math.cos(a) * 8.2, z = E.z + Math.sin(a) * 8.2; if (this.doorsOf(E).some((d) => Math.hypot(d.x - x, d.z - z) < 4.5)) continue; this.prop(D.sort === 'library' ? 'desk' : D.sort === 'bank' ? 'counter' : D.sort === 'crypt' ? 'tomb' : 'crate', x, E.y, z, -a, E.id, { s: 1.15 }); } }
     for (const R of rooms) this.special(R); for (const R of rooms) { this.furnish(R); this.light(R); }
     for (const R of rooms) this.peopleIt(R);
-    if (D.sort === 'pumps') { const R = rng.pick(rooms.filter((r) => !r.pit && r.role !== 'bottom' && r.role !== 'cache')), p = this.free(R, 0.8, { wall: true, go: 60 }); if (!p) { WHY.nowheel = (WHY.nowheel ?? 0) + 1; return null; } this.thing('wheel', p.x, p.y, p.z, p.r, R.id); }
+    if (D.sort === 'pumps') { const R = rng.pick(rooms.filter((r) => !r.pit && r.role !== 'bottom' && r.role !== 'cache')), p = this.free(R, 0.8, { wall: true, go: 60 }); if (!p) return null; this.thing('wheel', p.x, p.y, p.z, p.r, R.id); }
     if (D.sort === 'crypt') for (const R of rooms) if (R.role !== 'landing' && R.role !== 'cache' && R.role !== 'camp') { const p = this.free(R, 0.5, { wall: true, go: 60 }); if (p) { this.prop('candles', p.x, p.y, p.z, p.r, R.id, { n: 1, s: 1.3 }); this.thing('sconce', p.x, p.y, p.z, p.r, R.id); } }
     // A few things worth opening on the way.
     for (const R of this.chain.slice(1, -1)) if (!R.pit && rng.chance(0.5)) { const p = this.free(R, 0.7, { wall: true }); if (p) this.thing('chest', p.x, p.y, p.z, p.r, R.id, 0); }
     const nodes = this.net(), top: Spot = { x: L.x + (up.x - L.x) * 0.35, y: L.y, z: L.z + (up.z - L.z) * 0.35, r: 0 }; const first = this.doorsOf(L)[0]!; top.r = Math.atan2(first.x - top.x, first.z - top.z);
     // Everything can be walked to, or it is done again.
-    const seen = new Set([0]); for (const i of seen) for (const j of nodes[i]!.to) seen.add(j); if (rooms.some((R) => !nodes.some((q, i) => q.hall === R.id && seen.has(i)))) { WHY.room = (WHY.room ?? 0) + 1; return null; } const by = nodes.filter((_, i) => seen.has(i)), lifted = new Set(this.lifts.map((l) => l.room));
-    this.things = this.things.filter((t) => (t.k !== 'chest' && t.k !== 'note' && t.k !== 'body') || (t.n === 1 && lifted.has(t.room)) || by.some((q) => Math.hypot(q.pos[0] - t.x, q.pos[2] - t.z) < 2.6 && Math.abs(q.pos[1] - t.y) < 0.8)); if (this.things.some((t) => t.k !== 'chest' && !by.some((q) => Math.hypot(q.pos[0] - t.x, q.pos[2] - t.z) < 3.4))) { const t = this.things.find((t) => t.k !== 'chest' && !by.some((q) => Math.hypot(q.pos[0] - t.x, q.pos[2] - t.z) < 3.4))!; WHY[t.k] = (WHY[t.k] ?? 0) + 1; return null; }
+    const seen = new Set([0]); for (const i of seen) for (const j of nodes[i]!.to) seen.add(j); if (rooms.some((R) => !nodes.some((q, i) => q.hall === R.id && seen.has(i)))) return null; const by = nodes.filter((_, i) => seen.has(i)), lifted = new Set(this.lifts.map((l) => l.room));
+    this.things = this.things.filter((t) => (t.k !== 'chest' && t.k !== 'note' && t.k !== 'body') || (t.n === 1 && lifted.has(t.room)) || by.some((q) => Math.hypot(q.pos[0] - t.x, q.pos[2] - t.z) < 2.6 && Math.abs(q.pos[1] - t.y) < 0.8)); if (this.things.some((t) => t.k !== 'chest' && !by.some((q) => Math.hypot(q.pos[0] - t.x, q.pos[2] - t.z) < 3.4))) return null;
     return { delve: D, n: this.n, last, stone: this.stone, rooms, ways, slabs: this.slabs, props: this.props, lamps: this.lamps, things: this.things, foes: this.foes, traps: this.traps, nodes, cover: this.cover.filter((c) => Math.abs(this.stone.floor(c.x, c.y + 0.3, c.z) - c.y) < 0.2 && !this.stone.blocked(c.x, c.y + 0.9, c.z, 0.3)), top, out, up, down, lifts: this.lifts, doors: this.doors, belts: this.belts, water: D.sort === 'pumps' || rooms.some((r) => r.shape === 'pool') ? 0.55 : null, shelves: this.shelves, bottom: this.bottom };
   }
   /** Spots to walk between, and which can be walked between without thinking. */

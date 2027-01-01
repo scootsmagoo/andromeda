@@ -16,8 +16,8 @@ export default async (page, shot, base, args) => {
       await go('stead', async () => window.S ? 0 : stead('delve', { nth: 0, back: 30 }));
       for (const q of (sort ? sort.split(',') : ['hold', 'bank', 'mine', 'crypt', 'hulk', 'pumps', 'works', 'gaol', 'library'])) {
         await go(`mouth ${q}`, async ([q, sun]) => {
-          const { DelvePlace } = await import('/src/game/steads/delve/index.ts'), old = P, L = G.field.places; DelvePlace.force = q; for (const [k, v] of L) if (v === old) { old.dispose(); L.delete(k); }
-          const t = await until(() => [...L.values()].some((v) => v.kits && v !== old && v.ready), 30); window.P = [...L.values()].find((v) => v.kits && v !== old); hour(P.body, P.stead.dir, sun); stand(at(13, 0, 22), at(0, 0, -13).sub(at(13, 0, 22)).normalize()); face(at(2, 5, -10)); await run(1); const tr = await see(); return { t, sort: P.sort, tris: tr, calls: G.world.renderer.info.render.calls, near: toasts() };
+          const DelvePlace = P.constructor, U = G.field.layers.find((l) => l.up instanceof Map && l.makers).up; DelvePlace.force = q; P.dispose(); U.delete(S.id);
+          const t = await until(() => U.get(S.id)?.p?.ready, 30); window.P = U.get(S.id).p; hour(P.body, P.stead.dir, sun); const a = await at(11, 0, 20), m = await at(0, 6, -12); stand(a, m.clone().sub(a).normalize()); face(m); await run(1); const tr = await see(); return { t, sort: P.sort, tris: tr, calls: G.world.renderer.info.render.calls, said: toasts() };
         }, [q, +(floor || 0.6)]); await look(`mouth-${q}-${floor || 'day'}`);
       }
     }

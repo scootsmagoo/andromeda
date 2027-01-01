@@ -242,7 +242,7 @@ class Prix implements Wonder {
       const t = this.t, u = t / 7.6; let s, x, y; if (u < 0.45) { const k = smoothstep(0, 0.45, u); s = lerp(620, 190, k); x = lerp(170, -40, k); y = lerp(330, 92, k); S.spot(lerp(200, -60, k), lerp(-160, 0, k), lerp(230, 30, k), b); } else { const k = (u - 0.45) / 0.55; s = lerp(-30, -me.d < 0 ? -60 : me.d - 60, k * k * (3 - 2 * k)); s = lerp(40, me.d - 70, k * k * (3 - 2 * k)); x = lerp(105, me.x + 12, k); y = lerp(16, 30, k); S.spot(s - lerp(120, -260, smoothstep(0.35, 1, k)), lerp(0, me.x, k), 14, b); }
       S.spot(s, x, y, a); T.at(T.wrap(s), O); C.up.set(O.ux, O.uy, O.uz); look(a, b, C.up, C.q); pos.copy(a).add(at); quat.copy(C.q); return u < 0.45 ? 58 : 66;
     }
-    C.kick = Math.max(0, C.kick - dt * 1.6); this.rush += (clamp((me.v - 500) / 1700, 0, 1.1) - this.rush) * damp(3, dt); const fov = 66 + 30 * this.rush + 9 * C.kick;
+    C.kick = Math.max(0, C.kick - dt * 1.6); this.rush += (clamp((me.v - 500) / 1700, 0, 1.1) - this.rush) * damp(3, dt); const fov = 66 + 20 * this.rush + 8 * C.kick;
     if (this.phase === 'done' && !this.c.has('noshow')) {
       // The cup, on its tower, where it has never been before.
       if (this.gilt && this.t > GILT) { const k = this.t * 0.16 + 2.4, x = -(T.w[0]! + 74); S.spot(60 + Math.cos(k) * 330, x + Math.sin(k) * 330, 560 + 40 * Math.sin(this.t * 0.2), a); S.spot(60, x, 632, b); T.at(60, O); C.up.set(O.ux, O.uy, O.uz); look(a, b, C.up, C.q); pos.copy(a).add(at); quat.copy(C.q); return 58; }
@@ -251,7 +251,7 @@ class Prix implements Wonder {
     }
     if (inside) { return fov + 4; }
     // Behind and above, held by the road and not by the ship, so that the ship may swing about in front of it.
-    const back = 30 + big * 2.1 + 10 * this.rush + 7 * C.kick, up = 9 + big * 0.62; S.spot(me.d - back, me.x * 0.93 - me.vx * 0.02, me.y * 0.8 + up + 3, a); S.spot(me.d + 210, me.x * 0.72 + me.vx * 0.1 + me.yaw * 18, me.y * 0.55 + 6, b); T.at(T.wrap(me.d + 30), O);
+    /* Nearer as it widens: the ship stays the size it was, and the road does the rushing. */ const back = (30 + big * 2.1) * (1 - 0.3 * Math.min(1, this.rush)) + 5 * C.kick, up = (9 + big * 0.62) * (1 - 0.16 * Math.min(1, this.rush)); S.spot(me.d - back, me.x * 0.93 - me.vx * 0.02, me.y * 0.8 + up + 3, a); S.spot(me.d + 210, me.x * 0.72 + me.vx * 0.1 + me.yaw * 18, me.y * 0.55 + 6, b); T.at(T.wrap(me.d + 30), O);
     if (!C.on) { C.up.set(O.ux, O.uy, O.uz); C.blend = this.phase === 'count' && this.t < 0.5 ? 0 : 1; } else C.up.lerp(d0.set(O.ux, O.uy, O.uz), damp(9, dt)).normalize(); look(a, b, C.up, q1); q1.multiply(q0.setFromAxisAngle(ZZ, -me.vx * 0.00022)); if (!C.on) C.q.copy(q1); else C.q.slerp(q1, damp(13, dt)); C.on = true; pos.copy(a).add(at); quat.copy(C.q); return fov;
   }
   private draw(dt: number, c: WildCtx) {

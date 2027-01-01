@@ -83,6 +83,8 @@ function wardRoll(T: Terrain): Stead[] {
     return { id: `sward${plot.def.id}`, kind: 'ward', nth, seed: hash32(T.def.seed, 0xca9, nth), name: plot.def.name, hint: plot.def.name, radius: plot.def.radius ?? 75, reach: plot.def.reach ?? 700, dir, h: T.height(dir.x, dir.y, dir.z), turn: Math.atan2(V().crossVectors(x, eu).dot(dir), x.dot(eu)), tier: 1, town: null, people: null, plot };
   });
 }
+/** Steads that somebody elsewhere speaks of by name: seed of the world, kind and number. */
+const NAMED: Record<string, string> = { /* On Venar IIIb: the one the Launch Fields can be made to send people to. */ '3166466531village6': 'Fairweather' };
 
 const CLEAR = 1700;
 /** Writes the roll for one world, a little at a time. The roads have to be known first, so that nothing is put across one. */
@@ -118,7 +120,7 @@ export function* enrol(C: Country): Generator<void, Stead[]> {
       yield; let got: (typeof tries)[number] | undefined; for (const t of tries.sort((a, b) => a.cost - b.cost)) { if (free(t.dir, K.radius)) { got = t; break; } yield; }
       if (!got) continue;
       const look = town && T.cities.reduce((a, b) => (got!.dir.distanceToSquared(V(a.x, a.y, a.z)) < got!.dir.distanceToSquared(V(b.x, b.y, b.z)) ? a : b)), r2 = new Rng(seed ^ 0x77);
-      out.push({ id: `s${kind}${i}`, kind, nth: i, seed, name: K.name(r2, d.seed, i, d), hint: K.hint, radius: K.radius, dir: got.dir, h: got.h, turn: got.turn, tier: r2.weighted([[1, 5], [2, 3], [3, 1.4]] as const), town: look ?? null, people: HOMES.has(kind) && r2.chance(0.45) ? r2.pick(PEOPLE_IDS) : null });
+      out.push({ id: `s${kind}${i}`, kind, nth: i, seed, name: NAMED[`${d.seed}${kind}${i}`] ?? K.name(r2, d.seed, i, d), hint: K.hint, radius: K.radius, dir: got.dir, h: got.h, turn: got.turn, tier: r2.weighted([[1, 5], [2, 3], [3, 1.4]] as const), town: look ?? null, people: HOMES.has(kind) && r2.chance(0.45) ? r2.pick(PEOPLE_IDS) : null });
     }
   }
   return out;

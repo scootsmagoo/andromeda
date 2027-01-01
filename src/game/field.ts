@@ -125,7 +125,7 @@ export interface Ctx {
   /** Puts the player on something: see ride.ts. False if they are in no state to. */ ride(m: Mount): boolean;
   /** The ship, wherever it is: system space, metres, its door in its own axes, and whether it stands on the ground. */ readonly craft: { pos: V3; quat: THREE.Quaternion; radius: number; clear: number; door: V3; parked: boolean; /** As drawn. */ group?: THREE.Object3D };
   /** Whoever of the crew is walking about with the player, as drawn. */ readonly mates: Mates | null;
-  /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void;
+  /** What they are on, if anything, and off it again. */ readonly riding: Mount | null; dismount(): void; /** Into their own ship where it is out in space, standing still, system space: for whoever has been brought up there by other means. */ aloft(at: THREE.Vector3, look: THREE.Vector3): void;
   /** Companions who will join a fight, for `FightOptions.allies`. */
   party(at: { pos: V3; face: V3 }): Ally[];
   /** Whether something at a site has been done for good, and doing it. Any short word: 'crate2', 'boss'. */

@@ -95,7 +95,10 @@ export class OwnBoat implements Mount {
   camera(pos: V3, quat: THREE.Quaternion, on: Footing, _dt: number) {
     const v = this.v!, up = V().copy(this.dir), f = V().copy(this.head).applyAxisAngle(up, this.yaw), r = V().copy(f).cross(up).normalize(), look = V().copy(f).applyAxisAngle(r, -this.pitch); let eye: V3;
     if (this.inside) { eye = v.deck(0, v.f.helm[1], V()).addScaledVector(v.up, 1.25); look.copy(f).applyAxisAngle(r, -this.pitch + 0.12); lookQuat(look, a.copy(up).lerp(b.set(0, 1, 0).applyQuaternion(v.quat), 0.5).normalize(), quat); }
-    else { const L = v.f.L, mid = V().copy(v.pos).addScaledVector(up, 1.1 + L * 0.1); eye = V(); let d1 = 4.2 + L * 0.92; for (; d1 > 3; d1 -= 1.2) { eye.copy(mid).addScaledVector(look, -d1); this.self = true; const stop = on.blocked(eye); this.self = false; if (!stop) break; } if (eye.length() < this.s.R + 0.9) eye.setLength(this.s.R + 0.9); lookQuat(a.copy(mid).addScaledVector(f, 3).sub(eye), up, quat); }
+    else { const L = v.f.L, mid = V().copy(v.pos).addScaledVector(up, 1.1 + L * 0.1); eye = V(); const hid = (p: V3) => { this.self = true; let out = false; for (let i = 2; i <= 12 && !out; i++) out = on.blocked(a.copy(mid).lerp(p, i / 12)); this.self = false; return out; }; let d1 = 4.2 + L * 0.92; for (; d1 > 3; d1 -= 1.2) { eye.copy(mid).addScaledVector(look, -d1); if (!hid(eye)) break; }
+      // Between a pier and a hard place: from above, so that she is never lost under somebody's planks.
+      if (d1 <= 3) for (const k of [0.35, 0.7, 1.1, 1.5]) { eye.copy(mid).addScaledVector(V().copy(up).multiplyScalar(k).addScaledVector(f, -1).normalize(), 5 + L * 0.8); if (!hid(eye)) break; }
+      if (eye.length() < this.s.R + 0.9) eye.setLength(this.s.R + 0.9); lookQuat(a.copy(mid).addScaledVector(f, 3).sub(eye), up, quat); }
     pos.copy(eye).applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat);
   }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {

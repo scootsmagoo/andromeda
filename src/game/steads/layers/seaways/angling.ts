@@ -21,6 +21,7 @@ export interface Perch { at(out: V3): V3; face(out: V3): V3; name: string }
 
 /** A rod, a line, and nets for those with a boat. One holds the button to throw, strikes when the float goes under, and leans against the fish. */
 export class Angling implements Mount {
+  readonly carried = true;
   readonly id = 'rod'; readonly name = 'Rod'; readonly parting = 'Put the rod away'; readonly pos = V(); readonly speed = 0; readonly armed = true; on = false; private perch: Perch | null = null; private state: 'ready' | 'swing' | 'fly' | 'wait' | 'bite' | 'fight' | 'show' = 'ready'; private t = 0; private power = 0; private yaw = 0; private pitch = 0.18; private bob = V(); private from = V(); private next = 5; private dips = 0; private sink = 0; private fight: Fight | null = null; private hooked: { f: Fish; kg: number } | null = null; private lean = 0; private was = false;
   private rod: THREE.Mesh | null = null; private float: THREE.Mesh | null = null; private line: ReturnType<SeaLife['props']['line']> | null = null; private fish: THREE.Mesh | null = null; private all: Fish[] | null = null; private jump = 0; private r = new Rng((Math.random() * 1e9) | 0); private click = 0; private tip = V(); private held = 0; private inside = false;
   constructor(private s: SeaLife) {}

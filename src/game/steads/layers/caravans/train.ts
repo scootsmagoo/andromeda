@@ -25,6 +25,7 @@ const PAST = 26;
 
 /** One caravan, as one sees it. Where it ought to be is a matter of arithmetic; this only draws it, and lets it be stopped. */
 export class Train implements Mount {
+  readonly carried = true;
   readonly id = 'caravan'; readonly pos = V(); readonly parts: Part[] = []; readonly mode; readonly who: Who; /** Metres gone, by the book and by the feet, less however long somebody has kept them talking. */ u = 0; private u0: number; private t0: number; lag = 0; speed = 0; halt = 0; talking = false; rode = false; private look = { yaw: 0, pitch: 0.12 }; /** What it has on board, and whether anybody has had that off it. */ ware: Ware | null = null; n = 0; robbed = false; fled = 0; /** Hired by the player, and by what name. */ own: string | null = null; guards = 0; seen = false; asked = 0; /** Where it is for anybody asking. */ readonly mid = V(); far = 1e9; private perch = V(); private bell = 1; private first = true; name: string; private sway = 0; duck = 0; cheer = 0; readonly deck = V();
   constructor(readonly W: Caravans, readonly trip: Trip) {
     const r = new Rng(trip.seed), t = trip.track, P = PACE[t.train]; this.mode = t.train; this.t0 = W.clock; this.u0 = trip.there ? t.metres + P.v * (P.rest - trip.left) : t.metres - trip.left * P.v; this.u = this.u0;

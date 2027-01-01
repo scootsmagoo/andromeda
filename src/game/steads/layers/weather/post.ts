@@ -11,6 +11,8 @@ import { hourOf, type Visit } from '../../../../universe/weather';
 import { almanac } from '../../../../ui/weather';
 import type { Act, Ctx } from '../../../field';
 import { OpenPlace, V, type Soul } from '../../../places/open';
+import { nearest } from '../../../../universe/economy-routes';
+import { tracksOf } from '../../economy';
 import { regardOf } from '../../regard';
 import type { Skies } from '.';
 import { QUIET, keeper } from './words';
@@ -21,9 +23,13 @@ const MAST = 12.5, MX = 3.6, MZ = -1.6;
 /** Boxes by their middles, which is how one thinks of a board. */
 class Bench extends Kit { override box(x: number, y: number, z: number, sx: number, sy: number, sz: number, b = 0) { return super.box(x, y - sy / 2, z, sx, sy, sz, b); } }
 /** Level ground beside a stead that nobody is using. */
-export function postSite(s: Stead, b: PlanetBody): Site | null {
-  const R = b.def.radius, e = V(s.dir.z, 0, -s.dir.x).normalize(), f = V().copy(e).cross(s.dir), p = V(), q = V(), r = s.radius + 26; let best: V3 | null = null, cost = 0.9;
-  for (let i = 0; i < 18; i++) { const a = i * 2.399 + (s.seed % 7), x = Math.cos(a) * r, z = Math.sin(a) * r, H = (u: number, v: number) => b.heightAt(q.copy(s.dir).multiplyScalar(R).addScaledVector(e, x + u).addScaledVector(f, z + v).normalize()), h = H(0, 0); if (b.def.ocean && h < 2.5) continue; const k = (Math.abs(H(5, 0) - h) + Math.abs(H(-5, 0) - h) + Math.abs(H(0, 5) - h) + Math.abs(H(0, -5) - h)) / 20 + (b.terrain!.cityAt(p.copy(s.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, z).normalize().x, p.y, p.z, 1.02) ? 1 : 0); if (k < cost) { cost = k; best = p.copy(s.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, z).normalize().clone(); } }
+export function postSite(s: Stead, b: PlanetBody, house: V3 | null = null): Site | null {
+  const R = b.def.radius, e = V(s.dir.z, 0, -s.dir.x).normalize(), f = V().copy(e).cross(s.dir), p = V(), q = V(), r = s.radius + 26, roads = tracksOf(b)?.list ?? []; let best: V3 | null = null, cost = 0.9;
+  for (let i = 0; i < 18; i++) { const a = i * 2.399 + (s.seed % 7), x = Math.cos(a) * r, z = Math.sin(a) * r, H = (u: number, v: number) => b.heightAt(q.copy(s.dir).multiplyScalar(R).addScaledVector(e, x + u).addScaledVector(f, z + v).normalize()), h = H(0, 0); if (b.def.ocean && h < 2.5) continue;
+    // Not in the garden of the house that stands here, nor in the road, nor in the carriers' yard at the end of it.
+    const u = V().copy(s.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, z).normalize(); if (house && house.distanceTo(u) * R < 40) continue;
+    if (roads.some((t) => nearest(t, u, R).d < 15 || [t.at[0]!, t.at[t.at.length - 1]!].some((g) => Math.hypot(g.x - u.x, g.y - u.y, g.z - u.z) * R < 38))) continue;
+    const k = (Math.abs(H(5, 0) - h) + Math.abs(H(-5, 0) - h) + Math.abs(H(0, 5) - h) + Math.abs(H(0, -5) - h)) / 20 + (b.terrain!.cityAt(p.copy(s.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, z).normalize().x, p.y, p.z, 1.02) ? 1 : 0); if (k < cost) { cost = k; best = p.copy(s.dir).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, z).normalize().clone(); } }
   return best && ({ id: `wx${s.id}`, kind: 'outpost', seed: hash32(s.seed, 0x3ea7), name: `${s.name} weather post`, hint: 'A mast and a bell', dir: best, h: b.heightAt(best), turn: (s.seed % 628) / 100, radius: 12, tier: 1 } as unknown as Site);
 }
 export class WeatherPost extends OpenPlace {

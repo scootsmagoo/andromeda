@@ -14,7 +14,7 @@ import { WeatherChip, type AlmanacView } from '../../../../ui/weather';
 import type { Act, Ctx, Layer, Sight } from '../../../field';
 import { sky as out } from '../../../shelter';
 import { standing } from '../../../solids';
-import type { WorldLayer } from '../../kit';
+import { LOTS, type WorldLayer } from '../../kit';
 import { seas } from '../seaways/sealife';
 import { WeatherPost, postSite } from './post';
 import { Voice } from './voice';
@@ -51,6 +51,7 @@ export class Skies implements Layer {
   private bolts: Bolt[] = []; private slot = -1; private doom: { at: V3; t: number; tall: { mesh: THREE.InstancedMesh; i: number; at: V3 } | null; top: number; mast: boolean } | null = null; private nextDoom = 25; private puffs: CrashFx | null = null; private finds: Finds | null = null; private lying: Lying[] = [];
   private whirls: { w: Whirl; a: number; way: number; life: number; hit: number }[] = []; private streaks: Streak[] = []; private trail: Lines | null = null; private nextStar = 1; private nextStone = 40; private bare = 0; private sting = 0;
   private ghost: { at: V3; wide: number; left: boolean } | null = null; private nextGhost = 8; private calls = 0; private callT = 0; private answer = 0; private pulseT = 0; private asking = 20; private glad = 0;
+  /** Seconds waited for the house here to say where it stands. */ private patience = 0;
   private post: WeatherPost | null = null; private postOf: Stead | null = null; private postT = 0; private riding = 0; private was = V(); private go = V();
   constructor(readonly body: PlanetBody, c: Ctx) {
     this.c = c; const d = body.def;
@@ -229,7 +230,7 @@ export class Skies implements Layer {
   scan(f: V3): string | null { const d = this.body.def; if (!d.atmosphere) return null; const t = this.now; return outlook(this.ahead(a.copy(f).normalize().clone(), t, t + d.day * 0.6), t, d.day); }
 
   private posts(dt: number, c: Ctx) {
-    if ((this.postT -= dt) < 0) { this.postT = 1; const near = c.steads().find((s) => HOMES.has(s.kind)), B = this.body, d = near ? a.copy(near.dir).sub(b.copy(c.near).normalize()).length() * B.def.radius - near.radius : 1e9; if (this.post && (near !== this.postOf ? d < 500 : d > 900 || this.high > 1500)) { this.post.dispose(); this.post = null; this.postOf = null; } if (!this.post && near && near !== this.postOf && d < 600 && this.high < 900 && B.def.atmosphere) { this.postOf = near; const s = postSite(near, B); if (s) this.post = new WeatherPost(near, s, B, c, this); } } this.post?.update(dt, c);
+    if ((this.postT -= dt) < 0) { this.postT = 1; const near = c.steads().find((s) => HOMES.has(s.kind)), B = this.body, d = near ? a.copy(near.dir).sub(b.copy(c.near).normalize()).length() * B.def.radius - near.radius : 1e9; if (this.post && (near !== this.postOf ? d < 500 : d > 900 || this.high > 1500)) { this.post.dispose(); this.post = null; this.postOf = null; } if (!this.post && near && near !== this.postOf && d < 600 && this.high < 900 && B.def.atmosphere && (LOTS.has(B) || this.patience++ > 8)) { const lot = LOTS.get(B); this.postOf = near; const s = postSite(near, B, lot?.(near) ?? null); if (s) this.post = new WeatherPost(near, s, B, c, this); } } this.post?.update(dt, c);
   }
   acts(feet: V3): Act[] {
     const o = this.post?.acts(feet) ?? []; for (const l of this.lying) if (l.pos.distanceTo(feet) < 4) o.push({ key: `wx${l.pos.x}`, pos: l.pos.clone().addScaledVector(a.copy(l.pos).normalize(), 0.3), reach: 2.5, label: l.kind === 'glass' ? 'Pick up the lightning glass' : 'Pick up the sky iron', off: l.hot > 0 ? 'Still too hot to hold' : null, hold: 0.5, do: () => { const id = l.kind === 'glass' ? 'stormglass' : 'skyiron'; this.c.pack.add(id, 1); this.c.audio.pick(1); this.lying = this.lying.filter((x) => x !== l); this.finds?.take(l.mesh); } }); return o;

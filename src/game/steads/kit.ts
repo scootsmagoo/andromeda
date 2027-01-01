@@ -25,6 +25,8 @@ export interface WorldLayer { /** Worlds it has any business on. */ suits(d: Pla
 
 /** A stead is a `Site` as far as what remembers, names and enters it is concerned: `c.has(asSite(s), 'word')`, `c.enter(room, asSite(s))`. */
 export const asSite = (s: Stead) => s as unknown as Site;
+/** Where the empty house of a stead stands, for whoever else wants ground beside one: set by the layer that builds it. */
+export const LOTS = new WeakMap<PlanetBody, (s: Stead) => THREE.Vector3 | null>();
 /** Hours of a local day, 0 to 24, where the stead is: 6 is sunrise, 12 noon, 18 sunset, whatever the length of the day. */
 export function hourAt(body: PlanetBody, dir: THREE.Vector3): number {
   const s = sun.copy(body.sunDir).applyQuaternion(inv.copy(body.quat).invert()), a = Math.atan2(dir.x, dir.z), b = Math.atan2(s.x, s.z), h = ((a - b) / (Math.PI * 2)) * 24 + 12; return ((h % 24) + 24) % 24;

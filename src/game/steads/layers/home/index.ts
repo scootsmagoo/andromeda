@@ -15,7 +15,7 @@ import { hullUniforms, livery } from '../../../../render/stationkit';
 import { HEARTHS } from '../../../ranch';
 import { bless } from '../../../places/boons';
 import { feastSoon, news, sleepOn } from '../../economy';
-import { hourAt, type Act, type Ctx, type Layer, type WorldLayer } from '../../kit';
+import { LOTS, hourAt, type Act, type Ctx, type Layer, type WorldLayer } from '../../kit';
 import { regardOf, worldKey } from '../../regard';
 import { rollOf } from '../../roll';
 import { fishFrom } from '../seaways/api';
@@ -40,7 +40,7 @@ export interface Plot { dir: V3; h: number; turn: number }
 /** Somewhere to live, and a reason to stay in: one house by every place people live, what one does in it of an evening, and who comes round. */
 export class HomeLayer implements Layer {
   place: HomePlace | null = null; private old: HomePlace | null = null; nearest: Stead | null = null; readonly album: Album; readonly ties: Ties; readonly key: string; private wait = 0; private kept: HomeBag | null = null; private plots = new Map<string, Plot | null>(); private player: Player; private sky: Sky | null = null; private starry: Sit | null = null; private mat: THREE.Material | null = null; private gone = false; private snap: { t: number; what: string; art: boolean } | null = null; private bell = -1; private told = 0;
-  constructor(readonly body: PlanetBody, readonly c: Ctx) { this.key = worldKey(c, body); this.album = new Album(c, () => this.bag, () => this.place?.furnish()); this.ties = new Ties(this, body, c); this.player = new Player(c, this.culture); pages.set(body, this); AT_HEAD.add(this.head); HEARTHS.set(body, this.hearth); }
+  constructor(readonly body: PlanetBody, readonly c: Ctx) { this.key = worldKey(c, body); this.album = new Album(c, () => this.bag, () => this.place?.furnish()); this.ties = new Ties(this, body, c); this.player = new Player(c, this.culture); pages.set(body, this); AT_HEAD.add(this.head); HEARTHS.set(body, this.hearth); LOTS.set(body, (s) => this.plot(s)?.dir ?? null); }
   get culture() { return cultureOf(this.body.def); }
   get bag(): HomeBag { const b = this.c.bag<HomeBag>('home', freshBag); if (b !== this.kept) { mendBag(b); this.kept = b; } return b; }
   /** Looked at, it is there; written down, only once there is something in it. */ get life(): Life { return (this.bag.w[this.key] ??= freshLife()); }

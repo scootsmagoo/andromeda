@@ -45,6 +45,7 @@ class Line {
 
 /** The carriage. Nobody drives it, which is why it is on time. */
 class Ride implements Mount {
+  readonly carried = true;
   readonly id = 'moonline'; readonly name = 'Moon line'; readonly parting = 'Step off'; readonly pos = V(); on = false; private line: Line | null = null; private t = 0; private back = false; private T = 30; private look = { yaw: 0, pitch: 0.1 }; private inside = false; done = false; private hum = 0; s = 0; private h = 0; private up = V(); private f = V();
   constructor(private w: Moonways) {}
   get speed() { const l = this.line; return l && !this.done ? (pace(this.t / this.T) * l.long) / this.T : 0; }

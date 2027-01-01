@@ -166,7 +166,8 @@ export class PlanetBody {
   get cleared() { return this.plots; }
   private weed(g: THREE.Group) {
     if (!this.plots.length) return;
-    const near = this.plots.filter((p) => p.pos.distanceTo(g.position) < 3000);
+    // How far out anything of it stands, worked out once: most of what has been built is nowhere near most of what grows.
+    const reach = (g.userData.reach ??= Math.sqrt(g.children.reduce((m, c) => { const a = (c as THREE.InstancedMesh).instanceMatrix.array; for (let i = 12; i < a.length; i += 16) { const d = a[i]! ** 2 + a[i + 1]! ** 2 + a[i + 2]! ** 2; if (d > m) m = d; } return m; }, 0))) as number, near = this.plots.filter((p) => p.pos.distanceTo(g.position) < reach + p.r);
     if (!near.length) return;
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;

@@ -53,6 +53,7 @@ export abstract class MotorPlace extends PlotPlace {
       if (this.moving || (this.stale -= dt) <= 0) { this.stale = 0.6; for (const s of this.stood) { if (s.gone) continue; const t = s.tip ?? 0, ct = Math.cos(t), fx = Math.sin(s.turn), fz = Math.cos(s.turn), r = s.roll ?? 0, sr = Math.sin(r), cr = Math.cos(r), ux0 = -fx * Math.sin(t), uy0 = ct, uz0 = -fz * Math.sin(t); this.rank.put(s.x, s.y + (s.lift ?? 0), s.z, fx * ct, Math.sin(t), fz * ct, ux0 * cr + fz * sr, uy0 * cr, uz0 * cr - fx * sr, s.seed, s.on ?? 0, s.coat ?? 0, s.d ?? null, s.size ?? 1); } this.rank.show(); }
     } else if (this.rank) this.rank.mesh.visible = false;
     if (this.far < 120 && c.free && !c.talk.isOpen && (this.bark -= dt) < 0) { const near = this.who.filter((p) => p.chat && !p.soul.gone && Math.hypot(p.soul.pos.x - this.me.x, p.soul.pos.z - this.me.z) < 13); this.bark = near.length ? 15 + Math.random() * 14 : 2; if (near.length) { const p = near[Math.floor(Math.random() * near.length)]!; c.shout(p.name, p.chat![Math.floor(Math.random() * p.chat!.length)]!); } }
+    /* Somebody else may be talking by now, a long way from here. */ if (!c.talk.isOpen) this.talking = null;
     if (this.talking && c.talk.isOpen && Math.hypot(this.talking.x - this.me.x, this.talking.z - this.me.z) > 7) c.talk.close();
     this.live(dt);
   }

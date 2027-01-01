@@ -74,7 +74,7 @@ export default async (page, shot, base, args) => {
   }
   if (part('getaway')) {
     await log('wick', async () => { const r = await prime('viaduct', { sun: -0.4 }); return [r, await talkTo('Wick Tallow'), await pick(/drive|fetch/)]; }); await log('car', () => wheels('sport')); await log('to them', async () => { const R = mile().run; const r = await cross(() => R.at.pos.clone().addScaledVector(R.at.road, 7), () => R.stage !== 'to' || R.at.pos.distanceTo(G.cars.at.pos) < 13); await halt(); await run(0.5); return [r, R.stage, goal(), G.law.level, G.law.state]; }); await look('getaway-1');
-    await log('run', async () => { const R = mile().run, h = R.home; g0('Space', true); await run(5); g0('Space', false); const far = h.clone().multiplyScalar(2).sub(R.at.pos).setLength(h.length() + 160); const r = await fly(() => far, () => far.distanceTo(G.cars.at?.pos ?? far) < 200, 40); return [r, goal(), G.law.level, G.law.state, G.cars.at?.hp]; }); await look('getaway-2');
+    await log('run', async () => { const R = mile().run, h = R.home; g0('Space', true); await run(11); g0('Space', false); const far = h.clone().multiplyScalar(2).sub(R.at.pos).setLength(h.length() + 160); const r = await fly(() => ({ pos: far, v: 75 }), () => far.distanceTo(G.cars.at?.pos ?? far) < 200, 40); return [r, goal(), G.law.level, G.law.state, G.cars.at?.hp]; }); await look('getaway-2');
     await log('home', async () => { await until(() => !G.law.hot || !mile().run, 150); const R = mile().run; if (!R) return ['over', toasts()]; const r = await cross(() => R.home, () => R.over || R.home.distanceTo(G.cars.at.pos) < 14); await halt(); await run(1); return [r, toasts(), window.R.did('motor.getaway'), window.R.grip('motor')]; }); await look('getaway-3');
   }
   if (part('chase')) {

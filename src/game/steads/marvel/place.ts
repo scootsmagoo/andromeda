@@ -97,7 +97,7 @@ export abstract class MarvelPlace extends SteadPlace {
   /** What one comes here to do has been done. */ protected made(title: string, sub: string) { if (this.has('top')) return; this.done('top'); this.c.audio.discover(); this.c.announce(title, sub, 6); credit(this, 2); this.regard.add(6); }
   /** What it keeps to itself. */ protected found(title: string, sub: string, gift: () => void) { if (this.has('secret')) return; this.done('secret'); this.c.audio.monolith(); this.c.say(title, sub); gift(); credit(this, 4); this.regard.add(6); }
   get title() { return MARVEL[this.kind]; } get tunes() { return this.c; } seen(w: string) { return this.has(w); } tick_ = 0;
-  /** Flies off from where the player stands. */ protected fly() { const w = this.c.walker; if (!w || !this.wing) return; if (!this.wing.launch(w.pos, w.look)) this.c.say('You cannot do that right now', 'Put away what you are holding first.', true); }
+  /** Flies off from where the player stands, the way they look or away from something. */ protected fly(from?: { x: number; z: number }) { const w = this.c.walker; if (!w || !this.wing) return; const dx = from ? this.at.x - from.x : 0, dz = from ? this.at.z - from.z : 0, l = Math.hypot(dx, dz); if (!this.wing.launch(w.pos, l > 0.5 ? this.seat.dirGlobal(W.set(dx / l, 0, dz / l), b) : w.look)) this.c.say('You cannot do that right now', 'Put away what you are holding first.', true); }
 
   // ---- Every frame
   override tick(dt: number) {
@@ -111,13 +111,13 @@ export abstract class MarvelPlace extends SteadPlace {
   }
   private rising(p: V3) { const l = this.rig(p, c0); let v = this.lift(l); for (const d of this.drafts) if (l.y > d.y0 && l.y < d.y1 && Math.hypot(l.x - d.x, l.z - d.z) < d.r * 1.3 && (d.on?.() ?? true)) v = Math.max(v, d.v * 0.8); return v; }
   /** Whether something is carrying the player just now. */ get aloft() { return this.drafty; }
-  private slung: { t: number; T: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; land?: () => void } | null = null; get flung() { return !!this.slung; }
-  /** Throws the player from where they are to a spot, its own axes, in so many seconds. They come down on it, whatever they do with their hands. */
-  protected sling(x: number, y: number, z: number, T: number, land?: () => void) { const p = this.at, w = this.c.walker; if (!w) return; this.slung = { t: 0, T, x: p.x, y: p.y, z: p.z, vx: (x - p.x) / T, vy: (y + 0.3 - p.y) / T + 0.5 * this.G * T, vz: (z - p.z) / T, land }; w.grounded = false; }
+  private slung: { t: number; T: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; land?: () => void } | null = null; get flung() { return !!this.slung; }
+  /** Throws the player from where they are to a spot, its own axes, in so many seconds. They come down on it, whatever they do with their hands. `arc` is how far over the straight way it goes at the least, where the world itself pulls too little for that. */
+  protected sling(x: number, y: number, z: number, T: number, land?: () => void, arc = 0) { const p = this.at, w = this.c.walker; if (!w) return; const g = Math.max(this.G, (8 * arc) / (T * T)); this.slung = { t: 0, T, x: p.x, y: p.y, z: p.z, vx: (x - p.x) / T, vy: (y + 0.3 - p.y) / T + 0.5 * g * T, g, vz: (z - p.z) / T, land }; w.grounded = false; }
   private slinging(dt: number) {
     const s = this.slung, w = this.c.walker; if (!s) return; if (!w || !this.c.feet || this.c.room || this.c.riding || this.far > 900) { this.slung = null; return; } s.t += dt;
     if (s.t > s.T + 0.5 || (s.t > Math.min(0.5, s.T * 0.5) && w.grounded)) { this.slung = null; w.vel.set(0, 0, 0); if (s.t > s.T * 0.8) s.land?.(); return; }
-    const k = Math.min(s.t, s.T), ey = s.y + s.vy * k - 0.5 * this.G * k * k - this.at.y; w.vel.copy(this.seat.dirGlobal(W.set(s.vx + (s.x + s.vx * k - this.at.x) * 2.5, s.vy - this.G * k + clamp(ey, -3, 3) * 2.5, s.vz + (s.z + s.vz * k - this.at.z) * 2.5), b)); w.grounded = false;
+    const k = Math.min(s.t, s.T), ey = s.y + s.vy * k - 0.5 * s.g * k * k - this.at.y; w.vel.copy(this.seat.dirGlobal(W.set(s.vx + (s.x + s.vx * k - this.at.x) * 2.5, s.vy - s.g * k + clamp(ey, -3, 3) * 2.5, s.vz + (s.z + s.vz * k - this.at.z) * 2.5), b)); w.grounded = false;
   }
   private carry(dt: number) {
     this.slinging(dt); const w = this.c.walker; this.drafty = false; if (this.slung) return; if (!w || !this.c.feet || this.c.room || this.c.riding || !this.drafts.length || this.far > 400) return; const p = this.at;

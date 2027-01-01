@@ -35,7 +35,7 @@ export class Drive {
   camera(pos: V3, quat: THREE.Quaternion, _dt: number) {
     const N = this.n, k = N.speed / TOP, sh = 0.4 * k; const P = [[620, 52, 176, -700, 0, 40], [236, -52, 92, -500, -30, 60], [-330, -130, 70, 200, 0, 56], [-3, 0, 128, -900, 0, 20]][this.view]!; N.beside(P[0]!, P[1]!, P[2]!, a); a.addScaledVector(N.up(N.head, up), Math.sin(N.rolling.rolled / 24) * sh); pos.copy(a); N.beside(P[3]!, P[4]!, P[5]!, b); lookQuat(b.sub(pos), up, quat); return 58 + 16 * k;
   }
-  prompts(): [string, string][] { return this.result ? [['R', 'Drive it again'], ['L', 'Leave the cab']] : [['W', 'Regulator'], ['S', 'Brake'], ['Space', 'Whistle'], ['V', 'View'], ['L', 'Leave the cab']]; }
+  prompts(): [string, string][] { return this.result ? [['R', 'Drive it again']] : [['W', 'Regulator'], ['S', 'Brake'], ['Space', 'Whistle'], ['V', 'View']]; }
   goal() {
     const v = this.n.speed, to = this.to; if (this.result) return { title: `${this.result.points} points`, step: 'Press R to drive it again' }; const s = Math.max(0, this.left), need = (v * v) / (2 * STOP), L = this.n.line, q = this.calls.find((k) => !k.hit && !k.past && L.away(this.n.head, k.s) < 5200 && L.away(this.n.head, k.s) > 0);
     return { title: `${this.left >= 0 ? `${s.toFixed(0)} s to midnight` : `${(-this.left).toFixed(0)} s late`}`, step: q ? 'Blow the whistle: Space' : to < need * 1.12 + 120 && v > 20 ? 'Brake now: hold S' : to < 9000 && v < 60 && to > 60 ? `${to.toFixed(0)} m to the mark` : `${(Math.max(0, to) / 1000).toFixed(1)} km to go at ${v.toFixed(0)} m/s` };

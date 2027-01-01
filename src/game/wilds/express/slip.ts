@@ -41,7 +41,9 @@ export class Slip {
     const see = (s0: number, s1: number) => { const to = L.ahead(w.s, s0), len = s1 - s0; if (L.ahead(s0, w.s) <= len) return 0; return to < v * 5.5 ? to / v : -1; };
     for (const q of L.tunnels) { const s = see(q.s - q.len / 2 - 60, q.s + q.len / 2 + 40); if (s < 0) continue; this.ahead = { t: s, what: 'tunnel' }; t = s; const r = Math.hypot(w.x, w.y - 32), most = q.r - 48; if (r > most) { gx = -(w.x / r) * (r - most); gy = -((w.y - 32) / r) * (r - most); } }
     { const q = L.viaduct, s = see(q.s - q.len / 2 - 60, q.s + q.len / 2 + 60); if (s >= 0) { this.ahead = { t: s, what: 'bridge' }; t = s; if (w.y < 18) gy = 30 - w.y; } }
-    if (L.by.k < 0.5) { const s = see(L.end - 9400, L.end + 500); if (s >= 0) { this.ahead = { t: s, what: 'hall' }; t = s; if (w.y < 92) gy = 100 - w.y; const s2 = see(L.end - HALL.back - 200, L.end + HALL.on + 60); if (s2 >= 0) { const r = Math.hypot(w.x, w.y); if (r > 205) { gx = -(w.x / r) * (r - 200); gy = -(w.y / r) * (r - 200); } } } }
+    if (L.by.k < 0.5) { const s = see(L.end - 9400, L.end + 500); if (s >= 0) { this.ahead = { t: s, what: 'hall' }; t = s; if (w.y < 92) gy = 100 - w.y; const s2 = see(L.end - HALL.back - 200, L.end + HALL.on + 60); if (s2 >= 0) { const r = Math.hypot(w.x, w.y); if (r > 205) { gx = -(w.x / r) * (r - 200); gy = -(w.y / r) * (r - 200); } }
+      // The way out at the far end is only as big as an engine and its smoke.
+      const s3 = N.speed > 40 ? see(L.end + HALL.on - 120, L.end + HALL.on + 60) : -1; if (s3 >= 0) { t = Math.min(t, s3); const r = Math.hypot(w.x, w.y - 20); if (r > 74) { gx = -(w.x / r) * (r - 72); gy = -((w.y - 20) / r) * (r - 72); } } } }
     if (gx || gy) { const d = Math.hypot(gx, gy), v2 = Math.min(1100, d / Math.max(0.3, t - 0.5) + 30), e = damp(t < 2 ? 9 : 4, dt), ux = gx / d, uy = gy / d, now = this.rel.dot(right) * ux + this.rel.dot(up) * uy; if (now < v2) { this.rel.addScaledVector(right, ux * (v2 - now) * e); this.rel.addScaledVector(up, uy * (v2 - now) * e); } }
   }
   private p: Where = { s: 0, x: 0, y: 0, far: 0, back: 0 };

@@ -3,7 +3,7 @@ import { clamp, type Rgb } from '../../../../core/math';
 import { Rng, hash32 } from '../../../../core/rng';
 import { CrashFx, Puff } from '../../../../render/crashfx';
 import { ACT, Crowd, type Walkers } from '../../../../render/crowd';
-import { buildHull } from '../../../../render/hulls';
+import { PIRATES, buildHull } from '../../../../render/hulls';
 import { Ground, type GroundSpec } from '../../../../render/life-ground';
 import { SlowWork } from '../../../../render/life-mesh';
 import { lampLight, openMaterial } from '../../../../render/openkit';
@@ -14,6 +14,8 @@ import { AIRSHIP, CART, airshipKit, cartKit, muleKit, rgb, wheelKit, type Paint 
 import { Steed } from '../../../../render/steed';
 import { carries, pacesOf, type Tack } from '../../../../universe/beasts';
 import { explorable } from '../../../../universe/sites';
+import { properName } from '../../../../universe/names';
+import { GUARDS, type GuardRank } from '../../../../universe/smallarms';
 import type { Cls, Ware } from '../../../../universe/economy';
 import { kinCast } from '../../../../universe/peoples';
 import { PACE, due, freight, trips, type Trip } from '../../../../universe/economy-routes';
@@ -35,13 +37,15 @@ import { AFTER, GONE, GREED, HAIL, HERE, LOAD, LOST, ROAD, SAFE, SCARE, WORRY, p
 type V3 = THREE.Vector3;
 const a = V(), b = V(), X = V(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), ONE = V(1, 1, 1);
 const SEE = 620, LOSE = 900, FLY = 5200, MOST = 3, BEASTS = 6, HEADS = 14, EARLY = 130;
+/** Nobody in uniform: whoever was about. */
+const rough = (rank: GuardRank, what: string, r: Rng) => ({ rank, as: { kind: GUARDS[rank], name: `${what} ${properName(r)}`, seed: r.int(1, 1e9) } });
 interface Job { train: Train; stage: 'walk' | 'fight' | 'done'; at: number; pay: number; seat: Seat | null; fight: Skirmish | null; told: boolean }
 
 export class Caravans implements Layer {
   readonly R: number; readonly paint: Paint; readonly lean: boolean; readonly rich: boolean; readonly list: Train[] = []; private T: Tracks | null = null; ways: Ways | null = null; private work = new SlowWork();
   private u: HullUniforms; private iron: THREE.Material; private bin: { dispose(): void }[] = []; private forms = new Map<string, THREE.BufferGeometry>(); private wheels: THREE.InstancedMesh | null = null; private big: THREE.InstancedMesh | null = null;
   private crowd: Crowd; private folk: Walkers; private group = new THREE.Group(); private anchor = V(); private float: Floating; private sys = V(); private glints: Glints; private fx: CrashFx; private fxAt = V(1e12, 0, 0); private fxTurn = new THREE.Quaternion();
-  private stable: Steed[] = []; private free: Steed[] = []; private spec: GroundSpec | null = null; private looked = 0; size = 1.4; reach = 1.1; girth = 0.5; walk = 1.9; gallop = 15; private wait = 0; private t = 0; private talk: Train | null = null; private job: Job | null = null; private raid: Skirmish | null = null; private done = new Set<string>(); private bought = new Map<string, number>(); private lamps: PlanetBody['lamps'] = []; private shown = false; private tick = 0; wary = false; busy = false; private nag = 0; private gone = false; private high = 0;
+  private stable: Steed[] = []; private free: Steed[] = []; private spec: GroundSpec | null = null; private looked = 0; size = 1.4; reach = 1.1; girth = 0.5; walk = 1.9; gallop = 15; private wait = 0; private t = 0; private talk: Train | null = null; private job: Job | null = null; private raid: Skirmish | null = null; private raidAt = V(); private done = new Set<string>(); private bought = new Map<string, number>(); private lamps: PlanetBody['lamps'] = []; private shown = false; private tick = 0; wary = false; busy = false; private nag = 0; private gone = false; private high = 0;
   constructor(readonly body: PlanetBody, public c: Ctx) {
     const w = c.world, d = body.def; this.R = d.radius; this.lean = w.lean < 1; this.rich = !this.lean && w.pipe.spec.samples > 1;
     this.paint = { a: [0.3, 0.08, 0.05], b: [0.5, 0.35, 0.12], c: [0.05, 0.16, 0.25] }; this.u = hullUniforms(w.tex.detail, livery(null), null); const r = d.palette.low; this.iron = openMaterial(body.lit, this.u, { value: new THREE.Vector4(r[0], r[1], r[2], d.type === 'ice' ? 0.3 : 0.12) }); this.bin.push(this.iron);
@@ -71,8 +75,10 @@ export class Caravans implements Layer {
     if ((this.wait -= dt) <= 0) { this.wait = 0.6; this.meet(); }
     for (const t of [...this.list]) { t.update(dt); const gone = t.over && (t.far > 110 || t.air), far = t.far > (t.air ? FLY + 1500 : LOSE); if ((gone || far || (this.high > 2500 && !t.air)) && !t.rode && this.job?.train !== t && this.talk !== t) this.drop(t); else if (t.rode && t.there && !t.air && t.speed < 0.1) { c.dismount(); c.say(t.trip.to.name, 'You have arrived'); } }
     if (this.talk && (!c.talk.isOpen || (c.feet && !c.riding && this.talk.far > 30))) { if (c.talk.isOpen) c.talk.close(); this.talk.talking = false; this.talk = null; }
-    this.draw(dt); this.guarding(dt); this.raid?.update(); if (this.raid?.won) this.raid = null; if (this.nag > 0) this.nag -= dt; if ((this.tick -= dt) < 0) { this.tick = 1; const L = ledgerOf(c, B); this.wary = this.T.E.raiders(nowOf(c, B)) || L.robbed[0] * Math.pow(0.5, Math.max(0, this.clock - L.robbed[1]) / 2400) > 0.5; if (L.rival.bet) settleBet(c, B, this.tell); }
+    this.draw(dt); this.guarding(dt); this.raid?.update(); if (this.raid?.won && (this.raidAt.distanceTo(c.near) > 120)) { this.raid.dispose(); this.raid = null; } if (this.nag > 0) this.nag -= dt; if ((this.tick -= dt) < 0) { this.tick = 1; this.shoo(); const L = ledgerOf(c, B); this.wary = this.T.E.raiders(nowOf(c, B)) || L.robbed[0] * Math.pow(0.5, Math.max(0, this.clock - L.robbed[1]) / 2400) > 0.5; if (L.rival.bet) settleBet(c, B, this.tell); }
   }
+  /** Wild animals keep out of a yard, and off a road with a bell on it. */
+  private shoo() { const L = this.c.life; if (!L) return; for (const s of L.everyone) { if (!(s instanceof Ground)) continue; for (const h of s.herds) { if (h.d > 260 || h.mood === 'flee') continue; for (const y of this.ways!.yards.values()) { if (y.board.distanceToSquared(this.c.near) > 4e4) continue; if (Math.hypot(h.x(y.board) - h.cx, h.z(y.board) - h.cz) < 48) s.bolt(h, y.board, 7); } for (const t of this.list) if (!t.air && t.far < 120 && Math.hypot(h.x(t.mid) - h.cx, h.z(t.mid) - h.cz) < 20) s.bolt(h, t.mid, 5); } } }
   tell = (t: Told) => { const c = this.c; if (t.by) { c.shout(t.by, t.title); if (t.sub) c.say(t.sub, undefined, t.bad); } else c.say(t.title, t.sub, t.bad); };
   /** Sees who ought to be here by now. */
   private meet() {
@@ -128,7 +134,7 @@ export class Caravans implements Layer {
   // ---- With the player
 
   /** Sleeps until it is there, or until something happens. */
-  doze(t: Train) { const secs = Math.max(0, t.left + t.lag / t.v - 1); if (secs < 4) return; const c = this.c; t.lag = 0; sleepOn(c, secs + 2); c.audio.chime(60, 0.6, 2); c.say(`${Math.max(1, Math.round(secs / 60))} ${Math.round(secs / 60) > 1 ? 'minutes' : 'minute'} later`, `${t.trip.to.name} is just ahead`); this.wait = 0; }
+  doze(t: Train) { const secs = Math.max(0, t.left + t.lag / t.v - (t.air ? 30 : 14)); if (secs < 4) return; const c = this.c; t.lag = 0; sleepOn(c, secs + 2); c.audio.chime(60, 0.6, 2); c.say(`${Math.max(1, Math.round(secs / 60))} ${Math.round(secs / 60) > 1 ? 'minutes' : 'minute'} later`, `${t.trip.to.name} is just ahead`); this.wait = 0; }
   private at(h: Trip['to']) { return new Trade(this.c, this.body, this.T!.E, h, this.tell); }
   /** What one of theirs costs, on the way from where it was cheap to where it is not. */
   private price(t: Train, n: number) { const E = this.T!.E, now = nowOf(this.c, this.body), L = ledgerOf(this.c, this.body), k = clamp(t.u / t.metres, 0, 1), p = E.quote(t.trip.from, t.ware!, n, true, now, L), q = E.quote(t.trip.to, t.ware!, n, true, now, L); return Math.ceil(p + (Math.max(p, q) - p) * k); }
@@ -140,9 +146,9 @@ export class Caravans implements Layer {
     const buy = (n: number) => ({ label: `Buy ${n} ${w!.name.toLowerCase()}`, note: `${this.price(t, n)} credits. It fetches ${E.quote(to, w!, 1, false, nowOf(c, this.body), L)} each at ${to.name}`, off: this.at(to).room < n ? 'You cannot carry any more' : D.p.credits < this.price(t, n) ? 'You cannot afford it' : undefined, pick: () => { const cost = this.price(t, n), T = this.at(to); D.earn(-cost); T.stow(T.key(w!), n, { name: w!.name, base: w!.base, from: this.body.def.name }, cost); this.bought.set(t.trip.id, (this.bought.get(t.trip.id) ?? 0) + n); E.move(to, w!.id, -n * 0.5, nowOf(c, this.body), L); c.audio.coin(); c.keep(); this.chat(t, 'Done. That’s less for them to carry, and they know it. Look at those ears.'); } });
     c.talk.open({ name: t.own ?? t.who.name, title: `${t.own ? 'Your drover' : t.air ? `Master of ${t.name}` : 'Drover'}, ${t.there ? `unloading at ${to.name}` : `on the way to ${to.name}`}`, css: '#e6bd84', line: line ?? first, options: [
       ...(need ? [{ label: 'I will walk with you', note: `${this.fee(t)} credits at the end of it`, pick: () => { t.asked = 0; this.hire(t); } }] : []),
-      ...(!t.there && t.room && !t.rode ? [{ label: `Ride along to ${to.name}`, note: 'You can sleep on the way, or get off anywhere', pick: () => { this.stop(); this.board(t); } }] : []),
+      ...(!t.there && t.room && !t.rode && !t.robbed ? [{ label: `Ride along to ${to.name}`, note: 'You can sleep on the way, or get off anywhere', pick: () => { this.stop(); this.board(t); } }] : []),
       ...(w && left > 0 && !t.robbed ? [1, 5].filter((n) => n <= left).map(buy) : []),
-      ...(w && !t.robbed ? [{ label: 'What are you carrying?', pick: () => this.chat(t, LOAD(w, left, to.name, seed)) }] : []), { label: 'Any news?', pick: () => { const n = news(c, this.body); this.chat(t, n.length ? n[hash32(seed, ++this.asked) % Math.min(6, n.length)]!.text : 'Nothing. It’s been lovely.'); } }, { label: 'How do you find the way?', pick: () => this.chat(t, pick(ROAD, seed, 8)) },
+      ...(w && !t.robbed ? [{ label: 'What are you carrying?', pick: () => this.chat(t, LOAD(w, left, to.name, seed)) }] : []), { label: 'Any news?', pick: () => { const n = news(c, this.body); this.chat(t, n.length ? n[hash32(seed, ++this.asked) % Math.min(6, n.length)]!.text : 'Nothing. It’s been lovely.'); } }, ...(need ? [] : [{ label: 'How do you find the way?', pick: () => this.chat(t, pick(ROAD, seed, 8)) }]),
       ...(w && !t.robbed && !t.own && !t.air ? [{ label: 'Hand it over. All of it', note: 'Every town on this world will hear of it', pick: () => { this.stop(); this.rob(t); } }] : []), { label: 'Safe journey', pick: () => this.stop() }] });
   }
   private asked = 0;
@@ -158,19 +164,20 @@ export class Caravans implements Layer {
       if (t.far > 320 || !this.list.includes(t)) { c.say('The caravan has gone on without you', 'There is no pay for that', true); this.job = null; return; } const gap = J.at - t.u;
       if (!J.seat && gap < 75) { const T = t.trip.track, s = t.trip.way > 0 ? J.at + 26 : t.metres - J.at - 26, p = this.ways!.spot(T, s, V()), q = this.ways!.spot(T, s - t.trip.way * 20, V()), dir = p.clone().normalize(), h = B.heightAt(dir), flat = new Seat(B, dir, h), d = flat.dirLocal(a.copy(q).sub(p).normalize(), V()); J.seat = new Seat(B, dir, h, Math.atan2(d.x, d.z)); }
       if (gap < 34 && !J.told) { J.told = true; c.shout(who, pick(HERE, t.trip.seed)); }
-      if (gap < 4) { const S = J.seat!, r = new Rng(t.trip.seed ^ 0xa3), n = Math.min(5, 1 + this.risk(t) + (this.lean ? 0 : 1)), G: GuardSpawn[] = Array.from({ length: n }, (_, i) => { const e = i % 2 ? 1 : -1, x = e * r.range(7, 15), z = r.range(-9, 12); return { pos: V(x, S.ground(x, z), z), face: V(-e * 0.4, 0, 1).normalize(), room: 'road', rank: i === 0 && this.risk(t) > 2 ? 'heavy' : i < 2 ? 'guard' : 'hand' }; });
-        J.fight = new Skirmish(c, { seat: S, guards: G, seed: t.trip.seed, difficulty: 0.75 + 0.15 * this.risk(t), onClear: () => { J.stage = 'done'; t.duck = 0; t.cheer = 5; c.shout(who, pick(SAFE, t.trip.seed)); c.deals.earn(J.pay); c.audio.coin(); c.say(`The caravan is safe. ${J.pay} cr`, `${t.trip.from.name} and ${t.trip.to.name} will hear of it`); this.please(t, 6); earnGuild(c, B, 12, this.tell); c.keep(); } }); J.stage = 'fight'; t.duck = 1e9; c.audio.horn(7, 0.6, false); c.announce('Raiders', 'Keep them off the caravan'); }
+      if (gap < 4) { const S = J.seat!, r = new Rng(t.trip.seed ^ 0xa3), n = Math.min(5, 1 + this.risk(t) + (this.lean ? 0 : 1)), G: GuardSpawn[] = Array.from({ length: n }, (_, i) => { const e = i % 2 ? 1 : -1, x = e * r.range(7, 15), z = r.range(-9, 12); return { pos: V(x, S.ground(x, z), z), face: V(-e * 0.4, 0, 1).normalize(), room: 'road', ...rough(i === 0 && this.risk(t) > 2 ? 'heavy' : i < 2 ? 'guard' : 'hand', 'Raider', r) }; });
+        J.fight = new Skirmish(c, { seat: S, guards: G, faction: PIRATES, seed: t.trip.seed, difficulty: 0.75 + 0.15 * this.risk(t), onClear: () => { J.stage = 'done'; t.duck = 0; t.cheer = 5; c.shout(who, pick(SAFE, t.trip.seed)); c.deals.earn(J.pay); c.audio.coin(); c.say(`The caravan is safe. ${J.pay} cr`, `${t.trip.from.name} and ${t.trip.to.name} will hear of it`); this.please(t, 6); earnGuild(c, B, 12, this.tell); c.keep(); } }); J.stage = 'fight'; t.duck = 1e9; c.audio.horn(7, 0.6, false); c.announce('Raiders', 'Keep them off the caravan'); }
     } else if (J.stage === 'fight') {
-      J.fight!.update(); if (!J.fight!.alarmed) J.fight!.alarm(); if (J.fight!.fight?.lost || (t.far > 300 && !J.fight!.won)) { J.stage = 'done'; t.duck = 0; t.n = Math.ceil(t.n / 2); c.shout(who, LOST); c.say('The raiders got away with half of it', 'There will be other caravans', true); J.fight = null; this.job = null; }
-    } else { J.fight?.update(); if (t.far > 260 || !this.list.includes(t) || t.cheer <= 0 && (J.seat?.origin.distanceTo(c.near) ?? 0) > 180) this.job = null; }
+      J.fight!.update(); if (!J.fight!.alarmed) J.fight!.alarm(); if (J.fight!.fight?.lost || (t.far > 300 && !J.fight!.won)) { J.stage = 'done'; t.duck = 0; t.n = Math.ceil(t.n / 2); c.shout(who, LOST); c.say('The raiders got away with half of it', 'There will be other caravans', true); this.quit(); }
+    } else { J.fight?.update(); if (t.far > 260 || !this.list.includes(t) || t.cheer <= 0 && (J.seat?.origin.distanceTo(c.near) ?? 0) > 120) this.quit(); }
   }
+  private quit() { this.job?.fight?.dispose(); this.job = null; }
   private please(t: Train, n: number) { for (const h of [t.trip.from, t.trip.to]) { const s = steadOf(this.body, h); if (s) regardOf(this.c, s, this.body).add(n); } }
 
   // ---- Not walking with them
   private rob(t: Train) {
     if (t.robbed) return; const c = this.c, B = this.body; if (t.guards && !this.raid && t.far < 120) {
       const g = t.parts.filter((p) => p.who?.guard), dir = t.mid.clone().normalize(), S = new Seat(B, dir, B.heightAt(dir)); t.duck = 1e9; c.shout(t.who.name, 'We’ve paid for guards. Now we find out if we paid enough.');
-      const spawn: GuardSpawn[] = g.map((p) => { const q = S.local(p.pos, V()); q.y = S.ground(q.x, q.z); return { pos: q, face: V(0, 0, 1), room: 'road', rank: 'guard' }; }); t.parts.splice(0, t.parts.length, ...t.parts.filter((p) => !p.who?.guard)); t.guards = 0; this.raid = new Skirmish(c, { seat: S, guards: spawn, seed: t.trip.seed, difficulty: 1, friends: false, onClear: () => { t.duck = 0; this.spoil(t); } }); this.raid.update(); this.raid.alarm(); return; }
+      const r = new Rng(t.trip.seed ^ 0xb7), spawn: GuardSpawn[] = g.map((p) => { const q = S.local(p.pos, V()); q.y = S.ground(q.x, q.z); return { pos: q, face: V(0, 0, 1), room: 'road', ...rough('guard', 'Hired guard', r) }; }); t.parts.splice(0, t.parts.length, ...t.parts.filter((p) => !p.who?.guard)); t.guards = 0; this.raid = new Skirmish(c, { seat: S, guards: spawn, seed: t.trip.seed, difficulty: 1, friends: false, onClear: () => { t.duck = 0; this.spoil(t); } }); this.raidAt.copy(t.mid); this.raid.update(); this.raid.alarm(); return; }
     this.spoil(t);
   }
   /** They let it go. */
@@ -183,7 +190,7 @@ export class Caravans implements Layer {
 
   // ---- What the field asks
   acts(feet: V3): Act[] {
-    const out: Act[] = [], c = this.c; if (!this.T || this.talk || c.riding || this.raid) return out;
+    const out: Act[] = [], c = this.c; if (!this.T || this.talk || c.riding || (this.raid && !this.raid.won)) return out; for (const f of [this.job?.fight, this.raid]) if (f) out.push(...f.acts(feet));
     for (const t of this.list) {
       if (t.air) { if ((!t.there && !t.early) || t.mode !== 'airship') continue; const y = this.ashore(t); if (!y || y.distanceToSquared(feet) > 64) continue; if (t.early) out.push({ key: `up${t.trip.id}`, pos: y.clone(), reach: 4.5, label: `Climb aboard ${t.name}, bound for ${t.trip.to.name}`, do: () => this.board(t) }); else out.push({ key: `up${t.trip.id}`, pos: y.clone(), reach: 4.5, label: `Call up to ${t.name}`, do: () => this.chat(t) }); continue; }
       if (t.far > 40 || t.fled > 0 || t.duck > 0) continue; const p = t.parts[0]!.pos, reach = 4.2, q = t.parts.find((x) => x.k !== 'walker' && x.pos.distanceToSquared(feet) < 12); if (p.distanceToSquared(feet) < reach * reach) out.push({ key: `talk${t.trip.id}`, pos: a.copy(p).addScaledVector(t.parts[0]!.up, 1.3).clone(), reach, label: t.mode === 'haulers' ? 'Call the driver' : `Talk to ${t.own ?? t.who.name}`, do: () => this.chat(t) }); else if (q) out.push({ key: `call${t.trip.id}`, pos: V().copy(q.pos).addScaledVector(q.up, 1.2), reach: 4, label: t.mode === 'haulers' ? 'Call the driver' : 'Call to the drover', do: () => this.chat(t) });
@@ -216,6 +223,6 @@ export class Caravans implements Layer {
     line: (from, dir, max) => { let best: ReturnType<Quarry['line']> = null; for (const t of this.list) { if (t.air || t.far > 260 || t.duck > 0) continue; for (const p of t.parts) { if (p.k !== 'walker' || p.who?.child) continue; const q = this.mark(t, p), k = a.copy(q.mid).sub(from).dot(dir); if (k < 0 || k > (best?.d ?? max)) continue; b.copy(from).addScaledVector(dir, k); if (b.distanceToSquared(q.mid) < 0.4) best = { d: k, head: false, t: q }; } } return best; },
     near: (at, r, out) => { for (const t of this.list) if (!t.air && t.far < 260 && t.duck <= 0) for (const p of t.parts) if (p.k === 'walker' && !p.who?.child) { const q = this.mark(t, p); if (q.mid.distanceTo(at) < r + 0.6) out.push(q); } }, noise: (at, loud) => { for (const t of this.list) if (!t.air && t.halt <= 0 && t.mid.distanceTo(at) < 25 * loud) t.halt = 3; },
   };
-  dispose() { this.gone = true; this.work.clear(); if (this.talk) this.stop(); for (const t of [...this.list]) this.drop(t); for (const s of this.stable) s.dispose(); this.ways?.dispose(); if (this.body.lamps === this.lamps) this.body.lamps = []; this.group.removeFromParent(); this.float.removeFromParent(); for (const M of [this.wheels, this.big]) M?.dispose(); for (const g of this.forms.values()) g.dispose(); for (const q of this.bin) q.dispose(); }
+  dispose() { this.gone = true; this.quit(); this.raid?.dispose(); this.work.clear(); if (this.talk) this.stop(); for (const t of [...this.list]) this.drop(t); for (const s of this.stable) s.dispose(); this.ways?.dispose(); if (this.body.lamps === this.lamps) this.body.lamps = []; this.group.removeFromParent(); this.float.removeFromParent(); for (const M of [this.wheels, this.big]) M?.dispose(); for (const g of this.forms.values()) g.dispose(); for (const q of this.bin) q.dispose(); }
 }
 export default { suits: (d) => explorable(d) && d.type !== 'city', make: (b, c) => new Caravans(b, c) } satisfies WorldLayer;

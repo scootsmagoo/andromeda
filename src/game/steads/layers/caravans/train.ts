@@ -82,7 +82,8 @@ export class Train implements Mount {
   }
 
   // ---- With the player along
-  private get back() { return this.parts.find((p) => p.k === 'beast' && p.steed?.ready && p.steed !== this.parts.find((q) => q.k === 'beast')?.steed) ?? this.parts.find((p) => p.k === 'beast' && p.steed?.ready); }
+  /** The last in the line, so that nobody’s neck is in the view. */
+  private get back() { for (let i = this.parts.length; i--; ) if (this.parts[i]!.k === 'beast' && this.parts[i]!.steed?.ready) return this.parts[i]; return undefined; }
   private sitting() { const C = this.parts.find((p) => p.k === 'cart' || p.k === 'ship'); if (this.air) { this.perch.copy(this.deck); this.pos.copy(this.deck); q1.copy(C!.mesh!.quaternion); } else if (C) { this.perch.set(...CART.seat).applyQuaternion(C.mesh!.quaternion).add(C.mesh!.position); this.pos.copy(C.pos); } else { const B = this.back; if (B) { this.pos.copy(B.pos); } else this.pos.copy(this.parts[0]!.pos); } }
   /** Whether there is anywhere to sit. */ get room() { return this.mode === 'skiff' ? false : this.mode === 'beasts' ? !!this.back : true; }
   get parting() { return this.air ? (this.there || this.early ? 'Climb down' : 'Go down the rope') : 'Get off'; }

@@ -15,7 +15,7 @@ export function note(c: Ctx, what: string, m: number, k: number, wet = true) {
 export class Player {
   private root: HTMLElement | null = null; private keys: HTMLElement[] = []; private off: (() => void) | null = null; private t = 0; private beat = 0; private last = -9; private played = 0; private near = 0; private root0 = 0; private scale: number[] = []; private bar: number[] = []; private tune: number[] = []; private at = 0; private hint!: HTMLElement;
   /** Called when they have put it down, with how many notes it was and whether the tune from here was in it. */
-  constructor(private c: Ctx, private C: Culture) { const r = new Rng(hash32(C.seed, 0x50ca)); this.scale = r.pick(SCALES); this.root0 = 48 + (C.seed % 6); this.bar = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? r.pick([0, 0, 3, 4]) : r.chance(0.45) ? r.int(0, 7) : -1)); let n = r.int(2, 5); this.tune = Array.from({ length: 9 }, (_, i) => (i === 8 ? 0 : (n = Math.max(0, Math.min(7, n + r.pick([-2, -1, -1, 1, 1, 2])))))); }
+  constructor(private c: Ctx, private C: Culture) { const r = new Rng(hash32(C.seed, 0x50ca)); this.scale = r.pick(SCALES); this.root0 = 48 + (C.seed % 6); this.bar = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? r.pick([0, 0, 3, 4]) : r.chance(0.45) ? r.int(0, 7) : -1)); let n = r.int(2, 5); this.tune = Array.from({ length: 9 }, (_, i) => { if (i === 8) return 0; n += n > 5 ? r.pick([-3, -2, -1]) : n < 2 ? r.pick([1, 2, 3]) : r.pick([-2, -1, 1, 2]); return n; }); }
   get on() { return !!this.root; }
   private pitch(i: number) { const s = this.scale; return this.root0 + s[i % 5]! + 12 * Math.floor(i / 5); }
   /** `near` is how many others are about to join in. */

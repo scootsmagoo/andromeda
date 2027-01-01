@@ -48,7 +48,7 @@ export class PlanetBody {
   readonly axis: THREE.Vector3;
   readonly terrain: Terrain | null;
   readonly giant: boolean;
-  readonly lit: LitUniforms = makeLit();
+  readonly lit: LitUniforms = makeLit(); /** Wetness underfoot that no rain is to blame for, 0 to 1. The weather layer never goes below it. */ damp = 0;
   readonly sunDir = new THREE.Vector3();
   readonly sunE = new THREE.Color();
   readonly view: PlanetView;

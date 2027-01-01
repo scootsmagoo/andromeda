@@ -5,7 +5,7 @@ import { STEAD, STEAD_KINDS, type Stead, type SteadKind } from '../../universe/s
 import { spotKey, type Act, type Ctx, type Layer, type LayerMaker, type Place, type Sight } from '../field';
 import type { Quarry } from '../munitions';
 import { asSite, type SteadMaker, type WorldLayer } from './kit';
-import { rollOf } from './roll';
+import { rollOf, upOn } from './roll';
 
 type V3 = THREE.Vector3;
 const V = () => new THREE.Vector3(), a = V();
@@ -37,7 +37,7 @@ abstract class Many implements Layer {
 /** The steads of one world: fetches their makers, puts up the ones within reach, and takes them down again. */
 class Steads extends Many {
   private makers = new Map<SteadKind, SteadMaker | null>(); private up = new Map<string, { s: Stead; p: Place }>(); private wait = 0; private high = 1e9; private gone = false; private c: Ctx;
-  constructor(private body: PlanetBody, c: Ctx) { super(); this.c = c; }
+  constructor(private body: PlanetBody, c: Ctx) { super(); this.c = c; upOn.set(body, this.up); }
   protected *all() { for (const u of this.up.values()) yield u.p; }
   private get R() { return this.body.def.radius; }
   private near(s: Stead, p: V3) { return s.dir.distanceTo(a.copy(p).normalize()) * this.R; }

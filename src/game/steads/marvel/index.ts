@@ -1,0 +1,13 @@
+import type { PlanetBody } from '../../../render/planet';
+import { marvelAt, type Marvel } from '../../../universe/marvels';
+import type { Ctx, Place, Stead, SteadMaker } from '../kit';
+import { Carousel, Isles } from './aloft';
+import { Pipes, Terraces } from './heat';
+import { Tree } from './tree';
+import { Arch, Upfall } from './water';
+
+type Make = new (s: Stead, b: PlanetBody, c: Ctx) => Place;
+const OF: Partial<Record<Marvel, Make>> = { tree: Tree, upfall: Upfall, arch: Arch, isles: Isles, carousel: Carousel, terraces: Terraces, pipes: Pipes };
+/** One of the great sights of a world. Which, is universe/marvels.ts; what they have in common is place.ts. */
+const make: SteadMaker = (s, b, c) => new (OF[marvelAt(b.def, s.nth)] ?? Tree)(s, b, c);
+export default make;

@@ -2,7 +2,7 @@
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base);
-  const ids = args?.length ? args : await page.evaluate(async () => (await import('/src/universe/wilds.ts')).WILD.map((d) => d.id).filter((i) => i !== 'eater'));
+  await page.evaluate(() => G.wild.done('eater', 'called')); const ids = args?.length ? args : await page.evaluate(async () => (await import('/src/universe/wilds.ts')).WILD.map((d) => d.id));
   for (const id of ids) {
     const r = await go(id, async (id) => { const t = performance.now(), a = await wild(id); return a.name ? { ...a, secs: F((performance.now() - t) / 1e3, 1) } : a; }, id);
     ok(`${id} is there`, r?.name && r.mode === 'ship'); await look(`all-${id}-1`);

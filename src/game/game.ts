@@ -2930,7 +2930,7 @@ export class Game {
     if (this.mode !== 'title' && this.mode !== 'warp') this.strange.update(dt, { ship: f.pos, walker: this.walker, free: this.mode === 'foot' && !this.talk.isOpen, time: this.time });
     if (this.mode !== 'title' && this.mode !== 'warp' && this.mode !== 'dead') { this.tick = dt; this.wild.update(dt, !!this.strange.inside); }
     if (this.summoned) this.stepSummons();
-    this.stepOdd(dt); this.nowhere.update(dt);
+    if (!this.wild.in) this.stepOdd(dt); this.nowhere.update(dt);
     if (this.nowhere.open && this.mode === 'ship' && !this.talk.isOpen && i.pressed('KeyH')) { i.eat('KeyH'); this.nowhere.answer(); }
     // Held by one of their own powers: nothing else moves them.
     if (this.gifts.update(dt)) { if (this.mode === 'foot' && (!this.strange.inside || this.stay)) { f.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false }); this.cabin.follow(f); } }

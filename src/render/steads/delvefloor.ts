@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, type Rgb } from '../../core/math';
-import { ALL, facing, type Floor, type Lamp, type Prop, type Rm, type Slab } from '../../universe/delveplan';
+import { ALL, facing, type Floor, type Lamp, type Prop, type Rm, type Slab, type Trap } from '../../universe/delveplan';
 import { LAMPS, type LitUniforms } from '../lit';
 import { RoomDeck, type RoomHit } from '../roomdeck';
 import { Rays } from '../ruinfx';
@@ -21,7 +21,7 @@ export class FloorKit {
   readonly root = new THREE.Group(); readonly look: Look; readonly u: DelveUniforms; readonly own: LitUniforms; readonly mat: THREE.MeshStandardMaterial; readonly lamps: (Lamp & { rgb: Rgb })[];
   /** Fit to be seen; and as good as it gets. */ ready = false; fine = false; private bake: Bake; private quick: Bake; private patches: Patch[] = []; private rooms: THREE.Mesh[] = [];
   readonly lids: Piece[] = []; readonly doors: Piece[] = []; readonly lifts: Piece[] = []; readonly shelves: Piece[] = []; readonly wheels: Piece[] = []; readonly gates: Piece[] = []; readonly water: THREE.Mesh[] = []; readonly tops = new Map<number, Piece>(); readonly hangs: Piece[] = [];
-  private job: Generator<void, void>;
+  readonly traps: Piece[][] = []; private job: Generator<void, void>;
   constructor(world: World, readonly plan: Floor) {
     const deep = plan.n / plan.delve.floors; this.look = lookFor(plan.delve.sort, deep); this.u = delveUniforms(world.tex.detail); this.own = ownLamps(world.self); this.mat = delveMaterial(this.own, this.u); const h = this.look.haze; this.u.uHaze.value.set(h[0], h[1], h[2], h[3]);
     this.lamps = plan.lamps.map((l) => ({ ...l, rgb: (l.c[0] === -1 ? this.look.lamp : l.c) as Rgb })); this.bake = new Bake(this.lamps, plan.stone, this.look.dark); this.quick = new Bake(this.lamps, null, this.look.dark); this.job = this.build();
@@ -62,6 +62,8 @@ export class FloorKit {
       else if (t.k === 'body') this.piece(t.x, t.y, t.z, t.r, t.room, (W) => this.sitter(W));
       yield;
     }
+    // What lies in wait. Each shows plainly what it is going to do.
+    F.traps.forEach((t, i) => { const c = Math.cos(t.r), q = Math.sin(t.r), list: Piece[] = [], at = (v: number, y: number, draw: (W: Work) => void) => list.push(this.piece(t.x + q * v, t.y + y, t.z + c * v, t.r, F.ways[t.way]!.a, draw)), n = trapParts(t); for (let j = 0; j < n; j++) { const v = trapAt(t, j); if (t.k === 'press') at(v, t.h, (W) => { W.paint(P.metal, 0.8); W.box(0, 0.7, 0, t.w - 0.04, 0.7, 0.62, 0.05); W.paint([Kind.Hazard, [0.55, 0.34, 0.02]]); W.box(0, 0.1, 0, t.w - 0.02, 0.1, 0.64, 0.02); }); else if (t.k === 'blades') at(v, t.h + 0.1, (W) => { W.paint(P.metal, 0.6); W.rod(0, -1.5, 0, 0.035, 1.5, 7); W.at(0, -t.h + 0.95, 0, () => { W.paint([Kind.Metal, [0.5, 0.48, 0.44]]); W.arch(0, 0.55, 0, 0.42, 0.34, 0.02, Math.PI * 1.12, Math.PI * 1.88, 12); W.paint(P.metal, 0.6); W.box(0, 0.75, 0, 0.3, 0.06, 0.05, 0.02); }); W.rod(0, -t.h + 1.6, 0, 0.035, t.h - 1.6, 7); }); else if (t.k === 'spikes') at(v, -0.75, (W) => { W.paint([Kind.Metal, [0.42, 0.4, 0.36]]); for (let x = -3; x <= 3; x++) for (const z of [-0.35, 0, 0.35]) W.rod((x / 3) * (t.w - 0.25), 0, z, 0.045, 0.74, 6, 0.004); }); else if (t.k === 'jets') at(v, 0, (W) => { for (const e of [-1, 1]) { W.paint(P.metal, 0.7); W.at(e * (t.w - 0.03), 0.9, 0, () => W.turn(0, 0, 0, [[0.2, 0], [0.16, 0.1], [0.09, 0.18], [0.07, 0.18], [0.06, 0.02]], 12), 0, 0, e * Math.PI / 2); W.paint([Kind.Worn, [0.01, 0.008, 0.007]]); W.box(e * (t.w - 0.012), 0.9, 0, 0.01, 0.34, 0.3); } W.paint([Kind.Hazard, [0.55, 0.34, 0.02]]); W.box(0, 0.006, 0, t.w - 0.1, 0.006, 0.34); }); else at(v, 0, (W) => { for (const e of [-1, 1]) { W.paint(P.metal, 0.5); W.box(e * (t.w - 0.05), 1, 0, 0.06, 1, 0.07, 0.02); W.lit([1, 0.1, 0.05], 1.6); for (const y of [0.45, 1.05, 1.65]) W.box(e * (t.w - 0.12), y, 0, 0.012, 0.035, 0.03); } }); } this.traps[i] = list; }); yield;
     for (const R of F.rooms) if (R.shape === 'pool') { const W = new Work(), e = 2.3; W.room = R.id; W.paint(P.water); W.at(R.x, R.y, R.z, () => W.face([-R.hx + e - 0.1, 0, R.hz - e + 0.1], [(R.hx - e) * 2 + 0.2, 0, 0], [0, 0, -(R.hz - e) * 2 - 0.2], 0, 0, 1.6)); const m = this.put(W, R.id, new THREE.Matrix4().makeTranslation(0, -R.y, 0)); m.position.y = R.y; this.water[R.id] = m; this.root.add(m); }
     // The long drops have weather at the bottom of them.
     this.ready = true; yield;
@@ -87,6 +89,10 @@ export class FloorKit {
 /** The way light comes from, in a thing's own axes instead of the room's. */
 function turnBack(d: Float32Array, to: THREE.Matrix4, from = 0, end = d.length / 4) { for (let i = from; i < end; i++) { const o = i * 4, w = Math.hypot(d[o]!, d[o + 1]!, d[o + 2]!); if (w < 1e-5) continue; a.set(d[o]!, d[o + 1]!, d[o + 2]!).transformDirection(to).multiplyScalar(w); d[o] = a.x; d[o + 1] = a.y; d[o + 2] = a.z; } }
 
+/** How many there are of it along the way, and how far along each is. */
+export const trapParts = (t: Trap) => (t.k === 'beams' ? 2 : t.k === 'jets' ? Math.max(2, Math.round(t.len / 2.1)) : Math.max(2, Math.round(t.len / 1.9)));
+export const trapAt = (t: Trap, j: number) => { const n = trapParts(t); return -t.len / 2 + ((j + 0.5) / n) * t.len; };
+
 export interface Spark { x: number; y: number; z: number; r: number; c: Rgb }
 /** Puts the nearest lamps where people can be lit by them, and the sparks where the walls can. */
 class Lights extends THREE.Object3D {
@@ -102,9 +108,9 @@ class Lights extends THREE.Object3D {
 
 /** A floor one can be on. */
 export class DelveDeck extends RoomDeck {
-  readonly door: { pos: THREE.Vector3; face: THREE.Vector3 }; readonly rays: Rays; readonly lights: Lights; /** Which room the feet are in. */ room = 0; readonly F: Floor; private dust = 0;
+  readonly door: { pos: THREE.Vector3; face: THREE.Vector3 }; readonly rays: Rays; readonly lights: Lights; /** Which room the feet are in. */ room = 0; readonly F: Floor; private dust = 0; /** For whoever fights in here: ways about, and things to get behind. */ readonly nodes: { pos: THREE.Vector3; to: number[] }[]; readonly cover: { pos: THREE.Vector3; away: THREE.Vector3; low: boolean }[]; readonly spawns: never[] = [];
   constructor(world: World, readonly kit: FloorKit, id: string, name: string, at: { x: number; y: number; z: number; r: number }) {
-    super(world, { id, name, seed: kit.plan.delve.seed + kit.plan.n }, 90); this.F = kit.plan; this.door = { pos: V(at.x, at.y, at.z), face: V(Math.sin(at.r), 0, Math.cos(at.r)) }; const d = kit.look.dark; this.glow.setRGB(d[0] * 1.5, d[1] * 1.5, d[2] * 1.5);
+    super(world, { id, name, seed: kit.plan.delve.seed + kit.plan.n }, 90); this.F = kit.plan; this.nodes = kit.plan.nodes.map((q) => ({ pos: V(...q.pos), to: [...q.to] })); this.cover = kit.plan.cover.map((q) => ({ pos: V(q.x, q.y, q.z), away: V(q.ax, 0, q.az), low: q.low })); this.door = { pos: V(at.x, at.y, at.z), face: V(Math.sin(at.r), 0, Math.cos(at.r)) }; const d = kit.look.dark; this.glow.setRGB(d[0] * 1.5, d[1] * 1.5, d[2] * 1.5);
     this.rays = new Rays(world); this.rays.floor = (x, y, z) => this.F.stone.floor(x, y, z); this.lights = new Lights(world, kit); this.group.add(kit.root, this.lights); this.fx.add(this.rays.mesh); kit.show(0);
   }
   get ready() { return true; }

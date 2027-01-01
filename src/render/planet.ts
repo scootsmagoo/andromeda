@@ -80,7 +80,7 @@ export class PlanetBody {
       this.gmat = giantMaterial(def);
       this.group.add(this.ball = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
     } else {
-      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0, brook: this.spec.lush && (def.type === 'terran' || def.type === 'ocean' || def.type === 'toxic') ? 1 : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
+      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 0.3 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0, brook: this.spec.lush && (def.type === 'terran' || def.type === 'ocean' || def.type === 'toxic') ? 1 : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
       this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
       this.scatterLevel = Math.max(1, Math.round(Math.log2((def.radius * Math.PI * 0.5) / 230)));
       this.grassLevel = this.scatterLevel + 2;
@@ -366,7 +366,7 @@ export class PlanetBody {
       n.scatter ??= place('scatter');
       if (n.scatter.group) this.flora.lod(n.scatter.group, edge);
     }
-    if (n.level === this.scatterLevel + 1 && lush && this.def.atmosphere) {
+    if (n.level === this.scatterLevel + 1 && lush && (this.def.atmosphere || this.def.type === 'barren' || this.def.type === 'molten')) {
       // As far off as they are drawn at all: flora.ts has them shrink to nothing by then.
       const far = this.spec.grass * 2.3; if (edge < far) n.shrubs ??= place('shrubs'); else if (n.shrubs && edge > far * 1.35) { this.dropScatter(n.shrubs); n.shrubs = null; }
       if (n.shrubs?.group) { n.shrubs.group.visible = edge < far; this.flora.lod(n.shrubs.group, edge); }

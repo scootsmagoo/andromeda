@@ -1,0 +1,26 @@
+// What weather leaves behind, and what wind does. Parts: finds (glass, fallen star, jar, barrel, the lights answered), wind (on the ship, on the rover).
+import { play } from './lib/play.mjs';
+import { wild } from './lib/wild.mjs';
+export default async (page, shot, base, args) => {
+  const { go, look, ok, done } = await play(page, shot, base); await wild(page);
+  await page.evaluate(() => { window.wx = () => G.field.layers.flatMap((l) => (l.forecast ? [l] : l.all ? [...l.all()].filter((x) => x.forecast) : []))[0]; window.upto = async (p, d = 1.5) => { const f = level(p.clone().sub(G.walker.pos), G.walker.pos); stand(p.clone().addScaledVector(f, -d - 6), f); await run(0.3); await walk(p, d, 12); face(p); await run(0.2); return prompts(); }; });
+  for (const part of args?.length ? args : ['finds', 'wind']) {
+    if (part === 'finds') {
+      await go('village', () => stead('village', { type: 'terran', back: 60 })); await go('weather is there', async () => { await until(() => wx()?.post?.ready, 30); return !!wx()?.post; });
+      const g = await go('glass', async () => { const w = wx(), p = G.walker.pos.clone().addScaledVector(G.walker.fwd, -30); w.leave('glass', p, 3); await run(4); const l = w.lying.at(-1), s = await upto(l.pos); const n = G.pack.count('stormglass'); await keep('KeyE', 0.8); return { s, got: G.pack.count('stormglass') - n }; }); ok('glass picked up', g?.got === 1);
+      const k = await go('star', async () => { const w = wx(), p = G.walker.pos.clone().addScaledVector(G.walker.fwd, -40); w.leave('stone', p, 14); await run(1); const l = w.lying.at(-1), hot = await upto(l.pos); await run(14); const s = await upto(l.pos), n = G.pack.count('skyiron'); await keep('KeyE', 0.8); return { hot, s, got: G.pack.count('skyiron') - n }; }); ok('star picked up', k?.got === 1); await look('find-star');
+      const b = await go('barrel', async () => { const P = wx().post; P.full = 0.8; P.asked = 99; G.armed.kit.hull = 40; const s = await upto(P.seat.global(P.barrel.x, P.barrel.y, P.barrel.z, new V())); await keep('KeyE', 1.1); return { s, hull: G.armed.kit.hull }; }); ok('drank', b?.hull > 60);
+      const j = await go('jar', async () => { const w = wx(), P = w.post; P.charged = { e: { seed: 4321 } }; P.asked = 99; const s = await upto(P.seat.global(P.foot.x + 0.9, P.foot.y, P.foot.z + 0.4, new V())); await keep('KeyE', 1.4); return { s, cell: G.pack.count('powercell'), charge: G.pack.count('charge'), said: toasts() }; }); ok('took the charge', j?.charge > 0); await look('find-post');
+      const a = await go('lights', async () => { const w = wx(); hour(G.near.body, G.walker.pos, -0.5); w.stage('aurora', 0); await run(20); const log = []; for (let n = 0; n < 4; n++) { w.asking = Math.min(w.asking, 0.5); const t = await until(() => w.calls > 0 && w.callT >= w.calls, 40); const c = w.calls, l0 = w.bag.lights; await run(1); for (let i = 0; i < c; i++) { await tap(n % 2 ? 'KeyG' : 'KeyH'); await run(0.5); } await run(3); log.push([c, t, w.bag.lights - l0]); await run(3); } return { log, lumen: G.pack.count('lumen'), said: toasts() }; }); ok('the lights answer', a?.log.every((q) => q[2] === 1)); await look('find-lights');
+    }
+    if (part === 'eclipse') {
+      await go('there', () => wild({ type: 'terran', sun: 0.6 })); const r = await go('eclipse', async () => { await until(() => wx(), 20); const w = wx(), f = w.forecast; if (!f.eclipses) return 'this world has none'; const E = f.shadows(w.now, w.now + f.eclipses * 2)[0], up = G.walker.pos.clone().normalize(); let best = null; for (let t = E.from; t < E.to; t += 4) { const k = f.cast(E, { x: up.x, y: up.y, z: up.z }, t); if (!best || k.k > best[1]) best = [t, k.k]; } return { every: f.eclipses, best }; }); void r;
+    }
+    if (part === 'wind') {
+      await go('there', () => wild({ type: 'desert', sun: 0.6 }));
+      const r = await go('rover', async () => { await until(() => wx(), 20); await tap('KeyL'); await until(() => G.rover && G.rover.sim, 20); await run(6); let n = 0; while (!G.field.c.riding && n++ < 10) { const p = G.rover?.sim?.pos ?? G.rover?.pos; if (p) { await upto(p.clone(), 3); } await tap('KeyE'); await run(1.5); } const R = G.field.c.riding; if (!R?.sim) return { no: 'not driving', p: prompts() }; const drift = async () => { const w = wx(), a = R.sim.pos.clone(), v = R.sim.vel.clone(); await keep('KeyW', 7); return { side: F(R.sim.pos.clone().sub(a).dot(w.to)), fwd: F(R.sim.pos.distanceTo(a)), wind: F(w.air.wind), v: F(R.sim.vel.length()), was: F(v.length()) }; }; const calm = await drift(); await run(2); wx().stage('gale', 0); await run(6); const gale = await drift(); return { calm, gale }; }); void r; await look('wind-rover');
+      await go('ship', async () => { await tap('KeyE'); await run(1); G.board?.(); await run(1); await keep('Space', 4); await run(2); const f = G.flight, b = G.near.body, L = () => b.toLocal(f.pos, new V()); wx().clearStage(); await run(3); f.vel.set(0, 0, 0); f.throttle = 0; const a = L(); await run(5); const c = L(); wx().stage('gale', 0); await run(6); const d = L(); await run(5); const e = L(); return { mode: f.mode, calm: F(c.distanceTo(a)), gale: F(e.distanceTo(d)), wind: F(wx().air.wind) }; }); await look('wind-ship');
+    }
+  }
+  done();
+};

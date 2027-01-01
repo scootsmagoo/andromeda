@@ -51,7 +51,7 @@ export class Skyline {
       vec3 up = normalize((modelViewMatrix * vec4(uUp, 0.0)).xyz); float hand = dot(S, cross(d, up)) < 0.0 ? -1.0 : 1.0;
       vQ = vec4(s * ${CELLS}.0, position.x, hand, aC.x); vP = p;
       // How strong it is, how much one sees of its lamps from ahead, and how broad a pixel is beside it.
-      vW = vec3(smoothstep(uCars * 0.55, uCars * 1.05, r) * (1.0 - smoothstep(uFar * 0.72, uFar, r)) * exp(-r / 24000.0) * sqrt(8.0 / w) * aC.y, dot(d, p / max(r, 1.0)), 0.0);
+      vW = vec3((aC.y > 1.5 ? smoothstep(60.0, 500.0, r) : smoothstep(uCars * 0.55, uCars * 1.05, r)) * (1.0 - smoothstep(uFar * 0.72, uFar, r)) * exp(-r / 24000.0) * sqrt(8.0 / w) * aC.y, dot(d, p / max(r, 1.0)), 0.0);
       vec4 v = vec4(p + S * position.x * w, 1.0); gl_Position = projectionMatrix * v;`),
     FRAG(`varying vec4 vQ; varying vec3 vW, vP; uniform vec3 uTint; float h(float n) { return fract(sin(mod(n, 2048.0) * 12.9898) * 43758.5453); }`, `
       if (vW.x < 0.002) discard; float way = (vQ.y > 0.0 ? 1.0 : -1.0) * vQ.z, x = vQ.x + vQ.w - way * uTime * 1.15, id = floor(x), f = x - id, w = max(fwidth(vQ.x), 1e-4), n = h(id + way * 311.0);

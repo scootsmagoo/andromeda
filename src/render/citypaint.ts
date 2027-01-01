@@ -348,7 +348,7 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
     uint b4 = chash(cFace + 72, id.x >> 2, id.y >> 2, 5), b16 = chash(cFace + 73, id.x >> 4, id.y >> 4, 6);
     float n4 = 1.0 - smoothstep(250.0, 800.0, fp), n16 = 1.0 - smoothstep(1000.0, 3200.0, fp), up4 = cbyte(b4, 0), up16 = cbyte(b16, 0);
     col *= mix(1.0, mix(1.0, 0.5 + up4, n4) * mix(1.0, 0.62 + 0.76 * up16, n16) * 1.3, far_);
-    col += vec3(0.62, 0.5, 0.33) * far_ * (2.2 * n4 * smoothstep(0.93, 1.0, up4) * (1.0 - 0.5 * n4 * cbyte(b4, 8)) + 1.1 * n16 * smoothstep(0.9, 1.0, up16) + 0.5 * hub) * (0.35 + 0.65 * m);
+    col += vec3(0.62, 0.5, 0.33) * far_ * (1.0 * n4 * smoothstep(0.93, 1.0, up4) * (1.0 - 0.5 * n4 * cbyte(b4, 8)) + 0.55 * n16 * smoothstep(0.9, 1.0, up16) + 0.5 * hub) * (0.35 + 0.65 * m);
     col = mix(col, vec3(0.62, 0.53, 0.38), (0.6 * lines + 0.75 * mile) * far_);
   }
   if (orbit > 0.0 && !ruled) {
@@ -412,7 +412,7 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
     // Broken up so that no ring closes and no road is evenly lit.
     float arc = smoothstep(0.35, 0.7, clattice(vDirP * (uPR / 30000.0) + 90.0, 79));
     vec3 w = (0.1 + M2) * web * 0.75 + gold * ((veins * 0.55 + rings * 0.35 * vo.z) * (0.12 + 0.9 * M2) * (0.4 + arc) + trunk * (0.3 + 0.7 * arc) + halo * 0.5 * arc) + pale * core * 0.7 * (0.3 + M2);
-    w += pale * 1.2 * exp(-length(vDirP - uKnot.xyz) * uPR / 14000.0); web = mix(web, w, orbit);
+    w += pale * 1.2 * mix(0.2, 1.0, smoothstep(20000.0, 120000.0, alt)) * exp(-length(vDirP - uKnot.xyz) * uPR / 14000.0); web = mix(web, w, orbit);
   }
   // Along the ground one sees walls and not the street between them.
   if (world) { float flat_ = clamp(alt / max(vd, 1.0), 0.0, 1.0); web *= mix(mix(0.16, 0.7, smoothstep(0.05, 0.6, flat_)), 1.0, smoothstep(6000.0, 50000.0, alt)); }

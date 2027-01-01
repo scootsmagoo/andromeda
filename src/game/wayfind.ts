@@ -57,6 +57,7 @@ export class Wayfinder {
   private tried = -9;
   private pad = { at: V().setScalar(1e12), pos: null as THREE.Vector3 | null, t: -99 };
   private clock = 0;
+  /** What the last drawing showed. */ private pic = { span: 0, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, at: new THREE.Vector3(), t: -9 };
   /** Milliseconds the last drawing took, for tests. */
   cost = 0;
 
@@ -101,7 +102,9 @@ export class Wayfinder {
     const t0 = performance.now();
     this.trim();
     this.moving();
-    this.mini.draw(q);
+    // Nobody moving and nothing turning: five times a second will do for whatever else may have changed on it.
+    const P = this.pic, v = q.view, still = !q.dotCount && !q.police.n && !q.hunt.r && Math.abs(q.span - P.span) < q.span * 0.002 && Math.abs(v.x - P.x) + Math.abs(v.y - P.y) + Math.abs(v.z - P.z) + Math.abs(q.face.x - P.fx) + Math.abs(q.face.y - P.fy) + Math.abs(q.face.z - P.fz) < 0.002 && P.at.distanceToSquared(me) < 0.01;
+    if (!still || this.clock - P.t > 0.2) { P.span = q.span; P.x = v.x; P.y = v.y; P.z = v.z; P.fx = q.face.x; P.fy = q.face.y; P.fz = q.face.z; P.at.copy(me); P.t = this.clock; this.mini.draw(q); }
     this.atlas?.work(1.5);
     this.cost = performance.now() - t0;
   }

@@ -124,7 +124,8 @@ export abstract class OpenPlace implements Place {
   protected rooms: { p: Prop; from: number; to: number; y: number }[] = [];
   /** Lamplight onto everything, once it is all there. What is indoors keeps the night out. */
   protected finish(k: Kit, base = 0.012) {
-    this.later(() => lampLight(k, this.lamps, base));
+    // Every corner hears from every lamp: so many pairs at a time.
+    this.later(() => { let at = 0; const some = () => { const to = Math.min(k.nv, at + Math.max(600, Math.floor(300_000 / (1 + this.lamps.length)))); lampLight(k, this.lamps, base, at, to); at = to; if (at < k.nv) this.soon(some); }; some(); });
     let torn = new Float32Array(0);
     this.later(() => {
       torn = new Float32Array(k.nv * 4); for (let i = 3; i < torn.length; i += 4) torn[i] = 1;

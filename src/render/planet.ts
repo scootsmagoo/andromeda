@@ -159,21 +159,22 @@ export class PlanetBody {
   /** Ground somebody has built on, planet axes: nothing grows inside these. */
   private plots: { pos: THREE.Vector3; r: number }[] = [];
   set cleared(list: { pos: THREE.Vector3; r: number }[]) {
-    this.plots = list;
-    // Whatever is already standing there comes down.
-    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group);
+    const had = new Set(this.plots), more = list.filter((p) => !had.has(p)); this.plots = list; if (!more.length) return;
+    // Whatever is already standing there comes down. Where it was clear before, it is clear already.
+    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group, more);
   }
   get cleared() { return this.plots; }
-  private weed(g: THREE.Group) {
-    if (!this.plots.length) return;
-    const near = this.plots.filter((p) => p.pos.distanceTo(g.position) < 3000);
+  private weed(g: THREE.Group, plots = this.plots) {
+    if (!plots.length) return;
+    // Along the ground, since the middle of a tile is at no particular height.
+    const R = this.def.radius, up = tmpA.copy(g.position).normalize(), wide = ((g.userData.wide as number | undefined) ?? 2000) * 1.05 + 20, near = plots.filter((p) => { const l = p.pos.length(), x = p.pos.x / l - up.x, y = p.pos.y / l - up.y, z = p.pos.z / l - up.z, d = wide + p.r; return (x * x + y * y + z * z) * R * R < d * d; });
     if (!near.length) return;
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
       let hit = false;
       for (let i = 0; i < a.length; i += 16) for (const p of near) {
         const dx = a[i + 12]! + x0 - p.pos.x, dy = a[i + 13]! + y0 - p.pos.y, dz = a[i + 14]! + z0 - p.pos.z;
-        if (dx * dx + dy * dy + dz * dz > p.r * p.r) continue;
+        if (dx * dx + dy * dy + dz * dz > p.r * p.r || (!a[i] && !a[i + 1] && !a[i + 2] && !a[i + 5])) continue;
         // Shrunk to nothing where it stands: cheaper than closing the ranks.
         for (let q = 0; q < 12; q++) a[i + q] = 0;
         hit = true;
@@ -208,8 +209,12 @@ export class PlanetBody {
     return this.terrain.height(l.x, l.y, l.z);
   }
   heightAt(localDir: THREE.Vector3): number {
-    return this.terrain ? this.terrain.height(localDir.x, localDir.y, localDir.z) : 0;
+    if (!this.terrain) return 0;
+    // A dozen parties ask after the very same spot in one frame, mostly the one underfoot, and each answer is some forty octaves of noise.
+    const m = this.asked, x = localDir.x, y = localDir.y, z = localDir.z; for (let i = 0; i < 32; i += 4) if (m[i] === x && m[i + 1] === y && m[i + 2] === z) return m[i + 3]!;
+    const o = this.turn, h = this.terrain.height(x, y, z); m[o] = x; m[o + 1] = y; m[o + 2] = z; m[o + 3] = h; this.turn = (o + 4) & 31; return h;
   }
+  private asked = new Float64Array(32).fill(9); private turn = 0;
 
   /** Wounds to show, newest first; only the first few fit. Cheap to set every frame while one is burning. */
   get scars() { return this.wounds; }
@@ -275,15 +280,18 @@ export class PlanetBody {
     if (!visible) return;
     if (detail && !this.flora && alt < 20_000) this.flora = new FloraKit(this.def, this.lit, this.tex, this.spec.lush);
     if (this.flora) { this.flora.update(time); if (detail) this.tread(local, viewRot); }
-    this.chunks = 0;
+    // Somebody on foot is in the same place as last frame as far as tiles a hundred metres wide can tell, and there are some hundreds of them to ask.
+    if (detail && this.sat-- > 0 && local.distanceToSquared(this.seen) < 1) return;
+    this.sat = 3; this.seen.copy(local); this.chunks = 0;
     const horizonR = this.def.radius - (this.def.ocean ? 0 : 1500);
     const horizon = Math.sqrt(Math.max(0, dist * dist - horizonR * horizonR));
     for (const n of this.roots) this.visit(n, local, horizon, pool, detail);
   }
 
+  private sat = 0; private seen = new THREE.Vector3();
   private visit(n: Node, cam: THREE.Vector3, horizon: number, pool: BuildPool, detail: boolean) {
     const R = this.def.radius;
-    n.dist = tmpA.copy(n.dir).multiplyScalar(R + n.h).distanceTo(cam);
+    const r = R + n.h, dx = n.dir.x * r - cam.x, dy = n.dir.y * r - cam.y, dz = n.dir.z * r - cam.z; n.dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const edge = Math.max(n.dist - n.size * 0.6, 0);
     const K = this.spec.splitK * (n.kids ? 0.9 : 1);
     const wantSplit = n.level < (detail ? this.maxLevel : 3) && edge * K < n.size * 0.62;
@@ -355,7 +363,7 @@ export class PlanetBody {
       s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y, lush }, 0.4 + edge / 400, (r) => {
         s.job = null;
         s.group = this.flora!.instantiate(r as ScatterResult, n.size);
-        s.group.userData.scatter = true;
+        s.group.userData.scatter = true; s.group.userData.wide = n.size;
         this.weed(s.group);
         this.group.add(s.group);
       });

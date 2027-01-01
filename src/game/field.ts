@@ -209,7 +209,7 @@ export class Field {
     if (this.inside) { this.inside.dispose(); this.inside = null; this.from = null; }
     for (const p of this.places.values()) p.dispose();
     for (const l of this.layers) l.dispose();
-    this.places.clear(); this.layers = []; this.near = [];
+    this.places.clear(); this.stamp++; this.layers = []; this.near = [];
     this.body = this.sites = this.act = null;
   }
   enter(room: Room, site: Site) {
@@ -248,10 +248,10 @@ export class Field {
       const dir = V().copy(c.near).normalize(), high = c.near.length() - b.def.radius - Math.max(0, b.heightAt(dir));
       this.near = high < 30e3 ? this.sites.around(dir, NOTICE + Math.min(9000, Math.max(0, high) * 1.5)) : [];
       const R = b.def.radius;
-      for (const s of this.near) if (!this.places.has(s.id) && high < 900 && s.dir.distanceTo(dir) * R < BUILD + s.radius) { const p = PLACES[s.kind]!(s, b, c); this.places.set(s.id, p); this.strew(p, b); break; }
-      for (const [id, p] of this.places) if (high > 1500 || p.site.dir.distanceTo(dir) * R > DROP + p.site.radius) { this.c.touch.loose.clear(p); p.dispose(); this.places.delete(id); }
+      for (const s of this.near) if (!this.places.has(s.id) && high < 900 && s.dir.distanceTo(dir) * R < BUILD + s.radius) { const p = PLACES[s.kind]!(s, b, c); this.places.set(s.id, p); this.stamp++; this.strew(p, b); break; }
+      for (const [id, p] of this.places) if (high > 1500 || p.site.dir.distanceTo(dir) * R > DROP + p.site.radius) { this.c.touch.loose.clear(p); p.dispose(); this.places.delete(id); this.stamp++; }
     }
-    for (const l of this.all()) l.update(dt, c);
+    for (const l of this.all()) { if (this.body !== b) return; l.update(dt, c); }
     this.reach(dt);
   }
   /** Where people have been there are things nobody carried away again, round the edge of it, to pick up and throw. */
@@ -260,7 +260,10 @@ export class Field {
     if (s.kind !== 'camp' && s.kind !== 'outpost' && s.kind !== 'wreck') return;
     litter(this.c.touch.loose, p, s.seed, 6 + s.tier, () => { const a = rng.range(0, 6.28), r = s.radius * rng.range(0.92, 1.15), d = V().copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize(); return d.multiplyScalar(R + b.heightAt(d) + 0.05); }, ['crate', 'barrel', 'keg', 'tin', 'rock', 'barrel']);
   }
-  private *all(): Iterable<Layer> { yield* this.places.values(); yield* this.layers; }
+  private mine: Layer[] = []; private of: { layers: Layer[]; n: number } = { layers: [], n: -1 };
+  /** Everything there is, the places first. Asked for hundreds of times a frame, so put together only when something has come or gone. */
+  private all(): readonly Layer[] { return this.of.layers === this.layers && this.of.n === this.stamp ? this.mine : (this.of = { layers: this.layers, n: this.stamp }, this.mine = [...this.places.values(), ...this.layers]); }
+  private stamp = 0;
 
   /** Finds what E is about, and does it. */
   private reach(dt: number) {
@@ -303,7 +306,7 @@ export class Field {
   collide(p: V3, r: number) { for (const l of this.all()) l.collide?.(p, r); }
   prompts(): [string, string][] { return this.inside ? [] : this.layers.flatMap((l) => l.prompts?.() ?? []); }
   goal() { for (const l of this.layers) { const g = l.goal?.(); if (g) return g; } return null; }
-  floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) f = Math.max(f, l.floor(p)); return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
+  floor(p: V3) { let f = -Infinity; for (const l of this.all()) if (l.floor) { const h = l.floor(p); if (h > f) f = h; } return Math.max(f, this.c.touch.loose.floor(p) - (this.body?.def.radius ?? 0)); }
   ceiling(p: V3) { let f = Infinity; for (const l of this.all()) if (l.ceiling) f = Math.min(f, l.ceiling(p)); return f; }
   blocked(p: V3) { for (const l of this.all()) if (l.blocked?.(p)) return true; return false; }
   /** How far a straight line goes before a stone or a tree stops it. */ cast(from: V3, dir: V3, max: number) { return this.body && !this.inside ? standing(this.body).cast(from, dir, max) : max; }
@@ -373,7 +376,7 @@ export class Field {
 /** What a site's mark is called. The world is part of it, since two worlds can have the same square. */
 export const spotKey = (body: number, id: string) => `f${body}:${id}`;
 /** Whether a mark is one of these. */
-export const isSpot = (m: { key: string }) => /^f\d+:/.test(m.key);
+export const isSpot = (m: { key: string }) => { const c = m.key.charCodeAt(1); return m.key.charCodeAt(0) === 102 && c > 47 && c < 58; };
 /** Level ground a little way off, for a ship to come down on. */
 export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'>, b: PlanetBody): CitySite {
   const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);

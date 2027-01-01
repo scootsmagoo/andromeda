@@ -67,6 +67,7 @@ class Tangle implements Wonder {
     if (this.stage !== 'calm' && this.stage !== 'end') { if (this.stage === 'cut') this.rescue(dt); this.wake(); if (this.stage === 'arms') this.hunted(); }
     if (this.stage === 'calm') this.quiet(dt);
     this.tempers(dt); this.perch(dt, c.time); for (const m of this.minds) this.think(m, dt); this.towing(dt); this.thrown(); if (this.grip && (this.grip.m.doing !== 'grip' || this.soothe > 0.6)) { const m = this.grip.m, was = m.doing; this.letGo(false); if (was !== 'grip') m.doing = was; } if (this.film) this.roll(dt); if (this.stolen) this.steal(dt); if (n.baby) this.infant(dt); if (this.race) this.racing(dt);
+    n.strands.u.uClear!.value = this.film ? (this.film.kind === 'force' ? 3100 : this.film.kind === 'wake' ? 1500 : 1900) : 0;
     const W = n.gloom.uWave.value; if (W.y > 0) { W.x += dt * 3600; W.y = W.x > 30e3 ? 0 : W.y * Math.exp(-0.06 * dt); }
     this.noises(dt); n.update(dt, c.time); this.marks(); this.spat = Math.max(0, this.spat - dt);
   }
@@ -76,8 +77,8 @@ class Tangle implements Wonder {
   private near(p: V3) { return 1 / (1 + p.distanceTo(this.ship) / 1800); }
   private get fighting() { return (this.stage === 'arms' || this.stage === 'head' || this.stage === 'beak') && this.soothe < 0.5 && this.spat <= 0; }
   private noises(dt: number) {
-    if (this.far > 34e3) return; const k = smoothstep(34e3, 9e3, this.far), angry = this.fighting ? this.anger : 0;
-    if ((this.beat -= dt) < 0 && this.n.eggOn) { this.beat = lerp(2.7, 1.1, angry); this.voice.beat(k, smoothstep(9e3, 2500, this.far) * (0.4 + this.given * 0.3)); this.n.beast.u.uBeat.value = 1; this.n.egg.u.uKick.value = Math.max(this.n.egg.u.uKick.value, 0.3); }
+    if (this.far > 34e3) { if (this.far < 2e5 && this.stage !== 'calm' && (this.beat -= dt) < 0) { this.beat = 2.7; this.n.throb(1); this.voice.beat(0.35, 0); } return; } const k = smoothstep(34e3, 9e3, this.far), angry = this.fighting ? this.anger : 0;
+    if ((this.beat -= dt) < 0 && this.n.eggOn) { this.beat = lerp(2.7, 1.1, angry); this.n.throb(lerp(0.9, 1.3, angry) * (this.stage === 'calm' ? 0.4 : 1)); this.voice.beat(k, smoothstep(9e3, 2500, this.far) * (0.4 + this.given * 0.3)); this.n.beast.u.uBeat.value = 1; this.n.egg.u.uKick.value = Math.max(this.n.egg.u.uKick.value, 0.3); }
     this.n.beast.u.uBeat.value *= Math.exp(-3 * dt); if ((this.groan -= dt) < 0) { this.groan = 5 + 8 * Math.random(); if (this.stage !== 'calm' && this.far < 21e3) this.voice.creak(0.5 + 0.5 * Math.random()); }
   }
   /** Colours, lids, eyes: how it feels, and what it is looking at. */
@@ -154,7 +155,7 @@ class Tangle implements Wonder {
   /** Which arms may go for the player now. */
   private pick() {
     if (!this.fighting || this.lull > 0 || this.blowing || this.grip || this.film || this.dazzle > 0 || this.hidden > 0.4 || this.stolen || !this.c.flying) return; const crown = this.stage !== 'arms'; if (crown && (this.awake < 1 || this.ship.distanceTo(this.n.at) > 8200)) return;
-    let best: Mind | null = null, score = Infinity; for (let i = crown ? 0 : CROWN; i < (crown ? CROWN : CROWN + ROVERS); i++) { const m = this.minds[i]!; if (m.doing !== 'rest' || m.rest > 0) continue; const l = m.arm.root.distanceTo(this.ship); if (l > m.arm.L * 0.93) continue; const s = l * 0.3 + Math.random() * 2600; if (s < score) { score = s; best = m; } }
+    let best: Mind | null = null, score = Infinity; for (let i = crown ? 0 : CROWN; i < (crown ? CROWN : CROWN + ROVERS); i++) { const m = this.minds[i]!; if (m.doing !== 'rest' || m.rest > 0) continue; const l = m.arm.root.distanceTo(this.ship); if (l > m.arm.L * 0.93) continue; const s = l * 0.3 + Math.random() * 2600 + 5200 * smoothstep(0.55, -0.2, a.copy(m.arm.tip).sub(this.ship).normalize().dot(b.set(0, 0, -1).applyQuaternion(this.c.flight.quat))); if (s < score) { score = s; best = m; } }
     if (!best) return; const r = Math.random(), m = best; this.blowing = m; m.t = 0; m.hit = false; m.doing = 'wind'; m.blow = r < 0.34 ? 'sweep' : r < 0.58 ? 'slam' : r < 0.82 ? 'throw' : 'grab';
     m.side.crossVectors(a.copy(this.ship).sub(m.arm.root).normalize(), Math.random() < 0.5 ? UP : b.set(0.6, 0, 0.8)); if (m.side.lengthSq() < 0.01) m.side.set(1, 0, 0); m.side.normalize(); if (Math.random() < 0.5) m.side.negate();
     if (m.blow === 'throw') { m.prey = null; let near = Infinity; for (const w of this.n.plan.wrecks) { if (w.loose || w.gone || w.kind === 'capital' || w.kind === 'broken' || w.kind === 'wheel' || w.kind === 'hulk' || w.kind === 'ribs' || w.lit > 0.88 || SIZE[w.kind][0] * w.s > 480) continue; const l = w.pos.distanceTo(m.arm.root), s = l + 0.4 * w.pos.distanceTo(this.ship); if (l < m.arm.L * 0.8 && s < near && w.pos.distanceTo(this.ship) > 700) { near = s; m.prey = w; } } if (m.prey && !this.flung) m.doing = 'reach'; else m.blow = 'sweep'; }
@@ -264,8 +265,8 @@ class Tangle implements Wonder {
 
   private marks() {
     const L = this.list, n = this.n, at = this.c.at; L.length = 0; this.ghosts.clear(); if (this.grip) this.ghosts.add(this.grip.m.arm); if (this.soothe > 0.5 && this.stage !== 'arms') for (let i = 0; i < CROWN; i++) this.ghosts.add(n.arms[i]!); if (this.lurk >= 0 || this.race) this.ghosts.add(n.arms[CROWN + 3]!); if (this.race) for (let i = 0; i < 3; i++) this.ghosts.add(n.arms[CROWN + i]!); if (this.stage === 'calm' || this.stage === 'end') return;
-    if (this.far > 45e3) return; const look = d.set(0, 0, -1).applyQuaternion(this.c.flight.quat), soothed = this.soothe > 0.5;
-    for (let i = 0; i < this.minds.length; i++) { const m = this.minds[i]!, held = m.doing === 'hold' && this.ask?.knots.some((k) => k.mind === m); if (m.foe.hull <= 0 || m.arm.out < 0.4 || (i < CROWN ? this.awake < 1 || this.film : m.doing === 'gone' || m.doing === 'free' || (m.doing === 'hold' && !held))) continue; this.spot(m, look, held ? JOINTS - 20 : i < CROWN ? 9 : 6); m.foe.hostile = !soothed || !!held; m.foe.radius = held ? 170 : 520; L.push(m.foe); }
+    if (this.far > 45e3) return; const close = !this.ask || this.ask.w.pos.distanceTo(this.ship) < 7000, look = d.set(0, 0, -1).applyQuaternion(this.c.flight.quat), soothed = this.soothe > 0.5;
+    for (let i = 0; i < this.minds.length; i++) { const m = this.minds[i]!, held = m.doing === 'hold' && this.ask?.knots.some((k) => k.mind === m); if (m.foe.hull <= 0 || m.arm.out < 0.4 || (i < CROWN ? this.awake < 1 || this.film : m.doing === 'gone' || m.doing === 'free' || (m.doing === 'hold' && (!held || !close)))) continue; this.spot(m, look, held ? JOINTS - 20 : i < CROWN ? 9 : 6); m.foe.hostile = !soothed || !!held; m.foe.radius = held ? 170 : 520; L.push(m.foe); }
     if (this.awake >= 1 && (this.stage === 'head' || this.stage === 'beak') && !this.film) {
       for (const i of [0, 1] as const) { const f = this.eyes[i]!; if (f.hull <= 0) continue; n.fromHead(a.copy(n.beast.eyes[i]!.at), f.pos).add(at); f.hostile = !soothed; L.push(f); }
       if (this.stage === 'beak') { n.fromHead(a.set(0, 0, 1010), this.beak.pos).add(at); this.beak.hostile = !soothed && this.suck > 0.3; if (this.beak.hull > 0) L.push(this.beak); }

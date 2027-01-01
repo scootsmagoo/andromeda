@@ -16,10 +16,11 @@ export const gloomUniforms = (vol: THREE.Texture) => ({
   /** The ship's own lamps: where, which way, how strong. */ uBeamP: { value: V() }, uBeamD: { value: V(0, 0, 1) }, uBeamK: { value: 0 },
   /** Something going off: where and how far it reaches, and its colour. */ uFlashP: { value: new THREE.Vector4(0, 0, 0, 1) }, uFlashC: { value: new THREE.Color(0, 0, 0) },
   /** Gladness going outward: how far it has got, how strong. */ uWave: { value: new THREE.Vector2(-1, 0) },
+  /** A beat of the heart, as light running in: how far out it is, how strong. */ uThrob: { value: new THREE.Vector2(-1, 0) },
 });
 export type Gloom = ReturnType<typeof gloomUniforms>;
 export const NEST_GLSL = /* glsl */ `
-  uniform highp sampler3D uVol; uniform float uT, uWound, uBeamK; uniform vec3 uCamN, uSunN, uWarm, uDim, uBeamP, uBeamD, uFlashC; uniform vec4 uFlashP; uniform vec2 uWave;
+  uniform highp sampler3D uVol; uniform float uT, uWound, uBeamK; uniform vec3 uCamN, uSunN, uWarm, uDim, uBeamP, uBeamD, uFlashC; uniform vec4 uFlashP; uniform vec2 uWave, uThrob;
   const float NR = 19500.0;
   /** How much sun gets to a place: through so much nest, and more where there are gaps. */
   float nestSun(vec3 p) {
@@ -42,6 +43,7 @@ export function belong<T extends THREE.MeshStandardMaterial>(m: T, g: Gloom, ins
         c = uDim * uWound * smoothstep(25000.0, 15000.0, r) * (0.75 + 0.35 * w.y) + uWarm * (0.42 + 0.58 * dot(w, -p / r)) * smoothstep(300.0, 700.0, r + 200.0) / (1.0 + r * r / 9.0e6);
         vec3 d = p - uBeamP; float l = max(length(d), 1.0); d /= l; c += vec3(1.0, 0.95, 0.86) * uBeamK * smoothstep(0.86, 0.985, dot(d, uBeamD)) * max(-dot(d, w), 0.0) / (1.0 + l * l / 2.6e5) * smoothstep(20.0, 90.0, l);
         d = p - uFlashP.xyz; l = max(length(d), 1.0); c += uFlashC * (0.35 + 0.65 * max(-dot(d / l, w), 0.0)) / (1.0 + l * l / (uFlashP.w * uFlashP.w));
+        { float tg = (r - uThrob.x) / 1800.0; c += vec3(1.0, 0.34, 0.1) * uThrob.y * exp(-tg * tg) * 1.1; }
         float g = (r - uWave.x) / 1300.0; c += glad(r / 9000.0) * uWave.y * exp(-g * g) * 4.0;
         return skyOut(vp, n) + c;
       }
@@ -75,6 +77,7 @@ export const CUTTLE = /* glsl */ `
     // Just before a blow the light runs out to the end of it, and goes white.
     float rush = smoothstep(0.35, 1.0, sin(s / (210.0 * big) - uT * 21.0)); sGlow += mix(vec3(1.0, 0.24, 0.08), vec3(1.0, 0.8, 0.6), lit) * lit * (0.1 + 1.7 * rush) * (0.4 + 0.6 * patchy);
     sGlow += vec3(1.0, 0.75, 0.6) * mood.w * (0.06 + 0.8 * band * (1.0 - spot) * patchy);
+    { float tg = (length(vNP) - uThrob.x) / 1500.0, tk = uThrob.y * exp(-tg * tg); sGlow += mix(vec3(1.0, 0.3, 0.07), vec3(1.0, 0.07, 0.05), mood.x) * tk * uNerveK * (1.0 - 0.8 * mood.y) * (0.12 + 0.5 * band + 1.3 * vein); }
     float gw = (length(vNP) - uWave.x) / 1700.0; sGlow += glad(length(vNP) / 7000.0) * uWave.y * exp(-gw * gw) * 2.4;
     sBase = c * (0.72 + 0.5 * n2.r) * (0.85 + 0.3 * n3); sH = (n1.r * 9.0 + n2.r * 3.4 - spot * 2.4) * big + n3 * 0.5; sRough = 0.34 + 0.22 * n2.g + 0.12 * spot;
   }`;
@@ -84,7 +87,7 @@ export const BUMP = /* glsl */ `{
   vec3 grad = sign(det) * (clamp(hx, -lim, lim) * r1 + clamp(hy, -lim, lim) * r2), nn = abs(det) * normal - grad * 0.85; if (dot(nn, nn) > 1e-12) normal = normalize(nn); }`;
 
 const SPINE = /* glsl */ `
-  uniform highp sampler2D uSpine; uniform float uN, uThin, uBreath; attribute vec2 aI;
+  uniform highp sampler2D uSpine; uniform float uN, uThin, uBreath, uClear; attribute vec2 aI;
   vec3 gP, gNo, gT, gS, gUp; float gR, gAlong; vec4 gMood; float gLit, gFat;
   void spine(float u) {
     int row = int(aI.x) * 3; float f = clamp(u, 0.0, 1.0) * (uN - 1.0), i = min(floor(f), uN - 2.0), t = f - i; int a = int(i), z = int(uN) - 1;
@@ -93,7 +96,7 @@ const SPINE = /* glsl */ `
     vec4 q = (2.0 * t3 - 3.0 * t2 + 1.0) * p1 + (t3 - 2.0 * t2 + t) * m1 + (3.0 * t2 - 2.0 * t3) * p2 + (t3 - t2) * m2;
     vec3 T = (6.0 * t2 - 6.0 * t) * (p1.xyz - p2.xyz) + (3.0 * t2 - 4.0 * t + 1.0) * m1.xyz + (3.0 * t2 - 2.0 * t) * m2.xyz; if (dot(T, T) < 1e-6) T = p2.xyz - p1.xyz + vec3(0.0, 0.0, 1e-3); gT = normalize(T);
     gUp = mix(ua.xyz, ub.xyz, t); gS = cross(gT, gUp); if (dot(gS, gS) < 1e-6) gS = vec3(1.0, 0.0, 0.0); gS = normalize(gS); gUp = cross(gS, gT); gP = q.xyz; gAlong = mix(ua.w, ub.w, t);
-    gR = max(mix(p1.w, p2.w, t), 0.0) * uThin * (1.0 + uBreath * sin(uT * 0.7 + aI.y * 40.0 - gAlong / 1500.0)); gMood = texelFetch(uSpine, ivec2(0, row + 2), 0); { vec4 m = texelFetch(uSpine, ivec2(1, row + 2), 0); gLit = m.x; gFat = max(m.y, 1.0); }
+    gR = max(mix(p1.w, p2.w, t), 0.0) * uThin * (1.0 + uBreath * sin(uT * 0.7 + aI.y * 40.0 - gAlong / 1500.0)); if (uClear > 1.0) gR *= smoothstep(0.55, 1.0, distance(gP, uCamN) / uClear); gMood = texelFetch(uSpine, ivec2(0, row + 2), 0); { vec4 m = texelFetch(uSpine, ivec2(1, row + 2), 0); gLit = m.x; gFat = max(m.y, 1.0); }
   }`;
 const VARY = 'varying vec3 vB; varying vec4 vMood; varying vec4 vS; varying float vFat;';
 const SKIN_FRAG = `${VARY}\n${CUTTLE}`;
@@ -106,7 +109,7 @@ export class Arms {
   constructor(lit: LitUniforms, gloom: Gloom, readonly n: number, readonly nodes: number, rings: number, sides: number, look: SkinLook, cups = 0, seed = 1) {
     this.each = cups;
     this.data = new Float32Array(nodes * n * 3 * 4); this.tex = new THREE.DataTexture(this.data, nodes, n * 3, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true;
-    this.u = { ...gloom, uSpine: { value: this.tex }, uN: { value: nodes }, uThin: { value: 1 }, uBreath: { value: look.breath ?? 0.04 }, uNerve: { value: new THREE.Color(...look.nerve) }, uNerveK: { value: look.nerveK }, uInward: { value: look.inward ?? 1 }, uDull: { value: look.dull ?? 0 }, uGlad: { value: look.glad ?? 1 } };
+    this.u = { ...gloom, uSpine: { value: this.tex }, uN: { value: nodes }, uThin: { value: 1 }, /** Nothing of it is drawn this near the eye, metres: for a clear view. */ uClear: { value: 0 }, uBreath: { value: look.breath ?? 0.04 }, uNerve: { value: new THREE.Color(...look.nerve) }, uNerveK: { value: look.nerveK }, uInward: { value: look.inward ?? 1 }, uDull: { value: look.dull ?? 0 }, uGlad: { value: look.glad ?? 1 } };
     const rng = new Rng(seed), own = new Float32Array(n * 2); for (let i = 0; i < n; i++) own.set([i, rng.next()], i * 2);
     const g = new THREE.InstancedBufferGeometry(), P: number[] = [], I: number[] = []; for (let j = 0; j <= rings; j++) for (let i = 0; i <= sides; i++) P.push((i / sides) * TAU, j / rings, 0);
     for (let j = 0; j < rings; j++) for (let i = 0; i < sides; i++) { const a = j * (sides + 1) + i, b = a + sides + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }

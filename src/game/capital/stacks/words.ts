@@ -1,0 +1,8 @@
+/** What people say in the Stacks when nobody has asked them anything. */
+export const PASSING = [
+  'Coming down! Coming down! I have a wardrobe!', 'Excuse me. Excuse me. Excuse me. That was my neighbour, I do that from habit.', 'Is that your foot? Keep it, then.', 'I was born on floor nine. I have been as high as forty. It is overrated.', 'My cousin lives behind that wall. I know everything she has ever said.',
+  'If you smell burning, it is Tuesday.', 'Fourteen of us last night. We slept in alphabetical order.', 'They say there will be a lift. They have said it beautifully.', 'I had a room of my own once. I did not know what to do with my elbows.', 'You want the bell? Keep going up until there is no more up.',
+  'Mind the line. That is the good sheet.', 'I shout so that I can hear myself think. So does everybody.', 'Somebody was given a place on a settled world last week. Whole family. Just like that. They left the kettle.', 'Funny. Those white towers over the wall. I have never seen anybody carry a chair in.',
+];
+export const PASSING_HIS = ['Stand straighter, there is a warden at the foot of the steps.', 'He said on the screen that we are nine hundred million. I would have said more. I can hear them.', 'If we are good there will be room. He said so. He had a pointer.', 'I do not complain. I breathe out, when it is my turn.'];
+export const PASSING_FREE = ['There was nobody on the stairs this morning. I stood there for a while in case.', 'My brother has a window now. He rang up to describe it.', 'I have two rooms. I keep going into the other one.', 'It is quieter. I hum, to fill in.', 'The Vells left me their hens’ bucket. And their hens.', 'I said excuse me to nobody at all, twice, going up. Lovely.'];

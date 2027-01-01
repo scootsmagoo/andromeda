@@ -239,7 +239,7 @@ class Draft {
     else if (D.sort === 'crypt') { if (R.shape === 'nave') pillars('pillar', 0.6); some('tomb', 2, {}); some('urn', 2, W); some('niche', 4, W); some('statue', 0.5, W); some('candles', 1.2, W); some('bones', 1); }
     else if (D.sort === 'hulk') { some('bunk', 0.9, { ...W, turn: 0 }); some('machine', 0.7); some('crate', 1.3); some('seats', 0.7); some('hatch', 1.2, W); some('growth', 0.8); some('pipe', 1, W); }
     else if (D.sort === 'pumps') { some('pipe', 2, W); if (!wet) { some('machine', 1); some('tank', 0.7); some('crate', 0.7); some('growth', 0.4); } }
-    else if (D.sort === 'works') { if (open && R.role === 'hall') this.belt(R); some('machine', 1.1); some('crate', 1.4); some('tank', 0.4, W); some('pipe', 0.8, W); some('hang', 0.8); }
+    else if (D.sort === 'works') { if (open && R.role === 'hall') this.belt(R); some('machine', 1.1); some('crate', 1.4); some('tank', 0.4, W); some('pipe', 0.8, W); }
     else if (D.sort === 'gaol') { some('bars', 2.4, W); some('bunk', 0.4, W); some('desk', 0.3); some('crate', 0.6); some('seats', 0.4); if (R.hx > 7 && open) pillars('pillar', 0.66); }
     else if (D.sort === 'library') { if (R.shape === 'maze') this.maze(R); else some('shelf', 1.2, {}); some('shelf', 1.6, W); some('desk', 0.9); some('candles', 0.5, W); some('statue', 0.2, W); }
     if (open && (R.role === 'hall' || R.role === 'down')) for (let i = 0; i < 2; i++) this.put(R, D.sort === 'crypt' ? 'tomb' : D.sort === 'library' ? 'desk' : D.sort === 'bank' ? 'counter' : 'crate');
@@ -290,7 +290,7 @@ class Draft {
     for (const R of rooms) this.special(R); for (const R of rooms) { this.furnish(R); this.light(R); }
     for (const R of rooms) this.peopleIt(R);
     if (D.sort === 'pumps') { const R = rng.pick(rooms.filter((r) => !r.pit && r.role !== 'bottom' && r.role !== 'cache')), p = this.free(R, 0.8, { wall: true, go: 60 }); if (!p) return null; this.thing('wheel', p.x, p.y, p.z, p.r, R.id); }
-    if (D.sort === 'crypt') for (const R of rooms) if (R.role !== 'landing' && R.role !== 'cache' && R.role !== 'camp') { const p = this.free(R, 0.5, { wall: true, go: 60 }); if (p) { this.prop('candles', p.x, p.y, p.z, p.r, R.id, { n: 1, s: 1.3 }); this.thing('sconce', p.x, p.y, p.z, p.r, R.id); } }
+    if (D.sort === 'crypt') for (const R of rooms) if (R.role !== 'landing' && R.role !== 'cache' && R.role !== 'camp' && R.role !== 'bottom') { const p = this.free(R, 0.5, { wall: true, go: 60 }); if (p) { this.prop('candles', p.x, p.y, p.z, p.r, R.id, { n: 1, s: 1.3 }); this.thing('sconce', p.x, p.y, p.z, p.r, R.id); } }
     // A few things worth opening on the way.
     for (const R of this.chain.slice(1, -1)) if (!R.pit && rng.chance(0.5)) { const p = this.free(R, 0.7, { wall: true }); if (p) this.thing('chest', p.x, p.y, p.z, p.r, R.id, 0); }
     const nodes = this.net(), top: Spot = { x: L.x + (up.x - L.x) * 0.35, y: L.y, z: L.z + (up.z - L.z) * 0.35, r: 0 }; const first = this.doorsOf(L)[0]!; top.r = Math.atan2(first.x - top.x, first.z - top.z);

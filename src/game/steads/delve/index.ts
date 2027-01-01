@@ -21,7 +21,7 @@ const DOOR = -13;
 /** A door in the ground, somebody who minds the rope, and five to twelve floors. Keeps the floors either side of whoever is down there ready, so that a stair is only a stair. */
 export class DelvePlace extends SteadPlace implements Diver {
   /** For tools/delve.mjs: every mouth there is, on one hill. */ static force: Sort | null = null;
-  readonly mark: Mark; sort: Sort; delve: Delve; private kits = new Map<number, FloorKit>(); private at = 0; private sill: number; private keeper: Soul; private name: string; private met = false; private back = 0; private guests: { s: Soul; name: string; line: string }[] = [];
+  readonly mark: Mark; sort: Sort; delve: Delve; private kits = new Map<number, FloorKit>(); private at = 0; private out: THREE.Vector3 | null = null; private sill: number; private keeper: Soul; private name: string; private met = false; private back = 0; private guests: { s: Soul; name: string; line: string }[] = [];
   constructor(stead: Stead, body: PlanetBody, c: Ctx) {
     super(stead, body, c); this.sort = DelvePlace.force ?? sortOf(body.def.seed, stead.nth); this.delve = delveOf(stead.seed, stead.tier, this.sort); this.mark = markOf(c, stead, body); this.most = 9;
     const r = this.rng, g = this.ground, sill = (this.sill = Math.max(g(0, DOOR), g(-2, DOOR + 1), g(2, DOOR + 1), g(0, DOOR + 2)) + 0.42), p = (k: PropKind, x: number, z: number, a: number, n = 0): Prop => ({ k, x, z, r: a, n, seed: hash32(stead.seed, x * 8, z * 8, 3) });
@@ -45,13 +45,14 @@ export class DelvePlace extends SteadPlace implements Diver {
     for (const [n, k] of this.kits) if (n !== this.at && !wants.includes(n)) { k.dispose(); this.kits.delete(n); }
     for (const n of wants) { if (n < 1 || n > this.delve.floors) continue; const had = this.kits.has(n), k = this.kit(n); if (!had) return; if (!k.fine) { spend(2.5, () => k.step()); return; } }
   }
-  go(n: number, how: 'down' | 'up' | 'fall' | 'again') {
-    const c = this.c; if (c.room) c.leave(); n = Math.max(1, Math.min(this.delve.floors, n)); this.at = n; const k = this.kit(n); k.rush(); c.enter(new DelveRoom(this, k, how), asSite(this.stead));
+  go(n: number, how: 'down' | 'up' | 'fall' | 'again', at?: THREE.Vector3) {
+    // The walker in `c` is last frame's until the next one, and where it stands is where one will be put back outside.
+    const c = this.c; if (c.room) { c.leave(); if (this.out) c.walker!.pos.copy(this.out); } else if (c.walker) this.out = c.walker.pos.clone(); n = Math.max(1, Math.min(this.delve.floors, n)); this.at = n; const k = this.kit(n); k.rush(); const room = new DelveRoom(this, k, how); if (at) room.deck.door.pos.copy(at); c.enter(room, asSite(this.stead));
   }
   up() { this.c.leave(); this.at = 0; this.back = 1.2; }
   won() { this.c.done(asSite(this.stead), 'bottom'); }
   /** For looking at any of them: tools/delve.mjs. */
-  dive(n: number, sort = this.sort, how: 'down' | 'up' | 'again' = 'down') { const c = this.c; if (c.room) c.leave(); if (sort !== this.sort) { for (const k of this.kits.values()) k.dispose(); this.kits.clear(); this.sort = sort; this.delve = delveOf(this.stead.seed, this.stead.tier, sort); } const t = performance.now(); this.go(n, how); return [this.delve.floors, Math.round(performance.now() - t)]; }
+  dive(n: number, sort = this.sort, how: 'down' | 'up' | 'again' = 'down') { if (sort !== this.sort) { for (const k of this.kits.values()) k.dispose(); this.kits.clear(); this.sort = sort; this.delve = delveOf(this.stead.seed, this.stead.tier, sort); } const t = performance.now(); this.go(n, how); return [this.delve.floors, Math.round(performance.now() - t)]; }
   get now() { return this.kits.get(this.at) ?? null; }
   private get rested() { let n = 0; for (const [k, v] of Object.entries(this.mark.f)) if (v[2] & RESTED) n = Math.max(n, +k); return n; }
 

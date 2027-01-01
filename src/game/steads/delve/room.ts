@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp, saturate } from '../../../core/math';
+import { clamp, damp } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
 import { DelveDeck, type FloorKit } from '../../../render/steads/delvefloor';
 import { FoeView } from '../../../render/steads/delvefoe';
@@ -28,7 +28,7 @@ import { AIR, CAPTIVE, KEEPER, RIVALS, STORY } from './words';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V();
 /** Whoever takes one from floor to floor. */
-export interface Diver { readonly c: Ctx; readonly stead: Stead; readonly body: PlanetBody; readonly mark: Mark; go(n: number, how: 'down' | 'up' | 'fall' | 'again'): void; up(): void; won(): void }
+export interface Diver { readonly c: Ctx; readonly stead: Stead; readonly body: PlanetBody; readonly mark: Mark; go(n: number, how: 'down' | 'up' | 'fall' | 'again', at?: V3): void; up(): void; won(): void }
 
 /** One floor: everything on it that opens, shuts, bites, burns or talks. */
 export class DelveRoom implements Room {
@@ -36,7 +36,7 @@ export class DelveRoom implements Room {
   private in = false; private wired: object | null = null; private down = 0; private bits: [number, number, number]; private c: Ctx; private told = new Set<string>(); private safe = V(); private full: Map<number, number>; private cleared = new Set<number>();
   private lids: { t: Thing; k: number; open: boolean }[] = []; private doors: { k: number; open: boolean }[] = []; private lifts: { at: number; to: number; wait: number; was: number }[] = []; private gates = new Map<number, { k: number; solid: Solid | null; open: boolean }>(); private one = new Map<number, number>();
   /** Crypt lamps, by room: 1 lit to 0 out; and when each next goes. */ readonly lit: number[]; private gust: number[]; private sure = new Set<number>(); private pools: { s: Solid; room: number; y: number }[] = []; private low = 0; private drained = false;
-  private shelf: { i: number; k: number; at: boolean; other: Solid; slide: number }[] = []; private shelfT = 5; private parcel = 0;
+  private shelf: { i: number; k: number; at: boolean; other: Solid; slide: number }[] = []; private shelfT = 5;
   constructor(readonly d: Diver, readonly kit: FloorKit, how: 'down' | 'up' | 'fall' | 'again') {
     const c = (this.c = d.c), F = (this.F = kit.plan), sort = F.delve.sort, at = how === 'up' && F.down ? step(F.down, 1.6) : how === 'fall' ? F.top : F.top; this.bits = floorMark(d.mark, F.n); this.deck = new DelveDeck(c.world, kit, `delve-${d.stead.id}-${F.n}`, `${d.stead.name}, floor ${F.n}`, at); this.safe.copy(this.deck.door.pos);
     const gone = (room: number) => !!(this.bits[1] & (1 << room)); this.full = new Map(); for (const f of F.foes) if (!gone(f.room)) this.full.set(f.room, (this.full.get(f.room) ?? 0) + 1); for (const R of F.rooms) if (gone(R.id)) this.cleared.add(R.id);
@@ -44,7 +44,7 @@ export class DelveRoom implements Room {
     this.view = new FoeView(c.world, sort, kit.look); this.deck.group.add(this.view.group); const k = 1 + 0.085 * (F.n - 1);
     this.foes = new Foes(c, this.deck, this.view, F.foes.map((f) => f), { k, calm: sort === 'crypt' ? (r) => this.lit[r]! > 0.5 : undefined, dead: () => this.count(), struck: (r) => { if (this.lit[r]! > 0.5) { this.gust[r] = 0; c.shout('A voice in the wall', 'Well, really.'); } } }, (i) => gone(F.foes[i]!.room));
     this.traps = new Traps(c, this.deck, this.foes, hasRelic(c, 'bank') ? 0.62 : 1);
-    if (F.foes.some((f) => f.k === 'bug') || (F.last && sort === 'mine')) { Bugs.warm(); this.bugs = new Bugs(c, this.deck, F.foes, gone, (b, room) => { const r = new Rng(hash32(F.n, b.id.length, Math.round(b.age * 100))); for (const [id, p, lo, hi] of YIELD[b.kind].items) if (r.chance(p * 0.4)) c.pack.add(id, r.int(lo, hi)); if (r.chance(0.3)) this.foes.drop(b.rig.pos, 'heart', 15); if (r.chance(0.4)) this.foes.drop(b.rig.pos, 'coin', r.int(6, 14) + F.n * 2); void room; this.count(); this.bottom?.bug(b); }); }
+    if (F.foes.some((f) => f.k === 'bug') || (F.last && sort === 'mine')) { Bugs.warm(); this.bugs = new Bugs(c, this.deck, F.foes, gone, (b) => { const r = new Rng(hash32(F.n, b.id.length, Math.round(b.age * 100))); for (const [id, p, lo, hi] of YIELD[b.kind].items) if (r.chance(p * 0.4)) c.pack.add(id, r.int(lo, hi)); if (r.chance(0.3)) this.foes.drop(b.rig.pos, 'heart', 15); if (r.chance(0.4)) this.foes.drop(b.rig.pos, 'coin', r.int(6, 14) + F.n * 2); this.count(); this.bottom?.bug(b); }); }
     const crew = F.foes.filter((f) => f.k === 'crew' && !gone(f.room)); if (crew.length) this.war = new Skirmish(c, { room: this.deck, guards: crew.map((f): GuardSpawn => { const r = new Rng(f.seed); return { pos: V(f.x, f.y, f.z), face: V(Math.sin(f.r), 0, Math.cos(f.r)), room: f.room, rank: r.weighted([['hand', 4], ['guard', 4], ['heavy', F.n > 2 ? 1.4 : 0]] as const), beat: r.chance(0.4) ? 5 : undefined }; }), cover: this.deck.cover, nodes: this.deck.nodes, difficulty: 0.75 + F.n * 0.07, seed: this.deck.def.seed, onDown: (g) => { if (g.pos) this.foes.drop(g.pos.clone().setY(g.pos.y + 0.8), g.seed % 3 ? 'coin' : 'heart', g.seed % 3 ? 10 + F.n * 2 : 18); this.count(); } });
     this.things(); this.folk(); if (F.last && F.bottom) this.bottom = new Bottom(this, this.view);
     for (const R of F.rooms) if (R.shape === 'pool') { const s = F.stone.add({ x: R.x, z: R.z, hw: R.hx - 2.2, hd: R.hz - 2.2, y0: R.y - R.pit - 0.6, y1: R.y - 0.56 }); this.pools.push({ s, room: R.id, y: R.y }); } this.drained = !!(this.bits[2] & WET); this.low = this.drained ? 1 : 0; this.water();
@@ -55,7 +55,6 @@ export class DelveRoom implements Room {
   }
   private strew: { k: string; p: V3; s: number }[] = [];
   get asleep() { return !this.foes.fighting && !this.bugs?.brood.hunting && !(this.war?.alarmed && !this.war.won); }
-  key(w: string) { return this.bits[0] & (1 << w.length); }
   private opened(t: Thing) { return t.id < 31 && !!(this.bits[0] & (1 << t.id)); }
   private open(t: Thing) { if (t.id < 31) this.bits[0] |= 1 << t.id; this.c.keep(); }
 
@@ -84,7 +83,7 @@ export class DelveRoom implements Room {
   // ---- Every frame
 
   update(dt: number, c: Ctx) {
-    const { deck, F, foes, kit } = this, feet = c.feet, R = deck.rays, s = F.delve.sort; R.begin(); kit.step(); if (feet && !this.in) this.arrive(c); if (!feet) { deck.air(c.time, deck.door.pos, dt); R.end(dt, c.time); return; }
+    const { deck, F, foes, kit } = this, feet = c.feet, R = deck.rays, s = F.delve.sort; R.begin(); kit.step(); if (feet && !this.in) this.arrive(c); this.still = c.walker && c.walker.vel.lengthSq() > 0.05 ? 0 : this.still + dt; if (!feet) { deck.air(c.time, deck.door.pos, dt); R.end(dt, c.time); return; }
     this.war?.update(); this.wire(c); const fight = c.armed.fight; if (this.bugs) this.bugs.update(dt, c, deck.toLocal(c.cam, a)); else if (fight) fight.beasts.length = 0;
     if (this.down > 0) { this.down -= dt; if (this.down <= 0) { R.end(dt, c.time); this.fell(); return; } } foes.update(dt); this.traps.update(dt); this.bottom?.update(dt); foes.draw(dt, c.time); this.bottom?.draw(); this.people?.update(dt, feet, deck.toLocal(c.cam, a)); this.moving(dt, feet); if (s === 'crypt') this.lamps(dt); deck.air(c.time, feet, dt); this.fires(c); this.view.end();
     // The long drops.
@@ -98,7 +97,7 @@ export class DelveRoom implements Room {
     const { F, kit, c, deck } = this, w = c.walker; for (const l of this.lids) if (l.open && l.k < 1) { l.k = Math.min(1, l.k + dt * 2.4); const p = kit.lids[l.t.id]; if (p) p.mesh.rotation.x = -1.9 * (1 - (1 - l.k) ** 2); }
     this.doors.forEach((d, i) => { if (d.open && d.k < 1) { d.k = Math.min(1, d.k + dt * 0.7); } const p = kit.doors[i]; if (p) { p.mesh.position.y = p.at.y - d.k * (F.doors[i]!.h + 0.05); p.mesh.visible = d.k < 1; } }); for (const [id, g] of this.gates) { if (g.open) g.k = Math.min(1, g.k + dt * 0.8); const p = kit.gates[id]; if (p) p.mesh.position.y = p.at.y + g.k * 2.3; }
     F.lifts.forEach((l, i) => { const S = this.lifts[i]!, on = Math.abs(feet.x - l.x) < l.half && Math.abs(feet.z - l.z) < l.half && Math.abs(feet.y - S.at) < 0.5; if (S.at === S.to) { S.wait = on ? S.wait + dt : 0; if (on && S.wait > 0.5 && S.was !== S.at) { S.to = S.at === l.lo ? l.hi : l.lo; c.audio.grind(0.8, 2); } if (!on) S.was = -99; } else { S.at += clamp(S.to - S.at, -dt * 2.2, dt * 2.2); if (Math.abs(S.to - S.at) < 1e-3) { S.at = S.to; S.was = S.at; S.wait = 0; c.audio.rap('metal', 0.7, 0.6); } } l.solid.y1 = S.at; l.solid.y0 = S.at - 0.25; if (on && w && Math.abs(w.pos.y - S.at) < 0.35 && w.vel.y <= 0.1) w.pos.y = S.at; const p = kit.lifts[i]; if (p) p.mesh.position.y = S.at; });
-    F.belts.forEach((b) => { const s = Math.sin(b.r), q = Math.cos(b.r), dx = feet.x - b.x, dz = feet.z - b.z; if (w && Math.abs(dx * q - dz * s) < b.hw && Math.abs(dx * s + dz * q) < b.hl && Math.abs(feet.y - b.y) < 0.25) { w.pos.x += s * 1.7 * dt; w.pos.z += q * 1.7 * dt; } if (!kit.seen.has(b.room)) return; this.parcel += 0; const n = Math.floor(b.hl / 1.6); for (let i = 0; i < n; i++) { const v = (((c.time * 1.7 + (i / n) * b.hl * 2) % (b.hl * 2)) - b.hl) * 0.97; this.view.root(b.x + s * v, b.y - 0.02, b.z + q * v, b.r + (i % 3) * 0.13, 0.8 + (i % 4) * 0.09); this.view.put('parcel', 0, 0, 0, 0, 0, 0, 0, 0); } });
+    F.belts.forEach((b) => { const s = Math.sin(b.r), q = Math.cos(b.r), dx = feet.x - b.x, dz = feet.z - b.z; if (w && Math.abs(dx * q - dz * s) < b.hw && Math.abs(dx * s + dz * q) < b.hl && Math.abs(feet.y - b.y) < 0.25) { w.pos.x += s * 1.7 * dt; w.pos.z += q * 1.7 * dt; } if (!kit.seen.has(b.room)) return; const n = Math.floor(b.hl / 1.6); for (let i = 0; i < n; i++) { const v = (((c.time * 1.7 + (i / n) * b.hl * 2) % (b.hl * 2)) - b.hl) * 0.97; this.view.root(b.x + s * v, b.y - 0.02, b.z + q * v, b.r + (i % 3) * 0.13, 0.8 + (i % 4) * 0.09); this.view.put('parcel', 0, 0, 0, 0, 0, 0, 0, 0); } });
     if (this.drained && this.low < 1) { this.low = Math.min(1, this.low + dt / 6); this.water(); } for (const t of F.things) if (t.k === 'wheel') { const p = kit.wheels[t.id]; if (p) p.mesh.rotation.z = this.low * 9; }
     if (this.shelf.length) { this.shelfT -= dt; if (this.shelfT < 0) { this.shelfT = 4 + Math.random() * 5; const o = this.shelf.filter((q) => kit.seen.has(F.shelves[q.i]!.room) && q.slide === 0); const q = o[(Math.random() * o.length) | 0], to = q && (q.at ? F.shelves[q.i]! : { x: F.shelves[q.i]!.to[0], z: F.shelves[q.i]!.to[1] }); if (q && to && Math.hypot(feet.x - to.x, feet.z - to.z) > 2.2 && !this.foes.all.some((f) => f.state !== 'dead' && Math.hypot(f.pos.x - to.x, f.pos.z - to.z) < 1.5)) { q.slide = 1e-3; c.audio.grind(0.6 * this.foes.near(V(to.x, feet.y, to.z)), 1.6); } } for (const q of this.shelf) { const s = F.shelves[q.i]!; if (q.slide > 0) { q.slide = Math.min(1, q.slide + dt / 1.5); q.k = q.at ? 1 - q.slide : q.slide; if (q.slide > 0.5) { s.solid.off = !q.at; q.other.off = q.at; } if (q.slide >= 1) { q.at = !q.at; q.slide = 0; q.k = q.at ? 1 : 0; } } const p = kit.shelves[q.i], e = q.k * q.k * (3 - 2 * q.k); if (p) { p.mesh.position.x = s.x + (s.to[0] - s.x) * e; p.mesh.position.z = s.z + (s.to[1] - s.z) * e; } } } void deck;
   }
@@ -114,7 +113,7 @@ export class DelveRoom implements Room {
   }
   /** Not the end of anything: one is on one's feet again by the stairs. */
   private fell() {
-    const { c, F, d } = this, K = c.armed.kit; if (hasRelic(c, 'library') && !(this.bits[2] & SAVED) && !F.last) { this.bits[2] |= SAVED; const at = this.safe.clone(); K.heal(); d.go(F.n, 'again'); const w = c.walker; if (w) w.pos.copy(at); c.say('You get up where you fell', 'The bookmark kept your place. It does this once on each floor.'); return; } const lost = Math.min(200, Math.round(c.deals.p.credits * 0.05)); K.heal(); if (lost) c.deals.earn(-lost); d.go(F.n, 'again'); c.say(`You fell on floor ${F.n}`, `You wake by its stairs, ${lost ? `${lost} credits lighter, and ` : ''}what you cleared is still clear.`);
+    const { c, F, d } = this, K = c.armed.kit; if (hasRelic(c, 'library') && !(this.bits[2] & SAVED) && !F.last) { this.bits[2] |= SAVED; const at = this.safe.clone(); K.heal(); d.go(F.n, 'again', at); c.say('You get up where you fell', 'The bookmark kept your place. It does this once on each floor.'); return; } const lost = Math.min(200, Math.round(c.deals.p.credits * 0.05)); K.heal(); if (lost) c.deals.earn(-lost); d.go(F.n, 'again'); c.say(`You fell on floor ${F.n}`, `You wake by its stairs, ${lost ? `${lost} credits lighter, and ` : ''}what you cleared is still clear.`);
   }
 
   // ---- What can be done
@@ -141,10 +140,10 @@ export class DelveRoom implements Room {
       }
     }
     F.doors.forEach((q, i) => { if (!this.doors[i]!.open && near(q.x, q.y, q.z, 3.4)) out.push({ key: `hid${i}`, pos: V(q.x, q.y, q.z), reach: 1.9, label: 'Push the loose wall', hold: 0.6, do: () => { this.doors[i]!.open = true; q.solid.off = true; this.kit.opened.add(q.way); this.kit.show(this.deck.room); this.bits[2] |= 1 << i; c.keep(); c.audio.grind(1, 1.6); c.audio.discover(); this.deck.rays.puff(14, q.x, q.y + 0.3, q.z, 1, [0.3, 0.27, 0.23], { a: 0.4, size: 0.6 }); } }); });
-    if (hasRelic(c, 'hulk') && this.asleep && !out.length) out.push({ key: 'whistle', pos: feet.clone(), reach: 1, label: 'Blow the whistle to climb out', hold: 2.2, do: () => { c.audio.whistle(); d.up(); } });
-    if (this.bottom) out.push(...this.bottom.acts(feet)); return out;
+    if (this.bottom) out.push(...this.bottom.acts(feet));
+    if (hasRelic(c, 'hulk') && this.asleep && !out.length && this.still > 1.6) out.push({ key: 'whistle', pos: feet.clone(), reach: 1, label: 'Blow the whistle to climb out', hold: 2.2, do: () => { c.audio.whistle(); d.up(); } }); return out;
   }
-  private marked = false;
+  private marked = false; /** Seconds since the feet last went anywhere. */ private still = 0;
   private shop(t: Thing) {
     const { c, F } = this, q = new Rng(hash32(F.delve.seed, F.n, t.id)), name = properName(q), D = c.deals, k = (hasRelic(c, 'works') ? 0.67 : 1) * (1 + F.n * 0.03), open = (line: string) => c.talk.open({ name, title: 'Shopkeeper', line, options: [...([['patch', 60], ['charge', 80], ['bomb', 125], ['fuelcan', 45]] as [string, number][]).filter(([id]) => ITEM[id]).map(([id, p]) => { const cost = Math.round((p * k) / 5) * 5; return { label: ITEM[id]!.name, note: `${cost} credits. You have ${c.pack.count(id)}`, off: D.p.credits < cost ? 'You cannot afford it' : undefined, pick: () => { D.earn(-cost); c.pack.add(id, 1); c.audio.coin(); open('Mind how you go with that.'); } }; }), { label: 'Repair me', note: `${Math.round(40 * k)} credits`, off: D.p.credits < 40 * k ? 'You cannot afford it' : c.armed.kit.hull >= 100 ? 'Nothing needs repair' : undefined, pick: () => { D.earn(-Math.round(40 * k)); c.armed.kit.heal(); c.audio.confirm(); open('There. Good as old.'); } }, { label: 'Buy and sell goods', pick: () => { c.talk.close(); openMarket(c, this.d.stead, this.d.body); } }, { label: 'What is further down?', pick: () => open(F.n + 1 >= F.delve.floors ? 'The bottom. I have never been. I have had customers who were going.' : `${F.delve.floors - F.n} more floors. They get bigger, and then they get stranger. The fire is on ${F.delve.camp}, if you can get so far.`) }, { label: 'I should go', pick: () => c.talk.close() }] }); open(q.pick(KEEPER[F.delve.sort]));
   }
@@ -155,7 +154,7 @@ export class DelveRoom implements Room {
   }
   sights(feet: V3): Sight[] {
     const { F, c } = this, out: Sight[] = [], eye = V(feet.x, feet.y + 1.5, feet.z), sees = (x: number, y: number, z: number) => this.deck.sight(eye, V(x, y, z)), all = this.marked; const D = F.down; if (D) { const p = step(D, 0.4), far = Math.hypot(p.x - feet.x, p.z - feet.z), known = this.told.has('way') || all; if (!known && far < 20 && sees(p.x, p.y + 2, p.z)) this.told.add('way'); if (known && far > 4) out.push({ key: 'down', pos: V(p.x, p.y + 2.6, p.z), label: 'Stairs down', sub: `${Math.round(far)} m`, edge: true }); }
-    const up = Math.hypot(F.out.x - feet.x, F.out.z - feet.z); if (up > 9) out.push({ key: 'wayout', pos: V(F.out.x, F.out.y + 2.4, F.out.z), label: 'Way out', sub: `${Math.round(up)} m`, edge: true }); if (all || hasRelic(c, 'hold')) F.doors.forEach((q, i) => { if (!this.doors[i]!.open) out.push({ key: `hid${i}`, pos: V(q.x, q.y + 1.6, q.z), label: 'Hidden door', job: true }); });
+    const up = Math.hypot(F.out.x - feet.x, F.out.z - feet.z); if (up > 9) out.push({ key: 'wayout', pos: V(F.out.x, F.out.y + 2.4, F.out.z), label: 'Way out', sub: `${Math.round(up)} m`, edge: true }); if (all || hasRelic(c, 'hold')) F.doors.forEach((q, i) => { if (!this.doors[i]!.open && Math.hypot(q.x - feet.x, q.z - feet.z) < 32) out.push({ key: `hid${i}`, pos: V(q.x, q.y + 1.6, q.z), label: 'Hidden door', job: true }); });
     if (all) for (const t of F.things) if ((t.k === 'chest' || t.k === 'hoard') && !this.opened(t)) out.push({ key: `t${t.id}`, pos: V(t.x, t.y + 1, t.z), label: t.k === 'hoard' ? 'Strongbox' : 'Chest', job: true }); for (const t of F.things) if (t.k === 'sconce' && t.room === this.deck.room && this.lit[t.room]! < 1) out.push({ key: 'sconce', pos: V(t.x, t.y + 1.8, t.z), label: 'Light the candles', job: true, edge: true });
     if (hasRelic(c, 'mine')) for (const [room] of this.full) { const k = this.kit.seen.get(room); if (k === undefined || k > 1 || this.cleared.has(room) || room === this.deck.room) continue; const R = F.rooms[room]!, n = this.foes.alive(room) + (this.bugs?.brood.all.filter((b) => b.den === room && b.state !== 'dead').length ?? 0); if (n) out.push({ key: `n${room}`, pos: V(R.x, R.y + 2, R.z), label: `${n} waiting` }); }
     if (this.bottom) out.push(...this.bottom.sights(feet)); return out;
@@ -168,4 +167,3 @@ const step = (s: { x: number; y: number; z: number; r: number }, d: number) => O
 export const ROPE = [
   { id: 'rope0', name: 'Hask', arm: 'scatter', look: { cast: 3, scale: 1.04, cloth: [0.3, 0.13, 0.04], trim: [0.5, 0.36, 0.1], seed: 4101 } }, { id: 'rope1', name: 'Odile Marr', arm: 'carbine', look: { cast: 1, scale: 0.98, cloth: [0.05, 0.14, 0.2], trim: [0.5, 0.36, 0.1], seed: 4102 } }, { id: 'rope2', name: 'Brother Tun', arm: 'longrifle', look: { cast: 2, scale: 1.1, cloth: [0.22, 0.2, 0.17], trim: [0.5, 0.36, 0.1], seed: 4103 } },
 ] as { id: string; name: string; arm: 'scatter' | 'carbine' | 'longrifle'; look: One['look'] }[];
-export { saturate };

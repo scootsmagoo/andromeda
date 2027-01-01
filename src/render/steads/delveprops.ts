@@ -82,7 +82,7 @@ export function drawProp(W: Work, p: Prop, L: Look, sort: Sort) {
         else { q(IRON); b(0, 0, 0.05, 0.56, 0.1, 0.05, 0.02); W.lit(L.lamp, 2.1); b(0, 0, 0.1, 0.5, 0.05, 0.02, 0.01); }
         break; }
       case 'hang': {
-        const h = p.n!; q(IRON); W.rod(0, -h, 0, 0.025, h, 5); W.at(0, -h, 0, () => {
+        const h = p.n ?? 2; q(IRON); W.rod(0, -h, 0, 0.025, h, 5); W.at(0, -h, 0, () => {
           if (sort === 'crypt' || sort === 'hold' || sort === 'library') { q(BRASS); W.at(0, 0, 0, () => W.ring(0, 0, 0, 0.95, 0.045, 24, 6), 0, PI / 2); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28, x = Math.cos(a) * 0.95, z = Math.sin(a) * 0.95; q(BRASS); W.limb([x, 0, z], [0, 0.8, 0], 0.014, 0.014, 4); W.rod(x, 0, z, 0.06, 0.05, 7); q([Kind.Worn, [0.62, 0.55, 0.38]]); W.rod(x, 0.05, z, 0.035, 0.15, 6); W.lit([1, 0.62, 0.22], 3.2); W.ball(x, 0.25, z, 0.032, 6, 1.9); } }
           else if (sort === 'bank') { q(BRASS); W.turn(0, 0.1, 0, [[0, 0], [0.75, 0.1], [0.8, 0.18], [0.1, 0.5]], 24); W.lit(L.lamp, 1.9); W.turn(0, 0, 0, [[0, -0.16], [0.4, -0.08], [0.66, 0.18]], 24); }
           else { q(sort === 'mine' ? IRON : P.trim); W.turn(0, 0, 0, [[0.55, 0], [0.5, 0.06], [0.16, 0.34], [0.1, 0.5], [0, 0.5]], 16); W.lit(L.lamp, 2.4); W.turn(0, 0, 0, [[0, -0.1], [0.28, -0.04], [0.44, 0.03]], 16); }

@@ -26,6 +26,7 @@ import type { Hands } from './hands';
 import type { Talk } from '../ui/talk';
 import type { Sheet } from '../ui/sheet';
 import type { FieldSave } from './field-save';
+import type { SaveData } from './save';
 import type { Ally, GroundArena } from './firefight';
 import type { Mark } from './flight';
 import type { Input } from './input';
@@ -88,6 +89,9 @@ export interface Room {
   acts?(feet: V3): Act[];
   sights?(feet: V3): Sight[];
   quarry?: Quarry;
+  /** The player is busy with something of the room's own: their feet stay where the room puts them, it reads the keys through `c.input`, and these are the keys to mention. */
+  readonly busy?: boolean; keys?(): [string, string][];
+  /** Its own idea of where the camera should be, system space, or null for the usual. Returns the field of view. */ camera?(pos: V3, quat: THREE.Quaternion, dt: number): number | null;
   /** Whoever is in there, stood on the room's own floor. Without a fight of its own, a room that has people is shot in as a street is. */ throng?(on: Footing): People;
   dispose(): void;
 }
@@ -134,6 +138,7 @@ export interface Ctx {
   /** Somebody to talk to, across a fire or over the air. */ readonly talk: Talk; /** A page of one's own over the whole screen, the game stopped behind it. */ readonly sheet: Sheet; /** Off to a place by its key, as from the Places list: there at once, or by warp. */ travel(key: string, how: 'appear' | 'warp'): void; /** Who works for the player. */ readonly crew: Hands;
   /** Every site within so many metres of `near`, nearest first. */ around(reach: number): Site[];
   /** Every village, harbour, moon base and so on of this world, nearest first, or none while that is still being worked out. */ steads(): readonly Stead[];
+  /** What the player has found and been through, to look at and not to change. */ readonly past: Readonly<Pick<SaveData, 'log' | 'strange' | 'wild' | 'saga'>>;
   /** Something to remember for good, by a name of its own: plain data, changed in place, then `keep()`. Keep it small: it lives in the browser with everything else. */ bag<T extends object>(name: string, fresh: () => T): T; keep(): void;
   /** Rolls, takes and says it. The same `salt` at the same site always holds the same things. */
   loot(site: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot;

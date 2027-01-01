@@ -29,7 +29,7 @@ export class Upfall extends MarvelPlace {
   }
   protected *shape(k: Clay, q: number): Generator<void, void> {
     const N = this.N, rock = this.rock, H = this.H, P = this.pool, n = Math.round(72 * q) + 8, mossy = (c: Rgb, t: number) => mixRgb(c, this.green, clamp(t, 0, 1));
-    yield* k.turned(n, Math.round(20 * q) + 6, 0, 0, (a, v, p) => { const w = N.get(Math.cos(a) * 2, v * 3, Math.sin(a) * 2); p.k = S.rock; p.c = mossy(rock, 0.3 + w); p.lie = 1; p.ao = v > 0.55 ? 0.7 : 1; const r = v < 0.5 ? lerp(72, 47, v * 2) + w * 9 : v < 0.62 ? lerp(47, 39, (v - 0.5) / 0.12) + w * 4 : lerp(39, 0.5, (v - 0.62) / 0.38); return [r, v < 0.5 ? P + lerp(-16, 2.2, (v * 2) ** 0.7) + w * 2 : v < 0.62 ? P + lerp(2.2, -1.2, (v - 0.5) / 0.12) : P - 1.2]; });
+    yield* k.turned(n, Math.round(20 * q) + 6, 0, 0, (a, v, p) => { const w = N.get(Math.cos(a) * 2, v * 3, Math.sin(a) * 2); p.k = S.rock; p.c = mossy(rock, 0.3 + w); p.lie = 1; p.ao = v > 0.55 ? 0.7 : 1; const r = v < 0.5 ? lerp(72, 49, v * 2) + w * lerp(9, 2, v * 2) : v < 0.62 ? lerp(49, 39, (v - 0.5) / 0.12) + w * 2 * (1 - (v - 0.5) / 0.12) : lerp(39, 0.5, (v - 0.62) / 0.38); return [r, v < 0.5 ? P + lerp(-16, 2.2, (v * 2) ** 0.7) + w * 2 * (1 - v * 2) : v < 0.62 ? P + lerp(2.2, -1.2, (v - 0.5) / 0.12) : P - 1.2]; });
     yield* k.turned(Math.round(40 * q) + 8, 5, 0, 0, (_a, v, p) => { p.k = S.water; p.c = [0.012, 0.07, 0.09]; return [lerp(42, 0.3, v), P + 0.9 * (v > 0.7 ? v - 0.3 : 0)]; }, { soft: true });
     // The bowl: a closed ring, from the hole in its middle, along underneath, over the rim and back across the lake bed.
     const prof = [[12.5, -2], [13, -30], [22, -46], [46, -42], [74, -24], [93, -5], [99, 5], [95, 9], [87, 7.4], [80, 2.2], [46, 1.4], [18, 1.5], [12.5, -2]] as const;

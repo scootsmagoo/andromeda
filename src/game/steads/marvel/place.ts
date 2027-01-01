@@ -114,6 +114,7 @@ export abstract class MarvelPlace extends SteadPlace {
   private slung: { t: number; T: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; land?: () => void } | null = null; get flung() { return !!this.slung; }
   /** Throws the player from where they are to a spot, its own axes, in so many seconds. They come down on it, whatever they do with their hands. `arc` is how far over the straight way it goes at the least, where the world itself pulls too little for that. */
   protected sling(x: number, y: number, z: number, T: number, land?: () => void, arc = 0) { const p = this.at, w = this.c.walker; if (!w) return; const g = Math.max(this.G, (8 * arc) / (T * T)); this.slung = { t: 0, T, x: p.x, y: p.y, z: p.z, vx: (x - p.x) / T, vy: (y + 0.3 - p.y) / T + 0.5 * g * T, g, vz: (z - p.z) / T, land }; w.grounded = false; }
+  /** On the way up, edges and ledges let whoever was thrown go by. */ private get rising_() { return !!this.slung && this.slung.t < this.slung.T * 0.8; }
   private slinging(dt: number) {
     const s = this.slung, w = this.c.walker; if (!s) return; if (!w || !this.c.feet || this.c.room || this.c.riding || this.far > 900) { this.slung = null; return; } s.t += dt;
     if (s.t > s.T + 0.5 || (s.t > Math.min(0.5, s.T * 0.5) && w.grounded)) { this.slung = null; w.vel.set(0, 0, 0); if (s.t > s.T * 0.8) s.land?.(); return; }
@@ -122,8 +123,8 @@ export abstract class MarvelPlace extends SteadPlace {
   private carry(dt: number) {
     this.slinging(dt); const w = this.c.walker; this.drafty = false; if (this.slung) return; if (!w || !this.c.feet || this.c.room || this.c.riding || !this.drafts.length || this.far > 400) return; const p = this.at;
     for (const d of this.drafts) {
-      const dx = d.x - p.x, dz = d.z - p.z, r = Math.hypot(dx, dz); if (r > d.r || p.y < d.y0 - 0.5 || p.y > d.y1 || !(d.on?.() ?? true)) continue; const up = a.copy(w.pos).normalize(), vy = w.vel.dot(up), top = d.y1 - p.y, want = top < 6 ? Math.max(1.5, d.v * (top / 6)) : d.v; if (vy >= want && d.v > 0) continue;
-      w.grounded = false; w.push(b.copy(up).multiplyScalar((want - vy) * damp(3.5, dt) + this.G * dt * 0.97)); if (d.hold && r > 0.5) { this.seat.dirGlobal(W.set(dx / r, 0, dz / r), b); w.push(b.multiplyScalar(d.hold * Math.min(1, r / d.r) * dt)); } this.drafty = true; return;
+      const dx = d.x - p.x, dz = d.z - p.z, r = Math.hypot(dx, dz); if (r > d.r || p.y < d.y0 - 0.5 || p.y > d.y1 || !(d.on?.() ?? true)) continue; const up = a.copy(w.pos).normalize(), vy = w.vel.dot(up), top = d.y1 - p.y, want = Math.min(d.v, 1.5 + Math.sqrt(Math.max(0, top)) * Math.sqrt(this.G) * 1.2, 1.5 + top * 1.4);
+      w.grounded = false; w.push(b.copy(up).multiplyScalar((want - vy) * damp(3.5, dt) + this.G * dt * 0.97)); if (d.hold && r > 0.5 && top > 22) { this.seat.dirGlobal(W.set(dx / r, 0, dz / r), b); w.push(b.multiplyScalar(d.hold * Math.min(1, r / d.r) * dt)); } this.drafty = true; return;
     }
   }
   protected override twinkle(g: Glints, k: number) { void g; void k; }
@@ -131,9 +132,9 @@ export abstract class MarvelPlace extends SteadPlace {
 
   // ---- For the walker
   private nearby(p: V3, more = 4) { this.rig(p, c0); return Math.abs(c0.x) < this.hull.R + more && Math.abs(c0.z) < this.hull.R + more && c0.y < this.hull.top + more; }
-  override collide(p: V3, r: number) { super.collide(p, r); if (!this.nearby(p)) return; const t = this.hull.shove(c0.x, c0.y, c0.z, r); if (t) { const l = p.length(); this.to(t[0], c0.y, t[1], p).setLength(l); } }
-  override floor(p: V3) { const f = super.floor(p); if (!this.nearby(p, 60)) return f; const y = this.more(c0.x, c0.y, c0.z), h = Math.max(this.hull.floor(c0.x, c0.y, c0.z), y); return h > -1e6 ? Math.max(f, p.length() - this.body.def.radius + h - c0.y) : f; }
-  override ceiling(p: V3) { const f = super.ceiling(p); if (!this.nearby(p)) return f; const h = this.hull.ceiling(c0.x, c0.y, c0.z); return h < 1e6 ? Math.min(f, p.length() - this.body.def.radius + h - c0.y) : f; }
+  override collide(p: V3, r: number) { super.collide(p, r); if (this.rising_ || !this.nearby(p)) return; const t = this.hull.shove(c0.x, c0.y, c0.z, r); if (t) { const l = p.length(); this.to(t[0], c0.y, t[1], p).setLength(l); } }
+  override floor(p: V3) { const f = super.floor(p); if (this.rising_ || !this.nearby(p, 60)) return f; const y = this.more(c0.x, c0.y, c0.z), h = Math.max(this.hull.floor(c0.x, c0.y, c0.z), y); return h > -1e6 ? Math.max(f, p.length() - this.body.def.radius + h - c0.y) : f; }
+  override ceiling(p: V3) { const f = super.ceiling(p); if (this.rising_ || !this.nearby(p)) return f; const h = this.hull.ceiling(c0.x, c0.y, c0.z); return h < 1e6 ? Math.min(f, p.length() - this.body.def.radius + h - c0.y) : f; }
   override blocked(p: V3) { return super.blocked(p) || (this.nearby(p, 0) && this.hull.inside(c0.x, c0.y, c0.z)); }
   /** Anything to stand on that moves about. */ protected more(_x: number, _y: number, _z: number) { return -Infinity; }
   acts(): Act[] {

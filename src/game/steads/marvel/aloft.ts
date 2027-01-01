@@ -96,10 +96,12 @@ export class Carousel extends Moving {
   }
   protected live(dt: number) {
     this.spin += clamp(this.way - this.spin, -dt * 0.4, dt * 0.4); const O = this.orbit, t = this.t; this.move((q) => { const o = O[q.i]!; o.a += o.w * this.spin * dt; q.x = Math.cos(o.a) * o.r; q.z = Math.sin(o.a) * o.r; q.y = o.y + Math.sin(t * 0.35 + o.bob) * 1.1; q.turn -= o.w * this.spin * dt; });
+    // Whoever is off the ground in here goes round too, a little: otherwise nobody would ever catch the next one.
+    const w = this.c.walker, p = this.at; if (w && this.c.feet && !this.c.riding && !w.grounded && !this.rafts.on && p.y > this.gy(0, 0) + 1.5 && p.y < this.H + 12 && Math.hypot(p.x, p.z) < 82) { const d = 0.125 * this.spin * dt, cs = Math.cos(d), sn = Math.sin(d); this.to(p.x * cs - p.z * sn, p.y, p.x * sn + p.z * cs, t1); t1.sub(this.to(p.x, p.y, p.z, t0)); w.pos.add(t1); }
     const on = this.rafts.on; if (on !== this.on) { if (on) this.vox.note('sine', 38 + (on.i % 12) * 2, 0, 0.05, 1.6, 0.12); if (on || !this.c.walker || this.c.walker.grounded) { this.on = on; this.lap = 0; } } if (on && this.on === on) { this.lap += O[on.i]!.w * Math.abs(this.spin) * dt; if (this.lap > TAU) this.found('All the way round', 'You are back where you started. Titanium ×4 and Cobalt ×3 were rattling about in a crack.', () => { this.c.pack.add('titanium', 4); this.c.pack.add('cobalt', 3); }); }
     if (this.far < 260 && (this.hum -= dt) < 0) { this.hum = 5; this.vox.note('sine', 29 + this.way, 0, 2, 6.5, 0.16 * (1 - this.far / 280), { hall: 0.6 }); this.vox.note('sine', 36.1 + this.way, 0.5, 2, 6, 0.08 * (1 - this.far / 280), { hall: 0.9 }); }
     this.mu.uGlow.value = 0.35 + 0.3 * Math.sin(t * 0.9) + this.night * 0.6 + (1 - Math.abs(this.spin)) * 2;
   }
   protected override twinkle(g: Glints, k: number) { const f = (this.t * 0.05) % 1; for (let i = 0; i < 40; i++) { const u = (i / 40 + f) % 1, y = lerp(this.gy(0, 0), this.H, u), a = u * 21 + this.t * 0.3 * this.spin, r = lerp(22, 8, u); g.add(Math.cos(a) * r, y, Math.sin(a) * r, 0.9, 0.35 * k * (0.3 + this.night), 0.6 * k * (0.3 + this.night), 1.2 * k * (0.3 + this.night)); } }
 }
-void t1; void smoothstep;
+void smoothstep;

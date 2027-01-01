@@ -13,6 +13,7 @@ import type { Footing } from '../../../footing';
 import type { Mount, Reins } from '../../../ride';
 import { worldKey } from '../../regard';
 import { V, Vessel } from './fleet';
+import { sky } from '../../../shelter';
 import type { SeaLife } from './sealife';
 
 type V3 = THREE.Vector3;
@@ -60,7 +61,7 @@ export class OwnBoat implements Mount {
   }
   /** One moment of her going, whoever has her. */
   private sail(dt: number, helm: number, haul: number, engine: boolean, out: boolean, F: Footing | null) {
-    const s = this.s, v = this.v!, R = s.R, f = v.f, o = this.o, up = this.dir; this.blow = windAt(a.copy(up).multiplyScalar(R), this.c.time, s.fleet.windSeed, this.wind); const gust = 0.9 + 0.38 * Math.max(0, Math.sin(this.c.time * 0.31 + 2) * Math.sin(this.c.time * 0.113)) + s.squall * 0.5; this.blow *= gust; if (gust > 1.16 && this.gust <= 0 && this.on) { this.gust = 7; this.c.audio.whoosh(0.7); } this.gust -= dt;
+    const s = this.s, v = this.v!, R = s.R, f = v.f, o = this.o, up = this.dir; this.blow = windAt(a.copy(up).multiplyScalar(R), this.c.time, s.fleet.windSeed, this.wind); const gust = 0.9 + 0.38 * Math.max(0, Math.sin(this.c.time * 0.31 + 2) * Math.sin(this.c.time * 0.113)) + s.squall * 0.5 + sky.blow * 0.05; this.blow *= gust; if (gust > 1.16 && this.gust <= 0 && this.on) { this.gust = 7; this.c.audio.whoosh(0.7); } this.gust -= dt;
     const side = a.copy(this.head).cross(up).normalize().clone(), off = Math.PI - Math.abs(Math.atan2(this.wind.dot(side), this.wind.dot(this.head))); this.off_ = off; const g = this.g, net = this.net !== null ? 0.42 : 1, turned = going(g, { ...o, best: o.best * net, motor: o.motor * (this.net !== null ? 0.7 : 1) }, { helm, haul, engine, out }, off, this.blow, dt);
     this.head.applyAxisAngle(up, -turned); const was = V().copy(up); up.multiplyScalar(R).addScaledVector(this.head, g.v * dt).addScaledVector(this.wind, g.sail * 0.25 * Math.sin(off) * dt).normalize();
     // Anything in the way: the ground first, then whatever stands or floats in the water.

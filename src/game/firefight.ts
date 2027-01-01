@@ -1,3 +1,4 @@
+import { sky } from './shelter';
 import * as THREE from 'three';
 import { napNow, sizeNow, spellOn } from './strange/spell';
 import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
@@ -1278,7 +1279,7 @@ export class Firefight {
     const step = 0.16 + this.rng.next() * 0.06;
     m.eyeT = step;
     const d = g.pos.distanceTo(this.feet), to = tv.copy(this.feet).sub(g.pos).setY(0).normalize(), front = to.dot(g.face);
-    const range = this.alarmed ? 70 : 24, can = !this.lost && !this.aloof && d < range && (this.alarmed || front > 0.35 || d < 2.2);
+    const range = (this.alarmed ? 70 : 24) * (1 - 0.65 * sky.hide), can = !this.lost && !this.aloof && d < range && (this.alarmed || front > 0.35 || d < 2.2);
     // Head or chest will do.
     m.sees = can && (this.arena.sight(this.headOf(g, tw), this.eye) || this.arena.sight(tw, tx.copy(this.feet).setY(this.feet.y + 0.95)));
     if (this.alarmed) {

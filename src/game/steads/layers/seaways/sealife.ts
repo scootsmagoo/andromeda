@@ -8,6 +8,7 @@ import { OWN } from '../../../../universe/seaways-ships';
 import type { Stead } from '../../../../universe/steads';
 import type { Act, Ctx, Layer, Sight } from '../../../field';
 import { asSite } from '../../kit';
+import { sky } from '../../../shelter';
 import { Angling } from './angling';
 import { OwnBoat } from './boat';
 import { Fleet, V, type Vessel } from './fleet';
@@ -39,7 +40,7 @@ export class SeaLife implements Layer {
   update(dt: number, c: Ctx) {
     this.c = c; if (!this.seas) { const all = c.steads(); if (all.length) { const d = this.body, h = (v: V3) => d.terrain!.height(v.x, v.y, v.z); this.chart ??= chartSeas(d.def.seed, d.def.radius, h, all.filter((s) => s.kind === 'harbour').sort((x, y) => x.nth - y.nth)); spend(1.2, () => { const r = this.chart!.next(); if (r.done) this.seas = r.value; return !!r.done; }); } }
     this.storm = Math.max(0, this.storm - dt); this.squall += ((this.storm > 0 ? 1 : 0) - this.squall) * damp(0.5, dt); for (const p of [...this.plans]) if ((p.t -= dt) < 0) { this.plans.splice(this.plans.indexOf(p), 1); p.go(); }
-    const wet = this.body.heightAt(a.copy(c.near).normalize()) < -3; this.fleet.sea = wet; this.fleet.extraBlow = this.squall * 6; this.fleet.update(dt, this.seas); this.hint = null; this.props.u.uNight.value = this.fleet.glare; this.props.u.uTime.value = c.time % 4000;
+    const wet = this.body.heightAt(a.copy(c.near).normalize()) < -3; this.fleet.sea = wet; this.fleet.extraBlow = this.squall * 6 + sky.blow; this.fleet.update(dt, this.seas); this.hint = null; this.props.u.uNight.value = this.fleet.glare; this.props.u.uTime.value = c.time % 4000;
     const v = this.boat.v; if (v && this.fleet.on === v && !this.boat.on) this.fleet.hold(v, () => this.boat.update(dt)); else this.boat.update(dt); this.voyage.update(dt); this.sport.update(dt); this.shown = this.hint; if (this.squall > 0.3 && Math.random() < dt * 0.5) c.audio.whoosh(this.squall);
   }
   acts(f: V3): Act[] { const near = f.length() - this.R; if (near > 60) return []; return [...this.boat.acts(f), ...this.voyage.acts(f), ...(this.sport.raid?.acts() ?? [])]; }

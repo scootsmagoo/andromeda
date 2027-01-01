@@ -31,6 +31,7 @@ const COATS: [Rgb, Rgb, Rgb][] = [
 export function birthplace(d: PlanetDef, r: Rng): Birthplace {
   const P = d.palette, hue = new Rng(hash32(d.seed, 0x91)).next(), glow = hsl(new Rng(hash32(d.seed, 0x92)).pick([0.48, 0.55, 0.09, 0.95, 0.74, 0.13, 0.33]) + r.range(-0.04, 0.04), 0.8, 0.55), leaf = (d.flora?.leaf ?? [0.1, 0.16, 0.05]) as Rgb, c = r.pick(COATS), k = r.range(0.6, 0.85);
   let a = mixRgb(c[0], P.rock as Rgb, r.range(0, 0.14)), b = c[1]; if (d.type === 'exotic') { a = mixRgb(a, hsl(hue + r.range(-0.1, 0.1), 0.55, 0.36), r.range(0.15, 0.55)); b = mixRgb(b, hsl(hue + 0.5, 0.6, 0.45), r.range(0, 0.5)); }
+  if (d.type !== 'exotic') { const grey = (c: Rgb): Rgb => mixRgb(c, [0.3, 0.27, 0.22].map((q) => q * (c[0] + c[1] + c[2]) * 1.25) as Rgb, 0.3); a = grey(a); b = grey(b); }
   const coat: Coat = { a: [a[0] * k, a[1] * k, a[2] * k], b: [b[0] * 0.85, b[1] * 0.85, b[2] * 0.85], belly: mixRgb(a, c[2], 0.65), glow }, grav = Math.pow(9.8 / Math.max(2.5, d.gravity), 0.18);
   return { type: d.type, coat, hide: hideOf(r, coat), glow, flora: leaf, rock: P.rock as Rgb, sand: P.sand as Rgb, gravity: d.gravity, size: (x, y) => x * Math.pow(y / x, r.next()) * grav };
 }

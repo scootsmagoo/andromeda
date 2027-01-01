@@ -49,7 +49,7 @@ const fresh = (id: string, me: boolean, trim: Trim, man: Manner): Racer => ({ id
 export class Race {
   readonly all: Racer[] = []; readonly soups: Soup[] = []; readonly bills: Bill[] = []; readonly ev: Ev[] = [];
   /** Seconds since the start; less than nothing before it. */ t = 0; rolling = false; taken: Float64Array; order: Racer[] = [];
-  /** How hard the others try, against 1. */ level = 1; hazards = true; items = true;
+  /** How hard the others try, against 1. */ level = 1; hazards = true; items = true; /** How kind it is to the player, 0 to 1: the road holds them better, and whoever is in front waits a little. */ ease = 0;
   private seed = 1;
   constructor(readonly track: Track, readonly laps: number) { this.taken = new Float64Array(track.crates.length).fill(-99); }
   private rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
@@ -76,14 +76,14 @@ export class Race {
     // Forward.
     const on = r.stun > 0 ? 0 : 1; r.burning = i.burn && r.fuel > 0.01 && on > 0 && i.gas; if (r.burning) r.fuel = Math.max(0, r.fuel - dt * 0.3);
     if (r.turbo <= 0) r.push = Math.max(0, r.push - dt * 1.4);
-    let k = 1 + r.push + (r.burning ? 0.36 : 0) + (r.wind > 0 ? 0.5 : 0) + 0.13 * r.slip; if (r.billed > 0) k *= 0.62; if (r.soupy > 0) k *= 0.8; if (r.anvil > 0) k *= 1.04; if (r.scrape > 0) k *= 0.84; if (r.drift) k *= 0.97;
+    let k = 1 + r.push + (r.burning ? 0.36 : 0) + (r.wind > 0 ? 0.5 : 0) + 0.13 * r.slip; if (r.billed > 0) k *= 0.62; if (r.soupy > 0) k *= 0.8; if (r.anvil > 0) k *= 1.04; if (r.scrape > 0) k *= 0.84 + (r.me ? 0.1 * this.ease : 0); if (r.drift) k *= 0.97;
     const top = Math.min(MOST, FLAT * r.trim.top * r.band * k), goal = r.done ? FLAT * 0.62 : i.brake ? 260 : i.gas ? top : top * 0.5;
     r.v += (goal - r.v) * damp((goal > r.v ? 0.85 * r.trim.pull * (k > 1.2 ? 2.4 : 1) : i.brake ? 1.7 : 0.8), dt); if (r.stun > 0) r.v *= Math.exp(-dt * 0.9);
     // Across: the stick asks for a speed sideways, a bend throws everybody outward, and the road holds on to most of that.
     const fast = clamp(r.v / FLAT, 0.25, 2), grip = r.trim.grip * (r.soupy > 0 ? 0.28 : 1) * (r.stun > 0 ? 0.3 : 1);
     if (i.drift && !r.drift && r.v > 520 && on) { r.drift = i.drift; r.charge = 0; } else if (r.drift && (i.drift !== r.drift || r.v < 420 || !on)) this.release(r, i.drift === 0);
     let want = clamp(i.steer, -1, 1) * ACROSS; if (r.drift) want = r.drift * ACROSS * (0.95 + 0.75 * clamp(i.steer * r.drift, -0.85, 1));
-    r.vx += (want * Math.sqrt(fast) * (0.6 + 0.4 * grip) - r.vx) * damp(4.6 * grip * (r.drift ? 0.72 : 1), dt); r.vx -= kr * r.v * r.v * (r.drift ? 0.15 : 0.27) * (r.anvil > 0 ? 0.6 : 1) * dt;
+    r.vx += (want * Math.sqrt(fast) * (0.6 + 0.4 * grip) - r.vx) * damp(4.6 * grip * (r.drift ? 0.72 : 1), dt); r.vx -= kr * r.v * r.v * (r.drift ? 0.15 : 0.27) * (r.me ? 1 - 0.55 * this.ease : 1) * (r.anvil > 0 ? 0.6 : 1) * dt;
     if (r.soupy > 0) r.vx += Math.sin(this.t * 7 + r.x) * 900 * dt;
     r.x += r.vx * dt;
     if (r.drift) { const work = clamp(Math.abs(kr) * 1500 * (kr * r.drift > 0 ? 1 : 0.2), 0, 1); r.charge = Math.min(3, r.charge + dt * (0.42 + 0.75 * work)); }
@@ -182,7 +182,7 @@ export class Race {
   private think(r: Racer, me: Racer | null, dt: number) {
     const T = this.track, i = r.in, m = r.man, s = T.wrap(r.d); if (!this.rolling) return;
     // Nobody is dragged along behind the player: each has a place it wants to be, and may be only so much better or worse than itself.
-    if (me && me !== r) { const g = (me.d - r.d) / FLAT + m.want, k = clamp(g * 0.03, -0.085, 0.13); r.band += (m.skill * this.level * (1 + k) - r.band) * damp(0.7, dt); } else if (!me) r.band = m.skill * this.level;
+    if (me && me !== r) { const E = this.ease, g = (me.d - r.d) / FLAT + m.want - E * (m.want > 0.9 ? 0.4 : 1.5), k = clamp(g * (0.03 + 0.03 * E), -0.085 - 0.2 * E, 0.13 - 0.05 * E); r.band += (m.skill * this.level * (1 + k) - r.band) * damp(0.7, dt); } else if (!me) r.band = m.skill * this.level;
     const look = r.v * 0.75, kr = T.num(T.kr, s + look), W = T.num(T.w, s + look) - r.trim.half - 8;
     let x = clamp(kr * 1300, -1, 1) * W * 0.6 + Math.sin(this.t * (0.3 + m.wander) + r.trim.mass * 9) * W * (0.12 + 0.4 * m.wander), up = 0;
     if ((r.think -= dt) < 0) { r.think = 0.5 + this.rnd(); r.aim = 999; const go = (at: number, px: number, far: number) => { const g = T.ahead(s, at); return g > 90 && g < far && Math.abs(px - x) < W * 0.85; };

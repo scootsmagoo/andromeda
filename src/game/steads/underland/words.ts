@@ -1,4 +1,4 @@
-import type { Sort } from '../../../universe/underland';
+import type { Big } from '../../../universe/underland';
 import type { Table } from '../../../universe/items';
 
 /** What is said and written in each country. `works`: what there is to do, and where; `ends`: what there is to decide. */
@@ -8,7 +8,7 @@ export interface Tale {
   end: { label: string; act: string; line: string; a: { label: string; note: string }; b: { label: string; note: string } }; after: readonly [string, string]; told: readonly [string, string]; chat: readonly string[];
   camp: string; secrets: readonly { title: string; text: string; table: Table; gift?: string }[];
 }
-export const TALE: Record<Sort, Tale> = {
+export const TALE: Record<Big, Tale> = {
   glowwood: {
     names: ['The Glowwood', 'Lanternroot', 'The Low Night'], air: 'A forest of fungus under a sky of glow-worms', title: 'Counts the lights',
     above: 'There is a night down there, with stars in it. They are worms, but nobody has told them that.',

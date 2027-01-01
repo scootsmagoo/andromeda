@@ -1,6 +1,7 @@
 import { clamp, lerp, smoothstep, type Rgb } from '../core/math';
 import { Noise } from '../core/noise';
 import { Rng, hash32 } from '../core/rng';
+import { SMALL, planSmall, type Small } from './underhollow';
 
 /**
  * Countries under the ground: eight sorts of them, each worked out from a seed. Nothing here draws anything or takes any time; `dig` in
@@ -8,7 +9,9 @@ import { Rng, hash32 } from '../core/rng';
  * anybody sees is all of it at once.
  */
 export const SORTS = ['glowwood', 'stillsea', 'chime', 'hanging', 'age', 'chasm', 'salt', 'fog'] as const;
-export type Sort = (typeof SORTS)[number];
+export type Big = (typeof SORTS)[number];
+/** The eight, and the ones no larger than a house: see underhollow.ts. */
+export type Sort = Big | Small;
 export type P3 = [number, number, number];
 /** Something that shines and stays where it is. `size`: how many metres off it is still half as bright. */
 export interface Lamp { x: number; y: number; z: number; c: Rgb; reach: number; size: number }
@@ -24,29 +27,31 @@ export interface Lift { x: number; z: number; r: number; y0: number; y1: number 
 export interface Under {
   sort: Sort; seed: number; /** Which way round it is. */ m: 1 | -1; min: P3; max: P3; cell: number; door: P3; A: number; B: number; zc: number;
   roads: Road[]; pads: Pad[]; /** By name: where something happens. y NaN: on the floor. */ spots: Record<string, P3>; lamps: Lamp[]; puts: Put[]; strew: Strew[]; lifts: Lift[];
-  sea?: number; /** Floor and roof before anything is added. */ h(x: number, z: number): number; t(x: number, z: number): number; wall(x: number, z: number): number; more?(x: number, y: number, z: number, d: number): number; rough: number;
+  sea?: number; /** Metres a second a second, where things are lighter than they should be. */ gravity?: number; /** Floor and roof before anything is added. */ h(x: number, z: number): number; t(x: number, z: number): number; wall(x: number, z: number): number; more?(x: number, y: number, z: number, d: number): number; rough: number;
   /** How many lights there are in the roof. */ worms: number;
 }
 /** Which of them a world has: no two of the same. */
-export function sortOf(world: number, nth: number): Sort { const r = new Rng(hash32(world, 0x0de7)), l = [...SORTS]; for (let i = l.length - 1; i > 0; i--) { const j = r.int(0, i), q = l[i]!; l[i] = l[j]!; l[j] = q; } return l[nth % l.length]!; }
+export function sortOf(world: number, nth: number): Big { const r = new Rng(hash32(world, 0x0de7)), l = [...SORTS]; for (let i = l.length - 1; i > 0; i--) { const j = r.int(0, i), q = l[i]!; l[i] = l[j]!; l[j] = q; } return l[nth % l.length]!; }
 
 export const smin = (a: number, b: number, k: number) => { const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1); return lerp(b, a, h) - k * h * (1 - h); };
 const N0 = NaN;
 
 /** From the ledge down the wall until there is a floor to step off onto. */
-function wind(p: Pick<Under, 'A' | 'B' | 'zc' | 'h'>, y: number, side: number, fall = 0.34, k = 0.84): P3[] {
+export function wind(p: Pick<Under, 'A' | 'B' | 'zc' | 'h'>, y: number, side: number, fall = 0.34, k = 0.84): P3[] {
   const out: P3[] = []; let a = 0, x = 0, z = p.zc + p.B * k; out.push([x, y, z]);
   for (let i = 0; i < 90; i++) { a += 7 / Math.hypot(p.A * k * Math.cos(a), p.B * k * Math.sin(a)); const nx = Math.sin(a) * p.A * k * side, nz = p.zc + Math.cos(a) * p.B * k; y -= Math.hypot(nx - x, nz - z) * fall * (i % 7 === 6 ? 0.1 : 1); x = nx; z = nz; const f = p.h(x, z); if (y <= f + 0.4) { out.push([x, f + 0.1, z]); break; } out.push([x, y, z]); }
   const e = out[out.length - 1]!; out.push([e[0] * 0.84, p.h(e[0] * 0.84, lerp(e[2], p.zc, 0.1)) + 0.1, lerp(e[2], p.zc, 0.1)]); return out;
 }
 
+/** What a plan is put together with. */
+export interface Bench { base(o: { A: number; B: number; pow?: number; roof: number; low: number; Hd: number; rough?: number; h(x: number, z: number): number; t?(x: number, z: number): number; rim?: number; worms?: number; cell?: number }): Under; put(u: Under, id: string, x: number, z: number, s: number | P3, o?: Partial<Put>): void; lamp(u: Under, x: number, y: number, z: number, c: Rgb, size?: number, reach?: number): void; spot(u: Under, k: string, x: number, z: number, y?: number): void; nook(u: Under, k: string, a: number, y: number): void; N: Noise; r: Rng; m: 1 | -1; hill(x: number, z: number, w: number, a: number): number }
 export function planUnder(sort: Sort, seed: number): Under {
-  const r = new Rng(hash32(seed, 0x0de5, SORTS.indexOf(sort))), N = new Noise(hash32(seed, 0x51)), m: 1 | -1 = r.chance(0.5) ? 1 : -1, hill = (x: number, z: number, w: number, a: number) => N.fbm(x, 3.7, z, w, 3, 4) * a;
+  const r = new Rng(hash32(seed, 0x0de5, SORTS.indexOf(sort as Big))), N = new Noise(hash32(seed, 0x51)), m: 1 | -1 = r.chance(0.5) ? 1 : -1, hill = (x: number, z: number, w: number, a: number) => N.fbm(x, 3.7, z, w, 3, 4) * a;
   const shape = (A: number, B: number, pow = 2) => { const zc = -4 - B; return { A, B, zc, rho: (x: number, z: number) => Math.pow(Math.pow(Math.abs(x) / A, pow) + Math.pow(Math.abs(z - zc) / B, pow), 1 / pow) }; };
-  const base = (o: { A: number; B: number; pow?: number; roof: number; low: number; Hd: number; rough?: number; h(x: number, z: number): number; t?(x: number, z: number): number; rim?: number; worms?: number }) => {
+  const base = (o: { A: number; B: number; pow?: number; roof: number; low: number; Hd: number; rough?: number; h(x: number, z: number): number; t?(x: number, z: number): number; rim?: number; worms?: number; cell?: number }) => {
     const s = shape(o.A, o.B, o.pow), { rho } = s, rim = o.rim ?? 9;
     const u: Under = {
-      sort, seed, m, min: [-o.A - 9, o.low - 9, 2 * s.zc - 2], max: [o.A + 9, o.roof + 13, 13], cell: 1.5, door: [0, o.Hd, 0], A: o.A, B: o.B, zc: s.zc, roads: [], pads: [{ x: 0, y: o.Hd, z: -15, r: 8.5, deep: 9, high: 9 }], spots: {}, lamps: [], puts: [], strew: [], lifts: [], rough: o.rough ?? 1.6, worms: o.worms ?? 0,
+      sort, seed, m, min: [-o.A - 9, o.low - 9, 2 * s.zc - 2], max: [o.A + 9, o.roof + 13, 13], cell: o.cell ?? 1.5, door: [0, o.Hd, 0], A: o.A, B: o.B, zc: s.zc, roads: [], pads: [{ x: 0, y: o.Hd, z: -15, r: 8.5, deep: 9, high: 9 }], spots: {}, lamps: [], puts: [], strew: [], lifts: [], rough: o.rough ?? 1.6, worms: o.worms ?? 0,
       h: (x, z) => { const q = Math.min(1.1, rho(x, z)); return o.h(x, z) + rim * Math.pow(q, 7); }, t: (x, z) => { const q = Math.min(1, rho(x, z)); return o.low + ((o.t?.(x, z) ?? o.roof) - o.low) * Math.sqrt(Math.max(0.02, 1 - Math.pow(q, 9))); },
       wall: (x, z) => (1 - rho(x, z)) * Math.min(o.A, o.B) + N.fbm(x, 31, z, 34, 2, 6) * 5,
     }; return u;
@@ -57,8 +62,9 @@ export function planUnder(sort: Sort, seed: number): Under {
   /** A hole in the wall at the end of a crawl, with something in it. */
   const nook = (u: Under, k: string, a: number, y: number, deep = 11) => { const c = Math.sin(a), d = Math.cos(a), x0 = c * u.A * 0.8, z0 = u.zc + d * u.B * 0.8, x1 = c * (u.A - 2), z1 = u.zc + d * (u.B - 2); void deep; u.roads.push({ at: [[x0, y, z0], [(x0 + x1) / 2, y + 0.2, (z0 + z1) / 2], [x1, y + 0.4, z1]], w: 2 }); u.pads.push({ x: x1, y: y + 0.4, z: z1, r: 4.5, deep: 5, high: 5 }); spot(u, k, x1, z1, y + 0.45); };
   const camp = (u: Under, x: number, z: number, c: Rgb = [7, 3.2, 1.1]) => { spot(u, 'camp', x, z); put(u, 'fire', x, z, 1, { glow: [1, 1, 1] }); put(u, 'tent', x + 3.4, z - 1.5, 1, { r: -1.9, wall: [1.1, 1.7] }); put(u, 'roll', x - 2.2, z + 1.2, 1, { r: 0.7 }); put(u, 'post', x - 4.2, z - 2.4, 1, { r: 0.5, glow: [1, 1, 1] }); spot(u, 'bell', x - 4.2, z - 2.4); lamp(u, x, u.h(x, z) + 1.4, z, c, 4, 26); };
-  const ledge = (u: Under) => { const y = u.door[1]; for (const e of [-1, 1]) { put(u, 'post', e * 2.4, -7.5, 1, { y, glow: [1, 1, 1], r: 0 }); } lamp(u, 0, y + 3, -9, [3.2, 2, 1.1], 5, 24); };
+  const ledge = (u: Under) => { const y = u.door[1]; u.roads.push({ at: [[0, y, 1], [0, y, -14]], w: 1.8, thin: 5 }); for (const e of [-1, 1]) { put(u, 'post', e * 2.4, -7.5, 1, { y, glow: [1, 1, 1], r: 0 }); } lamp(u, 0, y + 3, -9, [3.2, 2, 1.1], 5, 24); };
 
+  if ((SMALL as readonly string[]).includes(sort)) return planSmall(sort as Small, { base, put, lamp, spot, nook, N, r, m, hill });
   switch (sort) {
     case 'glowwood': {
       const u = base({ A: 104, B: 112, roof: 60, low: 0, Hd: 30, worms: 5200, h: (x, z) => hill(x, z, 52, 7) + 3 + 9 * Math.exp(-(((x + 30 * m) ** 2 + (z + 160) ** 2) / 700)), t: (x, z) => 60 + hill(z, x, 40, 7) }); ledge(u); u.roads.push({ at: wind(u, 30, m), w: 2.7 });
@@ -74,7 +80,7 @@ export function planUnder(sort: Sort, seed: number): Under {
       ledge(u); u.roads.push({ at: wind(u, 23, m, 0.34), w: 2.7 }); camp(u, 12 * m, -33); spot(u, 'who', 2 * m, -43); spot(u, 'boat', -4 * m, -62, 0.1); spot(u, 'w0', -62 * m, -168); spot(u, 'w1', 70 * m, -150, 0.1); spot(u, 'w2', isle[0] + 9 * m, isle[1] + 10); spot(u, 'end', isle[0], isle[1]);
       put(u, 'tower', isle[0], isle[1], 1, { r: Math.PI * 0.5, wall: [2.6, 11] }); put(u, 'hull', -66 * m, -172, 1, { r: 0.7, tilt: 0.35 }); put(u, 'jetty', -1 * m, -56, 1, { y: 0.5, r: 0 }); put(u, 'hut', 14 * m, -45, 1, { r: 3.3, glow: [1, 0.6, 0.3], wall: [2.6, 4] }); put(u, 'net', 6 * m, -49, 1, { r: 0.4 });
       for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, x = Math.sin(a) * 86, z = -130 + Math.cos(a) * 76; lamp(u, x, -5, z, i % 2 ? [0.4, 3, 3.6] : [0.6, 1.6, 4.4], 16, 70); } lamp(u, isle[0], 24, isle[1], [5.5, 3.4, 1.5], 16, 90); lamp(u, 14 * m, 4, -45, [5, 2.4, 0.9], 5, 26);
-      spot(u, 'slow', isle[0] - 46 * m, isle[1] + 26); spot(u, 's0', 0, -228); nook(u, 's1', 1.6 * m, 4); spot(u, 's2', -38 * m, -98, -7); u.pads.push({ x: -38 * m, y: -9.2, z: -98, r: 5, deep: 3, high: 4 });
+      spot(u, 'slow', isle[0] - 46 * m, isle[1] + 26); spot(u, 's0', 0, -228); nook(u, 's1', 1.6 * m, 4); spot(u, 's2', -38 * m, -98, -9.1); u.pads.push({ x: -38 * m, y: -9.2, z: -98, r: 5, deep: 3, high: 4 });
       u.strew.push({ id: 'spike', n: 210, s: [2, 6], tall: [6, 24], tint: [[0.3, 0.34, 0.36], [0.24, 0.3, 0.34]], on: 'roof' }, { id: 'kelp', n: 260, s: [0.8, 1.3], tall: [3, 7.5], tint: [[0.05, 0.3, 0.28], [0.1, 0.22, 0.36]], glow: [0.1, 0.9, 1], y: [-14, -3] }, { id: 'cap1', n: 60, s: [0.8, 2.4], tint: [[0.4, 0.5, 0.5], [0.5, 0.4, 0.3]], glow: [0.3, 0.8, 1], y: [0.6, 20], off: 3 }, { id: 'rock', n: 150, s: [0.5, 2.6], tint: [[0.14, 0.16, 0.17]], off: 3, sink: 0.3 }, { id: 'frond', n: 160, s: [0.7, 1.6], tint: [[0.1, 0.24, 0.2]], glow: [0.1, 0.5, 0.6], y: [0.4, 20], off: 2.8 }); return u;
     }
     case 'chime': {
@@ -93,11 +99,11 @@ export function planUnder(sort: Sort, seed: number): Under {
       const way: P3[] = [], pads: [number, number, number, number][] = []; let a = 0; for (let i = 0; i <= 78; i++) { const y = lerp(27, -25, i / 78), q = R(y) + 3; if (i) a += 6.5 / q; way.push([Math.sin(a) * q * m, y, zs + Math.cos(a) * q]); if (i % 7 === 3) pads.push([Math.sin(a) * (q + 6.4) * m, y, zs + Math.cos(a) * (q + 6.4), a]); } const up: P3[] = []; { let b = 0; for (let i = 0; i < 26; i++) { const y = 27 + i * 0.9, q = R(y) + 3; if (i) b -= 6.5 / q; up.push([Math.sin(b) * q * m, y, zs + Math.cos(b) * q]); } }
       u.roads.push({ at: way, w: 2.6, thin: 4 }, { at: up, w: 2.4, thin: 4 }); const gate = way[0]!; u.roads.push({ at: [[0, 24, -18], [1, 25.6, -30], [0.6, 27, -44], [0, 27.6, -56], [0, 27.2, gate[2] + 1]], w: 2, thin: 3 });
       pads.forEach(([x, y, z, b], i) => { u.pads.push({ x, y, z, r: 5, deep: 3.4, high: 7 }); const s = 0.95; put(u, i % 3 === 1 ? 'pod1' : 'pod0', x, z, s, { y, r: b * m + Math.PI, glow: [1, 0.62, 0.34], wall: [2.5, 4] }); lamp(u, x, y + 2.4, z, [4.6, 2.5, 1.1], 5, 27); });
-      way.forEach((p, i) => { if (i % 7 === 0) { put(u, 'post', p[0] + Math.sin(i) * 0.1, p[2], 1, { y: p[1], glow: [1, 1, 1], r: 0 }); lamp(u, p[0], p[1] + 2.4, p[2], [4.2, 2.6, 1.3], 5, 24); } }); const W = (i: number): P3 => way[i]!; u.spots.w0 = W(18); u.spots.w1 = W(44); u.spots.w2 = W(66); u.spots.who = W(3); u.spots.end = way[78]!; u.spots.camp = W(31); u.spots.shop = W(10); u.spots.bell = W(33); u.spots.slowly = [0, -33, zs]; put(u, 'roll', W(31)[0], W(31)[2], 1, { y: W(31)[1] });
+      way.forEach((p, i) => { if (i % 7 === 0) { put(u, 'post', p[0] + Math.sin(i) * 0.1, p[2], 1, { y: p[1], glow: [1, 1, 1], r: 0 }); lamp(u, p[0], p[1] + 2.4, p[2], [7, 4.1, 1.9], 6, 28); } }); const W = (i: number): P3 => way[i]!; u.spots.w0 = W(18); u.spots.w1 = W(44); u.spots.w2 = W(66); u.spots.who = W(3); u.spots.end = way[78]!; u.spots.camp = W(31); u.spots.shop = W(10); u.spots.bell = W(33); u.spots.slowly = [0, -33, zs]; put(u, 'roll', W(31)[0], W(31)[2], 1, { y: W(31)[1] });
       for (const k of ['w0', 'w1', 'w2']) { const p = u.spots[k]!; put(u, 'winch', p[0], p[2], 1, { y: p[1], r: Math.atan2(p[0], p[2] - zs) }); }
       // Whoever falls off lands in something soft, and there is warm air to come back on.
       for (let i = 0; i < 4; i++) { const b = 0.7 + i * 1.57, x = Math.sin(b) * 62, z = zs + Math.cos(b) * 62; u.lifts.push({ x, z, r: 6.5, y0: -60, y1: 32 }); lamp(u, x, -38, z, [3.6, 1.6, 0.6], 9, 46); put(u, 'vent', x, z, 1.5, { glow: [1, 0.5, 0.2] }); } for (let i = 0; i < 5; i++) { const b = i * 1.26, x = Math.sin(b) * 34, z = zs + Math.cos(b) * 40; lamp(u, x, -38, z, [0.5, 2.4, 3], 13, 60); }
-      spot(u, 's0', 0, zs - 30, -46); u.spots.s1 = up[24]!; nook(u, 's2', 2.2, -36); u.roads.push({ at: wind(u, 24, -m, 0.37, 0.87), w: 2.3 });
+      spot(u, 's0', 0, zs - 30); u.spots.s1 = up[24]!; nook(u, 's2', 2.2, -36); u.roads.push({ at: wind(u, 24, -m, 0.37, 0.87), w: 2.3 });
       u.strew.push({ id: 'cap0', n: 90, s: [5, 11], tall: [5, 12], tint: [[0.3, 0.3, 0.5], [0.2, 0.4, 0.42]], glow: [0.2, 0.8, 1], y: [-60, -28], wall: [0.11, 0.8], off: 4 }, { id: 'cap2', n: 300, s: [0.4, 1.6], tint: [[0.4, 0.45, 0.5]], glow: [0.3, 0.9, 1], off: 2.4, y: [-60, -20] }, { id: 'spike', n: 200, s: [2, 6], tall: [5, 19], tint: [[0.34, 0.31, 0.27]], on: 'roof' }, { id: 'hang', n: 70, s: [0.6, 1], tall: [6, 16], tint: [[0.5, 0.45, 0.4]], glow: [1, 0.7, 0.4], on: 'roof' }); return u;
     }
     case 'age': {
@@ -128,7 +134,7 @@ export function planUnder(sort: Sort, seed: number): Under {
     }
     default: {
       const mid = (z: number) => m * (34 * Math.sin((z + 30) / 46)), u = base({ A: 108, B: 122, roof: 56, low: -11, Hd: 27, rim: 12, worms: 1300, h: (x, z) => { const d = Math.abs(x - mid(z)) + N.fbm(x, 9, z, 30, 2, 6) * 5; return -9 + 15 * smoothstep(20, 44, d) + hill(x, z, 34, 3.4) + 5 * smoothstep(-204, -226, z); }, t: (x, z) => 56 + hill(z, x, 40, 8) });
-      const stacks = Array.from({ length: 9 }, (_, i) => { const z = -62 - i * 17, e = i % 2 ? 1 : -1; return { x: mid(z) + e * r.range(3, 12), z, r: r.range(3, 5.5), y: r.range(1.4, 6) }; }); u.more = (x, y, z, d) => { for (const s of stacks) d = smin(d, Math.max(Math.hypot(x - s.x, z - s.z) - s.r - 2 * Math.exp(-(y + 9) / 4), y - s.y), 2.2); return d; };
+      const stacks = Array.from({ length: 9 }, (_, i) => { const z = -62 - i * 17, e = i % 2 ? 1 : -1, x = mid(z) + e * r.range(3, 12); return { x: [-70, -128, -182].some((w, k) => Math.hypot(x - mid(w) - (k - 1) * 6, z - w) < 11) ? mid(z) + e * 17 : x, z, r: r.range(3, 5.5), y: r.range(1.4, 6) }; }); u.more = (x, y, z, d) => { for (const s of stacks) d = smin(d, Math.max(Math.hypot(x - s.x, z - s.z) - s.r - 2 * Math.exp(-(y + 9) / 4), y - s.y), 2.2); return d; };
       ledge(u); u.roads.push({ at: wind(u, 27, m), w: 2.7 }); camp(u, 62 * m, -66); spot(u, 'who', 55 * m, -72); [[-70], [-128], [-182]].forEach(([z], i) => { spot(u, `w${i}`, mid(z!) + (i - 1) * 6, z!); }); spot(u, 'end', mid(-210) + 2, -213); put(u, 'weir', mid(-210), -216, 1, { r: 0, from: 20 }); spot(u, 'fold', 48 * m, -84); put(u, 'pen', 48 * m, -84, 1, { r: 0.5 });
       for (let i = 0; i < 6; i++) { const z = -98 - (i % 3) * 9, x = mid(z) + (i > 2 ? 9 : -9); put(u, 'hut', x, z, 0.9, { r: i * 1.1, glow: [0.15, 0.25, 0.3], wall: [2.4, 3.4] }); } for (let i = 0; i < 7; i++) { const z = -52 - i * 25, x = mid(z); put(u, 'buoy', x, z, 1, { glow: [1, 0.7, 0.3] }); lamp(u, x, 2.5, z, [4.4, 2.6, 1], 8, 40); } for (let i = 0; i < 7; i++) { const z = -40 - i * 30, e = i % 2 ? 1 : -1; lamp(u, mid(z) + e * 52, 12, z, i % 3 ? [1, 2.3, 3.6] : [2.4, 1.5, 3.4], 13, 58); }
       nook(u, 's0', -1.5 * m, 8); spot(u, 's1', mid(-107), -107); spot(u, 's2', stacks[6]!.x, stacks[6]!.z, stacks[6]!.y + 0.2);

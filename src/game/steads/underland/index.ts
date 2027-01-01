@@ -10,7 +10,7 @@ import { UnderLife } from '../../../render/steads/underland-life';
 import { AIR } from '../../../render/steads/underland-look';
 import { properName } from '../../../universe/names';
 import type { Prop, PropKind } from '../../../universe/openplan';
-import { sortOf, type Sort } from '../../../universe/underland';
+import { sortOf, type Big } from '../../../universe/underland';
 import type { Soul } from '../../places/open';
 import { SteadPlace, V, asSite, type Act, type Ctx, type Stead, type SteadMaker } from '../kit';
 import { UnderRoom } from './room';
@@ -19,8 +19,8 @@ import { TALE } from './words';
 
 /** A hole with a warm wind coming out of it, somebody beside it who lends out sails, and a country at the bottom. */
 export class UnderPlace extends SteadPlace {
-  /** For tools/underland.mjs: any of them, behind any door. */ static force: Sort | null = null;
-  sort: Sort; kit: UnderKit | null = null; life: UnderLife | null = null; mark: Mark; called: string; readonly keeper: string; private mouth: Mouth | null = null; private dig: Generator<void, Mouth> | null; private soul: Soul; private met = false; private back = false; private flags: { m: THREE.Mesh; r: number }[] = []; /** Milliseconds the slowest spoonful took, and going in: for the tools. */ readonly slow: string[] = []; readonly cost = { step: 0, enter: 0 };
+  /** For tools/underland.mjs: any of them, behind any door. */ static force: Big | null = null;
+  sort: Big; kit: UnderKit | null = null; life: UnderLife | null = null; mark: Mark; called: string; readonly keeper: string; private mouth: Mouth | null = null; private dig: Generator<void, Mouth> | null; private soul: Soul; private met = false; private back = false; private flags: { m: THREE.Mesh; r: number }[] = []; /** Milliseconds the slowest spoonful took, and going in: for the tools. */ readonly slow: string[] = []; readonly cost = { step: 0, enter: 0 };
   constructor(stead: Stead, body: PlanetBody, c: Ctx) {
     super(stead, body, c); this.sort = UnderPlace.force ?? sortOf(body.def.seed, stead.nth); this.mark = markOf(c, stead, body); this.most = 4; const r = this.rng, g = this.ground; this.called = new Rng(hash32(stead.seed, 0xca11)).pick(TALE[this.sort].names);
     this.dig = mouthOf(c.world, this.seat, stead.seed, AIR[this.sort].hue); const p = (k: PropKind, x: number, z: number, a: number, n = 0): Prop => ({ k, x, z, r: a, n, seed: hash32(stead.seed, x * 8, z * 8, 3) });
@@ -31,7 +31,7 @@ export class UnderPlace extends SteadPlace {
     this.lamps.push({ x: 10.5, y: g(10.5, 12) + 1, z: 12, c: [1, 0.5, 0.2], p: 2.6, r: 11, far: true }, { x: 0, y: g(0, 0) + 1.5, z: 0, c: AIR[this.sort].hue, p: 1.6, r: 9 }); this.fires.push({ x: 10.5, y: g(10.5, 12) + 0.12, z: 12, size: 0.9, smoke: 0.4, spit: 0.05 }, /* The warm wind, which can be seen from a good way off. */ { x: 0, y: g(0, 0) - 1, z: 0, size: 0.35, smoke: 2.2, spit: 0 }); this.finish(k); this.keeper = properName(new Rng(stead.seed ^ 0x4ee9)); this.soul = this.add({ pos: V(6.2, g(6.2, 10.4), 10.4), seed: r.seed() & 0xffffff, face: V(-0.3, 0, 1).normalize() });
   }
   /** For looking at any of them: tools/underland.mjs. */
-  dive(sort: Sort) { this.forget(); this.sort = sort; this.called = new Rng(hash32(this.stead.seed, 0xca11)).pick(TALE[sort].names); this.mark = markOf(this.c, this.stead, this.body); }
+  dive(sort: Big) { this.forget(); this.sort = sort; this.called = new Rng(hash32(this.stead.seed, 0xca11)).pick(TALE[sort].names); this.mark = markOf(this.c, this.stead, this.body); }
   private forget() { this.kit?.dispose(); this.life?.dispose(); this.kit = null; this.life = null; }
   private brew() { const seed = hash32(this.stead.seed, 0x0dee); this.kit ??= new UnderKit(this.sort, seed); this.life ??= new UnderLife(this.c.world, this.sort, seed); spend(3, () => { const t = performance.now(), a = this.kit!.step(), b = !a ? false : this.life!.step(); const q = performance.now() - t; this.cost.step = Math.max(this.cost.step, q); if (q > 12) this.slow.push(`${a ? 'life' : 'kit'} ${this.kit!.at} ${q.toFixed(0)}`); return a && b; }); }
   get deepReady() { return !!this.kit?.fine; }

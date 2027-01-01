@@ -72,7 +72,7 @@ export class OwnBoat implements Mount {
   /** Not solid to herself. */ self = false;
   private pose(dt: number) {
     const v = this.v!, g = this.g; v.speed = g.v; v.sail = g.sail; v.lean = 0; const side = a.copy(this.head).cross(this.dir).normalize(), lee = Math.sign(this.wind.dot(side) || 1), A = Math.PI - this.off_, run = 1 - saturate((A - 0.3) / 2.1), k = dt ? damp(2.4, dt) : 1, u = v.u, full = lee * g.sail * saturate(this.blow / 8) * lerp(0.2, 1, saturate((this.off_ - 0.45) / 0.4));
-    u.uBoom.value += (lee * lerp(0.14, 1.35, run) * (g.sail > 0.03 ? 1 : 0) - u.uBoom.value) * k; u.uFill.value += (full - u.uFill.value) * k; u.uLuff.value = g.sail * saturate((0.75 - this.off_) / 0.35); v.lean = lee * (g.lean - 0.02) - Math.sin(this.off_) * g.sail * 0; const heel = v.f.heel; (v.f as { heel: number }).heel = 0; v.place(this.dir, this.head, dt, this.s.fleet.wave, this.wind, this.blow); (v.f as { heel: number }).heel = heel;
+    u.uBoom.value += (lee * lerp(0.14, 1.35, run) * (g.sail > 0.03 ? 1 : 0) + (g.sail <= 0.03 && this.s.angling.on && this.s.angling.ship === v ? -Math.sign(v.f.rail1[0]) * 1.1 : 0) - u.uBoom.value) * k; u.uFill.value += (full - u.uFill.value) * k; u.uLuff.value = g.sail * saturate((0.75 - this.off_) / 0.35); v.lean = lee * (g.lean - 0.02) - Math.sin(this.off_) * g.sail * 0; const heel = v.f.heel; (v.f as { heel: number }).heel = 0; v.place(this.dir, this.head, dt, this.s.fleet.wave, this.wind, this.blow); (v.f as { heel: number }).heel = heel;
   }
 
   // ---- With somebody at the tiller

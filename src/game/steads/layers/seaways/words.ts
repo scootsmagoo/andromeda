@@ -14,7 +14,7 @@ export const WORK = [['Haul in the sheet', 'That is it. Hand over hand. You have
 export const squall = (s: number) => pick(s, 5, ['Here it comes. Everybody on a rope!', 'Squall! Get that sail in, or it goes on without us!', 'Hold on to something, then haul on it!']);
 export const RAID = 'Black sails! If you have a gun, now is a good time to be a passenger who has a gun.';
 export const DEEP = ['Everybody hush. Look over the side. No, straight down.', 'Engines off, if we had any. She is right underneath.', 'Nobody move. It is only having a look.'] as const;
-export const afterDeep = (C: Culture) => `That is good luck for a year. ${C.thanks}, old one.`;
+export const afterDeep = (C: Culture) => `That is good luck for a year. ${C.thanks}`;
 export const landfall = (s: number, to: string) => pick(s, 6, [`${to}. Told you it would still be there.`, `There is ${to}. You can smell the bread from here if the wind is kind.`, `${to}, ladies, gentlemen and others.`]);
 /** A short tune that belongs to one world: steps of a scale, and how long each lasts in beats. */
 export function tuneOf(seed: number): { midi: number; beats: number }[] { const r = new Rng(hash32(seed, 0x70e)), scale = r.pick([[0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 2, 5, 7, 9], [0, 2, 3, 7, 8]]), base = r.int(57, 64), a: { midi: number; beats: number }[] = [], phrase = () => { let k = r.int(2, 6), left = 8; const o: typeof a = []; while (left > 0) { const b = Math.min(left, r.pick([1, 1, 1, 2, 0.5, 0.5])); o.push({ midi: base + 12 * Math.floor(k / 5) + scale[k % 5]!, beats: b }); k = Math.max(0, Math.min(11, k + r.pick([-2, -1, -1, 1, 1, 2]))); left -= b; } return o; }, A = phrase(), B = phrase(); return [...A, ...A, ...B, ...A]; }

@@ -30,4 +30,8 @@ describe('fish', () => {
     expect(good / n).toBeGreaterThan(0.93); expect(bad / n).toBeLessThan(0.75); expect(bad / n).toBeGreaterThan(0.1);
   });
   it('bite by the hour and the depth', () => { const all = fishesOf(3), r = new Rng(1); for (let i = 0; i < 200; i++) { const b = biteOf(all, r, false, 5); expect(b.f.night || b.f.deep).toBe(false); expect(b.kg).toBeGreaterThanOrEqual(Math.floor(b.f.kg[0] * 10) / 10 - 0.1); } });
+  it('keeps feet on the outrigger\u2019s platform at both ends of it', () => {
+    const d = new Decks(SPEC.proa), p = SPEC.proa.raised![0]!;
+    for (const z of [p.z0 - 0.05, p.z1 + 0.05, p.z1 + 0.28]) { const to = d.shove(1.2, 1.02, z, 0.3); expect(to).not.toBeNull(); expect(d.floor(to![0], 1.1, to![1])).toBeGreaterThan(0.5); }
+  });
 });

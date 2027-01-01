@@ -81,7 +81,7 @@ export class Decks {
     if (y > deck - 0.7) {
       // Over the rail is over the rail: somebody who has jumped that high means it.
       const up = (f.raised ?? []).some((q) => y > q.y - 0.5 && z > q.z0 - 0.4 && z < q.z1 + 0.4 && q.y > deck + 0.5), top = (up ? (f.raised ?? [])[0]!.y + 0.9 : deck + Math.max(0.55, f.rail)) - 0.12; if (y > top) return moved ? [x, z] : null;
-      const w = Math.max(0.15, half(f, clamp(t, 0.02, 1)) - 0.1 - r), hi = wing ? wing.x! + wing.w! - r * 0.6 : w, lo = -w, e = 0.35 / f.L + r / f.L; if (Math.abs(x) < half(f, clamp(t, 0.02, 1)) + 0.35 || (wing && x < hi + 0.5)) { if (x > hi) { x = hi; moved = true; } else if (x < lo) { x = lo; moved = true; } if (t < 0.05 + e && t > -0.02) { z = (0.05 + e - 0.5) * f.L; moved = true; } else if (t > 1 - e && t < 1.03) { z = (1 - e - 0.5) * f.L; moved = true; } }
+      const w = Math.max(0.15, half(f, clamp(t, 0.02, 1)) - 0.1 - r), hi = wing ? wing.x! + wing.w! - r * 0.6 : w, lo = -w, e = 0.35 / f.L + r / f.L; if (Math.abs(x) < half(f, clamp(t, 0.02, 1)) + 0.35 || (wing && x < hi + 0.5)) { if (x > hi) { x = hi; moved = true; } else if (x < lo) { x = lo; moved = true; } if (wing && x > w) { const z2 = Math.min(wing.z1 - 0.12, Math.max(wing.z0 + 0.12, z)); if (z2 !== z) { z = z2; moved = true; } } if (t < 0.05 + e && t > -0.02) { z = (0.05 + e - 0.5) * f.L; moved = true; } else if (t > 1 - e && t < 1.03) { z = (1 - e - 0.5) * f.L; moved = true; } }
     } else if (y < sheer(f, clamp(t, 0, 1)) && t > 0 && t < 1) { const w = half(f, t) * 0.95 + r; if (Math.abs(x) < w) { x = Math.sign(x || 1) * w; moved = true; } }
     return moved ? [x, z] : null;
   }

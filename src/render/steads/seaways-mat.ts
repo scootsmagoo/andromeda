@@ -98,10 +98,10 @@ export class Wakes {
           float arm = edge + max(z, 0.0) * 0.30, d = x - arm, a1 = exp(-pow(d / (0.35 + z * 0.02), 2.0)) * exp(-z / (6.0 + v * 4.2)) * smoothstep(-0.6, 1.4, z);
           float d3 = x - (B * 0.8 + max(z - L * 0.9, 0.0) * 0.26), a2 = exp(-pow(d3 / (0.5 + z * 0.02), 2.0)) * smoothstep(L * 0.8, L * 1.05, z) * exp(-(z - L) / (5.0 + v * 4.0));
           float rub = smoothstep(0.75, 0.0, x - edge) * step(z, L * 1.02) * step(0.0, z) * 0.75;
-          float aft = z - L * 0.96, churn = smoothstep(-0.5, 1.5, aft) * exp(-max(aft, 0.0) / (4.0 + v * 5.5)) * smoothstep(1.0, 0.45, x / (B * 0.85 + max(aft, 0.0) * 0.035));
+          float aft = z - L * 0.96, churn = smoothstep(-0.5, 1.5, aft) * exp(-max(aft, 0.0) / (3.0 + v * 3.6)) * smoothstep(1.0, 0.45, x / (B * 0.85 + max(aft, 0.0) * 0.035));
           // Long low waves riding along outside it all.
           float feather = sin((z * 0.77 - x * 0.64) * 6.28 / (1.4 + v * 0.42) + n1.g * 2.0), fan = smoothstep(arm + 1.0 + z * 0.06, arm, x) * smoothstep(arm * 0.45, arm * 0.9, x) * smoothstep(L * 0.3, L, z) * exp(-z / (12.0 + v * 4.0)) * 0.16 * smoothstep(0.2, 1.0, feather);
-          float f = (a1 * 1.0 + a2 * 0.7 + rub * 0.8 + churn * 1.15) * fast * vH.w; f = min(f, 1.25); f = smoothstep(0.36, 0.95, f * (0.2 + 1.5 * n)) * min(1.0, 0.35 + f * 0.6); f = max(f * 0.92, fan * fast * vH.w * (0.4 + n));
+          float f = (a1 * 1.0 + a2 * 0.7 + rub * 0.8 + churn * 1.15) * fast * vH.w; f = min(f, 1.25); f = smoothstep(0.36, 0.95, f * (0.2 + 1.5 * n)) * min(1.0, 0.35 + f * 0.6); f *= 0.5 + 0.5 * smoothstep(0.3, 0.62, n2.g * 0.6 + n1.b * 0.4); f = max(f * 0.84, fan * fast * vH.w * (0.4 + n));
           f *= smoothstep(1.0, 0.85, x / (B * 1.6 + 1.2 + max(z, 0.0) * 0.42)) * smoothstep(0.0, 0.12, (L * 1.1 + v * 11.0 + 8.0 - z) / (L + v * 11.0)) * seen * mix(0.55, 1.0, far); if (f < 0.004) discard;
           gl_FragColor = vec4(vec3(0.78, 0.86, 0.88) * foamLight() * f, f * 0.95);
         }` }));
@@ -122,8 +122,8 @@ export class WindSheet {
       vertexShader: 'uniform vec3 uX, uZ; varying vec2 vQ; varying vec3 vP; void main() { vQ = position.xy * 170.0; vec4 v = modelViewMatrix * vec4(uX * vQ.x + uZ * vQ.y, 1.0); vP = v.xyz; gl_Position = projectionMatrix * v; }',
       fragmentShader: /* glsl */ `${SEA_FRAG} uniform float uK, uBlow; uniform vec2 uGone;
         void main() { float seen = over() * uK * smoothstep(165.0, 60.0, length(vQ)); if (seen <= 0.003) discard; vec2 w = vQ + uGone;
-          float gust = smoothstep(0.52, 0.72, texture2D(uDetail, vec2(w.x / 120.0, (w.y - uTime * uBlow * 0.9) / 210.0)).r), rip = texture2D(uDetail, vec2(w.x / 2.2, (w.y - uTime * 1.4) / 1.1)).r, line = texture2D(uDetail, vec2(w.x / 2.6, (w.y - uTime * 1.1) / 62.0)).r, br = texture2D(uDetail, (w - vec2(0.0, uTime * 1.1)) / 9.0).r;
-          float foam = smoothstep(0.66, 0.8, line * 0.75 + br * 0.3) * (0.18 + 0.4 * gust) * smoothstep(3.0, 11.0, uBlow), cat = gust * smoothstep(0.42, 0.75, rip) * 0.34;
+          float gust = smoothstep(0.52, 0.72, texture2D(uDetail, vec2(w.x / 120.0, (w.y - uTime * uBlow * 0.9) / 210.0)).r), rip = texture2D(uDetail, vec2(w.x / 2.2, (w.y - uTime * 1.4) / 1.1)).r, line = texture2D(uDetail, vec2(w.x / 9.0, (w.y - uTime * 1.1) / 150.0)).r, thin = texture2D(uDetail, vec2(w.x / 0.9, (w.y - uTime * 1.1) / 5.0)).r, br = texture2D(uDetail, (w - vec2(0.0, uTime * 1.1)) / 9.0).r;
+          float foam = smoothstep(0.6, 0.8, line * 0.62 + br * 0.22 + thin * 0.2) * smoothstep(0.36, 0.7, thin) * (0.07 + 0.2 * gust) * smoothstep(3.0, 11.0, uBlow), cat = gust * smoothstep(0.42, 0.75, rip) * 0.34;
           gl_FragColor = vec4(vec3(0.75, 0.84, 0.86) * foamLight() * foam, foam + cat * (1.0 - foam)) * seen; }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.sky = new FxFollow(body.group); this.sky.add(this.mesh); world.fx.add(this.sky); this.mesh.visible = false;
   }

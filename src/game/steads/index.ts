@@ -27,6 +27,8 @@ abstract class Many implements Layer {
   scan(f: V3) { return [...this.all()].map((l) => l.scan?.(f) ?? null).filter(Boolean).join('. ') || null; }
   prompts(): [string, string][] { const o: [string, string][] = []; for (const l of this.all()) { const q = l.prompts?.(); if (q) o.push(...q); } return o; }
   goal(): ReturnType<NonNullable<Layer['goal']>> { for (const l of this.all()) { const g = l.goal?.(); if (g) return g; } return null; }
+  get indoors() { for (const l of this.all()) if (l.indoors) return true; return false; }
+  get amid() { for (const l of this.all()) if (l.amid) return true; return false; }
   readonly quarry: Quarry = {
     line: (from, dir, max) => { let best = null as ReturnType<Quarry['line']>; for (const l of this.all()) best = l.quarry?.line(from, dir, best ? best.d : max) ?? best; return best; },
     near: (at, r, out) => { for (const l of this.all()) l.quarry?.near(at, r, out); },

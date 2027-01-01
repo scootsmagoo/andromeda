@@ -60,7 +60,10 @@ void main() {
     if (kind == ${M.gold}) {
       // Beaten sheet: seams across it, and the whole sky in it, softly.
       vec2 g = abs(fract(vU / vec2(46.0, 46.0)) - 0.5); float pw = max(fwidth(vU.x), fwidth(vU.y)) / 46.0, seam = smoothstep(0.47 - pw, 0.5, max(g.x, g.y)) * (1.0 - smoothstep(0.1, 0.4, pw)), hh = h21(floor(vU / 46.0) + vSeed * 13.0); vec3 m = normalize(n + (vec3(hh, fract(hh * 7.1), fract(hh * 13.7)) - 0.5) * 0.1 * (1.0 - smoothstep(0.1, 0.5, pw)));
-      c = base * (E * 0.5 + env(vP, reflect(-v, m), 0.16) * 0.9) * (1.0 - 0.55 * seam) * (0.85 + 0.3 * hh);
+      vec3 rf = reflect(-v, m); c = base * (E * 0.75 + env(vP, rf, 0.1) * 1.35) * (1.0 - 0.55 * seam) * (0.75 + 0.5 * hh);
+      // With the star behind it, light gets through at every seam, and here and there a sheet is thin enough to burn.
+      float through = smoothstep(0.1, 0.8, dot(n, normalize(vP))) * uLit * (1.0 - cold); c += vec3(1.0, 0.66, 0.24) * through * (2.6 * seam + 0.16 * hh * hh + 1.1 * step(0.94, hh) * (0.7 + 0.3 * sin(hh * 900.0 + vSeed * 40.0))) ;
+      c += vec3(1.0, 0.8, 0.45) * pow(max(1.0 - abs(dot(n, v)), 0.0), 4.0) * 0.5 * (1.0 - cold);
     } else {
       c = base * E; if (kind != ${M.leaf} && kind != ${M.rock}) c += env(vP, reflect(-v, n), 0.3) * 0.05;
       if (kind == ${M.wall}) { vec2 q = vU / vec2(9.0, 11.0), id = floor(q), f = fract(q); float on = step(0.42, h21(id + floor(vSeed * 255.0))), w = step(0.26, f.x) * step(f.x, 0.74) * step(0.24, f.y) * step(f.y, 0.8) * step(4.0, vU.y), pw = max(fwidth(q.x), fwidth(q.y)); w = mix(w, 0.2, smoothstep(0.3, 1.0, pw)); c *= 1.0 - 0.6 * w; glow += vec3(1.0, 0.55, 0.2) * (2.4 * w * on * uLit * (1.0 - cold)) * (0.6 + 0.8 * h21(id + 3.3)); }

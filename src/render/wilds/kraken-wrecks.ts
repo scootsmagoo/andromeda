@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TAU, clamp, lerp, type Rgb } from '../../core/math';
+import { TAU, clamp, lerp, smoothstep, type Rgb } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { KIND, SIZE, type Kind, type Plan, type Wreck } from '../../game/wilds/kraken/plan';
 import { buildHull, buildMini, colours, shipSkin, type ShipClass } from '../hulls';
@@ -50,7 +50,7 @@ function hulk(): Kit {
 const MINI: Partial<Record<Kind, [ShipClass, number]>> = { capital: ['capital', 3], hauler: ['hauler', 1], barge: ['barge', 0], freighter: ['freighter', 4], courier: ['courier', 2] };
 
 /** Years of it: the paint has gone brown and grey, whoever's it was. */
-function old<T extends THREE.MeshStandardMaterial>(m: T): T { const was = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m); m.onBeforeCompile = (s, r) => { was(s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', 'if (gKind != 3.0 && gKind != 14.0) { float ln = dot(diffuseColor.rgb, vec3(0.34)), ru = texture2D(uDetail, vLP.zx / 90.0 + vInst.z * 3.0).r; diffuseColor.rgb = mix(vec3(ln) * mix(vec3(0.95, 0.92, 0.9), vec3(1.2, 0.72, 0.46), smoothstep(0.42, 0.62, ru)), diffuseColor.rgb, 0.36) * 0.62; }\n#include <lights_physical_fragment>'); }; m.customProgramCacheKey = () => `${key()}-old`; return m; }
+function old<T extends THREE.MeshStandardMaterial>(m: T): T { const was = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m); m.onBeforeCompile = (s, r) => { was(s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', 'if (gKind != 3.0 && gKind != 14.0) { float ln = dot(diffuseColor.rgb, vec3(0.34)), ru = texture2D(uDetail, vLP.zx / 90.0 + vInst.z * 3.0).r; diffuseColor.rgb = mix(vec3(ln) * mix(vec3(0.95, 0.92, 0.9), vec3(1.2, 0.72, 0.46), smoothstep(0.42, 0.62, ru)), diffuseColor.rgb, 0.36) * 1.05; }\n#include <lights_physical_fragment>'); }; m.customProgramCacheKey = () => `${key()}-old`; return m; }
 interface Group { near: THREE.InstancedMesh; far: THREE.InstancedMesh; n: number; f: number }
 const m4 = new THREE.Matrix4(), sc = V(), e = V();
 export class Wrecks {
@@ -61,7 +61,7 @@ export class Wrecks {
     for (const kind of KIND) { const mini = MINI[kind], near = mini ? buildHull(mini[0], mini[1], 0, false).geo : kind === 'broken' ? broken(false) : kind === 'ribs' ? ribs(false) : kind === 'wheel' ? wheel(false) : hulk(); yield; const far = mini ? buildMini(mini[0], mini[1]) : kind === 'broken' ? broken(true) : kind === 'ribs' ? ribs(true) : kind === 'wheel' ? wheel(true) : hulk(); w.put(kind, near.build(), far.build()); yield; }
     w.scatter(world); return w;
   }
-  private mat: THREE.MeshStandardMaterial; private time: THREE.IUniform;
+  private grown = 1; private mat: THREE.MeshStandardMaterial; private time: THREE.IUniform;
   private constructor(world: World, gloom: Gloom, private plan: Plan) {
     const u = hullUniforms(world.tex.detail, colours(3), null); this.time = u.uTime!; this.mat = belong(old(shipSkin(world.lit, u)), gloom, true); this.made.push(this.mat); this.near2 = (world.least ? 1100 : world.quality === 'low' ? 1700 : world.quality === 'medium' ? 3200 : 5200) ** 2;
     this.bits = null as unknown as THREE.InstancedMesh;
@@ -79,10 +79,10 @@ export class Wrecks {
   }
   /** Whether the loose bits are worth drawing. */
   crumbs(on: boolean) { this.bits.visible = on; }
-  private write(w: Wreck, m: THREE.InstancedMesh, i: number) { m4.compose(w.pos, w.quat, sc.setScalar(w.gone ? 1e-3 : w.s)); m.setMatrixAt(i, m4); (m.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute).setXYZW(i, w.lit > 0.9 ? 0.6 : 0, w.lit * 0.8, w.seed, lerp(0.85, 0.3, clamp(w.lit, 0, 1))); }
+  private write(w: Wreck, m: THREE.InstancedMesh, i: number) { m4.compose(w.pos, w.quat, sc.setScalar(w.gone ? 1e-3 : w.s > 3.7 || w.loose ? w.s : w.s * this.grown)); m.setMatrixAt(i, m4); (m.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute).setXYZW(i, w.lit > 0.9 ? 0.6 : 0, w.lit * 0.8, w.seed, lerp(0.85, 0.3, clamp(w.lit, 0, 1))); }
   /** `look` is which way the camera faces: what is well behind it is not drawn. */
   update(cam: V3, look: V3, time: number) {
-    this.time.value = time % 3600; const redo = this.dirty || cam.distanceToSquared(this.last) > 200 ** 2 || look.dot(this.faced) < 0.99;
+    this.time.value = time % 3600; /* From far off they are drawn bigger than they are, or they would be crumbs. */ this.grown = 1 + 1.3 * smoothstep(23e3, 37e3, cam.length()); const redo = this.dirty || cam.distanceToSquared(this.last) > 200 ** 2 || look.dot(this.faced) < 0.99;
     if (redo) {
       for (const q of this.g.values()) q.n = q.f = 0;
       for (const w of this.plan.wrecks) if (!w.loose) { const q = this.g.get(w.kind)!, reach = SIZE[w.kind][0] * w.s, l = e.copy(w.pos).sub(cam).length(), d = Math.max(0, l - reach); if (e.dot(look) < l * 0.36 - reach * 1.6 - 260) continue; if (d * d < this.near2 * (reach > 300 ? 2 : 1)) this.write(w, q.near, q.n++); else this.write(w, q.far, q.f++); }

@@ -22,7 +22,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(),
 const PACE: Record<Stage, number> = { chase: 640, freight: 720, gang: 820, points: 900, dock: 980, aboard: 1250, stop: 0, rest: 0, over: 820 };
 /** Two wagons to a coupling: which carriage each coupling is behind, and the clock at Evermore at each stage. */
 const CUTS = [VAN + 6, VAN + 3, VAN] as const, CLOCK: Record<Stage, number> = { chase: 31, freight: 36, gang: 41, points: 46, dock: 50, aboard: 53, stop: 59, rest: 60, over: 60 };
-const WAVES: readonly (readonly [n: number, big: boolean])[] = [[3, false], [4, false], [3, true]];
+const WAVES: readonly (readonly [n: number, big: boolean])[] = [[2, false], [3, false], [2, true]];
 /** First sight of it: somewhere beside the line, as it comes by. */
 const INTRO = { len: 7.2, pass: 3, v: 1150 };
 const FILM = { T: 18.4, D: 9600, len: 23.5 };
@@ -33,7 +33,7 @@ class Express implements Wonder, Host {
   constructor(c: WildCtx) {
     this.c = c; this.n = new Night(c.world, c.at, c.spot.seed); this.slip = new Slip(this.n); this.sound = new TrainSound(c.audio); this.drive = new Drive(this.n, this.sound); const L = this.n.line; this.swing = L.points.map(() => 0);
     const foe = (id: string, name: string, kind: string, hull: number, radius: number): Foe => ({ id: `wild:express-${id}`, name, kind, pos: V(), vel: V(), radius, side: SIDE, hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true });
-    this.pins = CUTS.map((_, i) => foe(`pin${i}`, 'Coupling', 'Holds two burning wagons on', 48, 20)); this.lamps = L.points.map((_, i) => foe(`lamp${i}`, 'Signal lamp', 'Works the points', 34, 44));
+    this.pins = CUTS.map((_, i) => foe(`pin${i}`, 'Coupling', 'Holds two burning wagons on', 30, 46)); this.lamps = L.points.map((_, i) => foe(`lamp${i}`, 'Signal lamp', 'Works the points', 34, 44));
     this.n.onBoom = (p) => { const k = smoothstep(9000, 300, p.distanceTo(c.here)); c.shake(0.8 * k); this.sound.crash(0.25 + 0.8 * k); };
     const over = c.has('over'); { // Whoever has just come sees it go by in front of them, and not from the far side of its loop.
       const p = c.here, s = L.near(p.x - c.at.x, p.y - c.at.y, p.z - c.at.z, { s: 0, x: 0, y: 0, far: 0 }).s, home = L.ahead(L.by.s0 - 9e3, s) < 40e3; this.n.head = L.wrap(home ? L.by.s1 + 14e3 : s - 2500); } this.enter(over ? 'over' : 'chase', true); this.n.speed = this.n.want;
@@ -56,7 +56,7 @@ class Express implements Wonder, Host {
   /** Everything as it is when a stage begins. `cold`: nothing has been seen of the ones before. */
   private enter(s: Stage, cold = false) {
     const N = this.n, L = N.line; this.stage = s; this.t = 0; N.want = PACE[s]; N.pull = 14; if (cold) { N.couple(ORDER.indexOf(s) <= ORDER.indexOf('freight')); this.queue.length = 0; } if (s !== 'gang') this.gang?.recall(); N.land.minutes = CLOCK[s]; L.by.k = s === 'over' || s === 'rest' || s === 'stop' ? 0 : 1; N.land.open = s === 'over' ? 1 : 0; N.brake = 0; N.lit = 1;
-    if (s !== 'points') { this.aim = -1; } else { this.right = 0; this.missed = 0; this.aim = -1; } if (s === 'gang') { this.wave = -1; this.pause = 6; this.toCome = 0; this.bigDue = false; } if (s === 'freight') { this.cuts = 0; for (const p of this.pins) p.hull = p.hullMax; }
+    if (s !== 'points') { this.aim = -1; } else { this.right = 0; this.missed = 0; this.aim = -1; } if (s === 'gang') { this.wave = -1; this.pause = 3.5; this.toCome = 0; this.bigDue = false; } if (s === 'freight') { this.cuts = 0; for (const p of this.pins) p.hull = p.hullMax; }
     if (!['chase', 'stop', 'rest', 'over', 'aboard'].includes(s)) this.c.done(`at-${s}`); this.choose();
   }
   private choose() { const L = this.list; L.length = 0; if (this.stage === 'freight' && this.cuts < 3) L.push(this.pins[this.cuts]!); if (this.stage === 'gang' && this.gang) L.push(...this.gang.foes); if (this.stage === 'points' && this.aim >= 0) L.push(this.lamps[this.aim]!); }
@@ -84,7 +84,7 @@ class Express implements Wonder, Host {
     const c = this.c, N = this.n, k = this.cuts++; N.unhook(CUTS[k]! + 1); this.sound.snap(); c.shake(0.7); N.beside(TRAIN[CUTS[k]!]!.back + 130, 0, 10, a); c.ord.blast(a.clone(), N.vel, 24, 1); for (let i = 0; i < 30; i++) N.steam.add(Puff.spark, a, b.randomDirection().multiplyScalar(140).add(N.vel), 0.8, 0.5, 1, 2); this.say('guard', LINES.cut[k]!); this.choose();
     if (this.cuts < 3) c.say(`${3 - this.cuts} ${this.cuts < 2 ? 'couplings' : 'coupling'} to go`, 'Wagons are falling back. Keep out of their way'); else { c.say('The fire is off the train'); N.burning = false; c.audio.discover(); this.after(7.5, () => this.stage === 'freight' && this.begin('gang')); }
   }
-  private fell(big: boolean) { const G = this.gang!; if (big) { this.say('mother', LINES.mother[2]!); this.c.shake(0.7); this.sound.crash(0.8); } else this.sound.crash(0.3); if (G.list.some((o) => o.foe.hull > 0) || this.toCome > 0 || this.bigDue) return; this.c.combat.shield = Math.min(this.c.deals.stats.shield, this.c.combat.shield + 60); this.pause = 5; if (this.wave >= WAVES.length - 1) { const s = this.stage; this.after(3.4, () => this.stage === s && this.say('guard', LINES.clear)); this.after(8, () => this.stage === 'gang' && this.begin('points')); this.c.say('The Small Hours are going home'); this.c.audio.discover(); } }
+  private fell(big: boolean) { const G = this.gang!; if (big) { this.say('mother', LINES.mother[2]!); this.c.shake(0.7); this.sound.crash(0.8); } else this.sound.crash(0.3); if (G.list.some((o) => o.foe.hull > 0) || this.toCome > 0 || this.bigDue) return; this.c.combat.shield = Math.min(this.c.deals.stats.shield, this.c.combat.shield + 60); this.pause = 3; if (this.wave >= WAVES.length - 1) { const s = this.stage; this.after(3.4, () => this.stage === s && this.say('guard', LINES.clear)); this.after(8, () => this.stage === 'gang' && this.begin('points')); this.c.say('The Small Hours are going home'); this.c.audio.discover(); } }
   private fight(dt: number) {
     const G = this.gang!, c = this.c; if (this.slip.k < 0.2) { G.update(dt, 0, false); return; }
     if (!G.out && this.toCome <= 0 && !this.bigDue && this.wave < WAVES.length - 1 && (this.pause -= dt) <= 0) { const [n, big] = WAVES[++this.wave]!; this.toCome = Math.min(n, G.size); this.bigDue = big; this.raiseT = 0; if (big) { this.say('mother', LINES.mother[1]!); c.say('Mother Midnight is coming herself'); } else c.say(this.wave ? 'More of them, from behind' : 'Rocket sledges, from behind'); this.sound.toot(); if (this.wave === 1) this.after(9, () => this.stage === 'gang' && this.say('guard', LINES.plates)); }
@@ -113,7 +113,11 @@ class Express implements Wonder, Host {
 
   limit(p: V3) { const w = this.slip.w; void p; return clamp((Math.hypot(w.far, Math.max(0, w.back - this.n.long), Math.max(0, -w.back)) - 3000) * 0.3, 1300, 2600); }
   gap(p: V3) { return this.n.ready && this.slip.k <= 0 ? this.n.gap(p) - 4 : Infinity; }
-  wall(from: V3, dir: V3, range: number) { return this.n.ready ? this.n.wall(from, dir, range) : Infinity; }
+  wall(from: V3, dir: V3, range: number) {
+    // Nobody has to be a good shot, or under the train, to hit a coupling: what would stop a shot on its way to one does not.
+    // Ship, shot and coupling all go along with the train, so the way there is the line between them now, whichever way the shot goes past the land.
+    if (this.stage === 'freight' && this.cuts < 3 && this.n.ready) { const me = this.c.flight.pos; d.copy(this.pins[this.cuts]!.pos).sub(me); const l = d.length(); a.copy(from).sub(me); const k = a.dot(d) / l; if (l < 2600 && k > -60 && k < l + 60 && a.lengthSq() - k * k < 54 ** 2) return Infinity; }
+    return this.n.ready ? this.n.wall(from, dir, range) : Infinity; }
   steer(dt: number, inp: FlightInput, f: Flight) {
     if (!this.n.ready || dt <= 0) return false; this.step(dt); const N = this.n;
     if (this.drive.on) { this.drive.keys(dt, this.c.input, this.c); N.beside(700, 0, 190, f.pos); f.vel.copy(N.vel); f.throttle = 0; N.turn(N.head - 700, f.quat); return true; }
@@ -137,13 +141,15 @@ class Express implements Wonder, Host {
   }
   /** Time for the train, once a frame, whoever gets to it first. */
   private step(dt: number) {
-    if (this.ran) return; this.ran = true; const N = this.n; if (this.intro >= 0) { const was = this.intro; this.intro += dt; N.speed = N.want = INTRO.v; N.head = N.line.wrap(this.home + INTRO.v * (this.intro - INTRO.pass - dt)); if (was < 0.3 && this.intro >= 0.3) this.sound.whistle(2.2, 1); if (was < INTRO.pass && this.intro >= INTRO.pass) this.c.shake(0.8); if (this.intro > INTRO.len || this.c.far > 95e3 || (was > 0.5 && this.c.input.pressed('Space', 'Mouse0', 'Enter', 'KeyL'))) { this.intro = -1; N.head = N.line.wrap(this.home - 2500); N.speed = N.want = PACE.chase; this.c.done('seen'); N.spot(this.home, 0, 0, b); if (this.c.far < 95e3) this.c.put(this.c.flight.pos.clone(), b.clone(), 0); } } if (this.film >= 0) this.roll(dt); else if (this.stage === 'over') this.timetable(dt); this.drive.step(dt, this.c); N.advance(dt); const P = this.pins; P.forEach((o, i) => { const k = TRAIN[CUTS[i]!]!; N.beside(k.back + k.len / 2 + GAP / 2, 0, 9, o.pos); o.vel.copy(N.vel); }); for (const [i, p] of N.line.points.entries()) if (this.swing[i]! > 0 && p.side.k < 1) p.side.k = Math.min(1, p.side.k + dt * 1.4); else if (p.side.k > 0 && i !== this.aim) { const z = N.line.away(p.s, N.head); if (z > N.long + 7000 || z < -9000) { p.side.k = 0; this.swing[i] = 0; N.land.blocks[i] = this.stage !== 'over'; this.lamps[i]!.hull = this.lamps[i]!.hullMax; } }
+    if (this.ran) return; this.ran = true; const N = this.n; if (this.intro >= 0) { const was = this.intro; this.intro += dt; N.speed = N.want = INTRO.v; N.head = N.line.wrap(this.home + INTRO.v * (this.intro - INTRO.pass - dt)); if (was < 0.3 && this.intro >= 0.3) this.sound.whistle(2.2, 1); if (was < INTRO.pass && this.intro >= INTRO.pass) this.c.shake(0.8); if (this.intro > INTRO.len || this.c.far > 95e3 || (was > 0.5 && this.c.input.pressed('Space', 'Mouse0', 'Enter', 'KeyL'))) { this.intro = -1; N.head = N.line.wrap(this.home + 6200); N.speed = N.want = PACE.chase; this.c.done('seen'); N.spot(this.home, 0, 0, b); if (this.c.far < 95e3) { /* Beside the line, with the train coming up behind: the chase begins at once. */ const L = N.line, s = L.wrap(this.home - 1500), side = N.gap(N.spot(s, 1900, 420, a)) > N.gap(N.spot(s, -1900, 420, b)) ? 1 : -1; N.spot(s, 1900 * side, 420, a); N.spot(L.wrap(s + 4200), 200 * side, 120, b); this.c.put(a.clone(), b.clone(), 560); this.c.flight.throttle = 0.6; } } } if (this.film >= 0) this.roll(dt); else if (this.stage === 'over') this.timetable(dt); this.drive.step(dt, this.c); N.advance(dt); const P = this.pins; P.forEach((o, i) => { const k = TRAIN[CUTS[i]!]!; N.beside(k.back + k.len / 2 + GAP / 2, 0, 9, o.pos); o.vel.copy(N.vel); }); for (const [i, p] of N.line.points.entries()) if (this.swing[i]! > 0 && p.side.k < 1) p.side.k = Math.min(1, p.side.k + dt * 1.4); else if (p.side.k > 0 && i !== this.aim) { const z = N.line.away(p.s, N.head); if (z > N.long + 7000 || z < -9000) { p.side.k = 0; this.swing[i] = 0; N.land.blocks[i] = this.stage !== 'over'; this.lamps[i]!.hull = this.lamps[i]!.hullMax; } }
   }
   /** Out on the line, and every so often in at Evermore for as long as it takes to shut the doors. */
   private timetable(dt: number) {
     const N = this.n, L = N.line, E = L.end - 12, go = L.ahead(N.head, E); N.land.open = 1; for (const i of N.land.blocks.keys()) N.land.blocks[i] = false; if (this.drive.on) return; if (this.halt > 0) { this.halt -= dt; N.speed = N.want = 0; N.brake = 0; if (this.halt < 2.4 && this.halt + dt >= 2.4) { this.sound.whistle(1.4, this.near(0.7)); } if (this.halt <= 0) { N.want = PACE.over; N.pull = 20; N.head = L.wrap(E + 2); } return; }
     const stop = (N.speed * N.speed) / (2 * 34); if (go < stop + 30 && N.speed > 0) { N.pull = 0; N.speed = Math.max(go < 3 ? 0 : 6, Math.min(N.speed, Math.sqrt(2 * 34 * Math.max(0, go - 1)))); N.want = N.speed; N.brake = go > 200 ? 0.35 : 0; if (go < 4 || go > L.L - 50) { N.speed = N.want = 0; N.head = E; this.halt = 26; this.sound.bell(2); } } else { N.brake = 0; N.want = PACE.over; N.pull = 20; }
   }
+  /** The nearest place further on where the line is out in the open for a good way both ways. */
+  private stand(from: number) { const L = this.n.line; let best = from, room = -1e9; for (let d = 0; d < 34e3; d += 700) { const s = L.wrap(from + d); let g = Math.min(2200, Math.abs(L.away(L.crossing, s)) - 800); for (const t of L.tunnels) g = Math.min(g, Math.abs(L.away(t.s, s)) - t.len / 2 - t.out - 2600); for (const p of L.points) g = Math.min(g, Math.abs(L.away(p.s, s)) - 1200); if (g > room) { room = g; best = s; } if (g >= 2200) break; } return best; }
   private near(k: number) { const e = this.n.ears(this.c.here); return k * Math.max(0.12, e.engine, e.cars * 0.5); }
 
   // ------------------------------------------------------------ the greatest emergency stop there has ever been
@@ -169,9 +175,9 @@ class Express implements Wonder, Host {
 
   private startDrive() { this.drive.start(this.c); this.halt = 0; this.queue.length = 0; this.enter('over'); }
   act() {
-    if (!this.n.ready || this.film >= 0 || this.intro >= 0 || this.glide >= 0) return null; const s = this.stage, w = this.slip.w, slow = this.slip.rel.length() < 190; if (this.drive.on) return { label: 'Leave the cab', do: () => this.drive.stop(this.c) };
+    if (!this.n.ready || this.film >= 0 || this.intro >= 0 || this.glide >= 0) return null; const s = this.stage, w = this.slip.w, slow = this.slip.rel.length() < 260; if (this.drive.on) return { label: 'Leave the cab', do: () => this.drive.stop(this.c) };
     if (s === 'rest' && this.offer && w.far < 500 && w.back > -400 && w.back < 1700) return { label: 'Talk to the stationmaster', do: () => this.platform() };
-    if (s !== 'dock' && s !== 'over' && s !== 'rest') return null; if (this.slip.k > 0.9 && slow && w.back > TAIL - 30 && w.back < TAIL + 460 && Math.abs(w.x) < 150 && w.y > -90 && w.y < 190) return { label: s === 'dock' ? 'Tie up behind' : 'Go aboard', do: () => this.tie() };
+    if (s !== 'dock' && s !== 'over' && s !== 'rest') return null; if (this.slip.k > 0.9 && slow && w.back > TAIL - 30 && w.back < TAIL + 700 && Math.abs(w.x) < 320 && w.y > -90 && w.y < 300) return { label: s === 'dock' ? 'Tie up behind' : 'Go aboard', do: () => this.tie() };
     if (s === 'over' && this.slip.k > 0.9 && slow && w.back > 130 && w.back < 420 && Math.abs(w.x) < 190 && w.y > -20 && w.y < 220) return { label: 'Take the controls', do: () => this.startDrive() }; return null;
   }
   private tie() { this.glide = 0; this.sound.clank(300, 0.4); this.c.audio.confirm(); }
@@ -180,17 +186,17 @@ class Express implements Wonder, Host {
   goal() {
     const N = this.n, w = this.slip.w, k = this.slip.k; if (this.film >= 0 || this.intro >= 0) return null; if (this.drive.on) return this.drive.goal(); switch (this.stage) {
       case 'chase': return { title: 'Catch the Night Express', step: w.far > 12e3 ? 'It is the marked light. Fly to it and hold Shift' : 'Get alongside it' };
-      case 'freight': return this.cuts > 2 ? { title: 'The fire is off the train', step: 'Keep up with it' } : { title: `Cut the burning wagons loose, ${this.cuts} of 3`, step: 'Fly under the rails behind the last carriage and shoot the coupling between the wheels' };
+      case 'freight': return this.cuts > 2 ? { title: 'The fire is off the train', step: 'Keep up with it' } : { title: `Cut the burning wagons loose, ${this.cuts} of 3`, step: 'Get close in behind the last carriage and shoot the marked coupling' };
       case 'gang': return { title: this.wave < 0 ? 'Somebody is coming' : this.bigDue || this.gang?.list.some((o) => o.big && o.foe.hull > 0) ? 'Stop Mother Midnight' : 'Drive off the Small Hours', step: k > 0.2 ? 'Stay with the train. With no throttle you keep level with it' : 'Get back to the train' };
       case 'points': { if (this.aim < 0) return { title: `Set the points, ${Math.min(3, this.right)} of 3`, step: this.right > 2 ? 'The line is clear' : 'Get in front of the engine' }; const km = Math.max(0, N.line.away(N.head, N.line.points[this.aim]!.s)) / 1000; return this.swing[this.aim] ? { title: `Set the points, ${this.right} of 3`, step: 'They are over. Watch it go round' } : { title: `Set the points, ${this.right} of 3`, step: `Fly ahead along the rails and shoot the red lamp. The train is ${km.toFixed(0)} km from the wreck` }; }
-      case 'dock': return { title: 'Get aboard', step: w.back > TAIL - 30 && w.back < TAIL + 460 ? (this.slip.rel.length() < 190 ? 'Come in close behind the red lamps and press L' : 'Let the throttle off') : 'Go to the veranda on the last carriage. S with no throttle drops back' };
+      case 'dock': return { title: 'Get aboard', step: w.back > TAIL - 30 && w.back < TAIL + 700 ? (this.slip.rel.length() < 260 ? 'Come in close behind the red lamps and press L' : 'Let the throttle off') : 'Go to the veranda on the last carriage. S with no throttle drops back' };
       case 'rest': return { title: 'Evermore', step: this.offer ? 'The stationmaster wants a word' : 'It is midnight, and the train is in' };
       default: return null;
     }
   }
   sights() {
     const N = this.n, out = this.marks; out.length = 0; if (!N.ready || this.film >= 0 || this.intro >= 0) return out; const w = this.slip.w, put = (key: string, p: V3, label: string, sub: string | undefined, edge = true, css = '#ffb347') => out.push({ key: `wild:${key}`, pos: p, label, sub, css, edge }); if (this.drive.on) { put('ex-last', a2.copy(N.land.clockAt).add(N.at), 'Evermore', undefined, false); return out; }
-    if (this.stage === 'chase' || (this.slip.k <= 0.05 && this.stage !== 'over')) put('ex-train', N.beside(N.long / 2, 0, 60, a1), 'The Night Express', `${Math.round(N.speed)} m/s`); else if (this.stage === 'freight' && this.cuts < 3) put('ex-pin', this.pins[this.cuts]!.pos, 'Coupling', w.far > 260 || Math.abs(w.back - TRAIN[CUTS[this.cuts]!]!.back) > 700 ? 'Under the train' : undefined); else if (this.stage === 'points' && this.aim >= 0) { if (!this.swing[this.aim]) put('ex-lamp', this.lamps[this.aim]!.pos, 'Signal lamp', 'Shoot it', true, '#ff5a3c'); put('ex-wreck', N.spot(N.line.points[this.aim]!.s, 0, 60, a1), 'Wreck on the line', undefined, false, '#c8a080'); } else if (this.stage === 'dock') put('ex-van', N.beside(TAIL + 24, 0, 40, a1), 'Last carriage', 'Tie up here');
+    if (this.stage === 'chase' || (this.slip.k <= 0.05 && this.stage !== 'over')) put('ex-train', N.beside(N.long / 2, 0, 60, a1), 'The Night Express', `${Math.round(N.speed)} m/s`); else if (this.stage === 'freight' && this.cuts < 3) { if (this.c.combat.foe !== this.pins[this.cuts]) put('ex-pin', this.pins[this.cuts]!.pos, 'Coupling', w.far > 260 || Math.abs(w.back - TRAIN[CUTS[this.cuts]!]!.back) > 700 ? 'Shoot it' : undefined); } else if (this.stage === 'points' && this.aim >= 0) { if (!this.swing[this.aim]) put('ex-lamp', this.lamps[this.aim]!.pos, 'Signal lamp', 'Shoot it', true, '#ff5a3c'); put('ex-wreck', N.spot(N.line.points[this.aim]!.s, 0, 60, a1), 'Wreck on the line', undefined, false, '#c8a080'); } else if (this.stage === 'dock') put('ex-van', N.beside(TAIL + 24, 0, 40, a1), 'Last carriage', 'Tie up here');
     else if (this.stage === 'over') { const v = N.beside(TAIL + 24, 0, 40, a1); if (w.far < 9e3) { put('ex-van', v, 'Last carriage', 'Go aboard', false); put('ex-cab', N.beside(244, 0, 84, a2), 'Cab', 'Take the controls', false); } else put('ex-train', N.beside(N.long / 2, 0, 60, a1), 'The Night Express', this.halt > 0 ? 'Standing at Evermore' : 'Running to time'); }
     return out;
   }
@@ -206,8 +212,8 @@ class Express implements Wonder, Host {
     if (!(c.flight.mode === 'fly' && c.flying)) this.slip.measure(c.here); const w = this.slip.w, k = this.slip.k;
     if (this.glide > 2.1) { this.glide = -1; if (this.stage === 'dock' || this.stage === 'over' || this.stage === 'rest') { this.queue.length = 0; this.voice = 0; c.into((s) => new Aboard(s, this, c)); } }
     switch (this.stage) {
-      case 'chase': if (this.intro < 0 && c.flying && c.far < 76e3 && !c.has('seen')) { this.home = N.line.wrap(N.head + 2500); this.intro = 0; } if (this.intro >= 0) break; if (c.flying && c.far < 76e3) if (!c.has('hailed')) this.once('hail', () => { c.done('hailed'); this.tell('guard', LINES.hail, 1.5, true); }); if (k > 0.45 && c.flying) this.catchUp(); break;
-      case 'freight': this.help(dt, w.y > 0 && w.far < 900 && Math.abs(w.back - TRAIN[CUTS[Math.min(2, this.cuts)]!]!.back) < 900, 9, 'The coupling is lower down', 'Go under the rails and look up between the wheels'); break;
+      case 'chase': if (this.intro < 0 && c.flying && c.far < 76e3 && !c.has('seen')) { this.home = this.stand(N.line.wrap(N.head + 2500)); this.intro = 0; } if (this.intro >= 0) break; if (c.flying && c.far < 76e3) if (!c.has('hailed')) this.once('hail', () => { c.done('hailed'); this.tell('guard', LINES.hail, 1.5, true); }); if (k > 0.45 && c.flying) this.catchUp(); break;
+      case 'freight': this.help(dt, w.y > 0 && w.far < 900 && Math.abs(w.back - TRAIN[CUTS[Math.min(2, this.cuts)]!]!.back) < 900, 9, 'Shoot the coupling in the marker', 'It is between the wagons, low down. Get closer if the shots fall short'); break;
       case 'gang': this.fight(dt); break; case 'points': this.switchyard(); break;
       case 'dock': this.once('fast', () => this.after(24, () => this.stage === 'dock' && this.say('guard', LINES.faster[1]!))); break;
       case 'rest': if (this.offer && !this.met) { this.met = true; c.say('The stationmaster is on the platform', 'Press L to talk'); } break;

@@ -45,6 +45,12 @@ export class Plan {
     for (let i = 0; i < 6; i++) { const m = this.mouths[i]!, side = V().crossVectors(m, out(rng)).normalize(), d = m.clone().multiplyScalar(0.8).addScaledVector(side, 0.6).normalize(); this.wrecks.push({ kind: 'hulk', strand: -1, u: 0, off: d.multiplyScalar(rng.range(5200, 6400)), pos: V(), quat: new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V().crossVectors(d, m).normalize()), s: 1, seed: rng.next(), lit: 0.6, loose: false, gone: false }); }
     // What the nest is lined with.
     for (let i = 0; i < 46; i++) { const w = pick(), d = out(rng), kind = w[0] === 'wheel' || w[0] === 'capital' ? 'ribs' : w[0]; this.wrecks.push({ kind, strand: -1, u: 0, off: d.multiplyScalar(rng.range(1000, 1900)), pos: V(), quat: new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V().crossVectors(d, out(rng)).normalize()), s: kind === 'ribs' ? 0.8 : rng.range(1.2, 2.4), seed: rng.next(), lit: 0, loose: false, gone: false }); }
+    // The biggest of them, caught on the outside where anybody coming can see what they were. More of them on the sunny side.
+    const big = new Rng(seed ^ 0xb16), HERO: readonly [Kind, number][] = [['capital', 4.6], ['broken', 5], ['wheel', 2.9], ['capital', 3.8], ['ribs', 3.6], ['barge', 11], ['broken', 4], ['hauler', 8.5]];
+    for (let i = 0, n = 0; i < 400 && n < 26; i++) {
+      const way = out(big); if (n < 17 && way.dot(this.face) < 0.15) continue; if (this.mouths.some((m) => m.dot(way) > 0.9)) continue; const [kind, s] = HERO[n % HERO.length]!, p = way.clone().multiplyScalar(big.range(16.6e3, 19.4e3)); if (this.wrecks.some((w) => w.strand < 0 && w.s > 2.5 && w.pos.distanceTo(p) < 5200)) continue;
+      const lie = V().crossVectors(way, out(big)).normalize().addScaledVector(way, big.range(-0.5, 0.9)).normalize(); this.wrecks.push({ kind, strand: -1, u: 0, off: p, pos: p.clone(), quat: new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), lie).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), big.range(0, TAU))), s, seed: big.next(), lit: n % 3 ? 0.12 : 0.5, loose: false, gone: false }); n++;
+    }
     for (const w of this.wrecks) this.where(w, 'tangle', w.pos);
   }
   private wind(rng: Rng, i: number, u: number, kind: Kind, s: number) {

@@ -36,9 +36,9 @@ export class Nest {
   private *build(): Generator<void> {
     const w = this.c.world, low = w.quality === 'low', G = this.gloom, fine = w.least ? 0.7 : 1; for (const q of this.plan.wrecks) this.plan.where(q, this.lie, q.pos); yield;
     this.wrecks = yield* Wrecks.build(w, G, this.plan); this.root.add(this.wrecks.group); yield;
-    this.strands = new Arms(w.lit, G, STRANDS, NODES, low ? 96 : 128, low ? 6 : 7, { nerve: [1, 0.36, 0.08], nerveK: 0.9, dull: 0.85, glad: 2.6 }); for (let i = 0; i < STRANDS; i++) { this.weave(i); if (i % 6 === 5) yield; } this.strands.send(); this.root.add(this.strands.mesh); yield;
+    this.strands = new Arms(w.lit, G, STRANDS, NODES, low ? 100 : 160, low ? 7 : 8, { nerve: [1, 0.36, 0.08], nerveK: 0.9, dull: 0.85, glad: 2.6 }); for (let i = 0; i < STRANDS; i++) { this.weave(i); if (i % 6 === 5) yield; } this.strands.send(); this.root.add(this.strands.mesh); yield;
     this.beast = new Beast(w.lit, G, 1, fine); yield; this.small = new Beast(w.lit, G, SMALL, 0.6); this.small.mood.z = 1; this.small.group.visible = false; yield; this.egg = new Egg(w.lit, G); this.root.add(this.beast.group, this.small.group, this.egg.mesh); yield;
-    const n = CROWN * 2 + ROVERS; this.skins = new Arms(w.lit, G, n, JOINTS, low ? 88 : 128, low ? 12 : 18, { nerve: [1, 0.36, 0.16], nerveK: 1 }, w.least ? 36 : low ? 52 : 68);
+    const n = CROWN * 2 + ROVERS; this.skins = new Arms(w.lit, G, n, JOINTS, low ? 100 : 160, low ? 14 : 26, { nerve: [1, 0.36, 0.16], nerveK: 1 }, w.least ? 36 : low ? 52 : 68);
     for (let i = 0; i < n; i++) { const m = i < CROWN ? new Arm(6400, 150, i) : i < CROWN + ROVERS ? new Arm(4400, 66, i) : new Arm(640, 15, i); if (i >= CROWN) m.out = 0; this.arms.push(m); } this.stance(); for (const m of this.arms) m.lay(); this.root.add(this.skins.mesh, this.skins.cups!); yield;
     this.murk = new Murk(w, G); this.lights = new Lights(w, G, this.strands.u, STRANDS, NODES, low ? 7 : 10); this.glow.add(this.murk.mesh, this.lights.runs, this.lights.spots); yield;
     const pot = new THREE.LatheGeometry([[0.01, -15], [9, -15], [11, -12], [7, -9], [7, 9], [11, 12], [9, 15], [0.01, 15]].map(([x, y]) => new THREE.Vector2(x, y)), 14), mat = belong(patchLit(new THREE.MeshStandardMaterial({ color: 0x3a3a3e, roughness: 0.4, metalness: 0.5 }), w.lit, { key: 'kraken-pot', vertPars: 'varying float vY;', vertBegin: 'vY = position.y;', fragPars: 'varying float vY;', emissive: 'totalEmissiveRadiance += vec3(1.0, 0.45, 0.12) * smoothstep(9.0, 7.0, abs(vY)) * (7.0 + 2.0 * sin(uT * 5.0));' }), G, true);
@@ -78,13 +78,14 @@ export class Nest {
     if (this.refill && this.refill.next().done) { this.refill = null; this.solid = true; }
     G.uWound.value += ((this.k < 1 ? lerp(WOUND[this.lie], WOUND[this.next], this.k) : WOUND[this.lie]) - G.uWound.value) * damp(3, dt); this.strands.u.uThin!.value = this.k < 1 ? lerp(THIN[this.lie], THIN[this.next], smoothstep(0.1, 0.8, this.k)) : THIN[this.lie]; this.strands.mesh.visible = this.lights.runs.visible = (this.strands.u.uThin!.value as number) > 0.01;
     this.egg.u.uHeat.value += (this.heat - this.egg.u.uHeat.value) * damp(0.8, dt); this.egg.u.uKick.value *= Math.exp(-3 * dt); this.egg.mesh.position.copy(this.eggAt); this.egg.mesh.visible = this.eggOn; const h = this.eggOn ? 0.35 + this.egg.u.uHeat.value : 0.1; G.uWarm.value.setRGB(3.4 * h + 0.5, 1.3 * h + 0.15, 0.36 * h + 0.05);
+    { const T = G.uThrob.value; if (T.y > 0) { T.x -= dt * 11e3; if (T.x < 0) T.y = Math.max(0, T.y - dt * 2); } }
     G.uFlashC.value.multiplyScalar(Math.exp(-2.6 * dt));
     this.stance(); for (const m of this.arms) if (m.out > 0.02) m.step(dt, time);
     for (let i = this.drifts.length - 1; i >= 0; i--) { const o = this.drifts[i]!; o.t += dt; o.w.pos.addScaledVector(o.vel, dt); if (o.spin) o.w.quat.premultiply(q0.setFromAxisAngle(o.axis, o.spin * dt)); if (o.step && !o.step(dt, o)) this.drifts.splice(i, 1); }
     this.beast.group.visible = this.here; this.beast.group.position.copy(this.at); this.beast.group.quaternion.copy(this.quat); this.beast.update(); this.small.group.visible = this.baby; this.small.group.position.copy(this.babyAt); this.small.group.quaternion.copy(this.babyQuat); this.small.update();
-    for (let i = 0; i < this.arms.length; i++) { const m = this.arms[i]!, on = m.out > 0.02 && (i >= CROWN || this.here) && (i < CROWN + ROVERS || this.baby); for (let j = 0; j < JOINTS; j++) { const o = j * 3; this.skins.set(i, j, m.p[o]!, m.p[o + 1]!, m.p[o + 2]!, on ? m.r[j]! : 0, m.up[o]!, m.up[o + 1]!, m.up[o + 2]!, ALONG[j]! * m.L); } this.skins.mood(i, m.anger, m.pale, m.joy, m.hurt, m.glow, m.L < 1000 ? 6 : 1); } this.skins.send(); { const l = G.uCamN.value.length(), out = this.arms.some((m, i) => i >= CROWN && i < CROWN + ROVERS && m.out > 0.02), n = this.baby ? this.arms.length : out ? CROWN + ROVERS : CROWN; this.skins.show(n, l > 26e3 || (l > 10.5e3 && !out && !this.baby) ? 0 : n); this.skins.mesh.visible = out || this.baby || (this.here && (l < 26e3 || this.next !== 'tangle')); this.wrecks.crumbs(l < 26e3); }
+    for (let i = 0; i < this.arms.length; i++) { const m = this.arms[i]!, on = m.out > 0.02 && (i >= CROWN || this.here) && (i < CROWN + ROVERS || this.baby); for (let j = 0; j < JOINTS; j++) { const o = j * 3; this.skins.set(i, j, m.p[o]!, m.p[o + 1]!, m.p[o + 2]!, on ? m.r[j]! : 0, m.up[o]!, m.up[o + 1]!, m.up[o + 2]!, ALONG[j]! * m.L); } this.skins.mood(i, m.anger, m.pale, m.joy, m.hurt, m.glow, m.L < 1000 ? 6 : 1); } this.skins.send(); { const l = G.uCamN.value.length(), out = this.arms.some((m, i) => i >= CROWN && i < CROWN + ROVERS && m.out > 0.02), n = this.baby ? this.arms.length : out ? CROWN + ROVERS : CROWN; this.skins.show(n, l > 26e3 || (l > 10.5e3 && !out && !this.baby) ? 0 : n); this.skins.mesh.visible = (out && l < 30e3) || this.baby || (this.here && (l < 26e3 || this.next !== 'tangle')); this.wrecks.crumbs(l < 26e3); }
     // From outside it is drawn a little thicker than it is, or it would be hairs.
-    { const far = smoothstep(22e3, 60e3, G.uCamN.value.length()); (this.strands.u.uThin!.value as number) *= 1 + 1.1 * far; this.murk.u.uOut.value = far; G.uDim.value.setRGB(0.75, 0.85, 1.6).multiplyScalar(1 + 3 * far); this.lights.runK.value = 1 + 1.6 * far; }
+    { const far = smoothstep(21e3, 38e3, G.uCamN.value.length()); (this.strands.u.uThin!.value as number) *= 1 + 1.1 * far; this.murk.u.uOut.value = far; G.uDim.value.setRGB(0.75, 0.85, 1.6).multiplyScalar(1 - 0.45 * far); this.lights.runK.value = 1 + 1.6 * far; }
     this.wrecks.update(G.uCamN.value, a.set(0, 0, -1).applyQuaternion(w.camera.quaternion), time); this.shine(time);
   }
   private shine(time: number) {
@@ -97,6 +98,7 @@ export class Nest {
     for (const g of this.extra) L.add(g.p, g.size, g.r, g.g, g.b); L.end();
   }
   /** Lights anybody else wants, until they take them away again. */ readonly extra: { p: V3; size: number; r: number; g: number; b: number }[] = [];
+  /** One beat: light runs in from all over to the middle. */ throb(k: number) { this.gloom.uThrob.value.set(21e3, k); }
   flash(p: V3, r: number, red: number, green: number, blue: number) { this.gloom.uFlashP.value.set(p.x, p.y, p.z, r); this.gloom.uFlashC.value.setRGB(red, green, blue); }
 
   /** Metres from a place to the head and mantle. */

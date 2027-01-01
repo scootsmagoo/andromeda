@@ -33,7 +33,7 @@ class Express implements Wonder, Host {
   constructor(c: WildCtx) {
     this.c = c; this.n = new Night(c.world, c.at, c.spot.seed); this.slip = new Slip(this.n); this.sound = new TrainSound(c.audio); this.drive = new Drive(this.n, this.sound); const L = this.n.line; this.swing = L.points.map(() => 0);
     const foe = (id: string, name: string, kind: string, hull: number, radius: number): Foe => ({ id: `wild:express-${id}`, name, kind, pos: V(), vel: V(), radius, side: SIDE, hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true });
-    this.pins = CUTS.map((_, i) => foe(`pin${i}`, 'Coupling', 'Holds two burning wagons on', 48, 34)); this.lamps = L.points.map((_, i) => foe(`lamp${i}`, 'Signal lamp', 'Works the points', 34, 44));
+    this.pins = CUTS.map((_, i) => foe(`pin${i}`, 'Coupling', 'Holds two burning wagons on', 30, 46)); this.lamps = L.points.map((_, i) => foe(`lamp${i}`, 'Signal lamp', 'Works the points', 34, 44));
     this.n.onBoom = (p) => { const k = smoothstep(9000, 300, p.distanceTo(c.here)); c.shake(0.8 * k); this.sound.crash(0.25 + 0.8 * k); };
     const over = c.has('over'); { // Whoever has just come sees it go by in front of them, and not from the far side of its loop.
       const p = c.here, s = L.near(p.x - c.at.x, p.y - c.at.y, p.z - c.at.z, { s: 0, x: 0, y: 0, far: 0 }).s, home = L.ahead(L.by.s0 - 9e3, s) < 40e3; this.n.head = L.wrap(home ? L.by.s1 + 14e3 : s - 2500); } this.enter(over ? 'over' : 'chase', true); this.n.speed = this.n.want;
@@ -115,7 +115,8 @@ class Express implements Wonder, Host {
   gap(p: V3) { return this.n.ready && this.slip.k <= 0 ? this.n.gap(p) - 4 : Infinity; }
   wall(from: V3, dir: V3, range: number) {
     // Nobody has to be a good shot, or under the train, to hit a coupling: what would stop a shot on its way to one does not.
-    if (this.stage === 'freight' && this.cuts < 3 && this.n.ready) { d.copy(this.pins[this.cuts]!.pos).sub(from); const k = d.dot(dir), l = d.lengthSq(); if (k > 0 && l < 2600 ** 2 && l - k * k < 42 ** 2) return Infinity; }
+    // Ship, shot and coupling all go along with the train, so the way there is the line between them now, whichever way the shot goes past the land.
+    if (this.stage === 'freight' && this.cuts < 3 && this.n.ready) { const me = this.c.flight.pos; d.copy(this.pins[this.cuts]!.pos).sub(me); const l = d.length(); a.copy(from).sub(me); const k = a.dot(d) / l; if (l < 2600 && k > -60 && k < l + 60 && a.lengthSq() - k * k < 54 ** 2) return Infinity; }
     return this.n.ready ? this.n.wall(from, dir, range) : Infinity; }
   steer(dt: number, inp: FlightInput, f: Flight) {
     if (!this.n.ready || dt <= 0) return false; this.step(dt); const N = this.n;

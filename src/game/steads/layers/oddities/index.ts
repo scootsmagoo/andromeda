@@ -24,7 +24,7 @@ class Oddities implements Layer {
         if (S.cries !== e.cries) { e.cries = S.cries; this.cries.cry(S.cry, near, w.s, S.ph); }
         const every = EVERY[s.kin.voice]; if (every && c.time > e.next && !w.fall) { const upset = h.mood === 'flee' || h.hot; if (e.next > c.time - 30 && S.mood !== 'asleep') this.cries.cry(s.kin.voice, near * 0.8, w.s, S.ph, upset ? 1 : 0); e.next = c.time + every * (0.6 + 0.9 * ((S.ph * 17.3 + c.time * 0.37) % 1)) * (upset ? 0.35 : 1) + h.list.length * 0.6; }
         // The nearest few light the grass they go over.
-        if (carries && used < LAMPS && w.d < 45 && !w.fall && S.dark > 0.1) { const L = (this.lamps[used] ??= { pos: new THREE.Vector3(), rgb: [1, 0.7, 0.35], reach: 9 }), g = s.genes as { lamp: [number, number, number] }, k = 1.5 * S.dark * smoothstep(45, 32, w.d); s.spot(h, w, 11, [0, 0.55, 0.3], L.pos); L.rgb[0] = g.lamp[0] * k; L.rgb[1] = g.lamp[1] * k; L.rgb[2] = g.lamp[2] * k; L.reach = 6 + 3 * w.s; used++; }
+        if (carries && used < LAMPS && w.d < 45 && !w.fall && S.dark > 0.1) { const L = (this.lamps[used] ??= { pos: new THREE.Vector3(), rgb: [1, 0.7, 0.35], reach: 9 }), g = s.genes as { lamp: [number, number, number] }, k = 2.2 * S.dark * smoothstep(45, 32, w.d); s.spot(h, w, 11, [0, 0.55, 0.3], L.pos); L.rgb[0] = g.lamp[0] * k; L.rgb[1] = g.lamp[1] * k; L.rgb[2] = g.lamp[2] * k; L.reach = 10 + 3 * w.s; used++; }
       }
     }
     const A = this.body.lamps; if (used !== this.lit) { for (let i = 0; i < this.lamps.length; i++) { const L = this.lamps[i]!, at = A.indexOf(L); if (i < used && at < 0) A.push(L); else if (i >= used && at >= 0) A.splice(at, 1); } this.lit = used; }

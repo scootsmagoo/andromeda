@@ -17,6 +17,9 @@ export const TOWER = {
 } as const;
 /** Half the roadway, how far the colonnade stands off the middle, and how far the pools go. */
 export const MILE = { ROAD: 30, COL: 46, BACK: 54, EDGE: 83, END: 83 } as const;
+/** The ground here leans by a metre or two, which nobody may mention: each block of the Mile is a terrace, this far over the middle of its block, with steps at either end down to where the street is. */
+export const DECK = { court: 2.1, mile: 1.4, ministry: 0.4, gallery: 0.8, nought: 1.2 } as const;
+/** Where the steps begin, how deep one is and how high. */ export const FLIGHT = { from: 77, run: 0.46, rise: 0.3 } as const;
 export const PALE: Rgb = [0.6, 0.56, 0.49], BONE: Rgb = [0.5, 0.465, 0.4], DARK: Rgb = [0.115, 0.112, 0.118], GOLD: Rgb = [0.5, 0.34, 0.11], RED: Rgb = [0.4, 0.02, 0.025], WARM: Rgb = [2.2, 1.45, 0.75], EMBER: Rgb = [1.5, 0.16, 0.1];
 const S = Skin;
 const both = (f: (q: 1 | -1) => void) => { f(1); f(-1); };
@@ -25,7 +28,7 @@ const both = (f: (q: 1 | -1) => void) => { f(1); f(-1); };
 export const throne: PlotForm = (o, rng) => {
   const p = new Pen(o, rng), T = TOWER, G = T.GAP;
   // Steps all round, each low enough to walk up.
-  p.hue = BONE; for (let i = 0; i < 6; i++) p.box(0, 0, 83 - i * 0.5, 83 - i * 0.5, i * 0.3, (i + 1) * 0.3, S.Stone);
+  p.hue = BONE; for (let i = 1; i < 4; i++) p.box(0, 0, 83 + i * 0.25, 83 + i * 0.25, -4, -i * 0.3 + 0.001, S.Stone); for (let i = 0; i < 6; i++) p.box(0, 0, 83 - i * 0.5, 83 - i * 0.5, i * 0.3, (i + 1) * 0.3, S.Stone);
   for (let i = 0; i < T.SET.length; i++) {
     const [b, t, out, hz] = T.SET[i]!, hx = (out - G) / 2;
     both((q) => {
@@ -52,6 +55,14 @@ export const throne: PlotForm = (o, rng) => {
   const B = T.BALCONY; p.hue = BONE; p.box(0, (Z - 4 + B.z) / 2, B.hx, (B.z - Z + 4) / 2, B.y - 1.6, B.y, S.Stone); p.box(0, B.z - 1, B.hx - 2, 1, B.y - 3.4, B.y - 1.6, S.Stone); both((q) => p.box(q * (B.hx - 2), B.z - 2.5, 1.2, 1.2, T.STEP, B.y - 1.6, S.Stone)); p.hue = WARM; p.box(0, B.z + 0.05, B.hx - 1, 0.12, B.y - 1.2, B.y - 0.9, S.Lamp);
 };
 
+/** The terrace, and steps down to `a` at his end and `b` at the other, metres over the middle of the block. */
+function terrace(p: Pen, y: number, a: number, b: number, hue = BONE) {
+  const L = FLIGHT, X = MILE.EDGE; p.hue = hue; p.box(0, 0, X, L.from, -4, y, S.Stone);
+  for (const [q, lo] of [[-1, a], [1, b]] as const) { const n = Math.min(15, Math.ceil((y - lo) / L.rise)); for (let i = 1; i <= n; i++) { const t = y - i * L.rise, z0 = L.from - 1, z1 = L.from + i * L.run; p.box(0, (q * (z0 + z1)) / 2, X, (z1 - z0) / 2, -4 - i * 0.01, t, S.Stone); } }
+}
+/** Everything put down in `f`, lifted on to the terrace. */
+const on = (o: Block, y: number, f: () => void) => { const n = o.vols.length; f(); for (let i = n; i < o.vols.length; i++) { const v = o.vols[i]!; if (v.b > 0) v.b += y; v.t += y; } };
+
 /** One side of the avenue: a hall `h` high with its back to the next street, columns in front of it, and a roof over whoever walks there. */
 function range(p: Pen, z0: number, z1: number, h: number, pitch = 8.3) {
   const M = MILE, zm = (z0 + z1) / 2, hz = (z1 - z0) / 2, mid = (M.BACK + M.EDGE) / 2, hx = (M.EDGE - M.BACK) / 2, n = Math.round((hz * 2 - 3) / pitch), c = 15;
@@ -71,17 +82,17 @@ function trees(p: Pen, z0: number, z1: number, x: number, step = 14) { const n =
 
 /** The Court of Attention: the square he looks down at, with room for forty thousand and no seats. */
 export const court: PlotForm = (o, rng) => {
-  const p = new Pen(o, rng), M = MILE; range(p, -62, 62, 34);
+  const p = new Pen(o, rng), M = MILE; terrace(p, DECK.court, -2.3, 0.3); on(o, DECK.court, () => { range(p, -62, 62, 34);
   // Two pylons to walk in between, at the tower's end, and the boxes where the guard is mounted.
-  both((q) => { p.hue = PALE; p.box(q * 38, -76, 6, 6, 0, 58, S.Stone, 0.82); p.hue = WARM; p.box(q * 38, -76, 5.3, 5.3, 58, 59, S.Lamp); p.hue = DARK; p.box(q * 38, -76, 5.1, 5.1, 59, 63, S.Stone, 0.5); p.hue = PALE; p.box(q * 38, 77, 5, 5, 0, 40, S.Stone, 0.84); p.hue = WARM; p.box(q * 38, 77, 4.4, 4.4, 40, 40.8, S.Lamp); });
-  both((q) => { p.hue = DARK; p.box(q * 20, -79, 1, 1, 0, 2.7, S.Stone); p.hue = GOLD; p.box(q * 20, -79, 1.15, 1.15, 2.7, 2.95, S.Metal); }); void M;
+  both((q) => { p.hue = PALE; p.box(q * 38, -70, 6, 6, 0, 58, S.Stone, 0.82); p.hue = WARM; p.box(q * 38, -70, 5.3, 5.3, 58, 59, S.Lamp); p.hue = DARK; p.box(q * 38, -70, 5.1, 5.1, 59, 63, S.Stone, 0.5); p.hue = PALE; p.box(q * 38, 71, 5, 5, 0, 40, S.Stone, 0.84); p.hue = WARM; p.box(q * 38, 71, 4.4, 4.4, 40, 40.8, S.Lamp); });
+  both((q) => { p.hue = DARK; p.box(q * 20, -74, 1, 1, 0, 2.7, S.Stone); p.hue = GOLD; p.box(q * 20, -74, 1.15, 1.15, 2.7, 2.95, S.Metal); }); }); void M;
 };
 /** The long water: pools, clipped trees, and his forebears, who sold curtains. */
-export const mile: PlotForm = (o, rng) => { const p = new Pen(o, rng); range(p, -82, 82, 44); pool(p, -74, -8); pool(p, 8, 74); trees(p, -76, 76, 32, 15.2); };
+export const mile: PlotForm = (o, rng) => { const p = new Pen(o, rng); terrace(p, DECK.mile, -2.6, 0.4); on(o, DECK.mile, () => { range(p, -76, 76, 44); pool(p, -72, -8); pool(p, 8, 72); trees(p, -74, 74, 32, 14.8); }); };
 
 /** The Ministry of Angles: a right angle one drives through. Two towers and a lintel, and every corner in it has been checked. */
 export const ministry: PlotForm = (o, rng) => {
-  const p = new Pen(o, rng), M = MILE; range(p, 24, 82, 44); range(p, -82, -24, 44);
+  const p = new Pen(o, rng), M = MILE; terrace(p, DECK.ministry, -0.8, -0.5); on(o, DECK.ministry, () => { range(p, 24, 76, 44); range(p, -76, -24, 44);
   both((q) => {
     p.hue = PALE; p.box(q * 59, 0, 24, 21, 0, 128, S.Stone); p.hue = undefined; for (const z of [-12, 0, 12]) { p.box(q * 34.8, z, 0.4, 3.2, 12, 84, S.Curtain); p.box(q * 83.2, z, 0.4, 3.2, 12, 120, S.Curtain); } for (const x of [44, 53, 62, 71]) both((f) => p.box(q * x, f * 21.2, 2.6, 0.4, 16, 118, S.Curtain));
     p.hue = PALE; for (const x of [48.5, 57.5, 66.5]) both((f) => p.box(q * x, f * 21.8, 1.2, 1, 0, 122, S.Stone)); p.hue = DARK; p.box(q * 59, 0, 24.6, 21.6, 128, 130, S.Stone);
@@ -90,14 +101,14 @@ export const ministry: PlotForm = (o, rng) => {
   });
   p.hue = PALE; p.box(0, 0, 84, 19, 92, 124, S.Stone); p.hue = undefined; both((f) => { for (let i = 0; i < 9; i++) p.box((i - 4) * 7.4, f * 19.1, 2.5, 0.4, 97, 118, S.Curtain); }); p.hue = WARM; p.box(0, 0, 35, 19.4, 91.2, 92, S.Lamp);
   // On top, a set square as big as a ship, in gilt.
-  p.hue = GOLD; p.box(-30, 0, 3, 3, 130, 190, S.Metal); p.box(8, 0, 41, 3, 130, 136, S.Metal); for (let i = 0; i < 11; i++) { const f = (i + 0.5) / 11; p.box(-27 + f * 74, 0, 3.6, 2, 184 - f * 50, 190.5 - f * 50, S.Metal); } void M;
+  p.hue = GOLD; p.box(-30, 0, 3, 3, 130, 190, S.Metal); p.box(8, 0, 41, 3, 130, 136, S.Metal); for (let i = 0; i < 11; i++) { const f = (i + 0.5) / 11; p.box(-27 + f * 74, 0, 3.6, 2, 184 - f * 50, 190.5 - f * 50, S.Metal); } }); void M;
 };
 /** The Long Gallery, where the faithful are remembered on both sides. */
-export const gallery: PlotForm = (o, rng) => { const p = new Pen(o, rng); range(p, -82, 82, 38); pool(p, -74, -8); pool(p, 8, 74); trees(p, -76, 76, 32, 15.2); };
+export const gallery: PlotForm = (o, rng) => { const p = new Pen(o, rng); terrace(p, DECK.gallery, -0.1, -0.1); on(o, DECK.gallery, () => { range(p, -76, 76, 38); pool(p, -72, -8); pool(p, 8, 72); trees(p, -74, 74, 32, 14.8); }); };
 /** Nought: where the Mile is measured from. */
 export const nought: PlotForm = (o, rng) => {
-  const p = new Pen(o, rng); range(p, -82, 20, 30); p.hue = BONE; for (let i = 0; i < 4; i++) p.drum(0, 34, 15 - i, i * 0.3, (i + 1) * 0.3, S.Stone); p.hue = PALE; p.box(0, 34, 2.3, 2.3, 1.2, 62, S.Stone, 0.72); p.hue = GOLD; p.box(0, 34, 1.66, 1.66, 62, 66, S.Metal, 0.05);
-  both((q) => { p.hue = PALE; p.box(q * 58, 52, 25, 14, 0, 9, S.Stone); p.hue = undefined; p.box(q * 58, 52, 24, 13, 9, 9.6, S.Green); p.hue = PALE; p.box(q * 38, 76, 4, 4, 0, 26, S.Stone, 0.86); p.hue = WARM; p.box(q * 38, 76, 3.5, 3.5, 26, 26.7, S.Lamp); });
+  const p = new Pen(o, rng); terrace(p, DECK.nought, -0.2, -0.5); on(o, DECK.nought, () => { range(p, -76, 20, 30); p.hue = BONE; for (let i = 0; i < 4; i++) p.drum(0, 34, 15 - i, i * 0.3, (i + 1) * 0.3, S.Stone); p.hue = PALE; p.box(0, 34, 2.3, 2.3, 1.2, 62, S.Stone, 0.72); p.hue = GOLD; p.box(0, 34, 1.66, 1.66, 62, 66, S.Metal, 0.05);
+  both((q) => { p.hue = PALE; p.box(q * 58, 48, 25, 14, 0, 9, S.Stone); p.hue = undefined; p.box(q * 58, 48, 24, 13, 9, 9.6, S.Green); p.hue = PALE; p.box(q * 38, 71, 4, 4, 0, 26, S.Stone, 0.86); p.hue = WARM; p.box(q * 38, 71, 3.5, 3.5, 26, 26.7, S.Lamp); }); });
 };
 /** Nothing stands about on the Mile that was not asked to. */
 export const fit = (_p: Plan) => {};

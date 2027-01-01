@@ -1,3 +1,4 @@
+import { plotOn, wardAt, wardLook } from './capital';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
@@ -122,6 +123,9 @@ export class CityLayout {
   private centre(face: number, cx: number, cy: number, out: Vec3): Vec3 {
     return faceDir(face, ((cx + 0.5) * 2) / this.N - 1, ((cy + 0.5) * 2) / this.N - 1, out);
   }
+  /** Middle of a block, and what sort of block the grid alone makes it: for planning that comes before quarters and plots. */
+  spot(face: number, cx: number, cy: number): Vec3 { return this.centre(face, cx, cy, [0, 0, 0]); }
+  plain(face: number, cx: number, cy: number): BlockKind | null { return this.sketch(face, cx, cy, this.spot(face, cx, cy))?.kind ?? null; }
   toCell(x: number, y: number, z: number) {
     const f = dirToFace(x, y, z), n = this.N;
     const u = clamp(((f.u + 1) * n) / 2, 0, n - 1e-6), v = clamp(((f.v + 1) * n) / 2, 0, n - 1e-6);
@@ -158,6 +162,10 @@ export class CityLayout {
   private folks = new Map<number, CityLook>();
   /** The taste of the town a block belongs to, or of its district on a city world. */
   look(o: { face: number; cx: number; cy: number; site: CitySite | null; zone?: Zone | null }): CityLook {
+    const ward = this.world && !folkOf(o) ? wardAt(this, o.face, o.cx, o.cy) : null; if (ward) return wardLook(this.taste(o), ward);
+    return this.taste(o);
+  }
+  private taste(o: { face: number; cx: number; cy: number; site: CitySite | null; zone?: Zone | null }): CityLook {
     const folk = folkOf(o);
     if (folk) {
       // Same town, other people: their walls, their cloth, their lamps.
@@ -332,6 +340,7 @@ export class CityLayout {
     const lot: Block['lot'] = [-lu / 2 + side(cx), lu / 2 - side(cx + 1), -lv / 2 + side(cy), lv / 2 - side(cy + 1)];
     const o: Block = { key: this.key(face, cx, cy), face, cx, cy, kind: s.kind, ...this.folk(s, this.look({ face, cx, cy, site: s.site })), density: s.density, dir, eu, ev, lu, lv, lot, ground, vols: [], slab: null, site: s.site, zone: this.claimed(face, cx, cy, s) };
     if (o.zone) o.scheme = this.scheme(o);
+    if (this.world) { const q = plotOn(this, face, cx, cy); if (q) o.plot = q; }
     const host = s.kind === 'port' || s.kind === 'quarter' ? null : this.zoning.host(face, cx, cy, s.site);
     if (host) { o.host = host; o.kin = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([i, j]) => { const b = this.brief(face, cx + i, cy + j); return !!b && b.kind !== 'port' && b.kind !== 'quarter' && this.zoning.host(face, cx + i, cy + j, b.site) === host; }); }
     // Only asked for close by: a town's whole railway has to be planned to know.
@@ -341,7 +350,8 @@ export class CityLayout {
     else if (s.kind !== 'park' && s.kind !== 'quarter') {
       const T = { style: this.style, look: this.look(o), H: s.H, world: this.world };
       const z = o.zone;
-      if (z?.civic && z.civic !== 'heart') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);
+      if (o.plot?.def.form) { o.plot.def.form(o, rng, T); for (const v of o.vols) v.bare ??= true; }
+      else if (z?.civic && z.civic !== 'heart' && z.civic !== 'plot') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);
       else if (z?.enclave) FORMS[z.enclave.people][z.civic ? 'heart' : 'block'](o, rng, T, z.enclave);
       else ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
     }

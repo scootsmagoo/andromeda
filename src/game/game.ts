@@ -49,7 +49,7 @@ import { Legion } from './legion';
 import { Pursuit } from './pursuit';
 import { GALAXY_RADIUS, decodeAddress, distLy, encodeAddress, regionName, starsNear } from '../universe/galaxy';
 import { speciesName } from '../universe/names';
-import { GROUP, WORD, progress, sum, work } from '../universe/finder';
+import { GROUP, WORD, progress, sum, work, wordOf } from '../universe/finder';
 import { explorable } from '../universe/sites';
 import { FRAME, SMALL_ARM, slotHint } from '../universe/smallarms';
 import { WEAPONS, modelOf, tooBig } from '../universe/arms';
@@ -1111,7 +1111,7 @@ export class Game {
     return this.locals.marks.map((m) => {
       const port = this.locals.portOf(m);
       const e = this.atlas.of(m);
-      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: isSpot(m) || m.city ? `${m.kind}, ${m.body.def.name}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e), word: e.site.plot && wordOf(e.site) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: isSpot(m) || m.city ? `${m.kind}, ${m.body.def.name}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
     });
   }
   /**
@@ -1238,7 +1238,7 @@ export class Game {
       if (now) this.greet(m);
     } else {
       // Straight over the pad itself, when it can be known from here.
-      const at = m.city ?? this.ashore(b), pad = b.terrain && m.key[0] !== 'y' && !isSpot(m) ? new CityLayout(b.terrain, 'clean').pad(at.x, at.y, at.z, 14_000) : null;
+      const at = m.city ?? this.ashore(b), pad = b.terrain && m.key[0] !== 'y' && (!isSpot(m) || b.def.prime) ? new CityLayout(b.terrain, 'clean').pad(at.x, at.y, at.z, 14_000) : null;
       const down = f.drop(b, pad ? V().set(...pad.dir) : at, now ? 90 : 380, now, !!m.city || !!b.terrain?.cityWorld);
       if (!down) this.hud.toast(this.ship.radius && f.perf.big ? 'This ship is too big to land' : 'No flat ground to land on here', 'You are in the air above it.');
       this.greeting = now && down ? m : null;

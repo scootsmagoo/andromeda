@@ -1,3 +1,4 @@
+import { WARDS, wardAt } from './capital';
 import { hash32, Rng } from '../core/rng';
 import type { Vec3 } from '../core/math';
 import { AVENUE, DISTRICT, cellHash, roadHalf, type BlockKind, type CityLayout, type Ward } from './citylayout';
@@ -58,7 +59,7 @@ export function streetName(L: CityLayout, face: number, axis: 0 | 1, line: numbe
   return `${STEM[i]} ${ends[hash32(h, i, axis) % ends.length]}`;
 }
 /** Districts of a city world are named as their ports are. */
-export const districtName = (L: CityLayout, face: number, cx: number, cy: number) => properName(new Rng(cellHash(face + 90, cx >> 5, cy >> 5, L.N)));
+export const districtName = (L: CityLayout, face: number, cx: number, cy: number) => ((w) => w && WARDS[w].name)(wardAt(L, face, cx, cy)) ?? properName(new Rng(cellHash(face + 90, cx >> 5, cy >> 5, L.N)));
 
 const WARD: Record<Ward, string> = { core: 'The heights', mid: 'Midtown', market: 'Market side', old: 'Old town', works: 'The works', garden: 'The gardens', suburb: 'The outskirts' };
 export const wardName = (w: Ward) => WARD[w];

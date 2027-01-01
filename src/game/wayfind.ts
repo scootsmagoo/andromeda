@@ -1,3 +1,4 @@
+import { plotOn } from '../universe/capital';
 import * as THREE from 'three';
 import { clamp, damp, smoothstep, type Vec3 } from '../core/math';
 import { hash32 } from '../core/rng';
@@ -336,7 +337,8 @@ export class Wayfinder {
     if (this.by === 'ship' && this.high > 160) return M.say(L.world ? district : ward, L.world ? ward : '');
     if (b && G.downtown.inside(me, 2)) return M.say(G.downtown.name, under);
     // The great buildings have a name of their own, which is worth more than the street's.
-    if (b?.zone?.civic && b.zone.civic !== 'heart' && this.by !== 'ship') return M.say(civicName(L.scheme({ face: f, cx, cy, site: L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15) }), b.zone.civic)[0], under);
+    if (b?.zone?.civic === 'plot' && this.by !== 'ship') return M.say(plotOn(L, f, cx, cy)!.def.name, under);
+    if (b?.zone?.civic && b.zone.civic !== 'heart' && b.zone.civic !== 'plot' && this.by !== 'ship') return M.say(civicName(L.scheme({ face: f, cx, cy, site: L.world ? null : L.terrain.cityAt(dir.x, dir.y, dir.z, 1.15) }), b.zone.civic)[0], under);
     if (kin && this.by !== 'ship') return M.say(kin.name, `${PEOPLES[kin.people].of} quarter`);
     // Off the kerb by this much, along each of the two nearest lines.
     const off = (axis: 0 | 1) => { const v = axis ? here.y : here.x, line = Math.round(v); return { line, d: Math.abs(v - line) * m - roadHalf(line) - walkWidth(line) - 4, ok: S.road(f, axis, line, axis ? cx : cy) }; };

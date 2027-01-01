@@ -1,3 +1,4 @@
+import type { PlotAt } from './capital';
 import type { Clear } from './transit';
 import type { Rgb, Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
@@ -48,7 +49,7 @@ export type Ward = 'core' | 'mid' | 'market' | 'old' | 'works' | 'garden' | 'sub
 export interface Block {
   key: number; face: number; cx: number; cy: number;
   kind: BlockKind;
-  ward: Ward;
+  ward: Ward; /** On Venar Prime, what this block is given over to: universe/capital. */ plot?: PlotAt;
   /** Grass rather than paving between the houses. */
   lawn: boolean;
   /** 0 outskirts to 1 heart. */

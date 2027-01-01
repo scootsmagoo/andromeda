@@ -25,7 +25,7 @@ import { warPage, type WarHooks } from './warpage';
 import { beastPage } from './beastpage';
 import { packPage, sellPack, type Bits } from './packpage';
 import { AtlasPage, type AtlasHooks } from './atlas';
-import type { Progress } from '../universe/finder';
+import type { Progress, SiteWord } from '../universe/finder';
 import type { SpotKind } from '../universe/finder';
 
 export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' | 'yard' | 'arms' | 'ship' | 'groups' | 'pack' | 'beasts' | 'war' | 'fans';
@@ -33,7 +33,7 @@ export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' |
 /** Ways of getting to a place that has been picked from a list. */
 /** `alone` is appearing there without the command ship the player is at the helm of. */
 export type Way = 'appear' | 'warp' | 'alone';
-export interface Place { key: string; name: string; kind: string; /** For a town: what it is known for. */ about?: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** One of the nine. */ strange: boolean; /** Something in wild space. */ wild?: boolean; /** The player's command ship. */ own: boolean; /** The world it is, or is on, or goes round. */ on: number; /** Something out in the open to be found, and how far the player has got with it. */ site: { kind: SpotKind; tier: 1 | 2 | 3; progress: Progress } | null }
+export interface Place { key: string; name: string; kind: string; /** For a town: what it is known for. */ about?: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** One of the nine. */ strange: boolean; /** Something in wild space. */ wild?: boolean; /** The player's command ship. */ own: boolean; /** The world it is, or is on, or goes round. */ on: number; /** Something out in the open to be found, and how far the player has got with it. */ site: { kind: SpotKind; tier: 1 | 2 | 3; progress: Progress; word?: SiteWord } | null }
 export interface Story {
   pages: { title: string; text: string; now: boolean }[];
   /** `go` is false when there is nowhere in particular to be. */

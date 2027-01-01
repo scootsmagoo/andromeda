@@ -8,7 +8,9 @@ import { properName } from './names';
 import { PEOPLE_IDS, type PeopleId } from './peoples';
 import { explorable, type Site } from './sites';
 import type { Country } from './outskirts';
-import type { CitySite } from './terrain';
+import type { CitySite, Terrain } from './terrain';
+import { metropole, type PlotAt } from './capital';
+import { CityLayout } from './citylayout';
 import type { PlanetDef, PlanetType } from './types';
 
 /**
@@ -23,7 +25,8 @@ export type SteadKind =
   /** People at home. */ | 'village' | 'outland' | 'harbour' | 'moonbase'
   /** People gone. */ | 'husk' | 'lostcity'
   /** Down. */ | 'delve' | 'underland'
-  /** The world itself. */ | 'marvel' | 'lair';
+  /** The world itself. */ | 'marvel' | 'lair'
+  /** A plot of the Metropole on Venar Prime, and nowhere else: universe/capital. */ | 'ward';
 
 export interface SteadRule {
   hint: string; name(r: Rng, world: number, nth: number, d: PlanetDef): string;
@@ -47,9 +50,10 @@ export const STEAD: Record<SteadKind, SteadRule> = {
   underland: { hint: 'Warm air from a hole', radius: 70, slope: 0.3, reach: 1100, where: 'any', name: of('Below', 'Underland', 'Hollows', 'Nether'), many: (d, r) => (d.radius < 110e3 ? (r.chance(0.4) ? 1 : 0) : 1) },
   marvel: { hint: 'Something on the skyline', radius: 260, slope: 0.22, reach: 6100, where: 'any', name: (r, _w, i, d) => marvelName(r, marvelAt(d, i)), many: (d, r) => (d.radius < 110e3 ? r.int(1, 2) : r.int(2, 4)) },
   lair: { hint: 'Very large tracks', radius: 200, slope: 0.3, reach: 2200, where: 'any', name: (r) => properName(r), many: (d, r) => (d.radius < 110e3 ? (r.chance(0.5) ? 1 : 0) : r.int(1, 2)) },
+  ward: { hint: 'A great building', radius: 75, slope: 1, reach: 700, where: 'any', name: () => '', many: () => 0 },
 };
 /** The order they are given their ground in. New kinds go on the end, or everything after them moves. */
-export const STEAD_KINDS = ['harbour', 'village', 'outland', 'moonbase', 'husk', 'lostcity', 'delve', 'underland', 'marvel', 'lair'] as const satisfies readonly SteadKind[];
+export const STEAD_KINDS = ['harbour', 'village', 'outland', 'moonbase', 'husk', 'lostcity', 'delve', 'underland', 'marvel', 'lair', 'ward'] as const satisfies readonly SteadKind[];
 /** Those with somebody at home, who buy, sell, talk and remember. */
 export const HOMES: ReadonlySet<SteadKind> = new Set(['village', 'outland', 'harbour', 'moonbase']);
 export const isSteadKind = (k: string): k is SteadKind => k in STEAD;
@@ -60,6 +64,7 @@ export interface Stead extends Omit<Site, 'kind'> {
   kind: SteadKind; /** Which of its kind it is on this world, from 0. */ nth: number;
   /** The town it looks to, if there is one on this world. */ town: CitySite | null;
   /** Whose people live there, or null for the usual mixture. */ people: PeopleId | null;
+  /** For a plot of the Metropole: what it is. Its patch metres are its block's own. */ plot?: PlotAt; /** Metres past its edge from which it is built, where that is its own affair. */ reach?: number;
 }
 /**
  * For a harbour: `dir` is on the waterline and local +Z is straight out to sea. Three piers run out from the shore, decks this many metres
@@ -70,10 +75,19 @@ export const PIERS = { deck: 2.4, from: -6, to: 96, half: 3.2, x: [-46, 0, 46] }
 export interface Berth { x: number; z: number; /** Which side of its pier. */ side: -1 | 1; pier: number; /** Longest ship that fits. */ long: number }
 export const BERTHS: readonly Berth[] = PIERS.x.flatMap((px, pier) => ([-1, 1] as const).flatMap((side) => [34, 72].map((z): Berth => ({ x: px + side * (PIERS.half + 0.6), z, side, pier, long: 34 }))));
 
+/** The plots of the Metropole, as a roll. */
+function wardRoll(T: Terrain): Stead[] {
+  const L = new CityLayout(T, 'iron'), M = metropole(L); if (!M) return [];
+  return M.plots.map((plot, nth): Stead => {
+    const dir = V(...L.spot(M.face, plot.cx, plot.cy)), x = V(0, 1, 0).cross(dir).normalize(), eu = V(...L.spot(M.face, plot.cx + 0.5, plot.cy)).sub(V(...L.spot(M.face, plot.cx - 0.5, plot.cy))).normalize();
+    return { id: `sward${plot.def.id}`, kind: 'ward', nth, seed: hash32(T.def.seed, 0xca9, nth), name: plot.def.name, hint: plot.def.name, radius: plot.def.radius ?? 75, reach: plot.def.reach ?? 700, dir, h: T.height(dir.x, dir.y, dir.z), turn: Math.atan2(V().crossVectors(x, eu).dot(dir), x.dot(eu)), tier: 1, town: null, people: null, plot };
+  });
+}
+
 const CLEAR = 1700;
 /** Writes the roll for one world, a little at a time. The roads have to be known first, so that nothing is put across one. */
 export function* enrol(C: Country): Generator<void, Stead[]> {
-  const T = C.terrain, d = T.def, R = T.R, out: Stead[] = []; if (!explorable(d) || T.cityWorld) return out;
+  const T = C.terrain, d = T.def, R = T.R, out: Stead[] = []; if (d.prime) return wardRoll(T); if (!explorable(d) || T.cityWorld) return out;
   while (!C.survey.next().done) yield;
   const H = (v: V3) => T.height(v.x, v.y, v.z), p = V(), q = V(), wet = !!d.ocean;
   const step = (from: V3, e: V3, f: V3, x: number, y: number, o: V3) => o.copy(from).multiplyScalar(R).addScaledVector(e, x).addScaledVector(f, y).normalize();

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { PlanetBody } from '../../render/planet';
 import { WORD, GROUP, progress, type Spot } from '../../universe/finder';
 import { STEAD, STEAD_KINDS, type Stead, type SteadKind } from '../../universe/steads';
-import { spotKey, type Act, type Ctx, type Layer, type LayerMaker, type Place, type Sight } from '../field';
-import type { Quarry } from '../munitions';
+import { spotKey, type Ctx, type Layer, type LayerMaker, type Place, type Sight } from '../field';
+import { Many } from './many';
 import { asSite, type SteadMaker, type WorldLayer } from './kit';
 import { rollOf, upOn } from './roll';
 
@@ -13,33 +13,6 @@ const KINDS = import.meta.glob<{ default: SteadMaker }>('./*/index.ts'), ALL = i
 /** Kinds somebody has built. The others are not on any list. */
 export const BUILT = (k: SteadKind) => !!KINDS[`./${k}/index.ts`];
 const DROP = 420, MARKS = 3, NOTICE = 9000;
-
-/** What is asked of the ground many times a frame, and by everybody who walks on it. */
-type Often = 'acts' | 'sights' | 'collide' | 'floor' | 'ceiling' | 'blocked';
-/** Several layers or places as one: what each of them has to say, put together. */
-abstract class Many implements Layer {
-  protected abstract all(): readonly Layer[];
-  abstract update(dt: number, c: Ctx): void; abstract dispose(): void;
-  /** Those that have anything to say to each question. Most have nothing to say to most, and are not asked. */
-  private say: { of: readonly Layer[]; by: Record<Often, Layer[]> } | null = null;
-  private by(k: Often) { const l = this.all(); if (this.say?.of !== l) { const q = (w: Often) => l.filter((x) => !!x[w]); this.say = { of: l, by: { acts: q('acts'), sights: q('sights'), collide: q('collide'), floor: q('floor'), ceiling: q('ceiling'), blocked: q('blocked') } }; } return this.say.by[k]; }
-  acts(f: V3): Act[] { const o: Act[] = []; for (const l of this.by('acts')) { const q = l.acts!(f); if (q.length) o.push(...q); } return o; }
-  sights(f: V3): Sight[] { const o: Sight[] = []; for (const l of this.by('sights')) { const q = l.sights!(f); if (q.length) o.push(...q); } return o; }
-  collide(p: V3, r: number) { const a = this.by('collide'); for (let i = 0; i < a.length; i++) a[i]!.collide!(p, r); }
-  floor(p: V3) { let f = -Infinity; const a = this.by('floor'); for (let i = 0; i < a.length; i++) { const h = a[i]!.floor!(p); if (h > f) f = h; } return f; }
-  ceiling(p: V3) { let f = Infinity; const a = this.by('ceiling'); for (let i = 0; i < a.length; i++) { const h = a[i]!.ceiling!(p); if (h < f) f = h; } return f; }
-  blocked(p: V3) { const a = this.by('blocked'); for (let i = 0; i < a.length; i++) if (a[i]!.blocked!(p)) return true; return false; }
-  scan(f: V3) { return [...this.all()].map((l) => l.scan?.(f) ?? null).filter(Boolean).join('. ') || null; }
-  prompts(): [string, string][] { const o: [string, string][] = []; for (const l of this.all()) { const q = l.prompts?.(); if (q) o.push(...q); } return o; }
-  goal(): ReturnType<NonNullable<Layer['goal']>> { for (const l of this.all()) { const g = l.goal?.(); if (g) return g; } return null; }
-  get indoors() { for (const l of this.all()) if (l.indoors) return true; return false; }
-  get amid() { for (const l of this.all()) if (l.amid) return true; return false; }
-  readonly quarry: Quarry = {
-    line: (from, dir, max) => { let best = null as ReturnType<Quarry['line']>; for (const l of this.all()) best = l.quarry?.line(from, dir, best ? best.d : max) ?? best; return best; },
-    near: (at, r, out) => { for (const l of this.all()) l.quarry?.near(at, r, out); },
-    noise: (at, loud) => { for (const l of this.all()) l.quarry?.noise?.(at, loud); },
-  };
-}
 
 /** The steads of one world: fetches their makers, puts up the ones within reach, and takes them down again. */
 class Steads extends Many {
@@ -56,10 +29,10 @@ class Steads extends Many {
     this.high = c.near.length() - this.R - Math.max(0, b.heightAt(a.copy(c.near).normalize())); let began = false;
     for (const s of roll.near(c.near)) {
       const K = STEAD[s.kind], d = this.near(s, c.near) - K.radius; if (d > 6500) break; if (this.up.has(s.id)) continue;
-      if (d < K.reach + 2500 && !this.makers.has(s.kind)) { this.makers.set(s.kind, null); void KINDS[`./${s.kind}/index.ts`]?.().then((m) => { if (!this.gone) this.makers.set(s.kind, m.default); }); }
-      const make = this.makers.get(s.kind); if (began || !make || d > K.reach || this.high > Math.max(1200, K.reach)) continue; began = true; this.up.set(s.id, { s, p: make(s, b, c) }); this.count();
+      const reach = s.reach ?? K.reach; if (d < reach + 2500 && !this.makers.has(s.kind)) { this.makers.set(s.kind, null); void KINDS[`./${s.kind}/index.ts`]?.().then((m) => { if (!this.gone) this.makers.set(s.kind, m.default); }); }
+      const make = this.makers.get(s.kind); if (began || !make || d > reach || this.high > Math.max(1200, reach)) continue; began = true; this.up.set(s.id, { s, p: make(s, b, c) }); this.count();
     }
-    for (const [id, { s, p }] of this.up) if (this.near(s, c.near) - s.radius > STEAD[s.kind].reach + DROP || this.high > Math.max(1200, STEAD[s.kind].reach) + 900) { c.touch.loose.clear(p); p.dispose(); this.up.delete(id); this.count(); }
+    for (const [id, { s, p }] of this.up) if (this.near(s, c.near) - s.radius > (s.reach ?? STEAD[s.kind].reach) + DROP || this.high > Math.max(1200, s.reach ?? STEAD[s.kind].reach) + 900) { c.touch.loose.clear(p); p.dispose(); this.up.delete(id); this.count(); }
   }
   /** The ones within a few kilometres, by name once seen. */
   sights(feet: V3): Sight[] {

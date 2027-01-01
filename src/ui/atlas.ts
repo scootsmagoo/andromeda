@@ -1,7 +1,7 @@
 import './atlas.css';
 import { cr, type Dealings } from '../game/dealings';
 import { PIECE, REWARD, clockText } from '../game/doom';
-import { DANGER, GROUP, SITE_GROUPS, SPOT_KINDS, WORD, danger, kindsIn, riches, type Progress, type SiteGroup, type SpotKind } from '../universe/finder';
+import { DANGER, GROUP, SITE_GROUPS, SPOT_KINDS, WORD, wordOf, danger, kindsIn, riches, type Progress, type SiteGroup, type SpotKind } from '../universe/finder';
 import { FACTIONS } from '../universe/civ';
 import type { Hit, Quarry, StarNote } from '../game/starbook';
 import { PURPOSES, type Purpose } from '../universe/character';
@@ -50,7 +50,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
   ['cities', 'Cities', 'city', 'Every city in this system, then the nearest in other systems'],
   ['stations', 'Space stations', 'station', 'Every station in this system, then the nearest in other systems'],
   'Things to find',
-  ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ homes: 'village', bases: 'moonbase', dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
+  ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ capital: 'ward', homes: 'village', bases: 'moonbase', dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
   ['wild', 'Wild space', 'wild', 'Huge things to fly about in. Finish one to win gear for your ship'],
@@ -152,7 +152,7 @@ export class AtlasPage {
       const own = p.port ? FACTIONS[p.port.faction] : null, kept = pins.some((q) => q.here && q.key === p.key), mine: Group[] = kept || p.target || jobs.length ? ['mine'] : [];
       if (late) base.facts.push(['Due here', jobs.map((j) => `${cap(j.what)}, ${cr(d.pay(j))}`).join('. '), 'gold']);
       if (p.site) {
-        const W = WORD[p.site.kind], k = danger(p.site), over = p.site.progress === 'over';
+        const W = p.site.word ?? WORD[p.site.kind], k = p.site.word ? W.risk : danger(p.site), over = p.site.progress === 'over';
         out.push({ ...base, groups: [W.group, ...mine], icon: p.site.kind, css: GROUP[W.group].css, sub: [p.name === W.one ? '' : W.one, over ? '' : DANGER[k]].filter(Boolean).join('. '), under: p.on, state: p.site.progress, tag: over ? 'Done' : p.site.progress === 'been' ? 'Visited' : undefined, kind: W.one, where: where(p), what: W.what, world: p.on,
           facts: [['To do', W.todo], ['Danger', DANGER[k], ['good', '', 'gold', 'bad'][k]], ['Reward', `${W.gain}. ${riches(p.site.tier)}.`], ['So far', over ? `${W.then}.` : p.site.progress === 'been' ? 'You have been here. There is more to do.' : 'You have not been here.'], ...base.facts] });
       } else if (p.own) out.push({ ...base, groups: ['mine'], icon: 'ship', css: '#f3eee6', sub: p.kind, under: 'space', tag: 'Yours', kind: p.kind, where: 'In space', what: p.kind === 'Your death star' ? 'Your death star. Fire its gun from the bridge.' : 'Your command ship. Fly it from the bridge.', dist: d.aboard ? 'You are aboard' : fmtDist(p.far), here: d.aboard, more: d.aboard ? [] : [['Call it here', () => H.callFlag(), H.grounded()]] });
@@ -242,7 +242,7 @@ export class AtlasPage {
     const n = h.note, base = { id: h.id, sys: n.star.seed, under: 'away' as const, far: n.ly * 1e16, dist: ly(n.ly), go: (how: Way) => this.hooks.go(h.key, how, n.star) }, port = h.town?.port ?? h.dock, f = port && FACTIONS[port.faction]!;
     if (h.town) { const t = h.town, P = t.purpose && PURPOSES[t.purpose], kind = P ? P.label : 'City world'; return { ...base, groups: ['cities'], icon: 'city', css: f!.css, name: port!.name, sub: `${kind}, ${folk(port!.souls)}. ${t.purpose ? `On ${t.planet.name}` : n.star.name}`, kind, where: t.purpose ? `${t.planet.name}, ${n.star.name}` : n.star.name, what: P ? `${P.about} Land at the port and walk in.` : 'One city from pole to pole. Land anywhere.', facts: [['People', folk(port!.souls)], ['Belongs to', f!.name]] }; }
     if (h.dock) return { ...base, groups: ['stations'], icon: 'station', css: f!.css, name: port!.name, sub: `${cap(`${f!.short} station`)}, ${folk(port!.souls)}. ${n.star.name}`, kind: 'Space station', where: n.star.name, what: 'Dock here to trade, repair and find work.', facts: [['People', folk(port!.souls)], ['Belongs to', f!.name]] };
-    const x = h.site!, W = WORD[x.kind], k = danger(x);
+    const x = h.site!, W = wordOf(x), k = danger(x);
     return { ...base, groups: [W.group], icon: x.kind, css: GROUP[W.group].css, name: x.name, sub: `${x.name === W.one ? '' : `${W.one}. `}${DANGER[k]}. On ${h.planet!.name}`, kind: W.one, where: `${h.planet!.name}, ${n.star.name}`, what: W.what, facts: [['To do', W.todo], ['Danger', DANGER[k], ['good', '', 'gold', 'bad'][k]], ['Reward', `${W.gain}. ${riches(x.tier)}.`]] };
   }
 

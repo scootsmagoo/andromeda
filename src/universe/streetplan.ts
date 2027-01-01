@@ -399,6 +399,7 @@ function planned(o: Block, look: CityLook, style: HullStyle): Fit[] {
 }
 function furnish(p: Plan) {
   const { o } = p, z = o.zone;
+  if (z?.civic === 'plot') { o.plot?.def.fit?.(p); return; }
   if (z?.civic && z.civic !== 'heart') { civicForm(z.civic, o.scheme!).fit?.(p, o.scheme!); return; }
   if (z?.enclave) { FORMS[z.enclave.people].fit?.(p, z.enclave, z.civic === 'heart'); if (z.civic === 'heart') { const g = gathering(o, p.out, z.enclave.people); if (g) p.put(`x:rite.${z.enclave.people}`, g.x, g.z, g.r - 0.8, g.r - 0.8, 0.1, false, g.a); } return; }
   if (o.kind === 'plaza') p.square();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
+import { WARDS, type PlotAt } from './capital';
 import type { WonderKind } from './outskirts';
 import { STEAD_KINDS, type SteadKind } from './steads';
 import { SITE_CELL, SITE_KINDS, explorable, type Site, type SiteKind, type Sites } from './sites';
@@ -11,9 +12,9 @@ import { SITE_CELL, SITE_KINDS, explorable, type Site, type SiteKind, type Sites
 
 /** Everything one can look for: sites, and those of the places out in the country (outskirts.ts) that are worth going to on purpose. */
 export type SpotKind = SiteKind | WonderKind | SteadKind | 'stop' | 'hamlet';
-export interface Spot extends Omit<Site, 'kind'> { kind: SpotKind }
+export interface Spot extends Omit<Site, 'kind'> { kind: SpotKind; plot?: PlotAt }
 /** Sorts of place, in words nobody has to have explained to them. */
-export type SiteGroup = 'homes' | 'bases' | 'dungeons' | 'fights' | 'salvage' | 'sights' | 'country' | 'wonders' | 'sea';
+export type SiteGroup = 'homes' | 'bases' | 'dungeons' | 'fights' | 'salvage' | 'sights' | 'country' | 'wonders' | 'sea' | 'capital';
 export interface SiteWord {
   group: SiteGroup;
   /** One of them, and several. */
@@ -30,6 +31,7 @@ export interface SiteWord {
   then: string;
 }
 export const GROUP: Record<SiteGroup, { name: string; note: string; css: string }> = {
+  capital: { name: 'Venar Prime', note: 'The Paramount’s own city world, ward by ward', css: '#ff6a5e' },
   homes: { name: 'Villages and harbours', note: 'Small places where people live, trade and sail, on every settled world', css: '#ffd08a' },
   bases: { name: 'Moon bases', note: 'Bases on airless and frozen worlds: some at work, some with nobody left in them', css: '#a9d8ff' },
   dungeons: { name: 'Dungeons', note: 'Caves, vaults, mines and lost cities, some of them many floors deep', css: '#c9a6ff' },
@@ -42,6 +44,7 @@ export const GROUP: Record<SiteGroup, { name: string; note: string; css: string 
 };
 export const SITE_GROUPS = Object.keys(GROUP) as SiteGroup[];
 export const WORD: Record<SpotKind, SiteWord> = {
+  ward: { group: 'capital', one: 'Landmark', many: 'Landmarks', what: 'One of the great places of Venar Prime.', todo: 'Go in.', gain: 'It depends who you ask', risk: 0, over: ['over'], then: 'You have done what there was to do here' },
   village: { group: 'homes', one: 'Village', many: 'Villages', what: 'A village with its own trade, its own food and its own way of building.', todo: 'Meet people, buy and sell, take work, and stay the night.', gain: 'Work, local goods and good neighbours', risk: 0, over: ['friend'], then: 'They know you here' },
   outland: { group: 'homes', one: 'Settlement', many: 'Settlements', what: 'People living where nobody should be able to, and how they manage it.', todo: 'Meet people, buy and sell, take work, and see how they stay alive.', gain: 'Work, local goods and good neighbours', risk: 0, over: ['friend'], then: 'They know you here' },
   harbour: { group: 'homes', one: 'Harbour', many: 'Harbours', what: 'A town on the water, with piers, a fish market and ships coming and going.', todo: 'Go aboard a ship, work the quays, or take a boat out yourself.', gain: 'Passage, cargo, fish and stories', risk: 0, over: ['friend'], then: 'They know you here' },
@@ -81,6 +84,8 @@ export const WORD: Record<SpotKind, SiteWord> = {
   jets: { group: 'wonders', one: 'Ice jets', many: 'Ice jets', what: 'Cracks in the ice that throw a sea a hundred metres up into black sky.', todo: 'Stand on the big one when it rumbles, and catch the stars of ice at the top.', gain: 'Old ice and lumen crystals', risk: 1, over: ['caught'], then: 'You have caught every star' },
   strike: { group: 'wonders', one: 'Fresh crater', many: 'Fresh craters', what: 'Something came down here not long ago, and is still in the hole it made.', todo: 'Climb over the rim and find out what it is.', gain: 'Star metal, or something stranger', risk: 0, over: ['core'], then: 'You have been to the bottom of it' },
 };
+/** The words for one place: a plot of the Metropole has its own. */
+export const wordOf = (s: { kind: SpotKind; plot?: PlotAt }): SiteWord => { const p = s.plot; return p ? { ...WORD.ward, one: WARDS[p.ward].name, what: p.def.what, todo: p.def.todo, gain: p.def.gain, risk: p.def.risk ?? 0 } : WORD[s.kind]; };
 export const DANGER = ['Safe', 'Some danger', 'Dangerous', 'Very dangerous'] as const;
 export const danger = (s: { kind: SpotKind; tier: number }) => Math.min(3, WORD[s.kind].risk + (WORD[s.kind].risk ? s.tier - 1 : s.tier > 2 ? 1 : 0)) as 0 | 1 | 2 | 3;
 export const riches = (tier: number) => ['A little of it', 'A good deal of it', 'The best there is'][tier - 1]!;

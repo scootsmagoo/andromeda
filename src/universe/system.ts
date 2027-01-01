@@ -1,6 +1,6 @@
 import { clamp, hex, hsl, lerp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
-import { capitalOf, holdAt, settle } from './civ';
+import { DOMINION, capitalOf, holdAt, settle } from './civ';
 import { moonName, planetName } from './names';
 import { after } from './lost';
 import { occupied } from './war';
@@ -301,6 +301,7 @@ function crown(star: StarRef, planets: PlanetDef[]) {
   if (!capital && !solid.length) return;
   const p = (solid.length ? solid : main).sort((a, b) => Math.abs(a.tempK - 288) - Math.abs(b.tempK - 288))[0]!;
   const city = makePlanet({ id: p.id, name: p.name, seed: p.seed, type: 'city', radius: clamp(p.radius, 4.6e5, 7.6e5), pos: p.pos, parent: -1, au: p.orbitAu, tempK: clamp(p.tempK, 268, 306) });
+  if (capital?.id === DOMINION) { city.prime = true; city.name = `${star.name} Prime`; }
   planets[p.id] = city;
 }
 

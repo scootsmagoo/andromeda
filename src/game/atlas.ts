@@ -43,7 +43,7 @@ export class Gazetteer {
   settle() {
     this.books.clear(); this.listed.clear(); this.told.clear(); this.all.clear();
     this.picked = []; this.asked = null;
-    this.jobs = this.world.planets.filter((b) => b.terrain && explorable(b.def)).map((b) => ({ gen: this.survey(b), body: b }));
+    this.jobs = this.world.planets.filter((b) => b.terrain && (explorable(b.def) || b.def.prime)).map((b) => ({ gen: this.survey(b), body: b }));
   }
   /** A world that is not there any more. */
   drop(b: PlanetBody) {
@@ -121,7 +121,7 @@ export class Gazetteer {
   }
   /** Looks for the nearest of a kind: on one world, or on whichever has one, starting from where the player is. */
   find(kind: SpotKind, on: number | null, skip: (f: Found) => boolean, then: (f: Found | null) => void) {
-    const list = this.world.planets.filter((b) => b.terrain && explorable(b.def) && (on === null || b.def.id === on)).sort((a, b) => this.far(a) - this.far(b)), self = this;
+    const list = this.world.planets.filter((b) => b.terrain && (explorable(b.def) || b.def.prime) && (on === null || b.def.id === on)).sort((a, b) => this.far(a) - this.far(b)), self = this;
     this.asked = { gen: (function* (): Generator<void, void> {
       for (const body of list) {
         const key = (s: Spot) => spotKey(body.def.id, s.id), from = body.toLocal(self.where(), V()).normalize(), no = (s: Spot) => skip({ key: key(s), site: s, body }), site = isSteadKind(kind) ? ([...(yield* rollOf(body).read())] as Spot[]).filter((s) => s.kind === kind && !no(s)).sort((x, y) => x.dir.distanceToSquared(from) - y.dir.distanceToSquared(from))[0] ?? null : lotKind(kind) ? yield* nearestLot(countryOf(body), from, kind, no) : yield* nearest(self.book(body), from, (k) => k === kind, no);

@@ -11,7 +11,7 @@ import { freshBag, mendBag } from '../src/game/steads/layers/streets/hub';
 import { TALES, TALE, taleFor } from '../src/game/steads/layers/streets/tales';
 
 const town = (() => { for (const F of FACTIONS) for (const s of starsNear(F.seat, 90).slice(0, 12)) for (const p of generateSystem(s).planets) if (p.cities.length && p.type !== 'city') { const L = new CityLayout(new Terrain(p), F.style); const site = [...L.terrain.cities].sort((a, b) => b.radius - a.radius)[0]!; if (!L.empty && site.radius > 1500) return { L, p, site }; } throw new Error('no town'); })();
-const blocks: Block[] = []; town.L.around(town.site.x, town.site.y, town.site.z, 700, (o) => blocks.push(o));
+const blocks: Block[] = []; { const c = town.L.toCell(town.site.x, town.site.y, town.site.z); for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const o = town.L.fetch(c.face, c.cx + i, c.cy + j); if (o) blocks.push(o); } }
 const clearOf = (o: Block) => { const fits = streetPlan(o, town.L.look(o), town.L.style).filter((f) => f.solid); return (x: number, z: number, r: number) => !o.vols.some((v) => v.b < 2.4 && v.t > 0.45 && Math.abs(x - v.x) < v.hx + r && Math.abs(z - v.z) < v.hz + r) && !fits.some((f) => Math.hypot(x - f.x, z - f.z) < Math.max(f.hx, f.hz) + r); };
 const run = <T,>(g: Generator<void, T>) => { let q = g.next(); while (!q.done) q = g.next(); return q.value; };
 

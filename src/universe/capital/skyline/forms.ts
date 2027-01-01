@@ -114,8 +114,8 @@ function bright(p: Pen, lot: Rect, T: Taste, tall: number) {
   for (const r of split(lot, 46, 8, g)) {
     const { x, z, hx, hz } = box(r), h = big * g.range(0.55, 1.5), m = Math.min(hx, hz), k = g.next(), c = g.pick(T.look.neon), dye: Rgb = [0.3 + c[0] * 1.5, 0.3 + c[1] * 1.5, 0.3 + c[2] * 1.5]; p.next();
     if (h > 70) { tower(p, r, h, T); } else {
-      p.box(x, z, hx, hz, 0, 7, S.Shop); if (k < 0.35) { p.drum(x, z, m * 0.94, 7, h, S.Ribbon, 1); dyed(p, dye, () => p.drum(x, z, m * 0.96, h, h + 1.2, S.Lamp)); dyed(p, GOLD, () => p.dome(x, z, m * 0.8, h + 1.2, S.Metal, 0.7, 2)); }
-      else { let y = 7, q = 0.95; for (let i = 0; i < 3; i++) { const t = lerp(7, h, (i + 1) / 3); p.box(x, z, hx * q, hz * q, y, t, i ? S.Curtain : S.Punched); dyed(p, i % 2 ? c : dye, () => p.box(x, z, hx * q + 0.4, hz * q + 0.4, t - 0.9, t, S.Lamp)); y = t; q *= 0.78; } }
+      p.box(x, z, hx, hz, 0, 7, S.Shop); if (k < 0.35) { p.drum(x, z, m * 0.94, 7, h, S.Ribbon, 1); dyed(p, dye, () => p.drum(x, z, m * 0.96, h, h + 1.2, S.Lamp)); p.drum(x, z, m * 0.96 - 1, h + 1, h + 1.4, S.Solid, 1); dyed(p, GOLD, () => p.dome(x, z, m * 0.8, h + 1.2, S.Metal, 0.7, 2)); }
+      else { let y = 7, q = 0.95; for (let i = 0; i < 3; i++) { const t = lerp(7, h, (i + 1) / 3); p.box(x, z, hx * q, hz * q, y, t, i ? S.Curtain : S.Punched); dyed(p, i % 2 ? c : dye, () => p.box(x, z, hx * q + 0.4, hz * q + 0.4, t - 0.9, t, S.Lamp)); p.box(x, z, hx * q - 0.5, hz * q - 0.5, t - 0.5, t + 0.2, S.Solid); y = t; q *= 0.78; } }
     }
     // Signs on the corner, down the front, and standing on the roof.
     const s = sign(g), s2 = sign(g), up = Math.max(h * 0.9, 16) * g.range(0.9, 1.5) * tall; dyed(p, undefined, () => { if (k < 0.75) p.box(x + s * (hx - 1.2), z + s2 * (hz - 3.4), 0.7, 3, 8, 8 + up, S.Sign); if (k > 0.3) { const w = Math.min(hx * 0.7, 15), y = Math.min(h, 62) + 2; p.box(x, z + s2 * hz * 0.62, w, 0.5, y, y + w * 0.9, S.Board); p.box(x, z + s2 * (hz * 0.62 - 1.4), w * 0.8, 0.4, y - 2, y + w * 0.6, S.Metal); } });

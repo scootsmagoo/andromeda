@@ -22,7 +22,7 @@ const BLOCK = 12.5;
 /** Slots a block of lane has for cars, and the share of the way between blocks they keep to, so that crossing streets take turns. */
 const SLOTS = 3, WAVE = 0.4, BUSY = 0.62;
 /** How far off cars on the ground are still drawn. By then they are specks. */
-const CARS = { low: 950, medium: 1400, high: 1700 }, reachOf = (w: World) => CARS[w.quality] * (w.lean ?? 1);
+export const CARS = { low: 950, medium: 1400, high: 1700 }, carReach = (w: World) => CARS[w.quality] * (w.lean ?? 1);
 /** From this far on a car is a dozen dots long, and a body, a cabin and its lamps are all there is to see of it. */
 const SPECK = { low: 260, medium: 420, high: 560 };
 /** Cars that can be out of the flow at one time, because somebody has them, has hit them, or is standing in front of them. */
@@ -253,7 +253,7 @@ export class CityTraffic {
           vWork = abs(aT.x - 3.0) < 0.5 ? aK.w : work; carW = work > 0.5 ? vec3(1.1, 1.6, 1.45) : vec3(1.0); if (work > 0.5 && aPart < 9.5) here = 0.0;
           float night = 1.0 - smoothstep(-0.05, 0.12, dot(q, uSunV) / length(q)), air = 1.0 - min(1.0, parked + grid);
           // Gone before it is too small to be a car: a speck in the sky is not traffic. After dark the lamps carry further.
-          float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 130.0 : ${reachOf(world)}.0;
+          float seen = air > 0.5 ? mix(850.0, 1700.0, night) : drone > 0.5 ? 130.0 : ${carReach(world)}.0;
           carS = mix(1.0, 1.0 + 0.35 * night * smoothstep(400.0, 1700.0, vFar), air) * aU.w * here * (1.0 - smoothstep(air > 0.5 ? 0.6 : 0.85, 1.0, vFar / seen));
           // No sign on the roof of an ordinary car.
           if (abs(mod(aPart, 10.0) - 6.0) < 0.5 && (vK.x < 0.9 || vWork > 0.5)) carS = 0.0;
@@ -490,7 +490,7 @@ export class CityTraffic {
     const away = 60, night = vec.copy(f).applyQuaternion(this.body.quat).dot(this.body.sunDir) < 0.13 * f.length(); let S = this.crowd;
     if (S && !this.unsifted && S.night === night && S.at.distanceToSquared(f) < away * away) return;
     this.unsifted = false;
-    const reach = reachOf(this.world), over = night ? 1700 : 850, split = (SPECK[this.world.quality] + away) ** 2, tiles = [...this.tiles.values()].filter((t) => t.far < Math.max(reach, over) + away); let all = 0;
+    const reach = carReach(this.world), over = night ? 1700 : 850, split = (SPECK[this.world.quality] + away) ** 2, tiles = [...this.tiles.values()].filter((t) => t.far < Math.max(reach, over) + away); let all = 0;
     for (const t of tiles) for (const list of [t.lots, t.high, t.small]) for (const d of list) all += d.count;
     if (!S || S.a.count < all) {
       if (S) for (const m of [S.near, S.far, S.small]) { m.removeFromParent(); m.geometry.dispose(); }

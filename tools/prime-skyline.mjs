@@ -1,8 +1,8 @@
 // Venar Prime from orbit, on the way down and over the roofs. SHOTS=shots node tools/shot.mjs tools/prime-skyline.mjs [part[:more] ...]. SUN=0.55 day, 0.06 dusk, -0.4 night.
-// orbit  down:<metres,...>  ward:<id,...>  tour  plain:<flavour|n,...> (ordinary districts)  other:<capital 0-4>:<metres>  cost
+// orbit  down:<metres,...>  ward:<id,...>  tour  plain:<flavour|n,...> (ordinary districts)  other:<capital 0-4>:<metres>  sun:<sine> for the parts after it
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
-  const { go, look, ok, done } = await play(page, shot, base), sun = +(process.env.SUN ?? 0.55), parts = args.length ? args : ['orbit'], tag = sun > 0.2 ? '' : sun > -0.12 ? '-dusk' : '-night';
+  const { go, look, ok, done } = await play(page, shot, base), parts = args.length ? args : ['orbit']; let sun = +(process.env.SUN ?? 0.55); const name = () => (sun > 0.2 ? '' : sun > -0.12 ? '-dusk' : '-night'); let tag = name();
   await go('there', async () => {
     const { capitalStars } = await import('/src/universe/civ.ts'), { generateSystem } = await import('/src/universe/system.ts'), C = await import('/src/universe/capital/index.ts');
     window.to = async (i) => { const star = capitalStars()[i].star, d = generateSystem(star).planets.find((p) => p.type === 'city'); if (G.walker) { G.board(); await run(0.2); } G.arrive(star, d.id); await run(1); window.B = G.world.planets[d.id]; window.C = C; return { name: d.name, R: d.radius, day: d.day, air: d.atmosphere, clouds: d.clouds, ocean: !!d.ocean }; };
@@ -20,6 +20,7 @@ export default async (page, shot, base, args) => {
   const mid = () => page.evaluate(async () => { const { CityLayout } = await import('/src/universe/citylayout.ts'); window.L ??= new CityLayout(B.terrain, 'iron'); const M = C.metropole(L); window.MID = new V(...L.spot(M.face, M.x0 + 16, M.y0 + 16)); window.wardMid = (w) => { const [x, y] = C.corner(M, w); return new V(...L.spot(M.face, x + 4, y + 4)); }; return [M.face, M.x0, M.y0]; });
   for (const part of parts) {
     const [what, more, extra] = part.split(':'), list = more?.split(',') ?? [];
+    if (what === 'sun') { sun = +more; tag = name(); }
     if (what === 'orbit') { await mid(); await go('hour', (s) => hour(B, MID, s), sun); for (const km of list.length ? list.map(Number) : [0]) { await go('orbit', ([km]) => { const R = B.def.radius, d = MID.clone(); const off = new V(0.3, 1, 0.2).cross(d).normalize(); return eye(d.addScaledVector(off, 0.35).normalize().multiplyScalar(km ? R + km * 1000 : R * 2.9), new V(), 3); }, [km]); await look(`orbit${km || ''}${tag}`); } }
     if (what === 'down') { await mid(); await go('hour', (s) => hour(B, MID, s), sun); for (const h of (list.length ? list : [150000, 60000, 25000, 12000, 6000, 2500]).map(Number)) { await go(`${h} m`, (h) => over(MID, h, h * 1.1, 0.6, 0), h); await look(`down${h}${tag}`); } }
     if (what === 'ward') { await mid(); for (const w of list) { await go(w, async ([w, s, h]) => { const d = wardMid(w); hour(B, d, s); return over(d, h, h * 1.6, 0.6, 60); }, [w, sun, +(extra ?? 700)]); await look(`ward-${w}${tag}`); } }

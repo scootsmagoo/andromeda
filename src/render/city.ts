@@ -15,7 +15,8 @@ import type { Fit } from '../universe/streetplan';
 import { CityStreet, type Cut } from './citystreet';
 import { kinTint, yardOf } from './kinskin';
 import { CityTrees, type TreeSpot } from './citytrees';
-import { CityTraffic } from './citytraffic';
+import { CityTraffic, carReach } from './citytraffic';
+import { Skyline } from './capital/skyline';
 import { SlowWork } from './life';
 import { pale } from '../universe/civic/streets';
 import { Soup, poolMaterial, wipe } from './streetkit';
@@ -97,6 +98,8 @@ export class City {
   private trees: CityTrees | null = null;
   private street: CityStreet | null = null;
   traffic: CityTraffic | null = null;
+  /** Rivers of traffic, lamps on towers and searchlights of a city world. */
+  private skyline: Skyline | null = null;
   private prowl: Prowlers | null = null;
   private prowlAt = 0;
   readonly kit: KitUniforms;
@@ -132,6 +135,7 @@ export class City {
     this.work.add(this.street.signs.draw());
     this.street.signs.refine((g) => this.work.add(g));
     this.traffic = new CityTraffic(world, body, this.layout, this.faction, this.kit);
+    if (wide) this.root.add((this.skyline = new Skyline(world, body, this.layout, this.faction, carReach(world))).group);
   }
 
   /** The town's written things, for whoever hangs signs of their own. */
@@ -156,6 +160,7 @@ export class City {
     this.root.visible = near;
     this.traffic!.update(dt, time, f, near);
     if (!near) return;
+    this.skyline?.update(dt, time, f, alt - this.body.heightAt(this.up.copy(f).normalize()), this.up.copy(focusWorld).sub(this.body.pos).normalize().dot(this.body.sunDir));
     if (this.last.distanceToSquared(f) > 60 * 60) {
       this.last.copy(f);
       this.sweep(f);
@@ -222,7 +227,7 @@ export class City {
         }
       }
       for (const [k, t] of ring.tiles) if (!want.has(k)) {
-        this.drop(t);
+        this.drop(t); if (ring.low >= 480) this.skyline?.note(k);
         ring.tiles.delete(k);
       }
       for (const [k] of [...want].filter(([k]) => !ring.tiles.has(k)).sort((a, b) => a[1] - b[1])) {
@@ -244,7 +249,7 @@ export class City {
     const d = mid?.dir ?? null;
     const a = d ?? L.at({ face, cx: tx + n / 2, cy: ty + n / 2, lu: 1, lv: 1 } as Block, 0, 0, [0, 0, 0]);
     anchor.set(a[0], a[1], a[2]).multiplyScalar(L.R + (mid?.ground ?? 0));
-    const giants = ring.low >= 480, dense = new Map<number, { bag: PrismBag; at: THREE.Vector3; n: number }>();
+    const giants = ring.low >= 480, heads: Block[] = [], dense = new Map<number, { bag: PrismBag; at: THREE.Vector3; n: number }>();
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         if (t.dead) return;
@@ -255,7 +260,7 @@ export class City {
         if (soup) { yield* this.street!.dress(o, x, y, z, bag, soup, spots, tint, cuts); if (t.dead) return; }
         else if (n === 8 && folkOf(o)) { const k = (i >> 1) * 4 + (j >> 1), p = dense.get(k) ?? { bag: new PrismBag(false), at: new THREE.Vector3(), n: 0 }; dense.set(k, p); p.at.x += x; p.at.y += y; p.at.z += z; p.n++; this.raise(o, x, y, z, p.bag, ring); }
         else this.raise(o, x, y, z, bag, ring);
-        if (giants && o.kind === 'mega') this.bridges(o, x, y, z, bag);
+        if (giants && o.kind === 'mega') { this.bridges(o, x, y, z, bag); heads.push(o); }
         // A block of somebody's quarter is a few milliseconds by itself.
         if (o.zone) yield;
       }
@@ -266,6 +271,7 @@ export class City {
     if (t.dead) return;
     // The trees of a tile go by its key, so the old ones have to go first.
     if (t.old) { const o = t.old; t.old = undefined; this.drop(o); /* Nobody has been away: what was run over stays so. */ for (const id of o.gone ?? []) this.broken.add(id); }
+    if (giants && this.skyline) { this.skyline.note(t.key); for (const o of heads) this.skyline.note(t.key, o); }
     if (!bag.size && !spots.length && !dense.size) return;
     t.group.position.copy(anchor);
     t.group.matrixAutoUpdate = false;
@@ -465,6 +471,7 @@ export class City {
     this.night.dispose();
     this.disc.dispose();
     this.traffic?.dispose();
+    this.skyline?.dispose();
     this.body.group.remove(this.root);
     this.live = false;
   }

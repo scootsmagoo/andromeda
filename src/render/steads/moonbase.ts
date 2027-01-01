@@ -68,7 +68,7 @@ export class Shell {
     const ew = Math.max(q.hx, q.hz); y.plot(q.x, q.z, ew + 2.5);
   }
   private ground(q: RoomPlan) {
-    const { k } = this.y, [c, kind] = FLOORS[q.kind] ?? [[0.2, 0.2, 0.21], K.deck]; k.mat(c, kind, 2); k.fine = 1;
+    const { k } = this.y, [c, kind] = FLOORS[q.kind] ?? [[0.2, 0.2, 0.21], K.deck]; k.mat(q.roof === 'glass' ? dull(c, 0.6) : c, kind, 2); k.fine = 1;
     if (!q.round) { k.sheet([-q.hx, 0, q.hz], [q.hx * 2, 0, 0], [0, 0, -q.hz * 2], 0.95); return; }
     const n = Math.max(20, Math.ceil(q.hx * 4)), m = Math.ceil(q.hx / 1.05); k.lathe(Array.from({ length: m + 1 }, (_, i) => [q.hx * (1 - i / m), 0] as [number, number]), n);
     k.mat(dull(this.accent, 0.8), K.paint, 1).lathe([[q.hx - 0.55, 0.012], [q.hx - 0.72, 0.012]], n);

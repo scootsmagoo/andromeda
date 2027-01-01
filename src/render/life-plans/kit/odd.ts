@@ -44,6 +44,7 @@ export class Odd extends Ground {
     life.growWith(later(true), (g) => { self.wide = life.swarm(g, mat, this.most[1], null, false); life.growWith(later(false), (n) => (self.close = life.swarm(n, mat, this.most[0], depth, false)), () => this.within(this.lodAt * 1.7 + 15, 600 + this.closest / this.lodAt)); }, () => this.within(this.range * 1.1, 0.02 + this.closest / this.range));
     this.herding = { w: null!, h: null!, S: null!, life, dt: 0, walk: 1, spec, px: 0, pz: 0, pd: 0, seek: (x, z, stop, v) => { const w = this.herding.w; let dx = x - w.x, dz = z - w.z; const d = Math.hypot(dx, dz) || 1; w.dx = dx /= d; w.dz = dz /= d; w.want = d > stop ? Math.min(v, v * smoothstep(0, 1, (d - stop) / (v * 0.5 + 0.3)) + v * 0.12) : 0; return d; } };
   }
+  /** Whose pose each line of the texture holds, and whether the card has yet to be told. */ private rows: (Beastie | null)[] = []; private fresh = false; private beats = 0;
   get drawn() { return !!(this.close || this.wide); }
   get mesh() { return null; }
   private keep(w: Beastie) { let q = this.of.get(w); if (!q) { const S = new Stance(); S.s = w.s; S.ph = w.ph; S.shade = w.shade; S.walk = this.pace; S.dash = this.pace * this.spec.fast; S.high = (x, z) => { const h = this.cur; if (w.d < 40 + w.s * 12 && this.life.budget > 2) return this.life.height(h.dirAt(x, z, at)); return w.h0 + w.ge * (x - w.sx) + w.gn * (z - w.sz) + w.err; }; q = { S, m: new Float32Array(this.bones * 12), frame: 0 }; this.of.set(w, q); this.kin.begin?.(S, this.genes); } return q; }
@@ -57,19 +58,20 @@ export class Odd extends Ground {
   }
   protected override show(h: Herd, w: Beastie, s: number): boolean {
     const life = this.life, near = !!this.close && w.d < this.lodAt && this.nc < this.most[0], sw = near ? this.close! : this.wide; if (!sw || (!near && this.nw >= this.most[1])) return true;
-    const q = this.keep(w), S = q.S, back = w.d > 12 + w.s * 3 && A.copy(w.p).sub(life.player.p).dot(life.gaze) < -0.1 * w.d, every = back ? 7 : w.d < this.lodAt * 0.6 ? 1 : w.d < this.lodAt * 1.6 ? 2 : w.d < this.lodAt * 3 ? 3 : 5, line = this.lineN++; this.cur = h;
+    const q = this.keep(w), S = q.S, back = w.d > 12 + w.s * 3 && A.copy(w.p).sub(life.player.p).dot(life.gaze) < -0.1 * w.d, every = back ? 7 : w.d < this.lodAt * 0.6 ? 1 : w.d < this.lodAt * 1.6 ? 2 : w.d < this.lodAt * 3 ? 3 : w.d < this.lodAt * 6 ? 6 : 14, line = this.lineN++; this.cur = h;
     if (!q.frame || life.frame - q.frame >= every) {
       const t = life.time.value, dt = clamp(t - S.t, 0, 0.1), me = life.player.p; q.frame = life.frame; S.dt = q.frame ? dt : 0; S.t = t; const was = S.head; S.x = w.x; S.z = w.z; S.head = w.head; if (dt > 0) S.spin += (clamp((((w.head - was + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / dt, -4, 4) - S.spin) * Math.min(1, dt * 8); S.v = w.v; S.y = vp.length() - life.R;
       S.down = clamp(w.graze, 0, 1); S.low = clamp(w.crouch, 0, 1); S.hide = w.hide; S.up = w.up; S.look = w.yaw; S.flinch = w.flinch; S.limp = w.fall ? Math.min(1, S.limp + dt * 4) : Math.max(0, S.limp - dt * 2); S.dark = smoothstep(0.1, -0.08, life.mu);
       S.sun.set(life.sun.dot(h.e), life.sun.dot(h.dir), life.sun.dot(h.n)); S.px = h.x(me) - w.x; S.pz = h.z(me) - w.z; S.pd = w.d; S.mood = w.fall ? 'afraid' : h.mood === 'flee' ? 'afraid' : h.hot || h.wrath > 0 ? 'cross' : h.mood === 'rest' && awake(this.hours, life.mu) < 0.35 ? 'asleep' : h.mood === 'visit' ? 'keen' : w.up > 0.4 ? 'wary' : 'calm';
       S.flush += ((S.mood === 'cross' ? 1 : S.mood === 'afraid' ? 0.45 : S.mood === 'keen' ? 0.25 : 0) - S.flush) * Math.min(1, dt * 3); S.glow = 1;
-      S.tick++; this.kin.pose(this.pose, S, this.genes); q.m.set(this.pose.m);
+      S.tick++; this.kin.pose(this.pose, S, this.genes); q.m.set(this.pose.m); this.rows[line] = null;
     }
-    (this.tex.image.data as Float32Array).set(q.m, line * this.bones * 12);
+    // Only what has changed is written, and most frames nothing far off has.
+    if (this.rows[line] !== w) { this.rows[line] = w; (this.tex.image.data as Float32Array).set(q.m, line * this.bones * 12); this.fresh = true; }
     const i = near ? this.nc++ : this.nw++; life.put(sw, i, s, line, S.glow, clamp(S.flush + w.flinch * 0.6, 0, 1), w.ph); if (w.d < 110) this.heard.push({ S, w, h }); return true;
   }
   protected override step(dt: number, time: number, f: THREE.Vector3, every: number) {
-    this.lineN = this.nc = this.nw = 0; this.heard.length = 0; if (this.kin.march && dt > 0) for (const h of this.herds) if (h.d < 500) { this.cur = h; this.kin.march(h, this.life, Math.min(dt, 0.1), this.genes, this.own); } super.step(dt, time, f, every); if (this.lineN) this.tex.needsUpdate = true;
+    this.lineN = this.nc = this.nw = 0; this.heard.length = 0; this.beats++; if (this.kin.march && dt > 0) for (const h of this.herds) if (h.d < 500) { const n = h.d < 200 || every > 1 ? 1 : 3; if ((this.beats + Math.floor(h.o.x)) % n) continue; this.cur = h; this.kin.march(h, this.life, Math.min(dt * n, 0.1), this.genes, this.own); } super.step(dt, time, f, every); if (this.fresh) { this.tex.needsUpdate = true; this.fresh = false; }
     if (this.close) this.life.flush(this.close, this.nc); if (this.wide) this.life.flush(this.wide, this.nw);
   }
   /** Where a resting point of bone `i` is, planet axes. */

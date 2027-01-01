@@ -176,7 +176,7 @@ export const FLYER_SUN = /* glsl */ `
 
 /** `rein` is somewhere to come down, in the flock's own map, and which way to stand once there. */
 export interface Bird { x: number; y: number; z: number; u: number; v: number; w: number; a: number; b: number; c: number; ph: number; beat: number; amp: number; fold: number; down: boolean; gx: number; gz: number; gy: number; head: number; bank: number; tilt: number; d: number; wait: number; /** When it was hit, or 0. */ dead: number; /** Somewhere to be, fast: in the flock's own map, height over the datum, metres a second. */ stoop?: { x: number; y: number; z: number; v: number } | null; rein?: { x: number; z: number; head: number | null; /** Metres a second on foot. */ walk: number } | null }
-export interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number; /** Somebody has lain there long enough. */ gone: boolean }
+export interface Flock extends Patch { rng: Rng; list: Bird[]; h: number; alt: number; ang: number; r0: number; ph: number; air: boolean; until: number; cx: number; cz: number; cy: number; d: number; /** Somebody has lain there long enough. */ gone: boolean; /** The nearest of them, how far they are spread, metres, and seconds it has yet to catch up on. */ near: number; wide: number; owed: number }
 
 const tB = new THREE.Vector3();
 export class Flyers extends Species {
@@ -207,7 +207,7 @@ export class Flyers extends Species {
     if (!rng.chance(spec.often)) return;
     const [e, n] = tangents(c.dir), h = Math.max(0, life.height(c.dir));
     if (life.urban(c.dir) > 0.4) return;
-    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { rng, list: [] as Bird[], h, alt: rng.range(...spec.alt), ang: rng.chance(0.5) ? 1 : -1, r0: spec.darts ? 9 : this.speed * rng.range(5, 10), ph: rng.range(0, TAU), air: true, until: rng.range(5, 50), cx: 0, cz: 0, cy: 0, d: 1e9, gone: false });
+    const k = Object.assign(new Patch(c.key, c.dir, e, n, life.R), { rng, list: [] as Bird[], h, alt: rng.range(...spec.alt), ang: rng.chance(0.5) ? 1 : -1, r0: spec.darts ? 9 : this.speed * rng.range(5, 10), ph: rng.range(0, TAU), air: true, until: rng.range(5, 50), cx: 0, cz: 0, cy: 0, d: 1e9, gone: false, near: 0, wide: 0, owed: 0 });
     const count = rng.int(...spec.group), sp = spec.size * 2.6 * Math.cbrt(count);
     for (let i = 0; i < count; i++) k.list.push({ x: rng.gauss() * sp, y: h + k.alt + rng.gauss() * sp * 0.4, z: rng.gauss() * sp, u: 0, v: 0, w: this.speed, a: rng.gauss() * sp, b: rng.gauss() * sp * 0.4, c: rng.gauss() * sp, ph: rng.next(), beat: rng.next(), amp: 0.5, fold: 0, down: false, gx: 0, gz: 0, gy: NaN, head: 0, bank: 0, tilt: 0, d: 1e9, wait: 0, dead: 0 });
     if (spec.lands && rng.chance(0.45)) this.settle(k, true);
@@ -265,8 +265,11 @@ export class Flyers extends Species {
       if (now) { b.x = b.gx; b.z = b.gz; b.y = h + 0.2; b.u = b.v = b.w = 0; b.fold = 1; b.down = true; b.head = rng.range(0, TAU); }
     });
   }
-  update(dt: number, time: number, f: THREE.Vector3) {
-    dt = Math.min(dt, 0.1);
+  private owed = 0; private hung = -1;
+  update(dt0: number, time: number, f: THREE.Vector3) {
+    // Specks take their turns every second or third frame, by as many frames' worth.
+    this.owed += Math.min(dt0, 0.1); const every = this.closest < 200 || this.life.frame < 90 ? 1 : this.closest < 450 ? 2 : 3; if (every > 1 && this.hung === this.life.anchors && (this.life.frame + this.salt) % every) return;
+    dt0 = Math.min(this.owed, 0.1); this.owed = 0; this.hung = this.life.anchors;
     const { spec, life, speed } = this, on = awake(spec.hours, life.mu), me = life.player;
     let i = 0, j = 0, closest = 1e9;
     for (const k of this.flocks) {
@@ -274,6 +277,8 @@ export class Flyers extends Species {
       k.d = Math.hypot(px - k.cx, pz - k.cz, py - k.cy);
       if (k.d > this.range * 1.25) { k.cx = 0; k.cz = 0; k.cy = k.h + k.alt; continue; }
       if (!k.list.length) continue;
+      // Behind one's back they fly on, by longer wingbeats, and are not drawn. The margin is wide, as the camera may turn.
+      const dt = Math.min(k.owed + dt0, 0.1); if (k.near > 60 && vq.set(0, 0, 0).addScaledVector(k.e, k.cx - px).addScaledVector(k.n, k.cz - pz).addScaledVector(k.dir, k.cy - py).dot(life.gaze) + k.wide + 8 < (k.d - k.wide - 8) * 0.3) { closest = Math.min(closest, k.near); if ((life.frame + k.list.length) % 4) { k.owed += dt0; continue; } } k.owed = 0; let nigh = 1e9, span = 0;
       k.until -= dt;
       const scare = !k.air && Math.hypot(px - k.cx, pz - k.cz) < spec.shy * (1 + me.speed * 0.12) && Math.abs(py - k.cy) < 60;
       if (scare || (k.until < 0 && on > 0.4)) {
@@ -353,7 +358,7 @@ export class Flyers extends Species {
         sx += b.x; sy += b.y; sz += b.z;
         k.at(b.x, b.z, b.y, vp);
         b.d = vp.distanceTo(f);
-        closest = Math.min(closest, b.d);
+        nigh = Math.min(nigh, b.d); span = Math.max(span, Math.abs(b.x - k.cx) + Math.abs(b.y - k.cy) + Math.abs(b.z - k.cz));
         const s = spec.size * (0.86 + 0.28 * b.ph) * smoothstep(this.range, this.range * 0.86, b.d) * mist;
         if (s < 0.004) continue;
         const near = this.near && b.d < 10 + spec.size * 34 && i < this.near.max ? this.near : this.far;
@@ -380,7 +385,7 @@ export class Flyers extends Species {
         life.put(near, at, s, b.beat % 1024, b.amp, b.fold, b.ph);
       }
       const n = k.list.length;
-      k.cx = sx / n; k.cy = sy / n; k.cz = sz / n;
+      k.cx = sx / n; k.cy = sy / n; k.cz = sz / n; k.near = nigh; k.wide = span; closest = Math.min(closest, nigh);
     }
     this.closest = closest;
     if (this.near) life.flush(this.near, i);

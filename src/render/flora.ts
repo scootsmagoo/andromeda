@@ -511,7 +511,7 @@ export class FloraKit {
     this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season });
     const draw = (far: boolean) => { if (!crown) return shapeOf(id, T, seed, far, reach); const m = new MeshBuilder(); crown(m, new Rng(seed), T, far, this.def.flora?.height ?? 11); return m.build(); };
     if (crown && !this.broad) return; const near = draw(false), far = draw(true); near.computeBoundingBox(); const tall = near.boundingBox!.max.y;
-    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : near.index && near.index.count > 3000 ? 28 : 36) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; if (!tree && far.index && far.index.count > 54) { const m = sparse(far, 0.5); this.garbage.push(m); k.speck = [m, shrub ? 50 : 34]; } this.geo.set(id, k); return k;
+    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : near.index && near.index.count > 3000 ? 28 : 36) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; if (!crown && far.index && far.index.count > 54) { const m = sparse(far, tree ? 0.45 : 0.5); this.garbage.push(m); k.speck = [m, tree ? 85 : shrub ? 50 : 34]; } this.geo.set(id, k); return k;
   }
   /** What is not planted, but is drawn in the same way: see SHAPES. */
   loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 0); }

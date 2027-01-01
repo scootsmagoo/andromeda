@@ -8,7 +8,7 @@ import type { HuskPlan } from '../../../universe/husk';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V();
 export type Pose = 'stand' | 'chair' | 'floor' | 'lie' | 'work' | 'wave';
-export interface Body { pos: V3; /** Way they face: (sin a, cos a). */ a: number; pose: Pose; seed: number; cast: number; cloth: Rgb; trim: Rgb; name: string; title: string; curious: boolean; speed: number; path: { x: number; z: number }[]; pace: number; there: (() => void) | null; hidden: boolean; lift: number }
+export interface Body { /** Seconds of getting nowhere. Past a second and a half, politeness stops. */ stuck?: number; pos: V3; /** Way they face: (sin a, cos a). */ a: number; pose: Pose; seed: number; cast: number; cloth: Rgb; trim: Rgb; name: string; title: string; curious: boolean; speed: number; path: { x: number; z: number }[]; pace: number; there: (() => void) | null; hidden: boolean; lift: number }
 
 /** The way from one spot to another by the passages, door to door. */
 export function wayTo(H: HuskPlan, D: HuskDeck, fx: number, fz: number, tx: number, tz: number, pass: (id: string) => boolean = () => true): { x: number; z: number }[] | null {
@@ -16,7 +16,17 @@ export function wayTo(H: HuskPlan, D: HuskDeck, fx: number, fz: number, tx: numb
   const from = new Map<string, { l: (typeof H.links)[number]; r: string } | null>(), q: string[] = A ? [A.id] : [L0!.a, L0!.b]; for (const r of q) from.set(r, null);
   while (q.length) { const r = q.shift()!; if (r === B.id) break; for (const l of H.links) { if ((l.a !== r && l.b !== r) || !pass(l.id)) continue; const o = l.a === r ? l.b : l.a; if (!from.has(o)) { from.set(o, { l, r }); q.push(o); } } }
   if (!from.has(B.id)) return null; const out: { x: number; z: number }[] = [{ x: tx, z: tz }]; let r = B.id; for (;;) { const s = from.get(r); if (!s) break; const X = s.l.axis === 'x', near = H.rooms.find((o) => o.id === r)!, far = X ? Math.abs(s.l.e0 - near.x) < Math.abs(s.l.e1 - near.x) : Math.abs(s.l.e0 - near.z) < Math.abs(s.l.e1 - near.z), e = [far ? s.l.e0 - 0.4 : s.l.e1 + 0.4, far ? s.l.e1 + 0.4 : s.l.e0 - 0.4]; for (const t of e) out.push(X ? { x: t, z: s.l.c } : { x: s.l.c, z: t }); r = s.r; }
-  return out.reverse();
+  out.push({ x: fx, z: fz }); out.reverse(); const way: { x: number; z: number }[] = []; for (let i = 1; i < out.length; i++) leg(D, out[i - 1]!, out[i]!, way); return way;
+}
+const GRID = 0.3;
+/** From one point to the next round the furniture, if there is any in the way. */
+function leg(D: HuskDeck, p: { x: number; z: number }, q: { x: number; z: number }, into: { x: number; z: number }[]) {
+  const clear = (x0: number, z0: number, x1: number, z1: number) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.2); for (let i = 1; i < n; i++) if (!D.free(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false; return true; };
+  if (clear(p.x, p.z, q.x, q.z)) { into.push(q); return; }
+  const at = (v: number) => Math.round(v / GRID), key = (i: number, j: number) => (i + 2000) * 4096 + j + 2000, i0 = at(Math.min(p.x, q.x)) - 12, i1 = at(Math.max(p.x, q.x)) + 12, j0 = at(Math.min(p.z, q.z)) - 12, j1 = at(Math.max(p.z, q.z)) + 12, from = new Map<number, number>(), l: [number, number][] = [[at(p.x), at(p.z)]], end = [at(q.x), at(q.z)]; from.set(key(l[0]![0], l[0]![1]), -1); let best = 1e9, last = l[0]!;
+  for (let h = 0; h < l.length; h++) { const c = l[h]!, d = Math.hypot(c[0] - end[0]!, c[1] - end[1]!); if (d < best) { best = d; last = c; if (d < 1) break; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const i = c[0] + a, j = c[1] + b, k = key(i, j); if (i < i0 || i > i1 || j < j0 || j > j1 || from.has(k) || !D.free(i * GRID, j * GRID)) continue; from.set(k, key(c[0], c[1])); l.push([i, j]); } }
+  const cells: { x: number; z: number }[] = []; for (let k = key(last[0], last[1]); k !== -1; k = from.get(k)!) cells.unshift({ x: (Math.floor(k / 4096) - 2000) * GRID, z: ((k % 4096) - 2000) * GRID });
+  let c = p; for (let i = 0; i < cells.length;) { let j = i; while (j + 1 < cells.length && j - i < 14 && clear(c.x, c.z, cells[j + 1]!.x, cells[j + 1]!.z)) j++; c = cells[j]!; into.push(c); i = j + 1; } into.push(q);
 }
 
 /** Whoever is in there and has legs. */
@@ -30,7 +40,7 @@ export class Cast {
     if (!this.crowd) { this.crowd = new Crowd(this.world, this.world.self, this.deck.group, max); this.crowd.ambient.setRGB(0.012, 0.012, 0.014); this.w = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), act: new Float32Array(max * ACT), tumble: new Float32Array(max * 5) }; }
     const w = this.w!; let i = 0;
     for (const q of this.list) {
-      q.speed = 0; if (q.path.length) { const g = q.path[0]!; a.set(g.x - q.pos.x, 0, g.z - q.pos.z); const d = a.length(); if (d < 0.25) { q.path.shift(); if (!q.path.length) { const f = q.there; q.there = null; f?.(); } } else { const s = Math.min(d, q.pace * dt); q.pos.addScaledVector(a, s / d); this.deck.collide(q.pos, 0.24); q.speed = q.pace; const to = Math.atan2(a.x, a.z); q.a += Math.atan2(Math.sin(to - q.a), Math.cos(to - q.a)) * damp(7, dt); } }
+      q.speed = 0; if (q.path.length) { const g = q.path[0]!; a.set(g.x - q.pos.x, 0, g.z - q.pos.z); const d = a.length(); if (d < 0.25) { q.path.shift(); if (!q.path.length) { const f = q.there; q.there = null; f?.(); } } else { const s = Math.min(d, q.pace * dt); const bx = q.pos.x, bz = q.pos.z; q.pos.addScaledVector(a, s / d); if ((q.stuck ?? 0) < 1.5) this.deck.collide(q.pos, 0.24); q.stuck = Math.hypot(q.pos.x - bx, q.pos.z - bz) < s * 0.3 ? (q.stuck ?? 0) + dt : Math.max(0, (q.stuck ?? 0) - dt * 0.7); q.speed = q.pace; const to = Math.atan2(a.x, a.z); q.a += Math.atan2(Math.sin(to - q.a), Math.cos(to - q.a)) * damp(7, dt); } }
       else if (q.curious && feet && (q.pose === 'stand' || q.pose === 'wave') && q.pos.distanceTo(feet) < 6) { const to = Math.atan2(feet.x - q.pos.x, feet.z - q.pos.z); q.a += Math.atan2(Math.sin(to - q.a), Math.cos(to - q.a)) * damp(3, dt); }
       if (q.hidden || i >= max) continue; const o = i * 3, s = i * ACT, A = w.act!; w.pos[o] = q.pos.x; w.pos[o + 1] = q.pos.y + q.lift; w.pos[o + 2] = q.pos.z; w.dir[o] = Math.sin(q.a); w.dir[o + 1] = 0; w.dir[o + 2] = Math.cos(q.a); w.up[o + 1] = 1; w.speed[i] = q.speed; w.seed[i] = q.seed; w.cast![i] = q.cast; w.uniform!.set(q.cloth, o); w.trim!.set(q.trim, o); A.fill(0, s, s + ACT); w.tumble!.fill(0, i * 5, i * 5 + 5); const k = Math.sin(this.t * 3 + i) * 0.05;
       if (q.pose === 'chair') A[s + 8] = 3; else if (q.pose === 'floor') A[s + 8] = 2; else if (q.pose === 'work' && !q.path.length) { A[s] = 0.14 + k; A[s + 1] = 1.12; A[s + 2] = -0.42; A[s + 3] = 1; A[s + 4] = -0.12; A[s + 5] = 1.05; A[s + 6] = -0.4; A[s + 7] = 1; A[s + 9] = 0.1; } else if (q.pose === 'wave' && !q.path.length) { A[s] = 0.34 + Math.sin(this.t * 7) * 0.12; A[s + 1] = 1.92; A[s + 2] = -0.12; A[s + 3] = 1; } else if (q.pose === 'lie') w.tumble!.set([-Math.SQRT1_2 * Math.cos(q.a) * -1, 0, Math.SQRT1_2 * Math.sin(q.a) * -1, Math.SQRT1_2, -0.66], i * 5);

@@ -82,6 +82,12 @@ export class HuskDeck extends RoomDeck {
   draw(fn: (k: Kit) => void, x = 0, y = 0, z = 0, a = 0) { const k = new Kit(); k.fine = 1.6; fn(k); return this.part(k, x, y, z, a); }
   floor(x: number, y: number, z: number) { return this.plan.floor(x, y, z); }
   ceiling(x: number, y: number, z: number) { return this.plan.ceiling(x, y, z); }
+  private nav: Plan | null = null; private cells = new Map<number, boolean>(); private probe = new THREE.Vector3();
+  /** Whether somebody could stand there, doors aside. Remembers. */
+  free(x: number, z: number): boolean {
+    const i = Math.round(x * 5), j = Math.round(z * 5), k = (i + 4000) * 8192 + j + 4000; let f = this.cells.get(k); if (f !== undefined) return f;
+    this.nav ??= walkable(this.H, undefined, undefined, LAP); const p = this.probe.set(i / 5, 0, j / 5); this.nav.collide(p, 0.3); f = Math.hypot(p.x - i / 5, p.z - j / 5) < 0.12; this.cells.set(k, f); return f;
+  }
   collide(p: THREE.Vector3, r: number) { this.feet.collide(p, r); }
   ray(from: THREE.Vector3, dir: THREE.Vector3, max: number) { return this.plan.ray(from, dir, max); }
 

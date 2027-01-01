@@ -76,13 +76,14 @@ export class HuskRoom implements Room {
     const f = c.feet; if (!f || !w) { this.cast.update(dt, null, this.deck.toLocal(c.cam, tmp)); return; }
     const v = Math.hypot(f.x - this.was.x, f.z - this.was.z) / Math.max(dt, 1e-3); if (v < 40) this.speed += (v - this.speed) * damp(10, dt); this.was.copy(f); this.moved += v < 40 ? v * dt : 0;
     // Doors with power see to themselves. Without, they stay as they were left.
-    for (const d of D.doors.values()) { if (d.l.gate !== 'slide') continue; const on = this.lit(d.l.sec), near = Math.hypot(d.l.x - f.x, d.l.z - f.z) < 2.1; if (!on || this.held.has(d.l.id)) continue; const to = near || this.over ? 1 : 0; if (to !== d.want) { if (!to && this.cast.list.some((q) => Math.hypot(q.pos.x - d.l.x, q.pos.z - d.l.z) < 1.6)) continue; d.want = to; c.audio.machine(to ? 'step' : 'stop', 0.25, 0.4); } }
+    for (const d of D.doors.values()) { if (d.l.gate !== 'slide') continue; const on = this.lit(d.l.sec), near = Math.hypot(d.l.x - f.x, d.l.z - f.z) < 2.1; if (this.held.has(d.l.id)) continue; const by = this.cast.list.some((q) => q.path.length && Math.hypot(q.pos.x - d.l.x, q.pos.z - d.l.z) < 1.8) || this.pushes.some((q) => Math.hypot(q.x - d.l.x, q.z - d.l.z) < 1.7); if (!on) { if (by && d.want !== 1) { c.audio.grind(0.5, 0.9); this.open(d.l.id); } continue; } const to = near || by || this.over ? 1 : 0; if (to !== d.want) { if (!to && this.cast.list.some((q) => Math.hypot(q.pos.x - d.l.x, q.pos.z - d.l.z) < 1.6)) continue; d.want = to; c.audio.machine(to ? 'step' : 'stop', 0.25, 0.4); } }
     // On hands and knees.
     const l = D.linkAt(f.x, f.z), low = l?.gate === 'vent'; w.stoop = low ? 0.86 : 0; if (low && !this.stoops) { this.stoops = true; this.third = w.third; w.third = false; w.onStep = () => c.audio.rap('metal', 0.6, 1.8); } else if (!low && this.stoops) { this.stoops = false; if (this.third !== null) w.third = this.third; this.third = null; w.onStep = () => c.audio.rap('metal', 0.5, 1.1); }
     let hum = 0; for (let i = 0; i < D.level.length; i++) hum = Math.max(hum, D.level[i]! * (D.secAt(f.x, f.z) === i ? 1 : 0.4)); const pipe = this.H.things.find((t) => t.k === 'pipe'); this.snd.update(dt, hum, 1 - hum, 0, pipe ? clamp(1.25 - Math.hypot(pipe.x - f.x, pipe.z - f.z) / 9, 0, 1) : 0);
     if (!this.over && hum < 0.5) this.snd.steps(dt, this.speed, this.tale.steps ?? 0.28);
     const G = (this.glowworm ??= D.lampAt(0, 0, 0, 5.5, [1, 0.92, 0.8], 0)); G.x = f.x; G.y = f.y + 1.5; G.z = f.z; G.p = c.world.lamp.intensity > 0 ? 0.32 : 0; this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
   }
+  /** Whatever else leans on doors, by where it is. */ readonly pushes: V3[] = [];
   /** Doors somebody is holding shut, or open. */ readonly held = new Set<string>();
 
   // ---- What there is to do

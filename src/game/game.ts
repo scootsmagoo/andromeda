@@ -42,6 +42,9 @@ import { Weather, inTown } from '../render/weather';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
 import { FACTIONS, capitalStars } from '../universe/civ';
+import { MOONS } from '../universe/capital/moons/plan';
+import { reignOf } from './capital/reign';
+import { isMoon, moonId } from './capital/moons/spots';
 import { knownFor } from '../universe/civic/known';
 import { alarmed, souls } from '../universe/deathstar';
 import type { FleetShip } from '../render/deep';
@@ -438,8 +441,9 @@ export class Game {
       pay: (n: number, why: string) => { this.deals.earn(n); this.hud.toast(cr(n), why); storeSave(this.save); },
       put: (pos: THREE.Vector3, look: THREE.Vector3, speed = 0, dark = false, up?: THREE.Vector3) => { const f = this.flight; f.place(pos.clone(), look.clone(), up); f.vel.set(0, 0, -speed).applyQuaternion(f.quat); f.throttle = speed ? Math.min(1, speed / 600) : 0; f.auto = false; f.tail = null; this.chase.quat.copy(f.quat); if (dark) this.fade = 0; },
       jump: (star: StarRef, id?: WildId, through?: boolean) => this.elsewhere(star, id, through), point: (m: Mark | null) => { this.flight.target = m; },
+      member: () => this.save.fans.on,
     }, {
-      me: { get: () => this.me }, time: { get: () => this.time }, dt: { get: () => this.tick }, here: { get: () => (this.riding ? this.command.ship!.pos : this.flight.pos) }, flying: { get: () => this.mode === 'ship' && this.flight.mode === 'fly' && !this.talk.isOpen && !this.cabin.inside },
+      reign: { get: () => reignOf(this.outdoors) }, me: { get: () => this.me }, time: { get: () => this.time }, dt: { get: () => this.tick }, here: { get: () => (this.riding ? this.command.ship!.pos : this.flight.pos) }, flying: { get: () => this.mode === 'ship' && this.flight.mode === 'fly' && !this.talk.isOpen && !this.cabin.inside },
       traffic: { get: () => this.locals.traffic }, group: { get: () => this.ship.group }, foes: { get: () => this.foes.filter((o) => o.hostile && o.hull > 0) },
     }) as unknown as WildBase, {
       home: findHome, save: () => this.save.wild, stored: () => storeSave(this.save),
@@ -1111,7 +1115,7 @@ export class Game {
     return this.locals.marks.map((m) => {
       const port = this.locals.portOf(m);
       const e = this.atlas.of(m);
-      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e), word: e.site.plot && wordOf(e.site) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: isSpot(m) || m.city ? `${m.kind}, ${m.body.def.name}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e), word: e.site.plot && wordOf(e.site) }, wild: isWild(m.key), moon: isMoon(m.key) ? { ...MOONS[moonId(m.key)], state: reignOf(this.outdoors).moon(moonId(m.key)) } : undefined, trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key) && !isMoon(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: isSpot(m) || m.city ? `${m.kind}, ${m.body.def.name}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
     });
   }
   /**
@@ -1231,8 +1235,8 @@ export class Game {
       } else f.auto = true;
     } else if (m.spot || (b.giant && !m.city)) {
       const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, apart = !!m.spot && m.pos.distanceTo(b.pos) > 1, out = V().copy(m.pos).sub(apart ? b.pos : V()).normalize().multiplyScalar(apart ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
-      f.place(V().copy(m.pos).addScaledVector(apart && isWild(m.key) ? this.vista(m.pos, reach) : out, reach), m.pos);
-      if (isWild(m.key)) this.wild.expect(m);
+      f.place(V().copy(m.pos).addScaledVector(apart && (isWild(m.key) || isMoon(m.key)) ? this.vista(m.pos, reach) : out, reach), m.pos);
+      if (isWild(m.key) || isMoon(m.key)) this.wild.expect(m);
       f.vel.set(0, 0, 0);
       f.throttle = 0;
       if (now) this.greet(m);
@@ -1581,7 +1585,7 @@ export class Game {
     if (!m) return;
     if (m.station) this.hud.announce(m.name, this.mode === 'helm' ? m.kind : `${m.kind}. Press L to dock.`);
     else if (this.strange.marks.includes(m)) this.hud.announce(m.name, this.mode === 'helm' ? 'This ship is too big to go in. Fly your own ship up to it and press L.' : 'Fly up to the way in and press L.');
-    else if (isWild(m.key)) this.hud.announce(m.name, this.mode === 'helm' ? 'Take your own ship in. Press E to leave the captain’s chair.' : this.wild.spots.find((s) => s.mark === m)?.spot.def.todo ?? m.kind, 8);
+    else if (isWild(m.key) || isMoon(m.key)) this.hud.announce(m.name, this.mode === 'helm' ? 'Take your own ship in. Press E to leave the captain’s chair.' : this.wild.spots.find((s) => s.mark === m)?.spot.def.todo ?? m.kind, 8);
     else if (m.spot) this.hud.announce(m.name, m.kind);
     else if (m.city) this.hud.announce(m.name, this.locals.portOf(m) ? knownFor(m.city).line : `${m.kind}, ${m.body.def.name}`);
     else this.hud.announce(m.name, m.kind);
@@ -1897,7 +1901,7 @@ export class Game {
       ['Worlds', worlds.map((m) => { const n = souls(m.body.def); return mark(m, n ? 'Inhabited, ' : `${typeLabel(m.body.def)}, `); })],
       ['Stations', marks.filter((m) => m.station).sort(by).map((m) => mark(m, ''))],
       ['Trouble', [...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : [])].sort(by).map((m) => mark(m, `${m.kind}, `))],
-      ['Wild space', [...this.wild.marks].sort(by).map((m) => mark(m, ''))],
+      ['Wild space', this.wild.marks.filter((m) => !isMoon(m.key)).sort(by).map((m) => mark(m, ''))], ['Death stars', this.wild.marks.filter((m) => isMoon(m.key)).map((m) => mark(m, ''))],
       ['Lost property', [...this.strange.marks].sort(by).map((m) => mark(m, ''))],
       ['Other ships', rest.map(ship)],
     ];

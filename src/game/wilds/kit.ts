@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Body, Ordnance, Shot } from '../../render/ordnance';
 import type { Traffic } from '../../render/traffic';
 import type { WildDef, WildId, WildSpot } from '../../universe/wilds';
+import type { Reign } from '../capital/reign';
 import type { Combat, Foe } from '../combat';
 import type { Ctx } from '../field';
 import type { Flight, FlightInput, Mark } from '../flight';
@@ -13,6 +14,7 @@ type V3 = THREE.Vector3;
 export interface WildCtx extends Pick<Ctx, 'cam' | 'look' | 'input' | 'world' | 'audio' | 'deals' | 'pack' | 'talk' | 'crew' | 'say' | 'read' | 'announce' | 'shout'> {
   readonly def: WildDef; readonly spot: WildSpot; /** Its middle. */ readonly at: V3;
   readonly time: number; readonly dt: number;
+  /** Who holds Venar Prime. */ readonly reign: Reign; /** Pays for the Paramount’s page. */ member(): boolean;
   /** Where the player is: their ship, or the command ship they are riding in. */ readonly here: V3;
   /** The player is at the controls of their own ship, out in space, and not talking: keys mean something. */ readonly flying: boolean;
   /** Metres from here to the middle, and whether that is inside `def.size`. */ readonly far: number; readonly within: boolean;

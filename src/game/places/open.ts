@@ -50,7 +50,7 @@ export abstract class OpenPlace implements Place {
   protected rip = { value: new THREE.Vector4(0, 0, 0, 0) };
   private work: (() => void)[] = [];
   protected bin: { dispose(): void }[] = [];
-  private floating: Floating;
+  protected floating: Floating;
   private glints: Glints;
   protected sparks: Spark[] = [];
   /** Lamps in patch metres; the ones marked `far` light the ground too. */

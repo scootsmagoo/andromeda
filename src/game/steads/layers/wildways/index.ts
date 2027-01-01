@@ -235,7 +235,7 @@ class Wildways implements Layer {
     S.still = v < 0.4 ? S.still + dt : 0; S.trust = Math.min(1, S.trust + dt * (S.still > 1 ? 0.05 : 0.012));
     // It is not following anybody. It happened to be going this way.
     p0.copy(w.p).sub(me).normalize(); const seen = life.gaze.dot(p0) > 0.86 && !S.met; S.seen = seen ? S.seen + dt : 0;
-    const keep = S.met ? 2.6 + w.s : S.still > 3 ? 2 + w.s + 9 * (1 - S.trust) : 7 + w.s * 2 + 8 * (1 - S.trust); r.crouch = 0; r.look = clamp(turnTo(w.head, Math.atan2(x, z)), -1.15, 1.15); r.down = 0; r.up = 0.7;
+    const keep = S.met ? 2.6 + w.s : S.still > 3 ? 1.8 + w.s + 8 * Math.max(0, 0.75 - S.trust) : 7 + w.s * 2 + 8 * (1 - S.trust); r.crouch = 0; r.look = clamp(turnTo(w.head, Math.atan2(x, z)), -1.15, 1.15); r.down = 0; r.up = 0.7;
     if (seen && S.still < 3) { r.want = 0; const coy = S.seen % 7 > 3; r.down = coy ? 1 : 0; r.look = coy ? 0 : r.look; r.up = coy ? 0 : 1; }
     else if (l > keep + 1) { r.dx = x / l; r.dz = z / l; r.want = Math.min(g.pace * 3, g.pace * (S.still > 3 ? 0.45 : 0.9) + Math.max(0, l - keep - 4) * 0.35); r.up = 0.35; }
     else if (l < keep - 2.5 && !S.met) { r.dx = -x / l; r.dz = -z / l; r.want = g.pace * 0.8; }
@@ -302,7 +302,7 @@ class Wildways implements Layer {
   // ---- What the player is told
 
   acts(_feet: V3): Act[] {
-    const S = this.shadow; if (!S || S.met || S.w.d > 5 + S.w.s || S.trust < 0.25) return [];
+    const S = this.shadow; if (!S || S.met || S.w.d > 4 + S.w.s || S.trust < 0.25) return [];
     return [{ key: 'wildhand', pos: S.w.p, reach: 4.4 + S.w.s, label: 'Hold out your hand', hold: 2, do: () => this.sniff() }];
   }
   sights(feet: V3): Sight[] {
@@ -316,7 +316,7 @@ class Wildways implements Layer {
     if (!got) return null; this.mark = { k: got, till: this.t + 90 }; const h = got.h; return `The ${got.g.name}, ${about(h.d)} ${toward(h.cx - h.x(feet), h.cz - h.z(feet))} of you: ${doing(got).toLowerCase()}`;
   }
   /** What everybody is up to, for the test page. */
-  get state() { return { clans: this.list.length, watch: this.list.filter((k) => k.watch).length, moods: this.list.map((k) => k.feed ? 'feed' : k.h.mood).join(' '), reins: this.list.reduce((n, k) => n + k.reins.size, 0), bout: !!this.bout, shadow: !!this.shadow, trail: this.trail ? [this.trail.lo, this.trail.hi, Math.round(this.trail.way.long)] : null, birds: this.birds.length, way: this.list.filter((k) => this.walks(k)).length, ms: +this.ms.toFixed(3), worst: +this.worst.toFixed(2) }; }
+  get state() { return { mu: +this.life.mu.toFixed(2), clans: this.list.length, watch: this.list.filter((k) => k.watch).length, moods: this.list.map((k) => k.feed ? 'feed' : k.h.mood).join(' '), reins: this.list.reduce((n, k) => n + k.reins.size, 0), bout: !!this.bout, shadow: !!this.shadow, trail: this.trail ? [this.trail.lo, this.trail.hi, Math.round(this.trail.way.long)] : null, birds: this.birds.length, way: this.list.filter((k) => this.walks(k)).length, ms: +this.ms.toFixed(3), worst: +this.worst.toFixed(2) }; }
   dispose() { this.forget(); this.prints?.dispose(); this.eyes?.dispose(); ALARMS.length = 0; }
 }
 

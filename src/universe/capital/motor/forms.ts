@@ -18,7 +18,9 @@ export const showroom: PlotForm = (o, rng) => {
   // The tower: a stalk, a stack of open plates, and a car on every one of them.
   p.next(); p.hue = PALE; p.drum(t.x, t.z, t.r + 3, 0, 1, S.Stone); p.hue = DARK; p.drum(t.x, t.z, t.core, 0, towerTop + 6, S.Metal, 1, 12); p.hue = undefined; p.drum(t.x, t.z, t.r - 2, 1, t.first - 1.2, S.Curtain);
   for (let i = 0; i <= t.floors; i++) { const y = t.first + i * t.step, r = t.r + Math.sin(i * 0.62) * 1.6; p.hue = PALE; p.drum(t.x, t.z, r, y - 0.55, y, S.Stone); p.hue = i % 3 ? [0.9, 0.75, 0.5] : [1.6, 0.62, 0.14]; p.drum(t.x, t.z, r * 0.6, y - 0.72, y - 0.55, S.Lamp); }
-  p.hue = PALE; p.drum(t.x, t.z, t.r * 0.94, towerTop + 0.5, towerTop + 7, S.Stone, 0.4); p.hue = [1.8, 0.7, 0.16]; p.drum(t.x, t.z, 7, towerTop + 7, towerTop + 8, S.Lamp); p.hue = STEEL; p.mast(t.x, t.z, 0.9, towerTop + 8, towerTop + 30); p.hue = STEEL; p.box(t.x + t.r + 2.6, t.z, 2.4, 2.4, 0, towerTop + 4, S.Metal); p.hue = [1.5, 0.6, 0.15]; p.box(t.x + t.r + 5.1, t.z, 0.12, 0.3, 4, towerTop + 2, S.Lamp);
+  p.hue = [1.8, 0.7, 0.16]; p.drum(t.x, t.z, t.core + 0.4, towerTop + 6, towerTop + 7.2, S.Lamp); p.hue = STEEL; p.mast(t.x, t.z, 0.9, towerTop + 7, towerTop + 30);
+  // The rail of a lift that goes up the outside, for whoever wants to see all of it from the top.
+  p.hue = STEEL; p.box(t.x, t.z + t.r + 4.6, 0.7, 0.5, 0, towerTop + 5, S.Metal); p.hue = [1.5, 0.6, 0.15]; p.box(t.x, t.z + t.r + 5.2, 0.12, 0.1, 4, towerTop + 4, S.Lamp);
   // By the street, something to be seen from three streets away.
   p.next(); p.hue = RED; p.box(-64, 66, 1.2, 4.6, 0, 24, S.Stone); p.hue = PALE; p.box(-64, 66, 3.2, 5.6, 0, 1.2, S.Stone);
 };
@@ -66,11 +68,11 @@ export const ARCH = { z: 4, hz: 9, top: 17, wide: 23, n: 7, deck: 20 } as const;
 export const archX = (i: number) => (i - (ARCH.n - 1) / 2) * ARCH.wide;
 export const viaduct: PlotForm = (o, rng) => {
   const p = new Pen(o, rng), A = ARCH; p.hue = BRICK; for (let i = 0; i <= A.n; i++) { const x = Math.max(-81, Math.min(81, archX(i) - A.wide / 2)); p.box(x, A.z, 2.1, A.hz, 0, 9, S.Brick); for (let k = 0; k < 4; k++) p.box(x, A.z, 2.1 + 1.3 * k * k * 0.55 + 0.7, A.hz, 9 + k * 2, 11 + k * 2, S.Brick); p.hue = CREAM; p.box(x, A.z, 2.5, A.hz + 0.4, 8.6, 9.2, S.Stone); p.hue = BRICK; }
-  p.box(0, A.z, 84, A.hz, A.top, A.deck, S.Brick); p.hue = CREAM; p.box(0, A.z, 84, A.hz + 0.7, A.deck, A.deck + 0.7, S.Stone); for (const s of [-1, 1]) p.box(0, A.z + s * (A.hz + 0.2), 84, 0.4, A.deck + 0.7, A.deck + 2, S.Stone); p.hue = [0.16, 0.08, 0.05]; p.box(0, A.z - A.hz + 0.5, 84, 0.5, 0, A.top, S.Brick);
+  p.box(0, A.z, 84, A.hz, A.top, A.deck, S.Brick); p.hue = CREAM; p.box(0, A.z, 84, A.hz + 0.7, A.deck, A.deck + 0.7, S.Stone); for (const s of [-1, 1]) p.box(0, A.z + s * (A.hz + 0.2), 84, 0.4, A.deck + 0.7, A.deck + 2, S.Stone); p.hue = [0.16, 0.08, 0.05]; for (const s of [-1, 1]) p.box(s * 47.7, A.z - A.hz + 0.5, 36.2, 0.5, 0, A.top, S.Brick);
   // On top, a town of its own: sheds, a tank, washing and a tree in a wagon.
   p.next(); for (let i = 0; i < 7; i++) { const x = -70 + i * 23 + ((o.key >>> i) & 3), w = 4 + ((o.key >>> (i * 2)) & 3); p.hue = [RUST, CREAM, STEEL, OCHRE, BRICK, PALE, [0.1, 0.25, 0.27] as Rgb][i]; p.box(x, A.z - 2, w, 4, A.deck + 0.7, A.deck + 4.5 + (i % 3) * 2.6, S.Industrial); p.hue = STEEL; p.ridge(x, A.z - 2, w + 0.6, 4.6, A.deck + 4.5 + (i % 3) * 2.6, A.deck + 6.4 + (i % 3) * 2.6, S.Metal); }
   p.next(); p.hue = STEEL; for (const a of [-1, 1]) for (const b of [-1, 1]) p.box(58 + a * 2.6, A.z + b * 2.6, 0.25, 0.25, A.deck, A.deck + 13, S.Metal); p.hue = OCHRE; p.drum(58, A.z, 4.6, A.deck + 13, A.deck + 20, S.Metal); p.drum(58, A.z, 4.9, A.deck + 20, A.deck + 23, S.Metal, 0.1);
   // Behind: terraces climbing away, and a gasholder as big as a circus.
   p.next(); p.hue = STEEL; p.drum(-46, -52, 25, 0, 24, S.Metal); p.hue = RUST; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832; p.box(-46 + Math.sin(a) * 26.4, -52 + Math.cos(a) * 26.4, 0.5, 0.5, 0, 36, S.Metal); } for (const y of [18, 35]) { p.hue = RUST; for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * 6.2832, c = Math.abs(Math.sin(a)) > 0.7; p.box(-46 + Math.sin(a) * 25.6, -52 + Math.cos(a) * 25.6, c ? 0.4 : 6.6, c ? 6.6 : 0.4, y, y + 0.7, S.Metal); } }
-  p.next(); p.hue = undefined; for (let i = 0; i < 4; i++) p.box(14 + i * 18, -56, 8, 18 - i, 0, 21 + i * 8, S.Brick); p.hue = BRICK; p.drum(4, -30, 2.2, 0, 56, S.Brick, 0.7);
+  p.next(); p.hue = undefined; for (let i = 0; i < 4; i++) p.box(14 + i * 18, -56, 8, 18 - i, 0, 21 + i * 8, S.Brick); p.hue = BRICK; p.drum(27, -27, 2.2, 0, 56, S.Brick, 0.7);
 };

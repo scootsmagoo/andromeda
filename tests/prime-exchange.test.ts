@@ -30,7 +30,7 @@ describe('nobody gets rich by habit', () => {
     'is never still': (o) => ((Math.floor(o.t / 120) + o.f) % 2 ? all(o.f) - o.has : -o.has),
   };
   for (const [name, h] of Object.entries(habits)) it(name, () => { const r = run(h); console.log(name.padEnd(42), r.hour.toFixed(0), 'an hour', (r.rate * 100).toFixed(2), '%'); expect(r.hour).toBeLessThan(4000); });
-  it('but pays somebody who knows whom to believe, a wage and not a fortune', () => { const r = run((o) => { const s = stories(o.t, 1)[0]; if (!s || s.src !== 2 || s.firm !== FIRMS[o.f]!.id) return -o.has; return o.t > s.end ? -o.has : o.has ? 0 : s.dir * all(o.f); }, 200, 60); console.log('listens to the waiter', r.hour.toFixed(0)); expect(r.hour).toBeGreaterThan(0); expect(r.hour).toBeLessThan(6000); });
+  it('but pays somebody who knows whom to believe, a wage and not a fortune', () => { const r = run((o) => { const s = stories(o.t, 3).find((q) => q.src === 2 && q.firm === FIRMS[o.f]!.id && o.t < q.end + 30); return !s ? -o.has : o.has || o.t > s.end ? 0 : s.dir * all(o.f); }, 200, 60); console.log('listens to the waiter', r.hour.toFixed(0)); expect(r.hour).toBeGreaterThan(0); expect(r.hour).toBeLessThan(6000); });
 });
 describe('an account', () => {
   const at = 100, f = index('home');

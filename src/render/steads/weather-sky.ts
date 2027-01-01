@@ -34,7 +34,7 @@ uniform vec4 uMa[3], uMb[3], uMc[3]; uniform vec2 uMd[3]; uniform int uSteps, uR
 uniform vec3 uSunL, uBowC, uHaloC; uniform vec4 uBow; uniform vec2 uHalo;
 uniform vec4 uAur, uAurC, uAurD; uniform vec2 uAurO;
 uniform vec4 uDisc; uniform vec3 uDiscC, uCorona;
-uniform float uHeat; uniform vec4 uPhan; uniform float uPhanD, uPhanS;
+uniform float uHeat, uNear; uniform vec4 uPhan; uniform float uPhanD, uPhanS;
 ${NOISE_GLSL}
 ${DEPTH_GLSL}
 ${REAL_GLSL}
@@ -43,7 +43,7 @@ float high(vec3 rd, float t) { return uAlt + t * rd.y + t * t * dot(rd.xz, rd.xz
 
 void thick(int i, vec3 rd, float far, float jit, inout vec3 col) {
   vec4 a = uMa[i], b = uMb[i], c = uMc[i]; if (b.x <= 0.0) return;
-  float t0 = 0.0, t1 = far, hh = dot(rd.xz, rd.xz), lid = b.y + b.z * 1.5;
+  float t0 = uNear, t1 = far, hh = dot(rd.xz, rd.xz), lid = b.y + b.z * 1.5;
   if (a.z > 0.0) {
     float bb = dot(rd.xz, a.xy), C = dot(a.xy, a.xy) - a.z * a.z;
     if (hh < 1e-5) { if (C > 0.0) return; }
@@ -143,12 +143,13 @@ export class WeatherSky {
   halo = 0; readonly haloC = new THREE.Color();
   /** Strength, how hard it is pulsing, how far the pulse has run; its middle, and what colours it has, low and high. */ aurora = 0; pulse = 0; wave = 0; readonly over = new THREE.Vector3(0, 1, 0); readonly low = new THREE.Color(0.12, 1, 0.42); readonly tall = new THREE.Color(0.55, 0.16, 0.9); /** How high up it hangs, metres. */ shell = 52e3;
   /** How much of the sun the companion has, where it stands (planet axes) and how big that looks, radians. */ eclipse = 0; readonly disc = new THREE.Vector3(0, 1, 0); discR = 0; readonly discC = new THREE.Color(); corona = 0;
+  /** Metres of clean air round the camera: indoors. */ near = 0;
   heat = 0; /** A town that is not there: where, planet axes, how wide, how much of it there is to be seen. */ readonly ghost = new THREE.Vector3(); ghostK = 0; ghostW = 0.12; ghostSeed = 1;
   time = 0;
   private m: THREE.ShaderMaterial; private draw: Over;
   constructor(private world: World, private body: PlanetBody) {
     const D = world.pipe.depthUniforms, lean = world.tier === 'least' || world.tier === 'low';
-    this.m = overlay(SKY, { uDepth: D.uDepth, uLogFar: D.uLogFar, uColor: u(null), uVol: u(world.tex.volume), uNil: u(0), uTan: u(new THREE.Vector2()), uRot: u(new THREE.Matrix3()), uAlt: u(0), uEye: u(0), uR: u(body.def.radius), uOcean: u(body.def.ocean ? 1 : 0), uTime: u(0), uMa: u(four(3)), uMb: u(four(3)), uMc: u(four(3)), uMd: u([0, 1, 2].map(() => new THREE.Vector2(1, 1))), uSteps: u(lean ? 7 : world.tier === 'medium' ? 11 : 16), uRays: u(lean ? 9 : world.tier === 'medium' ? 16 : 26), uSunL: u(new THREE.Vector3(0, 1, 0)), uBow: u(new THREE.Vector4()), uBowC: u(this.bowC), uHalo: u(new THREE.Vector2()), uHaloC: u(this.haloC), uAur: u(new THREE.Vector4()), uAurC: u(new THREE.Vector4()), uAurD: u(new THREE.Vector4()), uAurO: u(new THREE.Vector2()), uDisc: u(new THREE.Vector4()), uDiscC: u(this.discC), uCorona: u(new THREE.Color()), uHeat: u(0), uPhan: u(new THREE.Vector4()), uPhanD: u(0), uPhanS: u(1) });
+    this.m = overlay(SKY, { uDepth: D.uDepth, uLogFar: D.uLogFar, uColor: u(null), uVol: u(world.tex.volume), uNil: u(0), uTan: u(new THREE.Vector2()), uRot: u(new THREE.Matrix3()), uAlt: u(0), uEye: u(0), uR: u(body.def.radius), uOcean: u(body.def.ocean ? 1 : 0), uTime: u(0), uMa: u(four(3)), uMb: u(four(3)), uMc: u(four(3)), uMd: u([0, 1, 2].map(() => new THREE.Vector2(1, 1))), uSteps: u(lean ? 7 : world.tier === 'medium' ? 11 : 16), uRays: u(lean ? 9 : world.tier === 'medium' ? 16 : 26), uSunL: u(new THREE.Vector3(0, 1, 0)), uBow: u(new THREE.Vector4()), uBowC: u(this.bowC), uHalo: u(new THREE.Vector2()), uHaloC: u(this.haloC), uAur: u(new THREE.Vector4()), uAurC: u(new THREE.Vector4()), uAurD: u(new THREE.Vector4()), uAurO: u(new THREE.Vector2()), uDisc: u(new THREE.Vector4()), uDiscC: u(this.discC), uCorona: u(new THREE.Color()), uHeat: u(0), uNear: u(0), uPhan: u(new THREE.Vector4()), uPhanD: u(0), uPhanS: u(1) });
     this.draw = (at, to, pass, camera) => { if (world.nearest !== body || world.sealed) return false; this.set(at, camera); pass(this.m, to); return true; };
   }
   get any() { return this.murk.some((x) => x.sigma > 0) || this.bow > 0.004 || this.halo > 0.004 || this.aurora > 0.004 || this.eclipse > 0 || this.heat > 0.004 || this.ghostK > 0.004; }
@@ -169,7 +170,7 @@ export class WeatherSky {
     (U.uHalo!.value as THREE.Vector2).set(this.halo, smoothstep(0.35, 0.05, sun.y));
     (U.uAur!.value as THREE.Vector4).set(this.aurora, this.pulse, this.wave, 0); (U.uAurC!.value as THREE.Vector4).set(this.low.r, this.low.g, this.low.b, this.shell); (U.uAurD!.value as THREE.Vector4).set(this.tall.r, this.tall.g, this.tall.b, 0); this.spot(this.over, U.uAurO!.value as THREE.Vector2);
     const D = U.uDisc!.value as THREE.Vector4, d = new THREE.Vector3(); L(this.disc, d); D.set(d.x, d.y, d.z, this.eclipse > 0 ? this.discR : 0); (U.uCorona!.value as THREE.Color).setRGB(0.9, 0.95, 1).multiplyScalar(this.corona);
-    U.uHeat!.value = this.heat; const G = U.uPhan!.value as THREE.Vector4; if (this.ghostK > 0) { a.copy(this.ghost).sub(cam); const x = a.dot(east), z = a.dot(south), l = Math.hypot(x, z) || 1; G.set(x / l, z / l, clamp(this.ghostW, 0.02, 0.6), this.ghostK); U.uPhanD!.value = l * 0.8; } else G.w = 0; U.uPhanS!.value = this.ghostSeed;
+    U.uHeat!.value = this.heat; U.uNear!.value = this.near; const G = U.uPhan!.value as THREE.Vector4; if (this.ghostK > 0) { a.copy(this.ghost).sub(cam); const x = a.dot(east), z = a.dot(south), l = Math.hypot(x, z) || 1; G.set(x / l, z / l, clamp(this.ghostW, 0.02, 0.6), this.ghostK); U.uPhanD!.value = l * 0.8; } else G.w = 0; U.uPhanS!.value = this.ghostSeed;
   }
   dispose() { this.world.pipe.over.delete(this.draw); this.m.dispose(); }
 }

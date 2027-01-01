@@ -1,0 +1,29 @@
+.wx { position: absolute; left: 36px; bottom: calc(var(--d, 196px) + 190px); width: 250px; display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; align-items: center; opacity: 0; transition: opacity 0.5s; pointer-events: none; text-shadow: 0 0 5px rgb(0 0 0 / 0.8), 0 0 2px rgb(0 0 0 / 0.8); }
+.wx.on { opacity: 1; }
+.wx svg { width: 34px; height: 34px; grid-row: span 2; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7)); }
+.wx b { font-size: 16px; font-weight: 600; line-height: 1.2; align-self: end; }
+.wx span { font-size: 14px; line-height: 1.25; align-self: start; color: var(--dim); }
+.wx.bad { color: var(--gold); }
+.wx.bad span { color: #f3eee6; }
+.hud.building .wx, .hud.talking .wx { opacity: 0; }
+@media (max-width: 1000px) { .wx { bottom: calc(var(--d, 196px) + 290px); } }
+@media (prefers-reduced-motion: reduce) { .wx { transition: none; } }
+
+.almanac { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(14 13 18 / 0.62); }
+.almanac > div { width: min(860px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; background: #ece3cf; color: #2b2620; padding: 30px 38px 26px; border-radius: 4px; scrollbar-width: thin; scrollbar-color: #a7967a transparent; }
+.almanac h2 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.1; }
+.almanac h3 { margin: 22px 0 6px; font-size: 17px; font-weight: 600; }
+.almanac p { margin: 5px 0 0; line-height: 1.45; color: #574c3d; }
+.almanac ol { list-style: none; margin: 0; padding: 0; }
+.almanac ol li { display: grid; grid-template-columns: 150px 150px 1fr; gap: 14px; padding: 7px 0; border-top: 1px solid #cdbf9f; line-height: 1.3; }
+.almanac ol li.bad b { color: #9a3418; }
+.almanac b { font-weight: 600; }
+.almanac ol span { color: #574c3d; }
+.almanac ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 28px; }
+.almanac ul li { line-height: 1.35; color: #574c3d; }
+.almanac ul b { display: block; color: #2b2620; }
+.almanac ul li.new { color: #8d7f68; }
+.almanac ul li.new b { color: #7c6f5a; }
+.almanac button { margin-top: 20px; padding: 7px 18px; border: 1px solid #6d5f49; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.almanac button:hover, .almanac button:focus-visible { background: #dccfb2; }
+@media (max-width: 720px) { .almanac ul { grid-template-columns: 1fr; } .almanac ol li { grid-template-columns: 1fr; gap: 1px; } }

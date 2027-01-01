@@ -171,7 +171,7 @@ export class PlanetBody {
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
       let hit = false;
-      for (let i = 0; i < m.count * 16; i += 16) for (const p of near) {
+      for (let i = 0; i < a.length; i += 16) for (const p of near) {
         const dx = a[i + 12]! + x0 - p.pos.x, dy = a[i + 13]! + y0 - p.pos.y, dz = a[i + 14]! + z0 - p.pos.z;
         if (dx * dx + dy * dy + dz * dz > p.r * p.r) continue;
         // Shrunk to nothing where it stands: cheaper than closing the ranks.
@@ -331,7 +331,7 @@ export class PlanetBody {
     g.setAttribute('aTile', new THREE.BufferAttribute(r.tile, 3));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
     // Sea bed counts from where it is, or a diver would be shown the coarse version of what is under them.
-    n.h = clamp(r.maxH, this.def.ocean ? -9000 : 0, 9000) * (n.level > 3 ? 1 : 0);
+    n.h = clamp(r.maxH, -9000, 9000) * (n.level > 3 ? 1 : 0);
     const mesh = new THREE.Mesh(g, this.mat!); mesh.renderOrder = LATE.ground;
     mesh.position.set(...r.center);
     mesh.receiveShadow = n.level >= this.maxLevel - 3;

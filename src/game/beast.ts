@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, saturate, smoothstep } from '../core/math';
 import type { AndroidPose } from '../render/android';
 import type { PlanetBody } from '../render/planet';
-import { Steed } from '../render/steed';
+import { hurry, steedOf, type Ride } from '../render/odd-steed';
 import { FRAME } from '../universe/smallarms';
 import { Bucking, TEMPER, pacesOf, startles, type BeastSave, type Build, type Paces, type Temper } from '../universe/beasts';
 import type { Gauges } from '../ui/hud';
@@ -31,7 +31,7 @@ const FLYER: Paces = { walk: 1.7, trot: 3.6, gallop: 6, turn: 2.6, wide: 1.4, cl
  */
 export class Pet implements Mount {
   readonly id: string;
-  readonly steed: Steed;
+  readonly steed: Ride;
   readonly paces: Paces;
   readonly pos = V();
   /** The way it faces, level. */ readonly face = V().set(0, 0, 1);
@@ -51,10 +51,10 @@ export class Pet implements Mount {
   /** The last height under it, over the datum. */ ground = 0;
   readonly temper: Temper;
 
-  constructor(readonly body: PlanetBody, world: ConstructorParameters<typeof Steed>[0], time: { value: number }, readonly build: Build, readonly size: number, ph: number, shade: number, readonly seed: number, /** Null until it is somebody's. */ public rec: BeastSave | null, private hooks: PetHooks, temper: Temper, fresh: THREE.BufferGeometry | null = null) {
+  constructor(readonly body: PlanetBody, world: Parameters<typeof steedOf>[0], time: { value: number }, readonly build: Build, readonly size: number, ph: number, shade: number, readonly seed: number, /** Null until it is somebody's. */ public rec: BeastSave | null, private hooks: PetHooks, temper: Temper, fresh: THREE.BufferGeometry | null = null) {
     this.id = `beast${rec?.id ?? 'wild'}`; this.temper = rec?.temper ?? temper;
-    this.steed = new Steed(world, body.lit, time, build, size, ph, shade, fresh);
-    this.paces = build.kind === 'ground' ? pacesOf(build.spec.g, size, seed) : FLYER;
+    this.steed = steedOf(world, body.lit, time, build, size, ph, shade, fresh);
+    this.paces = build.kind === 'ground' ? pacesOf(build.spec.g, size, seed) : FLYER; const k = hurry(build); if (k !== 1) this.paces = { ...this.paces, walk: this.paces.walk * Math.min(1, k * 1.2), trot: this.paces.trot * k, gallop: this.paces.gallop * k };
     body.group.add(this.steed.group);
     if (rec) this.steed.dress(rec.tack);
   }

@@ -43,7 +43,7 @@ const faceOf = (f: Fate): Face => (f === 'up' || f === 'slack' ? 'his' : f === '
 interface Item {
   f: Fitting; B: Patch; /** In the axes of the planet: itself, across it, out from it, and where one would have to stand to do something about it. */ p: V3; ex: V3; ez: V3; hand: V3 | null; m: THREE.Matrix4;
   want: Fate; cur: Fate; /** Seconds until it begins to change. */ wait: number; /** Cloth: what hangs there, how far it has come down, how fast, and by how many corners. */ face: Face; drop: number; v: number; slack: number; /** Cloth on the ground, for how long yet. */ rest: number;
-  /** Screens, marks and lights: how it does, 0 to 1, and a clock. */ harm: number; on: number; t: number; /** Him: 0 upright to 1 down. */ tip: number; mesh?: THREE.Group; kind?: string; paint: [Rgb, Rgb]; neon: Rgb; draws?: Mark[];
+  /** Screens, marks and lights: how it does, 0 to 1, and a clock. */ harm: number; on: number; t: number; /** Him: 0 upright to 1 down. */ tip: number; mesh?: THREE.Group; kind?: string; paint: [Rgb, Rgb]; neon: Rgb; draws?: Mark[]; /** Somebody has been at the poster, and it stays so when the horns are turned. */ drawn?: boolean;
 }
 interface Patch { key: string; o: Block; w: WardId | null; p: V3; items: Item[]; hard: THREE.Mesh | null; worn: string; look: CityLook }
 const REACH = { least: 260, low: 380, medium: 620, high: 800 } as const;
@@ -165,7 +165,7 @@ export class Insignia implements Layer {
           if (!i.draws) { i.draws = [{ m: i.m, r: f.w, made, seed: f.seed, chalk: 0, ink: [0, 0, 0] }]; if (f.k === 'finial') i.draws.push({ ...i.draws[0]!, m: i.m.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)) }); } for (const m of i.draws) { m.made = made; m.chalk = chalk || i.cur === 'flicker' ? i.harm : 0; m.ink = own ? (H === 'neon' ? i.neon : i.paint[1]) : H === 'neon' ? i.neon : H === 'scrawl' ? [0.2, 0.012, 0.012] : [0.26, 0.014, 0.012]; marks.push(m); } break; }
         case 'relief': pics.push({ m: i.m, w: f.w * 2, h: f.h, kind: PIC.stone, cell: f.seed < 0.5 ? 0 : 1, seed: f.seed, harm: i.harm, on: 1 }); break;
         case 'screen': { const ch = this.channel(i); if (i.on && d < 480) shows.add(ch); pics.push({ m: i.m, w: f.w * 2, h: f.h, kind: PIC.screen, cell: ch, seed: f.seed, harm: i.harm, on: i.on }); break; }
-        case 'horn': { if (d > 95) break; const e = Math.floor(f.seed * 4), loose = this.grip(P) < 25, m = new THREE.Matrix4().copy(i.m).multiply(new THREE.Matrix4().makeTranslation(0, 1.78, 0.182)); pics.push({ m, w: 0.81, h: 1.09, kind: PIC.paper, cell: (i.cur === 'tipped' && loose) || this.R.end === 'usurped' ? 8 + e : i.cur === 'chalk' || this.deed(i) === 'm' ? 4 + e : e, seed: f.seed, harm: 0, on: 1 }); break; }
+        case 'horn': { if (d > 95) break; const e = Math.floor(f.seed * 4), loose = this.grip(P) < 25, m = new THREE.Matrix4().copy(i.m).multiply(new THREE.Matrix4().makeTranslation(0, 1.78, 0.182)); pics.push({ m, w: 0.81, h: 1.09, kind: PIC.paper, cell: (i.cur === 'tipped' && loose) || this.R.end === 'usurped' ? 8 + e : i.cur === 'chalk' || i.drawn || this.deed(i) === 'm' ? 4 + e : e, seed: f.seed, harm: 0, on: 1 }); break; }
       }
     }
     silk.sort((x, y) => x.d - y.d); this.silk!.lay(silk.map((x) => x.c)); this.marks!.lay(marks); this.pics!.lay(pics); this.shows = [...shows];
@@ -239,7 +239,7 @@ export class Insignia implements Layer {
   }
   private hang(i: Item) { const c = this.c, slack = i.face === 'his' && i.rest <= 0, mine = this.bag.v[i.f.id]?.[0] === 'c', n = this.act(i, 'h', 'hang', false, 5, 'A banner hangs straight again, and people have seen who did it.'), pay = Math.max(6, (mine ? 18 : 44) - n * 3); c.deals.earn(pay); c.audio.coin(); c.say(slack ? 'Banner straightened' : 'Banner hung', `The Office of Hangings pays +${pay} cr`); if (i.rest > 0) i.rest = 0.01; this.ask(i, true); this.voice.rope(0.8); this.hushed = 0; this.crowd(i.hand!, this.grip(i.B) > 85 ? [...HUNG_UP, ...CLERK] : HUNG_UP, 0); }
   private tip(i: Item) { const c = this.c; this.act(i, 't', 'horn', true, 7, 'A loudspeaker on the street is playing dance music.'); this.ask(i, true); this.tunes = { I: i, t: 130 }; c.say('Loudspeakers tipped', 'They will pick up the dance station for a while'); this.hushed = 0; this.crowd(i.hand!, MUSIC, 0.7); }
-  private draw(i: Item) { this.act(i, 'm', 'face', true, 4, 'Somebody has drawn on his portrait, and nobody has cleaned it off.'); this.c.audio.rap('soft', 1, 0.4); this.ask(i, true); this.snap(i, this.due(i)); this.hushed = 0; this.crowd(i.hand!, DRAWN, 0.35); }
+  private draw(i: Item) { i.drawn = true; this.act(i, 'm', 'face', true, 4, 'Somebody has drawn on his portrait, and nobody has cleaned it off.'); this.c.audio.rap('soft', 1, 0.4); this.ask(i, true); this.snap(i, this.due(i)); this.hushed = 0; this.crowd(i.hand!, DRAWN, 0.35); }
   private pull(i: Item) { this.act(i, 'p', 'statue', true, 12, 'They have pulled his statue down.'); this.ask(i, true); const c = this.c; c.say('Stand clear', 'He is coming down'); this.hushed = 0; }
 
   /** The cabinet under a screen: three pins. */

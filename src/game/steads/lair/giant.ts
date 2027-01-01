@@ -74,7 +74,7 @@ export abstract class Giant {
   /** How much a part minds just now. */ protected softness(p: Part) { return p.soft; }
   /** Called. What it does about it, if anything. */ whistled(): boolean | string { return false; }
   /** Grown into the ground: it goes down, if it goes. */ rooted = false;
-  /** Things to do here when it is not about any more. */ left(_o: Act[]): void { /* Nothing. */ }
+  /** Things to do here when it is not about any more. */ after(_o: Act[]): void { /* Nothing. */ }
   voice(k: number, what: 'song' | 'roar' | 'groan' = 'song') { const n = this.loud(); if (n < 0.02) return; if (what === 'song') this.c.audio.song(n * k, this.long / 24, this.P.stead.seed % 7); else if (what === 'groan') this.c.audio.groan(n * k); else { this.c.audio.beast('roar', n * k, 3.4); this.c.audio.rumble(1.2 * k, n, 'roar'); } }
 
   // ---- Getting about

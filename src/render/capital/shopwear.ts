@@ -13,11 +13,11 @@ interface Hang { bone: number; at: readonly [number, number, number]; ry?: numbe
 const HAT: Hang = { bone: HEAD, at: [0, 0.128, 0.012], ry: Math.PI, rx: 0.1, s: [0.97, 1, 1.1] };
 const BY: Record<string, Hang> = {
   bobble: { ...HAT, at: [0, 0.108, 0.014] }, widehat: { ...HAT, at: [0, 0.122, 0.014] }, flowerhat: { ...HAT, at: [0, 0.126, 0.014] }, fez: { ...HAT, at: [0, 0.15, 0.03], rx: 0.2, s: 0.88 }, crown: { ...HAT, at: [0, 0.135, 0.012] },
-  monocle: { bone: HEAD, at: [0.034, 0.04, -0.114], ry: Math.PI }, specs: { bone: HEAD, at: [0, 0.046, -0.112], ry: Math.PI, s: [1.02, 1.05, 1] }, shades: { bone: HEAD, at: [0, 0.045, -0.112], ry: Math.PI, s: [1, 1.1, 1] },
+  monocle: { bone: HEAD, at: [0.034, 0.045, -0.104], ry: Math.PI, s: 0.88 }, specs: { bone: HEAD, at: [0, 0.046, -0.112], ry: Math.PI, s: [1.02, 1.05, 1] }, shades: { bone: HEAD, at: [0, 0.045, -0.112], ry: Math.PI, s: [1, 1.1, 1] },
   moustache: { bone: HEAD, at: [0, -0.022, -0.11], ry: Math.PI, s: 1.05 }, halfmask: { bone: HEAD, at: [0, 0.046, -0.07], ry: Math.PI, s: [1.06, 1, 1.05] },
-  cape: { bone: CHEST, at: [0, -0.34, 0.03], ry: Math.PI, s: [0.9, 0.95, 0.85] }, wings: { bone: CHEST, at: [0, -0.06, 0.15], ry: Math.PI }, rucksack: { bone: CHEST, at: [0, -0.16, 0.2], s: 0.9 }, bigkey: { bone: CHEST, at: [0, -0.03, 0.3], spin: 'z' },
+  cape: { bone: CHEST, at: [0, -0.41, 0.07], ry: Math.PI, s: [1.0, 1.1, 1.45] }, wings: { bone: CHEST, at: [0, -0.06, 0.15], ry: Math.PI }, rucksack: { bone: CHEST, at: [0, -0.2, 0.32], s: 0.92 }, bigkey: { bone: CHEST, at: [0, -0.03, 0.42], spin: 'z' },
   parrot: { bone: CHEST, at: [0.155, 0.262, 0.01], ry: Math.PI - 0.25, s: 1.05 }, epaulette: { bone: CHEST, at: [0.13, 0.255, 0.012], ry: 0, s: 0.95 },
-  umbrella: { bone: HAND, at: [0, -0.07, -0.01], up: true, s: [1.05, 1.42, 1.05] }, balloon: { bone: HAND, at: [0, -0.07, 0], up: true }, cane: { bone: HAND, at: [0, -0.07, 0], up: true }, lantern: { bone: HAND, at: [0, -0.27, 0], up: true },
+  umbrella: { bone: HAND, at: [0, -0.07, -0.01], up: true, s: [1.05, 1.5, 1.05] }, balloon: { bone: HAND, at: [0, -0.07, 0], up: true }, cane: { bone: HAND, at: [0, -0.07, 0], up: true }, lantern: { bone: HAND, at: [0, -0.27, 0], up: true },
 };
 const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
 /** In the hand some things are larger than on the shelf, or open. */
@@ -62,7 +62,7 @@ export function figured(u: ReturnType<typeof figures>, ids: readonly string[]) {
   for (const v of [u.uHull, u.uHullB, u.uCoatB, u.uScarfB]) v.value.set(0, 0, 0, 0);
   for (const id of ids) { const g = GOOD[id], d = g?.does; if (!g || !d || !('wear' in d)) continue; const n = PATTERN[d.pattern ?? 'plain'], b = g.two;
     if (d.wear === 'coat') u.uCoatB.value.set(b[0], b[1], b[2], n); else if (d.wear === 'neck') u.uScarfB.value.set(b[0], b[1], b[2], n);
-    else if (d.wear === 'paint' && (d.metal ?? 0) >= 0) { u.uHull.value.set(g.tint[0], g.tint[1], g.tint[2], 1); u.uHullB.value.set(b[0], b[1], b[2], n); u.uHullK.value.set(d.metal ?? 0, d.gloss ?? 0.5); } }
+    else if (d.wear === 'paint' && (d.metal ?? 0) >= 0) { u.uHull.value.set(g.tint[0], g.tint[1], g.tint[2], 1); u.uHullB.value.set(b[0], b[1], b[2], n); u.uHullK.value.set((d.metal ?? 0) * 0.6, d.gloss ?? 0.5); } }
 }
 export const FIGURE_PARS = /* glsl */ `
   uniform vec4 uHull, uHullB, uCoatB, uScarfB; uniform vec2 uHullK;

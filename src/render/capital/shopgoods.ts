@@ -14,7 +14,7 @@ const turn = (k: Kit, p: readonly Prof[], n = 22, crease = 0.6) => k.lathe(p, n,
 function hat(k: Kit, t: Rgb, u: Rgb, o: { r: number; h: number; top?: number; brim: number; droop?: number; round?: boolean }) {
   const { r, h } = o, q = r * (o.top ?? 1); k.mat(t, K.leaf);
   turn(k, o.round ? [[0, h], [q * 0.5, h * 0.97], [q * 0.86, h * 0.78], [r, h * 0.35], [r, 0.02], [o.brim, 0.012 - (o.droop ?? 0)], [o.brim, 0.0 - (o.droop ?? 0)], [r * 0.97, 0]].reverse() as unknown as Prof[] : [[r * 0.97, 0], [o.brim, -(o.droop ?? 0)], [o.brim, 0.012 - (o.droop ?? 0)], [r, 0.02], [q, h - 0.01], [q * 0.96, h], [0, h - 0.004]], 30);
-  k.mat(u, K.leaf); turn(k, [[r * 1.012, 0.022], [r * 1.012, 0.022 + Math.min(0.045, h * 0.3)]], 30);
+  k.mat(u, K.leaf); turn(k, [[r * 1.012, 0.022], [r * 1.012, 0.022 + Math.min(0.045, h * 0.3)]], 30); k.mat(up(u, 0.35), K.leaf); turn(k, [[r * 0.97, 0.004], [0, h * 0.5]].reverse() as unknown as Prof[], 20, 2);
 }
 /** An umbrella from the handle at y 0 up; `open` 0 rolled, 1 out. */
 export function umbrella(k: Kit, t: Rgb, u: Rgb, open = true, glow = 0) {

@@ -5,6 +5,8 @@ import { Seat } from '../../../../render/seat';
 import { cultureOf } from '../../../../universe/culture';
 import { BEDS, DOES, cropsOf, START, freshBag, freshLife, gather, grown, mendBag, plotBy, priceFor, recipesOf, specOf, type HomeBag, type Life, type Piece } from '../../../../universe/dwelling';
 import { ARCS, NOTES } from '../../../../universe/dwelling-ties';
+import { nearest } from '../../../../universe/economy-routes';
+import { tracksOf } from '../../economy';
 import { ITEM } from '../../../../universe/items';
 import { HOMES, peopled, type Stead } from '../../../../universe/steads';
 import { GAMES } from '../../../../universe/village-games';
@@ -52,14 +54,14 @@ export class HomeLayer implements Layer {
   // ---- Where it stands
 
   private plot(s: Stead): Plot | null {
-    const had = this.plots.get(s.id); if (had !== undefined) return had; const b = this.body, seat = new Seat(b, s.dir, s.h, s.turn), T = b.terrain!, others = this.c.around(900), p = V(), lay = plotBy(s.radius, s.seed, seat.ground, b.def.ocean ? 1.6 - s.h : -1e9, (x, z) => { const q = seat.global(x, 0, z, p), u = a.copy(q).normalize(); let k = T.cityAt(u.x, u.y, u.z, 1.06) ? 40 : 0; for (const o of others) { const d = o.dir.distanceTo(u) * b.def.radius; if (d < o.radius + 26) k += 12; } return k; }, s.kind === 'harbour');
+    const had = this.plots.get(s.id); if (had !== undefined) return had; const b = this.body, seat = new Seat(b, s.dir, s.h, s.turn), T = b.terrain!, others = this.c.around(900), near = V().copy(s.dir), roads = (tracksOf(b)?.list ?? []).filter((t) => nearest(t, near, b.def.radius).d < s.radius + 120), p = V(), lay = plotBy(s.radius, s.seed, seat.ground, b.def.ocean ? 1.6 - s.h : -1e9, (x, z) => { const q = seat.global(x, 0, z, p), u = a.copy(q).normalize(); let k = T.cityAt(u.x, u.y, u.z, 1.06) ? 40 : 0; for (const o of others) { const d = o.dir.distanceTo(u) * b.def.radius; if (d < o.radius + 26) k += 12; } for (const t of roads) { const m = nearest(t, u, b.def.radius); if (m.d < 15) k += 20; for (const e of [t.at[0]!, t.at[t.at.length - 1]!]) if (Math.hypot(e.x - u.x, e.y - u.y, e.z - u.z) * b.def.radius < 38) k += 30; } return k; }, s.kind === 'harbour');
     if (!lay) { this.plots.set(s.id, null); return null; } const dir = seat.global(lay.x, 0, lay.z, V()).normalize(), h = b.heightAt(dir), to = new Seat(b, dir, h, 0), c = V(), best = { t: -Math.PI / 2, k: -9 }, home = to.local(a.copy(s.dir).setLength(b.def.radius + s.h), c), toward = Math.atan2(home.x, home.z);
     // The porch looks at the sunset, or as near it as does not put the neighbours' washing in the way.
     for (const t of [-Math.PI / 2, -Math.PI / 2 + 0.55, -Math.PI / 2 - 0.55]) { const off = Math.abs(Math.atan2(Math.sin(t - toward), Math.cos(t - toward))), k = Math.min(off, 1.2) - Math.abs(t + Math.PI / 2) * 0.5; if (k > best.k) { best.k = k; best.t = t; } } const P = { dir, h, turn: best.t }; this.plots.set(s.id, P); return P;
   }
   private look() {
     const c = this.c, b = this.body, roll = rollOf(b); if (!roll.all) return; const n = c.near, R = b.def.radius; if (n.length() - R > 1500) { this.nearest = null; this.take(null); return; } const s = roll.near(n).find((q) => HOMES.has(q.kind)) ?? null; this.nearest = s; const d = s ? s.dir.distanceTo(a.copy(n).normalize()) * R - s.radius : 1e9;
-    if (this.place && (this.place.stead !== s ? true : d > REACH + 300)) this.take(null); if (s && !this.place && d < REACH) { const p = this.plot(s); if (p) this.take(new HomePlace(s, p.dir, p.h, p.turn, b, c, this)); }
+    if (this.place && (this.place.stead !== s ? true : d > REACH + 300)) this.take(null); if (s && !this.place && d < REACH) { const T = tracksOf(b); if (T && !T.done) { T.work(1); return; } const p = this.plot(s); if (p) this.take(new HomePlace(s, p.dir, p.h, p.turn, b, c, this)); }
   }
   private take(p: HomePlace | null) { const o = this.place; this.place = p; if (o) { this.c.touch.loose.clear(o); o.dispose(); } }
   /** The same house, put up again with something about it changed. The old one stands until the new one does. */

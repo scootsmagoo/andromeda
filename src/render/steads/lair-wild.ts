@@ -8,7 +8,7 @@ export type Print = 'hoof' | 'pad' | 'claw' | 'dot';
 
 /** What feet leave behind. Two sheets of it: one for a trail somebody is meant to find, one for whoever is walking about just now. */
 export class Prints {
-  static readonly N = 240; private mesh: THREE.InstancedMesh[] = []; private tex: THREE.Texture; private mat: THREE.MeshBasicMaterial; private g = new THREE.PlaneGeometry(1, 1); private next = [0, 0]; private o: V3 | null = null; private kind: Print[] = ['hoof', 'hoof'];
+  static readonly N = 240; private mesh: THREE.InstancedMesh[] = []; private tex: THREE.Texture; private mats: THREE.MeshBasicMaterial[] = []; private lit = 0; private g = new THREE.PlaneGeometry(1, 1); private next = [0, 0]; private o: V3 | null = null; private kind: Print[] = ['hoof', 'hoof'];
   constructor(private body: PlanetBody) {
     // Four kinds of foot on one sheet, a quarter each.
     const S = 64, px = new Uint8Array(S * S * 4), E = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry), feet: ((x: number, y: number) => number)[] = [
@@ -16,14 +16,16 @@ export class Prints {
       (x, y) => Math.max(E(x, y, 0.5, 0.36, 0.27, 0.24), E(x, y, 0.2, 0.64, 0.11, 0.14), E(x, y, 0.4, 0.78, 0.11, 0.15), E(x, y, 0.61, 0.78, 0.11, 0.15), E(x, y, 0.81, 0.64, 0.11, 0.14)),
       (x, y) => Math.max(E(x, y, 0.5, 0.62, 0.09, 0.36), E(x + (y - 0.3) * 0.55, y, 0.5, 0.5, 0.08, 0.3), E(x - (y - 0.3) * 0.55, y, 0.5, 0.5, 0.08, 0.3), E(x, y, 0.5, 0.26, 0.15, 0.15)),
       (x, y) => E(x, y, 0.5, 0.5, 0.2, 0.2)];
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = (x % 32 + 0.5) / 32, v = (y % 32 + 0.5) / 32, k = feet[(x >> 5) + (y >> 5) * 2]!(u, v); px[(y * S + x) * 4 + 3] = Math.round(Math.min(1, Math.max(0, k * 3.2)) * 150); }
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = (x % 32 + 0.5) / 32, v = (y % 32 + 0.5) / 32, k = feet[(x >> 5) + (y >> 5) * 2]!(u, v); px[(y * S + x) * 4 + 3] = Math.round(Math.min(1, Math.max(0, k * 3.6)) * 215); }
     const t = this.tex = new THREE.DataTexture(px, S, S); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-    this.mat = new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    for (let i = 0; i < 2; i++) { const g = this.g.clone(), q = new THREE.InstancedMesh(g, this.mat, Prints.N); q.frustumCulled = false; q.renderOrder = 1; q.count = 0; q.visible = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); body.group.add(q); this.mesh.push(q); this.sheet(i, 'hoof'); }
+    for (let i = 0; i < 2; i++) this.mats.push(new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    for (let i = 0; i < 2; i++) { const g = this.g.clone(), q = new THREE.InstancedMesh(g, this.mats[i], Prints.N); q.frustumCulled = false; q.renderOrder = 1; q.count = 0; q.visible = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); body.group.add(q); this.mesh.push(q); this.sheet(i, 'hoof'); }
   }
   private sheet(i: number, k: Print) { this.kind[i] = k; const n = ['hoof', 'pad', 'claw', 'dot'].indexOf(k), u = (n % 2) * 0.5, v = (n >> 1) * 0.5, uv = this.mesh[i]!.geometry.getAttribute('uv') as THREE.BufferAttribute; for (const [j, x, y] of [[0, 0, 1], [1, 1, 1], [2, 0, 0], [3, 1, 0]] as const) uv.setXY(j, u + x * 0.5, v + y * 0.5); uv.needsUpdate = true; }
   /** Wipes one sheet and starts it again with another sort of foot. */
   fresh(i: 0 | 1, k: Print) { if (this.kind[i] !== k) this.sheet(i, k); this.next[i] = 0; this.mesh[i]!.count = 0; this.mesh[i]!.visible = false; }
+  /** The scanner picks a trail out of the grass, for a while. */
+  light(k: number) { if (Math.abs(k - this.lit) < 0.01) return; this.lit = k; this.mats[0]!.color.setRGB(1.6 * k, 0.72 * k, 0.1 * k); }
   get feet() { return this.kind[1]!; }
   /** One foot, planet axes: where, which way is up there, which way it was going, and how long it is. */
   put(i: 0 | 1, at: V3, up: V3, way: V3, size: number) {
@@ -32,7 +34,7 @@ export class Prints {
     a.crossVectors(way, up).normalize(); b.crossVectors(up, a).normalize(); c.copy(at).addScaledVector(up, 0.03).sub(this.o);
     m.makeBasis(a.multiplyScalar(size * 0.8), b.multiplyScalar(size), up).setPosition(c); M.setMatrixAt(j, m); M.instanceMatrix.needsUpdate = true; M.count = Math.min(Prints.N, this.next[i]!); M.visible = true;
   }
-  dispose() { for (const q of this.mesh) { this.body.group.remove(q); q.geometry.dispose(); q.dispose(); } this.g.dispose(); this.mat.dispose(); this.tex.dispose(); }
+  dispose() { for (const q of this.mesh) { this.body.group.remove(q); q.geometry.dispose(); q.dispose(); } this.g.dispose(); for (const t of this.mats) t.dispose(); this.tex.dispose(); }
 }
 
 /** Eyes, a good way off, looking back. */

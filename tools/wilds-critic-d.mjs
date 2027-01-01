@@ -1,0 +1,36 @@
+// Kraken, swarm, express, mirrors as somebody new to them would have them. Parts: eyes-<id> (arrival and what it costs), play-<id>[-secs[-save words,...]] (a clumsy pilot who reads the goal and flies at the marks; a picture every so often).
+import { play } from './lib/play.mjs';
+export default async (page, shot, base, [part = 'eyes-kraken'] = []) => {
+  const { go, look, done } = await play(page, shot, base); const [what, id, secs = '120', words = '', every = '30'] = part.split('-');
+  if (words) await page.evaluate(([id, w]) => { for (const q of w.split(',')) G.wild.done(id, q); }, [id, words]);
+  await go('there', (i) => wild(i), id);
+  // What is left behind by coming and going: everything made for it has to be given back.
+  if (what === 'leak') for (let i = 0; i < 3; i++) { await go('in and out', async (id) => { await run(6); await see(); const held = new Set(), why = new Map(); const walk = (o) => o.traverse((m) => { if (m.geometry && !held.has(m.geometry)) { held.add(m.geometry); why.set(m.geometry, `${m.type} ${m.parent?.type} v${m.geometry.attributes.position?.count} ${m.material?.type ?? ''} ${m.name}`); m.geometry.addEventListener('dispose', () => held.delete(m.geometry)); } }); window.WAS ??= null; const outer = window.WAS; walk(G.world.scene); walk(G.world.fx); const a = { ...G.world.renderer.info.memory }; G.flight.place(WC.at.clone().add(new V(0, 9e6, 0)), WC.at.clone()); G.flight.vel.set(0, 0, 0); await run(3); await see(); const still = new Set(); G.world.scene.traverse((m) => m.geometry && still.add(m.geometry)); G.world.fx.traverse((m) => m.geometry && still.add(m.geometry)); const lost = [...held].filter((g) => !still.has(g)).map((g) => why.get(g)); const b = { ...G.world.renderer.info.memory }; await wild(id); return { a, b, lost }; }, id); }
+  if (what === 'eyes') {
+    for (const t of [1.2, 1.1, 4, 4]) { await go('t', async (t) => { await run(t); return { goal: W.goal?.(), sights: W.sights?.().map((q) => q.label) }; }, t); await look(`${id}-e${t}${globalThis.ne = (globalThis.ne ?? 0) + 1}`); }
+    await go('cost', async () => { const on = await see(), calls = G.world.renderer.info.render.calls; const g = W.n?.root ?? null; if (!g) return { on, calls }; const list = []; g.traverse((m) => { if (m.isMesh && m.visible) { const q = m.geometry, k = (q.index?.count ?? q.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : q.isInstancedBufferGeometry ? q.instanceCount : 1); if (k > 8000) list.push(Math.round(k / 1000) + 'k x' + (m.count ?? q.instanceCount)); } }); g.visible = false; const off = await see(); g.visible = true; return { on, off, calls, list: list.join(', ') }; });
+  }
+  if (what === 'play') {
+    await page.evaluate(() => {
+      const S = { t: 0, past: [], ex: 0, ey: 0, nod: 0, lt: 0, tt: 0, last: '', log: [], roll: 0, hurt: 0, n: 0 }; window.S0 = S; if (W.keys) window.MORE = () => { const r = W.reins, k = r && W.keys[r.k]; return k ? { on: r.on, seen: F(k.seen), lit: k.lit, len: F(k.len, 0), frost: F(W.look.places.town.uFrost.value), stick: [F(G.input.stick.x), F(G.input.stick.y)] } : {}; }; window.ONLY = /eye|beak|has you|thrown/; const q = new V(), key = (k, on) => G.input.fake(k, on);
+      /** What somebody would go for: whoever is being a nuisance, else the first mark, else the middle of it. */
+      window.prey = () => { const f = G.flight, fs = (W.foes?.() ?? []).filter((o) => o.hull > 0 && o.hostile && (!window.ONLY || !(W.foes().some((q) => window.ONLY.test(q.name))) || window.ONLY.test(o.name))), near = fs.map((o) => [o, o.pos.distanceTo(f.pos) - o.radius]).sort((a, b) => a[1] - b[1])[0]; if (near && near[1] < 7000) return { p: near[0].pos, v: near[0].vel, d: near[1], foe: near[0] }; const s = (W.sights?.() ?? []).find((m) => m.edge !== false) ?? (W.sights?.() ?? [])[0]; const p = s ? s.pos : WC.at; return { p, v: null, d: p.distanceTo(f.pos), mark: s?.label }; };
+      window.clumsy = (dt = 1 / 30) => {
+        S.t += dt; const f = G.flight, o = window.PREY?.() ?? prey(), g = W.goal?.(), line = g ? `${g.title}: ${g.step}`.replace(/\d+([.,]\d+)?/g, '#') : '-'; if (line !== S.last) { S.last = line; S.log.push([F(S.t, 0), g ? `${g.title}: ${g.step}` : '-']); }
+        const hull = G.deals.fitout.hull; if (hull < 0.25 && !S.low) { S.low = true; S.log.push([F(S.t, 0), 'HULL LOW']); } if (hull > 0.5) S.low = false;
+        if (G.talk.isOpen) { S.tt += dt; if (S.tt > 2.5) { S.tt = 0; key('Digit1', true); S.un = true; } else if (S.un) { S.un = false; key('Digit1', false); } return; } if (S.un) { S.un = false; key('Digit1', false); }
+        if ((W.film && W.film !== -1) || W.intro >= 0 || W.glide >= 0 || W.ride || G.mode !== 'ship') { for (const k of ['KeyW', 'KeyS', 'ShiftLeft', 'Mouse0', 'KeyL']) key(k, false); return; }
+        // Half a second behind, never quite on it, and now and then looking at something else.
+        S.nod -= dt; if (S.nod < -18) S.nod = 2.2; S.ex += (-S.ex * 0.8 + (Math.random() - 0.5) * 9) * dt * 0.06 * 8; S.ey += (-S.ey * 0.8 + (Math.random() - 0.5) * 9) * dt * 0.06 * 8;
+        q.copy(o.p); if (o.v && o.foe) q.addScaledVector(q.clone().copy(o.v).sub(f.vel), Math.min(1.2, o.d / 1700) * 0.7); S.past.push(q.clone()); const was = S.past.length > 14 ? S.past.shift() : S.past[0];
+        const l = was.clone().sub(f.pos).normalize().applyQuaternion(f.quat.clone().invert()), yaw = Math.atan2(l.x, -l.z) + S.ex * 0.035, pit = Math.atan2(-l.y, Math.hypot(l.x, l.z)) + S.ey * 0.035, c = (v) => Math.max(-1, Math.min(1, v)); const st = G.input.stick; if (S.nod > 0) st.x = st.y = 0; else { st.x = c(yaw * 2.4); st.y = c(pit * 2.4); }
+        const on = Math.hypot(yaw, pit), want = o.foe ? (window.CLOSE ?? 1100) : (window.NEARTO ?? 60); key('KeyW', o.d > want && on < 1.2); key('KeyS', o.d < want * 0.6 || on > 1.6); key('ShiftLeft', o.d > 5000 && on < 0.5); key('Mouse0', window.FIRE ? window.FIRE(on, o) : !!o.foe && o.d < 2600 && on < 0.14);
+        if (f.vel.length() < 30 && o.d > want + 300) S.stuck = (S.stuck ?? 0) + dt; else S.stuck = Math.max(0, (S.stuck ?? 0) - dt); if (S.stuck > 2.5) S.round = 2.5; if (S.round > 0) { S.round -= dt; S.stuck = 0; st.x = 1; st.y = -0.6; key('Space', true); } else if (S.round !== undefined) { S.round = undefined; key('Space', false); } if (W.grip) { S.roll += dt; key('KeyA', S.roll % 1.2 < 0.6); key('KeyD', S.roll % 1.2 >= 0.6); key('ShiftLeft', true); } else { key('KeyA', false); key('KeyD', false); }
+        const a0 = W.act?.(), a = a0 && !/Let go|Leave/.test(a0.label) ? a0 : null; S.lt = a ? S.lt + dt : 0; key('KeyL', S.lt > 0.9 && S.lt < 1.0); if (S.lt > 3) S.lt = 0; if (a && S.lt > 0.9 && S.lt < 0.9 + dt * 1.5) S.log.push([F(S.t, 0), `L: ${a.label}`]);
+      };
+      window.report = () => { const r = { ...(window.MORE?.() ?? {}), t: F(S.t, 0), stage: W.stage, far: F(WC.far, 0), v: F(G.flight.vel.length(), 0), hull: F(G.deals.fitout.hull), sh: F(G.combat.shield, 0), log: S.log.slice(S.n), toasts: toasts().slice(-2), mark: prey().mark ?? prey().foe?.name, d: F(prey().d, 0), mode: G.mode }; S.n = S.log.length; return r; };
+    });
+    for (let t = 0, i = 0; t < +secs; t += +every, i++) { await go(`${t + +every}`, async (n) => { await run(n, 1 / 30, () => clumsy()); return report(); }, +every); await look(`${id}-p${String(i).padStart(2, '0')}`); }
+  }
+  done();
+};

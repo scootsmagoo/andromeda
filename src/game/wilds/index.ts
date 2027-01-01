@@ -110,7 +110,8 @@ export class Wilds {
   floor(planet: number) { for (const l of this.live) if (l.thing?.ready && l.thing.floor && l.spot.planet === planet) return l.thing.floor(); return null; }
   /** Inside one of them, with no outside to be seen. */
   get shut() { return this.live.some((l) => l.thing?.shut); }
-  get calm() { return this.live.some((l) => l.thing?.calm && l.c.within); }
+  /** And none turns up ahead of somebody who has only just come to look, either. */
+  get calm() { const p = this.base.here; return this.live.some((l) => l.thing?.calm && l.c.within) || this.spots.some((s) => !s.spot.size && s.mark.pos.distanceToSquared(p) < (s.spot.def.size * 1.6) ** 2 && (this.live.find((l) => l.mark === s.mark)?.thing?.calm ?? true)); }
   get engaged() { return this.live.some((l) => l.thing?.engaged); }
   get bare() { return this.live.some((l) => l.thing?.ready && l.thing.bare); }
   held(): string | null { for (const t of this.things()) { const w = t.held?.(); if (w) return w; } return null; }

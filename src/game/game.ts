@@ -37,6 +37,7 @@ import type { Body } from '../render/ordnance';
 import { armPortrait } from '../render/sidearms';
 import { WarpFx } from '../render/warp';
 import { Grapple } from '../render/grapple';
+import { sky } from './shelter';
 import { Weather, inTown } from '../render/weather';
 import { Tracers } from '../render/tracers';
 import type { World } from '../render/world';
@@ -1718,7 +1719,7 @@ export class Game {
       throttleUp: i.held('KeyW'), throttleDown: i.held('KeyS'), boost: i.held('ShiftLeft', 'ShiftRight'),
     };
     if (f.mode === 'fly') this.wild.push(f.pos, f.vel, dt);
-    if (f.mode !== 'fly' || !this.wild.steer(dt, inp, f)) { f.update(dt, inp); this.shun(); this.shy(); }
+    if (f.mode !== 'fly' || !this.wild.steer(dt, inp, f)) { f.update(dt, inp); if (f.mode === 'fly' && sky.gale.lengthSq() > 1) f.pos.addScaledVector(sky.gale, 0.25 * dt); this.shun(); this.shy(); }
     if (!talking) this.keysShared();
   }
   /** Keeps the ship out of whatever hangs there. */
@@ -2977,7 +2978,7 @@ export class Game {
     w.sealedSun = R?.sun ? { dir: V().copy(R.sun.dir).normalize().applyQuaternion(R.quat), color: R.sun.color } : null;
     if (R) { w.sealed = R.glow; w.eye = R.eye; }
     w.indoors += ((R || this.field.roofed || roofed?.sheltered(roofed.toLocal(seat, V())) ? 1 : 0) - w.indoors) * (dt > 0 ? damp(2.5, dt) : 1);
-    w.onFoot = this.mode === 'foot';
+    w.onFoot = this.mode === 'foot'; sky.calm = !this.save.motion;
     const car = this.walker ? this.cars.at : null, flying = !this.walker && this.mode === 'ship';
     w.rush = !this.save.motion ? 0 : this.mount ? smoothstep(16, 60, this.mount.speed) : car ? smoothstep(9, 45, Math.abs(this.cars.speed)) : flying ? smoothstep(60, 420, f.speed) * (f.mode === 'landed' ? 0 : 1) : 0;
     w.keep = car ? 11 : this.ship.cockpit ? Math.max(12, this.ship.radius) : this.camPos.distanceTo(f.pos) + this.ship.radius * 1.2;

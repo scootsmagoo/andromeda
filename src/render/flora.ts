@@ -374,12 +374,17 @@ export class FloraKit {
       const map = foliageTexture(f.style, f.seed);
       const plant = patchLit(new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.85 }), lit, {
         key: 'plant', uniforms: { uTime: this.time },
-        color: 'diffuseColor.rgb *= 2.1;',
+        color: `if (uWxLeaf.w > 0.0 || uWx.w > 0.0) {
+            float leafy = ${f.style === 2 ? '0.35' : f.style === 0 ? '0.22 * step(vMapUv.x, 0.5)' : 'step(vMapUv.x, 0.5)'}, tone = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+            diffuseColor.rgb = mix(diffuseColor.rgb, uWxLeaf.rgb * tone * 3.2, leafy * uWxLeaf.w);
+            if (leafy > 0.9) diffuseColor.a *= 1.0 - uWx.w * smoothstep(0.1, 0.35, abs(fract(vMapUv.x * 6.0 + vMapUv.y * 3.0) - 0.5) + 0.12);
+          }
+          diffuseColor.rgb *= 2.1;`,
         vertPars: 'attribute vec2 aSway; uniform float uTime; varying float vGlow;',
         vertBegin: `${wind} transformed.xz += gust * aSway.x * (0.03 + 0.012 * position.y);`,
         fragPars: 'varying float vGlow;',
         // Leaves let some light through; keep their normals facing the same way on both sides.
-        normal: 'if (!gl_FrontFacing) normal = -normal;',
+        normal: 'if (!gl_FrontFacing) normal = -normal; if (uWx.z > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uWxCoat * 0.9, uWx.z * 0.8 * smoothstep(0.25, 0.8, dot(normal, uUpV)));',
         thin: `vec3(1.2, 1.12, 0.5) * ${f.style === 2 ? '0.8' : '(vMapUv.x < 0.5 ? 1.0 : 0.0)'}`,
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.55;',
       });
@@ -392,6 +397,7 @@ export class FloraKit {
             transformed *= 1.0 - smoothstep(uRange * 0.55, uRange, gd + fract(ip.x * 7.3) * uRange * 0.25);
           #endif`,
         fragPars: 'varying float vGlow;',
+        color: 'if (uWxLeaf.w > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uWxLeaf.rgb * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 2.6, uWxLeaf.w * 0.9); diffuseColor.rgb = mix(diffuseColor.rgb, uWxCoat * 0.85, uWx.z * 0.75);',
         normal: 'if (!gl_FrontFacing) normal = -normal;',
         thin: 'vec3(1.15, 1.1, 0.55)',
         emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vGlow * 0.9;',
@@ -423,7 +429,7 @@ export class FloraKit {
         rk = texture2D(uDetail, vOP.yz * 0.32) * rw.x + texture2D(uDetail, vOP.xz * 0.32) * rw.y + texture2D(uDetail, vOP.xy * 0.32) * rw.z;
         rk2 = texture2D(uDetail, vOP.yz * 1.7) * rw.x + texture2D(uDetail, vOP.xz * 1.7) * rw.y + texture2D(uDetail, vOP.xy * 1.7) * rw.z;
         diffuseColor.rgb *= 0.7 + 1.1 * rk.r + 0.8 * rk2.r; diffuseColor.rgb *= 0.8 + 0.35 * smoothstep(-0.4, 0.8, vON.y);`,
-      normal: 'normal = normalize(normal + vec3((rk.gb - 0.5) * 1.3 + (rk2.gb - 0.5) * 1.1, 0.0));',
+      normal: 'normal = normalize(normal + vec3((rk.gb - 0.5) * 1.3 + (rk2.gb - 0.5) * 1.1, 0.0)); diffuseColor.rgb *= 1.0 - 0.38 * uWx.x; roughnessFactor = mix(roughnessFactor, 0.38, uWx.x * 0.8); if (uWx.z > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uWxCoat * 0.95, uWx.z * smoothstep(0.35, 0.75, dot(normal, uUpV) + (rk.r - 0.5) * 0.5));',
     });
     this.garbage.push(rockMat);
     const rr = new Rng(def.seed ^ 0x99), keep = (g: THREE.BufferGeometry) => { this.garbage.push(g); return g; };

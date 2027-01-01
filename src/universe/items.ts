@@ -19,6 +19,8 @@ export const ITEMS: readonly Item[] = [
   it('uranium', 'Uranium', 'ore', 88, [0.2, 0.42, 0.1], 'Ticks when you walk.', 0.25),
   it('lumen', 'Lumen crystal', 'ore', 150, [0.16, 0.6, 0.85], 'Has kept the light of one afternoon for a very long time.', 0.9),
   it('voidglass', 'Void glass', 'ore', 260, [0.18, 0.06, 0.34], 'Looks back at you, slightly late.', 0.5),
+  it('stormglass', 'Lightning glass', 'ore', 75, [0.5, 0.62, 0.7], 'Sand, until something very sudden happened to it.', 0.15),
+  it('skyiron', 'Sky iron', 'ore', 140, [0.2, 0.19, 0.2], 'It came a long way and then stopped all at once.'),
   it('scrapmetal', 'Scrap', 'salvage', 11, [0.24, 0.22, 0.2], 'It was part of something that was sure of itself.'),
   it('wiring', 'Wiring', 'salvage', 19, [0.42, 0.16, 0.05], 'Untangling it is somebody else’s job.'),
   it('circuit', 'Circuit board', 'salvage', 38, [0.05, 0.26, 0.14], 'Still believes it is Tuesday.'),

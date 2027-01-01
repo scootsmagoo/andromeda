@@ -5,6 +5,7 @@ import { PEOPLES, PEOPLE_IDS, kinCast } from '../../universe/peoples';
 import { properName } from '../../universe/names';
 import type { Soul } from '../places/open';
 import { V } from '../places/open';
+import { sky } from '../shelter';
 
 /** Somewhere people go in the course of a day: patch metres, which way they face there, and what they look like doing it. */
 export interface Haunt { x: number; y?: number; z: number; r?: number; pose?: Soul['pose']; /** Or something of their own: see `Soul.act`. */ act?: Soul['act']; /** Nobody sees them here: they are indoors. */ in?: boolean }
@@ -43,8 +44,8 @@ export class Folk {
     const hour = this.h.hour;
     if (!this.settled) { this.settled = true; for (const v of this.all) this.arrive(v, Folk.due(v.day, hour)); return; }
     for (const v of this.all) {
-      const s = v.soul; if (s.hp <= 0) continue; const to = v.stay ?? Folk.due(v.day, hour); if (v.at === to) continue; if (v.to !== to) { v.to = to; if (v.way.length || s.goal) { v.way = []; s.goal = null; v.wait = 0; } }
-      if (!v.way.length) { if ((v.wait -= dt) > 0) continue; if (v.at) { v.at = null; v.wait = v.stay ? 0.2 : v.rng.range(0, 25); continue; } s.gone = false; s.pose = 'stand'; s.act = null; v.way = route(this.lanes, { x: s.pos.x, y: s.pos.y, z: s.pos.z }, { ...to, y: to.y ?? this.h.ground(to.x, to.z) }); }
+      const s = v.soul; if (s.hp <= 0) continue; const to = v.stay ?? (sky.cover ? v.day.home : Folk.due(v.day, hour)); if (v.at === to) continue; if (v.to !== to) { v.to = to; if (v.way.length || s.goal) { v.way = []; s.goal = null; v.wait = 0; } }
+      if (!v.way.length) { if ((v.wait -= dt) > 0) continue; if (v.at) { v.at = null; v.wait = v.stay ? 0.2 : sky.cover ? v.rng.range(0, 3) : v.rng.range(0, 25); continue; } s.gone = false; s.pose = 'stand'; s.act = null; v.way = route(this.lanes, { x: s.pos.x, y: s.pos.y, z: s.pos.z }, { ...to, y: to.y ?? this.h.ground(to.x, to.z) }); }
       if (!s.goal) { const p = v.way.shift(); if (!p) continue; const last = !v.way.length; s.goal = V(p.x, p.y ?? this.h.ground(p.x, p.z), p.z); s.there = last ? () => this.arrive(v, to) : undefined; v.wait = Math.hypot(p.x - s.pos.x, p.z - s.pos.z) / (s.pace ?? 1.4) * 2 + 4; }
       // Stuck behind something for twice as long as it should take, or too far off for anybody to watch them walk: they know a back way.
       else if ((v.wait -= dt) < 0) { s.pos.copy(s.goal); s.goal = null; v.wait = 5; s.there?.(); }

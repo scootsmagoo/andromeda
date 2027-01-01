@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../../../core/math';
 import { Ring } from '../../../render/wilds/ring';
 import type { Shot } from '../../../render/ordnance';
+import type { Ship } from '../../../render/traffic';
 import type { Foe } from '../../combat';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
 import type { WildCtx, Wonder } from '../kit';
@@ -57,7 +58,7 @@ class Hoop implements Wonder, Core, Owner {
     this.age += dt; this.begin(dt); if (!this.ready) { this.ring.update(dt, c.cam); return; } const r = this.ring, f = c.flight; this.was.copy(this.p); r.toLocal(c.here, this.p); r.dirLocal(f.vel, this.v); r.ship.copy(c.here); const p = this.p, rad = Math.hypot(p.x, p.z), ay = Math.abs(p.y); this.h = R - rad;
     r.inside = (1 - smoothstep(HALF + 400, HALF + 6500, ay)) * smoothstep(-500, 300, this.h); this.lively = c.flying && c.within && !this.film; this.air = r.inside * (1 - smoothstep(5000, 11e3, this.h)); if (this.age < 0.5) this.was.copy(p);
     if (r.inside > 0.5 && !this.met) { this.met = true; if (!c.has('hello')) { c.done('hello'); this.tell(ARRIVE); } }
-    this.story(dt); this.world(dt); if (this.lively) this.fly(dt, f); this.feel(dt, f); this.talk(dt); r.update(dt, c.cam);
+    this.story(dt); this.world(dt); if (this.lively) this.fly(dt, f); this.feel(dt, f); this.talk(dt); this.clear(dt); r.update(dt, c.cam);
   }
   /** While the player is on the green, everything goes on overhead. */
   away(dt: number, c: WildCtx) { if (!this.ready) return; this.age += dt; this.ring.inside = 0; this.world(dt); this.ring.update(dt, c.cam); this.snd.update(dt, 0.12, 0, 0, 0, 0); this.talkQuiet(dt); }
@@ -99,7 +100,7 @@ class Hoop implements Wonder, Core, Owner {
   private world(dt: number) {
     const r = this.ring, L = r.L, over = this.over, w = L.u.uWave!.value as THREE.Vector4, n = this.lit; if (!this.pull && !(this.film && this.at === 'over')) { this.off.set(over ? 0 : OFF[n]!, over ? 0 : 1300, 0); L.sun.lerp(this.off, damp(0.25, dt)); }
     // Nobody is left long in the dark, until it has been put right; then the days are eleven minutes' worth and that is that.
-    const day = r.dayOf(this.p), base = (Math.PI * 2) / 3 / DAY; if (!this.film) L.turn = near(L.turn + dt * base * (over ? 1 : day < 0.35 ? 3.4 : 0.55)); if (over && this.film) L.turn += dt * base;
+    const day = r.dayOf(this.p), base = (Math.PI * 2) / 3 / DAY; if (!this.film) L.turn = near(L.turn + dt * base * (over ? 1 : day < 0.5 ? (this.flood || this.job?.busy ? 9 : 4) : 0.5)); if (over && this.film) L.turn += dt * base;
     // The sea leans, more with every engine, and the ground with it now and then.
     const tip = this.pull ? 1 : 0, calm = over || this.film?.why.startsWith('Every'); this.lean += ((calm ? 2 : [5, 9, 14, 20, 26][n]! + tip * 120) - this.lean) * damp(tip ? 0.5 : 0.35, dt); w.set(this.lean, this.age * (tip ? 0.14 : 0.05), calm ? 2 : Math.max(3 + n * 2 + tip * 22, w.z * Math.exp(-dt * 0.5)), tip * 40 * Math.sin(this.age * 0.4));
     if (!over && !this.film && r.inside > 0.5 && (this.next -= dt) < 0) { this.next = this.pull ? 13 : 75 - n * 9; this.quake(0.25 + n * 0.1 + tip * 0.3); if (!this.pull && !this.lines.length && n > 0) this.tell([TOWNS[(Math.floor(this.age) * 7) % TOWNS.length]!.name, QUAKE[Math.floor(this.age) % QUAKE.length]!, 3.5]); }
@@ -120,6 +121,11 @@ class Hoop implements Wonder, Core, Owner {
     if (!this.c.input.held('KeyA', 'KeyD') && !(this.pull?.on)) { const up = r.dirWorld(r.up(p, b), b), nose = d.set(0, 0, -1).applyQuaternion(f.quat), steep = Math.abs(nose.dot(up)), side = e.set(1, 0, 0).applyQuaternion(f.quat), top = a.set(0, 1, 0).applyQuaternion(f.quat), roll = Math.atan2(side.dot(up), Math.max(-1, top.dot(up))); f.quat.premultiply(q1.setFromAxisAngle(nose, clamp(roll, -1, 1) * damp(1.5, dt) * k * (1 - smoothstep(0.55, 0.92, steep)))); }
     f.quat.normalize();
   }
+  /** Nobody else's lane goes through here. Those with business with the player stay. */
+  private clear(dt: number) {
+    if ((this.sweep -= dt) > 0 || this.c.far > 130e3) return; this.sweep = 0.4; const t = this.c.traffic, all = (t?.contacts ?? []) as unknown as readonly Ship[]; for (const s of [...all]) { if (s.fight || s.held || s.ward || s.hostile || !['lane', 'cruise', 'form', 'patrol', 'wing', 'arrive', 'depart', 'leave'].includes(s.job)) continue; const q = this.ring.toLocal(s.pos, a); if (Math.abs(q.y) < 28e3 && Math.hypot(q.x, q.z) < R + 12e3) t!.remove(s.id); }
+  }
+  private sweep = 0;
   private feel(dt: number, f: Flight) {
     const r = this.ring, c = this.c, p = this.p, sp = this.v.length(), air = this.air, k = air * clamp(sp / 2400, 0, 1), rad = f.perf.radius; a.set(-rad * 0.85, 0, rad * 0.35).applyQuaternion(f.quat).add(c.here); b.set(rad * 0.85, 0, rad * 0.35).applyQuaternion(f.quat).add(c.here); r.wake.update(dt, k, [r.toLocal(a, a), r.toLocal(b, b)], d, f.vel, c.cam);
     if (this.tremble > 0) { this.tremble -= dt * 0.45; if (r.inside > 0.3 && c.flying) c.shake(this.tremble * dt * 3); } if (c.flying && k > 0.15) f.shake = Math.max(f.shake, k * k * 0.16);
@@ -141,7 +147,10 @@ class Hoop implements Wonder, Core, Owner {
     return Math.min(m, this.job?.limit?.(q) ?? Infinity, this.pull?.limit() ?? Infinity);
   }
   steer(_dt: number, _i: FlightInput, f: Flight) { if (!this.film) return false; f.vel.multiplyScalar(0.9); return true; }
-  camera(pos: V3, quat: THREE.Quaternion) { const F = this.film; if (!F) return null; const at = V(), look = V(), up = V(0, 1, 0), fov = F.shot(F.t, at, look, up), r = this.ring; r.dirWorld(look.sub(at), look); r.dirWorld(up, up); r.toWorld(at, pos); lookQuat(look, up, quat); return fov; }
+  private back = 0;
+  camera(pos: V3, quat: THREE.Quaternion, dt: number) { const F = this.film, tow = this.job instanceof Tow && this.job.busy || !!this.pull?.on; if (!F) {
+      // Far enough back to see what is on the end of the rope.
+      this.back += ((tow ? 1 : 0) - this.back) * damp(1.6, dt); if (this.back < 0.004) return null; const k = this.back * (this.pull ? 0.8 : 1); pos.addScaledVector(a.set(0, 0, 1).applyQuaternion(quat), 430 * k).addScaledVector(a.set(0, 1, 0).applyQuaternion(quat), 135 * k); return 62 + 6 * k; } const at = V(), look = V(), up = V(0, 1, 0), fov = F.shot(F.t, at, look, up), r = this.ring; r.dirWorld(look.sub(at), look); r.dirWorld(up, up); r.toWorld(at, pos); lookQuat(look, up, quat); return fov; }
   get bare() { return !!this.film; } held() { return this.film?.why ?? null; } get engaged() { return !!this.film || !!this.pull || !!this.lapper.run || (!!this.job?.busy && this.ready); }
   foes(): readonly Foe[] { return this.job?.foes ?? NONE; }
   struck(id: string, damage: number, _at: V3, _s: Shot, mine: boolean) { const i = this.job?.foes.findIndex((f) => f.id === id) ?? -1, f = this.job?.foes[i]; if (!f || f.hull <= 0 || !mine) return; f.hull = Math.max(0, f.hull - damage); this.job!.struck?.(i); }
@@ -156,7 +165,7 @@ class Hoop implements Wonder, Core, Owner {
   }
   prompts(): [string, string][] { return this.film ? [['Space', 'Skip']] : this.pull?.prompts() ?? this.job?.prompts?.() ?? []; }
   private get green() { const t = TOWNS[0]!; return this.ring.place(t.th, t.y, t.h + 40, V()); }
-  goal(): Goal | null { if (!this.ready || this.film) return null; if (this.over) return this.lapper.goal(); if (this.pull) return this.pull.goal(); if (!this.busy && !this.job?.busy) return { title: 'The Hoop', step: this.ring.inside > 0.5 ? 'Fly down to Overlook Green and press L to land. Somebody there knows what is wrong with the sun' : 'Fly in over the edge, and down to Overlook Green' }; return this.job?.goal() ?? { title: 'The Hoop', step: 'Something is happening' }; }
+  goal(): Goal | null { if (!this.ready || this.film) return null; if (this.over) return this.lapper.goal(); if (this.pull) return this.pull.goal(); if (!this.busy && !this.job?.busy) return { title: 'The Hoop', step: this.ring.inside > 0.5 ? 'Fly down to Overlook Green and press L to land. Somebody there knows what is wrong with the sun' : 'Fly in over the edge, and down to Overlook Green' }; return this.job?.goal() ?? { title: 'The Hoop', step: 'Listen to Hesper on the radio' }; }
   sights() { const out: Sight[] = []; if (!this.ready || this.film) return out; if (this.pull) this.pull.sights(out); else if (!this.busy && !this.over) { const g = this.green; out.push({ key: 'wild:ring-green', pos: this.ring.toWorld(g, V()), label: 'Overlook Green', sub: `Somebody is waving, ${this.km(g)}`, css: '#f2b96b', edge: true }); if (this.job?.busy) this.job.sights(out); } else if (this.over) { this.lapper.sights(out); if (!this.lapper.run) { const g = this.green; out.push({ key: 'wild:ring-green', pos: this.ring.toWorld(g, V()), label: 'Overlook Green', sub: this.km(g), css: '#9fe08a' }); } } else this.job?.sights(out); return out; }
   get sub() { const t = this.p, th = Math.atan2(t.z, t.x); if (!this.ready || this.ring.inside < 0.5) return 'A world on the inside of a ring'; let w = TOWNS[0]!; for (const o of TOWNS) if (Math.abs(near(o.th - th)) < Math.abs(near(w.th - th))) w = o; return `Near ${w.name}`; }
   /** Nobody is lost here. Somebody always sees where they come down. */

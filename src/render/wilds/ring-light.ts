@@ -34,7 +34,7 @@ vec3 sunHere(vec3 p, float day) { vec3 d = uSunF - p; return uSunC * mix(vec3(1.
 // Where it seems to come from. Straight overhead all day would leave every hill flat, so morning and evening lean, as they do elsewhere.
 vec3 sunWay(vec3 p, float day, float dth) { vec3 d = normalize(uSunF - p); float c = cos(dth), s = sin(dth); return normalize(d + vec3(c, s, 0.0) * 0.72 + vec3(0.0, 0.0, 0.34)); }
 // The sky by day, and at night all the lit land on the other side.
-vec3 skyHere(float day, float up) { return mix(vec3(0.05, 0.075, 0.13) * uTurn.w, vec3(0.62, 0.86, 1.28) * uSunC.g * 0.09, day) * (0.62 + 0.38 * up); }
+vec3 skyHere(float day, float up) { return mix(vec3(0.11, 0.155, 0.25) * uTurn.w, vec3(0.62, 0.86, 1.28) * uSunC.g * 0.09, day) * (0.62 + 0.38 * up); }
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 `;
 export const LOG_V = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOG_F = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';

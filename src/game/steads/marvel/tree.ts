@@ -56,10 +56,13 @@ export class Tree extends MarvelPlace {
   }
   /** Leans what was just made, more the higher it is. Done to the corners as they lie. */
   private shift(k: Clay, from: number) { const P = k.pos.a, o = { x: 0, z: 0 }; for (let i = from; i < k.pos.n; i += 3) { this.bend(Math.max(0, P[i + 1]!), o); P[i]! += o.x; P[i + 2]! += o.z; } }
+  private leaves: ReturnType<MarvelPlace['tufts']> | null = null; private full = 0;
   protected override *grow(): Generator<void, void> {
-    const r = new Rng(this.stead.seed ^ 0x1eaf), g = tuft(9, 0.34, 0.9, this.stead.seed % 97), lean = this.c.world.lean < 1, list: Parameters<MarvelPlace['tufts']>[2][number][] = [], per = lean ? 46 : 92;
+    const r = new Rng(this.stead.seed ^ 0x1eaf), g = tuft(8, 0.36, 0.9, this.stead.seed % 97), lean = this.c.world.lean < 1, list: Parameters<MarvelPlace['tufts']>[2][number][] = [], per = lean ? 40 : 80;
     for (const P of this.pads) { const n = Math.round(per * (P.r / 60) ** 2); for (let i = 0; i < n; i++) { const u = r.range(-0.55, 1), a = r.range(0, TAU), c = Math.sqrt(1 - u * u), x = Math.cos(a) * c, z = Math.sin(a) * c, t = clamp(u * 0.6 + r.range(0, 0.6), 0, 1), b = r.range(0.75, 1.2), k = mixRgb(this.leaf[0], this.leaf[1], t); list.push({ m: plant(P.x + x * P.r * 0.93, P.y + u * P.h * (u > 0 ? 0.5 : 0.95), P.z + z * P.r * 0.93, x * 1.2, u * 1.4 + 0.35, z * 1.2, r.range(0, TAU), r.range(13, 23)), c: [k[0] * b, k[1] * b, k[2] * b] }); } yield; }
-    this.tufts(g, [this.leaf[1][0] * 0.8, this.leaf[1][1] * 0.8, this.leaf[1][2] * 0.6], list);
+    // In no order, so that any first part of them is the whole crown, only thinner: from far off a third does.
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r.next() * (i + 1)), q = list[i]!; list[i] = list[j]!; list[j] = q; }
+    this.leaves = this.tufts(g, [this.leaf[1][0] * 0.8, this.leaf[1][1] * 0.8, this.leaf[1][2] * 0.6], list); this.full = list.length;
   }
   protected dress() {
     const C = this.culture; this.pitch([['fire', 0, 0, 0], ['bench', 0, -2.4, 0], ['bench', 2.6, 0.4, -1.57], ['marquee', -7, 2, 0.5], ['table', -3.6, 3.2, 0.5], ['rack', -5.4, 5.4, 0.5], ['lamp', 3.4, -3, 0], ['dome', 7, -4, 0], ['ridge', 9, 2, -0.6], ['crate', -9.6, 4.6, 0.3]]);
@@ -72,7 +75,7 @@ export class Tree extends MarvelPlace {
   }
   protected override lift(p: { x: number; y: number; z: number }) { const r = Math.hypot(p.x, p.z); return r < 260 && p.y < DECK + 220 ? 1.6 * (1 - this.night) * (1 - r / 260) + 0.4 : 0; }
   protected override glided(far: number) { if (far > 150) this.made('Off the top of the tree', 'They say nobody forgets their first leaf'); if (far > 900) this.c.say(`You flew ${Math.round(far / 10) * 10} metres`, 'On one leaf.'); }
-  protected live(dt: number) {
+  protected live(dt: number) { if (this.leaves) this.leaves.count = Math.round(this.full * clamp(1.15 - this.far / 1500, 0.34, 1));
     const up = this.at.y > DECK - 20 && Math.hypot(this.at.x, this.at.z) < 290, v = this.c.walker; this.drafts[0]!.v = 17 - 7 * this.night; this.mu.uGlow.value = 0.5 + 0.9 * this.night + 0.25 * Math.sin(this.t * 0.8);
     if (up && this.night > 0.6 && v && v.speed < 1) { this.stay += dt; if (this.stay > 1 && this.stay - dt <= 1) this.c.say('Something is coming loose, all round you', 'Keep still.'); if (this.stay > 15) this.found('A seed came down and chose you', 'Lumen crystal ×2, Amber resin ×6. The seeds of it are light, and they only let go for somebody who waits.', () => { this.c.pack.add('lumen', 2); this.c.pack.add('resin', 6); for (const m of [60, 67, 72, 76, 84]) this.vox.note('sine', m, (m - 60) * 0.06, 0.4, 5, 0.1, { hall: 1 }); }); } else if (this.stay > 0) this.stay = Math.max(0, this.stay - dt * 2);
     if (this.aloft) { this.vox.bed('breath', 0.22, 520 + 180 * Math.sin(this.t * 2)); } else this.vox.bed('breath', this.far < 60 && this.at.y < 60 ? 0.07 + 0.05 * Math.sin(this.t * 0.9) : 0, 240);

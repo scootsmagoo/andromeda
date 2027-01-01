@@ -9,7 +9,7 @@ import { Mat, Soup } from '../../../../render/streetkit';
 import type { Block, CityLayout } from '../../../../universe/citylayout';
 import type { Vol } from '../../../../universe/cityvol';
 import type { Culture, Dish } from '../../../../universe/culture';
-import { HOOD, SORT, annals, catNames, front, hoodOf, pitches, roofRoute, garden, bell, slots, type CatSort, type Figure, type Hood, type Pitch, type Plank, type Route, type Shift, type Slot } from '../../../../universe/streets';
+import { HOOD, SORT, annals, catNames, front, hoodOf, pitches, roofRoute, garden, bell, wareOf, slots, type CatSort, type Figure, type Hood, type Pitch, type Plank, type Route, type Shift, type Slot } from '../../../../universe/streets';
 import { Ground } from '../../../towns/enclave-ground';
 
 /** One block as the streets see it: what has been put out on it, where its walls and roofs can be used, and how to get about on it. */
@@ -83,7 +83,7 @@ export class Patch {
     const lamp = (x: number, h: number, z: number, k = 1.5, reach = 8) => { const [X, Z] = this.on(p, x, z); this.lamps.push({ pos: this.at(X, this.high(X, Z) + h, Z), rgb: [k, k * 0.66, k * 0.34], reach }); };
     switch (p.k) {
       case 'food': K.food(g, r, P, dishOf(w.culture, p).kind); solid(0, 0.62, 1.55, 0.35, 0.95); lamp(0, 2, 1.1); break;
-      case 'market': for (let i = 0; i < p.n; i++) { seat(i * 4.6, 0); K.stall(g, r, P, i + (p.seed % 5)); solid(i * 4.6, 0.5, 1.75, 0.45, 0.85); } break;
+      case 'market': for (let i = 0; i < p.n; i++) { seat(i * 4.6, 0); K.stall(g, r, P, i + (p.seed % 5), wareOf(p.seed, i)); solid(i * 4.6, 0.5, 1.75, 0.45, 0.85); } break;
       case 'busker': { K.busker(g, r, P); K.instrument(g, P, bandOf(o, w.culture, p)); break; }
       case 'chess': seat(-1.3, 0); K.gameTable(g, r, P); seat(1.3, 0.3); K.gameTable(g, r, P); solid(-1.3, 0, 0.42, 0.42, 0.75); solid(1.3, 0.3, 0.42, 0.42, 0.75); break;
       case 'speaker': K.soapbox(g, r, P); solid(0, 0, 0.45, 0.36, 0.42); break;

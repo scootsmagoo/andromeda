@@ -104,6 +104,9 @@ export function pitches(o: Pick<Block, 'key'>, q: Quarter, all: readonly Slot[])
   return out;
 }
 
+/** What the i-th stall of a market has on it: fruit, more fruit, cloth, pots or flowers. */
+export const wareOf = (seed: number, i: number) => (hash32(seed, i) >>> 4) % 5;
+
 // ---- Roofs: one to the next over planks
 
 export interface Roof { x: number; z: number; hx: number; hz: number; t: number }

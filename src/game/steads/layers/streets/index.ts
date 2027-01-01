@@ -45,7 +45,7 @@ export class Streets implements Layer {
 
   private open(L: CityLayout, c: Ctx): Hub {
     const self = this, d = this.body.def, culture = cultureOf(d), f = c.city!.faction, look = L.look(L.toCell(c.near.x / c.near.length(), c.near.y / c.near.length(), c.near.z / c.near.length()) as never), L0 = livery(f), own = culture.colours.map(rgb), cats = catsOf(d), figures = annals(d, culture), bag = mendBag(c.bag<Bag>('streets', freshBag));
-    dressIn([...look.cloth, ...own]); const paint: K.Paint = { cloth: [...look.cloth, ...own], wood: f.style === 'clean' ? [0.3, 0.24, 0.16] : [0.16, 0.085, 0.04], stone: [0.3, 0.285, 0.26], brass: L0.trim as Rgb, iron: [0.06, 0.065, 0.07], warm: [1, 0.62, 0.3], own };
+    dressIn([...look.cloth, ...own.map((q): Rgb => [q[0] * 0.55 + 0.015, q[1] * 0.55 + 0.012, q[2] * 0.55 + 0.01])]); const paint: K.Paint = { cloth: [...look.cloth, ...own], wood: f.style === 'clean' ? [0.3, 0.24, 0.16] : [0.16, 0.085, 0.04], stone: [0.3, 0.285, 0.26], brass: L0.trim as Rgb, iron: [0.06, 0.065, 0.07], warm: [1, 0.62, 0.3], own };
     paint.brass = [Math.max(0.2, paint.brass[0]), Math.max(0.14, paint.brass[1]), Math.max(0.08, paint.brass[2])];
     const s = this.sites(c.near), ware: Ware = { paint, mat: null as unknown as THREE.Material, culture, cats, figures, seed: d.seed, lean: c.world.lean < 1, wall: (o) => bag.wall.includes(`${worldKey(c, self.body)}/${o.key}`) };
     // Nothing is put out until the pictures for the walls are dry.

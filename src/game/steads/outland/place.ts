@@ -142,7 +142,7 @@ export class Outland extends SteadPlace {
   advance(to?: number) {
     const n = this.now; if (!n) return; n.step = to ?? n.step + 1; n.t = 0; n.n = 0; const s = n.task.steps[n.step]; this.peril.hold(60);
     if (!s) { n.left = []; const v = this.who(n.task.role as Role); this.c.say('Work finished', `Talk to ${v?.name ?? 'them'}`); this.c.audio.confirm(); return; }
-    n.left = s.with ? [] : this.form.spots(this, n.task.id, n.step); this.form.began?.(this, n.task.id, n.step); if (s.say) this.call(n.task.role as Role, s.say); this.c.say(n.task.title, s.text);
+    n.left = s.with ? [] : [...this.form.spots(this, n.task.id, n.step)]; this.form.began?.(this, n.task.id, n.step); if (s.say) this.call(n.task.role as Role, s.say); this.c.say(n.task.title, s.text);
   }
   private did(h: Hot, i: number) {
     const n = this.now, s = this.step(); if (!n || !s) return; n.left.splice(n.left.indexOf(h), 1); n.n++; this.form.did?.(this, n.task.id, n.step, i); this.c.audio.close(0.6); const all = s.need ?? n.n + n.left.length; if (n.n >= all || !n.left.length) this.advance(); else this.c.say(`${n.n} of ${all}`, s.text);

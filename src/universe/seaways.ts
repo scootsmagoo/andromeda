@@ -39,7 +39,7 @@ const lie = (b: (typeof BERTHS)[number]) => b.x + b.side * BEAM;
 
 /** From one berth to another (or the same one), all the way. */
 export interface Leg { from: number; fromBerth: number; to: number; toBerth: number; path: Path; /** Seconds from letting go to making fast, and the pace between. */ secs: number; pace: number }
-export interface Path { pts: V3[]; /** Metres to each from the first. */ far: number[]; long: number }
+export interface Path { /** Which way she goes at either end, as `Quay.face` has it. */ a0: number; a1: number; pts: V3[]; /** Metres to each from the first. */ far: number[]; long: number }
 export interface Line {
   id: string; seed: number; name: string; /** What it is for. */ trade: 'ferry' | 'freight' | 'fast' | 'fishing' | 'sights';
   legs: Leg[]; /** Seconds alongside. */ dwell: number; /** How many ships, how many seconds apart, and how long once round. */ ships: number; gap: number; round: number; phase: number; kinds: readonly ShipKind[];
@@ -69,7 +69,7 @@ export const fresh = (): Fix => ({ dir: V(), head: V(), speed: 0, state: 'moored
 function legAt(W: Seaways, L: Leg, u: number, o: Fix) {
   const v = L.pace, b = BERTHS[L.fromBerth]!, t0 = outSecs(L.fromBerth, v), end = L.secs - inSecs;
   if (u < t0) {
-    const q = W.ports[L.from]!.quay, a = Math.max(0, u - WARP), z = b.z + (v * v * a * a) / (4 * (GATE - b.z)); q.at(lerp(lie(b), fairway(b), smoothstep(0, WARP, u)), z, o.dir); q.face(0, o.head);
+    const q = W.ports[L.from]!.quay, a = Math.max(0, u - WARP), z = b.z + (v * v * a * a) / (4 * (GATE - b.z)); q.at(lerp(lie(b), fairway(b), smoothstep(0, WARP, u)), z, o.dir); q.face(L.path.a0 * smoothstep(t0 - 26, t0, u), o.head);
     o.state = 'leaving'; o.port = L.from; o.left = t0 - u; o.speed = (v * v * a) / (2 * (GATE - b.z)); o.sail = smoothstep(WARP + 4, t0 + 8, u); return;
   }
   if (u < end) {
@@ -79,14 +79,14 @@ function legAt(W: Seaways, L: Leg, u: number, o: Fix) {
   const c = BERTHS[L.toBerth]!, q = W.ports[L.to]!.quay, a = u - end; o.state = 'arriving'; o.port = L.to; o.left = inSecs - a; o.sail = 0;
   // Round on her heel off the pier heads, and then in backwards, which is how she will want to be lying in the morning.
   const k = smoothstep(0, ROUND, a), m = smoothstep(ROUND - 3, ROUND + BACK, a), n = smoothstep(ROUND + BACK - 1, inSecs, a);
-  q.at(lerp(fairway(c), lie(c), n), lerp(GATE, c.z, m), o.dir); q.face(Math.PI * (1 - k) * (L.toBerth & 2 ? 1 : -1), o.head); o.speed = a < ROUND ? 0 : 1.5;
+  q.at(lerp(fairway(c), lie(c), n), lerp(GATE, c.z, m), o.dir); q.face(L.path.a1 * (1 - k), o.head); o.speed = a < ROUND ? 0 : 1.5;
 }
+const place = (p: Path, s: number, out: V3) => { let lo = 0, hi = p.pts.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (p.far[m]! <= s) lo = m; else hi = m - 1; } return out.copy(p.pts[lo]!).lerp(p.pts[lo + 1]!, clamp((s - p.far[lo]!) / (p.far[lo + 1]! - p.far[lo]! || 1), 0, 1)); };
 /** A point so many metres along, and which way that goes. Bends are taken wide, since a ship is. */
 export function along(p: Path, s: number, R: number, dir: V3, head: V3) {
-  s = clamp(s, 0, p.long); let lo = 0, hi = p.pts.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (p.far[m]! <= s) lo = m; else hi = m - 1; }
-  const a = p.pts[lo]!, b = p.pts[lo + 1]!, l = p.far[lo + 1]! - p.far[lo]! || 1, k = (s - p.far[lo]!) / l; dir.copy(a).lerp(b, k).normalize(); head.copy(b).sub(a);
-  // The heading comes round before the bend and after it, so that nothing ever snaps.
-  const soft = Math.min(l * 0.5, 70), d0 = s - p.far[lo]!, d1 = l - d0; if (d1 < soft && lo + 2 < p.pts.length) { const n = h0.copy(p.pts[lo + 2]!).sub(b).normalize(); head.normalize().lerp(n, 0.5 * (1 - d1 / soft)); } else if (d0 < soft && lo > 0) { const n = h0.copy(a).sub(p.pts[lo - 1]!).normalize(); head.normalize().lerp(n, 0.5 * (1 - d0 / soft)); }
+  s = clamp(s, 0, p.long); place(p, s, dir).normalize();
+  // She points from where her stern is to where her bow is, so that nothing ever snaps.
+  place(p, Math.max(0, s - 40), h1); place(p, Math.min(p.long, s + 40), head); head.sub(h1);
   head.addScaledVector(dir, -head.dot(dir)).normalize(); void R;
 }
 const h0 = V(), h1 = V(), h2 = V();
@@ -111,7 +111,7 @@ export function shipsNear(W: Seaways, p: V3, reach: number, t: number): { line: 
 export interface Sailing { line: Line; /** Which ship, and which of her legs. */ i: number; leg: number; to: number; berth: number; /** Seconds until she goes; none left means she is going now. */ leaves: number; /** Alongside already. */ here: boolean; secs: number }
 export function sailingsFrom(W: Seaways, port: number, t: number, most = 8): Sailing[] {
   const out: Sailing[] = [];
-  for (const l of W.lines) for (let k = 0; k < l.legs.length; k++) { const L = l.legs[k]!; if (L.from !== port || L.to === port) continue; const u = when(l, k, 0) - outSecs(L.fromBerth, L.pace), at = t - l.phase, i0 = Math.floor((u - at) / l.gap); for (let n = 0; n < Math.min(2, l.ships); n++) { const i = i0 - n, left = u - at - i * l.gap; if (left < 0 && l.ships === 1) continue; out.push({ line: l, i: wrap(i, l.ships), leg: k, to: L.to, berth: L.fromBerth, leaves: left, here: left <= l.dwell, secs: L.secs }); } }
+  for (const l of W.lines) for (let k = 0; k < l.legs.length; k++) { const L = l.legs[k]!; if (L.from !== port || l.trade === 'fishing') continue; const u = when(l, k, 0) - outSecs(L.fromBerth, L.pace), at = t - l.phase, i0 = Math.floor((u - at) / l.gap); for (let n = 0; n < Math.min(2, l.ships); n++) { const i = i0 - n, left = u - at - i * l.gap; if (left < 0 && l.ships === 1) continue; out.push({ line: l, i: wrap(i, l.ships), leg: k, to: L.to, berth: L.fromBerth, leaves: left, here: left <= l.dwell, secs: L.secs }); } }
   return out.sort((a, b) => a.leaves - b.leaves).slice(0, most);
 }
 /** Of ship `i`: her name, her kind, and a seed for the rest of her. */
@@ -171,13 +171,15 @@ function* tidy(C: Chart, way: V3[]): Generator<void, V3[]> {
 }
 /** Rounds off the corners, and moves over to the right, since others are coming the other way. */
 function* lay(C: Chart, way: readonly V3[], a: Quay, ab: number, b: Quay, bb: number): Generator<void, Path> {
-  const R = C.R, fx = fairway(BERTHS[ab]!), gx = fairway(BERTHS[bb]!), raw: V3[] = [a.at(fx, GATE), a.at(fx * 1.1, GATE + 90), ...way.slice(way.length > 2 || a !== b ? 1 : 0, -1), b.at(gx * 1.1, GATE + 130), b.at(gx, GATE)];
-  const over = raw.map((p, i) => { if (i < 2 || i > raw.length - 3) return p; const t = V().copy(raw[i + 1]!).sub(raw[i - 1]!), s = t.cross(p).normalize(); return p.clone().addScaledVector(s, 34 / R).normalize(); }), cut: V3[] = [over[0]!];
+  const R = C.R, fx = fairway(BERTHS[ab]!), gx = fairway(BERTHS[bb]!), mid = way.slice(way.length > 2 || a !== b ? 1 : 0, -1), on = (from: V3 | undefined, via: V3, to: V3) => !from || h1.copy(via).sub(from).normalize().dot(h2.copy(to).sub(via).normalize()) > 0.35, raw: V3[] = [a.at(fx, GATE)];
+  // Lined up with the gap between the piers while there is room for it; but nobody goes past the door to come back to it.
+  for (const z of [160, 400]) { const p = a.at(fx * 1.1, GATE + z); if (on(raw.at(-1), p, mid[0] ?? p.clone().multiplyScalar(2)) || !mid.length) raw.push(p); } const n0 = raw.length, n1 = mid.length, last = b.at(gx, GATE); raw.push(...mid); for (const z of [400, 160]) { const p = b.at(gx * 1.1, GATE + z); if (on(raw.at(-1), p, last)) raw.push(p); } raw.push(last);
+  const over = raw.map((p, i) => { if (i < n0 || i >= n0 + n1) return p; const t = V().copy(raw[i + 1]!).sub(raw[i - 1]!), s = t.cross(p).normalize(); return p.clone().addScaledVector(s, 34 / R).normalize(); }), cut: V3[] = [over[0]!];
   for (let i = 1; i < over.length - 1; i++) { const p = over[i]!, l0 = p.distanceTo(over[i - 1]!) * R, l1 = p.distanceTo(over[i + 1]!) * R, c = Math.min(l0 * 0.45, l1 * 0.45, 900), q0 = p.clone().lerp(over[i - 1]!, c / l0), q1 = p.clone().lerp(over[i + 1]!, c / l1), n = c > 60 ? 9 : 5; for (let k = 0; k <= n; k++) { const t = k / n; cut.push(V().addScaledVector(q0, (1 - t) * (1 - t)).addScaledVector(p, 2 * t * (1 - t)).addScaledVector(q1, t * t).normalize()); } yield; }
   cut.push(over.at(-1)!);
   // Long stretches are cut up, or the straight line between two ends of one would go under the sea.
   const pts = [cut[0]!]; for (let i = 1; i < cut.length; i++) { const p = cut[i - 1]!, q = cut[i]!, n = Math.ceil((p.distanceTo(q) * R) / 9000); if (p.distanceTo(q) * R < 0.5) continue; for (let k = 1; k <= n; k++) pts.push(p.clone().lerp(q, k / n).normalize()); }
-  const far = [0]; for (let i = 1; i < pts.length; i++) far.push(far[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!) * R); return { pts, far, long: far.at(-1)! };
+  const far = [0]; for (let i = 1; i < pts.length; i++) far.push(far[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!) * R); const turn = (k: Quay, p: V3, r: V3) => { h1.copy(r).sub(p); return Math.atan2(h1.dot(k.x), h1.dot(k.z)); }; let e = 1, g = pts.length - 2; while (far[e]! < 30 && e < pts.length - 2) e++; while (far.at(-1)! - far[g]! < 30 && g > 1) g--; return { a0: turn(a, pts[0]!, pts[e]!), a1: turn(b, pts[g]!, pts.at(-1)!), pts, far, long: far.at(-1)! };
 }
 
 /** Berths in the order that passenger lines are given them: a different fairway each, out at the pier heads. Then the rest, for whoever lives here. */

@@ -16,8 +16,9 @@ export interface Task {
   /** `dt` is 0 while nobody has asked yet: only what there is to see. */ update(dt: number, open: boolean): void; goal(): { title: string; step: string } | null; sights(l: Sight[]): void; /** As if it had been done long ago. */ over(): void; /** Has something in tow. */ readonly tied?: boolean; /** They were pulled out of it, and will be back. */ again?(): void;
   act?(): { label: string; do(): void } | null; prompts?(): [string, string][]; foes?(): readonly Foe[]; struck?(id: string, n: number, at: V3, shot: Shot, mine: boolean): void; steer?(dt: number, i: FlightInput, f: Flight): boolean; camera?(p: V3, q: THREE.Quaternion, dt: number): number | null; push?(p: V3, v: V3, out: V3): V3; limit?(): number; dispose?(): void;
 }
+const c0 = (n: Nova) => n.c.me.radius * 0.8;
 /** A line with a belly in it. */
-function rope(n: Nova, p: V3, q: V3, wide: number, k: number, slack: number) { const L = p.distanceTo(q); let was = a.copy(p); for (let i = 1; i <= 10; i++) { const u = i / 10; b.copy(p).lerp(q, u); b.addScaledVector(d.copy(b).normalize(), -slack * L * 4 * u * (1 - u)); n.glints.line(was, b, wide, GOLD, k); was = a.copy(b); } }
+function rope(n: Nova, p: V3, q: V3, wide: number, k: number, slack: number) { const L = p.distanceTo(q); let was = a.copy(p); for (let i = 1; i <= 10; i++) { const u = i / 10; b.copy(p).lerp(q, u); b.addScaledVector(d.copy(b).normalize(), -slack * L * 4 * u * (1 - u)); n.glints.line(was, b, wide * (1.1 - u), GOLD, k); was = a.copy(b); } }
 
 // ---------------------------------------------------------------- lifeboats, on a string
 interface Pod { p: V3; v: V3; /** Loose, on the line, going in by itself, or in. */ how: 'loose' | 'tied' | 'in' | 'done'; mine: boolean; q: THREE.Quaternion; spin: V3; t: number }
@@ -55,9 +56,10 @@ export class Loose implements Task {
 }
 
 // ---------------------------------------------------------------- a town on a cable
-const PULL = 4300, CLAMPS = 3;
+const PULL = 6200, CLAMPS = 3;
 export class Tow implements Task {
-  readonly id = 'tow'; readonly at = V(); readonly mark = V(); busy = false; private t: Isle; private clamps: Foe[]; private where: V3[] = []; private stage: 'clamps' | 'hook' | 'pull' | 'gone' = 'clamps'; private clock = 0; private k = 0; private blown = -1; private late = false; private sore = V(); private none: readonly Foe[] = []; private marks = [V(), V(), V()]; private look = 0;
+  readonly id = 'tow'; readonly at = V(); readonly mark = V(); busy = false; private t: Isle; private clamps: Foe[]; private where: V3[] = []; private stage: 'clamps' | 'hook' | 'pull' | 'gone' = 'clamps'; private clock = 0; private k = 0; private blown = -1; private late = false; private sore = V(); private none: readonly Foe[] = []; private marks = [V(), V(), V()]; private look = 0; /** Of the cable going tight. */ private film = 0; private back = 0;
+  get bare() { return this.film > 0 || this.look > 0; }
   constructor(private n: Nova) {
     this.t = n.isles[1]!; this.at.copy(this.t.p); const out = this.t.p.clone().normalize(); this.sore.copy(out); for (let i = 0; i < CLAMPS; i++) { const w = ((i * 2 + 0.5) / 6) * TAU; this.where.push(V(Math.cos(w) * 250, -88, Math.sin(w) * 250).applyQuaternion(this.t.q).add(this.t.p)); }
     this.clamps = this.where.map((p, i) => ({ id: `wild:nova-clamp${i}`, name: 'Jammed clamp', kind: 'Holds the town down', pos: n.world(p), vel: V(), radius: 34, side: 77, hull: 90, hullMax: 90, shield: 0, shieldMax: 0, hostile: true }));
@@ -72,28 +74,31 @@ export class Tow implements Task {
     const G = n.glints; if (this.stage === 'clamps') this.where.forEach((p, i) => { if (this.clamps[i]!.hull > 0) G.glare(p, 46, [1, 0.18, 0.1], 0.8 + 0.8 * Math.sin(n.clock * 9 + i)); });
     // The ground under it swells while they are at it.
     if (open && this.stage !== 'gone' && !n.flare && this.busy) { const u = n.star.u.uSore.value; u.set(this.sore.x, this.sore.y, this.sore.z, Math.min(1.5, 0.3 + this.clock * 0.02 + this.k)); }
-    if (this.blown >= 0) this.burst(dt); if (!dt) return;
+    if (this.blown >= 0) this.burst(dt); if (!dt) return; if (this.film > 0) { this.film += dt; if (this.film > 4.5 || (this.film > 0.4 && n.c.input.held('Space'))) this.film = 0; }
     if (this.stage === 'hook' || this.stage === 'clamps') { if (this.clock > 130) this.help(); }
-    if (this.stage === 'pull') {
+    this.back = 0; if (this.stage === 'pull') { this.back = n.c.flying && n.c.input.held('KeyX') ? 1 : 0; n.c.input.eat('KeyX');
       // On a cable: nothing until it is taut, and then a great deal of town.
       e.copy(me).sub(t.p); const L = e.length(), rest = 760; e.divideScalar(Math.max(L, 1)); const pull = Math.max(0, L - rest); t.v.addScaledVector(e, Math.min(pull * 2.1, 900) * dt); t.v.multiplyScalar(Math.exp(-dt * 0.55)); if (this.late) t.v.addScaledVector(a.copy(t.p).normalize(), 130 * dt); t.p.addScaledVector(t.v, dt); const r0 = HOOP + LEGS, r = t.p.length(); if (r < r0) t.p.setLength(r0);
-      a.set(0, 168, 0).applyQuaternion(t.q).add(t.p); rope(n, V().copy(a), V().copy(me), 3.2, 1.3, pull > 20 ? 0.002 : 0.05); this.k = clamp((r - r0) / PULL, 0, 1); t.burn = 0.12 * (0.5 + 0.5 * Math.sin(n.clock * 21) * Math.sin(n.clock * 7)) * smoothstep(0.3, 0.9, this.k); this.at.copy(t.p); if (this.clock > 120 && !this.late) { this.late = true; n.shout(DOT, TOW.late); }
+      a.set(0, 168, 0).applyQuaternion(t.q).add(t.p); rope(n, V().copy(a), V().copy(me).addScaledVector(d.copy(a).sub(me).normalize(), c0(n)), 3.2, 1.3, pull > 20 ? 0.002 : 0.05); this.k = clamp((r - r0) / PULL, 0, 1); t.burn = 0.12 * (0.5 + 0.5 * Math.sin(n.clock * 21) * Math.sin(n.clock * 7)) * smoothstep(0.3, 0.9, this.k); this.at.copy(t.p); if (this.clock > 120 && !this.late) { this.late = true; n.shout(DOT, TOW.late); }
       if (this.k > 0.55 && this.blown < 0) this.blown = 0; if (this.k >= 1) this.free();
     }
   }
   /** Where the town stood, a minute ago. */
   private burst(dt: number) {
-    const n = this.n, l = n.star.loops[0]!; if (!this.blown) { l.wild = false; l.a.copy(this.sore).addScaledVector(a.set(0, 1, 0), 0.27).normalize(); l.b.copy(this.sore).addScaledVector(a, -0.27).normalize(); l.fat = 1100; l.heat = 1.5; l.open = 0; l.life = 0.05; n.noise.flare(); n.noise.roar(); n.c.shake(1); this.look = 0.001; n.wait(2.4, () => n.shout(CRUMB, TOW.away)); }
+    const n = this.n, l = n.star.loops[0]!; if (!this.blown) { l.wild = false; l.a.copy(this.sore).addScaledVector(a.set(0, 1, 0), 0.27).normalize(); l.b.copy(this.sore).addScaledVector(a, -0.27).normalize(); l.fat = 560; l.heat = 1.25; l.open = 0; l.life = 0.05; n.noise.flare(); n.noise.roar(); n.c.shake(1); this.look = 0.001; n.wait(2.4, () => n.shout(CRUMB, TOW.away)); }
     const t = (this.blown += dt); l.life = clamp(t / 1.4, 0, 1) * (t > 9 ? clamp(1 - (t - 9) / 4, 0, 1) : 1); l.high = 10.6e3 * (1 - Math.exp(-t * 1.5)) + 500 * t; l.open = t > 9 ? clamp((t - 9) / 4, 0, 1) : 0; const u = n.star.u.uSore.value; if (!n.flare) u.w = Math.max(0, 1.6 - t * 0.2); if (t > 13) { this.blown = -2; l.wild = true; n.star.born(l); }
-    n.stilts.look(1, 0, 0, 0.3, 0.9); if (this.look > 0) { this.look += dt; if (this.look > 3.1 || (this.look > 0.4 && n.c.input.held('Space'))) this.look = 0; }
+    n.stilts.look(1, 0, 0, 0.3, 0.9); if (this.look > 0) { this.look += dt; if (this.look > 4.4 || (this.look > 0.4 && n.c.input.held('Space'))) this.look = 0; }
   }
   private help() { this.stage = 'pull'; this.late = true; this.t.how = 'towed'; for (const f of this.clamps) f.hull = 0; this.n.shout(DOT, TOW.late); this.n.noise.taut(); }
   private free() { const n = this.n, t = this.t; this.stage = 'gone'; this.busy = false; t.how = 'going'; t.t = 0; t.from.copy(t.p); n.noise.horn(1); const w = this.late ? 2 : this.clock < 85 ? 5 : 4; n.finish('tow', w); n.c.say('Toast is clear', this.late ? 'With some help from the tugs' : `In ${Math.round(this.clock)} seconds`); n.wait(4.5, () => n.shout(CRUMB, TOW.done)); }
-  act() { if (this.stage !== 'hook' || this.n.me.distanceTo(this.t.p) > 1100) return null; return { label: 'Hook on to the town', do: () => { this.stage = 'pull'; this.t.how = 'towed'; this.n.noise.taut(); this.n.c.shake(0.3); this.n.shout(CRUMB, TOW.pull); } }; }
-  limit() { return this.stage === 'pull' ? 330 + 260 * this.k : this.n.me.distanceTo(this.t.p) < 1800 ? 420 : 1e9; }
+  act() { if (this.stage !== 'hook' || this.n.me.distanceTo(this.t.p) > 1100) return null; return { label: 'Hook on to the town', do: () => { this.stage = 'pull'; this.film = 0.001; this.t.how = 'towed'; this.n.noise.taut(); this.n.c.shake(0.3); this.n.shout(CRUMB, TOW.pull); } }; }
+  limit() { return this.stage === 'pull' ? 75 + 75 * this.k : this.n.me.distanceTo(this.t.p) < 1800 ? 420 : 1e9; }
   /** Looking back at it over the town, for as long as it takes to go up. */
-  camera(p: V3, q: THREE.Quaternion) { if (this.look <= 0) return null; const n = this.n, t = this.t, k = this.look / 3.1; a.copy(t.p).normalize(); d.crossVectors(a, UP).normalize(); b.copy(t.p).addScaledVector(a, 950 - 150 * k).addScaledVector(d, 1250).addScaledVector(UP, 560 + 200 * k); n.world(b, p); n.world(b.copy(t.p).lerp(this.sore.clone().multiplyScalar(R + 5200), 0.4), e); lookQuat(e.sub(p).normalize(), n.dir(a, V()), q); return 74; }
-  prompts(): [string, string][] { return this.look > 0 ? [['Space', 'Skip']] : this.stage === 'pull' ? [['Shift', 'Boost to pull harder']] : []; }
+  camera(p: V3, q: THREE.Quaternion) {
+    if (this.film > 0) { const n = this.n, t = this.t, k = this.film / 4.5; a.copy(t.p).normalize(); d.crossVectors(a, UP).normalize(); b.copy(t.p).addScaledVector(a, 950 + 750 * k).addScaledVector(d, 620 - 260 * k).addScaledVector(UP, 330); n.world(b, p); n.world(b.copy(t.p).addScaledVector(a, 60), e); lookQuat(e.sub(p).normalize(), n.dir(UP, V()), q); return 62; }
+    if (this.back > 0) { const n = this.n; a.copy(n.me).normalize(); b.copy(n.me).addScaledVector(a, 46).addScaledVector(UP, 13); n.world(b, p); n.world(b.copy(this.t.p), e); lookQuat(e.sub(p).normalize(), n.dir(UP, V()), q); return 66; }
+    if (this.look <= 0) return null; const n = this.n, t = this.t, k = this.look / 4.4; a.copy(t.p).normalize(); d.crossVectors(a, UP).normalize(); b.copy(t.p).addScaledVector(a, 950 - 150 * k).addScaledVector(d, 1250).addScaledVector(UP, 560 + 200 * k); n.world(b, p); n.world(b.copy(t.p).lerp(this.sore.clone().multiplyScalar(R + 5200), 0.2), e); lookQuat(e.sub(p).normalize(), n.dir(a, V()), q); return 74; }
+  prompts(): [string, string][] { return this.look > 0 || this.film > 0 ? [['Space', 'Skip']] : this.stage === 'pull' ? [['Shift', 'Boost to pull harder'], ['X', 'Look back']] : []; }
   goal() { if (!this.busy) return null; return { title: 'Toast is stuck', step: this.stage === 'clamps' ? 'Shoot the red clamps under the town' : this.stage === 'hook' ? 'Fly up to the town and hook on' : 'Pull it away from the star' }; }
   sights(l: Sight[]) { if (!this.busy) return; if (this.stage === 'clamps') this.clamps.forEach((f, i) => { if (f.hull > 0) l.push({ key: `wild:nova-cl${i}`, pos: this.marks[i]!.copy(f.pos), label: 'Clamp', css: '#ff6a4a', edge: true }); }); else if (this.stage === 'hook') l.push({ key: 'wild:nova-toast', pos: this.n.world(this.t.p, this.mark), label: 'Toast', css: '#ffd08a', edge: true }); else if (this.stage === 'pull') l.push({ key: 'wild:nova-out', pos: this.n.world(a.copy(this.sore).multiplyScalar(HOOP + LEGS + PULL + 1500), this.mark), label: 'Out of reach of it', sub: `${Math.max(0, (PULL * (1 - this.k)) / 1000).toFixed(1)} km to go`, css: '#8fffb0', edge: true }); }
 }
@@ -195,7 +200,7 @@ export class Keep implements Task {
   private hook() { const n = this.n; this.stage = 'up'; this.upT = 0; this.told = 0; n.hung = false; n.noise.taut(); n.noise.horn(0.5); n.c.shake(0.5); n.shout(IDA_, PELLS.hook); n.c.ord.blast(n.world(a.set(0, 128, 0).applyQuaternion(n.lampQ).add(n.lampP)), V(), 30, 1); }
   /** Up and out, with the house on the cable, and the whole of that side of the star getting up after them. */
   private haul(dt: number) {
-    const n = this.n, c = n.c, p = n.lampP, me = n.me, t = (this.upT += dt); e.copy(me).sub(p); const L = e.length(); e.divideScalar(Math.max(L, 1)); const pull = Math.max(0, L - 260); this.v.addScaledVector(e, Math.min(pull * 5, 2200) * dt).multiplyScalar(Math.exp(-dt * 1.1)); p.addScaledVector(this.v, dt); if (p.length() < R + 1400) p.setLength(R + 1400); n.placeLamp(p, 1); this.at.copy(p); a.set(0, 130, 0).applyQuaternion(n.lampQ).add(p); rope(n, V().copy(a), V().copy(me), 2.2, 1.4, pull > 10 ? 0.004 : 0.05);
+    const n = this.n, c = n.c, p = n.lampP, me = n.me, t = (this.upT += dt); e.copy(me).sub(p); const L = e.length(); e.divideScalar(Math.max(L, 1)); const pull = Math.max(0, L - 260); this.v.addScaledVector(e, Math.min(pull * 5, 2200) * dt).multiplyScalar(Math.exp(-dt * 1.1)); p.addScaledVector(this.v, dt); if (p.length() < R + 1400) p.setLength(R + 1400); n.placeLamp(p, 1); this.at.copy(p); a.set(0, 130, 0).applyQuaternion(n.lampQ).add(p); rope(n, V().copy(a), V().copy(me).addScaledVector(d.copy(a).sub(me).normalize(), c0(n)), 2.2, 1.4, pull > 10 ? 0.004 : 0.05);
     // One after another they go up, on this side and that, just behind.
     for (let i = 0; i < 6; i++) { const at0 = 1.5 + i * 1.9, l = n.star.loops[6 + i]!; if (t > at0 && t - dt <= at0) { l.wild = false; a.copy(me).normalize(); b.crossVectors(a, UP).normalize(); d.crossVectors(b, a); const w = i * 2.3, o = 0.2 + 0.08 * (i % 3); a.addScaledVector(b, Math.cos(w) * o).addScaledVector(d, Math.sin(w) * o).normalize(); b.set(Math.sin(w), Math.cos(w), 0.3).cross(a).normalize(); l.a.copy(a).addScaledVector(b, 0.2).normalize(); l.b.copy(a).addScaledVector(b, -0.2).normalize(); l.fat = 700; l.heat = 1.4; l.open = 0; l.life = 0.05; n.noise.roar(); c.shake(0.45); } if (t > at0) { const s = t - at0; l.life = clamp(s, 0, 1) * clamp(1 - (s - 8) / 3, 0, 1); l.high = 6800 * (1 - Math.exp(-s * 1.1)) + 260 * s; l.open = clamp((s - 8) / 3, 0, 1); } }
     if (this.told < 2 && t > 3.5 + this.told * 4) { const s = PELLS.up[this.told++]!; n.shout(s[0], s[1]); } const gone = n.me.length() > 25.5e3 && p.length() > 24.5e3; if (!gone) return;

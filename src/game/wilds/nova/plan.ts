@@ -21,7 +21,7 @@ export const LAMP_AT = 0.52;
 /** Round heat shields, hung about for ships to get behind, and three moons that do as well. */
 export interface Shade { at: V3; r: number; moon: boolean }
 export const SHADES: readonly Shade[] = [
-  ...([[-0.12, 21.5e3, 1500, 1050], [0.36, 23e3, -1700, 1150], [0.98, 24e3, 1300, 950], [-0.62, 22.5e3, 1900, 1100], [-1.02, 24.5e3, -1300, 950], [2.2, 23e3, 1200, 1000], [-2.4, 23.5e3, -1500, 1000]] as const).map(([a, r, y, s]) => ({ at: at(a, r, y), r: s, moon: false })),
+  ...([[-0.12, 21.5e3, 1500, 1050], [0.36, 23e3, -1700, 1150], [1.17, 24e3, 1700, 950], [-0.62, 22.5e3, 1900, 1100], [-1.02, 24.5e3, -1300, 950], [2.2, 23e3, 1200, 1000], [-2.4, 23.5e3, -1500, 1000]] as const).map(([a, r, y, s]) => ({ at: at(a, r, y), r: s, moon: false })),
   ...([[0.68, 28.5e3, -5200, 1700], [-0.36, 30e3, -4600, 1450], [-1.5, 29e3, 5200, 2000]] as const).map(([a, r, y, s]) => ({ at: at(a, r, y), r: s, moon: true })),
 ];
 /** Whether something stands between a point and the star: what it throws comes straight out from the middle. */

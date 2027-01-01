@@ -26,8 +26,8 @@ const hotel: PlotForm = (o, rng) => {
   // B: a slab, its lid, and a blade up the back of it which is the highest thing in the ward, and straight, since somebody came to look.
   p.next(); p.hue = ROSE; p.box(B.x, B.z, B.t, 14, 0.5, Y - 14, S.Curtain); p.hue = SHELL; for (const s of [-1, 1]) p.box(B.x + s * (B.t + 0.3), B.z, 0.9, 14.6, 0.5, Y - 14, S.Stone); p.next(); p.hue = SHELL; p.box(B.x, B.z, B.t + 1.5, 15, Y - 14, Y - 3.4, S.Stone, 1.28); p.hue = BRASS; p.box(B.x, B.z, B.hx, B.hz, Y - 3.4, Y - 2, S.Metal); p.hue = LAMP; p.box(B.x, B.z, B.hx - 0.7, B.hz - 0.7, Y - 2, Y - 1.4, S.Lamp); p.hue = SHELL; p.box(B.x, B.z, B.hx, B.hz, Y - 1.4, Y, S.Stone);
   p.next(); p.hue = SHELL; p.box(B.x + 13, B.z - 16, 1.5, 7.5, 0.5, UP.fin, S.Stone, 0.86); p.hue = LAMP; p.box(B.x + 13, B.z - 8.2, 0.35, 0.25, 40, UP.fin - 14, S.Lamp); p.mast(B.x + 13, B.z - 16, 0.5, UP.fin, UP.fin + 26);
-  // The pool stands out over the street with nothing at all under it.
-  p.next(); p.hue = SHELL; p.box(Q.x, Q.z, Q.hx + 1, Q.hz + 0.2, Y - 3.6, Y - 2.6, S.Stone); for (const s of [-1, 1]) p.box(Q.x + s * (Q.hx + 0.6), Q.z, 0.5, Q.hz + 0.2, Y - 2.6, Y - 0.05, S.Stone);
+  // The pool stands out over the street with nothing at all under it but glass, which is drawn close to.
+  p.next(); p.hue = SHELL; for (const s of [-1, 1]) p.box(Q.x + s * (Q.hx + 0.6), Q.z, 0.5, Q.hz + 0.2, Y - 3.2, Y - 0.05, S.Stone);
   // The suite: a drawer pulled out of the tower.
   p.next(); p.hue = SHELL; p.box(U.x, U.z, U.hx + 0.4, U.hz + 0.4, U.y - 2, U.y, S.Stone); p.box(U.x, U.z, U.hx + 0.6, U.hz + 0.6, U.y + 4, U.y + 4.8, S.Stone); p.hue = undefined; p.box(U.x, U.z, U.hx - 1, U.hz - 1, U.y + 4.8, U.y + 5.3, S.Green);
 };

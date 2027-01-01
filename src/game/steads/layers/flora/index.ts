@@ -24,7 +24,7 @@ const V = () => new THREE.Vector3(), a = V(), b = V(), REACH = 12;
 /** Nobody else reads these: whose turn to be looked at, and when each bell last rang. */
 const interesting = (k: PlantKind) => !!(k.pick || k.press || k.trick);
 class Flora implements Layer {
-  private c: Ctx; private look = 0; private near: Spot[] = []; private seen = new WeakMap<THREE.Object3D, THREE.InstancedMesh[]>(); private rung = new Map<number, number>(); private notes: Notes; private book: Pressed; private told = new Set<string>(); private blow: Blow; private tread = { pos: V(), r: 0.4 }; private others = Array.from({ length: 4 }, () => ({ pos: V(), r: 0.4 })); private tick = 0; private lay = blank(); private gust = 0;
+  private c: Ctx; private look = 0; private near: Spot[] = []; private seen = new WeakMap<THREE.Object3D, THREE.InstancedMesh[]>(); private rung = new Map<number, number>(); private notes: Notes; private book: Pressed; private told = new Set<string>(); private blow: Blow; private tread = { pos: V(), r: 0.4 }; private others = Array.from({ length: 4 }, () => ({ pos: V(), r: 0.4 })); private tick = 0; private lay = blank(); private gust = 0; private bare = new Set<number>(); private bared = -1; private fresh = 0;
   constructor(private body: PlanetBody, c: Ctx) { this.c = c; this.notes = new Notes(c.audio); this.book = mendPressed(c.bag<Pressed>('pressed', () => ({}))); this.blow = new Blow(body); }
   private get on() { return (this.body.growth?.lush ?? 0) > 0; }
   update(dt: number, c: Ctx) {
@@ -46,16 +46,19 @@ class Flora implements Layer {
     if (k < 0.01) { u.w = 0; return; } const X = d.type === 'exotic'; u.x = ((X ? 1.9 : 2.3) * fall + 1.35 * cold + 1.05 * fresh) / k; u.y = ((X ? 0.5 : 0.95) * fall + 1.15 * cold + 1.3 * fresh) / k; u.z = ((X ? 1.5 : 0.16) * fall + 0.85 * cold + 0.35 * fresh) / k; u.w = m * (0.85 * fall + 0.6 * cold + 0.22 * fresh);
   }
   private meshes(g: THREE.Object3D): THREE.InstancedMesh[] {
-    let l = this.seen.get(g); if (l) return l; l = [];
+    let l = this.seen.get(g); if (l) return l; l = []; if (this.fresh-- <= 0) return l;
     for (const m of g.children as THREE.InstancedMesh[]) { const k = (m.userData.kit as { kind?: PlantKind } | undefined)?.kind; if (!k || !interesting(k)) continue; l.push(m); if (k.pick || k.trick === 'burst') this.flag(m, g.position); }
     this.seen.set(g, l); return l;
   }
   /** Shows which of them have been picked: see `verdant`, which reads a tint below nought as that. */
-  private flag(m: THREE.InstancedMesh, o: V3) { const A = m.instanceMatrix.array, T = m.instanceColor!; let n = 0; for (let i = 0; i < m.count; i++) { const e = i * 16, full = this.c.touch.touched.grown(this.id(A[e + 12]! + o.x, A[e + 13]! + o.y, A[e + 14]! + o.z)) >= 1, r = T.array[i * 3]!; if (full === r < 0) { T.array[i * 3] = -r; n++; } } if (n) T.needsUpdate = true; }
+  private flag(m: THREE.InstancedMesh, o: V3) { const A = m.instanceMatrix.array, T = m.instanceColor!; let n = 0; for (let i = 0, N = A.length / 16; i < N; i++) { const e = i * 16, full = !this.bare.has(this.id(A[e + 12]! + o.x, A[e + 13]! + o.y, A[e + 14]! + o.z)), r = T.array[i * 3]!; if (full === r < 0) { T.array[i * 3] = -r; n++; } } if (n) T.needsUpdate = true; }
   private id(x: number, y: number, z: number) { return hash32(Math.round(x * 4), Math.round(y * 4), Math.round(z * 4)); }
   private search(at: V3) {
-    const N = this.near; N.length = 0; for (const g of this.body.group.children) {
-      if (!g.userData.scatter || Math.abs(g.position.x - at.x) > 110 || Math.abs(g.position.y - at.y) > 110 || Math.abs(g.position.z - at.z) > 110) continue; const o = g.position;
+    const N = this.near, R = this.body.def.radius; N.length = 0; this.fresh = 2;
+    // What has been picked and has not grown back. Looked up afresh now and then, and every square with it.
+    if (this.c.time > this.bared + 30 || this.bared < 0) { this.bared = this.c.time; this.bare.clear(); for (const [id] of this.c.deals.p.field.picked ?? []) if (this.c.touch.touched.grown(id) < 1) this.bare.add(id); this.seen = new WeakMap(); }
+    /* Cells are hung from the datum, whatever the ground does. */ b.copy(at).setLength(R); for (const g of this.body.group.children) {
+      if (!g.userData.scatter || Math.abs(g.position.x - b.x) > 130 || Math.abs(g.position.y - b.y) > 130 || Math.abs(g.position.z - b.z) > 130) continue; const o = g.position;
       for (const m of this.meshes(g)) {
         if (!m.visible) continue; const A = m.instanceMatrix.array, x = at.x - o.x, y = at.y - o.y, z = at.z - o.z, kind = (m.userData.kit as { kind: PlantKind }).kind, far = kind.trick ? REACH : 3;
         for (let i = 0, e = 0; i < m.count; i++, e += 16) {
@@ -84,7 +87,7 @@ class Flora implements Layer {
   private burst(p: Spot, c: Ctx) {
     this.gone(p); a.copy(p.pos).normalize(); this.blow.burst(b.copy(p.pos).addScaledVector(a, 0.55 * p.s), a); this.notes.pop(1); if (this.told.has('burst')) return; this.told.add('burst'); c.say('The pod went off', 'Walk up to one without running and you can pick its seeds.');
   }
-  private gone(p: Spot) { this.c.touch.touched.pick(p.id); p.full = false; const T = p.mesh.instanceColor!; T.array[p.i * 3] = -Math.abs(T.array[p.i * 3]!); T.needsUpdate = true; }
+  private gone(p: Spot) { this.c.touch.touched.pick(p.id); this.bare.add(p.id); p.full = false; const T = p.mesh.instanceColor!; T.array[p.i * 3] = -Math.abs(T.array[p.i * 3]!); T.needsUpdate = true; }
   acts(feet: V3): Act[] {
     const o: Act[] = []; for (const p of this.near) {
       if (p.pos.distanceToSquared(feet) > 6) continue; const k = p.kind, at = (h: number) => p.pos.clone().addScaledVector(a.copy(p.pos).normalize(), h * p.s), tall = k.slot === 'tree';

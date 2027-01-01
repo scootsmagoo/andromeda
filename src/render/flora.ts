@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
 import { Noise } from '../core/noise';
-import { mixRgb, type Rgb } from '../core/math';
+import { mixRgb, smoothstep, type Rgb } from '../core/math';
 import type { PlanetDef } from '../universe/types';
 import type { ScatterResult } from '../workers/build';
 import { KIND, dealt, type Hand, type PlantKind } from '../universe/plants';
@@ -288,7 +288,7 @@ export function rock(seed: number, detail: number): THREE.BufferGeometry {
 
 function grassClump(seed: number, a: Rgb, b: Rgb, glow: number, far = false, light = false): THREE.BufferGeometry {
   const rng = new Rng(seed), m = new MeshBuilder();
-  for (let k = 0; k < (far ? 6 : light ? 23 : 15); k++) {
+  for (let k = 0; k < (far ? 6 : light ? 18 : 15); k++) {
     const an = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 0.6, h = rng.range(0.25, 0.6), w = rng.range(0.016, 0.03) * (far ? 1.9 : 1);
     const base = V(Math.cos(an) * r, 0, Math.sin(an) * r), ya = rng.range(0, 6.283), side = V(Math.cos(ya), 0, Math.sin(ya)), lean = V(-Math.sin(ya), 0, Math.cos(ya)).multiplyScalar(rng.range(0.05, 0.34) * h);
     const c = mixRgb(a, b, rng.next());
@@ -500,7 +500,7 @@ export class FloraKit {
     this.verd ??= verdant(this.lit, { uTime: this.time, uRange: this.grassRange, uDay: this.day, uFeet: this.feet, uSeason: this.season });
     const draw = (far: boolean) => { if (!crown) return shapeOf(id, T, seed, far, reach); const m = new MeshBuilder(); crown(m, new Rng(seed), T, far, this.def.flora?.height ?? 11); return m.build(); };
     if (crown && !this.broad) return; const near = draw(false), far = draw(true); near.computeBoundingBox(); const tall = near.boundingBox!.max.y;
-    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 95 : 55) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; this.geo.set(id, k); return k;
+    const k: Kit = { near, far, mat: crown ? this.broad!() : this.verd, shadow: !!K.solid, soft: shrub, height: tree ? Math.max(9, tall * 1.2) : 2.5, kind: K, swap: tree ? (crown ? 62 : 55) : shrub ? 20 : K.slot === 'floor' ? 9 : 14, reach }; this.geo.set(id, k); return k;
   }
   /** What is not planted, but is drawn in the same way: see SHAPES. */
   loose(id: string, seed = 1): THREE.BufferGeometry { return shapeOf(id, this.hand.tones, hash32(this.def.seed, seed), false, 0); }
@@ -547,6 +547,8 @@ export class FloraKit {
       const k = m.userData.kit as Kit;
       const g = k.speck && dist > k.speck[1] ? k.speck[0] : dist > (k.swap ?? (k.shadow ? 95 : 14)) ? k.far : k.near;
       if (k.reach) m.visible = dist < k.reach * this.grassRange.value; if (m.geometry !== g) m.geometry = g;
+      // Sown in no order, so that leaving out the last of them thins the lot, one here and one there, where nobody could count them.
+      if (this.lush > 0 && !k.shadow && m.visible) m.count = Math.ceil((m.instanceMatrix.count) * (1 - 0.62 * smoothstep(0.16, 0.8, dist / (this.grassRange.value * Math.max(1, k.reach ?? 1)))));
       m.castShadow = k.soft ? dist < 9 : k.shadow && dist < FloraKit.reach;
     }
   }

@@ -4,27 +4,21 @@ import { spend } from '../../../core/spare';
 import { Burst } from '../../../render/wilds/nova-burst';
 import { Embers, Glints, Plume } from '../../../render/wilds/nova-fire';
 import { Star } from '../../../render/wilds/nova-star';
-import { DECK, FLEET, Lot, Rocks, SEGS, Skin, bus, fleetHull, lamphouse, legs, longleg, piece, pod, sail, shield, town } from '../../../render/wilds/nova-town';
+import { DECK, FLEET, Lot, Rocks, SEGS, Skin, bus, ferry, fleetHull, lamphouse, legs, longleg, piece, pod, sail, shield, town } from '../../../render/wilds/nova-town';
 import { Floating } from '../../../render/stationkit';
 import type { Shot } from '../../../render/ordnance';
 import type { Foe } from '../../combat';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
 import type { WildCtx, Wonder, WonderMaker } from '../kit';
 import { After } from './after';
+import { BLUE, BOATS_N, CLUB_N, EACH, GOLD, V, WARM, type Isle, type Sight, type V3 } from './bits';
 import { Bus, Herd, Keep, Loose, Tow, type Task } from './jobs';
 import { FLARE, HARBOUR, HOOP, JOBS, LAMP, LAMP_AT, LEGS, R, SHADES, TOWNS, WORTH, age, at, beat, front, scorch, shelter, sheltered, spentAt, type Flare, type Job } from './plan';
 import { Escape } from './run';
 import { Noise } from './sound';
 import { AWAY, BOATS, BRINK, CALLS, DOT, HELLO, NAME } from './words';
 
-export type V3 = THREE.Vector3; export type Sight = { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean };
-export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const a = V(), b = V(), d = V(), UP = V(0, 1, 0), q0 = new THREE.Quaternion(), NONE: readonly Foe[] = [];
-export const WARM = [1, 0.55, 0.22] as const, GOLD = [1, 0.8, 0.45] as const, BLUE = [0.5, 0.75, 1] as const;
-/** A town as something that can move. */
-export interface Isle { i: number; p: V3; v: V3; q: THREE.Quaternion; /** Its engines, 0 to 1. */ burn: number; /** Still on its legs, on the end of a cable, on its own way out, or out. */ how: 'legs' | 'towed' | 'going' | 'out'; t: number; from: V3; slot: V3; hurt: number }
-/** Boats there are of each make, and which are the club's. */
-export const EACH = 7, CLUB_N = 8, BOATS_N = EACH * FLEET.length;
 
 /** Which way it lies: the hoop a little aslant to whoever comes to it by the usual way, and angle 0 toward them. */
 function lie(c: WildCtx, q: THREE.Quaternion) {
@@ -52,7 +46,7 @@ export class Nova implements Wonder {
       () => { this.shields = new Lot(this.skin, shield(), SHADES.length, this.scene); SHADES.forEach((s, i) => { if (!s.moon) this.shields.put(i, s.at, q0.setFromUnitVectors(UP, a.copy(s.at).normalize().negate()), s.r); }); this.house = new Lot(this.skin, lamphouse(), 1, this.scene); this.placeLamp(at(LAMP_AT, LAMP, 0, a), 1); },
       () => { this.pods = new Lot(this.skin, pod(), 7, this.scene); this.bus = new Lot(this.skin, bus(), 1, this.scene); this.sail = new Lot(this.skin, sail(), 1, this.scene); },
       ...FLEET.map((_, i) => () => { this.fleet.push(new Lot(this.skin, fleetHull(i, hi), EACH, this.scene)); }),
-      () => { this.ferries = new Lot(this.skin, fleetHull(3, hi), 2, this.scene); lookQuat(V(1, 0.02, 0.35).normalize(), UP, this.ferryQ); },
+      () => { this.ferries = new Lot(this.skin, ferry(), 2, this.scene); lookQuat(V(1, 0.02, 0.35).normalize(), UP, this.ferryQ); },
       () => { this.rocks = new Rocks(w, this.star.cells.tex, 8, this.scene); this.rubble = new Rocks(w, this.star.cells.tex, 20, this.scene, 7); this.moons(true); },
       () => { this.glints = new Glints(w, this.fx); this.embers = new Embers(w, this.fx); this.plume = new Plume(w, this.fx); this.burst = new Burst(w, this.quat); },
       () => { this.tasks = { boats: new Loose(this), tow: new Tow(this), herd: new Herd(this), bus: new Bus(this), keep: new Keep(this) }; this.escape = new Escape(this); this.after = new After(this); this.restore(); },
@@ -137,11 +131,11 @@ export class Nova implements Wonder {
       const kind = TOWNS[t.i]!.kind, lot = this.decks[kind]!, k = n[kind]!++; lot.put(k, t.p, t.q); lot.look(k, t.burn, 1, 0.13 + t.i * 0.19, t.hurt); if (t.how !== 'legs' && this.stage !== 'after') this.stilts.look(t.i, 0, 0.1, 0.2, 0.5);
       if (t.burn > 0.03) for (let i = 0; i < 8; i++) { const w = ((i + 0.5) / 8) * TAU; a.set(Math.cos(w) * (DECK - 6), -128, Math.sin(w) * (DECK - 6)).applyQuaternion(t.q).add(t.p); g.glare(a, 90, GOLD, 1.7 * t.burn); b.set(0, -1, 0).applyQuaternion(t.q).multiplyScalar(420 * t.burn).add(a); g.line(b, a, 17, WARM, 1.5 * t.burn, 1); }
     }
-    if (this.stage === 'calls' || this.stage === 'brink') { this.ferries.put(0, this.ferry, this.ferryQ, 9); b.copy(this.ferry).add(a.set(1300, 900, -1500)); this.ferries.put(1, b, this.ferryQ, 7); }
+    if (this.stage === 'calls' || this.stage === 'brink') { this.ferries.put(0, this.ferry, this.ferryQ); b.copy(this.ferry).add(a.set(1300, 900, -1500)); this.ferries.put(1, b, this.ferryQ, 0.8); }
   }
   /** Lamps along the hoop, and under everything that floats: how far off things are, at a glance. */
   private lights() { const g = this.glints, t = this.clock; for (let i = 0; i < 24; i++) { const w = (i / 24) * TAU, on = (t * 0.7 + i / 6) % 1; at(w, HOOP + 40, 170, a); g.glare(a, 60, WARM, 0.35 + 1.3 * Math.max(0, 1 - on * 5)); } if (this.lampLit > 0) { a.set(0, 82, 0).applyQuaternion(this.lampQ).add(this.lampP); g.glare(a, 90, GOLD, 1.8 * this.lampLit); const w = t * 0.6; d.set(Math.cos(w), 0.05, Math.sin(w)).applyQuaternion(this.lampQ); b.copy(a).addScaledVector(d, 2400); g.line(b, a, 24, GOLD, 0.35 * this.lampLit, 1); b.copy(a).addScaledVector(d, -2400); g.line(b, a, 24, GOLD, 0.35 * this.lampLit, 1); }
-    a.copy(this.ferry).add(b.set(0, 190, 0)); g.glare(a, 120, [0.4, 1, 0.55], (t % 1.4) < 0.5 ? 2 : 0.3); }
+    a.copy(this.ferry).add(b.set(0, 130, 0)); g.glare(a, 90, [0.4, 1, 0.55], (t % 1.4) < 0.5 ? 2 : 0.3); }
 
   // ------------------------------------------------------------------ flares
   throwFlare(dir: V3, big = 1) { if (this.flare) return false; this.flare = { dir: dir.clone().normalize(), t: 0, hit: false, big }; this.ticked = 0; this.shout(DOT, BOATS.flare, 'flare'); return true; }
@@ -185,8 +179,10 @@ export class Nova implements Wonder {
   gap(p: V3) {
     if (!this.ready) return Infinity; const l = this.local(p, this.g), r = l.length(); if (this.stage === 'run') return this.escape.gap(l); if (this.stage === 'after') return this.after.gap(l); let g = r - R * 1.045; if (r > 60e3) return g;
     const flat = Math.hypot(l.x, l.z); g = Math.min(g, Math.hypot(Math.max(Math.abs(flat - HOOP) - 34, 0), Math.max(Math.abs(l.y) - 150, 0))); for (const t of this.isles) g = Math.min(g, this.deck(t, l)); for (const s of SHADES) { const e = this.g2.copy(l).sub(s.at), el = e.length(); if (s.moon) g = Math.min(g, el - s.r * 1.13); else if (el - s.r < g) { const h = -e.dot(s.at) / s.at.length(), w = Math.sqrt(Math.max(el * el - h * h, 0)); g = Math.min(g, Math.hypot(Math.max(w - s.r, 0), Math.max(Math.abs(h + s.r * 0.07) - s.r * 0.09, 0))); } }
-    g = Math.min(g, this.g2.copy(l).sub(this.lampP).length() - 105, this.g2.copy(l).sub(this.ferry).length() - 150); return g;
+    g = Math.min(g, this.g2.copy(l).sub(this.lampP).length() - 105, this.hullGap(l)); return g;
   }
+  /** Metres from the ferry. */
+  hullGap(l: V3) { const e = this.g2.copy(l).sub(this.ferry), el = e.length(); if (el > 900) return el - 300; e.applyQuaternion(this.gq.copy(this.ferryQ).invert()); return Math.hypot(Math.max(Math.abs(e.x) - 44, 0), Math.max(Math.abs(e.y - 20) - 64, 0), Math.max(Math.abs(e.z) - 276, 0)); }
   /** Metres from a town. */
   deck(t: Isle, l: V3) { const e = this.g2.copy(l).sub(t.p), el = e.length(); if (el > 900) return el - 420; e.applyQuaternion(this.gq.copy(t.q).invert()); return Math.hypot(Math.max(Math.hypot(e.x, e.z) - DECK - 14, 0), Math.max(Math.abs(e.y) - 60, 0)); }
   knock(speed: number) { this.c.shake(Math.min(0.7, speed / 800)); this.noise.thud(clamp(speed / 700, 0.2, 1)); if (this.stage === 'run') this.escape.bumped(speed); return true; }

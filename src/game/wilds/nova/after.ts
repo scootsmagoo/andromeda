@@ -4,7 +4,8 @@ import { SEGS } from '../../../render/wilds/nova-town';
 import { lookQuat } from '../../flight';
 import { HOOP, JOBS, LEGS, at, type Job } from './plan';
 import { CSS, HOME } from './words';
-import { BLUE, BOATS_N, GOLD, V, type Nova, type Sight, type V3 } from './index';
+import { BLUE, BOATS_N, GOLD, V, type Sight, type V3 } from './bits';
+import type { Nova } from './index';
 
 const a = V(), b = V(), d = V(), UP = V(0, 1, 0), q0 = new THREE.Quaternion(), BEAT = 1.15, FIRST = -1.15;
 const SPOT: Record<Job, number> = { boats: 0, tow: 1, herd: 2, bus: 3, keep: 4 };
@@ -30,7 +31,7 @@ export class After {
     for (let i = 0; i < BOATS_N; i++) { const s = i % 2 ? 1 : -1, w = -0.9 + (((T * 0.006 * s + i * 0.137) % 1) + 1) % 1 * 1.9, r = HOOP + 1500 + ((i * 7) % 6) * 330, y = ((i * 5) % 7 - 3) * 190; at(w, r, y + 40 * Math.sin(T * 0.4 + i), a); at(w + 0.01 * s, r, y, b).sub(a).normalize(); n.placeBoat(i, a, b.clone(), UP, 0.8); }
     // Number 9 has a longer way round these days.
     { const u = (T * 0.012) % 2, w = -0.84 + 1.76 * (u > 1 ? 2 - u : u), s = u > 1 ? -1 : 1; at(w, HOOP + LEGS + 560, 120, a); at(w + 0.02 * s, HOOP + LEGS + 560, 120, b).sub(a).normalize(); n.bus.put(0, a, lookQuat(b, d.copy(a).normalize(), q0), 1.4); n.bus.look(0, 1, 1, 0.3, 0); G.glare(d.copy(a).addScaledVector(b, -50), 44, BLUE, 1.6); }
-    n.ferries.put(0, n.ferry, n.ferryQ, 9); n.ferries.put(1, b.copy(n.ferry).add(a.set(1300, 900, -1500)), n.ferryQ, 7); G.glare(b.copy(n.ferry).add(a.set(0, 190, 0)), 120, [0.4, 1, 0.55], T % 1.4 < 0.5 ? 2 : 0.3);
+    n.ferries.put(0, n.ferry, n.ferryQ); n.ferries.put(1, b.copy(n.ferry).add(a.set(1300, 900, -1500)), n.ferryQ, 0.8); G.glare(b.copy(n.ferry).add(a.set(0, 130, 0)), 90, [0.4, 1, 0.55], T % 1.4 < 0.5 ? 2 : 0.3);
   }
   /** Who there is to call up from here. */
   private who(): 'ferry' | 'pells' | Job | null { const n = this.n, me = n.me; if (me.distanceTo(n.lampP) < 2600) return 'pells'; if (me.distanceTo(n.ferry) < 2600) return 'ferry'; for (const j of JOBS) if (me.distanceTo(n.isles[SPOT[j]]!.p) < 1700) return j; return null; }
@@ -43,6 +44,6 @@ export class After {
   }
   goal() { return this.n.c.has('visited') || this.n.far > 70e3 ? null : { title: 'A new light', step: 'Call in on the lamp house' }; }
   sights(l: Sight[]) { const n = this.n, c = n.c; if (n.far > 70e3) return; l.push({ key: 'wild:nova-lamp', pos: n.world(n.lampP, this.marks[0]), label: 'The lamp house', css: '#ffe0a8', edge: !c.has('visited') }, { key: 'wild:nova-harbour', pos: n.world(n.ferry, this.marks[1]), label: 'Harbour', sub: 'Fly the escape again', css: '#8fffb0' }); for (const j of JOBS) { const t = n.isles[SPOT[j]]!; if (t.p.distanceTo(n.me) < 9000) l.push({ key: `wild:nova-home-${j}`, pos: n.world(t.p, this.marks[2 + SPOT[j]]), label: HOME.town[j][0], css: '#ffd08a' }); } }
-  gap(l: V3) { const n = this.n, r = l.length(); let g = r - 420; if (r > 50e3) return g; const w = (Math.atan2(l.z, l.x) - FIRST + TAU * 2) % TAU; if (w < (this.built / SEGS) * TAU) g = Math.min(g, Math.hypot(Math.max(Math.abs(Math.hypot(l.x, l.z) - HOOP) - 34, 0), Math.max(Math.abs(l.y) - 150, 0))); for (const t of n.isles) g = Math.min(g, n.deck(t, l)); return Math.min(g, a.copy(l).sub(n.lampP).length() - 105, a.copy(l).sub(n.ferry).length() - 150); }
+  gap(l: V3) { const n = this.n, r = l.length(); let g = r - 420; if (r > 50e3) return g; const w = (Math.atan2(l.z, l.x) - FIRST + TAU * 2) % TAU; if (w < (this.built / SEGS) * TAU) g = Math.min(g, Math.hypot(Math.max(Math.abs(Math.hypot(l.x, l.z) - HOOP) - 34, 0), Math.max(Math.abs(l.y) - 150, 0))); for (const t of n.isles) g = Math.min(g, n.deck(t, l)); return Math.min(g, a.copy(l).sub(n.lampP).length() - 105, n.hullGap(l)); }
   limit(p: V3) { const r = p.distanceTo(this.n.c.at); return clamp(260 + 0.16 * Math.abs(r - HOOP - 900) + 500 * smoothstep(3e3, 9e3, r), 380, 1500); }
 }

@@ -6,7 +6,8 @@ import type { Foe } from '../../combat';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
 import { HOOP, LAMP, LAMP_AT, LEGS, R, WORTH, adrift, arches, at, type Arch, type Job } from './plan';
 import { BOATS, BUS, CLUB, CRUMB, CSS, DOT, HERD, LARK, PELLS, TOW } from './words';
-import { BLUE, CLUB_N, GOLD, V, WARM, type Isle, type Nova, type Sight, type V3 } from './index';
+import { BLUE, CLUB_N, GOLD, V, WARM, type Isle, type Sight, type V3 } from './bits';
+import type { Nova } from './index';
 
 const a = V(), b = V(), d = V(), e = V(), UP = V(0, 1, 0), q0 = new THREE.Quaternion();
 /** One call for help. Points are in the star's own axes. */
@@ -31,13 +32,13 @@ export class Loose implements Task {
     // The way the ship has come, for them to follow.
     if (!this.way.length || this.way[0]!.distanceTo(me) > 24) { this.way.unshift(me.clone()); if (this.way.length > 60) this.way.pop(); }
     let nearest = Infinity; this.pods.forEach((p, i) => {
-      if (p.how === 'done') return; p.t += dt; if (p.how === 'loose') { p.p.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.exp(-dt * 0.05)); p.q.multiply(q0.setFromAxisAngle(p.spin, dt * 0.5)); if (p.p.distanceTo(me) < nearest) { nearest = p.p.distanceTo(me); this.at.copy(p.p); }
-        if (open && c.flying && p.p.distanceTo(me) < 200 + c.me.radius && p.t > 2) { p.how = 'tied'; p.mine = true; this.tail.push(p); n.noise.tied(this.caught++); c.shake(0.12); n.shout(DOT.replace('Dot Marrable, harbour', 'Lifeboat 3'), BOATS.first, 'line'); }
+      if (p.how === 'done') return; p.t += dt; if (p.how === 'loose') { p.p.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.exp(-dt * 0.05)); p.q.multiply(q0.setFromAxisAngle(p.spin, dt * 0.5)); const g = p.p.distanceTo(me); /* They throw the line as far as they can, and pull. */ if (open && g < 900 && p.t > 3) p.p.addScaledVector(a.copy(me).sub(p.p).divideScalar(g), Math.min(g, 170 * dt)); if (g < nearest) { nearest = p.p.distanceTo(me); this.at.copy(p.p); }
+        if (open && c.flying && p.p.distanceTo(me) < 260 + c.me.radius && p.t > 2) { p.how = 'tied'; p.mine = true; this.tail.push(p); n.noise.tied(this.caught++); c.shake(0.12); n.shout(DOT.replace('Dot Marrable, harbour', 'Lifeboat 3'), BOATS.first, 'line'); }
       } else if (p.how === 'tied') { const k = this.tail.indexOf(p), want = 4 + (k + 1) * 3.2, i0 = Math.min(Math.floor(want), this.way.length - 1), q = this.way[i0]!, r = this.way[Math.min(i0 + 1, this.way.length - 1)]!; b.copy(q).lerp(r, want - Math.floor(want)); d.copy(p.p); p.p.lerp(b, damp(5, dt)); d.subVectors(p.p, d); if (d.lengthSq() > 0.05) { lookQuat(d.normalize(), UP, q0); p.q.slerp(q0, damp(3, dt)); } }
       else { const to = a.copy(n.ferry).sub(p.p), far = to.length(); if (far < 120) { p.how = 'done'; n.pods.hide(i); if (p.mine) { n.noise.tied(5 + this.took); c.audio.scoop(); } this.took++; return; } p.p.addScaledVector(to.divideScalar(far), Math.min(1, dt * (p.mine ? 620 : 900) / far) * far); lookQuat(to, UP, q0); p.q.slerp(q0, damp(4, dt)); n.glints.glare(b.copy(p.p).addScaledVector(to, -14), 40, BLUE, 1.2); }
       n.pods.put(i, p.p, p.q, 1.5); n.pods.look(i, p.how === 'loose' ? 0 : 1, 1, i * 0.13, p.how === 'loose' ? 0.4 : 0.2); const blink = (n.clock * 1.1 + i * 0.3) % 1 < 0.14 ? 1 : 0; n.glints.glare(a.set(0, 17, 0).applyQuaternion(p.q).add(p.p), 60, p.how === 'loose' ? [1, 0.3, 0.15] : [0.5, 1, 0.6], 0.5 + 4 * blink); if (p.how === 'loose' && p.p.distanceTo(me) < 2600) n.glints.ring(p.p, d.copy(n.eye).sub(p.p).normalize(), 200, 2.4, GOLD, 0.9, 26, n.clock * 0.5, 3);
     });
-    if (this.tail.length) { let p0 = a.copy(me); for (const p of this.tail) { const z = V().copy(p0); n.glints.line(z, p.p, 0.8, GOLD, 1.4); p0 = p.p; } }
+    if (this.tail.length) { let p0 = a.copy(me).addScaledVector(d.copy(n.vel).normalize(), -c.me.radius * 0.8); for (const p of this.tail) { const z = V().copy(p0); n.glints.line(z, p.p, 0.8, GOLD, 1.4); p0 = p.p; } }
     if (!dt) return;
     // In at the ferry's door, one after another.
     if (this.tail.length && me.distanceTo(n.ferry) < 1300 && (this.out -= dt) < 0) { this.out = 0.4; const p = this.tail.shift()!; p.how = 'in'; }
@@ -47,6 +48,7 @@ export class Loose implements Task {
     if (this.t > 120 && left.length) { this.t -= 16; const p = left.sort((x, y) => y.p.distanceTo(me) - x.p.distanceTo(me))[0]!; p.how = 'in'; p.mine = false; n.shout(DOT, BOATS.others, 'others'); }
     if (this.pods.every((p) => p.how === 'done')) { this.busy = false; const mine = this.pods.filter((p) => p.mine).length; n.finish('boats', mine); c.say(`${mine} of 7 lifeboats brought in by you`, mine < 7 ? 'The ferry fetched the rest' : 'All of them'); n.wait(2, () => n.shout(DOT, BOATS.done)); }
   }
+  limit() { const n = this.n, g = this.at.distanceTo(n.me); return g < 2600 && this.pods.some((p) => p.how === 'loose') ? 340 + Math.max(0, g - 500) * 0.25 : 1e9; }
   goal() { const n = this.tail.length, left = this.pods.filter((p) => p.how === 'loose').length; return !this.busy ? null : { title: 'Lifeboats adrift', step: left ? `Fly close to a lifeboat to take it in tow${n ? `. ${n} on your line` : ''}` : 'Bring them to the ferry' }; }
   sights(l: Sight[]) { if (!this.busy) return; let far = Infinity, k = -1; this.pods.forEach((p, i) => { if (p.how === 'loose') { const g = p.p.distanceTo(this.n.me); if (g < far) { far = g; k = i; } } }); this.pods.forEach((p, i) => { if (p.how === 'loose') l.push({ key: `wild:nova-pod${i}`, pos: this.n.world(p.p, this.marks[i]), label: i === k ? 'Lifeboat' : '', css: '#ffab6b', edge: i === k }); }); if (this.tail.length) l.push({ key: 'wild:nova-ferry', pos: this.n.world(this.n.ferry, this.mark), label: 'Ferry', sub: 'Fly past its door', css: '#8fffb0', edge: k < 0 || this.tail.length > 3 }); }
   again() { for (const p of this.tail.splice(0)) { p.how = 'loose'; p.t = 0; } }

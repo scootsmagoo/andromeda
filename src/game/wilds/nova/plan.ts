@@ -86,3 +86,5 @@ export const verdict = (n: number, of = Object.values(WORTH).reduce((a, b) => a 
 export const age = (done: number) => clamp(done / 5, 0, 1);
 /** Seconds from one beat of it to the next. */
 export const beat = (a: number) => 3.4 - 2.55 * a ** 0.8;
+/** Metres a second that the small bang puts on something of some size, so far away: less the further, and very little for what is as big as a station. */
+export const blown = (far: number, radius: number, reach: number) => 950 * clamp(1.15 - far / reach, 0, 1) * Math.min(1, 30 / Math.max(radius, 1));

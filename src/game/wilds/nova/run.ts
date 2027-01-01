@@ -3,7 +3,8 @@ import { clamp, damp, lerp, smoothstep } from '../../../core/math';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
 import { RUN, WORTH, chase, course, verdict, winding, type Lump, type Rib } from './plan';
 import { AFTER, DOT, RUN as SAY } from './words';
-import { BOATS_N, GOLD, V, WARM, type Nova, type Sight, type V3 } from './index';
+import { BOATS_N, GOLD, V, WARM, type Sight, type V3 } from './bits';
+import type { Nova } from './index';
 
 const a = V(), b = V(), d = V(), e = V(), X = V(1, 0, 0), UP = V(0, 1, 0), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 /** The film of it going: when it starts to fall in, when it is gone, when it is back, and when they have the ship again. */
@@ -82,7 +83,7 @@ export class Escape {
   private company(dt: number) {
     const n = this.n, s = this.film === 'fall' ? RUN.from + (n.me.x - RUN.from) : n.me.x, go = this.film === 'fall' ? 0 : damp(0.55, dt), slot = (i: number, out: V3) => { const m = this.mates[i]!; m.o.lerp(m.to, go); const x = s + m.o.x + (this.film === 'fall' ? 0 : 160 * Math.sin(this.clock * 0.5 + m.seed)); this.way(x, out); out.y += m.o.y + 26 * Math.sin(this.clock * 0.9 + m.seed * 2); out.z += m.o.z + 34 * Math.sin(this.clock * 0.7 + m.seed * 3); return out; }, fast = this.film !== 'fall' || this.t > BANG;
     if (this.film === 'pass' && this.t > WHITE) return; n.isles.forEach((t, i) => { slot(i, t.p); t.burn += ((fast ? 1.6 : 0.3) - t.burn) * damp(2, dt); this.dirAt(t.p.x, d).addScaledVector(UP, 0.06 * Math.sin(this.clock + i)); q0.setFromUnitVectors(a.copy(UP).applyQuaternion(t.q), d.normalize()).multiply(t.q); t.q.slerp(q0, damp(1.5, dt)); });
-    const G = n.glints, hull = (i: number, set: (p: V3, q: THREE.Quaternion) => void) => { slot(i, a); this.dirAt(a.x, d); lookQuat(d, UP, q1); set(a, q1); }; for (let i = 0; i < 2; i++) hull(5 + i, (p, q) => { n.ferries.put(i, p, q, i ? 7 : 9); G.glare(b.copy(p).addScaledVector(X, -210), 170, [0.5, 0.75, 1], 2); }); hull(7, (p, q) => { n.bus.put(0, p, q, 1.6); n.bus.look(0, 1, 1, 0.3, 0); for (const k of [-1, 1]) G.glare(b.copy(p).add(d.set(-52, -6, k * 17)), 44, [0.5, 0.75, 1], 2.2); });
+    const G = n.glints, hull = (i: number, set: (p: V3, q: THREE.Quaternion) => void) => { slot(i, a); this.dirAt(a.x, d); lookQuat(d, UP, q1); set(a, q1); }; for (let i = 0; i < 2; i++) hull(5 + i, (p, q) => { n.ferries.put(i, p, q, i ? 0.8 : 1); n.ferries.look(i, 1, 1, 0.2, 0); G.glare(b.copy(p).addScaledVector(X, i ? -235 : -294), 150, [0.5, 0.75, 1], 2); }); hull(7, (p, q) => { n.bus.put(0, p, q, 1.6); n.bus.look(0, 1, 1, 0.3, 0); for (const k of [-1, 1]) G.glare(b.copy(p).add(d.set(-52, -6, k * 17)), 44, [0.5, 0.75, 1], 2.2); });
     slot(8, a); n.placeLamp(a, 1); n.lampQ.setFromUnitVectors(UP, X); n.house.put(0, n.lampP, n.lampQ); G.line(b.copy(a).addScaledVector(X, 130), d.copy(a).addScaledVector(X, 560).addScaledVector(UP, -220), 2, GOLD, 1); G.glare(b.copy(a).addScaledVector(X, 82), 110, GOLD, 2.2);
     for (let i = 0; i < BOATS_N; i++) { slot(9 + i, a); this.dirAt(a.x, d); n.placeBoat(i, a, e.copy(d).clone(), UP, fast ? 1.5 : 0.3); if (fast) { b.copy(a).addScaledVector(d, -260); G.line(b, a, 7, [0.5, 0.8, 1], 1.2, 1); } }
   }

@@ -31,7 +31,7 @@ void side(float t0, float t1, float jit, inout vec3 L, inout float T, vec2 o2, v
   vec2 lo = hit(o2, d2, a2, RR - ${f(CLOUD[0])}), hi = hit(o2, d2, a2, RR - ${f(CLOUD[1])}); float c0 = max(t0, lo.x), c1 = min(t1, lo.y);
   if (lo.y > lo.x && c1 > c0) {
     if (hi.y > hi.x) { if (t0 < hi.x) c1 = min(c1, hi.x); else c0 = max(c0, hi.y); }
-    if (c0 < hi.x && c1 > hi.x) c1 = hi.x;
+    if (hi.y > hi.x && c0 < hi.x && c1 > hi.x) c1 = hi.x;
     if (c1 > c0 + 1.0) {
       float len = min(c1 - c0, 60000.0), sum = 0.0, wsum = 0.0; int n = c0 > 45000.0 ? max(uSteps / 2, 6) : uSteps;
       for (int i = 0; i < n + uNil; i++) {

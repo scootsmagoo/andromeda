@@ -39,7 +39,7 @@ export class Things {
   private spots: number[][] = []; private rows: [number, number][] = []; private homes: Lots; private where = '';
   private craft: { th: number; side: number; v: number; face: number }[] = [];
   constructor(world: World, private S: Skins) {
-    const lean = { least: 0.35, low: 0.6, medium: 1, high: 1.25 }[world.tier], g = new Rng(0x7093), M = { least: 44, low: 60, medium: 84, high: 104 }[world.tier];
+    const lean = { least: 0.35, low: 0.6, medium: 1, high: 1.25 }[world.tier], g = new Rng(0x7093), M = { least: 36, low: 50, medium: 64, high: 88 }[world.tier];
     // Houses, in rows, thinning out toward the edge of town. The first town keeps clear of its green.
     const mat = S.make({ many: true, bend: 'if (aSway.x > 0.5) { float w = uTurn.z * 0.9 + vSeed * 20.0, cw = cos(w), sw = sin(w); p.xy = mat2(cw, sw, -sw, cw) * p.xy; p += vec3(0.0, 23.0, 6.2); n.xy = mat2(cw, sw, -sw, cw) * n.xy; }' }), spots: number[][] = [], mills: number[][] = [];
     TOWNS.forEach((t, ti) => { const from = spots.length, n = Math.round(330 * lean * Math.min(1.25, t.r / 800)); for (let i = 0; i < n; i++) { const q = Math.pow(g.next(), 0.72) * t.r, w = g.next() * TAU, x = Math.round((Math.cos(w) * q) / 32) * 32 + g.range(-3, 3), z = Math.round((Math.sin(w) * q) / 32) * 32 + g.range(-3, 3); if (!ti && Math.hypot(x, z) < 150) continue; spots.push([t.th + x / R, t.y + z, (g.int(0, 3) * Math.PI) / 2 + g.range(-0.15, 0.15), g.range(1.05, 1.9) * (g.chance(0.06) ? 1.8 : 1), g.next()]); } this.rows.push([from, spots.length]); for (let i = 0; i < 2; i++) { const w = g.next() * TAU, q = t.r * g.range(1.1, 1.5); mills.push([t.th + (Math.cos(w) * q) / R, t.y + Math.sin(w) * q, g.next() * TAU, g.range(1.6, 2.3), g.next()]); } });

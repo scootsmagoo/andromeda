@@ -4,7 +4,7 @@ import type { Manner } from './towns/policing';
 import type { Walker } from './walker';
 
 /** What a town takes seriously, least first. */
-export type Crime = 'fare' | 'trespass' | 'reckless' | 'weapon' | 'theft' | 'vehicle' | 'assault' | 'wreckage' | 'murder' | 'officer';
+export type Crime = /** Of a ruler who minds: only on Venar Prime, and only officers do. */ 'insult' | 'fare' | 'trespass' | 'reckless' | 'weapon' | 'theft' | 'vehicle' | 'assault' | 'wreckage' | 'murder' | 'officer';
 export interface Report { crime: Crime; /** Planet axes. */ at: Vector3; time: number; /** How many of them, or how much of it. */ n: number }
 /**
  * `calm`: nobody minds. `looking`: they have been told, and are on the way to where it happened. `chase`: somebody is looking
@@ -24,11 +24,11 @@ export interface Unit { x: number; y: number; z: number; fx: number; fy: number;
 interface Pending extends Report { by: Witness[] }
 
 /** How much one of each is worth, before a town's own opinion, and what it costs in credits. */
-export const WEIGHT: Record<Crime, number> = { fare: 0.3, trespass: 0.5, reckless: 0.45, weapon: 0.8, theft: 0.8, vehicle: 0.9, assault: 1, wreckage: 1.6, murder: 2.4, officer: 1.2 };
-export const FINE: Record<Crime, number> = { fare: 20, trespass: 40, reckless: 45, weapon: 90, theft: 70, vehicle: 110, assault: 120, wreckage: 240, murder: 480, officer: 260 };
-export const CHARGE: Record<Crime, string> = { fare: 'travelling without paying', trespass: 'trespass', reckless: 'dangerous behaviour', weapon: 'carrying a drawn weapon', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
+export const WEIGHT: Record<Crime, number> = { insult: 0.75, fare: 0.3, trespass: 0.5, reckless: 0.45, weapon: 0.8, theft: 0.8, vehicle: 0.9, assault: 1, wreckage: 1.6, murder: 2.4, officer: 1.2 };
+export const FINE: Record<Crime, number> = { insult: 55, fare: 20, trespass: 40, reckless: 45, weapon: 90, theft: 70, vehicle: 110, assault: 120, wreckage: 240, murder: 480, officer: 260 };
+export const CHARGE: Record<Crime, string> = { insult: 'disrespect to the Paramount', fare: 'travelling without paying', trespass: 'trespass', reckless: 'dangerous behaviour', weapon: 'carrying a drawn weapon', theft: 'theft', vehicle: 'taking somebody’s car', assault: 'assault', wreckage: 'destruction', murder: 'killing', officer: 'attacking officers' };
 /** However often somebody does it, nobody sends for more than this on account of it alone. Lamp posts are not worth a gunship. */
-export const MOST: Record<Crime, number> = { fare: 1, trespass: 1, reckless: 2, weapon: 2, theft: 2, vehicle: 3, assault: 3, wreckage: 4, murder: 5, officer: 5 };
+export const MOST: Record<Crime, number> = { insult: 2, fare: 1, trespass: 1, reckless: 2, weapon: 2, theft: 2, vehicle: 3, assault: 3, wreckage: 4, murder: 5, officer: 5 };
 /** Said when a level is reached: what they are going to do about it, and what can be done about that. */
 export const LEVELS: readonly (readonly [string, string])[] = [['', ''], ['Officers want a word with you', 'Stand still and pay the fine, or get out of sight.'], ['Officers are coming to arrest you', 'They use stunners. Give yourself up, or run and hide.'], ['Officers are now allowed to shoot', 'Get behind something, or get away in a car.'], ['They are sending everything they have', 'Officers with shields and a gunship. Get out of the area.'], ['Every officer in town is after you', 'They will not stop shooting. Lose them, or leave.']];
 /** "theft, assault and dangerous behaviour". */

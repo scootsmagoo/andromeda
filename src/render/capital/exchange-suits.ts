@@ -5,7 +5,7 @@ import { patchLit, type LitUniforms } from '../lit';
 import { LOG } from './exchange-tape';
 
 /** People in suits by the thousand: one drawing, and the card does the walking. They go along a line from end to end and begin again; who is out depends on the hour. */
-export interface Lane { /** Where it starts and which way it goes, in the parent's axes. */ at: readonly [number, number, number]; along: readonly [number, number, number]; length: number }
+export interface Lane { /** Where it starts and which way it goes, in the parent's axes. */ at: readonly [number, number, number]; along: readonly [number, number, number]; length: number; /** Who is on it. */ seed?: number }
 export interface Stander { at: readonly [number, number, number]; /** Facing, radians: 0 is +z. */ a: number; /** How much lamplight is on them. */ lit?: number }
 const SUIT: readonly Rgb[] = [[0.03, 0.033, 0.045], [0.06, 0.062, 0.07], [0.035, 0.05, 0.09], [0.1, 0.1, 0.1], [0.05, 0.065, 0.05], [0.13, 0.09, 0.06], [0.1, 0.03, 0.035], [0.2, 0.17, 0.12]], SKIN: readonly Rgb[] = [[0.5, 0.3, 0.2], [0.33, 0.18, 0.1], [0.16, 0.08, 0.045], [0.62, 0.42, 0.3], [0.24, 0.12, 0.07]], TIE: readonly Rgb[] = [[0.5, 0.06, 0.05], [0.6, 0.4, 0.1], [0.1, 0.3, 0.45], [0.1, 0.35, 0.2], [0.6, 0.6, 0.58]];
 /** About a hundred and thirty triangles: two legs, a coat, arms, a head with hair, and a case. Facing +z, feet at 0. aT: limb (0 body 1 2 legs 3 4 arms), colour (0 suit 1 skin 2 shirt and tie 3 dark 4 case). */
@@ -40,11 +40,11 @@ export class Suits {
       fragPars: 'varying vec3 vCol; varying float vIn;', color: 'diffuseColor.rgb = vCol;', emissive: 'totalEmissiveRadiance += vCol * vec3(1.0, 0.84, 0.62) * vIn;' });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
   }
-  /** Puts them on their lines, by length. */
-  walk(lanes: readonly Lane[], n: number, seed: number) {
-    const all = lanes.reduce((s, l) => s + l.length, 0); if (!all) { this.geo.instanceCount = 0; return; } const r = new Rng(seed); let i = 0; n = Math.min(n, this.max);
-    for (const l of lanes) { const m = Math.round((l.length / all) * n); for (let j = 0; j < m && i < n; j++, i++) { const back = r.chance(0.42), a = l.at, d = l.along, L = l.length, s = back ? -1 : 1; this.A.setXYZW(i, a[0] + (back ? d[0] * L : 0), a[1] + (back ? d[1] * L : 0), a[2] + (back ? d[2] * L : 0), L); this.B.setXYZW(i, d[0] * s, d[1] * s, d[2] * s, r.range(1.15, 1.9)); this.C.setXYZW(i, r.range(0, L), r.next(), r.range(-0.95, 0.95), 0); } }
-    for (const a of [this.A, this.B, this.C]) a.needsUpdate = true; this.geo.instanceCount = i;
+  /** Puts them on their lines, so many to a metre. A line always has the same people on it, whoever is looking and from where. */
+  walk(lanes: readonly Lane[], thick: number) {
+    let i = 0; const S = this.geo.getAttribute('iS') as THREE.InstancedBufferAttribute, K = this.geo.getAttribute('iK') as THREE.InstancedBufferAttribute, E = this.geo.getAttribute('iE') as THREE.InstancedBufferAttribute;
+    for (const l of lanes) { const r = new Rng(l.seed ?? 1), m = Math.round(l.length * thick); for (let j = 0; j < m && i < this.max; j++, i++) { const back = r.chance(0.42), a = l.at, d = l.along, L = l.length, s = back ? -1 : 1; this.A.setXYZW(i, a[0] + (back ? d[0] * L : 0), a[1] + (back ? d[1] * L : 0), a[2] + (back ? d[2] * L : 0), L); this.B.setXYZW(i, d[0] * s, d[1] * s, d[2] * s, r.range(1.15, 1.9)); this.C.setXYZW(i, r.range(0, L), r.next(), r.range(-0.95, 0.95), 0); const c = r.pick(SUIT), v = r.range(0.7, 1.25); S.setXYZ(i, c[0] * v, c[1] * v, c[2] * v); K.setXYZ(i, ...r.pick(SKIN)); E.setXYZ(i, ...r.pick(TIE)); } }
+    for (const a of [this.A, this.B, this.C, S, K, E]) a.needsUpdate = true; this.geo.instanceCount = i;
   }
   stand(list: readonly Stander[], seed: number) { const r = new Rng(seed); const n = Math.min(this.max, list.length); for (let i = 0; i < n; i++) { const q = list[i]!; this.A.setXYZW(i, ...q.at, 1); this.B.setXYZW(i, Math.sin(q.a), 0, Math.cos(q.a), 0); this.C.setXYZW(i, 0, r.next(), 0, q.lit ?? 0); } for (const a of [this.A, this.B, this.C]) a.needsUpdate = true; this.geo.instanceCount = n; }
   dispose() { this.geo.dispose(); this.base.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }
@@ -53,8 +53,8 @@ export class Suits {
 /** Slips of paper that go about the streets by themselves when everybody has gone home. In a box that goes along with whoever is looking. */
 export class Papers {
   readonly mesh: THREE.Mesh; readonly u = { uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uK: { value: 0 }, uDim: { value: 1 } }; private geo = new THREE.InstancedBufferGeometry(); private mat: THREE.ShaderMaterial;
-  constructor(n = 90) {
-    this.geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.1, 0, -0.14, 0.1, 0, -0.14, 0.1, 0, 0.14, -0.1, 0, 0.14], 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]); const r = new Rng(77), a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = r.next(); this.geo.setAttribute('iR', new THREE.InstancedBufferAttribute(a, 4)); this.geo.instanceCount = n;
+  constructor(n = 260) {
+    this.geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.15, 0, -0.21, 0.15, 0, -0.21, 0.15, 0, 0.21, -0.15, 0, 0.21], 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]); const r = new Rng(77), a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = r.next(); this.geo.setAttribute('iR', new THREE.InstancedBufferAttribute(a, 4)); this.geo.instanceCount = n;
     this.mat = new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.DoubleSide, vertexShader: `${LOG.v}attribute vec4 iR; uniform float uTime, uK; uniform vec3 uMe; varying float vL; void main() { float t = uTime * (0.7 + iR.w * 0.6), gust = 0.5 + 0.5 * sin(uTime * 0.21 + iR.z * 2.0); vec2 o = iR.xy * 70.0 + vec2(t * 2.3, t * 0.7 + 3.0 * sin(t * 0.3 + iR.z * 6.0)); o = mod(o - uMe.xz + 35.0, 70.0) - 35.0; float e = smoothstep(35.0, 28.0, max(abs(o.x), abs(o.y))) * step(iR.z, uK), h = 0.03 + gust * gust * iR.w * 1.3 * (0.6 + 0.4 * sin(t * 1.3)); float a = t * 2.6 + iR.z * 9.0, b = sin(t * 3.1) * gust * 1.4; vec3 p = position; p = vec3(p.x, p.y * cos(b) - p.z * sin(b), p.y * sin(b) + p.z * cos(b)); p = vec3(p.x * cos(a) + p.z * sin(a), p.y, -p.x * sin(a) + p.z * cos(a)); vL = 0.6 + 0.4 * cos(b); gl_Position = projectionMatrix * modelViewMatrix * vec4(p * e + vec3(uMe.x + o.x, uMe.y + h, uMe.z + o.y), 1.0);\n${LOG.v1}\n}`, fragmentShader: `${LOG.f}uniform float uDim; varying float vL; void main() {\n${LOG.f1}\n gl_FragColor = vec4(vec3(0.5, 0.46, 0.38) * vL * uDim, 1.0); }` });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false;
   }

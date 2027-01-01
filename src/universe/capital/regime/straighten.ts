@@ -9,7 +9,7 @@ import type { WarSave } from '../../war';
  * settlers, rows of houses, money, hatred, alliances, and worlds that are taken back. Plain data and steps of a minute, the same every time.
  */
 export type Stage = /** Ours on paper, nobody sent yet. */ 'taken' | /** Ships on their way. */ 'settling' | /** Full up, and in order. */ 'straight' | /** The settlers live among those who were there, and nobody has told him. */ 'shared';
-export interface World { seed: number; /** Address of the star. */ star: string; name: string; city: string; /** Whose it was. */ was: number; at: number; stage: Stage; /** Rows of houses up, 0 to ROWS. */ rows: number; /** Clock at which those who want it back come for it, or 0. */ press: number }
+export interface World { seed: number; /** Address of the star. */ star: string; name: string; city: string; /** Key of its largest town. */ key: string; /** Whose it was. */ was: number; at: number; stage: Stage; /** Rows of houses up, 0 to ROWS. */ rows: number; /** Clock at which those who want it back come for it, or 0. */ press: number }
 export interface Aim { seed: number; star: string; name: string; city: string; key: string; was: number; ly: number; /** What has been done about it beforehand. */ bribe: boolean; block: boolean; moon: boolean; /** Left to the Marshal: clock at which he reports, or 0. */ due: number }
 export interface Straight { worlds: World[]; aim: Aim | null; /** What the galaxy thinks of it, 0 to 100. */ hate: number; /** People moved out of the city, millions. */ moved: number; /** Credits waiting in the tin. */ tin: number; /** Worlds ever settled, lost again, and given back. */ made: number; lost: number; back: number; /** The clock this has been worked out to, and how many minutes that was. */ now: number; n: number }
 export const freshStraight = (now = 0): Straight => ({ worlds: [], aim: null, hate: 0, moved: 0, tin: 0, made: 0, lost: 0, back: 0, now, n: 0 });
@@ -23,7 +23,7 @@ const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Nu
 const STAGES: readonly Stage[] = ['taken', 'settling', 'straight', 'shared'], faction = (v: unknown) => typeof v === 'number' && !!FACTIONS[v] && v !== DOMINION;
 /** From a save of any age or in any state, mended where it lies. */
 export function mendStraight(x: Straight): Straight {
-  const seen = new Set<number>(); x.worlds = (Array.isArray(x.worlds) ? x.worlds : []).map(obj).filter((w) => typeof w.seed === 'number' && faction(w.was) && !!str(w.star) && !seen.has(w.seed as number) && !!seen.add(w.seed as number)).slice(0, MOST + 4).map((w) => ({ seed: w.seed as number, star: str(w.star), name: str(w.name) || 'A world', city: str(w.city) || 'The town', was: w.was as number, at: num(w.at, 0, 1e12), stage: STAGES.includes(w.stage as Stage) ? (w.stage as Stage) : 'taken', rows: Math.round(num(w.rows, 0, ROWS)), press: num(w.press, 0, 1e12) }));
+  const seen = new Set<number>(); x.worlds = (Array.isArray(x.worlds) ? x.worlds : []).map(obj).filter((w) => typeof w.seed === 'number' && faction(w.was) && !!str(w.star) && !seen.has(w.seed as number) && !!seen.add(w.seed as number)).slice(0, MOST + 4).map((w) => ({ seed: w.seed as number, star: str(w.star), name: str(w.name) || 'A world', city: str(w.city) || 'The town', key: str(w.key, 20), was: w.was as number, at: num(w.at, 0, 1e12), stage: STAGES.includes(w.stage as Stage) ? (w.stage as Stage) : 'taken', rows: Math.round(num(w.rows, 0, ROWS)), press: num(w.press, 0, 1e12) }));
   const a = obj(x.aim); x.aim = typeof a.seed === 'number' && faction(a.was) && str(a.star) ? { seed: a.seed, star: str(a.star), name: str(a.name) || 'A world', city: str(a.city) || 'The town', key: str(a.key, 20), was: a.was as number, ly: num(a.ly, 0, 1e6), bribe: a.bribe === true, block: a.block === true, moon: a.moon === true, due: num(a.due, 0, 1e12) } : null;
   x.hate = num(x.hate, 0, 100); x.moved = num(x.moved, 0, PEOPLE); x.tin = num(x.tin, 0, TIN); for (const k of ['made', 'lost', 'back', 'n'] as const) x[k] = Math.round(num(x[k], 0, 1e9)); x.now = num(x.now, 0, 1e12); return x;
 }
@@ -50,7 +50,7 @@ export const handOn = (w: WarSave, now: () => number, shove: Hand['shove']): Han
 
 /** A system has come to us, one way or another. */
 export function took(S: Straight, a: Aim, H: Hand): World {
-  const had = S.worlds.find((w) => w.seed === a.seed); if (H.holder(a.seed) !== DOMINION) H.give(a.seed, DOMINION); S.aim = null; if (had) return had; const w: World = { seed: a.seed, star: a.star, name: a.name, city: a.city, was: a.was, at: S.now, stage: 'taken', rows: 0, press: 0 };
+  const had = S.worlds.find((w) => w.seed === a.seed); if (H.holder(a.seed) !== DOMINION) H.give(a.seed, DOMINION); S.aim = null; if (had) return had; const w: World = { seed: a.seed, star: a.star, name: a.name, city: a.city, key: a.key, was: a.was, at: S.now, stage: 'taken', rows: 0, press: 0 };
   S.worlds.push(w); S.hate = Math.min(100, S.hate + (a.moon ? 14 : 6)); return w;
 }
 /** Ships leave Venar Prime. `quietly` sends them to live next door to people and not instead of them. */

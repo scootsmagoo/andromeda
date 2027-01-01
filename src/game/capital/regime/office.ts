@@ -1,7 +1,7 @@
 import { DEEDS, WARDS, WARD_IDS, type WardId } from '../../../universe/capital';
 import { JOBS, JOB_MERIT, NAMEABLE, STEPS, WORLD_MERIT, meritOf, WARD_CALLED, stepFor, wants, type Job, type Tally } from '../../../universe/capital/regime/ranks';
 import { freshRegime, mendRegime, type RegimeSave } from '../../../universe/capital/regime/save';
-import { advance, handOn, release, surplus, type Told } from '../../../universe/capital/regime/straighten';
+import { advance, handOn, release, surplus, took, type Told } from '../../../universe/capital/regime/straighten';
 import { DOMINION, FACTIONS } from '../../../universe/civ';
 import { atWar, shove, tellNews, warClock } from '../../../universe/war';
 import type { Ctx } from '../../field';
@@ -60,7 +60,8 @@ const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 export function mind(c: Ctx) {
   const s = regimeOf(c), R = reignOf(c), S = s.straight, now = c.deals.p.clock; if (!atWar()) return;
   if ((R.end === 'free') && (S.worlds.length || S.aim)) { const n = release(S, hand(c)); if (n) { c.say(n === 1 ? 'A world has been given back' : `${n} worlds have been given back`, 'The Bureau of Room is closed. The people who were moved are going home'); tellNews('Venar Prime is free, and has given back every world that was settled', DOMINION); } const w = atWar()!; w.fell ??= now; c.keep(); }
-  if (S.now > now + 5 || (!S.worlds.length && !S.aim)) S.now = now; if (R.end !== 'straight' && R.end !== null) S.now = now; const told = advance(S, now, hand(c)); let big = 0;
+  if (S.now > now + 5 || (!S.worlds.length && !S.aim)) S.now = now; if (R.end !== 'straight' && R.end !== null) S.now = now; if (S.aim && hand(c).holder(S.aim.seed) === DOMINION) { const w = took(S, S.aim, hand(c)); c.keep(); if (R.side === 'regime') c.say(`${w.name} is his`, 'Settlers can be sent from the Bureau of Room'); }
+  const told = advance(S, now, hand(c)); let big = 0;
   for (const t of told) { if (t.k === 'lost' || t.k === 'won' || t.k === 'full') tellNews(t.k === 'lost' ? `${cap(theirs(t.who!))} ${t.who === 4 ? 'have' : 'has'} taken ${t.w!.name} back from the Dominion` : t.k === 'won' ? `The Dominion has taken ${t.w!.name}` : `${t.w!.name} has been settled from Venar Prime`, t.k === 'lost' ? t.who! : DOMINION); const l = TELL[t.k](t); if (l && big++ < 3 && R.side === 'regime') c.say(...l); }
   // Deeds of the city, as they are done, whoever set them.
   if (enlisted(c) && !R.end) { let got = 0; for (const d of DEEDS) { if (d.side !== 'regime') continue; const n = R.did(d.key), was = s.seen[d.key] ?? 0; if (n > was) { for (let i = was + 1; i <= Math.min(n, was + 5); i++) got += meritOf(d.sway, i); s.seen[d.key] = n; if (s.inside) s.slips = Math.max(0, s.slips - 12); } } if (got) { s.merit += got; c.keep(); c.say(`${got} merit in the Paramount’s service`, due(c) ? 'You have earned a promotion. Report to the Bureau of Room' : nextStep(c)); } }

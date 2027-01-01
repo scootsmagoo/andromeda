@@ -55,10 +55,11 @@ export abstract class FolkPlace extends PlotPlace {
   get night() { const h = this.hour; return h < 5.5 || h > 18.5; }
   /** Begins putting it up: after the constructor, so that whatever a plot has of its own is there. */
   begin(): this {
-    this.most = this.c.world.least ? 9 : this.c.world.pipe.spec.shadow > 1024 ? 26 : 18; const g = this.build(), step = () => { if (!g.next().done) this.soon(step); }; this.later(() => { const g = this.survey(), on = () => { if (!g.next().done) this.soon(on); }; on(); }); this.later(step); this.later(() => { this.gates(); if (!this.soft) mosaic(this.k, this.sides, 53, 63, this.stead.seed + 5, 0.1, 64); for (const l of this.lamps) l.p *= 2.4; }); this.later(() => this.ruled()); this.later(() => { const g = this.lay(), on = () => { if (!g.next().done) this.soon(on); }; on(); }); this.finish(this.k, 0.045); this.later(() => { this.settled = true; }); return this;
+    this.most = this.c.world.least ? 9 : this.c.world.pipe.spec.shadow > 1024 ? 26 : 18; const g = this.build(), step = () => { if (!g.next().done) this.soon(step); }; this.later(() => { const g = this.survey(), on = () => { if (!g.next().done) this.soon(on); }; on(); }); this.later(step); this.later(() => { this.gates(); if (!this.soft) mosaic(this.k, this.sides, 53, 63, this.stead.seed + 5, 0.1, 64); for (const l of this.lamps) l.p *= 2.4; }); this.later(() => this.ruled()); this.later(() => { const g = this.lay(), on = () => { if (!g.next().done) this.soon(on); }; on(); }); this.finish(this.k, this.glim); this.later(() => { this.settled = true; }); return this;
   }
   // ---- The lie of the land, which is never quite flat, though what the city stands on it is
   private lie: Float32Array | null = null; private laid = false; /** A low round floor in the middle, drawn by us: how wide, and at what height it is written down. */ protected get dais(): readonly [number, number] | null { return null; }
+  /** How much light its floor keeps of its own, at night. */ protected get glim() { return 0.045; }
   private *survey(): Generator<void, void> { const g = new Float32Array(64 * 64); for (let j = 0; j < 64; j++) { for (let i = 0; i < 64; i++) g[j * 64 + i] = this.ground((i - 31.5) * 4, (j - 31.5) * 4); if (j % 4 === 3) yield; } this.lie = g; }
   /** How much higher the ground is at a spot than where things there were written down: nothing, on a floor of the city's own, and less and less the higher up a wall one goes. */
   protected level(x: number, z: number, y = 0): number {

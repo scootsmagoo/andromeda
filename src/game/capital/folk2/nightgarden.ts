@@ -16,6 +16,7 @@ import { FolkPlace, POSE, V, deed, type Soul } from '../folk/base';
 const GLOW: readonly Rgb[] = [[0.25, 0.9, 1], [0.6, 0.35, 1], [0.2, 1, 0.55], [1, 0.45, 0.85]], MOTHS = 70, GATE: readonly [number, number] = [0, -76], FROM: readonly [number, number] = [-9, 46];
 const CHIMES: readonly (readonly [number, number])[] = [[-26, 12], [27, -8], [-14, -52]];
 export class NightGarden extends FolkPlace {
+  protected override get glim() { return 0.13; }
   readonly who = 'nuumi' as const; readonly sides = ['nuumi', 'nuumi', 'nuumi', 'nuumi'] as const; private beds: { m: THREE.InstancedMesh; at: { x: number; z: number; s: number; r: number }[] }[] = []; private wake = 0; private seenW = -1; private still = 0; private was = V(); private moths: THREE.InstancedMesh[] = []; private caught = 0; private lastCatch = -99; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private a = V(); private b = V(); private halo!: THREE.Group;
   private drones: { g: THREE.Group; cone: THREE.MeshBasicMaterial; path: readonly (readonly [number, number])[]; s: number; x: number; z: number; lure: number; lx: number; lz: number }[] = []; private led: { s: Soul; seen: number; t: number; said: number } | null = null; private guest!: Soul;
   protected *build(): Generator<void, void> {

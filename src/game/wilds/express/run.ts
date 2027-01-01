@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../../../core/math';
-import { Beam, Puff, Rails, Steam } from '../../../render/wilds/express-rails';
+import { Beam, Puff, Rails, Steam, Trail } from '../../../render/wilds/express-rails';
 import { Rolling } from '../../../render/wilds/express-cars';
 import { Land } from '../../../render/wilds/express-land';
 import { Floating, Glints } from '../../../render/stationkit';
@@ -16,11 +16,11 @@ interface Loose { i: number; p: V3; v: V3; q: THREE.Quaternion; w: V3; t: number
 
 /** The Night Express and its line, without any of the story: where it is, what it looks like, and what there is to hit. */
 export class Night {
-  readonly line: Line; readonly land: Land; readonly rolling: Rolling; readonly rails: Rails; readonly steam: Steam; private beam: Beam; private glints: Glints; private time = { value: 0 }; private anchor = V(); private near: Floating; private nearFx: Floating; private far: Floating; private farFx: Floating;
+  readonly line: Line; readonly land: Land; readonly rolling: Rolling; readonly rails: Rails; readonly steam: Steam; private beam: Beam; private glints: Glints; private trail: Trail; private time = { value: 0 }; private anchor = V(); private near: Floating; private nearFx: Floating; private far: Floating; private farFx: Floating;
   head = 0; speed = 720; want = 720; /** How hard it changes its mind, m/s². */ pull = 12; brake = 0; /** How many carriages are still in a row. */ hooked = TRAIN.length; readonly loose: Loose[] = []; readonly vel = V(); ready = false; /** Wagons on fire. */ burning = true; lit = 1; lamp = 1; private puffT = 0; private sparkT = 0; private fireT = 0; private moved = 0; time0 = 0; sparks = 1;
   constructor(private world: World, readonly at: V3, seed: number) {
-    this.line = new Line(seed); this.land = new Land(world, this.line); this.rolling = new Rolling(world, TRAIN); this.rails = new Rails(world, world.quality === 'low' ? 220 : 330); this.steam = new Steam(world, world.quality === 'low' ? (world.lean < 1 ? 200 : 340) : 700); this.beam = new Beam(world); this.glints = new Glints(520, world.pipe.depthUniforms, this.time);
-    this.near = new Floating(world, this.anchor); this.nearFx = new Floating(world, this.anchor); this.far = new Floating(world, at); this.farFx = new Floating(world, at); world.scene.add(this.near, this.far); world.fx.add(this.nearFx, this.farFx); this.near.add(this.rolling.group); this.nearFx.add(this.rails.group, this.beam.mesh, this.glints.mesh); this.far.add(this.land.solid); this.farFx.add(this.land.glow); this.steam.hang(world); for (const g of [this.near, this.nearFx, this.far, this.farFx]) g.visible = false;
+    this.line = new Line(seed); this.land = new Land(world, this.line); this.rolling = new Rolling(world, TRAIN); this.rails = new Rails(world, world.quality === 'low' ? 220 : 330); this.steam = new Steam(world, world.quality === 'low' ? (world.lean < 1 ? 200 : 340) : 700); this.beam = new Beam(world); this.trail = new Trail(world, this.line.L, (s, q) => this.line.raw(s, q)); this.glints = new Glints(520, world.pipe.depthUniforms, this.time);
+    this.near = new Floating(world, this.anchor); this.nearFx = new Floating(world, this.anchor); this.far = new Floating(world, at); this.farFx = new Floating(world, at); world.scene.add(this.near, this.far); world.fx.add(this.nearFx, this.farFx); this.near.add(this.rolling.group); this.nearFx.add(this.rails.group, this.beam.mesh, this.glints.mesh); this.far.add(this.land.solid); this.farFx.add(this.land.glow, this.trail.mesh); this.steam.hang(world); for (const g of [this.near, this.nearFx, this.far, this.farFx]) g.visible = false;
   }
   grow(ms: number) { if (this.ready) return true; const r = this.rolling.grow(ms); if (r) this.land.grow(ms); if (r && this.land.done) { this.ready = true; for (const g of [this.near, this.nearFx, this.far, this.farFx]) g.visible = true; } return this.ready; }
   /** The whole of it, as long as it is just now. */ get long() { const c = TRAIN[this.hooked - 1]!; return c.back + c.len / 2; }
@@ -68,9 +68,9 @@ export class Night {
     for (const [i, r] of R.rides.entries()) { r.light = this.lit; if (i > VAN && this.burning && !r.loose) r.hurt = 0.42 + 0.08 * (i - VAN); r.heat = 1; }
     R.set(this.head, at, ox, oy, oz, ZERO); R.skid = this.brake; R.update(dt, time, this.speed);
     const back = clamp(w.back, -this.rails.front, this.long + this.rails.back); this.rails.set(this.head, this.long, at, ox, oy, oz, this.head - (w.far < 30e3 ? back : this.long / 2), time); this.beam.set(R.rides[0]!.m, this.lamp, time);
-    this.breathe(dt, eye, w); this.steam.update(dt, eye); this.land.update(dt, this.tmp.copy(eye).sub(A), this.head, this.long);
+    this.trail.set(this.head, time, clamp(this.speed / 400, 0, 1)); this.breathe(dt, eye, w); this.steam.update(dt, eye); this.land.update(dt, this.tmp.copy(eye).sub(A), this.head, this.long);
     // Glare round the lamps of whatever is near enough to have any.
-    this.glints.reset(); for (const r of R.rides) { if (!r.on || r.loose) continue; const E = r.m.elements; if (r.far > 16e3 && r.car.kind !== 'engine' && r.car.kind !== 'van') { this.glints.add(E[12]! + E[4]! * 36, E[13]! + E[5]! * 36, E[14]! + E[6]! * 36, 70, 1.4 * this.lit, 0.86 * this.lit, 0.4 * this.lit, 0); continue; } for (const l of R.lampsOf(r.car.kind)) { if (this.glints.n > 500) break; const k = l.size > 50 ? this.lamp : 1; this.glints.add(E[0]! * l.x + E[4]! * l.y + E[8]! * l.z + E[12]!, E[1]! * l.x + E[5]! * l.y + E[9]! * l.z + E[13]!, E[2]! * l.x + E[6]! * l.y + E[10]! * l.z + E[14]!, l.size, l.c[0] * k, l.c[1] * k, l.c[2] * k, 0); } } this.glints.flush();
+    this.glints.reset(); { const r = R.rides[0]!, E = r.m.elements; if (r.far > 9e3) { const k = smoothstep(9e3, 30e3, r.far) * this.lamp, x = E[12]! + E[4]! * 104 - E[8]! * 290, y = E[13]! + E[5]! * 104 - E[9]! * 290, z = E[14]! + E[6]! * 104 - E[10]! * 290; this.glints.add(x, y, z, r.far * 0.02, 9 * k, 6.5 * k, 3.6 * k, 0); } } for (const r of R.rides) { if (!r.on || r.loose) continue; const E = r.m.elements; if (r.far > 16e3 && r.car.kind !== 'engine' && r.car.kind !== 'van') { this.glints.add(E[12]! + E[4]! * 36, E[13]! + E[5]! * 36, E[14]! + E[6]! * 36, 70, 1.4 * this.lit, 0.86 * this.lit, 0.4 * this.lit, 0); continue; } for (const l of R.lampsOf(r.car.kind)) { if (this.glints.n > 500) break; const k = l.size > 50 ? this.lamp : 1; this.glints.add(E[0]! * l.x + E[4]! * l.y + E[8]! * l.z + E[12]!, E[1]! * l.x + E[5]! * l.y + E[9]! * l.z + E[13]!, E[2]! * l.x + E[6]! * l.y + E[10]! * l.z + E[14]!, l.size, l.c[0] * k, l.c[1] * k, l.c[2] * k, 0); } } this.glints.flush();
   }
   private railsAt = (s: number, q: Spot) => this.line.at(s, q);
   /** Steam out of the funnel, leaks, sparks off the wheels, and fire where there is any. */
@@ -85,6 +85,6 @@ export class Night {
   /** How fast the carriages are going by something that moves like `vel`. */ slip(vel: V3) { return this.speed > 1 ? vel.dot(this.vel) / this.speed - this.speed : vel.length(); }
   /** What the engine and the carriages sound like from a point: how near each is. */
   ears(p: V3) { const w = this.where(p, this.w); return { engine: smoothstep(5200, 150, Math.hypot(w.far, Math.max(0, Math.abs(w.back - 280) - 280))), cars: smoothstep(1500, 60, Math.hypot(w.far, Math.max(0, w.back - this.long, -w.back))), w }; }
-  dispose() { this.land.dispose(); this.rolling.dispose(); this.rails.dispose(); this.steam.dispose(); this.beam.dispose(); this.glints.dispose(); for (const g of [this.near, this.nearFx, this.far, this.farFx]) g.removeFromParent(); }
+  dispose() { this.land.dispose(); this.rolling.dispose(); this.rails.dispose(); this.steam.dispose(); this.beam.dispose(); this.trail.dispose(); this.glints.dispose(); for (const g of [this.near, this.nearFx, this.far, this.farFx]) g.removeFromParent(); }
 }
 const ZERO = V();

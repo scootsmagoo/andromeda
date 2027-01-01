@@ -99,3 +99,17 @@ export class Beam {
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.m.dispose(); }
 }
 
+
+/** Where it has been, from a long way off: embers and lit steam, going out slowly over sixty kilometres. The whole line is in it, and only the warm part shows. */
+export class Trail {
+  readonly mesh: THREE.Mesh; private m: THREE.ShaderMaterial; private g = new THREE.BufferGeometry();
+  constructor(world: World, L: number, at: At) {
+    const n = 900, p: number[] = [], t: number[] = [], a: number[] = [], ix: number[] = []; for (let i = 0; i <= n; i++) { const s = (i / n) * L; at(Math.min(s, L - 0.5), o); for (let k = 0; k < 4; k++) { p.push(o.px + o.ux * 30, o.py + o.uy * 30, o.pz + o.uz * 30); t.push(o.tx, o.ty, o.tz); a.push(s, k % 2 ? 1 : -1, k >> 1); } if (i < n) for (const k of [0, 2]) { const j = i * 4 + k; ix.push(j, j + 1, j + 5, j, j + 5, j + 4); } }
+    this.g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); this.g.setAttribute('aT', new THREE.Float32BufferAttribute(t, 3)); this.g.setAttribute('aA', new THREE.Float32BufferAttribute(a, 3)); this.g.setIndex(ix);
+    this.m = new THREE.ShaderMaterial({ ...OVER, uniforms: { ...world.pipe.depthUniforms, uH: { value: 0 }, uL: { value: L }, uK: { value: 1 }, uT: { value: 0 } }, vertexShader: /* glsl */ `attribute vec3 aT, aA; uniform vec2 uRes; uniform float uH, uL; varying vec4 vA;
+      void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); vec3 sd = cross(mat3(modelViewMatrix) * aT, v.xyz); float l = length(sd), d = max(length(v.xyz), 1.0), px = 2.0 * d / (projectionMatrix[1][1] * uRes.y), back = mod(uH - aA.x, uL), wide = max(aA.z > 0.5 ? 130.0 + back * 0.012 : 22.0, px * (aA.z > 0.5 ? 11.0 : 1.7)); v.xyz += (l > 1e-3 ? sd / l : vec3(1.0, 0.0, 0.0)) * aA.y * wide; vA = vec4(back, aA.y, aA.z, smoothstep(3000.0, 14000.0, d)); gl_Position = projectionMatrix * v; }`, fragmentShader: `varying vec4 vA; uniform vec2 uRes; uniform float uK, uT;\n${DEPTH_GLSL}\nvoid main() { if (viewDepth(gl_FragCoord.xy / uRes) < 0.985 / gl_FragCoord.w) discard; float b = vA.x, a = 1.0 - abs(vA.y), tr = 1.0 - smoothstep(9500.0, 11200.0, b), k = exp(-b / 21000.0) * smoothstep(74000.0, 50000.0, b), fl = 0.75 + 0.25 * sin(b * 0.011 + uT * 2.0) * sin(b * 0.0037 - uT); vec3 c = mix(vec3(1.0, 0.2, 0.04), vec3(1.0, 0.62, 0.26), exp(-b / 9000.0) * 0.8 + 0.2 * tr); gl_FragColor = vec4(c * (vA.z > 0.5 ? a * a * 0.55 : a * (1.8 + 4.0 * tr)) * k * fl * vA.w * uK * smoothstep(0.0, 60.0, b), 0.0); }` });
+    this.mesh = new THREE.Mesh(this.g, this.m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
+  }
+  set(head: number, time: number, k = 1) { const u = this.m.uniforms; u.uH!.value = head; u.uT!.value = time % 1000; u.uK!.value = k; }
+  dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.m.dispose(); }
+}

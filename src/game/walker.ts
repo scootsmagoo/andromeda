@@ -34,6 +34,8 @@ export class Walker {
   soft = 1; low = 0;
   /** How many times their usual pace they go on foot, after something good to eat. */
   brisk = 1;
+  /** Seconds left of weighing next to nothing, after a lofting plum: the jump key rises, letting go sinks slowly, and it does not stop in mid-air. */
+  loft = 0;
   /** 0 hands free to 1 gun up: the body squares to the view and the camera moves in. */
   ready = 0;
   aiming = 0;
@@ -170,6 +172,7 @@ export class Walker {
       this.fuel = Math.max(0, this.fuel - dt / (3.4 * this.tank));
     } else if (this.grounded) this.fuel = Math.min(1, this.fuel + dt / 1.4);
     if (!this.grounded) v -= g * dt;
+    if (this.loft > 0) { const high = on.height(this.pos) - on.floor(this.pos); this.loft = Math.max(high > 2.5 ? 0.05 : 0, this.loft - dt); if (!this.grounded) { this.jetting = false; const to = inp.jet && this.loft > 1 ? (high < 70 ? 3.4 : 0) : this.loft > 1 ? -1.1 : -3.5; v = vy + clamp(to - vy, -5 * dt, 9 * dt); } }
     if (on.station && on.height(this.pos) > on.floor(this.pos) + (on.station.lofty ?? 9) && v > 0) v = 0; // Nobody needs to go higher than that indoors.
 
     this.vel.copy(flat).addScaledVector(up, v);

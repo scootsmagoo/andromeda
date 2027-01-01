@@ -135,19 +135,20 @@ export type ScarUniforms = { uScarN: { value: number }; uScar: { value: THREE.Ve
 export const makeScars = (): ScarUniforms => ({ uScarN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uScarHeat: { value: new THREE.Vector4() } });
 
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
-export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true, plain = false): THREE.MeshStandardMaterial {
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air: { wind: number; sea: number; damp: number; /** Brooks run here, where the ground says so in what is lava elsewhere. */ brook?: number } = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true, plain = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   // Streets take the longest of all to build a shader for, so ground without any has none, and ground with them starts out bare.
   m.defines = { ...m.defines, TOWNS: towns ? 1 : 0, CRATERS: craters ? 1 : 0, PLAIN: plain ? 1 : 0 };
   if (towns) { let bare: THREE.Material | null = null; standIn(m, () => (bare ??= terrainMaterial(lit, detail, lava, scars, air, false, false, plain))); m.addEventListener('dispose', () => bare?.dispose()); }
   patchLit(m, lit, {
     key: 'terrain',
-    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, ...cityPaint(lit), ...scars },
+    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, uBrook: { value: air.brook ?? 0 }, ...cityPaint(lit), ...scars },
     vertPars: `${CITY_VERT_PARS}
       attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;`,
     vertBegin: `vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;\n${CITY_VERT}`,
     fragPars: `
       uniform sampler2D uDetail; uniform vec3 uLava; uniform mat4 modelViewMatrix;
+      uniform float uBrook;
       uniform vec3 uAir; // wind enough to shape sand, a sea to wet the shore, rain enough for puddles
       varying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;
       #if PLAIN
@@ -196,7 +197,7 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         // Sharpen soft vertex blends with the texture height.
         gRock = smoothstep(0.32, 0.68, vMat.x + mixv * 0.75 * vMat.x);
         gSnow = smoothstep(0.38, 0.62, vMat.y + mixv * 0.6);
-        gLava = vMat.w;
+        gLava = vMat.w * (1.0 - uBrook);
         float bumpy = mix(0.6, 1.0, gRock) * (1.0 - gSnow * 0.65);
         gBump = (n0 * 0.9 * f0 + n1 * 1.3 * f1 + n2 * 1.45 * f2 + n3 * 1.3 * f3) * bumpy;
         vec3 base = vCol.rgb * vCol.rgb;
@@ -241,6 +242,11 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
           // It has been raining. Pools where the ground is low and level, and everything a shade darker.
           float low = h2 * 0.6 + h3 * 0.4 + (h1 - 0.5) * 0.05, line = 0.73 - 0.2 * uWx.x, pool = smoothstep(line, line + 0.07, low) * (1.0 - gRock) * (1.0 - gSnow) * (1.0 - smoothstep(500.0, 1100.0, vd)), far = 1.0 - smoothstep(900.0, 1600.0, vd);
           base *= 1.0 - (0.3 + 0.25 * pool) * uWx.x * far; gBump *= 1.0 - 0.92 * pool; gWet = max(gWet, (0.1 + 0.85 * pool) * uWx.x * far);
+        }
+        if (uBrook > 0.5 && vMat.w > 0.02 && vd < 500.0) {
+          // A brook: clear and shallow in the middle, mud at the edges.
+          float water = smoothstep(0.42, 0.62, vMat.w + (h1 - 0.5) * 0.22), wash = smoothstep(0.02, 0.4, vMat.w);
+          base *= 1.0 - 0.4 * wash; base = mix(base, base * vec3(0.5, 0.62, 0.66), water); gBump *= 1.0 - 0.96 * water; gWet = max(gWet, (0.95 * water + 0.1 * wash) * (1.0 - smoothstep(300.0, 500.0, vd)));
         }
         if (uAir.z > 0.0 && gPave > 0.5 && vd < 420.0) {
           // Rain finds the low places, and stays in them. Around each the paving is only damp.

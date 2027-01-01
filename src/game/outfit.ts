@@ -1,4 +1,5 @@
 import { HULL_MADE, MISSILES_MADE, RECIPES, improve, nextOf, spend, suitPart, wanting, type Outfit, type Recipe, type SuitId } from '../universe/bench';
+import { EAT } from '../universe/plants';
 import { FRAME, SMALL_ARM } from '../universe/smallarms';
 import type { Dealings } from './dealings';
 import type { Kit } from './firefight';
@@ -18,6 +19,7 @@ export class Outfitting {
     if (id === 'patch') return s.hull > 0.985 ? 'You are not damaged' : null;
     if (id === 'charge') return s.shield > 0.985 ? 'Your shield is already full' : null;
     if (id === 'fuelcan') return s.fuel === null ? 'You can only use this on foot' : s.fuel > 0.985 ? 'Your jetpack is already full' : null;
+    const e = EAT[id]; if (e) return (e.fuel || e.float) && s.fuel === null ? 'You can only eat this on foot' : e.hull && !e.shield && !e.fuel && s.hull > 0.985 ? 'You are not damaged' : e.shield && !e.hull && s.shield > 0.985 ? 'Your shield is already full' : null;
     return id === 'bomb' ? 'Use these next to a rock, with E' : 'You cannot use this item';
   }
   use(id: string): boolean {
@@ -27,6 +29,7 @@ export class Outfitting {
     if (id === 'patch') k.hull = Math.min(FRAME.hull, k.hull + FRAME.hull * 0.5);
     else if (id === 'charge') { k.shield = k.room; k.quiet = 99; }
     else if (id === 'fuelcan' && w) w.fuel = 1;
+    else if (EAT[id]) { const e = EAT[id]!; k.hull = Math.min(FRAME.hull, k.hull + FRAME.hull * (e.hull ?? 0)); k.shield = Math.min(k.room, k.shield + k.room * (e.shield ?? 0)); if (w) { w.fuel = Math.min(1, w.fuel + (e.fuel ?? 0)); if (e.float) w.loft = e.float; } }
     this.g.deals.earn(0);
     return true;
   }

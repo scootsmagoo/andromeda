@@ -3,10 +3,12 @@ import type { Outfitting } from '../game/outfit';
 import { RECIPES, SUIT, nextOf } from '../universe/bench';
 import { ITEM, ITEMS, type ItemKind } from '../universe/items';
 import { offer, sellKind, sellOne, taste, worthOf } from '../universe/pawn';
+import { EAT } from '../universe/plants';
 import { ROVER_PARTS, fitPart, roverNeeds, roverOf, whyNotFit } from '../universe/rover';
 import type { Port } from '../universe/trade';
 import { el } from './dom';
 import { icon } from './icons';
+import { pressedPage } from './pressed';
 import './mining.css';
 
 /** Two pages' worth for the desk: what is in the pack and what can be made of it, and the part of a market that buys it. */
@@ -24,14 +26,14 @@ export function packPage(d: Dealings, o: Outfitting, b: Bits): HTMLElement[] {
   const P = d.p.pack, S = d.p.suit, s = o.state(), any = Object.values(P).some((n) => n > 0);
   const bar = (name: string, v: number) => { const i = el('i'); i.style.width = `${Math.round(100 * Math.min(1, v))}%`; return el('div', 'desk-stat', el('span', '', name), el('div', '', i), el('span', '', `${Math.round(100 * Math.min(1, v))}%`)); };
   const card = (id: string) => {
-    const it = ITEM[id]!, sup = it.kind === 'supply', why = sup ? o.whyNot(id) : null;
+    const it = ITEM[id]!, sup = it.kind === 'supply', eat = EAT[id], why = sup || eat ? o.whyNot(id) : null;
     return el('article', 'pack-item', icon(id), el('div', '', el('b', '', it.name), el('span', '', it.note), el('small', '', `${cr(it.worth)} each`)), el('strong', '', each(P[id]!)),
-      sup && id !== 'bomb' ? b.act('Use', () => { if (o.use(id)) b.tell(id === 'patch' ? 'Repaired' : id === 'charge' ? 'Shield full' : 'Tank full'); }, why, why ? '' : 'primary') : null);
+      sup && id !== 'bomb' ? b.act('Use', () => { if (o.use(id)) b.tell(id === 'patch' ? 'Repaired' : id === 'charge' ? 'Shield full' : 'Tank full'); }, why, why ? '' : 'primary') : eat ? b.act('Eat', () => { if (o.use(id)) b.tell(it.name, eat.say); }, why, why ? '' : 'primary') : null);
   };
   const left = el('div', 'pack-have',
     el('div', 'pack-self', bar('Hull', s.hull), bar('Shield', s.shield), s.fuel === null ? null : bar('Jet', s.fuel)),
     ...(any ? KINDS.flatMap(([k, name]) => { const l = held(P, k); return l.length ? [el('h3', '', name, k === 'supply' ? null : el('em', '', `about ${cr(worthOf(P, k))}`)), el('div', 'pack-grid', ...l.map((i) => card(i.id)))] : []; })
-      : [el('p', 'desk-empty', 'Your pack is empty. To mine ore, press F to mark what is near, walk up to it, put your gun away and hold the left mouse button.')]));
+      : [el('p', 'desk-empty', 'Your pack is empty. To mine ore, press F to mark what is near, walk up to it, put your gun away and hold the left mouse button.')]), ...pressedPage());
   const bench = el('div', 'pack-bench',
     el('h3', '', 'Make'),
     el('ul', 'desk-list', ...RECIPES.map((r) => {

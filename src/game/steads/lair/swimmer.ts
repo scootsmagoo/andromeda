@@ -15,7 +15,7 @@ import type { Lair } from './place';
 const pts = points(NS), TRAIL = 150;
 /** It lives in the sand as other things live in the sea, and comes up for one thing only, which is water. */
 export class Swimmer extends Giant {
-  readonly long = 118; readonly words: Words; private way = 0; private tx = new Float32Array(TRAIL); private tz = new Float32Array(TRAIL); private ty = new Float32Array(TRAIL); private head = 0; private run = 0; private part = 0; /** 0 lying on top, 1 in and out, 2 gone under. */ private deep = 1; private up = 0; private well = { x: 0, z: 0 }; private crank: Chores; private ticks: Chores; private doing: 'swim' | 'drink' | 'rest' = 'swim'; private left = 0; private ride: Back; private burst = false; private spat = 0; private water: { scale: { y: number }; visible: boolean } | null = null; private bugs: { visible: boolean }[] = []; private spin2 = 0; private hop = 0;
+  readonly long = 112; readonly words: Words; private way = 0; private tx = new Float32Array(TRAIL); private tz = new Float32Array(TRAIL); private ty = new Float32Array(TRAIL); private head = 0; private run = 0; private part = 0; /** 0 lying on top, 1 in and out, 2 gone under. */ private deep = 1; private up = 0; private well = { x: 0, z: 0 }; private crank: Chores; private ticks: Chores; private doing: 'swim' | 'drink' | 'rest' = 'swim'; private left = 0; private ride: Back; private burst = false; private spat = 0; private water: { scale: { y: number }; visible: boolean } | null = null; private bugs: { visible: boolean }[] = []; private spin2 = 0; private hop = 0;
   constructor(P: Lair) {
     super(P); const s = P.stead.seed, n = P.stead.name; this.pace = 11; this.turns = 0.42; this.way = P.rng.range(0, TAU); this.daze = 3;
     this.words = {

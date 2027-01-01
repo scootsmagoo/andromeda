@@ -4,7 +4,7 @@ import type { GiantHide, GiantShape, Part } from './lair-body';
 import { chain } from './lair-hide';
 
 /** A hundred and twenty metres of it, with whiskers, and feathers it rows with. */
-export const SIZE = 5, NS = 24, SPINE = 2, WHISK = SPINE + NS, FIN = WHISK + 4, Y = 1;
+export const SIZE = 4.2, NS = 24, SPINE = 2, WHISK = SPINE + NS, FIN = WHISK + 4, Y = 1;
 export const thick = (i: number) => 0.66 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.3 + 0.72 * (i / NS))), 0.7) + 0.07;
 export function swimmerShape(hide: GiantHide): GiantShape {
   const sand = hide.cover, pale: Rgb = mixRgb(hide.belly, [0.62, 0.52, 0.38], 0.5), plume: Rgb = mixRgb(hide.glow, hide.b, 0.45);

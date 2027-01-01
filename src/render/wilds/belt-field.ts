@@ -190,7 +190,7 @@ export class BeltField {
 
   /** `p` is where the player is and `v` how fast, `eye` where they look from. */
   update(dt: number, onKnock: (p: THREE.Vector3, r: number) => void) {
-    if (!this.whole) { spend(4, () => !!this.work.next().done || this.whole); if (!this.ready) return; }
+    if (!this.whole) { spend(this.shipV.lengthSq() < 1 ? 24 : 4, () => !!this.work.next().done || this.whole); if (!this.ready) return; }
     this.clock += dt; this.u.uClock.value = this.clock; const S = this.ship; this.eye.copy(this.w.camPos).sub(this.at);
     this.filling = this.near; if (this.near.follow(S.x, S.y, S.z, this.fill)) this.dirty = true; this.filling = this.wide; if (this.wide.follow(S.x, S.y, S.z, this.fill)) this.dirty = true;
     for (const p of this.pairs) {

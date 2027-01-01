@@ -31,6 +31,7 @@ export class Hunt {
   constructor(private c: WildCtx, private herd: Herd, private voice: Voice) { this.yard = new Yard(c.world); this.cords = new Cords(c.world); this.net = new Net(c.world); this.ship = new Factory(c, herd, voice, this); }
   get ready() { return this.yard.work(); }
   get netters() { return this.boats.filter((o) => o.cls === 'netter' && !o.dead); }
+  /** Hired hands still about. */ get raiders() { return this.raised.filter((s) => s.hull > 0 && !s.adrift); }
   get barges() { return this.boats.filter((o) => o.cls === 'barge' && !o.dead); }
   /** Has a cable on it. */ holding(o: Hunter) { return o.phase === 3; }
   add(cls: 'netter' | 'barge', at: V3, prey: Member | null, slot = 0) {

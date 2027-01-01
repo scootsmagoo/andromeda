@@ -29,7 +29,7 @@ export interface WildCtx extends Pick<Ctx, 'cam' | 'look' | 'input' | 'world' | 
   /** Hits the player's ship, as a shot would. `from` is where it came from. */ hurt(n: number, from: V3): void;
   shake(k: number): void;
   /** Pays the player and says what for. */ pay(credits: number, why: string): void;
-  /** Puts the ship somewhere at once, looking at a point, with so much way on. `dark` fades up from black. */ put(pos: V3, look: V3, speed?: number, dark?: boolean): void;
+  /** Puts the ship somewhere at once, looking at a point, with so much way on. `dark` fades up from black. */ put(pos: V3, look: V3, speed?: number, dark?: boolean, up?: V3): void;
   /** Out at another star altogether, at something wild there if `id` is given, else at its largest world. The thing asking is thrown away. `through`: without going black, for those who cover it up themselves: the ship is left beside it, to be put wherever it ought to be. */ jump(star: import('../../universe/types').StarRef, id?: WildId, through?: boolean): void;
   /** Marks something for the player to fly to, or null for nothing. */ point(m: Mark | null): void;
   /**
@@ -49,6 +49,7 @@ export interface Wonder {
   /** Inside a gas giant: the lowest the ship can get, metres from the cloud tops (so less than nothing). Without one the clouds keep it out. */ floor?(): number;
   /** Wind, current, pull: metres a second per second. The ship's engines fight it: a steady push of 14 is a drift of about 10. */ push?(p: V3, vel: V3, out: V3): V3;
   /** Flies the ship itself this frame: set `f.pos`, `f.vel` and `f.quat`. Return false to leave it to the ordinary controls. */ steer?(dt: number, inp: FlightInput, f: Flight): boolean;
+  /** Somebody has come straight here by the Places list or by warp: where the ship had best be put, and what it looks at, to see it at its best. Asked once, when it is ready; the picture is black until then. Left out, they stay where the game put them. */ debut?(): { pos: V3; look: V3; speed?: number; up?: V3 } | null;
   /** Takes over the view for this frame if it wants it. Returns the field of view, or null. `pos` and `quat` come in as the ordinary view. */ camera?(pos: V3, quat: THREE.Quaternion, dt: number): number | null;
   /** Things to lock on to and shoot, as the pirates are. Ids must begin with `wild:`. Keep the same objects from frame to frame. */ foes?(): readonly Foe[];
   /** One of them has been hit. Take it off `shield` and `hull` yourself. `mine` if the player did it. */ struck?(id: string, damage: number, at: V3, shot: Shot, mine: boolean): void;

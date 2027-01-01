@@ -6,7 +6,7 @@ type V3 = THREE.Vector3;
 /** Beads in one full cell. */
 export const PER = 10;
 /** Metres from the middle of a bead that will do. They are not large, and nobody is here to thread needles. */
-const REACH = 170;
+const REACH = 330;
 /** Least distance from a place to the last frame's flight. */
 const miss = (p: P3, a: V3, b: V3) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, L = x * x + y * y + z * z, t = L > 1e-6 ? Math.min(1, Math.max(0, ((p[0] - a.x) * x + (p[1] - a.y) * y + (p[2] - a.z) * z) / L)) : 0; return Math.hypot(p[0] - a.x - x * t, p[1] - a.y - y * t, p[2] - a.z - z * t); };
 

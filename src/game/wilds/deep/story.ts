@@ -8,7 +8,7 @@ import type { Foe } from '../../combat';
 import type { Flight, FlightInput } from '../../flight';
 import type { WildCtx } from '../kit';
 import type { Deep } from './index';
-import { BED, CABLE_END, CABLE_ROUND, FLOOR, JET, TOWN_Y, riseAt, type P3 } from './plan';
+import { BED, CABLE_END, CABLE_ROUND, FLOOR, JET, TOWN_Y, jetAt, riseAt, type P3 } from './plan';
 
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), of = (p: P3) => V(p[0], p[1], p[2]);
@@ -150,7 +150,10 @@ export class Story {
   prompts(): [string, string][] { return this.riding ? [['Mouse', 'Look about']] : []; }
 
   goal() {
-    const { g } = this, P = g.plan, T = g.titan, E = this.errand, title = this.c.def.name; if (g.alt > 110e3) return null;
+    const { g } = this, P = g.plan, T = g.titan, E = this.errand, title = this.c.def.name; if (g.alt > 900e3) return null;
+    // A giant is a large place, and only one part of it has anything in it.
+    if (g.out > 60e3) return g.alt > 20e3 ? { title, step: `Fly to the eye of the storm, ${Math.round(g.out / 1000)} km round. Stay high: it is quicker up there` } : { title, step: 'There is only cloud here. Climb out of it, and fly to the eye of the storm' };
+    if (g.alt > 110e3) return { title, step: 'Dive into the eye of the storm' };
     if (E) return { title: 'Before it is crushed', step: `${E.got ? `Take it to ${P.town}` : `Fetch what fell to ${E.km} km`}: ${Math.ceil(E.left)} s left` }; const lap = g.lapTime; if (lap !== null && this.stage !== 'cable') return { title: 'Once round the jet', step: `${lap.toFixed(1)} s${this.c.best('lap') !== null ? `, best ${this.c.best('lap')!.toFixed(1)} s` : ''}` };
     if (this.stage === 'dive') return g.alt > 3000 ? { title, step: 'Dive into the eye of the storm' } : { title, step: `Fly to ${P.town} and call the harbour. Fly through helium on the way` };
     if (this.stage === 'cable') { const j = g.pipe !== null && g.pipe < JET.tube * 1.3; return { title: `The bell “${P.bell}”`, step: j ? 'Ride the jet to where the cable ends' : g.alt > -30e3 ? 'Follow the lamps on the cable down to the jet' : 'Get into the jet and ride it round' }; }
@@ -161,9 +164,11 @@ export class Story {
   }
   sights() {
     const { g } = this, T = g.titan, out: { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[] = [], P = g.plan, mark = (key: string, p: V3, label: string, css: string, edge = true, sub?: string) => out.push({ key: `deep-${key}`, pos: g.world(p, V()), label, css, edge, sub }); if (this.show > 0) return out;
-    if (g.alt > 9e3) { mark('eye', V(0, 0, 0), 'The eye of the storm', CSS); return out; } const E = this.errand;
+    if (g.alt > 9e3 || g.out > 60e3) { mark('eye', V(0, 0, 0), 'The eye of the storm', CSS); return out; } const E = this.errand;
     if (E) mark('errand', E.got ? TOWN : E.at, E.got ? P.town : 'What fell', E.got ? CSS : '#ff9a7a'); else if (this.stage !== 'hooks' && this.stage !== 'loose' && (this.stage !== 'search' || g.alt > -20e3)) mark('town', TOWN, P.town, CSS, this.stage === 'dive' || this.stage === 'free');
-    if (this.stage === 'cable') { if (g.alt > -29.5e3) mark('cable', V(0, Math.max(-30.2e3, g.me.y - 5000 < TOWN_Y - 900 ? g.me.y - 5000 : TOWN_Y - 900), 0), 'The cable', '#ffb35c'); else mark('end', END, 'The end of the cable', '#ffb35c'); }
+    if (this.stage === 'cable') { if (g.alt > -29.5e3) mark('cable', V(0, Math.max(-30.2e3, g.me.y - 5000 < TOWN_Y - 900 ? g.me.y - 5000 : TOWN_Y - 900), 0), 'The cable', '#ffb35c'); else if (g.me.distanceTo(END) < 5000) mark('end', END, 'The end of the cable', '#ffb35c');
+      // The way along it, and not the straight way, which goes out through the wall.
+      else { const j = g.pipe !== null && g.pipe < JET.tube * 1.3, p = jetAt(Math.min(g.round + (j ? 0.24 : 0.1), CABLE_ROUND)); mark('jet', of(p), j ? 'This way' : 'The jet', '#ffb35c', true, j ? undefined : 'Fly in'); } }
     if (this.stage === 'search') { if (g.alt > -60e3) mark('floor', this.wild || g.me.distanceTo(LAIR) > 3500 ? LAIR : T.place(NEST, V()), this.wild ? 'Something singing' : 'Something ringing', DEEP); }
     if (!this.riding && (this.stage === 'rise' || (this.stage === 'free' && T.pos.distanceTo(g.me) < 14e3)) && !E) mark('titan', V().copy(T.pos).setY(T.pos.y + 420), this.stage === 'free' ? 'The Floor' : 'It is this way', DEEP, this.stage === 'rise');
     if (g.tired > 0.3 && !g.rest) { let best: V3 | null = null, n = 15e3; for (const p of g.pockets) { const k = p.at.distanceTo(g.me); if (k < n) { n = k; best = p.at; } } if (best) mark('rest', best, 'Rest here', '#b9ffe9', true, 'Lantern bell'); }
@@ -172,7 +177,7 @@ export class Story {
 
   /** The harbour, over the air. */
   private harbour(line?: string) {
-    const { g, c } = this, P = g.plan, [name, title] = P.master, css = CSS, B = g.beads, back = () => this.harbour(), say = (l: string, options: { label: string; note?: string; off?: string; pick(): void }[]) => c.talk.open({ name, title: `${title} of ${P.town}`, css, radio: true, line: l, options }), bye = { label: 'Goodbye', pick: () => c.talk.close() }; this.talks++;
+    const { g, c } = this, P = g.plan, [name, title] = P.master; c.flight.throttle = 0; const css = CSS, B = g.beads, back = () => this.harbour(), say = (l: string, options: { label: string; note?: string; off?: string; pick(): void }[]) => c.talk.open({ name, title: `${title} of ${P.town}`, css, radio: true, line: l, options }), bye = { label: 'Goodbye', pick: () => c.talk.close() }; this.talks++;
     const trade = [
       { label: `Sell spare helium`, note: B.spare ? `${B.spare} beads for ${B.spare * COST.bead} cr` : undefined, off: B.spare ? undefined : 'None to spare: your hull cells come first', pick: () => { const n = B.spare; B.held -= n; g.keep(); c.pay(n * COST.bead, `${n} beads of helium`); this.harbour(`Lovely. That is ${n} beads further up than we were.`); } },
       ...(g.braced ? [] : [{ label: 'Fit braces in the hull', note: `${COST.brace} cr. Good for 6 km more, for good`, off: c.deals.p.credits < COST.brace ? `You need ${COST.brace} cr` : undefined, pick: () => { c.deals.earn(-COST.brace); c.done('brace'); g.braced = true; c.audio.chime(67, 1, 1); this.harbour(`There. If it creaks now, it is only settling. So we tell people.`); } }]),

@@ -34,7 +34,7 @@ export const layerAt = (y: number) => LAYERS.find((l) => y > l.from)!;
 export const HULL = { bare: 28, cell: 7, cells: 4, brace: 6 } as const;
 export const rated = (cells: number, braced: boolean) => HULL.bare + HULL.cell * cells + (braced ? HULL.brace : 0);
 /** How fast the hull tires at a depth, a second: less than nothing is rest. */
-export const tiring = (km: number, rate: number) => (km <= rate ? -0.16 : Math.min(0.11, 0.016 + (km - rate) * 0.0042));
+export const tiring = (km: number, rate: number) => (km <= rate ? -0.16 : Math.min(0.075, 0.014 + (km - rate) * 0.0034));
 
 /** One height: how much of the air is cloud, how thick it is, how ragged, the haze between; what sun gets there; how much of the light comes from below; the light that is about anyway; how tall the billows are; and the colour of distance. */
 export interface Slab { cut: number; sigma: number; ragged: number; haze: number; sun: Rgb; below: number; amb: Rgb; tall: number; air: Rgb; glow: number }

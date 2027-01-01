@@ -390,7 +390,7 @@ void main() {
     vec3 sky = uSkyAmbW * smoothstep(-0.2, 0.3, ms) + uStarAmbW * 1.5;
     vec3 c = uCloudCol * (E * cl.r * 0.5 + (sky * 0.36 + E * 0.05) * cl.g) / max(cl.a, 1e-3) + under.rgb * 0.35;
     if (uFrontK[0].y + uFrontK[1].y + uBolt.w > 0.0) {
-      vec3 cn = normalize(uToLocal * p); float gl = gloomAt(cn); c *= mix(vec3(1.0), vec3(0.3, 0.33, 0.38), gl);
+      vec3 cn = normalize(uToLocal * p); float gl = gloomAt(cn); c *= mix(vec3(1.0), vec3(0.13, 0.15, 0.18), gl);
       if (uBolt.w > 0.0) { float bd = length(cn - uBolt.xyz) * uR / 5200.0; c += vec3(0.72, 0.78, 1.0) * uBolt.w * exp(-bd * bd) * (0.35 + 0.65 * cl.g / max(cl.a, 1e-3)); }
     }
     outc = mix(outc, c * a.Tc + a.Lc, cl.a);

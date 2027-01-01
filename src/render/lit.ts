@@ -32,14 +32,14 @@ export interface LitUniforms {
   /** Daylight lost per metre down, by colour, while the eye is under water (`w` 1). See undersea.ts. */
   uSea: { value: THREE.Vector4 };
   /** What the weather has done to the ground: how wet, the height snow lies down to, how much of something lies on things here, how bare the boughs. What lies there; and what the season makes of leaves, and how far. See layers/weather. */
-  uWx: { value: THREE.Vector4 }; uCoat: { value: THREE.Color }; uLeaf: { value: THREE.Vector4 };
+  uWx: { value: THREE.Vector4 }; uWxCoat: { value: THREE.Color }; uWxLeaf: { value: THREE.Vector4 };
   /** Lamps on the ground: view-space place and reach, and how bright. */
   uLampN: { value: number }; uLamp: { value: THREE.Vector4[] }; uLampC: { value: THREE.Vector3[] };
 }
 export const makeLit = (): LitUniforms => ({
   uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
   uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
-  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSea: { value: new THREE.Vector4() }, uWx: { value: new THREE.Vector4(0, 1e9, 0, 0) }, uCoat: { value: new THREE.Color(0.78, 0.82, 0.88) }, uLeaf: { value: new THREE.Vector4() }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSea: { value: new THREE.Vector4() }, uWx: { value: new THREE.Vector4(0, 1e9, 0, 0) }, uWxCoat: { value: new THREE.Color(0.78, 0.82, 0.88) }, uWxLeaf: { value: new THREE.Vector4() }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
 });
 
 interface Hooks {
@@ -216,11 +216,11 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
           gBump += (r1.xyz - ln * dot(r1.xyz, ln)) + (r2.xyz - ln * dot(r2.xyz, ln));
           base *= 1.0 + 0.1 * r1.w + 0.07 * r2.w;
         }
-        if (uLeaf.w > 0.0) base = mix(base, uLeaf.rgb * (0.3 + 2.6 * dot(base, vec3(0.3, 0.6, 0.1))), vMat.z * uLeaf.w * (1.0 - gSnow) * (0.8 + 0.4 * (h3 - 0.5)));
+        if (uWxLeaf.w > 0.0) base = mix(base, uWxLeaf.rgb * (0.3 + 2.6 * dot(base, vec3(0.3, 0.6, 0.1))), vMat.z * uWxLeaf.w * (1.0 - gSnow) * (0.8 + 0.4 * (h3 - 0.5)));
         if (uWx.y < 1e8 || uWx.z > 0.0) {
           // Snow down to where the season lets it lie, or a coat of whatever has been falling.
           float over = length(-vViewPosition - uPC) - uPR, lie = max(smoothstep(-260.0, 240.0, over - uWx.y + (h3 - 0.5) * 700.0 + (h4 - 0.5) * 500.0), uWx.z * smoothstep(1.02 - uWx.z, 1.25 - uWx.z, 0.25 + h2 * 0.6 + h1 * 0.25) * (1.0 - smoothstep(1500.0, 6000.0, vd) * 0.6));
-          lie *= (1.0 - 0.9 * gRock) * (1.0 - gSnow) * (1.0 - gLava) * (uAir.y > 0.5 ? smoothstep(0.6, 2.5, over) : 1.0); base = mix(base, uCoat * (0.86 + 0.28 * h2), lie); gSnow = max(gSnow, lie); gBump *= 1.0 - 0.45 * lie;
+          lie *= (1.0 - 0.9 * gRock) * (1.0 - gSnow) * (1.0 - gLava) * (uAir.y > 0.5 ? smoothstep(0.6, 2.5, over) : 1.0); base = mix(base, uWxCoat * (0.86 + 0.28 * h2), lie); gSnow = max(gSnow, lie); gBump *= 1.0 - 0.45 * lie;
         }
         // Grit: hard little edges, close to.
         base *= 1.0 + (smoothstep(0.4, 0.6, h0) - 0.5) * 0.22 * f0 * (1.0 - gSnow * 0.7);

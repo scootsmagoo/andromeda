@@ -45,7 +45,7 @@ uniform vec3 uStarAmb;
 uniform float uTown;
 uniform vec3 uUpV;      // straight up where the camera is
 uniform vec3 uShine;     // colour of the world below, for whatever hangs over it
-uniform vec4 uWx, uLeaf; uniform vec3 uCoat; // weather: see LitUniforms
+uniform vec4 uWx, uWxLeaf; uniform vec3 uWxCoat; // weather: see LitUniforms
 uniform vec4 uSea;      // how fast daylight goes with depth, and whether to bother: only with the eye under water
 vec3 seaDim(float r, float k) { return uSea.w > 0.0 ? exp(-uSea.rgb * max(uPR - r, 0.0) * k) : vec3(1.0); }
 float airmass(float mu) { mu = max(mu, 0.0); return 1.0 / (mu + 0.085 * exp(-6.0 * mu)); }

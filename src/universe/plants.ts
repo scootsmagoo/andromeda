@@ -57,9 +57,9 @@ export const KINDS: readonly PlantKind[] = [
   { id: 'umbrella', name: 'Umbrella leaf', slot: 'shrub', on: 'TOXP', many: 70, where: (l) => Math.max(l.bank, under(l) * l.damp), drift: 20, gap: 0.5, size: [0.7, 1.5], pick: { item: 'umberroot', lo: 1, hi: 2, act: 'Dig up an umber root' } },
   { id: 'gorse', name: 'Gorse', slot: 'shrub', on: 'TOX', many: 130, where: (l) => meadow(l) * (0.4 + 0.6 * l.high), drift: 40, gap: 0.62, size: [0.6, 1.5] },
   { id: 'heath', name: 'Heath', slot: 'shrub', on: 'TXI', many: 420, where: (l) => Math.max(l.high * (1 - l.rock), 0.25 * meadow(l)) * (1 - l.snow * 0.6), drift: 34, gap: 0.45, size: [0.6, 1.2], pick: { item: 'heathertip', lo: 2, hi: 4, act: 'Strip the heath tips' }, press: 'Grows where nothing else will and is very quiet about it.' },
-  { id: 'barrel', name: 'Barrel cactus', slot: 'shrub', on: 'D', always: true, many: 190, where: dry, drift: 42, gap: 0.55, size: [0.35, 1.25], solid: true },
+  { id: 'barrel', name: 'Barrel cactus', slot: 'shrub', on: 'D', always: true, many: 190, where: (l) => Math.max(dry(l), 0.4 * (1 - l.rock)), drift: 42, gap: 0.55, size: [0.35, 1.25], solid: true },
   { id: 'paddle', name: 'Paddle cactus', slot: 'shrub', on: 'D', always: true, many: 130, where: dry, drift: 46, gap: 0.58, size: [0.6, 1.3], solid: true, pick: { item: 'paddlefig', lo: 1, hi: 4, act: 'Twist off the paddle figs' } },
-  { id: 'sword', name: 'Sword rosette', slot: 'shrub', on: 'DXO', many: 120, where: (l) => Math.max(dry(l) * 0.8, l.shore), drift: 36, gap: 0.5, size: [0.5, 1.3] },
+  { id: 'sword', name: 'Sword rosette', slot: 'shrub', on: 'DXO', many: 120, where: (l) => Math.max(dry(l) * 0.8, 0.75 * l.damp * (1 - l.rock * 0.7), l.shore), drift: 36, gap: 0.5, size: [0.5, 1.3] },
   { id: 'scrub', name: 'Wire scrub', slot: 'shrub', on: 'DPI', always: true, many: 190, where: (l) => (1 - l.brook) * (0.35 + 0.65 * l.turf), drift: 55, gap: 0.36, size: [0.5, 1.4] },
   { id: 'rimebush', name: 'Rime bush', slot: 'shrub', on: 'I', always: true, many: 170, where: (l) => 0.3 + 0.7 * l.wood, drift: 40, gap: 0.5, size: [0.5, 1.5] },
   { id: 'fanweed', name: 'Lace fan', slot: 'shrub', on: 'XPO', many: 110, where: (l) => 0.2 * l.turf + 0.8 * under(l), drift: 22, gap: 0.5, size: [0.6, 1.6] },
@@ -98,6 +98,9 @@ export const KINDS: readonly PlantKind[] = [
   { id: 'blister', name: 'Blister moss', slot: 'floor', on: 'P', always: true, many: 420, where: (l) => 0.3 + 0.7 * l.damp, drift: 11, gap: 0.5, size: [0.6, 1.8], lies: true },
   { id: 'hoar', name: 'Hoar needles', slot: 'floor', on: 'I', always: true, many: 2400, where: (l) => 0.3 + 0.7 * l.snow * (1 - l.rock), drift: 11, gap: 0.42, size: [0.6, 1.8], lies: true },
   { id: 'pebble', name: 'Pebbles', slot: 'floor', on: 'TOXDIPB', always: true, many: 800, where: (l) => saturate(0.3 + 0.7 * (1 - l.turf) + 2 * l.brook + l.bank + 0.5 * l.shore), drift: 9, gap: 0.36, size: [0.5, 1.9], lies: true },
+  // Where nothing grows there are still stones, fallen where they fell.
+  { id: 'boulders', name: 'Boulders', slot: 'shrub', on: 'B', always: true, many: 46, where: (l) => 0.75 + 0.25 * l.rock, drift: 52, gap: 0.55, size: [0.45, 2.1], lies: true },
+  { id: 'spall', name: 'Broken stone', slot: 'floor', on: 'B', always: true, many: 420, where: () => 1, drift: 15, gap: 0.5, size: [0.6, 2], lies: true },
   { id: 'twigs', name: 'Twigs', slot: 'floor', on: 'TXPOD', always: true, many: 330, where: (l) => under(l) + 0.15 * l.turf + 0.4 * l.shore, drift: 12, gap: 0.3, size: [0.7, 1.5], lies: true },
 ];
 export const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<string, PlantKind>;
@@ -122,7 +125,7 @@ export function dealt(d: PlanetDef): Hand {
   // Two odd ones, and one more for the strangest places.
   if (w === 'X') { const some = KINDS.filter((k) => k.slot === 'odd' && !out.includes(k)); out.push(r.pick(some)); }
   const f = d.flora, p = d.palette, hue = r.next(), by = [...PETALS].sort(() => r.next() - 0.5), ice = w === 'I';
-  const leaf: Rgb = f?.leaf ?? (ice ? hex('#6f8f97') : hex('#6d7a45')), alt: Rgb = f?.leafAlt ?? (ice ? hex('#a9c8d6') : hex('#97935a')), stone = mixRgb(p.rock, p.low, 0.3);
+  const leaf: Rgb = f?.leaf ?? (ice ? hex('#6f8f97') : hex('#6d7a45')), alt: Rgb = f?.leafAlt ?? (ice ? hex('#a9c8d6') : hex('#97935a')), stone = mixRgb(p.rock, p.low, w === 'B' ? 0.65 : 0.3);
   const tones: Tones = {
     leaf, alt, bark: f?.bark ?? hex('#5a4a3a'), grass: p.grass, dry: mixRgb(w === 'X' ? mixRgb(p.low, p.sand, 0.5) : hex('#a89058'), p.lowAlt, 0.3), moss: w === 'X' ? mixRgb(alt, p.grass, 0.5) : ice ? hex('#4d5f4a') : w === 'P' ? hex('#8d8a1e') : mixRgb(hex('#5c7a1e'), p.grass, 0.35), stone,
     petals: w === 'X' ? [hsl(hue, 0.75, 0.6), hsl((hue + 0.33) % 1, 0.7, 0.6), hsl((hue + 0.6) % 1, 0.8, 0.65), hsl((hue + 0.8) % 1, 0.6, 0.7)] : ice ? [[0.5, 0.72, 0.95], [0.72, 0.6, 0.95], [0.85, 0.9, 1], [0.35, 0.8, 0.85]] : by,

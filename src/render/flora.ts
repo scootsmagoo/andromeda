@@ -468,7 +468,7 @@ export class FloraKit {
       const bl = bloom(rng.seed(), f.leaf, f.glow > 0 ? f.leafAlt : rng.pick(petals), f.glow * 2);
       this.geo.set('bloom', { near: bl, far: bl, mat: grassMat, shadow: false, height: 1 });
     }
-    const rc = mixRgb(def.palette.rock, def.palette.low, 0.25);
+    const rc = mixRgb(def.palette.rock, def.palette.low, def.type === 'molten' || def.type === 'barren' ? 0.7 : 0.25);
     const rockMat = patchLit(new THREE.MeshStandardMaterial({ color: new THREE.Color(...rc), roughness: 0.92 }), lit, {
       key: 'rock', uniforms: { uDetail: { value: tex.detail } },
       vertPars: 'varying vec3 vOP; varying vec3 vON;',

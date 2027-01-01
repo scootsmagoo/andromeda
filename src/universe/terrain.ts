@@ -233,7 +233,8 @@ export class Terrain {
       blend([0.02, 0.012, 0.01], lava * 0.8);
     } else if (d.type === 'exotic' && d.terrain.crackAmp > 0) {
       const k = Math.abs(n1.fbm(x + 500, y, z, 5200, 5, 4, 0.5));
-      lava = (1 - smoothstep(0, 0.02, k)) * 0.6;
+      // Here and there, not one net over the whole country.
+      lava = k < 0.014 ? (1 - smoothstep(0, 0.014, k)) * 0.6 * smoothstep(0.02, 0.3, n1.fbm(x, y + 900, z, 9000, 2, 40, 0.5)) : 0;
     }
 
     out.r = clamp(r, 0, 1);

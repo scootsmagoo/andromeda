@@ -10,11 +10,12 @@ import type { Mount, Reins } from '../../ride';
 import type { Giant } from './giant';
 
 const a = V(), b = V(), q = new THREE.Quaternion(), up = V(), look = V();
+const LIFTS = [0, 0.18, 0.36, 0.6, 0.9];
 /** What it is like up there, for each of those that let themselves be ridden. */
 export interface Seat { /** Where one sits: a bone, and a point of the resting body. */ bone: number; at: P3; /** Metres the camera stands back. */ far: number; keys: [string, string][]; /** One moment of it. `to` is where the rider looks, as a heading. */ steer(dt: number, k: Reins, to: number): void; /** Where one gets off, patch metres, if it is not down the side of it. */ off?: () => V3; /** Why not now. */ stuck?: () => string | null }
 /** A giant with the player on it. */
 export class Back implements Mount {
-  readonly id = 'giant'; readonly pos = V(); on = false; private look = 0; private pitch = -0.12; private idle = 9; private outside = true; readonly parting = 'Climb down';
+  private over = 0; readonly id = 'giant'; readonly pos = V(); on = false; private look = 0; private pitch = -0.12; private idle = 9; private outside = true; readonly parting = 'Climb down';
   constructor(readonly G: Giant, readonly o: Seat) {}
   get name() { return this.G.P.stead.name; } get speed() { return Math.hypot(this.G.v, this.G.rise); }
   private sit(out: V3) { return this.G.body.where(this.o.bone, this.o.at, out); }
@@ -26,7 +27,12 @@ export class Back implements Mount {
   fov() { return 66 + Math.min(14, this.speed * 0.4); }
   camera(pos: V3, quat: THREE.Quaternion, on: Footing) {
     const P = this.G.P, h = this.G.yaw - this.look, c = Math.cos(this.pitch); this.sit(a); P.seat.dirGlobal(look.set(Math.sin(h) * c, Math.sin(this.pitch), Math.cos(h) * c), look); P.seat.dirGlobal(up.set(0, 1, 0), up); P.seat.global(a.x, a.y + (this.outside ? 2.4 : 1.35), a.z, b); pos.copy(b);
-    if (this.outside) { this.G.ghost = true; for (let d = this.o.far; d > 2; d *= 0.86) { pos.copy(b).addScaledVector(look, -d); P.seat.local(pos, a); if (a.y > P.land(a.x, a.z) + 0.8 && !on.blocked(pos)) break; } this.G.ghost = false; }
+    if (this.outside) {
+      // Some of them have a good deal of themselves behind the saddle: up over it, rather than through it.
+      const G = this.G, free = (k: number, t: number) => { pos.copy(b).addScaledVector(look, -k).addScaledVector(up, k * t); P.seat.local(pos, a); G.ghost = false; const body = G.blocked(a); G.ghost = true; return !body && a.y > P.land(a.x, a.z) + 0.8 && !on.blocked(pos); }, F = this.o.far; let best = 2.4, want = 0;
+      for (let d = F; d > 5; d *= 0.8) { let got = false; for (const t of LIFTS) if (free(d, t) && free(d * 0.6, t)) { best = d; want = t; got = true; break; } if (got) break; }
+      this.over += (want - this.over) * 0.07; if (!free(best, this.over)) { this.over = want; } pos.copy(b).addScaledVector(look, -best).addScaledVector(up, best * this.over); G.ghost = false; look.multiplyScalar(F * 0.25).add(b).sub(pos).normalize();
+    }
     lookQuat(look, up, quat); pos.applyQuaternion(on.quat).add(on.pos); quat.premultiply(on.quat);
   }
   seat(pos: V3, quat: THREE.Quaternion, pose: AndroidPose, on: Footing) {

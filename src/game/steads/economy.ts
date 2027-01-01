@@ -66,6 +66,8 @@ function bagOf(c: Ctx): TradeBag {
   t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).slice(-40).map(([k, v]) => [k, mendLedger(v)])); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
 }
 export function ledgerOf(c: Ctx, b: PlanetBody): Ledger { const t = bagOf(c), k = worldKey(c, b); return (t.worlds[k] ??= freshLedger()); }
+/** Sleeps so many seconds of the road away. Time goes by for prices and for everybody’s timetable, but shares and hired hands are not paid for it, or a nap would be the best trade there is. */
+export function sleepOn(c: Ctx, secs: number) { const t = bagOf(c); for (const k in t.worlds) { const L = t.worlds[k]!; for (const s in L.shares) L.shares[s]![1] += secs; for (const r of L.routes) r.t += secs; } c.deals.p.clock += secs; c.rest(secs); c.keep(); }
 let warAt = -1, war = false;
 /** The moment, as the economy counts it: seconds of play, and local days. */
 export function nowOf(c: Ctx, b: PlanetBody): Now { const clock = c.deals.p.clock; if (Math.abs(clock - warAt) > 20) { warAt = clock; war = c.war.clashes.some((q) => q.ly === 0); } return { clock, day: c.time / b.def.day, war }; }

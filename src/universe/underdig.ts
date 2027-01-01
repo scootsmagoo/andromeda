@@ -25,10 +25,19 @@ export function shineOn(R: Hollow, u: Under, x: number, y: number, z: number, nx
 }
 const UP: readonly P3[] = [[0, 1, 0], [0.64, 0.77, 0], [-0.64, 0.77, 0], [0, 0.77, 0.64], [0, 0.77, -0.64]];
 
+/** Where the named places came out. One that fell in a crack is moved to the nearest spot with elbow room. */
+export function settled(u: Under, R: Hollow): Record<string, P3> {
+  const out: Record<string, P3> = {}; for (const [k, p] of Object.entries(u.spots)) {
+    if (!Number.isNaN(p[1])) { out[k] = [...p]; continue; } const at = (x: number, z: number) => R.floor(x, Math.min(u.t(x, z) - 4, u.h(x, z) + 7), z, 90); let best: P3 | null = null;
+    for (let i = 0; i < 40 && !best; i++) { const a = i * 2.4, q = 1.35 * Math.sqrt(i), x = p[0] + Math.cos(a) * q, z = p[2] + Math.sin(a) * q, y = at(x, z); if (y !== null && R.at(x, y + 1.2, z) > 0.95 && R.ceiling(x, y + 0.3, z, 90) - y > 2.6 && R.normal(x, y + 0.3, z, { x: 0, y: 1, z: 0 }).y > 0.72) best = [x, y, z]; }
+    out[k] = best ?? [p[0], at(p[0], p[2]) ?? u.h(p[0], p[2]), p[2]];
+  } return out;
+}
+
 /** The whole of one, a little at a time: a worker does it in one go, and where there are no workers, whoever has time. */
 export function* dig(sort: Sort, seed: number): Generator<void, Dug> {
   const u = planUnder(sort, seed), R = new Hollow(u.min, u.max, u.cell); yield; yield* R.fill(shapeOf(u));
-  const spots: Dug['spots'] = {}; for (const [k, p] of Object.entries(u.spots)) spots[k] = Number.isNaN(p[1]) ? [p[0], R.floor(p[0], Math.min(u.t(p[0], p[2]) - 4, u.h(p[0], p[2]) + 7), p[2], 90) ?? u.h(p[0], p[2]), p[2]] : [...p]; yield;
+  const spots = settled(u, R); yield;
   const o = new Float32Array(7), patches: Patch[] = [], ceil: number[] = [], grow = new Noise(hash32(seed, 0x99)); let n = 0;
   for (const p of yield* skin(R, 48)) {
     const c = p.pos.length / 3, L = new Float32Array(c * 4), D = new Float32Array(c * 3), M = new Float32Array(c * 4);

@@ -28,7 +28,7 @@ export const KIN: Record<Sort, readonly Kin[]> = {
   sump: [{ plan: 'hermit', n: 2, size: 1, at: 's0', r: 7, a: [0.3, 0.33, 0.33], b: [0.5, 0.56, 0.5], glow: [0.4, 1, 0.9], pace: 0.3 }, { plan: 'skate', n: 2, size: 1.2, at: 's1', r: 12, a: [0.1, 0.16, 0.22], b: [0.3, 0.6, 0.7], glow: [0.2, 0.9, 1], pace: 1.2, air: 2.4, y: [-14, -5] }],
   bellows: [{ plan: 'bowler', n: 4, size: 0.9, at: 's1', r: 16, a: [0.4, 0.34, 0.26], b: [0.6, 0.55, 0.45], glow: [0.5, 0.8, 1], pace: 1, shy: 4 }],
   lowair: [{ plan: 'hermit', n: 3, size: 1.1, at: 's0', r: 16, a: [0.4, 0.38, 0.14], b: [0.55, 0.55, 0.2], glow: [0.9, 1, 0.2], pace: 0.3 }],
-  den: [{ plan: 'hermit', n: 1, size: 6, at: 'beast', r: 0.1, a: [0.24, 0.24, 0.22], b: [0.42, 0.44, 0.36], glow: [0.3, 1, 0.85], pace: 0 }],
+  den: [{ plan: 'hermit', n: 1, size: 5.5, at: 'beast', r: 0.1, a: [0.24, 0.24, 0.22], b: [0.42, 0.44, 0.36], glow: [0.3, 1, 0.85], pace: 0.4 }],
   loose: [{ plan: 'lanternwing', n: 4, size: 1.2, at: 't4', r: 3, a: [0.36, 0.3, 0.5], b: [0.7, 0.6, 0.9], glow: [0.7, 0.5, 1], pace: 0.5 }],
 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), Z = new THREE.Vector3(), L = new THREE.Vector3();

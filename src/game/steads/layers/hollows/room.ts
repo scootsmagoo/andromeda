@@ -23,7 +23,7 @@ export class GrotRoom implements Room {
   constructor(private c: Ctx, readonly site: Grot, readonly kit: UnderKit, readonly life: UnderLife, private kept: Kept) {
     const s = (this.sort = site.sort), d = (this.deck = new UnderDeck(c.world, kit, { id: `grot-${site.id}`, name: site.name, seed: site.seed })), r = new Rng(hash32(site.seed, 0x7a1e)); this.W = WORDS[s]; this.lifts = [...kit.plan.lifts]; this.sail = new Sail(d, this.lifts); life.settle(d); for (const k in kit.dug!.spots) this.where[k] = d.spot(k);
     for (const i of [0, 1]) { const at = this.where[`s${i}`]!, A = d.mover('pack'), B = d.mover('packlid'), e = { at, i, k: this.got(2 << i) ? 1 : 0, r: r.range(0, 6.28), A, B }; A.lit(at); B.lit(at); A.set(at, Q.setFromAxisAngle(UP, e.r)); this.lid(e); this.crates.push(e); d.solids.box({ x: at.x, z: at.z, r: e.r, hx: 0.5, hz: 0.36, y0: at.y - 0.3, y1: at.y + 0.72, top: true }); }
-    this.beast = s === 'den' ? life.all[0] ?? null : null; if (this.beast) { this.beast.pos.copy(this.where.beast!); this.beast.wait = 1e9; } this.show();
+    this.beast = s === 'den' ? life.all[0] ?? null : null; if (this.beast) { this.beast.pos.copy(this.where.beast!); this.beast.to.copy(this.where.beast!); this.beast.home.copy(this.where.beast!); this.beast.wait = 1e9; this.beast.S.head = 0.5; const q = this.where.beast!; d.solids.box({ x: q.x, z: q.z, r: 0.5, hx: 4, hz: 4.4, y0: q.y - 1, y1: q.y + 6 }); } this.show();
   }
   private got(bit: number) { return (this.kept.get() & bit) !== 0; }
   private keep(bit: number) { this.kept.set(this.kept.get() | bit); if (this.kept.get() === 7) this.c.done(this.site, 'hoard'); }
@@ -53,7 +53,7 @@ export class GrotRoom implements Room {
     if (this.bad > 14) { this.bad = 0; this.out(c, 'You crawl back up to the ledge', 'It is easier by the stones'); }
   }
   private den(dt: number, c: Ctx, feet: V3) {
-    const B = this.beast; if (!B) return; B.wait = 1e9; B.bolt = 0; const w = c.walker!, l = feet.distanceTo(B.pos), near = smoothstep(27, 9, l), loud = w.grounded || w.vel.y < -3 ? saturate((w.speed - 2.6) / 3.5) : w.jetting ? 1 : 0; const was = this.stir; this.stir = clamp(this.stir + dt * (loud * near * 0.75 - (loud * near > 0.02 ? 0 : 0.16)), 0, 1.01);
+    const B = this.beast; if (!B) return; B.wait = 1e9; B.bolt = 0; B.to.copy(B.pos); const w = c.walker!, l = feet.distanceTo(B.pos), near = smoothstep(27, 9, l), loud = w.grounded || w.vel.y < -3 ? saturate((w.speed - 2.6) / 3.5) : w.jetting ? 1 : 0; const was = this.stir; this.stir = clamp(this.stir + dt * (loud * near * 0.75 - (loud * near > 0.02 ? 0 : 0.16)), 0, 1.01);
     if (was < 0.35 && this.stir >= 0.35) { c.audio.steed('grumble', 0.9, 6, 2); c.say('It stirs', 'Stand still, or go slower'); } if (was < 0.72 && this.stir >= 0.72) { c.audio.steed('snort', 1, 7, 1); c.shake(0.25); c.say('It is nearly awake', 'Stand still', true); } if (this.stir >= 1) { this.stir = 0; c.audio.steed('call', 1, 8, 0); c.audio.boom?.(6, 0.7); c.shake(0.9); this.out(c, 'It wakes, and breathes out', 'You are back at the way in. It has gone to sleep again'); }
   }
   private plumb(_dt: number, c: Ctx) { if ((this.drawn2 -= _dt) < 0) { this.drawn2 = 2 + Math.random() * 5; c.audio.chime(84 + Math.floor(Math.random() * 4) * 3, 0.08, 1.5, Math.random() - 0.5); } }

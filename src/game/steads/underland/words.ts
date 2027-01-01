@@ -25,7 +25,7 @@ export const TALE: Record<Big, Tale> = {
     secrets: [{ title: 'Behind the roots', text: '', table: 'hoard' }, { title: 'A counter’s book', text: 'Year 1. Lights: 9,212.\nYear 2. Lights: 9,212. I suspect myself.\nYear 9. Found that if I hum, a patch over the middle cap hums back in light. Have not told anybody. It knows two tunes. I only taught it one.', table: 'locker' }, { title: 'Under the leaning cap', text: '', table: 'crate' }],
   },
   stillsea: {
-    names: ['The Stillsea', 'Underwater', 'The Quiet Reach'], air: 'A sea with a roof on it', title: 'Ferries nobody',
+    names: ['The Stillsea', 'The Long Water', 'The Quiet Reach'], air: 'A sea with a roof on it', title: 'Ferries nobody',
     above: 'It goes down to a beach. There is a boat, and a sea to put it on. No wind, mind. You will have to row.',
     first: 'Tide is out. It has been out since my grandmother. Take my boat, I only sit in it. There is a light on the island that has been dark for thirty years, and I am tired of steering by bumping into things.',
     task: 'It wants three things. The glass is in the wreck on the reef, where my uncle put it, with the boat still round it. Oil you skim off the bright water to the other side. And the wheel on the island wants turning, to get the shutters up.',

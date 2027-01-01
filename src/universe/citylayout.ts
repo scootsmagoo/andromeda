@@ -1,4 +1,5 @@
-import { flavourLook, flavourOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
+import { flavourLook, flavourOf, isPrime, partOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
+import { fabric, giant } from './capital/skyline/forms';
 import { GIANT, heaped, shaped, type Shape } from './capital/skyline/shape';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
@@ -354,6 +355,7 @@ export class CityLayout {
       if (o.plot?.def.form) { o.plot.def.form(o, rng, T); for (const v of o.vols) v.bare ??= true; }
       else if (z?.civic && z.civic !== 'heart' && z.civic !== 'plot') civicForm(z.civic, o.scheme!).build(o, rng, T, o.scheme!);
       else if (z?.enclave) FORMS[z.enclave.people][z.civic ? 'heart' : 'block'](o, rng, T, z.enclave);
+      else if ((s.kind === 'mega' && this.world && giant(o, rng, T, partOf(this, face, cx, cy))) || (s.kind === 'built' && isPrime(this) && fabric(o, rng, T, partOf(this, face, cx, cy)!))) { /* Done. */ }
       else ({ mega, plaza, built: build, landmark })[s.kind](o, rng, T);
     }
     const hit = this.wrecks.size ? this.wrecks.get(o.key) : undefined;

@@ -70,6 +70,8 @@ export { FLAVOURS, type Flavour } from './skyline/shape';
 export const flavourOf = (L: CityLayout, face: number, cx: number, cy: number): Flavour | null => (!isPrime(L) || wardAt(L, face, cx, cy) ? null : flavourAt(face, cx, cy, L.N));
 /** How a block of Venar Prime differs from the plan that every city world has, or null on any other. */
 export const shapeAt = (L: CityLayout, face: number, cx: number, cy: number): Shape | null => { if (!isPrime(L)) return null; const w = wardAt(L, face, cx, cy); return w ? WARD_SHAPE[w] : FLAVOUR_SHAPE[flavourAt(face, cx, cy, L.N)]; };
+/** Ward or flavour, whichever it has; null off Venar Prime. */
+export const partOf = (L: CityLayout, face: number, cx: number, cy: number): WardId | Flavour | null => wardAt(L, face, cx, cy) ?? flavourOf(L, face, cx, cy);
 /** What a district makes of the look it would have had. */
 export function flavourLook(base: CityLook, f: Flavour): CityLook {
   const q = FLAVOUR_SHAPE[f], t = TEMPERS[q.temper]; let seed = base.seed; const want = f === 'lights' ? 'pleasure' : f === 'works' ? 'forge' : f === 'market' ? 'bazaar' : f === 'finance' ? 'court' : null;

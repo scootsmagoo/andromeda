@@ -451,8 +451,20 @@ void skinBody(vec3 vp, vec3 N) {
   gEmit += win * F * mix(vec3(1.0), tint * 1.25, glassy) * mirror(reflect(V, gn), vp, u, y, seed, fp, dist, T, up, N, gDay);
   if (street) gEmit += glowIn * (1.0 - 0.6 * F);
   else gEmit += win * (1.0 - F) * (room * lit * mix(0.09, 1.0, night) + dayRoom * (gDay + skyAt(vp, N))) * mix(1.0, 2.6, smoothstep(4000.0, 26000.0, dist));
-  // A lit crown on some towers.
-  if (H > 90.0 && s2 > 0.62 && vF.z > 6.0 && sk < 3) gEmit += mix(uCLight, vec3(1.0, 0.93, 0.85), 0.3) * smoothstep(max(1.6, fp), 0.0, abs(H - 1.2 - y)) * min(1.0, 1.6 / fp) * night * 0.7;
+  // Towers have metal round the top, and after dark they are lit from every ledge, up their corners or in rings; the light is the quarter's own.
+  if (H > 64.0 && !street) {
+    float how = fract(seed * 83.0), big = smoothstep(64.0, 150.0, H), rim = H - y, band = clamp(H * 0.035, 3.0, 26.0);
+    if (how > 0.4 && vF.z > 4.0) { float on = smoothstep(band + fp, band - fp, rim) * big * (1.0 - win * 0.7); gAlb = mix(gAlb, (fract(how * 7.0) < 0.55 ? vec3(0.26, 0.15, 0.075) : vec3(0.42, 0.3, 0.12)) * ao, on * 0.8); gMe = mix(gMe, 0.6, on); gRo = mix(gRo, 0.38, on); }
+    if (night > 0.0) {
+      vec3 own = mix(hood(), vec3(1.0, 0.84, 0.6), 0.35), e = vec3(0.0);
+      // A wash of light from the foot of each tier, and what is left of it at the top.
+      if (how < 0.62) e += wall * own * (1.0 - win) * (vG.z > 6.0 ? 2.1 * exp(-(y - vG.z) / (7.0 + 0.05 * H)) : 0.0) + wall * own * (1.0 - win) * 1.1 * exp(-rim / (band * 0.9));
+      if (sides == 4.0 && how > 0.3 && how < 0.56) { float w = max(0.45, fp * 0.8); e += own * smoothstep(w, 0.0, corner) * (0.45 / w) * 2.4; }
+      if (how > 0.78) { float every = fh * (6.0 + floor(fract(seed * 19.0) * 9.0)), w = max(0.5, fp * 0.8), d = abs(fract((y - vG.z) / every) - 0.5) * every; e += own * smoothstep(w, 0.0, every * 0.5 - d) * (0.5 / w) * 1.3; }
+      if (s2 > 0.5 && vF.z > 4.0) { float w = max(1.4 + 0.003 * H, fp); e += mix(own, uCLight, 0.3) * smoothstep(w, 0.0, abs(rim - 1.4)) * min(1.0, (1.4 + 0.003 * H) / fp) * 2.0; }
+      gEmit += e * big * night;
+    }
+  }
   gSoft = 1.0 - win; gWin = street ? 0.0 : win;
 #endif
 #endif

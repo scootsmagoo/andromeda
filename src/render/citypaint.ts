@@ -343,7 +343,7 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   if (uKnot.w >= 0.0 && cFace == int(uPrime.z)) { float d = abs(float(id.x) + f.x - uKnot.w) * M.x; mile = cstripe(d, max(40.0, fa.x * 0.5), fa.x); }
   if (ruled && world) {
     // The great avenues, pale with paving and glass, and the towns between them each with its own weather of money.
-    float far_ = smoothstep(20.0, 160.0, fp) * painted; col *= mix(1.0, (0.62 + 0.75 * cRaw) * (0.8 + 0.4 * cbyte(chash(cFace + 71, id.x >> 5, id.y >> 5, 4), 16)), far_);
+    float far_ = smoothstep(20.0, 160.0, fp) * painted * smoothstep(1500.0, 16000.0, alt); col *= mix(1.0, (0.62 + 0.75 * cRaw) * (0.8 + 0.4 * cbyte(chash(cFace + 71, id.x >> 5, id.y >> 5, 4), 16)), far_);
     // Too far off for shadows, high ground and low still differ, and here and there a cluster of towers has the sun on it.
     uint b4 = chash(cFace + 72, id.x >> 2, id.y >> 2, 5), b16 = chash(cFace + 73, id.x >> 4, id.y >> 4, 6);
     float n4 = 1.0 - smoothstep(250.0, 800.0, fp), n16 = 1.0 - smoothstep(1000.0, 3200.0, fp), up4 = cbyte(b4, 0), up16 = cbyte(b16, 0);
@@ -400,10 +400,10 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
   float M2 = cRaw * cRaw * cRaw * cRaw * 4.4;
   if (ruled && world) {
     // Laid out with a ruler: towns as strips of brighter and dimmer light, and between them avenues that can be followed from one horizon to the other.
-    float d = length(vDirP - uKnot.xyz) * uPR, near_ = exp(-d / 26000.0), k = smoothstep(20.0, 160.0, fp);
+    float d = length(vDirP - uKnot.xyz) * uPR, near_ = exp(-d / 26000.0), k = smoothstep(20.0, 160.0, fp) * smoothstep(5000.0, 40000.0, alt);
     web *= mix(1.0, (0.28 + 0.62 * M2 + 1.2 * near_) * (0.25 + 1.5 * tell * tell), k);
     web += gold * lines * k * (0.16 + 0.6 * M2 + 1.6 * near_) * (0.5 + 0.5 * tell) + mix(gold, pale, 0.5) * k * (1.5 * exp(-d * d / 2.2e7) + 0.5 * exp(-d / 9000.0));
-    web += vec3(1.0, 0.8, 0.52) * mile * k * (0.55 + 1.9 * exp(-d / 150000.0));
+    web += vec3(1.0, 0.8, 0.52) * mile * smoothstep(1500.0, 16000.0, alt) * (0.55 + 1.9 * exp(-d / 150000.0));
   } else if (orbit > 0.0) {
     // From orbit the great roads and ring towns carry the picture, with the ordinary glow as a faint ground.
     vec3 v2 = cvoro(vDirP * (uPR / 230000.0) + 140.0 + 0.1 * (dt.w - 0.5)); float p2 = fp / 230000.0;
@@ -414,6 +414,8 @@ void cityGround(inout vec3 base, inout float ao, vec4 dt, float vd) {
     vec3 w = (0.1 + M2) * web * 0.75 + gold * ((veins * 0.55 + rings * 0.35 * vo.z) * (0.12 + 0.9 * M2) * (0.4 + arc) + trunk * (0.3 + 0.7 * arc) + halo * 0.5 * arc) + pale * core * 0.7 * (0.3 + M2);
     w += pale * 1.2 * exp(-length(vDirP - uKnot.xyz) * uPR / 14000.0); web = mix(web, w, orbit);
   }
+  // Along the ground one sees walls and not the street between them.
+  if (world) { float flat_ = clamp(alt / max(vd, 1.0), 0.0, 1.0); web *= mix(mix(0.16, 0.7, smoothstep(0.05, 0.6, flat_)), 1.0, smoothstep(6000.0, 50000.0, alt)); }
   // The eye opens for the dark side seen from space as it does in a night street, so its lights must keep pace.
   float boost = mix(1.0, 6.5, smoothstep(0.02, 0.35, alt / uPR));
   e = mix(e, web * bright * 0.6 * taken * boost, high);

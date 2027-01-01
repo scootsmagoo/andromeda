@@ -24,8 +24,8 @@ const HIGH: Record<HullStyle, Mix> = {
 };
 const TRIM: Record<HullStyle, SkinId> = { brass: S.Metal, clean: S.Solid, patched: S.Metal, crystal: S.Crystal, organic: S.Green, iron: S.Solid };
 
-const box = ([x0, x1, z0, z1]: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
-const inset = ([x0, x1, z0, z1]: Rect, d: number): Rect => [x0 + d, x1 - d, z0 + d, z1 - d];
+export const box = ([x0, x1, z0, z1]: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
+export const inset = ([x0, x1, z0, z1]: Rect, d: number): Rect => [x0 + d, x1 - d, z0 + d, z1 - d];
 
 export const sign = (g: Rng) => (g.chance(0.5) ? 1 : -1);
 function shuffle<V>(g: Rng, a: V[]): V[] {
@@ -34,7 +34,7 @@ function shuffle<V>(g: Rng, a: V[]): V[] {
 }
 
 /** Cuts a plot in two until the pieces are the right size, leaving alleys. */
-function split([x0, x1, z0, z1]: Rect, min: number, gap: number, rng: Rng, out: Rect[] = []): Rect[] {
+export function split([x0, x1, z0, z1]: Rect, min: number, gap: number, rng: Rng, out: Rect[] = []): Rect[] {
   const w = x1 - x0, d = z1 - z0, long = Math.max(w, d);
   if (long < min * 2 + gap || (long < min * 3 && rng.chance(0.18))) {
     out.push([x0, x1, z0, z1]);
@@ -97,7 +97,7 @@ export function build(o: Block, rng: Rng, T: Taste) {
 // Tall.
 
 /** Podium of shops, a terrace garden, a shaft in one of several plans, and something on top. */
-function tower(p: Pen, r: Rect, h: number, T: Taste) {
+export function tower(p: Pen, r: Rect, h: number, T: Taste) {
   const { x, z, hx, hz } = box(r), g = p.r, m = Math.min(hx, hz), st = T.style, trim = TRIM[st];
   const skin = g.weighted(h > 40 ? HIGH[st] : LOW[st]), pod = clamp(h * g.range(0.1, 0.2), 6, 24);
   if (T.look.lively > 0.5) {

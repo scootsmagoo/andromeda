@@ -59,11 +59,13 @@ export function tracksOf(b: PlanetBody): Tracks | null { let t = tracks.get(b); 
 // ---- What is saved
 
 interface TradeBag { worlds: Record<string, Ledger>; load: Partial<Record<Bin, Load>> }
+/** A world only passed through need not be remembered, or it pushes out one where the player owns something. */
+const NOTHING = JSON.stringify(freshLedger());
 const sound = new WeakSet<object>();
 function bagOf(c: Ctx): TradeBag {
   const t = c.bag<TradeBag>('trade', () => ({ worlds: {}, load: {} })); if (sound.has(t)) return t;
   const w = t.worlds as unknown, l = t.load as unknown, good = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-  t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).slice(-40).map(([k, v]) => [k, mendLedger(v)])); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
+  t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).map(([k, v]) => [k, mendLedger(v)] as const).filter(([, v]) => JSON.stringify(v) !== NOTHING).slice(-60)); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
 }
 export function ledgerOf(c: Ctx, b: PlanetBody): Ledger { const t = bagOf(c), k = worldKey(c, b); return (t.worlds[k] ??= freshLedger()); }
 /** Sleeps so many seconds of the road away. Time goes by for prices and for everybody’s timetable, but shares and hired hands are not paid for it, or a nap would be the best trade there is. */

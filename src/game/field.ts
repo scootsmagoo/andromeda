@@ -184,7 +184,8 @@ export class Field {
     // The latest last, so that the oldest are the first to be forgotten.
     delete all[k]; all[k] = [...l, what];
     const keys = Object.keys(all);
-    if (keys.length > 1600) delete all[keys[0]!];
+    // Somewhere only looked at goes before anywhere that something was done.
+    if (keys.length > 2400) delete all[keys.find((q) => all[q]!.every((x) => x === 'seen')) ?? keys[0]!];
     this.on.changed();
   }
   loot(s: { seed: number; tier: 1 | 2 | 3 }, table: Table, salt: number, title: string): Loot {

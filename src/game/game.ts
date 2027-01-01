@@ -106,7 +106,7 @@ import type { Contact } from '../render/traffic';
 import { Saga } from './saga';
 import { forget } from '../ui/rescue';
 import { unlearn } from '../render/tier';
-import { loadSave, storeSave, type Discovery } from './save';
+import { keeping, loadSave, storeSave, type Discovery } from './save';
 import { Ruin } from './ruin';
 import { MOON } from '../render/battlemoon';
 import { reckon, restoreAll } from '../universe/lost';
@@ -303,6 +303,7 @@ export class Game {
       alarm: (people, stations) => this.alarm(people, stations),
       wrong: (faction) => this.pursuit.wrong(faction < 0 ? this.passing() : faction),
     });
+    keeping.lost = (t, w) => this.hud.toast(t, w);
     this.pursuit = new Pursuit(this.deals, (t, s) => this.hud.toast(t, s), (who, line) => this.hud.shout(who, line));
     this.legion = new Legion(this.deals, (t, s) => this.hud.toast(t, s), (who, line) => this.hud.shout(who, line));
     Object.assign(this.white.style, { position: 'absolute', inset: '0', background: '#fff', opacity: '0', pointerEvents: 'none' });
@@ -414,7 +415,7 @@ export class Game {
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
       steads: () => (this.near ? rollOf(this.near.body).near(this.outdoors.near) : []),
-      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save), get past() { return g.save; },
+      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null && !Array.isArray(o) ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save), get past() { return g.save; },
     };
     this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
       walker: () => (this.mode === 'foot' && !this.strange.inside && !this.cars.at && !this.mount ? this.walker : null), force: (t, l) => this.hud.setForce(t, l), pay: (n) => { this.deals.earn(-n); storeSave(this.save); },

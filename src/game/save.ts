@@ -94,10 +94,12 @@ export function loadSave(): SaveData {
   }
   return fresh();
 }
+/** What to do the first time a save will not go in, and whether the last one did. */
+export const keeping = { ok: true, lost: null as ((why: string, what: string) => void) | null };
 export function storeSave(s: SaveData) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    // Private windows may refuse. The game still runs.
+  let text = ''; try { text = JSON.stringify(s); localStorage.setItem(KEY, text); keeping.ok = true; } catch (e) {
+    // Private windows may refuse, and a full disc too. The game still runs, and says so once.
+    if (!keeping.ok) return; keeping.ok = false; const full = e instanceof Error && /quota/i.test(`${e.name} ${e.message}`);
+    try { keeping.lost?.('Your game is not being saved', full && text ? 'The browser has no room left for it. Free some disc space or clear the data of other sites, then carry on: it saves again by itself.' : 'The browser will not let this page keep anything. Open it in an ordinary window, not a private one, to keep your game.'); } catch { /* Nobody is there to hear it yet. */ }
   }
 }

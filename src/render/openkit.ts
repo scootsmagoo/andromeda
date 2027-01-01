@@ -344,11 +344,11 @@ export function dishHead(L: Look, tilt = 0.6): Kit {
 }
 
 /** Light from the lamps about the place onto everything in it: `from` on. */
-export function lampLight(k: Kit, lamps: readonly Lamp[], base = 0.012, from = 0) {
+export function lampLight(k: Kit, lamps: readonly Lamp[], base = 0.012, from = 0, to = k.nv) {
   k.bake((x, y, z, nx, ny, nz, o) => {
     let r = base, g = base * 0.9, b = base * 0.85;
     for (const l of lamps) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.r * l.r) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, e = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.85 + 0.15) * l.p * f * f) / (1 + d2 * 0.2); r += e * l.c[0]; g += e * l.c[1]; b += e * l.c[2]; }
     o[0] = r; o[1] = g; o[2] = b;
-  }, from);
+  }, from, to);
 }
 export { WARM, COOL, box as drawBox, barrel as drawBarrel, sack as drawSack, bulb };

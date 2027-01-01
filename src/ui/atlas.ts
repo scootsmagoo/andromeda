@@ -279,7 +279,7 @@ export class AtlasPage {
     else {
       const title = (t: string, s: string, far = '') => out.push(el('h4', '', el('b', '', t), el('span', '', s), el('small', '', far)));
       const town = hits.filter((r) => r.under === 'town'), beside = hits.filter((r) => r.under === 'beside'), space = hits.filter((r) => r.under === 'space'), away = hits.filter((r) => r.under === 'away');
-      if (town.length) { title(town[0]!.where, 'Quarters and public buildings'); add(town); }
+      if (town.length) { title(town[0]!.where, 'Quarters, evenings out and public buildings'); add(town); }
       if (beside.length) { title(this.hooks.quarter()?.name ?? 'Right here', ''); add(beside); }
       if (this.group === 'worlds' && !q) { const fam = (w: WorldRow) => by.get(w.parent) ?? w, close = (w: WorldRow) => Math.min(...worlds.filter((o) => fam(o) === fam(w)).map((o) => o.far)); const row = (w: WorldRow) => hits.find((r) => r.world === w.id && r.key === `p${w.id}`); for (const w of worlds.filter((o) => o.parent < 0).sort((a, b) => close(a) - close(b))) for (const o of [w, ...worlds.filter((m) => m.parent === w.id).sort((a, b) => a.far - b.far)]) { const r = row(o); if (r) { this.shown.push(r); const e = this.line(r); if (o !== w) e.classList.add('moon'); out.push(e); } } }
       else {

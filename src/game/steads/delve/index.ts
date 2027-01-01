@@ -49,7 +49,7 @@ export class DelvePlace extends SteadPlace implements Diver {
     // The walker in `c` is last frame's until the next one, and where it stands is where one will be put back outside.
     const c = this.c; if (c.room) { c.leave(); if (this.out) c.walker!.pos.copy(this.out); } else if (c.walker) this.out = c.walker.pos.clone(); n = Math.max(1, Math.min(this.delve.floors, n)); this.at = n; const k = this.kit(n); k.rush(); const room = new DelveRoom(this, k, how); if (at) room.deck.door.pos.copy(at); c.enter(room, asSite(this.stead));
   }
-  up() { this.c.leave(); this.at = 0; this.back = 1.2; }
+  up() { this.c.leave(); }
   won() { this.c.done(asSite(this.stead), 'bottom'); }
   /** For looking at any of them: tools/delve.mjs. */
   dive(n: number, sort = this.sort, how: 'down' | 'up' | 'again' = 'down') { if (sort !== this.sort) { for (const k of this.kits.values()) k.dispose(); this.kits.clear(); this.sort = sort; this.delve = delveOf(this.stead.seed, this.stead.tier, sort); } const t = performance.now(); this.go(n, how); return [this.delve.floors, Math.round(performance.now() - t)]; }
@@ -59,7 +59,7 @@ export class DelvePlace extends SteadPlace implements Diver {
   // ---- Up here
 
   tick(dt: number) {
-    const c = this.c, M = this.mark; if (c.room) { if (this.at) this.brew([this.at, this.at + 1, this.at - 1]); return; } if (this.at) { this.at = 0; this.back = this.back || 1.2; }
+    const c = this.c, M = this.mark; if (c.room) { if (this.at) this.brew([this.at, this.at + 1, this.at - 1]); return; } if (this.at || this.out) { this.at = 0; this.back = 1.2; this.out = null; const w = c.walker; if (w?.on.body) { const q = this.body.quat, p = this.seat.global(0, this.ground(0, DOOR + 3.4) + 0.05, DOOR + 3.4, V()), on = this.seat.global(0, 2, 30, V()).sub(p).applyQuaternion(q); w.enter(p.applyQuaternion(q).add(this.body.pos), on); } }
     if (this.far < 45 && this.ready) this.brew(M.d > 1 ? [1, M.d] : [1]); else if (this.far > 300 && this.kits.size) this.brew([]);
     if (this.far < 40 && c.feet) c.found(asSite(this.stead), RULE[this.sort].what); if (this.talking && c.talk.isOpen && c.feet && Math.hypot(this.me.x - this.talking.x, this.me.z - this.talking.z) > 9) { c.talk.close(); this.talking = null; }
     if (this.back > 0 && c.feet && (this.back -= dt) <= 0) { this.met = true; c.shout(this.name, this.rng.pick(AGAIN)); } const d = Math.hypot(this.me.x - this.keeper.pos.x, this.me.z - this.keeper.pos.z); if (!this.met && c.free && d < 11) { this.met = true; this.keeper.pose = 'wave'; c.shout(this.name, this.has('met') ? `${this.culture.hello} It is still there. I checked.` : `${this.culture.hello} Come to the fire before you go and do anything deep.`); } if (this.met && this.keeper.pose === 'wave' && d < 4) this.keeper.pose = 'stand';

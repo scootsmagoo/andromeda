@@ -254,7 +254,7 @@ class Draft {
   }
   private light(R: Rm) {
     const { rng } = this, big = R.hx * R.hz, c = Math.max(2, Math.round(big / 26)), y = Math.min(2.5, R.h - 1);
-    if (R.h > 6.5 && big > 40 && R.role !== 'landing' && R.role !== 'wonder') { this.prop('hang', R.x, R.y + R.h, R.z, rng.range(0, 3), R.id, { n: R.h - Math.min(R.h - 4.4, 3.6), s: 1.3 }); this.lampAt(R.x, R.y + Math.min(R.h - 4.4, 3.6) + 1, R.z, R.id, 1.5); }
+    if (R.h > 6.5 && big > 40 && R.role !== 'landing' && R.role !== 'wonder') { const turn = rng.range(0, 3); if (R.role !== 'bottom' || (this.D.sort !== 'library' && this.D.sort !== 'crypt')) this.prop('hang', R.x, R.y + R.h, R.z, turn, R.id, { n: R.h - Math.min(R.h - 4.4, 3.6), s: 1.3 }); this.lampAt(R.x, R.y + Math.min(R.h - 4.4, 3.6) + 1, R.z, R.id, 1.5); }
     for (let i = 0; i < c; i++) { const s = (i + rng.int(0, 1)) & 3, [ux, uz] = D4[s]!, half = (ux ? R.hz : R.hx) - R.cut - 0.6; if (half < 0.2) continue; for (let t = 0; t < 8; t++) { const q = rng.range(-half, half), x = R.x + ux * R.hx + (uz ? q : 0), z = R.z + uz * R.hz + (ux ? q : 0); if (this.doorsOf(R).some((d) => d.s === s && Math.hypot(d.x - x, d.z - z) < d.W.w + 0.7) || this.lamps.some((l) => l.room === R.id && Math.hypot(l.x - x, l.z - z) < 3.5) || this.props.some((p) => p.room === R.id && BULK[p.k] && BULK[p.k]![2] > 2 && Math.hypot(p.x - x, p.z - z) < 1.7)) continue; this.prop('lamp', x - ux * 0.02, R.y + y, z - uz * 0.02, facing(s ^ 2), R.id); this.lampAt(x - ux * 0.35, R.y + y + 0.1, z - uz * 0.35, R.id, this.D.sort === 'hulk' && rng.chance(0.55) ? 0.5 : 0.85, this.D.sort === 'hulk' && this.lamps.at(-1)!.p < 9 && rng.chance(0.5) ? [1, 0.13, 0.05] : undefined); break; } }
   }
   private special(R: Rm) {

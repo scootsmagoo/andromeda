@@ -60,7 +60,7 @@ export interface Front { x: number; z: number; a: number; wall: boolean; h: numb
 export function frontOf(o: Pick<Block, 'vols' | 'lot' | 'lv' | 'cy'>, free: (x: number, z: number) => boolean = () => true): Front {
   const edge = o.lv / 2 - roadHalf(o.cy + 1) - 3.4; let best: Front | null = null, top = Infinity;
   for (const v of o.vols) {
-    if (v.n !== 4 || v.b > 0.3 || v.t - v.b < 5.5 || v.taper < 0.97) continue;
+    if (v.n !== 4 || v.b > 0.3 || v.t - v.b < 4.5 || v.taper < 0.97) continue;
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]] as const) {
       const half = nz ? v.hx : v.hz, deep = nz ? v.hz : v.hx; if (half < 3.1) continue;
       for (const q of [0, -0.5, 0.5]) {
@@ -69,7 +69,7 @@ export function frontOf(o: Pick<Block, 'vols' | 'lot' | 'lv' | 'cy'>, free: (x: 
         const shut = (d: number, s: number) => { const px = x + nx * d + (nz ? s : 0), pz = z + nz * d + (nx ? s : 0); return o.vols.some((u) => u !== v && u.b < 4.6 && u.t > 0.35 && Math.abs(px - u.x) < u.hx + 0.1 && Math.abs(pz - u.z) < u.hz + 0.1) || !free(px, pz); };
         if (shut(0.9, 0) || shut(2, 0) || shut(3.4, 0) || shut(1.2, 1.9) || shut(1.2, -1.9)) continue;
         const score = Math.abs(x) * 0.7 + Math.abs(z - edge) + (nz === 1 ? 0 : nx ? 14 : 40) + Math.abs(q) * 3;
-        if (score < top) { top = score; best = { x, z, a: Math.atan2(nx, nz), wall: true, h: v.t, w: half * 2 }; }
+        if (score < top) { top = score; best = { x, z, a: Math.atan2(nx, nz), wall: true, h: o.vols.reduce((h, u) => (Math.abs(x - nx * 1.5 - u.x) < u.hx && Math.abs(z - nz * 1.5 - u.z) < u.hz ? Math.max(h, u.t) : h), v.t), w: half * 2 }; }
       }
     }
   }

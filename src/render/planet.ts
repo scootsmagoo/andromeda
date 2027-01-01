@@ -80,7 +80,7 @@ export class PlanetBody {
       this.gmat = giantMaterial(def);
       this.group.add(this.ball = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
     } else {
-      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0, brook: this.spec.lush && (def.type === 'terran' || def.type === 'ocean' || def.type === 'toxic') ? 1 : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
+      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 0.3 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0, brook: this.spec.lush && (def.type === 'terran' || def.type === 'ocean' || def.type === 'toxic') ? 1 : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
       this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
       this.scatterLevel = Math.max(1, Math.round(Math.log2((def.radius * Math.PI * 0.5) / 230)));
       this.grassLevel = this.scatterLevel + 2;
@@ -166,8 +166,8 @@ export class PlanetBody {
   get cleared() { return this.plots; }
   private weed(g: THREE.Group, plots = this.plots) {
     if (!plots.length) return;
-    // Along the ground, since the middle of a tile is at no particular height.
-    const R = this.def.radius, up = tmpA.copy(g.position).normalize(), wide = ((g.userData.wide as number | undefined) ?? 2000) * 1.05 + 20, near = plots.filter((p) => { const l = p.pos.length(), x = p.pos.x / l - up.x, y = p.pos.y / l - up.y, z = p.pos.z / l - up.z, d = wide + p.r; return (x * x + y * y + z * z) * R * R < d * d; });
+    // How far out anything of it stands, worked out once: most of what has been built is nowhere near most of what grows.
+    const reach = (g.userData.reach ??= Math.sqrt(g.children.reduce((m, c) => { const a = (c as THREE.InstancedMesh).instanceMatrix.array; for (let i = 12; i < a.length; i += 16) { const d = a[i]! ** 2 + a[i + 1]! ** 2 + a[i + 2]! ** 2; if (d > m) m = d; } return m; }, 0))) as number, near = plots.filter((p) => p.pos.distanceTo(g.position) < reach + p.r);
     if (!near.length) return;
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
@@ -373,7 +373,7 @@ export class PlanetBody {
       n.scatter ??= place('scatter');
       if (n.scatter.group) this.flora.lod(n.scatter.group, edge);
     }
-    if (n.level === this.scatterLevel + 1 && lush && this.def.atmosphere) {
+    if (n.level === this.scatterLevel + 1 && lush && (this.def.atmosphere || this.def.type === 'barren' || this.def.type === 'molten')) {
       // As far off as they are drawn at all: flora.ts has them shrink to nothing by then.
       const far = this.spec.grass * 2.3; if (edge < far) n.shrubs ??= place('shrubs'); else if (n.shrubs && edge > far * 1.35) { this.dropScatter(n.shrubs); n.shrubs = null; }
       if (n.shrubs?.group) { n.shrubs.group.visible = edge < far; this.flora.lod(n.shrubs.group, edge); }

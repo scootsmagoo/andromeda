@@ -216,6 +216,13 @@ export class Terrain {
     blend([lerp(p.rock[0], p.rockAlt[0], strata), lerp(p.rock[1], p.rockAlt[1], strata), lerp(p.rock[2], p.rockAlt[2], strata)], rock);
     green *= 1 - rock;
 
+    // Where nothing grows the ground itself has to differ: dark old floors, pale dust in between, in broad stains with finer ones on them.
+    if (d.type === 'barren' || d.type === 'molten') {
+      const sea = n1.fbm(x + 3100, y, z, 2100, 4, 6, 0.55), dust = n1.fbm(x, y + 700, z, 130, 3, 4, 0.55);
+      blend([p.rock[0] * 0.5, p.rock[1] * 0.5, p.rock[2] * 0.52], smoothstep(0.02, 0.3, sea) * 0.62 + smoothstep(0.1, 0.4, dust) * 0.25);
+      blend([p.low[0] * 1.25, p.low[1] * 1.24, p.low[2] * 1.2], smoothstep(0.08, 0.35, -dust) * 0.4);
+    }
+
     // Snow creeps downhill toward the poles.
     const line = d.snowLine - (d.type === 'terran' || d.type === 'ocean' || d.type === 'exotic' ? smoothstep(0.62, 0.98, lat) * (d.snowLine + 500) : 0);
     let snow = d.snowLine > 1e8 ? 0 : smoothstep(-160, 260, h - line + patch * 420 + broad * 260);
@@ -233,7 +240,8 @@ export class Terrain {
       blend([0.02, 0.012, 0.01], lava * 0.8);
     } else if (d.type === 'exotic' && d.terrain.crackAmp > 0) {
       const k = Math.abs(n1.fbm(x + 500, y, z, 5200, 5, 4, 0.5));
-      lava = (1 - smoothstep(0, 0.02, k)) * 0.6;
+      // Here and there, not one net over the whole country.
+      lava = k < 0.014 ? (1 - smoothstep(0, 0.014, k)) * 0.6 * smoothstep(0.02, 0.3, n1.fbm(x, y + 900, z, 9000, 2, 40, 0.5)) : 0;
     }
 
     out.r = clamp(r, 0, 1);

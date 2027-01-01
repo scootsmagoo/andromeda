@@ -274,8 +274,9 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
       totalEmissiveRadiance += gCityE;
       if (gLava > 0.01) {
         float h2, h3; vec3 lnw = pow(abs(normalize(vLN)), vec3(5.0)); lnw /= lnw.x + lnw.y + lnw.z;
-        float a = triD(64.0, lnw).a, b = triD(512.0, lnw).r;
-        float crack = 1.0 - smoothstep(0.0, 0.5, abs(a - 0.5) * 2.0 * (0.6 + b));
+        // A black crust in plates, and what is under it showing in the joints: two sizes of plate, and hair cracks over both.
+        float b = triD(512.0, lnw).r, j = triD(37.0, lnw).r - 0.5, hair = 1.0 - smoothstep(0.0, 0.035, abs(triD(23.0, lnw).r - 0.5));
+        float crack = max(max(smoothstep(0.58, 0.9, triD(210.0, lnw).a + j * 0.5), 0.75 * smoothstep(0.62, 0.95, triD(64.0, lnw).a + j * 0.6)), 0.45 * hair);
         float heat = gLava * (0.12 + 1.6 * crack * crack + 0.9 * smoothstep(0.55, 0.7, b));
         totalEmissiveRadiance += uLava * heat * 3.2;
       }`,

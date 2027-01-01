@@ -57,7 +57,9 @@ void thick(int i, vec3 rd, float far, float jit, inout vec3 col) {
     vec3 q = vec3(p.x, h / uMd[i].y, p.y) / uMd[i].x; float n = 0.5;
     if (b.w > 0.0) n = textureLod(uVol, q, 0.0).b * 0.62 + textureLod(uVol, q * 3.1 + 0.37, 0.0).g * 0.38;
     float e = a.z > 0.0 ? 1.0 - smoothstep(1.0 - a.w, 1.0, length(p) / a.z + (n - 0.5) * b.w * 0.3) : 1.0;
-    e *= 1.0 - smoothstep(b.y - b.z, b.y + b.z, h + (n - 0.5) * b.w * 2.0 * b.z);
+    // It comes down to the ground at its rim, or from the side it would end like a wall sawn through.
+    float lid1 = b.y * (a.z > 0.0 ? 1.0 - 0.9 * smoothstep(0.8, 1.0, length(p) / a.z + (n - 0.5) * 0.12) : 1.0);
+    e *= 1.0 - smoothstep(lid1 - b.z, lid1 + b.z, h + (n - 0.5) * b.w * 2.0 * b.z);
     e *= 1.0 + (n - 0.5) * b.w * 1.2;
     float k = exp(-max(e, 0.0) * b.x * (s1 - prev));
     L += T * (1.0 - k) * c.rgb * (1.0 + (n - 0.5) * b.w * 1.1) * (0.82 + 0.3 * clamp(h / max(b.y, 1.0), 0.0, 1.0)); T *= k; prev = s1; if (T < 0.01) break;

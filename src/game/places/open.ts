@@ -153,8 +153,9 @@ export abstract class OpenPlace implements Place {
   }
   /** Nothing grows inside these. */
   protected clear(list: { x: number; z: number; r: number }[]) {
-    this.plots = list.map((q) => ({ pos: this.seat.global(q.x, this.ground(q.x, q.z), q.z, V()), r: q.r }));
-    this.body.cleared = [...this.body.cleared, ...this.plots];
+    // More than once, for some: all of it is given back at the end.
+    const more = list.map((q) => ({ pos: this.seat.global(q.x, this.ground(q.x, q.z), q.z, V()), r: q.r }));
+    this.plots.push(...more); this.body.cleared = [...this.body.cleared, ...more];
   }
 
   // ---- Every frame

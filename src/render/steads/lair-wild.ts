@@ -43,8 +43,8 @@ export class Eyes {
   constructor(private world: World, body: PlanetBody) {
     this.g.setAttribute('position', this.p.setUsage(THREE.DynamicDrawUsage)); this.g.setAttribute('aQ', this.q.setUsage(THREE.DynamicDrawUsage));
     this.mesh = new THREE.Points(this.g, new THREE.ShaderMaterial({ uniforms: { uRes: world.pipe.depthUniforms.uRes! }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'attribute vec4 aQ; varying vec4 vQ; uniform vec2 uRes; void main() { vQ = aQ; vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(0.05 * projectionMatrix[1][1] * uRes.y * 0.5 / max(-v.z, 0.5), 2.0, 14.0); }',
-      fragmentShader: 'varying vec4 vQ; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float k = smoothstep(1.0, 0.25, d); gl_FragColor = vec4(vQ.rgb * vQ.a * k, 0.0); }' }));
+      vertexShader: 'attribute vec4 aQ; varying vec4 vQ; uniform vec2 uRes; void main() { vQ = aQ; vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(0.17 * projectionMatrix[1][1] * uRes.y * 0.5 / max(-v.z, 0.5), 5.0, 30.0); }',
+      fragmentShader: 'varying vec4 vQ; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float k = smoothstep(0.5, 0.2, d) * 1.7 + (1.0 - d) * (1.0 - d) * 0.35 * step(d, 1.0); gl_FragColor = vec4(vQ.rgb * vQ.a * k, 0.0); }' }));
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.sky = new FxFollow(body.group); this.sky.add(this.mesh); world.fx.add(this.sky);
   }
   start(o: V3) { this.n = 0; this.mesh.position.copy(o); }

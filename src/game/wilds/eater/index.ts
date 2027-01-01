@@ -18,7 +18,7 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), d = V(), e = V(), g = V(), O = V(), qa = new THREE.Quaternion(), m4 = new THREE.Matrix4(), TAU = Math.PI * 2;
 export type Stage = 'dark' | 'river' | 'bud' | 'inside' | 'heart' | 'out' | 'after';
 /** How hard things are to break, and how fast the fire runs, metres a second. */
-const KNOT = 150, STITCH = 150, CLASP_HULL = 620, EACH = 480, BLOW = 190, FLOW = 4600, VIEW = V(-30, -20, 168), MOUTH = V(0, 126, 0);
+const KNOT = 150, STITCH = 150, CLASP_HULL = 520, EACH = 480, BLOW = 190, FLOW = 4600, VIEW = V(-30, -20, 168), MOUTH = V(0, 126, 0);
 interface Film { kind: 'open' | 'guest' | 'out' | 'first'; t: number; secs: number; i: number; from: V3; to: V3; id?: WildId }
 type Mob = Foe & { kindOf: 'knot' | 'stitch' | 'clasp' | 'fetch'; i: number; hot: number };
 
@@ -65,7 +65,7 @@ class Eater implements Wonder {
   private across(t: V3, x: V3, y: V3) { x.set(0, 1, 0).addScaledVector(t, -t.y); if (x.lengthSq() < 1e-4) x.set(1, 0, 0); x.normalize(); y.crossVectors(t, x); }
   /** Which way is out from the clasp they are at, up it, and where it is. */
   private ground(i: number, at: V3, out: V3, up: V3) { fold(i, CLASP.u, CLASP.v, this.open[i]!, this.t, at); foldOut(i, CLASP.u, CLASP.v, this.open[i]!, this.t, out); fold(i, CLASP.u + 0.03, CLASP.v, this.open[i]!, this.t, up).sub(at).normalize(); }
-  private stand(i: number, dark = true) { const at = V(), n = V(), u = V(); this.ground(i, at, n, u); this.out(at, a); this.way(n, n); this.way(u, u); this.c.put(b.copy(a).addScaledVector(n, 5200).addScaledVector(u, -900), a, 120, dark); }
+  private stand(i: number, dark = true) { const at = V(), n = V(), u = V(); this.ground(i, at, n, u); this.out(at, a); this.way(n, n); this.way(u, u); this.c.put(b.copy(a).addScaledVector(n, 3300).addScaledVector(u, -500), a, 60, dark); }
 
   update(dt: number, c: WildCtx) {
     this.c = c; dt = Math.min(dt, 0.1); this.t += dt; this.since += dt; const u = this.body.u, k = (x: number) => damp(x, dt); this.in(c.here, this.loc); this.river.near(this.loc, this.inR);
@@ -131,7 +131,7 @@ class Eater implements Wonder {
   }
   /** Small things with lights, that it sends to pick up what has been dropped. */
   private fetchers(dt: number) {
-    const c = this.c, most = this.stage === 'bud' && this.clasp > 0 ? Math.min(4, 1 + this.clasp) : 0; if (this.film) return; const live = this.mobs.filter((m) => m.kindOf === 'fetch').length; if (live < most && c.flying && (this.fetchT -= dt) < 0) { this.fetchT = 7; const m = this.mob('fetch', this.down++, 'Fetcher', 45, 130); this.ground(this.clasp, a, b, d); this.out(a.addScaledVector(d, -7).addScaledVector(b, 1.5), m.pos); }
+    const c = this.c, most = this.stage === 'bud' && this.clasp > 0 ? Math.min(4, 1 + this.clasp) : 0; if (this.film) return; const live = this.mobs.filter((m) => m.kindOf === 'fetch').length; if (live < most && c.flying && (this.fetchT -= dt) < 0) { this.fetchT = 11; const m = this.mob('fetch', this.down++, 'Fetcher', 45, 130); this.ground(this.clasp, a, b, d); this.out(a.addScaledVector(d, -7).addScaledVector(b, 1.5), m.pos); }
     for (let i = this.mobs.length; i--;) { const m = this.mobs[i]!; if (m.kindOf !== 'fetch') continue; if (m.hull <= 0) { this.burst(m.pos, 20, 0.5, 0.9, 1.5, 90, 600); c.audio.boom(300, 0.4); this.mobs.splice(i, 1); continue; } a.copy(c.here).sub(m.pos); const l = a.length(); if (l > 30e3 || !most) { this.mobs.splice(i, 1); continue; } m.vel.lerp(a.multiplyScalar((330 + 40 * Math.sin(this.t + m.i)) / Math.max(1, l)).add(b.set(Math.sin(this.t * 1.3 + m.i), Math.cos(this.t * 1.1 + m.i * 2), Math.sin(this.t * 0.9 + m.i * 3)).multiplyScalar(130)), damp(1.4, dt)); m.pos.addScaledVector(m.vel, dt); if (l < 190 && c.flying) { m.hull = 0; c.hurt(9, m.pos); c.shake(0.4); } }
   }
 
@@ -180,19 +180,20 @@ class Eater implements Wonder {
   }
 
   // ---- Flying ----
-  steer(dt: number, _i: FlightInput, f: Flight): boolean {
+  steer(dt: number, i: FlightInput, f: Flight): boolean {
     if (this.film) { f.vel.multiplyScalar(Math.exp(-2 * dt)); f.throttle = Math.min(f.throttle, 0.2); return true; } this.gust *= Math.exp(-dt * 0.9);
     const I = this.inR, run = this.late, R = this.reach; if ((this.stage !== 'river' && !run) || I.d > I.r || I.s < R.in - 40 || !this.c.flying) { this.flow *= Math.exp(-dt * 2); return false; }
     // Carried along, and turned with it as it bends: a river is no trouble to follow.
     const stop = run || this.hand >= 3 ? 1 : clamp((R.hands[this.hand]! - 3 - I.s) / 8, -0.5, 1) * 1, edge = smoothstep(1, 0.72, I.d / Math.max(0.1, I.r)); this.flow += (stop * lerp(0.35, 1, edge) * (run ? 1.3 : 1) + this.gust * 0.3 * Math.max(0, stop) - this.flow) * damp(2, dt); const go = (this.flow * FLOW * dt) / 1000; this.river.on(I.s, a, b); this.river.on(I.s + go, d, e); qa.setFromUnitVectors(this.way(b, b), this.way(e, e)); if (Math.abs(qa.w) < 1) { f.quat.premultiply(qa); f.vel.applyQuaternion(qa); }
-    g.copy(d).sub(a).applyQuaternion(this.quat).multiplyScalar(1000); f.pos.add(g); this.tan.copy(e); if (I.d > I.r * 0.7) { this.out(d, d); f.pos.addScaledVector(a.copy(d).sub(f.pos).normalize(), (I.d / I.r - 0.7) * 420 * dt); } return false;
+    g.copy(d).sub(a).applyQuaternion(this.quat).multiplyScalar(1000); f.pos.add(g); this.tan.copy(e); // It holds on to what is in it, and nobody goes past the hand that has it: out of the side is a matter of a good hard boost.
+    this.in(f.pos, g); this.river.near(g, I); const from = this.river.on(I.s, a, b); d.copy(g).sub(a).addScaledVector(b, -d.dot(b)); const l = d.length(), most = from * 0.8; if (l > most && !i.boost) f.pos.addScaledVector(this.way(d, d).divideScalar(l), -Math.min(l - most, dt * 2.4) * 1000); if (!run && this.hand < 3 && I.s > R.hands[this.hand]! + 4) f.pos.addScaledVector(this.way(b, b), -Math.min(I.s - R.hands[this.hand]! - 4, dt * 3) * 1000); return false;
   }
   limit(p: V3) { if (this.stage === 'inside') return 1500; const l = this.in(p, a).length(); if (l > 190) return Infinity; if (this.stage === 'river' && this.inR.d < this.inR.r) return 620; return clamp(420 + this.gap(p) * 0.16, 420, this.stage === 'bud' ? 1500 : 2600); }
   gap(p: V3): number {
     this.in(p, a); const l = a.length(); if (l > 190) return (l - 170) * 1000; const y = a.y; let m = a.distanceTo(HEART) - HEART_R; if (Math.hypot(a.x, a.z) < 24) for (let f = 0; f < FRAMES.length; f++) { const F = FRAMES[f]!; const dy = y - F.y; if (Math.abs(dy) > 9) continue; const c = Math.cos(F.turn), s = Math.sin(F.turn), x = a.x * c + a.z * s, z = -a.x * s + a.z * c, rod = clamp(Math.round(x / APART + (RODS - 1) / 2), 0, RODS - 1), dx = x - (rod - (RODS - 1) / 2) * APART; m = Math.min(m, Math.hypot(dx, dy, Math.max(0, Math.abs(z) - 20)) - 0.13); for (let k = 0; k < BEADS; k++) { bead(f, rod, k, this.t, b); m = Math.min(m, b.distanceTo(a) - BEAD_R); } }
     return Math.min(m, this.net.gap(a.x, a.y, a.z) - 0.05) * 1000;
   }
-  wall(from: V3, dir: V3, range: number): number { let s = 0; for (let i = 0; i < 4; i++) { const q = this.gap(e.copy(from).addScaledVector(dir, s)); if (q < 50) return s; s += q * 0.95; if (s > range) return range; } return range; }
+  wall(from: V3, dir: V3, range: number): number { let s = 0; for (const m of this.mobs) { if (m.hull <= 0) continue; e.copy(m.pos).sub(from); const l = e.dot(dir); if (l > 0 && l < range + 400 && e.lengthSq() - l * l < m.radius * m.radius * 1.7) return range; } for (let i = 0; i < 4; i++) { const q = this.gap(e.copy(from).addScaledVector(dir, s)); if (q < 50) return s; s += q * 0.95; if (s > range) return range; } return range; }
   chipped(at: V3) { this.burst(at, 3, 0.6, 0.25, 0.4, 30, 200, 0.5); }
   knock() { this.snd.click(2); return false; }
   foes() { return this.film ? NONE : this.mobs; }

@@ -19,11 +19,12 @@ export const GUARANTORS = [
 export const TERM = 2400, GRACE = 1200;
 export const LOANS = [1500, 5000, 12000] as const;
 
+const SINCE = 172_800;
 /** The player, as the Exchange knows them: what they hold, what they owe, what they have been told. Plain sums over the save; nothing is drawn here. */
 export class Account {
   constructor(private c: Hand) {}
   get s(): ExchangeSave { const b = this.c.bag<ExchangeSave>('prime-exchange', freshSave); if (!sound.has(b)) { mendPurse(b); sound.add(b); } return b; }
-  get now() { return this.c.deals.p.clock; } get purse() { return this.c.deals.p.credits; } get R() { return reignOf(this.c); }
+  /** The save's clock, two days on: the market was there before the player was. */ get now() { return this.c.deals.p.clock + SINCE; } get purse() { return this.c.deals.p.credits; } get R() { return reignOf(this.c); }
   get open() { return this.s.a === 1; }
   price(f: number, t = this.now) { return price(f, t, this.s.p); } of(id: FirmId) { return this.price(index(id)); }
   /** What it stood at so long ago, as a share of what it is. */ change(f: number, secs = 1800) { const was = this.price(f, Math.max(0, this.now - secs)); return this.price(f) / was - 1; }

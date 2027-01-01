@@ -9,7 +9,7 @@ import type { Account } from './account';
 /** The Exchange on one page: every company down the side with its last hour, the one that is looked at in the middle, and what is being said. Every button does one thing. */
 export interface PageHooks { /** Shown inside another page, without a frame of its own. */ bare?: boolean; close?(): void; blip(ok: boolean): void; /** Lets seconds go by with the page open, if whoever shows it can. */ pass?(secs: number): void }
 type G = CanvasRenderingContext2D; type View = 'market' | 'mine' | 'news';
-const money = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2)), pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`, mins = (s: number) => (s < 90 ? 'a minute' : s < 5400 ? `${Math.round(s / 60)} minutes` : `${Math.round(s / 3600)} hours`), cls = (x: number) => (x > 0.0005 ? 'good' : x < -0.0005 ? 'bad' : '');
+const money = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString('en-US') : n.toFixed(2)), pct = (x: number) => (Math.abs(x) < 0.0005 ? '0.0%' : `${x > 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`), mins = (s: number) => (s < 90 ? 'a minute' : s < 5400 ? `${Math.round(s / 60)} minutes` : `${Math.round(s / 3600)} hours`), cls = (x: number) => (x > 0.0005 ? 'good' : x < -0.0005 ? 'bad' : '');
 const SPANS = [['1 hour', 3600], ['6 hours', 21600], ['2 days', 172800]] as const, GOLD = '#f2c485', UP = '#a5e08f', DOWN = '#ff8a70';
 const canvas = (w: number, h: number, c = '') => { const e = el('canvas', c), k = Math.min(2, window.devicePixelRatio || 1); e.width = w * k; e.height = h * k; e.style.width = `${w}px`; e.style.height = `${h}px`; e.getContext('2d')!.scale(k, k); return e; };
 

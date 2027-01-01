@@ -18,6 +18,7 @@ interface Meeting { nerve: number; bond: number; /** Bluffs left before a fierce
  */
 export class Taming {
   private book = new WeakMap<object, Meeting>();
+  /** Not before this does it tell again of one that ran away. */ private ran = 0;
   /** Seconds of this that there have been. */ t = 0;
   /** Who all this is about just now. */ who: Wild | null = null; d = 1e9;
   private look = 0; private had = V(); private speed = 0; private lure: { w: Wild; at: V3; t: number } | null = null;
@@ -73,7 +74,7 @@ export class Taming {
     const mind = mindOf(m.nerve);
     if (mind === 'going') {
       m.gone = this.t + 9; m.nerve = 0.4; m.bond = Math.max(0, m.bond - 0.08); w.bolt(me); c.audio.steed('call', saturate(1.4 - gap / 30), w.size, w.seed);
-      c.say(`The ${w.name} ran away`, m.tries++ ? 'Walk more slowly. Stop when it looks at you.' : 'It is still close by. Stand still when it looks up.'); this.who = null; return;
+      if (this.t > this.ran) { this.ran = this.t + 90; c.say(`The ${w.name} ran away`, m.tries++ ? 'Walk more slowly. Stop when it looks at you.' : 'It is still close by. Stand still when it looks up.'); } this.who = null; return;
     }
     if (m.eat > 0) { w.hold({ to, speed: 0, down: gap < 2.5 ? 0.42 : 1, look: 0 }); return; }
     if (mind === 'easy') { const s = m.bond > 0.3; w.hold({ to: s ? to : fc, speed: s && gap > 2.6 && this.speed < 0.3 ? w.pace * 0.5 : 0, down: m.bond > 0.3 ? 0.1 : (c.time * 0.23 + w.ph * 9) % 1 < 0.72 ? 1 : 0, look: m.bond > 0.3 ? look * 0.6 : 0, head: 0.1 }); }

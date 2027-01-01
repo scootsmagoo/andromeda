@@ -146,7 +146,7 @@ export class Watch implements Layer {
     if (dt > 0 && !moved && this.was.lengthSq()) this.vel.lerp(e.copy(this.at).sub(this.was).divideScalar(dt).clampLength(0, 40), damp(9, dt)); this.pace = this.vel.length(); this.was.copy(this.at);
     this.lawful(dt, c, f); this.elbows(dt, c, A); this.mark(A);
     if (this.beats!.ready) { this.call(dt, c, f, A); this.retire(dt, c, f, A); }
-    if (car && c.cars.speed ? Math.abs(c.cars.speed) > 2.5 : c.riding && c.riding.speed > 2.5) this.wheels(car ? car.fwd : c.look, Math.abs(car ? c.cars.speed : c.riding!.speed), !!car, f, A);
+    if (car && c.cars.speed ? Math.abs(c.cars.speed) > 2.5 : c.riding && !c.riding.carried && c.riding.speed > 2.5) this.wheels(car ? car.fwd : c.look, Math.abs(car ? c.cars.speed : c.riding!.speed), !!car, f, A);
     this.hold(A);
   }
 

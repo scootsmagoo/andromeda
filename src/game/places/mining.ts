@@ -34,6 +34,8 @@ class Mining implements Layer {
   }
   /** Somebody else's business: a ruin, a camp, a crash. */
   private taken(dir: THREE.Vector3) { const R = this.body.def.radius; return this.near.some((s) => s.dir.distanceTo(dir) * R < s.radius + 8); }
+  /** Under somebody’s town: a place that has cleared its ground has carted the ore off too. */
+  private paved(p: THREE.Vector3) { for (const q of this.body.cleared) if (!q.tall && q.pos.distanceToSquared(p) < (q.r + 3) ** 2) return true; return false; }
   /** The player has built here since. */
   private built(s: LodeSpec) {
     const star = encodeAddress(this.c.world.sys.star), R = this.body.def.radius;
@@ -45,12 +47,13 @@ class Mining implements Layer {
     const c = this.c, R = this.body.def.radius, dir = V().copy(c.near).normalize(), high = c.near.length() - R - Math.max(0, this.body.heightAt(dir)), P = c.deals.p;
     if (high > 900) { if (this.up.size) { for (const l of this.up.values()) this.works.remove(l); this.up.clear(); } return; }
     if (this.from.distanceTo(dir) * R > 900 || !this.near.length) { this.from.copy(dir); this.near = this.sites.around(dir, 2200); }
-    for (const [id, l] of this.up) if (l.slot.pos.distanceTo(c.near) > DROPPED || (l.done && l.slot.pos.distanceTo(c.near) > 40)) { this.works.remove(l); this.up.delete(id); }
+    for (const [id, l] of this.up) if (l.slot.pos.distanceTo(c.near) > DROPPED || (l.done && l.slot.pos.distanceTo(c.near) > 40) || (this.body.cleared.length && !l.done && this.paved(l.slot.pos))) { this.works.remove(l); this.up.delete(id); }
     for (const s of this.lodes.around(dir, SHOWN, 10).list) {
       if (this.up.has(s.id)) continue;
       const key = this.key(s), gone = minedBits(P.mined, key, P.clock, s.form);
       if (gone === 2 ** FORM_PIECES[s.form] - 1 || this.built(s)) continue;
-      const l = this.works.add(s, V().copy(s.dir).multiplyScalar(R + s.h - 0.06 * s.size), turnOf(s.dir, s.turn), { gone, onChange: (g) => { noteMined(P.mined, key, P.clock, g); this.owe = 2; } });
+      const at = V().copy(s.dir).multiplyScalar(R + s.h - 0.06 * s.size); if (this.paved(at)) continue;
+      const l = this.works.add(s, at, turnOf(s.dir, s.turn), { gone, onChange: (g) => { noteMined(P.mined, key, P.clock, g); this.owe = 2; } });
       this.up.set(s.id, l);
     }
   }

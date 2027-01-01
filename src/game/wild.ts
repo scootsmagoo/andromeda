@@ -84,7 +84,7 @@ const kept = new WeakMap<object, Wild>();
 /** Everybody within `r` metres that could carry an android; for those on the wing, `sky` metres. */
 export function around(life: Life, at: V3, r: number, sky: number, cb: (w: Wild, d: number) => void) {
   for (const s of life.everyone) {
-    if (s instanceof Ground) { if (carries(s.spec.g, s.spec.size)) s.wild(at, r, (h, w) => { if (!carries(s.spec.g, w.s) || w.s < s.spec.size * 0.8 || h.owner !== s) return; let q = kept.get(w); if (!q) kept.set(w, (q = new Walker(s, h, w))); cb(q, w.p.distanceTo(at)); }); }
+    if (s instanceof Ground) { if (s.rides && carries(s.spec.g, s.spec.size)) s.wild(at, r, (h, w) => { if (w.led || !carries(s.spec.g, w.s) || w.s < s.spec.size * 0.8 || h.owner !== s) return; let q = kept.get(w); if (!q) kept.set(w, (q = new Walker(s, h, w))); cb(q, w.p.distanceTo(at)); }); }
     else if (s instanceof Flyers && lifts(s.spec, s.spec.size * 1.14)) s.wild(at, Math.max(r, sky), (k, b, p) => { if (!lifts(s.spec, s.sizeOf(b))) return; const d = p.distanceTo(at); if (d > (b.down ? r : sky)) return; let q = kept.get(b); if (!q) kept.set(b, (q = new Winged(s, k, b))); cb(q, d); });
   }
 }

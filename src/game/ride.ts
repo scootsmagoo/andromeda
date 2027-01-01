@@ -14,7 +14,7 @@ export interface Reins { yaw: number; pitch: number; /** A 1, D -1. */ turn: num
  * there and `c.free` is false, so nothing else takes their keys. Getting into the ship, falling and leaving the world all end it.
  */
 export interface Mount {
-  readonly id: string; readonly name: string; /** What E says, if not "Get off". */ readonly parting?: string;
+  readonly id: string; readonly name: string; /** What E says, if not "Get off". */ readonly parting?: string; /** Somebody else does the driving, and answers for it. */ readonly carried?: true;
   /** Under the middle of it, planet axes. */
   readonly pos: V3;
   /** Metres a second, for the display. */

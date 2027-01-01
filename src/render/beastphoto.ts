@@ -3,7 +3,7 @@ import type { BeastSave } from '../universe/beasts';
 import { farLight } from './farshade';
 import { makeLit } from './lit';
 import { FAR } from './pipeline';
-import { Steed } from './steed';
+import { steedOf } from './odd-steed';
 import type { World } from './world';
 
 const QUAD = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -29,7 +29,7 @@ export function beastPortrait(world: World, b: BeastSave): Promise<HTMLCanvasEle
 }
 async function photograph(world: World, b: BeastSave): Promise<HTMLCanvasElement> {
   const r = world.renderer, PW = 480, PH = 270, W = PW * 2, H = PH * 2, scene = new THREE.Scene(), lit = makeLit();
-  const s = new Steed(world, lit, { value: 3 }, b.build, b.size, b.ph, b.shade);
+  const s = steedOf(world, lit, { value: 3 }, b.build, b.size, b.ph, b.shade);
   s.dress(b.tack);
   // Growing one takes a while. The page is there to be read in the meantime.
   let t = performance.now(); for (const _ of { [Symbol.iterator]: () => s.grow() }) if (performance.now() - t > 6) { await new Promise((q) => setTimeout(q, 4)); t = performance.now(); }

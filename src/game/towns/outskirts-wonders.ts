@@ -170,6 +170,7 @@ export class Harvester extends Wonder {
 
 /** A tin with a seat in it, on its way. The rail does the work; the jets at the end see to it that there is somebody left to climb out. */
 class Pod implements Mount {
+  readonly carried = true;
   readonly id = 'pod'; readonly name = 'Pod'; readonly pos = V(); readonly v = V(); on = false; private look = { yaw: 0, pitch: 0.12 }; private burn = 0; private t = 0; private peak = 0; private from = V(); private rail = -1; readonly fwd = V(0, 0, 1); landed = false; private still = 0;
   constructor(private p: Driver, readonly mesh: THREE.Object3D) {}
   get speed() { return this.rail >= 0 ? this.p.railSpeed(this.rail) : this.v.length(); }

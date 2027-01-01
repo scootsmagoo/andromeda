@@ -292,7 +292,9 @@ export class Hud {
     clearTimeout(this.bannerTimer);
     this.bannerTimer = window.setTimeout(() => this.banner.classList.remove('on'), secs * 1000);
   }
+  /** With nothing to read, whatever is being read is put down. */
   read(title: string, text: string) {
+    if (!text) { this.readBox.classList.remove('on'); return; }
     setText(this.readT, title);
     setText(this.readP, text);
     this.readBox.classList.add('on'); this.bark.classList.remove('on');
@@ -306,7 +308,7 @@ export class Hud {
     const ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect;
     const v = new THREE.Vector3();
     // The next step of the story has the corner to itself.
-    const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 186 : innerHeight - 100, told = this.hint.textContent ? innerWidth / 2 : -1e4;
+    const map = this.root.querySelector('.mini.on') ? mapBox() : null, bars = this.gauges.style.display !== 'none' ? innerHeight - 186 : innerHeight - 146, told = this.hint.textContent ? innerWidth / 2 : -1e4;
     const used: [number, number][] = this.goalT.textContent ? [[innerWidth - 210, 118], [innerWidth - 90, 118]] : [];
     for (const m of list) {
       v.copy(m.pos).sub(camPos);
@@ -331,6 +333,8 @@ export class Hud {
       // Nor over the bars and the keys along the bottom.
       // Along the rim they stand one under another, mark and words and all.
       if (off) { for (let i = 0; i < used.length; i++) if (Math.abs(used[i]![0] - px) < 130 && Math.abs(used[i]![1] - py) < 56) { py = used[i]![1] + 57; i = -1; if (py > bars) break; } if (py > bars) py = bars; if (map && px < map.r && py > map.t && py < map.b) px = map.r; }
+      // Two people down the same street who both want something: one over the other, so that both can be read.
+      if (!off && m.kind === 'job' && this.walking) for (const [a, b] of used) if (Math.abs(a - px) < 190 && Math.abs(b - py) < 34) py = b - 36;
       // Earlier markers win; later ones that would overlap lose their text, and a bare mark that nobody can read is no mark at all.
       const clash = m.kind !== 'target' && m.kind !== 'job' && m.kind !== 'foe' && m.kind !== 'pick' && m.kind !== 'call' && m.kind !== 'ship' && m.kind !== 'doom' && ((py < 108 && Math.abs(px - told) < 330) || used.some(([a, b]) => Math.abs(a - px) < 130 && Math.abs(b - py) < 36));
       if (clash && m.kind === 'poi' && this.walking) continue;

@@ -13,6 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), f = V(),
 
 /** A seat by the window, eyes on the street at your own side. The carriage does the moving; the head turns, and V looks at it all from over the roofs. */
 export class Seat implements Mount {
+  readonly carried = true;
   readonly id = 'transit'; readonly parting = 'Stand up'; readonly pos = V();
   private yaw: number; private pitch = -0.05; private out = false; private far = V();
   constructor(readonly car: Coach, readonly spot: Spot, readonly i: number, private gone: () => void) { this.yaw = Math.sign(spot.dx) * 0.95; this.follow(); }

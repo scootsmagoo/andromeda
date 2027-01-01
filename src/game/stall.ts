@@ -35,7 +35,7 @@ export class Stall {
   whyNotFetch() { return this.d.p.credits < FETCH ? `You need ${FETCH} credits` : null; }
   fetch(b: BeastSave) { this.d.earn(-FETCH); b.at = { in: 'ship' }; }
   /** Into the paddock, if there is one in walking distance, and out again. */
-  whyNotHome(b: BeastSave): string | null { const r = ranchHere(); return !r?.yarded ? 'Go to one of your colonies. The paddock is beside it' : r.unfit(b); }
+  whyNotHome(b: BeastSave): string | null { const r = ranchHere(); return !r?.yarded ? 'Go to your house or to one of your colonies. The paddock is beside it' : r.unfit(b); }
   home(b: BeastSave, on: boolean) { ranchHere()?.stable1(b, on); this.d.earn(0); }
   rename(b: BeastSave, n: string) { b.name = n.trim().slice(0, 18) || b.name; this.d.earn(0); }
   has(p: Piece | 'blanket') { return this.pack.count(p === 'blanket' ? 'blanket' : PIECES[p]) > 0; }

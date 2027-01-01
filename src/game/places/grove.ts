@@ -94,7 +94,7 @@ export class Grove implements Place {
   update(_dt: number, c: Ctx) {
     // Hardly worth the trouble by day.
     this.u.uGlow.value = lerp(1.9, 0.75, clamp(D.copy(this.site.dir).applyQuaternion(this.body.quat).dot(this.body.sunDir) * 3 + 0.4, 0, 1));
-    const t = this.u.uTime.value = c.time, s = this.seat, me = s.local(c.near, V()), d = Math.hypot(me.x, me.z);
+    const t = this.u.uTime.value = c.time % 36_000, s = this.seat, me = s.local(c.near, V()), d = Math.hypot(me.x, me.z);
     for (const l of this.lamps) if (!this.body.lamps.includes(l)) this.body.lamps.push(l);
     if (this.fruit.visible) this.fruit.scale.setScalar(1 + 0.05 * Math.sin(t * 2.2));
     if (d < 160) {

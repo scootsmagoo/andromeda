@@ -19,7 +19,7 @@ export const RIG: { at: V3 | null; time: number; sim: RoverSim | null; pets: rea
 export const girth = (g: Ground, w: Beastie) => { const G = g.spec.g; return Math.max(G.chest[0], G.belly[0], G.rump[0]) * (G.dome ? 1.38 : 1) * w.s; };
 /** Lying on its side or its back it takes up more ground and less sky. */
 const lying = (w: Beastie) => !!w.fall && Math.abs(Math.cos(w.fall.roll)) < 0.8;
-export const tall = (g: Ground, w: Beastie) => lying(w) ? g.spec.g.T * 0.62 * w.s : (g.spec.g.hip + g.spec.g.chest[1]) * w.s;
+export const tall = (g: Ground, w: Beastie) => g.height(w) ?? (lying(w) ? g.spec.g.T * 0.62 * w.s : (g.spec.g.hip + g.spec.g.chest[1]) * w.s);
 export const facing = (h: Herd, w: Beastie, out: V3) => out.copy(h.e).multiplyScalar(Math.sin(w.head)).addScaledVector(h.n, Math.cos(w.head));
 /** How far off the ground the belly is, for things small enough to go under it. */
 export const under = (g: Ground, w: Beastie) => (w.fall ? 0 : g.beast.lie * w.s * (1 - w.crouch));
@@ -27,6 +27,7 @@ export const under = (g: Ground, w: Beastie) => (w.fall ? 0 : g.beast.lie * w.s 
 /** Every upright bit of it that something `high` metres tall could walk into: the whole barrel, or only the legs. Points at foot height. */
 export function parts(h: Herd, w: Beastie, high: number, cb: (p: V3, r: number) => void) {
   const g = h.owner, G = g.spec.g; facing(h, w, f); up.copy(w.p).normalize();
+  if (g.spec.odd) { t1.crossVectors(up, f).normalize(); if (g.posts(w, (x, z, r) => cb(pt.copy(w.p).addScaledVector(f, z * w.s).addScaledVector(t1, x * w.s), r * w.s))) return; }
   if (under(g, w) > high) {
     t1.crossVectors(up, f).normalize();
     for (const l of g.beast.legs) for (const s of [-1, 1]) cb(pt.copy(w.p).addScaledVector(f, l.foot[2] * w.s).addScaledVector(t1, Math.abs(l.foot[0]) * s * w.s), Math.max(0.12, 0.085 * G.thick * w.s));

@@ -68,7 +68,7 @@ export class Finds implements Layer {
     c.touch.pop(l, f.to(V(0, 1.2, 0.3), V()), f.pos.clone().normalize());
   }
   update(dt: number, c: Ctx) {
-    this.time.value = c.time;
+    this.time.value = c.time % 3600;
     const low = c.near.length() - this.body.def.radius - Math.max(0, this.body.heightAt(D.copy(c.near).normalize())) < 260;
     this.cells.update(dt, low && !c.room ? c.near : null);
     this.told -= dt;

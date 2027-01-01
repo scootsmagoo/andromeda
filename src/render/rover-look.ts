@@ -216,7 +216,7 @@ export class RoverLook {
   /** Planet axes. */
   put(pos: V3, quat: THREE.Quaternion) { this.root.position.copy(pos); this.root.quaternion.copy(quat); }
   show(time: number, p: RoverPose) {
-    this.u.uTime!.value = time;
+    this.u.uTime!.value = time % 3600;
     MOUNTS.forEach((m, i) => {
       const w = p.wheels[i]!, s = Math.sign(m[0]), y = m[1] - w.drop, hub = va.set(m[0], y, m[2]);
       qa.setFromAxisAngle(Y, w.steer); if (s < 0) this.guards.setMatrixAt(i, m4.compose(hub, qa, vd.set(-1, 1, 1))); else this.guards.setMatrixAt(i, m4.compose(hub, qa, ONE)); if (s < 0) qa.multiply(FLIP); qb.setFromAxisAngle(X, -s * w.turned); qa.multiply(qb);

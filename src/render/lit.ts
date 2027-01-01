@@ -31,13 +31,15 @@ export interface LitUniforms {
   uUpV: { value: THREE.Vector3 };
   /** Daylight lost per metre down, by colour, while the eye is under water (`w` 1). See undersea.ts. */
   uSea: { value: THREE.Vector4 };
+  /** What the weather has done to the ground: how wet, the height snow lies down to, how much of something lies on things here, how bare the boughs. What lies there; and what the season makes of leaves, and how far. See layers/weather. */
+  uWx: { value: THREE.Vector4 }; uWxCoat: { value: THREE.Color }; uWxLeaf: { value: THREE.Vector4 };
   /** Lamps on the ground: view-space place and reach, and how bright. */
   uLampN: { value: number }; uLamp: { value: THREE.Vector4[] }; uLampC: { value: THREE.Vector3[] };
 }
 export const makeLit = (): LitUniforms => ({
   uPC: { value: new THREE.Vector3(0, -1e9, 0) }, uPR: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunE: { value: new THREE.Color(10, 10, 10) },
   uTau: { value: new THREE.Vector3() }, uAtmoH: { value: 0 }, uSkyAmb: { value: new THREE.Color(0, 0, 0) }, uStarAmb: { value: new THREE.Color(0.05, 0.05, 0.06) },
-  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSea: { value: new THREE.Vector4() }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uTown: { value: 0 }, uShine: { value: new THREE.Color(0, 0, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSea: { value: new THREE.Vector4() }, uWx: { value: new THREE.Vector4(0, 1e9, 0, 0) }, uWxCoat: { value: new THREE.Color(0.78, 0.82, 0.88) }, uWxLeaf: { value: new THREE.Vector4() }, uLampN: { value: 0 }, uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
 });
 
 interface Hooks {
@@ -133,19 +135,20 @@ export type ScarUniforms = { uScarN: { value: number }; uScar: { value: THREE.Ve
 export const makeScars = (): ScarUniforms => ({ uScarN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uScarHeat: { value: new THREE.Vector4() } });
 
 /** Ground: vertex biome colours broken up by three scales of triplanar detail. */
-export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true, plain = false): THREE.MeshStandardMaterial {
+export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: THREE.Color, scars = makeScars(), air: { wind: number; sea: number; damp: number; /** Brooks run here, where the ground says so in what is lava elsewhere. */ brook?: number } = { wind: 1, sea: 0, damp: 0 }, towns = false, craters = true, plain = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   // Streets take the longest of all to build a shader for, so ground without any has none, and ground with them starts out bare.
   m.defines = { ...m.defines, TOWNS: towns ? 1 : 0, CRATERS: craters ? 1 : 0, PLAIN: plain ? 1 : 0 };
   if (towns) { let bare: THREE.Material | null = null; standIn(m, () => (bare ??= terrainMaterial(lit, detail, lava, scars, air, false, false, plain))); m.addEventListener('dispose', () => bare?.dispose()); }
   patchLit(m, lit, {
     key: 'terrain',
-    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, ...cityPaint(lit), ...scars },
+    uniforms: { uDetail: { value: detail }, uLava: { value: lava }, uAir: { value: new THREE.Vector3(air.wind, air.sea, air.damp) }, uBrook: { value: air.brook ?? 0 }, ...cityPaint(lit), ...scars },
     vertPars: `${CITY_VERT_PARS}
       attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aTile;\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;`,
     vertBegin: `vCol = aCol; vMat = aMat; vTile = aTile; vLN = normal;\n${CITY_VERT}`,
     fragPars: `
       uniform sampler2D uDetail; uniform vec3 uLava; uniform mat4 modelViewMatrix;
+      uniform float uBrook;
       uniform vec3 uAir; // wind enough to shape sand, a sea to wet the shore, rain enough for puddles
       varying vec4 vCol; varying vec4 vMat; varying vec3 vTile; varying vec3 vLN;
       #if PLAIN
@@ -194,7 +197,7 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         // Sharpen soft vertex blends with the texture height.
         gRock = smoothstep(0.32, 0.68, vMat.x + mixv * 0.75 * vMat.x);
         gSnow = smoothstep(0.38, 0.62, vMat.y + mixv * 0.6);
-        gLava = vMat.w;
+        gLava = vMat.w * (1.0 - uBrook);
         float bumpy = mix(0.6, 1.0, gRock) * (1.0 - gSnow * 0.65);
         gBump = (n0 * 0.9 * f0 + n1 * 1.3 * f1 + n2 * 1.45 * f2 + n3 * 1.3 * f3) * bumpy;
         vec3 base = vCol.rgb * vCol.rgb;
@@ -214,6 +217,12 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
           gBump += (r1.xyz - ln * dot(r1.xyz, ln)) + (r2.xyz - ln * dot(r2.xyz, ln));
           base *= 1.0 + 0.1 * r1.w + 0.07 * r2.w;
         }
+        if (uWxLeaf.w > 0.0) base = mix(base, uWxLeaf.rgb * (0.3 + 2.6 * dot(base, vec3(0.3, 0.6, 0.1))), vMat.z * uWxLeaf.w * (1.0 - gSnow) * (0.8 + 0.4 * (h3 - 0.5)));
+        if (uWx.y < 1e8 || uWx.z > 0.0) {
+          // Snow down to where the season lets it lie, or a coat of whatever has been falling.
+          float over = length(-vViewPosition - uPC) - uPR, lie = max(smoothstep(-260.0, 240.0, over - uWx.y + (h3 - 0.5) * 700.0 + (h4 - 0.5) * 500.0), uWx.z * smoothstep(1.02 - uWx.z, 1.25 - uWx.z, 0.25 + h2 * 0.6 + h1 * 0.25) * (1.0 - smoothstep(1500.0, 6000.0, vd) * 0.6));
+          lie *= (1.0 - 0.9 * gRock) * (1.0 - gSnow) * (1.0 - gLava) * (uAir.y > 0.5 ? smoothstep(0.6, 2.5, over) : 1.0); base = mix(base, uWxCoat * (0.86 + 0.28 * h2), lie); gSnow = max(gSnow, lie); gBump *= 1.0 - 0.45 * lie;
+        }
         // Grit: hard little edges, close to.
         base *= 1.0 + (smoothstep(0.4, 0.6, h0) - 0.5) * 0.22 * f0 * (1.0 - gSnow * 0.7);
         // Scattered stones.
@@ -229,9 +238,19 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
           float over = length(-vViewPosition - uPC) - uPR, wash = (1.0 - smoothstep(0.15, 1.25, over + (h2 - 0.5) * 1.1)) * (1.0 - gRock * 0.5) * (1.0 - smoothstep(500.0, 900.0, vd));
           base *= 1.0 - 0.42 * wash; gBump *= 1.0 - 0.75 * wash; gWet = 0.7 * wash;
         }
+        if (uWx.x > 0.0 && vd < 1600.0 && gPave < 0.5) {
+          // It has been raining. Pools where the ground is low and level, and everything a shade darker.
+          float low = h2 * 0.6 + h3 * 0.4 + (h1 - 0.5) * 0.05, line = 0.73 - 0.2 * uWx.x, pool = smoothstep(line, line + 0.07, low) * (1.0 - gRock) * (1.0 - gSnow) * (1.0 - smoothstep(500.0, 1100.0, vd)), far = 1.0 - smoothstep(900.0, 1600.0, vd);
+          base *= 1.0 - (0.3 + 0.25 * pool) * uWx.x * far; gBump *= 1.0 - 0.92 * pool; gWet = max(gWet, (0.1 + 0.85 * pool) * uWx.x * far);
+        }
+        if (uBrook > 0.5 && vMat.w > 0.02 && vd < 500.0) {
+          // A brook: clear and shallow in the middle, mud at the edges.
+          float water = smoothstep(0.42, 0.62, vMat.w + (h1 - 0.5) * 0.22), wash = smoothstep(0.02, 0.4, vMat.w);
+          base *= 1.0 - 0.4 * wash; base = mix(base, base * vec3(0.5, 0.62, 0.66), water); gBump *= 1.0 - 0.96 * water; gWet = max(gWet, (0.95 * water + 0.1 * wash) * (1.0 - smoothstep(300.0, 500.0, vd)));
+        }
         if (uAir.z > 0.0 && gPave > 0.5 && vd < 420.0) {
           // Rain finds the low places, and stays in them. Around each the paving is only damp.
-          float low = h2 * 0.62 + h3 * 0.38 + (h1 - 0.5) * 0.12, line = 0.66 - 0.17 * uAir.z, pool = smoothstep(line, line + 0.025, low), damp = smoothstep(line - 0.13, line, low), fade = 1.0 - smoothstep(250.0, 420.0, vd);
+          float low = h2 * 0.62 + h3 * 0.38 + (h1 - 0.5) * 0.12, line = 0.66 - 0.17 * max(uAir.z, uWx.x), pool = smoothstep(line, line + 0.025, low), damp = smoothstep(line - 0.13, line, low), fade = 1.0 - smoothstep(250.0, 420.0, vd);
           base *= 1.0 - 0.38 * damp * fade; gBump *= 1.0 - pool; gGloss = mix(gGloss, mix(gGloss * 0.72, 0.09, pool), damp * fade); gWet = (0.95 * pool + 0.16 * damp) * fade * smoothstep(0.5, 0.9, gPave);
         }
         #if CRATERS
@@ -255,8 +274,9 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
       totalEmissiveRadiance += gCityE;
       if (gLava > 0.01) {
         float h2, h3; vec3 lnw = pow(abs(normalize(vLN)), vec3(5.0)); lnw /= lnw.x + lnw.y + lnw.z;
-        float a = triD(64.0, lnw).a, b = triD(512.0, lnw).r;
-        float crack = 1.0 - smoothstep(0.0, 0.5, abs(a - 0.5) * 2.0 * (0.6 + b));
+        // A black crust in plates, and what is under it showing in the joints: two sizes of plate, and hair cracks over both.
+        float b = triD(512.0, lnw).r, j = triD(37.0, lnw).r - 0.5, hair = 1.0 - smoothstep(0.0, 0.035, abs(triD(23.0, lnw).r - 0.5));
+        float crack = max(max(smoothstep(0.58, 0.9, triD(210.0, lnw).a + j * 0.5), 0.75 * smoothstep(0.62, 0.95, triD(64.0, lnw).a + j * 0.6)), 0.45 * hair);
         float heat = gLava * (0.12 + 1.6 * crack * crack + 0.9 * smoothstep(0.55, 0.7, b));
         totalEmissiveRadiance += uLava * heat * 3.2;
       }`,

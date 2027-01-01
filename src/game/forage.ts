@@ -80,7 +80,7 @@ export class Forage implements Layer {
     for (const [id, k] of this.knots) if (!seen.has(id)) { k.mesh.removeFromParent(); this.knots.delete(id); } else { const g = this.c.touch.touched.grown(id); k.full = g >= 1; k.mesh.scale.setScalar(k.full ? 1.7 : 0.35 + g); }
   }
   update(dt: number, c: Ctx) {
-    this.u.uTime.value = c.time; this.told -= dt;
+    this.u.uTime.value = c.time % 3600; this.told -= dt;
     const low = c.near.length() - this.body.def.radius - Math.max(0, this.body.heightAt(D.copy(c.near).normalize())) < 160 && !c.room;
     this.cells.update(dt, low ? c.near : null);
     if ((this.look -= dt) > 0) return;

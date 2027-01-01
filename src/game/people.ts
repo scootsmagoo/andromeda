@@ -46,7 +46,7 @@ interface Clerk { who: Keeper | null; guest?: Guest; post: Pick<Post<THREE.Vecto
 /** Somebody waiting about by the counters for the player in particular. */
 export interface Guest { id: string; name: string; note: string; look: { cast: number; scale: number; cloth: readonly number[]; trim: readonly number[]; seed: number }; /** A place of their own to stand, if they have one, in footing axes. */ post?: Pick<Post<THREE.Vector3>, 'pos' | 'face' | 'front'>; /** Behind a counter: how far off they can be spoken to. */ reach?: number; /** For those who were put there by a layer of the outdoors: what talking to them does. */ meet?(): void; /** What their hands and knees are at while nobody bothers them (`ACT` numbers from `o`), and how fast their feet go. */ pose?(act: Float32Array, o: number): void; pace?: number }
 /** Slots kept for them, and how close a customer has to be before they look up. */
-const CLERKS = 10, REGULARS = 22, HOSTED = 16, NOTICE = 6.5;
+const CLERKS = 10, REGULARS = 22, HOSTED = 46, NOTICE = 6.5;
 /** What they wear to work: linear cloth, and which body it goes on. Bodies are the crowd's: 0 coat, 1 work suit, 2 hood, 3 stocky, 4 tall, 5 robot. */
 const DRESS: Record<KeeperRole, { cloth: readonly [number, number, number]; cast: readonly number[] }> = {
   market: { cloth: [0.25, 0.1, 0.04], cast: [0, 3, 4] }, work: { cloth: [0.07, 0.13, 0.2], cast: [0, 5, 3] }, hunt: { cloth: [0.13, 0.035, 0.035], cast: [0, 2, 4] },

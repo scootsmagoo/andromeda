@@ -26,6 +26,9 @@ import type { World } from './world';
 export interface Stroll { pos: THREE.Vector3; dir: THREE.Vector3; length: number; post?: string; sit?: boolean }
 /** Anything with a floor to walk on and pads to land on, in its own axes: a station, or a ship big enough to be one. */
 export interface Deck {
+  /** Metres a second a second, where it is not what ships and stations have. */ readonly gravity?: number;
+  /** Metres over the floor a jetpack may take somebody, if that is not the nine of an ordinary room. */ readonly lofty?: number;
+  /** Height of water deep enough to swim in, own axes. It has to be 0, as that is where swimming thinks the top is. */ readonly sea?: number;
   readonly def: { id: string; name: string; kind: StationKind | 'flagship'; faction: number; seed: number; planet: number; pos: [number, number, number]; radius: number };
   /** System space. A ship's change every frame. */
   readonly pos: THREE.Vector3;

@@ -22,15 +22,17 @@ export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const a = V(), b = V(), UP = V(0, 1, 0);
 
 /** Something burning: flames, smoke, or both. */
-export interface Fire { x: number; y: number; z: number; /** Flame, about a metre across at 1. */ size: number; smoke: number; /** Sparks now and then. */ spit?: number; owed?: number }
+export interface Fire { x: number; y: number; z: number; /** Flame, about a metre across at 1. */ size: number; smoke: number; /** Sparks now and then. */ spit?: number; /** What comes off it is steam, or whatever the ground here is made of, and not black. */ steam?: boolean; owed?: number }
 
 /** Somebody who is not in a fight: pose, place and patience. Patch metres. */
 export interface Soul {
   pos: V3; face: V3; seed: number; cast: number; cloth: Rgb; trim: Rgb; scale?: number;
   pose: 'stand' | 'sit' | 'chair' | 'kneel' | 'wave' | 'lie' | 'work'; speed: number; hp: number; gone?: boolean;
-  /** Where they are walking to, and what happens when they get there. */ goal?: V3 | null; there?: () => void;
-  /** Turns to look at whoever is about. */ curious?: boolean;
+  /** Where they are walking to, and what happens when they get there. */ goal?: V3 | null; there?: () => void; /** Metres a second when going there. */ pace?: number;
+  /** Turns to look at whoever is about. */ curious?: boolean; /** On the head: 0 nothing, 1 a peaked cap, 2 a flight helmet. */ hat?: number;
   onHurt?(b: Blow): void; t?: number;
+  /** Doing something of their own instead: fills in the `ACT` numbers of crowd.ts from `o` on, `t` seconds in. */ act?: ((A: Float32Array, o: number, t: number, s: Soul) => void) | null;
+  /** Cannot be hit by anything: children. */ spared?: boolean;
 }
 
 /** What everything out in the open has in common: a patch of ground, one mesh built in slices, things to bump into, fires, lamps and bystanders. */
@@ -48,7 +50,7 @@ export abstract class OpenPlace implements Place {
   protected rip = { value: new THREE.Vector4(0, 0, 0, 0) };
   private work: (() => void)[] = [];
   protected bin: { dispose(): void }[] = [];
-  private floating: Floating;
+  protected floating: Floating;
   private glints: Glints;
   protected sparks: Spark[] = [];
   /** Lamps in patch metres; the ones marked `far` light the ground too. */
@@ -81,7 +83,7 @@ export abstract class OpenPlace implements Place {
     this.mat = openMaterial(body.lit, this.u, this.coat, this.heat, this.rip); this.recover();
     this.floating = new Floating(c.world, this.centre);
     c.world.fx.add(this.floating);
-    this.glints = new Glints(96, c.world.pipe.depthUniforms, this.u.uTime!);
+    this.glints = new Glints(this.twinkles, c.world.pipe.depthUniforms, this.u.uTime!);
     this.floating.add(this.glints.mesh);
     this.bin.push(this.mat, this.glints);
   }
@@ -122,7 +124,8 @@ export abstract class OpenPlace implements Place {
   protected rooms: { p: Prop; from: number; to: number; y: number }[] = [];
   /** Lamplight onto everything, once it is all there. What is indoors keeps the night out. */
   protected finish(k: Kit, base = 0.012) {
-    this.later(() => lampLight(k, this.lamps, base));
+    // Every corner hears from every lamp: so many pairs at a time.
+    this.later(() => { let at = 0; const some = () => { const to = Math.min(k.nv, at + Math.max(600, Math.floor(300_000 / (1 + this.lamps.length)))); lampLight(k, this.lamps, base, at, to); at = to; if (at < k.nv) this.soon(some); }; some(); });
     let torn = new Float32Array(0);
     this.later(() => {
       torn = new Float32Array(k.nv * 4); for (let i = 3; i < torn.length; i += 4) torn[i] = 1;
@@ -149,9 +152,9 @@ export abstract class OpenPlace implements Place {
     this.mine = this.lamps.filter((l) => l.far).map((l) => ({ pos: this.seat.global(l.x, l.y, l.z, V()), rgb: [l.c[0] * l.p * 0.5, l.c[1] * l.p * 0.5, l.c[2] * l.p * 0.5] as const, reach: l.r * 1.6 }));
   }
   /** Nothing grows inside these. */
-  protected clear(list: { x: number; z: number; r: number }[]) {
-    this.plots = list.map((q) => ({ pos: this.seat.global(q.x, this.ground(q.x, q.z), q.z, V()), r: q.r }));
-    this.body.cleared = [...this.body.cleared, ...this.plots];
+  protected clear(list: { x: number; z: number; r: number; tall?: boolean }[]) {
+    const more = list.map((q) => ({ pos: this.seat.global(q.x, this.ground(q.x, q.z), q.z, V()), r: q.r, tall: q.tall })); this.plots = [...this.plots, ...more];
+    this.body.cleared = [...this.body.cleared, ...more];
   }
 
   // ---- Every frame
@@ -177,6 +180,7 @@ export abstract class OpenPlace implements Place {
     this.glints.flush();
   }
   private shown: PlanetBody['lamps'] | null = null;
+  /** How many lights with no body of their own it may have. */ protected get twinkles() { return 96; }
   /** Lights that come and go. */
   protected twinkle(_g: Glints, _k: number) { /* None, unless somebody has some. */ }
 
@@ -192,7 +196,7 @@ export abstract class OpenPlace implements Place {
         f.owed -= 0.075;
         const w = Math.max(0.12, f.size * 0.3);
         if (f.size > 0) P.put(Puff.Fire, f.x + (r() - 0.5) * w * 2, f.y + r() * 0.12, f.z + (r() - 0.5) * w * 2, (r() - 0.5) * 0.3, 0.9 + f.size * 0.7 + r() * 0.6, (r() - 0.5) * 0.3, 0.42 * f.size + 0.12, 0.8);
-        if (f.smoke > 0 && r() < 0.16 + 0.1 * f.smoke) P.put(Puff.Smoke, f.x, f.y + 0.6 + f.size * 0.7, f.z, 0.25 + r() * 0.3, 1.1 + r() * 0.8, (r() - 0.5) * 0.4, 0.5 + f.smoke * 0.55, 1 + f.smoke * 0.5);
+        if (f.smoke > 0 && r() < 0.16 + 0.1 * f.smoke) P.put(f.steam ? Puff.Dust : Puff.Smoke, f.x, f.y + 0.6 + f.size * 0.7, f.z, 0.25 + r() * 0.3, 1.1 + r() * 0.8, (r() - 0.5) * 0.4, 0.5 + f.smoke * 0.55, 1 + f.smoke * 0.5);
         if (r() < (f.spit ?? 0.05)) P.put(Puff.Spark, f.x, f.y + 0.3, f.z, (r() - 0.5) * 1.4, 1.5 + r() * 2.4, (r() - 0.5) * 1.4, 1, 1.4);
       }
     }
@@ -206,28 +210,30 @@ export abstract class OpenPlace implements Place {
     this.souls.push(q);
     return q;
   }
+  /** How many of them are drawn at once, the nearest first. Set before anybody is added. */ protected most = 6; private byNear = (p: Soul, q: Soul) => p.pos.distanceToSquared(this.me) - q.pos.distanceToSquared(this.me);
   private people(dt: number) {
     const list = this.souls.filter((s) => !s.gone);
     if (!list.length) { if (this.crowd && this.walkers) { this.walkers.count = 0; this.crowd.update(dt, this.t, this.walkers, this.me); } return; }
     if (this.far > 260) return;
-    const max = 6;
+    const max = this.most;
     if (!this.crowd) {
       this.crowd = new Crowd(this.c.world, this.body.lit, this.group, max); this.bin.push(this.crowd);
-      this.walkers = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), act: new Float32Array(max * ACT), tumble: new Float32Array(max * 5) };
+      this.walkers = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), hat: new Uint8Array(max), act: new Float32Array(max * ACT), tumble: new Float32Array(max * 5) };
     }
     const w = this.walkers!, eye = this.me;
-    w.count = Math.min(max, list.length);
+    if (list.length > max) list.sort(this.byNear); w.count = Math.min(max, list.length);
     list.slice(0, max).forEach((s, i) => {
       s.t = (s.t ?? 0) + dt; s.speed = 0;
       if (s.goal) {
-        a.copy(s.goal).sub(s.pos).setY(0); const d = a.length(), v = 1.5;
+        a.copy(s.goal).sub(s.pos).setY(0); const d = a.length(), v = s.pace ?? 1.5;
         if (d < 0.35) { s.goal = null; s.there?.(); } else { a.divideScalar(d); s.face.lerp(a, damp(6, dt)).normalize(); s.speed = v; s.pos.addScaledVector(a, Math.min(d, v * dt)); const to = this.S.shove(s.pos.x, s.pos.y + 0.1, s.pos.z, 0.3); if (to) { s.pos.x = to[0]; s.pos.z = to[1]; } s.pos.y = Math.max(this.ground(s.pos.x, s.pos.z), this.S.floor(s.pos.x, s.pos.y + 0.3, s.pos.z)); }
       } else if (s.curious && s.hp > 0 && this.c.feet) { a.copy(eye).sub(s.pos).setY(0); if (a.length() < 9 && a.length() > 0.4) s.face.lerp(a.normalize(), damp(2.5, dt)).normalize(); }
       s.pos.toArray(w.pos, i * 3); s.face.toArray(w.dir, i * 3); UP.toArray(w.up, i * 3);
-      w.speed[i] = s.speed; w.seed[i] = s.seed; w.scale![i] = s.scale ?? 1; w.cast![i] = s.cast; w.uniform!.set(s.cloth, i * 3); w.trim!.set(s.trim, i * 3);
+      w.speed[i] = s.speed; w.seed[i] = s.seed; w.scale![i] = s.scale ?? 1; w.cast![i] = s.cast; w.hat![i] = s.hat ?? 0; w.uniform!.set(s.cloth, i * 3); w.trim!.set(s.trim, i * 3);
       const A = w.act!, o = i * ACT; A.fill(0, o, o + ACT); w.tumble!.fill(0, i * 5, i * 5 + 5);
       const wave = Math.sin(this.t * 7) * 0.12;
-      if (s.pose === 'wave' && !s.goal) { A[o] = 0.34 + wave; A[o + 1] = 1.92; A[o + 2] = -0.12; A[o + 3] = 1; }
+      if (s.act && !s.goal) s.act(A, o, s.t!, s);
+      else if (s.pose === 'wave' && !s.goal) { A[o] = 0.34 + wave; A[o + 1] = 1.92; A[o + 2] = -0.12; A[o + 3] = 1; }
       else if (s.pose === 'work') { A[o] = 0.14 + wave * 0.4; A[o + 1] = 1.12; A[o + 2] = -0.42; A[o + 3] = 1; A[o + 4] = -0.12; A[o + 5] = 1.05; A[o + 6] = -0.4; A[o + 7] = 1; A[o + 9] = 0.12; }
       else if (s.pose === 'sit') A[o + 8] = 2; else if (s.pose === 'chair') A[o + 8] = 3; else if (s.pose === 'kneel') A[o + 8] = 0.75;
       if (s.pose === 'lie' || s.hp <= 0) { const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2); w.tumble!.set([q.x, q.y, q.z, q.w, -0.66], i * 5); }
@@ -246,7 +252,7 @@ export abstract class OpenPlace implements Place {
     line: (from, dir, max) => {
       let best: ReturnType<Quarry['line']> = null;
       for (const s of this.souls) {
-        if (s.gone || s.hp <= 0) continue;
+        if (s.gone || s.hp <= 0 || s.spared) continue;
         const t = this.markOf(s), k = a.copy(t.mid).sub(from).dot(dir);
         if (k < 0 || k > (best?.d ?? max)) continue;
         b.copy(from).addScaledVector(dir, k); const h = b.length() - t.mid.length(), side = Math.sqrt(Math.max(0, b.distanceToSquared(t.mid) - h * h));
@@ -255,7 +261,7 @@ export abstract class OpenPlace implements Place {
       const m = this.hits?.line(from, dir, best?.d ?? max);
       return m ?? best;
     },
-    near: (at, r, out) => { for (const s of this.souls) if (!s.gone && s.hp > 0) { const t = this.markOf(s); if (t.mid.distanceTo(at) < r + t.r) out.push(t); } this.hits?.near(at, r, out); },
+    near: (at, r, out) => { for (const s of this.souls) if (!s.gone && s.hp > 0 && !s.spared) { const t = this.markOf(s); if (t.mid.distanceTo(at) < r + t.r) out.push(t); } this.hits?.near(at, r, out); },
     noise: (at, loud) => { this.hits?.noise?.(at, loud); this.heard(at, loud); },
   };
   /** Anything else here that can be shot. */

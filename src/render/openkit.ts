@@ -42,6 +42,7 @@ export function openMaterial(lit: LitUniforms, u: HullUniforms, cover: THREE.IUn
           float up = gl_FrontFacing ? smoothstep(0.35, 0.8, vLN.y) : 0.0, lie = smoothstep(0.78 - uCover.w * 0.75, 1.0 - uCover.w * 0.7, mott * 0.65 + fine * 0.35 + 0.12) * up * smoothstep(0.35, 0.9, vTorn.w);
           float film = uCover.w * 0.35 * (0.4 + 0.6 * mott) * vTorn.w * (gl_FrontFacing ? 1.0 : 0.3);
           base = mix(base, uCover.rgb * (0.8 + 0.4 * fine), max(lie * 0.95, film * 0.6)); gRough = mix(gRough, 0.94, max(lie, film * 0.5)); gMetal *= 1.0 - lie;
+          if (uWx.x + uWx.z > 0.0) { float out_ = smoothstep(0.35, 0.9, vTorn.w); base *= 1.0 - 0.3 * uWx.x * out_; gRough = mix(gRough, 0.32, uWx.x * 0.7 * out_ * (0.35 + 0.65 * up)); float sn = uWx.z * up * out_ * smoothstep(1.0 - uWx.z, 1.3 - uWx.z, 0.35 + mott * 0.6 + fine * 0.25); base = mix(base, uWxCoat * (0.9 + 0.2 * fine), sn); gRough = mix(gRough, 0.9, sn); gMetal *= 1.0 - sn; }
           float ember = uHeat * (exp(-rim * 15.0) * (0.35 + 0.9 * fine) + sootK * smoothstep(0.62, 0.8, fine) * smoothstep(0.5, 0.75, texture2D(uDetail, mq.yx / 1.9).r) * 0.1) * (0.75 + 0.25 * sin(uTime * 3.1 + vLP.x * 2.0 + vLP.z * 1.7));
           gEmit += vec3(1.0, 0.2, 0.03) * ember * 5.0 + vec3(1.0, 0.6, 0.2) * ember * ember * 3.0;
         }
@@ -343,11 +344,11 @@ export function dishHead(L: Look, tilt = 0.6): Kit {
 }
 
 /** Light from the lamps about the place onto everything in it: `from` on. */
-export function lampLight(k: Kit, lamps: readonly Lamp[], base = 0.012, from = 0) {
+export function lampLight(k: Kit, lamps: readonly Lamp[], base = 0.012, from = 0, to = k.nv) {
   k.bake((x, y, z, nx, ny, nz, o) => {
     let r = base, g = base * 0.9, b = base * 0.85;
     for (const l of lamps) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.r * l.r) continue; const d = Math.sqrt(d2) + 0.05, f = 1 - d / l.r, e = (Math.max(0, ((dx * nx + dy * ny + dz * nz) / d) * 0.85 + 0.15) * l.p * f * f) / (1 + d2 * 0.2); r += e * l.c[0]; g += e * l.c[1]; b += e * l.c[2]; }
     o[0] = r; o[1] = g; o[2] = b;
-  }, from);
+  }, from, to);
 }
 export { WARM, COOL, box as drawBox, barrel as drawBarrel, sack as drawSack, bulb };

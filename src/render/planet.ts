@@ -27,7 +27,7 @@ interface Node {
   job: BuildJob | null;
   kids: Node[] | null;
   scatter: Scatter | null;
-  grass: Scatter | null;
+  grass: Scatter | null; shrubs: Scatter | null;
   dist: number;
 }
 interface Scatter { job: BuildJob | null; group: THREE.Group | null }
@@ -36,6 +36,9 @@ const tmpA = new THREE.Vector3();
 const tmpB = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 const VOL_PERIOD = 30720 * 4; // wraps for clouds (30720 m) and stays float-safe
+
+/** Ground kept clear, planet axes. `tall`: only of trees, so that there is something to see from a way off. */
+export interface Plot { pos: THREE.Vector3; r: number; tall?: boolean }
 
 /** A planet or moon: adaptive terrain for solid worlds, a shader sphere for giants. */
 export class PlanetBody {
@@ -80,7 +83,7 @@ export class PlanetBody {
       this.gmat = giantMaterial(def);
       this.group.add(this.ball = new THREE.Mesh(new THREE.SphereGeometry(def.radius, 192, 128), this.gmat));
     } else {
-      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 1.2 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
+      this.mat = terrainMaterial(this.lit, tex.detail, new THREE.Color(...(def.type === 'exotic' ? def.palette.grass : ([1, 0.2, 0.035] as const))).multiplyScalar(def.type === 'exotic' ? 0.3 : 1.6), this.scarU, { wind: def.atmosphere ? 1 : 0, sea: def.ocean ? 1 : 0, damp: def.ocean && def.clouds ? Math.min(1, 0.45 + def.clouds.coverage * 0.8) : 0, brook: this.spec.lush && (def.type === 'terran' || def.type === 'ocean' || def.type === 'toxic') ? 1 : 0 }, this.terrain!.cityWorld || this.terrain!.cities.length > 0, true, this.spec.plain);
       this.maxLevel = Math.max(2, Math.round(Math.log2((def.radius * Math.PI * 0.5) / GRID / 0.9)));
       this.scatterLevel = Math.max(1, Math.round(Math.log2((def.radius * Math.PI * 0.5) / 230)));
       this.grassLevel = this.scatterLevel + 2;
@@ -105,7 +108,7 @@ export class PlanetBody {
   private node(face: number, level: number, x: number, y: number, h = 0): Node {
     const s = 2 / (1 << level);
     const d = faceDir(face, -1 + (x + 0.5) * s, -1 + (y + 0.5) * s, [0, 0, 0]);
-    return { face, level, x, y, size: nodeSize(this.def.radius, level), dir: new THREE.Vector3(...d), h, mesh: null, job: null, kids: null, scatter: null, grass: null, dist: 0 };
+    return { face, level, x, y, size: nodeSize(this.def.radius, level), dir: new THREE.Vector3(...d), h, mesh: null, job: null, kids: null, scatter: null, grass: null, shrubs: null, dist: 0 };
   }
 
   private makeView(): PlanetView {
@@ -125,7 +128,7 @@ export class PlanetBody {
       atmo: !!a, ocean: !!o, cloud: !!c, giant: this.giant,
       waterCol: new THREE.Color(...(o?.color ?? [0, 0, 0])), absorb: new THREE.Vector3(...(o?.absorb ?? [0, 0, 0])), wave: o?.wave ?? 0,
       skyAmb: sky, starAmb: new THREE.Color(0.07, 0.08, 0.115),
-      under: seaUniforms(o), scars: this.scarU, cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
+      under: seaUniforms(o), scars: this.scarU, front: [new THREE.Vector4(), new THREE.Vector4()], frontK: [new THREE.Vector4(), new THREE.Vector4()], bolt: new THREE.Vector4(), cover: c?.coverage ?? 0, cBase: c?.base ?? 1, cThick: c?.thickness ?? 1, cSeed: c?.seed ?? 0, cloudCol: new THREE.Color(...(c?.color ?? [1, 1, 1])),
     };
   }
 
@@ -148,29 +151,42 @@ export class PlanetBody {
     });
   }
 
+  /** Whoever is walking among the plants, planet axes, the player first, and how wide they are: grass lies down for the first few, and some plants do more. */
+  treads: { pos: THREE.Vector3; r: number }[] = [];
+  /** What grows here, once anything does. */ get growth() { return this.flora; }
+  private tread(cam: THREE.Vector3, viewRot: THREE.Matrix4) {
+    const F = this.flora!; F.feet.value.forEach((q, i) => { const t = this.treads[i]; if (!t) { q.w = 0; return; } tmpA.copy(t.pos).applyQuaternion(this.quat).add(this.group.position).applyMatrix4(viewRot); q.set(tmpA.x, tmpA.y, tmpA.z, t.r); });
+    const s = tmpA.copy(cam).normalize().applyQuaternion(this.quat).dot(this.sunDir); F.day.value = clamp((s + 0.05) / 0.17, 0, 1);
+  }
+
   /** Ground somebody has built on, planet axes: nothing grows inside these. */
-  private plots: { pos: THREE.Vector3; r: number }[] = [];
-  set cleared(list: { pos: THREE.Vector3; r: number }[]) {
-    this.plots = list;
-    // Whatever is already standing there comes down.
-    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group);
+  private plots: Plot[] = [];
+  set cleared(list: Plot[]) {
+    const had = new Set(this.plots), more = list.filter((p) => !had.has(p)); this.plots = list; if (!more.length) return;
+    // Whatever is already standing there comes down. Where it was clear before, it is clear already.
+    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group, more);
   }
   get cleared() { return this.plots; }
-  private weed(g: THREE.Group) {
-    if (!this.plots.length) return;
-    const near = this.plots.filter((p) => p.pos.distanceTo(g.position) < 3000);
+  private weed(g: THREE.Group, plots = this.plots) {
+    if (!plots.length) return;
+    // How far out anything of it stands, worked out once: most of what has been built is nowhere near most of what grows.
+    const reach = (g.userData.reach ??= Math.sqrt(g.children.reduce((m, c) => { const a = (c as THREE.InstancedMesh).instanceMatrix.array; for (let i = 12; i < a.length; i += 16) { const d = a[i]! ** 2 + a[i + 1]! ** 2 + a[i + 2]! ** 2; if (d > m) m = d; } return m; }, 0))) as number, near = plots.filter((p) => p.pos.distanceTo(g.position) < reach + p.r + 5);
     if (!near.length) return;
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      // A tree that stands outside may still have its crown over somebody's roof.
+      const B = m.geometry.boundingBox!, top = B.max.y, wide = Math.max(B.max.x, -B.min.x, B.max.z, -B.min.z);
       let hit = false;
-      for (let i = 0; i < m.count * 16; i += 16) for (const p of near) {
+      for (let i = 0; i < a.length; i += 16) { const size = Math.hypot(a[i]!, a[i + 1]!, a[i + 2]!), tree = size * top > 2.4, lean = tree ? Math.min(5, size * wide * 0.7) : 0; if (size) for (const p of near) {
+        if (p.tall && !tree) continue;
         const dx = a[i + 12]! + x0 - p.pos.x, dy = a[i + 13]! + y0 - p.pos.y, dz = a[i + 14]! + z0 - p.pos.z;
-        if (dx * dx + dy * dy + dz * dz > p.r * p.r) continue;
+        if (dx * dx + dy * dy + dz * dz > (p.r + lean) * (p.r + lean)) continue;
         // Shrunk to nothing where it stands: cheaper than closing the ranks.
         for (let q = 0; q < 12; q++) a[i + q] = 0;
         hit = true;
         break;
-      }
+      } }
       if (hit) m.instanceMatrix.needsUpdate = true;
     }
   }
@@ -200,8 +216,12 @@ export class PlanetBody {
     return this.terrain.height(l.x, l.y, l.z);
   }
   heightAt(localDir: THREE.Vector3): number {
-    return this.terrain ? this.terrain.height(localDir.x, localDir.y, localDir.z) : 0;
+    if (!this.terrain) return 0;
+    // A dozen parties ask after the very same spot in one frame, mostly the one underfoot, and each answer is some forty octaves of noise.
+    const m = this.asked, x = localDir.x, y = localDir.y, z = localDir.z; for (let i = 0; i < 32; i += 4) if (m[i] === x && m[i + 1] === y && m[i + 2] === z) return m[i + 3]!;
+    const o = this.turn, h = this.terrain.height(x, y, z); m[o] = x; m[o + 1] = y; m[o + 2] = z; m[o + 3] = h; this.turn = (o + 4) & 31; return h;
   }
+  private asked = new Float64Array(32).fill(9); private turn = 0;
 
   /** Wounds to show, newest first; only the first few fit. Cheap to set every frame while one is burning. */
   get scars() { return this.wounds; }
@@ -251,7 +271,7 @@ export class PlanetBody {
       (u.uSunW!.value as THREE.Vector3).copy(this.sunDir);
       (u.uSunE!.value as THREE.Color).copy(this.sunE);
       (u.uPole!.value as THREE.Vector3).copy(this.axis);
-      u.uTime!.value = time;
+      u.uTime!.value = time % 36_000;
     }
     if (this.ring) {
       const u = (this.ring.material as THREE.ShaderMaterial).uniforms;
@@ -265,23 +285,26 @@ export class PlanetBody {
     const visible = this.def.radius / dist > 0.0012;
     this.group.visible = visible || !!this.ring;
     if (!visible) return;
-    if (detail && !this.flora && alt < 20_000) this.flora = new FloraKit(this.def, this.lit, this.tex);
-    if (this.flora) this.flora.update(time);
-    this.chunks = 0;
+    if (detail && !this.flora && alt < 20_000) this.flora = new FloraKit(this.def, this.lit, this.tex, this.spec.lush);
+    if (this.flora) { this.flora.update(time); if (detail) this.tread(local, viewRot); }
+    // Somebody on foot is in the same place as last frame as far as tiles a hundred metres wide can tell, and there are some hundreds of them to ask.
+    if (detail && this.sat-- > 0 && local.distanceToSquared(this.seen) < 1) return;
+    this.sat = 3; this.seen.copy(local); this.chunks = 0;
     const horizonR = this.def.radius - (this.def.ocean ? 0 : 1500);
     const horizon = Math.sqrt(Math.max(0, dist * dist - horizonR * horizonR));
     for (const n of this.roots) this.visit(n, local, horizon, pool, detail);
   }
 
+  private sat = 0; private seen = new THREE.Vector3();
   private visit(n: Node, cam: THREE.Vector3, horizon: number, pool: BuildPool, detail: boolean) {
     const R = this.def.radius;
-    n.dist = tmpA.copy(n.dir).multiplyScalar(R + n.h).distanceTo(cam);
+    const r = R + n.h, dx = n.dir.x * r - cam.x, dy = n.dir.y * r - cam.y, dz = n.dir.z * r - cam.z; n.dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const edge = Math.max(n.dist - n.size * 0.6, 0);
     const K = this.spec.splitK * (n.kids ? 0.9 : 1);
     const wantSplit = n.level < (detail ? this.maxLevel : 3) && edge * K < n.size * 0.62;
 
     if (!n.mesh && !n.job) {
-      n.job = pool.request({ kind: 'chunk', planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y }, edge / n.size, (r) => this.install(n, r as ChunkResult));
+      n.job = pool.request({ kind: 'chunk', planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y, lush: this.spec.lush ?? 0 }, edge / n.size, (r) => this.install(n, r as ChunkResult));
     } else if (n.job) n.job.priority = edge / n.size;
     this.scatter(n, edge, pool);
 
@@ -323,7 +346,7 @@ export class PlanetBody {
     g.setAttribute('aTile', new THREE.BufferAttribute(r.tile, 3));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
     // Sea bed counts from where it is, or a diver would be shown the coarse version of what is under them.
-    n.h = clamp(r.maxH, this.def.ocean ? -9000 : 0, 9000) * (n.level > 3 ? 1 : 0);
+    n.h = clamp(r.maxH, -9000, 9000) * (n.level > 3 ? 1 : 0);
     const mesh = new THREE.Mesh(g, this.mat!); mesh.renderOrder = LATE.ground;
     mesh.position.set(...r.center);
     mesh.receiveShadow = n.level >= this.maxLevel - 3;
@@ -336,18 +359,18 @@ export class PlanetBody {
 
   private scatter(n: Node, edge: number, pool: BuildPool) {
     if (!this.flora) return;
-    if (this.wounds.length && (n.scatter || n.grass || n.level >= this.scatterLevel) && this.burnt(n.dir)) {
+    if (this.wounds.length && (n.scatter || n.grass || n.shrubs || n.level >= this.scatterLevel) && this.burnt(n.dir)) {
       this.dropScatter(n.scatter);
-      this.dropScatter(n.grass);
-      n.scatter = n.grass = null;
+      this.dropScatter(n.grass); this.dropScatter(n.shrubs);
+      n.scatter = n.grass = n.shrubs = null;
       return;
     }
-    const place = (kind: 'scatter' | 'grass'): Scatter => {
+    const lush = this.spec.lush ?? 0, place = (kind: 'scatter' | 'shrubs' | 'grass'): Scatter => {
       const s: Scatter = { job: null, group: null };
-      s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y }, 0.4 + edge / 400, (r) => {
+      s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y, lush }, 0.4 + edge / 400, (r) => {
         s.job = null;
         s.group = this.flora!.instantiate(r as ScatterResult, n.size);
-        s.group.userData.scatter = true;
+        s.group.userData.scatter = true; s.group.userData.wide = n.size;
         this.weed(s.group);
         this.group.add(s.group);
       });
@@ -357,7 +380,12 @@ export class PlanetBody {
       n.scatter ??= place('scatter');
       if (n.scatter.group) this.flora.lod(n.scatter.group, edge);
     }
-    if (n.level === this.grassLevel && this.def.flora) {
+    if (n.level === this.scatterLevel + 1 && lush && (this.def.atmosphere || this.def.type === 'barren' || this.def.type === 'molten')) {
+      // As far off as they are drawn at all: flora.ts has them shrink to nothing by then.
+      const far = this.spec.grass * 2.3; if (edge < far) n.shrubs ??= place('shrubs'); else if (n.shrubs && edge > far * 1.35) { this.dropScatter(n.shrubs); n.shrubs = null; }
+      if (n.shrubs?.group) { n.shrubs.group.visible = edge < far; this.flora.lod(n.shrubs.group, edge); }
+    }
+    if (n.level === this.grassLevel && (this.def.flora || lush)) {
       if (edge < this.spec.grass) n.grass ??= place('grass');
       else if (n.grass && edge > this.spec.grass * 1.4) {
         this.dropScatter(n.grass);
@@ -386,8 +414,8 @@ export class PlanetBody {
     if (n.job) n.job.cancelled = true;
     n.job = null;
     this.dropScatter(n.scatter);
-    this.dropScatter(n.grass);
-    n.scatter = n.grass = null;
+    this.dropScatter(n.grass); this.dropScatter(n.shrubs);
+    n.scatter = n.grass = n.shrubs = null;
     if (n.mesh) {
       this.group.remove(n.mesh);
       // Free this chunk's buffers but keep the shared index alive.

@@ -28,9 +28,9 @@ export default async (page, shot, base, args) => {
       return { frames: n, left: G.atlas.left, p95: F(T[Math.floor(T.length * 0.95)] ?? 0), max: F(T.at(-1) ?? 0), worlds: G.world.planets.map((b) => [b.def.name, b.def.type, G.atlas.on(b)?.length ?? 0, sum(G.atlas.on(b) ?? [], b.def.cities.length)]) };
     });
     ok('nearly every slice stays under six milliseconds', r.p95 < 6 && r.left === 0);
-    ok('every solid world has four to twelve places', r.worlds.every((w) => ['gas', 'icegiant', 'city'].includes(w[1]) ? w[2] === 0 : w[2] >= 4 && w[2] <= 12));
+    ok('every solid world has plenty of places', r.worlds.every((w) => ['gas', 'icegiant', 'city'].includes(w[1]) ? w[2] === 0 : w[2] >= 8 && w[2] <= 80));
     const p = await go('the page', async () => { await open1(); return { kinds: $$('.atlas-kinds button').map((e) => e.innerText.replace(/\n+/g, ' ')), titles: titles(), rows: rows().slice(0, 14), info: info() }; });
-    ok('all the kinds are on the left', p.kinds.length === 17);
+    ok('all the kinds are on the left', p.kinds.length === 19);
     ok('the list is grouped by world', p.titles.length > 2);
     await shot(`page-all${tag}`);
     for (const k of ['cities', 'stations', 'dungeons', 'fights', 'sea', 'trouble', 'worlds', 'systems', 'mine']) {

@@ -31,9 +31,12 @@ export class Talk {
   }
 
   get isOpen() { return !!this.view; }
+  /** Whoever else has something to bring up with somebody, whatever they were going to be asked: looked through whenever something is said, and put in before the last answer as far as there is room. */
+  readonly more = new Set<(t: TalkView) => TalkOption[]>();
 
   /** Opens, or carries on with the next thing said. */
   open(t: TalkView) {
+    for (const f of this.more) { const q = t.options.length < 9 ? f(t).slice(0, 9 - t.options.length) : []; if (q.length) t = { ...t, options: [...t.options.slice(0, -1), ...q, ...t.options.slice(-1)] }; }
     this.view = t;
     this.root.hidden = false;
     this.root.classList.toggle('radio', !!t.radio);

@@ -50,7 +50,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
   ['cities', 'Cities', 'city', 'Every city in this system, then the nearest in other systems'],
   ['stations', 'Space stations', 'station', 'Every station in this system, then the nearest in other systems'],
   'Things to find',
-  ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
+  ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ homes: 'village', bases: 'moonbase', dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
   ['wild', 'Wild space', 'wild', 'Huge things to fly about in. Finish one to win gear for your ship'],
@@ -80,6 +80,8 @@ interface Row {
 }
 
 /** The page of places: what there is on the left, where it is in the middle, and what one can do there on the right. */
+/** More buttons at the head of the page, from whoever has something to open there. Each is asked every time the page is drawn, and says nothing when it has nothing. */
+export const AT_HEAD = new Set<() => { label: string; title: string; go(): void } | null>();
 export class AtlasPage {
   readonly root = el('div', 'atlas');
   private left = el('nav', 'atlas-kinds'); private list = el('div', 'atlas-list'); private info = el('section', 'atlas-info'); private head = el('header', 'atlas-head'); private find = el('div', 'atlas-find');
@@ -89,6 +91,7 @@ export class AtlasPage {
   private hunt: { kind: Want; skip: string[]; busy: boolean } | null = null;
   private miss = '';
   private first = false;
+  /** Headings somebody has asked to see all of, by list. */ private whole = new Set<string>();
   constructor(private d: Dealings, private hooks: DeskHooks, private bits: Bits, private show: (t: Tab) => void) {
     this.search.type = 'search'; this.search.placeholder = 'Search'; this.search.setAttribute('aria-label', 'Search everything'); this.search.spellcheck = false;
     this.search.oninput = () => { this.sel = ''; this.draw(); };
@@ -103,7 +106,7 @@ export class AtlasPage {
   /** Called whenever the desk shows the page, and after anything on it has been pressed. */
   page(fresh: boolean): HTMLElement[] {
     if (fresh) this.hooks.front.war.look();
-    if (fresh) { this.first = true; this.search.value = ''; this.sel = ''; this.miss = ''; this.hunt = null; }
+    if (fresh) { this.first = true; this.search.value = ''; this.sel = ''; this.miss = ''; this.hunt = null; this.whole.clear(); }
     // Told again from wherever they have got to since.
     const home = this.hooks.atlas.beyond().home;
     if (home) this.finds = this.finds.filter((h) => h.note.star.seed !== home.seed).map((h) => ({ ...h, note: { ...h.note, ly: distLy(h.note.star.pos, home.pos) } }));
@@ -263,21 +266,27 @@ export class AtlasPage {
     this.order.textContent = this.near ? 'Sorted by distance' : 'Sorted by world';
     this.order.title = this.near ? 'Sort by world' : 'Sort by distance';
     const typing = document.activeElement === this.search;
-    this.head.replaceChildren(el('div', '', el('b', '', q ? 'Found' : G[1]), el('span', '', q ? 'From every list, and other systems' : G[3])), this.search, this.order);
+    this.head.replaceChildren(el('div', '', el('b', '', q ? 'Found' : G[1]), el('span', '', q ? 'From every list, and other systems' : G[3])), this.search, ...[...AT_HEAD].flatMap((f) => { const a = f(); if (!a) return []; const b = el('button', 'atlas-order', a.label); b.title = a.title; b.onclick = () => { this.hooks.close(); a.go(); }; return [b]; }), this.order);
     if (typing) this.search.focus();
     this.finder(worlds);
     this.fill(worlds, q);
     this.detail();
   }
   private fill(worlds: WorldRow[], q: string) {
-    const words = q.replace(/\bcities\b/g, 'city').replace(/\b(cave|ruin|nest|camp|station|hamlet|moon|world|shrine|wreck|outpost)s\b/g, '$1').split(/\s+/), hits = this.rows.filter((r) => (q ? ((t: string) => words.every((w) => t.includes(w)))(`${r.name} ${r.kind} ${r.sub} ${r.where} ${r.groups.includes('cities') ? 'city' : ''} ${r.tag ?? ''}`.toLowerCase()) : this.in(r, this.group))), by = new Map(worlds.map((w) => [w.id, w])), out: HTMLElement[] = [];
+    const words = q.replace(/\bcities\b/g, 'city').replace(/\bharbor/g, 'harbour').replace(/\b(cave|ruin|nest|camp|station|hamlet|moon|world|shrine|wreck|outpost|village|harbour|dungeon|wonder|fight|base)s\b/g, '$1').split(/\s+/), hits = this.rows.filter((r) => (q ? ((t: string) => words.every((w) => t.includes(w)))(`${r.name} ${r.kind} ${r.sub} ${r.where} ${r.groups.includes('cities') ? 'city' : ''} ${(['dungeons', 'wonders', 'fights'] as const).filter((g) => r.groups.includes(g)).join(' ')} ${r.tag ?? ''}`.toLowerCase()) : this.in(r, this.group))), by = new Map(worlds.map((w) => [w.id, w])), out: HTMLElement[] = [];
     this.shown = [];
     const add = (l: Row[]) => { for (const r of l.sort((a, b) => a.far - b.far || a.name.localeCompare(b.name))) { this.shown.push(r); out.push(this.line(r)); } };
-    if (this.near && !q) add(hits);
+    // A world has dozens of places on it. The nearest few will do until somebody asks, with whatever is marked, due or picked.
+    const some = (l: Row[], id: string | number, most: number) => {
+      const k = `${this.group}/${id}`; if (q || this.whole.has(k) || l.length <= most + 2) return add(l);
+      const by = [...l].sort((a, b) => a.far - b.far || a.name.localeCompare(b.name)), few = by.filter((r, i) => i < most || r.target || r.here || r.id === this.sel || (r.tag && !r.state)); add(few); if (few.length === l.length) return;
+      const b = el('button', 'atlas-more', `Show ${l.length - few.length} more`); b.onclick = () => { this.whole.add(k); this.draw(); }; out.push(b);
+    };
+    if (this.near && !q) some(hits, 'near', 40);
     else {
       const title = (t: string, s: string, far = '') => out.push(el('h4', '', el('b', '', t), el('span', '', s), el('small', '', far)));
       const town = hits.filter((r) => r.under === 'town'), beside = hits.filter((r) => r.under === 'beside'), space = hits.filter((r) => r.under === 'space'), away = hits.filter((r) => r.under === 'away');
-      if (town.length) { title(town[0]!.where, 'Quarters and public buildings'); add(town); }
+      if (town.length) { title(town[0]!.where, 'Quarters, evenings out and public buildings'); add(town); }
       if (beside.length) { title(this.hooks.quarter()?.name ?? 'Right here', ''); add(beside); }
       if (this.group === 'worlds' && !q) { const fam = (w: WorldRow) => by.get(w.parent) ?? w, close = (w: WorldRow) => Math.min(...worlds.filter((o) => fam(o) === fam(w)).map((o) => o.far)); const row = (w: WorldRow) => hits.find((r) => r.world === w.id && r.key === `p${w.id}`); for (const w of worlds.filter((o) => o.parent < 0).sort((a, b) => close(a) - close(b))) for (const o of [w, ...worlds.filter((m) => m.parent === w.id).sort((a, b) => a.far - b.far)]) { const r = row(o); if (r) { this.shown.push(r); const e = this.line(r); if (o !== w) e.classList.add('moon'); out.push(e); } } }
       else {
@@ -288,7 +297,7 @@ export class AtlasPage {
           const l = hits.filter((r) => r.under === w.id && r.key !== `p${w.id}`), self = hits.find((r) => r.key === `p${w.id}`), up = by.get(w.parent);
           if (!l.length && !self) continue;
           if (self) { this.shown.push(self); const e = this.line(self); e.classList.add('world'); out.push(e); } else title(w.name, `${up ? `Moon of ${up.name}. ` : ''}${w.kind}`, w.here ? 'You are here' : fmtDist(w.far));
-          add(l);
+          some(l, w.id, this.group !== 'all' ? 12 : w.here ? 10 : 4);
         }
       }
       if (space.length) { title('In space', ''); add(space); }
@@ -382,8 +391,8 @@ export class AtlasPage {
       r.facts.length ? el('dl', '', ...r.facts.flatMap(([k, v, c]) => [el('dt', '', k), el('dd', c ?? '', v)])) : null,
       r.note && !beside ? el('p', 'dim', r.note) : null);
     if (r.world !== undefined && r.key === `p${r.world}`) {
-      const l = this.rows.filter((o) => o.under === r.world && o.id !== r.id);
-      if (l.length) body.append(el('ul', 'atlas-there', ...l.map((o) => { const b = el('button', 'plain', pictogram(o.icon), o.name); (b.firstElementChild as SVGElement).style.color = o.css; b.onclick = () => { if (!this.shown.some((q) => q.id === o.id)) this.turn('all'); this.pick(o.id); }; return el('li', '', b); })));
+      const l = this.rows.filter((o) => o.under === r.world && o.id !== r.id).sort((a, b) => a.far - b.far).slice(0, 14);
+      if (l.length) body.append(el('ul', 'atlas-there', ...l.map((o) => { const b = el('button', 'plain', pictogram(o.icon), o.name); (b.firstElementChild as SVGElement).style.color = o.css; b.onclick = () => { if (this.shown.some((q) => q.id === o.id)) return this.pick(o.id); this.turn('all'); this.sel = o.id; this.draw(); }; return el('li', '', b); })));
     }
     if (r.icon === 'system' && r.sys !== undefined) {
       const l = this.rows.filter((o) => o.sys === r.sys && o.id !== r.id);

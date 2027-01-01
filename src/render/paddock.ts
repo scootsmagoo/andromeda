@@ -17,13 +17,14 @@ export class Paddock {
   /** The middle of it, planet axes. */ readonly at: V3;
   private e: V3; private n: V3; private mesh: THREE.Mesh; private gate: number;
   private lamp: { pos: V3; rgb: readonly [number, number, number]; reach: number };
-  constructor(world: World, private body: PlanetBody, home: V3) {
+  constructor(world: World, private body: PlanetBody, home: V3, /** How far off it may be at the least. */ off = 196) {
     // The flattest dry place just outside the last house.
     const R = body.def.radius, H = (p: V3) => body.heightAt(D.copy(p).normalize()), o = home.clone().normalize(), [e0, n0] = tangents(o), h0 = H(home); let best = home.clone(), cost = Infinity, turn = 0;
     for (let i = 0; i < 28; i++) {
-      const a = i * 2.4, r = 196 + i * 1.6, p = V().copy(o).multiplyScalar(R).addScaledVector(e0, Math.cos(a) * r).addScaledVector(n0, Math.sin(a) * r).normalize(), h = body.heightAt(p); p.multiplyScalar(R + h);
+      const a = i * 2.4, r = off + i * 1.6, p = V().copy(o).multiplyScalar(R).addScaledVector(e0, Math.cos(a) * r).addScaledVector(n0, Math.sin(a) * r).normalize(), h = body.heightAt(p); p.multiplyScalar(R + h);
       if (body.def.ocean && h < 2) continue;
       let k = Math.abs(h - h0) * 0.12; for (let j = 0; j < 6; j++) k += Math.abs(H(Q.copy(p).addScaledVector(e0, Math.cos(j * 1.047) * 15).addScaledVector(n0, Math.sin(j * 1.047) * 15)) - h);
+      if (off < 100) for (const q of body.cleared) if (!q.tall && q.pos.distanceTo(p) < q.r + Paddock.R + 2) k += 8;
       if (k < cost) { cost = k; best = p; }
     }
     this.at = best; const up = V().copy(best).normalize(); [this.e, this.n] = tangents(up); if (V().crossVectors(up, this.n).dot(this.e) < 0) this.n.negate(); this.gate = turn = Math.atan2(V().copy(home).sub(best).dot(this.n), V().copy(home).sub(best).dot(this.e));

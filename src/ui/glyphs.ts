@@ -6,7 +6,7 @@ import type { StrangeId } from '../universe/strange';
 import type { WildId } from '../universe/wilds';
 
 /** Every sort of thing a map of a town points at, and everything on the list of places. */
-export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe' | 'lost' | StrangeId | 'wild' | `wild-${WildId}`;
+export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'evening' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe' | 'lost' | StrangeId | 'wild' | `wild-${WildId}`;
 
 /** Drawn in a box of 24. `f` is filled, `s` is stroked. */
 const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
@@ -65,6 +65,7 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   quarter: { f: 'M12 3 2.5 11H5v9.5h5V15h4v5.5h5V11h2.5z' },
   enclave: { f: 'M12 2.5 21 9v3H3V9zM4.5 13.500h4V21h-4zM10 13.500h4V21h-4zM15.500 13.500h4V21h-4z', s: 'M12 3V.8', w: 2 },
   civic: { f: 'M12 2 21.5 7.500V10h-19V7.500zM4.500 11.500h2.600V18H4.500zM10.700 11.500h2.600V18h-2.600zM16.900 11.500h2.600V18h-2.600zM2.500 19.500h19V22h-19z' },
+  evening: { f: 'M12 2 13.9 8.1H20.300L15.200 11.900 17.100 18 12 14.300 6.900 18 8.800 11.900 3.700 8.100H10.100zM4 19.800h16V22H4z' },
   landmark: { f: 'M12 1.5 13.6 8l2 13.5H21V23H3v-1.5h5.4L10.4 8z' },
   favour: { f: 'M12 2.5 21.5 12 12 21.5 2.5 12z' },
   story: { f: 'M12 2l2.9 6.7 7.1.7-5.4 4.8 1.6 7.1L12 17.5l-6.2 3.8 1.6-7.1L2 9.4l7.1-.7z' },
@@ -85,6 +86,16 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   sunken: { f: 'M2.500 9.5 20 14l-4 4.500H7.500zM11 2l3.500 8.8-6-1.600z', s: 'M2 21.500c2-1.5 4.5-1.5 6.5 0s4.500 1.5 6.5 0 4.5-1.5 6.5 0', w: 1.8 },
   deep: { s: 'M2.500 5H7l5 15.500L17 5h4.500M9.800 11h4.400', w: 2.4 },
   dome: { f: 'M3 16.500a9 9.5 0 0 1 18 0zM2 18h20v3H2z' },
+  village: { f: 'M12 2.500 5 8v5h14V8zM2.500 14.500h6v6h-6zM15.500 14.500h6v6h-6zM10 14.500h4v6h-4z' },
+  outland: { f: 'M12 3 3 13h3.500v7.500h11V13H21zM10 14h4v6.500h-4z', s: 'M2 20.500h20', w: 2 },
+  harbour: { f: 'M11 3v11h-7.500zM13 6.500V14h6.500z', s: 'M2.500 16.500h19l-3 4h-13z', w: 2 },
+  moonbase: { f: 'M4 16a8 8 0 0 1 16 0zM2 18h20v2.500H2zM11 3h2v4h-2z' },
+  husk: { s: 'M4 16a8 8 0 0 1 11-7.400M20 16a8 8 0 0 0-1.500-4.700M2 19h20M16 5l-3 6 4 1-3 5', w: 2.2 },
+  lostcity: { f: 'M2.500 20.500V11H6v3h2V6l4-3 4 3v8h2v-3h3.500v9.500h-7V15h-5v5.500z' },
+  delve: { s: 'M3 4h18M5 4v4h4v4h4v4h4v4h3', w: 2.4 },
+  underland: { s: 'M2.500 9C5 3 19 3 21.500 9M5 20.500c0-5 2-7 3-7s2 3 4 3 2-6 4-6 3 5 3 10', w: 2.2 },
+  marvel: { f: 'M2 20.500 9 7l3.500 5.500L15 9l7 11.500z', s: 'M17 2.500v4M15 4.500h4', w: 2 },
+  lair: { f: 'M12 11c3 0 6 3.500 6 6.500 0 2-2 3-3.500 2.500-1.500-.5-3.500-.5-5 0C8 20.500 6 19.500 6 17.500 6 14.500 9 11 12 11zM7 5a2 2.600 0 1 0 .01 0zM17 5a2 2.600 0 1 0 .01 0zM3.500 10a1.700 2.200 0 1 0 .01 0zM20.500 10a1.700 2.200 0 1 0 .01 0z' },
   hamlet: { f: 'M7 6 1.5 11v9.500h11V11zM16.500 3l-4.2 4.2 2.2 2.200v11.100H22.500V9zM5.500 14h3v6.500h-3z' },
   works: { f: 'M3 20.500V10l5 3.500V10l5 3.500V10l5 3.500V4h3v16.500z' },
   stop: { f: 'M3 20.500V11L12 5l9 6v9.500h-3.500V13h-11v7.500zM9.500 15h5v5.500h-5z' },
@@ -126,6 +137,7 @@ const STYLE = (k: BlipKind): Style => {
     case 'quarter': return { disc: '#5a4028', ink: '#ffdca6', size: 18 };
     case 'enclave': return { disc: '#5a2438', ink: '#ffc9d6', size: 20 };
     case 'civic': return { disc: '#34405a', ink: '#dbe6ff', size: 18 };
+    case 'evening': return { disc: '#5b2a5e', ink: '#ffd6f4', size: 18 };
     case 'port': return { disc: null, ink: PORT, size: 18 };
     case 'works': return { disc: '#2c2a24', ink: '#c9bd9c', size: 14 };
     case 'market': case 'work': case 'hunt': case 'yard': case 'arms': case 'groups': return { disc: '#1d3448', ink: PORT, size: 17 };

@@ -90,7 +90,7 @@ export class Peepers extends Species {
     const s: PeeperShape = { eyes: rng.chance(0.35) ? 1 : 2, stalk: rng.range(0.12, 0.34), belly: rng.range(0.85, 1.15) };
     this.sink = 0.73 + s.stalk;
     const mat = life.skin('peeper', PEEPER_VERT, PEEPER_COLOR, coat, 1.9, new THREE.Vector4(), {});
-    life.grow(peeperJob(s, 0.03), (g) => (this.swarm = life.swarm(g, mat, 70, life.depthMat('peeper', PEEPER_VERT, {}), false)), () => this.closest / this.range + 0.05);
+    life.grow(peeperJob(s, 0.03), (g) => (this.swarm = life.swarm(g, mat, 70, life.depthMat('peeper', PEEPER_VERT, {}), false)), () => this.within(this.range * 1.1, this.closest / this.range + 0.05));
   }
   protected spawn(c: Cell, rng: Rng) {
     if (!rng.chance(0.6)) return;

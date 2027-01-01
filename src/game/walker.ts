@@ -34,12 +34,15 @@ export class Walker {
   soft = 1; low = 0;
   /** How many times their usual pace they go on foot, after something good to eat. */
   brisk = 1;
+  /** Seconds left of weighing next to nothing, after a lofting plum: the jump key rises, letting go sinks slowly, and it does not stop in mid-air. */
+  loft = 0;
   /** 0 hands free to 1 gun up: the body squares to the view and the camera moves in. */
   ready = 0;
   aiming = 0;
   bob = 0;
   private stride = 0;
   private eye = EYE;
+  /** Metres the eyes are kept down by, on hands and knees. Whoever sets it puts it back. */ stoop = 0;
   private squash = 0;
   private boom = 0.4;
   /** Which shoulder the camera looks over, 1 the right; how far out it is; and how long the right one has been clear. */
@@ -169,7 +172,8 @@ export class Walker {
       this.fuel = Math.max(0, this.fuel - dt / (3.4 * this.tank));
     } else if (this.grounded) this.fuel = Math.min(1, this.fuel + dt / 1.4);
     if (!this.grounded) v -= g * dt;
-    if (on.station && on.height(this.pos) > on.floor(this.pos) + 9 && v > 0) v = 0; // Nobody needs to go higher than that indoors.
+    if (this.loft > 0) { const high = on.height(this.pos) - on.floor(this.pos); this.loft = Math.max(high > 2.5 ? 0.05 : 0, this.loft - dt); if (!this.grounded) { this.jetting = false; const to = inp.jet && this.loft > 1 ? (high < 70 ? 3.4 : 0) : this.loft > 1 ? -1.1 : -3.5; v = vy + clamp(to - vy, -5 * dt, 9 * dt); } }
+    if (on.station && on.height(this.pos) > on.floor(this.pos) + (on.station.lofty ?? 9) && v > 0) v = 0; // Nobody needs to go higher than that indoors.
 
     this.vel.copy(flat).addScaledVector(up, v);
     // Little steps, so that there is never one long enough to be on the far side of something.
@@ -177,7 +181,7 @@ export class Walker {
     for (let k = 0; k < n; k++) v = this.go(dt / n, v, up);
     if (on.body || on.round) { flat.copy(this.vel).addScaledVector(up, -this.vel.dot(up)); this.wriggle(dt, from, wish.lengthSq() > 1 || inp.jet || inp.jump); }
 
-    this.eye += (EYE - this.eye) * damp(7, dt);
+    this.eye += (EYE - this.stoop - this.eye) * damp(7, dt);
     this.squash *= Math.exp(-dt * 6);
     const s = flat.length();
     if (this.grounded && s > 0.6) {

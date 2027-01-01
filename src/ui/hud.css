@@ -77,7 +77,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-read { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); width: min(560px, 80vw); padding: 20px 26px; background: rgb(14 13 18 / 0.86); border-radius: 4px; text-shadow: none; opacity: 0; transition: opacity 0.5s; }
 .hud-read.on { opacity: 1; }
 .hud-read b { font-weight: 600; color: var(--gold); }
-.hud-read p { font-size: 21px; line-height: 1.38; margin-top: 6px; }
+.hud-read p { font-size: 21px; line-height: 1.38; margin-top: 6px; white-space: pre-line; }
 .hud-jet { position: absolute; left: 50%; top: calc(50% + 46px); width: 70px; margin-left: -35px; height: 3px; background: var(--faint); transition: opacity 0.3s; }
 .hud-jet i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
 
@@ -180,6 +180,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 @media (max-width: 1100px) { .pause .cols { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .pause .cols { grid-template-columns: 1fr; } }
 @media (max-width: 1240px) { .hud-prompt { bottom: 134px; max-width: calc(100vw - 48px); } .hud-toasts { top: 104px; width: 280px; } .hud:has(.hud-foe.on) .hud-toasts { top: 190px; } }
+@media (max-width: 1240px) { .hud:has(.compass.on):has(.hud-hint:not(:empty)) .hud-toasts { top: 158px; } }
 @media (prefers-reduced-motion: reduce) { .hud-toast { animation-timing-function: step-end; } }
 .hud-cross { position: absolute; left: 50%; top: 50%; --r: 10px; --hit: 0; color: rgb(243 238 230 / 0.9); }
 .hud-cross i { position: absolute; width: 2px; height: 8px; margin: -4px -1px; background: currentColor; box-shadow: 0 0 2px rgb(0 0 0 / 0.8); }
@@ -214,6 +215,10 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 @media (max-height: 700px) { .hud-toast:nth-last-child(n + 4) { display: none; } }
 .hud-bark b { font-weight: 600; color: var(--gold); margin-right: 9px; }
 .hud.talking > :is(.hud-gauges, .hud-flight, .hud-place, .hud-bark, .hud-prompt, .hud-stick, .hud-read, .hud-hint), .hud.talking .mark:not(.call) { visibility: hidden; }
+
+/* In a small window the keys stand higher up: what somebody says goes over them, and a shout over that. */
+@media (max-width: 1240px) { .hud:not(.bare) .hud-read { bottom: 180px; } .hud.hud:not(.bare):not(.aside):has(.hud-read.on) .hud-bark { bottom: auto; top: 96px; } }
+@media (max-width: 1240px), (max-height: 640px) { .hud-read { padding: 9px 16px 10px; width: min(500px, 60vw); } .hud-read p { font-size: 16px; margin-top: 2px; } }
 
 /* What to build, along the bottom. */
 .hud-strip { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(1100px, calc(100% - 48px)); display: none; text-align: center; }

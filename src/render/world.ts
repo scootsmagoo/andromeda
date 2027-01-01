@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './unseen';
 import { FxFollow } from './life-mesh';
 import { Scaler } from './scaler';
 import { Judge, learn, type Lesson, type Tier } from './tier';

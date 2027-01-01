@@ -486,7 +486,8 @@ export class StreetLife {
   /** Ground somebody else has a use for: whoever stood there finds another place, and nobody new comes. Planet axes, metres. */
   private claims: readonly { p: THREE.Vector3; r: number }[] = [];
   private off(c: Scene) { return this.claims.some((q) => q.p.distanceTo(c.at) < q.r + (c.ring ? 1.5 : 0)); }
-  keepOff(claims: readonly { p: THREE.Vector3; r: number }[]) { this.claims = claims; for (const s of this.near) for (const c of s.scenes) if (c.who && this.off(c)) { c.who.forEach((p) => this.leave(p)); c.who = null; } }
+  private claimed = new Map<unknown, readonly { p: THREE.Vector3; r: number }[]>();
+  /** Everybody who has ground of their own says so for themselves. */ keepOff(claims: readonly { p: THREE.Vector3; r: number }[], who: unknown = 0) { if (claims.length) this.claimed.set(who, claims); else this.claimed.delete(who); this.claims = [...this.claimed.values()].flat(); for (const s of this.near) for (const c of s.scenes) if (c.who && this.off(c)) { c.who.forEach((p) => this.leave(p)); c.who = null; } }
   /** Round and round, hand after hand, unless something has upset one of them. */
   private circle(c: Scene, dt: number) {
     const { at, turn } = c.ring!; if (dt > 0.5 || c.who!.some((p) => p.hit || p.nerve)) { for (const p of c.who!) p.speed = 0; return; }

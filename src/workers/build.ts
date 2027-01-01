@@ -3,14 +3,16 @@ import { Rng, hash32 } from '../core/rng';
 import { faceDir, nodeSize } from '../universe/cubesphere';
 import { Terrain, type SurfaceSample } from '../universe/terrain';
 import type { PlanetDef } from '../universe/types';
+import { blank, verdureOf } from '../universe/verdure';
+import { Square, strew, wood } from './plant';
 
 /** Terrain chunk resolution, in cells per side. */
 export const GRID = 64;
 /** Texture coordinates repeat after this many metres, which keeps them small enough for float32. */
 export const TILE = 4096;
 
-export interface ChunkRequest { kind: 'chunk'; planet: number; face: number; level: number; x: number; y: number }
-export interface ScatterRequest { kind: 'scatter' | 'grass'; planet: number; face: number; level: number; x: number; y: number }
+export interface ChunkRequest { kind: 'chunk'; planet: number; face: number; level: number; x: number; y: number; /** Any plants but the plain few, and so ground painted to go with them. */ lush?: number }
+export interface ScatterRequest { kind: 'scatter' | 'shrubs' | 'grass'; planet: number; face: number; level: number; x: number; y: number; /** How much is to grow there, 1 being all of it. 0 is what there was before there were kinds of plants. See plant.ts. */ lush?: number }
 export type BuildRequest = ChunkRequest | ScatterRequest;
 
 export interface ChunkResult {
@@ -25,13 +27,14 @@ export interface ChunkResult {
   tile: Float32Array;
 }
 export interface ScatterResult {
-  kind: 'scatter' | 'grass';
+  kind: 'scatter' | 'shrubs' | 'grass';
   center: Vec3;
   /** Instance matrices (16 floats) and tints (3 floats) for each variety. */
   sets: { mesh: string; matrices: Float32Array; tints: Float32Array }[];
 }
 export type BuildResult = ChunkResult | ScatterResult;
 
+const lay = blank();
 const smp: SurfaceSample = { r: 0, g: 0, b: 0, rock: 0, snow: 0, green: 0, lava: 0, urban: 0 };
 const mod = (a: number, m: number) => a - Math.floor(a / m) * m;
 
@@ -69,6 +72,7 @@ export function buildChunk(t: Terrain, q: ChunkRequest): ChunkResult {
   const tile = new Float32Array(count * 3);
   const tx = mod(center[0], TILE), ty = mod(center[1], TILE), tz = mod(center[2], TILE);
   let radius = 0, maxH = -Infinity;
+  const green = q.lush ? verdureOf(t) : null, brooks = !!green?.hasBrooks();
 
   for (let j = 0; j < V; j++)
     for (let i = 0; i < V; i++) {
@@ -84,6 +88,7 @@ export function buildChunk(t: Terrain, q: ChunkRequest): ChunkResult {
       const ux = (px + center[0]) * il, uy = (py + center[1]) * il, uz = (pz + center[2]) * il;
       const slope = nx * ux + ny * uy + nz * uz;
       t.surface(ux, uy, uz, h, slope, smp);
+      if (green) { green.at(ux, uy, uz, h, slope, smp, lay, minWave); green.paint(lay, smp, ux, uy, uz, minWave); if (brooks) smp.lava = lay.brook; }
       // Hollows gather shade, crests catch light.
       const curve = (H[k - 1]! + H[k + 1]! + H[k - S]! + H[k + S]! - 4 * h) / spacing;
       const ao = saturate(0.86 - curve * 0.22);
@@ -136,7 +141,7 @@ export function chunkIndex(): Uint16Array {
   return new Uint16Array(out);
 }
 
-class Bag {
+export class Bag {
   m: number[] = [];
   t: number[] = [];
   constructor(readonly mesh: string) {}
@@ -154,6 +159,12 @@ class Bag {
     const xx = ax * c + bx * s, xy = ay * c + by * s, xz = az * c + bz * s;
     const zx = xy * uz - xz * uy, zy = xz * ux - xx * uz, zz = xx * uy - xy * ux;
     this.m.push(xx * sx, xy * sx, xz * sx, 0, ux * sy, uy * sy, uz * sy, 0, zx * sx, zy * sx, zz * sx, 0, px, py, pz, 1);
+    this.t.push(tint * (1 + warm * 0.12), tint, tint * (1 - warm * 0.12));
+  }
+  /** The same with its x axis along `w`, which need not be level or a unit long. */
+  along(px: number, py: number, pz: number, u: Vec3, w: Vec3, sx: number, sy: number, tint: number, warm: number) {
+    const k = w[0] * u[0] + w[1] * u[1] + w[2] * u[2]; let x = w[0] - u[0] * k, y = w[1] - u[1] * k, z = w[2] - u[2] * k; const l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-12) return; x /= l; y /= l; z /= l;
+    this.m.push(x * sx, y * sx, z * sx, 0, u[0] * sy, u[1] * sy, u[2] * sy, 0, (y * u[2] - z * u[1]) * sx, (z * u[0] - x * u[2]) * sx, (x * u[1] - y * u[0]) * sx, 0, px, py, pz, 1);
     this.t.push(tint * (1 + warm * 0.12), tint, tint * (1 - warm * 0.12));
   }
 }
@@ -174,8 +185,11 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
   // Inside a city the city decides what stands where.
   if (t.urban(c[0], c[1], c[2]) > 0.6) return { kind: q.kind, center, sets: [] };
 
-  if (q.kind === 'grass') {
-    if (!flora || flora.grass <= 0) return { kind: q.kind, center, sets: [] };
+  const lush = q.lush ?? 0, grid = (G: number, least = 1.5) => { const W = G + 1, hs = new Float32Array(W * W), wave = Math.max(least, (metres / G) * 1.6); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { faceDir(q.face, u0 + (i / G) * size, v0 + (j / G) * size, d); hs[j * W + i] = t.height(d[0], d[1], d[2], wave); } return hs; };
+  if (q.kind === 'shrubs') {
+    if (lush > 0) strew(new Square(t, q, center, 48, grid(48), 16), verdureOf(t).hand.kinds.filter((k) => k.slot === 'shrub' || k.slot === 'odd'), lush, bag);
+  } else if (q.kind === 'grass') {
+    if (!lush && (!flora || flora.grass <= 0)) return { kind: q.kind, center, sets: [] };
     // Heights on the finest terrain grid, so blades sit exactly on the rendered ground.
     const G = 48, W = G + 1;
     const hs = new Float32Array(W * W);
@@ -197,8 +211,11 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
         t.surface(d[0], d[1], d[2], h, 1 / Math.sqrt(1 + gx * gx + gy * gy), smp);
         gs[j * CW + i] = def.ocean && h < 2 ? 0 : smp.green;
       }
+    const S = lush > 0 ? new Square(t, q, center, G, hs, C) : null, turf = S && !!flora ? 0.42 + 0.5 * flora.grass : 0;
+    if (S) { strew(S, S.V.hand.kinds.filter((k) => k.slot === 'flower' || k.slot === 'herb' || k.slot === 'floor'), lush, bag); for (let k = 0; k < gs.length; k++) { S.look((k % CW) / C, Math.floor(k / CW) / C, lay); gs[k] = lay.brook > 0.1 ? 0 : Math.max(gs[k]!, lay.turf * turf) * (1 - 0.5 * lay.wood); } }
+    if (!flora || flora.grass <= 0) return done();
     const want = Math.floor(metres * metres * 1.15 * flora.grass);
-    const n = Math.min(5600, want);
+    const n = Math.min(5600, lush > 0 ? want * 0.72 : want);
     const blades = bag('grass'), blooms = bag('bloom');
     for (let k = 0; k < n; k++) {
       const fu = rng.next(), fv = rng.next(), keep = rng.next();
@@ -233,7 +250,8 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
       t.surface(x, y, z, h, slope, smp);
       return { x, y, z, h, slope };
     };
-    if (flora && flora.trees > 0) {
+    if (lush > 0) wood(new Square(t, q, center, 24, grid(24), 24), bag);
+    else if (flora && flora.trees > 0) {
       const n = Math.floor(330 * area);
       for (let k = 0; k < n; k++) {
         const fu = rng.next(), fv = rng.next(), keep = rng.next(), size2 = rng.next(), kind = rng.next(), yaw = rng.range(0, 6.28), tint = rng.range(0.75, 1.15);
@@ -275,10 +293,11 @@ export function buildScatter(t: Terrain, q: ScatterRequest): ScatterResult {
       }
     }
   }
-  return {
+  function done(): ScatterResult { return {
     kind: q.kind, center,
     sets: [...bags.values()].filter((b) => b.t.length).map((b) => ({ mesh: b.mesh, matrices: new Float32Array(b.m), tints: new Float32Array(b.t) })),
-  };
+  }; }
+  return done();
 }
 
 const bil = (a: Float32Array, w: number, i: number, j: number, fx: number, fy: number) =>

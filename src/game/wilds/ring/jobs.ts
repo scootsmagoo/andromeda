@@ -67,7 +67,7 @@ export class Cork implements Job {
 
 /** The Three Sisters: a turbine to be threaded, three times over. */
 export class Fans implements Job {
-  readonly foes = none; readonly turn = [0.3, 0.9, 0.1]; readonly rate = [0.22, 0.4, 0.6]; readonly through = [false, false, false]; private z = 0; private in = false; private sore = 0; readonly mouth: V3; private out: V3;
+  readonly foes = none; readonly turn = [0.3, 0.9, 0.1]; readonly rate = [0.22, 0.4, 0.6]; readonly through = [false, false, false]; private knocks = [0, 0, 0]; private z = 0; private in = false; private sore = 0; readonly mouth: V3; private out: V3;
   constructor(private k: Core) { const r = k.ring; this.mouth = r.fromWorks(1, V(0, 0, -ENGINE.long / 2 - 200), V()); this.out = r.fromWorks(1, V(0, 0, ENGINE.long / 2 + 200), V()); }
   get busy() { return this.k.ring.intoWorks(1, this.k.p, a).length() < 8000; }
   get left() { return this.through.filter((t) => !t).length; }
@@ -75,9 +75,9 @@ export class Fans implements Job {
     const k = this.k, r = k.ring, w = r.works[1]!; this.sore -= dt; for (let i = 0; i < 3; i++) { this.turn[i]! += this.rate[i]! * dt * (this.through[i] ? 9 : 1) * (i === 1 ? -1 : 1); w.fans[i]!.rotation.z = this.turn[i]!; }
     r.intoWorks(1, k.p, a); r.intoWorks(1, k.was, b); const q = Math.hypot(a.x, a.y), inside = q < bore(a.z) + 30 && Math.abs(a.z) < ENGINE.long / 2 + 300;
     if (inside && this.in && b.distanceTo(a) < 1500) for (let i = 0; i < 3; i++) { const z = FANS[i]!; if (this.through[i] || (a.z - z) * (b.z - z) > 0 || a.z === b.z) continue; const t = (z - b.z) / (a.z - b.z), x = lerp(b.x, a.x, t), y = lerp(b.y, a.y, t), way = Math.sign(a.z - b.z);
-      if (Math.hypot(x, y) < 66 || blade(Math.atan2(y, x), this.turn[i]!)) {
+      if ((Math.hypot(x, y) < 66 || blade(Math.atan2(y, x), this.turn[i]!)) && this.knocks[i]!++ < 2) {
         // Off the blade, and back the way it came, a little.
-        const f = k.c.flight, n = r.dirWorld(d.set(0, 0, -way).applyQuaternion(w.group.quaternion), d); f.pos.copy(r.toWorld(r.fromWorks(1, e.set(x, y, z - way * (f.perf.radius + 30)), e), e)); r.toLocal(f.pos, k.p); f.vel.multiplyScalar(0.15).addScaledVector(n, 130); f.throttle *= 0.3; if (this.sore < 0) { k.c.hurt(5, e.copy(f.pos).addScaledVector(n, -20)); k.c.say('You hit a blade', 'Wait for a gap, then go through it'); this.sore = 1; } f.shake = 1; k.snd.s.tone(190, 150, 1.6, 0.5, { wet: 0.8 }); k.snd.s.tone(512, 500, 1.2, 0.14, { wet: 0.8 }); break;
+        const f = k.c.flight, n = r.dirWorld(d.set(0, 0, -way).applyQuaternion(w.group.quaternion), d); f.pos.copy(r.toWorld(r.fromWorks(1, e.set(x, y, z - way * (f.perf.radius + 30)), e), e)); r.toLocal(f.pos, k.p); f.vel.multiplyScalar(0.15).addScaledVector(n, 130); f.throttle *= 0.3; if (this.sore < 0) { k.c.hurt(5, e.copy(f.pos).addScaledVector(n, -20)); k.c.say('You hit a blade', this.knocks[i]! > 1 ? 'It is coming loose. Go at it again' : 'Wait for a gap, then go through it'); this.sore = 1; } f.shake = 1; k.snd.s.tone(190, 150, 1.6, 0.5, { wet: 0.8 }); k.snd.s.tone(512, 500, 1.2, 0.14, { wet: 0.8 }); break;
       }
       this.through[i] = true; k.c.shake(0.35); k.snd.s.air(200, 1900, 1.1, 0.6); k.snd.s.tone(110 * (1 + i * 0.25), 220 * (1 + i * 0.25), 2.4, 0.3, { soft: 0.5, wet: 0.5, type: 'triangle' }); k.c.say(['First', 'Second', 'Third'][2 - this.left] + ' fan turning', this.left ? `${this.left} to go` : 'All three');
     }
@@ -138,7 +138,7 @@ export class Tow implements Job {
 
 /** The Cold One wants a light, and there is only one fire hot enough. */
 export class Flame implements Job {
-  readonly foes = none; /** How much of it is left, seconds at a walk. */ left = 0; readonly FULL = 90; readonly mouth: V3; private warm = 0;
+  readonly foes = none; /** How much of it is left, seconds at a walk. */ left = 0; /** More of it each time it has gone out on them. */ FULL = 120; readonly mouth: V3; private warm = 0;
   constructor(private k: Core) { this.mouth = k.ring.fromWorks(3, V(0, 0, -ENGINE.long / 2 - 100), V()); }
   get busy() { return this.left > 0; }
   arch(i: number, out: V3) { const s = this.k.ring.sun; return out.copy(s.arches[i]!).applyAxisAngle(d.set(0, 1, 0), s.loops.rotation.y).add(this.k.ring.L.sun); }
@@ -148,10 +148,10 @@ export class Flame implements Job {
     const k = this.k, c = k.c, s = k.ring.L.sun, up = k.p.distanceTo(s) - SUN_R, in_ = this.best(b).distanceTo(k.p);
     if (up < 700 && (this.warm += dt) > 1.2) { this.warm = 0; c.hurt(4, k.ring.toWorld(s, e)); c.say('Too hot', 'Keep a little further from the sun'); }
     if (in_ < 1000) { if (this.left < this.FULL * 0.8) { if (this.left <= 0) { c.say('You have a light', 'Take it to the Cold One. It burns faster while you boost'); k.snd.s.air(200, 2200, 1.2, 0.7); k.snd.s.tone(220, 440, 0.9, 0.25, { type: 'triangle', wet: 0.5 }); } c.shake(0.3); } this.left = this.FULL; }
-    if (this.left <= 0) return; this.left -= dt * (c.flight.boost > 0.5 ? 2.2 : 1) * (in_ < 1000 ? 0 : 1);
+    if (this.left <= 0) return; this.left -= dt * (c.flight.boost > 0.5 ? 1.7 : 1) * (in_ < 1000 ? 0 : 1);
     const w = V(0, 0, 1).applyQuaternion(c.flight.quat), f = this.left / this.FULL, far = c.flight.perf.radius; for (let i = 0; i < 5; i++) c.ord.lamp(a.copy(c.flight.pos).addScaledVector(w, far * (0.9 + i * 0.55) + Math.random() * 5).clone(), c.flight.vel, ['#fff0c8', '#ffd070', '#ffa040', '#ff7a28', '#e04a18'][i]!, (16 - i * 2) * (0.55 + 0.6 * f) * (far / 12) * (0.8 + Math.random() * 0.4), 3.4 * (0.4 + f));
-    if (this.left <= 0) { this.left = 0; k.tell(FLAME_OUT, true); c.say('The flame went out', 'Go back to the sun for another'); k.snd.s.air(1800, 300, 0.8, 0.4); return; }
-    k.ring.intoWorks(3, k.p, a); if (Math.hypot(a.x, a.y) < 900 && Math.abs(a.z) < ENGINE.long / 2 + 900) { this.left = 0; k.light(3); k.done('pilot'); k.snd.ignite(); c.shake(0.8); }
+    if (this.left <= 0) { this.left = 0; this.FULL += 60; k.tell(FLAME_OUT, true); c.say('The flame went out', 'Go back to the sun. Take a bigger one this time'); k.snd.s.air(1800, 300, 0.8, 0.4); return; }
+    k.ring.intoWorks(3, k.p, a); if (Math.hypot(a.x, a.y) < 1300 && Math.abs(a.z) < ENGINE.long / 2 + 1500) { this.left = 0; k.light(3); k.done('pilot'); k.snd.ignite(); c.shake(0.8); }
   }
   prompts(): [string, string][] { return []; }
   goal() { return { title: 'The Cold One', step: this.left > 0 ? `Take the flame to the open end of the Cold One: ${Math.ceil(this.left)} seconds of it left. Boosting burns it faster` : 'Fly up to the sun and through an arch of flame' }; }

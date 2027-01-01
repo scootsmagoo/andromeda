@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, damp, smoothstep } from '../../../core/math';
 import { GLOW, GhostShip } from '../../../render/wilds/ghost-ship';
-import { BAYS, BORE, BOW, BREACH, BREAK, HALL, HEART, PYLONS, TRENCH, TURRETS, WAY, ajar, aside, girth, hollow, stops } from '../../../render/wilds/ghost-plan';
+import { BAYS, BELL, BORE, BOW, BREACH, BREAK, HALL, HEART, PYLONS, TRENCH, TURRETS, WAY, ajar, aside, girth, hollow, stops } from '../../../render/wilds/ghost-plan';
 import type { Shot } from '../../../render/ordnance';
 import type { Foe } from '../../combat';
 import { lookQuat, type Flight, type FlightInput } from '../../flight';
@@ -17,7 +17,7 @@ const a = V(), b = V(), d = V(), e = V(), O = V(), q0 = new THREE.Quaternion(), 
 const pick = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)]!;
 /** Where each stage starts again from, in her axes, and what it looks at. */
 const POST = { strafe: [[900, 760, -7300], [120, 200, -3600]], trench: [[0, 470, -4700], [0, 235, -1500]], breach: [[1750, 160, -1900], [360, -80, -880]], heart: [[0, -150, 3080], [0, -60, 3300]], flee: [[0, 20, 3010], [0, BORE.y, 0]] } as const;
-const NEXT = { gun: 260, ghost: 150, bay: 330, pylon: 75, clamp: 140, heart: 720 };
+const NEXT = { gun: 180, ghost: 110, bay: 230, pylon: 75, clamp: 140, heart: 720 };
 interface Volley { from: V3; to: V3; t: number; hit: boolean }
 
 class Patience implements Wonder {
@@ -29,7 +29,7 @@ class Patience implements Wonder {
   private fireZ = 4000; private chase = false; private fleeT = 0; private popT = 0; private roarT = 0; private kind = false; private dream = false; private clock = 0; private counting = false; private told = new Set<string>(); private next = 0; private queue: { at: number; run: () => void }[] = []; private now = 0; private lampT = 0; private doorWas = [0, 0, 0, 0]; private beatT = 0; private race = -1; private raceWas = 0; private bellT = -1; private endDir = V(); private falls = 0; private endHit = 0;
 
   constructor(c: WildCtx) {
-    this.c = c; this.ship = new GhostShip(c.world, c.at, c.spot.seed); this.boys = new Boys(c, c.world.least ? 4 : 6); this.voice = new Voice(c.audio);
+    this.c = c; /* A little above the middle, where whoever has just come sees her across the bright of the galaxy. */ this.ship = new GhostShip(c.world, c.at.clone().add(V(0, 2500, 0)), c.spot.seed); this.boys = new Boys(c, c.world.least ? 4 : 6); this.voice = new Voice(c.audio);
     const foe = (id: string, name: string, kind: string, hull: number, radius: number, p: V3, gap?: (p: V3) => number): Foe => ({ id: `wild:ghost-${id}`, name, kind, pos: this.ship.toWorld(p, V()), vel: V(), radius, side: SIDE, hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true, gap });
     this.guns = TURRETS.map((t, i) => { const p = V(t.x + t.n[0] * 34, t.y + t.n[1] * 34, t.z), f = foe(`gun${i}`, t.name, t.ghost ? 'Gun, there only in the green light' : 'Gun', t.ghost ? NEXT.ghost : NEXT.gun, 74, p); if (t.ghost) f.gap = (q) => (this.ship.shown(t.z) > 0.2 ? q.distanceTo(f.pos) - 74 : 1e6); return f; });
     this.bays = BAYS.map((b, i) => foe(`bay${i}`, i ? 'Starboard launch bay' : 'Port launch bay', 'Launch bay', NEXT.bay, 76, V(b.x + b.s * 6, b.y, b.z)));
@@ -127,12 +127,12 @@ class Patience implements Wonder {
     const S = this.ship, f = c.flight; this.now += dt; this.t += dt; for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]!.at <= this.now) this.queue.splice(i, 1)[0]!.run();
     S.toLocal(c.here, this.l); S.dirLocal(f.vel, this.lv); S.rays.reset(); S.signals.length = 0; if (!S.ready) { S.update(dt, c.time, c.cam, f.vel); return; }
     const far = this.l.length(); this.voice.hum(clamp(1.3 - far / 30e3, 0, 1), this.stage === 'quiet' || this.stage === 'over' ? 0 : 1, dt); if (this.counting && !this.film) this.clock += dt;
-    if (S.sweepK > 0) { S.sweep += dt * 560; if (S.sweep > 6800) S.sweep = -5400;
-      // With nothing else left to shoot at, the light goes to and fro over the ones it shows.
-      if (this.stage === 'strafe' && [...this.guns, ...this.bays].every((o, i) => o.hull <= 0 || TURRETS[i]?.ghost)) { let lo = 1e9, hi = -1e9; this.guns.forEach((o, i) => { if (o.hull > 0) { lo = Math.min(lo, TURRETS[i]!.z); hi = Math.max(hi, TURRETS[i]!.z); } }); if (hi > -1e9 && (S.sweep > hi + 3600 || S.sweep < lo - 1300)) S.sweep = lo - 1000; } this.beams(); }
+    if (S.sweepK > 0) { const last = this.stage === 'strafe' && [...this.guns, ...this.bays].every((o, i) => o.hull <= 0 || TURRETS[i]?.ghost); S.sweep += dt * (last ? 300 : 560); if (S.sweep > 6800) S.sweep = -5400;
+      // With nothing else left to shoot at, the light goes slowly, and only over the ones it shows.
+      if (last) { let lo = 1e9, hi = -1e9; this.guns.forEach((o, i) => { if (o.hull > 0) { lo = Math.min(lo, TURRETS[i]!.z); hi = Math.max(hi, TURRETS[i]!.z); } }); if (hi > -1e9 && (S.sweep > hi + 3600 || S.sweep < lo - 1300)) S.sweep = lo - 1000; } this.beams(); }
     this.lanterns(dt); this.burn(dt); this.boys.update(dt, c, (p) => S.gap(S.toLocal(p, d)));
     switch (this.stage) {
-      case 'quiet': if (far < 8600 && c.flying && c.within) this.hail(); break;
+      case 'quiet': if (far < 7800 && c.flying && c.within) this.hail(); break;
       case 'hail': if (!c.talk.isOpen) this.answer(null); break;
       case 'strafe': this.fight(dt); break;
       case 'trench': this.run(dt); break;
@@ -223,13 +223,13 @@ class Patience implements Wonder {
       if (this.volleys.length) { this.voice.charge(T); this.hint('volley', 'Red lines are where her broadside will go', 'Get off the line before it fires'); }
     }
     // Flak, everywhere but close to her: she will not fire on herself.
-    const high = along && off > 720 && off < 3800; if (high) { this.flakT -= dt; while (this.flakT < 0) { this.flakT += 0.085; const p = V().randomDirection().multiplyScalar(120 + Math.random() * 520).add(e.copy(l).addScaledVector(this.lv, 0.35 + Math.random() * 0.8)); S.toWorld(p, p); c.ord.lamp(p, O, '#ffd9a0', 62, 9); c.ord.puff(p, O, V().randomDirection().multiplyScalar(6), 1.1, 9, 36, 1.5, 0.85); if (Math.random() < 0.4) this.voice.flak(0.5 + Math.random() * 0.5); } this.flakHurt += dt; if (this.flakHurt > 1.8) { this.flakHurt = 0.9; c.hurt(4 * this.edge, S.toWorld(a.copy(l).add(b.randomDirection().multiplyScalar(60)), a)); c.shake(0.3); this.hint('flak', 'Flak', 'Get down close to the hull, where it cannot follow'); } } else this.flakHurt = Math.max(0, this.flakHurt - dt);
+    const high = along && off > 1000 && off < 3800; if (high) { this.flakT -= dt; while (this.flakT < 0) { this.flakT += 0.085; const p = V().randomDirection().multiplyScalar(120 + Math.random() * 520).add(e.copy(l).addScaledVector(this.lv, 0.35 + Math.random() * 0.8)); S.toWorld(p, p); c.ord.lamp(p, O, '#ffd9a0', 62, 9); c.ord.puff(p, O, V().randomDirection().multiplyScalar(6), 1.1, 9, 36, 1.5, 0.85); if (Math.random() < 0.4) this.voice.flak(0.5 + Math.random() * 0.5); } this.flakHurt += dt; if (this.flakHurt > 1.8) { this.flakHurt = 0.9; c.hurt(3 * this.edge, S.toWorld(a.copy(l).add(b.randomDirection().multiplyScalar(60)), a)); c.shake(0.3); this.hint('flak', 'Flak', 'Get down close to the hull, where it cannot follow'); } } else this.flakHurt = Math.max(0, this.flakHurt - dt);
   }
   /** Whatever is in the air that is not a bullet: warnings, broadsides, lightning. */
   private shots(dt: number) {
     const S = this.ship, c = this.c, near = (from: V3, to: V3) => { a.copy(to).sub(from); const t = clamp(b.copy(this.l).sub(from).dot(a) / a.lengthSq(), 0, 1); return b.addScaledVector(a, -t).length(); };
     let fired = false; for (let i = this.volleys.length - 1; i >= 0; i--) { const v = this.volleys[i]; if (!v) break; const was = v.t; v.t += dt; if (v.t < 0) { const k = 1 + v.t / 1.75; S.rays.add(v.from, v.to, 1.1 + 2.4 * k, 1.1 + 2.4 * k, [1, 0.16, 0.06], 0.5 + 1.6 * k * k, 2); continue; } if (was < 0) { fired = true; this.boom(v.from.clone(), 120, 1, 1.7, V(Math.sign(v.from.x) * 90, 0, 0)); } S.rays.add(v.from, v.to, 26 * (1 - v.t / 0.5), 26 * (1 - v.t / 0.5), GLOW, 5, 1); if (!v.hit && v.t < 0.28 && near(v.from, v.to) < 36 + c.me.radius * 0.6) { v.hit = true; c.hurt(24 * this.edge, S.toWorld(v.from, a)); c.shake(0.9); } if (v.t > 0.5) this.volleys.splice(i, 1); } if (fired) { this.voice.broadside(); c.shake(0.45); }
-    for (let i = this.bolts.length - 1; i >= 0; i--) { const v = this.bolts[i]; if (!v) break; const was = v.t, from = d.set(HEART.x, HEART.y, HEART.z); v.t += dt; if (v.t < 0) { const k = 1 + v.t / 1.15; S.rays.add(from, v.to, 1 + k, 1 + k, [1, 0.16, 0.06], 0.4 + 1.4 * k, 2); continue; } if (was < 0) { this.voice.zap(); c.shake(0.35); } const w = 1 - v.t / 0.4; e.copy(from); for (let n = 1; n <= 7; n++) { const p = V().copy(from).lerp(v.to, n / 7); if (n < 7) p.add(b.randomDirection().multiplyScalar(17)); S.rays.add(e, p, 6 * w, 6 * w, GLOW, 5 * w, 1); e.copy(p); } if (!v.hit && v.t < 0.25 && near(d.set(HEART.x, HEART.y, HEART.z), v.to) < 18 + c.me.radius * 0.5) { v.hit = true; c.hurt(20 * this.edge, S.toWorld(d.set(HEART.x, HEART.y, HEART.z), a)); } if (v.t > 0.4) this.bolts.splice(i, 1); }
+    for (let i = this.bolts.length - 1; i >= 0; i--) { const v = this.bolts[i]; if (!v) break; const was = v.t, from = d.set(HEART.x, HEART.y, HEART.z); v.t += dt; if (v.t < 0) { const k = 1 + v.t / 1.15; S.rays.add(from, v.to, 1 + k, 1 + k, [1, 0.16, 0.06], 0.4 + 1.4 * k, 2); continue; } if (was < 0) { this.voice.zap(); c.shake(0.35); } const w = 1 - v.t / 0.4; e.copy(from); for (let n = 1; n <= 7; n++) { const p = V().copy(from).lerp(v.to, n / 7); if (n < 7) p.add(b.randomDirection().multiplyScalar(17)); S.rays.add(e, p, 6 * w, 6 * w, GLOW, 5 * w, 1); e.copy(p); } if (!v.hit && v.t < 0.25 && near(d.set(HEART.x, HEART.y, HEART.z), v.to) < 18 + c.me.radius * 0.5) { v.hit = true; c.shake(0.5); c.hurt(12 * this.edge, S.toWorld(d.set(HEART.x, HEART.y, HEART.z), a)); } if (v.t > 0.4) this.bolts.splice(i, 1); }
   }
 
   // ------------------------------------------------------------ two: the trench
@@ -238,7 +238,7 @@ class Patience implements Wonder {
     const S = this.ship, l = this.l, c = this.c, inIt = this.where(l) === 'trench'; for (const [i, o] of this.pylons.entries()) if (o.hull > 0) { const p = PYLONS[i]!; a.set(p.x, TRENCH.floor + 76, p.z); b.set(p.x * 2.6, 900, p.z - 200); S.rays.add(a, b, 5, 22, GLOW, 0.55 + 0.15 * Math.sin(this.now * 7 + i), 1); }
     if (!c.flying || this.film) return;
     // Small guns on the bridges and along the walls, always somewhere ahead.
-    if (inIt && (this.stormT -= dt) < 0) { this.stormT = 0.34; const z = l.z + (this.lv.z > 0 ? 1 : -1) * (700 + Math.random() * 500); if (z > TRENCH.z0 + 60 && z < TRENCH.z1 - 60) { const m = V(Math.random() < 0.5 ? -76 : 76, TRENCH.floor + 40 + Math.random() * 70, z), w = this.aimAt(m, 900, V()); w.x += (Math.random() - 0.5) * 0.07; w.y += (Math.random() - 0.5) * 0.07; this.shoot('wild:ghost-wall', m, w, 6, 900, 2600, 'pulse'); } }
+    if (inIt && (this.stormT -= dt) < 0) { this.stormT = 0.34; const z = l.z + (this.lv.z > 0 ? 1 : -1) * (700 + Math.random() * 500); if (z > TRENCH.z0 + 60 && z < TRENCH.z1 - 60) { const m = V(Math.random() < 0.5 ? -76 : 76, TRENCH.floor + 40 + Math.random() * 70, z), w = this.aimAt(m, 900, V()); w.x += (Math.random() - 0.5) * 0.045; w.y += (Math.random() - 0.5) * 0.045; this.shoot('wild:ghost-wall', m, w, 7, 900, 2600, 'pulse'); } }
     if (!inIt && Math.abs(l.z) < 5000) { const off = S.gap(l); if (off > 700 && off < 3500) { this.flakT -= dt; while (this.flakT < 0) { this.flakT += 0.14; const p = V().randomDirection().multiplyScalar(180 + Math.random() * 520).add(l).addScaledVector(this.lv, 0.6); S.toWorld(p, p); c.ord.lamp(p, O, '#ffd9a0', 56, 8); c.ord.puff(p, O, V(), 1.1, 9, 34, 1.4, 0.8); if (Math.random() < 0.3) this.voice.flak(0.5); } } }
   }
 
@@ -253,7 +253,7 @@ class Patience implements Wonder {
   private storm(dt: number) {
     const S = this.ship, c = this.c, w = this.where(this.l); S.crew = Math.min(1.8, S.crew + dt); if ((this.beatT -= dt) < 0) { this.beatT = 2.4 / (0.6 + S.heat); this.voice.beat(w === 'heart' ? 0.8 : 0.4); } if (!c.flying || this.film || w !== 'heart') return;
     // It reaches for you. One place at first; more, the fewer clamps there are.
-    if ((this.stormT -= dt) < 0) { const loose = this.clamps.filter((o) => o.hull <= 0).length; this.stormT = 3.8 - loose * 0.35; for (let i = 0; i < 1 + Math.ceil(loose / 2); i++) { const to = V().copy(this.l).addScaledVector(this.lv, 1.1).add(i ? V().randomDirection().multiplyScalar(120) : b.set(0, 0, 0)).sub(d.set(HEART.x, HEART.y, HEART.z)).setLength(HEART.room - 6).add(d); this.bolts.push({ to, t: -1.15, hit: false }); } this.voice.charge(1.1); this.hint('bolt', 'The heart throws lightning along the red lines', 'Keep moving'); }
+    if ((this.stormT -= dt) < 0) { const loose = this.clamps.filter((o) => o.hull <= 0).length; this.stormT = 4.4 - loose * 0.4; for (let i = 0; i < 1 + Math.ceil(loose / 2); i++) { const to = V().copy(this.l).addScaledVector(this.lv, 1.1).add(i ? V().randomDirection().multiplyScalar(120) : b.set(0, 0, 0)).sub(d.set(HEART.x, HEART.y, HEART.z)).setLength(HEART.room - 6).add(d); this.bolts.push({ to, t: -1.15, hit: false }); } this.voice.charge(1.1); this.hint('bolt', 'The heart throws lightning along the red lines', 'Keep moving'); }
   }
   private relieve() {
     const c = this.c; this.voice.say(RELIEF.open); c.talk.open({ name: 'Admiral Everard Quill', title: `Flagship ${SHIP}`, css: CSS, radio: true, line: RELIEF.open, options: [{ label: RELIEF.say, pick: () => { this.voice.say(RELIEF.back); c.talk.open({ name: 'Admiral Everard Quill', title: 'Relieved of command', css: CSS, radio: true, line: RELIEF.back, options: [{ label: 'Go home, Admiral.', pick: () => { c.talk.close(); if (!this.dream) c.done('relieved'); c.shout(WHO, RELIEF.go); this.voice.say(RELIEF.go); this.burst(true); } }] }); } }, { label: RELIEF.not, pick: () => c.talk.close() }] });
@@ -292,20 +292,25 @@ class Patience implements Wonder {
 
   // ------------------------------------------------------------ after
 
-  private bellAt(out: V3) { return this.ship.settle(out.set(0, 738, 3470), out); }
+  private bellAt(out: V3) { return this.ship.settle(out.set(BELL.x, BELL.y - 26, BELL.z), out); }
   private wreck(dt: number) {
-    const S = this.ship, c = this.c; S.fire.set(0, 20, BREAK); S.fireK = 0.7 + 0.12 * Math.sin(this.now * 5.3) * Math.sin(this.now * 2.1); S.signals.push({ p: this.bellAt(V()), k: 0.5 + 0.2 * Math.sin(this.now * 1.3) });
+    const S = this.ship, c = this.c; S.fire.set(0, 20, BREAK); S.fireK = 0.7 + 0.12 * Math.sin(this.now * 5.3) * Math.sin(this.now * 2.1); S.signals.push({ p: S.settle(V(BELL.x + 36, BELL.y - 50, BELL.z - 30), V()), k: 0.5 + 0.2 * Math.sin(this.now * 1.3) });
     if (this.bellT >= 0) { this.bellT += dt; S.answer = this.bellT < 14 ? Math.min(1, this.bellT / 5) : Math.max(0, 1 - (this.bellT - 14) / 5); if (S.answer <= 0) this.bellT = -1; } else S.answer = c.has('relieved') ? 0.0 : 0;
     // The barrel is open at both ends now, and dead straight.
     const h = this.fore(this.l, V()), r = Math.hypot(h.x, h.y - BORE.y); if (this.raceWas > BREAK - 40 && h.z <= BREAK - 40 && r < 110) { this.race = 0; this.voice.bell(0.6); c.say('Through the great gun', this.bestRun()); } else if (this.race >= 0) { this.race += dt; if (h.z < BOW - 30) { const t = this.race, best = c.best('barrel'), new_ = best === null || t < best; if (r < 260) { if (new_) c.setBest('barrel', t); c.announce(`${t.toFixed(2)} seconds`, new_ ? 'A new best time' : this.bestRun(), 4); this.voice.bell(); if (new_ && best === null) c.pay(1500, 'First through the great gun'); } this.race = -1; } else if (r > 200 || this.race > 60) this.race = -1; } this.raceWas = h.z;
   }
   private bestRun() { const t = this.c.best('barrel'); return t === null ? 'Out at the bow, as fast as you can' : `Your best time is ${t.toFixed(2)} seconds`; }
-  private ring() { this.bellT = 0; this.voice.bell(); this.after(1.6, () => this.voice.bell(0.8)); if (this.c.has('relieved')) this.after(3.5, () => this.voice.home()); else this.after(3, () => this.say('bell', LINES.bell, true)); }
+  private ring() { this.bellT = 0; this.ship.toll = 1; this.voice.bell(); this.c.shake(0.35); this.after(1.6, () => this.voice.bell(0.8)); if (this.c.has('relieved')) this.after(3.5, () => this.voice.home()); else this.after(3, () => this.say('bell', LINES.bell, true)); }
   private bell() {
-    const c = this.c; if (!c.has('bell')) { c.done('bell'); this.ring(); this.after(3, () => { c.read('The last pages of the ship’s log', LOG); c.pay(4000, 'The bell money, left in an envelope'); }); return; }
-    const close = () => c.talk.close(); c.talk.open({ name: 'The ship’s bell', title: SHIP, css: CSS, line: 'It is as tall as you are, and somebody has kept it polished.', options: [
+    const c = this.c; if (!c.has('bell')) { c.done('bell'); this.ring(); this.after(4.5, () => { this.log(0); c.pay(4000, 'The bell money, left in an envelope'); }); return; }
+    const close = () => c.talk.close(); c.talk.open({ name: 'The ship’s bell', title: SHIP, css: CSS, line: 'It is as tall as a house, and somebody has kept it polished.', options: [
       ...(c.has('order') && !c.has('relieved') ? [{ label: 'Read out the order from the Linnet', pick: () => { close(); c.done('relieved'); this.ring(); this.after(4, () => this.say('late', LINES.late, true)); c.pay(5000, 'A fleet’s back pay'); } }] : []),
-      { label: 'Ring it', note: 'The other wrecks answer.', pick: () => { close(); this.ring(); } }, { label: 'Ring for battle stations', note: 'Fight the whole battle again, as she remembers it.', pick: () => { close(); this.again(); } }, { label: 'Read the log again', pick: () => { close(); c.read('The last pages of the ship’s log', LOG); } }, { label: 'Leave it be', pick: close }] });
+      { label: 'Ring it', note: 'The other wrecks answer.', pick: () => { close(); this.ring(); } }, { label: 'Ring for battle stations', note: 'Fight the whole battle again, as she remembers it.', pick: () => { close(); this.again(); } }, { label: 'Read the log again', pick: () => this.log(0) }, { label: 'Leave it be', pick: close }] });
+  }
+  /** The ship’s log, a page at a time. */
+  private log(i: number) {
+    const t = this.c.talk, [title, line] = LOG[i]!, more = i < LOG.length - 1; if (!this.c.flying && !t.isOpen) { this.after(1, () => this.log(i)); return; }
+    t.open({ name: title, title: `Ship’s log, ${SHIP}`, css: CSS, line, options: [...(more ? [{ label: 'Turn the page', pick: () => this.log(i + 1) }] : []), { label: 'Close the log', pick: () => t.close() }] }); this.voice.say(line, 0.7);
   }
   private again() { this.voice.drums(); this.dream = true; this.kind = false; this.reset('quiet'); this.told.clear(); const p = V(2600, 1300, -11000); this.c.put(this.ship.toWorld(p, p), this.world(0, 100, -2000), 200, true); }
 

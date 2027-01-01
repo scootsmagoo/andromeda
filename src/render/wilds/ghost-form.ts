@@ -1,14 +1,14 @@
 import { TAU, type Rgb } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { Kit, type Prof } from '../stationkit';
-import { BAY, BAYS, BORE, BOW, BREACH, BREAK, BRIDGES, COLUMNS, FALLEN, GATES, HALF, HALL, HEART, SPIRE, STERN, TOWERS, TRENCH, TURRETS, WAY, girth, outline, wayAt, type Box } from './ghost-plan';
+import { BAY, BAYS, BELL, BORE, BOW, BREACH, BREAK, BRIDGES, COLUMNS, FALLEN, GATES, HALF, HALL, HEART, SPIRE, STERN, TOWERS, TRENCH, TURRETS, WAY, girth, outline, wayAt, type Box } from './ghost-plan';
 
 /** The body of the Long Patience, the parts of her that move, the parts that are only there in the green light, and the wrecks of both fleets. */
 
 /** What the skin makes of a surface. */
 export const S = { armour: 0, frame: 1, rooms: 2, wall: 3, lamp: 4, works: 5, hazard: 6, belt: 7, floor: 8 } as const;
 /** Which parts turn by themselves. */
-export const P = { fore: 0, aft: 1, yaw: 2, gun: 10, pylon: 18, leaf: 26, cap: 34, block: 36, ring: 37, clamp: 40, count: 44 } as const;
+export const P = { fore: 0, aft: 1, yaw: 2, gun: 10, pylon: 18, leaf: 26, cap: 34, block: 36, ring: 37, clamp: 40, bell: 44, count: 45 } as const;
 /** Added to a part's number by things that never see the sun. */
 const INSIDE = 64;
 type V3 = [number, number, number];
@@ -182,6 +182,9 @@ export class Form {
     });
     const k = this.main;
     for (let i = 0; i < 8; i++) put(k, P.pylon + i, () => { k.mat(IRON2, S.works, 2).lathe([[17, 0], [15, 7], [8, 12], [6, 58], [10, 66]], 12); k.mat(BRASS, S.armour, 1); for (const y of [20, 32, 44]) k.lathe([[7, y], [12, y + 2], [12, y + 5], [7, y + 7]], 14); k.glow(GREEN, 5, S.lamp); k.ball(0, 76, 0, 11, 22); k.mat(BRASS, S.works, 1); for (let j = 0; j < 4; j++) { const a = (j / 4) * TAU; k.bar([Math.cos(a) * 10, 62, Math.sin(a) * 10], [Math.cos(a) * 15, 92, Math.sin(a) * 15], 2, 3); } });
+    // The ship's bell, as tall as a house, in its frame on the stump of the bridge. It hangs from its own middle, and swings.
+    { const from = k.nv, { x, y, z } = BELL; k.mat(IRON2, S.works, 2); for (const s of [-1, 1]) { k.bar([x + s * 30, y - 76, z - 16], [x + s * 25, y + 4, z], 6, 6); k.bar([x + s * 30, y - 76, z + 16], [x + s * 25, y + 4, z], 6, 6); } k.mat(IRON, S.works, 1); k.box(x, y, z, 64, 7, 9, 1.5); this.mark(k, from, P.aft); }
+    put(k, P.bell, () => { const at = k.nv * 2; k.mat([0.7, 0.47, 0.18], S.floor, 1); k.lathe([[0, -3], [5, -3], [5, -8], [11, -10], [13.5, -16], [15, -30], [18, -40], [24, -48], [24, -51], [21, -51]], 28); k.lathe([[21, -51], [14, -38], [12, -16], [0, -12]], 28); /* Cast in one piece: no plates. */ for (let i = at; i < k.nv * 2; i++) k.uv[i] = 7.1; k.mat(BRASS, S.works, 1); k.rod([0, -12, 0], [0, -48, 0], 1.6, 8); k.ball(0, -50, 0, 5, 12); });
     const n = this.inner;
     for (let i = 0; i < 8; i++) { const flat = Math.floor(i / 2) % 2 === 1, side = i % 2 ? 1 : -1; put(n, P.leaf + i + INSIDE, () => { n.mat(IRON, S.wall, i); if (flat) n.box(0, -46, 0, 178, 92, 18, 3); else n.box(0, -90, 0, 92, 180, 18, 3); n.mat([0.02, 0.02, 0.02], S.hazard, 2); if (flat) n.box(0, side > 0 ? -46 : 38, 0, 176, 8, 19.4); else n.box(side > 0 ? -42 : 42, -89, 0, 8, 178, 19.4); }); }
     for (const s of [0, 1]) put(k, P.cap + s, () => { k.mat(IRON2, S.armour, 3); k.lathe([[0, -14], [97, -14], [97, 14], [0, 14]], 24, { flat: true, a0: s * Math.PI, a1: (s + 1) * Math.PI }); k.mat(IRON, S.works, 1); k.box(s ? 0 : 0, 14, s ? -40 : 40, 150, 10, 12, 2); });

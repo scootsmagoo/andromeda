@@ -7,7 +7,7 @@ import { Floating, Glints, type Kit } from '../stationkit';
 import type { World } from '../world';
 import { Form, P } from './ghost-form';
 import { Rays, dustMesh, mistMesh, shieldMesh } from './ghost-fx';
-import { BORE, BREACH, BREAK, DOORS, GATES, HEART, Moving, PYLONS, SPIRE, STERN, TRENCH, TURRETS, halves, solid, outline } from './ghost-plan';
+import { BELL, BORE, BREACH, BREAK, DOORS, GATES, HEART, Moving, PYLONS, SPIRE, STERN, TRENCH, TURRETS, halves, solid, outline } from './ghost-plan';
 import { hullSkin, phantomSkin, shadeSkin, skinUniforms } from './ghost-skin';
 import { Yard, yardGap } from './ghost-yard';
 
@@ -27,7 +27,7 @@ export class GhostShip {
   sweep = -9000; sweepK = 0; /** The heart: how hot, and how open its cage. */ heat = 0.6; open = 0; heartGone = false; shieldOn = 1; shieldHit = 0;
   /** Where the fire has got to in her barrel, and how fierce. */ readonly fire = V(); fireK = 0;
   capOpen = 0; blockOpen = 0; /** Lamps on the wrecks, 0 to 1: how far the answer has spread. */ answer = 0; /** The crew's lamps in the hall. */ crew = 0;
-  inside = 0; dead = false; /** Lamps with something to say, filled every frame. */ readonly signals: { p: V3; k: number }[] = [];
+  inside = 0; dead = false; /** How hard her bell is swinging, 0 to 1. */ toll = 0; /** Lamps with something to say, filled every frame. */ readonly signals: { p: V3; k: number }[] = [];
   private group: Floating; private fx: Floating; private form: Form | null; private work: Generator<void, void> | null; private meshes: Record<'main' | 'fine' | 'inner' | 'phantom', THREE.Mesh> | null = null; private heart: THREE.Mesh; private mist; private dust; private shield; private time = { value: 0 }; private ember = { value: new THREE.Color(0.16, 1, 0.45) }; private heatU = { value: 0.6 }; private alpha = { value: 1 }; private glow = { value: new THREE.Color(0, 0, 0) };
   private trash: { dispose(): void }[] = []; private shade: THREE.WebGLRenderTarget | null = null; private shadeMat; private shadeAge = 9; private shadeKey = -1; readonly sun = V(); private frame = -1; private off = V(); private fore = { p: V(), q: Q() }; private aft = { p: V(), q: Q() }; private edges: V3[] = []; private crews: V3[] = []; private was = V(); private ringT = 0;
 
@@ -56,7 +56,7 @@ export class GhostShip {
   private sync = (r: THREE.WebGLRenderer, _s: THREE.Scene, cam: THREE.Camera) => {
     if (this.frame === r.info.render.frame && r.info.render.frame) return; this.frame = r.info.render.frame;
     const put = (v: THREE.Vector4, p: V3, reach: number) => { a.copy(p).applyMatrix4(this.group.matrixWorld).applyMatrix4(cam.matrixWorldInverse); v.set(a.x, a.y, a.z, reach); };
-    put(this.u.uCoreV!.value as THREE.Vector4, this.heart.position, 170); put(this.u.uFireV!.value as THREE.Vector4, this.fire, 210);
+    put(this.u.uCoreV!.value as THREE.Vector4, this.dead ? this.settle(c.set(BELL.x + 36, BELL.y - 50, BELL.z - 30), c) : this.heart.position, this.dead ? 90 : 170); put(this.u.uFireV!.value as THREE.Vector4, this.fire, 210);
   };
   toWorld(p: V3, out: V3) { return out.copy(p).applyQuaternion(this.quat).add(this.pos); }
   toLocal(p: V3, out: V3) { return out.copy(p).sub(this.pos).applyQuaternion(this.inv); }
@@ -79,7 +79,7 @@ export class GhostShip {
     halves(m.broken, this.fore, this.aft); this.pose(dt); if (!this.ready) return;
     (u.uLit!.value as number) = this.lit * 9900 - 100; u.uLife!.value = this.life; (u.uSweep!.value as V3).set(this.sweep, this.sweepK, 3700);
     const within = Math.abs(near.x) < 440 && near.y < 340 && near.y > -470 && Math.abs(near.z) < 4600 ? smoothstep(-6, -40, -solidAbove(near)) : 0; this.inside += (within - this.inside) * damp(5, dt || 1); u.uHead!.value = this.inside * 9;
-    this.heatU.value = this.heat; const beat = 0.75 + 0.25 * Math.sin(time * 2.6); (u.uCoreE!.value as THREE.Color).setRGB(0.18, 1, 0.5).multiplyScalar(this.heartGone ? 0 : 5 * this.heat * beat); (u.uFireE!.value as THREE.Color).setRGB(1, 0.42, 0.12).multiplyScalar(this.fireK * (24 + 9 * Math.sin(time * 31))); this.heart.visible = !this.heartGone; this.glow.value.setRGB(0.05, 0.022, 0.006).multiplyScalar(m.broken > 0 && !this.dead ? 1 : 0);
+    this.heatU.value = this.heat; const beat = 0.75 + 0.25 * Math.sin(time * 2.6); (u.uCoreE!.value as THREE.Color).setRGB(0.18, 1, 0.5).multiplyScalar(this.heartGone ? 0 : 5 * this.heat * beat); if (this.dead) (u.uCoreE!.value as THREE.Color).setRGB(1, 0.62, 0.28).multiplyScalar(6); this.toll = Math.max(0, this.toll - dt * 0.07); (u.uFireE!.value as THREE.Color).setRGB(1, 0.42, 0.12).multiplyScalar(this.fireK * (24 + 9 * Math.sin(time * 31))); this.heart.visible = !this.heartGone; this.glow.value.setRGB(0.05, 0.022, 0.006).multiplyScalar(m.broken > 0 && !this.dead ? 1 : 0);
     const M = this.meshes!; M.fine.visible = far < 9000; M.inner.visible = Math.hypot(near.x, near.y) < 5200 && far < 9500; M.phantom.visible = this.sweepK > 0.01 && far < 60e3; this.mist.visible = this.inside < 0.9; this.mist.material.uniforms.uGlow!.value.copy(this.glow.value);
     this.shield.mesh.visible = this.shieldOn > 0.01 && this.inside < 0.5; this.shield.u.uOn.value = this.shieldOn; this.shieldHit *= Math.exp(-dt * 4); this.shield.u.uHit.value = this.shieldHit;
     const D = this.dust; D.mesh.position.copy(near); D.u.uOff.value.set((near.x / D.L) % 1, (near.y / D.L) % 1, (near.z / D.L) % 1); this.dirLocal(vel, D.u.uGo.value).multiplyScalar(-0.022).clampLength(0, 40); D.u.uDust.value = this.inside > 0.5 ? 0.7 : 1; D.mesh.visible = far < 34e3;
@@ -100,6 +100,7 @@ export class GhostShip {
     DOORS.forEach((d, i) => { for (const s of [0, 1]) { const l = m.leaves[i * 2 + s]!; put(P.leaf + i * 2 + s, a.set(l.x, l.y, l.z), b0.identity(), d.z); } });
     this.capOpen = clamp(this.capOpen, 0, 1); for (const s of [0, 1]) put(P.cap + s, a.set(0, BORE.y + (s ? 1 : -1) * 104 * this.capOpen, -4420), b0.setFromAxisAngle(b.set(1, 0, 0), Math.PI / 2), -4420);
     m.cap.off = this.capOpen > 0.9; put(P.block, a.set(0, BORE.y + 205 * this.blockOpen, 3015), b0.setFromAxisAngle(b.set(1, 0, 0), Math.PI / 2), 3015); m.block.off = this.blockOpen > 0.7;
+    put(P.bell, a.set(BELL.x, BELL.y, BELL.z), b0.setFromAxisAngle(b.set(0, 0, 1), 0.75 * this.toll * Math.sin(this.time.value * 2.7)), BELL.z);
     this.ringT += dt * (0.35 + this.heat * 0.4); for (let i = 0; i < 3; i++) put(P.ring + i, a.set(HEART.x, HEART.y, HEART.z), b0.setFromEuler(TURN.set(this.ringT * [0.7, -0.45, 0.3][i]! + i, this.ringT * [0.2, 0.5, -0.8][i]!, i * 1.1 + this.open * 1.5 * i)), 1e4);
     for (let i = 0; i < 4; i++) { const w = (i / 4) * TAU + 0.78, k = this.clamps[i]!; if (k >= 0) this.clamps[i] = k + dt; const o = Math.max(0, k), R = 214 + 46 * Math.min(1, o); put(P.clamp + i, a.set(HEART.x + Math.cos(w) * R, HEART.y - Math.min(220, o * o * 26), HEART.z + Math.sin(w) * R), b0.setFromAxisAngle(UP, -w - Math.PI / 2).multiply(q1.setFromAxisAngle(b.set(1, 0, 0), Math.min(1.4, o * 1.1))), 1e4); }
   }
@@ -107,10 +108,15 @@ export class GhostShip {
   private lamps(time: number, far: number) {
     const G = this.glints; G.reset(); const lit = this.lit * 9900 - 100, on = this.life > 0.05;
     if (on) for (let i = 0; i < this.edges.length; i++) { const e = this.edges[i]!; if (lit < e.z + 4500 || (i * 7) % 10 / 10 > this.life) continue; this.settle(e, a); const w = i % 9 === 0; G.add(a.x, a.y, a.z, w ? 26 : 13, w ? 7 : 1.4, w ? 0.5 : 6, w ? 0.3 : 3, w ? 0.1 + ((i * 0.37) % 0.8) : i % 4 ? 0 : 2 + ((e.z + 4500) / 1700) % 1); }
+    // Asleep, she still has an anchor watch: one lamp in a dozen, and a red one at each end of her.
+    if (this.life > 0.5 && this.lit < 0.02 && !this.dead) {
+      const near = clamp(far / 9000, 0.25, 1.2); for (let i = 5; i < this.edges.length; i += 23) { const e = this.settle(this.edges[i]!, a), k = 0.6 + 0.4 * Math.sin(time * 0.7 + i); G.add(e.x, e.y, e.z, 95 * near, (i % 3 ? 1.3 : 5) * k, (i % 3 ? 5.5 : 3.1) * k, (i % 3 ? 3 : 1.2) * k); }
+      for (const [x, y, z] of WATCH) G.add(x, y, z, 210 * near, 9, 0.9, 0.45, 0.5); G.add(0, 560, 3180, 120 * near, 6, 4, 1.7);
+    }
     if (this.sweepK > 0.02) for (const b of SPIRE.slice(3, 6)) { const k = this.shown(b.z); G.add(b.x, b.y + b.hy, b.z, 40, 2 * k, 9 * k, 4.5 * k, 1.3); }
     if (this.crew > 0.01) for (let i = 0; i < this.crews.length; i++) { const p = this.crews[i]!, k = clamp(this.crew * 1.3 - ((p.z - 1700) / 1900) * 1.0, 0, 1); if (k <= 0) continue; this.settle(p, a); a.y += Math.sin(time * 0.8 + i) * 0.4; const f = k * (0.8 + 0.2 * Math.sin(time * 5 + i * 3)); G.add(a.x, a.y, a.z, 5, 1.5 * f, 7 * f, 3.6 * f); }
     // Once she has gone, or been relieved, the others say so to one another across the dark.
-    for (let i = 0; i < this.yard.hulks.length; i++) { const h = this.yard.hulks[i]!, k = clamp(this.answer * 26000 - h.p.length(), 0, 1); if (k > 0) G.add(h.p.x, h.p.y + h.r * 1.1, h.p.z, 90, 2.4, 11, 5.5, 1 + (h.p.length() / 9000) % 1); else if (far < 40e3 && i > 2) G.add(h.p.x, h.p.y + h.r, h.p.z, 22, 0.5, 2.6, 1.4, 0.05 + ((i * 0.171) % 0.9)); }
+    for (let i = 0; i < this.yard.hulks.length; i++) { const h = this.yard.hulks[i]!, k = clamp(this.answer * 26000 - h.p.length(), 0, 1); if (k > 0) G.add(h.p.x, h.p.y + h.r * 1.1, h.p.z, 90, 2.4, 11, 5.5, 1 + (h.p.length() / 9000) % 1); else if (far < 40e3 && i > 2) G.add(h.p.x, h.p.y + h.r, h.p.z, clamp(far * 0.006, 22, 80), 0.7, 3.4, 1.8, 0.05 + ((i * 0.171) % 0.9)); }
     for (const s of this.signals) { const r = clamp(s.p.distanceTo(this.off) * 0.09, 14, 900); G.add(s.p.x, s.p.y, s.p.z, Math.min(150, r * 0.5), 9 * s.k, 15 * s.k, 12 * s.k); G.add(s.p.x, s.p.y, s.p.z, r, 0.5 * s.k, 1.5 * s.k, 1 * s.k); }
     G.flush();
   }
@@ -124,6 +130,6 @@ export class GhostShip {
   static readonly gates = GATES.length; static readonly end = STERN;
   dispose() { this.world.scene.remove(this.group); this.world.fx.remove(this.fx); this.yard.dispose(); for (const t of this.trash) t.dispose(); this.shade?.depthTexture?.dispose(); this.work = null; this.meshes = null; void this.was; }
 }
-const b0 = Q();
+const b0 = Q(), WATCH = [[0, 250, -4480], [0, 745, 3470], [0, 330, 4480]] as const;
 /** How far under the skin a point is: metres, less than nothing outside. */
 const solidAbove = (p: V3) => { const o = -outline(p.x, p.y, clamp(p.z, -4500, 4500)); return Math.abs(p.x) < TRENCH.x + 4 && p.y > TRENCH.floor - 4 && p.z > TRENCH.z0 && p.z < TRENCH.z1 ? 0 : o; };

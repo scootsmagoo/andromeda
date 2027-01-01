@@ -318,7 +318,7 @@ export class Wayfinder {
   private stood = 0; private met = new Set<number>();
   private name() {
     const G = this.g, M = this.mini, h = this.chart.hamlet;
-    if (this.wild) { const r = this.country.road(me); return M.say(r?.name ?? 'Open country', r?.ends ?? this.body!.def.name); }
+    if (this.wild) { const r = this.country.road(me); const u = this.g.field.c.steads()[0], at = this.g.field.c.feet, in_ = u && at && at.distanceTo(V().copy(u.dir).setLength(at.length())) < Math.max(40, u.radius) ? u : null; return M.say(in_?.name ?? r?.name ?? 'Open country', r?.ends ?? this.body!.def.name); }
     if (!this.inTown) { const c = h && G.homes.here?.c; if (c) M.say(c.name, `Your ${tierName(c.folk.length).toLowerCase()}`); return; }
     const L = this.atlas!.L, N = L.N, f = faceOf(N, dir.x, dir.y, dir.z, here), cx = Math.floor(here.x), cy = Math.floor(here.y), b = L.brief(f, cx, cy), S = this.streets!, m = this.atlas!.S;
     if (this.by !== 'foot') this.stood = 0;

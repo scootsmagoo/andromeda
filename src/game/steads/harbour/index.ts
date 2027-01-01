@@ -95,13 +95,18 @@ export class Port extends SteadPlace {
     if (far < 420) this.gulls?.update(Math.min(dt, 0.1), this.c.feet && !this.c.room ? this.me : q.set(0, 0, 900), this.market ? { x: t.hose.x, z: t.hose.z } : null);
     const J = t.jib, busy = h > 6.5 && h < 17.5; let want = this.jibTo; if (want === null) { if (busy) this.jibT += dt; const c2 = (this.jibT / 11) % 2; want = c2 < 1 ? Math.PI : 0.2; if (!busy) want = 0.9; } const was = this.arm.rotation.y, go = clamp(want - was, -0.5 * dt, 0.5 * dt); this.arm.rotation.y += go; if (Math.abs(go) > 0.2 * dt && Math.random() < dt * 0.9) { const k = this.near(J.at.x, J.at.z, 45); if (Math.random() < 0.5) this.voice.creak(k); else this.voice.chain(k); }
     if (far < 300 && !this.c.room) this.sound(dt, h); else if (this.sea) { this.sea = 0; this.voice.bed('sea', 0, 400); this.voice.bed('crowd', 0, 400); }
-    if (this.wash && !this.c.room && this.c.feet) { this.put(...this.wash); this.wash = null; } this.crew?.tick(dt); this.quay?.tick(dt); this.tales?.tick(dt);
+    if (this.wash && !this.c.room && this.c.feet) { this.put(...this.wash); this.wash = null; } this.crew?.tick(dt); this.quay?.tick(dt); this.tales?.tick(dt); if ((this.nose -= dt) < 0) { this.nose = 0.7; this.smell(); }
     if (this.c.talk.isOpen && this.talking && this.talking.distanceTo(this.me) > 4.5) this.shut();
     if (wet > 0.5 && this.far < 120 && (this.t3 -= dt) < 0 && h < 13) { this.t3 = 0.09; const p = this.crew?.hosing(); if (p) this.puffs?.burst(Puff.Water, 3, p.x + Math.sin(p.r) * 0.6, p.y + 1, p.z + Math.cos(p.r) * 0.6, Math.sin(p.r) * 5, 1.4, Math.cos(p.r) * 5, 0.5); }
     // Being on the map as somewhere one has been.
     if (this.c.feet && !this.seen && this.plan.padAt(this.me.x, this.me.z)) { this.seen = true; this.c.found(this.site, `A harbour on ${this.body.def.name}`); if (!this.has('in')) { this.done('in'); this.regard.add(1); this.c.announce(this.stead.name, `Harbour, ${this.stead.people ? `${PEOPLES[this.stead.people].of} built` : this.culture.home}`); } }
   }
-  private glow = 1; private seen = false;
+  /** Walking into each part of it for the first time: where one is, and what it smells of. */ private smelt = new Set<string>();
+  private smell() {
+    if (!this.c.feet || this.c.room || this.quay?.busy) return; const N: [string, string, string, number][] = [['market', 'The fish market', this.market ? 'Ice, brine and hot fat' : 'Wet stone, and what is left of the morning', 9], ['netwife', 'The net yard', 'Tar and wet rope', 9], ['caulker', 'The boatyard', 'Pitch and fresh shavings', 7], ['gut', 'The gutting tables', 'Exactly what you would expect', 5], ['tavern', this.town!.names.tavern, 'Wood smoke, stew and drying coats', 4], ['master', 'The harbour office', 'Ink, dust and cold tea', 4], ['sailmaker', 'The net loft', 'Beeswax and canvas', 4], ['storeman', 'The warehouse', `${this.culture.staple.name[0]!.toUpperCase() + this.culture.staple.name.slice(1)}, sacking and mice`, 4], ['lamp', 'The lamp room', 'Warm oil and hot brass', 3]];
+    for (const [k, a, b, r] of N) { if (this.smelt.has(k)) continue; const s = this.spot(k); if (Math.hypot(s.x - this.me.x, s.z - this.me.z) < r && Math.abs(s.y - this.me.y) < 2) { this.smelt.add(k); this.c.say(a, b); return; } }
+  }
+  private glow = 1; private seen = false; private nose = 3;
   private sound(dt: number, h: number) {
     const v = this.voice, m = this.me, shore = clamp(1 - Math.max(0, -m.z - 4) / 70, 0, 1); this.sea = 1; v.bed('sea', 0.03 + 0.15 * shore * (0.75 + 0.25 * Math.sin(this.t * 0.9)), 420 + 260 * Math.sin(this.t * 0.55)); const t = this.town!, mk = this.market ? this.near(t.hose.x, t.hose.z, 55) : 0, tv = this.all('tavern')[0]!, tk = h > 16.5 || h < 1 ? this.near(tv.x, tv.z, 26) : 0; v.bed('crowd', 0.17 * mk + 0.1 * tk, 520 + 160 * Math.sin(this.t * 2.3), 1.1);
     if (mk > 0.1 && Math.random() < dt * 0.55) v.cry(mk, (Math.random() * 60) | 0); if (Math.random() < dt * (this.market ? 0.5 : 0.13) && !this.night) v.gull(0.25 + 0.4 * shore, (Math.random() * 99) | 0);

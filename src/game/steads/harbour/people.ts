@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { hash32 } from '../../../core/rng';
+import { Rng, hash32 } from '../../../core/rng';
 import { smallCrate } from '../../../render/steads/harbour-fx';
-import { K } from '../../../render/stationkit';
 import { outOf } from '../../../universe/solids';
 import type { Act, Sight } from '../../field';
 import { Folk, type Day, type Haunt, type Lanes, type Villager } from '../folk';
@@ -9,7 +8,6 @@ import { openMarket } from '../market';
 import type { Port } from './index';
 import { clock, passagesFrom, portsOf, shipsAt } from './office';
 
-void K;
 export interface Opt { label: string; note?: string; off?: string; pick(): void }
 /** Who somebody is, in a word, for over their name. */
 const TITLE: Record<string, string> = { master: 'Harbourmaster', publican: 'Keeps the tavern', sell: 'Fishmonger', shop: 'Buying supper', docker: 'Docker', craneman: 'Crane driver', foreman: 'Foreman of the quay', netwife: 'Mends nets', mender: 'Mends nets', gutwife: 'Runs the gutting tables', wright: 'Shipwright', caulker: 'Caulker', storeman: 'Keeps the warehouse', keeper: 'Keeper of the light', captain: 'Captain, retired', band: 'Musician', child: 'Seven and a half', porter: 'Porter' };
@@ -41,7 +39,7 @@ export class Crew {
     put('gutwife', H('gutwife', 0, 'work'), H('quaybench', 2, 'chair'), 3.8, 20); put('netwife', H('netwife'), H('outbench', 0, 'chair'), 5.6, 20.5); for (let i = 0; i < 2; i++) put(`mender${i}`, H('mender', i, 'sit'), H('outbench', 1 + i, 'chair'), 6 + i * 0.3, 20.2); put('wright', H('wright', 0, 'work'), H('bar'), 6, 21.5); put('caulker', H('caulker', 0, 'kneel'), seat(8), 6.3, 22); put('storeman', H('storeman'), H('outbench', 3, 'chair'), 5.8, 20.8);
     for (let i = 0; i < 4; i++) put(`sell${i}`, H('stall', [0, 2, 5, 7][i]!, i % 2 ? 'wave' : 'stand'), H('quaybench', 4 + i, 'chair'), 3.1, 15.4 + i * 0.3); for (let i = 0; i < 3; i++) put(`shop${i}`, H('shopper', [1, 4, 6][i]!), H('quaybench', 1 + i * 2, 'chair'), 4.2 + i * 0.4, 14 + i * 2);
     put('porter', { x: p.town!.hose.x - 10.5, z: p.town!.hose.z + 0.2, r: Math.PI / 2, pose: 'work' }, seat(7), 4, 21); put('keeper', H('keeper'), H('keeper'), 14.5, 7.5, {}, { ...H('lightdoor'), in: true }); put('band', H('quaybench', 6, 'chair'), H('band', 0, 'work'), 8.5, 24);
-    for (let i = 0; i < 2; i++) put(`child${i}`, { x: -12 + i * 4, z: 2 + i * 2, pose: 'stand' }, { x: 2 + i * 2, z: 7, pose: 'sit' }, 6.4, 19.6, { child: true });
+    for (let i = 0; i < 2; i++) put(`child${i}`, { x: -12 + i * 4, z: 2 + i * 2, pose: 'stand' }, { x: 2 + i * 2, z: 7, pose: 'sit' }, 6.4, 19.6, { child: true, hp: 1e9 });
     if (p.culture && !p.c.world.lean) for (const k of ['docker0', 'docker1']) { const m = p.thing(smallCrate(p.paints.paint[k === 'docker0' ? 0 : 1], p.paints.wood)); m.visible = false; this.loads.push({ m, v: this.by.get(k)!, out: false, n: 0 }); } void r;
   }
   /** Whoever has the hose, while it is running. */
@@ -108,6 +106,13 @@ export class Crew {
     o.push({ label: `Drink: ${dn}`, note: '4 cr', pick: pay(4, () => { c.armed.kit.hull = Math.min(100, c.armed.kit.hull + 10); p.tales?.cup(); tell(`${drink ? `It’s ${drink.what}.` : 'It’s hot. I won’t go further than that.'} Take one out to the old captain while you’re at it, they’re always dry. Most people on the bench are.`); }) });
     o.push({ label: 'A round for the house', note: '40 cr', off: p.night ? undefined : 'Come back when there is a house to buy it for', pick: pay(40, () => { p.regard.add(p.fresh('round') ? 3 : 0.3); p.voice.cry(1, 7); p.voice.cry(0.8, 12); p.voice.cry(0.7, 20); tell('You’ve made friends. They’ll have forgotten your name by morning, but not your face.'); }) });
     o.push({ label: 'What are people saying?', pick: () => tell(this.rumour()) }); o.push({ label: 'A bed until morning', note: '12 cr', pick: pay(12, () => { p.shut(); this.sleep(); }) });
+  }
+  /** Nine: throw as often as one dares, nearest nine without going over it. Whoever holds the bank stands on seven. */
+  dice() {
+    const p = this.p, c = p.c, r = new Rng(hash32(p.stead.seed, Math.floor(c.time * 7))), G = p.culture.game.name, bank = this.name('docker3'), who = { name: bank, title: `Holds the bank at ${G}`, at: p.who('docker3')?.soul.pos ?? null }, BET = 10, d = () => r.int(1, 6); let you = 0;
+    const end = (line: string, win: number) => { if (win) { c.deals.earn(win); c.audio.coin(); } else c.audio.deny(); p.tell(who, line, [{ label: 'Again', note: `${BET} cr`, pick: () => this.dice() }], 'That is enough'); }, turn = (): void => { const n = d(); you += n; p.voice.slap(0.5); p.c.audio.blip(); if (you > 9) return end(`${n}. That makes ${you}, and ${you} is a swim. Mine, thank you.`, 0); if (you === 9) return end(`${n}. Nine! On the nose. Take it, take it, don’t look at me.`, BET * 3); p.tell(who, `${n}. That makes ${you}.`, [{ label: 'Throw again', pick: turn }, { label: `Stay on ${you}`, pick: stay }], ''); };
+    const stay = () => { let b = 0; const l: number[] = []; while (b < 7) { const n = d(); b += n; l.push(n); } const how = l.join(', '); if (b > 9 || b < you) end(`${how}. ${b > 9 ? `${b}. Overboard` : `${b}, and you have ${you}`}. That’s yours, and I hope it itches.`, BET * 2); else if (b === you) end(`${how}. ${b} each. Nobody wins, and the house says that’s the best kind.`, BET); else end(`${how}. ${b} to your ${you}. It’s not luck. Well, it is, but it’s mine.`, 0); };
+    p.tell(who, `${G}, the way we play it: throw as often as you like, and whoever is nearest nine has it. Over nine and you’re in the water. Nine exactly pays double.`, [{ label: 'Throw', note: `${BET} cr`, off: c.deals.p.credits < BET ? 'Not enough credits' : undefined, pick: () => { c.deals.earn(-BET); turn(); } }], 'Only watching');
   }
   sleep() { const p = this.p, day = Math.abs(p.body.def.day) / 24, h = (6.4 - p.hour + 24) % 24; p.c.rest(Math.min(h < 0.5 ? 24 : h, 24) * day); p.c.armed.kit.hull = 100; p.c.say('You slept', 'The gulls saw to it that you stopped.'); }
   /** Something true, somewhere on this world. */

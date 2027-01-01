@@ -25,19 +25,21 @@ export function* drawTown(p: PortKit, plan: PortPlan, ground: (x: number, z: num
 
 
   // ---- The ground that was made
-  for (const [i, q] of plan.pads.entries()) { pad(q, i); yield; }
-  function pad(q: Pad, i: number) {
+  for (const [i, q] of plan.pads.entries()) { yield* pad(q, i); yield; }
+  function* pad(q: Pad, i: number): Generator<void, void> {
     const k = p.k, c = col[q.kind], y0 = q.y - (i % 5) * 0.012, step = q.open ? 2.4 : 2.7, nu = Math.max(1, Math.round((q.hx * 2) / step)), nv = Math.max(1, Math.round((q.hz * 2) / step)), lift = (x: number, z: number) => Math.max(y0, ground(x, z) + 0.07);
     k.mat(c, KIND[q.kind], q.kind === 'shingle' ? 5 : 2);
     if (q.round) { const n = 30, R = 7; for (let j = 0; j < R; j++) for (let a = 0; a < n; a++) { const at = (jj: number, aa: number): P3 => { const r = (jj / R) * q.hx, t = (aa / n) * 6.28319, x = q.x + Math.cos(t) * r, z = q.z + Math.sin(t) * r; return [x, lift(x, z), z]; }; const A = at(j, a), B = at(j + 1, a), C = at(j + 1, a + 1), D = at(j, a + 1); const v = (w: P3) => k.vert(...w, 0, 1, 0, w[0], w[2]); const o = v(A); v(B); v(C); v(D); k.face(o, o + 2, o + 1); k.face(o, o + 3, o + 2); } }
     else for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
+      if (!b && a % 9 === 8) yield;
       const x0 = q.x - q.hx + (a / nu) * q.hx * 2, x1 = q.x - q.hx + ((a + 1) / nu) * q.hx * 2, z0 = q.z - q.hz + (b / nv) * q.hz * 2, z1 = q.z - q.hz + ((b + 1) / nv) * q.hz * 2; if (plan.pads.some((o, j) => j !== i && !o.round && (o.y > q.y + 0.01 || (o.y === q.y && j < i)) && inPad(o, x0, z0) && inPad(o, x1, z1))) continue;
       const o = k.vert(x0, lift(x0, z1), z1, 0, 1, 0, x0, z1); k.vert(x1, lift(x1, z1), z1, 0, 1, 0, x1, z1); k.vert(x1, lift(x1, z0), z0, 0, 1, 0, x1, z0); k.vert(x0, lift(x0, z0), z0, 0, 1, 0, x0, z0); k.face(o, o + 1, o + 2); k.face(o, o + 2, o + 3);
     }
     // Its edges: a wall with a coping, or beams on piles.
     const edge: [number, number, number, number][] = []; if (q.round) { const n = 20; for (let a = 0; a < n; a++) { const s = (a / n) * 6.28319, t = ((a + 1) / n) * 6.28319; edge.push([q.x + Math.cos(t) * q.hx, q.z + Math.sin(t) * q.hx, q.x + Math.cos(s) * q.hx, q.z + Math.sin(s) * q.hx]); } }
     else { const X = [q.x - q.hx, q.x + q.hx] as const, Z = [q.z - q.hz, q.z + q.hz] as const, cut = (a: number, b: number) => Math.max(1, Math.round(Math.abs(b - a) / 3.4)); const run = (x0: number, z0: number, x1: number, z1: number) => { const n = cut(x0 + z0, x1 + z1); for (let j = 0; j < n; j++) edge.push([x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n, x0 + ((x1 - x0) * (j + 1)) / n, z0 + ((z1 - z0) * (j + 1)) / n]); }; run(X[0], Z[1], X[1], Z[1]); run(X[1], Z[1], X[1], Z[0]); run(X[1], Z[0], X[0], Z[0]); run(X[0], Z[0], X[0], Z[1]); }
-    for (const [x0, z0, x1, z1] of edge) {
+    yield; let done = 0; for (const [x0, z0, x1, z1] of edge) {
+      if (++done % 24 === 0) yield;
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, l = Math.hypot(x1 - x0, z1 - z0) || 1, ox = -(z1 - z0) / l, oz = (x1 - x0) / l, out = plan.padAt(mx + ox * 0.5, mz + oz * 0.5); if (out && out.y > q.y - 0.3) continue; const g = Math.min(ground(x0 + ox, z0 + oz), ground(x1 + ox, z1 + oz)), lo = out ? out.y - 0.1 : g - 0.8, top = y0; if (g > top - 0.1) continue;
       const r = Math.atan2(ox, oz);
       if (q.open) { k.mat(dull(c, 0.7), q.kind === 'shell' ? M.nacre : q.kind === 'concrete' ? K.hull : M.board, 3); k.at(mx, top, mz, () => k.box(0, -0.42, -0.1, l + 0.1, 0.4, 0.22), r); if (q.kind === 'shell' ? true : rng.chance(q.hx < 4 ? 1 : 0.8)) { const px = x0 - ox * 0.35, pz = z0 - oz * 0.35, h = Math.min(g - 1, top - 1); if (q.kind === 'shell') k.at(px - ox, h, pz - oz, () => k.lathe([[0.75, 0], [0.34, (top - h) * 0.4], [0.36, (top - h) * 0.6], [1, top - h - 0.25]], 10)); else { k.mat(q.kind === 'concrete' ? [0.18, 0.18, 0.17] : [0.1, 0.07, 0.05], q.kind === 'concrete' ? M.plaster : M.board, 1).rod([px, h, pz], [px, top + (q.hx < 4 && q.hz > 9 && rng.chance(0.3) ? 0.9 : -0.02), pz], q.kind === 'concrete' ? 0.34 : 0.17, 8, undefined, true); } } }

@@ -248,7 +248,7 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
           float water = smoothstep(0.42, 0.62, vMat.w + (h1 - 0.5) * 0.22), wash = smoothstep(0.02, 0.4, vMat.w);
           base *= 1.0 - 0.4 * wash; base = mix(base, base * vec3(0.5, 0.62, 0.66), water); gBump *= 1.0 - 0.96 * water; gWet = max(gWet, (0.95 * water + 0.1 * wash) * (1.0 - smoothstep(300.0, 500.0, vd)));
         }
-        if (uAir.z > 0.0 && gPave > 0.5 && vd < 420.0) {
+        if (max(uAir.z, uWx.x) > 0.0 && gPave > 0.5 && vd < 420.0) {
           // Rain finds the low places, and stays in them. Around each the paving is only damp.
           float low = h2 * 0.62 + h3 * 0.38 + (h1 - 0.5) * 0.12, line = 0.66 - 0.17 * max(uAir.z, uWx.x), pool = smoothstep(line, line + 0.025, low), damp = smoothstep(line - 0.13, line, low), fade = 1.0 - smoothstep(250.0, 420.0, vd);
           base *= 1.0 - 0.38 * damp * fade; gBump *= 1.0 - pool; gGloss = mix(gGloss, mix(gGloss * 0.72, 0.09, pool), damp * fade); gWet = (0.95 * pool + 0.16 * damp) * fade * smoothstep(0.5, 0.9, gPave);

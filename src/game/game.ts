@@ -414,7 +414,7 @@ export class Game {
       found: (s, note) => { if (!this.field.has(s, 'been')) { this.field.done(s, 'seen'); this.field.done(s, 'been'); this.discover({ kind: 'site', name: s.name, where: `${note}. ${this.world.nearest.def.name}` }); } },
       loot: (s, t, salt, title) => this.field.loot(s, t, salt, title),
       steads: () => (this.near ? rollOf(this.near.body).near(this.outdoors.near) : []),
-      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save),
+      bag: <T extends object>(n: string, fresh: () => T) => { const L = this.save.life, o = L[n]; return (typeof o === 'object' && o !== null ? o : (L[n] = fresh())) as T; }, keep: () => storeSave(this.save), get past() { return g.save; },
     };
     this.touch = new Touch(this.outdoors, new Touched(() => this.save.purse.field, () => this.save.purse.clock, () => storeSave(this.save)), {
       walker: () => (this.mode === 'foot' && !this.strange.inside && !this.cars.at && !this.mount ? this.walker : null), force: (t, l) => this.hud.setForce(t, l), pay: (n) => { this.deals.earn(-n); storeSave(this.save); },
@@ -2402,6 +2402,7 @@ export class Game {
     if (this.strange.inside) return this.stepStrange(dt, talking, w);
     if (this.cars.at) return this.stepDrive(dt, talking);
     if (this.mount) return this.stepRide(dt, talking, this.mount);
+    if (this.field.inside?.busy) { w.update(dt, { lookX: 0, lookY: 0, x: 0, z: 0, sprint: false, jump: false, jet: false }); this.audio.jet(false); this.flight.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false }); this.cabin.follow(this.flight); if (!talking) this.keysShared(); return; }
     this.lift = w.on.body ? this.cars.near(w.pos, this.locals.city) : null;
     // Traffic going by behind one's back is no offer of a lift.
     if (this.lift?.moving && ahead(w, (this.lift.car ?? this.lift.ride!).pos) < 0.4) this.lift = null;
@@ -2822,7 +2823,7 @@ export class Game {
     const out = !!w && this.mode === 'foot' && (!!w.on.body || !!F.inside) && !this.cars.at;
     o.time = this.time; o.dt = dt; o.walker = out ? w : null; o.feet = out ? w!.pos : null;
     b.toLocal(this.focus(), o.near); o.look.set(0, 0, -1).applyQuaternion(this.camQuat);
-    o.free = out && !this.mount && !this.talk.isOpen && !this.homes.building;
+    o.free = out && !this.mount && !this.talk.isOpen && !this.homes.building && !F.inside?.busy;
     F.update(dt);
     this.wanted.update(); this.frontView.update(this.mode === 'foot');
   }
@@ -2844,7 +2845,7 @@ export class Game {
       fov = this.mount.fov?.() ?? 64;
     } else if (this.walker) {
       this.walker.camera(this.camPos, this.camQuat, dt);
-      const own = this.strange.inside?.camera?.(this.camPos, this.camQuat, dt) ?? null;
+      const own = this.strange.inside?.camera?.(this.camPos, this.camQuat, dt) ?? this.field.inside?.camera?.(this.camPos, this.camQuat, dt) ?? null;
       if (own !== null) { cam.fov = own; cam.updateProjectionMatrix(); return; }
       fov = 64 + this.walker.speed * 0.5;
       if (this.armed.drawn && this.armed.fight) fov = this.armed.fight.fov(66);
@@ -3084,7 +3085,7 @@ export class Game {
 
   private poseAndroid(dt: number) {
     const w = this.walker, a = this.android;
-    a.visible = !!w && !this.cars.at && w.outside && (this.mode === 'foot' || (this.mode === 'dead' && this.gone < 3));
+    a.visible = !!w && !this.cars.at && (w.outside || !!this.field.inside?.busy) && !this.field.inside?.unseen && (this.mode === 'foot' || (this.mode === 'dead' && this.gone < 3));
     if (!w) return;
     w.world(a.group.position).sub(this.camPos);
     w.stance(a.group.quaternion);
@@ -3227,6 +3228,7 @@ export class Game {
       if (!car && !this.mount && !H.building && !this.armed.drawn && prompts.length < 4) prompts.push(...this.field.prompts());
       if (car) prompts.splice(0, 9, ['W S', 'Drive'], ['Space', 'Up'], ['C', 'Down'], ['Shift', 'Faster'], ['V', 'View'], ...(car.keys ?? []), ['E', 'Get out']);
       if (this.mount) prompts.splice(0, 99, ...(this.mount.prompts?.() ?? []), ['E', this.mount.parting ?? 'Get off']);
+      if (this.field.inside?.busy) prompts.splice(0, 99, ...(this.field.inside.keys?.() ?? []));
       h.setStrip(this.talk.isOpen ? null : H.strip());
       h.setPrompts(this.talk.isOpen ? [] : prompts);
       h.setStick(0, 0, 'foot');

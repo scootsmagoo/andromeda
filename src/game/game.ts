@@ -2546,11 +2546,11 @@ export class Game {
     if (this.armed.drawn) this.armed.draw(false, w);
     this.hush();
     this.cars.inside = !this.save.third;
-    const theirs = !!it.ride || it.moving || !!it.car?.lent, line = this.cars.enter(it, w.on, this.locals.city), name = modelName(this.cars.at!.seed);
+    const theirs = !!it.ride || it.moving || !!it.car?.lent, line = this.cars.enter(it, w.on, this.locals.city), name = this.cars.at!.label ?? modelName(this.cars.at!.seed);
     this.lift = null;
     this.audio.gear();
     this.done('drive');
-    this.hud.toast(`The ${name} is yours`, 'Press E to get out.');
+    this.hud.toast(this.cars.at!.label ?? `The ${name} is yours`, 'Press E to get out.');
     const mine = theirs && this.law.robbed(this.cars.at!.seed, w.pos, !line);
     if (line) this.hud.read('Whoever was driving', mine || line);
   }

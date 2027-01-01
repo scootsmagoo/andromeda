@@ -1,4 +1,5 @@
 import { Rng, hash32 } from '../core/rng';
+import type { Vol } from './cityvol';
 import type { Block } from './cityvol';
 import type { Culture, Feast } from './culture';
 import { properName } from './names';
@@ -107,30 +108,46 @@ export function pitches(o: Pick<Block, 'key'>, q: Quarter, all: readonly Slot[])
 
 export interface Roof { x: number; z: number; hx: number; hz: number; t: number }
 export interface Plank { ax: number; az: number; ay: number; bx: number; bz: number; by: number }
-export interface Route { roofs: Roof[]; planks: Plank[]; /** Foot of the ladder, which way it leans against the wall, and its top. */ foot: { x: number; z: number; fx: number; fz: number; top: number } }
-/** Two to five flat roofs close enough to lay planks between, and a wall a ladder can stand against. */
-export function roofRoute(o: Block, clear: (x: number, z: number, r: number) => boolean): Route | null {
-  const all = o.vols.filter((v) => v.n === 4 && v.b < 0.6 && v.t > 5 && v.t < 27 && v.hx > 3.6 && v.hz > 3.6 && v.taper > 0.95 && !v.bare && !o.vols.some((w) => w !== v && w.b >= v.t - 0.5 && w.hx > v.hx * 0.3 && w.hz > v.hz * 0.3 && Math.abs(w.x - v.x) < v.hx && Math.abs(w.z - v.z) < v.hz)).slice(0, 26);
-  const link = (a: typeof all[0], b: typeof all[0]): Plank | null => {
-    const gx = Math.abs(a.x - b.x) - a.hx - b.hx, gz = Math.abs(a.z - b.z) - a.hz - b.hz, along = gx > gz; if (Math.max(gx, gz) < 0.2 || Math.max(gx, gz) > 9 || Math.min(gx, gz) > -1.6 || Math.abs(a.t - b.t) > 3) return null;
-    const mid = along ? (Math.max(a.z - a.hz, b.z - b.hz) + Math.min(a.z + a.hz, b.z + b.hz)) / 2 : (Math.max(a.x - a.hx, b.x - b.hx) + Math.min(a.x + a.hx, b.x + b.hx)) / 2, s = Math.sign(along ? b.x - a.x : b.z - a.z), p = (v: typeof a, k: number) => (along ? v.x + k * (v.hx - 0.7) : v.z + k * (v.hz - 0.7)), A = p(a, s), B = p(b, -s);
-    const q = along ? { ax: A, az: mid, ay: a.t, bx: B, bz: mid, by: b.t } : { ax: mid, az: A, ay: a.t, bx: mid, bz: B, by: b.t };
-    // Nothing tall in between.
-    for (let i = 1; i < 6; i++) { const x = q.ax + ((q.bx - q.ax) * i) / 6, z = q.az + ((q.bz - q.az) * i) / 6, y = Math.max(a.t, b.t); if (o.vols.some((v) => v !== a && v !== b && v.t > y - 0.4 && Math.abs(v.x - x) < v.hx + 0.6 && Math.abs(v.z - z) < v.hz + 0.6)) return null; }
-    return q;
+export interface Route { /** The open part of each: its middle, how far it is clear round that, and how high it is. */ roofs: Roof[]; planks: Plank[]; /** Foot of the ladder, which way it leans against the wall, its top, and how far in from there one can stand. */ foot: { x: number; z: number; fx: number; fz: number; top: number; in: number } }
+const GRID = 1.5;
+/** One flat roof with whatever stands on it: cells that can be walked are found by spreading out from where one gets on. */
+interface Deck { x: number; z: number; hx: number; hz: number; t: number; wx: number; wz: number; ups: Vol[]; w: number; h: number; on: Uint8Array }
+/** Up to five roofs close enough to lay planks between, and a wall a ladder can stand against. Yields between roofs. */
+export function* roofRoute(o: Block, clear: (x: number, z: number, r: number) => boolean): Generator<void, Route | null> {
+  const decks: Deck[] = [], square = (v: Vol) => v.n === 4 && v.taper > 0.95 && !v.bare;
+  for (const v of o.vols) {
+    if (!square(v) || v.b > 0.6 || v.hx < 6 || v.hz < 6 || v.t > 27 || decks.length > 5) continue; let q = v;
+    // Cornices and plinths: as far up as it goes on being the same house.
+    for (let i = 0; i < 5; i++) { const n = o.vols.find((w) => w !== q && square(w) && Math.abs(w.b - q.t) < 0.3 && w.hx > v.hx - 3 && w.hz > v.hz - 3 && Math.abs(w.x - v.x) < 1 && Math.abs(w.z - v.z) < 1); if (!n) break; q = n; }
+    if (q.t < 4.5 || q.t > 27) continue; const hx = q.hx, hz = q.hz, ups = o.vols.filter((w) => w !== q && w !== v && w.t > q.t + 0.35 && w.b < q.t + 2.3 && Math.abs(w.x - v.x) < hx + w.hx && Math.abs(w.z - v.z) < hz + w.hz), w = Math.floor((hx * 2) / GRID), h = Math.floor((hz * 2) / GRID);
+    decks.push({ x: q.x, z: q.z, hx, hz, t: q.t, wx: v.hx, wz: v.hz, ups, w, h, on: new Uint8Array(w * h) }); yield;
+  }
+  const gap = (d: Deck, x: number, z: number) => { let g = Math.min(d.hx - Math.abs(x - d.x), d.hz - Math.abs(z - d.z)); for (const u of d.ups) g = Math.min(g, Math.max(Math.abs(x - u.x) - u.hx, Math.abs(z - u.z) - u.hz)); return g; };
+  const at = (d: Deck, i: number): [number, number] => [d.x - d.hx + ((i % d.w) + 0.5) * GRID, d.z - d.hz + (Math.floor(i / d.w) + 0.5) * GRID], cell = (d: Deck, x: number, z: number) => Math.max(0, Math.min(d.w - 1, Math.floor((x - d.x + d.hx) / GRID))) + d.w * Math.max(0, Math.min(d.h - 1, Math.floor((z - d.z + d.hz) / GRID)));
+  /** Everywhere that can be walked to from there, and the widest of it. */
+  const spread = function* (d: Deck, x: number, z: number): Generator<void, Roof> { let n = 0; const S = [cell(d, x, z)]; d.on.fill(0); d.on[S[0]!] = 1; let bx = x, bz = z, bg = 0; while (S.length) { if (++n % 160 === 0) yield; const i = S.pop()!, [cx, cz] = at(d, i), g = gap(d, cx, cz); if (g > bg) { bg = g; bx = cx; bz = cz; } const c = i % d.w; for (const j of [c ? i - 1 : -1, c < d.w - 1 ? i + 1 : -1, i - d.w, i + d.w]) if (j >= 0 && j < d.on.length && !d.on[j]) { const [x, z] = at(d, j); if (gap(d, x, z) > 0.55) { d.on[j] = 1; S.push(j); } else d.on[j] = 2; } } const r = Math.min(5.5, bg - 0.2); return { x: bx, z: bz, hx: r, hz: r, t: d.t }; };
+  const link = (a: Deck, b: Deck): Plank | null => {
+    const gx = Math.abs(a.x - b.x) - a.hx - b.hx, gz = Math.abs(a.z - b.z) - a.hz - b.hz, along = gx > gz, g = Math.max(gx, gz); if (g < 0.2 || g > 14 || Math.min(gx, gz) > -2 || Math.abs(a.t - b.t) > g * 0.55) return null;
+    const lo = along ? Math.max(a.z - a.hz, b.z - b.hz) : Math.max(a.x - a.hx, b.x - b.hx), hi = along ? Math.min(a.z + a.hz, b.z + b.hz) : Math.min(a.x + a.hx, b.x + b.hx), s = Math.sign(along ? b.x - a.x : b.z - a.z), A = along ? a.x + s * (a.hx - 0.9) : a.z + s * (a.hz - 0.9), B = along ? b.x - s * (b.hx - 0.9) : b.z - s * (b.hz - 0.9), n = Math.floor((hi - lo - 2) / 1.5);
+    for (let k = 0; k <= n; k++) { const m = (lo + hi) / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, q = along ? { ax: A, az: m, ay: a.t, bx: B, bz: m, by: b.t } : { ax: m, az: A, ay: a.t, bx: m, bz: B, by: b.t }; if (gap(a, q.ax, q.az) < 0.8 || gap(b, q.bx, q.bz) < 0.8 || a.on[cell(a, q.ax, q.az)] !== 1) continue;
+      // Nothing tall in between.
+      let ok = true; for (let i = 1; i < 8 && ok; i++) { const x = q.ax + ((q.bx - q.ax) * i) / 8, z = q.az + ((q.bz - q.az) * i) / 8, y = Math.min(a.t, b.t) - 0.5; ok = !o.vols.some((v) => v.t > Math.max(a.t, b.t) + 0.35 && v.b < y + 3 && Math.abs(v.x - x) < v.hx + 0.7 && Math.abs(v.z - z) < v.hz + 0.7); } if (ok) return q; } return null;
   };
   let best: Route | null = null;
-  for (const a of all) {
-    let foot: Route['foot'] | null = null;
-    for (const [fx, fz] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) for (const k of [0, 0.5, -0.5]) { const x = a.x + fx * (a.hx + 0.5) + fz * k * a.hx, z = a.z + fz * (a.hz + 0.5) + fx * k * a.hz; if (!foot && clear(x + fx * 0.6, z + fz * 0.6, 0.75) && clear(x + fx * 1.6, z + fz * 1.6, 0.6)) foot = { x, z, fx, fz, top: a.t }; }
-    if (!foot || a.t > 17) continue;
-    const roofs = [a], planks: Plank[] = []; let on = a;
-    while (roofs.length < 5) { let next: Plank | null = null, to: typeof a | null = null; for (const b of all) { if (roofs.includes(b)) continue; const p = link(on, b); if (p) { next = p; to = b; break; } } if (!next || !to) break; planks.push(next); roofs.push(to); on = to; }
-    if (roofs.length > (best?.roofs.length ?? 1)) best = { roofs: roofs.map((v) => ({ x: v.x, z: v.z, hx: v.hx, hz: v.hz, t: v.t })), planks, foot };
+  for (const a of decks) {
+    yield; let foot: Route['foot'] | null = null;
+    for (const [fx, fz] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) for (const k of [0, 0.3, -0.3, 0.6, -0.6, 0.85, -0.85]) { if (foot) break; const side = fx ? a.wz : a.wx, x = a.x + fx * (a.wx + 0.5) + (fz ? k * side : 0), z = a.z + fz * (a.wz + 0.5) + (fx ? k * side : 0), step = (fx ? a.wx - a.hx : a.wz - a.hz) + 1.5; if (clear(x + fx * 0.7, z + fz * 0.7, 0.6) && clear(x + fx * 1.7, z + fz * 1.7, 0.5) && gap(a, x - fx * step, z - fz * step) > 0.7) foot = { x, z, fx, fz, top: a.t, in: step }; }
+    if (!foot) continue;
+    const roofs = [yield* spread(a, foot.x - foot.fx * foot.in, foot.z - foot.fz * foot.in)], planks: Plank[] = [], seen = [a]; let on = a;
+    while (roofs.length < 5) { let next: Plank | null = null, to: Deck | null = null; for (const b of decks) { if (seen.includes(b)) continue; yield; const p = link(on, b); if (p) { next = p; to = b; break; } } if (!next || !to) break; planks.push(next); seen.push(to); roofs.push(yield* spread(to, next.bx, next.bz)); on = to; }
+    if (roofs.length > (best?.roofs.length ?? 0) && Math.max(...roofs.map((r) => r.hx)) > 2) best = { roofs, planks, foot };
     if (roofs.length >= 4) break;
   }
-  return best;
+  // One roof and no more is only worth a ladder now and then.
+  return best && best.roofs.length < 3 && o.key % 3 ? null : best;
 }
+/** Which of the roofs has the garden on it, the widest, and which the bell: the far end, if that is another. */
+export const garden = (R: Route) => R.roofs.reduce((a, b) => (b.hx > a.hx + 0.4 ? b : a)), bell = (R: Route) => R.roofs[R.roofs.length - 1]!;
 
 // ---- The feast
 

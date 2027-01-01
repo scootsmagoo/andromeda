@@ -9,7 +9,7 @@ import { Mat, Soup } from '../../../../render/streetkit';
 import type { Block, CityLayout } from '../../../../universe/citylayout';
 import type { Vol } from '../../../../universe/cityvol';
 import type { Culture, Dish } from '../../../../universe/culture';
-import { HOOD, SORT, annals, catNames, front, hoodOf, pitches, roofRoute, slots, type CatSort, type Figure, type Hood, type Pitch, type Plank, type Route, type Shift, type Slot } from '../../../../universe/streets';
+import { HOOD, SORT, annals, catNames, front, hoodOf, pitches, roofRoute, garden, bell, slots, type CatSort, type Figure, type Hood, type Pitch, type Plank, type Route, type Shift, type Slot } from '../../../../universe/streets';
 import { Ground } from '../../../towns/enclave-ground';
 
 /** One block as the streets see it: what has been put out on it, where its walls and roofs can be used, and how to get about on it. */
@@ -70,7 +70,7 @@ export class Patch {
     const all = yield* slots(o, (x, z, r) => G.clear(x, z, r)); yield;
     this.list = pitches(o, hood.q, all); for (const p of this.list) for (let i = 0; i < p.n; i++) G.take(p.x + Math.cos(p.a) * i * 4.6, p.z + Math.sin(p.a) * i * 4.6, p.r + 0.6);
     this.spare = all.filter((s) => s.r >= 1.6 && !this.list.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < p.r + 2.4 + (p.n - 1) * 4.6)); yield;
-    yield* this.look(); if (!kin) { this.route = roofRoute(o, (x, z, r) => G.clear(x, z, r)); yield; }
+    yield* this.look(); if (!kin) { this.route = yield* roofRoute(o, (x, z, r) => G.clear(x, z, r)); yield; }
     const soups = Object.fromEntries(SHIFTS.map((s) => { const g = new Soup(); g.block(0, 0, 0, [1, 0, 0], [0, 0, 1], [0, 1, 0]); return [s, g]; })) as Record<Shift, Soup>;
     for (const p of this.list) { this.draw(soups, p); yield; }
     yield* this.hang(soups.always); if (this.route) { this.roofs(soups.always, this.route); yield; }
@@ -141,7 +141,7 @@ export class Patch {
   }
   private roofs(g: Soup, R: Route) {
     const P = this.w.paint, r = new Rng(hash32(this.o.key, 0x100f)), base = this.flat(0, 0, 0); g.at(0, 0, 0, base); K.ladder(g, P, R); for (const p of R.planks) K.plank(g, P, p);
-    const mid = R.roofs[1 % R.roofs.length]!, end = R.roofs[R.roofs.length - 1]!; g.at(mid.x, mid.z, 0, base + mid.t); K.roofGarden(g, r, P, mid); if (end !== mid) { g.at(end.x, end.z, 0, base + end.t); K.roofBell(g, P); }
+    const mid = garden(R), end = bell(R); g.at(mid.x, mid.z, 0, base + mid.t); K.roofGarden(g, r, P, mid); if (end !== mid) { g.at(end.x, end.z, 0, base + end.t); K.roofBell(g, P); }
     this.lamps.push({ pos: this.at(mid.x, mid.t + 2, mid.z), rgb: [1.5, 1, 0.55], reach: 9 });
   }
   private seatCats() {

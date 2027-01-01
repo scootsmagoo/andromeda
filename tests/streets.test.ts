@@ -17,15 +17,15 @@ const run = <T,>(g: Generator<void, T>) => { let q = g.next(); while (!q.done) q
 
 describe('streets', () => {
   it('have room for what belongs on them, clear of the houses and of each other, and the same each time', () => {
-    let n = 0, some = 0; const quarters = new Set<string>();
+    let n = 0, some = 0, roofs = 0; const quarters = new Set<string>();
     for (const o of blocks) {
       const clear = clearOf(o), all = run(slots(o, clear)), h = hoodOf(o, town.p.seed), list = pitches(o, h.q, all); quarters.add(h.q); n++; if (list.length >= 2) some++;
       expect(pitches(o, h.q, all)).toEqual(list);
       for (const [i, p] of list.entries()) { expect(clear(p.x, p.z, 1)).toBe(true); for (const q of list.slice(0, i)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(p.r + q.r); }
-      const R = roofRoute(o, clear); if (R) { expect(R.planks.length).toBe(R.roofs.length - 1); for (const k of R.planks) { expect(Math.hypot(k.ax - k.bx, k.az - k.bz)).toBeLessThan(12); expect(Number.isFinite(k.ay + k.by)).toBe(true); } }
+      const R = run(roofRoute(o, clear)); if (R) { roofs++; for (const r of R.roofs) expect(Number.isFinite(r.x + r.z + r.t)).toBe(true); expect(R.planks.length).toBe(R.roofs.length - 1); for (const k of R.planks) { expect(Math.hypot(k.ax - k.bx, k.az - k.bz)).toBeLessThan(17); expect(Number.isFinite(k.ay + k.by)).toBe(true); } }
     }
-    expect(n).toBeGreaterThan(20); expect(some / n).toBeGreaterThan(0.35); expect(quarters.size).toBeGreaterThan(2);
-  });
+    expect(n).toBeGreaterThan(20); expect(some / n).toBeGreaterThan(0.35); expect(quarters.size).toBeGreaterThan(2); expect(roofs).toBeGreaterThan(5);
+  }, 20000);
   it('know which quarter they are in', () => { const o = { face: 0, cx: 5, cy: 5, zone: null } as never as Block; for (const w of ['old', 'market', 'works', 'garden', 'mid'] as const) expect(quarterOf({ ...o, ward: w }, 4)).toBe(quarterOf({ ...o, ward: w }, 4)); expect(quarterOf({ ...o, ward: 'old' }, 1)).toBe('old'); });
   it('are cleared of their market by dark', () => { expect(openAt('market', 12)).toBe(true); expect(openAt('market', 20)).toBe(false); expect(openAt('teller', 1)).toBe(true); expect(openAt('teller', 12)).toBe(false); });
   it('keep the feast on its day and into the small hours of the next', () => { const f = { name: '', what: '', kind: 'lanterns' as const, every: 5, on: 2 }; expect(feastIn(f, 2.5)).toBe(0); expect(feastIn(f, 3)).toBe(4); expect(feastIn(f, 0)).toBe(2); expect(feastNow(f, 3.05, 1)).toBe(true); expect(feastNow(f, 3.5, 12)).toBe(false); });

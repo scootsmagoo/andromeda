@@ -1,6 +1,8 @@
 import type { GiantId } from '../../../universe/lair';
 import type { Giant } from './giant';
 import type { Lair } from './place';
+import { Grasper } from './grasper';
+import { Mother } from './mother';
 import { Moth } from './moth';
 import { Singer } from './singer';
 import { Sitter } from './sitter';
@@ -9,4 +11,4 @@ import { Stoker } from './stoker';
 import { Swimmer } from './swimmer';
 import { Tenant } from './tenant';
 import { Walker } from './walker';
-export const GIANT: Record<GiantId, new (P: Lair) => Giant> = { walker: Walker, moth: Moth, swimmer: Swimmer, tenant: Tenant, sitter: Sitter, mother: Walker, grasper: Walker, singer: Singer, stoker: Stoker, sleeper: Sleeper };
+export const GIANT: Record<GiantId, new (P: Lair) => Giant> = { walker: Walker, moth: Moth, swimmer: Swimmer, tenant: Tenant, sitter: Sitter, mother: Mother, grasper: Grasper, singer: Singer, stoker: Stoker, sleeper: Sleeper };

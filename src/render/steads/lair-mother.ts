@@ -1,0 +1,33 @@
+import { TAU, mixRgb, type Rgb } from '../../core/math';
+import { Rng } from '../../core/rng';
+import { K, type Kit } from '../stationkit';
+import type { P3 } from '../life-mesh';
+import type { GiantHide, GiantShape, Part } from './lair-body';
+import { chain } from './lair-hide';
+
+/** All neck at one end and all tail at the other, and very careful feet in between. The little one is the same, rearranged. */
+export const SIZE = 9, LEG = 1, NECK = 9, NN = 6, HEAD = NECK + NN, JAW = HEAD + 1, TAIL = JAW + 1, NT = 4;
+export const HIPS: readonly P3[] = [[0.5, 2.25, 0.8], [-0.5, 2.25, 0.8], [0.52, 2.2, -0.8], [-0.52, 2.2, -0.8]], TOES: readonly P3[] = [[0.62, 0, 0.85], [-0.62, 0, 0.85], [0.64, 0, -0.85], [-0.64, 0, -0.85]], KNEES: readonly P3[] = HIPS.map((h, i): P3 => [h[0] * 1.12, 1.15, h[2] + (i < 2 ? -0.1 : 0.14)]);
+export const neckAt = (t: number): P3 => [0, 2.75 + 2.75 * t, 1.2 + 1.35 * Math.sin(t * 1.5)], tailAt = (t: number): P3 => [0, 2.4 - 0.9 * t, -1.35 - 2.3 * t];
+export function motherShape(hide: GiantHide, young: boolean, size = SIZE): GiantShape {
+  const pale: Rgb = mixRgb(hide.belly, [0.72, 0.64, 0.5], 0.35), frill: Rgb = mixRgb(hide.b, hide.glow, 0.35), H = neckAt(1), hx = H[1], hz = H[2];
+  return {
+    size, cell: young ? 0.1 : 0.068, hide: { ...hide, lies: young ? 0 : 0.3, fur: young ? 0.9 : 0.15, strong: young ? 0.5 : 0.8 }, lod: 340,
+    bones: [{ a: [0, 2.4, 0], b: [0, 2.4, 1] }, ...HIPS.flatMap((h, i) => { const up: P3 = [0, 0, i < 2 ? -1 : 1]; return [{ a: h, b: KNEES[i]!, up }, { a: KNEES[i]!, b: TOES[i]!, up }]; }), ...chain(NN, neckAt), { a: H, b: [0, hx, hz + 0.9] }, { a: [0, hx - 0.08, hz + 0.05], b: [0, hx - 0.14, hz + 0.85] }, ...chain(NT, tailAt)],
+    build(c) {
+      c.egg(0, [0, 2.45, 0], [0.86, 0.8, 1.42], { k: 0.25 }).egg(0, [0, 2.2, 0.05], [0.7, 0.62, 1.05], { k: 0.25, c: pale, skin: 0.5 }).egg(0, [0, 2.65, 0.85], [0.6, 0.55, 0.6], { k: 0.25 }); if (!young) c.egg(0, [0, 1.66, 0.35], [0.3, 0.14, 0.45], { k: 0.12, glow: -1, c: [0.5, 0.28, 0.2] });
+      for (let i = 0; i < NN; i++) c.limb(i < NN - 1 ? [NECK + i, NECK + i + 1] : NECK + i, neckAt(i / NN), neckAt((i + 1) / NN), 0.5 - i * 0.05, 0.45 - i * 0.05, { k: 0.14 }); if (!young) c.egg(NECK + 1, [0, neckAt(0.25)[1] - 0.26, neckAt(0.25)[2] + 0.28], [0.2, 0.3, 0.18], { k: 0.1, glow: -1, c: [0.5, 0.28, 0.2] });
+      for (let i = 0; i < NT; i++) c.limb(i < NT - 1 ? [TAIL + i, TAIL + i + 1] : TAIL + i, tailAt(i / NT), tailAt((i + 1) / NT), 0.46 - i * 0.1, 0.36 - i * 0.1, { k: 0.1 });
+      HIPS.forEach((h, i) => { const b = LEG + i * 2, k = KNEES[i]!, t = TOES[i]!; c.limb(b, h, k, 0.42, 0.27, { k: 0.2 }).limb([b, b + 1], k, [t[0], 0.3, t[2]], 0.27, 0.23, { k: 0.1 }).egg(b + 1, [t[0], 0.13, t[2] + 0.04], [0.31, 0.15, 0.33], { k: 0.1 }); for (let j = 0; j < 3; j++) { const a = (j - 1) * 0.55; c.ball(b + 1, [t[0] + Math.sin(a) * 0.27, 0.09, t[2] + 0.06 + Math.cos(a) * 0.29], [0.1, 0.09, 0.09], { c: pale, grain: 0.3, gloss: 0.3 }, 9); } });
+      const q = young ? 1.35 : 1; c.egg(HEAD, [0, hx + 0.08, hz + 0.1], [0.3 * q, 0.28 * q, 0.34 * q], { k: 0.12 }).egg(HEAD, [0, hx + 0.02, hz + 0.5], [0.22 * q, 0.17 * q, 0.36], { k: 0.12 }).egg(HEAD, [0, hx + 0.1, hz + 0.78], [0.17 * q, 0.12, 0.14], { k: 0.08 }); c.egg(JAW, [0, hx - 0.12, hz + 0.45], [0.19 * q, 0.075, 0.38], { k: 0.04, c: pale, skin: 0.4 });
+      c.both((s) => { c.eye(HEAD, [s * 0.235 * q, hx + 0.16, hz + 0.27], young ? 0.14 : 0.1, [s * 0.9, 0.1, 0.42], [0.36, 0.22, 0.08]); c.egg(HEAD, [s * 0.22 * q, hx + 0.26, hz + 0.24], [0.1, 0.06, 0.14], { k: 0.05 }); if (!young) for (let j = 0; j < 4; j++) c.leaf(HEAD, [s * 0.2, hx + 0.24 - j * 0.07, hz - 0.04], [s * (0.35 + j * 0.25), 0.9 - j * 0.28, -0.75], [s, 0.3, 0.5], 0.85 - j * 0.08, 0.28, { c: frill, lookAt: (t) => ({ c: mixRgb(hide.a, frill, t), glow: t > 0.75 ? 0.25 : 0 }), thin: 0.45, cup: 0.3 }); else c.leaf(HEAD, [s * 0.24, hx + 0.3, hz], [s * 0.6, 0.7, -0.5], [s, 0.3, 0.5], 0.5, 0.3, { c: frill, thin: 0.5, cup: 0.3 }); });
+      if (!young) for (let i = 0; i < (c.far ? 5 : 15); i++) { const t = i / 14, on = t < 0.55, u = on ? 1 - t / 0.55 : (t - 0.55) / 0.45, p: P3 = on ? neckAt(u) : [0, 3.2 - 0.25 * u, 0.8 - 2.1 * u], b = on ? NECK + Math.min(NN - 1, Math.floor(u * NN)) : 0; c.leaf(b, [0, p[1] + (on ? 0.1 : 0), p[2] - (on ? 0.33 - u * 0.1 : 0)], [0, on ? 0.45 : 0.9, on ? -0.9 : -0.45], [1, 0, 0], 0.62, 0.42, { c: frill, lookAt: (v) => ({ c: mixRgb(hide.a, frill, v) }), thin: 0.4 }); }
+    },
+  };
+}
+export const motherParts: Part[] = [
+  { bone: 0, a: [0, 2.45, 0.65], b: [0, 2.45, -0.65], r: 0.84, soft: 0.25 }, { bone: 0, a: [0, 1.68, 0.5], b: [0, 1.68, 0.1], r: 0.3, soft: 2.1, id: 'belly', thin: true }, { bone: NECK, a: neckAt(0), b: neckAt(0.2), r: 0.46, soft: 0.6, id: 'neck' }, { bone: NECK + 1, a: [0, neckAt(0.25)[1] - 0.2, neckAt(0.25)[2] + 0.25], b: [0, neckAt(0.35)[1] - 0.2, neckAt(0.35)[2] + 0.25], r: 0.3, soft: 2.2, id: 'neck', thin: true }, { bone: NECK + 2, a: neckAt(0.35), b: neckAt(0.5), r: 0.37, soft: 0.7, id: 'neck' }, { bone: NECK + 4, a: neckAt(0.67), b: neckAt(0.95), r: 0.26, soft: 0.7, id: 'neck' }, { bone: HEAD, a: neckAt(1), b: [0, neckAt(1)[1], neckAt(1)[2] + 0.65], r: 0.27, soft: 1.3, id: 'head' },
+  ...Array.from({ length: NT }, (_, i): Part => ({ bone: TAIL + i, a: tailAt(i / NT), b: tailAt((i + 1) / NT), r: 0.4 - i * 0.09, soft: 0.4, id: 'tail' })), ...HIPS.flatMap((h, i): Part[] => [{ bone: LEG + i * 2, a: h, b: KNEES[i]!, r: 0.36, soft: 0.5, id: `leg${i}` }, { bone: LEG + 1 + i * 2, a: KNEES[i]!, b: [TOES[i]![0], 0.2, TOES[i]![2]], r: 0.27, soft: 0.3, id: `leg${i}` }]),
+];
+/** A nest of whole trees, metres. */
+export function drawNest(k: Kit, seed: number, high: (x: number, z: number) => number, R: number, dry: Rgb): void { const r = new Rng(seed ^ 0x3e57); for (let i = 0; i < 64; i++) { const a = (i / 64) * TAU * 3, lay = Math.floor(i / 22), q = R - lay * 0.5 + r.range(-0.6, 0.6), y = 0.3 + lay * 0.75, l = r.range(3, 5.5), x = Math.sin(a) * q, z = Math.cos(a) * q, t = a + Math.PI / 2 + r.range(-0.35, 0.35), s = r.range(0.7, 1.2), up = r.range(-0.5, 0.7), g = high(x, z); k.mat([dry[0] * s, dry[1] * s, dry[2] * s], K.leaf).rod([x - Math.sin(t) * l, g + y - up, z - Math.cos(t) * l], [x + Math.sin(t) * l, g + y + up, z + Math.cos(t) * l], r.range(0.16, 0.34), 6, 0.08); } for (let i = 0; i < 40; i++) { const a = r.range(0, TAU), q = R * Math.sqrt(r.next()) * 0.85, x = Math.sin(a) * q, z = Math.cos(a) * q, s = r.range(0.8, 1.4); k.mat([dry[0] * s * 1.5, dry[1] * s * 1.6, dry[2] * s], K.leaf).rod([x, high(x, z) + 0.12, z], [x + r.range(-2, 2), high(x, z) + 0.45, z + r.range(-2, 2)], 0.1, 4, 0.02); } }

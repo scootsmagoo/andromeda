@@ -32,6 +32,7 @@ class Swarm implements Wonder {
   private light = V(); private peepT = 0; private hid = 0; private heat = 0; private road = 0; private racing = false; private raceT = 0;
   // Fighting.
   shield = 1; private cool = 0; private spear: { t: number; to: V3; foe: { pos: V3; hull: number; id: string } | null; from: V3 } | null = null; private wave = 0; private waveT = 0; private falls = 0; private bite = 0; private gape = 0; private told = new Set<string>(); private through = false;
+  /** Seconds after the end in which nobody rings up. */ private hushed = 0;
   private greeted = false; private pick = 0; private marks: { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[] = []; private marked = { key: 'swarm-1', pos: V(), label: '', sub: '', css: GOLD, edge: true };
   constructor(readonly c: WildCtx) {
     this.m = new Murmur(c.world, c.at, c.spot.seed, () => c.group); this.voice = new Voice(c.audio); this.sparks = new Sparks(c.world, c.world.tier === 'least' ? 360 : 640); this.ribbon = new Ribbons(c.world, 1, 150); this.raid = new Raid(c, this.m, this.sparks, this.voice);
@@ -237,14 +238,14 @@ class Swarm implements Wonder {
     const c = this.c, m = this.m; this.step = 2; this.t = 0; this.voice.burst(0.8); this.voice.whole(1); this.pop(c.here, 90, 1.4); c.shake(0.4); const at = m.at.clone(), f = Z.clone().applyQuaternion(m.quat), s = V(1, 0, 0).applyQuaternion(m.quat); this.aim0.copy(at).addScaledVector(f, 7600).addScaledVector(s, 3500).addScaledVector(UP, 3000); this.ease = 18; this.rate = 420;
     this.shoot(18.5, (t, pos, look) => { const k = smoothstep(0, 16, t); pos.copy(at).addScaledVector(f, lerp(7000, 11800, k)).addScaledVector(s, lerp(-2600, 1500, k)).addScaledVector(UP, lerp(3300, 4600, k)); look.copy(at).addScaledVector(UP, lerp(3600, 3300, k)).addScaledVector(s, -300); return 54; }, () => { if (this.step === 2 && this.stage === 'door') { c.finish(); this.done(); } });
   }
-  private done() { const c = this.c; if (this.stage !== 'door') return; this.film = null; this.ease = 0; c.done('door'); this.m.flock.u.uPale.value = 0; this.voice.burst(); this.m.rest(2.4); this.m.flock.u.uGlee.value = 1.6; c.pay(2500, 'For bringing somebody home'); this.stage = 'after'; this.step = 0; this.t = 0; this.greeted = false; this.pick = 0; }
+  private done() { const c = this.c; if (this.stage !== 'door') return; this.film = null; this.ease = 0; c.done('door'); this.m.flock.u.uPale.value = 0; this.voice.burst(); this.m.rest(2.4); this.m.flock.u.uGlee.value = 1.6; c.pay(2500, 'For bringing somebody home'); this.m.study(ASKED.map((q) => q.id)); this.stage = 'after'; this.hushed = 75; this.step = 0; this.t = 0; this.greeted = false; this.pick = 0; }
 
   // ------------------------------------------------------------ friends
 
   private after(dt: number) {
-    const c = this.c, m = this.m; if (!this.greeted) { if (this.t > 6 && c.here.distanceTo(c.at) < 70e3) { m.study(['ship']); if (this.ask(0)) { this.greeted = true; c.say('It knows you', 'That is your ship. Press L to ask for something else.'); this.voice.tune(0, 5, 0.9, 0.36); } } return; }
+    const c = this.c, m = this.m; this.hushed = Math.max(0, this.hushed - dt); if (!this.greeted) { if (this.t > 6 && c.here.distanceTo(c.at) < 70e3) { m.study(['ship']); if (this.ask(0)) { this.greeted = true; c.say('It knows you', 'That is your ship. Press L to ask for something else.'); this.voice.tune(0, 5, 0.9, 0.36); } } return; }
     const s = m.shape; if (s === 'ship') { if (this.t > 0) { this.spin += dt * 0.22; q0.setFromAxisAngle(UP, this.spin); m.quat.slerp(q0, damp(2, dt)); } } else if (s === 'horse' || (this.racing && this.pick === 1)) { if (this.racing) this.tag(dt, 5); } else if (s === 'map') this.map(dt); else if (s === 'city') this.city(dt); else if (s === 'bird') this.bird(dt); else if (s === 'dragon') this.show(dt); else if (s === 'hand') { this.hand(dt); if (this.step === 2 && this.t > 7.4) { this.step = 1; this.t = 9; } } else if (s === 'face') { m.mood.eyes = 1; m.mood.smile = 0.8; m.inside(c.here, a); m.mood.gx = clamp(a.x / 8, -1, 1); m.mood.gy = clamp((a.y - 5) / 8, -1, 1); this.turnTo(c.here, damp(0.25, dt)); } else if (s === 'door') { m.mood.open = Math.min(1, m.mood.open + dt / 3); m.mood.arms = m.mood.open; }
-    if (c.within && !this.film) { const n = ASKED[(this.pick + 1) % ASKED.length]!; this.act0 = { label: `Ask for ${n.name}`, do: () => { this.ask((this.pick + 1) % ASKED.length); } }; }
+    if (c.far < 60e3 && !this.film) { const n = ASKED[(this.pick + 1) % ASKED.length]!; this.act0 = { label: `Ask for ${n.name}`, do: () => { this.ask((this.pick + 1) % ASKED.length); } }; }
   }
   private ask(i: number): boolean {
     const id = ASKED[i]!.id, m = this.m; if (!m.knows(id)) { m.study([id]); if (this.greeted) this.c.say('It is thinking', 'Ask again in a moment.'); return false; } this.pick = i; this.t = 0; this.step = 0; this.got = 0; this.racing = false; this.clock = 0; m.flock.u.uLamp.value = 1; this.told.delete('fly');
@@ -267,7 +268,7 @@ class Swarm implements Wonder {
     a.copy(this.aim0).sub(f.pos); const l = a.length(); f.vel.lerp(a.multiplyScalar(Math.min(0.9, this.rate / Math.max(l, 1))), damp(1.8, dt)); f.pos.addScaledVector(f.vel, dt); return true;
   }
   gap(p: V3) { return this.raid.list.length || this.raid.boss ? this.raid.gap(p, this.through || this.step >= 3) : 1e9; }
-  limit(p: V3) { const m = this.m, out = Math.max(0, p.distanceTo(this.c.at) - 30e3) * 0.35, d = p.distanceTo(m.shape ? this.fighting ? (this.raid.nearest?.pos ?? (this.raid.boss ? this.raid.pos : m.mid)) : m.at : m.mid); let l = 950 + Math.max(0, d - 9000) * 0.12; if (this.stage === 'raid') l = 700 + Math.max(0, d - 4000) * 0.12; else if (this.stage === 'dragon') l = 760; else if (m.shape === 'city' || m.shape === 'door') l = 620 + Math.max(0, d - 8000) * 0.15; return Math.max(Math.min(l, 3200), out); }
+  limit(p: V3) { const m = this.m, out = Math.max(0, p.distanceTo(this.c.at) - 45e3) * 0.2, d = p.distanceTo(m.shape ? this.fighting ? (this.raid.nearest?.pos ?? (this.raid.boss ? this.raid.pos : m.mid)) : m.at : m.mid); let l = 950 + Math.max(0, d - 9000) * 0.12; if (this.stage === 'raid') l = 700 + Math.max(0, d - 4000) * 0.12; else if (this.stage === 'dragon') l = 760; else if (m.shape === 'city' || m.shape === 'door') l = 620 + Math.max(0, d - 8000) * 0.15; return Math.max(Math.min(l, 3200), out); }
   /** Whatever is fired at the ship stops in the flock, while there is enough of it. */
   wall(from: V3, dir: V3, range: number) { if (!this.fighting || this.spear || this.shield <= 0.02 || !this.m.shape) return Infinity; a.copy(this.c.here).sub(from); const l2 = a.lengthSq(); if (l2 < WARD * WARD * 1.05) return Infinity; const t = a.dot(dir); if (t < 0 || t - WARD > range) return Infinity; const h = l2 - t * t; if (h > WARD * WARD) return Infinity; return Math.max(0, t - Math.sqrt(WARD * WARD - h)); }
   chipped(at: V3, _d: V3, shot: Shot) { if (shot.by === 'player') return; this.shield = Math.max(0, this.shield - Math.min(0.16, shot.damage * 0.006)); this.voice.eat(); for (let i = 0; i < 9; i++) this.sparks.fly(Spark.Glow, at, b.randomDirection().multiplyScalar(90 + 120 * Math.random()).add(this.c.flight.vel), 0.6, 5, 2, 1.8, 1.1, 0.35); if (this.shield <= 0 && this.once('bare')) this.c.say('The flock is worn out', 'It will be back in a moment. Keep out of the way.'); if (this.shield > 0.5) this.told.delete('bare'); }
@@ -305,7 +306,7 @@ class Swarm implements Wonder {
   /** Nothing on the glass while it is showing one something. */
   get bare() { return !!this.film; }
   get calm() { return this.stage !== 'after'; }
-  get engaged() { return this.c.within && (this.stage === 'after' ? !!this.m.shape && this.m.shape !== 'ship' : this.stage !== 'meet'); }
+  get engaged() { return !!this.film || this.c.far < 90e3 && (this.stage === 'after' ? this.hushed > 0 || (!!this.m.shape && this.m.shape !== 'ship') : this.stage !== 'meet'); }
   held() { return this.film ? 'Not just now. Press Space to skip' : null; }
   get sub() { return this.fighting && this.m.shape === 'dragon' ? 'You are the dragon' : this.rush > 0.6 ? 'Flying with the flock' : undefined; }
   dispose() { this.due.length = 0; this.film = null; this.raid.dispose(); this.m.dispose(); this.sparks.dispose(); this.ribbon.dispose(); this.voice.dispose(); }

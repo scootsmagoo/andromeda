@@ -1,7 +1,6 @@
-import { flavourLook, flavourOf, isPrime, partOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
+import { flavourLook, flavourOf, isPrime, lidOn, partOf, plotOn, shapeAt, wardAt, wardLook } from './capital';
 import { fabric, giant } from './capital/skyline/forms';
 import { GIANT, heaped, shaped, type Shape } from './capital/skyline/shape';
-import { isPrime, plotOn, wardAt, wardLook } from './capital';
 import { clamp, lerp, saturate, smoothstep, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import type { HullStyle } from './civ';
@@ -246,8 +245,8 @@ export class CityLayout {
     if (this.world) {
       const m = this.metro(dir), { giants, halo } = this.hub(face, cx, cy, m), q = shapeAt(this, face, cx, cy), hub = q ? shaped(q, giants, cx, cy) : giants, park = q ? q.park : P.park;
       const density = saturate(0.1 + 0.42 * m + 0.6 * halo * halo);
-      const kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < park ? 'park' : open < park + 9 ? 'plaza' : 'built';
-      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? 560 + (q ? GIANT.prime : GIANT.world) * Math.pow(hub, 1.2) * (0.5 + 0.5 * r) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24), q) + (q ? heaped(q, r, cx, cy) : 0);
+      let kind: BlockKind = this.worldPort(face, cx, cy) ? 'port' : this.worldPort(face, cx - 1, cy) ? 'quarter' : this.mark(face, cx, cy) ? 'landmark' : this.mark(face, cx, cy - 1) ? 'plaza' : hub > 0.3 && byte(h, 16) < 0.4 + hub * 0.6 ? 'mega' : open < park ? 'park' : open < park + 9 ? 'plaza' : 'built'; if ((kind === 'mega' || kind === 'plaza' || kind === 'park') && plotOn(this, face, cx, cy)) kind = 'built';
+      const H = kind === 'landmark' ? 800 + 1300 * m * byte(cellHash(face + 8, cx >> 5, cy >> 5, this.N), 20) : kind === 'mega' ? Math.min(560 + (q ? GIANT.prime : GIANT.world) * Math.pow(hub, 1.2) * (0.5 + 0.5 * r), lidOn(this, face, cx, cy) * (0.72 + 0.28 * r)) : this.tall(density, r, w, h, null, 0.8 + 0.45 * byte(cellHash(face + 120, cx >> 5, cy >> 5, this.N), 24), q) + (q ? heaped(q, r, cx, cy) : 0);
       return { kind, density, hub, r, w, H, site: null };
     }
     const site = this.terrain.cityAt(dir[0], dir[1], dir[2]);

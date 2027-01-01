@@ -160,6 +160,8 @@ export class Legion {
     }
   }
 
+  /** What lights them, for ranks that stand out of doors and see the sun go down. */
+  key(r: number, g: number, b: number) { this.u.uKey.value.setRGB(r, g, b); }
   /** Somebody in armour who is not in the ranks: called for every step they take. Zone axes, `ry` as for the rest. */
   errand(who: number, x: number, y: number, z: number, ry: number, speed: number, dt: number) {
     let e = this.errands.get(who);

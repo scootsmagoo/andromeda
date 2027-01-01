@@ -1,11 +1,21 @@
 import type { WardDef } from '../kit';
+import { court, gallery, mile, ministry, nought, throne } from '../palace/forms';
 
 const ward: WardDef = {
   id: 'palace', name: 'The Straight Mile', about: 'The Paramount’s palace, the ministries, and the widest street there is.', grip: 100,
-  look: { temper: 'grand', lively: 0.45 },
+  look: { temper: 'grand', lively: 0.45, lid: 520, neon: [[1, 0.72, 0.4], [1, 0.3, 0.2], [0.95, 0.86, 0.7]] },
   plots: [
-    { id: 'throne', name: 'The Plumb Line', what: 'The Paramount’s palace: the tallest and straightest thing ever built.', todo: 'Take the tour. Ask for an audience. Find another way up.', gain: 'The end of it, one way or the other', risk: 3, at: 'mark', radius: 95, reach: 6000 },
-    { id: 'ministry', name: 'The Ministry of Angles', what: 'Where permits come from, and go to.', todo: 'Get something stamped.', gain: 'Papers that open doors', risk: 1, at: [5, 5] },
+    { id: 'throne', name: 'The Plumb Line', what: 'The Paramount’s palace: two kilometres of stone with a weight hanging in the middle of it.', todo: 'Take the tour. Ask for an audience. Find another way up.', gain: 'The end of it, one way or the other', risk: 3, at: 'mark', radius: 95, reach: 6000, form: throne },
+    { id: 'court', name: 'The Court of Attention', what: 'The square under the Paramount’s balcony, where the guard changes every other hour.', todo: 'Watch the guard change, or fall in with it. Hear him speak.', gain: 'A uniform, and a place near the front', risk: 1, at: [4, 3], force: true, reach: 900, form: court },
+    { id: 'mile', name: 'The Long Water', what: 'The pools of the Straight Mile, and a line of light that runs the whole length of it.', todo: 'Walk it. Keep off the line.', gain: 'The best view of the palace there is', risk: 0, at: [4, 4], force: true, form: mile },
+    { id: 'ministry', name: 'The Ministry of Angles', what: 'Where permits come from, and go to.', todo: 'Get something stamped.', gain: 'Papers that open doors', risk: 1, at: [4, 5], force: true, form: ministry },
+    { id: 'gallery', name: 'The Long Gallery', what: 'Both sides of the Mile, given over to people who stood up straight.', todo: 'Read what they did.', gain: 'A word with somebody whose uncle is up there', risk: 0, at: [4, 6], force: true, form: gallery },
+    { id: 'nought', name: 'Nought', what: 'The stone the whole planet is measured from.', todo: 'Start here, and walk towards him.', gain: 'Somebody to show you the way', risk: 0, at: [4, 7], force: true, form: nought },
+  ],
+  deeds: [
+    { key: 'palace.wedge', side: 'rising', name: 'Let the tower lean', todo: 'Get under the Plumb Line, by the kitchens, and find what has been holding it straight.', plot: 'throne', sway: -22 },
+    { key: 'palace.understudy', side: 'rising', name: 'Give the stand-in a line of his own', todo: 'Somebody who is not the Paramount waits below the palace to go out on the balcony. Talk to him.', plot: 'throne', sway: -16 },
+    { key: 'palace.guard', side: 'regime', name: 'Fall in with the guard', todo: 'Ask the sergeant in the Court of Attention for a place in the changing of the guard, and keep in step.', plot: 'court', sway: 8 },
   ],
   deeds: [
     { key: 'palace.silk', side: 'rising', name: 'Cut one of his banners down', todo: 'Find the rope at the foot of a long banner, on any street of the ward, and cut it.', plot: 'ministry', sway: -7 },

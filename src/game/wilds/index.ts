@@ -34,7 +34,7 @@ export class Wilds {
   readonly rack: Rack;
   /** Where the nearest of each is, for the lists and for whoever passes it on. */ readonly book: Almanac;
   constructor(private world: World, readonly base: WildBase, private on: WildHooks) {
-    this.rack = new Rack(base, this); this.book = new Almanac({ star: () => world.sys.star, home: () => on.home(), save: () => on.save(), spots: () => this.spots.map((s) => s.spot), there: (id) => MADE(id) && this.open(id) });
+    this.rack = new Rack(base, this); this.book = new Almanac({ star: () => world.sys.star, home: () => on.home(), save: () => on.save(), spots: () => this.spots.filter((s) => !isMoon(s.mark.key)).map((s) => s.spot), there: (id) => MADE(id) && this.open(id) });
   }
 
   /** Call after a system has loaded. */

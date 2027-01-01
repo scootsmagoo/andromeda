@@ -10,7 +10,7 @@ const a = V(), b = V(), d = V(), e = V(), X = V(1, 0, 0), UP = V(0, 1, 0), q0 = 
 /** The film of it going: when it starts to fall in, when it is gone, when it is back, and when they have the ship again. */
 const FALL = 1.1, GONE = 2.5, BANG = 3.8, GO = 6.6;
 /** Afterwards: when the white is all there is, and when it is over. */
-const WHITE = 1.1, END = 12.5;
+const WHITE = 1.1, END = 15.5;
 interface Mate { /** Ahead, to the side and up, from the middle of the way where the ship is: now, and where it means to be. */ o: V3; to: V3; seed: number }
 
 /** Out, with everybody, and the star coming after. X is the way out; what the way does to the side is along Z, and up is up. */
@@ -42,7 +42,7 @@ export class Escape {
 
   update(dt: number) {
     const n = this.n, c = n.c, B = n.burst; this.t += dt; if (this.film === 'fall') this.falling(dt); else if (this.film === 'pass') this.passing(dt); else this.running(dt);
-    this.company(dt); this.white = Math.max(0, this.white - dt * (this.film === 'pass' ? 0.42 : 1.5)); B.w.uWhite.value = this.white; if (c.flying) c.input.eat('KeyX');
+    this.company(dt); this.white = Math.max(0, this.white - dt * (this.film === 'pass' ? 0.75 : 1.5)); B.w.uWhite.value = this.white; if (c.flying) c.input.eat('KeyX');
   }
   private falling(dt: number) {
     const n = this.n, c = n.c, t = this.t, t0 = t - dt, at = (x: number) => t >= x && t0 < x, u = n.star.u, B = n.burst, skip = t > 0.5 && t < BANG && this.again && c.input.held('Space'); if (skip) this.t = BANG - 0.01;
@@ -75,7 +75,7 @@ export class Escape {
     const n = this.n, G = n.glints, t = this.clock; n.rocks.u.uBlow.value = 1.15 + 0.3 * Math.sin(t * 3); void dt; this.lumps.forEach((l, i) => {
       const k = this.slots[i]!; if (k < 0) return; const far = l.z - s, seen = far > -14e3 && far < (l.kind === 'dust' ? 90e3 : 24e3); a.set(l.z, l.y, l.x); const lot = l.kind === 'hoop' ? n.hoop : l.kind === 'rock' ? n.rubble : n.rocks; if (!seen) { lot.hide(k); return; }
       q0.setFromEuler(E.set(t * l.spin + i, t * l.spin * 0.7 + i * 2, i)); if (l.kind === 'hoop') { n.hoop.put(k, a, q0, l.r / 620); n.hoop.look(k, 0, (i * 7) % 3 ? 0.2 : 1, l.seed, 0.85); } else if (l.kind === 'rock') n.rubble.put(k, a, q0, l.r); else n.rocks.put(k, a, q0, l.r);
-      if (l.kind === 'dust') { /* The light takes the dust off them in streamers. */ for (let j = 0; j < 16; j++) { const w = j * 2.4, c = Math.cos(w), z = Math.sin(w), h = 0.9 + ((j * 5) % 7) * 0.025; b.set(l.z + l.r * 0.3, l.y + c * l.r * h, l.x + z * l.r * h); d.copy(b); d.x += l.r * (1.1 + ((j * 3) % 5) * 0.5); d.y += c * l.r * 0.25; d.z += z * l.r * 0.25; G.line(d, b, l.r * 0.05, WARM, 0.35 + 0.15 * Math.sin(t * 5 + j), 1); } }
+      if (l.kind === 'dust') { /* The light takes the dust off them in streamers. */ for (let j = 0; j < 16; j++) { const w = j * 2.4, c = Math.cos(w), z = Math.sin(w), h = 0.9 + ((j * 5) % 7) * 0.025; b.set(l.z + l.r * 0.3, l.y + c * l.r * h, l.x + z * l.r * h); d.copy(b); d.x += l.r * (1.3 + ((j * 3) % 5) * 0.6); d.y += c * l.r * 0.55; d.z += z * l.r * 0.55; G.line(d, b, l.r * 0.07, WARM, 0.9 + 0.15 * Math.sin(t * 5 + j), 1); } }
       else if (far > 0 && far < 9000) { b.copy(a); b.x += 900; G.line(b, a, l.r * 0.5, WARM, 0.5, 1); G.glare(a, l.r * 1.5, WARM, 0.5); }
     });
   }
@@ -84,7 +84,7 @@ export class Escape {
     const n = this.n, s = this.film === 'fall' ? RUN.from + (n.me.x - RUN.from) : n.me.x, go = this.film === 'fall' ? 0 : damp(0.55, dt), slot = (i: number, out: V3) => { const m = this.mates[i]!; m.o.lerp(m.to, go); const x = s + m.o.x + (this.film === 'fall' ? 0 : 160 * Math.sin(this.clock * 0.5 + m.seed)); this.way(x, out); out.y += m.o.y + 26 * Math.sin(this.clock * 0.9 + m.seed * 2); out.z += m.o.z + 34 * Math.sin(this.clock * 0.7 + m.seed * 3); return out; }, fast = this.film !== 'fall' || this.t > BANG;
     if (this.film === 'pass' && this.t > WHITE) return; n.isles.forEach((t, i) => { slot(i, t.p); t.burn += ((fast ? 1.6 : 0.3) - t.burn) * damp(2, dt); this.dirAt(t.p.x, d).addScaledVector(UP, 0.06 * Math.sin(this.clock + i)); q0.setFromUnitVectors(a.copy(UP).applyQuaternion(t.q), d.normalize()).multiply(t.q); t.q.slerp(q0, damp(1.5, dt)); });
     const G = n.glints, hull = (i: number, set: (p: V3, q: THREE.Quaternion) => void) => { slot(i, a); this.dirAt(a.x, d); lookQuat(d, UP, q1); set(a, q1); }; for (let i = 0; i < 2; i++) hull(5 + i, (p, q) => { n.ferries.put(i, p, q, i ? 0.8 : 1); n.ferries.look(i, 1, 1, 0.2, 0); G.glare(b.copy(p).addScaledVector(X, i ? -235 : -294), 150, [0.5, 0.75, 1], 2); }); hull(7, (p, q) => { n.bus.put(0, p, q, 1.6); n.bus.look(0, 1, 1, 0.3, 0); for (const k of [-1, 1]) G.glare(b.copy(p).add(d.set(-52, -6, k * 17)), 44, [0.5, 0.75, 1], 2.2); });
-    slot(8, a); n.placeLamp(a, 1); n.lampQ.setFromUnitVectors(UP, X); n.house.put(0, n.lampP, n.lampQ); G.line(b.copy(a).addScaledVector(X, 130), d.copy(a).addScaledVector(X, 560).addScaledVector(UP, -220), 2, GOLD, 1); G.glare(b.copy(a).addScaledVector(X, 82), 110, GOLD, 2.2);
+    slot(8, a); n.placeLamp(a, 1); n.lampQ.setFromUnitVectors(UP, X); n.house.put(0, n.lampP, n.lampQ); if (this.film !== 'fall') { slot(5, d); G.line(b.copy(a).addScaledVector(X, 130), d.addScaledVector(X, -285), 2, GOLD, 1); } G.glare(b.copy(a).addScaledVector(X, 82), 110, GOLD, 2.2);
     for (let i = 0; i < BOATS_N; i++) { slot(9 + i, a); this.dirAt(a.x, d); n.placeBoat(i, a, e.copy(d).clone(), UP, fast ? 1.5 : 0.3); if (fast) { b.copy(a).addScaledVector(d, -260); G.line(b, a, 7, [0.5, 0.8, 1], 1.2, 1); } }
   }
   private dirAt(x: number, out: V3) { this.way(x + 900, out); const w = this.way(x, wv); return out.sub(w).normalize(); }
@@ -94,7 +94,7 @@ export class Escape {
     const n = this.n, c = n.c, B = n.burst, t = this.t, t0 = t - dt, at = (x: number) => t >= x && t0 < x; if (t < WHITE) { this.white = Math.max(this.white, smoothstep(0, WHITE * 0.85, t)); B.w.uGap.value = Math.max(0.25, B.w.uGap.value - dt * 9); B.w.uA.value = Math.max(0.4, B.w.uA.value - dt * 3); this.flow += dt * 22; B.w.uFlow.value = this.flow; this.loud = 1; c.shake(dt * 2); return; }
     if (t0 < WHITE) { this.white = 1.2; n.rubbleOff(); n.stage = 'run'; B.cloud.mesh.visible = true; n.after.lay(); const p = a.set(50e3, 7.5e3, 9e3); c.put(n.world(p), c.at.clone(), 90); c.flight.throttle = 0.15; this.loud = 0; this.sparks = 0.3; this.heat = 0; this.blow = 160; this.sun = 1; c.combat.shield = c.deals.stats.shield; c.deals.fitout.hull = Math.max(c.deals.fitout.hull, 0.5); }
     B.wall.mesh.visible = this.white > 0.02; B.w.uPower.value = 0; B.w.uRim.value = 0.01; B.n.uPower.value = smoothstep(WHITE, 4, t); B.n.uGrown.value = lerp(0.42, 1, 1 - Math.exp(-(t - WHITE) * 0.3)); if (at(1.7)) n.noise.dawn(); if (at(4.2)) n.shout(...AFTER.quiet); if (at(7.2)) n.shout(...AFTER.look);
-    if (at(5.6) && !c.has('over')) c.finish(); if (t > END || (t > 3 && c.input.held('Space'))) this.end();
+    if (at(10.6) && !c.has('over')) c.finish(); if (t > END || (t > 3 && c.input.held('Space'))) this.end();
   }
   private end() {
     const n = this.n, c = n.c, B = n.burst, time = this.sGone, best = c.best('run'), first = best === null; if (!c.has('over')) c.finish(); this.film = ''; this.filming = false; B.wall.mesh.visible = false; B.n.uGrown.value = B.n.uPower.value = 1; n.stage = 'after'; n.after.settle(); if (first || time < best) c.setBest('run', time);
@@ -107,7 +107,7 @@ export class Escape {
     const r = Math.max(this.n.far, 1e4), k = 1 / (0.05 + Math.min(1e4 / r, 0.95) ** 1.25), t = this.t; if (this.film === 'fall') { if (t < GONE) { const f = clamp((t - FALL) / (GONE - FALL), 0, 1); o.setRGB(11, 5.5 + 3 * f, 2.6 + 5 * f).multiplyScalar(1.3 * (1 - f ** 4)); } else if (t < BANG) o.setRGB(0.25, 0.3, 0.45); else o.setRGB(13, 9.5, 6.5).multiplyScalar(k * 0.75 * Math.min(1, (t - BANG) * 6)); return; }
     if (this.film === 'pass' && t > WHITE) { o.setRGB(2.4, 3.3, 5.2).multiplyScalar(1.6); return; } o.setRGB(12.5, 6.6, 3).multiplyScalar(k * (0.62 + 0.5 * clamp(1 - this.lead / 7000, 0, 1) + 0.08 * Math.sin(this.clock * 11)));
   }
-  limit() { return 1000 * (1 + 0.42 * smoothstep(0, 0.8, this.surge)) * (this.slow > 0 ? 0.5 : 1); }
+  limit() { return 745 * (1 + 0.42 * smoothstep(0, 0.8, this.surge)) * (this.slow > 0 ? 0.5 : 1); }
   gap_(l: V3) { let g = Infinity; for (const o of this.lumps) { if (Math.abs(o.z - l.x) > 12e3) continue; const r = Math.hypot(l.x - o.z, l.y - o.y, l.z - o.x) - o.r * (o.kind === 'hoop' ? 0.62 : o.kind === 'dust' ? 1.02 : 0.95); if (r < g) g = r; } return g; }
   gap(l: V3) { return this.film ? Infinity : this.gap_(l); }
   steer(dt: number, _i: FlightInput, f: Flight) {

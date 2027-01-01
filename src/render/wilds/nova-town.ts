@@ -161,8 +161,13 @@ void main() {
   vec3 base = mix(vec3(0.17, 0.14, 0.13), vec3(0.3, 0.24, 0.2), m) * (0.6 + 0.8 * f); base = mix(base, mix(vec3(0.3, 0.13, 0.07), vec3(0.55, 0.38, 0.26), smoothstep(0.3, 0.7, g * 0.6 + m * 0.5)), dust);
   vec3 sunD = uSunD; float sun = clamp(dot(n, sunD), 0.0, 1.0), v = clamp(-dot(normalize(vP), normalize(vV)), 0.0, 1.0);
   vec3 col = base * (uLit * day * (0.05 + near) + uSunE * sun * 0.25) * 0.3183 + base * vec3(0.012, 0.012, 0.016);
-  // A ball of dust with a great light behind it: the edge of it burns.
-  float back = clamp(1.0 - v, 0.0, 1.0); col += uBlow * vec3(1.0, 0.62, 0.36) * dust * (pow(back, 3.0) * 2.4 * smoothstep(-0.75, 0.3, d) + smoothstep(-0.2, 0.9, d) * (0.5 + 2.2 * g * g)) * (0.6 + 0.8 * f);
+  // A ball of dust with a great light coming up: dark belts and pale ones, and then it catches, along the cracks first and round the edge.
+  if (dust > 0.5) {
+    vec3 w = vec3(texture(uVol, p * 0.33).b, texture(uVol, p * 0.31 + 0.4).a, 0.0) - 0.5; float y = vL.y + w.x * 0.34, belt = texture(uVol, vec3(vS.x + w.y * 0.1, y * 1.15, vS.z)).b * 0.55 + texture(uVol, vec3(p.x * 0.3 + w.y * 0.5, y * 2.6, p.z * 0.3)).g * 0.5, k = smoothstep(0.34, 0.68, belt), fine = texture(uVol, vec3(p.x * 1.3, y * 7.0, p.z * 1.3) + w * 1.4).r;
+    float a = 1.0 - abs(texture(uVol, p * 0.62 + w * 0.7).a * 2.0 - 1.0), b = 1.0 - abs(texture(uVol, p * 1.9 + w).b * 2.0 - 1.0), back = clamp(1.0 - v, 0.0, 1.0), face = smoothstep(-0.25, 0.9, d);
+    col = mix(vec3(0.05, 0.016, 0.022), vec3(0.62, 0.24, 0.085), k) * (0.55 + 0.9 * fine) * (0.1 + 1.5 * face * uBlow) * (0.35 + 0.65 * v);
+    col += uBlow * vec3(1.0, 0.36, 0.08) * (pow(a, 9.0) * 3.4 + pow(b, 12.0) * 1.5 * a) * face * (0.3 + 0.7 * v); col += uBlow * mix(vec3(1.0, 0.3, 0.1), vec3(1.0, 0.72, 0.45), back) * pow(back, 2.6) * 3.2 * smoothstep(-0.8, 0.35, d);
+  }
   gl_FragColor = vec4(min(max(col, vec3(0.0)), vec3(30.0)), 1.0);
 }`;
 /** Round things that nobody built. They are lit by the star, whatever it is up to. */

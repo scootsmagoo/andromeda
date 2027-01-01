@@ -112,7 +112,7 @@ export class Nova implements Wonder {
   }
   /** Calls for help, and what comes of them. */
   private calls(dt: number) {
-    const c = this.c; if (c.flying && this.far < 100e3) { if (this.stage === 'calls') { if (!this.said.has('hello')) { this.said.add('hello'); this.wait(1.5, () => this.shout(DOT, HELLO[0]!)); this.wait(9, () => this.shout(DOT, HELLO[1]!)); }
+    const c = this.c; if (c.flying && this.far < 100e3) { if (this.stage === 'calls') { if (!this.said.has('hello')) { this.said.add('hello'); this.wait(1.5, () => this.shout(DOT, HELLO[0]!)); this.wait(9, () => { if (!this.count) this.shout(DOT, HELLO[1]!); }); }
       this.openT += dt; for (const j of JOBS) if (this.open(j) && !this.said.has(`call-${j}`)) { const t = this.tasks[j], other = JOBS.some((o) => o !== j && this.open(o)); if (this.busy && this.busy !== t) continue; if (t.at.distanceTo(this.me) < (other ? 16e3 : 70e3) && this.openT > 6) { this.said.add(`call-${j}`); this.shout(CALLS[j][0], CALLS[j][1]); } } } }
     for (const j of JOBS) this.tasks[j].update(this.open(j) ? dt : 0, this.open(j)); this.traffic(); this.scald(dt);
     if (this.stage === 'brink') { const m = this.escape.start; this.glints.ring(m, a.set(1, 0, 0), 420, 7, GOLD, 1.5 + 0.8 * Math.sin(this.clock * 4), 40, this.clock * 0.3, 5); if (c.flying && this.me.distanceTo(m) < 1500) { this.stage = 'run'; this.escape.begin(false); } }
@@ -134,7 +134,7 @@ export class Nova implements Wonder {
     if (this.stage === 'calls' || this.stage === 'brink') { this.ferries.put(0, this.ferry, this.ferryQ); b.copy(this.ferry).add(a.set(1300, 900, -1500)); this.ferries.put(1, b, this.ferryQ, 0.8); }
   }
   /** Lamps along the hoop, and under everything that floats: how far off things are, at a glance. */
-  private lights() { const g = this.glints, t = this.clock; for (let i = 0; i < 24; i++) { const w = (i / 24) * TAU, on = (t * 0.7 + i / 6) % 1; at(w, HOOP + 40, 170, a); g.glare(a, 60, WARM, 0.35 + 1.3 * Math.max(0, 1 - on * 5)); } if (this.lampLit > 0) { a.set(0, 82, 0).applyQuaternion(this.lampQ).add(this.lampP); g.glare(a, 90, GOLD, 1.8 * this.lampLit); const w = t * 0.6; d.set(Math.cos(w), 0.05, Math.sin(w)).applyQuaternion(this.lampQ); b.copy(a).addScaledVector(d, 2400); g.line(b, a, 24, GOLD, 0.35 * this.lampLit, 1); b.copy(a).addScaledVector(d, -2400); g.line(b, a, 24, GOLD, 0.35 * this.lampLit, 1); }
+  private lights() { const g = this.glints, t = this.clock; for (let i = 0; i < 24; i++) { const w = (i / 24) * TAU, on = (t * 0.7 + i / 6) % 1; at(w, HOOP + 40, 170, a); g.glare(a, 60, WARM, 0.35 + 1.3 * Math.max(0, 1 - on * 5)); } if (this.lampLit > 0) { a.set(0, 82, 0).applyQuaternion(this.lampQ).add(this.lampP); g.glare(a, 90, GOLD, 1.8 * this.lampLit); const w = t * 0.6; if (this.stage !== 'run') { d.set(Math.cos(w), 0.05, Math.sin(w)).applyQuaternion(this.lampQ); b.copy(a).addScaledVector(d, 2400); g.line(b, a, 24, GOLD, 0.35 * this.lampLit, 1); b.copy(a).addScaledVector(d, -2400); g.line(b, a, 24, GOLD, 0.35 * this.lampLit, 1); } }
     a.copy(this.ferry).add(b.set(0, 130, 0)); g.glare(a, 90, [0.4, 1, 0.55], (t % 1.4) < 0.5 ? 2 : 0.3); }
 
   // ------------------------------------------------------------------ flares

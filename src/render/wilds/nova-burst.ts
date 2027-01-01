@@ -27,15 +27,16 @@ void main() {
   if (uR > 0.0 && along > 0.0) {
     if (b < uR) {
       float t = along - sqrt(max(uR * uR - b2, 0.0)); if (t < D) { vec3 e = (rd * t - uC) / uR; float mu = clamp(-dot(e, rd), 0.0, 1.0);
-        float n = textureLod(uVol, e * 0.9 + uTime * 0.03, 0.0).r, m = textureLod(uVol, e * 3.1 - e * uR * 0.02, 0.0).g, f = textureLod(uVol, e * 9.0 + n, 0.0).g, k = smoothstep(0.25, 0.8, n * 0.6 + m * 0.35 + f * 0.2);
-        col = mix(vec3(1.0, 0.36, 0.1) * 1.4, vec3(1.0, 0.86, 0.72) * 7.0, clamp(k * uHot + (1.0 - uHot) * k * k * 0.5, 0.0, 1.0)) * (0.55 + 0.45 * mu) + vec3(1.0, 0.7, 0.45) * pow(1.0 - mu, 3.0) * 4.0; al = 1.0; } }
-    float h = max(b / uR - 1.0, 0.0), see = smoothstep(-uR, uR, D - along); vec3 e = rd * along - uC; e /= max(length(e), 1e-3); float ray = textureLod(uVol, e * 2.7, 0.0).b, ray2 = textureLod(uVol, e * 7.0, 0.0).a;
-    col += (vec3(1.0, 0.62, 0.36) * exp(-h * 1.6) * 1.8 + vec3(1.0, 0.5, 0.3) * exp(-h * 0.42) * 2.2 * smoothstep(0.42, 0.75, ray * 0.6 + ray2 * 0.45)) * uHot * see * step(uR, b);
+        vec3 w = vec3(textureLod(uVol, e * 0.7 + uTime * 0.02, 0.0).ba, 0.5) - 0.5; float n = textureLod(uVol, e * 1.15 - e * uR * 0.012 + w * 0.5, 0.0).r, m = textureLod(uVol, e * 3.4 - e * uR * 0.03 + w * 0.9, 0.0).g, f = textureLod(uVol, e * 11.0 + w * 1.5 - e * uR * 0.05, 0.0).g, vein = 1.0 - abs(textureLod(uVol, e * 1.8 + w * 0.8, 0.0).a * 2.0 - 1.0), k = clamp((n * 0.6 + m * 0.45 + f * 0.25 - 0.42) * 2.3, 0.0, 1.0);
+        // White hot to begin with, and then it tears, and what is under it is redder.
+        float hot = clamp(k * 0.75 + uHot * 1.15 - 0.72 + pow(vein, 5.0) * 0.35, 0.0, 1.3); col = mix(vec3(0.5, 0.03, 0.01), vec3(1.0, 0.24, 0.035) * 1.9, smoothstep(0.02, 0.4, hot)); col = mix(col, vec3(1.0, 0.55, 0.16) * 4.2, smoothstep(0.35, 0.72, hot)); col = mix(col, vec3(1.0, 0.9, 0.78) * 11.0, smoothstep(0.7, 1.2, hot)); col *= 0.35 + 0.65 * mu; col += vec3(1.0, 0.42, 0.12) * pow(1.0 - mu, 2.5) * 4.5; al = 1.0; } }
+    float h = max(b / uR - 1.0, 0.0), see = smoothstep(-uR, uR, D - along); vec3 e = rd * along - uC; e /= max(length(e), 1e-3); float ray = textureLod(uVol, e * 6.3, 0.0).b, ray2 = textureLod(uVol, e * 19.0, 0.0).a, far = textureLod(uVol, e * 2.1 + 0.3, 0.0).b, reach = 0.5 + 2.6 * far * far;
+    col += (vec3(1.0, 0.5, 0.2) * exp(-h * 5.0) * 3.0 + vec3(1.0, 0.3, 0.09) * exp(-h * 1.5) * 0.75 + vec3(1.0, 0.34, 0.1) * exp(-h / reach * 1.5) * pow(clamp(ray * 0.75 + ray2 * 0.5 - 0.1, 0.0, 1.0), 4.0) * 5.0) * uHot * see * step(uR, b);
     // The first ring, thin and quick, flat as a plate.
     if (uDisc > 0.0 && abs(rd.y) > 1e-4) { float t = uC.y / rd.y; if (t > 0.0 && t < D) { float r = length((rd * t - uC).xz), w = (r - uDisc) / (0.12 * uDisc + 0.4); col += vec3(0.9, 0.85, 1.0) * (exp(-w * w * 6.0) * 2.4 + exp(-abs(w) * 1.6) * step(w, 0.0) * 0.5) * (0.5 + ray) * smoothstep(120.0, 30.0, uDisc); } }
   }
   // All that is left of it, for a second.
-  if (uSpark > 0.0 && along > 0.0 && along < D) { float a = b / along; col += vec3(0.8, 0.9, 1.0) * uSpark * (0.0000035 / (a * a + 0.0000012) + 0.0009 / (a + 0.002) * 0.25); }
+  if (uSpark > 0.0 && along > 0.0 && along < D) { float a = b / along; col += vec3(0.8, 0.9, 1.0) * uSpark * (0.00018 / (a * a + 0.0000045) + 0.005 / (a + 0.005)); }
   gl_FragColor = vec4(min(max(col, vec3(0.0)), vec3(40.0)), clamp(al, 0.0, 1.0));
 }`;
 
@@ -79,16 +80,16 @@ void main() {
       for (int j = 0; j < 2; j++) { float h2 = r * r - b2; if (h2 <= 0.0) { h2 = 0.0; if (j == 1) miss = true; } t = along + (s == 0 ? -1.0 : 1.0) * sqrt(h2); e = normalize(rd * t - uC); bump = textureLod(uVol, e * 0.36 + off, 0.0).b - 0.5; r = R * (1.0 + bump * 0.62); }
       if (miss || t < 0.4 || t > D) continue;
       float mu = abs(dot(e, rd)); vec3 w = vec3(textureLod(uVol, e * 0.8 + off.yzx, 0.0).ba, bump) - vec3(0.5, 0.5, 0.0); float n1 = thread(textureLod(uVol, e * 0.95 + w * 0.42 + off, 0.0).a), n2 = thread(textureLod(uVol, e * 2.5 + w * 0.8 + off.zxy, 0.0).b), n3 = textureLod(uVol, e * 7.5 + w * 1.4, 0.0).g;
-      float f = pow(max(n1, 0.0), 6.0) * 0.9 + pow(max(n2, 0.0), 8.0) * 0.75 * smoothstep(0.35, 0.8, n1), veil = smoothstep(0.35, 0.95, n1) * 0.11; f *= 0.45 + 1.1 * smoothstep(0.3, 0.75, n3); f = (f + veil) / (0.24 + mu * 0.95) * smoothstep(0.4, 5.0, t);
-      vec3 c = mix(vec3(0.30, 0.62, 0.95), vec3(0.16, 0.85, 0.72), smoothstep(0.05, 0.4, u)); c = mix(c, vec3(1.0, 0.42, 0.16), smoothstep(0.35, 0.72, u + bump * 0.7)); c = mix(c, vec3(1.0, 0.13, 0.17), smoothstep(0.72, 1.0, u + bump * 0.5)); c = mix(c, vec3(1.0, 0.82, 0.6), smoothstep(0.75, 1.5, f));
+      float f = pow(max(n1, 0.0), 11.0) * 0.5 + pow(max(n2, 0.0), 13.0) * 0.42 * smoothstep(0.4, 0.85, n1), veil = smoothstep(0.45, 0.95, n1) * 0.035; f *= 0.45 + 1.1 * smoothstep(0.3, 0.75, n3); f = (f + veil) / (0.34 + mu * 0.9) * smoothstep(0.4, 5.0, t);
+      vec3 c = mix(vec3(0.12, 0.38, 1.0), vec3(0.03, 0.72, 0.6), smoothstep(0.05, 0.4, u)); c = mix(c, vec3(1.0, 0.27, 0.05), smoothstep(0.35, 0.72, u + bump * 0.7)); c = mix(c, vec3(0.9, 0.04, 0.09), smoothstep(0.72, 1.0, u + bump * 0.5)); c = mix(c, vec3(1.0, 0.7, 0.42), smoothstep(0.7, 1.6, f));
       col += c * f * (1.05 - 0.45 * u); al += f * 0.05;
     }
   }
   // Round the heart: rings and a haze, blue, and beating.
   float see = smoothstep(-6.0, 3.0, D - along) * (along > 0.0 ? 1.0 : 0.0), h = b / max(uGrown, 0.2); vec3 e = rd * along - uC; e /= max(length(e), 1e-3); float n = textureLod(uVol, e * 0.7 + uTime * 0.004, 0.0).b, m = textureLod(uVol, e * 1.9 - vec3(uTime * 0.01), 0.0).r;
   col += vec3(0.35, 0.55, 1.0) * see * (exp(-h * 0.16) * (0.32 + 0.6 * n) * (0.35 + 0.9 * m) + 0.3 * exp(-pow((h - 5.4 - n * 2.0) * 1.1, 2.0)) * m);
-  float a = b / max(along, 0.05), g = along > 0.0 ? 1.0 : 0.0; col += vec3(0.8, 0.9, 1.0) * see * g * (1.0 + uBeat * 1.4) * (0.55 / (1.0 + h * h * 9.0) + 0.0016 / (a + 0.0025) * 0.28 + 0.000006 / (a * a + 0.0000015));
-  gl_FragColor = vec4(min(max(col * uPower, vec3(0.0)), vec3(30.0)), clamp(al * uPower, 0.0, 0.5));
+  float a = b / max(along, 0.05), g = along > 0.0 ? 1.0 : 0.0; col += vec3(0.8, 0.9, 1.0) * see * g * (1.0 + uBeat * 1.4) * (0.7 / (1.0 + h * h * 9.0) + 0.0045 / (a + 0.003) + 0.00045 / (a * a + 0.000011));
+  gl_FragColor = vec4(min(max(col * uPower, vec3(0.0)), vec3(30.0)), clamp(al * uPower, 0.0, 0.6));
 }`;
 
 export class Burst {

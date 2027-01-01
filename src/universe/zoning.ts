@@ -58,7 +58,7 @@ export class Zoning {
     const claim = (c: Exclude<Civic, 'heart' | 'plot'>, from: number, to: number) => { const p = near(s.cx, s.cy, from, to); if (p) { s.civic[c] = p; used.add(id(...p)); } };
     claim('great', 1, 4); claim('hub', 1, 5); claim('precinct', 2, 6); claim('lesser', 2, 7);
     // The Metropole's own quarters were registered, so they are where the map says.
-    if (mine) { for (const f of folkPlaces(L)) { const p = near(f.cx, f.cy, 0, 2); if (p) { s.enclaves.push({ key: hash32(look.seed, s.enclaves.length, 0xe9c), people: f.people, name: f.name, face: s.face, cx: p[0], cy: p[1], r: 1 }); used.add(id(...p)); } } return s; }
+    if (mine) { for (const f of folkPlaces(L)) { const p = near(f.cx, f.cy, 0, 2); if (p) { s.enclaves.push({ key: hash32(look.seed, s.enclaves.length, 0xe9c), people: f.people, name: f.name, face: s.face, cx: p[0], cy: p[1], r: f.r }); used.add(id(...p)); } } return s; }
     // The quarters stand round the middle, well apart, where roofs are low. Peoples are drawn without putting one back.
     const style = L.style, pool = PEOPLE_IDS.map((p) => [p, PEOPLES[p].among[style] ?? 0.3] as [PeopleId, number]);
     // The Dominion says nobody else wanted to live there.

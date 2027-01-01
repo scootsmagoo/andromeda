@@ -46,7 +46,7 @@ export function wardAt(L: CityLayout, face: number, cx: number, cy: number): War
 export const wardOf = (L: CityLayout, d: { x: number; y: number; z: number }): WardId | null => { if (!metropole(L)) return null; const l = Math.hypot(d.x, d.y, d.z) || 1, c = L.toCell(d.x / l, d.y / l, d.z / l); return wardAt(L, c.face, c.cx, c.cy); };
 export const plotOn = (L: CityLayout, face: number, cx: number, cy: number): PlotAt | null => { const M = metropole(L); return M && face === M.face ? M.plots.find((p) => p.cx === cx && p.cy === cy) ?? null : null; };
 /** The peoples' quarters of the Metropole, by block. */
-export function folkPlaces(L: CityLayout): { people: PeopleId; name: string; cx: number; cy: number }[] { const M = metropole(L); if (!M) return []; return WARD_IDS.flatMap((w) => { const [x, y] = corner(M, w); return (WARDS[w].folk ?? []).map((f) => ({ people: f.people, name: f.name, cx: x + f.at[0], cy: y + f.at[1] })); }); }
+export function folkPlaces(L: CityLayout): { people: PeopleId; name: string; cx: number; cy: number; r: number }[] { const M = metropole(L); if (!M) return []; return WARD_IDS.flatMap((w) => { const [x, y] = corner(M, w); return (WARDS[w].folk ?? []).map((f) => ({ people: f.people, name: f.name, cx: x + f.at[0], cy: y + f.at[1], r: f.r ?? 1 })); }); }
 
 const looks = new Map<string, CityLook>();
 /** What a ward makes of the look of its district. */

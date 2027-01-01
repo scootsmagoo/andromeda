@@ -110,7 +110,7 @@ export class Flood implements Job {
 
 /** The bandstand, which is a part of Big Loud, and is going back. */
 export class Tow implements Job {
-  readonly foes = none; private on = false; private v = V(); private set = 0; private from = V(); private fromQ = new THREE.Quaternion(); private loose = 0; readonly hole: V3; private holeQ = new THREE.Quaternion(); private said = false; readonly LONG = 230;
+  readonly foes = none; private on = false; private v = V(); private set = 0; private from = V(); private fromQ = new THREE.Quaternion(); private loose = 0; readonly hole: V3; private holeQ = new THREE.Quaternion(); private said = false; readonly LONG = 180;
   constructor(private k: Core, private x: Props) { const r = k.ring; this.hole = r.fromWorks(2, V(SOCKET[0] + 10, SOCKET[1], SOCKET[2]), V()); this.holeQ.copy(r.works[2]!.group.quaternion).multiply(q0.setFromAxisAngle(a.set(0, 0, 1), -Math.PI / 2)); }
   get busy() { return this.on || this.set > 0; }
   private get at() { return this.x.stand.position; }
@@ -122,7 +122,7 @@ export class Tow implements Job {
     const k = this.k, r = k.ring, p = this.at, m = this.x.stand; if (this.set > 0) { this.set += dt; const q = smoothstep(0, 1.6, this.set); p.copy(this.from).lerp(this.hole, q); p.addScaledVector(r.up(this.hole, a), 90 * Math.sin(q * Math.PI)); m.quaternion.copy(this.fromQ).slerp(this.holeQ, q); if (this.set > 1.7) { m.position.copy(this.hole); m.quaternion.copy(this.holeQ); k.snd.s.tone(80, 40, 1.4, 0.8); k.c.shake(0.7); k.light(2); k.done('plug'); k.snd.ignite(); } return; }
     if (!this.on && p.equals(this.x.home)) return;
     const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, up = r.up(p, a); for (let i = 0; i < n; i++) {
-      this.v.addScaledVector(up, -11 * h).multiplyScalar(Math.exp(-h * (this.on ? 0.35 : 0.1))); p.addScaledVector(this.v, h); if (this.on) { b.copy(k.p).addScaledVector(k.v, -dt * (1 - (i + 1) / n)); d.copy(p).sub(b); const l = d.length(); if (l > this.LONG) { d.multiplyScalar(1 / l); p.copy(b).addScaledVector(d, this.LONG); const out = e.copy(this.v).sub(k.v).dot(d); if (out > 0) this.v.addScaledVector(d, -out); } }
+      this.v.addScaledVector(up, -26 * h).multiplyScalar(Math.exp(-h * (this.on ? 0.03 : 0.1))); p.addScaledVector(this.v, h); if (this.on) { b.copy(k.p).addScaledVector(k.v, -dt * (1 - (i + 1) / n)); d.copy(p).sub(b); const l = d.length(); if (l > this.LONG) { d.multiplyScalar(1 / l); p.copy(b).addScaledVector(d, this.LONG); const out = e.copy(this.v).sub(k.v).dot(d); if (out > 0) this.v.addScaledVector(d, -out); } }
     }
     // Not through the ground, nor the wall: it slides up over whatever it meets.
     const g = r.gap(p); if (g < 75) { p.addScaledVector(up, Math.min(75 - g, 400)); const down = this.v.dot(up); if (down < 0) this.v.addScaledVector(up, -down); this.v.multiplyScalar(Math.exp(-dt * (this.on ? 0.8 : 4))); if (this.on && g < 40 && this.v.length() > 120) { k.c.ord.hullHit(r.toWorld(p, e).clone(), still, 3); k.c.shake(0.02); } }

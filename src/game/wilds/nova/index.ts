@@ -71,7 +71,7 @@ export class Nova implements Wonder {
   get count() { return JOBS.filter((j) => this.c.has(j)).length; }
   get film() { return this.stage === 'run' && this.escape.filming; }
   get calm() { return this.stage !== 'after'; }
-  get engaged() { return this.stage === 'run' || !!this.busy || !!this.flare; }
+  get engaged() { return this.stage === 'run' || !!this.busy || !!this.flare || (this.stage === 'after' && this.far < 70e3 && !this.c.has('visited')); }
   get bare() { return this.stage === 'run' ? this.escape.filming : !!this.busy?.bare; }
   get shut() { return this.stage === 'run'; }
   get sub() { return this.stage === 'after' ? 'A new light' : this.stage === 'run' ? 'Going up' : ['Restless', 'Worse than usual', 'Swelling', 'Cracking', 'Nearly gone', 'About to go'][this.count]; }
@@ -178,7 +178,7 @@ export class Nova implements Wonder {
   private g = V(); private g2 = V(); private gq = new THREE.Quaternion();
   gap(p: V3) {
     if (!this.ready) return Infinity; const l = this.local(p, this.g), r = l.length(); if (this.stage === 'run') return this.escape.gap(l); if (this.stage === 'after') return this.after.gap(l); let g = r - R * 1.045; if (r > 60e3) return g;
-    const flat = Math.hypot(l.x, l.z); g = Math.min(g, Math.hypot(Math.max(Math.abs(flat - HOOP) - 34, 0), Math.max(Math.abs(l.y) - 150, 0))); for (const t of this.isles) g = Math.min(g, this.deck(t, l)); for (const s of SHADES) { const e = this.g2.copy(l).sub(s.at), el = e.length(); if (s.moon) g = Math.min(g, el - s.r * 1.13); else if (el - s.r < g) { const h = -e.dot(s.at) / s.at.length(), w = Math.sqrt(Math.max(el * el - h * h, 0)); g = Math.min(g, Math.hypot(Math.max(w - s.r, 0), Math.max(Math.abs(h + s.r * 0.07) - s.r * 0.09, 0))); } }
+    const flat = Math.hypot(l.x, l.z); g = Math.min(g, Math.hypot(Math.max(Math.abs(flat - HOOP) - 34, 0), Math.max(Math.abs(l.y) - 150, 0))); for (const t of this.isles) if (t.how !== 'towed') g = Math.min(g, this.deck(t, l)); for (const s of SHADES) { const e = this.g2.copy(l).sub(s.at), el = e.length(); if (s.moon) g = Math.min(g, el - s.r * 1.13); else if (el - s.r < g) { const h = -e.dot(s.at) / s.at.length(), w = Math.sqrt(Math.max(el * el - h * h, 0)); g = Math.min(g, Math.hypot(Math.max(w - s.r, 0), Math.max(Math.abs(h + s.r * 0.07) - s.r * 0.09, 0))); } }
     g = Math.min(g, this.g2.copy(l).sub(this.lampP).length() - 105, this.hullGap(l)); return g;
   }
   /** Metres from the ferry. */

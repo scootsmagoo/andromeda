@@ -70,7 +70,7 @@ export class Patch {
     const all = yield* slots(o, (x, z, r) => G.clear(x, z, r)); yield;
     this.list = pitches(o, hood.q, all); for (const p of this.list) for (let i = 0; i < p.n; i++) G.take(p.x + Math.cos(p.a) * i * 4.6, p.z + Math.sin(p.a) * i * 4.6, p.r + 0.6);
     this.spare = all.filter((s) => s.r >= 1.6 && !this.list.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < p.r + 2.4 + (p.n - 1) * 4.6)); yield;
-    yield* this.look(); if (!kin) { this.route = yield* roofRoute(o, (x, z, r) => G.clear(x, z, r)); yield; }
+    yield* this.look(); if (!kin) { this.route = yield* roofRoute(o, (x, z, r) => !o.vols.some((v) => v.b < 2.4 && v.t > 0.45 && Math.abs(x - v.x) < v.hx + r && Math.abs(z - v.z) < v.hz + r) && !G.fits.some((f) => f.solid && Math.abs(x - f.x) < 9 && Math.hypot(x - f.x, z - f.z) < Math.max(f.hx, f.hz) + r)); yield; }
     const soups = Object.fromEntries(SHIFTS.map((s) => { const g = new Soup(); g.block(0, 0, 0, [1, 0, 0], [0, 0, 1], [0, 1, 0]); return [s, g]; })) as Record<Shift, Soup>;
     for (const p of this.list) { this.draw(soups, p); yield; }
     yield* this.hang(soups.always); if (this.route) { this.roofs(soups.always, this.route); yield; }

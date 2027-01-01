@@ -65,7 +65,7 @@ export class Streets implements Layer {
     if (!L || L.empty) { if (this.L) this.leave(); return; } if (this.L && this.L !== L) this.leave();
     const l = c.near.length(), up = l - this.body.def.radius, high = up - this.body.heightAt(tmp.copy(c.near).divideScalar(l)); if (high > HIGH * (this.hub ? 2 : 1) && this.stage === null) { if (this.live.size) this.leave(); return; }
     this.L = L; const h = (this.hub ??= this.open(L, c)); h.c = c; h.hour = hourAt(this.body, tmp.copy(c.near).normalize()); h.day = nowOf(c, this.body).day;
-    this.work.run(c.feet ? 1.6 : 2.4); if ((this.wait -= dt) < 0) { this.wait = 0.4; this.look(h, L); }
+    this.work.run(c.feet ? 0.8 : 1.6); if ((this.wait -= dt) < 0) { this.wait = 0.4; this.look(h, L); }
     const walking = !!c.feet && !c.room, here = c.near; this.seen += dt;
     for (const q of this.live.values()) for (const S of q.scenes) if (S.p.k === 'busker' || S.p.k === 'piano') for (const a of S.cast) if (a.pose === 'play') a.beat = a === this.band ? this.beat : (c.time / 3) % 1;
     for (const q of this.live.values()) if (q.P.o && this.hot(q.P)) for (const S of q.scenes) for (const a of S.cast) a.step(dt, c.time);

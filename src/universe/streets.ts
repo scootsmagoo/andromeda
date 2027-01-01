@@ -70,14 +70,14 @@ export interface Slot { x: number; z: number; a: number; r: number; /** Metres i
 /** Places along the four sides of a block where nothing stands. */
 export function* slots(o: Block, clear: (x: number, z: number, r: number) => boolean): Generator<void, Slot[]> {
   const [x0, x1, z0, z1] = o.lot, out: Slot[] = []; let n = 0;
-  for (const deep of [2.4, 4.6, 7.5, 11, 15, 20, -2]) for (let side = 0; side < 4; side++) {
+  for (const deep of [2.4, -2, 4.6, 7.5, 11, 15, 20]) if (out.length < 180) for (let side = 0; side < 4; side++) {
     const along = side < 2 ? x1 - x0 : z1 - z0, a = [0, Math.PI, -Math.PI / 2, Math.PI / 2][side]!;
     for (let t = 3; t < along - 3; t += 2.6) {
       const x = side < 2 ? x0 + t : side === 2 ? x1 - deep : x0 + deep, z = side < 2 ? (side ? z0 + deep : z1 - deep) : z0 + t;
       if (++n % 24 === 0) yield;
       const [fx, fz] = front(a);
       if (inClear(o.clear, x, z, 2.5)) continue;
-      let r = 0; for (const k of [1.1, 1.6, 2, 2.5]) { if (!clear(x, z, k)) break; r = k; }
+      let r = 0; if (clear(x, z, 2.5)) r = 2.5; else for (const k of [1.1, 1.6, 2]) { if (!clear(x, z, k)) break; r = k; }
       if (!r || (deep < 0 && r < 1.6)) continue;
       // Somebody has to be able to come up to it.
       if (!clear(x + fx * (r + 0.8), z + fz * (r + 0.8), 0.7)) { const k = [1, 2, 3].find((i) => { const [u, v] = front(a + (i * Math.PI) / 2); return clear(x + u * (r + 0.8), z + v * (r + 0.8), 0.7); }); if (!k) continue; out.push({ x, z, a: a + (k * Math.PI) / 2, r, deep }); } else out.push({ x, z, a, r, deep });

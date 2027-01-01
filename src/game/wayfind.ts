@@ -366,7 +366,7 @@ export class Wayfinder {
       for (const { trade, name, label } of D.list()) { const p = this.shop(trade); if (p) add(trade, name, label, p); }
     }
     for (const k of G.locals.people?.keepers() ?? []) add(k.role, KEEPER_LABEL[k.role].shop, `${k.name}, by the pads`, b.toLocal(k.pos, f2));
-    list('civic');
+    list('evening'); list('civic');
     const pad = this.berth(L), great = site ? L.plan(site) : this.great(L, f, cx, cy);
     if (pad) add('port', 'Landing pads', 'The nearest', pad);
     if (great) { const s = A.spot(great.face, great.cx + 0.5, great.cy + 0.5); add('landmark', placeName(L, 'landmark', (great.face * 8192 + great.cx) * 8192 + great.cy)!, 'The biggest landmark', { x: s.x * R, y: s.y * R, z: s.z * R }); }

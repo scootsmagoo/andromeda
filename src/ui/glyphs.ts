@@ -6,7 +6,7 @@ import type { StrangeId } from '../universe/strange';
 import type { WildId } from '../universe/wilds';
 
 /** Every sort of thing a map of a town points at, and everything on the list of places. */
-export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe' | 'lost' | StrangeId | 'wild' | `wild-${WildId}`;
+export type BlipKind = Trade | KeeperRole | SpotKind | 'works' | 'all' | 'city' | 'station' | 'battle' | 'world' | 'moon' | 'system' | 'mine' | 'ship' | 'car' | 'port' | 'quarter' | 'enclave' | 'civic' | 'evening' | 'landmark' | 'way' | 'favour' | 'story' | 'job' | 'target' | 'wish' | 'mate' | 'foe' | 'lost' | StrangeId | 'wild' | `wild-${WildId}`;
 
 /** Drawn in a box of 24. `f` is filled, `s` is stroked. */
 const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
@@ -65,6 +65,7 @@ const ART: Partial<Record<BlipKind, { f?: string; s?: string; w?: number }>> = {
   quarter: { f: 'M12 3 2.5 11H5v9.5h5V15h4v5.5h5V11h2.5z' },
   enclave: { f: 'M12 2.5 21 9v3H3V9zM4.5 13.500h4V21h-4zM10 13.500h4V21h-4zM15.500 13.500h4V21h-4z', s: 'M12 3V.8', w: 2 },
   civic: { f: 'M12 2 21.5 7.500V10h-19V7.500zM4.500 11.500h2.600V18H4.500zM10.700 11.500h2.600V18h-2.600zM16.900 11.500h2.600V18h-2.600zM2.500 19.500h19V22h-19z' },
+  evening: { f: 'M12 2 13.9 8.1H20.300L15.200 11.900 17.100 18 12 14.300 6.900 18 8.800 11.900 3.700 8.100H10.100zM4 19.800h16V22H4z' },
   landmark: { f: 'M12 1.5 13.6 8l2 13.5H21V23H3v-1.5h5.4L10.4 8z' },
   favour: { f: 'M12 2.5 21.5 12 12 21.5 2.5 12z' },
   story: { f: 'M12 2l2.9 6.7 7.1.7-5.4 4.8 1.6 7.1L12 17.5l-6.2 3.8 1.6-7.1L2 9.4l7.1-.7z' },
@@ -136,6 +137,7 @@ const STYLE = (k: BlipKind): Style => {
     case 'quarter': return { disc: '#5a4028', ink: '#ffdca6', size: 18 };
     case 'enclave': return { disc: '#5a2438', ink: '#ffc9d6', size: 20 };
     case 'civic': return { disc: '#34405a', ink: '#dbe6ff', size: 18 };
+    case 'evening': return { disc: '#5b2a5e', ink: '#ffd6f4', size: 18 };
     case 'port': return { disc: null, ink: PORT, size: 18 };
     case 'works': return { disc: '#2c2a24', ink: '#c9bd9c', size: 14 };
     case 'market': case 'work': case 'hunt': case 'yard': case 'arms': case 'groups': return { disc: '#1d3448', ink: PORT, size: 17 };

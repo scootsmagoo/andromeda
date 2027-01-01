@@ -16,7 +16,7 @@ export interface MapHooks {
   way(): V3 | null;
   blip(): void;
 }
-const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Offers a job'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['landmark', 'Landmark'], ['target', 'Next town']];
+const KEY: [BlipKind | 'me', string][] = [['me', 'You'], ['ship', 'Your ship'], ['car', 'Your cars'], ['way', 'Your marker'], ['favour', 'Favours'], ['wish', 'Offers a job'], ['story', 'The story'], ['job', 'Contracts'], ['station', 'Stations'], ['port', 'Landing pads'], ['quarter', 'Old quarter'], ['enclave', 'Peoples’ quarters'], ['civic', 'Public buildings'], ['evening', 'An evening out'], ['landmark', 'Landmark'], ['target', 'Next town']];
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
 /** Most and least pixels to a metre. */
 const MOST = 2.4;
@@ -241,9 +241,9 @@ export class CityMap {
     const up = new Set(this.places.filter((p) => p.kind === 'enclave').map((p) => p.name));
     drawStops(c, lens, L, q.nets, r, k, s < 0.2 ? 3.2 : 4.6, (t, _n, x, y) => { if (s > 0.36 && !up.has(t.name) && x > 0 && y > 0 && x < W && y < H) up.add(t.name), this.write(t.name, x, y + 15 * k, `600 ${13 * k}px ${FONT}`, '#ffffff', 0, true); });
     // Shops are on top of one another from far off.
-    if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'station' && p.kind !== 'landmark' && p.kind !== 'quarter' && p.kind !== 'enclave' && p.kind !== 'civic') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
+    if (s > 0.42) for (const p of this.places) if (p.kind !== 'port' && p.kind !== 'station' && p.kind !== 'landmark' && p.kind !== 'quarter' && p.kind !== 'enclave' && p.kind !== 'civic' && p.kind !== 'evening') { lens.to(p.at.x, p.at.y, p.at.z); if (seen(lens, W, H)) stamp(c, p.kind, lens.px, lens.py, k, s > 0.9 ? 1.2 : 1); }
     for (const p of this.places) if (p.kind === 'quarter' && s <= 0.42) { lens.to(p.at.x, p.at.y, p.at.z); stamp(c, 'quarter', lens.px, lens.py, k); }
-    for (const p of this.places) if (p.kind === 'enclave' || p.kind === 'civic') { lens.to(p.at.x, p.at.y, p.at.z); if (!seen(lens, W, H)) continue; stamp(c, p.kind, lens.px, lens.py, k, p.kind === 'enclave' ? 1.15 : 0.95); if (p.kind === 'enclave' && s > 0.2) this.write(p.name, lens.px, lens.py + 21 * k, `600 ${14 * k}px ${FONT}`, '#ffd3dd'); }
+    for (const p of this.places) if (p.kind === 'enclave' || p.kind === 'civic' || p.kind === 'evening') { lens.to(p.at.x, p.at.y, p.at.z); if (!seen(lens, W, H)) continue; stamp(c, p.kind, lens.px, lens.py, k, p.kind === 'enclave' ? 1.15 : 0.95); if (p.kind === 'evening' && s > 0.3) this.write(p.name, lens.px, lens.py + 20 * k, `600 ${13 * k}px ${FONT}`, '#ffd6f4'); if (p.kind === 'enclave' && s > 0.2) this.write(p.name, lens.px, lens.py + 21 * k, `600 ${14 * k}px ${FONT}`, '#ffd3dd'); }
     for (let i = 0; i < q.count; i++) { const b = q.blips[i]!; if (b.kind === 'port' || b.kind === 'landmark' || b.kind === 'quarter' || this.places.some((p) => p.kind === b.kind)) continue; lens.to(b.x, b.y, b.z); if (seen(lens, W, H)) stamp(c, b.kind, lens.px, lens.py, k, 1.15); }
     lens.to(q.me.x, q.me.y, q.me.z);
     const f = q.face;

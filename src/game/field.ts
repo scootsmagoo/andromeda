@@ -326,7 +326,7 @@ export class Field {
     const out = (s: Sight): Sight => ({ ...s, pos: V().copy(s.pos).applyQuaternion(b.quat).add(b.pos) }), R = b.def.radius, list: Sight[] = [];
     if (feet) for (const l of this.all()) for (const s of l.sights?.(feet) ?? []) list.push(out(s));
     // Within four walls nobody wants to know how far off the next ruin is.
-    if (feet && this.snug) return list;
+    if (feet && this.snug) { const at = V().copy(feet).applyQuaternion(b.quat).add(b.pos); return list.filter((s) => s.job || s.edge || s.pos.distanceTo(at) < 90); }
     const near = this.near.map((s) => ({ s, d: V().copy(s.dir).multiplyScalar(R + s.h).distanceTo(c.near) })).filter((x) => x.d > x.s.radius).sort((x, y) => x.d - y.d);
     // In town there is enough to look at. What is kilometres off is on the list of places.
     const u = V().copy(c.near).normalize(), town = (!!feet || c.near.length() - R - b.heightAt(u) < 40) && !!b.terrain && (b.terrain.cityWorld || !!b.terrain.cityAt(u.x, u.y, u.z, 1.05));

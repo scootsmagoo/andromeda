@@ -1,5 +1,5 @@
 import { Rng, hash32 } from '../../../core/rng';
-import { FEASTS, type Feast } from '../../../universe/capital/folk/feasts';
+import type { Feast } from '../../../universe/capital/folk/feasts';
 import type { PeopleId } from '../../../universe/peoples';
 import { Band } from '../../steads/layers/nightlife/club';
 import type { Ctx } from '../../field';
@@ -30,15 +30,13 @@ export class Tune {
     if (near < 0.03 || !this.band.now) return; const V = VOICE[w]; let s = this.notes.get(w); if (!s) this.notes.set(w, (s = bars(w))); const step = 15 / V.bpm, now = this.band.now, q = this.at(w, now);
     while (q.t < now + 0.25) { const m = s[q.i % s.length]!, k = 0.026 * near * (w === 'korrum' ? 1.5 : w === 'kyth' ? 0.7 : w === 'unowned' ? 0.5 : 1); if (m !== null) { this.band.note(m, q.t, V.len * (q.i % 4 ? 1 : 1.5), k, V.wave, V.cut, V.hall, V.slide); if (w === 'kyth' && !(q.i % 4)) this.band.note(m - 12, q.t, 0.9, k * 0.8, 'sawtooth', 500, 0.5); } const d = V.drum[q.i % 16]!; if (d !== '0') this.drum(q.t, +d, near * 0.5, w === 'korrum' ? 90 : 210); q.t += step; q.i++; }
   }
-  /** The drums of a feast. Gives the time to the beat a dancer should be on, in seconds: less than nothing if it has just gone. */
-  feast(f: Feast, near: number) {
-    const step = 15 / f.bpm, now = this.band.now || performance.now() / 1000, q = this.at(`f${f.id}`, now);
-    while (q.t < now + 0.2) { const d = +f.beat[q.i % 16]!; if (d && near > 0.03) { this.drum(q.t, d, near, d > 1 ? 74 : 190); if (d > 1 && near > 0.3) this.band.hit(q.t, 0.05, 0.05 * near, 5200); } q.t += step; q.i++; }
+  private was = new Map<string, number>();
+  /** The drums of a feast, by the game's own clock, so that whoever keeps time with them keeps time with what is drawn. Says which of sixteen has just gone, or -1. */
+  feast(f: Pick<Feast, 'id' | 'beat' | 'bpm'>, time: number, near: number): number {
+    const i = Math.floor(time / (15 / f.bpm)), w = this.was.get(f.id); this.was.set(f.id, i); if (w === undefined || i === w || i - w > 2) return -1; const d = +f.beat[i % 16]!; if (d && near > 0.03) { const t = this.band.now; this.drum(t, d, near, d > 1 ? 74 : 190); if (d > 1 && near > 0.3) this.band.hit(t, 0.05, 0.05 * near, 5200); } return i % 16;
   }
-  /** How far off the nearest hard beat of a feast is, in seconds, and how long till the next. */
-  beat(f: Feast): { off: number; next: number } { const step = 15 / f.bpm, now = this.band.now || performance.now() / 1000, q = this.at(`f${f.id}`, now); let off = 9, next = 9; for (let j = -16; j < 20; j++) { const i = (((q.i + j) % 16) + 16) % 16; if (f.beat[i] !== '2') continue; const t = q.t + j * step - now; if (Math.abs(t) < Math.abs(off)) off = t; if (t > 0 && t < next) next = t; } return { off, next }; }
+  /** One instrument rings. */ ring(midi: number, near: number, len = 1.4, wave: OscillatorType = 'sine') { this.band.note(midi, this.band.now, len, 0.1 * near, wave, 3600, 0.9); }
   drum(t: number, hard: number, near: number, cut: number) { this.band.note(cut < 120 ? 33 : 45, t, 0.28, 0.13 * near * hard * 0.6, 'sine', 700, 0.3, 1.7); this.band.hit(t, 0.06, 0.05 * near * hard, cut * 9, 'bandpass'); }
   private at(k: string, now: number) { let q = this.next.get(k); if (!q || q.t < now - 1 || q.t > now + 4) this.next.set(k, (q = { t: now + 0.05, i: q ? (q.i + 15) & ~15 : 0 })); return q; }
   dispose() { this.band.dispose(); }
 }
-export { FEASTS };

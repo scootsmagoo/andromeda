@@ -42,7 +42,10 @@ export class Beasts {
   scare(x: number, z: number, r: number) { for (const b of this.all) if (Math.hypot(b.x - x, b.z - z) < r) { b.fear = 3; b.goal = null; } }
   nearest(x: number, z: number, d: number): Beast | null { let o: Beast | null = null; for (const b of this.all) { const q = Math.hypot(b.x - x, b.z - z); if (q < d) { d = q; o = b; } } return o; }
   /** `who` is anybody quick enough to frighten a hen. */
+  private owed = 0; private beat = 0;
   update(dt: number, t: number, who: { x: number; z: number }, quick: number, seen: boolean) {
+    // From across the fields, every third frame will do, and if nobody can see, every sixth.
+    this.owed += dt; const far = Math.min(Math.hypot(who.x - this.pen.x, who.z - this.pen.z) - this.pen.R, Math.hypot(who.x - this.home.x, who.z - this.home.z) - 15); if (far > 50 && seen === this.dirty && ++this.beat % (seen ? 3 : 6)) return; dt = Math.min(this.owed, 0.1); this.owed = 0;
     const n = { herd: 0, hen: 0, pet: 0 };
     for (const b of this.all) {
       const L = this.looks[b.kind], dx = b.x - who.x, dz = b.z - who.z, d = Math.hypot(dx, dz), pen = this.pen; b.glad = Math.max(0, b.glad - dt); b.fear = Math.max(0, b.fear - dt); if (b.kind === 'hen' && d < 1.2 + quick * 0.35 && quick > 1) b.fear = Math.max(b.fear, 0.8);

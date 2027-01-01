@@ -113,7 +113,8 @@ export class Streets implements Layer {
   private owed: Due | null = null;
   private tale(h: Hub) {
     const c = this.c; /* Promised once, and kept until they have really met. */ if (this.stage?.started && this.owed) { const i = h.bag.due.indexOf(this.owed); if (i >= 0) h.bag.due.splice(i, 1); this.owed = null; h.walls.clear(); h.keep(); } if (this.stage) { if (this.stage.over && this.stage.me.d > 70) this.close(); else return; } if (!c.feet || c.room || c.law.hot || this.game) return;
-    for (const q of this.live.values()) {
+    // On the day of it, whoever keeps the feast has the first word.
+    const fete = this.revels?.P; for (const q of fete ? [...this.live.values()].sort((a, b) => Number(b.P === fete) - Number(a.P === fete)) : this.live.values()) {
       const P = q.P; if (!P.ready || P.hood.q === 'kin' || !P.spare.length) continue; const due = h.bag.due.find((d) => d.at === h.town && isDue(d, h.day, c.deals.p.clock) && TALE[d.id] && (d.id !== 'mural' || (!!P.mural && h.ware.wall(P.o)))), key0 = P.o.key, feast = this.revels?.P === P && !h.bag.feast.includes(`${h.town}:${Math.floor(h.day)}`) && (h.hour > 16.5 || h.hour < 3) ? feastTale(this.revels.kind, () => this.revels) : null; const T: Tale | null = feast ?? (due ? TALE[due.id]! : taleFor(key0, h.day, P.hood.q, h.hour, (id) => h.bag.done.includes(`${id}:${h.town}`))); if (!T || this.told.has(`t:${key0}:${Math.floor(h.day)}:${T.id}`)) continue;
       const S: Spot = feast ? { ...this.revels!.at } : P.spare[hash32(key0, 0x7a) % Math.min(P.spare.length, 9)]!, d = P.at(S.x, P.high(S.x, S.z), S.z, tmp).distanceTo(c.near); if (d > (due?.id === 'mural' ? 100 : 62) || (d < 13 && !feast)) continue;
       this.told.add(`t:${key0}:${Math.floor(h.day)}:${T.id}`); this.owed = due && !feast ? due : null; this.stage = new Stage(h, P, S, T, `${T.id}:${h.town}`, due && !feast ? due.w : ''); this.stage.update(0); return;

@@ -91,7 +91,11 @@ export class HuskRoom implements Room {
   acts(feet: V3): Act[] {
     const { c } = this, out: Act[] = [], key = this.site.id, D = this.deck; if (!this.begun || c.talk.isOpen) return out;
     const add = (k: string, x: number, z: number, reach: number, d: Doing) => { if (Math.abs(x - feet.x) + Math.abs(z - feet.z) < 5) out.push({ key: `${key}/${k}`, pos: V(x, 0, z), reach, label: d.label, hold: d.hold, off: d.off, do: d.do }); };
-    for (const t of this.H.things) { if (Math.abs(t.x - feet.x) + Math.abs(t.z - feet.z) > 6) continue; const o = t.w < 1.5 || THIN.has(t.k) ? before(t, 0.25) : before(t, 0.1), mid = t.solid && (t.k === 'ring' || t.k === 'table' || t.k === 'block' || t.k === 'planters' || t.k === 'roses'), x = mid ? t.x : o.x, z = mid ? t.z : o.z, d = this.doing(t); if (d) add(t.id, x, z, mid ? Math.max(t.w, t.d) / 2 + 1.1 : 1.35 + t.w * 0.22, d); }
+    const near: { a: Act; f: number }[] = [];
+    for (const t of this.H.things) { if (Math.abs(t.x - feet.x) + Math.abs(t.z - feet.z) > 6) continue; const o = t.w < 1.5 || THIN.has(t.k) ? before(t, 0.25) : before(t, 0.1), mid = t.solid && (t.k === 'ring' || t.k === 'table' || t.k === 'block' || t.k === 'planters' || t.k === 'roses'), x = mid ? t.x : o.x, z = mid ? t.z : o.z, d = this.doing(t); if (d) { const k = out.length, dx = t.x - feet.x, dz = t.z - feet.z, w = c.walker?.look ?? tmp, L = Math.hypot(w.x, w.z) || 1; add(t.id, x, z, mid ? Math.max(t.w, t.d) / 2 + 1.1 : 1.35 + t.w * 0.22, d); if (out.length > k) near.push({ a: out[k]!, f: (dx * w.x + dz * w.z) / L / (Math.hypot(dx, dz) || 1) }); } }
+    // Two things side by side on one wall: E is about the one being looked at, wherever the feet are.
+    for (const q of near) if (near.some((o) => o !== q && o.f > q.f + 0.06 && Math.hypot(o.a.pos.x - q.a.pos.x, o.a.pos.z - q.a.pos.z) < 1)) out.splice(out.indexOf(q.a), 1);
+
     for (const d of D.doors.values()) { const l = d.l; if (d.want === 1 || Math.abs(l.x - feet.x) + Math.abs(l.z - feet.z) > 7) continue; const q = this.gate(d); if (q) { if (l.gate === 'vent') { const X = l.axis === 'x', s = (X ? feet.x : feet.z) < (l.t0 + l.t1) / 2 ? l.t0 : l.t1; add(`d-${l.id}`, X ? s : l.c, X ? l.c : s, 1.5, q); } else add(`d-${l.id}`, l.x, l.z, 2.1, q); } }
     this.tale.acts?.(feet, add); return out;
   }

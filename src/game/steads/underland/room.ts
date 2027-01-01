@@ -62,6 +62,7 @@ export class UnderRoom implements Room {
   private finish(i: number) {
     const { c, T, M } = this, w = T.works[i]!; if (this.did(i)) return; M.w |= 1 << i; c.keep(); c.audio.confirm(); this.host.regard.add(2); const n = this.left; c.say(w.done, n ? `${n} more to do` : `All done. Now ${T.end.label.replace(/^The /, 'the ')}`); this.show(); if (n === 1 && T.works.length > 1) this.soon(4.5, () => c.shout(this.name, T.turn)); this.glow = 1;
   }
+  /** What is coming to them, if they will wait a moment; and if they will not, all the same. */ private owed: (() => void) | null = null;
   private after: { t: number; fn(): void }[] = [];
   private soon(t: number, fn: () => void) { this.after.push({ t, fn }); }
   private choose() {
@@ -71,7 +72,7 @@ export class UnderRoom implements Room {
     const { c, T, M, stead, deck: d, where: W } = this, s = this.kit.sort; if (M.e) return; M.e = e; c.keep(); c.done(asSite(stead), 'crossed'); this.host.regard.add(10); c.audio.monolith(); this.soon(1, () => c.announce(this.host.called, T.told[e - 1]!, 7)); this.glow = 1; this.show();
     // What it does, there and then.
     if (s === 'glowwood' && e === 1) { this.burst(W.end!.clone().setY(W.end!.y + 9), 22, [0.5, 1.6, 1.8], 9); const out = this.deck.nodes[this.deck.nodes.length - 1]!.pos; for (const q of this.life.all) if (q.kin.plan === 'hermit') { q.lead = V(out.x * 1.05, out.y, out.z - 20); } } if (s === 'hanging') { c.shake(0.7); c.audio.grind(1, 3); if (e === 2) { this.falling = 0; } else for (const k of ['o0', 'o1', 'o2', 'o3', 'o4']) this.movers.get(k)!.tint([1, 1, 1], [1, 0.62, 0.34]); } if (s === 'stillsea' && e === 2) c.audio.groan?.(0.5); if (s === 'chime' && e === 2) { c.pack.add('shard', 3); c.pack.add('songbox', 1); } if (s === 'chime' && e === 1) NOTES.forEach((n, i) => c.audio.chime(n - 12, 1, 4, (i - 2) * 0.3)); if (s === 'age') this.burst(W.end!.clone().setY(W.end!.y + 1.4), e === 1 ? 26 : 6, e === 1 ? [2.4, 1, 0.25] : [0.3, 2, 0.5], 3.2); if (s === 'chasm') this.burst(W.end!.clone().setY(W.end!.y + 4), 24, e === 1 ? [0.7, 1.6, 0.5] : [0.9, 0.9, 1.6], 7);
-    this.soon(5, () => c.loot({ seed: hash32(stead.seed, 0xe4d, e), tier: 3 }, e === 1 ? 'hoard' : 'relic', 77, 'Given to you, or left where you would find it')); void d;
+    this.owed = () => { this.owed = null; c.loot({ seed: hash32(stead.seed, 0xe4d, e), tier: Math.max(2, stead.tier) as 2 | 3 }, e === 1 ? 'hoard' : 'relic', 77, 'Given to you, or left where you would find it'); }; this.soon(5, () => this.owed?.()); void d;
   }
   private burst(p: V3, n: number, col: Rgb, up: number) { for (let i = 0; i < n && this.puffs.length < 30; i++) { const t = Math.random() * 6.28, q = Math.random(); this.puffs.push({ p: p.clone(), v: V(Math.sin(t) * q * 4, up * (0.5 + 0.6 * Math.random()), Math.cos(t) * q * 4), t: 0, c: col, r: 0.3 + Math.random() * 0.8, up }); } }
 
@@ -166,6 +167,6 @@ export class UnderRoom implements Room {
     if (!M.m) put('who', W.who!, 'Somebody', far(W.who!), true); else if (this.left) { T.works.forEach((w, i) => { if (this.did(i)) return; const q = s === 'fog' ? this.calves[i] : null; if (q) { if (q.lead) { if (!out.some((o) => o.key === 'fold')) put('fold', W.fold!, 'The fold', `Lead it here. ${far(W.fold!)}`, true); } else if (q.pos.distanceTo(feet) < 26) put(w.key, q.pos, w.label, far(q.pos), true); return; } put(w.key, this.at(w.key), w.label, far(this.at(w.key)), true, 3.4); }); if (s === 'fog' && !out.length) put('river', W.w1!, 'The river of fog', 'Listen for the bells', true, 12); } else if (!M.e) put('end', W.end!, T.end.label, far(W.end!), true, 3);
     if (feet.distanceTo(W.camp!) > 14 && feet.distanceTo(W.camp!) < 150) put('camp', W.camp!, 'Camp', far(W.camp!)); if (s === 'stillsea' && !this.boat.on && this.boat.p.distanceTo(feet) > 8) put('boat', this.boat.p, 'Boat', far(this.boat.p)); const o = this.deck.wayOut(feet); if (o.far > 14) out.push({ key: 'out', pos: V(o.pos.x, o.pos.y + 2, o.pos.z), label: 'Way out', sub: `${Math.round(o.far)} m by the path`, css: '#bfe8ff', edge: true }); void c; return out;
   }
-  dispose() { this.life.leave(); this.people.dispose(); this.deck.dispose(); }
+  dispose() { this.owed?.(); this.life.leave(); this.people.dispose(); this.deck.dispose(); }
 }
 const EU = new THREE.Euler();

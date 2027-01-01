@@ -8,6 +8,7 @@ import { K, Kit } from '../../../render/stationkit';
 import { UnderKit } from '../../../render/steads/underland';
 import { UnderLife } from '../../../render/steads/underland-life';
 import { AIR } from '../../../render/steads/underland-look';
+import { Breath, crown } from '../../../render/steads/undermouth';
 import { properName } from '../../../universe/names';
 import type { Prop, PropKind } from '../../../universe/openplan';
 import { sortOf, type Big } from '../../../universe/underland';
@@ -20,13 +21,16 @@ import { TALE } from './words';
 /** A hole with a warm wind coming out of it, somebody beside it who lends out sails, and a country at the bottom. */
 export class UnderPlace extends SteadPlace {
   /** For tools/underland.mjs: any of them, behind any door. */ static force: Big | null = null;
-  sort: Big; kit: UnderKit | null = null; life: UnderLife | null = null; mark: Mark; called: string; readonly keeper: string; private mouth: Mouth | null = null; private dig: Generator<void, Mouth> | null; private soul: Soul; private met = false; private back = false; private flags: { m: THREE.Mesh; r: number }[] = []; /** Milliseconds the slowest spoonful took, and going in: for the tools. */ readonly slow: string[] = []; readonly cost = { step: 0, enter: 0 };
+  sort: Big; kit: UnderKit | null = null; life: UnderLife | null = null; mark: Mark; called: string; readonly keeper: string; private mouth: Mouth | null = null; private dig: Generator<void, Mouth> | null; private soul: Soul; private met = false; private back = false; private breath: Breath | null = null; private flags: { m: THREE.Mesh; r: number }[] = []; /** Milliseconds the slowest spoonful took, and going in: for the tools. */ readonly slow: string[] = []; readonly cost = { step: 0, enter: 0 };
   constructor(stead: Stead, body: PlanetBody, c: Ctx) {
     super(stead, body, c); this.sort = UnderPlace.force ?? sortOf(body.def.seed, stead.nth); this.mark = markOf(c, stead, body); this.most = 4; const r = this.rng, g = this.ground; this.called = new Rng(hash32(stead.seed, 0xca11)).pick(TALE[this.sort].names);
     this.dig = mouthOf(c.world, this.seat, stead.seed, AIR[this.sort].hue); const p = (k: PropKind, x: number, z: number, a: number, n = 0): Prop => ({ k, x, z, r: a, n, seed: hash32(stead.seed, x * 8, z * 8, 3) });
     const props = [p('fire', 10.5, 12, 0), p('bench', 10.5, 14.3, Math.PI), p('ridge', 16.5, 12.5, -1.9), p('stack', 13.5, 7.4, 0.4), p('lamp', 5.2, 8.6, 0), p('lamp', -5.4, 7.6, 0), p('line', 17.5, 6, 0.8)]; this.clear([{ x: 0, z: 4, r: 9 }, { x: 11, z: 11, r: 8 }]); const k = new Kit(); this.drawAll(k, props, true); for (const q of props) if (q.k !== 'fire' && q.k !== 'line' && q.k !== 'ridge') { const w = q.k === 'bench' ? [0.9, 0.22, 0.45] : q.k === 'lamp' ? [0.14, 0.14, 3] : [1.3, 0.7, 1.2]; this.S.box({ x: q.x, z: q.z, r: q.r, hx: w[0]!, hz: w[1]!, y0: g(q.x, q.z) - 1, y1: g(q.x, q.z) + w[2]!, top: true }); }
     // Poles round the hole with long flags on them, and every flag standing straight up in the wind from underneath.
     this.later(() => { const cloth = this.culture.colours.map((q) => new THREE.Color(q)); for (let i = 0; i < 7; i++) { const a = 0.45 + i * 0.9, q = 8.2 + (i % 2) * 1.4, x = Math.sin(a) * q * 1.1, z = Math.cos(a) * q, y = g(x, z); k.mat([0.16, 0.1, 0.06], K.metal).bar([x, y - 1, z], [x * 0.96, y + 3.6, z * 0.96], 0.07); const C = cloth[i % 3]!, f = flag([C.r, C.g, C.b]), m = this.mesh(f, undefined, this.many(), false); m.position.set(x * 0.96, y + 3.5, z * 0.96); this.flags.push({ m, r: a }); } });
+    // And a broken crown of rock, and what comes up through it, to be seen from the next hill.
+    this.later(() => { for (const q of crown(k, g, new Rng(hash32(stead.seed, 0xc0)), this.soil(), AIR[this.sort].hue)) this.S.box({ x: q.x, z: q.z, r: 0, hx: q.r, hz: q.r, y0: g(q.x, q.z) - 2, y1: g(q.x, q.z) + 4 }); });
+    this.later(() => { const r0 = g(0, 0); this.breath = new Breath(c.world, this.floating, r0 - 1, AIR[this.sort].hue); });
     this.later(() => { for (let i = 0; i < 3; i++) { const x = 7.1 + i * 0.5, z = 9.2 - i * 0.35, y = g(x, z); k.mat(i % 2 ? [0.5, 0.16, 0.06] : [0.55, 0.45, 0.28], K.metal, i).bar([x, y, z], [x + 0.3, y + 2, z - 0.2], 0.1); } });
     this.lamps.push({ x: 10.5, y: g(10.5, 12) + 1, z: 12, c: [1, 0.5, 0.2], p: 2.6, r: 11, far: true }, { x: 0, y: g(0, 0) + 1.5, z: 0, c: AIR[this.sort].hue, p: 1.6, r: 9 }); this.fires.push({ x: 10.5, y: g(10.5, 12) + 0.12, z: 12, size: 0.9, smoke: 0.4, spit: 0.05 }); this.finish(k); this.keeper = properName(new Rng(stead.seed ^ 0x4ee9)); this.soul = this.add({ pos: V(6.2, g(6.2, 10.4), 10.4), seed: r.seed() & 0xffffff, face: V(-0.3, 0, 1).normalize() });
   }
@@ -40,7 +44,7 @@ export class UnderPlace extends SteadPlace {
   }
   tick(dt: number) {
     const c = this.c; if (c.room) return; const m = this.mouth; if (this.dig && this.far < 500) { const g = this.dig; spend(3, () => { const r = g.next(); if (r.done) { this.mouth = r.value; this.body.group.add(r.value.group); this.dig = null; } return !!r.done; }); } if (this.far < 420) this.brew(); else if (this.far > 700 && this.kit) this.forget();
-    if (m) m.glow.value = 0.8 + 0.3 * Math.sin(c.time * 0.7); if (!c.feet) return; if (this.far < 45) c.found(asSite(this.stead), `${this.called}, and it goes down a long way`); for (const f of this.flags) { const q = Math.sin(c.time * 2.1 + f.r * 3); f.m.rotation.set(0.12 * q, f.r + 0.2 * Math.sin(c.time * 0.7 + f.r), 0.1 * Math.cos(c.time * 2.7 + f.r)); f.m.scale.y = 1 + 0.07 * Math.sin(c.time * 5 + f.r * 5); }
+    this.breath?.set(c.time, this.far > 2600 ? 0 : 0.05 + 0.5 * (this.u.uDim!.value as THREE.Color).r); if (m) m.glow.value = 0.8 + 0.3 * Math.sin(c.time * 0.7); if (!c.feet) return; if (this.far < 45) c.found(asSite(this.stead), `${this.called}, and it goes down a long way`); for (const f of this.flags) { const q = Math.sin(c.time * 2.1 + f.r * 3); f.m.rotation.set(0.12 * q, f.r + 0.2 * Math.sin(c.time * 0.7 + f.r), 0.1 * Math.cos(c.time * 2.7 + f.r)); f.m.scale.y = 1 + 0.07 * Math.sin(c.time * 5 + f.r * 5); }
     if (this.talking && c.talk.isOpen && Math.hypot(this.me.x - this.talking.x, this.me.z - this.talking.z) > 9) { c.talk.close(); this.talking = null; } const d = Math.hypot(this.me.x - this.soul.pos.x, this.me.z - this.soul.pos.z); if (this.back) { this.back = false; this.met = true; c.shout(this.keeper, this.mark.e ? 'I heard about it. You hear everything up here, if you lean over.' : 'Up again? You have got some of it on your boots.'); } else if (!this.met && c.free && d < 14) { this.met = true; this.soul.pose = 'wave'; c.shout(this.keeper, `${this.culture.hello} Feel that? Warm, and it never stops. ${this.called} is down there.`); } if (this.met && this.soul.pose === 'wave' && d < 4) this.soul.pose = 'stand'; void dt;
   }
   private talk(line?: string) {
@@ -55,7 +59,7 @@ export class UnderPlace extends SteadPlace {
   override floor(p: THREE.Vector3) { const a = super.floor(p), l = this.by(p); if (!l) return a; const f = this.mouth!.rock.floor(l.x, l.y, l.z, 12); return f === null ? a : Math.max(a, f + this.stead.h); }
   override ceiling(p: THREE.Vector3) { const a = super.ceiling(p), l = this.by(p); if (!l) return a; const f = this.mouth!.rock.ceiling(l.x, l.y, l.z, 9); return Number.isFinite(f) && f < l.y + 9 ? Math.min(a, f + this.stead.h) : a; }
   override blocked(p: THREE.Vector3) { if (super.blocked(p)) return true; const l = this.by(p); return !!l && this.mouth!.rock.at(l.x, l.y, l.z) < 0; }
-  override dispose() { this.forget(); if (this.mouth) { this.body.group.remove(this.mouth.group); this.mouth.dispose(); } super.dispose(); }
+  override dispose() { this.forget(); this.breath?.dispose(); if (this.mouth) { this.body.group.remove(this.mouth.group); this.mouth.dispose(); } super.dispose(); }
 }
 /** A long thin flag, standing up. */
 function flag(c: Rgb): THREE.BufferGeometry { const k = new Kit(); k.mat(c, K.metal, 1); for (let i = 0; i < 5; i++) k.box(0.05 * Math.sin(i * 1.4), i * 0.62, 0, 0.5 - i * 0.07, 0.64, 0.02, 0.005); return k.build(); }

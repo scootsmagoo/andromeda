@@ -96,7 +96,7 @@ class Express implements Wonder, Host {
 
   private switchyard() {
     const N = this.n, L = N.line, c = this.c; if (this.aim < 0) { if (this.right >= 3) return; if (this.t < 3) return; this.aim = L.nextPoints(N.head, this.right || this.missed ? 15e3 : 23e3); const f = this.lamps[this.aim]!; f.hull = f.hullMax; f.pos.copy(N.land.heads[this.aim]!.p).add(N.at); L.points[this.aim]!.side.k = 0; this.swing[this.aim] = 0; N.land.blocks[this.aim] = true; this.choose(); c.say(this.right ? 'Another set of points ahead' : 'Points ahead', 'Shoot the red lamp beside the line'); this.sound.toot(); return; }
-    const p = L.points[this.aim]!, go = L.away(N.head, p.s); if (go < 190 && go > -4000) { const was = this.aim; if (p.side.k < 0.5) this.ram(was, p.s); else { this.right++; if (this.right >= 3) { this.say('guard', LINES.over[2]!); this.after(7, () => this.stage === 'points' && this.begin('dock')); c.audio.discover(); } } this.aim = -1; this.t = this.right >= 3 ? 0 : -3; this.choose(); }
+    const p = L.points[this.aim]!, go = L.away(N.head, p.s); N.want = this.swing[this.aim] && go > 3500 ? 1700 : PACE.points; N.pull = N.want > 1000 ? 160 : 90; if (go < 190 && go > -4000) { const was = this.aim; if (p.side.k < 0.5) this.ram(was, p.s); else { this.right++; if (this.right >= 3) { this.say('guard', LINES.over[2]!); this.after(7, () => this.stage === 'points' && this.begin('dock')); c.audio.discover(); } } this.aim = -1; this.t = this.right >= 3 ? 0 : -3; this.choose(); }
   }
   private turned(i: number) { this.swing[i] = 1; this.sound.points(); this.c.say('The points are over', 'The train goes round'); this.c.ord.blast(this.lamps[i]!.pos.clone(), O, 16, 0.6); this.after(1.2, () => this.stage === 'points' && this.right < 2 && this.say('guard', LINES.over[Math.min(1, this.right)]!)); this.choose(); }
   /** Nothing has ever stopped it. It does take the edge off. */
@@ -197,14 +197,14 @@ class Express implements Wonder, Host {
 
   // ------------------------------------------------------------ every frame
 
-  away(dt: number) { if (!this.n.ready) return; this.ran = false; this.now += dt; if (this.stage !== 'over') this.n.want = PACE.aboard; if (this.stage === 'rest') { this.n.want = 0; } this.step(dt); this.ran = false; this.nowIn = true; this.sound.quiet(); this.glide = -1; if (this.stage === 'dock') this.back = true; else if (this.stage === 'over' || this.stage === 'rest') this.back = true; }
+  away(dt: number) { if (!this.n.ready) return; this.ran = false; this.now += dt; if (this.stage !== 'over') this.n.want = PACE.aboard; if (this.stage === 'rest') { this.n.want = 0; } this.step(dt); this.ran = false; this.nowIn = true; this.glide = -1; if (this.stage === 'dock') this.back = true; else if (this.stage === 'over' || this.stage === 'rest') this.back = true; }
   update(dt: number, c: WildCtx) {
-    const N = this.n; N.grow(7); if (!N.ready) return; this.now += dt; this.t += dt; if (this.nowIn) { this.nowIn = false; if (this.back && this.film < 0 && !this.drive.on) { this.back = false; N.beside(TAIL + 150, 0, 60, a); N.beside(TAIL - 200, 0, 50, b); c.put(a.clone(), b.clone(), 0, true); c.flight.vel.copy(N.vel); this.slip.reset(); } }
+    const N = this.n; N.grow(7); if (!N.ready) return; this.now += dt; this.t += dt; if (this.nowIn) { this.nowIn = false; if (this.film >= 0) { this.film = 0; this.n.rails.front = 6200; } if (this.back && this.film < 0 && !this.drive.on) { this.back = false; N.beside(TAIL + 150, 0, 60, a); N.beside(TAIL - 200, 0, 50, b); c.put(a.clone(), b.clone(), 0, true); c.flight.vel.copy(N.vel); this.slip.reset(); } }
     this.step(dt); this.ran = false; for (let i = 0; i < this.queue.length; i++) if (this.queue[i]!.at <= this.now) { this.queue.splice(i--, 1)[0]!.run(); }
     if (!(c.flight.mode === 'fly' && c.flying)) this.slip.measure(c.here); const w = this.slip.w, k = this.slip.k;
     if (this.glide > 2.1) { this.glide = -1; if (this.stage === 'dock' || this.stage === 'over' || this.stage === 'rest') { c.into((s) => new Aboard(s, this, c)); } }
     switch (this.stage) {
-      case 'chase': if (this.intro < 0 && c.flying && c.far < 76e3 && !c.has('seen')) { this.home = N.line.wrap(N.head + 2500); this.intro = 0; } if (this.intro >= 0) break; if (c.flying && c.far < 76e3) this.once('hail', () => { this.tell('guard', LINES.hail, 1.5, true); }); if (k > 0.45 && c.flying) this.catchUp(); break;
+      case 'chase': if (this.intro < 0 && c.flying && c.far < 76e3 && !c.has('seen')) { this.home = N.line.wrap(N.head + 2500); this.intro = 0; } if (this.intro >= 0) break; if (c.flying && c.far < 76e3) if (!c.has('hailed')) this.once('hail', () => { c.done('hailed'); this.tell('guard', LINES.hail, 1.5, true); }); if (k > 0.45 && c.flying) this.catchUp(); break;
       case 'freight': this.help(dt, w.y > 0 && w.far < 900 && Math.abs(w.back - TRAIN[CUTS[Math.min(2, this.cuts)]!]!.back) < 900, 9, 'The coupling is lower down', 'Go under the rails and look up between the wheels'); break;
       case 'gang': this.fight(dt); break; case 'points': this.switchyard(); break;
       case 'dock': this.once('fast', () => this.after(24, () => this.stage === 'dock' && this.say('guard', LINES.faster[1]!))); break;

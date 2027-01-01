@@ -1,0 +1,19 @@
+/** What goes by outside the windows: stars drawn out into lines, rocks, the lamps of signals, and now and then the inside of a mountain. For `Heaven`; the train goes along -z. */
+export const ROOM_SKY_PARS = /* glsl */ `uniform float uGo, uFast, uTun;
+float hs(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + 1.0), f.x), f.y); }
+/** Cells on a pipe round the train: w of them round, each l metres long, on a pipe r metres out. */
+float cells(float a, float z, float w, float l, float seed, float thin, float some) { vec2 p = vec2(a * w, z / l), id = floor(p); id.y = mod(id.y, 1024.0); vec2 f = fract(p); float h = hs(id + seed); if (h > some) return 0.0; float c = 0.25 + 0.5 * hs(id + seed + 7.3), d = abs(f.x - c), e = max(fwidth(a) * w, 0.0) ; if (e > 0.9) e = 0.0; float k = max(thin, e * 0.8); return smoothstep(k, 0.0, d) * (thin / k) * smoothstep(0.0, 0.35, f.y) * smoothstep(1.0, 0.45, f.y) * (0.35 + 0.65 * h / some); }`;
+export const ROOM_SKY = /* glsl */ `
+  float r = max(length(d.xy), 0.03), a = atan(d.x, d.y) / 6.2831853 + 0.5, s = d.z / r, ends = 1.0 / (1.0 + 0.05 * s * s);
+  vec2 m = vec2(d.z * 2.2 + d.x, d.y * 2.6 - d.x * 0.7); float n = vn(m * 1.7 + 4.0) * 0.6 + vn(m * 4.3) * 0.28 + vn(m * 11.0) * 0.12, band = exp(-pow(abs(d.y * 0.9 + d.z * 0.22 + 0.1 * n - 0.28), 2.0) * 9.0);
+  vec3 c = vec3(0.008, 0.01, 0.022) + band * mix(vec3(0.035, 0.03, 0.06), vec3(0.17, 0.1, 0.075), n * n * 1.6) * (0.5 + n);
+  // A large world, a long way off, that keeps up.
+  vec3 pd = normalize(vec3(-0.86, 0.16, -0.5)); float q = dot(d, pd); if (q > 0.88) { vec3 x = normalize(cross(pd, vec3(0.0, 1.0, 0.0))), y = cross(x, pd); vec2 p = vec2(dot(d, x), dot(d, y)) / 0.44; float l = length(p); if (l < 1.0) { vec3 no = vec3(p, sqrt(max(0.0, 1.0 - l * l))); float li = max(0.0, dot(no, normalize(vec3(0.75, 0.35, 0.25)))), b = vn(vec2(p.y * 9.0 + 0.6 * vn(p * 3.0), p.x * 1.2)); c = mix(vec3(0.16, 0.2, 0.32), vec3(0.44, 0.3, 0.2), b) * li * 1.1 + vec3(0.1, 0.2, 0.45) * pow(l, 9.0) * 0.5 * (0.2 + li); } else c += vec3(0.1, 0.2, 0.45) * 0.5 * exp(-(l - 1.0) * 26.0); }
+  // Near things go by faster than far things, and that is all there is to it.
+  float fast = 0.35 + 0.65 * uFast; c += vec3(0.75, 0.8, 1.0) * 0.55 * cells(a, (s * 900.0 - uGo) , 420.0, 300.0, 1.0, 0.10, 0.5) * ends; c += vec3(1.0, 0.85, 0.65) * 0.8 * fast * cells(a, (s * 300.0 - uGo), 170.0, 260.0, 9.0, 0.06, 0.34) * ends; c += vec3(1.0, 0.72, 0.4) * 1.3 * fast * cells(a, (s * 90.0 - uGo), 64.0, 150.0, 23.0, 0.035, 0.16) * ends;
+  // Posts beside the line, each with a lamp on.
+  { float side = abs(d.x), z = d.z / max(side, 0.05) * 46.0 - uGo, y = d.y / max(side, 0.05) * 46.0, k = z / 320.0, f = abs(fract(k) - 0.5) * 320.0, e = max(fwidth(z), 0.01); if (e > 60.0) e = 60.0; float w = 1.4 + e, near = smoothstep(0.14, 0.3, side); c = mix(c, vec3(0.02, 0.015, 0.012), near * smoothstep(w, w * 0.5, f) * min(1.0, 3.0 / w) * step(y, 30.0)); float lm = length(vec2(f / (6.0 + e), (y - 30.0) / 3.5)); c += near * vec3(1.0, 0.62, 0.28) * 2.4 * smoothstep(1.0, 0.0, lm) * min(1.0, 9.0 / (6.0 + e) + 0.25); }
+  // And in the tunnels, rock, and a lamp every so often.
+  if (uTun > 0.003) { float z = s * 30.0 - uGo; vec2 p = vec2(a * 26.0, z * 0.035); float g = vn(p) * 0.6 + vn(p * vec2(3.1, 2.3)) * 0.4, la = abs(fract(z / 140.0) - 0.5) * 140.0; vec3 t = vec3(0.1, 0.066, 0.045) * (0.3 + 1.1 * g) * (0.35 + 2.4 * exp(-la * la * 0.0012)) * ends + vec3(1.0, 0.6, 0.25) * 3.0 * exp(-la * la * 0.03) * smoothstep(0.016, 0.0, abs(abs(a - 0.5) - 0.34)) * ends; c = mix(c, t, uTun); }
+  return c;`;

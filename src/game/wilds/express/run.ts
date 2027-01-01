@@ -85,6 +85,7 @@ export class Night {
   /** How fast the carriages are going by something that moves like `vel`. */ slip(vel: V3) { return this.speed > 1 ? vel.dot(this.vel) / this.speed - this.speed : vel.length(); }
   /** What the engine and the carriages sound like from a point: how near each is. */
   ears(p: V3) { const w = this.where(p, this.w); return { engine: smoothstep(5200, 150, Math.hypot(w.far, Math.max(0, Math.abs(w.back - 280) - 280))), cars: smoothstep(1500, 60, Math.hypot(w.far, Math.max(0, w.back - this.long, -w.back))), w }; }
+  /** Somebody borrowed the train to look at. */ hangAgain() { this.near.add(this.rolling.group); this.nearFx.add(this.rails.group); }
   dispose() { this.land.dispose(); this.rolling.dispose(); this.rails.dispose(); this.steam.dispose(); this.beam.dispose(); this.trail.dispose(); this.glints.dispose(); for (const g of [this.near, this.nearFx, this.far, this.farFx]) g.removeFromParent(); }
 }
 const ZERO = V();

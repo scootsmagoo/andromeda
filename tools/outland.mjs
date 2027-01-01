@@ -8,7 +8,7 @@ export default async (page, shot, base, args) => {
     window.form = async (id, type, more = 0, o = {}) => {
       const { FORMS, formOf } = await import('/src/universe/outland.ts'), l = FORMS[type]; let r = await stead('outland', { nth: 0, type, wait: 0.2, ...o }); const at = l.indexOf(formOf(type, G.near.body.def.seed, 0)), n = ((l.indexOf(id) - at + l.length) % l.length) + more * l.length; if (n) r = await stead('outland', { nth: n, type, wait: 0.2, ...o });
       const layer = G.field.layers.find((l) => l.up instanceof Map && l.makers); for (let i = 0; i < 200 && !window.P; i++) { await run(0.1); await new Promise((r) => setTimeout(r, 40)); window.P = layer.up.get(S.id)?.p ?? null; }
-      for (let i = 0; i < 300 && !P.ready; i++) await run(0.1); await run(1.5); return { ...r, ready: P.ready, tris: Math.round((P.k.ni + P.soft.idx.length) / 3e3), boxes: P.S.boxes.length, slabs: P.S.slabs.length, folk: P.folk.all.length };
+      for (let i = 0; i < 300 && !P.ready; i++) await run(0.1); await run(1.5); hud(true); return { ...r, ready: P.ready, tris: Math.round((P.k.ni + P.soft.idx.length) / 3e3), boxes: P.S.boxes.length, slabs: P.S.slabs.length, folk: P.folk.all.length };
     };
     /** Stands at patch metres, looking at others. With a height, hangs there for the picture. */
     window.spot = async (x, z, tx, tz, ty = 2, up = null) => { const R = G.near.body; void R; const g = P.seat, y = up ?? P.level(x, z) + 0.1, p = g.global(x, y, z, new V()), t = g.global(tx, ty, tz, new V()); stand(p, level(t.clone().sub(p), p)); G.walker.pos.copy(p); face(t); if (up !== null) { G.walker.grounded = false; } else await run(0.3); };
@@ -39,7 +39,7 @@ export default async (page, shot, base, args) => {
           const h = P.now.left[0], was = P.now.left.length, st = P.now.step; if (!(await by(h, 0.9))) return { no: 'footing', h, log }; await run(0.2); let A = G.field.act; if (A?.label !== h.label) { await by(h, 0.3); A = G.field.act; } if (A?.label !== h.label) return { no: 'act', want: h.label, got: A?.label, h, me: [F(P.me.x, 1), F(P.me.y, 1), F(P.me.z, 1)], log }; if (A.hold) await keep('KeyE', A.hold + 0.35); else await tap('KeyE'); await run(0.3); if (P.now && P.now.step === st && P.now.left.length === was) return { stuck: h.label, hold: A.hold, log }; log.push(`${h.label} ${toasts().slice(-1)[0] ?? ''}`); }
         return { over: !P.now && P.has2(`t-${id}`), paid: G.deals.p.credits - pay0, regard: F(P.regard.n, 1), log, peril: P.peril.state };
       }, [b, +(c ?? 0)]); ok(`${b} can be done`, end?.over && end.paid > 0); await go('after', async () => { await run(3); free(true); await spot(P.hearth.x + 8, P.hearth.z + 5, P.hearth.x, P.hearth.z); return toasts(); }); await look(`job-${a}-${b}`);
-      const again = await go('coming back', async () => { const v = P.who(P.form.tasks[0].role), out = {}; await run(35); await meet(v); out.s = saying().slice(0, 140); await tap('Escape'); return out; }); ok('is remembered', !!again?.s);
+      const again = await go('coming back', async () => { const v = P.who(P.form.tasks[0].role), out = {}; await run(35); out.m = await meet(v); out.at = [v.soul.pos.x, v.soul.pos.y, v.soul.pos.z, P.me.x, P.me.y, P.me.z].map((n) => F(n, 1)); out.st = [v.soul.gone, v.wait, v.way.length, P.peril.state, P.hour]; out.s = saying().slice(0, 140); await tap('Escape'); return out; }); ok('is remembered', !!again?.s);
     }
     if (part === 'peril') {
       await go(q, async ([f, t]) => { const q = await form(f, t); hour(G.near.body, S.dir, 0.5); await run(1); return q; }, [a, TYPE[a]]);

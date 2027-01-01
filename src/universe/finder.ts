@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng, hash32 } from '../core/rng';
 import type { WonderKind } from './outskirts';
-import type { SteadKind } from './steads';
+import { STEAD_KINDS, type SteadKind } from './steads';
 import { SITE_CELL, SITE_KINDS, explorable, type Site, type SiteKind, type Sites } from './sites';
 
 /**
@@ -149,8 +149,9 @@ export function work<T>(job: { gen: Generator<void, T>; out?: T; done?: boolean 
 
 /** "Two caves, a nest and a crashed ship", for somebody coming in from above. */
 export function sum(sites: readonly { kind: SpotKind }[], cities = 0): string {
-  const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], parts: string[] = cities ? [cities === 1 ? 'one city' : `${NUM[cities] ?? cities} cities`] : [], kinds = [...new Set(sites.map((s) => s.kind))];
+  const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], parts: string[] = cities ? [cities === 1 ? 'one city' : `${NUM[cities] ?? cities} cities`] : [], rank = (k: SpotKind) => (STEAD_KINDS as readonly string[]).indexOf(k), all = [...new Set(sites.map((s) => s.kind))].sort((a, b) => (rank(a) < 0 ? 99 : rank(a)) - (rank(b) < 0 ? 99 : rank(b))), kinds = all.length > 5 ? all.slice(0, 4) : all;
   for (const k of kinds) { const n = sites.filter((s) => s.kind === k).length, w = n > 1 ? WORD[k].many : WORD[k].one; parts.push(`${n > 1 ? NUM[n] ?? n : /s$/.test(WORD[k].one) ? 'some' : /^[AEIOU]/.test(w) ? 'an' : 'a'} ${w.toLowerCase()}`); }
+  const left = sites.filter((s) => !kinds.includes(s.kind)).length; if (left) parts.push(`${left} other places`);
   const t = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '';
   return t && t[0]!.toUpperCase() + t.slice(1);
 }

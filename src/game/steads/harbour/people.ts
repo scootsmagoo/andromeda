@@ -6,7 +6,7 @@ import type { Act, Sight } from '../../field';
 import { Folk, type Day, type Haunt, type Lanes, type Villager } from '../folk';
 import { openMarket } from '../market';
 import type { Port } from './index';
-import { clock, passagesFrom, portsOf, shipsAt } from './office';
+import { boatsAt, clock, passagesFrom, portsOf, shipsAt } from './office';
 
 export interface Opt { label: string; note?: string; off?: string; pick(): void }
 /** Who somebody is, in a word, for over their name. */
@@ -124,8 +124,9 @@ export class Crew {
   /** What is chalked up on the long wall. */
   board() {
     const p = this.p, c = p.c, all = passagesFrom(c, p.stead, p.body), ships = shipsAt(c, p.stead, p.body), R = p.body.def.radius; c.audio.blip(); p.seat.global(0, 0, 0, new THREE.Vector3()); void R;
-    const o: Opt[] = all.filter((q) => q.book).slice(0, 5).map((q) => ({ label: `Passage to ${q.to.name}`, note: `${clock(q.hour)}, ${q.fare} cr`, off: q.off ?? undefined, pick: () => { p.shut(); q.book!(); } }));
-    o.push({ label: 'Read the whole board', pick: () => { p.shut(); c.read(`Passages from ${p.stead.name}`, [all.length ? all.map((q) => `${clock(q.hour)}, ${q.to.name}, ${q.km} km, by the ${q.ship}`).join('. ') + '.' : 'Nothing sails from here today.', ships.length ? ships.map((s) => `The ${s.name}, ${s.sort}: ${s.note}`).join('. ') + '.' : ''].filter(Boolean).join(' ')); } });
-    for (const q of all) c.done(q.to as never, 'seen'); const first = all[0]; p.tell({ name: this.by.get('master')!.name, title: 'Harbourmaster', at: null }, first ? `Next out is the ${first.ship}, ${clock(first.hour)}, for ${first.to.name}. It’s ${first.km} km, and the captain is nearly sober.` : 'Nothing sails today. Look again tomorrow, or buy a boat.', o);
+    const o: Opt[] = all.filter((q) => q.book).slice(0, 4).map((q) => ({ label: q.to.id === p.stead.id ? 'A trip out and back' : `Passage to ${q.to.name}`, note: `${q.when ? `Leaves ${q.when}` : clock(q.hour)}, ${q.fare} cr`, off: q.off ?? undefined, pick: () => { p.shut(); q.book!(); } }));
+    const boats = boatsAt(c, p.stead, p.body); if (boats.length) o.push({ label: 'I want a boat of my own', note: 'Hire for the day, or buy', pick: () => { c.audio.blip(); p.tell({ name: this.by.get('master')!.name, title: 'Harbourmaster', at: null }, 'You can hire one for the day or have one for good. They float, all of them. I check.', boats.map((q) => ({ label: q.label, note: q.note, off: q.off, pick: () => { p.shut(); q.take(); } }))); } });
+    o.push({ label: 'Read the whole board', pick: () => { p.shut(); c.read(`Passages from ${p.stead.name}`, [all.length ? all.map((q) => `${clock(q.hour)}, ${q.to.id === p.stead.id ? 'out and back' : `${q.to.name}, ${q.km} km`}, by the ${q.ship}`).join('. ') + '.' : 'Nothing sails from here today.', ships.length ? ships.map((s) => `The ${s.name}, ${s.sort}: ${s.note}`).join('. ') + '.' : ''].filter(Boolean).join(' ')); } });
+    for (const q of all) c.done(q.to as never, 'seen'); const first = all[0]; p.tell({ name: this.by.get('master')!.name, title: 'Harbourmaster', at: null }, first ? first.to.id === p.stead.id ? `Next out is the ${first.ship}, ${clock(first.hour)}. She goes out to look at the sea and comes home again. People pay for that.` : `Next out is the ${first.ship}, ${clock(first.hour)}, for ${first.to.name}. It’s ${first.km} km, and the captain is nearly sober.` : 'Nothing sails today. Look again tomorrow, or buy a boat.', o);
   }
 }

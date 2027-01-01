@@ -2976,7 +2976,7 @@ export class Game {
     const R = this.strange.inside;
     w.sealedSun = R?.sun ? { dir: V().copy(R.sun.dir).normalize().applyQuaternion(R.quat), color: R.sun.color } : null;
     if (R) { w.sealed = R.glow; w.eye = R.eye; }
-    w.indoors += ((R || roofed?.sheltered(roofed.toLocal(seat, V())) ? 1 : 0) - w.indoors) * (dt > 0 ? damp(2.5, dt) : 1);
+    w.indoors += ((R || this.field.roofed || roofed?.sheltered(roofed.toLocal(seat, V())) ? 1 : 0) - w.indoors) * (dt > 0 ? damp(2.5, dt) : 1);
     w.onFoot = this.mode === 'foot';
     const car = this.walker ? this.cars.at : null, flying = !this.walker && this.mode === 'ship';
     w.rush = !this.save.motion ? 0 : this.mount ? smoothstep(16, 60, this.mount.speed) : car ? smoothstep(9, 45, Math.abs(this.cars.speed)) : flying ? smoothstep(60, 420, f.speed) * (f.mode === 'landed' ? 0 : 1) : 0;

@@ -10,6 +10,7 @@ import type { Voice } from './voice';
 
 /** What is particular to each people: the machinery in their streets, and what it does when it is all put right. */
 export interface Host {
+  readonly group: THREE.Group;
   readonly city: City; readonly c: Ctx; readonly rays: Rays; readonly voice: Voice; readonly skin: Skin; readonly gr: Ground; readonly stone: Rgb3; readonly trim: Rgb3; readonly time: number; readonly night: number; readonly woke: boolean; readonly worked: boolean; readonly me: THREE.Vector3;
   /** Draws something that moves, round its own middle, and puts it somewhere. */ part(fn: (m: Mason) => void, x?: number, y?: number, z?: number, from?: THREE.Object3D): THREE.Mesh;
   near(x: number, z: number, reach?: number): number; do(key: string, x: number, y: number, z: number, reach: number, label: string, fn: () => void, o?: { hold?: number; off?: string | null }): Act;
@@ -29,6 +30,7 @@ export abstract class Works {
 }
 
 /** Water, from a cistern, by three stones with a bend cut in them. */
+const WATER = [0.5, 0.78, 0.9] as const;
 class Water extends Works {
   private drums: THREE.Mesh[]; private front = [0, 0, 0, 0]; private long: number[]; private cap: THREE.Mesh; private told = 0;
   constructor(h: Host) {
@@ -45,20 +47,22 @@ class Water extends Works {
   acts(out: Act[]) { if (this.h.worked) return; this.st.forEach((s, i) => out.push(this.h.do(`st${i}`, s.x, s.y + 0.6, s.z, 4.6, 'Turn the channel stone', () => this.shove(i)))); }
   wake(t: number, dt: number) {
     const h = this.h, w = h.city.works, up = ease((t - 0.5) / 3.5); this.cap.position.y = w.y + 0.9 + up * 3.4; this.cap.rotation.y = up * Math.PI * 0.25 + (t > 4 ? h.time * 0.08 : 0); h.skin.glow[13] = Math.max(0, (t - 2.5) * 13); const n = h.near(w.x, w.z, 260); if (n <= 0) return;
-    if (t > 2.5) { h.rays.glow(w.x, w.y + 2.2, w.z, 4.5, ICE, 0.35 * h.skin.u.uGain.value); const k = t < 30 ? 26 : 9; for (let s = 0; s < 4; s++) if (Math.random() < dt * k * 0.25) { const a = (s * Math.PI) / 2, r = 52 + Math.random() * 3; h.rays.puff(1, Math.sin(a) * r + Math.cos(a) * (Math.random() * 15 - 7.5), h.city.ground(Math.sin(a) * r, Math.cos(a) * r) + 0.6, Math.cos(a) * r - Math.sin(a) * (Math.random() * 15 - 7.5), 1.6, [0.62, 0.7, 0.72], { up: 1.6, size: 2.4, a: 0.2, life: 3 }); } for (const s of [-1, 1]) for (let i = 0; i < 2; i++) if (Math.random() < dt * 22) { const a = Math.random() * TAU; h.rays.mote(s * 62, h.city.ground(s * 62, 0) + 1, 0, Math.cos(a) * 1.6, 7 + Math.random() * 2, Math.sin(a) * 1.6, 0.8, 0.22, [0.7, 0.85, 0.9], 0.8); } }
+    if (t > 2.5) { const g = h.skin.u.uGain.value, run = ease((t - 2.5) / 2), big = t < 40 ? 1.5 : 1; h.rays.glow(w.x, w.y + 2.2, w.z, 6, ICE, 0.45 * g);
+      // Eight jets, thrown out over the edge of the top step, and one straight up.
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + TAU / 16, v = (4.6 + 0.35 * Math.sin(h.time * 2.3 + i * 2)) * big, up = (9 + 0.7 * Math.sin(h.time * 3.1 + i)) * Math.sqrt(big), T = 2.1 * big, N = 7; let px = w.x, py = w.y + 3, pz = w.z; for (let k = 1; k <= N; k++) { const q = (k / N) * T * run, r = v * q, y = w.y + 3 + up * q - 4.9 * q * q, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r; h.rays.beam(px, py, pz, x, y, z, 0.28 + k * 0.1, WATER, (0.62 - k * 0.055) * (0.25 + 0.3 * g)); px = x; py = y; pz = z; } }
+      const H = (11 + Math.sin(h.time * 1.7)) * big * run; for (let k = 0; k < 4; k++) h.rays.beam(w.x, w.y + 2 + (H * k) / 4, w.z, w.x, w.y + 2 + (H * (k + 1)) / 4, w.z, 1.3 - k * 0.15, WATER, (0.6 - k * 0.1) * (0.25 + 0.3 * g)); if (Math.random() < dt * 12) h.rays.puff(1, w.x, w.y + 2 + H, w.z, 1.2, [0.3, 0.36, 0.4], { up: 0.5, size: 1.6, a: 0.16, life: 2 }); const k = t < 30 ? 26 : 9; for (let s = 0; s < 4; s++) if (Math.random() < dt * k * 0.25) { const a = (s * Math.PI) / 2, r = 52 + Math.random() * 3; h.rays.puff(1, Math.sin(a) * r + Math.cos(a) * (Math.random() * 15 - 7.5), h.city.ground(Math.sin(a) * r, Math.cos(a) * r) + 0.6, Math.cos(a) * r - Math.sin(a) * (Math.random() * 15 - 7.5), 1.6, [0.62, 0.7, 0.72], { up: 1.6, size: 2.4, a: 0.2, life: 3 }); } for (const s of [-1, 1]) for (let i = 0; i < 2; i++) if (Math.random() < dt * 22) { const a = Math.random() * TAU; h.rays.mote(s * 62, h.city.ground(s * 62, 0) + 1, 0, Math.cos(a) * 1.6, 7 + Math.random() * 2, Math.sin(a) * 1.6, 0.8, 0.22, [0.7, 0.85, 0.9], 0.8); } }
   }
 }
 /** Five who sit and look the wrong way, and one who has sat long enough. */
 class Seats extends Works {
   private heads: THREE.Mesh[]; private king = new THREE.Group(); private torso: THREE.Mesh; private head: THREE.Mesh; private thighs: THREE.Mesh[]; private arms: THREE.Mesh[]; private stands = false; private step = 0;
   constructor(h: Host) {
-    super(h); const face = (m: Mason, s: number, warm: boolean) => { m.in(h.stone, KIND.cyclop); m.box(0, 0, 0, 1.9 * s, 2.9 * s, 2 * s, { w1: 1.5 * s, d1: 1.7 * s }); m.box(0, 1 * s, 1.05 * s, 0.34 * s, 1 * s, 0.5 * s, { d1: 0.1 }); m.in(h.trim, KIND.plain); m.box(0, 2.7 * s, 0, 2.1 * s, 0.5 * s, 2.1 * s, { w1: 1.7 * s, d1: 1.7 * s }); for (const t of [-1, 1]) { m.box(t * 1.05 * s, 0.9 * s, 0, 0.3 * s, 1 * s, 0.5 * s); m.in([0.55, 0.9, 1], KIND.glow, warm ? 35 : 34, 0); m.box(t * 0.42 * s, 1.75 * s, 0.97 * s, 0.42 * s, 0.2 * s, 0.12 * s); m.in(h.trim, KIND.plain); } m.box(0, 0.45 * s, 0.98 * s, 0.9 * s, 0.14 * s, 0.1 * s); };
+    super(h); h.group.add(this.king); const face = (m: Mason, s: number, warm: boolean) => { m.in(h.stone, KIND.cyclop); m.box(0, 0, 0, 1.9 * s, 2.9 * s, 2 * s, { w1: 1.5 * s, d1: 1.7 * s }); m.box(0, 1 * s, 1.05 * s, 0.34 * s, 1 * s, 0.5 * s, { d1: 0.1 }); m.in(h.trim, KIND.plain); m.box(0, 2.7 * s, 0, 2.1 * s, 0.5 * s, 2.1 * s, { w1: 1.7 * s, d1: 1.7 * s }); for (const t of [-1, 1]) { m.box(t * 1.05 * s, 0.9 * s, 0, 0.3 * s, 1 * s, 0.5 * s); m.in([0.55, 0.9, 1], KIND.glow, warm ? 35 : 34, 0); m.box(t * 0.42 * s, 1.75 * s, 0.97 * s, 0.42 * s, 0.2 * s, 0.12 * s); m.in(h.trim, KIND.plain); } m.box(0, 0.45 * s, 0.98 * s, 0.9 * s, 0.14 * s, 0.1 * s); };
     this.heads = this.st.map((s) => h.part((m) => face(m, 1, false), s.x, s.y + 9.6, s.z - 1.2)); h.skin.glow[34] = 0.5;
     const w = h.city.works, G = this.king; G.position.set(w.x, w.y, w.z); this.torso = h.part((m) => { m.in(h.stone, KIND.cyclop); m.box(0, 0, 0, 16, 9, 9, { w1: 14, d1: 8 }); m.box(0, 9, 0, 14, 11, 8, { w1: 19, d1: 9 }); m.box(0, 20, 0, 19, 3, 9, { w1: 9, d1: 7 }); m.in(h.trim, KIND.plain); m.box(0, 7.5, 0.2, 15.2, 1.6, 9.2); m.box(0, 14, 4.4, 5, 5, 0.8, { w1: 4 }); }, 0, 19, -10, G); this.head = h.part((m) => face(m, 3.3, true), 0, 22.6, 0, this.torso);
     this.thighs = [-1, 1].map((s) => h.part((m) => { m.in(h.stone, KIND.cyclop); m.box(0, 0, 0, 6.2, 20, 6.4, { w1: 6.8, d1: 7, under: true }); }, s * 4.6, 19, 10, G)); for (const s of [-1, 1]) h.part((m) => { m.in(h.stone, KIND.cyclop); m.box(0, -1, 0, 6.6, 19, 6.8, { w1: 6.4, d1: 6.6 }); m.in(h.trim, KIND.plain); m.box(0, -1.2, 2.4, 7, 3, 11, { d1: 8 }); m.box(0, 17, 0, 7, 2, 7.2); }, s * 4.6, 2, 10, G);
     this.arms = [-1, 1].map((s) => h.part((m) => { m.in(h.stone, KIND.cyclop); m.box(0, -13, 0, 4, 13, 4.4, { w1: 4.8, d1: 5 }); m.at(0, -13, 0, 0, () => { m.box(0, -2, 5.5, 3.8, 3.8, 14, {}); m.in(h.trim, KIND.plain); m.box(0, -2.2, 13.5, 4.4, 4, 4.4); }); }, s * 11.6, 20.5, 0, this.torso)); h.city.m.S.box({ x: w.x, z: w.z - 10, r: 0, hx: 9, hz: 5, y0: w.y + 19, y1: w.y + 42, top: true, id: 'sit' }); h.city.m.S.box({ x: w.x, z: w.z + 1, r: 0, hx: 8.6, hz: 9, y0: w.y + 15.5, y1: w.y + 22, top: true, id: 'sit' }); for (const s of [-1, 1]) h.city.m.S.box({ x: w.x + s * 4.6, z: w.z + 10.6, r: 0, hx: 3.4, hz: 4.5, y0: w.y, y1: w.y + 20, top: true }); this.swing(9, this.heads);
   }
-  get group() { return this.king; }
   get far() { return [this.st.filter((_, i) => this.right(i)).length, 5] as const; }
   tick(dt: number) {
     const h = this.h; const moving = this.swing(dt, this.heads, 1.4); this.st.forEach((s, i) => { if (!this.right(i) || Math.abs(turn(this.a[i]!, this.heading(i))) > 0.03) return; const q = s.to!, y = h.city.ground(q[0], q[1]) + 4.9; for (const e of [-0.42, 0.42]) { const a = this.a[i]!; h.rays.beam(s.x + Math.sin(a) + Math.cos(a) * e, s.y + 11.45, s.z - 1.2 + Math.cos(a) - Math.sin(a) * e, q[0], y, q[1], 0.07, ICE, (0.22 + 0.08 * Math.sin(h.time * 2 + i)) * h.skin.u.uGain.value); } }); if (!moving && !h.worked && this.far[0] === 5) h.solved();
@@ -130,11 +134,13 @@ class Dial extends Works {
   /** Tells the real time: the sun’s own bearing over the patch. */ hour: () => number = () => 0;
 }
 /** A flame that has to be carried. */
+/** A small round light. */
+const dot = () => { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot((i % n) - 15.5, Math.floor(i / n) - 15.5) / 15.5, a = Math.max(0, 1 - r), v = 255 * Math.min(1, a * a * 0.6 + (r < 0.28 ? 0.7 : 0)); d.set([v, v, v, 255 * Math.min(1, a * 1.5)], i * 4); } const t = new THREE.DataTexture(d, n, n); t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 class Flame extends Works {
-  private left = 0; private lanterns: THREE.Points; private n = 420; private seeds: Float32Array; private lit: boolean[];
+  private left = 0; private lanterns: THREE.Points; private n = 720; private seeds: Float32Array; private lit: boolean[];
   constructor(h: Host) {
     super(h); this.lit = this.st.map((_, i) => h.worked || h.has(`lamp${i}`)); const w = h.city.works; h.part((m) => { m.in(h.trim, KIND.plain); m.lathe(0, 0, 0, [[2.6, 0], [2.3, 0.9], [0.8, 1.4], [0.6, 3], [1.7, 3.8], [1.9, 4.6], [1.5, 4.6], [0, 4]], 20); }, w.x, w.y, w.z - 6); h.city.m.S.drum({ x: w.x, z: w.z - 6, R: 2.5, y0: w.y, y1: w.y + 4, top: true });
-    const g = new THREE.BufferGeometry(); this.seeds = new Float32Array(this.n * 3); for (let i = 0; i < this.n; i++) { const q = h.city.windows[(i * 7) % Math.max(1, h.city.windows.length)] ?? w; this.seeds.set([q.x, q.y, q.z], i * 3); } g.setAttribute('position', new THREE.BufferAttribute(this.seeds.slice(), 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 600); this.lanterns = new THREE.Points(g, new THREE.PointsMaterial({ color: new THREE.Color(5, 2.7, 0.9), size: 1.3, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.lanterns.visible = false; h.part(() => {}).parent?.add(this.lanterns);
+    const g = new THREE.BufferGeometry(); this.seeds = new Float32Array(this.n * 3); for (let i = 0; i < this.n; i++) { const q = h.city.windows[(i * 7) % Math.max(1, h.city.windows.length)] ?? w; this.seeds.set([q.x, q.y, q.z], i * 3); } g.setAttribute('position', new THREE.BufferAttribute(this.seeds.slice(), 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 600); this.lanterns = new THREE.Points(g, new THREE.PointsMaterial({ color: new THREE.Color(5, 2.7, 0.9), size: 3, map: dot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.lanterns.visible = false; h.part(() => {}).parent?.add(this.lanterns);
   }
   get far() { return [this.lit.filter(Boolean).length, 6] as const; } /** Seconds the flame has left. */ get flame() { return this.left; }
   lamps() { return this.st.filter((_, i) => !this.lit[i]); }
@@ -146,7 +152,7 @@ class Flame extends Works {
   wake(t: number) {
     const L = this.lanterns, h = this.h; L.visible = t < 90 || h.night > 0.4; if (!L.visible) return; const P = L.geometry.attributes.position as THREE.BufferAttribute, A = P.array as Float32Array, S = this.seeds; for (let i = 0; i < this.n; i++) { const o = i * 3, go = t < 90 ? t - 3 - (i % 60) * 0.12 : ((h.time * 0.7 + i * 1.37) % 120), up = Math.max(0, go); A[o] = S[o]! + Math.sin(up * 0.3 + i) * up * 0.12; A[o + 1] = S[o + 1]! + up * (1.5 + (i % 7) * 0.16); A[o + 2] = S[o + 2]! + Math.cos(up * 0.27 + i * 2) * up * 0.12; } P.needsUpdate = true; (L.material as THREE.PointsMaterial).color.setRGB(5, 2.7, 0.9).multiplyScalar(h.skin.u.uGain.value * 0.6 * (t < 90 ? Math.min(1, (90 - t) / 20) : 0.5));
   }
-  gone() { this.lanterns.geometry.dispose(); (this.lanterns.material as THREE.Material).dispose(); }
+  gone() { this.lanterns.geometry.dispose(); (this.lanterns.material as THREE.PointsMaterial).map?.dispose(); (this.lanterns.material as THREE.Material).dispose(); }
 }
 /** Weights, and what they hold up. */
 class Scale extends Works {

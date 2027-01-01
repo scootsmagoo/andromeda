@@ -117,7 +117,7 @@ export class Lair extends SteadPlace {
     if (this.did('friend') && G.able && c.free && c.input.pressed('KeyY') && G.mood === 'calm' && this.far < 2000) { const h = G.whistled(); if (h) { G.voice(1); c.say(`${this.stead.name} heard you`, typeof h === 'string' ? h : G.gap > 60 ? 'It is coming.' : ''); } }
   }
   sights(): Sight[] {
-    const o: Sight[] = [], G = this.giant; if (this.far > 900) return o; G.sights(o); if (G.able) { const h = a.copy(G.nose), m = G.gap; if (m < 420) o.push({ key: `${this.site.id}/it`, pos: this.out(h.x, h.y + G.body.size * 0.5 + 2, h.z), label: this.stead.name, sub: G.mood === 'rage' || G.mood === 'dazed' ? `Angry, ${Math.ceil((G.hp / G.most) * 100)}%` : G.state() }); }
+    const o: Sight[] = [], G = this.giant; if (this.far > 900) return o; G.sights(o); if (G.able && !G.rider) { const h = a.copy(G.nose), m = G.gap; if (m < 420) o.push({ key: `${this.site.id}/it`, pos: this.out(h.x, h.y + G.body.size * 0.5 + 2, h.z), label: this.stead.name, sub: G.mood === 'rage' || G.mood === 'dazed' ? `Angry, ${Math.ceil((G.hp / G.most) * 100)}%` : G.state() }); }
     return o;
   }
   private motes = Array.from({ length: 70 }, () => ({ x: 0, y: 0, z: 0, t: -99 })); private mote = 0;

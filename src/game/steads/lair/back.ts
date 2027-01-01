@@ -18,9 +18,10 @@ export class Back implements Mount {
   private over = 0; readonly id = 'giant'; readonly pos = V(); on = false; private look = 0; private pitch = -0.12; private idle = 9; private outside = true; readonly parting = 'Climb down';
   constructor(readonly G: Giant, readonly o: Seat) {}
   get name() { return this.G.P.stead.name; } get speed() { return Math.hypot(this.G.v, this.G.rise); }
-  private sit(out: V3) { return this.G.body.where(this.o.bone, this.o.at, out); }
+  /** On it, and not in it: fur and folds stand higher than one would think. */
+  private high = NaN; private sit(out: V3) { const B = this.G.body, [x, y, z] = this.o.at; if (Number.isNaN(this.high)) { const t = B.top(x, z, 0.9 / B.size + 0.04, y + 3 / B.size); this.high = t > -1e8 ? clamp(t - y, -0.4 / B.size, 3 / B.size) : 0; } return B.where(this.o.bone, [x, y + this.high, z], out); }
   put() { this.sit(a); this.G.P.seat.global(a.x, a.y, a.z, this.pos); }
-  taken(by: boolean) { this.on = by; this.look = 0; this.G.rider = by ? this : null; this.put(); if (by) this.G.voice(0.8); else { const w = this.G.c.walker; if (w) w.pose.sit = 0; this.G.let?.(); } }
+  taken(by: boolean) { this.on = by; this.high = NaN; this.look = 0; this.G.rider = by ? this : null; this.put(); if (by) this.G.voice(0.8); else { const w = this.G.c.walker; if (w) w.pose.sit = 0; this.G.let?.(); } }
   drive(dt: number, k: Reins, _on: Footing, _c: Ctx) { if (Math.abs(k.yaw) + Math.abs(k.pitch) > 1e-4) this.idle = 0; else this.idle += dt; this.look -= k.yaw; this.pitch = clamp(this.pitch - k.pitch, -1.1, 0.8); if (this.idle > 1.6 && this.speed > 2) this.look += -this.look * damp(1, dt); this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look)); this.o.steer(dt, k, this.look); this.put(); }
   get tilt() { return this.pitch; }
   view(out = !this.outside) { this.outside = out; return out; }

@@ -129,6 +129,8 @@ export class GiantBody {
     if (this.near) this.near.visible = close; if (this.wide) this.wide.visible = !close; const m = close ? this.near : this.wide; if (m) { const a = m.geometry.getAttribute('aPose') as THREE.InstancedBufferAttribute; a.setXYZW(0, clamp(this.lids, 0, 1) * 0.49, /* `rig` rounds it to a row of the bones */ this.glow, this.flush, this.S.ph); a.needsUpdate = true; }
   }
   /** Where a point of the resting body is now, patch metres. */
+  /** How high its skin stands over a place on its resting back, body units, or -1e9. Goes through all of it: once in a while only. */
+  top(x: number, z: number, r: number, under: number): number { const g = (this.near ?? this.wide)?.geometry.getAttribute('position'); let y = -1e9; if (g) for (let i = 0; i < g.count; i++) { const q = g.getY(i); if (q > y && q < under && Math.abs(g.getX(i) - x) < r && Math.abs(g.getZ(i) - z) < r) y = q; } return y; }
   where(bone: number, p: P3, out: V3): V3 { this.pose.where(bone, p, out); return this.out(out); }
   /** From body axes to the patch's, in place, and back. */
   out(v: V3): V3 { const s = this.size, c = Math.cos(this.yaw), n = Math.sin(this.yaw), x = v.x * s, z = v.z * s; return v.set(this.at.x + x * c + z * n, this.at.y + v.y * s, this.at.z + z * c - x * n); }

@@ -27,7 +27,7 @@ export class Sleeper extends Giant {
     const q = P.level(1, 0, 6), me = Math.atan2(P.me.x, P.me.z); this.x = q.x; this.z = q.z; this.yaw = me; this.dish = { x: q.x + Math.sin(me) * 25, z: q.z + Math.cos(me) * 25 };
     const spots = [0, 1, 2, 3].map((i) => P.level(58 + i * 12, me + 1.1 + i * 1.35, 3));
     this.ice = new Errand(this, { id: 'ice', label: 'the ice', take: 'Pick up a block of ice', place: 'Put the ice in the dish', name: 'Ice', goal: 'Dish', spots, to: () => ({ ...this.dish, y: P.ground(this.dish.x, this.dish.z) + 0.6 }), reach: 4, lay: (i) => [Math.sin(i * 2.1) * 0.8, 0.1, Math.cos(i * 2.1) * 0.8], draw: (k, i) => { k.mat([0.55, 0.72, 0.82], K.leaf).at(0, 0, 0, () => k.lathe([[0.42, 0], [0.52, 0.2], [0.38, 0.52], [0.16, 0.66], [0, 0.68]], 6, { flat: true }), i); k.at(0.34, 0, 0.1, () => k.lathe([[0.2, 0], [0.24, 0.1], [0.1, 0.3], [0, 0.32]], 5, { flat: true })); }, got: (n2) => { if (n2 < 3) P.say2(n2 === 1 ? 'One block in the dish' : 'Two blocks in the dish', n2 === 1 ? 'Two more.' : 'One more.'); else P.say2('That is enough ice', 'Turn on the heater beside the dish.'); } });
-    this.ride = new Back(this, { bone: 1, at: [0, 1.84, segZ(1)], far: 30, keys: [['W S', 'Walk on, slow down'], ['A D', 'Steer'], ['Space', 'Jump'], ['Shift', 'Hurry']], steer: (dt, k) => this.steer(dt, k) });
+    this.ride = new Back(this, { bone: 1, at: [0, 1.84, segZ(1)], far: 13, keys: [['W S', 'Walk on, slow down'], ['A D', 'Steer'], ['Space', 'Jump'], ['Shift', 'Hurry']], steer: (dt, k) => this.steer(dt, k) });
   }
   begin() { this.settle(0); if (this.P.did('friend')) { this.awake = 1; this.wet = 1; } }
   override build(k: Kit) {

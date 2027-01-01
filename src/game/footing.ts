@@ -87,7 +87,7 @@ export class GroundFooting implements Footing {
 
 export class DeckFooting implements Footing {
   readonly body = null;
-  readonly gravity = 9.2;
+  get gravity() { return this.station.gravity ?? 9.2; }
   readonly sea = -Infinity;
   constructor(readonly station: Deck) {}
   get pos() { return this.station.pos; }

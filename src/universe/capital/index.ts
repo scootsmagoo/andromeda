@@ -32,6 +32,7 @@ export function metropole(L: CityLayout): Metropole | null {
   const plots: PlotAt[] = [], used = new Set<number>(), mark: [number, number] = [M.x0 + 8 + (best.h & 15), M.y0 + 8 + ((best.h >>> 4) & 15)];
   for (const w of WARD_IDS) { const [bx, by] = corner(M, w); for (const def of WARDS[w].plots) {
     if (def.at === 'mark') { plots.push({ def, ward: w, cx: mark[0], cy: mark[1] }); continue; }
+    const own: [number, number] = [bx + def.at[0], by + def.at[1]]; if (def.force && !used.has(own[0] * 8192 + own[1]) && ['built', 'mega', 'plaza', 'park'].includes(L.plain(face, ...own) ?? '')) { used.add(own[0] * 8192 + own[1]); plots.push({ def, ward: w, cx: own[0], cy: own[1] }); continue; }
     let got: [number, number] | null = null, near = 1e9; for (let i = 0; i < AVENUE; i++) for (let j = 0; j < AVENUE; j++) { const cx = bx + i, cy = by + j, d = Math.hypot(i - def.at[0], j - def.at[1]) + ((i * 7 + j * 3) % 8) * 0.01; if (d >= near || used.has(cx * 8192 + cy) || L.plain(face, cx, cy) !== 'built') continue; near = d; got = [cx, cy]; }
     if (got) { used.add(got[0] * 8192 + got[1]); plots.push({ def, ward: w, cx: got[0], cy: got[1] }); }
   } }
@@ -45,6 +46,8 @@ export function wardAt(L: CityLayout, face: number, cx: number, cy: number): War
 }
 export const wardOf = (L: CityLayout, d: { x: number; y: number; z: number }): WardId | null => { if (!metropole(L)) return null; const l = Math.hypot(d.x, d.y, d.z) || 1, c = L.toCell(d.x / l, d.y / l, d.z / l); return wardAt(L, c.face, c.cx, c.cy); };
 export const plotOn = (L: CityLayout, face: number, cx: number, cy: number): PlotAt | null => { const M = metropole(L); return M && face === M.face ? M.plots.find((p) => p.cx === cx && p.cy === cy) ?? null : null; };
+/** How high giants may go at an address. */
+export const lidOn = (L: CityLayout, face: number, cx: number, cy: number): number => { const w = wardAt(L, face, cx, cy); return (w && WARDS[w].look.lid) ?? Infinity; };
 /** The peoples' quarters of the Metropole, by block. */
 export function folkPlaces(L: CityLayout): { people: PeopleId; name: string; cx: number; cy: number }[] { const M = metropole(L); if (!M) return []; return WARD_IDS.flatMap((w) => { const [x, y] = corner(M, w); return (WARDS[w].folk ?? []).map((f) => ({ people: f.people, name: f.name, cx: x + f.at[0], cy: y + f.at[1] })); }); }
 

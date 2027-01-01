@@ -151,9 +151,9 @@ export abstract class OpenPlace implements Place {
     this.mine = this.lamps.filter((l) => l.far).map((l) => ({ pos: this.seat.global(l.x, l.y, l.z, V()), rgb: [l.c[0] * l.p * 0.5, l.c[1] * l.p * 0.5, l.c[2] * l.p * 0.5] as const, reach: l.r * 1.6 }));
   }
   /** Nothing grows inside these. */
-  protected clear(list: { x: number; z: number; r: number }[]) {
-    this.plots = list.map((q) => ({ pos: this.seat.global(q.x, this.ground(q.x, q.z), q.z, V()), r: q.r }));
-    this.body.cleared = [...this.body.cleared, ...this.plots];
+  protected clear(list: { x: number; z: number; r: number; tall?: boolean }[]) {
+    const more = list.map((q) => ({ pos: this.seat.global(q.x, this.ground(q.x, q.z), q.z, V()), r: q.r, tall: q.tall })); this.plots = [...this.plots, ...more];
+    this.body.cleared = [...this.body.cleared, ...more];
   }
 
   // ---- Every frame

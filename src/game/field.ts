@@ -386,6 +386,6 @@ export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'>, b: Pl
     const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
     if (k < cost) { cost = k; dir = p.clone(); }
   }
-  return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir) };
+  return { index: -1, wild: true, seed: s.seed, name: s.name, faction: -1, radius: 120, dome: false, x: dir.x, y: dir.y, z: dir.z, h: b.heightAt(dir), face: { x: s.dir.x, y: s.dir.y, z: s.dir.z } };
 }
 export const itemName = (id: string) => ITEM[id]?.name ?? id;

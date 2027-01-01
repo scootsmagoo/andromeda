@@ -8,7 +8,7 @@ import type { Slot } from './place';
 /** Who lives in a village, whom they belong to, and what they have against each other. */
 
 export type Trade = 'innkeeper' | 'merchant' | 'smith' | 'baker' | 'weaver' | 'carpenter' | 'herder' | 'grower' | 'fisher' | 'maker' | 'player' | 'minder' | 'elder' | 'child' | 'teacher';
-const TITLE: Record<Trade, string> = { innkeeper: 'Keeps the inn', merchant: 'Keeps the stall', smith: 'Smith', baker: 'Baker', weaver: 'Weaver', carpenter: 'Carpenter', herder: 'Herder', grower: 'Grower', fisher: 'Fisher', maker: 'Maker', player: 'Musician', minder: 'Keeps the lamps', elder: 'Retired', child: 'Child', teacher: 'Teacher' };
+const TITLE: Record<Trade, string> = { innkeeper: 'Innkeeper', merchant: 'Stallkeeper', smith: 'Smith', baker: 'Baker', weaver: 'Weaver', carpenter: 'Carpenter', herder: 'Herder', grower: 'Grower', fisher: 'Fisher', maker: 'Maker', player: 'Musician', minder: 'Lamplighter', elder: 'Elder', child: 'Child', teacher: 'Teacher' };
 export interface Person extends Villager { i: number; kind: Trade; title: string; family: string; house: number; child: boolean; elder: boolean; kin: { who: number; what: string }[]; mood: number; rival: number | null }
 type Act = NonNullable<Soul['act']>;
 const both = (A: Float32Array, o: number, a: readonly [number, number, number], b: readonly [number, number, number]) => { A[o] = a[0]; A[o + 1] = a[1]; A[o + 2] = a[2]; A[o + 3] = 1; A[o + 4] = b[0]; A[o + 5] = b[1]; A[o + 6] = b[2]; A[o + 7] = 1; };

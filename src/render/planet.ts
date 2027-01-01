@@ -37,6 +37,9 @@ const tmpB = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 const VOL_PERIOD = 30720 * 4; // wraps for clouds (30720 m) and stays float-safe
 
+/** Ground kept clear, planet axes. `tall`: only of trees, so that there is something to see from a way off. */
+export interface Plot { pos: THREE.Vector3; r: number; tall?: boolean }
+
 /** A planet or moon: adaptive terrain for solid worlds, a shader sphere for giants. */
 export class PlanetBody {
   readonly group = new THREE.Group();
@@ -157,8 +160,8 @@ export class PlanetBody {
   }
 
   /** Ground somebody has built on, planet axes: nothing grows inside these. */
-  private plots: { pos: THREE.Vector3; r: number }[] = [];
-  set cleared(list: { pos: THREE.Vector3; r: number }[]) {
+  private plots: Plot[] = [];
+  set cleared(list: Plot[]) {
     this.plots = list;
     // Whatever is already standing there comes down.
     for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group);
@@ -170,15 +173,19 @@ export class PlanetBody {
     if (!near.length) return;
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      // A tree that stands outside may still have its crown over somebody's roof.
+      const B = m.geometry.boundingBox!, top = B.max.y, wide = Math.max(B.max.x, -B.min.x, B.max.z, -B.min.z);
       let hit = false;
-      for (let i = 0; i < a.length; i += 16) for (const p of near) {
+      for (let i = 0; i < a.length; i += 16) { const size = Math.hypot(a[i]!, a[i + 1]!, a[i + 2]!), tree = size * top > 2.4, lean = tree ? Math.min(5, size * wide * 0.7) : 0; if (size) for (const p of near) {
+        if (p.tall && !tree) continue;
         const dx = a[i + 12]! + x0 - p.pos.x, dy = a[i + 13]! + y0 - p.pos.y, dz = a[i + 14]! + z0 - p.pos.z;
-        if (dx * dx + dy * dy + dz * dz > p.r * p.r) continue;
+        if (dx * dx + dy * dy + dz * dz > (p.r + lean) * (p.r + lean)) continue;
         // Shrunk to nothing where it stands: cheaper than closing the ranks.
         for (let q = 0; q < 12; q++) a[i + q] = 0;
         hit = true;
         break;
-      }
+      } }
       if (hit) m.instanceMatrix.needsUpdate = true;
     }
   }

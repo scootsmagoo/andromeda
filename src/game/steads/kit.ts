@@ -9,7 +9,7 @@ import { PEOPLES } from '../../universe/peoples';
 import type { Site } from '../../universe/sites';
 import type { Stead, SteadKind } from '../../universe/steads';
 import type { PlanetDef } from '../../universe/types';
-import type { Act, Ctx, Layer, Place } from '../field';
+import { landing, type Act, type Ctx, type Layer, type Place } from '../field';
 import { OpenPlace, V, type Soul } from '../places/open';
 import { regardOf, type Regard } from './regard';
 
@@ -42,6 +42,9 @@ export abstract class SteadPlace extends OpenPlace {
     super(asSite(stead), body, c, L, { paint: [L.main, L.alt, L.trim].map((q) => [q[0] * 0.8, q[1] * 0.8, q[2] * 0.8] as Rgb), trim: L.trim, light: (P?.light[0] ?? [1, 0.74, 0.45]) as Rgb, ...(P ? { cloth: P.cloth.slice(0, 3).map((q) => [q[0], q[1], q[2]] as Rgb) } : {}) });
     this.rng = new Rng(hash32(stead.seed, 0x5ead)); this.culture = cultureOf(body.def); this.regard = regardOf(c, stead, body);
   }
+  private wedge = false;
+  /** Besides its own ground, a wedge without trees from where a ship is set down: the first look is of the place, and not of a wood with a place in it. */
+  protected override clear(list: Parameters<OpenPlace['clear']>[0]) { super.clear(list); if (this.wedge || !this.body.def.atmosphere) return; this.wedge = true; this.later(() => { const p = this.seat.local(V().copy(landing(asSite(this.stead), this.body) as unknown as THREE.Vector3).setLength(this.body.def.radius + this.stead.h), V()), d = Math.hypot(p.x, p.z) || 1, out: typeof list = [{ x: p.x, z: p.z, r: 17, tall: true }]; for (let t = d - 20; t > this.stead.radius * 0.45; t -= 15) out.push({ x: (p.x / d) * t, z: (p.z / d) * t, r: 13 + (d - t) * 0.17, tall: true }); super.clear(out); }); }
   /** Somebody standing about. `folk.ts` has people with a day of their own. */ override add(s: Partial<Soul> & { pos: THREE.Vector3; seed: number }): Soul { return super.add(s); }
   /** Hours, local. */ get hour() { return hourAt(this.body, this.stead.dir); }
 }

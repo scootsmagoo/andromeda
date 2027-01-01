@@ -33,7 +33,7 @@ void slat(vec3 p, vec4 s, inout vec3 at, inout vec3 n) {
   }
 }`;
 const FRAG = /* glsl */ `
-uniform float uCharge, uTime, uAlarm, uPower, uFlag, uWhich; uniform vec3 uGlow, uBulb, uInk, uWay;
+uniform float uCharge, uTime, uAlarm, uPower, uFlag, uWhich, uPale; uniform vec3 uGlow, uBulb, uInk, uWay;
 vec3 gE = vec3(0.0); float gR = 0.6, gMt = 0.3;
 float mh(vec2 p) { p = fract(p * vec2(0.1031, 0.1147) + 0.37); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
 void plates(vec2 p, float cell, float px, float k, inout float tone, inout float line) {
@@ -97,7 +97,7 @@ const COLOR = /* glsl */ `
   // His mark, once, on the side that looks at his palace.
   if (uFlag > 0.0 && vK < 2.6 && vIn < 0.5) { vec3 e = uWhich > 1.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, -0.42, 0.907), sx = vec3(1.0, 0.0, 0.0), sy = cross(e, sx); float f = dot(dM, e); if (f > 0.6) { vec2 q = vec2(dot(dM, sx), dot(dM, sy)) / f / (uWhich > 1.5 ? 0.44 : 0.36); paint = badge(q, px / 11000.0) * uFlag; base = mix(base, uInk, paint * 0.92); gE += uInk * paint * 0.22 * uPower; lit *= 1.0 - paint; } }
   diffuseColor.rgb = base * (1.0 + 0.5 * tone) * (1.0 - 0.55 * line); gR = clamp(gR + 0.2 * tone + 0.2 * line, 0.2, 0.95);
-  vec3 W = mix(uBulb, vec3(0.75, 0.88, 1.0), step(warm, mh(floor(p / 400.0)))); gE += mix(W, vec3(1.0, 0.16, 0.08), uAlarm * 0.8) * lit * uPower * (1.9 + uAlarm * sin(uTime * 5.0));
+  vec3 W = mix(uBulb, vec3(0.75, 0.88, 1.0), step(warm, mh(floor(p / 400.0)))); gE += mix(W, vec3(1.0, 0.16, 0.08), uAlarm * 0.8) * lit * uPower * (1.9 + uAlarm * sin(uTime * 5.0)); gE += base * uPale;
 }`;
 
 interface Parts { P: number[]; N: number[]; K: number[]; L: number[]; S: number[]; I: number[] }
@@ -186,7 +186,7 @@ export class Moon {
   charge = 0; alarm = 0; tilt = SLANT.rest; broken = 0; power = 1; flag = 1; shot: Shot | null = null;
   /** Not quite upright any more. */ lean = 0;
   readonly def; private group: Floating; private fx: Floating; private time = { value: 0 }; private heat = { value: 1 }; private beams: Beams; private lights: Glints; private ember: ReturnType<typeof emberMesh>; private fine: THREE.InstancedMesh; private plane: THREE.Mesh | null = null; private bin: { dispose(): void }[] = [];
-  private u = { uCharge: { value: 0 }, uTime: this.time, uAlarm: { value: 0 }, uPower: { value: 1 }, uFlag: { value: 1 }, uWhich: { value: 0 }, uGlow: { value: new THREE.Color(1, 0.13, 0.06) }, uBulb: { value: new THREE.Color(1, 0.78, 0.48) }, uInk: { value: new THREE.Color(0.55, 0.035, 0.04) }, uWay: { value: V() }, uTilt: { value: SLANT.rest as number }, uBreak: { value: 0 } };
+  private u = { uCharge: { value: 0 }, uTime: this.time, uAlarm: { value: 0 }, uPower: { value: 1 }, uFlag: { value: 1 }, uWhich: { value: 0 }, uPale: { value: 0 }, uGlow: { value: new THREE.Color(1, 0.13, 0.06) }, uBulb: { value: new THREE.Color(1, 0.78, 0.48) }, uInk: { value: new THREE.Color(0.55, 0.035, 0.04) }, uWay: { value: V() }, uTilt: { value: SLANT.rest as number }, uBreak: { value: 0 } };
   /** More lights for whoever wants them, this frame: own axes. */ readonly spots: [number, number, number, number, number, number, number, number][] = [];
   constructor(private world: World, readonly which: MoonId) {
     this.def = MOONS[which]; this.u.uWhich.value = which; if (which === 1) this.u.uGlow.value.setRGB(1, 0.42, 0.1); if (which === 2) this.u.uGlow.value.setRGB(0.5, 0.75, 1);
@@ -219,9 +219,10 @@ export class Moon {
   /** Where the gun gathers, own axes. */
   muzzle(out = V()) { const r = this.def.r; return this.which === 0 ? out.set(0, -0.42, 0.907).multiplyScalar(r * 1.16) : this.which === 1 ? out.set(0, -r * 2.42, 0) : out.set(0, 0, FLAT + 2600); }
   private ways: V3[] = [];
+  /** How much the city and its haze light up the side it sees. For those down there: from close by it is as dark as it is. */ pale = 0;
   update(dt: number, time: number, cam: V3) {
     this.time.value = time % 3600; const u = this.u, d = cam.distanceTo(this.centre), C = this.charge, s = this.shot, ease = (a: number, b: number, k: number) => a + (b - a) * (dt ? 1 - Math.exp(-dt * k) : 1);
-    u.uCharge.value = ease(u.uCharge.value, Math.max(C, s?.power ?? 0), 5); u.uAlarm.value = ease(u.uAlarm.value, this.alarm, 2); u.uPower.value = ease(u.uPower.value, this.power, 0.8); u.uFlag.value = this.flag; u.uTilt.value = this.tilt; u.uBreak.value = this.broken;
+    u.uCharge.value = ease(u.uCharge.value, Math.max(C, s?.power ?? 0), 5); u.uAlarm.value = ease(u.uAlarm.value, this.alarm, 2); u.uPower.value = ease(u.uPower.value, this.power, 0.8); u.uFlag.value = this.flag; u.uPale.value = this.pale; u.uTilt.value = this.tilt; u.uBreak.value = this.broken;
     this.group.quaternion.copy(this.quat); this.fx.quaternion.copy(this.quat); this.fine.visible = d < 420e3 && this.broken < 0.5;
     const R = this.def.r, P = u.uPower.value, G = u.uGlow.value, T = this.time.value; this.beams.reset(); this.lights.reset();
     if (this.plane) { const at = -3000 + (this.power > 0.5 ? 5200 * Math.sin(time * 0.02) : -4000); this.plane.position.set(-FLAT - 20, 0, at); u.uWay.value.set(at, 0, 0); }

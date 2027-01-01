@@ -45,7 +45,8 @@ export class Fitting extends MoonThing {
   protected step(dt: number, c: WildCtx) {
     this.t += dt; const L = this.look, l = L.local(c.here, this.l), q = Math.hypot(l.x, l.z), his = this.state_ === HIS; for (const [o, p] of this.seat) L.globe(p, o.pos);
     this.bursts = this.bursts.filter((x) => { x.update(dt, c.time); const on = x.age < x.long; if (!on) x.dispose(); return on; }); const S = this.stage;
-    const want = S === 'idle' || S === 'trench' || S === 'drill' ? SLANT.rest + 0.05 * Math.sin(c.time * 0.15) : SLANT.wide; if (L.broken < 0.5) L.tilt += (want - L.tilt) * (1 - Math.exp(-dt * 0.55));
+    // Shut towards the city, which would otherwise see straight through it from below.
+    const want = S === 'idle' || S === 'trench' || S === 'drill' ? SLANT.rest + 0.05 * Math.sin(c.time * 0.15) + (SLANT.shut - SLANT.rest) * Math.min(1, L.pale) : SLANT.wide; if (L.broken < 0.5) L.tilt += (want - L.tilt) * (1 - Math.exp(-dt * 0.55));
     if (!this.triadGun) L.alarm = S === 'idle' || S === 'end' || S === 'drill' ? 0 : 1;
     // Lamps on what there is to shoot, so that it can be found.
     for (const o of this.list) if (o.hull > 0) { const p = this.seat.get(o)!; const big = o.radius > 200, k = 0.6 + 0.4 * Math.sin(c.time * 7 + p.x); L.spots.push([p.x, p.y, p.z, big ? 1500 : 520, 9 * k, 1.5 * k, 0.5 * k, 0]); }

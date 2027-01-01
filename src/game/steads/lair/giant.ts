@@ -9,6 +9,7 @@ import { Solids } from '../../../universe/solids';
 import type { Act, Ctx, Sight } from '../../field';
 import type { Blow, Quarry, Target } from '../../munitions';
 import { V, type V3 } from '../../places/open';
+import type { Back } from './back';
 import type { Lair } from './place';
 
 /**
@@ -42,6 +43,8 @@ export abstract class Giant {
   protected move: Move | null = null; protected stage: 'wind' | 'go' | 'rest' | null = null; protected st = 0; private cool = 3; private ring: Ring | null = null; protected last = '';
   private lobs: Lob[] = []; private waves: Wave[] = []; private falls = 0; private hurtAt = -99; private tried = 0; protected heat = 0; /** Recent pain, for flinching. */ flinch = 0; private out = 0; /** Who has hold of the player's feet. */ carrying: Deck | null = null; private voiceAt = 6; private told = new Set<string>();
   /** Where it has been called to. */ called: { x: number; z: number; t: number } | null = null;
+  /** Whoever sits on it, metres a second upwards, and metres off the ground. */ rider: Back | null = null; rise = 0; aloft = 0; /** Not solid, for a moment, to those who ride it. */ ghost = false;
+  /** The rider has got off. */ let?(): void;
   abstract readonly words: Words;
   abstract readonly moves: readonly Move[];
   /** Metres from nose to tail, about, for how far off things are noticed. */ abstract readonly long: number;
@@ -69,7 +72,9 @@ export abstract class Giant {
   /** The state it is in, in two words. */ abstract state(): string;
   protected onPhase(_n: number): void { /* Roars, and no more. */ }
   /** How much a part minds just now. */ protected softness(p: Part) { return p.soft; }
-  whistled(): boolean { return false; }
+  /** Called. What it does about it, if anything. */ whistled(): boolean | string { return false; }
+  /** Grown into the ground: it goes down, if it goes. */ rooted = false;
+  /** Things to do here when it is not about any more. */ left(_o: Act[]): void { /* Nothing. */ }
   voice(k: number, what: 'song' | 'roar' | 'groan' = 'song') { const n = this.loud(); if (n < 0.02) return; if (what === 'song') this.c.audio.song(n * k, this.long / 24, this.P.stead.seed % 7); else if (what === 'groan') this.c.audio.groan(n * k); else { this.c.audio.beast('roar', n * k, 3.4); this.c.audio.rumble(1.2 * k, n, 'roar'); } }
 
   // ---- Getting about
@@ -80,15 +85,18 @@ export abstract class Giant {
   protected face(dt: number, to: number, turns = this.turns) { const w = turnTo(this.yaw, to); this.yaw += clamp(w * 1.8, -turns, turns) * dt; return Math.abs(w); }
   protected go(dt: number) { const at = this.body.at; at.x += Math.sin(this.yaw) * this.v * dt; at.z += Math.cos(this.yaw) * this.v * dt; }
   protected halt(dt: number) { this.v += -this.v * damp(2.4, dt); this.go(dt); }
-  /** Height it stands at: the ground under its middle, taking its time. */ protected settle(dt: number) { const at = this.body.at, g = this.P.ground(at.x, at.z); at.y += (g - at.y) * (dt > 0 ? damp(3, dt) : 1); }
+  /** One moment on the wing: towards somewhere, so high. Returns how far it still is. */
+  protected fly(dt: number, x: number, z: number, high: number, v: number, turns = this.turns): number { const dx = x - this.x, dz = z - this.z, far = Math.hypot(dx, dz), w = turnTo(this.yaw, Math.atan2(dx, dz)); this.face(dt, this.yaw + w, turns); this.v += (v * (far < 30 ? Math.max(0.15, far / 30) : 1) * Math.max(0.35, Math.cos(w)) - this.v) * damp(0.9, dt); this.lift(dt, high, 7); this.go(dt); return far; }
+  protected lift(dt: number, high: number, most: number) { const was = this.aloft; this.rise += (clamp((high - this.aloft) * 0.7, -most, most) - this.rise) * damp(1.6, dt); this.aloft = Math.max(0, was + this.rise * dt); if (this.aloft === 0) this.rise = Math.max(0, this.rise); }
+  /** Height it stands at: the ground under its middle, taking its time. */ protected settle(dt: number) { const at = this.body.at, g = this.P.land(at.x, at.z) + this.aloft; at.y += (g - at.y) * (dt > 0 ? damp(this.aloft > 0.5 ? 8 : 3, dt) : 1); }
 
   // ---- Every frame
   to(m: Mood) { this.mood = m; this.t = 0; }
   tick(dt: number) {
     const B = this.body; this.t += dt; this.flinch *= Math.exp(-dt * 3); this.heat = Math.max(0, this.heat - dt * 0.02); this.carry();
     if (this.mood === 'away') { B.root.visible = false; return; } const far = this.gap;
-    if (far < 1500 || !this.posed) { if (this.mood === 'rage') this.fight(dt); else if (this.mood === 'calm' || this.mood === 'warned') { if (this.mood === 'warned') { this.face(dt, this.toMe, this.turns * 1.3); this.halt(dt); if (this.t > 9) { this.to('calm'); this.P.say2('It has lost interest in you', ''); } } else this.live(dt); } else if (this.mood === 'dazed') { this.halt(dt); if (this.t > this.daze) this.to('rage'); } else if (this.mood === 'leaving') this.leave(dt); else this.halt(dt); }
-    this.settle(dt); B.stand(dt, this.P.clock.value, this.P.ground, this.me);
+    if (far < 1500 || !this.posed) { if (this.rider) { /* It goes where it is asked to. */ } else if (this.mood === 'rage') this.fight(dt); else if (this.mood === 'calm' || this.mood === 'warned') { if (this.mood === 'warned') { this.face(dt, this.toMe, this.turns * 1.3); this.halt(dt); if (this.t > 9) { this.to('calm'); this.P.say2('It has lost interest in you', ''); } } else this.live(dt); } else if (this.mood === 'dazed') { this.halt(dt); if (this.t > this.daze) this.to('rage'); } else if (this.mood === 'leaving') this.leave(dt); else this.halt(dt); }
+    this.settle(dt); B.stand(dt, this.P.clock.value, this.P.hills.length ? this.P.hilly : this.P.ground, this.me);
     // From the far side of the valley nobody can see it bend its knees.
     if (!this.posed || far < 700 || this.P.beat % 3 === 0) { this.pose(dt); this.posed = true; }
     const mad = this.mood === 'rage' ? 0.55 + 0.2 * this.phase : this.mood === 'dazed' ? 0.8 : this.mood === 'warned' ? 0.35 : 0; B.flush += (mad + this.flinch * 0.4 - B.flush) * damp(3, dt); B.weak.value += ((this.mood === 'rage' || this.mood === 'dazed' || this.mood === 'beaten' ? 1 : 0) - B.weak.value) * damp(2, dt); B.show(far); B.root.visible = B.there;
@@ -100,7 +108,7 @@ export abstract class Giant {
   /** A foot has come down. */ protected foot() { const B = this.body, S = B.S; if (!S.feet) return; let n = 0, k = 1e9; S.feet.at.forEach((p, i) => { if (S.feet!.air[i]! > 0.001) return; const q = B.out(a.copy(p)), w = Math.hypot(q.x - this.last2.x, q.z - this.last2.z); void w; const l = q.distanceTo(this.me); if (l < k) { k = l; n = i; } }); const q = B.out(a.copy(S.feet.at[n]!)), h = this.loud(q.x, q.z, 130 + this.long); if (h < 0.01) return; this.last2.copy(q); this.c.audio.thump(h * S.heavy, 9); if (h > 0.2) this.c.shake(0.22 * h * h * S.heavy); this.P.dust(q.x, q.y + 0.3, q.z, 5, this.body.size * 0.3, 2.2); }
   private last2 = V();
   /** It goes off over the hill, and does not come back. */
-  protected leave(dt: number) { this.face(dt, this.P.away, this.turns * 1.4); this.v += (this.pace * 2.2 - this.v) * damp(0.8, dt); this.go(dt); if (Math.hypot(this.x, this.z) > 560 || this.t > 150) { this.P.did('gone', true); this.to('away'); } }
+  protected leave(dt: number) { if (this.rooted) { this.aloft -= dt * this.long * 0.045; if (this.P.beat % 4 === 0) { this.P.dust(this.x, this.P.ground(this.x, this.z) + 1, this.z, 8, this.long * 0.2, 6); this.c.shake(0.05 * this.loud()); } if (this.t > 30) { this.P.did('gone', true); this.to('away'); } return; } this.face(dt, this.P.away, this.turns * 1.4); this.v += (this.pace * 2.2 - this.v) * damp(0.8, dt); this.go(dt); if (Math.hypot(this.x, this.z) > 560 || this.t > 150) { this.P.did('gone', true); this.to('away'); } }
 
   // ---- Floors that move
   protected deck(bone: number, o: P3, reach: number, high?: Deck['high']): Deck { const k: Deck = { bone, o, S: new Solids(), high, now: new THREE.Matrix4(), inv: new THREE.Matrix4(), was: new THREE.Matrix4(), group: new THREE.Group(), on: true, reach }; k.S.reach = reach; k.group.matrixAutoUpdate = false; this.P.group.add(k.group); this.decks.push(k); return k; }
@@ -115,13 +123,13 @@ export abstract class Giant {
   ceiling(p: V3): number { let f = Infinity; for (const k of this.decks) if (k.on && k.S.lids.length) { d.copy(p).applyMatrix4(k.inv); const h = k.S.ceiling(d.x, d.y, d.z); if (h < 1e8) { d.y = h; f = Math.min(f, d.applyMatrix4(k.now).y); } } return f; }
   /** Pushes somebody of radius `r` out of it, patch metres, in place. True if it moved them. */
   collide(p: V3, r: number): boolean {
-    if (!this.able && this.mood !== 'dead') return false; if (Math.hypot(p.x - this.x, p.z - this.z) > this.long * 1.4 + 20) return false; let moved = false;
+    if (!this.able && this.mood !== 'dead' || this.rider) return false; if (Math.hypot(p.x - this.x, p.z - this.z) > this.long * 1.4 + 20) return false; let moved = false;
     for (const k of this.decks) if (k.on) { d.copy(p).applyMatrix4(k.inv); const to = k.S.shove(d.x, d.y, d.z, r); if (to) { d.x = to[0]; d.z = to[1]; p.copy(d.applyMatrix4(k.now)); moved = true; } }
     if (this.carrying) return moved; const s = this.body.size;
     for (const q of this.ends) { if (q.p.thin) continue; a.copy(p).setY(p.y + 0.9); const l = near(a, q.a, q.b, b), R = q.p.r * s + r; if (l >= R) continue; d.copy(a).sub(b); const h = Math.hypot(d.x, d.z); if (h < 0.05) { d.set(p.x - this.x, 0, p.z - this.z); } const w = Math.sqrt(Math.max(0, R * R - d.y * d.y)), n = Math.hypot(d.x, d.z) || 1; if (w <= h) continue; p.x = b.x + (d.x / n) * w; p.z = b.z + (d.z / n) * w; moved = true; }
     return moved;
   }
-  blocked(p: V3): boolean { if (Math.hypot(p.x - this.x, p.z - this.z) > this.long * 1.4) return false; const s = this.body.size; for (const q of this.ends) if (!q.p.thin && near(p, q.a, q.b, b) < q.p.r * s * 0.8) return true; for (const k of this.decks) if (k.on) { d.copy(p).applyMatrix4(k.inv); if (k.S.inside(d.x, d.y, d.z)) return true; const h = k.high?.(d.x, d.z); if (h !== null && h !== undefined && d.y < h && d.y > h - 4) return true; } return false; }
+  blocked(p: V3): boolean { if (this.ghost || Math.hypot(p.x - this.x, p.z - this.z) > this.long * 1.4) return false; const s = this.body.size; for (const q of this.ends) if (!q.p.thin && near(p, q.a, q.b, b) < q.p.r * s * 0.8) return true; for (const k of this.decks) if (k.on) { d.copy(p).applyMatrix4(k.inv); if (k.S.inside(d.x, d.y, d.z)) return true; const h = k.high?.(d.x, d.z); if (h !== null && h !== undefined && d.y < h && d.y > h - 4) return true; } return false; }
 
   // ---- Being hit
   readonly quarry: Quarry = {
@@ -185,7 +193,7 @@ export abstract class Giant {
   /** Anything of its own that has to be given back, and things put up in slices. */
   build(_k: Kit): void { /* Nothing but itself. */ }
   rested(_secs: number): void { /* Slept through it too. */ }
-  dispose() { for (const r of [this.ring, ...this.lobs.map((l) => l.ring), ...this.waves.map((w) => w.ring)]) if (r) r.on = false; for (const k of this.decks) k.group.removeFromParent(); this.body.dispose(); }
+  dispose() { if (this.rider) this.c.dismount(); for (const r of [this.ring, ...this.lobs.map((l) => l.ring), ...this.waves.map((w) => w.ring)]) if (r) r.on = false; for (const k of this.decks) k.group.removeFromParent(); this.body.dispose(); }
 }
 const NONE = { wind: 0, go: 0, on: false } as const;
 /** Distance from a point to a stretch of line, and where on it that is. */

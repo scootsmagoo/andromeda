@@ -53,14 +53,16 @@ export class Lair extends SteadPlace {
   speak(who: { name: string; title: string; at?: V3 | null }, line: string, options: { label: string; note?: string; off?: string; pick(): void }[], bye?: string) { this.say(who, line, options, bye); }
   /** A hill of rock, with a way up it. */
   hill(H: Hill) {
-    this.hills.push(H); this.S.reach = Math.max(this.S.reach, Math.hypot(H.x, H.z) + H.R); const base = this.ground(H.x, H.z), k = new Kit(), N = 64, M = 22; this.bases.set(H, base); const g = (x: number, z: number) => Math.max(this.ground(x, z) - 0.4, this.hillTop(H, x, z)), step = () => {
-      k.mat([this.look.rock[0] * 1.5 + 0.03, this.look.rock[1] * 1.5 + 0.03, this.look.rock[2] * 1.5 + 0.03], K.leaf); const ids: number[][] = []; for (let j = 0; j <= M; j++) { const r = H.R * Math.pow(j / M, 0.8), row: number[] = []; for (let i = 0; i <= N; i++) { const q = (i / N) * TAU, x = H.x + Math.sin(q) * r, z = H.z + Math.cos(q) * r, e = 0.6, hx = g(x + e, z) - g(x - e, z), hz = g(x, z + e) - g(x, z - e); row.push(k.vert(x, g(x, z), z, -hx, 2 * e, -hz, x, z)); } ids.push(row); }
+    this.hills.push(H); this.S.reach = Math.max(this.S.reach, Math.hypot(H.x, H.z) + H.R); const base = this.ground(H.x, H.z), k = new Kit(), N = 80, M = 28; this.bases.set(H, base); const g = (x: number, z: number) => Math.max(this.ground(x, z) - 0.4, this.hillTop(H, x, z)), step = () => {
+      const E = this.look.earth, R0 = this.look.rock, L = (this.body.def.flora?.leaf ?? E) as Rgb, hue = (x: number, z: number, hx: number, hz: number) => { const steep = clamp((Math.hypot(hx, hz) / 1.2 - 0.55) * 2.2 + 0.3 * Math.sin(x * 0.9 + z * 0.4), 0, 1), w = 0.84 + 0.1 * Math.sin(x * 0.53 + Math.sin(z * 0.31) * 2) + 0.1 * Math.sin(z * 0.71 + x * 0.2), g0 = 0.55 + 0.35 * Math.sin(x * 0.17) * Math.sin(z * 0.13 + 1); k.mat([0, 1, 2].map((i) => ((E[i]! * (1 - g0) + L[i]! * g0) * (1 - steep) + (R0[i]! * 1.25 + 0.03) * steep) * w) as Rgb, K.leaf); }; const ids: number[][] = []; for (let j = 0; j <= M; j++) { const r = H.R * Math.pow(j / M, 0.8), row: number[] = []; for (let i = 0; i <= N; i++) { const q = (i / N) * TAU, x = H.x + Math.sin(q) * r, z = H.z + Math.cos(q) * r, e = 0.6, hx = g(x + e, z) - g(x - e, z), hz = g(x, z + e) - g(x, z - e); hue(x, z, hx, hz); row.push(k.vert(x, g(x, z), z, -hx, 2 * e, -hz, x, z)); } ids.push(row); }
       for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const p = ids[j]![i]!, q = ids[j]![i + 1]!, r = ids[j + 1]![i + 1]!, s = ids[j + 1]![i]!; k.face(p, s, r); k.face(p, r, q); }
     }; this.later(step); this.later(() => { const m = this.mesh(k, this.group, this.many()); m.receiveShadow = true; }); this.clear([{ x: H.x, z: H.z, r: H.R }]);
   }
   private bases = new Map<Hill, number>();
   hillTop(H: Hill, x: number, z: number) { const h = hillAt(H, x, z); return h > 0 ? (this.bases.get(H) ?? 0) + h : -1e9; }
   /** The ground, hills and all. */ land(x: number, z: number) { let g = this.ground(x, z); for (const H of this.hills) if (Math.hypot(x - H.x, z - H.z) < H.R) g = Math.max(g, this.hillTop(H, x, z)); return g; }
+
+  readonly hilly = (x: number, z: number) => this.land(x, z);
 
   // ---- Whoever keeps an eye on it
   /** Level ground to put something on, about so far out, nearest to a bearing. */
@@ -104,20 +106,22 @@ export class Lair extends SteadPlace {
     if (Math.hypot(this.me.x - p.x, this.me.z - p.z) < 5) o.push(this.act('talk', p.x, p.y + 1, p.z, 2.8, `Talk to ${s.name}`, () => this.talk())); if (Math.hypot(this.me.x - this.glass.x, this.me.z - this.glass.z) < 4 && G.able) o.push(this.act('glass', this.glass.x, this.ground(this.glass.x, this.glass.z) + 1, this.glass.z, 2.2, `Look at ${this.stead.name} through the glass`, () => { this.did('seen', true); this.c.read(this.stead.name, `${G.words.kind[0]!.toUpperCase()}${G.words.kind.slice(1)}. About ${Math.round(G.long)} metres.\n\n${G.words.what}\n\nJust now: ${G.state()}.`); }));
     const h = G.nose; if (G.mood === 'beaten' && Math.hypot(this.me.x - h.x, this.me.z - h.z) < 22) o.push(this.act('spare', h.x, h.y, h.z, 24, 'Let it go', () => this.spare(), { hold: 0.8 }), this.act('kill', G.x, G.body.at.y + 2, G.z, 16, 'Kill it', () => this.kill(), { hold: 2.5 }));
     if (G.mood === 'dead' && !this.did('trophy') && Math.hypot(this.me.x - h.x, this.me.z - h.z) < 26) o.push(this.act('trophy', h.x, h.y, h.z, 28, `Take ${G.words.trophy.toLowerCase()}`, () => this.trophy(), { hold: 1.5 }));
-    if (G.able && G.mood !== 'rage' && G.mood !== 'beaten') G.acts(o); if (this.load) o.push(this.act('drop', this.me.x, this.me.y, this.me.z, 1.2, `Put down ${this.load.label}`, () => { this.load = null; this.c.audio.rap('soft', 1, 0.5); })); return o;
+    if (G.able && G.mood !== 'rage' && G.mood !== 'beaten') { G.acts(o); if (this.did('friend') && G.mood === 'calm' && h.distanceTo(this.me) < 9) o.push(this.act('pat', h.x, h.y, h.z, 7, `Lay a hand on ${this.stead.name}`, () => { this.c.audio.purr(); G.flinch = 0.2; this.c.say(this.roll.pick(['It breathes out. Your hair stands up', 'It is warmer than you thought', 'It holds very still, so as not to knock you over', 'Something in there is humming']), ''); })); } else if (!G.able) G.left(o); if (this.load) o.push(this.act('drop', this.me.x, this.me.y, this.me.z, 1.2, `Put down ${this.load.label}`, () => { this.load = null; this.c.audio.rap('soft', 1, 0.5); })); return o;
   }
   override update(dt: number, c: Ctx) { super.update(dt, c); }
   tick(dt: number) {
     this.beat++; this.clock.value = (this.clock.value + dt) % 36000; const G = this.giant, c = this.c; if (this.far > 2600 && this.beat % 4) return; G.tick(Math.min(dt, 0.1)); this.rings.update((this.u.uDim!.value as THREE.Color).r);
     if (this.fires.length === 0) this.puffs!.update(dt, this.body.def.gravity); for (const f of this.late.splice(0)) f();
     if (!c.feet || c.room) return; if (!this.sir.greeted && this.sir.soul && this.me.distanceTo(this.sir.soul.pos) < 16) { this.sir.greeted = true; if (!this.did('heard')) c.shout(this.sir.name, G.words.hail.split(/(?<=[.!?]) /)[0]!); }
-    if (this.did('friend') && G.able && c.free && c.input.pressed('KeyY') && G.mood === 'calm' && this.far < 2000) { const h = G.whistled(); if (h) { G.voice(1); c.say(`${this.stead.name} heard you`, G.gap > 60 ? 'It is coming.' : ''); } }
+    if (this.did('friend') && G.able && c.free && c.input.pressed('KeyY') && G.mood === 'calm' && this.far < 2000) { const h = G.whistled(); if (h) { G.voice(1); c.say(`${this.stead.name} heard you`, typeof h === 'string' ? h : G.gap > 60 ? 'It is coming.' : ''); } }
   }
   sights(): Sight[] {
     const o: Sight[] = [], G = this.giant; if (this.far > 900) return o; G.sights(o); if (G.able) { const h = a.copy(G.nose), m = G.gap; if (m < 420) o.push({ key: `${this.site.id}/it`, pos: this.out(h.x, h.y + G.body.size * 0.5 + 2, h.z), label: this.stead.name, sub: G.mood === 'rage' || G.mood === 'dazed' ? `Angry, ${Math.ceil((G.hp / G.most) * 100)}%` : G.state() }); }
     return o;
   }
-  protected override twinkle(g: Glints, k: number) { this.giant.shine?.(g, k); }
+  private motes = Array.from({ length: 70 }, () => ({ x: 0, y: 0, z: 0, t: -99 })); private mote = 0;
+  /** Something that hangs in the air and glows for a while. */ glimmer(x: number, y: number, z: number) { const m = this.motes[(this.mote = (this.mote + 1) % this.motes.length)]!; m.x = x; m.y = y; m.z = z; m.t = this.clock.value; }
+  protected override twinkle(g: Glints, k: number) { this.giant.shine?.(g, k); const c = this.giant.body.shape.hide.glow, t = this.clock.value; for (const m of this.motes) { const a = (t - m.t) / 7; if (a < 0 || a > 1) continue; const q = (1 - a) * (1 - a) * k * (0.7 + 0.3 * Math.sin(m.x * 3 + t * 4)); g.add(m.x + Math.sin(t * 0.5 + m.z) * a, m.y - a * 7, m.z, 0.7 + a, c[0] * q, c[1] * q, c[2] * q); } }
   override collide(p: V3, r: number) { super.collide(p, r); if (this.far > 700) return; this.seat.local(p, a); if (this.giant.collide(a, r)) this.seat.global(a.x, a.y, a.z, p); }
   override floor(p: V3) { let f = super.floor(p); if (this.far > 700) return f; this.seat.local(p, a); const x = a.x, y = a.y, z = a.z; f = Math.max(f, this.giant.floor(a.set(x, y, z)) + this.site.h); for (const H of this.hills) if (Math.hypot(x - H.x, z - H.z) < H.R) { const h = this.hillTop(H, x, z); if (y > h - 2.5) f = Math.max(f, h + this.site.h); } return f; }
   override ceiling(p: V3) { let f = super.ceiling(p); if (this.far < 700) { this.seat.local(p, a); f = Math.min(f, this.giant.ceiling(a) + this.site.h); } return f; }

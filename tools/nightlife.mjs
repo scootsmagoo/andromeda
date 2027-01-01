@@ -38,7 +38,7 @@ export default async (page, shot, base, args) => {
       for (const [i, v] of views.entries()) { await page.evaluate((v) => at(v), v); await look(`${what}-${style}-${i}${process.env.TAG ?? ''}`); }
     } else if (part === 'play') { await ground(); const r0 = await go(a, ([v, s, n, q]) => room(v, s, n, q), [what, style, seed, sun]); ok('it opened', !!r0?.ready); await page.evaluate(() => G.deals.earn(3000)); await PLAY[what]({ page, go, look, ok }); }
     else if (part === 'town') {
-      const r = await go('landing', async ([nth, sun]) => {
+      const r = await go('landing', async ([nth, sun]) => { if (G.field.inside) G.field.c.leave();
         const { starsNear } = await import('/src/universe/galaxy.ts'), { generateSystem } = await import('/src/universe/system.ts'), { FACTIONS } = await import('/src/universe/civ.ts'); let k = 0; G.cars.pile.running = 0;
         for (const f of FACTIONS) for (const s of starsNear(f.seat, 60).slice(0, 12)) { const sys = generateSystem(s); for (const [i, d] of sys.planets.entries()) for (const c of d.cities) if (c.radius > 1400 && !c.dome && d.atmosphere && k++ === nth) {
           G.arrive(s, i); G.cars.pile.running = 0; await run(0.5); const b = G.world.planets[i], site = b.terrain.cities.find((q) => q.name === c.name), m = G.locals.marks.find((q) => q.city === site); hour(b, new V(site.x, site.y, site.z), sun); G.put(m, true); await until(() => G.flight.mode === 'landed', 90); if (G.talk.isOpen) await tap('Escape'); await tap('KeyE'); await until(() => G.mode === 'foot', 12);

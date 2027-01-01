@@ -273,7 +273,7 @@ export class AtlasPage {
     this.detail();
   }
   private fill(worlds: WorldRow[], q: string) {
-    const words = q.replace(/\bcities\b/g, 'city').replace(/\b(cave|ruin|nest|camp|station|hamlet|moon|world|shrine|wreck|outpost)s\b/g, '$1').split(/\s+/), hits = this.rows.filter((r) => (q ? ((t: string) => words.every((w) => t.includes(w)))(`${r.name} ${r.kind} ${r.sub} ${r.where} ${r.groups.includes('cities') ? 'city' : ''} ${r.tag ?? ''}`.toLowerCase()) : this.in(r, this.group))), by = new Map(worlds.map((w) => [w.id, w])), out: HTMLElement[] = [];
+    const words = q.replace(/\bcities\b/g, 'city').replace(/\bharbor/g, 'harbour').replace(/\b(cave|ruin|nest|camp|station|hamlet|moon|world|shrine|wreck|outpost|village|harbour|dungeon|wonder|fight|base)s\b/g, '$1').split(/\s+/), hits = this.rows.filter((r) => (q ? ((t: string) => words.every((w) => t.includes(w)))(`${r.name} ${r.kind} ${r.sub} ${r.where} ${r.groups.includes('cities') ? 'city' : ''} ${(['dungeons', 'wonders', 'fights'] as const).filter((g) => r.groups.includes(g)).join(' ')} ${r.tag ?? ''}`.toLowerCase()) : this.in(r, this.group))), by = new Map(worlds.map((w) => [w.id, w])), out: HTMLElement[] = [];
     this.shown = [];
     const add = (l: Row[]) => { for (const r of l.sort((a, b) => a.far - b.far || a.name.localeCompare(b.name))) { this.shown.push(r); out.push(this.line(r)); } };
     // A world has dozens of places on it. The nearest few will do until somebody asks, with whatever is marked, due or picked.

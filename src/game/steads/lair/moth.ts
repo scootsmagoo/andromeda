@@ -53,10 +53,11 @@ export class Moth extends Giant {
         if (this.lit && !P.did('friend') && !this.called3) { this.called3 = true; P.say2(`${P.stead.name} has seen the light`, 'Stand clear. She needs room to land.'); } if (this.lit && !P.did('friend')) { this.doing = 'come'; return; }
         this.round += dt * 0.11; const r = 118 + 26 * Math.sin(this.round * 1.7); this.fly(dt, Math.sin(this.round) * r, Math.cos(this.round) * r, 34 + 12 * Math.sin(this.round * 2.3), 15); return;
       }
-      case 'come': { const to = this.called ?? this.spot2, d = this.fly(dt, to.x, to.z, Math.min(40, Math.max(0, this.gap2(to) - 12) * 0.55), 15, 0.8); if (d < 16 && this.aloft < 2.5) { this.doing = 'stand'; this.left = this.called ? 70 : 240; this.called = null; this.P.dust(this.x, this.body.at.y + 1, this.z, 40, 18, 10); this.c.audio.whoosh(this.loud()); } return; }
+      case 'come': { const to = this.called ?? this.spot2, d = this.fly(dt, to.x, to.z, Math.min(40, Math.max(0, this.gap2(to) - 12) * 0.55), 15, 0.8); this.coming += dt; if (d < (this.coming > 25 ? 34 : 16) && this.aloft < (this.coming > 25 ? 9 : 2.5)) { this.coming = 0; this.doing = 'stand'; this.left = this.called ? 70 : 240; this.called = null; this.P.dust(this.x, this.body.at.y + 1, this.z, 40, 18, 10); this.c.audio.whoosh(this.loud()); } return; }
       case 'stand': this.halt(dt); this.lift(dt, 0, 5); if (this.left < 0 || this.day && !P.did('friend')) { this.doing = this.day && this.gap2(H) < 20 ? 'sleep' : 'fly'; this.left = 30; } return;
     }
   }
+  /** Seconds on the way down: a landing that takes too long is made where she is. */ private coming = 0;
   private gap2(p: { x: number; z: number }) { return Math.hypot(p.x - this.x, p.z - this.z); }
   override whistled() { if (this.doing === 'stand' && this.gap < 40) return true; const a = this.toMe; this.called = { x: this.me.x - Math.sin(a) * 26, z: this.me.z - Math.cos(a) * 26, t: 60 }; if (this.doing === 'stand') this.doing = 'fly'; return true; }
   override rested() { if (!this.day && this.doing === 'sleep') { this.doing = 'wake'; this.left = 2.5; } else if (this.day && !this.called) { this.doing = 'sleep'; this.x = this.H.x; this.z = this.H.z; this.aloft = 0; this.v = 0; this.settle(0); } }

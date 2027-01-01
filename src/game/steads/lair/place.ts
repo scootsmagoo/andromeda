@@ -81,13 +81,15 @@ export class Lair extends SteadPlace {
   private trail() {
     const k = new Kit(), s = this.giant.body.size, step = s * 1.1, [x0, z0] = [this.sir.x * 1.5, this.sir.z * 1.5], L = Math.hypot(x0, z0), ux = -x0 / L, uz = -z0 / L, e = this.look.earth, dark: Rgb = [e[0] * 0.3, e[1] * 0.3, e[2] * 0.32], pale: Rgb = [e[0] * 1.1, e[1] * 1.1, e[2] * 1.1], R = clamp(s * 0.17, 0.9, 2.6); let n = 0;
     const one = (x: number, z: number, side: number) => { const N = 14, r = [0, 0.82, 1.16, 1.5], h = [0.05, 0.06, 0.05 + R * 0.13, -0.15], ring: number[][] = []; for (let j = 0; j < 4; j++) { k.mat(j < 2 ? dark : pale, K.leaf); ring.push(Array.from({ length: N }, (_, i) => { const q = (i / N) * TAU, toe = 1 + (Math.cos(q * 1) > 0.2 ? 0.16 * Math.cos(q * 5) : 0), rr = R * r[j]! * toe, px = x + Math.sin(q + side) * rr, pz = z + Math.cos(q + side) * rr; return k.vert(px, this.ground(px, pz) + h[j]!, pz, j === 2 ? Math.sin(q + side) * 0.4 : 0, 1, j === 2 ? Math.cos(q + side) * 0.4 : 0, px, pz); })); } for (let j = 0; j < 3; j++) for (let i = 0; i < N; i++) { const q = (i + 1) % N, A = ring[j]!, B = ring[j + 1]!; k.face(A[i]!, B[i]!, B[q]!); k.face(A[i]!, B[q]!, A[q]!); } };
-    const head = Math.atan2(ux, uz), some = () => { for (let j = 0; j < 2; j++) { const t = n * step * 0.55, side = n % 2 ? 1 : -1; if (t > L * 0.93 || n > 54) { if (k.nv) this.mesh(k, this.group, this.many(), false); return; } const w = Math.sin(t * 0.03) * 12, x = x0 + ux * t + uz * (side * s * 0.36 + w), z = z0 + uz * t - ux * (side * s * 0.36 + w); one(x, z, head); n++; } this.soon(some); }; some();
+    const bare: { x: number; z: number; r: number }[] = [], head = Math.atan2(ux, uz), some = () => { for (let j = 0; j < 2; j++) { const t = n * step * 0.55, side = n % 2 ? 1 : -1; if (t > L * 0.93 || n > 54) { if (k.nv) this.mesh(k, this.group, this.many(), false); this.clear(bare); return; } const w = Math.sin(t * 0.03) * 12, x = x0 + ux * t + uz * (side * s * 0.36 + w), z = z0 + uz * t - ux * (side * s * 0.36 + w); one(x, z, head); n++; if (n % 3 === 1) bare.push({ x, z, r: R * 2.1 }); else bare.push({ x, z, r: R * 1.35 }); } this.soon(some); }; some();
   }
   /** What comes of it, for the places round about that knew it by name. */
   private word(n: number) { let k = 0; for (const s of this.c.steads()) if (HOMES.has(s.kind) && k < 3) { k++; regardOf(this.c, s, this.body).add(n); } }
 
   // ---- How it ends, one way or another
-  befriend(line: string) { if (this.did('friend')) return; this.did('met', true); this.did('friend', true); this.c.found(this.site, `${this.stead.name}, ${this.giant.words.kind}, knows you`); this.c.audio.discover(); this.c.announce(this.stead.name, 'It knows you now'); this.c.say(line, 'Whistle with Y anywhere near here and it will come.'); this.word(8); }
+  befriend(line: string) { if (this.did('friend')) return; this.did('met', true); this.did('friend', true); this.c.audio.discover(); this.c.announce(this.stead.name, 'It knows you now'); this.then(5, () => this.c.say(line, 'Whistle with Y anywhere near here and it will come.')); this.then(13, () => this.c.found(this.site, `${this.stead.name}, ${this.giant.words.kind}, knows you`), true); this.word(8); }
+  /** One thing at a time: said a little later, and, if it has to be, on the way out. */ private soonSaid: { t: number; fn(): void; must: boolean }[] = [];
+  private then(t: number, fn: () => void, must = false) { this.soonSaid.push({ t, fn, must }); }
   broken() { this.word(-6); }
   beaten() { this.c.say(`${this.stead.name} is down`, 'It cannot fight any more. Go to its head and decide, or walk away.'); }
   private spare() { this.giant.to('leaving'); this.did('met', true); this.c.say(`You let ${this.stead.name} go`, 'It is leaving this place. It will not come back.'); this.word(-4); this.scare(800); }
@@ -112,7 +114,7 @@ export class Lair extends SteadPlace {
   override update(dt: number, c: Ctx) { super.update(dt, c); }
   tick(dt: number) {
     EARS.add(this.ear); this.beat++; this.clock.value = (this.clock.value + dt) % 36000; const G = this.giant, c = this.c; if (this.far > 2600 && this.beat % 4) return; G.tick(Math.min(dt, 0.1)); this.rings.update((this.u.uDim!.value as THREE.Color).r);
-    if (this.fires.length === 0) this.puffs!.update(dt, this.body.def.gravity); for (const f of this.late.splice(0)) f();
+    if (this.fires.length === 0) this.puffs!.update(dt, this.body.def.gravity); for (const f of this.late.splice(0)) f(); if (this.soonSaid.length) { for (const q of this.soonSaid) if ((q.t -= dt) <= 0) q.fn(); this.soonSaid = this.soonSaid.filter((q) => q.t > 0); }
     if (!c.feet || c.room) return; if (!this.sir.greeted && this.sir.soul && this.me.distanceTo(this.sir.soul.pos) < 16) { this.sir.greeted = true; if (!this.did('heard')) c.shout(this.sir.name, G.words.hail.split(/(?<=[.!?]) /)[0]!); }
     if (this.did('friend') && G.able && c.free && c.input.pressed('KeyY') && G.mood === 'calm' && this.far < 2000) { const h = G.whistled(); if (h) { G.voice(1); c.say(`${this.stead.name} heard you`, typeof h === 'string' ? h : G.gap > 60 ? 'It is coming.' : ''); } }
   }
@@ -129,6 +131,6 @@ export class Lair extends SteadPlace {
   override blocked(p: V3) { if (super.blocked(p)) return true; if (this.far > 700) return false; this.seat.local(p, a); for (const H of this.hills) if (a.y < this.hillTop(H, a.x, a.z) + 0.2) return true; return this.giant.blocked(a); }
   scan(): string | null { const G = this.giant; if (this.far > 900 || !G.able) return null; this.did('seen', true); return `${this.stead.name}, ${G.words.kind}. ${Math.round(G.long)} metres. ${G.state()[0]!.toUpperCase()}${G.state().slice(1)}`; }
   private ear = () => this.did('friend') && this.giant.able && this.giant.mood === 'calm' && this.far < 2000;
-  override dispose() { EARS.delete(this.ear); this.giant.dispose(); if (this.c.riding?.id === 'giant') this.c.dismount(); super.dispose(); }
+  override dispose() { for (const q of this.soonSaid) if (q.must) q.fn(); EARS.delete(this.ear); this.giant.dispose(); if (this.c.riding?.id === 'giant') this.c.dismount(); super.dispose(); }
 }
 function boulder(c: Rgb) { const k = new Kit(); k.mat([c[0] + 0.05, c[1] + 0.05, c[2] + 0.05], K.leaf); const p: Prof[] = [[0.01, -1], [0.7, -0.75], [1, -0.1], [0.85, 0.55], [0.01, 0.95]]; k.lathe(p, 7, { flat: true }); return k.build(); }

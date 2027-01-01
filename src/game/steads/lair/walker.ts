@@ -26,7 +26,7 @@ export class Walker extends Giant {
       friend: `It does not limp any more. Did you hear that? Four feet. I had never heard four. Ring the bell up there, it knows what you mean by it.`, slain: 'It is very quiet. I keep getting up at the time it goes past.', gone: 'I followed the prints as far as the river. They do not come out on the other side.',
       trophy: 'The bell', trophySay: `The bell from ${n}’s back. Inside the rim somebody has scratched the days, in fives, for two hundred and six years.\n\nThe last mark is this morning’s.`,
     };
-    this.make(walkerShape(hideFor(P.body.def, s, soil, { scale: 0.5, lies: 0.6 }), s), 4200, walkerParts); this.top = this.deck(0, [0, TOP, 0], LONG * SIZE * 1.06, (x, z) => { const h = backAt(x / SIZE, z / SIZE, ph); return h === null ? null : (h - TOP) * SIZE; }); this.ground2 = (x, z) => this.top.high!(x, z) ?? -6;
+    this.make(walkerShape(hideFor(P.body.def, s, soil, { scale: 0.5, lies: 0.6 }), s), 2900, walkerParts); this.top = this.deck(0, [0, TOP, 0], LONG * SIZE * 1.06, (x, z) => { const h = backAt(x / SIZE, z / SIZE, ph); return h === null ? null : (h - TOP) * SIZE; }); this.ground2 = (x, z) => this.top.high!(x, z) ?? -6;
   }
   begin() {
     const P = this.P; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; let best = { x: 0, z: 0 }, c = 1e9; for (const r of [78, 92, 64, 104, 50]) { const x = Math.sin(a) * r, z = Math.cos(a) * r, h = P.ground(x, z), w = P.body.def.ocean && h + P.site.h < 0.8 ? 40 : 0, k = Math.abs(h) * 0.5 + w + Math.abs(r - 84) * 0.04; if (k < c) { c = k; best = { x, z }; } } this.round.push(best); }

@@ -1,10 +1,12 @@
 // What a frame costs the processor in different places: every step of the game and all of Three's bookkeeping, with only the drawing itself left out.
-// Run a dev server, then: SKY=small node tools/shot.mjs tools/perf.mjs [space station town flight wild bridge boulevard fight]   PROFILE=1 names the dearest functions, PROFILE=spikes what the slow frames were doing. Run it alone.
+// Run a dev server, then: SKY=small node tools/shot.mjs tools/perf.mjs [space station town flight wild bridge boulevard fight]   PROFILE=1 names the dearest functions, PROFILE=/tmp/x.json keeps the whole of it, PROFILE=spikes what the slow frames were doing. Run it alone.
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   // The same start every time, so that two builds can be compared.
   await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
   const { go, done } = await play(page, shot, base), want = (p) => !args.length || args.includes(p), cdp = await page.context().newCDPSession(page);
+  // The processor time of the page's own thread, which other programs on the machine hardly change.
+  await cdp.send('Performance.enable', { timeDomain: 'threadTicks' }); await page.exposeFunction('thread', async () => { const { metrics: m } = await cdp.send('Performance.getMetrics'); const g = (k) => m.find((q) => q.name === k).value * 1000; return g('TaskDuration'); });
   // SETTLE=40 lets that many seconds go by first, so that what is still being built is not counted.
   await page.evaluate((s) => { window.SETTLE = s; }, +(process.env.SETTLE ?? 0));
   await page.evaluate(async (at) => {
@@ -16,10 +18,10 @@ export default async (page, shot, base, args) => {
     /** Milliseconds for each of so many frames, once whatever is coming has come. */
     window.cost = async (secs = 5, each) => {
       await run(3); mute(true); window.spikes = []; window.zero = performance.now(); (function CALIBRATE() { while (performance.now() - zero < 8); })(); for (let i = 0; i < 3; i++) G.step(1 / 60); const I = G.world.renderer.info, T = [], calls = [], slow = []; I.autoReset = false; let tris = 0;
-      const heap = performance.memory?.usedJSHeapSize ?? 0; let grew = 0, was = heap;
+      const heap = performance.memory?.usedJSHeapSize ?? 0; let grew = 0, was = heap; const c0 = await thread();
       for (let i = 0; i < secs * 60; i++) { each?.(i); I.reset(); const t = performance.now(); G.step(1 / 60); const ms = performance.now() - t; if (i < 3) continue; T.push(ms); if (ms > 25) { slow.push(`${i}:${ms | 0}`); (window.spikes ??= []).push([t, t + ms, i]); } calls.push(I.render.calls); tris = Math.max(tris, I.render.triangles); const h = performance.memory?.usedJSHeapSize ?? 0; if (h > was) grew += h - was; was = h; if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0)); }
-      mute(false); I.autoReset = true; T.sort((a, b) => a - b); const q = (k) => F(T[Math.floor(k * (T.length - 1))]);
-      return { mean: F(T.reduce((a, b) => a + b, 0) / T.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), calls: Math.max(...calls), Mtris: F(tris / 1e6), KBframe: F(grew / 1024 / T.length, 0), slow: slow.join(' ') };
+      const cpu = F((await thread() - c0) / (secs * 60)); mute(false); I.autoReset = true; T.sort((a, b) => a - b); const q = (k) => F(T[Math.floor(k * (T.length - 1))]);
+      return { cpu, mean: F(T.reduce((a, b) => a + b, 0) / T.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), calls: Math.max(...calls), Mtris: F(tris / 1e6), KBframe: F(grew / 1024 / T.length, 0), slow: slow.join(' ') };
     };
     window.townOf = async () => { const { starsNear } = await import('/src/universe/galaxy.ts'); const { generateSystem } = await import('/src/universe/system.ts'); for (let n = 0; n < 12; n++, G.start(true)) for (const s of starsNear(G.world.sys.star.pos, 120)) if (generateSystem(s).planets.some((p) => p.cities.length)) { G.arrive(s, -1); await run(0.1); const m = G.locals.marks.find((q) => q.city && /^[pc]\d/.test(q.key)); if (m) return m; } };
   }, process.env.AT?.split(',').map(Number));
@@ -30,7 +32,7 @@ export default async (page, shot, base, args) => {
     if (process.env.PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await page.evaluate(() => run(3)); await cdp.send('Profiler.start'); }
     await go(n, how ?? (() => cost()));
     if (process.env.PROFILE) {
-      const { profile: P } = await cdp.send('Profiler.stop'), by = new Map(P.nodes.map((q) => [q.id, q])), self = new Map(), all = new Map(), up = new Map(); for (const q of P.nodes) for (const c of q.children ?? []) up.set(c, q.id);
+      const { profile: P } = await cdp.send('Profiler.stop'); if (process.env.PROFILE.endsWith('.json')) { (await import('node:fs')).writeFileSync(process.env.PROFILE.replace('.json', `-${n}.json`), JSON.stringify(P)); return; } const by = new Map(P.nodes.map((q) => [q.id, q])), self = new Map(), all = new Map(), up = new Map(); for (const q of P.nodes) for (const c of q.children ?? []) up.set(c, q.id);
       const name = (q) => `${q.callFrame.functionName || '(anon)'} ${q.callFrame.url.replace(/.*\//, '').replace(/\?.*/, '')}:${q.callFrame.lineNumber + 1}`; let sum = 0;
       P.samples.forEach((id, i) => { const d = P.timeDeltas[i], q = by.get(id), k = name(q); if (/\((idle|program)\)/.test(k)) return; sum += d; self.set(k, (self.get(k) ?? 0) + d); const seen = new Set(); for (let j = id; j; j = up.get(j)) { const n2 = name(by.get(j)); if (!seen.has(n2)) { seen.add(n2); all.set(n2, (all.get(n2) ?? 0) + d); } } });
       if (process.env.PROFILE === 'spikes') {

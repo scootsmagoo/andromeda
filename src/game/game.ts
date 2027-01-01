@@ -395,7 +395,7 @@ export class Game {
       bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
       gossip: (seed) => this.road.gossip(seed), odd: () => this.word(this.drinks++),
       town: () => {
-        const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
+        const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.key[0] === 'c' && m.body === b && m.city).sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
       },
     });
@@ -1108,7 +1108,7 @@ export class Game {
     return this.locals.marks.map((m) => {
       const port = this.locals.portOf(m);
       const e = this.atlas.of(m);
-      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: isSpot(m) || m.city ? `${m.kind}, ${m.body.def.name}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
     });
   }
   /**
@@ -1698,7 +1698,7 @@ export class Game {
     if (i.pressed('KeyV')) this.swapView();
     if (i.pressed('Tab')) {
       // Places with people first, nearest first, then empty worlds.
-      const ps = this.locals.marks.filter((m) => !m.city || m.body === f.attached).map((m) => ({ m, d: m.pos.distanceTo(f.pos) + (this.locals.portOf(m) || m.spot || m.station ? 0 : 1e14) })).sort((x, y) => x.d - y.d).map((x) => x.m);
+      const ps = this.locals.marks.filter((m) => m.body === f.attached || (!isSpot(m) && !m.city)).map((m) => ({ m, d: m.pos.distanceTo(f.pos) + (this.locals.portOf(m) || m.spot || m.station ? 0 : 1e14) })).sort((x, y) => x.d - y.d).map((x) => x.m);
       const k = f.target ? ps.indexOf(f.target) : -1;
       f.target = ps[(k + 1) % ps.length]!;
       this.audio.blip();
@@ -1811,12 +1811,12 @@ export class Game {
       return;
     }
     for (const p of this.locals.marks) {
-      if (p.city && (p.body !== this.flight.attached || (isSpot(p) && this.behind(p)))) continue;
+      if (p.body !== this.flight.attached ? isSpot(p) || p.city : isSpot(p) && this.behind(p)) continue;
       const d = V().copy(p.pos).sub(this.camPos);
       // Small things in front of a planet should win over the planet.
-      const ang = f.angleTo(d) - Math.asin(Math.min(1, p.radius / d.length())) * 0.8 - (p.station || p.city || p.spot ? 0.12 : 0);
+      const ang = f.angleTo(d) - Math.asin(Math.min(1, p.radius / d.length())) * 0.8 - (p.station || p.spot || isSpot(p) || p.city ? 0.12 : 0);
       if (p.key === 'flag' && this.mode === 'helm') continue;
-      if (p.body === this.flight.attached && !p.city && !p.station && !p.spot && this.flight.clear < p.radius * 0.5) continue;
+      if (p.body === this.flight.attached && !p.station && !p.spot && !isSpot(p) && !p.city && this.flight.clear < p.radius * 0.5) continue;
       if (ang < bd) {
         bd = ang;
         best = p;
@@ -1888,7 +1888,7 @@ export class Game {
     const from = this.command.ship!.pos, here = encodeAddress(this.world.sys.star), by = (x: { pos: THREE.Vector3 }, y: { pos: THREE.Vector3 }) => x.pos.distanceToSquared(from) - y.pos.distanceToSquared(from), far = (m: { pos: THREE.Vector3; radius: number }) => fmtDist(Math.max(0, m.pos.distanceTo(from) - m.radius));
     const mark = (m: Mark, note: string) => ({ label: `${m.name}. ${note}${this.legion.holds(here, m.key) ? 'Yours, ' : ''}${far(m)}`, run: () => { this.flight.target = m; this.pointed = 'mark'; } });
     const ship = (o: Foe) => ({ label: `${o.title || o.name}. ${o.kind}, ${far(o)}`, run: () => { this.combat.hold(o); this.pointed = 'foe'; } });
-    const marks = this.locals.marks.filter((m) => m.key !== 'flag' && !m.city), worlds = marks.filter((m) => !m.station && !m.spot && m.key === `p${m.body.def.id}` && !m.body.def.rubble).sort(by), bad = this.foes.filter((o) => o.hostile).sort(by), rest = (this.locals.traffic?.contacts ?? []).filter((q) => !q.hostile && q.faction !== -2).sort(by);
+    const marks = this.locals.marks.filter((m) => m.key !== 'flag' && !isSpot(m) && !m.city), worlds = marks.filter((m) => !m.station && !m.spot && m.key === `p${m.body.def.id}` && !m.body.def.rubble).sort(by), bad = this.foes.filter((o) => o.hostile).sort(by), rest = (this.locals.traffic?.contacts ?? []).filter((q) => !q.hostile && q.faction !== -2).sort(by);
     const lists: [string, { label: string; run(): void }[]][] = [
       ['Enemies', bad.map(ship)],
       ['Worlds', worlds.map((m) => { const n = souls(m.body.def); return mark(m, n ? 'Inhabited, ' : `${typeLabel(m.body.def)}, `); })],
@@ -3052,7 +3052,7 @@ export class Game {
     this.display();
     this.way.update(dt);
     this.steerBy(dt);
-    if (this.mode !== 'title') { const t = performance.now(); this.atlas.work(spare(this.mode === 'warp' ? 5 : 1.2)); spent(performance.now() - t); }
+    if (this.mode !== 'title') { const t = performance.now(); this.atlas.work(spare(this.mode === 'warp' ? 5 : this.atlas.pressing ? 1.2 : 0.4)); spent(performance.now() - t); }
     this.sound(dt, dens);
     w.draw();
     i.endFrame();
@@ -3137,7 +3137,7 @@ export class Game {
     const b = this.world.nearest, p = this.focus();
     if (p.distanceTo(b.pos) > b.def.radius * 6) return null;
     let best: Mark | null = null, bd = Infinity;
-    for (const m of this.locals.marks) if (m.city && m.body === b && !isSpot(m)) { const d = m.pos.distanceTo(p); if (d < bd) { bd = d; best = m; } }
+    for (const m of this.locals.marks) if (m.body === b && !isSpot(m) && m.city) { const d = m.pos.distanceTo(p); if (d < bd) { bd = d; best = m; } }
     return best;
   }
   private showBeacons() {
@@ -3290,7 +3290,7 @@ export class Game {
       for (const m of shut || (f.berth && f.mode === 'landed' && !helm) ? [] : this.locals.marks) {
         if (isSpot(m) && m !== f.target && !seen.has(m)) continue;
         // In the thick of something wild there is enough to look at.
-        if (amid && m !== f.target && (m.station || m.city || m.spot || isSpot(m))) continue;
+        if (amid && m !== f.target && (m.station || m.spot || isSpot(m) || m.city)) continue;
         if (helm && m.key === 'flag') continue;
         const wild = isWild(m.key) ? this.wild.spots.find((s) => s.mark === m)?.spot : undefined;
         // In the middle of one, its middle is no news. And a giant has its own name up: what is under the clouds shows from close by.
@@ -3382,8 +3382,12 @@ export class Game {
   private famous(most: number): Mark[] {
     const b = this.world.nearest, l = this.atlas.on(b);
     if (!l || this.camPos.distanceTo(b.pos) > b.def.radius * 9) return [];
-    return l.filter((s) => this.atlas.progress({ site: s, body: b }) !== 'over').map((s) => this.atlas.mark(b, s)).filter((m) => !this.behind(m)).sort((x, y) => x.pos.distanceTo(this.camPos) - y.pos.distanceTo(this.camPos)).slice(0, most);
+    // Asked twice a frame, and the answer is the same for a good few of them.
+    const F = this.known; if (F.list === l && F.asks++ < 16 && F.at.distanceToSquared(b.toLocal(this.camPos, f1)) < 250_000) return F.out.slice(0, most);
+    const far = (m: Mark) => m.pos.distanceToSquared(this.camPos); F.list = l; F.asks = 0; b.toLocal(this.camPos, F.at);
+    F.out = l.filter((s) => this.atlas.progress({ site: s, body: b }) !== 'over').map((s) => this.atlas.mark(b, s)).filter((m) => !this.behind(m)).sort((x, y) => far(x) - far(y)).slice(0, 8); return F.out.slice(0, most);
   }
+  private known: { list: unknown; asks: number; at: THREE.Vector3; out: Mark[] } = { list: null, asks: 0, at: V(), out: [] };
 
   private told: { at: number; g: ReturnType<Saga['goal']> } = { at: -9, g: null };
   /** Looked up now and then: it has to ask where the Engines are. */

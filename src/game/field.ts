@@ -373,7 +373,7 @@ export class Field {
 /** What a site's mark is called. The world is part of it, since two worlds can have the same square. */
 export const spotKey = (body: number, id: string) => `f${body}:${id}`;
 /** Whether a mark is one of these. */
-export const isSpot = (m: { key: string }) => /^f\d+:/.test(m.key);
+export const isSpot = (m: { key: string }) => { const c = m.key.charCodeAt(1); return m.key.charCodeAt(0) === 102 && c > 47 && c < 58; };
 /** Level ground a little way off, for a ship to come down on. */
 export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'>, b: PlanetBody): CitySite {
   const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);

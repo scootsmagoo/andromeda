@@ -48,7 +48,12 @@ export class Locals {
   /** Planets first, then stations, then cities. */
   private fixed: Mark[] = [];
   /** Everything worth pointing at just now. */
-  get marks(): Mark[] { return [...this.fixed, ...(this.flag ? [this.flag.mark] : []), ...this.extra]; }
+  get marks(): readonly Mark[] {
+    // Asked for half a dozen times a frame, and put together once.
+    const f = this.flag?.mark ?? null, l = this.last; if (l.fixed !== this.fixed || l.n !== this.fixed.length || l.flag !== f || l.extra !== this.extra) this.last = { fixed: this.fixed, n: this.fixed.length, flag: f, extra: this.extra, all: [...this.fixed, ...(f ? [f] : []), ...this.extra] };
+    return this.last.all;
+  }
+  private last: { fixed: Mark[]; n: number; flag: Mark | null; extra: Mark[]; all: Mark[] } = { fixed: [], n: -1, flag: null, extra: [], all: [] };
   /** Everything with a hall to fly into. */
   get decks(): Deck[] { return [...(this.room ? [this.room] : []), ...this.stations, ...(this.flag ? [this.flag.deck] : []), ...(this.prize ? [this.prize.deck] : [])]; }
   /** Those with a way in for ships. */

@@ -307,6 +307,7 @@ class Wildways implements Layer {
     return [{ key: 'wildhand', pos: S.w.p, reach: 4.4 + S.w.s, label: 'Hold out your hand', hold: 2, do: () => this.sniff() }];
   }
   sights(feet: V3): Sight[] {
+    if (this.acts(feet).length) { const w = this.shadow!.w; return [{ key: 'wildnear', pos: V().copy(w.p).addScaledVector(up.copy(w.p).normalize(), 0.6 + w.s * 1.8), label: this.shadow!.k.g.name, sub: 'Wants to know what you are', edge: true }]; }
     const M = this.mark; if (!M) return []; const h = M.k.h; if (this.t > M.till || h.hot || !h.list.length) { this.mark = null; return []; } let w = h.list[0]!; for (const q of h.list) if (q.d < w.d) w = q; if (w.d < 14) return [];
     return [{ key: 'wildmark', pos: V().copy(w.p).addScaledVector(up.copy(w.p).normalize(), 1.2 + w.s * 1.8), label: M.k.g.name, sub: `${doing(M.k)}, ${about(w.p.distanceTo(feet))}` }];
   }

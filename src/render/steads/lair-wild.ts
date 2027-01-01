@@ -11,7 +11,7 @@ export class Prints {
   static readonly N = 240; private mesh: THREE.InstancedMesh[] = []; private tex: THREE.Texture; private mats: THREE.MeshBasicMaterial[] = []; private lit = 0; private g = new THREE.PlaneGeometry(1, 1); private next = [0, 0]; private o: V3 | null = null; private kind: Print[] = ['hoof', 'hoof'];
   constructor(private body: PlanetBody) {
     // Four kinds of foot on one sheet, a quarter each.
-    const S = 64, px = new Uint8Array(S * S * 4), E = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry), feet: ((x: number, y: number) => number)[] = [
+    const S = 64, px = new Uint8Array(S * S * 4).fill(255), E = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry), feet: ((x: number, y: number) => number)[] = [
       (x, y) => Math.max(E(x, y, 0.36, 0.5, 0.14, 0.36), E(x, y, 0.64, 0.5, 0.14, 0.36)),
       (x, y) => Math.max(E(x, y, 0.5, 0.36, 0.27, 0.24), E(x, y, 0.2, 0.64, 0.11, 0.14), E(x, y, 0.4, 0.78, 0.11, 0.15), E(x, y, 0.61, 0.78, 0.11, 0.15), E(x, y, 0.81, 0.64, 0.11, 0.14)),
       (x, y) => Math.max(E(x, y, 0.5, 0.62, 0.09, 0.36), E(x + (y - 0.3) * 0.55, y, 0.5, 0.5, 0.08, 0.3), E(x - (y - 0.3) * 0.55, y, 0.5, 0.5, 0.08, 0.3), E(x, y, 0.5, 0.26, 0.15, 0.15)),
@@ -25,7 +25,7 @@ export class Prints {
   /** Wipes one sheet and starts it again with another sort of foot. */
   fresh(i: 0 | 1, k: Print) { if (this.kind[i] !== k) this.sheet(i, k); this.next[i] = 0; this.mesh[i]!.count = 0; this.mesh[i]!.visible = false; }
   /** The scanner picks a trail out of the grass, for a while. */
-  light(k: number) { if (Math.abs(k - this.lit) < 0.01) return; this.lit = k; this.mats[0]!.color.setRGB(1.6 * k, 0.72 * k, 0.1 * k); }
+  light(k: number) { if (Math.abs(k - this.lit) < 0.01) return; this.lit = k; this.mats[0]!.color.setRGB(2.6 * k, 1.1 * k, 0.12 * k); }
   get feet() { return this.kind[1]!; }
   /** One foot, planet axes: where, which way is up there, which way it was going, and how long it is. */
   put(i: 0 | 1, at: V3, up: V3, way: V3, size: number) {

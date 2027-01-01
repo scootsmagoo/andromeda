@@ -33,7 +33,7 @@ class Street extends OpenPlace {
         // And where two peoples meet at a corner, both put up a sign, each so as not to be the one who did not.
         const t = east ? -70 : 70, px = east ? KERB : t, pz = east ? t : KERB, py = this.ground(px, pz); k.at(px, py, pz, () => { k.mat([0.12, 0.09, 0.07], K.leaf).rod([0, 0, 0], [0, 5.4, 0], 0.1, 6); for (const [j, w] of [s.who, o].entries()) { k.mat([0.1, 0.08, 0.07], K.leaf).box(0, 4.3 - j * 0.9, 0.12, 2, 0.72, 0.08, 0.03); glyphs(k, w, s.seed + j, 0, 4.66 - j * 0.9, 0.18, 0.48, 3, lightOf(w), 3.4); } lantern(k, s.who, 0, 5.6, 0, 0.26, j0(s.seed), 4); }, a); this.lamps.push({ x: px, y: py + 5, z: pz, c: lt, p: 8, r: 11 }); if (state === 2) { const w = s.who, h = 11; swag(k, east ? [KERB, py + h, at] : [at, py + h, KERB], east ? [KERB + WIDE, py + h, at] : [at, py + h, KERB + WIDE], 1, 9, (p, j) => drape(k, p[0], p[1], p[2], 1.9, 4.6, clothOf(w, j), east ? Math.PI / 2 : 0, clothOf(w, j + 1), 0.3)); }
       }); }
-    this.later(() => { for (const l of this.lamps) l.far = false; }); this.finish(k, 0.01);
+    this.later(() => { for (const l of this.lamps) l.far = false; }); this.finish(k, 0.04);
   }
   tick() { /* It hangs there. */ } /** More of what it is made of. */ stuff() { return this.many(); }
 }

@@ -71,7 +71,7 @@ export class Streets implements Layer {
     for (const q of this.live.values()) if (q.P.o && this.hot(q.P)) for (const S of q.scenes) for (const a of S.cast) a.step(dt, c.time);
     for (const a of this.roofFolk.values()) a.step(dt, c.time);
     this.music(h, walking); if (walking) this.cry(h, dt); this.ramble(h, dt); this.catwalk(dt); this.up(dt, c);
-    if (this.stage) { if (walking || this.stage.busy) this.stage.update(dt); if (this.stage.me.d > (this.stage.busy ? (this.stage.met ? 170 : 48) : 110)) this.close(); }
+    if (this.stage) { if (walking || this.stage.busy) this.stage.update(dt); if (this.stage.me.d > (this.stage.busy ? (this.stage.met ? /* The far corner of a big block is further off than one thinks. */ Math.max(170, this.stage.P.ring * 0.42 + 30) : 48) : 110)) this.close(); }
     if (this.game) { this.game.update(dt); if (this.game.over || !walking || this.game.me.d > 9) { this.game.dispose(); this.game = null; } }
     this.revels?.update(dt, [...this.live.values()].map((q) => q.P)); void here;
     this.cost += (performance.now() - t0 - this.cost) * 0.02; this.worst = Math.max(this.worst * 0.999, performance.now() - t0);

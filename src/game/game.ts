@@ -3082,7 +3082,7 @@ export class Game {
 
   private poseAndroid(dt: number) {
     const w = this.walker, a = this.android;
-    a.visible = !!w && !this.cars.at && (w.outside || !!this.field.inside?.busy) && (this.mode === 'foot' || (this.mode === 'dead' && this.gone < 3));
+    a.visible = !!w && !this.cars.at && (w.outside || !!this.field.inside?.busy) && !this.field.inside?.unseen && (this.mode === 'foot' || (this.mode === 'dead' && this.gone < 3));
     if (!w) return;
     w.world(a.group.position).sub(this.camPos);
     w.stance(a.group.quaternion);

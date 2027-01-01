@@ -90,7 +90,7 @@ export interface Room {
   sights?(feet: V3): Sight[];
   quarry?: Quarry;
   /** The player is busy with something of the room's own: their feet stay where the room puts them, it reads the keys through `c.input`, and these are the keys to mention. */
-  readonly busy?: boolean; keys?(): [string, string][];
+  readonly busy?: boolean; /** And they are not to be drawn: the eye is where their head is. */ readonly unseen?: boolean; keys?(): [string, string][];
   /** Its own idea of where the camera should be, system space, or null for the usual. Returns the field of view. */ camera?(pos: V3, quat: THREE.Quaternion, dt: number): number | null;
   /** Whoever is in there, stood on the room's own floor. Without a fight of its own, a room that has people is shot in as a street is. */ throng?(on: Footing): People;
   dispose(): void;

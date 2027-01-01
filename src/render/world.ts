@@ -36,6 +36,7 @@ export class World {
   readonly pool = new BuildPool();
   readonly tex: SharedTextures;
   readonly sky: Sky;
+  /** How much of the night sky there is to be seen, 0 to 1: for whoever is putting it out. */ night = 1;
   readonly sun = new THREE.DirectionalLight(0xffffff, 1);
   /** Shadows past the reach of the sharp ones. Left out on low, for good: adding a light later would compile everything again. */
   readonly far: FarShade | null;
@@ -291,7 +292,7 @@ export class World {
     const target = this.sealed && this.eye !== null ? this.eye : base + (ground - base) * near * (n.giant ? 0.3 : 1);
     this.pipe.exposure += (target - this.pipe.exposure) * (dt > 0 ? damp(1.6, dt) : 1);
     // Daylight drowns the stars.
-    this.sky.brightness.value = 1 - 0.96 * smoothstep(-0.1, 0.12, mu) * Math.sqrt(this.airDensity(pos));
+    this.sky.brightness.value = this.night * (1 - 0.96 * smoothstep(-0.1, 0.12, mu) * Math.sqrt(this.airDensity(pos)));
   }
 
   /** Bodies whose air, sea or clouds are worth compositing, far to near. */

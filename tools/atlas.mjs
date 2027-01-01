@@ -30,7 +30,7 @@ export default async (page, shot, base, args) => {
     ok('nearly every slice stays under six milliseconds', r.p95 < 6 && r.left === 0);
     ok('every solid world has four to twelve places', r.worlds.every((w) => ['gas', 'icegiant', 'city'].includes(w[1]) ? w[2] === 0 : w[2] >= 4 && w[2] <= 12));
     const p = await go('the page', async () => { await open1(); return { kinds: $$('.atlas-kinds button').map((e) => e.innerText.replace(/\n+/g, ' ')), titles: titles(), rows: rows().slice(0, 14), info: info() }; });
-    ok('all the kinds are on the left', p.kinds.length === 16);
+    ok('all the kinds are on the left', p.kinds.length === 17);
     ok('the list is grouped by world', p.titles.length > 2);
     await shot(`page-all${tag}`);
     for (const k of ['cities', 'stations', 'dungeons', 'fights', 'sea', 'trouble', 'worlds', 'systems', 'mine']) {

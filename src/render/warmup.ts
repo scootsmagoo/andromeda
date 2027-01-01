@@ -61,13 +61,34 @@ export class Warmup {
       if (!p || p.isReady()) { this.show(mine, w); mine.delete(k); if (!this.able) busy++; } else if (later) busy++;
     }
   }
+  /** For those who draw a scene of their own, or a pass over the whole picture: whether `m` can be drawn without the browser stopping for it. The first time, `compile` must ask for it, with its target set. */
+  fit(m: THREE.Material, compile: () => void): boolean {
+    if (!this.able) return true; const prog = () => (this.r.properties.get(m) as { currentProgram?: Prog }).currentProgram;
+    if (!prog()) compile(); return prog()?.isReady() ?? true;
+  }
+  /** The same for several at once, before any of them is drawn: each worn by `quad` with its target set. Resolves when they can all be drawn. */
+  async ahead(scene: THREE.Scene, camera: THREE.Camera, quad: THREE.Mesh, L: readonly (readonly [THREE.Material, THREE.WebGLRenderTarget | null])[]): Promise<void> {
+    const r = this.r, was = r.getRenderTarget(), own = quad.material, prog = (m: THREE.Material) => (r.properties.get(m) as { currentProgram?: Prog }).currentProgram;
+    for (const [m, t] of L) { quad.material = m; r.setRenderTarget(t); r.compile(scene, camera); } quad.material = own; r.setRenderTarget(was);
+    // Thrown away meanwhile, it has no program, and nobody is waiting for it.
+    while (this.able && L.some(([m]) => prog(m)?.isReady() === false)) await new Promise((go) => setTimeout(go, 16));
+  }
   /** Things nobody has to see yet, whose programs will be wanted: got ready two at a time, in frames with nothing else to ask for. Not where asking makes the browser wait. */
-  rehearse(L: readonly THREE.Mesh[]) { if (this.able) this.parts.push(...L); }
-  private parts: THREE.Mesh[] = []; private learning: Prog[] = [];
+  rehearse(L: readonly THREE.Mesh[], scene: THREE.Scene | null = null) { if (this.able) for (const mesh of L) this.parts.push({ mesh, scene }); }
+  /** Everything out of sight under `o`, to be rehearsed in the scene it is in: what bursts or comes alight later must not be waited for then. */
+  backstage(o: THREE.Object3D, scene: THREE.Scene) {
+    if (!this.able) return; const seen = new Set<THREE.Material>(), L: THREE.Mesh[] = [];
+    o.traverse((q) => { const d = q as Drawn, m = d.material; if (m && !Array.isArray(m) && !seen.has(m) && !this.known.has(m) && (d.isMesh || d.isPoints || d.isLine || d.isSprite)) { seen.add(m); L.push(q as THREE.Mesh); } }); this.rehearse(L, scene);
+  }
+  private parts: { mesh: THREE.Mesh; scene: THREE.Scene | null }[] = []; private learning: Prog[] = [];
   private practise(scene: THREE.Scene, camera: THREE.Camera) {
     if (!this.parts.length) return;
     this.learning = this.learning.filter((p) => !p.isReady()); if (this.learning.length > 1 || inTheDark() || spare(9) < 2) return;
-    const first = this.parts.shift()! as Drawn, p = this.ask({ m: first.material as THREE.Material, kind: 1, first, hid: new Set(), worn: new Set() }, first.material as THREE.Material, scene, camera); if (p) this.learning.push(p);
+    const i = this.parts.findIndex((p) => !p.scene || p.scene === scene); if (i < 0) return; const [part] = this.parts.splice(i, 1), first = part!.mesh as Drawn, m = first.material as THREE.Material;
+    if (part!.scene) { let o: THREE.Object3D = first; while (o.parent) o = o.parent; if (o !== scene || this.known.has(m)) return; }
+    const p = this.ask({ m, kind: 1, first, hid: new Set(), worn: new Set() }, m, scene, camera); if (p) this.learning.push(p);
+    // Should it be wanted before that is done, it waits its turn like anything else.
+    if (part!.scene) this.known.delete(m);
   }
   private meet(mine: Map<number, Wait>, o: Drawn, m: THREE.Material, kind: number, alone: boolean) {
     const k = this.known.get(m) ?? 0, key = m.id * 64 + kind; let w = mine.get(key);

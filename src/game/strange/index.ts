@@ -126,6 +126,14 @@ export class Strangeness {
     if (this.enter()) return true;
     this.far(); return false;
   }
+  /** Somewhere to walk about that belongs to something else: wild space has its own. It keeps its words where `has` and `done` say. */
+  lend(name: string, make: (c: StrangeCtx) => Realm, has: (w: string) => boolean, done: (w: string) => void, at: V3) {
+    if (this.inside) return; this.far(); this.called = true;
+    const def = { ...STRANGE_BY.kitchen, name, what: '', todo: '', rumour: '' }, c = this.ctx(def); Object.assign(c, { has, done, undo: () => {}, finish: () => {} });
+    this.near = { def, mark: { key: 'lent', name, kind: 'Wild space', pos: at.clone(), radius: 0, body: this.world.nearest }, made: null, outside: null, c };
+    this.act = null; this.held = 0; this.waits = true;
+    const r = this.inside = make(c); r.pos.copy(at).add(V().set(0, 3e7, 0)); this.on.into(r);
+  }
   /** Puts away the inside and has the outside made again. The game calls this once the walker has gone. */
   shut() { const r = this.inside, n = this.near; if (!r) return; this.inside = null; this.act = null; try { r.dispose(); } catch (e) { console.error(e); } if (this.called) { this.called = false; this.near = null; } else if (n?.made) n.outside = n.made.outside(n.c, n.mark.pos); }
   /** Keeps the ship out of whatever is solid: how far it is from it, or null. */

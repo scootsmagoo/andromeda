@@ -122,6 +122,8 @@ export class Flight {
   /** Walls and hillsides, for a ship under its pilot's own hand. Either returns true if that was the end of it. */
   hard: { walls(from: THREE.Vector3, dt: number, firm: boolean): boolean; ground(closing: number): boolean } | null = null;
   private from = V();
+  /** How far down a giant lets anybody in, metres from its cloud tops, or null if the clouds are as far as it goes. */
+  giantFloor: (n: PlanetBody) => number | null = () => null;
 
   /** Pose on the deck, so that a moving deck takes the ship with it. */
   private held = { pos: V(), quat: new THREE.Quaternion(), on: null as Deck | null };
@@ -145,6 +147,7 @@ export class Flight {
     return this.altitude() - this.ground();
   }
   private ground(p = this.pos) {
+    if (this.body.giant) return this.giantFloor(this.body) ?? 0;
     const h = Math.max(this.body.groundHeight(p), this.roof(p));
     return this.body.def.ocean ? Math.max(h, 0) : h;
   }
@@ -1032,14 +1035,14 @@ export class Flight {
     up.divideScalar(r);
     const alt = r - n.def.radius;
     if (n.giant) {
-      const floor = (n.def.atmosphere?.scaleHeight ?? 1e4) * 0.9;
-      if (alt < floor * 2.5) {
-        const push = smoothstep(floor * 2.5, floor, alt);
+      const deep = this.giantFloor(n), floor = deep ?? (n.def.atmosphere?.scaleHeight ?? 1e4) * 0.9, top = deep === null ? floor * 2.5 : deep + 2500;
+      if (alt < top) {
+        const push = smoothstep(top, floor, alt);
         const vd = this.vel.dot(up);
         if (vd < 0) this.vel.addScaledVector(up, -vd * push);
         this.shake = Math.max(this.shake, push * 0.7);
         if (alt < floor) this.pos.addScaledVector(up, floor - alt);
-        if (this.moan < 0) {
+        if (this.moan < 0 && deep === null) {
           this.moan = 12;
           this.onEvent('pressure');
         }

@@ -143,6 +143,8 @@ const CHASE = 1560;
 const TOP: Record<ShipClass, number> = { shuttle: 210, courier: 260, freighter: 130, capital: 70, hauler: 110, barge: 90, interceptor: 340, gunship: 220 };
 const ACC: Record<ShipClass, number> = { shuttle: 34, courier: 30, freighter: 7, capital: 2.5, hauler: 5, barge: 4, interceptor: 60, gunship: 26 };
 const TURN: Record<ShipClass, number> = { shuttle: 1.5, courier: 1.1, freighter: 0.35, capital: 0.12, hauler: 0.26, barge: 0.22, interceptor: 1.9, gunship: 0.9 };
+/** On their way somewhere else, and nobody’s business. */
+const PASSING: readonly string[] = ['lane', 'cruise', 'form', 'patrol', 'wing', 'arrive', 'depart', 'leave'];
 const NOUN: Record<ShipClass, string[]> = { shuttle: ['shuttle', 'runabout', 'tender'], courier: ['courier', 'packet', 'clipper'], freighter: ['freighter', 'tramp freighter', 'trader'], capital: ['liner', 'colony ship', 'flagship'], hauler: ['container hauler', 'long hauler', 'box train'], barge: ['ore barge', 'bulk barge'], interceptor: ['patrol', 'interceptor', 'customs cutter'], gunship: ['gunship', 'monitor'] };
 const ROGUE: Partial<Record<ShipClass, string[]>> = { interceptor: ['raider', 'picaroon'], gunship: ['gunship', 'reaver'], freighter: ['stolen freighter'], courier: ['blockade runner'], capital: ['dread ship'] };
 const NICK = ['Red', 'Lucky', 'Old', 'Quiet', 'Two-Tap', 'Sour', 'Velvet', 'Honest', 'Cold', 'Left-Hand'], KNACK = ['Marrow', 'Ilsa', 'Pinch', 'Dov', 'Hatchet', 'Mags', 'Tallow', 'Quill', 'Crane', 'Sisk', 'Bellweather'];
@@ -230,6 +232,8 @@ export class Traffic {
   private home: Faction | null;
   private busy: number;
   private lonely: boolean;
+  /** Nobody new is sent by: somewhere with its own goings-on. */
+  hush = false;
   private last = V();
   private clock = 0;
   /** One lane worked out per frame is plenty. */
@@ -378,6 +382,11 @@ export class Traffic {
 
   /** Fills an empty scene at once, then keeps it topped up at an easy pace. */
   private populate(player: THREE.Vector3, vel: THREE.Vector3, fresh: boolean) {
+    if (this.hush) {
+      // Whoever was only passing has gone another way, once they are too far off to be missed.
+      for (const s of [...this.ships]) if (!s.fight && !s.held && !s.ward && !s.hostile && PASSING.includes(s.job) && s.p.distanceToSquared(player) > 1.2e6) this.remove(s.id);
+      return;
+    }
     const rng = this.rng, w = this.world;
     const count = (j: Job) => this.ships.reduce((n, s) => n + (s.job === j || s.fight?.was === j ? 1 : 0), 0);
     if (!this.home) {

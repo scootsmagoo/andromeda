@@ -15,9 +15,9 @@ import { decodeAddress } from '../universe/galaxy';
 import type { StarRef } from '../universe/types';
 import type { Outfitting } from '../game/outfit';
 import { el } from './dom';
-import { POWER } from '../game/strange/powers';
+import { POWER, type ToolId } from '../game/strange/powers';
+import { record, type WildPlace } from '../game/wilds/word';
 import type { Odd } from '../game/strange/word';
-import type { StrangeId } from '../universe/strange';
 import type { Stall } from '../game/stall';
 import { fanPage } from './fanpage';
 import type { Empire } from '../game/empire';
@@ -33,7 +33,7 @@ export type Tab = 'journal' | 'places' | 'colony' | 'market' | 'work' | 'hunt' |
 /** Ways of getting to a place that has been picked from a list. */
 /** `alone` is appearing there without the command ship the player is at the helm of. */
 export type Way = 'appear' | 'warp' | 'alone';
-export interface Place { key: string; name: string; kind: string; /** For a town: what it is known for. */ about?: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** One of the nine. */ strange: boolean; /** The player's command ship. */ own: boolean; /** The world it is, or is on, or goes round. */ on: number; /** Something out in the open to be found, and how far the player has got with it. */ site: { kind: SpotKind; tier: 1 | 2 | 3; progress: Progress } | null }
+export interface Place { key: string; name: string; kind: string; /** For a town: what it is known for. */ about?: string; far: number; faction: number; port: Port | null; here: boolean; target: boolean; /** A battle, a bounty, or something worse. */ trouble: boolean; /** One of the nine. */ strange: boolean; /** Something in wild space. */ wild?: boolean; /** The player's command ship. */ own: boolean; /** The world it is, or is on, or goes round. */ on: number; /** Something out in the open to be found, and how far the player has got with it. */ site: { kind: SpotKind; tier: 1 | 2 | 3; progress: Progress } | null }
 export interface Story {
   pages: { title: string; text: string; now: boolean }[];
   /** `go` is false when there is nowhere in particular to be. */
@@ -78,7 +78,8 @@ export interface DeskHooks {
   homes: { list(): Colony[]; here(): Colony | null; loading(): boolean; collect(c: Colony): void; load(c: Colony, good: string): void; mend(c: Colony, q: Built): void; rename(c: Colony, name: string): void; visit(c: Colony, how: Way): void; local(c: Colony): boolean };
   /** The nine lost places and how things stand with each. */
   /** Where the Paramount speaks. */ parade(): Odd;
-  strange(): Odd[]; /** Puts one of their powers in the hand. */ hold(id: StrangeId): void;
+  strange(): Odd[]; /** Puts one of their powers, or a piece of gear, in the hand. */ hold(id: ToolId): void;
+  /** Everything wild here and the nearest of the rest, and whether the charts are still being read. */ wild(): WildPlace[]; charting(): boolean;
   /** Why the ship cannot leave right now, or null. */
   grounded(): string | null;
   /** The command ship the player is steering, or null. */
@@ -202,6 +203,7 @@ export class Desk {
       now.length || past.length ? '' : this.empty('Nothing yet. Visit stations and cities to find work.'),
       ...(favours.length ? [el('h3', '', 'Favours'), el('ul', 'desk-list', ...favours.map((f) => el('li', f.here ? 'on' : '', el('div', 'grow', el('b', '', f.title), el('span', '', `${f.note}. ${f.city}`)), f.here ? el('span', 'num', 'Here') : this.pair((how) => f.go(how)))))] : []),
       ...this.lost(),
+      ...this.wild(),
       el('h3', '', `Crew (${s.crew.length} of ${s.bunks} bunks)`),
       s.crew.length ? el('ul', 'desk-list', ...s.crew.map((c) => el('li', c.party ? 'on' : '', el('div', 'grow', el('b', '', c.name), el('em', '', c.trade), el('span', '', c.aboard ? c.does : 'Waiting at port. This ship has no free bunk for them.')),
         c.aboard ? this.act(c.party ? 'Stay with the ship' : 'Come with me', () => this.on.bring(c.id, !c.party), !c.party && c.full ? 'You can take two people at a time' : null) : ''))) : this.empty('You have no crew yet. People looking for a ship stand near the counters at stations and in cities.'),
@@ -217,6 +219,16 @@ export class Desk {
     return [el('h3', '', `Lost property (${n} of ${all.length} put right)`), el('ul', 'desk-list', ...l.sort((a, b) => +a.over - +b.over || a.ly - b.ly).map((o) => {
       const p = POWER[o.def.id], li = el('li', '', el('div', 'grow', el('b', '', o.def.name), o.over ? el('em', '', 'Put right') : '', el('span', '', o.over ? `${p.name}: ${p.does}` : `${o.def.todo} You win ${p.name.toLowerCase()}.`)));
       li.append(o.over ? (o.gift ? this.act('Hold this one', () => { this.on.hold(o.def.id); this.tell(`You are holding ${p.name.toLowerCase()}`, 'Press Enter to use it.'); }) : '') : this.pair((how) => this.on.go(o.key, how, o.ly ? o.star : undefined))); return li;
+    }))];
+  }
+  /** Wild space: what has been found, the best the player has done there, and the gear it gave. */
+  private wild(): HTMLElement[] {
+    const all = new Map<string, WildPlace>(); for (const p of this.on.wild()) if (!all.has(p.def.id)) all.set(p.def.id, p);
+    const l = [...all.values()].filter((p) => p.been || p.over); if (!l.length) return [];
+    return [el('h3', '', `Wild space (${l.filter((p) => p.over).length} of ${all.size} done)`), el('ul', 'desk-list', ...l.sort((a, b) => +a.over - +b.over || a.ly - b.ly).map((p) => {
+      const g = p.def.gear, best = p.best.map(([k, v]) => { const r = record(k, v); return `${r.name}: ${r.value}`; }).join('. '), li = el('li', '', el('div', 'grow', el('b', '', p.def.name), p.over ? el('em', '', 'Done') : '', el('span', '', p.over ? `${g.name}: ${g.does}` : `${p.def.todo} You win ${g.name.replace(/^The /, 'the ')}.`), best && el('span', '', `${best}.`)));
+      if (p.gear) li.append(this.act('Hold this one', () => { this.on.hold(p.def.id); this.tell(`You are holding ${g.name.replace(/^The /, 'the ')}`, 'Press Enter to use it when you are flying.'); }));
+      li.append(this.pair((how) => this.on.go(p.key, how, p.ly ? p.star : undefined))); return li;
     }))];
   }
   /** The two ways of being taken somewhere, side by side. */

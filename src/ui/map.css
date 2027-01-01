@@ -58,6 +58,7 @@
 .gm-chip { padding: 4px 11px; font-size: 15px; }
 .gm-chip[aria-pressed='true'] { background: var(--gold); border-color: var(--gold); color: #1a130a; font-weight: 600; }
 .gm-found { margin-top: 10px; }
+.gm-kinds { width: 100%; margin-bottom: 8px; font: inherit; font-size: 15px; color: inherit; background: #24222a; color-scheme: dark; border: 1px solid var(--line); border-radius: 3px; padding: 5px 7px; }
 .gm-note, .gm-err { font-size: 15px; color: var(--dim); }
 .gm-err:empty { display: none; }
 .gm-err { color: var(--red); margin-top: 6px; }

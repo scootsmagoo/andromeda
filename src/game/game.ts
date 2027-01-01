@@ -10,6 +10,10 @@ import { isStrange, type StrangeId } from '../universe/strange';
 import { Gifts } from './strange/gifts';
 import { hearsay, odds, rally } from './strange/word';
 import { GiftHud } from '../ui/strange';
+import { MADE, WILD, Wilds, isWild, wildStars, type WildBase, type WildId } from './wilds';
+import { wildsay } from './wilds/word';
+import { commonAt } from '../universe/wilds';
+import { Nowhere } from './radio-nowhere';
 import { Field, isSpot, type Ctx, type Room } from './field';
 import { Outfitting } from './outfit';
 import { Pack } from './pack';
@@ -112,6 +116,7 @@ import { Wayfinder } from './wayfind';
 
 type Mode = 'title' | 'ship' | 'foot' | 'warp' | 'helm' | 'dead';
 const V = () => new THREE.Vector3();
+const ASIDE = new THREE.Vector3(0, 4e12, 0);
 const STILL = new THREE.Vector3(), me0 = V(), f1 = V(), f2 = V(), fq = new THREE.Quaternion();
 
 const pickOne = (l: readonly string[]) => l[Math.floor(Math.random() * l.length)]!;
@@ -120,7 +125,9 @@ const HELD = ['Something has hold of us. It is you. Why is it you?', 'Those are 
 const BROKEN = ['They are through the door! It was a good door!', 'Everybody up! This is not the drill with the biscuits!', 'Visitors! The other kind!', 'To the corridor! Mind the wet floor!'];
 
 /** First stop: a temperate world with a moon, in the Ring of Fire. Found by search, same for everyone. */
-export function findHome(): StarRef {
+let homeStar: StarRef | null = null;
+export const findHome = (): StarRef => (homeStar ??= seekHome());
+function seekHome(): StarRef {
   const stars = starsNear([-20_500, 0, 25_800], 45).filter((s) => s.kind === 'G' || s.kind === 'F' || s.kind === 'K');
   let fallback = stars[0]!;
   for (const s of stars) {
@@ -178,7 +185,7 @@ export class Game {
   /** What there is to find in this system, and the strip that points at it. */
   readonly atlas: Gazetteer;
   /** What the universe has mislaid. */
-  readonly empire: Empire; readonly strange: Strangeness; readonly gifts: Gifts;
+  readonly empire: Empire; readonly strange: Strangeness; readonly wild: Wilds; readonly gifts: Gifts; readonly nowhere: Nowhere;
   readonly book: Starbook;
   readonly compass: Compass;
   /** Everything done with bare hands. */ readonly touch: Touch;
@@ -254,6 +261,7 @@ export class Game {
       close: () => this.closeMap(),
       battles: () => this.war.clashes.map((c) => ({ star: c.star, title: `Battle for ${c.at.city.name}`, note: c.ly ? `${c.star.name}, ${Math.round(c.ly).toLocaleString('en-US')} light years` : 'In this system', css: '#ff9a84' })),
       bookmarks: () => this.save.places,
+      wild: (s, sys) => { const all = WILD.map((d) => d.id).filter((id) => MADE(id) && this.wild.open(id)); if (!s) return all; const got = new Set<WildId>(commonAt(s, findHome())); for (const [id, at] of wildStars(findHome())) if (at.seed === s.seed) got.add(id); if ((sys ?? generateSystem(s)).planets.some((p) => (p.type === 'gas' || p.type === 'icegiant') && !p.rubble)) got.add('deep'); return all.filter((id) => got.has(id)); },
       hover: () => this.audio.blip(),
       select: () => this.audio.confirm(),
     });
@@ -277,7 +285,7 @@ export class Game {
     });
     this.empire = new Empire(this.deals, this.war, {
       fans: () => this.save.fans, parade: () => this.save.strange.parade, whose: () => (this.mode === 'warp' || this.mode === 'title' ? -1 : world.sys.civ.faction?.id ?? -1), store: () => storeSave(this.save), say,
-      quiet: () => !this.talk.isOpen && !this.strange.inside && !this.saga.vault?.inside && !this.combat.foe?.hostile && !this.armed.fight?.alarmed && !this.law.martial && this.fade > 0.9 && !this.slate,
+      quiet: () => !this.talk.isOpen && !this.strange.inside && !this.saga.vault?.inside && !this.combat.foe?.hostile && !this.armed.fight?.alarmed && !this.law.martial && this.fade > 0.9 && !this.slate && !this.wild.bare,
       shout: (n, l) => this.hud.shout(n, l), loose: () => { const t = this.locals.traffic, f = this.flight; return t && this.mode === 'ship' && f.mode === 'fly' && f.clear > 6000 && f.stationGap() > 8000 ? { pos: f.pos, traffic: t } : null; },
     });
     this.trouble.onTaken = (by) => { annex(world.sys, by); this.owned(); }; this.trouble.onServed = (to, size) => this.war.served(to, size);
@@ -305,7 +313,7 @@ export class Game {
     });
     this.radio = new Hail(this.deals, this.talk, {
       traffic: () => this.locals.traffic,
-      line: (c) => { const h = this.talks % 4 === 3 ? hearsay(this.odds(), this.talks >> 2) : null; if (h) { this.talks++; this.passOn(h.odd.def.name); return h.line; } return this.locals.answer(c.faction, c.name, this.talks++); },
+      line: (c) => { const h = this.talks % 4 === 3 ? this.word(this.talks >> 2) : null; if (h) { this.talks++; return h; } return this.locals.answer(c.faction, c.name, this.talks++); },
       stopped: (c, guest) => this.boarding.expect(c, guest),
       release: (c) => this.boarding.release(c),
       approach: (c) => { if (this.flight.tail !== c) { this.flight.tail = null; this.goBeside(c); } },
@@ -379,7 +387,7 @@ export class Game {
       mend: () => { const k = this.armed.kit, hurt = k.hull < FRAME.hull; k.hull = FRAME.hull; return hurt; },
       dress: () => { this.android.dress(this.save.purse.town.scarf, this.save.purse.town.coat); if (this.law.warrant && this.law.dressed()) say('Nobody here will know you in that', 'Until you are caught at something else.'); },
       bring: (pos, fwd) => { const on = this.walker?.on; if (on?.body && this.locals.city?.traffic) this.cars.bring(on, this.locals.city, pos, fwd); },
-      gossip: (seed) => this.road.gossip(seed), odd: () => { const h = hearsay(this.odds(), this.drinks++); if (h) this.passOn(h.odd.def.name); return h?.line ?? null; },
+      gossip: (seed) => this.road.gossip(seed), odd: () => this.word(this.drinks++),
       town: () => {
         const b = this.near!.body, at = this.focus(), c = this.locals.marks.filter((m) => m.city && m.body === b && m.key[0] === 'c').sort((x, y) => x.pos.distanceTo(at) - y.pos.distanceTo(at))[0];
         return { star: encodeAddress(world.sys.star), key: c?.key ?? `p${b.def.id}`, name: c?.name ?? b.def.name };
@@ -412,6 +420,22 @@ export class Game {
       gift: (d) => { this.hud.announce('Put right', d.name, 5); this.gifts.won(d.id); },
       found: (d) => this.discover({ kind: 'site', name: d.name, where: `${d.what} ${this.world.sys.star.name}` }),
     });
+    this.wild = new Wilds(world, Object.defineProperties({
+      input: this.input, world, audio: this.audio, deals: this.deals, pack: this.pack, talk: this.talk, crew: this.hands, cam: this.camPos, look: this.outdoors.look, flight: this.flight, combat: this.combat, ord: this.combat.ord,
+      say, read: this.outdoors.read, announce: this.outdoors.announce, shout: this.outdoors.shout, shake: (k: number) => { this.combat.shake = Math.min(1.5, this.combat.shake + k); },
+      hurt: (n: number, from: THREE.Vector3) => { if (this.mode === 'ship' || this.cabin.inside) this.strikeMe(n, V().copy(this.flight.pos).add(V().copy(from).sub(this.flight.pos).setLength(this.ship.radius * 0.8))); },
+      pay: (n: number, why: string) => { this.deals.earn(n); this.hud.toast(cr(n), why); storeSave(this.save); },
+      put: (pos: THREE.Vector3, look: THREE.Vector3, speed = 0, dark = false, up?: THREE.Vector3) => { const f = this.flight; f.place(pos.clone(), look.clone(), up); f.vel.set(0, 0, -speed).applyQuaternion(f.quat); f.throttle = speed ? Math.min(1, speed / 600) : 0; f.auto = false; f.tail = null; this.chase.quat.copy(f.quat); if (dark) this.fade = 0; },
+      jump: (star: StarRef, id?: WildId, through?: boolean) => this.elsewhere(star, id, through), point: (m: Mark | null) => { this.flight.target = m; },
+    }, {
+      me: { get: () => this.me }, time: { get: () => this.time }, dt: { get: () => this.tick }, here: { get: () => (this.riding ? this.command.ship!.pos : this.flight.pos) }, flying: { get: () => this.mode === 'ship' && this.flight.mode === 'fly' && !this.talk.isOpen && !this.cabin.inside },
+      traffic: { get: () => this.locals.traffic }, group: { get: () => this.ship.group }, foes: { get: () => this.foes.filter((o) => o.hostile && o.hull > 0) },
+    }) as unknown as WildBase, {
+      home: findHome, save: () => this.save.wild, stored: () => storeSave(this.save),
+      won: (d) => { this.hud.announce('Done', d.name, 5); this.gifts.geared(d.id); },
+      found: (d, name) => { this.hud.announce(name, d.what, 7); this.discover({ kind: 'site', name, where: `${d.what} ${this.world.sys.star.name}` }); },
+      lend: (name, make, has, done) => { if (this.mode === 'ship' && !this.cabin.inside) this.strange.lend(name, make, has, done, this.flight.pos); },
+    });
     this.touch.fit = (d, parent) => fittings(this.outdoors, d, parent);
     this.field = new Field(this.outdoors, () => this.save.purse.field, () => encodeAddress(world.sys.star), {
       indoors: (r, at, face) => this.indoors(r, at, face), force: (t, l) => this.hud.setForce(t, l), log: () => {}, changed: () => storeSave(this.save), mark: (b, s) => this.atlas.mark(b, s),
@@ -440,17 +464,26 @@ export class Game {
       town: () => this.downtown.here, home: () => this.homes.here, street: () => this.locals.people?.street ?? null,
       tell: (t, s) => this.hud.toast(t, s), lost: (c) => this.die(c), store: () => storeSave(this.save), war: () => this.law.martial, crime: (V) => this.law.report('wreckage', this.outdoors.near, Math.min(5, 1 + V / 9000)),
     });
+    { const o = this.combat.ord, wall = o.wall, stop = o.onWall; o.wall = (p, d, r) => Math.min(wall(p, d, r), this.wild.wall(p, d, r)); o.onWall = (p, d, s) => { if (!this.wild.chipped(p, d, s)) stop(p, d, s); else this.combat.ord.hullHit(p, STILL, Math.min(6, 1 + s.damage / 40)); }; }
+    this.flight.giantFloor = (n) => this.wild.floor(n.def.id);
     this.flight.hard = this.havoc;
     this.cars.pile.onWall = (at, dir, e) => this.havoc.impact(at, dir, e);
     this.wallMark = new Proximity(this.hud.root);
     this.combat.ord.onHit = (t, damage, point, shot) => {
-      if (t.id === 'player') this.combat.take(damage, point, this.me);
+      if (t.id === 'player') this.strikeMe(damage, point);
+      else if (t.id.startsWith('wild:')) {
+        const o = this.foes.find((q) => q.id === t.id), mine = shot.by === 'player' || shot.by === 'flag', up = !!o && o.shield > 0; if (!o) return;
+        if (up) this.combat.ord.shieldHit(t, point, Math.min(1.4, 0.4 + damage / 60)); else this.combat.ord.hullHit(point, STILL, Math.min(8, 1 + damage / 30));
+        this.wild.struck(t.id, damage, point, shot, mine); if (mine) this.combat.landed(o, damage, up, o.hull <= 0);
+      }
       else if (t.id === 'flag') this.command.take(damage, point);
       else if (t.id.startsWith('quiet:')) {
         this.combat.ord.hullHit(point, STILL, Math.min(8, 1 + damage / 30));
         this.doom.hurt(t.id, damage);
       } else {
         const c = this.locals.traffic, o = c?.contacts.find((q) => q.id === t.id), mine = shot.by === 'player' && !!o && (this.mode !== 'helm' || shot.kind === 'missile' || shot.kind === 'lance'), up = !!o && o.shield > 0, drift = !!o && o.adrift;
+        // Passers-by do not take a stray shot for a quarrel, in the middle of something wild.
+        if (mine && !o.hostile && this.wild.in && this.combat.foe !== o) { this.combat.ord.hullHit(point, STILL, 1); return; }
         c?.hurt(t.id, damage, shot.by, point, shot.kind);
         if (mine) this.combat.landed(o, damage, up, o.hull <= 0 || (o.adrift && !drift));
       }
@@ -510,7 +543,7 @@ export class Game {
         this.hud.toast(`The ${this.save.purse.flag!.name} is alongside`, 'Press N and pick it to fly there.');
       },
       helm: () => (this.mode === 'helm' ? this.command.flag!.name : null),
-      strange: () => this.odds(), parade: () => rally(this.save.strange, this.world.sys.star), hold: (id) => this.gifts.choose(id),
+      strange: () => this.odds(), parade: () => rally(this.save.strange, this.world.sys.star), hold: (id) => this.gifts.choose(id), wild: () => this.wild.book.list(), charting: () => this.wild.book.looking,
       grounded: () => (this.mode === 'helm' ? null : this.saga.vault?.inside ? 'You cannot travel from inside the Engine. Go back to your ship first' : null),
     });
     this.cheats = new Cheats(this.deals, {
@@ -544,6 +577,8 @@ export class Game {
       parade: (fresh) => { if (fresh) { delete this.save.strange.parade; delete this.war.w.fell; } if (this.mode === 'warp' || this.mode === 'dead' || this.mode === 'helm') return false; void this.through('parade'); return true; },
       strange: (id, on) => { const s = this.save.strange, had = s[id] ?? []; s[id] = on ? [...new Set([...had, 'been', 'over', 'gift'])] : had.filter((q) => q !== 'over' && q !== 'gift'); if (on) this.gifts.choose(id); this.gifts.recharge(); },
       done: (id) => !!this.save.strange[id]?.includes('over'),
+      wild: (id, on) => { for (const w of ['been', 'over', 'gear', ...(id === 'eater' ? ['called'] : [])]) if (on) this.wild.done(id, w); else if (w !== 'been') this.wild.undo(id, w); if (on) this.gifts.choose(id); this.gifts.recharge(); },
+      tamed: (id) => this.wild.has(id, 'over'),
       save: () => storeSave(this.save),
     });
     this.console = new Console(root, { run: (l) => this.cheats.run(l), complete: (l) => this.cheats.complete(l), close: () => this.closeConsole(), blip: () => this.audio.blip() });
@@ -577,7 +612,7 @@ export class Game {
     };
     this.input.onRefused = () => { if (this.input.enabled) this.hud.toast('Click to give the game your mouse', 'Your browser is holding on to it. You can still look around and steer.'); };
     this.wireFlight();
-    this.gifts = this.wireGifts(canvas);
+    this.gifts = this.wireGifts(canvas); this.nowhere = this.wireNowhere();
     const star = (this.save.address && decodeAddress(this.save.address)) || findHome();
     this.arrive(star, this.save.address ? this.save.planet : -1);
     this.hud.show(false);
@@ -591,7 +626,7 @@ export class Game {
   private wireGifts(canvas: HTMLElement): Gifts {
     const g = this, hud = new GiftHud(this.hud.root);
     return new Gifts({
-      world: this.world, canvas, input: this.input, audio: this.audio, armed: this.armed, flight: this.flight, combat: this.combat, deals: this.deals, others: this.others, touch: this.touch, hud, cam: this.camPos, look: this.camQuat,
+      world: this.world, canvas, input: this.input, audio: this.audio, armed: this.armed, flight: this.flight, combat: this.combat, deals: this.deals, others: this.others, touch: this.touch, hud, rack: this.wild.rack, cam: this.camPos, look: this.camQuat,
       save: () => this.save.strange, mode: () => (this.mode === 'ship' ? 'ship' : this.mode === 'foot' && this.walker && !this.cars.at && !this.mount ? 'foot' : null), walker: () => this.walker, craft: () => g.ship,
       people: () => this.locals.people ?? null, life: () => (this.walker?.on.body && !this.field.inside ? this.near?.life ?? null : null), traffic: () => this.locals.traffic,
       busy: () => this.talk.isOpen || !!this.homes.building || !!this.slate || this.liftOpen || !!this.strange.inside?.held || !!this.summoned || this.patience > 0,
@@ -612,15 +647,30 @@ export class Game {
     this.tell('The door would not open. Try again');
   }
   private odds() { return odds(this.save.strange, this.world.sys.star, findHome()); }
+  /** The pirate station, which keeps quiet whenever anything else is going on. */
+  private wireNowhere() {
+    const f = this.flight, S = this.save;
+    return new Nowhere({
+      on: () => S.radio, save: () => S.nowhere, stored: () => storeSave(S), audio: this.audio, talk: this.talk, sys: () => this.world.sys, wilds: () => this.wild.book.list(), lost: () => this.odds(), fell: () => !!this.empire.fell, purse: () => S.purse, hurt: () => this.deals.fitout.hull < 0.6,
+      free: () => this.mode === 'ship' && (f.mode === 'fly' || f.mode === 'pulse') && !this.cabin.inside && !this.talk.isOpen && !this.paused && this.fade > 0.9 && !this.slate && !this.law.martial && !this.deals.stop && !this.saga.vault && !this.combat.inbound.length && !this.wild.in && !this.wild.calm && !this.wild.held()
+        && !this.trouble.battle && !this.foes.some((o) => o.hostile && o.hull > 0 && o.pos.distanceTo(f.pos) < 40e3) && !this.hud.root.querySelector('.hud-bark.on, .hud-read.on, .hud-banner.on, .gift-row.on, .gift-won.on'),
+      say: (name, line) => this.hud.shout(name, line), show: (p) => this.passOn(p.name, 'Wild space'), pay: (n, why) => { this.deals.earn(n); this.hud.toast(cr(n), why); this.audio.discover(); storeSave(S); },
+    });
+  }
+  /** What somebody has heard, of wild space and of lost property turn about, and where to look for it. `n` is anything that goes up. */
+  private word(n: number): string | null {
+    const wild = () => { const h = wildsay(this.wild.book.list(), n >> 1); if (h) this.passOn(h.place.name, 'Wild space'); return h?.line; }, lost = () => { const h = hearsay(this.odds(), n >> 1); if (h) this.passOn(h.odd.def.name); return h?.line; };
+    return (n % 2 ? lost() ?? wild() : wild() ?? lost()) ?? null;
+  }
   /** The first of them is close to home, and somebody is bound to mention it. Once. */
   private stepOdd(dt: number) {
     if (this.save.hints.includes('strange') || this.mode !== 'ship' || this.flight.mode !== 'fly' || this.combat.foe?.hostile || this.talk.isOpen || this.fade < 0.9) return;
     if (this.save.strange.kitchen?.includes('been')) return this.done('strange');
-    if ((this.heard += dt) < 200) return;
+    if (this.wild.shut || (this.heard += dt) < 200) return;
     const o = this.odds()[0]!; this.done('strange'); this.audio.blip(); this.hud.read('Harbour control', `Courier, a favour. There is a kitchen on ${o.ly ? 'the long range screen' : 'my screen'}, out where there should be nothing. The light is on. Nobody will go and look, because nobody wants to write the report.`);
     this.hud.toast(o.ly ? `${o.def.name} is near ${o.star.name}` : `${o.def.name} is in this system`, 'Press N and pick Lost property to go there.');
   }
-  private heard = 0; private drinks = 0;
+  private heard = 0; private drinks = 0; private tick = 0;
 
   private wireFlight() {
     this.flight.onEvent = (e) => {
@@ -789,7 +839,7 @@ export class Game {
   private die(crash: Crash | null = null) {
     if (this.mode !== 'ship') return;
     if (this.deals.cheats.god) { this.deals.fitout.hull = 1; return; }
-    if (this.gifts.spare()) { if (crash) this.havoc.leave(); return; }
+    if (this.gifts.spare() || this.wild.spare()) { if (crash) this.havoc.leave(); return; }
     this.crash = crash;
     const f = this.flight;
     this.mode = 'dead';
@@ -1048,7 +1098,7 @@ export class Game {
     return this.locals.marks.map((m) => {
       const port = this.locals.portOf(m);
       const e = this.atlas.of(m);
-      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, trouble: !!m.spot && !isStrange(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
+      return { key: m.key, name: m.name, about: port && m.city ? knownFor(m.city).about : undefined, on: m.body.def.id, site: e && { kind: e.site.kind, tier: e.site.tier, progress: this.atlas.progress(e) }, wild: isWild(m.key), trouble: !!m.spot && !isStrange(m.key) && !isWild(m.key), strange: isStrange(m.key), own: m.key === 'flag', kind: m.city || (m.station && m.key !== 'flag') ? `${m.kind}${m.city ? `, ${m.body.def.name}` : ''}` : m.kind, far: Math.max(0, at.distanceTo(m.pos) - m.radius), faction: port?.faction ?? -1, port, here: !!port && this.deals.port?.id === port.id, target: m === f.target };
     });
   }
   /**
@@ -1167,8 +1217,9 @@ export class Game {
         if (s.def.kind !== 'flagship') this.greet(m);
       } else f.auto = true;
     } else if (m.spot || (b.giant && !m.city)) {
-      const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, out = V().copy(m.pos).sub(m.spot ? b.pos : V()).normalize().multiplyScalar(m.spot ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
-      f.place(V().copy(m.pos).addScaledVector(out, reach), m.pos);
+      const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, apart = !!m.spot && m.pos.distanceTo(b.pos) > 1, out = V().copy(m.pos).sub(apart ? b.pos : V()).normalize().multiplyScalar(apart ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
+      f.place(V().copy(m.pos).addScaledVector(apart && isWild(m.key) ? this.vista(m.pos, reach) : out, reach), m.pos);
+      if (isWild(m.key)) this.wild.expect(m);
       f.vel.set(0, 0, 0);
       f.throttle = 0;
       if (now) this.greet(m);
@@ -1183,6 +1234,16 @@ export class Game {
     this.chase.quat.copy(f.quat);
     this.chase.orbit = 0;
     this.world.spinPlanets(this.time);
+  }
+  /** Which side of something in space to come to it from: with the sun on it, and no world behind it or in the way. */
+  private vista(at: THREE.Vector3, reach: number) {
+    const d = V(), from = V(), to = V(), best = V().set(0, 0.3, 1).normalize(), sun = at.clone().negate().normalize(); let top = -Infinity;
+    for (let i = 0; i < 90; i++) {
+      const y = -0.15 + 0.6 * ((i * 0.618) % 1), a = i * 2.39996, r = Math.sqrt(1 - y * y); d.set(Math.cos(a) * r, y, Math.sin(a) * r); from.copy(at).addScaledVector(d, reach); let k = -Math.abs(d.dot(sun) - 0.45) * 0.8;
+      for (const p of this.world.planets) { const l = to.copy(p.pos).sub(from).length(), wide = Math.asin(Math.min(1, p.def.radius / Math.max(l, 1))); if (l < p.def.radius * 1.15) k -= 9; if (wide > 0.03) k -= Math.max(0, 1 - Math.max(0, Math.acos(clamp(-to.dot(d) / l, -1, 1)) - wide) / 0.75) * 2; }
+      if (k > top) { top = k; best.copy(d); }
+    }
+    return best;
   }
   private greeting: Mark | null = null;
   /** Seconds the screen may still be kept dark for a place to finish being built. */
@@ -1432,7 +1493,7 @@ export class Game {
     this.doom.settle();
     this.saga.settle();
     this.homes.settle();
-    this.strange.settle(this.world.sys.star);
+    this.strange.settle(this.world.sys.star); if (this.wild.live.length) this.hud.quiet(); this.wild.settle(this.world.sys.star);
     this.atlas.settle(); this.book.settle(this.world.sys.star);
     this.locals.extra = this.sights();
     this.scanned = [];
@@ -1507,6 +1568,7 @@ export class Game {
     if (!m) return;
     if (m.station) this.hud.announce(m.name, this.mode === 'helm' ? m.kind : `${m.kind}. Press L to dock.`);
     else if (this.strange.marks.includes(m)) this.hud.announce(m.name, this.mode === 'helm' ? 'This ship is too big to go in. Fly your own ship up to it and press L.' : 'Fly up to the way in and press L.');
+    else if (isWild(m.key)) this.hud.announce(m.name, this.mode === 'helm' ? 'Take your own ship in. Press E to leave the captain’s chair.' : this.wild.spots.find((s) => s.mark === m)?.spot.def.todo ?? m.kind, 8);
     else if (m.spot) this.hud.announce(m.name, m.kind);
     else if (m.city) this.hud.announce(m.name, this.locals.portOf(m) ? knownFor(m.city).line : `${m.kind}, ${m.body.def.name}`);
     else this.hud.announce(m.name, m.kind);
@@ -1547,11 +1609,11 @@ export class Game {
   /** How fast it is wise to go. */
   private govern() {
     const f = this.flight, brawl = this.trouble.battle ? this.trouble.frontMark!.pos.distanceTo(f.pos) : Infinity;
-    f.limit = Math.min(this.combat.limit(this.deals.stats.speed), Math.max(400, (brawl - 6000) * 0.3), Math.max(180, this.doom.gap(f.pos) * 0.3), Math.max(180, this.ruin.gap(f.pos) * 0.35), this.command.moon ? Math.max(180, this.command.moon.gap(f.pos) * 0.3) : Infinity, Math.max(140, (this.strange.gap(f.pos) ?? Infinity) * 0.35));
+    f.limit = Math.min(this.combat.limit(this.deals.stats.speed), Math.max(400, (brawl - 6000) * 0.3), Math.max(180, this.doom.gap(f.pos) * 0.3), Math.max(180, this.ruin.gap(f.pos) * 0.35), this.command.moon ? Math.max(180, this.command.moon.gap(f.pos) * 0.3) : Infinity, Math.max(140, (this.strange.gap(f.pos) ?? Infinity) * 0.35), this.wild.limit(f.pos));
     // Canisters are easy to miss at nine kilometres a second. Holding boost means they do not want them.
     const can = this.input.held('ShiftLeft', 'ShiftRight') ? Infinity : this.gunnery.pull(f.pos, f1.set(0, 0, -1).applyQuaternion(f.quat));
     f.limit = Math.min(f.limit, can);
-    f.free = this.doom.gap(f.pos) < 150e3;
+    f.free = this.doom.gap(f.pos) < 150e3 || !!this.wild.in;
     const around = this.locals.traffic?.contacts ?? [], mine = this.chosen;
     if (f.tail && !around.includes(f.tail as Contact)) {
       f.tail = null;
@@ -1561,7 +1623,7 @@ export class Game {
     f.pace = mine && !mine.hostile ? mine : null;
     const caller = (f.tail as Contact | null) ?? this.radio.contact ?? (mine && f.pace && f.gapTo(mine) < 14e3 ? mine : null);
     if (this.locals.traffic) this.locals.traffic.courted = caller?.id ?? null;
-    this.glance = this.mode === 'ship' && f.mode === 'fly' ? this.callee() : null;
+    this.glance = this.mode === 'ship' && f.mode === 'fly' && !this.wild.shut ? this.callee() : null;
     f.ahead = this.glance?.contact ?? null;
   }
   /** The ship that has been picked out, if that is what is in the sights. */
@@ -1593,13 +1655,14 @@ export class Game {
     const i = this.input, f = this.flight;
     i.steer(dt, this.save.look);
     if (i.pressed('KeyX') && !this.deals.jettison()) this.tell('No illegal cargo to throw overboard');
-    if (i.pressed('KeyJ')) this.tell(f.togglePulse());
+    const fast = this.wild.held(); if (i.pressed('KeyJ')) this.tell(fast ?? f.togglePulse());
     this.govern();
     const talking = this.speakUp();
     const prey = f.mode === 'fly' && !this.breach.contact ? this.boarding.near(f.pos) : null;
     const vault = this.saga.vault;
     const odd = f.mode === 'fly' ? this.strange.atDoor(f.pos) : null;
     if (odd && i.pressed('KeyL')) { this.hush(); this.radio.bye(); if (this.strange.enter()) return; }
+    else if (i.pressed('KeyL') && f.mode === 'fly' && !talking && this.wild.act()) { this.wild.act()!.do(); if (this.mode !== 'ship') return; }
     else if (this.stepBreach(dt)) { /* L is busy. */ }
     else if (i.pressed('KeyL') && !prey && vault && f.mode === 'fly' && vault.near(f.pos)) {
       this.hush();
@@ -1641,14 +1704,14 @@ export class Game {
       }
       if (!talking) return this.goAft();
     }
-    const steering = f.mode !== 'landed';
-    f.update(dt, {
+    const steering = f.mode !== 'landed', inp = {
       x: steering ? i.stick.x : 0, y: steering ? i.stick.y * (this.save.invertY ? -1 : 1) : 0,
       roll: (i.held('KeyA') ? 1 : 0) - (i.held('KeyD') ? 1 : 0),
       lift: (i.held('Space') ? 1 : 0) - (i.held('KeyC', 'ControlLeft') ? 1 : 0),
       throttleUp: i.held('KeyW'), throttleDown: i.held('KeyS'), boost: i.held('ShiftLeft', 'ShiftRight'),
-    });
-    this.shun();
+    };
+    if (f.mode === 'fly') this.wild.push(f.pos, f.vel, dt);
+    if (f.mode !== 'fly' || !this.wild.steer(dt, inp, f)) { f.update(dt, inp); this.shun(); this.shy(); }
     if (!talking) this.keysShared();
   }
   /** Keeps the ship out of whatever hangs there. */
@@ -1658,6 +1721,23 @@ export class Game {
     // Eased out, not snapped, or two walls that meet pass the ship back and forth. A blow stops it; a scrape slides along.
     if (n.lengthSq() < 1e-9) n.copy(f.pos).sub(S.near!.mark.pos); if (n.lengthSq() < 1e-9) return; n.normalize(); f.pos.addScaledVector(n, Math.min((r - g) * 0.5 + 0.02, 40)); const into = -f.vel.dot(n);
     if (into > 0) { f.vel.addScaledVector(n, into * (into > 25 ? 1.15 : 1)); if (into > 25) { f.shake = Math.min(1, f.shake + 0.4); this.audio.land(0.6); f.throttle *= 0.4; } }
+  }
+
+  /** The same for what is out in wild space. */
+  private shy() {
+    const f = this.flight, S = this.wild; if (f.mode !== 'fly') return;
+    const g = S.gap(f.pos), r = this.ship.radius + 2; if (!(g < r)) return;
+    const n = V(), q = V(); for (const k of ['x', 'y', 'z'] as const) { q.copy(f.pos); q[k] += 1; n[k] = S.gap(q) - g; }
+    if (n.lengthSq() < 1e-9) return; n.normalize(); f.pos.addScaledVector(n, Math.min((r - g) * 0.5 + 0.02, 60)); const into = -f.vel.dot(n);
+    if (into > 0) { f.vel.addScaledVector(n, into * (into > 25 ? 1.15 : 1)); if (into > 25 && !S.knock(into, n)) { f.shake = Math.min(1, f.shake + 0.4); this.audio.land(0.6); f.throttle *= 0.4; } }
+  }
+  /** The player's ship is hit, by anything at all. */
+  private strikeMe(damage: number, at: THREE.Vector3) { const n = this.wild.ward(damage, at); if (n > 0) this.combat.take(n, at, this.me); }
+  /** Out at another star, by some way that is not a warp. */
+  private elsewhere(star: StarRef, id?: WildId, through = false) {
+    this.cast(); this.flight.mode = 'fly'; this.flight.berth = null; if (star.seed !== this.world.sys.star.seed) { this.arrive(star, -1); this.done('warp'); this.remember(star); }
+    const m = id && this.wild.spots.find((s) => s.spot.def.id === id)?.mark; if (m && through) { const f = this.flight; f.target = null; f.place(V().copy(m.pos).add(V().set(0, 0, m.spot!)), m.pos); f.vel.set(0, 0, 0); this.chase.quat.copy(f.quat); this.persist(); return; }
+    this.fade = 0; if (m) this.put(m, true); else this.hud.announce(star.name, this.whose(), 6); this.persist();
   }
 
   /** The ship alongside that has not agreed to anything, if the grapples would reach it. */
@@ -1804,6 +1884,7 @@ export class Game {
       ['Worlds', worlds.map((m) => { const n = souls(m.body.def); return mark(m, n ? 'Inhabited, ' : `${typeLabel(m.body.def)}, `); })],
       ['Stations', marks.filter((m) => m.station).sort(by).map((m) => mark(m, ''))],
       ['Trouble', [...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : [])].sort(by).map((m) => mark(m, `${m.kind}, `))],
+      ['Wild space', [...this.wild.marks].sort(by).map((m) => mark(m, ''))],
       ['Lost property', [...this.strange.marks].sort(by).map((m) => mark(m, ''))],
       ['Other ships', rest.map(ship)],
     ];
@@ -1866,24 +1947,24 @@ export class Game {
   }
 
   /** Places that come and go. */
-  private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks]; }
+  private sights(): Mark[] { return [...this.homes.sights, ...new Set([...this.field.spots(), ...this.atlas.marks()]), ...this.trouble.marks, ...(this.doom.here ? [this.doom.here.mark] : []), ...(this.saga.mark ? [this.saga.mark] : []), ...this.strange.marks, ...this.wild.shown]; }
 
   /** Everything about fighting that happens whether or not the player is looking. */
   private stepWar(dt: number) {
     const f = this.flight, t = this.locals.traffic, c = this.command, i = this.input, C = this.combat;
     if (!t) return;
     if (C.orbs.length !== this.world.planets.length || C.orbs[0]?.pos !== this.world.planets[0]?.pos) C.orbs = this.world.planets.map((p) => ({ pos: p.pos, radius: p.def.radius }));
-    this.foes = [...t.contacts, ...this.doom.foes()];
+    this.foes = [...t.contacts, ...this.doom.foes(), ...this.wild.foes()];
     const own = this.mode === 'ship' && !f.berth && f.mode !== 'landed', big = this.riding && c.body;
-    this.me.alive = own;
+    this.me.alive = own && !this.wild.hidden;
     t.player = big ? Object.assign(c.body!, { alive: true }) as Body & { alive: boolean } : this.me;
-    const free = own && f.mode === 'fly';
+    const free = own && f.mode === 'fly', armed = free && !this.wild.bare;
     if (own) {
       // The guns aboard, in the order they were made: numbers pick, unless they are answering somebody, and the wheel goes round.
       const guns = WEAPONS.filter((w) => this.deals.fitout.weapons.includes(w.id)), n = this.talk.isOpen ? -1 : guns.findIndex((_, k) => i.pressed(k === 9 ? 'Digit0' : `Digit${k + 1}`)), now = guns.findIndex((w) => w.id === this.deals.fitout.weapon), next = n >= 0 ? guns[n] : i.wheel && guns.length > 1 ? guns[(now + Math.sign(i.wheel) + guns.length) % guns.length] : null, name = next && C.arm(next.id);
       if (name) this.hud.toast(name, next!.how ?? next!.note);
     }
-    if (this.mode === 'ship') C.update(dt, { flight: f, craft: this.ship, traffic: t, foes: this.foes, free, trigger: free && i.held('Mouse0', 'KeyZ'), missile: free && i.held('KeyR', 'Mouse2'), flare: i.pressed('KeyY', 'Mouse1'), polite: !!f.tail || f.auto || (!!this.radio.contact && this.radio.contact === C.foe), me: this.me });
+    if (this.mode === 'ship') C.update(dt, { flight: f, craft: this.ship, traffic: t, foes: this.foes, free, trigger: armed && i.held('Mouse0', 'KeyZ'), missile: armed && i.held('KeyR', 'Mouse2'), flare: armed && i.pressed('KeyY', 'Mouse1'), polite: !!f.tail || f.auto || (!!this.radio.contact && this.radio.contact === C.foe), me: this.me });
     else {
       if (big) C.sight(this.foes, c.ship!.pos, f1.set(0, 0, -1).applyQuaternion(this.camQuat), dt, this.mode === 'helm');
       C.fadeOut(dt);
@@ -1897,12 +1978,12 @@ export class Game {
     if (free) { if (c.moon && this.fend(c.moon)) this.flight.onEvent('bump'); if (this.ruin.keepOut(f.pos, f.vel, this.ship.radius)) this.flight.onEvent('bump'); }
     if ((free || (this.cabin.inside && f.mode === 'fly')) && this.doom.keepOut(f.pos, f.vel, this.ship.radius * 0.6)) this.flight.onEvent('bump');
     const body = big ? c.body! : own ? this.me : null;
-    this.doom.update(dt, this.time, this.camPos, body, (damage, at) => (big ? c.take(damage, at) : C.take(damage, at, this.me)));
+    this.doom.update(dt, this.time, this.camPos, body, (damage, at) => (big ? c.take(damage, at) : this.strikeMe(damage, at)));
     this.gunnery.update(dt, this.time, big ? c.body! : own && f.mode === 'fly' ? this.me : null, big ? 420 : this.ship.radius);
-    this.trouble.update(dt, { pos: this.focus(), look: V().set(0, 0, -1).applyQuaternion(f.quat), loose: free && f.clear > 6000 && f.stationGap() > 8000, pulsing: f.mode === 'pulse', settled: this.world.sys.civ.faction?.id ?? -1, snare: () => { f.vel.clampLength(0, 500); f.shake = 1; f.auto = false; } });
-    this.war.update(dt); this.empire.update(dt); if (this.rounds && this.mode !== 'warp' && work(this.rounds as never, 0.6)) this.rounds = null;
+    this.trouble.update(dt, { pos: this.focus(), look: V().set(0, 0, -1).applyQuaternion(f.quat), loose: free && !this.wild.calm && f.clear > 6000 && f.stationGap() > 8000, pulsing: f.mode === 'pulse', settled: this.world.sys.civ.faction?.id ?? -1, snare: () => { f.vel.clampLength(0, 500); f.shake = 1; f.auto = false; } });
+    /* No news of the war down a river or on a wave: it waits. */ if (!this.wild.shut && !this.wild.bare) { this.war.update(dt); this.empire.update(dt); } if (this.rounds && this.mode !== 'warp' && work(this.rounds as never, 0.6)) this.rounds = null;
     this.locals.extra = this.sights();
-    const bodies: Body[] = [...t.bodies(), ...this.doom.foes()];
+    const bodies: Body[] = [...t.bodies(), ...this.doom.foes(), ...this.wild.foes()];
     if (own) bodies.push(this.me);
     if (c.body && c.ship!.pos.distanceTo(this.camPos) < 60e3) bodies.push(...c.bodies);
     C.ear.copy(this.camPos);
@@ -2581,10 +2662,10 @@ export class Game {
       said.line = `If you want to see something, go to ${r.star.name}. ${r.faction.blurb} It is ${Math.round(distLy(r.star.pos, this.world.sys.star.pos)).toLocaleString('en-US')} light years, so pack lunch.`;
       this.hud.toast(`Saved in the galaxy map: ${r.star.name}`);
     }
-    else if (this.talks % 4 === 2) { const h = hearsay(this.odds(), this.talks >> 2); if (h) { said.line = h.line; this.passOn(h.odd.def.name); } }
+    else if (this.talks % 4 === 2) { const h = this.word(this.talks >> 2); if (h) said.line = h; }
     this.hud.read(said.name, said.line);
   }
-  private passOn(name: string) { this.hud.toast(name, 'Press N and pick Lost property to go there.'); }
+  private passOn(name: string, group = 'Lost property') { this.hud.toast(name, `Press N and pick ${group} to go there.`); }
 
   private board() {
     this.hush();
@@ -2775,6 +2856,7 @@ export class Game {
       }
       fov = 60 + f.boost * 12 + f.pulse * 14;
     }
+    if (this.mode === 'ship' && !this.walker && f.mode === 'fly') { const own = this.wild.camera(this.camPos, this.camQuat, dt); if (own !== null) fov = own; }
     const sh = f.shake * (this.walker ? 0 : 1) + this.air * 0.12 + this.combat.shake * 0.8 + this.armed.shake * 0.9 + this.havoc.shake + (this.doom.shake + this.ruin.shake) * (this.mode === 'foot' && this.walker?.on.station ? 0.2 : 0.7);
     if (sh > 0.002) {
       const n = (s: number) => Math.sin(this.time * 47 * s) * Math.sin(this.time * 31.7 * s + s * 9);
@@ -2837,15 +2919,19 @@ export class Game {
     f.carry();
     w.camera.userData.focus = this.focus();
     if (cmd.ship) cmd.ship.manned = this.mode === 'helm';
-    this.locals.update(dt, this.time, this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
+    // Whoever is shut up in something wild is nowhere that ordinary ships go.
+    if (this.locals.traffic) this.locals.traffic.hush = this.wild.calm;
+    this.locals.update(dt, this.time, this.wild.shut ? ASIDE : this.focus(), this.riding ? cmd.ship!.vel : this.walker && !this.cabin.inside ? STILL : f.vel, this.camPos);
     if ((this.boarding.deck || this.saga.vault) && f.berth) f.carry();
     this.cabin.follow(f);
     if (this.boarding.won) this.done('fight');
     this.boarding.update(dt, f, this.boarding.inside ? this.walker?.pos ?? null : null, this.cabin.feet());
     this.stepSaga(dt);
     if (this.mode !== 'title' && this.mode !== 'warp') this.strange.update(dt, { ship: f.pos, walker: this.walker, free: this.mode === 'foot' && !this.talk.isOpen, time: this.time });
+    if (this.mode !== 'title' && this.mode !== 'warp' && this.mode !== 'dead') { this.tick = dt; this.wild.update(dt, !!this.strange.inside); }
     if (this.summoned) this.stepSummons();
-    this.stepOdd(dt);
+    if (!this.wild.in) this.stepOdd(dt); this.nowhere.update(dt);
+    if (this.nowhere.open && this.mode === 'ship' && !this.talk.isOpen && i.pressed('KeyH')) { i.eat('KeyH'); this.nowhere.answer(); }
     // Held by one of their own powers: nothing else moves them.
     if (this.gifts.update(dt)) { if (this.mode === 'foot' && (!this.strange.inside || this.stay)) { f.update(dt, { x: 0, y: 0, roll: 0, lift: 0, throttleUp: false, throttleDown: false, boost: false }); this.cabin.follow(f); } }
     else if (this.mode === 'ship') this.stepShip(dt);
@@ -2947,6 +3033,7 @@ export class Game {
     } else if (this.waited) { this.waited = 0; this.hud.waiting('');
     }
     if ((this.cabin.inside && !this.cabin.home!.ready) || this.strange.inside?.ready === false || this.field.inside?.deck.ready === false || (this.mode === 'foot' && this.aboard && !this.command.ship!.built(this.walker!.pos))) this.fade = 0;
+    if (this.mode === 'ship' && this.wild.arriving(dt)) this.fade = 0;
     // Quite black for as long as it is held, or a slow machine shows a dim view of a town half built.
     if (this.patience <= 0 || this.fade > 0) this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;
@@ -2981,7 +3068,7 @@ export class Game {
     if (home && this.cabin.inside) home.movers = [this.walker!.pos, ...this.cabin.feet()];
     this.saga.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, {
       pos: f.pos, cam: this.camPos, time: this.time, feet: v?.inside ? this.walker?.pos ?? null : null,
-      free: this.mode === 'ship' && f.mode === 'fly' && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop,
+      free: this.mode === 'ship' && f.mode === 'fly' && !this.wild.in && !this.wild.held() && !this.wild.calm && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop && !this.wild.shut && !this.wild.engaged && !this.wild.bare,
     });
   }
 
@@ -3059,7 +3146,7 @@ export class Game {
     const loose = this.mode === 'ship' && f.mode === 'fly' && !f.auto && !f.tail;
     this.wallMark.set(loose ? this.havoc.warn : 0, loose ? this.havoc.close : 0);
     const goal = this.goal();
-    h.setGoal((this.strange.inside?.goal?.()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || goal, !!this.strange.inside);
+    h.setGoal((this.strange.inside?.goal?.()) || (this.mode === 'ship' && this.wild.goal()) || (this.walker?.on.body && (this.field.goal() ?? this.downtown.goal())) || goal, !!this.strange.inside || (this.mode === 'ship' && !!this.wild.goal()));
     if (this.walker && this.strange.inside) this.showStrange(marks);
     else if (this.walker && this.cabin.inside) this.showHome(marks);
     else if (this.walker && this.saga.vault?.inside) this.showVault(marks);
@@ -3142,7 +3229,7 @@ export class Game {
       if (helm) h.setFlight(Math.abs(c.ship!.speed), null, Math.abs(c.throttle), c.throttle < 0);
       else h.setFlight(f.speed, f.attached ? alt : null, f.mode === 'pulse' ? 1 : f.throttle, hot);
       h.setJet(null);
-      h.setStick(this.input.stick.x, this.input.stick.y, f.mode === 'landed' && !helm ? 'none' : 'ship');
+      h.setStick(this.input.stick.x, this.input.stick.y, (f.mode === 'landed' && !helm) || this.wild.bare ? 'none' : 'ship');
       const p: [string, string][] = [];
       const dock = f.dockable(), holding = this.breach.contact, prey = !helm && !holding && f.mode === 'fly' ? this.boarding.near(f.pos) : null, wall = helm || prey ? null : holding ?? this.unwilling();
       h.setForce(holding ? this.breach.t : null, holding ? (this.breach.bitten ? 'Forcing the airlock' : 'Grapples away') : '');
@@ -3163,17 +3250,21 @@ export class Game {
       else if (prey) p.push(['L', `Dock with the ${prey.name}`]);
       else if (wall) p.push(['L', `Hold to force your way into the ${wall.name}`]);
       else if (f.mode === 'fly' && this.strange.atDoor(f.pos)) p.push(['L', this.strange.atDoor(f.pos)!.enter]);
+      else if (f.mode === 'fly' && this.wild.act()) p.push(['L', this.wild.act()!.label]);
       else if (this.saga.vault?.near(f.pos) && f.mode === 'fly') p.push(['L', 'Go to the door']);
       else if (dock) p.push(['L', `Dock at ${dock.def.name}`]);
       else if (!b.giant && f.attached && f.target?.city && f.target.body === b) p.push(['L', `Land at ${f.target.name}`]);
       else if (!b.giant && f.attached && (alt < 4000 || b.def.type === 'city')) p.push(['L', 'Land']);
       else if (f.target && !f.canPulse() && f.worthPulse(f.target)) p.push(['J', `Fly to ${f.target.name}`]);
-      if (!helm && f.mode === 'fly' && !f.auto) {
+      if (!helm && f.mode === 'fly' && !f.auto && !this.wild.held()) {
         const c = this.chosen, g = this.glance, them = g?.contact ?? c;
         if (them && (!them.hostile || (them.boardable && them.shield <= 0 && them.hull < them.hullMax * 0.5)) && !f.tail && f.gapTo(them) > berthing(them) * 1.6) p.push(['Q', `Fly to the ${them.name}`]);
         if (g && !holding && !c?.hostile) p.push(['G', `Hail ${g.contact ? 'the ' : ''}${g.name}`]);
       }
       if (f.mode === 'fly' && !f.auto) p.push(['N', 'Places']);
+      if (this.nowhere.open && !helm) p.unshift(['H', 'Answer the radio']);
+      if (this.wild.bare && !helm) { const a = this.wild.act(); p.length = 0; if (a) p.push(['L', a.label]); }
+      if (f.mode === 'fly' && !helm) { p.unshift(...this.wild.prompts()); for (const s of this.wild.sights()) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, css: s.css, kind: 'poi', edge: s.edge }); }
       const h0 = this.doom.here;
       if (h0 && f.mode === 'fly' && !this.saga.vault && !helm && h0.body.gap(f.pos) < 60e3) {
         if (this.saga.s.ch === 4) p.unshift(['F', 'Listen']);
@@ -3183,9 +3274,15 @@ export class Game {
       for (const q of helm || f.berth ? [] : this.locals.traffic?.contacts ?? []) if (this.boarding.willing(q) && q !== this.combat.foe) marks.push({ key: q.id, pos: q.pos, label: q.name, sub: `${q.adrift ? 'Adrift' : 'Waiting for you'}, ${fmtDist(Math.max(0, q.pos.distanceTo(f.pos) - q.radius))}`, kind: 'job', edge: q.pos.distanceTo(f.pos) < 30e3 });
       this.showGlance(marks, helm);
       const space = helm || alt > 25_000 || !f.attached, closest = this.nearestCity(), seen = new Set(this.famous(space ? 5 : 3));
-      for (const m of f.berth && f.mode === 'landed' && !helm ? [] : this.locals.marks) {
+      const shut = !helm && this.mode === 'ship' && this.wild.shut, amid = !helm && this.mode === 'ship' && !!this.wild.in;
+      for (const m of shut || (f.berth && f.mode === 'landed' && !helm) ? [] : this.locals.marks) {
         if (isSpot(m) && m !== f.target && !seen.has(m)) continue;
+        // In the thick of something wild there is enough to look at.
+        if (amid && m !== f.target && (m.station || m.city || m.spot || isSpot(m))) continue;
         if (helm && m.key === 'flag') continue;
+        const wild = isWild(m.key) ? this.wild.spots.find((s) => s.mark === m)?.spot : undefined;
+        // In the middle of one, its middle is no news. And a giant has its own name up: what is under the clouds shows from close by.
+        if (wild && (this.wild.in?.mark === m || (wild.def.id === 'deep' && m !== f.target && m.pos.distanceTo(this.camPos) > m.body.def.radius * 2.6))) continue;
         const t = m === f.target, far = m.pos.distanceTo(this.camPos);
         if (m.city) {
           // Every town of the world ahead has its name up, and the closest one is always somewhere on the screen.
@@ -3203,20 +3300,24 @@ export class Game {
           if (m.body === f.attached && alt < d.radius * 0.6) continue;
         }
         const port = this.locals.portOf(m), quest = goal?.star?.seed === this.world.sys.star.seed && goal.key === m.key && (this.saga.s.ch !== 1 || !!t), due = quest || (!!port && this.save.purse.jobs.some((j) => j.to.id === port.id));
-        marks.push({ key: m.key, pos: m.pos, label: m.name, icon: this.atlas.of(m)?.site.kind, kind: t ? 'target' : due ? 'job' : isSpot(m) ? 'site' : m.spot ? 'doom' : m.station || m.city ? 'poi' : m.body.def.parent >= 0 ? 'moon' : '', css: this.tint(m) ?? (port && !due) ? this.tint(m) ?? FACTIONS[port!.faction]?.css : m.key === 'quiet' ? this.doom.here?.engine.css : undefined, edge: m === closest || t || due, sub: due ? `${quest ? goal!.title : 'Delivery'}, ${fmtDist(Math.max(0, far - m.radius))}` : t || port || m.spot || m.key === 'flag' || isSpot(m) ? `${this.sort(m)}, ${fmtDist(Math.max(0, far - m.radius))}` : undefined });
+        marks.push({ key: m.key, pos: m.pos, label: m.name, icon: wild ? `wild-${wild.def.id}` : this.atlas.of(m)?.site.kind, kind: t ? 'target' : due ? 'job' : wild || isSpot(m) ? 'site' : m.spot ? 'doom' : m.station || m.city ? 'poi' : m.body.def.parent >= 0 ? 'moon' : '', css: wild ? wild.def.css : this.tint(m) ?? (port && !due) ? this.tint(m) ?? FACTIONS[port!.faction]?.css : m.key === 'quiet' ? this.doom.here?.engine.css : undefined, edge: m === closest || t || due, sub: due ? `${quest ? goal!.title : 'Delivery'}, ${fmtDist(Math.max(0, far - m.radius))}` : t || port || m.spot || m.key === 'flag' || isSpot(m) ? `${this.sort(m)}, ${fmtDist(Math.max(0, far - m.radius))}` : undefined });
       }
-      const ships = (f.berth && f.mode === 'landed' && !helm ? [] : this.locals.traffic?.contacts ?? []).filter((q) => !q.hostile && q !== this.combat.foe && !marks.some((m) => m.key === q.id) && !this.boarding.willing(q)).map((c) => ({ c, far: c.pos.distanceTo(this.camPos) })).filter((x) => x.far < 9000 && x.far > x.c.radius * 2.5).sort((x, y) => x.far - y.far).filter((x) => x.c === this.deals.stop?.by || f1.set(0, 0, -1).applyQuaternion(this.camQuat).angleTo(f2.copy(x.c.pos).sub(this.camPos)) < 0.42).slice(0, 3);
+      const ships = (shut || (f.berth && f.mode === 'landed' && !helm) ? [] : this.locals.traffic?.contacts ?? []).filter((q) => !q.hostile && q !== this.combat.foe && !marks.some((m) => m.key === q.id) && !this.boarding.willing(q)).map((c) => ({ c, far: c.pos.distanceTo(this.camPos) })).filter((x) => x.far < 9000 && x.far > x.c.radius * 2.5).sort((x, y) => x.far - y.far).filter((x) => x.c === this.deals.stop?.by || f1.set(0, 0, -1).applyQuaternion(this.camQuat).angleTo(f2.copy(x.c.pos).sub(this.camPos)) < 0.42).slice(0, 3);
       for (const { c } of ships) marks.push({ key: c.id, pos: c.pos, label: c.name, sub: c.cargo ? `${c.kind}, ${c.cargo}` : c.kind, kind: 'moon', css: c === this.deals.stop?.by ? '#ff8a70' : undefined });
       const rank = { call: -2, pick: -1, ship: 0, foe: -1, lead: -1, can: 1.5, doom: 1, target: 0, job: 1, poi: 2, site: 2.5, '': 3, moon: 4, aim: 5, person: 5 };
       marks.sort((x, y) => rank[x.kind] - rank[y.kind]);
-      if (space) marks.push({ key: 'star', pos: V(), label: this.world.sys.star.name, kind: '', sub: starDescription(this.world.sys.star.kind) });
+      if (space && !shut) marks.push({ key: 'star', pos: V(), label: this.world.sys.star.name, kind: '', sub: starDescription(this.world.sys.star.kind) });
     }
     this.scanned = this.scanned.filter((s) => s.until > this.time);
     for (const s of this.scanned) marks.push({ key: s.key, pos: s.pos(), label: s.label, kind: 'poi', edge: s.label.startsWith('Monolith') && !!this.walker });
     if (this.near && !this.cabin.inside && !this.strange.inside && this.mode !== 'helm' && !f.berth) for (const s of this.field.sights()) if ((s.key !== f.target?.key || this.walker) && !marks.some((m) => m.key === s.key)) marks.push({ key: s.key, pos: s.pos, label: s.label, sub: s.sub, icon: s.icon, css: s.job ? undefined : s.css, kind: s.job ? 'job' : 'poi', edge: s.edge });
     for (const s of this.gifts.marks()) if (!marks.some((m) => m.pos.distanceToSquared(s.pos) < 1)) marks.push({ key: `ring${s.label}${Math.round(s.pos.x)}`, pos: s.pos, label: s.label, kind: 'poi', css: '#ff8fc8' });
     this.way.marks(marks);
+    // While something wild has hold of the ship, what it points at is all there is to look at.
+    if (this.mode === 'ship' && this.wild.held()) for (let k = marks.length; k--;) if (!marks[k]!.key.startsWith('wild:')) marks.splice(k, 1);
     this.gunnery.quiet(marks, f1.copy(f.pos), f2.set(0, 0, -1).applyQuaternion(f.quat), this.mode === 'ship' && f.mode === 'fly');
+    h.root.classList.toggle('bare', this.wild.bare && this.mode === 'ship'); h.root.classList.toggle('aside', this.wild.beside && this.mode === 'ship');
+    if (this.wild.bare && this.mode === 'ship') { const s = new Set(this.wild.sights().map((q) => q.key)); marks.splice(0, marks.length, ...marks.filter((m) => s.has(m.key))); }
     h.setMarkers(marks, this.world.camera, this.camPos);
 
     const close = this.focus().distanceTo(b.pos) < d.radius * 3;
@@ -3237,6 +3338,7 @@ export class Game {
     else if (deck) h.setPlace(deck.name, deck.kind === 'flagship' ? c.ship?.citadel ? 'Your death star' : `Your command ship. Crew morale: ${c.morale.label.toLowerCase()}` : this.whoseDeck(deck));
     else if (town) h.setPlace(town.name, `${d.name}, ${FACTIONS[town.owner ?? town.faction]!.name.replace(/^The /, 'the ')}`);
     else if (yours) h.setPlace(yours.name, `Your ${tierName(yours.folk.length).toLowerCase()} on ${d.name}`);
+    else if (this.mode === 'ship' && this.wild.in?.thing?.sub) h.setPlace(this.wild.in.spot.name, this.wild.in.thing.sub);
     else h.setPlace(close ? d.name : this.world.sys.star.name, close ? typeLabel(d) : `${starDescription(this.world.sys.star.kind)}, ${this.world.sys.planets.length} worlds`);
     const D = this.deals, urgent = this.save.purse.jobs.filter((j) => j.due > 0).sort((x, y) => x.due - y.due)[0];
     const jobs = this.save.purse.jobs.length, hot = D.stop && D.exposed(this.world.sys.civ.faction?.id ?? -1) > 0;
@@ -3326,7 +3428,7 @@ export class Game {
   /** Bars, sights and everyone with a gun out. */
   private showFight(marks: Marker[]) {
     const h = this.hud, C = this.combat, f = this.flight, c = this.command, helm = this.mode === 'helm', st = this.deals.stats, fit = this.deals.fitout;
-    const own = this.mode === 'ship' && f.mode !== 'landed' && !(f.berth && f.mode === 'landing'), foe0 = C.held ? C.foe : null;
+    const own = this.mode === 'ship' && f.mode !== 'landed' && !(f.berth && f.mode === 'landing') && !this.wild.bare, foe0 = C.held ? C.foe : null;
     if (helm) h.setGauges({ shield: c.flag!.shield, hull: c.flag!.hull, energy: c.moon && this.ruin.phase !== 'idle' ? this.ruin.full : c.lances, power: c.moon && this.ruin.phase !== 'idle' ? 'Dish' : 'Lances', missiles: null, note: c.moon ? this.gunNote() : c.loaded >= 1 ? `${c.salvo} missiles ready` : `Tubes loading, ${Math.round(c.loaded * 100)}%`, hot: C.threat < 20e3 || c.alert });
     else h.setGauges(own ? { shield: C.shield / st.shield, hull: fit.hull, energy: C.energy / st.energy, power: WEAPONS.find((w) => w.id === fit.weapon)!.tag, missiles: fit.missiles, rack: { most: st.missiles, print: C.print, flares: C.flares, flareMost: C.flareMost }, hot: !!foe0 || C.threat < 20e3 || C.quiet < 20 || C.energy < st.energy * 0.98 || fit.hull < 0.6 } : null);
     const A = this.armed, up = this.mode === 'foot' && A.drawn;
@@ -3404,7 +3506,7 @@ const F = up ? A.fight : null;
     const had = (k: string) => this.save.hints.includes(k);
     const f = this.flight;
     if (this.mode === 'helm') return this.command.throttle ? (this.done('helm'), '') : had('helm') || this.combat.foe ? '' : 'W and S set the speed, the mouse steers';
-    if (this.mode === 'ship') { const tip = this.warTip(); if (tip !== null) return tip; }
+    if (this.mode === 'ship') { const tip = this.warTip(); if (tip !== null) return tip; if (this.wild.in) return ''; }
     if (this.cabin.inside || this.saga.vault?.inside || this.strange.inside) return '';
     if (this.walker) {
       if (this.armed.drawn && this.walker.on.station !== this.boarding.deck) return '';
@@ -3439,6 +3541,7 @@ const F = up ? A.fight : null;
     if (!had('places') && f.mode === 'fly') return 'Press N for a list of places to visit, then pick one to travel there';
     if (!had('dock') && f.mode === 'fly' && this.locals.stations.some((s) => f.pos.distanceTo(s.pos) < s.radius + 9000)) return 'Press L to dock at the station';
     if (!had('land')) {
+      if (this.wild.in) return '';
       if (f.mode === 'pulse' || f.mode === 'landing') return '';
       if (f.body.giant) return 'This planet has no solid ground. Press Tab to pick another, then J to fly there';
       if (!f.attached && f.target && f.worthPulse(f.target) && f.pos.distanceTo(f.target.pos) > f.target.radius * 8) return `Press J to fly fast to ${f.target.name}`;

@@ -12,6 +12,7 @@ import { LEVELS, PIRATE_SIDE, sideName } from '../universe/trouble';
 import type { StarRef } from '../universe/types';
 import type { DeskHooks, Place, Tab, Way } from './desk';
 import { POWER } from '../game/strange/powers';
+import { record } from '../game/wilds/word';
 import { el, fmtDist } from './dom';
 import { pictogram, type BlipKind } from './glyphs';
 import type { Bits } from './packpage';
@@ -42,7 +43,7 @@ const TOWNS: readonly Want[] = ['town:any', 'town:world', ...(Object.keys(PURPOS
 /** Where to look: anywhere, only here, only elsewhere, or on one world. */
 type Scope = 'any' | 'here' | 'away' | number;
 
-type Group = 'all' | 'town' | 'cities' | 'stations' | SiteGroup | 'trouble' | 'strange' | 'mine' | 'worlds' | 'systems';
+type Group = 'all' | 'town' | 'cities' | 'stations' | SiteGroup | 'trouble' | 'wild' | 'strange' | 'mine' | 'worlds' | 'systems';
 const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] = [
   ['all', 'Everything here', 'all', 'Everything in this system, nearest world first'],
   ['town', 'In this town', 'quarter', 'Shops, quarters and public buildings near you'],
@@ -52,6 +53,7 @@ const GROUPS: readonly (readonly [Group, string, BlipKind, string] | string)[] =
   ...SITE_GROUPS.map((g) => [g, GROUP[g].name, ({ dungeons: 'cave', fights: 'camp', salvage: 'wreck', sights: 'geyser', country: 'hamlet', wonders: 'crystals', sea: 'reef' } as const)[g], GROUP[g].note] as const),
   'Out in space',
   ['trouble', 'Battles and bounties', 'battle', 'Fights you can join, and ships with a price on them'],
+  ['wild', 'Wild space', 'wild', 'Huge things to fly about in. Finish one to win gear for your ship'],
   ['strange', 'Lost property', 'lost', 'Nine places that should not exist. Put one right and you win a power'],
   ['worlds', 'Worlds and moons', 'world', 'Every planet and moon in this system'],
   ['systems', 'Other systems', 'system', 'The nearest settled systems. Pick one to see its cities, stations and worlds'],
@@ -142,7 +144,7 @@ export class AtlasPage {
     const where = (p: Place) => { const w = worlds.get(p.on)!, up = worlds.get(w.parent); return up ? `${w.name}, moon of ${up.name}` : w.name; };
     const due = (id: string | undefined) => (id ? d.p.jobs.filter((j) => j.to.id === id) : []);
     for (const p of all) {
-      if (p.strange) continue;
+      if (p.strange || p.wild) continue;
       const base = { id: p.key, key: p.key, name: p.name, far: p.far, dist: p.here ? 'You are here' : fmtDist(p.far), here: p.here, target: p.target, facts: [] as Row['facts'], pin: true, mark: () => { H.mark(p.key); this.bits.tell(`${p.name} is marked`); }, go: (how: Way) => H.go(p.key, how) }, jobs = due(p.port?.id), late = jobs.length ? (jobs.length === 1 ? 'Delivery due' : `${jobs.length} deliveries due`) : undefined;
       const own = p.port ? FACTIONS[p.port.faction] : null, kept = pins.some((q) => q.here && q.key === p.key), mine: Group[] = kept || p.target || jobs.length ? ['mine'] : [];
       if (late) base.facts.push(['Due here', jobs.map((j) => `${cap(j.what)}, ${cr(d.pay(j))}`).join('. '), 'gold']);
@@ -180,6 +182,18 @@ export class AtlasPage {
       };
       if (p) { row.key = p.key; row.mark = () => { H.mark(p.key); this.bits.tell(`${p.name} is marked`); }; }
       if (o.gift) row.more = [['Hold this power', () => { H.hold(D.id); this.bits.tell(`You are holding ${P.name.toLowerCase()}`, 'Press Enter to use it.'); }, null]];
+      out.push(row);
+    }
+    // What is wild: all of it here, and the nearest of whatever is not.
+    for (const o of H.wild()) {
+      const D = o.def, g = D.gear, p = o.ly ? undefined : all.find((q) => q.key === o.key), body = D.id === 'deep' && p ? worlds.get(p.on)?.name : undefined, row: Row = {
+        id: o.ly ? `${o.star.seed}/${o.key}` : o.key, groups: ['wild', ...(p?.target ? ['mine' as const] : [])], icon: `wild-${D.id}`, css: D.css, name: o.name, sub: o.ly ? `${D.what.replace(/\.$/, '')}. ${o.star.name}` : D.what, under: o.ly ? 'away' : 'space', far: p?.far ?? o.ly * 1e16, dist: p ? fmtDist(p.far) : o.ly ? ly(o.ly) : 'In this system', target: p?.target,
+        tag: o.over ? 'Done' : o.been ? 'Visited' : undefined, state: o.over ? 'over' : o.been ? 'been' : undefined, kind: o.name === D.name ? 'Wild space' : `Wild space, ${D.name}`, where: o.ly ? `In space, ${o.star.name}` : body ? `Inside ${body}` : 'In space, in this system', what: D.what,
+        facts: [['To do', D.todo], ['You win', `${g.name}, for your ship. ${g.does}`, 'gold'], ['So far', o.over ? 'You have done what there is to do. You can always go back.' : o.been ? 'You have been here. There is more to do.' : D.often || D.id === 'deep' ? 'You have not been to one of these.' : 'You have not been here.'], ...o.best.map(([k, v]) => { const r = record(k, v); return [r.name, r.value] as [string, string]; }), ...(o.gear ? [['To use the gear', 'In your ship, Backspace picks it and Enter uses it.'] as [string, string]] : [])],
+        go: (how) => H.go(o.key, how, o.ly ? o.star : undefined),
+      };
+      if (p) { row.key = p.key; row.pin = true; row.mark = () => { H.mark(p.key); this.bits.tell(`${o.name} is marked`); }; }
+      if (o.gear) row.more = [['Hold this gear', () => { H.hold(D.id); this.bits.tell(`You are holding ${g.name.replace(/^The /, 'the ')}`, 'Press Enter to use it when you are flying.'); }, null]];
       out.push(row);
     }
     // And the one that wants to be found.
@@ -284,6 +298,7 @@ export class AtlasPage {
     if (left && !q && (this.group === 'all' || this.group in GROUP)) out.push(el('p', 'atlas-wait', `Still loading ${plural(left, 'world')}…`));
     const far = this.group === 'cities' || this.group === 'stations' || this.group === 'systems', B = this.hooks.atlas.beyond();
     if (B.reading && (q || far)) out.push(el('p', 'atlas-wait', 'Reading the charts of nearby systems…'));
+    if (this.group === 'wild' && !q && this.hooks.charting()) out.push(el('p', 'atlas-wait', 'Looking for the nearest of the rest…'));
     if (!out.length) out.push(el('p', 'desk-empty', q ? 'Nothing by that name in this system or the nearest ones. To find the nearest of a kind in any system, clear the search and use Find the nearest.' : this.group === 'town' ? 'You are not in a town. Pick Cities to find one.' : this.group === 'cities' || this.group === 'stations' ? 'None found. Use Find the nearest above.' : this.group === 'mine' ? 'Nothing yet. Mark or keep a place and it shows up here.' : this.group === 'trouble' ? 'No battles or bounties here right now.' : this.group === 'systems' ? 'No settled systems found. Press M for the galaxy map and look for coloured areas.' : 'None found in this system yet. Use Find the nearest above.'));
     const at = this.list.scrollTop;
     this.list.replaceChildren(...out);

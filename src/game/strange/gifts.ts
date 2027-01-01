@@ -11,7 +11,7 @@ import type { Contact, Ship, Traffic } from '../../render/traffic';
 import type { World } from '../../render/world';
 import { Bob, Door, Glass, Pip, SeedWorld, Through, V, Wave, Zeds, type Prop, type WaveKind } from '../../render/strange/gifts';
 import type { Leviathan } from '../../render/strange/gifts-animal';
-import type { GiftHud, GiftState, Whither } from '../../ui/strange';
+import type { Bank, GiftHud, GiftState, Whither } from '../../ui/strange';
 import { SMALL_ARM } from '../../universe/smallarms';
 import { STRANGE, STRANGE_BY, type StrangeId, type StrangeSave } from '../../universe/strange';
 import type { Armed } from '../armed';
@@ -28,7 +28,9 @@ import type { People } from '../people';
 import type { Touch } from '../touch';
 import type { Walker } from '../walker';
 import { GiftSound } from './gifts-sound';
-import { PICK_KEY, POWER, POWERS, USE_KEY } from './powers';
+import type { WildId } from '../../universe/wilds';
+import type { Rack } from '../wilds/rack';
+import { PICK_KEY, POWER, POWERS, USE_KEY, isGear, tool, type ToolId } from './powers';
 import { cast, lift, napNow, spellOn } from './spell';
 
 type V3 = THREE.Vector3; type Q = THREE.Quaternion;
@@ -38,6 +40,7 @@ const a = V(), b = V(), c = V(), q0 = Quat();
 /** What the powers ask of the game. */
 export interface GiftHost {
   world: World; canvas: HTMLElement; input: Input; audio: Audio; armed: Armed; flight: Flight; combat: Combat; deals: Dealings; others: Bystanders; touch: Touch; hud: GiftHud;
+  /** Gear for the ship out of wild space: it goes in the same row. */ rack: Pick<Rack, 'owned' | 'state' | 'use' | 'fresh' | 'recharge'>;
   /** Where the camera is and which way it looks, as of the last frame drawn. */ cam: V3; look: Q;
   save(): StrangeSave;
   /** In the ship, on foot, or neither. */ mode(): 'ship' | 'foot' | null;
@@ -68,7 +71,8 @@ const any = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)]!;
 
 export class Gifts {
   readonly sound: GiftSound;
-  private wait = new Map<StrangeId, number>(); private works: Work[] = []; private current: StrangeId | null = null; private open = 0; private going: number | null = null;
+  private wait = new Map<StrangeId, number>(); private works: Work[] = []; private open = 0;
+  /** What is in hand: in the ship anything, on foot only a power. */ private hand: { ship: ToolId | null; foot: StrangeId | null } = { ship: null, foot: null }; private most = new Map<StrangeId, number>(); private going: number | null = null;
   /** The camera as it was last drawn, in the axes of whatever is being stood on: worlds go a long way between frames. */
   private eye = V(); private gaze = V(0, 0, -1);
   private where: object | null = null; private past: Moment[] = []; private pastOf: object | null = null; private tick = 0; private run: { step(dt: number): boolean } | null = null; private time = 0;
@@ -88,7 +92,17 @@ export class Gifts {
   owned(): StrangeId[] { const s = this.h.save(); return POWERS.filter((p) => s[p.id]?.includes('gift')).map((p) => p.id); }
   has(id: StrangeId) { return !!this.h.save()[id]?.includes('gift'); }
   /** Just won: it goes straight into the hand, ready. */
-  won(id: StrangeId) { this.current = id; this.wait.delete(id); this.sound.won(); this.h.hud.win(id, this.owned().length < 2); }
+  won(id: StrangeId) { this.hand = { ship: id, foot: id }; this.wait.delete(id); this.crow(id); }
+  /** The same with gear for the ship. */
+  geared(id: WildId) { this.hand.ship = id; this.h.rack.fresh(id); this.crow(id); }
+  private crow(id: ToolId) { this.sound.won(); this.h.hud.win(id, this.owned().length + this.h.rack.owned().length < 2); }
+  private get current(): ToolId | null { return this.h.mode() === 'foot' ? this.hand.foot : this.hand.ship; }
+  private set current(id: ToolId | null) { if (this.h.mode() !== 'foot') this.hand.ship = id; if (!id || !isGear(id)) this.hand.foot = id as StrangeId | null; }
+  /** What there is to pick from here, nine to a page: gear for the ship first, and on foot only the powers. */
+  private banks(): Bank[] {
+    const gear = this.h.mode() === 'ship' ? this.h.rack.owned() : [], own = this.owned(), out: Bank[] = []; for (let i = 0; i < gear.length; i += 9) out.push({ name: i ? 'More ship gear' : 'Ship gear', ids: gear.slice(i, i + 9) });
+    if (own.length) out.push({ name: 'Powers', ids: own }); return out;
+  }
   private leftOf(id: StrangeId) { return this.works.reduce((n, w) => (w.id === id ? Math.max(n, w.left) : n), 0); }
   private off(id: StrangeId): string | null {
     const p = POWER[id], m = this.h.mode();
@@ -99,10 +113,10 @@ export class Gifts {
     if (id === 'animal' && this.h.flight.clear < 9000) return 'Too close to a planet. Fly up to 10 km';
     return null;
   }
-  state(id: StrangeId): GiftState { const w = Math.max(0, this.wait.get(id) ?? 0), left = this.leftOf(id); return { id, full: left > 0 ? 0 : 1 - w / POWER[id].wait, wait: w, left, off: this.off(id) }; }
+  state(id: ToolId): GiftState { if (isGear(id)) { const s = this.h.rack.state(id); return { id, full: s.left ? 0 : s.full, wait: s.left ? 0 : s.wait, left: 0, part: s.left, off: s.off }; } const w = Math.max(0, this.wait.get(id) ?? 0), left = this.leftOf(id), most = left > 0 ? Math.max(left, this.most.get(id) ?? 0) : 0; this.most.set(id, most); return { id, part: most && left / most, full: left > 0 ? 0 : 1 - w / POWER[id].wait, wait: w, left, off: this.off(id) }; }
   /** Straight into the hand, for whoever is looking at them in a list. */
-  choose(id: StrangeId) { if (this.has(id)) this.current = id; }
-  recharge() { this.wait.clear(); }
+  choose(id: ToolId) { if (isGear(id)) { if (this.h.rack.owned().includes(id)) this.hand.ship = id; } else if (this.has(id)) this.hand = { ship: id, foot: id }; }
+  recharge() { this.wait.clear(); this.h.rack.recharge(); }
 
   // ---- Every frame
 
@@ -112,11 +126,11 @@ export class Gifts {
     for (const [id, t] of this.wait) if (!this.works.some((w) => w.id === id && w.left > 0)) { if (t - dt <= 0) { this.wait.delete(id); if (id === this.current) this.sound.tone(1319, 1319, 0.4, 0.035, { wet: 0.8 }); } else this.wait.set(id, t - dt); }
     this.shrunk(dt); this.dozing(dt); if (this.has('tuesday')) this.remember(dt); else this.past.length = 0;
     for (const w of [...this.works]) { w.left -= dt; if (!w.step(dt)) { w.end?.(); this.works = this.works.filter((q) => q !== w); } }
-    const mine = this.owned(); if (!this.current || !mine.includes(this.current)) this.current = mine[0] ?? null;
-    if (!mode && h.input.pressed(PICK_KEY, USE_KEY) && mine.length && h.instead()) h.say('You cannot use a power now', `${h.instead()}.`, true);
+    const banks = this.banks(), mine = banks.flatMap((b) => b.ids); if (mode && (!this.current || !mine.includes(this.current))) this.current = mine[0] ?? null;
+    if (!mode && h.input.pressed(PICK_KEY, USE_KEY) && mine.length + h.rack.owned().length && h.instead()) h.say('You cannot use a power now', `${h.instead()}.`, true);
     if (!mode || h.busy()) this.shutRow();
-    else if (!this.run) this.keys(dt, mine);
-    this.show(mode, mine);
+    else if (!this.run) this.keys(dt, mine, banks);
+    this.show(mode, banks);
     if (!this.run) return false;
     if (!mode || !this.run.step(dt)) { this.run = null; this.tip = null; return false; }
     return true;
@@ -124,27 +138,31 @@ export class Gifts {
   /** Once the camera is where it will be. */
   draw(dt: number) { const on = this.h.walker()?.on; if (on) { on.toLocal(this.h.cam, this.eye); this.gaze.set(0, 0, -1).applyQuaternion(this.h.look).applyQuaternion(q0.copy(on.quat).invert()); } this.nap(); for (const w of this.works) w.draw?.(dt); }
   private shutRow() { if (this.open || this.going !== null) { this.open = 0; this.going = null; this.h.hud.pick(null, null); this.h.hud.places(null, 0); } }
-  private show(mode: 'ship' | 'foot' | null, mine: StrangeId[]) {
+  private show(mode: 'ship' | 'foot' | null, banks: Bank[]) {
     const H = this.h.hud; H.hold(mode && this.current && !this.h.busy() ? this.state(this.current) : null);
-    if (this.going !== null) H.places(this.whither(), this.going); else if (this.open > 0) H.pick(mine.map((id) => this.state(id)), this.current);
+    if (this.going !== null) H.places(this.whither(), this.going); else if (this.open > 0) { const at = this.page(banks); H.pick(banks[at]?.ids.map((id) => this.state(id)) ?? [], this.current, banks, at); }
   }
-  private keys(dt: number, mine: StrangeId[]) {
+  /** The page that what is in hand is on. */
+  private page(banks: Bank[]) { return Math.max(0, banks.findIndex((b) => b.ids.includes(this.current!))); }
+  private keys(dt: number, mine: ToolId[], banks: Bank[]) {
     const i = this.h.input, digit = () => { for (let n = 1; n < 10; n++) if (i.pressed(`Digit${n}`, `Numpad${n}`)) return n - 1; return -1; }, eat = () => { for (let n = 0; n < 10; n++) i.eat(`Digit${n}`, `Numpad${n}`); i.wheel = 0; };
     if (this.going !== null) {
       const d = digit(), go = d >= 0 ? d : i.pressed(USE_KEY, 'NumpadEnter') ? this.going : -1; if (i.wheel) this.going = (this.going + Math.sign(i.wheel) + 9) % 9;
       if (i.pressed(PICK_KEY)) { this.shutRow(); eat(); i.eat(PICK_KEY); return; }
       eat(); if (go < 0) return; i.eat(USE_KEY, 'NumpadEnter'); this.shutRow(); this.door(STRANGE[go]!.id); return;
     }
-    if (i.pressed(PICK_KEY)) { i.eat(PICK_KEY); if (!mine.length) { this.h.say('You have no powers yet', 'You win one for each lost place you put right. Press N and pick Lost property to see where they are.', true); return; } if (this.open > 0) this.shutRow(); else { this.open = 9; this.sound.tone(700, 900, 0.08, 0.06); } }
+    if (i.pressed(PICK_KEY)) { i.eat(PICK_KEY); if (!mine.length && this.h.rack.owned().length) { this.h.say('You have no powers to use on foot', 'Your ship’s gear works when you are flying it. You win a power for each lost place you put right.', true); return; } if (!mine.length) { this.h.say('You have no gear or powers yet', 'Win gear for your ship out in wild space, and a power for each lost place you put right. Press N to see where they are.', true); return; } if (this.open > 0) this.shutRow(); else { this.open = 9; this.sound.tone(700, 900, 0.08, 0.06); } }
     if (this.open > 0) {
       const d = digit(), at = Math.max(0, mine.indexOf(this.current!)), was = this.current; this.open -= dt;
-      if (d >= 0 && mine[d]) { this.current = mine[d]!; this.open = 5; } else if (i.wheel) { this.current = mine[(at + Math.sign(i.wheel) + mine.length) % mine.length]!; this.open = 9; }
+      const p = this.page(banks), on = banks[p]?.ids ?? [];
+      if (d >= 0 && on[d]) { this.current = on[d]!; this.open = 5; } else if (banks.length > 1 && i.pressed('Digit0', 'Numpad0')) { this.current = banks[(p + 1) % banks.length]!.ids[0]!; this.open = 9; } else if (i.wheel) { this.current = mine[(at + Math.sign(i.wheel) + mine.length) % mine.length]!; this.open = 9; }
       if (this.current !== was) this.sound.tone(900, 1100, 0.05, 0.06); eat(); if (this.open <= 0) this.shutRow();
     }
     if (i.pressed(USE_KEY, 'NumpadEnter') && this.current) { i.eat(USE_KEY, 'NumpadEnter'); this.shutRow(); this.use(this.current); }
   }
   /** Uses one, or says why not. */
-  use(id: StrangeId): boolean {
+  use(id: ToolId): boolean {
+    if (isGear(id)) return this.fit(id);
     const no = (t: string, s = '') => { this.h.say(t, s, true); return false; }, P = POWER[id], w = this.wait.get(id) ?? 0, off = this.off(id);
     if (this.run) return false;
     if (this.leftOf(id) > 0) return no(`${P.name} is still working`, `It lasts another ${Math.ceil(this.leftOf(id))} seconds.`);
@@ -155,6 +173,12 @@ export class Gifts {
     if (id === 'office') { this.going = 0; return true; }
     const ok = id === 'kitchen' ? (foot ? this.pinch(W!) : this.pinchShips()) : id === 'orchard' ? this.seed(W!) : id === 'animal' ? this.whistle() : id === 'house' ? this.fall(W!) : id === 'tuesday' ? this.rewind(false) : id === 'song' ? (foot ? this.fork(W!) : this.forkShip()) : id === 'sleeper' ? (foot ? this.yawn(W!) : this.yawnShip()) : foot ? this.twin(W!) : this.wing();
     if (ok) this.wait.set(id, P.wait); return ok;
+  }
+
+  /** Sets a piece of gear going, or says plainly why it will not. */
+  private fit(id: WildId): boolean {
+    const name = tool(id).name, s = this.h.rack.state(id), why = this.h.rack.use(id); if (!why) { if (!s.left) this.sound.tone(520, 780, 0.12, 0.05, { type: 'triangle' }); return true; }
+    const secs = Math.ceil(s.wait), full = why.replace(/[.!]?$/, '.'); this.h.say(s.left ? `${name} is already working` : s.wait > 0 && !s.off ? `${name} is not ready` : `You cannot use ${name.replace(/^The /, 'the ')} now`, s.left ? '' : s.wait > 0 && !s.off ? `It needs another ${secs} ${secs === 1 ? 'second' : 'seconds'}.` : full, true); return false;
   }
 
   // ---- Who is about

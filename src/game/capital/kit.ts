@@ -13,7 +13,7 @@ export type PlotStead = Stead & { plot: PlotAt };
 export type PlotMaker = (s: PlotStead, b: PlanetBody, c: Ctx) => Place;
 export interface WardKit { plots?: Record<string, PlotMaker>; layer?: WorldLayer['make'] }
 
-/** A plot in the open: everything a stead has (steads/kit.ts, places/open.ts), its ward, and who holds it. Patch metres are its block's: +X and +Z are the block's own streets, its `vols` are in them, and the ground is y 0. */
+/** A plot in the open: everything a stead has (steads/kit.ts, places/open.ts), its ward, and who holds it. Patch metres are its block's: +X is the block's own, +Z is the block's turned about (a vol at z is at -z here), and the ground is y 0. */
 export abstract class PlotPlace extends SteadPlace {
   declare readonly stead: PlotStead; readonly ward: WardId; readonly reign: Reign;
   constructor(s: PlotStead, body: PlanetBody, c: Ctx) { super(s, body, c); this.ward = s.plot.ward; this.reign = reignOf(c); }

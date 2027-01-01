@@ -4,12 +4,15 @@ import { purposeOf } from '../character';
 import { AVENUE, DISTRICT, cellHash, type CityLayout } from '../citylayout';
 import { TEMPERS, type CityLook } from '../citylook';
 import type { PeopleId } from '../peoples';
-import { WARD_GRID, WARD_IDS, type PlotDef, type WardDef, type WardId } from './kit';
+import { WARD_GRID, WARD_IDS, type Deed, type PlotDef, type WardDef, type WardId } from './kit';
+import { MOON_DEEDS } from './moons/plan';
 import { FLAVOUR_SHAPE, WARD_SHAPE, flavourAt, type Flavour, type Shape } from './skyline/shape';
 import { WARDS } from './wards';
 
 export * from './kit';
 export { WARDS };
+/** Everything there is to do for or against him, the three moons included, and the ward it is in (none for a moon). */
+export const DEEDS: readonly (Deed & { ward: WardId | null })[] = [...WARD_IDS.flatMap((w) => (WARDS[w].deeds ?? []).map((d) => ({ ...d, ward: w }))), ...MOON_DEEDS.map((d) => ({ ...d, ward: null }))];
 
 /**
  * Venar Prime: the Dominion's own world, one city from pole to pole, and the only one that was planned. One district of it, six
@@ -23,7 +26,6 @@ export interface Metropole { face: number; /** First block of it. */ x0: number;
 const kept = new WeakMap<CityLayout, Metropole | null>();
 /** The district with the tallest middle near the centre of the fourth face, on any city world. */
 function seat(L: CityLayout) {
-  // On this face the block's own axes and a Seat's are the same way round.
   const face = 4, mid = L.N / DISTRICT >> 1; let best = { s: -1, X: mid, Y: mid, h: 0 };
   for (let X = mid - 6; X < mid + 6; X++) for (let Y = mid - 6; Y < mid + 6; Y++) { const h = cellHash(face + 8, X, Y, L.N), s = L.metro(L.spot(face, X * DISTRICT + 8 + (h & 15), Y * DISTRICT + 8 + ((h >>> 4) & 15))) * 0.7 + (((h >>> 12) & 255) / 255) * 0.42; if (s > best.s) best = { s, X, Y, h }; }
   return best;

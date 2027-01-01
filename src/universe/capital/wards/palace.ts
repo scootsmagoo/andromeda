@@ -16,8 +16,6 @@ const ward: WardDef = {
     { key: 'palace.wedge', side: 'rising', name: 'Let the tower lean', todo: 'Get under the Plumb Line, by the kitchens, and find what has been holding it straight.', plot: 'throne', sway: -22 },
     { key: 'palace.understudy', side: 'rising', name: 'Give the stand-in a line of his own', todo: 'Somebody who is not the Paramount waits below the palace to go out on the balcony. Talk to him.', plot: 'throne', sway: -16 },
     { key: 'palace.guard', side: 'regime', name: 'Fall in with the guard', todo: 'Ask the sergeant in the Court of Attention for a place in the changing of the guard, and keep in step.', plot: 'court', sway: 8 },
-  ],
-  deeds: [
     { key: 'palace.silk', side: 'rising', name: 'Cut one of his banners down', todo: 'Find the rope at the foot of a long banner, on any street of the ward, and cut it.', plot: 'ministry', sway: -7 },
     { key: 'palace.channel', side: 'rising', name: 'Change what a public screen shows', todo: 'Open the cabinet under a public screen when no officer is near, and pick another reel.', plot: 'ministry', sway: -9 },
     { key: 'palace.horn', side: 'rising', name: 'Put music on the loudspeakers', todo: 'Go round behind a loudspeaker post and tip its horns to the sky.', plot: 'ministry', sway: -7 },

@@ -21,7 +21,7 @@ export function cabin(A: Art, c: Cabin, plain: boolean) {
     k.mat(dull(hue, r.range(0.55, 1.1)), c.kind % 3 === 0 ? K.hull : c.kind % 3 === 1 ? K.metal : K.wall, c.seed % 31);
     flat(k, -W, 0, W, H, D); k.quad([W, 0, D], [W, 0, -0.6], [W, H, -0.6], [W, H, D]); k.quad([-W, 0, -0.6], [-W, 0, D], [-W, H, D], [-W, H, -0.6]); k.quad([-W, H, D], [W, H, D], [W, H, -0.6], [-W, H, -0.6]); if (D > 0.5) k.quad([-W, 0, -0.6], [W, 0, -0.6], [W, 0, D], [-W, 0, D]);
     const ww = W * r.range(0.3, 0.62), wx = r.range(-1, 1) * (W - ww - 0.25), y0 = 0.85, y1 = Math.min(H - 0.3, r.range(1.75, 2.1)), z = D + 0.03;
-    const q = c.lit === 2 ? A.b : k; if (c.lit) { q.glow(g, c.lit === 2 ? 1.5 : 1.9); if (q === k) flat(k, wx - ww, y0, wx + ww, y1, z); else q.at(p.x, c.y, p.z, () => flat(q, wx - ww, y0, wx + ww, y1, z), p.r); }
+    const q = c.lit === 2 ? A.b : k; if (c.lit) { q.glow(g, c.lit === 2 ? 0.95 : 1.15); if (q === k) flat(k, wx - ww, y0, wx + ww, y1, z); else q.at(p.x, c.y, p.z, () => flat(q, wx - ww, y0, wx + ww, y1, z), p.r); }
     if (c.lit !== 1) { k.mat([0.02, 0.025, 0.03], K.glass); flat(k, wx - ww, y0, wx + ww, y1, z - 0.012); }
     if (plain) return; k.mat(dull(CREAM, 0.5)); k.box(wx, y0 - 0.1, D + 0.07, ww * 2 + 0.2, 0.08, 0.2); flat(k, wx - 0.035, y0, wx + 0.035, y1, z + 0.02);
     switch (c.kind) {
@@ -47,7 +47,7 @@ export function front(A: Art, t: number, w: number, seed: number, door: string |
     k.mat(dull(hue, 0.8), r.chance(0.5) ? K.wall : K.metal, seed % 29); flat(k, -W, -0.6, W, H, 0.02); k.mat(STEEL).box(0, H - 0.1, 0.1, w, 0.16, 0.3);
     if (sort === 'home') {
       const c: Rgb = door ? [0.06, 0.3, 0.33] : r.pick([[0.34, 0.07, 0.05], [0.08, 0.2, 0.28], [0.3, 0.2, 0.05], [0.1, 0.22, 0.1]] as Rgb[]), x = -W * 0.35; k.mat(CREAM).box(x, -0.1, 0.05, 1.2, 2.3, 0.12); k.mat(c).box(x, -0.05, 0.1, 0.96, 2.1, 0.1); k.mat(BRASS).box(x + 0.34, 0.95, 0.17, 0.07, 0.07, 0.06); k.glow([1, 0.7, 0.34], door ? 6 : 2.4).box(x, 2.28, 0.2, door ? 0.4 : 0.22, 0.14, 0.16);
-      k.glow(g, 1.6); flat(k, W * 0.16, 0.95, W * 0.8, 2.05, 0.05); k.mat(CREAM); flat(k, W * 0.46, 0.95, W * 0.5, 2.05, 0.07); k.mat(dull(r.pick(CLOTHS), 0.7), K.leaf); both(k, [W * 0.16, 1.2, 0.08], [W * 0.34, 1.2, 0.08], [W * 0.34, 2.05, 0.08], [W * 0.16, 2.05, 0.08]);
+      k.glow(g, 1.1); flat(k, W * 0.16, 0.95, W * 0.8, 2.05, 0.05); k.mat(CREAM); flat(k, W * 0.46, 0.95, W * 0.5, 2.05, 0.07); k.mat(dull(r.pick(CLOTHS), 0.7), K.leaf); both(k, [W * 0.16, 1.2, 0.08], [W * 0.34, 1.2, 0.08], [W * 0.34, 2.05, 0.08], [W * 0.16, 2.05, 0.08]);
       for (let i = 0; i < 3; i++) { k.mat(r.pick(RUST)).box(W * (0.2 + i * 0.27), 0, 0.28, 0.3, 0.28, 0.3); k.mat(dull(LEAF, r.range(0.8, 2)), K.leaf).ball(W * (0.2 + i * 0.27), 0.5, 0.28, r.range(0.2, 0.36), 6); }
       if (door) A.lamps.push({ ...at(p, x, 2.2, 0.7), c: [1, 0.7, 0.36], p: 5, r: 9, far: true });
     } else if (sort === 'shop') {
@@ -71,7 +71,7 @@ export function street(A: Art, k0: number, i: number, r: Rng) {
   for (let j = 0; j < 4; j++) { const a = t0 + j / 4 / PIECES, b = a + 0.25 / PIECES; if (gapAt((a + b) / 2, outer(a))) continue; k.mat(j % 2 ? STEEL : dull(STEEL, 0.8)); for (const y of [1, 0.55]) { const h = 0.06; k.quad(c(a, 1, y), c(b, 1, y), c(b, 1, y + h), c(a, 1, y + h)); k.quad(c(b, 0.99, y), c(a, 0.99, y), c(a, 0.99, y + h), c(b, 0.99, y + h)); } const p = spot(a, 1); k.at(p.x, p.y, p.z, () => k.box(0, -0.1, 0, 0.07, 1.14, 0.07), p.r);
     if (r.chance(0.3)) { const q = spot((a + b) / 2, 0.95); k.at(q.x, q.y, q.z, () => { k.mat(r.pick(RUST)).box(0, -0.06, 0, 1.1, 0.4, 0.36); k.mat(dull(LEAF, r.range(0.7, 2)), K.leaf); for (let n = -1; n < 2; n++) k.ball(n * 0.36, 0.5, 0, r.range(0.2, 0.34), 5); }, q.r); } }
   if (i % 3 === 1) { // A lamp on a pole, and bulbs on a wire from it to the wall.
-    const t = t0 + 0.5 / PIECES, p = spot(t, 0.97), w = spot(t, 0.02); if (!gapAt(t, outer(t))) { k.mat(STEEL); k.rod([p.x, p.y, p.z], [p.x, p.y + 3.6, p.z], 0.06, 5); k.glow([1, 0.7, 0.36], 7); k.ball(p.x, p.y + 3.55, p.z, 0.17, 6); A.lamps.push({ x: p.x, y: p.y + 3.3, z: p.z, c: [1, 0.66, 0.34], p: 7, r: 13, far: true }); const col = r.pick([[1, 0.7, 0.4], [1, 0.35, 0.2], [0.5, 0.9, 1], [1, 0.85, 0.5]] as Rgb[]); for (let n = 1; n < 7; n++) { const f = n / 7, y = p.y + 3.5 - Math.sin(f * Math.PI) * 0.5; k.glow(n % 2 ? col : [1, 0.75, 0.45], 4).box(p.x + (w.x - p.x) * f, y, p.z + (w.z - p.z) * f, 0.1, 0.13, 0.1); } } }
+    const t = t0 + 0.5 / PIECES, p = spot(t, 0.97), w = spot(t, 0.02); if (!gapAt(t, outer(t))) { k.mat(STEEL); k.rod([p.x, p.y, p.z], [p.x, p.y + 3.6, p.z], 0.06, 5); k.glow([1, 0.7, 0.36], 4); k.ball(p.x, p.y + 3.55, p.z, 0.17, 6); A.lamps.push({ x: p.x, y: p.y + 3.3, z: p.z, c: [1, 0.66, 0.34], p: 7, r: 13, far: true }); const col = r.pick([[1, 0.7, 0.4], [1, 0.35, 0.2], [0.5, 0.9, 1], [1, 0.85, 0.5]] as Rgb[]); for (let n = 1; n < 7; n++) { const f = n / 7, y = p.y + 3.5 - Math.sin(f * Math.PI) * 0.5; k.glow(n % 2 ? col : [1, 0.75, 0.45], 2).box(p.x + (w.x - p.x) * f, y, p.z + (w.z - p.z) * f, 0.1, 0.13, 0.1); } } }
   // A bracket underneath, for those who look up.
   if (i % 2 === 0) { const t = t0, a = spot(t, 1), y = a.y; k.mat(dull(STEEL, 0.9)); const q = spot(t, 1.0); k.at(q.x, y, q.z, () => { k.box(0, -0.7, -0.25, 0.16, 0.5, 0.5); }, q.r); }
 }
@@ -80,7 +80,7 @@ export function bridge(A: Art, b: { x: number; z: number; r: number; hx: number 
   const { k } = A; k.at(b.x, y, b.z, () => {
     const L = b.hx, n = Math.round(L / 0.45); for (let i = 0; i < n; i++) { k.mat(dull(PLANK, r.range(0.7, 1.5))).box(-L + ((i + 0.5) * 2 * L) / n, -0.1, r.range(-0.04, 0.04), (2 * L) / n - 0.05, 0.09, half * 2 + r.range(-0.1, 0.2)); }
     k.mat(STEEL); for (const s of [-1, 1]) { k.box(0, -0.3, s * half * 0.8, L * 2, 0.2, 0.12); for (const h of [0.5, 1]) k.box(0, h, s * half, L * 2, 0.05, 0.05); const m = Math.max(2, Math.round(L / 1.6)); for (let i = 0; i <= m; i++) k.box(-L + (2 * L * i) / m, -0.1, s * half, 0.06, 1.14, 0.06); }
-    const m = Math.max(2, Math.round(L / 1.3)); for (let i = 0; i <= m; i++) k.glow(i % 3 ? [1, 0.72, 0.4] : [1, 0.4, 0.22], 4).box(-L + (2 * L * i) / m, 1.08, half, 0.1, 0.13, 0.1);
+    const m = Math.max(2, Math.round(L / 1.3)); for (let i = 0; i <= m; i++) k.glow(i % 3 ? [1, 0.72, 0.4] : [1, 0.4, 0.22], 2.2).box(-L + (2 * L * i) / m, 1.08, half, 0.1, 0.13, 0.1);
   }, b.r); for (let s = -1; s <= 1; s += 2 / Math.max(1, Math.round(b.hx / 6))) { const c = Math.cos(b.r), d = -Math.sin(b.r); A.lamps.push({ x: b.x + c * s * b.hx * 0.9, y: y + 1.6, z: b.z + d * s * b.hx * 0.9, c: [1, 0.65, 0.34], p: 4, r: 9, far: s === -1 }); }
 }
 

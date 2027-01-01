@@ -11,7 +11,7 @@ import ward from '../src/universe/capital/wards/stacks';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 describe('the ward', () => {
-  it('has work for both sides, and every deed has a plot to happen on', () => { const ids = ward.plots.map((p) => p.id); for (const d of ward.deeds) { expect(ids).toContain(d.plot); expect(d.side === 'rising' ? d.sway < 0 : d.sway > 0).toBe(true); } expect(ward.deeds.filter((d) => d.side === 'rising').length).toBeGreaterThan(1); expect(ward.deeds.some((d) => d.side === 'regime')).toBe(true); });
+  it('has work for both sides, and every deed has a plot to happen on', () => { const ids = ward.plots.map((p) => p.id); for (const d of ward.deeds!) { expect(ids).toContain(d.plot); expect(d.side === 'rising' ? d.sway < 0 : d.sway > 0).toBe(true); } expect(ward.deeds!.filter((d) => d.side === 'rising').length).toBeGreaterThan(1); expect(ward.deeds!.some((d) => d.side === 'regime')).toBe(true); });
 });
 describe('Stack Forty', () => {
   const S = new Tall(); for (const _ of hiveSolids(S)) void _;

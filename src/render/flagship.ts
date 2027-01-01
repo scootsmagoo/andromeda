@@ -26,6 +26,7 @@ import type { World } from './world';
 export interface Stroll { pos: THREE.Vector3; dir: THREE.Vector3; length: number; post?: string; sit?: boolean }
 /** Anything with a floor to walk on and pads to land on, in its own axes: a station, or a ship big enough to be one. */
 export interface Deck {
+  /** Metres a second a second, where it is not what ships and stations have. */ readonly gravity?: number;
   readonly def: { id: string; name: string; kind: StationKind | 'flagship'; faction: number; seed: number; planet: number; pos: [number, number, number]; radius: number };
   /** System space. A ship's change every frame. */
   readonly pos: THREE.Vector3;

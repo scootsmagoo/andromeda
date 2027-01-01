@@ -6,6 +6,7 @@ import { Floating } from '../stationkit';
 import type { World } from '../world';
 import { Air } from './ring-air';
 import BakeWorker from './ring-bake.worker?worker&inline';
+import { Bore } from './ring-bore';
 import { Sun, Works, fanBlade, ribs, shades, shell, worksBody } from './ring-hull';
 import { Land } from './ring-land';
 import { RingLight } from './ring-light';
@@ -20,7 +21,7 @@ class Hook extends THREE.Object3D { constructor(private run: () => void) { super
 /** All of the Hoop that can be seen, and where its solid parts are. Points are ring axes unless it says otherwise. */
 export class Ring {
   ready = false; readonly quat = new THREE.Quaternion(); private inv = new THREE.Quaternion(); private scene: Floating; private fx: Floating; private inS = new THREE.Group(); private inF = new THREE.Group(); private hook!: Hook;
-  L!: RingLight; S!: Skins; land!: Land; air!: Air; things!: Things; sun!: Sun; wake!: Wake; rockets!: Rockets; ropes!: Ropes; works: Works[] = []; private shade!: THREE.Mesh; private solid = new THREE.Group(); readonly soft = new THREE.Group(); readonly props = new THREE.Group(); private h: Float32Array | null = null; private work: (() => void)[] = []; private hands: Worker | null = null; private geos: THREE.BufferGeometry[] = []; private eye = V();
+  L!: RingLight; S!: Skins; land!: Land; air!: Air; things!: Things; sun!: Sun; wake!: Wake; rockets!: Rockets; ropes!: Ropes; bore!: Bore; works: Works[] = []; private shade!: THREE.Mesh; private solid = new THREE.Group(); readonly soft = new THREE.Group(); readonly props = new THREE.Group(); private h: Float32Array | null = null; private work: (() => void)[] = []; private hands: Worker | null = null; private geos: THREE.BufferGeometry[] = []; private eye = V();
   /** How much the ship is inside it all, 0 to 1. */ inside = 0; /** Light on the ship: day where it is. */ day = 1; /** Where the ship is, system space. */ readonly ship = V(); private gone = false;
   constructor(private world: World, private at: V3) {
     this.scene = new Floating(world, at); this.fx = new Floating(world, at); world.scene.add(this.scene); world.fx.add(this.fx); this.scene.add(this.solid, this.inS, this.props); this.fx.add(this.soft, this.inF); this.inS.matrixAutoUpdate = this.inF.matrixAutoUpdate = false; this.scene.visible = this.fx.visible = false;
@@ -31,7 +32,7 @@ export class Ring {
   private build(k: Baked) {
     const w = this.world, keep = <T extends THREE.Mesh>(m: T) => { this.geos.push(m.geometry); return m; }; this.h = k.h; this.L = new RingLight(w, k); this.S = new Skins(this.L); this.work.push(
       () => { this.land = new Land(w, this.L); this.inS.add(this.land.mesh); }, () => { this.solid.add(keep(shell(this.S))); }, () => { const r = ribs(this.S); this.solid.add(r); this.geos.push(r.geometry); }, () => { this.shade = keep(shades(this.S)); this.solid.add(this.shade); },
-      () => { this.sun = new Sun(this.S); this.solid.add(this.sun.ball, this.sun.cage); this.soft.add(this.sun.halo, this.sun.loops); }, () => { this.things = new Things(w, this.S); this.inS.add(this.things.inFrame); },
+      () => { this.sun = new Sun(this.S); this.solid.add(this.sun.ball, this.sun.cage); this.soft.add(this.sun.halo, this.sun.loops); }, () => { this.things = new Things(w, this.S); this.inS.add(this.things.inFrame); this.bore = new Bore(this.S, this.L, w.lean); this.inS.add(this.bore.wall); this.inF.add(this.bore.spray); },
       () => { const body = worksBody().done(), fan = fanBlade().done(), mat = this.S.make({ both: true, paint: 'gloss = 0.35; { float r = length(vM.xy); if (r < 780.0) amb = 0.35; vec2 g = vec2(atan(vM.y, vM.x) * 700.0, vM.z); vec2 fw = max(fwidth(g), vec2(1e-3)); if (fw.x > 500.0) fw.x = 5.0; col *= 1.0 - 0.45 * grid(g / 160.0, 0.03, fw / 160.0) - 0.2 * grid(g / 40.0, 0.03, fw / 40.0); col *= 0.7 + 0.6 * textureLod(uDet, g / 900.0, 1.0).r; }' }), fm = this.S.make({ both: true, paint: 'gloss = 0.7; amb = 0.9;' }); this.geos.push(body, fan);
         for (const e of ENGINES) { const g = new THREE.Group(), k = new Works(this.S, body, mat, e.id === 'fans' ? { g: fan, m: fm } : null, FANS, g); this.seat(e.th, e.side, k.group); this.seat(e.th, e.side, g); this.solid.add(k.group); this.soft.add(g); this.works.push(k); } },
       () => { this.soft.add(keep(falls(this.S))); this.wake = new Wake(this.S, w); this.soft.add(this.wake.mesh); this.rockets = new Rockets(this.S, w); this.inF.add(this.rockets.mesh); this.ropes = new Ropes(this.S, 46); this.soft.add(this.ropes.mesh); },
@@ -53,7 +54,7 @@ export class Ring {
   up(p: V3, out: V3) { out.set(-p.x, 0, -p.z); return out.lengthSq() > 1 ? out.normalize() : out.set(0, 1, 0); }
   along(p: V3, out: V3) { out.set(-p.z, 0, p.x); return out.lengthSq() > 1 ? out.normalize() : out.set(1, 0, 0); }
   level(th: number, y: number) { const w = this.L.u.uWave!.value as THREE.Vector4, t = this.world.time % 3600; return w.x * Math.cos(th - w.y) + w.z * Math.sin(th * 9 - t * 0.9) * (0.4 + 0.6 * Math.sin(th * 23 + t * 0.5)) - (w.w * y) / HALF + this.surge(th); }
-  private surge(th: number) { const s = this.L.u.uSurge!.value as THREE.Vector4; if (s.y < 0.5) return 0; const e = near(th - s.x) / s.z; return s.y * Math.exp(-e * e * (e < 0 ? 9 : 0.9)); }
+  private surge(th: number) { const s = this.L.u.uSurge!.value as THREE.Vector4; if (s.y < 0.5) return 0; const e = near(th - s.x) / s.z; return s.y * Math.exp(-e * e * (e < 0 ? 60 : 0.9)); }
   /** The top of the ground or of the water. */
   floor(th: number, y: number) { return this.h ? Math.max(heightAt(this.h, th, y), this.level(th, y)) : 0; }
   ground(th: number, y: number) { return this.h ? heightAt(this.h, th, y) : 0; }
@@ -79,7 +80,7 @@ export class Ring {
   fromWorks(i: number, p: V3, out: V3) { const g = this.works[i]!.group; return out.copy(p).applyQuaternion(g.quaternion).add(g.position); }
 
   /** Once a frame, before the camera is quite settled. `cam` system space. */
-  update(dt: number, cam: V3) { this.toLocal(cam, this.eye); const e = this.eye, r = Math.hypot(e.x, e.z), up = R - r; if (!this.ready) return; this.things.update(dt, this.world.time, r > R || Math.abs(e.y) > HALF + 9000 ? 1e6 : up, (t, y) => this.level(t, y)); for (const w of this.works) w.plume.visible = w.on.value > 0.01; this.rockets.now.value += dt; }
+  update(dt: number, cam: V3) { this.toLocal(cam, this.eye); const e = this.eye, r = Math.hypot(e.x, e.z), up = R - r; if (!this.ready) return; this.things.update(dt, this.world.time, r > R || Math.abs(e.y) > HALF + 9000 ? 1e6 : up, (t, y) => this.level(t, y)); this.bore.update(); for (const w of this.works) w.plume.visible = w.on.value > 0.01; this.rockets.now.value += dt; }
   private settle() {
     const w = this.world, L = this.L; if (!this.ready) return; this.toLocal(w.camPos, this.eye); L.update(this.eye, w.time); this.air.quat.copy(this.quat); this.inS.matrix.copy(L.frame); this.inF.matrix.copy(L.frame); this.shade.rotation.y = -L.turn; for (const o of [this.sun.ball, this.sun.cage, this.sun.halo, this.sun.loops]) o.position.copy(L.sun); this.sun.cage.rotation.y = -w.time * 0.012; this.sun.loops.rotation.y = this.sun.ball.rotation.y = -w.time * 0.004;
     this.scene.updateMatrixWorld(true); this.fx.updateMatrixWorld(true); this.S.w2f.copy(this.inS.matrixWorld).invert(); m4.multiplyMatrices(w.camera.matrixWorldInverse, this.inS.matrixWorld); this.land.update(m4, w.camera.projectionMatrix);
@@ -93,7 +94,7 @@ export class Ring {
     if (k > 0.5) { const s = w.sun; s.position.copy(s.target.position).addScaledVector(dir, 350); s.updateMatrixWorld(true); }
   }
   dispose() {
-    this.gone = true; this.hands?.terminate(); const w = this.world; w.scene.remove(this.scene); w.fx.remove(this.fx); if (this.hook) w.scene.remove(this.hook); this.land?.dispose(); this.air?.dispose(); this.things?.dispose(); this.sun?.dispose(); this.wake?.dispose(); this.rockets?.dispose(); this.ropes?.dispose(); for (const k of this.works) k.dispose(); for (const g of this.geos) g.dispose(); this.S?.dispose(); this.L?.dispose();
+    this.gone = true; this.hands?.terminate(); const w = this.world; w.scene.remove(this.scene); w.fx.remove(this.fx); if (this.hook) w.scene.remove(this.hook); this.land?.dispose(); this.air?.dispose(); this.things?.dispose(); this.bore?.dispose(); this.sun?.dispose(); this.wake?.dispose(); this.rockets?.dispose(); this.ropes?.dispose(); for (const k of this.works) k.dispose(); for (const g of this.geos) g.dispose(); this.S?.dispose(); this.L?.dispose();
   }
 }
 const lerp = (x: number, y: number, k: number) => x + (y - x) * k; void damp;

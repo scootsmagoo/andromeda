@@ -89,7 +89,7 @@ export class Fans implements Job {
 
 /** All the water there is, on its way to Overlook. */
 export class Flood implements Job {
-  readonly foes = [0, 1, 2, 3].map((i) => foe(`pin-${i}`, 'Gate catch', 'Rusted shut', 46, 60)); private t = -5; private T = 92; private from = 1.66; private down = -1; private told = false; readonly busy = true; readonly at: V3;
+  readonly foes = [0, 1, 2, 3].map((i) => foe(`pin-${i}`, 'Gate catch', 'Rusted shut', 46, 60)); private t = -5; private T = 92; private from = 1.66; private down = -1; private told = false; private roar = 0; readonly busy = true; readonly at: V3;
   constructor(private k: Core, private x: Props) { this.at = x.at(V(0, 400, 0), V()); this.foes.forEach((f, i) => { x.pins[i]!.visible = true; k.ring.toWorld(x.at(x.pins[i]!.position, a), f.pos); }); }
   get left() { return this.foes.filter((f) => f.hull > 0).length; }
   get wait() { return Math.max(0, this.T - Math.max(0, this.t)); }
@@ -98,7 +98,7 @@ export class Flood implements Job {
     const k = this.k, s = k.ring.L.u.uSurge!.value as THREE.Vector4, L = this.x.leafAt; if (!this.told) { this.told = true; k.quake(1); k.tell(FLOOD, true); } if (!k.lively && this.down < 0) return; this.t += dt; if (this.t < 0) return;
     const g = this.x.gateTh + 0.012; if (this.down >= 0) { this.down += dt; if (L.y > 0) { L.v += 260 * dt; L.y = Math.max(0, L.y - L.v * dt); if (!L.y) { k.c.shake(k.p.distanceTo(this.at) < 9000 ? 1 : 0.3); k.snd.s.tone(44, 26, 2.4, 0.9); k.snd.s.air(900, 120, 1.6, 0.6); } } }
     const hit = this.down >= 0 && L.y <= 0, f = clamp(this.t / this.T, 0, 1); let th = lerp(this.from, g, f); if (hit) { this.t = Math.max(this.t, this.T - 5); th = lerp(this.from, g, clamp(this.t / this.T, 0, 1)); } s.set(th, 125 * smoothstep(0, 6, this.t), 0.035, 0);
-    k.ring.toWorld(k.ring.place(th, riverY(th), 60, a), a); const c = k.p.distanceTo(k.ring.place(th, riverY(th), 60, b)); if (c < 12e3) k.c.shake(0.05 * dt * 60 * (1 - c / 12e3) * 0.3);
+    k.ring.toWorld(k.ring.place(th, riverY(th), 60, a), a); const c = k.p.distanceTo(k.ring.place(th, riverY(th), 60, b)); if (c < 12e3) { k.c.shake(0.05 * dt * 60 * (1 - c / 12e3) * 0.3); if ((this.roar -= dt) < 0) { this.roar = 0.8; const v = (1 - c / 12e3) ** 2 * 0.5; k.snd.s.air(260, 120, 1.5, v, { soft: 0.4 }); k.snd.s.tone(38, 31, 1.4, v * 0.7); } }
     if (this.t < this.T) return;
     if (hit) { s.y = 0; (this.k.ring.L.u.uWave!.value as THREE.Vector4).z += 16; k.c.shake(0.8); k.snd.s.air(1400, 200, 3, 0.9, { soft: 0.1 }); k.tell(GATE_DOWN, true); k.c.announce('The Long Gate held', 'The water has gone over the edge', 4); k.done('flood'); return; }
     // Missed it. It was only carpets. There is always more where that came from.
@@ -158,24 +158,31 @@ export class Flame implements Job {
   sights(out: Sight[]) { const r = this.k.ring; if (this.left > 0) out.push({ key: 'wild:ring-e3', pos: r.toWorld(this.mouth, V()), label: 'The Cold One', sub: `Wants a light, ${this.k.km(this.mouth)}`, css: BLUE, edge: true }); else { this.best(b); out.push({ key: 'wild:ring-arch', pos: r.toWorld(b, V()), label: 'An arch of flame', sub: this.k.km(b), css: AMBER, edge: true }); } }
 }
 
+/** A hoop over the sea: how high the middle of it is, and how big. */
+const SEA_H = 300, SEA_R = 230;
 /** Right round the river, under every bridge, back to the first. */
 export class Lap {
   run: { first: number; next: number; way: 1 | -1; t: number; n: number; late: number; quiet: number } | null = null; last: { t: number; best: boolean } | null = null; constructor(private k: Core) {}
-  /** The bridge by Overlook. */ get home() { const s = this.k.ring.things.spans; let w = 0; s.forEach((o, i) => { if (Math.abs(near(o.th)) < Math.abs(near(s[w]!.th))) w = i; }); return w; }
+  /** The bridge by Overlook. */ get home() { const s = this.marks; let w = 0; s.forEach((o, i) => { if (o.sea) return; if (Math.abs(near(o.th)) < Math.abs(near(s[w]!.th))) w = i; }); return w; }
   get time() { return this.run ? this.run.t + this.run.late : 0; }
-  at(i: number, out: V3) { const s = this.k.ring.things.spans[i]!; return this.k.ring.place(s.th, s.y, 105, out); }
+  /** The bridges, and where there is sea and no bridge, hoops hung over the water so that nobody has a minute of nothing. */
+  private course: { th: number; y: number; sea: boolean }[] | null = null;
+  get marks() { if (this.course) return this.course; const S = this.k.ring.things.spans, out: { th: number; y: number; sea: boolean }[] = []; S.forEach((s, i) => { out.push({ th: s.th, y: s.y, sea: false }); const d = S[(i + 1) % S.length]!.th - s.th, gap = d < 0 ? d + TAU : d, n = Math.ceil(gap / 0.46) - 1; for (let k = 1; k <= n; k++) { const th = near(s.th + (gap * k) / (n + 1)); out.push({ th, y: riverY(th), sea: true }); } }); return (this.course = out); }
+  at(i: number, out: V3) { const s = this.marks[i]!; return this.k.ring.place(s.th, s.y, s.sea ? SEA_H : 105, out); }
+  /** Draws whichever hoop is next, if it is one. */
+  hoop(rope: (p: V3, q: V3, sag: number, wide: number) => void) { const q = this.run; if (!q || !this.marks[q.next]!.sea) return; const s = this.marks[q.next]!, r = this.k.ring; for (const [R1, w] of [[SEA_R, 9], [SEA_R + 26, 4]] as const) for (let i = 0; i < 18; i++) { const at = (j: number, o: V3) => r.place(s.th, s.y + Math.cos((j / 18) * TAU) * R1, SEA_H + Math.sin((j / 18) * TAU) * R1, o); rope(at(i, a), at(i + 1, b), 0, w); } }
   update(dt: number) {
-    const k = this.k, S = k.ring.things.spans, t0 = Math.atan2(k.was.z, k.was.x), t1 = Math.atan2(k.p.z, k.p.x), q = this.run, go = near(t1 - t0); if (q) { q.t += dt; q.quiet += dt; if (q.quiet > 75) { this.run = null; k.c.say('Lap stopped', 'Too long since the last bridge'); return; } } if (k.p.distanceTo(k.was) > 1500) return;
+    const k = this.k, S = this.marks, t0 = Math.atan2(k.was.z, k.was.x), t1 = Math.atan2(k.p.z, k.p.x), q = this.run, go = near(t1 - t0); if (q) { q.t += dt; q.quiet += dt; if (q.quiet > 75) { this.run = null; k.c.say('Lap stopped', 'Too long since the last bridge'); return; } } if (k.p.distanceTo(k.was) > 1500) return;
     for (let i = 0; i < S.length; i++) {
-      const s = S[i]!, u = near(s.th - t0) / (go || 1e-9); if (Math.abs(near(s.th - t0)) > 0.1 || u < 0 || u >= 1) continue; const y = lerp(k.was.y, k.p.y, u), h = R - lerp(Math.hypot(k.was.x, k.was.z), Math.hypot(k.p.x, k.p.z), u), under = Math.abs(y - s.y) < 545 && h < ARCH + 46, way = go > 0 ? 1 : -1;
-      if (!q) { if (i === this.home && under) { this.run = { first: i, next: (i + way + S.length) % S.length, way, t: 0, n: 1, late: 0, quiet: 0 }; k.snd.hoop(0); k.c.announce('Go', `Under all ${S.length} bridges and back to this one`, 2.5); } continue; }
-      if (i !== q.next || way !== q.way) continue; q.quiet = 0; if (!under) { q.late += 5; k.c.say('Missed that bridge', 'Five seconds added', true); k.snd.s.tone(190, 120, 0.4, 0.3, { type: 'square' }); } else { k.snd.hoop(q.n); k.c.shake(0.15); } q.n++;
+      const s = S[i]!, u = near(s.th - t0) / (go || 1e-9); if (Math.abs(near(s.th - t0)) > 0.1 || u < 0 || u >= 1) continue; const y = lerp(k.was.y, k.p.y, u), h = R - lerp(Math.hypot(k.was.x, k.was.z), Math.hypot(k.p.x, k.p.z), u), under = s.sea ? Math.hypot(y - s.y, h - SEA_H) < SEA_R + 40 : Math.abs(y - s.y) < 545 && h < ARCH + 46, way = go > 0 ? 1 : -1;
+      if (!q) { if (i === this.home && under) { this.run = { first: i, next: (i + way + S.length) % S.length, way, t: 0, n: 1, late: 0, quiet: 0 }; k.snd.hoop(0); k.c.announce('Go', `Under every bridge, through every hoop, and back to this one`, 2.5); } continue; }
+      if (i !== q.next || way !== q.way) continue; q.quiet = 0; if (!under) { q.late += 5; k.c.say(s.sea ? 'Missed that hoop' : 'Missed that bridge', 'Five seconds added', true); k.snd.s.tone(190, 120, 0.4, 0.3, { type: 'square' }); } else { k.snd.hoop(q.n); k.c.shake(0.15); } q.n++;
       if (i === q.first) { const t = this.time, old = k.c.best('lap'), best = old === null || t < old; this.run = null; this.last = { t, best }; if (best) k.c.setBest('lap', t); k.snd.s.won(); k.snd.bells(0.6); k.c.announce(`${t.toFixed(1)} seconds`, best ? old === null ? 'Right round the river. That is the time to beat' : `Your best, by ${(old - t).toFixed(1)}` : `Your best is ${old!.toFixed(1)}`, 5); k.c.pay(old === null ? 2500 : best ? 1200 : 400, 'Right round the river'); return; }
       q.next = (q.next + q.way + S.length) % S.length;
     }
   }
   act() { return this.run ? { label: 'Stop the lap', do: () => { this.run = null; this.k.c.say('Lap stopped'); } } : null; }
-  goal(): Goal | null { const q = this.run, n = this.k.ring.things.spans.length, b = this.k.c.best('lap'); return q ? { title: `Lap ${this.time.toFixed(1)}`, step: `Bridge ${q.n} of ${n}${b === null ? '' : `. Best ${b.toFixed(1)}`}` } : { title: 'The Hoop', step: `Fly under every bridge, right round the river. Start at the one by Overlook${b === null ? '' : `. Your best is ${b.toFixed(1)} seconds`}` }; }
-  sights(out: Sight[]) { const i = this.run ? this.run.next : this.home, p = this.at(i, a); out.push({ key: 'wild:ring-span', pos: this.k.ring.toWorld(p, V()), label: this.run ? (i === this.run.first ? 'Finish' : 'Next bridge') : 'First bridge', sub: this.run ? undefined : this.k.km(p), css: AMBER, edge: true }); }
+  goal(): Goal | null { const q = this.run, n = this.marks.length, b = this.k.c.best('lap'); return q ? { title: `Lap ${this.time.toFixed(1)}`, step: `${this.marks[q.next]!.sea ? 'Hoop' : 'Bridge'} ${q.n} of ${n}${b === null ? '' : `. Best ${b.toFixed(1)}`}` } : { title: 'The Hoop', step: `Fly under every bridge, right round the river. Start at the one by Overlook${b === null ? '' : `. Your best is ${b.toFixed(1)} seconds`}` }; }
+  sights(out: Sight[]) { const i = this.run ? this.run.next : this.home, p = this.at(i, a); out.push({ key: 'wild:ring-span', pos: this.k.ring.toWorld(p, V()), label: this.run ? (i === this.run.first ? 'Finish' : this.marks[i]!.sea ? 'Next hoop' : 'Next bridge') : 'First bridge', sub: this.run ? undefined : this.k.km(p), css: AMBER, edge: true }); }
 }
 export { AMBER, BLUE, RIM, TAU, ENGINES, type Shot };

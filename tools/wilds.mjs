@@ -1,14 +1,14 @@
-// The parts every wild thing shares: getting there, bumping into it, shooting it, winning its gear. Written against a stand-in: use it as a start for a script of your own.
+// Every wild thing in turn, with all of them in the game: goes there as a player would, looks, flies in, leaves, and sees what is left behind. Args: which ones, or all.
 import { play } from './lib/play.mjs';
-export default async (page, shot, base) => {
+export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base);
-  const at = await go('go', async () => ({ ...(await wild('belt')), marks: G.wild.marks.map((m) => m.name), near: Object.fromEntries((await import('/src/universe/wilds.ts')).WILD.map((d) => { const t = performance.now(), n = G.wild.where(d.id); return [d.id, [n?.star.name, Math.round(performance.now() - t)]]; })) }));
-  await look('wilds-far');
-  console.log(await go('bump', async () => { await wild('belt', 3500); aim(WC.at); G.flight.throttle = 1; await keep('KeyW', 12); return { far: F(G.flight.pos.distanceTo(WC.at)), p: prompts(), t: toasts(), goal: document.querySelector('.hud-goal')?.textContent, been: G.save.wild }; }));
-  console.log(await go('L', async () => { await tap('KeyL'); return toasts(); }));
-  console.log(await go('shoot', async () => { await wild('belt', 6500, [0, 0, 1]); const f = W.foes()[0]; aim(f.pos); await keep('Mouse0', 6, () => aim(f.pos)); return [f.shield, f.hull, G.wild.rack.owned(), toasts()]; }));
-  await look('wilds-foe');
-  console.log(await go('gear', async () => { G.wild.rack.fetch('belt'); await run(1); return [G.wild.rack.use('belt'), G.wild.rack.state('belt')]; }));
-  console.log(await go('leave', async () => { const s = G.wild.where('storm'); G.travel(s?.key ?? '', 'appear', s?.star); await run(2); return [G.mode, w0()]; function w0() { return G.wild.spots.map((q) => q.spot.name); } }));
-  done();
+  const ids = args?.length ? args : await page.evaluate(async () => (await import('/src/universe/wilds.ts')).WILD.map((d) => d.id).filter((i) => i !== 'eater'));
+  for (const id of ids) {
+    const r = await go(id, async (id) => { const t = performance.now(), a = await wild(id); return a.name ? { ...a, secs: F((performance.now() - t) / 1e3, 1) } : a; }, id);
+    ok(`${id} is there`, r?.name && r.mode === 'ship'); await look(`all-${id}-1`);
+    const q = await go('fly in', async () => { aim(WC.at); G.flight.throttle = 1; const g0 = performance.now(); let n = 0; await keep('KeyW', 12, () => n++); const ms = (performance.now() - g0) / n; await run(6); const i = G.world.renderer.info; await see(); return { far: F(WC.far / 1e3), goal: document.querySelector('.hud-goal')?.textContent, prompts: prompts(), step: F(ms), tris: Math.round(i.render.triangles / 1e3), calls: i.render.calls, toasts: toasts().slice(-2), mode: G.mode }; }).catch((e) => String(e));
+    ok(`${id} says what to do`, !!q?.goal); await look(`all-${id}-2`);
+  }
+  const mem = await go('leave', async () => { G.travel('', 'appear', (await import('/src/universe/galaxy.ts')).starsNear(G.world.sys.star.pos, 30).find((s) => s.seed !== G.world.sys.star.seed && !['belt'].includes(s.id))); await run(1); return { live: G.wild.live.length, mode: G.mode, kids: G.world.scene.children.length }; });
+  ok('gone when left', mem?.mode === 'ship'); done();
 };

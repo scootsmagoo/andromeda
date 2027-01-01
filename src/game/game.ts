@@ -1214,7 +1214,7 @@ export class Game {
       } else f.auto = true;
     } else if (m.spot || (b.giant && !m.city)) {
       const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, apart = !!m.spot && m.pos.distanceTo(b.pos) > 1, out = V().copy(m.pos).sub(apart ? b.pos : V()).normalize().multiplyScalar(apart ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
-      f.place(V().copy(m.pos).addScaledVector(out, reach), m.pos);
+      f.place(V().copy(m.pos).addScaledVector(apart && isWild(m.key) ? this.vista(m.pos, reach) : out, reach), m.pos);
       f.vel.set(0, 0, 0);
       f.throttle = 0;
       if (now) this.greet(m);
@@ -1229,6 +1229,16 @@ export class Game {
     this.chase.quat.copy(f.quat);
     this.chase.orbit = 0;
     this.world.spinPlanets(this.time);
+  }
+  /** Which side of something in space to come to it from: with the sun on it, and no world behind it or in the way. */
+  private vista(at: THREE.Vector3, reach: number) {
+    const d = V(), from = V(), to = V(), best = V().set(0, 0.3, 1).normalize(), sun = at.clone().negate().normalize(); let top = -Infinity;
+    for (let i = 0; i < 90; i++) {
+      const y = -0.15 + 0.6 * ((i * 0.618) % 1), a = i * 2.39996, r = Math.sqrt(1 - y * y); d.set(Math.cos(a) * r, y, Math.sin(a) * r); from.copy(at).addScaledVector(d, reach); let k = -Math.abs(d.dot(sun) - 0.45) * 0.8;
+      for (const p of this.world.planets) { const l = to.copy(p.pos).sub(from).length(), wide = Math.asin(Math.min(1, p.def.radius / Math.max(l, 1))); if (l < p.def.radius * 1.15) k -= 9; if (wide > 0.03) k -= Math.max(0, 1 - Math.max(0, Math.acos(clamp(-to.dot(d) / l, -1, 1)) - wide) / 0.75) * 2; }
+      if (k > top) { top = k; best.copy(d); }
+    }
+    return best;
   }
   private greeting: Mark | null = null;
   /** Seconds the screen may still be kept dark for a place to finish being built. */
@@ -1478,7 +1488,7 @@ export class Game {
     this.doom.settle();
     this.saga.settle();
     this.homes.settle();
-    this.strange.settle(this.world.sys.star); this.wild.settle(this.world.sys.star);
+    this.strange.settle(this.world.sys.star); if (this.wild.live.length) this.hud.quiet(); this.wild.settle(this.world.sys.star);
     this.atlas.settle(); this.book.settle(this.world.sys.star);
     this.locals.extra = this.sights();
     this.scanned = [];
@@ -3052,7 +3062,7 @@ export class Game {
     if (home && this.cabin.inside) home.movers = [this.walker!.pos, ...this.cabin.feet()];
     this.saga.update(this.mode === 'title' || this.mode === 'warp' ? 0 : dt, {
       pos: f.pos, cam: this.camPos, time: this.time, feet: v?.inside ? this.walker?.pos ?? null : null,
-      free: this.mode === 'ship' && f.mode === 'fly' && !this.wild.held() && !this.wild.calm && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop && !this.wild.shut && !this.wild.engaged && !this.wild.bare,
+      free: this.mode === 'ship' && f.mode === 'fly' && !this.wild.in && !this.wild.held() && !this.wild.calm && this.combat.threat > 40e3 && !this.combat.busy && !this.trouble.near && !this.deals.stop && !this.wild.shut && !this.wild.engaged && !this.wild.bare,
     });
   }
 
@@ -3258,9 +3268,11 @@ export class Game {
       for (const q of helm || f.berth ? [] : this.locals.traffic?.contacts ?? []) if (this.boarding.willing(q) && q !== this.combat.foe) marks.push({ key: q.id, pos: q.pos, label: q.name, sub: `${q.adrift ? 'Adrift' : 'Waiting for you'}, ${fmtDist(Math.max(0, q.pos.distanceTo(f.pos) - q.radius))}`, kind: 'job', edge: q.pos.distanceTo(f.pos) < 30e3 });
       this.showGlance(marks, helm);
       const space = helm || alt > 25_000 || !f.attached, closest = this.nearestCity(), seen = new Set(this.famous(space ? 5 : 3));
-      const shut = !helm && this.mode === 'ship' && this.wild.shut;
+      const shut = !helm && this.mode === 'ship' && this.wild.shut, amid = !helm && this.mode === 'ship' && !!this.wild.in;
       for (const m of shut || (f.berth && f.mode === 'landed' && !helm) ? [] : this.locals.marks) {
         if (isSpot(m) && m !== f.target && !seen.has(m)) continue;
+        // In the thick of something wild there is enough to look at.
+        if (amid && m !== f.target && (m.station || m.city || m.spot || isSpot(m))) continue;
         if (helm && m.key === 'flag') continue;
         const wild = isWild(m.key) ? this.wild.spots.find((s) => s.mark === m)?.spot : undefined;
         // In the middle of one, its middle is no news. And a giant has its own name up: what is under the clouds shows from close by.
@@ -3488,7 +3500,7 @@ const F = up ? A.fight : null;
     const had = (k: string) => this.save.hints.includes(k);
     const f = this.flight;
     if (this.mode === 'helm') return this.command.throttle ? (this.done('helm'), '') : had('helm') || this.combat.foe ? '' : 'W and S set the speed, the mouse steers';
-    if (this.mode === 'ship') { const tip = this.warTip(); if (tip !== null) return tip; }
+    if (this.mode === 'ship') { const tip = this.warTip(); if (tip !== null) return tip; if (this.wild.in) return ''; }
     if (this.cabin.inside || this.saga.vault?.inside || this.strange.inside) return '';
     if (this.walker) {
       if (this.armed.drawn && this.walker.on.station !== this.boarding.deck) return '';

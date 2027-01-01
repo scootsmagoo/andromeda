@@ -12,6 +12,8 @@ export interface Look {
   /** 0 to 1, how much of the coat's markings it wears. 1 without a colour of its own, 0 with one. */ skin?: number;
   /** 0 dull to 1 wet; lives by its own light; lets light through; how rough: 0 skin, 1 stone or bark. */ gloss?: number; glow?: number; thin?: number; grain?: number;
 }
+/** A look that changes from point to point, in the geometry's own axes. */
+export type Spotted = Look & { lookAt?: (p: THREE.Vector3) => Look };
 /** One bone, or two and where between them: 0 is all the first. For `limb` and `tube`, along their length. */
 export type On = number | readonly [number, number];
 interface Prim { d(x: number, y: number, z: number): number; t?(x: number, y: number, z: number): number; a: number; b: number; k: number; c: P3; r: number; l: Look }
@@ -95,15 +97,15 @@ export class Clay {
     return this.sheet(2, 5, (u, v, out) => { const s = u * 2 - 1, w = Math.pow(Math.sin(Math.PI * Math.pow(lerp(0.03, 0.985, v), pw)), 0.8) * wide * 0.5; out.copy(O).addScaledVector(D, v * len).addScaledVector(S, s * w).addScaledVector(F, (cup * s * s - cup * 0.5) * w + bend * len * v * v); }, two ? (_u, v) => [on[0], on[1], v] : on, l.lookAt ? (u, v) => ({ ...l, ...l.lookAt!(v, u * 2 - 1) }) : l);
   }
   /** Any three.js geometry, put where `m` says. */
-  solid(on: number, g: THREE.BufferGeometry, m: THREE.Matrix4, l: Look & { lookAt?: (p: THREE.Vector3) => Look } = {}) {
+  solid(on: number, g: THREE.BufferGeometry, m: THREE.Matrix4, l: Spotted = {}) {
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), from = this.pos.length / 3, one = this.full(l); nm.getNormalMatrix(m);
     for (let i = 0; i < p.count; i++) { v0.fromBufferAttribute(p, i); const look = l.lookAt ? this.full({ ...l, ...l.lookAt(v0) }) : one; v0.applyMatrix4(m); v1.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); this.at(v0, v1, on, on, 0, look); }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(from + g.index.getX(i)); else for (let i = 0; i < p.count; i++) this.idx.push(from + i);
     g.dispose(); return this;
   }
-  box(on: number, c: P3, s: P3, l: Look = {}, turn: P3 = [0, 0, 0]) { return this.solid(on, new THREE.BoxGeometry(...s), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn)).setPosition(...c), l); }
-  ball(on: number, c: P3, r: number | P3, l: Look = {}, fine = 10) { const f = this.far ? 5 : fine; return this.solid(on, new THREE.SphereGeometry(1, f, Math.ceil(f * 0.7)), new THREE.Matrix4().makeScale(...(typeof r === 'number' ? ([r, r, r] as const) : r)).setPosition(...c), l); }
-  cone(on: number, a: P3, b: P3, ra: number, rb: number, l: Look = {}, sides = 8) { const A = V(...a), B = V(...b), d = B.clone().sub(A), q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()); return this.solid(on, new THREE.CylinderGeometry(rb, ra, d.length(), this.far ? Math.max(4, sides >> 1) : sides, 1), new THREE.Matrix4().compose(A.lerp(B, 0.5), q, V(1, 1, 1)), l); }
+  box(on: number, c: P3, s: P3, l: Spotted = {}, turn: P3 = [0, 0, 0]) { return this.solid(on, new THREE.BoxGeometry(...s), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn)).setPosition(...c), l); }
+  ball(on: number, c: P3, r: number | P3, l: Spotted = {}, fine = 10) { const f = this.far ? 5 : fine; return this.solid(on, new THREE.SphereGeometry(1, f, Math.ceil(f * 0.7)), new THREE.Matrix4().makeScale(...(typeof r === 'number' ? ([r, r, r] as const) : r)).setPosition(...c), l); }
+  cone(on: number, a: P3, b: P3, ra: number, rb: number, l: Spotted = {}, sides = 8) { const A = V(...a), B = V(...b), d = B.clone().sub(A), q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()); return this.solid(on, new THREE.CylinderGeometry(rb, ra, d.length(), this.far ? Math.max(4, sides >> 1) : sides, 1), new THREE.Matrix4().compose(A.lerp(B, 0.5), q, V(1, 1, 1)), l); }
   /** An eye that looks along `dir`, blinks by itself, and has an iris of colour `c`. */
   eye(on: number, c: P3, r: number, dir: P3, iris: Rgb) {
     const D = V(...dir).normalize(), S = V().crossVectors(Math.abs(D.y) > 0.95 ? FWD : UP, D).normalize(), T = V().crossVectors(D, S), g = new THREE.SphereGeometry(r, this.far ? 6 : 14, this.far ? 4 : 10), p = g.getAttribute('position'), n = g.getAttribute('normal'), from = this.pos.length / 3, l = this.full({ c: iris, gloss: 1 }), O = V(...c);

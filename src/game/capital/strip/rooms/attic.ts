@@ -14,7 +14,7 @@ import { Floor, cr } from '../tables';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), BRASS: Rgb = [0.66, 0.42, 0.14], WOOD: Rgb = [0.2, 0.09, 0.04], WARM: Rgb = [1, 0.7, 0.42], VIO: Rgb = [0.55, 0.3, 1];
 const room: RoomMake = function* (d, h, c) {
   const k = d.k, T = h.T, b = bookOf(c), H = 5.2, paper: Rgb = [0.14, 0.2, 0.16];
-  d.area({ x: 0, z: 0, hx: 9, hz: 7.5, h: H, coat: { wall: paper, wk: K.leaf, dado: paper, dh: 3.9, dk: K.leaf, trim: [0.7, 0.62, 0.46], floor: [0.74, 0.7, 0.6], fk: K.wall, roof: [0.3, 0.15, 0.07], rk: K.deck }, amb: [0.42, 0.36, 0.34] }); d.area({ x: -6, z: 9.2, hx: 1.5, hz: 1.9, h: 3, coat: { wall: [0.1, 0.05, 0.04], floor: [0.05, 0.04, 0.04], roof: [0.04, 0.03, 0.03], dado: [0.1, 0.05, 0.04], dh: 1 }, amb: [0.24, 0.18, 0.16] });
+  d.area({ x: 0, z: 0, hx: 9, hz: 7.5, h: H, coat: { wall: paper, wk: K.leaf, dado: paper, dh: 3.9, dk: K.leaf, trim: [0.7, 0.62, 0.46], floor: [0.74, 0.7, 0.6], fk: K.wall, roof: [0.3, 0.15, 0.07], rk: K.deck }, amb: [0.42, 0.36, 0.34] }); d.area({ x: -6, z: 8.8, hx: 1.5, hz: 2.3, h: 3, coat: { wall: [0.1, 0.05, 0.04], floor: [0.05, 0.04, 0.04], roof: [0.04, 0.03, 0.03], dado: [0.1, 0.05, 0.04], dh: 1 }, amb: [0.24, 0.18, 0.16] });
   d.door = { pos: V(-6, 0, 10), face: V(0, 0, -1) }; d.glow.setRGB(0.5, 0.44, 0.42); d.u.uMist!.value.set(0.12, 0.09, 0.1, 0.004); yield;
   const F = new Floor(h, c, d, '#b89aff');
   // A ring of soot, since that is how one comes in. Then the ceiling, which is the floor: a rose in the middle with a light standing up out of it.

@@ -90,7 +90,7 @@ export class Rover implements Layer, Mount {
     if (this.ramp && this.mode !== 'ramp') this.fold(dt);
     this.puffs.update(dt);
     this.races.update(dt, c, this.driven ? S.pos : feet ?? c.near, this.driven, this.save);
-    if (c.free && c.input.pressed('KeyL') && !c.room) this.call();
+    if (c.free && c.input.pressed('KeyL') && !c.room && !Rover.instead?.()) this.call();
     if (this.mode === 'in') { if (this.look) this.look.root.visible = false; }
     else { this.show(dt); if (this.mode === 'out') { RIG.at = S.pos; RIG.sim = S; RIG.time = c.time; } }
   }
@@ -167,6 +167,7 @@ export class Rover implements Layer, Mount {
 
   // ---- Getting it out, fetching it, and putting it back
 
+  /** Somebody else who answers to L: the player's garage, when they would rather have something out of that (layers/garage). True if it did. */ static instead: (() => boolean) | null = null;
   /** L. From the ship if that is near, and otherwise through the air. */
   call() {
     const c = this.c, w = c.walker, feet = c.feet; if (!w || !feet || w.on.body !== this.body || this.mode === 'carried' || this.mode === 'ramp') return;

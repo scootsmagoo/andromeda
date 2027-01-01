@@ -80,7 +80,7 @@ export class Port extends SteadPlace {
   spray(x: number, y: number, z: number, n: number, vy = 2) { this.puffs?.burst(Puff.Water, n, x, y, z, 0, vy, 0, 1.2); }
   sparkle(x: number, y: number, z: number) { this.puffs?.burst(Puff.Spark, 8, x, y, z, 0, 2, 0, 1.4); }
   /** Who is about, for whoever wants one of them. */ who(key: string): Villager | null { return this.crew?.by.get(key) ?? null; }
-  spotlight = -1;
+  spotlight = -1; get glowDim() { return (this.u.uDim!.value as THREE.Color).r * 0.5; } ownMost(n: number) { this.most = n; }
   /** What is kept of this port besides plain words: which local day each job was last paid at the full rate, by stead. */ get book() { return this.c.bag<Record<string, Record<string, number>>>('harbour', () => ({})); }
   /** True the first time in a local day, and remembered. */ fresh(w: string): boolean { const all = this.book, k = `${this.c.star}/${this.body.def.id}/${this.stead.id}`; let m = all[k]; if (typeof m !== 'object' || !m) { const l = Object.keys(all); if (l.length > 60) delete all[l[0]!]; m = all[k] = {}; } if (m[w] === this.day) return false; m[w] = this.day; this.c.keep(); return true; }
 

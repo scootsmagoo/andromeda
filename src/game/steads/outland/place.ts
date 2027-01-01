@@ -176,7 +176,8 @@ export class Outland extends SteadPlace {
   // ---- E and names
   acts(_f: THREE.Vector3): Act[] {
     if (this.far > 150 || !this.ready) return []; const out: Act[] = [], me = this.me, c = this.c, near = (h: { x: number; z: number }, r = 4) => Math.abs(h.x - me.x) < r && Math.abs(h.z - me.z) < r; if (c.talk.isOpen) return out;
-    const v = this.nears; if (v) out.push(this.act(`who${this.folk.all.indexOf(v)}`, v.soul.pos.x, v.soul.pos.y, v.soul.pos.z, 2.6, `Talk to ${v.name}`, () => { this.talking = v.soul.pos; converse(this, v); }));
+    // Work in hand comes before whoever happens to be standing on it.
+    const v = this.nears; if (v && !this.now?.left.some((h) => Math.hypot(h.x - me.x, h.z - me.z) < 1.2)) out.push(this.act(`who${this.folk.all.indexOf(v)}`, v.soul.pos.x, v.soul.pos.y, v.soul.pos.z, 2.6, `Talk to ${v.name}`, () => { this.talking = v.soul.pos; converse(this, v); }));
     const n = this.now; if (n) n.left.forEach((h, i) => { if (near(h, 5)) out.push(this.hot(`job${i}`, h, () => this.did(h, i))); });
     if (this.peril.state === 'warn') this.aids.forEach((h, i) => { if (!this.aided.has(i) && near(h)) out.push(this.hot(`aid${i}`, h, () => { this.aided.add(i); c.audio.rap('metal', 1, 0.8); c.say(`${this.aided.size} of ${this.aids.length}`, this.aided.size === this.aids.length ? 'That is all of them. Now get under a roof' : h.label); })); });
     else if (!n) this.chores.forEach((h, i) => { const key = `${this.day}/${i}`; if (!this.chored.has(key) && near(h)) out.push(this.hot(`chore${i}`, { ...h, hold: h.hold ?? 1.6 }, () => { this.chored.add(key); const C = this.form.chore; if (C.sound === 'water') c.audio.splash(0.4); else c.audio.rap(C.sound, 1, 0.7); c.say(C.say, C.sub); this.regard.add(1); })); });

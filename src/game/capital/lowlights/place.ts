@@ -25,8 +25,7 @@ export class LowPlace extends PlotPlace {
   constructor(s: PlotStead, b: PlanetBody, c: Ctx, readonly spec: Spec) {
     super(s, b, c); this.pit = new Pit(c); this.lastFree = !this.his; const k = new Kit(), r = new Rng(hash32(s.seed, 0x10)), lean = c.world.lean < 1; this.papers = new Papers(() => this.mesh(newspaper(), undefined, this.many()), 8);
     for (const d of spec.doors) { doorway(k, d.x, this.ground(d.x, d.z), d.z, d.a, d.c, d.drape, d.w); const ox = d.x + Math.sin(d.a) * 1.9, oz = d.z + Math.cos(d.a) * 1.9; this.lamps.push({ x: ox, y: 2.9, z: oz, c: d.c, p: 5, r: 9, far: true }); }
-    for (const l of spec.lamps ?? []) this.lamps.push({ ...l, far: true }); spec.build?.(k, this, r); this.finish(k); this.later(() => { this.neon = new NeonWall(spec.neon, this.ground, lean); this.group.add(this.neon.group); });
-    for (const [x, z] of spec.vents) this.fires.push({ x, y: this.ground(x, z), z, size: 0, smoke: 1.1, steam: true });
+    for (const l of spec.lamps ?? []) this.lamps.push({ ...l, far: true }); spec.build?.(k, this, r); this.finish(k); this.later(() => { this.neon = new NeonWall(spec.neon, this.ground, lean, { road: 82, vents: spec.vents }); this.group.add(this.neon.group); });
     spec.who.forEach((w, i) => { const q = dressed(new Rng(hash32(s.seed, 0x77, i))); const soul = this.add({ ...q, pos: V(w.x, this.ground(w.x, w.z), w.z), face: V(Math.sin(w.a), 0, Math.cos(w.a)), act: w.act ?? null, pose: w.pose ?? 'stand', curious: !w.act, ...(w.cloth ? { cloth: w.cloth } : {}), ...(w.trim ? { trim: w.trim } : {}), ...(w.cast !== undefined ? { cast: w.cast } : {}), hat: w.hat ?? 0, pace: 1.1 }); this.crew.push({ w, s: soul, n: 0, shy: false }); });
   }
   get free() { return !this.his; }

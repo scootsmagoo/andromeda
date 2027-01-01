@@ -2148,7 +2148,12 @@ export class Game {
       w.enter(berth.station.toWorld(d.pos, V()), V().set(berth.station.side, 0, -0.2).applyQuaternion(berth.station.quat));
       this.gate = w.pos.clone();
       this.hud.toast('A shuttle brought you across', 'Your ship is too big for the hall. Go back to the shuttle to leave.');
-    } else w.enter(at, look);
+    } else {
+      // Out of the door and looking at whatever they came for, if there is a place close by.
+      const roll = this.near?.body === b && b.terrain ? rollOf(b) : null, here = roll?.all ? this.near!.body.toLocal(at, V()) : null, s = here && roll!.near(here)[0];
+      if (s) { const to = s.dir.clone().multiplyScalar(b.def.radius + s.h), d = to.distanceTo(here); if (d < s.radius + 350 && d > s.radius * 0.5) look.copy(to).applyQuaternion(b.quat).add(b.pos).sub(at).normalize(); }
+      w.enter(at, look);
+    }
     this.locals.meet(on);
     // Through the door in the dark: a street full of people is a lot to meet in one frame, and this way nobody sees them arrive.
     if (on.body && this.locals.city) { this.fade = 0; this.patience = 1.5; this.settled = 0; }

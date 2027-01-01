@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng, hash32 } from '../../core/rng';
 import type { PlanetBody } from '../../render/planet';
 import { Seat } from '../../render/seat';
-import { Economy, GRIP, GUILD, LOOSE, edgeOf, feastIn, freshLedger, isHome, maxRoutes, mendLedger, rankIn, seasonAt, type Home, type Ledger, type Now, type Turn, type Ware } from '../../universe/economy';
+import { Economy, GRIP, GUILD, LOOSE, edgeOf, feastIn, freshLedger, isHome, maxRoutes, mendLedger, rankIn, seasonAt, settled, type Home, type Ledger, type Now, type Turn, type Ware } from '../../universe/economy';
 import { pairs, survey, type Ground, type Track } from '../../universe/economy-routes';
 import { properName } from '../../universe/names';
 import { HOMES, type Stead } from '../../universe/steads';
@@ -65,7 +65,7 @@ const sound = new WeakSet<object>();
 function bagOf(c: Ctx): TradeBag {
   const t = c.bag<TradeBag>('trade', () => ({ worlds: {}, load: {} })); if (sound.has(t)) return t;
   const w = t.worlds as unknown, l = t.load as unknown, good = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-  t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).map(([k, v]) => [k, mendLedger(v)] as const).filter(([, v]) => JSON.stringify(v) !== NOTHING).slice(-60)); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
+  t.worlds = Object.fromEntries(Object.entries(good(w) ? w : {}).map(([k, v]) => [k, settled(mendLedger(v), c.deals.p.clock)] as const).filter(([, v]) => JSON.stringify(v) !== NOTHING).slice(-60)); t.load = Object.fromEntries(Object.entries(good(l) ? l : {}).map(([k, v]) => [k, mendLoad(v)])); sound.add(t); return t;
 }
 export function ledgerOf(c: Ctx, b: PlanetBody): Ledger { const t = bagOf(c), k = worldKey(c, b); return (t.worlds[k] ??= freshLedger()); }
 /** Sleeps so many seconds of the road away. Time goes by for prices and for everybody’s timetable, but shares and hired hands are not paid for it, or a nap would be the best trade there is. */

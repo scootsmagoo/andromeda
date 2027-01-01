@@ -376,14 +376,17 @@ export const spotKey = (body: number, id: string) => `f${body}:${id}`;
 /** Whether a mark is one of these. */
 export const isSpot = (m: { key: string }) => /^f\d+:/.test(m.key);
 /** Level ground a little way off, for a ship to come down on. */
-export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'>, b: PlanetBody): CitySite {
+export function landing(s: Pick<Site, 'dir' | 'radius' | 'seed' | 'name'> & { kind?: string; turn?: number }, b: PlanetBody): CitySite {
   const [e, f] = tangents(s.dir), R = b.def.radius, p = V(), q = V(), H = (v: V3) => b.heightAt(v);
-  let dir = s.dir.clone(), cost = Infinity;
-  for (let i = 0; i < 32; i++) {
-    const a = i * 2.4, r = s.radius + 45 + i * 3;
+  let dir = s.dir.clone(), cost = Infinity, top = s.kind === 'harbour' ? 0 : Infinity;
+  for (let i = 0; i < 32 || (s.kind === 'harbour' && i < 90 && cost === Infinity); i++) {
+    // A harbour is come to from behind, where its gate is: anywhere else is a sea wall, or the sea.
+    const port = s.kind === 'harbour', a = port ? Math.atan2(Math.cos(s.turn ?? 0), -Math.sin(s.turn ?? 0)) + (i % 2 ? -1 : 1) * i * 0.034 : i * 2.4, r = port ? s.radius * 0.8 + 20 + (i % 8) * 10 : s.radius + 45 + i * 3;
     p.copy(s.dir).multiplyScalar(R).addScaledVector(e, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).normalize();
     const h = H(p);
-    if (b.def.ocean && h < 3) continue;
+    // Nowhere dry enough all round it: the highest there is, then.
+    if (cost === Infinity && h > top) { top = h; dir = p.clone(); }
+    if (b.def.ocean && h < (port ? 1.4 : 3)) continue;
     const k = [[9, 0], [-9, 0], [0, 9], [0, -9]].reduce((n, [x, y]) => n + Math.abs(H(q.copy(p).multiplyScalar(R).addScaledVector(e, x!).addScaledVector(f, y!).normalize()) - h), 0) + i * 0.05;
     if (k < cost) { cost = k; dir = p.clone(); }
   }

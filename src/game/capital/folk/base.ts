@@ -3,7 +3,7 @@ import { clamp, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
 import type { PlanetBody } from '../../../render/planet';
 import { Kit } from '../../../render/stationkit';
-import { POST, booth, clothOf, freely, gate, kitchen, lightOf, stand, type P3 } from '../../../render/capital/folk';
+import { POST, booth, clothOf, freely, gate, kitchen, lightOf, runner, stand, type P3 } from '../../../render/capital/folk';
 import { WARDS, type Deed } from '../../../universe/capital';
 import { COOKS, TRAIL, TRAIL_NAME, ateAll, type Cook, type Dish } from '../../../universe/capital/folk/food';
 import { GATE } from '../../../universe/capital/folk/forms';
@@ -57,7 +57,7 @@ export abstract class FolkPlace extends PlotPlace {
   begin(): this {
     this.most = this.c.world.least ? 9 : this.c.world.pipe.spec.shadow > 1024 ? 26 : 18; const g = this.build(), step = () => { if (!g.next().done) this.soon(step); }; this.later(step); this.later(() => this.gates()); this.finish(this.k, 0.01); this.later(() => this.ruled()); this.later(() => { this.settled = true; }); return this;
   }
-  private gates() { const at = 84 - 5; this.sides.forEach((w, i) => { const a = i < 2 ? (i ? Math.PI / 2 : -Math.PI / 2) : i === 2 ? Math.PI : 0, x = Math.sin(a) * at, z = Math.cos(a) * at, put = this.from(x, z, a); this.k.at(x, 0, z, () => gate(this.k, w, GATE * 1.7, 8.5, this.stead.seed + i, this.lamps, put), a); for (const s of [-1, 1]) { const [px, , pz] = put(s * GATE * 0.85, 0, 0); this.S.box({ x: px, z: pz, r: a, hx: 0.8, hz: 0.8, y0: 0, y1: 7 }); } }); }
+  private gates() { const at = 84 - 5; this.sides.forEach((w, i) => { const a = i < 2 ? (i ? Math.PI / 2 : -Math.PI / 2) : i === 2 ? Math.PI : 0, x = Math.sin(a) * at, z = Math.cos(a) * at, put = this.from(x, z, a); this.k.at(x, 0, z, () => { gate(this.k, w, GATE * 1.7, 8.5, this.stead.seed + i, this.lamps, put); runner(this.k, w, -24, 6, 4.6); }, a); for (const s of [-1, 1]) { const [px, , pz] = put(s * GATE * 0.85, 0, 0); this.S.box({ x: px, z: pz, r: a, hx: 0.8, hz: 0.8, y0: 0, y1: 7 }); } }); }
   private rule: { booth: THREE.Mesh; veil: THREE.Mesh; free: THREE.Mesh; man: Soul } | null = null;
   /** What is different about a court that is firmly his, one that is not sure, and one that is its own again: a booth at the south gate with somebody in it, the same booth with a cloth over it, and no booth and every flag they have. */
   private ruled() {

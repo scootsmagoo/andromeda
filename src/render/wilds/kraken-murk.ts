@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEPTH_GLSL, NOISE_GLSL } from '../shaders/common';
 import type { World } from '../world';
+import { lean } from './lean';
 import { NEST_GLSL, type Gloom } from './kraken-skin';
 
 /** The air of the nest: old smoke, coolant and dust, with the sun coming through the gaps. And every small light in it. All added over the finished picture. */
@@ -36,7 +37,7 @@ export class Murk {
           }
           gl_FragColor = vec4(max(sum, vec3(0.0)), clamp(1.0 - T, 0.0, 1.0));
         }`,
-    })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1;
+    })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; if (world.least || spec === 'low') lean(world, this.mesh, world.least ? 0.4 : 0.5);
   }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

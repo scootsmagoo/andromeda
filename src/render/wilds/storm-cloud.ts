@@ -132,7 +132,7 @@ void main() {
 }`;
 const u = <T>(value: T) => ({ value });
 interface Look { share: number; steps: number; relief: number; fine: number }
-export const LOOKS: Record<'least' | 'low' | 'medium' | 'high', Look> = { least: { share: 0.27, steps: 34, relief: 0, fine: 0.75 }, low: { share: 0.34, steps: 46, relief: 1, fine: 0.85 }, medium: { share: 0.42, steps: 62, relief: 1, fine: 1 }, high: { share: 0.5, steps: 84, relief: 1, fine: 1 } };
+export const LOOKS: Record<'least' | 'low' | 'medium' | 'high', Look> = { least: { share: 0.22, steps: 30, relief: 0, fine: 0.75 }, low: { share: 0.28, steps: 38, relief: 1, fine: 0.85 }, medium: { share: 0.42, steps: 62, relief: 1, fine: 1 }, high: { share: 0.5, steps: 84, relief: 1, fine: 1 } };
 
 export class Cloud {
   readonly field: THREE.Data3DTexture; /** For whoever else has to be seen through it. */ readonly sky: Record<string, THREE.IUniform>;

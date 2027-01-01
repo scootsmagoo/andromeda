@@ -181,7 +181,7 @@ export class DeepSky {
     this.light = { uProf: u(this.prof), uSun: u(new THREE.Vector3(0, 1, 0)), uSunE: u(body.sunE.clone()), uBend: u(0.5 / body.def.radius), uEye: u(1) };
     const depth = { uDepth: D.uDepth, uLogFar: D.uLogFar }, o = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
     this.a = new THREE.WebGLRenderTarget(4, 4, o); this.b = new THREE.WebGLRenderTarget(4, 4, o);
-    const tier = world.tier, steps = { least: 34, low: 46, medium: 68, high: 92 }[tier], mat = (f: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: FULLSCREEN_VERT, fragmentShader: f, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
+    const tier = world.tier, steps = { least: 30, low: 40, medium: 68, high: 92 }[tier], mat = (f: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: FULLSCREEN_VERT, fragmentShader: f, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
     this.march = mat(MARCH, {
       ...this.light, ...depth, uVol: u(world.tex.volume), uInvProj: u(new THREE.Matrix4()), uCamRot: u(new THREE.Matrix3()), uSite: u(new THREE.Matrix3()), uCam: u(new THREE.Vector3()), uCamAlt: u(0), uSteps: u(steps), uTaps: u(tier === 'least' ? 1 : 2), uReach: u(REACH), uOpen: u(0), uLidK: u(0), uNil: u(0),
       uDrift: u(this.drift), uT: u(0), uSwirl: u(plan.swirl), uWell: u(1), uGap: u(this.gap), uTint0: u(pale(plan.bands[0]!)), uTint1: u(pale(plan.bands[1]!)), uTint2: u(pale(plan.bands[2]!)), uHeat: u(c(plan.heat)), uSpark: u(c(plan.spark)), uFlash: u(this.flash),
@@ -189,7 +189,7 @@ export class DeepSky {
     this.smooth = mat(SMOOTH, { ...depth, uSky: u(this.a.texture), uTexel: u(new THREE.Vector2()) });
     this.lay = mat(LAY, { ...depth, uSky: u(this.b.texture), uTexel: u(new THREE.Vector2()) });
     Object.assign(this.lay, { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-    this.scale = Math.max(tier === 'least' ? 0.3 : 0.45, spec.cloudScale);
+    this.scale = Math.max({ least: 0.25, low: 0.34, medium: 0.45, high: 0.45 }[tier], spec.cloudScale);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.march); this.quad.frustumCulled = false; this.scene.add(this.quad);
     // Before every other light that is laid over the picture, so that engines and sparks shine through.
     this.mesh = new THREE.Mesh(this.quad.geometry, this.lay); this.mesh.frustumCulled = false; this.mesh.renderOrder = -1000; this.mesh.visible = false;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patchLit, type LitUniforms } from '../lit';
 import { DEPTH_GLSL, NOISE_GLSL } from '../shaders/common';
+import { lean } from './lean';
 import type { World } from '../world';
 import type { BeltLook } from './belt-shape';
 
@@ -163,7 +164,7 @@ export function hazeMesh(w: World, steps: number, u: Record<string, THREE.IUnifo
         gl_FragColor = o;
       }`,
   });
-  const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = -2; return q;
+  const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = -2; return w.tier === 'least' || w.tier === 'low' ? lean(w, q, w.tier === 'least' ? 0.4 : 0.5) : q;
 }
 
 /** What is coming up behind: a plug of fire as wide as the tunnel. Drawn over the picture. */

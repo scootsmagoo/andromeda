@@ -6,6 +6,7 @@ import { offer, sellKind, sellOne, taste, worthOf } from '../universe/pawn';
 import { EAT } from '../universe/plants';
 import { ROVER_PARTS, fitPart, roverNeeds, roverOf, whyNotFit } from '../universe/rover';
 import type { Port } from '../universe/trade';
+import { useWare, verb, whyNotWare } from '../game/wares';
 import { el } from './dom';
 import { icon } from './icons';
 import { pressedPage } from './pressed';
@@ -13,7 +14,7 @@ import './mining.css';
 
 /** Two pages' worth for the desk: what is in the pack and what can be made of it, and the part of a market that buys it. */
 export interface Bits { act(name: string, fn: () => void, why?: string | null, cls?: string): HTMLButtonElement; tell(title: string, sub?: string): void }
-const KINDS: readonly [ItemKind, string][] = [['supply', 'Supplies'], ['ore', 'Ore'], ['salvage', 'Salvage'], ['relic', 'Relics'], ['living', 'Plants and animals'], ['data', 'Records']];
+const KINDS: readonly [ItemKind, string][] = [['supply', 'Supplies'], ['ore', 'Ore'], ['salvage', 'Salvage'], ['relic', 'Relics'], ['living', 'Plants and animals'], ['data', 'Records'], ['ware', 'Bought in shops']];
 const each = (n: number) => `${n.toLocaleString('en-US')}`;
 const held = (pack: Record<string, number>, kind: ItemKind) => ITEMS.filter((i) => i.kind === kind && (pack[i.id] ?? 0) > 0);
 
@@ -28,7 +29,7 @@ export function packPage(d: Dealings, o: Outfitting, b: Bits): HTMLElement[] {
   const card = (id: string) => {
     const it = ITEM[id]!, sup = it.kind === 'supply', eat = EAT[id], why = sup || eat ? o.whyNot(id) : null;
     return el('article', 'pack-item', icon(id), el('div', '', el('b', '', it.name), el('span', '', it.note), el('small', '', `${cr(it.worth)} each`)), el('strong', '', each(P[id]!)),
-      sup && id !== 'bomb' ? b.act('Use', () => { if (o.use(id)) b.tell(id === 'patch' ? 'Repaired' : id === 'charge' ? 'Shield full' : 'Tank full'); }, why, why ? '' : 'primary') : eat ? b.act('Eat', () => { if (o.use(id)) b.tell(it.name, eat.say); }, why, why ? '' : 'primary') : null);
+      sup && id !== 'bomb' ? b.act('Use', () => { if (o.use(id)) b.tell(id === 'patch' ? 'Repaired' : id === 'charge' ? 'Shield full' : 'Tank full'); }, why, why ? '' : 'primary') : eat ? b.act('Eat', () => { if (o.use(id)) b.tell(it.name, eat.say); }, why, why ? '' : 'primary') : it.use ? b.act(verb(id), () => { const s = useWare(id); if (s) { d.earn(0); b.tell(it.name, s); } }, whyNotWare(id), 'primary') : null);
   };
   const left = el('div', 'pack-have',
     el('div', 'pack-self', bar('Hull', s.hull), bar('Shield', s.shield), s.fuel === null ? null : bar('Jet', s.fuel)),

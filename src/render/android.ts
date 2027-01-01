@@ -7,6 +7,7 @@ import { loadBody, type Body } from './android-body';
 import { bodySkin, digits, extraBones, LID } from './android-skin';
 import { carry, elbow, reachFor, seat, setSeat, shorten, slideBack, wrists } from './android-hold';
 import { sdfMesh, smin, type Sdf } from './life';
+import { Attire, figured, figures } from './capital/shopwear';
 import { patchLit } from './lit';
 import { NOISE_GLSL } from './shaders/common';
 import { ArmMesh, nearDepth } from './sidearms';
@@ -686,7 +687,7 @@ const FRAG_EMIT = /* glsl */ `
 export const skinUniforms = (bounce: THREE.Color) => ({
   uFill: { value: 0.1 }, uGain: { value: 1 }, uJet: { value: 0 }, uDusty: { value: 0.5 }, uDust: { value: new THREE.Color(0.3, 0.25, 0.2) },
   uEye: { value: new THREE.Vector4(0, 0, 0, 2.2) }, uLids: { value: new THREE.Vector2(1, 0) }, uBounce: { value: bounce },
-  uCoat: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uCoat: { value: new THREE.Vector4(0, 0, 0, 0) }, uScarf: { value: new THREE.Vector4(0, 0, 0, 0) }, ...figures(),
 });
 /** `near`: for hands seen from inside, which must not sink into walls. */
 export function androidSkin(world: World, u: ReturnType<typeof skinUniforms>, near = false) {
@@ -785,6 +786,9 @@ export class Android {
   private u = skinUniforms(this.ambient);
   /** What a tailor would do about it. Null for the scarf and coat it came in. */
   dress(scarf: readonly number[] | null, coat: readonly number[] | null) { this.u.uScarf.value.set(scarf?.[0] ?? 0, scarf?.[1] ?? 0, scarf?.[2] ?? 0, scarf ? 1 : 0); this.u.uCoat.value.set(coat?.[0] ?? 0, coat?.[1] ?? 0, coat?.[2] ?? 0, coat ? 1 : 0); }
+  private worn: Attire | null = null;
+  /** Everything it has on out of a shop, by what it is called in universe/goods.ts. Cloth and paint go on the skin, the rest hangs on the bones. */
+  attire(ids: readonly string[]) { (this.worn ??= new Attire(this.world, this.bones, this.group)).set(ids); figured(this.u, ids); }
   private flameU = { uPow: { value: 0 }, uTime: { value: 0 } };
   private feet = { value: [new THREE.Vector4(), new THREE.Vector4()] };
   private bodyShade = { value: 1 };
@@ -1559,7 +1563,7 @@ export class Android {
     this.fx.position.copy(g.position);
     this.fx.quaternion.copy(g.quaternion);
     this.fx.scale.copy(g.scale);
-    this.bones[0]!.updateWorldMatrix(true, true);
+    this.bones[0]!.updateWorldMatrix(true, true); this.worn?.update(dt, time, this.spd);
     m4.copy(g.matrixWorld).invert();
     const chest = this.bones[B.chest]!, on = u.uJet.value > 0.02;
     m5.multiplyMatrices(m4, chest.matrixWorld);
@@ -1579,7 +1583,7 @@ export class Android {
 
   dispose() {
     this.dead = true;
-    this.gun?.dispose(); this.wrist.dispose();
+    this.gun?.dispose(); this.wrist.dispose(); this.worn?.dispose();
     this.world.scene.remove(this.group);
     this.world.fx.remove(this.fx);
     for (const t of this.trash) t.dispose();

@@ -292,7 +292,10 @@ class Tangle implements Wonder {
   }
   /** It was calm, and somebody shot it. */
   private upset() { if (this.sulk > 0) { this.sulk = 9; return; } this.sulk = 9; this.voice.roar(0.7); this.c.combat.say('You have made it angry again', 'It calms down if you stop shooting.', 'bad', 4); }
-  wall(from: V3, dir: V3, range: number) { if (this.far > 60e3) return Infinity; a.copy(from).sub(this.c.at); const p = e0.copy(a); if (p.lengthSq() > 45e3 ** 2) return Infinity; let t = this.n.ray(p, dir, range); for (const o of this.n.cores) if (o.state === 'hot') { b.copy(o.pos).sub(p); const k = b.dot(dir); if (k > 0 && k - 20 < Math.min(t, range) && b.addScaledVector(dir, -k).length() < 34) t = Math.max(0, k - 20); } return t; }
+  wall(from: V3, dir: V3, range: number) { if (this.far > 60e3) return Infinity;
+    // Nobody has to work out which bit of a wreck is in the way of what is holding it: a shot on its way there from near by arrives.
+    const held = this.stage === 'cut' && this.ask ? this.c.combat.foe : null; if (held && held.hull > 0) { b.copy(held.pos).sub(this.c.flight.pos); const l = b.length(); e0.copy(from).sub(this.c.flight.pos); const k = e0.dot(b) / l; if (l < 2200 && k > -40 && k < l + 40 && e0.lengthSq() - k * k < 45 ** 2) return Infinity; }
+    a.copy(from).sub(this.c.at); const p = e0.copy(a); if (p.lengthSq() > 45e3 ** 2) return Infinity; let t = this.n.ray(p, dir, range); for (const o of this.n.cores) if (o.state === 'hot') { b.copy(o.pos).sub(p); const k = b.dot(dir); if (k > 0 && k - 20 < Math.min(t, range) && b.addScaledVector(dir, -k).length() < 34) t = Math.max(0, k - 20); } return t; }
   chipped(at: V3, _dir: V3, shot: Shot) {
     const p = V().copy(at).sub(this.c.at); this.c.ord.hullHit(at, STILL, Math.min(6, 1 + shot.damage / 40)); if (shot.by !== 'player') return;
     for (const o of this.n.cores) if (o.state === 'hot' && o.pos.distanceTo(p) < 60) { this.erupt(o); return; }

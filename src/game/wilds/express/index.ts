@@ -175,9 +175,9 @@ class Express implements Wonder, Host {
 
   private startDrive() { this.drive.start(this.c); this.halt = 0; this.queue.length = 0; this.enter('over'); }
   act() {
-    if (!this.n.ready || this.film >= 0 || this.intro >= 0 || this.glide >= 0) return null; const s = this.stage, w = this.slip.w, slow = this.slip.rel.length() < 190; if (this.drive.on) return { label: 'Leave the cab', do: () => this.drive.stop(this.c) };
+    if (!this.n.ready || this.film >= 0 || this.intro >= 0 || this.glide >= 0) return null; const s = this.stage, w = this.slip.w, slow = this.slip.rel.length() < 260; if (this.drive.on) return { label: 'Leave the cab', do: () => this.drive.stop(this.c) };
     if (s === 'rest' && this.offer && w.far < 500 && w.back > -400 && w.back < 1700) return { label: 'Talk to the stationmaster', do: () => this.platform() };
-    if (s !== 'dock' && s !== 'over' && s !== 'rest') return null; if (this.slip.k > 0.9 && slow && w.back > TAIL - 30 && w.back < TAIL + 460 && Math.abs(w.x) < 150 && w.y > -90 && w.y < 190) return { label: s === 'dock' ? 'Tie up behind' : 'Go aboard', do: () => this.tie() };
+    if (s !== 'dock' && s !== 'over' && s !== 'rest') return null; if (this.slip.k > 0.9 && slow && w.back > TAIL - 30 && w.back < TAIL + 700 && Math.abs(w.x) < 320 && w.y > -90 && w.y < 300) return { label: s === 'dock' ? 'Tie up behind' : 'Go aboard', do: () => this.tie() };
     if (s === 'over' && this.slip.k > 0.9 && slow && w.back > 130 && w.back < 420 && Math.abs(w.x) < 190 && w.y > -20 && w.y < 220) return { label: 'Take the controls', do: () => this.startDrive() }; return null;
   }
   private tie() { this.glide = 0; this.sound.clank(300, 0.4); this.c.audio.confirm(); }
@@ -189,7 +189,7 @@ class Express implements Wonder, Host {
       case 'freight': return this.cuts > 2 ? { title: 'The fire is off the train', step: 'Keep up with it' } : { title: `Cut the burning wagons loose, ${this.cuts} of 3`, step: 'Get close in behind the last carriage and shoot the marked coupling' };
       case 'gang': return { title: this.wave < 0 ? 'Somebody is coming' : this.bigDue || this.gang?.list.some((o) => o.big && o.foe.hull > 0) ? 'Stop Mother Midnight' : 'Drive off the Small Hours', step: k > 0.2 ? 'Stay with the train. With no throttle you keep level with it' : 'Get back to the train' };
       case 'points': { if (this.aim < 0) return { title: `Set the points, ${Math.min(3, this.right)} of 3`, step: this.right > 2 ? 'The line is clear' : 'Get in front of the engine' }; const km = Math.max(0, N.line.away(N.head, N.line.points[this.aim]!.s)) / 1000; return this.swing[this.aim] ? { title: `Set the points, ${this.right} of 3`, step: 'They are over. Watch it go round' } : { title: `Set the points, ${this.right} of 3`, step: `Fly ahead along the rails and shoot the red lamp. The train is ${km.toFixed(0)} km from the wreck` }; }
-      case 'dock': return { title: 'Get aboard', step: w.back > TAIL - 30 && w.back < TAIL + 460 ? (this.slip.rel.length() < 190 ? 'Come in close behind the red lamps and press L' : 'Let the throttle off') : 'Go to the veranda on the last carriage. S with no throttle drops back' };
+      case 'dock': return { title: 'Get aboard', step: w.back > TAIL - 30 && w.back < TAIL + 700 ? (this.slip.rel.length() < 260 ? 'Come in close behind the red lamps and press L' : 'Let the throttle off') : 'Go to the veranda on the last carriage. S with no throttle drops back' };
       case 'rest': return { title: 'Evermore', step: this.offer ? 'The stationmaster wants a word' : 'It is midnight, and the train is in' };
       default: return null;
     }

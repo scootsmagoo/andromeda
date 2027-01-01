@@ -53,7 +53,7 @@ export class Raid {
   // ------------------------------------------------------------ the Fair Price
   come(at: V3, to: V3) {
     this.boss = true; this.broken = -1; this.age = 0; this.pos.copy(at); this.to.copy(to); m4.lookAt(at, to, UP); this.quat.setFromRotationMatrix(m4); this.hull = [this.yard.put('bow', this.pos), this.yard.put('stern', this.pos)]; this.flash(at, 2600);
-    MAGNETS.forEach((l, i) => { const mesh = this.yard.mesh('magnet'); mesh.position.set(l[0], l[1], l[2]); this.hull[0]!.add(mesh); const o: Magnet = { id: `wild:swarm-m${i}`, name: 'Magnet', kind: 'The Fair Price', cls: 'station', pos: V(), vel: this.vel, radius: 105, side: PIRATE_SIDE, hull: 620, hullMax: 620, shield: 0, shieldMax: 0, hostile: true, l: V(l[0], l[1], l[2]), mesh, gun: 2 + i * 0.6, slot: i }; this.magnets.push(o); this.list.push(o); }); this.set();
+    MAGNETS.forEach((l, i) => { const mesh = this.yard.mesh('magnet'); mesh.position.set(l[0], l[1], l[2]); this.hull[0]!.add(mesh); const o: Magnet = { id: `wild:swarm-m${i}`, name: 'Magnet', kind: 'The Fair Price', cls: 'station', pos: V(), vel: this.vel, radius: 105, side: PIRATE_SIDE, hull: 800, hullMax: 800, shield: 0, shieldMax: 0, hostile: true, l: V(l[0], l[1], l[2]), mesh, gun: 2 + i * 0.6, slot: i }; this.magnets.push(o); this.list.push(o); }); this.set();
   }
   private set() { for (const o of this.hull) o.quaternion.copy(this.quat); for (const g of this.magnets) g.pos.copy(g.l).applyQuaternion(this.quat).add(this.pos); }
   get mouth() { return a.set(0, 0, -820).applyQuaternion(this.quat).add(this.pos); }

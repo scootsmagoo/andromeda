@@ -45,7 +45,7 @@ export class Escape {
     this.company(dt); this.white = Math.max(0, this.white - dt * (this.film === 'pass' ? 0.75 : 1.5)); B.w.uWhite.value = this.white; if (c.flying) c.input.eat('KeyX');
   }
   private falling(dt: number) {
-    const n = this.n, c = n.c, t = this.t, t0 = t - dt, at = (x: number) => t >= x && t0 < x, u = n.star.u, B = n.burst, skip = t > 0.5 && t < BANG && this.again && c.input.held('Space'); if (skip) this.t = BANG - 0.01;
+    const n = this.n, c = n.c, t = this.t, t0 = t - dt, at = (x: number) => t >= x && t0 < x, u = n.star.u, B = n.burst, skip = t > 0.7 && (this.again ? c.input.held('Space') : c.input.pressed('Space')); if (skip && t < BANG - 0.1) { if (t < FALL) n.noise.fall(0.3); this.t = BANG - 0.01; } else if (skip && t > BANG + 0.5) this.t = GO + 0.01;
     u.uBeat.value *= 0.9; if (at(FALL)) n.noise.fall(GONE - FALL); if (at(0.4)) n.shout(DOT, SAY.gone);
     const f = clamp((t - FALL) / (GONE - FALL), 0, 1), size = 1 - f ** 2.2 * 0.985; u.uSize.value = Math.max(0.015, size); u.uLive.value = t < GONE ? 1 + 1.4 * f : 0; n.star.arched = f < 0.12; this.blow = f > 0 && t < GONE ? -900 - 5200 * f : 260; this.sparks = 1 + f; this.heat = f * 0.7;
     B.ball.mesh.visible = t > FALL; B.b.uDark.value = t < BANG ? 0.97 * smoothstep(GONE - 0.35, GONE + 0.08, t) * 0.88 : 0; B.b.uSpark.value = t > GONE - 0.1 && t < BANG ? 0.5 + 0.35 * Math.sin(t * 60) * smoothstep(BANG - 0.5, BANG, t) + 1.6 * smoothstep(BANG - 0.16, BANG, t) : 0; this.sun = t > GONE && t < BANG ? 0.05 : 1;
@@ -123,9 +123,9 @@ export class Escape {
     const look = c.input.held('KeyX') ? 1 : 0; this.back += (look - this.back) * damp(14, dt); const f = c.flight, R = c.me.radius; if (this.back > 0.5) { d.set(0, 0, -1).applyQuaternion(f.quat); e.set(0, 1, 0).applyQuaternion(f.quat); p.copy(f.pos).addScaledVector(d, 60 + R * 3).addScaledVector(e, 10 + R * 0.7); lookQuat(d.negate(), e, q); return 82; }
     return 70 + 14 * smoothstep(0, 1, this.surge) + 6 * clamp(1 - this.lead / 7000, 0, 1);
   }
-  held() { return this.filming ? 'Wait a moment' : 'The star is right behind you'; }
-  act() { return this.again && !this.film ? { label: 'Give up', do: () => { const n = this.n; this.film = ''; this.filming = false; n.burst.wall.mesh.visible = false; n.rubbleOff(); n.after.lay(); n.stage = 'after'; n.after.settle(); n.c.put(n.world(a.set(33e3, 1500, 1200)), n.world(n.ferry), 120, true); } } : null; }
-  prompts(): [string, string][] { return this.film === 'pass' ? [['Space', 'Skip']] : this.film === 'fall' ? (this.again && this.t < BANG ? [['Space', 'Skip']] : []) : [['Shift', 'Boost'], ['X', 'Look back']]; }
+  held() { return this.filming ? 'Wait a moment' : 'The star is right behind you. Press L to give up'; }
+  act() { return this.film ? null : this.again ? { label: 'Give up', do: () => { const n = this.n; this.film = ''; this.filming = false; n.burst.wall.mesh.visible = false; n.rubbleOff(); n.after.lay(); n.stage = 'after'; n.after.settle(); n.c.put(n.world(a.set(33e3, 1500, 1200)), n.world(n.ferry), 120, true); } } : { label: 'Give up', do: () => { const n = this.n, c = n.c; n.burst.wall.mesh.visible = false; n.burst.w.uWhite.value = 0; n.rubbleOff(); n.noise.hush(false); n.back(); c.put(n.world(a.copy(this.start).add(b.set(5200, 900, -2600))), n.world(this.start), 120, true); c.say('The lamp can hold it a little longer', 'Go back to the front of the convoy when you are ready'); } }; }
+  prompts(): [string, string][] { return this.film === 'pass' ? [['Space', 'Skip']] : this.film === 'fall' ? (this.t > 0.7 ? [['Space', 'Skip']] : []) : [['Shift', 'Boost'], ['X', 'Look back']]; }
   goal() { return this.film ? null : { title: 'Outrun it', step: `${(Math.max(0, RUN.to - this.n.me.x) / 1000).toFixed(0)} km to safety. It is ${(this.lead / 1000).toFixed(1)} km behind you` }; }
   private m0 = V();
   sights(l: Sight[]) { if (this.film) return; const r = this.ribs[this.next]; if (r) l.push({ key: 'wild:nova-wake', pos: this.n.world(a.set(r.z, r.y, r.x), this.m0), label: 'Wake', css: '#9fd4ff', edge: true }); else l.push({ key: 'wild:nova-safe', pos: this.n.world(this.way(RUN.to + 4000, a), this.m0), label: 'Safety', css: '#8fffb0', edge: true }); }

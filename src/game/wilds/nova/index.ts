@@ -55,6 +55,8 @@ export class Nova implements Wonder {
   private wheel() { for (let i = 0; i < SEGS; i++) { const w = (i / SEGS) * TAU; this.hoop.put(i, at(w, HOOP), q0.setFromAxisAngle(UP, -w)); this.hoop.look(i, 1, 1, (i * 0.37) % 1, i % 7 === 3 ? 0.5 : 0.1); } }
   /** As it all stood, for those who want to fly it again. */
   rebuild() { this.wheel(); this.isles.forEach((_, i) => { a.copy(at(TOWNS[i]!.angle, 1)); this.stilts.put(i, b.copy(a).multiplyScalar(HOOP), q0.setFromUnitVectors(UP, a)); this.stilts.look(i, 0, 0.1, 0.2, 0.5); }); this.long.mesh.visible = false; this.star.u.uSize.value = this.star.u.uLive.value = 1; }
+  /** Everything as it was before the run, for somebody who has thought better of it. The star has not gone yet; it can wait. */
+  back() { this.stand(true); this.rebuild(); this.star.u.uAge.value = 1; this.burst.ball.mesh.visible = false; this.isles.forEach((t) => { t.how = 'out'; t.p.copy(t.slot); t.v.set(0, 0, 0); t.q.setFromUnitVectors(UP, a.set(1, 0, 0)); }); this.placeLamp(a.set(36.4e3, 1100, -700).clone(), 1); this.stage = 'brink'; }
   /** Nothing left over from the run. */
   rubbleOff() { for (let i = 0; i < this.rocks.n; i++) this.rocks.hide(i); for (let i = 0; i < this.rubble.n; i++) this.rubble.hide(i); this.rocks.u.uBlow.value = 0; }
   moons(on: boolean) { SHADES.filter((s) => s.moon).forEach((s, i) => { if (!on) { this.rocks.hide(i); return; } this.rocks.seed(i, 0.17 * i + 0.3, false); this.rocks.put(i, s.at, q0.setFromEuler(new THREE.Euler(i, i * 2, 0)), s.r); }); }

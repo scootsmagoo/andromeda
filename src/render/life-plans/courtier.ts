@@ -5,7 +5,7 @@ import { Feet, Frame, clamp, lerp, lie, smoothstep, t3, turn } from './kit/pose'
 
 /** Walks on two legs, and builds. Every cock has an arch of sticks with his collection laid out in front of it, and he dances there for whoever stops: a hen, for preference, but he is not proud. */
 interface G { a: Rgb; eye: Rgb; spot: Rgb; coll: Rgb; neck: number; crest: number; long: number; seed: number; iris: Rgb; arch: number; bits: number }
-interface K { cock: boolean; x: number; z: number; a: number; show: number; made: boolean }
+interface K { cock: boolean; x: number; z: number; a: number; show: number; made: boolean; /** Until when he has somebody to thank. */ gift?: number }
 const LG = 1, N0 = 5, NN = 3, HEAD = N0 + NN, FAN = HEAD + 1, NF = 9, WING = FAN + NF, BOWER = WING + 2, f = new Frame(t3(0, 0.78, 0).clone()), HIP = (s: number): P3 => [s * 0.12, 0.74, 0], KNEE = (s: number): P3 => [s * 0.13, 0.42, -0.14], FOOT = (s: number): P3 => [s * 0.13, 0.03, 0.02];
 const neck = (i: number, g: G): P3 => [0, 0.86 + 0.15 * g.neck * i, 0.24 + 0.05 * i], fan = (i: number) => (i / (NF - 1) - 0.5) * 2;
 const plan: LifePlan<G> = {
@@ -30,7 +30,7 @@ const plan: LifePlan<G> = {
   steer({ w, h, S, life, walk, px, pz, pd, seek }) {
     const k = S.kept as K, i = h.list.indexOf(w); if (!k.made && w.seen) { k.made = true; k.cock = i % 3 === 0; const a = w.ph * 40; k.x = w.x + Math.sin(a) * 1.5; k.z = w.z + Math.cos(a) * 1.5; k.a = Math.atan2(h.cx - k.x, h.cz - k.z) + 0.6 * (w.ph - 0.5); }
     k.show = 0; if (h.mood === 'flee' || h.mood === 'charge' || h.mood === 'rest') return; w.tCrouch = 0;
-    if (k.cock) { const fx = k.x + Math.sin(k.a) * 1.15 * w.s, fz = k.z + Math.cos(k.a) * 1.15 * w.s, d = Math.hypot(fx - w.x, fz - w.z); let ax = 0, az = 0, hen = false; for (const o of h.list) if (o !== w && !(S.n[90] = 0) && h.list.indexOf(o) % 3 && Math.hypot(o.x - k.x, o.z - k.z) < 9) { hen = true; ax = o.x - w.x; az = o.z - w.z; break; } if (pd < 11) { hen = true; ax = px; az = pz; }
+    if (k.cock) { const fx = k.x + Math.sin(k.a) * 1.15 * w.s, fz = k.z + Math.cos(k.a) * 1.15 * w.s, d = Math.hypot(fx - w.x, fz - w.z); let ax = 0, az = 0, hen = false; for (const o of h.list) if (o !== w && h.list.indexOf(o) % 3 && Math.hypot(o.x - k.x, o.z - k.z) < 9) { hen = true; ax = o.x - w.x; az = o.z - w.z; break; } if (pd < 11 || (k.gift ?? 0) > life.time.value) { hen = true; ax = px; az = pz; }
       if (d > 1.2 * w.s) { seek(fx, fz, 0.3, walk * (d > 8 ? 2.2 : 1.1)); w.tGraze = 0; } else if (hen && life.mu > -0.1) { k.show = 1; const l = Math.hypot(ax, az) || 1, t = life.time.value * 0.9 + w.ph * 9, side = Math.sin(t) * 0.8 * w.s, tx = fx + (az / l) * side, tz = fz - (ax / l) * side; w.dx = tx - w.x; w.dz = tz - w.z; const m = Math.hypot(w.dx, w.dz) || 1; w.dx = lerp(w.dx / m, ax / l, 0.85); w.dz = lerp(w.dz / m, az / l, 0.85); w.want = 0.02; w.tGraze = 0; } else if (w.want > walk * 0.5) { w.want = 0; w.tGraze = Math.sin(life.time.value * 0.4 + w.ph * 9) > 0 ? 1 : 0; } }
     // Hens go from one house to the next, and take their time over each.
     else { const c = h.list.filter((_, j) => j % 3 === 0), o = c[Math.floor(life.time.value / 24 + w.ph * 7) % c.length]; const K2 = o && ((o as unknown as { bower?: K }).bower); if (K2 && h.mood === 'graze') { const d = seek(K2.x + Math.sin(K2.a + (w.ph - 0.5)) * 3.6 * w.s, K2.z + Math.cos(K2.a + (w.ph - 0.5)) * 3.6 * w.s, 0.6, walk); if (d < 1.4) { w.dx = K2.x - w.x; w.dz = K2.z - w.z; const l = Math.hypot(w.dx, w.dz) || 1; w.dx /= l; w.dz /= l; w.want = 0.02; w.tUp = 0.5; w.tGraze = 0; } } }

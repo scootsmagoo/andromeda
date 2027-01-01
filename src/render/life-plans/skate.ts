@@ -11,7 +11,7 @@ const plan: LifePlan<G> = {
   id: 'skate', role: 'herd', homes: { terran: 1, ocean: 1.2, exotic: 1 }, voice: 'hush', cell: 0.035,
   notes: ['Came out of the sea and kept the shape.', 'Nothing holds it up but air and habit.', 'Turns when the others turn. The others say the same.'],
   genes: (r, w) => ({ sweep: r.range(0.45, 0.95), span: r.range(0.95, 1.3), horn: r.range(0.08, 0.26), tail: r.range(0.16, 0.26), spots: r.int(5, 9), iris: mixRgb([0.7, 0.45, 0.1], w.glow, r.next()), sting: r.chance(0.5) }),
-  form: (_g, _r, w) => ({ size: w.size(1.5, 2.5), group: [4, 8], often: 0.4, shy: 7, fast: 7, voice: 0.3, habitat: 'open', young: true, most: [10, 30], bulk: { arche: 'ostrich', T: 0.72, hip: 0.3, wide: 0.4, deep: 0.14 }, temper: [['docile', 2], ['skittish', 1]], hide: { fine: 1.3, kind: 'hide' } }),
+  form: (_g, _r, w) => ({ size: w.size(1.5, 2.5), group: [4, 8], often: 0.4, shy: 7, fast: 7, voice: 0.3, habitat: 'open', young: true, most: [10, 30], bulk: { arche: 'ostrich', T: 0.72, hip: 0.42, wide: 0.4, deep: 0.14 }, temper: [['docile', 2], ['skittish', 1]], hide: { fine: 1.3, kind: 'hide' } }),
   bones: (g) => [{ a: [0, 0.3, 0], b: [0, 0.3, 0.4] }, { a: [0.3, 0.3, 0], b: [0.75, 0.3, -0.1], up: [0, 1, 0] }, { a: [0.75, 0.3, -0.1], b: [g.span + 0.15, 0.3, -0.3] }, { a: [-0.3, 0.3, 0], b: [-0.75, 0.3, -0.1] }, { a: [-0.75, 0.3, -0.1], b: [-g.span - 0.15, 0.3, -0.3] }, ...Array.from({ length: TAIL }, (_, i) => ({ a: [0, 0.3, -0.45 - g.tail * i] as P3, b: [0, 0.3, -0.45 - g.tail * (i + 1)] as P3 }))],
   build(c, g) {
     const on = (u: number): readonly [number, number, number] => { const x = (u * 2 - 1) * g.span, a = Math.abs(x), s = x > 0 ? 1 : 3; return a < 0.75 ? [0, s, smoothstep(0.16, 0.6, a)] : [s, s + 1, smoothstep(0.62, 0.98, a)]; };

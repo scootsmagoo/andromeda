@@ -21,7 +21,7 @@ const plan: LifePlan<G> = {
     for (let i = 0; i < g.warts; i++) { const a = i * 2.4, q = 0.17 * Math.sqrt((i + 0.5) / g.warts); c.ball(0, [Math.sin(a) * q, 0.605 - q * 0.15, Math.cos(a) * q], [0.03, 0.02, 0.03], { c: g.ring, glow: 0.5 }, 7); }
     c.tube(CUFF, [[0.02, 0.5, -0.22], [0.03, 0.5, -0.33], [0.04, 0.49, -0.4]], [0.12, 0.085, 0.07], { sides: 10, sub: 3 }); for (let i = 0; i < g.cuff; i++) { const a = (i / g.cuff) * 6.283; c.leaf(CUFF, [0.03 + Math.cos(a) * 0.07, 0.5 + Math.sin(a) * 0.07, -0.34], [Math.cos(a), Math.sin(a), -1.2], [0, 0, 1], 0.17, 0.08, { c: g.ring, thin: 0.7, glow: 0.15 }); }
   },
-  steer({ w, h, S, pd, walk }) { S.kept = 0; if (h.mood === 'graze' && pd < 8 && S.pd > 1) { S.kept = 1; w.want = 0; w.tGraze = 0; const l = pd || 1; w.dx = S.px / l; w.dz = S.pz / l; w.want = 0.02; } else if (h.mood === 'graze' && w.want > 0.1) { const t = Math.sin(S.t * 0.9 + S.ph * 30); w.want = t > 0 ? walk * 2 : 0; } },
+  steer({ w, h, S, pd, walk }) { S.kept = 0; if (h.mood !== 'flee' && h.mood !== 'charge' && !h.hot && pd < 8) { S.kept = 1; w.want = 0; w.tGraze = 0; const l = pd || 1; w.dx = S.px / l; w.dz = S.pz / l; w.want = 0.02; } else if (h.mood === 'graze' && w.want > 0.1) { const t = Math.sin(S.t * 0.9 + S.ph * 30); w.want = t > 0 ? walk * 2 : 0; } },
   pose(P, S, g) {
     const F = (S.feet ??= new Feet(ANG.map((a, i) => [Math.sin(a) * RAD * g.long[i]!, Math.cos(a) * RAD * g.long[i]!] as const), { step: 0.5, lift: 0.17, time: 0.2, groups: [0, 1, 0, 1, 2], slack: 0.35 })), at = F.step(S), L = F.plane(lie), cross = S.mood === 'cross' ? 1 : 0;
     // On its tips; held up at you; or on its back in the sun, open.

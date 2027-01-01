@@ -6,7 +6,7 @@ import { Frame, clamp, lerp, points, smoothstep, t3, turn } from './kit/pose';
 /** Takes its garden with it. It is slow because there is a lot to see to: it waters, it weeds, it moves into the sun. It does not mind a passenger who sits still. */
 interface G { skin: Rgb; sole: Rgb; iris: Rgb; leaf: Rgb; beds: { u: number; x: number; kind: 0 | 1 | 2 | 3; c: Rgb; h: number; seed: number }[]; frill: number; glow: Rgb; tree: boolean }
 const N = 7, ZL = 2.5, ST = N, SI = N + 4, NSI = 5, JET = SI + NSI, sp = points(N), si = points(NSI), fr = Array.from({ length: N }, () => new Frame(t3(0, 0, 0).clone()));
-const zOf = (i: number) => (i / N - 0.5) * ZL, fat = (z: number) => { const t = clamp(z / ZL + 0.5, 0, 1); return Math.pow(Math.sin(Math.PI * Math.pow(lerp(0.04, 0.95, t), 0.9)), 0.55); };
+const zOf = (i: number) => (i / N - 0.5) * ZL, fat = (z: number) => { const t = clamp(z / ZL + 0.5, 0, 1); return Math.pow(Math.sin(Math.PI * Math.pow(lerp(0.0005, 0.9995, t), 0.9)), 0.55); };
 const boneAt = (z: number) => clamp(Math.floor((z / ZL + 0.5) * N), 0, N - 1);
 const plan: LifePlan<G> = {
   id: 'gardener', role: 'big', homes: { terran: 1.1, ocean: 0.9, exotic: 1.1 }, voice: 'hush', cell: 0.06,

@@ -239,7 +239,7 @@ export function terrainMaterial(lit: LitUniforms, detail: THREE.Texture, lava: T
         }
         if (uWx.x > 0.0 && vd < 1600.0 && gPave < 0.5) {
           // It has been raining. Pools where the ground is low and level, and everything a shade darker.
-          float low = h2 * 0.6 + h3 * 0.4 + (h1 - 0.5) * 0.14, line = 0.74 - 0.2 * uWx.x, pool = smoothstep(line, line + 0.03, low) * (1.0 - gRock) * (1.0 - gSnow) * (1.0 - smoothstep(500.0, 1100.0, vd)), far = 1.0 - smoothstep(900.0, 1600.0, vd);
+          float low = h2 * 0.6 + h3 * 0.4 + (h1 - 0.5) * 0.05, line = 0.73 - 0.2 * uWx.x, pool = smoothstep(line, line + 0.07, low) * (1.0 - gRock) * (1.0 - gSnow) * (1.0 - smoothstep(500.0, 1100.0, vd)), far = 1.0 - smoothstep(900.0, 1600.0, vd);
           base *= 1.0 - (0.3 + 0.25 * pool) * uWx.x * far; gBump *= 1.0 - 0.92 * pool; gWet = max(gWet, (0.1 + 0.85 * pool) * uWx.x * far);
         }
         if (uAir.z > 0.0 && gPave > 0.5 && vd < 420.0) {

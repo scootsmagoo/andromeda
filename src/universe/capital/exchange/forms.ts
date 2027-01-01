@@ -85,10 +85,13 @@ const lean: PlotForm = (o, rng) => {
   p.next(); p.hue = [0.55, 0.5, 0.36]; for (const [q, w] of [[-52, 40], [-52, 27], [-66, 34]] as const) p.box(q, w, 5.6, 2.6, 0, 3, S.Solid); p.box(-52, 40, 5.6, 2.6, 3.05, 6, S.Solid); p.hue = undefined; for (const [q, w, r] of [[56, 30, 7], [64, 18, 5]] as const) p.drum(q, w, r, 0, r * 0.6, S.Yard, 0.1, 8); p.hue = RED; for (let i = 0; i < 4; i++) p.box(44, 44 + (i % 2), 8, 1.4, i * 0.75, i * 0.75 + 0.55, S.Metal);
 };
 
-export const FORMS = {
+/** The patch a place is built on has its z the other way from its block's (one is right-handed, the other is not), and all of this is written in the patch's. */
+const over = (q: { form: PlotForm; fit: (p: Plan) => void }) => ({ form: ((o, rng, T) => { const n = o.vols.length; q.form(o, rng, T); for (let i = n; i < o.vols.length; i++) o.vols[i]!.z *= -1; }) as PlotForm, fit: (p: Plan) => q.fit({ try: (k: Parameters<Plan['try']>[0], x: number, z: number, ...rest: unknown[]) => (p.try as (...a: unknown[]) => unknown).call(p, k, x, -z, ...rest) } as unknown as Plan) });
+const RAW = {
   floor: { form: floor, fit: (p: Plan) => { lamps(p, [[-50, 66], [-25, 66], [25, 66], [50, 66]]); for (const s of [-1, 1]) { for (const x of [18, 34, 58]) p.try('bench', s * x, 72, 0.95, 0.3, 0.5, true, 0); for (const x of [68]) for (const z of [60, 40, 20, 0]) p.try('tree', s * x, z, 0.6, 0.6, 0.1); } } },
   vault: { form: vault, fit: (p: Plan) => { lamps(p, [[-22, 68], [22, 68], [-58, 52], [58, 52]]); for (const s of [-1, 1]) for (const z of [70, 56, -10, -30]) p.try('x:clipped', s * 64, z, 1.6, 0.5, 1.4, true, 0); } },
   lobby: { form: lobby, fit: (p: Plan) => { lamps(p, [[-11, 40], [11, 40], [-11, 60], [11, 60]]); for (const s of [-1, 1]) for (const z of [-60, -44, 60, 72]) p.try('tree', s * 58, z, 0.6, 0.6, 0.1); } },
   weights: { form: weights, fit: (p: Plan) => { lamps(p, [[-14, 56], [14, 56], [-14, 72], [14, 72]]); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) p.try('x:clipped', s * (30 + i * 9), 62, 2.4, 0.5, 1.4, true, 0); } },
   lean: { form: lean, fit: (p: Plan) => { for (let i = 0; i < 9; i++) if (i !== 4) p.try('x:plate', -60 + i * 15, 76, 3.4, 0.3, 2.6, true, 0); for (const [x, z] of [[40, 24], [52, 52], [-40, 56], [62, -30]] as const) p.try('crates', x, z, 1.1, 0.8, 1.5, true, 0.3); lamps(p, [[-12, 50], [12, 50]]); } },
 } as const;
+export const FORMS = { floor: over(RAW.floor), vault: over(RAW.vault), lobby: over(RAW.lobby), weights: over(RAW.weights), lean: over(RAW.lean) } as const;

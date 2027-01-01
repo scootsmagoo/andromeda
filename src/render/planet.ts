@@ -159,21 +159,22 @@ export class PlanetBody {
   /** Ground somebody has built on, planet axes: nothing grows inside these. */
   private plots: { pos: THREE.Vector3; r: number }[] = [];
   set cleared(list: { pos: THREE.Vector3; r: number }[]) {
-    this.plots = list;
-    // Whatever is already standing there comes down.
-    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group);
+    const had = new Set(this.plots), more = list.filter((p) => !had.has(p)); this.plots = list; if (!more.length) return;
+    // Whatever is already standing there comes down. Where it was clear before, it is clear already.
+    for (const g of this.group.children) if (g.userData.scatter) this.weed(g as THREE.Group, more);
   }
   get cleared() { return this.plots; }
-  private weed(g: THREE.Group) {
-    if (!this.plots.length) return;
-    const near = this.plots.filter((p) => p.pos.distanceTo(g.position) < 3000);
+  private weed(g: THREE.Group, plots = this.plots) {
+    if (!plots.length) return;
+    // Along the ground, since the middle of a tile is at no particular height.
+    const R = this.def.radius, up = tmpA.copy(g.position).normalize(), wide = ((g.userData.wide as number | undefined) ?? 2000) * 1.05 + 20, near = plots.filter((p) => { const l = p.pos.length(), x = p.pos.x / l - up.x, y = p.pos.y / l - up.y, z = p.pos.z / l - up.z, d = wide + p.r; return (x * x + y * y + z * z) * R * R < d * d; });
     if (!near.length) return;
     for (const c of g.children) {
       const m = c as THREE.InstancedMesh, a = m.instanceMatrix.array, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
       let hit = false;
       for (let i = 0; i < a.length; i += 16) for (const p of near) {
         const dx = a[i + 12]! + x0 - p.pos.x, dy = a[i + 13]! + y0 - p.pos.y, dz = a[i + 14]! + z0 - p.pos.z;
-        if (dx * dx + dy * dy + dz * dz > p.r * p.r) continue;
+        if (dx * dx + dy * dy + dz * dz > p.r * p.r || (!a[i] && !a[i + 1] && !a[i + 2] && !a[i + 5])) continue;
         // Shrunk to nothing where it stands: cheaper than closing the ranks.
         for (let q = 0; q < 12; q++) a[i + q] = 0;
         hit = true;
@@ -362,7 +363,7 @@ export class PlanetBody {
       s.job = pool.request({ kind, planet: this.def.id, face: n.face, level: n.level, x: n.x, y: n.y, lush }, 0.4 + edge / 400, (r) => {
         s.job = null;
         s.group = this.flora!.instantiate(r as ScatterResult, n.size);
-        s.group.userData.scatter = true;
+        s.group.userData.scatter = true; s.group.userData.wide = n.size;
         this.weed(s.group);
         this.group.add(s.group);
       });

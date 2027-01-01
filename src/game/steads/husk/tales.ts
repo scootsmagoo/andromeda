@@ -300,7 +300,7 @@ export const TALES_: Record<TaleId, (R: HuskRoom) => Tale> = {
       looks: { chess: ['The board', R.tw ? 'Black and white have both been moved by the same careful metal fingers. White is losing. It looks as if it was let.' : 'A game half played. There is a chair on each side. One of them has been reinforced.'] },
       acts(_f, add) { if (R.over) chat(R, add, (q) => R.talk(q.name, q.title, q.title === 'At ease' ? new Rng(hash32(H.seed, R.cast.list.indexOf(q), Math.floor(R.t / 9))).pick(['I am at ease. I am very much at ease. Is this how one does it?', 'We have sent a card to the Lower. To the other ones. They have sent one back.', 'I have been thinking I might like to see some sand.']) : 'Two moves.', [], 'Goodbye')); },
       sights: () => [...(!passed() ? [{ id: 'sp', label: 'The gate' }, { id: 'mail', label: 'Post bag' }] : []), ...(R.has('letter') && !R.over ? [{ id: 'pa', label: 'Loudspeakers', job: true }] : [])],
-      dispose() { c.armed.join(null); },
+      dispose() { fight?.dispose(); fight = null; c.armed.join(null); },
     };
   },
 };

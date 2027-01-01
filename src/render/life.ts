@@ -16,7 +16,7 @@ import { SKIN_GLOW, SKIN_NORMAL, SKIN_PARS, SKIN_ROUGH } from './life-skin';
 import { Jellies, SHADE_FRAG, Titans } from './life-sky';
 import { seaFolk } from './life-deep';
 import { Fireflies, Flutters, Hoppers } from './life-small';
-import { settle } from './life-plans';
+import { NATIVE, settle } from './life-plans';
 import { Foam, Pods, Shoals, type PodSpec, type SwimShape } from './life-water';
 import { patchLit } from './lit';
 import type { PlanetBody } from './planet';
@@ -46,6 +46,8 @@ export class Life {
   frame = 0;
   /** Sine of the sun's height where the player is. */
   mu = 1;
+  /** Which way the sun is, planet axes. */
+  readonly sun = new THREE.Vector3(0, 1, 0);
   /** The player or the ship, in planet axes, and how fast it is going in m/s. */
   readonly player = { p: new THREE.Vector3(), r: 1, speed: 0 };
   /** Those presently after something, and everyone they might be after. */
@@ -96,9 +98,10 @@ export class Life {
     this.sky.add(this.skyRoot);
     body.group.add(this.root);
     world.fx.add(this.sky);
-    if (!RICH[def.type] || body.giant) return;
+    if (body.giant || def.rubble || (!RICH[def.type] && !NATIVE.has(def.type))) return;
     this.foam = new Foam(this);
-    this.populate(new Rng(hash32(def.seed, 0x11fe)));
+    // Where nothing ought to live there are only those made for it.
+    if (RICH[def.type]) this.populate(new Rng(hash32(def.seed, 0x11fe)));
     settle(this);
     const t = this.species.find((s) => s instanceof Titans);
     if (t) this.shade = this.makeShade((t as Titans).manta);
@@ -329,7 +332,8 @@ export class Life {
   }
   /** A spot near `d` where the ground stands at `want` metres, on whichever side of the waterline that is. */
   shore(d: THREE.Vector3, e: THREE.Vector3, n: THREE.Vector3, rng: Rng, reach: number, want: number): THREE.Vector3 | null {
-    if (!this.sea) return null;
+    // Lava has a shore too.
+    if (!this.sea && this.body.def.type !== 'molten') return null;
     const h0 = this.height(d) - want;
     if (Math.abs(h0) > reach * 0.8 + 5) return null;
     const a0 = rng.range(0, 6.28), at = (t: number, a: number) => vp.copy(d).multiplyScalar(this.R).addScaledVector(e, Math.cos(a) * t).addScaledVector(n, Math.sin(a) * t).normalize();
@@ -477,7 +481,7 @@ export class Life {
     if (this.frame < 3) me.speed = 0;
     this.was.copy(f);
     me.p.copy(f);
-    this.mu = vp.copy(this.body.sunDir).applyQuaternion(this.back.copy(this.body.quat).invert()).dot(f) / me.r;
+    this.mu = this.sun.copy(this.body.sunDir).applyQuaternion(this.back.copy(this.body.quat).invert()).dot(f) / me.r;
     this.gaze.set(0, 0, -1).applyQuaternion(this.world.camera.quaternion).applyQuaternion(this.back);
     // Eager at first, so the nearest are there almost at once; modest afterwards.
     this.work.run(this.frame < 90 ? 6 : 2.2);

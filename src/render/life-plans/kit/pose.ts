@@ -83,6 +83,7 @@ export class Stance {
   /** 0 to 1: eating, sunk down, out of sight; -1 to 1 head up; radians its head is turned to its left; flinching; off its feet; night. */ down = 0; low = 0; hide = 0; up = 0; look = 0; flinch = 0; limp = 0; dark = 0;
   /** Where the player is, map metres from it, and how far. */ px = 0; pz = 1e4; pd = 1e4;
   mood: Mood = 'calm';
+  /** Which way the sun is: map x, height (the sine of how high it stands), map z. */ readonly sun = new THREE.Vector3(0.5, 0.7, 0.5);
   /** How flushed it is and how brightly lit, 0 to 1: the shader reads these. */ flush = 0; glow = 0;
   /** Posed for somebody's portrait or under a saddle: no pranks. */ tame = false;
   /** Metres it goes at a comfortable walk, and the most it can do. */ walk = 1; dash = 5;
@@ -94,6 +95,8 @@ export class Stance {
   private readonly hills: number[] = []; /** Times it has been posed. */ tick = 0;
   /** From a map point to its own axes, body units. */
   local(x: number, z: number, h: number) { const dx = x - this.x, dz = z - this.z, c = Math.cos(this.head), s = Math.sin(this.head), k = 1 / this.s; return t3((dz * s - dx * c) * k, (h - this.y) * k, (dx * s + dz * c) * k); }
+  /** A map direction in its own axes. */
+  into(x: number, y: number, z: number) { const c = Math.cos(this.head), s = Math.sin(this.head); return t3(z * s - x * c, y, x * s + z * c); }
   /** And back: map x, height, map z. */
   world(x: number, y: number, z: number) { const c = Math.cos(this.head), s = Math.sin(this.head); return t3(this.x + (z * s - x * c) * this.s, this.y + y * this.s, this.z + (z * c + x * s) * this.s); }
   /** Something that follows `to` with a will of its own: `hz` how quickly, `hard` 1 stops dead and less swings past. Kept in slot `i`, for good. */

@@ -61,7 +61,7 @@ export class Odd extends Ground {
     if (!q.frame || life.frame - q.frame >= every) {
       const t = life.time.value, dt = clamp(t - S.t, 0, 0.1), me = life.player.p; q.frame = life.frame; S.dt = q.frame ? dt : 0; S.t = t; const was = S.head; S.x = w.x; S.z = w.z; S.head = w.head; if (dt > 0) S.spin += (clamp((((w.head - was + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / dt, -4, 4) - S.spin) * Math.min(1, dt * 8); S.v = w.v; S.y = vp.length() - life.R;
       S.down = clamp(w.graze, 0, 1); S.low = clamp(w.crouch, 0, 1); S.hide = w.hide; S.up = w.up; S.look = w.yaw; S.flinch = w.flinch; S.limp = w.fall ? Math.min(1, S.limp + dt * 4) : Math.max(0, S.limp - dt * 2); S.dark = smoothstep(0.1, -0.08, life.mu);
-      S.px = h.x(me) - w.x; S.pz = h.z(me) - w.z; S.pd = w.d; S.mood = w.fall ? 'afraid' : h.mood === 'flee' ? 'afraid' : h.hot || h.wrath > 0 ? 'cross' : h.mood === 'rest' && awake(this.hours, life.mu) < 0.35 ? 'asleep' : h.mood === 'visit' ? 'keen' : w.up > 0.4 ? 'wary' : 'calm';
+      S.sun.set(life.sun.dot(h.e), life.sun.dot(h.dir), life.sun.dot(h.n)); S.px = h.x(me) - w.x; S.pz = h.z(me) - w.z; S.pd = w.d; S.mood = w.fall ? 'afraid' : h.mood === 'flee' ? 'afraid' : h.hot || h.wrath > 0 ? 'cross' : h.mood === 'rest' && awake(this.hours, life.mu) < 0.35 ? 'asleep' : h.mood === 'visit' ? 'keen' : w.up > 0.4 ? 'wary' : 'calm';
       S.flush += ((S.mood === 'cross' ? 1 : S.mood === 'afraid' ? 0.45 : S.mood === 'keen' ? 0.25 : 0) - S.flush) * Math.min(1, dt * 3); S.glow = 1;
       S.tick++; this.kin.pose(this.pose, S, this.genes); q.m.set(this.pose.m);
     }

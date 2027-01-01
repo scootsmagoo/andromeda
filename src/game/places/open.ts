@@ -29,7 +29,7 @@ export interface Soul {
   pos: V3; face: V3; seed: number; cast: number; cloth: Rgb; trim: Rgb; scale?: number;
   pose: 'stand' | 'sit' | 'chair' | 'kneel' | 'wave' | 'lie' | 'work'; speed: number; hp: number; gone?: boolean;
   /** Where they are walking to, and what happens when they get there. */ goal?: V3 | null; there?: () => void; /** Metres a second when going there. */ pace?: number;
-  /** Turns to look at whoever is about. */ curious?: boolean;
+  /** Turns to look at whoever is about. */ curious?: boolean; /** On the head: 0 nothing, 1 a peaked cap, 2 a flight helmet. */ hat?: number;
   onHurt?(b: Blow): void; t?: number;
 }
 
@@ -214,7 +214,7 @@ export abstract class OpenPlace implements Place {
     const max = this.most;
     if (!this.crowd) {
       this.crowd = new Crowd(this.c.world, this.body.lit, this.group, max); this.bin.push(this.crowd);
-      this.walkers = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), act: new Float32Array(max * ACT), tumble: new Float32Array(max * 5) };
+      this.walkers = { count: 0, pos: new Float32Array(max * 3), dir: new Float32Array(max * 3), up: new Float32Array(max * 3), speed: new Float32Array(max), seed: new Uint32Array(max), scale: new Float32Array(max).fill(1), uniform: new Float32Array(max * 3), trim: new Float32Array(max * 3), cast: new Uint8Array(max), hat: new Uint8Array(max), act: new Float32Array(max * ACT), tumble: new Float32Array(max * 5) };
     }
     const w = this.walkers!, eye = this.me;
     if (list.length > max) list.sort(this.byNear); w.count = Math.min(max, list.length);
@@ -225,7 +225,7 @@ export abstract class OpenPlace implements Place {
         if (d < 0.35) { s.goal = null; s.there?.(); } else { a.divideScalar(d); s.face.lerp(a, damp(6, dt)).normalize(); s.speed = v; s.pos.addScaledVector(a, Math.min(d, v * dt)); const to = this.S.shove(s.pos.x, s.pos.y + 0.1, s.pos.z, 0.3); if (to) { s.pos.x = to[0]; s.pos.z = to[1]; } s.pos.y = Math.max(this.ground(s.pos.x, s.pos.z), this.S.floor(s.pos.x, s.pos.y + 0.3, s.pos.z)); }
       } else if (s.curious && s.hp > 0 && this.c.feet) { a.copy(eye).sub(s.pos).setY(0); if (a.length() < 9 && a.length() > 0.4) s.face.lerp(a.normalize(), damp(2.5, dt)).normalize(); }
       s.pos.toArray(w.pos, i * 3); s.face.toArray(w.dir, i * 3); UP.toArray(w.up, i * 3);
-      w.speed[i] = s.speed; w.seed[i] = s.seed; w.scale![i] = s.scale ?? 1; w.cast![i] = s.cast; w.uniform!.set(s.cloth, i * 3); w.trim!.set(s.trim, i * 3);
+      w.speed[i] = s.speed; w.seed[i] = s.seed; w.scale![i] = s.scale ?? 1; w.cast![i] = s.cast; w.hat![i] = s.hat ?? 0; w.uniform!.set(s.cloth, i * 3); w.trim!.set(s.trim, i * 3);
       const A = w.act!, o = i * ACT; A.fill(0, o, o + ACT); w.tumble!.fill(0, i * 5, i * 5 + 5);
       const wave = Math.sin(this.t * 7) * 0.12;
       if (s.pose === 'wave' && !s.goal) { A[o] = 0.34 + wave; A[o + 1] = 1.92; A[o + 2] = -0.12; A[o + 3] = 1; }

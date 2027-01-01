@@ -3,7 +3,7 @@
 export interface Post { x: number; z: number; /** Turn about up, as three has it. */ r: number }
 export interface Box extends Post { hx: number; hz: number; y0: number; y1: number; /** Can be stood on. */ top?: boolean; /** So that it can be taken away again: a door. */ id?: string }
 /** A floor to walk on, sloping by `sx` and `sz` metres a metre along its own axes. */
-export interface Slab extends Post { hx: number; hz: number; y: number; sx?: number; sz?: number; id?: string }
+export interface Slab extends Post { hx: number; hz: number; y: number; sx?: number; sz?: number; id?: string; /** An oval and not a box: the floor of a round room. */ round?: boolean }
 /** The underside of something. */
 export type Lid = Slab;
 
@@ -28,7 +28,7 @@ export class Solids {
     let f = -Infinity;
     if (Math.hypot(x, z) > this.reach) return f;
     for (const s of this.slabs) { const h = over(s, x, z); if (h !== null && h > f && y > h - STEP - 0.25) f = h; }
-    for (const b of this.boxes) if (b.top && b.y1 > f && y > b.y1 - STEP) { const [u, v] = inTo(b, x, z); if (Math.abs(u) < b.hx && Math.abs(v) < b.hz) f = b.y1; }
+    for (const b of this.boxes) if (b.top && b.y1 > f && y > b.y1 - STEP && !far(b, x, z, 0)) { const [u, v] = inTo(b, x, z); if (Math.abs(u) < b.hx && Math.abs(v) < b.hz) f = b.y1; }
     return f;
   }
   ceiling(x: number, y: number, z: number): number {
@@ -44,7 +44,7 @@ export class Solids {
     for (let turn = 0; turn < 3; turn++) {
       let any = false;
       for (const b of this.boxes) {
-        if (y > b.y1 - (b.top ? STEP : 0.12) || y + TALL < b.y0) continue;
+        if (y > b.y1 - (b.top ? STEP : 0.12) || y + TALL < b.y0 || far(b, x, z, r)) continue;
         const [u, v] = inTo(b, x, z), du = Math.abs(u) - b.hx, dv = Math.abs(v) - b.hz;
         if (du >= r || dv >= r) continue;
         let nu = u, nv = v;
@@ -60,7 +60,7 @@ export class Solids {
   /** A board counts as a hand thick: whoever asks does it in strides of a foot, and an eye would be through it. */
   inside(x: number, y: number, z: number): boolean {
     if (Math.hypot(x, z) > this.reach) return false;
-    for (const b of this.boxes) if (y > b.y0 && y < b.y1) { const [u, v] = inTo(b, x, z); if (Math.abs(u) < Math.max(b.hx, 0.16) && Math.abs(v) < Math.max(b.hz, 0.16)) return true; }
+    for (const b of this.boxes) if (y > b.y0 && y < b.y1 && !far(b, x, z, 0.16)) { const [u, v] = inTo(b, x, z); if (Math.abs(u) < Math.max(b.hx, 0.16) && Math.abs(v) < Math.max(b.hz, 0.16)) return true; }
     for (const s of this.slabs) { const h = over(s, x, z); if (h !== null && y < h && y > h - 0.3) return true; }
     for (const s of this.lids) { const h = over(s, x, z); if (h !== null && y > h && y < h + 0.3) return true; }
     return false;
@@ -83,7 +83,9 @@ export class Solids {
     return true;
   }
 }
-const over = (s: Slab, x: number, z: number): number | null => { const [u, v] = inTo(s, x, z); return Math.abs(u) <= s.hx && Math.abs(v) <= s.hz ? s.y + (s.sx ?? 0) * u + (s.sz ?? 0) * v : null; };
+/** Nowhere near it, whichever way it is turned: cheaper to ask than a sine. */
+const far = (b: Post & { hx: number; hz: number }, x: number, z: number, r: number) => { const e = b.hx + b.hz + r; return Math.abs(b.x - x) > e || Math.abs(b.z - z) > e; };
+const over = (s: Slab, x: number, z: number): number | null => { if (far(s, x, z, 0)) return null; const [u, v] = inTo(s, x, z); return (s.round ? (u / s.hx) ** 2 + (v / s.hz) ** 2 <= 1 : Math.abs(u) <= s.hx && Math.abs(v) <= s.hz) ? s.y + (s.sx ?? 0) * u + (s.sz ?? 0) * v : null; };
 
 export interface Hide { x: number; z: number; /** Towards what shields it. */ ax: number; az: number; low: boolean }
 /** Places to get behind: along the long sides of anything about the right size. */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU, clamp, damp, mixRgb, type Rgb } from '../../core/math';
 import { Rng, hash32 } from '../../core/rng';
 import { spare, spent } from '../../core/spare';
-import { DUCT, walkable, type HLink, type HRoom, type HuskPlan } from '../../universe/husk';
+import { DUCT, LAP, walkable, type HLink, type HRoom, type HuskPlan } from '../../universe/husk';
 import { Plan, roofAt, shell, within, type Area, type Coat, type Solid } from '../inside-two-deck';
 import { LAMPS, makeLit, type LitUniforms } from '../lit';
 import { RoomDeck } from '../roomdeck';
@@ -49,11 +49,11 @@ class Aim extends THREE.Object3D {
 }
 
 export class HuskDeck extends RoomDeck {
-  readonly plan: Plan; readonly skin: Skin; readonly signs = new Signs(1024, 256);
+  readonly plan: Plan; /** What feet go by. */ readonly feet: Plan; readonly skin: Skin; readonly signs = new Signs(1024, 256);
   readonly door; readonly doors = new Map<string, Door>();
   /** How much light each breaker's rooms are to have, and have; and what colour, white unless something is wrong. */ readonly power: number[]; readonly level: number[]; readonly tint: THREE.Color[]; /** Shakes the light of a section, 0 to 1. */ readonly fuss: number[];
   /** Lamps of no breaker's: a spark, an eye, a hole in the roof. */ readonly extra: Lamp[] = [];
-  readonly bulbs: Bulb[] = []; readonly windows: { x: number; z: number; a: number; w: number }[] = [];
+  readonly bulbs: Bulb[] = []; /** Fittings that have had enough. */ private dead: { x: number; z: number; area: number; sec: number }[] = []; /** What the whole place leans towards. */ readonly mood = new THREE.Color(1, 1, 1); readonly windows: { x: number; z: number; a: number; w: number }[] = [];
   gravity = 9.2; out: Outdoors | null = null; readonly deep: boolean;
   private us: HullUniforms[] = []; private lit: LitUniforms; private bin: { dispose(): void }[] = []; private work: Generator<void, void> | null; private built = false; private sky: Record<string, THREE.IUniform>; private pane: THREE.ShaderMaterial; private fake: THREE.ShaderMaterial; private fakeU: Record<string, THREE.IUniform>; private near: { b: Bulb; w: number }[] = []; private wait = 0; private holes: { lamp: Lamp; beam: THREE.Mesh | null }[] = []; private t = 0;
   /** Done with the walls up and before the light is worked out: whatever a tale wants added to a section for good. */ dress: ((k: Kit, sec: number, d: HuskDeck) => void) | null = null;
@@ -61,7 +61,7 @@ export class HuskDeck extends RoomDeck {
   constructor(world: World, readonly H: HuskPlan, o: { id: string; name: string }, skin: number, private lean = false) {
     super(world, { ...o, seed: H.seed }, 120); this.skin = SKINS[skin % SKINS.length]!; this.deep = H.rooms.some((r) => r.deep);
     this.door = { pos: V(H.door.x, 0, H.door.z), face: V(0, 0, -1) }; this.glow.setRGB(0.011, 0.0118, 0.0135);
-    this.plan = walkable(H, (r, l) => this.coatOf(r, l)); const n = H.secs.length; this.power = Array(n).fill(0); this.level = Array(n).fill(0); this.fuss = Array(n).fill(0); this.tint = H.secs.map(() => new THREE.Color(1, 1, 1));
+    this.plan = walkable(H, (r, l) => this.coatOf(r, l)); this.feet = walkable(H, undefined, undefined, LAP); if (H.tale === 'garden') this.plan.areas[H.rooms.findIndex((r) => r.id === 'garden')]!.bare = { roof: true }; const n = H.secs.length; this.power = Array(n).fill(0); this.level = Array(n).fill(0); this.fuss = Array(n).fill(0); this.tint = H.secs.map(() => new THREE.Color(1, 1, 1));
     this.lit = makeLit(); this.lit.uSunE.value.setRGB(0, 0, 0); this.lit.uSkyAmb.value.setRGB(0, 0, 0); this.lit.uStarAmb.value.copy(this.glow);
     const D = world.tex.detail, u = this.sky = { uInv: { value: new THREE.Matrix3() }, uDetail: { value: D }, uSun: { value: V(0.3, 0.6, 0.2).normalize() }, uSunC: { value: new THREE.Color(8, 8, 8) }, uAir: { value: new THREE.Color(0.3, 0.5, 0.8) }, uThick: { value: 0 }, uGround: { value: new THREE.Color(0.2, 0.19, 0.18) }, uBall: { value: new THREE.Vector4(0, 1, 0, 1) }, uBallA: { value: new THREE.Color() }, uBallB: { value: new THREE.Color() }, uBand: { value: new THREE.Vector2() }, uT: { value: 0 }, uFake: { value: 0 } };
     const mk = (un: Record<string, THREE.IUniform>) => this.own(new THREE.ShaderMaterial({ uniforms: un, side: THREE.DoubleSide, vertexShader: SKY_V, fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\n${SKY}` }));
@@ -82,7 +82,7 @@ export class HuskDeck extends RoomDeck {
   draw(fn: (k: Kit) => void, x = 0, y = 0, z = 0, a = 0) { const k = new Kit(); k.fine = 1.6; fn(k); return this.part(k, x, y, z, a); }
   floor(x: number, y: number, z: number) { return this.plan.floor(x, y, z); }
   ceiling(x: number, y: number, z: number) { return this.plan.ceiling(x, y, z); }
-  collide(p: THREE.Vector3, r: number) { this.plan.collide(p, r); }
+  collide(p: THREE.Vector3, r: number) { this.feet.collide(p, r); }
   ray(from: THREE.Vector3, dir: THREE.Vector3, max: number) { return this.plan.ray(from, dir, max); }
 
   private coatOf(r: HRoom | null, l: HLink | null): Coat {
@@ -91,14 +91,14 @@ export class HuskDeck extends RoomDeck {
     return { wall, wk: ribs ? K.metal : S.tile && (f === 'med' || f === 'wash' || f === 'mess' || f === 'lab') ? K.tile : K.wall, dado: f === 'med' ? mixRgb(S.dado, [0.5, 0.5, 0.5], 0.4) : S.dado, dk: K.metal, dh: l ? 0.75 : 1.1, trim: S.trim, floor: ribs || f === 'control' || f === 'radio' ? [S.floor[0] * 0.8, S.floor[1] * 0.8, S.floor[2] * 0.8] : S.floor, fk: ribs ? K.deck : f === 'bunks' || f === 'office' || f === 'hall' ? K.metal : K.tile, roof: S.roof, rk: ribs ? K.metal : K.wall };
   }
   private lamps() {
-    const S = this.skin; for (const q of this.H.rooms) { const i = this.H.rooms.indexOf(q), nx = q.r ? 1 : Math.max(1, Math.round(q.hx / 3)), nz = q.r ? 1 : Math.max(1, Math.round(q.hz / 3)), P = 5.2 + Math.min(4, (q.hx * q.hz) / 12); for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const x = q.x + (((a + 0.5) / nx) * 2 - 1) * q.hx, z = q.z + (((b + 0.5) / nz) * 2 - 1) * q.hz; if (q.hole && Math.hypot(x - q.hole.x, z - q.hole.z) < q.hole.r + 0.5) continue; this.bulbs.push({ x, y: Math.min(q.h + 0.1, roofAt(this.plan.areas[i]!, x, z) - 0.25), z, c: q.fit === 'green' ? [1, 0.72, 0.86] : q.deep ? [1, 0.84, 0.62] : S.warm, p: P, k: 2.2, sec: q.sec, area: i }); } }
+    const S = this.skin; for (const q of this.H.rooms) { const i = this.H.rooms.indexOf(q), nx = q.r ? 1 : Math.max(1, Math.round(q.hx / 3)), nz = q.r ? 1 : Math.max(1, Math.round(q.hz / 3)), P = (5.2 + Math.min(4, (q.hx * q.hz) / 12)) * (0.75 + 0.5 * ((hash32(this.H.seed, i, 5) % 100) / 100)), dead = hash32(this.H.seed, i, 9) % (nx * nz + 1); for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const x = q.x + (((a + 0.5) / nx) * 2 - 1) * q.hx, z = q.z + (((b + 0.5) / nz) * 2 - 1) * q.hz; if (nx * nz > 1 && a * nz + b === dead && q.fit !== 'green') { this.dead.push({ x, z, area: i, sec: q.sec }); continue; } if (q.hole && Math.hypot(x - q.hole.x, z - q.hole.z) < q.hole.r + 0.5) continue; this.bulbs.push({ x, y: Math.min(q.h + 0.1, roofAt(this.plan.areas[i]!, x, z) - 0.25), z, c: q.fit === 'green' ? [1, 0.72, 0.86] : q.deep ? [1, 0.84, 0.62] : S.warm, p: P, k: 2.2, sec: q.sec, area: i }); } }
     this.H.links.forEach((l, i) => { if (l.gate !== 'vent') this.bulbs.push({ x: l.x, y: 2.15, z: l.z, c: S.warm, p: 3, k: 1.6, sec: l.sec, area: this.H.rooms.length + i }); });
   }
 
   // ---- Doors
 
   private hang(l: HLink) {
-    const S = this.skin, X = l.axis === 'x', a = X ? Math.PI / 2 : 0, d: Door = { l, k: 0, want: 0, parts: [], solids: [] }, put = (t: number, fn: (k: Kit) => void, side: number, go: number, drop?: number) => { const m = this.draw(fn, X ? t : l.c, 0, X ? l.c : t, a); d.parts.push({ m, ax: X ? 0 : side, az: X ? -side : 0, go, drop }); }, wall = (t: number, e = 0.09) => d.solids.push(this.plan.solid({ x: X ? t : l.c, z: X ? l.c : t, hx: X ? e : l.hw + 0.1, hz: X ? l.hw + 0.1 : e, b: 0, t: 2.5, on: () => d.k < 0.72 }));
+    const S = this.skin, X = l.axis === 'x', a = X ? Math.PI / 2 : 0, d: Door = { l, k: 0, want: 0, parts: [], solids: [] }, put = (t: number, fn: (k: Kit) => void, side: number, go: number, drop?: number) => { const m = this.draw(fn, X ? t : l.c, 0, X ? l.c : t, a); d.parts.push({ m, ax: X ? 0 : side, az: X ? -side : 0, go, drop }); }, wall = (t: number, e = 0.09) => d.solids.push(this.plan.solid(this.feet.solid({ x: X ? t : l.c, z: X ? l.c : t, hx: X ? e : l.hw + 0.1, hz: X ? l.hw + 0.1 : e, b: 0, t: 2.5, on: () => d.k < 0.72 })));
     const leaf = (s: number) => (k: Kit) => { k.mat(S.dado, K.metal, 2 + s).box((s * l.hw) / 2, 0.02, 0, l.hw - 0.012, 2.34, 0.09, 0.02); k.mat(S.steel, K.metal, 1).box((s * l.hw) / 2, 0.16, 0, l.hw * 0.74, 0.7, 0.115, 0.03); k.mat([0.02, 0.022, 0.026], K.glass).box((s * l.hw) / 2, 1.35, 0, 0.34, 0.46, 0.1, 0.06); k.mat(S.trim, K.metal).box(s * 0.05, 1.02, 0, 0.06, 0.2, 0.14, 0.02); k.mat([0.5, 0.32, 0.03], K.hazard).box((s * l.hw) / 2, 0.03, 0, l.hw * 0.96, 0.1, 0.105); }, mid = (l.t0 + l.t1) / 2;
     if (l.gate === 'slide') { put(mid, leaf(-1), -1, l.hw); put(mid, leaf(1), 1, l.hw); wall(mid); }
     else if (l.gate === 'cycle') { for (const t of [l.t0 + 0.22, l.t1 - 0.22]) { put(t, leaf(-1), -1, l.hw); put(t, leaf(1), 1, l.hw); wall(t); } }
@@ -115,22 +115,25 @@ export class HuskDeck extends RoomDeck {
   }
   private *section(s: number): Generator<void, void> {
     const { H, plan, skin: S } = this, k = new Kit(), r = new Rng(hash32(H.seed, 0xdeca, s)), signs = this.signs, nR = H.rooms.length, mine = (i: number) => (i < nR ? H.rooms[i]!.sec : H.links[i - nR]!.sec) === s;
-    for (let i = 0; i < plan.areas.length; i++) if (mine(i)) { shell(k, plan, i); yield; if (i < nR) { this.fabric(k, H.rooms[i]!, plan.areas[i]!, r); yield; } else this.passage(k, H.links[i - nR]!, r); yield; }
+    for (let i = 0; i < plan.areas.length; i++) if (mine(i)) { k.fine = 1.7; shell(k, plan, i); k.fine = 1; yield; if (i < nR) { this.fabric(k, H.rooms[i]!, plan.areas[i]!, r); yield; } else this.passage(k, H.links[i - nR]!, r); yield; }
     for (const p of H.things) { if (H.rooms.find((q) => q.id === p.room)!.sec !== s) continue; drawThing({ k, S, r, p, signs, bulb: () => undefined }); yield; }
     for (const b of this.bulbs) if (b.sec === s && b.area < nR) { const top = roofAt(plan.areas[b.area]!, b.x, b.z); k.mat(S.steel, K.metal); const along = H.rooms[b.area]!.along === 'x'; k.at(b.x, 0, b.z, () => { k.mat(S.steel).box(0, b.y + 0.05, 0, 1.3, 0.1, 0.3, 0.02); for (const q of [-1, 1]) k.rod([q * 0.5, b.y + 0.1, 0], [q * 0.5, top + 0.05, 0], 0.012, 5); live(k, b.c, 5).box(0, b.y + 0.03, 0, 1.2, 0.025, 0.2); }, along ? 0 : Math.PI / 2); }
+    for (const b of this.dead) if (b.sec === s) { const top = roofAt(plan.areas[b.area]!, b.x, b.z); k.at(b.x + 0.4, top - 0.75, b.z, () => { k.mat(S.steel).box(0, 0, 0, 1.3, 0.1, 0.3, 0.02); k.mat([0.4, 0.4, 0.38], K.glass).box(0, -0.02, 0, 1.2, 0.025, 0.2); }, H.rooms[b.area]!.along === 'x' ? 0 : Math.PI / 2, 0, 0.5); k.mat(DARK).rod([b.x + 0.95, top - 0.45, b.z], [b.x + 0.95, top + 0.05, b.z], 0.01, 4); k.rod([b.x - 0.1, top - 1.1, b.z], [b.x - 0.45, top + 0.05, b.z + 0.1], 0.008, 4); }
     yield; this.dress?.(k, s, this); yield;
     const n = k.nv; for (let i = 0; i < n; i += 900) { k.bake((x, y, z, nx, ny, nz, o) => this.light(s, x, y, z, nx, ny, nz, o), i, Math.min(n, i + 900)); yield; }
     const u = hullUniforms(this.world.tex.detail, livery(null), signs.tex); u.uRoom!.value.set(4, 1, 6, 0); u.uMist!.value.set(0, 0, 0, 0); u.uDim!.value.setRGB(0, 0, 0); u.uBurn!.value = 0; this.us[s] = u; yield;
     const m = new THREE.Mesh(this.own(k.build()), this.own(hullMaterial(this.lit, u, 'rooms'))); m.receiveShadow = true; m.castShadow = true; this.group.add(m); yield;
   }
   private light(s: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Rgb) {
-    const A = this.plan.areas; let r = 0.17, g = 0.17, b = 0.18; const h = 0.8 + 0.2 * ny; r *= h; g *= h; b *= h;
+    const A = this.plan.areas; let r = 0.1, g0 = 0.1, b = 0.11; const h = 0.8 + 0.2 * ny; r *= h; g0 *= h; b *= h;
     for (const l of this.bulbs) {
       if (l.sec !== s) continue; const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 200) continue; const d = Math.sqrt(d2) + 1e-4, c = (nx * dx + ny * dy + nz * dz) / d, w = c > 0 ? 0.12 + 0.88 * c : 0.12 * (1 + c); let e = (l.p * w) / (1 + d2 / (l.k * l.k)); if (!within(A[l.area]!, x, z, 0.3)) e *= 0.1;
-      r += l.c[0] * e; g += l.c[1] * e; b += l.c[2] * e;
+      r += l.c[0] * e; g0 += l.c[1] * e; b += l.c[2] * e;
     }
+    // Corners are dark and nobody has dusted.
+    { let e = 9; for (const o of A) { if (!within(o, x, z, 0.05)) continue; const d = o.r ? o.r - Math.hypot(x - o.x, z - o.z) : Math.min(o.hx - Math.abs(x - o.x), o.hz - Math.abs(z - o.z)); e = Math.min(e, Math.abs(ny) > 0.7 ? d : Math.min(y, Math.max(0, o.h - y))); } const g = (0.5 + 0.5 * Math.min(1, e / 0.9)) * (0.82 + 0.18 * Math.sin(x * 1.7 + z * 2.3) * Math.sin(z * 1.1 - y * 2.9)); r *= g; g0 *= g; b *= g; }
     let q = 1; if (ny > 0.9 && y < 0.1) for (const o of this.plan.near(x, z)) { if (o.on || o.t < 0.35 || o.b > 0.25) continue; const c = Math.cos(o.a ?? 0), n = Math.sin(o.a ?? 0), ux = x - o.x, uz = z - o.z, e = Math.max(Math.abs(ux * c - uz * n) - o.hx, Math.abs(ux * n + uz * c) - o.hz); q = Math.min(q, clamp(0.35 + e * 1.3, 0.3, 1)); }
-    out[0] = r * q; out[1] = g * q; out[2] = b * q;
+    out[0] = r * q; out[1] = g0 * q; out[2] = b * q;
   }
   /** What a room has on its walls and roof before anybody moves in. */
   private fabric(k: Kit, q: HRoom, A: Area, r: Rng) {
@@ -138,6 +141,10 @@ export class HuskDeck extends RoomDeck {
     // Skirting, and ribs that carry the roof.
     if (!q.r) { const X = q.along === 'x', run = X ? q.hx : q.hz, half = X ? q.hz : q.hx, n = Math.max(1, Math.round(run / 1.6)); for (let i = 0; i <= n; i++) { const t = (i / n) * 2 - 1, u = t * (run - 0.06); for (const sg of [-1, 1]) { const x = X ? q.x + u : q.x + sg * (half - 0.05), z = X ? q.z + sg * (half - 0.05) : q.z + u; if (!free(x, z, 0.35)) continue; k.mat(S.steel, K.metal, 3).box(x, 0, z, X ? 0.12 : 0.1, q.h, X ? 0.1 : 0.12, 0.02); }
         if (q.roof === 'barrel') { const m = 9; k.mat(S.steel, K.metal, 3); for (let j = 0; j < m; j++) { const P = (v: number): [number, number, number] => { const f = -Math.cos(v * Math.PI), y = q.h + q.rise * Math.sqrt(Math.max(0, 1 - f * f)) - 0.05; return X ? [q.x + u, y, q.z + f * (half - 0.05)] : [q.x + f * (half - 0.05), y, q.z + u]; }; k.bar(P(j / m), P((j + 1) / m), 0.1, 0.1); } } else if (!q.hole) { k.mat(S.steel, K.metal, 3); if (X) k.box(q.x + u, q.h - 0.16, q.z, 0.12, 0.16, half * 2, 0.02); else k.box(q.x, q.h - 0.16, q.z + u, half * 2, 0.16, 0.12, 0.02); } } }
+    // The wall under a barrel's end is straight between its corners and the barrel is not: something behind it, so that no stars get in.
+    if (!q.r && q.roof === 'barrel') { const X = q.along === 'x', half = X ? q.hz : q.hx, run = (X ? q.hx : q.hz) + 0.015; k.mat(S.wall, K.metal, 2); for (const s of [-1, 1]) for (let i = 0; i < 24; i++) { const P = (j: number, up: boolean): [number, number, number] => { const f = -Math.cos((j / 24) * Math.PI), y = up ? q.h + q.rise * Math.sqrt(Math.max(0, 1 - f * f)) + 0.12 : q.h - 0.4; return X ? [q.x + s * run, y, q.z + f * (half + 0.1)] : [q.x + f * (half + 0.1), y, q.z + s * run]; }; const c = [P(i, false), P(i + 1, false), P(i + 1, true), P(i, true)] as const; if (X ? s > 0 : s < 0) k.quad(c[1], c[0], c[3], c[2]); else k.quad(c[0], c[1], c[2], c[3]); k.quad(...(X ? s > 0 : s < 0) ? [c[0], c[1], c[2], c[3]] as const : [c[1], c[0], c[3], c[2]] as const); } }
+    // Rust that has run, and damp that has not dried.
+    for (let i = 0, n = Math.round((q.hx + q.hz) * (1 + 3 * S.worn) * (this.lean ? 0.4 : 1)); i < n && !q.r; i++) { const s = r.int(0, 3), X = s % 2 === 0, u = r.range(-0.95, 0.95) * (X ? q.hx : q.hz), e = (X ? q.hz : q.hx) - 0.006, x = q.x + (X ? u : (s === 1 ? -1 : 1) * e), z = q.z + (X ? (s === 0 ? -1 : 1) * e : u), a = [0, Math.PI / 2, Math.PI, -Math.PI / 2][s]!; if (!free(x, z, 0.4)) continue; const y1 = r.range(0.7, q.h - 0.15), c = r.pick([[0.13, 0.06, 0.025], [0.07, 0.06, 0.045], [0.1, 0.09, 0.06]] as Rgb[]); k.at(x, 0, z, () => { for (let j = 0, m = r.int(2, 6); j < m; j++) { const o = r.range(-0.22, 0.22), w = r.range(0.006, 0.028), L = Math.min(y1 - 0.1, r.range(0.2, 1.4)), y = y1 - r.range(0, 0.06); k.mat(mixRgb(c, S.wall, r.range(0.1, 0.6)), K.metal, j).quad([o - w * 0.2, y - L, j * 0.0006], [o + w * 0.2, y - L, j * 0.0006], [o + w, y, j * 0.0006], [o - w, y, j * 0.0006]); } }, a); }
     // Pipes and a cable tray, along one wall, dipping for nobody.
     if (!garden && !q.r) { const sg = r.chance(0.5) ? 1 : -1, X = q.along === 'x', half = X ? q.hz : q.hx, run = X ? q.hx : q.hz; for (let i = 0; i < 3; i++) { const o = sg * (half - 0.14 - i * 0.13), y = q.h - 0.22 - (i % 2) * 0.05; k.mat(r.pick([S.trim, RUST, S.steel, S.dado]), K.metal, i); const P = (t: number): [number, number, number] => (X ? [q.x + t, y, q.z + o] : [q.x + o, y, q.z + t]); k.rod(P(-run), P(run), 0.035 + i * 0.012, 7); for (let j = -1; j <= 1; j++) { const [x, yy, z] = P(j * run * 0.6); k.ball(x, yy, z, 0.07, 8); } } }
     const fs = Math.round(q.hx * q.hz * (q.bare ? 0.1 : 0.22) * (this.lean ? 0.5 : 1)); for (let i = 0; i < fs; i++) { const x = q.x + r.range(-0.9, 0.9) * (q.r ? q.r * 0.68 : q.hx), z = q.z + r.range(-0.9, 0.9) * (q.r ? q.r * 0.68 : q.hz); if (!this.plan.near(x, z).some((o) => Math.hypot(o.x - x, o.z - z) < Math.hypot(o.hx, o.hz) + 0.2)) litterAt(k, r, x, z, S); }
@@ -152,7 +159,7 @@ export class HuskDeck extends RoomDeck {
     }
     const H = q.hole, n = 44, ring = Array.from({ length: n }, (_, i) => H.r * (0.8 + 0.25 * Math.sin(i * 1.7 + this.H.seed % 7) * Math.sin(i * 0.6) + r.range(-0.1, 0.12))), edge = (a: number) => { const c = Math.cos(a), s = Math.sin(a); if (q.r) { const ox = H.x - q.x, oz = H.z - q.z, B = ox * c + oz * s, C = ox * ox + oz * oz - q.r * q.r; return -B + Math.sqrt(Math.max(0, B * B - C)); } return Math.min(Math.abs(c) > 1e-6 ? (q.x + Math.sign(c) * q.hx - H.x) / c : 1e9, Math.abs(s) > 1e-6 ? (q.z + Math.sign(s) * q.hz - H.z) / s : 1e9); };
     const as = Array.from({ length: n }, (_, i) => (i / n) * TAU); if (!q.r) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const a = (Math.atan2(q.z + sz * q.hz - H.z, q.x + sx * q.hx - H.x) + TAU) % TAU; let b = 0; for (let i = 1; i < n; i++) if (Math.abs(as[i]! - a) < Math.abs(as[b]! - a)) b = i; as[b] = a; }
-    k.mat(S.roof, K.wall); const m = 6, at = k.nv; for (let i = 0; i <= n; i++) { const a = as[i % n]!, e = edge(a), c = Math.cos(a), s = Math.sin(a); for (let j = 0; j <= m; j++) { const d = ring[i % n]! + (e - ring[i % n]!) * (j / m), x = H.x + c * d, z = H.z + s * d; k.vert(x, roofAt(A, q.x + (x - q.x) * 0.9995, q.z + (z - q.z) * 0.9995), z, 0, -1, 0, x, z); } } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const p = at + i * (m + 1) + j; k.face(p, p + 1, p + m + 2); k.face(p, p + m + 2, p + m + 1); }
+    k.mat(S.roof, K.wall); const m = 6, at = k.nv; for (let i = 0; i <= n; i++) { const a = as[i % n]!, e = edge(a), c = Math.cos(a), s = Math.sin(a); for (let j = 0; j <= m; j++) { const d = ring[i % n]! + (e - ring[i % n]!) * (j / m), x = H.x + c * d, z = H.z + s * d; k.vert(x, j === m ? q.h - 0.06 : roofAt(A, x, z), z, 0, -1, 0, x, z); } } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const p = at + i * (m + 1) + j; k.face(p, p + 1, p + m + 2); k.face(p, p + m + 2, p + m + 1); }
     // Plate peeled back, wires, and what came down.
     for (let i = 0; i < n; i += 2) { const a = as[i]!, c = Math.cos(a), s = Math.sin(a), d = ring[i]!, x = H.x + c * d, z = H.z + s * d, y = roofAt(A, x, z), L = r.range(0.25, 0.7), b = as[(i + 1) % n]!, w = r.range(0.16, 0.34); k.mat(i % 4 ? S.steel : S.roof, K.metal, i); const P = (t: number, o: number): [number, number, number] => [x - c * t * L * 0.55 - s * o, y - t * L, z - s * t * L * 0.55 + c * o]; k.quad(P(0, -w), P(0, w), P(1, w * 0.3), P(1, -w * 0.4)); k.quad(P(1, -w * 0.4), P(1, w * 0.3), P(0, w), P(0, -w)); if (i % 6 === 0) { k.mat(DARK); k.rod([x, y, z], [x - c * 0.3, y - r.range(0.6, 1.5), z - s * 0.3], 0.012, 5); } void b; }
     for (let i = 0; i < 14; i++) { const a = r.range(0, TAU), d = H.r * Math.sqrt(r.next()) * 1.1, x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d; if (Math.hypot(x - q.x, z - q.z) > Math.min(q.hx, q.hz) - 0.3) continue; k.mat(i % 3 ? mixRgb(S.roof, this.out?.ground ?? [0.2, 0.2, 0.2], 0.6) : S.steel, K.metal, i).at(x, 0.03, z, () => k.box(0, 0, 0, r.range(0.1, 0.5), r.range(0.03, 0.14), r.range(0.1, 0.4), 0.02), r.range(0, 6), r.range(-0.25, 0.25)); }
@@ -185,13 +192,14 @@ export class HuskDeck extends RoomDeck {
     const view = this.world.camera.matrixWorldInverse, put = (L: LitUniforms, i: number, x: number, y: number, z: number, r: number, c: Rgb, p: number) => { a_.set(x, y, z).applyMatrix4(M).applyMatrix4(view); L.uLamp.value[i]!.set(a_.x, a_.y, a_.z, r); L.uLampC.value[i]!.set(c[0] * p, c[1] * p, c[2] * p); };
     let n = 0, m = 0; const S = this.world.self; this.extraNear.length = 0; for (const e of this.extra) if (e.p > 0.002) this.extraNear.push(e); if (this.extraNear.length > LAMPS) this.extraNear.sort(this.closer);
     for (const e of this.extraNear) { if (n < LAMPS) put(this.lit, n++, e.x, e.y, e.z, e.r, e.c, e.p); if (m < 5) put(S, m++, e.x, e.y, e.z, e.r, e.c, e.p); }
-    for (const q of this.near) { if (m >= LAMPS) break; const p = this.level[q.b.sec]! * q.b.p * 1.1; if (p > 0.01) put(S, m++, q.b.x, q.b.y, q.b.z, 9, q.b.c, p); } this.lit.uLampN.value = n; S.uLampN.value = m;
+    for (const q of this.near) { if (m >= LAMPS) break; const p = this.level[q.b.sec]! * q.b.p * 1.1; if (p > 0.01) put(S, m++, q.b.x, q.b.y, q.b.z, 9, this.shade(q.b), p); } this.lit.uLampN.value = n; S.uLampN.value = m;
   }
+  private sh: Rgb = [1, 1, 1]; private shade(b: Bulb): Rgb { const t = this.tint[b.sec]!, M = this.mood, o = this.sh; o[0] = b.c[0] * t.r * M.r; o[1] = b.c[1] * t.g * M.g; o[2] = b.c[2] * t.b * M.b; return o; }
   private extraNear: Lamp[] = []; private eye = V(); private closer = (a: Lamp, b: Lamp) => (a.x - this.eye.x) ** 2 + (a.z - this.eye.z) ** 2 - (b.x - this.eye.x) ** 2 - (b.z - this.eye.z) ** 2;
   override update(dt: number, time: number, cam: THREE.Vector3) {
     if (this.work) { const have = spare(11), t = performance.now(); let d = false; do d = !!this.work.next().done; while (!d && performance.now() - t < Math.max(3, have)); spent(performance.now() - t); if (d) this.work = null; }
-    super.update(dt, time, cam); this.t += dt; this.toLocal(cam, this.eye); this.sky.uT!.value = time % 3600; this.sky.uInv!.value.setFromMatrix4(m4_.makeRotationFromQuaternion(q_.copy(this.quat).invert()));
-    for (let i = 0; i < this.power.length; i++) { this.level[i]! += (this.power[i]! - this.level[i]!) * damp(4, dt); const f = this.fuss[i]!, n = f > 0 ? 1 - f * (Math.sin(this.t * 23 + i) * Math.sin(this.t * 7.3 + i * 2) > 0.35 ? 0.85 : 0.1 * Math.sin(this.t * 61)) : 1, v = Math.max(0, this.level[i]! * n), u = this.us[i], c = this.tint[i]!; if (u) { u.uDim!.value.setRGB(c.r * v, c.g * v, c.b * v); u.uBurn!.value = v; u.uTime!.value = time % 3600; } }
+    super.update(dt, time, cam); this.world.eye = 0.92; this.t += dt; this.toLocal(cam, this.eye); this.sky.uT!.value = time % 3600; this.sky.uInv!.value.setFromMatrix4(m4_.makeRotationFromQuaternion(q_.copy(this.quat).invert()));
+    for (let i = 0; i < this.power.length; i++) { this.level[i]! += (this.power[i]! - this.level[i]!) * damp(4, dt); const f = this.fuss[i]!, n = f > 0 ? 1 - f * (Math.sin(this.t * 23 + i) * Math.sin(this.t * 7.3 + i * 2) > 0.35 ? 0.85 : 0.1 * Math.sin(this.t * 61)) : 1, v = Math.max(0, this.level[i]! * n), u = this.us[i], c = this.tint[i]!, M = this.mood; if (u) { u.uDim!.value.setRGB(c.r * v * M.r, c.g * v * M.g, c.b * v * M.b); u.uBurn!.value = v; u.uTime!.value = time % 3600; } }
     if ((this.wait -= dt) < 0) { this.wait = 0.3; const A = this.plan.areaAt(this.eye.x, this.eye.z); this.near = this.bulbs.map((b) => ({ b, w: (b.area === A ? 4 : 1) / (1 + (b.x - this.eye.x) ** 2 + (b.z - this.eye.z) ** 2) })).sort((a, b) => b.w - a.w).slice(0, LAMPS); }
     for (const d of this.doors.values()) { if (d.k === d.want) continue; d.k = d.want > d.k ? Math.min(d.want, d.k + dt * 1.5) : Math.max(d.want, d.k - dt * 1.8); this.pose(d); }
     const O = this.out; if (O) { const s = this.sky; s.uSun!.value.copy(O.sun); s.uSunC!.value.copy(O.sunC); s.uAir!.value.copy(O.air); s.uThick!.value = O.thick; s.uGround!.value.setRGB(...O.ground); if (O.ball) { s.uBall!.value.set(O.ball.dir.x, O.ball.dir.y, O.ball.dir.z, Math.cos(O.ball.r)); s.uBallA!.value.setRGB(...O.ball.a); s.uBallB!.value.setRGB(...O.ball.b); s.uBand!.value.set(O.ball.bands, O.ball.ring); }
@@ -201,6 +209,6 @@ export class HuskDeck extends RoomDeck {
   pose(d: Door) { const e = d.k * d.k * (3 - 2 * d.k), X = d.l.axis === 'x'; d.parts.forEach((p) => { const o = (p.m.userData.at ??= p.m.position.clone()) as THREE.Vector3; p.m.position.copy(o); if (p.drop) { const s = p.drop; p.m.rotation.order = 'YXZ'; p.m.rotation.x = s * e * 1.5; p.m.position.addScaledVector(b_.set(X ? 1 : 0, 0, X ? 0 : 1), s * e * 0.25); p.m.position.y = e * 0.08; } else { p.m.position.x += p.ax * p.go * e; p.m.position.z += p.az * p.go * e; } }); }
   /** Brightness of a fake sky, for the day it is switched off. */
   starlight(v: number) { this.fakeU.uFake!.value = v; }
-  override dispose() { this.work = null; this.world.self.uLampN.value = 0; for (const b of this.bin) b.dispose(); this.bin.length = 0; this.signs.dispose(); super.dispose(); }
+  override dispose() { this.work = null; this.world.eye = null; this.world.self.uLampN.value = 0; for (const b of this.bin) b.dispose(); this.bin.length = 0; this.signs.dispose(); super.dispose(); }
 }
 const HW = 1.05, m4_ = new THREE.Matrix4(); void cyl;

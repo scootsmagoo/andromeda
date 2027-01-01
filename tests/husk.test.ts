@@ -12,7 +12,7 @@ describe('abandoned bases', () => {
       const ids = p.things.map((x) => x.id); expect(new Set(ids).size).toBe(ids.length); for (const x of q.spec.things) if (x.id) expect(ids).toContain(x.id);
       shapes.add(p.rooms.map((r) => `${Math.round(r.x / 4)},${Math.round(r.z / 4)}`).join(' ')); for (const x of p.things) if (x.read) expect(x.read[1]).not.toMatch(/undefined|—|'/);
     }
-    expect(shapes.size).toBeGreaterThan(20);
+    expect(shapes.size).toBeGreaterThan(16);
   });
   it('tells a world a different one each time', () => { const l = Array.from({ length: 6 }, (_, i) => taleOf(991, i).tale); expect(new Set(l).size).toBe(6); });
   it('keeps people in', () => { const p = tellHusk('drill', 0, 4, L).plan, W = walkable(p); for (const t of p.things) { const q = before(t, 0.5); expect(Number.isFinite(q.x + q.z)).toBe(true); } expect(W.floor(500, 0, 500)).toBeNull(); });

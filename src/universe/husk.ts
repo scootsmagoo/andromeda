@@ -101,25 +101,27 @@ function furnish(spec: Spec, rooms: HRoom[], links: HLink[], r: Rng, door: { x: 
     };
     const order = (l: readonly ThingSpec[]) => [...l].sort((a, b) => THING[b.k].w * THING[b.k].d - THING[a.k].w * THING[a.k].d);
     for (const s of order(spec.things.filter((t) => t.room === q.id))) if (!place(s, true)) return null;
-    if (!q.bare) { const have = spec.things.filter((t) => t.room === q.id).map((t) => t.k), F = FITS[q.fit], sure = [...F.sure]; for (const h of have) { const i = sure.indexOf(h); if (i >= 0) sure.splice(i, 1); } for (const k of sure) place({ k, room: q.id }, false); const big = Math.min(3, Math.round((q.hx * q.hz) / 9)); for (let i = 0; i < 1 + big; i++) if (F.may.length && r.chance(0.72)) { const k = r.pick(F.may); place({ k, room: q.id, ...(k === 'locker' && r.chance(0.5) ? { loot: 'locker' as const, label: 'Search the locker' } : k === 'crate' && r.chance(0.6) ? { loot: 'crate' as const, label: 'Open the crate' } : {}) }, false); } }
+    if (!q.bare) { const have = spec.things.filter((t) => t.room === q.id).map((t) => t.k), F = FITS[q.fit], sure = [...F.sure]; for (const h of have) { const i = sure.indexOf(h); if (i >= 0) sure.splice(i, 1); } for (const k of sure) place({ k, room: q.id }, false); const big = Math.min(6, Math.round((q.hx * q.hz) / 5)); for (let i = 0; i < 1 + big; i++) if (F.may.length && r.chance(0.72)) { const k = r.pick(F.may); place({ k, room: q.id, ...(k === 'locker' && r.chance(0.5) ? { loot: 'locker' as const, label: 'Search the locker' } : k === 'crate' && r.chance(0.6) ? { loot: 'crate' as const, label: 'Open the crate' } : {}) }, false); } }
   }
   return out;
 }
 
 const C0: Coat = { wall: [0, 0, 0], floor: [0, 0, 0], roof: [0, 0, 0] };
 /** The plan as somewhere to walk: areas in the order rooms, then links. `coat` is for whoever draws it. */
-export function walkable(p: HuskPlan, coat: (r: HRoom | null, l: HLink | null) => Coat = () => C0, into = new Plan()): Plan {
+export function walkable(p: HuskPlan, coat: (r: HRoom | null, l: HLink | null) => Coat = () => C0, into = new Plan(), /** How much further passages reach into rooms. Nobody is narrow enough to be in both otherwise, and the doorway is then a wall. */ lap = 0): Plan {
   for (const q of p.rooms) { const a: Area = { x: q.x, z: q.z, hx: q.hx, hz: q.hz, ...(q.r ? { r: q.r } : {}), h: q.h, roof: q.roof, rise: q.rise, along: q.along, coat: coat(q, null), ...(q.hole ? { bare: { roof: true } } : {}) }; into.areas.push(a); }
-  for (const l of p.links) { const m = (l.e0 + l.e1) / 2, hl = (l.e1 - l.e0) / 2, X = l.axis === 'x'; into.areas.push({ x: X ? m : l.c, z: X ? l.c : m, hx: X ? hl : l.hw, hz: X ? l.hw : hl, h: l.h, along: l.axis, link: true, coat: coat(null, l), ...(l.gate === 'vent' ? { bare: { roof: true, wall: true } } : {}) }); }
+  for (const l of p.links) { const m = (l.e0 + l.e1) / 2, hl = (l.e1 - l.e0) / 2 + lap, X = l.axis === 'x'; into.areas.push({ x: X ? m : l.c, z: X ? l.c : m, hx: X ? hl : l.hw, hz: X ? l.hw : hl, h: l.h, along: l.axis, link: true, coat: coat(null, l), ...(l.gate === 'vent' ? { bare: { roof: true, wall: true } } : {}) }); }
   for (const t of p.things) if (t.solid) { if (t.k === 'ring') { for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; into.solid({ x: t.x + Math.sin(a) * 2, z: t.z + Math.cos(a) * 2, hx: 0.26, hz: 0.26, b: 0, t: 0.5 }); } continue; } into.solid({ x: t.x, z: t.z, hx: t.w / 2, hz: t.d / 2, a: t.a, b: 0, t: t.h }); }
   return into;
 }
+/** The same, for feet. */
+export const LAP = 0.7;
 /** Where one stands to do something with a thing: just in front of it. */
 export const before = (t: Pick<Thing, 'x' | 'z' | 'a' | 'd'>, far = 0.55) => ({ x: t.x + Math.sin(t.a) * (t.d / 2 + far), z: t.z + Math.cos(t.a) * (t.d / 2 + far) });
 
 /** Whether somebody can get to everything there is, on foot, with every door open. */
 export function roams(p: HuskPlan): boolean {
-  const W = walkable(p), G = 0.42, key = (i: number, j: number) => (i + 1000) * 4096 + j + 1000, v = { x: 0, y: 0, z: 0 } as never as import('three').Vector3, seen = new Set<number>(), stand = (i: number, j: number) => { v.x = i * G; v.y = 0; v.z = j * G; W.collide(v, 0.36); return Math.hypot(v.x - i * G, v.z - j * G) < 0.2; };
+  const W = walkable(p, undefined, undefined, LAP), G = 0.3, key = (i: number, j: number) => (i + 1000) * 4096 + j + 1000, v = { x: 0, y: 0, z: 0 } as never as import('three').Vector3, seen = new Set<number>(), stand = (i: number, j: number) => { v.x = i * G; v.y = 0; v.z = j * G; W.collide(v, 0.42); return Math.hypot(v.x - i * G, v.z - j * G) < 0.14; };
   const starts = [p.door, ...p.things.filter((t) => t.k === 'lift' || t.id === 'down').map((t) => before(t, 0.6))]; const flood = (x: number, z: number) => { const q = [[Math.round(x / G), Math.round(z / G)]]; seen.add(key(q[0]![0]!, q[0]![1]!)); while (q.length) { const [i, j] = q.pop()!; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const k = key(i! + a, j! + b); if (seen.has(k)) continue; if (stand(i! + a, j! + b)) { seen.add(k); q.push([i! + a, j! + b]); } } } };
   flood(starts[0]!.x, starts[0]!.z); for (const s of starts.slice(1)) if (s.x > 60) flood(s.x, s.z);
   const near = (x: number, z: number, e: number) => { const i0 = Math.round(x / G), j0 = Math.round(z / G), n = Math.ceil(e / G); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (Math.hypot(i, j) * G <= e && seen.has(key(i0 + i, j0 + j))) return true; return false; };

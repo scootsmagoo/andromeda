@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { clamp, damp, type Rgb } from '../../../core/math';
 import { Rng, hash32 } from '../../../core/rng';
 import { K, Kit } from '../../../render/stationkit';
-import { HuskDeck, type Door } from '../../../render/steads/husk-deck';
+import { HuskDeck, type Door, type Lamp } from '../../../render/steads/husk-deck';
 import type { TalkOption } from '../../../ui/talk';
 import { before, type HLink, type Thing } from '../../../universe/husk';
 import type { Told } from '../../../universe/husk-tales';
-import type { HuskPlan } from '../../../universe/husk';
+import type { HuskPlan, TaleId } from '../../../universe/husk';
 import type { Culture } from '../../../universe/culture';
 import type { Act, Ctx, Room, Sight } from '../../field';
 import type { Quarry } from '../../munitions';
@@ -35,12 +35,12 @@ export interface Tale {
 
 /** Inside: in the dark, with a lamp, and then not. */
 export class HuskRoom implements Room {
-  readonly deck: HuskDeck; readonly lamp = { k: 0.2, wide: 0.72, decay: 0.85 }; readonly snd: HuskSound; readonly cast: Cast; readonly tale: Tale; readonly H: HuskPlan; readonly N: readonly string[]; readonly tw: 0 | 1; readonly rng: Rng; quarry?: Quarry;
-  t = 0; private begun = false; private soon: { t: number; f: () => void }[] = []; private was = V(); speed = 0; private third: boolean | null = null; private moved = 0; readonly site: Site; private stoops = false;
+  readonly deck: HuskDeck; readonly lamp = { k: 0.2, wide: 0.95, decay: 0.95 }; readonly snd: HuskSound; readonly cast: Cast; readonly tale: Tale; readonly H: HuskPlan; readonly N: readonly string[]; readonly tw: 0 | 1; readonly rng: Rng; quarry?: Quarry;
+  t = 0; private begun = false; private soon: { t: number; f: () => void }[] = []; private was = V(); speed = 0; private third: boolean | null = null; private moved = 0; readonly site: Site; private stoops = false; /** What the player's lamp throws back off the walls. */ private glowworm: Lamp | null = null;
   constructor(readonly c: Ctx, readonly host: Host) {
     const P = this.H = host.told.plan; this.N = host.told.names; this.tw = P.twist; this.site = asSite(host.stead); this.rng = new Rng(hash32(P.seed, 0xd0)); this.snd = new HuskSound(c.audio);
     const D = this.deck = new HuskDeck(c.world, P, { id: `husk-${host.stead.id}`, name: host.stead.name }, host.skin, c.world.lean < 1); D.gravity = clamp(host.pull, 2.6, 9.2); host.outdoors(D); this.cast = new Cast(D, c.world);
-    this.tale = TALES_[P.tale](this); D.dress = this.tale.dress ?? null; this.quarry = this.tale.quarry;
+    D.mood.setRGB(...(this.over ? [1.12, 1.1, 1.05] : MOOD[P.tale]) as Rgb); this.tale = TALES_[P.tale](this); D.dress = this.tale.dress ?? null; this.quarry = this.tale.quarry;
     P.secs.forEach((_, i) => { D.power[i] = this.lit(i) ? 1 : 0; D.level[i] = D.power[i]!; }); for (const d of D.doors.values()) if (this.has(`o-${d.l.id}`) || (this.over && d.l.gate !== 'vent')) { d.want = d.k = 1; D.pose(d); }
   }
   has(w: string) { return this.c.has(this.site, w); } done(w: string) { this.c.done(this.site, w); }
@@ -63,7 +63,7 @@ export class HuskRoom implements Room {
   doorTo(room: string): Door | undefined { return [...this.deck.doors.values()].find((d) => d.l.b === room || d.l.a === room); }
   /** That is what happened. Lights on, and everything that goes with it. */
   solve(title: string, sub: string, how = 'a') {
-    if (this.over) return; const { c, host } = this, T = host.stead.tier, pay = 420 + 330 * T; this.done('solved'); this.done(`end-${how}`); this.offs.clear(); this.H.secs.forEach((_, i) => (this.deck.power[i] = 1)); this.deck.tint.forEach((q) => q.setRGB(1, 1, 1)); for (const d of this.deck.doors.values()) if (d.l.gate === 'slide') d.want = 1;
+    if (this.over) return; const { c, host } = this, T = host.stead.tier, pay = 420 + 330 * T; this.done('solved'); this.done(`end-${how}`); this.offs.clear(); this.H.secs.forEach((_, i) => (this.deck.power[i] = 1)); this.deck.tint.forEach((q) => q.setRGB(1, 1, 1)); this.deck.mood.setRGB(1.12, 1.1, 1.05); for (const d of this.deck.doors.values()) if (d.l.gate === 'slide') d.want = 1;
     c.audio.discover(); c.deals.earn(pay); host.regard.add(14); c.pack.add('chart', 1); this.in(0.6, () => c.announce(title, sub, 6)); this.in(5, () => c.say('You know what happened here', `${pay} credits and a chart. The lights will stay on.`)); host.changed();
   }
 
@@ -81,7 +81,7 @@ export class HuskRoom implements Room {
     const l = D.linkAt(f.x, f.z), low = l?.gate === 'vent'; w.stoop = low ? 0.86 : 0; if (low && !this.stoops) { this.stoops = true; this.third = w.third; w.third = false; w.onStep = () => c.audio.rap('metal', 0.6, 1.8); } else if (!low && this.stoops) { this.stoops = false; if (this.third !== null) w.third = this.third; this.third = null; w.onStep = () => c.audio.rap('metal', 0.5, 1.1); }
     let hum = 0; for (let i = 0; i < D.level.length; i++) hum = Math.max(hum, D.level[i]! * (D.secAt(f.x, f.z) === i ? 1 : 0.4)); const pipe = this.H.things.find((t) => t.k === 'pipe'); this.snd.update(dt, hum, 1 - hum, 0, pipe ? clamp(1.25 - Math.hypot(pipe.x - f.x, pipe.z - f.z) / 9, 0, 1) : 0);
     if (!this.over && hum < 0.5) this.snd.steps(dt, this.speed, this.tale.steps ?? 0.28);
-    this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
+    const G = (this.glowworm ??= D.lampAt(0, 0, 0, 5.5, [1, 0.92, 0.8], 0)); G.x = f.x; G.y = f.y + 1.5; G.z = f.z; G.p = c.world.lamp.intensity > 0 ? 0.32 : 0; this.tale.update?.(dt, f, this.speed); this.cast.update(dt, f, this.deck.toLocal(c.cam, tmp));
   }
   /** Doors somebody is holding shut, or open. */ readonly held = new Set<string>();
 
@@ -121,6 +121,8 @@ export class HuskRoom implements Room {
   sights(feet: V3): Sight[] { const out: Sight[] = []; if (!this.begun) return out; const put = (id: string, label: string, job = false) => { const t = this.thing(id); if (t && Math.hypot(t.x - feet.x, t.z - feet.z) < (job ? 60 : 7) && (job || this.deck.roomAt(feet.x, feet.z)?.id === t.room)) out.push({ key: `${this.site.id}/s-${id}`, pos: V(t.x, Math.min(2, t.h + 0.35), t.z), label, job, edge: false }); }; if (!this.running && this.H.things.some((t) => t.id === 'gen')) put('gen', 'Generator'); if (this.running && !this.over && this.H.things.some((t) => t.id === 'board')) put('board', 'Breaker board'); for (const s of this.tale.sights?.() ?? []) put(s.id, s.label, s.job); return out; }
   dispose() { const w = this.c.walker; if (w) { w.stoop = 0; if (this.third !== null) w.third = this.third; } this.tale.dispose?.(); this.cast.dispose(); this.snd.dispose(); this.deck.dispose(); }
 }
+/** Before it is solved. Afterwards they are all just warm. */
+const MOOD: Record<TaleId, Rgb> = { soup: [0.95, 0.82, 0.66], builders: [1, 0.98, 0.9], drill: [0.72, 0.76, 0.8], ward: [0.66, 0.78, 0.66], vote: [0.55, 0.58, 0.7], ice: [0.55, 0.68, 0.8], below: [1, 0.92, 0.78], hoax: [0.6, 0.66, 0.5], garden: [0.85, 0.85, 0.75], tune: [0.66, 0.6, 0.72], garrison: [1, 0.62, 0.46] };
 const tmp = V(), THIN = new Set(['frame', 'notice', 'gauge', 'speaker', 'clock', 'mirror', 'lever', 'wheel']);
 /** A small thing that is somewhere until it is taken. */
 export const card = (c: Rgb) => (k: Kit) => { k.mat([0.6, 0.57, 0.48], K.leaf).box(0, 0, 0, 0.16, 0.1, 0.01); k.mat(c).box(0, 0.035, 0.006, 0.1, 0.02, 0.003); };

@@ -14,7 +14,7 @@ const GOLD = [0.8, 0.48, 0.14] as const, DARK = [0.16, 0.1, 0.05] as const, PALE
 const hex = (r: number, z: number, i: number): [number, number, number] => [Math.cos((i / 6) * TAU) * r, Math.sin((i / 6) * TAU) * r, z];
 
 /** A mirror a kilometre from its middle to its corners, looking along +z. Near ones have rigging, a hut for whoever minds it, and lamps along the edge; far ones the outline of that. */
-function pane(near: boolean): Kit {
+export function pane(near: boolean): Kit {
   const k = new Kit(); for (let i = 0; i < 6; i++) { k.mat([1, 1, 1], M.mirror).tri([0, 0, 22], hex(985, 22, i), hex(985, 22, i + 1)); k.mat([...GOLD], M.gold); k.tri([0, 0, -30], hex(985, -30, i + 1), hex(985, -30, i)); }
   const rim = (r0: number, r1: number, z0: number, z1: number) => { for (let i = 0; i < 6; i++) { const A = hex(r1, z0, i), B = hex(r1, z0, i + 1), C = hex(r1, z1, i + 1), D = hex(r1, z1, i), E = hex(r0, z1, i), G = hex(r0, z1, i + 1), H = hex(r0, z0, i), I = hex(r0, z0, i + 1); k.quad(A, B, C, D); k.quad(D, C, G, E); k.quad(H, I, B, A); k.quad(E, G, I, H); } };
   k.mat([...GOLD], M.gold); rim(960, 1040, -62, 48);

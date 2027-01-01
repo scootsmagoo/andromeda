@@ -18,7 +18,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), 
 const a = V(), b = V(), d = V(), e = V(), seatOff = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 const GOLD = [2.5, 2.0, 1.25] as const, HUES = [[2.6, 0.25, 0.2], [2.5, 0.95, 0.15], [2.2, 1.9, 0.2], [0.35, 2.1, 0.4], [0.2, 1.7, 2.1], [0.35, 0.6, 2.9], [1.6, 0.4, 2.6]] as const;
 /** How far off true each big mirror hangs until somebody sees to it, radians, and which way round. */
-const ASTRAY = [[0.62, 2.5], [0.8, 0.4], [0.7, 3.6], [0.9, 1.1], [1, 4], [0.8, 2.2], [1.05, 5.1], [0.85, 0.2]] as const;
+const ASTRAY = [[0.44, 0], [0.8, 0.4], [0.7, 3.6], [0.9, 1.1], [1, 4], [0.8, 2.2], [1.05, 5.1], [0.85, 0.2]] as const;
 const LEN: Record<Film, number> = { thaw: 7.5, bud: 6.5, wake: 10, wave: 6.5, end: 11, lamps: 9 };
 /** How near a mirror has to be for somebody to take its reins, and how good an aim is good enough. */
 const REACH = 4800, TRUE = 0.05;

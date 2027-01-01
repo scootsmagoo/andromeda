@@ -33,7 +33,7 @@ class Express implements Wonder, Host {
   constructor(c: WildCtx) {
     this.c = c; this.n = new Night(c.world, c.at, c.spot.seed); this.slip = new Slip(this.n); this.sound = new TrainSound(c.audio); this.drive = new Drive(this.n, this.sound); const L = this.n.line; this.swing = L.points.map(() => 0);
     const foe = (id: string, name: string, kind: string, hull: number, radius: number): Foe => ({ id: `wild:express-${id}`, name, kind, pos: V(), vel: V(), radius, side: SIDE, hull, hullMax: hull, shield: 0, shieldMax: 0, hostile: true });
-    this.pins = CUTS.map((_, i) => foe(`pin${i}`, 'Coupling', 'Holds two burning wagons on', 70, 15)); this.lamps = L.points.map((_, i) => foe(`lamp${i}`, 'Signal lamp', 'Works the points', 34, 44));
+    this.pins = CUTS.map((_, i) => foe(`pin${i}`, 'Coupling', 'Holds two burning wagons on', 48, 20)); this.lamps = L.points.map((_, i) => foe(`lamp${i}`, 'Signal lamp', 'Works the points', 34, 44));
     this.n.onBoom = (p) => { const k = smoothstep(9000, 300, p.distanceTo(c.here)); c.shake(0.8 * k); this.sound.crash(0.25 + 0.8 * k); };
     const over = c.has('over'); { // Whoever has just come sees it go by in front of them, and not from the far side of its loop.
       const p = c.here, s = L.near(p.x - c.at.x, p.y - c.at.y, p.z - c.at.z, { s: 0, x: 0, y: 0, far: 0 }).s, home = L.ahead(L.by.s0 - 9e3, s) < 40e3; this.n.head = L.wrap(home ? L.by.s1 + 14e3 : s - 2500); } this.enter(over ? 'over' : 'chase', true); this.n.speed = this.n.want;
@@ -121,6 +121,7 @@ class Express implements Wonder, Host {
     if (this.intro >= 0) { f.vel.set(0, 0, 0); f.throttle = 0; return true; }
     if (this.glide >= 0) { // Somebody has thrown a rope.
       this.glide += dt; const k = damp(1 + this.glide * 3, dt); N.beside(TAIL + 64, 0, 48, a); b.copy(a).sub(f.pos); f.pos.addScaledVector(N.vel, dt).addScaledVector(b, k); f.vel.copy(N.vel); f.throttle = 0; N.turn(N.head - TAIL, q0); f.quat.slerp(q0, k); return true; }
+    const sw = this.slip.w, lag = (this.stage === 'dock' ? TAIL : 0) - sw.back; this.slip.drop = lag > 0 ? clamp(270 + (lag - 1200) * 0.12, 270, 1100) : 270;
     const was = this.slip.k, on = this.slip.fly(dt, inp, f, this.c, (k) => this.knocked(k)); if (on && was <= 0) this.wash = 0.6; return on;
   }
   private knocked(k: Knock) { const c = this.c, f = c.flight; c.ord.hullHit(k.at, k.train ? this.n.vel : O, 1.3); for (let i = 0; i < 18; i++) this.n.steam.add(Puff.spark, k.at, b.randomDirection().multiplyScalar(90).addScaledVector(k.way, 70).addScaledVector(this.n.vel, k.train ? 0.9 : 0.6), 0.6, 0.4, 0.8, 1.6); f.shake = Math.min(1, f.shake + 0.35); this.sound.clank(120 + 80 * Math.random(), 0.5); c.audio.land(0.5); if ((!k.train || k.speed > 170) && this.now > this.sore) { this.sore = this.now + 2.5; c.hurt(k.train ? clamp(k.speed / 40, 3, 10) : 5, k.at); } }

@@ -18,7 +18,7 @@ export interface Knock { speed: number; train: boolean; at: V3; way: V3 }
  */
 export class Slip {
   /** 0 out of it, 1 altogether in it. */ k = 0; /** How the ship moves as the train sees it. */ readonly rel = V(); readonly w: Where = { s: 0, x: 0, y: 0, far: 1e9, back: 0 }; /** Seconds until rock, if it goes on like this; and which sort. */ ahead: { t: number; what: 'tunnel' | 'bridge' | 'hall' } | null = null;
-  private was = V(); private had = false; private rates = V(); private frame = V(); private bump = 0; private back = 0; /** Metres in front of the engine that still count. */ front = 15e3; /** Just been let in. */ fresh = false;
+  private was = V(); private had = false; private rates = V(); private frame = V(); private bump = 0; private back = 0; /** Metres in front of the engine that still count. */ front = 15e3; /** How fast S lets the train go by. */ drop = 270; /** Just been let in. */ fresh = false;
   constructor(private night: Night) {}
   reset() { this.had = false; this.rel.set(0, 0, 0); this.rates.set(0, 0, 0); }
   measure(p: V3) { const N = this.night, w = N.where(p, this.w), out = Math.hypot(Math.max(0, w.far - 30), Math.max(0, w.back - N.long - 600), Math.max(0, -w.back - this.front)); this.k = smoothstep(6200, 3600, out); return w; }
@@ -31,7 +31,7 @@ export class Slip {
     const gain = f.perf.turn, dead = Math.hypot(inp.x, inp.y) < 0.05 ? 0 : 1, e = damp(dead ? 6.5 : 10, dt), R = this.rates; R.x += (-curve(inp.y) * 1.05 * gain * dead - R.x) * e; R.y += (-curve(inp.x) * gain * dead - R.y) * e; R.z += (inp.roll * 1.6 - R.z) * e; q1.set(R.x * dt * 0.5, R.y * dt * 0.5, R.z * dt * 0.5, 1).normalize(); f.quat.multiply(q1).normalize();
     f.boost += ((inp.boost ? 1 : 0) - f.boost) * damp(3, dt); f.pulse *= Math.exp(-dt * 2); f.shake *= Math.exp(-dt * 5);
     if (inp.throttleUp) f.throttle = Math.min(1, f.throttle + dt * 0.75); if (inp.throttleDown) f.throttle = Math.max(0, f.throttle - dt * 0.95); this.back += ((inp.throttleDown && f.throttle <= 0 ? 1 : 0) - this.back) * damp(3, dt);
-    const nose = a.set(0, 0, -1).applyQuaternion(f.quat), far = clamp((w.far - 250) / 1800, 0, 1), top = (430 + 260 * far) * clamp(f.perf.speed, 0.8, 1.25) * (1 + f.boost * 1.75), want = b.copy(nose).multiplyScalar(top * (f.throttle + f.boost * 0.4 * (1 - f.throttle))).addScaledVector(t0, -270 * this.back);
+    const nose = a.set(0, 0, -1).applyQuaternion(f.quat), far = clamp((w.far - 250) / 1800, 0, 1), top = (430 + 260 * far) * clamp(f.perf.speed, 0.8, 1.25) * (1 + f.boost * 1.75), want = b.copy(nose).multiplyScalar(top * (f.throttle + f.boost * 0.4 * (1 - f.throttle))).addScaledVector(t0, -this.drop * this.back);
     if (inp.lift) want.addScaledVector(at.set(0, 1, 0).applyQuaternion(f.quat), inp.lift * 150); this.rel.lerp(want, damp(f.throttle < 0.03 && !inp.boost ? 2.6 : 2.1, dt)); this.lane(w, dt);
     f.vel.copy(this.frame).add(this.rel); f.pos.addScaledVector(f.vel, dt); this.solid(dt, f, c, knock); return true;
   }

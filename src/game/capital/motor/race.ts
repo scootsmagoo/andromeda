@@ -15,7 +15,7 @@ const LANES = [-3.4, 3.4, -1.2, 1.8, -4.6], a = V(), b = V();
 
 /** A race round real streets: drive to the line, wait for the lights, and go through every hoop. Or, if the player only watches, the same without them. */
 export class Race implements Run {
-  readonly name: string; over = false; private T: Track; private field: Entry[] = []; private stage: 'lay' | 'line' | 'lights' | 'go' | 'done' = 'lay'; private t = 0; private clockAt = 0; private lap = 0; private next = 0; private i = 0; private s = 0; private away = 0; private lights = 4; private rng: Rng; private luck = 0; private laps: number; private end = 0; private fwd = V(); private told = -9; private mine: Car | null = null; private keys: Car['keys'];
+  readonly name: string; over = false; private T: Track; private field: Entry[] = []; private stage: 'lay' | 'line' | 'lights' | 'go' | 'done' = 'lay'; private t = 0; private clockAt = 0; private lap = 0; private next = 0; private i = 0; private s = 0; private away = 0; private lights = 4; private rng: Rng; private luck = 0; private laps: number; private end = 0; private fwd = V(); private told = -9; /** What it had left a moment ago: in a race it is the paint that suffers. */ private hp = 0; private mine: Car | null = null; private keys: Car['keys'];
   constructor(private M: Mile, readonly course: CourseId, private rivals: readonly Rival[], readonly watch: boolean, private onEnd: (r: Result) => void) {
     const C = M.plot('circuit')!, W = M.plot('viaduct') ?? C, K = COURSE[course]; this.name = K.name; this.laps = K.laps; this.rng = new Rng(hash32(Math.floor(M.c.time), 0x4ace)); this.luck = this.rng.seed(); this.T = new Track(M, lay(turnsOf(course, [C.cx, C.cy], [W.cx, W.cy]), M.block, true), K.every, [1, 0.42, 0.08]);
   }
@@ -28,22 +28,22 @@ export class Race implements Run {
     const M = this.M, c = M.c, T = this.T, k = M.car; this.t += dt; if (this.stage === 'lay') { T.step(); if (T.ready) { this.stage = 'line'; T.dir(0, this.fwd); this.line(); } return; }
     if (k !== this.mine) { if (this.mine) this.mine.keys = this.keys; this.mine = k; this.keys = k?.keys; if (k && !this.watch) k.keys = [...(k.keys ?? []), ['T', 'Back to the last hoop']]; }
     if (this.stage === 'line') {
-      for (const e of this.field) e.d.hold(dt, this.t, T.path.long - 9 - 7.5 * (this.field.indexOf(e) + 1), 0);
+      for (const e of this.field) e.d.hold(dt, this.t, e.d.s, 0);
       if (this.watch ? this.t > 5 : k && k.pos.distanceTo(this.start) < 17 && Math.abs(c.cars.speed) < 7) { if (k && !this.watch) { const at = T.place(0, V()); at.setLength(c.world.nearest.def.radius + M.body.heightAt(at.clone().normalize()) + 0.35); M.set(k, at, this.fwd.clone()); } this.stage = 'lights'; this.lights = 4; c.say('Get ready', `${this.name}. ${this.field[0]!.r.short}: “${this.rng.pick(this.field).r.line}”`); }
       else if (this.t > 260) this.finish('The others got tired of waiting.'); return;
     }
     if (this.stage === 'lights') {
-      const was = Math.ceil(this.lights); this.lights -= dt; for (const e of this.field) e.d.hold(dt, this.t, T.path.long - 9 - 7.5 * (this.field.indexOf(e) + 1), 0); if (k && !this.watch) { k.body.vx = k.body.vz = k.body.vy = 0; c.cars.speed = 0; }
-      const now = Math.ceil(this.lights); if (now !== was && now >= 0 && now < 4) { if (now) { c.announce(String(now), '', 0.8); c.audio.chime(60, 1, 0.4); } else { c.announce('Go', '', 0.9); c.audio.chime(72, 1, 0.9); for (const e of this.field) { e.d.s = -9 - 7.5 * (this.field.indexOf(e) + 1); e.d.v = e.r.id === 'pennant' ? 24 : 9; } this.stage = 'go'; this.clockAt = 0; } } return;
+      const was = Math.ceil(this.lights); this.lights -= dt; for (const e of this.field) e.d.hold(dt, this.t, e.d.s, 0); if (k && !this.watch) { k.body.vx = k.body.vz = k.body.vy = 0; c.cars.speed = 0; }
+      const now = Math.ceil(this.lights); if (now !== was && now >= 0 && now < 4) { if (now) { c.announce(String(now), '', 0.8); c.audio.chime(60, 1, 0.4); } else { c.announce('Go', '', 0.9); c.audio.chime(72, 1, 0.9); for (const e of this.field) e.d.v = e.r.id === 'pennant' ? 24 : 9; this.stage = 'go'; this.clockAt = 0; } } return;
     }
     this.clockAt += dt; this.rivalsGo(dt); if (!this.watch && this.stage === 'go') this.mineGo(dt);
-    const at = this.watch ? ((this.field[0]!.d.s % T.path.long) + T.path.long) % T.path.long : this.s; T.trail?.update(this.t, dt, at, this.stage === 'go' && !this.watch ? this.next : -1, this.lap === this.laps - 1);
+    const at = this.watch ? ((this.field[0]!.d.s % T.path.long) + T.path.long) % T.path.long : this.s; T.light(this.t, dt, at,  this.stage === 'go' && !this.watch ? this.next : -1, this.lap === this.laps - 1);
     if (this.watch && this.stage === 'go' && this.field.filter((e) => e.time > 0 || e.out).length >= Math.min(3, this.field.length)) this.finish(null);
     if (this.stage === 'done' && (this.end += dt) > 9) this.over = true;
   }
-  /** Everybody else, lined up behind it. */
+  /** Everybody else, lined up in front of it: whoever is new starts last. */
   private line() {
-    const M = this.M, T = this.T; this.rivals.forEach((r, i) => { const s = T.path.long - 9 - 7.5 * (i + 1), pos = T.place(s, V()), seed = vanSeed(r.car, r.s), k = M.cast(pos, this.fwd, seed, r.name, coatOf(...r.coat)), d = new Driver(M, k, T, LANES[i % LANES.length]!, hash32(i, 77)); d.i = T.path.n - 8; const e: Entry = { r, d, time: 0, said: -9, ahead: true, out: false, hurt: 0 };
+    const M = this.M, T = this.T; this.rivals.forEach((r, i) => { const s = 9 + 6.5 * (this.rivals.length - i), pos = T.place(s, V()), seed = vanSeed(r.car, r.s), k = M.cast(pos, this.fwd, seed, r.name, coatOf(...r.coat)), d = new Driver(M, k, T, LANES[i % LANES.length]!, hash32(i, 77)); d.s = s; const e: Entry = { r, d, time: 0, said: -9, ahead: true, out: false, hurt: 0 };
       k.onHurt = (dv) => { if (dv < 2) return; d.v *= clamp(1 - dv * 0.03, 0.55, 0.96); if (this.t - e.hurt > 5) { e.hurt = this.t; this.M.c.shout(r.short, r.bump); } }; this.field.push(e); });
   }
   private rivalsGo(dt: number) {
@@ -51,12 +51,13 @@ export class Race implements Run {
     for (const e of this.field) {
       if (e.out) continue; const k = e.d.car; if (k.hp <= 0 || k.blown || !M.c.cars.pile.cars.includes(k)) { e.out = true; M.c.say(`${e.r.name} is out of the race`); continue; }
       const h = this.T.path.h[e.d.i]!, gap = this.done(e) - me, feel = this.watch ? 0.97 + 0.06 * Math.sin(this.t * 0.17 + e.d.lane * 2) + ((hash32(this.luck, e.d.lane * 10 + 99) % 100) / 100 - 0.5) * 0.1 : gap > 220 ? 0.84 : gap > 70 ? 0.93 : gap < -160 ? 1.1 : gap < -60 ? 1.05 : 1; if (racing && M.at.distanceToSquared(k.pos) < 64 && gap < 0) e.d.v *= 1 - dt * 0.25;
-      e.d.drive(dt, this.t, e.time ? 16 : lerp(e.r.top[0], e.r.top[1], smoothstep(8, 60, h)), e.r.grip, feel, smoothstep(-20, 70, e.d.s)); if (!e.time && e.d.s >= all) { e.time = this.clockAt; if (this.stage === 'done' || e.d.s > all + 90) e.time = this.clockAt; }
+      e.d.dodge = 0; e.d.cap = 1e9; k.body.ghost = false; if (racing && M.car) { a.copy(M.car.pos).sub(k.pos); const on = a.dot(k.fwd), up = a.dot(b.copy(k.pos).normalize()), side = a.dot(b.cross(k.fwd)) * -1; if (Math.abs(on) < 20 && Math.abs(up) < 3.5 && Math.abs(side) < 4.4) { e.d.dodge = side > 0 ? -4 : 4; if (on > 2) { e.d.cap = Math.max(12, Math.abs(M.c.cars.speed) + (on - 7) * 1.5); k.body.ghost = on < 9; } } }
+      e.d.drive(dt, this.t, e.time ? 16 : lerp(e.r.top[0], e.r.top[1], smoothstep(8, 60, h)), e.r.grip, feel, smoothstep(0, 80, e.d.s)); if (!e.time && e.d.s >= all) { e.time = this.clockAt; if (this.stage === 'done' || e.d.s > all + 90) e.time = this.clockAt; }
       if (racing) { const ahead = e.d.s > me; if (ahead !== e.ahead && this.clockAt > 4 && Math.abs(gap) < 40) { e.ahead = ahead; if (this.t - this.told > 3.5 && this.t - e.said > 12) { this.told = e.said = this.t; M.c.shout(e.r.short, ahead ? e.r.by : e.r.over); } } else if (Math.abs(gap) > 12) e.ahead = ahead; }
     }
   }
   private mineGo(dt: number) {
-    const M = this.M, c = M.c, T = this.T, k = M.car, p = T.path; if (!k) { if ((this.away += dt) > 14) this.finish('You got out.'); return; } if (k.hp <= 0 || k.blown) { this.finish('Your vehicle did not last.'); return; }
+    const M = this.M, c = M.c, T = this.T, k = M.car, p = T.path; if (!k) { if ((this.away += dt) > 14) this.finish('You got out.'); return; } if (k.hp < this.hp) k.hp += (this.hp - k.hp) * 0.6; this.hp = k.hp; if (k.hp <= 0 || k.blown) { this.finish('Your vehicle did not last.'); return; }
     // How far round: the nearest bit of the line near where that was last.
     let best = 1e18, j = this.i; for (let q = -4; q < 26; q++) { const i = (this.i + q + p.n - 1) % (p.n - 1), d = T.pts[i]!.distanceToSquared(k.pos); if (d < best) { best = d; j = i; } } const g = T.gates[this.next]!; this.i = j; const lapEnd = this.next === 0 && p.s[j]! > p.long * 0.6 ? 0 : p.s[j]!; this.s = Math.min(lapEnd, g.s);
     const off = Math.sqrt(best); if (off > 130) { if ((this.away += dt) > 16) { this.finish('You left the course.'); return; } } else this.away = Math.max(0, this.away - dt * 2);

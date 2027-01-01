@@ -44,7 +44,7 @@ export class Clay {
   /** What it floats on: a pod with a light under it. */
   pod(x: number, y: number, z: number, r: number, long: number, part: number = P.Dark) { const ring = (e: number, q: number) => Array.from({ length: 8 }, (_, i) => { const t = (i / 8) * 6.2832 + 0.3927; return [x + Math.cos(t) * r * q, y + Math.sin(t) * r * 0.85 * q, z + e * long]; }); this.skin([ring(-0.5, 0.55), ring(-0.36, 1), ring(0.3, 1), ring(0.5, 0.45)], part, P.Dark); this.box(x, y - r * 0.82, z, r * 1.1, 0.05, long * 0.72, P.Glow); }
   /** A wheel on an axle across the car. */
-  wheel(x: number, y: number, z: number, r: number, w: number) { this.bar([x - w / 2, y, z], [x + w / 2, y, z], r, P.Dark, 12); this.bar([x - w / 2 - 0.02, y, z], [x + w / 2 + 0.02, y, z], r * 0.55, P.Other, 8); }
+  wheel(x: number, y: number, z: number, r: number, w: number, hub: number = P.Other) { this.bar([x - w / 2, y, z], [x + w / 2, y, z], r, P.Dark, 12); this.bar([x - w / 2 - 0.02, y, z], [x + w / 2 + 0.02, y, z], r * 0.55, hub, 8); }
   /** Lamps at both ends, `w` out from the middle. */
   lamps(w: number, y: number, z1: number, z0: number, wide = 0.34, yr = y, high = 0.09) { this.both((s) => { this.box(s * w, y, z1, wide, high, 0.1, P.Front); this.box(s * w, yr, z0, wide * 1.1, high, 0.1, P.Rear); }); }
   /** A body drawn through its stations, smoothed between them, with a cabin of glass where `cabin` says. */

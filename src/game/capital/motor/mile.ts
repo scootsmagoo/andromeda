@@ -79,21 +79,23 @@ export class Track {
   dir(i: number, out: V3) { const n = this.pts.length, j = Math.min(n - 2, i); return out.copy(this.pts[j + 1]!).sub(this.pts[j]!).normalize(); }
   /** The place so many metres along. */
   place(s: number, out: V3, from = 0) { const p = this.path, i = seek(p, s, from), t = clamp((s - p.s[i]!) / Math.max(1e-3, p.s[i + 1]! - p.s[i]!), 0, 1); return out.lerpVectors(this.pts[i]!, this.pts[i + 1]!, t); }
+  /** What a frame of the light is made of. */
+  light(t: number, dt: number, s: number, next: number, last = false) { if (!this.trail) return; this.trail.dim = clamp(1.3 * (0.6 / this.M.c.world.pipe.exposure) ** 1.3, 0.12, 1.5); this.trail.update(t, dt, s, next, last); }
   dispose() { this.trail?.dispose(); this.trail = null; }
 }
 
 /** Somebody else's car on a track. */
 export class Driver {
-  s = 0; v = 0; i = 0; off = 0; done = 0; private pos = V(); private fwd = V(); private side = V(); private sway: number;
+  s = 0; v = 0; i = 0; off = 0; /** Metres to the side of where it would be, to get round somebody, and no faster than this. */ dodge = 0; cap = 1e9; private pos = V(); private fwd = V(); private side = V(); private sway: number;
   constructor(private M: Mile, readonly car: Car, readonly T: Track, readonly lane: number, private seed: number) { this.sway = (seed % 628) / 100; this.off = lane; }
   /** A frame of driving: `top` and `grip` as `pace` has them, `k` how much of that they feel like. `s` goes on past the end of a lap. */
   drive(dt: number, t: number, top: number, grip: number, k: number, rise = 1) {
     const p = this.T.path, L = p.long, at = p.loop ? ((this.s % L) + L) % L : Math.min(L - 0.5, Math.max(0, this.s)); this.i = seek(p, at, this.i < p.n - 3 && p.s[this.i]! <= at + 20 ? this.i : 0);
-    const want = pace(p, this.i, top, grip) * k; this.v += (want - this.v) * damp(want > this.v ? 0.75 : 2.4, dt); this.s += this.v * dt; this.hold(dt, t, at, rise);
+    const want = Math.min(this.cap, pace(p, this.i, top, grip) * k); this.v += (want - this.v) * damp(want > this.v ? 0.75 : 2.4, dt); this.s += this.v * dt; this.hold(dt, t, at, rise);
   }
   hold(dt: number, t: number, at: number, rise = 1) {
     const T = this.T, up = this.side; T.place(at, this.pos, this.i); T.dir(this.i, a); if (this.fwd.lengthSq() < 0.1) this.fwd.copy(a); else this.fwd.lerp(a, damp(7, dt)).normalize();
-    const w = this.lane + Math.sin(t * 0.6 + this.sway) * 1.1; this.off += (w - this.off) * damp(1.5, dt); up.copy(this.pos).normalize(); const r = this.pos.length() - (1 - rise) * (T.path.h[this.i]! - 0.35) + Math.sin(t * 0.8 + this.sway * 3) * 0.5 * rise + ((this.seed % 5) - 2) * 0.5 * rise; this.pos.addScaledVector(b.crossVectors(this.fwd, up).normalize(), this.off).setLength(r); this.M.steer(this.car, this.pos.clone(), this.fwd.clone(), this.v, dt);
+    const w = this.lane + this.dodge + Math.sin(t * 0.6 + this.sway) * 1.1; this.off += (w - this.off) * damp(1.5, dt); up.copy(this.pos).normalize(); const r = this.pos.length() - (1 - rise) * (T.path.h[this.i]! - 0.35) + Math.sin(t * 0.8 + this.sway * 3) * 0.5 * rise + ((this.seed % 5) - 2) * 0.5 * rise; this.pos.addScaledVector(b.crossVectors(this.fwd, up).normalize(), this.off).setLength(r); this.M.steer(this.car, this.pos.clone(), this.fwd.clone(), this.v, dt);
   }
 }
 

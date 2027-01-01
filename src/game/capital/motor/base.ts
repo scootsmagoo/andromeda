@@ -24,7 +24,7 @@ export const DARK: Rgb = [0.045, 0.047, 0.055], STEEL: Rgb = [0.24, 0.25, 0.27],
 /** What the five plots of the Motor Mile have in common: floors laid over sloping ground, lettering, vehicles that stand about, and people who know their business. */
 export abstract class MotorPlace extends PlotPlace {
   protected kit = new Kit(); protected signs = new Signs(1024, 512); readonly stood: Stood[] = []; readonly who: Person[] = []; private rank: ReturnType<CityTraffic['rank']> | null = null; private of: CityTraffic | null = null; private stale = 0; protected moving = false; private bark = 6;
-  constructor(s: PlotStead, b: PlanetBody, c: Ctx, private rooms2 = 12) { super(s, b, c); this.most = 9; this.bin.push(this.signs); this.u.uSign!.value = this.signs.tex; }
+  constructor(s: PlotStead, b: PlanetBody, c: Ctx, private rooms2 = 12) { super(s, b, c); this.most = 9; /* Swept, and mostly under a roof. */ this.cover.k = 0.03; this.recover(); this.bin.push(this.signs); this.u.uSign!.value = this.signs.tex; }
   get garage() { return Garage.here; } get mile() { return Mile.here; } get book() { return motorOf(this.c); } get purse() { return this.c.deals.p.credits; }
   protected pay(n: number) { this.c.deals.earn(n); this.c.audio.coin(); }
   protected shut = () => this.c.talk.close();

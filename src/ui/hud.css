@@ -204,6 +204,7 @@ kbd { font: 600 14px/1 var(--font); display: inline-block; min-width: 25px; padd
 .hud-blow.shield { background: radial-gradient(circle, transparent 136px, #7fd0ff 139px 145px, transparent 149px); }
 .hud-bark { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); padding: 7px 14px; background: var(--panel); border-radius: 4px; font-size: 18px; opacity: 0; transition: opacity 0.25s; }
 .hud-bark.on { opacity: 1; }
+.hud:has(.hud-foe.on) .hud-bark:not(.on) { transition: none; }
 /* Clear of what somebody else is still saying. */
 .hud:has(.hud-read.on) .hud-bark { bottom: 266px; }
 /* Over the radio in a ship it goes where the keys are, clear of the sights. */

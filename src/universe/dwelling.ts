@@ -124,7 +124,7 @@ export function settle(k: PieceId, x: number, z: number, from: { x: number; z: n
   p.x = Math.round(p.x * 50) / 50; p.z = Math.round(p.z * 50) / 50; p.r = Math.round(p.r * 1000) / 1000;
   if (outside && !s.out) return { p, why: 'This belongs indoors' }; if (outside && s.wall) return { p, why: 'This hangs on an inside wall' };
   const hit = (q: { x: number; z: number }, hx: number, hz: number) => Math.abs(q.x - p.x) < hx + bx - 0.04 && Math.abs(q.z - p.z) < hz + bz - 0.04;
-  if (s.wall) { if (Math.abs(p.z - d) < 0.4 && Math.abs(p.x) < 0.9 + bx) return { p, why: 'The door is there' }; for (const o of others) if (specOf(o.k).wall && hit(o, ...span(o))) return { p, why: 'Something hangs there already' }; if (hit(HEARTH, HEARTH.hx, HEARTH.hz + 0.2) && p.r === 0) return { p, why: 'The chimney is there' }; return { p, why: null }; }
+  if (s.wall) { if (Math.abs(p.z - d) < 0.4 && Math.abs(p.x) < 0.9 + bx) return { p, why: 'The door is there' }; const win = Math.abs(p.z + d) < 0.4 ? w * 0.5 : w * 0.58; if (Math.abs(Math.abs(p.z) - d) < 0.4 ? Math.abs(Math.abs(p.x) - win) < 0.62 + bx : Math.abs(p.z - d * 0.35) < 0.62 + bz) return { p, why: 'The window is there' }; for (const o of others) if (specOf(o.k).wall && hit(o, ...span(o))) return { p, why: 'Something hangs there already' }; if (hit(HEARTH, HEARTH.hx, HEARTH.hz + 0.2) && p.r === 0) return { p, why: 'The chimney is there' }; return { p, why: null }; }
   if (s.flat) return { p, why: null };
   if (Math.abs(p.x) < 0.75 + bx && Math.abs(p.z - d) < 0.75 + bz) return { p, why: 'It would be in the doorway' };
   if (!outside && (hit(HEARTH, HEARTH.hx, HEARTH.hz + 0.45) || hit(LARDER, LARDER.hx, LARDER.hz + 0.3))) return { p, why: 'It would block the kitchen' };

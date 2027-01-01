@@ -20,7 +20,7 @@ export class Peril {
   constructor(private seed: number, readonly warn: number, readonly on: number, readonly every: number) { this.next = every * (0.3 + (hash32(seed, 1) % 100) / 300); }
   private n = 0;
   /** Sends for it now, for a story that needs it. */
-  raise() { if (this.state === 'calm') { this.state = 'warn'; this.t = 0; } }
+  raise() { if (this.state === 'calm') this.next = 0; }
   /** Puts it off, for somebody in the middle of something. */
   hold(secs: number) { if (this.state === 'calm') this.next = Math.max(this.next, this.t + secs); }
   /** Returns what it has just turned into, if it has. */

@@ -15,7 +15,7 @@ describe('ways of living somewhere bad', () => {
   });
   it('warns before it hurts, and then stops', () => {
     const p = new Peril(5, 20, 30, 400), seen: string[] = []; for (let t = 0; t < 1200 && seen.length < 6; t += 0.25) { const s = p.step(0.25); if (s) seen.push(s); expect(p.k).toBeGreaterThanOrEqual(0); expect(p.k).toBeLessThanOrEqual(1); expect(p.due).toBeLessThanOrEqual(1); } expect(seen).toEqual(['warn', 'on', 'calm', 'warn', 'on', 'calm']);
-    const q = new Peril(5, 20, 30, 400); q.raise(); expect(q.state).toBe('warn'); q.raise(); let t = 0; while (q.state === 'warn') { q.step(0.5); t += 0.5; } expect(t).toBe(20);
+    const q = new Peril(5, 20, 30, 400); q.raise(); expect(q.step(0.01)).toBe('warn'); q.raise(); let t = 0; while (q.state === 'warn') { q.step(0.5); t += 0.5; } expect(t).toBe(20);
   });
   it('puts itself off for somebody who is busy', () => { const p = new Peril(5, 20, 30, 100); let t = 0; while (t < 500) { p.hold(60); expect(p.step(1)).toBeNull(); t++; } });
   it('takes at least seven seconds of the worst to hurt, and wears off', () => { let k = 0, t = 0; while (k < 1) { k = strained(k, 1, 0.1); t += 0.1; } expect(t).toBeGreaterThan(7); for (let i = 0; i < 80; i++) k = strained(k, 0, 0.1); expect(k).toBe(0); });

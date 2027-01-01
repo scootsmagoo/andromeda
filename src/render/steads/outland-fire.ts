@@ -42,7 +42,7 @@ const hex = (P: Outland, x: number, z: number, r: number, y0: number, y1: number
 export interface Stack { x: number; z: number; /** Front is +Z of this. */ r: number; R: number; tall: number; y: number; /** Where its flower sits. */ top: number }
 /** Towers grown out of basalt and hollowed from underneath, and on each an iron flower that shuts when the mountain clears its throat. */
 export function drawBasalt(P: Outland) {
-  const { k, S, rng, cols } = P, stone = rng.pick([[0.17, 0.165, 0.17], [0.19, 0.16, 0.15], [0.14, 0.16, 0.175]] as Rgb[]), n = rng.int(6, 7), turn = rng.range(0, TAU); P.look.light = [1, 0.64, 0.32]; P.bare([{ x: 0, z: 0, r: 42 }]); P.hearth = { x: 0, z: 0 };
+  const { k, S, rng, cols } = P, stone = rng.pick([[0.115, 0.112, 0.118], [0.135, 0.108, 0.1], [0.095, 0.112, 0.125]] as Rgb[]), n = rng.int(6, 7), turn = rng.range(0, TAU); P.look.light = [1, 0.64, 0.32]; P.bare([{ x: 0, z: 0, r: 42 }]); P.hearth = { x: 0, z: 0 };
   P.do(() => { paving(P, 0, 0, 0, 10.5, dim(stone, 1.7), dim(stone, 1.35), { n: 42 }); });
   const T: Stack[] = []; for (let i = 0; i < n; i++) { const a = turn + ((i + 0.5) / n) * TAU, d = rng.range(18.5, 21.5); T.push({ x: Math.sin(a) * d, z: Math.cos(a) * d, r: a + Math.PI, R: i < 3 ? 4.3 : rng.range(3.5, 4), tall: [17, 11, 13, 20, 10, 15, 12][i]! * rng.range(0.9, 1.15), y: 0, top: 0 }); } const gateA = turn; P.gate = { x: Math.sin(gateA) * 36, z: Math.cos(gateA) * 36 }; P.own.ga = gateA;
   T.forEach((t, i) => P.do(() => {

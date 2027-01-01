@@ -95,7 +95,7 @@ export function paving(P: Site, x: number, z: number, r0: number, r1: number, c:
 /** A way from one place to another, trodden or laid. */
 export function path(P: Site, pts: readonly (readonly [number, number])[], w: number, c: Rgb) { P.soft.use(M.rock, c); for (let s = 0; s + 1 < pts.length; s++) { const [a, b] = [pts[s]!, pts[s + 1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / (L || 1), nz = (b[0] - a[0]) / (L || 1), n = Math.max(2, Math.round(L / 1.6)); P.soft.grid(3, n, (u, v) => { const e = (u - 0.5) * 2, k = w * (0.5 + 0.07 * Math.sin(v * L * 0.9 + s)), x = lerp(a[0], b[0], v) + nx * e * k, z = lerp(a[1], b[1], v) + nz * e * k; return [x, P.g(x, z) + (Math.abs(e) > 0.9 ? -0.1 : 0.08), z]; }); } }
 /** Ground that has been walked on for years: paler than the rest and less of any colour. */
-export const trod = (P: Site, k = 1): Rgb => { const e = P.look.earth, m = (e[0] + e[1] + e[2]) / 3; return dim([lerp(e[0], m, 0.35) + 0.06, lerp(e[1], m, 0.35) + 0.05, lerp(e[2], m, 0.35) + 0.04], k * 1.15); };
+export const trod = (P: Site, k = 1): Rgb => { const e = P.look.earth, m = (e[0] + e[1] + e[2]) / 3; return dim([lerp(e[0], m, 0.55) + 0.07, lerp(e[1], m, 0.55) + 0.06, lerp(e[2], m, 0.55) + 0.045], k * 1.1); };
 /** Something to sit on, and a number of them round a fire. */
 export function seats(P: Site, x: number, z: number, r: number, n: number, c: readonly Rgb[], y?: number) { for (let i = 0; i < n; i++) { const a = (i / n) * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; cushion(P, px, y ?? P.g(px, pz), pz, c[i % c.length]!, 0.32); } }
 export { cloth, inTo, outOf, K, M };

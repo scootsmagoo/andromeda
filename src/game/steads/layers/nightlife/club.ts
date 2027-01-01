@@ -133,7 +133,7 @@ const HABIT: Record<Venue, readonly [string, string, string]> = {
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export { clamp1 };
 /** A room that can take the player in hand for a while: see `Room.busy` and `Room.camera` in field.ts. */
-export type Live = Host & { busy?: boolean; keys?(): [string, string][]; camera?(pos: THREE.Vector3, quat: THREE.Quaternion, dt: number): number | null };
+export type Live = Host & { busy?: boolean; unseen?: boolean; keys?(): [string, string][]; camera?(pos: THREE.Vector3, quat: THREE.Quaternion, dt: number): number | null };
 /** What a room is, once somebody writes it. */
 export type Make = (d: HallDeck, h: Live, C: Club) => Generator<void, void>;
 const m4 = new THREE.Matrix4(), va = V(), vb = V();

@@ -13,7 +13,7 @@ import { raise } from '../../../towns/inside/two-host';
 import type { Act, Ctx, Layer, Sight } from '../../../field';
 import { districtName } from '../../../../universe/citymap';
 import type { WorldLayer } from '../../kit';
-import { Club, type Make } from './club';
+import { Club, type Live, type Make } from './club';
 
 const ROOMS = import.meta.glob<{ default: Make }>('./rooms/*.ts');
 const BUILD = 330, DROP = 430, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V();
@@ -23,7 +23,7 @@ async function fetchRoom(v: Venue) { const had = got.get(v); if (had) return had
 /** Goes into one, from wherever the player is standing. Scripts use it too. */
 export async function visit(c: Ctx, n: Night, body: PlanetBody, style: HullStyle, dir: THREE.Vector3, h: number, still: () => boolean = () => true) {
   const make = await fetchRoom(n.venue); if (c.room || !still()) return null; const id = `${c.star}/${body.def.id}/${n.key}`, C = new Club(c, n, body, id);
-  const room = raise(c, { what: 'great', purpose: 'pleasure', name: n.name, town: n.town, style, seed: n.seed, scheme: { key: `night${n.key}` } as never, block: null as never }, (d, r) => { r.after(() => C.dispose()); return make(d, r, C); });
+  const room = raise(c, { what: 'great', purpose: 'pleasure', name: n.name, town: n.town, style, seed: n.seed, scheme: { key: `night${n.key}` } as never, block: null as never }, (d, r) => { r.after(() => C.dispose()); r.each(() => { if ((r as Live).busy && c.armed.drawn && c.walker) c.armed.draw(false, c.walker); }); return make(d, r, C); });
   c.enter(room, { id: `night${n.key}`, kind: 'outpost', seed: n.seed, name: n.town ? `${n.name}, ${n.town}` : n.name, hint: '', radius: 20, dir, h: h - 90, turn: 0, tier: 1 } as unknown as Site); return room;
 }
 

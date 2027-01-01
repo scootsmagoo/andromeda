@@ -21,6 +21,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D = V(), up = V()
 const ABOARD = 3000, EARSHOT = 140, SEEN = 700;
 const HERE = new Set<Ranch>();
 /** Whoever keeps the beasts of the world the player is on, for the page about them. */
+/** Anybody else who comes when whistled for. True if they heard, so that nobody is told that nobody did. */
+export const EARS = new Set<() => boolean>();
 export const ranchHere = (): Ranch | null => [...HERE][0] ?? null;
 
 /** Every animal the player has on this world: getting them, riding them, and everything they get up to in between. */
@@ -168,6 +170,7 @@ export class Ranch implements Layer {
     const away = this.list.filter((b) => this.isHere(b) && !this.pets.has(b.id) && b.at.in === 'world' && !b.at.home)[0], hold = this.list.filter((b) => b.at.in === 'ship');
     if (away) { const p = this.make(away); this.bring(p, me); p.mind = 'come'; c.say(`${away.name} is coming`, 'It was far away.'); return; }
     if (hold.length) { const ok = hold.filter((b) => !this.unfit(b) && b.hp > 0.25), b = ok[this.called++ % Math.max(1, ok.length)]; if (b) this.letOut(b); else c.say(`${hold[0]!.name} cannot come out of the hold`, hold[0]!.hp <= 0.25 ? 'It is still healing.' : `${this.unfit(hold[0]!)}.`, true); return; }
+    if ([...EARS].some((f) => f())) return;
     c.say(this.list.length ? 'None of your beasts can hear you' : 'You have no beasts to call', this.list.length ? 'Go closer to one, or to your ship.' : 'Tame one first.');
   }
   whyNotOut(b: BeastSave): string | null { const c = this.c; return this.unfit(b) ?? (!c.feet || c.room ? 'You have to be outside' : !c.parked || c.parked.distanceTo(c.feet) > 260 ? 'Your ship is too far away' : null); }

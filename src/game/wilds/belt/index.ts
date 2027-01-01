@@ -35,7 +35,7 @@ export class Shoals implements Wonder {
     const k = import.meta.env.DEV && /[?&]belt=(\w+)/.exec(location.search)?.[1]; this.kind = KINDS.find((q) => q === k) ?? kindOf(c.spot.seed); this.sound = new BeltSound(c.audio);
     this.f = new BeltField(c.world, c.at, this.kind, c.spot.seed); this.cans = new Salvage<Load>(c.world); this.who = c.has('over') ? FOLK[1 + (c.spot.seed % (FOLK.length - 1))]! : FOLK[0]; this.run = new Run(this); LIVE.belt = this;
   }
-  get ready() { return this.f.ready; }
+  get ready() { return this.f.whole; }
   get told() { return this.c.hasHere('told') || this.c.has('over'); }
 
   update(dt: number, c: WildCtx) {
@@ -163,6 +163,12 @@ export class Shoals implements Wonder {
 
   // ------------------------------------------------------------ what the player is told
 
+  /** In under the lee of the mountain somebody lives on, with the sun on it and the rest of the river behind. */
+  debut() {
+    const f = this.f, q = f.big[0]!, p = V(q.x, q.y, q.z), s = this.c.world.nearest.sunDir, x = V(0, 1, 0).applyQuaternion(f.out).cross(s).normalize(), at = V(), best = V(); let top = -1e9;
+    for (let i = 0; i < 24; i++) { const k = (i % 12) * 0.5236, d = at.copy(s).multiplyScalar(0.34).addScaledVector(x, Math.cos(k)).addScaledVector(V().crossVectors(s, x), Math.sin(k) * 0.55).normalize().multiplyScalar(q.r * (i < 12 ? 3.1 : 3.9)).add(p), g = Math.min(f.gap(d.x, d.y, d.z), 500), far = V().copy(p).sub(d).normalize().multiplyScalar(14e3).add(p).applyQuaternion(f.own), v = g / 250 + 3 * river(far.x / 1e3, far.y / 1e3, far.z / 1e3) - (i < 12 ? 0 : 0.2); if (g > 120 && v > top) { top = v; best.copy(d); } }
+    if (top < -1e8) return null; const fwd = V().copy(p).sub(best).normalize(); return { pos: best.add(this.c.at), look: p.addScaledVector(V().crossVectors(fwd, V(0, 1, 0)).normalize(), q.r * 1.0).add(this.c.at), speed: 90 };
+  }
   get calm() { return true; }
   held() { return this.run.where.deep ? 'You cannot pulse inside the rock. Fly out first' : null; }
   foes() { return this.run.foes ?? this.none; }

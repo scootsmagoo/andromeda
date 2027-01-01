@@ -423,7 +423,7 @@ export class Game {
       say, read: this.outdoors.read, announce: this.outdoors.announce, shout: this.outdoors.shout, shake: (k: number) => { this.combat.shake = Math.min(1.5, this.combat.shake + k); },
       hurt: (n: number, from: THREE.Vector3) => { if (this.mode === 'ship' || this.cabin.inside) this.strikeMe(n, V().copy(this.flight.pos).add(V().copy(from).sub(this.flight.pos).setLength(this.ship.radius * 0.8))); },
       pay: (n: number, why: string) => { this.deals.earn(n); this.hud.toast(cr(n), why); storeSave(this.save); },
-      put: (pos: THREE.Vector3, look: THREE.Vector3, speed = 0, dark = false) => { const f = this.flight; f.place(pos.clone(), look.clone()); f.vel.set(0, 0, -speed).applyQuaternion(f.quat); f.throttle = speed ? Math.min(1, speed / 600) : 0; f.auto = false; f.tail = null; this.chase.quat.copy(f.quat); if (dark) this.fade = 0; },
+      put: (pos: THREE.Vector3, look: THREE.Vector3, speed = 0, dark = false, up?: THREE.Vector3) => { const f = this.flight; f.place(pos.clone(), look.clone(), up); f.vel.set(0, 0, -speed).applyQuaternion(f.quat); f.throttle = speed ? Math.min(1, speed / 600) : 0; f.auto = false; f.tail = null; this.chase.quat.copy(f.quat); if (dark) this.fade = 0; },
       jump: (star: StarRef, id?: WildId, through?: boolean) => this.elsewhere(star, id, through), point: (m: Mark | null) => { this.flight.target = m; },
     }, {
       me: { get: () => this.me }, time: { get: () => this.time }, dt: { get: () => this.tick }, here: { get: () => (this.riding ? this.command.ship!.pos : this.flight.pos) }, flying: { get: () => this.mode === 'ship' && this.flight.mode === 'fly' && !this.talk.isOpen && !this.cabin.inside },
@@ -1215,6 +1215,7 @@ export class Game {
     } else if (m.spot || (b.giant && !m.city)) {
       const reach = m.spot ? m.spot * 0.9 : (b.def.ring ? b.def.ring.outer : R) * 1.9, apart = !!m.spot && m.pos.distanceTo(b.pos) > 1, out = V().copy(m.pos).sub(apart ? b.pos : V()).normalize().multiplyScalar(apart ? 1 : -1).addScaledVector(V().set(0, 1, 0), 0.3).normalize();
       f.place(V().copy(m.pos).addScaledVector(apart && isWild(m.key) ? this.vista(m.pos, reach) : out, reach), m.pos);
+      if (isWild(m.key)) this.wild.expect(m);
       f.vel.set(0, 0, 0);
       f.throttle = 0;
       if (now) this.greet(m);
@@ -3028,6 +3029,7 @@ export class Game {
     } else if (this.waited) { this.waited = 0; this.hud.waiting('');
     }
     if ((this.cabin.inside && !this.cabin.home!.ready) || this.strange.inside?.ready === false || this.field.inside?.deck.ready === false || (this.mode === 'foot' && this.aboard && !this.command.ship!.built(this.walker!.pos))) this.fade = 0;
+    if (this.mode === 'ship' && this.wild.arriving(dt)) this.fade = 0;
     // Quite black for as long as it is held, or a slow machine shows a dim view of a town half built.
     if (this.patience <= 0 || this.fade > 0) this.fade += (1 - this.fade) * damp(1.4, dt);
     w.pipe.fade = this.fade;

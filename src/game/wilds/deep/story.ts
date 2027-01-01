@@ -150,7 +150,10 @@ export class Story {
   prompts(): [string, string][] { return this.riding ? [['Mouse', 'Look about']] : []; }
 
   goal() {
-    const { g } = this, P = g.plan, T = g.titan, E = this.errand, title = this.c.def.name; if (g.alt > 110e3) return null;
+    const { g } = this, P = g.plan, T = g.titan, E = this.errand, title = this.c.def.name; if (g.alt > 900e3) return null;
+    // A giant is a large place, and only one part of it has anything in it.
+    if (g.out > 60e3) return g.alt > 20e3 ? { title, step: `Fly to the eye of the storm, ${Math.round(g.out / 1000)} km round. Stay high: it is quicker up there` } : { title, step: 'There is only cloud here. Climb out of it, and fly to the eye of the storm' };
+    if (g.alt > 110e3) return { title, step: 'Dive into the eye of the storm' };
     if (E) return { title: 'Before it is crushed', step: `${E.got ? `Take it to ${P.town}` : `Fetch what fell to ${E.km} km`}: ${Math.ceil(E.left)} s left` }; const lap = g.lapTime; if (lap !== null && this.stage !== 'cable') return { title: 'Once round the jet', step: `${lap.toFixed(1)} s${this.c.best('lap') !== null ? `, best ${this.c.best('lap')!.toFixed(1)} s` : ''}` };
     if (this.stage === 'dive') return g.alt > 3000 ? { title, step: 'Dive into the eye of the storm' } : { title, step: `Fly to ${P.town} and call the harbour. Fly through helium on the way` };
     if (this.stage === 'cable') { const j = g.pipe !== null && g.pipe < JET.tube * 1.3; return { title: `The bell “${P.bell}”`, step: j ? 'Ride the jet to where the cable ends' : g.alt > -30e3 ? 'Follow the lamps on the cable down to the jet' : 'Get into the jet and ride it round' }; }
@@ -161,7 +164,7 @@ export class Story {
   }
   sights() {
     const { g } = this, T = g.titan, out: { key: string; pos: V3; label: string; sub?: string; css?: string; edge?: boolean }[] = [], P = g.plan, mark = (key: string, p: V3, label: string, css: string, edge = true, sub?: string) => out.push({ key: `deep-${key}`, pos: g.world(p, V()), label, css, edge, sub }); if (this.show > 0) return out;
-    if (g.alt > 9e3) { mark('eye', V(0, 0, 0), 'The eye of the storm', CSS); return out; } const E = this.errand;
+    if (g.alt > 9e3 || g.out > 60e3) { mark('eye', V(0, 0, 0), 'The eye of the storm', CSS); return out; } const E = this.errand;
     if (E) mark('errand', E.got ? TOWN : E.at, E.got ? P.town : 'What fell', E.got ? CSS : '#ff9a7a'); else if (this.stage !== 'hooks' && this.stage !== 'loose' && (this.stage !== 'search' || g.alt > -20e3)) mark('town', TOWN, P.town, CSS, this.stage === 'dive' || this.stage === 'free');
     if (this.stage === 'cable') { if (g.alt > -29.5e3) mark('cable', V(0, Math.max(-30.2e3, g.me.y - 5000 < TOWN_Y - 900 ? g.me.y - 5000 : TOWN_Y - 900), 0), 'The cable', '#ffb35c'); else mark('end', END, 'The end of the cable', '#ffb35c'); }
     if (this.stage === 'search') { if (g.alt > -60e3) mark('floor', this.wild || g.me.distanceTo(LAIR) > 3500 ? LAIR : T.place(NEST, V()), this.wild ? 'Something singing' : 'Something ringing', DEEP); }

@@ -14,7 +14,7 @@ import type { Shot } from '../../../render/ordnance';
 import type { WildCtx, Wonder } from '../kit';
 import { Beads, PER, Rocks } from './beads';
 import { Gauge } from './gauge';
-import { BED, CABLE_END, JET, TOWN_Y, bellPlaces, deepPlan, layerAt, rated, tiring, type DeepPlan } from './plan';
+import { BED, CABLE_END, EYE, JET, TOWN_Y, bellPlaces, deepPlan, layerAt, rated, tiring, type DeepPlan } from './plan';
 import { Site } from './site';
 import { Story } from './story';
 import { Voice } from './voice';
@@ -74,6 +74,10 @@ export class Deep implements Wonder {
   /** A way or a speed, from here to the system's axes. */
   way(p: V3, out = V()) { return out.copy(p).applyQuaternion(this.site.quat); }
 
+  /** Low over the towers on the sunny side, with the eye open ahead and the whole world going away behind it. Already under way. */
+  debut() { const s = V().copy(this.site.body.sunDir).applyQuaternion(this.site.inv), x = s.x > 0 ? 1 : -1; return { pos: this.world(V(11e3 * x, 12.6e3, 27.5e3)), look: this.world(V(-1e3 * x, 500, 0)), speed: 120, up: this.site.up.clone() }; }
+  /** Metres along the cloud tops from the eye of the storm. */ get out() { return Math.hypot(this.me.x, this.me.z); }
+
   floor() { return BED; }
   limit(_p: V3) {
     if (!this.ready) return Infinity; const h = this.alt; if (this.pipe !== null && this.pipe < JET.tube * 1.3) return JET.run / (1 + this.c.flight.boost * 1.6);
@@ -91,13 +95,14 @@ export class Deep implements Wonder {
     b.set(S * run - C * sx, sy, C * run + S * sx); this.way(b, b); return out.copy(b).sub(vel).multiplyScalar(2.6 * hold);
   }
   update(dt: number, c: WildCtx) {
-    if (!this.ready) { spend(2.5, () => this.work()); if (this.ready) this.site.local(c.here, this.me); }
+    if (!this.ready) { spend(c.flight.speed < 1 ? 24 : 2.5, () => this.work()); if (this.ready) this.site.local(c.here, this.me); }
     const S = this.site, B = S.body; S.local(c.here, this.me); this.alt = S.alt(c.here); this.vel.copy(c.flight.vel).applyQuaternion(S.inv); this.turn.copy(S.inv).multiply(c.flight.quat); this.nose.set(0, 0, -1).applyQuaternion(this.turn);
     this.sky.open = smoothstep(95e3, 40e3, this.alt); this.sky.mesh.visible = this.sky.open > 0.002;
     // The blue of the air goes as the clouds close over.
     const k = Math.max(1e-3, smoothstep(-17e3, -5e3, this.alt)); B.view.betaR.copy(this.air.r).multiplyScalar(k); B.view.betaM = this.air.m * k;
     const m = c.world.pipe.mute; if (this.alt < -4e3) m.add('shafts'); else m.delete('shafts');
     if (!this.ready) return; const near = this.alt < 70e3; this.solid.visible = this.light.visible = near; if (!near) { this.gauge.set(false, 0, 0, 0, '', '', 0); this.voice.air(0, 300, 0, 0); return; }
+    this.plunge(dt);
     const t = c.time, me = this.me; S.local(c.world.camPos, cam); const sh = this.shared; sh.uTime!.value = t; (sh.uEyeAt!.value as V3).copy(me); (sh.uTorch!.value as V3).copy(this.nose); sh.uLamps!.value = smoothstep(-34e3, -42e3, this.alt);
     // Where the jet is from here.
     { const dx = me.x - JET.x, r = Math.hypot(dx, me.z), d = Math.hypot(r - JET.r, this.alt - JET.y); this.pipe = d < 5000 ? d : null; this.round = Math.atan2(me.z, -dx); if (this.round < -0.2) this.round += Math.PI * 2; }
@@ -106,6 +111,13 @@ export class Deep implements Wonder {
     if (this.alt > -26e3) this.life.group.visible = true, this.life.update(dt, t, me, this.vel, this.nose, this.turn); else { this.life.group.visible = false; this.life.with = 0; }
     this.lamps(t); this.beads.update(dt, t, me, this.glows, this.plan.lamp); this.jet(dt); this.story.update(dt); this.breath(t); this.press(dt); this.bells.mesh.visible = this.alt < -30e3; this.bells.update(t);
     this.weather.update(dt, t, me, this.alt, cam, this.sky.light.uSun.value, this.glows, this.drift, near); this.glows.end(); this.sound();
+  }
+  private in = false; private roar = 0;
+  /** Down over the edge and in between the walls: the whole ship knows about it. */
+  private plunge(dt: number) {
+    const c = this.c, h = this.alt, down = -this.vel.y; if (h > 9e3) this.in = false; if (!c.flying) return;
+    if (!this.in && h < 3800 && this.out < 40e3) { this.in = true; if (down > 150) { this.roar = 1; c.audio.rumble(2.2, 0.9, 'roar'); c.audio.whoosh(1); c.shake(0.55); const S = this.sky.light.uSun.value; for (const k of [0, 1]) { const at = V(-S.x, 0, -S.z).setLength(EYE * 1.02).applyAxisAngle(a.set(0, 1, 0), k * 0.9 - 0.4).setY(-1500 - 3000 * k); this.weather.strike(at, b.copy(at).multiplyScalar(0.94).setY(-11e3).clone(), 2.4); } } }
+    if (this.roar > 0) { this.roar -= dt / 2.6; c.flight.shake = Math.max(c.flight.shake, 0.16 * this.roar * clamp(c.flight.speed / 900, 0, 1)); }
   }
   /** Lamps that are seen from further off than what carries them. */
   private lamps(t: number) {
@@ -160,7 +172,7 @@ export class Deep implements Wonder {
   act() { return this.ready && this.alt < 20e3 ? this.story.act() : null; }
   prompts(): [string, string][] { return this.ready ? this.story.prompts() : []; }
   goal() { return this.ready ? this.story.goal() : null; }
-  sights() { return this.ready && this.alt < 260e3 ? this.story.sights() : []; }
+  sights() { return this.ready && this.alt < 900e3 ? this.story.sights() : []; }
   get sub() { return this.ready && this.alt < 9e3 ? this.layer.name : undefined; }
   held() { return this.ready ? this.story.held() : null; }
   dispose() {

@@ -51,7 +51,7 @@ class Whales implements Wonder {
   // ------------------------------------------------------------ meeting them
 
   private meet(near: number) {
-    const H = this.herd; if (near < 2600 && !this.met) { this.met = true; H.set(H.pup, 'play'); this.voice.chirp(1, 3); }
+    const H = this.herd; if (this.t < 4) return; if (near < 2600 && !this.met) { this.met = true; H.set(H.pup, 'play'); this.voice.chirp(1, 3); }
     if (near < 1500 || (this.met && H.pup.near < 160)) { this.c.done('met'); this.voice.chirp(1, 0); this.voice.moan(98, 0.8, 2); this.c.say('A calf has come to look at you', 'It wants to play. Fly on, and it will follow.'); this.go('ride'); this.trust = 0.05; }
   }
   /** A calf that likes ships. */
@@ -161,6 +161,12 @@ class Whales implements Wonder {
 
   // ------------------------------------------------------------ what the game asks
 
+  /** In front of them and a little to one side, so that they come out of the dark and go by. */
+  debut() {
+    this.t = 0; const H = this.herd, C = this.course, s = H.S + H.singer.along + 1750, sun = this.c.world.nearest.sunDir; C.at(s, a); C.way(s, b); const side = V(0, 1, 0).cross(b).normalize(), k = side.dot(sun) >= 0 ? 1 : -1, pos = a.clone().add(this.c.at).addScaledVector(side, 470 * k).addScaledVector(UP, 40);
+    return { pos, look: H.singer.w.at[10]!.clone().lerp(H.mother.w.at[10]!, 0.35), speed: 0 };
+  }
+
   private later(at: number, run: () => void) { this.blasts.push({ at, run }); }
   private shoot(len: number, see: Shotlist['see']) { this.film = { t: 0, len, see }; }
   camera(pos: V3, quat: THREE.Quaternion) { const f = this.film; if (!f) return null; c0.copy(this.c.here); const fov = f.see(f.t, pos, c0); a.copy(c0).sub(pos); if (a.lengthSq() < 1) return null; quat.setFromRotationMatrix(m4.lookAt(ZERO, a, UP)); return fov; }
@@ -195,12 +201,13 @@ class Whales implements Wonder {
   }
   sights() {
     const L = this.marks; L.length = 0; if (!this.ready || this.film) return L; const H = this.herd, m = this.marked, put = (p: V3, label: string, sub = '', css = '#7fe0d8') => { m.pos.copy(p); m.label = label; m.sub = sub; m.css = css; L.push(m); };
-    if (this.stage === 'meet' || (this.stage === 'ride' && H.near > 1500)) put(H.singer.w.at[10]!, 'The herd'); else if (this.stage === 'song') { if (H.singer.near > 1200) put(H.singer.w.at[4]!, 'The singer'); else if (this.song.yours) { const S = this.song, n = S.notes[S.got]!; this.spot(S.got, S.notes.length, n, a, this.c.flight.quat); put(a, KEYS[n], '', n === 'H' ? '#ffc766' : n === 'M' ? '#5ff0dc' : '#9d9bff'); } }
+    if (this.stage === 'meet' || (this.stage === 'ride' && H.near > 1500)) put(H.singer.w.at[10]!, 'The herd'); else if (this.stage === 'ride') { if (!H.inWake && !H.under) put(H.singer.w.place(a.set(0, 0, 1250), a), 'Its wake'); } else if (this.stage === 'song') { if (H.singer.near > 1200) put(H.singer.w.at[4]!, 'The singer'); else if (this.song.yours) { const S = this.song, n = S.notes[S.got]!; this.spot(S.got, S.notes.length, n, a, this.c.flight.quat); put(a, KEYS[n], '', n === 'H' ? '#ffc766' : n === 'M' ? '#5ff0dc' : '#9d9bff'); } }
     else if (this.stage === 'lost' && H.lost.doing === 'hide') put(H.lost.w.pos, 'The lost calf'); else if (this.stage === 'home') { if (H.lost.doing === 'net' || H.lost.doing === 'hide') put(H.lost.w.pos, 'The calf', '', '#ffb066'); else put(H.mother.w.at[6]!, 'Its mother'); }
     else if (this.stage === 'hunt' || this.stage === 'ship') { const o = this.hunt.barges.find((q) => this.hunt.holding(q)) ?? this.hunt.barges[0]; if (o) put(o.pos, 'Harpoon barge', '', '#ff8a5c'); else if (this.hunt.ship.here && !this.free) { const p = this.hunt.ship.parts.find((q) => q.what === 'winch' && q.hull > 0); if (p) put(p.pos, 'Winch', '', '#ff8a5c'); } else if (H.near > 1500) put(H.singer.w.at[10]!, 'The herd'); }
     else if (this.stage === 'after') { if (this.lap) put(this.bloomPos[this.nextBloom]!, 'Next ring'); else if (H.near > 1500) put(H.singer.w.at[10]!, 'The herd'); } return L;
   }
   get calm() { return this.stage !== 'after'; }
+  /** Nothing over the picture while one of them is being watched. */ get bare() { return !!this.film; }
   held() { return this.film ? 'Not just now. Press Space to skip' : null; }
   get sub() { if (!this.ready) return undefined; const H = this.herd; return H.under ? 'Under a fin' : H.slip > 0.35 ? 'Riding the wake' : undefined; }
   dispose() { this.blasts.length = 0; this.film = null; this.voice.dispose(); this.herd?.dispose(); this.snag?.dispose(); this.hunt?.dispose(); }

@@ -97,8 +97,16 @@ export class Wilds {
     if (this.live.length > 1) this.live.sort((a, b) => a.at.distanceToSquared(here) - b.at.distanceToSquared(here));
     this.rack.update(dt, inside);
   }
+  private due: { mark: Mark; left: number } | null = null;
+  /** The ship has just been put beside one of them (or beside something else, which is nothing to do with us). */
+  expect(m: Mark) { this.due = this.spots.some((s) => s.mark === m) ? { mark: m, left: 7 } : null; }
+  /** True while that is still being made, and there is nothing to look at yet. Then the ship is put where it is best seen from. */
+  arriving(dt: number): boolean {
+    const D = this.due; if (!D) return false; const t = this.live.find((l) => l.mark === D.mark)?.thing; if (!t?.ready) { if ((D.left -= dt) > 0) return true; this.due = null; return false; }
+    this.due = null; const v = t.debut?.(); if (v) this.base.put(v.pos, v.look, v.speed ?? 0, true, v.up); return !!v;
+  }
   private drop(l: Live) { l.gone = true; this.live = this.live.filter((q) => q !== l); try { l.thing?.dispose(); } catch (e) { console.error(e); } }
-  clear() { this.rack.stop(); for (const l of [...this.live]) this.drop(l); this.spots = []; }
+  clear() { this.due = null; this.rack.stop(); for (const l of [...this.live]) this.drop(l); this.spots = []; }
   private *things() { for (const l of this.live) if (l.thing?.ready) yield l.thing; }
   /** The one the player is in the middle of. */
   get in(): Live | null { return this.live.find((l) => l.thing?.ready && l.c.within) ?? null; }

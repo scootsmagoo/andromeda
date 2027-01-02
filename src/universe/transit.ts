@@ -1,6 +1,7 @@
 import type { Rgb, Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
 import { AVENUE, DISTRICT, roadHalf, walkWidth, type Block, type CityLayout } from './citylayout';
+import { WARDS, wardAt } from './capital';
 import { PURPOSES } from './character';
 import { Streets, districtName, placeName, streetName } from './citymap';
 import { faceDir } from './cubesphere';
@@ -181,7 +182,8 @@ class Planner {
     const l = this.lines[0]!; l.name = `${na.name} and ${nb.name} Express`; l.short = 'X'; l.css = '#f2ead6'; l.colour = [0.82, 0.74, 0.56];
     return { key: hash32(na.key, nb.key, 0xe9), face: s.face, site: null, name: l.name, lines: this.lines, stations: this.stations, spare: Infinity };
   }
-  private done(n: Net) { n.spare = this.spare; return n; }
+  /** In the Metropole a stop says which ward it is in as well, unless its own name does: that is how people find their way about there. */
+  private done(n: Net) { n.spare = this.spare; for (const q of n.stations) { const [x, y] = q.axis ? [q.at, q.street] : [q.street, q.at], w = wardAt(this.L, n.face, x, y), t = w && WARDS[w].name.replace(/^The /, ''); if (t && !q.name.includes(t)) q.name = `${q.name}, ${t}`; } return n; }
 
   private ports(): [number, number][] {
     const { L, s } = this, out: [number, number, number][] = [];

@@ -27,6 +27,8 @@ export interface PlotDef {
   /** Where it would like to be in the ward, 0 to 7 each way; the nearest free block is given. `mark` takes the great tower of the Metropole instead. */ at: readonly [number, number] | 'mark';
   /** Takes its block exactly, even where the grid has a giant or a square. */ force?: boolean;
   /** Metres from its middle within which one is there; and from how far off past that its `Place` is made. Usual: 75 and 700. */ radius?: number; reach?: number;
+  /** More words people would look for it by, if its name and sentences do not have them: 'casino cards roulette'. */ tags?: string;
+  /** Where somebody is set down who travels there by name, patch metres, facing its middle or `door[2], door[3]`: in front of the way in, on open ground. Usual: [0, 85]. */ door?: readonly [number, number] | readonly [number, number, number, number];
   /** Without one an ordinary building of the ward stands there. */ form?: PlotForm; /** What stands about in its yard (streetplan.ts), for small things the street draws: nothing unless it says so. */ fit?: (p: Plan) => void;
 }
 /** Something to do in a ward that shifts who holds it. Listed by the two stories and the guide, so that there is always something to go and do. */

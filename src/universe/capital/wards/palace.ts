@@ -1,4 +1,5 @@
 import type { WardDef } from '../kit';
+import { bureau } from '../regime/forms';
 import { court, gallery, mile, ministry, nought, throne } from '../palace/forms';
 
 const ward: WardDef = {
@@ -11,6 +12,7 @@ const ward: WardDef = {
     { id: 'ministry', name: 'The Ministry of Angles', what: 'Where permits come from, and go to.', todo: 'Get something stamped.', gain: 'Papers that open doors', risk: 1, at: [4, 5], force: true, form: ministry },
     { id: 'gallery', name: 'The Long Gallery', what: 'Both sides of the Mile, given over to people who stood up straight.', todo: 'Read what they did.', gain: 'A word with somebody whose uncle is up there', risk: 0, at: [4, 6], force: true, form: gallery },
     { id: 'nought', name: 'Nought', what: 'The stone the whole planet is measured from.', todo: 'Start here, and walk towards him.', gain: 'Somebody to show you the way', risk: 0, at: [4, 7], force: true, form: nought },
+    { id: 'bureau', name: 'The Bureau of Room', what: 'A hundred and fifty metres of chest of drawers, where the Paramount’s people look for somewhere to put everybody.', todo: 'Ask Captain Amberley at the front desk for work, or for a coat. The map table is at the back.', gain: 'Very good pay, a uniform, a flat and a car', risk: 1, at: [3, 5], force: true, reach: 1100, form: bureau },
   ],
   deeds: [
     { key: 'palace.wedge', side: 'rising', name: 'Let the tower lean', todo: 'Get under the Plumb Line, by the kitchens, and find what has been holding it straight.', plot: 'throne', sway: -22 },
@@ -20,6 +22,11 @@ const ward: WardDef = {
     { key: 'palace.channel', side: 'rising', name: 'Change what a public screen shows', todo: 'Open the cabinet under a public screen when no officer is near, and pick another reel.', plot: 'ministry', sway: -9 },
     { key: 'palace.horn', side: 'rising', name: 'Put music on the loudspeakers', todo: 'Go round behind a loudspeaker post and tip its horns to the sky.', plot: 'ministry', sway: -7 },
     { key: 'palace.hang', side: 'regime', name: 'Hang a banner for the Office of Hangings', todo: 'Find a bare pole or a crooked banner, and put it straight.', plot: 'ministry', sway: 5 },
+    { key: 'palace.notices', side: 'regime', name: 'Hand out three notices', todo: 'Take the notices from Captain Amberley at the Bureau of Room, and bring each to its door. What you do at the door is up to you.', plot: 'bureau', sway: 8 },
+    { key: 'palace.escort', side: 'regime', name: 'Escort a settler fleet', todo: 'Ask at the front desk of the Bureau of Room, go up to the ships over Venar Prime, and keep them whole until they have left.', plot: 'bureau', sway: 8 },
+    { key: 'palace.parade', side: 'regime', name: 'March at the head of a parade', todo: 'Ask at the front desk of the Bureau of Room, then walk in front of the company down the Straight Mile, not too fast and not too slowly.', plot: 'bureau', sway: 8 },
+    { key: 'palace.spy', side: 'regime', name: 'Find the spy in the Bureau', todo: 'Ask at the front desk of the Bureau of Room. Somebody copies its lists at night. Talk to the four who could, look at their desks, and name one.', plot: 'bureau', sway: 8 },
+    { key: 'palace.drawer', side: 'rising', name: 'Take a family off the list', todo: 'Go into the back office of the Bureau of Room while nobody looks up, open the drawer marked Tomorrow, and take a card out.', plot: 'bureau', sway: -12 },
   ],
 };
 export default ward;

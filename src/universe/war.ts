@@ -109,11 +109,11 @@ export function battleAt(star: StarRef, civ: CivDef, now = clock()): Front | nul
   const last = ledger?.held[star.seed]; if (last && Math.floor(last.at / WATCH) === Math.floor(now / WATCH)) return null;
   const f = frontAt(star, civ, now); return f && !settledFront(f) ? f : null;
 }
-/** Battles that began because somebody asked for one, by star. They are not kept. */
+/** Battles that began because somebody asked for one, by star. They are not kept. `b` and `size`: who comes, and how large, if whoever asks has a mind of their own about it. */
 const called = new Map<number, Front>();
-export function callBattle(star: StarRef, civ: CivDef, now = clock()): Front | null {
-  if (!civ.faction) return null;
-  const c = claims(star.pos), b = civ.rival?.id ?? (c.a === civ.faction.id ? c.b : c.a), seed = hash32(star.seed, now | 0, 0xca11), f: Front = { id: `x${star.seed}.${now | 0}`, a: civ.faction.id, b, size: 2, pay: 11_000, until: now + WATCH, seed };
+export function callBattle(star: StarRef, civ: CivDef, now = clock(), o: { b?: number; size?: 1 | 2 | 3 } = {}): Front | null {
+  if (!civ.faction || o.b === civ.faction.id) return null;
+  const c = claims(star.pos), b = o.b ?? civ.rival?.id ?? (c.a === civ.faction.id ? c.b : c.a), seed = hash32(star.seed, now | 0, 0xca11), f: Front = { id: `x${star.seed}.${now | 0}`, a: civ.faction.id, b, size: o.size ?? 2, pay: 11_000, until: now + WATCH, seed };
   called.set(star.seed, f); return f;
 }
 /** Whether the part of it that is in space has been decided, with the town still to come. */

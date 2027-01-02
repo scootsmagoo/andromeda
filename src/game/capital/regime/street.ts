@@ -19,10 +19,19 @@ const spot = (id: string, name: string, dir: THREE.Vector3, h: number, turnTo: n
 export const here = (c: Ctx, body: PlanetBody, id: string, name: string, seed: number): Site | null => { if (!c.feet) return null; const u = a.copy(c.feet).normalize().clone(); return spot(id, name, u, c.feet.length() - body.def.radius, 0, seed); };
 export const corner = (i: number, dir: THREE.Vector3, h: number, turnTo: number) => spot(`regimedoor${i}`, 'Somebody’s door', dir, h, turnTo, 7700 + i * 13);
 
+const P0 = V();
+/** What one stands on at a spot near the player: the paving, a step, a carpet on a plinth. `h` is the bare ground there, metres over the sea. Nobody steps up on to a roof. */
+export function paved(c: Ctx, p: V3, h: number, r: number): number { const on = c.walker?.on; if (!on || c.room) return h; const f = on.floor(P0.copy(p).setLength(r + h + 1.3)); return f > h && f < h + 1.3 ? f : h; }
+/** A place whose people walk on whatever the street has been paved with. */
+abstract class Paved extends OpenPlace {
+  constructor(site: Site, body: PlanetBody, c: Ctx) { super(site, body, c, livery(null)); const bare = this.ground, R = body.def.radius; (this as { ground: (x: number, z: number) => number }).ground = (x, z) => { const y = bare(x, z), p = this.seat.global(x, y, z, a2), h = p.length() - R; return y + paved(c, p, h, R) - h; }; }
+}
+const a2 = V();
+
 /** A very polite officer with a card. He comes once. */
-export class Officer extends OpenPlace {
+export class Officer extends Paved {
   protected override most = 1; private man: Soul; private n = 0; private gone_ = false; done_ = false;
-  constructor(site: Site, body: PlanetBody, c: Ctx) { super(site, body, c, livery(null)); const f = this.seat.dirLocal(c.walker!.look, V()), l = Math.hypot(f.x, f.z) || 1, x = (f.x / l) * 15 + (f.z / l) * 4, z = (f.z / l) * 15 - (f.x / l) * 4; this.man = this.add({ pos: V(x, this.ground(x, z), z), face: V(-x, 0, -z).normalize(), seed: 5151, cloth: INK, trim: RED, hat: 1, curious: false }); }
+  constructor(site: Site, body: PlanetBody, c: Ctx) { super(site, body, c); const f = this.seat.dirLocal(c.walker!.look, V()), l = Math.hypot(f.x, f.z) || 1, x = (f.x / l) * 15 + (f.z / l) * 4, z = (f.z / l) * 15 - (f.x / l) * 4; this.man = this.add({ pos: V(x, this.ground(x, z), z), face: V(-x, 0, -z).normalize(), seed: 5151, cloth: INK, trim: RED, hat: 1, cast: 6, curious: false }); }
   tick() {
     const m = this.man, d = Math.hypot(m.pos.x - this.me.x, m.pos.z - this.me.z); if (this.gone_) { if (d > 45) this.done_ = true; return; } if (d > 90) { this.done_ = true; return; } if (d > 2.6) { m.pace = d > 8 ? 2.6 : 1.5; m.goal = V(this.me.x, this.me.y, this.me.z); } else { m.goal = null; m.face.set(this.me.x - m.pos.x, 0, this.me.z - m.pos.z).normalize(); if (!this.n && !this.c.room && this.c.free) { this.n = 1; this.c.shout(CARD.name, CARD.lines[0]); } }
   }
@@ -31,9 +40,9 @@ export class Officer extends OpenPlace {
 }
 
 /** Two guards who go where one goes, a little behind, and look at whoever looks. */
-export class Guards extends OpenPlace {
+export class Guards extends Paved {
   protected override most = 2; private men: Soul[] = []; private t2 = 0;
-  constructor(site: Site, body: PlanetBody, c: Ctx) { super(site, body, c, livery(null)); for (const q of [-1, 1]) this.men.push(this.add({ pos: V(q * 1.5, this.ground(q * 1.5, 3), 3), face: V(0, 0, -1), seed: 6200 + q * 9, cloth: INK, trim: RED, hat: 1, curious: false })); }
+  constructor(site: Site, body: PlanetBody, c: Ctx) { super(site, body, c); for (const q of [-1, 1]) this.men.push(this.add({ pos: V(q * 1.5, this.ground(q * 1.5, 3), 3), face: V(0, 0, -1), seed: 6200 + q * 9, cloth: INK, trim: RED, hat: 1, cast: 6, curious: false })); }
   tick(dt: number) { const w = this.c.walker; if (!w) return; const f = this.seat.dirLocal(w.look, V()), l = Math.hypot(f.x, f.z) || 1; this.men.forEach((m, i) => { const q = i ? 1 : -1, x = this.me.x - (f.x / l) * 2.6 - (f.z / l) * q * 1.3, z = this.me.z - (f.z / l) * 2.6 + (f.x / l) * q * 1.3, d = Math.hypot(m.pos.x - x, m.pos.z - z); if (d > 1.2) { m.pace = clamp(d * 1.3, 1.2, 7); m.goal = V(x, this.me.y, z); } else { m.goal = null; m.face.set(f.x / l, 0, f.z / l); } if (d > 60) { m.pos.set(x, this.ground(x, z), z); } }); this.t2 += dt; }
 }
 
@@ -75,10 +84,10 @@ export class Statue extends OpenPlace {
 
 const FILES = 4, RANKS = 6, GAP = 3.2;
 /** A company that does exactly what one does, a little later: it walks in one's steps. One's pace is theirs, and so is whatever one does about the old man. */
-export class March extends OpenPlace {
+export class March extends Paved {
   protected override most = 2; readonly men: Legion; private trail: { x: number; y: number; z: number; s: number }[] = []; private s = 0; private head = 0; private stage: 'wait' | 'on' | 'over' = 'wait'; private strikes = 0; private quiet = 0; private old: Soul; private passed = false; private nudge = 0; private beat = 0; private told = false; private last = V();
   constructor(site: Site, body: PlanetBody, c: Ctx, readonly goalZ: number, readonly oldZ: number) {
-    super(site, body, c, livery(null)); this.men = new Legion(c.world, this.group, { cohorts: [{ x: 0, z: 62, files: FILES, ranks: RANKS, ry: 0 }], sentries: [], round: null }, new THREE.Vector4(0, 0, 0, 0), [1, 0.95, 0.9]); this.men.stroll = new Float32Array(FILES * RANKS);
+    super(site, body, c); this.men = new Legion(c.world, this.group, { cohorts: [{ x: 0, z: 62, files: FILES, ranks: RANKS, ry: 0 }], sentries: [], round: null }, new THREE.Vector4(0, 0, 0, 0), [1, 0.95, 0.9]); this.men.stroll = new Float32Array(FILES * RANKS);
     this.old = this.add({ pos: V(0, this.ground(0, oldZ), oldZ), face: V(0, 0, 1), seed: 8831, cloth: [0.28, 0.2, 0.12], pose: 'chair' }); this.place();
   }
   private at(s: number, out = { x: 0, y: 0, z: 62, a: 0 }) { const T = this.trail, n = T.length; if (!n || s <= 0) { out.x = T[0]?.x ?? 0; out.z = (T[0]?.z ?? 58) - s; out.y = this.ground(out.x, out.z); out.a = 0; return out; } let i = n - 1; while (i > 0 && T[i]!.s > s) i--; const p = T[i]!, q = T[Math.min(n - 1, i + 1)]!, f = q.s > p.s ? clamp((s - p.s) / (q.s - p.s), 0, 1) : 0; out.x = p.x + (q.x - p.x) * f; out.y = p.y + (q.y - p.y) * f; out.z = p.z + (q.z - p.z) * f; out.a = q === p ? out.a : Math.atan2(-(q.x - p.x), -(q.z - p.z)); return out; }

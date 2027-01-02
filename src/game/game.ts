@@ -2204,6 +2204,8 @@ export class Game {
     if (d) { this.stepWas = { step: was.onStep, land: was.onLand }; w.onStep = () => this.audio.step('rock'); w.onLand = (v) => this.audio.land(v * 0.4); }
     else { w.onStep = this.stepWas.step; w.onLand = this.stepWas.land; }
     this.world.sealed = d ? d.glow : null;
+    // Behind a shut door nobody sees the ship, which was a hundred thousand triangles of every room.
+    this.ship.setVisible(!d);
     // Somewhere dark, the lamp sees to itself, and is put back as it was.
     if (r?.lamp) { this.lampWas = this.lamp; this.lamp = true; } else if (!r && this.lampWas !== null) { this.lamp = this.lampWas; this.lampWas = null; }
     this.gate = null;
@@ -2791,7 +2793,7 @@ export class Game {
     this.locals.far();
     this.homes.far();
     this.field.far(); this.touch.far();
-    this.under = null; this.world.sealed = null;
+    if (this.under) this.ship.setVisible(true); this.under = null; this.world.sealed = null;
     this.downtown.far();
     this.way.leave();
     this.flight.city = null;

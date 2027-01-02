@@ -736,6 +736,8 @@ export class Crowd {
       const d = vp.distanceTo(camLocal);
       if (d > FAR_RANGE) continue;
       vy.set(w.up[j]!, w.up[j + 1]!, w.up[j + 2]!);
+      // Nobody is drawn from the inside, where the lens stands in them.
+      if (d < 2.3) { const h = vy.dot(camLocal) - vy.dot(vp); if (h > -0.3 && h < 2.1 * size && d * d - h * h < 0.3) continue; }
       vz.set(-w.dir[j]!, -w.dir[j + 1]!, -w.dir[j + 2]!);
       vx.copy(vy).cross(vz).normalize();
       vz.copy(vx).cross(vy);

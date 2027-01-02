@@ -14,8 +14,8 @@ import { Port, type Spot } from './port';
  * something to play beside the pads. One at a time, the nearest. The sixteen ports of the Metropole have people of their own: capital/guide.
  */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V();
-/** Which way round a block lies: patch axes have +x the block's own. */
-const turnOf = (L: CityLayout, o: Block, d: THREE.Vector3) => { const x = V(0, 1, 0).cross(d).normalize(), eu = V(...L.at(o, 10, 0, [0, 0, 0])).sub(d); eu.addScaledVector(d, -eu.dot(d)).normalize(); return Math.atan2(V().crossVectors(x, eu).dot(d), x.dot(eu)); };
+/** Which way round a block lies: patch axes have +x the block’s own. From the same mark as Seat, which takes another near the poles. */
+const turnOf = (L: CityLayout, o: Block, d: THREE.Vector3) => { const x = (Math.abs(d.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).cross(d).normalize(), eu = V(...L.at(o, 10, 0, [0, 0, 0])).sub(d); eu.addScaledVector(d, -eu.dot(d)).normalize(); return Math.atan2(V().crossVectors(x, eu).dot(d), x.dot(eu)); };
 class Abroad implements Layer {
   private P: Port | null = null; private wait = 0.2;
   constructor(private b: PlanetBody, _c: Ctx) {}

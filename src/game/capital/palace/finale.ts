@@ -119,7 +119,7 @@ export class Finale {
     say(['I am the Paramount! Look at the chin! Measure it!', 'I am the REAL one! They are all me, but I am me the MOST!', 'Obviously it is me! Would anybody else stand like this on PURPOSE?', 'You know me! Everybody knows me! Ask me anything! Not that!'][i]!, [{ label: 'Ask him for his speech', pick: () => say('Citizens! Look at you! No, do not look at yourselves, look at ME!', [accuse]) }, { label: 'Ask him about his mother', pick: () => { this.tellAsked = true; say(q.line, [accuse]); } }, { label: 'Ask him how many hats he has', pick: () => say(q.real ? 'Two hundred and NINE. There was a theft.' : ['Forty? Forty-one! I am wearing one!', 'A great many! In rows!', 'All of them!', 'One does not count hats! One HAS them!'][i]!, [accuse]) }, accuse]); void this.tellAsked;
   }
   private found(q: Finale['fakes'][number]) {
-    const T = this.T; this.go('face'); this.tell('found'); for (const o of this.fakes) if (!o.real) { o.h.cap.visible = false; o.h.bearing = 'lost'; o.out = true; } const h = (this.real = q.h); h.bearing = 'lost'; h.root.position.set(0, F, -4); ping(T.d, 196, 0.3, 2.2, 'triangle'); this.face();
+    const T = this.T; this.go('face'); this.tell('found'); for (const o of this.fakes) if (!o.real) { o.h.cap.visible = false; o.h.bearing = 'lost'; o.out = true; } const h = (this.real = q.h); h.bearing = 'lost'; h.root.position.set(0, F, -4); { /* In front of whoever found him, and not behind a pillar: this is what they came for. */ const m = T.me, d = Math.hypot(m.x, m.z + 4); if (d < 1.9 || d > 4.5 || m.z < -6) T.put(0.5, F + 0.1, -0.8, 0, -4); else T.face(0, -4); } ping(T.d, 196, 0.3, 2.2, 'triangle'); this.face();
   }
   private real: Him | null = null;
   /** Him, by himself, which he is not used to. */

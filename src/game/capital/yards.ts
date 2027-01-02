@@ -3,8 +3,9 @@ import { Rng, hash32 } from '../../core/rng';
 import type { City } from '../../render/city';
 import type { CityTraffic } from '../../render/citytraffic';
 import type { TreeSpot } from '../../render/citytrees';
-import { Kit, Signs } from '../../render/stationkit';
-import { drawRoom, type On } from '../../render/capital/yards';
+import { lampLight } from '../../render/openkit';
+import { Signs } from '../../render/stationkit';
+import { Plain, drawRoom, type On } from '../../render/capital/yards';
 import type { PlanetBody } from '../../render/planet';
 import { Field, HALF, N, layout, type Room, type YardWish } from '../../universe/capital/yards/plan';
 import { YARDS, type Snack, type YardSet } from '../../universe/capital/yards/sets';
@@ -21,12 +22,12 @@ import type { PlotStead } from './kit';
  * keep clear, and `{ off: true }` if it has seen to its own. One mesh, its light baked in; trees are the city's, vehicles the street's.
  */
 export class Yard extends SteadPlace {
-  readonly spaces: Room[] = []; private set: YardSet; private k = new Kit(); private signs = new Signs(1024, 256); private spots: { what: 'seat' | 'counter'; at: THREE.Vector3; a: number; snack?: Snack }[] = []; private trees: TreeSpot[] = []; private cars: { x: number; y: number; z: number; a: number; v: number }[] = [];
+  readonly spaces: Room[] = []; private set: YardSet; private k = new Plain(); /** What lies flat, and has no shadow to throw. */ private flat = new Plain(); private signs = new Signs(1024, 256); private spots: { what: 'seat' | 'counter'; at: THREE.Vector3; a: number; snack?: Snack }[] = []; private trees: TreeSpot[] = []; private cars: { x: number; y: number; z: number; a: number; v: number }[] = [];
   private city: City | null = null; private rank: ReturnType<CityTraffic['rank']> | null = null; private of: CityTraffic | null = null; private field!: Field; private laid = false; /** For scripts: what was free, before. */ open = 0;
   constructor(readonly plot: PlotStead, b: PlanetBody, c: Ctx, private inner: Place | null, wish: YardWish) {
     super(plot, b, c); this.set = YARDS[wish.as ?? plot.plot.ward]; const rich = this.rich; this.most = rich > 1 ? 12 : rich ? 9 : 3; this.cover.k = 0.02; this.recover(); this.bin.push(this.signs); this.u.uSign!.value = this.signs.tex;
     const on = (g: Generator<void, void>) => { const go = () => { if (!g.next().done) this.soon(go); }; this.later(go); };
-    on(this.survey(wish)); on(this.plan(wish)); this.later(() => { for (const q of this.spaces) this.later(() => this.room(q)); this.finish(this.k, 0.03); this.later(() => { this.laid = true; this.lend(); }); });
+    on(this.survey(wish)); on(this.plan(wish)); this.later(() => { for (const q of this.spaces) this.later(() => this.room(q)); this.finish(this.k, 0.03); this.later(() => { const F = this.flat; let at = 0; const some = () => { const to = Math.min(F.nv, at + Math.max(600, Math.floor(300_000 / (1 + this.lamps.length)))); lampLight(F, this.lamps, 0.03, at, to); if ((at = to) < F.nv) return this.soon(some); if (!F.nv) return; const m = this.mesh(F); m.castShadow = false; }; some(); }); this.later(() => { this.laid = true; this.lend(); }); });
   }
   private get rich() { const w = this.c.world; return w.least ? 0 : w.quality === 'low' ? 0 : w.quality === 'medium' ? 1 : 2; }
   /** What there is already, from everything anybody has put on it. */
@@ -56,7 +57,7 @@ export class Yard extends SteadPlace {
   /** One of them: drawn flat, then let down onto the ground. */
   private room(q: Room) {
     const k = this.k, from = k.nv, r = new Rng(q.seed), g = this.ground, L0 = this.lamps.length, to = (x: number, z: number) => outOf({ x: q.x, z: q.z, r: q.a }, x, z);
-    const d: On = { k, Y: this.set, ward: this.plot.plot.ward, signs: this.signs, r, rich: this.rich,
+    const d: On = { k, floor: this.flat, Y: this.set, ward: this.plot.plot.ward, signs: this.signs, r, rich: this.rich,
       solid: (x, z, hx, hz, h, o = {}) => { const [u, v] = to(x, z), y = g(u, v) + (o.y ?? 0); this.S.box({ x: u, z: v, r: q.a + (o.a ?? 0), hx, hz, y0: y - 0.5, y1: y + h, top: o.top }); },
       lamp: (x, y, z, c, p, r2, far) => { const [u, v] = to(x, z); this.lamps.push({ x: u, y: y + g(u, v), z: v, c, p, r: r2, far }); },
       who: (x, z, a, pose, y = 0) => { const [u, v] = to(x, z), t = a + q.a; this.add({ pos: V(u, g(u, v) + Math.max(y, 0.05), v), face: V(Math.sin(t), 0, Math.cos(t)), seed: hash32(q.seed, this.souls.length, 0x3b), pose, cloth: [-1, 0, 0], cast: 255, curious: pose === 'stand' }); },
@@ -64,7 +65,7 @@ export class Yard extends SteadPlace {
       tree: (x, z, s, y = 0) => { const [u, v] = to(x, z), p = this.seat.global(u, g(u, v) + y, v, V()).sub(this.anchor); this.trees.push({ x: p.x, y: p.y, z: p.z, s, seed: r.seed(), k: this.set.tree }); },
       car: (x, z, a, v) => { const [u, w] = to(x, z), h = hullOf(vanSeed(v, 0.5)) ?? PLAIN; this.cars.push({ x: u, y: g(u, w) + 0.06, z: w, a: a + q.a, v: vanSeed(v, r.range(0.02, 0.98)) }); this.S.box({ x: u, z: w, r: a + q.a, hx: h.x, hz: h.z, y0: g(u, w) - 0.2, y1: g(u, w) + h.y * 2 }); },
       fire: (x, y, z, size, smoke) => { const [u, v] = to(x, z); this.fires.push({ x: u, y: y + g(u, v), z: v, size, smoke, spit: 0.05 }); } };
-    k.at(q.x, 0, q.z, () => drawRoom(d, q), q.a); for (let i = from; i < k.nv; i++) k.pos[i * 3 + 1]! += g(k.pos[i * 3]!, k.pos[i * 3 + 2]!); void L0;
+    const F = this.flat, f0 = F.nv; k.at(q.x, 0, q.z, () => F.at(q.x, 0, q.z, () => drawRoom(d, q), q.a), q.a); for (const [K, n0] of [[k, from], [F, f0]] as const) for (let i = n0; i < K.nv; i++) K.pos[i * 3 + 1]! += g(K.pos[i * 3]!, K.pos[i * 3 + 2]!); void L0;
   }
   private anchor = this.seat.global(0, 0, 0, V());
   /** The plot's own lamps and ours go to the ground together. */

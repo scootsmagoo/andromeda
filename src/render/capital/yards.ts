@@ -5,14 +5,14 @@ import type { WardId } from '../../universe/capital/kit';
 import type { Room } from '../../universe/capital/yards/plan';
 import type { YardSet } from '../../universe/capital/yards/sets';
 import { cloth } from '../openkit';
-import { K, type Kit, type Signs } from '../stationkit';
+import { K, Kit, type Signs } from '../stationkit';
 
 /**
  * What stands in the yards of the Metropole: paving, seats, lamps, counters, pools, beds and the one thing each ward puts in the middle.
  * Everything is drawn into one mesh, in metres of the space it is in (facing +z), and told to `On` as far as it is solid, lit, sat on or sold at.
  */
 export interface On {
-  k: Kit; Y: YardSet; ward: WardId; signs: Signs; r: Rng; /** 0 a weak machine, 1 an ordinary one, 2 more. */ rich: number;
+  k: Kit; /** What is flat on the ground. */ floor: Kit; Y: YardSet; ward: WardId; signs: Signs; r: Rng; /** 0 a weak machine, 1 an ordinary one, 2 more. */ rich: number;
   /** Something to bump into: middle, half sizes, height, and turn. */ solid(x: number, z: number, hx: number, hz: number, h: number, o?: { a?: number; top?: boolean; y?: number }): void;
   lamp(x: number, y: number, z: number, c: Rgb, p: number, r: number, far?: boolean): void;
   /** Somebody, and what they are doing. */ who(x: number, z: number, a: number, pose: 'chair' | 'stand' | 'work' | 'kneel' | 'sit', y?: number): void;
@@ -21,9 +21,16 @@ export interface On {
 }
 const dim = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k], DARK: Rgb = [0.04, 0.04, 0.045], SOIL: Rgb = [0.055, 0.04, 0.028], GREEN: Rgb = [0.05, 0.12, 0.035], WATER: Rgb = [0.02, 0.05, 0.06], CREAM: Rgb = [0.6, 0.55, 0.44];
 
+/** A kit for a great many small things: no bevel nobody could see, and no underside to what stands on the ground. A third of the triangles. */
+export class Plain extends Kit {
+  override box(x: number, y: number, z: number, sx: number, sy: number, sz: number, b = 0) {
+    if (b >= 0.05 && Math.min(sx, sy, sz) > 0.5) return super.box(x, y, z, sx, sy, sz, b); const a = x - sx / 2, c = x + sx / 2, d = z - sz / 2, e = z + sz / 2, t = y + sy;
+    this.quad([a, y, e], [c, y, e], [c, t, e], [a, t, e]); this.quad([c, y, d], [a, y, d], [a, t, d], [c, t, d]); this.quad([c, y, e], [c, y, d], [c, t, d], [c, t, e]); this.quad([a, y, d], [a, y, e], [a, t, e], [a, t, d]); this.quad([a, t, e], [c, t, e], [c, t, d], [a, t, d]); if (y > 1.7) this.quad([a, y, d], [c, y, d], [c, y, e], [a, y, e]);
+  }
+}
 // ---- Underfoot
 function paving(d: On, hx: number, hz: number) {
-  const { k, Y, r } = d, [a, b, c] = Y.stone, step = d.rich ? 2 : 3.2, nx = Math.max(2, Math.round((hx * 2) / step)), nz = Math.max(2, Math.round((hz * 2) / step)), w = (hx * 2) / nx, l = (hz * 2) / nz, y = 0.05, cx = (nx - 1) / 2, cz = (nz - 1) / 2;
+  const { floor: k, Y, r } = d, [a, b, c] = Y.stone, step = d.rich ? 2 : 3.2, nx = Math.max(2, Math.round((hx * 2) / step)), nz = Math.max(2, Math.round((hz * 2) / step)), w = (hx * 2) / nx, l = (hz * 2) / nz, y = 0.05, cx = (nx - 1) / 2, cz = (nz - 1) / 2;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const rim = !i || !j || i === nx - 1 || j === nz - 1, q = Math.max(Math.abs(i - cx) / nx, Math.abs(j - cz) / nz); let m = 0;
     switch (Y.paving) { case 'bands': m = rim || i % 4 === 2 ? 1 : 0; break; case 'check': m = (i + j) % 2; break; case 'rings': m = Math.floor(Math.hypot(i - cx, j - cz) * 0.9) % 2; break; case 'brick': m = (i + (j >> 1)) % 3 ? 0 : 1; break; case 'stripe': m = (i + j) % 5 === 0 ? 1 : 0; break; case 'scatter': m = r.chance(0.3) ? 1 : 0; break; case 'plates': m = rim ? 1 : 0; break; default: m = q > 0.42 ? 1 : 0; }

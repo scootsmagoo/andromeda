@@ -17,7 +17,7 @@ import { CityStreet, type Cut } from './citystreet';
 import { kinTint, yardOf } from './kinskin';
 import { CityTrees, type TreeSpot } from './citytrees';
 import { CityTraffic, carReach } from './citytraffic';
-import { Skyline } from './capital/skyline';
+import type { Skyline } from './capital/skyline';
 import { SlowWork } from './life';
 import { pale } from '../universe/civic/streets';
 import { Soup, poolMaterial, wipe } from './streetkit';
@@ -88,6 +88,8 @@ function paintWorld(L: CityLayout, p: CityPaint) {
   FLAVOURS.forEach((f, i) => put(16 + i, FLAVOUR_SHAPE[f], FLAVOUR_SHAPE[f].walls, FLAVOUR_SHAPE[f].green)); p.uBook.value.needsUpdate = true;
 }
 
+const cluster = (o: Block) => (o.face * 8192 + (o.cx >> 5)) * 8192 + (o.cy >> 5);
+
 /** In the picture or out of it altogether: what is only hidden still has its place worked out every frame, and there are thousands. */
 const hang = (g: THREE.Group, m: THREE.Mesh, on: boolean) => { if (on && !m.userData.none) { if (m.parent !== g) g.add(m); } else if (m.parent) m.removeFromParent(); };
 
@@ -101,7 +103,7 @@ export class City {
   private street: CityStreet | null = null;
   traffic: CityTraffic | null = null;
   /** Rivers of traffic, lamps on towers and searchlights of a city world. */
-  private skyline: Skyline | null = null;
+  private skyline: Skyline | null = null; private heads = new Map<number, Block[]>(); private gone = false;
   private prowl: Prowlers | null = null;
   private prowlAt = 0;
   readonly kit: KitUniforms;
@@ -127,7 +129,9 @@ export class City {
     const ring = (tile: number, range: number, low: number, high: number, trim = false): Ring => ({ tile, range, low, high, trim, tiles: new Map(), kit: new CityStuff(body.lit, this.kit, range * 0.72, range * 0.97, trim ? THREE.DoubleSide : THREE.FrontSide, !trim, trim ? 0 : this.fine) });
     // Street furniture and window frames are most of the triangles, so slower machines draw them less far.
     const trim = { low: 260, medium: 380, high: 520 }[world.quality] * world.lean;
-    this.rings = [ring(2, trim, 0, 0, true), ring(8, (wide ? 4600 : 5200) * world.lean, 0, wide ? 150 : 70), ring(32, 13_000 * world.lean, wide ? 150 : 70, wide ? 480 : 170), ring(32, wide ? 62_000 : 46_000, wide ? 480 : 170, 1e9)];
+    // Where the town never ends a plain picture shows less of it: each tile is some fifteen calls, and there are as many as the square of how far one looks.
+    const plain = wide && world.quality === 'low' ? 0.78 : 1; this.fine *= plain;
+    this.rings = [ring(2, trim, 0, 0, true), ring(8, (wide ? 4600 : 5200) * world.lean * plain, 0, wide ? 150 : 70), ring(32, 13_000 * world.lean * plain, wide ? 150 : 70, wide ? 480 : 170), ring(wide ? 64 : 32, (wide ? 62_000 : 46_000) * (plain < 1 ? 0.7 : 1), wide ? 480 : 170, 1e9)];
     body.group.add(this.root);
     this.trees = new CityTrees(body, this.faction.style, world.tex.detail);
     this.root.add(this.trees.group);
@@ -137,13 +141,16 @@ export class City {
     this.work.add(this.street.signs.draw());
     this.street.signs.refine((g) => this.work.add(g));
     this.traffic = new CityTraffic(world, body, this.layout, this.faction, this.kit);
-    if (wide) this.root.add((this.skyline = new Skyline(world, body, this.layout, this.faction, carReach(world))).group);
+    // Only a world that is all one town has them, so they are only fetched for one: whatever giants are up by then are told to it all at once.
+    if (wide) void import('./capital/skyline').then(({ Skyline }) => { if (this.gone) return; const S = (this.skyline = new Skyline(world, body, this.layout, this.faction, carReach(world))); this.root.add(S.group); for (const l of this.heads.values()) for (const o of l) S.note(cluster(o), o); this.heads.clear(); }).catch(() => { /* Dark roofs, then. */ });
   }
 
   /** The town's written things, for whoever hangs signs of their own. */
   get signs() { return this.street!.signs; }
   /** Shop fronts one can walk up to, by block key: citystreet.ts. */ get fronts() { return this.street?.fronts ?? null; }
 
+  /** The giants of a tile, as the skyline knows them: by clusters of 32 blocks, four to a tile. */
+  private forget(key: number) { const S = this.skyline; if (!S) return; const f = Math.floor(key / 67108864), x = (Math.floor(key / 8192) % 8192) * 2, y = (key % 8192) * 2; for (let i = 0; i < 4; i++) S.note((f * 8192 + x + (i & 1)) * 8192 + y + (i >> 1)); }
   /** True while there is a hole where one would look first: houses within a few streets, and what is on the pavement outside the door. */
   get raw() { const [r0, r1] = this.rings; if (this.busy && r0 && r1) { for (const t of r1.tiles.values()) if (!t.up && t.dist < 900) return true; for (const t of r0.tiles.values()) if (!t.up && t.dist < 140) return true; } return false; }
   /** Houses in the next few streets, then the pavement here, then outwards. */
@@ -224,13 +231,13 @@ export class City {
           if (d > flat + half) continue;
           q.copy(up).addScaledVector(e, (i * step) / R).addScaledVector(n, (j * step) / R).normalize();
           if (!L.world && !L.terrain.cityAt(q.x, q.y, q.z, 1 + side / 1000)) continue;
-          const c = dirToFace(q.x, q.y, q.z), tx = Math.min(Math.floor(((c.u + 1) * L.N) / 2 / ring.tile), L.N / ring.tile - 1), ty = Math.min(Math.floor(((c.v + 1) * L.N) / 2 / ring.tile), L.N / ring.tile - 1);
+          const c = dirToFace(q.x, q.y, q.z), tx = Math.min(Math.floor(((c.u + 1) * L.N) / 2 / ring.tile), Math.ceil(L.N / ring.tile) - 1), ty = Math.min(Math.floor(((c.v + 1) * L.N) / 2 / ring.tile), Math.ceil(L.N / ring.tile) - 1);
           const k = (c.face * 8192 + tx) * 8192 + ty;
           want.set(k, Math.min(want.get(k) ?? 1e9, d));
         }
       }
       for (const [k, t] of ring.tiles) if (!want.has(k)) {
-        this.drop(t); if (ring.low >= 480) this.skyline?.note(k);
+        this.drop(t); if (ring.low >= 480) { this.forget(k); this.heads.delete(k); }
         ring.tiles.delete(k);
       }
       for (const [k] of [...want].filter(([k]) => !ring.tiles.has(k)).sort((a, b) => a[1] - b[1])) {
@@ -267,14 +274,14 @@ export class City {
         // A block of somebody's quarter is a few milliseconds by itself.
         if (o.zone) yield;
       }
-      if (!giants || (i & 3) === 3) yield;
+      if (!giants || (i & (n > 32 ? 1 : 3)) === (n > 32 ? 1 : 3)) yield;
     }
     if (soup) yield* soup.sort();
     yield;
     if (t.dead) return;
     // The trees of a tile go by its key, so the old ones have to go first.
     if (t.old) { const o = t.old; t.old = undefined; this.drop(o); /* Nobody has been away: what was run over stays so. */ for (const id of o.gone ?? []) this.broken.add(id); }
-    if (giants && this.skyline) { this.skyline.note(t.key); for (const o of heads) this.skyline.note(t.key, o); }
+    if (giants) { if (this.skyline) { this.forget(t.key); for (const o of heads) this.skyline.note(cluster(o), o); } else if (L.world) this.heads.set(t.key, heads); }
     if (!bag.size && !spots.length && !dense.size) return;
     t.group.position.copy(anchor);
     t.group.matrixAutoUpdate = false;
@@ -341,7 +348,7 @@ export class City {
     if (ring.trim) { if (t.soup) this.thin(t); } else for (const m of full ? t.full : t.plain) PrismBag.fine(m, away / this.fine);
     for (const m of t.full) hang(t.group, m, full);
     for (const m of t.plain) hang(t.group, m, !full);
-    for (const m of t.group.children) if (m !== t.pools) m.castShadow = t.dist < (ring.trim ? 190 : ring.tile * 95 + 130);
+    for (const m of t.group.children) if (m !== t.pools) m.castShadow = t.dist < (ring.trim ? 190 : Math.min(ring.tile, 32) * 95 + 130);
     if (!t.parts) return;
     for (const p of t.parts) {
       const d = Math.max(0, p.at.distanceTo(this.last) - side * 0.19 - 60);
@@ -479,7 +486,7 @@ export class City {
     this.night.dispose();
     this.disc.dispose();
     this.traffic?.dispose();
-    this.skyline?.dispose();
+    this.skyline?.dispose(); this.gone = true;
     this.body.group.remove(this.root);
     this.live = false;
   }

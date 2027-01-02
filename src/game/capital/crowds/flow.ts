@@ -73,7 +73,7 @@ export class Flow implements Others {
   private side(S: Side, s: number, dir: number, r: Rng) { const k = S.lanes.length, half = Math.ceil(k / 2), out = dir * S.out * (s < 2 ? 1 : -1) > 0; return r.chance(0.86) ? (out ? k - 1 - r.int(0, half - 1) : r.int(0, half - 1)) : r.int(0, k - 1); }
   private send(P: Pave): boolean {
     const r = this.rng, T = this.T!; if (P.paths.length && r.chance((P.yard * 0.3 * P.sw[4]!) / (P.sides.reduce((n, S, k) => n + (S.hi - S.lo) * S.w * P.sw[k]!, 1) + P.yard * 0.3 * P.sw[4]!))) {
-      const k = r.int(0, P.paths.length - 1), h = P.paths[k]!, e = r.next(), j = Math.min(h.n - 1, Math.floor(e * (h.n - 1))) * 3, x = h.pts[j]! + P.off.x, y = h.pts[j + 1]! + P.off.y, z = h.pts[j + 2]! + P.off.z; if (!this.first && !this.unseen(x, y, z, 75)) return false; const i = this.take(); if (i < 0) return false; const seed = r.seed(), kind = this.kindAt(P, r); this.be(i, this.dressAt(P, kind, seed), kind, seed); this.mode[i] = M.path; this.pv[i] = P; this.st[i] = k; this.dir[i] = r.chance(0.5) ? 1 : -1; this.p[i] = e * h.len; this.qo[i] = r.range(-0.8, 0.8); this.grow[i] = 1; P.have++; this.follow(i, kind, r, P); return true;
+      const k = r.int(0, P.paths.length - 1), h = P.paths[k]!, e = r.next(), j = Math.min(h.n - 1, Math.floor(e * (h.n - 1))) * 3, x = h.pts[j]! + P.off.x, y = h.pts[j + 1]! + P.off.y, z = h.pts[j + 2]! + P.off.z; if (P.o.plot && this.claimed(a.set(x, y, z).add(T.anchor))) return false; if (!this.first && !this.unseen(x, y, z, 75)) return false; const i = this.take(); if (i < 0) return false; const seed = r.seed(), kind = this.kindAt(P, r); this.be(i, this.dressAt(P, kind, seed), kind, seed); this.mode[i] = M.path; this.pv[i] = P; this.st[i] = k; this.dir[i] = r.chance(0.5) ? 1 : -1; this.p[i] = e * h.len; this.qo[i] = r.range(-0.8, 0.8); this.grow[i] = 1; P.have++; this.follow(i, kind, r, P); return true;
     }
     let t = r.next() * P.sides.reduce((n, S, k) => n + (S.hi - S.lo) * S.w * P.sw[k]!, 0), s = 0; while (s < 3 && (t -= (P.sides[s]!.hi - P.sides[s]!.lo) * P.sides[s]!.w * P.sw[s]!) > 0) s++; const S = P.sides[s]!, p = r.range(S.lo, S.hi), dir = r.chance(0.5) ? 1 : -1; onSide(S, p, S.w / 2, o3); const x = o3.x + P.off.x, y = o3.y + P.off.y, z = o3.z + P.off.z, hid = this.first || this.unseen(x, y, z, 110), d = Math.hypot(x - cam.x, y - cam.y, z - cam.z); if (!hid && d < 34) return false;
     const i = this.take(); if (i < 0) return false; const seed = r.seed(), kind = this.kindAt(P, r); this.be(i, this.dressAt(P, kind, seed), kind, seed); this.mode[i] = M.walk; this.pv[i] = P; this.sd[i] = s; this.dir[i] = dir; this.p[i] = p; this.lane[i] = this.side(S, s, dir, r); P.have++; this.follow(i, kind, r, P);
@@ -97,6 +97,9 @@ export class Flow implements Others {
   private setOff(i: number): boolean {
     const P = this.pv[i]!, s = P.stands[this.st[i]!]!, [x0, x1, z0, z1] = P.o.lot, qs = [x0 - s.x, s.x - x1, z0 - s.z, s.z - z1]; for (let k = 0; k < 4; k++) { const S = P.sides[k]!, q = qs[k]!, p = k < 2 ? s.z : s.x; if (q < 0 || q > S.w || p < S.lo || p > S.hi) continue; s.who = -1; P.stood--; P.have++; const r = this.rng, dir = r.chance(0.5) ? 1 : -1; this.mode[i] = M.walk; this.sd[i] = k; this.p[i] = p; this.dir[i] = dir; this.lane[i] = this.side(S, k, dir, r); this.qo[i] = q - laneAt(S, this.lane[i]!, p); this.pace[i] = r.range(1.1, 1.6); this.now[i] = 0; const h = this.T!.has2[i]; this.clip[i] = CLIPS[h === THING.umbrella ? 'held' : h === THING.tray ? 'tray' : 'walk']!; return true; } return false;
   }
+
+  /** Ground that somebody else has asked to have to themselves. */
+  private claimed(p: V3) { for (const k of this.c.people?.street?.claims ?? []) if (k.p.distanceToSquared(p) < k.r * k.r) return true; return false; }
 
   // ---- People with a part to play
 
@@ -144,7 +147,7 @@ export class Flow implements Others {
     // ---- Filling up and thinning out, a few at a time.
     let n = this.first ? 2400 : 14; const turn = this.near.length; for (let k = 0; k < turn && n > 0; k++) { const P = this.near[(k + Math.floor(this.clock * 60)) % turn]!; for (let m = 0; m < (this.first ? 400 : 3) && P.have < P.want && n > 0; m++) { if (!this.send(P)) { if (!this.first) break; } n--; }
       for (let m = Math.min(P.groups.length, this.first ? 999 : 24); m > 0; m--) { const g = (P.turn = (P.turn + 1) % P.groups.length), G = P.groups[g]!, q = P.stands[G[0]]!, on = q.who >= 0, due = G[3] < P.share * P.sw[G[2]]!; if (on === due) continue; a.copy(q.at).add(P.off); const hid = this.unseen(a.x, a.y, a.z, 70);
-        if (due) { if (!this.first && !hid) continue; let ok = true; for (const z of this.zones) if (b.copy(q.at).add(P.mid).distanceToSquared(z.at) < z.r * z.r) ok = false; if (ok) this.settle(P, g); }
+        if (due) { if (!this.first && !hid) continue; let ok = !this.claimed(b.copy(q.at).add(P.mid)); for (const z of this.zones) if (b.copy(q.at).add(P.mid).distanceToSquared(z.at) < z.r * z.r) ok = false; if (ok) this.settle(P, g); }
         else if (G[3] > P.share * P.sw[G[2]]! + 0.06) for (let j = 0; j < G[1]; j++) { const i = P.stands[G[0] + j]!.who; if (i < 0) continue; if (hid) this.leave(i); else if (this.rng.chance(0.02)) this.setOff(i); } } }
     if (this.first && this.near.length && !this.jobs.length) this.first = false;
     this.step(dt, f); this.hits(); const C = c.world.camera; T.draw(this.top, cam, see, Math.cos(Math.atan(Math.tan((C.fov * Math.PI) / 360) * Math.hypot(1, C.aspect)) + 0.06)); this.ms += (performance.now() - t0 - this.ms) * 0.05;

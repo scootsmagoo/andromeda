@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { corner, metropole } from '../src/universe/capital';
 import { railAt, roll, track } from '../src/universe/capital/pleasure/coaster';
+import { crept, freshGarden, mendGarden } from '../src/universe/capital/pleasure/book';
+import { FORMS } from '../src/universe/capital/pleasure/forms';
+import ward from '../src/universe/capital/wards/pleasure';
 import { CityLayout } from '../src/universe/citylayout';
 import { DOMINION, capitalStars } from '../src/universe/civ';
 import { generateSystem } from '../src/universe/system';
@@ -17,4 +20,13 @@ describe('the coaster', () => {
     for (let s = 0; s < K.n; s += 1) { railAt(s, p); const bx = Math.round(p.x / 190), bz = Math.round(-p.z / 190); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const cx = fair.cx + bx + i, cy = fair.cy + bz + j, b = L.block(M.face, cx, cy); if (!b || b.plot) continue; const x = p.x - (bx + i) * 190, z = -p.z - (bz + j) * 190; for (const v of b.vols) { if (v.b > p.y + 3 || v.t < p.y - 2.5) continue; const q = Math.hypot(Math.max(0, Math.abs(x - v.x) - v.hx), Math.max(0, Math.abs(z - v.z) - v.hz)); near = Math.min(near, q); if (q < 2.2) bad.add(`${cx - X},${cy - Y} at ${s} y${p.y | 0} ${q.toFixed(1)}`); } } }
     const rails = netsNear(L, M.face, fair.cx, fair.cy, 2).flatMap((n) => n.lines.map((l) => `${l.name} ${l.mode} ${floorOf(L, l.mode)} ${JSON.stringify((l as unknown as { way?: unknown }).way)?.slice(0, 200)}`)); console.info(near, [...bad], rails.slice(0, 6), MAKES.rail.floor); expect([...bad]).toEqual([]);
   });
+});
+
+describe('what the gardens remember', () => {
+  it('mends a broken book and keeps a good one', () => {
+    const bad = { along: 7, n: { a: 'x', b: 2.4 }, seen: 'no', name: null, song: 9, rung: -3, osric: NaN, bed: 3, grew: 'soon', clock: 1, smiles: 99, calf: 2, boy: 5 } as never, g = mendGarden(bad);
+    expect(g).toMatchObject({ along: '', n: { b: 2 }, seen: [], name: '', song: 2, rung: 0, osric: 0, bed: 3, grew: 0, clock: false, smiles: 7, calf: 2, boy: 1 }); expect(mendGarden(freshGarden())).toEqual(freshGarden());
+  });
+  it('lets the crooked garden creep out and never back', () => { let was = -1; for (let t = 0; t < 400; t += 5) { const r = crept(t); expect(r).toBeGreaterThanOrEqual(was); was = r; } expect(crept(-1)).toBe(0); expect(crept(1e9)).toBe(1100); });
+  it('has six plots, each with a form, and deeds on both sides', () => { expect(Object.keys(FORMS).sort()).toEqual(ward.plots.map((p) => p.id).sort()); const s = ward.deeds!.map((d) => d.side); expect(s.filter((q) => q === 'rising').length).toBeGreaterThanOrEqual(2); expect(s).toContain('regime'); for (const d of ward.deeds!) expect(ward.plots.some((p) => p.id === d.plot)).toBe(true); });
 });

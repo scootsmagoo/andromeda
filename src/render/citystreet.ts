@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE, CRIMSON, bills, drape, himself, screen } from './regalia';
+import { THREAD, CRIMSON, bills, drape, himself, screen } from './regalia';
 import { isPrime } from '../universe/capital';
 import { clamp, mixRgb, type Rgb, type Vec3 } from '../core/math';
 import { Rng, hash32 } from '../core/rng';
@@ -100,7 +100,7 @@ export class CityStreet {
         post(d, o, style, { k: 'lamp', x: px, z: pz, a, hx: w > 8 ? 1 : 0, hz: 0, t: h, s: o.key, solid: false }, S);
         if (!folk) LAMP_DRESS[purposeBy(look)]?.(d, h, w > 8, style, S);
         soup.glow(0, h - 0.9, 1.05, folk ? mixRgb(warm, look.neon[0]!, 0.75) : warm, 11, 17, 0);
-        if (banner && style === 'iron') { const y1 = h * 0.8, y0 = h * 0.34; for (const e of w > 8 ? [-1, 1] : [-1]) { d.metal(); soup.rod(0, y1, 0, e * 1.55, y1, 0, 0.03); const m = e * 0.83; soup.use(Mat.Cloth, CRIMSON, CRIMSON); soup.quad(m - 0.66, y1, 0, m + 0.66, y1, 0, m + 0.66, y0 + 0.5, 0, m - 0.66, y0 + 0.5, 0); soup.quad(m + 0.66, y1, 0, m - 0.66, y1, 0, m - 0.66, y0 + 0.5, 0, m + 0.66, y0 + 0.5, 0); const a = soup.v(m - 0.66, y0 + 0.5, 0, 0, 0, 1), b = soup.v(m + 0.66, y0 + 0.5, 0, 0, 0, 1), c = soup.v(m, y0, 0, 0, 0, 1); soup.tri(a, c, b); soup.tri(a, b, c); soup.use(Mat.Painted, CRIMSON, BONE, 2.4); for (const k of [0, Math.PI]) soup.sign(m, (y0 + y1) / 2 + 0.3, k ? -0.03 : 0.03, 0.6, 0.6, S.emblem, k); } }
+        if (banner && style === 'iron') { const y1 = h * 0.8, y0 = h * 0.34; for (const e of w > 8 ? [-1, 1] : [-1]) { d.metal(); soup.rod(0, y1, 0, e * 1.55, y1, 0, 0.03); const m = e * 0.83; soup.use(Mat.Cloth, CRIMSON, CRIMSON); soup.quad(m - 0.66, y1, 0, m + 0.66, y1, 0, m + 0.66, y0 + 0.5, 0, m - 0.66, y0 + 0.5, 0); soup.quad(m + 0.66, y1, 0, m - 0.66, y1, 0, m - 0.66, y0 + 0.5, 0, m + 0.66, y0 + 0.5, 0); const a = soup.v(m - 0.66, y0 + 0.5, 0, 0, 0, 1), b = soup.v(m + 0.66, y0 + 0.5, 0, 0, 0, 1), c = soup.v(m, y0, 0, 0, 0, 1); soup.tri(a, c, b); soup.tri(a, b, c); soup.use(Mat.Painted, CRIMSON, THREAD, 2.4); for (const k of [0, Math.PI]) soup.sign(m, (y0 + y1) / 2 + 0.3, k ? -0.03 : 0.03, 0.6, 0.6, S.emblem, k); } }
         else if (banner) { soup.use(Mat.Loose, cloth, cloth); soup.quad(-0.12, h * 0.72, 0, -0.95, h * 0.72, 0, -0.95, h * 0.42, 0, -0.12, h * 0.42, 0); soup.use(Mat.Painted, cloth, CREAM, style === 'iron' ? 2.4 : 1); for (const k of [0, Math.PI]) soup.sign(-0.53, h * 0.57, k ? -0.02 : 0.02, 0.36, 0.36, S.emblem, k); d.metal(); soup.rod(0, h * 0.72, 0, -1, h * 0.72, 0, 0.018); soup.rod(0, h * 0.42, 0, -1, h * 0.42, 0, 0.018); }
         cuts.set(lampId(o, side, li), { v0, v1: soup.points, b0, b1: bag.mark(), tree: null });
         if (hung) {

@@ -16,7 +16,7 @@ export type Hand = 'state' | 'gilt' | 'neon' | 'stencil' | 'scrawl';
 export interface Fitting {
   /** In saves and events: block and number. */ id: string; k: Kind; x: number; y: number; z: number; /** Turn, as the street's own things have it: the front looks along (-sin a, cos a). */ a: number;
   /** Half width; and height, or length of cloth. */ w: number; h: number; /** What is under it: the paving, or the roof it hangs over. */ base: number;
-  /** Who goes first, 0 to 1, when a ward wavers. */ rank: number; seed: number; hand: Hand; /** Only there once he is in for good. */ more?: boolean; /** A screen on legs of its own. */ free?: boolean;
+  /** Who goes first, 0 to 1, when a ward wavers. */ rank: number; seed: number; hand: Hand; /** Only there once he is in for good. */ more?: boolean; /** A screen on legs of its own. */ free?: boolean; /** Hung on an upper storey that stands back: metres out to the pavement, where its rope comes down. */ out?: number;
 }
 interface Way { hand: Hand; /** Share of blocks with something on a front. */ many: number; /** What. */ mix: Partial<Record<Front, number>>; /** Posts to a block, on average. */ horns: number; lids: boolean }
 type Front = 'pair' | 'one' | 'row' | 'screen' | 'relief' | 'seal';
@@ -75,7 +75,7 @@ export function regalia(o: Block, way: Way, ground: Ground, stood: (x: number, z
     const avenue = !!best[0] && best[0].road > 10, luck = r.next(), on = luck < way.many * (avenue ? 1.35 : 0.72), extra = !on && luck < Math.max(0.3, way.many * 1.6);
     for (const [n, W] of best.slice(0, on && avenue && way.many > 0.6 ? 2 : 1).entries()) {
       if (!on && !extra) break; const more = extra, [ox, oz] = AWAY(W.a), c = Math.cos(W.a), s = Math.sin(W.a); const H = W.t - W.b; const at = (p: number, d: number): [number, number] => [W.x + c * p + ox * d, W.z + s * p + oz * d];
-      const silk = (p: number, k = 1, trim = 1) => { const q = cut(W, k), [x, z] = at(p, 0.95); add('silk', x, q.top, z, W.a, q.w, q.h * trim, W.b > 0 ? W.b : ground(x, z), more); }, seal = (p: number, y: number, R: number, d = 0.5) => { const [x, z] = at(p, d); add('seal', x, y, z, W.a, R, R, W.b > 0 ? W.b : ground(x, z), more); };
+      const silk = (p: number, k = 1, trim = 1) => { const q = cut(W, k), [x, z] = at(p, 0.95); add('silk', x, q.top, z, W.a, q.w, q.h * trim, W.b > 0 ? W.b : ground(x, z), more); if (W.b > 0) out[out.length - 1]!.out = W.in; }, seal = (p: number, y: number, R: number, d = 0.5) => { const [x, z] = at(p, d); add('seal', x, y, z, W.a, R, R, W.b > 0 ? W.b : ground(x, z), more); };
       const mix = (Object.entries(way.mix) as [Front, number][]).filter(([f]) => (f === 'row' ? W.half > 15 && H > 24 : f === 'pair' ? W.half > 8 : f === 'relief' ? W.half > 8 && H > 16 : f === 'screen' ? W.half > 6 && H > 17 : f === 'one' ? H > 20 : true)); const f = mix.length ? r.weighted(mix) : 'seal';
       // Set back on a roof, it goes up to where the street can see it over the edge, and is made bigger.
       const R0 = W.b > 0 ? 2.1 : 1.5, lift = W.b > 0 ? clamp(R0 + 1 + ((W.b - 1.7) * W.in) / 11, 3.4, Math.max(3.4, H - R0 - 0.6)) : Math.min(7.2, H - 1.8);

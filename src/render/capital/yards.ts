@@ -27,9 +27,9 @@ function paving(d: On, hx: number, hz: number) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const rim = !i || !j || i === nx - 1 || j === nz - 1, q = Math.max(Math.abs(i - cx) / nx, Math.abs(j - cz) / nz); let m = 0;
     switch (Y.paving) { case 'bands': m = rim || i % 4 === 2 ? 1 : 0; break; case 'check': m = (i + j) % 2; break; case 'rings': m = Math.floor(Math.hypot(i - cx, j - cz) * 0.9) % 2; break; case 'brick': m = (i + (j >> 1)) % 3 ? 0 : 1; break; case 'stripe': m = (i + j) % 5 === 0 ? 1 : 0; break; case 'scatter': m = r.chance(0.3) ? 1 : 0; break; case 'plates': m = rim ? 1 : 0; break; default: m = q > 0.42 ? 1 : 0; }
-    const v = r.range(0.88, 1.1); k.mat(dim(m ? b : a, v * 0.42), K.tile, r.next() * 9); const x = -hx + i * w, z = -hz + j * l; k.quad([x, y, z + l], [x + w, y, z + l], [x + w, y, z], [x, y, z]);
+    const v = r.range(0.88, 1.1); k.mat(dim(m ? b : a, v * 0.62), K.leaf, r.next() * 9); const x = -hx + i * w, z = -hz + j * l; k.quad([x, y, z + l], [x + w, y, z + l], [x + w, y, z], [x, y, z]);
   }
-  k.mat(dim(c, 0.55), K.metal, 3); for (const s of [-1, 1]) { k.box(0, -0.25, s * (hz + 0.1), hx * 2 + 0.5, 0.36, 0.28, 0.03); k.box(s * (hx + 0.1), -0.25, 0, 0.28, 0.36, hz * 2 + 0.2, 0.03); }
+  k.mat(dim(c, 0.6), K.leaf, 3); for (const s of [-1, 1]) { k.box(0, -0.25, s * (hz + 0.1), hx * 2 + 0.5, 0.36, 0.28, 0.03); k.box(s * (hx + 0.1), -0.25, 0, 0.28, 0.36, hz * 2 + 0.2, 0.03); }
 }
 // ---- Lamps
 function lantern(d: On, x: number, z: number, low = false) {

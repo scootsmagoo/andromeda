@@ -47,12 +47,12 @@ export class Race implements Run {
       k.onHurt = (dv) => { if (dv < 2) return; d.v *= clamp(1 - dv * 0.03, 0.55, 0.96); if (this.t - e.hurt > 5) { e.hurt = this.t; this.M.c.shout(r.short, r.bump); } }; this.field.push(e); });
   }
   private rivalsGo(dt: number) {
-    const M = this.M, all = this.length, me = this.mineS, racing = !this.watch && this.stage === 'go';
+    const M = this.M, all = this.length, me = this.mineS, racing = !this.watch && this.stage === 'go', U = this.watch ? null : M.car?.tune, /* They have seen what is under the bonnet, and have been up all night with theirs. */ keen = U ? 1 + 0.62 * (U.speed - 1) : 1, hold = U ? 1 + 0.5 * (U.grip - 1) : 1;
     for (const e of this.field) {
       if (e.out) continue; const k = e.d.car; if (k.hp <= 0 || k.blown || !M.c.cars.pile.cars.includes(k)) { e.out = true; M.c.say(`${e.r.name} is out of the race`); continue; }
       const h = this.T.path.h[e.d.i]!, gap = this.done(e) - me, feel = this.watch ? 0.97 + 0.06 * Math.sin(this.t * 0.17 + e.d.lane * 2) + ((hash32(this.luck, e.d.lane * 10 + 99) % 100) / 100 - 0.5) * 0.1 : gap > 220 ? 0.84 : gap > 70 ? 0.93 : gap < -160 ? 1.1 : gap < -60 ? 1.05 : 1; if (racing && M.at.distanceToSquared(k.pos) < 64 && gap < 0) e.d.v *= 1 - dt * 0.25;
       e.d.dodge = 0; e.d.cap = 1e9; k.body.ghost = false; if (racing && M.car) { a.copy(M.car.pos).sub(k.pos); const on = a.dot(k.fwd), up = a.dot(b.copy(k.pos).normalize()), side = a.dot(b.cross(k.fwd)) * -1; if (Math.abs(on) < 20 && Math.abs(up) < 3.5 && Math.abs(side) < 4.4) { e.d.dodge = side > 0 ? -4 : 4; if (on > 2) { e.d.cap = Math.max(12, Math.abs(M.c.cars.speed) + (on - 7) * 1.5); k.body.ghost = on < 9; } } }
-      e.d.drive(dt, this.t, e.time ? 16 : lerp(e.r.top[0], e.r.top[1], smoothstep(8, 60, h)), e.r.grip, feel, smoothstep(0, 80, e.d.s)); if (!e.time && e.d.s >= all) { e.time = this.clockAt; if (this.stage === 'done' || e.d.s > all + 90) e.time = this.clockAt; }
+      e.d.drive(dt, this.t, e.time ? 16 : lerp(e.r.top[0], e.r.top[1], smoothstep(8, 60, h)) * keen, e.r.grip * hold, feel, smoothstep(0, 80, e.d.s)); if (!e.time && e.d.s >= all) { e.time = this.clockAt; if (this.stage === 'done' || e.d.s > all + 90) e.time = this.clockAt; }
       if (racing) { const ahead = e.d.s > me; if (ahead !== e.ahead && this.clockAt > 4 && Math.abs(gap) < 40) { e.ahead = ahead; if (this.t - this.told > 3.5 && this.t - e.said > 12) { this.told = e.said = this.t; M.c.shout(e.r.short, ahead ? e.r.by : e.r.over); } } else if (Math.abs(gap) > 12) e.ahead = ahead; }
     }
   }

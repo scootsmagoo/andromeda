@@ -16,7 +16,7 @@ export const TIERS = { x: 78, n: 9, up: 0.9, back: 3, z0: -44, z1: 122 };
 /** The mark, on cloth: a diamond, a line round it, three chevrons. `f` is which way it looks along z. */
 export function emblem(s: Works, x: number, y: number, z: number, r: number, f: 1 | -1, stuff: 'cloth' | 'plaster' = 'cloth') {
   const fine = stuff === 'cloth' ? Math.max(0.3, r * 0.22) : 9, G = stuff === 'cloth' ? 0.045 : r * 0.02, d = (q: number, k: number, c: Rgb) => { s.ink(stuff, c); const a: [number, number, number][] = [[x - q * f, y, z + k * f], [x, y - q, z + k * f], [x + q * f, y, z + k * f], [x, y + q, z + k * f]]; s.quad(a[0]!, a[1]!, a[2]!, a[3]!, fine); };
-  d(r, 0, INK); d(r * 0.87, G, BONE); d(r * 0.77, G * 2, INK); s.ink(stuff, BONE);
+  d(r, 0, INK); d(r * 0.87, G, GILT); d(r * 0.77, G * 2, INK); s.ink(stuff, GILT);
   for (const [k, w] of [[-0.24, 0.34], [0.03, 0.34], [0.3, 0.24]] as const) { const h = y - r * (k - w * 0.55), t = r * 0.16; for (const q of [-1, 1]) { const e: [number, number, number] = [x + q * w * r, h, z + G * 3 * f], m: [number, number, number] = [x, h - w * r * 0.67, z + G * 3 * f], n: [number, number, number] = [x, m[1] - t, m[2]], o: [number, number, number] = [e[0], h - t, e[2]]; if (q * f > 0) s.quad(n, o, e, m, fine); else s.quad(o, n, m, e, fine); } }
 }
 /** A hanging: `w` wide, from `top` down to `foot`, ending in a point, seen from both sides if `both`. */

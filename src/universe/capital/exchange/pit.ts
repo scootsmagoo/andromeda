@@ -26,7 +26,7 @@ export class Pit {
   /** Why a call cannot be taken, or null. */ why(i: number): string | null { const q = this.calls[i]; if (!q || this.over) return 'Too late'; if (this.job === 'day' && Math.abs(this.lots + q.side) > LOTS) return q.side > 0 ? `You have ${LOTS} already. Sell some first` : `You owe ${LOTS} already. Buy some first`; return null; }
   take(i: number): boolean { if (this.why(i)) return false; const q = this.calls[i]!; this.calls[i] = null; this.taken++; this.streak++; if (this.job === 'day') { this.lots += q.side; this.cash -= q.side * q.at; } else if (this.job === 'run') this.bar -= 4.2 + Math.min(6, this.streak) * 0.75 + this.ease * 2; else this.bar = Math.min(100, this.bar + 1.6); return true; }
 }
-/** Credits for a day's work: never a loss, never much, and a little less each time. */
-export const wage = (score: number, days: number) => Math.round(Math.min(650, Math.max(0, score) * 11 + 60) / (1 + Math.min(20, days) * 0.12));
+/** Credits for a day's work: never a loss, never much, and a little less each time. Buying whatever is cheapest makes about 85; the top is for somebody who reads the board and the shouting as well. */
+export const wage = (score: number, days: number) => Math.round(Math.min(650, Math.max(0, score) * 3.7 + 60) / (1 + Math.min(20, days) * 0.12));
 /** Slips: which pit each is for, and what running them pays. */
 export const SLIPS = 6, RUN_TIME = 80; export const slipPay = (done: number, left: number, runs: number) => Math.round((done * 32 + (done >= SLIPS ? 60 + left * 2 : 0)) / (1 + Math.min(20, runs) * 0.1));

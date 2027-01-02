@@ -16,6 +16,7 @@ import { control, told } from './control';
 import { PRIZES, plotPos, plots, seenOf } from './model';
 import { Radio } from './radio';
 import { Stand, type Port } from './stand';
+import { HOSTED } from './ways';
 
 /**
  * What the Metropole does for people who have never been there: somebody on the radio on the way down, somebody at every port, a signpost
@@ -68,7 +69,7 @@ class Guide implements Layer {
   }
   /** The first time anybody walks about here, somebody tells them where they are. In the street, and in passing. */
   private tell() {
-    const c = this.c, s = seenOf(c); if (s.told || c.talk.isOpen || !c.free || (this.pause -= 0.35) > 0) return; if (this.stand && this.stand.far < 120) return; const T = told(reignOf(c)), l = T[this.tale++]; if (!l) { s.told = 1; c.keep(); c.say('A leaflet', 'Press M for the map of the Metropole, with everything on it'); return; } c.shout(...l); this.radio.say(l[1], 142, true); this.pause = 7.5;
+    const c = this.c, s = seenOf(c); if (s.told || c.talk.isOpen || !c.free || (this.pause -= 0.35) > 0) return; if ((this.stand && this.stand.far < 120) || HOSTED.far < 120) return; const T = told(reignOf(c)), l = T[this.tale++]; if (!l) { s.told = 1; c.keep(); c.say('A leaflet', 'Press M for the map of the Metropole, with everything on it'); return; } c.shout(...l); this.radio.say(l[1], 142, true); this.pause = 7.5;
   }
   private fly(dt: number, up: number) {
     const c = this.c, S = this.said, air = !c.feet && !c.craft.parked && !c.room; void dt; if (up > 200_000) { S.high = S.over = S.out = false; }

@@ -15,7 +15,7 @@ import { Mile, type V3 } from './mile';
 
 /** A vehicle that only stands there, patch metres; `y` is what it stands on. */
 export interface Stood { x: number; y: number; z: number; turn: number; seed: number; coat?: number; on?: number; size?: number; d?: Dents | null; tip?: number; roll?: number; gone?: boolean; lift?: number }
-export interface Person { soul: Soul; name: string; title: string; talk(): void; chat?: readonly string[] }
+export interface Person { soul: Soul; name: string; title: string; talk(): void; chat?: readonly string[]; /** One of several: not pointed at from afar. */ quiet?: boolean }
 export type Opt = { label: string; note?: string; off?: string; pick(): void };
 export { V, K, Kit, coatOf, vanSeed };
 export type { Act, Ctx, PlotStead, PlanetBody, Rgb, V3, Van };
@@ -65,7 +65,7 @@ export abstract class MotorPlace extends PlotPlace {
   /** Ways in, and whatever else one is meant to find, by name. `far` is from how many metres. */ protected doors: { x: number; y: number; z: number; label: string; sub?: string; far?: number; when?(): boolean }[] = [];
   sights(): Sight[] {
     if (this.far > 130 || this.c.room || this.c.cars.at) return []; const M = this.me, off = (x: number, z: number) => Math.hypot(x - M.x, z - M.z), all = this.doors.length ? this.doors.filter((d) => { const q = off(d.x, d.z); return q > 6 && q < (d.far ?? 120) && Math.abs(M.y - d.y) < 30 && (!d.when || d.when()); }).map((d): Sight => ({ key: `${this.site.id}/d${d.label}`, pos: this.seat.global(d.x, d.y, d.z, V()), label: d.label, sub: d.sub })) : [];
-    if (this.far < 100) for (const p of this.who.filter((q) => !q.soul.gone && q.soul.hp > 0 && Math.abs(q.soul.pos.y - M.y) < 14 && off(q.soul.pos.x, q.soul.pos.z) < 45 && off(q.soul.pos.x, q.soul.pos.z) > 4).sort((a, b) => off(a.soul.pos.x, a.soul.pos.z) - off(b.soul.pos.x, b.soul.pos.z)).slice(0, 5 - Math.min(2, all.length))) all.push({ key: `${this.site.id}/p${p.name}`, pos: this.seat.global(p.soul.pos.x, p.soul.pos.y + 2.25, p.soul.pos.z, V()), label: p.name, sub: p.title });
+    if (this.far < 100) for (const p of this.who.filter((q) => !q.quiet && !q.soul.gone && q.soul.hp > 0 && Math.abs(q.soul.pos.y - M.y) < 14 && off(q.soul.pos.x, q.soul.pos.z) < 45 && off(q.soul.pos.x, q.soul.pos.z) > 4).sort((a, b) => off(a.soul.pos.x, a.soul.pos.z) - off(b.soul.pos.x, b.soul.pos.z)).slice(0, 5 - Math.min(2, all.length))) all.push({ key: `${this.site.id}/p${p.name}`, pos: this.seat.global(p.soul.pos.x, p.soul.pos.y + 2.25, p.soul.pos.z, V()), label: p.name, sub: p.title });
     return all;
   }
   /** A place on the street in front for something to be brought to, and the way it points. */

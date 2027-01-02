@@ -4,7 +4,7 @@ import { MOST, PRICE, ROWS, WAIT, allies, giveBack, income, odds, send, sizeOf, 
 import { DOMINION, FACTIONS } from '../../../universe/civ';
 import { decodeAddress } from '../../../universe/galaxy';
 import { generateSystem } from '../../../universe/system';
-import { callBattle, decide } from '../../../universe/war';
+import { battleAt, callBattle, decide } from '../../../universe/war';
 import { el } from '../../../ui/dom';
 import { warMap } from '../../../ui/realm';
 import type { Ctx } from '../../field';
@@ -62,7 +62,7 @@ export class MapPage {
     return [el('h3', '', w.name), el('p', 'dim', `${w.city}. It belonged to ${theirs(w.was)}.`), ...this.yours(w.star, 'You have a place of your own there. It has been left alone'), bar, el('p', '', text), w.press ? el('p', 'bad', `${cap(theirs(w.was))} will come for it in ${Math.max(1, Math.ceil((w.press - now) / 60))} minutes. You can go and defend it.`) : el('p'), el('div', 'rs-acts',
       ...(w.stage === 'taken' ? [this.btn('Send the settlers', 'The people who live there lose their homes. 20 merit, and money', () => { send(S, w); credit(c); c.deals.regard(w.was, -14); R.sway('launch', 2); this.tell(`The first ships have left for ${w.name}. They are singing`); }, may), this.btn('Send a few, and ask first', 'Nobody loses a home. 20 merit, no money. The Bureau may wonder', () => { send(S, w, true); credit(c); slip(c, 7); this.tell(`Four ships have left for ${w.name}. They will ask before they land`); }, may)] : []),
       ...(w.press ? [this.btn('Go and defend it', `Battle size ${Math.min(3, 1 + Math.floor(S.hate / 34))}`, () => { if (!s) return; const sys = generateSystem(s), f = callBattle(s, sys.civ, now, { b: w.was, size: Math.min(3, 1 + Math.floor(S.hate / 34)) as 1 }); if (!f) return; w.press = 0; c.keep(); this.dead = true; c.sheet.close(); c.travel(w.key, 'appear', s); c.say(`Hold ${w.name}`, 'They have come to take it back'); }, may)] : []),
-      this.btn('Go there', 'And see what it is like', () => { if (!s) return; this.dead = true; c.sheet.close(); c.travel(w.key, 'appear', s); }), this.btn('Give it back', `To ${theirs(w.was)}`, () => { giveBack(S, w, warHand(c)); c.deals.regard(w.was, 8); this.pick = {}; slip(c, 10); R.sway('palace', -3, 'A world has been given back.'); c.keep(); this.tell(`${w.name} has been given back. On paper it was lost`); }, this.on.may || R.end === 'usurped' ? null : 'For officers of the Bureau'), this.btn('Back', '', () => { this.pick = {}; }))];
+      this.btn('Go there', 'And see what it is like', () => { if (!s) return; const f = battleAt(s, generateSystem(s).civ); if (f && !w.press) decide(f, s, DOMINION, 'town', true); /* Skirmishes at the border wait while somebody only comes to look: whoever wants it back says so first. */ this.dead = true; c.sheet.close(); c.travel(w.key, 'appear', s); }), this.btn('Give it back', `To ${theirs(w.was)}`, () => { giveBack(S, w, warHand(c)); c.deals.regard(w.was, 8); this.pick = {}; slip(c, 10); R.sway('palace', -3, 'A world has been given back.'); c.keep(); this.tell(`${w.name} has been given back. On paper it was lost`); }, this.on.may || R.end === 'usurped' ? null : 'For officers of the Bureau'), this.btn('Back', '', () => { this.pick = {}; }))];
   }
   dispose() { this.dead = true; }
 }

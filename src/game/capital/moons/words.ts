@@ -21,7 +21,7 @@ export const PASS: { shrug: readonly string[]; warn: readonly string[]; lost: re
 export const THRALE = {
   hello: 'You have reached Group Captain Barnaby Thrale. Take a moment. Most people do.',
   again: ['Group Captain Thrale remembers you. You were looking at him.', 'Back again. Group Captain Thrale understands completely.'],
-  what: 'He flies round the Final Fitting once an hour, so that it has something to look up to. He has shot down two hundred and eleven aircraft. Nine of them were moving.',
+  what: 'He flies round the First Fitting once an hour, so that it has something to look up to. He has shot down two hundred and eleven aircraft. Nine of them were moving.',
   slats: 'The Paramount wanted a moon that closes. So it is a blind. Eleven slats up, eleven slats down, four kilometres wide. When they open, the light comes out, and whoever it comes out at is no longer a concern.',
   tiltTalk: 'Four motors, down in the trench, in a row, where nobody can get at them. Group Captain Thrale says that quite openly. It would take somebody very good. Nearly a Thrale.',
   moustache: 'It is regulation. It is measured on Fridays. It was once out by a millimetre and he was ill until Tuesday.',

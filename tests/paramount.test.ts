@@ -10,7 +10,7 @@ const findHome = () => capitalStars()[0]!.star;
 const make = (credits: number, parade: string[] = []) => {
   const p = { credits, clock: 1000 }, fans = freshFans(), said: string[] = [], war = { w: {} as { fell?: number } }, sent: unknown[] = [];
   const deals = { p, earn: (n: number) => { p.credits += n; }, regard: () => {} }, traffic = { raise: (o: unknown) => { sent.push(o); return [{ name: 'Tidy' }]; } };
-  const on: EmpireHooks = { fans: () => fans, parade: () => parade, whose: () => -1, quiet: () => true, shout: () => {}, say: (t) => { said.push(t); }, store: () => {}, loose: () => ({ pos: { clone: () => ({ addScaledVector: () => ({}) }) }, traffic }) as never };
+  const on: EmpireHooks = { fans: () => fans, parade: () => parade, whose: () => -1, quiet: () => true, shousted: () => {}, say: (t) => { said.push(t); }, store: () => {}, loose: () => ({ pos: { clone: () => ({ addScaledVector: () => ({}) }) }, traffic }) as never };
   return { E: new Empire(deals as never, war as never, on), p, fans, said, war, sent, parade };
 };
 
@@ -28,7 +28,7 @@ describe('the page of the Paramount', () => {
   });
   it('is over when he has been put out of his own city, with nothing done at the parade', () => {
     const p = { credits: 0, clock: 1000 }, war = { w: {} as { fell?: number } }, lines: string[] = []; let out = false;
-    const E = new Empire({ p, earn: () => {}, regard: () => {} } as never, war as never, { fans: freshFans, parade: () => undefined, out: () => out, whose: () => 1, quiet: () => true, shout: (n) => { lines.push(n); }, say: () => {}, store: () => {}, loose: () => null });
+    const E = new Empire({ p, earn: () => {}, regard: () => {} } as never, war as never, { fans: freshFans, parade: () => undefined, ousted: () => out, whose: () => 1, quiet: () => true, shout: (n) => { lines.push(n); }, say: () => {}, store: () => {}, loose: () => null });
     E.update(1); expect(war.w.fell).toBeUndefined(); expect(E.fell).toBeNull(); out = true; E.update(1); expect(war.w.fell).toBe(1000); for (let i = 0; i < 400; i++) E.update(1); expect(lines.some((l) => /on every channel/.test(l))).toBe(false);
   });
   it('lets go of whoever pays to leave, and of everybody when he falls', () => {

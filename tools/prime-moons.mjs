@@ -1,5 +1,5 @@
 // The three moons of iron over Venar Prime. T=100 SHOTS=/tmp/shots-moons /home/user/shot.sh 5303 tools/prime-moons.mjs [part ...]
-// sky: from the street (SUN=0.6 day, 0 dusk, -0.5 night). eclipse. orbit: all three over the planet. near0 near1 near2: each from close by (STATE=1|2|3). customs. gun. trench, in, heart: the Final Fitting. aboard ...: Level Best. crake: Straight Answer. places.
+// sky: from the street (SUN=0.6 day, 0 dusk, -0.5 night). eclipse. orbit: all three over the planet. near0 near1 near2: each from close by (STATE=1|2|3). customs. gun. trench, in, heart: the First Fitting. aboard ...: Level Best. crake: Straight Answer. places.
 import { play } from './lib/play.mjs';
 export default async (page, shot, base, args) => {
   const { go, look, ok, done } = await play(page, shot, base), SUN = +(process.env.SUN ?? 0.6), STATE = +(process.env.STATE ?? 0);

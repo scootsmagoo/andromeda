@@ -10,7 +10,7 @@ export type MoonId = 0 | 1 | 2;
 export const HIS = 0, OUT = 1, GONE = 2, YOURS = 3;
 export interface MoonDef { id: MoonId; key: string; name: string; /** Metres from its middle to its skin. */ r: number; what: string; todo: string; css: string; commander: string; rank: string; /** Hailing them. */ hail: string }
 export const MOONS: readonly [MoonDef, MoonDef, MoonDef] = [
-  { id: 0, key: 'moon-0', name: 'The Final Fitting', r: 50_000, css: '#ff5a48', commander: 'Group Captain Barnaby Thrale', rank: 'Commander, the Final Fitting',
+  { id: 0, key: 'moon-0', name: 'The First Fitting', r: 50_000, css: '#ff5a48', commander: 'Group Captain Barnaby Thrale', rank: 'Commander, the First Fitting',
     what: 'A death star made of steel slats that tilt to let its light out. It hangs over Venar Prime and works for the Paramount.', todo: 'Hail it, look round it, or fly down the trench at its waist and put its slats out of order.', hail: 'Group Captain Thrale has seen you. Group Captain Thrale sees everything.' },
   { id: 1, key: 'moon-1', name: 'Level Best', r: 43_000, css: '#ffb45c', commander: 'Comptroller Iphigenia Stock', rank: 'Commander, Level Best',
     what: 'A death star in the shape of a plumb bob. It hangs exactly true to the palace tower, and it works for the Paramount.', todo: 'Go aboard by the lift dock, find the three people who keep it level, and give one of them a reason to stop.', hail: 'Level Best. State your business in the order in which it happened.' },
@@ -40,7 +40,7 @@ export function stations(axis: Vec3, R: number): [Vec3, Vec3, Vec3] {
 
 // ---- What is solid, each in its own axes: y up, away from the planet
 
-/** The Final Fitting: so many slats to each side of the waist, how thick they are, the ball of light inside them, half the trench at the waist, and how far down its floor is. */
+/** The First Fitting: so many slats to each side of the waist, how thick they are, the ball of light inside them, half the trench at the waist, and how far down its floor is. */
 export const SLATS = 11, THICK = 620, CORE = 0.4, TRENCH = 950, DEEP = 2600, DRUM = 800;
 const R0 = MOONS[0].r, FROM = Math.asin(TRENCH / R0), STEP = (Math.PI / 2 - 0.12 - FROM) / SLATS;
 /** Angle up from the waist to the middle of slat `i`, 0 nearest the waist; half its width in metres. */
@@ -97,10 +97,10 @@ export const gapMoon = (i: MoonId, x: number, y: number, z: number, tilt = SLANT
 // ---- What there is to do
 
 export const MOON_DEEDS: readonly Deed[] = [
-  { key: 'moons.fitting', side: 'rising', name: 'Jam the slats of the Final Fitting', todo: 'Fly along the trench at its waist, shoot out the four tilt motors, and go in between the slats.', plot: 'moon-0', sway: -4 },
+  { key: 'moons.fitting', side: 'rising', name: 'Jam the slats of the First Fitting', todo: 'Fly along the trench at its waist, shoot out the four tilt motors, and go in between the slats.', plot: 'moon-0', sway: -4 },
   { key: 'moons.level', side: 'rising', name: 'Put Level Best out of true', todo: 'Get aboard by the lift dock and find the gun crew, the computer or the valves. Any one of them will do.', plot: 'moon-1', sway: -4 },
   { key: 'moons.straight', side: 'rising', name: 'Get a straight answer out of Marshal Crake', todo: 'Hail the Straight Answer and ask the Marshal how she is. Then listen.', plot: 'moon-2', sway: -4 },
-  { key: 'moons.drill', side: 'regime', name: 'Gunnery practice', todo: 'Report to Group Captain Thrale on the Final Fitting, and mark targets for the big gun on a rock nobody lives on.', plot: 'moon-0', sway: 2 },
+  { key: 'moons.drill', side: 'regime', name: 'Gunnery practice', todo: 'Report to Group Captain Thrale on the First Fitting, and mark targets for the big gun on a rock nobody lives on.', plot: 'moon-0', sway: 2 },
   { key: 'moons.saboteur', side: 'regime', name: 'Somebody is leaning on things', todo: 'Go aboard Level Best for Comptroller Stock and find out which of her crew is the saboteur.', plot: 'moon-1', sway: 2 },
   { key: 'moons.square', side: 'regime', name: 'Inspect the Straight Answer', todo: 'Measure its six faces for Marshal Crake, and decide what to write down.', plot: 'moon-2', sway: 2 },
 ];

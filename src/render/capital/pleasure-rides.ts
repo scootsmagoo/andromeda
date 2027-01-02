@@ -13,7 +13,7 @@ export const BRIGHT: readonly Rgb[] = [[1, 0.1, 0.12], [1, 0.52, 0.06], [1, 0.9,
 
 // ---- The wheel. Its own middle is the hub, and it stands in the xy plane.
 export function wheel(k: Kit, R: number, cars: number) {
-  for (const z of [-1.9, 1.9]) { k.mat(WHITE, K.paint); k.at(0, 0, z, () => { torus(k, R, 0.24, 80, 5); torus(k, R - 4.4, 0.16, 64, 4); torus(k, R * 0.46, 0.14, 40, 4); }, 0, Math.PI / 2); for (let i = 0; i < cars * 2; i++) { const a = (i / (cars * 2)) * TAU, b = ((i + 1) / (cars * 2)) * TAU, c = (q: number, r: number): P => [Math.cos(q) * r, Math.sin(q) * r, z]; k.mat(i % 2 ? RED : WHITE, K.paint).bar(c(a, 2.2), c(a, R), 0.17, 0.2); k.mat(WHITE, K.paint); k.bar(c(a, R - 4.4), c(b, R), 0.1); k.bar(c(b, R - 4.4), c(a, R), 0.1); } }
+  for (const z of [-1.9, 1.9]) { k.mat(WHITE, K.paint); k.at(0, 0, z, () => { k.glow([1, 0.5, 0.18], 1.5); torus(k, R, 0.2, 80, 5); k.mat(WHITE, K.paint); torus(k, R - 4.4, 0.16, 64, 4); torus(k, R * 0.46, 0.14, 40, 4); }, 0, Math.PI / 2); for (let i = 0; i < cars * 2; i++) { const a = (i / (cars * 2)) * TAU, b = ((i + 1) / (cars * 2)) * TAU, c = (q: number, r: number): P => [Math.cos(q) * r, Math.sin(q) * r, z]; k.mat(i % 2 ? RED : WHITE, K.paint).bar(c(a, 2.2), c(a, R), 0.17, 0.2); k.mat(WHITE, K.paint); k.bar(c(a, R - 4.4), c(b, R), 0.1); k.bar(c(b, R - 4.4), c(a, R), 0.1); } }
   for (let i = 0; i < cars; i++) { const a = (i / cars) * TAU, x = Math.cos(a) * R, y = Math.sin(a) * R; k.mat(GOLD, K.metal).rod([x, y, -2.1], [x, y, 2.1], 0.14, 8); k.mat(WHITE, K.paint).bar([x * 0.46, y * 0.46, -1.9], [x * 0.46, y * 0.46, 1.9], 0.14); }
   k.mat(RED, K.paint); k.at(0, 0, -2.7, () => k.lathe([[0, 0], [2.6, 0], [2.6, 0.5], [2, 0.6], [2, 4.8], [2.6, 4.9], [2.6, 5.4], [0, 5.4]], 24), 0, Math.PI / 2); for (const z of [-2.72, 2.72]) k.at(0, 0, z, () => { k.glow([1, 0.6, 0.2], 2.2); torus(k, 2.1, 0.12, 24, 5); }, 0, Math.PI / 2);
 }
@@ -24,9 +24,9 @@ export function wheelCar(k: Kit) { k.mat(RED, K.paint).lathe([[0, -3.1], [0.9, -
 /** Lamps all over it. `turn` is how far round it is, `joy` 0 for plain and steady to 1 for everything. */
 export function wheelLamps(g: THREE.Object3D, w: Works, R: number, turn: U, joy: U) {
   const a: number[][] = [], b: number[][] = []; for (let i = 0; i < 160; i++) for (const z of [-2.2, 2.2]) { a.push([(i / 160) * TAU, R + 0.1, z, 0]); b.push([i, 0, 0, 0]); } for (let s = 0; s < 40; s++) for (let j = 0; j < 15; j++) for (const z of [-2.1, 2.1]) { a.push([(s / 40) * TAU, 4 + (j / 15) * (R - 8.6), z, 1]); b.push([s, j, 0, 0]); }
-  return motes(g, w, a, b, `float q = aA.x + uTurn; p = vec3(cos(q) * aA.y, sin(q) * aA.y, aA.z); size = 0.2; float m = floor(t / 7.0), k = mod(m, 4.0), f; vec3 hue;
+  return motes(g, w, a, b, `float q = aA.x + uTurn; p = vec3(cos(q) * aA.y, sin(q) * aA.y, aA.z); size = aA.w < 0.5 ? 0.42 : 0.3; float m = floor(t / 7.0), k = mod(m, 4.0), f; vec3 hue;
     if (k < 1.0) f = aA.x * 3.0 + aA.y * 0.16 - t * 1.6; else if (k < 2.0) f = aA.y * 0.22 - t * 2.1; else if (k < 3.0) f = aA.x * 5.0 + t * 1.2; else f = floor(aA.x * 3.1831) * 1.7 + floor(t * 2.0);
-    hue = 0.5 + 0.5 * cos(f + vec3(0.0, 2.1, 4.2)); hue = pow(hue, vec3(1.6)) * (0.35 + 0.65 * smoothstep(0.1, 0.8, sin(f * 2.0) * 0.5 + 0.5)); vec3 plain = aA.w < 0.5 ? vec3(1.0, 0.72, 0.4) : mod(aB.x, 4.0) < 1.0 ? vec3(0.9, 0.12, 0.06) : vec3(0.5, 0.36, 0.2); c = mix(plain * 0.75, hue * 2.3, uJoy);`, { u: { uTurn: turn, uJoy: joy }, reach: 80, day: 0.3 });
+    hue = 0.5 + 0.5 * cos(f + vec3(0.0, 2.1, 4.2)); hue = pow(hue, vec3(1.6)) * (0.35 + 0.65 * smoothstep(0.1, 0.8, sin(f * 2.0) * 0.5 + 0.5)); vec3 plain = aA.w < 0.5 ? vec3(1.0, 0.72, 0.4) : mod(aB.x, 4.0) < 1.0 ? vec3(0.9, 0.12, 0.06) : vec3(0.5, 0.36, 0.2); c = mix(plain * 3.4, hue * 6.0, uJoy);`, { u: { uTurn: turn, uJoy: joy }, reach: 80, day: 0.3 });
 }
 
 // ---- The coaster
@@ -47,7 +47,7 @@ export function trainCar(k: Kit, front: boolean) {
 /** Lamps along the spine: a slow breath, and a wave running with the train, which is `at` metres round. */
 export function railLamps(g: THREE.Object3D, w: Works, at: U, joy: U) {
   const N = track().n, p = V(), t = V(), u = V(), a: number[][] = [], b: number[][] = []; for (let s = 0; s < N; s += 1.8) { railAt(s, p, t, u); const sx = t.y * u.z - t.z * u.y, sz = t.x * u.y - t.y * u.x; for (const e of [-1, 1]) { a.push([p.x + sx * 0.66 * e - u.x * 0.1, p.y - u.y * 0.1, p.z + sz * 0.66 * e - u.z * 0.1, s]); b.push([e, 0, 0, 0]); } }
-  return motes(g, w, a, b, `p = aA.xyz; float d = mod(uAt - aA.w + ${(N / 2).toFixed(1)}, ${N.toFixed(1)}) - ${(N / 2).toFixed(1)}, hot = exp(-abs(d - 4.0) * 0.06) * step(-9.0, d); vec3 hue = 0.5 + 0.5 * cos(aA.w * 0.05 - t * 0.8 + vec3(0.0, 2.1, 4.2)); c = mix(vec3(0.8, 0.5, 0.24) * 0.5, hue * hue * 1.1, uJoy) + vec3(1.0, 0.8, 0.5) * 2.6 * hot; size = 0.13 + 0.07 * hot;`, { u: { uAt: at, uJoy: joy }, reach: 420, day: 0.16 });
+  return motes(g, w, a, b, `p = aA.xyz; float d = mod(uAt - aA.w + ${(N / 2).toFixed(1)}, ${N.toFixed(1)}) - ${(N / 2).toFixed(1)}, hot = exp(-abs(d - 4.0) * 0.06) * step(-9.0, d); vec3 hue = 0.5 + 0.5 * cos(aA.w * 0.05 - t * 0.8 + vec3(0.0, 2.1, 4.2)); c = mix(vec3(1.0, 0.5, 0.2) * 2.0, hue * hue * 3.6, uJoy) + vec3(1.0, 0.8, 0.5) * 6.0 * hot; size = 0.2 + 0.12 * hot;`, { u: { uAt: at, uJoy: joy }, reach: 420, day: 0.16 });
 }
 
 // ---- Round and round
@@ -85,3 +85,11 @@ export function stall(k: Kit, i: number, w = 5) {
 }
 /** A kite on the wind, as cloth: the string is for whoever holds it. */
 export function kite(k: Kit, a: Rgb, b: Rgb) { k.mat(a, K.leaf); cloth(k, 4, 4, (u, v) => { const x = (u - 0.5) * 1.6, y = (v - 0.45) * 2.1, w = 1 - Math.abs(v - 0.62) * 1.5; return [x * Math.max(0.05, w), y, 0.25 * (x * x + y * y * 0.3)]; }); k.mat(b, K.leaf); for (let i = 0; i < 6; i++) { const y = -1.1 - i * 0.55, x = 0.25 * Math.sin(i * 1.4); k.tri([x, y, 0.3], [x + 0.28, y + 0.16, 0.34], [x + 0.28, y - 0.16, 0.34]); k.tri([x, y, 0.3], [x - 0.28, y - 0.16, 0.34], [x - 0.28, y + 0.16, 0.34]); } }
+/** A tower with a slide going round it, three times and a half. */
+export const SLIDE = { h: 15, r: 3.1, turns: 3.5 } as const;
+export const slideAt = (q: number): P => { const a = q * SLIDE.turns * TAU, r = SLIDE.r + 1 + q * 0.9; return [Math.sin(a) * r, SLIDE.h - 1.4 - q * (SLIDE.h - 1.9), Math.cos(a) * r]; };
+export function helter(k: Kit) {
+  const S = SLIDE; for (let i = 0; i < 10; i++) { const y0 = (i / 10) * S.h, y1 = ((i + 1) / 10) * S.h, r = (y: number) => S.r - (y / S.h) * 1.1; k.mat(i % 2 ? CREAM : RED, K.paint).lathe([[r(y0), y0], [r(y1), y1]], 20); } k.mat(TEAL, K.leaf).lathe([[2.7, S.h], [1.2, S.h + 1.4], [0, S.h + 3.6]], 16); k.mat(GOLD, K.metal).ball(0, S.h + 3.7, 0, 0.25, 8); k.glow(BULB, 3); k.at(0, S.h, 0, () => torus(k, 2.72, 0.09, 24, 5));
+  const N = 90; for (let i = 0; i < N; i++) { const a = slideAt(i / N), b = slideAt((i + 1) / N), la = Math.hypot(a[0], a[2]), lb = Math.hypot(b[0], b[2]), e = (p: P, l: number, d: number, y: number): P => [(p[0] / l) * (l + d), p[1] + y, (p[2] / l) * (l + d)]; k.mat([0.55, 0.3, 0.12], K.paint).quad(e(a, la, 0.55, 0), e(b, lb, 0.55, 0), e(b, lb, -0.55, 0), e(a, la, -0.55, 0)); k.quad(e(b, lb, 0.55, -0.1), e(a, la, 0.55, -0.1), e(a, la, -0.55, -0.1), e(b, lb, -0.55, -0.1)); k.mat(CREAM, K.paint).quad(e(a, la, 0.56, -0.1), e(b, lb, 0.56, -0.1), e(b, lb, 0.56, 0.4), e(a, la, 0.56, 0.4)); k.quad(e(b, lb, 0.55, -0.1), e(a, la, 0.55, -0.1), e(a, la, 0.55, 0.4), e(b, lb, 0.55, 0.4)); if (i % 3 === 0) k.glow(BRIGHT[(i / 3) % 6]!, 5).ball(...e(a, la, 0.58, 0.46), 0.08, 6); if (i % 9 === 0) k.mat(RED, K.paint).rod([(a[0] / la) * (la + 0.4), 0, (a[2] / la) * (la + 0.4)], e(a, la, 0.4, -0.1), 0.07, 5); }
+  k.mat([0.2, 0.1, 0.06], K.deck).box(0, 0, S.r - 0.06, 1.4, 2.3, 0.3, 0.02); k.glow(BULB, 2).box(0, 2.4, S.r + 0.02, 1.6, 0.2, 0.2);
+}

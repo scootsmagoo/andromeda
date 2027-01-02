@@ -3,6 +3,7 @@ import { Rng, hash32 } from '../../../core/rng';
 import { clamp, damp, type Rgb } from '../../../core/math';
 import type { AndroidPose } from '../../../render/android';
 import { ACT, Crowd, type Walkers } from '../../../render/crowd';
+import { lampLight } from '../../../render/openkit';
 import { K, Kit, Signs } from '../../../render/stationkit';
 import type { PlanetBody } from '../../../render/planet';
 import { freshGarden, mendGarden, type Garden } from '../../../universe/capital/pleasure/book';
@@ -121,6 +122,10 @@ export abstract class GardenPlace extends StripPlace {
   protected sign(text: string, x: number, y: number, z: number, h: number, col: Rgb, ry = 0, power = 2.2, max = 30) { this.kit.at(x, y, z, () => this.kit.text(this.lettering, text, 0, 0, 0, h, col, power, max), ry); }
   protected lamp_(x: number, y: number, z: number, c: Rgb, p: number, r: number, far = true) { this.lamps.push({ x, y, z, c, p, r, far }); }
   protected tune: TuneId | null = null; protected loud = 0; protected how: 'organ' | 'band' | 'crowd' = 'organ';
+  /** Everything that moves is lit a little from all sides, since the lamps about the place are not told where it has got to. */ protected flood = 0.11;
+  protected override mesh(k: Kit | THREE.BufferGeometry, at?: THREE.Object3D, mat: THREE.Material = this.mat, sun = true) { if (k instanceof Kit && mat !== this.mat) lampLight(k, [], this.flood); return super.mesh(k, at, mat, sun); }
+  /** Several of a thing, each to be put somewhere every frame. */
+  protected batch(draw: (k: Kit) => void, n: number) { const g = new Kit(); draw(g); lampLight(g, [], this.flood); const geo = g.build(), m = new THREE.InstancedMesh(geo, this.coat2, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); this.keep(geo); this.keep(m); return m; }
   /** What goes round whether anybody is near or not. */ protected drift(_dt: number) { /* Nothing, unless said otherwise. */ }
   /** The crew, sat where they are told, until the ride is over. */ protected crew(i: number, p: V3, f: V3, u: V3) { const m = this.c.mates, h = m?.heads()[i]; if (!m || !h) return false; if (!this.aboard.includes(h.id)) this.aboard.push(h.id); m.ride(h.id, { pos: this.seat.global(p.x, p.y, p.z, V()), face: this.seat.dirGlobal(f, V()), up: this.seat.dirGlobal(u, V()) }); return true; } private aboard: string[] = [];
   private ashore() { if (this.on || !this.aboard.length) return; for (const id of this.aboard) this.c.mates?.ride(id, null); this.aboard.length = 0; }

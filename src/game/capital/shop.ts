@@ -46,7 +46,7 @@ export interface ShopDef {
   /** Times the price, at the moment: a sale, a shortage. */ rate?(g: Good): number; /** Whether nobody minds the Ministry’s list here for the moment, whoever’s flags fly. */ lax?(): boolean; /** More to talk about at the counter. */ talk?(t: Till): TalkOption[]; /** Something has been bought. */ sold?(g: Good, paid: number): void;
   extra?(d: HallDeck, h: Live, s: Shop): void; /** Nobody buys here but the player. */ quiet?: true;
 }
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1), low = (g: { name: string }) => (/^(Brass|Paper) /.test(g.name) ? g.name.toLowerCase() : g.name[0]!.toLowerCase() + g.name.slice(1));
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1), /** As it stands in the middle of a sentence. A book keeps its title. */ low = (g: { name: string; id?: string }) => (/^(old_)?b_/.test(g.id ?? '') ? `“${g.name}”` : /^(Brass|Paper) /.test(g.name) ? g.name.toLowerCase() : g.name[0]!.toLowerCase() + g.name.slice(1));
 const own = (o: OwnGood): Good & Pick<OwnGood, 'own'> => ({ at: [], ...o });
 /** Everything it has, in the order it stands in the shop; what is not on the Ministry's list last. */
 export function stockOf(d: ShopDef): (Good & Pick<OwnGood, 'own'>)[] {
@@ -220,7 +220,7 @@ export function* furnish(c: Ctx, def: ShopDef, d: HallDeck, h: Live): Generator<
   const K = def.keeper, kp = S.keeper, k = h.person({ id: 'keeper', name: till.name, note: def.name, kin: K?.kin ?? r.pick([0, 0, 1, 4, 2]), at: kp, to: [0, 5], reach: 3.1, cloth: K?.cloth ?? look.tint.map((v) => v * 0.9 + 0.03), pose: (t, A, o, s) => (turned ? POSE.work : POSE.hold)(t, A, o, s), meet: () => till.hello() }), face = k.post!.face as THREE.Vector3;
   h.spot('till', [0, 1, S.counter.z + 0.5], `Talk to ${till.name}`, () => till.hello(), { reach: 1.9 });
   if (!def.quiet) { const most = look.size === 's' ? 1 : look.size === 'm' ? 2 : 4, free = [...S.bays].sort(() => r.next() - 0.5); for (let i = 0; i < most && free[i]; i++) if (r.chance(0.8)) { const b = free[i]!, s = Math.sin(b.a), q = Math.cos(b.a), e = (r.chance(0.5) ? 0.95 : -0.95); h.person({ id: `shopper${i}`, at: [b.stand[0] + q * e + s * 0.1, 0, b.stand[1] - s * e + q * 0.1], to: [b.home.x, b.home.z], pose: r.chance(0.5) ? POSE.hold : undefined, note: 'customer', reach: 1.3 }); } }
-  for (const b of S.bays) h.spot(`g${b.good.id}`, [b.stand[0] * 0.4 + b.home.x * 0.6, 0.1, b.stand[1] * 0.4 + b.home.z * 0.6], () => `Look at the ${low(b.good).replace(/^(an?|the) /, '')}, ${till.price(b.good).toLocaleString('en-US')} cr`, () => till.look(b.good as Stocked), { reach: 1.5 });
+  for (const b of S.bays) h.spot(`g${b.good.id}`, [b.stand[0] * 0.4 + b.home.x * 0.6, 0.1, b.stand[1] * 0.4 + b.home.z * 0.6], () => `Look at ${low(b.good).replace(/^(?:an? |the )?(?=[^“])/, 'the ')}, ${till.price(b.good).toLocaleString('en-US')} cr`, () => till.look(b.good as Stocked), { reach: 1.5 });
   h.camera = (pos, quat, _dt) => { if (!glass || !c.walker) return null; const m = S.mirror, t = c.time * 0.5; film(c, pos, quat, from.set(m.x + 1.25 + Math.sin(t) * 0.35, 1.5, m.z - 1.25 + Math.cos(t) * 0.2), to.set(m.x, 1.12, m.z)); return 52; };
   h.each((dt) => {
     if (!c.talk.isOpen) { if (held || loose) counter.hold(null); if (glass) { counter.mirror(null); dress(c); } }

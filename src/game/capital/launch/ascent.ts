@@ -30,8 +30,8 @@ export class Ascent implements Mount {
     if (this.pilot && this.stage === 'up' && !this.lost) this.fly(dt, k, s);
   }
   private fly(dt: number, k: Reins, s: number) {
-    const R = this.port.rider!; const hard = smoothstep(4, 30, s) * (1 - smoothstep(GONE - 12, GONE - 4, s)); this.gx += (Math.sin(s * 0.9 + 1) * 15 + Math.sin(s * 2.1) * 9 + R.x * 0.16 - this.gx) * damp(1.6, dt); this.gz += (Math.sin(s * 0.73 + 4) * 13 + Math.sin(s * 1.9 + 2) * 9 + R.z * 0.16 - this.gz) * damp(1.6, dt);
-    this.vx += (this.gx * hard + k.go * 26) * dt; this.vz += (this.gz * hard + k.turn * 26) * dt; this.vx *= 1 - damp(0.7, dt); this.vz *= 1 - damp(0.7, dt); R.x += this.vx * dt; R.z += this.vz * dt; const off = Math.hypot(R.x, R.z); this.worst = Math.max(this.worst, off);
+    const R = this.port.rider!; const hard = smoothstep(4, 30, s) * (1 - smoothstep(GONE - 12, GONE - 4, s)); this.gx += (Math.sin(s * 0.9 + 1) * 12 + Math.sin(s * 2.1) * 7 + R.x * 0.16 - this.gx) * damp(1.6, dt); this.gz += (Math.sin(s * 0.73 + 4) * 11 + Math.sin(s * 1.9 + 2) * 7 + R.z * 0.16 - this.gz) * damp(1.6, dt);
+    this.vx += (this.gx * hard - k.turn * 26) * dt; this.vz += (this.gz * hard + k.go * 26) * dt; this.vx *= 1 - damp(0.7, dt); this.vz *= 1 - damp(0.7, dt); R.x += this.vx * dt; R.z += this.vz * dt; const off = Math.hypot(R.x, R.z); this.worst = Math.max(this.worst, off);
     if (off > LIMIT * 0.6) this.once('warn', 'Captain Ostler', 'Gently. There are eight thousand cups of tea on this ship.'); if (off > LIMIT) { this.lost = true; this.port.c.audio.deny(); this.port.c.say('The autopilot has taken over', 'You were too far off the line. Hold it nearer the middle next time: the two needles should cross.'); }
   }
   /** Called by the port once the ship is where it is this frame. */
